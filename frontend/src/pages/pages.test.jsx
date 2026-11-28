@@ -498,6 +498,49 @@ test("交付件页 A35：审阅清单按风险列出、标人工定稿；不满�
   expect(panel.textContent).toContain("写成定制项");
 });
 
+// ---- 四期 A35③ 按组件改稿：PPT 先选页再选元素、Excel 按行改并同步 ----
+test("交付件页 A35③：切到 PPT 选页选元素改要点，切到 Excel 改优先级须写理由", async () => {
+  const sent = [];
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [
+    { seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] }, { ...SO, status: "drafting", sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  stub.section = async () => ({ seq: 1, title: "现状概述", current_version: 1, version: 1, body: "正文 [O-01]", sources: {}, note: "", author: "u1", agent_code: "report-writer", created_at: null, versions: [] });
+  stub.slidePages = async () => ({ code: "D4", actions: [], pages: [
+    { no: 1, seq: 1, title: "1　现状概述", status: "", elements: [{ kind: "title", index: 0, text: "1　现状概述" }] },
+    { no: 2, seq: 1, title: "1　现状概述 · 值守", status: "需更新", elements: [
+      { kind: "title", index: 0, text: "1　现状概述 · 值守" }, { kind: "point", index: 0, text: "夜间无人值守" }] }] });
+  stub.pageAction = async (code, dcode, no, body) => { sent.push(["page", no, body]); return { no, seq: 1, version: 2, status: "人工定稿", hint: "只改了 PPT 这一页对应的正文" }; };
+  stub.findingRows = async () => ({ actions: [], priorities: ["高", "中", "低"], rows: [
+    { fid: "F-01", control_code: "G-01", domain: "值守", item: "7×24 值守", current: "夜间无人值守", recommendation: "", priority: "高",
+      conclusion: "unmet", status: "draft", editable: true, places: [{ deliverable: "D4", seq: 1, pages: [2] }] }] });
+  stub.findingAction = async (code, fid, body) => { sent.push(["row", fid, body]); return { fid, op: body.action, synced: [{ deliverable: "D4", seq: 1, version: 3 }] }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const tabs = c.querySelector('[aria-label="组件切换"]');
+  await act(async () => { [...tabs.querySelectorAll("button")].find((b) => b.textContent === "PPT 汇报").click(); });
+  const ppt = c.querySelector('[aria-label="PPT 汇报"]');
+  expect(ppt.textContent).toContain("需更新");
+  await act(async () => { [...ppt.querySelectorAll('[aria-label="页缩略图"] button')][1].click(); });
+  await act(async () => { [...ppt.querySelectorAll('[aria-label="当前页"] button')].find((b) => b.textContent.includes("夜间无人值守")).click(); });
+  const input = ppt.querySelector('[aria-label="改后的文字"]');
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "夜间由外包值守"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { [...ppt.querySelectorAll("button")].find((b) => b.textContent === "改这一处").click(); });
+  expect(sent[0]).toEqual(["page", 2, { action: "edit", element: "point", index: 0, text: "夜间由外包值守" }]);
+  expect(ppt.textContent).toContain("标人工定稿");
+  await act(async () => { [...tabs.querySelectorAll("button")].find((b) => b.textContent === "Excel 发现表").click(); });
+  const xl = c.querySelector('[aria-label="Excel 发现表"]');
+  expect(xl.textContent).toContain("PPT 第 2 页");
+  await act(async () => { xl.querySelector("tbody tr").click(); });
+  const btn = [...xl.querySelectorAll("button")].find((b) => b.textContent === "改优先级");
+  expect(btn.disabled).toBe(true);
+  const sel = xl.querySelector('[aria-label="优先级"]');
+  const why = xl.querySelector('[aria-label="改优先级的理由"]');
+  await act(async () => { sel.value = "中"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(why, "客户已有夜班外包合同"); why.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { btn.click(); });
+  expect(sent[1]).toEqual(["row", "F-01", { action: "priority", priority: "中", reason: "客户已有夜班外包合同" }]);
+  expect(xl.textContent).toContain("同步到 D4 第 1 章");
+});
+
 // ---- 四期 A35② 选中一段给 2～3 种改法 ----
 test("写稿助手 A35②：选中一段给几种改法，一键选用替换原区间", async () => {
   const { default: AssistPanel } = await import("../components/AssistPanel.jsx");

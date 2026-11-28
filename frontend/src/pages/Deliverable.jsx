@@ -11,6 +11,7 @@ import DocBody from "../components/DocBody.jsx";
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
 import { BatchSign, ClientFeedback, ModeBar, RevisePanel } from "../components/DeliverableModes.jsx";
 import { RefreshPanel, ReviewList, useReviewList } from "../components/Rework.jsx";
+import { ComponentSwitch, FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
 import { modeOf, separationNote } from "../delivModes.js";
 import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
@@ -531,6 +532,7 @@ export default function Deliverable({ code, dcode }) {
   const [formOpen, setFormOpen] = useState(false);
   const [wr, setWr] = useState(null);            // A32①：Word 回传结果
   const [rl, loadRl] = useReviewList(code, dcode);   // A35 审阅清单
+  const [comp, setComp] = useState("word");          // A35③ 按组件改稿：word / pptx / xlsx
   const [intentTick, setIntentTick] = useState(0);  // A35 保存后识别改动意图
   const wrInput = useRef(null);
 
@@ -669,7 +671,10 @@ export default function Deliverable({ code, dcode }) {
           <Quality code={code} dcode={dcode} so={so} canReview={editable && d.sections.length > 0} isManager={isManager} onChanged={load} />
         </div>
         <div style={{ minWidth: 0 }}>
-          {formOpen && form ? <DeliverableForm code={code} dcode={dcode} form={form} initialFile={contractFile}
+          {d.sections.length > 0 && !formOpen && <ComponentSwitch value={comp} onChange={setComp} />}
+          {comp === "pptx" && !formOpen ? <SlideEditor code={code} dcode={dcode} editable={editable && !signed} onChanged={load} />
+            : comp === "xlsx" && !formOpen ? <FindingTable code={code} editable={editable && !signed} onChanged={load} />
+            : formOpen && form ? <DeliverableForm code={code} dcode={dcode} form={form} initialFile={contractFile}
             onCancel={() => { setFormOpen(false); setContractFile(null); }}
             onDone={async () => { setFormOpen(false); setContractFile(null); setNotice("已按表单成稿，各章第 1 版已生成"); await load(); loadForm(); }} />
             : cur ? <Section key={`${dcode}-${cur}`} code={code} dcode={dcode} seq={cur} editable={editable} signed={signed} onSaved={async () => { await load(); setIntentTick((t) => t + 1); }} sections={d.sections} />

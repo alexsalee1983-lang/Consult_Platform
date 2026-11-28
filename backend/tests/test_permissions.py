@@ -197,6 +197,11 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/deliverables/D2/review-list", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deliverables/D7/refresh", {"reason": "口径不对"}), (202, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/refresh", {"reason": "口径不对"}), (404, 404, 403, 403, 403)),
+    # 四期 A35③ 按组件改稿：PPT 页、Excel 发现表行，项目成员可看，非成员 404
+    (("GET", "/api/projects/BANK-A/deliverables/D7/pages", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/deliverables/D2/pages", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/components/findings", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/components/findings/F-01", {"action": "reject"}), (404, 404, 403, 403, 403)),
     # 改稿差异转候选（三期 F4）：开关默认关，成员也 404；非成员 404、非业务角色 403（开关打开的行为在 test_revision_mining）
     (("POST", "/api/projects/BANK-A/deliverables/D7/revision-candidates", None), (404, 404, 403, 403, 403)),
     # 改稿与驳回特征汇总（四期 F4②）：只给咨询业务负责人、知识管理员，顾问 403（负责人与开关行为在 test_revision_features）

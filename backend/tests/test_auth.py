@@ -113,6 +113,10 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/intent"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/refresh"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/rollback"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/pages"),                       # 四期 A35③
+    ("POST", "/api/projects/BANK-A/deliverables/D4/pages/1"),
+    ("GET", "/api/projects/BANK-A/components/findings"),
+    ("POST", "/api/projects/BANK-A/components/findings/F-01"),
     ("GET", "/api/projects/BANK-A/knowledge-updates"),
     ("GET", "/api/projects/BANK-A/assessment"),
     ("GET", "/api/projects/BANK-A/confirmations"),
@@ -271,7 +275,7 @@ def test_every_api_route_is_protected_or_public(client):
             concrete = path.replace("{code}", "BANK-A").replace("{cid}", "1").replace("{username}", "x") \
                 .replace("{agent}", "x").replace("{tool}", "y").replace("{job_id}", "1").replace("{upload_id}", "1").replace("{doc_id}", "x").replace("{version_id}", "1").replace("{evidence}", "I-01").replace("{dcode}", "D4").replace("{seq}", "1") \
                 .replace("{rid}", "1").replace("{deletion_id}", "1").replace("{incident_id}", "1") \
-                .replace("{consent_id}", "1").replace("{card}", "S-01") \
+                .replace("{consent_id}", "1").replace("{card}", "S-01").replace("{no}", "1").replace("{fid}", "F-01") \
                 .replace("{version}", "abc").replace("{phase}", "分析")                 .replace("{s}", "S-01").replace("{qid}", "1").replace("{pack}", "P-01").replace("{answer_id}", "1")                 .replace("{alarm_id}", "1").replace("{gap_id}", "1")
             assert concrete in listed, f"{path} 没有列入 PROTECTED，请补测试"
 
