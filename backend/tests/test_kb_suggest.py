@@ -65,7 +65,7 @@ def proj(corpus):
         db.commit()
     user = create_user(("consultant",), {code: "member"})
     c = logged_in_client(app, user)
-    assert c.put(f"/api/projects/{code}/deliverables/D4/outline", json={"titles": ["值班监测"]}).status_code == 200
+    assert c.put(f"/api/projects/{code}/deliverables/D4/outline", json={"titles": [f"{TAG}值班监测"]}).status_code == 200
     yield code, c, corpus
     c.__exit__(None, None, None)
 
@@ -78,6 +78,7 @@ def _counts() -> tuple[int, int]:
 def test_suggest_groups_with_sources_and_read_only(proj, monkeypatch):
     # 只验分组、出处与只读，不验排名：全量跑时别的测试留下的公司做法（如 test_expert_bench）可能排在前面
     monkeypatch.setattr("app.project.kb_suggest.PER_GROUP", 20)
+    monkeypatch.setattr("app.kb.search.MAX_LIMIT", 500)                # 公司做法取自前 MAX_LIMIT 条候选，全量跑时别的测试的条目会挤出前 20
     code, c, corpus = proj
     before = _counts()
     r = c.get(f"/api/projects/{code}/deliverables/D4/sections/1/kb-suggest", params={"q": TAG})
