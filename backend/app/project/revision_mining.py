@@ -152,15 +152,9 @@ def submit_to_practice_queue(db: Session, user: User, project: Project, d: Deliv
     return {"queued": len(candidates), "upload_id": res.upload.id, "reason": ""}
 
 
-def mine(db: Session, user: User, project: Project, d: Deliverable) -> dict:
-    if not enabled():
-        raise MiningError(404, "改稿差异转候选未开启（只在测试机、试用机上开）")
-    if project.tier == "strict":
-        raise MiningError(422, "严格档项目资料不出现场，不做改稿差异挖掘")
-    if not project.flowback_allowed:
-        raise MiningError(409, "客户不同意回流，不从本项目生成知识候选")
-    if d.status != "signed":
-        raise MiningError(409, "交付件还没有签署，签署后才能对比初稿与签署稿")
+def collect(db: Session, project: Project, d: Deliverable) -> tuple[list[dict], dict, list[tuple[str, list[Change]]]]:
+    """只算不写：对比各章 Agent 初稿与签署稿，返回（已换项目代号、过机密级检测的候选，差异计数，改稿特征）。
+    四期 A38 结项复盘预览也用它。"""
     signed = _signed_versions(db, d)
     counts = {"sections": 0, "delete": 0, "rewrite": 0, "add": 0, "blocked": 0}
     candidates: list[dict] = []
@@ -185,6 +179,19 @@ def mine(db: Session, user: User, project: Project, d: Deliverable) -> dict:
                 candidates.append(cand)
             else:
                 counts["blocked"] += 1
+    return candidates, counts, features
+
+
+def mine(db: Session, user: User, project: Project, d: Deliverable) -> dict:
+    if not enabled():
+        raise MiningError(404, "改稿差异转候选未开启（只在测试机、试用机上开）")
+    if project.tier == "strict":
+        raise MiningError(422, "严格档项目资料不出现场，不做改稿差异挖掘")
+    if not project.flowback_allowed:
+        raise MiningError(409, "客户不同意回流，不从本项目生成知识候选")
+    if d.status != "signed":
+        raise MiningError(409, "交付件还没有签署，签署后才能对比初稿与签署稿")
+    candidates, counts, features = collect(db, project, d)
     from . import revision_features          # 四期 F4②：改稿特征（不存正文），重挖先删后写
     n_features = revision_features.record_revision(db, project, d, features)
     db.commit()
