@@ -165,6 +165,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/acceptance"),
     ("GET", "/api/projects/BANK-A/closeout"),
     ("POST", "/api/projects/BANK-A/terminate"),
+    ("POST", "/api/projects/BANK-A/retro/preview"),
+    ("POST", "/api/projects/BANK-A/retro/submit"),
+    ("POST", "/api/projects/BANK-A/retro/skip"),
     ("GET", "/api/deletions"),
     ("GET", "/api/deletions/1"),
     ("POST", "/api/deletions/1/confirm"),
@@ -258,16 +261,15 @@ def test_every_api_route_is_protected_or_public(client):
     """防止新增接口漏掉：除白名单外，所有 /api 路由都必须出现在 PROTECTED 里。"""
     from app.core.auth import PUBLIC_PATHS
 
-    listed = {p for _, p in PROTECTED}
+    import re
+
+    listed = {p.split("?")[0] for _, p in PROTECTED}
     for route in app.routes:
         path = getattr(route, "path", "")
         if path.startswith("/api") and path not in PUBLIC_PATHS:
-            concrete = path.replace("{code}", "BANK-A").replace("{cid}", "1").replace("{username}", "x") \
-                .replace("{agent}", "x").replace("{tool}", "y").replace("{job_id}", "1").replace("{upload_id}", "1").replace("{doc_id}", "x").replace("{version_id}", "1").replace("{evidence}", "I-01").replace("{dcode}", "D4").replace("{seq}", "1") \
-                .replace("{rid}", "1").replace("{deletion_id}", "1").replace("{incident_id}", "1") \
-                .replace("{consent_id}", "1").replace("{card}", "S-01") \
-                .replace("{version}", "abc").replace("{phase}", "分析")
-            assert concrete in listed, f"{path} 没有列入 PROTECTED，请补测试"
+            # 路径参数（{code}、{dcode}、{qid}……）匹配任意一段，PROTECTED 里写具体值即可
+            pattern = re.compile("^" + re.sub(r"\\{[^}]+\\}", "[^/]+", re.escape(path)) + "$")
+            assert any(pattern.match(p) for p in listed), f"{path} 没有列入 PROTECTED，请补测试"
 
 
 def test_public_endpoints(client):
