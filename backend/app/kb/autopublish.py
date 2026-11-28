@@ -255,9 +255,10 @@ class SupersedeOutcome:
     message: str = ""
 
 
-def human_touched(v: KbVersion) -> bool:
-    """版本上有人工审核记录（内容、合规、抽检、复查等任何人签的意见）。"""
-    return any(not r.reviewer.startswith(AUTO_REVIEWERS) for r in v.reviews)
+def human_touched(db: Session, v: KbVersion) -> bool:
+    """版本上有人工审核记录（内容、合规、抽检、复查等任何人签的意见）；直接查库，不用会话里可能过期的集合。"""
+    reviewers = db.scalars(select(KbReview.reviewer).where(KbReview.version_id == v.id))
+    return any(not r.startswith(AUTO_REVIEWERS) for r in reviewers)
 
 
 def supersede_pending(db: Session, user: User, manifest: Path, src_dir: Path, apply: bool) -> list[SupersedeOutcome]:
@@ -282,12 +283,14 @@ def supersede_pending(db: Session, user: User, manifest: Path, src_dir: Path, ap
         hashes.append(hashlib.sha256(data).hexdigest())
         for e in entries:
             item = db.scalar(select(KbItem).where(KbItem.import_key == e.key))
-            latest = item.versions[-1] if item is not None and item.versions else None
+            # 直接查最新版本：会话不在提交后过期（expire_on_commit=False），item.versions 可能是重跑前的旧集合
+            latest = None if item is None else db.scalar(
+                select(KbVersion).where(KbVersion.item_id == item.id).order_by(KbVersion.version.desc()).limit(1))
             if latest is None or latest.status in ("draft", "rejected", "retired"):
                 out.other += 1
             elif latest.status != "in_review":
                 out.skip_published += 1
-            elif human_touched(latest):
+            elif human_touched(db, latest):
                 out.skip_human += 1
             elif importer.same(latest, e):
                 out.other += 1

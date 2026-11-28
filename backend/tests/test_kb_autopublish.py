@@ -205,8 +205,9 @@ def test_supersede_pending(tmp_path):
     from app.models import KbReview
 
     op, checker = _users()
-    manifest, src, titles = _batch(tmp_path, [("a.txt", LAW, {"url": ""}), ("b.txt", LAW, {"url": ""}),
-                                              ("c.txt", LAW, {})])
+    law = LAW.replace("运营者应当建立管理制度", "主管部门应当定期公布名录")    # 不与其他用例的检索词重合（共享库检索前 50）
+    manifest, src, titles = _batch(tmp_path, [("a.txt", law, {"url": ""}), ("b.txt", law, {"url": ""}),
+                                              ("c.txt", law, {})])
     with SessionLocal() as db:
         first = autopublish.run(db, db.merge(op), manifest, src)
         assert [(d.published, d.manual) for d in first.docs] == [(0, 3), (0, 3), (3, 0)]
