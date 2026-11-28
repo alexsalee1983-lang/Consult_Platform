@@ -160,3 +160,57 @@ def test_refresh_skips_human_final_and_hands_off_after_two_rounds(proj, monkeypa
     assert c.post(f"{_base(code)}/sections/1/rollback", json={"version": 9}).status_code == 422
     nothing = c.post(f"{_base(code)}/refresh", json={"reason": "写得不好"}).json()
     assert nothing["action"] == "none" and nothing["skipped"] == [1, 2]
+
+
+def test_edit_intent_feeds_f4_features_once(proj, monkeypatch):
+    """第七节 6：人工改稿按意图写进 F4 改稿特征（source=rework），同一版本重复识别不重复写；不存正文。"""
+    from app.core.config import get_settings
+    from app.models import RevisionFeature
+    from app.project import revision_features
+    monkeypatch.setattr(get_settings(), "f4_revision_mining", True)
+    code, c, name = proj
+    _outline(c, code)
+    _agent_write(code, name, 1, "客户应建立值班制度 [O-01]。")
+    assert c.put(f"{_base(code)}/sections/1", json={"body": "贵行应建立值班制度 [O-01]。"}).status_code == 201
+    for _ in range(2):
+        assert c.post(f"{_base(code)}/sections/1/intent").status_code == 200
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        rows = list(db.scalars(select(RevisionFeature).where(RevisionFeature.project_id == p.id,
+                                                             RevisionFeature.source == "rework")))
+        assert [(r.section_key, r.kind, r.count) for r in rows] == [("D4.1", "tone", 1)]
+        assert "贵行" not in rows[0].text_hash and len(rows[0].text_hash) == 16
+        out = revision_features.summary(db, [p])
+        assert out["by_source"]["rework"] == 1
+        assert out["by_month"] and out["by_month"][-1]["rework"] == 1
+
+
+def test_edit_intent_skips_f4_when_switch_off(proj):
+    from app.models import RevisionFeature
+    code, c, name = proj
+    _outline(c, code)
+    _agent_write(code, name, 1, "客户应建立值班制度 [O-01]。")
+    assert c.put(f"{_base(code)}/sections/1", json={"body": "贵行应建立值班制度 [O-01]。"}).status_code == 201
+    assert c.post(f"{_base(code)}/sections/1/intent").status_code == 200
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        assert db.scalar(select(RevisionFeature).where(RevisionFeature.project_id == p.id)) is None
+
+
+def test_f4_prompt_hint_after_repeated_same_kind(proj, monkeypatch):
+    """同一交付件在线改稿同类修改累计 ≥3 次，下次起草前给一句提醒（只用计数，不带正文）；开关关时不给。"""
+    from app.core.config import get_settings
+    from app.project import revision_features
+    code, c, name = proj
+    _outline(c, code)
+    with SessionLocal() as db:
+        assert revision_features.prompt_hint(db, "D4") == ""
+    monkeypatch.setattr(get_settings(), "f4_revision_mining", True)
+    _agent_write(code, name, 1, "客户应建立值班制度 [O-01]。")
+    for who in ("贵行", "本行", "该行"):
+        assert c.put(f"{_base(code)}/sections/1", json={"body": f"{who}应建立值班制度 [O-01]。"}).status_code == 201
+        assert c.post(f"{_base(code)}/sections/1/intent").status_code == 200
+    with SessionLocal() as db:
+        hint = revision_features.prompt_hint(db, "D4")
+        assert "称呼" in hint and "贵行" not in hint
+        assert revision_features.prompt_hint(db, "D9") == ""

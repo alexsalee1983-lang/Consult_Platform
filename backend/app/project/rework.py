@@ -29,7 +29,7 @@ from ..core.db import SessionLocal
 from ..core.permissions import membership
 from ..models import Deliverable, DeliverableSection, Job, Project, User
 from ..services import gateway, jobs
-from . import deliverables, loops, quality, review_issues, revise
+from . import deliverables, loops, quality, review_issues, revise, revision_features
 
 JOB_KIND = "deliverable.refresh"
 AGENT = revise.AGENT
@@ -182,9 +182,11 @@ def detect(db: Session, user: User, project: Project, d: Deliverable, seq: int) 
                     targets.append((other.code, x.seq))
         if targets:
             marked = loops.on_upstream_change(db, project, f"事实更正：{d.code} 第 {seq} 章", targets)
+    ratio = 1 - difflib.SequenceMatcher(None, prev.body, cur.body, autojunk=False).ratio()
+    learned = revision_features.record_rework(db, project, d, seq, out["intent"], prev.body, cur.body, ratio)
     audit.record(db, actor=user.username, action="deliverable.edit_intent", result="allowed",
                  project_code=project.code, deliverable=d.code, section=seq, version=cur.version,
-                 intent=out["intent"], marked=marked)
+                 intent=out["intent"], marked=marked, learned=learned)
     db.commit()
     return {**out, "marked": marked, "ask_project_wide": out["intent"] == TONE}
 

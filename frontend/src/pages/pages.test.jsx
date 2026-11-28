@@ -8,6 +8,7 @@ const stub = {};   // 每个用例按需填接口返回；未填的接口一直�
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+  assistSection: (...a) => stub.assistSection(...a),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
@@ -495,4 +496,30 @@ test("交付件页 A35：审阅清单按风险列出、标人工定稿；不满�
   await act(async () => { [...panel.querySelectorAll("button")].find((b) => b.textContent === "口径不对").click(); });
   expect(sent).toEqual([["口径不对", 1]]);
   expect(panel.textContent).toContain("写成定制项");
+});
+
+// ---- 四期 A35② 选中一段给 2～3 种改法 ----
+test("写稿助手 A35②：选中一段给几种改法，一键选用替换原区间", async () => {
+  const { default: AssistPanel } = await import("../components/AssistPanel.jsx");
+  const sel = { from: 0, to: 11, text: "值班台交接记录为纸质。" };
+  const replaced = [];
+  let sent;
+  stub.assistSection = async (code, dcode, seq, body) => { sent = body;
+    return { text: "【改法1】…", options: ["交接仍为纸质记录。", "值班交接靠纸质。"], sources: { counts: {}, unresolved: [] } }; };
+  const c = await render(<AssistPanel code="BANK-A" dcode="D4" seq={1} getContext={() => sel.text} getRange={() => sel}
+    onInsert={() => {}} onReplace={(t, x) => { replaced.push([t.text, x]); return true; }} request={null} />);
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "几种改法").click(); });
+  const box = c.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, "更直接");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "给几种改法").click(); });
+  expect(sent.mode).toBe("options");
+  expect(sent.selection).toBe(sel.text);
+  const list = c.querySelector('[aria-label="几种改法"]');
+  expect(list.querySelectorAll("li").length).toBe(2);
+  await act(async () => { [...list.querySelectorAll("button")].find((b) => b.textContent === "选用改法 2").click(); });
+  expect(replaced).toEqual([[sel.text, "值班交接靠纸质。"]]);
+  expect(c.textContent).toContain("回退这次改写");
 });
