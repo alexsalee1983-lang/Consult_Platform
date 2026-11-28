@@ -227,7 +227,7 @@ def test_supersede_pending(tmp_path):
         assert [o.superseded for o in done] == [3, 2, 0]
         a = _versions(db, titles["a.txt"])
         assert {v.status for v in a} == {"rejected"}
-        assert a[0].reviews[-1].comment == autopublish.SUPERSEDE_REASON
+        assert autopublish.SUPERSEDE_REASON in {r.comment for r in a[0].reviews}    # 审核记录无固定顺序
         assert touched.status == "in_review"
         assert {v.status for v in _versions(db, titles["c.txt"])} == {"published"}    # 已发布的不作废
         log = db.scalars(select(AuditLog).where(AuditLog.action == "kb.source_supersede")
@@ -242,3 +242,32 @@ def test_supersede_pending(tmp_path):
         twice = autopublish.supersede_pending(db, db.merge(op), manifest, src, apply=True)   # 幂等
         assert [o.superseded for o in twice] == [0, 0, 0]
         assert [o.skip_published for o in twice] == [3, 2, 3] and twice[1].skip_human == 1
+
+
+def test_supersede_pending_cli(tmp_path, capsys):
+    """四期 A46：命令行默认 dry-run 不改库；--yes 作废后接着按新清单重跑；缺文件、切不出条文的按来源列出原因。"""
+    from app import cli
+
+    op, _ = _users()
+    law = LAW.replace("运营者应当建立管理制度", "主管部门应当按期公布名单")
+    manifest, src, titles = _batch(tmp_path, [("a.txt", law, {"url": ""}), ("new.txt", law, {}),
+                                              ("bad.txt", "没有任何条文的说明。\n", {})])
+    with SessionLocal() as db:
+        autopublish.run(db, db.merge(op), manifest, src)
+    (src / "new.txt").unlink()
+    _remanifest(manifest, titles, "https://www.example.gov.cn/1")
+    with manifest.open("a", encoding="utf-8") as f:                  # 库里还没有的新来源：计入“其他”
+        f.write(f"fresh.txt,示范条例{uuid.uuid4().hex[:6]},示范令第1号,现行,https://www.example.gov.cn/1,已下载,"
+                f"{hashlib.sha256(law.encode()).hexdigest()}\n")
+    (src / "fresh.txt").write_bytes(law.encode())
+    base = ["kb-source-publish", str(manifest), "--dir", str(src), "--as", op.username, "--supersede-pending"]
+    assert cli.main(base) == 0
+    out = capsys.readouterr().out
+    assert "将作废 3" in out and "文件不存在" in out and "dry-run" in out
+    with SessionLocal() as db:
+        assert {v.status for v in _versions(db, titles["a.txt"])} == {"in_review"}
+    cli.main(base + ["--yes"])
+    out = capsys.readouterr().out
+    assert "已作废 3" in out and "合计：已作废 3" in out
+    with SessionLocal() as db:
+        assert sorted(v.status for v in _versions(db, titles["a.txt"])) == ["published"] * 3 + ["rejected"] * 3
