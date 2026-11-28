@@ -172,6 +172,47 @@ def terminate_project(code: str, body: TerminateIn, db: Session = Depends(get_db
     return _out(db, p)
 
 
+class RetroItemIn(BaseModel):
+    title: str = Field(default="", max_length=closeout.ITEM_TITLE_MAX)
+    text: str = Field(default="", max_length=closeout.ITEM_TEXT_MAX)
+
+
+class RetroSubmitIn(BaseModel):
+    items: list[RetroItemIn] = Field(default_factory=list, max_length=closeout.ITEMS_MAX)
+
+
+@router.post("/projects/{code}/retro/preview")
+def retro_preview(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """四期 A38 结项复盘第 1 步：预览去标识结果（项目经理）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return closeout.preview(db, user, p)
+    except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from None
+
+
+@router.post("/projects/{code}/retro/submit")
+def retro_submit(code: str, body: RetroSubmitIn, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)) -> dict:
+    """四期 A38 结项复盘第 2 步：预览后提交知识中心，经投料箱以项目沉淀投料（项目经理确认去标识）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return closeout.submit(db, user, p, [i.model_dump() for i in body.items])
+    except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from None
+
+
+@router.post("/projects/{code}/retro/skip")
+def retro_skip(code: str, body: TerminateIn, db: Session = Depends(get_db),
+               user: User = Depends(current_user)) -> dict:
+    """四期 A38：本项目无可沉淀，须写理由（项目经理）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return closeout.skip(db, user, p, body.reason)
+    except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from None
+
+
 @router.get("/confirmations", response_model=list[ConfirmationOut])
 def list_confirmations(db: Session = Depends(get_db), user: User = Depends(current_user)):
     rows = db.scalars(select(Confirmation).join(ProjectMember, ProjectMember.project_id == Confirmation.project_id)

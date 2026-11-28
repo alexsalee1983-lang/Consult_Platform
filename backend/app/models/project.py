@@ -31,6 +31,13 @@ class Project(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     terminated_on: Mapped[date | None] = mapped_column(Date, nullable=True)   # 四期 A31 ⑦：项目终止日，保留期从这天起算
     terminate_reason: Mapped[str] = mapped_column(String(200), server_default="")
+    # 四期 A38 结项复盘（迁移 0063）：'' 未做 / submitted 已提交知识中心 / skipped 本项目无可沉淀
+    retro_state: Mapped[str] = mapped_column(String(16), server_default="")
+    retro_reason: Mapped[str] = mapped_column(String(200), server_default="")
+    retro_previewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retro_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retro_by: Mapped[str] = mapped_column(String(64), server_default="")
+    retro_upload_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # 知识投料编号（分库，不建外键）
     # 组织类型（迁移 0038，取值见 app/project/configs.ORG_TYPES，可空）：经验按组织类型分层用
     org_type: Mapped[str] = mapped_column(String(16), server_default="")
     # 立项与合同要点卡（四期 A32，迁移 0061，规则见 app/project/intake.py）：intake = 走新立项流程（授权台账生效）

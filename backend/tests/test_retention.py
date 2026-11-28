@@ -36,7 +36,15 @@ def test_status_states():
 def _project(manager: str) -> str:
     code = f"QA-{secrets.token_hex(3).upper()}"
     assert cli_main(["create-project", "--code", code, "--tier", "standard", "--manager", manager]) == 0
+    _retro_done(code)
     return code
+
+
+def _retro_done(code: str) -> None:
+    """四期 A38：结项复盘提交或跳过后才能登记验收；本文件测保留期与删除，先标“本项目无可沉淀”。"""
+    with SessionLocal() as db:
+        db.scalar(select(Project).where(Project.code == code)).retro_state = "skipped"
+        db.commit()
 
 
 def test_manager_registers_acceptance_and_retention():

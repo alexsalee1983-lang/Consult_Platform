@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import Retro from "./Retro.jsx";
 
 // 项目驾驶舱的“结项清单”与“终止项目”（四期 A31 ⑦⑧）：成员可看清单；终止仅项目经理可见，需填原因并二次确认
+// 四期 A38：清单加未处理修订指令与结项复盘；复盘提交或跳过后才能在上面“验收与保留期”登记结项
 export default function Closeout({ p, onChange }) {
   const { user } = useAuth();
   const [list, setList] = useState(null);
@@ -41,6 +43,7 @@ export default function Closeout({ p, onChange }) {
     ["未签署的交付件", list.unsigned.map((d) => `${d.code} ${d.title}`)],
     ["未关闭的确认卡", list.open_cards.map((c) => c.title)],
     ["需更新的章", list.stale_sections.map((s) => `${s.deliverable_code} 第 ${s.seq} 章 ${s.title}`)],
+    ["未处理的修订指令", (list.open_customizations || []).map((c) => c.text)],
   ];
   return (
     <section className="pnl pad" aria-label="结项清单">
@@ -56,6 +59,7 @@ export default function Closeout({ p, onChange }) {
           {items.length > 0 && <ul className="lst">{items.map((t) => <li key={t}>{t}</li>)}</ul>}
         </div>
       ))}
+      {list.retro && <Retro code={p.code} retro={list.retro} isManager={isManager} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && (
         <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止项目</button></div>
       )}

@@ -5,7 +5,7 @@
 - projects.intake / early_start_on / early_start_approved_by / early_start_approved_at。
 
 Revision ID: 0061_contract_card
-Revises: 0060_delivery_loops
+Revises: 0063_project_retro
 Create Date: 2026-11-28
 """
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0061_contract_card"
-down_revision: str | None = "0060_delivery_loops"
+down_revision: str | None = "0063_project_retro"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

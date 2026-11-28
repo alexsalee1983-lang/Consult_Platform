@@ -81,6 +81,8 @@ def accept(db: Session, user: User, p: Project, accepted_on: date, months: int,
         raise RetentionError(422, "验收日不能晚于今天")
     if not 0 <= months <= MAX_MONTHS:
         raise RetentionError(422, f"保留期取 0～{MAX_MONTHS} 个月")
+    if p.accepted_on is None and not p.retro_state:     # 四期 A38：复盘提交或跳过后才能结项；更正验收日不拦
+        raise RetentionError(409, "结项前先完成结项复盘：提交知识中心，或选“本项目无可沉淀”并写理由")
     before = (p.accepted_on, p.retention_months)
     p.accepted_on = accepted_on
     p.retention_months = months
