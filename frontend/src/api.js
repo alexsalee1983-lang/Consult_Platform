@@ -233,6 +233,12 @@ export const api = {
   closeout: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout`),
   terminateProject: (code, reason) =>
     request(`/api/projects/${encodeURIComponent(code)}/terminate`, { method: "POST", body: JSON.stringify({ reason }) }),
+  // 结项复盘（四期 A38）：预览去标识结果 → 提交知识中心；或“本项目无可沉淀”写理由
+  retroPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/retro/preview`, { method: "POST" }),
+  retroSubmit: (code, items) =>
+    request(`/api/projects/${encodeURIComponent(code)}/retro/submit`, { method: "POST", body: JSON.stringify({ items }) }),
+  retroSkip: (code, reason) =>
+    request(`/api/projects/${encodeURIComponent(code)}/retro/skip`, { method: "POST", body: JSON.stringify({ reason }) }),
   projectDeletions: (code) => request(`/api/projects/${encodeURIComponent(code)}/deletions`),
   requestEarlyDeletion: (code, request_ref, received_on) =>
     request(`/api/projects/${encodeURIComponent(code)}/deletions`,
@@ -395,6 +401,9 @@ export const api = {
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   exportWord: (code, dcode) => download(`${dpath(code, dcode)}/export`),
   exportPpt: (code, dcode) => download(`${dpath(code, dcode)}/export?format=pptx`),   // 二期 A9
+  // 四期 A33：输出页（按阶段的输出包组件清单）与阶段包一键导出（zip）
+  outputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/outputs`),
+  exportStage: (code, stage) => download(`/api/projects/${encodeURIComponent(code)}/outputs/export?stage=${encodeURIComponent(stage)}`),
   // 四期 A32：Word 回传、编辑器知识侧栏、确认卡证据并排
   wordReturn: (code, dcode, file) => {
     const fd = new FormData();

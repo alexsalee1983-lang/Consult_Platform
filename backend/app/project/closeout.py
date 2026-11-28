@@ -3,20 +3,36 @@
 结项清单：列出未签交付件、未关的卡、待复查（被标“需更新”）的章，逐项关闭后 ready=True。
 项目终止：只有项目经理能做；停止自动推进（autoflow 跳过 terminated_on 非空的项目）、关闭全部待办卡，
 保留期从终止日起算（到期删除仍走 deletion 的到期流程）。审计只记代号与原因长度，不记原因原文。
+
+四期 A38 结项复盘（docs/交付链输入输出方案.md 8.3，两步提交，与结项分开），都只有项目经理能做：
+1. 预览去标识结果 preview()：从已签署交付件的改稿差异（revision_mining.collect，项目代号已换【客户】、已过机密级检测）
+   列出将交给知识中心的候选，界面上可改、可取消勾选；不同意经验积累（flowback_allowed=False）或严格档时不可用。
+2. 提交知识中心 submit()：预览后才可点；送来的条目再换一次项目代号、过 guard，拼成一份 Markdown 经投料箱以项目沉淀投料
+   （之后照常走解析、去标识、起草、审核，不绕过）；确认去标识由项目经理担责，审计记 deid_confirmed_by。
+3. 本项目无可沉淀 skip()：须写理由（计入跳过率，审计 project.retro_skip 只记理由长度）。
+4. 结项：复盘提交或跳过之前不能登记验收（retention.accept 拦 409）；核对清单 checklist() 列未签交付件、未关的卡、
+   需更新的章、未处理修订指令（定制项 proposed / pending_pm）和复盘状态。
+   合同验收标准逐条（A32 合同要点卡）、客户确认凭证（A42）合并后在 checklist() 里接入。
 """
 from __future__ import annotations
 
 from datetime import date
+
+from ..core.db import utcnow
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.permissions import PROJECT_MANAGER, membership
-from ..models import Confirmation, Deliverable, DeliverableSection, Project, User
+from ..models import Confirmation, Customization, Deliverable, DeliverableSection, Project, User
+from ..services import guard
 from . import retention
 
 TERMINATED_NOTE = "项目终止，自动关闭"
+OPEN_CUSTOMIZATION = ("proposed", "pending_pm")       # 未处理的修订指令 / 定制项
+RETRO_FILE = "结项复盘候选.md"
+ITEM_TITLE_MAX, ITEM_TEXT_MAX, ITEMS_MAX = 200, 4000, 50
 
 
 class CloseoutError(Exception):
@@ -36,8 +52,12 @@ def checklist(db: Session, p: Project) -> dict:
         select(DeliverableSection).where(DeliverableSection.deliverable_id.in_(code_of),
                                          DeliverableSection.stale_reason != "")
         .order_by(DeliverableSection.deliverable_id, DeliverableSection.seq))]
-    return {"unsigned": unsigned, "open_cards": cards, "stale_sections": stale,
-            "ready": not (unsigned or cards or stale),
+    pending = [{"id": c.id, "text": c.text, "status": c.status} for c in db.scalars(
+        select(Customization).where(Customization.project_id == p.id,
+                                    Customization.status.in_(OPEN_CUSTOMIZATION)).order_by(Customization.id))]
+    return {"unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
+            "retro": retro_info(p),
+            "ready": not (unsigned or cards or stale or pending) and bool(p.retro_state),
             "terminated_on": p.terminated_on.isoformat() if p.terminated_on else None}
 
 
@@ -64,3 +84,118 @@ def terminate(db: Session, user: User, p: Project, reason: str, today: date | No
                  reason_len=len(reason), closed_cards=closed, deletion_due_on=p.deletion_due_on.isoformat())
     db.commit()
     return p
+
+
+def retro_info(p: Project) -> dict:
+    return {"state": p.retro_state, "reason": p.retro_reason, "by": p.retro_by,
+            "at": p.retro_at.isoformat() if p.retro_at else None, "upload_id": p.retro_upload_id,
+            "previewed": p.retro_previewed_at is not None,
+            "can_submit": p.flowback_allowed and p.tier != "strict"}
+
+
+def _require_manager(db: Session, user: User, p: Project, action: str) -> None:
+    m = membership(db, p.id, user.id)
+    if m is None or m.project_role != PROJECT_MANAGER:
+        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
+                     reason="not_manager")
+        db.commit()
+        raise CloseoutError(403, "只有本项目的项目经理能做结项复盘")
+    if p.deleted_at is not None:
+        raise CloseoutError(409, "项目资料已删除")
+    if p.retro_state:
+        raise CloseoutError(409, "结项复盘已提交或已跳过")
+
+
+def _require_consent(p: Project) -> None:
+    if p.tier == "strict":
+        raise CloseoutError(409, "严格档资料不出现场，只能选“本项目无可沉淀”")
+    if not p.flowback_allowed:
+        raise CloseoutError(409, "客户未同意或已撤回去标识经验积累，只能选“本项目无可沉淀”")
+
+
+def _deid(text: str, code: str) -> str:
+    return text.replace(code, "【客户】") if code else text
+
+
+def _item_text(cand: dict) -> str:
+    lines = []
+    for c in cand["changes"]:
+        if c["before"]:
+            lines.append(f"- 初稿：{c['before']}")
+        if c["after"]:
+            lines.append(f"- 签署稿：{c['after']}")
+    return "\n".join(lines)
+
+
+def preview(db: Session, user: User, p: Project) -> dict:
+    """第 1 步：列出将交给知识中心的去标识候选（不落库正文，只记预览时间）。"""
+    from . import revision_mining
+
+    action = "project.retro_preview"
+    _require_manager(db, user, p, action)
+    _require_consent(p)
+    items: list[dict] = []
+    blocked = 0
+    for d in sorted(p.deliverables, key=lambda x: x.code):
+        if d.status != "signed":
+            continue
+        cands, counts, _ = revision_mining.collect(db, p, d)
+        blocked += counts["blocked"]
+        for c in cands:
+            items.append({"id": f"{d.code}-{c['section']}-{c['kind']}", "deliverable": d.code,
+                          "kind_name": c["kind_name"], "title": c["title"], "text": _item_text(c)})
+    p.retro_previewed_at = utcnow()
+    db.commit()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
+                 items=len(items), blocked=blocked)
+    return {"items": items, "blocked": blocked, "retro": retro_info(p)}
+
+
+def submit(db: Session, user: User, p: Project, items: list[dict]) -> dict:
+    """第 2 步：预览后提交知识中心；项目经理确认去标识并担责。"""
+    from ..kb import intake
+
+    action = "project.retro_submit"
+    _require_manager(db, user, p, action)
+    _require_consent(p)
+    if p.retro_previewed_at is None:
+        raise CloseoutError(409, "先预览去标识结果，再提交知识中心")
+    rows = [(_deid(i.get("title", "").strip(), p.code), _deid(i.get("text", "").strip(), p.code)) for i in items]
+    rows = [(t, x) for t, x in rows if t or x]
+    if not rows:
+        raise CloseoutError(422, "没有勾选要提交的内容；无可沉淀请选“本项目无可沉淀”并写理由")
+    lines = ["# 结项复盘候选", "", "来源：项目沉淀（结项复盘，四期 A38），项目经理已预览并确认去标识，待知识审核。", ""]
+    for t, x in rows:
+        lines += [f"## {t or '（无标题）'}", "", x, ""]
+    md = "\n".join(lines)
+    g = guard.check(md)
+    if g.blocked:
+        kinds = sorted({f.kind for f in g.findings})
+        audit.record(db, actor=user.username, action=action, result="blocked", project_code=p.code,
+                     reason="guard", categories=kinds, items=len(rows))
+        raise CloseoutError(422, g.summary() + "，请删改后再提交")
+    try:
+        res = intake.submit(db, user, RETRO_FILE, md.encode("utf-8"), "text/markdown", project=p.code)
+    except intake.IntakeError as e:
+        raise CloseoutError(e.status, e.detail if isinstance(e.detail, str) else "投料被拒收") from e
+    p.retro_state, p.retro_at, p.retro_by, p.retro_upload_id = "submitted", utcnow(), user.username, res.upload.id
+    db.commit()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
+                 items=len(rows), chars=len(md), upload_id=res.upload.id, deid_confirmed_by=user.username)
+    return {"retro": retro_info(p)}
+
+
+def skip(db: Session, user: User, p: Project, reason: str) -> dict:
+    """本项目无可沉淀：须写理由，计入跳过率。"""
+    action = "project.retro_skip"
+    _require_manager(db, user, p, action)
+    reason = reason.strip()
+    if not reason:
+        raise CloseoutError(422, "请写明本项目无可沉淀的理由")
+    if guard.check(reason).blocked:
+        raise CloseoutError(422, "理由里有机密级内容，请删改后再提交")
+    p.retro_state, p.retro_reason, p.retro_at, p.retro_by = "skipped", reason, utcnow(), user.username
+    db.commit()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
+                 reason_len=len(reason), consent=p.flowback_allowed, tier=p.tier)
+    return {"retro": retro_info(p)}
