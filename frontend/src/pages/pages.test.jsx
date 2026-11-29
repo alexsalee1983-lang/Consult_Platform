@@ -8,6 +8,7 @@ const stub = {};   // 每个用例按需填接口返回；未填的接口一直�
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+  assistSection: (...a) => stub.assistSection(...a),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
@@ -463,6 +464,107 @@ test("写大纲那一行右边直接并排“按表单成稿”“按合同生�
   Object.defineProperty(input, "files", { value: [new File(["合同"], "合同.docx")] });
   await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
   expect(calls).toEqual(["form", "合同.docx"]);
+});
+
+// ---- 四期 A35 改稿：审阅清单、不满意刷新先问原因 ----
+const RL = {
+  round: 2, refresh: { status: "", error: "" }, refresh_max: 2,
+  reasons: [{ reason: "事实不对", action: "fact", hint: "去改事实" }, { reason: "口径不对", action: "customization", hint: "写成定制项" },
+    { reason: "结构不对", action: "outputs", hint: "调组件清单" }, { reason: "写得不好", action: "redraft", hint: "重新起草" }],
+  sections: [{ seq: 1, title: "现状概述", version: 2, human_final: false, changed: true, stale: "", refresh_rounds: 1 },
+    { seq: 2, title: "主要差距", version: 1, human_final: true, changed: false, stale: "", refresh_rounds: 0 }],
+  items: [{ seq: 2, kind: "门禁提醒", hint: "Q-001 阻断：对客结论无证据", rank: 0, changed: false },
+    { seq: 1, kind: "无来源句子", hint: "1 句没有来源标注", rank: 2, changed: true }],
+};
+
+test("交付件页 A35：审阅清单按风险列出、标人工定稿；不满意刷新先问原因", async () => {
+  const sent = [];
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [
+    { seq: 1, title: "现状概述", current_version: 2, unresolved: [], knowledge_updates: [] },
+    { seq: 2, title: "主要差距", current_version: 1, unresolved: [], knowledge_updates: [] }] }, { ...SO, status: "drafting", sign_block: "" });
+  stub.reviewList = async () => RL;
+  stub.section = async () => ({ seq: 1, title: "现状概述", current_version: 2, version: 2, body: "正文 [O-01]", sources: {}, note: "", author: "u1", agent_code: "report-writer", created_at: null, versions: [] });
+  stub.refreshDeliverable = async (code, dcode, reason, seq) => { sent.push([reason, seq]); return { reason, action: "customization", hint: "写成定制项", job_id: null, seqs: [], skipped: [], handoff: [] }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const list = c.querySelector('[aria-label="审阅清单"]');
+  expect(list.textContent).toContain("第 1 章有改动");
+  expect(list.textContent).toContain("人工定稿（刷新时跳过）：第 2 章");
+  expect(list.querySelectorAll("li")[0].textContent).toContain("门禁提醒");
+  const panel = c.querySelector('[aria-label="不满意刷新"]');
+  expect(panel.textContent).toContain("回退到上一版");
+  await act(async () => { [...panel.querySelectorAll("button")].find((b) => b.textContent === "不满意，刷新").click(); });
+  await act(async () => { [...panel.querySelectorAll("button")].find((b) => b.textContent === "口径不对").click(); });
+  expect(sent).toEqual([["口径不对", 1]]);
+  expect(panel.textContent).toContain("写成定制项");
+});
+
+// ---- 四期 A35③ 按组件改稿：PPT 先选页再选元素、Excel 按行改并同步 ----
+test("交付件页 A35③：切到 PPT 选页选元素改要点，切到 Excel 改优先级须写理由", async () => {
+  const sent = [];
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [
+    { seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] }, { ...SO, status: "drafting", sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  stub.section = async () => ({ seq: 1, title: "现状概述", current_version: 1, version: 1, body: "正文 [O-01]", sources: {}, note: "", author: "u1", agent_code: "report-writer", created_at: null, versions: [] });
+  stub.slidePages = async () => ({ code: "D4", actions: [], pages: [
+    { no: 1, seq: 1, title: "1　现状概述", status: "", elements: [{ kind: "title", index: 0, text: "1　现状概述" }] },
+    { no: 2, seq: 1, title: "1　现状概述 · 值守", status: "需更新", elements: [
+      { kind: "title", index: 0, text: "1　现状概述 · 值守" }, { kind: "point", index: 0, text: "夜间无人值守" }] }] });
+  stub.pageAction = async (code, dcode, no, body) => { sent.push(["page", no, body]); return { no, seq: 1, version: 2, status: "人工定稿", hint: "只改了 PPT 这一页对应的正文" }; };
+  stub.findingRows = async () => ({ actions: [], priorities: ["高", "中", "低"], rows: [
+    { fid: "F-01", control_code: "G-01", domain: "值守", item: "7×24 值守", current: "夜间无人值守", recommendation: "", priority: "高",
+      conclusion: "unmet", status: "draft", editable: true, places: [{ deliverable: "D4", seq: 1, pages: [2] }] }] });
+  stub.findingAction = async (code, fid, body) => { sent.push(["row", fid, body]); return { fid, op: body.action, synced: [{ deliverable: "D4", seq: 1, version: 3 }] }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const tabs = c.querySelector('[aria-label="组件切换"]');
+  await act(async () => { [...tabs.querySelectorAll("button")].find((b) => b.textContent === "PPT 汇报").click(); });
+  const ppt = c.querySelector('[aria-label="PPT 汇报"]');
+  expect(ppt.textContent).toContain("需更新");
+  await act(async () => { [...ppt.querySelectorAll('[aria-label="页缩略图"] button')][1].click(); });
+  await act(async () => { [...ppt.querySelectorAll('[aria-label="当前页"] button')].find((b) => b.textContent.includes("夜间无人值守")).click(); });
+  const input = ppt.querySelector('[aria-label="改后的文字"]');
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "夜间由外包值守"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { [...ppt.querySelectorAll("button")].find((b) => b.textContent === "改这一处").click(); });
+  expect(sent[0]).toEqual(["page", 2, { action: "edit", element: "point", index: 0, text: "夜间由外包值守" }]);
+  expect(ppt.textContent).toContain("标人工定稿");
+  await act(async () => { [...tabs.querySelectorAll("button")].find((b) => b.textContent === "Excel 发现表").click(); });
+  const xl = c.querySelector('[aria-label="Excel 发现表"]');
+  expect(xl.textContent).toContain("PPT 第 2 页");
+  await act(async () => { xl.querySelector("tbody tr").click(); });
+  const btn = [...xl.querySelectorAll("button")].find((b) => b.textContent === "改优先级");
+  expect(btn.disabled).toBe(true);
+  const sel = xl.querySelector('[aria-label="优先级"]');
+  const why = xl.querySelector('[aria-label="改优先级的理由"]');
+  await act(async () => { sel.value = "中"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(why, "客户已有夜班外包合同"); why.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { btn.click(); });
+  expect(sent[1]).toEqual(["row", "F-01", { action: "priority", priority: "中", reason: "客户已有夜班外包合同" }]);
+  expect(xl.textContent).toContain("同步到 D4 第 1 章");
+});
+
+// ---- 四期 A35② 选中一段给 2～3 种改法 ----
+test("写稿助手 A35②：选中一段给几种改法，一键选用替换原区间", async () => {
+  const { default: AssistPanel } = await import("../components/AssistPanel.jsx");
+  const sel = { from: 0, to: 11, text: "值班台交接记录为纸质。" };
+  const replaced = [];
+  let sent;
+  stub.assistSection = async (code, dcode, seq, body) => { sent = body;
+    return { text: "【改法1】…", options: ["交接仍为纸质记录。", "值班交接靠纸质。"], sources: { counts: {}, unresolved: [] } }; };
+  const c = await render(<AssistPanel code="BANK-A" dcode="D4" seq={1} getContext={() => sel.text} getRange={() => sel}
+    onInsert={() => {}} onReplace={(t, x) => { replaced.push([t.text, x]); return true; }} request={null} />);
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "几种改法").click(); });
+  const box = c.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, "更直接");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "给几种改法").click(); });
+  expect(sent.mode).toBe("options");
+  expect(sent.selection).toBe(sel.text);
+  const list = c.querySelector('[aria-label="几种改法"]');
+  expect(list.querySelectorAll("li").length).toBe(2);
+  await act(async () => { [...list.querySelectorAll("button")].find((b) => b.textContent === "选用改法 2").click(); });
+  expect(replaced).toEqual([[sel.text, "值班交接靠纸质。"]]);
+  expect(c.textContent).toContain("回退这次改写");
 });
 
 // ---- 四期 A32：合同要点卡（输入页） ----

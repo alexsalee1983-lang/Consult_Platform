@@ -147,7 +147,7 @@ def test_summary_aggregates_sources_and_practice_rejects(on):
         assert r.status_code == 200, r.text
         data = r.json()
         assert data["project"] == code
-        assert data["by_source"] == {"revision": 3, "review_waiver": 0, "practice_reject": 1}
+        assert data["by_source"] == {"revision": 3, "review_waiver": 0, "practice_reject": 1, "rework": 0}
         keys = {(x["section_key"], x["source"]): x["count"] for x in data["by_section"]}
         assert keys == {("D4.1", "revision"): 3, ("", "practice_reject"): 1}
         whole = c.get(URL).json()

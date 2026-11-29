@@ -115,6 +115,14 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/outputs"),                       # 四期 A33
     ("GET", "/api/projects/BANK-A/outputs/export?stage=启动"),
     ("GET", "/api/projects/BANK-A/outputs/export"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/review-list"),                 # 四期 A35
+    ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/intent"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/refresh"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/rollback"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/pages"),                       # 四期 A35③
+    ("POST", "/api/projects/BANK-A/deliverables/D4/pages/1"),
+    ("GET", "/api/projects/BANK-A/components/findings"),
+    ("POST", "/api/projects/BANK-A/components/findings/F-01"),
     ("GET", "/api/projects/BANK-A/knowledge-updates"),
     ("GET", "/api/projects/BANK-A/assessment"),
     ("GET", "/api/projects/BANK-A/confirmations"),
@@ -157,6 +165,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/submit"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/sign"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/return"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D3/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/revise"),
