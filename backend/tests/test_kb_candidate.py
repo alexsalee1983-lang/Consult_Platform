@@ -20,7 +20,7 @@ from app.models import AuditLog, Job, KbChunk, KbVersion, User
 
 from .conftest import create_user
 
-LAW = "示范条例\n第一条 为了规范示范管理，制定本条例。\n第二条 运营者应当建立管理制度。\n第三条 本条例自公布之日起施行。\n"
+LAW = "示范条例\n第一条 为了规范示范管理，制定本条例。\n第二条 影子候选期内运营者应当建立管理制度。\n第三条 本条例自公布之日起施行。\n"
 HEAD = "文件名,名称,文号/标准号,现行状态,原网址,获取方式,sha256\n"
 LATER = timedelta(days=8)
 
@@ -78,7 +78,7 @@ def test_source_publish_lands_candidate_and_shadow_search(tmp_path):
         assert all(v.candidate_since is not None and v.item.current_version_id is None for v in vs)
         assert all(db.scalar(select(func.count()).where(KbChunk.version_id == v.id)) for v in vs)
         doc_ids = {v.item.doc_id for v in vs}
-        q = f"{title} 运营者应当建立管理制度"
+        q = f"{title} 影子候选期内运营者应当建立管理制度"   # 本文件独有的词：共享库里同文条目多，免得挤出前 50
         # 交付侧检索（默认）查不到候选，知识侧用户也一样
         assert not doc_ids & _doc_ids(search.search(db, db.merge(consultant), q, layer="L4", limit=50))
         assert not doc_ids & _doc_ids(search.search(db, db.merge(checker), q, layer="L4", limit=50))
@@ -123,7 +123,7 @@ def test_promote_dry_run_then_promote(tmp_path):
         vs = _versions(db, title)
         assert {(v.status, v.candidate_result) for v in vs} == {("published", "promoted")}
         assert all(v.item.current_version_id == v.id for v in vs)
-        q = f"{title} 运营者应当建立管理制度"
+        q = f"{title} 影子候选期内运营者应当建立管理制度"   # 本文件独有的词：共享库里同文条目多，免得挤出前 50
         assert {v.item.doc_id for v in vs} & _doc_ids(search.search(db, db.merge(consultant), q, layer="L4", limit=50))
         log = db.scalar(select(AuditLog).where(AuditLog.action == "kb.candidate_promote").order_by(AuditLog.id.desc()))
         assert "运营者" not in log.detail and title not in log.detail
@@ -148,7 +148,7 @@ def test_revision_keeps_old_published_until_promoted(tmp_path, monkeypatch):
         item = v2.item
         v1 = next(v for v in item.versions if v.version == 1)
         assert v2.status == "candidate" and item.current_version_id == v1.id and v1.status == "published"
-        q = f"{title} 运营者应当建立管理制度"
+        q = f"{title} 影子候选期内运营者应当建立管理制度"   # 本文件独有的词：共享库里同文条目多，免得挤出前 50
         live = search.search(db, db.merge(consultant), q, layer="L4", limit=50)["items"]
         assert (item.doc_id, 1) in {(h["doc_id"], h["version"]) for h in live}
         shadow = search.search(db, db.merge(checker), q, layer="L4", include_candidates=True, limit=50)["items"]

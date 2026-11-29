@@ -26,7 +26,7 @@ from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
 from .kb import agent_review, batches, candidate, deid_flow, gap_manual, gap_pool, intake, reconfirm_agent, search  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
-from .project import autoflow, deletion, evidence, form_import, my_tasks, quality, revise, runs, selfeval, stages  # noqa: F401  注册 project.parse、project.delete 等
+from .project import autoflow, contract_checks, deletion, evidence, form_import, my_tasks, quality, revise, runs, selfeval, stages  # noqa: F401  注册 project.parse、project.delete 等
 from .services import jobs, ops, runtime_config
 
 POLL_SECONDS = 5
@@ -92,7 +92,7 @@ def _handle_signal(signum, frame) -> None:  # noqa: ARG001
 
 
 def _scan_due() -> None:
-    """平台规则：为保留期已到期的项目发起删除申请，等项目负责人确认（可重复执行，多个 worker 同时跑也不会重复发起）。"""
+    """平台规则：为保留期已到期的项目发起删除申请，等咨询业务负责人确认（可重复执行，多个 worker 同时跑也不会重复发起）。"""
     try:
         with SessionLocal() as db:
             made = deletion.scan_due(db)
