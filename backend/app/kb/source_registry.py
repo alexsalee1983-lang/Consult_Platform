@@ -170,7 +170,8 @@ def update(db: Session, user: User, code: str, changes: dict) -> KbSource:
     return src
 
 
-def transition(db: Session, user: User, code: str, to: str, reason: str = "") -> KbSource:
+def check_transition(db: Session, user: User, code: str, to: str, reason: str = "") -> KbSource:
+    """只校验不写库（kb-source-transition --dry-run 也走这里，四期 A48）；不通过抛 SourceError。"""
     src = get(db, code)
     reason = (reason or "").strip()
     if to not in STATUSES:
@@ -186,6 +187,12 @@ def transition(db: Session, user: User, code: str, to: str, reason: str = "") ->
         raise SourceError(422, f"转{STATUS_LABELS[to]}必须写理由")
     if reason and guard.check(reason).blocked:
         raise SourceError(422, "理由含机密级内容，请修改")
+    return src
+
+
+def transition(db: Session, user: User, code: str, to: str, reason: str = "") -> KbSource:
+    src = check_transition(db, user, code, to, reason)
+    reason = (reason or "").strip()
     before = src.status
     src.status, src.updated_at = to, utcnow()
     if to == "active":
