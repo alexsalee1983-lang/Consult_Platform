@@ -18,6 +18,7 @@ GET  /api/projects/{code}/deliverables/{dcode}/form/import              最近�
 严格档项目只收占位符版本（真名、IP、系统名 422）；已签署的交付件写入 409；机密级命中 422（不保存）。规则见 app/project/deliverables.py。
 """
 from datetime import datetime
+from typing import Annotated
 
 from urllib.parse import quote
 
@@ -39,6 +40,7 @@ from ..project import export_pptx
 from ..project import form_import
 from ..project import outward
 from ..project import outputs as outputs_svc
+from ..project import provenance
 from ..project import forms as forms_svc
 from ..project import kb_impact, loops
 from ..products import config as product_config
@@ -82,6 +84,9 @@ class SectionIn(BaseModel):
     body: str = Field(min_length=1, max_length=svc.MAX_BODY_CHARS)
     note: str = Field(default="", max_length=svc.MAX_NOTE)
     base_version: int | None = None
+    # 五期 B30：本次编辑里写稿助手插入的内容，只用来判定段落来源（Agent 生成），不存原文
+    assist_inserted: list[Annotated[str, Field(max_length=provenance.MAX_INSERTED_CHARS)]] = Field(
+        default_factory=list, max_length=provenance.MAX_INSERTED)
 
 
 class VersionMeta(BaseModel):
@@ -105,6 +110,7 @@ class SectionDetail(BaseModel):
     agent_code: str
     created_at: datetime | None
     versions: list[VersionMeta]
+    blocks: list[dict] = []      # 五期 B30：按段来源（段落原文 + 来源标签），见 app/project/provenance.py
 
 
 def _raise(e: svc.DeliverableError):
@@ -141,7 +147,8 @@ def _section(d: Deliverable, seq: int, version: int | None = None) -> SectionDet
     return SectionDetail(seq=s.seq, title=s.title, current_version=s.current_version, version=v.version if v else 0,
                          body=v.body if v else "", sources=v.sources if v else {}, note=v.note if v else "",
                          author=v.author if v else "", agent_code=v.agent_code if v else "",
-                         created_at=v.created_at if v else None, versions=metas)
+                         created_at=v.created_at if v else None, versions=metas,
+                         blocks=provenance.for_review(v) if v else [])
 
 
 class KnowledgeUpdate(BaseModel):
@@ -280,7 +287,8 @@ def put_section(code: str, dcode: str, seq: int, body: SectionIn, db: Session = 
                 user: User = Depends(current_user)):
     p, d = _load(db, code, dcode, user)
     try:
-        svc.write_section(db, user, p, d, seq, body.body, note=body.note, base_version=body.base_version)
+        svc.write_section(db, user, p, d, seq, body.body, note=body.note, base_version=body.base_version,
+                          inserted=body.assist_inserted)
     except svc.DeliverableError as e:
         _raise(e)
     db.refresh(d)

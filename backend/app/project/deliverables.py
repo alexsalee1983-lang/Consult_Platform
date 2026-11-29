@@ -36,6 +36,7 @@ from ..services import gateway, guard
 from . import cards
 from . import evidence as evidence_svc
 from . import judgment
+from . import provenance
 
 MAX_SECTIONS = 50
 MAX_TITLE = 200
@@ -204,7 +205,7 @@ def set_outline(db: Session, user: User, project: Project, d: Deliverable, title
 
 def write_section(db: Session, user: User, project: Project, d: Deliverable, seq: int, body: str, *,
                   note: str = "", agent_code: str = "", base_version: int | None = None,
-                  structured: dict | None = None) -> WriteResult:
+                  structured: dict | None = None, inserted: list[str] | None = None) -> WriteResult:
     action = "deliverable.write"
     _check_writable(db, user, project, d, action)
     s = require_section(d, seq)
@@ -226,6 +227,8 @@ def write_section(db: Session, user: User, project: Project, d: Deliverable, seq
     if current is not None and current.body_sha == sha:
         raise DeliverableError(409, f"第 {seq} 章内容与当前版本 v{s.current_version} 相同，没有新建版本")
     sources = parse_sources(db, project, body)
+    # 五期 B30：逐段来源（与上一版逐字相同的段落沿用来源；inserted 是写稿助手插入的内容，只比对不存）
+    sources["blocks"] = provenance.build(db, body, agent_code=agent_code, previous=current, inserted=inserted)
     if structured is not None:                     # 四期 A34：结构化真源随本版本存（见 app/project/structured.py）
         sources = {**sources, "structured": structured}
     gone = evidence_svc.withdrawn_codes(db, project)
