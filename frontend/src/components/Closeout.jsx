@@ -57,7 +57,6 @@ function SignProofs({ code, proofs, onDone }) {
 function Pause({ p, onDone }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
-  const [kind, setKind] = useState("terminate");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
