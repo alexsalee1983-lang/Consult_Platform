@@ -396,9 +396,10 @@ def _xml(z: zipfile.ZipFile, name: str) -> ET.Element | None:
     if name not in z.namelist():
         return None
     raw = z.read(name)
-    if b"<!DOCTYPE" in raw[:4096].upper() or b"<!ENTITY" in raw.upper():
+    head = raw.upper()
+    if b"<!DOCTYPE" in head or b"<!ENTITY" in head:
         raise ParseError("文件含不安全的 XML 声明，已拒收")
-    return ET.fromstring(raw)
+    return ET.fromstring(raw)  # nosec B314  上一行已整段拒收 DOCTYPE/ENTITY，无实体扩展、外部实体可用
 
 
 def _xlsx(data: bytes) -> ParsedDoc:
