@@ -108,6 +108,11 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/sign-proofs", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/sign-proofs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/client-comments", None), (404, 404, 403, 403, 403)),
+    # 五期 A22：意见挂原文，成员可看；处理时键不存在 404（不改 BANK-A）；非成员 404
+    (("GET", "/api/projects/BANK-A/deliverables/D7/comments", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deliverables/D7/comments/C999999", {"decision": "adopt"}),
+     (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/comments/C1", {"decision": "adopt"}), (404, 404, 403, 403, 403)),
     # 四期 A38 结项复盘：项目经理做；空理由 422、未预览就提交 409（都不改 BANK-A）；预览用非成员项目 → 404
     (("POST", "/api/projects/BANK-A/retro/skip", {"reason": ""}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/retro/submit", {"items": []}), (409, 404, 403, 403, 403)),

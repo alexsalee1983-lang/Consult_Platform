@@ -5,6 +5,7 @@ import { useAuth } from "../auth.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
 import AssistPanel from "../components/AssistPanel.jsx";
 import KbSidebar from "../components/KbSidebar.jsx";
+import CommentsPanel from "../components/CommentsPanel.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import Customizations from "../components/Customizations.jsx";
 import DocBody from "../components/DocBody.jsx";
@@ -286,6 +287,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, sections = [] })
           <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
             <AssistPanel code={code} dcode={dcode} seq={seq} getContext={() => bodyRef.current}
               getRange={selectionRange} onInsert={insertReply} onReplace={replaceReply} request={askReq} />
+            <CommentsPanel code={code} dcode={dcode} seq={seq} />
             <KbSidebar code={code} dcode={dcode} seq={seq} onInsert={insertReply} />
           </div>
           </div>

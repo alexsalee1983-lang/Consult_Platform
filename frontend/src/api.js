@@ -463,6 +463,9 @@ export const api = {
     fd.append("decisions", JSON.stringify(decisions));
     return request(`${dpath(code, dcode)}/component-return`, { method: "POST", body: fd });
   },
+  comments: (code, dcode) => request(`${dpath(code, dcode)}/comments`),   // 五期 A22 评审意见挂原文
+  disposeComment: (code, dcode, key, decision, reason) =>
+    request(`${dpath(code, dcode)}/comments/${encodeURIComponent(key)}`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
   kbSuggest: (code, dcode, seq, q) =>
     request(`${dpath(code, dcode)}/sections/${seq}/kb-suggest${q ? `?q=${encodeURIComponent(q)}` : ""}`),
   cardEvidence: (code) => request(`/api/projects/${encodeURIComponent(code)}/confirmations/evidence`),
