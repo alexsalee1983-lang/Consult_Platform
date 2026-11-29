@@ -5,14 +5,18 @@
   Markdown 的 HTML 注释、网页的注释和隐藏元素（hidden、display:none 等）去掉；零宽、方向控制等不可见格式字符去掉。去掉的段数记在 ParsedDoc.hidden，只记个数。
 - 文件类型以内容判断（文件头），扩展名只作参考：.docx 必须是 zip、PDF 必须以 %PDF 开头、文本必须能按 UTF-8 解码。
 - 网页（.html/.htm）用标准库 html.parser 去标签取正文，丢弃脚本、样式、导航、页头页脚；h1～h6 作章节标题。
+- 四期 A49：只设所有者口令（无打开口令）的 PDF 先用空口令解开再解析；Excel（.xlsx，标准库读，每个工作表一节、每行一段，
+  公式只取缓存值，带宏拒收）；PowerPoint（.pptx，每页一节，取文本框、表格、备注，隐藏页不取）；OSCAL catalog JSON（每个控制项一节）。
 - 扫描件（PDF 每页几乎没有文字）判为不支持：OCR 一期不做（决策记录 2026-11-08），提示提供文字版。
 - 解析结果只给调用方，不写日志；出错时只抛 ParseError 的安全说明，不带文件内容。
 """
 from __future__ import annotations
 
 import io
+import json
 import re
 import zipfile
+from xml.etree import ElementTree as ET
 from html.parser import HTMLParser
 from dataclasses import asdict, dataclass, field
 
@@ -24,7 +28,10 @@ CHUNK_CHARS = 800                      # 检索片段目标长度
 CHUNK_OVERLAP = 100
 
 EXTENSIONS = {".docx": "docx", ".pdf": "pdf", ".md": "markdown", ".markdown": "markdown", ".txt": "text",
-              ".html": "html", ".htm": "html"}
+              ".html": "html", ".htm": "html", ".xlsx": "xlsx", ".pptx": "pptx", ".json": "oscal"}
+ZIP_PART = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml", "pptx": "ppt/presentation.xml"}
+KINDS_MSG = ("Word（.docx）、PDF、Excel（.xlsx）、PowerPoint（.pptx）、OSCAL 控制框架（.json）、"
+             "Markdown（.md）、网页（.html）和纯文本（.txt）")
 
 
 class ParseError(ValueError):
@@ -59,10 +66,12 @@ class ParsedDoc:
 def detect_kind(filename: str, data: bytes) -> str:
     ext = ("." + filename.rsplit(".", 1)[-1].lower()) if "." in filename else ""
     kind = EXTENSIONS.get(ext)
+    if ext in (".xlsm", ".pptm", ".docm"):
+        raise ParseError("带宏的 Office 文件不收，请另存为不含宏的格式")
     if kind is None:
-        raise ParseError("只支持 Word（.docx）、PDF、Markdown（.md）、网页（.html）和纯文本（.txt）；旧版 .doc 请另存为 .docx")
-    if kind == "docx" and not data.startswith(b"PK\x03\x04"):
-        raise ParseError("文件内容不是 .docx 格式")
+        raise ParseError(f"只支持 {KINDS_MSG}；旧版 .doc 请另存为 .docx（.xls、.ppt 另存为 .xlsx、.pptx）")
+    if kind in ZIP_PART and not data.startswith(b"PK\x03\x04"):
+        raise ParseError(f"文件内容不是 .{kind} 格式")
     if kind == "pdf" and not data.lstrip()[:5].startswith(b"%PDF-"):
         raise ParseError("文件内容不是 PDF 格式")
     if kind == "html" and not re.search(rb"<[a-zA-Z!]", data[:65536]):
@@ -76,7 +85,8 @@ def parse(filename: str, data: bytes) -> ParsedDoc:
     if len(data) > MAX_BYTES:
         raise ParseError(f"文件超过 {MAX_BYTES // 1024 // 1024}MB")
     kind = detect_kind(filename, data)
-    doc = {"docx": _docx, "pdf": _pdf, "markdown": _markdown, "html": _html, "text": _text}[kind](data)
+    doc = {"docx": _docx, "pdf": _pdf, "markdown": _markdown, "html": _html, "text": _text,
+           "xlsx": _xlsx, "pptx": _pptx, "oscal": _oscal}[kind](data)
     _clean(doc)
     doc.sections = [s for s in doc.sections if s.text.strip()]
     if not doc.sections:
@@ -281,15 +291,27 @@ def _by_headings(lines) -> list[Section]:
     return sections
 
 
+def _open_zip(kind: str, data: bytes) -> zipfile.ZipFile:
+    """Office 文件头校验：必须是 zip、含对应主部件、不带宏、解压后不过大（压缩炸弹）。"""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile as e:
+        raise ParseError(f"文件内容不是 .{kind} 格式") from e
+    names = z.namelist()
+    if ZIP_PART[kind] not in names:
+        raise ParseError(f"文件内容不是 .{kind} 格式")
+    if any(n.lower().endswith("vbaproject.bin") for n in names):
+        raise ParseError("带宏的 Office 文件不收，请另存为不含宏的格式")
+    if sum(i.file_size for i in z.infolist()) > 20 * MAX_BYTES:
+        raise ParseError("文件解压后过大")
+    return z
+
+
 def _docx(data: bytes) -> ParsedDoc:
     import docx
 
     try:
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            if "word/document.xml" not in z.namelist():
-                raise ParseError("文件内容不是 .docx 格式")
-            if sum(i.file_size for i in z.infolist()) > 20 * MAX_BYTES:   # 压缩炸弹
-                raise ParseError("文件解压后过大")
+        _open_zip("docx", data).close()
         d = docx.Document(io.BytesIO(data))
     except ParseError:
         raise
@@ -345,7 +367,12 @@ def _pdf(data: bytes) -> ParsedDoc:
     try:
         reader = pypdf.PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
-            raise ParseError("PDF 已加密，请提供未加密的文件")
+            try:            # 只设所有者口令（限制打印复制）的用空口令打开；要打开口令的仍拒收
+                opened = reader.decrypt("")
+            except Exception:  # noqa: BLE001  如 AES 加密而未装解密库
+                opened = 0
+            if not opened:
+                raise ParseError("PDF 已加密，请提供未加密的文件")
         n = len(reader.pages)
         if n > MAX_PDF_PAGES:
             raise ParseError(f"PDF 超过 {MAX_PDF_PAGES} 页，请拆分后上传")
@@ -358,6 +385,148 @@ def _pdf(data: bytes) -> ParsedDoc:
     if n and total / n < SCANNED_CHARS_PER_PAGE:
         raise ParseError("这是扫描件（几乎没有可提取的文字），一期不做文字识别，请提供文字版 PDF 或 Word")
     return ParsedDoc("pdf", [Section(f"第 {i} 页", p) for i, p in enumerate(pages, 1) if p], pages=n)
+
+
+_X = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+
+
+def _xml(z: zipfile.ZipFile, name: str) -> ET.Element | None:
+    """读 zip 里的 XML 部件；OOXML 不用 DTD，带 DOCTYPE 的一律拒收（防实体扩展、外部实体）。"""
+    if name not in z.namelist():
+        return None
+    raw = z.read(name)
+    if b"<!DOCTYPE" in raw[:4096].upper() or b"<!ENTITY" in raw.upper():
+        raise ParseError("文件含不安全的 XML 声明，已拒收")
+    return ET.fromstring(raw)
+
+
+def _xlsx(data: bytes) -> ParsedDoc:
+    """标准库读 .xlsx：工作表名取 workbook.xml，每个工作表一节、每行一段（单元格用“ | ”连），公式只取缓存值。"""
+    sections: list[Section] = []
+    hidden = 0
+    try:
+        with _open_zip("xlsx", data) as z:
+            sst = _xml(z, "xl/sharedStrings.xml")
+            shared = ["".join(t.text or "" for t in si.iter(_X + "t")) for si in sst] if sst is not None else []
+            rels = _xml(z, "xl/_rels/workbook.xml.rels")
+            target = {r.get("Id"): r.get("Target", "") for r in rels} if rels is not None else {}
+            wb = _xml(z, "xl/workbook.xml")
+            for i, sh in enumerate(wb.iter(_X + "sheet") if wb is not None else [], 1):
+                if sh.get("state") in ("hidden", "veryHidden"):
+                    hidden += 1                   # 隐藏工作表、隐藏行不取（B42 第②层）
+                    continue
+                t = target.get(sh.get(_R + "id"), f"worksheets/sheet{i}.xml").lstrip("/")
+                ws = _xml(z, t if t.startswith("xl/") else "xl/" + t)
+                if ws is None:
+                    continue
+                rows = []
+                for row in ws.iter(_X + "row"):
+                    if row.get("hidden") in ("1", "true"):
+                        hidden += 1
+                        continue
+                    cells = [_xlsx_cell(c, shared) for c in row.iter(_X + "c")]
+                    if any(cells):
+                        rows.append(" | ".join(cells))
+                sections.append(Section((sh.get("name") or f"工作表 {i}")[:100], "\n".join(rows)))
+    except ParseError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise ParseError("Excel 文件无法打开（可能已损坏或加密）") from e
+    doc = ParsedDoc("xlsx", sections)
+    doc.hidden = hidden
+    return doc
+
+
+def _xlsx_cell(c: ET.Element, shared: list[str]) -> str:
+    if c.get("t") == "inlineStr":
+        return "".join(t.text or "" for t in c.iter(_X + "t")).strip()
+    v = c.find(_X + "v")                          # 公式 <f> 不取，只取缓存值 <v>
+    if v is None or v.text is None:
+        return ""
+    if c.get("t") == "s":
+        try:
+            return shared[int(v.text)].strip()
+        except (ValueError, IndexError):
+            return ""
+    return v.text.strip()
+
+
+def _pptx(data: bytes) -> ParsedDoc:
+    """python-pptx 读 .pptx：每页一节（标题作章节名，无标题用“第 n 页”），取文本框、表格、备注；隐藏页不取。"""
+    from pptx import Presentation
+
+    sections: list[Section] = []
+    hidden = 0
+    try:
+        _open_zip("pptx", data).close()
+        prs = Presentation(io.BytesIO(data))
+        for n, slide in enumerate(prs.slides, 1):
+            if slide._element.get("show") in ("0", "false"):
+                hidden += 1
+                continue
+            title_shape = slide.shapes.title
+            title = (title_shape.text_frame.text.strip() if title_shape is not None else "") or f"第 {n} 页"
+            parts = [t for sh in slide.shapes if sh is not title_shape for t in _pptx_shape(sh)]
+            if slide.has_notes_slide:
+                notes = slide.notes_slide.notes_text_frame
+                if notes is not None and notes.text.strip():
+                    parts.append(notes.text.strip())
+            sections.append(Section(title[:100], "\n".join(parts)))
+    except ParseError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise ParseError("PowerPoint 文件无法打开（可能已损坏或加密）") from e
+    doc = ParsedDoc("pptx", sections)
+    doc.hidden = hidden
+    return doc
+
+
+def _pptx_shape(sh) -> list[str]:
+    if hasattr(sh, "shapes"):                     # 组合形状
+        return [t for s in sh.shapes for t in _pptx_shape(s)]
+    if getattr(sh, "has_table", False):
+        return ["\n".join(" | ".join(c.text.strip().replace("\n", " ") for c in r.cells) for r in sh.table.rows)]
+    if sh.has_text_frame and sh.text_frame.text.strip():
+        return [sh.text_frame.text.strip()]
+    return []
+
+
+_OSCAL_ONLY = "JSON 只收 OSCAL 控制框架（catalog）"
+
+
+def _oscal(data: bytes) -> ParsedDoc:
+    """OSCAL catalog：每个 control（含增强项）一节，章节名“id title”，正文取 parts 的 prose；非 OSCAL catalog 拒收。"""
+    try:
+        root = json.loads(_decode_text(data))
+    except (ValueError, ParseError) as e:
+        raise ParseError(_OSCAL_ONLY) from e
+    cat = root.get("catalog") if isinstance(root, dict) else None
+    if not isinstance(cat, dict):
+        raise ParseError(_OSCAL_ONLY)
+    sections: list[Section] = []
+
+    def prose(parts) -> list[str]:
+        out: list[str] = []
+        for p in parts if isinstance(parts, list) else []:
+            if isinstance(p, dict):
+                if isinstance(p.get("prose"), str) and p["prose"].strip():
+                    out.append(p["prose"].strip())
+                out += prose(p.get("parts"))
+        return out
+
+    def walk(node: dict) -> None:
+        for key in ("controls", "groups"):
+            for c in node.get(key) or []:
+                if not isinstance(c, dict):
+                    continue
+                if key == "controls":
+                    head = f"{c.get('id', '')} {c.get('title', '')}".strip()[:100]
+                    sections.append(Section(head, "\n".join(prose(c.get("parts")))))
+                walk(c)
+
+    walk(cat)
+    return ParsedDoc("oscal", sections)
 
 
 # ---- 切分 ----
