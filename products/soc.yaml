@@ -258,7 +258,7 @@ chain:
   - {id: d8-ch2-impact, chapter: SOC.D8.ch2, type: MTD, query: 业务影响 排序 风险 管理层语言, need: 1, required: false, expert_review: pending}
   - {id: d8-ch3-model, chapter: SOC.D8.ch3, type: MTD, query: SOC 组织模式 概览 目标运营模型, need: 1, required: false, expert_review: pending}
   - {id: d8-ch4-budget, chapter: SOC.D8.ch4, type: MTD, query: 投资优先级 预算估算 资源需求 速赢, need: 2, required: false, expert_review: pending}
-  - {id: d8-ch5-obj, chapter: SOC.D8.ch5, type: OBJ, query: 管理层 异议 看不到价值 不需要 SOC 等保已做, need: 2, required: false, expert_review: pending}
+  - {id: d8-ch5-obj, chapter: SOC.D8.ch5, type: OBJ, query: 需要管理层决策 预算 编制 投入 异议 看不到价值 等保已做, need: 2, required: false, expert_review: pending}
   - {id: d8-ch5-tpl, chapter: SOC.D8.ch5, type: TPL, query: 高层汇报 模板 决策事项, need: 1, required: false, expert_review: pending}
 gates:
 - id: soc-sections
