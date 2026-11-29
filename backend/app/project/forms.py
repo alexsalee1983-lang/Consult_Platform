@@ -1,6 +1,6 @@
 """四期 A14：D1、D2 表单与自动成稿。
 
-表单定义放在 `products/forms/<交付件编号>.yaml`（各产品通用）。顾问填表提交后，平台按模板**程序成稿**（不调模型）：
+表单定义放在 `products/forms/<交付件编号>.yaml`（各产品通用），C15 起产品可另放 `products/forms/<产品>/<编号>.yaml` 优先使用。顾问填表提交后，平台按模板**程序成稿**（不调模型）：
 设置大纲，再把有字段的章节逐章写成第 1 版；没有字段的章节只进大纲、留给 Agent 起草（如 D2 访谈提纲）。
 - 模板用 `{key}` 引用字段，按空行分段；一段里引用的字段全为空就整段去掉。list 字段每行一项，渲染为 Markdown 列表。
 - `fixed` 段落由平台固定写入（资质边界、资料红线），顾问不能改；`fixed_by_tier` 按项目档位追加固定段落（#468 客户数据保护安排）。
@@ -123,10 +123,14 @@ def _load(path: str, mtime: float, code: str) -> Form:
     return _parse(yaml.safe_load(Path(path).read_text(encoding="utf-8")), code)
 
 
-def load_form(code: str) -> Form | None:
+def load_form(code: str, product: str = "") -> Form | None:
+    """C15：先读 products/forms/<产品小写>/<编号>.yaml（产品表单），没有就用通用版。"""
     if not re.fullmatch(r"D\d", code or ""):
         return None
-    path = catalog_dir() / "products" / "forms" / f"{code}.yaml"
+    base = catalog_dir() / "products" / "forms"
+    path = base / f"{code}.yaml"
+    if re.fullmatch(r"[A-Za-z0-9]+", product or "") and (base / product.lower() / f"{code}.yaml").is_file():
+        path = base / product.lower() / f"{code}.yaml"
     if not path.is_file():
         return None
     return _load(str(path), path.stat().st_mtime, code)

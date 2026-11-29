@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..agents import call
+from ..agents.knowledge import product_code
 from ..core import audit
 from ..core.db import SessionLocal
 from ..core.permissions import membership
@@ -65,7 +66,7 @@ def _prefix(project: Project, token: str) -> str:
 
 
 def start(db: Session, user: User, project: Project, d: Deliverable, filename: str, data: bytes) -> int:
-    form = load_form(d.code)
+    form = load_form(d.code, product_code(project.service))
     if form is None or not import_fields(form):
         raise ImportError_(404, f"{d.code} 没有可导入的表单")
     try:
@@ -120,7 +121,7 @@ def _message(form: Form, text: str) -> str:
 
 
 def run(db: Session, user: User, project: Project, d: Deliverable, prefix: str) -> dict:
-    form = load_form(d.code)
+    form = load_form(d.code, product_code(project.service))
     if form is None:
         raise jobs.JobError("表单不存在", retry=False)
     text = storage.get(evidence.AREA, prefix + "contract.txt").decode("utf-8")
