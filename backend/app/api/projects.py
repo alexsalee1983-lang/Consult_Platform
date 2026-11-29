@@ -152,6 +152,7 @@ def set_acceptance(code: str, body: AcceptanceIn, db: Session = Depends(get_db),
 
 class TerminateIn(BaseModel):
     reason: str = Field(default="", max_length=200)   # 空原因在服务里判 422，非成员先得 404
+    kind: str = Field(default="terminate", max_length=16)   # 四期 A42：terminate 终止 / early_close 提前结项
 
 
 @router.get("/projects/{code}/closeout")
@@ -166,8 +167,38 @@ def terminate_project(code: str, body: TerminateIn, db: Session = Depends(get_db
     """四期 A31 ⑦项目终止：项目经理操作；停自动推进、关待办、保留期从终止日起算。"""
     p = project_for_member(db, code, user, selectinload(Project.confirmations))
     try:
-        closeout.terminate(db, user, p, body.reason)
+        closeout.terminate(db, user, p, body.reason, kind=body.kind)
     except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from None
+    return _out(db, p)
+
+
+class PauseIn(BaseModel):
+    reason: str = Field(default="", max_length=200)
+
+
+@router.post("/projects/{code}/pause", response_model=ProjectOut)
+def pause_project(code: str, body: PauseIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """四期 A42 项目暂停：项目经理操作；冻结关口推进与提醒，恢复后照常。"""
+    from ..project import client_docs
+
+    p = project_for_member(db, code, user, selectinload(Project.confirmations))
+    try:
+        client_docs.pause(db, user, p, body.reason)
+    except client_docs.ClientDocError as e:
+        raise HTTPException(e.status, e.detail) from None
+    return _out(db, p)
+
+
+@router.post("/projects/{code}/resume", response_model=ProjectOut)
+def resume_project(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """四期 A42 恢复暂停的项目（项目经理）。"""
+    from ..project import client_docs
+
+    p = project_for_member(db, code, user, selectinload(Project.confirmations))
+    try:
+        client_docs.resume(db, user, p)
+    except client_docs.ClientDocError as e:
         raise HTTPException(e.status, e.detail) from None
     return _out(db, p)
 

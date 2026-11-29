@@ -21,6 +21,7 @@ from .api import intake as intake_api   # 四期 A32
 from .api import component_return   # 四期 A43
 from .api import consultant_aids   # 四期 A32
 from .api import contract_checks as contract_checks_api   # 四期 A40
+from .api import client_docs as client_docs_api   # 四期 A42
 from .core import audit as core_audit
 from .core.auth import authenticate
 from .core.bootstrap import check_db_accounts, check_settings, encrypt_plaintext_rows, ensure_initial_users, ensure_test_memberships
@@ -122,3 +123,4 @@ app.include_router(intake_api.router)
 app.include_router(consultant_aids.router)
 app.include_router(component_return.router)
 app.include_router(contract_checks_api.router)
+app.include_router(client_docs_api.router)

@@ -245,8 +245,20 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/summary-cards/${encodeURIComponent(card)}/withdraw`, { method: "POST" }),
   // 项目资料删除（M4 ②）：项目经理发起提前删除、标记客户不同意回流；咨询业务负责人确认
   closeout: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout`),
-  terminateProject: (code, reason) =>
-    request(`/api/projects/${encodeURIComponent(code)}/terminate`, { method: "POST", body: JSON.stringify({ reason }) }),
+  terminateProject: (code, reason, kind = "terminate") =>   // 四期 A42：kind = terminate 终止 / early_close 提前结项
+    request(`/api/projects/${encodeURIComponent(code)}/terminate`, { method: "POST", body: JSON.stringify({ reason, kind }) }),
+  // 四期 A42：暂停 / 恢复（项目经理）、客户签字凭证（只记状态与哈希，文件不保存）
+  pauseProject: (code, reason) =>
+    request(`/api/projects/${encodeURIComponent(code)}/pause`, { method: "POST", body: JSON.stringify({ reason }) }),
+  resumeProject: (code) => request(`/api/projects/${encodeURIComponent(code)}/resume`, { method: "POST" }),
+  addSignProof: (code, kind, signedOn, pages, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("kind", kind);
+    fd.append("signed_on", signedOn);
+    fd.append("pages", String(pages || 0));
+    return request(`/api/projects/${encodeURIComponent(code)}/sign-proofs`, { method: "POST", body: fd });
+  },
   // 结项复盘（四期 A38）：预览去标识结果 → 提交知识中心；或“本项目无可沉淀”写理由
   retroPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/retro/preview`, { method: "POST" }),
   retroSubmit: (code, items) =>
@@ -434,6 +446,11 @@ export const api = {
   outputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/outputs`),
   exportStage: (code, stage) => download(`/api/projects/${encodeURIComponent(code)}/outputs/export?stage=${encodeURIComponent(stage)}`),
   // 四期 A32：Word 回传、编辑器知识侧栏、确认卡证据并排
+  clientComments: (code, dcode, file) => {   // 四期 A42：导入客户批注过的 Word，每条批注一张客户意见卡
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`${dpath(code, dcode)}/client-comments`, { method: "POST", body: fd });
+  },
   wordReturn: (code, dcode, file) => {
     const fd = new FormData();
     fd.append("file", file);

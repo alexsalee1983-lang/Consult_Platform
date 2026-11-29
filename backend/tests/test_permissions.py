@@ -102,6 +102,12 @@ MATRIX = [
     # 四期 A31 ⑦⑧：结项清单成员可看；终止要项目经理，空原因 → 422（不改 BANK-A）；非成员 404
     (("GET", "/api/projects/BANK-A/closeout", None),    (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/terminate", {"reason": ""}), (422, 404, 403, 403, 403)),
+    # 四期 A42：暂停 / 恢复要项目经理，空原因 422（不改 BANK-A）；签字凭证成员可看可登记；批注导入成员可用；非成员 404
+    (("POST", "/api/projects/BANK-A/pause", {"reason": ""}), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/resume", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/sign-proofs", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/sign-proofs", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/client-comments", None), (404, 404, 403, 403, 403)),
     # 四期 A38 结项复盘：项目经理做；空理由 422、未预览就提交 409（都不改 BANK-A）；预览用非成员项目 → 404
     (("POST", "/api/projects/BANK-A/retro/skip", {"reason": ""}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/retro/submit", {"items": []}), (409, 404, 403, 403, 403)),

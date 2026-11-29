@@ -5,12 +5,112 @@ import Retro from "./Retro.jsx";
 
 // 项目驾驶舱的“结项清单”与“终止项目”（四期 A31 ⑦⑧）：成员可看清单；终止仅项目经理可见，需填原因并二次确认
 // 四期 A38：清单加未处理修订指令与结项复盘；复盘提交或跳过后才能在上面“验收与保留期”登记结项
+// 四期 A42：客户签字凭证（只记状态、日期、页数与哈希，文件不保存）、暂停 / 恢复、终止或提前结项（之后进结项复盘）
+const KIND_NAME = { terminate: "终止", early_close: "提前结项" };
+
+function SignProofs({ code, proofs, onDone }) {
+  const [kind, setKind] = useState("acceptance");
+  const [signedOn, setSignedOn] = useState("");
+  const [pages, setPages] = useState("1");
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.addSignProof(code, kind, signedOn, Number(pages), file);
+      setFile(null);
+      await onDone();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="sub" aria-label="客户签字凭证">
+      <b>客户签字凭证 {proofs.length}</b>
+      {proofs.length > 0 && (
+        <ul className="lst">{proofs.map((x) => (
+          <li key={x.id}>{x.kind_name} · 已签 · {x.signed_on} · {x.pages} 页 · 摘要 {x.sha256.slice(0, 12)}</li>
+        ))}</ul>
+      )}
+      <div className="row">
+        <select className="sm" aria-label="凭证类型" value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="acceptance">验收单</option>
+          <option value="scope">范围确认单</option>
+        </select>
+        <input className="inp" type="date" aria-label="签字日期" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} />
+        <input className="inp" type="number" min={1} max={200} aria-label="页数" value={pages} onChange={(e) => setPages(e.target.value)} />
+        <input type="file" accept=".pdf,.docx,.jpg,.jpeg,.png" aria-label="签字页文件" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+        <button className="btn sm" disabled={busy || !file || !signedOn} onClick={submit}>登记签字页</button>
+      </div>
+      <div className="sub">只传签字页；平台只记“已签”、日期、页数和摘要哈希，文件和正文不保存。</div>
+      {error && <div className="err" role="alert">{error}</div>}
+    </div>
+  );
+}
+
+function Pause({ p, onDone }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function run(fn) {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+      setOpen(false);
+      setReason("");
+      await onDone();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (p.paused_on) {
+    return (
+      <div className="row">
+        <span className="chip c-a">已于 {p.paused_on} 暂停：关口与提醒已冻结</span>
+        <button className="btn sm" disabled={busy} onClick={() => run(() => api.resumeProject(p.code))}>恢复项目</button>
+        {error && <div className="err" role="alert">{error}</div>}
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      {!open
+        ? <div className="row"><button className="btn sm" onClick={() => setOpen(true)}>暂停项目</button></div>
+        : (
+          <>
+            <label className="sub">暂停原因（不写客户名称，最多 200 字）
+              <input className="inp" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <div className="row">
+              <button className="btnp" disabled={busy || !reason.trim()} onClick={() => run(() => api.pauseProject(p.code, reason.trim()))}>确认暂停</button>
+              <button className="btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>取消</button>
+            </div>
+          </>
+        )}
+      {error && <div className="err" role="alert">{error}</div>}
+    </div>
+  );
+}
+
 export default function Closeout({ p, onChange }) {
   const { user } = useAuth();
   const [list, setList] = useState(null);
   const [isManager, setIsManager] = useState(false);
   const [step, setStep] = useState(0);   // 0 收起 / 1 填原因 / 2 二次确认
   const [reason, setReason] = useState("");
+  const [kind, setKind] = useState("terminate");   // 四期 A42：terminate 终止 / early_close 提前结项
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,7 +126,7 @@ export default function Closeout({ p, onChange }) {
     setBusy(true);
     setError("");
     try {
-      await api.terminateProject(p.code, reason.trim());
+      await api.terminateProject(p.code, reason.trim(), kind);
       setStep(0);
       setReason("");
       await load();
@@ -44,13 +144,14 @@ export default function Closeout({ p, onChange }) {
     ["未关闭的确认卡", list.open_cards.map((c) => c.title)],
     ["需更新的章", list.stale_sections.map((s) => `${s.deliverable_code} 第 ${s.seq} 章 ${s.title}`)],
     ["未处理的修订指令", (list.open_customizations || []).map((c) => c.text)],
+    ["缺验收单签字凭证", list.acceptance_proof_missing ? ["请在下面登记验收单签字页"] : []],
   ];
   return (
     <section className="pnl pad" aria-label="结项清单">
       <div className="sb">
         <h2 className="h2">结项清单</h2>
         {list.terminated_on
-          ? <span className="chip c-r">已于 {list.terminated_on} 终止</span>
+          ? <span className="chip c-r">已于 {list.terminated_on} {KIND_NAME[list.terminate_kind] || "终止"}</span>
           : <span className={`chip ${list.ready ? "c-g" : "c-a"}`}>{list.ready ? "可以结项" : "尚有未完成项"}</span>}
       </div>
       {rows.map(([label, items]) => (
@@ -59,26 +160,36 @@ export default function Closeout({ p, onChange }) {
           {items.length > 0 && <ul className="lst">{items.map((t) => <li key={t}>{t}</li>)}</ul>}
         </div>
       ))}
+      {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
       {list.retro && <Retro code={p.code} retro={list.retro} isManager={isManager} onDone={() => { load(); onChange?.(); }} />}
+      {isManager && !list.terminated_on && step === 0 && <Pause p={p} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && (
-        <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止项目</button></div>
+        <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>
       )}
       {isManager && step > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <label className="sub">终止原因（不写客户名称，最多 200 字）
+          <div className="row" role="radiogroup" aria-label="终止方式">
+            {Object.entries(KIND_NAME).map(([k, name]) => (
+              <label key={k} className="sub">
+                <input type="radio" name="terminate-kind" value={k} checked={kind === k} disabled={step === 2}
+                  onChange={() => setKind(k)} /> {name}
+              </label>
+            ))}
+          </div>
+          <label className="sub">{KIND_NAME[kind]}原因（不写客户名称，最多 200 字）
             <input className="inp" maxLength={200} value={reason} disabled={step === 2}
               onChange={(e) => setReason(e.target.value)} />
           </label>
           {step === 2 && (
             <div className="sub" style={{ color: "var(--crim)" }}>
-              确认终止？将停止自动推进、关闭全部待办确认卡，保留期从今天起算，此操作不能撤销。
+              确认{KIND_NAME[kind]}？将停止自动推进、关闭全部待办确认卡，保留期从今天起算并生成删除计划，随后进入结项复盘（可选“本项目无可沉淀”），此操作不能撤销。
             </div>
           )}
           {error && <div className="err" role="alert">{error}</div>}
           <div className="row">
             {step === 1
               ? <button className="btnp" disabled={!reason.trim()} onClick={() => setStep(2)}>下一步</button>
-              : <button className="btnp" disabled={busy} onClick={terminate}>确认终止</button>}
+              : <button className="btnp" disabled={busy} onClick={terminate}>确认{KIND_NAME[kind]}</button>}
             <button className="btn" disabled={busy} onClick={() => { setStep(0); setError(""); }}>取消</button>
           </div>
         </div>
