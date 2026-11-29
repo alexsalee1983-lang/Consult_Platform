@@ -119,6 +119,14 @@ class Settings(BaseSettings):
     # 未达标就暂停自动发布（B10、B11 两级），直到再跑一次达标
     kb_eval_min_accuracy: float = 0.9
     kb_eval_gate: bool = True
+    # 五期 F7 回归评测门（app/services/eval_gate.py）：模型、检索参数在页面改动先跑平台回归评测（Agent 评测每题 3 轮多数判定
+    # + 依据查询评测），不低于上一基线才生效；Agent md、产品配置随部署变更时 worker 自动补跑，退化即把 Agent 切回基线版本并记 F3 台账。
+    # 评测以 regression_gate_as 账号的权限跑；评测集留空用平台回归样例 knowledge/eval/agents 与 knowledge/eval/samples.yaml
+    regression_gate: bool = False
+    regression_gate_as: str = ""
+    regression_gate_rounds: int = 3
+    regression_gate_agents: str = ""
+    regression_gate_kb: str = ""
     # 知识批次页（三期 B18）发起 kb-import、kb-eval 时，资料目录和题目文件只能在这个目录下（后端容器里的只读挂载）
     kb_batch_dir: str = "/srv/knowledge/downloads"
     # 就绪度看板（三期 F2②）读哪些章节级装配评测集（A24 格式，逗号分隔的文件或目录，目录取其中 *.yaml）；

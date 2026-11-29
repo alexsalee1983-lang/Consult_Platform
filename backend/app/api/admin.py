@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit, sessions
-from ..services import config_registry, gateway, jobs, ops, runtime_config, usage
+from ..services import config_registry, eval_gate, gateway, jobs, ops, runtime_config, usage
 from ..core.auth import current_user, password_expired
 from ..core.config import get_settings
 from ..core.db import get_db, utcnow
@@ -167,6 +167,12 @@ def _runtime_call(fn, *args) -> dict:
         raise HTTPException(e.status, e.message) from None
     return {"id": v.id, "status": v.status, "needs_confirm": v.needs_confirm,
             "config_registry_sha": config_registry.effective_sha()}
+
+
+@router.get("/config-registry/eval-gate")
+def eval_gate_view(db: Session = Depends(get_db)) -> dict:
+    """五期 F7 回归评测门：是否开启、上一基线和最近 10 次结论（只有指标、题号与理由，不含答案原文）。"""
+    return eval_gate.status(db)
 
 
 @router.get("/config-registry/runtime/versions")

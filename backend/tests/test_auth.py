@@ -67,6 +67,7 @@ PROTECTED = [
     ("GET", "/api/admin/models"),
     ("GET", "/api/admin/config-registry"),
     ("GET", "/api/admin/config-registry/runtime/versions"),
+    ("GET", "/api/admin/config-registry/eval-gate"),
     ("POST", "/api/admin/config-registry/runtime"),
     ("POST", "/api/admin/config-registry/runtime/rollback"),
     ("POST", "/api/admin/config-registry/runtime/versions/1/confirm"),

@@ -5,6 +5,7 @@
 - 含 confirm=True 键（切模型、开自动发布、调高自主度）的版本先进 pending，须另一位系统管理员确认后生效，
   发起人不能确认自己发起的改动（同删除确认的双人规则）；其余版本提交即生效。
 - 回滚到版本 N：把生效状态恢复成“版本 N 生效后”的样子（N=0 即全部恢复 .env），生成一个新版本，规则同上。
+- 五期 F7：模型、检索参数改动在开了 REGRESSION_GATE 时先跑回归评测（app/services/eval_gate.py），通过才生效或才允许确认。
 - 生效：本进程内把覆盖值写到 get_settings() 上；其他进程（另一台后端、worker）在启动、发起运行、
   worker 每轮扫描时调 sync() 追上最新版本。生效配置哈希（config_registry）随之变化。
 """
@@ -22,7 +23,7 @@ from ..core import audit
 from ..core.config import Settings, get_settings
 from ..core.db import utcnow
 from ..models.runtime_config import RuntimeConfigItem, RuntimeConfigVersion
-from . import config_registry
+from . import config_registry, eval_gate
 
 PENDING, APPLIED, REJECTED = "pending", "applied", "rejected"
 
@@ -133,12 +134,15 @@ def _create(db: Session, actor: str, reason: str, changes: dict[str, Any],
     items = [RuntimeConfigItem(version_id=v.id, key=k, value=val, old_value=getattr(s, k))
              for k, val in sorted(changes.items())]
     db.add_all(items)
-    if not v.needs_confirm:
+    gate = eval_gate.gated(set(changes), rollback_to)
+    if not v.needs_confirm and not gate:
         v.status, v.decided_by, v.decided_at = APPLIED, actor, utcnow()
     db.commit()
     if v.status == APPLIED:
         sync(db)
     _audit(db, actor, "config.runtime.change" if rollback_to is None else "config.runtime.rollback", v, items)
+    if gate:
+        eval_gate.enqueue_version(db, v.id, actor)
     return v
 
 
@@ -172,6 +176,8 @@ def decide(db: Session, actor: str, version_id: int, approve: bool) -> RuntimeCo
         raise ConfigError(403, "发起人不能确认自己发起的改动，请由另一位系统管理员确认")
     items = list(db.scalars(select(RuntimeConfigItem).where(RuntimeConfigItem.version_id == v.id)
                             .order_by(RuntimeConfigItem.id)))
+    if approve and eval_gate.gated({i.key for i in items}, v.rollback_to)             and eval_gate.passed_for(db, v.id) not in (eval_gate.PASSED, eval_gate.SKIPPED):
+        raise ConfigError(409, "回归评测还没通过（评测中或未通过），通过后才能确认生效")
     v.status, v.decided_by, v.decided_at = (APPLIED if approve else REJECTED), actor, utcnow()
     db.commit()
     sync(db)

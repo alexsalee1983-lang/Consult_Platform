@@ -27,7 +27,7 @@ from .core.config import get_settings
 from .core.db import SessionLocal
 from .kb import agent_review, batches, candidate, deid_flow, gap_manual, gap_pool, intake, reconfirm_agent, search  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
 from .project import autoflow, contract_checks, deletion, evidence, form_import, my_tasks, quality, revise, rework, runs, selfeval, stages  # noqa: F401  注册 project.parse、project.delete 等
-from .services import jobs, ops, runtime_config
+from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
 
 POLL_SECONDS = 5
 SCAN_SECONDS = 3600        # 到期删除扫描间隔（平台规则自动发起到期删除，M4 ②）
@@ -198,6 +198,18 @@ def _daily() -> None:
         log.warning("每日运维任务出错：%s", type(e).__name__)
     _reg_lifecycle()
     _grade_scan()
+    _eval_gate_scan()
+
+
+def _eval_gate_scan() -> None:
+    """五期 F7：md、产品配置、模型目录随部署变更后自动排回归评测（指纹没变、已有没做完的不重复排）。"""
+    try:
+        with SessionLocal() as db:
+            job = eval_gate.scan(db)
+        if job:
+            log.info("配置变更，排回归评测任务 %d", job)
+    except Exception as e:  # noqa: BLE001
+        log.warning("回归评测扫描出错：%s", type(e).__name__)
 
 
 def _grade_scan() -> None:
