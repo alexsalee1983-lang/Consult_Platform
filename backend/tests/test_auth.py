@@ -178,6 +178,11 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/acceptance"),
     ("GET", "/api/projects/BANK-A/closeout"),
     ("POST", "/api/projects/BANK-A/terminate"),
+    ("POST", "/api/projects/BANK-A/pause"),                        # 四期 A42 暂停 / 恢复、批注导入、签字凭证
+    ("POST", "/api/projects/BANK-A/resume"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/client-comments"),
+    ("GET", "/api/projects/BANK-A/sign-proofs"),
+    ("POST", "/api/projects/BANK-A/sign-proofs"),
     ("POST", "/api/projects/BANK-A/retro/preview"),
     ("POST", "/api/projects/BANK-A/retro/submit"),
     ("POST", "/api/projects/BANK-A/retro/skip"),

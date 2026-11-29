@@ -31,6 +31,10 @@ class Project(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     terminated_on: Mapped[date | None] = mapped_column(Date, nullable=True)   # 四期 A31 ⑦：项目终止日，保留期从这天起算
     terminate_reason: Mapped[str] = mapped_column(String(200), server_default="")
+    # 四期 A42（迁移 0064，规则见 app/project/client_docs.py）：terminate 终止 / early_close 提前结项；暂停冻结关口与提醒
+    terminate_kind: Mapped[str] = mapped_column(String(16), server_default="")
+    paused_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    pause_reason: Mapped[str] = mapped_column(String(200), server_default="")
     # 四期 A38 结项复盘（迁移 0063）：'' 未做 / submitted 已提交知识中心 / skipped 本项目无可沉淀
     retro_state: Mapped[str] = mapped_column(String(16), server_default="")
     retro_reason: Mapped[str] = mapped_column(String(200), server_default="")

@@ -12,7 +12,9 @@
 3. 本项目无可沉淀 skip()：须写理由（计入跳过率，审计 project.retro_skip 只记理由长度）。
 4. 结项：复盘提交或跳过之前不能登记验收（retention.accept 拦 409）；核对清单 checklist() 列未签交付件、未关的卡、
    需更新的章、未处理修订指令（定制项 proposed / pending_pm）和复盘状态。
-   合同验收标准逐条（A32 合同要点卡）、客户确认凭证（A42）合并后在 checklist() 里接入。
+   合同验收标准逐条（A32 合同要点卡）合并后在 checklist() 里接入；客户确认凭证（A42）：至少登记一份验收单签字凭证。
+四期 A42：终止分“终止”与“提前结项”（kind），都写原因、清掉暂停，随即按保留期生成删除计划（deletion_due_on），
+之后照常进结项复盘（可跳过）。
 """
 from __future__ import annotations
 
@@ -57,13 +59,21 @@ def checklist(db: Session, p: Project) -> dict:
                                     Customization.status.in_(OPEN_CUSTOMIZATION)).order_by(Customization.id))]
     from . import intake
     contract = intake.contract_block(db, p)          # 四期 A32：先行启动合同未签不能结项
-    return {"unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
+    from . import client_docs
+    proofs = [client_docs.proof_out(x) for x in client_docs.list_proofs(db, p)]
+    no_acceptance = not any(x["kind"] == "acceptance" for x in proofs)   # 四期 A42：验收单签字凭证
+    return {"sign_proofs": proofs, "acceptance_proof_missing": no_acceptance, "unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
             "contract": contract, "retro": retro_info(p),
-            "ready": not (unsigned or cards or stale or pending or contract) and bool(p.retro_state),
-            "terminated_on": p.terminated_on.isoformat() if p.terminated_on else None}
+            "ready": not (unsigned or cards or stale or pending or contract or no_acceptance) and bool(p.retro_state),
+            "terminated_on": p.terminated_on.isoformat() if p.terminated_on else None,
+            "terminate_kind": p.terminate_kind, "paused_on": p.paused_on.isoformat() if p.paused_on else None}
 
 
-def terminate(db: Session, user: User, p: Project, reason: str, today: date | None = None) -> Project:
+TERMINATE_KINDS = {"terminate": "终止", "early_close": "提前结项"}
+
+
+def terminate(db: Session, user: User, p: Project, reason: str, today: date | None = None,
+              kind: str = "terminate") -> Project:
     action = "project.terminate"
     m = membership(db, p.id, user.id)
     if m is None or m.project_role != PROJECT_MANAGER:
@@ -73,17 +83,20 @@ def terminate(db: Session, user: User, p: Project, reason: str, today: date | No
         raise CloseoutError(403, "只有本项目的项目经理能终止项目")
     if p.deleted_at is not None or p.terminated_on is not None or p.accepted_on is not None:
         raise CloseoutError(409, "项目已验收、已终止或资料已删除")
+    if kind not in TERMINATE_KINDS:
+        raise CloseoutError(422, "只能选终止或提前结项")
     if not reason.strip():
-        raise CloseoutError(422, "请填写终止原因")
+        raise CloseoutError(422, f"请填写{TERMINATE_KINDS[kind]}原因")
     today = today or date.today()
-    p.terminated_on, p.terminate_reason = today, reason
+    p.terminated_on, p.terminate_reason, p.terminate_kind = today, reason, kind
+    p.paused_on, p.pause_reason = None, ""
     p.deletion_due_on = retention.add_months(today, p.retention_months)
     closed = 0
     for c in db.scalars(select(Confirmation).where(Confirmation.project_id == p.id, Confirmation.status == "open")):
         c.status, c.resolution = "resolved", TERMINATED_NOTE
         closed += 1
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
-                 reason_len=len(reason), closed_cards=closed, deletion_due_on=p.deletion_due_on.isoformat())
+                 reason_len=len(reason), kind=kind, closed_cards=closed, deletion_due_on=p.deletion_due_on.isoformat())
     db.commit()
     return p
 

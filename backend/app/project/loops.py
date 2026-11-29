@@ -261,7 +261,9 @@ def workdays_between(start: date, end: date) -> int:
 def scan_reminders(db: Session, now: datetime | None = None) -> int:
     now = now or utcnow()
     moved = 0
-    for c in db.scalars(select(Confirmation).where(Confirmation.status == "open", Confirmation.remind_stage < 2)):
+    for c in db.scalars(select(Confirmation).join(Project, Project.id == Confirmation.project_id)   # 四期 A42：暂停中不提醒
+                        .where(Confirmation.status == "open", Confirmation.remind_stage < 2,
+                               Project.paused_on.is_(None))):
         created = c.created_at if c.created_at.tzinfo else c.created_at.replace(tzinfo=now.tzinfo)
         stage = 2 if now - created >= timedelta(days=ESCALATE_DAYS) else \
             1 if workdays_between(created.date(), now.date()) >= REMIND_WORKDAYS else 0
