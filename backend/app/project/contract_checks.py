@@ -197,7 +197,16 @@ def check(card: dict[str, Any], *, product: str, tier: str, deliverables: list[d
     total = len(data["checks"])
     failed = len({h["check"] for h in hits})
     return {"blocked": any(h["action"] == "block" for h in hits), "exceptions": hits,
-            "passed": total - failed, "note": PASSED_NOTE if total > failed else ""}
+            "passed": total - failed, "note": PASSED_NOTE if total > failed else "",
+            "scene": scene_of(fields.get("industry", {}).get("value", ""), data)}
+
+
+def scene_of(industry: str, data: dict) -> str | None:
+    """客户行业 → 场景（checks.yaml scenes 关键词，先列先中）；认不出返回 None，只用通用题。"""
+    for name, kws in (data.get("scenes") or {}).items():
+        if any(k in industry for k in kws):
+            return name
+    return None
 
 
 def _durations_conflict(a: str, b: str) -> bool:
@@ -220,10 +229,11 @@ def _options(opts: list[dict], k01: re.Pattern) -> list[dict]:
     return out
 
 
-def _bank(data: dict, prod: dict) -> dict[str, list[dict]]:
+def _bank(data: dict, prod: dict, scene: str | None = None) -> dict[str, list[dict]]:
     bank: dict[str, list[dict]] = {}
-    for q in prod.get("questions") or ():
-        bank.setdefault(q["field"], []).append(q)
+    mine = [q for q in prod.get("questions") or () if scene and q.get("scene") == scene]
+    for q in mine + [q for q in prod.get("questions") or () if not q.get("scene")]:
+        bank.setdefault(q["field"], []).append(q)      # 本场景题在前，产品通用题其次；别的场景的题不用
     for q in data.get("questions") or ():
         bank.setdefault(q["field"], []).append(q)      # 产品题在前，通用题兜底
     return bank
@@ -240,7 +250,7 @@ def clarifications(result: dict, *, product: str) -> list[dict]:
     """规则检查结果 → 澄清题。每个 clarify 例外一道题，同字段合并；按影响排序。"""
     data = rules()
     prod = product_rules(product)
-    bank = _bank(data, prod)
+    bank = _bank(data, prod, result.get("scene"))
     k01 = re.compile(_check(data, "K-01").get("match") or r"(?!x)x")
     seen: dict[str, dict] = {}
     for h in result["exceptions"]:
