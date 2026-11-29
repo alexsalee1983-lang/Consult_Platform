@@ -1,12 +1,14 @@
 # 四期 C23：SOC 运营体系设计 澄清题选项与工期对照（草稿，expert_review: pending，2026-11-28）
 # 选项取自同产品黄金样例（资料仓 Consult_Knowledge drafts/golden/soc，golden 为 golden_id），样例本身待专家认可；
 # 样例为虚拟客户，只借结构与常见取舍，不照抄数字。规则与通用题见 checks.yaml。
+# scene：只在该场景（checks.yaml scenes，按要点卡 industry 认）出的题，同字段优先于不带 scene 的通用产品题。
 product: SOC
 weeks: {typical: 12, min: 8, source: 公司标准写法初值（立项默认 12 周）；黄金样例暂无整项目工期，专家复核时补}
 deliverables_min: [D1, D2, D3, D4, D5, D6, D7, D8]   # K-05：合同交付件清单至少覆盖
 questions:
 - id: SOC-Q01
   field: in_scope
+  scene: 银行
   ask: 本次运营体系覆盖到哪一层？
   affects: [D4, D5]
   gate: 启动
@@ -34,12 +36,14 @@ questions:
   - {text: 只做运营管理办法与事件响应 2 份, golden: [SOC-G04, SOC-G06]}
 - id: SOC-Q04
   field: client_requirements
-  ask: 事件升级与通报流程对接哪类外部要求？
+  scene: 银行
+  ask: 事件升级与监管报送流程怎么衔接？
   affects: [D6]
   gate: 设计
   options:
-  - {text: 对接行业主管部门的事件报告时限, recommended: true, reason: 样例按银行与电力的监管报告时限分别写, golden: [SOC-G06]}
-  - {text: 只做内部升级，不涉及外部通报}
+  - {text: 内部分级与监管报送分级分开写，报送由牵头部门认定，SOC 提供素材, recommended: true, reason: 样例分开写两套分级，时钟从确认为事件起算可审计, golden: [SOC-G06]}
+  - {text: 内部分级直接对应监管报送分级, golden: [SOC-G06]}
+  - {text: 只做内部升级，报送流程不在本项目范围}
 - id: SOC-Q05
   field: milestones
   ask: D7 路线图按多长周期规划？
@@ -65,3 +69,78 @@ questions:
   options:
   - {text: 包含一次夜间值守观察并查阅交接班记录, recommended: true, reason: 样例事实清单区分已确认与口头陈述，值守情况需要现场佐证, golden: [SOC-G01, SOC-G07]}
   - {text: 不做现场观察，只看排班表与交接记录}
+- id: SOC-Q08
+  field: in_scope
+  scene: 电力
+  ask: 本次运营体系覆盖哪些安全分区？
+  affects: [D4, D5]
+  gate: 启动
+  options:
+  - {text: 管理信息大区全流程运营，生产控制区只做监测与研判, recommended: true, reason: 样例两个大区分别设计服务与授权，处置交调控中心或运行值班, golden: [SOC-G02, SOC-G16]}
+  - {text: 两个大区统一监测，处置权限另行约定, golden: [SOC-G16]}
+  - {text: 只覆盖管理信息大区，生产控制区下期再做}
+- id: SOC-Q09
+  field: client_requirements
+  scene: 电力
+  ask: 生产控制区安全事件由谁处置？
+  affects: [D5, D6]
+  gate: 设计
+  options:
+  - {text: SOC 研判后书面通知调控中心或运行值班，按运行规程处置, recommended: true, reason: 样例写明保电优先，不经网络反向通道下发指令, golden: [SOC-G06, SOC-G02]}
+  - {text: SOC 与运行值班联合处置，遏制措施须运行专业会签, golden: [SOC-G06]}
+- id: SOC-Q10
+  field: milestones
+  scene: 银行
+  ask: D7 路线图排期要避开哪些业务窗口？
+  affects: [D7, D8]
+  gate: 设计
+  options:
+  - {text: 避开年末决算与春节封网期，平台切换放在窗口外, recommended: true, reason: 样例甘特图把封网期画成阴影，切换类措施自动避开, golden: [SOC-G12, SOC-G26]}
+  - {text: 只避开春节封网期, golden: [SOC-G26]}
+  - {text: 不设窗口约束，按采购进度排}
+- id: SOC-Q11
+  field: milestones
+  scene: 电力
+  ask: D7 路线图中生产控制区相关任务怎么排期？
+  affects: [D7, D8]
+  gate: 设计
+  options:
+  - {text: 绑定年度检修计划并避开迎峰度夏、迎峰度冬保电期, recommended: true, reason: 样例先做不涉及生产控制区改造的速赢，改造类任务有运行专业会签前置, golden: [SOC-G12]}
+  - {text: 生产控制区任务全部放到第二阶段以后, golden: [SOC-G12, SOC-G27]}
+- id: SOC-Q12
+  field: roles
+  scene: 银行
+  ask: 行内岗位与外包服务商的分工边界划在哪里？
+  affects: [D5, D6]
+  gate: 设计
+  options:
+  - {text: 一线监测托管，研判结论确认、对外报送、阻断授权留在行内, recommended: true, reason: 样例编制按一线托管加二线自建测算，授权类工作不外包, golden: [SOC-G02, SOC-G19]}
+  - {text: 外包含一二线研判，行内只做监督与报送, golden: [SOC-G19]}
+  - {text: 全部行内岗位，不用外包}
+- id: SOC-Q13
+  field: roles
+  scene: 电力
+  ask: SOC 与调控中心、上级单位监测平台的对接谁牵头？
+  affects: [D5, D6]
+  gate: 设计
+  options:
+  - {text: 安全归口部门牵头，按接口表约定交换内容与方式, recommended: true, reason: 样例把电力特有接口写成表格，明确谁牵头、交换什么, golden: [SOC-G02]}
+  - {text: 由调控中心牵头，SOC 作为支撑方, golden: [SOC-G02]}
+- id: SOC-Q14
+  field: out_of_scope
+  scene: 银行
+  ask: 不包含项是否写明不做测评与平台采购选型？
+  affects: [D1, D5]
+  gate: 启动
+  options:
+  - {text: 写明不做测评、不做平台采购选型，只给能力需求, recommended: true, reason: 样例启动会范围页同时写做什么和不做什么，避免后期范围争议, golden: [SOC-G14, SOC-G32]}
+  - {text: 写明不做测评，平台选型给对比建议但不定厂商, golden: [SOC-G14]}
+- id: SOC-Q15
+  field: out_of_scope
+  scene: 电力
+  ask: 生产控制区监测部署是否在本项目内实施？
+  affects: [D5, D7]
+  gate: 启动
+  options:
+  - {text: 不含实施，只给能力需求，方案须经安全防护方案评审后由客户实施, recommended: true, reason: 样例路线图不自定施工，部署绑定检修计划与上级审批, golden: [SOC-G12, SOC-G33]}
+  - {text: 含部署方案编写，不含现场施工, golden: [SOC-G12]}
