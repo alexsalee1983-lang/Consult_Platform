@@ -111,6 +111,7 @@ export default function Closeout({ p, onChange }) {
   const [isManager, setIsManager] = useState(false);
   const [step, setStep] = useState(0);   // 0 收起 / 1 填原因 / 2 二次确认
   const [reason, setReason] = useState("");
+  const [kind, setKind] = useState("terminate");   // 四期 A42：terminate 终止 / early_close 提前结项
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
