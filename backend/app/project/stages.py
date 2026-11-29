@@ -30,7 +30,7 @@ import io
 import re
 import zipfile
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -284,8 +284,9 @@ def _counts(rows: list[tuple[str, int]], labels: dict[str, str]) -> dict:
 def weekly_brief(db: Session, p: Project, now: datetime | None = None) -> dict:
     now = now or utcnow()
     start = week_start(now)
+    lo, hi = start.astimezone(timezone.utc), now.astimezone(timezone.utc)   # 库里存 UTC；SQLite 按文本比，须同时区
     base = select(AuditLog.action, func.count()).where(
-        AuditLog.project_code == p.code, AuditLog.result == "allowed", AuditLog.at >= start, AuditLog.at <= now)
+        AuditLog.project_code == p.code, AuditLog.result == "allowed", AuditLog.at >= lo, AuditLog.at <= hi)
     auto_rows = [(a, n) for a, n in db.execute(base.where(AuditLog.actor == "platform").group_by(AuditLog.action))]
     manual_rows = [(a, n) for a, n in db.execute(
         base.where(AuditLog.actor != "platform", AuditLog.action.in_(MANUAL_LABELS)).group_by(AuditLog.action))]
