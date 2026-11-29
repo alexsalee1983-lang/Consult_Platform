@@ -322,3 +322,21 @@ def test_product_forms_load_and_render(prod, code):
     assert set(by_key) > {b.key for b in base.fields()}                    # 有本产品专属字段
     base_defaults = {b.key: b.default for b in base.fields()}
     assert any(x.default and x.default != base_defaults.get(x.key) for x in f.fields())   # 默认值按产品改写
+
+
+def test_load_form_by_product():
+    """C15 接线：按项目产品先读 products/forms/<产品>/<编号>.yaml，没有就用通用版；产品码不合法按通用版。"""
+    soc, ire, base = forms.load_form("D1", "SOC"), forms.load_form("D1", "IRE"), forms.load_form("D1")
+    keys = lambda f: {x.key for x in f.fields()}  # noqa: E731
+    assert "incident_summary" in keys(ire) and "incident_summary" not in keys(base)
+    assert keys(soc) > keys(base) and keys(soc) != keys(ire)
+    assert keys(forms.load_form("D1", "TRN")) == keys(base)          # 没有产品表单 → 通用版
+    assert keys(forms.load_form("D1", "../soc")) == keys(base) and keys(forms.load_form("D1", "")) == keys(base)
+    assert forms.load_form("D4", "SOC") is None
+
+
+def test_form_api_uses_project_product(proj):
+    code, c = proj                                     # _new_project 的服务产品是 SOC
+    r = c.get(f"{_base(code, 'D1')}/form")
+    keys = {f["key"] for s in r.json()["sections"] for f in s["fields"]}
+    assert keys >= {x.key for x in forms.load_form("D1", "SOC").fields()}
