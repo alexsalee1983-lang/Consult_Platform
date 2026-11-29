@@ -29,7 +29,7 @@ def _meta() -> dict:
 
 def test_renamed_and_versioned_without_new_tools_or_write_scope():
     doc, meta = _doc(), _meta()
-    assert doc.display_name == "知识建设与萃取 Agent" and doc.md_version.startswith("0.6")
+    assert doc.display_name == "知识建设与萃取 Agent" and doc.md_version.startswith(("0.6", "0.7"))
     assert [registry.TOOL_NAMES[t] for t in doc.md_tools] == ["kb.search", "basis.lookup", "kb.stage_write", "deid.check"]
     assert meta["knowledge_access"]["write"] == ["待入库区"]
     assert "读项目区" not in doc.md_tools and "project.read" not in {registry.TOOL_NAMES[t] for t in doc.md_tools}
@@ -42,9 +42,9 @@ def test_overview_lists_every_mode_once_and_each_mode_section_kept():
         assert f"| {row} | 建设" in overview, row
     for row in EXTRACT:
         assert f"| {row} | 萃取" in overview, row
-    for letter in "ABCDEFGHIJK":
+    for letter in "ABCDEFGHIJKL":
         assert body.count(f"## 模式 {letter}：") == 1, letter
-    assert "合成五期开放" in overview
+    assert "走模式 L" in overview  # 五期 C16（#604）合成已开放
 
 
 def test_extraction_common_rules():
