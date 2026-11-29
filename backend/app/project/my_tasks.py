@@ -55,15 +55,16 @@ KINDS: dict[str, str] = {
     "practice": "公司做法确认",
     "source_confirm": "来源确认",
     "selfeval": "客户自评",
+    "poison": "疑似投毒处置",                           # 四期 B42：知识管理员核实、咨询业务负责人批准
     "run_delay": "交付链延迟",
     "kb_alarm": "入库报警",                             # 四期 B41⑥：采集回传入库数为 0 或正文率低（app/kb/gap_loop.py）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可",
-          "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看"}
+          "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置"}
 MINUTES = {"confirmation": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
-           "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2}
+           "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5}
 SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可",
@@ -298,6 +299,11 @@ def collect(db: Session, user: User) -> list[Task]:
                 tasks.append(_kb_task("recheck", v, usage,
                                       "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
                                       v.recheck_at or v.published_at))
+    from ..kb import poison                             # 四期 B42：投毒处置卡，影响最高，置顶
+
+    for p in poison.tasks(db, user):
+        tasks.append(Task(kind="poison", ref_id=p["ref_id"], title=p["title"], link="/kb/poison", impact=5.0,
+                          blocked=p["blocked"], created_ts=_ts(poison._aware(p["created_at"]))))
     if KNOWLEDGE_ADMIN in roles:
         for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending")):
             tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link="/kb/intake", impact=1.0,
