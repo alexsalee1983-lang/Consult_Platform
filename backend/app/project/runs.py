@@ -50,7 +50,7 @@ from ..products import config
 from ..services import config_registry, gateway, guard, injection, jobs, runtime_config, usage
 from . import cards as cards_svc
 from . import assessment, briefing, configs, findings
-from . import customizations, deliverables
+from . import customizations, deliverables, revision_features
 
 JOB_KIND = "agent_run.step"
 MAX_ATTEMPTS = 3
@@ -592,7 +592,8 @@ def _execute(db: Session, user: User, project: Project, run: AgentRun, step: Ste
     confirmed = _resolved_cards(db, run)
     strict = STRICT_RULES if project.tier == "strict" else ""
     custom = customizations.prompt_block(db, project, step.deliverable or None)   # 四期 A30
-    message = "\n\n".join(x for x in (step.instruction, OUTPUT_RULES, strict, confirmed, custom, inputs) if x)
+    message = "\n\n".join(x for x in (step.instruction, OUTPUT_RULES, strict, confirmed, custom,
+                                    revision_features.prompt_hint(db, step.deliverable), inputs) if x)   # A35② F4 学习
     try:
         c = call.call(db, step.agent, message, actor=user.username, doc=doc, project=project, level=doc.level,
                       system=runtime.system_prompt(doc, card, kb_block)).completion

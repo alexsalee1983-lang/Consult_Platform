@@ -7,6 +7,8 @@
   章节键取问题“位置”指向的章节（指不出章节记交付件代号）。
 - practice_reject 做法确认驳回：知识区 kb_practice_decisions 的 reject，只读汇总（分库，不跨库写、不 JOIN），
   按投料来源项目（kb_uploads.source_project）归到项目，在汇总里与主库特征合并。
+- rework 在线改稿（四期 A35②，第七节 6）：顾问手改一章后识别改动意图（rework.detect）时写一行，
+  kind 为 fact / tone / wording，同一章同一次改动（前后正文摘录哈希相同）只写一次；汇总另给按月修改次数（by_month）看趋势。
 
 边界：
 - 不存正文和标题：只存章节键（交付件代号.章节序号）、计数、改动幅度均值和摘录哈希（audit.digest，16 位）。
@@ -26,7 +28,9 @@ from ..models import Deliverable, KbPracticeDecision, KbUpload, KbVersion, Proje
 from . import review_issues
 from .revision_mining import Change, enabled
 
-SOURCES = ("revision", "review_waiver", "practice_reject")
+SOURCES = ("revision", "review_waiver", "practice_reject", "rework")
+INTENT_KIND = {"事实": "fact", "口径": "tone", "措辞": "wording"}
+TREND_SOURCES = ("revision", "rework")
 
 
 def _eligible(project: Project) -> bool:
@@ -72,6 +76,50 @@ def record_waiver(db: Session, project: Project, d: Deliverable, issue: dict) ->
     return True
 
 
+def record_rework(db: Session, project: Project, d: Deliverable, seq: int, intent: str,
+                  before: str, after: str, ratio: float) -> bool:
+    """在线改稿一次人工修改写一行特征（同一改动不重复写）。开关关、严格档、不同意回流时不写。不提交。"""
+    if not _eligible(project) or intent not in INTENT_KIND:
+        return False
+    key, h = f"{d.code}.{seq}", _hash((before, after), project.code)
+    if db.scalar(select(RevisionFeature.id).where(RevisionFeature.deliverable_id == d.id,
+                                                  RevisionFeature.source == "rework",
+                                                  RevisionFeature.section_key == key, RevisionFeature.text_hash == h)):
+        return False
+    db.add(RevisionFeature(project_id=project.id, deliverable_id=d.id, section_key=key, source="rework",
+                           kind=INTENT_KIND[intent], count=1, change_ratio=round(ratio, 4), text_hash=h))
+    db.flush()
+    return True
+
+
+HINT_MIN = 3
+HINT_TEXT = {"fact": "数字、日期、来源常被改正：每个数字和日期都要有证据编号，拿不准的注明 [推断]",
+             "tone": "称呼、视角或详略常被改：按定制项和项目卡的称呼与篇幅写",
+             "wording": "措辞常被润色：句子写短、先结论后依据"}
+
+
+def prompt_hint(db: Session, dcode: str | None) -> str:
+    """起草前提示（第七节 6“下次起草减少同类修改”）：该交付件在线改稿同类修改累计 ≥3 次的给一句提醒。
+    跨项目只用计数（特征表不存正文），开关关时返回空串。"""
+    if not dcode or not enabled():
+        return ""
+    q = (select(RevisionFeature.kind, func.sum(RevisionFeature.count))
+         .where(RevisionFeature.source == "rework", RevisionFeature.section_key.like(f"{dcode}.%"))
+         .group_by(RevisionFeature.kind))
+    tips = [HINT_TEXT[k] for k, n in sorted(db.execute(q)) if k in HINT_TEXT and int(n or 0) >= HINT_MIN]
+    return ("# 以往改稿提醒（平台按改稿记录统计）\n" + "\n".join(f"- {t}" for t in tips)) if tips else ""
+
+
+def _by_month(db: Session, ids: list[int]) -> list[dict]:
+    """按月汇总改稿次数（改稿差异挖掘 + 在线改稿），在 Python 里按月分组以兼容 SQLite / PostgreSQL。"""
+    months: dict[str, dict[str, int]] = defaultdict(lambda: dict.fromkeys(TREND_SOURCES, 0))
+    q = select(RevisionFeature.created_at, RevisionFeature.source, RevisionFeature.count).where(
+        RevisionFeature.project_id.in_(ids), RevisionFeature.source.in_(TREND_SOURCES))
+    for at, source, n in db.execute(q):
+        months[at.strftime("%Y-%m")][source] += int(n or 0)
+    return [{"month": m, **v} for m, v in sorted(months.items())]
+
+
 def _practice_rejects(db: Session, codes: list[str]) -> int:
     """知识区只读：来源项目在 codes 里的公司做法确认驳回次数（知识区表之间 JOIN，同库）。"""
     if not codes:
@@ -101,4 +149,5 @@ def summary(db: Session, projects: list[Project]) -> dict:
     if rejects:
         rows.append({"section_key": "", "source": "practice_reject", "count": rejects, "change_ratio": 0.0})
         by_source["practice_reject"] = rejects
-    return {"by_source": by_source, "by_section": rows, "total": sum(by_source.values())}
+    return {"by_source": by_source, "by_section": rows, "total": sum(by_source.values()),
+            "by_month": _by_month(db, ids) if ids else []}

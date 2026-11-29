@@ -13,6 +13,8 @@
   口径检查（check）：程序用质量门禁同一套规则找资质边界用语，模型统一术语、改资质用语、核对占位符与严格档用语；
   管理层摘要（summary）：压成不超过 300 字的管理层摘要，保留来源标注，作为新段落插入；
   产出仍走前端的前后对比 + 接受 / 回退（摘要为插入），程序核对结果随 done 的 findings 返回；
+- 四期 A35②（第七节 2）：选中一段用一句话提要求，给 2～3 种改法（options）；模型按“【改法N】”分段输出，
+  parse_options 拆成列表随 done 返回，前端每种改法给前后对比、一键选用（仍走接受 / 回退和交付件写入接口）；
 - 不建表（迁移号 0045 空号）；审计只记编号、模式、档位、长度、摘要哈希和来源计数，不记问题、正文和回复。
 """
 from __future__ import annotations
@@ -29,7 +31,7 @@ from . import customizations, quality
 
 AGENT = "report-writer"
 SPEED_LEVEL = {"fast": "light", "deep": "reasoning"}
-MODE_NAME = {"ask": "问", "edit": "改", "cite": "一键补来源", "check": "一键口径检查", "summary": "一键管理层摘要"}
+MODE_NAME = {"ask": "问", "edit": "改", "options": "几种改法", "cite": "一键补来源", "check": "一键口径检查", "summary": "一键管理层摘要"}
 WORKFLOWS = ("cite", "check", "summary")
 SUMMARY_CHARS = 300
 UNSOURCED_MAX = 30
@@ -38,12 +40,18 @@ _SENTENCE = re.compile(r"[^。！？!?\n]+[。！？!?]?")
 _CLAIM_MIN = 8      # 短于这个字数的不当论断（标题、短语）
 CONTEXT_CHARS = 12_000      # 正文过长时只带前后各一半，防止撑爆上下文
 SELECTION_CHARS = 4_000
+OPTIONS_MAX = 3
+_OPTION = re.compile(r"【改法\s*\d】")
 
 ASK_NOTE = ("请结合本章正文、项目卡和知识库检索结果回答顾问的问题。回答里使用知识库内容注明 [doc_id]，"
             "项目事实注明证据编号；没有依据的注明 [推断]。不得出具或暗示测评、密评、认证结论。")
 EDIT_NOTE = ("请按顾问的修改要求改写{target}。只输出改写后的文本（Markdown），不要解释、不要加前后缀；"
              "原文里的来源标注（如 [I-01] [O-05] [L4-…] [推断]）原样保留，新增内容按公共规范标注来源，"
              "没有依据的注明 [推断]。不得出具或暗示测评、密评、认证结论，用“差距分析、符合性初判、整改建议”。")
+OPTIONS_NOTE = ("请按顾问的修改要求，给“选中的文字”写 2～3 种不同的改法（侧重可不同：更简洁、更正式、更具体等），"
+                "每种改法另起一行，以“【改法1】”“【改法2】”“【改法3】”开头，后面只写改写后的文本，不要解释。"
+                "原文里的来源标注原样保留，新增内容按公共规范标注来源，没有依据的注明 [推断]。"
+                "不得出具或暗示测评、密评、认证结论。")
 
 
 CITE_NOTE = ("任务：给{target}里下面列出的“无来源标注的论断”补来源。能从本章正文、项目卡或知识库检索结果找到依据的，"
@@ -91,6 +99,14 @@ class Prepared:
     findings: dict
 
 
+def parse_options(text: str) -> list[str]:
+    """把“【改法N】”分段的回复拆成最多 3 种改法；没按格式输出时整段算一种。"""
+    parts = [x.strip() for x in _OPTION.split(text)]
+    if len(parts) == 1:
+        return [parts[0]] if parts[0] else []
+    return [x for x in parts[1:] if x][:OPTIONS_MAX]
+
+
 def _clip(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
@@ -114,6 +130,8 @@ def build_message(d: Deliverable, s: DeliverableSection, mode: str, prompt: str,
         if mode == "check":
             q = qualification_phrases(text)
             lines += ["", "## 程序找到的资质边界用语", "、".join(q) if q else "（无）"]
+    elif mode == "options":
+        lines += [f"顾问的修改要求：{prompt.strip()}", "", OPTIONS_NOTE]
     else:
         lines += [f"顾问的修改要求：{prompt.strip()}", "", EDIT_NOTE.format(target=target)]
     lines += ["", "## 本章正文（编辑中）", _clip(context, CONTEXT_CHARS) or "（本章暂无正文）"]
