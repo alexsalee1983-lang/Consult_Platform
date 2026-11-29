@@ -17,6 +17,12 @@ from .conftest import TEST_PASSWORD, TEST_USER, login, totp_code
 PROTECTED = [
     ("GET", "/api/projects"),
     ("GET", "/api/portfolio"),
+    ("GET", "/api/projects/BANK-A/intake"),                       # 四期 A32 立项与合同要点卡
+    ("POST", "/api/projects/BANK-A/intake/basis"),
+    ("PUT", "/api/projects/BANK-A/intake/card"),
+    ("POST", "/api/projects/BANK-A/intake/authorizations"),
+    ("POST", "/api/projects/BANK-A/early-start/approve"),
+    ("GET", "/api/early-starts"),
     ("GET", "/api/indicators"),
     ("GET", "/api/indicators/drift"),
     ("GET", "/api/projects/BANK-A/automation"),
@@ -108,6 +114,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
     ("GET", "/api/projects/BANK-A/outputs"),                       # 四期 A33
     ("GET", "/api/projects/BANK-A/outputs/export?stage=启动"),
+    ("GET", "/api/projects/BANK-A/outputs/export"),
     ("GET", "/api/projects/BANK-A/knowledge-updates"),
     ("GET", "/api/projects/BANK-A/assessment"),
     ("GET", "/api/projects/BANK-A/confirmations"),

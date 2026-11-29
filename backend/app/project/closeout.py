@@ -55,9 +55,11 @@ def checklist(db: Session, p: Project) -> dict:
     pending = [{"id": c.id, "text": c.text, "status": c.status} for c in db.scalars(
         select(Customization).where(Customization.project_id == p.id,
                                     Customization.status.in_(OPEN_CUSTOMIZATION)).order_by(Customization.id))]
+    from . import intake
+    contract = intake.contract_block(db, p)          # 四期 A32：先行启动合同未签不能结项
     return {"unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
-            "retro": retro_info(p),
-            "ready": not (unsigned or cards or stale or pending) and bool(p.retro_state),
+            "contract": contract, "retro": retro_info(p),
+            "ready": not (unsigned or cards or stale or pending or contract) and bool(p.retro_state),
             "terminated_on": p.terminated_on.isoformat() if p.terminated_on else None}
 
 
