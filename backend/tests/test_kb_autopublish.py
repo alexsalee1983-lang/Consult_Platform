@@ -227,7 +227,8 @@ def test_supersede_pending(tmp_path):
         assert [o.superseded for o in done] == [3, 2, 0]
         a = _versions(db, titles["a.txt"])
         assert {v.status for v in a} == {"rejected"}
-        assert autopublish.SUPERSEDE_REASON in {r.comment for r in a[0].reviews}    # 审核记录无固定顺序
+        comments = {r.comment for r in db.query(KbReview).filter(KbReview.version_id == a[0].id)}
+        assert autopublish.SUPERSEDE_REASON in comments    # 直接查库：关系集合可能是首轮缓存
         assert touched.status == "in_review"
         assert {v.status for v in _versions(db, titles["c.txt"])} == {"published"}    # 已发布的不作废
         log = db.scalars(select(AuditLog).where(AuditLog.action == "kb.source_supersede")
