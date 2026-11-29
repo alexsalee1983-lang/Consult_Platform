@@ -218,7 +218,7 @@ def put_outline(code: str, dcode: str, body: OutlineIn, db: Session = Depends(ge
 def get_form(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     """四期 A14：D1、D2 表单定义；writable=False 表示已有正文，表单只读（之后在编辑器里改）。"""
     p, d = _load(db, code, dcode, user)
-    form = forms_svc.load_form(d.code)
+    form = forms_svc.load_form(d.code, product_code(p.service))
     if form is None:
         raise HTTPException(404, f"{d.code} 没有表单")
     try:
@@ -236,7 +236,7 @@ def get_form(code: str, dcode: str, db: Session = Depends(get_db), user: User = 
 def post_form(code: str, dcode: str, body: FormIn, db: Session = Depends(get_db),
               user: User = Depends(current_user)):
     p, d = _load(db, code, dcode, user)
-    form = forms_svc.load_form(d.code)
+    form = forms_svc.load_form(d.code, product_code(p.service))
     if form is None:
         raise HTTPException(404, f"{d.code} 没有表单")
     try:
