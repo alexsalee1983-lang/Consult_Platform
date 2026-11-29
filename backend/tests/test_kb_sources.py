@@ -332,3 +332,42 @@ def test_section_split_framework_ids_and_dotted_numbers():
     assert "without colon" in by["GOVERN 1.1"].text  # 没有冒号的引用留在上一条正文
     assert by["GV.OC-02"].text == "expectations are considered"
     assert by["1"].heading == "Introduction" and by["3.1"].text == "A demo profile."
+
+
+def _long_guide() -> str:
+    """虚拟 NIST 式指南：目录页、超长章节（长段落 + 跨页表格行 + 页眉）、参考文献与附录（四期 A47）。"""
+    para = " ".join(f"Demo sentence {i} explains how the demo team prepares for incidents." for i in range(400))
+    rows = "\n".join(f"GV.RR-{i:02d} Demo role {i} | Demo owner | Demo note for row {i}" for i in range(1, 80))
+    return ("Contents\n1. Introduction .......... 1\n2. Demo Preparation .......... 3\nReferences .......... 40\n"
+            "Appendix A. Glossary .......... 42\n"
+            "1. Introduction\nThis demo guide is virtual.\n"
+            f"2. Demo Preparation\n{para}\nDemo Guide Page 7\n{rows}\nLAST-LINE-OF-SECTION-TWO is kept.\n"
+            "References\n[1] Demo Reference One.\n"
+            "Appendix A. Glossary\nDemo term: a virtual term.\n")
+
+
+def test_section_long_clause_split_into_parts_not_truncated():
+    d = sources.Doc(file="g.txt", title="Demo Guide", code="SP 800-DEMO", mode="section")
+    entries, rejected, note = sources.split_doc(d, _long_guide().encode())
+    assert not rejected and not note
+    bodies = [e.content.body for e in entries]
+    assert all(len(b) <= sources.MAX_CLAUSE_CHARS + 200 for b in bodies)
+    sec2 = [e for e in entries if " 2 Demo Preparation" in e.content.title]
+    assert len(sec2) >= 3                                      # 超长章节按句分成多条，不再截在 6000 字
+    text = "".join(e.content.body for e in sec2)
+    for i in (0, 399):
+        assert f"Demo sentence {i} explains" in text
+    assert "GV.RR-79 Demo role 79" in text and "LAST-LINE-OF-SECTION-TWO" in text
+    assert sec2[0].key == sources.src_key("Demo Guide", "2")   # 第一部分 key 不变，引用校验照旧能找到
+    assert len({e.key for e in sec2}) == len(sec2)
+    assert "（续 2）" in sec2[1].content.title
+
+
+def test_section_back_matter_not_merged_into_last_clause():
+    d = sources.Doc(file="g.txt", title="Demo Guide", code="SP 800-DEMO", mode="section")
+    entries, _, _ = sources.split_doc(d, _long_guide().encode())
+    sec2 = "".join(e.content.body for e in entries if " 2 Demo Preparation" in e.content.title)
+    assert "Demo Reference One" not in sec2 and "virtual term" not in sec2
+    by = {e.content.title.removeprefix("Demo Guide SP 800-DEMO "): e for e in entries}
+    assert "Demo Reference One" in by["References"].content.body
+    assert "virtual term" in by["Appendix A Glossary"].content.body

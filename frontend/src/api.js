@@ -42,8 +42,9 @@ async function request(path, options = {}) {
 // Agent 对话：发一条消息，流式返回 Server-Sent Events（event: delta / tool / done / error）。
 // onDelta(text) 每收到一段调用一次；onTool({tool, name}) 在 Agent 调用工具时调用（二期 A7）；
 // 返回 done 事件的数据。拦截（422）、无权限等在开始输出前以 ApiError 抛出。
-export function sendMessage(conversationId, message, onDelta, onTool) {
-  return streamPost(`/api/conversations/${conversationId}/messages`, { message }, onDelta, onTool);
+// page：驾驶舱抽屉的当前页（四期 A41），只拼进本轮发给模型的内容，不存
+export function sendMessage(conversationId, message, onDelta, onTool, page) {
+  return streamPost(`/api/conversations/${conversationId}/messages`, page ? { message, page } : { message }, onDelta, onTool);
 }
 
 // 写稿助手（三期 A15）：侧栏问 / 改，流式返回；signal 为 AbortController.signal，停止即断开连接
@@ -119,12 +120,30 @@ export const api = {
   me: () => request("/api/auth/me", { skipAuthRedirect: true }),
   health: () => request("/api/health"),
   projects: () => request("/api/projects"),
-  // 网页立项（二期 A3）：可选的产品和模块；项目负责人立项
+  // 网页立项（二期 A3）：可选的产品和模块；咨询业务负责人立项
   catalogProducts: () => request("/api/catalog/products"),
   createProject: (body) => request("/api/projects", { method: "POST", body: JSON.stringify(body) }),
+  // 立项与合同要点卡、授权台账、先行启动（四期 A32）
+  intake: (code) => request(`/api/projects/${encodeURIComponent(code)}/intake`),
+  uploadBasis: (code, file, basisKind) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("basis_kind", basisKind);
+    return request(`/api/projects/${encodeURIComponent(code)}/intake/basis`, { method: "POST", body: fd });
+  },
+  saveContractCard: (code, fields, checked) => request(`/api/projects/${encodeURIComponent(code)}/intake/card`,
+    { method: "PUT", body: JSON.stringify({ fields, checked }) }),
+  recordAuthorization: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/intake/authorizations`,
+    { method: "POST", body: JSON.stringify(body) }),
+  approveEarlyStart: (code) => request(`/api/projects/${encodeURIComponent(code)}/early-start/approve`, { method: "POST" }),
+  earlyStarts: () => request("/api/early-starts"),
   project: (code) => request(`/api/projects/${encodeURIComponent(code)}`),
   assessment: (code) => request(`/api/projects/${encodeURIComponent(code)}/assessment`),
-  panorama: (code) => request(`/api/projects/${encodeURIComponent(code)}/panorama`),   // 四期 A25① 全景
+  panorama: (code, runs = false) =>   // 四期 A25① 全景；A29 runs = 打开“查看 Agent 运行情况”，多出“Agent 运行”一行
+    request(`/api/projects/${encodeURIComponent(code)}/panorama${runs ? "?runs=1" : ""}`),
+  agentKnowledge: () => request("/api/agent-activity/knowledge"),   // A29 知识侧运行记录
+  agentRetry: (id) => request(`/api/agent-activity/knowledge/jobs/${id}/retry`, { method: "POST" }),
+  agentProjects: () => request("/api/agent-activity/projects"),     // A29 跨项目运行状态（咨询业务负责人）
   confirmations: () => request("/api/confirmations"),
   // 处理确认卡：选一个选项（choice）或写意见（resolution），或两者都有
   resolve: (id, { choice = "", resolution = "" }) =>
@@ -224,7 +243,28 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/selfeval/${encodeURIComponent(s)}/import`, { method: "DELETE" }),
   withdrawCard: (code, card) =>
     request(`/api/projects/${encodeURIComponent(code)}/summary-cards/${encodeURIComponent(card)}/withdraw`, { method: "POST" }),
-  // 项目资料删除（M4 ②）：项目经理发起提前删除、标记客户不同意回流；项目负责人确认
+  // 项目资料删除（M4 ②）：项目经理发起提前删除、标记客户不同意回流；咨询业务负责人确认
+  closeout: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout`),
+  terminateProject: (code, reason, kind = "terminate") =>   // 四期 A42：kind = terminate 终止 / early_close 提前结项
+    request(`/api/projects/${encodeURIComponent(code)}/terminate`, { method: "POST", body: JSON.stringify({ reason, kind }) }),
+  // 四期 A42：暂停 / 恢复（项目经理）、客户签字凭证（只记状态与哈希，文件不保存）
+  pauseProject: (code, reason) =>
+    request(`/api/projects/${encodeURIComponent(code)}/pause`, { method: "POST", body: JSON.stringify({ reason }) }),
+  resumeProject: (code) => request(`/api/projects/${encodeURIComponent(code)}/resume`, { method: "POST" }),
+  addSignProof: (code, kind, signedOn, pages, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("kind", kind);
+    fd.append("signed_on", signedOn);
+    fd.append("pages", String(pages || 0));
+    return request(`/api/projects/${encodeURIComponent(code)}/sign-proofs`, { method: "POST", body: fd });
+  },
+  // 结项复盘（四期 A38）：预览去标识结果 → 提交知识中心；或“本项目无可沉淀”写理由
+  retroPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/retro/preview`, { method: "POST" }),
+  retroSubmit: (code, items) =>
+    request(`/api/projects/${encodeURIComponent(code)}/retro/submit`, { method: "POST", body: JSON.stringify({ items }) }),
+  retroSkip: (code, reason) =>
+    request(`/api/projects/${encodeURIComponent(code)}/retro/skip`, { method: "POST", body: JSON.stringify({ reason }) }),
   projectDeletions: (code) => request(`/api/projects/${encodeURIComponent(code)}/deletions`),
   requestEarlyDeletion: (code, request_ref, received_on) =>
     request(`/api/projects/${encodeURIComponent(code)}/deletions`,
@@ -248,6 +288,15 @@ export const api = {
     request(`/api/expert-bench/cards/${versionId}/answer`, { method: "POST", body: JSON.stringify(body) }),
   benchDeidPreview: (texts) =>
     request("/api/expert-bench/deid-preview", { method: "POST", body: JSON.stringify({ texts }) }),
+  // 四期 B44：对照审核、修改后认可、分组成批认可、专家档案
+  benchCompare: (versionId) => request(`/api/expert-bench/compare/${versionId}`),
+  benchRevise: (versionId, body) =>
+    request(`/api/expert-bench/cards/${versionId}/revise`, { method: "POST", body: JSON.stringify(body) }),
+  benchGroups: () => request("/api/expert-bench/groups"),
+  benchBatchApprove: (body) =>
+    request("/api/expert-bench/batch-approve", { method: "POST", body: JSON.stringify(body) }),
+  benchProfile: () => request("/api/expert-bench/profile"),
+  benchSaveProfile: (body) => request("/api/expert-bench/profile", { method: "PUT", body: JSON.stringify(body) }),
   returnTask: (kind, ref_id, reason) =>
     request("/api/my-tasks/return", { method: "POST", body: JSON.stringify({ kind, ref_id, reason }) }),
   deletion: (id) => request(`/api/deletions/${id}`),
@@ -366,12 +415,57 @@ export const api = {
   signMerged: (code, dcode) => request(`${dpath(code, dcode)}/signoff/merged`, { method: "POST" }),
   reviseState: (code, dcode) => request(`${dpath(code, dcode)}/revise`),
   revise: (code, dcode) => request(`${dpath(code, dcode)}/revise`, { method: "POST" }),
+  // 四期 A35 改稿：审阅清单、改动意图、不满意刷新（reason 四选一，seq 为 null 指整件）、一键回退
+  reviewList: (code, dcode) => request(`${dpath(code, dcode)}/review-list`),
+  editIntent: (code, dcode, seq) => request(`${dpath(code, dcode)}/sections/${seq}/intent`, { method: "POST" }),
+  refreshDeliverable: (code, dcode, reason, seq = null) =>
+    request(`${dpath(code, dcode)}/refresh`, { method: "POST", body: JSON.stringify({ reason, seq }) }),
+  rollbackSection: (code, dcode, seq, version) =>
+    request(`${dpath(code, dcode)}/sections/${seq}/rollback`, { method: "POST", body: JSON.stringify({ version }) }),
+  // 四期 A35③ 按组件改稿：PPT 页（先选页再选元素）、Excel 发现表行（改动同步 Word / PPT）
+  slidePages: (code, dcode) => request(`${dpath(code, dcode)}/pages`),
+  pageAction: (code, dcode, no, body) =>
+    request(`${dpath(code, dcode)}/pages/${no}`, { method: "POST", body: JSON.stringify(body) }),
+  findingRows: (code) => request(`/api/projects/${encodeURIComponent(code)}/components/findings`),
+  findingAction: (code, fid, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/components/findings/${encodeURIComponent(fid)}`,
+      { method: "POST", body: JSON.stringify(body) }),
   clientFeedback: (code, dcode, items) =>   // items: [{section: 章号或 null, text}]
     request(`${dpath(code, dcode)}/client-feedback`, { method: "POST", body: JSON.stringify({ items }) }),
   batchCandidates: () => request("/api/deliverables/batch-sign"),
+  // 四期 A30 项目定制项：对话入口 {source: "chat", text}；编辑器入口 {source: "editor", text, deliverable, section}
+  customizations: (code) => request(`/api/projects/${encodeURIComponent(code)}/customizations`),
+  createCustomization: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/customizations`, { method: "POST", body: JSON.stringify(body) }),
+  withdrawCustomization: (code, id) =>
+    request(`/api/projects/${encodeURIComponent(code)}/customizations/${id}/withdraw`, { method: "POST" }),
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   exportWord: (code, dcode) => download(`${dpath(code, dcode)}/export`),
   exportPpt: (code, dcode) => download(`${dpath(code, dcode)}/export?format=pptx`),   // 二期 A9
+  // 四期 A33：输出页（按阶段的输出包组件清单）与阶段包一键导出（zip）
+  outputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/outputs`),
+  exportStage: (code, stage) => download(`/api/projects/${encodeURIComponent(code)}/outputs/export?stage=${encodeURIComponent(stage)}`),
+  // 四期 A32：Word 回传、编辑器知识侧栏、确认卡证据并排
+  clientComments: (code, dcode, file) => {   // 四期 A42：导入客户批注过的 Word，每条批注一张客户意见卡
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`${dpath(code, dcode)}/client-comments`, { method: "POST", body: fd });
+  },
+  wordReturn: (code, dcode, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`${dpath(code, dcode)}/word-return`, { method: "POST", body: fd });
+  },
+  // 四期 A43：下载改完传回（PPT；decisions 为 {改动编号: 处理方式}）
+  componentReturn: (code, dcode, file, decisions = {}) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("decisions", JSON.stringify(decisions));
+    return request(`${dpath(code, dcode)}/component-return`, { method: "POST", body: fd });
+  },
+  kbSuggest: (code, dcode, seq, q) =>
+    request(`${dpath(code, dcode)}/sections/${seq}/kb-suggest${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  cardEvidence: (code) => request(`/api/projects/${encodeURIComponent(code)}/confirmations/evidence`),
   verifyAudit: (expectHead) =>
     request(`/api/audit/verify${expectHead ? `?expect_head=${encodeURIComponent(expectHead)}` : ""}`),
 };

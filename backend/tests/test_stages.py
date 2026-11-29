@@ -3,7 +3,7 @@
 import io
 import json
 import zipfile
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from pptx import Presentation
@@ -173,3 +173,15 @@ def test_weekly_brief_counts(team):
         b2 = stages.weekly_brief(db, _project(db, code), now=utcnow() + timedelta(days=8))
     assert b2["auto"]["total"] == 0                                        # 下周看不到上周
     assert o.get(f"/api/projects/{code}/weekly-brief").status_code == 404
+
+
+def test_weekly_brief_monday_early_beijing(team):
+    """北京时间周一 00:00～08:00（UTC 仍是周日）写入的审计也算本周：比较须用 UTC，不能拿 +08:00 跟库里 UTC 文本比。"""
+    code, *_ = team
+    now = datetime(2026, 11, 29, 16, 40, tzinfo=timezone.utc)          # 北京 11-30 周一 00:40
+    with SessionLocal() as db:
+        db.add(AuditLog(actor="platform", action="quality.request", result="allowed", project_code=code,
+                        at=now - timedelta(minutes=10)))
+        db.commit()
+        b = stages.weekly_brief(db, _project(db, code), now=now)
+    assert b["week_start"] == "2026-11-30" and b["auto"]["total"] == 1

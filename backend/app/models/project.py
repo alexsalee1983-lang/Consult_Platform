@@ -2,6 +2,7 @@ from datetime import date, datetime
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.sql import false as sql_false
 from sqlalchemy.sql import true as sql_true
 
 from ..core.db import Base, utcnow as _now
@@ -28,8 +29,26 @@ class Project(Base):
     # 删除（M4 ②，迁移 0025，规则见 app/project/deletion.py）
     flowback_allowed: Mapped[bool] = mapped_column(Boolean, server_default=sql_true())   # 客户不同意回流时为 False
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    terminated_on: Mapped[date | None] = mapped_column(Date, nullable=True)   # 四期 A31 ⑦：项目终止日，保留期从这天起算
+    terminate_reason: Mapped[str] = mapped_column(String(200), server_default="")
+    # 四期 A42（迁移 0064，规则见 app/project/client_docs.py）：terminate 终止 / early_close 提前结项；暂停冻结关口与提醒
+    terminate_kind: Mapped[str] = mapped_column(String(16), server_default="")
+    paused_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    pause_reason: Mapped[str] = mapped_column(String(200), server_default="")
+    # 四期 A38 结项复盘（迁移 0063）：'' 未做 / submitted 已提交知识中心 / skipped 本项目无可沉淀
+    retro_state: Mapped[str] = mapped_column(String(16), server_default="")
+    retro_reason: Mapped[str] = mapped_column(String(200), server_default="")
+    retro_previewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retro_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retro_by: Mapped[str] = mapped_column(String(64), server_default="")
+    retro_upload_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # 知识投料编号（分库，不建外键）
     # 组织类型（迁移 0038，取值见 app/project/configs.ORG_TYPES，可空）：经验按组织类型分层用
     org_type: Mapped[str] = mapped_column(String(16), server_default="")
+    # 立项与合同要点卡（四期 A32，迁移 0061，规则见 app/project/intake.py）：intake = 走新立项流程（授权台账生效）
+    intake: Mapped[bool] = mapped_column(Boolean, server_default=sql_false())
+    early_start_on: Mapped[date | None] = mapped_column(Date, nullable=True)        # 先行启动（合同未签）的日期
+    early_start_approved_by: Mapped[str] = mapped_column(String(64), server_default="")
+    early_start_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     deliverables: Mapped[list["Deliverable"]] = relationship(
         back_populates="project", order_by="Deliverable.code", cascade="all, delete-orphan"
@@ -86,6 +105,10 @@ class Confirmation(Base):
     choice: Mapped[str] = mapped_column(String(8), default="")       # 顾问选的选项 key；自己写意见时为空
     resolved_by: Mapped[str] = mapped_column(String(64), default="")
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 四期 A31（主链 0060）：平台卡关联的对象（evidence:D-03 / run:12 / deliverable:D4 / section:D4:3），
+    # 提醒阶段 0 / 1 三个工作日未处理已提醒 / 2 七天未处理已升级项目经理（app/project/loops.py）
+    subject: Mapped[str] = mapped_column(String(64), server_default="")
+    remind_stage: Mapped[int] = mapped_column(Integer, server_default="0")
 
     project: Mapped[Project] = relationship(back_populates="confirmations")
 
@@ -94,7 +117,7 @@ class ProjectDeletion(Base):
     """项目资料删除申请与删除记录（M4 ②）。完成后就是可交给客户的删除记录：只记编号、日期、计数、确认人和回流情况。
 
     kind：expiry 到期（平台规则发起，requested_by="platform"）/ early 客户书面要求提前删除（项目经理发起）。
-    status：pending 待项目负责人确认 / confirmed 已确认、删除执行中 / done 已删除 / cancelled 已撤销。
+    status：pending 待咨询业务负责人确认 / confirmed 已确认、删除执行中 / done 已删除 / cancelled 已撤销。
     flowback：done 已回流（flowback_refs 为投料编号）/ none 无可回流内容 / client_refused 客户不同意回流。
     """
 

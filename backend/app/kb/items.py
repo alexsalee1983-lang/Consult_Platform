@@ -39,6 +39,7 @@ class ItemMeta:
     jurisdiction: str = "CN"
     translation_of: str = ""
     translation_notice: str = ""
+    derived_from: str = ""         # 四期 B42 第⑥层：解读、做法等派生条目挂依据条目编号，清除时一起清
 
     def check(self) -> None:
         meta.check_classification(self.layer, self.domain, self.product, self.doc_type)
@@ -126,6 +127,8 @@ def _generator(db: Session, item: KbItem, c: VersionContent) -> dict:
 
 
 def _new_version(db: Session, item: KbItem, c: VersionContent, created_by: str) -> KbVersion:
+    if not created_by.strip():          # 四期 B42 第①层：实名可追责，没有匿名入口
+        raise meta.MetaError("知识条目必须记提交人（没有匿名入口）")
     c.check(item.layer)
     rows = mapping.parse_rows(c.body) if item.doc_type == "MAP" else []   # 映射矩阵：正文表格必须能解析（B3）
     n = (db.scalar(select(func.max(KbVersion.version)).where(KbVersion.item_id == item.id)) or 0) + 1
@@ -160,6 +163,7 @@ def create_item(db: Session, m: ItemMeta, c: VersionContent, created_by: str, re
                       visible_roles=list(m.visible_roles), owner=m.owner, tags=list(m.tags), control_ids=list(m.control_ids),
                       knowledge_kind=kind, slot=m.slot, language=m.language, jurisdiction=m.jurisdiction,
                       translation_of=m.translation_of, translation_notice=m.translation_notice,
+                      derived_from=m.derived_from,
                       created_by=created_by)
         db.add(item)
         try:
@@ -183,6 +187,25 @@ def create_draft(db: Session, item: KbItem, c: VersionContent, created_by: str) 
     v = _new_version(db, item, c, created_by)
     db.commit()
     return v
+
+
+def create_expert_revision(db: Session, v: KbVersion, body: str, reviser: str) -> KbVersion:
+    """四期 B44②：专家在线改完待审版本 v 即认可——改动另建一版（专家版本），v 改为已替代、原文留作历史。
+    新版本沿用 v 的作者、来源与去标识状态（内容出自原稿，专家是修订人和认可人，修订人写进 change_note），
+    状态直接为待审；不提交，由调用方记专家的内容审核并发布。"""
+    c = VersionContent(title=v.title, body=body, source_type=v.source_type, source_detail=v.source_detail,
+                       summary=v.summary, applicability=v.applicability,
+                       change_note=f"专家修订（修订并认可：{reviser}，改自第 {v.version} 版）",
+                       ref_document=v.ref_document, ref_version=v.ref_version, ref_status=v.ref_status,
+                       ref_code=v.ref_code, ref_replaced_by=v.ref_replaced_by, ref_replaces=v.ref_replaces,
+                       ref_amends=v.ref_amends, effective_date=v.effective_date, repeal_date=v.repeal_date,
+                       review_date=v.review_date)
+    v.status = "superseded"
+    nv = _new_version(db, v.item, c, v.created_by)
+    nv.status, nv.submitted_by, nv.submitted_at = "in_review", v.submitted_by, v.submitted_at
+    nv.deid_status, nv.deid_report_id, nv.upload_id = v.deid_status, v.deid_report_id, v.upload_id
+    db.flush()
+    return nv
 
 
 def replace_mapping_rows(db: Session, v: KbVersion) -> None:

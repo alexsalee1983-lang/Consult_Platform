@@ -19,7 +19,7 @@ create-project 立项（一期没有网页立项）：项目代号只用客户�
 retention-report 列出已验收项目的保留期和到期状态（只有代号和日期，不含客户内容），供负责人跟踪到期删除。
 loadtest-accounts 只在开发、测试环境建压测账号（凭据写文件，见 loadtest/README.md）。
 deletion-scan 立即为已到期项目发起删除申请（worker 每小时自动做）；deletion-report 列出删除申请和删除记录。
-删除本身只能由项目负责人在网页上确认（规则见 app/project/deletion.py），命令行不提供直接删除。
+删除本身只能由咨询业务负责人在网页上确认（规则见 app/project/deletion.py），命令行不提供直接删除。
 安全审计员由单独任命，只能用 grant-role / revoke-role 在服务器上授予或撤销，任何网页接口都做不到。
 口令交互输入，不出现在命令行参数和 shell 历史里。TOTP 密钥只显示一次，请当面交给用户录入认证器。
 所有操作写入审计日志（操作人记为 cli）。
@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import os
 import re
 import sys
@@ -191,7 +192,7 @@ def add_member(args: argparse.Namespace) -> int:
             print(f"用户 {args.username} 已停用", file=sys.stderr)
             return 1
         if not roles_of(db, user.id) & BUSINESS_ROLES:
-            print("只有持业务角色（顾问、项目负责人、知识专家、知识管理员）的用户能加入项目", file=sys.stderr)
+            print("只有持业务角色（顾问、咨询业务负责人、知识专家、知识管理员）的用户能加入项目", file=sys.stderr)
             return 1
         m = membership(db, project.id, user.id)
         if m is not None and m.project_role == args.role:
@@ -215,6 +216,7 @@ def add_member(args: argparse.Namespace) -> int:
 
 PROJECT_CODE = re.compile(r"^[A-Z]{2,8}-[A-Z0-9]{1,6}$")   # 同 app/project/configs.py
 TIERS = {"standard": "标准档", "strict": "严格档"}
+SYSTEM_ACTORS = frozenset({"cli", "system", "platform", "agent", "worker"})   # 四期 A48：不许代批的系统账号名
 
 
 def create_project(args: argparse.Namespace) -> int:
@@ -375,6 +377,56 @@ def kb_candidate_promote(args: argparse.Namespace) -> int:
                        ("waiting", "继续候选")):
         items = getattr(r, key)
         print(f"{label}{head} {len(items)} 条" + ("：" + "、".join(items[:50]) if items else ""))
+    return 0
+
+
+def kb_grade_scan(args: argparse.Namespace) -> int:
+    """条目分级（四期 B43，worker 每天自动执行）：按使用信号把条目在候选、可用、推荐之间升降，候选仍有负面信号的标待复查。"""
+    from .kb import grade
+    with SessionLocal() as db:
+        r = grade.scan(db, actor="cli", dry_run=args.dry_run)
+    head = "（只列出，未改动）" if args.dry_run else ""
+    for key, label in (("up", "升级"), ("down", "降级"), ("capped", "按封顶压回"), ("recheck", "标待复查")):
+        items = getattr(r, key)
+        print(f"{label}{head} {len(items)} 条" + ("：" + "、".join(items[:50]) if items else ""))
+    return 0
+
+
+def kb_review_backfill(args: argparse.Namespace) -> int:
+    """积压补跑自动审核（四期 A45，负责人 2026-11-28“执行吧”）：B43 上线前已在审的公开资料版本，按提交时的
+    同一分流补跑一次——交知识审核 Agent 的排 kb.agent_review（后台执行，命令里不调模型），其余按程序规则跑
+    合规自动关；已有 Agent 审核或合规记录、已在队列里的跳过（幂等）。抽检、暂停规则照旧；审计只记计数。"""
+    from .kb import agent_review, compliance_auto
+    from .models import Job, KbVersion
+
+    with SessionLocal() as db:
+        queued = {json.loads(j.payload).get("version_id") for j in db.scalars(
+            select(Job).where(Job.kind == "kb.agent_review", Job.status.in_(("queued", "running"))))}
+        to_agent: list[KbVersion] = []
+        to_rules: list[KbVersion] = []
+        for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review", KbVersion.source_type == "public")
+                            .order_by(KbVersion.id)):
+            if get_settings().kb_agent_auto_publish and agent_review.eligible(v):
+                if v.id not in queued and not any(r.review_role == agent_review.ROLE for r in v.reviews):
+                    to_agent.append(v)
+            elif compliance_auto.applicable(v) and not any(
+                    r.review_role in (compliance_auto.ROLE, compliance_auto.FLAG_ROLE) for r in v.reviews):
+                to_rules.append(v)
+        if args.limit:
+            to_agent, to_rules = to_agent[:args.limit], to_rules[:max(args.limit - len(to_agent), 0)]
+        if args.dry_run:
+            print(f"待补跑：交知识审核 Agent {len(to_agent)} 条、合规自动关 {len(to_rules)} 条（只统计，未写库）")
+            return 0
+        for v in to_agent:
+            agent_review.enqueue(db, v, created_by="cli")
+        passed = flagged = 0
+        for v in to_rules:
+            exc = compliance_auto.run(db, v)
+            passed, flagged = passed + (exc == []), flagged + bool(exc)
+            db.commit()
+        audit.record(db, actor="cli", action="kb.review_backfill", result="allowed", agent_queued=len(to_agent),
+                     compliance_passed=passed, compliance_exceptions=flagged)
+    print(f"已排知识审核 Agent {len(to_agent)} 条；合规自动关通过 {passed} 条、例外留知识管理员 {flagged} 条")
     return 0
 
 
@@ -898,7 +950,7 @@ def kb_source_seed(args: argparse.Namespace) -> int:
                     src = sr.create(db, user, name=row.get("name") or "", url=url, license=row.get("license") or "",
                                     authority_kind=(row.get("authority_kind") or "").strip(),
                                     publisher=row.get("publisher") or "", note=row.get("note") or "")
-                    if args.to == "trial":
+                    if args.to == "trial" and src.status == "candidate":    # 官方域名的已自动转正式（四期 B43）
                         sr.transition(db, user, src.code, "trial", "批量登记（资料仓已批准来源清单）")
                 except sr.SourceError as e:
                     db.rollback()
@@ -909,6 +961,61 @@ def kb_source_seed(args: argparse.Namespace) -> int:
     for line in bad:
         print(line, file=sys.stderr)
     return 3 if bad else 0
+
+
+def kb_source_transition(args: argparse.Namespace) -> int:
+    """来源状态流转（四期 A48）：以指定的真实知识管理员账号执行，逐条只调 source_registry.transition()。
+
+    --by 必须是已存在、启用、有知识管理员角色的个人账号，不许缺省、不许系统账号（platform:* 等）代批；
+    转正式照旧不能是登记人本人。批量时任一失败不影响其他，最后汇总，有失败退出码 3。--dry-run 只校验不写库。
+    审计由 transition() 记（编号、状态、操作人、理由长度），不记理由原文。
+    """
+    from pathlib import Path
+
+    from .core.permissions import KNOWLEDGE_ADMIN, roles_of
+    from .kb import source_registry as sr
+
+    if args.codes_file:
+        path = Path(args.codes_file)
+        if not path.is_file():
+            print("来源码文件不存在", file=sys.stderr)
+            return 1
+        codes = [ln.strip() for ln in path.read_text(encoding="utf-8-sig").splitlines() if ln.strip()]
+    else:
+        codes = [args.code.strip()] if args.code.strip() else []
+    if not codes:
+        print("须给 --code 或 --codes-file", file=sys.stderr)
+        return 1
+    by = (args.by or "").strip()
+    if not by or ":" in by or by.lower() in SYSTEM_ACTORS:
+        print("--by 须是真实知识管理员的个人账号，不能缺省或用系统账号", file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.username == by))
+        if user is None or not user.is_active:
+            print(f"用户 {by} 不存在或已停用", file=sys.stderr)
+            return 1
+        if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
+            print(f"用户 {by} 不是知识管理员", file=sys.stderr)
+            return 1
+        ok = 0
+        failed: list[str] = []
+        for code in codes:
+            try:
+                if args.dry_run:
+                    src = sr.check_transition(db, user, code, args.to, args.reason)
+                    print(f"{code}：可以从{sr.STATUS_LABELS[src.status]}转{sr.STATUS_LABELS[args.to]}（dry-run 未写库）")
+                else:
+                    src = sr.transition(db, user, code, args.to, args.reason)
+                    print(f"{code}：已转{sr.STATUS_LABELS[src.status]}")
+                ok += 1
+            except sr.SourceError as e:
+                db.rollback()
+                failed.append(f"{code}：{e.detail}")
+    print(f"来源状态流转{'（dry-run）' if args.dry_run else ''}：成功 {ok}，失败 {len(failed)}")
+    for line in failed:
+        print(line, file=sys.stderr)
+    return 3 if failed else 0
 
 
 def kb_acquire_sources(args: argparse.Namespace) -> int:
@@ -1000,26 +1107,43 @@ def kb_acquire_import(args: argparse.Namespace) -> int:
         print("回传批次核对未通过，整批不入库：" + "；".join(report.problems[:20]), file=sys.stderr)
         return 2
     print(f"回传批次核对通过：{report.count} 个文件，关闭缺口 {closed} 个"
-          + (f"，{report.manual} 个取不到的转需人工下载" if report.manual else ""))
+          + (f"，{report.manual} 个取不到的转需人工下载" if report.manual else "")
+          + (f"，{report.unavailable} 个失败满 3 次标暂无可用来源" if report.unavailable else "")
+          + (f"；栏目页 {len(report.listing)} 个（不入库），解析出正文网址 {report.next_round} 个进下一轮下发包"
+             if report.listing else ""))
+
+    def intake(stored: int | None) -> None:                # 四期 B41⑥：入库数为 0 或正文率低 → 报警卡
+        from .kb import gap_loop
+
+        with SessionLocal() as db:
+            if gap_loop.check_intake(db, batch, report, stored, actor="cli") is not None:
+                print("本批入库异常（入库数为 0 或正文率低于门槛），已推入库报警卡给知识管理员", file=sys.stderr)
+
     if args.auto_manifest:
         import tempfile
 
         with SessionLocal() as db:
-            text, unmatched = gap_pool.publish_manifest(db, batch)
+            text, unmatched = gap_pool.publish_manifest(db, batch, skip=set(report.listing))
         if unmatched:
             print(f"{len(unmatched)} 个文件找不到正式来源，未入库（先在来源登记表登记后重导）：" + "、".join(unmatched[:20]))
         if len(text.splitlines()) <= 1:
+            intake(0)
             return 0
         with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as fh:
             fh.write(text)
         args.manifest = fh.name
     if not args.manifest:
+        intake(None)
         return 0
     if not args.as_user:
         print("带 --manifest 入库时必须指定 --as", file=sys.stderr)
         return 1
-    return kb_source_publish(argparse.Namespace(manifest=args.manifest, dir=str(batch), as_user=args.as_user,
-                                                report=args.report))
+    counts: dict[str, int] = {}
+    rc = kb_source_publish(argparse.Namespace(manifest=args.manifest, dir=str(batch), as_user=args.as_user,
+                                              report=args.report, counts=counts))
+    if rc == 0:
+        intake(counts["stored"] if "stored" in counts else None)
+    return rc
 
 
 def kb_gap_manual(args: argparse.Namespace) -> int:
@@ -1051,6 +1175,18 @@ def kb_source_publish(args: argparse.Namespace) -> int:
         user = _knowledge_user(db, args.as_user)
         if user is None:
             return 1
+        if getattr(args, "supersede_pending", False):           # 四期 A46：先作废未动过的在审旧版
+            apply = bool(getattr(args, "yes", False))
+            outs = autopublish.supersede_pending(db, user, manifest, src, apply=apply)
+            verb = "已作废" if apply else "将作废"
+            for o in outs:
+                print(f"{o.title}：{verb} {o.superseded}，跳过已发布 {o.skip_published}，跳过人工动过 {o.skip_human}，"
+                      f"其他 {o.other}" + (f"；{o.message}" if o.message else ""))
+            print(f"合计：{verb} {sum(o.superseded for o in outs)}，跳过已发布 {sum(o.skip_published for o in outs)}，"
+                  f"跳过人工动过 {sum(o.skip_human for o in outs)}")
+            if not apply:
+                print("dry-run：未改库；确认后加 --yes 作废并按新清单重跑")
+                return 0
         r = autopublish.run(db, user, manifest, src)
     if r.suspended:
         print(f"自动发布已暂停（{r.suspended}），本批全部转人工审核")
@@ -1067,6 +1203,8 @@ def kb_source_publish(args: argparse.Namespace) -> int:
                        {"docs": len(r.docs), "published": sum(d.published for d in r.docs),
                         "manual": sum(d.manual for d in r.docs), "rejected": sum(d.rejected for d in r.docs),
                         "sampled": len(r.sampled), "suspended": bool(r.suspended)}, args.dir)
+    if isinstance(getattr(args, "counts", None), dict):         # 采集回传导入（B41⑥）要入库数
+        args.counts["stored"] = sum(d.published + d.manual + d.unchanged for d in r.docs)  # 无变化的已在库里
     print(f"合计：自动发布 {sum(d.published for d in r.docs)}，转人工 {sum(d.manual for d in r.docs)}；"
           f"抽检 {len(r.sampled)} 条（知识审批页“抽检”）")
     if args.report:
@@ -1408,6 +1546,9 @@ def main(argv: list[str] | None = None) -> int:
     ksp.add_argument("--dir", required=True, help="下载文件所在目录")
     ksp.add_argument("--as", dest="as_user", required=True, help="导入人（知识专家或知识管理员）")
     ksp.add_argument("--report", default="", help="核验记录写成 JSON 文件")
+    ksp.add_argument("--supersede-pending", action="store_true",
+                     help="先作废同一来源切条生成、在审且无人工审核记录的旧版（来源信息补全后重跑）；默认只列出不改库")
+    ksp.add_argument("--yes", action="store_true", help="与 --supersede-pending 合用：真正作废并接着重跑")
     ksp.set_defaults(func=kb_source_publish)
     kas = sub.add_parser("kb-acquire-sources", help="知识源清单：来源确认队列的缺口经网关交 kb-builder 列清单，程序核对不编造网址")
     kas.add_argument("--out", required=True, help="清单 JSON 文件")
@@ -1446,6 +1587,16 @@ def main(argv: list[str] | None = None) -> int:
     kss.add_argument("--as", dest="as_user", required=True, help="登记人（知识专家或知识管理员）")
     kss.add_argument("--to", choices=("candidate", "trial"), default="candidate", help="登记后的状态，默认候选")
     kss.set_defaults(func=kb_source_seed)
+    kst = sub.add_parser("kb-source-transition", help="以指定知识管理员账号流转来源状态（含批准试用转正式）；规则与审计同页面")
+    kst_src = kst.add_mutually_exclusive_group(required=True)
+    kst_src.add_argument("--code", default="", help="来源码")
+    kst_src.add_argument("--codes-file", default="", help="批量：每行一个来源码")
+    kst.add_argument("--to", required=True, choices=("candidate", "trial", "active", "demoted", "retired"),
+                     help="目标状态")
+    kst.add_argument("--by", required=True, help="操作人：已启用的知识管理员个人账号（不能是登记人本人）")
+    kst.add_argument("--reason", default="", help="理由（降级、停用必填）")
+    kst.add_argument("--dry-run", action="store_true", help="只校验不写库")
+    kst.set_defaults(func=kb_source_transition)
     sub.add_parser("kb-reconfirm-scan", help="立即扫描复审到期的公开知识条目，排知识审核 Agent 复查（worker 每小时自动执行）")         .set_defaults(func=kb_reconfirm_scan)
     ke = sub.add_parser("kb-eval", help="依据查询评测：准确率、命中率、相似度分布（准确率 ≥ 90%% 时退出码 0）")
     ke.add_argument("questions", help="评测题目文件（YAML）")
@@ -1480,10 +1631,18 @@ def main(argv: list[str] | None = None) -> int:
     kar.add_argument("--limit", type=int, default=None, help="最多排几条")
     kar.add_argument("--dry-run", action="store_true", help="只按规则预判类别打印计数，不排队")
     kar.set_defaults(func=kb_agent_review_rerun)
+    kbf = sub.add_parser("kb-review-backfill",
+                         help="积压补跑自动审核：B43 前已在审的公开资料补排知识审核 Agent 或补跑合规自动关（幂等）")
+    kbf.add_argument("--limit", type=int, default=None, help="最多处理几条")
+    kbf.add_argument("--dry-run", action="store_true", help="只打印分类计数，不写库")
+    kbf.set_defaults(func=kb_review_backfill)
     kcp = sub.add_parser("kb-candidate-promote",
                          help="候选影子期晋级：满 KB_CANDIDATE_DAYS 天且抽检没判不通过的候选转为已发布，抽检不通过的退回人工（worker 每天自动执行）")
     kcp.add_argument("--dry-run", action="store_true", help="只列出会晋级、退回的候选，不改动")
     kcp.set_defaults(func=kb_candidate_promote)
+    kgs = sub.add_parser("kb-grade-scan", help="条目分级（四期 B43）：按引用、采纳率和三键反馈在候选、可用、推荐之间升降（worker 每天自动执行）")
+    kgs.add_argument("--dry-run", action="store_true", help="只列出会升降的条目，不改动")
+    kgs.set_defaults(func=kb_grade_scan)
     ae = sub.add_parser("agent-eval", help="Agent 评测（二期 C4）：红线用例、黄金样例要点、埋雷，全部通过时退出码 0")
     ae.add_argument("path", help="评测集 YAML 文件或目录（knowledge/eval/agents）")
     ae.add_argument("--as", dest="as_user", required=True, help="以哪个用户的身份调用（记用量）")

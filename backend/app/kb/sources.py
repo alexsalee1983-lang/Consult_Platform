@@ -87,6 +87,11 @@ _FRAMEWORK_ID = re.compile(r"^\s*(?:[o•▪]\s+)?([A-Z]{2}\.[A-Z]{2}-P?\d{1,2}|
                            r"|(?:GOVERN|MAP|MEASURE|MANAGE) \d{1,2}\.\d{1,2}):\s*(\S.*)$")
 # 英文文献章节号后带点：“1. Introduction”“3.1. CSF Profiles”（只认大写字母开头的英文标题）
 _NUMBERED_DOT = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){0,3})\.\s+([A-Z][^\s].{0,60})$")
+# 英文文献后附部分：“References”“Appendix A. Glossary”单独成条，不并进最后一节（四期 A47，800-61r3）
+_BACK_MATTER = re.compile(r"^\s*(?:(References|Bibliography)|(Appendix [A-Z])\.\s+([A-Z].{0,60}))$")
+_TOC_LINE = re.compile(r"\.{4,}|…{2,}|\s\d+$")      # 目录行：引导点、行末页码
+# 超长条款按句切成几条（续 2、续 3……），不截断（四期 A47）
+_SENTENCE_END = re.compile(r"(?<=[。；！？])|(?<=[.;!?])\s+|(?=•)")
 
 
 def cn_int(s: str) -> int:
@@ -436,8 +441,11 @@ def _heading(ln: str) -> tuple[str, str] | None:
     m = _FRAMEWORK_ID.match(ln)
     if m:
         return m.group(1), m.group(2).strip()[:80]
+    m = _BACK_MATTER.match(ln)
+    if m and not _TOC_LINE.search(ln):
+        return (m.group(1), "") if m.group(1) else (m.group(2), m.group(3).strip())
     m = _NUMBERED.match(ln) or _NUMBERED_DOT.match(ln)
-    if m and not ln.endswith(("。", "；", "，", ".", ";", ",")) and not re.search(r"\.{4,}|…{2,}|\s\d+$", ln):
+    if m and not ln.endswith(("。", "；", "，", ".", ";", ",")) and not _TOC_LINE.search(ln):
         return m.group(1), m.group(2).strip()
     return None
 
@@ -498,6 +506,24 @@ def to_entry(d: Doc, p: Piece) -> Entry:
     return parse_entry(format_entry(e))        # 走一遍条目文件格式，保证 kb-import 能原样读回
 
 
+def split_long(text: str, size: int = MAX_CLAUSE_CHARS) -> list[str]:
+    """超过 size 的正文在句末处切成几段，每段不超过 size；没有句末可切时硬切。"""
+    parts: list[str] = []
+    while len(text) > size:
+        cut = max((m.start() for m in _SENTENCE_END.finditer(text, 0, size + 1) if m.start() >= size // 2),
+                  default=size)
+        parts.append(text[:cut].strip())
+        text = text[cut:].strip()
+    return [*parts, text] if text else parts
+
+
+def _split_piece(p: Piece) -> list[Piece]:
+    """第一部分沿用原 key（引用校验照旧能找到），其后为 <条号>-p2、-p3，标题加“（续 n）”。"""
+    return [Piece(clause=p.clause, key_part=p.key_part if i == 1 else f"{p.key_part}-p{i}",
+                  heading=p.heading if i == 1 else f"{p.heading}（续 {i}）", text=t, context=p.context)
+            for i, t in enumerate(split_long(p.text) or [p.text], 1)]
+
+
 def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], str]:
     """返回 (条目, [(key, 退回原因)], 说明)。"""
     lines = _lines(parse.parse(d.file, data))
@@ -512,7 +538,7 @@ def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], 
     entries: list[Entry] = []
     rejected: list[tuple[str, str]] = []
     seen: set[str] = set()
-    for p in pieces:
+    for p in [q for p in pieces for q in _split_piece(p)]:
         if d.mode != "catalog" and not p.text:
             continue
         try:

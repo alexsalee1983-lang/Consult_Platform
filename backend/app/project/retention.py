@@ -53,7 +53,7 @@ class Status:
 
 
 def status(p: Project, today: date | None = None) -> Status:
-    if p.accepted_on is None or p.deletion_due_on is None:
+    if (p.accepted_on is None and p.terminated_on is None) or p.deletion_due_on is None:
         return Status(ACTIVE, None)
     left = (p.deletion_due_on - (today or date.today())).days
     if left <= 0:
@@ -73,10 +73,16 @@ def accept(db: Session, user: User, p: Project, accepted_on: date, months: int,
         raise RetentionError(403, "只有本项目的项目经理能登记验收")
     if p.deleted_at is not None:
         raise RetentionError(409, "项目资料已删除")
+    from . import intake
+    why = intake.contract_block(db, p)               # 四期 A32：先行启动合同未签不能结项
+    if why:
+        raise RetentionError(409, why)
     if accepted_on > (today or date.today()):
         raise RetentionError(422, "验收日不能晚于今天")
     if not 0 <= months <= MAX_MONTHS:
         raise RetentionError(422, f"保留期取 0～{MAX_MONTHS} 个月")
+    if p.accepted_on is None and not p.retro_state:     # 四期 A38：复盘提交或跳过后才能结项；更正验收日不拦
+        raise RetentionError(409, "结项前先完成结项复盘：提交知识中心，或选“本项目无可沉淀”并写理由")
     before = (p.accepted_on, p.retention_months)
     p.accepted_on = accepted_on
     p.retention_months = months

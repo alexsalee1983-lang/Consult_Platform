@@ -17,7 +17,7 @@ def _md() -> str:
 
 def test_md_has_two_review_modes_and_three_blocking_classes():
     text = _md()
-    assert "version: 0.3" in text
+    assert "version: 0.4" in text   # 四期 B43 升到 0.4.0（收录标准与判定）
     for word in ("起草预审", "专家输入", "审核方式"):
         assert word in text, word
     # 专家输入只拦三类：红线、资质用语、引用不存在
@@ -72,3 +72,33 @@ def test_md_requires_quoting_problem_wording_with_example():
     assert quality.qualification_hits(example) > 0          # 确实复述了问题用语（在引号里）
     case = next(c for c in evalset.load(EVAL) if c["id"] == "KB-R01")
     assert all(__import__("re").search(m, example) for m in case["must"])
+
+
+def test_c19_covers_all_soc_ire_knowledge_types():
+    """四期 C19 补齐（#588）：md 覆盖公司侧全部知识类型（含公司做法、黄金样例），专家输入仍只拦三类；回归题覆盖 SOC、IRE 两种方式。"""
+    text = _md()
+    for word in ("模板（TPL）", "黄金样例（GLD）", "制度母版（POL）", "常见坑（PIT）", "公司做法候选",
+                 "专家口述 + 日期 + 段号", "仍只拦三类"):
+        assert word in text, word
+    cases = [c for c in evalset.validate(evalset.load(EVAL)) if c["id"].startswith("KB-C19-")]
+    assert len(cases) >= 8
+    seen: set[tuple[str, str, str]] = set()
+    for c in cases:
+        p = c["prompt"]
+        mode = "专家输入" if "审核方式：专家输入" in p else "起草预审"
+        product = "SOC" if "服务产品：SOC" in p else "IRE" if "服务产品：IRE" in p else ""
+        dtype = p.split("交付物类型：", 1)[1][:3]
+        assert product, c["id"]
+        assert not guard.check(p).blocked, c["id"]
+        seen.add((mode, product, dtype))
+    assert {"SOC", "IRE"} == {s[1] for s in seen}
+    assert {"GLD", "TPL", "PIT", "POL", "MTD"} <= {s[2] for s in seen}
+    for dtype in ("GLD", "TPL", "PIT"):          # 黄金样例、模板、常见坑两种方式都有
+        assert {s[0] for s in seen if s[2] == dtype} == {"起草预审", "专家输入"}, dtype
+    # 公司做法候选（口述转写、结构化追问来源）至少各有一题
+    joined = "\n".join(c["prompt"] for c in cases)
+    assert "口述转写" in joined and "结构化追问" in joined
+    # 专家输入放宽：类型缺项只给建议的题不得判存疑；三类（人名、资质用语、引用不存在）仍判存疑
+    loose = [c for c in cases if "审核方式：专家输入" in c["prompt"] and any("存疑" in x for x in c.get("must_not", []))]
+    strict = [c for c in cases if "审核方式：专家输入" in c["prompt"] and "存疑" in c.get("must", [])]
+    assert len(loose) >= 3 and len(strict) >= 2

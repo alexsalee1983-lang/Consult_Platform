@@ -1,0 +1,71 @@
+// 四期 A42：结项面板——缺验收单签字凭证列为待办；暂停要写原因、暂停中显示恢复；提前结项带 kind。接口打桩，只用虚拟客户。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, test, vi } from "vitest";
+
+const stub = {};
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+}));
+vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { username: "pm1" } }) }));
+const { default: Closeout } = await import("./Closeout.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+async function render(node) {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(node); });
+  return el;
+}
+afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
+
+const LIST = { sign_proofs: [], acceptance_proof_missing: true, unsigned: [], open_cards: [], stale_sections: [],
+  open_customizations: [], contract: null, retro: null, ready: false, terminated_on: null, terminate_kind: "", paused_on: null };
+const btn = (c, text) => [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith(text));
+function type(node, value) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(node, value);
+  node.dispatchEvent(new Event("input", { bubbles: true }));
+}
+function setup(p = { code: "BANK-A", paused_on: null }) {
+  stub.closeout = vi.fn(async () => LIST);
+  stub.members = vi.fn(async () => [{ username: "pm1", project_role: "manager" }]);
+  return render(<Closeout p={p} onChange={() => {}} />);
+}
+
+test("缺验收单签字凭证列为待办，登记区只说存状态与哈希", async () => {
+  const c = await setup();
+  expect(c.textContent).toContain("缺验收单签字凭证");
+  expect(c.textContent).toContain("文件和正文不保存");
+  expect(btn(c, "登记签字页").disabled).toBe(true);
+});
+
+test("暂停须写原因；暂停中显示恢复", async () => {
+  stub.pauseProject = vi.fn(async () => ({}));
+  const c = await setup();
+  await act(async () => btn(c, "暂停项目").click());
+  expect(btn(c, "确认暂停").disabled).toBe(true);
+  await act(async () => type(c.querySelector('label input.inp'), "客户内部调整"));
+  await act(async () => btn(c, "确认暂停").click());
+  expect(stub.pauseProject).toHaveBeenCalledWith("BANK-A", "客户内部调整");
+  act(() => root.unmount()); el.remove();
+  stub.resumeProject = vi.fn(async () => ({}));
+  const c2 = await setup({ code: "BANK-A", paused_on: "2026-11-20" });
+  expect(c2.textContent).toContain("关口与提醒已冻结");
+  await act(async () => btn(c2, "恢复项目").click());
+  expect(stub.resumeProject).toHaveBeenCalledWith("BANK-A");
+});
+
+test("提前结项把 kind 传给终止接口", async () => {
+  stub.terminateProject = vi.fn(async () => ({}));
+  const c = await setup();
+  await act(async () => btn(c, "终止或提前结项").click());
+  await act(async () => c.querySelector('input[value="early_close"]').click());
+  const inputs = [...c.querySelectorAll("label input.inp")];
+  await act(async () => type(inputs[inputs.length - 1], "客户预算调整"));
+  await act(async () => btn(c, "下一步")?.click());
+  const ok = btn(c, "确认提前结项");
+  expect(ok).toBeDefined();
+  await act(async () => ok.click());
+  expect(stub.terminateProject).toHaveBeenCalledWith("BANK-A", "客户预算调整", "early_close");
+});

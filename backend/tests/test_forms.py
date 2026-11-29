@@ -71,14 +71,20 @@ def test_get_form_and_submit_d1(proj):
     body = c.get(f"{_base(code, 'D1')}/sections/2").json()["body"]
     assert "- 现状评估\n- 运营体系设计" in body and "- 等保测评" in body
     assert "前提与依赖" not in body                                    # 没填的段落整段去掉
-    assert body.endswith("不出具等级保护测评结论、商用密码应用安全性评估结论或认证结论。")
+    assert body.endswith("不出具认证结论、等级保护测评结论或商用密码应用安全性评估结论。")
+    # 负责人 11-28：成稿格式统一——小节编号连续（没填的小节不占号）、列表和表格前有引导句、不用加粗伪标题
+    assert body.startswith("# 2.1 服务范围\n\n本项目服务范围包括：\n\n- 现状评估")
+    assert "# 2.2 不包含事项\n\n以下事项不在本项目范围内：" in body and "# 2.3 服务性质说明\n\n本项目提供差距分析" in body
+    for seq in range(1, 11):
+        assert "**" not in c.get(f"{_base(code, 'D1')}/sections/{seq}").json()["body"], seq
     s1 = c.get(f"{_base(code, 'D1')}/sections/1").json()
     assert "2027-01-05 至 2027-03-31" in s1["body"] and "{" not in s1["body"]
     assert s1["versions"][0]["note"] == forms.NOTE
     s6 = c.get(f"{_base(code, 'D1')}/sections/6").json()["body"]
-    assert "**问题升级路径**\n\n- 项目经理\n- 双方项目负责人" in s6
+    assert "# 6.2 问题升级路径\n\n项目问题按以下顺序逐级升级：\n\n- 项目经理\n- 双方项目负责人" in s6
     s9 = c.get(f"{_base(code, 'D1')}/sections/9").json()["body"]       # 顾问没填另行约定，固定段仍写入
-    assert s9.startswith("无论哪一档") and "保留 6 个月" in s9 and "严格档" not in s9
+    assert s9.startswith("# 9.1 数据保护承诺\n\n无论哪一档") and "保留 6 个月" in s9 and "严格档" not in s9
+    assert "# 9.2 资料保留与删除\n\n本项目按标准档处理" in s9
     s10 = c.get(f"{_base(code, 'D1')}/sections/10").json()["body"]
     assert "会后行动" not in s10                                       # 没填的会后行动整段去掉
 
@@ -99,6 +105,10 @@ def test_d2_agent_section_only_in_outline(proj):
     secs = r.json()["sections"]
     assert secs[-1]["title"] == "访谈提纲" and secs[-1]["current_version"] == 0   # 留给调研访谈 Agent
     assert all(s["current_version"] == 1 for s in secs[:-1])
+    s1 = c.get(f"{_base(code, 'D2')}/sections/1").json()["body"]
+    assert s1.startswith("# 1.1 调研对象\n\n") and "# 1.2 时间安排" in s1 and "**" not in s1
+    s2 = c.get(f"{_base(code, 'D2')}/sections/2").json()["body"]
+    assert s2.startswith("# 2.1 资料清单\n\n请贵方提供以下资料：\n\n- 组织架构图") and "# 2.2 资料要求" in s2
 
 
 def test_validation(proj):
@@ -111,7 +121,7 @@ def test_validation(proj):
     assert r.status_code == 422
     r = c.post(f"{_base(code, 'D1')}/form", json={"values": {**D1_VALUES, "goal": "{in_scope}"}})
     assert r.status_code == 201                                       # 用户填的花括号原样写入，不再展开
-    assert c.get(f"{_base(code, 'D1')}/sections/1").json()["body"].startswith("**项目目标**\n\n{in_scope}")
+    assert c.get(f"{_base(code, 'D1')}/sections/1").json()["body"].startswith("# 1.1 项目目标\n\n{in_scope}")
 
 
 def test_guard_blocks_whole_form(proj):
@@ -153,7 +163,7 @@ def test_d1_ten_chapters_fixed_paragraphs():
     assert "摘要卡" in data.fixed_by_tier["strict"] and "6 个月" in data.fixed_by_tier["standard"]
     for s in f.sections:                                              # 资质边界：不出现结论性用语
         for text in (s.fixed, *s.fixed_by_tier.values()):
-            assert "测评结论" not in text.replace("不出具等级保护测评结论", "")
+            assert "测评结论" not in text.replace("等级保护测评结论", "")
 
 
 def test_bad_definition_rejected():
@@ -197,7 +207,7 @@ def test_d1_a28_simplified_prefill_and_tables(proj):
     r = c.post(f"{_base(code, 'D1')}/form", json={"values": values})
     assert r.status_code == 201, r.text
     s4 = c.get(f"{_base(code, 'D1')}/sections/4").json()["body"]
-    assert s4.startswith("| 阶段 | 时间 | 产出 |\n| --- | --- | --- |\n| 启动 | 第 1 周 | 启动包 |")
+    assert s4.startswith("项目阶段划分与里程碑安排如下表所示。\n\n| 阶段 | 时间 | 产出 |\n| --- | --- | --- |\n| 启动 | 第 1 周 | 启动包 |")
     s8 = c.get(f"{_base(code, 'D1')}/sections/8").json()["body"]
     assert "| 风险 | 应对 |" in s8
 
@@ -242,7 +252,7 @@ def test_d1_kickoff_pptx_and_milestone_writeback(proj):
                                                       AuditLog.action == "project.plan_writeback")))
     assert len(logs) == 1 and "启动包" not in str(logs[0].detail)          # 审计不记正文
     r = c.get(f"{_base(code, 'D1')}/export?format=pptx")
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
     titles = [s.shapes.title.text for s in Presentation(io.BytesIO(r.content)).slides if s.shapes.title]
     for t in ("项目概况", "范围确认", "工作分解与里程碑", "组织与沟通", "启动会议程与下一步"):
         assert any(t in x for x in titles), t
@@ -260,3 +270,73 @@ def test_milestone_follows_phase():
     assert stages.pick_milestone(rows, 5) == ""
     assert stages.weeks_of("2027-01-05 至 2027-03-31") == 12 and stages.weeks_of("共 8 周") == 8
     assert stages.weeks_of("合同约定") is None
+
+
+def test_d1_formal_order():
+    """负责人 11-28：第 1 章先背景后目标、周期；第 9 章先写平台承诺，双方另行约定放最后。"""
+    f = forms.load_form("D1")
+    vals = {fl.key: fl.example for fl in f.fields()}
+    body = dict(forms.render(f, vals))
+    assert body["项目概况"].startswith("# 1.1 项目背景\n\n") and "# 1.2 项目目标" in body["项目概况"]
+    s9 = body["客户数据保护安排"]
+    assert s9.startswith("# 9.1 数据保护承诺\n\n") and "# 9.2 资料保留与删除" in s9
+    assert "# 9.3 本项目特别约定\n\n运营值班记录" in s9
+
+
+PRODUCT_FORMS = [(p, c) for p in ("soc", "ire") for c in ("D1", "D2")]
+
+
+def _product_form(prod: str, code: str) -> forms.Form:
+    import yaml
+
+    from app.products.config import catalog_dir
+    path = catalog_dir() / "products" / "forms" / prod / f"{code}.yaml"
+    return forms._parse(yaml.safe_load(path.read_text(encoding="utf-8")), code)
+
+
+@pytest.mark.parametrize("prod,code", PRODUCT_FORMS)
+def test_product_forms_load_and_render(prod, code):
+    """四期 C15：SOC、IRE 的 D1、D2 产品表单能加载并成稿；章节与通用版一致、字段键是通用版的超集
+    （里程碑回写、客户要求转定制项、Word 导入照常可用）；固定段逐字保留通用版；成稿过机密级检测；不出现结论性用语。"""
+    from app.services import guard
+
+    f, base = _product_form(prod, code), forms.load_form(code)
+    assert [s.title for s in f.sections] == [s.title for s in base.sections]
+    by_key = {x.key: x for x in f.fields()}
+    for b in base.fields():
+        x = by_key[b.key]
+        assert (x.type, x.required, x.prefill, x.columns) == (b.type, b.required, b.prefill, b.columns), b.key
+    for s, b in zip(f.sections, base.sections):
+        assert s.fixed.startswith(b.fixed) and s.fixed_by_tier == b.fixed_by_tier, s.title
+    for x in f.fields():
+        assert x.example.strip(), f"{prod}/{code}.{x.key} 缺填写示例"
+    for pick in ("example", "default"):
+        vals = {x.key: (getattr(x, pick) or x.example) for x in f.fields()}
+        for tier in forms.TIERS:
+            chapters = forms.render(f, vals, tier)
+            text = "\n".join(t + "\n" + b for t, b in chapters)
+            assert "{" not in text and "**" not in text
+            assert not guard.check(text).blocked, guard.check(text).summary()
+            assert "测评结论" not in text.replace("等级保护测评结论", "")
+            assert "认证结论" not in text.replace("不出具认证结论", "")
+    assert set(by_key) > {b.key for b in base.fields()}                    # 有本产品专属字段
+    base_defaults = {b.key: b.default for b in base.fields()}
+    assert any(x.default and x.default != base_defaults.get(x.key) for x in f.fields())   # 默认值按产品改写
+
+
+def test_load_form_by_product():
+    """C15 接线：按项目产品先读 products/forms/<产品>/<编号>.yaml，没有就用通用版；产品码不合法按通用版。"""
+    soc, ire, base = forms.load_form("D1", "SOC"), forms.load_form("D1", "IRE"), forms.load_form("D1")
+    keys = lambda f: {x.key for x in f.fields()}  # noqa: E731
+    assert "incident_summary" in keys(ire) and "incident_summary" not in keys(base)
+    assert keys(soc) > keys(base) and keys(soc) != keys(ire)
+    assert keys(forms.load_form("D1", "TRN")) == keys(base)          # 没有产品表单 → 通用版
+    assert keys(forms.load_form("D1", "../soc")) == keys(base) and keys(forms.load_form("D1", "")) == keys(base)
+    assert forms.load_form("D4", "SOC") is None
+
+
+def test_form_api_uses_project_product(proj):
+    code, c = proj                                     # _new_project 的服务产品是 SOC
+    r = c.get(f"{_base(code, 'D1')}/form")
+    keys = {f["key"] for s in r.json()["sections"] for f in s["fields"]}
+    assert keys >= {x.key for x in forms.load_form("D1", "SOC").fields()}

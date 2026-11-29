@@ -20,7 +20,7 @@
   有阻断 → 不通过（fail）；没有阻断但重要 ≥ 3 → 修改后通过（revise）；其他 → 通过（pass）。
 - 输出格式不对、模型暂不可用按任务重试（最多 MAX_ATTEMPTS 次）；机密级拦截、未配置模型直接失败。
 
-签署流程（设计稿 04：Agent 起草 → 质量评审 → 顾问审核 → 项目负责人签署）：
+签署流程（设计稿 04：Agent 起草 → 质量评审 → 顾问审核 → 咨询业务负责人签署）：
 - 提交签署（submit）：项目成员；门禁 = 每章都有正文 + 最近一次评审已完成、针对当前修订、阻断为 0。状态 → review。
 - 签署（sign）：项目经理；交付件在 review 且修订号与提交时一致，门禁再查一次；项目经理可以签自己提交的（负责人 2026-11-12 定）。
   写签分离（四期 A26，负责人 2026-11-25 阻断）：对客户的交付件，签署人不能是起草人（各章第 1 版的作者）或最后修改人
@@ -66,7 +66,7 @@ from ..models import (AgentRun, AgentRunStep, Deliverable, KbVersion, Project, P
                       ReviewWaiver, SignOff, User)
 from ..products import config
 from ..services import gateway, guard, jobs, model_catalog
-from . import cards, configs, contradictions, deliverables, review_issues
+from . import cards, configs, contradictions, customizations, deliverables, review_issues
 from . import evidence as evidence_svc
 
 AGENT = "qa-reviewer"
@@ -257,6 +257,9 @@ def gate(db: Session, d: Deliverable) -> Gate:
     bad = sorted(ref for ref, st in stale.items() if st in (KB_GONE, KB_REPEALED))
     if bad:
         reasons.append(f"正文引用的知识库条目已下线或依据已废止：{'、'.join(bad[:10])}，改正后重新评审")
+    marked = [str(s.seq) for s in d.sections if s.stale_reason]
+    if marked:                                 # 四期 A31⑫：上游变更或修订冲突标“需更新”的章，改写后才放行
+        reasons.append(f"第 {'、'.join(marked)} 章因上游变更需更新，复核改写后重新评审")
     r = latest_done_review(db, d)
     if r is None:
         reasons.append("还没有完成的质量评审")
@@ -271,6 +274,9 @@ def gate(db: Session, d: Deliverable) -> Gate:
         if b.unlisted:
             reasons.append(f"评审 Agent 统计的阻断比问题清单多 {b.unlisted} 项，无法逐条驳回，请重新评审")
         waived = b.waived
+        custom = customizations.gate_reason(db, d.project, d, r.created_at)   # 四期 A30：定制项变更须重新评审
+        if custom:
+            reasons.append(custom)
     return Gate(ok=not reasons, reasons=reasons, review=r, waived=waived)
 
 
@@ -657,6 +663,7 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
                              "请系统管理员运行 catalog-check 修好配置后重新评审", "rule"))
     else:
         issues += gate_issues(d, r.versions, gates)
+    issues += customizations.review_issues(db, project, d, r.versions)   # 四期 A30：定制项逐条核对
     report, counts, downgraded, capped, incremental = "", {s: 0 for s in SEVERITIES}, 0, 0, {}
     meta: dict = {}
     hetero: dict = {}
@@ -675,6 +682,7 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
         text = _text_for_review(d, r.versions, plan[0] if plan else None)
         kb_block, _ = knowledge.retrieve(db, user, AGENT, project, f"{d.title} 质量评审 依据 {text[:200]}")
         message = f"{INSTRUCTIONS}{review_issues.profile_block(profile)}\n\n# 交付件 {d.code} {d.title}（修订 v{r.revision}）\n\n{text}"
+        message += customizations.checklist_block(db, project, d.code)   # 四期 A30
         if plan:
             message += review_issues.recheck_block(plan[1])
         try:
@@ -841,6 +849,11 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     why = separation_conflict(d, user.username)
     if why:
         _refuse(db, user, project, d, action, "write_sign_separation", 403, why)
+    if d.code == "D8":
+        from . import intake
+        why = intake.contract_block(db, project)    # 四期 A32：先行启动合同未签不能出 D8 验收
+        if why:
+            _refuse(db, user, project, d, action, "contract_missing", 409, why)
     _lock_deliverable(db, d)
     if d.status != "review":
         _refuse(db, user, project, d, action, "not_submitted", 409,

@@ -8,6 +8,7 @@ const stub = {};   // 每个用例按需填接口返回；未填的接口一直�
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+  assistSection: (...a) => stub.assistSection(...a),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
@@ -15,11 +16,12 @@ vi.mock("../auth.jsx", async (orig) => ({
 }));
 
 const { default: Login } = await import("./Login.jsx");
+const { Toc } = await import("./Deliverable.jsx");
 const { default: Projects } = await import("./Projects.jsx");
 const { default: Overview } = await import("./Overview.jsx");
-const { OutputPage, ProjectLayout } = await import("./ProjectPages.jsx");
+const { OutputPage, ProjectLayout, RequirementsPage, SettingsPage } = await import("./ProjectPages.jsx");
 const { default: Drawer } = await import("../components/Drawer.jsx");
-const { todos } = await import("../components/Panorama.jsx");
+const { todos } = await import("../cockpit/view.js");
 const { default: Members } = await import("../components/Members.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,23 +56,24 @@ test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () =>
   expect(c.textContent).toContain("没有待确认事项");
 });
 
-// 全景数据：确认卡 card:7 卡住 D3 → 第 4 步 → D4（影响 3）；card:8 只连 D4（影响 1）；D1 待签署（影响 0）
+// 全景数据（A29：没有 AI·平台 泳道，连线交付件 → 交付件）：确认卡 card:7 卡住 D3 → D4 → 签署 D4（影响 3）；
+// card:8 只连 D4 → 签署 D4（影响 2）；D1 待签署（影响 0）；D0 已签署，点开是只读面板；D4 AI 在写
 const PANO = {
   project: "BANK-A", product: "soc", product_name: "SOC 建设", current: "c1", my_lanes: ["consultant"],
   columns: [{ id: "c0", name: "启动", status: "done" }, { id: "c1", name: "调研", status: "cur" }, { id: "c2", name: "分析", status: "next" }],
-  lanes: [{ id: "client", name: "客户" }, { id: "consultant", name: "顾问" }, { id: "manager", name: "项目经理" }, { id: "ai", name: "AI·平台" }],
+  auto_done: 2, can_manage_runs: false,
+  lanes: [{ id: "client", name: "客户" }, { id: "consultant", name: "顾问" }, { id: "manager", name: "项目经理" }],
   nodes: [
-    { id: "step:s1", col: "c0", lane: "ai", type: "step", status: "ok", title: "第 1 步 启动", subtitle: "", target: "drawer:run" },
-    { id: "step:s2", col: "c1", lane: "ai", type: "step", status: "ok", title: "第 2 步 调研", subtitle: "", target: "drawer:run" },
+    { id: "deliv:D0", col: "c0", lane: "consultant", type: "deliverable", status: "ok", title: "D0 项目启动", subtitle: "已签署", target: "drawer:deliv:D0" },
     { id: "deliv:D1", col: "c1", lane: "consultant", type: "deliverable", status: "cur", title: "D1 现状差距分析", subtitle: "待签署", target: "/project/BANK-A/deliverables/D1" },
     { id: "sign:D1", col: "c1", lane: "manager", type: "signoff", status: "cur", title: "签署 D1", subtitle: "", target: "/project/BANK-A/deliverables/D1" },
-    { id: "card:8", col: "c1", lane: "consultant", type: "card", status: "blk", title: "证据缺口 · 机房", subtitle: "", target: "drawer:card:8" },
-    { id: "card:7", col: "c1", lane: "consultant", type: "card", status: "blk", title: "组织与人员矛盾", subtitle: "", target: "drawer:card:7" },
+    { id: "card:8", col: "c1", lane: "consultant", type: "card", status: "blk", title: "证据缺口 · 机房", subtitle: "补资料 · 影响 1 项", target: "drawer:card:8" },
+    { id: "card:7", col: "c1", lane: "consultant", type: "card", status: "blk", title: "组织与人员矛盾", subtitle: "确认卡 · 影响 2 项", target: "drawer:card:7" },
     { id: "deliv:D3", col: "c2", lane: "consultant", type: "deliverable", status: "todo", title: "D3 事实清单", subtitle: "", target: "/project/BANK-A/deliverables/D3" },
-    { id: "step:s4", col: "c2", lane: "ai", type: "step", status: "todo", title: "第 4 步 差距", subtitle: "", target: "drawer:run" },
-    { id: "deliv:D4", col: "c2", lane: "consultant", type: "deliverable", status: "todo", title: "D4 差距分析", subtitle: "", target: "/project/BANK-A/deliverables/D4" },
+    { id: "deliv:D4", col: "c2", lane: "consultant", type: "deliverable", status: "ai", title: "D4 差距分析", subtitle: "处理中", eta: "2026-11-27T08:30:00+00:00", late: false, target: "/project/BANK-A/deliverables/D4" },
+    { id: "sign:D4", col: "c2", lane: "manager", type: "signoff", status: "todo", title: "签署 D4", subtitle: "", target: "/project/BANK-A/deliverables/D4" },
   ],
-  edges: [{ from: "card:7", to: "deliv:D3" }, { from: "deliv:D3", to: "step:s4" }, { from: "step:s4", to: "deliv:D4" },
+  edges: [{ from: "card:7", to: "deliv:D3" }, { from: "deliv:D3", to: "deliv:D4" }, { from: "deliv:D4", to: "sign:D4" },
     { from: "card:8", to: "deliv:D4" }, { from: "deliv:D1", to: "sign:D1" }],
 };
 
@@ -83,82 +86,109 @@ function stubOverview() {
 }
 
 test("待办按影响排序：卡住下游越多越靠前，同影响确认卡在签署前", () => {
-  expect(todos(PANO).map((t) => [t.id, t.impact])).toEqual([["card:7", 3], ["card:8", 1], ["sign:D1", 0]]);
+  expect(todos(PANO).map((t) => [t.id, t.impact])).toEqual([["card:7", 3], ["card:8", 2], ["sign:D1", 0]]);
 });
 
-test("全景：行动条、默认只看例外、已自动完成折叠成一行", async () => {
+test("全景三块：顶部一行（进度环、第 N 周 · 阶段、还差几件、按期）→ 关口进度线 → 过关口还差 + 待我处理；泳道图与行动条已取消", async () => {
   stubOverview();
   const c = await render(<Overview code="BANK-A" />);
   expect(c.querySelector("h1").textContent).toBe("项目驾驶舱 · 安全运营中心建设");
   expect(c.textContent).toContain("当前为外部测试模型");
-  expect(c.textContent).toContain("最先：组织与人员矛盾");
-  const pressed = [...c.querySelectorAll("button[aria-pressed=true]")].map((b) => b.textContent);
-  expect(pressed).toEqual(["只看例外"]);
-  const fold = [...c.querySelectorAll("button")].find((b) => b.textContent.includes("本周自动完成 2 项"));
-  expect(fold).toBeTruthy();
-  await act(async () => fold.click());
-  expect([...c.querySelectorAll("button[aria-pressed=true]")].map((b) => b.textContent)).toEqual(["全部"]);
+  const hero = c.querySelector('section[aria-label="项目进度"]');
+  expect(hero.textContent).toContain("第 3 周 · 调研阶段");
+  expect(hero.textContent).toContain("过关口 2「调研」还差 1 件事");
+  expect(hero.querySelector(".ring").getAttribute("aria-label")).toBe("已签署 0 / 1");
+  expect(hero.textContent).toContain("按期");
+  expect(hero.nextElementSibling.getAttribute("aria-label")).toBe("关口进度线");
+  const stns = [...c.querySelectorAll(".metro .stn")];
+  expect(stns.map((s) => s.querySelector("b").textContent)).toEqual(["启动", "调研", "分析"]);
+  expect(stns.map((s) => s.className)).toEqual(["stn ok", "stn cur", "stn"]);
+  const left = c.querySelector('section[aria-label="过关口还差"]');
+  expect(left.querySelector("h2").textContent).toBe("过关口 2 还差");
+  expect([...left.querySelectorAll(".bt")].map((b) => b.textContent)).toEqual(["D1 现状差距分析起草中卡在：顾问"]);
+  expect(c.querySelector("svg")).toBeNull();
+  expect(c.querySelector('section[aria-label="行动条"]')).toBeNull();
+  expect(c.textContent).not.toContain("自动完成");
 });
 
-test("全景：按设计稿 07 行动条五张卡、“下一步”加宽高亮，其余概况进标题下标签，全景图紧跟其后", async () => {
+test("待我处理：一行一件事按影响排，“只看我的”只留本人泳道", async () => {
   stubOverview();
   const c = await render(<Overview code="BANK-A" />);
-  expect(c.querySelectorAll(".kpis").length).toBe(0);
-  const act = c.querySelector('section[aria-label="行动条"]');
-  expect(act.classList.contains("act")).toBe(true);
-  expect(act.querySelectorAll(".act-card").length).toBe(5);
-  expect(act.firstElementChild.classList.contains("act-next")).toBe(true);
-  expect(c.querySelector('[aria-label="项目概况"]').textContent).toContain("已签署");
-  expect(act.nextElementSibling.textContent).toContain("只看例外");
+  const box = c.querySelector('section[aria-label="待我处理"]');
+  const rows = () => [...box.querySelectorAll("li.todo")].map((li) => li.textContent.replace(/影响.*/, ""));
+  expect(rows()).toEqual(["确认卡组织与人员矛盾", "确认卡证据缺口 · 机房", "签署签署 D1"]);
+  await act(async () => [...box.querySelectorAll("button")].find((b) => b.textContent === "只看我的").click());
+  expect(rows()).toEqual(["确认卡组织与人员矛盾", "确认卡证据缺口 · 机房"]);
 });
 
-test("全景动效钩子：节点按状态带类名（卡住、AI 在做会呼吸），交付件卡带签署进度条", async () => {
-  stubOverview();
-  const c = await render(<Overview code="BANK-A" />);
-  expect(c.querySelectorAll("g.pn-blk").length).toBeGreaterThan(0);
-  const deliv = [...c.querySelectorAll(".act-card")].find((e) => e.textContent.includes("交付件"));
-  expect(deliv.querySelector(".bar > i")).toBeTruthy();
-});
-
-test("全景：项目只有项目经理一人时，“下一步”提示先添加成员并链到设置页", async () => {
+test("全景：项目只有项目经理一人时，顶部提示先添加成员并链到设置页", async () => {
   stubOverview();
   stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];
   const c = await render(<Overview code="BANK-A" />);
-  const next = c.querySelector(".act-next");
-  expect(next.textContent).toContain("先添加项目成员");
-  expect(next.querySelector('a[href="/project/BANK-A/settings"]')).toBeTruthy();
+  const hero = c.querySelector('section[aria-label="项目进度"]');
+  expect(hero.querySelector('a[href="/project/BANK-A/settings"]')?.textContent).toContain("先添加项目成员");
 });
 
-test("全景抽屉：待你处理按影响排，点确认卡就地打开，Esc 关闭", async () => {
+test("确认卡在抽屉里就地办：点“处理”打开，Esc 关闭；⌖ 带 focus=card 直接打开", async () => {
   stubOverview();
-  const c = await render(<Overview code="BANK-A" />);
-  await act(async () => c.querySelector('section[aria-label="行动条"] button').click());
-  const dlg = c.querySelector('dialog[aria-label="待你处理 · 按影响排序"]');
-  expect([...dlg.querySelectorAll("li")].map((li) => li.textContent.replace(/影响.*/, ""))).toEqual(
-    ["确认卡组织与人员矛盾", "确认卡证据缺口 · 机房", "签署签署 D1"]);
-  await act(async () => dlg.querySelector("li button").click());
+  let c = await render(<Overview code="BANK-A" />);
+  await act(async () => c.querySelector('section[aria-label="待我处理"] li.todo button').click());
   expect(c.querySelector('dialog[aria-label="确认卡"]')?.textContent).toContain("组织与人员矛盾");
   expect(c.querySelector('dialog a[href="/project/BANK-A/analysis"]')).toBeTruthy();
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   expect(c.querySelector("dialog")).toBeNull();
-});
-
-test("⌖ 全景定位：带 focus 时切到全部视图并高亮对应节点", async () => {
+  act(() => root.unmount()); el.remove();
   stubOverview();
-  const c = await render(<Overview code="BANK-A" focus="deliv:D4" />);
-  expect([...c.querySelectorAll("button[aria-pressed=true]")].map((b) => b.textContent)).toEqual(["全部"]);
-  expect(c.querySelector("g.flash")?.getAttribute("data-node")).toBe("deliv:D4");
+  c = await render(<Overview code="BANK-A" focus="card:7" />);
+  expect(c.querySelector('dialog[aria-label="确认卡"]')).toBeTruthy();
 });
 
-test("项目导航：五个导航页，交付件页算在“输出”下", async () => {
+test("⌖ 全景定位：focus 为交付件时高亮“过关口还差”里对应的卡", async () => {
+  stubOverview();
+  const c = await render(<Overview code="BANK-A" focus="deliv:D1" />);
+  expect(c.querySelector(".bt.flash")?.getAttribute("data-node")).toBe("deliv:D1");
+});
+
+test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析→输出竖向交付链 + D1～D8 + 调研助手 + 设置；交付件页算在“输出”下", async () => {
+  stub.project = async () => PROJECT;
+  stub.panorama = async () => PANO;
+  stub.customizations = async () => ({ items: [{ id: 1, status: "pending_pm" }], needs_update: {} });
   const c = await render(
     <Routes><Route path="/project/:code" element={<ProjectLayout />}><Route path="deliverables/:dcode" element={<p>交付件页</p>} /></Route></Routes>,
-    "/project/BANK-A/deliverables/D2");
-  const tabs = [...c.querySelectorAll('nav[aria-label="项目导航"] a')];
-  expect(tabs.map((a) => a.textContent)).toEqual(["全景", "输入", "分析", "输出", "设置", "调研助手 ⤢"]);
-  expect(tabs.find((a) => a.className === "on")?.textContent).toBe("输出");
-  expect(c.textContent).toContain("BANK-A / 输出 / D2");
+    "/project/BANK-A/deliverables/D1");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const rail = c.querySelector('nav[aria-label="项目导航"]');
+  expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
+  expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
+  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("◎ 全景3");
+  const chain = [...rail.querySelectorAll('[aria-label="交付链"] a')];
+  expect(chain.map((a) => a.textContent)).toEqual(["输入", "需求1", "分析", "输出"]);
+  expect(chain.map((a) => a.dataset.state)).toEqual(["cur", "todo", "todo", "todo"]);
+  expect(chain.find((a) => a.classList.contains("on"))?.textContent).toBe("输出");
+  const d1 = rail.querySelector('[aria-label="交付件"] a[href="/project/BANK-A/deliverables/D1"]');
+  expect(d1.querySelector(".sd-cur")).toBeTruthy();
+  expect(rail.querySelector('a[href="/project/BANK-A/survey"]').textContent).toContain("调研助手");
+  expect(rail.querySelector('a[href="/project/BANK-A/settings"]')).toBeTruthy();
+  expect(c.textContent).toContain("BANK-A / 输出 / D1");
   expect(c.textContent).toContain("交付件页");
+  expect(c.querySelector("nav.tabs")).toBeNull();
+});
+
+test("需求页：定制项列来源与生效状态，另有修订指令、决定记录、变更单三类", async () => {
+  stub.project = async () => PROJECT;
+  stub.customizations = async () => ({ needs_update: {}, items: [
+    { id: 3, code: "C-3", text: "统一称“安全运营中心”", source_name: "合同", kind_name: "口径", status: "active", status_name: "生效", deliverable: null },
+    { id: 4, code: "C-4", text: "出具等保测评结论", source_name: "顾问对话", kind_name: "口径", status: "unacceptable", status_name: "不可接受", reason: "资质边界", deliverable: null }] });
+  const c = await render(<RequirementsPage code="BANK-A" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect([...c.querySelectorAll('nav[aria-label="需求分类"] button')].map((b) => b.textContent.replace(/\s.*$/, "")))
+    .toEqual(["定制项", "修订指令", "决定记录", "变更单"]);
+  const rows = [...c.querySelectorAll('section[aria-label="定制项"] tbody tr')];
+  expect(rows.length).toBe(2);
+  expect(rows[1].textContent).toContain("资质边界");
+  expect(rows[1].querySelector(".chip.c-r").textContent).toBe("不可接受");
+  await act(async () => [...c.querySelectorAll('nav[aria-label="需求分类"] button')][3].click());
+  expect(c.querySelector('section[aria-label="变更单"]').textContent).toContain("超出合同范围");
 });
 
 test("输出页：列出交付件，每条有“⌖ 全景”回到对应节点", async () => {
@@ -166,6 +196,26 @@ test("输出页：列出交付件，每条有“⌖ 全景”回到对应节点"
   const c = await render(<OutputPage code="BANK-A" />);
   expect(c.querySelector('a[href="/project/BANK-A/deliverables/D1"]')?.textContent).toContain("现状差距分析");
   expect(c.querySelector('a[href="/project/BANK-A?focus=deliv%3AD1"]')?.textContent).toBe("⌖ 全景");
+});
+
+test("输出页（A33）：按阶段列输出包组件，已签署给只读查看，阶段包一键导出", async () => {
+  stub.project = async () => PROJECT;
+  stub.outputs = async () => ({
+    stages: [{ stage: "启动", deliverables: [{ code: "D1", title: "现状差距分析", status: "signed", signed: true,
+      components: [{ id: "D1-C01", name: "范围确认单", format: "docx", default: true, client_signs: true },
+        { id: "D1-C09", name: "外包方案", format: "pptx", default: false }] }] }],
+    closeout: [{ id: "R-C01", name: "项目复盘", format: "docx", default: true }],
+  });
+  stub.exportStage = vi.fn(async () => ({ name: "BANK-A-启动阶段包.zip" }));
+  const c = await render(<OutputPage code="BANK-A" />);
+  const sec = c.querySelector('section[aria-label="交付件"]');
+  expect(sec.textContent).toContain("范围确认单 · Word");
+  expect(sec.textContent).toContain("外包方案 · PPT（可选）");
+  expect(sec.textContent).toContain("只读查看");
+  expect(sec.textContent).toContain("项目复盘");
+  await act(async () => [...sec.querySelectorAll("button")].find((b) => b.textContent === "导出阶段包").click());
+  expect(stub.exportStage).toHaveBeenCalledWith("BANK-A", "启动");
+  expect(sec.textContent).toContain("已导出 BANK-A-启动阶段包.zip");
 });
 
 test("抽屉：✕ 关闭，“查看全部”跳子页面", async () => {
@@ -312,4 +362,253 @@ test("项目成员：项目经理不用输入就能看到全部可加入的同�
   const btn = [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith("添加选中的 2 人"));
   await act(async () => btn.click());
   expect(added).toEqual([["u2", "member"], ["u3", "member"]]);
+});
+
+test("立项后直接进成员设置：带 new=1 时设置页顶部提示下一步加成员，并给回驾驶舱的入口", async () => {
+  stub.project = async () => PROJECT;
+  stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];
+  stub.lookupUsers = async () => [];
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<SettingsPage code="BANK-A" />} /></Routes>,
+    "/project/BANK-A/settings?new=1");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const tip = c.querySelector('[aria-label="立项后下一步"]');
+  expect(tip?.textContent).toContain("立项完成");
+  expect(tip.querySelector('a[href="/project/BANK-A"]')).toBeTruthy();
+});
+
+test("普通进入设置页不出立项提示", async () => {
+  stub.project = async () => PROJECT;
+  stub.members = async () => [];
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<SettingsPage code="BANK-A" />} /></Routes>,
+    "/project/BANK-A/settings");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('[aria-label="立项后下一步"]')).toBeNull();
+});
+
+const D1_FORM = { code: "D1", title: "启动包", writable: true, sections: [
+  { title: "项目概况", fixed: "", fields: [{ key: "goal", label: "项目目标", type: "textarea", required: true, max: 2000, default: "" }] }] };
+
+test("启动包两种成稿入口：大纲上方并排“从合同生成”“按表单成稿”，选了合同文件即交给表单去抽取", async () => {
+  const { StartChoices } = await import("../components/DeliverableForm.jsx");
+  const calls = [];
+  const el = await render(<StartChoices form={D1_FORM} onForm={() => calls.push("form")} onContract={(f) => calls.push(f.name)} />);
+  const box = el.querySelector('[aria-label="成稿方式"]');
+  expect(box.textContent).toContain("按合同生成");
+  const btn = [...box.querySelectorAll("button")].find((b) => b.textContent === "按表单成稿");
+  await act(async () => btn.click());
+  const input = box.querySelector('input[aria-label="合同文件"]');
+  Object.defineProperty(input, "files", { value: [new File(["合同"], "合同.docx")] });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(calls).toEqual(["form", "合同.docx"]);
+});
+
+test("启动包两种成稿入口：已有正文时不给按钮，说明原因（表单只用于首次成稿）", async () => {
+  const { StartChoices } = await import("../components/DeliverableForm.jsx");
+  const el = await render(<StartChoices form={{ ...D1_FORM, writable: false }} onForm={() => {}} onContract={() => {}} />);
+  const box = el.querySelector('[aria-label="成稿方式"]');
+  expect(box.querySelectorAll("button").length).toBe(0);
+  expect(box.textContent).toContain("已有正文");
+});
+
+test("按表单成稿：带着合同文件打开时，一打开就开始抽取并回填", async () => {
+  const { default: DeliverableForm } = await import("../components/DeliverableForm.jsx");
+  const sent = [];
+  stub.importContract = async (code, dcode, file) => { sent.push(file.name); return { job_id: 1, status: "queued" }; };
+  stub.contractImport = async () => ({ status: "done", error: "", values: { goal: "建立 BANK-A 安全运营体系" } });
+  const el = await render(<DeliverableForm code="BANK-A" dcode="D1" form={D1_FORM} initialFile={new File(["合同"], "合同.docx")}
+    onDone={() => {}} onCancel={() => {}} />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(sent).toEqual(["合同.docx"]);
+  expect(el.querySelector("textarea").value).toBe("建立 BANK-A 安全运营体系");
+});
+
+const LAYOUT = (path) => render(<Routes><Route path="/project/:code" element={<ProjectLayout />}>
+  <Route index element={<p>驾驶舱</p>} /><Route path="settings" element={<p>设置</p>} /></Route></Routes>, path);
+
+test("配人提示：项目经理进项目时项目里只有他一人，顶部提示去设置加成员（项目经理是别人立的项也一样）", async () => {
+  stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];
+  const c = await LAYOUT("/project/BANK-A");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const tip = c.querySelector('[aria-label="待配项目成员"]');
+  expect(tip?.textContent).toContain("还没有其他成员");
+  expect(tip.querySelector('a[href="/project/BANK-A/settings?new=1"]')).toBeTruthy();
+});
+
+test("配人提示：已有其他成员、不是项目经理、或已在设置页时都不出", async () => {
+  stub.members = async () => [{ username: "u1", project_role: "manager" }, { username: "u2", project_role: "member" }];
+  let c = await LAYOUT("/project/BANK-A");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('[aria-label="待配项目成员"]')).toBeNull();
+  act(() => root.unmount()); el.remove();
+  stub.members = async () => [{ username: "u9", project_role: "manager" }];
+  c = await LAYOUT("/project/BANK-A");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('[aria-label="待配项目成员"]')).toBeNull();
+  act(() => root.unmount()); el.remove();
+  stub.members = async () => [{ username: "u1", project_role: "manager" }];
+  c = await LAYOUT("/project/BANK-A/settings");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('[aria-label="待配项目成员"]')).toBeNull();
+});
+
+test("写大纲那一行右边直接并排“按表单成稿”“按合同生成”，不用展开（负责人 11-28）", async () => {
+  const calls = [];
+  const d = { sections: [] };
+  const el = await render(<Toc d={d} seq={0} onPick={() => {}} editable onOutline={async () => {}}
+    form={D1_FORM} onForm={() => calls.push("form")} onContract={(f) => calls.push(f.name)} />);
+  const row = el.querySelector('[aria-label="目录"] .sb');
+  const labels = [...row.querySelectorAll("button, label")].map((b) => b.textContent.trim());
+  expect(labels).toEqual(["写大纲", "按表单成稿", "按合同生成"]);
+  await act(async () => [...row.querySelectorAll("button")].find((b) => b.textContent === "按表单成稿").click());
+  const input = row.querySelector('input[aria-label="合同文件"]');
+  Object.defineProperty(input, "files", { value: [new File(["合同"], "合同.docx")] });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(calls).toEqual(["form", "合同.docx"]);
+});
+
+// ---- 四期 A35 改稿：审阅清单、不满意刷新先问原因 ----
+const RL = {
+  round: 2, refresh: { status: "", error: "" }, refresh_max: 2,
+  reasons: [{ reason: "事实不对", action: "fact", hint: "去改事实" }, { reason: "口径不对", action: "customization", hint: "写成定制项" },
+    { reason: "结构不对", action: "outputs", hint: "调组件清单" }, { reason: "写得不好", action: "redraft", hint: "重新起草" }],
+  sections: [{ seq: 1, title: "现状概述", version: 2, human_final: false, changed: true, stale: "", refresh_rounds: 1 },
+    { seq: 2, title: "主要差距", version: 1, human_final: true, changed: false, stale: "", refresh_rounds: 0 }],
+  items: [{ seq: 2, kind: "门禁提醒", hint: "Q-001 阻断：对客结论无证据", rank: 0, changed: false },
+    { seq: 1, kind: "无来源句子", hint: "1 句没有来源标注", rank: 2, changed: true }],
+};
+
+test("交付件页 A35：审阅清单按风险列出、标人工定稿；不满意刷新先问原因", async () => {
+  const sent = [];
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [
+    { seq: 1, title: "现状概述", current_version: 2, unresolved: [], knowledge_updates: [] },
+    { seq: 2, title: "主要差距", current_version: 1, unresolved: [], knowledge_updates: [] }] }, { ...SO, status: "drafting", sign_block: "" });
+  stub.reviewList = async () => RL;
+  stub.section = async () => ({ seq: 1, title: "现状概述", current_version: 2, version: 2, body: "正文 [O-01]", sources: {}, note: "", author: "u1", agent_code: "report-writer", created_at: null, versions: [] });
+  stub.refreshDeliverable = async (code, dcode, reason, seq) => { sent.push([reason, seq]); return { reason, action: "customization", hint: "写成定制项", job_id: null, seqs: [], skipped: [], handoff: [] }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const list = c.querySelector('[aria-label="审阅清单"]');
+  expect(list.textContent).toContain("第 1 章有改动");
+  expect(list.textContent).toContain("人工定稿（刷新时跳过）：第 2 章");
+  expect(list.querySelectorAll("li")[0].textContent).toContain("门禁提醒");
+  const panel = c.querySelector('[aria-label="不满意刷新"]');
+  expect(panel.textContent).toContain("回退到上一版");
+  await act(async () => { [...panel.querySelectorAll("button")].find((b) => b.textContent === "不满意，刷新").click(); });
+  await act(async () => { [...panel.querySelectorAll("button")].find((b) => b.textContent === "口径不对").click(); });
+  expect(sent).toEqual([["口径不对", 1]]);
+  expect(panel.textContent).toContain("写成定制项");
+});
+
+// ---- 四期 A35③ 按组件改稿：PPT 先选页再选元素、Excel 按行改并同步 ----
+test("交付件页 A35③：切到 PPT 选页选元素改要点，切到 Excel 改优先级须写理由", async () => {
+  const sent = [];
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [
+    { seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] }, { ...SO, status: "drafting", sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  stub.section = async () => ({ seq: 1, title: "现状概述", current_version: 1, version: 1, body: "正文 [O-01]", sources: {}, note: "", author: "u1", agent_code: "report-writer", created_at: null, versions: [] });
+  stub.slidePages = async () => ({ code: "D4", actions: [], pages: [
+    { no: 1, seq: 1, title: "1　现状概述", status: "", elements: [{ kind: "title", index: 0, text: "1　现状概述" }] },
+    { no: 2, seq: 1, title: "1　现状概述 · 值守", status: "需更新", elements: [
+      { kind: "title", index: 0, text: "1　现状概述 · 值守" }, { kind: "point", index: 0, text: "夜间无人值守" }] }] });
+  stub.pageAction = async (code, dcode, no, body) => { sent.push(["page", no, body]); return { no, seq: 1, version: 2, status: "人工定稿", hint: "只改了 PPT 这一页对应的正文" }; };
+  stub.findingRows = async () => ({ actions: [], priorities: ["高", "中", "低"], rows: [
+    { fid: "F-01", control_code: "G-01", domain: "值守", item: "7×24 值守", current: "夜间无人值守", recommendation: "", priority: "高",
+      conclusion: "unmet", status: "draft", editable: true, places: [{ deliverable: "D4", seq: 1, pages: [2] }] }] });
+  stub.findingAction = async (code, fid, body) => { sent.push(["row", fid, body]); return { fid, op: body.action, synced: [{ deliverable: "D4", seq: 1, version: 3 }] }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const tabs = c.querySelector('[aria-label="组件切换"]');
+  await act(async () => { [...tabs.querySelectorAll("button")].find((b) => b.textContent === "PPT 汇报").click(); });
+  const ppt = c.querySelector('[aria-label="PPT 汇报"]');
+  expect(ppt.textContent).toContain("需更新");
+  await act(async () => { [...ppt.querySelectorAll('[aria-label="页缩略图"] button')][1].click(); });
+  await act(async () => { [...ppt.querySelectorAll('[aria-label="当前页"] button')].find((b) => b.textContent.includes("夜间无人值守")).click(); });
+  const input = ppt.querySelector('[aria-label="改后的文字"]');
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "夜间由外包值守"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { [...ppt.querySelectorAll("button")].find((b) => b.textContent === "改这一处").click(); });
+  expect(sent[0]).toEqual(["page", 2, { action: "edit", element: "point", index: 0, text: "夜间由外包值守" }]);
+  expect(ppt.textContent).toContain("标人工定稿");
+  await act(async () => { [...tabs.querySelectorAll("button")].find((b) => b.textContent === "Excel 发现表").click(); });
+  const xl = c.querySelector('[aria-label="Excel 发现表"]');
+  expect(xl.textContent).toContain("PPT 第 2 页");
+  await act(async () => { xl.querySelector("tbody tr").click(); });
+  const btn = [...xl.querySelectorAll("button")].find((b) => b.textContent === "改优先级");
+  expect(btn.disabled).toBe(true);
+  const sel = xl.querySelector('[aria-label="优先级"]');
+  const why = xl.querySelector('[aria-label="改优先级的理由"]');
+  await act(async () => { sel.value = "中"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(why, "客户已有夜班外包合同"); why.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { btn.click(); });
+  expect(sent[1]).toEqual(["row", "F-01", { action: "priority", priority: "中", reason: "客户已有夜班外包合同" }]);
+  expect(xl.textContent).toContain("同步到 D4 第 1 章");
+});
+
+// ---- 四期 A35② 选中一段给 2～3 种改法 ----
+test("写稿助手 A35②：选中一段给几种改法，一键选用替换原区间", async () => {
+  const { default: AssistPanel } = await import("../components/AssistPanel.jsx");
+  const sel = { from: 0, to: 11, text: "值班台交接记录为纸质。" };
+  const replaced = [];
+  let sent;
+  stub.assistSection = async (code, dcode, seq, body) => { sent = body;
+    return { text: "【改法1】…", options: ["交接仍为纸质记录。", "值班交接靠纸质。"], sources: { counts: {}, unresolved: [] } }; };
+  const c = await render(<AssistPanel code="BANK-A" dcode="D4" seq={1} getContext={() => sel.text} getRange={() => sel}
+    onInsert={() => {}} onReplace={(t, x) => { replaced.push([t.text, x]); return true; }} request={null} />);
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "几种改法").click(); });
+  const box = c.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, "更直接");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "给几种改法").click(); });
+  expect(sent.mode).toBe("options");
+  expect(sent.selection).toBe(sel.text);
+  const list = c.querySelector('[aria-label="几种改法"]');
+  expect(list.querySelectorAll("li").length).toBe(2);
+  await act(async () => { [...list.querySelectorAll("button")].find((b) => b.textContent === "选用改法 2").click(); });
+  expect(replaced).toEqual([[sel.text, "值班交接靠纸质。"]]);
+  expect(c.textContent).toContain("回退这次改写");
+});
+
+// ---- 四期 A32：合同要点卡（输入页） ----
+const { default: Intake, defaultState } = await import("../components/Intake.jsx");
+const INTAKE_FIELDS = [{ key: "goal", name: "目标", drives: "D1" }, { key: "payments", name: "付款节点", drives: "进度" }];
+const INTAKE = {
+  intake: true, tier: "standard", is_manager: true, fields: INTAKE_FIELDS,
+  states: { verified: "已核对", unstated: "合同未写明", clarify: "待与客户澄清", extra: "合同外新增" },
+  basis_kinds: { contract: "合同", supplement: "补充协议", award: "中标通知书" },
+  card: { version: 1, status: "draft", provisional: true, basis_name: "中标通知书",
+    fields: { goal: { value: "建立安全运营体系", state: "", source: "中标通知书" }, payments: { value: "", state: "unstated", source: "" } } },
+  versions: [], ledger: [{ kind: "annex3", name: "附件三合同条款", required: true, current: null }], history: [],
+  strict_consent: null, gate1: { missing: ["合同要点卡未核对", "附件三合同条款未签"] },
+  data_refusal: "授权台账里附件三合同条款还没有登记签署，客户资料暂不能导入",
+  early_start: { days: 3, approved: false, contract_signed: false, overdue: false, escalate_days: 30 },
+};
+
+test("字段状态默认：有内容为已核对，无内容为合同未写明", () => {
+  expect(defaultState({ value: "x", state: "" })).toBe("verified");
+  expect(defaultState({ value: "", state: "" })).toBe("unstated");
+  expect(defaultState({ value: "x", state: "clarify" })).toBe("clarify");
+});
+
+test("合同要点卡：先行启动提示、关口 1 还差、核对完成时按状态提交", async () => {
+  const saved = [];
+  stub.intake = async () => INTAKE;
+  stub.saveContractCard = async (code, fields, checked) => { saved.push([code, fields, checked]); return {}; };
+  const c = await render(<Intake code="BANK-A" step={2} />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.textContent).toContain("先行启动第 3 天 · 合同未签 · 待部门负责人确认");
+  expect(c.textContent).toContain("关口 1 还差：合同要点卡未核对、附件三合同条款未签");
+  expect(c.textContent).toContain("客户资料暂不能导入");
+  expect(c.querySelector('[aria-label="目标状态"]').value).toBe("verified");
+  const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "核对完成");
+  await act(async () => { btn.click(); await new Promise((r) => setTimeout(r, 0)); });
+  expect(saved[0][0]).toBe("BANK-A");
+  expect(saved[0][1].goal).toEqual({ value: "建立安全运营体系", state: "verified" });
+  expect(saved[0][1].payments.state).toBe("unstated");
+  expect(saved[0][2]).toBe(true);
+});
+
+test("旧流程项目不显示合同要点卡", async () => {
+  stub.intake = async () => ({ ...INTAKE, intake: false });
+  const c = await render(<Intake code="BANK-A" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.textContent).toBe("");
 });

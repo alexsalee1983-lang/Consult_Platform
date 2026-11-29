@@ -2,7 +2,7 @@
 
 改稿挖掘跑完写改稿特征（按交付件 + 来源先删后写，幂等）；项目经理驳回评审阻断问题时写一条评审驳回特征；
 知识区公司做法确认驳回只读汇总（分库，不跨库写）；特征表不存正文，只存计数、改动幅度和摘录哈希；
-GET /api/revision-features/summary 只给项目负责人、知识管理员，按项目过滤时非成员 404，开关关或生产 404。"""
+GET /api/revision-features/summary 只给咨询业务负责人、知识管理员，按项目过滤时非成员 404，开关关或生产 404。"""
 import secrets
 
 import pytest
@@ -147,7 +147,7 @@ def test_summary_aggregates_sources_and_practice_rejects(on):
         assert r.status_code == 200, r.text
         data = r.json()
         assert data["project"] == code
-        assert data["by_source"] == {"revision": 3, "review_waiver": 0, "practice_reject": 1}
+        assert data["by_source"] == {"revision": 3, "review_waiver": 0, "practice_reject": 1, "rework": 0}
         keys = {(x["section_key"], x["source"]): x["count"] for x in data["by_section"]}
         assert keys == {("D4.1", "revision"): 3, ("", "practice_reject"): 1}
         whole = c.get(URL).json()

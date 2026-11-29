@@ -17,9 +17,23 @@ from .conftest import TEST_PASSWORD, TEST_USER, login, totp_code
 PROTECTED = [
     ("GET", "/api/projects"),
     ("GET", "/api/portfolio"),
+    ("GET", "/api/projects/BANK-A/intake"),                       # 四期 A32 立项与合同要点卡
+    ("POST", "/api/projects/BANK-A/intake/basis"),
+    ("PUT", "/api/projects/BANK-A/intake/card"),
+    ("POST", "/api/projects/BANK-A/intake/authorizations"),
+    ("POST", "/api/projects/BANK-A/early-start/approve"),
+    ("GET", "/api/early-starts"),
     ("GET", "/api/indicators"),
+    ("GET", "/api/indicators/drift"),
     ("GET", "/api/projects/BANK-A/automation"),
     ("GET", "/api/quality-incidents"),
+    ("GET", "/api/kb/poison"),
+    ("GET", "/api/kb/poison/1"),
+    ("POST", "/api/kb/poison/report"),
+    ("POST", "/api/kb/poison/1/propose"),
+    ("POST", "/api/kb/poison/1/decide"),
+    ("POST", "/api/kb/poison/1/notice"),
+    ("POST", "/api/kb/poison/versions/1/corroborate"),
     ("POST", "/api/quality-incidents"),
     ("GET", "/api/quality-incidents/1"),
     ("POST", "/api/quality-incidents/1/events"),
@@ -34,8 +48,17 @@ PROTECTED = [
     ("POST", "/api/expert-bench/fill"),
     ("POST", "/api/expert-bench/cards/1/answer"),
     ("POST", "/api/expert-bench/deid-preview"),
+    ("GET", "/api/expert-bench/compare/1"),
+    ("POST", "/api/expert-bench/cards/1/revise"),
+    ("GET", "/api/expert-bench/groups"),
+    ("POST", "/api/expert-bench/batch-approve"),
+    ("GET", "/api/expert-bench/profile"),
+    ("PUT", "/api/expert-bench/profile"),
     ("GET", "/api/projects/BANK-A"),
     ("GET", "/api/projects/BANK-A/panorama"),
+    ("GET", "/api/agent-activity/knowledge"),
+    ("POST", "/api/agent-activity/knowledge/jobs/1/retry"),
+    ("GET", "/api/agent-activity/projects"),
     ("POST", "/api/projects"),
     ("GET", "/api/catalog/products"),
     ("GET", "/api/confirmations"),
@@ -95,6 +118,18 @@ PROTECTED = [
     ("DELETE", "/api/projects/BANK-A/survey/selfeval/S-01/import"),
     ("GET", "/api/projects/BANK-A/survey/agenda"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
+    ("GET", "/api/projects/BANK-A/outputs"),                       # 四期 A33
+    ("GET", "/api/projects/BANK-A/outputs/export?stage=启动"),
+    ("GET", "/api/projects/BANK-A/outputs/export"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/review-list"),                 # 四期 A35
+    ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/intent"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/refresh"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/rollback"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/pages"),                       # 四期 A35③
+    ("POST", "/api/projects/BANK-A/deliverables/D4/pages/1"),
+    ("GET", "/api/projects/BANK-A/components/findings"),
+    ("POST", "/api/projects/BANK-A/components/findings/F-01"),
     ("GET", "/api/projects/BANK-A/knowledge-updates"),
     ("GET", "/api/projects/BANK-A/assessment"),
     ("GET", "/api/projects/BANK-A/confirmations"),
@@ -103,6 +138,15 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D1/form"),
     ("POST", "/api/projects/BANK-A/deliverables/D1/form/import"),   # 四期 A28②
     ("GET", "/api/projects/BANK-A/deliverables/D1/form/import"),
+    ("POST", "/api/projects/BANK-A/contract/check"),   # 四期 A40
+    ("POST", "/api/projects/BANK-A/contract/clarifications.docx"),
+    ("POST", "/api/projects/BANK-A/contract/answers"),
+    ("POST", "/api/projects/BANK-A/contract/minutes"),
+    ("GET", "/api/projects/BANK-A/contract/minutes"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/form"),      # 路由覆盖检查按 {dcode}=D4 具体化
+    ("POST", "/api/projects/BANK-A/deliverables/D4/form"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/form/import"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/form/import"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/revision-candidates"),   # 三期 F4
     ("GET", "/api/revision-features/summary"),   # 四期 F4②
     ("GET", "/api/extraction/questions"),   # 四期 F4③
@@ -112,6 +156,10 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("PUT", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/assist"),   # 三期 A15 写稿助手
+    ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1/kb-suggest"),   # 四期 A32 知识侧栏
+    ("POST", "/api/projects/BANK-A/deliverables/D4/word-return"),   # 四期 A32 Word 回传
+    ("POST", "/api/projects/BANK-A/deliverables/D4/component-return"),   # 四期 A43 下载改完传回
+    ("GET", "/api/projects/BANK-A/confirmations/evidence"),   # 四期 A32 确认卡证据并排
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
     ("GET", "/api/projects/BANK-A/stages"),
@@ -125,11 +173,16 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/submit"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/sign"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/return"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D3/signoff/merged"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/revise"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/revise"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/client-feedback"),
     ("GET", "/api/deliverables/batch-sign"),
+    ("GET", "/api/projects/BANK-A/customizations"),            # 四期 A30 项目定制项
+    ("POST", "/api/projects/BANK-A/customizations"),
+    ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
     ("POST", "/api/deliverables/batch-sign"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1/diff"),
     ("POST", "/api/projects/BANK-A/runs"),
@@ -140,6 +193,16 @@ PROTECTED = [
     ("PUT", "/api/projects/BANK-A/members/x"),
     ("DELETE", "/api/projects/BANK-A/members/x"),
     ("POST", "/api/projects/BANK-A/acceptance"),
+    ("GET", "/api/projects/BANK-A/closeout"),
+    ("POST", "/api/projects/BANK-A/terminate"),
+    ("POST", "/api/projects/BANK-A/pause"),                        # 四期 A42 暂停 / 恢复、批注导入、签字凭证
+    ("POST", "/api/projects/BANK-A/resume"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/client-comments"),
+    ("GET", "/api/projects/BANK-A/sign-proofs"),
+    ("POST", "/api/projects/BANK-A/sign-proofs"),
+    ("POST", "/api/projects/BANK-A/retro/preview"),
+    ("POST", "/api/projects/BANK-A/retro/submit"),
+    ("POST", "/api/projects/BANK-A/retro/skip"),
     ("GET", "/api/deletions"),
     ("GET", "/api/deletions/1"),
     ("POST", "/api/deletions/1/confirm"),
@@ -171,6 +234,8 @@ PROTECTED = [
     ("POST", "/api/kb/sources/confirm-queue/decide"),
     ("GET", "/api/kb/sources/manual-queue"),
     ("POST", "/api/kb/sources/manual-queue/1/upload"),
+    ("GET", "/api/kb/sources/alarms"),
+    ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),
     ("GET", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1/deid"),
@@ -231,16 +296,15 @@ def test_every_api_route_is_protected_or_public(client):
     """防止新增接口漏掉：除白名单外，所有 /api 路由都必须出现在 PROTECTED 里。"""
     from app.core.auth import PUBLIC_PATHS
 
-    listed = {p for _, p in PROTECTED}
+    import re
+
+    listed = {p.split("?")[0] for _, p in PROTECTED}
     for route in app.routes:
         path = getattr(route, "path", "")
         if path.startswith("/api") and path not in PUBLIC_PATHS:
-            concrete = path.replace("{code}", "BANK-A").replace("{cid}", "1").replace("{username}", "x") \
-                .replace("{agent}", "x").replace("{tool}", "y").replace("{job_id}", "1").replace("{upload_id}", "1").replace("{doc_id}", "x").replace("{version_id}", "1").replace("{evidence}", "I-01").replace("{dcode}", "D4").replace("{seq}", "1") \
-                .replace("{rid}", "1").replace("{deletion_id}", "1").replace("{incident_id}", "1") \
-                .replace("{consent_id}", "1").replace("{card}", "S-01") \
-                .replace("{version}", "abc").replace("{phase}", "分析")
-            assert concrete in listed, f"{path} 没有列入 PROTECTED，请补测试"
+            # 路径参数（{code}、{dcode}、{qid}……）匹配任意一段，PROTECTED 里写具体值即可
+            pattern = re.compile("^" + re.sub(r"\\{[^}]+\\}", "[^/]+", re.escape(path)) + "$")
+            assert any(pattern.match(p) for p in listed), f"{path} 没有列入 PROTECTED，请补测试"
 
 
 def test_public_endpoints(client):

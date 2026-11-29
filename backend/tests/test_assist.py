@@ -239,3 +239,28 @@ def test_ask_and_edit_still_require_prompt(team, model):
     for mode in ("ask", "edit"):
         assert member.post(_url(code, "sections/1/assist"), json={"mode": mode}).status_code == 422
     assert model.requests == []
+
+
+# ---- 四期 A35②：选中一段用一句话提要求，给 2～3 种改法一键选用（第七节 2） ----
+
+def test_options_parse_pure_function():
+    from app.project import assist as a
+    text = "【改法1】甲方案 [O-01]。\n【改法2】乙方案。\n\n【改法3】丙方案 [推断]。\n【改法4】多余"
+    assert a.parse_options(text) == ["甲方案 [O-01]。", "乙方案。", "丙方案 [推断]。"]
+    assert a.parse_options("没按格式输出的一段") == ["没按格式输出的一段"]
+    assert a.parse_options("") == []
+
+
+def test_options_mode_needs_selection_and_returns_choices(team, model):
+    code, member, _ = team
+    assert member.post(_url(code, "sections/1/assist"), json={"mode": "options", "prompt": "更简洁"}).status_code == 422
+    assert member.post(_url(code, "sections/1/assist"),
+                       json={"mode": "options", "selection": "值班台交接记录为纸质。"}).status_code == 422
+    model.reply = "【改法1】交接记录仍为纸质 [O-01]。\n【改法2】值班交接靠纸质记录 [O-01]。"
+    r = member.post(_url(code, "sections/1/assist"),
+                    json={"mode": "options", "prompt": "更简洁", "selection": "值班台交接记录为纸质 [O-01]。"})
+    assert r.status_code == 200, r.text
+    done = sse(r)[-1][1]
+    assert done["mode"] == "options" and done["options"] == ["交接记录仍为纸质 [O-01]。", "值班交接靠纸质记录 [O-01]。"]
+    msg = model.last["messages"][-1]["content"]
+    assert "【改法1】" in msg and "选中的文字" in msg

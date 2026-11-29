@@ -30,7 +30,7 @@ import io
 import re
 import zipfile
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -41,7 +41,7 @@ from ..models import AuditLog, Confirmation, Deliverable, Project, User
 from ..products import config as product_config
 from ..schemas import PHASES
 from ..services import quality_incidents
-from . import autoflow, configs
+from . import autoflow, configs, intake
 from . import deliverables as dsvc
 from . import export as export_svc
 from . import export_pptx
@@ -100,6 +100,8 @@ def _done(items: list[Deliverable]) -> bool:
 def target(db: Session, p: Project, groups: dict[int, list[Deliverable]] | None = None) -> int:
     groups = groups if groups is not None else _by_phase(db, p)
     k = max(p.phase, 0)
+    if k == 0 and intake.gate1_missing(db, p):       # 四期 A32：关口 1 进入条件（要点卡、授权台账）未齐不出“启动”
+        return p.phase
     while k < LAST and _done(groups[k]):
         k += 1
     return max(k, p.phase)
@@ -176,7 +178,8 @@ def plan_writeback(db: Session, p: Project, actor: str) -> bool:
         return False
     bodies = [v.body for s in d.sections if (v := dsvc.get_version(s)) is not None]
     rows = next((r for b in bodies if (r := milestone_rows(b))), [])
-    m = re.search(r"项目周期\*\*：(.+)", "\n".join(bodies))
+    # 旧稿“**项目周期**：……”，新稿（11-28 格式统一）“# 1.2 项目周期”小节下一段
+    m = re.search(r"项目周期(?:\*\*：|[ \t]*\n\s*\n)(.+)", "\n".join(bodies))
     weeks = weeks_of(m.group(1)) if m else None
     nxt = pick_milestone(rows, p.phase)[:128] if rows else p.next_milestone
     total = weeks or p.total_weeks
@@ -281,8 +284,9 @@ def _counts(rows: list[tuple[str, int]], labels: dict[str, str]) -> dict:
 def weekly_brief(db: Session, p: Project, now: datetime | None = None) -> dict:
     now = now or utcnow()
     start = week_start(now)
+    lo, hi = start.astimezone(timezone.utc), now.astimezone(timezone.utc)   # 库里存 UTC；SQLite 按文本比，须同时区
     base = select(AuditLog.action, func.count()).where(
-        AuditLog.project_code == p.code, AuditLog.result == "allowed", AuditLog.at >= start, AuditLog.at <= now)
+        AuditLog.project_code == p.code, AuditLog.result == "allowed", AuditLog.at >= lo, AuditLog.at <= hi)
     auto_rows = [(a, n) for a, n in db.execute(base.where(AuditLog.actor == "platform").group_by(AuditLog.action))]
     manual_rows = [(a, n) for a, n in db.execute(
         base.where(AuditLog.actor != "platform", AuditLog.action.in_(MANUAL_LABELS)).group_by(AuditLog.action))]

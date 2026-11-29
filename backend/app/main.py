@@ -8,11 +8,20 @@ from sqlalchemy.exc import DataError
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
                   tasks, workbench, kb, kb_batches, kb_feedback, kb_items, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
 from .api import panorama   # 四期 A25①
+from .api import agent_activity   # 四期 A29
 from .api import revision_mining as revision_mining_api   # 三期 F4
 from .api import revision_features as revision_features_api   # 四期 F4②
 from .api import extraction as extraction_api   # 四期 F4③
 from .api import agent_md as agent_md_api   # 四期 F3②e
 from .api import stages as stages_api   # 四期 A27
+from .api import kb_poison as kb_poison_api   # 四期 B42
+from .api import customizations as customizations_api   # 四期 A30
+from .api import rework as rework_api   # 四期 A35
+from .api import intake as intake_api   # 四期 A32
+from .api import component_return   # 四期 A43
+from .api import consultant_aids   # 四期 A32
+from .api import contract_checks as contract_checks_api   # 四期 A40
+from .api import client_docs as client_docs_api   # 四期 A42
 from .core import audit as core_audit
 from .core.auth import authenticate
 from .core.bootstrap import check_db_accounts, check_settings, encrypt_plaintext_rows, ensure_initial_users, ensure_test_memberships
@@ -77,6 +86,7 @@ app.include_router(portfolio.router)
 app.include_router(indicators.router)
 app.include_router(workbench.router)
 app.include_router(panorama.router)
+app.include_router(agent_activity.router)
 app.include_router(deletions.router)
 app.include_router(evidence.router)
 app.include_router(cards.router)
@@ -97,6 +107,7 @@ app.include_router(directory.router)
 app.include_router(kb.router)
 app.include_router(kb_items.router)
 app.include_router(kb_batches.router)
+app.include_router(kb_poison_api.router)   # 四期 B42 投毒处置
 app.include_router(readiness.router)
 app.include_router(kb_feedback.router)
 app.include_router(quality_incidents.router)
@@ -106,3 +117,10 @@ app.include_router(tasks.router)
 app.include_router(expert_bench.router)
 app.include_router(survey.router)
 app.include_router(stages_api.router)
+app.include_router(customizations_api.router)
+app.include_router(rework_api.router)
+app.include_router(intake_api.router)
+app.include_router(consultant_aids.router)
+app.include_router(component_return.router)
+app.include_router(contract_checks_api.router)
+app.include_router(client_docs_api.router)

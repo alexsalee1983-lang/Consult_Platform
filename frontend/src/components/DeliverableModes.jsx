@@ -63,6 +63,22 @@ export function ClientFeedback({ code, dcode, sections, onChanged }) {
   const set = (i, k, v) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const filled = items.filter((x) => x.text.trim());
 
+  async function importWord(file) {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    setDone("");
+    try {
+      const r = await api.clientComments(code, dcode, file);
+      setDone(`已从批注导入 ${r.confirmations.length} 条客户意见（${r.whole} 条对应全文），逐条确认采纳与否后自动生成修订稿`);
+      await onChanged();
+    } catch (e) {
+      setError(e.detail?.summary || e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit() {
     setBusy(true);
     setError("");
@@ -83,6 +99,10 @@ export function ClientFeedback({ code, dcode, sections, onChanged }) {
     <section className="pnl pad" aria-label="客户意见">
       <span className="cap">录入客户意见</span>
       <div className="sub">每条意见生成一张确认卡；全部处理完后，采纳的意见自动进入修订稿，评审修订后重签，已签版本留存。</div>
+      <label className="sub">导入客户批注过的 Word（按批注自动拆条、对到章节；文件不保存）
+        <input type="file" accept=".docx" aria-label="导入客户批注 Word" disabled={busy}
+          onChange={(e) => { importWord(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
       {items.map((x, i) => (
         <div key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <select className="sm" aria-label={`第 ${i + 1} 条意见对应章节`} value={x.section} onChange={(e) => set(i, "section", e.target.value)}>

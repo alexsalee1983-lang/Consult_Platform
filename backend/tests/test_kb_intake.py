@@ -188,7 +188,8 @@ def test_docx_intake_parsed_by_worker(consultant):
     data = docx_bytes([("Heading 1", "告警分级方法（流程测试）"), ("Normal", "按业务影响分为四级。")],
                       table=[["级别", "响应时限"], ["一级", "15 分钟"]])
     up = _upload(consultant, "分级.docx", data).json()
-    with SessionLocal() as db:
-        assert jobs.run_once(db, "test-worker", kinds=["kb.parse"]) == jobs.DONE
+    with SessionLocal() as db:   # 队列里可能有前序测试残留的 kb.parse（失败转重试），跑空再看本条结果
+        while jobs.run_once(db, "test-worker", kinds=["kb.parse"]):
+            pass
     d = consultant.get(f"/api/kb/intake/{up['id']}").json()
     assert d["status"] == "parsed" and any("一级 | 15 分钟" in c["text"] for c in d["preview"])

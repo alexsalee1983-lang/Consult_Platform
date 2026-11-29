@@ -4,7 +4,7 @@
 某项目的卡（open 待处理 / resolved 已处理 / all）；POST /api/confirmations/{id}/resolve 处理（选选项或写意见），
 规则见 app/project/confirmations.py。
 
-立项（二期 A3）：GET /api/catalog/products 可选的产品和模块；POST /api/projects 项目负责人立项（选产品、勾模块、
+立项（二期 A3）：GET /api/catalog/products 可选的产品和模块；POST /api/projects 咨询业务负责人立项（选产品、勾模块、
 定档、指定首位项目经理），规则见 app/project/configs.py。项目列表和详情带 product、modules、product_version。
 
 保留期（M4 ①）：POST /api/projects/{code}/acceptance 项目经理登记验收日和保留月数；项目列表和详情带
@@ -30,8 +30,9 @@ from ..core.permissions import (
     roles_of,
 )
 from ..models import Confirmation, Project, ProjectMember, User
-from ..project import configs
+from ..project import closeout, configs, loops
 from ..project import confirmations as conf_svc
+from ..project import customizations as cust_svc
 from ..project import retention
 from ..project import runs as run_svc
 from ..project import revise as revise_svc
@@ -104,6 +105,8 @@ class ProjectIn(BaseModel):
     industry: str = Field(min_length=1, max_length=32, pattern=r"\S")   # 网页立项必填（命令行 create-project 仍可选）
     weeks: int = 12
     org_type: str = Field(default="", max_length=16)   # 组织类型，可空（configs.ORG_TYPES）
+    intake: bool = False          # 四期 A32 新立项三步（上传依据 → 核对要点卡 → 授权与成员）
+    early_start: bool = False     # 合同未签，先行启动（须部门负责人确认）
 
 
 @router.get("/catalog/products")
@@ -114,16 +117,16 @@ def catalog_products(user: User = Depends(current_user)) -> list[dict]:
 
 @router.post("/projects", response_model=ProjectOut, status_code=201)
 def create_project(body: ProjectIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    """项目负责人立项；首位项目经理默认是立项人本人。"""
+    """咨询业务负责人立项；首位项目经理默认是立项人本人。"""
     if PROJECT_LEAD not in roles_of(db, user.id):
         audit.record(db, actor=user.username, action="project.create", result="denied", reason="not_lead")
-        raise HTTPException(403, "立项需要“项目负责人”角色")
+        raise HTTPException(403, "立项需要“咨询业务负责人”角色")
     name = body.manager.strip() or user.username
     manager = db.scalar(select(User).where(User.username == name))
     try:
         p = configs.create(db, actor=user.username, code=body.code, tier=body.tier, manager=manager,
                            product=body.product, modules=body.modules, industry=body.industry, weeks=body.weeks,
-                           org_type=body.org_type)
+                           org_type=body.org_type, intake=body.intake, early_start=body.early_start)
     except configs.CreateError as e:
         audit.record(db, actor=user.username, action="project.create", result="denied", status=e.status)
         raise HTTPException(e.status, str(e)) from None
@@ -145,6 +148,100 @@ def set_acceptance(code: str, body: AcceptanceIn, db: Session = Depends(get_db),
     except retention.RetentionError as e:
         raise HTTPException(e.status, e.detail) from None
     return _out(db, p)
+
+
+class TerminateIn(BaseModel):
+    reason: str = Field(default="", max_length=200)   # 空原因在服务里判 422，非成员先得 404
+    kind: str = Field(default="terminate", max_length=16)   # 四期 A42：terminate 终止 / early_close 提前结项
+
+
+@router.get("/projects/{code}/closeout")
+def get_closeout(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """四期 A31 ⑧结项清单：未签交付件、未关的卡、待复查的章；成员可看。"""
+    return closeout.checklist(db, project_for_member(db, code, user))
+
+
+@router.post("/projects/{code}/terminate", response_model=ProjectOut)
+def terminate_project(code: str, body: TerminateIn, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)):
+    """四期 A31 ⑦项目终止：项目经理操作；停自动推进、关待办、保留期从终止日起算。"""
+    p = project_for_member(db, code, user, selectinload(Project.confirmations))
+    try:
+        closeout.terminate(db, user, p, body.reason, kind=body.kind)
+    except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from None
+    return _out(db, p)
+
+
+class PauseIn(BaseModel):
+    reason: str = Field(default="", max_length=200)
+
+
+@router.post("/projects/{code}/pause", response_model=ProjectOut)
+def pause_project(code: str, body: PauseIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """四期 A42 项目暂停：项目经理操作；冻结关口推进与提醒，恢复后照常。"""
+    from ..project import client_docs
+
+    p = project_for_member(db, code, user, selectinload(Project.confirmations))
+    try:
+        client_docs.pause(db, user, p, body.reason)
+    except client_docs.ClientDocError as e:
+        raise HTTPException(e.status, e.detail) from None
+    return _out(db, p)
+
+
+@router.post("/projects/{code}/resume", response_model=ProjectOut)
+def resume_project(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """四期 A42 恢复暂停的项目（项目经理）。"""
+    from ..project import client_docs
+
+    p = project_for_member(db, code, user, selectinload(Project.confirmations))
+    try:
+        client_docs.resume(db, user, p)
+    except client_docs.ClientDocError as e:
+        raise HTTPException(e.status, e.detail) from None
+    return _out(db, p)
+
+
+class RetroItemIn(BaseModel):
+    title: str = Field(default="", max_length=closeout.ITEM_TITLE_MAX)
+    text: str = Field(default="", max_length=closeout.ITEM_TEXT_MAX)
+
+
+class RetroSubmitIn(BaseModel):
+    items: list[RetroItemIn] = Field(default_factory=list, max_length=closeout.ITEMS_MAX)
+
+
+@router.post("/projects/{code}/retro/preview")
+def retro_preview(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """四期 A38 结项复盘第 1 步：预览去标识结果（项目经理）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return closeout.preview(db, user, p)
+    except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from None
+
+
+@router.post("/projects/{code}/retro/submit")
+def retro_submit(code: str, body: RetroSubmitIn, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)) -> dict:
+    """四期 A38 结项复盘第 2 步：预览后提交知识中心，经投料箱以项目沉淀投料（项目经理确认去标识）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return closeout.submit(db, user, p, [i.model_dump() for i in body.items])
+    except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from None
+
+
+@router.post("/projects/{code}/retro/skip")
+def retro_skip(code: str, body: TerminateIn, db: Session = Depends(get_db),
+               user: User = Depends(current_user)) -> dict:
+    """四期 A38：本项目无可沉淀，须写理由（项目经理）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return closeout.skip(db, user, p, body.reason)
+    except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from None
 
 
 @router.get("/confirmations", response_model=list[ConfirmationOut])
@@ -172,11 +269,14 @@ def resolve(cid: int, body: ResolveIn, db: Session = Depends(get_db), user: User
     if c is None or membership(db, c.project_id, user.id) is None:
         raise HTTPException(404, "待确认事项不存在")
     try:
+        cust_svc.check_can_resolve(db, user, c)   # 四期 A30：结构类定制项审批卡只给项目经理
         c = conf_svc.resolve(db, user, c, body.choice, body.resolution)
-    except conf_svc.ConfirmationError as e:
+    except (conf_svc.ConfirmationError, cust_svc.CustomizationError) as e:
         raise HTTPException(e.status, e.detail) from e
+    cust_svc.on_card_resolved(db, user, c)   # 四期 A30：定制项确认卡、审批卡处理后改定制项状态
     run_svc.on_card_resolved(db, c)   # 交付链在等这张卡时，卡都处理完就继续
     revise_svc.on_card_resolved(db, user, c)   # 四期 A26：客户意见都处理完、有采纳的，自动生成修订稿
+    loops.on_card_resolved(db, user, c)        # 四期 A31：系统卡选重新运行、修订冲突选手工合并
     return _conf_out(c)
 
 
@@ -225,7 +325,7 @@ def put_member(code: str, username: str, body: MemberIn, db: Session = Depends(g
     if target is None or not target.is_active:
         raise HTTPException(404, "用户不存在或已停用")
     if not roles_of(db, target.id) & BUSINESS_ROLES:
-        raise HTTPException(422, "只有持业务角色（顾问、项目负责人、知识专家、知识管理员）的用户能加入项目")
+        raise HTTPException(422, "只有持业务角色（顾问、咨询业务负责人、知识专家、知识管理员）的用户能加入项目")
     m = membership(db, p.id, target.id)
     if m is not None and m.project_role == PROJECT_MANAGER and body.project_role != PROJECT_MANAGER \
             and _managers(db, p) == 1:
@@ -255,4 +355,5 @@ def delete_member(code: str, username: str, db: Session = Depends(get_db), user:
     db.commit()
     audit.record(db, actor=user.username, action="project.member_remove", result="allowed", project_code=p.code,
                  target=username)
+    loops.transfer_member_tasks(db, user, p, username)   # 四期 A31⑥：待办卡、自评包、进行中的交付链转给项目经理
     return _members(db, p)

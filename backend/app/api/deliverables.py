@@ -10,6 +10,8 @@ GET  /api/projects/{code}/knowledge-updates                             引用�
 GET  /api/projects/{code}/deliverables/{dcode}/export                   导出 Word（各章当前版本，套模板；规则见 app/project/export.py）
      ?format=pptx 导出 PowerPoint（二期 A9，规则见 app/project/export_pptx.py）
      挂本交付件、未关闭且已“冻结导出”的质量事件存在时 409（四期 F3②）
+GET  /api/projects/{code}/outputs                                        输出页：按阶段的 D1～D8 输出包组件清单、结项复盘组件（四期 A33）
+GET  /api/projects/{code}/outputs/export?stage=                         阶段包一键导出（zip，各件沿用单件导出规则；规则见 app/project/outputs.py）
 POST /api/projects/{code}/deliverables/{dcode}/form/import              上传合同（multipart：file），后台 Agent 抽取表单要点（四期 A28②，202）
 GET  /api/projects/{code}/deliverables/{dcode}/form/import              最近一次合同导入的状态与抽取结果（回填表单，顾问核对后提交）
 
@@ -35,8 +37,10 @@ from ..project import deliverables as svc
 from ..project import export as export_svc
 from ..project import export_pptx
 from ..project import form_import
+from ..project import outward
+from ..project import outputs as outputs_svc
 from ..project import forms as forms_svc
-from ..project import kb_impact
+from ..project import kb_impact, loops
 from ..products import config as product_config
 from ..services import quality_incidents
 
@@ -52,6 +56,7 @@ class SectionRow(BaseModel):
     sources: dict
     unresolved: list[str]
     knowledge_updates: list[dict] = []   # 引用的知识条目已更新 / 下线（二期 B4）
+    stale: str = ""                      # 上游变更后待复核的原因（四期 A31⑫），空 = 无
 
 
 class DeliverableDetail(BaseModel):
@@ -213,7 +218,7 @@ def put_outline(code: str, dcode: str, body: OutlineIn, db: Session = Depends(ge
 def get_form(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     """四期 A14：D1、D2 表单定义；writable=False 表示已有正文，表单只读（之后在编辑器里改）。"""
     p, d = _load(db, code, dcode, user)
-    form = forms_svc.load_form(d.code)
+    form = forms_svc.load_form(d.code, product_code(p.service))
     if form is None:
         raise HTTPException(404, f"{d.code} 没有表单")
     try:
@@ -231,7 +236,7 @@ def get_form(code: str, dcode: str, db: Session = Depends(get_db), user: User = 
 def post_form(code: str, dcode: str, body: FormIn, db: Session = Depends(get_db),
               user: User = Depends(current_user)):
     p, d = _load(db, code, dcode, user)
-    form = forms_svc.load_form(d.code)
+    form = forms_svc.load_form(d.code, product_code(p.service))
     if form is None:
         raise HTTPException(404, f"{d.code} 没有表单")
     try:
@@ -292,20 +297,73 @@ def section_diff(code: str, dcode: str, seq: int, a: int = Query(ge=1), b: int =
         _raise(e)
 
 
-@router.get("/{code}/deliverables/{dcode}/export")
-def export_deliverable(code: str, dcode: str, format: str = Query(default="docx", pattern="^(docx|pptx)$"),
-                       db: Session = Depends(get_db), user: User = Depends(current_user)):
+@router.get("/{code}/deliverables/{dcode}/errata")
+def errata(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """四期 A31②：已签署件引用的条目下线后的勘误页（按当前知识状态生成，原签署版本不动）。"""
     p, d = _load(db, code, dcode, user)
+    return loops.errata_page(db, p, d)
+
+
+def _export_file(db: Session, user: User, p, d: Deliverable, format: str):
+    """单件导出（含质量事件冻结与对外硬规则检查）；不通过抛 HTTPException。阶段包逐件复用。"""
     frozen = quality_incidents.export_frozen(db, p.code, d.code)
     if frozen is not None:                           # 四期 F3②：质量事件遏制“冻结导出”
         audit.record(db, actor=user.username, action="deliverable.export", result="blocked", project_code=p.code,
                      deliverable=d.code, reason="quality_incident_frozen", incident=frozen)
         raise HTTPException(409, f"{d.code} 因质量事件 #{frozen} 冻结导出，事件复盘关闭后恢复")
+    text = "\n".join([d.title] + [f"{s.title}\n{v.body if (v := svc.get_version(s)) else ''}" for s in d.sections])
+    hits = outward.check(text)
+    if hits:                                         # 四期 A31⑨：对外文本过资质边界与机密级硬规则
+        audit.record(db, actor=user.username, action="deliverable.export", result="blocked", project_code=p.code,
+                     deliverable=d.code, reason="outward_rule", categories=hits)
+        raise HTTPException(422, f"{d.code} 正文命中对外硬规则（{'、'.join(hits)}），改正后再导出")
     mod = export_pptx if format == "pptx" else export_svc
     try:
-        r = mod.export_deliverable(db, user, p, d)
+        return mod.export_deliverable(db, user, p, d)
     except export_svc.ExportError as e:
         raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/{code}/deliverables/{dcode}/export")
+def export_deliverable(code: str, dcode: str, format: str = Query(default="docx", pattern="^(docx|pptx)$"),
+                       db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p, d = _load(db, code, dcode, user)
+    r = _export_file(db, user, p, d, format)
+    mod = export_pptx if format == "pptx" else export_svc
     return Response(r.data, media_type=mod.MIME, headers={
         "Content-Disposition": f"attachment; filename=\"{p.code}-{d.code}.{format}\"; filename*=UTF-8''{quote(r.filename)}",
         "X-Export-Id": r.export_id, "Cache-Control": "no-store"})
+
+
+@router.get("/{code}/outputs")
+def outputs(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """四期 A33：输出页（D1～D8 输出包组件清单按阶段分组、已签署标记、结项复盘组件）。"""
+    return outputs_svc.packs(project_for_member(db, code, user))
+
+
+@router.get("/{code}/outputs/export")
+def export_stage(code: str, stage: str = Query(min_length=1, max_length=20),
+                 db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """四期 A33：阶段包一键导出（zip）。阶段不存在 404；没有一件能导出 409。"""
+    p = project_for_member(db, code, user)
+    codes = outputs_svc.stage_codes(p, stage)
+    if not codes:
+        raise HTTPException(404, f"没有“{stage}”阶段的交付件")
+
+    def one(dcode: str, fmt: str):
+        d = next(x for x in p.deliverables if x.code == dcode)
+        try:
+            r = _export_file(db, user, p, d, fmt)
+        except HTTPException as e:
+            return str(e.detail)
+        return r.filename, r.data
+
+    data, meta = outputs_svc.stage_zip(p, stage, codes, one)
+    if not meta["exported"]:
+        raise HTTPException(409, f"“{stage}”阶段还没有能导出的交付件（见各交付件页）")
+    audit.record(db, actor=user.username, action="outputs.stage_export", result="allowed", project_code=p.code, **meta)
+    db.commit()
+    name = f"{p.code}-{stage}阶段包.zip"
+    return Response(data, media_type="application/zip", headers={
+        "Content-Disposition": f"attachment; filename=\"{p.code}-stage.zip\"; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "no-store"})
