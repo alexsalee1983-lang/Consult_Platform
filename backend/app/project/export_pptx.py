@@ -13,6 +13,8 @@
    [推断] 不列。
 5. 严格档导出占位符版本（写入时已查占位符）；没有大纲的交付件不能导出（409）。
 
+6. 四期 A43：正文页每个元素带隐藏编号（形状名 cp:p页号:title/points/chart/notes，页号与按组件改稿一致），
+   文档属性“标识”写 EXPORT_MARK + 导出编号，供“下载改完传回”（component_return.py）逐页比对。
 审计与 Word 导出同一动作 deliverable.export，另记 format=pptx 和页数；不记正文、章节标题和模板路径。
 """
 from __future__ import annotations
@@ -36,13 +38,15 @@ from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import Deliverable, Project, User
 from . import deliverables as dsvc
-from .export import (_BOLD, _BULLET, _HEADING, _NUMBERED, _REF, _TABLE_SEP, STATUS_NAMES, TZ, ExportError,
+from .export import (EXPORT_MARK, _BOLD, _BULLET, _HEADING, _NUMBERED, _REF, _TABLE_SEP, STATUS_NAMES, TZ, ExportError,
                      ExportResult, _source_labels, _xml_safe)
 
 MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 DRAFT_MARK = "草稿 · 未经签署"
 FONT = "微软雅黑"
 MAX_LINES = 12                                    # 一页最多几行正文（表格按行数算）
+HIDDEN_PREFIX = "cp:"                              # 四期 A43 隐藏编号（形状名）
+HIDDEN_OTHER = "cp:x"
 _NOTES = re.compile(r"^\*{0,2}讲稿\*{0,2}\s*[:：]\s*(.*)$")
 
 
@@ -90,6 +94,18 @@ class _Deck:
         self.layout = _content_layout(prs)
         self.w, self.h = prs.slide_width, prs.slide_height
         self.refs: list[str] = []                             # 出现过的来源标注（去重、按出现顺序）
+        self.page = 0                                         # 四期 A43：正文页号（与 component_edit 页号一致）
+        self.tagging = False                                  # 正文页的元素带隐藏编号（形状名 cp:p页号:元素）
+        self.title_shape = None
+
+    def _tag(self, shape, kind: str, n: int = 0) -> None:
+        """形状名即隐藏编号：正文页 cp:p{页号}:{title|points|chart|notes}，续页标题 title~n；其余 cp:x。"""
+        if not self.tagging:
+            shape.name = HIDDEN_OTHER
+        elif kind == "title" and n:
+            shape.name = f"{HIDDEN_PREFIX}p{self.page}:title~{n}"
+        else:
+            shape.name = f"{HIDDEN_PREFIX}p{self.page}:{kind}"
 
     # ---- 页面 ----
     def slide(self, title: str) -> Slide:
@@ -100,6 +116,7 @@ class _Deck:
                                      Emu(int(self.h * 0.12)))
         t.text_frame.text = ""
         self._runs(t.text_frame.paragraphs[0], title, 28, bold=True)
+        self.title_shape = t
         return s
 
     def _box(self, s: Slide):
@@ -129,8 +146,13 @@ class _Deck:
         chunks = [lines[i:i + MAX_LINES] for i in range(0, len(lines), MAX_LINES)] or [[]]
         for n, chunk in enumerate(chunks):
             s = self.slide(title if n == 0 else f"{title}（续）")
+            if self.tagging and n == 0:
+                self.page += 1
+            self._tag(self.title_shape, "title", n)
             if chunk:
-                tf = self._box(s).text_frame
+                box = self._box(s)
+                self._tag(box, "points")
+                tf = box.text_frame
                 tf.word_wrap = True
                 for i, (text, level, bullet) in enumerate(chunk):
                     para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
@@ -138,6 +160,7 @@ class _Deck:
                     self._runs(para, ("• " if bullet else "") + text, 18)
             if notes and n == 0:
                 s.notes_slide.notes_text_frame.text = "\n".join(notes)
+                self._tag(s.notes_slide.notes_placeholder, "notes")
 
     def table_slide(self, title: str, rows: list[list[str]]) -> None:
         head, body = rows[0], rows[1:]
@@ -145,9 +168,13 @@ class _Deck:
         width = max(len(r) for r in rows)
         for n, chunk in enumerate(chunks):
             s = self.slide(title if n == 0 else f"{title}（续）")
+            if self.tagging and n == 0:
+                self.page += 1
+            self._tag(self.title_shape, "title", n)
             data = [head, *chunk]
             shape = s.shapes.add_table(len(data), width, Emu(int(self.w * 0.06)), Emu(int(self.h * 0.22)),
                                        Emu(int(self.w * 0.88)), Emu(int(self.h * 0.06 * len(data))))
+            self._tag(shape, "chart")
             for i, r in enumerate(data):
                 for j in range(width):
                     tf = shape.table.cell(i, j).text_frame
@@ -156,6 +183,13 @@ class _Deck:
 
     # ---- 正文 ----
     def section(self, title: str, body: str) -> None:
+        self.tagging = True
+        try:
+            self._section(title, body)
+        finally:
+            self.tagging = False
+
+    def _section(self, title: str, body: str) -> None:
         cur_title, lines, notes = title, [], []
 
         def flush(force: bool = False) -> None:
@@ -205,13 +239,18 @@ class _Deck:
     # ---- 每页标记 ----
     def mark(self, draft: bool, footer: str) -> None:
         for s in self.prs.slides:
+            for sh in s.shapes:                               # 封面、模板自带形状：标 cp:x，传回时不当新增
+                if not sh.name.startswith(HIDDEN_PREFIX):
+                    sh.name = HIDDEN_OTHER
             if draft:
                 tb = s.shapes.add_textbox(Emu(int(self.w * 0.70)), Emu(int(self.h * 0.01)), Emu(int(self.w * 0.28)),
                                           Emu(int(self.h * 0.05)))
                 self._runs(tb.text_frame.paragraphs[0], DRAFT_MARK, 12, bold=True)
+                tb.name = HIDDEN_OTHER
             fb = s.shapes.add_textbox(Emu(int(self.w * 0.04)), Emu(int(self.h * 0.93)), Emu(int(self.w * 0.92)),
                                       Emu(int(self.h * 0.05)))
             self._runs(fb.text_frame.paragraphs[0], footer, 9)
+            fb.name = HIDDEN_OTHER
 
 
 def _replace_placeholders(prs: Prs, values: dict[str, str]) -> None:
@@ -270,6 +309,7 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
     deck.mark(draft, footer)
 
     buf = io.BytesIO()
+    prs.core_properties.identifier = EXPORT_MARK + export_id    # 四期 A43 传回凭此匹配（页脚导出编号兜底）
     prs.save(buf)
     data = buf.getvalue()
     audit.record(db, actor=user.username, action="deliverable.export", result="allowed", project_code=project.code,

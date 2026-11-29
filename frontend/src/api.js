@@ -439,6 +439,13 @@ export const api = {
     fd.append("file", file);
     return request(`${dpath(code, dcode)}/word-return`, { method: "POST", body: fd });
   },
+  // 四期 A43：下载改完传回（PPT；decisions 为 {改动编号: 处理方式}）
+  componentReturn: (code, dcode, file, decisions = {}) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("decisions", JSON.stringify(decisions));
+    return request(`${dpath(code, dcode)}/component-return`, { method: "POST", body: fd });
+  },
   kbSuggest: (code, dcode, seq, q) =>
     request(`${dpath(code, dcode)}/sections/${seq}/kb-suggest${q ? `?q=${encodeURIComponent(q)}` : ""}`),
   cardEvidence: (code) => request(`/api/projects/${encodeURIComponent(code)}/confirmations/evidence`),
