@@ -286,3 +286,9 @@ outputs:
   closeout:
   - {id: R-C01, name: 项目复盘, kind: doc, format: docx, gen: program, to: [项目组], default: true}
   - {id: R-C02, name: 经验沉淀候选包, kind: data, format: platform, gen: program, to: [知识中心], default: true}
+# 四期 C13（#588，草稿）：kb-builder 模式 H 缺槽访谈、J 口述转写、K 结构化追问的上限；平台接入前仅作配置草稿
+interview:
+  weekly_limit_per_expert: 3     # 模式 H 缺槽访谈与模式 K 结构化追问合计
+  max_questions: 5               # 模式 H、K 每次最多问题数
+  dictation_max_minutes: 15      # 四期 C13 模式 J 口述转写：一次整理的口述时长上限（分钟）
+  dictation_max_cards: 8         # 模式 J 一次最多出卡数，超出的进“下次再整理”
