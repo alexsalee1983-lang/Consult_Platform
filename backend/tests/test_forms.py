@@ -281,3 +281,44 @@ def test_d1_formal_order():
     s9 = body["客户数据保护安排"]
     assert s9.startswith("# 9.1 数据保护承诺\n\n") and "# 9.2 资料保留与删除" in s9
     assert "# 9.3 本项目特别约定\n\n运营值班记录" in s9
+
+
+PRODUCT_FORMS = [(p, c) for p in ("soc", "ire") for c in ("D1", "D2")]
+
+
+def _product_form(prod: str, code: str) -> forms.Form:
+    import yaml
+
+    from app.products.config import catalog_dir
+    path = catalog_dir() / "products" / "forms" / prod / f"{code}.yaml"
+    return forms._parse(yaml.safe_load(path.read_text(encoding="utf-8")), code)
+
+
+@pytest.mark.parametrize("prod,code", PRODUCT_FORMS)
+def test_product_forms_load_and_render(prod, code):
+    """四期 C15：SOC、IRE 的 D1、D2 产品表单能加载并成稿；章节与通用版一致、字段键是通用版的超集
+    （里程碑回写、客户要求转定制项、Word 导入照常可用）；固定段逐字保留通用版；成稿过机密级检测；不出现结论性用语。"""
+    from app.services import guard
+
+    f, base = _product_form(prod, code), forms.load_form(code)
+    assert [s.title for s in f.sections] == [s.title for s in base.sections]
+    by_key = {x.key: x for x in f.fields()}
+    for b in base.fields():
+        x = by_key[b.key]
+        assert (x.type, x.required, x.prefill, x.columns) == (b.type, b.required, b.prefill, b.columns), b.key
+    for s, b in zip(f.sections, base.sections):
+        assert s.fixed.startswith(b.fixed) and s.fixed_by_tier == b.fixed_by_tier, s.title
+    for x in f.fields():
+        assert x.example.strip(), f"{prod}/{code}.{x.key} 缺填写示例"
+    for pick in ("example", "default"):
+        vals = {x.key: (getattr(x, pick) or x.example) for x in f.fields()}
+        for tier in forms.TIERS:
+            chapters = forms.render(f, vals, tier)
+            text = "\n".join(t + "\n" + b for t, b in chapters)
+            assert "{" not in text and "**" not in text
+            assert not guard.check(text).blocked, guard.check(text).summary()
+            assert "测评结论" not in text.replace("等级保护测评结论", "")
+            assert "认证结论" not in text.replace("不出具认证结论", "")
+    assert set(by_key) > {b.key for b in base.fields()}                    # 有本产品专属字段
+    base_defaults = {b.key: b.default for b in base.fields()}
+    assert any(x.default and x.default != base_defaults.get(x.key) for x in f.fields())   # 默认值按产品改写
