@@ -13,7 +13,7 @@ ROLES = ROOT / "agents" / "roles"
 EVAL = ROOT / "knowledge" / "eval" / "agents" / "kbx.yaml"
 CODE = "kb-builder"
 BUILD = ("A 盘点筛选", "B 加工入库", "E 月度治理", "F 知识源清单", "I 提炼与挂载")
-EXTRACT = ("C 萃取工作坊", "G 反向提炼", "H 缺槽专题访谈", "D 结项沉淀")
+EXTRACT = ("C 萃取工作坊", "G 反向提炼", "H 缺槽专题访谈", "J 口述转写", "K 结构化追问", "D 结项沉淀")
 
 
 def _doc() -> registry.AgentDoc:
@@ -42,7 +42,7 @@ def test_overview_lists_every_mode_once_and_each_mode_section_kept():
         assert f"| {row} | 建设" in overview, row
     for row in EXTRACT:
         assert f"| {row} | 萃取" in overview, row
-    for letter in "ABCDEFGHI":
+    for letter in "ABCDEFGHIJK":
         assert body.count(f"## 模式 {letter}：") == 1, letter
     assert "合成五期开放" in overview
 
