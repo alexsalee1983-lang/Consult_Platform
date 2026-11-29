@@ -35,7 +35,8 @@ def test_md_has_dictation_and_probe_modes():
         assert must in j, must
     k = _section(body, "## 模式 K：结构化追问", "# 输出规范")
     for must in ("只由待补项触发", "不超过 5 个", "选项或区间", "适用条件", "专家给的数不改", "请专家确认",
-                 "已到上限", "weekly_limit_per_expert", "请指明要补的卡片和待补项", "追问 日期"):
+                 "已到上限", "weekly_limit_per_expert", "请指明要补的卡片和待补项", "追问 日期",
+                 "区间包含原值也按矛盾处理"):
         assert must in k, must
     # 上限数值不写死在 md 里
     for sec in (j, k):
