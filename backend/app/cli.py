@@ -216,6 +216,7 @@ def add_member(args: argparse.Namespace) -> int:
 
 PROJECT_CODE = re.compile(r"^[A-Z]{2,8}-[A-Z0-9]{1,6}$")   # 同 app/project/configs.py
 TIERS = {"standard": "标准档", "strict": "严格档"}
+SYSTEM_ACTORS = frozenset({"cli", "system", "platform", "agent", "worker"})   # 四期 A48：不许代批的系统账号名
 
 
 def create_project(args: argparse.Namespace) -> int:
@@ -962,6 +963,61 @@ def kb_source_seed(args: argparse.Namespace) -> int:
     return 3 if bad else 0
 
 
+def kb_source_transition(args: argparse.Namespace) -> int:
+    """来源状态流转（四期 A48）：以指定的真实知识管理员账号执行，逐条只调 source_registry.transition()。
+
+    --by 必须是已存在、启用、有知识管理员角色的个人账号，不许缺省、不许系统账号（platform:* 等）代批；
+    转正式照旧不能是登记人本人。批量时任一失败不影响其他，最后汇总，有失败退出码 3。--dry-run 只校验不写库。
+    审计由 transition() 记（编号、状态、操作人、理由长度），不记理由原文。
+    """
+    from pathlib import Path
+
+    from .core.permissions import KNOWLEDGE_ADMIN, roles_of
+    from .kb import source_registry as sr
+
+    if args.codes_file:
+        path = Path(args.codes_file)
+        if not path.is_file():
+            print("来源码文件不存在", file=sys.stderr)
+            return 1
+        codes = [ln.strip() for ln in path.read_text(encoding="utf-8-sig").splitlines() if ln.strip()]
+    else:
+        codes = [args.code.strip()] if args.code.strip() else []
+    if not codes:
+        print("须给 --code 或 --codes-file", file=sys.stderr)
+        return 1
+    by = (args.by or "").strip()
+    if not by or ":" in by or by.lower() in SYSTEM_ACTORS:
+        print("--by 须是真实知识管理员的个人账号，不能缺省或用系统账号", file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.username == by))
+        if user is None or not user.is_active:
+            print(f"用户 {by} 不存在或已停用", file=sys.stderr)
+            return 1
+        if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
+            print(f"用户 {by} 不是知识管理员", file=sys.stderr)
+            return 1
+        ok = 0
+        failed: list[str] = []
+        for code in codes:
+            try:
+                if args.dry_run:
+                    src = sr.check_transition(db, user, code, args.to, args.reason)
+                    print(f"{code}：可以从{sr.STATUS_LABELS[src.status]}转{sr.STATUS_LABELS[args.to]}（dry-run 未写库）")
+                else:
+                    src = sr.transition(db, user, code, args.to, args.reason)
+                    print(f"{code}：已转{sr.STATUS_LABELS[src.status]}")
+                ok += 1
+            except sr.SourceError as e:
+                db.rollback()
+                failed.append(f"{code}：{e.detail}")
+    print(f"来源状态流转{'（dry-run）' if args.dry_run else ''}：成功 {ok}，失败 {len(failed)}")
+    for line in failed:
+        print(line, file=sys.stderr)
+    return 3 if failed else 0
+
+
 def kb_acquire_sources(args: argparse.Namespace) -> int:
     """知识源清单（三期 B25①）：来源确认队列的缺口经网关交 kb-builder 列清单，程序核对后写成 JSON 供来源确认。"""
     import json
@@ -1531,6 +1587,16 @@ def main(argv: list[str] | None = None) -> int:
     kss.add_argument("--as", dest="as_user", required=True, help="登记人（知识专家或知识管理员）")
     kss.add_argument("--to", choices=("candidate", "trial"), default="candidate", help="登记后的状态，默认候选")
     kss.set_defaults(func=kb_source_seed)
+    kst = sub.add_parser("kb-source-transition", help="以指定知识管理员账号流转来源状态（含批准试用转正式）；规则与审计同页面")
+    kst_src = kst.add_mutually_exclusive_group(required=True)
+    kst_src.add_argument("--code", default="", help="来源码")
+    kst_src.add_argument("--codes-file", default="", help="批量：每行一个来源码")
+    kst.add_argument("--to", required=True, choices=("candidate", "trial", "active", "demoted", "retired"),
+                     help="目标状态")
+    kst.add_argument("--by", required=True, help="操作人：已启用的知识管理员个人账号（不能是登记人本人）")
+    kst.add_argument("--reason", default="", help="理由（降级、停用必填）")
+    kst.add_argument("--dry-run", action="store_true", help="只校验不写库")
+    kst.set_defaults(func=kb_source_transition)
     sub.add_parser("kb-reconfirm-scan", help="立即扫描复审到期的公开知识条目，排知识审核 Agent 复查（worker 每小时自动执行）")         .set_defaults(func=kb_reconfirm_scan)
     ke = sub.add_parser("kb-eval", help="依据查询评测：准确率、命中率、相似度分布（准确率 ≥ 90%% 时退出码 0）")
     ke.add_argument("questions", help="评测题目文件（YAML）")
