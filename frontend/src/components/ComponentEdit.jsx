@@ -2,6 +2,7 @@
 // PPT 先选页（标需更新 / 人工定稿）再选元素；Excel 按行选发现。这里只放人要做的事。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import PptReturn from "./PptReturn.jsx";
 
 export const COMPONENTS = [["word", "Word 报告"], ["pptx", "PPT 汇报"], ["xlsx", "Excel 发现表"]];
 const STATUS_CLS = { 需更新: "c-a", 人工定稿: "c-ok" };
@@ -94,6 +95,7 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
           {err && <div className="note-amber" style={{ marginTop: 6 }}>{err}</div>}
         </div>
       </div>
+      {editable && <PptReturn code={code} dcode={dcode} onChanged={() => { load(); onChanged?.(); }} />}
     </section>
   );
 }

@@ -17,6 +17,7 @@ from .api import stages as stages_api   # 四期 A27
 from .api import customizations as customizations_api   # 四期 A30
 from .api import rework as rework_api   # 四期 A35
 from .api import intake as intake_api   # 四期 A32
+from .api import component_return   # 四期 A43
 from .api import consultant_aids   # 四期 A32
 from .api import contract_checks as contract_checks_api   # 四期 A40
 from .core import audit as core_audit
@@ -117,4 +118,5 @@ app.include_router(customizations_api.router)
 app.include_router(rework_api.router)
 app.include_router(intake_api.router)
 app.include_router(consultant_aids.router)
+app.include_router(component_return.router)
 app.include_router(contract_checks_api.router)
