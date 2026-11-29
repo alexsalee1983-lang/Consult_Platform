@@ -1,0 +1,81 @@
+# 五期 C17：SOC 改稿蒸馏规则草稿 v0（开发线 2 起草，2026-11-30）
+# 来源：F4 改稿与驳回特征表的信号类别（revision 改稿 delete/rewrite/add、review_waiver 评审驳回、
+#       A35② 在线改稿意图 fact/tone/wording）× SOC 交付件结构与公开方法；试用前特征表只有虚拟预跑数据，
+#       12-04～12-08 专家试用后按各规则对应信号的计数重排、增删。
+# 状态：待专家认可 → 专家 12-09～12-10 逐条认可改“已认可”（才进起草提示）或“不采纳”。
+# signal：规则主要针对的改稿信号；deliverable 填交付件代号，* 为本产品各交付件通用。
+# 规则只写写法要求，不写客户信息，不写条款号（条款号由知识库检索给出）。
+product: SOC
+rules:
+- id: SOC-R01
+  deliverable: '*'
+  signal: fact
+  rule: 数字、日期、比例和人员规模都要挂证据编号；没有证据的标 [推断]，并列入本章待确认事项
+  basis: 在线改稿“事实”类修改（数字、日期、来源被改正）
+  status: 待专家认可
+- id: SOC-R02
+  deliverable: '*'
+  signal: tone
+  rule: 对客户的称呼按项目卡统一，全文不混用多种称呼；视角始终是顾问向客户陈述
+  basis: 在线改稿“口径”类修改（称呼、视角被改）
+  status: 待专家认可
+- id: SOC-R03
+  deliverable: '*'
+  signal: wording
+  rule: 告警分级、平均发现时长、平均处置时长等度量术语首次出现写中文全称，与术语表一致，后文不换说法
+  basis: 在线改稿“措辞”类修改 + 术语不一致的评审意见
+  status: 待专家认可
+- id: SOC-R04
+  deliverable: D3
+  signal: add
+  rule: 矛盾点列出双方来源编号和各自说法，不由起草方裁定；缺证据的写成待补证据清单，注明找谁要
+  basis: 改稿差异 add（顾问补写矛盾来源和待补对象）
+  status: 待专家认可
+- id: SOC-R05
+  deliverable: D4
+  signal: rewrite
+  rule: 每条现状判断按“现象、证据、影响、差距”四段写；不写“较为薄弱”“有待加强”这类无证据的笼统评价
+  basis: 改稿差异 rewrite（笼统评价被改写成具体现象和证据）
+  status: 待专家认可
+- id: SOC-R06
+  deliverable: D4
+  signal: waiver
+  rule: 差距写成“与某依据要求的差距（符合性初判）”，给出依据出处和差距程度，不写定性结论，最终判断留给有资质的机构
+  basis: 评审驳回（资质边界、依据出处类问题被驳回后人工改写）
+  status: 待专家认可
+- id: SOC-R07
+  deliverable: D5
+  signal: add
+  rule: 目标运营模型覆盖人员、流程、技术、度量四方面；“设计与主要差距的对应关系”逐条对应 D4 的主要差距，没覆盖的写明原因
+  basis: 改稿差异 add（顾问补写差距对应关系）
+  status: 待专家认可
+- id: SOC-R08
+  deliverable: D5
+  signal: rewrite
+  rule: 方案取舍至少列两个备选，写清选择理由和不选的代价（投入、人员、对现有平台的影响），不只写推荐方案的好处
+  basis: 改稿差异 rewrite（取舍说明被补成对比）
+  status: 待专家认可
+- id: SOC-R09
+  deliverable: D6
+  signal: wording
+  rule: 制度条文用“应、须、不得”，不用“建议、可考虑”；每条写明责任岗位和记录要求
+  basis: 在线改稿“措辞”类修改（建议口吻被改成制度口吻）
+  status: 待专家认可
+- id: SOC-R10
+  deliverable: D6
+  signal: delete
+  rule: 与客户现行制度重复的通用条款不重写，改为引用现行制度名称并标 [待客户确认]
+  basis: 改稿差异 delete（大段通用条款被删）
+  status: 待专家认可
+- id: SOC-R11
+  deliverable: D7
+  signal: fact
+  rule: 里程碑用相对时间（第几个月）写，资源需求给区间并写明估算假设；前置条件逐条对应到任务
+  basis: 在线改稿“事实”类修改（日期、人数被改）
+  status: 待专家认可
+- id: SOC-R12
+  deliverable: D8
+  signal: delete
+  rule: 每章不超过五条要点，先结论后依据；删去工具名、技术细节和过程描述，需要管理层决策的事项单列并给选项
+  basis: 改稿差异 delete（汇报中的技术细节被删）
+  status: 待专家认可

@@ -593,7 +593,7 @@ def _execute(db: Session, user: User, project: Project, run: AgentRun, step: Ste
     strict = STRICT_RULES if project.tier == "strict" else ""
     custom = customizations.prompt_block(db, project, step.deliverable or None)   # 四期 A30
     message = "\n\n".join(x for x in (step.instruction, OUTPUT_RULES, strict, confirmed, custom,
-                                    revision_features.prompt_hint(db, step.deliverable), inputs) if x)   # A35② F4 学习
+                                    revision_features.prompt_hint(db, step.deliverable, project.product), inputs) if x)   # A35② F4 学习
     try:
         c = call.call(db, step.agent, message, actor=user.username, doc=doc, project=project, level=doc.level,
                       system=runtime.system_prompt(doc, card, kb_block)).completion

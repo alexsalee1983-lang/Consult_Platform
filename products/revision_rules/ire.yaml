@@ -1,0 +1,75 @@
+# 五期 C17：IRE 改稿蒸馏规则草稿 v0（开发线 2 起草，2026-11-30）
+# 来源：F4 改稿与驳回特征表的信号类别（revision 改稿 delete/rewrite/add、review_waiver 评审驳回、
+#       A35② 在线改稿意图 fact/tone/wording）× IRE 交付件结构与公开事件复盘方法；
+#       12-04～12-08 专家试用后按各规则对应信号的计数重排、增删。
+# 状态：待专家认可 → 专家 12-09～12-10 逐条认可改“已认可”（才进起草提示）或“不采纳”。
+# signal：规则主要针对的改稿信号；deliverable 填交付件代号，* 为本产品各交付件通用。
+# 规则只写写法要求，不写客户信息，不写条款号（条款号由知识库检索给出）。
+product: IRE
+rules:
+- id: IRE-R01
+  deliverable: '*'
+  signal: fact
+  rule: 事件时间点、影响范围、处置时长都要挂证据编号（日志摘要、工单、访谈记录）；推得的标 [推断]，不把推断写成事实
+  basis: 在线改稿“事实”类修改（时间、范围被改正）
+  status: 待专家认可
+- id: IRE-R02
+  deliverable: '*'
+  signal: tone
+  rule: 按无责复盘口径写，只写岗位和流程，不写人名、不做个人追责评价；对客户的称呼按项目卡统一
+  basis: 在线改稿“口径”类修改（追责口吻和称呼被改）
+  status: 待专家认可
+- id: IRE-R03
+  deliverable: '*'
+  signal: wording
+  rule: 事件、告警、根因、促成因素等术语与事实清单和术语表一致，全文同一说法
+  basis: 在线改稿“措辞”类修改 + 术语不一致的评审意见
+  status: 待专家认可
+- id: IRE-R04
+  deliverable: D3
+  signal: add
+  rule: 时间线统一精确到分钟并注明时间基准；各来源时间对不上的列为矛盾点，写明双方来源编号，不由起草方裁定
+  basis: 改稿差异 add（顾问补写时间基准和矛盾来源）
+  status: 待专家认可
+- id: IRE-R05
+  deliverable: D4
+  signal: rewrite
+  rule: 原因分析分开写直接原因、根本原因和促成因素，各挂证据；不停在“人员操作失误”，要追到流程、技术或管理上的原因
+  basis: 改稿差异 rewrite（原因分析被改写加深）
+  status: 待专家认可
+- id: IRE-R06
+  deliverable: D4
+  signal: waiver
+  rule: 差距写成符合性初判并给出依据出处；不对事件定级、定性或推测监管处理结果，这些留给客户和主管部门
+  basis: 评审驳回（越界定性类问题被驳回后人工改写）
+  status: 待专家认可
+- id: IRE-R07
+  deliverable: D5
+  signal: add
+  rule: 每个整改项对应 D4 的原因编号，写明责任岗位、完成标准和验证方式；没有对应原因的整改项移到“可选改进”
+  basis: 改稿差异 add（顾问补写对应关系和验证方式）
+  status: 待专家认可
+- id: IRE-R08
+  deliverable: D5
+  signal: delete
+  rule: 删去与本次事件无关的泛化建议（通用加固清单之类），整改方案只写本次事件暴露的问题
+  basis: 改稿差异 delete（通用整改建议被删）
+  status: 待专家认可
+- id: IRE-R09
+  deliverable: D6
+  signal: rewrite
+  rule: 处置剧本每步按“触发条件、判断、动作、升级、记录”写，给出负责角色和时限；主机、账号、地址一律用占位符
+  basis: 改稿差异 rewrite（剧本被改写成可执行步骤）
+  status: 待专家认可
+- id: IRE-R10
+  deliverable: D7
+  signal: fact
+  rule: 路线图分止血、加固、体系建设三个阶段，里程碑用相对时间并对应 D5 整改项编号
+  basis: 在线改稿“事实”类修改（阶段和时间被改）
+  status: 待专家认可
+- id: IRE-R11
+  deliverable: D8
+  signal: delete
+  rule: 先讲业务影响和已采取的措施，再讲原因和整改；删去技术细节，需要管理层决策的事项单列并给选项
+  basis: 改稿差异 delete（汇报中的技术细节被删）
+  status: 待专家认可
