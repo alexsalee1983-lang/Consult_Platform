@@ -90,3 +90,9 @@ export function todos(data) {
 
 // 只看我的：落在本人泳道（顾问；项目经理另含签署）的待办
 export const mine = (data, rows) => rows.filter((r) => data.my_lanes.includes(r.lane));
+
+// 左栏与驾驶舱联动（五期 A51）：悬停关口时项目栏高亮该关口的交付件；办完待办后左栏角标重新取数
+export const HL_EVENT = "cockpit:hl";
+export const TODOS_EVENT = "cockpit:todos";
+export const emitHl = (codes) => window.dispatchEvent(new CustomEvent(HL_EVENT, { detail: codes }));
+export const notifyTodos = () => window.dispatchEvent(new Event(TODOS_EVENT));
