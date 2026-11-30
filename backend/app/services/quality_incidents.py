@@ -30,8 +30,9 @@ CATEGORIES = {
     "cross_project_leak": "客户信息跨项目泄露",
     "improper_advice": "明显不当建议",
     "knowledge_poisoning": "知识投毒（B42）",
+    "eval_regression": "回归评测退化（F7）",
 }
-REF_KINDS = {"deliverable": "交付件", "kb_item": "知识条目", "run": "运行记录", "kb_batch": "知识批次"}
+REF_KINDS = {"deliverable": "交付件", "kb_item": "知识条目", "run": "运行记录", "kb_batch": "知识批次", "config": "配置变更"}
 LEVELS = ("P1", "P2", "P3")
 STEPS = ("register", "grade", "contain", "assess", "correct", "root_cause", "prevent", "review")
 ACTIONS = {"freeze_export": "冻结导出", "offline_item": "下线条目", "rollback_agent": "回滚 Agent 版本",

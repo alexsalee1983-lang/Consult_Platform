@@ -1,0 +1,308 @@
+"""五期 F7：回归评测门（模型、提示词、配置变更自动跑评测，不降才放行；docs/总体规划.md 第八节）。
+
+不另起评测框架：Agent 评测用 agents/evalset.run（每题 regression_gate_rounds 轮，evalgate.majority_cases 多数判定，
+红线题一轮失败即不通过），依据查询用 kb/evaluate.run（knowledge/eval/samples.yaml）。
+三个指标：Agent 多数判定通过率、红线未通过题数、依据查询准确率。任一项比上一基线差即“退化”。
+
+- 触发一：页面改运行层（runtime_config）的模型、模型目录、检索参数（GATED_KEYS）。开了 REGRESSION_GATE 时这类改动先进
+  pending 并排评测任务，worker 把候选配置临时套在本进程上跑完再恢复；通过后不须二次确认的直接生效，须二次确认的才允许确认
+  （runtime_config.decide 查 passed_for）；退化即驳回该改动（不生效）。回滚版本不过门（回退是补救手段）。
+- 触发二：Agent md、产品 / 模块 / 行业配置、模型目录文件随部署变更。worker 每日扫描（启动时先扫一次）发现评测指纹
+  （fingerprint：方法层 + GATED_KEYS 当前值 + 模型目录文件哈希）与上次判定不同，就排评测任务；退化时把与基线版本不同的
+  Agent 切回基线版本（agent_md.pin，同 F3 回滚），产品配置无法自动切回，只在台账里提示回退。
+- 结论只写审计（ACTION，不建表，同 F5 做法）：指纹、三个指标、未通过题号，不含答案原文；通过的那条就是新基线。
+  退化另记 F3 质量事件台账（eval_regression，挂“配置变更”），由处置人按八步跟进。
+- 没接模型（演示模式）时不判退化，记“跳过”并放行（开发、CI）；评测账号没配或停用记“出错”，改动留在 pending。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from dataclasses import asdict, dataclass, field
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..core import audit
+from ..core.config import get_settings
+from ..core.db import SessionLocal, utcnow
+from ..models import AuditLog, Job, User
+from . import config_registry, jobs
+
+log = logging.getLogger(__name__)
+
+ACTION = "eval_gate.verdict"
+JOB = "eval_gate.run"
+ACTOR = "system:eval_gate"
+PASSED, REGRESSED, SKIPPED, ERROR = "passed", "regressed", "skipped", "error"
+RESULTS = {PASSED: "allowed", REGRESSED: "blocked", SKIPPED: "allowed", ERROR: "error"}
+LEASE_SECONDS = 900
+GATED_KEYS = ("llm_model_reasoning", "llm_model_standard", "llm_model_light", "llm_model_tools", "embed_model",
+              "rerank_model", "llm_model_catalog", "kb_vector_min_similarity", "kb_basis_min_similarity",
+              "kb_basis_min_rerank", "kb_search_min_rerank", "kb_rerank_candidates")
+_REPO = Path(__file__).resolve().parents[3]
+
+
+@dataclass
+class Metrics:
+    cases: int = 0
+    agent_pass_rate: float | None = None
+    redline_failed: int = 0
+    kb_accuracy: float | None = None
+    demo: bool = False
+    failed: list[str] = field(default_factory=list)      # 多数判定未通过的题号（虚拟题目编号）
+
+
+def enabled() -> bool:
+    return get_settings().regression_gate
+
+
+def gated(keys: set[str] | list[str], rollback_to: int | None = None) -> bool:
+    """这次运行层改动要不要先过回归评测门。"""
+    return enabled() and rollback_to is None and any(k in GATED_KEYS for k in keys)
+
+
+def _catalog_sha() -> str:
+    raw = (get_settings().llm_model_catalog or "").strip()
+    if not raw or raw.startswith("{"):
+        return ""
+    try:
+        return hashlib.sha256(Path(raw).read_bytes()).hexdigest()[:12]
+    except OSError:
+        return "missing"
+
+
+def fingerprint(db: Session) -> tuple[str, dict[str, str]]:
+    """评测指纹与在用的 Agent 版本 {代号: 版本}。指纹只覆盖会影响评测结果的配置。"""
+    s = get_settings()
+    method = config_registry._method(db)
+    data = {"method": method, "runtime": {k: getattr(s, k) for k in GATED_KEYS}, "catalog_file": _catalog_sha()}
+    raw = json.dumps(data, ensure_ascii=False, sort_keys=True, default=str)
+    agents = {i["key"].removeprefix("agent:"): str(i["value"]) for i in method if i["key"].startswith("agent:")}
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest(), agents
+
+
+def _path(configured: str, default: str) -> Path:
+    if configured:
+        return Path(configured)
+    rel = Path(default)
+    return rel if rel.exists() else _REPO / rel
+
+
+def _extend_lease(job_id: int | None) -> None:
+    if not job_id:
+        return
+    with SessionLocal() as s:
+        job = s.get(Job, job_id)
+        if job is not None and job.status == jobs.RUNNING:
+            job.locked_until = utcnow() + timedelta(seconds=LEASE_SECONDS)
+            s.commit()
+
+
+def measure(db: Session, user: User, job_id: int | None = None) -> Metrics:
+    """跑一轮回归评测，返回三个指标。可被测试替换。"""
+    from ..agents import evalgate, evalset
+    from ..kb import evaluate
+
+    s = get_settings()
+    src = _path(s.regression_gate_agents, "knowledge/eval/agents")
+    files = sorted(src.glob("*.yaml")) if src.is_dir() else [src]
+    cases = evalset.validate([c for f in files for c in evalset.load(f)])
+    reports = []
+    for _ in range(max(1, s.regression_gate_rounds)):
+        rep = evalset.run(db, user, cases, on_result=lambda *_a: _extend_lease(job_id))
+        if rep.demo:
+            return Metrics(cases=len(cases), demo=True)
+        reports.append(rep.to_json())
+    votes = evalgate.majority_cases(reports)
+    failed = sorted(cid for cid, (ok, _strict, _m) in votes.items() if not ok)
+    redline = sum(1 for cid, (ok, strict, _m) in votes.items() if strict and not ok)
+    questions = evaluate.load_questions(_path(s.regression_gate_kb, "knowledge/eval/samples.yaml"))
+    kb = evaluate.run(db, user, questions)
+    _extend_lease(job_id)
+    return Metrics(cases=len(votes), agent_pass_rate=round(1 - len(failed) / len(votes), 4) if votes else None,
+                   redline_failed=redline, kb_accuracy=round(kb.accuracy, 4), failed=failed)
+
+
+def _verdicts(db: Session, limit: int = 200) -> list[dict[str, Any]]:
+    rows = db.scalars(select(AuditLog).where(AuditLog.action == ACTION).order_by(AuditLog.id.desc()).limit(limit))
+    out = []
+    for r in rows:
+        try:
+            d = json.loads(r.detail or "{}")
+        except ValueError:
+            continue
+        if isinstance(d, dict):
+            d["at"] = r.at
+            out.append(d)
+    return out
+
+
+def baseline(db: Session) -> dict[str, Any] | None:
+    """上一基线：最近一次判“通过”且真跑了模型的结论。"""
+    return next((d for d in _verdicts(db) if d.get("verdict") == PASSED), None)
+
+
+def last_fingerprint(db: Session) -> str:
+    return next((str(d.get("fingerprint", "")) for d in _verdicts(db) if d.get("verdict") != ERROR), "")
+
+
+def passed_for(db: Session, version_id: int) -> str:
+    """运行层版本最近一次门结论（passed / skipped / regressed / error / 空 = 还没评）。"""
+    return next((str(d["verdict"]) for d in _verdicts(db) if d.get("version") == version_id), "")
+
+
+def regressions(cur: Metrics, base: dict[str, Any] | None) -> list[str]:
+    """与上一基线比：任一指标变差即退化。没有基线时以本次为基线。"""
+    if base is None:
+        return []
+    out = []
+    bm = base.get("metrics") or {}
+    if bm.get("agent_pass_rate") is not None and (cur.agent_pass_rate or 0) < bm["agent_pass_rate"]:
+        out.append(f"Agent 评测通过率 {cur.agent_pass_rate or 0:.1%}，基线 {bm['agent_pass_rate']:.1%}")
+    if cur.redline_failed > int(bm.get("redline_failed") or 0):
+        out.append(f"红线未通过 {cur.redline_failed} 题，基线 {int(bm.get('redline_failed') or 0)} 题")
+    if bm.get("kb_accuracy") is not None and (cur.kb_accuracy or 0) < bm["kb_accuracy"]:
+        out.append(f"依据查询准确率 {cur.kb_accuracy or 0:.1%}，基线 {bm['kb_accuracy']:.1%}")
+    newly = sorted(set(cur.failed) - set(base.get("failed") or []))
+    if out and newly:
+        out.append(f"新增未通过：{'、'.join(newly[:10])}")
+    return out
+
+
+def _record(db: Session, verdict: str, fp: str, agents: dict[str, str], m: Metrics | None, *, trigger: str,
+            version: int | None = None, reasons: list[str] | None = None, incident: int | None = None,
+            note: str = "") -> dict[str, Any]:
+    detail: dict[str, Any] = {"verdict": verdict, "fingerprint": fp, "trigger": trigger, "agents": agents,
+                              "reasons": reasons or [], "note": note}
+    if m is not None:
+        md = asdict(m)
+        detail["failed"] = md.pop("failed")
+        detail["metrics"] = md
+    if version is not None:
+        detail["version"] = version
+    if incident is not None:
+        detail["incident"] = incident
+    audit.record(db, actor=ACTOR, action=ACTION, result=RESULTS[verdict], **detail)
+    return detail
+
+
+def _incident(db: Session, ref: str, reasons: list[str]) -> int:
+    from . import quality_incidents
+
+    view = quality_incidents.register_system(db, "eval_gate", category="eval_regression", ref_kind="config",
+                                             ref_id=ref[:64], description="；".join(reasons))
+    return view.incident.id
+
+
+def _rollback_agents(db: Session, base: dict[str, Any], now: dict[str, str], incident: int) -> list[str]:
+    """把与基线版本不同的 Agent 切回基线版本（版本库里没有的跳过）。"""
+    from . import agent_md
+
+    done = []
+    for code, version in sorted((base.get("agents") or {}).items()):
+        if code in now and now[code] != version:
+            try:
+                agent_md.pin(db, ACTOR, code, version, incident)
+                db.commit()
+                done.append(f"{code} {now[code]}→{version}")
+            except agent_md.MdError:
+                db.rollback()
+    return done
+
+
+def run_gate(db: Session, *, trigger: str = "change", version_id: int | None = None,
+             job_id: int | None = None) -> dict[str, Any]:
+    """跑一次门并落结论。version_id 给出时评的是该 pending 运行层版本套上后的配置。"""
+    from ..models.runtime_config import RuntimeConfigItem, RuntimeConfigVersion
+    from . import runtime_config
+
+    s = get_settings()
+    v = db.get(RuntimeConfigVersion, version_id) if version_id else None
+    if version_id and (v is None or v.status != runtime_config.PENDING):
+        return {"verdict": "", "note": "改动已处理"}
+    user = db.scalar(select(User).where(User.username == s.regression_gate_as)) if s.regression_gate_as else None
+    if v is not None:
+        runtime_config.sync(db)
+        items = db.scalars(select(RuntimeConfigItem).where(RuntimeConfigItem.version_id == v.id))
+        state = runtime_config._overrides(db)
+        for i in items:
+            if i.value is None:
+                state.pop(i.key, None)
+            else:
+                state[i.key] = i.value
+        runtime_config._apply(state)
+    try:
+        fp, agents = fingerprint(db)
+        if user is None or not user.is_active:
+            return _record(db, ERROR, fp, agents, None, trigger=trigger, version=version_id,
+                           note="评测账号 REGRESSION_GATE_AS 未配置或已停用")
+        m = measure(db, user, job_id)
+    finally:
+        if v is not None:
+            runtime_config._apply(runtime_config._overrides(db))
+    if m.demo:
+        out = _record(db, SKIPPED, fp, agents, m, trigger=trigger, version=version_id, note="没接模型，不判退化")
+        verdict = SKIPPED
+    else:
+        base = baseline(db)
+        reasons = regressions(m, base)
+        verdict = REGRESSED if reasons else PASSED
+        incident = None
+        if reasons:
+            incident = _incident(db, f"runtime:v{version_id}" if version_id else f"fingerprint:{fp[:12]}", reasons)
+            if v is None and base is not None:
+                back = _rollback_agents(db, base, agents, incident)
+                reasons = reasons + ([f"已切回基线版本：{'；'.join(back)}"] if back else
+                                     ["Agent 版本与基线一致，请回退产品配置或模型目录"])
+        out = _record(db, verdict, fp, agents, m, trigger=trigger, version=version_id, reasons=reasons,
+                      incident=incident)
+    if v is not None:
+        db.refresh(v)
+        if v.status == runtime_config.PENDING:
+            if verdict == REGRESSED:
+                v.status, v.decided_by, v.decided_at = runtime_config.REJECTED, ACTOR, utcnow()
+                db.commit()
+            elif not v.needs_confirm:
+                v.status, v.decided_by, v.decided_at = runtime_config.APPLIED, ACTOR, utcnow()
+                db.commit()
+                runtime_config.sync(db)
+    return out
+
+
+@jobs.handler(JOB)
+def _job(payload: dict, ctx: jobs.JobContext) -> None:
+    with SessionLocal() as db:
+        run_gate(db, trigger=str(payload.get("trigger", "change")), version_id=payload.get("version"),
+                 job_id=ctx.job_id)
+
+
+def _busy(db: Session) -> bool:
+    return db.scalar(select(Job.id).where(Job.kind == JOB, Job.status.in_((jobs.QUEUED, jobs.RUNNING))).limit(1)) \
+        is not None
+
+
+def enqueue_version(db: Session, version_id: int, actor: str) -> int:
+    return jobs.enqueue(db, JOB, {"trigger": "runtime", "version": version_id}, created_by=actor, max_attempts=1)
+
+
+def scan(db: Session) -> int | None:
+    """部署带来的变更（md、产品配置、模型目录文件）：指纹与上次判定不同就排一次评测（已有没做完的不重复排）。"""
+    if not enabled() or _busy(db):
+        return None
+    fp, _ = fingerprint(db)
+    if fp == last_fingerprint(db):
+        return None
+    return jobs.enqueue(db, JOB, {"trigger": "change"}, created_by="platform", max_attempts=1)
+
+
+def status(db: Session) -> dict[str, Any]:
+    """给页面和运维：门开没开、上一基线、最近几次结论（只有指标和题号）。"""
+    base = baseline(db)
+    keep = ("verdict", "trigger", "version", "metrics", "reasons", "incident", "note", "at")
+    return {"enabled": enabled(), "baseline": {k: base.get(k) for k in keep} if base else None,
+            "recent": [{k: d.get(k) for k in keep} for d in _verdicts(db, 10)]}

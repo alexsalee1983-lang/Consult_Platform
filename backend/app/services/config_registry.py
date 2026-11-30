@@ -24,7 +24,7 @@ ENV, REPO, PAGE = ".env", "仓库", "页面"
 # 锁定层：不上页面，改动走运维变更流程
 LOCKED_FLAGS = ("app_env", "llm_external", "rerank_external", "llm_pseudonymize", "session_backend", "cookie_secure",
                 "login_max_failures", "login_lock_minutes", "password_min_length", "password_max_age_days",
-                "session_idle_minutes", "session_absolute_hours")
+                "session_idle_minutes", "session_absolute_hours", "regression_gate")
 LOCKED_SECRETS = ("llm_api_key", "embed_api_key", "rerank_api_key", "minio_secret_key", "totp_keys",
                   "bootstrap_admin_password")
 LOCKED_URLS = ("llm_base_url", "embed_base_url", "rerank_base_url")
