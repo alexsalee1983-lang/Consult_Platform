@@ -9,6 +9,8 @@
   按投料来源项目（kb_uploads.source_project）归到项目，在汇总里与主库特征合并。
 - rework 在线改稿（四期 A35②，第七节 6）：顾问手改一章后识别改动意图（rework.detect）时写一行，
   kind 为 fact / tone / wording，同一章同一次改动（前后正文摘录哈希相同）只写一次；汇总另给按月修改次数（by_month）看趋势。
+- comment 意见处理（五期 A22）：写稿页逐条处理评审意见、专家驳回、客户批注时写一行，
+  kind 为 来源_adopt / 来源_decline（review / expert / client），章节键指不出章记交付件代号。
 
 边界：
 - 不存正文和标题：只存章节键（交付件代号.章节序号）、计数、改动幅度均值和摘录哈希（audit.digest，16 位）。
@@ -28,7 +30,7 @@ from ..models import Deliverable, KbPracticeDecision, KbUpload, KbVersion, Proje
 from . import review_issues
 from .revision_mining import Change, enabled
 
-SOURCES = ("revision", "review_waiver", "practice_reject", "rework")
+SOURCES = ("revision", "review_waiver", "practice_reject", "rework", "comment")
 INTENT_KIND = {"事实": "fact", "口径": "tone", "措辞": "wording"}
 TREND_SOURCES = ("revision", "rework")
 
@@ -88,6 +90,19 @@ def record_rework(db: Session, project: Project, d: Deliverable, seq: int, inten
         return False
     db.add(RevisionFeature(project_id=project.id, deliverable_id=d.id, section_key=key, source="rework",
                            kind=INTENT_KIND[intent], count=1, change_ratio=round(ratio, 4), text_hash=h))
+    db.flush()
+    return True
+
+
+def record_comment(db: Session, project: Project, d: Deliverable, seq: int | None, source: str, decision: str,
+                   text: str) -> bool:
+    """写稿页处理一条意见（采纳 / 不采纳）写一行特征。开关关、严格档、不同意回流时不写。不提交。"""
+    if not _eligible(project):
+        return False
+    db.add(RevisionFeature(project_id=project.id, deliverable_id=d.id,
+                           section_key=f"{d.code}.{seq}" if seq is not None else d.code, source="comment",
+                           kind=f"{source}_{decision}"[:16], count=1, change_ratio=0.0,
+                           text_hash=_hash((text,), project.code)))
     db.flush()
     return True
 
