@@ -554,10 +554,12 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
     zero = sum(1 for d in searches if '"results": 0' in (d or ""))
     from ..kb import feedback as kb_feedback
     from ..kb import kbmap
+    from ..services import calibration
 
     return {
         **kbmap.overview(db, [(item, v) for item, v in rows], month_ago),
         "feedback": kb_feedback.health(db),        # 四期 A17：顾问反馈进知识健康
+        "calibration": calibration.summary(db),    # 五期 B32：专家与 Agent 一致率
         "published": len(rows),
         "by_source": by_source,
         "coverage": coverage,
