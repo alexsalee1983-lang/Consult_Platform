@@ -7,7 +7,7 @@ import {
   BlockedNotice, Chip, DEID_CATEGORIES, EMPTY_META, fmtDate, fmtSize, MetaForm, UPLOAD_STATUS, useKbMeta,
 } from "../components/kb.jsx";
 
-const ACCEPT = ".docx,.pdf,.md,.markdown,.txt";
+const ACCEPT = ".docx,.pdf,.xlsx,.pptx,.json,.md,.markdown,.html,.htm,.txt";
 const BUSY = new Set(["received", "parsed"]);   // 后台还在处理，定时刷新
 
 function Uploader({ onDone }) {
@@ -47,7 +47,7 @@ function Uploader({ onDone }) {
         onDrop={(e) => { e.preventDefault(); upload(e.dataTransfer.files?.[0]); }}>
         <input ref={input} type="file" accept={ACCEPT} disabled={busy} onChange={(e) => upload(e.target.files?.[0])} />
         <span style={{ fontWeight: 700 }}>{busy ? "正在上传和检查……" : "拖入文件，或点击选择"}</span>
-        <span className="sub">Word（.docx）、文字版 PDF、Markdown、纯文本，单个 20MB 以内。扫描件请提供文字版。</span>
+        <span className="sub">Word（.docx）、文字版 PDF、Excel（.xlsx）、PowerPoint（.pptx）、OSCAL 控制框架（.json）、Markdown、网页、纯文本，单个 20MB 以内。扫描件请提供文字版，带宏的 Office 文件不收。</span>
       </label>
       <div className="sub">上传时先做机密级检查，命中的文件不保存。通过后自动解析、去标识，再由知识管理员确认。</div>
       {error?.blocked && <BlockedNotice detail={error.blocked} />}

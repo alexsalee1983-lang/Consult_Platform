@@ -400,8 +400,8 @@ export const api = {
     request(`${dpath(code, dcode)}/outline`, { method: "PUT", body: JSON.stringify({ titles }) }),
   section: (code, dcode, seq, version) =>
     request(`${dpath(code, dcode)}/sections/${seq}${version ? `?version=${version}` : ""}`),
-  putSection: (code, dcode, seq, body, note, base_version) =>
-    request(`${dpath(code, dcode)}/sections/${seq}`, { method: "PUT", body: JSON.stringify({ body, note, base_version }) }),
+  putSection: (code, dcode, seq, body, note, base_version, assist_inserted = []) =>
+    request(`${dpath(code, dcode)}/sections/${seq}`, { method: "PUT", body: JSON.stringify({ body, note, base_version, assist_inserted }) }),
   sectionDiff: (code, dcode, seq, a, b) => request(`${dpath(code, dcode)}/sections/${seq}/diff?a=${a}&b=${b}`),
   reviews: (code, dcode) => request(`${dpath(code, dcode)}/reviews`),
   review: (code, dcode, id) => request(`${dpath(code, dcode)}/reviews/${id}`),
@@ -463,6 +463,9 @@ export const api = {
     fd.append("decisions", JSON.stringify(decisions));
     return request(`${dpath(code, dcode)}/component-return`, { method: "POST", body: fd });
   },
+  comments: (code, dcode) => request(`${dpath(code, dcode)}/comments`),   // 五期 A22 评审意见挂原文
+  disposeComment: (code, dcode, key, decision, reason) =>
+    request(`${dpath(code, dcode)}/comments/${encodeURIComponent(key)}`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
   kbSuggest: (code, dcode, seq, q) =>
     request(`${dpath(code, dcode)}/sections/${seq}/kb-suggest${q ? `?q=${encodeURIComponent(q)}` : ""}`),
   cardEvidence: (code) => request(`/api/projects/${encodeURIComponent(code)}/confirmations/evidence`),
