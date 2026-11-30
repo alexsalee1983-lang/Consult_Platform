@@ -371,3 +371,34 @@ def test_section_back_matter_not_merged_into_last_clause():
     by = {e.content.title.removeprefix("Demo Guide SP 800-DEMO "): e for e in entries}
     assert "Demo Reference One" in by["References"].content.body
     assert "virtual term" in by["Appendix A Glossary"].content.body
+
+
+LICENSED = """文件名,名称,发布机关,文号/标准号,发布日期,施行日期,现行状态,原网址,获取方式,版权授权
+std.txt,示范安全技术 基本要求,示范标委,GB/T 99999-2029,2029-05-10,2029-12-01,现行,https://example.gov.cn/2,已下载,示范授权合同 2026-001
+nolic.txt,示范安全技术 测评要求,示范标委,GB/T 99998-2029,2029-05-10,2029-12-01,现行,https://example.gov.cn/3,已下载,
+sec.txt,示范安全技术 实施指南,示范标委,GB/T 99997-2029,2029-05-10,2029-12-01,现行,https://example.gov.cn/4,已下载,
+"""
+
+
+def test_licensed_standard_full_text():
+    """B44：清单填了版权授权的标准不填切分方式也收正文，来源说明写授权依据。"""
+    docs, skipped = sources.read_manifest(LICENSED.encode())
+    std = docs[0]
+    assert (std.file, std.mode, std.license) == ("std.txt", "section", "示范授权合同 2026-001")
+    assert docs[1].mode == "catalog" and docs[1].license == ""
+    entries, rejected, note = sources.split_doc(std, STANDARD.encode())
+    assert not rejected and not note
+    body = {e.title.split()[-2]: e.content.body for e in entries}
+    assert "身份标识具有唯一性" in body["8.1.4.1"] and sources.CATALOG_NOTE not in body["8.1.4.1"]
+    assert sources.LICENSED_NOTE in body["8.1.4.1"]
+    assert all("示范授权合同 2026-001" in e.content.source_detail and "授权" in e.content.source_detail for e in entries)
+    assert sources.verify(std, STANDARD.encode(), entries, rejected) == ["sha256", "timely"]   # 示范清单未写哈希、施行日期在后
+
+
+def test_unlicensed_standard_cannot_take_full_text():
+    """B44：没填版权授权的标准即使把切分方式写成 section 也不收正文，整份跳过并说明。"""
+    m = LICENSED.replace("版权授权", "版权授权,切分方式").replace("2026-001", "2026-001,") \
+        .replace("已下载,\nsec", "已下载,,\nsec").replace("4,已下载,", "4,已下载,,section")
+    docs, skipped = sources.read_manifest(m.encode())
+    assert [d.file for d in docs] == ["std.txt", "nolic.txt"]
+    assert len(skipped) == 1 and "sec.txt" in skipped[0] and "版权授权" in skipped[0]
