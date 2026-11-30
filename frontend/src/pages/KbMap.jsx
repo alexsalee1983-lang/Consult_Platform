@@ -126,6 +126,7 @@ export default function KbMap() {
             </ul>
           </section>
           <FeedbackHealth f={s.feedback} />
+          <CalibrationHealth c={s.calibration} />
           <section className="pnl pad" aria-label="本月知识运营">
             <h2 className="h2">本月知识运营</h2>
             <div className="sb"><span className="sub">新发布</span><span className="mono">{s.published_30d}</span></div>
@@ -138,6 +139,35 @@ export default function KbMap() {
         </div>
       </div>
     </>
+  );
+}
+
+// 五期 B32：专家校准——按判断类别看专家与 Agent 的一致率和 kappa，达标放宽抽检、不达标收紧（只有计数）
+const CAL_VERDICT = { relax: ["达标，抽检放宽", "var(--ok)"], tighten: ["不达标，抽检收紧", "var(--crim)"],
+  normal: ["一般，抽检照旧", "var(--amber)"], na: ["样本不足", "var(--tx3)"] };
+const pct = (x) => (x == null ? "—" : `${Math.round(100 * x)}%`);
+const num = (x) => (x == null ? "—" : x.toFixed(2));
+
+function CalibrationHealth({ c }) {
+  if (!c) return null;
+  const t = c.thresholds || {};
+  return (
+    <section className="pnl pad" aria-label="专家校准">
+      <div className="sb"><h2 className="h2">专家校准</h2>
+        <span className="sub">kappa 达标线 <span className="mono">{t.kappa_ok}</span> · 至少 <span className="mono">{t.min_pairs}</span> 对</span></div>
+      <ul className="lst">
+        {(c.categories || []).map((k) => {
+          const [text, color] = CAL_VERDICT[k.verdict] || CAL_VERDICT.na;
+          return (
+            <li key={k.category} className="sb">
+              <span>{k.label} <span className="mono sub">基线 {k.baseline.n} 对 · 试用 {k.live.n} 对</span></span>
+              <span className="mono sub">一致率 {pct(k.agreement)} · kappa {num(k.kappa)} · <span style={{ color }}>{text}</span></span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="sub">基线来自黄金样例，试用期间的专家判断持续累计。只统计判断是否一致，不显示条目和项目。</div>
+    </section>
   );
 }
 
