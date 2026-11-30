@@ -12,8 +12,12 @@
   - article 外文按条：境外法律（英、法、葡、阿拉伯、印尼、越南、泰文）按“Article 3”“Article (3):”“Artigo 3.º”
     “Art. 3”“Section 3”“Pasal 3”“Điều 3.”“มาตรา ๓”“المادة (3)”或行首“3.”“3.—(1)”切，条号必须从 1 起逐条递增；从每个“第 1 条”起各切一遍，取正文最多的
     一遍（跳过目录、颁布条款），SCHEDULE / ANNEX / ANEXO 起为附件、不并进最后一条；
-  - catalog 条款目录：国家标准、行业标准（GB / GB/T / GB/Z / JR/T / GM/T / DL/T / YD/T 开头的不填也按目录）
+  - catalog 条款目录：国家标准、行业标准、国际标准（GB / GB/T / GB/Z / JR/T / GM/T / DL/T / YD/T、ISO / IEC / ISO/IEC /
+    IEEE / ETSI / EN / BS / ANSI / ITU-T 开头的不填也按目录）
     只收条款号和条款标题，**不收正文**（二期开发计划第六节：标准原文版权），原件只留在下载目录供审改对照。
+  - 公司已获授权的标准（五期 B44，决策记录 2026-11-30）：清单“版权授权”列写授权依据（合同号或授权文号），
+    不填切分方式时按 section 收正文，来源说明写授权依据、正文末注明仅限内部使用；没写授权依据的标准
+    切分方式写成 catalog 以外的一律整份跳过并说明，正文不会因清单误填入库。
 - 每条一个条目文件（app/kb/files.py 格式）：L4、doc_type SRC（依据原文）、产品 GEN、阶段 通用、来源 public，
   带文件名、版本、现行状态、文号或标准号、施行日期、替代文件。key = src-<文件名哈希>-<条款号>，
   同一文件重新下载新版后再切，key 不变，kb-import 建新版本、历史版本保留。
@@ -36,7 +40,7 @@ from datetime import date
 from pathlib import Path
 
 from ..services import guard
-from . import labels, parse
+from . import labels, ocr, parse
 from .meta import MetaError
 from .files import Entry, EntryError, format_entry, parse_entry
 from .items import ItemMeta, VersionContent
@@ -57,6 +61,7 @@ COLUMNS = {
     "industries": ("适用行业", "industries"),
     "replaced_by": ("替代文件", "替代关系", "replaced_by"),
     "obtained": ("获取方式", "obtained"),
+    "license": ("版权授权", "授权依据", "license"),
     "sha256": ("sha256", "SHA256", "原件sha256", "原件 sha256", "原件哈希", "网页原件sha256"),
 }
 STATUS = {"现行": "current", "现行有效": "current", "有效": "current", "即将实施": "upcoming", "尚未施行": "upcoming",
@@ -67,8 +72,13 @@ MODES = {"law": "law", "按条": "law", "条": "law", "item": "item", "按项": 
          "section": "section", "按章节": "section", "章节": "section",
          "catalog": "catalog", "条款目录": "catalog", "目录": "catalog",
          "article": "article", "外文按条": "article"}
-STANDARD_CODE = re.compile(r"^\s*(GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d", re.I)
+# 国内标准与国际标准（B44：ISO、IEC、ISO/IEC、IEEE、ETSI、EN、BS、ANSI，可带 TS / TR / PAS 等；ITU-T X.509 这类）；
+# NIST 等美国政府出版物不在此列（可收原文，按 section）
+STANDARD_CODE = re.compile(r"^\s*(?:(?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d"
+                           r"|(?:ISO/IEC|ISO|IEC|IEEE|ETSI|EN|BS|ANSI)(?:\s*(?:TS|TR|PAS|EN|ES|Guide|Std))?\s*\d"
+                           r"|ITU-T\s*[A-Z]\.?\s*\d)", re.I)
 CATALOG_NOTE = "（条款目录：标准原文受版权保护，知识库不收全文，请查阅原件。）"
+LICENSED_NOTE = "（标准原文按公司授权收录，仅限平台内部使用。）"
 MAX_CLAUSE_CHARS = 6000
 
 _CN = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
@@ -126,6 +136,7 @@ class Doc:
     industries: list[str] = field(default_factory=lambda: ["通用"])
     replaced_by: str = ""
     sha256: str = ""
+    license: str = ""      # 版权授权依据（B44）：标准有它才收正文
 
 
 @dataclass
@@ -185,11 +196,16 @@ def read_manifest(data: bytes) -> tuple[list[Doc], list[str]]:
         if status is None:
             skipped.append(f"{where}：现行状态“{row['status']}”认不出，跳过")
             continue
-        mode = MODES.get(row["mode"]) if row["mode"] else ("catalog" if STANDARD_CODE.match(row["code"]) else
+        std = bool(STANDARD_CODE.match(row["code"]))
+        mode = MODES.get(row["mode"]) if row["mode"] else ("section" if std and row["license"] else
+                                                          "catalog" if std else
                                                           "section" if re.match(r"^\s*NIST|^\s*SP\s*800", row["code"] or row["title"], re.I)
                                                           else "law")
         if mode is None:
             skipped.append(f"{where}：切分方式“{row['mode']}”认不出，跳过")
+            continue
+        if std and mode != "catalog" and not row["license"]:
+            skipped.append(f"{where}：标准正文受版权保护，没填版权授权只能按条款目录（catalog）切，跳过")
             continue
         try:   # #498：行业取值不对时整份跳过说明，免得每条都被退回、核验只报 complete
             industries = labels.check_industries(
@@ -202,7 +218,8 @@ def read_manifest(data: bytes) -> tuple[list[Doc], list[str]]:
         docs.append(Doc(file=row["file"], title=row["title"], code=row["code"], publisher=row["publisher"],
                         published=row["published"], effective=_parse_date(row["effective"]), status=status,
                         version=version, url=row["url"], mode=mode, domain=row["domain"] or "CMP",
-                        industries=industries, replaced_by=row["replaced_by"], sha256=row["sha256"].lower()))
+                        industries=industries, replaced_by=row["replaced_by"], sha256=row["sha256"].lower(),
+                        license=row["license"] if std else ""))
     return docs, skipped
 
 
@@ -489,12 +506,16 @@ def _key(d: Doc, part: str) -> str:
     return src_key(d.title, part)
 
 
-def to_entry(d: Doc, p: Piece) -> Entry:
+def to_entry(d: Doc, p: Piece, ocr: bool = False) -> Entry:
+    """ocr：原件来自文字识别（A50），来源说明标“文字识别”。"""
     head = f"{p.clause} {p.heading}".strip()
     # 标准条款号前带标准号：条款号 8.1.4.1 形似 IP，机密级检测据“GB/T ××× 8.1.4.1”认作条款号
     shown = f"{d.code} {head}" if d.mode not in ("law", "item", "article") and d.code else head
-    body = f"## {shown}\n\n{CATALOG_NOTE if d.mode == 'catalog' else p.text[:MAX_CLAUSE_CHARS]}"
-    detail = " ".join(x for x in ("公开资料：", d.publisher, d.code, d.url) if x).replace("： ", "：")
+    text = CATALOG_NOTE if d.mode == "catalog" else p.text[:MAX_CLAUSE_CHARS]
+    body = f"## {shown}\n\n{text}" + (f"\n\n{LICENSED_NOTE}" if d.license and d.mode != "catalog" else "")
+    label = "公司授权标准" if d.license else "公开资料"
+    detail = " ".join(x for x in (f"{label}（文字识别）：" if ocr else f"{label}：", d.publisher, d.code,
+                                  f"授权 {d.license}" if d.license else "", d.url) if x).replace("： ", "：")
     summary = " ".join(x for x in (d.title, d.code, p.context, head) if x)
     e = Entry(key=_key(d, p.key_part),
               meta=ItemMeta(layer="L4", domain=d.domain, product="GEN", doc_type="SRC", stage="通用",
@@ -527,6 +548,7 @@ def _split_piece(p: Piece) -> list[Piece]:
 def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], str]:
     """返回 (条目, [(key, 退回原因)], 说明)。"""
     lines = _lines(parse.parse(d.file, data))
+    is_ocr = parse.ocr_confidence(data) is not None
     if d.mode == "law":
         pieces = split_law(_body(lines))
     elif d.mode == "item":
@@ -542,7 +564,7 @@ def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], 
         if d.mode != "catalog" and not p.text:
             continue
         try:
-            e = to_entry(d, p)
+            e = to_entry(d, p, ocr=is_ocr)
         except EntryError as ex:
             rejected.append((_key(d, p.key_part), str(ex)))
             continue
@@ -567,6 +589,7 @@ VERIFY_RULES = {
     "complete": "切出了条款（机密级检测退回的条款不入库，单列）",
     "continuous": "法规条号从第一条起连续、附件项号从一起连续，没有漏切",
     "timely": "现行有效：已施行（施行日期不晚于今天）且没有废止、被替代（三期 B20；不满足的转人工确认）",
+    "ocr_confidence": "不是文字识别件，或文字识别平均置信度不低于 KB_OCR_MIN_CONFIDENCE（四期 A50；低的转人工核对）",
 }
 # 境外（决策记录 2026-11-16）：南非、尼日利亚、马来西亚政府域名，塞内加尔 vie-publique.sn；
 # 原法规库拒绝脚本下载的替代来源：新加坡公报和监管机构、印尼部委法规库、越南法规库和政府公报、
@@ -612,6 +635,9 @@ def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, 
         failed.append("complete")
     if d.status != "current" or (d.effective is not None and d.effective > date.today()):
         failed.append("timely")
+    conf = parse.ocr_confidence(data)
+    if conf is not None and conf < ocr.min_confidence():
+        failed.append("ocr_confidence")
     if d.mode == "law":
         got = {e.key for e in entries} | {k for k, _ in rejected}      # 退回的条款也算切出来了
         for ln in _body(_lines(parse.parse(d.file, data))):

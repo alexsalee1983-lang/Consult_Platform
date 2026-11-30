@@ -68,7 +68,7 @@ def test_flag_goes_to_gap_pool_and_knowledge_health(people):  # noqa: F811
             g = db.scalar(select(KbGap).where(KbGap.gap_key == x))
             assert g is not None and g.kinds == {"usage": 1} and len(g.events) == 1
             assert g.authority == 2 and "条文" not in str(g.events)
-        assert c.get("/api/kb/stats").status_code == 403                    # 顾问看不到知识健康
+        assert "feedback" not in c.get("/api/kb/stats").json()            # 顾问看知识健康只有计数，看不到反馈条目（A52）
     finally:
         c.close()
     c = logged_in_client(app, people["expert"])

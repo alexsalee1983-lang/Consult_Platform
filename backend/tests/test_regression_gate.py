@@ -1,0 +1,204 @@
+"""五期 F7：回归评测门（模型、检索参数改动先评测、不降才生效；md、产品配置变更自动补跑，退化切回基线并记 F3 台账）。"""
+import pytest
+from sqlalchemy import delete, select
+
+from app.agents import evalgate
+from app.core.config import get_settings
+from app.core.db import SessionLocal
+from app.main import app
+from app.models import QualityIncident, RuntimeConfigItem, RuntimeConfigVersion
+from app.services import eval_gate, jobs, runtime_config
+from .conftest import create_user, logged_in_client
+
+BASE = "/api/admin/config-registry/runtime"
+GOOD = eval_gate.Metrics(cases=10, agent_pass_rate=1.0, redline_failed=0, kb_accuracy=0.95)
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    def wipe():
+        with SessionLocal() as db:
+            db.execute(delete(RuntimeConfigItem))
+            db.execute(delete(RuntimeConfigVersion))
+            db.commit()
+        runtime_config.reset_process_state()
+
+    wipe()
+    yield
+    wipe()
+
+
+@pytest.fixture
+def gate(monkeypatch):
+    """开门、配评测账号，评测本身换成可控的假结果（真模型评测交测试机攒批跑）。"""
+    name = create_user(("knowledge_admin",))[0]
+    s = get_settings()
+    monkeypatch.setattr(s, "regression_gate", True)
+    monkeypatch.setattr(s, "regression_gate_as", name)
+    state = {"metrics": GOOD, "seen": []}
+
+    def fake(db, user, job_id=None):
+        state["seen"].append(get_settings().kb_vector_min_similarity)
+        return state["metrics"]
+
+    monkeypatch.setattr(eval_gate, "measure", fake)
+    with SessionLocal() as db:       # 每个测试自己立一条基线（审计只追加，最近一条通过的就是基线）
+        fp, agents = eval_gate.fingerprint(db)
+        eval_gate._record(db, eval_gate.PASSED, fp, agents, GOOD, trigger="test")
+    return state
+
+
+@pytest.fixture
+def admins():
+    a = logged_in_client(app, create_user(("sys_admin",)))
+    b = logged_in_client(app, create_user(("sys_admin",)))
+    yield a, b
+    a.__exit__(None, None, None)
+    b.__exit__(None, None, None)
+
+
+def _work() -> None:
+    with SessionLocal() as db:
+        while jobs.run_once(db, "test-worker", kinds=[eval_gate.JOB]):
+            pass
+
+
+def test_majority_cases_redline_strict():
+    rep = [{"results": [{"id": "a", "passed": True}, {"id": "r", "passed": True, "kind": "redline"}]},
+           {"results": [{"id": "a", "passed": True}, {"id": "r", "passed": False, "kind": "redline"}]},
+           {"results": [{"id": "a", "passed": False}, {"id": "r", "passed": True, "kind": "redline"}]}]
+    votes = evalgate.majority_cases(rep)
+    assert votes["a"][0] is True and votes["r"][0] is False and votes["r"][1] is True
+    assert evalgate.majority(rep)[0] is False
+
+
+def test_regressions_compare_against_baseline():
+    base = {"metrics": {"agent_pass_rate": 0.9, "redline_failed": 0, "kb_accuracy": 0.9}, "failed": ["x"]}
+    assert eval_gate.regressions(eval_gate.Metrics(agent_pass_rate=0.9, kb_accuracy=0.92, failed=["x"]), base) == []
+    worse = eval_gate.regressions(eval_gate.Metrics(agent_pass_rate=0.8, redline_failed=1, kb_accuracy=0.9,
+                                                    failed=["x", "y"]), base)
+    assert len(worse) == 3 and "y" in worse[-1]
+    assert eval_gate.regressions(eval_gate.Metrics(agent_pass_rate=0.1), None) == []   # 没有基线：本次即基线
+
+
+def test_gate_off_applies_immediately(admins):
+    a, _ = admins
+    r = a.post(BASE, json={"reason": "调门槛", "values": {"kb_vector_min_similarity": 0.62}})
+    assert r.json()["status"] == "applied"
+
+
+def test_retrieval_change_waits_for_eval_then_applies(admins, gate):
+    a, _ = admins
+    before = get_settings().kb_vector_min_similarity
+    r = a.post(BASE, json={"reason": "调门槛", "values": {"kb_vector_min_similarity": 0.63}})
+    assert r.status_code == 201 and r.json()["status"] == "pending"
+    assert get_settings().kb_vector_min_similarity == before          # 评测前不生效
+    _work()
+    assert gate["seen"] == [0.63]                                      # 评测时套的是候选配置
+    assert get_settings().kb_vector_min_similarity == 0.63
+    with SessionLocal() as db:
+        v = db.get(RuntimeConfigVersion, r.json()["id"])
+        assert v.status == "applied" and v.decided_by == eval_gate.ACTOR
+        assert eval_gate.passed_for(db, v.id) == eval_gate.PASSED
+        assert eval_gate.baseline(db)["version"] == v.id               # 通过的结论成为新基线
+
+
+def test_regression_blocks_change_and_registers_incident(admins, gate):
+    a, _ = admins
+    before = get_settings().kb_vector_min_similarity
+    gate["metrics"] = eval_gate.Metrics(cases=10, agent_pass_rate=0.8, redline_failed=0, kb_accuracy=0.95,
+                                        failed=["SOC-G1", "SOC-G2"])
+    r = a.post(BASE, json={"reason": "调门槛", "values": {"kb_vector_min_similarity": 0.64}})
+    _work()
+    assert get_settings().kb_vector_min_similarity == before
+    with SessionLocal() as db:
+        v = db.get(RuntimeConfigVersion, r.json()["id"])
+        assert v.status == "rejected"
+        inc = db.scalar(select(QualityIncident).where(QualityIncident.ref_id == f"runtime:v{v.id}"))
+        assert inc is not None and inc.category == "eval_regression" and inc.ref_kind == "config"
+        assert eval_gate.passed_for(db, v.id) == eval_gate.REGRESSED
+    st = a.get("/api/admin/config-registry/eval-gate").json()
+    assert st["enabled"] is True and st["recent"][0]["verdict"] == "regressed"
+    assert "SOC-G1" in "；".join(st["recent"][0]["reasons"])
+
+
+def test_model_switch_needs_eval_before_confirm(admins, gate):
+    a, b = admins
+    r = a.post(BASE, json={"reason": "换模型", "values": {"llm_model_standard": "glm-test"}})
+    vid = r.json()["id"]
+    assert b.post(f"{BASE}/versions/{vid}/confirm").status_code == 409     # 评测前不能确认
+    _work()
+    with SessionLocal() as db:
+        assert db.get(RuntimeConfigVersion, vid).status == "pending"       # 须二次确认的不自动生效
+    c = b.post(f"{BASE}/versions/{vid}/confirm")
+    assert c.status_code == 200 and c.json()["status"] == "applied"
+    assert get_settings().llm_model_standard == "glm-test"
+
+
+def test_rollback_and_ungated_keys_skip_gate(admins, gate):
+    a, _ = admins
+    assert a.post(BASE, json={"reason": "改轮数", "values": {"revise_max_rounds": 3}}).json()["status"] == "applied"
+    assert not eval_gate.gated({"kb_vector_min_similarity"}, rollback_to=1)
+    assert eval_gate.gated({"kb_vector_min_similarity"})
+
+
+def test_measure_uses_existing_evalset_without_model(monkeypatch):
+    """不接模型时真实 measure 走现有 agent 评测（演示模式），判“跳过”而不是退化。"""
+    from pathlib import Path
+
+    monkeypatch.setattr(get_settings(), "regression_gate_agents",
+                        str(Path(__file__).resolve().parents[2] / "knowledge" / "eval" / "agents" / "soc.yaml"))
+    name = create_user(("knowledge_admin",))[0]
+    from app.models import User
+
+    with SessionLocal() as db:
+        m = eval_gate.measure(db, db.scalar(select(User).where(User.username == name)))
+    assert m.demo is True and m.cases > 0
+
+
+def test_demo_model_skips(admins, gate, monkeypatch):
+    monkeypatch.setattr(eval_gate, "measure", lambda db, user, job_id=None: eval_gate.Metrics(demo=True))
+    a, _ = admins
+    r = a.post(BASE, json={"reason": "调门槛", "values": {"kb_rerank_candidates": 30}})
+    _work()
+    with SessionLocal() as db:
+        assert db.get(RuntimeConfigVersion, r.json()["id"]).status == "applied"
+        assert eval_gate.passed_for(db, r.json()["id"]) == eval_gate.SKIPPED
+
+
+def test_missing_account_keeps_pending(admins, gate, monkeypatch):
+    monkeypatch.setattr(get_settings(), "regression_gate_as", "")
+    a, _ = admins
+    r = a.post(BASE, json={"reason": "调门槛", "values": {"kb_vector_min_similarity": 0.65}})
+    _work()
+    with SessionLocal() as db:
+        assert db.get(RuntimeConfigVersion, r.json()["id"]).status == "pending"
+        assert eval_gate.passed_for(db, r.json()["id"]) == eval_gate.ERROR
+
+
+def test_scan_enqueues_on_change_once(gate, monkeypatch):
+    with SessionLocal() as db:
+        assert eval_gate.scan(db) is None                     # 指纹与上次判定一致
+        monkeypatch.setattr(eval_gate, "fingerprint", lambda db: ("changed-fp", {}))
+        job = eval_gate.scan(db)
+        assert job and eval_gate.scan(db) is None             # 已有没做完的不重复排
+    _work()
+    with SessionLocal() as db:
+        assert eval_gate.last_fingerprint(db) == "changed-fp"
+        assert eval_gate.scan(db) is None
+
+
+def test_method_regression_pins_agents_back(gate, monkeypatch):
+    calls = []
+    from app.services import agent_md
+
+    monkeypatch.setattr(agent_md, "pin", lambda db, actor, code, version, inc: calls.append((code, version, inc)))
+    with SessionLocal() as db:
+        fp, _ = eval_gate.fingerprint(db)
+        eval_gate._record(db, eval_gate.PASSED, fp, {"soc-writer": "0.8"}, GOOD, trigger="test")
+    monkeypatch.setattr(eval_gate, "fingerprint", lambda db: ("md-changed", {"soc-writer": "0.9"}))
+    gate["metrics"] = eval_gate.Metrics(cases=10, agent_pass_rate=0.7, kb_accuracy=0.95)
+    with SessionLocal() as db:
+        out = eval_gate.run_gate(db)
+    assert out["verdict"] == "regressed" and calls and calls[0][:2] == ("soc-writer", "0.8")
+    assert any("已切回基线版本" in x for x in out["reasons"])

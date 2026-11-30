@@ -16,6 +16,10 @@ POST /api/projects/{code}/deliverables/{dcode}/client-feedback    录入客户�
 POST /api/projects/{code}/deliverables/{dcode}/signoff/merged     核对与签署合并（D3 门禁 0 问题，项目经理）
 GET  /api/deliverables/batch-sign                                本人任经理的项目里待签的 D3 及能否签
 POST /api/deliverables/batch-sign                                批量签（逐份判、逐份审计）
+五期 A21：
+GET  /api/projects/{code}/deliverables/{dcode}/basis              签署锁定的依据清单、依据变化、进行中的更正版 / 增量版及增量段落
+POST /api/projects/{code}/deliverables/{dcode}/correction         项目经理一键生成更正版 / 增量版草稿（只改受影响段落）
+GET  /api/projects/{code}/baseline                                基线交付包：包版本、合并依据清单、各交付件状态
 签署接口另按写签分离阻断（对客户交付件，起草人、最后修改人不能签，403）。
 严格档 422。规则见 app/project/quality.py、app/project/revise.py。
 """
@@ -29,6 +33,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import QualityReview, ReviewWaiver, SignOff, User
+from ..project import basis_lock
 from ..project import confirmations as conf_svc
 from ..project import deliverables as dsvc
 from ..project import quality as svc
@@ -245,6 +250,32 @@ def signoff_merged(code: str, dcode: str, db: Session = Depends(get_db), user: U
         _raise(e)
     db.refresh(d)
     return _state(db, d, user)
+
+
+# ---- 签署锁定依据、更正版 / 增量版、基线交付包（五期 A21）----
+
+@router.get("/{code}/deliverables/{dcode}/basis")
+def basis_state(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p, d = _load(db, code, dcode, user)
+    return {**basis_lock.state(db, p, d), "is_manager": svc._is_manager(db, p, user)}
+
+
+@router.post("/{code}/deliverables/{dcode}/correction", status_code=201)
+def correction_start(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p, d = _load(db, code, dcode, user)
+    if not svc._is_manager(db, p, user):
+        raise HTTPException(403, "只有项目经理能生成更正版 / 增量版")
+    try:
+        out = basis_lock.start(db, user, p, d)
+    except (basis_lock.CorrectionError, dsvc.DeliverableError) as e:
+        _raise(e)
+    db.refresh(d)
+    return {**out, "state": basis_lock.state(db, p, d)}
+
+
+@router.get("/{code}/baseline")
+def baseline_package(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return basis_lock.package(db, project_for_member(db, code, user))
 
 
 # ---- 一键修订、客户意见（四期 A26）----

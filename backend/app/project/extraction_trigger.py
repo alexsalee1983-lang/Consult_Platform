@@ -1,4 +1,4 @@
-"""四期 F4③：经验萃取触发引擎，先开 3 类信号（总体规划第 113、310 行；三期开发计划第 44 行）。
+"""四期 F4③：经验萃取触发引擎，四期开前 3 类信号，五期 C18 补齐其余 5 类（总体规划第三节 7、第八节）。
 
 流程：信号 → 先查后问三道过滤 → 打分 → 每人每周 ≤ WEEKLY_CAP 题 → 超时与跳过收尾。只由事件触发，不按日历出题。
 
@@ -7,6 +7,15 @@
 - revision_cluster 改稿聚类：F4② 特征表 revision_features 的改稿特征（source=revision），按章节键聚合，
   计数按“删除 + 改写”算（专家改掉 Agent 写的），涉及项目数 ≥ MIN_PROJECTS 才成簇。
 - review_waiver 评审驳回：特征表里项目经理驳回评审阻断问题的特征（source=review_waiver），按章节键聚合。
+五期 C18 其余五类（同样按主题跨项目聚合，沿用三道过滤、打分、派题和跳过率）：
+- quality_incident 质量事件：F3 台账 quality_incidents 按类别聚合（只计属于范围内项目的事件）。
+- feedback_wrong 经验被标不对：顾问标“过时 / 不对”（A17 knowledge_feedback）的公司做法、黄金样例条目，主题 = 知识编号；
+  公开知识的同类反馈已进缺口池（A17），这里不重复出题。
+- practice_reject 候选被驳回：B17 确认队列驳回（kb_practice_decisions）按槽位聚合，涉及候选条目数 ≥ MIN_PROJECTS 才成簇；
+  这一类在知识区，不涉项目，“项目数”一栏记条目数。
+- card_override 确认卡不按推荐：静默记录（judgment_events，kind=card，选了但没按推荐）按卡片类别聚合，≥ MIN_PROJECTS 成簇；
+  依赖 JUDGMENT_CAPTURE，开关关时自然无信号。
+- survey_conflict 调研答案冲突：survey_answers.conflict 按题号聚合，≥ MIN_PROJECTS 成簇。
 项目范围：开关 settings.f4_revision_mining 开（生产不开）、非严格档、客户同意回流（与 F4② 一致）。
 
 三道过滤（先查后问）：
@@ -33,14 +42,20 @@ from ..core import audit
 from ..core.db import utcnow
 from ..core.permissions import KNOWLEDGE_EXPERT
 from ..kb import intake
-from ..models import (Confirmation, ExtractionQuestion, KbItem, KbVersion, Project, RevisionFeature, User,
-                      UserRole)
+from ..models import (Confirmation, ExtractionQuestion, JudgmentEvent, KbItem, KbPracticeDecision, KbVersion,
+                      KnowledgeFeedback, Project, QualityIncident, RevisionFeature, SurveyAnswer, User, UserRole)
 from ..services import guard, jobs
 from .revision_mining import enabled
 
-SIGNALS = ("knowledge_gap", "revision_cluster", "review_waiver")
-SIGNAL_NAMES = {"knowledge_gap": "知识不足", "revision_cluster": "改稿聚类", "review_waiver": "评审驳回"}
-PRIORITY = {"knowledge_gap": 0, "review_waiver": 1, "revision_cluster": 2}
+SIGNALS = ("knowledge_gap", "revision_cluster", "review_waiver",
+           "quality_incident", "feedback_wrong", "practice_reject", "card_override", "survey_conflict")
+SIGNAL_NAMES = {"knowledge_gap": "知识不足", "revision_cluster": "改稿聚类", "review_waiver": "评审驳回",
+                "quality_incident": "质量事件", "feedback_wrong": "经验被标不对", "practice_reject": "候选被驳回",
+                "card_override": "确认卡不按推荐", "survey_conflict": "调研答案冲突"}
+PRIORITY = {"knowledge_gap": 0, "review_waiver": 1, "revision_cluster": 2, "quality_incident": 3,
+            "feedback_wrong": 4, "practice_reject": 5, "card_override": 6, "survey_conflict": 7}
+CLUSTERED = ("revision_cluster", "practice_reject", "card_override", "survey_conflict")   # 涉及数 < MIN_PROJECTS 不成簇
+WRONG_RATINGS = ("outdated", "wrong")
 GAP_KIND = "知识不足"
 GAP_MARK = "缺少必需知识："
 READY_KINDS = ("practice", "golden")
@@ -85,7 +100,7 @@ def _gap_slots(title: str) -> list[str]:
 
 
 def collect(db: Session) -> list[Signal]:
-    """从三类来源聚合信号（只读）。开关关或生产环境返回空。"""
+    """从八类来源聚合信号（只读）。开关关或生产环境返回空。"""
     if not enabled():
         return []
     ids = list(db.scalars(select(Project.id).where(Project.tier != "strict", Project.flowback_allowed.is_(True))))
@@ -110,12 +125,42 @@ def collect(db: Session) -> list[Signal]:
          .group_by(RevisionFeature.source, RevisionFeature.section_key, RevisionFeature.project_id))
     for source, key, pid, n in db.execute(q):
         add("revision_cluster" if source == "revision" else "review_waiver", key, pid, int(n or 0))
+    _collect_c18(db, ids, add)
     out = []
     for (signal, topic), (ps, c) in sorted(acc.items()):
-        if signal == "revision_cluster" and len(ps) < MIN_PROJECTS:
+        if signal in CLUSTERED and len(ps) < MIN_PROJECTS:
             continue
         out.append(Signal(signal, topic, len(ps), c))
     return out
+
+
+def _collect_c18(db: Session, ids: list[int], add) -> None:  # noqa: ANN001 - add 是 collect 里的闭包
+    """五期 C18 其余五类。主库与知识区可能分库，跨库的不写联表，分两次查。"""
+    codes = dict(db.execute(select(Project.code, Project.id).where(Project.id.in_(ids))).all())
+    for code, cat in db.execute(select(QualityIncident.project_code, QualityIncident.category)
+                                .where(QualityIncident.project_code.in_(list(codes)))):
+        add("quality_incident", cat[:64], codes[code], 1)
+    fb = list(db.execute(select(KnowledgeFeedback.project_id, KnowledgeFeedback.doc_id)
+                         .where(KnowledgeFeedback.project_id.in_(ids), KnowledgeFeedback.rating.in_(WRONG_RATINGS))))
+    if fb:
+        exp = set(db.scalars(select(KbItem.doc_id).where(KbItem.doc_id.in_({d for _, d in fb}),
+                                                         KbItem.knowledge_kind.in_(READY_KINDS))))
+        for pid, doc in fb:
+            if doc in exp:
+                add("feedback_wrong", doc, pid, 1)
+    for item_id, slot in db.execute(select(KbVersion.item_id, KbItem.slot).select_from(KbPracticeDecision)
+                                    .join(KbVersion, KbVersion.id == KbPracticeDecision.version_id)
+                                    .join(KbItem, KbItem.id == KbVersion.item_id)
+                                    .where(KbPracticeDecision.decision == "reject", KbItem.slot != "")):
+        add("practice_reject", slot, item_id, 1)
+    for pid, cat, attrs in db.execute(select(JudgmentEvent.project_id, JudgmentEvent.category, JudgmentEvent.attrs)
+                                      .where(JudgmentEvent.kind == "card", JudgmentEvent.project_id.in_(ids),
+                                             JudgmentEvent.category != "")):
+        if (attrs or {}).get("chose") and not (attrs or {}).get("followed"):
+            add("card_override", cat, pid, 1)
+    for pid, qid in db.execute(select(SurveyAnswer.project_id, SurveyAnswer.qid)
+                               .where(SurveyAnswer.project_id.in_(ids), SurveyAnswer.conflict.is_(True))):
+        add("survey_conflict", qid, pid, 1)
 
 
 def _known(db: Session) -> set[str]:
@@ -210,8 +255,23 @@ def question_text(q: ExtractionQuestion) -> str:
     if q.signal == "review_waiver":
         return (f"章节 {q.topic} 的评审阻断问题在 {q.projects} 个项目里被项目经理驳回 {q.count} 次，"
                 "评审规则是否该改？请写出公司口径。")
-    return (f"章节 {q.topic} 的 Agent 初稿在 {q.projects} 个项目里被专家删改 {q.count} 处，"
-            "请写出这一章的常见坑或正确写法。")
+    if q.signal == "revision_cluster":
+        return (f"章节 {q.topic} 的 Agent 初稿在 {q.projects} 个项目里被专家删改 {q.count} 处，"
+                "请写出这一章的常见坑或正确写法。")
+    if q.signal == "quality_incident":
+        return (f"质量事件“{q.topic}”在 {q.projects} 个项目里登记了 {q.count} 起，"
+                "请写出公司防范这类问题的做法或检查要点。")
+    if q.signal == "feedback_wrong":
+        return (f"公司经验条目 {q.topic} 在 {q.projects} 个项目里被顾问标为过时或不对 {q.count} 次，"
+                "请写出现行的公司做法，或说明该条目哪里要改。")
+    if q.signal == "practice_reject":
+        return (f"知识槽位“{q.topic}”的公司做法候选已有 {q.projects} 条被驳回（共 {q.count} 次），"
+                "请直接写出这一项公认的公司做法。")
+    if q.signal == "card_override":
+        return (f"“{q.topic}”类确认卡在 {q.projects} 个项目里有 {q.count} 次没按 Agent 推荐选，"
+                "请写出公司在这类选择上的判断口径。")
+    return (f"调研题 {q.topic} 在 {q.projects} 个项目里出现 {q.count} 次答案不一致，"
+            "请写出这道题的追问方式或判断口径。")
 
 
 def _view(q: ExtractionQuestion) -> dict:

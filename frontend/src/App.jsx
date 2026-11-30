@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
+import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
 import { AgentBar, AgentViewProvider } from "./components/AgentActivity.jsx";
@@ -17,9 +17,9 @@ import ExpertBench from "./pages/ExpertBench.jsx";
 import Deliverable from "./pages/Deliverable.jsx";
 import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
-import KbMap from "./pages/KbMap.jsx";
-import KbReadiness from "./pages/KbReadiness.jsx";
-import KbUsage from "./pages/KbUsage.jsx";
+import KbHealth from "./pages/KbHealth.jsx";
+import KbRules from "./pages/KbRules.jsx";
+import SystemHub from "./pages/SystemHub.jsx";
 import KbReview from "./pages/KbReview.jsx";
 import KbSearch from "./pages/KbSearch.jsx";
 import KbSources from "./pages/KbSources.jsx";
@@ -32,13 +32,12 @@ import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
 import Users from "./pages/Users.jsx";
 
-// 进项目后全局导航收成窄栏（只留图标），第二栏给项目栏（四期 A37，8.1）
+// 左栏一栏到底：进项目后全局导航收成图标条，同一栏换成项目栏（五期 A51，取代四期 A37 的窄栏 + 第二栏）
 function Shell() {
-  const { pathname } = useLocation();
   return (
     <RequireAuth>
       <AgentViewProvider>
-        <div className={pathname.startsWith("/project/") ? "layout narrow" : "layout"}>
+        <div className="layout">
           <Sidebar />
           <main className="content"><AgentBar /><Outlet /></main>
         </div>
@@ -130,12 +129,15 @@ export default function App() {
           <Route path="/kb/intake" element={<KbIntake />} />
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
-          <Route path="/kb/map" element={<RequireKnowledge><KbMap /></RequireKnowledge>} />
+          <Route path="/kb/health" element={<KbHealth />} />
+          <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
+          <Route path="/kb/map" element={<Navigate to="/kb/health" replace />} />
           <Route path="/kb/batches" element={<KbBatches />} />
-          <Route path="/kb/readiness" element={<KbReadiness />} />
-          <Route path="/kb/usage" element={<RequireKnowledge><KbUsage /></RequireKnowledge>} />
+          <Route path="/kb/readiness" element={<Navigate to="/kb/health?tab=ready" replace />} />
+          <Route path="/kb/usage" element={<Navigate to="/kb/health?tab=usage" replace />} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
         </Route>
+        <Route path="/system" element={<SystemHub />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
         <Route path="/admin/users" element={<RequireSysAdmin><Users /></RequireSysAdmin>} />
         <Route path="/admin/models" element={<RequireSysAdmin><Models /></RequireSysAdmin>} />

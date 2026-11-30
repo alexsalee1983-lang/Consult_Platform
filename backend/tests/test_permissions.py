@@ -108,6 +108,11 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/sign-proofs", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/sign-proofs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/client-comments", None), (404, 404, 403, 403, 403)),
+    # 五期 A22：意见挂原文，成员可看；处理时键不存在 404（不改 BANK-A）；非成员 404
+    (("GET", "/api/projects/BANK-A/deliverables/D7/comments", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deliverables/D7/comments/C999999", {"decision": "adopt"}),
+     (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/comments/C1", {"decision": "adopt"}), (404, 404, 403, 403, 403)),
     # 四期 A38 结项复盘：项目经理做；空理由 422、未预览就提交 409（都不改 BANK-A）；预览用非成员项目 → 404
     (("POST", "/api/projects/BANK-A/retro/skip", {"reason": ""}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/retro/submit", {"items": []}), (409, 404, 403, 403, 403)),
@@ -260,6 +265,11 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/deliverables/D7/signoff/return", {"comment": "退回理由"}),
      (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/sign", {}), (404, 404, 403, 403, 403)),
+    # 五期 A21 签署锁定依据、更正版、基线包：成员可看；member 是 BANK-A 项目经理，D7 未签署生成更正版 409；非成员 404
+    (("GET", "/api/projects/BANK-A/deliverables/D7/basis", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deliverables/D7/correction", None), (409, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/correction", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/baseline", None), (200, 404, 403, 403, 403)),
     # 交付件页四模式（四期 A26）：D3 合并签、一键修订、客户意见、批量签；非成员 404，规则在 test_a26_deliv 里测
     (("POST", "/api/projects/GRID-B/deliverables/D3/signoff/merged", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/revise", None), (200, 404, 403, 403, 403)),
@@ -303,6 +313,7 @@ MATRIX = [
     (("GET", "/api/admin/models", None),                (403, 403, 200, 403, 403)),
     (("GET", "/api/admin/config-registry", None),       (403, 403, 200, 403, 403)),   # G3①：只给系统管理员
     (("GET", "/api/admin/config-registry/runtime/versions", None), (403, 403, 200, 403, 403)),   # G3②
+    (("GET", "/api/admin/config-registry/eval-gate", None), (403, 403, 200, 403, 403)),   # 五期 F7
     (("POST", "/api/admin/config-registry/runtime/versions/999999/confirm", None), (403, 403, 404, 403, 403)),
     (("POST", "/api/admin/config-registry/runtime/versions/999999/reject", None), (403, 403, 404, 403, 403)),
     (("GET", "/api/admin/agent-grants", None),          (403, 403, 200, 403, 403)),
@@ -332,8 +343,8 @@ MATRIX = [
     (("GET", "/api/kb/sources/alarms", None),           (403, 403, 403, 403, 403)),   # 入库报警卡（四期 B41），同上
     (("POST", "/api/kb/sources/alarms/999999/resolve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/meta", None),                     (200, 200, 403, 403, 403)),
-    (("GET", "/api/kb/stats", None),                    (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
-    (("GET", "/api/kb/readiness", None),                (403, 403, 403, 403, 403)),   # F2②：知识专家、知识管理员、咨询业务负责人
+    (("GET", "/api/kb/stats", None),                    (200, 200, 403, 403, 403)),   # A52 知识健康：业务角色只读，明细只给知识专家、知识管理员
+    (("GET", "/api/kb/readiness", None),                (200, 200, 403, 403, 403)),   # A52 并入知识健康：业务角色只读
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/recheck-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/practice-queue", None),           (403, 403, 403, 403, 403)),   # 公司做法确认队列（三期 B17），同上

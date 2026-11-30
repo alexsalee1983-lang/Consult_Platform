@@ -157,7 +157,7 @@ def test_api_roles():
         assert body["days"] == 30 and {"evalsets", "errors", "readiness", "experts"} <= set(body)
         assert body["experts"]["edit_min_reviews"] == rd.EDIT_MIN_REVIEWS
         assert lead.get("/api/kb/readiness").status_code == 200
-        assert consultant.get("/api/kb/readiness").status_code == 403
+        assert consultant.get("/api/kb/readiness").status_code == 200   # 五期 A52：知识健康所有业务角色只读
         assert expert.get("/api/kb/readiness?days=0").status_code == 422
     finally:
         for c in (lead, expert, consultant):

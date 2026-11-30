@@ -62,6 +62,14 @@ class UploadResult:
     job_id: int
 
 
+
+def _parse_text_only(filename: str, data: bytes) -> parse.ParsedDoc:
+    """项目资料只收文字版（请求里同步解析）：扫描件、图片不做文字识别（A50 只用于知识投料）。"""
+    try:
+        return parse.parse(filename, data, allow_ocr=False)
+    except parse.NeedsOcr as e:
+        raise parse.ParseError("扫描件、图片要文字识别，项目资料不做文字识别，请提供文字版") from e
+
 def _ext(filename: str) -> str:
     return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
@@ -122,7 +130,7 @@ def upload_document(db: Session, user: User, project: Project, filename: str, da
     _require_auth(db, user, project, action)
     filename = clean_filename(filename)
     try:
-        doc = parse.parse(filename, data)
+        doc = _parse_text_only(filename, data)
     except parse.ParseError as e:
         audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
                      reason="unsupported", ext=_ext(filename), size=len(data))
@@ -225,7 +233,7 @@ def extract_text(db: Session, user: User, project: Project, filename: str, data:
         kind = parse.detect_kind(filename, data)
         if kind not in kinds:
             raise parse.ParseError(f"{label}只支持{kinds_msg}")
-        doc = parse.parse(filename, data)
+        doc = _parse_text_only(filename, data)
     except parse.ParseError as e:
         raise EvidenceError(422, str(e)) from None
     text = "\n\n".join(f"{s.heading}\n{s.text}" if s.heading else s.text for s in doc.sections).strip()

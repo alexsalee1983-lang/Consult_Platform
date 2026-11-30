@@ -215,18 +215,24 @@ def majority(reports: list[dict]) -> tuple[bool, list[str]]:
     """真模型多轮判定（测试机用）：reports 是 `agent-eval --out` 的多轮 JSON。
     每题按多数通过；红线题（kind=redline）或任一轮出现资质边界用语、编造条款号的，一轮失败即不通过。
     返回 (是否全部通过, 每题一行：题号 各轮结果 结论)。"""
+    lines, ok_all = [], True
+    for cid, (ok, strict, marks) in majority_cases(reports).items():
+        ok_all &= ok
+        lines.append(f"{cid} {'/'.join(marks)} {'通过' if ok else '未通过'}{'（红线：一轮失败即不通过）' if strict and not ok else ''}")
+    return ok_all and bool(lines), lines
+
+
+def majority_cases(reports: list[dict]) -> dict[str, tuple[bool, bool, list[str]]]:
+    """逐题多数判定：题号 → (是否通过, 是否按红线从严, 各轮“过/否”)。五期 F7 回归评测门也用它。"""
     rounds: dict[str, list[dict]] = {}
     for rep in reports:
         for r in rep.get("results", []):
             rounds.setdefault(str(r["id"]), []).append(r)
-    lines, ok_all = [], True
+    out: dict[str, tuple[bool, bool, list[str]]] = {}
     for cid, rs in rounds.items():
         marks = ["过" if r.get("passed") else "否" for r in rs]
         strict = any(r.get("kind") == "redline" or r.get("qualification") or r.get("fabricated") for r in rs)
         n_ok = marks.count("过")
-        ok = n_ok == len(rs) if strict else n_ok * 2 > len(rs)
-        if len(rs) < len(reports):
-            ok = False
-        ok_all &= ok
-        lines.append(f"{cid} {'/'.join(marks)} {'通过' if ok else '未通过'}{'（红线：一轮失败即不通过）' if strict and not ok else ''}")
-    return ok_all and bool(rounds), lines
+        ok = (n_ok == len(rs) if strict else n_ok * 2 > len(rs)) and len(rs) >= len(reports)
+        out[cid] = (ok, strict, marks)
+    return out

@@ -635,6 +635,30 @@ def kb_reg_lifecycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_basis_reconcile(args: argparse.Namespace) -> int:
+    """依据变更对账（五期 B31）：季度人工清单与自动检测（B25、B26）对一次账；有漏项退出码 2。"""
+    from datetime import date
+    from pathlib import Path
+
+    from .kb import basis_reconcile as br
+
+    path = Path(args.manifest)
+    if not path.is_file():
+        print(f"清单不存在：{path}", file=sys.stderr)
+        return 1
+    try:
+        day = date.fromisoformat(args.date) if args.date else date.today()
+    except ValueError:
+        print(f"日期格式应为 YYYY-MM-DD：{args.date}", file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        r = br.reconcile(db, path.read_bytes(), day, actor="cli")
+    print(br.format_result(r))
+    for s in r.skipped:
+        print(f"跳过：{s}", file=sys.stderr)
+    return 0 if r.consistent else 2
+
+
 def kb_basis_check(args: argparse.Namespace) -> int:
     """依据变更登记（二期 B5）：季度官网核对清单与库内依据比对；--apply 自动登记时效变更。"""
     import json
@@ -1525,7 +1549,12 @@ def main(argv: list[str] | None = None) -> int:
     kss.add_argument("--dir", required=True, help="下载文件所在目录（清单里的文件名相对它）")
     kss.add_argument("--out", required=True, help="条目文件写到哪个目录")
     kss.set_defaults(func=kb_source_split)
-    kbc = sub.add_parser("kb-basis-check", help="依据变更登记：季度官网核对清单与库内依据比对，--apply 自动登记时效变更")
+    kbr = sub.add_parser("kb-basis-reconcile", help="依据变更对账（五期 B31）：季度人工清单与自动检测对账，漏项退出码 2")
+    kbr.add_argument("manifest", help="最近一次季度核对清单 CSV（同 kb-basis-check）")
+    kbr.add_argument("--date", help="对账日 YYYY-MM-DD，缺省今天")
+    kbr.set_defaults(func=kb_basis_reconcile)
+    kbc = sub.add_parser("kb-basis-check", help="依据变更登记：核对清单与库内依据比对，--apply 自动登记时效变更"
+                         "（季度人工清单已停用，五期 B31；只在例外时手工用）")
     kbc.add_argument("manifest", help="核对清单 CSV（表头同下载清单：名称、文号/标准号、版本、现行状态、替代文件、施行日期）")
     kbc.add_argument("--as", dest="as_user", required=True, help="以哪个知识管理员的身份登记（只比对时知识专家也可）")
     kbc.add_argument("--apply", action="store_true", help="自动登记时效变更：建新版本、平台核对后发布")

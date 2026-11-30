@@ -88,15 +88,15 @@ def test_outline_rename_grow_and_shrink_rules(proj):
     assert c.get(_base(code, "D9")).status_code == 404
 
 
-def _publish_kb(title: str) -> str:
+def _publish_kb(title: str, ref_document: str = "GB/T 22239", clause: str = "8.1.5") -> str:
     expert, expert2, admin = (create_user(r)[0] for r in (("knowledge_expert",), ("knowledge_expert",),
                                                            ("knowledge_admin",)))
     with SessionLocal() as db:
         u = {n: db.scalar(select(User).where(User.username == n)) for n in (expert, expert2, admin)}
         v = rv.new_item(db, u[expert], ItemMeta(layer="L4", domain="OPS", product="GEN", doc_type="REF", stage="通用",
                                                 capabilities=["运营"], visible_roles=["consultant"]),
-                        VersionContent(title=title, body="## 8.1.5 集中管控\n\n应集中分析。", source_type="public",
-                                       source_detail="公开资料", ref_document="GB/T 22239", ref_version="2019",
+                        VersionContent(title=title, body=f"## {clause} 集中管控\n\n应集中分析。", source_type="public",
+                                       source_detail="公开资料", ref_document=ref_document, ref_version="2019",
                                        ref_status="current"))
         rv.submit(db, u[expert], v)
         rv.review(db, u[expert2], v, "content", "approve")

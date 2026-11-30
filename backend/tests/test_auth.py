@@ -67,6 +67,7 @@ PROTECTED = [
     ("GET", "/api/admin/models"),
     ("GET", "/api/admin/config-registry"),
     ("GET", "/api/admin/config-registry/runtime/versions"),
+    ("GET", "/api/admin/config-registry/eval-gate"),
     ("POST", "/api/admin/config-registry/runtime"),
     ("POST", "/api/admin/config-registry/runtime/rollback"),
     ("POST", "/api/admin/config-registry/runtime/versions/1/confirm"),
@@ -119,6 +120,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/agenda"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
+    ("GET", "/api/projects/BANK-A/deliverables/D4/basis"),        # 五期 A21
+    ("POST", "/api/projects/BANK-A/deliverables/D4/correction"),
+    ("GET", "/api/projects/BANK-A/baseline"),
     ("GET", "/api/projects/BANK-A/outputs"),                       # 四期 A33
     ("GET", "/api/projects/BANK-A/outputs/export?stage=启动"),
     ("GET", "/api/projects/BANK-A/outputs/export"),
@@ -198,6 +202,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/pause"),                        # 四期 A42 暂停 / 恢复、批注导入、签字凭证
     ("POST", "/api/projects/BANK-A/resume"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/client-comments"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/comments"),          # 五期 A22
+    ("POST", "/api/projects/BANK-A/deliverables/D4/comments/C1"),
     ("GET", "/api/projects/BANK-A/sign-proofs"),
     ("POST", "/api/projects/BANK-A/sign-proofs"),
     ("POST", "/api/projects/BANK-A/retro/preview"),

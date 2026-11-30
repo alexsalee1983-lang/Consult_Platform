@@ -32,6 +32,17 @@ def test_grid_of_project():
         db.rollback()
 
 
+def test_grid_of_industry_aliases():
+    # 试用机实际行业取值（#591 验收核对）：城商行、银行-金融、银行/金融、电网 都应归到对应格
+    with SessionLocal() as db:
+        for raw in ("城商行", "农商行", "银行-金融", "银行/金融", " 银行 "):
+            assert indicators_v4.grid_of(db, _p(db, raw)) == "SOC·银行", raw
+        assert indicators_v4.grid_of(db, _p(db, "电网", "IRE 应急响应")) == "IRE·电力"
+        assert indicators_v4.grid_of(db, _p(db, "电信")) == indicators_v4.OTHER
+        assert indicators_v4.grid_of(db, _p(db, "制造")) == indicators_v4.OTHER
+        db.rollback()
+
+
 def test_fabricated_by_grid(library):  # noqa: F811
     with SessionLocal() as db:
         bank, grid = _p(db, "银行"), _p(db, "电力", "IRE 应急响应")

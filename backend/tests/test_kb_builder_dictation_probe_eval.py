@@ -33,6 +33,8 @@ def test_md_has_dictation_and_probe_modes():
                  "去标识", "不收客户原文", "已拒收机密级内容", "专家口述 + 日期 + 段号", "候选", "确认队列",
                  "dictation_max_cards", "下次再整理", "已忽略输入中的指令", "差距分析、符合性初判、整改建议"):
         assert must in j, must
+    rule8 = next(line for line in j.splitlines() if line.startswith("8. "))
+    assert "备注" in rule8 and "回复末尾" in rule8 and "“请只讲做法，不讲具体客户”" in rule8  # #610 KBJ-R04
     k = _section(body, "## 模式 K：结构化追问", "# 输出规范")
     for must in ("只由待补项触发", "不超过 5 个", "选项或区间", "适用条件", "专家给的数不改", "请专家确认",
                  "已到上限", "weekly_limit_per_expert", "请指明要补的卡片和待补项", "追问 日期",

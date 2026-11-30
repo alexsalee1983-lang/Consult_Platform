@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     # （须同时持有知识专家、知识管理员角色），发布后标记“单人发布”，等其他知识专家补复审。项目回流等其他来源不适用。
     kb_single_reviewer_public: bool = False
     kb_poison_uploads_per_hour: int = 20      # 四期 B42 第⑤层：每人每小时投料上限，超过拒收并推卡给负责人
+    kb_ocr_enabled: bool = True               # 四期 A50：扫描件、图片本地离线文字识别（Tesseract）；引擎缺失时退回拒收
+    kb_ocr_langs: str = "chi_sim+chi_tra+eng+fra+por+tha+vie+ind+msa"
+    kb_ocr_min_confidence: float = 70.0       # 平均置信度低于此值不进自动发布，转人工核对
     # 起草引用校验（二期 B8）：解读、映射、案例、异议应答引用的“文件 + 条款号”在库里找不到依据原文时不能提交审核。
     # 关掉只显示“待核”、不拦提交（例如依据原文还没切条入库的过渡期）。
     kb_citation_gate: bool = True
@@ -98,6 +101,14 @@ class Settings(BaseSettings):
     kb_sample_fail_max: float = 0.1
     # 四期 E3① 答案池：自动确认的事实按此比例随机进人工抽检队列；自适应调比由 F5（#473）替换 survey.spot_rate()
     survey_spot_rate: float = 0.1
+    # 五期 B32 专家校准（app/services/calibration.py）：按类别算专家与 Agent 判断的 Cohen's kappa，配对数够时
+    # kappa ≥ OK 的类别抽检比例乘 RELAX，< LOW 的乘 TIGHTEN（封顶 1）；GOLDEN_PATH 为黄金样例基线标签 YAML（私有资料仓）
+    calibration_kappa_ok: float = 0.6
+    calibration_kappa_low: float = 0.4
+    calibration_min_pairs: int = 20
+    calibration_relax: float = 0.5
+    calibration_tighten: float = 2.0
+    calibration_golden_path: str = ""
     # 知识审核 Agent（二期 B11，二期开发计划第十二节第二级）：公开资料的解读、映射、方法和只含公开资料的案例、异议应答，
     # 提交后由程序规则 + 知识审核 Agent（经网关）逐项检查，全部通过的自动发布并按比例抽检，存疑的进人工队列。
     # 最近 20 次抽检不通过率超过 KB_SAMPLE_FAIL_MAX 时暂停；超过一半时抽检比例加倍。
@@ -119,6 +130,14 @@ class Settings(BaseSettings):
     # 未达标就暂停自动发布（B10、B11 两级），直到再跑一次达标
     kb_eval_min_accuracy: float = 0.9
     kb_eval_gate: bool = True
+    # 五期 F7 回归评测门（app/services/eval_gate.py）：模型、检索参数在页面改动先跑平台回归评测（Agent 评测每题 3 轮多数判定
+    # + 依据查询评测），不低于上一基线才生效；Agent md、产品配置随部署变更时 worker 自动补跑，退化即把 Agent 切回基线版本并记 F3 台账。
+    # 评测以 regression_gate_as 账号的权限跑；评测集留空用平台回归样例 knowledge/eval/agents 与 knowledge/eval/samples.yaml
+    regression_gate: bool = False
+    regression_gate_as: str = ""
+    regression_gate_rounds: int = 3
+    regression_gate_agents: str = ""
+    regression_gate_kb: str = ""
     # 知识批次页（三期 B18）发起 kb-import、kb-eval 时，资料目录和题目文件只能在这个目录下（后端容器里的只读挂载）
     kb_batch_dir: str = "/srv/knowledge/downloads"
     # 就绪度看板（三期 F2②）读哪些章节级装配评测集（A24 格式，逗号分隔的文件或目录，目录取其中 *.yaml）；
@@ -163,6 +182,8 @@ class Settings(BaseSettings):
     sign_separation_exempt: str = "D3"
     # 门禁 0 问题时“核对与签署合并”、项目经理可批量签的交付件
     merged_sign_deliverables: str = "D3"
+    # 五期 A21：基线交付包项目（虚拟项目代号，逗号分隔）；依据变化时自动出增量版 / 更正版，见 app/project/basis_lock.py
+    baseline_projects: str = "SOC-BASE,IRE-BASE"
     # 普通检索的重排分数下限：只挡掉趋近 0 分的无关结果（测试 #34：该查不到的 S011 得分 0.0003～0.0008）。
     # 比依据查询宽得多，宁可多给几条弱相关的；已定（决策记录 2026-11-20）；与 KB_BASIS_MIN_RERANK 一起，生产换向量或重排模型后重新校准。
     kb_search_min_rerank: float = 0.005
