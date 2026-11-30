@@ -22,7 +22,14 @@ from app.project import deliverables as dl
 from app.seed import DELIVERABLES
 
 from .conftest import create_user, logged_in_client
-from .test_deliverables import _publish_kb
+from .test_deliverables import _publish_kb as _publish_shared
+
+REF = "GB/T 99990"   # 独有标准号：不与检索测试的 GB/T 22239 8.1.5 精确匹配抢名额（CI 的 PostgreSQL 共用库）
+
+
+def _publish_kb(title: str) -> str:
+    return _publish_shared(title, ref_document=REF, clause="7.7.7")
+
 
 KEEP = "访谈确认夜间值守由外包人员承担，交接记录不完整。"
 
@@ -50,7 +57,7 @@ def _write_and_sign(code: str, member: str, doc_id: str) -> None:
         p, d = _d(db, code)
         u = db.scalar(select(User).where(User.username == member))
         dl.set_outline(db, u, p, d, ["现状梳理", "整改建议"])
-        dl.write_section(db, u, p, d, 1, f"日志集中采集按依据分级保存【依据：GB/T 22239 2019 8.1.5｜{doc_id}】。\n\n{KEEP}",
+        dl.write_section(db, u, p, d, 1, f"日志集中采集按依据分级保存【依据：GB/T 99990 2019 7.7.7｜{doc_id}】。\n\n{KEEP}",
                          agent_code="report-writer")
         dl.write_section(db, u, p, d, 2, "建议三个月内补齐值守交接制度。")
         db.add(SignOff(project_id=p.id, deliverable_id=d.id, action="sign", revision=d.revision,
@@ -118,7 +125,7 @@ def test_sign_locks_basis_versions_then_increment_only_touches_affected_paragrap
     with SessionLocal() as db:                           # 顾问改写受影响段落、删去标记后门禁不再因标记拦
         p, d = _d(db, code)
         u = db.scalar(select(User).where(User.username == member[0]))
-        dl.write_section(db, u, p, d, 1, f"日志集中采集按现行依据分级保存【依据：GB/T 22239 2019 8.1.5｜{doc_id}】。\n\n{KEEP}")
+        dl.write_section(db, u, p, d, 1, f"日志集中采集按现行依据分级保存【依据：GB/T 99990 2019 7.7.7｜{doc_id}】。\n\n{KEEP}")
         assert not any("待更正" in x for x in quality.gate(db, d).reasons)
         assert basis_lock.marked_sections(d) == []
 
