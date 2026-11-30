@@ -1,32 +1,14 @@
-import { useEffect, useState } from "react";
+// 左栏（五期 A51，示意 13）：全局导航与项目栏合成一栏。项目外是全局导航；进项目后全局导航收成顶部图标条
+// （悬停或点图标弹出该组菜单），同一栏换成项目栏。选中块在条目间滑动；系统状态收成一行，点开看明细。
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
 import { hasBusinessRole, hasRole, PASSWORD_PATH, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { TODOS_EVENT } from "../cockpit/view.js";
 import { systemPagesFor } from "../pages/SystemHub.jsx";
 import { actionableCount } from "../tasks/view.js";
-
-const ICONS = {
-  chat: <path d="M4 5h16v11H8l-4 4z" />,
-  proj: <><path d="M3 7h18v13H3z" /><path d="M8 7V4h8v3" /></>,
-  dash: <><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></>,
-  audit: <><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" /><path d="M9 12h6M9 8h6M9 16h4" /></>,
-  users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2" /></>,
-  doc: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></>,
-  key: <><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M17 6l3 3M15 8l2 2" /></>,
-  search: <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>,
-  inbox: <><path d="M3 13l3-8h12l3 8v6H3z" /><path d="M3 13h5l1.5 2.5h5L16 13h5" /></>,
-  trash: <><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
-  review: <><path d="M9 11l2.5 2.5L16 9" /><rect x="4" y="3" width="16" height="18" rx="2" /></>,
-  map: <><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" /><path d="M9 4v14M15 6v14" /></>,
-};
-
-function Icon({ name }) {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
-      {ICONS[name]}
-    </svg>
-  );
-}
+import Icon from "./Icon.jsx";
+import ProjectRail from "./ProjectRail.jsx";
 
 function statusText(v) {
   const s = String(v);
@@ -44,62 +26,143 @@ function statusColor(v) {
   return "var(--tx3)";
 }
 
-// 驾驶舱和对话页沿用当前项目；不在项目页时用“我的项目”里的第一个（没有项目时不显示这三项）
-function currentCode(pathname) {
+const CHECKS = { database: "数据库", redis: "缓存", object_storage: "对象存储", worker: "后台任务", llm: "大模型", embedding: "向量服务" };
+
+// 项目内页面：驾驶舱各页与顾问对话（调研助手全屏页不在这一栏里）
+export function projectCode(pathname) {
   const m = pathname.match(/^\/(?:project|chat)\/([^/]+)/);
   return m ? decodeURIComponent(m[1]) : "";
+}
+
+// 全局导航按角色分组：业务角色看交付与知识，安全审计员只看审计日志；项目内页面由项目栏提供，这里不重复
+function navGroups(user, todo) {
+  const business = hasBusinessRole(user);
+  const lead = hasRole(user, "project_lead");
+  return [
+    business && { key: "task", name: "任务", icon: "inbox", items: [{ to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo }] },
+    business && { key: "proj", name: "项目交付", cap: true, icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
+    business && lead && { key: "lead", name: "咨询业务负责人", cap: true, icon: "map", items: [
+      { to: "/portfolio", icon: "map", label: "项目总览" },
+      { to: "/deletions", icon: "trash", label: "资料删除" }] },
+    // 五期 A52 知识中心（改版方案 v3.1 第三节）：只留人要用的页面；审批卡片在“我的任务”里，
+    // 地图、就绪度、使用统计合成“知识健康”，排查与对账页（含指标看板、质量事件）归拢到“系统 · 运行与审计”
+    business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
+      { to: "/kb/search", icon: "search", label: "知识检索" },
+      { to: "/kb/intake", icon: "inbox", label: "投料箱" },
+      { to: "/kb/health", icon: "map", label: "知识健康" },
+      ...(lead ? [{ to: "/kb/rules", icon: "doc", label: "规划与规则" }] : []),
+    ] },
+    systemPagesFor(user).length > 0 && { key: "sys", name: "系统", icon: "audit", items: [{ to: "/system", icon: "audit", label: "运行与审计" }] },
+    { key: "me", name: "账户", icon: "key", items: [{ to: PASSWORD_PATH, icon: "key", label: "修改口令" }] },
+  ].filter(Boolean);
+}
+
+const navCls = ({ isActive }) => (isActive ? "on" : undefined);
+
+function Item({ it, i = 0 }) {
+  return (
+    <NavLink to={it.to} end={it.end} title={it.label} className={navCls} style={{ "--i": i }}>
+      <Icon name={it.icon} />
+      <span className="lbl">{it.label}</span>
+      {it.badge > 0 && <span key={it.badge} className="n pop">{it.badge}</span>}
+    </NavLink>
+  );
+}
+
+// 项目内：全局导航收成一行图标，悬停或点击弹出该组菜单（菜单用 fixed 定位，不被左栏滚动区裁掉）
+function Strip({ groups }) {
+  const [open, setOpen] = useState(null);   // { key, top, left }
+  const timer = useRef(0);
+  const { pathname } = useLocation();
+  useEffect(() => setOpen(null), [pathname]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const show = (g, el) => {
+    clearTimeout(timer.current);
+    const r = el.getBoundingClientRect();
+    setOpen({ key: g.key, top: r.top - 6, left: el.closest("aside").getBoundingClientRect().right + 8 });
+  };
+  const hide = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(null), 220); };
+  const g = groups.find((x) => x.key === open?.key);
+  return (
+    <>
+      <div className="strip" role="toolbar" aria-label="全局导航" onKeyDown={(e) => e.key === "Escape" && setOpen(null)}>
+        {groups.map((x, i) => (
+          <button key={x.key} type="button" className={`gi${open?.key === x.key ? " hot" : ""}`} aria-label={x.name} title={x.name}
+            aria-haspopup="menu" aria-expanded={open?.key === x.key} style={{ "--i": i }}
+            onMouseEnter={(e) => show(x, e.currentTarget)} onMouseLeave={hide}
+            onClick={(e) => (open?.key === x.key ? setOpen(null) : show(x, e.currentTarget))}>
+            <Icon name={x.icon} />
+            {x.items.some((it) => it.badge > 0) && <i className="dot" aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+      {g && (
+        <div className="fly nav" role="menu" aria-label={g.name} style={{ top: open.top, left: open.left }}
+          onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={hide}>
+          <div className="cap nav-group">{g.name}</div>
+          {g.items.map((it) => <Item key={it.label} it={it} />)}
+        </div>
+      )}
+    </>
+  );
 }
 
 export default function Sidebar() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
-  const [firstCode, setFirstCode] = useState("");
-  const code = encodeURIComponent(currentCode(pathname) || firstCode);
+  const code = projectCode(pathname);
   const [health, setHealth] = useState(null);
+  const [sysOpen, setSysOpen] = useState(false);
   const business = hasBusinessRole(user);
   const [todo, setTodo] = useState(0);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {      // 驾驶舱里办完事后重新取数
+    const f = () => setTick((t) => t + 1);
+    window.addEventListener(TODOS_EVENT, f);
+    return () => window.removeEventListener(TODOS_EVENT, f);
+  }, []);
   useEffect(() => {      // 我的任务角标：本人能处理的待办数（与“我的任务”同一口径），换页时刷新
     if (!business) return;
     api.myTasks().then((d) => setTodo(actionableCount(d.tasks))).catch(() => setTodo(0));
-  }, [business, pathname]);
-  useEffect(() => {
-    if (!business) return;
-    api.projects().then((ps) => setFirstCode(ps[0]?.code || "")).catch(() => setFirstCode(""));
-  }, [business]);
+  }, [business, pathname, tick]);
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ status: "down", checks: {} }));
   }, []);
 
-  // 导航按角色显示：业务角色看交付页面，安全审计员只看审计日志
-  const lead = hasRole(user, "project_lead");
-  const items = [
-    ...(business ? [
-      { to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo },
-      { group: "项目交付" },
-      { to: "/projects", icon: "proj", label: "我的项目" },
-      ...(code ? [
-        { to: `/project/${code}`, icon: "dash", label: "项目驾驶舱", end: true },
-        { to: `/project/${code}/deliverables`, icon: "doc", label: "交付件" },
-        { to: `/chat/${code}`, icon: "chat", label: "顾问对话" },
-      ] : []),
-      ...(lead ? [{ group: "咨询业务负责人" }, { to: "/portfolio", icon: "map", label: "项目总览" },
-        { to: "/deletions", icon: "trash", label: "资料删除" }] : []),
-      // 五期 A51 知识中心（改版方案 v3.1 第三节）：只留人要用的页面；审批卡片在“我的任务”里，
-      // 地图、就绪度、使用统计合成“知识健康”，排查与对账页归拢到“系统 · 运行与审计”
-      { group: "知识中心" },
-      { to: "/kb/search", icon: "search", label: "知识检索" },
-      { to: "/kb/intake", icon: "inbox", label: "投料箱" },
-      { to: "/kb/health", icon: "map", label: "知识健康" },
-      ...(lead ? [{ to: "/kb/rules", icon: "doc", label: "规划与规则" }] : []),
-    ] : []),
-    ...(systemPagesFor(user).length ? [{ group: "系统" }, { to: "/system", icon: "audit", label: "运行与审计" }] : []),
-    { to: PASSWORD_PATH, icon: "key", label: "修改口令" },
-  ];
+  // 选中块：一块底色在条目之间滑动（项目栏与全局导航共用）；条目异步加载或展开收起时跟着重新定位
+  const aside = useRef(null);
+  const ind = useRef(null);
+  const place = useCallback(() => {
+    const a = aside.current, el = [...(a?.querySelectorAll("nav a.on") || [])].pop();
+    if (!ind.current) return;
+    if (!el) { ind.current.style.opacity = "0"; return; }
+    const r = el.getBoundingClientRect(), s = a.getBoundingClientRect();
+    Object.assign(ind.current.style, { opacity: "1", top: `${r.top - s.top + a.scrollTop}px`, left: `${r.left - s.left}px`, width: `${r.width}px`, height: `${r.height}px` });
+  }, []);
+  useLayoutEffect(() => {
+    place();
+    const t = setTimeout(place, 450);    // 等进场动画走完再对一次
+    return () => clearTimeout(t);
+  }, [pathname, code, place]);
+  useEffect(() => {
+    const a = aside.current;
+    if (!a || typeof MutationObserver === "undefined") return undefined;
+    let raf = 0;
+    const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
+    const mo = new MutationObserver(later);
+    mo.observe(a, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("resize", later);
+    return () => { mo.disconnect(); window.removeEventListener("resize", later); cancelAnimationFrame(raf); };
+  }, [place]);
+
+  const groups = navGroups(user, todo);
   const name = user?.displayName || user?.username || "";
   const ok = health?.status === "ok";
+  let n = 0;
 
   return (
-    <aside className="pnl side" aria-label="导航">
+    <aside ref={aside} className="pnl side" aria-label="导航">
+      <i ref={ind} className="nav-ind" aria-hidden="true" />
       <div className="logo">
         <div className="logo-mark">
           <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" style={{ stroke: "var(--obs)" }} strokeWidth="2.4" strokeLinejoin="round">
@@ -113,32 +176,36 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <nav className="nav" aria-label="交付导航">
-        {items.map((it) => (it.group ? <div key={it.group} className="cap nav-group">{it.group}</div> :
-          <NavLink key={it.label} to={it.to} end={it.end} title={it.label} className={({ isActive }) => (isActive ? "on" : undefined)}>
-            <Icon name={it.icon} />
-            <span className="lbl">{it.label}</span>
-            {it.badge > 0 && <span className="chip c-a" style={{ marginLeft: "auto" }}>{it.badge}</span>}
-          </NavLink>
-        ))}
-      </nav>
-
-      <section className="pad sys" style={{ padding: 12, borderRadius: 8, background: "var(--s2)", border: "1px solid var(--ln)", gap: 6 }}>
-        <div className="sb">
-          <span className="cap">系统状态</span>
-          <span className={`chip ${ok ? "c-g" : health ? "c-r" : "c-n"}`}>{health ? (ok ? "正常" : "异常") : "检查中"}</span>
+      {code && business ? (
+        <div className="side-proj" key={`p:${code}`}>
+          <Strip groups={groups} />
+          <ProjectRail code={code} />
         </div>
-        {health &&
-          Object.entries(health.checks || {}).map(([k, v]) => (
-            <div key={k} className="sb sub">
-              <span>{{ database: "数据库", redis: "缓存", object_storage: "对象存储", worker: "后台任务", llm: "大模型", embedding: "向量服务" }[k] || k}</span>
-              <span style={{ color: statusColor(v) }}>{statusText(v)}</span>
-            </div>
-          ))}
+      ) : (
+        <nav className="nav" aria-label="交付导航" key="g">
+          {groups.map((g) => [
+            g.cap && <div key={`c:${g.key}`} className="cap nav-group" style={{ "--i": n++ }}>{g.name}</div>,
+            ...g.items.map((it) => <Item key={it.label} it={it} i={n++} />),
+          ])}
+        </nav>
+      )}
+
+      <section className="sys" aria-label="系统状态">
+        <button type="button" className="sys-hd" aria-expanded={sysOpen} onClick={() => setSysOpen((v) => !v)}>
+          <span className={`live ${health ? (ok ? "ok" : "bad") : ""}`} aria-hidden="true" />
+          <span>{health ? (ok ? "系统正常" : "系统异常") : "检查中"}</span>
+          <span className="sub" style={{ marginLeft: "auto" }}>{sysOpen ? "收起" : "明细"}</span>
+        </button>
+        {sysOpen && health && Object.entries(health.checks || {}).map(([k, v]) => (
+          <div key={k} className="sb sub">
+            <span>{CHECKS[k] || k}</span>
+            <span style={{ color: statusColor(v) }}>{statusText(v)}</span>
+          </div>
+        ))}
       </section>
 
-      <div className="row" style={{ marginTop: "auto", gap: 10, paddingTop: 10, borderTop: "1px solid var(--ln)" }}>
-        <div aria-hidden="true" style={{ flex: "none", width: 30, height: 30, borderRadius: "50%", background: "var(--s3)", border: "1px solid var(--ln2)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, color: "var(--amber)" }}>{name.slice(0, 1)}</div>
+      <div className="row me">
+        <div aria-hidden="true" className="avatar">{name.slice(0, 1)}</div>
         <div className="who" style={{ lineHeight: 1.3, minWidth: 0, flex: 1 }}>
           <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
           <div className="sub">{(user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、") || user?.username}</div>

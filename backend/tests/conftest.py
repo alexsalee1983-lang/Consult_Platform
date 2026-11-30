@@ -66,6 +66,7 @@ elif os.environ.get("TEST_KB_SPLIT") == "1":
 else:
     os.environ["KB_DATABASE_URL"] = ""
 os.environ["APP_ENV"] = "test"
+os.environ["KB_OCR_ENABLED"] = "false"   # 四期 A50：默认不识别，扫描件用例结果不随本机有没有装 tesseract 变；识别用例自己打开
 # Agent md 一律读本仓库 agents/：测试机容器里的 /srv/agents 是部署挂载的副本，版本可能不同（test_env_isolation.py）
 os.environ["AGENTS_DIR"] = str(Path(__file__).resolve().parents[2] / "agents")
 os.environ["LLM_TOOL_CALLING"] = "false"   # 对话工具调用（A7）默认关，test_chat_tools.py 里打开

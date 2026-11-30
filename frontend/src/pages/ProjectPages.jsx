@@ -13,7 +13,6 @@ import ConfirmCard from "../components/ConfirmCard.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import Members from "../components/Members.jsx";
-import ProjectRail from "../components/ProjectRail.jsx";
 import Retention from "../components/Retention.jsx";
 import RunPanel from "../components/RunPanel.jsx";
 import StrictCards from "../components/StrictCards.jsx";
@@ -26,7 +25,7 @@ export function LocateLink({ code, node }) {
   return <Link className="locate" to={`${base(code)}?focus=${encodeURIComponent(node)}`} title="回全景并高亮这个节点">⌖ 全景</Link>;
 }
 
-// 项目栏 + 页面；交付件页（/deliverables/Dx）面包屑显示 项目 / 输出 / Dx
+// 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 输出 / Dx
 export function ProjectLayout() {
   const { code } = useParams();
   const { pathname } = useLocation();
@@ -44,17 +43,14 @@ export function ProjectLayout() {
   }, [code, user?.username]);
   const onSettings = pathname.endsWith("/settings");
   return (
-    <div className="proj-layout">
-      <ProjectRail code={code} />
-      <div className="content">
-        {alone && !onSettings && (
-          <div className="note-amber" role="status" aria-label="待配项目成员">
-            这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
-          </div>
-        )}
-        {dcode && <div className="sub">{code} / <Link to={`${base(code)}/output`}>输出</Link> / {decodeURIComponent(dcode)}</div>}
-        <Outlet />
-      </div>
+    <div className="content">
+      {alone && !onSettings && (
+        <div className="note-amber" role="status" aria-label="待配项目成员">
+          这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
+        </div>
+      )}
+      {dcode && <div className="sub">{code} / <Link to={`${base(code)}/output`}>输出</Link> / {decodeURIComponent(dcode)}</div>}
+      <Outlet />
     </div>
   );
 }

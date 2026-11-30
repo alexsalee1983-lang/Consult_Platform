@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { Loading, TopBar } from "../components/common.jsx";
 import { useKbMeta } from "../components/kb.jsx";
 
-// 五期 A51 规划与规则（知识中心改版方案 v3.1 第三节，咨询业务负责人）：v1 先只读列出现行的服务产品与行业；
+// 五期 A52 规划与规则（知识中心改版方案 v3.1 第三节，咨询业务负责人）：v1 先只读列出现行的服务产品与行业；
 // 新建 / 停用产品、行业、地区，新增来源，自动发布门槛与交付件自主度的页面编辑在后续工作项实现，
 // 现阶段改动仍走仓库产品配置与运行层配置（系统管理员，须填理由）。
 export default function KbRules() {

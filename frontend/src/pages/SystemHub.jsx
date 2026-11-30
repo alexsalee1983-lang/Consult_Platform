@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { hasRole, isAuditor, isKnowledge, isSysAdmin, useAuth } from "../auth.jsx";
 import { TopBar } from "../components/common.jsx";
 
-// 五期 A51 系统 · 运行与审计（知识中心改版方案 v3.1 第三节）：排查与对账用的页面归拢到这里，不再占侧栏。
+// 五期 A52 系统 · 运行与审计（知识中心改版方案 v3.1 第三节）：排查与对账用的页面归拢到这里，不再占侧栏。
 // 每张卡按角色显示，路由本身的权限不变。
 export const SYSTEM_PAGES = [
   { to: "/indicators", label: "指标看板", desc: "交付与知识运营指标、自动化账本", show: (u) => hasRole(u, "project_lead") },

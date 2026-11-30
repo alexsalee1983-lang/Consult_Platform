@@ -5,7 +5,7 @@ import KbMap from "./KbMap.jsx";
 import KbReadiness from "./KbReadiness.jsx";
 import KbUsage from "./KbUsage.jsx";
 
-// 五期 A51 知识健康（知识中心改版方案 v3.1 第三节）：原“知识地图与健康”“就绪度看板”“知识使用统计”合成一页，
+// 五期 A52 知识健康（知识中心改版方案 v3.1 第三节）：原“知识地图与健康”“就绪度看板”“知识使用统计”合成一页，
 // 所有业务角色只读；逐条明细（贡献者、待复审、反馈条目、专家校准、使用统计）只给知识专家、知识管理员。
 export const HEALTH_TABS = [
   { id: "cover", label: "覆盖与缺口" },

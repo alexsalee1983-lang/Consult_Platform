@@ -25,7 +25,7 @@ function level(n) {
   return "cov-gap";
 }
 
-// 五期 A51：嵌在“知识健康”里（embed 不出标题栏）；非知识专家、知识管理员只看计数，不看贡献者和待复审明细。
+// 五期 A52：嵌在“知识健康”里（embed 不出标题栏）；非知识专家、知识管理员只看计数，不看贡献者和待复审明细。
 export default function KbMap({ embed = false, knowledge = true }) {
   const meta = useKbMeta();
   const [s, setS] = useState(null);

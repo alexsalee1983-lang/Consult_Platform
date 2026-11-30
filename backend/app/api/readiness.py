@@ -1,4 +1,4 @@
-"""就绪度看板（三期 F2②）：GET /api/kb/readiness?days=90，五期 A51 起并入知识健康，所有业务角色只读。
+"""就绪度看板（三期 F2②）：GET /api/kb/readiness?days=90，五期 A52 起并入知识健康，所有业务角色只读。
 
 只返回章节编号与标题、知识 key、条目类型和计数，不含条目正文；口径见 app/kb/readiness.py。
 """

@@ -526,13 +526,13 @@ def list_versions(status: str = Query("", max_length=16), mine: bool = False,
     return _page(db, stmt, limit, offset).items
 
 
-# 知识健康里只给知识专家、知识管理员的逐条明细（五期 A51）
+# 知识健康里只给知识专家、知识管理员的逐条明细（五期 A52）
 KB_STATS_DETAIL = ("feedback", "calibration", "repeated_zero_hit_questions_30d", "contributors")
 
 
 @router.get("/stats")
 def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    """知识健康（设计稿 06；五期 A51 起所有业务角色只读）。“零命中检索”只有次数：审计不记检索词原文，看不到具体问题。
+    """知识健康（设计稿 06；五期 A52 起所有业务角色只读）。“零命中检索”只有次数：审计不记检索词原文，看不到具体问题。
 
     非知识专家、知识管理员只拿计数（覆盖矩阵、缺口、就绪类计数），不含逐条明细：顾问反馈条目、专家校准、
     重复零命中问题、贡献者。"""

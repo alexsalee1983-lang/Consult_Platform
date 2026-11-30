@@ -31,7 +31,7 @@ function Kpi({ cap, value, sub }) {
   );
 }
 
-export default function KbReadiness({ embed = false }) {   // 五期 A51：嵌在“知识健康”里不出标题栏
+export default function KbReadiness({ embed = false }) {   // 五期 A52：嵌在“知识健康”里不出标题栏
   const meta = useKbMeta();
   const [days, setDays] = useState(90);
   const [r, setR] = useState(null);
