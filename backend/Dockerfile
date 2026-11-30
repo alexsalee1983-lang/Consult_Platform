@@ -3,6 +3,13 @@
 FROM python:3.12-slim
 # 打上基础镜像发布后的系统安全更新（trivy 扫描，docs/安全扫描.md）
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+# 四期 A50：扫描件、图片本地离线文字识别。Tesseract（Apache-2.0）+ poppler-utils 的 pdftoppm（GPL，独立命令行调用）；
+# 版本随基础镜像的 Debian 稳定版源（发行版内只做安全更新），实际版本由测试机构建后记入 PR，语言包覆盖国内与海外首批地区；运行期不联网。镜像约增 120MB。
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      tesseract-ocr poppler-utils \
+      tesseract-ocr-chi-sim tesseract-ocr-chi-tra tesseract-ocr-eng tesseract-ocr-fra tesseract-ocr-por \
+      tesseract-ocr-tha tesseract-ocr-vie tesseract-ocr-ind tesseract-ocr-msa \
+    && rm -rf /var/lib/apt/lists/*
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
