@@ -179,6 +179,8 @@ class Settings(BaseSettings):
     sign_separation_exempt: str = "D3"
     # 门禁 0 问题时“核对与签署合并”、项目经理可批量签的交付件
     merged_sign_deliverables: str = "D3"
+    # 五期 A21：基线交付包项目（虚拟项目代号，逗号分隔）；依据变化时自动出增量版 / 更正版，见 app/project/basis_lock.py
+    baseline_projects: str = "SOC-BASE,IRE-BASE"
     # 普通检索的重排分数下限：只挡掉趋近 0 分的无关结果（测试 #34：该查不到的 S011 得分 0.0003～0.0008）。
     # 比依据查询宽得多，宁可多给几条弱相关的；已定（决策记录 2026-11-20）；与 KB_BASIS_MIN_RERANK 一起，生产换向量或重排模型后重新校准。
     kb_search_min_rerank: float = 0.005
