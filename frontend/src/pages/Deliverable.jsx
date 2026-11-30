@@ -7,6 +7,7 @@ import AssistPanel from "../components/AssistPanel.jsx";
 import KbSidebar from "../components/KbSidebar.jsx";
 import CommentsPanel from "../components/CommentsPanel.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
+import BasisPanel from "../components/BasisPanel.jsx";
 import Customizations from "../components/Customizations.jsx";
 import DocBody from "../components/DocBody.jsx";
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
@@ -39,7 +40,7 @@ import { knowledgeLine } from "../kbUsage.js";
 
 const SOURCE_ROWS = [["evidence", "客户证据", "var(--ok)"], ["knowledge", "知识库", "var(--cyan)"], ["inferred", "模型推断", "var(--vio)"]];
 const EVIDENCE_KIND = { D: "客户资料", I: "访谈纪要", O: "现场观察" };
-const ACTION_NAMES = { submit: "提交签署", sign: "签署", return: "退回修改", reopen: "客户意见重开修订" };
+const ACTION_NAMES = { submit: "提交签署", sign: "签署", return: "退回修改", reopen: "客户意见重开修订", correct: "依据变更重开（更正版 / 增量版）" };
 
 function fmt(t) {
   return t ? new Date(t).toLocaleString("zh-CN", { hour12: false }).replace(/:\d{2}$/, "") : "";
@@ -725,6 +726,7 @@ export default function Deliverable({ code, dcode }) {
           <Customizations code={code} dcode={dcode} seq={cur} editable={editable && !signed} onChanged={load} />
           {mode === 1 && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           <SignFlow code={code} dcode={dcode} d={d} so={so} isManager={isManager} onChanged={load} />
+          <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
         </div>

@@ -414,6 +414,10 @@ export const api = {
   // 四期 A26：D3 核对与签署合并、一键修订、客户意见回路、D3 批量签
   signMerged: (code, dcode) => request(`${dpath(code, dcode)}/signoff/merged`, { method: "POST" }),
   reviseState: (code, dcode) => request(`${dpath(code, dcode)}/revise`),
+  // 五期 A21：签署锁定的依据清单、一键生成更正版 / 增量版、基线交付包
+  basis: (code, dcode) => request(`${dpath(code, dcode)}/basis`),
+  startCorrection: (code, dcode) => request(`${dpath(code, dcode)}/correction`, { method: "POST" }),
+  baseline: (code) => request(`/api/projects/${encodeURIComponent(code)}/baseline`),
   revise: (code, dcode) => request(`${dpath(code, dcode)}/revise`, { method: "POST" }),
   // 四期 A35 改稿：审阅清单、改动意图、不满意刷新（reason 四选一，seq 为 null 指整件）、一键回退
   reviewList: (code, dcode) => request(`${dpath(code, dcode)}/review-list`),

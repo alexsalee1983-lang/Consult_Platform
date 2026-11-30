@@ -260,6 +260,10 @@ def gate(db: Session, d: Deliverable) -> Gate:
     marked = [str(s.seq) for s in d.sections if s.stale_reason]
     if marked:                                 # 四期 A31⑫：上游变更或修订冲突标“需更新”的章，改写后才放行
         reasons.append(f"第 {'、'.join(marked)} 章因上游变更需更新，复核改写后重新评审")
+    from . import basis_lock                   # 五期 A21：更正版 / 增量版草稿里的“待更正”标记删掉前不放行
+    unfixed = basis_lock.marked_sections(d)
+    if unfixed:
+        reasons.append(f"第 {'、'.join(map(str, unfixed))} 章还有“待更正”标记，按现行依据改写受影响段落并删去标记后重新评审")
     r = latest_done_review(db, d)
     if r is None:
         reasons.append("还没有完成的质量评审")

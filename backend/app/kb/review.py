@@ -374,6 +374,9 @@ def publish(db: Session, v: KbVersion) -> None:
         from ..services import quality_incidents
 
         quality_incidents.register_signed_basis(db, item.doc_id)
+    from ..project import basis_lock               # 五期 A21：基线包依据变化，自动出增量版 / 更正版
+
+    basis_lock.on_kb_published(db)
 
 
 def retire(db: Session, user: User, item: KbItem, reason: str) -> KbItem:
