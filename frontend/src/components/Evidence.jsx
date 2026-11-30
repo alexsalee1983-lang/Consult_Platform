@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api, EVIDENCE_STATUS } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import BatchUpload from "./BatchUpload.jsx";
 
+const DOC_ACCEPT = ".docx,.pdf,.xlsx,.pptx,.txt,.md,.csv";
+const DOC_MAX_BYTES = 20 * 1024 * 1024;   // 与后端 parse.MAX_BYTES 一致
 const TABS = [["all", "全部"], ["document", "资料"], ["interview", "访谈"], ["observation", "观察"]];
 
 // 证据详情：纪要 / 观察显示正文，资料显示解析后的前若干节
@@ -159,18 +162,6 @@ export default function Evidence({ code, strict, items, onChange }) {
   const [open, setOpen] = useState(null);
   const [mode, setMode] = useState(null);       // null / note
   const [msg, setMsg] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const fileRef = useRef(null);
-
-  const upload = (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setBusy(true);
-    setMsg(null);
-    api.uploadDocument(code, file).then((ev) => { setMsg({ ok: `已收到，编号 ${ev.code}，正在后台解析` }); onChange(); })
-      .catch((err) => setMsg({ err: err.message })).finally(() => setBusy(false));
-  };
 
   const shown = (items || []).filter((e) => tab === "all" || e.kind === tab);
   return (
@@ -179,12 +170,15 @@ export default function Evidence({ code, strict, items, onChange }) {
         <h2 className="h2">项目证据</h2>
         {!strict && (
           <div className="row">
-            <button className="btn sm" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? "上传中…" : "上传客户资料"}</button>
             <button className="btn sm" onClick={() => setMode(mode === "note" ? null : "note")}>录入纪要 / 观察</button>
-            <input ref={fileRef} type="file" hidden onChange={upload} accept=".docx,.pdf,.xlsx,.pptx,.txt,.md,.csv" />
           </div>
         )}
       </div>
+      {!strict && (
+        <BatchUpload compact label="上传客户资料（可多选）" accept={DOC_ACCEPT} maxBytes={DOC_MAX_BYTES}
+          send={(file, onProgress) => api.uploadDocument(code, file, "", onProgress)}
+          onDone={() => onChange()} doneText={(ev) => `编号 ${ev.code}，正在后台解析`} />
+      )}
       {strict && <div className="sub">严格档：资料不出客户现场，平台不收客户资料和纪要，只收去标识摘要卡。</div>}
       {msg && <div className={msg.err ? "err sub" : "sub"} style={msg.ok ? { color: "var(--ok)" } : undefined}>{msg.err || msg.ok}</div>}
       {mode === "note" && (
