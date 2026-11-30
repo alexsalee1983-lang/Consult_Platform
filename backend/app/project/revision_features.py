@@ -16,16 +16,25 @@
 - 不存正文和标题：只存章节键（交付件代号.章节序号）、计数、改动幅度均值和摘录哈希（audit.digest，16 位）。
 - 开关沿用 settings.f4_revision_mining（生产不开）；严格档、客户不同意回流的项目不写。
 - 审计只记计数（mine 的审计里记 features 行数）。
+
+五期 C17 改稿蒸馏规则：从上面特征归纳的规则写在 products/revision_rules/<产品>.yaml（开发线 2 起草，标“待专家认可”），
+专家认可后 status 改“已认可”才进起草提示（prompt_hint）；规则文本不含项目数据，不受 F4 开关影响。
 """
 from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable
+from pathlib import Path
+
+import yaml
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from ..core.audit import digest
+from ..kb.controls import FORBIDDEN
+from ..products import config
+from ..services import guard
 from ..models import Deliverable, KbPracticeDecision, KbUpload, KbVersion, Project, RevisionFeature
 from . import review_issues
 from .revision_mining import Change, enabled
@@ -113,16 +122,77 @@ HINT_TEXT = {"fact": "数字、日期、来源常被改正：每个数字和日�
              "wording": "措辞常被润色：句子写短、先结论后依据"}
 
 
-def prompt_hint(db: Session, dcode: str | None) -> str:
-    """起草前提示（第七节 6“下次起草减少同类修改”）：该交付件在线改稿同类修改累计 ≥3 次的给一句提醒。
-    跨项目只用计数（特征表不存正文），开关关时返回空串。"""
-    if not dcode or not enabled():
+RULE_STATUSES = ("待专家认可", "已认可", "不采纳")
+RULE_SIGNALS = ("fact", "tone", "wording", "delete", "rewrite", "add", "waiver")
+RULES_DIR = "revision_rules"
+
+
+def load_rules(product: str, base: Path | None = None) -> list[dict]:
+    """读 products/revision_rules/<产品小写>.yaml 的 rules 列表；文件不存在返回空列表。"""
+    f = (base or config.catalog_dir()) / "products" / RULES_DIR / f"{product.lower()}.yaml"
+    if not f.is_file():
+        return []
+    return list((yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("rules") or [])
+
+
+def validate_rules(base: Path | None = None) -> list[str]:
+    """校验全部规则文件，返回问题清单（空 = 通过）：编号唯一且带产品前缀、交付件存在、类别与状态合法、
+    文字不含机密级内容和资质结论用语。"""
+    base = base or config.catalog_dir()
+    products = config.load(base).products
+    out: list[str] = []
+    for f in sorted((base / "products" / RULES_DIR).glob("*.yaml")):
+        code = f.stem.upper()
+        if code not in products:
+            out.append(f"{f.name}：没有产品 {code}")
+            continue
+        dcodes = {d.code for d in products[code].deliverables} | {"*"}
+        seen: set[str] = set()
+        for r in load_rules(code, base):
+            rid = str(r.get("id", ""))
+            where = f"{f.name} {rid}"
+            if not rid.startswith(f"{code}-R"):
+                out.append(f"{where}：编号应以 {code}-R 前缀开头")
+            if rid in seen:
+                out.append(f"{where}：编号重复")
+            seen.add(rid)
+            if r.get("deliverable") not in dcodes:
+                out.append(f"{where}：交付件 {r.get('deliverable')} 不在 {code} 产品里")
+            if r.get("signal") not in RULE_SIGNALS:
+                out.append(f"{where}：signal {r.get('signal')} 应为 {'/'.join(RULE_SIGNALS)} 之一")
+            if r.get("status") not in RULE_STATUSES:
+                out.append(f"{where}：status {r.get('status')} 应为 {'/'.join(RULE_STATUSES)} 之一")
+            text = f"{r.get('rule', '')}\n{r.get('basis', '')}"
+            if not str(r.get("rule", "")).strip():
+                out.append(f"{where}：rule 为空")
+            if hit := [t for t in FORBIDDEN if t in text]:
+                out.append(f"{where}：含资质结论用语（{'、'.join(hit)}）")
+            if guard.check(text).blocked:
+                out.append(f"{where}：含机密级内容")
+    return out
+
+
+def _approved(product: str | None, dcode: str) -> list[str]:
+    if not product:
+        return []
+    return [str(r["rule"]) for r in load_rules(product)
+            if r.get("status") == "已认可" and r.get("deliverable") in (dcode, "*")]
+
+
+def prompt_hint(db: Session, dcode: str | None, product: str | None = None) -> str:
+    """起草前提示（第七节 6“下次起草减少同类修改”）：
+    1. 该交付件在线改稿同类修改累计 ≥3 次的给一句提醒（跨项目只用计数，特征表不存正文；开关关时不给）；
+    2. 五期 C17：本产品经专家认可的改稿蒸馏规则（本交付件或 * 通用）。"""
+    if not dcode:
         return ""
-    q = (select(RevisionFeature.kind, func.sum(RevisionFeature.count))
-         .where(RevisionFeature.source == "rework", RevisionFeature.section_key.like(f"{dcode}.%"))
-         .group_by(RevisionFeature.kind))
-    tips = [HINT_TEXT[k] for k, n in sorted(db.execute(q)) if k in HINT_TEXT and int(n or 0) >= HINT_MIN]
-    return ("# 以往改稿提醒（平台按改稿记录统计）\n" + "\n".join(f"- {t}" for t in tips)) if tips else ""
+    tips: list[str] = []
+    if enabled():
+        q = (select(RevisionFeature.kind, func.sum(RevisionFeature.count))
+             .where(RevisionFeature.source == "rework", RevisionFeature.section_key.like(f"{dcode}.%"))
+             .group_by(RevisionFeature.kind))
+        tips = [HINT_TEXT[k] for k, n in sorted(db.execute(q)) if k in HINT_TEXT and int(n or 0) >= HINT_MIN]
+    tips += _approved(product, dcode)
+    return ("# 以往改稿提醒（平台按改稿记录统计与专家认可的改稿规则）\n" + "\n".join(f"- {t}" for t in tips)) if tips else ""
 
 
 def _by_month(db: Session, ids: list[int]) -> list[dict]:

@@ -24,13 +24,9 @@ MAX_EXTRA = 100
 
 
 def _product(db: Session, project: Project) -> str:
-    from ..products import config
     from . import configs
 
-    try:
-        return str(configs.snapshot(db, project).get("product") or "")
-    except config.CatalogError:
-        return ""
+    return configs.product(db, project)
 
 
 def _excerpt(snippet: str) -> str:
