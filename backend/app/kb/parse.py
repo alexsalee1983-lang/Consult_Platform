@@ -7,18 +7,21 @@
 - 网页（.html/.htm）用标准库 html.parser 去标签取正文，丢弃脚本、样式、导航、页头页脚；h1～h6 作章节标题。
 - 四期 A49：只设所有者口令（无打开口令）的 PDF 先用空口令解开再解析；Excel（.xlsx，标准库读，每个工作表一节、每行一段，
   公式只取缓存值，带宏拒收）；PowerPoint（.pptx，每页一节，取文本框、表格、备注，隐藏页不取）；OSCAL catalog JSON（每个控制项一节）。
-- 扫描件（PDF 每页几乎没有文字）判为不支持：OCR 一期不做（决策记录 2026-11-08），提示提供文字版。
+- 扫描件（PDF 每页几乎没有文字）与图片（.png/.jpg）：四期 A50 起本地离线文字识别（ocr.py，Tesseract），ParsedDoc.ocr 标记、
+  ocr_confidence 记平均置信度；引擎缺失或 KB_OCR_ENABLED=false 时仍拒收，提示提供文字版。
+  allow_ocr=False 时（投料入口同步检查）遇到要识别的文件抛 NeedsOcr，由后台任务再识别。
 - 解析结果只给调用方，不写日志；出错时只抛 ParseError 的安全说明，不带文件内容。
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
 import zipfile
 from xml.etree import ElementTree as ET
 from html.parser import HTMLParser
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 MAX_BYTES = 20 * 1024 * 1024          # 单个文件上限（nginx 上限 50MB，这里更严）
 MAX_CHARS = 2_000_000                  # 解析后正文上限
@@ -28,14 +31,23 @@ CHUNK_CHARS = 800                      # 检索片段目标长度
 CHUNK_OVERLAP = 100
 
 EXTENSIONS = {".docx": "docx", ".pdf": "pdf", ".md": "markdown", ".markdown": "markdown", ".txt": "text",
-              ".html": "html", ".htm": "html", ".xlsx": "xlsx", ".pptx": "pptx", ".json": "oscal"}
+              ".html": "html", ".htm": "html", ".xlsx": "xlsx", ".pptx": "pptx", ".json": "oscal",
+              ".png": "image", ".jpg": "image", ".jpeg": "image"}
+IMAGE_MAGIC = (bytes.fromhex("89504e470d0a1a0a"), bytes.fromhex("ffd8ff"))   # PNG、JPEG 文件头
 ZIP_PART = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml", "pptx": "ppt/presentation.xml"}
 KINDS_MSG = ("Word（.docx）、PDF、Excel（.xlsx）、PowerPoint（.pptx）、OSCAL 控制框架（.json）、"
-             "Markdown（.md）、网页（.html）和纯文本（.txt）")
+             "Markdown（.md）、网页（.html）、纯文本（.txt）和图片（.png、.jpg，文字识别）")
 
 
 class ParseError(ValueError):
     """解析失败的原因（可展示给用户，不含文件内容）。"""
+
+
+class NeedsOcr(ParseError):
+    """要文字识别、但调用方要求先不识别（投料入口同步检查，识别放后台任务）。"""
+
+
+SCANNED_MSG = "这是扫描件（几乎没有可提取的文字），平台未启用文字识别，请提供文字版 PDF 或 Word"
 
 
 @dataclass
@@ -50,6 +62,8 @@ class ParsedDoc:
     sections: list[Section] = field(default_factory=list)
     pages: int = 0
     hidden: int = 0         # 入口清洗去掉的隐藏文字段数、不可见字符个数（B42）
+    ocr: bool = False       # 四期 A50：正文来自文字识别
+    ocr_confidence: float | None = None   # 文字识别平均置信度（0～100），非识别件为 None
 
     @property
     def chars(self) -> int:
@@ -59,8 +73,8 @@ class ParsedDoc:
         return "\n\n".join(f"{s.heading}\n{s.text}" if s.heading else s.text for s in self.sections)
 
     def to_json(self) -> dict:
-        return {"kind": self.kind, "pages": self.pages, "chars": self.chars,
-                "sections": [asdict(s) for s in self.sections]}
+        return {"kind": self.kind, "pages": self.pages, "chars": self.chars, "ocr": self.ocr,
+                "ocr_confidence": self.ocr_confidence, "sections": [asdict(s) for s in self.sections]}
 
 
 def detect_kind(filename: str, data: bytes) -> str:
@@ -74,26 +88,79 @@ def detect_kind(filename: str, data: bytes) -> str:
         raise ParseError(f"文件内容不是 .{kind} 格式")
     if kind == "pdf" and not data.lstrip()[:5].startswith(b"%PDF-"):
         raise ParseError("文件内容不是 PDF 格式")
+    if kind == "image" and not data.startswith(IMAGE_MAGIC):
+        raise ParseError("文件内容不是 PNG 或 JPEG 图片")
     if kind == "html" and not re.search(rb"<[a-zA-Z!]", data[:65536]):
         raise ParseError("文件内容不是网页格式")
     return kind
 
 
-def parse(filename: str, data: bytes) -> ParsedDoc:
+def parse(filename: str, data: bytes, allow_ocr: bool = True) -> ParsedDoc:
     if not data:
         raise ParseError("文件是空的")
     if len(data) > MAX_BYTES:
         raise ParseError(f"文件超过 {MAX_BYTES // 1024 // 1024}MB")
     kind = detect_kind(filename, data)
-    doc = {"docx": _docx, "pdf": _pdf, "markdown": _markdown, "html": _html, "text": _text,
-           "xlsx": _xlsx, "pptx": _pptx, "oscal": _oscal}[kind](data)
+    if kind in ("pdf", "image") and allow_ocr and (seen := _recalled(data)) is not None:
+        return seen
+    if kind == "pdf":
+        doc = _pdf(data, allow_ocr)
+    elif kind == "image":
+        doc = _image(data, allow_ocr)
+    else:
+        doc = {"docx": _docx, "markdown": _markdown, "html": _html, "text": _text,
+               "xlsx": _xlsx, "pptx": _pptx, "oscal": _oscal}[kind](data)
     _clean(doc)
     doc.sections = [s for s in doc.sections if s.text.strip()]
     if not doc.sections:
         raise ParseError("没有解析出文字内容")
     if doc.chars > MAX_CHARS:
         raise ParseError(f"正文超过 {MAX_CHARS // 10000} 万字，请拆分后上传")
+    if doc.ocr:
+        _remember_ocr(data, doc)
     return doc
+
+
+_OCR_SEEN: dict[str, ParsedDoc] = {}   # 原件 sha256 → 识别结果（同一进程内切条、核验多次解析同一原件时不再重识别）
+_OCR_SEEN_MAX = 8
+
+
+def _remember_ocr(data: bytes, doc: ParsedDoc) -> None:
+    if len(_OCR_SEEN) >= _OCR_SEEN_MAX:
+        _OCR_SEEN.pop(next(iter(_OCR_SEEN)))
+    _OCR_SEEN[hashlib.sha256(data).hexdigest()] = doc
+
+
+def _recalled(data: bytes) -> ParsedDoc | None:
+    d = _OCR_SEEN.get(hashlib.sha256(data).hexdigest())
+    return None if d is None else replace(d, sections=[replace(s) for s in d.sections])
+
+
+def ocr_confidence(data: bytes) -> float | None:
+    """本进程解析过、且来自文字识别的原件返回平均置信度；否则 None。"""
+    d = _OCR_SEEN.get(hashlib.sha256(data).hexdigest())
+    return None if d is None else d.ocr_confidence
+
+
+def _ocr_doc(kind: str, pages: list) -> ParsedDoc:
+    words = sum(p.words for p in pages)
+    conf = round(sum(p.confidence * p.words for p in pages) / words, 1) if words else 0.0
+    return ParsedDoc(kind, [Section(f"第 {i} 页", p.text.strip()) for i, p in enumerate(pages, 1) if p.text.strip()],
+                     pages=len(pages), ocr=True, ocr_confidence=conf)
+
+
+def _image(data: bytes, allow_ocr: bool) -> ParsedDoc:
+    from . import ocr
+
+    if not ocr.available():
+        raise ParseError("图片要文字识别，平台未启用文字识别，请提供文字版 PDF 或 Word")
+    if not allow_ocr:
+        raise NeedsOcr("图片要文字识别")
+    suffix = ".png" if data.startswith(IMAGE_MAGIC[0]) else ".jpg"
+    try:
+        return _ocr_doc("image", [ocr.image_bytes(data, suffix)])
+    except ocr.OcrError as e:
+        raise ParseError(str(e)) from e
 
 
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
@@ -361,8 +428,10 @@ def _docx_blocks(d, hidden: list[int]):
             yield "\n".join(rows)
 
 
-def _pdf(data: bytes) -> ParsedDoc:
+def _pdf(data: bytes, allow_ocr: bool = True) -> ParsedDoc:
     import pypdf
+
+    from . import ocr
 
     try:
         reader = pypdf.PdfReader(io.BytesIO(data))
@@ -383,7 +452,14 @@ def _pdf(data: bytes) -> ParsedDoc:
         raise ParseError("PDF 无法打开（可能已损坏）") from e
     total = sum(len(re.sub(r"\s", "", p)) for p in pages)
     if n and total / n < SCANNED_CHARS_PER_PAGE:
-        raise ParseError("这是扫描件（几乎没有可提取的文字），一期不做文字识别，请提供文字版 PDF 或 Word")
+        if not ocr.available(pdf=True):
+            raise ParseError(SCANNED_MSG)
+        if not allow_ocr:
+            raise NeedsOcr("这是扫描件，要文字识别")
+        try:
+            return _ocr_doc("pdf", ocr.pdf_bytes(data, n))
+        except ocr.OcrError as e:
+            raise ParseError(str(e)) from e
     return ParsedDoc("pdf", [Section(f"第 {i} 页", p) for i, p in enumerate(pages, 1) if p], pages=n)
 
 

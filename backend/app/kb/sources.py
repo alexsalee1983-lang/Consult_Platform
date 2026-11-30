@@ -36,7 +36,7 @@ from datetime import date
 from pathlib import Path
 
 from ..services import guard
-from . import labels, parse
+from . import labels, ocr, parse
 from .meta import MetaError
 from .files import Entry, EntryError, format_entry, parse_entry
 from .items import ItemMeta, VersionContent
@@ -489,12 +489,13 @@ def _key(d: Doc, part: str) -> str:
     return src_key(d.title, part)
 
 
-def to_entry(d: Doc, p: Piece) -> Entry:
+def to_entry(d: Doc, p: Piece, ocr: bool = False) -> Entry:
+    """ocr：原件来自文字识别（A50），来源说明标“文字识别”。"""
     head = f"{p.clause} {p.heading}".strip()
     # 标准条款号前带标准号：条款号 8.1.4.1 形似 IP，机密级检测据“GB/T ××× 8.1.4.1”认作条款号
     shown = f"{d.code} {head}" if d.mode not in ("law", "item", "article") and d.code else head
     body = f"## {shown}\n\n{CATALOG_NOTE if d.mode == 'catalog' else p.text[:MAX_CLAUSE_CHARS]}"
-    detail = " ".join(x for x in ("公开资料：", d.publisher, d.code, d.url) if x).replace("： ", "：")
+    detail = " ".join(x for x in ("公开资料（文字识别）：" if ocr else "公开资料：", d.publisher, d.code, d.url) if x).replace("： ", "：")
     summary = " ".join(x for x in (d.title, d.code, p.context, head) if x)
     e = Entry(key=_key(d, p.key_part),
               meta=ItemMeta(layer="L4", domain=d.domain, product="GEN", doc_type="SRC", stage="通用",
@@ -527,6 +528,7 @@ def _split_piece(p: Piece) -> list[Piece]:
 def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], str]:
     """返回 (条目, [(key, 退回原因)], 说明)。"""
     lines = _lines(parse.parse(d.file, data))
+    is_ocr = parse.ocr_confidence(data) is not None
     if d.mode == "law":
         pieces = split_law(_body(lines))
     elif d.mode == "item":
@@ -542,7 +544,7 @@ def split_doc(d: Doc, data: bytes) -> tuple[list[Entry], list[tuple[str, str]], 
         if d.mode != "catalog" and not p.text:
             continue
         try:
-            e = to_entry(d, p)
+            e = to_entry(d, p, ocr=is_ocr)
         except EntryError as ex:
             rejected.append((_key(d, p.key_part), str(ex)))
             continue
@@ -567,6 +569,7 @@ VERIFY_RULES = {
     "complete": "切出了条款（机密级检测退回的条款不入库，单列）",
     "continuous": "法规条号从第一条起连续、附件项号从一起连续，没有漏切",
     "timely": "现行有效：已施行（施行日期不晚于今天）且没有废止、被替代（三期 B20；不满足的转人工确认）",
+    "ocr_confidence": "不是文字识别件，或文字识别平均置信度不低于 KB_OCR_MIN_CONFIDENCE（四期 A50；低的转人工核对）",
 }
 # 境外（决策记录 2026-11-16）：南非、尼日利亚、马来西亚政府域名，塞内加尔 vie-publique.sn；
 # 原法规库拒绝脚本下载的替代来源：新加坡公报和监管机构、印尼部委法规库、越南法规库和政府公报、
@@ -612,6 +615,9 @@ def verify(d: Doc, data: bytes, entries: list[Entry], rejected: list[tuple[str, 
         failed.append("complete")
     if d.status != "current" or (d.effective is not None and d.effective > date.today()):
         failed.append("timely")
+    conf = parse.ocr_confidence(data)
+    if conf is not None and conf < ocr.min_confidence():
+        failed.append("ocr_confidence")
     if d.mode == "law":
         got = {e.key for e in entries} | {k for k, _ in rejected}      # 退回的条款也算切出来了
         for ln in _body(_lines(parse.parse(d.file, data))):
