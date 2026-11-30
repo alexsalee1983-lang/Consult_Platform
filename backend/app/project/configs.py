@@ -81,6 +81,14 @@ def snapshot(db: Session, project: Project) -> dict[str, Any]:
     return config.check_snapshot(row.snapshot)
 
 
+def product(db: Session, project: Project) -> str:
+    """项目的产品代号（SOC / IRE …）；配置坏了返回空串。"""
+    try:
+        return str(snapshot(db, project).get("product") or "")
+    except config.CatalogError:
+        return ""
+
+
 def info(db: Session, project: Project) -> dict[str, Any]:
     """项目接口返回体里的产品信息；配置坏了不影响看项目。"""
     try:

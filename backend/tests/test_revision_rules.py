@@ -14,6 +14,7 @@ from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.products import config
 from app.project import revision_features as rf
+from tests.test_runs import _note, _run, _work, model, proj  # noqa: F401
 
 
 def test_repo_rules_valid_and_all_pending():
@@ -72,3 +73,17 @@ def test_validate_rejects_bad_rules(tmp_catalog):
     problems = "\n".join(rf.validate_rules(tmp_catalog))
     for want in ("D99", "重复", "通过", "other", "测评结论", "机密级", "前缀"):
         assert want in problems, want
+
+
+def test_approved_rule_reaches_chain_prompt(proj, model, monkeypatch):  # noqa: F811
+    """回归（CI #608）：交付链起草步骤按项目配置快照取产品（Project 没有 product 字段），已认可规则进起草提示。"""
+    rules = {"SOC": [_rule("SOC-R01", "D5", "已认可", "设计目标逐条对应差距编号")]}
+    monkeypatch.setattr(rf, "load_rules", lambda product, base=None: rules.get(product, []))
+    code, c = proj
+    _note(c, code)
+    r = c.post(f"/api/projects/{code}/runs")
+    assert r.status_code == 202, r.text
+    _work()
+    assert _run(c, code, r.json()["id"])["status"] == "done"
+    assert "设计目标逐条对应差距编号" in model.prompt("起草 D5")
+    assert "设计目标逐条对应差距编号" not in model.prompt("起草 D8")
