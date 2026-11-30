@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
+import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
 import { AgentBar, AgentViewProvider } from "./components/AgentActivity.jsx";
@@ -32,13 +32,12 @@ import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
 import Users from "./pages/Users.jsx";
 
-// 进项目后全局导航收成窄栏（只留图标），第二栏给项目栏（四期 A37，8.1）
+// 左栏一栏到底：进项目后全局导航收成图标条，同一栏换成项目栏（五期 A51，取代四期 A37 的窄栏 + 第二栏）
 function Shell() {
-  const { pathname } = useLocation();
   return (
     <RequireAuth>
       <AgentViewProvider>
-        <div className={pathname.startsWith("/project/") ? "layout narrow" : "layout"}>
+        <div className="layout">
           <Sidebar />
           <main className="content"><AgentBar /><Outlet /></main>
         </div>

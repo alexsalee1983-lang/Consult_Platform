@@ -23,6 +23,8 @@ const { OutputPage, ProjectLayout, RequirementsPage, SettingsPage } = await impo
 const { default: Drawer } = await import("../components/Drawer.jsx");
 const { todos } = await import("../cockpit/view.js");
 const { default: Members } = await import("../components/Members.jsx");
+const { default: Sidebar } = await import("../components/Sidebar.jsx");
+const { default: ProjectRail } = await import("../components/ProjectRail.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);   // Node 25+ 自带的 localStorage 会盖住 jsdom 的
@@ -89,7 +91,7 @@ test("待办按影响排序：卡住下游越多越靠前，同影响确认卡�
   expect(todos(PANO).map((t) => [t.id, t.impact])).toEqual([["card:7", 3], ["card:8", 2], ["sign:D1", 0]]);
 });
 
-test("全景三块：顶部一行（进度环、第 N 周 · 阶段、还差几件、按期）→ 关口进度线 → 过关口还差 + 待我处理；泳道图与行动条已取消", async () => {
+test("全景三块：顶部一行（第 N 周 · 阶段、还差几件、按期）→ 关口进度线 → 过关口还差 + 待我处理；泳道图与行动条已取消", async () => {
   stubOverview();
   const c = await render(<Overview code="BANK-A" />);
   expect(c.querySelector("h1").textContent).toBe("项目驾驶舱 · 安全运营中心建设");
@@ -97,7 +99,7 @@ test("全景三块：顶部一行（进度环、第 N 周 · 阶段、还差几�
   const hero = c.querySelector('section[aria-label="项目进度"]');
   expect(hero.textContent).toContain("第 3 周 · 调研阶段");
   expect(hero.textContent).toContain("过关口 2「调研」还差 1 件事");
-  expect(hero.querySelector(".ring").getAttribute("aria-label")).toBe("已签署 0 / 1");
+  expect(hero.querySelector(".ring")).toBeNull();   // 进度环只留左栏项目卡一个（五期 A51）
   expect(hero.textContent).toContain("按期");
   expect(hero.nextElementSibling.getAttribute("aria-label")).toBe("关口进度线");
   const stns = [...c.querySelectorAll(".metro .stn")];
@@ -154,13 +156,14 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   stub.panorama = async () => PANO;
   stub.customizations = async () => ({ items: [{ id: 1, status: "pending_pm" }], needs_update: {} });
   const c = await render(
-    <Routes><Route path="/project/:code" element={<ProjectLayout />}><Route path="deliverables/:dcode" element={<p>交付件页</p>} /></Route></Routes>,
+    <Routes><Route path="/project/:code" element={<><ProjectRail code="BANK-A" /><ProjectLayout /></>}><Route path="deliverables/:dcode" element={<p>交付件页</p>} /></Route></Routes>,
     "/project/BANK-A/deliverables/D1");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const rail = c.querySelector('nav[aria-label="项目导航"]');
   expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
   expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
-  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("◎ 全景3");
+  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("全景3");
+  expect(rail.querySelector('a[href="/chat/BANK-A"]').textContent).toBe("顾问对话");
   const chain = [...rail.querySelectorAll('[aria-label="交付链"] a')];
   expect(chain.map((a) => a.textContent)).toEqual(["输入", "需求1", "分析", "输出"]);
   expect(chain.map((a) => a.dataset.state)).toEqual(["cur", "todo", "todo", "todo"]);
@@ -635,4 +638,54 @@ test("五期 B30 写稿助手插入内容随保存带上：去空、截断、最
   expect(many.length).toBe(50);
   expect(many[49]).toBe("s59");
   expect(withInserted([], "x".repeat(30000))[0].length).toBe(20000);
+});
+
+// 五期 A51：左栏统一（全局导航与项目栏合成一栏）+ 驾驶舱联动
+const HEALTH = async () => ({ status: "ok", checks: { database: "ok", redis: "ok" } });
+
+test("左栏统一：项目外是全局导航，不再重复项目驾驶舱、交付件、顾问对话；系统状态收成一行，点开看明细", async () => {
+  stub.myTasks = async () => ({ tasks: [] });
+  stub.health = HEALTH;
+  const c = await render(<Sidebar />, "/my-tasks");
+  const aside = c.querySelector("aside.side");
+  expect(aside.querySelector('nav[aria-label="交付导航"] a[href="/projects"]')).toBeTruthy();
+  expect(aside.textContent).not.toContain("项目驾驶舱");
+  expect(aside.querySelector('nav[aria-label="项目导航"]')).toBeNull();
+  const sys = aside.querySelector('[aria-label="系统状态"]');
+  expect(sys.textContent).toContain("系统正常");
+  expect(sys.textContent).not.toContain("数据库");
+  await act(async () => sys.querySelector("button").click());
+  expect(sys.textContent).toContain("数据库");
+});
+
+test("左栏统一：进项目后同一栏换成项目栏，全局导航收成图标条，点图标弹出该组菜单", async () => {
+  stub.myTasks = async () => ({ tasks: [] });
+  stub.health = HEALTH;
+  stub.project = async () => PROJECT;
+  stub.panorama = async () => PANO;
+  stub.customizations = async () => ({ items: [] });
+  const c = await render(<Sidebar />, "/project/BANK-A");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const aside = c.querySelector("aside.side");
+  expect(aside.querySelector('nav[aria-label="项目导航"] .pcard').textContent).toContain("BANK-A");
+  expect(aside.querySelector('nav[aria-label="交付导航"]')).toBeNull();
+  const kb = aside.querySelector('[aria-label="全局导航"] button[aria-label="知识"]');
+  expect(c.querySelector('[role="menu"]')).toBeNull();
+  await act(async () => kb.click());
+  expect(c.querySelector('[role="menu"][aria-label="知识"] a[href="/kb/search"]')).toBeTruthy();
+});
+
+test("驾驶舱悬停关口：项目栏里该关口的交付件同步高亮，移开取消", async () => {
+  stubOverview();
+  stub.panorama = async () => ({ ...PANO, columns: PANO.columns.map((col) => (col.id === "c1" ? { ...col, outputs: ["D1"] } : col)) });
+  stub.customizations = async () => ({ items: [] });
+  const c = await render(<><ProjectRail code="BANK-A" /><Overview code="BANK-A" /></>, "/project/BANK-A");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const d1 = () => c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A/deliverables/D1"]');
+  const stn = [...c.querySelectorAll(".metro .stn")].find((s) => s.textContent.includes("调研"));
+  expect(d1().classList.contains("hl")).toBe(false);
+  await act(async () => stn.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+  expect(d1().classList.contains("hl")).toBe(true);
+  await act(async () => stn.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })));
+  expect(d1().classList.contains("hl")).toBe(false);
 });

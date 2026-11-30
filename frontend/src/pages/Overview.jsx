@@ -4,11 +4,11 @@ import { api, TIER } from "../api.js";
 import { Loading, TopBar } from "../components/common.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { gates, mine, progress, remaining, todos } from "../cockpit/view.js";
+import { emitHl, gates, mine, notifyTodos, remaining, todos } from "../cockpit/view.js";
 import { useAgentView } from "../components/AgentActivity.jsx";
 
 // 全景（四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
-// ① 顶部一行：进度环、第 N 周 · 阶段、过关口还差几件、按期 / 预警；② 关口进度线（按产品配置，点关口跳对应页）；
+// ① 顶部一行（进度环只留左栏项目卡，五期 A51）：第 N 周 · 阶段、过关口还差几件、按期 / 预警；② 关口进度线（按产品配置，点关口跳对应页）；
 // ③ “过关口还差”卡片 + “待我处理”（一行一件事，带“只看我的”）。后台自动完成的事不上全景，只进健康看板（负责人 11-27）。
 // 取代 A25 的行动条与泳道全景；结项移到设置页（8.3）。确认卡在右侧抽屉就地办。
 
@@ -37,11 +37,11 @@ export default function Overview({ code, focus }) {
   }, [code, agentView]);
   useEffect(load, [load]);
   const close = useCallback(() => setDrawer(null), []);
+  useEffect(() => () => emitHl([]), []);   // 离开全景时撤掉左栏高亮
 
   if (!p) return <Loading error={error} />;
   const tier = TIER[p.tier] || TIER.standard;
   const base = `/project/${encodeURIComponent(p.code)}`;
-  const ring = progress(p);
   const gl = gates(pano);
   const curGate = gl.find((g) => g.state === "cur");
   const left = remaining(p, pano);
@@ -51,6 +51,7 @@ export default function Overview({ code, focus }) {
   const alone = members?.length === 1;
   const card = drawer?.startsWith("drawer:card:") ? p.confirmations.find((c) => `drawer:card:${c.id}` === drawer) : null;
   const doTodo = (t) => (t.target.startsWith("drawer:") ? setDrawer(t.target) : navigate(t.target));
+  const ci = gl.findIndex((g) => g.state === "cur");
   const doneW = gl.length > 1 ? (100 * gl.filter((g) => g.state === "ok").length) / (gl.length - 1) : 0;
 
   return (
@@ -61,7 +62,6 @@ export default function Overview({ code, focus }) {
       {error && <div className="err">{error.message}</div>}
 
       <section className="pnl hero" aria-label="项目进度">
-        <span className="ring lg" style={{ "--v": ring.pct }} role="img" aria-label={`已签署 ${ring.signed} / ${ring.all}`}><i>{ring.pct}%</i></span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="hero-t">第 {p.week} 周 · {p.phase_name}阶段</div>
           {alone   // 新项目只有项目经理一人时先提示加成员（负责人 2026-11-26）
@@ -76,8 +76,10 @@ export default function Overview({ code, focus }) {
       <section className="pnl pad" aria-label="关口进度线">
         <div className="metro" style={{ "--n": gl.length, "--done": `${doneW}%` }}>
           <div className="trk"><i /></div>
+          {ci >= 0 && ci < gl.length - 1 && <i className="flow" aria-hidden="true" style={{ "--c": ci }} />}
           {gl.map((g) => (
-            <Link key={g.id} to={gateTo(base, g)} className={`stn${g.state ? ` ${g.state}` : ""}`} aria-current={g.state === "cur" ? "step" : undefined}>
+            <Link key={g.id} to={gateTo(base, g)} className={`stn${g.state ? ` ${g.state}` : ""}`} aria-current={g.state === "cur" ? "step" : undefined}
+              onMouseEnter={() => emitHl(g.outputs)} onMouseLeave={() => emitHl([])} onFocus={() => emitHl(g.outputs)} onBlur={() => emitHl([])}>
               <span className="nd">{g.state === "ok" ? "✓" : g.n}</span>
               <b>{g.name}</b>
               <small className="sub">{g.state === "ok" ? "已过" : g.state === "cur" ? "进行中" : g.outputs.join("、")}</small>
@@ -90,8 +92,8 @@ export default function Overview({ code, focus }) {
         <section aria-label="过关口还差">
           <h2 className="h2">过关口 {curGate.n} 还差</h2>
           <div className="blk">
-            {left.map((r) => (
-              <Link key={r.id} className={`pnl pad bt${focus === r.id ? " flash" : ""}`} to={r.target} data-node={r.id}>
+            {left.map((r, i) => (
+              <Link key={r.id} className={`pnl pad bt${r.blocked ? " late" : ""}${focus === r.id ? " flash" : ""}`} style={{ "--i": i }} to={r.target} data-node={r.id}>
                 <div className="sb"><b>{r.title}</b><span className={`chip ${r.blocked ? "c-r" : "c-n"}`}>{r.note}</span></div>
                 <div className="bar"><i style={{ width: `${r.pct}%`, background: r.blocked ? "var(--crim)" : "var(--amber)" }} /></div>
                 <div className="sub">卡在：{r.who}</div>
@@ -114,8 +116,8 @@ export default function Overview({ code, focus }) {
           </span>
         </div>
         <ol className="lst" style={{ gap: 6 }}>
-          {rows.map((t) => (
-            <li key={t.id} className="todo">
+          {rows.map((t, i) => (
+            <li key={t.id} className="todo" style={{ "--i": i }}>
               <span className={`chip ${KIND[t.type]?.[1] || "c-n"}`}>{KIND[t.type]?.[0] || "待办"}</span>
               <span style={{ flex: 1 }}>{t.title}</span>
               <span className="sub mono" title="下游受影响的节点数">影响 {t.impact}</span>
@@ -128,7 +130,7 @@ export default function Overview({ code, focus }) {
 
       {card && (
         <Drawer title="确认卡" onClose={close} more={{ to: `${base}/analysis`, label: "查看全部待确认" }}>
-          <ul className="lst"><ConfirmCard c={card} onDone={() => { close(); load(); }} /></ul>
+          <ul className="lst"><ConfirmCard c={card} onDone={() => { close(); load(); notifyTodos(); }} /></ul>
         </Drawer>
       )}
     </>
