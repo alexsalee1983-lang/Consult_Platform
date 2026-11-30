@@ -669,10 +669,10 @@ test("左栏统一：进项目后同一栏换成项目栏，全局导航收成�
   const aside = c.querySelector("aside.side");
   expect(aside.querySelector('nav[aria-label="项目导航"] .pcard').textContent).toContain("BANK-A");
   expect(aside.querySelector('nav[aria-label="交付导航"]')).toBeNull();
-  const kb = aside.querySelector('[aria-label="全局导航"] button[aria-label="知识"]');
+  const kb = aside.querySelector('[aria-label="全局导航"] button[aria-label="知识中心"]');
   expect(c.querySelector('[role="menu"]')).toBeNull();
   await act(async () => kb.click());
-  expect(c.querySelector('[role="menu"][aria-label="知识"] a[href="/kb/search"]')).toBeTruthy();
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/search"]')).toBeTruthy();
 });
 
 test("驾驶舱悬停关口：项目栏里该关口的交付件同步高亮，移开取消", async () => {

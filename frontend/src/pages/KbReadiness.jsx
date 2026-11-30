@@ -31,7 +31,7 @@ function Kpi({ cap, value, sub }) {
   );
 }
 
-export default function KbReadiness() {
+export default function KbReadiness({ embed = false }) {   // 五期 A52：嵌在“知识健康”里不出标题栏
   const meta = useKbMeta();
   const [days, setDays] = useState(90);
   const [r, setR] = useState(null);
@@ -51,7 +51,7 @@ export default function KbReadiness() {
 
   return (
     <>
-      <TopBar cap="知识 · 按交付章节" title="就绪度看板" />
+      {!embed && <TopBar cap="知识 · 按交付章节" title="就绪度看板" />}
       <div className="kpis">
         <Kpi cap="章节就绪度（平均）" value={pct(r.readiness)} sub={`${chapters.length} 章 · 12-18 ≥ 40%，12-31 ≥ 70%`} />
         <Kpi cap="最低一章" value={lowest ? pct(lowest.readiness) : "暂无"} sub={lowest ? `${lowest.id} ${lowest.title}` : "没有评测集"} />

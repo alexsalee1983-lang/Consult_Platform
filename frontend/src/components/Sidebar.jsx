@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
-import { hasBusinessRole, hasRole, isAuditor, isKnowledge, isSysAdmin, PASSWORD_PATH, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, hasRole, PASSWORD_PATH, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
+import { systemPagesFor } from "../pages/SystemHub.jsx";
 import { actionableCount } from "../tasks/view.js";
 import Icon from "./Icon.jsx";
 import ProjectRail from "./ProjectRail.jsx";
@@ -42,26 +43,16 @@ function navGroups(user, todo) {
     business && { key: "proj", name: "项目交付", cap: true, icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
     business && lead && { key: "lead", name: "咨询业务负责人", cap: true, icon: "map", items: [
       { to: "/portfolio", icon: "map", label: "项目总览" },
-      { to: "/indicators", icon: "dash", label: "指标看板" },
-      { to: "/quality-incidents", icon: "review", label: "质量事件" },
       { to: "/deletions", icon: "trash", label: "资料删除" }] },
-    business && { key: "kb", name: "知识", cap: true, icon: "search", items: [
+    // 五期 A52 知识中心（改版方案 v3.1 第三节）：只留人要用的页面；审批卡片在“我的任务”里，
+    // 地图、就绪度、使用统计合成“知识健康”，排查与对账页（含指标看板、质量事件）归拢到“系统 · 运行与审计”
+    business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
       { to: "/kb/search", icon: "search", label: "知识检索" },
       { to: "/kb/intake", icon: "inbox", label: "投料箱" },
-      ...(isKnowledge(user) ? [
-        { to: "/kb/review", icon: "review", label: "审批队列" },
-        { to: "/kb/map", icon: "map", label: "知识地图与健康" },
-        ...(hasRole(user, "knowledge_admin") ? [{ to: "/kb/batches", icon: "dash", label: "知识批次" }] : []),
-        { to: "/kb/usage", icon: "dash", label: "知识使用统计" },
-        { to: "/kb/sources", icon: "doc", label: "来源登记表" },
-      ] : []),
-      ...(isKnowledge(user) || lead ? [{ to: "/kb/readiness", icon: "dash", label: "就绪度看板" }] : []),
+      { to: "/kb/health", icon: "map", label: "知识健康" },
+      ...(lead ? [{ to: "/kb/rules", icon: "doc", label: "规划与规则" }] : []),
     ] },
-    isAuditor(user) && { key: "audit", name: "审计", icon: "audit", items: [{ to: "/audit", icon: "audit", label: "审计日志" }] },
-    isSysAdmin(user) && { key: "admin", name: "系统管理", icon: "users", items: [
-      { to: "/admin/users", icon: "users", label: "用户与角色" },
-      { to: "/admin/models", icon: "dash", label: "模型配置状态" },
-      { to: "/admin/runtime-config", icon: "dash", label: "运行层配置" }] },
+    systemPagesFor(user).length > 0 && { key: "sys", name: "系统", icon: "audit", items: [{ to: "/system", icon: "audit", label: "运行与审计" }] },
     { key: "me", name: "账户", icon: "key", items: [{ to: PASSWORD_PATH, icon: "key", label: "修改口令" }] },
   ].filter(Boolean);
 }

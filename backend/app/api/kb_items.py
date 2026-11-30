@@ -526,9 +526,16 @@ def list_versions(status: str = Query("", max_length=16), mine: bool = False,
     return _page(db, stmt, limit, offset).items
 
 
+# 知识健康里只给知识专家、知识管理员的逐条明细（五期 A52）
+KB_STATS_DETAIL = ("feedback", "calibration", "repeated_zero_hit_questions_30d", "contributors")
+
+
 @router.get("/stats")
 def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    """知识地图与健康（设计稿 06）。“零命中检索”只有次数：审计不记检索词原文，看不到具体问题。"""
+    """知识健康（设计稿 06；五期 A52 起所有业务角色只读）。“零命中检索”只有次数：审计不记检索词原文，看不到具体问题。
+
+    非知识专家、知识管理员只拿计数（覆盖矩阵、缺口、就绪类计数），不含逐条明细：顾问反馈条目、专家校准、
+    重复零命中问题、贡献者。"""
     from datetime import timedelta
 
     from sqlalchemy import func
@@ -536,7 +543,7 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
     from ..core.db import utcnow
     from ..models import AuditLog
 
-    _knowledge_only(db, user)
+    knowledge = rv.is_knowledge_user(db, user)
     live = (select(KbItem, KbVersion).join(KbVersion, KbItem.current_version_id == KbVersion.id)
             .where(KbItem.retired.is_(False), KbVersion.status == "published"))
     rows = db.execute(live).all()
@@ -556,7 +563,7 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
     from ..kb import kbmap
     from ..services import calibration
 
-    return {
+    out = {
         **kbmap.overview(db, [(item, v) for item, v in rows], month_ago),
         "feedback": kb_feedback.health(db),        # 四期 A17：顾问反馈进知识健康
         "calibration": calibration.summary(db),    # 五期 B32：专家与 Agent 一致率
@@ -573,3 +580,7 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
         "searches_30d": len(searches),
         "zero_hit_searches_30d": zero,
     }
+    if not knowledge:
+        for k in KB_STATS_DETAIL:
+            out.pop(k, None)
+    return out

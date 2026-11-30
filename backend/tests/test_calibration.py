@@ -132,7 +132,7 @@ def test_stats_api_has_calibration_counts_only():
     assert {"baseline", "live", "n", "agreement", "kappa", "verdict", "factor", "label"} <= set(cats["review"])
     assert body["thresholds"] == {"kappa_ok": 0.6, "kappa_low": 0.4, "min_pairs": 20}
     consultant = logged_in_client(app, create_user(("consultant",)))
-    assert consultant.get("/api/kb/stats").status_code in (403, 404)
+    assert "calibration" not in consultant.get("/api/kb/stats").json()   # A52：顾问只读计数
 
 
 def test_no_project_codes_in_summary():
