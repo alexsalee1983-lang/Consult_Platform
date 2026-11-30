@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
-import { hasBusinessRole, hasRole, isAuditor, isKnowledge, isSysAdmin, PASSWORD_PATH, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, hasRole, PASSWORD_PATH, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { systemPagesFor } from "../pages/SystemHub.jsx";
 import { actionableCount } from "../tasks/view.js";
 
 const ICONS = {
@@ -82,27 +83,16 @@ export default function Sidebar() {
         { to: `/chat/${code}`, icon: "chat", label: "顾问对话" },
       ] : []),
       ...(lead ? [{ group: "咨询业务负责人" }, { to: "/portfolio", icon: "map", label: "项目总览" },
-        { to: "/indicators", icon: "dash", label: "指标看板" },
-        { to: "/quality-incidents", icon: "review", label: "质量事件" },
         { to: "/deletions", icon: "trash", label: "资料删除" }] : []),
-      { group: "知识" },
+      // 五期 A51 知识中心（改版方案 v3.1 第三节）：只留人要用的页面；审批卡片在“我的任务”里，
+      // 地图、就绪度、使用统计合成“知识健康”，排查与对账页归拢到“系统 · 运行与审计”
+      { group: "知识中心" },
       { to: "/kb/search", icon: "search", label: "知识检索" },
       { to: "/kb/intake", icon: "inbox", label: "投料箱" },
-      ...(isKnowledge(user) ? [
-        { to: "/kb/review", icon: "review", label: "审批队列" },
-        { to: "/kb/map", icon: "map", label: "知识地图与健康" },
-        ...(hasRole(user, "knowledge_admin") ? [{ to: "/kb/batches", icon: "dash", label: "知识批次" }] : []),
-        { to: "/kb/usage", icon: "dash", label: "知识使用统计" },
-        { to: "/kb/sources", icon: "doc", label: "来源登记表" },
-      ] : []),
-      ...(isKnowledge(user) || lead ? [{ to: "/kb/readiness", icon: "dash", label: "就绪度看板" }] : []),
+      { to: "/kb/health", icon: "map", label: "知识健康" },
+      ...(lead ? [{ to: "/kb/rules", icon: "doc", label: "规划与规则" }] : []),
     ] : []),
-    ...(isAuditor(user) ? [{ to: "/audit", icon: "audit", label: "审计日志" }] : []),
-    ...(isSysAdmin(user) ? [
-      { to: "/admin/users", icon: "users", label: "用户与角色" },
-      { to: "/admin/models", icon: "dash", label: "模型配置状态" },
-      { to: "/admin/runtime-config", icon: "dash", label: "运行层配置" },
-    ] : []),
+    ...(systemPagesFor(user).length ? [{ group: "系统" }, { to: "/system", icon: "audit", label: "运行与审计" }] : []),
     { to: PASSWORD_PATH, icon: "key", label: "修改口令" },
   ];
   const name = user?.displayName || user?.username || "";

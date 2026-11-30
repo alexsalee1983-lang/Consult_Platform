@@ -29,7 +29,9 @@ def test_versions_list_and_stats():
         assert s["drafts"] >= 1 and isinstance(s["coverage"], dict) and "zero_hit_searches_30d" in s
         consultant.get("/api/kb/search", params={"q": "完全不会命中的词甲乙丙"})
         assert expert.get("/api/kb/stats").json()["zero_hit_searches_30d"] >= 1
-        assert consultant.get("/api/kb/stats").status_code == 403
+        cs = consultant.get("/api/kb/stats")                       # 五期 A51：顾问只读计数，不含逐条明细
+        assert cs.status_code == 200 and cs.json()["published"] == s["published"]
+        assert not {"feedback", "calibration", "contributors", "repeated_zero_hit_questions_30d"} & cs.json().keys()
     finally:
         expert.__exit__(None, None, None)
         consultant.__exit__(None, None, None)
