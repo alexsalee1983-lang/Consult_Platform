@@ -99,6 +99,15 @@ baseline:
   - 网络安全事件报告与分级要求
   - 行业要求
   basis: []
+  # 五期 C25（与 SOC 同口径）：行业依据，项目行业与键精确相等时 kb.search / basis.lookup 加权排前；
+  # 写法与知识库依据条目的 ref_document 一致（drafts/ind 的 REF 条目），待专家复核。
+  industry_basis:
+    银行:
+    - 中国人民银行业务领域网络安全事件报告管理办法
+    - 银行保险机构数据安全管理办法
+    电力:
+    - 电力监控系统安全防护规定
+    - 电力行业网络安全管理办法
 chain:
 - key: facts
   number: 3
@@ -109,6 +118,14 @@ chain:
   output: D3
   query: '{product_name} 现状 事实 调研 事件时间线'
   instruction: 任务：交付链第 {number} 步。根据下面的本项目证据，整理 D3 事实清单：先列事件时间线（发现、研判、遏制、根除、恢复、通报各节点的时间和动作，每条带证据编号），再按评估域（{domains}）分章列出已确认的事实；另起一章列“待补证据与矛盾点”（如时间线缺口、说法不一致）。攻击手法只写类别（如 ATT&CK 战术、技术名称），不写可利用的漏洞细节、利用代码、口令或完整网络拓扑。只写证据里有的事实，不推测原因，不判断责任。
+  # 五期 C25 槽位规格 v0（公开方法版，开发线 2 起草，与 SOC 同口径，逐条待 zj2 勾选）；章号同本交付件 outline，全部 required: false。
+  slots:
+  - {id: d3-ch1-time, chapter: IRE.D3.ch1, type: MTD, query: 事件时间线 还原 节点 证据编号, need: 2, required: false, expert_review: pending}
+  - {id: d3-ch1-gld, chapter: IRE.D3.ch1, type: GLD, query: 黄金样例 IRE D3 事件时间线, need: 1, required: false, expert_review: pending}
+  - {id: d3-ch2-research, chapter: IRE.D3.ch2, type: MTD, query: 事件现状调研 评估域 业务影响 第三方, need: 2, required: false, expert_review: pending}
+  - {id: d3-ch2-tpl, chapter: IRE.D3.ch2, type: TPL, query: IRE 访谈问题清单 事实清单 模板, need: 1, required: false, expert_review: pending}
+  - {id: d3-ch3-evid, chapter: IRE.D3.ch3, type: MTD, query: 证据分级 证据充分性 矛盾 待补证据, need: 2, required: false, expert_review: pending}
+  - {id: d3-ch3-pit, chapter: IRE.D3.ch3, type: PIT, query: 时间线靠回忆 缺证据 访谈偏差, need: 1, required: false, expert_review: pending}
 - key: gap
   number: 4
   name: 根因与差距分析
@@ -128,6 +145,20 @@ chain:
   output: D4
   query: 安全事件 复盘报告 根本原因 整改建议
   instruction: 任务：交付链第 {number} 步。差距分析之后、发现表经顾问确认后起草，此时还没有方案设计。根据下面的根因与差距分析和 D3 事实清单，起草 D4 事件复盘与差距评估报告初稿，按大纲分章：评估范围与方法、事件经过与时间线、根本原因分析、防护、检测与响应差距、整改建议方向。结论必须来自分析，并标注证据编号和依据；这是初稿，供顾问审核署名，不写最终结论口吻。D4 是交给客户的报告：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样）；对事不对人，不点名个人、不作责任认定；不写可利用的漏洞细节。
+  # 五期 C25 槽位规格 v0（公开方法版，开发线 2 起草，与 SOC 同口径，逐条待 zj2 勾选）；章号同本交付件 outline，全部 required: false。
+  slots:
+  - {id: d4-ch1-method, chapter: IRE.D4.ch1, type: MTD, query: 事件复盘 范围界定 证据分级 访谈提纲, need: 2, required: false, expert_review: pending}
+  - {id: d4-ch1-map, chapter: IRE.D4.ch1, type: MAP, query: IRE 评估域 基线框架, need: 1, required: false, expert_review: pending}
+  - {id: d4-ch2-method, chapter: IRE.D4.ch2, type: MTD, query: 事件时间线 还原 ATT&CK 对照, need: 2, required: false, expert_review: pending}
+  - {id: d4-ch2-pit, chapter: IRE.D4.ch2, type: PIT, query: 时间线靠回忆 缺证据, need: 1, required: false, expert_review: pending}
+  - {id: d4-ch3-method, chapter: IRE.D4.ch3, type: MTD, query: 根本原因分析 判断规则 技术 流程 组织, need: 2, required: false, expert_review: pending}
+  - {id: d4-ch3-obj, chapter: IRE.D4.ch3, type: OBJ, query: 担心追责 要求写攻击者 归因, need: 2, required: false, expert_review: pending}
+  - {id: d4-ch3-gld, chapter: IRE.D4.ch3, type: GLD, query: 黄金样例 IRE D4 根本原因分析, need: 1, required: false, expert_review: pending}
+  - {id: d4-ch4-method, chapter: IRE.D4.ch4, type: MTD, query: 检测差距 响应差距 恢复 治理 差距优先级, need: 3, required: false, expert_review: pending}
+  - {id: d4-ch4-src, chapter: IRE.D4.ch4, type: SRC, query: 网络安全法 网络安全事件 报告 时限 分级 条款, need: 2, required: false, expert_review: pending}
+  - {id: d4-ch4-ref, chapter: IRE.D4.ch4, type: REF, query: 网络安全事件报告 分级 时限 行业监管 依据解读, need: 3, required: false, expert_review: pending}
+  - {id: d4-ch5-method, chapter: IRE.D4.ch5, type: MTD, query: 整改建议方向 措施分层 优先级, need: 1, required: false, expert_review: pending}
+  - {id: d4-ch5-gld, chapter: IRE.D4.ch5, type: GLD, query: 黄金样例 IRE D4 整改建议方向, need: 1, required: false, expert_review: pending}
 - key: design
   number: 5
   name: 整改设计
@@ -148,6 +179,18 @@ chain:
   output: D6
   query: 网络安全事件应急预案 处置剧本 事件分级 报告流程
   instruction: 任务：交付链第 {number} 步。根据下面的整改设计，起草 D6 应急预案与处置剧本包：网络安全事件应急预案（组织与职责、事件分级、报告与通报流程和时限、响应程序、恢复与总结），针对本次事件类型和整改设计列出的处置剧本（触发条件、研判、遏制、根除、恢复、通报各步谁做什么、留什么记录），演练计划和记录表单，最后一章写落地风险提示。部门名称只用整改设计和事实清单里出现过的，客户实际部门或已有预案不清楚时发“范围确认”确认卡，不编造部门；引用依据只用知识库检索结果；不写具体利用方法。
+  # 五期 C25 槽位规格 v0（公开方法版，开发线 2 起草，与 SOC 同口径，逐条待 zj2 勾选）；章号同本交付件 outline，全部 required: false。
+  slots:
+  - {id: d6-ch1-ref, chapter: IRE.D6.ch1, type: REF, query: 网络安全事件分级 事件报告 法定义务, need: 2, required: false, expert_review: pending}
+  - {id: d6-ch1-src, chapter: IRE.D6.ch1, type: SRC, query: 网络安全法 网络安全事件应急预案 条款, need: 2, required: false, expert_review: pending}
+  - {id: d6-ch1-gld, chapter: IRE.D6.ch1, type: GLD, query: 黄金样例 IRE D6 网络安全事件应急预案, need: 1, required: false, expert_review: pending}
+  - {id: d6-ch2-method, chapter: IRE.D6.ch2, type: MTD, query: 处置剧本设计 触发条件 遏制 根除 恢复, need: 2, required: false, expert_review: pending}
+  - {id: d6-ch2-ref, chapter: IRE.D6.ch2, type: REF, query: NIST 事件响应生命周期 证据留存, need: 1, required: false, expert_review: pending}
+  - {id: d6-ch2-gld, chapter: IRE.D6.ch2, type: GLD, query: 黄金样例 处置剧本 勒索软件 数据泄露, need: 1, required: false, expert_review: pending}
+  - {id: d6-ch3-method, chapter: IRE.D6.ch3, type: MTD, query: 桌面推演 演练计划 记录表单, need: 2, required: false, expert_review: pending}
+  - {id: d6-ch3-obj, chapter: IRE.D6.ch3, type: OBJ, query: 不想演练 跳过演练, need: 1, required: false, expert_review: pending}
+  - {id: d6-ch4-method, chapter: IRE.D6.ch4, type: MTD, query: 预案培训 落地 例行机制, need: 2, required: false, expert_review: pending}
+  - {id: d6-ch4-pit, chapter: IRE.D6.ch4, type: PIT, query: 无演练 没有验证 落地风险, need: 1, required: false, expert_review: pending}
 - key: design_doc
   number: 7
   name: 整改方案成稿
@@ -158,6 +201,18 @@ chain:
   output: D5
   query: 安全事件 整改方案 加固 能力建设
   instruction: 任务：交付链第 {number} 步。根据下面的整改设计和根因与差距分析，起草 D5 整改方案：整改目标与原则、立即整改、短期加固、长期能力建设、整改有效性验证方式、方案取舍说明（以顾问已确认事项为准）、措施与根本原因的对应关系。保留证据编号和依据标注。D5 是交给客户的文件：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样），不写可利用的漏洞细节。
+  # 五期 C25 槽位规格 v0（公开方法版，开发线 2 起草，与 SOC 同口径，逐条待 zj2 勾选）；章号同本交付件 outline，全部 required: false。
+  slots:
+  - {id: d5-ch1-method, chapter: IRE.D5.ch1, type: MTD, query: 整改措施分层 方案取舍, need: 2, required: false, expert_review: pending}
+  - {id: d5-ch1-obj, chapter: IRE.D5.ch1, type: OBJ, query: 预算有限 漏洞已修, need: 2, required: false, expert_review: pending}
+  - {id: d5-ch2-method, chapter: IRE.D5.ch2, type: MTD, query: 立即整改 遏制 同类事件再发, need: 1, required: false, expert_review: pending}
+  - {id: d5-ch2-gld, chapter: IRE.D5.ch2, type: GLD, query: 黄金样例 IRE D5 立即整改 短期加固, need: 1, required: false, expert_review: pending}
+  - {id: d5-ch3-method, chapter: IRE.D5.ch3, type: MTD, query: 短期加固 整改分层 加固措施, need: 2, required: false, expert_review: pending}
+  - {id: d5-ch4-method, chapter: IRE.D5.ch4, type: MTD, query: 检测能力补强 处置剧本设计, need: 2, required: false, expert_review: pending}
+  - {id: d5-ch4-rar, chapter: IRE.D5.ch4, type: RAR, query: 事件响应能力 参考架构, need: 1, required: false, expert_review: pending}
+  - {id: d5-ch5-method, chapter: IRE.D5.ch5, type: MTD, query: 长期能力建设 治理例行机制 桌面推演, need: 2, required: false, expert_review: pending}
+  - {id: d5-ch6-method, chapter: IRE.D5.ch6, type: MTD, query: 整改有效性验证 整改跟踪 闭环 验收标准, need: 3, required: false, expert_review: pending}
+  - {id: d5-ch6-pit, chapter: IRE.D5.ch6, type: PIT, query: 整改关闭只凭口头 没有验证, need: 1, required: false, expert_review: pending}
 - key: roadmap
   number: 7
   name: 整改路线图成稿
@@ -168,6 +223,15 @@ chain:
   output: D7
   query: 安全事件 整改 路线图 分阶段
   instruction: 任务：交付链第 {number} 步。根据下面整改设计里的路线图草案和根因与差距分析，起草 D7 整改路线图：按立即、短期、长期写阶段目标、主要任务、责任方、前置条件、验证方式和里程碑，优先安排遏制同类事件再发的措施；资源和时间按客户约束写，不清楚的写成待确认事项。D7 是交给客户的文件：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样）。
+  # 五期 C25 槽位规格 v0（公开方法版，开发线 2 起草，与 SOC 同口径，逐条待 zj2 勾选）；章号同本交付件 outline，全部 required: false。
+  slots:
+  - {id: d7-ch1-method, chapter: IRE.D7.ch1, type: MTD, query: 整改路线图 分阶段 立即 短期 长期 优先级, need: 2, required: false, expert_review: pending}
+  - {id: d7-ch1-gld, chapter: IRE.D7.ch1, type: GLD, query: 黄金样例 IRE D7 整改路线图, need: 1, required: false, expert_review: pending}
+  - {id: d7-ch2-method, chapter: IRE.D7.ch2, type: MTD, query: 整改任务 责任方 整改跟踪, need: 2, required: false, expert_review: pending}
+  - {id: d7-ch3-method, chapter: IRE.D7.ch3, type: MTD, query: 前置条件 依赖 检测能力落地, need: 1, required: false, expert_review: pending}
+  - {id: d7-ch3-obj, chapter: IRE.D7.ch3, type: OBJ, query: 没有预算 资源不足, need: 1, required: false, expert_review: pending}
+  - {id: d7-ch4-method, chapter: IRE.D7.ch4, type: MTD, query: 里程碑 整改有效性验证 验收标准, need: 2, required: false, expert_review: pending}
+  - {id: d7-ch4-pit, chapter: IRE.D7.ch4, type: PIT, query: 整改关闭只凭口头 没有验证, need: 1, required: false, expert_review: pending}
 - key: briefing
   number: 7
   name: 高层汇报起草
@@ -179,6 +243,15 @@ chain:
   output: D8
   query: 安全事件 复盘 高层汇报 管理层 决策
   instruction: 任务：交付链第 {number} 步。根据下面的 D4 事件复盘与差距评估报告、D5 整改方案和 D7 整改路线图，起草 D8 高层汇报：面向客户管理层，每章是一页汇报的要点（事件概况与业务影响、根本原因、整改方案概要、路线图与资源需求、需要管理层决策的事项），结论先行、语言简洁。只用这三份文件里已有的结论并标注来源，不新增结论；对事不对人，不作责任认定；用“差距分析、整改建议”的说法，不出具测评或认证结论。
+  # 五期 C25 槽位规格 v0（公开方法版，开发线 2 起草，与 SOC 同口径，逐条待 zj2 勾选）；章号同本交付件 outline，全部 required: false。
+  slots:
+  - {id: d8-ch1-method, chapter: IRE.D8.ch1, type: MTD, query: 高层汇报 管理层 结论先行 业务影响, need: 2, required: false, expert_review: pending}
+  - {id: d8-ch1-gld, chapter: IRE.D8.ch1, type: GLD, query: 黄金样例 IRE D8 高层汇报, need: 1, required: false, expert_review: pending}
+  - {id: d8-ch2-method, chapter: IRE.D8.ch2, type: MTD, query: 根本原因 对事不对人 管理层语言, need: 1, required: false, expert_review: pending}
+  - {id: d8-ch2-pit, chapter: IRE.D8.ch2, type: PIT, query: 追责语言 点名个人, need: 1, required: false, expert_review: pending}
+  - {id: d8-ch3-method, chapter: IRE.D8.ch3, type: MTD, query: 整改优先级 路线图 资源需求, need: 1, required: false, expert_review: pending}
+  - {id: d8-ch4-obj, chapter: IRE.D8.ch4, type: OBJ, query: 常规事件 没有预算 已经修好 管理层决策, need: 2, required: false, expert_review: pending}
+  - {id: d8-ch4-method, chapter: IRE.D8.ch4, type: MTD, query: 管理层决策事项 经验教训 汇报, need: 1, required: false, expert_review: pending}
 gates:
 - id: ire-sections
   kind: required_sections

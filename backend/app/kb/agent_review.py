@@ -292,7 +292,8 @@ def sample_rate(db: Session) -> float:
     rate = get_settings().kb_sample_rate_agent
     if s["checked"] and s["failed"] / s["checked"] > s["fail_max"] / 2:
         rate *= 2
-    return min(1.0, rate)
+    from ..services import calibration
+    return calibration.adjust(db, "review", min(1.0, rate))     # 五期 B32：按知识审核类的专家校准结论调
 
 
 def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:

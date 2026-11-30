@@ -422,8 +422,8 @@ export const api = {
     request(`${dpath(code, dcode)}/outline`, { method: "PUT", body: JSON.stringify({ titles }) }),
   section: (code, dcode, seq, version) =>
     request(`${dpath(code, dcode)}/sections/${seq}${version ? `?version=${version}` : ""}`),
-  putSection: (code, dcode, seq, body, note, base_version) =>
-    request(`${dpath(code, dcode)}/sections/${seq}`, { method: "PUT", body: JSON.stringify({ body, note, base_version }) }),
+  putSection: (code, dcode, seq, body, note, base_version, assist_inserted = []) =>
+    request(`${dpath(code, dcode)}/sections/${seq}`, { method: "PUT", body: JSON.stringify({ body, note, base_version, assist_inserted }) }),
   sectionDiff: (code, dcode, seq, a, b) => request(`${dpath(code, dcode)}/sections/${seq}/diff?a=${a}&b=${b}`),
   reviews: (code, dcode) => request(`${dpath(code, dcode)}/reviews`),
   review: (code, dcode, id) => request(`${dpath(code, dcode)}/reviews/${id}`),
@@ -436,6 +436,10 @@ export const api = {
   // 四期 A26：D3 核对与签署合并、一键修订、客户意见回路、D3 批量签
   signMerged: (code, dcode) => request(`${dpath(code, dcode)}/signoff/merged`, { method: "POST" }),
   reviseState: (code, dcode) => request(`${dpath(code, dcode)}/revise`),
+  // 五期 A21：签署锁定的依据清单、一键生成更正版 / 增量版、基线交付包
+  basis: (code, dcode) => request(`${dpath(code, dcode)}/basis`),
+  startCorrection: (code, dcode) => request(`${dpath(code, dcode)}/correction`, { method: "POST" }),
+  baseline: (code) => request(`/api/projects/${encodeURIComponent(code)}/baseline`),
   revise: (code, dcode) => request(`${dpath(code, dcode)}/revise`, { method: "POST" }),
   // 四期 A35 改稿：审阅清单、改动意图、不满意刷新（reason 四选一，seq 为 null 指整件）、一键回退
   reviewList: (code, dcode) => request(`${dpath(code, dcode)}/review-list`),
@@ -485,6 +489,9 @@ export const api = {
     fd.append("decisions", JSON.stringify(decisions));
     return request(`${dpath(code, dcode)}/component-return`, { method: "POST", body: fd });
   },
+  comments: (code, dcode) => request(`${dpath(code, dcode)}/comments`),   // 五期 A22 评审意见挂原文
+  disposeComment: (code, dcode, key, decision, reason) =>
+    request(`${dpath(code, dcode)}/comments/${encodeURIComponent(key)}`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
   kbSuggest: (code, dcode, seq, q) =>
     request(`${dpath(code, dcode)}/sections/${seq}/kb-suggest${q ? `?q=${encodeURIComponent(q)}` : ""}`),
   cardEvidence: (code) => request(`/api/projects/${encodeURIComponent(code)}/confirmations/evidence`),

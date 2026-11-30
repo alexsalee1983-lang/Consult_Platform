@@ -111,7 +111,11 @@ def adaptive_spot_rate(db: Session, base: float, action: str = SPOT_ACTION) -> d
     """该类（默认事实抽检）最近 RELAX 条抽检结论决定比例；E3 的 survey.spot_rate() 可直接返回这里的 rate。"""
     rows = db.scalars(select(AuditLog.result).where(AuditLog.action == action)
                       .order_by(AuditLog.id.desc()).limit(RELAX)).all()
-    return spot_state([r != "failed" for r in reversed(rows)], base)
+    st = spot_state([r != "failed" for r in reversed(rows)], base)
+    if st["state"] != "tight" and action == SPOT_ACTION:          # 五期 B32：退回人工时不放宽；其余按专家校准调
+        from . import calibration
+        st["rate"] = calibration.adjust(db, "fact", st["rate"])
+    return st
 
 
 def _ratio(n: int, d: int) -> float | None:

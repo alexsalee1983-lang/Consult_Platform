@@ -5,7 +5,9 @@ import { useAuth } from "../auth.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
 import AssistPanel from "../components/AssistPanel.jsx";
 import KbSidebar from "../components/KbSidebar.jsx";
+import CommentsPanel from "../components/CommentsPanel.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
+import BasisPanel from "../components/BasisPanel.jsx";
 import Customizations from "../components/Customizations.jsx";
 import DocBody from "../components/DocBody.jsx";
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
@@ -38,7 +40,7 @@ import { knowledgeLine } from "../kbUsage.js";
 
 const SOURCE_ROWS = [["evidence", "客户证据", "var(--ok)"], ["knowledge", "知识库", "var(--cyan)"], ["inferred", "模型推断", "var(--vio)"]];
 const EVIDENCE_KIND = { D: "客户资料", I: "访谈纪要", O: "现场观察" };
-const ACTION_NAMES = { submit: "提交签署", sign: "签署", return: "退回修改", reopen: "客户意见重开修订" };
+const ACTION_NAMES = { submit: "提交签署", sign: "签署", return: "退回修改", reopen: "客户意见重开修订", correct: "依据变更重开（更正版 / 增量版）" };
 
 function fmt(t) {
   return t ? new Date(t).toLocaleString("zh-CN", { hour12: false }).replace(/:\d{2}$/, "") : "";
@@ -132,12 +134,40 @@ function Diff({ lines }) {
   );
 }
 
+// 五期 B30：写稿助手插入的内容随保存带上（后端只用来判定段落来源，不存原文），最多 50 段
+export function withInserted(list, snippet) {
+  const t = (snippet || "").trim();
+  if (!t) return list || [];
+  return [...(list || []), t.slice(0, 20000)].slice(-50);
+}
+
+// 五期 B30：按段查看来源——知识条目编号 + 版本、项目事实、模型推断、Agent 生成 / 顾问手写
+const ORIGIN_COLOR = { agent: "var(--vio)", manual: "var(--ok)" };
+export function BlockSources({ blocks }) {
+  return (
+    <ol className="doc-blocks" aria-label="按段来源" style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+      {blocks.map((b) => (
+        <li key={b.i} style={{ borderLeft: `3px solid ${ORIGIN_COLOR[b.origin] || "var(--ln2)"}`, paddingLeft: 10 }}>
+          <div style={{ whiteSpace: "pre-wrap" }}>{b.text}</div>
+          <div className="row" style={{ flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+            <span className="mono sub">第 {b.i + 1} 段</span>
+            {b.labels.map((l) => (
+              <span key={l} className="mono sub" style={{ border: "1px solid var(--ln2)", borderRadius: 4, padding: "0 4px", color: l.includes("核对不上") ? "var(--crim)" : undefined }}>{l}</span>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Section({ code, dcode, seq, editable, onSaved, signed, sections = [] }) {
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
   const [version, setVersion] = useState(null);       // null = 当前版本
   const [diff, setDiff] = useState(null);
-  const [edit, setEdit] = useState(null);             // {body, note}
+  const [byBlock, setByBlock] = useState(false);      // 五期 B30：按段看来源
+  const [edit, setEdit] = useState(null);             // {body, note, inserted}
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [newEditor, toggleEditor] = useNewEditor();
@@ -162,7 +192,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, sections = [] })
       ok = r.ok;
       if (ok) setEdit((e) => ({ ...e, body: r.text }));
     }
-    if (ok) setEdit((e) => ({ ...e, note: noteAfterInsert(e.note) }));
+    if (ok) setEdit((e) => ({ ...e, note: noteAfterInsert(e.note), inserted: withInserted(e.inserted, snippet) }));
     return ok;
   }
   function insertReply(snippet) {
@@ -172,7 +202,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, sections = [] })
       const r = spliceText(bodyRef.current, a?.selectionStart, a?.selectionEnd, snippet);
       setEdit((e) => ({ ...e, body: r.text }));
     }
-    setEdit((e) => ({ ...e, note: noteAfterInsert(e.note) }));
+    setEdit((e) => ({ ...e, note: noteAfterInsert(e.note), inserted: withInserted(e.inserted, snippet) }));
   }
 
   const load = useCallback(() => {
@@ -213,7 +243,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, sections = [] })
     setBusy(true);
     setSaveError("");
     try {
-      await api.putSection(code, dcode, seq, edit.body, edit.note.trim(), s.current_version || null);
+      await api.putSection(code, dcode, seq, edit.body, edit.note.trim(), s.current_version || null, edit.inserted || []);
       setEdit(null);
       setVersion(null);
       await load();
@@ -250,6 +280,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, sections = [] })
               </select>
             )}
             {!isCurrent && <button className="btn sm" onClick={diff ? () => setDiff(null) : compare}>{diff ? "收起对比" : "与当前版本对比"}</button>}
+            {!edit && (s.blocks || []).length > 0 && <button className="btn sm" aria-pressed={byBlock} onClick={() => setByBlock((x) => !x)}>{byBlock ? "看正文" : "按段看来源"}</button>}
             {editable && isCurrent && !edit && <button className="btn sm" onClick={() => setEdit({ body: s.body, note: "" })}>{s.version ? "修改本章" : "写正文"}</button>}
           </div>
         </div>
@@ -286,9 +317,12 @@ function Section({ code, dcode, seq, editable, onSaved, signed, sections = [] })
           <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
             <AssistPanel code={code} dcode={dcode} seq={seq} getContext={() => bodyRef.current}
               getRange={selectionRange} onInsert={insertReply} onReplace={replaceReply} request={askReq} />
+            <CommentsPanel code={code} dcode={dcode} seq={seq} />
             <KbSidebar code={code} dcode={dcode} seq={seq} onInsert={insertReply} />
           </div>
           </div>
+        ) : s.version && byBlock ? (
+          <BlockSources blocks={s.blocks || []} />
         ) : s.version ? (
           <DocBody body={s.body} unresolved={unresolved} />
         ) : (
@@ -692,6 +726,7 @@ export default function Deliverable({ code, dcode }) {
           <Customizations code={code} dcode={dcode} seq={cur} editable={editable && !signed} onChanged={load} />
           {mode === 1 && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           <SignFlow code={code} dcode={dcode} d={d} so={so} isManager={isManager} onChanged={load} />
+          <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
         </div>

@@ -24,7 +24,7 @@ ENV, REPO, PAGE = ".env", "仓库", "页面"
 # 锁定层：不上页面，改动走运维变更流程
 LOCKED_FLAGS = ("app_env", "llm_external", "rerank_external", "llm_pseudonymize", "session_backend", "cookie_secure",
                 "login_max_failures", "login_lock_minutes", "password_min_length", "password_max_age_days",
-                "session_idle_minutes", "session_absolute_hours")
+                "session_idle_minutes", "session_absolute_hours", "regression_gate")
 LOCKED_SECRETS = ("llm_api_key", "embed_api_key", "rerank_api_key", "minio_secret_key", "totp_keys",
                   "bootstrap_admin_password")
 LOCKED_URLS = ("llm_base_url", "embed_base_url", "rerank_base_url")
@@ -38,7 +38,9 @@ RUNTIME: dict[str, bool] = {
     "kb_vector_min_similarity": False, "kb_basis_min_similarity": False, "kb_basis_min_rerank": False,
     "kb_search_min_rerank": False, "kb_rerank_candidates": False, "kb_citation_gate": False,
     "kb_single_reviewer_public": False, "kb_sample_rate_src": False, "kb_sample_rate_src_partial": False,
-    "kb_sample_fail_max": False, "kb_sample_rate_agent": False, "kb_candidate_shadow": False,
+    "kb_sample_fail_max": False, "kb_sample_rate_agent": False,
+    "calibration_kappa_ok": False, "calibration_kappa_low": False, "calibration_min_pairs": False,
+    "calibration_relax": False, "calibration_tighten": False, "kb_candidate_shadow": False,
     "kb_candidate_days": False, "kb_eval_min_accuracy": False, "kb_eval_gate": False,
     "auto_run_quiet_hours": False, "auto_review_idle_hours": False, "judgment_capture": False,
     "llm_tool_calling": False, "llm_tool_max_rounds": False, "llm_tool_max_calls": False,

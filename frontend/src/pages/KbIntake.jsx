@@ -8,7 +8,7 @@ import {
   Chip, DEID_CATEGORIES, EMPTY_META, fmtDate, fmtSize, MetaForm, UPLOAD_STATUS, useKbMeta,
 } from "../components/kb.jsx";
 
-const ACCEPT = ".docx,.pdf,.md,.markdown,.txt";
+const ACCEPT = ".docx,.pdf,.xlsx,.pptx,.json,.md,.markdown,.html,.htm,.txt";
 const MAX_BYTES = 20 * 1024 * 1024;   // 与后端 parse.MAX_BYTES 一致
 const BUSY = new Set(["received", "parsed"]);   // 后台还在处理，定时刷新
 
@@ -29,7 +29,7 @@ function Uploader({ onDone }) {
         </label>)}
       <BatchUpload accept={ACCEPT} maxBytes={MAX_BYTES} send={(file, onProgress) => api.kbUpload(file, project, onProgress)}
         onDone={onDone} doneText={(u) => `编号 #${u.id}，正在解析和去标识`}>
-        <span className="sub">Word（.docx）、文字版 PDF、Markdown、纯文本，单个 20MB 以内，可一次选多个。扫描件请提供文字版。</span>
+        <span className="sub">Word（.docx）、文字版 PDF、Excel（.xlsx）、PowerPoint（.pptx）、OSCAL 控制框架（.json）、Markdown、网页、纯文本，单个 20MB 以内，可一次选多个。扫描件请提供文字版，带宏的 Office 文件不收。</span>
       </BatchUpload>
       <div className="sub">上传时先做机密级检查，命中的文件不保存。通过后自动解析、去标识，再由知识管理员确认。</div>
     </section>

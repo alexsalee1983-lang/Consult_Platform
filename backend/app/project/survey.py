@@ -254,8 +254,9 @@ def _flag_conflicts(db: Session, project: Project) -> int:
 
 
 def spot_rate(db: Session, project: Project | None) -> float:
-    """自动确认进抽检队列的比例。F5（#473）自适应调比替换这里，调用方不变。"""
-    return get_settings().survey_spot_rate
+    """自动确认进抽检队列的比例。F5（#473）自适应调比替换这里，调用方不变；五期 B32 按事实确认类的专家校准结论调。"""
+    from ..services import calibration
+    return calibration.adjust(db, "fact", get_settings().survey_spot_rate)
 
 
 def _auto_confirm(db: Session, user: User, project: Project) -> int:
