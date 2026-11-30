@@ -39,6 +39,28 @@ async function request(path, options = {}) {
   return data;
 }
 
+// 上传文件并回报进度（五期 A23）：fetch 拿不到上传进度，改用 XMLHttpRequest；
+// CSRF、401 跳登录、出错抛 ApiError 与 request() 一致；网络中断抛 status 0
+function uploadForm(path, fd, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", path);
+    xhr.withCredentials = true;
+    if (csrfToken) xhr.setRequestHeader("X-CSRF-Token", csrfToken);
+    if (onProgress) xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onerror = () => reject(new ApiError(0, "网络中断，文件没有传完"));
+    xhr.ontimeout = xhr.onerror;
+    xhr.onload = () => {
+      let data = null;
+      try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch { /* 非 JSON 响应按无 detail 处理 */ }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data);
+      if (xhr.status === 401) onUnauthorized();
+      reject(new ApiError(xhr.status, data?.detail ?? data));
+    };
+    xhr.send(fd);
+  });
+}
+
 // Agent 对话：发一条消息，流式返回 Server-Sent Events（event: delta / tool / done / error）。
 // onDelta(text) 每收到一段调用一次；onTool({tool, name}) 在 Agent 调用工具时调用（二期 A7）；
 // 返回 done 事件的数据。拦截（422）、无权限等在开始输出前以 ApiError 抛出。
@@ -168,11 +190,11 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/notes/extract`, { method: "POST", body: fd });
   },
-  uploadDocument: (code, file, title = "") => {
+  uploadDocument: (code, file, title = "", onProgress) => {
     const fd = new FormData();
     fd.append("file", file);
     if (title) fd.append("title", title);
-    return request(`/api/projects/${encodeURIComponent(code)}/documents`, { method: "POST", body: fd });
+    return uploadForm(`/api/projects/${encodeURIComponent(code)}/documents`, fd, onProgress);
   },
   addNote: (code, note) =>
     request(`/api/projects/${encodeURIComponent(code)}/notes`, { method: "POST", body: JSON.stringify(note) }),
@@ -334,11 +356,11 @@ export const api = {
   sendKbFeedback: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/kb-feedback`, { method: "POST", body: JSON.stringify(body) }),
   kbUsage: (days = 90) => request(`/api/kb-usage?days=${days}`),
-  kbUpload: (file, project = "") => {
+  kbUpload: (file, project = "", onProgress) => {
     const fd = new FormData();
     fd.append("file", file);
     if (project) fd.append("project", project);
-    return request("/api/kb/intake", { method: "POST", body: fd });
+    return uploadForm("/api/kb/intake", fd, onProgress);
   },
   kbUploads: () => request("/api/kb/intake"),
   kbUpload1: (id) => request(`/api/kb/intake/${id}`),
