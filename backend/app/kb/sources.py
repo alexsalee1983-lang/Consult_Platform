@@ -12,7 +12,8 @@
   - article 外文按条：境外法律（英、法、葡、阿拉伯、印尼、越南、泰文）按“Article 3”“Article (3):”“Artigo 3.º”
     “Art. 3”“Section 3”“Pasal 3”“Điều 3.”“มาตรา ๓”“المادة (3)”或行首“3.”“3.—(1)”切，条号必须从 1 起逐条递增；从每个“第 1 条”起各切一遍，取正文最多的
     一遍（跳过目录、颁布条款），SCHEDULE / ANNEX / ANEXO 起为附件、不并进最后一条；
-  - catalog 条款目录：国家标准、行业标准（GB / GB/T / GB/Z / JR/T / GM/T / DL/T / YD/T 开头的不填也按目录）
+  - catalog 条款目录：国家标准、行业标准、国际标准（GB / GB/T / GB/Z / JR/T / GM/T / DL/T / YD/T、ISO / IEC / ISO/IEC /
+    IEEE / ETSI / EN / BS / ANSI / ITU-T 开头的不填也按目录）
     只收条款号和条款标题，**不收正文**（二期开发计划第六节：标准原文版权），原件只留在下载目录供审改对照。
   - 公司已获授权的标准（五期 B44，决策记录 2026-11-30）：清单“版权授权”列写授权依据（合同号或授权文号），
     不填切分方式时按 section 收正文，来源说明写授权依据、正文末注明仅限内部使用；没写授权依据的标准
@@ -71,7 +72,11 @@ MODES = {"law": "law", "按条": "law", "条": "law", "item": "item", "按项": 
          "section": "section", "按章节": "section", "章节": "section",
          "catalog": "catalog", "条款目录": "catalog", "目录": "catalog",
          "article": "article", "外文按条": "article"}
-STANDARD_CODE = re.compile(r"^\s*(GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d", re.I)
+# 国内标准与国际标准（B44：ISO、IEC、ISO/IEC、IEEE、ETSI、EN、BS、ANSI，可带 TS / TR / PAS 等；ITU-T X.509 这类）；
+# NIST 等美国政府出版物不在此列（可收原文，按 section）
+STANDARD_CODE = re.compile(r"^\s*(?:(?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d"
+                           r"|(?:ISO/IEC|ISO|IEC|IEEE|ETSI|EN|BS|ANSI)(?:\s*(?:TS|TR|PAS|EN|ES|Guide|Std))?\s*\d"
+                           r"|ITU-T\s*[A-Z]\.?\s*\d)", re.I)
 CATALOG_NOTE = "（条款目录：标准原文受版权保护，知识库不收全文，请查阅原件。）"
 LICENSED_NOTE = "（标准原文按公司授权收录，仅限平台内部使用。）"
 MAX_CLAUSE_CHARS = 6000

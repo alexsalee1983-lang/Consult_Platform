@@ -402,3 +402,24 @@ def test_unlicensed_standard_cannot_take_full_text():
     docs, skipped = sources.read_manifest(m.encode())
     assert [d.file for d in docs] == ["std.txt", "nolic.txt"]
     assert len(skipped) == 1 and "sec.txt" in skipped[0] and "版权授权" in skipped[0]
+
+
+def test_international_standard_codes():
+    """B44：国际标准与国内标准同等对待：没授权按条款目录，有授权收正文；NIST 不算标准仍按 section。"""
+    m = ("文件名,名称,文号/标准号,原网址,版权授权\n"
+         "a.txt,Information security management systems,ISO/IEC 27001:2022,https://www.iso.org/a,示范授权合同 2026-001\n"
+         "b.pdf,Information security controls,ISO/IEC 27002:2022,https://www.iso.org/b,\n"
+         "c.pdf,Cyber security for consumer IoT,ETSI EN 303 645 V2.1.1,https://www.etsi.org/c,\n"
+         "d.pdf,Public-key and attribute certificate frameworks,ITU-T X.509 (10/2019),https://www.itu.int/d,\n"
+         "e.pdf,Security and Privacy Controls,NIST SP 800-53 Rev. 5,https://csrc.nist.gov/e,\n")
+    docs, skipped = sources.read_manifest(m.encode())
+    assert not skipped
+    assert [(d.mode, d.license) for d in docs] == [("section", "示范授权合同 2026-001"), ("catalog", ""),
+                                                   ("catalog", ""), ("catalog", ""), ("section", "")]
+    iso = docs[0]
+    text = "Information security management systems\n4 Context of the organization\n4.1 Understanding the organization\n" \
+           "The organization shall determine external and internal issues.\nA.5.1 Policies for information security\n" \
+           "Information security policy shall be defined.\n"
+    entries, rejected, _ = sources.split_doc(iso, text.encode())
+    assert not rejected and any("shall determine external" in e.content.body for e in entries)
+    assert any("A.5.1" in e.title and "policy shall be defined" in e.content.body for e in entries)
