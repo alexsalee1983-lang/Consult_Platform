@@ -371,3 +371,55 @@ def test_section_back_matter_not_merged_into_last_clause():
     by = {e.content.title.removeprefix("Demo Guide SP 800-DEMO "): e for e in entries}
     assert "Demo Reference One" in by["References"].content.body
     assert "virtual term" in by["Appendix A Glossary"].content.body
+
+
+LICENSED = """文件名,名称,发布机关,文号/标准号,发布日期,施行日期,现行状态,原网址,获取方式,版权授权
+std.txt,示范安全技术 基本要求,示范标委,GB/T 99999-2029,2029-05-10,2029-12-01,现行,https://example.gov.cn/2,已下载,示范授权合同 2026-001
+nolic.txt,示范安全技术 测评要求,示范标委,GB/T 99998-2029,2029-05-10,2029-12-01,现行,https://example.gov.cn/3,已下载,
+sec.txt,示范安全技术 实施指南,示范标委,GB/T 99997-2029,2029-05-10,2029-12-01,现行,https://example.gov.cn/4,已下载,
+"""
+
+
+def test_licensed_standard_full_text():
+    """B44：清单填了版权授权的标准不填切分方式也收正文，来源说明写授权依据。"""
+    docs, skipped = sources.read_manifest(LICENSED.encode())
+    std = docs[0]
+    assert (std.file, std.mode, std.license) == ("std.txt", "section", "示范授权合同 2026-001")
+    assert docs[1].mode == "catalog" and docs[1].license == ""
+    entries, rejected, note = sources.split_doc(std, STANDARD.encode())
+    assert not rejected and not note
+    body = {e.title.split()[-2]: e.content.body for e in entries}
+    assert "身份标识具有唯一性" in body["8.1.4.1"] and sources.CATALOG_NOTE not in body["8.1.4.1"]
+    assert sources.LICENSED_NOTE in body["8.1.4.1"]
+    assert all("示范授权合同 2026-001" in e.content.source_detail and "授权" in e.content.source_detail for e in entries)
+    assert sources.verify(std, STANDARD.encode(), entries, rejected) == ["sha256", "timely"]   # 示范清单未写哈希、施行日期在后
+
+
+def test_unlicensed_standard_cannot_take_full_text():
+    """B44：没填版权授权的标准即使把切分方式写成 section 也不收正文，整份跳过并说明。"""
+    m = LICENSED.replace("版权授权", "版权授权,切分方式").replace("2026-001", "2026-001,") \
+        .replace("已下载,\nsec", "已下载,,\nsec").replace("4,已下载,", "4,已下载,,section")
+    docs, skipped = sources.read_manifest(m.encode())
+    assert [d.file for d in docs] == ["std.txt", "nolic.txt"]
+    assert len(skipped) == 1 and "sec.txt" in skipped[0] and "版权授权" in skipped[0]
+
+
+def test_international_standard_codes():
+    """B44：国际标准与国内标准同等对待：没授权按条款目录，有授权收正文；NIST 不算标准仍按 section。"""
+    m = ("文件名,名称,文号/标准号,原网址,版权授权\n"
+         "a.txt,Information security management systems,ISO/IEC 27001:2022,https://www.iso.org/a,示范授权合同 2026-001\n"
+         "b.pdf,Information security controls,ISO/IEC 27002:2022,https://www.iso.org/b,\n"
+         "c.pdf,Cyber security for consumer IoT,ETSI EN 303 645 V2.1.1,https://www.etsi.org/c,\n"
+         "d.pdf,Public-key and attribute certificate frameworks,ITU-T X.509 (10/2019),https://www.itu.int/d,\n"
+         "e.pdf,Security and Privacy Controls,NIST SP 800-53 Rev. 5,https://csrc.nist.gov/e,\n")
+    docs, skipped = sources.read_manifest(m.encode())
+    assert not skipped
+    assert [(d.mode, d.license) for d in docs] == [("section", "示范授权合同 2026-001"), ("catalog", ""),
+                                                   ("catalog", ""), ("catalog", ""), ("section", "")]
+    iso = docs[0]
+    text = "Information security management systems\n4 Context of the organization\n4.1 Understanding the organization\n" \
+           "The organization shall determine external and internal issues.\nA.5.1 Policies for information security\n" \
+           "Information security policy shall be defined.\n"
+    entries, rejected, _ = sources.split_doc(iso, text.encode())
+    assert not rejected and any("shall determine external" in e.content.body for e in entries)
+    assert any("A.5.1" in e.title and "policy shall be defined" in e.content.body for e in entries)
