@@ -16,7 +16,7 @@ vi.mock("../auth.jsx", async (orig) => ({
 }));
 
 const { default: Login } = await import("./Login.jsx");
-const { Toc } = await import("./Deliverable.jsx");
+const { BlockSources, Toc, withInserted } = await import("./Deliverable.jsx");
 const { default: Projects } = await import("./Projects.jsx");
 const { default: Overview } = await import("./Overview.jsx");
 const { OutputPage, ProjectLayout, RequirementsPage, SettingsPage } = await import("./ProjectPages.jsx");
@@ -611,4 +611,28 @@ test("旧流程项目不显示合同要点卡", async () => {
   const c = await render(<Intake code="BANK-A" />);
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.textContent).toBe("");
+});
+
+test("五期 B30 按段看来源：每段显示知识编号 + 版本、项目事实、Agent 生成 / 顾问手写", async () => {
+  const blocks = [
+    { i: 0, text: "日志集中采集 [L2-OPS-SOC-TPL-001]。", origin: "agent", labels: ["L2-OPS-SOC-TPL-001 v1", "Agent 生成"] },
+    { i: 1, text: "访谈确认值守外包 [I-01]。", origin: "manual", labels: ["项目事实 I-01", "顾问手写"] },
+    { i: 2, text: "引用 [L9-X]。", origin: "manual", labels: ["L9-X（核对不上）", "顾问手写"] },
+  ];
+  const c = await render(<BlockSources blocks={blocks} />);
+  const items = c.querySelectorAll("li");
+  expect(items.length).toBe(3);
+  expect(items[0].textContent).toContain("第 1 段");
+  expect(items[0].textContent).toContain("L2-OPS-SOC-TPL-001 v1");
+  expect(items[1].textContent).toContain("顾问手写");
+  expect(items[2].textContent).toContain("核对不上");
+});
+
+test("五期 B30 写稿助手插入内容随保存带上：去空、截断、最多 50 段", () => {
+  expect(withInserted(undefined, "  ")).toEqual([]);
+  expect(withInserted(["a"], " b ")).toEqual(["a", "b"]);
+  const many = Array.from({ length: 60 }, (_, i) => `s${i}`).reduce((l, x) => withInserted(l, x), []);
+  expect(many.length).toBe(50);
+  expect(many[49]).toBe("s59");
+  expect(withInserted([], "x".repeat(30000))[0].length).toBe(20000);
 });
