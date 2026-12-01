@@ -198,16 +198,19 @@ def after_run(db: Session, run: AgentRun) -> None:
 
 def after_review(db: Session, review: QualityReview) -> bool:
     """P10：评审完成且门禁通过时自动提交签署。返回是否提交了。"""
-    from . import quality
+    from . import consistency, quality
 
     if not enabled() or review.status != "done":
         return False
     d = db.get(Deliverable, review.deliverable_id)
     if d is None or d.code not in auto_submit_codes():
         return False
-    if d.status != "drafting" or review.revision != d.revision or not quality.gate(db, d).ok:
+    if d.status != "drafting" or review.revision != d.revision:
         return False
     project = db.get(Project, review.project_id)
+    consistency.raise_cards(db, PLATFORM, project, d)   # 五期 A62：不一致先出卡，卡未处理门禁不放行
+    if not quality.gate(db, d).ok:
+        return False
     user = _member(db, project, review.created_by) or _manager(db, project)
     if user is None:
         return False

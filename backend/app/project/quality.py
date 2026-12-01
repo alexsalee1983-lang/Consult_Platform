@@ -66,7 +66,7 @@ from ..models import (AgentRun, AgentRunStep, Deliverable, KbVersion, Project, P
                       ReviewWaiver, SignOff, User)
 from ..products import config
 from ..services import gateway, guard, jobs, model_catalog
-from . import cards, configs, contradictions, customizations, deliverables, review_issues
+from . import cards, configs, consistency, contradictions, customizations, deliverables, review_issues
 from . import evidence as evidence_svc
 
 AGENT = "qa-reviewer"
@@ -281,6 +281,8 @@ def gate(db: Session, d: Deliverable) -> Gate:
         custom = customizations.gate_reason(db, d.project, d, r.created_at)   # 四期 A30：定制项变更须重新评审
         if custom:
             reasons.append(custom)
+    if mismatch := consistency.gate_reason(db, d):     # 五期 A62：与术语表、关键数字表不一致的卡未处理
+        reasons.append(mismatch)
     return Gate(ok=not reasons, reasons=reasons, review=r, waived=waived)
 
 
@@ -788,6 +790,8 @@ def submit(db: Session, user: User, project: Project, d: Deliverable, comment: s
     """顾问审核完成，提交签署。平台规则自动提交时 actor=platform、trigger 写规则名（app/project/autoflow.py）。"""
     action = "deliverable.submit"
     comment = _comment(comment)
+    if d.status == "drafting":
+        consistency.raise_cards(db, actor or user.username, project, d)   # 五期 A62：签署前比对 D4～D8
     _lock_deliverable(db, d)
     if d.status == "signed":
         _refuse(db, user, project, d, action, "signed", 409, f"{d.code} 已签署")
