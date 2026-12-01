@@ -39,12 +39,15 @@ export function statusLabel(d, so) {
 // 五期 A55“现在要你做”：一行一件，做完消失。程序核对没过、该提交、该签署都变成这里的一行；
 // 核对通过的不显示，生成方式、评审过程、来源标注一律不上页面。act 是这一行上的按钮动作，由页面接上接口。
 // 返回 [{ key, text, hint, act, wait }]；wait = 灰色序号（等别人或提醒性的一行）。
-export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", form = null }) {
+export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", form = null, ask = 0 }) {
   const out = [];
+  // 五期 A56：只有你知道的缺必填项（已签署不再问）
+  const askRow = { key: "ask", text: `补 ${ask} 项只有你知道的`, hint: "在下方“只有你知道的”；项目画像填过的已自动带入" };
   const status = so?.status || d?.status;
   const sections = d?.sections || [];
   if (!sections.length && status !== "review" && status !== "signed" && !so?.merged) {
     const can = edit === "doc" && form?.writable;
+    if (ask > 0) out.push(askRow);
     out.push({ key: "draft", wait: !can, text: can ? "按表单成稿、按合同生成，或写大纲" : "等待起草",
       hint: can ? "在左侧目录旁边" : "起草完会通知你；页面上只会出现要你处理的事" });
     return out;
@@ -55,6 +58,7 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
     return out;
   }
   if (cards > 0) out.push({ key: "cards", text: `处理 ${cards} 张待确认卡`, hint: "在右边" });
+  if (ask > 0) out.push(askRow);
   const kbs = sections.filter((x) => x.knowledge_updates?.length).map((x) => x.seq);
   if (kbs.length) out.push({ key: "kb", text: `引用的知识有变化，复核第 ${kbs.join("、")} 章`, hint: "改写该章后这一行自动消失" });
   const bad = sections.filter((x) => x.unresolved?.length).map((x) => x.seq);

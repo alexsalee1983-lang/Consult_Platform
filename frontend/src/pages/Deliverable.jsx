@@ -9,6 +9,7 @@ import CommentsPanel from "../components/CommentsPanel.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
 import DocBody from "../components/DocBody.jsx";
+import ProjectProfile from "../components/ProjectProfile.jsx";
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
 import { BatchSign, ClientFeedback, RevisePanel } from "../components/DeliverableModes.jsx";
 import { RefreshPanel, ReviewList, useReviewList } from "../components/Rework.jsx";
@@ -430,6 +431,7 @@ export default function Deliverable({ code, dcode }) {
   const [p, setP] = useState(null);
   const [d, setD] = useState(null);
   const [so, setSo] = useState(null);
+  const [ask, setAsk] = useState(0);   // 五期 A56：只有你知道的缺几项必填
   const [rv, setRv] = useState(null);           // A26 一键修订状态
   const [cards, setCards] = useState([]);
   const [members, setMembers] = useState([]);
@@ -524,7 +526,7 @@ export default function Deliverable({ code, dcode }) {
   const mode = modeOf(d, so, rv);
   const tabs = d.tabs?.length ? d.tabs : [{ format: "docx", label: "正文 · Word", view: "doc", components: [] }];
   const t = tabs[Math.min(tab, tabs.length - 1)];
-  const rows = nowTodos({ d, so, cards: cards.length, isManager, edit: d.edit, form });
+  const rows = nowTodos({ d, so, cards: cards.length, isManager, edit: d.edit, form, ask: signed ? 0 : ask });
   const hasPpt = tabs.some((x) => x.format === "pptx");
   const docTab = Math.max(0, tabs.findIndex((x) => x.view === "doc"));
 
@@ -563,6 +565,7 @@ export default function Deliverable({ code, dcode }) {
       <div className="kb3">
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager} onChanged={load} />
+          {!signed && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}

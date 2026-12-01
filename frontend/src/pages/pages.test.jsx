@@ -542,6 +542,39 @@ test("A55 工具类交付件（D3）只读：没有改稿入口，提示改生�
   expect(c.textContent).not.toContain("人工定稿");
 });
 
+// ---- 五期 A56 只有你知道的 + 项目画像：字段由产品配置声明，立项与 D1 一次收齐，D5、D7、D8 自动带入 ----
+test("A56 现在要你做：缺必填的“只有你知道的”出一行，起草前也问", () => {
+  const sec = [{ seq: 1, title: "现状", current_version: 1, unresolved: [], knowledge_updates: [] }];
+  expect(nowTodos({ d: { sections: [] }, so: { status: "not_started" }, ask: 2 }).map((x) => x.text)).toEqual(["补 2 项只有你知道的", "等待起草"]);
+  expect(nowTodos({ d: { sections: sec }, so: { status: "drafting", gate: true, reasons: [] }, ask: 1 }).map((x) => x.key)).toEqual(["ask", "read", "submit"]);
+  expect(nowTodos({ d: { sections: sec }, so: { status: "drafting", gate: true, reasons: [] } }).map((x) => x.key)).toEqual(["read", "submit"]);
+});
+
+test("A56 D5 页：项目画像已填的自动带入，只存改过的项", async () => {
+  const saved = [];
+  stubDeliverable({ ...DELIV, code: "D5", title: "设计方案", status: "drafting",
+    sections: [{ seq: 1, title: "目标运营模型", current_version: 1, unresolved: [], knowledge_updates: [] }] },
+  { ...SO, deliverable: "D5", status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  stub.section = async () => ({ seq: 1, title: "目标运营模型", current_version: 1, version: 1, body: "草稿", sources: {}, note: "", author: "u1", agent_code: "", created_at: null, versions: [] });
+  stub.projectProfile = async (code, dcode) => (dcode === "D5" ? { missing: ["budget"], fields: [
+    { key: "headcount_cap", label: "编制上限", hint: "例如 专职 6 人", required: true, profile: true, section: "目标运营模型", value: "专职 6 人" },
+    { key: "budget", label: "预算区间与周期", hint: "例如 首年 300 万", required: true, profile: true, section: "", value: "" }] } : null);
+  stub.saveProjectProfile = async (code, values) => { saved.push(values); return { changed: Object.keys(values) }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D5" />);
+  const panel = c.querySelector('[aria-label="只有你知道的"]');
+  expect(panel.textContent).toContain("编制上限 * · 已从项目画像带入");
+  expect(panel.querySelector('textarea[aria-label="编制上限"]').value).toBe("专职 6 人");
+  expect(c.querySelector('[aria-label="现在要你做"]').textContent).toContain("补 1 项只有你知道的");
+  const box = panel.querySelector('textarea[aria-label="预算区间与周期"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, "首年 300～500 万");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { [...panel.querySelectorAll("button")].find((b) => b.textContent === "保存").click(); });
+  expect(saved).toEqual([{ budget: "首年 300～500 万" }]);
+});
+
 // ---- 四期 A35 改稿：审阅清单、不满意刷新先问原因 ----
 const RL = {
   round: 2, refresh: { status: "", error: "" }, refresh_max: 2,

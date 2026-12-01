@@ -309,6 +309,22 @@ inputs:
     domains: [组织与人员, 流程, 技术平台与数据源, 度量与改进]
     max_questions: 30
     due_days: 5
+  # 五期 A56“只有你知道的”（草稿，待产品专家复核）：每项写进哪个交付件哪一章（to，空串 = 不限章）；
+  # profile: true 的进项目画像，立项与 D1 一次收齐，D5、D7、D8 起草时自动带入、只在有变化时再问；
+  # 其余只在对应交付件页上问。提示里写明不收机密级内容（红线 3）。
+  ask:
+  - {key: headcount_cap, label: 编制上限, required: true, profile: true, to: {D5: "目标运营模型", D7: "资源需求与前置条件"},
+     hint: "客户能给这项工作的专职人数上限，例如 专职 6 人、可借调 2 人"}
+  - {key: budget, label: 预算区间与周期, required: true, profile: true, to: {D5: "", D7: "资源需求与前置条件", D8: "路线图与资源需求"},
+     hint: "例如 首年 300～500 万，按年度预算，每年 10 月报下一年"}
+  - {key: existing_tools, label: 现有工具, required: false, profile: true, to: {D5: "目标运营模型"},
+     hint: "已有、要沿用的安全产品类别与用途，不写型号版本和 IP，例如 SIEM 一套（日志汇聚）、EDR 覆盖办公终端"}
+  - {key: approved_projects, label: 已立项项目, required: false, profile: true, to: {D7: "路线图总览与分期原则"},
+     hint: "客户已立项或在建、本项目要衔接的项目，例如 2027 年数据中心搬迁"}
+  - {key: audience, label: 汇报对象与关注点, required: true, profile: true, to: {D8: ""},
+     hint: "听汇报的人、时长和最关心的事，例如 分管副行长，30 分钟，关心监管检查与投入产出"}
+  - {key: avoid_topics, label: 回避话题, required: false, profile: true, to: {D8: ""},
+     hint: "汇报里不宜展开的话题，例如 上一次外包人员事件；没有就留空"}
 # 四期 C22（草稿，待产品专家复核）：输出包组件清单默认值，输出页、阶段包导出与改稿（A33、A35）读取，
 # 自检 backend/tests/test_product_outputs.py。组件按黄金样例与 docs/交付链输入输出方案.md 第六节起草；
 # 定制项可增减组件（default: false 为可选组件），增删须项目经理确认。严格档输出一律占位符，沿用摘要卡约定。
