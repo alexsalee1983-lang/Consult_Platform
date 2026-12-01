@@ -186,6 +186,10 @@ def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resoluti
     judgment.capture_card(db, c, commented)
     db.commit()
     db.refresh(c)
+    if c.deliverable_code == "D2":             # 五期 A58：D2 卡片清完自动提交
+        from . import d2pack
+        d2pack.after_card(db, c)
+        db.refresh(c)
     return c
 
 

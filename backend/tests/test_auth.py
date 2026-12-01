@@ -119,6 +119,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/import-xlsx"),
     ("DELETE", "/api/projects/BANK-A/survey/selfeval/S-01/import"),
     ("GET", "/api/projects/BANK-A/survey/agenda"),
+    ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
+    ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
     ("GET", "/api/projects/BANK-A/deliverables/D4/basis"),        # 五期 A21

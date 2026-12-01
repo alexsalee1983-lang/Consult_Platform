@@ -175,6 +175,10 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/survey/pool", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/agenda", None), (200, 404, 403, 403, 403)),   # 四期 E3③
     (("GET", "/api/projects/GRID-B/survey/agenda", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/d2", None), (200, 404, 403, 403, 403)),       # 五期 A58
+    (("GET", "/api/projects/GRID-B/survey/d2", None), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/BANK-A/survey/d2/basis", {"focus": "夜间值守"}), (200, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/survey/d2/basis", {"focus": "夜间值守"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/facts/999999/spot-check", {"passed": False}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/packs", None), (404, 404, 403, 403, 403)),

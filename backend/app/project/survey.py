@@ -34,7 +34,7 @@ from ..core import audit
 from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import Project, User
-from ..models.survey import SelfEvalPack, SurveyAnswer, SurveyPack, SurveyQuestion
+from ..models.survey import D2Basis, SelfEvalPack, SurveyAnswer, SurveyPack, SurveyQuestion
 from ..services import guard
 from ..agents.knowledge import product_code
 from . import cards
@@ -445,4 +445,5 @@ def delete_for_project(db: Session, project_id: int) -> int:
     n = db.execute(delete(SurveyAnswer).where(SurveyAnswer.project_id == project_id)).rowcount or 0
     db.execute(delete(SelfEvalPack).where(SelfEvalPack.project_id == project_id))   # 四期 E3② 客户自评包
     db.execute(delete(SurveyPack).where(SurveyPack.project_id == project_id))
+    db.execute(delete(D2Basis).where(D2Basis.project_id == project_id))             # 五期 A58 D2 生成依据（含受访人称呼）
     return n
