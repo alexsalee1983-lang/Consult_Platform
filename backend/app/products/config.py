@@ -53,9 +53,11 @@ class Deliverable:
     client_facing: bool
     outline: tuple[str, ...] = ()
     review_profile: str = "full"     # 评审档案（A13）：full 全面 / light 只查红线和专项
+    edit: str = "doc"                # 改法（五期 A55）：doc 文稿类可改稿、标人工定稿 / tool 工具类只读，改生成依据再生成
 
 
 REVIEW_PROFILES = ("full", "light")
+EDIT_CLASSES = ("doc", "tool")
 
 
 def parse_review_profile(v: object) -> tuple[str, str]:
@@ -385,7 +387,11 @@ def parse_product(path: Path, out: list[str], agents: set[str] | None = None) ->
         profile, why = parse_review_profile(d.get("review_profile"))
         if why:
             dp.add(why)
-        deliverables.append(Deliverable(dcode, title, stage, cf, outline, profile))
+        edit = d.get("edit") or "doc"
+        if edit not in EDIT_CLASSES:
+            dp.add(f"edit {edit!r} 应为 {'/'.join(EDIT_CLASSES)} 之一")
+            edit = "doc"
+        deliverables.append(Deliverable(dcode, title, stage, cf, outline, profile, str(edit)))
     dcodes = {d.code for d in deliverables}
 
     base_raw = data.get("baseline") or {}

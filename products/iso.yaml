@@ -19,6 +19,7 @@ deliverables:
   - 沟通与保密机制
 - code: D2
   title: 调研包
+  edit: tool   # 工具类产物：程序按依据生成，只读（五期 A55）
   stage: 调研
   client_facing: true
   review_profile: light   # 过程材料：只查红线和专项（A13）
@@ -29,6 +30,7 @@ deliverables:
   - 现场工作安排
 - code: D3
   title: 事实清单
+  edit: tool   # 工具类产物：程序按依据生成，只读（五期 A55）
   stage: 调研
   client_facing: false
   outline:

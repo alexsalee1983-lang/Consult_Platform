@@ -59,6 +59,7 @@ class SectionRow(BaseModel):
     unresolved: list[str]
     knowledge_updates: list[dict] = []   # 引用的知识条目已更新 / 下线（二期 B4）
     stale: str = ""                      # 上游变更后待复核的原因（四期 A31⑫），空 = 无
+    human_final: bool = False            # 当前版本是人手改的：人工定稿，刷新时跳过（五期 A55 页面标注）
 
 
 class DeliverableDetail(BaseModel):
@@ -70,6 +71,8 @@ class DeliverableDetail(BaseModel):
     updated_by: str
     sections: list[SectionRow]
     totals: dict                 # 当前版本的来源计数：evidence / knowledge / inferred / unresolved
+    edit: str = "doc"            # 五期 A55 改法：doc 文稿类可改 / tool 工具类只读（产品配置 deliverables[].edit）
+    tabs: list[dict] = []        # 五期 A55 预览页签：按产品配置 outputs 的组件格式分（规则见 app/project/outputs.page）
 
 
 class FormIn(BaseModel):
@@ -127,7 +130,7 @@ def _load(db: Session, code: str, dcode: str, user: User):
 
 def _detail(db: Session, d: Deliverable) -> DeliverableDetail:
     updates = kb_impact.deliverable_updates(db, d)
-    return DeliverableDetail(code=d.code, title=d.title, status=d.status, revision=d.revision,
+    return DeliverableDetail(**outputs_svc.page(d.project, d.code), code=d.code, title=d.title, status=d.status, revision=d.revision,
                              updated_at=d.updated_at, updated_by=d.updated_by,
                              sections=[SectionRow(**r, knowledge_updates=updates.get(r["seq"], []))
                                        for r in svc.outline(d)],
