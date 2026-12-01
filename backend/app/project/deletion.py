@@ -287,6 +287,8 @@ def purge(db: Session, p: Project) -> dict:
     counts["contract_cards"] = intake.delete_for_project(db, pid)     # 四期 A32 合同要点卡
     from . import client_docs
     counts["sign_proofs"] = client_docs.delete_for_project(db, pid)   # 四期 A42 签字凭证（只有哈希与日期）
+    from . import multifile
+    counts["deliverable_files"] = multifile.delete_for_project(db, pid)   # 五期 A61 文件清单，引用定制项，先删
     counts["customizations"] = customizations.delete_for_project(db, pid)   # 四期 A30，引用确认卡，先删
     counts["confirmations"] = drop(Confirmation, Confirmation.project_id == pid)
     judgment.delete_for_project(db, pid)

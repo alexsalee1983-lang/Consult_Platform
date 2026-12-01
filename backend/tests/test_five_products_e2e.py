@@ -24,7 +24,7 @@ from app.core.db import SessionLocal, utcnow
 from app.core.permissions import CONSULTANT, PROJECT_LEAD
 from app.main import app
 from app.models import AuditLog, Deliverable, Job, LlmUsage, Project
-from app.project import configs, deliverables, quality, runs
+from app.project import configs, deliverables, multifile, quality, runs
 from app.services import gateway, jobs
 
 from .conftest import create_user, logged_in_client
@@ -102,7 +102,7 @@ class _Model:
 
 
 def _work() -> None:
-    kinds = [runs.JOB_KIND, quality.JOB_KIND]
+    kinds = [runs.JOB_KIND, quality.JOB_KIND, multifile.JOB_DRAFT]
     with SessionLocal() as db:
         for _ in range(50):
             while jobs.run_once(db, "e2e-worker", kinds=kinds):

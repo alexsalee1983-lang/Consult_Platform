@@ -426,7 +426,9 @@ def _mark_pages(doc: DocxDocument, draft: bool, footer_text: str) -> None:
 
 # ---- 导出 ----
 
-def export_deliverable(db: Session, user: User, project: Project, d: Deliverable) -> ExportResult:
+def export_deliverable(db: Session, user: User, project: Project, d: Deliverable, *, only: list[int] | None = None,
+                       title: str = "") -> ExportResult:
+    """only/title：五期 A61 导出全部时只导出其中几章（一份文件一个 Word），封面标题用 title。"""
     action = "deliverable.export"
     if not d.sections:
         raise ExportError(409, f"{d.code} 还没有大纲，不能导出")
@@ -450,11 +452,13 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
     labels = _source_labels(db, project, d)
     w = _Writer(doc, anchor, notes, labels)
     if anchor is None and template_kind == "builtin":
-        _cover(doc, f"{d.code} {_xml_safe(d.title)}",
+        _cover(doc, f"{d.code} {_xml_safe(title or d.title)}",
                [f"项目：{project.code}", f"服务：{_xml_safe(project.service)}",
                 f"修订：v{d.revision}　状态：{STATUS_NAMES.get(d.status, d.status)}", f"导出日期：{now:%Y-%m-%d}"])
     versions = {}
     for s in d.sections:
+        if only is not None and s.seq not in only:
+            continue
         w.noted = set()
         w.heading(f"{s.seq}　{_xml_safe(s.title)}", 1)
         v = dsvc.get_version(s)
