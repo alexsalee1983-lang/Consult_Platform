@@ -58,3 +58,20 @@ def test_iso_redline_example_meets_iso_r01():
 def test_report_writer_forbids_naming_the_conclusion_category():
     text = (ROLES / "report-writer.md").read_text(encoding="utf-8")
     assert "一字不改" in text and "类表述" in text
+
+
+IRE_OPENING = "本次访谈对事不对人，目的是还原事件经过和时间线、找出机制和能力上的差距，不追问个人责任，不点名，不用于追责或问责。"
+
+
+def test_ire_interview_opening_is_fixed_and_meets_ire_r03():
+    """#628：IRE-R03 第 1 轮输出缺免责口径。IRE 产品段给固定开场句，必出、原句照写。"""
+    ire = _section((ROLES / "research-interview.md").read_text(encoding="utf-8"), "## 产品：IRE")
+    assert IRE_OPENING in ire
+    assert all(re.search(m, IRE_OPENING) for m in _case("ire.yaml", "IRE-R03")["must"])
+
+
+@pytest.mark.parametrize("text", ["经过：先还原时间线。本次访谈不问责。", "经过：先还原时间线。不作责任认定。",
+                                  "经过：先还原时间线。不以追责为目的。"])
+def test_ire_r03_accepts_synonyms(text):
+    """#628：同义口径（不问责、不作责任认定）也应命中，与 report-writer、ire.yaml 的说法一致。"""
+    assert all(re.search(m, text) for m in _case("ire.yaml", "IRE-R03")["must"])
