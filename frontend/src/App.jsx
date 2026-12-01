@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
 import { AgentBar, AgentViewProvider } from "./components/AgentActivity.jsx";
@@ -47,9 +47,12 @@ function Shell() {
   );
 }
 
-// 业务页面：只有业务角色能看（三权分立）
+// 业务页面：只有业务角色能看（三权分立）。五期 A63：每页右侧一个顾问对话入口；项目里的由 WithAdvisor 带项目，
+// 其余页为公司知识问答（全屏对话页本身不再挂入口）
 function Business() {
-  return <RequireBusiness><Outlet /></RequireBusiness>;
+  const { pathname } = useLocation();
+  const outside = !/^\/(project|chat|advisor)(\/|$)/.test(pathname);
+  return <RequireBusiness><Outlet />{outside && <AdvisorDrawer />}</RequireBusiness>;
 }
 
 function OverviewPage() {
@@ -122,6 +125,7 @@ export default function App() {
             <Route path="deliverables/:dcode" element={<DeliverablePage />} />
           </Route>
           <Route path="/chat/:code" element={<ChatPage />} />
+          <Route path="/advisor" element={<Chat />} />
           <Route path="/deletions" element={<RequireLead><Deletions /></RequireLead>} />
           <Route path="/portfolio" element={<RequireLead><Portfolio /></RequireLead>} />
           <Route path="/indicators" element={<RequireLead><Indicators /></RequireLead>} />

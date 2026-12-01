@@ -163,7 +163,7 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
   expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
   expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("全景3");
-  expect(rail.querySelector('a[href="/chat/BANK-A"]').textContent).toBe("顾问对话");
+  expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   const chain = [...rail.querySelectorAll('[aria-label="交付链"] a')];
   expect(chain.map((a) => a.textContent)).toEqual(["输入", "需求1", "分析", "输出"]);
   expect(chain.map((a) => a.dataset.state)).toEqual(["cur", "todo", "todo", "todo"]);

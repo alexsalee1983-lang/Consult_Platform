@@ -206,8 +206,13 @@ export const api = {
   cancelRun: (code, id) => request(`/api/projects/${encodeURIComponent(code)}/runs/${id}/cancel`, { method: "POST" }),
   agents: () => request("/api/agents"),
   conversations: (code) => request(`/api/projects/${encodeURIComponent(code)}/conversations`),
-  createConversation: (code, agent_code) =>
-    request(`/api/projects/${encodeURIComponent(code)}/conversations`, { method: "POST", body: JSON.stringify({ agent_code }) }),
+  // 五期 A63：不选 Agent，只带当前页，平台路由
+  createConversation: (code, page) =>
+    request(`/api/projects/${encodeURIComponent(code)}/conversations`, { method: "POST", body: JSON.stringify(page ? { page } : {}) }),
+  decideLanding: (id, lid, decision) =>
+    request(`/api/conversations/${id}/landings/${lid}`, { method: "POST", body: JSON.stringify({ decision }) }),
+  projectLandings: (code, kind = "") => request(`/api/projects/${encodeURIComponent(code)}/landings${kind ? `?kind=${kind}` : ""}`),
+  kbAsk: (question, history = []) => request("/api/kb/ask", { method: "POST", body: JSON.stringify({ question, history }) }),
   conversation: (id) => request(`/api/conversations/${id}`),
   handoff: (id, message_id, agent_code) =>
     request(`/api/conversations/${id}/handoff`, { method: "POST", body: JSON.stringify({ message_id, agent_code }) }),
