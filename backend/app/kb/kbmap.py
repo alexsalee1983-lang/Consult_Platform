@@ -3,6 +3,8 @@
 - 覆盖矩阵（三期 B15 起按产品标签计数，一个条目计入它的每个产品）：行是服务产品（products/*.yaml 的全部产品，含草稿状态的，按配置读，新产品加了配置就出现）、
   知识元数据里登记了但还没有配置的产品、通用知识 GEN，以及模块（modules/*.yaml，按模块声明的 kb_tags
   统计带这些标签的条目，不分产品）；列是交付阶段。只统计已发布、未下线的现行版本。
+  另给每格“待审”数（pending）：已提交审核、还没有现行版本的未下线条目（如导入后等专家审的黄金样例、公司做法），
+  界面据此把“已导入待审”和“真的没有”分开；待审不计入格子条数和缺口判断。
 - 缺口 TOP：产品（不含 GEN）× 阶段（不含“通用”）里条目不足 8 条的格子，按近 30 天零命中检索次数、条目数排序。
   审计不记检索词原文（数据保护红线第 4 条），所以只能按检索时带的产品、阶段过滤条件归到格子里，看不到具体问题；
   检索没带阶段的零命中只计到产品上（product_zero_hits）。同一问题反复零命中的次数按检索词摘要哈希统计。
@@ -40,12 +42,27 @@ def _catalog():
         return None
 
 
-def coverage_rows(live: list[tuple[KbItem, KbVersion]], products: dict[int, list[str]] | None = None) -> list[dict]:
-    """products：条目 → 产品标签（B15，labels.products_of）；一个条目计入它的每个产品。不传时按主产品列。"""
-    by_product: dict[str, Counter] = {}
-    for item, _ in live:
+def _by_product(items: list[KbItem], products: dict[int, list[str]] | None) -> dict[str, Counter]:
+    out: dict[str, Counter] = {}
+    for item in items:
         for code in (products or {}).get(getattr(item, "id", None), [item.product]):
-            by_product.setdefault(code, Counter())[item.stage] += 1
+            out.setdefault(code, Counter())[item.stage] += 1
+    return out
+
+
+def pending_items(db: Session) -> list[KbItem]:
+    """已提交审核（in_review）、还没有现行版本、未下线的条目。"""
+    ids = select(KbVersion.item_id).where(KbVersion.status == "in_review")
+    return list(db.scalars(select(KbItem).where(KbItem.id.in_(ids), KbItem.current_version_id.is_(None),
+                                                KbItem.retired.is_(False))))
+
+
+def coverage_rows(live: list[tuple[KbItem, KbVersion]], products: dict[int, list[str]] | None = None,
+                  pending: list[KbItem] | None = None) -> list[dict]:
+    """products：条目 → 产品标签（B15，labels.products_of）；一个条目计入它的每个产品。不传时按主产品列。
+    pending：待审条目（pending_items），只填各格的 pending 计数。"""
+    by_product = _by_product([item for item, _ in live], products)
+    wait = _by_product(pending or [], products)
     cat = _catalog()
     rows: list[dict] = []
     seen: set[str] = set()
@@ -62,11 +79,15 @@ def coverage_rows(live: list[tuple[KbItem, KbVersion]], products: dict[int, list
         c = by_product.get(r["code"], Counter())
         r["cells"] = {s: c.get(s, 0) for s in STAGES}
         r["total"] = sum(c.values())
+        w = wait.get(r["code"], Counter())
+        r["pending"] = {s: w.get(s, 0) for s in STAGES}
     for m in sorted(cat.modules.values(), key=lambda m: m.code) if cat else []:
         tags = set(m.kb_tags)
         c = Counter(item.stage for item, _ in live if tags & set(item.tags or []))
+        w = Counter(item.stage for item in pending or [] if tags & set(item.tags or []))
         rows.append({"kind": "module", "code": m.code, "name": m.name, "status": m.status, "tags": sorted(tags),
-                     "cells": {s: c.get(s, 0) for s in STAGES}, "total": sum(c.values())})
+                     "cells": {s: c.get(s, 0) for s in STAGES}, "total": sum(c.values()),
+                     "pending": {s: w.get(s, 0) for s in STAGES}})
     return rows
 
 
@@ -145,7 +166,8 @@ def _aware(t: datetime) -> datetime:
 
 
 def overview(db: Session, live: list[tuple[KbItem, KbVersion]], since: datetime) -> dict:
-    rows = coverage_rows(live, labels.products_of(db, [item.id for item, _ in live]))
+    wait = pending_items(db)
+    rows = coverage_rows(live, labels.products_of(db, [item.id for item, _ in live] + [i.id for i in wait]), wait)
     zero_cells, zero_products, repeated = _zero_hits(db, since)
     return {"matrix": rows, "stages": list(STAGES), "gaps": gaps(rows, zero_cells),
             "product_zero_hits_30d": dict(zero_products), "repeated_zero_hit_questions_30d": repeated,
