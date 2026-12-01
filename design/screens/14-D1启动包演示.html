@@ -48,7 +48,7 @@ table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{border:1px soli
 <div class="top"><span class="crumb">我的项目 / BANK-A · SOC 安全运营体系咨询 /</span><h1>D1 启动包</h1>
 <span class="chip c-am" id="stchip">起草中 · r3</span><span class="sp"></span>
 <span class="mut" style="font-size:12px">演示稿 · 虚拟数据 · 带 <span class="new">新</span> 的是 A53 / A54 新增</span></div>
-<div class="note">怎么看：① 中间切到“启动会 PPT”看 10 页结构；② 右栏逐张确认卡片，或点“全部按推荐处理”；③ 卡片清完后门禁变绿，平台自动提交，签署流程顶部出现提示。</div>
+<div class="note">怎么看：① 中间切到“启动会 PPT”，点缩略图看 10 页；② 右栏逐张确认卡片，或点“全部按推荐处理”；③ 卡片清完后门禁变绿，平台自动提交，签署流程顶部出现提示。</div>
 <div class="wrap">
 <!-- 左栏 -->
 <div>
@@ -72,13 +72,10 @@ table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{border:1px soli
 <div class="fixed">本项目提供差距分析、符合性初判与整改建议，不出具等保测评、密评或认证结论。（平台固定写入，不能改）</div>
 </div>
 <div id="ppt">
-<div class="eval card" style="padding:8px 12px"><b>生成方式</b>
-<span class="tab on" data-v="mix">混合版</span><span class="tab" data-v="prog">纯程序版</span>
-<span class="mut">A53 评测期两版并存，专家盲评后只留胜出者</span></div>
 <div class="thumbs" id="thumbs"></div>
 <div class="slide" id="slide"></div>
 <div class="speaker" id="speaker"></div>
-<div class="mut" style="font-size:12px;margin-top:6px">选中页后可：刷新本页 · 换版式（3 种） · 拆页 / 合并 · 调顺序 · 删除 · 对本页说一句（沿用 A35③ 在线改稿）</div>
+<div class="mut" style="font-size:12px;margin-top:6px">选中页后可：刷新本页 · 换版式（3 种） · 拆页 / 合并 · 调顺序 · 删除 · 对本页说一句</div>
 </div>
 </div>
 <!-- 右栏 -->
@@ -112,15 +109,14 @@ const SL=[
 {t:"澄清议题与下一步",g:"程序",b:["待澄清：是否覆盖分行 SOC？日志留存年限按哪个口径？","下一步：12-09 前确认受访名单；12-11 开始访谈"],s:"需求澄清清单（未答 2 题）"}];
 let cur=1,ver="mix";
 function render(){
- thumbs.innerHTML=SL.map((x,i)=>`<div class="th ${i==cur?"on":""}" data-i="${i}"><span class="mut">${i+1}</span><b>${x.t}</b><span class="tg chip ${x.g=="模型"&&ver=="mix"?"c-vi":""}" style="font-size:10.5px">${x.g=="模型"&&ver=="mix"?"模型·待确认":"程序"}</span></div>`).join("");
- const x=SL[cur],useP=ver=="prog"&&x.p;
+ thumbs.innerHTML=SL.map((x,i)=>`<div class="th ${i==cur?"on":""}" data-i="${i}"><span class="mut">${i+1}</span><b>${x.t}</b></div>`).join("");
+ const x=SL[cur],useP=false;
  slide.innerHTML=`<h2>${x.t}</h2>`+(x.gantt?gantt():`<ul>${(useP?x.p:x.b).map(b=>`<li>${b}</li>`).join("")}</ul>`)+`<span class="sp"></span><span class="src">出处：${x.s}</span>`;
- speaker.innerHTML=ver=="mix"?`<b>讲稿</b> <span class="chip c-vi" style="font-size:10.5px">模型·待确认</span><br>“${x.t}这一页想说明……（模型起草，只写讲稿区，不进正文）”`:`<b>讲稿</b> <span class="mut">纯程序版不生成讲稿</span>`;
+ speaker.innerHTML=`<b>讲稿</b><br>“${x.t}这一页想说明……”（讲稿只在备注区，不进页面）`;
  document.querySelectorAll(".th").forEach(e=>e.onclick=()=>{cur=+e.dataset.i;render()});
 }
 function gantt(){const r=[["启动",0,1],["现状调研",1,3],["差距分析",3,5],["目标模型",5,7],["制度与路线图",7,9],["汇报验收",9,10]];
  return `<div class="gantt"><span></span>${[...Array(10)].map((_,i)=>`<span class="mut">W${i+1}</span>`).join("")}`+r.map(([n,a,b])=>`<span>${n}</span>`+[...Array(10)].map((_,i)=>i>=a&&i<b?`<div class="bar"></div>`:`<span></span>`).join("")).join("")+`</div>`}
-document.querySelectorAll("[data-v]").forEach(e=>e.onclick=()=>{ver=e.dataset.v;document.querySelectorAll("[data-v]").forEach(z=>z.classList.toggle("on",z==e));render()});
 document.querySelectorAll("[data-c]").forEach(e=>e.onclick=()=>{document.querySelectorAll("[data-c]").forEach(z=>z.classList.toggle("on",z==e));word.style.display=e.dataset.c=="word"?"":"none";ppt.style.display=e.dataset.c=="ppt"?"":"none"});
 const CARDS=[
 {k:"影响正文",t:"定制项确认：客户要求制度文件按其行内模板排版",rec:"按客户模板，写进定制项清单"},
