@@ -9,6 +9,7 @@ import CommentsPanel from "../components/CommentsPanel.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
 import D2Pack from "../components/D2Pack.jsx";   // 五期 A58
+import D3Facts from "../components/D3Facts.jsx";   // 五期 A60
 import Customizations from "../components/Customizations.jsx";
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
@@ -730,6 +731,7 @@ export default function Deliverable({ code, dcode }) {
           {mode === 1 && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           <SignFlow code={code} dcode={dcode} d={d} so={so} isManager={isManager} onChanged={load} />
           {dcode === "D2" && <D2Pack code={code} tick={`${so.status}-${d.revision}`} onChanged={load} />}
+          {dcode === "D3" && <D3Facts code={code} tick={`${so.status}-${d.revision}`} />}
           <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}

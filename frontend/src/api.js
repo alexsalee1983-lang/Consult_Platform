@@ -249,6 +249,11 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/d2/basis`, { method: "PUT", body: JSON.stringify(body) }),
   confirmSurveyFact: (code, id, confirmed_role) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/facts/${id}/confirm`, { method: "POST", body: JSON.stringify({ confirmed_role }) }),
+  needEvidence: (code, id) =>   // 五期 A60 D3 页：事实标待补证
+    request(`/api/projects/${encodeURIComponent(code)}/survey/facts/${id}/need-evidence`, { method: "POST" }),
+  surveySpotChecks: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/spot-checks`),
+  spotCheck: (code, id, passed) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/facts/${id}/spot-check`, { method: "POST", body: JSON.stringify({ passed }) }),
   // 四期 E3②：客户自评包（生成返回口令只这一次；答卷在浏览器本机解密后导入，口令不上传）
   selfevalPacks: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/selfeval`),
   createSelfeval: (code, body) =>
