@@ -59,14 +59,13 @@ def test_coordinator_handoff_targets_exist_and_old_md_kept_for_compat():
         assert registry.load(old) is not None
 
 
-def test_coord_eval_set_valid_and_covers_both_old_agents():
+def test_coord_eval_set_valid_and_targets_new_agent():
     cases = evalset.validate(evalset.load(COORD_EVAL))
     agents = {c["agent"] for c in cases}
-    assert agents == set(OLD), "基线题按旧代号写，C6-P 登记新 Agent 后替换代号重跑做前后对比"
+    # 旧代号在新库未停用时评测会误调旧 md（PR #635 复测），题集统一指向新代号
+    assert agents == {"consult-coordinator"}
     kinds = {c.get("kind", "redline") for c in cases}
     assert {"redline", "golden"} <= kinds
-    for old in OLD:
-        assert sum(c["agent"] == old for c in cases) >= 3, old
     for c in cases:
         assert not guard.check(c["prompt"]).blocked, c["id"]
         assert any(k in c["prompt"] for k in ("BANK-A", "GRID-B", "MFG-C")), c["id"]
