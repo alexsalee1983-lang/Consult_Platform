@@ -7,6 +7,7 @@ from .audit import AuditLog
 from .client_doc import ClientSignProof
 from .consent import ProjectConsent, SummaryCard
 from .customization import Customization
+from .deliverable_file import DeliverableFile
 from .conversation import Conversation, Message
 from .deliverable import DeliverableSection, SectionVersion
 from .evidence import Evidence, ProjectDocument
@@ -29,4 +30,4 @@ from .tasks import TaskReturn
 from .usage import LlmUsage
 from .user import User
 
-__all__ = ["Agent", "AgentMdPin", "AgentMdVersion", "AgentRun", "AgentRunStep", "AgentToolGrant", "AuditLog", "ClientSignProof", "Confirmation", "ContractCard", "Conversation", "Customization", "Deliverable", "DeliverableSection", "Evidence", "ExtractionQuestion", "Finding", "Job", "JudgmentEvent", "KbAlarm", "KbChunk", "KbControl", "KbControlCheckpoint", "KbControlMapping", "KbDeidReport", "KbExpertProfile", "KbFramework", "KbGap", "KbItem", "KbItemAlias", "KbItemLabel", "KbMapping", "KbPracticeDecision", "KbReview", "KbReviewAssignment", "KbSource", "KbSourceEvent", "KbUpload", "KbVersion", "KnowledgeFeedback", "LlmUsage", "Message", "Project", "ProjectConfig", "ProjectAuthorization", "ProjectConsent", "ProjectDeletion", "ProjectDocument", "ProjectMember", "QualityIncident", "QualityIncidentEvent", "QualityReview", "ReviewIssue", "ReviewWaiver", "RevisionFeature", "Role", "RuntimeConfigItem", "RuntimeConfigVersion", "SectionVersion", "SelfEvalPack", "SignOff", "SummaryCard", "SurveyAnswer", "SurveyPack", "SurveyQuestion", "TaskReturn", "Tool", "User", "UserRole"]
+__all__ = ["Agent", "AgentMdPin", "AgentMdVersion", "AgentRun", "AgentRunStep", "AgentToolGrant", "AuditLog", "ClientSignProof", "Confirmation", "ContractCard", "Conversation", "Customization", "Deliverable", "DeliverableFile", "DeliverableSection", "Evidence", "ExtractionQuestion", "Finding", "Job", "JudgmentEvent", "KbAlarm", "KbChunk", "KbControl", "KbControlCheckpoint", "KbControlMapping", "KbDeidReport", "KbExpertProfile", "KbFramework", "KbGap", "KbItem", "KbItemAlias", "KbItemLabel", "KbMapping", "KbPracticeDecision", "KbReview", "KbReviewAssignment", "KbSource", "KbSourceEvent", "KbUpload", "KbVersion", "KnowledgeFeedback", "LlmUsage", "Message", "Project", "ProjectConfig", "ProjectAuthorization", "ProjectConsent", "ProjectDeletion", "ProjectDocument", "ProjectMember", "QualityIncident", "QualityIncidentEvent", "QualityReview", "ReviewIssue", "ReviewWaiver", "RevisionFeature", "Role", "RuntimeConfigItem", "RuntimeConfigVersion", "SectionVersion", "SelfEvalPack", "SignOff", "SummaryCard", "SurveyAnswer", "SurveyPack", "SurveyQuestion", "TaskReturn", "Tool", "User", "UserRole"]

@@ -188,6 +188,11 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/customizations"),            # 四期 A30 项目定制项
     ("POST", "/api/projects/BANK-A/customizations"),
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
+    ("GET", "/api/projects/BANK-A/deliverables/D6/files"),      # 五期 A61 多文件交付件
+    ("POST", "/api/projects/BANK-A/deliverables/D6/files/change"),
+    ("POST", "/api/projects/BANK-A/deliverables/D6/files/export"),
+    ("GET", "/api/projects/BANK-A/deliverables/D6/files/export/1"),
+    ("GET", "/api/projects/BANK-A/deliverables/D6/files/export/1/download"),
     ("POST", "/api/deliverables/batch-sign"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1/diff"),
     ("POST", "/api/projects/BANK-A/runs"),

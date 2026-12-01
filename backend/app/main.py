@@ -17,6 +17,7 @@ from .api import stages as stages_api   # 四期 A27
 from .api import kb_poison as kb_poison_api   # 四期 B42
 from .api import kb_gaps as kb_gaps_api   # 五期 B45
 from .api import customizations as customizations_api   # 四期 A30
+from .api import deliverable_files as deliverable_files_api   # 五期 A61
 from .api import rework as rework_api   # 四期 A35
 from .api import intake as intake_api   # 四期 A32
 from .api import component_return   # 四期 A43
@@ -121,6 +122,7 @@ app.include_router(expert_bench.router)
 app.include_router(survey.router)
 app.include_router(stages_api.router)
 app.include_router(customizations_api.router)
+app.include_router(deliverable_files_api.router)
 app.include_router(rework_api.router)
 app.include_router(intake_api.router)
 app.include_router(consultant_aids.router)

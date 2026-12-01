@@ -14,7 +14,7 @@ from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import AgentRunStep, AuditLog, Confirmation, Deliverable, Job, LlmUsage, Project
-from app.project import deliverables, findings, runs
+from app.project import deliverables, findings, multifile, runs
 from app.seed import DELIVERABLES
 from app.services import gateway, jobs
 
@@ -92,7 +92,7 @@ def _note(c, code: str) -> None:
 
 def _work() -> None:
     with SessionLocal() as db:
-        while jobs.run_once(db, "test-worker", kinds=[runs.JOB_KIND]):
+        while jobs.run_once(db, "test-worker", kinds=[runs.JOB_KIND, multifile.JOB_DRAFT]):
             pass
 
 
@@ -121,14 +121,15 @@ def test_chain_runs_end_to_end(proj, model):
     assert run["chain"] == "standard"
     assert [s["step"] for s in run["steps"]] == ["facts", "gap", "draft", "design", "policy", "design_doc", "roadmap",
                                                  "briefing"]
-    assert all(s["status"] == "done" and s["prompt_version"] and s["model"] == "mock-model" for s in run["steps"])
+    assert all(s["status"] == "done" and s["prompt_version"] and (s["model"] == "mock-model" or s["refs"].get("files"))
+               for s in run["steps"])   # 五期 A61：D6 逐份起草，本步不调模型
     assert [s["refs"].get("deliverable", "") for s in run["steps"]] == ["D3", "", "D4", "", "D6", "D5", "D7", "D8"]
     assert "差距分析表" in run["steps"][1]["output"]               # 第 4、5 步产出存在运行记录里
     assert "路线图草案" in run["steps"][3]["output"]
     assert run["card_ids"] == []                                    # 差距分析没有解析出发现：不发发现表确认卡
     assert _bodies(code, "D3") == ["SOC 现有 6 人，全部白班 [O-01]。", "夜间值守安排未见书面材料 [推断]。"]
     assert len(_bodies(code, "D4")) == 2
-    assert _bodies(code, "D6")[0] == "值守交接留书面记录 [O-01]。" and len(_bodies(code, "D8")) == 2
+    assert "第一条 值守交接留书面记录 [O-01]。" in _bodies(code, "D6")[0] and len(_bodies(code, "D8")) == 2
     # 每一步拿到上一步的产出：证据 → D3 → 差距分析
     assert "夜间无人值守" in model.prompt("交付链第 3 步")
     assert "SOC 现有 6 人" in model.prompt("交付链第 4 步")
@@ -404,7 +405,7 @@ def test_step_started_at_is_taken_before_the_step_runs(proj, model, monkeypatch)
     assert steps
     for s in steps:
         assert s.finished_at is not None and s.started_at <= s.finished_at
-        assert (s.finished_at - s.started_at).total_seconds() >= 0.02
+        assert (s.finished_at - s.started_at).total_seconds() >= 0.02 or (s.refs or {}).get("files")   # A61 交出去的步不调模型
 
 
 def _drafted_d4(model) -> bool:
