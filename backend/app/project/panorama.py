@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import AgentRun, AgentRunStep, Confirmation, Deliverable, Evidence, Project, User
-from . import configs
+from . import configs, customizations
 
 LANES = [
     {"id": "client", "name": "客户"},
@@ -131,7 +131,8 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
     dstatus = {c: (rows[c].status if c in rows else "not_started") for c in stage_of}
 
     # 阶段状态
-    done = [all(dstatus[d["code"]] == "signed" for d in dconf if d["stage"] == s) for s in order]
+    drops = customizations.dropped(db, project)        # 五期 A57：项目经理确认整份去掉的交付件，全景不等它
+    done = [all(dstatus[d["code"]] == "signed" or d["code"] in drops for d in dconf if d["stage"] == s) for s in order]
     cur = next((i for i, ok in enumerate(done) if not ok), len(order))
     columns = []
     for i, name in enumerate(order):
@@ -188,6 +189,10 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
     for d in dconf:
         dc, st = d["code"], d["stage"]
         s = dstatus[dc]
+        if dc in drops:                                 # 变灰：不出签署、客户接收节点，也不连上下游
+            add(f"deliv:{dc}", st, "consultant", "deliverable", "skip", f"{dc} {d['title']}",
+                f"已去掉 · 定制项 C-{drops[dc]}", f"{dpath}/{dc}")
+            continue
         sub = {"not_started": "未开始", "drafting": "起草中", "review": "待签署", "signed": "已签署"}.get(s, s)
         extra: dict[str, Any] = {}
         if dc in blocked_deliv and s != "signed":
@@ -211,7 +216,8 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
     for s in chain:
         for dc in targets.get(s["key"], []):
             for up in _upstream(by_key, stage_of, s, set()):
-                link(f"deliv:{up}", f"deliv:{dc}")
+                if up not in drops and dc not in drops:
+                    link(f"deliv:{up}", f"deliv:{dc}")
 
     # 顾问：未处理的确认卡（AI 停下等补证的显示为“补资料”卡），写明影响几项
     for c in cards:

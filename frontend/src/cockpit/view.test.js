@@ -60,3 +60,10 @@ test("待我处理：按影响排，只看我的按泳道筛", () => {
   assert.deepEqual(t.map((x) => x.id), ["card:5", "sign:D2"]);
   assert.deepEqual(mine(PANO, t).map((x) => x.id), ["card:5"]);
 });
+
+test("五期 A57：整份去掉的交付件不计进度、全景不等", () => {
+  const p = { deliverables: [...P.deliverables, { code: "D6", title: "实施计划", status: "not_started", dropped: true }] };
+  assert.deepEqual(progress(p), progress(P));
+  const pano = { ...PANO, nodes: [...PANO.nodes, { id: "deliv:D6", col: PANO.current, type: "deliverable", title: "D6 实施计划", status: "skip" }] };
+  assert.deepEqual(remaining(p, pano).map((x) => x.title), remaining(P, PANO).map((x) => x.title));
+});

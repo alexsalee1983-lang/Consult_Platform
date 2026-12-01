@@ -86,7 +86,11 @@ def _by_phase(db: Session, p: Project) -> dict[int, list[Deliverable]]:
     except product_config.CatalogError:
         stage_of = {}
     out: dict[int, list[Deliverable]] = {i: [] for i in range(len(PHASES))}
+    from . import customizations
+    drops = customizations.dropped(db, p)                # 五期 A57：整份去掉的交付件不算进阶段
     for d in sorted(p.deliverables, key=lambda x: (len(x.code), x.code)):
+        if d.code in drops:
+            continue
         i = phase_index(stage_of.get(d.code, ""))
         if i is not None:
             out[i].append(d)

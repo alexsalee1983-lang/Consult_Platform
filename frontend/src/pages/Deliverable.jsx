@@ -519,8 +519,9 @@ export default function Deliverable({ code, dcode }) {
   if (!p || !d || !so) return <Loading error={error} />;
   const strict = p.tier === "strict";
   const signed = d.status === "signed";
+  const dropped = d.dropped != null;   // 五期 A57：定制项整份去掉（项目经理已确认）→ 变灰只读
   const docClass = (d.edit || "doc") !== "tool";
-  const editable = docClass && !signed;
+  const editable = docClass && !signed && !dropped;
   const isManager = members.some((m) => m.username === user?.username && m.project_role === "manager");
   const cur = d.sections.find((s) => s.seq === seq) ? seq : d.sections[0]?.seq;
   const mode = modeOf(d, so, rv);
@@ -533,7 +534,7 @@ export default function Deliverable({ code, dcode }) {
   return (
     <>
       <TopBar cap={`${p.code} · ${d.code}`} title={d.title}>
-        <span className={`chip ${signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{statusLabel(d, so)}</span>
+        <span className={`chip ${dropped ? "c-n" : signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{dropped ? "已去掉" : statusLabel(d, so)}</span>
         <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(`/project/${encodeURIComponent(code)}/deliverables/${e.target.value}`)}>
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}
         </select>
@@ -562,10 +563,11 @@ export default function Deliverable({ code, dcode }) {
       )}
       {error && <div className="err">{error.message}</div>}
       {strict && <div className="note-amber">严格档项目：这里只写占位符版本（【客户】【系统A】【人员1】），来源标 [S-xx]，不写真名、IP、产品名和原话，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。</div>}
-      <div className="kb3">
+      {dropped && <div className="pnl pad sub" role="note" aria-label="已去掉">按定制项 C-{d.dropped} 整份去掉，项目经理已确认：全景不再等它，下游交付件不引用。撤回该定制项即恢复。</div>}
+      <div className="kb3" style={dropped ? { opacity: 0.5 } : undefined}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-          <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager} onChanged={load} />
-          {!signed && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
+          {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager} onChanged={load} />}
+          {!signed && !dropped && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
