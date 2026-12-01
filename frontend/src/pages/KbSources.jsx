@@ -146,6 +146,43 @@ function Detail({ src, user, onChanged }) {
   );
 }
 
+// 五期 #632：入库报警（四期 B41⑥）。我的任务里的入库报警卡点进来；只有计数和批次哈希前缀，知识管理员处理后关卡。
+export function AlarmPanel() {
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => { api.kbAlarms().then(setList).catch((e) => setErr(e.message)); }, []);
+  useEffect(load, [load]);
+
+  async function resolve(id) {
+    setErr("");
+    try {
+      await api.kbAlarmResolve(id);
+      setList((xs) => (xs || []).filter((x) => x.id !== id));
+      load();
+    } catch (ex) {
+      setErr(ex.message);
+    }
+  }
+
+  if (!err && (!list || list.length === 0)) return null;
+  return (
+    <section className="pnl pad" aria-label="入库报警" style={{ gap: 8 }}>
+      <h2 className="h2">入库报警</h2>
+      <ul className="lst">
+        {(list || []).map((a) => (
+          <li key={a.id} className="sb">
+            <span><span className="chip c-r">{a.label}</span> 连续 {a.count} 批
+              <span className="sub mono"> {(a.batches || []).join(" · ")}</span></span>
+            <button type="button" className="btn" onClick={() => resolve(a.id)}>已处理</button>
+          </li>
+        ))}
+      </ul>
+      {err && <div className="err" role="alert">{err}</div>}
+      <div className="sub">核对来源是否改版或失效，在下方来源详情里降级、停用或修订后点“已处理”。</div>
+    </section>
+  );
+}
+
 export default function KbSources() {
   const { user } = useAuth();
   const [status, setStatus] = useState("");
@@ -171,6 +208,7 @@ export default function KbSources() {
   return (
     <>
       <TopBar cap="知识 · 采集白名单" title="来源登记表" />
+      <AlarmPanel />
       <div className="grid-main">
         <section className="pnl pad" aria-label="来源列表" style={{ gap: 10 }}>
           <div className="tabs" role="tablist">
