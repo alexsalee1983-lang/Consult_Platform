@@ -8,7 +8,7 @@ import json
 import pytest
 from sqlalchemy import delete, select
 
-from app.agents import tools
+from app.agents import roster, tools
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import Agent, AgentToolGrant, AuditLog, Conversation, Project, Tool, User
@@ -65,6 +65,9 @@ def _lead_conversation(user, project: str, agent: str = "consultant-lead") -> in
         return c.id
 
 
+RETIRED = ("consultant-lead", "delivery-pm")   # 五期 C6① 收尾（迁移 0065）已停用，调用按咨询协调的授权运行
+
+
 def _invoke(user, agent, tool, project="BANK-A", args=None):
     with SessionLocal() as db:
         return tools.invoke(db, db.merge(user), agent, tool, args or {"text": "问题", "query": "问题"}, project)
@@ -72,7 +75,8 @@ def _invoke(user, agent, tool, project="BANK-A", args=None):
 
 @pytest.mark.parametrize("agent", list(EXPECTED))
 def test_grant_matrix(member, agent):
-    for tool, allowed in zip(ALL_TOOLS, EXPECTED[agent]):
+    flags = EXPECTED[roster.canonical(agent) if agent in RETIRED else agent]   # 授权行仍按原表登记（下一个测试核对）
+    for tool, allowed in zip(ALL_TOOLS, flags):
         project, args = MATRIX_CALLS.get(tool, ("BANK-A", None))
         args = args(member, agent) if callable(args) else args
         if allowed:
@@ -100,13 +104,13 @@ def test_hard_rule_holds_even_if_grant_table_is_edited(member):
     """有人直接往授权表里加了“知识库建设 → 读项目区”“咨询师 → 写待入库区”，调用仍被拒绝。"""
     with SessionLocal() as db:
         db.add_all([AgentToolGrant(agent_code="kb-builder", tool_code="project.read", granted_by="tamper"),
-                    AgentToolGrant(agent_code="consultant-lead", tool_code="kb.stage_write", granted_by="tamper")])
+                    AgentToolGrant(agent_code="consult-coordinator", tool_code="kb.stage_write", granted_by="tamper")])
         db.commit()
     try:
         with pytest.raises(tools.ToolDenied, match="项目区"):
             _invoke(member, "kb-builder", "project.read")
         with pytest.raises(tools.ToolDenied, match="知识区"):
-            _invoke(member, "consultant-lead", "kb.stage_write")
+            _invoke(member, "consult-coordinator", "kb.stage_write")
     finally:
         with SessionLocal() as db:
             db.execute(delete(AgentToolGrant).where(AgentToolGrant.granted_by == "tamper"))
@@ -213,7 +217,7 @@ def test_api_lists_agents_and_calls_tools():
     c = logged_in_client(app, create_user(("consultant",), {"BANK-A": "member"}))
     try:
         agents = {a["code"]: a for a in c.get("/api/agents").json()}
-        assert set(agents) == set(EXPECTED)
+        assert set(agents) == set(EXPECTED) - set(RETIRED)
         assert agents["kb-builder"]["side"] == "knowledge" and "project.read" not in agents["kb-builder"]["tools"]
         ok = c.post("/api/agents/consultant-lead/tools/project.read", json={"project_code": "BANK-A"})
         assert ok.status_code == 200 and ok.json()["project"]["code"] == "BANK-A"

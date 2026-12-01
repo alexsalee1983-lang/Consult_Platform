@@ -18,16 +18,22 @@ from .conftest import create_user, logged_in_client
 
 
 @contextmanager
-def _disabled(code: str):
+def _enabled(code: str, value: bool):
+    """临时改启用状态，退出时恢复原值（C6① 起旧代号默认已停用）。"""
     with SessionLocal() as db:
-        db.get(Agent, code).enabled = False
+        before = db.get(Agent, code).enabled
+        db.get(Agent, code).enabled = value
         db.commit()
     try:
         yield
     finally:
         with SessionLocal() as db:
-            db.get(Agent, code).enabled = True
+            db.get(Agent, code).enabled = before
             db.commit()
+
+
+def _disabled(code: str):
+    return _enabled(code, False)
 
 
 def _member():
@@ -60,13 +66,13 @@ def test_aliases_point_into_nine_and_match_md_replaces():
 
 def test_resolve_keeps_old_code_while_enabled():
     with SessionLocal() as db:
-        assert roster.resolve(db, "consultant-lead") == "consultant-lead"
+        assert roster.resolve(db, "policy-drafter") == "policy-drafter"        # C6② 旧代号仍启用，照旧
         assert roster.resolve(db, "research-interview") == "research-interview"
         assert roster.resolve(db, "nope") == "nope"
-    with _disabled("consultant-lead"), SessionLocal() as db:
-        assert roster.resolve(db, "consultant-lead") == "consult-coordinator"
-        assert roster.resolve(db, "delivery-pm") == "delivery-pm"              # 只停了一个旧代号
-    with _disabled("consultant-lead"), _disabled("consult-coordinator"), SessionLocal() as db:
+    with _enabled("consultant-lead", True), SessionLocal() as db:
+        assert roster.resolve(db, "consultant-lead") == "consultant-lead"      # 旧代号启用时不转
+        assert roster.resolve(db, "delivery-pm") == "consult-coordinator"      # 只启用了一个旧代号
+    with _disabled("consult-coordinator"), SessionLocal() as db:
         assert roster.resolve(db, "consultant-lead") == "consultant-lead"      # 新代号也不可用时不转，照旧报不可用
 
 
@@ -100,7 +106,7 @@ def test_api_marks_old_codes_replaced_by():
         agents = {a["code"]: a for a in c.get("/api/agents").json()}
     finally:
         c.__exit__(None, None, None)
-    assert agents["consultant-lead"]["replaced_by"] == "consult-coordinator"
+    assert "consultant-lead" not in agents and "delivery-pm" not in agents      # C6① 旧代号已停用，不再列出
     assert agents["policy-drafter"]["replaced_by"] == "solution-designer"
     assert agents["consult-coordinator"]["replaced_by"] is None and agents["consult-coordinator"]["ready"]
     assert agents["kb-collector"]["side"] == "collector" and not agents["kb-collector"]["ready"]
@@ -132,3 +138,15 @@ def test_collector_blocked_even_if_grant_table_is_edited():
         with SessionLocal() as db:
             db.execute(delete(AgentToolGrant).where(AgentToolGrant.granted_by == "tamper"))
             db.commit()
+
+
+def test_c6_first_step_old_codes_retired_by_migration():
+    """C6① 收尾（负责人 2026-12-01 “现在做”）：迁移 0065 停用 consultant-lead、delivery-pm，调用自动转咨询协调；
+    C6② 未登记 solution-policy-designer 前 policy-drafter 不停用。平台写死的项目经理调用直接用新代号。"""
+    from app.project import contract_checks, form_import, intake
+    with SessionLocal() as db:
+        for old in ("consultant-lead", "delivery-pm"):
+            assert db.get(Agent, old) is not None and not db.get(Agent, old).enabled, old
+            assert roster.resolve(db, old) == "consult-coordinator"
+        assert db.get(Agent, "policy-drafter").enabled
+    assert intake.AGENT == form_import.AGENT == contract_checks.AGENT == "consult-coordinator"

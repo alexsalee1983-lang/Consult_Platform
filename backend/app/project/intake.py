@@ -40,7 +40,7 @@ from ..services import gateway, guard, jobs, storage
 from . import evidence
 
 JOB_KIND = "project.contract_card"
-AGENT = "delivery-pm"
+AGENT = "consult-coordinator"   # 五期 C6① 收尾：项目经理并入咨询协调（旧代号已停用）
 KINDS = ("docx", "pdf", "markdown", "text")
 KINDS_MSG = " Word（.docx）、PDF（文字版）、Markdown（.md）和纯文本（.txt）"
 MAX_TEXT_CHARS = 60_000
