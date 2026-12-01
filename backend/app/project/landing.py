@@ -8,6 +8,8 @@
 - progress 进度（查项目卡在哪）→ 只给“去处理”跳转，不落库、不需确认。
 识别用程序规则（不调模型）：同一条提问最多一张卡，按异议 → 改稿 → 客户要求 → 进度的顺序取第一个。
 审计只记卡号、类别和长度，不记原文。
+严格档（红线 5）：落地卡不存对话原文（text 留空）；顾问确认时须填去标识摘要（用【客户】【系统A】等占位符），
+过机密级检测和摘要卡规则检查（真名、IP、系统名、原话）后，以摘要落地到归属地；不通过 422，不保存。
 """
 from __future__ import annotations
 
@@ -20,7 +22,8 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.db import utcnow
 from ..models import ChatLanding, Confirmation, Conversation, Project, User
-from . import comments, confirmations, customizations, deliverables
+from ..services import guard
+from . import cards, comments, confirmations, customizations, deliverables
 
 KINDS = {"objection": "客户异议应答", "customization": "定制项", "revision": "交付件改稿建议", "progress": "进度"}
 DEST = {"objection": "进项目材料，后续写稿时可引用", "customization": "项目经理确认后生效",
@@ -29,6 +32,7 @@ SUGGEST_KIND = comments.SUGGEST_KIND   # 不在 confirmations.KINDS 里：Agent 
 SUGGEST_AGENT = "顾问对话"
 SUGGEST_OPTIONS = [{"key": "A", "text": "接受，按建议改稿"}, {"key": "B", "text": "退回，保留原文"}]
 PENDING, LANDED, DISMISSED = "pending", "landed", "dismissed"
+SUMMARY_MAX = 1000
 
 _OBJECTION = re.compile(r"客户.{0,6}(说|认为|觉得|质疑|不同意|反对|嫌|问).{0,80}(怎么|如何|该怎样|怎样)(回应|回复|解释|应答|说服|答)")
 _REVISION = re.compile(r"(把|将).{1,60}(改成|改为|改得|改短|精简|压缩|重写|调整为)|改稿")
@@ -75,7 +79,24 @@ def detect(text: str, page: str | None = None) -> Detected | None:
 def out(x: ChatLanding) -> dict:
     return {"id": x.id, "kind": x.kind, "kind_name": KINDS[x.kind], "dest": DEST.get(x.kind, ""),
             "text": x.text, "deliverable": x.deliverable_code, "section": x.section_seq, "status": x.status,
-            "message_id": x.message_id, "target_ref": x.target_ref, "conversation_id": x.conversation_id}
+            "message_id": x.message_id, "target_ref": x.target_ref, "conversation_id": x.conversation_id,
+            "needs_summary": x.status == PENDING and not x.text}
+
+
+def _strict_summary(summary: str | None) -> str:
+    """严格档落地前的去标识摘要检查：机密级、真名、IP、系统名、原话一律不收。只在内存里看，不保存不记日志。"""
+    s = (summary or "").strip()
+    if not s:
+        raise LandingError(422, "严格档项目：请先填写去标识摘要（用【客户】【系统A】等占位符）再落地，对话原文不保存")
+    if len(s) > SUMMARY_MAX:
+        raise LandingError(422, f"摘要不超过 {SUMMARY_MAX} 字")
+    g = guard.check(s)
+    if g.blocked:
+        raise LandingError(422, {"blocked": True, "summary": g.summary() + "，没有保存"})
+    bad = cards.placeholder_problems(s)
+    if bad:
+        raise LandingError(422, "摘要里还有需要去标识的内容：" + "、".join(bad) + "；请改用占位符后再落地")
+    return s
 
 
 def progress_card(project: Project) -> dict:
@@ -93,8 +114,9 @@ def propose(db: Session, conv: Conversation, project: Project, text: str, page: 
         return [progress_card(project)]
     if d.kind == "revision" and deliverables.get_deliverable(db, project, d.deliverable_code) is None:
         return []
+    keep = "" if project.tier == "strict" else text.strip()[:confirmations.MAX_TEXT]   # 严格档不存原文
     x = ChatLanding(project_id=project.id, conversation_id=conv.id, message_id=reply_id, kind=d.kind,
-                    text=text.strip()[:confirmations.MAX_TEXT], deliverable_code=d.deliverable_code,
+                    text=keep, deliverable_code=d.deliverable_code,
                     section_seq=d.section_seq)
     db.add(x)
     db.commit()
@@ -127,8 +149,9 @@ def _suggest_card(db: Session, user: User, project: Project, x: ChatLanding) -> 
     return c
 
 
-def decide(db: Session, user: User, project: Project, x: ChatLanding, decision: str) -> ChatLanding:
-    """confirm 确认落地 / dismiss 不用。只有待确认的能处理。"""
+def decide(db: Session, user: User, project: Project, x: ChatLanding, decision: str,
+           summary: str | None = None) -> ChatLanding:
+    """confirm 确认落地 / dismiss 不用。只有待确认的能处理。严格档确认须带去标识摘要（summary）。"""
     if decision not in ("confirm", "dismiss"):
         raise LandingError(422, "只能确认或不用")
     if x.status != PENDING:
@@ -136,6 +159,8 @@ def decide(db: Session, user: User, project: Project, x: ChatLanding, decision: 
     if decision == "dismiss":
         x.status = DISMISSED
     else:
+        if project.tier == "strict" or not x.text:
+            x.text = _strict_summary(summary)
         if x.kind == "customization":
             try:
                 items = customizations.from_chat(db, user, project, x.text)

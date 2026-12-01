@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.main import app
-from app.models import AuditLog, Customization, Project
+from app.models import AuditLog, ChatLanding, Customization, Project
 from app.project import deliverables as dsvc
 from app.project import landing
 from app.services import gateway
@@ -177,3 +177,39 @@ def test_company_kb_ask_without_project(model):
     finally:
         c.__exit__(None, None, None)
 
+
+
+def test_strict_landing_stores_only_deidentified_summary(model):
+    """红线 5：严格档落地卡（含客户异议应答）不存对话原文；顾问填去标识摘要（占位符）通过检查后才能落地。"""
+    code = _new_project(tier="strict")
+    c = _client(code)
+    try:
+        cid, done = _say(c, code, "客户说日志留存 6 个月就够了，我们建议 1 年，怎么回应？")
+        (card,) = done["landings"]
+        assert card["kind"] == "objection" and card["text"] == "" and card["needs_summary"] is True
+        with SessionLocal() as db:
+            assert db.get(ChatLanding, card["id"]).text == ""                         # 原文不落库
+        url = f"/api/conversations/{cid}/landings/{card['id']}"
+        assert c.post(url, json={"decision": "confirm"}).status_code == 422          # 没填摘要不能落地
+        r = c.post(url, json={"decision": "confirm", "summary": "工商银行张伟认为留存 6 个月即可，服务器 10.1.2.3"})
+        assert r.status_code == 422                                                    # 真名、IP 不收
+        r = c.post(url, json={"decision": "confirm", "summary": "password=Abc123456! 【客户】认为够用"})
+        assert r.status_code == 422                                                    # 机密级不收
+        ok = "【客户】认为日志留存 6 个月即可；建议按 1 年并说明依据与成本。"
+        r = c.post(url, json={"decision": "confirm", "summary": ok})
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "landed" and r.json()["text"] == ok and r.json()["needs_summary"] is False
+        (m,) = c.get(f"/api/projects/{code}/landings?kind=objection").json()["items"]
+        assert m["text"] == ok
+        with SessionLocal() as db:
+            logs = [a.detail for a in db.scalars(select(AuditLog).where(AuditLog.action == "chat.landing"))]
+            assert logs and not any("工商银行" in d or "日志留存" in d for d in logs)
+    finally:
+        c.__exit__(None, None, None)
+
+
+def test_standard_landing_ignores_summary(proj, model):
+    code, c = proj
+    cid, done = _say(c, code, "客户说日志留存 6 个月就够了，我们建议 1 年，怎么回应？")
+    (card,) = done["landings"]
+    assert card["needs_summary"] is False and "日志留存" in card["text"]

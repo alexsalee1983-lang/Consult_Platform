@@ -444,6 +444,14 @@ class KbGap(KbBase):
     unavailable_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     rec_total: Mapped[int] = mapped_column(Integer, default=0)                  # 来源推荐次数（含被程序校验丢弃的）
     rec_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 五期 B45（k0027）：分流去向、派给谁、需要日期与涉及项目数、提醒阶段（规则见 app/kb/gap_plan.py）
+    route: Mapped[str] = mapped_column(String(12), default="")                  # collect / draft / extract / solicit / project
+    routed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    assignee: Mapped[str] = mapped_column(String(64), default="", index=True)   # 萃取题、征集卡派给的人
+    need_by: Mapped[date | None] = mapped_column(Date, nullable=True)           # 按即将开工的同类项目倒推
+    demand: Mapped[int] = mapped_column(Integer, default=0)                     # 需要它的在做 / 即将开工项目数
+    remind_stage: Mapped[int] = mapped_column(Integer, default=0)               # 1 已提醒 / 2 已升级知识管理员
+    passed: Mapped[list | None] = mapped_column(JSON, nullable=True)            # 转给别人过的人
     score: Mapped[float] = mapped_column(Float, default=0.0)
     planned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     close_reason: Mapped[str] = mapped_column(String(16), default="")

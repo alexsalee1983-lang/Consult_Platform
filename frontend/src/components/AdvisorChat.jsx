@@ -29,7 +29,9 @@ export function SourceCards({ refs, code, messageId }) {
   );
 }
 
+// 严格档（needs_summary）：对话原文不保存，顾问填去标识摘要（占位符）后才能落地
 export function LandingCard({ x, onDecide, busy }) {
+  const [summary, setSummary] = useState("");
   if (x.kind === "progress") {
     return <div className="land"><Link to={x.link} className="btn sm">{x.label}</Link></div>;
   }
@@ -39,11 +41,17 @@ export function LandingCard({ x, onDecide, busy }) {
       <div className="sub" style={{ color: x.status === "pending" ? "var(--amber)" : "var(--tx3)" }}>
         {x.status === "landed" ? "✓ 已落地" : x.status === "dismissed" ? "不用" : "要你确认才落地"}
       </div>
-      <div>{x.kind_name}：{where}{x.text.slice(0, 60)}</div>
+      <div>{x.kind_name}：{where}{x.needs_summary ? "（严格档：对话原文不保存）" : (x.text || "").slice(0, 60)}</div>
       {x.dest && <div className="sub">{x.dest}</div>}
+      {x.status === "pending" && x.needs_summary && (
+        <label className="sub" style={{ display: "block", marginTop: 4 }}>去标识摘要（用【客户】【系统A】等占位符，不写真名、IP、原话）
+          <textarea rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} style={{ width: "100%" }} />
+        </label>
+      )}
       {x.status === "pending" && (
         <div className="row" style={{ gap: 6, marginTop: 4 }}>
-          <button type="button" className="btnp sm" disabled={busy} onClick={() => onDecide(x, "confirm")}>确认</button>
+          <button type="button" className="btnp sm" disabled={busy || (x.needs_summary && !summary.trim())}
+            onClick={() => onDecide(x, "confirm", x.needs_summary ? summary.trim() : undefined)}>确认</button>
           <button type="button" className="btn sm" disabled={busy} onClick={() => onDecide(x, "dismiss")}>不用</button>
         </div>
       )}
@@ -122,10 +130,10 @@ export default function AdvisorChat({ code, page, convId, onConv, full = false, 
   }, [code, convId]);
   useEffect(() => { const el = scrollerRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages]);
 
-  async function decide(x, decision) {
+  async function decide(x, decision, summary) {
     setBusy(true); setError("");
     try {
-      const r = await api.decideLanding(x.conversation_id, x.id, decision);
+      const r = await api.decideLanding(x.conversation_id, x.id, decision, summary);
       setLandings((ls) => ls.map((y) => (y.id === r.id ? r : y)));
     } catch (e) {
       setError(e.detail?.summary || e.message);

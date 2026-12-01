@@ -9,6 +9,7 @@ import CommentsPanel from "../components/CommentsPanel.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
 import Customizations from "../components/Customizations.jsx";
+import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
 import { BatchSign, ClientFeedback, ModeBar, RevisePanel } from "../components/DeliverableModes.jsx";
@@ -723,6 +724,7 @@ export default function Deliverable({ code, dcode }) {
             </ul>
           </section>
           <RefreshPanel code={code} dcode={dcode} seq={cur} rl={rl} editable={editable} intentTick={intentTick} onChanged={load} />
+          <DocFiles code={code} dcode={dcode} editable={editable && !signed} onChanged={load} />
           <Customizations code={code} dcode={dcode} seq={cur} editable={editable && !signed} onChanged={load} />
           {mode === 1 && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           <SignFlow code={code} dcode={dcode} d={d} so={so} isManager={isManager} onChanged={load} />

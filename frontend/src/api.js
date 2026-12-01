@@ -209,8 +209,8 @@ export const api = {
   // 五期 A63：不选 Agent，只带当前页，平台路由
   createConversation: (code, page) =>
     request(`/api/projects/${encodeURIComponent(code)}/conversations`, { method: "POST", body: JSON.stringify(page ? { page } : {}) }),
-  decideLanding: (id, lid, decision) =>
-    request(`/api/conversations/${id}/landings/${lid}`, { method: "POST", body: JSON.stringify({ decision }) }),
+  decideLanding: (id, lid, decision, summary) =>
+    request(`/api/conversations/${id}/landings/${lid}`, { method: "POST", body: JSON.stringify(summary ? { decision, summary } : { decision }) }),
   projectLandings: (code, kind = "") => request(`/api/projects/${encodeURIComponent(code)}/landings${kind ? `?kind=${kind}` : ""}`),
   kbAsk: (question, history = []) => request("/api/kb/ask", { method: "POST", body: JSON.stringify({ question, history }) }),
   conversation: (id) => request(`/api/conversations/${id}`),
@@ -483,6 +483,13 @@ export const api = {
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   exportWord: (code, dcode) => download(`${dpath(code, dcode)}/export`),
   exportPpt: (code, dcode) => download(`${dpath(code, dcode)}/export?format=pptx`),   // 二期 A9
+  // 五期 A61：多文件交付件的本次文件清单、增减（记定制项）、导出全部（后台 zip）
+  deliverableFiles: (code, dcode) => request(`${dpath(code, dcode)}/files`),
+  changeDeliverableFiles: (code, dcode, body) =>
+    request(`${dpath(code, dcode)}/files/change`, { method: "POST", body: JSON.stringify(body) }),
+  exportDeliverableFiles: (code, dcode) => request(`${dpath(code, dcode)}/files/export`, { method: "POST" }),
+  deliverableFilesExport: (code, dcode, jid) => request(`${dpath(code, dcode)}/files/export/${jid}`),
+  downloadDeliverableFiles: (code, dcode, jid) => download(`${dpath(code, dcode)}/files/export/${jid}/download`),
   // 四期 A33：输出页（按阶段的输出包组件清单）与阶段包一键导出（zip）
   outputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/outputs`),
   exportStage: (code, stage) => download(`/api/projects/${encodeURIComponent(code)}/outputs/export?stage=${encodeURIComponent(stage)}`),

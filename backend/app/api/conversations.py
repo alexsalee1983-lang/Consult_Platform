@@ -47,6 +47,7 @@ class ConversationIn(BaseModel):
 
 class LandingIn(BaseModel):
     decision: str = Field(max_length=16)               # confirm / dismiss
+    summary: str | None = Field(None, max_length=2000)  # 严格档：确认落地须填的去标识摘要（占位符）
 
 
 class MessageIn(BaseModel):
@@ -277,7 +278,7 @@ def decide_landing(cid: int, lid: int, body: LandingIn, db: Session = Depends(ge
     if x is None or x.conversation_id != c.id:
         raise HTTPException(404, "落地卡不存在")
     try:
-        return landing.out(landing.decide(db, user, project, x, body.decision))
+        return landing.out(landing.decide(db, user, project, x, body.decision, body.summary))
     except landing.LandingError as e:
         raise HTTPException(e.status, e.detail) from e
 

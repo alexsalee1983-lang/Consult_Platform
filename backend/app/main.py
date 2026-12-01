@@ -15,7 +15,9 @@ from .api import extraction as extraction_api   # 四期 F4③
 from .api import agent_md as agent_md_api   # 四期 F3②e
 from .api import stages as stages_api   # 四期 A27
 from .api import kb_poison as kb_poison_api   # 四期 B42
+from .api import kb_gaps as kb_gaps_api   # 五期 B45
 from .api import customizations as customizations_api   # 四期 A30
+from .api import deliverable_files as deliverable_files_api   # 五期 A61
 from .api import rework as rework_api   # 四期 A35
 from .api import intake as intake_api   # 四期 A32
 from .api import component_return   # 四期 A43
@@ -109,6 +111,7 @@ app.include_router(kb.router)
 app.include_router(kb_items.router)
 app.include_router(kb_batches.router)
 app.include_router(kb_poison_api.router)   # 四期 B42 投毒处置
+app.include_router(kb_gaps_api.router)   # 五期 B45 缺口萃取题、征集卡
 app.include_router(readiness.router)
 app.include_router(kb_feedback.router)
 app.include_router(quality_incidents.router)
@@ -119,6 +122,7 @@ app.include_router(expert_bench.router)
 app.include_router(survey.router)
 app.include_router(stages_api.router)
 app.include_router(customizations_api.router)
+app.include_router(deliverable_files_api.router)
 app.include_router(rework_api.router)
 app.include_router(intake_api.router)
 app.include_router(consultant_aids.router)

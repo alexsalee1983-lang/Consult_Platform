@@ -1,0 +1,195 @@
+"""五期 B45：公司知识缺口分流与行动计划（在 gap_pool 缺口池、gap_loop 缺格转缺口的基础上）。
+
+分流（资料类型见 app/kb/gap_route.py，与知识健康缺格状态同一张表）：
+- 法规标准 → collect 自动获取：照旧走每周计划、来源推荐、采集机下发（gap_pool / gap_loop），这里不派人；
+- 模板与基线 → draft Agent 起草出认可卡：起草稿进公司做法确认队列（B17），专家在“我的任务”里认可，这里不派人；
+- 公司做法 → extract 萃取题：派给做过同类项目（同产品、已验收或在做）的人，在投料箱里回答；
+- 案例与样例 → solicit 征集卡：同样派给做过同类项目的人，把定稿交付件里可沉淀的部分去标识后投料；
+- 暂无可用来源（获取失败满 3 次）→ project 等项目沉淀：不派人，等项目做出来（结项复盘、B46 静默萃取）。
+优先级按即将开工、在做的同类项目倒推：评测集里每章有交付步骤，按步骤大致所在周（STEP_WEEK）减项目当前周，
+得出需要日期 need_by 与涉及项目数 demand；派题按需要日期从早到晚，每人同时最多 MAX_OPEN 张。
+超时沿用交付侧确认卡口径（app/project/loops.py）：3 个工作日未处理标已提醒，7 天未处理升级知识管理员；
+只提高待办排序、不阻塞交付，不代人决定。槽位补齐后缺口由 gap_loop 自动关闭，卡片随之消失。
+只看缺口键、类型、项目数和周次，不读项目资料、不调模型；审计只记计数。
+"""
+from __future__ import annotations
+
+from collections import Counter
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..core import audit
+from ..core.db import utcnow
+from ..models import KbGap, KbItem, Project, ProjectConfig, ProjectMember, User
+from ..products.config import DEFAULT_PRODUCT
+from . import assembly_eval, gap_pool, gap_route, readiness
+
+ROUTES = {"collect": "自动获取", "draft": "认可卡", "extract": "萃取题", "solicit": "征集卡", "project": "等项目沉淀"}
+_KIND_ROUTE = {"basis": "collect", "template": "draft", "practice": "extract", "case": "solicit"}
+ASSIGNED = ("extract", "solicit")
+STEP_WEEK = {"facts": 1, "survey": 1, "gap": 3, "policy": 5, "design_doc": 6}   # 交付步骤大致在第几周用到
+DEFAULT_WEEK = 4
+MAX_OPEN = 3
+REMIND_TEXT = {1: "（已 3 个工作日未处理）", 2: "（已 7 天未处理，已升级知识管理员）"}
+ACTION = {"extract": "请在投料箱里写下你们的做法（勿写客户原文）",
+          "solicit": "请把定稿交付件里可沉淀的部分去标识后投到投料箱"}
+
+
+class GapPlanError(Exception):
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status, self.detail = status, detail
+
+
+def _products(db: Session) -> dict[int, str]:
+    """未删除、未终止项目 → 产品代号（没有配置快照的一期项目算 SOC）。"""
+    rows = dict(db.execute(select(ProjectConfig.project_id, ProjectConfig.product)).all())
+    return {pid: rows.get(pid) or DEFAULT_PRODUCT for pid in db.scalars(select(Project.id).where(
+        Project.deleted_at.is_(None), Project.terminated_on.is_(None)))}
+
+
+def _evalsets(paths: list[Path] | None) -> list[dict]:
+    out = []
+    for path in paths if paths is not None else readiness.evalset_paths():
+        try:
+            out.append(assembly_eval.load(path))
+        except assembly_eval.AssemblyEvalError:
+            continue
+    return out
+
+
+def demand(db: Session, today: date, paths: list[Path] | None = None) -> dict[str, dict]:
+    """缺口键 → 需要日期、涉及项目、产品。只算在做 / 即将开工（未验收、未终止、未删除）的项目。"""
+    live = list(db.execute(select(Project.id, Project.week).where(
+        Project.deleted_at.is_(None), Project.terminated_on.is_(None), Project.accepted_on.is_(None))).all())
+    prod = _products(db)
+    out: dict[str, dict] = {}
+    for data in _evalsets(paths):
+        mine = [(pid, week or 1) for pid, week in live if prod.get(pid) == data["product"]]
+        for ch in data["chapters"]:
+            at = STEP_WEEK.get(str(ch["step"]), DEFAULT_WEEK)
+            for key in map(str, ch["expect"]):
+                d = out.setdefault(key, {"need_by": None, "projects": set(), "products": set()})
+                d["products"].add(data["product"])
+                for pid, week in mine:
+                    by = today + timedelta(weeks=max(0, at - week))
+                    d["need_by"] = by if d["need_by"] is None else min(d["need_by"], by)
+                    d["projects"].add(pid)
+    return out
+
+
+def _veterans(db: Session, products: set[str]) -> list[str]:
+    """做过同类项目的人：同产品项目（已验收或在做、未删除、未终止）的成员，在职。"""
+    pids = [pid for pid, p in _products(db).items() if p in products]
+    if not pids:
+        return []
+    return sorted(set(db.scalars(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id)
+                                 .where(ProjectMember.project_id.in_(pids), User.is_active.is_(True)))))
+
+
+def route(db: Session, today: date, *, paths: list[Path] | None = None, now: datetime | None = None,
+          actor: str = "platform") -> dict[str, int]:
+    """给所有未关闭缺口定去向、排需要日期，派萃取题与征集卡，再走一遍提醒。"""
+    now = now or utcnow()
+    dem = demand(db, today, paths)
+    gaps = list(db.scalars(select(KbGap).where(KbGap.status == "open")))
+    items = {i.import_key: i for i in db.scalars(select(KbItem).where(
+        KbItem.import_key.in_([g.gap_key for g in gaps])))}
+    routed = 0
+    for g in gaps:
+        item = items.get(g.gap_key)
+        kind = gap_route.kind_of(item.doc_type if item else "", item.layer if item else "", g.need)
+        r = "project" if g.plan == gap_pool.UNAVAILABLE else _KIND_ROUTE[kind]
+        d = dem.get(g.gap_key)
+        g.need_by, g.demand = (d["need_by"], len(d["projects"])) if d else (None, 0)
+        if r != g.route:
+            g.route, g.routed_at, g.assignee, g.remind_stage = r, now, "", 0
+            routed += 1
+    db.flush()
+    assigned = _assign(db, gaps, {k: d["products"] for k, d in dem.items()}, now)
+    db.commit()
+    reminded = remind(db, now)
+    counts = Counter(g.route for g in gaps)
+    audit.record(db, actor=actor, action="kb.gap_plan", result="allowed", routed=routed, assigned=assigned,
+                 reminded=reminded, **{f"n_{k}": counts.get(k, 0) for k in ROUTES})
+    return {"routed": routed, "assigned": assigned, "reminded": reminded}
+
+
+def _order(g: KbGap) -> tuple:
+    return (g.need_by is None, g.need_by or date.max, -g.demand, -(g.score or 0), g.id)
+
+
+def _assign(db: Session, gaps: list[KbGap], products: dict[str, set[str]], now: datetime) -> int:
+    load = Counter(db.scalars(select(KbGap.assignee).where(KbGap.status == "open", KbGap.assignee != "")))
+    n = 0
+    for g in sorted((g for g in gaps if g.route in ASSIGNED and not g.assignee), key=_order):
+        pool = [u for u in _veterans(db, products.get(g.gap_key) or {DEFAULT_PRODUCT})
+                if u not in (g.passed or []) and load[u] < MAX_OPEN]
+        if not pool:
+            continue                                   # 没人可派：留空，等下次计划
+        who = min(pool, key=lambda u: (load[u], u))
+        g.assignee, g.routed_at, g.remind_stage = who, now, 0
+        load[who] += 1
+        n += 1
+    return n
+
+
+def remind(db: Session, now: datetime | None = None) -> int:
+    """3 个工作日未处理标已提醒，7 天未处理升级知识管理员；只改排序，不代人决定。"""
+    from ..project.loops import ESCALATE_DAYS, REMIND_WORKDAYS, workdays_between
+
+    now = now or utcnow()
+    n = 0
+    for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(ASSIGNED), KbGap.assignee != "",
+                                            KbGap.remind_stage < 2)):
+        at = gap_pool._aware(g.routed_at) or now
+        stage = 2 if now - at >= timedelta(days=ESCALATE_DAYS) else (
+            1 if workdays_between(at.date(), now.date()) >= REMIND_WORKDAYS else 0)
+        if stage > g.remind_stage:
+            g.remind_stage = stage
+            n += 1
+    db.commit()
+    return n
+
+
+def tasks(db: Session, user: User, roles: set[str]) -> list[dict]:
+    """我的任务：派给本人的萃取题、征集卡；知识管理员另看已升级的。"""
+    from ..core.permissions import KNOWLEDGE_ADMIN
+
+    cond = KbGap.assignee == user.username
+    if KNOWLEDGE_ADMIN in roles:
+        cond = cond | (KbGap.remind_stage >= 2)
+    rows = []
+    for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(ASSIGNED), KbGap.assignee != "",
+                                            cond).order_by(KbGap.id)):
+        mine = g.assignee == user.username
+        rows.append({"ref_id": g.id, "title": f"{ROUTES[g.route]}：{g.gap_key}{REMIND_TEXT.get(g.remind_stage, '')}",
+                     "link": f"/kb/intake?gap={g.id}", "mine": mine, "need_by": g.need_by, "demand": g.demand,
+                     "stage": g.remind_stage,
+                     "situation": ACTION[g.route] if mine else f"派给 {g.assignee}，超时未处理，请改派或自己补",
+                     "created_at": gap_pool._aware(g.routed_at) or gap_pool._aware(g.opened_at)})
+    return rows
+
+
+def _key_products(key: str) -> set[str]:
+    for data in _evalsets(None):
+        if any(key in map(str, ch["expect"]) for ch in data["chapters"]):
+            return {data["product"]}
+    return {DEFAULT_PRODUCT}
+
+
+def pass_on(db: Session, user: User, gap_id: int, *, now: datetime | None = None) -> dict:
+    """“我不熟，转给别人”：只有被派的人能转；改派给下一位做过同类项目的人，没人可派就留空等下次计划。"""
+    g = db.get(KbGap, gap_id)
+    if g is None or g.status != "open" or g.assignee != user.username:
+        raise GapPlanError(404, "没有这项待办")
+    g.passed = sorted({*(g.passed or []), user.username})
+    g.assignee, g.remind_stage = "", 0
+    _assign(db, [g], {g.gap_key: _key_products(g.gap_key)}, now or utcnow())
+    db.commit()
+    audit.record(db, actor=user.username, action="kb.gap_pass", result="allowed", gap=g.id,
+                 reassigned=bool(g.assignee))
+    return {"id": g.id, "reassigned": bool(g.assignee)}

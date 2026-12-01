@@ -1070,6 +1070,15 @@ def extraction_week(args: argparse.Namespace) -> int:
     return 0
 
 
+def silent_mining(args: argparse.Namespace) -> int:
+    """工作痕迹静默萃取一轮（五期 B46，每月一次）：五类痕迹 → 过滤 → 候选做法派给知识专家；只打印计数。"""
+    from .project import silent_mining as sm
+    with SessionLocal() as db:
+        r = sm.run_month(db, actor="cli")
+    print("静默萃取：" + "，".join(f"{k}={v}" for k, v in r.items()) + ("" if sm.enabled() else "（开关未开）"))
+    return 0
+
+
 def survey_import(args: argparse.Namespace) -> int:
     """调研题库导入（四期 E2①）：整批校验后按题号增改；只打印计数。"""
     from pathlib import Path
@@ -1585,6 +1594,8 @@ def main(argv: list[str] | None = None) -> int:
     kas.set_defaults(func=kb_acquire_sources)
     ew = sub.add_parser("extraction-week", help="经验萃取一轮（四期 F4③）：收信号、先查后问过滤、派题、超时收尾")
     ew.set_defaults(func=extraction_week)
+    sm = sub.add_parser("silent-mining", help="工作痕迹静默萃取一轮（五期 B46，每月一次）：候选做法派给知识专家一键认可")
+    sm.set_defaults(func=silent_mining)
     si = sub.add_parser("survey-import", help="导入调研题库文件（四期 E2①，E1 题库格式 YAML，可多个）")
     si.add_argument("files", nargs="+")
     si.set_defaults(func=survey_import)

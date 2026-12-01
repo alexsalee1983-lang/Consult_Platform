@@ -11,6 +11,8 @@ vi.mock("../api.js", async (orig) => ({
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
   sendMessage: async (id, message, onDelta, onTool, page) => {
     sent.push({ id, message, page }); onDelta("草稿回复");
+    if (message.includes("严格档")) return { message_id: 98, landings: [{ id: 6, conversation_id: id, message_id: 98, kind: "objection",
+      kind_name: "客户异议应答", dest: "", text: "", status: "pending", needs_summary: true }] };
     const landings = message.includes("外包") ? [{ id: 5, conversation_id: id, message_id: 99, kind: "customization", kind_name: "定制项",
       dest: "项目经理确认后生效", text: message, status: "pending" }] : [];
     return { message_id: 99, landings };
@@ -121,4 +123,26 @@ test("A63：不在项目里时是公司知识问答，答案附依据原文卡",
   expect(el.textContent).toContain("按公司做法回答");
   expect(el.querySelector('[aria-label="依据原文卡"]').textContent).toContain("KB-1 v2");
   expect(el.querySelector('a[href="/advisor"]')).toBeTruthy();
+});
+
+test("A63：严格档落地卡不显示原文，填去标识摘要后才能确认", async () => {
+  stub.myTasks = async () => ({ kinds: {}, tasks: [] });
+  stub.conversations = async () => [{ id: 7 }];
+  stub.conversation = async () => ({ id: 7, messages: [], landings: [] });
+  const decided = [];
+  stub.decideLanding = async (cid, lid, decision, summary) => { decided.push([cid, lid, decision, summary]); return { id: lid, conversation_id: cid, message_id: 98, kind: "objection", kind_name: "客户异议应答", text: summary, status: "landed", needs_summary: false }; };
+  await render("/project/BANK-A/deliverables/D4");
+  await click(byText("顾问对话"));
+  await type("严格档：客户说日志留存够了怎么回应");
+  const card = el.querySelector('[aria-label="落地卡"]');
+  expect(card.textContent).toContain("对话原文不保存");
+  expect(byText("确认").disabled).toBe(true);
+  const ta = card.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "【客户】认为留存 6 个月即可");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(byText("确认"));
+  expect(decided).toEqual([[7, 6, "confirm", "【客户】认为留存 6 个月即可"]]);
+  expect(el.textContent).toContain("✓ 已落地");
 });

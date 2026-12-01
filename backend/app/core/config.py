@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     kb_jurisdictions: str = "CN,HK,MO,TH,ID,VN,SG,MY,EG,CI,SN,ZA,AO,ET,NG"
     # 三期 F4 最小版：改稿差异转候选（app/project/revision_mining.py）。只在测试机、试用机虚拟数据上开；生产环境一律不生效
     f4_revision_mining: bool = False
+    # 五期 B46 工作痕迹静默萃取（app/project/silent_mining.py）：每月归纳成候选做法，复用 F4 萃取问题派给专家；
+    # 须与 F4_REVISION_MINING 同开，默认关，生产一律不生效
+    silent_mining: bool = False
     # 依据原文自动核验发布（二期 B10，决策记录 2026-11-15）：kb-source-publish 核验通过的 SRC 由平台自动发布，
     # 每批按比例随机抽检；最近 20 次抽检不通过率超过上限时暂停自动发布、全部转人工审核，直到抽检恢复。
     kb_src_auto_publish: bool = True
