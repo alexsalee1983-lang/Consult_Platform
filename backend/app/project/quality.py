@@ -879,6 +879,9 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
                  **({"trigger": trigger} if trigger else {}))
     db.commit()
     db.refresh(s)
+    if d.code == "D1":                         # 五期 A58：D1 签署后自动生成 D2 调研包
+        from . import d2pack
+        d2pack.on_d1_signed(db, project, user)
     return s
 
 

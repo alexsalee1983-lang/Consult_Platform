@@ -145,6 +145,8 @@ def _auto_flow() -> None:
             started = autoflow.scan_runs(db)
             reviewed = autoflow.scan_reviews(db)
             moved = stages.scan(db)                     # 四期 A27：本阶段交付件全部签署即进入下一阶段
+            from .project import d2pack
+            d2pack.scan(db)                             # 五期 A58：D1 已签、D2 还没生成的兜底
         if started or reviewed or moved:
             log.info("自动发起交付链 %d 个、质量评审 %d 个、阶段推进 %d 个", len(started), len(reviewed), len(moved))
     except Exception as e:  # noqa: BLE001
