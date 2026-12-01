@@ -30,6 +30,7 @@ PROTECTED = [
     ("GET", "/api/kb/poison"),
     ("GET", "/api/kb/poison/1"),
     ("POST", "/api/kb/poison/report"),
+    ("POST", "/api/kb/gaps/1/pass"),                                    # 五期 B45 萃取题、征集卡转给别人
     ("POST", "/api/kb/poison/1/propose"),
     ("POST", "/api/kb/poison/1/decide"),
     ("POST", "/api/kb/poison/1/notice"),
@@ -156,6 +157,7 @@ PROTECTED = [
     ("GET", "/api/extraction/questions"),   # 四期 F4③
     ("POST", "/api/extraction/questions/1/answer"),
     ("POST", "/api/extraction/questions/1/skip"),
+    ("POST", "/api/extraction/questions/1/endorse"),   # 五期 B46
     ("GET", "/api/extraction/stats"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("PUT", "/api/projects/BANK-A/deliverables/D4/sections/1"),
@@ -189,6 +191,11 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
     ("GET", "/api/projects/BANK-A/profile"),                   # 五期 A56 项目画像
     ("PUT", "/api/projects/BANK-A/profile"),
+    ("GET", "/api/projects/BANK-A/deliverables/D6/files"),      # 五期 A61 多文件交付件
+    ("POST", "/api/projects/BANK-A/deliverables/D6/files/change"),
+    ("POST", "/api/projects/BANK-A/deliverables/D6/files/export"),
+    ("GET", "/api/projects/BANK-A/deliverables/D6/files/export/1"),
+    ("GET", "/api/projects/BANK-A/deliverables/D6/files/export/1/download"),
     ("POST", "/api/deliverables/batch-sign"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1/diff"),
     ("POST", "/api/projects/BANK-A/runs"),

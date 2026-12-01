@@ -50,7 +50,7 @@ from ..products import config
 from ..services import config_registry, gateway, guard, injection, jobs, runtime_config, usage
 from . import cards as cards_svc
 from . import assessment, briefing, configs, findings
-from . import customizations, deliverables, profile, revision_features
+from . import customizations, deliverables, multifile, profile, revision_features
 
 JOB_KIND = "agent_run.step"
 MAX_ATTEMPTS = 3
@@ -555,6 +555,9 @@ def _execute(db: Session, user: User, project: Project, run: AgentRun, step: Ste
         raise StepFailed("Agent 暂不可用") from e
     except tools.ToolError as e:
         raise StepFailed(f"读项目卡被拒绝（{e.status}）") from e
+    if step.deliverable and multifile.applies(db, project, step.deliverable):   # 五期 A61：多文件交付件逐份起草
+        _delegate_files(db, user, project, run, step, doc.version)
+        return
 
     record = AgentRunStep(run_id=run.id, step=step.key, agent_code=step.agent, status="done", started_at=utcnow(),
                           prompt_version=doc.version, refs={})
@@ -639,6 +642,15 @@ def _execute(db: Session, user: User, project: Project, run: AgentRun, step: Ste
                      next="cancelled", reason="cancelled")
         db.commit()
         return
+    _advance(db, project, run, card_ids)
+    audit.record(db, actor="worker", action="run.step", result="allowed", project_code=project.code, run_id=run.id,
+                 step=step.key, agent=step.agent, sections=len(sections), length=len(c.text), cards=len(card_ids),
+                 prompt_tokens=c.prompt_tokens, completion_tokens=c.completion_tokens, next=run.status)
+    db.commit()
+    _continue(db, project, run)
+
+
+def _advance(db: Session, project: Project, run: AgentRun, card_ids: list[int]) -> None:
     run.card_ids = [*run.card_ids, *card_ids]
     run.step_index += 1
     open_ids = [i for i in card_ids if db.get(Confirmation, i).status == "open"]
@@ -649,14 +661,38 @@ def _execute(db: Session, user: User, project: Project, run: AgentRun, step: Ste
     else:
         run.status = "queued"
     run.updated_at = utcnow()
-    audit.record(db, actor="worker", action="run.step", result="allowed", project_code=project.code, run_id=run.id,
-                 step=step.key, agent=step.agent, sections=len(sections), length=len(c.text), cards=len(card_ids),
-                 prompt_tokens=c.prompt_tokens, completion_tokens=c.completion_tokens, next=run.status)
-    db.commit()
+
+
+def _continue(db: Session, project: Project, run: AgentRun) -> None:
     if run.status == "queued":
         _enqueue(db, run, project)
     elif run.status == "done":
         _after_done(db, run)
+
+
+def _delegate_files(db: Session, user: User, project: Project, run: AgentRun, step: Step, prompt_version: str) -> None:
+    """五期 A61：多文件交付件（产品配置 per: document 且有文件基线）交给 multifile 按清单逐份起草，本步不调模型；
+    每份文件一个后台任务，全部起草完由 multifile 做跨文件核对、排评审。交付链直接进下一步。"""
+    inputs, _ = _step_inputs(db, project, run, step)
+    try:
+        out = multifile.start(db, user, project, step.deliverable, run=run, extra_d5=inputs)
+    except multifile.FilesError as e:
+        raise StepFailed(e.detail) from e
+    except tools.ToolError as e:
+        raise StepFailed(f"写入被拒绝（{e.status}）") from e
+    record = AgentRunStep(run_id=run.id, step=step.key, agent_code=step.agent, status="done", started_at=utcnow(),
+                          prompt_version=prompt_version, finished_at=utcnow(),
+                          refs={"deliverable": step.deliverable, "files": out["files"], "cards": []})
+    db.add(record)
+    if _lock(db, run) != "running":
+        record.status = "cancelled"
+        db.commit()
+        return
+    _advance(db, project, run, [])
+    audit.record(db, actor="worker", action="run.step", result="allowed", project_code=project.code, run_id=run.id,
+                 step=step.key, agent=step.agent, files=out["files"], next=run.status)
+    db.commit()
+    _continue(db, project, run)
 
 
 def _after_done(db: Session, run: AgentRun) -> None:

@@ -382,3 +382,44 @@ outputs:
   closeout:
   - {id: R-C01, name: 项目复盘, kind: doc, format: docx, gen: program, to: [项目组], default: true}
   - {id: R-C02, name: 经验沉淀候选包, kind: data, format: platform, gen: program, to: [知识中心], default: true}
+# 五期 A61：多文件交付件的文件基线（docs/交付链人机分工与页面.md 第六节 5、附录；负责人 12-01“先按照这个来定义第一版”）。
+# 平台配置，不是知识库内容；待专家复核，确认后入知识库。规则见 backend/app/project/multifile.py。
+# 每份文件：key 基线编号、tier 层级、title 文件名、default 默认处理（新建 / 修订 / 保留）、when 出的条件、skip 不出时的说明（不用 off：YAML 会读成布尔值）、
+# master 公司母版（空 = 没有母版，起草后出“缺母版”卡）。when：always 必出；或任一条件命中即出：
+#   d5 方案（D5 正文 + 本次目标运营模型）含任一关键词、scope 合同范围含任一关键词、modules 选了任一模块、target_score 发现平均目标分 ≥ 该值。
+file_baselines:
+  D6-C01:
+    version: v0
+    expert_review: pending
+    files:
+    - {key: SOC-F01, tier: 方针, title: 网络安全总体方针, default: 保留, when: always, skip: 客户已有，只引用, master: SOC-D6-方针}
+    - {key: SOC-F02, tier: 办法, title: 安全运营管理办法, default: 新建, when: always, master: SOC-D6-办法}
+    - {key: SOC-F03, tier: 办法, title: 网络安全事件管理办法, default: 修订, when: always, master: SOC-D6-办法}
+    - {key: SOC-F04, tier: 办法, title: 安全运营外包服务管理办法, default: 新建, when: {d5: [外包, 托管, 驻场服务]}, skip: D5 未定外包, master: SOC-D6-办法}
+    - {key: SOC-F05, tier: 办法, title: 安全运营度量与考核办法, default: 新建, when: always, master: SOC-D6-办法}
+    - {key: SOC-F06, tier: 规程, title: 安全监测与告警处置规程, default: 修订, when: always, master: SOC-D6-规程}
+    - {key: SOC-F07, tier: 细则, title: 值班与交接班管理细则, default: 新建, when: always, master: SOC-D6-细则}
+    - {key: SOC-F08, tier: 规程, title: 安全事件应急响应规程, default: 修订, when: always, master: SOC-D6-规程}
+    - {key: SOC-F09, tier: 规程, title: 日志与数据源接入管理规程, default: 新建, when: always, master: SOC-D6-规程}
+    - {key: SOC-F10, tier: 规程, title: 检测规则全生命周期管理规程, default: 新建, when: always, master: SOC-D6-规程}
+    - {key: SOC-F11, tier: 规程, title: 安全运营平台与工具运维规程, default: 新建, when: always, master: SOC-D6-规程}
+    - {key: SOC-F12, tier: 规程, title: 运营复盘与持续改进规程, default: 新建, when: always, master: SOC-D6-规程}
+    - {key: SOC-F13, tier: 说明, title: 岗位职责说明书, default: 新建, when: always, master: SOC-D6-说明}
+    - {key: SOC-F14, tier: 规程, title: 威胁情报管理规程, default: 新建, when: {d5: [威胁情报, 情报能力, 情报运营]}, skip: D5 无情报能力, master: SOC-D6-规程}
+    - {key: SOC-F15, tier: 规程, title: 自动化处置剧本管理规程, default: 新建, when: {d5: [SOAR, 自动化处置, 自动化编排, 剧本]}, skip: D5 未定自动化平台, master: SOC-D6-规程}
+    - {key: SOC-F16, tier: 规程, title: 漏洞与暴露面运营规程, default: 新建, when: {scope: [漏洞, 暴露面]}, skip: 合同范围不含漏洞管理, master: SOC-D6-规程}
+    - {key: SOC-F17, tier: 规程, title: 威胁狩猎规程, default: 新建, when: {target_score: 4, d5: [威胁狩猎]}, skip: 目标成熟度未到, master: SOC-D6-规程}
+    - {key: SOC-F18, tier: 规程, title: 演练管理规程, default: 新建, when: {modules: [GFYL], d5: [演练]}, skip: 未选攻防演练模块, master: SOC-D6-规程}
+    # 表单合成一个 Excel（D6-C02 配套表单），随对应制度出：所属制度不出，表单也不出
+    forms:
+    - {name: 值班交接记录, file: SOC-F07}
+    - {name: 告警处置记录, file: SOC-F06}
+    - {name: 事件报告单, file: SOC-F03}
+    - {name: 事件复盘报告, file: SOC-F12}
+    - {name: 规则变更申请单, file: SOC-F10}
+    - {name: 数据源接入登记表, file: SOC-F09}
+    - {name: 外包月度考核表, file: SOC-F04}
+    - {name: 运营月报, file: SOC-F05}
+    - {name: 演练记录, file: SOC-F18}
+    # 程序生成的三章（全部文件起草完写入，导出全部时合成一个 Word）：值 = 本交付件 outputs 里的组件 id，章名取组件名
+    tables: {forms: D6-C02, compare: D6-C03, gaps: D6-C04}

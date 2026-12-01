@@ -9,6 +9,8 @@
 - candidate 候选：库里有草稿或待审版本，还没发布（就绪度口径不含候选）；
 - recheck 待复查（reason=feedback：顾问标“过时 / 不对”引起，四期 A17）；retired 已下线；missing 缺槽：库里没有这条
   （reason=unavailable：对应缺口获取失败满 3 次、暂无可用来源，四期 B41）。
+没就绪的格另给缺格状态 wait（五期 A64，`app/kb/gap_route.py`）：auto 自动获取中 / expert 等专家 / draft 等成稿 /
+project 等项目沉淀。
 章节就绪度 = 就绪槽位 ÷ 槽位数；评测集就绪度 = 各章平均，另列最低一章；依据类（L4）槽位单列（v3.0 第 9 条要求 ≥ 95%）。
 
 专家指标（按条目类型 doc_type，统计窗内的人工内容审核 review_role=content）：
@@ -28,8 +30,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
-from ..models import KbItem, KbReview, KbVersion
-from . import assembly_eval, feedback
+from ..models import KbGap, KbItem, KbReview, KbVersion
+from . import assembly_eval, feedback, gap_route
 
 EDIT_MIN_REVIEWS = 20       # 有修改记录的采纳至少这么多条才判断，免得样本太少误报
 EDIT_LOW_RATE = 0.05        # 修改率不高于 5% 算“接近 0”
@@ -86,6 +88,12 @@ def _slot_states(db: Session, keys: set[str]) -> dict[str, dict[str, str]]:
 
     for key in gap_loop.unavailable_keys(db, {k for k, s in out.items() if s["state"] in ("missing", "retired")}):
         out[key]["reason"] = "unavailable"
+    # 五期 A64：缺格状态（自动获取中 / 等专家 / 等成稿 / 等项目沉淀）；库里没有的条目按缺口写明的 need 分流
+    gaps = {k: n for k, n in db.execute(select(KbGap.gap_key, KbGap.need).where(
+        KbGap.gap_key.in_([k for k, s in out.items() if s["state"] in ("missing", "retired")]), KbGap.status == "open"))}
+    for key, s in out.items():
+        s["wait"] = gap_route.wait_of(s["state"], s["reason"], doc_type=s["doc_type"], layer=s["layer"],
+                                      need=gaps.get(key, ""))
     return out
 
 

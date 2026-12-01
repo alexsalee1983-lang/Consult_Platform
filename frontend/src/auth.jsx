@@ -90,7 +90,7 @@ export function RequireKnowledge({ children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">只有知识专家、知识管理员能使用这个页面</h1>
-      <div className="sub" style={{ fontSize: 13 }}>顾问可以在“投料箱”提交资料，在“知识检索”查已发布的知识。</div>
+      <div className="sub" style={{ fontSize: 13 }}>顾问可以在“投料箱”提交资料，在“顾问对话”里问公司知识（答案带依据原文卡）。</div>
     </section>
   );
 }

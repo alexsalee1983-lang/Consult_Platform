@@ -21,7 +21,6 @@ import KbHealth from "./pages/KbHealth.jsx";
 import KbRules from "./pages/KbRules.jsx";
 import SystemHub from "./pages/SystemHub.jsx";
 import KbReview from "./pages/KbReview.jsx";
-import KbSearch from "./pages/KbSearch.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
 import Login from "./pages/Login.jsx";
@@ -126,15 +125,15 @@ export default function App() {
           <Route path="/portfolio" element={<RequireLead><Portfolio /></RequireLead>} />
           <Route path="/indicators" element={<RequireLead><Indicators /></RequireLead>} />
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
-          <Route path="/kb/search" element={<KbSearch />} />
+          <Route path="/kb/search" element={<Navigate to="/advisor" replace />} />{/* 五期 A64：知识检索页去掉，依据原文卡进顾问对话 */}
           <Route path="/kb/intake" element={<KbIntake />} />
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
-          <Route path="/kb/map" element={<Navigate to="/kb/health" replace />} />
+          <Route path="/kb/map" element={<Navigate to="/kb/health?tab=cover" replace />} />
           <Route path="/kb/batches" element={<KbBatches />} />
-          <Route path="/kb/readiness" element={<Navigate to="/kb/health?tab=ready" replace />} />
+          <Route path="/kb/readiness" element={<Navigate to="/kb/health" replace />} />
           <Route path="/kb/usage" element={<Navigate to="/kb/health?tab=usage" replace />} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
           <Route path="/kb/poison" element={<KbPoison />} />

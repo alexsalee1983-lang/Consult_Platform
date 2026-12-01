@@ -30,7 +30,7 @@ from ..core.permissions import (
     roles_of,
 )
 from ..models import Confirmation, Project, ProjectMember, User
-from ..project import closeout, configs, loops
+from ..project import closeout, configs, loops, multifile
 from ..project import confirmations as conf_svc
 from ..project import customizations as cust_svc
 from ..project import retention
@@ -274,6 +274,7 @@ def resolve(cid: int, body: ResolveIn, db: Session = Depends(get_db), user: User
     except (conf_svc.ConfirmationError, cust_svc.CustomizationError) as e:
         raise HTTPException(e.status, e.detail) from e
     cust_svc.on_card_resolved(db, user, c)   # 四期 A30：定制项确认卡、审批卡处理后改定制项状态
+    multifile.on_card_resolved(db, user, c)   # 五期 A61：文件增减生效落到清单；缺母版、跨文件冲突按选择重起草
     run_svc.on_card_resolved(db, c)   # 交付链在等这张卡时，卡都处理完就继续
     revise_svc.on_card_resolved(db, user, c)   # 四期 A26：客户意见都处理完、有采纳的，自动生成修订稿
     loops.on_card_resolved(db, user, c)        # 四期 A31：系统卡选重新运行、修订冲突选手工合并
