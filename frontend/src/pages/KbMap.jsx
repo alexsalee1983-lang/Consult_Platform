@@ -69,14 +69,19 @@ export default function KbMap({ embed = false, knowledge = true }) {
                     </td>
                     {stages.map((st) => {
                       const n = r.cells[st] || 0;
-                      return <td key={st} className={`mono ${level(n)}`}>{n}</td>;
+                      const w = (r.pending || {})[st] || 0;
+                      return (
+                        <td key={st} className={`mono ${level(n)}`} title={w ? `另有 ${w} 条已导入、待专家审，审过发布后计入` : undefined}>
+                          {n}{w > 0 && <div className="sub" style={{ color: "var(--amber)" }}>待审 {w}</div>}
+                        </td>
+                      );
                     })}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="sub">按已发布、未下线的现行版本统计。“通用”阶段和通用知识（GEN）检索时会自动带上。服务产品按产品配置列出，新产品加了配置就出现；模块行统计带模块检索标签的条目，不分产品。</div>
+          <div className="sub">按已发布、未下线的现行版本统计；格内“待审 N”是已导入、等专家审的条目，审过发布后计入，没有这行的红格才是真缺内容。“通用”阶段和通用知识（GEN）检索时会自动带上。服务产品按产品配置列出，新产品加了配置就出现；模块行统计带模块检索标签的条目，不分产品。</div>
           {knowledge && <>
           <h2 className="h2" style={{ marginTop: 14 }}>贡献统计</h2>
           <table className="tbl">

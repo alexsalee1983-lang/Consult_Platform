@@ -51,6 +51,35 @@ def test_matrix_without_catalog(monkeypatch):
     assert [(r["code"], r["status"]) for r in rows] == [("SOC", "unconfigured"), ("GEN", "ready")]
 
 
+def test_matrix_pending_counts_separately(monkeypatch):
+    monkeypatch.setattr(kbmap, "_catalog", _cat)
+    monkeypatch.setattr(kbmap.meta, "PRODUCTS", _PRODUCTS)
+    live = _live(("SOC", "设计", ()))
+    wait = [NS(product="SOC", stage="设计", tags=[]), NS(product="SOC", stage="验收", tags=["等保"])]
+    rows = {r["code"]: r for r in kbmap.coverage_rows(live, pending=wait)}
+    assert rows["SOC"]["cells"]["设计"] == 1 and rows["SOC"]["cells"]["验收"] == 0
+    assert rows["SOC"]["pending"]["设计"] == 1 and rows["SOC"]["pending"]["验收"] == 1
+    assert rows["DJBH"]["pending"]["验收"] == 1 and rows["ISO"]["pending"]["设计"] == 0
+
+
+def test_stats_api_pending_review():
+    expert = logged_in_client(app, create_user(("knowledge_expert",)))
+    try:
+        body = {"meta": {"layer": "L2", "domain": "OPS", "product": "SOC", "doc_type": "TPL", "stage": "验收",
+                         "capabilities": ["管理"]},
+                "content": {"title": "地图测试-待审条目", "source_type": "public", "body": "## 清单\n\n要点。"}}
+        before = next(r for r in expert.get("/api/kb/stats").json()["matrix"] if r["code"] == "SOC")
+        v = expert.post("/api/kb/items", json=body).json()
+        mid = next(r for r in expert.get("/api/kb/stats").json()["matrix"] if r["code"] == "SOC")
+        assert mid["pending"]["验收"] == before["pending"]["验收"]          # 草稿不算待审
+        assert expert.post(f"/api/kb/versions/{v['id']}/submit").status_code == 200
+        soc = next(r for r in expert.get("/api/kb/stats").json()["matrix"] if r["code"] == "SOC")
+        assert soc["pending"]["验收"] == before["pending"]["验收"] + 1
+        assert soc["cells"]["验收"] == before["cells"]["验收"]
+    finally:
+        expert.__exit__(None, None, None)
+
+
 def test_stats_api_gaps_contributors():
     expert = logged_in_client(app, create_user(("knowledge_expert",)))
     admin = logged_in_client(app, create_user(("knowledge_admin",)))
