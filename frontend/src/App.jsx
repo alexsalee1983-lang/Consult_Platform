@@ -23,6 +23,7 @@ import SystemHub from "./pages/SystemHub.jsx";
 import KbReview from "./pages/KbReview.jsx";
 import KbSearch from "./pages/KbSearch.jsx";
 import KbSources from "./pages/KbSources.jsx";
+import KbPoison from "./pages/KbPoison.jsx";
 import Login from "./pages/Login.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
@@ -136,6 +137,7 @@ export default function App() {
           <Route path="/kb/readiness" element={<Navigate to="/kb/health?tab=ready" replace />} />
           <Route path="/kb/usage" element={<Navigate to="/kb/health?tab=usage" replace />} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
+          <Route path="/kb/poison" element={<KbPoison />} />
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />

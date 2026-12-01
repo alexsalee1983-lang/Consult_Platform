@@ -406,6 +406,16 @@ export const api = {
   kbSourceStatus: (code, to, reason = "") =>
     request(`/api/kb/sources/${encodeURIComponent(code)}/status`, { method: "POST", body: JSON.stringify({ to, reason }) }),
   kbSourceEvents: (code) => request(`/api/kb/sources/${encodeURIComponent(code)}/events`),
+  kbAlarms: () => request("/api/kb/sources/alarms"),
+  kbAlarmResolve: (id) => request(`/api/kb/sources/alarms/${id}/resolve`, { method: "POST" }),
+  // 投毒事件处置（四期 B42 接口，五期 #632 页面）
+  kbPoisonList: (status = "") => request(`/api/kb/poison${status ? `?status=${encodeURIComponent(status)}` : ""}`),
+  kbPoisonDetail: (id) => request(`/api/kb/poison/${id}`),
+  kbPoisonPropose: (id, decision, docIds = [], note = "") =>
+    request(`/api/kb/poison/${id}/propose`, { method: "POST", body: JSON.stringify({ decision, doc_ids: docIds, note }) }),
+  kbPoisonDecide: (id, approve, note = "") =>
+    request(`/api/kb/poison/${id}/decide`, { method: "POST", body: JSON.stringify({ approve, note }) }),
+  kbPoisonNotice: (id, action) => request(`/api/kb/poison/${id}/notice`, { method: "POST", body: JSON.stringify({ action }) }),
   // ---- 交付件（M3）：章节与版本、质量评审、签署、导出 ----
   deliverable: (code, dcode) => request(dpath(code, dcode)),
   // 四期 A14②：D1、D2 按表单成稿（GET 404 表示该交付件没有表单）
