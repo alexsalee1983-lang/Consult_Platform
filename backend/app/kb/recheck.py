@@ -27,6 +27,7 @@ from ..core.db import utcnow
 from ..models import KbItem, KbVersion
 from ..models.deliverable import DeliverableSection, SectionVersion
 from ..models.project import Deliverable
+from ..project.judgment import magnitude
 from . import refs as kb_refs
 
 RECHECK_DAYS = 90
@@ -36,11 +37,20 @@ MIN_RATIO = 0.5                  # 至少占 Agent 引用它的章节的一半
 OPEN_STATES = ("pending", "failed")
 
 
+REWRITE_MAGNITUDE = 0.4         # 五期 B47：顾问保留引用但改写幅度 ≥ 这个值（judgment 的“中改”起点）算“被改写”
+
+
 @dataclass
 class Usage:
     cited: set[int] = field(default_factory=set)       # Agent 引用过它的章节
     removed: set[int] = field(default_factory=set)     # 顾问随后删掉引用的章节
     projects: set[int] = field(default_factory=set)    # 删掉引用的章节所属项目
+    rewritten: set[int] = field(default_factory=set)   # 五期 B47：顾问保留引用但中改、大改的章节
+    section_project: dict[int, int] = field(default_factory=dict)   # 五期 B47：Agent 引用过它的章节 → 项目
+
+    def adopted_projects(self) -> set[int]:
+        """五期 B47：采纳它的项目（Agent 引用的章节，顾问既没删掉引用、也没大改）。"""
+        return {p for s, p in self.section_project.items() if s not in self.removed and s not in self.rewritten}
 
 
 def _aware(t: datetime | None) -> datetime | None:
@@ -78,12 +88,19 @@ def usage(db: Session, since: datetime, cutoffs: dict[str, datetime] | None = No
             for ref in _refs(sv, canon):
                 if at >= cutoffs.get(ref, since):
                     out[ref].cited.add(sv.section_id)
+                    out[ref].section_project[sv.section_id] = project_of[sv.section_id]
         if prev is not None and prev.section_id == sv.section_id and prev.agent_code and not sv.agent_code \
                 and at >= since:
-            for ref in _refs(prev, canon) - _refs(sv, canon):
+            before, after = _refs(prev, canon), _refs(sv, canon)
+            for ref in before - after:
                 if at >= cutoffs.get(ref, since) and _aware(prev.created_at) >= cutoffs.get(ref, since):
                     out[ref].removed.add(sv.section_id)
                     out[ref].projects.add(project_of[sv.section_id])
+            kept = [r for r in before & after
+                    if at >= cutoffs.get(r, since) and _aware(prev.created_at) >= cutoffs.get(r, since)]
+            if kept and magnitude(prev.body or "", sv.body or "") >= REWRITE_MAGNITUDE:
+                for ref in kept:
+                    out[ref].rewritten.add(sv.section_id)
         prev = sv
     return dict(out)
 
