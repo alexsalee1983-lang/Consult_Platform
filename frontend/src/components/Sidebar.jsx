@@ -45,9 +45,8 @@ function navGroups(user, todo) {
       { to: "/portfolio", icon: "map", label: "项目总览" },
       { to: "/deletions", icon: "trash", label: "资料删除" }] },
     // 五期 A52 知识中心（改版方案 v3.1 第三节）：只留人要用的页面；审批卡片在“我的任务”里，
-    // 地图、就绪度、使用统计合成“知识健康”，排查与对账页（含指标看板、质量事件）归拢到“系统 · 运行与审计”
+    // 地图、就绪度、使用统计合成“知识健康”（五期 A64 去掉知识检索：查依据在顾问对话里问，答案带依据原文卡），排查与对账页（含指标看板、质量事件）归拢到“系统 · 运行与审计”
     business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
-      { to: "/kb/search", icon: "search", label: "知识检索" },
       { to: "/kb/intake", icon: "inbox", label: "投料箱" },
       { to: "/kb/health", icon: "map", label: "知识健康" },
       ...(lead ? [{ to: "/kb/rules", icon: "doc", label: "规划与规则" }] : []),

@@ -779,7 +779,8 @@ test("左栏统一：进项目后同一栏换成项目栏，全局导航收成�
   const kb = aside.querySelector('[aria-label="全局导航"] button[aria-label="知识中心"]');
   expect(c.querySelector('[role="menu"]')).toBeNull();
   await act(async () => kb.click());
-  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/search"]')).toBeTruthy();
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/health"]')).toBeTruthy();
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/search"]')).toBeNull();   // 五期 A64
 });
 
 test("左上角标志：项目里点它回到首页（整体桌面）", async () => {

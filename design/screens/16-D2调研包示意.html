@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>示意 16 · D2 调研包 v3（只放人要做的事）</title>
+<style>
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:14px/1.7 "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;min-width:1360px}
+.demo{display:flex;gap:8px;align-items:center;padding:6px 24px;background:var(--vio-d);border-bottom:1px solid var(--ln);font-size:12.5px;color:var(--vio)}
+.demo b{cursor:pointer;border:1px solid var(--vio);border-radius:6px;padding:0 8px;font-weight:400}.demo b.on{background:var(--vio);color:var(--obs)}
+.top{display:flex;align-items:center;gap:10px;padding:12px 24px;border-bottom:1px solid var(--ln);background:var(--s1)}
+.cap0{color:var(--tx3);font-size:12px}h1{font-size:20px;margin:0}.sp{flex:1}
+.chip{display:inline-block;font-size:12px;border:1px solid var(--ln2);border-radius:10px;padding:0 9px;color:var(--tx2)}
+.c-am{color:var(--amber);border-color:var(--amber)}.c-ok{color:var(--ok);border-color:var(--ok)}.c-cy{color:var(--cyan);border-color:var(--cyan)}
+.btn{background:var(--amber);color:var(--obs);border:0;border-radius:7px;padding:7px 16px;font:inherit;font-weight:600;cursor:pointer}
+.btn[disabled]{background:var(--s3);color:var(--tx3);cursor:not-allowed}
+.btn2{background:none;color:var(--tx2);border:1px solid var(--ln2);border-radius:7px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.btn2:hover{color:var(--tx);border-color:var(--tx3)}
+.mode{display:flex;gap:0;padding:10px 24px;border-bottom:1px solid var(--ln)}
+.st{flex:1;display:flex;align-items:center;gap:8px;color:var(--tx3);font-size:13px}
+.st .n{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ln2);display:grid;place-items:center;font-size:11.5px}
+.st:not(:last-child):after{content:"";flex:1;height:1px;background:var(--ln2);margin:0 10px}
+.st.done{color:var(--tx2)}.st.done .n{border-color:var(--ok);color:var(--ok)}
+.st.now{color:var(--tx);font-weight:600}.st.now .n{border-color:var(--amber);background:var(--amber);color:var(--obs)}
+.kb3{display:grid;grid-template-columns:230px minmax(0,1fr) 300px;gap:16px;padding:16px 24px}
+.pnl{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.cap{font-size:12.5px;color:var(--tx3);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.toc div{padding:3px 6px;border-radius:6px;cursor:pointer;font-size:13px;display:flex;gap:6px;align-items:center}
+.toc div:hover{background:var(--s2)}.toc .dot{width:7px;height:7px;border-radius:50%;background:var(--tx3);flex:none}
+.toc .lk{margin-left:auto;font-size:11px;color:var(--ok)}.toc .ed{margin-left:auto;font-size:11px;color:var(--amber)}
+.chk{font-size:13px;display:flex;gap:6px;padding:2px 0}.chk .y{color:var(--ok)}.chk .w{color:var(--amber)}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tab{font-size:12.5px;border:1px solid var(--ln);border-radius:7px;padding:3px 11px;color:var(--tx2);cursor:pointer;background:var(--s1)}
+.tab.on{border-color:var(--cyan);color:var(--tx);background:var(--cyan-d)}
+.paper{background:var(--s2);border:1px solid var(--ln);border-radius:10px;padding:22px 34px;height:calc(100vh - 230px);min-height:560px;overflow:auto}
+.paper h3{font-size:15px;margin:20px 0 6px}.paper h3:first-child{margin-top:0}
+.paper h4{font-size:13.5px;margin:10px 0 2px;color:var(--tx2)}
+.p{padding:3px 8px;margin:2px -8px;border-radius:6px;border:1px solid transparent;cursor:text;position:relative}
+.p:hover{border-color:var(--ln2)}.p:hover:after{content:"点击直接改";position:absolute;right:6px;top:-9px;font-size:10.5px;background:var(--s3);color:var(--tx2);border-radius:6px;padding:0 6px;line-height:16px}
+.p.edited{border-left:3px solid var(--amber);background:var(--amber-d)}
+.p.edited:after{content:"已人工修改";position:absolute;right:6px;top:-9px;font-size:10.5px;background:var(--amber);color:var(--obs);border-radius:6px;padding:0 6px;line-height:16px}
+.p.fixed{border-color:rgba(61,214,140,.4);background:var(--ok-d);cursor:default}
+.p.fixed:after,.p.fixed:hover:after{content:"平台固定段 · 不可改";position:absolute;right:6px;top:-9px;font-size:10.5px;background:var(--ok);color:var(--obs);border-radius:6px;padding:0 6px;line-height:16px}
+.p textarea{width:100%;min-height:70px;background:var(--obs);color:var(--tx);border:1px solid var(--cyan);border-radius:6px;font:inherit;padding:6px}
+.p .bar{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}
+.flash{animation:fl 1.4s}@keyframes fl{0%,60%{box-shadow:0 0 0 3px var(--cyan)}100%{box-shadow:none}}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:4px 0}th,td{border:1px solid var(--ln2);padding:4px 8px;text-align:left}th{color:var(--tx3);font-weight:400;background:var(--s1)}
+.mut{color:var(--tx3);font-size:12.5px}
+.req{display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px dashed var(--ln);font-size:13px}.req:first-of-type{border-top:0}.req .t{flex:1}
+.flow{list-style:none;padding:0;margin:0}.flow li{display:flex;gap:8px;font-size:13px;padding:3px 0;color:var(--tx3)}
+.flow li.done{color:var(--tx2)}.flow li.now{color:var(--tx);font-weight:600}.flow li b{width:16px;text-align:center}
+/* 未成稿 */
+.start{max-width:760px;margin:10px auto}
+.start h2{font-size:17px;margin:0 0 4px}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;font-size:13.5px;margin:10px 0}.kv .k{color:var(--tx3)}
+.src{font-size:11.5px;color:var(--tx3)}.warn{color:var(--amber);font-size:12.5px}
+details summary{cursor:pointer;color:var(--tx2);font-size:13px}
+.big{font-size:15px;padding:9px 26px}
+/* v4 启动会 PPT */
+.th10{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 12px}
+.th{background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:5px 8px;cursor:pointer;font-size:12px;min-height:54px}
+.th.on{border-color:var(--cyan);background:var(--cyan-d)}.th .no{color:var(--tx3);font-size:11px}.th .ed{margin-left:4px}
+.sld{aspect-ratio:16/9;background:var(--s1);border:1px solid var(--ln2);border-radius:10px;padding:24px 34px;display:flex;flex-direction:column;gap:8px}
+.sld h2{margin:0;font-size:22px}.sld ul{margin:0;padding-left:20px;font-size:15px;line-height:1.9;color:var(--tx2)}
+.sld li{cursor:pointer;border-radius:4px}.sld li:hover{background:var(--s3)}
+.sld.l1 ul{columns:2}.sld.l2 h2{text-align:center}.sld.l2 ul{list-style:none;padding:0;text-align:center}
+.cover{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px}.cover h2{font-size:28px}
+.sacts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
+.notes{border-top:1px solid var(--ln);padding-top:8px;margin-top:8px;font-size:13px;color:var(--tx2)}
+.say{display:flex;gap:6px;margin-top:6px}.say input{flex:1;background:var(--s1);border:1px solid var(--ln2);border-radius:7px;color:var(--tx);padding:5px 10px;font:inherit;font-size:13px}
+.rc{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-top:8px;background:var(--s1);font-size:13px}
+.rc.done{opacity:.5}.rc .t{font-weight:600}.rc .meta{color:var(--tx3);font-size:12px;margin:2px 0 6px}
+.rc .act{display:flex;gap:6px;align-items:center}.rc textarea{width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:6px;color:var(--tx);font:inherit;font-size:12.5px;padding:4px 8px;margin:4px 0}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--s3);border:1px solid var(--ln2);border-radius:8px;padding:8px 16px;display:none;z-index:9}
+.hide{display:none!important}
+.todo{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--ln);font-size:13.5px}.todo:last-child{border-bottom:0}
+.todo .n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--amber);color:var(--obs);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.todo .n.w{background:var(--s3);color:var(--tx2)}.todo .b{flex:1}.todo .sub{color:var(--tx3);font-size:12px;margin-top:2px}.todo .a{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+.inp2{width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:7px;color:var(--tx);font:inherit;font-size:13px;padding:5px 9px;box-sizing:border-box}
+.fl{font-size:12px;color:var(--tx3);margin:8px 0 3px}
+.ro{font-size:12px;color:var(--tx3);border:1px dashed var(--ln2);border-radius:7px;padding:5px 10px;margin-bottom:12px}
+.wait{border:1px dashed var(--ln2);border-radius:10px;padding:40px 26px;text-align:center;color:var(--tx2);margin-top:40px}
+.role{display:inline-block;margin:0 6px 6px 0}
+.q{padding:6px 0;border-bottom:1px dashed var(--ln);font-size:13.5px}.q .why{color:var(--amber);font-size:12px;margin-top:2px}
+.tg{font-size:11.5px;border-radius:5px;padding:0 6px;margin-right:6px;border:1px solid var(--ln2);color:var(--tx2)}.tg.r{color:var(--amber);border-color:var(--amber)}
+.ok{color:var(--ok)}
+.rc .why{color:var(--tx2);font-size:12.5px;margin:4px 0 6px}
+.kb3.two{grid-template-columns:270px minmax(0,1fr)}
+.nav{margin-left:14px}.nav a{color:var(--vio);margin-right:10px;text-decoration:none}.nav a.on{color:var(--tx);font-weight:600}
+</style></head><body>
+
+<div class="demo">示意 16 · D2 调研包 v3 · 虚拟数据 · 演示切换：<b id="d0" onclick="go(0)">① 等 D1 签署</b><b id="d1" onclick="go(1)">② 顾问审核</b><b id="d2" onclick="go(2)">③ 已发布 · 等客户回传</b><b id="d3" onclick="go(3)">④ 去现场</b><span class="nav"><a href="15-D1启动包示意.html" class="">D1</a><a href="16-D2调研包示意.html" class="on">D2</a><a href="17-D3事实清单示意.html" class="">D3</a><a href="18-D4差距分析示意.html" class="">D4</a><a href="19-D5设计方案示意.html" class="">D5</a><a href="20-D6制度包示意.html" class="">D6</a><a href="21-D7路线图示意.html" class="">D7</a><a href="22-D8高层汇报示意.html" class="">D8</a><a href="23-调研助手示意.html" class="">调研助手</a></span><span class="sp"></span>页面只放人要做的事；生成、核对、比对都在后台</div>
+<div class="top">
+  <div><div class="cap0">BANK-A · 安全运营中心建设咨询</div><h1>D2 调研包</h1></div>
+  <span class="chip c-am" id="st"></span>
+  <span class="sp"></span>
+  <button class="btn2" id="exp" onclick="toast('导出三件：资料清单、客户自评（Excel）、现场访谈（Word）；未签署带“草稿”水印')">导出</button>
+</div>
+<div id="main" class="kb3">
+ <div>
+  <div class="pnl"><div class="cap">现在要你做</div><div id="todo"></div></div>
+  <div class="pnl" id="basis"></div>
+ </div>
+ <div><div class="tabs" id="tabs"></div><div class="paper" id="paper"></div></div>
+ <div id="right"><div class="pnl"><div class="cap">待你确认 <span class="chip c-am" id="cn"></span></div><div id="cards"></div></div></div>
+</div>
+<div id="toast"></div>
+<script>
+const $=q=>document.querySelector(q);
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",2600)}
+const TBL=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+let ph=1,tab="mat",role="运维值班",ver=1,sent=false,dirty=false,noing=null;
+const done=new Map();
+const ROLES=[["信息科技部负责人","张某"],["安全管理组","李某"],["运维值班","王某"],["网络与系统管理员","赵某"],["应用开发负责人",""],["业务部门代表","钱某"]];
+const CARDS=[
+ {t:"“不访谈外包服务商”与已确认的定制项《外包管理》冲突",why:"不访谈外包方，D5《外包管理》一章缺少依据。",rec:"保留不访谈；改为请客户提供外包合同与服务水平协议，并向信息科技部负责人加问 1 题"},
+ {t:"资料清单里“告警平台规则导出”可能带出主机名和 IP",why:"主机名、IP 属于机密级，平台不收。",rec:"改为只导出规则名称、级别、处置时限三列"}];
+const SLOT=[["01-19 上午","信息科技部负责人","张某"],["01-19 上午","安全管理组","李某"],["01-19 下午","运维值班","王某"],["01-20 上午","网络与系统管理员","赵某"],["01-20 下午","应用开发负责人",""],["01-21 上午","业务部门代表","钱某"],["01-21 下午","补问与现场小结","—"]];
+const PRE={"运维值班":["夜间和节假日谁看告警？出现高危告警时怎么通知到人？","告警按什么标准分轻重？有没有书面的分级规则？","月报里统计哪些数？有没有响应时长一类的指标？","交接班怎么交接未处理完的告警？"],
+ "信息科技部负责人":["安全运营由谁牵头？考核指标是什么？","哪些运营工作外包？外包方的服务水平怎么约定和考核？","明年安全预算大致投向哪里？"]};
+const LIVE={"运维值班":{ask:[["矛盾","夜间和节假日由谁值守告警？","自评答“全天值守”，交来的值班表只排了工作日"],["不清楚","高危告警多长时间内必须有人响应？","自评答“不清楚”"],["开放","你觉得现在最费人力的告警是哪几类？",""]],quick:4},
+ "信息科技部负责人":{ask:[["矛盾","外包方的服务水平有没有按月考核？","自评答“有”，外包合同里没有考核条款"],["开放","三年内希望安全运营做到什么程度？",""]],quick:6}};
+const basisOk=()=>ROLES[4][1]!=="";
+const left=()=>CARDS.filter((c,i)=>!done.has(i)).length+(basisOk()?0:1);
+function go(n){ph=n;if(n>=2){CARDS.forEach((c,i)=>{if(!done.has(i))done.set(i,"按推荐")});ROLES[4][1]="孙某"}
+ if(n===1){done.clear();ROLES[4][1]="";sent=false}if(n===2)sent=false;if(n===3){sent=true;tab="live"}if(n<3&&tab==="live"&&n<2)tab="mat";draw()}
+function status(){return ph===0?"等 D1 签署":ph===1?(left()?"草稿 · 顾问审核":"待项目经理签署"):ph===2?"已发布 · 等客户回传":"已发布 · 现场访谈"}
+function todos(){
+ if(ph===0)return [["w","D1 签署后自动生成调研包，不用点生成","可以先在下面填生成依据",`<button class="btn2" onclick="go(1);toast('演示：D1 已签署，调研包已生成')">演示：D1 签署</button>`]];
+ if(ph===1){const t=[];const c=CARDS.filter((x,i)=>!done.has(i)).length;
+  if(c)t.push(["","处理 "+c+" 张待确认卡","在右边；处理完才能交签",""]);
+  if(!basisOk())t.push(["","补填受访人：应用开发负责人","在下面“生成依据”里填",""]);
+  if(!t.length)t.push(["w","已自动交给项目经理签署","签署后即发布",`<button class="btn2" onclick="go(2);toast('演示：项目经理已签署，调研包已发布')">演示：项目经理签署</button>`]);return t}
+ if(ph===2)return [sent?["w","已发出 12-03 10:20","客户回传后在输入页导入",""]:["","把资料清单、客户自评发给客户接口人","用公司邮箱发；邮件正文和附件已备好",`<button class="btn2" onclick="toast('已下载发送包：两份附件 + 邮件正文；自评包口令另行告知')">下载发送包</button><button class="btn2" onclick="sent=true;draw()">已发出</button>`],
+  ["","催客户：自评已收 4/6，资料已收 3/6","截止 01-15；还差：应用开发负责人、业务部门代表的自评",`<button class="btn2" onclick="toast('已复制提醒邮件')">复制提醒邮件</button><button class="btn2" onclick="go(3);toast('演示：客户全部回传，现场访谈题目已更新')">演示：全部回传</button>`]];
+ return [["","01-19 上午 现场访谈：信息科技部负责人、安全管理组","题目已按客户回传更新，在“现场访谈”里看",`<button class="btn" onclick="toast('进入调研助手（全屏）：逐题问、记答案，断网可继续，访谈完回传')">进入调研助手</button>`],
+  ["w","01-21 下午 补问与现场小结","前两天新发现的问题会自动排进来",""]]}
+function basis(){const ro=ph===0?"":"";return `<div class="cap">生成依据（只有你知道的）</div>
+ <div class="fl">重点深挖</div><input class="inp2" value="夜间与节假日告警值守；告警分级标准" oninput="dirty=true;draw1()">
+ <div class="fl">不访谈范围</div><input class="inp2" value="外包服务商" oninput="dirty=true;draw1()">
+ <div class="fl">受访人</div>${ROLES.map((r,i)=>`<div style="display:flex;gap:6px;align-items:center;margin:3px 0;font-size:12.5px"><span style="width:104px;color:var(--tx2)">${r[0]}</span><input class="inp2" style="flex:1;padding:3px 7px${r[1]?"":";border-color:var(--amber)"}" value="${r[1]}" placeholder="待填" onchange="ROLES[${i}][1]=this.value.trim();${ph>0?"dirty=true;":""}draw()"></div>`).join("")}
+ ${ph>0?`<button class="btn2" id="regen" style="margin-top:8px" ${dirty?"":"disabled"} onclick="ver++;dirty=false;draw();toast('已按新依据重新生成${ph>=2?"；变化部分随下次提醒发客户补充":""}')">重新生成</button>`:""}`}
+function draw1(){const b=$("#regen");if(b)b.disabled=!dirty}
+function cards(){return CARDS.map((c,i)=>{const v=done.get(i);return `<div class="rc" style="${v?"opacity:.55":""}"><div class="t">${c.t}</div><div class="why">${c.why}<br>推荐：${c.rec}</div>`+
+ (v?`<span class="ok" style="font-size:12px">✓ ${v}</span>`:noing===i?`<textarea id="noTa" rows="2" style="width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:6px;color:var(--tx);font:inherit;font-size:12.5px" placeholder="不采纳理由（必填，记入变更记录）"></textarea><div class="act"><button class="btn2" onclick="noing=null;draw()">取消</button><button class="btn2" onclick="const t=$('#noTa').value.trim();if(!t){toast('请写理由');return}done.set(${i},'不采纳：'+t);noing=null;draw()">确定</button></div>`
+ :`<div class="act"><button class="btn2" onclick="done.set(${i},'按推荐');draw()">按推荐</button><button class="btn2" onclick="noing=${i};draw()">不采纳</button></div>`)+`</div>`}).join("")}
+const RO=()=>`<div class="ro">只读 · 第 ${ver} 版。要改，改左边“生成依据”${ph===1?"或处理右边卡片":""}，再重新生成。</div>`;
+const TABS={
+ mat:["资料清单",()=>RO()+`<h3 style="margin-top:0">资料清单 · Excel</h3><div class="mut">发客户接口人。客户每行标“已提供 / 无此资料 / 不便提供”。</div>`+TBL(["资料","期限",...(ph>=2?["客户"]:[])],[["组织架构与岗位说明","01-15"],["现行安全制度清单","01-15"],["值班表（近 3 个月）","01-15"],[done.has(1)?"告警平台规则（只含名称、级别、处置时限三列）":"告警平台规则导出","01-15"],["外包合同与服务水平协议（商务条款可遮盖）","01-15"],["近 12 个月事件月报","01-15"]].map((r,i)=>ph>=2?[...r,ph===3||i<3?'<span class="ok">已提供</span>':'<span class="warn">未交</span>']:r))+`<div class="mut" style="margin-top:12px">不收：口令、密钥、完整网络拓扑与 IP 规划、业务数据样本。</div>`],
+ self:["客户自评",()=>RO()+`<h3 style="margin-top:0">客户自评 · 加密网页（Excel 兜底）</h3><div class="mut">按受访角色各一份，42 题，每题三档加“不清楚”。${ph>=2?`已收回 ${ph===3?6:4}/6 份。`:""}</div>`+TBL(["题目","选项"],[["是否有 7×24 告警值守？","有，全天 / 仅工作时间 / 无 / 不清楚"],["是否有书面的告警分级规则？","有且执行 / 有未执行 / 无 / 不清楚"],["外包服务是否有可考核的服务水平？","有 / 有但不考核 / 无 / 不清楚"],["是否按月统计告警响应时长？","是 / 偶尔 / 否 / 不清楚"]])+`<div class="mut" style="margin-top:6px">（演示只列 4 题）</div>`],
+ live:["现场访谈",()=>{const L=ph===3;return RO()+`<h3 style="margin-top:0">现场访谈 · ${L?"按客户回传更新后":"场前版"}</h3><div class="mut">${L?"资料和自评已答清楚的，现场只做快速确认；下面是要当面问的。":"排期发客户接口人约人；题目发对应受访人提前准备。客户自评收回后，题目自动收窄成要当面问的。"}</div>`+
+  TBL(["时间","受访角色","受访人"],SLOT.map(x=>[x[0],x[1],x[1]==="应用开发负责人"?(ROLES[4][1]||'<span class="warn">待填</span>'):x[2]]))+
+  `<h3>题目</h3><div>${ROLES.map(r=>`<span class="tab role ${r[0]===role?"on":""}" onclick="role='${r[0]}';draw()">${r[0]}</span>`).join("")}</div>`+
+  (L?(()=>{const d=LIVE[role]||{ask:[["不清楚","（演示略）",""]],quick:5};return d.ask.map(q=>`<div class="q"><span class="tg ${q[0]==="开放"?"":"r"}">${q[0]}</span>${q[1]}${q[2]?`<div class="why">${q[2]}</div>`:""}</div>`).join("")+`<div class="mut" style="margin-top:8px">另有 ${d.quick} 题只需对方确认一句（调研助手里一键过）。</div>`})()
+   :(PRE[role]||["（演示略）"]).map(q=>`<div class="q">${q}</div>`).join(""))}]};
+function draw(){
+ ["d0","d1","d2","d3"].forEach((k,i)=>$("#"+k).className=i===ph?"on":"");
+ $("#st").textContent=status();$("#exp").style.display=ph===0?"none":"";
+ $("#todo").innerHTML=todos().map((t,i)=>`<div class="todo"><span class="n ${t[0]}">${t[0]?"·":i+1}</span><div class="b">${t[1]}<div class="sub">${t[2]}</div>${t[3]?`<div class="a">${t[3]}</div>`:""}</div></div>`).join("");
+ $("#basis").innerHTML=basis();
+ const showCards=ph===1;$("#right").style.display=showCards?"":"none";$("#main").className="kb3"+(showCards?"":" two");
+ if(showCards){$("#cn").textContent=CARDS.filter((c,i)=>!done.has(i)).length;$("#cards").innerHTML=cards()}
+ if(ph===0){$("#tabs").innerHTML="";$("#paper").innerHTML=`<div class="wait"><div style="font-size:16px;margin-bottom:8px">D1 启动包签署后，自动生成调研包</div>三件：资料清单、客户自评、现场访谈<br><span class="mut">现在可以先在左边填生成依据</span></div>`;return}
+ $("#tabs").innerHTML=Object.entries(TABS).map(([k,v])=>`<span class="tab ${k===tab?"on":""}" onclick="tab='${k}';draw()">${v[0]}</span>`).join("");$("#paper").innerHTML=TABS[tab][1]()}
+const H={"#a":0,"#b":1,"#c":2,"#d":3}[location.hash];go(H===undefined?1:H);
+</script></body></html>

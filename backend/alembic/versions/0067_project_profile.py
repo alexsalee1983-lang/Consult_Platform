@@ -3,7 +3,7 @@
 字段由产品配置 inputs.ask 声明；立项与 D1 一次收齐，D5、D7、D8 起草时自动带入。一项一行，(project_id, key) 唯一。
 
 Revision ID: 0067_project_profile
-Revises: 0066_solution_policy
+Revises: 0073_deliverable_files
 Create Date: 2026-12-01
 """
 from collections.abc import Sequence
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0067_project_profile"
-down_revision: str | None = "0066_solution_policy"
+down_revision: str | None = "0073_deliverable_files"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

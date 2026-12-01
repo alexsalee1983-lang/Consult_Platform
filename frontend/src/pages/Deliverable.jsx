@@ -8,6 +8,7 @@ import KbSidebar from "../components/KbSidebar.jsx";
 import CommentsPanel from "../components/CommentsPanel.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
+import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
@@ -572,6 +573,7 @@ export default function Deliverable({ code, dcode }) {
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
           <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
+          <DocFiles code={code} dcode={dcode} editable={editable} onChanged={load} />
           {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
           <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass}
             form={formOpen ? null : form} onForm={() => { setContractFile(null); setFormOpen(true); }}

@@ -8,6 +8,8 @@ const STATE = {
   ready: ["就绪", "cov-ok"], candidate: ["候选", "cov-weak"], recheck: ["待复查", "cov-weak"],
   retired: ["已下线", "cov-gap"], missing: ["缺槽", "cov-gap"],
 };
+// 五期 A64 缺格状态（后端 app/kb/gap_route.py）：没就绪的格在等什么
+const WAIT = { auto: "自动获取中", expert: "等专家", draft: "等成稿", project: "等项目沉淀" };
 const WINDOWS = [30, 90, 180];
 
 function pct(v) {
@@ -48,6 +50,8 @@ export default function KbReadiness({ embed = false }) {   // 五期 A52：嵌�
   const lowest = chapters.length ? chapters.reduce((a, c) => (c.readiness < a.readiness ? c : a)) : null;
   const ex = r.experts;
   const basis = r.evalsets.map((es) => es.basis_readiness).filter((v) => v !== null);
+  const waits = {};
+  for (const c of chapters) for (const s of c.slots) if (s.wait) waits[s.wait] = (waits[s.wait] || 0) + 1;
 
   return (
     <>
@@ -58,6 +62,12 @@ export default function KbReadiness({ embed = false }) {   // 五期 A52：嵌�
         <Kpi cap="依据类槽位" value={pct(basis.length ? Math.min(...basis) : null)} sub="要求 ≥ 95%（多个产品取最低）" />
         <Kpi cap="修改率提醒" value={ex.alerts.length} sub={ex.alerts.length ? "有类型修改率接近 0，建议抽查" : "暂无"} />
       </div>
+      <section className="pnl pad" aria-label="缺格状态">
+        <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <span className="cap">缺格在等什么</span>
+          {Object.entries(WAIT).map(([k, label]) => <span key={k} className="chip">{label} {waits[k] || 0}</span>)}
+        </span>
+      </section>
       {r.grids && (
         <section className="pnl pad" aria-label="四格关键章节就绪度">
           <h2 className="h2">四格关键章节就绪度</h2>
@@ -103,8 +113,9 @@ export default function KbReadiness({ embed = false }) {   // 五期 A52：嵌�
                     <td>
                       <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         {c.slots.map((s) => (
-                          <span key={s.key} className={`mono ${STATE[s.state][1]} legend`} title={`${STATE[s.state][0]}${s.reason === "feedback" ? "（顾问标过时 / 不对）" : ""}${s.reason === "unavailable" ? "（暂无可用来源，每月自动再试）" : ""}${s.doc_type ? ` · ${typeName(s.doc_type)}` : ""}`}>
-                            {s.key}{s.state !== "ready" ? ` · ${STATE[s.state][0]}` : ""}{s.reason === "feedback" ? "（反馈）" : ""}{s.reason === "unavailable" ? "（暂无可用来源）" : ""}
+                          <span key={s.key} className={`mono ${STATE[s.state][1]} legend`} aria-label={s.state !== "ready" ? "缺格" : undefined}
+                            title={`${STATE[s.state][0]}${s.reason === "feedback" ? "（顾问标过时 / 不对）" : ""}${s.reason === "unavailable" ? "（暂无可用来源）" : ""}`}>
+                            {s.key}{s.state !== "ready" ? ` · ${WAIT[s.wait] || STATE[s.state][0]}` : ""}
                           </span>
                         ))}
                       </span>

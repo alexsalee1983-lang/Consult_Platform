@@ -36,9 +36,9 @@ from ..products import config
 from ..services import guard
 from . import configs, deliverables
 
-SOURCES = {"d1": "D1 客户要求栏", "chat": "顾问对话", "editor": "编辑器"}
+SOURCES = {"d1": "D1 客户要求栏", "chat": "顾问对话", "editor": "编辑器", "files": "文件清单"}   # files：五期 A61 多文件交付件增减文件
 LAYERS = ("红线与资质", "客户书面要求", "项目定制项", "行业", "公司做法与黄金样例", "产品默认大纲")
-LAYER_OF = {"d1": 1, "chat": 2, "editor": 2}
+LAYER_OF = {"d1": 1, "chat": 2, "editor": 2, "files": 2}
 KIND_NAMES = {"form": "形式类", "wording": "口径类", "structure": "结构类"}
 UPSTREAM = "定制项变更"
 STATUS_NAMES = {"proposed": "待顾问确认", "pending_pm": "待项目经理确认", "active": "已生效", "used": "已用（一次性）",
@@ -198,6 +198,8 @@ def _activate(item: Customization, username: str) -> None:
 def _upstream(db: Session, project: Project, item: Customization) -> None:
     """四期 A31⑫：定制项生效或生效后撤回按上游变更处理，已写正文的适用章标“需更新”。"""
     from . import loops
+    if item.source == "files":                     # 五期 A61：增减文件只影响那一份，由 multifile 落到清单并起草
+        return
     if item.action == "drop":                  # 五期 A57：整份去掉的那份不用改，引用它的下游重写时不再引用
         targets: list[tuple[str | None, int | None]] = [(dc, None) for dc in downstream(db, project, item.deliverable_code)]
         if targets:
@@ -436,7 +438,8 @@ def checklist_block(db: Session, project: Project, dcode: str) -> str:
 
 def needs_update(db: Session, project: Project, d: Deliverable) -> list[int]:
     """定制项生效（或生效后撤回）晚于该章当前版本写入时间的章：按上游变更处理，标“需更新”。"""
-    items = [i for i in list_items(db, project) if i.changed_at is not None and i.status in ("active", "withdrawn", "used")]
+    items = [i for i in list_items(db, project) if i.changed_at is not None and i.status in ("active", "withdrawn", "used")
+             and i.source != "files"]
     down = {i.id: d.code in downstream(db, project, i.deliverable_code) for i in items if i.action == "drop"}
     out = []
     for s in d.sections:
