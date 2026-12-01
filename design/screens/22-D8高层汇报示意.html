@@ -87,6 +87,8 @@ details summary{cursor:pointer;color:var(--tx2);font-size:13px}
 .q{padding:8px 0;border-bottom:1px dashed var(--ln);font-size:13.5px}.q .why{color:var(--amber);font-size:12px;margin-top:2px}
 .tg{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;margin-right:6px;background:var(--s3);color:var(--tx2)}.tg.r{background:var(--amber);color:var(--obs)}
 .warn{color:var(--amber)}
+.dl{display:flex;gap:6px;align-items:center;padding:5px 4px;font-size:13px;border-radius:5px;cursor:pointer}.dl:hover{background:var(--s3)}.dl.on{background:var(--s3);outline:1px solid var(--vio)}.dl .tier{color:var(--tx3);font-size:11px;width:28px;flex:none}.dl .dn{flex:1}.dl .md{color:var(--tx3);font-size:11.5px;flex:none}.dl.off{opacity:.5;cursor:default}
+.lk{color:var(--vio);cursor:pointer}
 .dt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 </style></head><body>
 
@@ -110,7 +112,7 @@ const TBL=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows
 function todoHtml(ts){return ts.map((t,i)=>`<div class="todo"><span class="n ${t[0]}">${t[0]?"·":i+1}</span><div class="b">${t[1]}<div class="sub">${t[2]}</div>${t[3]?`<div class="a">${t[3]}</div>`:""}</div></div>`).join("")}
 const CFG={"code": "D8", "name": "高层汇报", "export": "导出：汇报 PPT、一页纸摘要、预判问答", "auto": true, "up": "D4、D5、D7 已签署，正在准备高层汇报", "cardVerb": "定", "review": "审一遍 PPT 和讲稿", "doneSt": "已签署 · 去汇报", "basis": [["汇报对象与时长", "行长办公会，20 分钟"], ["高层关注点", "监管检查、投入产出"], ["要回避的话题", "具体人员问题"]], "cards": [{"k": "要回避的话题", "t": "预判问答里有一题“现在值班的人够不够”", "why": "你填了回避具体人员问题｜这题可能引到具体人员", "opts": ["改为“人员编制怎么安排”", "保留"], "rec": 0}], "tabs": [{"n": "汇报 PPT", "type": "ppt", "slides": [["结论先行", ["安全运营初判处于初始建设阶段", "三年投入约 420 万元，先补值守", "本结论为差距分析与符合性初判"], "开场直接讲结论和投入。"], ["监管与风险", ["监管检查要求持续监测", "当前节假日依赖外部远程支持"], ""], ["建设方案", ["本行白天 + 外包夜间", "新增 3 人"], ""], ["三年路线图", ["2027 补值守与统一视图", "2028 自动化", "2029 评估优化"], ""], ["投入与产出", ["三年约 420 万元", "高危告警 15 分钟响应"], ""], ["请领导决策", ["同意建设方案和第一年预算"], ""]]}, {"n": "一页纸摘要", "type": "doc", "secs": [["一页纸摘要", [["结论：初始建设阶段；方案：本行白天 + 外包夜间；投入：三年约 420 万元；请决策：同意方案和第一年预算。", 0]]]]}, {"n": "预判问答", "type": "doc", "secs": [["预判问答", [["问：为什么不全外包？答：监管要求本行对安全运营可控，夜间外包、白天本行是同业常见做法。", 0], ["问：现在值班的人够不够？答：（待你定）", 0]]]]}], "after": [["", "去汇报", "汇报后把领导意见记一句", "<input class=\"inp2\" placeholder=\"领导意见（选填）\">"], ["", "请客户签验收单，回传签字页", "对照合同验收标准逐条核对后才能结项", "<button class=\"btn2\" onclick=\"toast('已回传签字页；结项复盘已生成')\">回传签字页</button>"], ["w", "结项复盘已生成，去提交", "", ""]]};
 
-let ph=1,tab=0,editing=null,noing=null,slide=0;const done=new Map(),edited=new Set();
+let ph=1,tab=0,editing=null,noing=null,slide=0,cur=0;const DOCS=CFG.docs||null,DS={};const done=new Map(),edited=new Set();
 const B=CFG.basis.map(x=>x[1]);
 const left=()=>CFG.cards.filter((c,i)=>!done.has(i)).length+B.filter(v=>!v).length;
 function go(n){ph=n;if(n>=2){CFG.cards.forEach((c,i)=>{if(!done.has(i))done.set(i,c.opts[c.rec])});CFG.basis.forEach((x,i)=>{if(!B[i])B[i]=x[2]||"已填"})}
@@ -130,12 +132,21 @@ function basis(){return `<div class="cap">只有你知道的</div>`+CFG.basis.ma
 function cards(){return CFG.cards.map((c,i)=>{const v=done.get(i);return `<div class="rc" style="${v?"opacity:.55":""}"><div class="t"><span class="chip c-am" style="margin-right:6px">${c.k}</span>${c.t}</div><div class="why">${c.why.split("｜").join("<br>")}</div>`+
  (v?`<span class="ok" style="font-size:12px">✓ ${v}</span>`:noing===i?`<textarea id="noTa" rows="2" class="inp2" placeholder="你的做法和理由（必填，记入决定记录）"></textarea><div class="act" style="margin-top:4px"><button class="btn2" onclick="noing=null;draw()">取消</button><button class="btn2" onclick="const t=$('#noTa').value.trim();if(!t){toast('请写理由');return}done.set(${i},'我来定：'+t);noing=null;draw()">确定</button></div>`
  :c.opts.map((o,j)=>`<button class="btn2 opt" onclick="done.set(${i},'${o}');draw()">${j===c.rec?"推荐：":""}${o}</button>`).join("")+`<button class="btn2 opt" onclick="noing=${i};draw()">都不合适，我来定</button>`)+`</div>`}).join("")}
-function para(ti,i,j,p){const id=ti+"-"+i+"-"+j;
+function para(ti,i,j,p){const id=ti+"-"+(DOCS&&ti===0?cur:"")+"-"+i+"-"+j;
  if(editing===id)return `<textarea id="ta" rows="3" class="inp2">${p[0]}</textarea><div style="margin:4px 0 8px;display:flex;gap:6px"><button class="btn2" onclick="CFG.tabs[${ti}].secs[${i}][1][${j}][0]=$('#ta').value;edited.add('${id}');editing=null;draw();toast('已保存；这段标“人工定稿”')">保存</button><button class="btn2" onclick="editing=null;draw()">取消</button></div>`;
  if(p[0].startsWith("<"))return p[0];
  return `<p class="pe ${p[1]?"fx":""}" onclick="${p[1]?"toast('这段是资质边界或数据保护承诺，不能改')":ph===1?`editing='${id}';draw()`:"toast('已提交签署；要改请先撤回')"}">${p[0]}${edited.has(id)?'<span class="edt">人工定稿</span>':""}</p>`}
+function docSecs(i){if(!DS[i]){const d=DOCS[i],k=(d[1].match(/(办法|细则|规程|说明书)$/)||["","规定"])[1],b=CFG.bodies[d[1]]||["第一章 总则","第一条 为规范本行"+d[1].replace(/(管理)?(办法|细则|规程|说明书)$/,"")+"工作，根据《安全运营管理办法》，制定本"+k+"。","第二条 本"+k+"适用于本行信息科技部及外包服务方。","第二章 职责与要求","第三条 ……（演示略）"];DS[i]=[[d[1]+"（"+d[2]+"）",b.map(x=>[x,0])]]}return DS[i]}
+function docsPanel(){const on=DOCS.filter(d=>d[3]),off=DOCS.filter(d=>!d[3]);
+ return `<div class="cap">本次文件清单（${on.length} 份）<button class="btn2" style="float:right;padding:1px 8px" onclick="toast('增减记为定制项，项目经理确认后生效')">增减</button></div>`+
+ on.map(d=>{const i=DOCS.indexOf(d);return `<div class="dl ${i===cur&&tab===0?"on":""}" onclick="cur=${i};tab=0;editing=null;draw()"><span class="tier">${d[0]}</span><span class="dn">${d[1]}${d[4]?' <span class="tg r">定制</span>':""}</span><span class="md">${d[2]}</span></div>`}).join("")+
+ (off.length?`<div class="fl">不出（${off.length}）</div>`+off.map(d=>`<div class="dl off"><span class="tier">${d[0]}</span><span class="dn">${d[1]}</span><span class="md">${d[5]}</span></div>`).join(""):"")}
 function render(ti){const t=CFG.tabs[ti];
- if(t.type==="doc")return t.secs.map((s,i)=>`<h3 ${i===0?'style="margin-top:0"':""}>${s[0]}</h3>`+s[1].map((p,j)=>para(ti,i,j,p)).join("")).join("");
+ if(t.type==="docs"){t.secs=docSecs(cur);const on=DOCS.filter(d=>d[3]),k=on.indexOf(DOCS[cur]),nx=n=>DOCS.indexOf(on[(k+n+on.length)%on.length]);
+  return `<div class="ro">第 ${k+1} / ${on.length} 份 · 左边清单点哪份看哪份 · <span class="lk" onclick="cur=${nx(-1)};draw()">上一份</span> · <span class="lk" onclick="cur=${nx(1)};draw()">下一份</span></div>`+render2(ti)}
+ return render2(ti)}
+function render2(ti){const t=CFG.tabs[ti];
+ if(t.type==="doc"||t.type==="docs")return t.secs.map((s,i)=>`<h3 ${i===0?'style="margin-top:0"':""}>${s[0]}</h3>`+s[1].map((p,j)=>para(ti,i,j,p)).join("")).join("");
  if(t.type==="tbl")return `<div class="ro">${t.note}</div>`+TBL(t.h,t.rows)+(t.foot?`<div class="mut" style="margin-top:8px">${t.foot}</div>`:"");
  if(t.type==="ppt"){const sl=t.slides,k=Math.min(slide,sl.length-1);return `<div class="ro">正文改了，PPT 自动同步；点页上某一条可以只改 PPT，改过的页标“已改”。</div>
   <div class="th10">${sl.map((x,n)=>`<div class="th ${n===k?"on":""}" onclick="slide=${n};draw()"><span class="no">${n+1}</span><br>${x[0]}</div>`).join("")}</div>
@@ -146,8 +157,8 @@ function render(ti){const t=CFG.tabs[ti];
  return t.html}
 function draw(){
  [0,1,2,3].forEach(i=>$("#d"+i).className=i===ph?"on":"");$("#st").textContent=status();$("#back").style.display=ph===1?"":"none";
- $("#todo").innerHTML=todoHtml(todos());$("#basis").innerHTML=basis();$("#basis").style.display=ph<=1&&CFG.basis.length?"":"none";
- const sc=ph===1&&CFG.cards.length;$("#right").style.display=sc?"":"none";$("#main").className="kb3"+(sc?"":" two");
+ $("#todo").innerHTML=todoHtml(todos());$("#basis").innerHTML=basis();$("#basis").style.display=ph<=1&&CFG.basis.length?"":"none";if(DOCS){$("#docs").style.display=ph?"":"none";$("#docs").innerHTML=ph?docsPanel():""}
+ const sc=ph===1&&CFG.cards.length;$("#right").style.display=sc?"":"none";$("#main").className="kb3"+(sc?"":" two");if(DOCS)$("#main").style.gridTemplateColumns=sc?"320px minmax(0,1fr) 290px":"320px minmax(0,1fr)";
  if(sc){$("#cn").textContent=CFG.cards.filter((c,i)=>!done.has(i)).length;$("#cards").innerHTML=cards()}
  if(ph===0){$("#tabs").innerHTML="";$("#paper").innerHTML=`<div class="wait"><div style="font-size:16px;margin-bottom:8px">${CFG.up}</div><span class="mut">起草完会通知你；页面上只会出现要你处理的事</span></div>`;return}
  $("#tabs").innerHTML=CFG.tabs.map((t,i)=>`<span class="tab ${i===tab?"on":""}" onclick="tab=${i};editing=null;draw()">${t.n}</span>`).join("");$("#paper").innerHTML=render(tab);const e=$("#ta");e&&e.focus()}

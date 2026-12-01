@@ -87,6 +87,8 @@ details summary{cursor:pointer;color:var(--tx2);font-size:13px}
 .q{padding:8px 0;border-bottom:1px dashed var(--ln);font-size:13.5px}.q .why{color:var(--amber);font-size:12px;margin-top:2px}
 .tg{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;margin-right:6px;background:var(--s3);color:var(--tx2)}.tg.r{background:var(--amber);color:var(--obs)}
 .warn{color:var(--amber)}
+.dl{display:flex;gap:6px;align-items:center;padding:5px 4px;font-size:13px;border-radius:5px;cursor:pointer}.dl:hover{background:var(--s3)}.dl.on{background:var(--s3);outline:1px solid var(--vio)}.dl .tier{color:var(--tx3);font-size:11px;width:28px;flex:none}.dl .dn{flex:1}.dl .md{color:var(--tx3);font-size:11.5px;flex:none}.dl.off{opacity:.5;cursor:default}
+.lk{color:var(--vio);cursor:pointer}
 .dt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 </style></head><body>
 
@@ -110,7 +112,7 @@ const TBL=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows
 function todoHtml(ts){return ts.map((t,i)=>`<div class="todo"><span class="n ${t[0]}">${t[0]?"·":i+1}</span><div class="b">${t[1]}<div class="sub">${t[2]}</div>${t[3]?`<div class="a">${t[3]}</div>`:""}</div></div>`).join("")}
 const CFG={"code": "D4", "name": "差距分析", "export": "导出：差距分析报告 Word、发现表 Excel、分析汇报 PPT", "auto": false, "up": "D3 已签署，正在起草差距分析", "cardVerb": "定", "review": "审一遍报告和汇报 PPT", "doneSt": "已签署 · 客户审阅中", "basis": [["客户口径敏感点", "不点名具体人员和外包方名称"], ["高层最关心", ""]], "cards": [{"k": "把握不大", "t": "“告警规则 3 年未更新”定为高优先级差距", "why": "依据只有现场一人口述，补证还没回来｜若属实，影响告警准确率，属高优先级", "opts": ["先定中优先级，补证回来再调", "按高优先级"], "rec": 0}, {"k": "优先级", "t": "“外包服务无书面考核”平台定为中", "why": "同类项目里 5 个有 4 个定为高；客户已要求单独写《外包管理》一章", "opts": ["调为高", "保持中"], "rec": 0}, {"k": "客户口径", "t": "第 3 章写了“节假日无本行人员值守”", "why": "你在“客户口径敏感点”里写了不点名；这句没点名，但容易被理解为指向运维部门", "opts": ["改为“节假日值守依赖外部远程支持”", "保持原句"], "rec": 0}], "tabs": [{"n": "差距分析报告 · Word", "type": "doc", "secs": [["1 总体结论", [["本报告为差距分析与符合性初判，不构成等级保护测评、认证或商用密码应用安全性评估结论。", 1], ["BANK-A 安全运营能力初判处于“初始建设”阶段：监测工具已有基础，值守、流程和外包管理是主要短板。", 0]]], ["2 主要差距", [["① 告警分散在 3 个平台，无统一视图；② 节假日值守依赖外部远程支持；③ 外包服务无书面考核；④ 未统计告警响应时长。", 0]]], ["3 差距热力图", [["<table><tr><th>领域</th><th>制度</th><th>组织</th><th>技术</th><th>运营</th></tr><tr><td>监测</td><td>中</td><td>中</td><td class=\"warn\">高</td><td class=\"warn\">高</td></tr><tr><td>值守</td><td>中</td><td class=\"warn\">高</td><td>低</td><td class=\"warn\">高</td></tr><tr><td>外包</td><td class=\"warn\">高</td><td>中</td><td>低</td><td>中</td></tr><tr><td>指标</td><td>中</td><td>低</td><td>中</td><td class=\"warn\">高</td></tr></table>", 0]]], ["4 整改优先级建议", [["先补节假日值守与告警统一视图，再建外包考核和运营指标；具体措施见 D5 设计方案与 D7 路线图。", 0]]]]}, {"n": "发现表 · Excel", "type": "tbl", "note": "只读。报告、汇报 PPT 都从这张表来；改优先级在右边定。", "h": ["领域", "差距", "依据", "优先级"], "rows": [["监测", "告警分散在 3 个平台，无统一视图", "资料、现场", "高"], ["值守", "节假日值守依赖外部远程支持", "自评、资料、现场", "高"], ["外包", "外包服务无书面考核", "合同、现场", "待定"], ["规则", "告警规则 3 年未更新", "现场（口述）", "待定"], ["指标", "未统计告警响应时长", "资料、自评", "中"]], "foot": "（演示只列 5 条，共 23 条）"}, {"n": "分析汇报 PPT", "type": "ppt", "slides": [["总体结论", ["能力初判：初始建设阶段", "短板：值守、流程、外包管理", "本结论为差距分析与符合性初判"], "先讲结论和资质边界。"], ["主要差距", ["告警分散，无统一视图", "节假日值守依赖外部", "外包无书面考核", "未统计响应时长"], ""], ["差距热力图", ["监测、值守、指标在运营维度为高"], ""], ["整改优先级", ["先补值守与统一视图", "再建外包考核和指标"], ""], ["下一步", ["请客户在 1 周内反馈意见", "进入设计阶段"], ""]]}], "after": [["", "把报告发给客户审阅", "用公司邮箱发；客户在 Word 里批注", "<button class=\"btn2\" onclick=\"toast('已下载正式版报告和邮件正文')\">下载发送包</button>"], ["", "客户批注回来后导入", "平台按批注拆条、对到章节，要改的变成卡片给你", "<button class=\"btn2\" onclick=\"toast('已导入：6 条意见，2 条要你定，其余已自动处理')\">导入客户批注</button>"], ["w", "D5 设计方案、D6 制度包、D7 路线图已开始起草", "", ""]]};
 
-let ph=1,tab=0,editing=null,noing=null,slide=0;const done=new Map(),edited=new Set();
+let ph=1,tab=0,editing=null,noing=null,slide=0,cur=0;const DOCS=CFG.docs||null,DS={};const done=new Map(),edited=new Set();
 const B=CFG.basis.map(x=>x[1]);
 const left=()=>CFG.cards.filter((c,i)=>!done.has(i)).length+B.filter(v=>!v).length;
 function go(n){ph=n;if(n>=2){CFG.cards.forEach((c,i)=>{if(!done.has(i))done.set(i,c.opts[c.rec])});CFG.basis.forEach((x,i)=>{if(!B[i])B[i]=x[2]||"已填"})}
@@ -130,12 +132,21 @@ function basis(){return `<div class="cap">只有你知道的</div>`+CFG.basis.ma
 function cards(){return CFG.cards.map((c,i)=>{const v=done.get(i);return `<div class="rc" style="${v?"opacity:.55":""}"><div class="t"><span class="chip c-am" style="margin-right:6px">${c.k}</span>${c.t}</div><div class="why">${c.why.split("｜").join("<br>")}</div>`+
  (v?`<span class="ok" style="font-size:12px">✓ ${v}</span>`:noing===i?`<textarea id="noTa" rows="2" class="inp2" placeholder="你的做法和理由（必填，记入决定记录）"></textarea><div class="act" style="margin-top:4px"><button class="btn2" onclick="noing=null;draw()">取消</button><button class="btn2" onclick="const t=$('#noTa').value.trim();if(!t){toast('请写理由');return}done.set(${i},'我来定：'+t);noing=null;draw()">确定</button></div>`
  :c.opts.map((o,j)=>`<button class="btn2 opt" onclick="done.set(${i},'${o}');draw()">${j===c.rec?"推荐：":""}${o}</button>`).join("")+`<button class="btn2 opt" onclick="noing=${i};draw()">都不合适，我来定</button>`)+`</div>`}).join("")}
-function para(ti,i,j,p){const id=ti+"-"+i+"-"+j;
+function para(ti,i,j,p){const id=ti+"-"+(DOCS&&ti===0?cur:"")+"-"+i+"-"+j;
  if(editing===id)return `<textarea id="ta" rows="3" class="inp2">${p[0]}</textarea><div style="margin:4px 0 8px;display:flex;gap:6px"><button class="btn2" onclick="CFG.tabs[${ti}].secs[${i}][1][${j}][0]=$('#ta').value;edited.add('${id}');editing=null;draw();toast('已保存；这段标“人工定稿”')">保存</button><button class="btn2" onclick="editing=null;draw()">取消</button></div>`;
  if(p[0].startsWith("<"))return p[0];
  return `<p class="pe ${p[1]?"fx":""}" onclick="${p[1]?"toast('这段是资质边界或数据保护承诺，不能改')":ph===1?`editing='${id}';draw()`:"toast('已提交签署；要改请先撤回')"}">${p[0]}${edited.has(id)?'<span class="edt">人工定稿</span>':""}</p>`}
+function docSecs(i){if(!DS[i]){const d=DOCS[i],k=(d[1].match(/(办法|细则|规程|说明书)$/)||["","规定"])[1],b=CFG.bodies[d[1]]||["第一章 总则","第一条 为规范本行"+d[1].replace(/(管理)?(办法|细则|规程|说明书)$/,"")+"工作，根据《安全运营管理办法》，制定本"+k+"。","第二条 本"+k+"适用于本行信息科技部及外包服务方。","第二章 职责与要求","第三条 ……（演示略）"];DS[i]=[[d[1]+"（"+d[2]+"）",b.map(x=>[x,0])]]}return DS[i]}
+function docsPanel(){const on=DOCS.filter(d=>d[3]),off=DOCS.filter(d=>!d[3]);
+ return `<div class="cap">本次文件清单（${on.length} 份）<button class="btn2" style="float:right;padding:1px 8px" onclick="toast('增减记为定制项，项目经理确认后生效')">增减</button></div>`+
+ on.map(d=>{const i=DOCS.indexOf(d);return `<div class="dl ${i===cur&&tab===0?"on":""}" onclick="cur=${i};tab=0;editing=null;draw()"><span class="tier">${d[0]}</span><span class="dn">${d[1]}${d[4]?' <span class="tg r">定制</span>':""}</span><span class="md">${d[2]}</span></div>`}).join("")+
+ (off.length?`<div class="fl">不出（${off.length}）</div>`+off.map(d=>`<div class="dl off"><span class="tier">${d[0]}</span><span class="dn">${d[1]}</span><span class="md">${d[5]}</span></div>`).join(""):"")}
 function render(ti){const t=CFG.tabs[ti];
- if(t.type==="doc")return t.secs.map((s,i)=>`<h3 ${i===0?'style="margin-top:0"':""}>${s[0]}</h3>`+s[1].map((p,j)=>para(ti,i,j,p)).join("")).join("");
+ if(t.type==="docs"){t.secs=docSecs(cur);const on=DOCS.filter(d=>d[3]),k=on.indexOf(DOCS[cur]),nx=n=>DOCS.indexOf(on[(k+n+on.length)%on.length]);
+  return `<div class="ro">第 ${k+1} / ${on.length} 份 · 左边清单点哪份看哪份 · <span class="lk" onclick="cur=${nx(-1)};draw()">上一份</span> · <span class="lk" onclick="cur=${nx(1)};draw()">下一份</span></div>`+render2(ti)}
+ return render2(ti)}
+function render2(ti){const t=CFG.tabs[ti];
+ if(t.type==="doc"||t.type==="docs")return t.secs.map((s,i)=>`<h3 ${i===0?'style="margin-top:0"':""}>${s[0]}</h3>`+s[1].map((p,j)=>para(ti,i,j,p)).join("")).join("");
  if(t.type==="tbl")return `<div class="ro">${t.note}</div>`+TBL(t.h,t.rows)+(t.foot?`<div class="mut" style="margin-top:8px">${t.foot}</div>`:"");
  if(t.type==="ppt"){const sl=t.slides,k=Math.min(slide,sl.length-1);return `<div class="ro">正文改了，PPT 自动同步；点页上某一条可以只改 PPT，改过的页标“已改”。</div>
   <div class="th10">${sl.map((x,n)=>`<div class="th ${n===k?"on":""}" onclick="slide=${n};draw()"><span class="no">${n+1}</span><br>${x[0]}</div>`).join("")}</div>
@@ -146,8 +157,8 @@ function render(ti){const t=CFG.tabs[ti];
  return t.html}
 function draw(){
  [0,1,2,3].forEach(i=>$("#d"+i).className=i===ph?"on":"");$("#st").textContent=status();$("#back").style.display=ph===1?"":"none";
- $("#todo").innerHTML=todoHtml(todos());$("#basis").innerHTML=basis();$("#basis").style.display=ph<=1&&CFG.basis.length?"":"none";
- const sc=ph===1&&CFG.cards.length;$("#right").style.display=sc?"":"none";$("#main").className="kb3"+(sc?"":" two");
+ $("#todo").innerHTML=todoHtml(todos());$("#basis").innerHTML=basis();$("#basis").style.display=ph<=1&&CFG.basis.length?"":"none";if(DOCS){$("#docs").style.display=ph?"":"none";$("#docs").innerHTML=ph?docsPanel():""}
+ const sc=ph===1&&CFG.cards.length;$("#right").style.display=sc?"":"none";$("#main").className="kb3"+(sc?"":" two");if(DOCS)$("#main").style.gridTemplateColumns=sc?"320px minmax(0,1fr) 290px":"320px minmax(0,1fr)";
  if(sc){$("#cn").textContent=CFG.cards.filter((c,i)=>!done.has(i)).length;$("#cards").innerHTML=cards()}
  if(ph===0){$("#tabs").innerHTML="";$("#paper").innerHTML=`<div class="wait"><div style="font-size:16px;margin-bottom:8px">${CFG.up}</div><span class="mut">起草完会通知你；页面上只会出现要你处理的事</span></div>`;return}
  $("#tabs").innerHTML=CFG.tabs.map((t,i)=>`<span class="tab ${i===tab?"on":""}" onclick="tab=${i};editing=null;draw()">${t.n}</span>`).join("");$("#paper").innerHTML=render(tab);const e=$("#ta");e&&e.focus()}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>示意 20 · D6 制度包 v1（只放人要做的事）</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>示意 20 · D6 制度包 v2（只放人要做的事）</title>
 <style>
 :root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12)}
 *{box-sizing:border-box}
@@ -87,18 +87,20 @@ details summary{cursor:pointer;color:var(--tx2);font-size:13px}
 .q{padding:8px 0;border-bottom:1px dashed var(--ln);font-size:13.5px}.q .why{color:var(--amber);font-size:12px;margin-top:2px}
 .tg{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;margin-right:6px;background:var(--s3);color:var(--tx2)}.tg.r{background:var(--amber);color:var(--obs)}
 .warn{color:var(--amber)}
+.dl{display:flex;gap:6px;align-items:center;padding:5px 4px;font-size:13px;border-radius:5px;cursor:pointer}.dl:hover{background:var(--s3)}.dl.on{background:var(--s3);outline:1px solid var(--vio)}.dl .tier{color:var(--tx3);font-size:11px;width:28px;flex:none}.dl .dn{flex:1}.dl .md{color:var(--tx3);font-size:11.5px;flex:none}.dl.off{opacity:.5;cursor:default}
+.lk{color:var(--vio);cursor:pointer}
 .dt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 </style></head><body>
 
-<div class="demo">示意 20 · D6 制度包 v1 · 虚拟数据 · 演示切换：<b id="d0" onclick="go(0)">① 起草中</b><b id="d1" onclick="go(1)">② 顾问审核</b><b id="d2" onclick="go(2)">③ 待签署</b><b id="d3" onclick="go(3)">④ 已签署</b><span class="nav"><a href="15-D1启动包示意.html" class="">D1</a><a href="16-D2调研包示意.html" class="">D2</a><a href="17-D3事实清单示意.html" class="">D3</a><a href="18-D4差距分析示意.html" class="">D4</a><a href="19-D5设计方案示意.html" class="">D5</a><a href="20-D6制度包示意.html" class="on">D6</a><a href="21-D7路线图示意.html" class="">D7</a><a href="22-D8高层汇报示意.html" class="">D8</a><a href="23-调研助手示意.html" class="">调研助手</a></span><span class="sp"></span></div>
+<div class="demo">示意 20 · D6 制度包 v2 · 虚拟数据 · 演示切换：<b id="d0" onclick="go(0)">① 起草中</b><b id="d1" onclick="go(1)">② 顾问审核</b><b id="d2" onclick="go(2)">③ 待签署</b><b id="d3" onclick="go(3)">④ 已签署</b><span class="nav"><a href="15-D1启动包示意.html" class="">D1</a><a href="16-D2调研包示意.html" class="">D2</a><a href="17-D3事实清单示意.html" class="">D3</a><a href="18-D4差距分析示意.html" class="">D4</a><a href="19-D5设计方案示意.html" class="">D5</a><a href="20-D6制度包示意.html" class="on">D6</a><a href="21-D7路线图示意.html" class="">D7</a><a href="22-D8高层汇报示意.html" class="">D8</a><a href="23-调研助手示意.html" class="">调研助手</a></span><span class="sp"></span></div>
 <div class="top">
   <div><div class="cap0">BANK-A · 安全运营中心建设咨询</div><h1>D6 制度包</h1></div>
   <span class="chip c-am" id="st"></span><span class="sp"></span>
-  <button class="btn2" onclick="toast('导出：5 份制度 Word、配套表单 Excel、新旧对照；未签署带“草稿”水印')">导出</button>
+  <button class="btn2" onclick="toast('导出全部：14 份制度 Word、配套表单 Excel、新旧对照、制度与差距映射（一个压缩包）；未签署带“草稿”水印')">导出</button>
   <button class="btn2" id="back" onclick="toast('上传在 Office 里改好的文件，平台逐段逐页对出改动')">改完传回</button>
 </div>
-<div id="main" class="kb3">
- <div><div class="pnl"><div class="cap">现在要你做</div><div id="todo"></div></div><div class="pnl" id="basis"></div></div>
+<div id="main" class="kb3" style="grid-template-columns:320px minmax(0,1fr) 290px">
+ <div><div class="pnl"><div class="cap">现在要你做</div><div id="todo"></div></div><div class="pnl" id="docs"></div><div class="pnl" id="basis"></div></div>
  <div><div class="tabs" id="tabs"></div><div class="paper" id="paper"></div></div>
  <div id="right"><div class="pnl"><div class="cap">待你定 <span class="chip c-am" id="cn"></span></div><div id="cards"></div></div></div>
 </div>
@@ -108,9 +110,9 @@ const $=q=>document.querySelector(q);
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",2600)}
 const TBL=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
 function todoHtml(ts){return ts.map((t,i)=>`<div class="todo"><span class="n ${t[0]}">${t[0]?"·":i+1}</span><div class="b">${t[1]}<div class="sub">${t[2]}</div>${t[3]?`<div class="a">${t[3]}</div>`:""}</div></div>`).join("")}
-const CFG={"code": "D6", "name": "制度包", "export": "导出：5 份制度 Word、配套表单 Excel、新旧对照", "auto": true, "up": "D5 已签署，正在起草制度", "cardVerb": "定", "review": "审一遍制度条款", "doneSt": "已签署 · 客户审阅中", "basis": [["制度层级与命名", "办法 — 细则 — 规程"], ["发文格式", "行发〔年〕号；第一章、第一条"], ["现行制度清单", "已导入 12 份"]], "cards": [{"k": "新建还是修订", "t": "《安全运营管理办法》和现行《信息安全事件管理办法》职责有重叠", "why": "现行办法第 4 章写了事件处置职责｜新办法也要写", "opts": ["新办法写全，现行办法第 4 章改为引用", "两份都保留原样"], "rec": 0}, {"k": "新建还是修订", "t": "《告警处置规程》修订还是新建？", "why": "现行规程有分级表，但只有三级｜D5 定为四级", "opts": ["修订：改分级表和时限", "新建一份替换"], "rec": 0}], "tabs": [{"n": "制度文件（5 份）", "type": "doc", "secs": [["安全运营管理办法（新建）", [["第一章 总则", 0], ["第一条 为规范本行安全运营工作，及时发现和处置网络安全事件，制定本办法。", 0], ["第二条 本办法适用于本行信息科技部及外包服务方开展的安全监测、分析、处置和复盘工作。", 0]]], ["告警处置规程（修订）", [["第三条 告警分为四级，响应时限见附表一。", 0]]], ["值班管理细则（新建）", [["第五条 节假日由外包方远程值守，高危告警 15 分钟内电话通知本行值班负责人。", 0]]], ["外包服务管理办法（修订） / 事件报告与通报规定（保留）", [["（演示略）", 0]]]]}, {"n": "配套表单 · Excel", "type": "tbl", "note": "只读。", "h": ["表单", "用于"], "rows": [["值班交接记录表", "值班管理细则"], ["告警处置记录表", "告警处置规程"], ["外包月度考核表", "外包服务管理办法"]]}, {"n": "新旧对照", "type": "tbl", "note": "只读。只列有变化的条款。", "h": ["制度", "现行", "修订后"], "rows": [["告警处置规程 第三条", "告警分三级", "告警分四级，增加一级“核心系统入侵迹象”，15 分钟响应"]]}], "after": [["", "把制度包发给客户审阅", "", "<button class=\"btn2\" onclick=\"toast('已下载发送包')\">下载发送包</button>"], ["", "客户批注回来后导入", "", "<button class=\"btn2\" onclick=\"toast('已导入')\">导入客户批注</button>"]]};
+const CFG={"ver": "v2", "code": "D6", "name": "制度包", "export": "导出全部：14 份制度 Word、配套表单 Excel、新旧对照、制度与差距映射（一个压缩包）", "auto": true, "up": "D5 已签署，正在起草制度", "cardVerb": "定", "review": "逐份审一遍制度条款", "doneSt": "已签署 · 客户审阅中", "basis": [["制度层级与命名", "办法 — 细则 — 规程"], ["发文格式", "行发〔年〕号；第一章、第一条"], ["现行制度清单", "已导入 12 份"], ["客户公文样张（选填）", "已上传：发文样张.docx"]], "docs": [["办法", "安全运营管理办法", "新建", 1, 0, ""], ["办法", "网络安全事件管理办法", "修订", 1, 0, ""], ["办法", "安全运营外包服务管理办法", "新建", 1, 0, ""], ["办法", "安全运营度量与考核办法", "新建", 1, 0, ""], ["规程", "安全监测与告警处置规程", "修订", 1, 0, ""], ["细则", "值班与交接班管理细则", "新建", 1, 0, ""], ["规程", "安全事件应急响应规程", "修订", 1, 0, ""], ["规程", "日志与数据源接入管理规程", "新建", 1, 0, ""], ["规程", "检测规则全生命周期管理规程", "新建", 1, 0, ""], ["规程", "安全运营平台与工具运维规程", "新建", 1, 0, ""], ["规程", "运营复盘与持续改进规程", "新建", 1, 0, ""], ["说明", "岗位职责说明书", "新建", 1, 0, ""], ["规程", "自动化处置剧本管理规程", "新建", 1, 0, ""], ["规程", "数据安全事件处置规程", "新建", 1, 1, ""], ["方针", "网络安全总体方针", "", 0, 0, "已有，引用"], ["规程", "威胁情报管理规程", "", 0, 0, "无情报能力"], ["规程", "漏洞与暴露面运营规程", "", 0, 0, "不在合同内"], ["规程", "威胁狩猎规程", "", 0, 0, "成熟度未到"], ["规程", "演练管理规程", "", 0, 0, "未选演练模块"]], "bodies": {"安全运营管理办法": ["第一章 总则", "第一条 为规范本行安全运营工作，及时发现和处置网络安全事件，根据国家有关法律法规和监管要求，制定本办法。", "第二条 本办法适用于本行信息科技部及外包服务方开展的安全监测、分析、处置和复盘工作。", "第二章 组织与职责", "第三条 信息科技部安全科设安全运营组，负责日常监测、告警分析和事件处置。"], "安全监测与告警处置规程": ["第三条 告警分为四级，响应时限见附表一。", "第四条 一级告警 15 分钟内响应，并电话通知本行值班负责人。"], "值班与交接班管理细则": ["第五条 工作日由安全运营组值守；夜间和节假日由外包方远程值守。", "第六条 交接班填写《值班交接记录》，未闭环告警逐条交接。"]}, "cards": [{"k": "基线外", "t": "《数据安全事件处置规程》基线里没有", "why": "客户在启动会上提出要单独一份｜出的话算定制项，项目经理确认", "opts": ["出，记为定制项", "不出，并入应急响应规程一章"], "rec": 0}, {"k": "无公司母版", "t": "《安全运营外包服务管理办法》按通用框架起草", "why": "知识库里还没有这份的公司母版｜客户现行有一份《外包管理办法》（2021 版）", "opts": ["新建，我重点审这份", "改为修订客户现行外包管理办法"], "rec": 0}, {"k": "跨文件冲突", "t": "《安全运营管理办法》和《网络安全事件管理办法》职责重叠", "why": "两份都写了事件处置职责", "opts": ["事件职责只写在事件管理办法，运营办法引用", "两份都保留"], "rec": 0}], "tabs": [{"n": "制度文件", "type": "docs", "secs": []}, {"n": "配套表单 · Excel", "type": "tbl", "note": "只读。", "h": ["表单", "随哪份制度"], "rows": [["值班交接记录", "值班与交接班管理细则"], ["告警处置记录", "安全监测与告警处置规程"], ["事件报告单", "网络安全事件管理办法"], ["事件复盘报告", "运营复盘与持续改进规程"], ["规则变更申请单", "检测规则全生命周期管理规程"], ["数据源接入登记表", "日志与数据源接入管理规程"], ["外包月度考核表", "安全运营外包服务管理办法"], ["运营月报", "安全运营度量与考核办法"]]}, {"n": "新旧对照", "type": "tbl", "note": "只读。只列修订的文件里有变化的条款。", "h": ["制度", "现行", "修订后"], "rows": [["安全监测与告警处置规程 第三条", "告警分三级", "告警分四级，增加一级“核心系统入侵迹象”，15 分钟响应"], ["网络安全事件管理办法 第八条", "事件报告无时限", "重大事件 1 小时内报告"]]}, {"n": "制度与差距映射", "type": "tbl", "note": "只读。每条差距都要有制度落地。", "h": ["差距", "落在哪份制度"], "rows": [["节假日值守依赖外部远程支持", "值班与交接班管理细则"], ["外包服务无书面考核", "安全运营外包服务管理办法"], ["告警规则 3 年未更新", "检测规则全生命周期管理规程"], ["未统计告警响应时长", "安全运营度量与考核办法"]]}], "after": [["", "导出全部，发给客户审阅", "一个压缩包：14 份制度、表单、新旧对照、差距映射", "<button class=\"btn2\" onclick=\"toast(&quot;已下载压缩包和邮件正文&quot;)\">导出全部</button>"], ["", "客户批注回来后导入", "按文件逐份对出意见，要改的变成卡片", "<button class=\"btn2\" onclick=\"toast(&quot;已导入&quot;)\">导入客户批注</button>"]]};
 
-let ph=1,tab=0,editing=null,noing=null,slide=0;const done=new Map(),edited=new Set();
+let ph=1,tab=0,editing=null,noing=null,slide=0,cur=0;const DOCS=CFG.docs||null,DS={};const done=new Map(),edited=new Set();
 const B=CFG.basis.map(x=>x[1]);
 const left=()=>CFG.cards.filter((c,i)=>!done.has(i)).length+B.filter(v=>!v).length;
 function go(n){ph=n;if(n>=2){CFG.cards.forEach((c,i)=>{if(!done.has(i))done.set(i,c.opts[c.rec])});CFG.basis.forEach((x,i)=>{if(!B[i])B[i]=x[2]||"已填"})}
@@ -130,12 +132,21 @@ function basis(){return `<div class="cap">只有你知道的</div>`+CFG.basis.ma
 function cards(){return CFG.cards.map((c,i)=>{const v=done.get(i);return `<div class="rc" style="${v?"opacity:.55":""}"><div class="t"><span class="chip c-am" style="margin-right:6px">${c.k}</span>${c.t}</div><div class="why">${c.why.split("｜").join("<br>")}</div>`+
  (v?`<span class="ok" style="font-size:12px">✓ ${v}</span>`:noing===i?`<textarea id="noTa" rows="2" class="inp2" placeholder="你的做法和理由（必填，记入决定记录）"></textarea><div class="act" style="margin-top:4px"><button class="btn2" onclick="noing=null;draw()">取消</button><button class="btn2" onclick="const t=$('#noTa').value.trim();if(!t){toast('请写理由');return}done.set(${i},'我来定：'+t);noing=null;draw()">确定</button></div>`
  :c.opts.map((o,j)=>`<button class="btn2 opt" onclick="done.set(${i},'${o}');draw()">${j===c.rec?"推荐：":""}${o}</button>`).join("")+`<button class="btn2 opt" onclick="noing=${i};draw()">都不合适，我来定</button>`)+`</div>`}).join("")}
-function para(ti,i,j,p){const id=ti+"-"+i+"-"+j;
+function para(ti,i,j,p){const id=ti+"-"+(DOCS&&ti===0?cur:"")+"-"+i+"-"+j;
  if(editing===id)return `<textarea id="ta" rows="3" class="inp2">${p[0]}</textarea><div style="margin:4px 0 8px;display:flex;gap:6px"><button class="btn2" onclick="CFG.tabs[${ti}].secs[${i}][1][${j}][0]=$('#ta').value;edited.add('${id}');editing=null;draw();toast('已保存；这段标“人工定稿”')">保存</button><button class="btn2" onclick="editing=null;draw()">取消</button></div>`;
  if(p[0].startsWith("<"))return p[0];
  return `<p class="pe ${p[1]?"fx":""}" onclick="${p[1]?"toast('这段是资质边界或数据保护承诺，不能改')":ph===1?`editing='${id}';draw()`:"toast('已提交签署；要改请先撤回')"}">${p[0]}${edited.has(id)?'<span class="edt">人工定稿</span>':""}</p>`}
+function docSecs(i){if(!DS[i]){const d=DOCS[i],k=(d[1].match(/(办法|细则|规程|说明书)$/)||["","规定"])[1],b=CFG.bodies[d[1]]||["第一章 总则","第一条 为规范本行"+d[1].replace(/(管理)?(办法|细则|规程|说明书)$/,"")+"工作，根据《安全运营管理办法》，制定本"+k+"。","第二条 本"+k+"适用于本行信息科技部及外包服务方。","第二章 职责与要求","第三条 ……（演示略）"];DS[i]=[[d[1]+"（"+d[2]+"）",b.map(x=>[x,0])]]}return DS[i]}
+function docsPanel(){const on=DOCS.filter(d=>d[3]),off=DOCS.filter(d=>!d[3]);
+ return `<div class="cap">本次文件清单（${on.length} 份）<button class="btn2" style="float:right;padding:1px 8px" onclick="toast('增减记为定制项，项目经理确认后生效')">增减</button></div>`+
+ on.map(d=>{const i=DOCS.indexOf(d);return `<div class="dl ${i===cur&&tab===0?"on":""}" onclick="cur=${i};tab=0;editing=null;draw()"><span class="tier">${d[0]}</span><span class="dn">${d[1]}${d[4]?' <span class="tg r">定制</span>':""}</span><span class="md">${d[2]}</span></div>`}).join("")+
+ (off.length?`<div class="fl">不出（${off.length}）</div>`+off.map(d=>`<div class="dl off"><span class="tier">${d[0]}</span><span class="dn">${d[1]}</span><span class="md">${d[5]}</span></div>`).join(""):"")}
 function render(ti){const t=CFG.tabs[ti];
- if(t.type==="doc")return t.secs.map((s,i)=>`<h3 ${i===0?'style="margin-top:0"':""}>${s[0]}</h3>`+s[1].map((p,j)=>para(ti,i,j,p)).join("")).join("");
+ if(t.type==="docs"){t.secs=docSecs(cur);const on=DOCS.filter(d=>d[3]),k=on.indexOf(DOCS[cur]),nx=n=>DOCS.indexOf(on[(k+n+on.length)%on.length]);
+  return `<div class="ro">第 ${k+1} / ${on.length} 份 · 左边清单点哪份看哪份 · <span class="lk" onclick="cur=${nx(-1)};draw()">上一份</span> · <span class="lk" onclick="cur=${nx(1)};draw()">下一份</span></div>`+render2(ti)}
+ return render2(ti)}
+function render2(ti){const t=CFG.tabs[ti];
+ if(t.type==="doc"||t.type==="docs")return t.secs.map((s,i)=>`<h3 ${i===0?'style="margin-top:0"':""}>${s[0]}</h3>`+s[1].map((p,j)=>para(ti,i,j,p)).join("")).join("");
  if(t.type==="tbl")return `<div class="ro">${t.note}</div>`+TBL(t.h,t.rows)+(t.foot?`<div class="mut" style="margin-top:8px">${t.foot}</div>`:"");
  if(t.type==="ppt"){const sl=t.slides,k=Math.min(slide,sl.length-1);return `<div class="ro">正文改了，PPT 自动同步；点页上某一条可以只改 PPT，改过的页标“已改”。</div>
   <div class="th10">${sl.map((x,n)=>`<div class="th ${n===k?"on":""}" onclick="slide=${n};draw()"><span class="no">${n+1}</span><br>${x[0]}</div>`).join("")}</div>
@@ -146,8 +157,8 @@ function render(ti){const t=CFG.tabs[ti];
  return t.html}
 function draw(){
  [0,1,2,3].forEach(i=>$("#d"+i).className=i===ph?"on":"");$("#st").textContent=status();$("#back").style.display=ph===1?"":"none";
- $("#todo").innerHTML=todoHtml(todos());$("#basis").innerHTML=basis();$("#basis").style.display=ph<=1&&CFG.basis.length?"":"none";
- const sc=ph===1&&CFG.cards.length;$("#right").style.display=sc?"":"none";$("#main").className="kb3"+(sc?"":" two");
+ $("#todo").innerHTML=todoHtml(todos());$("#basis").innerHTML=basis();$("#basis").style.display=ph<=1&&CFG.basis.length?"":"none";if(DOCS){$("#docs").style.display=ph?"":"none";$("#docs").innerHTML=ph?docsPanel():""}
+ const sc=ph===1&&CFG.cards.length;$("#right").style.display=sc?"":"none";$("#main").className="kb3"+(sc?"":" two");if(DOCS)$("#main").style.gridTemplateColumns=sc?"320px minmax(0,1fr) 290px":"320px minmax(0,1fr)";
  if(sc){$("#cn").textContent=CFG.cards.filter((c,i)=>!done.has(i)).length;$("#cards").innerHTML=cards()}
  if(ph===0){$("#tabs").innerHTML="";$("#paper").innerHTML=`<div class="wait"><div style="font-size:16px;margin-bottom:8px">${CFG.up}</div><span class="mut">起草完会通知你；页面上只会出现要你处理的事</span></div>`;return}
  $("#tabs").innerHTML=CFG.tabs.map((t,i)=>`<span class="tab ${i===tab?"on":""}" onclick="tab=${i};editing=null;draw()">${t.n}</span>`).join("");$("#paper").innerHTML=render(tab);const e=$("#ta");e&&e.focus()}
