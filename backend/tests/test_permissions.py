@@ -290,6 +290,10 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/customizations", {"source": "chat", "text": "D4 表格加编号列"}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/customizations/999999/withdraw", None), (404, 404, 403, 403, 403)),
+    # 项目画像与“只有你知道的”（五期 A56）：成员可看可填，非成员 404；字段与机密级检测在 test_project_profile 里测
+    (("GET", "/api/projects/BANK-A/profile", None), (200, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/BANK-A/profile", {"values": {}}), (200, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/profile", {"values": {}}), (404, 404, 403, 403, 403)),
     (("POST", "/api/deliverables/batch-sign", {"items": [{"project": "GRID-B"}]}), (200, 200, 403, 403, 403)),
     # 驳回评审 Agent 的阻断（M3 ⑧）：评审不存在 404；非成员 404；驳回规则在 test_quality 里测
     (("POST", "/api/projects/BANK-A/deliverables/D7/reviews/999999/waivers", {"issue": 0, "reason": "理由"}),

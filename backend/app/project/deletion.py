@@ -288,6 +288,8 @@ def purge(db: Session, p: Project) -> dict:
     from . import client_docs
     counts["sign_proofs"] = client_docs.delete_for_project(db, pid)   # 四期 A42 签字凭证（只有哈希与日期）
     counts["customizations"] = customizations.delete_for_project(db, pid)   # 四期 A30，引用确认卡，先删
+    from . import profile
+    counts["profile_values"] = profile.delete_for_project(db, pid)      # 五期 A56 项目画像
     counts["confirmations"] = drop(Confirmation, Confirmation.project_id == pid)
     judgment.delete_for_project(db, pid)
     kb_feedback.delete_for_project(db, pid)          # 知识使用反馈（三期 B29）
