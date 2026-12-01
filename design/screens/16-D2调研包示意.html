@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>示意 16 · D2 调研包 v2</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>示意 16 · D2 调研包 v3（只放人要做的事）</title>
 <style>
 :root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12)}
 *{box-sizing:border-box}
@@ -71,122 +71,93 @@ details summary{cursor:pointer;color:var(--tx2);font-size:13px}
 .rc .act{display:flex;gap:6px;align-items:center}.rc textarea{width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:6px;color:var(--tx);font:inherit;font-size:12.5px;padding:4px 8px;margin:4px 0}
 #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--s3);border:1px solid var(--ln2);border-radius:8px;padding:8px 16px;display:none;z-index:9}
 .hide{display:none!important}
+.todo{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--ln);font-size:13.5px}.todo:last-child{border-bottom:0}
+.todo .n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--amber);color:var(--obs);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.todo .n.w{background:var(--s3);color:var(--tx2)}.todo .b{flex:1}.todo .sub{color:var(--tx3);font-size:12px;margin-top:2px}.todo .a{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+.inp2{width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:7px;color:var(--tx);font:inherit;font-size:13px;padding:5px 9px;box-sizing:border-box}
+.fl{font-size:12px;color:var(--tx3);margin:8px 0 3px}
+.ro{font-size:12px;color:var(--tx3);border:1px dashed var(--ln2);border-radius:7px;padding:5px 10px;margin-bottom:12px}
+.wait{border:1px dashed var(--ln2);border-radius:10px;padding:40px 26px;text-align:center;color:var(--tx2);margin-top:40px}
 .role{display:inline-block;margin:0 6px 6px 0}
-.q{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px dashed var(--ln)}.q .id{font-family:monospace;font-size:11.5px;color:var(--tx3);border:1px solid var(--ln2);border-radius:5px;padding:0 5px}.q .ev{font-family:monospace;font-size:11.5px;color:var(--cyan);border:1px solid var(--cyan);border-radius:5px;padding:0 5px;white-space:nowrap}
-.inp2{width:100%;background:var(--s1);border:1px solid var(--ln2);border-radius:7px;color:var(--tx);font:inherit;font-size:13px;padding:6px 10px}
-.rc .k{font-size:11px;margin-left:4px}
-.ro{font-size:12px;color:var(--tx3);border:1px dashed var(--ln2);border-radius:7px;padding:5px 10px;margin-bottom:10px}
-.wait{border:1px dashed var(--ln2);border-radius:10px;padding:26px;text-align:center;color:var(--tx2)}
-.bar{height:6px;background:var(--s3);border-radius:4px;overflow:hidden;margin:4px 0 8px}.bar i{display:block;height:100%;background:var(--cyan)}
+.q{padding:6px 0;border-bottom:1px dashed var(--ln);font-size:13.5px}.q .why{color:var(--amber);font-size:12px;margin-top:2px}
+.tg{font-size:11.5px;border-radius:5px;padding:0 6px;margin-right:6px;border:1px solid var(--ln2);color:var(--tx2)}.tg.r{color:var(--amber);border-color:var(--amber)}
+.ok{color:var(--ok)}
+.rc .why{color:var(--tx2);font-size:12.5px;margin:4px 0 6px}
+.kb3.two{grid-template-columns:270px minmax(0,1fr)}
 </style></head><body>
 
-<div class="demo">示意 16 · D2 调研包 v2 · 虚拟数据 · 切换状态：<b id="dA" onclick="stage('A')">① 等 D1 签署</b><b id="dB" onclick="go(1)">② 已生成 · 顾问审核</b><b id="dC" onclick="go(2)">③ 已发布 · 等客户回传</b><b id="dD" onclick="go(3)">④ 自评收回 · 去现场</b><span class="sp"></span>生成的内容只读：要改就改“生成依据”或处理卡片，再重新生成</div>
+<div class="demo">示意 16 · D2 调研包 v3 · 虚拟数据 · 演示切换：<b id="d0" onclick="go(0)">① 等 D1 签署</b><b id="d1" onclick="go(1)">② 顾问审核</b><b id="d2" onclick="go(2)">③ 已发布 · 等客户回传</b><b id="d3" onclick="go(3)">④ 去现场</b><span class="sp"></span>页面只放人要做的事；生成、核对、比对都在后台</div>
 <div class="top">
-  <div><div class="cap0">BANK-A · D2 · 安全运营中心建设咨询</div><h1>D2 调研包</h1></div>
-  <span class="chip">标准档</span><span class="chip c-am" id="stChip">草稿 · 未成稿</span>
-  <select style="background:var(--s2);color:var(--tx2);border:1px solid var(--ln2);border-radius:6px;padding:3px 6px"><option>D2 调研包</option><option>D1 启动包</option><option>D3 事实清单</option></select>
+  <div><div class="cap0">BANK-A · 安全运营中心建设咨询</div><h1>D2 调研包</h1></div>
+  <span class="chip c-am" id="st"></span>
   <span class="sp"></span>
-  <span id="topB" class="hide"><span id="asst"></span> <button class="btn2" onclick="toast('导出：访谈提纲、议程为 Word，资料清单、自评包、排期为 Excel；未签署带“草稿”水印')">导出</button></span>
+  <button class="btn2" id="exp" onclick="toast('导出三件：资料清单、客户自评（Excel）、现场访谈（Word）；未签署带“草稿”水印')">导出</button>
 </div>
-<div class="mode" id="mode"></div>
-
-<div id="A" class="kb3" style="grid-template-columns:minmax(0,1fr)">
- <div class="start">
-  <div class="pnl" style="padding:20px 24px">
-   <h2>D1 签署后自动生成调研包</h2>
-   <div class="mut">不需要点“生成”。D1 启动包签署的同时，平台按 D1 和 SOC 产品评估项（42 项）生成场前 4 件：各角色访谈提纲、资料需求清单、客户自评包、访谈排期。现场议程要等客户自评收回后才生成。</div>
-   <div class="kv">
-    <span class="k">D1 状态</span><span><span class="warn">待项目经理签署</span>（已提交 2026-12-01 15:20）</span>
-    <span class="k">将取自 D1</span><span>受访角色 6 类（第 6 章）、调研时间窗 01-12 至 01-30（第 4 章）、调研方式（第 3 章）、资料需求（第 7 章）、定制项《外包管理》</span>
-   </div>
-   <div class="cap" style="margin-top:6px">只有你知道的，现在就可以先填（选填，不填按产品默认）</div>
-   <div class="kv" style="grid-template-columns:96px 1fr">
-    <span class="k">重点深挖</span><input class="inp2" value="夜间与节假日告警值守；告警分级标准">
-    <span class="k">不访谈范围</span><input class="inp2" value="外包服务商">
-    <span class="k">受访人</span><span class="mut">5/6 已填（应用开发负责人待定）· 生成后在“生成依据”里补</span>
-   </div>
-   <div style="margin-top:14px"><button class="btn2" onclick="go(1);toast('演示：D1 已签署，调研包已自动生成第 1 版')">演示：D1 签署 → 自动生成</button></div>
-  </div>
- </div>
-</div>
-
-<div id="B" class="kb3 hide">
+<div id="main" class="kb3">
  <div>
-  <div class="pnl"><div class="cap">目录</div><div class="toc" id="toc"></div></div>
-  <div class="pnl"><div class="cap">程序核对 <span class="chip c-ok" id="chkN"></span></div><div id="chk"></div></div>
+  <div class="pnl"><div class="cap">现在要你做</div><div id="todo"></div></div>
   <div class="pnl" id="basis"></div>
  </div>
- <div>
-  <div class="tabs" id="tabs"></div>
-  <div class="paper" id="paper"></div>
- </div>
- <div>
-  <div class="pnl"><div class="cap">待你确认 <span class="chip c-am" id="reqN"></span></div><div id="reqs"></div></div>
-  <div class="pnl"><div class="cap">进度</div><ol class="flow" id="flow"></ol><div id="flowAct"></div></div>
-  <div class="pnl"><div class="cap">改了会影响</div><div class="mut">发布后再改生成依据 → 重新生成第 2 版，只把变化的题和资料发给客户补充；已收回的答案保留。D1 改了 → 本页标“需更新”。</div></div>
- </div>
+ <div><div class="tabs" id="tabs"></div><div class="paper" id="paper"></div></div>
+ <div id="right"><div class="pnl"><div class="cap">待你确认 <span class="chip c-am" id="cn"></span></div><div id="cards"></div></div></div>
 </div>
 <div id="toast"></div>
 <script>
 const $=q=>document.querySelector(q);
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",2600)}
-const ROLES=[["信息科技部负责人","张某（处长）"],["安全管理组","李某"],["运维值班","王某"],["网络与系统管理员","赵某"],["应用开发负责人",""],["业务部门代表","钱某"]];
-const QS={"运维值班":[["Q-ORG-03","夜间和节假日谁看告警？出现高危告警时怎么通知到人？","E-ORG-02"],["Q-PRC-05","告警按什么标准分轻重？有没有书面的分级规则？","E-PRC-01"],["Q-MET-02","月报里统计哪些数？有没有响应时长一类的指标？","E-MET-01"]],
-"信息科技部负责人":[["Q-GOV-01","安全运营由谁牵头？考核指标是什么？","E-GOV-01"],["Q-OUT-01","哪些运营工作外包？外包方的服务水平怎么约定和考核？","E-OUT-01"]]};
-const SECS=[
- ["1 调研范围与安排",[[null,"受访 6 类角色；现场 3 天（2027-01-19 至 01-21）；资料请于 01-15 前提供。"]]],
- ["2 资料清单",[[null,"组织架构与岗位说明、现行安全制度、值班表、告警平台规则导出、外包合同与服务水平协议（SLA）、近 12 个月事件月报。"],[null,"不收：口令、密钥、完整网络拓扑与 IP 规划、业务数据样本（机密级，两档都不收）。","fixed"]]],
- ["3 访谈对象与日程",[[null,"第 1 天上午 信息科技部负责人、安全管理组；下午 运维值班；第 2 天 网络与系统、应用开发；第 3 天 业务部门、补问。"]]],
- ["4 访谈提纲（6 份）",[[null,"QTAB"]]],
- ["5 客户自评说明",[[null,"自评包按 42 个评估项出题，每题 3 档 + “不清楚”；业务部门可代表本部门提交一份。"]]],
- ["6 现场观察安排",[[null,"只读查看告警平台与值班记录，由客户人员操作，顾问不接入生产网络、不拷贝数据。","fixed"]]],
- ["7 资料提交与保护",[[null,"资料经平台上传，先过机密级检测；误提供的机密级资料立即删除并告知。","fixed"]]]];
-const reqOk=new Map();let tab="all",role="运维值班",submitted=false,noing=null,filled=false,ph=1,selfN=0,matN=0,ver=1;
-const REQS=[
- {t:"“不访谈外包服务商”与已确认的定制项冲突",scope:"D2 / D5",k:"block",from:"来自：你填的“不访谈范围” × D1 定制项《外包管理》",eff:"推荐：保留不访谈，改为请客户提供外包合同与 SLA（已在资料清单），并向信息科技部负责人加问 1 题",rec:"按推荐：资料 + 加问 1 题"},
- {t:"资料清单“告警平台规则导出”可能带出主机名和 IP",scope:"资料清单",k:"block",from:"来自：平台机密级预检",eff:"推荐：改为“只导出规则名称、级别、处置时限三列”",rec:"按推荐：限定三列"},
- {t:"同类项目多访谈 1 类角色：内审",scope:"访谈提纲",k:"tip",from:"来自：黄金样例比对",eff:"D1 范围未含审计，可不加；要加则新增 1 份提纲和半天日程",rec:"不加"}];
-const CHK=()=>[["每题可追溯到评估项（42/42）",1],["6 类角色都有提纲",1],["日程在 D1 调研时间窗内",1],["受访人已填（"+(filled?6:5)+"/6）",filled?1:0]];
-function stage(x){$("#A").classList.toggle("hide",x!=="A");$("#B").classList.toggle("hide",x!=="B");$("#topB").classList.toggle("hide",x!=="B");
- ["A","B","C","D"].forEach((k,i)=>$("#d"+k).className=(x==="A"?i===0:i===ph)?"on":"");
- if(x==="A"){$("#stChip").textContent="等 D1 签署";drawMode(0)}else drawB()}
-function go(n){ph=n;if(n>=2){REQS.forEach((r,i)=>{if(!reqOk.has(i))reqOk.set(i,r.rec)});filled=true;ROLES[4][1]="孙某";submitted=true}
- if(n===2){selfN=0;matN=0}if(n===3){selfN=6;matN=5;tab="agenda"}if(n===1){submitted=false}stage("B")}
-function drawMode(cur){$("#mode").innerHTML=["自动生成","顾问审核","项目经理签署 = 发布","客户回传","现场议程","现场调研"].map((t,i)=>`<div class="st ${i<cur?"done":i===cur?"now":""}"><span class="n">${i<cur?"✓":i+1}</span>${t}</div>`).join("")}
-function qtab(){return `<div style="margin:4px 0 8px">${ROLES.map(r=>`<span class="tab role ${r[0]===role?"on":""}" onclick="role='${r[0]}';drawB()">${r[0]}</span>`).join("")}</div>
- <h4>访谈提纲 · ${role}</h4><div class="mut" style="font-size:12px">受访人：${(ROLES.find(r=>r[0]===role)||[])[1]||'<span class="warn">待填</span>'}；60 分钟；每题后的编号是对应的评估项，点开看评估项原文</div>
- ${(QS[role]||[["Q-…","（按该角色的评估项生成 6～8 题，演示略）","E-…"]]).map(q=>`<div class="q"><span class="id">${q[0]}</span><span style="flex:1">${q[1]}</span><span class="ev">${q[2]}</span></div>`).join("")}
- ${role==="信息科技部负责人"&&reqOk.has(0)?'<div class="q"><span class="id">Q-OUT-02</span><span style="flex:1">外包方能接触哪些系统和数据？离场时怎么回收权限？</span><span class="ev">E-OUT-02</span><span class="chip c-ok" style="font-size:11px">按确认新增</span></div>':""}`}
-function para(i,j,p){if(p[1]==="QTAB")return qtab();return `<div class="p ${p[2]||""}" ${p[2]?`title="平台固定段：数据保护承诺"`:""}>${p[1]}</div>`}
-const RO=()=>`<div class="ro">只读 · 第 ${ver} 版 · 由生成依据、D1 和评估项自动生成。要改：改左侧“生成依据”或处理右侧卡片，再重新生成。</div>`;
-function doc(){return RO()+SECS.map((x,i)=>`<h3>${x[0]}</h3>`+x[1].map((p,j)=>para(i,j,p)).join("")).join("")}
 const TBL=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
-const TABS={all:["调研包 · 全文",doc],q:["访谈提纲（6 份）",()=>qtab()],
- mat:["资料清单",()=>`<h3>资料清单 · Excel</h3><div class="mut">发给客户；每行可标“已提供 / 无此资料 / 不便提供”，回传后自动对账。</div>`+TBL(["序号","资料","对应评估项","期限","状态"],[["1","组织架构与岗位说明","E-ORG-01","01-15","—"],["2","现行安全制度清单","E-GOV-02","01-15","—"],["3","值班表（近 3 个月）","E-ORG-02","01-15","—"],["4",reqOk.has(1)?"告警平台规则（只含名称、级别、处置时限三列）":'告警平台规则导出 <span class="warn">⚠ 待确认</span>',"E-PRC-01","01-15","—"],["5","外包合同与 SLA（商务条款可遮盖）","E-OUT-01","01-15","—"],["6","近 12 个月事件月报","E-MET-01","01-15","—"]])],
- self:["客户自评包",()=>`<h3>客户自评包 · Excel</h3><div class="mut">42 题，每题 3 档 + “不清楚”；回传后封闭题成为待确认事实（进 D3），“不清楚”只计数。</div>`+TBL(["评估项","题目","选项"],[["E-ORG-02","是否有 7×24 告警值守？","有，全天 / 仅工作时间 / 无 / 不清楚"],["E-PRC-01","是否有书面的告警分级规则？","有且执行 / 有未执行 / 无 / 不清楚"],["E-OUT-01","外包服务是否有可考核的 SLA？","有 / 有但不考核 / 无 / 不清楚"]])],
- agenda:["现场议程",()=>selfN<6?`<h3>现场议程</h3><div class="wait"><div style="font-size:15px;margin-bottom:6px">客户自评收回后自动生成</div>自评已收 ${selfN}/6 份${ph<2?"；调研包发布后才会发给客户":""}<br><span class="mut">议程只排三类题：自评和资料说法矛盾的、答“不清楚”的、开放讨论题；资料和自评已答清楚的，现场只做快速确认。</span></div>`:
-  `<h3>现场议程 · 自动生成</h3><div class="ro">由 6 份自评、5 份资料比对生成：矛盾 3 题、不清楚 5 题、开放讨论 2 题；快速确认 31 题。</div>`+TBL(["时间","内容","客户参加人"],[["01-19 上午","开场 15 分钟；信息科技部负责人：外包 SLA 考核（自评“有”，合同未见考核条款，矛盾）","张某"],["01-19 下午","运维值班：夜间告警值守（自评“全天”，值班表只有工作日，矛盾）；告警平台只读查看","王某"],["01-20","网络与系统、应用开发：变更与漏洞处置（自评 3 题“不清楚”）","赵某、孙某"],["01-21","业务部门：开放讨论 2 题；补问；现场小结 30 分钟","钱某"]])],
- sch:["访谈排期",()=>`<h3>访谈排期 · Excel</h3><div class="mut">按时间窗和受访人自动排；自评收回后现场议程按这张排期填内容。</div>`+TBL(["角色","受访人","日期","时段","时长"],ROLES.map((r,i)=>[r[0],r[1]||'<span class="warn">待填</span>',["01-19","01-19","01-19","01-20","01-20","01-21"][i],["上午","上午","下午","上午","下午","上午"][i],"60 分钟"]))+`<div style="margin-top:8px"><button class="btn2" onclick="filled=true;ROLES[4][1]='孙某';drawB();toast('受访人已补，排期已重排')">去“生成依据”补受访人（演示：补孙某）</button></div>`]};
-function reqView(){const open=REQS.filter((r,i)=>!reqOk.has(i)).length;
- return (open>1?`<div style="margin:6px 0"><button class="btn2" onclick="REQS.forEach((r,i)=>{if(!reqOk.has(i))reqOk.set(i,r.rec)});drawB();toast('已全部按推荐处理')">全部按推荐（${open}）</button></div>`:"")+REQS.map((r,i)=>{const v=reqOk.get(i);
- return `<div class="rc ${v?"done":""}"><div class="t">${r.t} <span class="chip">${r.scope}</span>${r.k==="tip"?'<span class="chip k">建议</span>':""}</div><div class="meta">${r.from}<br>${r.eff}</div>`+
- (v?`<span style="color:var(--ok);font-size:12px">✓ ${v}</span>`:noing===i?`<textarea id="noTa" rows="2" placeholder="${r.k==="tip"?"你的做法（选填）":"不采纳理由（必填，记入变更记录）"}"></textarea><div class="act"><button class="btn2" onclick="noing=null;drawB()">取消</button><button class="btn2" onclick="const t=$('#noTa').value.trim();if(!t&&'${r.k}'!=='tip'){toast('请写理由');return}reqOk.set(${i},'不采纳：'+(t||'不加'));noing=null;drawB()">确定</button></div>`:
- `<div class="act"><button class="btn2" onclick="reqOk.set(${i},'${r.rec}');drawB()">按推荐</button><button class="btn2" onclick="noing=${i};drawB()">${r.k==="tip"?"我来定":"不采纳"}</button></div>`)+`</div>`}).join("")+
- `<div class="mut" style="margin-top:6px;font-size:12px">标“建议”的不处理也行；其余处理完、核对项全过，自动提交签署。</div>`}
-function drawB(){
- $("#toc").innerHTML=SECS.map(x=>`<div><span class="dot" style="background:${x[1].some(p=>p[2])?"var(--ok)":"var(--tx3)"}"></span>${x[0]}${x[1].some(p=>p[2])?'<span class="lk">固定段</span>':""}</div>`).join("");
- const c=CHK();$("#chk").innerHTML=c.map(x=>`<div class="chk"><span class="${x[1]?"y":"w"}">${x[1]?"✓":"!"}</span>${x[0]}${x[1]?"":`<a style="color:var(--cyan);cursor:pointer;margin-left:auto" onclick="tab='sch';drawB()">去处理</a>`}</div>`).join("");$("#chkN").textContent=c.filter(x=>x[1]).length+"/"+c.length;
- $("#reqs").innerHTML=reqView();
- const open=REQS.filter((r,i)=>r.k!=="tip"&&!reqOk.has(i)).length,miss=c.filter(x=>!x[1]).length,left=open+miss;submitted=ph>1||left===0;$("#reqN").textContent=REQS.filter((r,i)=>!reqOk.has(i)).length;
- $("#basis").innerHTML=`<div class="cap">生成依据（人只改这里）</div><div class="kv" style="grid-template-columns:70px 1fr;font-size:12.5px"><span class="k">重点深挖</span><input class="inp2" value="夜间与节假日告警值守；告警分级标准"><span class="k">不访谈</span><input class="inp2" value="外包服务商"><span class="k">受访人</span><span>${filled?"6/6":'<span class="warn">5/6</span> 应用开发负责人待定'}</span></div><button class="btn2" style="margin-top:6px" onclick="ver++;drawB();toast('已按新的生成依据重新生成第 '+ver+' 版${ph>=2?"，变化部分将发客户补充":""}')">重新生成</button>`;
- const cur=ph===1?(left>0?1:2):ph===2?4:6;
- $("#flow").innerHTML=["D1 签署后自动生成","顾问处理卡片和核对项","项目经理签署 = 发布","发给客户：资料清单、自评包（顾问用公司邮箱）；访谈提纲只发对应受访人","客户回传：资料 "+matN+"/6，自评 "+selfN+"/6","自评收回后自动生成现场议程","现场：调研助手 → 回传 → D3 事实清单"].map((x,i)=>`<li class="${i<cur?"done":i===cur?"now":""}"><b>${i<cur?"✓":i===cur?"▸":"○"}</b>${x}</li>`).join("");
- $("#flowAct").innerHTML=ph===1?(left>0?`<div class="mut" style="font-size:12px;margin-top:6px">还差：${[open?`待确认 ${open}`:"",miss?`核对 ${miss}`:""].filter(Boolean).join("、")}。处理完自动提交项目经理签署，不用点提交。</div>`:`<div class="mut" style="font-size:12px;margin-top:6px">✓ 已自动提交，等项目经理签署（写签分离）</div><button class="btn2" style="margin-top:6px" onclick="go(2);toast('演示：项目经理已签署，调研包已发布')">演示：项目经理签署</button>`)
-  :ph===2?`<div class="bar"><i style="width:${selfN/6*100}%"></i></div><div class="mut" style="font-size:12px">自评回传后在“输入页 · 自评答卷”导入，答案自动进答案池。</div><button class="btn2" style="margin-top:6px" onclick="go(3);toast('演示：6 份自评已收回，现场议程已自动生成')">演示：客户回传全部自评</button>`
-  :`<button class="btn" style="margin-top:6px" onclick="toast('进入调研助手（全屏）：按议程排题卡，快速确认 → 补问 → 回传；断网可继续')">进入调研助手</button>`;
- $("#asst").innerHTML=ph>=2?`<button class="btn2" ${ph<3?'title="自评收回前进入只按访谈提纲排题"':""} onclick="toast('进入调研助手（全屏，现场用）')">进入调研助手</button>`:"";
- $("#stChip").textContent=ph===1?(left>0?"草稿 · 顾问审核":"待项目经理签署"):ph===2?"已发布 · 等客户回传":"已发布 · 现场议程已生成";drawMode(ph===1?(left>0?1:2):ph===2?3:5);
- $("#reqs").parentElement.style.display=ph===1?"":"none";
- $("#tabs").innerHTML=Object.entries(TABS).map(([k,v])=>`<span class="tab ${k===tab?"on":""}" onclick="tab='${k}';drawB()">${v[0]}</span>`).join("");$("#paper").innerHTML=TABS[tab][1]()}
-const H={"#b":1,"#c":2,"#d":3}[location.hash];if(H)go(H);else stage("A");
+let ph=1,tab="mat",role="运维值班",ver=1,sent=false,dirty=false,noing=null;
+const done=new Map();
+const ROLES=[["信息科技部负责人","张某"],["安全管理组","李某"],["运维值班","王某"],["网络与系统管理员","赵某"],["应用开发负责人",""],["业务部门代表","钱某"]];
+const CARDS=[
+ {t:"“不访谈外包服务商”与已确认的定制项《外包管理》冲突",why:"不访谈外包方，D5《外包管理》一章缺少依据。",rec:"保留不访谈；改为请客户提供外包合同与服务水平协议，并向信息科技部负责人加问 1 题"},
+ {t:"资料清单里“告警平台规则导出”可能带出主机名和 IP",why:"主机名、IP 属于机密级，平台不收。",rec:"改为只导出规则名称、级别、处置时限三列"}];
+const SLOT=[["01-19 上午","信息科技部负责人","张某"],["01-19 上午","安全管理组","李某"],["01-19 下午","运维值班","王某"],["01-20 上午","网络与系统管理员","赵某"],["01-20 下午","应用开发负责人",""],["01-21 上午","业务部门代表","钱某"],["01-21 下午","补问与现场小结","—"]];
+const PRE={"运维值班":["夜间和节假日谁看告警？出现高危告警时怎么通知到人？","告警按什么标准分轻重？有没有书面的分级规则？","月报里统计哪些数？有没有响应时长一类的指标？","交接班怎么交接未处理完的告警？"],
+ "信息科技部负责人":["安全运营由谁牵头？考核指标是什么？","哪些运营工作外包？外包方的服务水平怎么约定和考核？","明年安全预算大致投向哪里？"]};
+const LIVE={"运维值班":{ask:[["矛盾","夜间和节假日由谁值守告警？","自评答“全天值守”，交来的值班表只排了工作日"],["不清楚","高危告警多长时间内必须有人响应？","自评答“不清楚”"],["开放","你觉得现在最费人力的告警是哪几类？",""]],quick:4},
+ "信息科技部负责人":{ask:[["矛盾","外包方的服务水平有没有按月考核？","自评答“有”，外包合同里没有考核条款"],["开放","三年内希望安全运营做到什么程度？",""]],quick:6}};
+const basisOk=()=>ROLES[4][1]!=="";
+const left=()=>CARDS.filter((c,i)=>!done.has(i)).length+(basisOk()?0:1);
+function go(n){ph=n;if(n>=2){CARDS.forEach((c,i)=>{if(!done.has(i))done.set(i,"按推荐")});ROLES[4][1]="孙某"}
+ if(n===1){done.clear();ROLES[4][1]="";sent=false}if(n===2)sent=false;if(n===3){sent=true;tab="live"}if(n<3&&tab==="live"&&n<2)tab="mat";draw()}
+function status(){return ph===0?"等 D1 签署":ph===1?(left()?"草稿 · 顾问审核":"待项目经理签署"):ph===2?"已发布 · 等客户回传":"已发布 · 现场访谈"}
+function todos(){
+ if(ph===0)return [["w","D1 签署后自动生成调研包，不用点生成","可以先在下面填生成依据",`<button class="btn2" onclick="go(1);toast('演示：D1 已签署，调研包已生成')">演示：D1 签署</button>`]];
+ if(ph===1){const t=[];const c=CARDS.filter((x,i)=>!done.has(i)).length;
+  if(c)t.push(["","处理 "+c+" 张待确认卡","在右边；处理完才能交签",""]);
+  if(!basisOk())t.push(["","补填受访人：应用开发负责人","在下面“生成依据”里填",""]);
+  if(!t.length)t.push(["w","已自动交给项目经理签署","签署后即发布",`<button class="btn2" onclick="go(2);toast('演示：项目经理已签署，调研包已发布')">演示：项目经理签署</button>`]);return t}
+ if(ph===2)return [sent?["w","已发出 12-03 10:20","客户回传后在输入页导入",""]:["","把资料清单、客户自评发给客户接口人","用公司邮箱发；邮件正文和附件已备好",`<button class="btn2" onclick="toast('已下载发送包：两份附件 + 邮件正文；自评包口令另行告知')">下载发送包</button><button class="btn2" onclick="sent=true;draw()">已发出</button>`],
+  ["","催客户：自评已收 4/6，资料已收 3/6","截止 01-15；还差：应用开发负责人、业务部门代表的自评",`<button class="btn2" onclick="toast('已复制提醒邮件')">复制提醒邮件</button><button class="btn2" onclick="go(3);toast('演示：客户全部回传，现场访谈题目已更新')">演示：全部回传</button>`]];
+ return [["","01-19 上午 现场访谈：信息科技部负责人、安全管理组","题目已按客户回传更新，在“现场访谈”里看",`<button class="btn" onclick="toast('进入调研助手（全屏）：逐题问、记答案，断网可继续，访谈完回传')">进入调研助手</button>`],
+  ["w","01-21 下午 补问与现场小结","前两天新发现的问题会自动排进来",""]]}
+function basis(){const ro=ph===0?"":"";return `<div class="cap">生成依据（只有你知道的）</div>
+ <div class="fl">重点深挖</div><input class="inp2" value="夜间与节假日告警值守；告警分级标准" oninput="dirty=true;draw1()">
+ <div class="fl">不访谈范围</div><input class="inp2" value="外包服务商" oninput="dirty=true;draw1()">
+ <div class="fl">受访人</div>${ROLES.map((r,i)=>`<div style="display:flex;gap:6px;align-items:center;margin:3px 0;font-size:12.5px"><span style="width:104px;color:var(--tx2)">${r[0]}</span><input class="inp2" style="flex:1;padding:3px 7px${r[1]?"":";border-color:var(--amber)"}" value="${r[1]}" placeholder="待填" onchange="ROLES[${i}][1]=this.value.trim();${ph>0?"dirty=true;":""}draw()"></div>`).join("")}
+ ${ph>0?`<button class="btn2" id="regen" style="margin-top:8px" ${dirty?"":"disabled"} onclick="ver++;dirty=false;draw();toast('已按新依据重新生成${ph>=2?"；变化部分随下次提醒发客户补充":""}')">重新生成</button>`:""}`}
+function draw1(){const b=$("#regen");if(b)b.disabled=!dirty}
+function cards(){return CARDS.map((c,i)=>{const v=done.get(i);return `<div class="rc" style="${v?"opacity:.55":""}"><div class="t">${c.t}</div><div class="why">${c.why}<br>推荐：${c.rec}</div>`+
+ (v?`<span class="ok" style="font-size:12px">✓ ${v}</span>`:noing===i?`<textarea id="noTa" rows="2" style="width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:6px;color:var(--tx);font:inherit;font-size:12.5px" placeholder="不采纳理由（必填，记入变更记录）"></textarea><div class="act"><button class="btn2" onclick="noing=null;draw()">取消</button><button class="btn2" onclick="const t=$('#noTa').value.trim();if(!t){toast('请写理由');return}done.set(${i},'不采纳：'+t);noing=null;draw()">确定</button></div>`
+ :`<div class="act"><button class="btn2" onclick="done.set(${i},'按推荐');draw()">按推荐</button><button class="btn2" onclick="noing=${i};draw()">不采纳</button></div>`)+`</div>`}).join("")}
+const RO=()=>`<div class="ro">只读 · 第 ${ver} 版。要改，改左边“生成依据”${ph===1?"或处理右边卡片":""}，再重新生成。</div>`;
+const TABS={
+ mat:["资料清单",()=>RO()+`<h3 style="margin-top:0">资料清单 · Excel</h3><div class="mut">发客户接口人。客户每行标“已提供 / 无此资料 / 不便提供”。</div>`+TBL(["资料","期限",...(ph>=2?["客户"]:[])],[["组织架构与岗位说明","01-15"],["现行安全制度清单","01-15"],["值班表（近 3 个月）","01-15"],[done.has(1)?"告警平台规则（只含名称、级别、处置时限三列）":"告警平台规则导出","01-15"],["外包合同与服务水平协议（商务条款可遮盖）","01-15"],["近 12 个月事件月报","01-15"]].map((r,i)=>ph>=2?[...r,ph===3||i<3?'<span class="ok">已提供</span>':'<span class="warn">未交</span>']:r))+`<div class="mut" style="margin-top:12px">不收：口令、密钥、完整网络拓扑与 IP 规划、业务数据样本。</div>`],
+ self:["客户自评",()=>RO()+`<h3 style="margin-top:0">客户自评 · 加密网页（Excel 兜底）</h3><div class="mut">按受访角色各一份，42 题，每题三档加“不清楚”。${ph>=2?`已收回 ${ph===3?6:4}/6 份。`:""}</div>`+TBL(["题目","选项"],[["是否有 7×24 告警值守？","有，全天 / 仅工作时间 / 无 / 不清楚"],["是否有书面的告警分级规则？","有且执行 / 有未执行 / 无 / 不清楚"],["外包服务是否有可考核的服务水平？","有 / 有但不考核 / 无 / 不清楚"],["是否按月统计告警响应时长？","是 / 偶尔 / 否 / 不清楚"]])+`<div class="mut" style="margin-top:6px">（演示只列 4 题）</div>`],
+ live:["现场访谈",()=>{const L=ph===3;return RO()+`<h3 style="margin-top:0">现场访谈 · ${L?"按客户回传更新后":"场前版"}</h3><div class="mut">${L?"资料和自评已答清楚的，现场只做快速确认；下面是要当面问的。":"排期发客户接口人约人；题目发对应受访人提前准备。客户自评收回后，题目自动收窄成要当面问的。"}</div>`+
+  TBL(["时间","受访角色","受访人"],SLOT.map(x=>[x[0],x[1],x[1]==="应用开发负责人"?(ROLES[4][1]||'<span class="warn">待填</span>'):x[2]]))+
+  `<h3>题目</h3><div>${ROLES.map(r=>`<span class="tab role ${r[0]===role?"on":""}" onclick="role='${r[0]}';draw()">${r[0]}</span>`).join("")}</div>`+
+  (L?(()=>{const d=LIVE[role]||{ask:[["不清楚","（演示略）",""]],quick:5};return d.ask.map(q=>`<div class="q"><span class="tg ${q[0]==="开放"?"":"r"}">${q[0]}</span>${q[1]}${q[2]?`<div class="why">${q[2]}</div>`:""}</div>`).join("")+`<div class="mut" style="margin-top:8px">另有 ${d.quick} 题只需对方确认一句（调研助手里一键过）。</div>`})()
+   :(PRE[role]||["（演示略）"]).map(q=>`<div class="q">${q}</div>`).join(""))}]};
+function draw(){
+ ["d0","d1","d2","d3"].forEach((k,i)=>$("#"+k).className=i===ph?"on":"");
+ $("#st").textContent=status();$("#exp").style.display=ph===0?"none":"";
+ $("#todo").innerHTML=todos().map((t,i)=>`<div class="todo"><span class="n ${t[0]}">${t[0]?"·":i+1}</span><div class="b">${t[1]}<div class="sub">${t[2]}</div>${t[3]?`<div class="a">${t[3]}</div>`:""}</div></div>`).join("");
+ $("#basis").innerHTML=basis();
+ const showCards=ph===1;$("#right").style.display=showCards?"":"none";$("#main").className="kb3"+(showCards?"":" two");
+ if(showCards){$("#cn").textContent=CARDS.filter((c,i)=>!done.has(i)).length;$("#cards").innerHTML=cards()}
+ if(ph===0){$("#tabs").innerHTML="";$("#paper").innerHTML=`<div class="wait"><div style="font-size:16px;margin-bottom:8px">D1 启动包签署后，自动生成调研包</div>三件：资料清单、客户自评、现场访谈<br><span class="mut">现在可以先在左边填生成依据</span></div>`;return}
+ $("#tabs").innerHTML=Object.entries(TABS).map(([k,v])=>`<span class="tab ${k===tab?"on":""}" onclick="tab='${k}';draw()">${v[0]}</span>`).join("");$("#paper").innerHTML=TABS[tab][1]()}
+const H={"#a":0,"#b":1,"#c":2,"#d":3}[location.hash];go(H===undefined?1:H);
 </script></body></html>
