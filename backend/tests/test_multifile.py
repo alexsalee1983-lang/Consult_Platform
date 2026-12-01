@@ -83,6 +83,8 @@ def test_non_member_gets_404(proj):
 def test_draft_per_file_tables_and_audit(proj, model):  # noqa: F811
     code, c, user = proj
     model.replies["交付链第 6 步"] = D6_REPLY
+    _work()                                                     # 共享库（CI PostgreSQL）先消化别的用例留下的任务
+    model.requests.clear()
     out = _start(code, user[0])
     assert out["files"] == 11 and out["listed"] == 11
     _work()

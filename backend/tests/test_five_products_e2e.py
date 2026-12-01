@@ -32,6 +32,7 @@ from .test_quality import REVIEW
 
 CLIENTS = Path(__file__).resolve().parents[2] / "knowledge" / "virtual-clients"
 MARK = "端到端样例正文"
+PROGRAM_TABLES = {"配套表单", "新旧制度对照", "制度与差距映射"}
 CARD_TITLE = "端到端样例：整改优先级采用哪种排序？"
 CARD = ('\n\n```确认卡\n[{"kind": "方案取舍", "title": "' + CARD_TITLE + '", '
         '"options": ["A 按业务影响排序", "B 按整改成本排序"], "recommendation": "A", '
@@ -279,7 +280,10 @@ def test_product_d1_to_d8(product: str, modules: list[str], client: str, materia
             assert sorted(d.code for d in ds) == declared and all(d.status == "signed" for d in ds)
             for d in ds:
                 bodies = [deliverables.get_version(s).body for s in d.sections if s.current_version]
-                assert bodies and all(MARK in b for b in bodies), d.code
+                # 五期 A61：多文件交付件末尾三章是程序生成的表（配套表单、新旧对照、差距映射），不含模型样例正文
+                drafted = [deliverables.get_version(s).body for s in d.sections
+                           if s.current_version and s.title not in PROGRAM_TABLES]
+                assert bodies and drafted and all(MARK in b for b in drafted), d.code
                 assert all(quality.qualification_hits(b) == 0 for b in bodies), d.code
                 gates = [g for g in snap["gates"] if g.get("deliverable") in ("", d.code)]
                 versions = {str(s.seq): s.current_version for s in d.sections}

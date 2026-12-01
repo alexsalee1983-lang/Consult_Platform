@@ -22,7 +22,7 @@ def upgrade() -> None:
     op.create_table(
         "deliverable_files",
         sa.Column("id", sa.Integer(), primary_key=True),
-        sa.Column("project_id", sa.Integer(), sa.ForeignKey("projects.id"), nullable=False, index=True),
+        sa.Column("project_id", sa.Integer(), sa.ForeignKey("projects.id"), nullable=False),
         sa.Column("deliverable_code", sa.String(8), nullable=False),
         sa.Column("component_id", sa.String(16), nullable=False),
         sa.Column("file_key", sa.String(32), nullable=False),
@@ -43,7 +43,9 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("project_id", "deliverable_code", "file_key", name="uq_deliverable_file"),
     )
+    op.create_index("ix_deliverable_files_project_id", "deliverable_files", ["project_id"])
 
 
 def downgrade() -> None:
+    op.drop_index("ix_deliverable_files_project_id", table_name="deliverable_files")
     op.drop_table("deliverable_files")
