@@ -15,6 +15,10 @@ C6 把 Agent 收敛为 9 个，按步走、每步单独 PR、经负责人本人�
 - 新增模式 F 结项回流单预填（4A 架构设计 3.4）：只出草稿给项目经理，入库仍经平台去标识与知识审核；项目标记“客户不同意回流”时不预填。
 - 分析与设计（D2～D8）不做，继续转交；本 Agent 不写知识库（交付侧硬边界不变）。
 
+### 平台侧状态（五期，2026-12-01）
+- 迁移 `0066_solution_policy` 已登记 `solution-policy-designer`（启用）及授权并集（含查证据、发确认卡）；名册 `roster.NINE` 第 4 位改为新代号，`solution-designer`、`policy-drafter` 均为别名。
+- 两个旧代号仍启用、照旧运行；按下面的跑法做前后对比，通过并经负责人确认后另写迁移停用，届时经 `roster.resolve` 自动转新代号，交付链 D5～D7 不用改配置。
+
 ### 平台侧对接（C6-P，不在本 PR）
 
 1. **登记**：`agents` 表新增 `consult-coordinator`（side=delivery，启用）；md 已写 `model_tier: 标准`。
@@ -55,6 +59,10 @@ docker compose exec backend python -m app.cli agent-eval /tmp/coord-after.yaml -
 - 模式 A 目标状态方案、B 路线图、C 约束变化重评估：原方案设计 md 原样搬入，产品段（未就绪、SOC、IRE、DSM、ISO、NSG）与 `service_modules` 不变，平台按项目只拼入本产品段的逻辑不变。
 - 新增模式 D 制度起草：原制度起草的四级文件框架、选母版、裁剪、本地化、“应”字要求三要素、四件套、依据映射、落地风险提示原样搬入；要求 RACI、度量指标与模式 A 的设计决定一致，设计未确认时先回模式 A 出确认卡。SOC 的 D6 应急预案与处置剧本由本 Agent 模式 D 写。
 - 不写对客成文报告（报告与汇报 Agent），不写知识库。
+
+### 平台侧状态（五期，2026-12-01）
+- 迁移 `0066_solution_policy` 已登记 `solution-policy-designer`（启用）及授权并集（含查证据、发确认卡）；名册 `roster.NINE` 第 4 位改为新代号，`solution-designer`、`policy-drafter` 均为别名。
+- 两个旧代号仍启用、照旧运行；按下面的跑法做前后对比，通过并经负责人确认后另写迁移停用，届时经 `roster.resolve` 自动转新代号，交付链 D5～D7 不用改配置。
 
 ### 平台侧对接（C6-P，不在本 PR）
 
