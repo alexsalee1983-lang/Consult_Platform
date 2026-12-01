@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>示意 16 · D2 调研包 v1</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>示意 16 · D2 调研包 v2</title>
 <style>
 :root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12)}
 *{box-sizing:border-box}
@@ -75,39 +75,37 @@ details summary{cursor:pointer;color:var(--tx2);font-size:13px}
 .q{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px dashed var(--ln)}.q .id{font-family:monospace;font-size:11.5px;color:var(--tx3);border:1px solid var(--ln2);border-radius:5px;padding:0 5px}.q .ev{font-family:monospace;font-size:11.5px;color:var(--cyan);border:1px solid var(--cyan);border-radius:5px;padding:0 5px;white-space:nowrap}
 .inp2{width:100%;background:var(--s1);border:1px solid var(--ln2);border-radius:7px;color:var(--tx);font:inherit;font-size:13px;padding:6px 10px}
 .rc .k{font-size:11px;margin-left:4px}
+.ro{font-size:12px;color:var(--tx3);border:1px dashed var(--ln2);border-radius:7px;padding:5px 10px;margin-bottom:10px}
+.wait{border:1px dashed var(--ln2);border-radius:10px;padding:26px;text-align:center;color:var(--tx2)}
+.bar{height:6px;background:var(--s3);border-radius:4px;overflow:hidden;margin:4px 0 8px}.bar i{display:block;height:100%;background:var(--cyan)}
 </style></head><body>
 
-<div class="demo">示意 16 · D2 调研包 v1 · 按 D1 v4 模式 · 虚拟数据 · 切换状态：<b id="dA" onclick="stage('A')">① 未成稿</b><b id="dB" onclick="stage('B')">② 已成稿 · 顾问审核</b><span class="sp"></span>待讨论：D2 提交方式、发客户方式（见右下）</div>
+<div class="demo">示意 16 · D2 调研包 v2 · 虚拟数据 · 切换状态：<b id="dA" onclick="stage('A')">① 等 D1 签署</b><b id="dB" onclick="go(1)">② 已生成 · 顾问审核</b><b id="dC" onclick="go(2)">③ 已发布 · 等客户回传</b><b id="dD" onclick="go(3)">④ 自评收回 · 去现场</b><span class="sp"></span>生成的内容只读：要改就改“生成依据”或处理卡片，再重新生成</div>
 <div class="top">
   <div><div class="cap0">BANK-A · D2 · 安全运营中心建设咨询</div><h1>D2 调研包</h1></div>
   <span class="chip">标准档</span><span class="chip c-am" id="stChip">草稿 · 未成稿</span>
   <select style="background:var(--s2);color:var(--tx2);border:1px solid var(--ln2);border-radius:6px;padding:3px 6px"><option>D2 调研包</option><option>D1 启动包</option><option>D3 事实清单</option></select>
   <span class="sp"></span>
-  <span id="topB" class="hide"><button class="btn2" onclick="toast('进入调研助手：现场按角色填答，断网可继续，回传后生成待确认事实')">进入调研助手（现场）</button> <button class="btn2" onclick="toast('导出：访谈提纲、议程为 Word，资料清单、自评包、排期为 Excel；未签署带“草稿”水印')">导出</button> <button class="btn2" onclick="toast('上传改好的 Word / Excel，平台按段、按行对出改动')">回传</button></span>
+  <span id="topB" class="hide"><span id="asst"></span> <button class="btn2" onclick="toast('导出：访谈提纲、议程为 Word，资料清单、自评包、排期为 Excel；未签署带“草稿”水印')">导出</button></span>
 </div>
 <div class="mode" id="mode"></div>
 
 <div id="A" class="kb3" style="grid-template-columns:minmax(0,1fr)">
  <div class="start">
   <div class="pnl" style="padding:20px 24px">
-   <h2>调研包从 D1 和产品评估项生成</h2>
-   <div class="mut">受访角色、时间窗、资料需求取自已签署的 D1；访谈题目取自 SOC 产品评估项（42 项）。平台按模板直接成稿，不调模型。</div>
+   <h2>D1 签署后自动生成调研包</h2>
+   <div class="mut">不需要点“生成”。D1 启动包签署的同时，平台按 D1 和 SOC 产品评估项（42 项）生成场前 4 件：各角色访谈提纲、资料需求清单、客户自评包、访谈排期。现场议程要等客户自评收回后才生成。</div>
    <div class="kv">
-    <span class="k">受访角色</span><span>信息科技部负责人、安全管理组、运维值班、网络与系统管理员、应用开发负责人、业务部门代表（6 类）<br><span class="src">D1 第 6 章 + 产品默认角色</span></span>
-    <span class="k">时间窗</span><span>第 2～4 周（2027-01-12 至 2027-01-30），现场 3 天<br><span class="src">D1 第 4 章 · 调研阶段</span></span>
-    <span class="k">调研方式</span><span>关键岗位访谈、制度与记录审阅、现场只读查看、客户自评问卷<br><span class="src">D1 第 3 章</span></span>
-    <span class="k">资料需求</span><span>制度与流程、组织与岗位职责、近 12 个月运营记录、已有评估或审计报告（结论部分）<br><span class="src">D1 第 7 章</span></span>
-    <span class="k">客户要求</span><span>设计方案增加《外包管理》一章（D1 已确认的定制项）<br><span class="src">定制项 → 题目和资料清单已自动加上外包管理</span></span>
+    <span class="k">D1 状态</span><span><span class="warn">待项目经理签署</span>（已提交 2026-12-01 15:20）</span>
+    <span class="k">将取自 D1</span><span>受访角色 6 类（第 6 章）、调研时间窗 01-12 至 01-30（第 4 章）、调研方式（第 3 章）、资料需求（第 7 章）、定制项《外包管理》</span>
    </div>
-   <div class="cap" style="margin-top:6px">只有你知道的（选填，不填按产品默认）</div>
+   <div class="cap" style="margin-top:6px">只有你知道的，现在就可以先填（选填，不填按产品默认）</div>
    <div class="kv" style="grid-template-columns:96px 1fr">
     <span class="k">重点深挖</span><input class="inp2" value="夜间与节假日告警值守；告警分级标准">
-    <span class="k">不访谈范围</span><input class="inp2" value="外包服务商" id="noScope">
+    <span class="k">不访谈范围</span><input class="inp2" value="外包服务商">
+    <span class="k">受访人</span><span class="mut">5/6 已填（应用开发负责人待定）· 生成后在“生成依据”里补</span>
    </div>
-   <div style="display:flex;gap:12px;align-items:center;margin-top:16px">
-    <button class="btn big" onclick="stage('B');toast('已生成 7 章，第 1 版；访谈提纲 6 份、资料清单、客户自评包、现场议程、访谈排期同时生成')">生成调研包</button>
-    <span class="mut">D1 有变？D1 改后本页自动标“需更新”并提示改哪几处</span>
-   </div>
+   <div style="margin-top:14px"><button class="btn2" onclick="go(1);toast('演示：D1 已签署，调研包已自动生成第 1 版')">演示：D1 签署 → 自动生成</button></div>
   </div>
  </div>
 </div>
@@ -116,6 +114,7 @@ details summary{cursor:pointer;color:var(--tx2);font-size:13px}
  <div>
   <div class="pnl"><div class="cap">目录</div><div class="toc" id="toc"></div></div>
   <div class="pnl"><div class="cap">程序核对 <span class="chip c-ok" id="chkN"></span></div><div id="chk"></div></div>
+  <div class="pnl" id="basis"></div>
  </div>
  <div>
   <div class="tabs" id="tabs"></div>
@@ -123,10 +122,8 @@ details summary{cursor:pointer;color:var(--tx2);font-size:13px}
  </div>
  <div>
   <div class="pnl"><div class="cap">待你确认 <span class="chip c-am" id="reqN"></span></div><div id="reqs"></div></div>
-  <div class="pnl"><div class="cap">签署流程</div><ol class="flow" id="flow"></ol>
-   <button class="btn" id="subBtn" style="margin-top:8px" onclick="submitted=true;drawB();toast('已提交，等项目经理签署')">提交签署</button>
-   <div class="mut" style="margin-top:6px;font-size:12px">写签分离：顾问提交，另一位项目经理签。</div></div>
-  <div class="pnl"><div class="cap">改了会影响</div><div class="mut">受访角色、资料清单签署后再改 → D3 事实清单标“需更新”。产品评估项更新 → 题目自动更新并提示。</div></div>
+  <div class="pnl"><div class="cap">进度</div><ol class="flow" id="flow"></ol><div id="flowAct"></div></div>
+  <div class="pnl"><div class="cap">改了会影响</div><div class="mut">发布后再改生成依据 → 重新生成第 2 版，只把变化的题和资料发给客户补充；已收回的答案保留。D1 改了 → 本页标“需更新”。</div></div>
  </div>
 </div>
 <div id="toast"></div>
@@ -144,41 +141,52 @@ const SECS=[
  ["5 客户自评说明",[[null,"自评包按 42 个评估项出题，每题 3 档 + “不清楚”；业务部门可代表本部门提交一份。"]]],
  ["6 现场观察安排",[[null,"只读查看告警平台与值班记录，由客户人员操作，顾问不接入生产网络、不拷贝数据。","fixed"]]],
  ["7 资料提交与保护",[[null,"资料经平台上传，先过机密级检测；误提供的机密级资料立即删除并告知。","fixed"]]]];
-const reqOk=new Map();let tab="all",role="运维值班",submitted=false,noing=null,filled=false;
+const reqOk=new Map();let tab="all",role="运维值班",submitted=false,noing=null,filled=false,ph=1,selfN=0,matN=0,ver=1;
 const REQS=[
  {t:"“不访谈外包服务商”与已确认的定制项冲突",scope:"D2 / D5",k:"block",from:"来自：你填的“不访谈范围” × D1 定制项《外包管理》",eff:"推荐：保留不访谈，改为请客户提供外包合同与 SLA（已在资料清单），并向信息科技部负责人加问 1 题",rec:"按推荐：资料 + 加问 1 题"},
  {t:"资料清单“告警平台规则导出”可能带出主机名和 IP",scope:"资料清单",k:"block",from:"来自：平台机密级预检",eff:"推荐：改为“只导出规则名称、级别、处置时限三列”",rec:"按推荐：限定三列"},
  {t:"同类项目多访谈 1 类角色：内审",scope:"访谈提纲",k:"tip",from:"来自：黄金样例比对",eff:"D1 范围未含审计，可不加；要加则新增 1 份提纲和半天日程",rec:"不加"}];
 const CHK=()=>[["每题可追溯到评估项（42/42）",1],["6 类角色都有提纲",1],["日程在 D1 调研时间窗内",1],["受访人已填（"+(filled?6:5)+"/6）",filled?1:0]];
-function stage(x){$("#A").classList.toggle("hide",x!=="A");$("#B").classList.toggle("hide",x!=="B");$("#topB").classList.toggle("hide",x!=="B");$("#dA").className=x==="A"?"on":"";$("#dB").className=x==="B"?"on":"";
- $("#stChip").textContent=x==="A"?"草稿 · 未成稿":submitted?"待项目经理签署":"草稿 · 顾问审核";drawMode(x);if(x==="B")drawB()}
-function drawMode(x){const cur=x==="A"?0:submitted?2:1;$("#mode").innerHTML=["生成","顾问审核（预览即可改）","项目经理签署","发给客户（资料清单、自评包、议程）"].map((t,i)=>`<div class="st ${i<cur?"done":i===cur?"now":""}"><span class="n">${i<cur?"✓":i+1}</span>${t}</div>`).join("")}
+function stage(x){$("#A").classList.toggle("hide",x!=="A");$("#B").classList.toggle("hide",x!=="B");$("#topB").classList.toggle("hide",x!=="B");
+ ["A","B","C","D"].forEach((k,i)=>$("#d"+k).className=(x==="A"?i===0:i===ph)?"on":"");
+ if(x==="A"){$("#stChip").textContent="等 D1 签署";drawMode(0)}else drawB()}
+function go(n){ph=n;if(n>=2){REQS.forEach((r,i)=>{if(!reqOk.has(i))reqOk.set(i,r.rec)});filled=true;ROLES[4][1]="孙某";submitted=true}
+ if(n===2){selfN=0;matN=0}if(n===3){selfN=6;matN=5;tab="agenda"}if(n===1){submitted=false}stage("B")}
+function drawMode(cur){$("#mode").innerHTML=["自动生成","顾问审核","项目经理签署 = 发布","客户回传","现场议程","现场调研"].map((t,i)=>`<div class="st ${i<cur?"done":i===cur?"now":""}"><span class="n">${i<cur?"✓":i+1}</span>${t}</div>`).join("")}
 function qtab(){return `<div style="margin:4px 0 8px">${ROLES.map(r=>`<span class="tab role ${r[0]===role?"on":""}" onclick="role='${r[0]}';drawB()">${r[0]}</span>`).join("")}</div>
  <h4>访谈提纲 · ${role}</h4><div class="mut" style="font-size:12px">受访人：${(ROLES.find(r=>r[0]===role)||[])[1]||'<span class="warn">待填</span>'}；60 分钟；每题后的编号是对应的评估项，点开看评估项原文</div>
- ${(QS[role]||[["Q-…","（按该角色的评估项生成 6～8 题，演示略）","E-…"]]).map(q=>`<div class="q" onclick="toast('点题目直接改；删题、加题都行，加的题须选对应评估项')"><span class="id">${q[0]}</span><span style="flex:1">${q[1]}</span><span class="ev">${q[2]}</span></div>`).join("")}
+ ${(QS[role]||[["Q-…","（按该角色的评估项生成 6～8 题，演示略）","E-…"]]).map(q=>`<div class="q"><span class="id">${q[0]}</span><span style="flex:1">${q[1]}</span><span class="ev">${q[2]}</span></div>`).join("")}
  ${role==="信息科技部负责人"&&reqOk.has(0)?'<div class="q"><span class="id">Q-OUT-02</span><span style="flex:1">外包方能接触哪些系统和数据？离场时怎么回收权限？</span><span class="ev">E-OUT-02</span><span class="chip c-ok" style="font-size:11px">按确认新增</span></div>':""}`}
-function para(i,j,p){if(p[1]==="QTAB")return qtab();return `<div class="p ${p[2]||""}" onclick="${p[2]?"toast('平台固定段：数据保护承诺，不能改')":"toast('点段落直接改，保存为新版本')"}">${p[1]}</div>`}
-function doc(){return SECS.map((x,i)=>`<h3>${x[0]}</h3>`+x[1].map((p,j)=>para(i,j,p)).join("")).join("")}
+function para(i,j,p){if(p[1]==="QTAB")return qtab();return `<div class="p ${p[2]||""}" ${p[2]?`title="平台固定段：数据保护承诺"`:""}>${p[1]}</div>`}
+const RO=()=>`<div class="ro">只读 · 第 ${ver} 版 · 由生成依据、D1 和评估项自动生成。要改：改左侧“生成依据”或处理右侧卡片，再重新生成。</div>`;
+function doc(){return RO()+SECS.map((x,i)=>`<h3>${x[0]}</h3>`+x[1].map((p,j)=>para(i,j,p)).join("")).join("")}
 const TBL=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
 const TABS={all:["调研包 · 全文",doc],q:["访谈提纲（6 份）",()=>qtab()],
  mat:["资料清单",()=>`<h3>资料清单 · Excel</h3><div class="mut">发给客户；每行可标“已提供 / 无此资料 / 不便提供”，回传后自动对账。</div>`+TBL(["序号","资料","对应评估项","期限","状态"],[["1","组织架构与岗位说明","E-ORG-01","01-15","—"],["2","现行安全制度清单","E-GOV-02","01-15","—"],["3","值班表（近 3 个月）","E-ORG-02","01-15","—"],["4",reqOk.has(1)?"告警平台规则（只含名称、级别、处置时限三列）":'告警平台规则导出 <span class="warn">⚠ 待确认</span>',"E-PRC-01","01-15","—"],["5","外包合同与 SLA（商务条款可遮盖）","E-OUT-01","01-15","—"],["6","近 12 个月事件月报","E-MET-01","01-15","—"]])],
  self:["客户自评包",()=>`<h3>客户自评包 · Excel</h3><div class="mut">42 题，每题 3 档 + “不清楚”；回传后封闭题成为待确认事实（进 D3），“不清楚”只计数。</div>`+TBL(["评估项","题目","选项"],[["E-ORG-02","是否有 7×24 告警值守？","有，全天 / 仅工作时间 / 无 / 不清楚"],["E-PRC-01","是否有书面的告警分级规则？","有且执行 / 有未执行 / 无 / 不清楚"],["E-OUT-01","外包服务是否有可考核的 SLA？","有 / 有但不考核 / 无 / 不清楚"]])],
- agenda:["现场议程",()=>`<h3>现场议程 · Word</h3>`+TBL(["时间","内容","客户参加人"],[["01-19 上午","开场 15 分钟；信息科技部负责人、安全管理组访谈","张某、李某"],["01-19 下午","运维值班访谈；告警平台只读查看","王某"],["01-20","网络与系统、应用开发访谈","赵某、待填"],["01-21","业务部门访谈；补问；现场小结 30 分钟","钱某"]])],
- sch:["访谈排期",()=>`<h3>访谈排期 · Excel</h3><div class="mut">与现场议程同源，改一处两处同步。</div>`+TBL(["角色","受访人","日期","时段","时长"],ROLES.map((r,i)=>[r[0],r[1]||'<span class="warn">待填</span>',["01-19","01-19","01-19","01-20","01-20","01-21"][i],["上午","上午","下午","上午","下午","上午"][i],"60 分钟"]))+`<div style="margin-top:8px"><button class="btn2" onclick="filled=true;ROLES[4][1]='孙某';drawB();toast('已填受访人，提纲、议程、排期同步')">演示：填上应用开发负责人</button></div>`]};
+ agenda:["现场议程",()=>selfN<6?`<h3>现场议程</h3><div class="wait"><div style="font-size:15px;margin-bottom:6px">客户自评收回后自动生成</div>自评已收 ${selfN}/6 份${ph<2?"；调研包发布后才会发给客户":""}<br><span class="mut">议程只排三类题：自评和资料说法矛盾的、答“不清楚”的、开放讨论题；资料和自评已答清楚的，现场只做快速确认。</span></div>`:
+  `<h3>现场议程 · 自动生成</h3><div class="ro">由 6 份自评、5 份资料比对生成：矛盾 3 题、不清楚 5 题、开放讨论 2 题；快速确认 31 题。</div>`+TBL(["时间","内容","客户参加人"],[["01-19 上午","开场 15 分钟；信息科技部负责人：外包 SLA 考核（自评“有”，合同未见考核条款，矛盾）","张某"],["01-19 下午","运维值班：夜间告警值守（自评“全天”，值班表只有工作日，矛盾）；告警平台只读查看","王某"],["01-20","网络与系统、应用开发：变更与漏洞处置（自评 3 题“不清楚”）","赵某、孙某"],["01-21","业务部门：开放讨论 2 题；补问；现场小结 30 分钟","钱某"]])],
+ sch:["访谈排期",()=>`<h3>访谈排期 · Excel</h3><div class="mut">按时间窗和受访人自动排；自评收回后现场议程按这张排期填内容。</div>`+TBL(["角色","受访人","日期","时段","时长"],ROLES.map((r,i)=>[r[0],r[1]||'<span class="warn">待填</span>',["01-19","01-19","01-19","01-20","01-20","01-21"][i],["上午","上午","下午","上午","下午","上午"][i],"60 分钟"]))+`<div style="margin-top:8px"><button class="btn2" onclick="filled=true;ROLES[4][1]='孙某';drawB();toast('受访人已补，排期已重排')">去“生成依据”补受访人（演示：补孙某）</button></div>`]};
 function reqView(){const open=REQS.filter((r,i)=>!reqOk.has(i)).length;
  return (open>1?`<div style="margin:6px 0"><button class="btn2" onclick="REQS.forEach((r,i)=>{if(!reqOk.has(i))reqOk.set(i,r.rec)});drawB();toast('已全部按推荐处理')">全部按推荐（${open}）</button></div>`:"")+REQS.map((r,i)=>{const v=reqOk.get(i);
  return `<div class="rc ${v?"done":""}"><div class="t">${r.t} <span class="chip">${r.scope}</span>${r.k==="tip"?'<span class="chip k">建议</span>':""}</div><div class="meta">${r.from}<br>${r.eff}</div>`+
  (v?`<span style="color:var(--ok);font-size:12px">✓ ${v}</span>`:noing===i?`<textarea id="noTa" rows="2" placeholder="${r.k==="tip"?"你的做法（选填）":"不采纳理由（必填，记入变更记录）"}"></textarea><div class="act"><button class="btn2" onclick="noing=null;drawB()">取消</button><button class="btn2" onclick="const t=$('#noTa').value.trim();if(!t&&'${r.k}'!=='tip'){toast('请写理由');return}reqOk.set(${i},'不采纳：'+(t||'不加'));noing=null;drawB()">确定</button></div>`:
  `<div class="act"><button class="btn2" onclick="reqOk.set(${i},'${r.rec}');drawB()">按推荐</button><button class="btn2" onclick="noing=${i};drawB()">${r.k==="tip"?"我来定":"不采纳"}</button></div>`)+`</div>`}).join("")+
- `<div class="mut" style="margin-top:6px;font-size:12px">标“建议”的不确认也能提交；其余确认完才能提交签署。</div>`}
+ `<div class="mut" style="margin-top:6px;font-size:12px">标“建议”的不处理也行；其余处理完、核对项全过，自动提交签署。</div>`}
 function drawB(){
  $("#toc").innerHTML=SECS.map(x=>`<div><span class="dot" style="background:${x[1].some(p=>p[2])?"var(--ok)":"var(--tx3)"}"></span>${x[0]}${x[1].some(p=>p[2])?'<span class="lk">固定段</span>':""}</div>`).join("");
  const c=CHK();$("#chk").innerHTML=c.map(x=>`<div class="chk"><span class="${x[1]?"y":"w"}">${x[1]?"✓":"!"}</span>${x[0]}${x[1]?"":`<a style="color:var(--cyan);cursor:pointer;margin-left:auto" onclick="tab='sch';drawB()">去处理</a>`}</div>`).join("");$("#chkN").textContent=c.filter(x=>x[1]).length+"/"+c.length;
  $("#reqs").innerHTML=reqView();
- const open=REQS.filter((r,i)=>r.k!=="tip"&&!reqOk.has(i)).length,miss=c.filter(x=>!x[1]).length,left=open+miss;$("#reqN").textContent=REQS.filter((r,i)=>!reqOk.has(i)).length;
- const cur=submitted?2:1;$("#flow").innerHTML=["生成（程序按模板）","顾问审核，提交签署","项目经理签署","发给客户：资料清单、自评包、议程；访谈提纲只发对应受访人"].map((x,i)=>`<li class="${i<cur?"done":i===cur?"now":""}"><b>${i<cur?"✓":i===cur?"▸":"○"}</b>${x}</li>`).join("");
- $("#subBtn").disabled=submitted||left>0;$("#subBtn").textContent=submitted?"已提交":left>0?"还差："+[open?`待确认 ${open}`:"",miss?`核对 ${miss}`:""].filter(Boolean).join("、"):"提交签署";
- $("#stChip").textContent=submitted?"待项目经理签署":"草稿 · 顾问审核";drawMode("B");
+ const open=REQS.filter((r,i)=>r.k!=="tip"&&!reqOk.has(i)).length,miss=c.filter(x=>!x[1]).length,left=open+miss;submitted=ph>1||left===0;$("#reqN").textContent=REQS.filter((r,i)=>!reqOk.has(i)).length;
+ $("#basis").innerHTML=`<div class="cap">生成依据（人只改这里）</div><div class="kv" style="grid-template-columns:70px 1fr;font-size:12.5px"><span class="k">重点深挖</span><input class="inp2" value="夜间与节假日告警值守；告警分级标准"><span class="k">不访谈</span><input class="inp2" value="外包服务商"><span class="k">受访人</span><span>${filled?"6/6":'<span class="warn">5/6</span> 应用开发负责人待定'}</span></div><button class="btn2" style="margin-top:6px" onclick="ver++;drawB();toast('已按新的生成依据重新生成第 '+ver+' 版${ph>=2?"，变化部分将发客户补充":""}')">重新生成</button>`;
+ const cur=ph===1?(left>0?1:2):ph===2?4:6;
+ $("#flow").innerHTML=["D1 签署后自动生成","顾问处理卡片和核对项","项目经理签署 = 发布","发给客户：资料清单、自评包（顾问用公司邮箱）；访谈提纲只发对应受访人","客户回传：资料 "+matN+"/6，自评 "+selfN+"/6","自评收回后自动生成现场议程","现场：调研助手 → 回传 → D3 事实清单"].map((x,i)=>`<li class="${i<cur?"done":i===cur?"now":""}"><b>${i<cur?"✓":i===cur?"▸":"○"}</b>${x}</li>`).join("");
+ $("#flowAct").innerHTML=ph===1?(left>0?`<div class="mut" style="font-size:12px;margin-top:6px">还差：${[open?`待确认 ${open}`:"",miss?`核对 ${miss}`:""].filter(Boolean).join("、")}。处理完自动提交项目经理签署，不用点提交。</div>`:`<div class="mut" style="font-size:12px;margin-top:6px">✓ 已自动提交，等项目经理签署（写签分离）</div><button class="btn2" style="margin-top:6px" onclick="go(2);toast('演示：项目经理已签署，调研包已发布')">演示：项目经理签署</button>`)
+  :ph===2?`<div class="bar"><i style="width:${selfN/6*100}%"></i></div><div class="mut" style="font-size:12px">自评回传后在“输入页 · 自评答卷”导入，答案自动进答案池。</div><button class="btn2" style="margin-top:6px" onclick="go(3);toast('演示：6 份自评已收回，现场议程已自动生成')">演示：客户回传全部自评</button>`
+  :`<button class="btn" style="margin-top:6px" onclick="toast('进入调研助手（全屏）：按议程排题卡，快速确认 → 补问 → 回传；断网可继续')">进入调研助手</button>`;
+ $("#asst").innerHTML=ph>=2?`<button class="btn2" ${ph<3?'title="自评收回前进入只按访谈提纲排题"':""} onclick="toast('进入调研助手（全屏，现场用）')">进入调研助手</button>`:"";
+ $("#stChip").textContent=ph===1?(left>0?"草稿 · 顾问审核":"待项目经理签署"):ph===2?"已发布 · 等客户回传":"已发布 · 现场议程已生成";drawMode(ph===1?(left>0?1:2):ph===2?3:5);
+ $("#reqs").parentElement.style.display=ph===1?"":"none";
  $("#tabs").innerHTML=Object.entries(TABS).map(([k,v])=>`<span class="tab ${k===tab?"on":""}" onclick="tab='${k}';drawB()">${v[0]}</span>`).join("");$("#paper").innerHTML=TABS[tab][1]()}
-stage(location.hash==="#b"?"B":"A");
+const H={"#b":1,"#c":2,"#d":3}[location.hash];if(H)go(H);else stage("A");
 </script></body></html>
