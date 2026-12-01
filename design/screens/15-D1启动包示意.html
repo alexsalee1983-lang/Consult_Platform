@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>示意 15 · D1 启动包 v4（启动会 PPT、待确认卡）</title>
+<style>
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:14px/1.7 "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;min-width:1360px}
+.demo{display:flex;gap:8px;align-items:center;padding:6px 24px;background:var(--vio-d);border-bottom:1px solid var(--ln);font-size:12.5px;color:var(--vio)}
+.demo b{cursor:pointer;border:1px solid var(--vio);border-radius:6px;padding:0 8px;font-weight:400}.demo b.on{background:var(--vio);color:var(--obs)}
+.top{display:flex;align-items:center;gap:10px;padding:12px 24px;border-bottom:1px solid var(--ln);background:var(--s1)}
+.cap0{color:var(--tx3);font-size:12px}h1{font-size:20px;margin:0}.sp{flex:1}
+.chip{display:inline-block;font-size:12px;border:1px solid var(--ln2);border-radius:10px;padding:0 9px;color:var(--tx2)}
+.c-am{color:var(--amber);border-color:var(--amber)}.c-ok{color:var(--ok);border-color:var(--ok)}.c-cy{color:var(--cyan);border-color:var(--cyan)}
+.btn{background:var(--amber);color:var(--obs);border:0;border-radius:7px;padding:7px 16px;font:inherit;font-weight:600;cursor:pointer}
+.btn[disabled]{background:var(--s3);color:var(--tx3);cursor:not-allowed}
+.btn2{background:none;color:var(--tx2);border:1px solid var(--ln2);border-radius:7px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.btn2:hover{color:var(--tx);border-color:var(--tx3)}
+.mode{display:flex;gap:0;padding:10px 24px;border-bottom:1px solid var(--ln)}
+.st{flex:1;display:flex;align-items:center;gap:8px;color:var(--tx3);font-size:13px}
+.st .n{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ln2);display:grid;place-items:center;font-size:11.5px}
+.st:not(:last-child):after{content:"";flex:1;height:1px;background:var(--ln2);margin:0 10px}
+.st.done{color:var(--tx2)}.st.done .n{border-color:var(--ok);color:var(--ok)}
+.st.now{color:var(--tx);font-weight:600}.st.now .n{border-color:var(--amber);background:var(--amber);color:var(--obs)}
+.kb3{display:grid;grid-template-columns:230px minmax(0,1fr) 300px;gap:16px;padding:16px 24px}
+.pnl{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.cap{font-size:12.5px;color:var(--tx3);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.toc div{padding:3px 6px;border-radius:6px;cursor:pointer;font-size:13px;display:flex;gap:6px;align-items:center}
+.toc div:hover{background:var(--s2)}.toc .dot{width:7px;height:7px;border-radius:50%;background:var(--tx3);flex:none}
+.toc .lk{margin-left:auto;font-size:11px;color:var(--ok)}.toc .ed{margin-left:auto;font-size:11px;color:var(--amber)}
+.chk{font-size:13px;display:flex;gap:6px;padding:2px 0}.chk .y{color:var(--ok)}.chk .w{color:var(--amber)}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tab{font-size:12.5px;border:1px solid var(--ln);border-radius:7px;padding:3px 11px;color:var(--tx2);cursor:pointer;background:var(--s1)}
+.tab.on{border-color:var(--cyan);color:var(--tx);background:var(--cyan-d)}
+.paper{background:var(--s2);border:1px solid var(--ln);border-radius:10px;padding:22px 34px;height:calc(100vh - 230px);min-height:560px;overflow:auto}
+.paper h3{font-size:15px;margin:20px 0 6px}.paper h3:first-child{margin-top:0}
+.paper h4{font-size:13.5px;margin:10px 0 2px;color:var(--tx2)}
+.p{padding:3px 8px;margin:2px -8px;border-radius:6px;border:1px solid transparent;cursor:text;position:relative}
+.p:hover{border-color:var(--ln2)}.p:hover:after{content:"点击直接改";position:absolute;right:6px;top:-9px;font-size:10.5px;background:var(--s3);color:var(--tx2);border-radius:6px;padding:0 6px;line-height:16px}
+.p.edited{border-left:3px solid var(--amber);background:var(--amber-d)}
+.p.edited:after{content:"已人工修改";position:absolute;right:6px;top:-9px;font-size:10.5px;background:var(--amber);color:var(--obs);border-radius:6px;padding:0 6px;line-height:16px}
+.p.fixed{border-color:rgba(61,214,140,.4);background:var(--ok-d);cursor:default}
+.p.fixed:after,.p.fixed:hover:after{content:"平台固定段 · 不可改";position:absolute;right:6px;top:-9px;font-size:10.5px;background:var(--ok);color:var(--obs);border-radius:6px;padding:0 6px;line-height:16px}
+.p textarea{width:100%;min-height:70px;background:var(--obs);color:var(--tx);border:1px solid var(--cyan);border-radius:6px;font:inherit;padding:6px}
+.p .bar{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}
+.flash{animation:fl 1.4s}@keyframes fl{0%,60%{box-shadow:0 0 0 3px var(--cyan)}100%{box-shadow:none}}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:4px 0}th,td{border:1px solid var(--ln2);padding:4px 8px;text-align:left}th{color:var(--tx3);font-weight:400;background:var(--s1)}
+.mut{color:var(--tx3);font-size:12.5px}
+.req{display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px dashed var(--ln);font-size:13px}.req:first-of-type{border-top:0}.req .t{flex:1}
+.flow{list-style:none;padding:0;margin:0}.flow li{display:flex;gap:8px;font-size:13px;padding:3px 0;color:var(--tx3)}
+.flow li.done{color:var(--tx2)}.flow li.now{color:var(--tx);font-weight:600}.flow li b{width:16px;text-align:center}
+/* 未成稿 */
+.start{max-width:760px;margin:10px auto}
+.start h2{font-size:17px;margin:0 0 4px}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;font-size:13.5px;margin:10px 0}.kv .k{color:var(--tx3)}
+.src{font-size:11.5px;color:var(--tx3)}.warn{color:var(--amber);font-size:12.5px}
+details summary{cursor:pointer;color:var(--tx2);font-size:13px}
+.big{font-size:15px;padding:9px 26px}
+/* v4 启动会 PPT */
+.th10{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 12px}
+.th{background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:5px 8px;cursor:pointer;font-size:12px;min-height:54px}
+.th.on{border-color:var(--cyan);background:var(--cyan-d)}.th .no{color:var(--tx3);font-size:11px}.th .ed{margin-left:4px}
+.sld{aspect-ratio:16/9;background:var(--s1);border:1px solid var(--ln2);border-radius:10px;padding:24px 34px;display:flex;flex-direction:column;gap:8px}
+.sld h2{margin:0;font-size:22px}.sld ul{margin:0;padding-left:20px;font-size:15px;line-height:1.9;color:var(--tx2)}
+.sld li{cursor:pointer;border-radius:4px}.sld li:hover{background:var(--s3)}
+.sld.l1 ul{columns:2}.sld.l2 h2{text-align:center}.sld.l2 ul{list-style:none;padding:0;text-align:center}
+.cover{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px}.cover h2{font-size:28px}
+.sacts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
+.notes{border-top:1px solid var(--ln);padding-top:8px;margin-top:8px;font-size:13px;color:var(--tx2)}
+.say{display:flex;gap:6px;margin-top:6px}.say input{flex:1;background:var(--s1);border:1px solid var(--ln2);border-radius:7px;color:var(--tx);padding:5px 10px;font:inherit;font-size:13px}
+.rc{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-top:8px;background:var(--s1);font-size:13px}
+.rc.done{opacity:.5}.rc .t{font-weight:600}.rc .meta{color:var(--tx3);font-size:12px;margin:2px 0 6px}
+.rc .act{display:flex;gap:6px;align-items:center}.rc textarea{width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:6px;color:var(--tx);font:inherit;font-size:12.5px;padding:4px 8px;margin:4px 0}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--s3);border:1px solid var(--ln2);border-radius:8px;padding:8px 16px;display:none;z-index:9}
+.hide{display:none!important}
+</style></head><body>
+
+<div class="demo">示意 15 · 基于试用机 main 交付件页迭代 · 虚拟数据 · 切换状态：<b id="dA" onclick="stage('A')">① 未成稿</b><b id="dB" onclick="stage('B')">② 已成稿 · 顾问审核</b><span class="sp"></span>已去掉：写大纲 / 按合同生成（重新导入）/ 全文来源构成 / 按段看来源 / 改稿助手 / 质量评审 Agent 步骤</div>
+
+<div class="top">
+  <div><div class="cap0">BANK-A · D1 · 安全运营中心建设咨询</div><h1>D1 项目启动包</h1></div>
+  <span class="chip">标准档</span><span class="chip c-am" id="stChip">草稿 · 未成稿</span>
+  <select style="background:var(--s2);color:var(--tx2);border:1px solid var(--ln2);border-radius:6px;padding:3px 6px"><option>D1 启动包</option><option>D2 调研包</option><option>D3 事实清单</option></select>
+  <span class="sp"></span>
+  <span id="topB" class="hide"><button class="btn2" onclick="toast('导出 Word：未签署带“草稿”水印')">导出 Word</button> <button class="btn2" onclick="toast('导出启动会 PPT')">导出 PPT</button> <button class="btn2" onclick="toast('上传在 Word 里改好的文件，平台按段对出修订痕迹')">回传 Word</button> <button class="btn2" onclick="toast('上传在 PowerPoint 里改好的启动会 PPT，平台按页对出改动，改过的页标“已改”')">回传 PPT</button></span>
+</div>
+<div class="mode" id="mode"></div>
+
+<!-- ① 未成稿 -->
+<div id="A" class="kb3" style="grid-template-columns:minmax(0,1fr)">
+ <div class="start">
+  <div class="pnl" style="padding:20px 24px">
+   <h2>启动包从合同要点卡生成</h2>
+   <div class="mut">要点卡已在立项时从合同抽取并由项目经理核对（v2 · 11-30 核对完成）。平台按公司模板直接成稿，不调模型。</div>
+   <div class="kv">
+    <span class="k">项目目标</span><span>帮助 BANK-A 建立覆盖监测、分析、响应和值班的安全运营体系，形成可落地的制度和 12 个月建设路线图。<br><span class="src">要点卡 · 目标</span></span>
+    <span class="k">项目周期</span><span>2027-01-05 至 2027-03-31（12 周）<br><span class="src">要点卡 · 周期</span></span>
+    <span class="k">本次范围</span><span>安全运营现状评估、运营组织与流程设计、运营制度文件编写、实施路线图、高层汇报 1 次<br><span class="src">要点卡 · 范围</span></span>
+    <span class="k">不包含项</span><span>等级保护测评、安全设备采购与部署、渗透测试<br><span class="src">要点卡 · 不包含</span></span>
+    <span class="k">双方角色</span><span>我方 项目经理 乙、顾问 甲；客户方 信息科技部安全负责人<br><span class="warn">⚠ 要点卡里客户方只有岗位没有对接人，可成稿后在第 6 章补</span></span>
+    <span class="k">客户要求</span><span>① 统一称“安全运营中心”，不用“SOC” ② 设计方案增加《外包管理》一章<br><span class="src">要点卡 · 客户书面要求 → 成稿时同时生成 2 条定制项，待你确认</span></span>
+   </div>
+   <details><summary>其余 8 章按公司标准写法预填（方法、里程碑、交付件与验收、沟通、配合、风险、数据保护、启动会议程），成稿后可直接改</summary>
+    <div class="mut" style="margin-top:6px">里程碑按产品交付件和 12 周排好；数据保护按“标准档”写入固定段。</div></details>
+   <div style="display:flex;gap:12px;align-items:center;margin-top:16px">
+    <button class="btn big" onclick="stage('B');toast('已生成 10 章，第 1 版；范围确认单、计划、启动会 PPT、定制项清单、资料需求初单同时生成')">生成启动包</button>
+    <span class="mut">要点卡有误？<a style="color:var(--cyan);cursor:pointer" onclick="toast('跳到 输入 › 合同要点卡；改完回来再生成')">去改合同要点卡</a></span>
+   </div>
+  </div>
+  <div class="mut" style="text-align:center">合同签了补充协议 → 在“输入 › 合同要点卡”上传，要点卡出新版本，D1 自动标“需更新”并提示改哪几处。</div>
+ </div>
+</div>
+
+<!-- ② 已成稿 · 顾问审核 -->
+<div id="B" class="kb3 hide">
+ <div>
+  <div class="pnl"><div class="cap">目录</div><div class="toc" id="toc"></div></div>
+  <div class="pnl"><div class="cap">程序核对 <span class="chip c-ok" id="chkN"></span></div><div id="chk"></div></div>
+ </div>
+ <div>
+  <div class="tabs" id="tabs"></div>
+  <div class="paper" id="paper"></div>
+ </div>
+ <div>
+  <div class="pnl"><div class="cap">待你确认 <span class="chip c-am" id="reqN"></span></div><div id="reqs"></div></div>
+  <div class="pnl"><div class="cap">签署流程</div><ol class="flow" id="flow"></ol>
+   <div style="margin-top:10px"><button class="btn" id="subBtn" onclick="submitSign()">提交签署</button></div>
+   <div class="mut" style="margin-top:6px">写签分离：顾问提交，另一位项目经理签。</div></div>
+  <div class="pnl"><div class="cap">改了会影响</div><div class="mut">范围、不包含项、周期签署后再改 → D2～D8 标“需更新”，并生成变更记录。</div></div>
+ </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",2600)}
+const SECS=[
+ ["1 项目概况",[["1.1 项目背景","BANK-A 现有安全设备告警分散在多个平台，夜间无人值守；监管检查提出要建立持续监测能力。"],["1.2 项目目标","帮助 BANK-A 建立覆盖监测、分析、响应和值班的安全运营体系，形成可落地的制度和 12 个月建设路线图。"],["1.3 项目周期","2027-01-05 至 2027-03-31（12 周）。"]]],
+ ["2 范围确认",[[null,"本项目提供差距分析、符合性初判与整改建议，不出具认证结论、等级保护测评结论或商用密码应用安全性评估结论。","fixed"],["2.1 服务范围","安全运营现状评估；运营组织与流程设计；运营制度文件编写；实施路线图；高层汇报 1 次。"],["2.2 不包含事项","等级保护测评；安全设备采购与部署；渗透测试。"],["2.3 客户对交付件的要求","统一称“安全运营中心”，不用“SOC”（全部交付件）；设计方案增加《外包管理》一章（D5）。"]]],
+ ["3 工作方法与方法论",[[null,"依据安全运营能力框架与网络安全等级保护基本要求，通过关键岗位访谈、制度与记录审阅、现场只读查看形成事实清单，再对照基线做差距分析，按优先级设计整改与建设方案。"]]],
+ ["4 工作分解与里程碑",[[null,"TABLE"]]],
+ ["5 交付件清单与验收",[[null,"D1～D8 共 8 份；每份提交后 5 个工作日内由客户项目负责人书面确认，有修改意见的，我方修改后再次提交确认。"]]],
+ ["6 组织与沟通",[[null,"我方：项目经理 乙、顾问 甲；客户方：信息科技部安全负责人（对接人：待补）。每周一次例会，我方每周五发周报；升级路径：对接人 → 项目负责人 → 分管领导。"]]],
+ ["7 客户配合事项",[[null,"请提供安全管理制度与流程文件、组织架构与岗位职责、近一年运营记录、已有评估或审计报告（结论部分）。顾问不接入生产网络。"]]],
+ ["8 风险与变更管理",[[null,"访谈排期难协调、资料提供滞后、范围理解不一致；范围、周期或交付件调整须书面提出，双方项目负责人确认后执行，记入变更记录。"]]],
+ ["9 客户数据保护安排",[[null,"无论哪一档，我方均不收集贵方的账号口令和密钥、可被利用的漏洞细节、完整网络拓扑和 IP 地址规划、业务数据和个人信息样本；贵方误提供的，我方立即删除并告知贵方。贵方资料不提供给任何外部人工智能服务，不用于训练或改进任何模型。","fixed"],["9.1 资料保留与删除（标准档）","项目资料在验收后按约定期限保留，到期删除并出具删除记录。","fixed"]]],
+ ["10 启动会议程与下一步",[[null,"双方介绍与项目目标 → 确认范围与不包含项 → 确认计划与里程碑 → 确认沟通机制与配合事项 → 下一步安排。会后 1 个工作日内我方提交资料清单。"]]]];
+const TABLE=`<table><tr><th>阶段</th><th>时间</th><th>产出</th></tr><tr><td>启动</td><td>第 1 周</td><td>启动包、范围确认单</td></tr><tr><td>调研</td><td>第 2～4 周</td><td>调研包、事实清单</td></tr><tr><td>分析</td><td>第 5～6 周</td><td>差距分析报告</td></tr><tr><td>设计</td><td>第 7～10 周</td><td>设计方案、制度包、路线图</td></tr><tr><td>汇报验收</td><td>第 11～12 周</td><td>高层汇报</td></tr></table>`;
+const REQS=[["统一称“安全运营中心”，不用“SOC”","全部交付件","来自：合同要点卡 · 客户书面要求","确认后：已写的交付件自动替换并标“已改”，之后起草都按此写"],["设计方案增加《外包管理》一章","D5","来自：合同要点卡 · 客户书面要求","确认后：D5 大纲加一章，D4 差距分析补外包管理条目"]];
+const reqNo=new Map();let noing=null;
+const edited=new Set(),reqOk=new Set();let tab="all",editing=null,submitted=false;
+const CHK=()=>[["5 项必填齐全",1],["范围、不包含项、周期与合同要点卡一致",1],["资质边界、数据保护固定段完整",1],["交付件清单与产品配置一致（8 份）",1],["客户方对接人已填",edited.has("5-0")?1:0]];
+function stage(s){$("#A").classList.toggle("hide",s!=="A");$("#B").classList.toggle("hide",s!=="B");$("#topB").classList.toggle("hide",s!=="B");$("#dA").className=s==="A"?"on":"";$("#dB").className=s==="B"?"on":"";
+ $("#stChip").textContent=s==="A"?"草稿 · 未成稿":submitted?"待项目经理签署":"草稿 · 顾问审核";drawMode(s);if(s==="B")drawB()}
+function drawMode(s){const cur=s==="A"?0:submitted?2:1;$("#mode").innerHTML=["生成","顾问审核（预览即可改）","项目经理签署","客户签范围确认单"].map((x,i)=>`<div class="st ${i<cur?"done":i===cur?"now":""}"><span class="n">${i<cur?"✓":i+1}</span>${x}</div>`).join("")}
+function para(i,j,p){const id=i+"-"+j,txt=p[1];if(txt==="TABLE")return `<div class="p" data-p="${id}" onclick="toast('表格：点单元格直接改')">${TABLE}</div>`;
+ if(editing===id)return `<div class="p" data-p="${id}"><textarea id="ta">${txt}</textarea><div class="bar"><button class="btn2" onclick="event.stopPropagation();editing=null;drawB()">取消</button><button class="btn" style="padding:4px 12px" onclick="event.stopPropagation();save('${id}',${i},${j})">保存</button></div></div>`;
+ return `<div class="p ${p[2]||""} ${edited.has(id)?"edited":""}" data-p="${id}" onclick="ed('${id}','${p[2]||""}')">${txt}</div>`}
+function doc(){return SECS.map((s,i)=>`<h3 data-h="${i}">${s[0]}</h3>`+s[1].map((p,j)=>(p[0]?`<h4>${p[0]}</h4>`:"")+para(i,j,p)).join("")).join("")}
+const TABS={all:["启动包 · 全文",doc],scope:["范围确认单",()=>`<h3>范围确认单（客户签字用，一页）</h3><div class="mut">取自第 1、2 章，改正文自动同步。</div>`+[SECS[0][1][1],SECS[0][1][2],SECS[1][1][1],SECS[1][1][2]].map(p=>`<h4>${p[0].slice(4)}</h4><div>${p[1]}</div>`).join("")+`<div class="p fixed" style="margin-top:8px">${SECS[1][1][0][1]}</div><p>客户签字：__________　日期：__________</p>`],
+ plan:["计划与里程碑",()=>`<h3>计划与里程碑</h3><div class="mut">取自第 4 章，可导出 Excel 甘特。</div>`+TABLE],ppt:["启动会 PPT",()=>pptView()],
+ mat:["资料需求初单",()=>`<h3>资料需求初单</h3><div>取自第 7 章。D2 调研包据此按角色细化成资料清单。</div>`]};
+function drawB(){
+ $("#toc").innerHTML=SECS.map((s,i)=>{const fx=s[1].some(p=>p[2]==="fixed"),e=s[1].some((p,j)=>edited.has(i+"-"+j));return `<div onclick="seekH(${i})"><span class="dot" style="background:${e?"var(--amber)":fx?"var(--ok)":"var(--tx3)"}"></span>${s[0]}${e?'<span class="ed">已改</span>':fx?'<span class="lk">固定段</span>':""}</div>`}).join("");
+ const c=CHK();$("#chk").innerHTML=c.map(x=>`<div class="chk"><span class="${x[1]?"y":"w"}">${x[1]?"✓":"!"}</span>${x[0]}${x[1]?"":`<a style="color:var(--cyan);cursor:pointer;margin-left:auto" onclick="seekP('5-0')">去补</a>`}</div>`).join("");$("#chkN").textContent=c.filter(x=>x[1]).length+"/"+c.length;
+ $("#reqs").innerHTML=reqView();
+ const open=REQS.length-reqOk.size-reqNo.size,miss=c.filter(x=>!x[1]).length,left=open+miss;$("#reqN").textContent=open;
+ const cur=submitted?2:1;$("#flow").innerHTML=["生成（程序按模板）","顾问审核，提交签署","项目经理签署","客户签范围确认单（上传签字页，只存状态、日期、页数和摘要哈希）"].map((x,i)=>`<li class="${i<cur?"done":i===cur?"now":""}"><b>${i<cur?"✓":i===cur?"▸":"○"}</b>${x}</li>`).join("");
+ $("#subBtn").disabled=submitted||left>0;$("#subBtn").textContent=submitted?"已提交":left>0?"还差："+[open?`待确认 ${open}`:"",miss?`核对 ${miss}`:""].filter(Boolean).join("、"):"提交签署";
+ $("#tabs").innerHTML=Object.entries(TABS).map(([k,v])=>`<span class="tab ${k===tab?"on":""}" onclick="tab='${k}';drawB()">${v[0]}</span>`).join("");$("#paper").innerHTML=TABS[tab][1]()}
+function ed(id,cls){if(cls==="fixed"){toast("平台固定段：资质边界与数据保护承诺，不能改");return}if(submitted){toast("已提交签署；要改请先撤回");return}editing=id;drawB();const t=$("#ta");t&&t.focus()}
+function save(id,i,j){SECS[i][1][j][1]=$("#ta").value;edited.add(id);editing=null;drawB();toast("已保存为第 2 版；人工改过的段落，之后合同要点卡再变只提示，不覆盖")}
+function rq(i){reqOk.add(i);drawB();toast("已确认，转为定制项")}
+function rqAll(){REQS.forEach((r,i)=>{if(!reqNo.has(i))reqOk.add(i)});drawB();toast("已全部确认，转为定制项")}
+function rqNo(i){const v=($("#noTa")||{}).value||"";if(!v.trim()){toast("请写不采纳的理由，会记入变更记录并告知项目经理");return}reqNo.set(i,v.trim());noing=null;drawB()}
+function reqView(){const open=REQS.filter((r,i)=>!reqOk.has(i)&&!reqNo.has(i)).length;
+ return (open>1?`<div style="margin:6px 0"><button class="btn2" onclick="rqAll()">全部确认（${open}）</button></div>`:"")+REQS.map((r,i)=>{const ok=reqOk.has(i),no=reqNo.get(i);
+ return `<div class="rc ${ok||no?"done":""}"><div class="t">${r[0]} <span class="chip">${r[1]}</span></div><div class="meta">${r[2]}<br>${r[3]}</div>`+
+ (ok?`<span style="color:var(--ok);font-size:12px">✓ 已确认，转为定制项</span>`:no?`<span style="color:var(--tx3);font-size:12px">不采纳：${no}</span>`:
+ noing===i?`<textarea id="noTa" rows="2" placeholder="不采纳理由（必填，记入变更记录）"></textarea><div class="act"><button class="btn2" onclick="noing=null;drawB()">取消</button><button class="btn2" onclick="rqNo(${i})">确定不采纳</button></div>`:
+ `<div class="act"><button class="btn2" onclick="rq(${i})">确认</button><button class="btn2" onclick="noing=${i};drawB()">不采纳</button></div>`)+`</div>`}).join("")+
+ `<div class="mut" style="margin-top:6px;font-size:12px">确认完才能提交签署。确认后 D4～D8 起草与门禁逐条核对。</div>`}
+// ---- v4 启动会 PPT：10 页，内容取自正文，改正文自动同步；在 PPT 里改只改这一页 ----
+const T=(i,j)=>SECS[i][1][j][1],pts=t=>t.split(/[；;。]/).map(x=>x.trim()).filter(Boolean);
+const SL=[
+ ["封面",()=>null],
+ ["背景与目标",()=>[T(0,0),T(0,1)]],
+ ["范围与不包含项",()=>["包含："+T(1,1),"不包含："+T(1,2),T(1,0)]],
+ ["组织与角色",()=>pts(T(5,0)).slice(0,2)],
+ ["计划与里程碑",()=>"TABLE"],
+ ["工作方法",()=>pts(T(2,0))],
+ ["客户配合与资料",()=>pts(T(6,0))],
+ ["沟通机制",()=>pts(T(5,0)).slice(2)],
+ ["风险与变更",()=>pts(T(7,0))],
+ ["数据保护与下一步",()=>[pts(T(8,0))[0],"下一步："+pts(T(9,0)).slice(-1)[0]]]];
+const SRC=["项目卡","第 1 章","第 2 章（资质边界为固定段）","第 6 章","第 4 章","第 3 章","第 7 章","第 6 章","第 8 章","第 9、10 章"];
+let sOrder=SL.map((_,i)=>i),sCur=1,sLay={},sEd=new Set(),sGone=new Set();
+function slideBody(k){const b=SL[k][1]();
+ if(b===null)return `<div class="cover"><div class="mut">BANK-A</div><h2>安全运营中心建设咨询 · 项目启动会</h2><div class="mut">${T(0,2)}　我方项目经理 乙</div></div>`;
+ if(b==="TABLE")return TABLE;
+ return `<ul>${b.map(x=>`<li onclick="toast('点中这一条可以直接改；只改 PPT，不改正文，本页标“已改”')">${x}</li>`).join("")}</ul>`}
+function pptView(){const live=sOrder.filter(k=>!sGone.has(k));if(!live.includes(sCur))sCur=live[0];const k=sCur,pos=live.indexOf(k);
+ return `<h3>启动会 PPT · ${live.length} 页</h3><div class="mut">每页取自正文对应章节，改正文自动同步；点页面上的某一条可以只改 PPT。</div>
+ <div class="th10">${live.map((x,n)=>`<div class="th ${x===k?"on":""}" onclick="sCur=${x};drawB()"><span class="no">${n+1}</span>${sEd.has(x)?'<span class="ed">已改</span>':""}<br>${SL[x][0]}</div>`).join("")}</div>
+ <div class="sld l${sLay[k]||0}"><h2>${k===0?"":SL[k][0]}</h2>${slideBody(k)}<span class="sp"></span><span class="src">取自：${SRC[k]}</span></div>
+ <div class="sacts"><button class="btn2" onclick="toast('已按正文重新生成本页');sEd.delete(${k});drawB()">刷新本页</button>
+ <button class="btn2" onclick="sLay[${k}]=((sLay[${k}]||0)+1)%3;sEd.add(${k});drawB()">换版式（${(sLay[k]||0)+1}/3）</button>
+ <button class="btn2" ${pos===0?"disabled":""} onclick="mv(${k},-1)">上移</button><button class="btn2" ${pos===live.length-1?"disabled":""} onclick="mv(${k},1)">下移</button>
+ <button class="btn2" onclick="toast('本页要点较多时可拆成两页')">拆页</button>
+ <button class="btn2" onclick="sGone.add(${k});toast('已删除本页，可恢复');drawB()">删除本页</button>
+ ${sGone.size?`<button class="btn2" onclick="sGone.clear();drawB()">恢复已删页（${sGone.size}）</button>`:""}</div>
+ <div class="say"><input id="sayIn" placeholder="对这一页说一句，例如“要点压成三条”“甘特图改成按月”"><button class="btn2" onclick="if($('#sayIn').value.trim()){sEd.add(${k});toast('已按你的要求改好本页，标“已改”');drawB()}">改这一页</button></div>
+ <div class="notes"><b>讲稿</b>（只在备注区，不放进页面）<br>${k===0?"开场：感谢贵方支持，今天确认范围、计划和配合方式。":SL[k][0]+"：先讲结论，再请客户方确认这一页的内容。"}</div>`}
+function mv(k,d){const live=sOrder.filter(x=>!sGone.has(x)),o=live[live.indexOf(k)+d],i=sOrder.indexOf(k),j=sOrder.indexOf(o);[sOrder[i],sOrder[j]]=[sOrder[j],sOrder[i]];sEd.add(k);drawB()}
+function submitSign(){submitted=true;stage("B");toast("已提交，等项目经理签署；签署后范围确认单发客户签字")}
+function flash(e){if(!e)return;e.scrollIntoView({block:"center",behavior:"smooth"});e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash")}
+function seekH(i){tab="all";drawB();flash(document.querySelector(`[data-h="${i}"]`))}
+function seekP(id){tab="all";drawB();const e=document.querySelector(`[data-p="${id}"]`);flash(e);setTimeout(()=>ed(id,""),500)}
+stage(location.hash==="#B"?"B":"A");
+if(location.hash==="#ppt"){stage("B");tab="ppt";drawB()}
+</script></body></html>
