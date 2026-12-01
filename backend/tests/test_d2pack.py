@@ -52,6 +52,12 @@ def _env(monkeypatch):
     # 只用本文件的题（题库里可能还有别的测试导入的 SOC 题）
     real = survey.select_questions
     monkeypatch.setattr(survey, "select_questions", lambda db, p: [q for q in real(db, p) if q.qid in QS])
+    yield
+    # 本文件项目排队的评审任务不留给后面的测试（五产品端到端的 _work() 会领走，打乱模拟模型请求计数）
+    with SessionLocal() as db:
+        for j in db.scalars(select(Job).where(Job.project_code.like("D2P-%"), Job.status == "queued")):
+            db.delete(j)
+        db.commit()
 
 
 def _project(tier: str = "standard") -> tuple[str, object, str]:

@@ -158,11 +158,18 @@ def question_meta(q: SurveyQuestion) -> dict:
 
 
 def project_product(db: Session, project: Project) -> str:
-    """项目的产品代号：有配置快照以快照为准（服务产品名不一定推得出，如 ISO），否则按服务产品名推。"""
+    """项目的产品代号：按服务产品名推；推不出（如 ISO）时用配置快照里同名产品的代号。
+
+    只认产品名与服务名一致的快照：启动补建的快照一律按 SOC，不能拿来给对不上题库的服务选题。
+    """
+    code = product_code(project.service)
+    if code:
+        return code
     from . import configs
-    if configs._row(db, project) is not None:
-        return configs.product(db, project) or product_code(project.service)
-    return product_code(project.service)
+    if configs._row(db, project) is None:
+        return ""
+    info = configs.info(db, project)
+    return info["product"] if info.get("product_name") == project.service else ""
 
 
 def select_questions(db: Session, project: Project) -> list[SurveyQuestion]:
