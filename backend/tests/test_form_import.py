@@ -42,7 +42,7 @@ def fake_agent(monkeypatch):
 
     def fake(db, code, message, **kw):
         seen.append(message)
-        assert code == "delivery-pm" and kw["project"] is not None
+        assert code == "consult-coordinator" and kw["project"] is not None
         return call.Result(gateway.Completion(text="{}", model="m", demo=False), AGENT_OUT, "v", "standard")
     monkeypatch.setattr(form_import.call, "call", fake)
     return seen

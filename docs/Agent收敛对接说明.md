@@ -26,6 +26,10 @@ C6 把 Agent 收敛为 9 个，按步走、每步单独 PR、经负责人本人�
    - D1 步的负责 Agent 由项目交付管理改为咨询协调（交付链配置）。
 4. **其他 Agent md 的 `handoff_to`** 里还写着 `consultant-lead`，随后续 C6 步骤逐个改，C6-P 期间靠旧名映射兜底。
 
+### 收尾状态（五期，2026-12-01）
+- 迁移 `0065_retire_c6_first` 已停用 `consultant-lead`、`delivery-pm`（负责人 12-01 确认），调用经 `roster.resolve` 转到 `consult-coordinator`；立项登记、表单导入、合同检查直接用新代号。
+- 评测集 `coord.yaml` 已改为新代号（PR #637），旧代号对比基线不再需要。
+
 ### 评测：前后对比的跑法
 
 评测集 `knowledge/eval/agents/coord.yaml`（11 题，虚拟客户 BANK-A、GRID-B、MFG-C）按旧代号写，作基线：

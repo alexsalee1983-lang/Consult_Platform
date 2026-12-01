@@ -27,7 +27,7 @@ def agent(monkeypatch):
     box = {"out": dict(OUT)}
 
     def fake(db, code, message, **kw):
-        assert code == "delivery-pm" and "依据正文" in message
+        assert code == "consult-coordinator" and "依据正文" in message
         return call.Result(gateway.Completion(text="{}", model="m", demo=False), box["out"], "v", "standard")
     monkeypatch.setattr(intake.call, "call", fake)
     return box

@@ -69,7 +69,8 @@ def test_missing_or_mismatched_md_is_not_ready(agents_copy):
 def test_readiness_rules():
     with SessionLocal() as db:
         infos = {i.code: i for i in runtime.list_agents(db)}
-    assert infos["consultant-lead"].ready and infos["solution-designer"].ready
+    assert infos["consult-coordinator"].ready and infos["solution-designer"].ready
+    assert not infos["consultant-lead"].ready      # 五期 C6① 收尾（迁移 0065）旧代号已停用
     assert not infos["kb-builder"].ready and "知识侧" in infos["kb-builder"].reason   # 知识侧不能在项目里对话
     assert not infos["coach"].ready and "预留" in infos["coach"].reason
 
@@ -299,8 +300,8 @@ def test_history_budget_and_interrupted_messages(monkeypatch):
 
 
 def test_conversation_records_prompt_version_at_creation(model, client, agents_copy):
-    conv = client.post("/api/projects/BANK-A/conversations", json={"agent_code": "consultant-lead"}).json()
-    md = agents_copy / "roles" / "consultant-lead.md"
+    conv = client.post("/api/projects/BANK-A/conversations", json={"agent_code": "consult-coordinator"}).json()
+    md = agents_copy / "roles" / "consult-coordinator.md"
     md.write_text(md.read_text(encoding="utf-8") + "\n更新。\n", encoding="utf-8")
     client.post(f"/api/conversations/{conv['id']}/messages", json={"message": "继续"})
     with SessionLocal() as db:

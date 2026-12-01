@@ -63,7 +63,7 @@ def test_handoff_flow_creates_conversation_for_specialist():
         new = out["conversation"]
         assert new["agent_code"] == "research-interview" and new["handoff_from"] == cid
         assert new["title"] == "转交：夜间值守访谈提纲"
-        assert BRIEF in out["draft"] and "咨询师" in out["draft"]
+        assert BRIEF in out["draft"] and "咨询协调" in out["draft"]   # 五期 C6① 收尾：旧代号转咨询协调
         assert c.get(f"/api/conversations/{new['id']}").json()["messages"] == []      # 说明不自动发给模型
 
         assert c.post(f"/api/conversations/{cid}/handoff",

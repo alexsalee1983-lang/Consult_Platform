@@ -4,7 +4,7 @@
 1. 上传合同（.docx / .pdf / .md / .txt，≤2MB）：先判成员（非成员 404），严格档一律拒收（只走摘要卡路径），
    解析出正文后过机密级检测，命中则不保存（与纪要导入共用 evidence.extract_text）。
 2. 正文经 storage.py 暂存在项目区 `<项目代号>/form_import/<随机编号>/contract.txt`，排后台任务 project.form_import。
-3. 任务经 agents/call.py（→ gateway）请项目经理 Agent（delivery-pm）只抽取表单的必填项与可预填项，输出 JSON；
+3. 任务经 agents/call.py（→ gateway）请咨询协调 Agent（consult-coordinator，原项目经理 delivery-pm）只抽取表单的必填项与可预填项，输出 JSON；
    平台只收表单里有的字段、按字段类型整理和截断，结果再过一次机密级检测，存为同目录 result.json，随后删掉合同正文。
 4. 前端取回结果回填表单，顾问核对后照常提交，由 forms.submit 程序成稿；本模块不写交付件。
 审计只记项目、交付件、字数、正文摘要哈希和抽取到的字段数，不记合同原文和抽取结果。
@@ -30,7 +30,7 @@ from . import evidence
 from .forms import MAX_FIELD, Field, Form, load_form
 
 JOB_KIND = "project.form_import"
-AGENT = "delivery-pm"
+AGENT = "consult-coordinator"   # 五期 C6① 收尾：项目经理并入咨询协调（旧代号已停用）
 ACTION = "deliverable.form_import"
 KINDS = ("docx", "pdf", "markdown", "text")
 KINDS_MSG = " Word（.docx）、PDF（文字版）、Markdown（.md）和纯文本（.txt）"

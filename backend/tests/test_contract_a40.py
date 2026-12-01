@@ -186,7 +186,7 @@ def test_minutes_import_runs_agent_and_deletes_text(proj_client, fake_store, mon
 
     def fake(db, agent, message, **kw):
         seen.append(message)
-        assert agent == "delivery-pm" and kw["project"] is not None
+        assert agent == "consult-coordinator" and kw["project"] is not None
         out = {"answers": [{"question": qid, "option": 1, "clear": True}],
                "requests": [{"text": "加一份运营手册", "deliverables": ["D6"], "in_contract": False}]}
         return call.Result(gateway.Completion(text="{}", model="m", demo=False), out, "v", "standard")

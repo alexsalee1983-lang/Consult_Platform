@@ -211,5 +211,5 @@ def test_doc_generate_tool(proj):
             assert e.value.status == 422
         assert [s["title"] for s in tools.invoke(db, user, "report-writer", "doc.generate",
                                                   {"deliverable": "D4"}, code)["sections"]] == ["现状", "差距"]
-        with pytest.raises(tools.ToolDenied):                                    # 咨询师 Agent 没有“文档生成”授权
-            tools.invoke(db, user, "consultant-lead", "doc.generate", {"deliverable": "D4"}, code)
+        with pytest.raises(tools.ToolDenied):                                    # 依据与差距分析 Agent 没有“文档生成”授权
+            tools.invoke(db, user, "compliance-basis", "doc.generate", {"deliverable": "D4"}, code)
