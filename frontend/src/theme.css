@@ -43,7 +43,7 @@ button { font: inherit; cursor: pointer; }
 
 .side { display: flex; flex-direction: column; gap: 16px; padding: 16px 14px; position: sticky; top: 14px; height: calc(100vh - 28px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ln2) transparent; }
 .side > * { flex-shrink: 0; }   /* 矮屏整体滚动：logo、导航、系统状态都不被压缩或裁切 */
-.logo { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+.logo { display: flex; align-items: center; gap: 10px; padding: 0 4px; color: inherit; text-decoration: none; cursor: pointer; }   /* 点标志回首页 */
 .logo-mark { width: 30px; height: 30px; border-radius: 7px; background: linear-gradient(135deg, var(--amber), #c9781a); display: flex; align-items: center; justify-content: center; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; color: var(--tx2); text-decoration: none; font-size: 14px; }

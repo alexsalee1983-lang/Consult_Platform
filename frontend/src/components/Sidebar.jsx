@@ -1,7 +1,7 @@
 // 左栏（五期 A51，示意 13）：全局导航与项目栏合成一栏。项目外是全局导航；进项目后全局导航收成顶部图标条
 // （悬停或点图标弹出该组菜单），同一栏换成项目栏。选中块在条目间滑动；系统状态收成一行，点开看明细。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { NavLink, useLocation } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
 import { hasBusinessRole, hasRole, PASSWORD_PATH, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
@@ -163,7 +163,7 @@ export default function Sidebar() {
   return (
     <aside ref={aside} className="pnl side" aria-label="导航">
       <i ref={ind} className="nav-ind" aria-hidden="true" />
-      <div className="logo">
+      <Link className="logo" to="/" aria-label="回到首页" title="回到首页">
         <div className="logo-mark">
           <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" style={{ stroke: "var(--obs)" }} strokeWidth="2.4" strokeLinejoin="round">
             <path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" />
@@ -174,7 +174,7 @@ export default function Sidebar() {
           <div style={{ fontWeight: 700, fontSize: 14 }}>安全咨询专家平台</div>
           <div style={{ fontSize: 10, letterSpacing: ".16em", color: "var(--tx3)" }}>ADVISORY · 内部</div>
         </div>
-      </div>
+      </Link>
 
       {code && business ? (
         <div className="side-proj" key={`p:${code}`}>

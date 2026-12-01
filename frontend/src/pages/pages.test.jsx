@@ -675,6 +675,19 @@ test("左栏统一：进项目后同一栏换成项目栏，全局导航收成�
   expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/search"]')).toBeTruthy();
 });
 
+test("左上角标志：项目里点它回到首页（整体桌面）", async () => {
+  stub.myTasks = async () => ({ tasks: [] });
+  stub.health = HEALTH;
+  stub.project = async () => PROJECT;
+  stub.panorama = async () => PANO;
+  stub.customizations = async () => ({ items: [] });
+  const c = await render(<Sidebar />, "/project/BANK-A");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const logo = c.querySelector('aside.side a.logo[href="/"]');
+  expect(logo).toBeTruthy();
+  expect(logo.getAttribute("aria-label")).toBe("回到首页");
+});
+
 test("驾驶舱悬停关口：项目栏里该关口的交付件同步高亮，移开取消", async () => {
   stubOverview();
   stub.panorama = async () => ({ ...PANO, columns: PANO.columns.map((col) => (col.id === "c1" ? { ...col, outputs: ["D1"] } : col)) });
