@@ -575,6 +575,22 @@ test("A56 D5 页：项目画像已填的自动带入，只存改过的项", asyn
   expect(saved).toEqual([{ budget: "首年 300～500 万" }]);
 });
 
+// ---- 五期 A57 定制项整份去掉：项目经理确认后变灰只读，不出“现在要你做” ----
+test("A57 去掉的交付件：状态“已去掉”、说明定制项，无待办、无改稿入口", async () => {
+  stubDeliverable({ ...DELIV, code: "D6", title: "实施计划", status: "not_started", dropped: 3,
+    sections: [{ seq: 1, title: "路线图", current_version: 1, unresolved: [], knowledge_updates: [] }] },
+  { ...SO, deliverable: "D6", status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  stub.section = async () => ({ seq: 1, title: "路线图", current_version: 1, version: 1, body: "草稿", sources: {}, note: "", author: "u1", agent_code: "", created_at: null, versions: [] });
+  const c = await render(<Deliverable code="BANK-A" dcode="D6" />);
+  expect(c.querySelector('[aria-label="状态"]').textContent).toBe("已去掉");
+  expect(c.querySelector('[aria-label="已去掉"]').textContent).toContain("定制项 C-3");
+  expect(c.querySelector('[aria-label="现在要你做"]')).toBeNull();
+  expect(c.querySelector('[aria-label="只有你知道的"]')).toBeNull();
+  const names = [...c.querySelectorAll("button")].map((b) => b.textContent);
+  for (const n of ["修改本章", "写正文", "改完传回"]) expect(names).not.toContain(n);
+});
+
 // ---- 四期 A35 改稿：审阅清单、不满意刷新先问原因 ----
 const RL = {
   round: 2, refresh: { status: "", error: "" }, refresh_max: 2,

@@ -57,6 +57,11 @@ _ADD = r"增加|新增|加上|加一章|补一章|增设|单列"
 _REMOVE = r"删除|删去|删掉|去掉|取消|不要|不写"
 _STRUCT = re.compile(rf"({_ADD}|{_REMOVE})\s*(?:一章|一节|章节)?\s*[“「《\"']([^”」》\"'\n]{{1,60}})[”」》\"']\s*(?:一章|章节|这一章|一节|章)?"
                      rf"|({_ADD}|{_REMOVE})\s*([^，。；,;\s“「《]{{2,40}}?)\s*(?:一章|章节|这一章|一节)")
+# 五期 A57：整份去掉某份交付件（“本项目不做 D6”“去掉 D6”“D6 不做了”），与增删章节同属结构类、同一确认流程
+_DROP = re.compile(rf"(?:{_REMOVE}|不做|不出|免做)\s*(?:整份\s*)?D([1-9])(?![0-9])(?!\s*(?:的|里|中|第))"
+                   r"|(?<![A-Za-z0-9])D([1-9])(?![0-9])\s*(?:整份\s*)?(?:不做|不出|取消|去掉|不要了)")
+DROP_TITLE = "整份交付件"
+KEEP = ("D1", "D2", "D3", "D4")   # 主链必经：启动、调研、事实、差距分析是后续交付件的依据，不能整份去掉
 _WORDING = re.compile(r"口径|措辞|用语|表述|称呼|叫法|说法|术语|统称|统一写|统一称|不用“|不要用|改称")
 _REDLINE = re.compile(r"(?:写入|写明|写上|附上|附|列出|列明|放入|包含|提供|贴出|展示)[^。；;\n]{0,12}"
                       r"(?:口令|密码|密钥|私钥|完整(?:的)?(?:网络)?拓扑|IP\s*(?:地址)?规划|IP\s*地址清单|漏洞利用|利用细节|"
@@ -102,6 +107,8 @@ def classify(text: str, codes: set[str]) -> Parsed:
         title = title.strip()
         if title and not _NO_SOURCES.search(text):
             return Parsed(text, "structure", action, title[:128], dcode)
+    if (dm := _DROP.search(text)) and f"D{dm.group(1) or dm.group(2)}" in codes:
+        return Parsed(text, "structure", "drop", DROP_TITLE, f"D{dm.group(1) or dm.group(2)}")
     return Parsed(text, "wording" if _WORDING.search(text) else "form", deliverable=dcode)
 
 
@@ -127,6 +134,13 @@ def unacceptable_reason(db: Session, project: Project, p: Parsed) -> str:
         return "越过数据保护红线：口令密钥、完整拓扑与 IP 规划、漏洞利用细节、业务数据和个人信息样本、客户真名不进交付件"
     if _NO_SOURCES.search(p.text):
         return "削掉质量底线：来源标注是质量门禁必查项，不能去掉"
+    if p.kind == "structure" and p.action == "drop":
+        if p.deliverable in KEEP:
+            return f"主链必经：{'、'.join(KEEP)} 是后续交付件的依据，不能整份去掉；可以去掉其中的章节"
+        d = deliverables.get_deliverable(db, project, p.deliverable)
+        if d is not None and d.status == "signed":
+            return f"{p.deliverable} 已签署，不能整份去掉"
+        return ""
     if p.kind == "structure" and p.action == "remove":
         req = required_sections(db, project)
         targets = [p.deliverable] if p.deliverable else list(req)
@@ -153,7 +167,11 @@ def _codes(project: Project) -> set[str]:
 
 def _card(db: Session, user: User, project: Project, item: Customization, kind: str) -> Confirmation:
     name = KIND_NAMES[item.kind]
-    if kind == PM_KIND:
+    if kind == PM_KIND and item.action == "drop":
+        impact = (f"整份去掉 {item.deliverable_code}：确认后该交付件变灰，全景不再等它，下游交付件不再引用；"
+                  "撤回定制项可恢复；选 B 不生效")
+        options = [{"key": "A", "text": f"确认，本项目不做 {item.deliverable_code}"}, {"key": "B", "text": "不同意，不生效"}]
+    elif kind == PM_KIND:
         impact = "结构类定制项（增删章节）须项目经理确认后才生效；选 B 不生效"
         options = [{"key": "A", "text": "确认，按此增删章节"}, {"key": "B", "text": "不同意，不生效"}]
     else:
@@ -182,7 +200,34 @@ def _upstream(db: Session, project: Project, item: Customization) -> None:
     from . import loops
     if item.source == "files":                     # 五期 A61：增减文件只影响那一份，由 multifile 落到清单并起草
         return
+    if item.action == "drop":                  # 五期 A57：整份去掉的那份不用改，引用它的下游重写时不再引用
+        targets: list[tuple[str | None, int | None]] = [(dc, None) for dc in downstream(db, project, item.deliverable_code)]
+        if targets:
+            loops.on_upstream_change(db, project, UPSTREAM, targets)
+        return
     loops.on_upstream_change(db, project, UPSTREAM, [(item.deliverable_code or None, item.section_seq)])
+
+
+def downstream(db: Session, project: Project, dcode: str) -> list[str]:
+    """按交付链配置找直接或经中间步骤引用 dcode 的下游交付件（不含自己）。"""
+    try:
+        chain = configs.snapshot(db, project)["chain"]
+    except config.CatalogError:
+        return []
+    tainted: set[str] = set()
+    out: list[str] = []
+    for s in chain:
+        if any(i == dcode or (i.startswith("run:") and i[4:] in tainted) for i in s["inputs"]):
+            tainted.add(s["key"])
+            if s["output"] and s["output"] != dcode and s["output"] not in out:
+                out.append(s["output"])
+    return out
+
+
+def dropped(db: Session, project: Project) -> dict[str, int]:
+    """五期 A57：项目经理已确认整份去掉的交付件 → 定制项编号。全景、阶段推进、交付链和交付件页据此处理。"""
+    return {i.deliverable_code: i.id for i in list_items(db, project)
+            if i.kind == "structure" and i.action == "drop" and i.status in EFFECTIVE}
 
 
 def _record(db: Session, user: User, project: Project, action: str, item: Customization) -> None:
@@ -325,6 +370,8 @@ def list_items(db: Session, project: Project) -> list[Customization]:
 # ---- 优先级裁决 ----
 
 def _applies(item: Customization, dcode: str | None, seq: int | None) -> bool:
+    if item.action == "drop":                  # 五期 A57：整份去掉对全部交付件生效（下游不得引用）
+        return True
     if dcode is None:
         return not item.deliverable_code
     if item.deliverable_code and item.deliverable_code != dcode:
@@ -357,6 +404,9 @@ def effective(db: Session, project: Project, dcode: str | None, seq: int | None 
 
 def _line(i: Customization) -> str:
     where = (i.deliverable_code or "全部交付件") + (f" 第 {i.section_seq} 章（一次性）" if i.section_seq else "")
+    if i.kind == "structure" and i.action == "drop":
+        return (f"- C-{i.id} [{LAYERS[LAYER_OF[i.source]]} · {KIND_NAMES[i.kind]} · 全部交付件] "
+                f"本项目不做 {i.deliverable_code}（{i.text}）：不得引用、假设或要求读者参阅该交付件")
     if i.kind == "structure":
         what = f"{'增加' if i.action == 'add' else '删除'}章节《{i.section_title}》（{i.text}）"
     else:
@@ -390,13 +440,14 @@ def needs_update(db: Session, project: Project, d: Deliverable) -> list[int]:
     """定制项生效（或生效后撤回）晚于该章当前版本写入时间的章：按上游变更处理，标“需更新”。"""
     items = [i for i in list_items(db, project) if i.changed_at is not None and i.status in ("active", "withdrawn", "used")
              and i.source != "files"]
+    down = {i.id: d.code in downstream(db, project, i.deliverable_code) for i in items if i.action == "drop"}
     out = []
     for s in d.sections:
         v = deliverables.get_version(s)
         if v is None:
             continue
         written = v.created_at
-        if any(_applies(i, d.code, s.seq) and _after(i.changed_at, written) for i in items):
+        if any(down.get(i.id, _applies(i, d.code, s.seq)) and _after(i.changed_at, written) for i in items):
             out.append(s.seq)
     return out
 
@@ -414,7 +465,7 @@ def review_issues(db: Session, project: Project, d: Deliverable, versions: dict)
     titles = [s.title for s in d.sections]
     issues = []
     for i in effective(db, project, d.code):
-        if i.kind != "structure":
+        if i.kind != "structure" or i.action == "drop":
             continue
         present = any(i.section_title in t or t in i.section_title for t in titles)
         if i.action == "add" and not present:
@@ -436,7 +487,8 @@ def gate_reason(db: Session, project: Project, d: Deliverable, reviewed_at) -> s
     if reviewed_at is None:
         return ""
     changed = [i for i in list_items(db, project)
-               if i.changed_at is not None and _applies(i, d.code, None) and _after(i.changed_at, reviewed_at)]
+               if i.changed_at is not None and _after(i.changed_at, reviewed_at)
+               and (d.code in downstream(db, project, i.deliverable_code) if i.action == "drop" else _applies(i, d.code, None))]
     return f"质量评审之后有 {len(changed)} 条定制项变更（上游变更），请按定制项更新后重新评审" if changed else ""
 
 

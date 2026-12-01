@@ -10,6 +10,7 @@ class DeliverableOut(BaseModel):
     code: str
     title: str
     status: str
+    dropped: bool = False        # 五期 A57：项目经理确认整份去掉（get_project 填）
 
 
 class ConfirmationOut(BaseModel):
