@@ -159,6 +159,20 @@ def test_basis_guard_and_strict():
     assert r.status_code == 422 and "严格档" in r.json()["detail"]
 
 
+def test_submitted_d2_not_pulled_back_by_d1_sign():
+    """D2 已提交待签署（review）时，D1 签署 / 兜底扫描不重新生成、不把它拉回起草中（CI 五产品端到端）。"""
+    code, c, me = _project()
+    with SessionLocal() as db:
+        d2 = _d2(db, code)
+        d2.status = "review"
+        db.commit()
+    _sign_d1(code, me)
+    with SessionLocal() as db:
+        d2 = _d2(db, code)
+        assert d2.status == "review" and not d2.sections
+        assert isinstance(d2pack.scan(db), list) and _d2(db, code).status == "review"
+
+
 def test_signed_d2_not_regenerated_and_live_interview():
     code, c, me = _project()
     _sign_d1(code, me)
@@ -237,3 +251,15 @@ def test_scan_fills_missing_d2():
         db.commit()
         assert code in d2pack.scan(db)
         assert code not in d2pack.scan(db)              # 已有正文不再生成
+
+
+def test_d2_no_manual_edit_api():
+    """D2 自动内容没有人工编辑入口：大纲与章节 PUT 一律 409，正文不变。"""
+    code, c, me = _project()
+    base = f"/api/projects/{code}/deliverables/D2"
+    r = c.put(f"{base}/outline", json={"titles": ["手写一章"]})
+    assert r.status_code == 409 and "生成依据" in r.json()["detail"]
+    assert c.put(f"{base}/sections/1", json={"body": "手写正文"}).status_code == 409
+    with SessionLocal() as db:
+        assert not _d2(db, code).sections
+    assert c.put(f"/api/projects/{code}/deliverables/D1/outline", json={"titles": ["一"]}).status_code == 200

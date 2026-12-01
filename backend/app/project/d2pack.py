@@ -220,6 +220,8 @@ def generate(db: Session, project: Project, by: User, trigger: str) -> bool:
     d1, d2 = _deliverable(project, "D1"), _deliverable(project, "D2")
     if d1 is None or d2 is None or d1.status != "signed" or d2.status == "signed":
         return False
+    if d2.status == "review" and trigger != TRIGGER_BASIS:   # 已提交待签署：自动触发不重生成、不拉回起草中
+        return False
     qs = survey.select_questions(db, project)
     if not qs:
         audit.record(db, actor=PLATFORM, action="d2.generate", result="blocked", project_code=project.code,

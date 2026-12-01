@@ -157,9 +157,17 @@ def question_meta(q: SurveyQuestion) -> dict:
     return meta if isinstance(meta, dict) else {}
 
 
+def project_product(db: Session, project: Project) -> str:
+    """项目的产品代号：有配置快照以快照为准（服务产品名不一定推得出，如 ISO），否则按服务产品名推。"""
+    from . import configs
+    if configs._row(db, project) is not None:
+        return configs.product(db, project) or product_code(project.service)
+    return product_code(project.service)
+
+
 def select_questions(db: Session, project: Project) -> list[SurveyQuestion]:
-    """按项目画像选题：产品对上（服务产品名 → 产品代码），行业由题目的行业变体换题面。"""
-    product = product_code(project.service)
+    """按项目画像选题：产品对上（配置快照的产品代号，没有快照按服务产品名推），行业由题目的行业变体换题面。"""
+    product = project_product(db, project)
     rows = db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True)).order_by(SurveyQuestion.qid))
     return [q for q in rows if product in q.products
             and (not q.industries or project.industry in q.industries)]
