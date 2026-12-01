@@ -156,6 +156,7 @@ PROTECTED = [
     ("GET", "/api/extraction/questions"),   # 四期 F4③
     ("POST", "/api/extraction/questions/1/answer"),
     ("POST", "/api/extraction/questions/1/skip"),
+    ("POST", "/api/extraction/questions/1/endorse"),   # 五期 B46
     ("GET", "/api/extraction/stats"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("PUT", "/api/projects/BANK-A/deliverables/D4/sections/1"),
