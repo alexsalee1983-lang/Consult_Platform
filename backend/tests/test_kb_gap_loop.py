@@ -182,7 +182,7 @@ def test_return_failed_three_times_marks_unavailable_and_readiness_notes_it(tmp_
         from app.kb import readiness
 
         assert readiness._slot_states(db, {SLOT})[SLOT] == {"state": "missing", "doc_type": "", "layer": "",
-                                                             "reason": "unavailable"}
+                                                             "reason": "unavailable", "wait": "project"}
 
 
 # ---- ③ ----

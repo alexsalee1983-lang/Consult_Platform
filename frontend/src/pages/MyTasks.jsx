@@ -113,7 +113,7 @@ export default function MyTasks() {
           {hasRole(user, "project_lead")
             ? <div className="row"><span className="sub">你还不是任何项目的成员。立项时把自己指定为项目经理，或请项目经理把你加入项目。</span>
                 <Link className="btnp sm" to="/projects">新建项目</Link></div>
-            : <span className="sub">你还不是任何项目的成员，请项目经理把你加入项目；知识检索和投料箱不需要项目。</span>}
+            : <span className="sub">你还不是任何项目的成员，请项目经理把你加入项目；公司知识问答和投料箱不需要项目。</span>}
         </section>
       )}
       <section className="pnl pad" aria-label="今天">

@@ -34,11 +34,33 @@ const STATS = { published: 3, in_review: 0, drafts: 0, review_due: 0, review_due
 const META = { industries: ["银行"], stages: ["通用"], doc_types: {}, products: {} };
 const texts = (c, sel) => [...c.querySelectorAll(sel)].map((x) => x.textContent);
 
-test("顾问看知识健康：只有覆盖与就绪度两页，不拉待复审，不显示贡献统计", async () => {
+const READY = { readiness: 0.25, errors: [], grids: null,
+  experts: { alerts: [], by_type: [], edit_min_reviews: 20, edit_low_rate: 0.05 },
+  evalsets: [{ file: "soc.yaml", product: "SOC", readiness: 0.25, basis_readiness: null, chapters: [
+    { id: "SOC-D5-01", title: "组织与人员", ready: 1, readiness: 0.2, slots: [
+      { key: "k-ok", state: "ready", wait: "", reason: "" },
+      { key: "k-law", state: "missing", wait: "auto", reason: "" },
+      { key: "k-cand", state: "candidate", wait: "expert", reason: "" },
+      { key: "k-gld", state: "missing", wait: "draft", reason: "" },
+      { key: "k-none", state: "missing", wait: "project", reason: "unavailable" }] }] }] };
+
+test("五期 A64 知识健康以就绪度为主视图：缺格标出自动获取中 / 等专家 / 等成稿 / 等项目沉淀", async () => {
+  Object.assign(stub, { kbReadiness: () => Promise.resolve(READY), kbMeta: () => Promise.resolve(META) });
+  const c = await render(<KbHealth />, "/kb/health");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("就绪度");
+  const cells = texts(c, '[aria-label="缺格"]');
+  expect(cells).toEqual(["k-law · 自动获取中", "k-cand · 等专家", "k-gld · 等成稿", "k-none · 等项目沉淀"]);
+  const sum = c.querySelector('[aria-label="缺格状态"]').textContent;
+  expect(sum).toContain("自动获取中 1");
+  expect(sum).toContain("等项目沉淀 1");
+});
+
+test("顾问看知识健康：只有就绪度与覆盖两页，不拉待复审，不显示贡献统计", async () => {
   const due = vi.fn(() => Promise.resolve([]));
   Object.assign(stub, { kbStats: () => Promise.resolve(STATS), kbMeta: () => Promise.resolve(META), kbDue: due });
-  const c = await render(<KbHealth />, "/kb/health");
-  expect(texts(c, "[role=tab]")).toEqual(["覆盖与缺口", "就绪度"]);
+  const c = await render(<KbHealth />, "/kb/health?tab=cover");
+  expect(texts(c, "[role=tab]")).toEqual(["就绪度", "覆盖与缺口"]);
   expect(due).not.toHaveBeenCalled();
   expect(c.textContent).not.toContain("贡献统计");
 });
@@ -46,8 +68,8 @@ test("顾问看知识健康：只有覆盖与就绪度两页，不拉待复审�
 test("知识专家看知识健康：多一页使用与反馈", async () => {
   roles = ["knowledge_expert"];
   Object.assign(stub, { kbStats: () => Promise.resolve(STATS), kbMeta: () => Promise.resolve(META), kbDue: () => Promise.resolve([]) });
-  const c = await render(<KbHealth />, "/kb/health");
-  expect(texts(c, "[role=tab]")).toEqual(["覆盖与缺口", "就绪度", "使用与反馈"]);
+  const c = await render(<KbHealth />, "/kb/health?tab=cover");
+  expect(texts(c, "[role=tab]")).toEqual(["就绪度", "覆盖与缺口", "使用与反馈"]);
   expect(c.textContent).toContain("贡献统计");
 });
 
@@ -59,10 +81,11 @@ test("运行与审计按角色列页面", () => {
   expect(labels(["knowledge_admin"])).toEqual(["入库批次", "来源登记"]);
 });
 
-test("侧栏：知识中心只留检索、投料箱、知识健康；负责人多规划与规则和运行与审计", async () => {
+test("侧栏：知识中心只留投料箱、知识健康（五期 A64 去掉知识检索，依据原文卡进对话）；负责人多规划与规则和运行与审计", async () => {
   let c = await render(<Sidebar />);
   let items = texts(c, "a");
   expect(items.some((t) => t.includes("知识健康"))).toBe(true);
+  expect(items.some((t) => t.includes("知识检索"))).toBe(false);
   expect(items.some((t) => /审批队列|知识地图|就绪度看板|规划与规则|运行与审计/.test(t))).toBe(false);
   act(() => root.unmount()); el.remove();
   roles = ["consultant", "project_lead"];
