@@ -55,6 +55,8 @@ MATRIX = [
     (("GET", "/api/kb/poison", None),                   (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/poison/999999", None),            (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/poison/report", {"doc_id": "GOV-0001", "note": "x"}), (403, 403, 403, 403, 403)),
+    # 五期 B45 缺口萃取题、征集卡：业务角色可调，只有被派的人能转（其他人 404），非业务角色 403
+    (("POST", "/api/kb/gaps/999999/pass", None),         (404, 404, 403, 403, 403)),
     (("POST", "/api/kb/poison/999999/propose", {"decision": "clear"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/poison/999999/decide", {"approve": True}), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/poison/999999/notice", {"action": "dismiss"}), (403, 403, 403, 403, 403)),

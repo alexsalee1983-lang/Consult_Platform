@@ -385,3 +385,6 @@ def _job(payload: dict, ctx: jobs.JobContext | None) -> None:
         patrol(db, today)
         run_week(db, today, cap=int(payload.get("cap", DEFAULT_CAP)))
         gap_loop.recommend_week(db)             # 来源推荐 Agent（经网关；没接模型或命中率低于门槛时不调）
+        from . import gap_plan
+
+        gap_plan.route(db, today)               # 五期 B45：按资料类型分流、按即将开工项目排优先级、派萃取题与征集卡

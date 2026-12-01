@@ -30,6 +30,7 @@ PROTECTED = [
     ("GET", "/api/kb/poison"),
     ("GET", "/api/kb/poison/1"),
     ("POST", "/api/kb/poison/report"),
+    ("POST", "/api/kb/gaps/1/pass"),                                    # 五期 B45 萃取题、征集卡转给别人
     ("POST", "/api/kb/poison/1/propose"),
     ("POST", "/api/kb/poison/1/decide"),
     ("POST", "/api/kb/poison/1/notice"),
