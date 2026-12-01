@@ -239,12 +239,12 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/summary-cards`, { method: "POST", body: JSON.stringify({ cards }) }),
   // 四期 E2：调研助手（调研包、回传、事实确认单）
   surveyPacks: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/packs`),
-  createSurveyPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/packs`, { method: "POST" }),
   surveyResults: (code, pack, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/results`, { method: "POST", body: JSON.stringify(body) }),
   surveyFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/facts`),
   surveyAgenda: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/agenda`),   // 四期 E3③ 现场议程
   d2State: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2`),   // 五期 A58 D2 调研包页
+  d2Pack: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2/pack`),   // 五期 A59 调研助手只用已发布 D2
   putD2Basis: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/d2/basis`, { method: "PUT", body: JSON.stringify(body) }),
   confirmSurveyFact: (code, id, confirmed_role) =>

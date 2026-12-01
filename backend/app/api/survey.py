@@ -143,13 +143,8 @@ def questions(code: str, db: Session = Depends(get_db), user: User = Depends(cur
             for q in svc.select_questions(db, p)]
 
 
-@router.post("/{code}/survey/packs", status_code=201)
-def create_pack(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    p = project_for_member(db, code, user)
-    try:
-        return svc.build_pack(db, user, p)
-    except svc.SurveyError as e:
-        raise HTTPException(e.status, e.detail) from e
+# 五期 A59：不再对外提供“生成调研包”；调研包只在 D2 生成时由平台内部生成（app/project/d2pack.py），
+# 现场填答取已发布 D2 的那一包（GET survey/d2/pack）。
 
 
 @router.get("/{code}/survey/packs", response_model=list[PackOut])
@@ -370,6 +365,16 @@ class D2BasisIn(BaseModel):
 def d2_state(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     return d2pack.state(db, p)
+
+
+@router.get("/{code}/survey/d2/pack")
+def d2_pack(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """五期 A59：调研助手只用已发布的 D2；D2 未签署时 409。"""
+    p = project_for_member(db, code, user)
+    try:
+        return d2pack.published_pack(db, p)
+    except d2pack.D2Error as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 @router.put("/{code}/survey/d2/basis")

@@ -180,9 +180,10 @@ MATRIX = [
     # 受访人称呼超长：长度检查在“D2 已签署 409”之前，与共享库里 BANK-A 的 D2 状态无关
     (("PUT", "/api/projects/BANK-A/survey/d2/basis", {"interviewees": {"运营值班": "长" * 21}}), (422, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/survey/d2/basis", {"focus": "夜间值守"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/d2/pack", None), (404, 404, 403, 403, 403)),   # 五期 A59（成员侧 409/200 见 test_survey_d2）
     (("POST", "/api/projects/GRID-B/survey/facts/999999/spot-check", {"passed": False}),
      (404, 404, 403, 403, 403)),
-    (("POST", "/api/projects/GRID-B/survey/packs", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/packs", None), (405, 405, 405, 405, 405)),   # 五期 A59 不再对外生成调研包
     # 客户自评包（四期 E3②）：成员看清单 200；不存在的包 404；GRID-B 非成员 404
     (("GET", "/api/projects/BANK-A/survey/selfeval", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/selfeval", {"pack": "P-99", "respondent_role": "负责人",

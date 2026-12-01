@@ -196,3 +196,16 @@ def ask(client, project: str, message: str, agent: str = "consultant-lead"):
 def sse(r) -> list[tuple[str, dict]]:
     import json
     return [(b.split("\n")[0][7:], json.loads(b.split("\n")[1][6:])) for b in r.text.strip().split("\n\n")]
+
+
+def survey_pack(code: str) -> dict:
+    """五期 A59：调研包只由平台在 D2 生成时内部生成（不再有对外生成接口），测试直接调服务层生成一包。"""
+    from sqlalchemy import select
+
+    from app.core.db import SessionLocal
+    from app.models import Project, User
+    from app.project import survey
+
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        return survey.build_pack(db, User(username="platform"), p)
