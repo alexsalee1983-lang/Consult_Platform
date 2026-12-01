@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>示意 18 · D4 差距分析 v1（只放人要做的事）</title>
+<style>
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:14px/1.7 "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;min-width:1360px}
+.demo{display:flex;gap:8px;align-items:center;padding:6px 24px;background:var(--vio-d);border-bottom:1px solid var(--ln);font-size:12.5px;color:var(--vio)}
+.demo b{cursor:pointer;border:1px solid var(--vio);border-radius:6px;padding:0 8px;font-weight:400}.demo b.on{background:var(--vio);color:var(--obs)}
+.top{display:flex;align-items:center;gap:10px;padding:12px 24px;border-bottom:1px solid var(--ln);background:var(--s1)}
+.cap0{color:var(--tx3);font-size:12px}h1{font-size:20px;margin:0}.sp{flex:1}
+.chip{display:inline-block;font-size:12px;border:1px solid var(--ln2);border-radius:10px;padding:0 9px;color:var(--tx2)}
+.c-am{color:var(--amber);border-color:var(--amber)}.c-ok{color:var(--ok);border-color:var(--ok)}.c-cy{color:var(--cyan);border-color:var(--cyan)}
+.btn{background:var(--amber);color:var(--obs);border:0;border-radius:7px;padding:7px 16px;font:inherit;font-weight:600;cursor:pointer}
+.btn[disabled]{background:var(--s3);color:var(--tx3);cursor:not-allowed}
+.btn2{background:none;color:var(--tx2);border:1px solid var(--ln2);border-radius:7px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.btn2:hover{color:var(--tx);border-color:var(--tx3)}
+.mode{display:flex;gap:0;padding:10px 24px;border-bottom:1px solid var(--ln)}
+.st{flex:1;display:flex;align-items:center;gap:8px;color:var(--tx3);font-size:13px}
+.st .n{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ln2);display:grid;place-items:center;font-size:11.5px}
+.st:not(:last-child):after{content:"";flex:1;height:1px;background:var(--ln2);margin:0 10px}
+.st.done{color:var(--tx2)}.st.done .n{border-color:var(--ok);color:var(--ok)}
+.st.now{color:var(--tx);font-weight:600}.st.now .n{border-color:var(--amber);background:var(--amber);color:var(--obs)}
+.kb3{display:grid;grid-template-columns:230px minmax(0,1fr) 300px;gap:16px;padding:16px 24px}
+.pnl{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.cap{font-size:12.5px;color:var(--tx3);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.toc div{padding:3px 6px;border-radius:6px;cursor:pointer;font-size:13px;display:flex;gap:6px;align-items:center}
+.toc div:hover{background:var(--s2)}.toc .dot{width:7px;height:7px;border-radius:50%;background:var(--tx3);flex:none}
+.toc .lk{margin-left:auto;font-size:11px;color:var(--ok)}.toc .ed{margin-left:auto;font-size:11px;color:var(--amber)}
+.chk{font-size:13px;display:flex;gap:6px;padding:2px 0}.chk .y{color:var(--ok)}.chk .w{color:var(--amber)}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tab{font-size:12.5px;border:1px solid var(--ln);border-radius:7px;padding:3px 11px;color:var(--tx2);cursor:pointer;background:var(--s1)}
+.tab.on{border-color:var(--cyan);color:var(--tx);background:var(--cyan-d)}
+.paper{background:var(--s2);border:1px solid var(--ln);border-radius:10px;padding:22px 34px;height:calc(100vh - 230px);min-height:560px;overflow:auto}
+.paper h3{font-size:15px;margin:20px 0 6px}.paper h3:first-child{margin-top:0}
+.paper h4{font-size:13.5px;margin:10px 0 2px;color:var(--tx2)}
+.p{padding:3px 8px;margin:2px -8px;border-radius:6px;border:1px solid transparent;cursor:text;position:relative}
+.p:hover{border-color:var(--ln2)}.p:hover:after{content:"点击直接改";position:absolute;right:6px;top:-9px;font-size:10.5px;background:var(--s3);color:var(--tx2);border-radius:6px;padding:0 6px;line-height:16px}
+.p.edited{border-left:3px solid var(--amber);background:var(--amber-d)}
+.p.edited:after{content:"已人工修改";position:absolute;right:6px;top:-9px;font-size:10.5px;background:var(--amber);color:var(--obs);border-radius:6px;padding:0 6px;line-height:16px}
+.p.fixed{border-color:rgba(61,214,140,.4);background:var(--ok-d);cursor:default}
+.p.fixed:after,.p.fixed:hover:after{content:"平台固定段 · 不可改";position:absolute;right:6px;top:-9px;font-size:10.5px;background:var(--ok);color:var(--obs);border-radius:6px;padding:0 6px;line-height:16px}
+.p textarea{width:100%;min-height:70px;background:var(--obs);color:var(--tx);border:1px solid var(--cyan);border-radius:6px;font:inherit;padding:6px}
+.p .bar{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}
+.flash{animation:fl 1.4s}@keyframes fl{0%,60%{box-shadow:0 0 0 3px var(--cyan)}100%{box-shadow:none}}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:4px 0}th,td{border:1px solid var(--ln2);padding:4px 8px;text-align:left}th{color:var(--tx3);font-weight:400;background:var(--s1)}
+.mut{color:var(--tx3);font-size:12.5px}
+.req{display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px dashed var(--ln);font-size:13px}.req:first-of-type{border-top:0}.req .t{flex:1}
+.flow{list-style:none;padding:0;margin:0}.flow li{display:flex;gap:8px;font-size:13px;padding:3px 0;color:var(--tx3)}
+.flow li.done{color:var(--tx2)}.flow li.now{color:var(--tx);font-weight:600}.flow li b{width:16px;text-align:center}
+/* 未成稿 */
+.start{max-width:760px;margin:10px auto}
+.start h2{font-size:17px;margin:0 0 4px}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;font-size:13.5px;margin:10px 0}.kv .k{color:var(--tx3)}
+.src{font-size:11.5px;color:var(--tx3)}.warn{color:var(--amber);font-size:12.5px}
+details summary{cursor:pointer;color:var(--tx2);font-size:13px}
+.big{font-size:15px;padding:9px 26px}
+/* v4 启动会 PPT */
+.th10{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 12px}
+.th{background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:5px 8px;cursor:pointer;font-size:12px;min-height:54px}
+.th.on{border-color:var(--cyan);background:var(--cyan-d)}.th .no{color:var(--tx3);font-size:11px}.th .ed{margin-left:4px}
+.sld{aspect-ratio:16/9;background:var(--s1);border:1px solid var(--ln2);border-radius:10px;padding:24px 34px;display:flex;flex-direction:column;gap:8px}
+.sld h2{margin:0;font-size:22px}.sld ul{margin:0;padding-left:20px;font-size:15px;line-height:1.9;color:var(--tx2)}
+.sld li{cursor:pointer;border-radius:4px}.sld li:hover{background:var(--s3)}
+.sld.l1 ul{columns:2}.sld.l2 h2{text-align:center}.sld.l2 ul{list-style:none;padding:0;text-align:center}
+.cover{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px}.cover h2{font-size:28px}
+.sacts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
+.notes{border-top:1px solid var(--ln);padding-top:8px;margin-top:8px;font-size:13px;color:var(--tx2)}
+.say{display:flex;gap:6px;margin-top:6px}.say input{flex:1;background:var(--s1);border:1px solid var(--ln2);border-radius:7px;color:var(--tx);padding:5px 10px;font:inherit;font-size:13px}
+.rc{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-top:8px;background:var(--s1);font-size:13px}
+.rc.done{opacity:.5}.rc .t{font-weight:600}.rc .meta{color:var(--tx3);font-size:12px;margin:2px 0 6px}
+.rc .act{display:flex;gap:6px;align-items:center}.rc textarea{width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:6px;color:var(--tx);font:inherit;font-size:12.5px;padding:4px 8px;margin:4px 0}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--s3);border:1px solid var(--ln2);border-radius:8px;padding:8px 16px;display:none;z-index:9}
+.hide{display:none!important}
+.todo{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--ln);font-size:13.5px}.todo:last-child{border-bottom:0}
+.todo .n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--amber);color:var(--obs);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.todo .n.w{background:var(--s3);color:var(--tx2)}.todo .b{flex:1}.todo .sub{color:var(--tx3);font-size:12px;margin-top:2px}.todo .a{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+.inp2{width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:7px;color:var(--tx);font:inherit;font-size:13px;padding:5px 9px;box-sizing:border-box}
+.fl{font-size:12px;color:var(--tx3);margin:8px 0 3px}
+.ro{font-size:12px;color:var(--tx3);border:1px dashed var(--ln2);border-radius:7px;padding:5px 10px;margin-bottom:12px}
+.wait{border:1px dashed var(--ln2);border-radius:10px;padding:40px 26px;text-align:center;color:var(--tx2);margin-top:40px}
+.ok{color:var(--ok)}.rc .why{color:var(--tx2);font-size:12.5px;margin:4px 0 6px}.rc .act{display:flex;gap:6px;flex-wrap:wrap}
+.kb3.two{grid-template-columns:270px minmax(0,1fr)}
+.nav{margin-left:14px}.nav a{color:var(--vio);margin-right:10px;text-decoration:none}.nav a.on{color:var(--tx);font-weight:600}
+.pe{cursor:text;border-radius:5px;padding:2px 4px;margin:0 -4px}.pe:hover{background:var(--s3)}.pe.fx{cursor:default}.pe.fx:hover{background:none}
+.edt{font-size:11px;color:var(--cyan);margin-left:6px}
+.opt{display:block;width:100%;text-align:left;margin-top:5px}
+.q{padding:8px 0;border-bottom:1px dashed var(--ln);font-size:13.5px}.q .why{color:var(--amber);font-size:12px;margin-top:2px}
+.tg{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;margin-right:6px;background:var(--s3);color:var(--tx2)}.tg.r{background:var(--amber);color:var(--obs)}
+.warn{color:var(--amber)}
+.dt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+</style></head><body>
+
+<div class="demo">示意 18 · D4 差距分析 v1 · 虚拟数据 · 演示切换：<b id="d0" onclick="go(0)">① 起草中</b><b id="d1" onclick="go(1)">② 顾问审核</b><b id="d2" onclick="go(2)">③ 待签署</b><b id="d3" onclick="go(3)">④ 已签署</b><span class="nav"><a href="15-D1启动包示意.html" class="">D1</a><a href="16-D2调研包示意.html" class="">D2</a><a href="17-D3事实清单示意.html" class="">D3</a><a href="18-D4差距分析示意.html" class="on">D4</a><a href="19-D5设计方案示意.html" class="">D5</a><a href="20-D6制度包示意.html" class="">D6</a><a href="21-D7路线图示意.html" class="">D7</a><a href="22-D8高层汇报示意.html" class="">D8</a><a href="23-调研助手示意.html" class="">调研助手</a></span><span class="sp"></span></div>
+<div class="top">
+  <div><div class="cap0">BANK-A · 安全运营中心建设咨询</div><h1>D4 差距分析</h1></div>
+  <span class="chip c-am" id="st"></span><span class="sp"></span>
+  <button class="btn2" onclick="toast('导出：差距分析报告 Word、发现表 Excel、分析汇报 PPT；未签署带“草稿”水印')">导出</button>
+  <button class="btn2" id="back" onclick="toast('上传在 Office 里改好的文件，平台逐段逐页对出改动')">改完传回</button>
+</div>
+<div id="main" class="kb3">
+ <div><div class="pnl"><div class="cap">现在要你做</div><div id="todo"></div></div><div class="pnl" id="basis"></div></div>
+ <div><div class="tabs" id="tabs"></div><div class="paper" id="paper"></div></div>
+ <div id="right"><div class="pnl"><div class="cap">待你定 <span class="chip c-am" id="cn"></span></div><div id="cards"></div></div></div>
+</div>
+<div id="toast"></div>
+<script>
+const $=q=>document.querySelector(q);
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",2600)}
+const TBL=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+function todoHtml(ts){return ts.map((t,i)=>`<div class="todo"><span class="n ${t[0]}">${t[0]?"·":i+1}</span><div class="b">${t[1]}<div class="sub">${t[2]}</div>${t[3]?`<div class="a">${t[3]}</div>`:""}</div></div>`).join("")}
+const CFG={"code": "D4", "name": "差距分析", "export": "导出：差距分析报告 Word、发现表 Excel、分析汇报 PPT", "auto": false, "up": "D3 已签署，正在起草差距分析", "cardVerb": "定", "review": "审一遍报告和汇报 PPT", "doneSt": "已签署 · 客户审阅中", "basis": [["客户口径敏感点", "不点名具体人员和外包方名称"], ["高层最关心", ""]], "cards": [{"k": "把握不大", "t": "“告警规则 3 年未更新”定为高优先级差距", "why": "依据只有现场一人口述，补证还没回来｜若属实，影响告警准确率，属高优先级", "opts": ["先定中优先级，补证回来再调", "按高优先级"], "rec": 0}, {"k": "优先级", "t": "“外包服务无书面考核”平台定为中", "why": "同类项目里 5 个有 4 个定为高；客户已要求单独写《外包管理》一章", "opts": ["调为高", "保持中"], "rec": 0}, {"k": "客户口径", "t": "第 3 章写了“节假日无本行人员值守”", "why": "你在“客户口径敏感点”里写了不点名；这句没点名，但容易被理解为指向运维部门", "opts": ["改为“节假日值守依赖外部远程支持”", "保持原句"], "rec": 0}], "tabs": [{"n": "差距分析报告 · Word", "type": "doc", "secs": [["1 总体结论", [["本报告为差距分析与符合性初判，不构成等级保护测评、认证或商用密码应用安全性评估结论。", 1], ["BANK-A 安全运营能力初判处于“初始建设”阶段：监测工具已有基础，值守、流程和外包管理是主要短板。", 0]]], ["2 主要差距", [["① 告警分散在 3 个平台，无统一视图；② 节假日值守依赖外部远程支持；③ 外包服务无书面考核；④ 未统计告警响应时长。", 0]]], ["3 差距热力图", [["<table><tr><th>领域</th><th>制度</th><th>组织</th><th>技术</th><th>运营</th></tr><tr><td>监测</td><td>中</td><td>中</td><td class=\"warn\">高</td><td class=\"warn\">高</td></tr><tr><td>值守</td><td>中</td><td class=\"warn\">高</td><td>低</td><td class=\"warn\">高</td></tr><tr><td>外包</td><td class=\"warn\">高</td><td>中</td><td>低</td><td>中</td></tr><tr><td>指标</td><td>中</td><td>低</td><td>中</td><td class=\"warn\">高</td></tr></table>", 0]]], ["4 整改优先级建议", [["先补节假日值守与告警统一视图，再建外包考核和运营指标；具体措施见 D5 设计方案与 D7 路线图。", 0]]]]}, {"n": "发现表 · Excel", "type": "tbl", "note": "只读。报告、汇报 PPT 都从这张表来；改优先级在右边定。", "h": ["领域", "差距", "依据", "优先级"], "rows": [["监测", "告警分散在 3 个平台，无统一视图", "资料、现场", "高"], ["值守", "节假日值守依赖外部远程支持", "自评、资料、现场", "高"], ["外包", "外包服务无书面考核", "合同、现场", "待定"], ["规则", "告警规则 3 年未更新", "现场（口述）", "待定"], ["指标", "未统计告警响应时长", "资料、自评", "中"]], "foot": "（演示只列 5 条，共 23 条）"}, {"n": "分析汇报 PPT", "type": "ppt", "slides": [["总体结论", ["能力初判：初始建设阶段", "短板：值守、流程、外包管理", "本结论为差距分析与符合性初判"], "先讲结论和资质边界。"], ["主要差距", ["告警分散，无统一视图", "节假日值守依赖外部", "外包无书面考核", "未统计响应时长"], ""], ["差距热力图", ["监测、值守、指标在运营维度为高"], ""], ["整改优先级", ["先补值守与统一视图", "再建外包考核和指标"], ""], ["下一步", ["请客户在 1 周内反馈意见", "进入设计阶段"], ""]]}], "after": [["", "把报告发给客户审阅", "用公司邮箱发；客户在 Word 里批注", "<button class=\"btn2\" onclick=\"toast('已下载正式版报告和邮件正文')\">下载发送包</button>"], ["", "客户批注回来后导入", "平台按批注拆条、对到章节，要改的变成卡片给你", "<button class=\"btn2\" onclick=\"toast('已导入：6 条意见，2 条要你定，其余已自动处理')\">导入客户批注</button>"], ["w", "D5 设计方案、D6 制度包、D7 路线图已开始起草", "", ""]]};
+
+let ph=1,tab=0,editing=null,noing=null,slide=0;const done=new Map(),edited=new Set();
+const B=CFG.basis.map(x=>x[1]);
+const left=()=>CFG.cards.filter((c,i)=>!done.has(i)).length+B.filter(v=>!v).length;
+function go(n){ph=n;if(n>=2){CFG.cards.forEach((c,i)=>{if(!done.has(i))done.set(i,c.opts[c.rec])});CFG.basis.forEach((x,i)=>{if(!B[i])B[i]=x[2]||"已填"})}
+ if(n===1){done.clear();CFG.basis.forEach((x,i)=>B[i]=x[1])}draw()}
+function status(){return ["起草中","草稿 · 顾问审核",CFG.auto?"已自动提交 · 待项目经理签署":"待项目经理签署",CFG.doneSt][ph]}
+function todos(){
+ if(ph===0)return [["w",CFG.up,"起草完通知你；这期间可以先填“只有你知道的”",`<button class="btn2" onclick="go(1)">演示：起草完成</button>`]];
+ if(ph===1){const t=[],c=CFG.cards.filter((x,i)=>!done.has(i)).length,m=B.filter(v=>!v).length;
+  if(c)t.push(["",CFG.cardVerb+" "+c+" 件","在右边",""]);
+  if(m)t.push(["","补 "+m+" 项只有你知道的","在下面",""]);
+  t.push(["w",CFG.review,"有要改的直接点段落改；改过的标“人工定稿”",""]);
+  if(CFG.auto)t.push(["w",left()?"处理完自动提交签署（还差 "+left()+" 项）":"已自动提交","写签分离：另一位项目经理签",left()?"":`<button class="btn2" onclick="go(2)">演示：看签署态</button>`]);
+  else t.push([left()?"w":"",left()?"提交签署（还差 "+left()+" 项）":"提交项目经理签署","写签分离：另一位项目经理签",`<button class="btn" ${left()?"disabled":""} onclick="go(2);toast('已提交，等项目经理签署')">提交签署</button>`]);return t}
+ if(ph===2)return [["w","等项目经理签署","要改请先撤回",`<button class="btn2" onclick="go(1)">撤回</button><button class="btn2" onclick="go(3);toast('演示：项目经理已签署')">演示：项目经理签署</button>`]];
+ return CFG.after}
+function basis(){return `<div class="cap">只有你知道的</div>`+CFG.basis.map((x,i)=>`<div class="fl">${x[0]}</div><input class="inp2" style="${B[i]?"":"border-color:var(--amber)"}" value="${B[i]}" placeholder="待填" onchange="B[${i}]=this.value.trim();draw()">`).join("")+`<div class="mut" style="margin-top:6px">改这里，正文对应处自动更新。</div>`}
+function cards(){return CFG.cards.map((c,i)=>{const v=done.get(i);return `<div class="rc" style="${v?"opacity:.55":""}"><div class="t"><span class="chip c-am" style="margin-right:6px">${c.k}</span>${c.t}</div><div class="why">${c.why.split("｜").join("<br>")}</div>`+
+ (v?`<span class="ok" style="font-size:12px">✓ ${v}</span>`:noing===i?`<textarea id="noTa" rows="2" class="inp2" placeholder="你的做法和理由（必填，记入决定记录）"></textarea><div class="act" style="margin-top:4px"><button class="btn2" onclick="noing=null;draw()">取消</button><button class="btn2" onclick="const t=$('#noTa').value.trim();if(!t){toast('请写理由');return}done.set(${i},'我来定：'+t);noing=null;draw()">确定</button></div>`
+ :c.opts.map((o,j)=>`<button class="btn2 opt" onclick="done.set(${i},'${o}');draw()">${j===c.rec?"推荐：":""}${o}</button>`).join("")+`<button class="btn2 opt" onclick="noing=${i};draw()">都不合适，我来定</button>`)+`</div>`}).join("")}
+function para(ti,i,j,p){const id=ti+"-"+i+"-"+j;
+ if(editing===id)return `<textarea id="ta" rows="3" class="inp2">${p[0]}</textarea><div style="margin:4px 0 8px;display:flex;gap:6px"><button class="btn2" onclick="CFG.tabs[${ti}].secs[${i}][1][${j}][0]=$('#ta').value;edited.add('${id}');editing=null;draw();toast('已保存；这段标“人工定稿”')">保存</button><button class="btn2" onclick="editing=null;draw()">取消</button></div>`;
+ if(p[0].startsWith("<"))return p[0];
+ return `<p class="pe ${p[1]?"fx":""}" onclick="${p[1]?"toast('这段是资质边界或数据保护承诺，不能改')":ph===1?`editing='${id}';draw()`:"toast('已提交签署；要改请先撤回')"}">${p[0]}${edited.has(id)?'<span class="edt">人工定稿</span>':""}</p>`}
+function render(ti){const t=CFG.tabs[ti];
+ if(t.type==="doc")return t.secs.map((s,i)=>`<h3 ${i===0?'style="margin-top:0"':""}>${s[0]}</h3>`+s[1].map((p,j)=>para(ti,i,j,p)).join("")).join("");
+ if(t.type==="tbl")return `<div class="ro">${t.note}</div>`+TBL(t.h,t.rows)+(t.foot?`<div class="mut" style="margin-top:8px">${t.foot}</div>`:"");
+ if(t.type==="ppt"){const sl=t.slides,k=Math.min(slide,sl.length-1);return `<div class="ro">正文改了，PPT 自动同步；点页上某一条可以只改 PPT，改过的页标“已改”。</div>
+  <div class="th10">${sl.map((x,n)=>`<div class="th ${n===k?"on":""}" onclick="slide=${n};draw()"><span class="no">${n+1}</span><br>${x[0]}</div>`).join("")}</div>
+  <div class="sld"><h2>${sl[k][0]}</h2><ul>${sl[k][1].map(b=>`<li onclick="toast('点中这一条可以直接改；只改 PPT，本页标“已改”')">${b}</li>`).join("")}</ul></div>
+  <div class="sacts"><button class="btn2" onclick="toast('已按正文重新生成本页')">刷新本页</button><button class="btn2" onclick="toast('换版式')">换版式</button><button class="btn2">上移</button><button class="btn2">下移</button><button class="btn2">拆页</button><button class="btn2">删除本页</button></div>
+  <div class="say"><input placeholder="对这一页说一句，例如“结论放第一条”"><button class="btn2" onclick="toast('已按你的要求改好本页，标“已改”')">改这一页</button></div>
+  ${sl[k][2]?`<div class="notes"><b>讲稿</b>（只在备注区）<br>${sl[k][2]}</div>`:""}`}
+ return t.html}
+function draw(){
+ [0,1,2,3].forEach(i=>$("#d"+i).className=i===ph?"on":"");$("#st").textContent=status();$("#back").style.display=ph===1?"":"none";
+ $("#todo").innerHTML=todoHtml(todos());$("#basis").innerHTML=basis();$("#basis").style.display=ph<=1&&CFG.basis.length?"":"none";
+ const sc=ph===1&&CFG.cards.length;$("#right").style.display=sc?"":"none";$("#main").className="kb3"+(sc?"":" two");
+ if(sc){$("#cn").textContent=CFG.cards.filter((c,i)=>!done.has(i)).length;$("#cards").innerHTML=cards()}
+ if(ph===0){$("#tabs").innerHTML="";$("#paper").innerHTML=`<div class="wait"><div style="font-size:16px;margin-bottom:8px">${CFG.up}</div><span class="mut">起草完会通知你；页面上只会出现要你处理的事</span></div>`;return}
+ $("#tabs").innerHTML=CFG.tabs.map((t,i)=>`<span class="tab ${i===tab?"on":""}" onclick="tab=${i};editing=null;draw()">${t.n}</span>`).join("");$("#paper").innerHTML=render(tab);const e=$("#ta");e&&e.focus()}
+const H={"#a":0,"#b":1,"#c":2,"#d":3}[location.hash];go(H===undefined?1:H);
+
+</script></body></html>
