@@ -1,6 +1,6 @@
 """五期 A73：变更单落库（change_orders），项目经理确认，涉及商务的补充协议签后转定制项。
 
-Revision ID: 0077_change_orders
+Revision ID: 0069_change_orders
 Revises: 0068_card_spot_check
 Create Date: 2026-12-02
 """
@@ -9,7 +9,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0077_change_orders"
+revision: str = "0069_change_orders"
 down_revision: str | None = "0068_card_spot_check"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None

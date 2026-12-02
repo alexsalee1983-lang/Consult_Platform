@@ -7,7 +7,7 @@ from ..core.db import Base, utcnow
 
 
 class ChangeOrder(Base):
-    """变更单（五期 A73，迁移 0077）：合同外需求由四期 A40 纪要回填 / 会上勾选起草，落库等项目经理确认。
+    """变更单（五期 A73，迁移 0069）：合同外需求由四期 A40 纪要回填 / 会上勾选起草，落库等项目经理确认。
 
     status：draft 待项目经理确认 / agreement 已确认、待补充协议 / effective 已转定制项 / rejected 未通过。
     涉及费用或合同条款的（commercial）确认后先到 agreement，补充协议签后才转定制项（customization_id）。
