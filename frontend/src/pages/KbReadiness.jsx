@@ -11,6 +11,8 @@ const STATE = {
 // 五期 A64 缺格状态（后端 app/kb/gap_route.py）：没就绪的格在等什么
 const WAIT = { auto: "自动获取中", expert: "等专家", draft: "等成稿", project: "等项目沉淀" };
 const WINDOWS = [30, 90, 180];
+// 五期 A64② 三层（后端 readiness.TIERS）：槽位按分级加权（AI 基线 0.5、专家认可 0.8、多项目验证 1）
+const TIERS = [["public", "外部公共"], ["method", "公司方法"], ["practice", "公司实践"]];
 
 function pct(v) {
   return v === null || v === undefined ? "暂无" : `${(v * 100).toFixed(0)}%`;
@@ -62,6 +64,24 @@ export default function KbReadiness({ embed = false }) {   // 五期 A52：嵌�
         <Kpi cap="依据类槽位" value={pct(basis.length ? Math.min(...basis) : null)} sub="要求 ≥ 95%（多个产品取最低）" />
         <Kpi cap="修改率提醒" value={ex.alerts.length} sub={ex.alerts.length ? "有类型修改率接近 0，建议抽查" : "暂无"} />
       </div>
+      {r.products?.length > 0 && (
+        <section className="pnl pad" aria-label="总体就绪度">
+          <h2 className="h2">总体 · 能不能接项目</h2>
+          <table className="tbl">
+            <thead><tr><th>产品</th>{TIERS.map(([k, label]) => <th key={k}>{label}</th>)}<th>必填缺格的章</th></tr></thead>
+            <tbody>
+              {r.products.map((p) => (
+                <tr key={p.product}>
+                  <td>{p.product}</td>
+                  {TIERS.map(([k]) => <td key={k} className={`mono ${level(p.layers[k])}`}>{pct(p.layers[k])}</td>)}
+                  <td className={p.red ? "mono cov-gap" : "mono"}>{p.red ? `${p.red} 章` : "无"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="sub">就绪槽位按分级加权：AI 基线 0.5、专家认可 0.8、多项目验证 1；必填槽位空着，这一章即标红，不看百分比。</div>
+        </section>
+      )}
       <section className="pnl pad" aria-label="缺格状态">
         <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <span className="cap">缺格在等什么</span>
@@ -108,14 +128,16 @@ export default function KbReadiness({ embed = false }) {   // 五期 A52：嵌�
               <tbody>
                 {es.chapters.map((c) => (
                   <tr key={c.id}>
-                    <td>{c.title} <span className="mono sub">{c.id}</span></td>
-                    <td className={`mono ${level(c.readiness)}`}>{pct(c.readiness)} <span className="sub">{c.ready}/{c.slots.length}</span></td>
+                    <td>{c.title} <span className="mono sub">{c.id}</span>
+                      {c.red && <> <span className="chip cov-gap" aria-label="必填缺格">必填空</span></>}</td>
+                    <td className={`mono ${c.red ? "cov-gap" : level(c.readiness)}`}>{pct(c.readiness)} <span className="sub">{c.ready}/{c.slots.length}</span>
+                      {c.weighted !== undefined && <div className="sub">加权 {pct(c.weighted)}</div>}</td>
                     <td>
                       <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         {c.slots.map((s) => (
                           <span key={s.key} className={`mono ${STATE[s.state][1]} legend`} aria-label={s.state !== "ready" ? "缺格" : undefined}
                             title={`${STATE[s.state][0]}${s.reason === "feedback" ? "（顾问标过时 / 不对）" : ""}${s.reason === "unavailable" ? "（暂无可用来源）" : ""}`}>
-                            {s.key}{s.state !== "ready" ? ` · ${WAIT[s.wait] || STATE[s.state][0]}` : ""}
+                            {s.key}{s.state !== "ready" ? ` · ${WAIT[s.wait] || STATE[s.state][0]}${s.required ? " · 必填" : ""}` : ""}
                           </span>
                         ))}
                       </span>
