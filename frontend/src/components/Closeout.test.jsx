@@ -69,3 +69,15 @@ test("提前结项把 kind 传给终止接口", async () => {
   await act(async () => ok.click());
   expect(stub.terminateProject).toHaveBeenCalledWith("BANK-A", "客户预算调整", "early_close");
 });
+
+test("结项清单列出未处理的变更单和未落实的修订指令（勘误卡带来源卡编号）", async () => {
+  stub.closeout = vi.fn(async () => ({ ...LIST,
+    open_change_orders: [{ id: 3, code: "CO-3", request: "D6 加一份值班手册", status_name: "待项目经理确认" }],
+    open_revisions: [{ route_name: "上游变更", deliverable: "D4", section: null, source_card: 9 },
+      { route_name: "客户意见", deliverable: "D4", section: 1, source_card: null }] }));
+  stub.members = vi.fn(async () => []);
+  const c = await render(<Closeout p={{ code: "BANK-A", paused_on: null }} onChange={() => {}} />);
+  expect(c.textContent).toContain("CO-3 D6 加一份值班手册（待项目经理确认）");
+  expect(c.textContent).toContain("上游变更 · D4（来源卡 #9）");
+  expect(c.textContent).toContain("客户意见 · D4 第 1 章");
+});
