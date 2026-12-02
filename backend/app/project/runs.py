@@ -50,7 +50,7 @@ from ..products import config
 from ..services import config_registry, gateway, guard, injection, jobs, runtime_config, usage
 from . import cards as cards_svc
 from . import assessment, briefing, configs, findings
-from . import customizations, deliverables, multifile, revision_features
+from . import customizations, deliverables, multifile, profile, revision_features
 
 JOB_KIND = "agent_run.step"
 MAX_ATTEMPTS = 3
@@ -124,8 +124,10 @@ def chain_of(snap: dict) -> tuple[Step, ...]:
 
 
 def steps(db: Session, project: Project) -> tuple[Step, ...]:
-    """本项目的交付链步骤，只读项目配置快照（二期 A4）。配置有问题抛 config.CatalogError。"""
-    return chain_of(configs.snapshot(db, project))
+    """本项目的交付链步骤，只读项目配置快照（二期 A4）。配置有问题抛 config.CatalogError。
+    五期 A57：项目经理确认整份去掉的交付件，写它的步骤不跑；在运行中途去掉的，按去掉后的步骤序号接着走。"""
+    drops = customizations.dropped(db, project)
+    return tuple(s for s in chain_of(configs.snapshot(db, project)) if s.deliverable not in drops)
 
 
 def step_names(db: Session, project: Project) -> dict[str, str]:
@@ -411,9 +413,10 @@ def _step_inputs(db: Session, project: Project, run: AgentRun, step: Step) -> tu
     检索词 = 配置的 query + 主输入前 200 字；其余输入没有内容就略过。小标题与一期 3→4→7 的写法一致。
     """
     chain = {s.key: s for s in steps(db, project)}
+    drops = customizations.dropped(db, project)        # 五期 A57：整份去掉的交付件下游不引用
     blocks: list[str] = []
     head = ""
-    for i, inp in enumerate(step.inputs):
+    for i, inp in enumerate(x for x in step.inputs if x not in drops):
         if inp.startswith("run:"):
             src = chain.get(inp[4:])
             label = src.name if src else inp[4:]
@@ -595,7 +598,8 @@ def _execute(db: Session, user: User, project: Project, run: AgentRun, step: Ste
     confirmed = _resolved_cards(db, run)
     strict = STRICT_RULES if project.tier == "strict" else ""
     custom = customizations.prompt_block(db, project, step.deliverable or None)   # 四期 A30
-    message = "\n\n".join(x for x in (step.instruction, OUTPUT_RULES, strict, confirmed, custom,
+    known = profile.prompt_block(db, project, step.deliverable or None)            # 五期 A56 只有你知道的
+    message = "\n\n".join(x for x in (step.instruction, OUTPUT_RULES, strict, confirmed, custom, known,
                                     revision_features.prompt_hint(db, step.deliverable, configs.product(db, project)), inputs) if x)   # A35② F4 学习
     try:
         c = call.call(db, step.agent, message, actor=user.username, doc=doc, project=project, level=doc.level,

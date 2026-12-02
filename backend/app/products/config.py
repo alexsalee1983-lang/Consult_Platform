@@ -53,9 +53,11 @@ class Deliverable:
     client_facing: bool
     outline: tuple[str, ...] = ()
     review_profile: str = "full"     # 评审档案（A13）：full 全面 / light 只查红线和专项
+    edit: str = "doc"                # 改法（五期 A55）：doc 文稿类可改稿、标人工定稿 / tool 工具类只读，改生成依据再生成
 
 
 REVIEW_PROFILES = ("full", "light")
+EDIT_CLASSES = ("doc", "tool")
 
 
 def parse_review_profile(v: object) -> tuple[str, str]:
@@ -91,6 +93,18 @@ class Gate:
 
 
 @dataclass(frozen=True)
+class Ask:
+    """五期 A56“只有你知道的”：要人补的一项（inputs.ask[]）。profile=true 的进项目画像，立项与 D1 一次收齐；
+    to 为 交付件编号 → 写进正文哪一章（空串 = 不限章），起草这些交付件时自动带入。"""
+    key: str
+    label: str
+    hint: str
+    required: bool
+    profile: bool
+    to: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
 class Product:
     code: str
     name: str
@@ -111,6 +125,7 @@ class Product:
     # 成熟度初判（二期 A10）：false 时驾驶舱只给符合性条和风险矩阵，不给能力域分数（数据安全产品）
     maturity_scores: bool = True
     expert_review: str = "pending"
+    asks: tuple[Ask, ...] = ()        # 五期 A56：只有你知道的（inputs.ask）
 
     def deliverable(self, code: str) -> Deliverable | None:
         return next((d for d in self.deliverables if d.code == code), None)
@@ -385,7 +400,11 @@ def parse_product(path: Path, out: list[str], agents: set[str] | None = None) ->
         profile, why = parse_review_profile(d.get("review_profile"))
         if why:
             dp.add(why)
-        deliverables.append(Deliverable(dcode, title, stage, cf, outline, profile))
+        edit = d.get("edit") or "doc"
+        if edit not in EDIT_CLASSES:
+            dp.add(f"edit {edit!r} 应为 {'/'.join(EDIT_CLASSES)} 之一")
+            edit = "doc"
+        deliverables.append(Deliverable(dcode, title, stage, cf, outline, profile, str(edit)))
     dcodes = {d.code for d in deliverables}
 
     base_raw = data.get("baseline") or {}
@@ -477,7 +496,49 @@ def parse_product(path: Path, out: list[str], agents: set[str] | None = None) ->
     card_items = _P(f"{path.name} strict", out).texts(strict, "card_items")
     return Product(code, name, domain, status, modules, tuple(deliverables), domains, frameworks, basis,
                    tuple(chain), gates, card_items, content_version(data), data, industry_basis, maturity_scores,
-                   expert_review)
+                   expert_review, _asks(_P(f"{path.name} inputs.ask", out), data.get("inputs"), deliverables))
+
+
+ASK_KEY = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
+MAX_ASKS = 20
+
+
+def _asks(p: _P, inputs: Any, deliverables: list[Deliverable]) -> tuple[Ask, ...]:
+    """五期 A56：inputs.ask 与 C21 产品输入同一节；每项写进哪个交付件的哪一章由 to 声明，章名须在该交付件大纲里。"""
+    raw = inputs.get("ask") if isinstance(inputs, dict) else None
+    if raw is None:
+        return ()
+    if not isinstance(raw, list) or len(raw) > MAX_ASKS:
+        p.add(f"应为列表，最多 {MAX_ASKS} 项")
+        return ()
+    outlines = {d.code: d.outline for d in deliverables}
+    out: list[Ask] = []
+    for i, a in enumerate(raw):
+        ap = _P(f"{p.where}[{i}]", p.out)
+        if not isinstance(a, dict):
+            ap.add("应为对象")
+            continue
+        key = str(a.get("key") or "")
+        if not ASK_KEY.match(key) or any(x.key == key for x in out):
+            ap.add(f"key {key!r} 应为小写字母开头的英文标识且不重复")
+        label, hint = ap.text(a, "label", max_len=32), ap.text(a, "hint", required=False)
+        to = a.get("to")
+        if not isinstance(to, dict) or not to:
+            ap.add("缺少 to（交付件编号 → 写进哪一章）")
+            to = {}
+        pairs = []
+        for dcode, sec in to.items():
+            sec = str(sec or "")
+            if dcode not in outlines:
+                ap.add(f"to 里的 {dcode!r} 不是本产品的交付件编号")
+            elif sec and outlines[dcode] and sec not in outlines[dcode]:
+                ap.add(f"to.{dcode} 的章 {sec!r} 不在该交付件大纲里")
+            pairs.append((str(dcode), sec))
+        for flag in ("required", "profile"):
+            if not isinstance(a.get(flag, False), bool):
+                ap.add(f"{flag} 应为 true / false")
+        out.append(Ask(key, label, hint, bool(a.get("required")), bool(a.get("profile")), tuple(pairs)))
+    return tuple(out)
 
 
 SLOT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
