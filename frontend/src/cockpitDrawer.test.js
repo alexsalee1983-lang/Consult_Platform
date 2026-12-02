@@ -1,7 +1,7 @@
 // 四期 A41：驾驶舱抽屉的当前页上下文与本项目“待我处理”
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pageContext, pickConversation, projectTodos } from "./cockpitDrawer.js";
+import { advisorFullPath, pageContext, pickConversation, projectTodos } from "./cockpitDrawer.js";
 
 test("当前页：各页与交付件页", () => {
   assert.equal(pageContext("/project/BANK-A"), "全景");
@@ -21,11 +21,16 @@ test("当前页：各页与交付件页", () => {
   assert.equal(pageContext("/project/BANK-A/deliverables/D4", "差距【分析】\n"), "输出 / D4 差距分析");
 });
 
-test("同一项目同一会话：取最近一次咨询师对话", () => {
-  const convs = [{ id: 9, agent_code: "compliance-basis" }, { id: 7, agent_code: "consultant-lead" }, { id: 3, agent_code: "consultant-lead" }];
-  assert.equal(pickConversation(convs).id, 7);
-  assert.equal(pickConversation([{ id: 9, agent_code: "compliance-basis" }]), null);
+test("同一项目同一会话：取最近一次对话，不按 Agent 挑（A63 不选 Agent）", () => {
+  const convs = [{ id: 9, agent_code: "compliance-basis" }, { id: 7, agent_code: "consult-coordinator" }];
+  assert.equal(pickConversation(convs).id, 9);
   assert.equal(pickConversation([]), null);
+});
+
+test("展开全屏：项目里带会话，不在项目里到公司知识问答", () => {
+  assert.equal(advisorFullPath("BANK-A", 9), "/chat/BANK-A?c=9");
+  assert.equal(advisorFullPath("BANK-A", null), "/chat/BANK-A");
+  assert.equal(advisorFullPath(null), "/advisor");
 });
 
 test("待我处理只留本项目，带类别名，卡住的排后", () => {

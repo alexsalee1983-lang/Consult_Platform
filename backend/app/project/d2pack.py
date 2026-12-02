@@ -330,12 +330,16 @@ def after_card(db: Session, card: Confirmation) -> bool:
 
 # ---------- 页面数据 ----------
 
-def interview_live(db: Session, project: Project) -> list[dict]:
-    """现场访谈（发布后现算）：按答案池收窄，每个角色只列要当面问的题和快速确认题数。"""
-    plan = agenda.build(db, project)
-    return [{"role": r["role"], "interviewed": r["interviewed"], "quick": len(r["quick_confirm"]),
-             "ask": [{"text": i["text"], "reason": i.get("reason", "")} for i in r["agenda"] + r["followup"]]}
-            for r in plan["roles"]]
+interview_live = agenda.d2_interview     # 五期 A59：现场访谈由议程服务按回传更新
+
+
+def published_pack(db: Session, project: Project) -> dict:
+    """已发布 D2 的调研包（五期 A59：调研助手只用它现场填答）。"""
+    d2 = _deliverable(project, "D2")
+    packs = survey.list_packs(db, project)
+    if d2 is None or d2.status != "signed" or not packs:
+        raise D2Error(409, "D2 调研包还没发布：项目经理签署 D2 后才能现场填答")
+    return survey.pack_payload(db, project, packs[-1])
 
 
 def state(db: Session, project: Project) -> dict[str, Any]:

@@ -23,7 +23,7 @@ from app.models import AuditLog, Project
 from app.models.survey import SelfEvalPack, SurveyAnswer
 from app.project import selfeval, survey
 
-from .conftest import create_user, logged_in_client
+from .conftest import create_user, logged_in_client, survey_pack
 
 TAG = "".join(secrets.choice("ABCDEFGHJKLMNP") for _ in range(4))
 Q1, Q2, QO = f"SOC-S{TAG}-001", f"SOC-S{TAG}-002", f"SOC-S{TAG}-003"
@@ -60,7 +60,7 @@ def _setup(tier: str = "standard", due: date | None = None):
     code = _project(tier)
     user = create_user(("consultant",), {code: "manager"})
     c = logged_in_client(app, user)
-    pack = c.post(f"/api/projects/{code}/survey/packs").json()
+    pack = survey_pack(code)
     due = due or date.today() + timedelta(days=7)
     r = c.post(f"/api/projects/{code}/survey/selfeval",
                json={"pack": pack["code"], "respondent_role": ROLE, "due_date": due.isoformat()})

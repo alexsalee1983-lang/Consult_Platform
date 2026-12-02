@@ -1,0 +1,59 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../api.js";
+
+// 五期 A56“只有你知道的”：字段由产品配置 inputs.ask 声明（不写死在页面）。
+// 立项页（不传 dcode）与 D1 页一次收齐项目画像；D5、D7、D8 页自动带入已填的值，只有缺必填项才要人补。
+export default function ProjectProfile({ code, dcode = "", readOnly = false, onMissing, onSaved }) {
+  const [data, setData] = useState(null);
+  const [vals, setVals] = useState({});
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => {
+    api.projectProfile(code, dcode).then((r) => {
+      setData(r);
+      setVals(Object.fromEntries(r.fields.map((f) => [f.key, f.value])));
+      onMissing?.(r.missing.length);
+    }).catch(() => setData({ fields: [], missing: [] }));
+  }, [code, dcode, onMissing]);
+  useEffect(load, [load]);
+  if (!data || !data.fields.length) return null;
+  const dirty = data.fields.some((f) => (vals[f.key] || "") !== f.value);
+  async function save() {
+    setBusy(true);
+    setMsg("");
+    try {
+      const changed = Object.fromEntries(data.fields.filter((f) => (vals[f.key] || "") !== f.value).map((f) => [f.key, vals[f.key] || ""]));
+      const r = await api.saveProjectProfile(code, changed);
+      setMsg(r.changed.length ? `已保存 ${r.changed.length} 项` : "没有变化");
+      load();
+      onSaved?.();
+    } catch (e) {
+      setMsg(e.detail?.summary || e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const shared = !dcode || dcode === "D1";
+  return (
+    <section className="pnl pad" aria-label="只有你知道的" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div className="sb">
+        <h2 className="h2">只有你知道的</h2>
+        {data.missing.length > 0 && <span className="chip c-a">缺 {data.missing.length} 项必填</span>}
+      </div>
+      <div className="sub">{shared ? "项目画像：在这里一次填好，D5、D7、D8 起草时自动带入，有变化再回来改。" : "已在立项或 D1 填过的项自动带入；改了会同步到用到它的交付件。"}</div>
+      {data.fields.map((f) => (
+        <label key={f.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span className="cap">{f.label}{f.required ? " *" : ""}{!shared && f.profile && f.value ? " · 已从项目画像带入" : ""}</span>
+          <textarea className="inp" rows={2} aria-label={f.label} placeholder={f.hint} maxLength={2000} disabled={readOnly}
+            value={vals[f.key] || ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
+        </label>
+      ))}
+      {!readOnly && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <button className="btnp" disabled={busy || !dirty} onClick={save}>{busy ? "保存中…" : "保存"}</button>
+          {msg && <span className="sub" role="status">{msg}</span>}
+        </div>
+      )}
+    </section>
+  );
+}

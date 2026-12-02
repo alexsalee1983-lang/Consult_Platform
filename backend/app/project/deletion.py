@@ -34,6 +34,7 @@ from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_
 from ..models import (
     AgentRun,
     AgentRunStep,
+    ChatLanding,
     Confirmation,
     Conversation,
     Deliverable,
@@ -271,6 +272,7 @@ def purge(db: Session, p: Project) -> dict:
         return db.execute(delete(model).where(*where)).rowcount or 0
 
     conv = select(Conversation.id).where(Conversation.project_id == pid)
+    drop(ChatLanding, ChatLanding.project_id == pid)                  # 五期 A63 落地卡（引用对话），先删
     counts["messages"] = drop(Message, Message.conversation_id.in_(conv))
     db.execute(update(Conversation).where(Conversation.project_id == pid).values(handoff_from=None))  # 自引用先断开
     counts["conversations"] = drop(Conversation, Conversation.project_id == pid)
@@ -290,6 +292,8 @@ def purge(db: Session, p: Project) -> dict:
     from . import multifile
     counts["deliverable_files"] = multifile.delete_for_project(db, pid)   # 五期 A61 文件清单，引用定制项，先删
     counts["customizations"] = customizations.delete_for_project(db, pid)   # 四期 A30，引用确认卡，先删
+    from . import profile
+    counts["profile_values"] = profile.delete_for_project(db, pid)      # 五期 A56 项目画像
     counts["confirmations"] = drop(Confirmation, Confirmation.project_id == pid)
     judgment.delete_for_project(db, pid)
     kb_feedback.delete_for_project(db, pid)          # 知识使用反馈（三期 B29）

@@ -1,0 +1,738 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>知识中心精简示意（我的任务：我的 / 全组 · 知识健康只看结果）</title>
+<style>
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;--amber:#f5a524;--cyan:#22d3ee;--ok:#3dd68c;--vio:#b49cff;--crim:#f0454f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.55 "Microsoft YaHei",sans-serif;display:flex;min-width:1440px}
+a{color:inherit;text-decoration:none;cursor:pointer}
+.side{width:176px;background:var(--s1);border-right:1px solid var(--ln);padding:16px 12px;color:var(--tx3);min-height:100vh;flex-shrink:0;position:sticky;top:0;align-self:flex-start}
+.logo{color:var(--tx);font-weight:700;font-size:15px;margin-bottom:14px}
+.side .it{display:flex;justify-content:space-between;padding:6px 8px;border-radius:6px}.side .it:hover{color:var(--tx)}.side .on{color:var(--tx);background:var(--s3)}.side .grp{font-size:11px;margin:12px 0 4px 8px}
+.side .dim{opacity:.45}
+.tag{font-size:11px;background:rgba(240,69,79,.18);color:var(--crim);border-radius:8px;padding:0 6px}
+.main{flex:1;padding:14px 22px 80px;min-width:0}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.crumb{color:var(--tx3);font-size:12px}
+.role{margin-left:auto;display:flex;gap:2px;background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:2px}
+.role a{padding:4px 12px;border-radius:6px;color:var(--tx3)}.role a.on{background:var(--s3);color:var(--cyan);font-weight:700}
+h1{font-size:21px;margin:0 0 4px}.sub{color:var(--tx2);margin-bottom:12px}
+.chip{font-size:12px;border-radius:10px;padding:1px 9px;border:1px solid var(--ln2);color:var(--tx2);white-space:nowrap;display:inline-block}
+.c-ok{border-color:rgba(61,214,140,.5);color:var(--ok)}.c-am{border-color:rgba(245,165,36,.6);color:var(--amber)}.c-cy{border-color:var(--cyan);color:var(--cyan)}.c-cr{border-color:rgba(240,69,79,.6);color:var(--crim)}.c-vi{border-color:var(--vio);color:var(--vio)}
+.btn{background:var(--cyan);color:var(--obs);border-radius:7px;padding:5px 14px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-block}
+.btn2{border:1px solid var(--ln2);border-radius:7px;padding:4px 12px;color:var(--tx2);cursor:pointer;white-space:nowrap;display:inline-block}
+.btn2:hover{border-color:var(--cyan);color:var(--cyan)}.sm{font-size:12px;padding:2px 9px}
+.card{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:14.5px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.gl{display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start}
+.muted{color:var(--tx3)}.t2{color:var(--tx2)}.ok{color:var(--ok)}.am{color:var(--amber)}.cr{color:var(--crim)}.cy{color:var(--cyan)}.vi{color:var(--vio)}
+.kpi{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:10px 14px}.kpi b{font-size:24px;display:block}.kpi span{color:var(--tx3);font-size:12px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--ln);margin:0 0 14px}
+.tabs a{padding:8px 18px;color:var(--tx3);font-size:14px;border-bottom:2px solid transparent}.tabs a.on{color:var(--cyan);border-bottom-color:var(--cyan);font-weight:700}
+table{width:100%;border-collapse:collapse}th{color:var(--tx3);font-weight:400;text-align:left;font-size:12px;padding:5px 6px;border-bottom:1px solid var(--ln)}td{padding:7px 6px;border-bottom:1px solid var(--ln);vertical-align:top}
+tr.hov:hover td{background:var(--s2);cursor:pointer}
+.view{display:none}.view.on{display:block}
+.search{display:flex;gap:8px;margin-bottom:10px}.search input{flex:1;background:var(--s1);border:1px solid var(--ln2);border-radius:8px;padding:9px 12px;color:var(--tx);font:inherit;font-size:14px}.search input:focus{outline:none;border-color:var(--cyan)}
+.res{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:11px 14px;margin-bottom:8px;cursor:pointer}.res:hover{border-color:var(--cyan)}
+.res .tt{font-weight:700;font-size:14.5px}.res .ds{color:var(--tx2);margin:3px 0 5px}
+.ib{background:var(--s1);border:1px solid var(--ln);border-left:3px solid var(--amber);border-radius:10px;padding:11px 14px;margin-bottom:10px}
+.ib.k-conflict{border-left-color:var(--crim)}.ib.k-reg{border-left-color:var(--vio)}.ib.k-gap{border-left-color:var(--cyan)}.ib.k-due{border-left-color:var(--tx3)}.ib.k-deid{border-left-color:var(--ok)}
+.ib .hd{display:flex;gap:8px;align-items:center}.ib .hd b{font-size:14.5px}.ib .why{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.ib .why div{background:var(--s2);border-radius:7px;padding:7px 10px}.ib .why i{font-style:normal;color:var(--tx3);font-size:12px;display:block}
+.ib .act{display:flex;gap:8px;align-items:center}.ib.done{opacity:.4}
+.bar{height:8px;background:var(--s3);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--cyan)}
+.flow{display:flex;align-items:stretch;gap:0;margin-bottom:12px}
+.st{flex:1;background:var(--s2);border:1.5px solid var(--ln2);border-radius:8px;padding:8px 6px;text-align:center;cursor:pointer}.st:hover{border-color:var(--cyan)}.st.h{border-color:var(--ok)}
+.st b{display:block;font-size:20px}.st .d{color:var(--tx3);font-size:11.5px}.st .w{font-size:11.5px;color:var(--amber)}
+.ar{color:var(--tx3);font-size:18px;padding:0 3px;align-self:center}
+.mx td{text-align:center;padding:5px}.mx td:first-child{text-align:left}
+.cell{display:inline-block;width:46px;border-radius:5px;padding:2px 0;font-size:12px;cursor:pointer}
+.L3{background:rgba(61,214,140,.22);color:var(--ok)}.L2{background:rgba(34,211,238,.18);color:var(--cyan)}.L1{background:rgba(245,165,36,.2);color:var(--amber)}.L0{background:rgba(240,69,79,.2);color:var(--crim)}
+.chain{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.chain span{background:var(--s2);border:1px solid var(--ln2);border-radius:7px;padding:4px 9px}
+.body p{margin:0 0 8px;line-height:1.75}.body sup{color:var(--cyan)}
+.tl{border-left:2px solid var(--ln2);padding-left:12px;margin-left:4px}.tl div{margin-bottom:8px;position:relative}.tl div:before{content:"";position:absolute;left:-17px;top:6px;width:8px;height:8px;border-radius:4px;background:var(--ln2)}.tl div.k:before{background:var(--ok)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--s3);border:1px solid var(--cyan);color:var(--tx);padding:9px 18px;border-radius:9px;display:none;z-index:50;max-width:700px}
+.note{background:rgba(180,156,255,.08);border:1px dashed var(--vio);border-radius:8px;padding:8px 12px;color:var(--tx2);margin-bottom:12px;font-size:12.5px}
+.filt{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.filt a{border:1px solid var(--ln2);border-radius:14px;padding:2px 11px;color:var(--tx2);font-size:12.5px}.filt a.on{border-color:var(--cyan);color:var(--cyan)}
+.lp ol{margin:0;padding-left:18px;line-height:1.8}.lp .p{color:var(--ok)}
+<style>
+/* 25 就绪图 */
+.ch{display:inline-flex;flex-direction:column;min-width:118px;border-radius:7px;padding:5px 8px;margin:3px 6px 3px 0;cursor:pointer;border:1px solid transparent;vertical-align:top}
+.ch b{font-size:12.5px;font-weight:400}.ch i{font-style:normal;font-size:11.5px;opacity:.9}
+.ch:hover,.ch.sel{border-color:var(--cyan)}
+.G{background:rgba(61,214,140,.14);color:var(--ok)}.A{background:rgba(245,165,36,.14);color:var(--amber)}.R{background:rgba(240,69,79,.18);color:var(--crim)}
+.drow td{padding:8px 6px}.drow td:first-child{width:150px;white-space:nowrap}
+.lv{font-size:11px;border-radius:8px;padding:0 6px;border:1px solid var(--ln2);color:var(--tx2);white-space:nowrap}
+.lv1{border-color:var(--amber);color:var(--amber)}.lv2{border-color:var(--cyan);color:var(--cyan)}.lv3{border-color:var(--ok);color:var(--ok)}
+.st2{font-size:11.5px;border-radius:8px;padding:0 7px;background:var(--s3);color:var(--tx2);white-space:nowrap}
+.hide{display:none!important}
+.slot{background:var(--s2);border-radius:7px;padding:7px 9px;margin-bottom:6px}
+.ty{font-size:11px;border-radius:5px;padding:0 5px;background:var(--s3);color:var(--cyan);font-family:Consolas,monospace}
+/* 26 按控制项 */
+.hm{border-collapse:separate;border-spacing:3px}.hm td{padding:0;border:0}.hm th{border:0;padding:2px 4px;text-align:center}
+.hm td.nm{padding:4px 8px 4px 0;white-space:nowrap;cursor:pointer}.hm td.nm:hover{color:var(--cyan)}
+.hc{width:96px;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;border:1px solid transparent}
+.hc:hover,.sel .hc{border-color:var(--cyan)}
+.q0{background:rgba(240,69,79,.22);color:var(--crim)}.q1{background:rgba(245,165,36,.18);color:var(--amber)}.q2{background:rgba(34,211,238,.16);color:var(--cyan)}.q3{background:rgba(61,214,140,.22);color:var(--ok)}
+.dh td{padding-top:10px!important;color:var(--tx3);font-size:12px}
+.seg{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px}.seg i{display:block;height:100%}
+.bk{font-size:10.5px;border:1px solid var(--vio);color:var(--vio);border-radius:6px;padding:0 4px;margin-left:4px}
+.cpb{background:var(--s2);border-radius:7px;padding:7px 9px;margin-bottom:6px}
+.pill{display:inline-block;font-size:11px;border-radius:6px;padding:0 5px;margin:2px 3px 0 0}
+.sc{font-size:11px;color:var(--tx3);width:46px;text-align:right}
+tr.sel td.nm{color:var(--cyan)}
+/* 本版新增 */
+.hd2{display:flex;align-items:flex-start;gap:12px}.hd2 .r{margin-left:auto;display:flex;gap:8px;align-items:center;padding-top:4px}
+.sum{display:flex;gap:18px;background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:9px 14px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
+.sum b{font-size:18px;margin-right:4px}.sum span{color:var(--tx3);font-size:12px}
+.qt td{padding:7px 6px}.qt tr.sel td{background:var(--s2)}
+.pri{display:inline-block;min-width:30px;text-align:center;border-radius:6px;font-weight:700;font-size:12px;padding:1px 0}
+.p-h{background:rgba(240,69,79,.2);color:var(--crim)}.p-m{background:rgba(245,165,36,.18);color:var(--amber)}.p-l{background:var(--s3);color:var(--tx2)}
+.kd{font-size:11.5px;border-radius:6px;padding:0 6px;white-space:nowrap;display:inline-block}
+.k-gap{background:rgba(34,211,238,.14);color:var(--cyan)}.k-upd{background:rgba(180,156,255,.16);color:var(--vio)}
+.late{color:var(--crim);font-size:11.5px;display:block}
+.ld{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.ld div{background:var(--s2);border-radius:7px;padding:5px 10px;font-size:12px;color:var(--tx2)}
+.mt{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:10px 12px}
+.mt .v{font-size:20px;font-weight:700}.mt .n{color:var(--tx2);font-size:12.5px}.mt .d{font-size:11.5px;color:var(--tx3)}
+.mt svg{display:block;width:100%;height:36px;margin:4px 0 2px}
+.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--ln)}
+.ib .why3{display:grid;grid-template-columns:1fr 1fr 150px;gap:10px;margin:8px 0}
+.ib .why3 div{background:var(--s2);border-radius:7px;padding:7px 10px}.ib .why3 i{font-style:normal;color:var(--tx3);font-size:12px;display:block}
+.ib.k-ok{border-left-color:var(--ok)}.ib.k-int{border-left-color:var(--cyan)}.ib.k-col{border-left-color:var(--vio)}.ib.k-rev{border-left-color:var(--tx3)}.ib.k-cf{border-left-color:var(--crim)}
+.ex label{display:inline-flex;gap:5px;align-items:center;margin:3px 14px 3px 0;color:var(--tx2)}
+.ex .opt{background:var(--s2);border:1px solid var(--ln2);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+.ex .opt.on{border-color:var(--cyan)}
+.ex h4{margin:12px 0 6px;font-size:13px;color:var(--tx2);font-weight:400}
+.sel2 a{display:inline-block;border:1px solid var(--ln2);border-radius:14px;padding:2px 11px;color:var(--tx2);font-size:12.5px;margin:2px 4px 2px 0}.sel2 a.on{border-color:var(--cyan);color:var(--cyan)}
+.why td:first-child{width:26px;color:var(--tx3)}.why td:nth-child(2){width:180px;font-weight:700}.why td:nth-child(3){width:300px;color:var(--tx2)}
+.ta{background:var(--s2);border:1px solid var(--ln2);border-radius:8px;padding:10px;min-height:76px;color:var(--tx);width:100%;font:inherit;resize:vertical}
+.dif{background:var(--s2);border-radius:8px;padding:8px 10px;margin-top:8px;color:var(--tx2)}.dif del{color:var(--crim)}.dif ins{color:var(--ok);text-decoration:none}
+.ib.k-cap{border-left-color:var(--amber)}.kd.k-cap{background:rgba(245,165,36,.16);color:var(--amber)}
+.why2 td{font-size:12.5px;line-height:1.6}.why2 td:first-child{width:24px;color:var(--tx3)}.why2 td:nth-child(2){width:40%}.why2 td:nth-child(4){width:160px}
+.src{display:block;font-size:11px;color:var(--tx3);word-break:break-all;margin-top:3px}
+.vf{font-size:10.5px;border-radius:6px;padding:0 5px;margin-left:4px;border:1px solid var(--ln2);color:var(--tx3);white-space:nowrap}
+.vf.v1{border-color:rgba(61,214,140,.5);color:var(--ok)}.vf.v2{border-color:rgba(245,165,36,.6);color:var(--amber)}.vf.v3{border-color:rgba(240,69,79,.6);color:var(--crim)}
+.sec{display:flex;gap:8px;align-items:center;margin:18px 0 8px;font-size:15.5px;font-weight:700}.sec .no{background:var(--s3);color:var(--cyan);border-radius:6px;padding:0 8px;font-size:12px;font-weight:400}.sec .muted{font-size:12px;font-weight:400}
+.act4 > div{background:var(--s2);border-radius:8px;padding:9px 11px}.act4 h4{margin:0 0 6px;font-size:13.5px}.act4 ul{margin:0;padding-left:16px;color:var(--tx2);line-height:1.75}
+.badge{font-size:11px;background:rgba(34,211,238,.16);color:var(--cyan);border-radius:8px;padding:0 6px}
+</style></head><body>
+<div class="side">
+<div class="logo">安全咨询平台</div>
+<div class="grp">知识中心</div>
+<a class="it" data-go="task" data-r="cemo">我的任务 <span class="tag" id="sbW">8</span><span id="sbT" class="hide"></span></a>
+<a class="it" data-go="health" data-r="cemo">知识健康</a>
+<a class="it" data-go="use" data-r="em">使用与反馈</a>
+<a class="it" data-go="expert" data-r="emo">专家图谱</a>
+<a class="it" data-go="drop" data-r="cemo">投料箱 <span style="font-size:11px">补充</span></a>
+<a class="it" data-go="plan" data-r="o">目标与规则</a>
+<a class="it" data-go="mplan" data-r="o">月度建设计划</a>
+<div class="grp">说明</div>
+<a class="it" data-go="why" data-r="cemo">本版优化说明</a>
+</div>
+<div class="main">
+<div class="top"><span class="crumb" id="crumb">知识中心</span>
+<div class="role" id="role"><a data-r="c">顾问</a><a data-r="e" class="on">知识专家</a><a data-r="m">知识管理员</a><a data-r="o">负责人</a></div></div>
+<div class="note" id="rn"></div>
+
+
+<!-- ============ 知识健康 ============ -->
+<div class="view" id="v-health">
+<div class="hd2"><div><h1>知识健康</h1>
+<div class="sub">看清楚知识还缺什么、哪些要更新。缺口识别、获取、起草、审核、去重都在后台自动跑，这里只看结果；要人做的事在“我的任务”。</div></div>
+<div class="r r-emo"><span class="muted" style="font-size:12px">全量明细不上页面</span><a class="btn2" onclick="show('export')">导出知识全景</a></div></div>
+<div class="tabs" id="htabs"><a data-t="ov" class="on">总览</a><a data-t="chap">下钻 · 按章节</a><a data-t="ctl" class="r-emo">下钻 · 按控制项</a></div>
+
+<div class="hv" id="h-ov">
+<div class="filt"><span class="muted" style="padding-top:2px">行业</span><a class="on">银行</a><a>电力</a><a>通用</a>
+<span class="muted" style="padding:2px 0 0 14px">地区</span><a class="on">中国大陆</a><a>东南亚</a><a>非洲 7 国</a><a>港澳</a>
+<span class="muted" style="margin-left:auto;padding-top:2px">示意数字，非实测</span></div>
+<div class="card"><h3>总体 · 能不能接项目 <span class="muted" style="font-weight:400;font-size:12px">· 银行 · 中国大陆 · 三类知识各自够不够写</span></h3>
+<table id="ov"></table>
+<div class="muted" style="margin-top:6px">外部公共 = 法规、标准、解读、映射（自动采集、Agent 加工）；公司方法 = 题库、评分锚定、模板、制度母版（Agent 起草、专家认可）；公司实践 = 做法、踩坑、基准数据、案例（只能从项目和人来）。点产品看章节。</div></div>
+
+
+<div class="g2">
+<div class="card"><h3>本月新增候选从哪来 <span class="muted" style="font-weight:400;font-size:12px">· 12 月 · 64 条 · 在工作中留存为主</span></h3>
+<div class="seg" style="height:12px;margin-bottom:10px"><i style="width:59%;background:var(--amber)"></i><i style="width:27%;background:var(--cyan)"></i><i style="width:9%;background:var(--vio)"></i><i style="width:5%;background:var(--tx3)"></i></div>
+<div class="kv"><span><span class="am">■</span> 工作中留存 · 交付件改写 21 · 确认卡不按推荐 11 · 标“不对” 6</span><b class="am">38</b></div>
+<div class="kv"><span><span class="cy">■</span> 公开资料自动采集（采集机白名单）</span><b>17</b></div>
+<div class="kv"><span><span class="vi">■</span> 结项复盘</span><b>6</b></div>
+<div class="kv"><span><span class="muted">■</span> 投料箱（补充渠道）</span><b>3</b></div>
+<div class="muted" style="font-size:12px;margin-top:6px">顾问改写 Agent 的内容、在确认卡上不按推荐选、标“不对”时，系统自动抽出候选、去标识，送对口专家认可；顾问不用另外写。严格档项目、客户未同意回流的项目不留存。</div></div>
+<div class="card"><h3>保鲜 <span class="muted" style="font-weight:400;font-size:12px">· 每条知识都有负责人、复审日期、来源版本</span></h3>
+<div class="g4" style="gap:8px;margin-bottom:10px">
+<div class="kpi"><b class="ok">100%</b><span>有负责人（1,284 条）</span></div>
+<div class="kpi"><b class="ok">96%</b><span>在复审期内</span></div>
+<div class="kpi"><b>98%</b><span>来源为现行版本</span></div>
+<div class="kpi"><b class="am">23</b><span>30 天内到期</span></div></div>
+<table id="fresh"></table>
+<div class="muted" style="margin-top:6px;font-size:12px">到期前 14 天自动进“我的任务”的工作队列；来源换版当天进队列并列出受影响的映射、槽位、在办项目。</div></div></div>
+<div class="g2">
+<div class="card"><h3>分级生命周期 <span class="muted" style="font-weight:400;font-size:12px">· 自动升降，人只在认可和复审时介入</span></h3>
+<div class="chain" style="margin-bottom:10px"><span><span class="lv lv1">AI 基线</span> 412 条</span><span class="muted">→ 专家认可 →</span><span><span class="lv lv2">专家认可</span> 655 条</span><span class="muted">→ ≥ 3 个项目采纳且未被推翻 →</span><span><span class="lv lv3">多项目验证</span> 217 条</span></div>
+<div class="seg" style="height:12px;margin-bottom:10px"><i style="width:32%;background:var(--amber)"></i><i style="width:51%;background:var(--cyan)"></i><i style="width:17%;background:var(--ok)"></i></div>
+<div class="kv"><span>本月自动升级</span><b class="ok">↑ 14 条</b></div>
+<div class="kv"><span>本月自动降级（被推翻、常被改写、标“不对”）</span><b class="cr">↓ 5 条 · 已进队列</b></div>
+<div class="kv"><span>AI 基线写进交付件时</span><span class="t2">提示“待专家复核”，顾问看得见</span></div>
+<div class="kv"><span>分级权重（就绪度计算）</span><span class="t2">0.5 / 0.8 / 1.0，通用条目顶用 ×0.8</span></div></div>
+<div class="card r-emo"><h3>质量抽检 <span class="muted" style="font-weight:400;font-size:12px">· 内容标准核对（KCS 原称 AQI）· 每月随机抽 30 条，抽检人不抽自己认可的</span></h3>
+<div class="g4" style="gap:8px;margin-bottom:8px">
+<div class="kpi"><b class="ok">92</b><span>12 月质量分（目标 ≥ 90）</span></div>
+<div class="kpi"><b>89 → 92</b><span>近 3 个月</span></div>
+<div class="kpi"><b class="am">2</b><span>低于 90 的负责人 · 辅导</span></div>
+<div class="kpi"><b class="cr">3</b><span>抽出的问题条目 · 已进队列</span></div></div>
+<table><tr><th>按负责人</th><th>10 月</th><th>11 月</th><th>12 月</th><th style="width:20px"></th><th>按领域</th><th>10 月</th><th>11 月</th><th>12 月</th></tr>
+<tr><td>专家甲</td><td>91</td><td>93</td><td class="ok">94</td><td></td><td>SOC</td><td>90</td><td>92</td><td class="ok">93</td></tr>
+<tr><td>专家乙</td><td>90</td><td>89</td><td class="am">88</td><td></td><td>ISO</td><td>88</td><td>90</td><td class="ok">91</td></tr>
+<tr><td>专家己</td><td>87</td><td>90</td><td class="ok">92</td><td></td><td>IRE</td><td>87</td><td>86</td><td class="am">86</td></tr>
+<tr><td>顾问丙（贡献者）</td><td>84</td><td>86</td><td class="am">89</td><td></td><td>DSM</td><td class="muted">样本不足</td><td>85</td><td class="am">88</td></tr></table>
+<div class="muted" style="font-size:12px;margin-top:6px">分数用于辅导和改进内容标准，不用于考核个人；低于 90 由知识管理员约一次辅导，领域连续 2 个月低于 90 进季度管理评审。</div></div>
+</div>
+
+<div class="card"><h3>结果指标 <span class="muted" style="font-weight:400;font-size:12px">· 按交付质量衡量，不数条目；趋势取自每月 1 日的自动快照（7～12 月）</span></h3>
+<div class="g5" id="mets"></div></div>
+<div class="card r-emo"><h3>抽检清单 <span class="muted" style="font-weight:400;font-size:12px">· 每条逐项判是 / 否，错一项按 2 倍扣分</span></h3>
+<div class="g2" style="grid-template-columns:1fr 420px;align-items:start"><div><table><tr><th style="width:24px"></th><th>检查项</th><th style="width:80px">本月不合格</th></tr>
+<tr><td class="muted">1</td><td>唯一：库里没有意思相同的另一条</td><td>1</td></tr>
+<tr><td class="muted">2</td><td>完整：适用情形、做法、依据、适用范围都有</td><td>2</td></tr>
+<tr><td class="muted">3</td><td>清楚：一条只讲一件事，读一遍能用</td><td>0</td></tr>
+<tr><td class="muted">4</td><td>标题对题</td><td>0</td></tr>
+<tr><td class="muted">5</td><td>依据链接有效、为现行版本</td><td>1</td></tr>
+<tr><td class="muted">6</td><td>元数据正确：产品、行业、地区、分级、负责人、复审日期</td><td>1</td></tr>
+<tr><td class="muted">7</td><td>去标识干净：无客户名、人名、IP、可识别规模 <span class="muted">· 本平台加项</span></td><td>0</td></tr>
+<tr><td class="muted">8</td><td>措辞在资质边界内：只写差距分析、符合性初判、整改建议 <span class="muted">· 本平台加项</span></td><td>0</td></tr></table>
+</div><div><div class="cpb" style="margin-top:8px;font-size:12px"><span class="muted">样例</span> PIT-0107 编制漏算轮休与培训 · 抽检人专家乙 · 8 项过 7 项（第 5 项：依据链接失效）→ 已进队列，派负责人专家甲</div>
+<div class="muted" style="font-size:12px;margin-top:4px">技术对错靠“用即复核”（写稿时引用、改写、标“不对”）；抽检只看是否符合内容标准。</div></div></div></div>
+</div>
+
+<div class="hv hide" id="h-chap">
+<div class="filt"><span class="muted" style="padding-top:2px">产品</span><a class="on">SOC</a><a onclick="toast('示意只画了 SOC × 银行，其他产品同样按交付件章节展开')">IRE</a><a onclick="toast('示意只画了 SOC × 银行')">ISO</a>
+<span class="muted" style="padding:2px 0 0 14px">行业</span><a class="on">银行</a><span class="muted" style="margin-left:auto;padding-top:2px">示意只画了 4 个红格的槽位明细</span></div>
+<div class="gl">
+<div class="card"><h3>SOC × 银行 · 按章节 <span class="muted" style="font-weight:400;font-size:12px">· 点章节看槽位</span></h3>
+<table id="mx"></table>
+<div class="muted" style="margin-top:8px">就绪度 = 章节各槽位按分级加权（AI 基线 0.5 / 专家认可 0.8 / 多项目验证 1.0，通用条目顶用 ×0.8）；必填槽位空着整章标红。绿 ≥ 70% 够写；橙 50～69% 能写但提示把握不大；红为缺格。缺格状态：自动获取中 / 等专家 / 等成稿 / 等项目沉淀。</div></div>
+<div class="card" id="dd" style="position:sticky;top:10px"><h3>点左侧章节</h3><div class="t2">看这一章的槽位、填的条目和分级、卡在哪。</div></div>
+</div></div>
+
+<div class="hv hide" id="h-ctl">
+<div class="sub" style="margin-top:-4px">检查点上挂的判断工具齐不齐。D4 判现状、D5 提建议都靠它；补一处，所有用到它的章节一起涨。缺格自动进“我的任务”，这里只看全貌、定先后。</div>
+<div class="filt" id="cfl"><span class="muted" style="padding-top:2px">适用</span><a class="on">银行（32 项 · 98 个检查点）</a><a onclick="toast('切到电力：通用 27 项 + 电力专属 5 项')">电力</a>
+<span class="muted" style="padding:2px 0 0 14px">显示</span><a class="on" data-f="gap">只看有缺的</a><a data-f="all">全部</a>
+<span class="muted" style="padding:2px 0 0 14px">排序</span><a class="on" data-o="dom">按能力域</a><a data-o="pri">按优先级（影响章节 × 缺处）</a>
+<span class="muted" style="margin-left:auto;padding-top:2px">控制项、检查点、映射为真实 v0；覆盖为示意</span></div>
+<div class="card"><h3>能力域 · 五类判断工具的完整度</h3><table id="cdm"></table>
+<div class="muted" style="margin-top:6px">每段 = 该域检查点里有这类工具的比例；颜色：<span class="q3" style="padding:0 5px;border-radius:4px">多项目验证</span> <span class="q2" style="padding:0 5px;border-radius:4px">专家认可</span> <span class="q1" style="padding:0 5px;border-radius:4px">AI 基线</span> <span class="q0" style="padding:0 5px;border-radius:4px">缺</span></div></div>
+<div class="gl">
+<div class="card"><h3>控制项热力图 <span class="muted" style="font-weight:400;font-size:12px" id="ccnt"></span></h3>
+<table class="hm" id="chm"></table>
+<div class="muted" style="margin-top:6px">格内 = 有这类工具的检查点数 / 需要的检查点数；颜色取该格最弱的分级；基准数据只对需要数值的控制项算（编制、人效、指标、成本等），其余标“不需要”。点控制项看检查点。</div></div>
+<div class="card" id="cdd" style="position:sticky;top:10px"><h3>点左侧控制项</h3><div class="t2">看它的检查点各缺什么、用在哪几章、对应哪些标准条款。</div></div>
+</div></div>
+</div>
+
+<!-- ============ 导出知识全景 ============ -->
+<div class="view" id="v-export">
+<div class="hd2"><div><h1>导出知识全景</h1>
+<div class="sub">页面只放要做的事，全量明细在这里导出。只含元数据和编号，不含客户原文；生成走后台任务，好了在“我的任务”里取。</div></div>
+<div class="r"><a class="btn2" onclick="show('health')">返回知识健康</a></div></div>
+<div class="gl ex">
+<div class="card">
+<h3>1 · 范围</h3>
+<h4>产品</h4><div class="sel2" data-multi="1"><a class="on">SOC 安全运营</a><a class="on">ISO 27001 体系建设</a><a>IRE 应急响应</a><a>DSM 数据安全管理</a><a>NSG 安全治理规划</a><a>全部</a></div>
+<h4>行业</h4><div class="sel2" data-multi="1"><a class="on">银行</a><a>电力</a><a class="on">通用</a></div>
+<h4>地区</h4><div class="sel2" data-multi="1"><a class="on">中国大陆</a><a>东南亚</a><a>非洲 7 国</a><a>港澳</a></div>
+<h3 style="margin-top:16px">2 · 内容</h3>
+<div class="opt on"><label><input type="checkbox" checked> <b>章节 × 槽位 × 条目</b></label><div class="muted" style="font-size:12px">产品、交付件、章节、就绪度；槽位编号、类型、必填；填的条目编号、标题、分级、适用范围、负责人、复审日期；缺格状态</div></div>
+<div class="opt on"><label><input type="checkbox" checked> <b>控制项 × 检查点 × 工具</b></label><div class="muted" style="font-size:12px">能力域、控制项、检查点；题库、评分锚定、判断规则、建议模板、基准数据各自的条目编号与分级；用在哪几章</div></div>
+<div class="opt on"><label><input type="checkbox" checked> <b>标准映射</b></label><div class="muted" style="font-size:12px">标准条款号与标题 → 控制项；关系类型（等价、子集、超集、交集）、强度、理由、版本</div></div>
+<div class="opt on"><label><input type="checkbox" checked> <b>来源与版本</b></label><div class="muted" style="font-size:12px">来源编号、发布机构、版本与生效日期、采集批次哈希、是否现行；公司条目的贡献者编号与被引用次数</div></div>
+<div class="opt"><label><input type="checkbox"> <b>知识工作队列快照</b></label><div class="muted" style="font-size:12px">缺与更新各条的优先级、派给、状态、到期（在办项目只列编号）</div></div>
+<h3 style="margin-top:16px">3 · 格式</h3>
+<div class="sel2" id="fmt"><a class="on">Excel（每类一个工作表，可筛选）</a><a>离线 HTML（单文件，不联网可打开，可下钻）</a></div>
+<div class="note" style="margin-top:12px">只含元数据和编号：不含条目正文、不含客户原文；在办项目只列项目编号；严格档项目不出现。生成和下载都记审计（只记范围和行数）。</div>
+<div style="display:flex;gap:8px;align-items:center"><a class="btn" onclick="genExport()">生成（后台任务）</a><span class="muted" id="exEst">预计 4 个工作表 + 说明 · 约 4,600 行 · 1～2 分钟</span></div>
+</div>
+<div>
+<div class="card"><h3>预览 · 将生成的工作表</h3><table>
+<tr><th>工作表</th><th>一行是</th><th>约行数</th></tr>
+<tr><td>章节槽位</td><td>一个槽位 × 一条条目</td><td>1,940</td></tr>
+<tr><td>控制项工具</td><td>一个检查点 × 一类工具</td><td>490</td></tr>
+<tr><td>标准映射</td><td>一条条款 → 控制项</td><td>1,215</td></tr>
+<tr><td>来源与版本</td><td>一个来源版本</td><td>960</td></tr>
+<tr><td class="muted">说明</td><td class="muted">字段释义、范围、生成时间</td><td class="muted">—</td></tr></table></div>
+<div class="card"><h3>最近导出 <span class="muted" style="font-weight:400;font-size:12px">· 也在“我的任务”里</span></h3><table id="exl">
+<tr><th>范围</th><th>格式</th><th>状态</th></tr>
+<tr><td>SOC · 银行 · 中国大陆</td><td>Excel</td><td><span class="chip c-ok">已完成 · 11-28</span></td></tr></table></div>
+<div class="card"><h3>月度快照 <span class="muted" style="font-weight:400;font-size:12px">· 每月 1 日自动存，用来看趋势</span></h3><table>
+<tr><th>快照</th><th>就绪度（SOC × 银行）</th><th></th></tr>
+<tr><td>12-01</td><td>74%</td><td><a class="btn2 sm" onclick="toast('离线 HTML 已在我的任务里')">取</a></td></tr>
+<tr><td>11-01</td><td>66%</td><td><a class="btn2 sm" onclick="toast('离线 HTML 已在我的任务里')">取</a></td></tr>
+<tr><td>10-01</td><td>58%</td><td><a class="btn2 sm" onclick="toast('离线 HTML 已在我的任务里')">取</a></td></tr></table>
+<div style="margin-top:8px"><a class="btn2 sm" onclick="toast('两期对比：新增条目、升降级、补上的缺格、新出现的缺格')">对比两期</a></div>
+<div class="muted" style="margin-top:6px;font-size:12px">知识健康页的趋势线就取自这些快照。</div></div>
+</div></div></div>
+
+<!-- ============ 我的任务 ============ -->
+<div class="view" id="v-task">
+<h1>我的任务</h1><div class="sub">只放等人处理的事，同一件事只出现一次。“我的”是派给你的卡，按到期排，做完即消失；“全组”是同一批事项的表格，供知识专家/管理员改派、调优先级。机器正在补的不列（在知识健康的格子里注明“自动补齐中”），卡住或超时才变成卡。导出文件在页底取，保留 7 天。</div>
+<div class="tabs" id="scope"><a data-s="me" class="on">我的 <span class="tag" id="scN"></span></a><a data-s="all" class="r-em">全组</a></div>
+<div class="filt"><a class="on">全部</a><a>知识</a><a>项目</a><span class="muted" style="margin-left:auto;padding-top:2px">示意：知识类与项目侧待办合在一起，用筛选分开</span></div>
+<div id="sMe">
+<div class="gl">
+<div>
+<div class="filt" id="wf"><a class="on" data-k="all">全部</a><a data-k="cap">工作中留存</a><a data-k="ok">认可卡</a><a data-k="int">萃取题</a><a data-k="col">征集</a><a data-k="itv">访谈预约</a><a data-k="rev">复审</a>
+<span class="muted" style="margin-left:auto;padding-top:2px">超时 3 个工作日提醒，7 天升级给负责人；不替你决定、不阻塞交付</span></div>
+<div id="wl"></div>
+<div class="muted hide" id="wEmpty" style="padding:30px 0;text-align:center">没有要你处理的事。</div>
+</div>
+<div>
+<div class="card" id="wLoad"></div>
+<div class="card" id="wMine"></div>
+</div></div></div>
+<div id="sAll" class="hide">
+<div id="queue"></div><div class="hide" id="qsum"></div>
+<div class="gl">
+<div class="card"><h3>知识工作队列 <span class="muted" style="font-weight:400;font-size:12px">· 全组等人处理的缺与更新，按优先级排；处理完自动消失</span></h3>
+<div class="filt" id="qf"><a class="on" data-f="all">全部</a><a data-f="gap">缺</a><a data-f="upd">要更新</a><a data-f="cap">工作中留存</a><a data-f="late">超时</a>
+<span class="muted" style="margin-left:auto;padding-top:2px;font-size:12px">优先级 = 需要日期紧迫度 × 影响章节数 × 推翻风险</span></div>
+<table class="qt" id="qt"></table>
+</div>
+<div><div class="card"><h3>本周负荷</h3><div class="ld" id="qload"></div></div>
+<div class="card" id="qd" style="position:sticky;top:10px"><h3>点左侧一条</h3><div class="t2">看缺什么或为什么要更新、影响哪些章节和在办项目、派给谁、卡在哪。</div></div></div>
+</div></div>
+<div class="card hide" id="qro"></div>
+
+<div class="card"><h3>后台任务结果</h3><table id="tl">
+<tr><th>任务</th><th>提交</th><th>状态</th><th></th></tr>
+<tr><td>知识全景导出 · SOC · 银行 · 中国大陆 · Excel</td><td>11-28 16:20</td><td><span class="chip c-ok">已完成 · 3,915 行</span></td><td><a class="btn2 sm" onclick="toast('下载（示意）：只含元数据和编号')">下载</a></td></tr>
+<tr><td>月度快照 · 12-01 · 全部产品 · 离线 HTML</td><td>12-01 02:00 自动</td><td><span class="chip c-ok">已完成</span></td><td><a class="btn2 sm" onclick="toast('下载（示意）')">下载</a></td></tr></table></div></div>
+
+<!-- ============ 使用与反馈 ============ -->
+<div class="view" id="v-use">
+<h1>使用与反馈</h1><div class="sub">知识用得怎么样。过时、低采纳、常被改写的条目已自动进工作队列，这里不用处理。</div>
+<div class="g3" style="margin-bottom:12px">
+<div class="kpi"><b>86%</b><span>交付件引用命中率</span></div>
+<div class="kpi"><b class="am">12</b><span>过时或低采纳条目 · 已自动进复审</span></div>
+<div class="kpi"><b>3.5 小时</b><span>专家本月投入（认可卡 41 张、萃取题 6 道）</span></div></div>
+<div class="card"><h3>自动进复审的条目 <span class="muted" style="font-weight:400;font-size:12px">· 已成“我的知识工作”待办，不用在这里处理</span></h3>
+<table><tr><th>条目</th><th>用于</th><th>为什么</th><th>分级</th><th>待办给</th></tr>
+<tr><td>SOC 分析师人效参考值（每人每日告警）</td><td>D5 人员编制测算</td><td>近 3 个项目 2 次被改写</td><td><span class="lv lv2">专家认可</span> → <span class="lv lv1">降级复审</span></td><td>知识专家</td></tr>
+<tr><td>银行业监管通知摘要（旧版）</td><td>D4 行业监管要求</td><td>有新版，旧版到期</td><td><span class="lv lv3">多项目验证</span></td><td>自动采集新版 · 专家核一眼</td></tr>
+<tr><td>值班交接制度母版 v0</td><td>D6 值班与交接制度</td><td>被标“不对” 1 次</td><td><span class="lv lv1">AI 基线</span></td><td>知识专家</td></tr>
+<tr><td>告警分级示例表</td><td>D5 运营指标</td><td>半年未被采纳</td><td><span class="lv lv2">专家认可</span></td><td>知识管理员（作废或保留）</td></tr></table></div>
+<div class="card"><h3>被引用最多的公司知识 <span class="muted" style="font-weight:400;font-size:12px">· 贡献者在“我的知识工作”里看得到自己的数字</span></h3>
+<table><tr><th>条目</th><th>分级</th><th>贡献者</th><th>近 90 天被引用</th><th>采纳项目</th></tr>
+<tr><td>PIT-0107 编制漏算轮休与培训</td><td><span class="lv lv3">多项目验证</span></td><td>专家甲</td><td>31</td><td>4</td></tr>
+<tr><td>MTD-0412 三班 / 两班倒编制模型</td><td><span class="lv lv1">AI 基线</span></td><td>Agent 起草 · 专家甲在审</td><td>18</td><td>2</td></tr>
+<tr><td>堡垒机接入动态口令单列高优先级</td><td><span class="lv lv2">专家认可</span></td><td>顾问丙</td><td>12</td><td>2</td></tr></table></div></div>
+
+<!-- ============ 投料箱 ============ -->
+<div class="view" id="v-drop">
+<h1>投料箱</h1><div class="sub">补充渠道。项目里的经验大多已在工作中自动留存（你改写 Agent 的内容、确认卡上的判断、标“不对”），不用再交；这里只交工作之外想到的经验和手上的公开资料，交了后面不用管。</div>
+<div class="g2"><div class="card"><h3>交一条经验或文件</h3><div class="t2" style="margin-bottom:8px">一句话：什么情形下、怎么做有效。提交前自动去掉客户名、IP、人名，给你看一眼再交；机密级内容（口令、密钥、漏洞细节、拓扑、业务数据）直接拒收。</div>
+<textarea class="ta" id="dropT">BANK-A 做差距分析时，远程运维堡垒机只做了口令认证，整改建议里把“堡垒机接入动态口令”单列为高优先级，客户接受度高、改造成本低。</textarea>
+<div style="margin-top:8px;color:var(--tx2)"><label><input type="checkbox"> 这是公司做法</label>　<label><input type="checkbox"> 推荐为黄金样例（写一句为什么好）</label> <span class="muted">都不勾：类型由机器判断。</span></div>
+<div style="margin-top:8px;display:flex;gap:8px"><a class="btn2" onclick="deid()">去标识预览</a><a class="btn hide" id="dropOk" onclick="toast('已提交；进度在右侧“我交的”')">确认并提交</a><a class="btn2" onclick="toast('批量上传：拖入文件夹或压缩包；逐份去标识预览后再交')">交文件 / 批量</a></div>
+<div class="dif hide" id="dif"></div></div>
+<div class="card"><h3>我交的 · 我报的</h3><table><tr><th>内容</th><th>进度</th><th>被引用</th></tr>
+<tr><td>堡垒机动态口令整改经验</td><td><span class="chip c-ok">已入库 · 专家认可</span></td><td><b>12 次</b></td></tr>
+<tr><td>电力监控系统安全防护评估要点</td><td><span class="chip c-ok">已入库 · 多项目验证</span></td><td><b>27 次</b></td></tr>
+<tr><td>值班交接常见断点（11-29 交）</td><td><span class="muted">处理中</span></td><td class="muted">—</td></tr>
+<tr><td>某次演练的日志样本</td><td><span class="chip c-cr">未收：含业务数据样本</span></td><td class="muted">—</td></tr>
+<tr><td>我报“不对”：日志留存 6 个月</td><td><span class="chip c-am">已进冲突裁决 · 预计 12-05 回执</span></td><td class="muted">—</td></tr></table>
+<div class="muted" style="margin-top:6px">中间过程不展示，只告诉你结果；被退回时说明原因。被引用次数每天更新。</div></div></div></div>
+
+<!-- ============ 专家图谱 ============ -->
+<div class="view" id="v-expert">
+<h1>专家图谱</h1><div class="sub">谁懂什么。派认可卡、萃取题、访谈和复审都按这张图来。画像由系统按认可记录、项目履历、被引用自动生成，本人可更正，不用自己填。</div>
+<div class="filt"><span class="muted" style="padding-top:2px">按</span><a class="on">领域</a><a onclick="toast('按产品看：SOC、IRE、ISO、NSG、DSM 各有谁')">产品</a><a onclick="toast('按行业看：银行、电力、通用各有谁')">行业</a>
+<span class="muted" style="margin-left:auto;padding-top:2px">示意数字，非实测</span></div>
+<div class="card"><h3>谁懂什么 <span class="muted" style="font-weight:400;font-size:12px">· 认可过、被引用来自知识库；负荷取本周派工</span></h3>
+<table><tr><th style="width:120px">人</th><th>领域</th><th style="width:90px">产品</th><th style="width:96px">行业</th><th style="width:64px">认可过</th><th style="width:118px">被引用（90 天）</th><th style="width:200px">本周负荷</th><th>最近派给</th></tr>
+<tr><td><b>专家甲</b></td><td>运营组织与编制、日志与监测、监管条款映射</td><td>SOC、ISO</td><td>银行、通用</td><td>286</td><td>218</td><td><span class="cr">萃取题 3/3 已满</span> · 认可卡 12/40</td><td class="t2">换版复审、冲突裁决、工作中留存认可 2</td></tr>
+<tr><td><b>专家乙</b></td><td>电力监控系统防护、应急演练</td><td>IRE、ISO</td><td>电力</td><td>174</td><td>96</td><td>萃取题 1/3 · 认可卡 6/40</td><td class="t2">电力防护要点解读认可</td></tr>
+<tr><td><b>专家己</b></td><td>体系建设、内审</td><td>ISO</td><td>通用</td><td>92</td><td>57</td><td>认可卡 3/40</td><td class="t2">质量抽检（本月 10 条）</td></tr>
+<tr><td><b>顾问丙</b></td><td>SOC 编制测算、值班排班</td><td>SOC</td><td>银行</td><td>12</td><td>31</td><td>萃取题 1/3 <span class="cr">· 超时 4 天</span></td><td class="t2">萃取题：同规模编制实例</td></tr>
+<tr><td><b>顾问丁</b></td><td>外包管理、制度编写</td><td>SOC、DSM</td><td>银行、通用</td><td>8</td><td>14</td><td>征集卡 1</td><td class="t2">征集：外包管理办法成稿</td></tr>
+<tr><td><b>顾问戊</b></td><td>数据分类分级</td><td>DSM</td><td>通用 · 东南亚</td><td>5</td><td>9</td><td>征集卡 1</td><td class="t2">征集：数据分类分级清单成稿</td></tr></table>
+<div class="muted" style="font-size:12px;margin-top:6px">“认可过”只统计本人认可的条目；“被引用”统计这些条目在交付件里被引用的次数。只用于派活和找人，不用于考核。</div></div>
+<div class="g2">
+<div class="card"><h3>单点与缺人 <span class="muted" style="font-weight:400;font-size:12px">· 只有一个人懂、或没人懂的领域，防知识流失</span></h3>
+<table><tr><th style="width:170px">领域</th><th style="width:120px">懂的人</th><th style="width:110px">风险</th><th>自动安排</th></tr>
+<tr><td>IRE × 电力 · 应急演练</td><td>专家乙</td><td><span class="chip c-am">单点</span></td><td class="t2">01 月 2 场留存访谈 → 转写拆条目 → 认可</td></tr>
+<tr><td>ISO · 内审</td><td>专家己</td><td><span class="chip c-cr">单点 · 01 月轮岗</span></td><td class="t2">离岗前 30 天已排访谈 2 场；萃取题改派专家甲旁听</td></tr>
+<tr><td>DSM × 东南亚</td><td>顾问戊</td><td><span class="chip c-am">单点</span></td><td class="t2">结项复盘重点收；访谈 1 场</td></tr>
+<tr><td>SOC × 银行 · 预算区间</td><td>—</td><td><span class="chip c-cr">没人懂</span></td><td class="t2">BANK-A 结项复盘重点收（月度建设计划已列）</td></tr>
+<tr><td>SOC · 人员编制测算</td><td>专家甲、顾问丙</td><td><span class="chip c-ok">2 人</span></td><td class="muted">—</td></tr></table>
+<div class="muted" style="font-size:12px;margin-top:6px">单点、离岗、轮岗进季度管理评审；访谈的提纲由 Agent 备好，转写后自动拆条目送认可。</div></div>
+<div class="card"><h3>这张图怎么用</h3>
+<div class="kv"><span>认可卡、复审</span><span class="t2">派给该领域认可过最多、本周负荷未满的人</span></div>
+<div class="kv"><span>萃取题</span><span class="t2">派给项目履历里做过同类项目的人（含顾问）；每人每周 ≤ 3 道</span></div>
+<div class="kv"><span>访谈</span><span class="t2">萃取题答不透、单点领域、离岗或轮岗前 30 天自动排</span></div>
+<div class="kv"><span>交付后萃取</span><span class="t2">结项时按项目成员 × 领域出题，答案去标识后送认可</span></div>
+<div class="kv"><span>画像更新</span><span class="t2">每次认可、被引用、结项自动更新</span></div>
+<div class="kv"><span>找人问</span><span class="t2">顾问写稿卡住时，顾问对话里按这张图推荐可以问的人</span></div>
+<div style="margin-top:10px" class="r-em"><a class="btn2 sm" onclick="toast('可删去不熟的领域、补上系统没看到的履历；改动记审计')">更正我的画像</a></div></div>
+</div></div>
+
+<!-- ============ 目标与规则 ============ -->
+<div class="view" id="v-plan">
+<h1>目标与规则</h1><div class="sub">你只定三件事：覆盖目标、规则、每季度评审一次的决定。其余自动跑。</div>
+
+<div class="sec" id="p1">覆盖目标与规则</div>
+<div class="g2" style="grid-template-columns:380px 1fr">
+<div class="card"><h3>知识管理方针 <span class="muted" style="font-weight:400;font-size:12px">· 你定，年度复核</span></h3>
+<ol class="t2" style="margin:0;padding-left:18px;line-height:1.85">
+<li>知识为交付质量服务：按在办项目的需要建设，不追条目数。</li>
+<li>共享与保护平衡：客户资料只经去标识进知识区；严格档项目不留存；机密级内容一律不收。</li>
+<li>在工作中留存为主：改写、判断、标“不对”自动成候选；投料箱为补充。</li>
+<li>资质边界：平台与 Agent 只做差距分析、符合性初判、整改建议。</li>
+<li>持续改进：每月抽检，每季度管理评审。</li></ol></div>
+<div class="card"><h3>覆盖目标 <span class="muted" style="font-weight:400;font-size:12px">· 产品 × 行业 × 地区；新增一行后对应格子自动出现在知识健康并开始补</span></h3>
+<table><tr><th>产品</th><th>行业</th><th>地区</th><th>就绪目标</th><th>当前</th><th>目标日期</th><th>依据</th><th>状态</th></tr>
+<tr><td><b>SOC</b> 安全运营</td><td>银行、电力</td><td>中国大陆</td><td>关键章节 ≥ 70%，无红格</td><td class="am">74%（红格 4）</td><td>01-05</td><td>BANK-A 12-15 立项</td><td><span class="chip c-am">差 4 个红格</span></td></tr>
+<tr><td><b>ISO</b> 27001 体系建设</td><td>银行、电力</td><td>中国大陆</td><td>≥ 75%</td><td class="ok">81%</td><td>12-20</td><td>GRID-B 01-08 立项</td><td><span class="chip c-ok">达标</span></td></tr>
+<tr><td><b>IRE</b> 应急响应</td><td>电力</td><td>中国大陆</td><td>≥ 70%</td><td class="am">67%</td><td>01-31</td><td>年度重点</td><td><span class="chip c-am">按计划</span></td></tr>
+<tr><td><b>DSM</b> 数据安全管理</td><td>通用</td><td>东南亚</td><td>外部公共 ≥ 80%</td><td class="cr">38%</td><td>02-28</td><td>出海试点</td><td><span class="chip">自动补齐中</span></td></tr>
+<tr><td><b>NSG</b> 安全治理规划</td><td>—</td><td>—</td><td>暂不接</td><td class="muted">—</td><td>—</td><td>—</td><td><span class="chip">未规划</span></td></tr></table>
+<div style="margin-top:8px"><a class="btn" onclick="toast('新增后：自动识别缺口 → 自动获取 / 起草 / 派工 → 知识健康出现新格')">新增覆盖</a></div></div></div>
+
+<div class="g2">
+<div class="card"><h3>规则 <span class="muted" style="font-weight:400;font-size:12px">· 改了立即生效，记审计</span></h3>
+<div class="kv"><span>专家每周负荷上限</span><b>萃取题 ≤ 3 道 · 认可卡 ≤ 40 张</b></div>
+<div class="kv"><span>超时</span><b>3 个工作日提醒 · 7 天升级给负责人</b></div>
+<div class="kv"><span>优先级</span><b>需要日期紧迫度 × 影响章节数 × 推翻风险</b></div>
+<div class="kv"><span>工作中留存成候选</span><b>同向改写或不按推荐 ≥ 2 个项目</b></div>
+<div class="kv"><span>自动降级</span><b>近 3 个项目 ≥ 2 次改写，或推翻 1 次，或标“不对”</b></div>
+<div class="kv"><span>质量抽检</span><b>每月随机 30 条 · 低于 90 辅导</b></div>
+<div class="kv"><span>月度快照</span><b>每月 1 日 02:00，保留 24 个月</b></div></div>
+<div class="card"><h3>只有这几件要你定</h3><div class="t2" style="line-height:1.9">① 方针，新增或停用覆盖（产品、行业、地区）与就绪目标<br>② 新增公开资料来源（采集白名单）<br>③ 上面规则的调整（机器只提建议）<br>④ 升级到你的卡住项（超时 7 天、无人可派）<br>⑤ 每季度一次管理评审（下方）<br><span class="muted">其余全部自动；需要你时出现在“我的任务”。</span></div></div></div>
+
+<div class="sec" id="p5">管理评审 <span class="muted">· 每季度一次；材料自动备好，你只做决定</span></div>
+<div class="card"><h3>2026 年第四季度管理评审 <span class="muted" style="font-weight:400;font-size:12px">· 12-31 前完成 · 示意</span></h3>
+<div class="g2" style="grid-template-columns:300px 1fr">
+<div><div class="muted" style="font-size:12px;margin-bottom:4px">自动备好的输入</div>
+<div class="kv"><span>上季度决定的落实</span><b class="ok">3 / 3</b></div>
+<div class="kv"><span>结果指标趋势</span><span class="t2">4 项向好</span></div>
+<div class="kv"><span>质量抽检</span><span class="t2">IRE 连续 2 月 &lt; 90</span></div>
+<div class="kv"><span>单点与缺人</span><span class="t2">单点 3 · 没人懂 1</span></div>
+<div class="kv"><span>超时升级</span><span class="t2">1 项</span></div>
+<div class="kv"><span>机器提的规则建议</span><span class="t2">1 条</span></div></div>
+<div><div class="muted" style="font-size:12px;margin-bottom:4px">要你决定的</div>
+<table><tr><th>议题</th><th>建议</th><th style="width:190px">你的决定</th></tr>
+<tr><td>DSM × 东南亚就绪 38%，02-28 目标难达</td><td class="t2">目标顺延到 03-31，或加一个采集来源</td><td><a class="btn2 sm" onclick="toast('已记录：顺延到 03-31')">顺延</a> <a class="btn2 sm" onclick="toast('已记录：加来源，进采集白名单审批')">加来源</a></td></tr>
+<tr><td>ISO 内审只有专家己懂，01 月轮岗</td><td class="t2">离岗前 2 场留存访谈，专家甲旁听</td><td><a class="btn2 sm" onclick="toast('已记录：同意')">同意</a> <a class="btn2 sm" onclick="toast('已记录：另议')">另议</a></td></tr>
+<tr><td>IRE 抽检分连续 2 月低于 90</td><td class="t2">管理员组织一次辅导，补完整性写法</td><td><a class="btn2 sm" onclick="toast('已记录：同意')">同意</a></td></tr>
+<tr><td>规则建议：认可卡上限 40 → 30</td><td class="t2">专家投入已降到 3.5 小时/月，可减上限防积压</td><td><a class="btn2 sm" onclick="toast('已记录：采纳，下周生效')">采纳</a> <a class="btn2 sm" onclick="toast('已记录：不采纳')">不采纳</a></td></tr></table></div></div>
+<div style="margin-top:10px;display:flex;gap:8px;align-items:center"><a class="btn" onclick="toast('评审记录已存档，决定自动转成下季度跟踪项')">完成评审并存档</a><span class="muted" style="font-size:12px">ISO 30401 只要求按计划的间隔评审；每季度一次是本平台的安排。</span></div></div>
+</div>
+
+<!-- ============ 月度建设计划 ============ -->
+<div class="view" id="v-mplan">
+<h1>月度建设计划</h1><div class="sub">每月 1 日自动出，按即将开工的项目倒推；你确认后按计划派发。</div>
+<div class="card"><h3>12 月知识建设计划 · 自动生成</h3>
+<div class="g2"><div><b>上月补了什么</b><ul class="t2" style="margin:6px 0 0;padding-left:18px">
+<li>D6 制度包 5 份母版（AI 基线，专家认可 3 份）</li><li>D4 流程章 11 条做法（工作痕迹萃取，专家认可 9 条）</li><li>IRE × 电力：法规 6 份自动入库</li></ul></div>
+<div><b>还缺什么、卡在谁</b><ul class="t2" style="margin:6px 0 0;padding-left:18px">
+<li>SOC × 银行 D5 人员编制测算 · 等专家（萃取题未答 4 天）</li><li>SOC × 银行 D7 预算区间参考 · 等项目沉淀</li><li>SOC × 银行 D6 外包管理 · 等成稿（征集卡 2 张）</li></ul></div></div>
+<div style="margin-top:10px"><b>下月优先补</b><table style="margin-top:4px"><tr><th>章节</th><th>为什么先补</th><th>方式</th><th>到期</th></tr>
+<tr><td>SOC D5 人员编制测算</td><td>BANK-A 01-12 开写 D5</td><td>萃取题 → 做过 2 个同类项目的顾问</td><td>12-29</td></tr>
+<tr><td>SOC D8 行业对标数字</td><td>BANK-A、GRID-B 都要用</td><td>Agent 起草 v0 → 专家批量认可</td><td>01-05</td></tr>
+<tr><td>SOC D7 预算区间参考</td><td>暂无人能给</td><td>BANK-A 结项复盘重点收</td><td>项目结项</td></tr></table></div>
+<div style="margin-top:10px"><b>升级到你的</b><table style="margin-top:4px"><tr><th>事项</th><th>为什么到你</th><th>选一个</th></tr>
+<tr><td>专家甲本周萃取题已满 3/3，新题无人可派</td><td>同领域只有 1 位专家</td><td><a class="btn2 sm" onclick="toast('已顺延到下周')">顺延一周</a> <a class="btn2 sm" onclick="toast('已临时上调本周上限到 4')">本周上限 +1</a></td></tr></table></div>
+<div style="margin-top:10px;display:flex;gap:8px"><a class="btn" onclick="toast('已确认，按计划派发；超时 3 个工作日提醒、7 天升级')">确认计划</a><a class="btn2" onclick="toast('可调整优先级或到期日')">调整</a></div></div>
+<div class="card"><h3>趋势 <span class="muted" style="font-weight:400;font-size:12px">· 来自月度快照</span></h3><div class="g5" id="mets2"></div></div></div>
+
+<!-- ============ 本版优化说明 ============ -->
+<div class="view" id="v-why">
+<h1>本版优化说明</h1><div class="sub">v5 对照业界原文补了 5 处：工作中留存、质量抽检、专家图谱、ISO 30401 结构、作废流程。下表逐条写业界要点、本平台怎么落地和状态。</div>
+<div class="note" style="margin-bottom:10px">核实：<span class="vf v1">原文</span> 已读原文页面　<span class="vf v2">二手</span> 原文付费或无法访问，据实施指南、搜索摘要　<span class="vf v3">未查到原文</span> 没找到可读的公开原文，只作参考。<br>状态：<span class="chip c-cy">已示意</span> 本示意已画出　<span class="chip c-ok">平台已有</span> 主干已有对应功能（注明期次，不全是二期）　<span class="chip c-am">待开发</span> 还没有代码。</div>
+<div class="card"><table class="why2"><tr><th></th><th>业界原文要点（来源）</th><th>本平台怎么落地</th><th>状态</th></tr>
+<tr><td>1</td><td><b>KCS 解决环四实践</b>：Capture、Structure、Reuse、Improve；“reuse is review”（用即复核），“flag it or fix it”（发现问题就标记或修正）。<span class="vf v1">原文</span><span class="src">https://library.serviceinnovation.org/KCS/KCS_v6/KCS_v6_Practices_Guide/030/030</span></td><td>写稿引用即复核：顾问改写或标“不对”，条目自动降级进队列（知识健康 · 分级生命周期、工作队列）。</td><td><span class="chip c-cy">已示意</span><br><span class="chip c-ok">平台已有</span><span class="muted" style="font-size:11px;display:block">标“过时 / 不对”（A17）</span></td></tr>
+<tr><td>2</td><td><b>KCS 在工作中捕获</b>：目标是捕获解决问题的经验，记下提问方的情境、环境和解决办法；技术 1.1“Capture Knowledge in the Moment”。<span class="vf v1">原文</span><span class="src">https://library.serviceinnovation.org/KCS/KCS_v6/KCS_v6_Practices_Guide/030/030/010（技术 1.1 细节页未读）</span></td><td><b>工作中留存</b>：顾问改写 Agent 的内容、确认卡不按推荐、标“不对”时，自动抽候选、去标识，进“我的知识工作”的认可卡；健康页显示候选来源占比；投料箱降为补充。</td><td><span class="chip c-cy">已示意</span><br><span class="chip c-ok">平台已有</span><span class="muted" style="font-size:11px;display:block">这些信号已能触发萃取题（四期 F4③、五期 C18）</span><span class="chip c-am">待开发</span><span class="muted" style="font-size:11px;display:block">直接生成候选条目和认可卡</span></td></tr>
+<tr><td>3</td><td><b>KCS 演进环</b>：Process Integration、Content Health、Performance Assessment（另有 Leadership &amp; Communication）；两个环相互支撑。<span class="vf v2">二手</span><span class="src">https://library.serviceinnovation.org/KCS/KCS_v6/KCS_v6_Practices_Guide/030/040（据搜索摘要，此页未逐页读）</span></td><td>知识健康页（内容健康）+ 工作队列（流程衔接）+ 结果指标（绩效评估）+ 管理评审（领导）。</td><td><span class="chip c-cy">已示意</span></td></tr>
+<tr><td>4</td><td><b>KCS 文章状态</b>：Work in Progress、Not Validated、Validated、Archived；Archived 不出现在检索和浏览里，但不删除，关联记录仍可用，可恢复。<span class="vf v1">原文</span><span class="src">https://library.serviceinnovation.org/KCS/KCS_v6/KCS_v6_Practices_Guide/030/040/010/030（技术 5.2）</span></td><td>AI 基线 ≈ Not Validated；专家认可、多项目验证 ≈ Validated；<b>作废</b> ≈ Archived：不删、不再检索引用、历史引用可追溯、可恢复。</td><td><span class="chip c-cy">已示意</span><br><span class="chip c-am">待开发</span><span class="muted" style="font-size:11px;display:block">作废流程</span></td></tr>
+<tr><td>5</td><td><b>KCS 角色与许可</b>：Candidate、Contributor、Publisher 三级许可；Coach 是推动变革的角色、不是许可级别；Knowledge Domain Expert 照看一个知识域的健康、分析复用模式。<span class="vf v1">原文</span><span class="src">https://library.serviceinnovation.org/KCS/KCS_v6/KCS_v6_Practices_Guide/030/040/030/020（技术 7.1）</span></td><td>目标与规则 ② 角色表列出参照；本平台按角色授权，不设许可考试。</td><td><span class="chip c-cy">已示意</span></td></tr>
+<tr><td>6</td><td><b>KCS 内容标准核对清单（原 AQI）</b>：教练随机抽样，推广期每周、成熟后每月；逐项判唯一、完整、清楚、标题、链接、元数据；错项加权；按个人和团队看趋势；低于 90 辅导，持续低于 80 可能收回许可；“not about the number”。<span class="vf v1">原文</span><span class="src">https://library.serviceinnovation.org/KCS/KCS_v6/KCS_v6_Practices_Guide/030/040/010/065（技术 5.10）；https://www.serviceinnovation.org/aqi-is-content-standard-checklist/</span></td><td><b>质量抽检</b>：每月随机 30 条，抽检人不抽自己认可的；KCS 六项 + 去标识、资质边界两项；按负责人和领域给 3 个月趋势；分数只用于辅导，不考核个人（知识健康 · 指标区）。</td><td><span class="chip c-cy">已示意</span><br><span class="chip c-am">待开发</span></td></tr>
+<tr><td>7</td><td><b>KCS 绩效评估</b>：对创建、修改、链接等活动设目标会“corrupt the knowledge base”；领导定结果目标、让人看得到自己的影响。<span class="vf v1">原文</span><span class="src">https://library.serviceinnovation.org/KCS/KCS_v6/KCS_v6_Practices_Guide/030/040/030（实践 7）</span></td><td>结果指标只看改写率、推翻率、引用准确率、缺口到就绪、专家投入；贡献看被引用次数，不数条目。</td><td><span class="chip c-cy">已示意</span></td></tr>
+<tr><td>8</td><td><b>ISO 30401:2018 结构</b>：4 组织环境（4.4.2 知识发展、4.4.3 知识流转与转化、4.4.4 赋能、4.5 文化）、5 领导（5.2 方针、5.3 角色职责权限）、6 策划、7 支持、8 运行、9 绩效评价（9.1 监视测量、9.2 内审、9.3 管理评审）、10 改进。<span class="vf v1">原文（目录）</span><span class="src">ISO 官方样张：https://cdn.standards.iteh.ai/samples/68683/4c75dc996c1e415e90e1547de148a4b3/ISO-30401-2018.pdf</span></td><td>目标与规则按 ① 方针与目标 ② 角色 ③ 四活动与流转 ④ 绩效评价 ⑤ 管理评审 组织。</td><td><span class="chip c-cy">已示意</span></td></tr>
+<tr><td>9</td><td><b>ISO 30401 4.4.2 四活动</b>：获取（新知识）、应用、保留（防流失）、处置（对不再有效的知识进行整理、归档或删除）；<b>4.4.3 流转</b>：人际交互、表达呈现、组合、内化。<span class="vf v2">二手</span><span class="src">https://tuvunited.com.sa/implementation-guides/iso-30401-2018（标准正文付费，未逐字核对）</span></td><td>目标与规则 ③ 四格 + 流转四项；处置落成作废流程：写原因、指替代、自动通知在办项目、归档可恢复。</td><td><span class="chip c-cy">已示意</span><br><span class="chip c-am">待开发</span><span class="muted" style="font-size:11px;display:block">作废通知</span></td></tr>
+<tr><td>10</td><td><b>ISO 30401 5.2 方针、9.3 管理评审</b>：方针要处理知识共享与知识保护的平衡；最高管理者按计划的间隔评审体系的适宜性、充分性、有效性，输出改进决定并留存记录。<span class="vf v2">二手</span><span class="src">同上</span></td><td>方针第 2 条写共享与保护（去标识、严格档不留存、机密级不收）；每季度管理评审，材料自动备好、负责人只做决定。季度频率是本平台的选择。</td><td><span class="chip c-cy">已示意</span><br><span class="chip c-am">待开发</span></td></tr>
+<tr><td>11</td><td><b>APQC 专家定位</b>：把人连到企业里懂行的同事。<b>知识留存</b>：关键知识常在资深员工脑中；做风险评估、知识地图、为离岗专家定转移计划，正式带教适合隐性知识。<span class="vf v2">二手</span><span class="src">https://www.apqc.org/resource-library/resource/understanding-expertise-location；https://www.apqc.org/resource-library/resource/navigating-great-retirement-km-ai（页面拒绝访问，只看到摘要）</span></td><td><b>专家图谱</b>：按领域、产品、行业看谁懂、认可过多少、被引用多少、当前负荷；派活、萃取、访谈按图来；单点和离岗前 30 天自动排留存访谈。</td><td><span class="chip c-cy">已示意</span><br><span class="chip c-am">待开发</span></td></tr>
+<tr><td>12</td><td><b>APQC 知识管理成熟度五级</b>（Initiate、Develop、Standardize、Optimize、Innovate）；KM CAT 评估战略、治理、流程、技术、度量等。<span class="vf v2">二手</span><span class="src">https://www.apqc.org/knowledge-base/documents/apqcs-levels-knowledge-management-maturity（页面拒绝访问，级别名来自搜索摘要）</span></td><td>本版未做。可在年度管理评审附一次自评。</td><td><span class="chip c-am">待开发</span></td></tr>
+<tr><td>13</td><td><b>咨询公司两种策略</b>：编码化（存进库、可复用）与个人化（连到懂的人）；McKinsey、Bain、BCG 偏个人化（专家目录、及时回同事电话），E&amp;Y 偏编码化。<span class="vf v2">二手</span><span class="src">Hansen、Nohria、Tierney，HBR 1999：https://hbswk.hbs.edu/item/whats-your-strategy-for-managing-knowledge（只看到摘要）</span></td><td>两条并用：条目库（编码化）+ 专家图谱（个人化）。</td><td><span class="chip c-cy">已示意</span></td></tr>
+<tr><td>14</td><td><b>practice expert 网络、知识官制度、交付后萃取</b>等咨询公司内部做法。<span class="vf v3">未查到原文</span><span class="src">只有厂商博客的转述，未采信</span></td><td>交付后萃取按平台已有的结项复盘和萃取题做；不以这些说法为依据。</td><td><span class="chip c-ok">平台已有</span><span class="muted" style="font-size:11px;display:block">萃取题（四期 F4③）</span></td></tr>
+</table></div>
+<div class="card"><h3>v4 已有、本版保留</h3><div class="t2" style="line-height:1.85">需求驱动排优先级（紧迫度 × 影响章节 × 推翻风险）· 缺与更新合成一个队列 · 专家负荷封顶与超时升级 · 保鲜（负责人、复审日期、来源版本）· 换版影响分析 · 按结果衡量 · 贡献可见 · 分级生命周期自动升降 · 页面以要做的事为主、全量下钻或导出 · 月度快照看趋势 · 每张卡写“为什么是你” · 流水线不上页面。</div></div>
+<div class="card"><h3>角色看到什么</h3><table><tr><th>角色</th><th>左栏</th><th>知识健康里</th></tr>
+<tr><td>顾问</td><td>知识健康（只读）、投料箱、我的任务</td><td>总体图、候选来源、保鲜、结果、按章节下钻；萃取题和征集卡在“我的任务”</td></tr>
+<tr><td>知识专家</td><td>我的知识工作（含工作中留存的认可卡）、知识健康、使用与反馈、专家图谱、投料箱</td><td>另有工作队列、质量抽检、按控制项下钻、导出</td></tr>
+<tr><td>知识管理员</td><td>同知识专家</td><td>队列里可改派、调优先级；管作废、合并、去标识确认、组织抽检</td></tr>
+<tr><td>负责人</td><td>知识健康、专家图谱、投料箱、目标与规则、月度建设计划</td><td>只读；季度管理评审在目标与规则；升级项在月度建设计划；可导出</td></tr></table></div>
+<div class="note">示意数字非实测；控制项、检查点、标准映射为 v0 真实数据（待专家复核）。只用虚拟客户 BANK-A、GRID-B；人员用专家甲、顾问丙等代称。平台与 Agent 只做差距分析、符合性初判和整改建议。</div>
+</div>
+
+
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
+let role='e',page='health';
+const PN={work:'我的知识工作',health:'知识健康',use:'使用与反馈',drop:'投料箱',plan:'目标与规则',mplan:'月度建设计划',expert:'专家图谱',export:'知识健康 / 导出知识全景',task:'我的任务',why:'本版优化说明'};
+const PR={work:'cemo',health:'cemo',use:'em',drop:'cemo',plan:'o',mplan:'o',expert:'emo',export:'emo',task:'cemo',why:'cemo'};
+
+/* ---------- 25 就绪图数据（照搬） ---------- */
+const D=[
+['D1 启动包',[['项目章程模板',92],['范围界定',85],['范围蔓延防范',74],['工作分解与里程碑',88],['启动会材料',90]]],
+['D2 调研包',[['资料清单',95],['客户自评题库',81],['访谈提纲',78],['访谈偏差防范',66]]],
+['D3 事实清单',[['事实分类框架',90],['证据规范',84]]],
+['D4 现状评估报告',[['方法依据',88],['组织与人员',72],['流程',76],['技术平台与数据源',69],['度量与改进',58],['行业监管要求',41,'自动获取中']]],
+['D5 设计方案',[['设计目标',80],['目标运营模型',74],['人员编制测算',32,'等专家'],['技术架构',70],['运营指标',63]]],
+['D6 制度文件包',[['运营管理办法',78],['事件分级与处置流程',82],['值班与交接制度',61],['外包管理',45,'等成稿'],['考核办法',57]]],
+['D7 实施路线图',[['措施库',77],['预算区间参考',18,'等项目沉淀'],['分阶段路线',71]]],
+['D8 高层汇报',[['汇报框架',86],['行业对标数字',52]]]];
+const DET={
+'人员编制测算':{slots:[
+['d5-ch3-mtd','MTD','编制测算方法（班制 × 覆盖时段 × 人效）',1,'MTD-0412 三班 / 两班倒编制模型','AI 基线','通用',''],
+['d5-ch3-bmk','BMK','分析师人效参考值（每人每日处置告警）',1,'BMK-0031 一线分析师人效区间','专家认可','银行','降级复审中'],
+['d5-ch3-cas','CAS','银行业同规模编制实例（≥ 2 个项目）',0,'','','','等专家'],
+['d5-ch3-pit','PIT','编制常见坑（只算一线、漏算轮休）',0,'PIT-0107 编制漏算轮休与培训','多项目验证','通用','']],
+ctl:'挂控制项：SOC.ORG.01 职责与编制',
+st:'等专家',act:'必填槽位里的人效参考值在降级复审；同规模实例空缺，萃取题已派给做过 2 个银行 SOC 项目的顾问丙，4 天未答（第 3 个工作日已提醒，第 7 天升级给负责人）',due:'12-29（BANK-A 01-12 开写 D5，倒推 2 周）',use:'近 3 个项目此章人工改写 46%，卡片推翻 2 次'},
+'行业监管要求':{slots:[
+['d4-ch1-src','SRC','银行业监管通知条款（现行版）',1,'','','银行','自动获取中'],
+['d4-ch1-map','MAP','监管条款 → 控制项映射',1,'MAP-0220 金融行业网络安全条款映射','多项目验证','银行',''],
+['d4-ch1-ref','REF','监管检查常见关注点解读',0,'REF-0088 监管检查关注点','专家认可','银行','']],
+ctl:'挂控制项：SOC.BNK.03 金融监管报送衔接',
+st:'自动获取中',act:'旧版到期，必填槽位空出；采集机已下载新版，批次核对后自动入库，映射随版本自动列出受影响条目给专家核一眼',due:'12-08',use:'旧版到期后此章降到 41%'},
+'外包管理':{slots:[
+['d6-f4-pol','POL','SOC 外包管理办法母版',1,'','','','等成稿'],
+['d6-f4-mtd','MTD','外包服务考核指标',1,'MTD-0390 外包 SLA 指标集','AI 基线','通用',''],
+['d6-f4-gld','GLD','外包管理办法黄金样例（去标识）',0,'','','','等成稿']],
+ctl:'挂控制项：SOC.ORG.04 外包与内外协同、SOC.BNK.04 第三方与外包运营监督',
+st:'等成稿',act:'征集卡已发给 2 位做过外包条款的顾问，请交去标识成稿；收到后 Agent 拆成母版 + 样例，专家一键认可',due:'12-20',use:'近 3 个项目都是人工从零写'},
+'预算区间参考':{slots:[
+['d7-ch2-bmk','BMK','SOC 建设预算区间（按规模分档）',1,'','','','等项目沉淀'],
+['d7-ch2-bmk2','BMK','工具与服务采购参考价',0,'','','','等项目沉淀']],
+ctl:'挂控制项：SOC.MET.05 资源与成本规划',
+st:'等项目沉淀',act:'暂无人能给；BANK-A 结项复盘时重点收（复盘卡已预置这一问），≥ 3 个项目后自动出区间',due:'BANK-A 结项',use:'D7 写到此处只给区间占位，提示人填'}};
+const LW={'AI 基线':.5,'专家认可':.8,'多项目验证':1};
+const OV=[
+['SOC','SOC 运营体系设计',94,76,31,'能接，实践类薄弱：D5 编制、D7 预算要人补','BANK-A 12-15 立项'],
+['IRE','IRE 应急响应',91,72,38,'能接，处置剧本样例不足','—'],
+['DSM','DSM 数据安全管理',88,58,12,'勉强：方法未认可齐、几乎无实践','—'],
+['ISO','ISO 27001 体系建设',96,81,44,'能接','GRID-B 01-08 立项'],
+['NSG','NSG 安全治理规划',90,49,8,'暂不建议接：方法缺、无实践','—']];
+function bar(v){const c=v>=70?'var(--ok)':v>=50?'var(--amber)':'var(--crim)';return `<div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><i style="width:${v}%;background:${c}"></i></div><b style="width:36px;color:${c}">${v}%</b></div>`}
+function renderOv(){$('#ov').innerHTML='<tr><th style="width:170px">产品</th><th>外部公共</th><th>公司方法</th><th>公司实践</th><th>结论</th><th>最近项目</th></tr>'+OV.map(o=>`<tr class="hov" data-p="${o[0]}"><td><b>${o[0]}</b> <span class="muted">${o[1].split(' ')[1]}</span></td><td>${bar(o[2])}</td><td>${bar(o[3])}</td><td>${bar(o[4])}</td><td class="t2">${o[5]}</td><td class="muted">${o[6]}</td></tr>`).join('');
+$$('#ov tr[data-p]').forEach(r=>r.onclick=()=>{if(r.dataset.p!=='SOC')return toast('示意只画了 SOC 的章节下钻');htab('chap')})}
+function sc(n,v){const x=DET[n];if(x)return x.slots.filter(s=>s[4]).length+'/'+x.slots.length;return v>=70?'4/4':'3/4'}
+function cls(v){return v>=70?'G':v>=50?'A':'R'}
+function render(){$('#mx').innerHTML=D.map(([d,cs])=>`<tr class="drow"><td><b>${d}</b></td><td>`+cs.map(([n,v,s])=>`<span class="ch ${cls(v)}" data-n="${n}" data-v="${v}" data-d="${d}"><b>${n}</b><i>${v}% · 槽位 ${sc(n,v)}${s?' · '+s:''}</i></span>`).join('')+'</td></tr>').join('');
+$$('.ch').forEach(e=>e.onclick=()=>pick(e))}
+function slotsHtml(x){return x.slots.map(([id,t,need,req,e,l,ap,s])=>`<div class="slot"><div style="display:flex;gap:6px;align-items:center"><span class="ty">${t}</span><b>${need}</b>${req?'<span class="cr" style="font-size:11px;white-space:nowrap">必填</span>':''}</div>
+<div style="display:flex;justify-content:space-between;gap:6px;margin-top:3px"><span class="${e?'t2':'cr'}">${e||'空'}</span><span>${l?`<span class="lv ${l==='AI 基线'?'lv1':l==='专家认可'?'lv2':'lv3'}">${l} ×${LW[l]}</span>`:''}${ap?` <span class="muted" style="font-size:11px">${ap==='通用'?'通用（顶用 ×0.8）':ap}</span>`:''}${s?` <span class="st2">${s}</span>`:''}</span></div><div class="muted" style="font-size:11px">${id}</div></div>`).join('')}
+function pick(e){$$('.ch').forEach(x=>x.classList.toggle('sel',x===e));const n=e.dataset.n,v=+e.dataset.v,x=DET[n];
+let h=`<h3>${e.dataset.d} · ${n} <span class="${cls(v)==='R'?'cr':cls(v)==='A'?'am':'ok'}">${v}%</span></h3>`;
+if(x&&role==='c'){h+=`<div><span class="muted">卡在</span> <span class="st2">${x.st}</span></div><div style="margin-top:6px" class="t2">${x.act}</div><div style="margin-top:6px"><span class="muted">到期</span> ${x.due}</div><div class="muted" style="margin-top:8px">写到这一章时，Agent 会标“把握不大”并请你补；派给你的萃取题在“我的任务”。</div>`}
+else if(x){h+=`<div class="muted" style="margin-bottom:6px">${x.ctl}</div><div class="muted" style="margin-bottom:2px">这一章的槽位（产品配置声明）</div>`+slotsHtml(x)+
+`<div style="margin-top:10px"><span class="muted">卡在</span> <span class="st2">${x.st}</span></div><div style="margin-top:6px" class="t2">${x.act}</div><div style="margin-top:6px"><span class="muted">到期</span> ${x.due}</div><div class="muted" style="margin-top:6px">${x.use}</div>`;
+if(role==='o'||role==='m')h+=`<div style="margin-top:10px"><a class="btn2 sm" onclick="toast('已调整优先级，派发计划同步更新')">提前补这一格</a></div>`}
+else h+=`<div class="t2">${v>=70?'够写：必填槽位都已填，多数已专家认可。':'能写但提示“把握不大”：必填槽位已填，部分仍是 AI 基线或用通用条目顶用。'}</div><div class="muted" style="margin-top:6px">示意只画了 4 个红格的槽位明细，点红格看。</div>`;
+$('#dd').innerHTML=h}
+
+/* ---------- 知识工作队列 ---------- */
+// k: gap 缺 / ver 换版 / due 到期复审 / down 降级 / low 低采纳 / conf 冲突 / dup 重复
+const KN={cap:'工作中留存',gap:'缺',ver:'换版',due:'到期复审',down:'降级复审',low:'低采纳',conf:'冲突',dup:'重复'};
+const Q=[
+{k:'cap',t:'候选做法 · D7 整改措施先补日志源再上行为分析（2 个项目同向改写）',c:'公司实践',f:'BANK-A · D7',nd:'01-26',dd:56,chs:['D7','D8'],r:'中',rw:'不留存则下个项目 Agent 照旧写“直接上 UEBA”，再被改',due:'12-11',who:'专家甲（认可卡）',me:1,st:'待认可',
+ imp:[['来源','交付件改写 2 次（2 个项目，已去标识）'],['候选','先把日志源接入率提到 90% 以上，再部署行为分析'],['认可后','进“专家认可”，写稿时优先用']]},
+{k:'cap',t:'候选判断规则 · 确认卡“外包驻场人员是否计入编制”4 次不按推荐',c:'公司方法',f:'BANK-A · D5；GRID-B · D5',nd:'01-08',dd:38,chs:['D5','D7'],r:'中',rw:'推荐与顾问判断不一致，规则可能写反',due:'12-14',who:'专家甲（认可卡）',me:1,st:'待认可',
+ imp:[['来源','确认卡判断 4 次（3 个项目，已去标识）'],['候选','驻场且值班的计入编制，二线远程支持不计'],['认可后','替换现行推荐规则']]},
+{k:'gap',t:'SOC D5 人员编制测算 · 同规模编制实例空缺',c:'公司实践',f:'BANK-A · D5',nd:'01-12',dd:42,chs:['D5','D7','D8'],r:'高',rw:'近 3 个项目此章人工改写 46%、卡片推翻 2 次',due:'12-29',who:'顾问丙（萃取题）',me:0,st:'等专家',late:'4 天未答 · 已提醒，12-04 升级',det:'人员编制测算'},
+{k:'ver',t:'金融行业网络安全标准发布新版（示意）',c:'外部公共',f:'BANK-A · D4、D5',nd:'01-05',dd:35,chs:['D4','D5','D6'],r:'高',rw:'旧版映射继续用会把已废止条款写进依据',due:'12-08',who:'专家甲（核映射 4 条）',me:1,st:'待复审',
+ imp:[['映射','MAP-0220 等 4 条（关系类型待重核）'],['槽位','d4-ch1-map、d5-ch2-tgt'],['控制项','SOC.BNK.03 金融监管报送衔接、SOC.TEC.05 日志留存与质量'],['在办项目','BANK-A（D4 未开写；已签署稿不受影响）']]},
+{k:'gap',t:'SOC D4 行业监管要求 · 现行版条款缺',c:'外部公共',f:'BANK-A · D4',nd:'01-05',dd:35,chs:['D4','D6'],r:'高',rw:'必填槽位空，整章红',due:'12-08',who:'采集机（自动）',me:0,st:'自动获取中',det:'行业监管要求'},
+{k:'conf',t:'日志留存期限 · 两份依据写法不同',c:'外部公共',f:'BANK-A · D4；GRID-B · D4',nd:'01-05',dd:35,chs:['D4','D5'],r:'高',rw:'两个在办项目都会引用，写错会被客户推翻',due:'12-05',who:'专家甲（裁决）',me:1,st:'待裁决',
+ imp:[['A','一份写 6 个月'],['B','一份写 180 天且限定范围'],['控制项','SOC.TEC.05 日志留存与质量'],['来源','顾问报“不对” 1 次 + 冲突规则命中']]},
+{k:'down',t:'BMK-0031 分析师人效参考值 · 近 3 项目 2 次被改写',c:'公司实践',f:'BANK-A · D5',nd:'01-12',dd:42,chs:['D5','D8'],r:'高',rw:'已被改写 2 次，继续用大概率再被推翻',due:'12-12',who:'专家甲（复审）',me:1,st:'降级复审',
+ imp:[['分级','专家认可 → 降级复审（写稿时提示待复核）'],['槽位','d5-ch3-bmk（必填）'],['改写方向','两次都往上调了 20%～30%']]},
+{k:'gap',t:'ISO × 电力 D4 电力监控系统防护要点解读',c:'外部公共',f:'GRID-B · D4',nd:'12-15',dd:14,chs:['D4'],r:'中',rw:'有通用解读顶用，把握不大',due:'12-10',who:'专家乙（认可 Agent 起草稿）',me:0,st:'等专家'},
+{k:'gap',t:'SOC.MET.05 资源与成本规划 · 评分锚定、判断规则缺',c:'公司方法',f:'BANK-A · D7、D8',nd:'01-26',dd:56,chs:['D4','D7','D8'],r:'中',rw:'缺锚定时现状打分靠顾问各自判断',due:'12-22',who:'专家甲（认可卡 5 张）',me:1,st:'等专家'},
+{k:'gap',t:'SOC D7 预算区间参考 · 暂无人能给',c:'公司实践',f:'BANK-A · D7',nd:'01-26',dd:56,chs:['D7','D8'],r:'中',rw:'只能给区间占位',due:'结项',who:'BANK-A 结项复盘',me:0,st:'等项目沉淀',det:'预算区间参考'},
+{k:'gap',t:'SOC D6 外包管理 · 母版与黄金样例缺',c:'公司实践',f:'BANK-A · D6',nd:'01-19',dd:49,chs:['D6','D4'],r:'中',rw:'近 3 个项目都是人工从零写',due:'12-20',who:'顾问丁、顾问戊（征集卡）',me:0,st:'等成稿',det:'外包管理'},
+{k:'due',t:'电力行业演练脚本模板 · 满 12 个月复审',c:'公司方法',f:'GRID-B · D5',nd:'01-08',dd:38,chs:['D5'],r:'低',rw:'近半年被引用 9 次，无负面反馈',due:'12-10',who:'专家乙（复审）',me:0,st:'待复审'},
+{k:'dup',t:'“堡垒机接入动态口令”两条做法重复',c:'公司实践',f:'GRID-B · D5',nd:'01-08',dd:38,chs:['D5'],r:'低',rw:'重复会让写稿时两条都被引',due:'12-09',who:'知识管理员（合并）',me:0,st:'待合并'},
+{k:'down',t:'值班交接制度母版 v0 · 被标“不对” 1 次',c:'公司方法',f:'BANK-A · D6',nd:'01-19',dd:49,chs:['D6'],r:'中',rw:'交接断点写法与银行现场不符',due:'12-15',who:'专家甲（复审）',me:1,st:'降级复审'},
+{k:'low',t:'告警分级示例表 · 半年未被采纳',c:'公司方法',f:'无在办项目引用',nd:'—',dd:999,chs:['D5'],r:'低',rw:'—',due:'12-18',who:'知识管理员（作废或保留）',me:0,st:'待处理'}];
+function U(d){return d<=14?3:d<=45?2:1}
+const RS={'高':3,'中':2,'低':1};
+Q.forEach(q=>{q.u=U(q.dd);q.p=q.u*q.chs.length*RS[q.r]});Q.sort((a,b)=>b.p-a.p);
+let qf='all',qcur=null;
+function prc(p){return p>=12?'p-h':p>=6?'p-m':'p-l'}
+for(let i=Q.length-1;i>=0;i--)if(/自动|等项目/.test(Q[i].st))Q.splice(i,1);
+function renderQ(){const xs=Q.filter(q=>qf==='all'||(qf==='gap'&&q.k==='gap')||(qf==='cap'&&q.k==='cap')||(qf==='upd'&&q.k!=='gap'&&q.k!=='cap')||(qf==='mine'&&(role==='m'?/管理员/.test(q.who):q.me))||(qf==='late'&&q.late));
+$('#qt').innerHTML='<tr><th style="width:52px">优先级</th><th style="width:78px">类型</th><th>内容</th><th style="width:130px">为谁</th><th style="width:52px">到期</th><th style="width:150px">派给</th><th style="width:96px">状态</th></tr>'+xs.map(q=>`<tr class="hov ${qcur===q?'sel':''}" data-i="${Q.indexOf(q)}"><td><span class="pri ${prc(q.p)}">${q.p}</span></td><td><span class="kd ${q.k==='gap'?'k-gap':q.k==='cap'?'k-cap':'k-upd'}">${KN[q.k]}</span></td><td>${q.t}<span class="muted" style="font-size:11.5px;display:block">${q.c} · 影响 ${q.chs.join('、')}</span></td><td>${q.f}</td><td>${q.due}</td><td class="t2">${q.who}</td><td><span class="st2">${q.st}</span>${q.late?`<span class="late">${q.late}</span>`:''}</td></tr>`).join('');
+$$('#qt tr[data-i]').forEach(r=>r.onclick=()=>qpick(Q[+r.dataset.i]))}
+function qpick(q){qcur=q;renderQ();
+let h=`<h3><span class="kd ${q.k==='gap'?'k-gap':q.k==='cap'?'k-cap':'k-upd'}">${KN[q.k]}</span> ${q.t}</h3>`;
+h+=`<div class="cpb"><div class="muted" style="font-size:12px">优先级 <b class="${prc(q.p)==='p-h'?'cr':prc(q.p)==='p-m'?'am':''}" style="font-size:15px">${q.p}</b> = 紧迫度 ${q.u} × 影响章节 ${q.chs.length} × 推翻风险 ${RS[q.r]}</div>
+<div style="font-size:12px;margin-top:3px" class="t2">需要日期 ${q.nd}（${q.dd<999?'还有 '+q.dd+' 天':'无在办项目'}）· 影响 ${q.chs.join('、')} · 风险${q.r}：${q.rw}</div></div>`;
+h+=`<div class="kv"><span class="muted">为谁</span><span>${q.f}</span></div><div class="kv"><span class="muted">派给</span><span>${q.who}</span></div><div class="kv"><span class="muted">状态</span><span><span class="st2">${q.st}</span></span></div><div class="kv"><span class="muted">到期</span><span>${q.due}</span></div>`;
+if(q.late)h+=`<div class="cr" style="margin-top:6px;font-size:12px">${q.late}</div>`;
+if(q.imp)h+=`<div class="muted" style="margin:10px 0 4px">${q.k==='ver'?'自动列出的影响面':q.k==='conf'?'冲突两方':q.k==='cap'?'从工作中留存的候选':'详情'}</div>`+q.imp.map(([a,b])=>`<div class="kv"><span class="muted">${a}</span><span style="text-align:right">${b}</span></div>`).join('');
+if(q.det&&DET[q.det]){const x=DET[q.det];h+=`<div class="muted" style="margin:10px 0 4px">${x.ctl}</div>`+slotsHtml(x)+`<div class="t2" style="margin-top:6px">${x.act}</div>`}
+if(role==='m')h+=`<div style="margin-top:10px;display:flex;gap:6px"><a class="btn2 sm" onclick="toast('改派：按项目履历推荐，负荷未满的优先')">改派</a><a class="btn2 sm" onclick="toast('已提高优先级，到期日前移')">提前</a><a class="btn2 sm" onclick="toast('已标为暂缓，写稿时照常提示')">暂缓</a></div>`;
+else if(q.me)h+=`<div style="margin-top:10px"><a class="btn sm" onclick="scope('me')">切到“我的”处理</a></div>`;
+$('#qd').innerHTML=h}
+function renderQsum(){const g=Q.filter(q=>q.k==='gap').length,cp=Q.filter(q=>q.k==='cap').length,u=Q.length-g-cp,l=Q.filter(q=>q.late).length,w=Q.filter(q=>q.due.startsWith('12-0')).length,mine=Q.filter(q=>role==='m'?/管理员/.test(q.who):q.me).length;
+$('#qsum').innerHTML=`<div><b>${Q.length}</b><span>队列（缺 ${g} · 要更新 ${u} · 留存 ${cp}）</span></div><div><b class="am">${cp}</b><span>来自工作中留存的候选</span></div><div><b class="am">${w}</b><span>10 天内到期</span></div><div><b class="cr">${l}</b><span>超时</span></div><div><b class="cy">${mine}</b><span>派给我的</span></div><div style="margin-left:auto"><a class="btn2 sm" onclick="qf='late';syncQf();renderQ()">只看超时</a></div>`;
+$('#qload').innerHTML=[['专家甲','萃取题 3/3（已满）· 认可卡 12/40 · 复审 3'],['专家乙','萃取题 1/3 · 认可卡 6/40 · 复审 1'],['顾问丙','萃取题 1/3（超时 4 天）'],['顾问丁、顾问戊','征集卡各 1']].map(([a,b])=>`<div><b style="color:var(--tx)">${a}</b> ${b}</div>`).join('')}
+function syncQf(){$$('#qf a').forEach(a=>a.classList.toggle('on',a.dataset.f===qf))}
+$$('#qf a').forEach(a=>a.onclick=()=>{qf=a.dataset.f;syncQf();renderQ()});
+
+/* ---------- 保鲜与结果 ---------- */
+$('#fresh').innerHTML='<tr><th>即将到期</th><th>负责人</th><th>复审日期</th><th>来源版本</th><th>分级</th></tr>'+[
+['电力行业演练脚本模板','专家乙','12-10','公司 v2（11-12 月）','<span class="lv lv2">专家认可</span>'],
+['银行业监管通知摘要','专家甲','12-08','旧版 → 新版已采','<span class="lv lv3">多项目验证</span>'],
+['SOC 运营指标口径表','专家甲','12-19','公司 v1','<span class="lv lv2">专家认可</span>'],
+['等保三级日志审计条款解读','专家乙','12-24','GB/T 22239 现行版','<span class="lv lv3">多项目验证</span>'],
+['事件分级与处置流程母版','专家甲','12-28','公司 v3','<span class="lv lv2">专家认可</span>']].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+const MET=[['交付件人工改写率',[52,49,47,44,41,38],'%','↓ 越低越好 · 目标 ≤ 30%',1],['卡片推翻率',[14,13,13,11,10,9],'%','↓ 越低越好 · 目标 ≤ 8%',1],['引用准确率',[88,89,91,92,93,94],'%','↑ 抽检核对 · 目标 ≥ 95%',0],['缺口发现到就绪',[31,28,26,22,19,17],' 天','↓ 中位数 · 目标 ≤ 14 天',1],['专家投入时间',[6.5,5.8,5.2,4.4,3.9,3.5],' 小时/月','↓ 同产出下越少越好',1]];
+function spark(v,down){const mx=Math.max(...v),mn=Math.min(...v),W=200,H=36;const pts=v.map((x,i)=>`${(i*W/(v.length-1)).toFixed(1)},${(H-4-(x-mn)/(mx-mn||1)*(H-8)).toFixed(1)}`).join(' ');const last=pts.split(' ').pop().split(',');
+return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" style="fill:none;stroke:var(--cyan);stroke-width:2"/><circle cx="${last[0]}" cy="${last[1]}" r="3" style="fill:var(--ok)"/></svg>`}
+function renderMets(sel){$(sel).innerHTML=MET.map(([n,v,u,d,down])=>{const a=v[v.length-1],b=v[v.length-2],good=down?a<=b:a>=b;return `<div class="mt"><div class="n">${n}</div><div class="v">${a}<span style="font-size:12px;font-weight:400" class="muted">${u}</span> <span style="font-size:12px" class="${good?'ok':'cr'}">${a>b?'↑':'↓'} ${Math.abs(+(a-b).toFixed(1))}</span></div>${spark(v,down)}<div class="d">7 月 → 12 月 · ${d}</div></div>`}).join('')}
+
+/* ---------- 26 按控制项看（数据照搬 v0） ---------- */
+const C=[{"id": "SOC.ORG.01", "n": "职责与编制", "d": "组织与人员", "bnk": false, "cp": [{"id": "a", "o": "已书面明确值班、分析、处置岗位职责", "s": [2, 2, 2, 2, 0]}, {"id": "b", "o": "各岗位实际在岗人数与编制文件一致", "s": [2, 2, 2, 2, 0]}, {"id": "c", "o": "关键岗位有指定的 AB 角", "s": [2, 0, 0, 2, 2]}], "map": ["ISO/IEC 27001 A.5.2（交集）", "NIST Cybersecurity Framework GV.RR-02（交集）", "NIST Cybersecurity Framework GV.RR-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.1（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.2（交集）", "关键信息基础设施安全保护条例 14（交集）", "关键信息基础设施安全保护条例 16（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 7.3（交集）"], "nmap": 8, "ch": ["D4", "D5", "D7", "D8"]}, {"id": "SOC.ORG.02", "n": "技能与培训", "d": "组织与人员", "bnk": false, "cp": [{"id": "a", "o": "各岗位有书面的技能要求", "s": [2, 2, 1, 2, 0]}, {"id": "b", "o": "年度培训计划已制订并有执行记录", "s": [2, 2, 2, 2, 0]}, {"id": "c", "o": "分析人员能按处置手册完成指定研判操作", "s": [2, 0, 1, 0, 0]}], "map": ["ISO/IEC 27001 A.6.3（交集）", "ISO/IEC 27001 7.2（交集）", "NIST Cybersecurity Framework PR.AT-02（超集）", "GB/T 22239 网络安全等级保护基本要求 8.1.8.3（交集）", "中华人民共和国网络安全法 36（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 7.4（交集）"], "nmap": 6, "ch": ["D4", "D5", "D7", "D8"]}, {"id": "SOC.ORG.03", "n": "值班与轮岗", "d": "组织与人员", "bnk": false, "cp": [{"id": "a", "o": "有覆盖约定时段的排班表且与值班记录一致", "s": [3, 2, 2, 0, 0]}, {"id": "b", "o": "交接班有书面记录，含未闭环事项", "s": [2, 2, 2, 0, 0]}, {"id": "c", "o": "非工作时间有可联系的升级责任人", "s": [2, 0, 2, 1, 0]}], "map": ["ISO/IEC 27001 A.5.37（交集）", "ISO/IEC 27001 A.5.3（交集）", "NIST Cybersecurity Framework GV.RR-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.2（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.6（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 9.1（交集）"], "nmap": 6, "ch": ["D4", "D5"]}, {"id": "SOC.ORG.04", "n": "外包与内外协同", "d": "组织与人员", "bnk": false, "cp": [{"id": "a", "o": "外包服务合同写明服务范围、时限与交付物", "s": [3, 1, 1, 2, 1]}, {"id": "b", "o": "内外部团队的分工与交接界面已书面约定", "s": [2, 2, 0, 2, 0]}, {"id": "c", "o": "外包人员的访问权限按最小必要授予并定期复核", "s": [2, 2, 1, 2, 2]}], "map": ["ISO/IEC 27001 A.5.19（交集）", "ISO/IEC 27001 A.5.20（交集）", "NIST Cybersecurity Framework GV.SC-08（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.9.10（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.14（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.4（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.6.1（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.7.1（交集）"], "nmap": 10, "ch": ["D4", "D5", "D7", "D8"]}, {"id": "SOC.ORG.05", "n": "运营制度与授权", "d": "组织与人员", "bnk": false, "cp": [{"id": "a", "o": "运营制度已发布并标明版本与生效日期", "s": [2, 0, 2, 2, 0]}, {"id": "b", "o": "高风险处置动作有书面授权规则", "s": [3, 1, 3, 0, 0]}, {"id": "c", "o": "制度按约定周期复审并有记录", "s": [2, 2, 2, 1, 0]}], "map": ["ISO/IEC 27001 A.5.1（交集）", "ISO/IEC 27001 A.5.37（交集）", "NIST Cybersecurity Framework GV.PO-01（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.6.2（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.3（交集）", "中华人民共和国网络安全法 23（交集）", "关键信息基础设施安全保护条例 13（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 7.2（交集）"], "nmap": 8, "ch": ["D4", "D5"]}, {"id": "SOC.BNK.04", "n": "第三方与外包运营监督", "d": "组织与人员", "bnk": true, "cp": [{"id": "a", "o": "外包运营服务已纳入第三方风险管理清单", "s": [2, 0, 3, 1, 0]}, {"id": "b", "o": "对外包服务商按约定周期开展监督检查并有记录", "s": [3, 1, 0, 0, 0]}, {"id": "c", "o": "外包服务的退出与替代安排已书面明确", "s": [3, 0, 0, 0, 0]}], "map": ["ISO/IEC 27001 A.5.22（交集）", "ISO/IEC 27001 A.5.21（交集）", "NIST Cybersecurity Framework GV.SC-07（交集）", "NIST Cybersecurity Framework DE.CM-06（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.14（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.9.10（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.8.4（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.6.1（交集）"], "nmap": 15, "ch": ["D4", "D5"]}, {"id": "SOC.PRC.01", "n": "告警分级与研判", "d": "流程", "bnk": false, "cp": [{"id": "a", "o": "告警分级标准已书面明确且与工单系统字段一致", "s": [3, 2, 3, 1, 2]}, {"id": "b", "o": "各级告警有约定的研判时限", "s": [3, 1, 2, 1, 0]}, {"id": "c", "o": "抽样告警的研判记录包含依据与结论", "s": [2, 2, 2, 2, 0]}, {"id": "d", "o": "误报有分类归因并反馈到规则调整", "s": [2, 2, 1, 0, 0]}], "map": ["ISO/IEC 27001 A.5.25（交集）", "NIST Cybersecurity Framework DE.AE-02（交集）", "NIST Cybersecurity Framework DE.AE-08（交集）", "NIST Cybersecurity Framework RS.MA-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.12（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.5.4（交集）", "GB/T 20986 信息安全技术 网络安全事件分类分级指南 5（交集）", "GB/T 20986 信息安全技术 网络安全事件分类分级指南 6（交集）"], "nmap": 9, "ch": ["D4", "D5", "D6"]}, {"id": "SOC.PRC.02", "n": "事件处置与升级", "d": "流程", "bnk": false, "cp": [{"id": "a", "o": "事件处置流程覆盖受理、研判、处置、关闭各环节", "s": [2, 2, 1, 2, 0]}, {"id": "b", "o": "升级条件与升级对象已书面明确", "s": [3, 1, 1, 2, 0]}, {"id": "c", "o": "抽样事件的响应用时在约定时限内", "s": [3, 0, 2, 2, 0]}], "map": ["ISO/IEC 27001 A.5.26（交集）", "NIST Cybersecurity Framework RS.MA-02（交集）", "NIST Cybersecurity Framework RS.MA-04（交集）", "NIST Cybersecurity Framework RS.MI-01（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.12（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.13（交集）", "NIST SP 800-61 RS.MA-02（交集）", "NIST SP 800-61 RS.MA-04（交集）"], "nmap": 12, "ch": ["D4", "D5", "D6"]}, {"id": "SOC.PRC.03", "n": "威胁情报使用", "d": "流程", "bnk": false, "cp": [{"id": "a", "o": "威胁情报来源有清单并标明可信度", "s": [2, 2, 2, 2, 0]}, {"id": "b", "o": "情报指标能自动导入检测平台", "s": [2, 1, 1, 2, 0]}, {"id": "c", "o": "情报命中后有处置记录", "s": [1, 2, 2, 1, 0]}], "map": ["ISO/IEC 27001 A.5.7（交集）", "NIST Cybersecurity Framework ID.RA-02（交集）", "NIST Cybersecurity Framework DE.AE-07（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.4（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.5（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 10.4（交集）", "国家网络安全事件应急预案 3.3（交集）"], "nmap": 7, "ch": ["D4", "D5", "D6"]}, {"id": "SOC.PRC.04", "n": "用例与规则变更管理", "d": "流程", "bnk": false, "cp": [{"id": "a", "o": "检测规则变更有申请、审核、上线记录", "s": [2, 2, 3, 1, 1]}, {"id": "b", "o": "规则上线前有测试验证记录", "s": [1, 0, 2, 0, 0]}, {"id": "c", "o": "规则库有版本管理且可回退", "s": [2, 2, 1, 1, 0]}], "map": ["ISO/IEC 27001 A.8.32（交集）", "NIST Cybersecurity Framework ID.RA-07（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.10（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.8（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 10.2（交集）"], "nmap": 5, "ch": ["D4", "D5", "D6"]}, {"id": "SOC.PRC.05", "n": "复盘与演练", "d": "流程", "bnk": false, "cp": [{"id": "a", "o": "事件复盘按约定条件开展并形成报告", "s": [2, 2, 0, 2, 2]}, {"id": "b", "o": "演练按约定频次开展并有记录", "s": [2, 1, 2, 2, 1]}, {"id": "c", "o": "复盘与演练提出的改进项有跟踪记录", "s": [3, 2, 2, 1, 0]}], "map": ["ISO/IEC 27001 A.5.27（交集）", "NIST Cybersecurity Framework ID.IM-02（交集）", "NIST Cybersecurity Framework ID.IM-04（交集）", "NIST Cybersecurity Framework ID.IM-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.13（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.12（交集）", "NIST SP 800-61 ID.IM-02（交集）", "NIST SP 800-61 ID.IM-03（交集）"], "nmap": 12, "ch": ["D4", "D5", "D6"]}, {"id": "SOC.PRC.06", "n": "威胁狩猎", "d": "流程", "bnk": false, "cp": [{"id": "a", "o": "威胁狩猎有计划和假设清单", "s": [3, 1, 1, 2, 0]}, {"id": "b", "o": "狩猎活动有执行记录与发现汇总", "s": [2, 2, 2, 2, 0]}, {"id": "c", "o": "狩猎发现已转化为检测用例", "s": [3, 1, 1, 2, 0]}], "map": ["ISO/IEC 27001 A.8.16（交集）", "ISO/IEC 27001 A.5.7（交集）", "NIST Cybersecurity Framework DE.AE-02（交集）", "NIST Cybersecurity Framework ID.RA-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.3.3（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.5.4（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 10.2（交集）"], "nmap": 7, "ch": ["D4", "D5", "D6"]}, {"id": "SOC.PRC.07", "n": "漏洞与暴露管理联动", "d": "流程", "bnk": false, "cp": [{"id": "a", "o": "漏洞扫描结果能与告警研判关联查看", "s": [2, 1, 2, 1, 0]}, {"id": "b", "o": "高危暴露面有约定的处置时限并跟踪", "s": [2, 2, 1, 1, 2]}, {"id": "c", "o": "漏洞利用告警能定位到受影响资产与责任人", "s": [2, 2, 2, 0, 0]}], "map": ["ISO/IEC 27001 A.8.8（交集）", "NIST Cybersecurity Framework ID.RA-01（交集）", "NIST Cybersecurity Framework ID.RA-05（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.5（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.4（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 10.1（交集）", "中华人民共和国网络安全法 27（交集）"], "nmap": 7, "ch": ["D4", "D5", "D6"]}, {"id": "SOC.PRC.08", "n": "处置手册与知识沉淀", "d": "流程", "bnk": false, "cp": [{"id": "a", "o": "常见事件类型有书面处置手册", "s": [2, 2, 2, 1, 0]}, {"id": "b", "o": "处置手册按约定周期更新并有版本记录", "s": [3, 0, 1, 1, 0]}, {"id": "c", "o": "处置经验以案例形式沉淀并可检索", "s": [1, 2, 0, 1, 0]}], "map": ["ISO/IEC 27001 A.5.37（交集）", "ISO/IEC 27001 A.5.27（交集）", "NIST Cybersecurity Framework ID.IM-03（交集）", "NIST Cybersecurity Framework ID.IM-04（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.12（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.6.3（交集）", "NIST SP 800-61 ID.IM-04（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 11.1（交集）"], "nmap": 9, "ch": ["D4", "D5", "D6", "D7", "D8"]}, {"id": "SOC.BNK.03", "n": "金融监管报送衔接", "d": "流程", "bnk": true, "cp": [{"id": "a", "o": "需报送监管的事件类型与时限已书面明确", "s": [2, 1, 0, 0, 0]}, {"id": "b", "o": "运营流程中有监管报送触发点与责任人", "s": [2, 0, 0, 1, 0]}, {"id": "c", "o": "历史报送记录与事件工单可对应", "s": [3, 0, 0, 1, 0]}], "map": ["ISO/IEC 27001 A.5.5（交集）", "ISO/IEC 27001 A.5.31（交集）", "NIST Cybersecurity Framework RS.CO-02（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.12（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.4（交集）", "中国人民银行业务领域网络安全事件报告管理办法 15（交集）", "中国人民银行业务领域网络安全事件报告管理办法 16（交集）", "中国人民银行业务领域网络安全事件报告管理办法 25（交集）"], "nmap": 11, "ch": ["D4", "D5", "D6"]}, {"id": "SOC.TEC.01", "n": "数据源覆盖", "d": "技术平台与数据源", "bnk": false, "cp": [{"id": "a", "o": "有数据源接入清单并标明覆盖的资产范围", "s": [1, 2, 3, 1, 0]}, {"id": "b", "o": "关键资产的日志已接入检测平台", "s": [2, 0, 2, 1, 2]}, {"id": "c", "o": "数据源中断能在约定时限内被发现", "s": [2, 2, 2, 2, 0]}], "map": ["ISO/IEC 27001 A.8.15（交集）", "NIST Cybersecurity Framework PR.PS-04（交集）", "NIST Cybersecurity Framework DE.CM-09（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.5.2（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.3.5（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.3（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.3.3（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.5.1（交集）"], "nmap": 10, "ch": ["D4", "D5"]}, {"id": "SOC.TEC.02", "n": "检测用例", "d": "技术平台与数据源", "bnk": false, "cp": [{"id": "a", "o": "检测用例有清单并映射到攻击技术框架", "s": [2, 1, 2, 1, 0]}, {"id": "b", "o": "用例有触发条件、处置指引与负责人", "s": [1, 2, 2, 2, 0]}, {"id": "c", "o": "抽样用例经模拟触发能产生告警", "s": [2, 1, 2, 0, 0]}], "map": ["ISO/IEC 27001 A.8.16（交集）", "NIST Cybersecurity Framework DE.AE-02（交集）", "NIST Cybersecurity Framework DE.CM-01（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.3.3（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.4（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 10.2（交集）"], "nmap": 6, "ch": ["D4", "D5", "D7", "D8"]}, {"id": "SOC.TEC.03", "n": "平台与自动化", "d": "技术平台与数据源", "bnk": false, "cp": [{"id": "a", "o": "平台功能覆盖采集、关联分析、工单处置", "s": [2, 1, 2, 2, 2]}, {"id": "b", "o": "常见处置动作已编排为自动化剧本", "s": [2, 2, 2, 2, 0]}, {"id": "c", "o": "自动化剧本的执行有日志可查", "s": [2, 2, 3, 2, 0]}], "map": ["ISO/IEC 27001 A.8.16（交集）", "NIST Cybersecurity Framework DE.AE-06（交集）", "NIST Cybersecurity Framework DE.AE-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.5.4（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.5.3（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 10.2（交集）"], "nmap": 6, "ch": ["D4", "D5", "D7", "D8"]}, {"id": "SOC.TEC.04", "n": "资产与漏洞关联", "d": "技术平台与数据源", "bnk": false, "cp": [{"id": "a", "o": "有资产清单并标明责任人与重要程度", "s": [2, 0, 1, 2, 1]}, {"id": "b", "o": "告警能自动关联资产信息与已知漏洞", "s": [2, 2, 1, 0, 0]}, {"id": "c", "o": "资产清单按约定周期更新", "s": [2, 2, 2, 2, 0]}], "map": ["ISO/IEC 27001 A.5.9（交集）", "ISO/IEC 27001 A.8.8（交集）", "NIST Cybersecurity Framework ID.AM-01（交集）", "NIST Cybersecurity Framework ID.AM-02（交集）", "NIST Cybersecurity Framework ID.RA-01（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.2（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.5（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 6.2（交集）"], "nmap": 9, "ch": ["D4", "D5"]}, {"id": "SOC.TEC.05", "n": "日志留存与质量", "d": "技术平台与数据源", "bnk": false, "cp": [{"id": "a", "o": "日志留存期限已书面规定", "s": [3, 2, 1, 2, 0]}, {"id": "b", "o": "抽查的日志实际留存时长不短于规定期限", "s": [3, 2, 2, 1, 0]}, {"id": "c", "o": "日志字段完整性与时间同步有检查机制", "s": [1, 0, 2, 2, 0]}, {"id": "d", "o": "日志存储有防篡改或访问控制措施", "s": [3, 2, 2, 1, 2]}], "map": ["ISO/IEC 27001 A.8.15（交集）", "ISO/IEC 27001 A.8.17（交集）", "NIST Cybersecurity Framework PR.PS-04（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.5.4（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.3（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.3.5（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.3.3（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.5.1（交集）"], "nmap": 9, "ch": ["D4", "D5"]}, {"id": "SOC.TEC.06", "n": "网络流量与终端检测", "d": "技术平台与数据源", "bnk": false, "cp": [{"id": "a", "o": "关键网络区域部署了流量检测", "s": [2, 1, 1, 1, 0]}, {"id": "b", "o": "终端检测覆盖率有统计并定期复核", "s": [2, 2, 2, 1, 1]}, {"id": "c", "o": "流量与终端告警能在平台中关联分析", "s": [3, 2, 1, 2, 0]}], "map": ["ISO/IEC 27001 A.8.16（交集）", "ISO/IEC 27001 A.8.7（交集）", "NIST Cybersecurity Framework DE.CM-01（交集）", "NIST Cybersecurity Framework DE.CM-09（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.3.3（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.3.4（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.5（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.3.2（交集）"], "nmap": 11, "ch": ["D4", "D5"]}, {"id": "SOC.TEC.07", "n": "身份与访问行为监测", "d": "技术平台与数据源", "bnk": false, "cp": [{"id": "a", "o": "登录鉴别与特权操作日志已接入平台", "s": [3, 2, 2, 2, 0]}, {"id": "b", "o": "有针对异常登录与权限滥用的检测用例", "s": [3, 2, 3, 0, 0]}, {"id": "c", "o": "特权账号行为有定期审查记录", "s": [3, 2, 0, 0, 0]}], "map": ["ISO/IEC 27001 A.8.16（交集）", "ISO/IEC 27001 A.8.2（交集）", "NIST Cybersecurity Framework DE.CM-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.1（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.2（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.3（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.4.1（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.3.3（交集）"], "nmap": 9, "ch": ["D4", "D5"]}, {"id": "SOC.TEC.08", "n": "云与容器环境监测", "d": "技术平台与数据源", "bnk": false, "cp": [{"id": "a", "o": "云平台与容器环境的日志已接入平台", "s": [2, 2, 2, 2, 0]}, {"id": "b", "o": "有针对云配置变更与容器逃逸的检测用例", "s": [3, 2, 2, 1, 0]}, {"id": "c", "o": "云上资产清单与平台监测范围一致", "s": [2, 1, 0, 2, 0]}], "map": ["ISO/IEC 27001 A.5.23（交集）", "ISO/IEC 27001 A.8.16（交集）", "NIST Cybersecurity Framework DE.CM-09（交集）", "NIST Cybersecurity Framework DE.CM-06（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.5.4（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.3.3（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.3.2（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.3.3（交集）"], "nmap": 12, "ch": ["D4", "D5"]}, {"id": "SOC.TEC.09", "n": "平台可用性与容灾", "d": "技术平台与数据源", "bnk": false, "cp": [{"id": "a", "o": "检测平台有可用性监控与告警", "s": [3, 1, 2, 2, 0]}, {"id": "b", "o": "平台关键组件有冗余或备份", "s": [2, 1, 1, 2, 0]}, {"id": "c", "o": "平台故障恢复有演练记录", "s": [1, 2, 2, 2, 0]}], "map": ["ISO/IEC 27001 A.8.14（交集）", "ISO/IEC 27001 A.8.6（交集）", "NIST Cybersecurity Framework PR.IR-03（交集）", "NIST Cybersecurity Framework PR.IR-04（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.2.1（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.9（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.4.6（交集）", "GB/T 22239 网络安全等级保护基本要求 8.2.5.1（交集）"], "nmap": 9, "ch": ["D4", "D5"]}, {"id": "SOC.BNK.01", "n": "核心业务系统监测", "d": "技术平台与数据源", "bnk": true, "cp": [{"id": "a", "o": "核心业务系统及其依赖组件已纳入监测范围", "s": [3, 0, 1, 0, 0]}, {"id": "b", "o": "核心系统有专门的检测用例", "s": [2, 0, 0, 1, 0]}, {"id": "c", "o": "核心系统告警有优先研判规则", "s": [2, 0, 1, 0, 0]}], "map": ["ISO/IEC 27001 A.8.16（交集）", "NIST Cybersecurity Framework ID.AM-05（交集）", "NIST Cybersecurity Framework DE.CM-09（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.5.4（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.3（交集）", "商业银行业务连续性监管指引 61（交集）", "商业银行业务连续性监管指引 60（交集）", "商业银行信息科技风险管理指引 46（交集）"], "nmap": 10, "ch": ["D4", "D5"]}, {"id": "SOC.BNK.02", "n": "交易与渠道异常监测", "d": "技术平台与数据源", "bnk": true, "cp": [{"id": "a", "o": "交易与渠道异常的检测规则已上线", "s": [3, 0, 0, 0, 0]}, {"id": "b", "o": "安全运营与反欺诈团队的协同机制已书面明确", "s": [2, 0, 0, 1, 0]}, {"id": "c", "o": "异常交易告警有处置记录", "s": [2, 0, 3, 0, 0]}], "map": ["ISO/IEC 27001 A.8.16（交集）", "NIST Cybersecurity Framework DE.CM-03（交集）", "NIST Cybersecurity Framework DE.AE-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.4.3（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.3.3（交集）", "商业银行业务连续性监管指引 61（交集）", "商业银行信息科技风险管理指引 29（交集）", "商业银行信息科技风险管理指引 46（交集）"], "nmap": 9, "ch": ["D4", "D5"]}, {"id": "SOC.MET.01", "n": "指标体系", "d": "度量与改进", "bnk": false, "cp": [{"id": "a", "o": "运营指标有书面定义与计算口径", "s": [2, 2, 0, 2, 0]}, {"id": "b", "o": "指标数据来源于系统而非人工填报", "s": [3, 2, 1, 1, 0]}, {"id": "c", "o": "指标按约定周期统计并留存", "s": [2, 2, 1, 0, 1]}], "map": ["ISO/IEC 27001 9.1（交集）", "NIST Cybersecurity Framework GV.OV-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.5（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.5（交集）", "关键信息基础设施安全保护条例 15（交集）"], "nmap": 5, "ch": ["D4", "D7", "D8"]}, {"id": "SOC.MET.02", "n": "汇报与管理评审", "d": "度量与改进", "bnk": false, "cp": [{"id": "a", "o": "运营报告按约定周期提交管理层", "s": [1, 2, 1, 1, 0]}, {"id": "b", "o": "管理评审有会议记录与决议", "s": [3, 2, 3, 2, 1]}, {"id": "c", "o": "评审决议有跟踪落实记录", "s": [2, 2, 2, 0, 1]}], "map": ["ISO/IEC 27001 9.3（交集）", "NIST Cybersecurity Framework GV.OV-01（交集）", "NIST Cybersecurity Framework GV.RR-01（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.5（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.6.4（交集）", "关键信息基础设施安全保护条例 13（交集）", "关键信息基础设施安全保护条例 16（交集）"], "nmap": 7, "ch": ["D4", "D7", "D8"]}, {"id": "SOC.MET.03", "n": "持续改进", "d": "度量与改进", "bnk": false, "cp": [{"id": "a", "o": "有改进事项清单并标明来源、负责人、期限", "s": [1, 2, 2, 1, 1]}, {"id": "b", "o": "改进事项的完成情况有跟踪记录", "s": [2, 1, 3, 1, 2]}, {"id": "c", "o": "改进效果有前后指标对比", "s": [3, 2, 2, 1, 1]}], "map": ["ISO/IEC 27001 10.1（交集）", "NIST Cybersecurity Framework ID.IM-01（交集）", "NIST Cybersecurity Framework ID.IM-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.6.4（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.5（交集）", "关键信息基础设施安全保护条例 17（交集）", "中华人民共和国网络安全法 40（交集）"], "nmap": 7, "ch": ["D4", "D5", "D7", "D8"]}, {"id": "SOC.MET.04", "n": "检测有效性验证", "d": "度量与改进", "bnk": false, "cp": [{"id": "a", "o": "检测有效性验证按约定频次开展", "s": [3, 0, 2, 0, 0]}, {"id": "b", "o": "验证覆盖重点攻击技术并记录检出情况", "s": [3, 1, 2, 0, 1]}, {"id": "c", "o": "未检出项已转为用例补充计划", "s": [2, 2, 3, 2, 1]}], "map": ["ISO/IEC 27001 9.1（交集）", "ISO/IEC 27001 A.5.35（交集）", "NIST Cybersecurity Framework ID.IM-02（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.5（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.10.5（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 10.3（交集）", "GB/T 39204 信息安全技术 关键信息基础设施安全保护要求 8.2（交集）"], "nmap": 7, "ch": ["D4", "D5", "D7", "D8"]}, {"id": "SOC.MET.05", "n": "资源与成本规划", "d": "度量与改进", "bnk": false, "cp": [{"id": "a", "o": "有年度人员与工具预算规划", "s": [1, 2, 1, 0, 0]}, {"id": "b", "o": "数据接入量与存储容量有趋势统计", "s": [1, 0, 2, 0, 1]}, {"id": "c", "o": "资源规划与业务扩张计划有对应", "s": [2, 2, 1, 1, 1]}], "map": ["ISO/IEC 27001 7.1（交集）", "NIST Cybersecurity Framework GV.RR-03（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.7.2（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.9.2（交集）", "关键信息基础设施安全保护条例 13（交集）", "关键信息基础设施安全保护条例 16（交集）"], "nmap": 6, "ch": ["D4", "D7", "D8"]}, {"id": "SOC.BNK.05", "n": "重要业务连续性监测指标", "d": "度量与改进", "bnk": true, "cp": [{"id": "a", "o": "重要业务清单与对应的监测指标已书面明确", "s": [3, 0, 0, 0, 0]}, {"id": "b", "o": "重要业务中断的预警阈值已设置", "s": [1, 2, 0, 0, 0]}, {"id": "c", "o": "连续性监测指标纳入运营报告", "s": [2, 0, 3, 0, 0]}], "map": ["ISO/IEC 27001 A.5.30（交集）", "ISO/IEC 27001 9.1（交集）", "NIST Cybersecurity Framework GV.OC-04（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.5.4（交集）", "GB/T 22239 网络安全等级保护基本要求 8.1.2.1（交集）", "商业银行业务连续性监管指引 60（交集）", "商业银行业务连续性监管指引 61（交集）", "商业银行业务连续性监管指引 62（交集）"], "nmap": 10, "ch": ["D4", "D5", "D7", "D8"]}];const NEEDB=new Set(['SOC.ORG.01','SOC.ORG.04','SOC.PRC.01','SOC.TEC.05']);C.forEach(x=>{if(x.d!=='度量与改进'&&!NEEDB.has(x.id))x.cp.forEach(p=>p.s[4]=-1)});
+const T=['题库','评分锚定','判断规则','建议模板','基准数据'],GN=['缺','AI 基线','专家认可','多项目验证'];
+const DUE={D4:'01-05',D5:'01-12',D6:'01-19',D7:'01-26',D8:'02-02'};
+let cFilt='gap',cOrd='dom',cCur=null;
+function cCell(x,i){const ap=x.cp.filter(p=>p.s[i]>=0);if(!ap.length)return {na:1};const n=ap.filter(p=>p.s[i]>0).length;const g=Math.min(...ap.map(p=>p.s[i]));return {n,g,t:ap.length}}
+function cHasGap(x){return x.cp.some(p=>p.s.some(v=>v===0))}
+function cPri(x){const miss=x.cp.reduce((a,p)=>a+p.s.filter(v=>v===0).length,0);return miss*x.ch.length}
+function cRenderDm(){const ds=[...new Set(C.map(x=>x.d))];
+$('#cdm').innerHTML='<tr><th style="width:120px">能力域</th>'+T.map(t=>`<th>${t}</th>`).join('')+'<th>控制项 / 检查点</th></tr>'+ds.map(d=>{const xs=C.filter(x=>x.d===d),ps=xs.flatMap(x=>x.cp);
+return `<tr><td><b>${d}</b></td>`+T.map((t,i)=>{const c=[0,0,0,0];const aps=ps.filter(p=>p.s[i]>=0);aps.forEach(p=>c[p.s[i]]++);const tot=aps.length;if(!tot)return '<td class=\'muted\'>不需要</td>';const ok=tot-c[0];
+return `<td><div style="display:flex;align-items:center;gap:6px"><div class="seg" style="flex:1">${[3,2,1,0].map(g=>c[g]?`<i style="width:${c[g]/tot*100}%;background:${['var(--crim)','var(--amber)','var(--cyan)','var(--ok)'][g]}"></i>`:'').join('')}</div><span class="sc">${Math.round(ok/tot*100)}%</span></div></td>`}).join('')+`<td class="muted">${xs.length} / ${ps.length}</td></tr>`}).join('')}
+function cRenderHm(){let xs=C.filter(x=>cFilt==='all'||cHasGap(x));
+if(cOrd==='pri')xs=[...xs].sort((a,b)=>cPri(b)-cPri(a));
+$('#ccnt').textContent=`· 显示 ${xs.length} / ${C.length} 项`;
+let h='<tr><th></th>'+T.map(t=>`<th class="muted" style="font-weight:400;font-size:12px">${t}</th>`).join('')+'<th class="muted" style="font-weight:400;font-size:12px">用在</th></tr>',last='';
+xs.forEach(x=>{if(cOrd==='dom'&&x.d!==last){h+=`<tr class="dh"><td colspan="7">${x.d}</td></tr>`;last=x.d}
+h+=`<tr data-id="${x.id}" class="${cCur===x.id?'sel':''}"><td class="nm"><span class="muted" style="font-size:11px">${x.id}</span> ${x.n}${x.bnk?'<span class="bk">银行</span>':''}</td>`+T.map((t,i)=>{const c=cCell(x,i);return c.na?`<td><div class="hc muted" style="background:var(--s2)">不需要</div></td>`:`<td><div class="hc q${c.g}">${c.n}/${c.t}</div></td>`}).join('')+`<td class="muted" style="font-size:12px;padding-left:6px">${x.ch.join(' ')}</td></tr>`});
+$('#chm').innerHTML=h;$$('#chm tr[data-id]').forEach(r=>r.onclick=()=>cPick(r.dataset.id))}
+function cPick(id){cCur=id;const x=C.find(c=>c.id===id);$$('#chm tr[data-id]').forEach(r=>r.classList.toggle('sel',r.dataset.id===id));
+const miss=x.cp.reduce((a,p)=>a+p.s.filter(v=>v===0).length,0);
+let h=`<h3>${x.id} ${x.n}${x.bnk?'<span class="bk">银行</span>':''}</h3><div class="muted">${x.d} · ${x.cp.length} 个检查点 · 缺 ${miss} 处</div>`;
+h+=x.cp.map(p=>`<div class="cpb"><div><b>${p.id}</b> ${p.o}</div><div>`+p.s.map((g,i)=>g<0?'':`<span class="pill q${g}">${T[i]} · ${GN[g]}</span>`).join('')+'</div></div>').join('');
+h+=`<div style="margin-top:8px"><span class="muted">用在</span> ${x.ch.map(c=>c+'（BANK-A '+DUE[c]+' 开写）').join('、')}</div>`;
+h+=`<div style="margin-top:8px"><span class="muted">对应标准条款 ${x.nmap} 条</span><div class="t2" style="font-size:12px;margin-top:3px">${x.map.join('<br>')}${x.nmap>x.map.length?'<br>……':''}</div></div>`;
+h+=`<div class="muted" style="margin-top:8px;font-size:12px">缺的 ${miss} 处已在知识工作队列：题库、评分锚定、判断规则、建议模板 → Agent 起草 v0、专家认可；基准数据 → 萃取题派给做过同类项目的人。</div>`;
+$('#cdd').innerHTML=h}
+$$('#cfl a[data-f]').forEach(a=>a.onclick=()=>{cFilt=a.dataset.f;$$('#cfl a[data-f]').forEach(b=>b.classList.toggle('on',b===a));cRenderHm()});
+$$('#cfl a[data-o]').forEach(a=>a.onclick=()=>{cOrd=a.dataset.o;$$('#cfl a[data-o]').forEach(b=>b.classList.toggle('on',b===a));cRenderHm()});
+
+/* ---------- 我的知识工作 ---------- */
+const W={e:[
+{k:'cap',f:'cap',t:'工作中留存 · 候选做法：SOC 整改措施先补日志源接入，再上行为分析',due:'12-11',why:'来自 2 个项目 D7 的改写（顾问都把 Agent 写的“部署 UEBA”改成先补日志源，已去标识）；SOC 措施库由你认可',gain:'SOC D7 措施库 77% → 82%',q:'<div class="dif" style="margin-top:0"><div class="muted" style="font-size:12px;margin-bottom:4px">Agent 原稿 → 顾问改写（2 个项目同向）</div><del>建议部署用户与实体行为分析（UEBA）平台</del><br><ins>先把核心系统日志源接入率提到 90% 以上，再部署行为分析；否则模型无数据可学</ins><div class="muted" style="font-size:12px;margin-top:6px">顾问改稿时没有另外填写任何东西，系统从改写里抽出候选。认可后写稿时优先用这条。</div></div>',b:['认可','改后认可','不认可'],min:2},
+{k:'cap',f:'cap',t:'工作中留存 · 候选判断规则：外包驻场人员是否计入编制',due:'12-14',why:'3 个项目的确认卡里，顾问 4 次没按推荐选（已去标识）；你是 SOC 方法本体负责人',gain:'SOC D5 人员编制测算 32% → 41%',q:'<div class="dif" style="margin-top:0"><div class="muted" style="font-size:12px;margin-bottom:4px">现行推荐 → 顾问实际判断归纳的候选规则</div><del>外包人员一律不计入编制</del><br><ins>驻场且承担值班的外包人员计入编制；只做二线远程支持的不计</ins></div>',b:['认可','改后认可','不认可'],min:2},
+{k:'cf',f:'rev',t:'冲突裁决 · 日志留存期限',due:'12-05',why:'你认可过其中一条依据解读；做过 3 个银行日志审计相关项目',gain:'SOC D4 技术平台与数据源 69% → 74%（BANK-A、GRID-B 都用）',q:'两份依据：A 写 6 个月；B 写 180 天且限定范围。以哪个为准，或都留并注明适用范围？',b:['选 A','选 B','都留并注明适用范围'],min:3},
+{k:'rev',f:'rev',t:'换版复审 · 金融行业网络安全标准新版（示意），核映射 4 条',due:'12-08',why:'这 4 条映射是你认可的；系统已按新版重算关系类型，2 条有变化',gain:'SOC D4 行业监管要求 41% → 78%（BANK-A D4 01-05 开写）',q:'2 条关系类型从“等价”变“交集”，其余不变。逐条核，或接受系统建议？',b:['接受系统建议','逐条核'],min:5},
+{k:'ok',f:'ok',t:'认可卡 × 5 · SOC.MET.05 资源与成本规划 · Agent 起草 v0',due:'12-10',why:'你是 SOC 方法本体负责人；同类锚定你认可过 23 条',gain:'SOC D8 行业对标数字 52% → 63%；D7 措施库 77% → 80%',batch:[['MET.05-a 评分锚定 · 年度预算与人员规模匹配','AI 基线'],['MET.05-a 判断规则 · 无预算编制依据即“未满足”','AI 基线'],['MET.05-b 评分锚定 · 成本按服务项拆分','AI 基线'],['MET.05-b 判断规则 · 外包费用单列','AI 基线'],['MET.05-c 建议模板 · 预算编制周期与审批','AI 基线']],min:5},
+{k:'int',f:'int',t:'萃取题 · 银行 SOC 一线分析师每人每日处置多少告警算正常？',due:'12-12',why:'项目履历：你做过 2 个银行 SOC 项目（含 1 个同规模）',gain:'SOC D5 人员编制测算 32% → 55%（BANK-A D5 01-12 开写）',q:'选一个区间，或写一句你的经验（会去标识）',b:['30～50','50～80','80～120','写一句','跳过'],min:2},
+{k:'rev',f:'rev',t:'降级复审 · BMK-0031 分析师人效参考值',due:'12-12',why:'这条是你认可的；近 3 个项目 2 次被往上改 20%～30%',gain:'SOC D5 人员编制测算恢复必填槽位（不复审则按 AI 基线计 ×0.5）',q:'按改写方向修订区间，还是保留并注明适用条件？',b:['按改写修订','保留并注明','下线'],min:3},
+{k:'rev',f:'rev',t:'降级复审 · 值班交接制度母版 v0（被标“不对” 1 次）',due:'12-15',why:'SOC 制度包由你认可；顾问标注：交接断点写法与银行现场不符',gain:'SOC D6 值班与交接制度 61% → 70%',q:'看 Agent 按标注改的版本（差异 3 处），认可、再改或不认？',b:['认可修订','我再改','不认可'],min:4},
+{k:'itv',f:'itv',t:'访谈预约 · SOC 编制测算的隐性经验（30 分钟）',due:'12-16',why:'萃取题答不透的部分；你是近一年做 SOC 编制最多的人',gain:'SOC D5 人员编制测算 55% → 72%；D7 措施库同步受益',q:'Agent 已备提纲 6 问，转写后自动拆条目给你认可',b:['选时间','推荐他人'],min:30},
+{k:'col',f:'col',t:'征集 · 外包管理办法去标识成稿',due:'12-20',why:'你在 2 个项目写过外包条款，且审阅一次通过',gain:'SOC D6 外包管理 45% → 76%',q:'交一份去标识的定稿（上传后自动去标识，给你看一眼再交）',b:['上传成稿','我没有'],min:10}],
+m:[
+{k:'cf',f:'rev',t:'去标识确认 · BANK-A 结项复盘交来 3 条',due:'12-04',why:'项目区到知识区只经去标识，最后一步由知识管理员确认',gain:'补 SOC D5 人员编制测算的同规模实例（缺格）',q:'客户名 → 某城商行；人名 3 处 → 占位符；规模 → 区间。确认后进第三级审核',b:['确认','退回项目经理'],min:3},
+{k:'rev',f:'rev',t:'改派 · 专家甲本周萃取题已满 3/3',due:'12-05',why:'知识管理员负责派工例外',gain:'不改派则 SOC D8 行业对标数字顺延一周',q:'建议改派专家乙（做过 1 个银行 SOC 项目，本周 1/3）',b:['改派专家乙','顺延一周','升级负责人'],min:1},
+{k:'rev',f:'rev',t:'超时跟进 · 顾问丙萃取题 4 天未答',due:'12-04',why:'第 3 个工作日已自动提醒；第 7 天自动升级负责人',gain:'SOC D5 人员编制测算 32% → 55%',q:'换人，还是等到升级？',b:['换人','再等'],min:1},
+{k:'rev',f:'rev',t:'重复合并 · “堡垒机接入动态口令”两条做法',due:'12-09',why:'去重程序判为同义，需人定保留哪条',gain:'ISO D5 引用不再重复',q:'保留引用多的一条（12 次），另一条的适用范围并入？',b:['合并','都保留'],min:2},
+{k:'cf',f:'rev',t:'作废确认 · 银行业监管通知摘要（旧版）· 新版已入库',due:'12-08',why:'专家甲提出作废；作废由知识管理员执行（ISO 30401 的“处置”）',gain:'D4 不再引用已失效的旧版',q:'<div class="cpb" style="margin-top:4px"><div class="kv"><span class="muted">作废原因（必填）</span><span class="sel2"><a>已被新做法替代</a><a class="on">依据已换版</a><a>被证明不对</a><a>不再适用</a></span></div><div class="kv"><span class="muted">替代条目（必填，确无替代写“无”）</span><b>REF-0091 银行业监管通知摘要（新版）</b></div><div class="kv"><span class="muted">用到它的在办项目 · 作废当天自动通知</span><span style="text-align:right">GRID-B · D4 草稿引用 2 处 → 通知项目经理，段落标“依据已作废，见 REF-0091”<br>BANK-A · D4 未开写 → 写稿时自动改用替代条目</span></div><div class="kv"><span class="muted">作废后</span><span>不删除；不再被检索和引用；已签署稿不动，历史引用可追溯；可恢复</span></div></div>',b:['作废并通知','退回专家'],min:3},
+{k:'rev',f:'rev',t:'作废或保留 · 告警分级示例表（半年未被采纳）',due:'12-18',why:'低采纳条目由知识管理员定去留',gain:'不影响就绪度（无在办项目引用）',q:'作废要写原因并指向替代条目（如 MTD-0518 告警分级与降噪规则 v2）；保留则半年后再提醒',b:['作废（写原因、指替代）','保留半年'],min:1}]};
+let wf='all';
+const WK={cap:'工作中留存',ok:'认可卡',int:'萃取题',col:'征集',itv:'访谈预约',rev:'复审',cf:'裁决'};
+function renderW(){const L=(W[role]||[]).filter(x=>!x.done).filter(x=>wf==='all'||x.f===wf).sort((a,b)=>a.due.localeCompare(b.due));
+$('#wl').innerHTML=L.map(x=>{const i=W[role].indexOf(x);
+let body=x.batch?`<table style="margin:6px 0">${x.batch.map((r,j)=>`<tr><td style="width:24px"><input type="checkbox" checked></td><td>${r[0]}</td><td><span class="lv lv1">${r[1]}</span></td><td><a class="btn2 sm" onclick="toast('打开条目：正文、依据、Agent 起草理由')">看</a></td></tr>`).join('')}</table>`:`<div class="t2" style="margin:4px 0">${x.q}</div>`;
+let act=x.batch?`<a class="btn sm" onclick="wdone(${i},'批量认可 5 条')">批量认可所选（5）</a><a class="btn2 sm" onclick="toast('改后认可：逐条修改')">改后认可</a><a class="btn2 sm" onclick="toast('不认可需写一句原因')">不认可</a>`:x.b.map((b,j)=>`<a class="${j?'btn2':'btn'} sm" onclick="wdone(${i},'${b}')">${b}</a>`).join('');
+return `<div class="ib k-${x.k}"><div class="hd"><span class="chip">${WK[x.k]}</span><b>${x.t}</b><span class="muted" style="margin-left:auto">到期 ${x.due} · 约 ${x.min} 分钟</span></div>
+<div class="why3"><div><i>为什么是你</i>${x.why}</div><div><i>补了能让哪几章就绪</i>${x.gain}</div><div><i>到期</i>${x.due}<br><span class="muted" style="font-size:11.5px">超 3 个工作日提醒</span></div></div>${body}<div class="act">${act}</div></div>`}).join('');
+$('#wEmpty').classList.toggle('hide',L.length>0);
+$('#sbW').textContent=(W[role]||[]).filter(x=>!x.done).length||'';
+const tot=(W[role]||[]).filter(x=>!x.done).reduce((a,x)=>a+x.min,0);
+$('#wLoad').innerHTML=role==='e'?`<h3>本周负荷 · 专家甲</h3><div class="kv"><span>萃取题</span><b>1 / 3</b></div><div class="kv"><span>认可卡</span><b>12 / 40</b></div><div class="kv"><span>访谈</span><b>1 场 · 30 分钟</b></div><div class="kv"><span>待办预计</span><b>${tot} 分钟</b></div><div class="muted" style="font-size:12px;margin-top:6px">上限由负责人在目标与规则里定；派满后新题自动顺延或改派，不会再塞给你。</div>`:`<h3>派工概况</h3><div class="kv"><span>专家甲</span><b class="am">萃取题 3/3 已满</b></div><div class="kv"><span>专家乙</span><b>1/3</b></div><div class="kv"><span>超时</span><b class="cr">1 条（顾问丙）</b></div><div class="kv"><span>待办预计</span><b>${tot} 分钟</b></div>`;
+$('#wMine').innerHTML=role==='e'?`<h3>我的贡献</h3><div class="g2" style="gap:8px"><div class="kpi"><b class="cy">218</b><span>被引用次数（本月 +37）</span></div><div class="kpi"><b class="ok">12</b><span>升为多项目验证</span></div></div>
+<table style="margin-top:8px"><tr><th>被引用最多</th><th>次</th></tr><tr><td>PIT-0107 编制漏算轮休与培训</td><td>31</td></tr><tr><td>REF-0088 监管检查关注点</td><td>24</td></tr><tr><td>MAP-0220 金融行业条款映射</td><td>19</td></tr></table>
+<div class="muted" style="font-size:12px;margin-top:6px">本月认可 41 条、答萃取题 6 道，投入约 3.5 小时。</div>`:`<h3>本周管理员处理</h3><div class="kv"><span>去标识确认</span><b>3 条</b></div><div class="kv"><span>改派</span><b>1</b></div><div class="kv"><span>合并 / 作废</span><b>3</b></div><div class="muted" style="font-size:12px;margin-top:6px">采集、拆条目、审核、去重在后台跑，只有例外到你。</div>`}
+function wdone(i,b){W[role][i].done=1;toast('已记录：'+b+'；相关章节就绪度稍后自动更新');renderW()}
+$$('#wf a').forEach(a=>a.onclick=()=>{wf=a.dataset.k;$$('#wf a').forEach(b=>b.classList.toggle('on',b===a));renderW()});
+
+/* ---------- 投料箱、导出 ---------- */
+function deid(){const t=$('#dropT').value;const o=t.replace(/BANK-A|GRID-B/g,'某城商行');$('#dif').innerHTML=`<div class="muted" style="font-size:12px;margin-bottom:4px">去标识预览 · 命中 1 处（客户名）· 机密级 0 处</div>${t.replace(/(BANK-A|GRID-B)/g,'<del>$1</del><ins>某城商行</ins>')}`;$('#dif').classList.remove('hide');$('#dropOk').classList.remove('hide')}
+$$('.sel2').forEach(g=>g.querySelectorAll('a').forEach(a=>a.onclick=()=>{if(g.dataset.multi)a.classList.toggle('on');else g.querySelectorAll('a').forEach(b=>b.classList.toggle('on',b===a))}));
+$$('.ex .opt').forEach(o=>{const c=o.querySelector('input');c.onchange=()=>o.classList.toggle('on',c.checked)});
+function genExport(){const f=$('#fmt a.on').textContent.split('（')[0];const sc='SOC、ISO · 银行、通用 · 中国大陆';
+$('#exl').insertAdjacentHTML('beforeend',`<tr><td>${sc}</td><td>${f}</td><td><span class="chip c-cy">排队中 · 在我的任务里取</span></td></tr>`);
+$('#tl').insertAdjacentHTML('beforeend',`<tr><td>知识全景导出 · ${sc} · ${f}</td><td>12-01 刚刚</td><td><span class="chip c-cy">生成中</span></td><td></td></tr>`);
+$('#sbT').textContent='2';toast('已提交后台任务；生成后在“我的任务”里取（只含元数据和编号）')}
+
+/* ---------- 页面与角色 ---------- */
+const RN={c:'顾问：知识健康只读；派给你的萃取题、征集卡在“我的任务”，问知识去顾问对话；经验交到投料箱。',e:'知识专家（专家甲）：要做的事在“我的任务 · 我的”，改派与看全组在“全组”；知识健康只看结果，全量明细下钻或导出。',m:'知识管理员：在“我的任务 · 全组”改派、调优先级；处理去标识确认、合并、作废（写原因、指替代、自动通知在办项目）等例外。',o:'负责人：知识健康只读；定目标与规则，每季度做一次管理评审。'};
+function htab(t){$$('#htabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));$$('.hv').forEach(v=>v.classList.toggle('hide',v.id!=='h-'+t));if(page!=='health')show('health',1)}
+$$('#htabs a').forEach(a=>a.onclick=()=>htab(a.dataset.t));
+function show(p,keep){if(!PR[p].includes(role))p='health';page=p;$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+p));$$('.side .it').forEach(a=>a.classList.toggle('on',a.dataset.go===p||(p==='export'&&a.dataset.go==='health')));$('#crumb').textContent='知识中心 / '+PN[p];window.scrollTo(0,0)}
+$$('.side .it[data-go]').forEach(a=>a.onclick=()=>{show(a.dataset.go);if(a.dataset.go==='health')htab('ov')});
+function setRole(r){role=r;$$('#role a').forEach(a=>a.classList.toggle('on',a.dataset.r===r));$('#rn').textContent=RN[r];
+$$('.side .it').forEach(a=>a.classList.toggle('hide',!a.dataset.r.includes(r)));
+$$('.r-em').forEach(e=>e.classList.toggle('hide',!(r==='e'||r==='m')));$$('.r-emo').forEach(e=>e.classList.toggle('hide',r==='c'));
+$('#qro').classList.add('hide');
+$('#qro').innerHTML=r==='o'?'<h3>知识工作队列 <span class="muted" style="font-weight:400;font-size:12px">· 由知识专家和管理员处理</span></h3><div class="t2">当前 15 条（缺 6 · 要更新 7 · 工作中留存的候选 2），超时 1 条；升级到你的事项在上面“要你处理的”。</div>':'<h3>缺的知识 <span class="muted" style="font-weight:400;font-size:12px">· 由知识专家和管理员处理</span></h3><div class="t2">写到缺格章节时，Agent 会标“把握不大”请你补；派给你的萃取题、征集卡在上面“要你处理的”。</div>';
+if($('#htabs a.on').classList.contains('hide'))htab('ov');
+qf='all';syncQf();renderQ();renderQsum();renderW();if(qcur)qpick(qcur);const s=$('.ch.sel');if(s)pick(s);show(page)}
+$$('#role a').forEach(a=>a.onclick=()=>setRole(a.dataset.r));
+
+render();renderOv();renderMets('#mets');renderMets('#mets2');cRenderDm();cRenderHm();
+// 锚点：#页面 或 #页面:角色（c 顾问 / e 知识专家 / m 知识管理员 / o 负责人）
+const [hp,hr]=location.hash.slice(1).split(':');
+const DEF={work:'e',plan:'o',mplan:'o',export:'e'};
+const MAP={work:'task',queue:'task',chapter:'health',ctl:'health'};
+page=MAP[hp]||(PR[hp]?hp:'health');setRole(hr||DEF[hp]||'e');show(page);
+if(hp==='queue'){qpick(Q[0])}
+if(hp==='chapter'){htab('chap');pick($$('.ch').find(e=>e.dataset.n==='人员编制测算'))}
+if(hp==='ctl'){htab('ctl');cPick('SOC.MET.05')}
+</script><script>
+(function(){
+ // 1 角色 4→3：知识管理员并入知识专家
+ var m=document.querySelector('#role a[data-r="m"]'); if(m) m.remove();
+ var e=document.querySelector('#role a[data-r="e"]'); if(e) e.textContent='知识专家/管理员';
+ // 2 左栏 8→5 页
+ ['use','expert','mplan','why'].forEach(function(k){document.querySelectorAll('.it[data-go="'+k+'"]').forEach(function(a){a.remove();});});
+ document.querySelectorAll('.side .grp').forEach(function(g){if(g.textContent.trim()==='说明') g.remove();});
+ var p=document.querySelector('.it[data-go="plan"]'); if(p) p.firstChild.textContent='目标与规则';
+ // 3 健康页下钻只留按章节
+ var t=document.querySelector('#htabs a[data-t="ctl"]'); if(t) t.remove();
+ // 4 去掉的块（按标题）
+ var drop=['本月新增候选从哪来','保鲜','分级生命周期','质量抽检','抽检清单','知识管理方针','作废流程','只有这几件要你定','做没做到','有没有用'];
+ document.querySelectorAll('h3').forEach(function(h){
+  var x=h.textContent.trim();
+  if(drop.some(function(d){return x.indexOf(d)===0;})){var c=h.closest('.card')||h.parentElement; c.style.display='none';}
+ });
+ // 空网格收起
+ document.querySelectorAll('.g2,.g3,.g5,.gl,.grid,.row').forEach(function(g){var v=[].slice.call(g.children).filter(function(c){return c.style.display!=='none';}); if(v.length===0) g.style.display='none'; else if(v.length===1) g.style.gridTemplateColumns='1fr';});
+})();
+</script>
+<script>
+function scope(k){if(k==='all'&&!(role==='e'||role==='m'))k='me';document.querySelectorAll('#scope a').forEach(function(a){a.classList.toggle('on',a.dataset.s===k)});document.getElementById('sMe').classList.toggle('hide',k!=='me');document.getElementById('sAll').classList.toggle('hide',k!=='all');
+ document.getElementById('wLoad').classList.toggle('hide',role==='e'||role==='m');
+ document.getElementById('scN').textContent=(W[role]||[]).filter(function(x){return !x.done}).length||'';}
+document.querySelectorAll('#scope a').forEach(function(a){a.onclick=function(){scope(a.dataset.s)}});
+var _sr=setRole;setRole=function(r){_sr(r);scope('me')};
+scope(location.hash.indexOf('#queue')===0?'all':'me');
+</script>
+</body></html>

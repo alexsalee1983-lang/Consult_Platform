@@ -4,8 +4,8 @@
   超上限按推荐自动处理的卡（resolved_by=platform）按比例抽中记 pending；某类推翻率高时照常出的卡也记 pending，
   人处理后按是否照推荐记 passed / failed。规则见 app/project/card_cap.py。
 
-Revision ID: 0067_card_spot_check
-Revises: 0070_d2_basis
+Revision ID: 0068_card_spot_check
+Revises: 0067_project_profile
 Create Date: 2026-12-02
 """
 from collections.abc import Sequence
@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0067_card_spot_check"
-down_revision: str | None = "0070_d2_basis"
+revision: str = "0068_card_spot_check"
+down_revision: str | None = "0067_project_profile"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

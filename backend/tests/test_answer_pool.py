@@ -14,7 +14,7 @@ from app.main import app
 from app.models import AuditLog, Project
 from app.project import survey
 
-from .conftest import create_user, logged_in_client
+from .conftest import create_user, logged_in_client, survey_pack
 
 TAG = "".join(secrets.choice("ABCDEFGHJKLMNP") for _ in range(4))
 Q1, Q2, QK = f"SOC-P{TAG}-001", f"SOC-P{TAG}-002", f"SOC-P{TAG}-003"
@@ -45,7 +45,7 @@ def _setup() -> tuple[str, object, str, str]:
         db.add(Project(code=code, service="SOC 运营体系设计", industry="银行", tier="standard"))
         db.commit()
     c = logged_in_client(app, create_user(("consultant",), {code: "manager"}))
-    pack = c.post(f"/api/projects/{code}/survey/packs").json()
+    pack = survey_pack(code)
     return code, c, f"/api/projects/{code}/survey/packs/{pack['code']}/results", pack["pack_hash"]
 
 

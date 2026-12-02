@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import require_business
+from ..kb import ask as kb_ask
 from ..kb import autopublish, citations, labels
 from ..kb import meta as kb_meta
 from ..kb import practice_queue as pq
@@ -492,6 +493,20 @@ def search(q: str = Query("", max_length=500), layer: str = "", product: str = "
                                 limit=limit)
     except kb_search.SearchError as e:
         raise _search_error(e) from e
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    history: list[dict] = Field(default_factory=list, max_length=12)   # 本次页面里前几轮问答 [{role, content}]
+
+
+@router.post("/ask")
+def ask(body: AskIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """五期 A63：公司知识问答（只用公司知识库，不带项目资料），app/kb/ask.py。"""
+    try:
+        return kb_ask.ask(db, user, body.question, body.history)
+    except kb_ask.AskError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 @router.get("/basis")

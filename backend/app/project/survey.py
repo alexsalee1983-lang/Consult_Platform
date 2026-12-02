@@ -229,6 +229,12 @@ def build_pack(db: Session, user: User, project: Project) -> dict:
     return {**payload, "pack_hash": h}
 
 
+def pack_payload(db: Session, project: Project, pack: SurveyPack) -> dict:
+    """已生成的包按存的题号重建（五期 A59 调研助手取已发布 D2 那一包）；包哈希用生成时存的。"""
+    qs = {q.qid: q for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.qid.in_(list(pack.qids))))}
+    return {**_payload(project, pack.code, [qs[x] for x in pack.qids if x in qs]), "pack_hash": pack.pack_hash}
+
+
 def list_packs(db: Session, project: Project) -> list[SurveyPack]:
     return list(db.scalars(select(SurveyPack).where(SurveyPack.project_id == project.id).order_by(SurveyPack.id)))
 
