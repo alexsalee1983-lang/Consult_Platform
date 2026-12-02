@@ -5,11 +5,9 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useParams, useSearchParams } from "react-router";
 import { api, DELIV_STATUS } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import Assessment from "../components/Assessment.jsx";
+import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
-import { groupCards } from "../components/CardEvidence.jsx";
 import Closeout from "../components/Closeout.jsx";
-import ConfirmCard from "../components/ConfirmCard.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
@@ -230,50 +228,14 @@ export function InputPage({ code }) {
   );
 }
 
+// 分析页 = 专家判断台（五期 A74）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
 export function AnalysisPage({ code }) {
-  const { p, error, load } = useProject(code);
-  // 四期 A32②：证据原文并排与同源合卡（只管展示，处理仍逐张）
-  const [ev, setEv] = useState({ groups: [], evidence: {} });
-  const loadEv = useCallback(() => { api.cardEvidence(code).then(setEv).catch(() => setEv({ groups: [], evidence: {} })); }, [code]);
-  useEffect(loadEv, [loadEv]);
-  // 五期 A65：卡片走统一接口（类型、卡门禁、推翻须写理由）；事实确认在 D3 页处理，这里只给一行入口
-  const [unified, setUnified] = useState(null);
-  const loadCards = useCallback(() => { api.cards(code).then(setUnified).catch(() => setUnified(null)); }, [code]);
-  useEffect(loadCards, [loadCards]);
-  const done = async () => { await load(); loadEv(); loadCards(); };
+  const { p, error } = useProject(code);
   if (!p) return <Loading error={error} />;
-  const list = unified ? unified.filter((c) => c.source === "confirmation") : p.confirmations;
-  const facts = unified ? unified.filter((c) => c.source === "fact") : [];
-  const waitClient = facts.filter((f) => f.owner === "client").length;
-  const card = (c) => (
-    <Fragment key={c.id}>
-      <li style={{ textAlign: "right" }}><LocateLink code={p.code} node={`card:${c.id}`} /></li>
-      <ConfirmCard c={c} evidence={ev.evidence[String(c.id)]} onDone={done} />
-    </Fragment>
-  );
   return (
     <>
       {head(p, "分析")}
-      <section className="pnl pad" aria-label="待你确认">
-        <div className="sb"><h2 className="h2">待你确认 · 检查点</h2><span className="mono" style={{ color: "var(--amber)" }}>{list.length + facts.length}</span></div>
-        <ul className="lst">
-          {facts.length > 0 && (
-            <li className="card" aria-label="事实确认">
-              <div className="sb"><span><span className="chip c-n">事实确认</span> {facts.length} 条事实待定{waitClient ? `（其中 ${waitClient} 条等客户补证）` : ""}</span>
-                <Link className="btn" to={`${base(p.code)}/deliverables/D3`}>去 D3 确认</Link></div>
-            </li>
-          )}
-          {groupCards(list, ev.groups).map((g) => (g.cards.length > 1 ? (
-            <li key={`g-${g.cards[0].id}`} className="card card-group pnl pad" aria-label={`同源确认卡：${g.source}`}>
-              <div className="sb"><span>同一份资料 <span className="mono" style={{ color: "var(--cyan)" }}>{g.source}</span> {g.title}</span>
-                <span className="sub">{g.cards.length} 张，逐张处理</span></div>
-              <ul className="lst">{g.cards.map(card)}</ul>
-            </li>
-          ) : card(g.cards[0])))}
-          {list.length + facts.length === 0 && <li className="sub">没有待确认事项</li>}
-        </ul>
-      </section>
-      <Assessment code={p.code} />
+      <AnalysisDesk code={p.code} />
     </>
   );
 }

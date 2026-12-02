@@ -96,6 +96,7 @@ def fact_cards(db: Session, project: Project, status: str = "open") -> list[dict
                     "owner": FACT_OPEN.get(state, "consultant"), "status": "open" if is_open else "resolved",
                     "deliverable": FACT_DELIVERABLE, "section": None, "choice": "", "auto": state == "auto",
                     "spot_check": next((a.spot_check for a in group if a.spot_check), ""),
+                    "conflict": any(a.conflict for a in group),          # 五期 A74：判断台把矛盾单列
                     "created_at": first.created_at.isoformat() if first.created_at else None})
     return out
 

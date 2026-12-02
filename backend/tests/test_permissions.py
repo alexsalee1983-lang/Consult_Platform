@@ -226,6 +226,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/cards", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/cards/spot-checks", None), (200, 404, 403, 403, 403)),   # 五期 A67 卡片抽检
     (("GET", "/api/projects/GRID-B/cards/spot-checks", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/analysis-desk", None), (200, 404, 403, 403, 403)),   # 五期 A74 判断台
+    (("GET", "/api/projects/GRID-B/analysis-desk", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/analysis-desk/findings/F-01", {"action": "confirm"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/cards/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/cards/999999/spot-check", {"passed": False}), (404, 404, 403, 403, 403)),
     # 三期 A15 写稿助手：项目成员可用（演示模式流式返回），非成员 404

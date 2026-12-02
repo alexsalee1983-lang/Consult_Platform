@@ -175,6 +175,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/cards"),   # 五期 A65 统一卡片
     ("GET", "/api/projects/BANK-A/cards/spot-checks"),   # 五期 A67 卡片抽检
     ("POST", "/api/projects/BANK-A/cards/1/spot-check"),
+    ("GET", "/api/projects/BANK-A/analysis-desk"),   # 五期 A74 分析页判断台
+    ("POST", "/api/projects/BANK-A/analysis-desk/findings/F-01"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
     ("GET", "/api/projects/BANK-A/stages"),

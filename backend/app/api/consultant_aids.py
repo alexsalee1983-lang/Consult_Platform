@@ -5,6 +5,8 @@ GET  /api/projects/{code}/confirmations/evidence?status=open|all       确认卡
 GET  /api/projects/{code}/cards?status=open|resolved|all               五期 A65 统一卡片（确认卡 + 事实确认，规则见 card_model.py）
 GET  /api/projects/{code}/cards/spot-checks                            五期 A67 自动处理卡的抽检队列（card_cap.py）
 POST /api/projects/{code}/cards/{id}/spot-check                        五期 A67 抽检结论（不通过退回人工）
+GET  /api/projects/{code}/analysis-desk                                五期 A74 分析页专家判断台（六类判断、签 D3/D4 入口、历史）
+POST /api/projects/{code}/analysis-desk/findings/{fid}                 五期 A74 对发现下判断：认可 / 例外说明 / 改口径（analysis_desk.py）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/kb-suggest?q=   编辑器知识侧栏：条款、公司做法、黄金样例
 
 规则见 app/project/word_return.py、card_evidence.py、kb_suggest.py。
@@ -19,7 +21,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..kb import search
 from ..models import Confirmation, User
-from ..project import card_cap, card_evidence, card_model, kb_suggest, word_return
+from ..project import analysis_desk, card_cap, card_evidence, card_model, kb_suggest, word_return
 from ..project import deliverables as dsvc
 
 router = APIRouter(prefix="/api/projects", tags=["consultant-aids"], dependencies=[Depends(require_business)])
@@ -65,6 +67,29 @@ def unified_cards(code: str, status: str = Query(default="open", pattern="^(open
                   db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
     p = project_for_member(db, code, user)
     return card_model.list_cards(db, p, status)
+
+
+@router.get("/{code}/analysis-desk")
+def analysis_desk_view(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return analysis_desk.view(db, project_for_member(db, code, user))
+
+
+class DeskIn(BaseModel):
+    action: str
+    reason: str | None = None
+    priority: str | None = None
+    fields: dict[str, str] | None = None
+    keep: bool | None = None
+
+
+@router.post("/{code}/analysis-desk/findings/{fid}", status_code=201)
+def analysis_desk_act(code: str, fid: str, body: DeskIn, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return analysis_desk.act(db, user, p, fid, body.action, body.model_dump(exclude_none=True))
+    except analysis_desk.DeskError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 class SpotIn(BaseModel):
