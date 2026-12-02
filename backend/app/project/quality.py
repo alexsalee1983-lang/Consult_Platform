@@ -890,6 +890,12 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     if d.code == "D1":                         # 五期 A58：D1 签署后自动生成 D2 调研包
         from . import d2pack
         d2pack.on_d1_signed(db, project, user)
+    if d.code == "D3":                         # 五期 A60：D3 可带“待补证”签署，记条数（不记事实原文）
+        from . import survey
+        n = len(survey.evidence_controls(db, project))
+        if n:
+            audit.record(db, actor=user.username, action="d3.sign.pending_evidence", result="ok",
+                         project_code=project.code, controls=n)
     return s
 
 

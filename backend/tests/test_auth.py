@@ -113,6 +113,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/pool"),
     ("GET", "/api/projects/BANK-A/survey/spot-checks"),
     ("POST", "/api/projects/BANK-A/survey/facts/1/spot-check"),
+    ("POST", "/api/projects/BANK-A/survey/facts/1/need-evidence"),   # 五期 A60
     ("POST", "/api/projects/BANK-A/survey/selfeval"),
     ("GET", "/api/projects/BANK-A/survey/selfeval"),
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/sent"),

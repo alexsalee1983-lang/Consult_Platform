@@ -397,7 +397,7 @@ def get_answer(db: Session, project: Project, answer_id: int) -> SurveyAnswer | 
 
 def confirm_fact(db: Session, user: User, project: Project, fact: SurveyAnswer, confirmed_role: str) -> SurveyAnswer:
     if fact.kind != "closed" or fact.fact_status == "superseded":
-        raise SurveyError(422, "只有待确认或已确认的封闭题事实能确认")
+        raise SurveyError(422, "只有待确认、待补证或已确认的封闭题事实能确认")
     role = confirmed_role.strip()
     if not role or len(role) > 32 or cards.card_problems(role):
         raise SurveyError(422, "确认人只写角色（如“信息科技部负责人”），不写姓名")
@@ -416,6 +416,27 @@ def confirm_fact(db: Session, user: User, project: Project, fact: SurveyAnswer, 
     return fact
 
 
+def need_evidence(db: Session, user: User, project: Project, fact: SurveyAnswer) -> SurveyAnswer:
+    """五期 A60：待确认的封闭题事实标“待补证”（向客户要佐证）；补证回来照常 confirm_fact。不卡 D3 签署。"""
+    if fact.kind != "closed" or fact.fact_status != "pending":
+        raise SurveyError(422, "只有待确认的封闭题事实能标待补证")
+    fact.fact_status = "evidence"
+    if fact.spot_check == "pending":
+        fact.spot_check = ""
+    db.commit()
+    audit.record(db, actor=user.username, action="survey.need_evidence", result="ok", project_code=project.code,
+                 answer_id=fact.id, qid=fact.qid)
+    return fact
+
+
+def evidence_controls(db: Session, project: Project) -> set[str]:
+    """还只有待补证事实（同题没有已确认 / 自动确认答案）的控制项；D4 引用到的发现自动标“把握不大”。"""
+    rows = db.execute(select(SurveyAnswer.qid, SurveyAnswer.control, SurveyAnswer.fact_status).where(
+        SurveyAnswer.project_id == project.id, SurveyAnswer.kind == "closed")).all()
+    settled = {q for q, _, s in rows if s in ("confirmed", "auto")}
+    return {c for q, c, s in rows if s == "evidence" and q not in settled}
+
+
 # ---------- 答案池与抽检 ----------
 
 def pool(db: Session, project: Project) -> list[dict]:
@@ -428,7 +449,7 @@ def pool(db: Session, project: Project) -> list[dict]:
     out = []
     for qid, group in by_q.items():
         closed = [a for a in group if a.kind == "closed"]
-        status = next((s for s in ("conflict", "confirmed", "auto", "pending")
+        status = next((s for s in ("conflict", "confirmed", "auto", "pending", "evidence")
                        if any(a.conflict if s == "conflict" else a.fact_status == s for a in closed)), "")
         fact = next((a for a in closed if a.fact_status in ("confirmed", "auto")), None)
         out.append({"qid": qid, "control": group[0].control, "key_control": qid in key, "status": status,
