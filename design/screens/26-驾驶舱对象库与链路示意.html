@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>26 驾驶舱对象库与链路示意</title>
+<style>
+:root {
+  --obs: #0a0d12; --s1: #10151c; --s2: #161d27; --s3: #1d2633;
+  --ln: #232d3b; --ln2: #2e3a4b;
+  --tx: #e6ebf2; --tx2: #a3aebe; --tx3: #6b7789;
+  --amber: #f5a524; --amber-d: rgba(245,165,36,.12);
+  --crim: #f0454f; --crim-d: rgba(240,69,79,.13);
+  --cyan: #22d3ee; --cyan-d: rgba(34,211,238,.10);
+  --ok: #3dd68c; --ok-d: rgba(61,214,140,.12);
+  --vio: #b49cff; --vio-d: rgba(180,156,255,.12);
+  --hover: rgba(255,255,255,.025);
+  --shade: rgba(0,0,0,.55);
+  --ease: cubic-bezier(.2,.8,.2,1);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--obs); color: var(--tx); font: 14px/1.6 "Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif; overflow: hidden; }
+.mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+.cap { font-size: 12px; letter-spacing: .12em; color: var(--tx3); font-weight: 600; }
+.sub { font-size: 12.5px; color: var(--tx3); }
+.pnl { background: var(--s1); border: 1px solid var(--ln); border-radius: 12px; }
+.layout { display: grid; grid-template-columns: 240px minmax(0,1fr); gap: 14px; padding: 14px; height: 100%; }
+.chip { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; border: 1px solid; white-space: nowrap; }
+.c-c { color: var(--cyan); border-color: var(--cyan); background: var(--cyan-d); }
+.c-r { color: var(--crim); border-color: var(--crim); background: var(--crim-d); }
+.c-a { color: var(--amber); border-color: var(--amber); background: var(--amber-d); }
+.c-g { color: var(--ok); border-color: var(--ok); background: var(--ok-d); }
+.c-v { color: var(--vio); border-color: var(--vio); background: var(--vio-d); }
+.c-n { color: var(--tx3); border-color: var(--ln2); background: var(--s2); }
+
+/* 左栏 */
+.side { display: flex; flex-direction: column; padding: 14px 12px; overflow-y: auto; }
+.logo { display: flex; gap: 10px; align-items: center; padding: 0 4px 12px; }
+.logo-mark { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--amber); color: var(--obs); font-weight: 700; flex: none; }
+.ni { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 7px; color: var(--tx2); cursor: pointer; user-select: none; white-space: nowrap; }
+.ni:hover { color: var(--tx); background: var(--hover); }
+.ni.on { color: var(--tx); background: var(--s3); box-shadow: inset 2px 0 0 var(--amber); }
+.ni .n { margin-left: auto; font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--amber); }
+.ni .sd { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--ln2); flex: none; }
+.sd-ok { background: var(--ok) !important; } .sd-cur { background: var(--cyan) !important; } .sd-up { background: var(--amber) !important; } .sd-fz { background: var(--vio) !important; }
+.grp { display: flex; align-items: center; gap: 8px; }
+.grp .tw { color: var(--tx3); font-size: 11px; transition: transform .25s var(--ease); }
+.grp.shut .tw { transform: rotate(-90deg); }
+.grp .go { margin-left: auto; font-size: 11.5px; color: var(--cyan); }
+.sub2 { margin: 0 0 2px 16px; padding-left: 8px; border-left: 1px dashed var(--ln2); }
+.sub2 .ni { height: 27px; font-size: 12.5px; padding: 0 8px; }
+.sub2.shut { display: none; }
+.sep { height: 1px; background: var(--ln); margin: 10px 2px; }
+.legend { margin-top: auto; padding: 8px 6px 0; font-size: 11.5px; color: var(--tx3); display: grid; gap: 3px; }
+.legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+
+/* 主区 */
+.main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.top { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--ln); }
+.top h1 { font-size: 17px; margin: 0; font-weight: 600; }
+.crumb { display: none; align-items: center; gap: 8px; padding: 7px 18px; background: var(--cyan-d); border-bottom: 1px solid var(--ln); font-size: 12.5px; color: var(--tx2); }
+.crumb.show { display: flex; }
+.crumb b { color: var(--cyan); font-weight: 600; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--ln2); background: var(--s2); color: var(--tx); font: inherit; font-size: 12.5px; cursor: pointer; }
+.btn:hover { border-color: var(--tx3); }
+.btn.pri { background: var(--amber); border-color: var(--amber); color: var(--obs); font-weight: 600; }
+.btn.sm { height: 24px; padding: 0 9px; font-size: 12px; }
+.btn.ghost { background: transparent; }
+.body { flex: 1; overflow-y: auto; padding: 16px 18px 40px; scroll-behavior: smooth; }
+.page { display: none; } .page.on { display: block; }
+.bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+select { height: 28px; border-radius: 7px; border: 1px solid var(--ln2); background: var(--s2); color: var(--tx); font: inherit; font-size: 12.5px; padding: 0 8px; }
+.sec { margin: 18px 0 8px; display: flex; align-items: baseline; gap: 10px; }
+.sec h2 { font-size: 14px; margin: 0; font-weight: 600; }
+.flow { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 13px; color: var(--tx3); }
+.flow b { color: var(--tx); font-weight: 600; } .flow b.g { color: var(--cyan); }
+.layer { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--ln2); }
+.layer .ln { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--cyan); color: var(--cyan); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; align-self: center; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+
+/* 对象卡 */
+.obj { background: var(--s1); border: 1px solid var(--ln); border-radius: 10px; padding: 11px 13px; transition: border-color .3s, box-shadow .3s; }
+.obj .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.obj .id { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--tx3); }
+.obj .ctl { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--cyan); cursor: pointer; }
+.obj .ttl { font-weight: 600; }
+.obj .txt { color: var(--tx2); font-size: 13px; margin: 2px 0 6px; }
+.obj .lk { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; margin-top: 3px; }
+.obj .lk > span:first-child { color: var(--tx3); width: 34px; flex: none; }
+.obj .ops { display: flex; gap: 6px; margin-top: 8px; }
+.obj.dim { display: none; }
+.a { color: var(--cyan); cursor: pointer; border-bottom: 1px dashed var(--cyan); }
+.a:hover { color: var(--tx); }
+.hl { border-color: var(--amber) !important; box-shadow: 0 0 0 3px var(--amber-d); animation: flash 1.6s var(--ease); }
+@keyframes flash { 0%, 40% { background: var(--amber-d); } }
+.edit { width: 100%; min-height: 54px; background: var(--s2); color: var(--tx); border: 1px solid var(--amber); border-radius: 7px; font: inherit; font-size: 13px; padding: 6px 8px; }
+
+/* 文稿视图 */
+.doc { max-width: 860px; background: var(--s1); border: 1px solid var(--ln); border-radius: 12px; padding: 22px 28px; }
+.doc h3 { font-size: 15px; margin: 18px 0 6px; }
+.para { position: relative; padding: 6px 70px 6px 10px; border-radius: 7px; border: 1px solid transparent; transition: border-color .3s, box-shadow .3s; }
+.para:hover { background: var(--hover); }
+.para .pe { position: absolute; right: 6px; top: 6px; display: none; }
+.para:hover .pe { display: inline-flex; }
+sup.up { color: var(--cyan); cursor: pointer; font-size: 11px; margin-left: 2px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th, .tbl td { border-bottom: 1px solid var(--ln); padding: 7px 8px; text-align: left; vertical-align: top; }
+.tbl th { color: var(--tx3); font-weight: 600; font-size: 12px; }
+.tbl tr { transition: box-shadow .3s; }
+.tbl tr.hl { box-shadow: inset 3px 0 0 var(--amber); background: var(--amber-d); }
+.note { border-left: 3px solid var(--amber); background: var(--amber-d); padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 13px; color: var(--tx2); margin: 10px 0; }
+.note.c { border-color: var(--cyan); background: var(--cyan-d); }
+
+/* 弹层 */
+.pop { position: fixed; z-index: 30; width: 300px; background: var(--s2); border: 1px solid var(--ln2); border-radius: 10px; padding: 10px 12px; box-shadow: 0 12px 30px var(--shade); display: none; font-size: 12.5px; }
+.pop.open { display: block; }
+.pop .row { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+.mask { position: fixed; inset: 0; background: var(--shade); z-index: 40; display: none; place-items: center; }
+.mask.open { display: grid; }
+.modal { width: 560px; max-width: 92vw; background: var(--s1); border: 1px solid var(--ln2); border-radius: 12px; padding: 18px 20px; }
+.modal h3 { margin: 0 0 8px; font-size: 15px; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--s3); border: 1px solid var(--ln2); border-radius: 8px; padding: 8px 14px; font-size: 13px; opacity: 0; transition: .3s var(--ease); z-index: 50; pointer-events: none; }
+.toast.on { opacity: 1; transform: translateX(-50%); }
+
+/* 全景 */
+.gates { display: flex; align-items: flex-start; gap: 0; margin: 6px 0 18px; }
+.gate { flex: 1; text-align: center; cursor: pointer; position: relative; padding-top: 4px; }
+.gate::before { content: ""; position: absolute; top: 14px; left: 0; right: 0; height: 2px; background: var(--ln2); z-index: 0; }
+.gate:first-child::before { left: 50%; } .gate:last-child::before { right: 50%; }
+.gate.done::before { background: var(--ok); }
+.gate .gd { position: relative; z-index: 1; width: 22px; height: 22px; margin: 0 auto 6px; border-radius: 50%; background: var(--s1); border: 2px solid var(--ln2); }
+.gate.done .gd { background: var(--ok); border-color: var(--ok); }
+.gate.cur .gd { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 0 5px var(--amber-d); }
+.gate:hover .gd { transform: scale(1.15); }
+.gate .gl { font-size: 13px; } .gate .gs { font-size: 11.5px; color: var(--tx3); }
+.todo { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--ln); }
+.todo:last-child { border-bottom: 0; }
+.chain { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
+.chain .nd { padding: 4px 9px; border-radius: 7px; background: var(--s2); border: 1px solid var(--ln2); cursor: pointer; }
+.chain .nd:hover { border-color: var(--cyan); }
+.chain .ar { color: var(--tx3); }
+.ph { color: var(--tx3); padding: 40px; text-align: center; border: 1px dashed var(--ln2); border-radius: 12px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="pnl side" id="side"></aside>
+  <section class="pnl main">
+    <div class="top">
+      <h1 id="title">全景</h1>
+      <span class="sub">BANK-A · 核心业务系统安全差距分析与整改建议</span>
+      <span style="margin-left:auto" class="sub">控制项中枢：所有对象挂控制项编号</span>
+    </div>
+    <div class="crumb" id="crumb"><button class="btn sm" onclick="back()">← 返回</button><span id="crumbTxt"></span></div>
+    <div class="body" id="body">
+      <div class="page" id="p-overview"></div>
+      <div class="page" id="p-input"></div>
+      <div class="page" id="p-req"></div>
+      <div class="page" id="p-ana"></div>
+      <div class="page" id="p-D1"></div><div class="page" id="p-D2"></div><div class="page" id="p-D3"></div><div class="page" id="p-D4"></div>
+      <div class="page" id="p-D5"></div><div class="page" id="p-D6"></div><div class="page" id="p-D7"></div><div class="page" id="p-D8"></div>
+      <div class="page" id="p-retro"></div><div class="page" id="p-survey"></div><div class="page" id="p-set"></div>
+    </div>
+  </section>
+</div>
+<div class="pop" id="pop"></div>
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ───────── 虚拟数据：BANK-A，控制项编号为虚构 ───────── */
+const CTL = {
+  'AC-07': '特权账号管理',
+  'AU-03': '审计记录复核',
+  'BK-02': '数据备份与恢复'
+};
+const ST = { pend: ['待确认', 'c-a'], ok: ['已确认', 'c-g'], upd: ['需更新', 'c-r'], fz: ['已冻结', 'c-v'] };
+const PAGE_NAME = { overview: '全景', input: '输入', req: '需求', ana: '分析', D1: 'D1 启动包', D2: 'D2 调研包', D3: 'D3 事实清单', D4: 'D4 差距分析', D5: 'D5 设计方案', D6: 'D6 制度包', D7: 'D7 路线图', D8: 'D8 高层汇报', retro: '结项复盘', survey: '调研助手', set: '设置' };
+
+/* 对象库：同一对象只存一处，from / use 都是链接 */
+const O = {
+  /* 输入 */
+  'IN-01': { pg: 'input', kind: '合同要点卡', ctl: ['AC-07', 'AU-03', 'BK-02'], st: 'ok', ttl: '范围：核心业务系统，交付差距分析与整改建议', txt: '合同约定 D1～D8 全套；特权账号与审计列为重点关注。', from: [], use: ['D1#d1-scope', 'REQ-02'] },
+  'IN-03': { pg: 'input', kind: '客户资料', ctl: ['AC-07'], st: 'ok', ttl: '《特权账号管理办法》v2（去标识摘要）', txt: '规定特权账号经堡垒机统一登录，口令定期更换。', from: [], use: ['F-12'] },
+  'IN-05': { pg: 'input', kind: '答卷', ctl: ['AC-07', 'AU-03'], st: 'ok', ttl: '调研答卷 Q12～Q14：特权操作审计', txt: '答卷称“特权操作日志每月复核一次”。', from: ['D2#d2-q'], use: ['F-13', 'X-01'] },
+  'IN-07': { pg: 'input', kind: '调研助手回传', ctl: ['AC-07', 'AU-03'], st: 'ok', ttl: '现场答卷回传（运维部）', txt: '堡垒机已上线；现场未见特权操作日志复核记录。', from: ['survey'], use: ['F-12', 'F-14'] },
+  'IN-08': { pg: 'input', kind: '纪要补录', ctl: ['AU-03'], st: 'ok', ttl: '运维部访谈纪要（顾问补录）', txt: '第 3 段：特权操作日志由运维自查，无复核留痕。', from: [], use: ['F-14'] },
+  'IN-09': { pg: 'input', kind: '顾问输入卡', ctl: ['AU-03'], st: 'pend', ttl: '顾问补充：同业做法参考', txt: '同业多按季度抽查特权会话回放，建议纳入整改建议。', from: [], use: ['G-05'] },
+  'IN-11': { pg: 'input', kind: '客户资料', ctl: ['BK-02'], st: 'ok', ttl: '《数据备份策略》（去标识摘要）', txt: '核心库每日全量备份，异地副本每周同步。', from: [], use: ['F-20'] },
+  /* 需求 */
+  'REQ-02': { pg: 'req', kind: '定制项', ctl: ['AC-07', 'AU-03'], st: 'ok', ttl: 'D4 按业务系统分章，特权账号单列一节', txt: '客户要求差距分析按系统组织，特权账号问题集中呈现。', from: ['IN-01'], use: ['D4#d4-32'], impact: [['D4', 1]] },
+  'REQ-04': { pg: 'req', kind: '修订指令', ctl: ['AC-07', 'AU-03'], st: 'pend', ttl: '特权账号相关整改优先级上调为“近期”', txt: '客户信息部 12-01 评审意见。', from: ['DEC-03'], use: ['D5#M-08', 'D7#R-11'], impact: [['D5', 1], ['D7', 0]] },
+  'DEC-03': { pg: 'req', kind: '决定记录', ctl: ['AC-07'], st: 'ok', ttl: '12-01 评审会：特权账号整改提前到 Q1', txt: '客户与项目经理共同确认，记录人：顾问甲。', from: [], use: ['REQ-04'], impact: [['D5', 1], ['D7', 0]] },
+  'CHG-01': { pg: 'req', kind: '变更单', ctl: ['BK-02'], st: 'pend', ttl: '范围增加：同城灾备中心', txt: '待客户书面确认后生效。', from: ['IN-01'], use: ['D1#d1-scope'], impact: [['D1', 0], ['D2', 0]] },
+  /* 分析 */
+  'F-12': { pg: 'ana', kind: '事实', ctl: ['AC-07'], st: 'ok', ttl: '特权账号经堡垒机统一登录', txt: '证据：管理办法第 4 条；现场访谈确认堡垒机已上线。', from: ['IN-03', 'IN-07'], use: ['D3#F-12', 'G-05'] },
+  'F-13': { pg: 'ana', kind: '事实', ctl: ['AU-03'], st: 'pend', ttl: '答卷称特权操作日志每月复核', txt: '证据：答卷 Q13（客户自述，未见记录）。', from: ['IN-05'], use: ['D3#F-13', 'X-01'] },
+  'F-14': { pg: 'ana', kind: '事实', ctl: ['AU-03', 'AC-07'], st: 'ok', ttl: '现场未见特权操作日志复核记录', txt: '证据：运维部访谈纪要第 3 段。', from: ['IN-07', 'IN-08'], use: ['D3#F-14', 'G-05'] },
+  'F-20': { pg: 'ana', kind: '事实', ctl: ['BK-02'], st: 'ok', ttl: '核心库每日全量备份，异地副本每周同步', txt: '证据：备份策略摘要。', from: ['IN-11'], use: ['D3#F-20', 'G-09'] },
+  'G-05': { pg: 'ana', kind: '发现', ctl: ['AC-07', 'AU-03'], st: 'ok', ttl: '特权操作审计未形成定期复核', txt: '特权账号已集中登录，但特权操作日志缺少定期复核与留痕，越权或误操作难以及时发现。', basis: 'GB/T 22239—2019 三级 · 安全审计 / 审计管理（符合性初判：部分符合）', from: ['F-12', 'F-14', 'IN-09'], use: ['D4#G-05', 'D5#M-08', 'D6#P-04', 'D7#R-11'] },
+  'G-09': { pg: 'ana', kind: '发现', ctl: ['BK-02'], st: 'pend', ttl: '异地备份同步周期偏长', txt: '异地副本每周同步，与核心业务恢复点要求存在差距。', basis: 'GB/T 22239—2019 三级 · 数据备份恢复（符合性初判：部分符合）', from: ['F-20'], use: ['D4#G-09'] },
+  'GAP-02': { pg: 'ana', kind: '证据缺口', ctl: ['AU-03'], st: 'pend', gap: 'doc', ttl: '缺资料：近 6 个月特权操作日志复核记录', txt: '用于核实答卷 Q13 的说法。', from: ['F-13'], use: ['G-05'] },
+  'GAP-03': { pg: 'ana', kind: '证据缺口', ctl: ['AC-07'], st: 'pend', gap: 'site', ttl: '缺现场：堡垒机会话回放抽查', txt: '需现场抽查 3 条特权会话。', from: ['F-12'], use: ['G-05'] },
+  'X-01': { pg: 'ana', kind: '待定矛盾', ctl: ['AU-03'], st: 'pend', ttl: '答卷“每月复核” vs 现场“未见记录”', txt: '以哪条为准需顾问判断；未定前 G-05 按现场事实成文。', from: ['F-13', 'F-14', 'IN-05'], use: ['G-05'] }
+};
+/* 交付件里的引用位置（用于“用在”链接显示名） */
+const LOC = {
+  'D1#d1-scope': 'D1 §1 项目范围', 'D2#d2-q': 'D2 调研问卷 Q12～Q14', 'D3#F-12': 'D3 事实 F-12', 'D3#F-13': 'D3 事实 F-13', 'D3#F-14': 'D3 事实 F-14', 'D3#F-20': 'D3 事实 F-20',
+  'D4#G-05': 'D4 §3.2 第 2 段', 'D4#G-09': 'D4 §4.1 第 1 段', 'D4#d4-32': 'D4 §3.2 结构', 'D5#M-08': 'D5 措施 M-08', 'D6#P-04': 'D6 制度 P-04', 'D7#R-11': 'D7 路线图 R-11', 'survey': '调研助手'
+};
+const DOCS = {
+  D1: { st: 'ok' }, D2: { st: 'ok' }, D3: { st: 'ok' }, D4: { st: 'pend' }, D5: { st: 'pend' }, D6: { st: 'none' }, D7: { st: 'upd' }, D8: { st: 'none' }
+};
+/* 待办：左栏数字与全景“待我处理”同一来源 */
+let TODO = [
+  { id: 't1', pg: 'ana', obj: 'X-01', txt: '待定矛盾 X-01：答卷与现场说法不一致，选一条为准' },
+  { id: 't2', pg: 'ana', obj: 'F-13', txt: '事实 F-13 待确认' },
+  { id: 't3', pg: 'req', obj: 'REQ-04', txt: '修订指令 REQ-04：D7 未落实，确认差异' },
+  { id: 't4', pg: 'input', obj: 'IN-09', txt: '顾问输入卡 IN-09 待确认' },
+  { id: 't5', pg: 'D4', obj: 'D4', txt: 'D4 差距分析待签署' }
+];
+let frozen = false, ctlFilter = { input: '', req: '', ana: '' }, cur = 'overview', hist = [], outOpen = true;
+
+/* ───────── 工具 ───────── */
+const $ = s => document.querySelector(s);
+const chip = st => ST[st] ? `<span class="chip ${ST[st][1]}">${ST[st][0]}</span>` : '<span class="chip c-n">未开始</span>';
+const objName = id => O[id] ? `${id} ${O[id].kind}` : (LOC[id] || id);
+function link(ref) { return `<span class="a" onclick="jumpRef('${ref}')">${O[ref] ? ref + ' ' + O[ref].ttl.slice(0, 10) + (O[ref].ttl.length > 10 ? '…' : '') : (LOC[ref] || ref)}</span>`; }
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2200); }
+function stOf(id) { return frozen && O[id].kind === '发现' ? 'fz' : O[id].st; }
+
+/* ───────── 导航与跳转 ───────── */
+function show(pg, targetId, fromLabel) {
+  if (fromLabel) hist.push({ pg: cur, scroll: $('#body').scrollTop, from: fromLabel });
+  else hist = [];
+  cur = pg;
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + pg));
+  $('#title').textContent = PAGE_NAME[pg];
+  if (targetId) ['input', 'req', 'ana'].forEach(k => ctlFilter[k] = '');
+  render();
+  const c = $('#crumb');
+  if (fromLabel) { c.classList.add('show'); $('#crumbTxt').innerHTML = `从 <b>${fromLabel}</b> 跳来 → <b>${PAGE_NAME[pg]}${targetId ? ' · ' + targetId : ''}</b>`; }
+  else c.classList.remove('show');
+  if (targetId) setTimeout(() => {
+    const el = document.querySelector(`#p-${pg} [data-id="${targetId}"]`);
+    if (el) { el.scrollIntoView({ block: 'center' }); el.classList.remove('hl'); void el.offsetWidth; el.classList.add('hl'); }
+  }, 30);
+  else $('#body').scrollTop = 0;
+}
+function back() {
+  const h = hist.pop(); if (!h) return;
+  cur = h.pg;
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + h.pg));
+  $('#title').textContent = PAGE_NAME[h.pg];
+  render();
+  $('#body').style.scrollBehavior = 'auto'; $('#body').scrollTop = h.scroll; $('#body').style.scrollBehavior = '';
+  const c = $('#crumb');
+  if (hist.length) $('#crumbTxt').innerHTML = `从 <b>${hist[hist.length - 1].from}</b> 跳来 → <b>${PAGE_NAME[cur]}</b>`;
+  else c.classList.remove('show');
+}
+function here() { return PAGE_NAME[cur]; }
+function jumpRef(ref, fromLabel) {
+  closePop();
+  const from = fromLabel || here();
+  if (O[ref]) return show(O[ref].pg, ref, from);
+  if (ref === 'survey') return show('survey', null, from);
+  const [pg, id] = ref.split('#');
+  show(pg, id, from);
+}
+
+/* ───────── 左栏 ───────── */
+function cnt(pg) { return TODO.filter(t => t.pg === pg).length; }
+function renderSide() {
+  const n = (pg) => { const c = pg === 'overview' ? TODO.length : cnt(pg); return c ? `<span class="n">${c}</span>` : ''; };
+  const item = (pg, lbl) => `<div class="ni ${cur === pg ? 'on' : ''}" onclick="show('${pg}')">${lbl}${n(pg)}</div>`;
+  const dcls = { ok: 'sd-ok', pend: 'sd-cur', upd: 'sd-up', fz: 'sd-fz', none: '' };
+  const docs = Object.keys(DOCS).map(d => `<div class="ni ${cur === d ? 'on' : ''}" onclick="show('${d}')">${PAGE_NAME[d]}<span class="sd ${dcls[DOCS[d].st]}" title="${ST[DOCS[d].st] ? ST[DOCS[d].st][0] : '未开始'}"></span></div>`).join('');
+  $('#side').innerHTML = `
+    <div class="logo"><div class="logo-mark">安</div><div><div style="font-weight:600">BANK-A 驾驶舱</div><div class="sub">差距分析 · 关口 3</div></div></div>
+    ${item('overview', '全景')}${item('input', '输入')}${item('req', '需求')}${item('ana', '分析')}
+    <div class="ni grp ${outOpen ? '' : 'shut'}" onclick="toggleOut(event)"><span class="tw">▼</span>输出<span class="go" onclick="goCurDoc(event)">当前：D4 →</span></div>
+    <div class="sub2 ${outOpen ? '' : 'shut'}">${docs}<div class="ni ${cur === 'retro' ? 'on' : ''}" onclick="show('retro')">结项复盘<span class="sd"></span></div></div>
+    ${item('survey', '调研助手')}${item('set', '设置')}
+    <div class="legend"><div><i class="sd-ok"></i>已确认</div><div><i class="sd-cur"></i>待确认</div><div><i class="sd-up"></i>需更新</div><div><i class="sd-fz"></i>已冻结</div></div>`;
+}
+function toggleOut(e) { if (e.target.classList.contains('go')) return; outOpen = !outOpen; renderSide(); }
+function goCurDoc(e) { e.stopPropagation(); show('D4'); }
+
+/* ───────── 对象卡 ───────── */
+function card(id) {
+  const o = O[id];
+  const ctl = o.ctl.map(c => `<span class="ctl" title="${CTL[c]}" onclick="setCtl('${o.pg}','${c}')">${c}</span>`).join(' ');
+  let extra = '';
+  if (o.basis) extra += `<div class="lk"><span>依据</span><span>${o.basis}</span></div>`;
+  if (o.impact) extra += `<div class="lk"><span>影响</span>${o.impact.map(([d, done]) => done
+      ? `<span class="chip c-g">${d} 已落实</span>`
+      : `<span class="chip c-a a" style="border-bottom:1px solid" onclick="jumpRef('${d}#diff-${id}')">${d} 未落实 · 看差异</span>`).join(' ')}</div>`;
+  let ops = '';
+  if (o.st === 'pend' && !o.gap && o.kind !== '待定矛盾') ops += `<button class="btn sm" onclick="confirmObj('${id}')">确认</button>`;
+  if (o.pg === 'ana' && (o.kind === '事实' || o.kind === '发现')) ops += `<button class="btn sm ghost" onclick="editObj('${id}')">改</button>`;
+  if (o.gap === 'doc') ops += `<button class="btn sm pri" onclick="gapDoc('${id}')">在输入页生成补资料卡</button>`;
+  if (o.gap === 'site') ops += `<button class="btn sm pri" onclick="gapSite('${id}')">进调研助手补问</button>`;
+  if (o.kind === '待定矛盾') ops += `<button class="btn sm" onclick="settle('${id}','F-14')">以现场为准</button><button class="btn sm" onclick="settle('${id}','F-13')">以答卷为准</button>`;
+  return `<div class="obj" data-id="${id}" data-ctl="${o.ctl.join(' ')}">
+    <div class="hd"><span class="id">${id}</span><span class="chip c-n">${o.kind}</span>${chip(stOf(id))}<span style="margin-left:auto">${ctl}</span></div>
+    <div class="ttl">${o.ttl}</div><div class="txt" id="txt-${id}">${o.txt}</div>
+    ${extra}
+    <div class="lk"><span>来自</span>${o.from.length ? o.from.map(link).join(' ') : '<span class="sub">—</span>'}</div>
+    <div class="lk"><span>用在</span>${o.use.length ? o.use.map(link).join(' ') : '<span class="sub">—</span>'}</div>
+    ${ops ? `<div class="ops">${ops}</div>` : ''}</div>`;
+}
+function ctlBar(pg, hint) {
+  const opts = Object.keys(CTL).map(c => `<option value="${c}" ${ctlFilter[pg] === c ? 'selected' : ''}>${c} ${CTL[c]}</option>`).join('');
+  return `<div class="bar"><span class="cap">按控制项看</span><select onchange="setCtl('${pg}',this.value)"><option value="">全部控制项</option>${opts}</select><span class="sub">${hint}</span></div>`;
+}
+function setCtl(pg, c) { ctlFilter[pg] = c; render(); }
+function group(pg, kinds, title, note) {
+  const ids = Object.keys(O).filter(k => O[k].pg === pg && kinds.includes(O[k].kind) && (!ctlFilter[pg] || O[k].ctl.includes(ctlFilter[pg])));
+  return `<div class="sec"><h2>${title}</h2><span class="sub">${ids.length} 条${note ? ' · ' + note : ''}</span></div>
+    <div class="grid">${ids.map(card).join('') || '<div class="sub">该控制项下没有此类对象</div>'}</div>`;
+}
+
+/* ───────── 输入 / 需求 / 分析 ───────── */
+function layer(n, name, out) {
+  return `<div class="layer" aria-label="第 ${n} 层 · ${name}"><span class="ln">${n}</span><b>第 ${n} 层 · ${name}</b><span class="sub">${out}</span></div>`;
+}
+function renderInput() {
+  const feed = Object.keys(O).filter(k => O[k].kind === '事实' && (!ctlFilter.input || O[k].ctl.includes(ctlFilter.input)));
+  $('#p-input').innerHTML = ctlBar('input', '输入物只记来源和内容；调研包在 D2，生成在交付件里做') +
+    `<div class="flow" aria-label="输入先后"><b>合同</b><span>→</span><b class="g">D2 调研包</b><span>→</span><b>场前回收</b><span>→</span><b>现场访谈</b></div>` +
+    layer(1, '合同', '定范围与重点，D1 签署后生成 D2 调研包') +
+    group('input', ['合同要点卡'], '合同要点卡') +
+    `<div class="note c gate-d2" data-id="gate-D2"><b>关口 · D2 调研包已发布</b>：资料清单、客户自评、现场访谈三件发给客户，之后才回收下面两层。 <span class="a" onclick="show('D2',null,'输入 · D2 关口')">看 D2 →</span></div>` +
+    layer(2, '场前回收', '客户资料与自评答卷 → 答案池，自评收回后生成现场议程') +
+    group('input', ['客户资料', '补资料卡'], '客户资料') +
+    group('input', ['答卷'], '自评答卷') +
+    layer(3, '现场访谈', '调研助手回传与纪要补录 → 答案池 → D3 事实清单') +
+    group('input', ['调研助手回传'], '调研助手回传') +
+    group('input', ['纪要补录'], '纪要补录') +
+    `<div class="sec"><h2>顾问输入卡</h2><span class="sub">不分层，任何时候都可补充</span></div>` +
+    `<div class="grid">${Object.keys(O).filter(k => O[k].pg === 'input' && O[k].kind === '顾问输入卡' && (!ctlFilter.input || O[k].ctl.includes(ctlFilter.input))).map(card).join('') || '<div class="sub">该控制项下没有此类对象</div>'}</div>` +
+    `<div class="sec"><h2>喂给分析页的事实</h2><span class="sub">只读，点开到分析页处理</span></div>
+     <div class="pnl" style="padding:6px 12px">${feed.map(f => `<div class="todo"><span class="id mono sub">${f}</span>${chip(O[f].st)}<span>${O[f].ttl}</span><span style="margin-left:auto" class="sub">来自 ${O[f].from.join('、')}</span>${link(f)}</div>`).join('')}</div>`;
+}
+function renderReq() {
+  $('#p-req').innerHTML = ctlBar('req', '每条标明影响哪几份 D；未落实的点进那份 D 看差异说明') +
+    group('req', ['定制项'], '定制项') + group('req', ['修订指令'], '修订指令') +
+    group('req', ['决定记录'], '决定记录') + group('req', ['变更单'], '变更单');
+}
+function renderAna() {
+  $('#p-ana').innerHTML = ctlBar('ana', 'D3 是事实的渲染，D4 是发现的渲染；在这里改，D3/D4 自动刷新') +
+    (frozen ? `<div class="note">D4 已签署，发现已冻结。再改发现会先出影响卡，由你选“刷新”或“保持”。</div>` : '') +
+    group('ana', ['事实'], '事实', '带证据') + group('ana', ['发现'], '发现', '事实 + 依据') +
+    group('ana', ['证据缺口'], '证据缺口', '缺资料回输入页，缺现场进调研助手') + group('ana', ['待定矛盾'], '待定矛盾');
+}
+
+/* ───────── 对象操作 ───────── */
+function doneTodo(objId) { TODO = TODO.filter(t => t.obj !== objId); }
+function confirmObj(id) { O[id].st = 'ok'; doneTodo(id); render(); toast(`${id} 已确认`); }
+function editObj(id) {
+  const el = $('#txt-' + id);
+  el.innerHTML = `<textarea class="edit" id="ed-${id}">${O[id].txt}</textarea><div class="ops"><button class="btn sm pri" onclick="saveObj('${id}')">保存</button><button class="btn sm" onclick="render()">取消</button></div>`;
+  $('#ed-' + id).focus();
+}
+function saveObj(id) {
+  const v = $('#ed-' + id).value.trim(); if (!v) return;
+  if (frozen && O[id].kind === '发现') return impactCard(id, v);
+  O[id].txt = v; render(); toast(`${id} 已保存，${O[id].use.map(u => u.split('#')[0]).filter((x, i, a) => a.indexOf(x) === i && /^D/.test(x)).join('、')} 已自动刷新`);
+}
+function gapDoc(id) {
+  if (!O['IN-12']) {
+    O['IN-12'] = { pg: 'input', kind: '补资料卡', ctl: O[id].ctl.slice(), st: 'pend', ttl: '请客户提供：近 6 个月特权操作日志复核记录', txt: '去标识后上传；用于核实答卷 Q13。', from: [id], use: [] };
+    TODO.push({ id: 't-gap', pg: 'input', obj: 'IN-12', txt: '补资料卡 IN-12 待发给客户' });
+  }
+  show('input', 'IN-12', `分析 · ${id}`);
+}
+function gapSite(id) { show('survey', 'q-' + id, `分析 · ${id}`); }
+function settle(id, keep) {
+  O[id].st = 'ok'; O[id].ttl += `（已定：以 ${keep} 为准）`;
+  if (keep === 'F-14') { O['F-13'].st = 'ok'; doneTodo('F-13'); }
+  doneTodo(id); render(); toast(`${id} 已定，G-05 依据 ${keep}`);
+}
+
+/* 冻结后的影响卡（A66） */
+let pendingEdit = null;
+function impactCard(id, v) {
+  pendingEdit = { id, v };
+  const affected = O[id].use.filter(u => /^D/.test(u));
+  ['D4', 'D5', 'D6', 'D7'].forEach(d => { if (affected.some(a => a.startsWith(d + '#'))) DOCS[d].st = 'upd'; });
+  if (!TODO.some(t => t.id === 't-imp')) TODO.unshift({ id: 't-imp', pg: 'ana', obj: id, txt: `影响卡：${id} 在 D4 签署后被修改，涉及 ${affected.length} 处段落，选刷新或保持`, imp: true });
+  render(); openImpact();
+}
+function openImpact() {
+  if (!pendingEdit) return;
+  const { id, v } = pendingEdit;
+  const affected = O[id].use.filter(u => /^D/.test(u));
+  modal(`<h3>影响卡 · ${id}</h3>
+    <div class="sub">D4 已签署，发现已冻结。本次修改会影响以下段落：</div>
+    <div class="note" style="margin:10px 0"><div class="sub">原文</div>${O[id].txt}<div class="sub" style="margin-top:6px">改为</div>${v}</div>
+    <table class="tbl"><tr><th>受影响段落</th><th>当前状态</th></tr>
+    ${affected.map(a => `<tr><td>${link(a)}</td><td>${chip(DOCS[a.split('#')[0]].st)}</td></tr>`).join('')}</table>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn pri" onclick="decideImpact(true)">刷新：用新内容重出这些段落（D4 需重新签署）</button>
+      <button class="btn" onclick="decideImpact(false)">保持：已签署版本不变</button>
+      <button class="btn ghost" onclick="closeModal()">稍后在待我处理里决定</button></div>`);
+}
+function decideImpact(refresh) {
+  const { id, v } = pendingEdit;
+  if (refresh) {
+    O[id].txt = v; frozen = false; DOCS.D4.st = 'pend';
+    ['D5', 'D6', 'D7'].forEach(d => { if (DOCS[d].st === 'upd') DOCS[d].st = 'pend'; });
+    TODO.push({ id: 't5', pg: 'D4', obj: 'D4', txt: 'D4 差距分析已刷新，待重新签署' });
+    toast('已刷新受影响段落，D4 回到待确认');
+  } else {
+    ['D4', 'D5', 'D6', 'D7'].forEach(d => { if (DOCS[d].st === 'upd') DOCS[d].st = d === 'D4' ? 'fz' : (d === 'D7' && TODO.some(t => t.id === 't3') ? 'upd' : 'pend'); });
+    toast('已保持签署版本，修改记入决定记录');
+  }
+  TODO = TODO.filter(t => t.id !== 't-imp'); pendingEdit = null; closeModal(); render();
+}
+function modal(h) { $('#modal').innerHTML = h; $('#mask').classList.add('open'); }
+function closeModal() { $('#mask').classList.remove('open'); }
+
+/* 上标：点开显示上游对象 */
+function sup(ids, from) { return `<sup class="up" onclick="openPop(event,'${ids.join(',')}','${from}')">[${ids.length}]</sup>`; }
+function openPop(e, ids, from) {
+  e.stopPropagation();
+  const p = $('#pop');
+  p.innerHTML = `<div class="cap" style="margin-bottom:4px">上游对象 · 点击跳转</div>` + ids.split(',').map(i =>
+    `<div class="row"><span class="mono sub">${i}</span>${chip(stOf(i))}<span class="a" onclick="jumpRef('${i}','${from}')">${O[i].ttl}</span></div>`).join('');
+  p.style.left = Math.min(e.clientX, innerWidth - 320) + 'px'; p.style.top = (e.clientY + 12) + 'px';
+  p.classList.add('open');
+}
+
+/* ───────── 全景 ───────── */
+const GATES = [
+  { n: 1, name: '启动', docs: ['D1'], st: 'done' },
+  { n: 2, name: '调研', docs: ['D2', 'D3'], st: 'done' },
+  { n: 3, name: '差距分析', docs: ['D4'], st: 'cur' },
+  { n: 4, name: '整改设计', docs: ['D5', 'D6', 'D7'], st: '' },
+  { n: 5, name: '汇报与结项', docs: ['D8', 'retro'], st: '' }
+];
+function renderOverview() {
+  const chainIds = ['IN-03', 'F-12', 'G-05', 'D4#G-05', 'D5#M-08', 'D7#R-11'];
+  $('#p-overview').innerHTML = `
+    <div class="cap">关口进度线 · 点一个关口导出这一关的交付件</div>
+    <div class="gates">${GATES.map(g => `<div class="gate ${g.st}" onclick="exportGate(${g.n})"><div class="gd"></div><div class="gl">关口 ${g.n} · ${g.name}</div><div class="gs">${g.docs.map(d => d === 'retro' ? '结项复盘' : d).join(' · ')}</div></div>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px">
+      <div class="pnl" style="padding:12px 14px"><div class="sec" style="margin-top:0"><h2>待我处理</h2><span class="sub">${TODO.length} 件 · 与左栏数字同一口径</span></div>
+        ${TODO.map(t => `<div class="todo">${t.imp ? '<span class="chip c-r">影响卡</span>' : `<span class="chip c-n">${PAGE_NAME[t.pg]}</span>`}<span>${t.txt}</span><span style="margin-left:auto;flex:none" class="a" onclick="${t.imp ? 'openImpact()' : (O[t.obj] ? `jumpRef('${t.obj}','全景 · 待我处理')` : `show('${t.pg}',null,'全景 · 待我处理')`)}">去处理</span></div>`).join('') || '<div class="sub">没有待处理的事</div>'}
+      </div>
+      <div class="pnl" style="padding:12px 14px"><div class="sec" style="margin-top:0"><h2>控制项链路</h2><span class="mono" style="color:var(--cyan)">AC-07 ${CTL['AC-07']}</span></div>
+        <div class="chain">${chainIds.map(r => `<span class="nd" onclick="jumpRef('${r}','全景 · 控制项链路')">${O[r] ? r + ' ' + O[r].kind : LOC[r]}</span>`).join('<span class="ar">→</span>')}</div>
+        <div class="sub" style="margin-top:10px">输入物 → 事实 → 发现 → 交付件段落，每一环都能点进去，再用“返回”回到这里。</div>
+      </div>
+    </div>`;
+}
+function exportGate(n) {
+  const g = GATES[n - 1];
+  const rows = g.docs.map(d => d === 'retro'
+    ? `<tr><td>结项复盘</td><td>${chip('none')}</td><td><span class="a" onclick="closeModal();show('retro',null,'全景 · 关口 5')">打开结项复盘</span></td></tr>`
+    : `<tr><td>${PAGE_NAME[d]}</td><td>${chip(DOCS[d].st)}</td><td><span class="a" onclick="closeModal();show('${d}',null,'全景 · 关口 ${n}')">打开</span></td></tr>`).join('');
+  const ready = g.docs.filter(d => d !== 'retro').every(d => DOCS[d].st === 'ok' || DOCS[d].st === 'fz');
+  modal(`<h3>关口 ${n} · ${g.name}：导出交付件</h3>
+    <table class="tbl"><tr><th>交付件</th><th>状态</th><th></th></tr>${rows}</table>
+    ${ready ? '' : '<div class="note">本关还有待确认或需更新的交付件，导出包会标注“草稿”。</div>'}
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" onclick="closeModal();toast('已导出关口 ${n} 交付件包（示意）')">导出这一关（Word）</button><button class="btn ghost" onclick="closeModal()">取消</button></div>`);
+}
+
+/* ───────── 交付件视图：对象库的渲染 ───────── */
+function docHead(d, extra) {
+  return `<div class="bar"><span style="font-weight:600">${PAGE_NAME[d]}</span>${chip(DOCS[d].st)}<span class="sub">正文由对象库渲染；上标点开看上游，“改”跳到对象所在页</span><span style="margin-left:auto;display:flex;gap:6px">${extra || ''}</span></div>`;
+}
+function para(id, html, ups, editRef, from) {
+  return `<div class="para" data-id="${id}">${html}${sup(ups, from)}${editRef ? `<button class="btn sm pe" onclick="jumpRef('${editRef}','${from}')">改</button>` : ''}</div>`;
+}
+function diffNote(d) {
+  return Object.keys(O).filter(k => O[k].impact && O[k].impact.some(([x, done]) => x === d && !done)).map(k =>
+    `<div class="note" data-id="diff-${k}"><b>差异说明 · ${k}</b>：${O[k].ttl}。本文尚未落实（${d === 'D7' ? 'R-11 仍为“中期”，应改为“近期（Q1）”' : '范围仍为原合同范围，待变更单确认'}）。
+     <div style="margin-top:6px;display:flex;gap:8px;align-items:center"><button class="btn sm pri" onclick="applyReq('${k}','${d}')">落实到本文</button><span class="a" onclick="jumpRef('${k}','${PAGE_NAME[d]} · 差异说明')">看 ${k}</span></div></div>`).join('');
+}
+const R11 = { term: '中期（Q3）' };
+function applyReq(k, d) {
+  O[k].impact.forEach(x => { if (x[0] === d) x[1] = 1; });
+  if (d === 'D7') { R11.term = '近期（Q1）'; DOCS.D7.st = 'pend'; }
+  if (O[k].impact.every(x => x[1])) TODO = TODO.filter(t => t.obj !== k);
+  render(); toast(`${k} 已落实到 ${d}`);
+}
+function renderD3() {
+  const facts = Object.keys(O).filter(k => O[k].kind === '事实');
+  $('#p-D3').innerHTML = docHead('D3') + `<div class="doc"><h3>事实清单</h3>
+    <table class="tbl"><tr><th>编号</th><th>控制项</th><th>事实</th><th>证据</th><th>状态</th><th></th></tr>
+    ${facts.map(f => `<tr data-id="${f}"><td class="mono">${f}</td><td class="mono" style="color:var(--cyan)">${O[f].ctl.join(' ')}</td><td>${O[f].ttl}${sup([f].concat(O[f].from), 'D3 · ' + f)}</td><td class="sub">${O[f].txt}</td><td>${chip(O[f].st)}</td><td><button class="btn sm" onclick="jumpRef('${f}','D3 · ${f}')">改</button></td></tr>`).join('')}</table></div>`;
+}
+function renderD4() {
+  const g = O['G-05'], g9 = O['G-09'];
+  $('#p-D4').innerHTML = docHead('D4', frozen ? '<span class="chip c-v">已签署 · 发现已冻结</span>' : `<button class="btn pri sm" onclick="signD4()">签署 D4（演示冻结）</button>`) +
+    diffNote('D4') + `<div class="doc"><h3>3 核心业务系统</h3>
+    <h3 style="font-size:14px">3.2 特权账号与审计（按定制项 REQ-02 单列）</h3>
+    ${para('d4-32', '<span class="sub">本节按控制项 AC-07、AU-03 组织。</span>', ['REQ-02'], null, 'D4 §3.2')}
+    ${para('G-05', `<b>${g.ttl}。</b>${g.txt} <span class="sub">依据：${g.basis}。</span>`, ['G-05', 'F-12', 'F-14'], 'G-05', 'D4 §3.2 第 2 段')}
+    ${para('d4-rec', '整改建议：建立特权操作日志定期复核与留痕机制，详见 <span class="a" onclick="jumpRef(\'D5#M-08\',\'D4 §3.2 第 3 段\')">D5 措施 M-08</span>、<span class="a" onclick="jumpRef(\'D7#R-11\',\'D4 §3.2 第 3 段\')">D7 路线图 R-11</span>。', ['G-05'], 'G-05', 'D4 §3.2 第 3 段')}
+    <h3>4 数据安全</h3><h3 style="font-size:14px">4.1 备份与恢复</h3>
+    ${para('G-09', `<b>${g9.ttl}。</b>${g9.txt} <span class="sub">依据：${g9.basis}。</span>`, ['G-09', 'F-20'], 'G-09', 'D4 §4.1 第 1 段')}
+    </div>`;
+}
+function signD4() {
+  frozen = true; DOCS.D4.st = 'fz'; TODO = TODO.filter(t => t.id !== 't5');
+  render(); toast('D4 已签署，发现已冻结。去分析页改 G-05 会出影响卡');
+}
+function renderD5() {
+  $('#p-D5').innerHTML = docHead('D5') + diffNote('D5') + `<div class="doc"><h3>整改措施</h3>
+    <table class="tbl"><tr><th>措施</th><th>控制项</th><th>内容</th><th>优先级</th><th></th></tr>
+    <tr data-id="M-08"><td class="mono">M-08</td><td class="mono" style="color:var(--cyan)">AU-03 AC-07</td><td>建立特权操作日志按月复核与留痕机制，季度抽查会话回放${sup(['G-05', 'REQ-04'], 'D5 · M-08')}</td><td>近期</td><td><button class="btn sm" onclick="jumpRef('G-05','D5 · M-08')">改</button></td></tr>
+    <tr data-id="M-12"><td class="mono">M-12</td><td class="mono" style="color:var(--cyan)">BK-02</td><td>异地备份同步周期缩短至每日${sup(['G-09'], 'D5 · M-12')}</td><td>中期</td><td><button class="btn sm" onclick="jumpRef('G-09','D5 · M-12')">改</button></td></tr></table>
+    <div class="sub" style="margin-top:8px">措施的“改”跳到它引用的发现；下游 <span class="a" onclick="jumpRef('D7#R-11','D5 · M-08')">D7 R-11</span> 随之刷新。</div></div>`;
+}
+function renderD6() {
+  $('#p-D6').innerHTML = docHead('D6') + `<div class="doc"><h3>制度包（占位）</h3>
+    <table class="tbl"><tr><th>制度</th><th>控制项</th><th>修订要点</th></tr>
+    <tr data-id="P-04"><td class="mono">P-04</td><td class="mono" style="color:var(--cyan)">AC-07 AU-03</td><td>《特权账号管理办法》增补日志复核条款${sup(['G-05'], 'D6 · P-04')}</td></tr></table></div>`;
+}
+function renderD7() {
+  $('#p-D7').innerHTML = docHead('D7') + diffNote('D7') + `<div class="doc"><h3>整改路线图</h3>
+    <table class="tbl"><tr><th>行</th><th>控制项</th><th>任务</th><th>阶段</th><th>来自措施</th></tr>
+    <tr data-id="R-11"><td class="mono">R-11</td><td class="mono" style="color:var(--cyan)">AU-03 AC-07</td><td>上线特权操作日志复核流程${sup(['G-05', 'REQ-04'], 'D7 · R-11')}</td><td>${R11.term}</td><td><span class="a" onclick="jumpRef('D5#M-08','D7 · R-11')">M-08</span></td></tr>
+    <tr data-id="R-15"><td class="mono">R-15</td><td class="mono" style="color:var(--cyan)">BK-02</td><td>异地备份每日同步${sup(['G-09'], 'D7 · R-15')}</td><td>中期（Q3）</td><td><span class="a" onclick="jumpRef('D5#M-12','D7 · R-15')">M-12</span></td></tr></table></div>`;
+}
+function renderSimpleDoc(d, body) { $('#p-' + d).innerHTML = docHead(d) + diffNote(d) + `<div class="doc">${body}</div>`; }
+function renderRest() {
+  renderOverview(); renderD3(); renderD4(); renderD5(); renderD6(); renderD7();
+  renderSimpleDoc('D1', `<h3>启动包（占位）</h3><div class="para" data-id="d1-scope">§1 项目范围：核心业务系统${sup(['IN-01'], 'D1 §1')}</div>`);
+  renderSimpleDoc('D2', `<h3>调研包（占位）</h3><div class="sub">调研包在这里生成，不在输入页。</div><div class="para" data-id="d2-q">调研问卷 Q12～Q14：特权操作审计</div><button class="btn sm" onclick="toast('已生成调研包（示意）')">生成调研包</button>`);
+  renderSimpleDoc('D8', `<h3>高层汇报（占位）</h3><div class="sub">关口 5 生成。</div>`);
+  $('#p-retro').innerHTML = `<div class="ph">结项复盘（占位）<br><span class="sub">与 D1～D8 并列挂在“输出”组末尾；全景关口 5 也有入口。</span></div>`;
+  $('#p-survey').innerHTML = `<div class="sec"><h2>补问清单</h2><span class="sub">现场带着问</span></div>
+    <div class="obj" data-id="q-GAP-03"><div class="hd"><span class="id">来自 GAP-03</span>${chip('pend')}<span class="ctl" style="margin-left:auto">AC-07</span></div>
+    <div class="ttl">请现场抽查 3 条特权会话回放，记录是否有复核签字</div><div class="lk"><span>来自</span>${link('GAP-03')}</div>
+    <div class="ops"><button class="btn sm pri" onclick="toast('已加入现场补问，回传后进输入页')">加入今天的现场清单</button></div></div>`;
+  $('#p-set').innerHTML = `<div class="ph">设置（占位）</div>`;
+}
+
+function closePop() { $('#pop').classList.remove('open'); }
+function render() {
+  renderSide(); renderInput(); renderReq(); renderAna();
+  if (typeof renderRest === 'function') renderRest();
+}
+$('#mask').addEventListener('click', e => { if (e.target.id === 'mask') closeModal(); });
+document.addEventListener('click', e => { if (!e.target.closest('#pop') && !e.target.closest('sup.up')) closePop(); });
+show('overview');
+</script>
+</body>
+</html>

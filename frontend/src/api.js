@@ -496,6 +496,11 @@ export const api = {
   findingAction: (code, fid, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/components/findings/${encodeURIComponent(fid)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // 五期 A74 分析页专家判断台：六类判断 + 签 D3/D4 入口 + 历史；对发现下判断（confirm / exception / wording）
+  analysisDesk: (code) => request(`/api/projects/${encodeURIComponent(code)}/analysis-desk`),
+  deskAction: (code, fid, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/analysis-desk/findings/${encodeURIComponent(fid)}`,
+      { method: "POST", body: JSON.stringify(body) }),
   clientFeedback: (code, dcode, items) =>   // items: [{section: 章号或 null, text}]
     request(`${dpath(code, dcode)}/client-feedback`, { method: "POST", body: JSON.stringify({ items }) }),
   batchCandidates: () => request("/api/deliverables/batch-sign"),

@@ -502,6 +502,7 @@ test("A55 交付件页：不显示程序核对面板、来源标注、模式条�
   expect(c.querySelector('[aria-label="目录"]').textContent).toContain("人工定稿");
   expect([...c.querySelectorAll('[aria-label="组件切换"] button')].map((b) => b.textContent))
     .toEqual(["现状评估报告 · Word", "发现表、成熟度初判 · Excel", "分析汇报 PPT"]);
+  expect(c.querySelector('[aria-label="成熟度与符合性"]')).not.toBeNull();   // 五期 A74：成熟度图从分析页移到 D4
   expect(c.querySelector('[aria-label="现在要你做"]').textContent).toContain("提交项目经理签署");
   expect([...c.querySelectorAll("button")].some((b) => b.textContent === "修改本章")).toBe(true);
   expect([...c.querySelectorAll("button")].some((b) => b.textContent === "改完传回")).toBe(true);

@@ -56,7 +56,7 @@ export function StartChoices({ form, onForm, onContract }) {
   return (
     <span className="row" aria-label="成稿方式">
       <button className="btn sm" onClick={onForm} title="直接填表，平台按模板成稿">按表单成稿</button>
-      {form.code === "D1" && (
+      {form.code === "D1" && onContract && (   // A70：严格档不传 onContract，合同不进平台
         <label className="btn sm" title="上传合同，Agent 抽取要点回填表单，核对后成稿">
           按合同生成
           <input type="file" hidden accept=".docx,.pdf,.md,.txt" aria-label="合同文件"
