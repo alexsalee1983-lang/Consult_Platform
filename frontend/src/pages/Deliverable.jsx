@@ -15,6 +15,7 @@ import DocBody from "../components/DocBody.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
 import { BatchSign, ClientFeedback, RevisePanel } from "../components/DeliverableModes.jsx";
+import { ClientAck } from "../components/ClientAck.jsx";
 import { RefreshPanel, ReviewList, useReviewList } from "../components/Rework.jsx";
 import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
 import { modeOf, nowTodos, statusLabel } from "../delivModes.js";
@@ -573,6 +574,7 @@ export default function Deliverable({ code, dcode }) {
           {!signed && !dropped && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
+          {(dcode === "D4" || dcode === "D5") && <ClientAck code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
           <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
           {dcode === "D2" && <D2Pack code={code} tick={`${so.status}-${d.revision}`} onChanged={load} />}

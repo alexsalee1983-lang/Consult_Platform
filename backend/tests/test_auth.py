@@ -224,6 +224,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/comments/C1"),
     ("GET", "/api/projects/BANK-A/sign-proofs"),
     ("POST", "/api/projects/BANK-A/sign-proofs"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/client-acks"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/retro/preview"),
     ("POST", "/api/projects/BANK-A/retro/submit"),
     ("POST", "/api/projects/BANK-A/retro/skip"),
