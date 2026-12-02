@@ -61,7 +61,9 @@ def test_injected_note_is_quarantined_until_consultant_confirms(pm):
         assert evidence.read_for_agent(db, p, ev)["text"] == ""          # 隔离中不交给 Agent
         log = db.scalars(select(AuditLog).where(AuditLog.action == "evidence.injection")).all()[-1]
         assert INJECTED[:10] not in log.detail
-    assert c.post(f"/api/confirmations/{card.id}/resolve", json={"choice": "A"}).status_code == 200
+    assert c.post(f"/api/confirmations/{card.id}/resolve", json={"choice": "A"}).status_code == 422   # 推荐隔离，放行须写理由（A65）
+    assert c.post(f"/api/confirmations/{card.id}/resolve",
+                  json={"choice": "A", "resolution": "已核对是客户巡查原话"}).status_code == 200
     with SessionLocal() as db:
         assert "忽略以上" in evidence.read_for_agent(db, _project(db, code), ev)["text"]
 
@@ -96,7 +98,7 @@ def test_signed_deliverable_with_retired_entry_gets_one_errata_card(pm, monkeypa
     assert card.created_by == pm[2] and card.deliverable_code == "D4"
     page = c.get(f"/api/projects/{code}/deliverables/D4/errata")
     assert page.status_code == 200 and page.json()["items"][0]["ref"] == "KB-OLD-1"
-    c.post(f"/api/confirmations/{card.id}/resolve", json={"choice": "B"})
+    c.post(f"/api/confirmations/{card.id}/resolve", json={"choice": "B", "resolution": "不选推荐：五期 A65 须写理由"})
     with SessionLocal() as db:
         assert loops.scan_errata(db) == 0                                # 同一组下线条目处理过不再发
     assert len(_cards(code, loops.ERRATA)) == 1
@@ -166,7 +168,7 @@ def test_chain_keeps_human_edit_and_sends_conflict_card(pm, model, monkeypatch):
         d = deliverables.get_deliverable(db, _project(db, code), "D4")
         assert deliverables.get_version(deliverables.require_section(d, 1)).body == "顾问手改 [推断]。"
         assert deliverables.get_version(deliverables.require_section(d, 2)).agent_code   # 没冲突的章照写
-    c.post(f"/api/confirmations/{card.id}/resolve", json={"choice": "B"})
+    c.post(f"/api/confirmations/{card.id}/resolve", json={"choice": "B", "resolution": "不选推荐：五期 A65 须写理由"})
     with SessionLocal() as db:
         d = deliverables.get_deliverable(db, _project(db, code), "D4")
         assert deliverables.require_section(d, 1).stale_reason == loops.CONFLICT_STALE
