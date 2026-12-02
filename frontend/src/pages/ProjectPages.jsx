@@ -14,11 +14,9 @@ import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
 import Retention from "../components/Retention.jsx";
-import RunPanel from "../components/RunPanel.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
-import { useAgentView } from "../components/AgentActivity.jsx";
 import { canPersist } from "../survey/draft.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
 
@@ -521,15 +519,10 @@ function Components({ items }) {
 }
 
 export function OutputPage({ code }) {
-  const { p, error, load } = useProject(code);
+  const { p, error } = useProject(code);
   const [out, setOut] = useState(null);
   const [msg, setMsg] = useState("");
   useEffect(() => { api.outputs(code).then(setOut).catch(() => setOut({ stages: [], closeout: [] })); }, [code]);
-  const { on: agentView } = useAgentView();   // 交付链运行面板属 Agent 运行情况，默认隐藏；非项目经理只读（四期 A29）
-  const [canManage, setCanManage] = useState(false);
-  useEffect(() => {
-    if (agentView) api.panorama(code, true).then((d) => setCanManage(Boolean(d.can_manage_runs))).catch(() => {});
-  }, [code, agentView]);
   if (!p) return <Loading error={error} />;
   const status = Object.fromEntries(p.deliverables.map((d) => [d.code, d.status]));
   const signed = p.deliverables.filter((d) => d.status === "signed" && !d.dropped);
@@ -587,7 +580,6 @@ export function OutputPage({ code }) {
             </>
           )}
         </section>
-        {agentView && <RunPanel code={p.code} strict={p.tier === "strict"} onChange={load} canManage={canManage} />}
       </div>
       </CockpitDesk>
     </>

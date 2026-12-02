@@ -17,9 +17,14 @@ test("咨询业务负责人：知识侧只读、跨项目只看状态", () => {
   assert.equal(showAgentButton(s), true);
 });
 
-test("知识专家、顾问在项目外没有这个按键；在项目页里（成员）有，只读由后端判", () => {
+test("知识专家、顾问没有这个按键；五期 A75 补：项目页里也不再出按键（界面只放人要做的事）", () => {
   assert.equal(showAgentButton(agentScopes(["knowledge_expert"], false)), false);
   assert.equal(showAgentButton(agentScopes(["consultant"], false)), false);
-  assert.equal(showAgentButton(agentScopes(["consultant"], true)), true);
+  assert.equal(showAgentButton(agentScopes(["consultant"], true)), false);
+  assert.equal(showAgentButton(agentScopes(["project_manager"], true)), false);
   assert.equal(agentScopes(["consultant"], true).knowledge, false);
+});
+
+test("五期 A75 补：咨询业务负责人进项目页也不出 Agent 运行面板", () => {
+  assert.equal(showAgentButton(agentScopes(["project_lead"], true)), false);
 });
