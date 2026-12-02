@@ -1,7 +1,6 @@
 """四期 E2①：调研助手平台侧接口。要求业务角色；只有项目成员能看能写，非成员一律 404。
 
 GET  /api/projects/{code}/survey/questions                 按项目画像选出的题目
-POST /api/projects/{code}/survey/packs                     生成调研包（JSON，带包哈希；严格档不含画像字段）
 GET  /api/projects/{code}/survey/packs                     调研包清单（不含题面）
 POST /api/projects/{code}/survey/packs/{pack}/results      导入回传：封闭题转待确认事实，矛盾标出；不过检查整批 422
 GET  /api/projects/{code}/survey/facts                     事实确认单（含开放题回答）
@@ -17,6 +16,9 @@ POST /api/projects/{code}/survey/selfeval/{s}/import         导入浏览器本�
 POST /api/projects/{code}/survey/selfeval/{s}/import-xlsx    导入 Excel 答卷（文件不保存）
 DELETE /api/projects/{code}/survey/selfeval/{s}/import       撤销本次导入
 GET  /api/projects/{code}/survey/agenda                    现场议程：按受访角色分快速确认 / 议程 / 补问，补资料请求，转人工（四期 E3③）
+GET  /api/projects/{code}/survey/d2                      D2 调研包页：状态、现在要你做、生成依据、发布后收窄的现场访谈（五期 A58）
+PUT  /api/projects/{code}/survey/d2/basis                D2 生成依据（重点深挖、不访谈范围、受访人）；D2 未签署时立即重新生成
+GET  /api/projects/{code}/survey/d2/pack                 已发布 D2 的调研包（现场填答用；D2 未签署 409；生成调研包只由平台内部调用，不对外，五期 A59）
 题库只经命令行 survey-import 导入。规则见 app/project/survey.py。
 """
 from datetime import date, datetime
@@ -34,6 +36,7 @@ from ..models.survey import SurveyAnswer
 from ..models.survey import SelfEvalPack
 from ..project import selfeval as se
 from ..project import agenda as agenda_svc
+from ..project import d2pack
 from ..project import survey as svc
 
 router = APIRouter(prefix="/api/projects", tags=["survey"], dependencies=[Depends(require_business)])
@@ -140,13 +143,8 @@ def questions(code: str, db: Session = Depends(get_db), user: User = Depends(cur
             for q in svc.select_questions(db, p)]
 
 
-@router.post("/{code}/survey/packs", status_code=201)
-def create_pack(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    p = project_for_member(db, code, user)
-    try:
-        return svc.build_pack(db, user, p)
-    except svc.SurveyError as e:
-        raise HTTPException(e.status, e.detail) from e
+# 五期 A59：不再对外提供“生成调研包”；调研包只在 D2 生成时由平台内部生成（app/project/d2pack.py），
+# 现场填答取已发布 D2 的那一包（GET survey/d2/pack）。
 
 
 @router.get("/{code}/survey/packs", response_model=list[PackOut])
@@ -353,3 +351,38 @@ def selfeval_undo(code: str, s: str, db: Session = Depends(get_db), user: User =
 def survey_agenda(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     return agenda_svc.build(db, p)
+
+
+# ---------- 五期 A58：D2 调研包三件（生成依据 + 页面状态；规则见 app/project/d2pack.py）----------
+
+class D2BasisIn(BaseModel):
+    focus: str = Field("", max_length=d2pack.MAX_FOCUS)
+    exclude: str = Field("", max_length=d2pack.MAX_FOCUS)
+    interviewees: dict[str, str] = Field(default_factory=dict)
+
+
+@router.get("/{code}/survey/d2")
+def d2_state(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return d2pack.state(db, p)
+
+
+@router.get("/{code}/survey/d2/pack")
+def d2_pack(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """五期 A59：调研助手只用已发布的 D2；D2 未签署时 409。"""
+    p = project_for_member(db, code, user)
+    try:
+        return d2pack.published_pack(db, p)
+    except d2pack.D2Error as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.put("/{code}/survey/d2/basis")
+def d2_basis(code: str, body: D2BasisIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        d2pack.save_basis(db, user, p, body.focus, body.exclude, body.interviewees)
+    except d2pack.D2Error as e:
+        raise HTTPException(e.status, e.detail) from e
+    db.refresh(p)
+    return d2pack.state(db, p)

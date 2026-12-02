@@ -34,7 +34,7 @@ from ..core import audit
 from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import Project, User
-from ..models.survey import SelfEvalPack, SurveyAnswer, SurveyPack, SurveyQuestion
+from ..models.survey import D2Basis, SelfEvalPack, SurveyAnswer, SurveyPack, SurveyQuestion
 from ..services import guard
 from ..agents.knowledge import product_code
 from . import cards
@@ -157,9 +157,24 @@ def question_meta(q: SurveyQuestion) -> dict:
     return meta if isinstance(meta, dict) else {}
 
 
+def project_product(db: Session, project: Project) -> str:
+    """项目的产品代号：按服务产品名推；推不出（如 ISO）时用配置快照里同名产品的代号。
+
+    只认产品名与服务名一致的快照：启动补建的快照一律按 SOC，不能拿来给对不上题库的服务选题。
+    """
+    code = product_code(project.service)
+    if code:
+        return code
+    from . import configs
+    if configs._row(db, project) is None:
+        return ""
+    info = configs.info(db, project)
+    return info["product"] if info.get("product_name") == project.service else ""
+
+
 def select_questions(db: Session, project: Project) -> list[SurveyQuestion]:
-    """按项目画像选题：产品对上（服务产品名 → 产品代码），行业由题目的行业变体换题面。"""
-    product = product_code(project.service)
+    """按项目画像选题：产品对上（配置快照的产品代号，没有快照按服务产品名推），行业由题目的行业变体换题面。"""
+    product = project_product(db, project)
     rows = db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True)).order_by(SurveyQuestion.qid))
     return [q for q in rows if product in q.products
             and (not q.industries or project.industry in q.industries)]
@@ -212,6 +227,12 @@ def build_pack(db: Session, user: User, project: Project) -> dict:
     audit.record(db, actor=user.username, action="survey.pack", result="ok", project_code=project.code,
                  pack=code, pack_hash=h, questions=len(questions))
     return {**payload, "pack_hash": h}
+
+
+def pack_payload(db: Session, project: Project, pack: SurveyPack) -> dict:
+    """已生成的包按存的题号重建（五期 A59 调研助手取已发布 D2 那一包）；包哈希用生成时存的。"""
+    qs = {q.qid: q for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.qid.in_(list(pack.qids))))}
+    return {**_payload(project, pack.code, [qs[x] for x in pack.qids if x in qs]), "pack_hash": pack.pack_hash}
 
 
 def list_packs(db: Session, project: Project) -> list[SurveyPack]:
@@ -445,4 +466,5 @@ def delete_for_project(db: Session, project_id: int) -> int:
     n = db.execute(delete(SurveyAnswer).where(SurveyAnswer.project_id == project_id)).rowcount or 0
     db.execute(delete(SelfEvalPack).where(SelfEvalPack.project_id == project_id))   # 四期 E3② 客户自评包
     db.execute(delete(SurveyPack).where(SurveyPack.project_id == project_id))
+    db.execute(delete(D2Basis).where(D2Basis.project_id == project_id))             # 五期 A58 D2 生成依据（含受访人称呼）
     return n

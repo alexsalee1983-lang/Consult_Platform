@@ -78,7 +78,7 @@ def test_cards_block_submit_then_resolve(team):  # noqa: F811
         assert logs and all("值班人员" not in str(x.detail) for x in logs)        # 审计不记正文
         num_id, term_id = num.id, term.id
     assert member.post(f"/api/confirmations/{num_id}/resolve", json={"choice": "A"}).status_code == 200
-    assert member.post(f"/api/confirmations/{term_id}/resolve", json={"choice": "B"}).status_code == 200
+    assert member.post(f"/api/confirmations/{term_id}/resolve", json={"choice": "B", "resolution": "按现场口径保留"}).status_code == 200
     with SessionLocal() as db:
         p = _project(db, code)
         d = deliverables.get_deliverable(db, p, "D4")
@@ -100,7 +100,6 @@ def test_d1_d2_not_checked_and_delete(team):  # noqa: F811
     code, member, _, _ = team
     _write(member, code, "D1", [D1])
     _write(member, code, "D3", [D3])
-    _write(member, code, "D2", [D4_BAD])
     with SessionLocal() as db:
         p = _project(db, code)
         d2 = deliverables.get_deliverable(db, p, "D2")

@@ -235,12 +235,15 @@ def stats(db: Session, days: int = STATS_DAYS, now: datetime | None = None) -> d
     for d in doc_ids:
         u = usage.get(d)
         cited, removed = (len(u.cited), len(u.removed & u.cited)) if u else (0, 0)
+        validated = (len(u.adopted_projects()), len(u.projects), len(u.rewritten & u.cited)) if u else (0, 0, 0)
         tot_cited, tot_kept = tot_cited + cited, tot_kept + cited - removed
         i, v = meta.get(d, (None, None))
         items.append({"doc_id": d, "title": v.title if v is not None else "", "retired": bool(i and i.retired),
                       "recheck_state": v.recheck_state if v is not None else "",
                       "citations": cited + chat.get(d, 0), "section_citations": cited,
                       "chat_citations": chat.get(d, 0), "adoption_rate": _ratio(cited - removed, cited),
+                      "adopted_projects": validated[0], "overturned_projects": validated[1],   # 五期 B47
+                      "rewritten": validated[2],
                       "feedback": votes.get(d, dict.fromkeys(RATINGS, 0))})
     items.sort(key=lambda x: (-x["citations"], x["doc_id"]))
     return {"days": days, "items": items,

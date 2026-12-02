@@ -94,3 +94,20 @@ class SelfEvalPack(Base):
     unclear_qids: Mapped[list] = mapped_column(JSON, default=list)
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class D2Basis(Base):
+    """五期 A58：D2 调研包的生成依据（只有顾问知道的：重点深挖、不访谈范围、受访人），迁移 0070。
+
+    每项目一行；D2 由程序按 D1、产品配置、题库和本依据生成，改依据即重新生成（规则见 app/project/d2pack.py）。
+    受访人只存称呼（如“张某”），严格档不收；项目删除时随调研数据一并删除。
+    """
+    __tablename__ = "d2_bases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), unique=True)
+    focus: Mapped[str] = mapped_column(Text, default="")              # 重点深挖
+    exclude: Mapped[str] = mapped_column(Text, default="")            # 不访谈范围
+    interviewees: Mapped[dict] = mapped_column(JSON, default=dict)    # 受访角色 → 受访人称呼
+    updated_by: Mapped[str] = mapped_column(String(64), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

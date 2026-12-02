@@ -175,9 +175,15 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/survey/pool", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/agenda", None), (200, 404, 403, 403, 403)),   # 四期 E3③
     (("GET", "/api/projects/GRID-B/survey/agenda", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/d2", None), (200, 404, 403, 403, 403)),       # 五期 A58
+    (("GET", "/api/projects/GRID-B/survey/d2", None), (404, 404, 403, 403, 403)),
+    # 受访人称呼超长：长度检查在“D2 已签署 409”之前，与共享库里 BANK-A 的 D2 状态无关
+    (("PUT", "/api/projects/BANK-A/survey/d2/basis", {"interviewees": {"运营值班": "长" * 21}}), (422, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/survey/d2/basis", {"focus": "夜间值守"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/d2/pack", None), (404, 404, 403, 403, 403)),   # 五期 A59（成员侧 409/200 见 test_survey_d2）
     (("POST", "/api/projects/GRID-B/survey/facts/999999/spot-check", {"passed": False}),
      (404, 404, 403, 403, 403)),
-    (("POST", "/api/projects/GRID-B/survey/packs", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/packs", None), (405, 405, 405, 405, 405)),   # 五期 A59 不再对外生成调研包
     # 客户自评包（四期 E3②）：成员看清单 200；不存在的包 404；GRID-B 非成员 404
     (("GET", "/api/projects/BANK-A/survey/selfeval", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/selfeval", {"pack": "P-99", "respondent_role": "负责人",
@@ -214,6 +220,8 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/deliverables/D2/sections/1/kb-suggest", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/confirmations/evidence", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/confirmations/evidence", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/cards", None), (200, 404, 403, 403, 403)),   # 五期 A65 统一卡片
+    (("GET", "/api/projects/GRID-B/cards", None), (404, 404, 403, 403, 403)),
     # 三期 A15 写稿助手：项目成员可用（演示模式流式返回），非成员 404
     (("POST", "/api/projects/BANK-A/deliverables/D7/sections/1/assist", {"prompt": "这一章怎么写？"}), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/export", None), (200, 404, 403, 403, 403)),
@@ -370,6 +378,12 @@ MATRIX = [
     # 对话转交（二期 C2）：对话只有发起人能用，别人的或不存在的一律 404；正常转交在 test_handoff 里测
     (("POST", "/api/conversations/999999/handoff", {"message_id": 1, "agent_code": "research-interview"}),
                                                         (404, 404, 403, 403, 403)),
+    # 五期 A63：不选 Agent（平台按页路由）；落地卡只有发起人能处理；已落地的事项目成员可见；公司知识问答给业务角色
+    (("POST", "/api/projects/BANK-A/conversations", {"page": "输出 / D4 差距分析"}), (201, 404, 403, 403, 403)),
+    (("POST", "/api/conversations/999999/landings/1", {"decision": "confirm"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/landings", None),  (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/landings", None),  (404, 404, 403, 403, 403)),
+    (("POST", "/api/kb/ask", {"question": ""}),       (422, 422, 403, 403, 403)),
     (("POST", "/api/agents/consultant-lead/tools/project.read", {"project_code": "BANK-A"}),
                                                         (200, 404, 403, 403, 403)),
     (("POST", "/api/agents/kb-builder/tools/project.read", {"project_code": "BANK-A"}),

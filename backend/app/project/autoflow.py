@@ -208,6 +208,10 @@ def after_review(db: Session, review: QualityReview) -> bool:
     if d.status != "drafting" or review.revision != d.revision:
         return False
     project = db.get(Project, review.project_id)
+    if d.code == "D2":                         # 五期 A58：D2 卡片处理完才自动提交（d2pack.after_card 补提交）
+        from . import d2pack
+        if d2pack.open_cards(db, project):
+            return False
     consistency.raise_cards(db, PLATFORM, project, d)   # 五期 A62：不一致先出卡，卡未处理门禁不放行
     if not quality.gate(db, d).ok:
         return False

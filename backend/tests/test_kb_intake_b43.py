@@ -152,10 +152,11 @@ def _v(**kw) -> KbVersion:
 @pytest.mark.parametrize(("cur", "sig", "kw", "want"), [
     ("candidate", grade.Signals(citations=3, adoption=0.8), {}, ("usable", False)),
     ("candidate", grade.Signals(citations=20, adoption=0.9, useful=5), {}, ("usable", False)),   # 一次最多升一级
-    ("usable", grade.Signals(citations=20, adoption=0.9, useful=5), {}, ("recommended", False)),
-    ("usable", grade.Signals(citations=20, adoption=0.9, useful=5, wrong=1), {}, ("usable", False)),
-    ("recommended", grade.Signals(outdated=1, wrong=1), {}, ("usable", False)),
-    ("usable", grade.Signals(citations=8, adoption=0.1), {}, ("candidate", False)),             # 反复被删
+    ("usable", grade.Signals(citations=20, adoption=0.9, useful=5, adopted_projects=3), {}, ("recommended", False)),
+    ("usable", grade.Signals(citations=20, adoption=0.9, useful=5, wrong=1, adopted_projects=3), {},
+     ("usable", False)),
+    ("recommended", grade.Signals(outdated=1, wrong=1), {}, ("usable", True)),                  # B47 降级即复审
+    ("usable", grade.Signals(citations=8, adoption=0.1), {}, ("candidate", True)),              # 反复被删
     ("candidate", grade.Signals(wrong=2), {}, ("candidate", True)),                            # 候选再降 → 待复查
     ("usable", grade.Signals(), {"sample_state": "failed"}, ("candidate", False)),
     ("candidate", grade.Signals(citations=20, adoption=1.0, useful=5), {"deid_status": "virtual"}, ("candidate", False)),

@@ -14,10 +14,16 @@ export function pageContext(pathname, title = "") {
   return `${page} / ${dcode} ${clean(title)}`.trim().slice(0, MAX).trim();
 }
 
-// 同一项目同一会话：沿用我在本项目最近一次与咨询师 Agent 的对话（列表已按更新时间倒序），没有就发第一条时新建
-export const DRAWER_AGENT = "consultant-lead";
+// 同一项目同一会话：沿用我在本项目最近一次对话（列表已按更新时间倒序），没有就发第一条时新建。
+// 五期 A63：不选 Agent，由平台按页路由，所以不再按 Agent 代号挑对话。
 export function pickConversation(convs) {
-  return (convs || []).find((c) => c.agent_code === DRAWER_AGENT) || null;
+  return (convs || [])[0] || null;
+}
+
+// 抽屉“展开全屏”：项目里到该项目的全屏对话（带当前会话），不在项目里到公司知识问答
+export function advisorFullPath(code, convId) {
+  if (!code) return "/advisor";
+  return `/chat/${encodeURIComponent(code)}${convId ? `?c=${convId}` : ""}`;
 }
 
 // “待我处理”：复用“我的任务”（确认卡、待签署、自评等合一，已按影响排好），只留本项目；卡在别人手里的排后

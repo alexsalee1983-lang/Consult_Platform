@@ -30,7 +30,7 @@ from ..core.permissions import (
     roles_of,
 )
 from ..models import Confirmation, Project, ProjectMember, User
-from ..project import closeout, configs, loops, multifile
+from ..project import closeout, configs, freeze, loops, multifile
 from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import customizations as cust_svc
@@ -280,6 +280,7 @@ def resolve(cid: int, body: ResolveIn, db: Session = Depends(get_db), user: User
     revise_svc.on_card_resolved(db, user, c)   # 四期 A26：客户意见都处理完、有采纳的，自动生成修订稿
     loops.on_card_resolved(db, user, c)        # 四期 A31：系统卡选重新运行、修订冲突选手工合并
     consistency.on_card_resolved(db, user, c)  # 五期 A62：一致性核对选 A，该章标需更新
+    freeze.on_card_resolved(db, user, c)       # 五期 A66：影响卡选刷新，受影响章标“需更新”
     return _conf_out(c)
 
 
