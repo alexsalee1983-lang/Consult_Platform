@@ -388,3 +388,14 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .in-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; counter-reset: ms; }
 .in-steps li { counter-increment: ms; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--s2); border: 1px solid var(--ln); }
 .in-steps li b::before { content: counter(ms) " · "; color: var(--cyan); }
+
+/* 需求页分层（五期 A72）：复用 A71 的 in-flow / in-stage，三栏归类与来源链接 */
+.rq-src { font-size: 12px; color: var(--cyan); text-decoration: none; white-space: nowrap; }
+.rq-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.rq-h { margin: 0 0 6px; font-size: 13.5px; display: flex; justify-content: space-between; align-items: center; }
+.rq-item { padding: 9px 11px; border: 1px solid var(--ln); border-radius: 8px; background: var(--s2); display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; }
+.rq-item + .rq-item { margin-top: 8px; }
+.rq-ask { border-color: var(--amber); }
+.rq-side { border-style: dashed; }
+.in-stage-main a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+@media (max-width: 900px) { .rq-cols { grid-template-columns: 1fr; } }

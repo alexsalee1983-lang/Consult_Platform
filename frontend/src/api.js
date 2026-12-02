@@ -116,8 +116,12 @@ function dpath(code, dcode) {
 }
 
 // 下载文件（导出 Word）：出错时按接口的 detail 抛 ApiError，成功时让浏览器保存
-async function download(path) {
-  const res = await fetch(path, { credentials: "same-origin" });
+// init：POST 导出（五期 A72 澄清清单）时带 JSON 请求体，补 CSRF
+async function download(path, init = {}) {
+  const method = (init.method || "GET").toUpperCase();
+  const headers = init.body ? { "Content-Type": "application/json" } : {};
+  if (UNSAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  const res = await fetch(path, { ...init, method, headers, credentials: "same-origin" });
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     if (res.status === 401) onUnauthorized();
@@ -157,6 +161,16 @@ export const api = {
     { method: "PUT", body: JSON.stringify({ fields, checked }) }),
   recordAuthorization: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/intake/authorizations`,
     { method: "POST", body: JSON.stringify(body) }),
+  // 五期 A72 需求页第 1 层（四期 A40 接口）：要点卡 → 澄清题；澄清清单 Word；导入会议纪要后台对题回填
+  contractCheck: (code, card) => request(`/api/projects/${encodeURIComponent(code)}/contract/check`, { method: "POST", body: JSON.stringify({ card }) }),
+  clarifyDocx: (code, card) => download(`/api/projects/${encodeURIComponent(code)}/contract/clarifications.docx`, { method: "POST", body: JSON.stringify({ card }) }),
+  importMinutes: (code, file, card) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("card", JSON.stringify(card));
+    return request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`, { method: "POST", body: fd });
+  },
+  minutes: (code) => request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`),
   approveEarlyStart: (code) => request(`/api/projects/${encodeURIComponent(code)}/early-start/approve`, { method: "POST" }),
   earlyStarts: () => request("/api/early-starts"),
   project: (code) => request(`/api/projects/${encodeURIComponent(code)}`),
