@@ -1027,6 +1027,13 @@ def gate_state(db: Session, user: User, project: Project, phase: int) -> dict:
             "ready": bool(items) and not any(x["reasons"] for x in items)}
 
 
+def gate_list(db: Session, user: User, project: Project) -> list[dict]:
+    """五期 A76：有交付件待签署（已提交）的关口，供驾驶舱输出页合成一张签署卡。"""
+    from . import stages
+    return [gate_state(db, user, project, i) for i, ds in stages._by_phase(db, project).items()
+            if any(d.status == "review" for d in ds)]
+
+
 def gate_sign(db: Session, user: User, project: Project, phase: int, comment: str = "") -> list[dict]:
     """五期 A76：按关口合签。先逐份预判，任一份不能签整批不签（409 列出各份原因）；
     都能签再逐份走 sign / sign_merged，签署记录与审计仍每份一条（trigger=gate-batch）。"""

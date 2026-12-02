@@ -68,3 +68,14 @@ def test_gate_sign_write_sign_separation_and_roles(team, model):  # noqa: F811
     assert r.status_code == 409 and set(bad) == {"D6", "D7"} and "影响卡" in bad["D6"][0]   # 预判影响卡，整批不签
     assert mgr_a.get(_url(code, "D5", "signoff")).json()["status"] == "review"
     assert mgr_a.post(_url(code, "D5", "signoff/sign"), json={}).status_code == 200    # 先单独签 D5
+
+
+def test_gate_list_only_gates_with_pending_sign(team, model):  # noqa: F811
+    code, _, member, mgr_a, mgr_b = team
+    assert mgr_a.get(f"/api/projects/{code}/gates/sign").json() == {"gates": []}   # 还没有待签的
+    _ready(member, code)
+    gs = mgr_a.get(f"/api/projects/{code}/gates/sign").json()["gates"]
+    assert [g["phase"] for g in gs] == [DESIGN] and gs[0]["ready"] and gs[0]["is_manager"]
+    assert member.get(f"/api/projects/{code}/gates/sign").json()["gates"][0]["is_manager"] is False
+    assert mgr_a.post(f"/api/projects/{code}/{G}", json={}).status_code == 200
+    assert mgr_a.get(f"/api/projects/{code}/gates/sign").json() == {"gates": []}

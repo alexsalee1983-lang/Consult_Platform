@@ -131,3 +131,31 @@ test("需求页接 A73：待确认变更单与未关闭修订指令进待你做�
   await act(async () => { ok.click(); await new Promise((r) => setTimeout(r, 0)); });
   expect(calls).toEqual([["BANK-A", 7, "confirm"]]);
 });
+
+test("A76 输出页同关口待签署合成一张卡：项目经理一次签完；整批拒签时列出各份原因", async () => {
+  stubAll();
+  const pano = { ...PANO, my_lanes: ["consultant", "manager"], nodes: [...PANO.nodes,
+    { id: "sign:D3", col: "c1", lane: "manager", type: "signoff", status: "cur", title: "签署 D3", target: "/project/BANK-A/deliverables/D3" }] };
+  stub.panorama = async () => pano;
+  const gate = { phase: 1, name: "调研", is_manager: true, ready: true,
+    items: [{ deliverable: "D2", reasons: [] }, { deliverable: "D3", reasons: [] }] };
+  stub.gateSigns = async () => ({ gates: [gate] });
+  const calls = [];
+  stub.gateSign = async (...a) => {
+    calls.push(a);
+    throw Object.assign(new Error("HTTP 409"), { status: 409, detail: { gate: false,
+      items: [{ deliverable: "D2", reasons: [] }, { deliverable: "D3", reasons: ["D3 提交后有修改，请重新评审并提交"] }] } });
+  };
+  const c = await render(<OutputPage code="BANK-A" />);
+  const q = c.querySelector('[aria-label="待你做"]');
+  const card = q.querySelector("[data-gate='1']");
+  expect(card.textContent).toContain("关口 2 · 调研：D2、D3 一次签完");
+  expect(q.querySelector('a[href="/project/BANK-A/deliverables/D2"]')).toBeNull();   // 不再逐份列
+  expect(q.querySelector("[data-n]").textContent).toBe("2");                        // 件数仍按份算，与左栏同源
+  await act(async () => { card.querySelector("button").click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(calls[0].slice(0, 2)).toEqual(["BANK-A", 1]);
+  expect(card.querySelector('[role="alert"]').textContent).toContain("整批未签");
+  expect(card.textContent).toContain("D3 提交后有修改");
+  expect(card.querySelector("button").disabled).toBe(true);
+});

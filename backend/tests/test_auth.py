@@ -199,6 +199,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/client-feedback"),
     ("GET", "/api/deliverables/batch-sign"),
     ("GET", "/api/projects/BANK-A/gates/3/sign"),
+    ("GET", "/api/projects/BANK-A/gates/sign"),
     ("GET", "/api/projects/BANK-A/customizations"),            # 四期 A30 项目定制项
     ("POST", "/api/projects/BANK-A/customizations"),
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),

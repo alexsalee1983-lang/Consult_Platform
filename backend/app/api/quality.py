@@ -17,6 +17,7 @@ POST /api/projects/{code}/deliverables/{dcode}/signoff/merged     核对与签�
 GET  /api/deliverables/batch-sign                                本人任经理的项目里待签的 D3 及能否签
 POST /api/deliverables/batch-sign                                批量签（逐份判、逐份审计）
 五期 A76：
+GET  /api/projects/{code}/gates/sign                             有交付件待签署的关口（各关口同下一行）
 GET  /api/projects/{code}/gates/{phase}/sign                     关口（PHASES 序号）待签交付件及本人能否一次签完
 POST /api/projects/{code}/gates/{phase}/sign                     按关口合签：任一份不能签整批不签（409），签署记录与审计仍每份一条
 五期 A21：
@@ -256,6 +257,12 @@ def signoff_merged(code: str, dcode: str, db: Session = Depends(get_db), user: U
 
 
 # ---- 按关口合签（五期 A76）----
+
+@router.get("/{code}/gates/sign")
+def gate_list(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return {"gates": svc.gate_list(db, user, p)}
+
 
 @router.get("/{code}/gates/{phase}/sign")
 def gate_state(code: str, phase: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
