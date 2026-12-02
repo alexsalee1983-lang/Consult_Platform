@@ -822,12 +822,8 @@ test("输入页分层竖排：流程条含 D2 关口；合同已完成收起可�
   stub.selfevalPacks = async () => [];
   stub.d2Pack = async () => { throw new Error("D2 调研包还没有发布"); };
   stub.projectProfile = async () => ({ fields: [], missing: [] });
-<<<<<<< HEAD
   stub.intake = async () => ({ ...INTAKE, gate1: { missing: [] }, card: { ...INTAKE.card, status: "checked",
     fields: { ...INTAKE.card.fields, payments: { value: "", state: "clarify", source: "" } } } });
-=======
-  stub.intake = async () => ({ ...INTAKE, card: { ...INTAKE.card, status: "checked" }, gate1: { missing: [] } });
->>>>>>> origin/main
   const c = await render(<InputPage code="BANK-A" />);
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const flow = c.querySelector('nav[aria-label="输入分层"]');
@@ -842,15 +838,11 @@ test("输入页分层竖排：流程条含 D2 关口；合同已完成收起可�
   expect(st[2].textContent).toContain("值守访谈");
   expect(st[2].querySelector('a[href="/project/BANK-A/survey"]')).toBeTruthy();
   expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
-<<<<<<< HEAD
   expect(st[0].querySelector('a[href="/project/BANK-A/requirements#stage-clarify"]').textContent).toContain("待澄清 1 项");
-=======
->>>>>>> origin/main
   const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "展开要点卡与授权台账");
   await act(async () => { btn.click(); await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('[aria-label="合同要点卡"]')).toBeTruthy();
 });
-<<<<<<< HEAD
 
 // ---- 五期 A72：需求页分层 ----
 const { reqStages } = await import("./ProjectPages.jsx");
@@ -909,5 +901,3 @@ test("需求页分层竖排：澄清题带结果；待你确认可一键确认�
   await act(async () => { ok.click(); await new Promise((r) => setTimeout(r, 0)); });
   expect(calls).toEqual([[9, { choice: "A" }]]);
 });
-=======
->>>>>>> origin/main

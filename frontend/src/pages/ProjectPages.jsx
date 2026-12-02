@@ -153,10 +153,7 @@ export function InputPage({ code }) {
   const [c, v, s] = stages;
   const card = intake?.card;
   const folded = c.st === "done" && card;
-<<<<<<< HEAD
   const clarify = Object.values(card?.fields || {}).filter((f) => f.state === "clarify").length;
-=======
->>>>>>> origin/main
   const showContract = open ?? (step > 0 || !folded);
   const d2Link = `${base(p.code)}/deliverables/D2`;
   const needD2 = gate.st !== "done" && (
@@ -187,13 +184,9 @@ export function InputPage({ code }) {
         ))}
       </nav>
 
-<<<<<<< HEAD
       <Stage s={c} aside={<>
         {clarify > 0 && <div className="row"><Link className="rq-src" to={`${base(p.code)}/requirements#stage-clarify`}>需求 · 待澄清 {clarify} 项 ⤵</Link></div>}
         {folded && (
-=======
-      <Stage s={c} aside={folded && (
->>>>>>> origin/main
         <div className="in-stage-sum pnl">
           {!showContract && (
             <div className="in-kv-grid">
@@ -204,12 +197,8 @@ export function InputPage({ code }) {
           )}
           <button className="btn sm" onClick={() => setOpen(!showContract)} aria-expanded={showContract}>{showContract ? "收起要点卡" : "展开要点卡与授权台账"}</button>
         </div>
-<<<<<<< HEAD
       )}
       </>}>
-=======
-      )}>
->>>>>>> origin/main
         {showContract && <Intake code={p.code} step={step} onChange={loadIntake} />}
         <ProjectProfile code={p.code} />
       </Stage>
