@@ -81,6 +81,9 @@ PROTECTED = [
     ("GET", "/api/conversations/1"),
     ("POST", "/api/conversations/1/messages"),
     ("POST", "/api/conversations/1/handoff"),
+    ("POST", "/api/conversations/1/landings/1"),                   # 五期 A63 落地卡
+    ("GET", "/api/projects/BANK-A/landings"),
+    ("POST", "/api/kb/ask"),                                        # 五期 A63 公司知识问答
     ("POST", "/api/gateway/check"),
     ("GET", "/api/audit"),
     ("GET", "/api/audit/verify"),
@@ -103,7 +106,6 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/summary-cards"),
     ("POST", "/api/projects/BANK-A/summary-cards/S-01/withdraw"),
     ("GET", "/api/projects/BANK-A/survey/questions"),
-    ("POST", "/api/projects/BANK-A/survey/packs"),
     ("GET", "/api/projects/BANK-A/survey/packs"),
     ("POST", "/api/projects/BANK-A/survey/packs/P-01/results"),
     ("GET", "/api/projects/BANK-A/survey/facts"),
@@ -121,6 +123,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/agenda"),
     ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
     ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
+    ("GET", "/api/projects/BANK-A/survey/d2/pack"),         # 五期 A59
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
     ("GET", "/api/projects/BANK-A/deliverables/D4/basis"),        # 五期 A21

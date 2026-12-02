@@ -208,8 +208,13 @@ export const api = {
   cancelRun: (code, id) => request(`/api/projects/${encodeURIComponent(code)}/runs/${id}/cancel`, { method: "POST" }),
   agents: () => request("/api/agents"),
   conversations: (code) => request(`/api/projects/${encodeURIComponent(code)}/conversations`),
-  createConversation: (code, agent_code) =>
-    request(`/api/projects/${encodeURIComponent(code)}/conversations`, { method: "POST", body: JSON.stringify({ agent_code }) }),
+  // 五期 A63：不选 Agent，只带当前页，平台路由
+  createConversation: (code, page) =>
+    request(`/api/projects/${encodeURIComponent(code)}/conversations`, { method: "POST", body: JSON.stringify(page ? { page } : {}) }),
+  decideLanding: (id, lid, decision, summary) =>
+    request(`/api/conversations/${id}/landings/${lid}`, { method: "POST", body: JSON.stringify(summary ? { decision, summary } : { decision }) }),
+  projectLandings: (code, kind = "") => request(`/api/projects/${encodeURIComponent(code)}/landings${kind ? `?kind=${kind}` : ""}`),
+  kbAsk: (question, history = []) => request("/api/kb/ask", { method: "POST", body: JSON.stringify({ question, history }) }),
   conversation: (id) => request(`/api/conversations/${id}`),
   handoff: (id, message_id, agent_code) =>
     request(`/api/conversations/${id}/handoff`, { method: "POST", body: JSON.stringify({ message_id, agent_code }) }),
@@ -241,12 +246,12 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/summary-cards`, { method: "POST", body: JSON.stringify({ cards }) }),
   // 四期 E2：调研助手（调研包、回传、事实确认单）
   surveyPacks: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/packs`),
-  createSurveyPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/packs`, { method: "POST" }),
   surveyResults: (code, pack, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/results`, { method: "POST", body: JSON.stringify(body) }),
   surveyFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/facts`),
   surveyAgenda: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/agenda`),   // 四期 E3③ 现场议程
   d2State: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2`),   // 五期 A58 D2 调研包页
+  d2Pack: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2/pack`),   // 五期 A59 调研助手只用已发布 D2
   putD2Basis: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/d2/basis`, { method: "PUT", body: JSON.stringify(body) }),
   confirmSurveyFact: (code, id, confirmed_role) =>

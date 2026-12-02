@@ -34,6 +34,7 @@ from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_
 from ..models import (
     AgentRun,
     AgentRunStep,
+    ChatLanding,
     Confirmation,
     Conversation,
     Deliverable,
@@ -271,6 +272,7 @@ def purge(db: Session, p: Project) -> dict:
         return db.execute(delete(model).where(*where)).rowcount or 0
 
     conv = select(Conversation.id).where(Conversation.project_id == pid)
+    drop(ChatLanding, ChatLanding.project_id == pid)                  # 五期 A63 落地卡（引用对话），先删
     counts["messages"] = drop(Message, Message.conversation_id.in_(conv))
     db.execute(update(Conversation).where(Conversation.project_id == pid).values(handoff_from=None))  # 自引用先断开
     counts["conversations"] = drop(Conversation, Conversation.project_id == pid)

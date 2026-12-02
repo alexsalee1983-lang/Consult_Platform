@@ -9,15 +9,22 @@ const sent = [];
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
-  sendMessage: async (id, message, onDelta, onTool, page) => { sent.push({ id, message, page }); onDelta("草稿回复"); return { message_id: 99 }; },
+  sendMessage: async (id, message, onDelta, onTool, page) => {
+    sent.push({ id, message, page }); onDelta("草稿回复");
+    if (message.includes("严格档")) return { message_id: 98, landings: [{ id: 6, conversation_id: id, message_id: 98, kind: "objection",
+      kind_name: "客户异议应答", dest: "", text: "", status: "pending", needs_summary: true }] };
+    const landings = message.includes("外包") ? [{ id: 5, conversation_id: id, message_id: 99, kind: "customization", kind_name: "定制项",
+      dest: "项目经理确认后生效", text: message, status: "pending" }] : [];
+    return { message_id: 99, landings };
+  },
 }));
 const { default: AdvisorDrawer } = await import("./AdvisorDrawer.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
-async function render(path) {
+async function render(path, code = "BANK-A") {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}><AdvisorDrawer code="BANK-A" /></MemoryRouter>); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}><AdvisorDrawer code={code} /></MemoryRouter>); });
   return el;
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; sent.length = 0; });
@@ -55,7 +62,7 @@ test("没有对话时发第一条才新建；待我处理只列本项目", async
   stub.myTasks = async () => TASKS;
   stub.conversations = async () => [];
   const created = [];
-  stub.createConversation = async (code, agent) => { created.push([code, agent]); return { id: 11, agent_code: agent, messages: [] }; };
+  stub.createConversation = async (code, page) => { created.push([code, page]); return { id: 11, agent_code: "consult-coordinator", messages: [] }; };
   await render("/project/BANK-A/analysis");
   await click(byText("顾问对话"));
   expect(created).toEqual([]);
@@ -71,6 +78,71 @@ test("没有对话时发第一条才新建；待我处理只列本项目", async
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => { el.querySelector("form.composer").requestSubmit(); });
-  expect(created).toEqual([["BANK-A", "consultant-lead"]]);
+  expect(created).toEqual([["BANK-A", "分析"]]);                      // 不选 Agent：只带当前页，平台路由
   expect(sent[0]).toEqual({ id: 11, message: "分析页怎么看", page: "分析" });
+});
+
+async function type(text) {
+  const ta = el.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, text);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { el.querySelector("form.composer").requestSubmit(); });
+}
+
+test("A63：不显示 Agent 选择；说的事出落地卡，确认后才落地", async () => {
+  stub.myTasks = async () => ({ kinds: {}, tasks: [] });
+  stub.conversations = async () => [{ id: 7, agent_code: "compliance-basis" }];
+  stub.conversation = async () => ({ id: 7, messages: [], landings: [] });
+  const decided = [];
+  stub.decideLanding = async (cid, lid, decision) => { decided.push([cid, lid, decision]); return { id: lid, conversation_id: cid, message_id: 99, kind: "customization", kind_name: "定制项", text: "x", status: "landed" }; };
+  await render("/project/BANK-A/deliverables/D4");
+  await click(byText("顾问对话"));
+  expect(el.querySelector("select")).toBeNull();
+  expect(el.textContent).not.toContain("转交");
+  await type("客户说所有报告里都不要出现外包商的名称");
+  expect(sent[0].id).toBe(7);                                          // 沿用最近一次对话，不按 Agent 挑
+  expect(el.textContent).toContain("要你确认才落地");
+  expect(el.querySelector('[aria-label="这次对话要落地的"]').textContent).toContain("定制项");
+  await click(byText("确认"));
+  expect(decided).toEqual([[7, 5, "confirm"]]);
+  expect(el.textContent).toContain("✓ 已落地");
+  expect(el.querySelector('a[href="/chat/BANK-A?c=7"]').textContent).toContain("展开全屏");
+});
+
+test("A63：不在项目里时是公司知识问答，答案附依据原文卡", async () => {
+  const asked = [];
+  stub.kbAsk = async (q, history) => { asked.push([q, history]); return { answer: "按公司做法回答", references: [{ doc_id: "KB-1", version: 2, title: "夜间值守做法", citation: "" }] }; };
+  await render("/my-tasks", null);
+  await click(byText("顾问对话"));
+  expect(el.textContent).toContain("公司知识问答");
+  expect(el.textContent).not.toContain("待我处理（");
+  await type("夜间值守怎么安排");
+  expect(asked).toEqual([["夜间值守怎么安排", []]]);
+  expect(el.textContent).toContain("按公司做法回答");
+  expect(el.querySelector('[aria-label="依据原文卡"]').textContent).toContain("KB-1 v2");
+  expect(el.querySelector('a[href="/advisor"]')).toBeTruthy();
+});
+
+test("A63：严格档落地卡不显示原文，填去标识摘要后才能确认", async () => {
+  stub.myTasks = async () => ({ kinds: {}, tasks: [] });
+  stub.conversations = async () => [{ id: 7 }];
+  stub.conversation = async () => ({ id: 7, messages: [], landings: [] });
+  const decided = [];
+  stub.decideLanding = async (cid, lid, decision, summary) => { decided.push([cid, lid, decision, summary]); return { id: lid, conversation_id: cid, message_id: 98, kind: "objection", kind_name: "客户异议应答", text: summary, status: "landed", needs_summary: false }; };
+  await render("/project/BANK-A/deliverables/D4");
+  await click(byText("顾问对话"));
+  await type("严格档：客户说日志留存够了怎么回应");
+  const card = el.querySelector('[aria-label="落地卡"]');
+  expect(card.textContent).toContain("对话原文不保存");
+  expect(byText("确认").disabled).toBe(true);
+  const ta = card.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "【客户】认为留存 6 个月即可");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(byText("确认"));
+  expect(decided).toEqual([[7, 6, "confirm", "【客户】认为留存 6 个月即可"]]);
+  expect(el.textContent).toContain("✓ 已落地");
 });

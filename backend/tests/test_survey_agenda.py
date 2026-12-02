@@ -16,7 +16,7 @@ from app.models import AuditLog, Confirmation, Project
 from app.models.survey import SurveyQuestion
 from app.project import agenda, survey
 
-from .conftest import create_user, logged_in_client
+from .conftest import create_user, logged_in_client, survey_pack
 
 TAG = "".join(secrets.choice("ABCDEFGHJKLMNP") for _ in range(4))
 QA, QB, QC, QD, QE, QF, QG = (f"SOC-G{TAG}-00{i}" for i in range(1, 8))
@@ -62,7 +62,7 @@ def _setup(tier: str = "standard"):
         db.add(Project(code=code, service="SOC 运营体系设计", industry="银行", tier=tier))
         db.commit()
     c = logged_in_client(app, create_user(("consultant",), {code: "manager"}))
-    pack = c.post(f"/api/projects/{code}/survey/packs").json()
+    pack = survey_pack(code)
     return code, c, f"/api/projects/{code}/survey/packs/{pack['code']}/results", pack
 
 
