@@ -83,17 +83,18 @@ def test_d6_list_change_sends_impact_card_to_d7(proj, model):  # noqa: F811
     _work()
     _draft_d7(code, user[0])
     r = c.post(f"/api/projects/{code}/deliverables/D6/files/change",
-               json={"add": [{"title": "安全运营数据管理细则", "tier": "细则", "action": "新建"}]})
+               json={"add": [{"title": "安全运营数据分级细则", "tier": "细则", "action": "新建"}]})
     assert r.status_code == 201, r.text
     with SessionLocal() as db:
         card = db.scalar(select(Confirmation).where(Confirmation.kind == "定制项审批",
                                                     Confirmation.project.has(code=code)))
     assert c.post(f"/api/confirmations/{card.id}/resolve", json={"choice": "A"}).status_code == 200
+    _work()                                             # 跑完新增文件的起草任务，不留给后面的用例
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         imp = db.scalar(select(Confirmation).where(Confirmation.project_id == p.id, Confirmation.kind == freeze.IMPACT))
         assert imp is not None and imp.deliverable_code == "D7" and imp.subject == freeze.FILES_SUBJECT
-        assert "安全运营数据管理细则" not in imp.title + imp.reason      # 卡只写编号
+        assert "安全运营数据分级细则" not in imp.title + imp.reason      # 卡只写编号
         assert any("影响卡" in x for x in freeze.reasons(db, deliverables.get_deliverable(db, p, "D7")))
     assert c.post(f"/api/confirmations/{imp.id}/resolve", json={"choice": "A"}).status_code == 200
     with SessionLocal() as db:
@@ -108,12 +109,13 @@ def test_no_impact_card_when_d7_not_written(proj, model):  # noqa: F811
     _start(code, user[0])
     _work()
     r = c.post(f"/api/projects/{code}/deliverables/D6/files/change",
-               json={"add": [{"title": "安全运营数据管理细则", "tier": "细则", "action": "新建"}]})
+               json={"add": [{"title": "安全运营数据分级细则", "tier": "细则", "action": "新建"}]})
     assert r.status_code == 201
     with SessionLocal() as db:
         card = db.scalar(select(Confirmation).where(Confirmation.kind == "定制项审批",
                                                     Confirmation.project.has(code=code)))
     assert c.post(f"/api/confirmations/{card.id}/resolve", json={"choice": "A"}).status_code == 200
+    _work()                                             # 跑完新增文件的起草任务，不留给后面的用例
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         assert db.scalar(select(Confirmation).where(Confirmation.project_id == p.id,
