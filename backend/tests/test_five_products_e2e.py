@@ -281,6 +281,11 @@ def test_product_d1_to_d8(product: str, modules: list[str], client: str, materia
         _work()                                                   # D1 签署 → 平台生成 D2 → 评审 → 自动提交
         assert _state(mgr, code, "D2")["status"] == "review", _state(mgr, code, "D2")
         for dcode in declared[1:]:
+            # 五期 A66：上游（D4 第 1 章探针改动晚于 D5 起草）签署后给下游发影响卡，未处理拦签署；这里选保持
+            for c in mgr.get(f"/api/projects/{code}/cards").json():
+                if c["kind"] == "影响卡" and c["deliverable"] == dcode:
+                    assert mgr.post(f"/api/confirmations/{c['id']}/resolve",
+                                    json={"choice": "B", "resolution": "探针改动已改回，下游不受影响"}).status_code == 200
             r = (mgr if dcode == "D3" else signer).post(_url(code, dcode, "signoff/sign"), json={"comment": "同意"})
             assert r.status_code == 200 and r.json()["status"] == "signed", (dcode, r.text)
         signer.__exit__(None, None, None)

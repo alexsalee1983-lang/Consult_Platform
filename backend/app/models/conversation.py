@@ -45,3 +45,27 @@ class Message(Base):
     kb_refs: Mapped[list] = mapped_column(JSON, default=list)
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
+
+
+class ChatLanding(Base):
+    """五期 A63：顾问对话里“要你确认才落地”的事（落地卡）。确认后进归属地，对话本身不改交付件。
+
+    kind：objection 客户异议应答（确认后存为项目材料）/ customization 定制项（确认后进 A30 定制项队列，
+    仍须项目经理确认才生效）/ revision 交付件改稿建议（确认后成为交付件页“对话改稿建议”，在交付件页逐条接受或退回）。
+    status：pending 待确认 / landed 已落地 / dismissed 不用。text 是顾问原话（项目区数据，进来前已过机密级检测）。
+    """
+    __tablename__ = "chat_landings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), index=True)
+    message_id: Mapped[int | None] = mapped_column(Integer, nullable=True)      # 对应的 Agent 回复
+    kind: Mapped[str] = mapped_column(String(16))
+    text: Mapped[str] = mapped_column(Text)
+    deliverable_code: Mapped[str] = mapped_column(String(8), default="")
+    section_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    target_ref: Mapped[str] = mapped_column(String(64), default="")          # 落地后指向的对象，如 customization:3,4 / confirmation:9
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    resolved_by: Mapped[str] = mapped_column(String(64), default="")
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

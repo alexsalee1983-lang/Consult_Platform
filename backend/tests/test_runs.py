@@ -460,7 +460,7 @@ def test_findings_checkpoint_b_cancels_run(proj, model):
     """选 B：本次运行取消、不起草 D4，发现保持草稿。"""
     code, c = proj
     rid, card = _gap_waits_on_findings_card(c, code, model)
-    assert c.post(f"/api/confirmations/{card}/resolve", json={"choice": "B"}).status_code == 200
+    assert c.post(f"/api/confirmations/{card}/resolve", json={"choice": "B", "resolution": "发现表要重做"}).status_code == 200
     _work()
     run = _run(c, code, rid)
     assert run["status"] == "cancelled" and run["waiting_cards"] == [] and not _drafted_d4(model)

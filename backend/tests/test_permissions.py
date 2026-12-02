@@ -222,6 +222,8 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/deliverables/D2/sections/1/kb-suggest", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/confirmations/evidence", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/confirmations/evidence", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/cards", None), (200, 404, 403, 403, 403)),   # 五期 A65 统一卡片
+    (("GET", "/api/projects/GRID-B/cards", None), (404, 404, 403, 403, 403)),
     # 三期 A15 写稿助手：项目成员可用（演示模式流式返回），非成员 404
     (("POST", "/api/projects/BANK-A/deliverables/D7/sections/1/assist", {"prompt": "这一章怎么写？"}), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/export", None), (200, 404, 403, 403, 403)),
@@ -378,6 +380,12 @@ MATRIX = [
     # 对话转交（二期 C2）：对话只有发起人能用，别人的或不存在的一律 404；正常转交在 test_handoff 里测
     (("POST", "/api/conversations/999999/handoff", {"message_id": 1, "agent_code": "research-interview"}),
                                                         (404, 404, 403, 403, 403)),
+    # 五期 A63：不选 Agent（平台按页路由）；落地卡只有发起人能处理；已落地的事项目成员可见；公司知识问答给业务角色
+    (("POST", "/api/projects/BANK-A/conversations", {"page": "输出 / D4 差距分析"}), (201, 404, 403, 403, 403)),
+    (("POST", "/api/conversations/999999/landings/1", {"decision": "confirm"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/landings", None),  (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/landings", None),  (404, 404, 403, 403, 403)),
+    (("POST", "/api/kb/ask", {"question": ""}),       (422, 422, 403, 403, 403)),
     (("POST", "/api/agents/consultant-lead/tools/project.read", {"project_code": "BANK-A"}),
                                                         (200, 404, 403, 403, 403)),
     (("POST", "/api/agents/kb-builder/tools/project.read", {"project_code": "BANK-A"}),
