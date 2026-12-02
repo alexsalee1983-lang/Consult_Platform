@@ -16,6 +16,9 @@ POST /api/projects/{code}/deliverables/{dcode}/client-feedback    录入客户�
 POST /api/projects/{code}/deliverables/{dcode}/signoff/merged     核对与签署合并（D3 门禁 0 问题，项目经理）
 GET  /api/deliverables/batch-sign                                本人任经理的项目里待签的 D3 及能否签
 POST /api/deliverables/batch-sign                                批量签（逐份判、逐份审计）
+五期 A76：
+GET  /api/projects/{code}/gates/{phase}/sign                     关口（PHASES 序号）待签交付件及本人能否一次签完
+POST /api/projects/{code}/gates/{phase}/sign                     按关口合签：任一份不能签整批不签（409），签署记录与审计仍每份一条
 五期 A21：
 GET  /api/projects/{code}/deliverables/{dcode}/basis              签署锁定的依据清单、依据变化、进行中的更正版 / 增量版及增量段落
 POST /api/projects/{code}/deliverables/{dcode}/correction         项目经理一键生成更正版 / 增量版草稿（只改受影响段落）
@@ -250,6 +253,28 @@ def signoff_merged(code: str, dcode: str, db: Session = Depends(get_db), user: U
         _raise(e)
     db.refresh(d)
     return _state(db, d, user)
+
+
+# ---- 按关口合签（五期 A76）----
+
+@router.get("/{code}/gates/{phase}/sign")
+def gate_state(code: str, phase: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return svc.gate_state(db, user, p, phase)
+    except svc.QualityError as e:
+        _raise(e)
+
+
+@router.post("/{code}/gates/{phase}/sign")
+def gate_sign(code: str, phase: int, body: CommentIn, db: Session = Depends(get_db),
+              user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        signed = svc.gate_sign(db, user, p, phase, body.comment)
+    except svc.QualityError as e:
+        _raise(e)
+    return {"phase": phase, "signed": signed}
 
 
 # ---- 签署锁定依据、更正版 / 增量版、基线交付包（五期 A21）----

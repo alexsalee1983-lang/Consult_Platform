@@ -969,6 +969,92 @@ def batch_sign(db: Session, user: User, items: list[tuple[str, str]]) -> list[di
     return out
 
 
+GATE = "gate-batch"
+
+
+def _sign_reasons(db: Session, user: User, project: Project, d: Deliverable) -> list[str]:
+    """本人现在能否签这一份；返回不能的原因（空 = 能签）。规则同 sign / sign_merged，只判不写。"""
+    if d.status == "signed":
+        return [f"{d.code} 已签署"]
+    why = separation_conflict(d, user.username)
+    if why:
+        return [why]
+    if d.code == "D8":
+        from . import intake
+        why = intake.contract_block(db, project)
+        if why:
+            return [why]
+    if merged_kind(d):
+        return merged_check(db, d)
+    if d.status != "review":
+        return [f"{d.code} 还没有提交签署"]
+    sub = _last_submit(db, d)
+    if sub is None or sub.revision != d.revision:
+        return [f"{d.code} 提交后有修改，请重新评审并提交"]
+    return list(gate(db, d).reasons)
+
+
+def _batch_reasons(db: Session, user: User, project: Project, ds: list[Deliverable]) -> list[dict]:
+    """逐份能否签；另预判同批上游签署会不会给同批下游发影响卡（会则下游签不了，整批不签）。"""
+    from . import freeze
+    items = {d.code: {"deliverable": d.code, "reasons": _sign_reasons(db, user, project, d)} for d in ds}
+    by_code = {d.code: d for d in ds}
+    for up in ds:
+        for code in freeze.downstream_of(up.code):
+            down = by_code.get(code)
+            if down is not None and freeze.affected(db, project, up, down)[0]:
+                items[code]["reasons"].append(f"{up.code} 在 {code} 起草后改过，签 {up.code} 会给 {code} 发影响卡；"
+                                              f"请先单独签 {up.code} 并处理影响卡")
+    return [items[d.code] for d in ds]
+
+
+def gate_items(db: Session, user: User, project: Project, phase: int) -> list[Deliverable]:
+    """关口（schemas.PHASES 序号）里还没签的交付件；关口不存在抛 404。"""
+    from . import stages
+    groups = stages._by_phase(db, project)
+    if phase not in groups:
+        raise QualityError(404, "没有这个关口")
+    return [d for d in groups[phase] if d.status != "signed"]
+
+
+def gate_state(db: Session, user: User, project: Project, phase: int) -> dict:
+    """五期 A76：某关口待签交付件及本人能否一次签完。"""
+    from ..schemas import PHASES
+    ds = gate_items(db, user, project, phase)
+    items = [{**x, "title": d.title, "status": d.status, "revision": d.revision}
+             for d, x in zip(ds, _batch_reasons(db, user, project, ds))]
+    return {"phase": phase, "name": PHASES[phase], "items": items, "is_manager": _is_manager(db, project, user),
+            "ready": bool(items) and not any(x["reasons"] for x in items)}
+
+
+def gate_sign(db: Session, user: User, project: Project, phase: int, comment: str = "") -> list[dict]:
+    """五期 A76：按关口合签。先逐份预判，任一份不能签整批不签（409 列出各份原因）；
+    都能签再逐份走 sign / sign_merged，签署记录与审计仍每份一条（trigger=gate-batch）。"""
+    action = "deliverable.gate_sign"
+    if not _is_manager(db, project, user):
+        audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
+                     phase=phase, reason="not_manager")
+        db.commit()
+        raise QualityError(403, "只有项目经理能签署")
+    ds = gate_items(db, user, project, phase)
+    items = _batch_reasons(db, user, project, ds)
+    if not ds or any(x["reasons"] for x in items):
+        audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
+                     phase=phase, reason="empty" if not ds else "not_ready",
+                     blocked=[x["deliverable"] for x in items if x["reasons"]])
+        db.commit()
+        raise QualityError(409, {"gate": False, "items": items} if ds else "这个关口没有待签交付件")
+    out = []
+    for d in ds:
+        s = (sign_merged(db, user, project, d, trigger=GATE) if merged_kind(d)
+             else sign(db, user, project, d, comment, trigger=GATE))
+        out.append({"deliverable": d.code, "id": s.id})
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                 phase=phase, deliverables=[d.code for d in ds], comment_length=len(_comment(comment)))
+    db.commit()
+    return out
+
+
 def send_back(db: Session, user: User, project: Project, d: Deliverable, comment: str) -> SignOff:
     """项目经理退回修改（必须写理由）。"""
     action = "deliverable.return"
