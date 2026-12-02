@@ -810,3 +810,38 @@ test("驾驶舱悬停关口：项目栏里该关口的交付件同步高亮，�
   await act(async () => stn.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })));
   expect(d1().classList.contains("hl")).toBe(false);
 });
+
+// ---- A71：输入页三层（合同 → 现场访谈 → 调研助手） ----
+const { InputPage, inputStages } = await import("./ProjectPages.jsx");
+
+test("输入三层状态：合同核对且授权签齐为已完成，纪要与资料计数，调研包按回传算", () => {
+  const checked = { ...INTAKE, card: { ...INTAKE.card, status: "checked" }, gate1: { missing: [] } };
+  const evs = [{ kind: "interview" }, { kind: "observation" }, { kind: "document" }];
+  const [c, v, s] = inputStages({ intake: checked, evs, packs: [{ returned: 2 }, { returned: 0 }], strict: false });
+  expect([c.name, v.name, s.name]).toEqual(["合同", "现场访谈", "调研助手"]);
+  expect(c.st).toBe("done");
+  expect(v.tip).toBe("纪要 2 · 资料 1");
+  expect(s).toMatchObject({ st: "doing", tip: "已回传 1 / 2" });
+  expect(inputStages({ intake: INTAKE, evs: [], packs: [], strict: false }).map((x) => x.st)).toEqual(["doing", "todo", "todo"]);
+  expect(inputStages({ intake: { ...checked, gate1: { missing: ["附件三"] } }, evs: [], packs: [] })[0].st).toBe("doing");
+});
+
+test("输入页按三层竖排：流程条三步、合同已完成时收起成摘要可展开、资料未授权提示先完成第 1 层", async () => {
+  stub.project = async () => ({ ...PROJECT, tier: "standard" });
+  stub.evidences = async () => [];
+  stub.surveyPacks = async () => [];
+  stub.projectProfile = async () => ({ fields: [], values: {} });
+  stub.intake = async () => ({ ...INTAKE, card: { ...INTAKE.card, status: "checked" }, gate1: { missing: [] } });
+  const c = await render(<InputPage code="BANK-A" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const flow = c.querySelector('nav[aria-label="输入三层"]');
+  expect([...flow.querySelectorAll("b")].map((b) => b.textContent)).toEqual(["合同", "现场访谈", "调研助手"]);
+  const labels = [...c.querySelectorAll("section.in-stage")].map((x) => x.getAttribute("aria-label"));
+  expect(labels).toEqual(["第 1 层 · 合同", "第 2 层 · 现场访谈", "第 3 层 · 调研助手"]);
+  expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
+  expect(c.textContent).toContain("建立安全运营体系");
+  expect(c.textContent).toContain("先完成第 1 层");
+  const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "展开要点卡与授权台账");
+  await act(async () => { btn.click(); await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('[aria-label="合同要点卡"]')).toBeTruthy();
+});

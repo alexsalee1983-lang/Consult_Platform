@@ -66,27 +66,125 @@ function useProject(code) {
 
 const head = (p, title) => <TopBar cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`${title} · ${p.service}`} />;
 
+// 输入页三层（A71，负责人 12-02）：合同 → 现场访谈 → 调研助手，有先后。顶部流程条看三层进度，下面按层竖排；
+// 合同核对完、授权签齐后第 1 层收起成摘要。只算状态，不改各层原有组件与接口。
+export function inputStages({ intake, evs, packs, strict }) {
+  const card = intake?.card;
+  const miss = intake?.gate1?.missing || [];
+  let c;
+  if (intake && !intake.intake) c = { st: "done", tip: "旧流程项目 · 要点在 D1 表单" };
+  else if (!intake) c = { st: "todo", tip: "读取中" };
+  else if (card?.status === "checked") c = miss.length ? { st: "doing", tip: `已核对 · 关口 1 还差 ${miss.length} 项` } : { st: "done", tip: `v${card.version} 已核对 · 授权已签` };
+  else if (card?.status === "extracting") c = { st: "doing", tip: "正在抽取要点" };
+  else if (card) c = { st: "doing", tip: "要点卡待核对" };
+  else c = { st: "todo", tip: strict ? "待手填要点卡" : "待上传合同" };
+  const list = evs || [];
+  const notes = list.filter((e) => e.kind === "interview" || e.kind === "observation").length;
+  const docs = list.filter((e) => e.kind === "document").length;
+  const v = strict ? { st: "doing", tip: "严格档 · 只收摘要卡" }
+    : notes + docs ? { st: "doing", tip: `纪要 ${notes} · 资料 ${docs}` } : { st: "todo", tip: "待录入纪要" };
+  const ks = packs || [];
+  const back = ks.filter((k) => k.returned > 0).length;
+  const s = !ks.length ? { st: "todo", tip: "待生成调研包" }
+    : back === ks.length ? { st: "done", tip: `调研包 ${ks.length} 个 · 全部回传` } : { st: "doing", tip: `已回传 ${back} / ${ks.length}` };
+  return [
+    { key: "contract", n: 1, name: "合同", title: "合同要点卡与授权", out: "范围、不包含项、档位 → D1 与立项设置", ...c },
+    { key: "interview", n: 2, name: "现场访谈", title: strict ? "去标识摘要卡" : "访谈纪要与客户资料", out: "现场事实与证据 → 分析", ...v },
+    { key: "survey", n: 3, name: "调研助手", title: "调研包与答卷回传", out: "答卷与事实确认单 → 分析", ...s },
+  ];
+}
+
+const STAGE_CHIP = { done: ["c-g", "已完成"], doing: ["c-a", "进行中"], todo: ["c-n", "未开始"] };
+
+function Stage({ s, last, aside, children }) {
+  const [cls, label] = STAGE_CHIP[s.st];
+  return (
+    <section className={`in-stage in-${s.st}`} id={`stage-${s.key}`} aria-label={`第 ${s.n} 层 · ${s.name}`}>
+      <div className="in-stage-rail"><span className="in-stage-num mono">{s.st === "done" ? "✓" : s.n}</span>{!last && <span className="in-stage-line" />}</div>
+      <div className="in-stage-main">
+        <div className="in-stage-hd">
+          <div>
+            <div className="cap">第 {s.n} 层 · {s.name}</div>
+            <h2 className="h2 in-stage-ttl">{s.title} <span className={`chip ${cls}`}>{label}</span></h2>
+          </div>
+          <div className="in-stage-out sub">{s.tip}<br />产出：{s.out}</div>
+        </div>
+        {aside}
+        {children}
+      </div>
+    </section>
+  );
+}
+
 export function InputPage({ code }) {
   const { p, error, load } = useProject(code);
   const [params] = useSearchParams();
   const step = params.get("new") ? 2 : 0;          // 新建项目三步：第 1 步在立项弹窗，第 2、3 步在这里
   const [evs, setEvs] = useState(null);
+  const [intake, setIntake] = useState(null);
+  const [packs, setPacks] = useState(null);
+  const [open, setOpen] = useState(null);         // 第 1 层展开；null = 按状态（已完成收起）
   const loadEvs = useCallback(() => { api.evidences(code).then(setEvs).catch(() => setEvs([])); }, [code]);
+  const loadIntake = useCallback(() => { api.intake(code).then(setIntake).catch(() => setIntake(null)); }, [code]);
   useEffect(loadEvs, [loadEvs]);
+  useEffect(loadIntake, [loadIntake]);
+  useEffect(() => { api.surveyPacks(code).then(setPacks).catch(() => setPacks([])); }, [code]);
   if (!p) return <Loading error={error} />;
   const strict = p.tier === "strict";
+  const stages = inputStages({ intake, evs, packs, strict });
+  const [c, v, s] = stages;
+  const card = intake?.card;
+  const folded = c.st === "done" && card;
+  const showContract = open ?? (step > 0 || !folded);
   return (
     <>
       {head(p, "输入")}
-      <Intake code={p.code} step={step} />
-      <ProjectProfile code={p.code} />
-      <section className="pnl pad" aria-label="调研">
-        <div className="sb"><h2 className="h2">调研</h2><LocateLink code={p.code} node="client:evidence" /></div>
-        <div className="sub">按受访角色生成调研包、现场填答与回传在调研助手里做（全屏，现场用）。</div>
-        <Link className="btnp" to={`${base(p.code)}/survey`} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", textDecoration: "none" }}>打开调研助手</Link>
-      </section>
-      {strict ? <StrictCards code={p.code} onChange={load} />
-        : <Evidence code={p.code} strict={strict} items={evs} onChange={() => { load(); loadEvs(); }} />}
+      <nav className="in-flow pnl" aria-label="输入三层">
+        {stages.map((x, i) => (
+          <Fragment key={x.key}>
+            {i > 0 && <span className="in-flow-arrow" aria-hidden="true">→</span>}
+            <a className={`in-flow-step in-${x.st}`} href={`#stage-${x.key}`}>
+              <span className="in-stage-num mono">{x.st === "done" ? "✓" : x.n}</span>
+              <span><b>{x.name}</b><span className="sub">{x.tip}</span></span>
+            </a>
+          </Fragment>
+        ))}
+      </nav>
+
+      <Stage s={c} aside={folded && (
+        <div className="in-stage-sum pnl">
+          {!showContract && (
+            <div className="in-kv-grid">
+              {(intake.fields || []).slice(0, 6).map((f) => (
+                <div key={f.key} className="in-kv-tile"><span className="sub">{f.name}</span><div className="in-kv-v">{card.fields[f.key]?.value || "—"}</div></div>
+              ))}
+            </div>
+          )}
+          <button className="btn sm" onClick={() => setOpen(!showContract)} aria-expanded={showContract}>{showContract ? "收起要点卡" : "展开要点卡与授权台账"}</button>
+        </div>
+      )}>
+        {showContract && <Intake code={p.code} step={step} onChange={loadIntake} />}
+        <ProjectProfile code={p.code} />
+      </Stage>
+
+      <Stage s={v} aside={!strict && intake?.data_refusal && <div className="note-amber" role="status">先完成第 1 层：{intake.data_refusal}</div>}>
+        {strict ? <StrictCards code={p.code} onChange={load} />
+          : <Evidence code={p.code} strict={strict} items={evs} onChange={() => { load(); loadEvs(); }} />}
+      </Stage>
+
+      <Stage s={s} last>
+        <div className="pnl pad" aria-label="调研">
+          <ol className="in-steps">
+            <li><b>生成调研包</b><span className="sub">按受访角色出题</span></li>
+            <li><b>现场填答</b><span className="sub">全屏现场用，可多份答卷</span></li>
+            <li><b>回传与事实确认</b><span className="sub">答卷入答案池，出事实确认单</span></li>
+          </ol>
+          <div className="sb">
+            <Link className="btnp" to={`${base(p.code)}/survey`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>打开调研助手 ⤢</Link>
+            <LocateLink code={p.code} node="client:evidence" />
+          </div>
+        </div>
+      </Stage>
     </>
   );
 }
