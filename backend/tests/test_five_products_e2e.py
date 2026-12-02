@@ -25,7 +25,7 @@ from app.core.permissions import CONSULTANT, PROJECT_LEAD
 from app.main import app
 from app.models import AuditLog, Deliverable, Job, LlmUsage, Project
 from app.project import configs, deliverables, multifile, quality, runs, survey
-from app.services import gateway, jobs
+from app.services import gateway, jobs, storage
 
 from .conftest import create_user, logged_in_client
 from .test_quality import REVIEW
@@ -163,6 +163,8 @@ def model_on(monkeypatch):
     monkeypatch.setattr(get_settings(), "llm_base_url", "http://model.internal/v1")
     monkeypatch.setattr(get_settings(), "llm_max_retries", 0)
     monkeypatch.setattr(get_settings(), "survey_spot_rate", 0.0)
+    monkeypatch.setattr(storage, "enabled", lambda: True)         # 五期 A69 客户确认原件进对象存储（打桩）
+    monkeypatch.setattr(storage, "put", lambda area, key, data, content_type="": None)
     with SessionLocal() as db:                                    # 五期 A58：D2 按题库程序生成，每个产品备一道题
         survey.import_bank(db, [
             {"id": f"{c[0]}-EZE-001", "product": c[0], "domain": "流程", "control_ids": [f"{c[0]}.EZE.01"],
@@ -288,6 +290,11 @@ def test_product_d1_to_d8(product: str, modules: list[str], client: str, materia
                                     json={"choice": "B", "resolution": "探针改动已改回，下游不受影响"}).status_code == 200
             r = (mgr if dcode == "D3" else signer).post(_url(code, dcode, "signoff/sign"), json={"comment": "同意"})
             assert r.status_code == 200 and r.json()["status"] == "signed", (dcode, r.text)
+            if dcode in ("D4", "D5"):                             # 五期 A69：签署后登记客户确认，下游冻结点才放行
+                r = mgr.post(_url(code, dcode, "client-acks"), files={"file": ("确认.txt", f"{client} 确认 {dcode}".encode())},
+                             data={"source": "email", "role": "security_head", "confirmed_on": utcnow().date().isoformat(),
+                                   "scope": "全文"})
+                assert r.status_code == 201, (dcode, r.text)
         signer.__exit__(None, None, None)
 
         with SessionLocal() as db:

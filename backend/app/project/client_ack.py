@@ -70,9 +70,9 @@ def confirmed(db: Session, p: Project, d: Deliverable) -> bool:
 
 
 def required(db: Session, p: Project, d: Deliverable) -> bool:
-    """冻结点要不要这条记录：上游还没写过（revision 0）或项目经理已确认整份去掉的不要求。"""
+    """冻结点要不要这条记录：上游签署后才要求（签署前下游照常起草、提交，A66）；项目经理已确认整份去掉的不要求。"""
     from . import customizations
-    return d.code in CODES and d.revision > 0 and d.code not in customizations.dropped(db, p)
+    return d.code in CODES and d.status == "signed" and d.code not in customizations.dropped(db, p)
 
 
 def state(db: Session, p: Project, d: Deliverable) -> dict:
