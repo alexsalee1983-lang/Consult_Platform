@@ -1,0 +1,323 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>D1～D8 交付件页 · 框架与跳转示意（虚拟数据）</title>
+<style>
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.6 "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;min-width:1440px}
+a{color:inherit;text-decoration:none;cursor:pointer}
+h1{font-size:19px;margin:0}h2{font-size:15px;margin:14px 0 6px}h3{font-size:13.5px;margin:10px 0 4px}
+.app{display:grid;grid-template-columns:190px 1fr;min-height:100vh}
+.rail{background:var(--s1);border-right:1px solid var(--ln);padding:14px 10px;position:sticky;top:0;height:100vh;overflow:auto}
+.rail .pj{font-weight:700;margin:0 6px 2px}.rail .pj small{display:block;color:var(--tx3);font-weight:400}
+.rail .it{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:7px;color:var(--tx2);cursor:pointer;font-size:12.5px}
+.rail .it:hover{background:var(--s2)}.rail .it.on{background:var(--amber-d);color:var(--amber)}
+.rail .sub{margin-left:12px;border-left:1px solid var(--ln);padding-left:4px}
+.rail .grp{color:var(--tx3);font-size:11px;margin:10px 8px 2px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+.main{min-width:0}
+.top{display:flex;align-items:center;gap:10px;padding:10px 20px;border-bottom:1px solid var(--ln);background:var(--s1)}
+.crumb{color:var(--tx3);font-size:12px}.sp{flex:1}
+.chip{font-size:12px;border-radius:10px;padding:1px 9px;border:1px solid var(--ln2);color:var(--tx2);white-space:nowrap;display:inline-block}
+.c-ok{border-color:var(--ok);color:var(--ok)}.c-am{border-color:var(--amber);color:var(--amber)}.c-cy{border-color:var(--cyan);color:var(--cyan)}.c-cr{border-color:var(--crim);color:var(--crim)}.c-vi{border-color:var(--vio);color:var(--vio)}.c-mu{color:var(--tx3)}
+.btn{background:var(--amber);color:var(--obs);border-radius:7px;padding:4px 12px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-block;font-size:12.5px}
+.btn2{border:1px solid var(--ln2);border-radius:7px;padding:3px 11px;color:var(--tx2);cursor:pointer;white-space:nowrap;display:inline-block;font-size:12.5px}
+.btn2:hover{border-color:var(--cyan);color:var(--cyan)}
+.seg{display:inline-flex;border:1px solid var(--ln2);border-radius:8px;overflow:hidden}.seg a{padding:3px 12px;color:var(--tx2);font-size:12.5px}.seg a.on{background:var(--amber);color:var(--obs);font-weight:700}
+.mut{color:var(--tx3)}.t2{color:var(--tx2)}
+/* 交付链条带 */
+.chain{display:flex;gap:8px;padding:10px 20px;border-bottom:1px solid var(--ln);background:var(--obs);position:sticky;top:0;z-index:6}
+.gate{flex:1;border:1px solid var(--ln);border-radius:10px;padding:5px 8px;background:var(--s1)}
+.gate .gt{font-size:11px;color:var(--tx3);display:flex;justify-content:space-between}
+.gate .ds{display:flex;gap:5px;margin-top:3px}
+.dn{flex:1;border:1px solid var(--ln2);border-radius:7px;padding:3px 7px;cursor:pointer;background:var(--s2);min-width:0}
+.dn b{font-size:12.5px}.dn small{display:block;color:var(--tx3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dn.on{border-color:var(--amber);background:var(--amber-d)}
+.dn.up{box-shadow:0 0 0 1.5px var(--cyan)}.dn.down{box-shadow:0 0 0 1.5px var(--vio)}
+/* 页头 */
+.head{padding:12px 20px 0;display:flex;align-items:flex-start;gap:12px}
+.head .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.banner{margin:10px 20px 0;border-left:3px solid var(--crim);background:var(--crim-d);padding:7px 12px;border-radius:0 8px 8px 0;display:flex;gap:10px;align-items:center}
+.banner.am{border-color:var(--amber);background:var(--amber-d)}
+.io{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px;padding:10px 20px 0}
+.card{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:10px 13px}
+.card h3{margin:0 0 6px;font-size:12.5px;color:var(--tx2);font-weight:400}
+.lk{display:inline-block;border:1px solid var(--ln2);border-radius:6px;padding:0 7px;margin:2px 4px 2px 0;font-size:12px;cursor:pointer;background:var(--s2)}
+.lk:hover{border-color:var(--cyan);color:var(--cyan)}
+.lk.u{border-color:rgba(34,211,238,.45)}.lk.d{border-color:rgba(180,156,255,.45)}
+.who{display:flex;gap:8px;margin:3px 0}.who b{color:var(--amber);font-weight:400;white-space:nowrap}
+.comps{display:flex;gap:6px;padding:10px 20px 0;flex-wrap:wrap}
+.cp{border:1px solid var(--ln);background:var(--s1);border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12.5px}
+.cp small{color:var(--tx3);margin-left:5px}.cp.on{border-color:var(--amber);background:var(--amber-d)}
+.cp .tr{color:var(--ok);font-size:11px;margin-left:4px}
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr) 330px;gap:12px;padding:10px 20px 60px}
+.rv{padding:6px 9px;border-radius:6px;border:1px solid var(--ln);margin-bottom:6px;cursor:pointer;background:var(--s2);font-size:12.5px}
+.rv:hover{border-color:var(--cyan)}
+.rv .k{font-size:11px;margin-right:4px}
+.ver{font-size:12px;color:var(--tx2);padding:3px 0;border-bottom:1px dashed var(--ln)}
+.doc{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:14px 24px;line-height:1.95;font-size:13.5px;min-height:420px}
+.doc .dh{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--ln);padding-bottom:8px;margin-bottom:4px}
+.para{padding:4px 10px;border-radius:6px;margin:3px -10px;border:1px solid transparent;position:relative}
+.para .pid{font-size:11px;color:var(--tx3);border:1px solid var(--ln2);border-radius:5px;padding:0 5px;margin-right:6px;cursor:pointer}
+.para .pid:hover{color:var(--cyan);border-color:var(--cyan)}
+.para.lock{border-color:var(--ok);background:var(--ok-d)}
+.para.lock:after{content:"人工定稿";position:absolute;right:8px;top:-9px;font-size:10.5px;background:var(--ok);color:var(--obs);border-radius:6px;padding:0 6px;line-height:16px}
+.para.chg{border-left:3px solid var(--amber);background:var(--amber-d)}
+.para.stale{border-left:3px solid var(--crim);background:var(--crim-d)}
+.para.gen:before{content:"程序生成";font-size:10.5px;color:var(--cyan);margin-right:6px}
+.para.pnote{color:var(--tx3);font-size:12px}
+.para.fr{border-color:var(--ln2);margin:8px -10px;padding:8px 10px}
+.frh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.frh .pri{margin-left:auto;cursor:pointer}
+.frg{display:grid;grid-template-columns:44px 1fr;gap:4px 8px;font-size:13px}.frg i{font-style:normal;color:var(--tx3);font-size:12px}
+.rg{font-size:11.5px;color:var(--tx3);margin:8px 0 2px}
+.para.flash{animation:fl 1.6s}
+@keyframes fl{0%,60%{box-shadow:0 0 0 2px var(--cyan);background:var(--cyan-d)}100%{box-shadow:none}}
+.ref{font-size:11px;border-radius:5px;padding:0 5px;margin:0 2px;cursor:pointer;vertical-align:1px;border:1px solid}
+.r-f{color:var(--ok);border-color:rgba(61,214,140,.45)}.r-k{color:var(--cyan);border-color:rgba(34,211,238,.45)}.r-i{color:var(--vio);border-color:rgba(180,156,255,.45)}.r-x{color:var(--amber);border-color:rgba(245,165,36,.45)}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin:6px 0}
+th,td{border:1px solid var(--ln);padding:5px 8px;text-align:left;vertical-align:top}th{background:var(--s2);color:var(--tx2);font-weight:400}
+.pages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+.pg{border:1px solid var(--ln2);border-radius:8px;background:var(--s2);aspect-ratio:16/9;padding:8px 10px;font-size:12px;position:relative}
+.pg b{display:block;font-size:12.5px;margin-bottom:4px}.pg .n{position:absolute;right:8px;bottom:4px;color:var(--tx3);font-size:11px}
+.way{display:flex;gap:6px;align-items:flex-start;padding:4px 0;border-bottom:1px dashed var(--ln);font-size:12.5px}
+.way .no{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--s3);font-size:11px;color:var(--tx2);flex:none;margin-top:2px}
+.gl{font-size:12.5px;padding:2px 0}.gl .ck{display:inline-block;width:16px}
+.note{font-size:12px;color:var(--tx3);margin-top:6px}
+.side>.card{margin-bottom:10px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--s3);border:1px solid var(--cyan);color:var(--tx);padding:7px 16px;border-radius:8px;display:none;z-index:20}
+/* 关系图 */
+#graph{padding:16px 20px}
+#graph svg text{fill:var(--tx);font-size:12.5px;font-family:inherit}
+.gn rect{fill:var(--s2);stroke:var(--ln2);rx:8}.gn.d rect{stroke:var(--amber)}.gn:hover rect{stroke:var(--cyan);fill:var(--s3)}.gn{cursor:pointer}
+.ge{stroke:var(--ln2);stroke-width:1.5;fill:none}.ge.hi{stroke:var(--cyan);stroke-width:2.2}
+.gcol{fill:var(--s1);stroke:var(--ln)}
+.legend{display:flex;gap:16px;color:var(--tx2);font-size:12px;margin:8px 0 0}
+</style></head><body>
+<div class="app">
+<nav class="rail" id="rail"></nav>
+<div class="main">
+  <div class="top">
+    <div><div class="crumb" id="crumb"></div></div>
+    <span class="sp"></span>
+    <span class="chip c-cy">标准档</span><span class="chip c-mu">虚拟数据 · 示意</span>
+    <div class="seg"><a id="vPage" class="on">交付件页</a><a id="vGraph">整体关系图</a></div>
+  </div>
+  <div class="chain" id="chain"></div>
+  <div id="page"></div>
+  <div id="graph" style="display:none"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<script>
+// ============ 数据（全部虚拟：BANK-A 城商行 安全运营中心建设） ============
+const ST={signed:["已签","c-ok","var(--ok)"],client:["客户审阅中","c-cy","var(--cyan)"],review:["审阅中","c-am","var(--amber)"],draft:["起草中","c-vi","var(--vio)"],stale:["需更新","c-cr","var(--crim)"],wait:["未开始 · 等上游","c-mu","var(--tx3)"]};
+const GATES=[
+ {n:1,name:"启动",ds:["D1"],in:["合同要点卡已核对","授权台账：附件三与附件一已签"],out:["D1 已签","客户确认范围"]},
+ {n:2,name:"调研",ds:["D2","D3"],in:["D1 范围已定","D2 受访角色已定","调研包已发布"],out:["答案池入齐","D3 已签"]},
+ {n:3,name:"分析",ds:["D4"],in:["事实已确认"],out:["发现表确认","D4 已签","客户意见处理完"]},
+ {n:4,name:"设计",ds:["D5","D6","D7"],in:["发现已确认","方案取舍卡已答","客户约束已录"],out:["D5～D7 已签","客户审阅完"]},
+ {n:5,name:"验收",ds:["D8"],in:["D4 / D5 / D7 已签"],out:["D8 已签","对照合同验收标准逐条通过","结项复盘已提交"]}];
+const GATE_STATE={1:[1,1,1,1],2:[1,1,1,1,1],3:[1,1,0,0],4:[1,1,1,0,0],5:[0,0,0,0]};
+// 引用编号前缀 → 所属位置
+const OWN={F:"D3",X:"D3",GAP:"D3",Q:"D2",G:"D4",S:"D5",T:"D5",P:"D6",M:"D7",C:"输入 › 合同要点卡",K:"知识中心",E:"产品评估项",R:"需求 › 定制项"};
+const D={
+D1:{title:"启动包",full:"D1 项目启动包",stage:1,status:"signed",ver:"第 2 版 · 已签",kind:"程序模板类",gen:"程序模板：固定段程序写入；项目经理核对合同要点",writer:"顾问 甲（核对）",signer:"项目经理 乙；范围确认单客户签字",
+ inputs:[["项目经理","核对合同要点卡；补客户痛点、已知风险"],["项目经理","定制项（增减组件须确认）"]],
+ up:[["输入 › 合同要点卡","C"],["需求 › 定制项","R"]],down:["D2","D7"],
+ comps:[["D1-C01","范围确认单","doc","docx","客户签字"],["D1-C02","工作计划与里程碑（表 + 甘特）","data","xlsx"],["D1-C03","启动会 PPT","deck","pptx"],["D1-C04","项目定制项清单","data","平台"],["D1-C05","资料需求初单","form","xlsx"],["D1-C06","前提与风险清单","data","xlsx"]],
+ main:"D1-C01",
+ secs:[["1 项目概况",[{t:"BANK-A（虚拟城商行）安全运营中心建设咨询，合同周期 12 周，交付 D1～D8 {C-01}。"}]],
+  ["2 范围确认",[{id:"D1-S1",t:"评估范围：总行安全运营相关的组织与人员、流程、技术平台与数据源、度量与改进四个领域 {C-02}。"},{id:"D1-S2",t:"不包含项：渗透测试、等级保护测评及任何测评、认证结论；本项目只做差距分析、符合性初判与整改建议。",lock:1}]],
+  ["3 工作分解与里程碑",[{t:"五个关口：启动（第 1 周）→ 调研（第 2～4 周）→ 分析（第 5～6 周）→ 设计（第 7～10 周）→ 验收（第 11～12 周）。"}]],
+  ["4 组织与沟通",[{t:"客户对接角色：信息科技部安全管理组负责人；周例会每周三；问题清单 48 小时内回复 {C-04}。"}]],
+  ["5 启动会议程",[{t:"目标与范围 → 工作方法 → 调研安排（见 D2）→ 需客户配合事项（见资料需求初单）。"}]]],
+ review:[["客户签","范围确认单客户已签字，签字凭证只存状态","D1-S1"],["定制项","新增“外包管理方案”（D5 可选组件），项目经理已确认 {R-03}",null]],
+ assist:"程序模板类：固定段由程序写，改内容请改合同要点卡或定制项，平台自动重排并标出变化。",
+ golden:"与黄金样例一致；定制项新增 1 个组件。"},
+D2:{title:"调研包",full:"D2 调研包",stage:2,status:"signed",ver:"第 1 版 · 已签",kind:"程序模板类",gen:"程序模板 + 选题预填：题目从产品评估项选，预填客户已交资料",writer:"顾问 甲",signer:"项目经理 乙",
+ inputs:[["顾问","受访角色与人员、时间窗"],["顾问","重点深挖项、不访谈范围"]],
+ up:[["D1"],["产品评估项","E"],["输入 › 客户资料"]],down:["D3"],
+ comps:[["D2-C01","访谈提纲（每角色一份 × 6）","doc","docx"],["D2-C02","资料清单","form","xlsx"],["D2-C03","客户自评包","form","xlsx"],["D2-C04","现场议程","doc","docx"],["D2-C05","访谈排期","data","xlsx"]],
+ main:"D2-C01",extra:'<a class="btn2" onclick="toast(\'进入调研助手（全屏，不进导航）：快速确认 → 议程 → 补问 → 回传答案池\')">进入调研助手（现场）</a>',
+ secs:[["1 调研范围与安排",[{t:"受访 6 类角色：信息科技部负责人、安全管理组、运维值班、网络与系统管理员、应用开发负责人、业务部门代表；现场 3 天。"}]],
+  ["2 资料清单",[{t:"组织架构与岗位说明、现行安全制度、值班表、告警平台规则导出（只要规则名称与级别字段）、近 12 个月事件月报。"},{t:"不收：口令、密钥、完整网络拓扑与 IP 规划、业务数据样本（机密级，两档都不收）。",lock:1}]],
+  ["3 访谈对象与日程",[{t:"第 1 天上午 信息科技部负责人、安全管理组；下午 运维值班；第 2 天 网络与系统、应用开发；第 3 天 业务部门、补问。"}]],
+  ["4 访谈提纲 · 运维值班",[{id:"Q-ORG-03",t:"夜间和节假日谁看告警？出现高危告警时怎么通知到人？ → 评估项 {E-ORG-02}"},{id:"Q-PRC-05",t:"告警按什么标准分轻重？有没有书面的分级规则？ → 评估项 {E-PRC-01}"},{id:"Q-MET-02",t:"月报里统计哪些数？有没有响应时长一类的指标？ → 评估项 {E-MET-01}"}]]],
+ review:[["追溯","每题均可追溯到评估项（程序已核对 42/42）",null],["答卷","客户自评包回收 5/6，业务部门代表未交（已自动催办）",null]],
+ assist:"程序模板类：题目来自产品评估项，改题请在“重点深挖 / 不访谈范围”里加，平台重新选题并保持可追溯。",
+ golden:"比黄金样例少 1 个角色（不访谈外包方，顾问已写理由）。"},
+D3:{title:"事实清单",full:"D3 事实清单",stage:2,status:"signed",ver:"第 3 版 · 已签（F-058 勘误）",kind:"程序为主",gen:"程序：答案池合并、自动确认、出表；模型：抽取事实、分事实与判断、识别敏感表态",writer:"顾问 甲",signer:"项目经理 乙",
+ inputs:[["顾问","现场访谈录入（调研助手回传）"],["顾问","矛盾定案、单一低可信来源确认"]],
+ up:[["D2"],["输入 › 答案池"],["输入 › 客户资料"]],down:["D4"],
+ comps:[["D3-C01","事实清单表（带证据编号）","data","xlsx","真源"],["D3-C02","证据缺口与补证请求","form","xlsx"],["D3-C03","敏感表态剔除记录","data","xlsx"],["D3-C04","事实清单文稿","doc","docx"]],
+ main:"D3-C04",
+ secs:[["1 组织与人员",[{id:"F-052",t:"安全团队 5 人，承担监测、处置与制度维护，未设专职分析岗位（组织架构文件 + 访谈 2 人一致）。"}]],
+  ["2 流程",[{id:"F-047",t:"夜间（22:00～8:00）无人值守，告警只推送到值班手机，未设升级时限（访谈 运维值班、安全管理组一致）。"},{id:"F-058",t:"告警响应时长无记录，无法统计（勘误：原记“平均约 2 小时”为口述估计，客户无工单系统可核）。",chg:1}]],
+  ["3 技术平台与数据源",[{id:"F-012",t:"告警来源包括防火墙、终端防护与邮件网关，应用系统日志未接入（告警平台规则导出）。"},{id:"F-031",t:"告警分散在 4 个平台，各自查看，没有统一工单（平台清单 + 现场核对）。"}]],
+  ["4 度量与改进",[{id:"F-030",t:"月报只统计事件数量，没有响应时长、误报率等运营指标（近 12 个月月报）。"},{id:"F-040",t:"去年监管检查指出“未建立持续监测机制”（客户资料 21 号，已去标识摘要）。"}]],
+  ["5 待补证据与矛盾点",[{id:"X-01",t:"值班表写 7×24，访谈称夜间无人 → 顾问已定案：以访谈为准，值班表未执行（见 {F-047}）。"},{id:"GAP-03",t:"夜间告警实际处理时间：待客户补近 3 个月值班手机告警记录的时间字段（只要时间，不要告警内容）。"}]]],
+ review:[["勘误","F-058 已更正；引用它的 D4 3.4、热力图、D7 M-03、D8 第 2 页已自动标“需更新”","F-058"],["矛盾","X-01 已定案","X-01"],["剔除","敏感表态 2 条已剔除，只记类别不记原文",null]],
+ assist:"事实与判断分开：本件只写事实，判断留到 D4。改事实会让引用它的 D4 发现和下游段落标“需更新”。",
+ golden:"四个领域齐全；比黄金样例多 1 条矛盾记录。"},
+D4:{title:"差距分析",full:"D4 安全运营现状评估与差距分析报告",stage:3,status:"review",ver:"第 3 版 · 评审与修订",kind:"审稿改稿类",gen:"程序：规则打分、发现表、热力图、章节骨架、管理层摘要；模型：差距与影响、分析段落",writer:"顾问 甲",signer:"项目经理 乙",
+ inputs:[["顾问","低置信发现确认、推断句确认或转补证"],["顾问","业务影响与优先级校准（改优先级写一句理由）"],["顾问","客户口径敏感点"]],
+ up:[["D3"],["知识中心 · 依据","K"],["需求 › 定制项","R"]],down:["D5","D6","D7","D8"],
+ comps:[["D4-C04","差距分析报告","doc","docx"],["D4-C01","发现表","data","xlsx","真源"],["D4-C02","成熟度初判","data","xlsx"],["D4-C03","差距热力图","data","xlsx"],["D4-C05","分析汇报 PPT","deck","pptx"]],
+ main:"D4-C04",
+ secs:[["管理层摘要",[{t:"总体判断：BANK-A 安全运营处于“兼管、被动响应”阶段，四个领域成熟度初判均为 1～2 级（满分 5）。",gen:1},{t:"最需要先解决的两项：夜间无人值守 {G-02}、告警分散且无统一工单 {G-03}；二者使响应时效无法证明 {G-04}，也对应去年监管检查意见 {F-040}。",gen:1},{t:"建议路径：短期补夜间值守和统一工单，中期建立运营指标，长期设专职分析岗；措施、资源与排期见 D7。",gen:1}]],
+  ["1 评估范围、方法与依据",[{t:"范围：D1 确认的四个领域——组织与人员、告警与响应、技术平台与数据源、度量与改进 {C-02}。"},{t:"方法：访谈 6 类角色 14 人次，核对资料 23 份，现场核对 2 项；结论 52% 来自访谈、41% 来自文件、7% 来自现场。"},{t:"依据：网络安全等级保护相关要求、金融行业监管要求与公司安全运营能力框架 {K-0102}。本报告为差距分析与符合性初判，不构成测评或认证结论。",lock:1},{t:"证据说明：每条结论带证据编号；只有口述、无旁证的标“低置信”；模型推断标“推断”，签署前须确认或转为补证请求。"}]],
+  ["2 现状概述",[{t:"BANK-A 已建立安全运营中心雏形：安全团队 5 人兼管监测与处置 {F-052}，告警来源包括防火墙、终端与邮件网关 {F-012}，分散在 4 个平台查看 {F-031}。"},{t:"成熟度初判：组织与人员 2 级、告警与响应 1 级、技术平台与数据源 2 级、度量与改进 1 级（明细见成熟度初判表，程序按评估项打分）。",gen:1}]],
+  ["3 差距分析",[{t:"每条差距按“现状—依据—差距—影响”四段写，标优先级；发现表是真源，本章、PPT 与 D5～D8 从它同步。",note:1}]],
+  ["3.1 组织与人员",[{id:"G-01",lock:1,f:["未设专职分析岗位","中","安全团队 5 人同时承担监测、处置与制度维护，没有专职分析岗位 {F-052}。","监管要求具备持续监测与分析研判能力 {K-0412}。","监测与研判由兼职人员完成，高峰期告警只能排队。","复杂事件研判慢，处置质量依赖个人经验。"]}]],
+  ["3.2 告警与响应",[{id:"G-02",f:["夜间无人值守","高","夜间（22:00～8:00）告警只推送到值班手机，未设升级时限 {F-047}。","监管要求建立持续监测机制 {K-0412}；去年监管检查已指出此项 {F-040}。","非工作时间没有人确认告警。","夜间高危告警可能到次日才处置 {推断}。"]}]],
+  ["3.3 技术平台与数据源",[{id:"G-03",f:["告警分散、无统一工单","高","告警分散在 4 个平台，各自查看，没有统一工单 {F-031}；应用系统日志未接入 {F-012}。","公司能力框架要求统一告警入口与闭环跟踪 {K-0418}。","同一事件在多个平台重复出现，处置过程无法跟踪。","漏处置风险高，事后无法复盘。"]}]],
+  ["3.4 度量与改进",[{id:"G-04",chg:1,f:["响应时效无法度量","中","告警响应时长无记录 {F-058}；月报只统计事件数量 {F-030}。","监管要求处置及时并可证明 {K-0412}；同业城商行平均响应约 30 分钟 {K-0733}。","无法证明响应是否及时，也无法与同业比较。","监管检查时无法举证处置时效。"]},{id:"G-05",f:["无运营指标体系","低","没有响应时长、误报率、夜间确认率等运营指标 {F-030}。","公司能力框架要求建立运营度量与定期复盘 {K-0521}。","运营效果无法评价，改进没有依据。","投入难以向管理层说明成效。"]}]],
+  ["3.5 监管检查意见对照（定制项）",[{t:"去年监管检查指出“未建立持续监测机制” {F-040} → 对应 {G-02}、{G-04}；整改建议见 4.1、4.2。定制项 {R-05}，项目经理已确认。"}]],
+  ["4 整改建议与优先级",[{t:"优先级由程序按“业务影响 × 监管关注 × 整改难度”打分，顾问校准；改优先级须写一句理由，进决定记录。",note:1}]],
+  ["4.1 短期（0～3 月）",[{t:"建立夜间 7×24 一线值守 → 对应 {G-02}，措施 {M-02}；验收标准：夜间告警 15 分钟内有人确认率不低于 95%。"},{t:"统一告警入口与工单 → 对应 {G-03}，措施 {M-01}；验收标准：4 个平台告警 100% 进入工单。"}]],
+  ["4.2 中期（4～9 月）",[{t:"记录响应时长并建立 5 项运营指标 → 对应 {G-04}、{G-05}，措施 {M-03}；验收标准：月报含 5 项指标且连续 3 个月有数。"}]],
+  ["4.3 长期（10～18 月）",[{t:"设专职分析岗，形成分级研判 → 对应 {G-01}，设计 {S-01}；验收标准：二线分析岗到岗且承担全部高危研判。"}]],
+  ["附录",[{t:"A 发现表（Excel 真源，5 条）· B 证据清单（只列编号、类型、日期，不含原文）· C 术语与口径（全文用“安全运营中心”，不用“SOC”，定制项 {R-01}）。"}]]],
+ review:[["推断","G-02 影响段是模型推断：确认，或一键转补证请求（D3 GAP）","G-02",1],["需更新","G-04 引用的 F-058 已勘误，本段已按新事实重写，请过目","G-04",1],["低置信","G-01 现状只有组织架构文件 + 口述，已人工定稿","G-01"],["客户意见","3 条已拆条：2 条已处理，1 条（3.5 监管对照）已转定制项",null],["偏离样例","比黄金样例多“管理层摘要”“3.5”，少“同业对标”独立一节",null]],
+ assist:"选中一段提要求 / 直接改字 / 对话改整章 / 不满意刷新，交互同 12 号演示稿；改发现会让 D5～D8 中引用它的段落标“需更新”。",
+ golden:"章节与黄金样例一致；多“管理层摘要”和“3.5 监管检查意见对照”（定制项）。"},
+D5:{title:"设计方案",full:"D5 安全运营体系设计方案",stage:4,status:"review",ver:"第 1 版 · 审阅中",kind:"审稿改稿类",gen:"模型输出结构化方案（组织、流程、分级、指标）；程序校验测算算式并出表",writer:"顾问 甲",signer:"项目经理 乙",
+ inputs:[["顾问 / 项目经理","方案取舍卡（自建或外包、班次、平台路线）"],["顾问","客户约束：编制上限、预算周期"]],
+ up:[["D4"],["输入 › 方案取舍卡"]],down:["D6","D7","D8"],
+ comps:[["D5-C06","设计方案报告","doc","docx"],["D5-C01","目标运营模型","data","xlsx","真源"],["D5-C02","组织与人员测算表（带算式）","data","xlsx"],["D5-C03","流程清单","data","xlsx"],["D5-C04","告警分级表","data","xlsx"],["D5-C05","指标体系","data","xlsx"],["D5-C07","外包管理方案（定制项）","doc","docx"]],
+ main:"D5-C06",
+ secs:[["1 设计目标与原则",[{t:"目标：12 个月内实现 7×24 监测、紧急告警 15 分钟响应且可证明；原则：与客户人力和现有工具匹配，不推倒重来。"}]],
+  ["2 目标运营模型",[{id:"S-01",t:"三级模型：一线监测（7×24 轮班）→ 二线分析研判（专职岗）→ 三线响应处置；对应 {G-01} {G-02}。"},{id:"S-02",t:"一线 7×24 值守需 5 人：168 小时 ÷ 每人每周 40 小时 × 1.2 轮休系数 ≈ 5.04 → 5 人（程序已校验算式）。"},{id:"S-03",t:"统一告警入口与工单，告警分四级：紧急 / 高 / 中 / 低，响应时限 15 分钟 / 1 小时 / 4 小时 / 1 个工作日；对应 {G-03}。"},{id:"S-04",t:"5 项运营指标：响应时长、夜间确认率、误报率、工单闭环率、复盘完成率；对应 {G-04} {G-05}。"}]],
+  ["3 方案取舍说明",[{id:"T-01",t:"一线值守：项目经理在取舍卡选“一线外包、二三线自建”，理由：编制上限 +3 人。"}]],
+  ["4 设计与主要差距的对应关系",[{t:"{G-01}→{S-01}；{G-02}→{S-01} {S-02}；{G-03}→{S-03}；{G-04} {G-05}→{S-04}。五条差距全部有对应设计项。"}]]],
+ review:[["算式","S-02 测算算式已校验通过","S-02"],["取舍","T-01 依据取舍卡，项目经理已答","T-01"],["映射","5 条差距均已映射（程序已核）",null]],
+ assist:"改模型或测算：改结构化真源，Word 报告、Excel 测算表、D8 要点自动同步。",
+ golden:"与黄金样例结构一致；多“外包管理方案”可选组件（定制项）。"},
+D6:{title:"制度包",full:"D6 制度文件包",stage:4,status:"draft",ver:"第 1 版 · 起草中",kind:"审稿改稿类",gen:"程序套客户公文骨架（第一章 / 第一条）与表单；模型起草条款",writer:"顾问 甲",signer:"项目经理 乙",
+ inputs:[["顾问","客户制度层级与命名、发文格式"],["顾问","每份制度：新建 / 修订 / 保留"]],
+ up:[["D4"],["D5"],["输入 › 客户现行制度"]],down:["D7"],
+ comps:[["D6-C01","制度文件（每份一件 × 4）","doc","docx"],["D6-C02","配套表单","form","xlsx"],["D6-C03","新旧制度对照","data","xlsx"],["D6-C04","制度与差距映射","data","xlsx"],["D6-C05","值班与处置手册（可选）","doc","docx"]],
+ main:"D6-C01",
+ secs:[["制度清单",[{t:"① 安全运营中心管理办法（新建） ② 安全事件分级与响应管理办法（新建） ③ 安全监测与告警处置规程（修订） ④ 值班管理规程（修订）。下面预览 ②。"}]],
+  ["安全事件分级与响应管理办法 · 第一章 总则",[{id:"P-01",t:"第一条 为规范本行安全事件的分级与响应，依据有关法律法规和本行信息科技管理制度，制定本办法。"},{id:"P-02",t:"第二条 本办法所称安全事件分为紧急、高、中、低四级，所有告警统一进入工单，分级标准见附表 1（对应设计 {S-03}，解决差距 {G-03}）。"}]],
+  ["第二章 响应与报告",[{id:"P-03",t:"第五条 紧急、高级事件应在 15 分钟内响应，非工作时间由一线值守确认，并按监管要求时限报告（对应 {G-02} {F-040}）。"},{id:"P-04",t:"第九条 每起事件应记录发现、确认、处置完成时间，按月统计响应时长（对应 {S-04} {G-04}）。"}]]],
+ review:[["格式","按客户发文格式：第 X 章 / 第 X 条，已套骨架",null],["映射","P-02～P-04 已映射差距；③④ 两份尚未起草",null]],
+ assist:"条款改动：选中一条提要求；层级与命名改“顾问输入卡”，全部制度重排编号。",
+ golden:"四件套齐全度 2/4。"},
+D7:{title:"路线图",full:"D7 实施路线图",stage:4,status:"stale",ver:"第 1 版 · 需更新",kind:"审稿改稿类",gen:"模型设计措施与先后；程序校验四要素、出甘特、映射差距",writer:"顾问 甲",signer:"项目经理 乙",
+ inputs:[["项目经理","预算周期、已立项项目"],["项目经理","资源约束与优先级偏好"]],
+ up:[["D4"],["D5"],["D6"],["D1"]],down:["D8"],
+ comps:[["D7-C05","路线图报告","doc","docx"],["D7-C01","措施清单","data","xlsx","真源"],["D7-C02","短中长期路线图（甘特）","data","xlsx"],["D7-C03","资源估算","data","xlsx"],["D7-C04","措施与差距映射","data","xlsx"]],
+ main:"D7-C05",banner:"上游 D3 事实 F-058 勘误为“响应时长无记录”，D4 的 G-04 已随之改写；M-03 的验收基线“从约 2 小时降到 30 分钟”已失效，标需更新。人工定稿段落不会被覆盖，只给建议改法。",
+ secs:[["1 路线图总览与分期原则",[{t:"短期（0～3 月）先补夜间值守与统一工单，中期（4～9 月）建立响应时长记录与运营指标，长期（10～18 月）设专职分析岗。",lock:1}]],
+  ["2 分阶段目标、任务与里程碑",[{id:"M-01",t:"短期：统一告警入口与工单，上线四级分级规则（{S-03} {P-02}）；责任：安全管理组；验收标准：4 个平台告警 100% 进入工单。对应 {G-03}。"},{id:"M-02",t:"短期：一线 7×24 外包值守上线（{S-01} {T-01}）；验收标准：夜间告警 15 分钟内有人确认率不低于 95%。对应 {G-02}。"},{id:"M-03",t:"中期：记录响应时长并上线 5 项运营指标（{S-04} {P-04}）；验收标准：响应时长从约 2 小时降到 30 分钟以内。对应 {G-04} {G-05}。",stale:1}]],
+  ["3 资源需求与前置条件",[{t:"人员：外包一线 5 人、自建二三线 +3 人（{S-02}）；前置：预算周期在每年第四季度立项。"}]],
+  ["4 风险与待确认事项",[{t:"外包合同周期与预算周期错位；应用日志接入依赖开发部门排期。"}]]],
+ review:[["需更新","M-03 验收基线依赖已勘误的 F-058，建议改为“建立基线后 3 个月内降到 30 分钟以内”","M-03"],["四要素","M-01、M-02 目标/措施/责任/验收齐全","M-01"]],
+ assist:"建议改法（M-03）：验收标准改为“先连续记录 1 个月建立基线，之后 3 个月内降到 30 分钟以内”。点“采用”只改这一段，其余不动。",
+ golden:"建议四要素齐全；比黄金样例少“与已立项项目衔接”一段。"},
+D8:{title:"高层汇报",full:"D8 高层汇报材料",stage:5,status:"wait",ver:"预览 · 上游未全签",kind:"审稿改稿类",gen:"程序从 D4 / D5 / D7 真源取要点；模型写结论与预判问答",writer:"顾问 甲",signer:"项目经理 乙",
+ inputs:[["项目经理","汇报对象与时长（行领导 20 分钟）"],["项目经理","高层关注点、需回避话题"]],
+ up:[["D4"],["D5"],["D7"]],down:["验收","结项复盘"],
+ comps:[["D8-C01","高层汇报 PPT","deck","pptx"],["D8-C02","一页纸摘要","doc","docx"],["D8-C03","预判问答","doc","docx"]],
+ main:"D8-C01",banner:"进入条件未满足：D4 评审中、D5 审阅中、D7 需更新。以下为按当前真源生成的预览，上游签署后自动刷新；第 2 页引用的 F-058 已勘误，已标需更新。",bannerAm:1,
+ pages:[["现状结论","兼管、被动响应；夜间无人、告警分散无工单 {G-02} {G-03}"],["主要风险与业务影响","响应时效无法证明 {G-04}；去年监管检查已指出 {F-040}"],["目标运营模型概要","三级模型 + 7×24 一线 {S-01}，统一工单与四级分级 {S-03}"],["路线图与资源需求","短期 2 项 {M-01} {M-02}；人员 外包 5 + 自建 3 {S-02}"],["需要管理层决策的事项","① 批准一线外包 {T-01} ② 批准编制 +3 ③ 协调开发部门接入应用日志 {G-03}"]],
+ secs:[["预判问答",[{id:"QA-1",t:"问：为什么要 7×24？答：夜间无人值守 {G-02}，监管检查已指出 {F-040}。"},{id:"QA-2",t:"问：能不能不外包？答：可以，但需自建编制 +8 人，超出约束（见取舍 {T-01}）。"}]]],
+ review:[["上游","D4 / D5 / D7 签署后才能提交签署",null,1],["结论先行","5 页均以结论开头（程序已核）",null]],
+ assist:"整页改法 / 对这一页说一句 / 换版式；改要点请回到 D4、D5、D7 真源，D8 自动同步。",
+ golden:"页数与黄金样例一致（5 页）。"}
+};
+const TABLES={
+"D3-C01":{c:["编号","领域","事实","证据","可信度"],r:[["F-052","组织与人员","安全团队 5 人兼管，无专职分析岗","架构文件 + 访谈×2","高"],["F-047","流程","夜间无人值守，只推送值班手机","访谈×2","高"],["F-058","流程","响应时长无记录（勘误）","顾问核对","高"],["F-031","技术平台","告警分散在 4 个平台，无工单","平台清单 + 现场","高"],["F-040","度量与改进","监管检查：未建立持续监测机制","客户资料 21 号","单一来源·已确认"]]},
+"D4-C01":{c:["编号","领域","发现","证据","依据","优先级","出现在"],r:[["G-01","组织与人员","未设专职分析岗位","F-052","K-0412","中","Word 3.1 · PPT 5"],["G-02","告警与响应","夜间无人值守","F-047","K-0412","高","Word 3.2 · PPT 3、5"],["G-03","技术平台","告警分散、无统一工单","F-031","K-0418","高","Word 3.3 · PPT 6"],["G-04","度量与改进","响应时效无法度量（需更新）","F-058","K-0412","中","Word 3.4 · PPT 6、7"],["G-05","度量与改进","无运营指标体系","F-030","K-0521","低","Word 3.4 · PPT 7"]]},
+"D4-C02":{c:["领域","成熟度初判","说明"],r:[["组织与人员","2 / 5","兼管，无专职分析岗"],["告警与响应","1 / 5","夜间无人、无升级时限"],["技术平台与数据源","2 / 5","网络侧有，应用侧缺；无统一工单"],["度量与改进","1 / 5","只统计数量"]]},
+"D4-C03":{c:["领域 \\ 维度","制度","人员","技术","度量"],r:[["组织与人员","中","高","低","中"],["告警与响应","高","高","中","高"],["技术平台与数据源","中","中","高","中"],["度量与改进","中","低","中","高"]]},
+"D5-C02":{c:["岗位","班次","算式","人数"],r:[["一线监测（外包）","7×24","168 ÷ 40 × 1.2","5"],["二线分析（专职）","5×8 + 待命","现状 0 + 新增 2","2"],["三线响应","5×8","现状 5 中转 3 + 新增 1","4"]]},
+"D5-C04":{c:["级别","判定示例","响应时限","通知对象"],r:[["紧急","核心系统疑似失陷","15 分钟","值班经理 + 主管行领导"],["高","高危漏洞利用告警","1 小时","二线分析"],["中","异常登录","4 小时","一线处置"],["低","策略类提示","1 个工作日","一线记录"]]},
+"D7-C01":{c:["编号","措施","期限","责任","验收标准","对应差距"],r:[["M-01","统一告警入口与工单","短期","安全管理组","告警 100% 进工单","G-03"],["M-02","一线 7×24 外包值守","短期","安全管理组","夜间 15 分钟确认率 ≥95%","G-02"],["M-03","响应时长记录 + 5 项指标","中期","安全管理组","基线失效，需更新","G-04 / G-05"]]},
+"D7-C04":{c:["差距","措施","设计项","制度条款"],r:[["G-02","M-02","S-01 / S-02","P-03"],["G-03","M-01","S-03","P-02"],["G-04","M-03","S-04","P-04"]]},
+"D1-C02":{c:["关口","周次","里程碑","客户配合"],r:[["启动","第 1 周","D1 签字","确认范围"],["调研","第 2～4 周","D3 签署","受访安排"],["分析","第 5～6 周","D4 签署","审阅报告"],["设计","第 7～10 周","D5～D7 签署","确认取舍"],["验收","第 11～12 周","D8 汇报","验收签字"]]}
+};
+const DECKS={"D1-C03":["项目目标","范围与不包含项","工作方法","计划与里程碑","需客户配合事项"],"D4-C05":["结论先行：兼管、被动响应","评估范围与方法","成熟度初判","差距热力图","组织与人员","告警与响应 · 需更新","度量与改进","下一步"]};
+// ============ 渲染 ============
+let cur="D4",curComp=null,view="page";
+const $=s=>document.querySelector(s);
+function esc(s){return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
+function owner(id){if(id==="推断")return null;const p=id.split("-")[0];return OWN[p]||null}
+function refs(t){return esc(t).replace(/\{([A-Z]+-[0-9A-Z-]+|推断)\}/g,(m,id)=>{
+  if(id==="推断")return '<span class="ref r-i" title="模型推断，需确认或补证">推断</span>';
+  const p=id.split("-")[0],cls=p==="K"||p==="E"?"r-k":(p==="F"||p==="X"||p==="GAP")?"r-f":p==="C"||p==="R"?"r-x":"r-x";
+  return `<span class="ref ${cls}" onclick="jump('${id}')" title="跳到 ${owner(id)}">${id}</span>`})}
+function jump(id){const o=owner(id);if(!o)return;
+  if(!D[o]){toast(`跳到 ${o} · ${id}`);return}
+  go(o,null,id)}
+function backlinks(id){const out=[];for(const k in D){D[k].secs.forEach(s=>s[1].forEach(p=>{if((p.t||(p.f||[]).join(" ")).includes("{"+id+"}"))out.push([k,p.id||s[0]])}));(D[k].pages||[]).forEach(pg=>{if(pg[1].includes("{"+id+"}"))out.push([k,"汇报页 · "+pg[0]])})}return out}
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",2200)}
+function rail(){let h=`<div class="pj">BANK-A<small>安全运营中心建设咨询 · 虚拟客户</small></div>`;
+  ["全景","输入","需求","分析"].forEach(x=>h+=`<div class="it" onclick="toast('跳到 ${x} 页（本示意只画交付件页）')">${x}</div>`);
+  h+=`<div class="it on">输出</div><div class="sub">`;
+  for(const k in D){const s=ST[D[k].status];h+=`<div class="it ${k===cur&&view==="page"?"on":""}" onclick="go('${k}')"><span class="dot" style="background:${s[2]}"></span>${k} ${D[k].title}</div>`}
+  h+=`<div class="it" onclick="toast('结项复盘：项目复盘 + 经验沉淀候选包（交知识中心）')"><span class="dot" style="background:var(--tx3)"></span>结项复盘</div></div>`;
+  ["现场","设置"].forEach(x=>h+=`<div class="it" onclick="toast('跳到 ${x}')">${x}</div>`);
+  h+=`<div class="grp">图例</div>`;for(const k in ST)h+=`<div class="it" style="cursor:default"><span class="dot" style="background:${ST[k][2]}"></span>${ST[k][0]}</div>`;
+  $("#rail").innerHTML=h}
+function chain(){const d=D[cur];let h="";
+  GATES.forEach(g=>{const st=GATE_STATE[g.n],done=st.every(x=>x);h+=`<div class="gate"><div class="gt"><span>关口 ${g.n} · ${g.name}</span><span style="color:${done?"var(--ok)":"var(--tx3)"}">${done?"已过":"进行中"}</span></div><div class="ds">`;
+   g.ds.forEach(k=>{const x=D[k],s=ST[x.status];const isUp=view==="page"&&d.up.some(u=>u[0]===k),isDown=view==="page"&&d.down.includes(k);
+     h+=`<div class="dn ${k===cur&&view==="page"?"on":""} ${isUp?"up":""} ${isDown?"down":""}" onclick="go('${k}')"><b>${k}</b> <span class="dot" style="background:${s[2]}"></span><small>${x.title} · ${s[0]}</small></div>`});
+   h+=`</div></div>`});
+  $("#chain").innerHTML=h}
+function compView(c){const d=D[cur],[id,name,kind,fmt]=c;
+  if(id===d.main&&kind==="doc"||(cur==="D8"&&id==="D8-C03")){let h="";d.secs.forEach(s=>{h+=(s[0].match(/^\d\.\d/)?`<h3>${s[0]}</h3>`:`<h2>${s[0]}</h2>`);
+    s[1].forEach(p=>{const pid=p.id?`<span class="pid" onclick="showBack('${p.id}')" title="看谁引用了它">${p.id}</span>`:"";const cls=`para ${p.lock?"lock":""} ${p.chg?"chg":""} ${p.stale?"stale":""} ${p.gen?"gen":""} ${p.note?"pnote":""} ${p.f?"fr":""}`;const da=p.id?`data-id="${p.id}"`:"";
+      if(p.f){const f=p.f;h+=`<div class="${cls}" ${da}><div class="frh">${pid}<b>${esc(f[0])}</b><span class="chip pri ${f[1]==="高"?"c-cr":f[1]==="中"?"c-am":"c-mu"}" onclick="toast('改优先级：程序按 影响 × 监管关注 × 整改难度 打分，顾问校准须写一句理由，进决定记录')">优先级 ${f[1]}</span></div><div class="frg">${["现状","依据","差距","影响"].map((k,i)=>`<i>${k}</i><span>${refs(f[i+2])}</span>`).join("")}</div></div>`}
+      else h+=`<div class="${cls}" ${da}>${pid}${refs(p.t)}</div>`})});return h}
+  if(kind==="deck"){const pages=id==="D8-C01"?d.pages.map(x=>[x[0],x[1]]):(DECKS[id]||[]).map(x=>[x,""]);
+    return `<div class="pages">${pages.map((p,i)=>`<div class="pg"><b>${p[0]}</b>${refs(p[1])}<span class="n">${i+1}</span></div>`).join("")}</div><div class="note">先选页，再选元素；右侧给整页改法与换版式。要点从真源取，改要点回到上游。</div>`}
+  const t=TABLES[id];
+  if(t)return `<table><tr>${t.c.map(x=>`<th>${x}</th>`).join("")}</tr>${t.r.map(r=>`<tr>${r.map(x=>`<td>${/^[A-Z]+-\d/.test(x)?refs("{"+x.split(" ")[0]+"}")+x.slice(x.split(" ")[0].length):esc(x)}</td>`).join("")}</tr>`).join("")}</table><div class="note">${c[4]==="真源"?"结构化真源：Word、PPT 与下游交付件从这里同步；按行改。":"由程序从真源生成；按行改，改动同步回真源。"}</div>`;
+  return `<div class="mut" style="padding:20px 0">【${name}】${fmt} · ${kind==="form"?"客户用表单":kind==="doc"?"文稿":"数据表"}，由${kind==="doc"?"真源 + 模型段落":"程序"}生成；示意不展开正文。</div>`}
+function render(){const d=D[cur],s=ST[d.status],g=GATES[d.stage-1],gs=GATE_STATE[d.stage];
+  if(!curComp)curComp=d.main;const c=d.comps.find(x=>x[0]===curComp)||d.comps[0];
+  $("#crumb").innerHTML=`BANK-A / 输出 / ${cur} ${d.title}`;
+  let h=`<div class="head"><div><h1>${d.full}</h1><div class="chips"><span class="chip ${s[1]}">${s[0]}</span><span class="chip c-am">${d.ver}</span><span class="chip">关口 ${d.stage} · ${g.name}</span><span class="chip c-vi">${d.kind}</span><span class="chip">写：${d.writer}</span><span class="chip">签：${d.signer}</span></div></div><span class="sp"></span>
+   ${d.extra||""}<a class="btn2" onclick="toast('只看本轮变化的段落（橙色左线）')">本次变化摘要</a><a class="btn2" onclick="toast('导入客户 Word 批注，自动拆条对到章节')">导入客户批注</a><a class="btn2" onclick="toast('选范围和原因 → 出新版本，可对比、可退回')">不满意，刷新</a><a class="btn2" onclick="toast('导出 ${c[3]}；未签带“草稿”水印')">导出</a><a class="btn" onclick="toast('${d.status==="wait"?"上游未签，不能提交签署":"提交签署：须由另一位项目经理签（写签分离）"}')">提交签署</a></div>`;
+  if(d.banner)h+=`<div class="banner ${d.bannerAm?"am":""}">${refs(d.banner)}</div>`;
+  h+=`<div class="io"><div class="card"><h3>人输入（只放人要做的事）</h3>${d.inputs.map(x=>`<div class="who"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("")}<div class="note">生成方式：${d.gen}</div></div>
+   <div class="card"><h3>上游（来源，变了本件标“需更新”）</h3>${d.up.map(u=>D[u[0]]?`<span class="lk u" onclick="go('${u[0]}')">← ${u[0]} ${D[u[0]].title}</span>`:`<span class="lk u" onclick="toast('跳到 ${u[0]}')">← ${u[0]}</span>`).join("")}</div>
+   <div class="card"><h3>下游（本件变了，它们标“需更新”）</h3>${d.down.map(k=>D[k]?`<span class="lk d" onclick="go('${k}')">${k} ${D[k].title} →</span>`:`<span class="lk d" onclick="toast('跳到 ${k}')">${k} →</span>`).join("")}</div></div>`;
+  h+=`<div class="comps"><span class="mut" style="align-self:center">输出包：</span>${d.comps.map(x=>`<span class="cp ${x[0]===c[0]?"on":""}" onclick="pick('${x[0]}')">${x[1]}<small>${x[3]}</small>${x[4]?`<span class="tr">${x[4]}</span>`:""}</span>`).join("")}</div>`;
+  h+=`<div class="wrap"><div class="side"><div class="card"><h3>审阅清单 · 按风险排序</h3>${[["阻断签署",d.review.filter(r=>r[3])],["建议处理",d.review.filter(r=>!r[3])]].filter(g=>g[1].length).map(g=>`<div class="rg">${g[0]} · ${g[1].length}</div>`+g[1].map(r=>`<div class="rv" ${r[2]?`onclick="hl('${r[2]}')"`:""}><span class="chip k ${["需更新","低置信","推断","上游"].includes(r[0])?"c-cr":"c-am"}">${r[0]}</span>${refs(r[1])}</div>`).join("")).join("")}</div>
+   <div class="card"><h3>版本</h3><div class="ver">${d.ver}（当前）</div>${d.stage<=3?`<div class="ver">第 1 版 · 初稿</div>`:""}<div class="note">可对比任意两版，可退回。</div></div>
+   <div class="card"><h3>相对黄金样例</h3><div style="font-size:12.5px">${d.golden}</div></div></div>
+   <div class="doc"><div class="dh"><b>${c[1]}</b><span class="chip">${c[3]}</span>${c[4]?`<span class="chip c-ok">${c[4]}</span>`:""}<span class="sp"></span><span class="mut" style="font-size:12px">证据 <span class="ref r-f">F</span> 依据 <span class="ref r-k">K</span> 推断 <span class="ref r-i">推断</span> 跨件编号 <span class="ref r-x">G/S/P/M</span>（点击跳转）</span></div>${compView(c)}</div>
+   <div class="side"><div class="card"><h3>改稿助手</h3><div style="font-size:12.5px;margin-bottom:6px">${d.assist}</div>
+     ${["审阅清单逐条处理","直接改字（平台判断事实 / 口径 / 措辞）","选中一段提要求（给 2～3 种改法）","对话改整章（结构类须项目经理确认）","不满意，刷新（选范围和原因）","人工定稿保护（上游变只提示）"].map((w,i)=>`<div class="way"><span class="no">${i+1}</span>${w}</div>`).join("")}</div>
+   <div class="card" id="back"><h3>被谁引用</h3><div class="mut" style="font-size:12px">点正文里的段落编号，看下游哪些段落引用了它。</div></div>
+   <div class="card"><h3>关口 ${d.stage} · ${g.name}</h3><div class="mut" style="font-size:12px">进入条件</div>${g.in.map((x,i)=>`<div class="gl"><span class="ck" style="color:${gs[i]?"var(--ok)":"var(--crim)"}">${gs[i]?"✓":"✗"}</span>${x}</div>`).join("")}
+     <div class="mut" style="font-size:12px;margin-top:4px">退出条件</div>${g.out.map((x,i)=>{const ok=gs[g.in.length+i];return `<div class="gl"><span class="ck" style="color:${ok?"var(--ok)":"var(--tx3)"}">${ok?"✓":"○"}</span>${x}</div>`}).join("")}</div></div></div>`;
+  $("#page").innerHTML=h}
+function showBack(id){const b=backlinks(id);$("#back").innerHTML=`<h3>被谁引用 · ${id}</h3>`+(b.length?b.map(x=>`<span class="lk d" onclick="go('${x[0]}',null,'${x[1]}')">${x[0]} · ${x[1]}</span>`).join(""):`<div class="mut" style="font-size:12px">暂无下游引用</div>`)}
+function hl(id){const e=document.querySelector(`[data-id="${id}"]`);if(!e){curComp=D[cur].main;render();return hl2(id)}e.scrollIntoView({block:"center",behavior:"smooth"});e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash")}
+function hl2(id){const e=document.querySelector(`[data-id="${id}"]`);if(e){e.scrollIntoView({block:"center",behavior:"smooth"});e.classList.add("flash")}}
+function pick(id){curComp=id;render()}
+function go(k,comp,anchor){cur=k;curComp=comp||null;view="page";$("#vPage").className="on";$("#vGraph").className="";$("#graph").style.display="none";$("#page").style.display="";rail();chain();render();
+  if(anchor)setTimeout(()=>hl(anchor),50);else window.scrollTo({top:0})}
+// ============ 整体关系图 ============
+const NODES={合同要点卡:[30,60,"输入"],定制项:[30,190,"需求"],D1:[200,60],D2:[370,60],调研包:[370,170,"输出 D2"],答案池:[370,280,"输入"],D3:[540,170],D4:[710,170],D5:[880,60],D6:[880,170],D7:[880,280],D8:[1050,170],验收:[1200,90,"关口 5"],结项复盘:[1200,250,"输出"]};
+const EDGES=[["合同要点卡","D1"],["合同要点卡","定制项"],["定制项","D1"],["D1","D2"],["D2","调研包"],["调研包","答案池"],["答案池","D3"],["D3","D4"],["D4","D5"],["D4","D6"],["D4","D7"],["D5","D6"],["D5","D7"],["D6","D7"],["D4","D8"],["D5","D8"],["D7","D8"],["D8","验收"],["验收","结项复盘"]];
+function graph(){const W=1330,H=380,nw=130,nh=48;let s=`<svg width="100%" viewBox="0 0 ${W} ${H}">`;
+  [[180,"1 启动"],[350,"2 调研"],[690,"3 分析"],[860,"4 设计"],[1030,"5 验收"]].forEach((c,i,a)=>{const x=c[0]-5,w=(i<a.length-1?a[i+1][0]:W)-c[0]-5;s+=`<rect class="gcol" x="${x}" y="8" width="${Math.max(w,140)}" height="${H-16}" rx="10" opacity=".5"/><text x="${x+10}" y="28" style="fill:var(--tx3)">关口 ${c[1]}</text>`});
+  EDGES.forEach(([a,b],i)=>{const A=NODES[a],B=NODES[b];const x1=A[0]+nw,y1=A[1]+nh/2,x2=B[0],y2=B[1]+nh/2;const sameCol=A[0]===B[0];
+    const p=sameCol?`M${A[0]+nw/2},${A[1]+nh} L${B[0]+nw/2},${B[1]}`:`M${x1},${y1} C${x1+40},${y1} ${x2-40},${y2} ${x2},${y2}`;
+    s+=`<path class="ge" data-a="${a}" data-b="${b}" d="${p}" marker-end="url(#ar)"/>`});
+  s+=`<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2e3a4b"/></marker></defs>`;
+  for(const k in NODES){const [x,y,sub]=NODES[k],isD=!!D[k],st=isD?ST[D[k].status]:null;
+    s+=`<g class="gn ${isD?"d":""}" data-k="${k}" onmouseenter="ghl('${k}',1)" onmouseleave="ghl('${k}',0)" onclick="${isD?`go('${k}')`:`toast('跳到 ${k}')`}"><rect x="${x}" y="${y}" width="${nw}" height="${nh}"/>${isD?`<circle cx="${x+nw-12}" cy="${y+12}" r="4" fill="${st[2]}"/>`:""}<text x="${x+10}" y="${y+20}">${isD?k+" "+D[k].title:k}</text><text x="${x+10}" y="${y+38}" style="fill:var(--tx3);font-size:11px">${isD?st[0]:sub}</text></g>`}
+  s+=`</svg>`;
+  $("#graph").innerHTML=`<div class="card"><h3>整体关系：上游变，下游标“需更新”；定制项横贯全程。悬停高亮依赖，点击 D 进入交付件页。</h3>${s}
+  <div class="legend"><span>交付件页统一框架：页头（状态 · 版本 · 写/签）→ 人输入 / 上游 / 下游 → 输出包组件 → 审阅清单 | 正文或表 | 改稿助手 + 被谁引用 + 关口</span></div>
+  <div class="legend"><span>跨件编号：F 事实（D3）· G 发现（D4）· S 设计 / T 取舍（D5）· P 制度条款（D6）· M 措施（D7）· K 依据（知识中心）· C 合同要点卡</span></div></div>`}
+function ghl(k,on){document.querySelectorAll(".ge").forEach(e=>{if(e.dataset.a===k||e.dataset.b===k)e.classList.toggle("hi",!!on)})}
+$("#vPage").onclick=()=>go(cur);
+$("#vGraph").onclick=()=>{view="graph";$("#vPage").className="";$("#vGraph").className="on";$("#page").style.display="none";$("#graph").style.display="";graph();rail();chain();$("#crumb").textContent="BANK-A / 输出 / 整体关系图"};
+const hs=location.hash.slice(1);
+if(hs==="graph")$("#vGraph").onclick();else go(D[hs]?hs:"D4");
+</script></body></html>
