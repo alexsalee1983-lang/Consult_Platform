@@ -170,6 +170,8 @@ export const api = {
   // 处理确认卡：选一个选项（choice）或写意见（resolution），或两者都有
   resolve: (id, { choice = "", resolution = "" }) =>
     request(`/api/confirmations/${id}/resolve`, { method: "POST", body: JSON.stringify({ choice, resolution }) }),
+  // 五期 A65 统一卡片：确认卡 + 事实确认，带类型、是否卡门禁、推翻须写理由、卡在谁（status：open / resolved / all）
+  cards: (code, status = "open") => request(`/api/projects/${encodeURIComponent(code)}/cards?status=${status}`),
   projectConfirmations: (code, status = "open") =>
     request(`/api/projects/${encodeURIComponent(code)}/confirmations?status=${status}`),
   // 项目证据（D 资料 / I 访谈 / O 现场观察）
