@@ -307,6 +307,14 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/customizations", {"source": "chat", "text": "D4 表格加编号列"}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/customizations/999999/withdraw", None), (404, 404, 403, 403, 403)),
+    # 需求页（五期 A73）：变更单、决定记录、修订指令成员可看，非成员 404；变更单确认只给项目经理（普通成员 403 在
+    # test_requirements_a73 里测），编号不存在 404
+    (("GET", "/api/projects/BANK-A/change-orders", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/change-orders/999999/decide", {"decision": "confirm"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/change-orders/999999/decide", {"decision": "confirm"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/decisions", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/revision-instructions", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/revision-instructions", None), (404, 404, 403, 403, 403)),
     # 项目画像与“只有你知道的”（五期 A56）：成员可看可填，非成员 404；字段与机密级检测在 test_project_profile 里测
     (("GET", "/api/projects/BANK-A/profile", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/BANK-A/profile", {"values": {}}), (200, 404, 403, 403, 403)),
