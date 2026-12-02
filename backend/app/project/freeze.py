@@ -8,6 +8,8 @@
    A 刷新（推荐）→ 受影响章标“需更新”（loops.on_upstream_change，改写后清空）；B 保持 → 须写理由（A65），不标。
    比较起点取“下游该章写入时间”与“同一对上次影响卡处理时间”的较晚者，保持之后上游没再改就不重发。
    影响卡未处理时下游门禁不放行（card_model.GATE_KINDS 含影响卡）。
+3. 五期 A68：D6 文件清单是 D7 的措施行。清单增减生效（multifile.on_card_resolved）时 D7 已有正文的，给 D7 发影响卡
+   （subject = FILES_SUBJECT，只写文件编号），A 刷新 → D7 已写的章标“需更新”；B 保持须写理由。D7 仍只以 D5 为冻结点上游。
 卡片只写交付件编号和章号，不写章名与正文；审计沿用 platform_card / on_upstream_change，不记原文。
 """
 from __future__ import annotations
@@ -22,6 +24,7 @@ from . import card_model, deliverables, loops
 
 IMPACT = "影响卡"
 UPSTREAM: dict[str, tuple[str, ...]] = {"D5": ("D4",), "D6": ("D5",), "D7": ("D5",)}
+FILES_SUBJECT = "D6清单>D7"            # 五期 A68
 REFRESH, KEEP = "刷新受影响的章（标“需更新”，复核改写后再签）", "保持现稿（写明理由）"
 
 
@@ -120,11 +123,28 @@ def on_signed(db: Session, project: Project, up: Deliverable) -> int:
     return n
 
 
+def on_files_changed(db: Session, project: Project, file_key: str) -> int:
+    """五期 A68：D6 文件清单增减生效，D7 已有正文时发影响卡（同对象未处理的不重发）；返回新发的卡数。不提交。"""
+    down = _by_code(project, "D7")
+    if down is None or not any(s.current_version for s in down.sections):
+        return 0
+    _, created = loops.platform_card(
+        db, project, IMPACT, FILES_SUBJECT, "D6 文件清单变更影响 D7 措施行", [REFRESH, KEEP], "A",
+        f"D6 文件清单增减了 {file_key[:32]}；D7 措施行按 D6 文件清单排，建议刷新",
+        "选 A：D7 已写的章标“需更新”，复核改写后才能签署；选 B：保持现稿，须写理由",
+        "platform", deliverable="D7")
+    return int(created)
+
+
 def on_card_resolved(db: Session, user: User, c: Confirmation) -> int:
     """影响卡选 A：按处理时的情况重算受影响章并标“需更新”（同一套 on_upstream_change）。"""
     if c.kind != IMPACT or c.agent_code or c.choice != "A":
         return 0
     project = c.project
+    if c.subject == FILES_SUBJECT:
+        marked = loops.on_upstream_change(db, project, "D6 文件清单变更", [("D7", None)])
+        db.commit()
+        return marked
     up_code, _, down_code = (c.subject or "").partition(">")
     up, down = _by_code(project, up_code), _by_code(project, down_code)
     if up is None or down is None:

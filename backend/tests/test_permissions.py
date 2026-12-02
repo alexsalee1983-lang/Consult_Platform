@@ -73,6 +73,8 @@ MATRIX = [
     (("GET", "/api/workbench", None),                   (200, 200, 403, 403, 403)),
     # 我的任务（三期 B17②）：业务角色可用；退回不在本人待办里的对象 404，无业务角色 403
     (("GET", "/api/my-tasks", None),                    (200, 200, 403, 403, 403)),
+    # 我的任务“全组”（五期 A64③）：只给知识专家 / 知识管理员（200 在 test_my_tasks_group 里测）
+    (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
     (("POST", "/api/my-tasks/return", {"kind": "confirmation", "ref_id": 999999, "reason": "依据不对"}),
                                                         (404, 404, 403, 403, 403)),
     # 专家工作台（四期 B23①②）：只给知识专家（200 在 test_expert_bench 里测），矩阵里的角色全部 403

@@ -1,6 +1,7 @@
 """三期 B17②“我的任务”接口（规则见 app/project/my_tasks.py）。业务角色可用。
 
 GET  /api/my-tasks          各类待办合一（原工作台已并入），按影响 × 不确定度排好，超出每日额度的折叠
+GET  /api/my-tasks/group    五期 A64③“全组”：知识侧待办的全组表（派给谁、等了几天），只给知识专家 / 知识管理员
 POST /api/my-tasks/return   退回一项（记退回事件、排队由 Agent 重写）；不在本人待办里的 404
 """
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import require_business
+from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, require_any, require_business
 from ..models import User
 from ..project import my_tasks as mt
 from ..services import guard
@@ -63,6 +64,23 @@ class MyTasksOut(BaseModel):
     auto_done: int = 0         # 本周 AI 已自动办完多少件（只给计数）
 
 
+class GroupRow(BaseModel):
+    kind: str
+    kind_name: str
+    ref_id: int
+    title: str
+    link: str
+    assignee: str              # 派给谁；空 = 待派或该角色任一人可办
+    impact: float
+    overdue: str               # 已提醒 / 已升级 / 空
+    days: int                  # 已等天数
+
+
+class GroupOut(BaseModel):
+    rows: list[GroupRow]
+    kinds: dict[str, int]
+
+
 class ReturnIn(BaseModel):
     kind: str = Field(max_length=24)
     ref_id: int
@@ -87,6 +105,16 @@ def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) 
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
                       auto_done=s["auto_done"])
+
+
+@router.get("/group", response_model=GroupOut,
+            dependencies=[Depends(require_any(KNOWLEDGE_EXPERT, KNOWLEDGE_ADMIN))])
+def group_tasks(db: Session = Depends(get_db)) -> GroupOut:
+    rows = [GroupRow(**r) for r in mt.group(db)]
+    kinds: dict[str, int] = {}
+    for r in rows:
+        kinds[r.kind] = kinds.get(r.kind, 0) + 1
+    return GroupOut(rows=rows, kinds=kinds)
 
 
 @router.post("/return", response_model=ReturnOut, status_code=202)

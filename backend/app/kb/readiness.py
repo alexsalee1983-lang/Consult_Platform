@@ -12,6 +12,12 @@
 没就绪的格另给缺格状态 wait（五期 A64，`app/kb/gap_route.py`）：auto 自动获取中 / expert 等专家 / draft 等成稿 /
 project 等项目沉淀。
 章节就绪度 = 就绪槽位 ÷ 槽位数；评测集就绪度 = 各章平均，另列最低一章；依据类（L4）槽位单列（v3.0 第 9 条要求 ≥ 95%）。
+五期 A64②（25 号示意“总体 · 能不能接项目”）：另给加权口径，上面的不加权口径不变（四格目标仍用它）——
+- 就绪槽位按分级加权（GRADE_WEIGHT：候选 ≈ AI 基线 0.5、可用 ≈ 专家认可 0.8、推荐 ≈ 多项目验证 1），没就绪的 0；
+  章节 weighted = 权重和 ÷ 槽位数；
+- 必填：章节写了 required（知识 key 列表）只有这些必填，没写则全部必填；必填槽位没就绪，这章 red（界面标红）；
+- 三层（tier）：按资料类型（gap_route.kind_of）分外部公共 public（法规标准）/ 公司方法 method（模板与基线）/
+  公司实践 practice（公司做法、案例与样例）；评测集与产品各给三层加权就绪度（该层槽位权重和 ÷ 槽位数）和红章数。
 
 专家指标（按条目类型 doc_type，统计窗内的人工内容审核 review_role=content）：
 - 采纳率 = 通过 ÷ 审核次数；
@@ -38,6 +44,9 @@ EDIT_LOW_RATE = 0.05        # 修改率不高于 5% 算“接近 0”
 DEFAULT_EVALSET = Path("knowledge") / "eval" / "assembly_samples.yaml"
 STATES = ("ready", "candidate", "recheck", "retired", "missing")
 RECHECK = ("pending", "failed")
+GRADE_WEIGHT = {"candidate": 0.5, "usable": 0.8, "recommended": 1.0}
+TIERS = ("public", "method", "practice")
+_TIER = {"basis": "public", "template": "method", "practice": "practice", "case": "practice"}
 
 
 def _ratio(num: int | float, den: int) -> float | None:
@@ -71,7 +80,7 @@ def _slot_states(db: Session, keys: set[str]) -> dict[str, dict[str, str]]:
     for key in keys:
         item = items.get(key)
         if item is None:
-            out[key] = {"state": "missing", "doc_type": "", "layer": "", "reason": ""}
+            out[key] = {"state": "missing", "doc_type": "", "layer": "", "reason": "", "grade": ""}
             continue
         v = current.get(item.current_version_id or 0)
         if item.retired:
@@ -83,7 +92,8 @@ def _slot_states(db: Session, keys: set[str]) -> dict[str, dict[str, str]]:
         else:
             state = "ready"
         reason = "feedback" if state == "recheck" and feedback.is_feedback_recheck(v) else ""
-        out[key] = {"state": state, "doc_type": item.doc_type, "layer": item.layer, "reason": reason}
+        out[key] = {"state": state, "doc_type": item.doc_type, "layer": item.layer, "reason": reason,
+                    "grade": item.grade or "candidate"}
     from . import gap_loop       # 四期 B41⑤：缺槽对应的缺口获取失败满 3 次，健康格注明“暂无可用来源”
 
     for key in gap_loop.unavailable_keys(db, {k for k, s in out.items() if s["state"] in ("missing", "retired")}):
@@ -94,7 +104,14 @@ def _slot_states(db: Session, keys: set[str]) -> dict[str, dict[str, str]]:
     for key, s in out.items():
         s["wait"] = gap_route.wait_of(s["state"], s["reason"], doc_type=s["doc_type"], layer=s["layer"],
                                       need=gaps.get(key, ""))
+        s["tier"] = _TIER[gap_route.kind_of(s["doc_type"], s["layer"], gaps.get(key, ""))]
+        s["weight"] = GRADE_WEIGHT.get(s["grade"], 0.5) if s["state"] == "ready" else 0
     return out
+
+
+def _tiers(slots: list[dict[str, Any]]) -> dict[str, float | None]:
+    return {t: _ratio(sum(s["weight"] for s in slots if s["tier"] == t), sum(s["tier"] == t for s in slots))
+            for t in TIERS}
 
 
 def _evalset_matrix(db: Session, data: dict[str, Any], name: str) -> dict[str, Any]:
@@ -103,7 +120,8 @@ def _evalset_matrix(db: Session, data: dict[str, Any], name: str) -> dict[str, A
     chapters = []
     basis_total = basis_ready = 0
     for ch in data["chapters"]:
-        slots = [{"key": str(k), **states[str(k)]} for k in ch["expect"]]
+        req = {str(k) for k in ch.get("required") or ch["expect"]}
+        slots = [{"key": str(k), **states[str(k)], "required": str(k) in req} for k in ch["expect"]]
         ready = sum(s["state"] == "ready" for s in slots)
         for s in slots:
             if s["layer"] == "L4":
@@ -111,12 +129,15 @@ def _evalset_matrix(db: Session, data: dict[str, Any], name: str) -> dict[str, A
                 basis_ready += s["state"] == "ready"
         chapters.append({"id": str(ch["id"]), "title": str(ch["title"]), "step": str(ch["step"]),
                          "slots": slots, "ready": ready, "readiness": _ratio(ready, len(slots)) or 0.0,
-                         "missing": [s["key"] for s in slots if s["state"] != "ready"]})
+                         "missing": [s["key"] for s in slots if s["state"] != "ready"],
+                         "weighted": _ratio(sum(s["weight"] for s in slots), len(slots)) or 0.0,
+                         "red": any(s["required"] and s["state"] != "ready" for s in slots)})
     low = min(chapters, key=lambda c: c["readiness"])
     return {"file": name, "product": data["product"], "industry": data.get("industry", ""), "chapters": chapters,
             "readiness": round(sum(c["readiness"] for c in chapters) / len(chapters), 4),
             "lowest": {"id": low["id"], "title": low["title"], "readiness": low["readiness"]},
-            "basis_readiness": _ratio(basis_ready, basis_total)}
+            "basis_readiness": _ratio(basis_ready, basis_total),
+            "layers": _tiers([s for c in chapters for s in c["slots"]]), "red": sum(c["red"] for c in chapters)}
 
 
 def matrix(db: Session, paths: list[Path] | None = None) -> dict[str, Any]:
@@ -131,7 +152,12 @@ def matrix(db: Session, paths: list[Path] | None = None) -> dict[str, Any]:
             continue
         evalsets.append(_evalset_matrix(db, data, path.name))
     chapters = [c for es in evalsets for c in es["chapters"]]
-    return {"evalsets": evalsets, "errors": errors,
+    products = []
+    for prod in dict.fromkeys(es["product"] for es in evalsets):      # 五期 A64②：产品 × 三层总览
+        chs = [c for es in evalsets if es["product"] == prod for c in es["chapters"]]
+        products.append({"product": prod, "chapters": len(chs), "red": sum(c["red"] for c in chs),
+                         "layers": _tiers([s for c in chs for s in c["slots"]])})
+    return {"evalsets": evalsets, "errors": errors, "products": products,
             "readiness": round(sum(c["readiness"] for c in chapters) / len(chapters), 4) if chapters else None}
 
 

@@ -95,3 +95,23 @@ test("侧栏：知识中心只留投料箱、知识健康（五期 A64 去掉知
   expect(items.some((t) => t.includes("运行与审计"))).toBe(true);
   expect(items.some((t) => /指标看板|质量事件/.test(t))).toBe(false);
 });
+
+const LAYERED = { ...READY, products: [
+  { product: "SOC", chapters: 1, red: 1, layers: { public: 0.94, method: 0.76, practice: 0.31 } },
+  { product: "NSG", chapters: 2, red: 0, layers: { public: 0.9, method: 0.49, practice: null } }],
+  evalsets: [{ ...READY.evalsets[0], chapters: [{ ...READY.evalsets[0].chapters[0], weighted: 0.1, red: true,
+    slots: READY.evalsets[0].chapters[0].slots.map((s, i) => ({ ...s, required: i < 2 })) }] }] };
+
+test("五期 A64② 总体 · 能不能接项目：产品 × 外部公共 / 公司方法 / 公司实践，必填空的章标红", async () => {
+  Object.assign(stub, { kbReadiness: () => Promise.resolve(LAYERED), kbMeta: () => Promise.resolve(META) });
+  const c = await render(<KbHealth />, "/kb/health");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const ov = c.querySelector('[aria-label="总体就绪度"]');
+  expect(texts(ov, "thead th")).toEqual(["产品", "外部公共", "公司方法", "公司实践", "必填缺格的章"]);
+  const rows = [...ov.querySelectorAll("tbody tr")].map((r) => texts(r, "td"));
+  expect(rows[0]).toEqual(["SOC", "94%", "76%", "31%", "1 章"]);
+  expect(rows[1]).toEqual(["NSG", "90%", "49%", "暂无", "无"]);
+  expect(c.querySelector('[aria-label="必填缺格"]').textContent).toContain("必填空");
+  expect(c.textContent).toContain("加权 10%");
+  expect(texts(c, '[aria-label="缺格"]')[0]).toBe("k-law · 自动获取中 · 必填");
+});

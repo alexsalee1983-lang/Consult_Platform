@@ -119,11 +119,11 @@ def test_chain_runs_end_to_end(proj, model):
     run = _run(c, code, rid)
     assert run["status"] == "done" and run["next_step"] == "end" and run["finished_at"]
     assert run["chain"] == "standard"
-    assert [s["step"] for s in run["steps"]] == ["facts", "gap", "draft", "design", "policy", "design_doc", "roadmap",
+    assert [s["step"] for s in run["steps"]] == ["facts", "gap", "draft", "design", "design_doc", "policy", "roadmap",
                                                  "briefing"]
     assert all(s["status"] == "done" and s["prompt_version"] and (s["model"] == "mock-model" or s["refs"].get("files"))
                for s in run["steps"])   # 五期 A61：D6 逐份起草，本步不调模型
-    assert [s["refs"].get("deliverable", "") for s in run["steps"]] == ["D3", "", "D4", "", "D6", "D5", "D7", "D8"]
+    assert [s["refs"].get("deliverable", "") for s in run["steps"]] == ["D3", "", "D4", "", "D5", "D6", "D7", "D8"]
     assert "差距分析表" in run["steps"][1]["output"]               # 第 4、5 步产出存在运行记录里
     assert "路线图草案" in run["steps"][3]["output"]
     assert run["card_ids"] == []                                    # 差距分析没有解析出发现：不发发现表确认卡
@@ -138,6 +138,7 @@ def test_chain_runs_end_to_end(proj, model):
     assert "差距分析（第 4 步产出）" in model.prompt("交付链第 5 步") and "SOC 现有 6 人" in model.prompt("交付链第 5 步")
     assert "目标运营模型设计（第 5 步产出）" in model.prompt("交付链第 6 步")
     assert "设夜间初筛岗" in model.prompt("起草 D5") and "夜间无人值守" in model.prompt("起草 D7")
+    assert "D6 文件清单（措施行）" in model.prompt("起草 D7") and "[D6:SOC-F02]" in model.prompt("起草 D7")   # 五期 A68
     assert all(f"# {d}" in model.prompt("起草 D8") for d in ("D4 现状评估报告", "D5 设计方案", "D7 实施路线图"))
     with SessionLocal() as db:
         used = db.scalars(select(LlmUsage).where(LlmUsage.project_code == code)).all()
@@ -343,8 +344,8 @@ def test_chain_endpoint_lists_steps_from_snapshot(proj):
     code, c = proj
     steps = c.get(f"/api/projects/{code}/chain").json()
     assert [(s["key"], s["number"], s["output"]) for s in steps] == [
-        ("facts", 3, "D3"), ("gap", 4, ""), ("draft", 4, "D4"), ("design", 5, ""), ("policy", 6, "D6"),
-        ("design_doc", 7, "D5"), ("roadmap", 7, "D7"), ("briefing", 7, "D8")]
+        ("facts", 3, "D3"), ("gap", 4, ""), ("draft", 4, "D4"), ("design", 5, ""), ("design_doc", 7, "D5"),
+        ("policy", 6, "D6"), ("roadmap", 7, "D7"), ("briefing", 7, "D8")]   # 五期 A68：D6 排到 D5 之后
     assert steps[3]["agent"] == "solution-designer" and steps[2]["agent_name"].endswith("Agent")
 
 
@@ -356,7 +357,7 @@ def test_design_tradeoff_card_pauses_before_policy(proj, model):
     rid = c.post(f"/api/projects/{code}/runs").json()["id"]
     _work()
     run = _run(c, code, rid)
-    assert run["status"] == "waiting" and run["next_step"] == "policy"
+    assert run["status"] == "waiting" and run["next_step"] == "design_doc"   # 五期 A68：D5 先于 D6
     assert [s["step"] for s in run["steps"]] == ["facts", "gap", "draft", "design"]
     with SessionLocal() as db:
         assert db.get(Confirmation, run["waiting_cards"][0]).kind == "方案取舍"
