@@ -171,6 +171,12 @@ export const api = {
     return request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`, { method: "POST", body: fd });
   },
   minutes: (code) => request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`),
+  // 五期 A73 需求页后端：变更单（项目经理 confirm / agreement_signed / reject）、决定记录、修订指令四路
+  changeOrders: (code) => request(`/api/projects/${encodeURIComponent(code)}/change-orders`),
+  decideChangeOrder: (code, id, decision, comment = "") =>
+    request(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/decide`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
+  decisions: (code) => request(`/api/projects/${encodeURIComponent(code)}/decisions`),
+  revisionInstructions: (code) => request(`/api/projects/${encodeURIComponent(code)}/revision-instructions`),
   approveEarlyStart: (code) => request(`/api/projects/${encodeURIComponent(code)}/early-start/approve`, { method: "POST" }),
   earlyStarts: () => request("/api/early-starts"),
   project: (code) => request(`/api/projects/${encodeURIComponent(code)}`),

@@ -43,7 +43,8 @@ test("分析页判断台：状态一行 + 六类判断 + 签 D3/D4 入口，记�
   stub.analysisDesk = async () => DESK;
   stub.cardEvidence = async () => ({ groups: [], evidence: {} });
   const c = await render(<AnalysisDesk code="BANK-A" />);
-  expect(c.querySelector('[aria-label="状态"]').textContent).toContain("待你判断 5 项");
+  expect(c.querySelector('[aria-label="状态"] [data-count="pend"]').textContent).toBe("待确认 5");   // A75 统一状态一行
+  expect(c.querySelector('[aria-label="待你做"] [data-n]').textContent).toBe("5");
   const queue = c.querySelector('[aria-label="待你做"]');
   expect([...queue.querySelectorAll("section")].map((s) => s.getAttribute("aria-label")))
     .toEqual(["矛盾定案", "拿不准的发现", "优先级例外", "客户口径敏感点"]);

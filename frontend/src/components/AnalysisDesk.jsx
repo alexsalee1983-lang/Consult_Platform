@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { api, DELIV_STATUS } from "../api.js";
+import { api } from "../api.js";
+import { deskCounts, notifyTodos } from "../cockpit/view.js";
+import CockpitDesk from "./CockpitDesk.jsx";
 import ConfirmCard from "./ConfirmCard.jsx";
 
 // 分析页专家判断台（五期 A74，负责人 12-02）：只放专家要做的判断，Agent 与后台工作不上页面。
@@ -109,52 +111,43 @@ export default function AnalysisDesk({ code }) {
   useEffect(() => { load(); }, [load]);
   if (!v) return <div className="pnl pad sub">{error || "读取中"}</div>;
   const groups = v.groups.filter((g) => g.items.length);
-  return (
+  const done = async () => { await load(); notifyTodos(); };
+  const queue = (
     <>
-      <div className="pnl pad sb" aria-label="状态">
-        <span>
-          {v.sign.map((s) => (
-            <span key={s.code} style={{ marginRight: 12 }}>{s.code} <span className={`chip ${DELIV_STATUS[s.status]?.cls || "c-n"}`}>{s.exists ? DELIV_STATUS[s.status]?.label || s.status : "未列入"}</span></span>
-          ))}
-        </span>
-        <span className="sub">待你判断 <span className="mono" style={{ color: "var(--amber)" }}>{v.open}</span> 项 · 其中卡签署 <span className="mono">{v.gate}</span></span>
-      </div>
-
-      <section className="pnl pad" aria-label="待你做">
-        <div className="sb"><h2 className="h2">待你做</h2><span className="sub">只列要你判断的事；平台已做的不在这里</span></div>
-        {groups.length === 0 && v.other.length === 0 && <div className="sub">六类判断都处理完了</div>}
-        {groups.map((g) => (
-          <section key={g.key} aria-label={g.name} style={{ marginTop: 10 }}>
-            <div className="sb"><span className="cap">{g.name} · <span className="mono">{g.items.length}</span></span><span className="sub">动作：{g.action}</span></div>
-            <ul className="lst">{g.items.map((x) => <Item key={x.key} code={code} x={x} group={g.key} evidence={ev} onDone={load} />)}</ul>
-          </section>
+      {groups.length === 0 && v.other.length === 0 && <div className="sub">六类判断都处理完了</div>}
+      {groups.map((g) => (
+        <section key={g.key} aria-label={g.name} style={{ marginTop: 10 }}>
+          <div className="sb"><span className="cap">{g.name} · <span className="mono">{g.items.length}</span></span><span className="sub">动作：{g.action}</span></div>
+          <ul className="lst">{g.items.map((x) => <Item key={x.key} code={code} x={x} group={g.key} evidence={ev} onDone={done} />)}</ul>
+        </section>
+      ))}
+      {v.other.length > 0 && (
+        <section aria-label="其他待确认" style={{ marginTop: 10 }}>
+          <div className="sb"><span className="cap">其他待确认 · <span className="mono">{v.other.length}</span></span></div>
+          <ul className="lst">{v.other.map((x) => <ConfirmCard key={x.key} c={x} evidence={ev[String(x.id)]} onDone={done} />)}</ul>
+        </section>
+      )}
+      <div className="row" aria-label="签署" style={{ gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+        {v.sign.filter((s) => s.exists).map((s) => (
+          <Link key={s.code} className={s.blocking || s.status === "signed" ? "btn" : "btnp"} to={dpage(code, s.code)}
+            style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+            {s.status === "signed" ? `查看已签 ${s.code}` : `签 ${s.code}`}{s.blocking && s.status !== "signed" ? `（还有 ${s.blocking} 项判断）` : ""}
+          </Link>
         ))}
-        {v.other.length > 0 && (
-          <section aria-label="其他待确认" style={{ marginTop: 10 }}>
-            <div className="sb"><span className="cap">其他待确认 · <span className="mono">{v.other.length}</span></span></div>
-            <ul className="lst">{v.other.map((x) => <ConfirmCard key={x.key} c={x} evidence={ev[String(x.id)]} onDone={load} />)}</ul>
-          </section>
-        )}
-        <div className="row" aria-label="签署" style={{ gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-          {v.sign.filter((s) => s.exists).map((s) => (
-            <Link key={s.code} className={s.blocking || s.status === "signed" ? "btn" : "btnp"} to={dpage(code, s.code)}
-              style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
-              {s.status === "signed" ? `查看已签 ${s.code}` : `签 ${s.code}`}{s.blocking && s.status !== "signed" ? `（还有 ${s.blocking} 项判断）` : ""}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <details className="pnl pad" aria-label="判断记录">
-        <summary>判断记录 <span className="mono">{v.history.length}</span></summary>
-        <ul className="lst">
-          {v.history.map((h) => (
-            <li key={h.id} className="sb"><span><span className="chip c-n">{h.kind}</span> {h.title}</span>
-              <span className="sub">{h.choice_text || h.choice || "已写意见"}{h.auto ? " · 平台按推荐处理" : ""}</span></li>
-          ))}
-          {v.history.length === 0 && <li className="sub">还没有判断记录</li>}
-        </ul>
-      </details>
+      </div>
     </>
+  );
+  const history = (
+    <ul className="lst">
+      {v.history.map((h) => (
+        <li key={h.id} className="sb"><span><span className="chip c-n">{h.kind}</span> {h.title}</span>
+          <span className="sub">{h.choice_text || h.choice || "已写意见"}{h.auto ? " · 平台按推荐处理" : ""}</span></li>
+      ))}
+      {v.history.length === 0 && <li className="sub">还没有判断记录</li>}
+    </ul>
+  );
+  return (
+    <CockpitDesk code={code} seg="analysis" counts={deskCounts(v)} queue={queue} desk={v}
+      records={{ title: "判断记录", n: v.history.length, body: history }} />
   );
 }

@@ -3,40 +3,29 @@
 // 调研助手、设置。顾问对话只在每页右侧一个入口（五期 A63），这里不再放。驾驶舱悬停关口时高亮该关口的交付件；驾驶舱里办完待办后重新取数。
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
-import { api, TIER } from "../api.js";
-import { chainSteps, delivDot, HL_EVENT, progress, TODOS_EVENT, todos } from "../cockpit/view.js";
+import { TIER } from "../api.js";
+import { chainSteps, delivDot, HL_EVENT, progress } from "../cockpit/view.js";
+import { useCockpit } from "../cockpit/useCockpit.js";
 import Icon from "./Icon.jsx";
 
 const cls = ({ isActive }) => (isActive ? "on" : undefined);
 
 export default function ProjectRail({ code }) {
   const { pathname } = useLocation();
-  const [p, setP] = useState(null);
-  const [pano, setPano] = useState(null);
-  const [cust, setCust] = useState(null);
   const [hl, setHl] = useState([]);
-  const [tick, setTick] = useState(0);
   useEffect(() => {
     const onHl = (e) => setHl(Array.isArray(e.detail) ? e.detail : []);
-    const onTodo = () => setTick((t) => t + 1);
     window.addEventListener(HL_EVENT, onHl);
-    window.addEventListener(TODOS_EVENT, onTodo);
-    return () => { window.removeEventListener(HL_EVENT, onHl); window.removeEventListener(TODOS_EVENT, onTodo); };
+    return () => window.removeEventListener(HL_EVENT, onHl);
   }, []);
-  useEffect(() => {      // 换页或办完待办时刷新待办数与状态点
-    let live = true;
-    api.project(code).then((d) => live && setP(d)).catch(() => {});
-    api.panorama(code).then((d) => live && setPano(d)).catch(() => {});
-    api.customizations(code).then((d) => live && setCust(d.items)).catch(() => {});
-    return () => { live = false; };
-  }, [code, pathname, tick]);
+  const { p, pano, items } = useCockpit(code, pathname);   // 换页或办完待办时刷新待办数与状态点（五期 A75 与四页同源）
 
   const base = `/project/${encodeURIComponent(code)}`;
   const ring = progress(p);
   const tier = TIER[p?.tier] || TIER.standard;
-  const steps = chainSteps(p, pano, cust);
+  const steps = chainSteps(p, pano, items);
   const at = Math.max(0, steps.findLastIndex((s) => s.state));   // 进度填充到当前一站
-  const todo = pano ? todos(pano).length : 0;
+  const todo = items.length;
   const inDeliv = pathname.includes("/deliverables");
   let i = 0;
   return (
