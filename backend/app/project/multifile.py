@@ -36,7 +36,7 @@ from ..core.permissions import membership
 from ..models import AgentRun, Confirmation, Customization, Deliverable, DeliverableFile, Job, Project, User
 from ..products import config as product_config
 from ..services import gateway, guard, injection, jobs, storage
-from . import configs, customizations, deliverables
+from . import configs, consistency, customizations, deliverables
 
 JOB_DRAFT = "multifile.draft"
 JOB_EXPORT = "multifile.export"
@@ -514,6 +514,7 @@ def _draft(db: Session, user: User, project: Project, f: DeliverableFile, run: A
         step.instruction if step else "", rules, strict, runs._resolved_cards(db, run) if run else "",
         _confirmed(db, project, f),
         customizations.prompt_block(db, project, f.deliverable_code),
+        consistency.prompt_block(db, project, f.deliverable_code),   # 五期 A62 术语表与关键数字表
         injection.as_data("本次起草的输入材料", _inputs(db, project, run, step))) if x)
     try:
         c = call.call(db, agent, message, actor=user.username, doc=doc, project=project, level=doc.level,

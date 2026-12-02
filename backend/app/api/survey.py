@@ -210,6 +210,19 @@ def spot_check(code: str, answer_id: int, body: SpotIn, db: Session = Depends(ge
         _raise(e)
 
 
+@router.post("/{code}/survey/facts/{answer_id}/need-evidence", response_model=FactOut)
+def need_evidence(code: str, answer_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """五期 A60：D3 页事实确认，标“待补证”。"""
+    p = project_for_member(db, code, user)
+    a = svc.get_answer(db, p, answer_id)
+    if a is None:
+        raise HTTPException(404, "事实不存在")
+    try:
+        return _fact(db, svc.need_evidence(db, user, p, a))
+    except svc.SurveyError as e:
+        _raise(e)
+
+
 # ---------- 四期 E3②：客户自评包 ----------
 
 class SelfEvalIn(BaseModel):

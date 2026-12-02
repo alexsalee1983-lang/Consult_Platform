@@ -117,6 +117,7 @@ class FindingRow(_Strict):                                        # 由 with_fin
     current_score: float | None = None
     target_score: float | None = None
     status: str = Field(default="draft", max_length=16)
+    doubt: bool = False                                           # 五期 A60：所依事实待补证 → “把握不大”（程序判定）
 
 
 class DomainAnalysis(_Strict):
@@ -437,8 +438,8 @@ def _render_d7(m: Roadmap) -> list[tuple[str, str]]:
 def _render_d4(m: GapAnalysis) -> list[tuple[str, str]]:
     fs = m.findings
     t1 = _table(["编号", "能力域", "要求要点", "现状", "证据", "符合性初判", "影响", "可能性"],
-                [[f.fid, f.domain, f.item, f.current, _refs(f.evidence), f.conclusion, f.impact, f.likelihood]
-                 for f in fs])
+                [[f.fid, f.domain, f.item, f.current, _refs(f.evidence),
+                  f"{f.conclusion}（把握不大）" if f.doubt else f.conclusion, f.impact, f.likelihood] for f in fs])
     by_dom: dict[str, list[FindingRow]] = {}
     for f in fs:
         by_dom.setdefault(f.domain or "未分域", []).append(f)
@@ -529,13 +530,16 @@ def _render_d6(m: PolicyPack) -> list[tuple[str, str]]:
 def with_findings(db: Session, project: Project, data: object) -> object:
     """D4：发现表一律取真源（app/project/findings.py），覆盖模型给的 findings。"""
     from . import findings as fsvc                 # 延迟导入免循环
+    from . import survey as ssvc
 
     if not isinstance(data, dict):
         return data
+    doubt = ssvc.evidence_controls(db, project)    # 五期 A60：D3 带待补证签署，D4 引用到的发现标“把握不大”
     rows = [{"fid": f.fid, "domain": f.domain, "item": f.item, "current": f.current, "conclusion": f.conclusion,
              "evidence": [str(e) for e in (f.evidence_refs or [])],
              "impact": f.impact if f.impact in LEVELS else "", "likelihood": f.likelihood if f.likelihood in LEVELS else "",
-             "current_score": f.current_score, "target_score": f.target_score, "status": f.status}
+             "current_score": f.current_score, "target_score": f.target_score, "status": f.status,
+             "doubt": bool(f.control_code) and f.control_code in doubt}
             for f in fsvc.list_for_project(db, project)]
     return {**data, "findings": rows}
 
