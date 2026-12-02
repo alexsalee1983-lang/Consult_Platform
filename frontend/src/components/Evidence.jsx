@@ -5,6 +5,7 @@ import BatchUpload from "./BatchUpload.jsx";
 
 const DOC_ACCEPT = ".docx,.pdf,.xlsx,.pptx,.txt,.md,.csv";
 const DOC_MAX_BYTES = 20 * 1024 * 1024;   // 与后端 parse.MAX_BYTES 一致
+const TITLE = { document: "客户资料", note: "访谈纪要与现场观察" };
 const TABS = [["all", "全部"], ["document", "资料"], ["interview", "访谈"], ["observation", "观察"]];
 
 // 证据详情：纪要 / 观察显示正文，资料显示解析后的前若干节
@@ -157,7 +158,8 @@ function NoteForm({ code, onSaved, onCancel }) {
 }
 
 // 项目证据：列表、详情、上传客户资料、录入访谈纪要和现场观察
-export default function Evidence({ code, strict, items, onChange }) {
+// only：输入页分层时只放一类（A71）："document" 客户资料（场前）/ "note" 纪要与观察（现场）；不传为全部
+export default function Evidence({ code, strict, items, onChange, only }) {
   const [tab, setTab] = useState("all");
   const [open, setOpen] = useState(null);
   const [mode, setMode] = useState(null);       // null / note
@@ -165,16 +167,16 @@ export default function Evidence({ code, strict, items, onChange }) {
 
   const shown = (items || []).filter((e) => tab === "all" || e.kind === tab);
   return (
-    <section className="pnl pad" aria-label="项目证据">
+    <section className="pnl pad" aria-label={only ? TITLE[only] : "项目证据"}>
       <div className="sb">
-        <h2 className="h2">项目证据</h2>
-        {!strict && (
+        <h2 className="h2">{only ? TITLE[only] : "项目证据"}</h2>
+        {!strict && only !== "document" && (
           <div className="row">
             <button className="btn sm" onClick={() => setMode(mode === "note" ? null : "note")}>录入纪要 / 观察</button>
           </div>
         )}
       </div>
-      {!strict && (
+      {!strict && only !== "note" && (
         <BatchUpload compact label="上传客户资料（可多选）" accept={DOC_ACCEPT} maxBytes={DOC_MAX_BYTES}
           send={(file, onProgress) => api.uploadDocument(code, file, "", onProgress)}
           onDone={() => onChange()} doneText={(ev) => `编号 ${ev.code}，正在后台解析`} />
@@ -185,13 +187,13 @@ export default function Evidence({ code, strict, items, onChange }) {
         <NoteForm code={code} onCancel={() => setMode(null)}
           onSaved={(ev) => { setMode(null); setMsg({ ok: `已保存，编号 ${ev.code}` }); onChange(); }} />
       )}
-      <div className="tabs">
+      {!only && <div className="tabs">
         {TABS.map(([k, n]) => (
           <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
             {n} {(items || []).filter((e) => k === "all" || e.kind === k).length}
           </button>
         ))}
-      </div>
+      </div>}
       <ul className="lst ev-lst">
         {shown.map((e) => {
           const st = EVIDENCE_STATUS[e.status] || EVIDENCE_STATUS.ready;

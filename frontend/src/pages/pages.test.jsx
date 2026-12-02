@@ -810,3 +810,51 @@ test("驾驶舱悬停关口：项目栏里该关口的交付件同步高亮，�
   await act(async () => stn.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })));
   expect(d1().classList.contains("hl")).toBe(false);
 });
+
+// ---- A71：输入页分层（合同 → [D2 调研包已发布] → 场前回收 → 现场访谈） ----
+const { InputPage, inputStages } = await import("./ProjectPages.jsx");
+
+test("输入分层状态：合同核对且授权签齐为已完成；D2 未发布为关口未过；自评按导入算；现场按回传与纪要算", () => {
+  const checked = { ...INTAKE, card: { ...INTAKE.card, status: "checked" }, gate1: { missing: [] } };
+  const evs = [{ kind: "interview" }, { kind: "observation" }, { kind: "document" }];
+  const r = inputStages({ intake: checked, evs, packs: [{ returned: 2 }], d2: { code: "P-01", questions: [1, 2, 3] },
+    selfevals: [{ status: "imported" }, { status: "sent" }, { status: "superseded" }], strict: false });
+  expect(r.stages.map((x) => x.name)).toEqual(["合同", "场前回收", "现场访谈"]);
+  expect(r.gate).toMatchObject({ st: "done", tip: "P-01 · 3 题" });
+  expect(r.stages[0].st).toBe("done");
+  expect(r.stages[1]).toMatchObject({ st: "doing", tip: "资料 1 · 自评答卷 1 / 2" });
+  expect(r.stages[2]).toMatchObject({ st: "doing", tip: "现场答卷回传 2 次 · 纪要 2" });
+  const none = inputStages({ intake: INTAKE, evs: [], packs: [], d2: { error: "D2 未发布" }, selfevals: [] });
+  expect(none.gate.st).toBe("todo");
+  expect(none.stages.map((x) => x.st)).toEqual(["doing", "todo", "todo"]);
+  expect(none.stages[2].tip).toBe("待 D2 发布");
+  expect(inputStages({ intake: { ...checked, gate1: { missing: ["附件三"] } } }).stages[0].st).toBe("doing");
+});
+
+test("输入页分层竖排：流程条含 D2 关口；合同已完成收起可展开；D2 未发布与未授权都提示；资料与纪要分在第 2、3 层", async () => {
+  stub.project = async () => ({ ...PROJECT, tier: "standard" });
+  stub.evidences = async () => [{ code: "D-01", kind: "document", title: "管理办法", status: "ready", created_at: "2026-11-24" },
+    { code: "I-01", kind: "interview", title: "值守访谈", status: "ready", created_at: "2026-11-25" }];
+  stub.surveyPacks = async () => [];
+  stub.selfevalPacks = async () => [];
+  stub.d2Pack = async () => { throw new Error("D2 调研包还没有发布"); };
+  stub.projectProfile = async () => ({ fields: [], missing: [] });
+  stub.intake = async () => ({ ...INTAKE, card: { ...INTAKE.card, status: "checked" }, gate1: { missing: [] } });
+  const c = await render(<InputPage code="BANK-A" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const flow = c.querySelector('nav[aria-label="输入分层"]');
+  expect([...flow.querySelectorAll("b")].map((b) => b.textContent)).toEqual(["合同", "D2 调研包", "场前回收", "现场访谈"]);
+  expect(flow.querySelector('a[href="/project/BANK-A/deliverables/D2"]')).toBeTruthy();
+  const st = [...c.querySelectorAll("section.in-stage")];
+  expect(st.map((x) => x.getAttribute("aria-label"))).toEqual(["第 1 层 · 合同", "第 2 层 · 场前回收", "第 3 层 · 现场访谈"]);
+  expect(st[1].textContent).toContain("先完成第 1 层");
+  expect(st[1].textContent).toContain("先发布 D2 调研包：D2 调研包还没有发布");
+  expect(st[1].textContent).toContain("管理办法");
+  expect(st[1].textContent).not.toContain("值守访谈");
+  expect(st[2].textContent).toContain("值守访谈");
+  expect(st[2].querySelector('a[href="/project/BANK-A/survey"]')).toBeTruthy();
+  expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
+  const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "展开要点卡与授权台账");
+  await act(async () => { btn.click(); await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('[aria-label="合同要点卡"]')).toBeTruthy();
+});

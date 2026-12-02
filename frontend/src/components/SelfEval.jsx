@@ -108,7 +108,7 @@ export default function SelfEval({ code, packs }) {
         </div>
       )}
 
-      {packs.length === 0 ? <span className="sub">先生成调研包，再从调研包拆出客户自评包。</span> : (
+      {packs.length === 0 ? <span className="sub">先发布 D2 调研包，再从调研包拆出客户自评包。</span> : (
         <div className="row" style={{ flexWrap: "wrap" }}>
           <label className="sub">调研包
             <select className="inp" value={packCode} onChange={(e) => setForm({ ...form, pack: e.target.value })}>

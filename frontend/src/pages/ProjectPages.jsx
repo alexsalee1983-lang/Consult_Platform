@@ -16,9 +16,11 @@ import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
 import Retention from "../components/Retention.jsx";
 import RunPanel from "../components/RunPanel.jsx";
+import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
 import { useAgentView } from "../components/AgentActivity.jsx";
+import { canPersist } from "../survey/draft.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -66,27 +68,164 @@ function useProject(code) {
 
 const head = (p, title) => <TopBar cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`${title} · ${p.service}`} />;
 
+// 输入页分层（A71，负责人 12-02）：合同 → [D2 调研包已发布] → 场前回收 → 现场访谈，有先后。
+// D2 调研包是输出（交付件），这里只当关口显示：未发布时场前自评、现场填答都不能开始（A59）。
+// 顶部流程条看进度，下面按层竖排；合同核对完、授权签齐后第 1 层收起成摘要。只算状态，不改各层接口。
+export function inputStages({ intake, evs, packs, d2, selfevals, strict }) {
+  const card = intake?.card;
+  const miss = intake?.gate1?.missing || [];
+  let c;
+  if (intake && !intake.intake) c = { st: "done", tip: "旧流程项目 · 要点在 D1 表单" };
+  else if (!intake) c = { st: "todo", tip: "读取中" };
+  else if (card?.status === "checked") c = miss.length ? { st: "doing", tip: `已核对 · 关口 1 还差 ${miss.length} 项` } : { st: "done", tip: `v${card.version} 已核对 · 授权已签` };
+  else if (card?.status === "extracting") c = { st: "doing", tip: "正在抽取要点" };
+  else if (card) c = { st: "doing", tip: "要点卡待核对" };
+  else c = { st: "todo", tip: strict ? "待手填要点卡" : "待上传合同" };
+  const pub = d2 && !d2.error;
+  const g = pub ? { st: "done", tip: `${d2.code} · ${d2.questions?.length || 0} 题` } : { st: "todo", tip: "未发布" };
+  const list = evs || [];
+  const docs = list.filter((e) => e.kind === "document").length;
+  const notes = list.filter((e) => e.kind === "interview" || e.kind === "observation").length;
+  const live = (selfevals || []).filter((x) => x.status !== "superseded");
+  const imp = live.filter((x) => x.status === "imported").length;
+  let v;
+  if (strict) v = { st: "doing", tip: "严格档 · 只收摘要卡" };
+  else if (live.length && imp === live.length) v = { st: "done", tip: `资料 ${docs} · 自评答卷 ${imp} / ${live.length}` };
+  else if (docs || live.length) v = { st: "doing", tip: `资料 ${docs} · 自评答卷 ${imp} / ${live.length}` };
+  else v = { st: "todo", tip: "待交资料、发自评包" };
+  const back = (packs || []).reduce((n, k) => n + (k.returned || 0), 0);
+  const s = back || notes ? { st: "doing", tip: `现场答卷回传 ${back} 次 · 纪要 ${notes}` }
+    : { st: "todo", tip: pub ? "待现场访谈" : "待 D2 发布" };
+  return {
+    gate: { key: "d2", name: "D2 调研包", ...g },
+    stages: [
+      { key: "contract", n: 1, name: "合同", title: "合同要点卡与授权", out: "范围、不包含项、档位 → D1 与立项设置", ...c },
+      { key: "prep", n: 2, name: "场前回收", title: strict ? "去标识摘要卡" : "客户资料与自评答卷", out: "资料预填与自评答案 → 答案池，自评收回后生成现场议程", ...v },
+      { key: "onsite", n: 3, name: "现场访谈", title: "调研助手与纪要补录", out: "现场答卷与纪要 → 答案池 → D3 事实清单", ...s },
+    ],
+  };
+}
+
+const STAGE_CHIP = { done: ["c-g", "已完成"], doing: ["c-a", "进行中"], todo: ["c-n", "未开始"] };
+
+function Stage({ s, last, aside, children }) {
+  const [cls, label] = STAGE_CHIP[s.st];
+  return (
+    <section className={`in-stage in-${s.st}`} id={`stage-${s.key}`} aria-label={`第 ${s.n} 层 · ${s.name}`}>
+      <div className="in-stage-rail"><span className="in-stage-num mono">{s.st === "done" ? "✓" : s.n}</span>{!last && <span className="in-stage-line" />}</div>
+      <div className="in-stage-main">
+        <div className="in-stage-hd">
+          <div>
+            <div className="cap">第 {s.n} 层 · {s.name}</div>
+            <h2 className="h2 in-stage-ttl">{s.title} <span className={`chip ${cls}`}>{label}</span></h2>
+          </div>
+          <div className="in-stage-out sub">{s.tip}<br />产出：{s.out}</div>
+        </div>
+        {aside}
+        {children}
+      </div>
+    </section>
+  );
+}
+
 export function InputPage({ code }) {
   const { p, error, load } = useProject(code);
   const [params] = useSearchParams();
   const step = params.get("new") ? 2 : 0;          // 新建项目三步：第 1 步在立项弹窗，第 2、3 步在这里
   const [evs, setEvs] = useState(null);
+  const [intake, setIntake] = useState(null);
+  const [packs, setPacks] = useState(null);
+  const [d2, setD2] = useState(null);
+  const [selfevals, setSelfevals] = useState(null);
+  const [open, setOpen] = useState(null);         // 第 1 层展开；null = 按状态（已完成收起）
   const loadEvs = useCallback(() => { api.evidences(code).then(setEvs).catch(() => setEvs([])); }, [code]);
+  const loadIntake = useCallback(() => { api.intake(code).then(setIntake).catch(() => setIntake(null)); }, [code]);
   useEffect(loadEvs, [loadEvs]);
+  useEffect(loadIntake, [loadIntake]);
+  useEffect(() => {
+    api.surveyPacks(code).then(setPacks).catch(() => setPacks([]));
+    api.d2Pack(code).then(setD2).catch((e) => setD2({ error: e.message }));
+    api.selfevalPacks(code).then(setSelfevals).catch(() => setSelfevals([]));
+  }, [code]);
   if (!p) return <Loading error={error} />;
   const strict = p.tier === "strict";
+  const { gate, stages } = inputStages({ intake, evs, packs, d2, selfevals, strict });
+  const [c, v, s] = stages;
+  const card = intake?.card;
+  const folded = c.st === "done" && card;
+  const showContract = open ?? (step > 0 || !folded);
+  const d2Link = `${base(p.code)}/deliverables/D2`;
+  const needD2 = gate.st !== "done" && (
+    <div className="note-amber" role="status">先发布 D2 调研包{d2?.error ? `：${d2.error}` : ""}。<Link to={d2Link}>去 D2</Link></div>
+  );
+  const items = (kinds) => (evs || []).filter((e) => kinds.includes(e.kind));
+  const reload = () => { load(); loadEvs(); };
   return (
     <>
       {head(p, "输入")}
-      <Intake code={p.code} step={step} />
-      <ProjectProfile code={p.code} />
-      <section className="pnl pad" aria-label="调研">
-        <div className="sb"><h2 className="h2">调研</h2><LocateLink code={p.code} node="client:evidence" /></div>
-        <div className="sub">按受访角色生成调研包、现场填答与回传在调研助手里做（全屏，现场用）。</div>
-        <Link className="btnp" to={`${base(p.code)}/survey`} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", textDecoration: "none" }}>打开调研助手</Link>
-      </section>
-      {strict ? <StrictCards code={p.code} onChange={load} />
-        : <Evidence code={p.code} strict={strict} items={evs} onChange={() => { load(); loadEvs(); }} />}
+      <nav className="in-flow pnl" aria-label="输入分层">
+        {stages.map((x, i) => (
+          <Fragment key={x.key}>
+            {i === 1 && (
+              <>
+                <span className="in-flow-arrow" aria-hidden="true">→</span>
+                <Link className={`in-flow-gate in-${gate.st}`} to={d2Link} title="D2 调研包在交付件 D2 生成，项目经理签署后发布">
+                  <span className="mono">{gate.st === "done" ? "✓" : "!"}</span><span><b>{gate.name}</b><span className="sub">{gate.tip}</span></span>
+                </Link>
+              </>
+            )}
+            {i > 0 && <span className="in-flow-arrow" aria-hidden="true">→</span>}
+            <a className={`in-flow-step in-${x.st}`} href={`#stage-${x.key}`}>
+              <span className="in-stage-num mono">{x.st === "done" ? "✓" : x.n}</span>
+              <span><b>{x.name}</b><span className="sub">{x.tip}</span></span>
+            </a>
+          </Fragment>
+        ))}
+      </nav>
+
+      <Stage s={c} aside={folded && (
+        <div className="in-stage-sum pnl">
+          {!showContract && (
+            <div className="in-kv-grid">
+              {(intake.fields || []).slice(0, 6).map((f) => (
+                <div key={f.key} className="in-kv-tile"><span className="sub">{f.name}</span><div className="in-kv-v">{card.fields[f.key]?.value || "—"}</div></div>
+              ))}
+            </div>
+          )}
+          <button className="btn sm" onClick={() => setOpen(!showContract)} aria-expanded={showContract}>{showContract ? "收起要点卡" : "展开要点卡与授权台账"}</button>
+        </div>
+      )}>
+        {showContract && <Intake code={p.code} step={step} onChange={loadIntake} />}
+        <ProjectProfile code={p.code} />
+      </Stage>
+
+      <Stage s={v} aside={<>
+        {!strict && intake?.data_refusal && <div className="note-amber" role="status">先完成第 1 层：{intake.data_refusal}</div>}
+        {needD2}
+      </>}>
+        {strict ? <StrictCards code={p.code} onChange={load} /> : (
+          <>
+            <Evidence code={p.code} strict={strict} only="document" items={items(["document"])} onChange={reload} />
+            {canPersist(p.tier) && packs && <SelfEval code={p.code} packs={packs} />}
+          </>
+        )}
+      </Stage>
+
+      <Stage s={s} last aside={needD2}>
+        <div className="pnl pad" aria-label="调研助手">
+          <ol className="in-steps">
+            <li><b>快速确认</b><span className="sub">资料与自评已答的，现场只核一句</span></li>
+            <li><b>议程</b><span className="sub">矛盾、不清楚、开放题</span></li>
+            <li><b>补问</b><span className="sub">证据不足的当场追问</span></li>
+            <li><b>回传</b><span className="sub">现场答卷进答案池</span></li>
+          </ol>
+          <div className="sb">
+            <Link className="btnp" to={`${base(p.code)}/survey`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>打开调研助手 ⤢</Link>
+            <LocateLink code={p.code} node="client:evidence" />
+          </div>
+        </div>
+        {!strict && <Evidence code={p.code} strict={strict} only="note" items={items(["interview", "observation"])} onChange={reload} />}
+      </Stage>
     </>
   );
 }
