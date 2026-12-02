@@ -28,7 +28,7 @@ FACT, CARD, TRADE, CUSTOM, CLIENT = "事实确认", "确认卡", "方案取舍",
 TYPES = (FACT, CARD, TRADE, CUSTOM, CLIENT)
 TYPE_OF = {"方案取舍": TRADE, "定制项确认": CUSTOM, "定制项审批": CUSTOM, "客户意见": CLIENT, "意见处理": CLIENT}
 GATE_KINDS = frozenset({"方案取舍", "定制项确认", "定制项审批", "客户意见", "意见处理", "发现表确认", "来源冲突",
-                        "修订冲突", "跨文件冲突"})
+                        "修订冲突", "跨文件冲突", "影响卡"})   # 影响卡：五期 A66 冻结点
 OWNER_OF = {"定制项审批": "manager"}          # 结构类定制项只有项目经理能处理（customizations.check_can_resolve）
 FACT_DELIVERABLE = "D3"
 FACT_OPEN = {"pending": "consultant", "evidence": "client"}   # evidence：A60 待补证，等客户补证
