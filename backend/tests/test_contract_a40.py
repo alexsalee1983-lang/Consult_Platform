@@ -203,6 +203,8 @@ def test_minutes_import_runs_agent_and_deletes_text(proj_client, fake_store, mon
     st = c.get(f"/api/projects/{code}/contract/minutes").json()
     assert st["status"] == "done" and st["result"]["filled"][0]["question"] == qid
     assert st["result"]["change_orders"][0]["affects"] == ["D6"]
+    assert st["result"]["change_orders"][0]["id"]                          # 五期 A73：变更单已落库
+    assert c.get(f"/api/projects/{code}/change-orders").json()["items"][0]["source"] == "会议纪要"
     with SessionLocal() as db:
         for a in db.scalars(select(AuditLog).where(AuditLog.action == cc.ACTION, AuditLog.project_code == code)):
             assert "自建核心团队" not in (a.detail or "")

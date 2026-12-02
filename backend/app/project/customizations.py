@@ -36,9 +36,10 @@ from ..products import config
 from ..services import guard
 from . import configs, deliverables
 
-SOURCES = {"d1": "D1 客户要求栏", "chat": "顾问对话", "editor": "编辑器", "files": "文件清单"}   # files：五期 A61 多文件交付件增减文件
+SOURCES = {"d1": "D1 客户要求栏", "chat": "顾问对话", "editor": "编辑器", "files": "文件清单",
+           "change": "变更单"}   # files：五期 A61 多文件交付件增减文件；change：五期 A73 项目经理确认的变更单
 LAYERS = ("红线与资质", "客户书面要求", "项目定制项", "行业", "公司做法与黄金样例", "产品默认大纲")
-LAYER_OF = {"d1": 1, "chat": 2, "editor": 2, "files": 2}
+LAYER_OF = {"d1": 1, "chat": 2, "editor": 2, "files": 2, "change": 1}
 KIND_NAMES = {"form": "形式类", "wording": "口径类", "structure": "结构类"}
 UPSTREAM = "定制项变更"
 STATUS_NAMES = {"proposed": "待顾问确认", "pending_pm": "待项目经理确认", "active": "已生效", "used": "已用（一次性）",
