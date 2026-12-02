@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>示意 26 · 严格档交付件页（占位符、只收摘要卡）</title>
+<style>
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:14px/1.7 "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;min-width:1360px}
+.demo{display:flex;gap:8px;align-items:center;padding:6px 24px;background:var(--vio-d);border-bottom:1px solid var(--ln);font-size:12.5px;color:var(--vio)}
+.demo b{cursor:pointer;border:1px solid var(--vio);border-radius:6px;padding:0 8px;font-weight:400}.demo b.on{background:var(--vio);color:var(--obs)}
+.top{display:flex;align-items:center;gap:10px;padding:12px 24px;border-bottom:1px solid var(--ln);background:var(--s1)}
+.cap0{color:var(--tx3);font-size:12px}h1{font-size:20px;margin:0}.sp{flex:1}
+.chip{display:inline-block;font-size:12px;border:1px solid var(--ln2);border-radius:10px;padding:0 9px;color:var(--tx2)}
+.c-am{color:var(--amber);border-color:var(--amber)}.c-ok{color:var(--ok);border-color:var(--ok)}.c-cy{color:var(--cyan);border-color:var(--cyan)}
+.btn{background:var(--amber);color:var(--obs);border:0;border-radius:7px;padding:7px 16px;font:inherit;font-weight:600;cursor:pointer}
+.btn[disabled]{background:var(--s3);color:var(--tx3);cursor:not-allowed}
+.kb3{display:grid;grid-template-columns:230px minmax(0,1fr) 300px;gap:16px;padding:16px 24px}
+.pnl{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.cap{font-size:12.5px;color:var(--tx3);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.toc div{padding:3px 6px;border-radius:6px;cursor:pointer;font-size:13px;display:flex;gap:6px;align-items:center}
+.toc div:hover{background:var(--s2)}.toc .dot{width:7px;height:7px;border-radius:50%;background:var(--tx3);flex:none}
+.toc .lk{margin-left:auto;font-size:11px;color:var(--ok)}.toc .ed{margin-left:auto;font-size:11px;color:var(--amber)}
+.chk{font-size:13px;display:flex;gap:6px;padding:2px 0}.chk .y{color:var(--ok)}.chk .w{color:var(--amber)}
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.lst{list-style:none;margin:0;padding:0;font-size:13px}.lst li{padding:3px 0;border-bottom:1px solid var(--ln)}
+.mono{font-family:Consolas,monospace;color:var(--cyan)}.sub{color:var(--tx3);font-size:12.5px}
+.note{padding:9px 12px;border-radius:6px;background:var(--amber-d);border-left:2px solid var(--amber);font-size:13.5px;color:var(--tx2);margin:12px 24px 0}
+.ph{color:var(--vio);background:var(--vio-d);border-radius:4px;padding:0 3px}.src{color:var(--cyan);font-size:12px}
+.off{color:var(--tx3);text-decoration:line-through}
+</style></head><body>
+<div class="top"><span class="cap0">GRID-B · D4</span><h1>差距分析报告</h1><span class="chip c-am">严格档</span><span class="chip c-cy">起草中</span><span class="sp"></span>
+<button class="btn2">导出 Word（占位符版本）</button><span class="off">改完传回</span></div>
+<div class="note">严格档项目：这里只写占位符版本（【客户】【系统A】【人员1】），来源标 [S-xx]，不写真名、IP、产品名和原话，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。</div>
+<div class="kb3">
+<div>
+  <div class="pnl"><div class="cap">现在要你做</div><div class="chk"><span class="w">●</span>处理右边 2 张待你定</div></div>
+  <div class="pnl"><div class="cap">起草依据 · 摘要卡 <span class="mono">3 张</span></div>
+    <div class="sub">客户同意 TY-01（2026-11-30）。正文引用写 [S-xx]，上传或撤下在项目驾驶舱。</div>
+    <ul class="lst"><li><span class="mono">S-01</span> 值班制度 <span class="sub">· 约 10 人</span></li><li><span class="mono">S-02</span> 告警分级</li><li><span class="mono">S-03</span> 事件处置流程</li></ul></div>
+  <div class="pnl"><div class="cap">录入客户意见</div><div class="sub">客户批注过的 Word 留在现场，整理成去标识摘要后逐条录入，只写占位符；含真名、系统名、原话的整批不收。</div></div>
+  <div class="pnl toc"><div class="cap">目录</div><div><span class="dot"></span>1 总体结论</div><div><span class="dot"></span>2 值班与人员</div><div><span class="dot"></span>3 告警与处置</div></div>
+</div>
+<div>
+  <div class="tabs"><span class="tab on">正文 · Word</span></div>
+  <div class="paper">
+    <h3>2 值班与人员</h3>
+    <div class="p"><span class="ph">【客户】</span>安全运营目前由<span class="ph">【人员1】</span>兼管，夜间无专人值守 <span class="src">[S-01]</span>；<span class="ph">【系统A】</span>告警未分级推送 <span class="src">[S-02]</span>。</div>
+    <div class="p">差距：与目标运营模式相比，缺少 7×24 值守安排和分级响应时限（差距分析、符合性初判，不构成测评结论）。</div>
+    <h4>不出现在本页的东西</h4>
+    <div class="sub">客户原始资料、访谈纪要、合同、Word 批注、证据原文片段——严格档一律不进平台，只有摘要卡。</div>
+  </div>
+</div>
+<div>
+  <div class="pnl"><div class="cap">待你定 <span class="mono">2</span></div>
+    <ul class="lst"><li>证据不足：告警分级口径没有摘要卡支撑，请在现场补一张</li><li>客户意见 · 第 2 章：【客户】希望写明【系统A】值守口径</li></ul></div>
+</div>
+</div>
+</body></html>

@@ -22,6 +22,7 @@ from ..core.db import utcnow
 from ..models import Agent, Confirmation, Project, User
 from ..services import guard
 from . import card_model, deliverables, judgment
+from . import cards as summary_cards
 
 KINDS = ("方案取舍", "来源冲突", "证据不足", "范围确认", "入库确认", "知识不足",   # 知识不足：三期 A12，平台按槽位发
          "发现表确认")                                                     # 四期 D4：差距分析后平台发（runs）
@@ -146,6 +147,13 @@ def create_feedback(db: Session, user: User, project: Project, d, items: list[tu
             raise ConfirmationError(422, f"{d.code} 没有第 {seq} 章")
         clean.append((seq, text))
     _guard(db, user, project, action, "\n".join(t for _, t in clean), kind=FEEDBACK_KIND)
+    if project.tier == "strict":   # 五期 A70：严格档客户意见也只收占位符版本（红线 5），审计只记命中类别
+        problems = sorted({k for _, t in clean for k in summary_cards.placeholder_problems(t)})
+        if problems:
+            audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
+                         reason="placeholder", categories=problems, kind=FEEDBACK_KIND)
+            db.commit()
+            raise ConfirmationError(422, f"严格档只收占位符版本（【客户】【系统A】【人员1】），命中：{'、'.join(problems)}；没有保存")
     cards = []
     for seq, text in clean:
         c = Confirmation(project_id=project.id, kind=FEEDBACK_KIND,
