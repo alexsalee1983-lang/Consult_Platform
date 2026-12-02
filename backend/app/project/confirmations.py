@@ -21,7 +21,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import Agent, Confirmation, Project, User
 from ..services import guard
-from . import card_model, deliverables, judgment
+from . import card_cap, card_model, deliverables, judgment
 
 KINDS = ("方案取舍", "来源冲突", "证据不足", "范围确认", "入库确认", "知识不足",   # 知识不足：三期 A12，平台按槽位发
          "发现表确认")                                                     # 四期 D4：差距分析后平台发（runs）
@@ -119,6 +119,7 @@ def create(db: Session, user: User, project: Project, agent: Agent, args: dict) 
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  confirmation_id=c.id, kind=kind, agent=agent.code, options=len(options),
                  deliverable=dcode or None)
+    card_cap.on_created(db, c)                 # 五期 A67：超上限按推荐自动处理并抽检；推翻率高的类照常出
     db.commit()
     db.refresh(c)
     return c, True
@@ -183,6 +184,7 @@ def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resoluti
         resolution = next(f"选 {o['key']}：{o['text']}" for o in c.options if o.get("key") == choice)
     c.status, c.choice, c.resolution = "resolved", choice, resolution
     c.resolved_by, c.resolved_at = user.username, utcnow()
+    card_cap.on_resolved(c)                    # 五期 A67：照常出的待抽检卡按是否照推荐记结论
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=c.project.code,
                  confirmation_id=c.id, choice=choice or None, with_comment=commented)
     judgment.capture_card(db, c, commented)

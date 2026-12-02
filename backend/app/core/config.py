@@ -104,6 +104,9 @@ class Settings(BaseSettings):
     kb_sample_fail_max: float = 0.1
     # 四期 E3① 答案池：自动确认的事实按此比例随机进人工抽检队列；自适应调比由 F5（#473）替换 survey.spot_rate()
     survey_spot_rate: float = 0.1
+    # 五期 A67 卡片上限与抽检：每份交付件最多同时出几张待处理卡，超出的可自动处理卡按推荐自动处理，按比例进抽检
+    card_cap: int = 5
+    card_spot_rate: float = 0.2
     # 五期 B32 专家校准（app/services/calibration.py）：按类别算专家与 Agent 判断的 Cohen's kappa，配对数够时
     # kappa ≥ OK 的类别抽检比例乘 RELAX，< LOW 的乘 TIGHTEN（封顶 1）；GOLDEN_PATH 为黄金样例基线标签 YAML（私有资料仓）
     calibration_kappa_ok: float = 0.6

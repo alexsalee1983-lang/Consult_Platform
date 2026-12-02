@@ -109,6 +109,8 @@ class Confirmation(Base):
     # 提醒阶段 0 / 1 三个工作日未处理已提醒 / 2 七天未处理已升级项目经理（app/project/loops.py）
     subject: Mapped[str] = mapped_column(String(64), server_default="")
     remind_stage: Mapped[int] = mapped_column(Integer, server_default="0")
+    # 五期 A67（主链 0068）：抽检状态 "" / pending / passed / failed（app/project/card_cap.py）
+    spot_check: Mapped[str] = mapped_column(String(8), server_default="", default="")
 
     project: Mapped[Project] = relationship(back_populates="confirmations")
 
