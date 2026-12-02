@@ -16,7 +16,7 @@ vi.mock("../auth.jsx", async (orig) => ({
 }));
 
 const { default: Login } = await import("./Login.jsx");
-const { BlockSources, Toc, withInserted } = await import("./Deliverable.jsx");
+const { Toc, withInserted } = await import("./Deliverable.jsx");
 const { default: Projects } = await import("./Projects.jsx");
 const { default: Overview } = await import("./Overview.jsx");
 const { OutputPage, ProjectLayout, RequirementsPage, SettingsPage } = await import("./ProjectPages.jsx");
@@ -163,7 +163,7 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
   expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
   expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("全景3");
-  expect(rail.querySelector('a[href="/chat/BANK-A"]').textContent).toBe("顾问对话");
+  expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   const chain = [...rail.querySelectorAll('[aria-label="交付链"] a')];
   expect(chain.map((a) => a.textContent)).toEqual(["输入", "需求1", "分析", "输出"]);
   expect(chain.map((a) => a.dataset.state)).toEqual(["cur", "todo", "todo", "todo"]);
@@ -175,23 +175,6 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   expect(c.textContent).toContain("BANK-A / 输出 / D1");
   expect(c.textContent).toContain("交付件页");
   expect(c.querySelector("nav.tabs")).toBeNull();
-});
-
-test("需求页：定制项列来源与生效状态，另有修订指令、决定记录、变更单三类", async () => {
-  stub.project = async () => PROJECT;
-  stub.customizations = async () => ({ needs_update: {}, items: [
-    { id: 3, code: "C-3", text: "统一称“安全运营中心”", source_name: "合同", kind_name: "口径", status: "active", status_name: "生效", deliverable: null },
-    { id: 4, code: "C-4", text: "出具等保测评结论", source_name: "顾问对话", kind_name: "口径", status: "unacceptable", status_name: "不可接受", reason: "资质边界", deliverable: null }] });
-  const c = await render(<RequirementsPage code="BANK-A" />);
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  expect([...c.querySelectorAll('nav[aria-label="需求分类"] button')].map((b) => b.textContent.replace(/\s.*$/, "")))
-    .toEqual(["定制项", "修订指令", "决定记录", "变更单"]);
-  const rows = [...c.querySelectorAll('section[aria-label="定制项"] tbody tr')];
-  expect(rows.length).toBe(2);
-  expect(rows[1].textContent).toContain("资质边界");
-  expect(rows[1].querySelector(".chip.c-r").textContent).toBe("不可接受");
-  await act(async () => [...c.querySelectorAll('nav[aria-label="需求分类"] button')][3].click());
-  expect(c.querySelector('section[aria-label="变更单"]').textContent).toContain("超出合同范围");
 });
 
 test("输出页：列出交付件，每条有“⌖ 全景”回到对应节点", async () => {
@@ -232,7 +215,7 @@ test("抽屉：✕ 关闭，“查看全部”跳子页面", async () => {
 
 // ---- 四期 A26 交付件页四模式 ----
 const { default: Deliverable } = await import("./Deliverable.jsx");
-const { modeOf, separationNote, reviseNote } = await import("../delivModes.js");
+const { modeOf, separationNote, reviseNote, statusLabel, nowTodos } = await import("../delivModes.js");
 
 test("交付件模式：由状态推出 ① 起草 ② 评审与修订 ③ 定稿签署 ④ 客户确认", () => {
   expect(modeOf({ status: "drafting" }, { status: "drafting", latest_review: null })).toBe(0);
@@ -247,7 +230,10 @@ test("交付件模式：由状态推出 ① 起草 ② 评审与修订 ③ 定�
 
 const DELIV = {
   code: "D4", title: "差距分析报告", status: "review", revision: 1, updated_by: "u2", updated_at: "2026-11-25T08:00:00Z",
-  sections: [], totals: { evidence: 0, knowledge: 0, inferred: 0, knowledge_updates: 0 },
+  sections: [], totals: { evidence: 0, knowledge: 0, inferred: 0, knowledge_updates: 0 }, edit: "doc",
+  tabs: [{ format: "docx", label: "现状评估报告 · Word", view: "doc", components: ["现状评估报告"] },
+    { format: "xlsx", label: "发现表、成熟度初判 · Excel", view: "findings", components: ["发现表", "成熟度初判"] },
+    { format: "pptx", label: "分析汇报 PPT", view: "slides", components: ["分析汇报 PPT"] }],
 };
 const SO = {
   deliverable: "D4", status: "review", revision: 1, gate: true, reasons: [], latest_review: null, history: [],
@@ -267,7 +253,8 @@ function stubDeliverable(d, so) {
 test("交付件页 ③ 定稿签署：写签分离时签署按钮禁用并给出中文原因", async () => {
   stubDeliverable(DELIV, SO);
   const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
-  expect(c.querySelector('[aria-current="step"]')?.textContent).toContain("定稿签署");
+  expect(c.querySelector('[aria-label="状态"]').textContent).toBe("待项目经理签署");
+  expect(c.querySelector('[aria-label="交付件模式"]')).toBeNull();   // A55：一个状态，不再列模式条
   expect(c.textContent).toContain("不能签署自己写的对客户交付件");
   const sign = [...c.querySelectorAll("button")].find((b) => b.textContent === "签署");
   expect(sign.disabled).toBe(true);
@@ -279,7 +266,7 @@ test("交付件页 ④ 客户确认：录入客户意见生成确认卡", async 
     { ...SO, status: "signed", sign_block: "" });
   stub.clientFeedback = async (code, dcode, items) => { sent.push(items); return { confirmations: [11] }; };
   const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
-  expect(c.querySelector('[aria-current="step"]')?.textContent).toContain("客户确认");
+  expect(c.querySelector('[aria-label="状态"]').textContent).toBe("已签署");
   const box = c.querySelector('textarea[aria-label="第 1 条客户意见"]');
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, "BANK-A 希望写明白班人数口径");
@@ -302,7 +289,7 @@ test("D3 批量签：只能勾选门禁 0 问题的，签后逐份回报", async
   stub.batchSign = async (items) => { signed.push(items); return [{ project: "BANK-A", deliverable: "D3", ok: true }]; };
   const c = await render(<Deliverable code="BANK-A" dcode="D3" />);
   expect(c.textContent).toContain("对内交付件，不要求写签分离");
-  expect(c.textContent).toContain("核对并签署（一步完成）");
+  expect([...c.querySelectorAll('[aria-label="现在要你做"] button')].some((b) => b.textContent === "核对并签署")).toBe(true);
   const boxes = c.querySelectorAll('section[aria-label="D3 批量签"] input[type=checkbox]');
   expect(boxes[1].disabled).toBe(true);
   await act(async () => { boxes[0].click(); });
@@ -469,6 +456,125 @@ test("写大纲那一行右边直接并排“按表单成稿”“按合同生�
   expect(calls).toEqual(["form", "合同.docx"]);
 });
 
+// ---- 五期 A55 交付件页四样统一：现在要你做 / 预览页签 / 待确认卡 / 一个状态；工具类只读、文稿类标人工定稿 ----
+test("A55 一个状态 + 现在要你做：一行一件，核对通过不显示，做完消失", () => {
+  const sec = [{ seq: 1, title: "现状", current_version: 1, unresolved: [], knowledge_updates: [] }];
+  expect(statusLabel({ sections: [] }, { status: "drafting" })).toBe("草稿 · 顾问审核");
+  expect(statusLabel({ sections: [] }, { status: "not_started" })).toBe("等待起草");
+  expect(statusLabel({}, { status: "review" })).toBe("待项目经理签署");
+  expect(statusLabel({}, { status: "signed" })).toBe("已签署");
+  // 没正文：只有一行“等待起草”
+  expect(nowTodos({ d: { sections: [] }, so: { status: "not_started" } }).map((x) => x.text)).toEqual(["等待起草"]);
+  // 起草中：卡片、核对没过的原因、提交各一行；门禁过了只剩“审一遍”和“提交”
+  const rows = nowTodos({ d: { sections: sec }, so: { status: "drafting", gate: false, reasons: ["还没有完成的质量评审", "评审 Agent 提出 2 项阻断问题未处理：修改后重新评审，或由项目经理写理由驳回"] }, cards: 3 });
+  expect(rows.map((x) => x.act || x.key)).toEqual(["cards", "read", "review", "blocking", "submit"]);
+  expect(rows[0].text).toBe("处理 3 张待确认卡");
+  expect(rows.at(-1).text).toBe("提交签署（还差 2 项）");
+  const ok = nowTodos({ d: { sections: sec }, so: { status: "drafting", gate: true, reasons: [] } });
+  expect(ok.map((x) => x.text)).toEqual(["审一遍正文", "提交项目经理签署"]);
+  // 工具类不出“审一遍正文”
+  expect(nowTodos({ d: { sections: sec }, so: { status: "drafting", gate: true, reasons: [] }, edit: "tool" }).map((x) => x.key)).toEqual(["submit"]);
+  // 待签署：项目经理看到“签署”，其他人只看到等待
+  expect(nowTodos({ d: { sections: sec }, so: { status: "review", gate: true }, isManager: true })[0].act).toBe("sign");
+  expect(nowTodos({ d: { sections: sec }, so: { status: "review", gate: true } })[0].text).toBe("等项目经理签署");
+  // 已签署且无变化：没有要做的事
+  expect(nowTodos({ d: { sections: sec }, so: { status: "signed" } })).toEqual([]);
+});
+
+test("A55 交付件页：不显示程序核对面板、来源标注、模式条、生成方式；文稿类章节标人工定稿", async () => {
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [
+    { seq: 1, title: "现状概述", current_version: 2, unresolved: [], knowledge_updates: [], human_final: true }] },
+  { ...SO, status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  stub.section = async () => ({ seq: 1, title: "现状概述", current_version: 2, version: 2, body: "BANK-A 值班交接为纸质记录 [O-01] [L2-OPS-SOC-TPL-001]。",
+    sources: { evidence: [{ ref: "O-01", found: true }] }, note: "", author: "u1", agent_code: "", created_at: null, versions: [], blocks: [{ i: 0 }] });
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  for (const label of ["质量门禁", "来源构成", "本章来源", "交付件模式", "签署流程", "项目定制项"]) {
+    expect(c.querySelector(`[aria-label="${label}"]`)).toBeNull();
+  }
+  expect(c.textContent).not.toContain("按段看来源");
+  expect(c.textContent).not.toContain("report-writer");
+  const doc = c.querySelector('[aria-label="章节正文"]');
+  expect(doc.textContent).toContain("纸质记录");
+  expect(doc.textContent).not.toContain("O-01");
+  expect(doc.querySelector("sup.src")).toBeNull();
+  expect(doc.textContent).toContain("人工定稿");
+  expect(c.querySelector('[aria-label="目录"]').textContent).toContain("人工定稿");
+  expect([...c.querySelectorAll('[aria-label="组件切换"] button')].map((b) => b.textContent))
+    .toEqual(["现状评估报告 · Word", "发现表、成熟度初判 · Excel", "分析汇报 PPT"]);
+  expect(c.querySelector('[aria-label="成熟度与符合性"]')).not.toBeNull();   // 五期 A74：成熟度图从分析页移到 D4
+  expect(c.querySelector('[aria-label="现在要你做"]').textContent).toContain("提交项目经理签署");
+  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "修改本章")).toBe(true);
+  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "改完传回")).toBe(true);
+});
+
+test("A55 工具类交付件（D3）只读：没有改稿入口，提示改生成依据", async () => {
+  stubDeliverable({ ...DELIV, code: "D3", title: "事实清单", status: "drafting", edit: "tool",
+    tabs: [{ format: "xlsx", label: "事实清单表 · Excel", view: "table", components: ["事实清单表"] }, { format: "docx", label: "事实清单文稿 · Word", view: "doc", components: ["事实清单文稿"] }],
+    sections: [{ seq: 1, title: "组织与人员", current_version: 1, unresolved: [], knowledge_updates: [], human_final: false }] },
+  { ...SO, deliverable: "D3", status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  stub.section = async () => ({ seq: 1, title: "组织与人员", current_version: 1, version: 1, body: "值班 3 人", sources: {}, note: "", author: "u1", agent_code: "", created_at: null, versions: [] });
+  const c = await render(<Deliverable code="BANK-A" dcode="D3" />);
+  expect(c.textContent).toContain("只读：由程序按依据生成");
+  expect(c.querySelector('[aria-label="事实清单表 · Excel"]').textContent).toContain("只读");
+  await act(async () => { [...c.querySelectorAll('[aria-label="组件切换"] button')][1].click(); });
+  expect(c.querySelector('[aria-label="章节正文"]').textContent).toContain("值班 3 人");
+  const names = [...c.querySelectorAll("button")].map((b) => b.textContent);
+  for (const n of ["修改本章", "写正文", "改大纲", "改完传回", "不满意，刷新"]) expect(names).not.toContain(n);
+  expect(c.querySelector('[aria-label="审阅清单"]')).toBeNull();
+  expect(c.textContent).not.toContain("人工定稿");
+});
+
+// ---- 五期 A56 只有你知道的 + 项目画像：字段由产品配置声明，立项与 D1 一次收齐，D5、D7、D8 自动带入 ----
+test("A56 现在要你做：缺必填的“只有你知道的”出一行，起草前也问", () => {
+  const sec = [{ seq: 1, title: "现状", current_version: 1, unresolved: [], knowledge_updates: [] }];
+  expect(nowTodos({ d: { sections: [] }, so: { status: "not_started" }, ask: 2 }).map((x) => x.text)).toEqual(["补 2 项只有你知道的", "等待起草"]);
+  expect(nowTodos({ d: { sections: sec }, so: { status: "drafting", gate: true, reasons: [] }, ask: 1 }).map((x) => x.key)).toEqual(["ask", "read", "submit"]);
+  expect(nowTodos({ d: { sections: sec }, so: { status: "drafting", gate: true, reasons: [] } }).map((x) => x.key)).toEqual(["read", "submit"]);
+});
+
+test("A56 D5 页：项目画像已填的自动带入，只存改过的项", async () => {
+  const saved = [];
+  stubDeliverable({ ...DELIV, code: "D5", title: "设计方案", status: "drafting",
+    sections: [{ seq: 1, title: "目标运营模型", current_version: 1, unresolved: [], knowledge_updates: [] }] },
+  { ...SO, deliverable: "D5", status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  stub.section = async () => ({ seq: 1, title: "目标运营模型", current_version: 1, version: 1, body: "草稿", sources: {}, note: "", author: "u1", agent_code: "", created_at: null, versions: [] });
+  stub.projectProfile = async (code, dcode) => (dcode === "D5" ? { missing: ["budget"], fields: [
+    { key: "headcount_cap", label: "编制上限", hint: "例如 专职 6 人", required: true, profile: true, section: "目标运营模型", value: "专职 6 人" },
+    { key: "budget", label: "预算区间与周期", hint: "例如 首年 300 万", required: true, profile: true, section: "", value: "" }] } : null);
+  stub.saveProjectProfile = async (code, values) => { saved.push(values); return { changed: Object.keys(values) }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D5" />);
+  const panel = c.querySelector('[aria-label="只有你知道的"]');
+  expect(panel.textContent).toContain("编制上限 * · 已从项目画像带入");
+  expect(panel.querySelector('textarea[aria-label="编制上限"]').value).toBe("专职 6 人");
+  expect(c.querySelector('[aria-label="现在要你做"]').textContent).toContain("补 1 项只有你知道的");
+  const box = panel.querySelector('textarea[aria-label="预算区间与周期"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(box, "首年 300～500 万");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { [...panel.querySelectorAll("button")].find((b) => b.textContent === "保存").click(); });
+  expect(saved).toEqual([{ budget: "首年 300～500 万" }]);
+});
+
+// ---- 五期 A57 定制项整份去掉：项目经理确认后变灰只读，不出“现在要你做” ----
+test("A57 去掉的交付件：状态“已去掉”、说明定制项，无待办、无改稿入口", async () => {
+  stubDeliverable({ ...DELIV, code: "D6", title: "实施计划", status: "not_started", dropped: 3,
+    sections: [{ seq: 1, title: "路线图", current_version: 1, unresolved: [], knowledge_updates: [] }] },
+  { ...SO, deliverable: "D6", status: "drafting", gate: true, sign_block: "" });
+  stub.reviewList = async () => ({ ...RL, items: [], sections: [] });
+  stub.section = async () => ({ seq: 1, title: "路线图", current_version: 1, version: 1, body: "草稿", sources: {}, note: "", author: "u1", agent_code: "", created_at: null, versions: [] });
+  const c = await render(<Deliverable code="BANK-A" dcode="D6" />);
+  expect(c.querySelector('[aria-label="状态"]').textContent).toBe("已去掉");
+  expect(c.querySelector('[aria-label="已去掉"]').textContent).toContain("定制项 C-3");
+  expect(c.querySelector('[aria-label="现在要你做"]')).toBeNull();
+  expect(c.querySelector('[aria-label="只有你知道的"]')).toBeNull();
+  const names = [...c.querySelectorAll("button")].map((b) => b.textContent);
+  for (const n of ["修改本章", "写正文", "改完传回"]) expect(names).not.toContain(n);
+});
+
 // ---- 四期 A35 改稿：审阅清单、不满意刷新先问原因 ----
 const RL = {
   round: 2, refresh: { status: "", error: "" }, refresh_max: 2,
@@ -519,7 +625,7 @@ test("交付件页 A35③：切到 PPT 选页选元素改要点，切到 Excel �
   stub.findingAction = async (code, fid, body) => { sent.push(["row", fid, body]); return { fid, op: body.action, synced: [{ deliverable: "D4", seq: 1, version: 3 }] }; };
   const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
   const tabs = c.querySelector('[aria-label="组件切换"]');
-  await act(async () => { [...tabs.querySelectorAll("button")].find((b) => b.textContent === "PPT 汇报").click(); });
+  await act(async () => { [...tabs.querySelectorAll("button")].find((b) => b.textContent === "分析汇报 PPT").click(); });
   const ppt = c.querySelector('[aria-label="PPT 汇报"]');
   expect(ppt.textContent).toContain("需更新");
   await act(async () => { [...ppt.querySelectorAll('[aria-label="页缩略图"] button')][1].click(); });
@@ -529,7 +635,7 @@ test("交付件页 A35③：切到 PPT 选页选元素改要点，切到 Excel �
   await act(async () => { [...ppt.querySelectorAll("button")].find((b) => b.textContent === "改这一处").click(); });
   expect(sent[0]).toEqual(["page", 2, { action: "edit", element: "point", index: 0, text: "夜间由外包值守" }]);
   expect(ppt.textContent).toContain("标人工定稿");
-  await act(async () => { [...tabs.querySelectorAll("button")].find((b) => b.textContent === "Excel 发现表").click(); });
+  await act(async () => { [...tabs.querySelectorAll("button")].find((b) => b.textContent === "发现表、成熟度初判 · Excel").click(); });
   const xl = c.querySelector('[aria-label="Excel 发现表"]');
   expect(xl.textContent).toContain("PPT 第 2 页");
   await act(async () => { xl.querySelector("tbody tr").click(); });
@@ -616,21 +722,6 @@ test("旧流程项目不显示合同要点卡", async () => {
   expect(c.textContent).toBe("");
 });
 
-test("五期 B30 按段看来源：每段显示知识编号 + 版本、项目事实、Agent 生成 / 顾问手写", async () => {
-  const blocks = [
-    { i: 0, text: "日志集中采集 [L2-OPS-SOC-TPL-001]。", origin: "agent", labels: ["L2-OPS-SOC-TPL-001 v1", "Agent 生成"] },
-    { i: 1, text: "访谈确认值守外包 [I-01]。", origin: "manual", labels: ["项目事实 I-01", "顾问手写"] },
-    { i: 2, text: "引用 [L9-X]。", origin: "manual", labels: ["L9-X（核对不上）", "顾问手写"] },
-  ];
-  const c = await render(<BlockSources blocks={blocks} />);
-  const items = c.querySelectorAll("li");
-  expect(items.length).toBe(3);
-  expect(items[0].textContent).toContain("第 1 段");
-  expect(items[0].textContent).toContain("L2-OPS-SOC-TPL-001 v1");
-  expect(items[1].textContent).toContain("顾问手写");
-  expect(items[2].textContent).toContain("核对不上");
-});
-
 test("五期 B30 写稿助手插入内容随保存带上：去空、截断、最多 50 段", () => {
   expect(withInserted(undefined, "  ")).toEqual([]);
   expect(withInserted(["a"], " b ")).toEqual(["a", "b"]);
@@ -672,7 +763,8 @@ test("左栏统一：进项目后同一栏换成项目栏，全局导航收成�
   const kb = aside.querySelector('[aria-label="全局导航"] button[aria-label="知识中心"]');
   expect(c.querySelector('[role="menu"]')).toBeNull();
   await act(async () => kb.click());
-  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/search"]')).toBeTruthy();
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/health"]')).toBeTruthy();
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/search"]')).toBeNull();   // 五期 A64
 });
 
 test("左上角标志：项目里点它回到首页（整体桌面）", async () => {
@@ -701,4 +793,112 @@ test("驾驶舱悬停关口：项目栏里该关口的交付件同步高亮，�
   expect(d1().classList.contains("hl")).toBe(true);
   await act(async () => stn.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })));
   expect(d1().classList.contains("hl")).toBe(false);
+});
+
+// ---- A71：输入页分层（合同 → [D2 调研包已发布] → 场前回收 → 现场访谈） ----
+const { InputPage, inputStages } = await import("./ProjectPages.jsx");
+
+test("输入分层状态：合同核对且授权签齐为已完成；D2 未发布为关口未过；自评按导入算；现场按回传与纪要算", () => {
+  const checked = { ...INTAKE, card: { ...INTAKE.card, status: "checked" }, gate1: { missing: [] } };
+  const evs = [{ kind: "interview" }, { kind: "observation" }, { kind: "document" }];
+  const r = inputStages({ intake: checked, evs, packs: [{ returned: 2 }], d2: { code: "P-01", questions: [1, 2, 3] },
+    selfevals: [{ status: "imported" }, { status: "sent" }, { status: "superseded" }], strict: false });
+  expect(r.stages.map((x) => x.name)).toEqual(["合同", "场前回收", "现场访谈"]);
+  expect(r.gate).toMatchObject({ st: "done", tip: "P-01 · 3 题" });
+  expect(r.stages[0].st).toBe("done");
+  expect(r.stages[1]).toMatchObject({ st: "doing", tip: "资料 1 · 自评答卷 1 / 2" });
+  expect(r.stages[2]).toMatchObject({ st: "doing", tip: "现场答卷回传 2 次 · 纪要 2" });
+  const none = inputStages({ intake: INTAKE, evs: [], packs: [], d2: { error: "D2 未发布" }, selfevals: [] });
+  expect(none.gate.st).toBe("todo");
+  expect(none.stages.map((x) => x.st)).toEqual(["doing", "todo", "todo"]);
+  expect(none.stages[2].tip).toBe("待 D2 发布");
+  expect(inputStages({ intake: { ...checked, gate1: { missing: ["附件三"] } } }).stages[0].st).toBe("doing");
+});
+
+test("输入页分层竖排：流程条含 D2 关口；合同已完成收起可展开；D2 未发布与未授权都提示；资料与纪要分在第 2、3 层", async () => {
+  stub.project = async () => ({ ...PROJECT, tier: "standard" });
+  stub.evidences = async () => [{ code: "D-01", kind: "document", title: "管理办法", status: "ready", created_at: "2026-11-24" },
+    { code: "I-01", kind: "interview", title: "值守访谈", status: "ready", created_at: "2026-11-25" }];
+  stub.surveyPacks = async () => [];
+  stub.selfevalPacks = async () => [];
+  stub.d2Pack = async () => { throw new Error("D2 调研包还没有发布"); };
+  stub.projectProfile = async () => ({ fields: [], missing: [] });
+  stub.intake = async () => ({ ...INTAKE, gate1: { missing: [] }, card: { ...INTAKE.card, status: "checked",
+    fields: { ...INTAKE.card.fields, payments: { value: "", state: "clarify", source: "" } } } });
+  const c = await render(<InputPage code="BANK-A" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const flow = c.querySelector('nav[aria-label="输入分层"]');
+  expect([...flow.querySelectorAll("b")].map((b) => b.textContent)).toEqual(["合同", "D2 调研包", "场前回收", "现场访谈"]);
+  expect(flow.querySelector('a[href="/project/BANK-A/deliverables/D2"]')).toBeTruthy();
+  const st = [...c.querySelectorAll("section.in-stage")];
+  expect(st.map((x) => x.getAttribute("aria-label"))).toEqual(["第 1 层 · 合同", "第 2 层 · 场前回收", "第 3 层 · 现场访谈"]);
+  expect(st[1].textContent).toContain("先完成第 1 层");
+  expect(st[1].textContent).toContain("先发布 D2 调研包：D2 调研包还没有发布");
+  expect(st[1].textContent).toContain("管理办法");
+  expect(st[1].textContent).not.toContain("值守访谈");
+  expect(st[2].textContent).toContain("值守访谈");
+  expect(st[2].querySelector('a[href="/project/BANK-A/survey"]')).toBeTruthy();
+  expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
+  expect(st[0].querySelector('a[href="/project/BANK-A/requirements#stage-clarify"]').textContent).toContain("待澄清 1 项");
+  const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "展开要点卡与授权台账");
+  await act(async () => { btn.click(); await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('[aria-label="合同要点卡"]')).toBeTruthy();
+});
+
+// ---- 五期 A72：需求页分层 ----
+const { reqStages } = await import("./ProjectPages.jsx");
+const CHECKED = { intake: true, card: { status: "checked", fields: { accept: { value: "", state: "clarify" } } } };
+const QS = [
+  { id: "Q-acc", no: 1, ask: "验收以什么为准？", affects: ["D1"], gate: "启动", options: [{ text: "各交付件书面确认", recommended: true }, { text: "终验一次", recommended: false }] },
+  { id: "Q-sc", no: 2, ask: "范围是否含分行？", affects: ["D1", "D4"], gate: "启动", options: [{ text: "仅总部", recommended: true }, { text: "含分行", recommended: false }] },
+  { id: "Q-rep", no: 3, ask: "高层汇报对象？", affects: ["D8"], gate: "启动", options: [{ text: "分管副行长", recommended: true }, { text: "行长", recommended: false }] },
+];
+const RESULT = { filled: [{ question: "Q-acc", ask: "验收以什么为准？", answer: "各交付件书面确认", source: "会议纪要" }],
+  confirm: [{ question: "Q-sc", ask: "范围是否含分行？", answer: "先看两家", reason: "答案含糊，需项目经理确认" }],
+  pending: [], defaulted: [{ question: "Q-rep", ask: "高层汇报对象？", answer: "分管副行长" }],
+  change_orders: [{ request: "增加值班人员培训", affects: ["D6"], schedule: "工期约增加 1 周" }] };
+
+test("需求分层状态：要点卡未核对第 1 层未开始；有待确认、变更单第 2 层进行中；D1 签署第 3 层完成", () => {
+  const none = reqStages({ intake: { intake: true, card: { status: "draft" } }, cust: [] });
+  expect(none.map((x) => x.st)).toEqual(["todo", "todo", "todo"]);
+  expect(none[0].tip).toBe("待输入页核对合同要点卡");
+  const r = reqStages({ intake: CHECKED, questions: QS, minutes: { status: "done", result: RESULT },
+    cust: [{ status: "active" }, { status: "proposed" }], d1: { status: "signed" } });
+  expect(r.map((x) => x.name)).toEqual(["澄清", "确认与归类", "固定"]);
+  expect(r.map((x) => x.st)).toEqual(["done", "doing", "done"]);
+  expect(r[0].tip).toBe("澄清题 3 · 已答 2 · 按默认写法 1");
+  expect(r[1].tip).toBe("待你确认 2 · 定制项 1 · 变更单 1");
+  expect(reqStages({ intake: CHECKED, questions: [], cust: [] })[0].st).toBe("done");
+});
+
+test("需求页分层竖排：澄清题带结果；待你确认可一键确认；决定记录、变更单来自纪要回填；第 3 层去 D1；修订指令单列", async () => {
+  stub.project = async () => ({ ...PROJECT, deliverables: [{ code: "D1", title: "范围确认单", status: "review" }] });
+  stub.intake = async () => CHECKED;
+  stub.contractCheck = async () => ({ questions: QS });
+  stub.minutes = async () => ({ status: "done", error: "", result: RESULT });
+  stub.customizations = async () => ({ needs_update: {}, items: [
+    { id: 3, code: "C-3", text: "统一称“安全运营中心”", source_name: "D1 客户要求栏", status: "active", status_name: "已生效", deliverable: null },
+    { id: 4, code: "C-4", text: "出具测评结论", source_name: "顾问对话", status: "unacceptable", status_name: "不可接受", reason: "资质边界", deliverable: null },
+    { id: 5, code: "C-5", text: "报告不出现系统真实名称", source_name: "顾问对话", status: "proposed", status_name: "待顾问确认", card_id: 9, deliverable: null }] });
+  const calls = [];
+  stub.resolve = async (...a) => { calls.push(a); return {}; };
+  const c = await render(<RequirementsPage code="BANK-A" />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect([...c.querySelectorAll('nav[aria-label="需求分层"] b')].map((b) => b.textContent)).toEqual(["澄清", "确认与归类", "固定"]);
+  const st = [...c.querySelectorAll("section.in-stage")];
+  expect(st.map((x) => x.getAttribute("aria-label"))).toEqual(["第 1 层 · 澄清", "第 2 层 · 确认与归类", "第 3 层 · 固定"]);
+  expect(st[0].querySelector('a[href="/project/BANK-A/input"]')).toBeTruthy();
+  const rows = [...st[0].querySelectorAll("tbody tr")].map((r) => r.lastElementChild.textContent);
+  expect(rows).toEqual(["已答 · 各交付件书面确认", "待确认", "未答到 · 按默认写法"]);
+  const wait = c.querySelector('section[aria-label="待你确认"]');
+  expect(wait.textContent).toContain("C-5");
+  expect(wait.textContent).toContain("答案含糊");
+  expect(c.querySelector('section[aria-label="定制项"]').textContent).toContain("资质边界");
+  expect(c.querySelector('section[aria-label="决定记录"]').textContent).toContain("分管副行长");
+  expect(c.querySelector('section[aria-label="变更单"]').textContent).toContain("CHG-01 增加值班人员培训");
+  expect(st[2].querySelector('a[href="/project/BANK-A/deliverables/D1"]')).toBeTruthy();
+  expect(c.querySelector('section[aria-label="修订指令"]').textContent).toContain("贯穿全程");
+  const ok = [...wait.querySelectorAll("button")].find((b) => b.textContent === "确认");
+  await act(async () => { ok.click(); await new Promise((r) => setTimeout(r, 0)); });
+  expect(calls).toEqual([[9, { choice: "A" }]]);
 });

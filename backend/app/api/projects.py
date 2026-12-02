@@ -30,8 +30,9 @@ from ..core.permissions import (
     roles_of,
 )
 from ..models import Confirmation, Project, ProjectMember, User
-from ..project import closeout, configs, loops
+from ..project import closeout, configs, freeze, loops, multifile
 from ..project import confirmations as conf_svc
+from ..project import consistency
 from ..project import customizations as cust_svc
 from ..project import retention
 from ..project import runs as run_svc
@@ -92,6 +93,9 @@ def get_project(code: str, db: Session = Depends(get_db), user: User = Depends(c
     detail.open_confirmations = sum(1 for c in p.confirmations if c.status == "open")
     detail.confirmations = [_conf_out(c) for c in p.confirmations if c.status == "open"]
     detail.deliverables = sorted(detail.deliverables, key=lambda d: _dnum(d.code))    # D10 排在 D9 后面
+    drops = cust_svc.dropped(db, p)                                              # 五期 A57
+    for d in detail.deliverables:
+        d.dropped = d.code in drops
     _product(db, detail, p)
     return _retention(detail, p)
 
@@ -274,9 +278,12 @@ def resolve(cid: int, body: ResolveIn, db: Session = Depends(get_db), user: User
     except (conf_svc.ConfirmationError, cust_svc.CustomizationError) as e:
         raise HTTPException(e.status, e.detail) from e
     cust_svc.on_card_resolved(db, user, c)   # 四期 A30：定制项确认卡、审批卡处理后改定制项状态
+    multifile.on_card_resolved(db, user, c)   # 五期 A61：文件增减生效落到清单；缺母版、跨文件冲突按选择重起草
     run_svc.on_card_resolved(db, c)   # 交付链在等这张卡时，卡都处理完就继续
     revise_svc.on_card_resolved(db, user, c)   # 四期 A26：客户意见都处理完、有采纳的，自动生成修订稿
     loops.on_card_resolved(db, user, c)        # 四期 A31：系统卡选重新运行、修订冲突选手工合并
+    consistency.on_card_resolved(db, user, c)  # 五期 A62：一致性核对选 A，该章标需更新
+    freeze.on_card_resolved(db, user, c)       # 五期 A66：影响卡选刷新，受影响章标“需更新”
     return _conf_out(c)
 
 

@@ -118,7 +118,7 @@ export default function Overview({ code, focus }) {
         <ol className="lst" style={{ gap: 6 }}>
           {rows.map((t, i) => (
             <li key={t.id} className="todo" style={{ "--i": i }}>
-              <span className={`chip ${KIND[t.type]?.[1] || "c-n"}`}>{KIND[t.type]?.[0] || "待办"}</span>
+              <span className={`chip ${KIND[t.type]?.[1] || "c-n"}`}>{t.card_type || KIND[t.type]?.[0] || "待办"}</span>
               <span style={{ flex: 1 }}>{t.title}</span>
               <span className="sub mono" title="下游受影响的节点数">影响 {t.impact}</span>
               <button type="button" className="btn sm" onClick={() => doTodo(t)}>处理</button>

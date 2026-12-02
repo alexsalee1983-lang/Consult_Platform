@@ -30,6 +30,7 @@ PROTECTED = [
     ("GET", "/api/kb/poison"),
     ("GET", "/api/kb/poison/1"),
     ("POST", "/api/kb/poison/report"),
+    ("POST", "/api/kb/gaps/1/pass"),                                    # 五期 B45 萃取题、征集卡转给别人
     ("POST", "/api/kb/poison/1/propose"),
     ("POST", "/api/kb/poison/1/decide"),
     ("POST", "/api/kb/poison/1/notice"),
@@ -80,6 +81,9 @@ PROTECTED = [
     ("GET", "/api/conversations/1"),
     ("POST", "/api/conversations/1/messages"),
     ("POST", "/api/conversations/1/handoff"),
+    ("POST", "/api/conversations/1/landings/1"),                   # 五期 A63 落地卡
+    ("GET", "/api/projects/BANK-A/landings"),
+    ("POST", "/api/kb/ask"),                                        # 五期 A63 公司知识问答
     ("POST", "/api/gateway/check"),
     ("GET", "/api/audit"),
     ("GET", "/api/audit/verify"),
@@ -102,7 +106,6 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/summary-cards"),
     ("POST", "/api/projects/BANK-A/summary-cards/S-01/withdraw"),
     ("GET", "/api/projects/BANK-A/survey/questions"),
-    ("POST", "/api/projects/BANK-A/survey/packs"),
     ("GET", "/api/projects/BANK-A/survey/packs"),
     ("POST", "/api/projects/BANK-A/survey/packs/P-01/results"),
     ("GET", "/api/projects/BANK-A/survey/facts"),
@@ -110,6 +113,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/pool"),
     ("GET", "/api/projects/BANK-A/survey/spot-checks"),
     ("POST", "/api/projects/BANK-A/survey/facts/1/spot-check"),
+    ("POST", "/api/projects/BANK-A/survey/facts/1/need-evidence"),   # 五期 A60
     ("POST", "/api/projects/BANK-A/survey/selfeval"),
     ("GET", "/api/projects/BANK-A/survey/selfeval"),
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/sent"),
@@ -118,6 +122,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/import-xlsx"),
     ("DELETE", "/api/projects/BANK-A/survey/selfeval/S-01/import"),
     ("GET", "/api/projects/BANK-A/survey/agenda"),
+    ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
+    ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
+    ("GET", "/api/projects/BANK-A/survey/d2/pack"),         # 五期 A59
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
     ("GET", "/api/projects/BANK-A/deliverables/D4/basis"),        # 五期 A21
@@ -156,6 +163,7 @@ PROTECTED = [
     ("GET", "/api/extraction/questions"),   # 四期 F4③
     ("POST", "/api/extraction/questions/1/answer"),
     ("POST", "/api/extraction/questions/1/skip"),
+    ("POST", "/api/extraction/questions/1/endorse"),   # 五期 B46
     ("GET", "/api/extraction/stats"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("PUT", "/api/projects/BANK-A/deliverables/D4/sections/1"),
@@ -164,6 +172,11 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/word-return"),   # 四期 A32 Word 回传
     ("POST", "/api/projects/BANK-A/deliverables/D4/component-return"),   # 四期 A43 下载改完传回
     ("GET", "/api/projects/BANK-A/confirmations/evidence"),   # 四期 A32 确认卡证据并排
+    ("GET", "/api/projects/BANK-A/cards"),   # 五期 A65 统一卡片
+    ("GET", "/api/projects/BANK-A/cards/spot-checks"),   # 五期 A67 卡片抽检
+    ("POST", "/api/projects/BANK-A/cards/1/spot-check"),
+    ("GET", "/api/projects/BANK-A/analysis-desk"),   # 五期 A74 分析页判断台
+    ("POST", "/api/projects/BANK-A/analysis-desk/findings/F-01"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
     ("GET", "/api/projects/BANK-A/stages"),
@@ -187,6 +200,17 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/customizations"),            # 四期 A30 项目定制项
     ("POST", "/api/projects/BANK-A/customizations"),
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
+    ("GET", "/api/projects/BANK-A/change-orders"),             # 五期 A73 需求页：变更单、决定记录、修订指令
+    ("POST", "/api/projects/BANK-A/change-orders/1/decide"),
+    ("GET", "/api/projects/BANK-A/decisions"),
+    ("GET", "/api/projects/BANK-A/revision-instructions"),
+    ("GET", "/api/projects/BANK-A/profile"),                   # 五期 A56 项目画像
+    ("PUT", "/api/projects/BANK-A/profile"),
+    ("GET", "/api/projects/BANK-A/deliverables/D6/files"),      # 五期 A61 多文件交付件
+    ("POST", "/api/projects/BANK-A/deliverables/D6/files/change"),
+    ("POST", "/api/projects/BANK-A/deliverables/D6/files/export"),
+    ("GET", "/api/projects/BANK-A/deliverables/D6/files/export/1"),
+    ("GET", "/api/projects/BANK-A/deliverables/D6/files/export/1/download"),
     ("POST", "/api/deliverables/batch-sign"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1/diff"),
     ("POST", "/api/projects/BANK-A/runs"),

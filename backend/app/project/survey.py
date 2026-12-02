@@ -34,7 +34,7 @@ from ..core import audit
 from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import Project, User
-from ..models.survey import SelfEvalPack, SurveyAnswer, SurveyPack, SurveyQuestion
+from ..models.survey import D2Basis, SelfEvalPack, SurveyAnswer, SurveyPack, SurveyQuestion
 from ..services import guard
 from ..agents.knowledge import product_code
 from . import cards
@@ -157,9 +157,24 @@ def question_meta(q: SurveyQuestion) -> dict:
     return meta if isinstance(meta, dict) else {}
 
 
+def project_product(db: Session, project: Project) -> str:
+    """项目的产品代号：按服务产品名推；推不出（如 ISO）时用配置快照里同名产品的代号。
+
+    只认产品名与服务名一致的快照：启动补建的快照一律按 SOC，不能拿来给对不上题库的服务选题。
+    """
+    code = product_code(project.service)
+    if code:
+        return code
+    from . import configs
+    if configs._row(db, project) is None:
+        return ""
+    info = configs.info(db, project)
+    return info["product"] if info.get("product_name") == project.service else ""
+
+
 def select_questions(db: Session, project: Project) -> list[SurveyQuestion]:
-    """按项目画像选题：产品对上（服务产品名 → 产品代码），行业由题目的行业变体换题面。"""
-    product = product_code(project.service)
+    """按项目画像选题：产品对上（配置快照的产品代号，没有快照按服务产品名推），行业由题目的行业变体换题面。"""
+    product = project_product(db, project)
     rows = db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True)).order_by(SurveyQuestion.qid))
     return [q for q in rows if product in q.products
             and (not q.industries or project.industry in q.industries)]
@@ -212,6 +227,12 @@ def build_pack(db: Session, user: User, project: Project) -> dict:
     audit.record(db, actor=user.username, action="survey.pack", result="ok", project_code=project.code,
                  pack=code, pack_hash=h, questions=len(questions))
     return {**payload, "pack_hash": h}
+
+
+def pack_payload(db: Session, project: Project, pack: SurveyPack) -> dict:
+    """已生成的包按存的题号重建（五期 A59 调研助手取已发布 D2 那一包）；包哈希用生成时存的。"""
+    qs = {q.qid: q for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.qid.in_(list(pack.qids))))}
+    return {**_payload(project, pack.code, [qs[x] for x in pack.qids if x in qs]), "pack_hash": pack.pack_hash}
 
 
 def list_packs(db: Session, project: Project) -> list[SurveyPack]:
@@ -376,7 +397,7 @@ def get_answer(db: Session, project: Project, answer_id: int) -> SurveyAnswer | 
 
 def confirm_fact(db: Session, user: User, project: Project, fact: SurveyAnswer, confirmed_role: str) -> SurveyAnswer:
     if fact.kind != "closed" or fact.fact_status == "superseded":
-        raise SurveyError(422, "只有待确认或已确认的封闭题事实能确认")
+        raise SurveyError(422, "只有待确认、待补证或已确认的封闭题事实能确认")
     role = confirmed_role.strip()
     if not role or len(role) > 32 or cards.card_problems(role):
         raise SurveyError(422, "确认人只写角色（如“信息科技部负责人”），不写姓名")
@@ -395,6 +416,27 @@ def confirm_fact(db: Session, user: User, project: Project, fact: SurveyAnswer, 
     return fact
 
 
+def need_evidence(db: Session, user: User, project: Project, fact: SurveyAnswer) -> SurveyAnswer:
+    """五期 A60：待确认的封闭题事实标“待补证”（向客户要佐证）；补证回来照常 confirm_fact。不卡 D3 签署。"""
+    if fact.kind != "closed" or fact.fact_status != "pending":
+        raise SurveyError(422, "只有待确认的封闭题事实能标待补证")
+    fact.fact_status = "evidence"
+    if fact.spot_check == "pending":
+        fact.spot_check = ""
+    db.commit()
+    audit.record(db, actor=user.username, action="survey.need_evidence", result="ok", project_code=project.code,
+                 answer_id=fact.id, qid=fact.qid)
+    return fact
+
+
+def evidence_controls(db: Session, project: Project) -> set[str]:
+    """还只有待补证事实（同题没有已确认 / 自动确认答案）的控制项；D4 引用到的发现自动标“把握不大”。"""
+    rows = db.execute(select(SurveyAnswer.qid, SurveyAnswer.control, SurveyAnswer.fact_status).where(
+        SurveyAnswer.project_id == project.id, SurveyAnswer.kind == "closed")).all()
+    settled = {q for q, _, s in rows if s in ("confirmed", "auto")}
+    return {c for q, c, s in rows if s == "evidence" and q not in settled}
+
+
 # ---------- 答案池与抽检 ----------
 
 def pool(db: Session, project: Project) -> list[dict]:
@@ -407,7 +449,7 @@ def pool(db: Session, project: Project) -> list[dict]:
     out = []
     for qid, group in by_q.items():
         closed = [a for a in group if a.kind == "closed"]
-        status = next((s for s in ("conflict", "confirmed", "auto", "pending")
+        status = next((s for s in ("conflict", "confirmed", "auto", "pending", "evidence")
                        if any(a.conflict if s == "conflict" else a.fact_status == s for a in closed)), "")
         fact = next((a for a in closed if a.fact_status in ("confirmed", "auto")), None)
         out.append({"qid": qid, "control": group[0].control, "key_control": qid in key, "status": status,
@@ -445,4 +487,5 @@ def delete_for_project(db: Session, project_id: int) -> int:
     n = db.execute(delete(SurveyAnswer).where(SurveyAnswer.project_id == project_id)).rowcount or 0
     db.execute(delete(SelfEvalPack).where(SelfEvalPack.project_id == project_id))   # 四期 E3② 客户自评包
     db.execute(delete(SurveyPack).where(SurveyPack.project_id == project_id))
+    db.execute(delete(D2Basis).where(D2Basis.project_id == project_id))             # 五期 A58 D2 生成依据（含受访人称呼）
     return n

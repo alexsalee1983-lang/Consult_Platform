@@ -12,7 +12,7 @@ export function defaultState(v) {
   return v.state || (v.value ? "verified" : "unstated");
 }
 
-export default function Intake({ code, step }) {
+export default function Intake({ code, step, onChange }) {
   const [st, setSt] = useState(null);
   const [vals, setVals] = useState(null);
   const [error, setError] = useState("");
@@ -42,7 +42,7 @@ export default function Intake({ code, step }) {
   const run = async (fn) => {
     setBusy(true);
     setError("");
-    try { await fn(); await load(); } catch (e) { setError(typeof e.message === "string" ? e.message : "保存失败"); } finally { setBusy(false); }
+    try { await fn(); await load(); onChange?.(); } catch (e) { setError(typeof e.message === "string" ? e.message : "保存失败"); } finally { setBusy(false); }
   };
   const save = (checked) => run(() => api.saveContractCard(code, vals, checked));
   const upload = () => run(async () => { await api.uploadBasis(code, file, kind); setFile(null); });
@@ -59,7 +59,7 @@ export default function Intake({ code, step }) {
           {card?.provisional && <span className="chip c-a" style={{ marginLeft: 8 }}>先行启动 · 待合同确认</span>}
           {card?.status === "checked" && <span className="chip c-g" style={{ marginLeft: 8 }}>已核对</span>}
         </h2>
-        {step && <span className="sub">新建项目 · 第 {step} 步，共 3 步</span>}
+        {step > 0 && <span className="sub">新建项目 · 第 {step} 步，共 3 步</span>}
       </div>
       {es && !es.contract_signed && (
         <div className={`chip ${es.overdue ? "c-r" : "c-a"}`} role="status">
@@ -117,20 +117,17 @@ export default function Intake({ code, step }) {
       )}
 
       {card?.status === "checked" && (
-        <table className="tbl">
-          <tbody>
-            {st.fields.map((f) => {
-              const v = card.fields[f.key];
-              return (
-                <tr key={f.key}>
-                  <td style={{ whiteSpace: "nowrap" }}>{f.name}</td>
-                  <td style={{ whiteSpace: "pre-wrap" }}>{v.value || <span className="sub">—</span>}</td>
-                  <td><span className={`chip ${STATE_CLS[v.state] || "c-n"}`}>{st.states[v.state] || "未标"}</span></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="in-kv-grid">
+          {st.fields.map((f) => {
+            const v = card.fields[f.key];
+            return (
+              <div key={f.key} className="in-kv-tile">
+                <div className="sb"><span className="sub">{f.name}</span><span className={`chip ${STATE_CLS[v.state] || "c-n"}`}>{st.states[v.state] || "未标"}</span></div>
+                <div className="in-kv-v">{v.value || <span className="sub">—</span>}</div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       <h3 className="h2" style={{ fontSize: 15 }}>授权与同意（授权台账）</h3>

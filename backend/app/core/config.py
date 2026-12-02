@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     kb_jurisdictions: str = "CN,HK,MO,TH,ID,VN,SG,MY,EG,CI,SN,ZA,AO,ET,NG"
     # 三期 F4 最小版：改稿差异转候选（app/project/revision_mining.py）。只在测试机、试用机虚拟数据上开；生产环境一律不生效
     f4_revision_mining: bool = False
+    # 五期 B46 工作痕迹静默萃取（app/project/silent_mining.py）：每月归纳成候选做法，复用 F4 萃取问题派给专家；
+    # 须与 F4_REVISION_MINING 同开，默认关，生产一律不生效
+    silent_mining: bool = False
     # 依据原文自动核验发布（二期 B10，决策记录 2026-11-15）：kb-source-publish 核验通过的 SRC 由平台自动发布，
     # 每批按比例随机抽检；最近 20 次抽检不通过率超过上限时暂停自动发布、全部转人工审核，直到抽检恢复。
     kb_src_auto_publish: bool = True
@@ -101,6 +104,9 @@ class Settings(BaseSettings):
     kb_sample_fail_max: float = 0.1
     # 四期 E3① 答案池：自动确认的事实按此比例随机进人工抽检队列；自适应调比由 F5（#473）替换 survey.spot_rate()
     survey_spot_rate: float = 0.1
+    # 五期 A67 卡片上限与抽检：每份交付件最多同时出几张待处理卡，超出的可自动处理卡按推荐自动处理，按比例进抽检
+    card_cap: int = 5
+    card_spot_rate: float = 0.2
     # 五期 B32 专家校准（app/services/calibration.py）：按类别算专家与 Agent 判断的 Cohen's kappa，配对数够时
     # kappa ≥ OK 的类别抽检比例乘 RELAX，< LOW 的乘 TIGHTEN（封顶 1）；GOLDEN_PATH 为黄金样例基线标签 YAML（私有资料仓）
     calibration_kappa_ok: float = 0.6

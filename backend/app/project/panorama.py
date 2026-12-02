@@ -5,6 +5,7 @@
   阶段状态：交付件全部签署为 done；第一个没完成的为 cur，其后一个 next，再往后 later。
 - 行 = 泳道：客户 / 顾问 / 项目经理（A29 去掉 AI·平台 泳道和步骤节点，AI 的工作只体现在交付件上）。
   顾问：每份交付件的撰写与审核、未处理的确认卡（证据不足、知识不足显示为“补资料”卡，写明影响几项）。
+  五期 A65：卡落在哪条泳道（卡在谁）和卡片类型只经 card_model 判，与健康看板统计同一口径；待确认事实按卡在谁合成节点。
   项目经理：每份交付件的签署。客户：提供资料、对外交付件的接收。
 - AI 在写某份交付件（交付链运行中，当前步骤的产出；只存运行记录的步骤落在下游交付件上）：节点 status=ai，
   灰字“处理中”，带 eta；超过预计用时 2 倍 late=True、灰字“延迟”，并在“我的任务”给项目经理推卡（run_delay）。
@@ -27,7 +28,7 @@ from sqlalchemy.orm import Session
 from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import AgentRun, AgentRunStep, Confirmation, Deliverable, Evidence, Project, User
-from . import configs
+from . import card_model, configs, customizations
 
 LANES = [
     {"id": "client", "name": "客户"},
@@ -131,7 +132,8 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
     dstatus = {c: (rows[c].status if c in rows else "not_started") for c in stage_of}
 
     # 阶段状态
-    done = [all(dstatus[d["code"]] == "signed" for d in dconf if d["stage"] == s) for s in order]
+    drops = customizations.dropped(db, project)        # 五期 A57：项目经理确认整份去掉的交付件，全景不等它
+    done = [all(dstatus[d["code"]] == "signed" or d["code"] in drops for d in dconf if d["stage"] == s) for s in order]
     cur = next((i for i, ok in enumerate(done) if not ok), len(order))
     columns = []
     for i, name in enumerate(order):
@@ -156,7 +158,8 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
 
     cards = list(db.scalars(select(Confirmation).where(Confirmation.project_id == project.id,
                                                        Confirmation.status == "open").order_by(Confirmation.id)))
-    blocked_deliv = {c.deliverable_code for c in cards if c.deliverable_code}
+    facts = card_model.fact_cards(db, project, "open")            # 五期 A65：事实确认也是卡，按卡在谁合成节点
+    blocked_deliv = {c.deliverable_code for c in cards if c.deliverable_code} | {f["deliverable"] for f in facts}
     evidence_n = db.scalar(select(func.count()).select_from(Evidence).where(Evidence.project_id == project.id,
                                                                                  Evidence.deleted_at.is_(None))) or 0
 
@@ -188,6 +191,10 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
     for d in dconf:
         dc, st = d["code"], d["stage"]
         s = dstatus[dc]
+        if dc in drops:                                 # 变灰：不出签署、客户接收节点，也不连上下游
+            add(f"deliv:{dc}", st, "consultant", "deliverable", "skip", f"{dc} {d['title']}",
+                f"已去掉 · 定制项 C-{drops[dc]}", f"{dpath}/{dc}")
+            continue
         sub = {"not_started": "未开始", "drafting": "起草中", "review": "待签署", "signed": "已签署"}.get(s, s)
         extra: dict[str, Any] = {}
         if dc in blocked_deliv and s != "signed":
@@ -211,16 +218,28 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
     for s in chain:
         for dc in targets.get(s["key"], []):
             for up in _upstream(by_key, stage_of, s, set()):
-                link(f"deliv:{up}", f"deliv:{dc}")
+                if up not in drops and dc not in drops:
+                    link(f"deliv:{up}", f"deliv:{dc}")
 
     # 顾问：未处理的确认卡（AI 停下等补证的显示为“补资料”卡），写明影响几项
     for c in cards:
         st = stage_of.get(c.deliverable_code, cur_stage)
         if c.deliverable_code in stage_of:
             link(f"card:{c.id}", f"deliv:{c.deliverable_code}")
-        label = "补资料" if c.kind in BU_ZI_LIAO else "确认卡"
-        add(f"card:{c.id}", st, "consultant", "card", "blk", c.title[:60],
-            f"{label} · 影响 {_downstream(edges, f'card:{c.id}')} 项", f"drawer:card:{c.id}")
+        label = "补资料" if c.kind in BU_ZI_LIAO else card_model.type_of(c.kind)
+        add(f"card:{c.id}", st, card_model.owner_of(c.kind), "card", "blk", c.title[:60],
+            f"{label} · 影响 {_downstream(edges, f'card:{c.id}')} 项", f"drawer:card:{c.id}",
+            card_type=card_model.type_of(c.kind), gate=card_model.gate_of(c.kind))
+    for owner in dict.fromkeys(f["owner"] for f in facts):   # 事实确认按卡在谁各一个节点，点开去 D3 页处理
+        n = sum(f["owner"] == owner for f in facts)
+        dc = card_model.FACT_DELIVERABLE
+        nid = f"facts:{owner}"
+        if dc in stage_of:
+            link(nid, f"deliv:{dc}")
+        add(nid, stage_of.get(dc, cur_stage), owner, "card", "blk",
+            f"事实确认 {n} 条" + ("待客户补证" if owner == "client" else "待你确认"),
+            f"{card_model.FACT} · 影响 {_downstream(edges, nid)} 项", f"{dpath}/{dc}",
+            card_type=card_model.FACT, gate=True)
 
     m = membership(db, project.id, user.id)
     is_pm = m is not None and m.project_role == PROJECT_MANAGER

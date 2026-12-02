@@ -20,16 +20,18 @@ deliverables:
   - 沟通与保密机制
 - code: D2
   title: 调研包
+  edit: tool   # 工具类产物：程序按依据生成，只读（五期 A55）
   stage: 调研
   client_facing: true
   review_profile: light   # 过程材料：只查红线和专项（A13）
+  # 五期 A58：章节即三件，程序生成（不再有 D2 表单）
   outline:
-  - 调研范围与受访角色
-  - 访谈提纲
   - 资料清单
-  - 现场工作安排
+  - 客户自评
+  - 现场访谈
 - code: D3
   title: 事实清单
+  edit: tool   # 工具类产物：程序按依据生成，只读（五期 A55）
   stage: 调研
   client_facing: false
   outline:
@@ -231,6 +233,24 @@ inputs:
     domains: [数据安全组织与职责, 数据资产与分类分级, 数据全生命周期安全, 数据出境与共享, 监测与事件处置]
     max_questions: 30
     due_days: 5
+  # 五期 A56“只有你知道的”（草稿，待产品专家复核）：每项写进哪个交付件哪一章（to，空串 = 不限章）；
+  # profile: true 的进项目画像，立项与 D1 一次收齐，D5、D7、D8 起草时自动带入、只在有变化时再问；
+  # 其余只在对应交付件页上问。提示里写明不收机密级内容（红线 3）。
+  ask:
+  - {key: core_systems, label: 核心业务系统与数据目录, required: true, profile: false, to: {D5: "数据资产梳理"},
+     hint: "核心业务系统名称和承载的数据类别，例如 核心账务系统：客户账户、交易流水；只写名称与类别，不贴数据样本"}
+  - {key: headcount_cap, label: 编制上限, required: true, profile: true, to: {D7: "前置条件与依赖"},
+     hint: "客户能给这项工作的专职人数上限，例如 专职 6 人、可借调 2 人"}
+  - {key: budget, label: 预算区间与周期, required: true, profile: true, to: {D7: "分阶段目标", D8: "建设重点与路线图"},
+     hint: "例如 首年 300～500 万，按年度预算，每年 10 月报下一年"}
+  - {key: existing_tools, label: 现有工具, required: false, profile: true, to: {D5: "数据处理活动安全措施"},
+     hint: "已有、要沿用的安全产品类别与用途，不写型号版本和 IP，例如 SIEM 一套（日志汇聚）、EDR 覆盖办公终端"}
+  - {key: approved_projects, label: 已立项项目, required: false, profile: true, to: {D7: "前置条件与依赖"},
+     hint: "客户已立项或在建、本项目要衔接的项目，例如 2027 年数据中心搬迁"}
+  - {key: audience, label: 汇报对象与关注点, required: true, profile: true, to: {D8: ""},
+     hint: "听汇报的人、时长和最关心的事，例如 分管副行长，30 分钟，关心监管检查与投入产出"}
+  - {key: avoid_topics, label: 回避话题, required: false, profile: true, to: {D8: ""},
+     hint: "汇报里不宜展开的话题，例如 上一次外包人员事件；没有就留空"}
 # 四期 C22（草稿，待产品专家复核）：输出包组件清单默认值，输出页、阶段包导出与改稿（A33、A35）读取，
 # 自检 backend/tests/test_product_outputs.py。组件按黄金样例与 docs/交付链输入输出方案.md 第六节起草；
 # 定制项可增减组件（default: false 为可选组件），增删须项目经理确认。严格档输出一律占位符，沿用摘要卡约定。
@@ -244,12 +264,12 @@ outputs:
   - {id: D1-C04, name: 项目定制项清单, kind: data, format: platform, gen: program, to: [项目组], default: true}
   - {id: D1-C05, name: 资料需求初单, kind: form, format: xlsx, gen: program, to: [客户], default: true}
   - {id: D1-C06, name: 前提与风险清单, kind: data, format: xlsx, gen: program, to: [项目组], default: true}
+  # 五期 A58：D2 三件（资料清单、客户自评、现场访谈），D1 签署后由程序生成（app/project/d2pack.py）；
+  # 调研包全文不单独出，安排说明与数据保护固定段放进各件首页和发客户邮件正文；现场访谈场前版含排期与各角色题目。
   D2:
-  - {id: D2-C01, name: 访谈提纲, kind: doc, format: docx, gen: program, to: [客户, 项目组], default: true, per: persona}
-  - {id: D2-C02, name: 资料清单, kind: form, format: xlsx, gen: program, to: [客户], default: true}
-  - {id: D2-C03, name: 客户自评包, kind: form, format: xlsx, gen: program, to: [客户], default: true}
-  - {id: D2-C04, name: 现场议程, kind: doc, format: docx, gen: program, to: [客户], default: true}
-  - {id: D2-C05, name: 访谈排期, kind: data, format: xlsx, gen: program, to: [客户, 项目组], default: true}
+  - {id: D2-C01, name: 资料清单, kind: form, format: xlsx, gen: program, to: [客户], default: true}
+  - {id: D2-C02, name: 客户自评, kind: form, format: xlsx, gen: program, to: [客户], default: true, per: persona}
+  - {id: D2-C03, name: 现场访谈, kind: doc, format: docx, gen: program, to: [客户, 项目组], default: true}
   D3:
   - {id: D3-C01, name: 事实清单表（带证据编号）, kind: data, format: xlsx, gen: mixed, to: [项目组], default: true, truth: true}
   - {id: D3-C02, name: 证据缺口与补证请求, kind: form, format: xlsx, gen: program, to: [客户, 项目组], default: true}

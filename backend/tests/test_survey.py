@@ -16,7 +16,7 @@ from app.models import AuditLog, Project
 from app.models.survey import SurveyAnswer, SurveyQuestion
 from app.project import survey
 
-from .conftest import create_user, logged_in_client
+from .conftest import create_user, logged_in_client, survey_pack
 
 TAG = "".join(secrets.choice("ABCDEFGHJKLMNP") for _ in range(4))   # 题号域段，隔开别的测试
 Q1, Q2, Q3, Q4 = (f"SOC-T{TAG}-00{i}" for i in range(1, 5))
@@ -103,18 +103,19 @@ def test_no_question_says_why():
     with SessionLocal() as db:
         db.add(Project(code=code, service="火星合规咨询", industry="银行", tier="standard"))
         db.commit()
-    r = _client(code).post(f"/api/projects/{code}/survey/packs")
-    assert r.status_code == 422
-    assert "火星合规咨询" in r.text and "SOC" in r.text and "IRE" in r.text
+    with pytest.raises(survey.SurveyError) as e:
+        survey_pack(code)
+    assert e.value.status == 422
+    assert "火星合规咨询" in e.value.detail and "SOC" in e.value.detail and "IRE" in e.value.detail
 
 
 def test_pack_hash_and_strict_fields():
     std, strict = _project("standard"), _project("strict")
-    p1 = _client(std).post(f"/api/projects/{std}/survey/packs").json()
+    p1 = survey_pack(std)
     assert p1["code"] == "P-01" and p1["project"] == std and p1["tier"] == "standard"
     assert p1["profile"] == {"service": "SOC 运营体系设计", "industry": "银行"}
     assert survey.pack_hash({k: v for k, v in p1.items() if k != "pack_hash"}) == p1["pack_hash"]
-    p2 = _client(strict).post(f"/api/projects/{strict}/survey/packs").json()
+    p2 = survey_pack(strict)
     assert "profile" not in p2 and p2["tier"] == "strict"
     q1 = next(q for q in p2["questions"] if q["qid"] == Q1)
     assert {"key": "X", "label": "不清楚"} in q1["options"] and all("level" not in o for o in q1["options"])
@@ -130,7 +131,7 @@ def _answers(role: str, v1: str = "C", v2: str = "B", text: str = "") -> dict:
 def test_results_to_facts_and_conflicts():
     code = _project("standard")
     c = _client(code)
-    pack = c.post(f"/api/projects/{code}/survey/packs").json()
+    pack = survey_pack(code)
     url = f"/api/projects/{code}/survey/packs/{pack['code']}/results"
     assert c.post(url, json={"pack_hash": "0" * 64, "responses": [_answers("安全运营负责人")]}).status_code == 422
     bad_q = {"respondent_role": "r", "answers": [{"qid": Q4, "value": "A"}]}
@@ -166,7 +167,7 @@ def test_results_to_facts_and_conflicts():
 def test_guard_blocks_open_answer():
     code = _project("standard")
     c = _client(code)
-    pack = c.post(f"/api/projects/{code}/survey/packs").json()
+    pack = survey_pack(code)
     r = c.post(f"/api/projects/{code}/survey/packs/{pack['code']}/results",
                json={"pack_hash": pack["pack_hash"],
                      "responses": [_answers("值班组长", text="堡垒机管理员口令为 Passw0rd!2026")]})
@@ -179,7 +180,7 @@ def test_guard_blocks_open_answer():
 def test_strict_requires_consent_and_card_rules():
     code = _project("strict")
     c = _client(code)
-    pack = c.post(f"/api/projects/{code}/survey/packs").json()
+    pack = survey_pack(code)
     url = f"/api/projects/{code}/survey/packs/{pack['code']}/results"
     body = {"pack_hash": pack["pack_hash"], "responses": [_answers("值班组长")]}
     r = c.post(url, json=body)
@@ -197,7 +198,7 @@ def test_nonmember_404_and_delete_clears():
     from app.project import deletion
     code = _project("standard")
     c = _client(code)
-    pack = c.post(f"/api/projects/{code}/survey/packs").json()
+    pack = survey_pack(code)
     c.post(f"/api/projects/{code}/survey/packs/{pack['code']}/results",
            json={"pack_hash": pack["pack_hash"], "responses": [_answers("值班组长")]})
     outsider = logged_in_client(app, create_user(("consultant",)))

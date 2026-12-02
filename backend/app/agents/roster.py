@@ -20,7 +20,7 @@ NINE: tuple[tuple[str, str, str], ...] = (   # 代号, 名称, 所在区（agent
     ("consult-coordinator", "咨询协调", DELIVERY),
     ("research-interview", "调研访谈", DELIVERY),
     ("compliance-basis", "依据与差距分析", DELIVERY),
-    ("solution-designer", "方案与制度设计", DELIVERY),
+    ("solution-policy-designer", "方案与制度设计", DELIVERY),   # 五期 C6②：迁移 0066 登记
     ("report-writer", "报告与客户沟通", DELIVERY),
     ("qa-reviewer", "质量评审", DELIVERY),
     ("kb-collector", "知识采集", COLLECTOR),
@@ -32,7 +32,8 @@ NINE_CODES = tuple(c for c, _, _ in NINE)
 ALIASES: dict[str, str] = {
     "consultant-lead": "consult-coordinator",    # C6①：咨询师 + 项目交付管理 → 咨询协调
     "delivery-pm": "consult-coordinator",
-    "policy-drafter": "solution-designer",       # C6②：方案设计 + 制度起草 → 方案与制度设计
+    "solution-designer": "solution-policy-designer",   # C6②：方案设计 + 制度起草 → 方案与制度设计
+    "policy-drafter": "solution-policy-designer",
 }
 TOOL_LAYER = {"sanitizer": "deid.check"}         # 脱敏审查降为工具层（决策记录 2026-11-18）
 RESERVED = ("coach", "presales")                 # 售前、带教暂作储备

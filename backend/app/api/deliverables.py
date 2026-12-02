@@ -59,6 +59,7 @@ class SectionRow(BaseModel):
     unresolved: list[str]
     knowledge_updates: list[dict] = []   # 引用的知识条目已更新 / 下线（二期 B4）
     stale: str = ""                      # 上游变更后待复核的原因（四期 A31⑫），空 = 无
+    human_final: bool = False            # 当前版本是人手改的：人工定稿，刷新时跳过（五期 A55 页面标注）
 
 
 class DeliverableDetail(BaseModel):
@@ -70,6 +71,9 @@ class DeliverableDetail(BaseModel):
     updated_by: str
     sections: list[SectionRow]
     totals: dict                 # 当前版本的来源计数：evidence / knowledge / inferred / unresolved
+    edit: str = "doc"            # 五期 A55 改法：doc 文稿类可改 / tool 工具类只读（产品配置 deliverables[].edit）
+    dropped: int | None = None   # 五期 A57：项目经理确认整份去掉时为定制项编号（页面变灰、只读）
+    tabs: list[dict] = []        # 五期 A55 预览页签：按产品配置 outputs 的组件格式分（规则见 app/project/outputs.page）
 
 
 class FormIn(BaseModel):
@@ -127,7 +131,9 @@ def _load(db: Session, code: str, dcode: str, user: User):
 
 def _detail(db: Session, d: Deliverable) -> DeliverableDetail:
     updates = kb_impact.deliverable_updates(db, d)
-    return DeliverableDetail(code=d.code, title=d.title, status=d.status, revision=d.revision,
+    from ..project import customizations
+    return DeliverableDetail(**outputs_svc.page(d.project, d.code), dropped=customizations.dropped(db, d.project).get(d.code),
+                             code=d.code, title=d.title, status=d.status, revision=d.revision,
                              updated_at=d.updated_at, updated_by=d.updated_by,
                              sections=[SectionRow(**r, knowledge_updates=updates.get(r["seq"], []))
                                        for r in svc.outline(d)],
@@ -210,10 +216,17 @@ def get_deliverable(code: str, dcode: str, db: Session = Depends(get_db), user: 
     return _detail(db, d)
 
 
+def _no_manual_d2(d: Deliverable) -> None:
+    """五期 A58：D2 由平台按生成依据程序生成，没有人工编辑入口（改生成依据即重新生成）。"""
+    if d.code == "D2":
+        raise HTTPException(409, "D2 由平台按生成依据程序生成，不能人工编辑；请修改生成依据")
+
+
 @router.put("/{code}/deliverables/{dcode}/outline", response_model=DeliverableDetail)
 def put_outline(code: str, dcode: str, body: OutlineIn, db: Session = Depends(get_db),
                 user: User = Depends(current_user)):
     p, d = _load(db, code, dcode, user)
+    _no_manual_d2(d)
     try:
         d = svc.set_outline(db, user, p, d, body.titles)
     except svc.DeliverableError as e:
@@ -286,6 +299,7 @@ def get_section(code: str, dcode: str, seq: int, version: int | None = Query(def
 def put_section(code: str, dcode: str, seq: int, body: SectionIn, db: Session = Depends(get_db),
                 user: User = Depends(current_user)):
     p, d = _load(db, code, dcode, user)
+    _no_manual_d2(d)
     try:
         svc.write_section(db, user, p, d, seq, body.body, note=body.note, base_version=body.base_version,
                           inserted=body.assist_inserted)

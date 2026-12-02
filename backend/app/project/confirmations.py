@@ -21,7 +21,8 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import Agent, Confirmation, Project, User
 from ..services import guard
-from . import deliverables, judgment
+from . import card_cap, card_model, deliverables, judgment
+from . import cards as summary_cards
 
 KINDS = ("方案取舍", "来源冲突", "证据不足", "范围确认", "入库确认", "知识不足",   # 知识不足：三期 A12，平台按槽位发
          "发现表确认")                                                     # 四期 D4：差距分析后平台发（runs）
@@ -119,6 +120,7 @@ def create(db: Session, user: User, project: Project, agent: Agent, args: dict) 
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  confirmation_id=c.id, kind=kind, agent=agent.code, options=len(options),
                  deliverable=dcode or None)
+    card_cap.on_created(db, c)                 # 五期 A67：超上限按推荐自动处理并抽检；推翻率高的类照常出
     db.commit()
     db.refresh(c)
     return c, True
@@ -146,6 +148,13 @@ def create_feedback(db: Session, user: User, project: Project, d, items: list[tu
             raise ConfirmationError(422, f"{d.code} 没有第 {seq} 章")
         clean.append((seq, text))
     _guard(db, user, project, action, "\n".join(t for _, t in clean), kind=FEEDBACK_KIND)
+    if project.tier == "strict":   # 五期 A70：严格档客户意见也只收占位符版本（红线 5），审计只记命中类别
+        problems = sorted({k for _, t in clean for k in summary_cards.placeholder_problems(t)})
+        if problems:
+            audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
+                         reason="placeholder", categories=problems, kind=FEEDBACK_KIND)
+            db.commit()
+            raise ConfirmationError(422, f"严格档只收占位符版本（【客户】【系统A】【人员1】），命中：{'、'.join(problems)}；没有保存")
     cards = []
     for seq, text in clean:
         c = Confirmation(project_id=project.id, kind=FEEDBACK_KIND,
@@ -172,6 +181,8 @@ def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resoluti
         raise ConfirmationError(422, "所选选项不在这张卡的选项里")
     if not choice and not resolution:
         raise ConfirmationError(422, "请选一个选项，或写下你的意见")
+    if card_model.needs_reason(c, choice) and not resolution:   # 五期 A65：推翻推荐须写理由
+        raise ConfirmationError(422, f"没有选推荐的 {c.recommendation}，请写下理由")
     if len(resolution) > MAX_RESOLUTION:
         raise ConfirmationError(422, f"意见不超过 {MAX_RESOLUTION} 字")
     commented = bool(resolution)
@@ -181,11 +192,16 @@ def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resoluti
         resolution = next(f"选 {o['key']}：{o['text']}" for o in c.options if o.get("key") == choice)
     c.status, c.choice, c.resolution = "resolved", choice, resolution
     c.resolved_by, c.resolved_at = user.username, utcnow()
+    card_cap.on_resolved(c)                    # 五期 A67：照常出的待抽检卡按是否照推荐记结论
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=c.project.code,
                  confirmation_id=c.id, choice=choice or None, with_comment=commented)
     judgment.capture_card(db, c, commented)
     db.commit()
     db.refresh(c)
+    if c.deliverable_code == "D2":             # 五期 A58：D2 卡片清完自动提交
+        from . import d2pack
+        d2pack.after_card(db, c)
+        db.refresh(c)
     return c
 
 

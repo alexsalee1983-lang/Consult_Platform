@@ -107,7 +107,8 @@ def test_api_marks_old_codes_replaced_by():
     finally:
         c.__exit__(None, None, None)
     assert "consultant-lead" not in agents and "delivery-pm" not in agents      # C6① 旧代号已停用，不再列出
-    assert agents["policy-drafter"]["replaced_by"] == "solution-designer"
+    assert agents["policy-drafter"]["replaced_by"] == "solution-policy-designer"
+    assert agents["solution-designer"]["replaced_by"] == "solution-policy-designer"
     assert agents["consult-coordinator"]["replaced_by"] is None and agents["consult-coordinator"]["ready"]
     assert agents["kb-collector"]["side"] == "collector" and not agents["kb-collector"]["ready"]
     assert agents["kb-collector"]["tools"] == []
@@ -150,3 +151,25 @@ def test_c6_first_step_old_codes_retired_by_migration():
             assert roster.resolve(db, old) == "consult-coordinator"
         assert db.get(Agent, "policy-drafter").enabled
     assert intake.AGENT == form_import.AGENT == contract_checks.AGENT == "consult-coordinator"
+
+
+def test_c6_second_step_registered_by_migration():
+    """五期 C6②（迁移 0066）：登记方案与制度设计 solution-policy-designer，授权取方案设计 + 制度起草的并集；
+    名册第 4 位改为新代号，两个旧代号作别名。旧代号本迁移不停用（前后对比评测后经负责人确认另写迁移），照旧运行。"""
+    from app.models import AgentToolGrant
+    new = "solution-policy-designer"
+    assert new in roster.NINE_CODES and "solution-designer" not in roster.NINE_CODES
+    assert roster.ALIASES["solution-designer"] == roster.ALIASES["policy-drafter"] == new
+    assert set(registry.load(new).replaces) == {"solution-designer", "policy-drafter"}
+    with SessionLocal() as db:
+        a = db.get(Agent, new)
+        assert a is not None and a.enabled and a.side == "delivery"
+        grants = set(db.scalars(select(AgentToolGrant.tool_code).where(AgentToolGrant.agent_code == new)))
+        old = set(db.scalars(select(AgentToolGrant.tool_code).where(
+            AgentToolGrant.agent_code.in_(("solution-designer", "policy-drafter")))))
+        assert grants == old == {"kb.search", "basis.lookup", "project.read", "project.evidence",
+                                 "confirm.create", "kb.mapping", "doc.generate"}
+        for code in ("solution-designer", "policy-drafter"):
+            assert db.get(Agent, code).enabled and roster.resolve(db, code) == code
+        with _disabled("policy-drafter"):
+            assert roster.resolve(db, "policy-drafter") == new

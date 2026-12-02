@@ -66,7 +66,7 @@ from ..models import (AgentRun, AgentRunStep, Deliverable, KbVersion, Project, P
                       ReviewWaiver, SignOff, User)
 from ..products import config
 from ..services import gateway, guard, jobs, model_catalog
-from . import cards, configs, contradictions, customizations, deliverables, review_issues
+from . import cards, configs, consistency, contradictions, customizations, deliverables, review_issues
 from . import evidence as evidence_svc
 
 AGENT = "qa-reviewer"
@@ -264,6 +264,8 @@ def gate(db: Session, d: Deliverable) -> Gate:
     unfixed = basis_lock.marked_sections(d)
     if unfixed:
         reasons.append(f"第 {'、'.join(map(str, unfixed))} 章还有“待更正”标记，按现行依据改写受影响段落并删去标记后重新评审")
+    from . import freeze                       # 五期 A66：上游客户意见未处理完、影响卡未处理，不放行
+    reasons.extend(freeze.reasons(db, d))
     r = latest_done_review(db, d)
     if r is None:
         reasons.append("还没有完成的质量评审")
@@ -281,6 +283,8 @@ def gate(db: Session, d: Deliverable) -> Gate:
         custom = customizations.gate_reason(db, d.project, d, r.created_at)   # 四期 A30：定制项变更须重新评审
         if custom:
             reasons.append(custom)
+    if mismatch := consistency.gate_reason(db, d):     # 五期 A62：与术语表、关键数字表不一致的卡未处理
+        reasons.append(mismatch)
     return Gate(ok=not reasons, reasons=reasons, review=r, waived=waived)
 
 
@@ -788,6 +792,8 @@ def submit(db: Session, user: User, project: Project, d: Deliverable, comment: s
     """顾问审核完成，提交签署。平台规则自动提交时 actor=platform、trigger 写规则名（app/project/autoflow.py）。"""
     action = "deliverable.submit"
     comment = _comment(comment)
+    if d.status == "drafting":
+        consistency.raise_cards(db, actor or user.username, project, d)   # 五期 A62：签署前比对 D4～D8
     _lock_deliverable(db, d)
     if d.status == "signed":
         _refuse(db, user, project, d, action, "signed", 409, f"{d.code} 已签署")
@@ -873,12 +879,23 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     db.add(s)
     d.status, d.updated_at, d.updated_by = "signed", utcnow(), user.username
     db.flush()
+    from . import freeze                       # 五期 A66：上游签署后给受影响的下游发影响卡
+    freeze.on_signed(db, project, d)
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  deliverable=d.code, revision=d.revision, versions=s.versions, review_id=g.review.id,
                  submit_id=sub.id, waived=g.waived, comment_length=len(comment),
                  **({"trigger": trigger} if trigger else {}))
     db.commit()
     db.refresh(s)
+    if d.code == "D1":                         # 五期 A58：D1 签署后自动生成 D2 调研包
+        from . import d2pack
+        d2pack.on_d1_signed(db, project, user)
+    if d.code == "D3":                         # 五期 A60：D3 可带“待补证”签署，记条数（不记事实原文）
+        from . import survey
+        n = len(survey.evidence_controls(db, project))
+        if n:
+            audit.record(db, actor=user.username, action="d3.sign.pending_evidence", result="ok",
+                         project_code=project.code, controls=n)
     return s
 
 

@@ -2,11 +2,17 @@
 
 POST /api/projects/{code}/deliverables/{dcode}/word-return            回传改好的 Word（multipart：file），改过的章新建版本并发起评审
 GET  /api/projects/{code}/confirmations/evidence?status=open|all       确认卡证据原文并排（页码、段落）与同源合卡
+GET  /api/projects/{code}/cards?status=open|resolved|all               五期 A65 统一卡片（确认卡 + 事实确认，规则见 card_model.py）
+GET  /api/projects/{code}/cards/spot-checks                            五期 A67 自动处理卡的抽检队列（card_cap.py）
+POST /api/projects/{code}/cards/{id}/spot-check                        五期 A67 抽检结论（不通过退回人工）
+GET  /api/projects/{code}/analysis-desk                                五期 A74 分析页专家判断台（六类判断、签 D3/D4 入口、历史）
+POST /api/projects/{code}/analysis-desk/findings/{fid}                 五期 A74 对发现下判断：认可 / 例外说明 / 改口径（analysis_desk.py）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/kb-suggest?q=   编辑器知识侧栏：条款、公司做法、黄金样例
 
 规则见 app/project/word_return.py、card_evidence.py、kb_suggest.py。
 """
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,7 +21,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..kb import search
 from ..models import Confirmation, User
-from ..project import card_evidence, kb_suggest, word_return
+from ..project import analysis_desk, card_cap, card_evidence, card_model, kb_suggest, word_return
 from ..project import deliverables as dsvc
 
 router = APIRouter(prefix="/api/projects", tags=["consultant-aids"], dependencies=[Depends(require_business)])
@@ -54,6 +60,61 @@ def confirmation_evidence(code: str, status: str = Query(default="open", pattern
     cards = list(db.scalars(q.order_by(Confirmation.id)))
     ev = card_evidence.evidence_for(db, p, cards)
     return {"groups": card_evidence.groups(cards, ev), "evidence": {str(k): v for k, v in ev.items()}}
+
+
+@router.get("/{code}/cards")
+def unified_cards(code: str, status: str = Query(default="open", pattern="^(open|resolved|all)$"),
+                  db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+    p = project_for_member(db, code, user)
+    return card_model.list_cards(db, p, status)
+
+
+@router.get("/{code}/analysis-desk")
+def analysis_desk_view(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return analysis_desk.view(db, project_for_member(db, code, user))
+
+
+class DeskIn(BaseModel):
+    action: str
+    reason: str | None = None
+    priority: str | None = None
+    fields: dict[str, str] | None = None
+    keep: bool | None = None
+
+
+@router.post("/{code}/analysis-desk/findings/{fid}", status_code=201)
+def analysis_desk_act(code: str, fid: str, body: DeskIn, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return analysis_desk.act(db, user, p, fid, body.action, body.model_dump(exclude_none=True))
+    except analysis_desk.DeskError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+class SpotIn(BaseModel):
+    passed: bool
+
+
+@router.get("/{code}/cards/spot-checks")
+def card_spot_checks(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+    """五期 A67：超上限按推荐自动处理、抽中待抽检的卡。"""
+    p = project_for_member(db, code, user)
+    return [card_model.from_confirmation(c) for c in card_cap.queue(db, p)]
+
+
+@router.post("/{code}/cards/{cid}/spot-check")
+def card_spot_check(code: str, cid: int, body: SpotIn, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)) -> dict:
+    """五期 A67：抽检结论，不通过退回人工（卡重新打开）。"""
+    p = project_for_member(db, code, user)
+    c = db.get(Confirmation, cid)
+    if c is None or c.project_id != p.id:
+        raise HTTPException(404, "卡片不存在")
+    try:
+        return card_model.from_confirmation(card_cap.verdict(db, user, p, c, body.passed))
+    except card_cap.CardCapError as e:
+        raise HTTPException(e.status, e.detail) from None
 
 
 @router.get("/{code}/deliverables/{dcode}/sections/{seq}/kb-suggest")

@@ -5,19 +5,20 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useParams, useSearchParams } from "react-router";
 import { api, DELIV_STATUS } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import Assessment from "../components/Assessment.jsx";
+import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
-import { groupCards } from "../components/CardEvidence.jsx";
 import Closeout from "../components/Closeout.jsx";
-import ConfirmCard from "../components/ConfirmCard.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
+import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
 import Retention from "../components/Retention.jsx";
 import RunPanel from "../components/RunPanel.jsx";
+import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
 import { useAgentView } from "../components/AgentActivity.jsx";
+import { canPersist } from "../survey/draft.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -65,113 +66,402 @@ function useProject(code) {
 
 const head = (p, title) => <TopBar cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`${title} · ${p.service}`} />;
 
+// 输入页分层（A71，负责人 12-02）：合同 → [D2 调研包已发布] → 场前回收 → 现场访谈，有先后。
+// D2 调研包是输出（交付件），这里只当关口显示：未发布时场前自评、现场填答都不能开始（A59）。
+// 顶部流程条看进度，下面按层竖排；合同核对完、授权签齐后第 1 层收起成摘要。只算状态，不改各层接口。
+export function inputStages({ intake, evs, packs, d2, selfevals, strict }) {
+  const card = intake?.card;
+  const miss = intake?.gate1?.missing || [];
+  let c;
+  if (intake && !intake.intake) c = { st: "done", tip: "旧流程项目 · 要点在 D1 表单" };
+  else if (!intake) c = { st: "todo", tip: "读取中" };
+  else if (card?.status === "checked") c = miss.length ? { st: "doing", tip: `已核对 · 关口 1 还差 ${miss.length} 项` } : { st: "done", tip: `v${card.version} 已核对 · 授权已签` };
+  else if (card?.status === "extracting") c = { st: "doing", tip: "正在抽取要点" };
+  else if (card) c = { st: "doing", tip: "要点卡待核对" };
+  else c = { st: "todo", tip: strict ? "待手填要点卡" : "待上传合同" };
+  const pub = d2 && !d2.error;
+  const g = pub ? { st: "done", tip: `${d2.code} · ${d2.questions?.length || 0} 题` } : { st: "todo", tip: "未发布" };
+  const list = evs || [];
+  const docs = list.filter((e) => e.kind === "document").length;
+  const notes = list.filter((e) => e.kind === "interview" || e.kind === "observation").length;
+  const live = (selfevals || []).filter((x) => x.status !== "superseded");
+  const imp = live.filter((x) => x.status === "imported").length;
+  let v;
+  if (strict) v = { st: "doing", tip: "严格档 · 只收摘要卡" };
+  else if (live.length && imp === live.length) v = { st: "done", tip: `资料 ${docs} · 自评答卷 ${imp} / ${live.length}` };
+  else if (docs || live.length) v = { st: "doing", tip: `资料 ${docs} · 自评答卷 ${imp} / ${live.length}` };
+  else v = { st: "todo", tip: "待交资料、发自评包" };
+  const back = (packs || []).reduce((n, k) => n + (k.returned || 0), 0);
+  const s = back || notes ? { st: "doing", tip: `现场答卷回传 ${back} 次 · 纪要 ${notes}` }
+    : { st: "todo", tip: pub ? "待现场访谈" : "待 D2 发布" };
+  return {
+    gate: { key: "d2", name: "D2 调研包", ...g },
+    stages: [
+      { key: "contract", n: 1, name: "合同", title: "合同要点卡与授权", out: "范围、不包含项、档位 → D1 与立项设置", ...c },
+      { key: "prep", n: 2, name: "场前回收", title: strict ? "去标识摘要卡" : "客户资料与自评答卷", out: "资料预填与自评答案 → 答案池，自评收回后生成现场议程", ...v },
+      { key: "onsite", n: 3, name: "现场访谈", title: "调研助手与纪要补录", out: "现场答卷与纪要 → 答案池 → D3 事实清单", ...s },
+    ],
+  };
+}
+
+const STAGE_CHIP = { done: ["c-g", "已完成"], doing: ["c-a", "进行中"], todo: ["c-n", "未开始"] };
+
+function Stage({ s, last, aside, children }) {
+  const [cls, label] = STAGE_CHIP[s.st];
+  return (
+    <section className={`in-stage in-${s.st}`} id={`stage-${s.key}`} aria-label={`第 ${s.n} 层 · ${s.name}`}>
+      <div className="in-stage-rail"><span className="in-stage-num mono">{s.st === "done" ? "✓" : s.n}</span>{!last && <span className="in-stage-line" />}</div>
+      <div className="in-stage-main">
+        <div className="in-stage-hd">
+          <div>
+            <div className="cap">第 {s.n} 层 · {s.name}</div>
+            <h2 className="h2 in-stage-ttl">{s.title} <span className={`chip ${cls}`}>{label}</span></h2>
+          </div>
+          <div className="in-stage-out sub">{s.tip}<br />产出：{s.out}</div>
+        </div>
+        {aside}
+        {children}
+      </div>
+    </section>
+  );
+}
+
 export function InputPage({ code }) {
   const { p, error, load } = useProject(code);
   const [params] = useSearchParams();
   const step = params.get("new") ? 2 : 0;          // 新建项目三步：第 1 步在立项弹窗，第 2、3 步在这里
   const [evs, setEvs] = useState(null);
+  const [intake, setIntake] = useState(null);
+  const [packs, setPacks] = useState(null);
+  const [d2, setD2] = useState(null);
+  const [selfevals, setSelfevals] = useState(null);
+  const [open, setOpen] = useState(null);         // 第 1 层展开；null = 按状态（已完成收起）
   const loadEvs = useCallback(() => { api.evidences(code).then(setEvs).catch(() => setEvs([])); }, [code]);
+  const loadIntake = useCallback(() => { api.intake(code).then(setIntake).catch(() => setIntake(null)); }, [code]);
   useEffect(loadEvs, [loadEvs]);
+  useEffect(loadIntake, [loadIntake]);
+  useEffect(() => {
+    api.surveyPacks(code).then(setPacks).catch(() => setPacks([]));
+    api.d2Pack(code).then(setD2).catch((e) => setD2({ error: e.message }));
+    api.selfevalPacks(code).then(setSelfevals).catch(() => setSelfevals([]));
+  }, [code]);
   if (!p) return <Loading error={error} />;
   const strict = p.tier === "strict";
+  const { gate, stages } = inputStages({ intake, evs, packs, d2, selfevals, strict });
+  const [c, v, s] = stages;
+  const card = intake?.card;
+  const folded = c.st === "done" && card;
+  const clarify = Object.values(card?.fields || {}).filter((f) => f.state === "clarify").length;
+  const showContract = open ?? (step > 0 || !folded);
+  const d2Link = `${base(p.code)}/deliverables/D2`;
+  const needD2 = gate.st !== "done" && (
+    <div className="note-amber" role="status">先发布 D2 调研包{d2?.error ? `：${d2.error}` : ""}。<Link to={d2Link}>去 D2</Link></div>
+  );
+  const items = (kinds) => (evs || []).filter((e) => kinds.includes(e.kind));
+  const reload = () => { load(); loadEvs(); };
   return (
     <>
       {head(p, "输入")}
-      <Intake code={p.code} step={step} />
-      <section className="pnl pad" aria-label="调研">
-        <div className="sb"><h2 className="h2">调研</h2><LocateLink code={p.code} node="client:evidence" /></div>
-        <div className="sub">按受访角色生成调研包、现场填答与回传在调研助手里做（全屏，现场用）。</div>
-        <Link className="btnp" to={`${base(p.code)}/survey`} style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", textDecoration: "none" }}>打开调研助手</Link>
-      </section>
-      {strict ? <StrictCards code={p.code} onChange={load} />
-        : <Evidence code={p.code} strict={strict} items={evs} onChange={() => { load(); loadEvs(); }} />}
+      <nav className="in-flow pnl" aria-label="输入分层">
+        {stages.map((x, i) => (
+          <Fragment key={x.key}>
+            {i === 1 && (
+              <>
+                <span className="in-flow-arrow" aria-hidden="true">→</span>
+                <Link className={`in-flow-gate in-${gate.st}`} to={d2Link} title="D2 调研包在交付件 D2 生成，项目经理签署后发布">
+                  <span className="mono">{gate.st === "done" ? "✓" : "!"}</span><span><b>{gate.name}</b><span className="sub">{gate.tip}</span></span>
+                </Link>
+              </>
+            )}
+            {i > 0 && <span className="in-flow-arrow" aria-hidden="true">→</span>}
+            <a className={`in-flow-step in-${x.st}`} href={`#stage-${x.key}`}>
+              <span className="in-stage-num mono">{x.st === "done" ? "✓" : x.n}</span>
+              <span><b>{x.name}</b><span className="sub">{x.tip}</span></span>
+            </a>
+          </Fragment>
+        ))}
+      </nav>
+
+      <Stage s={c} aside={<>
+        {clarify > 0 && <div className="row"><Link className="rq-src" to={`${base(p.code)}/requirements#stage-clarify`}>需求 · 待澄清 {clarify} 项 ⤵</Link></div>}
+        {folded && (
+        <div className="in-stage-sum pnl">
+          {!showContract && (
+            <div className="in-kv-grid">
+              {(intake.fields || []).slice(0, 6).map((f) => (
+                <div key={f.key} className="in-kv-tile"><span className="sub">{f.name}</span><div className="in-kv-v">{card.fields[f.key]?.value || "—"}</div></div>
+              ))}
+            </div>
+          )}
+          <button className="btn sm" onClick={() => setOpen(!showContract)} aria-expanded={showContract}>{showContract ? "收起要点卡" : "展开要点卡与授权台账"}</button>
+        </div>
+      )}
+      </>}>
+        {showContract && <Intake code={p.code} step={step} onChange={loadIntake} />}
+        <ProjectProfile code={p.code} />
+      </Stage>
+
+      <Stage s={v} aside={<>
+        {!strict && intake?.data_refusal && <div className="note-amber" role="status">先完成第 1 层：{intake.data_refusal}</div>}
+        {needD2}
+      </>}>
+        {strict ? <StrictCards code={p.code} onChange={load} /> : (
+          <>
+            <Evidence code={p.code} strict={strict} only="document" items={items(["document"])} onChange={reload} />
+            {canPersist(p.tier) && packs && <SelfEval code={p.code} packs={packs} />}
+          </>
+        )}
+      </Stage>
+
+      <Stage s={s} last aside={needD2}>
+        <div className="pnl pad" aria-label="调研助手">
+          <ol className="in-steps">
+            <li><b>快速确认</b><span className="sub">资料与自评已答的，现场只核一句</span></li>
+            <li><b>议程</b><span className="sub">矛盾、不清楚、开放题</span></li>
+            <li><b>补问</b><span className="sub">证据不足的当场追问</span></li>
+            <li><b>回传</b><span className="sub">现场答卷进答案池</span></li>
+          </ol>
+          <div className="sb">
+            <Link className="btnp" to={`${base(p.code)}/survey`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>打开调研助手 ⤢</Link>
+            <LocateLink code={p.code} node="client:evidence" />
+          </div>
+        </div>
+        {!strict && <Evidence code={p.code} strict={strict} only="note" items={items(["interview", "observation"])} onChange={reload} />}
+      </Stage>
     </>
   );
 }
 
+// 分析页 = 专家判断台（五期 A74）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
 export function AnalysisPage({ code }) {
-  const { p, error, load } = useProject(code);
-  // 四期 A32②：证据原文并排与同源合卡（只管展示，处理仍逐张）
-  const [ev, setEv] = useState({ groups: [], evidence: {} });
-  const loadEv = useCallback(() => { api.cardEvidence(code).then(setEv).catch(() => setEv({ groups: [], evidence: {} })); }, [code]);
-  useEffect(loadEv, [loadEv]);
-  const done = async () => { await load(); loadEv(); };
+  const { p, error } = useProject(code);
   if (!p) return <Loading error={error} />;
-  const card = (c) => (
-    <Fragment key={c.id}>
-      <li style={{ textAlign: "right" }}><LocateLink code={p.code} node={`card:${c.id}`} /></li>
-      <ConfirmCard c={c} evidence={ev.evidence[String(c.id)]} onDone={done} />
-    </Fragment>
-  );
   return (
     <>
       {head(p, "分析")}
-      <section className="pnl pad" aria-label="待你确认">
-        <div className="sb"><h2 className="h2">待你确认 · 检查点</h2><span className="mono" style={{ color: "var(--amber)" }}>{p.confirmations.length}</span></div>
-        <ul className="lst">
-          {groupCards(p.confirmations, ev.groups).map((g) => (g.cards.length > 1 ? (
-            <li key={`g-${g.cards[0].id}`} className="card card-group pnl pad" aria-label={`同源确认卡：${g.source}`}>
-              <div className="sb"><span>同一份资料 <span className="mono" style={{ color: "var(--cyan)" }}>{g.source}</span> {g.title}</span>
-                <span className="sub">{g.cards.length} 张，逐张处理</span></div>
-              <ul className="lst">{g.cards.map(card)}</ul>
-            </li>
-          ) : card(g.cards[0])))}
-          {p.confirmations.length === 0 && <li className="sub">没有待确认事项</li>}
-        </ul>
-      </section>
-      <Assessment code={p.code} />
+      <AnalysisDesk code={p.code} />
     </>
   );
 }
 
 // 需求页（A37 新增）：客户和项目组“要什么、定了什么”。每条标来源与生效状态；所有入口进来的要求先回显确认再生效。
 // 定制项沿用 A30 接口；修订指令、决定记录、变更单随 A33～A36 接口接入，先占位。
-const CUST_CLS = { active: "c-g", pending_pm: "c-a", proposed: "c-a", unacceptable: "c-r" };
-const REQ_TABS = [["cust", "定制项"], ["rev", "修订指令"], ["dec", "决定记录"], ["chg", "变更单"]];
+const CUST_CLS = { active: "c-g", used: "c-g", pending_pm: "c-a", proposed: "c-a", unacceptable: "c-r" };
+const WAITING = ["proposed", "pending_pm"];
+
+// 需求页分层（A72，负责人 12-02）：澄清 → 确认与归类 → 固定（D1 范围确认单），修订指令贯穿全程不分先后。
+// 第 1 层题目由合同要点卡规则检查得出（A40），答案来自导入的会议纪要；只算状态，不改接口。
+export function reqStages({ intake, questions, minutes, cust, d1 }) {
+  const card = intake?.card;
+  const r = minutes?.result;
+  const answered = r ? r.filled.length + r.confirm.length : 0;
+  const deflt = r ? r.defaulted.length : 0;
+  let a;
+  if (intake && !intake.intake) a = { st: "done", tip: "旧流程项目 · 要点在 D1 表单" };
+  else if (card?.status !== "checked") a = { st: "todo", tip: "待输入页核对合同要点卡" };
+  else if (!questions) a = { st: "todo", tip: "读取中" };
+  else if (!questions.length) a = { st: "done", tip: "合同要点无待澄清项" };
+  else if (r && !r.pending.length) a = { st: "done", tip: `澄清题 ${questions.length} · 已答 ${answered} · 按默认写法 ${deflt}` };
+  else a = { st: "doing", tip: `澄清题 ${questions.length} · 已答 ${answered}${minutes?.status && minutes.status !== "done" ? " · 纪要回填中" : ""}` };
+  const items = cust || [];
+  const wait = items.filter((i) => WAITING.includes(i.status)).length + (r ? r.confirm.length : 0);
+  const live = items.filter((i) => i.status === "active" && !i.superseded).length;
+  const orders = r ? r.change_orders.length : 0;
+  const tip = `待你确认 ${wait} · 定制项 ${live} · 变更单 ${orders}`;
+  const b = wait || orders ? { st: "doing", tip } : live || r ? { st: "done", tip } : { st: "todo", tip: "待澄清答案或客户要求" };
+  const c = !d1 ? { st: "todo", tip: "本项目没有 D1" }
+    : d1.status === "signed" ? { st: "done", tip: "D1 已签署 · 范围已固定" }
+      : { st: ["drafting", "review"].includes(d1.status) ? "doing" : "todo", tip: `D1 范围确认单 · ${DELIV_STATUS[d1.status]?.label || "未开始"}` };
+  return [
+    { key: "clarify", n: 1, name: "澄清", title: "合同缺口澄清", out: "答案回填 → 第 2 层", ...a },
+    { key: "classify", n: 2, name: "确认与归类", title: "定制项、决定与变更单", out: "合同内 → 定制项 / 决定记录；合同外 → 变更单 → 交付件按 基线 ± 定制项 生成", ...b },
+    { key: "fix", n: 3, name: "固定", title: "D1 范围确认单", out: "客户签字后范围固定，之后的新要求走变更单 → 关口 1", ...c },
+  ];
+}
+
+function Src({ to, children }) {
+  return <Link className="rq-src" to={to}>{children} ⤴</Link>;
+}
 
 export function RequirementsPage({ code }) {
   const { p, error } = useProject(code);
+  const [intake, setIntake] = useState(null);
   const [cust, setCust] = useState(null);
-  const [tab, setTab] = useState("cust");
-  useEffect(() => { api.customizations(code).then((d) => setCust(d.items)).catch(() => setCust([])); }, [code]);
+  const [check, setCheck] = useState(null);
+  const [minutes, setMinutes] = useState(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
+  const loadCust = useCallback(() => { api.customizations(code).then((d) => setCust(d.items)).catch(() => setCust([])); }, [code]);
+  const loadMinutes = useCallback(() => { api.minutes(code).then(setMinutes).catch(() => setMinutes(null)); }, [code]);
+  useEffect(loadCust, [loadCust]);
+  useEffect(loadMinutes, [loadMinutes]);
+  useEffect(() => { api.intake(code).then(setIntake).catch(() => setIntake(null)); }, [code]);
+  const fields = intake?.card?.status === "checked" ? intake.card.fields : null;
+  useEffect(() => {
+    if (fields) api.contractCheck(code, fields).then(setCheck).catch((e) => setMsg(e.message));
+  }, [code, fields]);
+  // 纪要回填是一次性后台任务：排队、运行中每 3 秒取一次，完成即停
+  useEffect(() => {
+    if (!minutes?.status || ["done", "failed", "dead"].includes(minutes.status)) return undefined;
+    const t = setTimeout(loadMinutes, 3000);
+    return () => clearTimeout(t);
+  }, [minutes, loadMinutes]);
   if (!p) return <Loading error={error} />;
-  const n = { cust: cust ? cust.length : "—", rev: 0, dec: 0, chg: 0 };
+  const questions = fields ? check?.questions || null : null;
+  const d1 = p.deliverables.find((d) => d.code === "D1");
+  const [s1, s2, s3] = reqStages({ intake, questions, minutes, cust, d1 });
+  const r = minutes?.result;
+  const inputLink = `${base(p.code)}/input`;
+  const run = (fn, ok) => {
+    setBusy(true);
+    setMsg("");
+    fn().then(() => { if (ok) setMsg(ok); loadCust(); loadMinutes(); }).catch((e) => setMsg(e.message)).finally(() => setBusy(false));
+  };
+  const pick = (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (f) run(() => api.importMinutes(code, f, fields), "纪要已提交，后台对题抽答案；纪要正文不留存");
+  };
+  const result = (q) => {
+    const hit = (list) => (list || []).find((x) => x.question === q.id);
+    const f = hit(r?.filled);
+    if (f) return <span className="chip c-g" title={f.answer}>已答 · {f.answer}</span>;
+    const w = hit(r?.confirm);
+    if (w) return <span className="chip c-a" title={w.reason}>待确认</span>;
+    return hit(r?.defaulted) ? <span className="chip c-n">未答到 · 按默认写法</span> : <span className="sub">未答</span>;
+  };
+  const items = cust || [];
+  const waiting = items.filter((i) => WAITING.includes(i.status));
+  const live = items.filter((i) => !WAITING.includes(i.status));
+  const confirm = r?.confirm || [];
+  const orders = r?.change_orders || [];
+  const decisions = [...(r?.filled || []).map((x) => ({ ...x, how: x.source || "会议纪要" })),
+    ...(r?.defaulted || []).map((x) => ({ ...x, how: "未答到 · 按默认写法" }))];
+  const noQ = !questions?.length;
   return (
     <>
       {head(p, "需求")}
-      <div className="sub">客户和项目组“要什么、定了什么”都在这里；每条标来源和生效状态，所有入口进来的要求先回显确认再生效。</div>
-      <nav className="tabs" aria-label="需求分类">
-        {REQ_TABS.map(([k, t]) => (
-          <button key={k} type="button" className={tab === k ? "on" : undefined} aria-pressed={tab === k} onClick={() => setTab(k)}>
-            {t} <span className="mono">{n[k]}</span>
-          </button>
+      <nav className="in-flow pnl" aria-label="需求分层">
+        {[s1, s2, s3].map((x, i) => (
+          <Fragment key={x.key}>
+            {i > 0 && <span className="in-flow-arrow" aria-hidden="true">→</span>}
+            <a className={`in-flow-step in-${x.st}`} href={`#stage-${x.key}`}>
+              <span className="in-stage-num mono">{x.st === "done" ? "✓" : x.n}</span>
+              <span><b>{x.name}</b><span className="sub">{x.tip}</span></span>
+            </a>
+          </Fragment>
         ))}
       </nav>
-      {tab === "cust" ? (
-        <section className="pnl pad" aria-label="定制项">
-          <table className="tbl">
-            <thead><tr><th>定制项</th><th>入口</th><th>类型</th><th>状态</th><th>交付件</th></tr></thead>
-            <tbody>
-              {(cust || []).map((i) => (
-                <tr key={i.id}>
-                  <td><span className="mono sub">{i.code}</span> {i.text}{i.reason && <div className="sub">{i.reason}</div>}</td>
-                  <td>{i.source_name}</td>
-                  <td>{i.kind_name}</td>
-                  <td><span className={`chip ${CUST_CLS[i.status] || "c-n"}`}>{i.superseded ? "已被覆盖" : i.status_name}</span></td>
-                  <td>{i.deliverable ? `${i.deliverable}${i.section ? ` 第 ${i.section} 章` : ""}` : "全部"}</td>
-                </tr>
+      {msg && <div className="sub" role="status">{msg}</div>}
+
+      <Stage s={s1} aside={<div className="sub">来自 <Src to={inputLink}>输入 · 合同要点卡</Src>：标为“待与客户澄清”或规则检查发现缺口的要点出澄清题</div>}>
+        <section className="pnl pad" aria-label="澄清题">
+          {!fields ? <div className="sub">合同要点卡核对完成后，这里列出要和客户澄清的题。<Link to={inputLink}>去输入</Link></div> : (
+            <>
+              <table className="tbl">
+                <thead><tr><th style={{ width: "34%" }}>澄清题</th><th>推荐选项</th><th>影响</th><th>结果</th></tr></thead>
+                <tbody>
+                  {(questions || []).map((q) => {
+                    const rec = q.options.find((o) => o.recommended) || q.options[0];
+                    return (
+                      <tr key={q.id}>
+                        <td><span className="mono sub">Q{q.no}</span> {q.ask}</td>
+                        <td>{rec?.text} {rec?.recommended && <span className="chip c-c">推荐</span>}</td>
+                        <td className="sub">{q.affects.join("、") || q.gate}</td>
+                        <td>{result(q)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {questions && !questions.length && <div className="sub">规则检查通过，合同要点没有要澄清的。</div>}
+              <div className="sb">
+                <div className="row">
+                  <button className="btn sm" disabled={busy || noQ} onClick={() => run(() => api.clarifyDocx(code, fields))}>下载澄清清单（Word）</button>
+                  <label className="btn sm" aria-disabled={busy || noQ}>导入会议纪要
+                    <input type="file" hidden accept=".docx,.md,.txt" aria-label="会议纪要文件" disabled={busy || noQ} onChange={pick} /></label>
+                </div>
+                <span className="sub">{minutes?.status === "failed" ? <span className="err">{minutes.error}</span>
+                  : minutes?.status && minutes.status !== "done" ? "纪要回填中…"
+                    : r ? `已回填 ${r.filled.length} 题，待确认 ${r.confirm.length}，未答 ${r.pending.length}` : "会上用澄清清单当议程，会后导入纪要自动对题回填"}</span>
+              </div>
+            </>
+          )}
+        </section>
+      </Stage>
+
+      <Stage s={s2}>
+        <section className="pnl pad" aria-label="确认与归类">
+          {waiting.length + confirm.length > 0 && <div className="note-amber">待你确认 {waiting.length + confirm.length} 条：确认后才生效</div>}
+          <div className="rq-cols">
+            <section aria-label="待你确认">
+              <h3 className="rq-h">待你确认 <span className="chip c-a">{waiting.length + confirm.length}</span></h3>
+              {waiting.map((i) => (
+                <div key={i.id} className="rq-item rq-ask">
+                  <span><span className="mono sub">{i.code}</span> {i.text}</span>
+                  <span className="sub">{i.status_name} · 来自 {i.source_name}{i.deliverable ? ` · ${i.deliverable}` : ""}</span>
+                  {i.card_id && <div className="row">
+                    <button className="btnp" disabled={busy} onClick={() => run(() => api.resolve(i.card_id, { choice: "A" }))}>确认</button>
+                    <button className="btn sm" disabled={busy} onClick={() => run(() => api.resolve(i.card_id, { choice: "B" }))}>不采纳</button>
+                  </div>}
+                </div>
               ))}
-            </tbody>
-          </table>
-          {cust && cust.length === 0 && <div className="sub">还没有定制项。客户要求可在 D1 客户要求栏、顾问对话或改稿时提出。</div>}
+              {confirm.map((x) => (
+                <div key={x.question} className="rq-item rq-ask">
+                  <span>{x.ask} → {x.answer || "（纪要未给明确答案）"}</span>
+                  <span className="sub">{x.reason} · 来自 <Src to="#stage-clarify">澄清</Src></span>
+                  <div className="row"><Link className="btn sm" to={inputLink}>在要点卡里改</Link></div>
+                </div>
+              ))}
+              {!waiting.length && !confirm.length && <div className="sub">没有待确认的</div>}
+            </section>
+            <section aria-label="定制项">
+              <h3 className="rq-h">定制项 <span className="chip c-g">{live.filter((i) => i.status === "active").length}</span></h3>
+              {(more ? live : live.slice(0, 4)).map((i) => (
+                <div key={i.id} className="rq-item">
+                  <span><span className="mono sub">{i.code}</span> {i.text}</span>
+                  {i.reason && <span className="sub">{i.reason}</span>}
+                  <span className="sub">{i.deliverable ? `${i.deliverable}${i.section ? ` 第 ${i.section} 章` : ""}` : "全部"} · 来自 {i.source_name}{" "}
+                    <span className={`chip ${CUST_CLS[i.status] || "c-n"}`}>{i.superseded ? "已被覆盖" : i.status_name}</span></span>
+                </div>
+              ))}
+              {live.length > 4 && <button className="btn sm" onClick={() => setMore(!more)}>{more ? "收起" : `还有 ${live.length - 4} 条 · 展开`}</button>}
+              {cust && !live.length && <div className="sub">还没有定制项。客户要求可在 D1 客户要求栏、顾问对话或改稿时提出。</div>}
+            </section>
+            <div>
+              <section aria-label="决定记录">
+                <h3 className="rq-h">决定记录 <span className="chip c-n">{decisions.length}</span></h3>
+                {decisions.map((x) => (
+                  <div key={x.question} className="rq-item"><span>{x.ask} → {x.answer}</span><span className="sub">{x.how} · 来自 <Src to="#stage-clarify">澄清</Src></span></div>
+                ))}
+                {!decisions.length && <div className="sub">澄清答案回填后记在这里。</div>}
+              </section>
+              <section aria-label="变更单" style={{ marginTop: 12 }}>
+                <h3 className="rq-h">变更单 <span className="chip c-v">{orders.length}</span></h3>
+                {orders.map((o, k) => (
+                  <div key={k} className="rq-item"><span><span className="mono sub">CHG-{String(k + 1).padStart(2, "0")}</span> {o.request}</span>
+                    <span className="sub">影响 {o.affects.join("、") || "待定"} · {o.schedule} · <span className="chip c-a">草稿 · 待项目经理确认</span></span></div>
+                ))}
+                {!orders.length && <div className="sub">超出合同范围的需求会起草变更单，由项目经理确认。</div>}
+              </section>
+            </div>
+          </div>
         </section>
-      ) : (
-        <section className="pnl pad" aria-label={REQ_TABS.find(([k]) => k === tab)[1]}>
-          <div className="sub">暂无。{{ rev: "签署人退回、客户意见、上游变更、顾问对话四条回路的修订指令将汇到这里。",
-            dec: "合同要点卡、签署与项目经理确认的决定将记在这里。",
-            chg: "超出合同范围的需求将生成变更单，由项目经理确认。" }[tab]}</div>
-        </section>
-      )}
+      </Stage>
+
+      <Stage s={s3} last>
+        <section className="pnl pad" aria-label="范围确认"><div className="sb">
+          <span>{d1 ? `D1 ${d1.title} · ${DELIV_STATUS[d1.status]?.label || d1.status}；生效定制项 ${items.filter((i) => i.status === "active").length} 条、决定 ${decisions.length} 条` : "本项目没有 D1"}</span>
+          {d1 && <Link className="btn sm" to={`${base(p.code)}/deliverables/D1`}>去 D1</Link>}
+        </div></section>
+      </Stage>
+
+      <section className="pnl pad rq-side" aria-label="修订指令">
+        <div className="cap">贯穿全程 · 不分先后</div>
+        <h2 className="h2 in-stage-ttl">修订指令（一次性）</h2>
+        <div className="sub">签署人退回、客户意见、上游变更、顾问对话四条回路的修订指令将汇到这里。</div>
+      </section>
     </>
   );
 }

@@ -50,6 +50,36 @@ def packs(project: Any) -> dict[str, Any]:
             "closeout": _components(outputs.get("closeout"))}
 
 
+FORMAT_NAME = {"docx": "Word", "xlsx": "Excel", "pptx": "PPT"}
+VIEW = {"docx": "doc", "pptx": "slides"}
+
+
+def page(project: Any, dcode: str) -> dict[str, Any]:
+    """交付件页（五期 A55）：改法与组件页签，都由产品配置定，不为每个 D 写一页。
+
+    页签按 Word / Excel / PPT 排，平台内部组件（format: platform）不出页签；
+    Excel 页签含发现表的看发现表（按行改优先级），其余表格只读、随导出下载。产品配置缺失时只给 Word 一个页签。
+    """
+    prod = _product(project.service)
+    conf = prod.deliverable(dcode) if prod else None
+    comps = _components(((prod.raw.get("outputs") if prod else None) or {}).get(dcode))
+    tabs: dict[str, dict[str, Any]] = {}
+    for c in comps:
+        fmt = c["format"]
+        if fmt not in FORMAT_NAME:
+            continue
+        tabs.setdefault(fmt, {"format": fmt, "components": []})["components"].append(c["name"])
+    out = []
+    for fmt, t in sorted(tabs.items(), key=lambda x: list(FORMAT_NAME).index(x[0])):
+        view = VIEW.get(fmt) or ("findings" if "发现表" in t["components"] else "table")
+        names = "、".join(t["components"])
+        label = names if FORMAT_NAME[fmt] in names else f"{names} · {FORMAT_NAME[fmt]}"
+        out.append({**t, "label": label, "view": view})
+    if not any(t["view"] == "doc" for t in out):
+        out.insert(0, {"format": "docx", "components": [], "label": "正文 · Word", "view": "doc"})
+    return {"edit": conf.edit if conf else "doc", "tabs": out}
+
+
 def stage_codes(project: Any, stage: str) -> list[str]:
     for st in packs(project)["stages"]:
         if st["stage"] == stage:

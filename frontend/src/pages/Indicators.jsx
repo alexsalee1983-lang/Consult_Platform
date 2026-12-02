@@ -85,6 +85,26 @@ function Automation({ a }) {
   );
 }
 
+// 五期 A65：卡片统计，与全景“卡在谁”同一口径（backend/app/project/card_model.py）
+export function CardStats({ rows }) {
+  return (
+    <section className="pnl pad" aria-label="卡片统计">
+      <h2 className="h2">卡片统计</h2>
+      <table className="tbl">
+        <thead><tr><th>类型</th><th>待处理</th><th>其中卡门禁</th><th>已处理</th><th>推翻推荐</th><th>自动确认</th><th>抽检</th><th>抽检不通过</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.type}>
+              <td>{r.type}</td>
+              {["open", "gate_open", "resolved", "overridden", "auto", "spot_checked", "spot_failed"].map((k) => <td key={k} className="mono">{r[k]}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function show(m) {
   if (m.value === null || m.value === undefined) return "—";
   if (m.unit === "比例") return `${Math.round(m.value * 1000) / 10}%`;
@@ -138,6 +158,7 @@ export default function Indicators() {
       )}
       {data?.v4 && <V4 v4={data.v4} />}
       {data?.automation && <Automation a={data.automation} />}
+      {data?.cards && <CardStats rows={data.cards} />}
     </div>
   );
 }

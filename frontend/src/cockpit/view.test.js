@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chainIndex, chainSteps, delivDot, gates, mine, progress, remaining, todos } from "./view.js";
+import { chainIndex, chainSteps, delivDot, gates, mine, progress, remaining, stuckOn, todos } from "./view.js";
 
 const P = {
   open_confirmations: 2,
@@ -55,8 +55,25 @@ test("过关口还差：只列当前关口要人做的事，带卡在谁手里�
   assert.deepEqual(remaining(P, { ...PANO, current: "" }), []);
 });
 
+test("卡在谁（五期 A65）：按挡住交付件的卡所在泳道，与后端统一卡片同一口径", () => {
+  const pano = {
+    nodes: [{ id: "card:1", type: "card", lane: "manager" }, { id: "facts:client", type: "card", lane: "client" },
+      { id: "card:2", type: "card", lane: "manager" }, { id: "deliv:D5", type: "deliverable" }],
+    edges: [{ from: "card:1", to: "deliv:D5" }, { from: "facts:client", to: "deliv:D5" }, { from: "card:2", to: "deliv:D5" }],
+  };
+  assert.equal(stuckOn(pano, "deliv:D5"), "项目经理、客户");
+  assert.equal(stuckOn(pano, "deliv:D9"), "顾问");
+});
+
 test("待我处理：按影响排，只看我的按泳道筛", () => {
   const t = todos(PANO);
   assert.deepEqual(t.map((x) => x.id), ["card:5", "sign:D2"]);
   assert.deepEqual(mine(PANO, t).map((x) => x.id), ["card:5"]);
+});
+
+test("五期 A57：整份去掉的交付件不计进度、全景不等", () => {
+  const p = { deliverables: [...P.deliverables, { code: "D6", title: "实施计划", status: "not_started", dropped: true }] };
+  assert.deepEqual(progress(p), progress(P));
+  const pano = { ...PANO, nodes: [...PANO.nodes, { id: "deliv:D6", col: PANO.current, type: "deliverable", title: "D6 实施计划", status: "skip" }] };
+  assert.deepEqual(remaining(p, pano).map((x) => x.title), remaining(P, PANO).map((x) => x.title));
 });

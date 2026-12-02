@@ -249,6 +249,9 @@ def run_week(db: Session, now: datetime | None = None, *, actor: str = "platform
 
 
 def question_text(q: ExtractionQuestion) -> str:
+    if q.signal.startswith("silent_"):
+        from . import silent_mining
+        return silent_mining.question_text(q)
     if q.signal == "knowledge_gap":
         return (f"知识槽位“{q.topic}”在 {q.projects} 个项目里因缺少已发布的公司做法发了知识不足卡，"
                 "请写出这一项的公司做法或经验。")
@@ -275,9 +278,25 @@ def question_text(q: ExtractionQuestion) -> str:
 
 
 def _view(q: ExtractionQuestion) -> dict:
-    return {"id": q.id, "signal": q.signal, "signal_name": SIGNAL_NAMES.get(q.signal, q.signal), "topic": q.topic,
+    return {"id": q.id, "signal": q.signal, "signal_name": _signal_name(q.signal), "topic": q.topic,
             "projects": q.projects, "count": q.count, "score": q.score, "status": q.status,
-            "question": question_text(q), "asked_at": q.asked_at, "due_at": q.due_at}
+            "question": question_text(q), "asked_at": q.asked_at, "due_at": q.due_at,
+            "candidate": _candidate(q)}
+
+
+def _signal_name(signal: str) -> str:
+    if signal.startswith("silent_"):                 # 五期 B46 静默萃取五类（app/project/silent_mining.py）
+        from . import silent_mining
+        return silent_mining.NAMES.get(signal, signal)
+    return SIGNAL_NAMES.get(signal, signal)
+
+
+def _candidate(q: ExtractionQuestion) -> str:
+    """五期 B46：静默萃取题带候选做法（专家可一键认可），其他题为空。"""
+    if not q.signal.startswith("silent_"):
+        return ""
+    from . import silent_mining
+    return silent_mining.candidate(q)
 
 
 def mine(db: Session, user: User) -> list[dict]:
@@ -305,7 +324,7 @@ def skip(db: Session, user: User, qid: int) -> dict:
     return _view(q)
 
 
-def answer(db: Session, user: User, qid: int, body: str) -> dict:
+def answer(db: Session, user: User, qid: int, body: str, *, label: str = "经验萃取") -> dict:
     """专家回答：过机密级检测后投料，进 B17 确认队列。命中机密级 422，正文不落本表。"""
     q = _own(db, user, qid)
     body = (body or "").strip()
@@ -318,9 +337,9 @@ def answer(db: Session, user: User, qid: int, body: str) -> dict:
         audit.record(db, actor=user.username, action="f4.extraction.answer", result="blocked", question=q.id,
                      categories=sorted({f.label for f in hit.findings}), length=len(body))
         raise ExtractionError(422, hit.summary())
-    md = f"# 经验萃取回答：{q.topic}\n\n> {question_text(q)}\n\n{body}\n"
+    md = f"# {label}回答：{q.topic}\n\n> {question_text(q)}\n\n{body}\n"
     try:
-        res = intake.submit(db, user, f"经验萃取-{q.signal}-{q.id}.md", md.encode("utf-8"), "text/markdown")
+        res = intake.submit(db, user, f"{label}-{q.signal}-{q.id}.md", md.encode("utf-8"), "text/markdown")
     except intake.IntakeError as e:
         raise ExtractionError(e.status, str(e)) from e
     db.refresh(q)

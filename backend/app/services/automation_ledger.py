@@ -26,6 +26,7 @@ from ..models import AuditLog, Project
 MANUAL = frozenset({
     "confirmation.resolve", "deliverable.sign", "deliverable.return", "quality.waive", "tasks.return",
     "survey.pack", "survey.results", "survey.confirm", "survey.spot_check", "project.note",
+    "confirmation.spot_check",   # 五期 A67 卡片抽检
 })
 SYSTEM_ACTORS = frozenset({"cli", "system", "worker", "scheduler"})
 OK_RESULTS = ("ok", "allowed")

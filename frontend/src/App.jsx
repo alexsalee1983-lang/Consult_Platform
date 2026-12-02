@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
 import { AgentBar, AgentViewProvider } from "./components/AgentActivity.jsx";
@@ -21,7 +21,6 @@ import KbHealth from "./pages/KbHealth.jsx";
 import KbRules from "./pages/KbRules.jsx";
 import SystemHub from "./pages/SystemHub.jsx";
 import KbReview from "./pages/KbReview.jsx";
-import KbSearch from "./pages/KbSearch.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
 import Login from "./pages/Login.jsx";
@@ -47,9 +46,12 @@ function Shell() {
   );
 }
 
-// 业务页面：只有业务角色能看（三权分立）
+// 业务页面：只有业务角色能看（三权分立）。五期 A63：每页右侧一个顾问对话入口；项目里的由 WithAdvisor 带项目，
+// 其余页为公司知识问答（全屏对话页本身不再挂入口）
 function Business() {
-  return <RequireBusiness><Outlet /></RequireBusiness>;
+  const { pathname } = useLocation();
+  const outside = !/^\/(project|chat|advisor)(\/|$)/.test(pathname);
+  return <RequireBusiness><Outlet />{outside && <AdvisorDrawer />}</RequireBusiness>;
 }
 
 function OverviewPage() {
@@ -122,19 +124,20 @@ export default function App() {
             <Route path="deliverables/:dcode" element={<DeliverablePage />} />
           </Route>
           <Route path="/chat/:code" element={<ChatPage />} />
+          <Route path="/advisor" element={<Chat />} />
           <Route path="/deletions" element={<RequireLead><Deletions /></RequireLead>} />
           <Route path="/portfolio" element={<RequireLead><Portfolio /></RequireLead>} />
           <Route path="/indicators" element={<RequireLead><Indicators /></RequireLead>} />
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
-          <Route path="/kb/search" element={<KbSearch />} />
+          <Route path="/kb/search" element={<Navigate to="/advisor" replace />} />{/* 五期 A64：知识检索页去掉，依据原文卡进顾问对话 */}
           <Route path="/kb/intake" element={<KbIntake />} />
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
-          <Route path="/kb/map" element={<Navigate to="/kb/health" replace />} />
+          <Route path="/kb/map" element={<Navigate to="/kb/health?tab=cover" replace />} />
           <Route path="/kb/batches" element={<KbBatches />} />
-          <Route path="/kb/readiness" element={<Navigate to="/kb/health?tab=ready" replace />} />
+          <Route path="/kb/readiness" element={<Navigate to="/kb/health" replace />} />
           <Route path="/kb/usage" element={<Navigate to="/kb/health?tab=usage" replace />} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
           <Route path="/kb/poison" element={<KbPoison />} />

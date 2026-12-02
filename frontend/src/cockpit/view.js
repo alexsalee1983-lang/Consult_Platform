@@ -31,10 +31,11 @@ export function chainSteps(p, pano, cust) {
 // D1～D8 状态点：已签绿、在做琥珀、未开始灰
 export const delivDot = (status) => (status === "signed" ? "ok" : status === "review" || status === "drafting" ? "cur" : "");
 
-// 进度环：已签署 / 全部交付件
+// 进度环：已签署 / 全部交付件（五期 A57：定制项整份去掉的不计）
 export function progress(p) {
-  const all = p?.deliverables?.length || 0;
-  const signed = (p?.deliverables || []).filter((d) => d.status === "signed").length;
+  const ds = (p?.deliverables || []).filter((d) => !d.dropped);
+  const all = ds.length;
+  const signed = ds.filter((d) => d.status === "signed").length;
   return { signed, all, pct: all ? Math.round((100 * signed) / all) : 0 };
 }
 
@@ -57,16 +58,23 @@ export function remaining(p, pano) {
   const ev = nodes.find((n) => n.id === "client:evidence");
   if (ev && ev.status !== "ok") out.push({ id: ev.id, title: "客户资料", pct: 0, who: WHO.client, note: ev.subtitle, target: ev.target });
   const status = Object.fromEntries((p?.deliverables || []).map((d) => [d.code, d.status]));
-  for (const n of nodes.filter((x) => x.type === "deliverable")) {
+  for (const n of nodes.filter((x) => x.type === "deliverable" && x.status !== "skip")) {   // 五期 A57：去掉的不等
     const dc = n.id.slice("deliv:".length);
     const st = status[dc] || "not_started";
     if (st === "signed") continue;
     const blocked = n.status === "blk";
-    const who = st === "review" ? "签署人" : WHO.consultant;
+    const who = st === "review" ? "签署人" : stuckOn(pano, n.id);
     const note = blocked ? "有待确认事项" : { not_started: "未开始", drafting: "起草中", review: "待签署" }[st];
     out.push({ id: n.id, title: n.title, pct: STEP[st] ?? 0, who, note, blocked, target: n.target });
   }
   return out;
+}
+
+// 卡在谁（五期 A65）：挡住这份交付件的卡落在哪条泳道（后端 card_model 判），多方时依次列出；没有卡默认顾问
+export function stuckOn(pano, nid) {
+  const lanes = pano.nodes.filter((x) => x.type === "card" && pano.edges.some((e) => e.from === x.id && e.to === nid))
+    .map((x) => WHO[x.lane] || WHO.consultant);
+  return [...new Set(lanes)].join("、") || WHO.consultant;
 }
 
 // 影响面 = 沿连线下游能到达的节点数（卡住 D3 的卡也卡住第 4 步、D4……）
