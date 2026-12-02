@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { api, CONCLUSION_CLS, DELIV_STATUS, SEVERITY_CLS, TIER } from "../api.js";
+import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
 import AssistPanel from "../components/AssistPanel.jsx";
@@ -9,14 +9,14 @@ import CommentsPanel from "../components/CommentsPanel.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
 import D2Pack from "../components/D2Pack.jsx";   // 五期 A58
-import Customizations from "../components/Customizations.jsx";
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
+import ProjectProfile from "../components/ProjectProfile.jsx";
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
-import { BatchSign, ClientFeedback, ModeBar, RevisePanel } from "../components/DeliverableModes.jsx";
+import { BatchSign, ClientFeedback, RevisePanel } from "../components/DeliverableModes.jsx";
 import { RefreshPanel, ReviewList, useReviewList } from "../components/Rework.jsx";
-import { ComponentSwitch, FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
-import { modeOf, separationNote } from "../delivModes.js";
+import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
+import { modeOf, nowTodos, statusLabel } from "../delivModes.js";
 import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
 
@@ -34,36 +34,18 @@ function useNewEditor() {
   }
   return [on, toggle];
 }
-import { FeedbackKeys, useKbFeedback } from "../components/KbFeedback.jsx";
-import { knowledgeLine } from "../kbUsage.js";
 
-// 交付件页（设计稿 04“交付件审阅”）：左栏目录与来源构成、质量门禁；中间章节正文（来源上标、版本、修改）；
-// 右栏与本交付件有关的确认卡、签署流程。规则都在后端，界面只按接口返回显示和操作。
-
-const SOURCE_ROWS = [["evidence", "客户证据", "var(--ok)"], ["knowledge", "知识库", "var(--cyan)"], ["inferred", "模型推断", "var(--vio)"]];
-const EVIDENCE_KIND = { D: "客户资料", I: "访谈纪要", O: "现场观察" };
-const ACTION_NAMES = { submit: "提交签署", sign: "签署", return: "退回修改", reopen: "客户意见重开修订", correct: "依据变更重开（更正版 / 增量版）" };
+// 交付件页（五期 A55，示意 15～22，docs/交付链人机分工与页面.md 第一节）：只放四样——
+// 现在要你做（左，一行一件，做完消失）/ 交付件预览（中，按产品配置的组件分页签）/ 待确认卡（右）/ 一个状态标签（顶栏）。
+// 程序核对过程、来源标注、生成方式、评审过程不上页面（进健康看板与审计）。
+// 改法分两类（产品配置 deliverables[].edit）：工具类（D2、D3）只读；文稿类（D1、D4～D8）可改稿，人改过的章标“人工定稿”。
+// 由产品配置驱动的同一个页面，不为每个 D 写一页；规则都在后端，界面只按接口返回显示和操作。
 
 function fmt(t) {
   return t ? new Date(t).toLocaleString("zh-CN", { hour12: false }).replace(/:\d{2}$/, "") : "";
 }
 
-function SourceBar({ counts }) {
-  const total = SOURCE_ROWS.reduce((n, [k]) => n + (counts[k] || 0), 0);
-  return (
-    <>
-      <div className="srcbar" aria-hidden="true">
-        {total > 0 && SOURCE_ROWS.map(([k, , color]) => counts[k] ? <i key={k} style={{ flex: counts[k], background: color }} /> : null)}
-      </div>
-      {SOURCE_ROWS.map(([k, name, color]) => (
-        <div key={k} className="sb sub"><span style={{ color }}>{name}</span><span className="mono">{counts[k] || 0}</span></div>
-      ))}
-      {counts.unresolved > 0 && <div className="sb sub"><span style={{ color: "var(--crim)" }}>核对不上</span><span className="mono">{counts.unresolved}</span></div>}
-    </>
-  );
-}
-
-export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, onContract }) {
+export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, onContract, docClass = true }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -111,7 +93,8 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
                 <span className="mono sub">{s.seq}</span>
                 <span className="t">{s.title}</span>
                 {s.current_version === 0 ? <span className="chip c-n">无正文</span>
-                  : s.unresolved.length > 0 ? <span className="chip c-r">{s.unresolved.length}</span> : null}
+                  : s.stale ? <span className="chip c-a">需更新</span>
+                  : s.human_final && docClass ? <span className="chip c-n">人工定稿</span> : null}
               </button>
             </li>
           ))}
@@ -143,32 +126,11 @@ export function withInserted(list, snippet) {
   return [...(list || []), t.slice(0, 20000)].slice(-50);
 }
 
-// 五期 B30：按段查看来源——知识条目编号 + 版本、项目事实、模型推断、Agent 生成 / 顾问手写
-const ORIGIN_COLOR = { agent: "var(--vio)", manual: "var(--ok)" };
-export function BlockSources({ blocks }) {
-  return (
-    <ol className="doc-blocks" aria-label="按段来源" style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-      {blocks.map((b) => (
-        <li key={b.i} style={{ borderLeft: `3px solid ${ORIGIN_COLOR[b.origin] || "var(--ln2)"}`, paddingLeft: 10 }}>
-          <div style={{ whiteSpace: "pre-wrap" }}>{b.text}</div>
-          <div className="row" style={{ flexWrap: "wrap", gap: 6, marginTop: 4 }}>
-            <span className="mono sub">第 {b.i + 1} 段</span>
-            {b.labels.map((l) => (
-              <span key={l} className="mono sub" style={{ border: "1px solid var(--ln2)", borderRadius: 4, padding: "0 4px", color: l.includes("核对不上") ? "var(--crim)" : undefined }}>{l}</span>
-            ))}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function Section({ code, dcode, seq, editable, onSaved, signed, sections = [] }) {
+function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true, sections = [] }) {
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
   const [version, setVersion] = useState(null);       // null = 当前版本
   const [diff, setDiff] = useState(null);
-  const [byBlock, setByBlock] = useState(false);      // 五期 B30：按段看来源
   const [edit, setEdit] = useState(null);             // {body, note, inserted}
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -257,37 +219,30 @@ function Section({ code, dcode, seq, editable, onSaved, signed, sections = [] })
     }
   }
 
-  // 知识使用反馈三键（三期 B29）：本版本里核对得上的知识引用
-  const fb = useKbFeedback(code, s?.version && (s.sources?.knowledge || []).some((r) => r.found)
-    ? { deliverable: dcode, seq, version: s.version } : null);
   if (!s) return <Loading error={error} />;
   const isCurrent = s.version === s.current_version;
   const unresolved = s.sources?.unresolved || [];
-  const refs = [...(s.sources?.evidence || []), ...(s.sources?.knowledge || [])];
-  const kbCited = (s.sources?.knowledge || []).some((r) => r.found);
 
   return (
     <section className="pnl doc-pnl" aria-label="章节正文">
       <div className="vhead">
         <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
           <span className="mono sub">{dcode} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
-          {!signed && <span className="mono" style={{ color: "var(--amber)", fontWeight: 700 }}>【草稿 · 待顾问审核】</span>}
+          {s.version > 0 && !s.agent_code && docClass && <span className="chip c-a">人工定稿</span>}
           <div className="row">
             {s.versions.length > 1 && (
               <select className="sm" aria-label="版本" value={version ?? ""} onChange={(e) => setVersion(e.target.value ? Number(e.target.value) : null)}>
                 <option value="">当前版本 v{s.current_version}</option>
                 {s.versions.filter((v) => v.version !== s.current_version).map((v) => (
-                  <option key={v.version} value={v.version}>v{v.version} · {v.author}{v.agent_code ? `（${v.agent_code}）` : ""}</option>
+                  <option key={v.version} value={v.version}>v{v.version} · {fmt(v.created_at) || v.author}</option>
                 ))}
               </select>
             )}
             {!isCurrent && <button className="btn sm" onClick={diff ? () => setDiff(null) : compare}>{diff ? "收起对比" : "与当前版本对比"}</button>}
-            {!edit && (s.blocks || []).length > 0 && <button className="btn sm" aria-pressed={byBlock} onClick={() => setByBlock((x) => !x)}>{byBlock ? "看正文" : "按段看来源"}</button>}
             {editable && isCurrent && !edit && <button className="btn sm" onClick={() => setEdit({ body: s.body, note: "" })}>{s.version ? "修改本章" : "写正文"}</button>}
           </div>
         </div>
         <h2 className="h1" style={{ fontSize: 24 }}>{s.title}</h2>
-        {s.version > 0 && <div className="sub">{s.author}{s.agent_code ? `（${s.agent_code}）` : ""} · {fmt(s.created_at)}{s.note ? ` · ${s.note}` : ""}</div>}
       </div>
       <div className="doc-wrap">
         {error && <div className="err">{error.message}</div>}
@@ -323,31 +278,10 @@ function Section({ code, dcode, seq, editable, onSaved, signed, sections = [] })
             <KbSidebar code={code} dcode={dcode} seq={seq} onInsert={insertReply} />
           </div>
           </div>
-        ) : s.version && byBlock ? (
-          <BlockSources blocks={s.blocks || []} />
         ) : s.version ? (
-          <DocBody body={s.body} unresolved={unresolved} />
+          <DocBody body={s.body} unresolved={unresolved} refs={false} />
         ) : (
           <div className="sub">本章还没有正文。</div>
-        )}
-        {(refs.length > 0 || unresolved.length > 0) && (
-          <div className="doc-refs" aria-label="本章来源">
-            {edit && <div className="cap">当前保存版本用到的来源与知识（保存后更新）</div>}
-            {refs.map((r) => {
-              const kb = r.found && r.ref.startsWith("L") ? fb.items[r.ref] || fb.items[r.doc_id] : null;
-              return (
-              <div key={r.ref} className="row" style={{ flexWrap: "wrap" }}>
-                <span className="mono" style={{ color: !r.found ? "var(--crim)" : r.ref.startsWith("L") ? "var(--cyan)" : "var(--ok)", minWidth: 120 }}>{r.ref}</span>
-                <span className="sub">{!r.found ? "核对不上：项目里没有这条证据或知识"
-                  : r.layer_name || r.layer || EVIDENCE_KIND[r.ref[0]] || ""}</span>
-                {kb && kb.visible && <span>{kb.title}</span>}
-                {kb && <span className="sub" style={kb.recheck_state ? { color: "var(--amber)" } : undefined}>{knowledgeLine(kb)}</span>}
-                {!edit && kbCited && r.found && r.ref.startsWith("L") && <FeedbackKeys docId={r.ref} fb={fb} />}
-              </div>
-              );
-            })}
-            {fb.error && <div className="err" role="alert">{fb.error}</div>}
-          </div>
         )}
       </div>
     </section>
@@ -387,105 +321,52 @@ function Waive({ code, dcode, rid, issue, onDone }) {
   );
 }
 
-function Quality({ code, dcode, so, canReview, isManager, onChanged }) {
-  const r = so.latest_review;
+// “现在要你做”里点“看阻断问题”才展开：只列没处理的阻断，逐条改或由项目经理写理由驳回（评审过程、计数不上页面）
+function BlockingIssues({ code, dcode, r, isManager, onChanged }) {
   const [detail, setDetail] = useState(null);
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const active = r && (r.status === "queued" || r.status === "running");
-
-  useEffect(() => { setDetail(null); }, [r?.id, r?.status]);
   useEffect(() => {
-    if (open && r && r.status === "done" && !detail) api.review(code, dcode, r.id).then(setDetail).catch((e) => setError(e.message));
-  }, [open, r, detail, code, dcode]);
-
-  async function start() {
-    setBusy(true);
-    setError("");
-    try {
-      await api.startReview(code, dcode);
-      await onChanged();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
+    api.review(code, dcode, r.id).then(setDetail).catch((e) => setError(e.message));
+  }, [code, dcode, r.id]);
+  if (error) return <div className="err" role="alert">{error}</div>;
+  if (!detail) return <div className="sub">加载中…</div>;
+  const open = detail.issues.map((x, i) => [x, i]).filter(([x, i]) => x.severity === "阻断" && x.status !== "已驳回"
+    && !detail.waivers.some((v) => v.issue === i));
   return (
-    <section className="pnl pad" aria-label="质量门禁">
-      <div className="sb"><span className="cap">质量门禁</span>
-        {r?.status === "done" && <span className={`chip ${CONCLUSION_CLS[r.conclusion] || "c-n"}`}>{r.conclusion_name}</span>}
-      </div>
-      {!r && <div className="sub">还没有评审</div>}
-      {r && r.status === "done" && (
-        <div className="row" style={{ flexWrap: "wrap" }}>
-          <span className="chip c-r">阻断 {r.blocking}</span><span className="chip c-a">重要 {r.major}</span><span className="chip c-n">建议 {r.minor}</span>
-          {r.waived > 0 && <span className="chip c-n">已驳回阻断 {r.waived}</span>}
-        </div>
-      )}
-      {active && <div className="sub" style={{ color: "var(--cyan)" }}>{r.status === "queued" ? "评审排队中…" : "质量评审 Agent 评审中…"}</div>}
-      {r?.status === "failed" && <div className="err">评审失败：{r.error || "请重试"}</div>}
-      {r && <div className="sub">{fmt(r.created_at)} · {r.created_by} · 修订 r{r.revision}{r.stale && <span style={{ color: "var(--amber)" }}> · 评审后有修改</span>}</div>}
-      {r?.status === "done" && <button className="btn sm" onClick={() => setOpen(!open)}>{open ? "收起问题清单" : "查看问题清单"}</button>}
-      {open && detail && (
-        <ul className="lst issues">
-          {detail.issues.map((x, i) => {
-            const w = detail.waivers.find((v) => v.issue === i);
-            return (
-              <li key={i}>
-                <div className="row" style={{ flexWrap: "wrap" }}>
-                  {x.code && <span className="sub mono">{x.code}</span>}
-                  <span className={`chip ${w || x.status === "已驳回" ? "c-n" : SEVERITY_CLS[x.severity] || "c-n"}`}>{x.severity}</span>
-                  <span className="sub">{x.dimension}</span>
-                  {x.downgraded && <span className="chip c-n">不在五类阻断内，已降为重要</span>}
-                  {!w && x.status === "已驳回" && <span className="chip c-n">之前已驳回，不再计入</span>}
-                  {x.by === "rule" && <span className="chip c-n">平台规则</span>}
-                  {w && <span className="chip c-n">已驳回</span>}
-                </div>
-                {x.location && <div className="sub">{x.location}</div>}
-                <div>{x.problem}</div>
-                {x.suggestion && <div className="sub">建议：{x.suggestion}</div>}
-                {w && <div className="sub">驳回：{w.actor} · {fmt(w.created_at)} · {w.reason}</div>}
-                {!w && x.waivable && isManager && canReview && !r.stale && (
-                  <Waive code={code} dcode={dcode} rid={r.id} issue={i} onDone={(res) => { setDetail(res); onChanged(); }} />
-                )}
-              </li>
-            );
-          })}
-          {detail.issues.length === 0 && <li className="sub">没有问题</li>}
-        </ul>
-      )}
-      {error && <div className="err" role="alert">{error}</div>}
-      {canReview && <button className="btn" disabled={busy || active} onClick={start}>{r ? "重新评审" : "发起质量评审"}</button>}
-    </section>
+    <ul className="lst issues" aria-label="阻断问题">
+      {open.map(([x, i]) => (
+        <li key={i}>
+          {x.location && <div className="sub">{x.location}</div>}
+          <div>{x.problem}</div>
+          {x.suggestion && <div className="sub">建议：{x.suggestion}</div>}
+          {x.waivable && isManager && !r.stale && (
+            <Waive code={code} dcode={dcode} rid={r.id} issue={i} onDone={(res) => { setDetail(res); onChanged(); }} />
+          )}
+        </li>
+      ))}
+      {open.length === 0 && <li className="sub">没有待处理的阻断</li>}
+    </ul>
   );
 }
 
-function SignFlow({ code, dcode, d, so, isManager, onChanged }) {
-  const [comment, setComment] = useState("");
-  const [returning, setReturning] = useState(false);
+const ACT_LABEL = { submit: "提交签署", sign: "签署", merged: "核对并签署", review: "重新核对", blocking: "看阻断问题" };
+
+// 现在要你做：一行一件，做完消失（行由 delivModes.nowTodos 推出）
+function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const r = so.latest_review;
-  const hist = so.history;
-  const lastSubmit = [...hist].reverse().find((h) => h.action === "submit");
-  const lastSign = [...hist].reverse().find((h) => h.action === "sign");
-  const reviewed = r?.status === "done" && !r.stale && r.open_blocking === 0;
-  const steps = [
-    { name: "Agent / 顾问起草", done: d.sections.length > 0 && d.sections.every((s) => s.current_version > 0), info: d.updated_by },
-    { name: "质量评审 Agent", done: reviewed || so.status === "signed", info: r?.status === "done" ? `阻断 ${r.open_blocking}${r.waived ? `（已驳回 ${r.waived}）` : ""}` : "" },
-    { name: "顾问审核，提交签署", done: so.status === "review" || so.status === "signed", info: actorName(lastSubmit?.actor) },
-    { name: "项目经理签署", done: so.status === "signed", info: lastSign?.actor || "" },
-  ];
-  const current = steps.findIndex((s) => !s.done);
+  const [returning, setReturning] = useState(false);
+  const [comment, setComment] = useState("");
+  const [showBlocking, setShowBlocking] = useState(false);
 
-  async function act(action, text = "") {
+  async function act(a, text = "") {
+    if (a === "blocking") { setShowBlocking((x) => !x); return; }
     setBusy(true);
     setError("");
     try {
-      await (action === "merged" ? api.signMerged(code, dcode) : api.signoffAction(code, dcode, action, text));
+      if (a === "merged") await api.signMerged(code, dcode);
+      else if (a === "review") await api.startReview(code, dcode);
+      else await api.signoffAction(code, dcode, a, text);
       setComment("");
       setReturning(false);
       await onChanged();
@@ -495,67 +376,64 @@ function SignFlow({ code, dcode, d, so, isManager, onChanged }) {
       setBusy(false);
     }
   }
+  const disabled = (a) => busy || (a === "sign" && (!so.gate || !!so.sign_block)) || (a === "submit" && !so.gate)
+    || (a === "merged" && !so.merged_ready);
 
   return (
-    <section className="pnl pad" aria-label="签署流程">
-      <span className="cap">签署流程</span>
-      <ol className="flow">
-        {steps.map((s, i) => (
-          <li key={s.name} className={s.done ? "done" : i === current ? "now" : undefined}>
-            <i aria-hidden="true" /><span>{s.name}</span><span className="sub">{s.done ? s.info : i === current ? "进行中" : "待"}</span>
+    <section className="pnl pad" aria-label="现在要你做">
+      <span className="cap">现在要你做</span>
+      <ul className="lst">
+        {rows.map((t, i) => (
+          <li key={t.key} className="todo" style={{ "--i": i, alignItems: "flex-start" }}>
+            <span className={`chip ${t.wait ? "c-n" : "c-a"}`} aria-hidden="true">{t.wait ? "·" : i + 1}</span>
+            <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+              <span>{t.text}</span>
+              {t.hint && <span className="sub">{t.hint}</span>}
+              {t.act && (
+                <div className="row" style={{ flexWrap: "wrap" }}>
+                  <button className={t.act === "blocking" ? "btn sm" : "btnp"} disabled={disabled(t.act)} onClick={() => act(t.act)}>
+                    {t.act === "blocking" && showBlocking ? "收起" : ACT_LABEL[t.act]}</button>
+                  {t.act === "sign" && isManager && !returning && <button className="btn sm" disabled={busy} onClick={() => setReturning(true)}>退回修改</button>}
+                </div>
+              )}
+              {t.act === "sign" && returning && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <textarea className="inp" rows={3} maxLength={2000} value={comment} placeholder="退回理由（必填）" onChange={(e) => setComment(e.target.value)} />
+                  <div className="row">
+                    <button className="btnp" disabled={busy || !comment.trim()} onClick={() => act("return", comment.trim())}>确认退回</button>
+                    <button className="btn" disabled={busy} onClick={() => setReturning(false)}>取消</button>
+                  </div>
+                </div>
+              )}
+              {t.act === "blocking" && showBlocking && so.latest_review && (
+                <BlockingIssues code={code} dcode={dcode} r={so.latest_review} isManager={isManager} onChanged={onChanged} />
+              )}
+            </div>
           </li>
         ))}
-      </ol>
-      {!so.gate && so.status !== "signed" && so.reasons.length > 0 && (
-        <ul className="sub gate-reasons">{so.reasons.map((x) => <li key={x}>{x}</li>)}</ul>
-      )}
-      {separationNote(so) && <div className="sub">{separationNote(so)}</div>}
-      {so.sign_block && so.status === "review" && isManager && <div className="note-amber" role="status">{so.sign_block}</div>}
+        {rows.length === 0 && <li className="sub">现在没有要你做的事</li>}
+      </ul>
       {error && <div className="err" role="alert">{error}</div>}
-      {so.merged && so.status === "drafting" && isManager && (
-        <button className="btnp" disabled={busy || !so.merged_ready} title={so.merged_ready ? "" : "门禁还有问题，先逐条核对"} onClick={() => act("merged")}>核对并签署（一步完成）</button>
-      )}
-      {so.status === "signed" ? <div className="sub" style={{ color: "var(--ok)" }}>已签署，正文只读。</div>
-        : so.status === "review" ? (
-          isManager ? (returning ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <textarea className="inp" rows={3} maxLength={2000} value={comment} placeholder="退回理由（必填）" onChange={(e) => setComment(e.target.value)} />
-              <div className="row">
-                <button className="btnp" disabled={busy || !comment.trim()} onClick={() => act("return", comment.trim())}>确认退回</button>
-                <button className="btn" disabled={busy} onClick={() => setReturning(false)}>取消</button>
-              </div>
-            </div>
-          ) : (
-            <div className="row">
-              <button className="btnp" style={{ flex: 1 }} disabled={busy || !so.gate || !!so.sign_block} onClick={() => act("sign")}>签署</button>
-              <button className="btn" disabled={busy} onClick={() => setReturning(true)}>退回修改</button>
-            </div>
-          )) : <div className="sub">已提交，等待项目经理签署。</div>
-        ) : (
-          <button className="btnp" disabled={busy || !so.gate} onClick={() => act("submit")}>完成审核，提交签署</button>
-        )}
-      {hist.length > 0 && (
-        <ul className="lst">
-          {[...hist].reverse().map((h) => (
-            <li key={h.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <div className="sb"><span>{ACTION_NAMES[h.action] || h.action} · {actorName(h.actor)}</span><span className="sub mono">r{h.revision}</span></div>
-              <div className="sub">{fmt(h.created_at)}{h.waived ? ` · 项目经理驳回阻断 ${h.waived} 项` : ""}{h.comment ? ` · ${h.comment}` : ""}</div>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }
 
+// 表格类组件（发现表以外）由程序按依据生成，只读，随导出下载
+function TableNote({ tab }) {
+  return (
+    <section className="pnl pad" aria-label={tab.label}>
+      <div className="sub">{tab.components.join("、")}：由程序按依据生成，只读；要改就改生成依据或处理右边的卡片，再重新生成。随阶段包导出下载。</div>
+    </section>
+  );
+}
 
-const actorName = (a) => (a === "platform" ? "平台自动（门禁通过）" : a || "");
 export default function Deliverable({ code, dcode }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [p, setP] = useState(null);
   const [d, setD] = useState(null);
   const [so, setSo] = useState(null);
+  const [ask, setAsk] = useState(0);   // 五期 A56：只有你知道的缺几项必填
   const [rv, setRv] = useState(null);           // A26 一键修订状态
   const [cards, setCards] = useState([]);
   const [members, setMembers] = useState([]);
@@ -568,7 +446,7 @@ export default function Deliverable({ code, dcode }) {
   const [formOpen, setFormOpen] = useState(false);
   const [wr, setWr] = useState(null);            // A32①：Word 回传结果
   const [rl, loadRl] = useReviewList(code, dcode);   // A35 审阅清单
-  const [comp, setComp] = useState("word");          // A35③ 按组件改稿：word / pptx / xlsx
+  const [tab, setTab] = useState(0);                 // A55 预览页签（按产品配置组件）
   const [intentTick, setIntentTick] = useState(0);  // A35 保存后识别改动意图
   const wrInput = useRef(null);
 
@@ -592,16 +470,16 @@ export default function Deliverable({ code, dcode }) {
   }, [code, dcode, loadRl]);
 
   useEffect(() => {
-    setD(null); setSo(null); setRv(null); setSeq(1); setNotice(""); setForm(null); setFormOpen(false); setContractFile(null);
+    setD(null); setSo(null); setRv(null); setSeq(1); setTab(0); setNotice(""); setForm(null); setFormOpen(false); setContractFile(null);
     loadForm();
     api.project(code).then(setP).catch(setError);
     api.members(code).then(setMembers).catch(() => setMembers([]));
     load();
   }, [code, dcode, load, loadForm]);
 
-  // 评审在后台跑：排队或进行中时每 3 秒刷新一次
+  // 评审、修订、刷新在后台跑：进行中时每 3 秒刷新一次（过程不上页面，只为结果出来后“现在要你做”及时更新）
   const active = (so?.latest_review && ["queued", "running"].includes(so.latest_review.status)) || ["queued", "running"].includes(rv?.status)
-    || ["queued", "running"].includes(rl?.refresh?.status);   // A35 不满意刷新在后台重新起草
+    || ["queued", "running"].includes(rl?.refresh?.status);
   useEffect(() => {
     if (!active) return undefined;
     const t = setInterval(load, 3000);
@@ -621,7 +499,7 @@ export default function Deliverable({ code, dcode }) {
     }
   }
 
-  // 四期 A32①：回传改好的 Word（只收本平台导出的，按导出编号核对）；改过的章新建版本、留修订痕迹并重新评审
+  // 四期 A32①：改完传回 Word（只收本平台导出的，按导出编号核对）；改过的章新建版本、标人工定稿
   async function returnWord(file) {
     if (!file) return;
     setExporting(true);
@@ -630,10 +508,10 @@ export default function Deliverable({ code, dcode }) {
     try {
       const r = await api.wordReturn(code, dcode, file);
       setWr(r);
-      setNotice(`已回传（导出编号 ${r.export_id}）：${r.changed.length} 章有改动，已各建新版本`);
+      setNotice(`已传回（导出编号 ${r.export_id}）：${r.changed.length} 章有改动，已各建新版本并标人工定稿`);
       await load();
     } catch (e) {
-      setNotice(`回传失败：${e.message}`);
+      setNotice(`传回失败：${e.message}`);
     } finally {
       setExporting(false);
       if (wrInput.current) wrInput.current.value = "";
@@ -641,39 +519,42 @@ export default function Deliverable({ code, dcode }) {
   }
 
   if (!p || !d || !so) return <Loading error={error} />;
-  const tier = TIER[p.tier] || TIER.standard;
   const strict = p.tier === "strict";
   const signed = d.status === "signed";
-  const editable = !signed;
+  const dropped = d.dropped != null;   // 五期 A57：定制项整份去掉（项目经理已确认）→ 变灰只读
+  const docClass = (d.edit || "doc") !== "tool";
+  const editable = docClass && !signed && !dropped;
   const isManager = members.some((m) => m.username === user?.username && m.project_role === "manager");
-  const st = DELIV_STATUS[d.status] || DELIV_STATUS.not_started;
   const cur = d.sections.find((s) => s.seq === seq) ? seq : d.sections[0]?.seq;
   const mode = modeOf(d, so, rv);
+  const tabs = d.tabs?.length ? d.tabs : [{ format: "docx", label: "正文 · Word", view: "doc", components: [] }];
+  const t = tabs[Math.min(tab, tabs.length - 1)];
+  const rows = nowTodos({ d, so, cards: cards.length, isManager, edit: d.edit, form, ask: signed ? 0 : ask });
+  const hasPpt = tabs.some((x) => x.format === "pptx");
+  const docTab = Math.max(0, tabs.findIndex((x) => x.view === "doc"));
 
   return (
     <>
-      <TopBar cap={`${p.code} · ${d.code} · 修订 r${d.revision}${d.updated_by ? ` · ${d.updated_by} 更新于 ${fmt(d.updated_at)}` : ""}`} title={d.title}>
-        <span className={`chip ${tier.cls}`}>{tier.label}</span>
-        <span className={`chip ${signed ? "c-g" : "c-a"}`}>{signed ? "已签署" : `草稿 · ${st.label}`}</span>
+      <TopBar cap={`${p.code} · ${d.code}`} title={d.title}>
+        <span className={`chip ${dropped ? "c-n" : signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{dropped ? "已去掉" : statusLabel(d, so)}</span>
         <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(`/project/${encodeURIComponent(code)}/deliverables/${e.target.value}`)}>
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}
         </select>
         <button className="btn" disabled={exporting || !d.sections.length} onClick={() => exportFile(api.exportWord)}>{exporting ? "导出中…" : "导出 Word"}</button>
-        <button className="btn" disabled={exporting || !d.sections.length} onClick={() => exportFile(api.exportPpt)}>导出 PPT</button>
+        {hasPpt && <button className="btn" disabled={exporting || !d.sections.length} onClick={() => exportFile(api.exportPpt)}>导出 PPT</button>}
         {editable && !strict && d.sections.length > 0 && (
           <>
-            <button className="btn" disabled={exporting} title="上传在 Word 里改好的本平台导出文件" onClick={() => wrInput.current?.click()}>回传 Word</button>
+            <button className="btn" disabled={exporting} title="上传在 Word 里改好的本平台导出文件" onClick={() => wrInput.current?.click()}>改完传回</button>
             <input ref={wrInput} type="file" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               aria-label="回传 Word 文件" onChange={(e) => returnWord(e.target.files?.[0])} />
           </>
         )}
       </TopBar>
-      <ModeBar mode={mode} />
-      {notice && <div className={/^(导出|回传)失败/.test(notice) ? "err" : "sub"} role="status">{notice}</div>}
+      {notice && <div className={/^(导出|传回)失败/.test(notice) ? "err" : "sub"} role="status">{notice}</div>}
       {wr && (
         <section className="pnl pad" aria-label="Word 回传修订痕迹">
-          <div className="sb"><span className="cap">Word 回传 · 修订痕迹</span><button className="btn sm" onClick={() => setWr(null)}>收起</button></div>
-          <div className="sub">{wr.review ? "改动的章节已重新发起质量评审。" : wr.review_note}{wr.missing.length ? ` Word 里没找到第 ${wr.missing.join("、")} 章，未改动。` : ""}</div>
+          <div className="sb"><span className="cap">改完传回 · 修订痕迹</span><button className="btn sm" onClick={() => setWr(null)}>收起</button></div>
+          {wr.missing.length > 0 && <div className="sub">Word 里没找到第 {wr.missing.join("、")} 章，未改动。</div>}
           {wr.changed.map((x) => (
             <div key={x.seq} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <div className="mono sub">第 {x.seq} 章 {x.title}：v{x.from_version} → v{x.version}</div>
@@ -683,56 +564,57 @@ export default function Deliverable({ code, dcode }) {
         </section>
       )}
       {error && <div className="err">{error.message}</div>}
-      {d.totals.knowledge_updates > 0 && (
-        <div className="note-amber" role="status">
-          本交付件引用的知识条目有变化，请复核相关章节：
-          {d.sections.filter((x) => x.knowledge_updates?.length).map((x) => (
-            <span key={x.seq}> 第 {x.seq} 章（{x.knowledge_updates.map((u) => `${u.doc_id} ${u.change === "retired" ? "已下线" : `已更新到 v${u.current_version}`}`).join("，")}）</span>
-          ))}
-          。改写该章后提醒自动消失。
-        </div>
-      )}
       {strict && <div className="note-amber">严格档项目：这里只写占位符版本（【客户】【系统A】【人员1】），来源标 [S-xx]，不写真名、IP、产品名和原话，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。</div>}
-      <div className="kb3">
+      {dropped && <div className="pnl pad sub" role="note" aria-label="已去掉">按定制项 C-{d.dropped} 整份去掉，项目经理已确认：全景不再等它，下游交付件不引用。撤回该定制项即恢复。</div>}
+      <div className="kb3" style={dropped ? { opacity: 0.5 } : undefined}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-          <Toc d={d} seq={cur} onPick={setSeq} editable={editable}
+          {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager} onChanged={load} />}
+          {!signed && !dropped && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
+          {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
+          {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
+          {so.merged && isManager && <BatchSign onChanged={load} />}
+          <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
+          {dcode === "D2" && <D2Pack code={code} tick={`${so.status}-${d.revision}`} onChanged={load} />}
+          <DocFiles code={code} dcode={dcode} editable={editable} onChanged={load} />
+          {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
+          <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass}
             form={formOpen ? null : form} onForm={() => { setContractFile(null); setFormOpen(true); }}
             onContract={(f) => { setContractFile(f); setFormOpen(true); }}
             onOutline={async (titles) => { await api.putOutline(code, dcode, titles); await load(); }} />
-          <ReviewList rl={rl} onPick={setSeq} />
-          <section className="pnl pad" aria-label="来源构成">
-            <span className="cap">全文来源构成</span>
-            <SourceBar counts={d.totals} />
-          </section>
-          <Quality code={code} dcode={dcode} so={so} canReview={editable && d.sections.length > 0} isManager={isManager} onChanged={load} />
         </div>
         <div style={{ minWidth: 0 }}>
-          {d.sections.length > 0 && !formOpen && <ComponentSwitch value={comp} onChange={setComp} />}
-          {comp === "pptx" && !formOpen ? <SlideEditor code={code} dcode={dcode} editable={editable && !signed} onChanged={load} />
-            : comp === "xlsx" && !formOpen ? <FindingTable code={code} editable={editable && !signed} onChanged={load} />
-            : formOpen && form ? <DeliverableForm code={code} dcode={dcode} form={form} initialFile={contractFile}
+          {d.sections.length > 0 && !formOpen && (
+            <div role="tablist" aria-label="组件切换" style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
+              {tabs.map((x, i) => (
+                <button key={x.format} type="button" role="tab" aria-selected={x === t} className={`btn sm${x === t ? " on" : ""}`}
+                  onClick={() => setTab(i)}>{x.label}</button>
+              ))}
+            </div>
+          )}
+          {!docClass && d.sections.length > 0 && <div className="sub" style={{ marginBottom: 8 }}>只读：由程序按依据生成。要改就改生成依据或处理右边的卡片，再重新生成。</div>}
+          {formOpen && form ? <DeliverableForm code={code} dcode={dcode} form={form} initialFile={contractFile}
             onCancel={() => { setFormOpen(false); setContractFile(null); }}
-            onDone={async () => { setFormOpen(false); setContractFile(null); setNotice("已按表单成稿，各章第 1 版已生成"); await load(); loadForm(); }} />
-            : cur ? <Section key={`${dcode}-${cur}`} code={code} dcode={dcode} seq={cur} editable={editable} signed={signed} onSaved={async () => { await load(); setIntentTick((t) => t + 1); }} sections={d.sections} />
-            : <div className="pnl pad sub">这份交付件还没有大纲。{editable ? (form?.writable ? "可以点左侧“写大纲”旁边的“按表单成稿”或“按合同生成”，或自己写大纲，或在驾驶舱发起交付链让 Agent 起草。" : "先在左侧写大纲，或在驾驶舱发起交付链让 Agent 起草。") : ""}</div>}
+            onDone={async () => { setFormOpen(false); setContractFile(null); setNotice("已按表单成稿"); await load(); loadForm(); }} />
+            : !d.sections.length ? <div className="pnl pad sub">这份交付件还没有正文。{editable && form?.writable ? "可以点左侧“写大纲”旁边的“按表单成稿”或“按合同生成”，或自己写大纲。" : "起草完会通知你；页面上只会出现要你处理的事。"}</div>
+            : t.view === "slides" ? <SlideEditor code={code} dcode={dcode} editable={editable} onChanged={load} />
+            : t.view === "findings" ? <FindingTable code={code} editable={editable} onChanged={load} />
+            : t.view === "table" ? <TableNote tab={t} />
+            : cur ? (
+              <>
+                <Section key={`${dcode}-${cur}`} code={code} dcode={dcode} seq={cur} editable={editable} signed={signed} docClass={docClass}
+                  onSaved={async () => { await load(); setIntentTick((n) => n + 1); }} sections={d.sections} />
+                {editable && <RefreshPanel code={code} dcode={dcode} seq={cur} rl={rl} editable={editable} intentTick={intentTick} onChanged={load} />}
+              </>
+            ) : null}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           <section className="pnl pad" aria-label="待你确认">
-            <div className="sb"><span className="cap">待你确认</span><span className="mono" style={{ color: "var(--amber)" }}>{cards.length}</span></div>
+            <div className="sb"><span className="cap">待你定</span><span className="mono" style={{ color: "var(--amber)" }}>{cards.length}</span></div>
             <ul className="lst">
               {cards.map((c) => <ConfirmCard key={c.id} c={c} onDone={load} />)}
               {cards.length === 0 && <li className="sub">本交付件没有待确认事项。<Link to={`/project/${encodeURIComponent(code)}`}>回驾驶舱</Link></li>}
             </ul>
           </section>
-          <RefreshPanel code={code} dcode={dcode} seq={cur} rl={rl} editable={editable} intentTick={intentTick} onChanged={load} />
-          <DocFiles code={code} dcode={dcode} editable={editable && !signed} onChanged={load} />
-          <Customizations code={code} dcode={dcode} seq={cur} editable={editable && !signed} onChanged={load} />
-          {mode === 1 && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
-          <SignFlow code={code} dcode={dcode} d={d} so={so} isManager={isManager} onChanged={load} />
-          {dcode === "D2" && <D2Pack code={code} tick={`${so.status}-${d.revision}`} onChanged={load} />}
-          <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
-          {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
-          {so.merged && isManager && <BatchSign onChanged={load} />}
         </div>
       </div>
     </>

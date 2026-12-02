@@ -289,7 +289,7 @@ def outline(d: Deliverable) -> list[dict]:
                      "chars": v.char_count if v else 0, "updated_at": s.updated_at,
                      "sources": (v.sources or {}).get("counts", {}) if v else {},
                      "unresolved": (v.sources or {}).get("unresolved", []) if v else [],
-                     "stale": s.stale_reason or ""})
+                     "stale": s.stale_reason or "", "human_final": bool(v and not v.agent_code)})
     return rows
 
 

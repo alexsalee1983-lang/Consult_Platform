@@ -12,6 +12,7 @@ import Closeout from "../components/Closeout.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
+import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
 import Retention from "../components/Retention.jsx";
 import RunPanel from "../components/RunPanel.jsx";
@@ -78,6 +79,7 @@ export function InputPage({ code }) {
     <>
       {head(p, "输入")}
       <Intake code={p.code} step={step} />
+      <ProjectProfile code={p.code} />
       <section className="pnl pad" aria-label="调研">
         <div className="sb"><h2 className="h2">调研</h2><LocateLink code={p.code} node="client:evidence" /></div>
         <div className="sub">按受访角色生成调研包、现场填答与回传在调研助手里做（全屏，现场用）。</div>

@@ -19,6 +19,7 @@ deliverables:
   - 沟通与保密机制
 - code: D2
   title: 调研包
+  edit: tool   # 工具类产物：程序按依据生成，只读（五期 A55）
   stage: 调研
   client_facing: true
   review_profile: light   # 过程材料：只查红线和专项（A13）
@@ -29,6 +30,7 @@ deliverables:
   - 现场访谈
 - code: D3
   title: 事实清单
+  edit: tool   # 工具类产物：程序按依据生成，只读（五期 A55）
   stage: 调研
   client_facing: false
   outline:
@@ -229,6 +231,22 @@ inputs:
     domains: [组织与人员, 合规与风险管理, 安全技术体系, 安全运营, 数据安全, 供应链与第三方]
     max_questions: 35
     due_days: 5
+  # 五期 A56“只有你知道的”（草稿，待产品专家复核）：每项写进哪个交付件哪一章（to，空串 = 不限章）；
+  # profile: true 的进项目画像，立项与 D1 一次收齐，D5、D7、D8 起草时自动带入、只在有变化时再问；
+  # 其余只在对应交付件页上问。提示里写明不收机密级内容（红线 3）。
+  ask:
+  - {key: headcount_cap, label: 编制上限, required: true, profile: true, to: {D5: "保障措施", D7: "投入量级"},
+     hint: "客户能给这项工作的专职人数上限，例如 专职 6 人、可借调 2 人"}
+  - {key: budget, label: 预算区间与周期, required: true, profile: true, to: {D5: "保障措施", D7: "投入量级", D8: "投入与保障"},
+     hint: "例如 首年 300～500 万，按年度预算，每年 10 月报下一年"}
+  - {key: existing_tools, label: 现有工具, required: false, profile: true, to: {D5: "重点任务"},
+     hint: "已有、要沿用的安全产品类别与用途，不写型号版本和 IP，例如 SIEM 一套（日志汇聚）、EDR 覆盖办公终端"}
+  - {key: approved_projects, label: 已立项项目, required: false, profile: true, to: {D7: "建设项目清单"},
+     hint: "客户已立项或在建、本项目要衔接的项目，例如 2027 年数据中心搬迁"}
+  - {key: audience, label: 汇报对象与关注点, required: true, profile: true, to: {D8: ""},
+     hint: "听汇报的人、时长和最关心的事，例如 分管副行长，30 分钟，关心监管检查与投入产出"}
+  - {key: avoid_topics, label: 回避话题, required: false, profile: true, to: {D8: ""},
+     hint: "汇报里不宜展开的话题，例如 上一次外包人员事件；没有就留空"}
 # 四期 C22（草稿，待产品专家复核）：输出包组件清单默认值，输出页、阶段包导出与改稿（A33、A35）读取，
 # 自检 backend/tests/test_product_outputs.py。组件按黄金样例与 docs/交付链输入输出方案.md 第六节起草；
 # 定制项可增减组件（default: false 为可选组件），增删须项目经理确认。严格档输出一律占位符，沿用摘要卡约定。
