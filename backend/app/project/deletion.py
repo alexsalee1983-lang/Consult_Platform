@@ -293,6 +293,8 @@ def purge(db: Session, p: Project) -> dict:
     counts["deliverable_files"] = multifile.delete_for_project(db, pid)   # 五期 A61 文件清单，引用定制项，先删
     counts["project_terms"] = consistency.delete_for_project(db, pid)   # 五期 A62 术语表与关键数字表
     counts["customizations"] = customizations.delete_for_project(db, pid)   # 四期 A30，引用确认卡，先删
+    from . import profile
+    counts["profile_values"] = profile.delete_for_project(db, pid)      # 五期 A56 项目画像
     counts["confirmations"] = drop(Confirmation, Confirmation.project_id == pid)
     judgment.delete_for_project(db, pid)
     kb_feedback.delete_for_project(db, pid)          # 知识使用反馈（三期 B29）

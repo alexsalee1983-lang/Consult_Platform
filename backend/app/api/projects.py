@@ -93,6 +93,9 @@ def get_project(code: str, db: Session = Depends(get_db), user: User = Depends(c
     detail.open_confirmations = sum(1 for c in p.confirmations if c.status == "open")
     detail.confirmations = [_conf_out(c) for c in p.confirmations if c.status == "open"]
     detail.deliverables = sorted(detail.deliverables, key=lambda d: _dnum(d.code))    # D10 排在 D9 后面
+    drops = cust_svc.dropped(db, p)                                              # 五期 A57
+    for d in detail.deliverables:
+        d.dropped = d.code in drops
     _product(db, detail, p)
     return _retention(detail, p)
 

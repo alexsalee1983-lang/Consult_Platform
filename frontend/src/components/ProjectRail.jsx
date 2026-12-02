@@ -67,7 +67,8 @@ export default function ProjectRail({ code }) {
       </div>
       <div className="sub2" aria-label="交付件">
         {(p?.deliverables || []).map((d) => (
-          <NavLink key={d.code} to={`${base}/deliverables/${d.code}`} title={d.title} style={{ "--i": i++ }}
+          <NavLink key={d.code} to={`${base}/deliverables/${d.code}`} title={d.dropped ? `${d.title}（已去掉）` : d.title}
+            style={{ "--i": i++, ...(d.dropped ? { opacity: 0.45 } : {}) }}
             className={({ isActive }) => [isActive ? "on" : "", hl.includes(d.code) ? "hl" : ""].join(" ").trim() || undefined}>
             <i className={`sd sd-${delivDot(d.status) || "todo"}`} aria-hidden="true" /><span className="lbl"><span className="mono">{d.code}</span> {d.title}</span>
           </NavLink>
