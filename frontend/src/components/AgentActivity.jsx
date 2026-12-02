@@ -1,5 +1,5 @@
 // 页面右上角“查看 Agent 运行情况”（四期 A29，《平台规划刷新设计》2.2）：默认关，每次登录重新关上，只读，按角色可见。
-// 项目页里打开：全景多出“Agent 运行”一行、驾驶舱出现“交付链”抽屉（项目经理可重跑 / 暂停，成员只读）。
+// 五期 A75 补：项目页里不出按键（全景“Agent 运行”行、交付链运行面板已去掉）。
 // 项目页外打开：知识侧运行记录（知识管理员可重跑、去来源登记暂停来源；咨询业务负责人只读）、
 // 跨项目运行状态（咨询业务负责人，只看步骤和失败类型）。运行失败或卡住时不管开没开，都推卡到“我的任务”。
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
@@ -93,7 +93,7 @@ export function AgentBar() {
         <button type="button" className={on ? "btnp sm" : "btn sm"} aria-pressed={on} onClick={() => setOn(!on)}
           title="只读；默认关闭，每次登录重新关上">{on ? "收起 Agent 运行情况" : "查看 Agent 运行情况"}</button>
       </div>
-      {on && !inProject && (scopes.knowledge || scopes.portfolio) && (
+      {on && (
         <section className="pnl pad" aria-label="Agent 运行情况" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {scopes.knowledge && <KnowledgeRuns />}
           {scopes.portfolio && <ProjectRuns />}
