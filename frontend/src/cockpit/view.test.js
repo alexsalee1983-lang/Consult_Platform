@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chainIndex, chainSteps, delivDot, gates, mine, progress, remaining, todos } from "./view.js";
+import { chainIndex, chainSteps, delivDot, gates, mine, progress, remaining, stuckOn, todos } from "./view.js";
 
 const P = {
   open_confirmations: 2,
@@ -53,6 +53,16 @@ test("过关口还差：只列当前关口要人做的事，带卡在谁手里�
   assert.deepEqual(r.map((x) => [x.title, x.who, x.pct]), [["客户资料", "客户", 0], ["D2 调研包", "签署人", 67], ["D3 事实清单", "顾问", 34]]);
   assert.equal(r[2].note, "有待确认事项");
   assert.deepEqual(remaining(P, { ...PANO, current: "" }), []);
+});
+
+test("卡在谁（五期 A65）：按挡住交付件的卡所在泳道，与后端统一卡片同一口径", () => {
+  const pano = {
+    nodes: [{ id: "card:1", type: "card", lane: "manager" }, { id: "facts:client", type: "card", lane: "client" },
+      { id: "card:2", type: "card", lane: "manager" }, { id: "deliv:D5", type: "deliverable" }],
+    edges: [{ from: "card:1", to: "deliv:D5" }, { from: "facts:client", to: "deliv:D5" }, { from: "card:2", to: "deliv:D5" }],
+  };
+  assert.equal(stuckOn(pano, "deliv:D5"), "项目经理、客户");
+  assert.equal(stuckOn(pano, "deliv:D9"), "顾问");
 });
 
 test("待我处理：按影响排，只看我的按泳道筛", () => {

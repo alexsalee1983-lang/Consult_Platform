@@ -2,6 +2,7 @@
 
 POST /api/projects/{code}/deliverables/{dcode}/word-return            回传改好的 Word（multipart：file），改过的章新建版本并发起评审
 GET  /api/projects/{code}/confirmations/evidence?status=open|all       确认卡证据原文并排（页码、段落）与同源合卡
+GET  /api/projects/{code}/cards?status=open|resolved|all               五期 A65 统一卡片（确认卡 + 事实确认，规则见 card_model.py）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/kb-suggest?q=   编辑器知识侧栏：条款、公司做法、黄金样例
 
 规则见 app/project/word_return.py、card_evidence.py、kb_suggest.py。
@@ -15,7 +16,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..kb import search
 from ..models import Confirmation, User
-from ..project import card_evidence, kb_suggest, word_return
+from ..project import card_evidence, card_model, kb_suggest, word_return
 from ..project import deliverables as dsvc
 
 router = APIRouter(prefix="/api/projects", tags=["consultant-aids"], dependencies=[Depends(require_business)])
@@ -54,6 +55,13 @@ def confirmation_evidence(code: str, status: str = Query(default="open", pattern
     cards = list(db.scalars(q.order_by(Confirmation.id)))
     ev = card_evidence.evidence_for(db, p, cards)
     return {"groups": card_evidence.groups(cards, ev), "evidence": {str(k): v for k, v in ev.items()}}
+
+
+@router.get("/{code}/cards")
+def unified_cards(code: str, status: str = Query(default="open", pattern="^(open|resolved|all)$"),
+                  db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+    p = project_for_member(db, code, user)
+    return card_model.list_cards(db, p, status)
 
 
 @router.get("/{code}/deliverables/{dcode}/sections/{seq}/kb-suggest")
