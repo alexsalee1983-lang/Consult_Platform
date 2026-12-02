@@ -363,6 +363,12 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .in-flow-step:hover { border-color: var(--ln2); }
 .in-flow-step > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .in-flow-step.in-doing { border-color: var(--amber); background: var(--amber-d); }
+.in-flow-gate { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; align-self: center; border-radius: 6px; border: 1px dashed var(--ln2); color: var(--tx); text-decoration: none; font-size: 13px; }
+.in-flow-gate > span:first-child { color: var(--amber); font-weight: 700; }
+.in-flow-gate > span:last-child { display: flex; flex-direction: column; gap: 1px; }
+.in-flow-gate.in-done { border-color: var(--ok); }
+.in-flow-gate.in-done > span:first-child { color: var(--ok); }
+.in-flow-gate.in-todo { border-color: var(--amber); background: var(--amber-d); }
 .in-flow-arrow { flex: none; align-self: center; color: var(--tx3); }
 .in-stage-num { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ln2); background: var(--s1); color: var(--tx3); font-size: 13px; font-weight: 700; }
 .in-done .in-stage-num { border-color: var(--ok); color: var(--ok); background: var(--ok-d); }
@@ -379,6 +385,6 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .in-kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; width: 100%; }
 .in-kv-tile { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--ln); border-radius: 8px; background: var(--s2); }
 .in-kv-v { font-size: 13.5px; color: var(--tx); white-space: pre-wrap; line-height: 1.6; }
-.in-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; counter-reset: ms; }
+.in-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; counter-reset: ms; }
 .in-steps li { counter-increment: ms; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--s2); border: 1px solid var(--ln); }
 .in-steps li b::before { content: counter(ms) " · "; color: var(--cyan); }
