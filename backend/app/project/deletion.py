@@ -58,7 +58,7 @@ from ..models import (
 )
 from ..kb import feedback as kb_feedback
 from ..services import guard, jobs, storage
-from . import customizations, findings, judgment, my_tasks, retention, survey
+from . import consistency, customizations, findings, judgment, my_tasks, retention, survey
 
 JOB_KIND = "project.delete"
 PLATFORM = "platform"
@@ -291,6 +291,7 @@ def purge(db: Session, p: Project) -> dict:
     counts["sign_proofs"] = client_docs.delete_for_project(db, pid)   # 四期 A42 签字凭证（只有哈希与日期）
     from . import multifile
     counts["deliverable_files"] = multifile.delete_for_project(db, pid)   # 五期 A61 文件清单，引用定制项，先删
+    counts["project_terms"] = consistency.delete_for_project(db, pid)   # 五期 A62 术语表与关键数字表
     counts["customizations"] = customizations.delete_for_project(db, pid)   # 四期 A30，引用确认卡，先删
     from . import profile
     counts["profile_values"] = profile.delete_for_project(db, pid)      # 五期 A56 项目画像
