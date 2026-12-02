@@ -8,7 +8,10 @@
 # 需要测试账号（只在 APP_ENV=dev/test 时由后端创建）：从环境变量读取，没有就读仓库根目录的 .env：
 #   TEST_ACCOUNT_USERNAME / TEST_ACCOUNT_PASSWORD / TEST_ACCOUNT_TOTP_SECRET
 # 动态码用 python3 标准库现算，不需要额外安装。
+# 本机 https 用自签证书时加 SMOKE_INSECURE=1（curl 跳过证书校验，只用于本机/试用机），例如
+#   SMOKE_INSECURE=1 SMOKE_BASE=https://localhost:8443 ./scripts/smoke_test.sh
 set -u
+if [ "${SMOKE_INSECURE:-}" = "1" ]; then curl() { command curl -k "$@"; }; fi
 ENV_PORT="$(grep -E '^WEB_PORT=' "$(cd "$(dirname "$0")/.." && pwd)/.env" 2>/dev/null | tail -1 | cut -d= -f2 | tr -d '[:space:]"')"
 BASE="${1:-${SMOKE_BASE:-http://localhost:${ENV_PORT:-8080}}}"
 BASE="${BASE%/}"
