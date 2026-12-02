@@ -1,0 +1,58 @@
+// 驾驶舱四页统一版式（五期 A75，示意 design/screens/26）：输入、需求、分析、输出四页共用。
+// ① 状态一行：当前关口 + 待确认 / 已确认 / 需更新 / 已冻结计数；② 待你做：只放专家要做的事，条目与左栏待办数、
+// 全景“待我处理”同一来源（cockpit/view.js cockpitTodos）；③ 页面正文；④ 记录区默认折叠。Agent 与后台过程不上页面。
+import { Link } from "react-router";
+import { segTodos, STATES } from "../cockpit/view.js";
+import { useCockpit } from "../cockpit/useCockpit.js";
+
+// 全景里的确认卡在全景抽屉里办：带 focus 回全景直接打开
+const href = (base, t) => (t.target.startsWith("drawer:") ? `${base}?focus=${encodeURIComponent(t.target.slice(7))}` : t.target);
+
+// own：页面已取到的数据（desk 判断台、orders 变更单、revs 修订指令），传进来就不重复取
+export default function CockpitDesk({ code, seg, counts, queue, records, desk, own, children }) {
+  const { items, gate } = useCockpit(code, undefined, { ...own, ...(desk ? { desk } : {}) });
+  const mine = segTodos(items, seg);
+  const base = `/project/${encodeURIComponent(code)}`;
+  return (
+    <div className="desk" data-desk={seg}>
+      <div className="pnl pad sb" aria-label="状态">
+        <span className="row" style={{ gap: 8 }}>
+          <span className="cap">关口</span><b>{gate ? `关口 ${gate.n} · ${gate.name}` : "—"}</b>
+        </span>
+        <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {STATES.map(([k, label, cls]) => (
+            <span key={k} className={`chip ${cls}`} data-count={k}>{label} <span className="mono">{counts?.[k] || 0}</span></span>
+          ))}
+        </span>
+      </div>
+
+      <section className="pnl pad" aria-label="待你做">
+        <div className="sb">
+          <h2 className="h2">待你做 <span className="mono" data-n>{mine.length}</span></h2>
+          <span className="sub">只列要你做的事；平台已做的不在这里</span>
+        </div>
+        {queue || (
+          <ol className="lst" style={{ gap: 6 }}>
+            {mine.map((t, i) => (
+              <li key={t.id} className="todo" style={{ "--i": i }}>
+                <span className="chip c-a">{t.card_type || "待办"}</span>
+                <span style={{ flex: 1 }}>{t.title}</span>
+                <Link className="btn sm" to={href(base, t)}>去处理</Link>
+              </li>
+            ))}
+            {mine.length === 0 && <li className="sub">这一页没有待你做的事</li>}
+          </ol>
+        )}
+      </section>
+
+      {children}
+
+      {records && (
+        <details className="pnl pad" aria-label={records.title}>
+          <summary>{records.title} <span className="mono">{records.n}</span></summary>
+          {records.body}
+        </details>
+      )}
+    </div>
+  );
+}

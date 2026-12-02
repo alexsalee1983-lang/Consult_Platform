@@ -11,21 +11,81 @@ export function chainIndex(gateIdx) {
   return gateIdx === 2 ? 2 : 3;
 }
 
-const pendingCust = (items) => (items || []).filter((i) => i.status === "proposed" || i.status === "pending_pm").length;
+const pendingCust = (c) => c.status === "proposed" || c.status === "pending_pm";
+const pendingOrder = (o) => o.status === "draft" || o.status === "agreement";   // A73 变更单：待项目经理确认 / 待补充协议
 
-// 左栏交付链：每个环节的状态（ok 已过 / cur 当前 / "" 未到）与待办数
-export function chainSteps(p, pano, cust) {
+// 左栏交付链：每个环节的状态（ok 已过 / cur 当前 / "" 未到）与待办数。
+// 五期 A75：待办数 = cockpitTodos 里该环节的件数，与各页“待你做”、全景“待我处理”同一来源
+export function chainSteps(p, pano, items) {
   const cols = pano?.columns || [];
   const allDone = cols.length > 0 && !pano.current;
   const gi = cols.findIndex((c) => c.id === pano?.current);
   const at = allDone ? CHAIN.length : gi < 0 ? -1 : chainIndex(gi);
-  const badge = {
-    input: 0,
-    requirements: pendingCust(cust),
-    analysis: p?.open_confirmations || 0,
-    output: (p?.deliverables || []).filter((d) => d.status === "review").length,
-  };
-  return CHAIN.map(([seg, label], i) => ({ seg, label, n: badge[seg], state: i < at ? "ok" : i === at ? "cur" : "" }));
+  return CHAIN.map(([seg, label], i) => ({ seg, label, n: segTodos(items, seg).length, state: i < at ? "ok" : i === at ? "cur" : "" }));
+}
+
+// 驾驶舱待办（五期 A75）：只放专家要做的事，每件标所在环节。左栏待办数、全景“待我处理”、四页“待你做”都由它算。
+// 需求 = 待定的定制项；分析 = 判断台六类判断 + 其他待确认（判断台没取到时退回全景里的确认卡）；输出 = 待签署。
+// 输入页目前没有专家待办（客户交资料不算专家的事）。全景来的条目保留影响面，按影响排。
+// 需求还含 A73 接口：待项目经理确认 / 待补充协议的变更单（orders）、未关闭的修订指令（revs，四路汇总）。
+export function cockpitTodos({ pano, cust, desk, orders, revs, base = "" }) {
+  const pt = pano ? todos(pano) : [];
+  const byId = Object.fromEntries(pt.map((n) => [n.id, n]));
+  const out = (cust || []).filter((c) => pendingCust(c) && !c.superseded).map((c) => ({
+    id: `cust:${c.id}`, seg: "requirements", type: "cust", card_type: "定制项", title: [c.code, c.text].filter(Boolean).join(" "),
+    lane: c.status === "pending_pm" ? "manager" : "consultant", impact: 0, target: `${base}/requirements` }));
+  for (const o of (orders || []).filter(pendingOrder)) {
+    out.push({ id: `chg:${o.id}`, seg: "requirements", type: "change", card_type: "变更单", title: [o.code, o.request].filter(Boolean).join(" "),
+      lane: "manager", impact: 0, target: `${base}/requirements#stage-classify` });
+  }
+  for (const r of (revs?.items || []).filter((x) => x.open)) {
+    out.push({ id: `rev:${r.ref}`, seg: "requirements", type: "revision", card_type: r.route_name || "修订指令",
+      title: [r.deliverable, r.text].filter(Boolean).join(" "), lane: "consultant", impact: 0,
+      target: r.deliverable ? `${base}/deliverables/${r.deliverable}` : `${base}/requirements` });
+  }
+  if (desk) {
+    const rows = [...(desk.groups || []).flatMap((g) => g.items.map((x) => [g, x])), ...(desk.other || []).map((x) => [null, x])];
+    for (const [g, x] of rows) {
+      const node = x.row === "card" || !x.row ? byId[`card:${x.id}`] : null;
+      out.push({ lane: "consultant", impact: 0, ...node, id: `desk:${g?.key || "other"}:${x.key || x.id}`, seg: "analysis",
+        type: node ? "card" : "judge", card_type: g?.name || "待确认",
+        title: x.title || x.text || [x.fid, x.item].filter(Boolean).join(" "), target: node?.target || `${base}/analysis` });
+    }
+  } else out.push(...pt.filter((n) => n.type === "card").map((n) => ({ ...n, seg: "analysis" })));
+  out.push(...pt.filter((n) => n.type === "signoff").map((n) => ({ ...n, seg: "output" })));
+  return out.sort((a, b) => b.impact - a.impact || (a.type === "card" ? 0 : 1) - (b.type === "card" ? 0 : 1));
+}
+
+export const segTodos = (items, seg) => (items || []).filter((t) => t.seg === seg);
+
+// 状态一行（五期 A75）：四类计数 待确认 / 已确认 / 需更新 / 已冻结；各页把自己的对象归到这四类
+export const STATES = [["pend", "待确认", "c-a"], ["ok", "已确认", "c-g"], ["upd", "需更新", "c-r"], ["fz", "已冻结", "c-v"]];
+
+export function inputCounts(stages, gate) {
+  const all = [...stages, ...(gate ? [gate] : [])];
+  return { pend: all.filter((s) => s.st === "doing").length, ok: all.filter((s) => s.st === "done").length, upd: 0, fz: 0 };
+}
+
+// 需求：定制项 + A73 变更单（待确认 / 已转定制项）+ 修订指令（上游变更已在 needs_update 里，不重算）
+export function custCounts(cust, needsUpdate, orders, revs) {
+  const xs = cust || [];
+  const os = orders || [];
+  const openRevs = (revs?.items || []).filter((r) => r.open && r.route !== "upstream").length;
+  return { pend: xs.filter((c) => pendingCust(c) && !c.superseded).length + os.filter(pendingOrder).length,
+    ok: xs.filter((c) => c.status === "active" && !c.superseded).length + os.filter((o) => o.status === "effective").length,
+    upd: Object.values(needsUpdate || {}).reduce((n, v) => n + v.length, 0) + openRevs, fz: xs.filter((c) => c.superseded).length };
+}
+
+export function deskCounts(v) {
+  return { pend: (v?.open || 0) + (v?.other?.length || 0), ok: v?.history?.length || 0, upd: 0,
+    fz: (v?.sign || []).filter((s) => s.exists && s.status === "signed").length };
+}
+
+// 输出：起草中、待签署算待确认；签署即冻结（再改先出影响卡）
+export function outputCounts(p) {
+  const ds = (p?.deliverables || []).filter((d) => !d.dropped);
+  return { pend: ds.filter((d) => d.status === "drafting" || d.status === "review").length, ok: 0, upd: 0,
+    fz: ds.filter((d) => d.status === "signed").length };
 }
 
 // D1～D8 状态点：已签绿、在做琥珀、未开始灰
