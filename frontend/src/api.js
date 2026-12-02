@@ -171,6 +171,12 @@ export const api = {
     return request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`, { method: "POST", body: fd });
   },
   minutes: (code) => request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`),
+  // 五期 A73 需求页后端：变更单（项目经理 confirm / agreement_signed / reject）、决定记录、修订指令四路
+  changeOrders: (code) => request(`/api/projects/${encodeURIComponent(code)}/change-orders`),
+  decideChangeOrder: (code, id, decision, comment = "") =>
+    request(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/decide`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
+  decisions: (code) => request(`/api/projects/${encodeURIComponent(code)}/decisions`),
+  revisionInstructions: (code) => request(`/api/projects/${encodeURIComponent(code)}/revision-instructions`),
   approveEarlyStart: (code) => request(`/api/projects/${encodeURIComponent(code)}/early-start/approve`, { method: "POST" }),
   earlyStarts: () => request("/api/early-starts"),
   project: (code) => request(`/api/projects/${encodeURIComponent(code)}`),
@@ -334,6 +340,7 @@ export const api = {
   agentMdUnpin: (code, reason) =>
     request(`/api/agent-md/${encodeURIComponent(code)}/unpin`, { method: "POST", body: JSON.stringify({ reason }) }),
   myTasks: () => request("/api/my-tasks"),
+  myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
   benchCards: () => request("/api/expert-bench/cards"),
   benchAnswer: (versionId, body) =>
     request(`/api/expert-bench/cards/${versionId}/answer`, { method: "POST", body: JSON.stringify(body) }),
@@ -494,6 +501,11 @@ export const api = {
   findingRows: (code) => request(`/api/projects/${encodeURIComponent(code)}/components/findings`),
   findingAction: (code, fid, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/components/findings/${encodeURIComponent(fid)}`,
+      { method: "POST", body: JSON.stringify(body) }),
+  // 五期 A74 分析页专家判断台：六类判断 + 签 D3/D4 入口 + 历史；对发现下判断（confirm / exception / wording）
+  analysisDesk: (code) => request(`/api/projects/${encodeURIComponent(code)}/analysis-desk`),
+  deskAction: (code, fid, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/analysis-desk/findings/${encodeURIComponent(fid)}`,
       { method: "POST", body: JSON.stringify(body) }),
   clientFeedback: (code, dcode, items) =>   // items: [{section: 章号或 null, text}]
     request(`${dpath(code, dcode)}/client-feedback`, { method: "POST", body: JSON.stringify({ items }) }),

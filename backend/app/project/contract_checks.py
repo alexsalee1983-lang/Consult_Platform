@@ -38,7 +38,7 @@ from ..core.permissions import membership
 from ..models import Job, Project, User
 from ..products import config
 from ..services import gateway, guard, jobs, storage
-from . import configs, evidence
+from . import configs, evidence, requirements
 
 UNWRITTEN = ("合同未写明", "待澄清")
 GATES = ("启动", "调研", "分析", "设计", "验收")
@@ -387,6 +387,7 @@ def answer(db: Session, user: User, project: Project, card: dict[str, Any], answ
     snap = configs.snapshot(db, project)
     out = backfill(ev["questions"], answers, requests=requests, deliverables=snap.get("deliverables"),
                    gates_due=_due_gates(gates_due), source="会上勾选")
+    requirements.save_change_orders(db, user, project, out["change_orders"], "会上勾选")   # 五期 A73 变更单落库
     audit.record(db, actor=user.username, action="contract.answer", result="allowed", project_code=project.code,
                  questions=len(ev["questions"]), filled=len(out["filled"]), change_orders=len(out["change_orders"]))
     db.commit()
@@ -458,6 +459,8 @@ def run_minutes(db: Session, user: User, project: Project, prefix: str) -> dict:
     dump = json.dumps(out, ensure_ascii=False)
     if guard.check(dump).blocked:
         raise jobs.JobError("回填结果命中机密级检测，未回填", retry=False)
+    requirements.save_change_orders(db, user, project, out["change_orders"], "会议纪要")   # 五期 A73 变更单落库
+    dump = json.dumps(out, ensure_ascii=False)
     storage.put(evidence.AREA, prefix + "result.json", dump.encode(), "application/json")
     storage.delete(evidence.AREA, prefix + "input.json")          # 纪要正文不留存
     return {"filled": len(out["filled"]), "confirm": len(out["confirm"]), "change_orders": len(out["change_orders"]),

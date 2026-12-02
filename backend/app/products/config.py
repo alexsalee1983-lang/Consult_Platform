@@ -927,6 +927,7 @@ def compose(prod: Product, modules: tuple[Module, ...] | list[Module] = (),
         chain.append({"key": s.key, "number": s.number, "name": s.name, "agent": s.agent, "inputs": list(s.inputs),
                       "output": s.output, "query": render(s.query, merged, s.number, names, ""),
                       "instruction": text, **({"slots": [dict(x) for x in s.slots]} if s.slots else {})})
+    chain = parallel_after_d5(chain)
     deliverables = [{"code": d.code, "title": d.title, "stage": d.stage, "client_facing": d.client_facing,
                      "outline": outlines[d.code], "review_profile": d.review_profile} for d in prod.deliverables]
     snap: dict[str, Any] = {
@@ -966,6 +967,21 @@ def compose_codes(product_code: str, module_codes: tuple[str, ...] | list[str] =
     if missing:
         raise CatalogError(f"没有模块 {'、'.join(missing)}")
     return compose(prod, [cat.modules[c] for c in module_codes], resolve_industry(cat, industry, prod.code))
+
+
+def parallel_after_d5(chain: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """五期 A68（docs/交付链人机分工与页面.md 第七节 7）：D6、D7 都只依赖 D5，D5 之后同批起草。
+    写 D6 的步骤排到写 D5 的步骤之后（编号不改，只调先后），D6、D7 的输入补 D5（非主输入，没正文时略过）。
+    D6 多文件时由 multifile 后台逐份起草，交付链不等它、直接起草 D7。只影响新组的快照，已有项目的运行不受影响。"""
+    at = {s["output"]: i for i, s in enumerate(chain) if s["output"]}
+    if "D5" not in at:
+        return chain
+    out = list(chain)
+    if "D6" in at and at["D6"] < at["D5"]:
+        d6 = out.pop(at["D6"])
+        out.insert(next(i for i, s in enumerate(out) if s["output"] == "D5") + 1, d6)
+    return [{**s, "inputs": [*s["inputs"], "D5"]} if s["output"] in ("D6", "D7") and "D5" not in s["inputs"] else s
+            for s in out]
 
 
 def check_snapshot(snap: Any) -> dict[str, Any]:

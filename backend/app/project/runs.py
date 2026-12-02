@@ -440,6 +440,8 @@ def _step_inputs(db: Session, project: Project, run: AgentRun, step: Step) -> tu
         joined = joined[:INPUT_CHARS * max(2, len(blocks))]
     if step.deliverable == briefing.DELIVERABLE and (pts := briefing.points(db, project)):
         joined = f"{pts}\n\n{joined}"        # 四期 A39：D8 先给真源要点，全文仍作背景
+    if step.deliverable == "D7" and multifile.MEASURE_SOURCE not in drops and (rows := multifile.measure_block(db, project)):
+        joined = f"{rows}\n\n{joined}"       # 五期 A68：D6 文件清单成 D7 措施行
     return joined, f"{step.query} {head[:200]}"
 
 

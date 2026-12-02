@@ -73,6 +73,8 @@ MATRIX = [
     (("GET", "/api/workbench", None),                   (200, 200, 403, 403, 403)),
     # 我的任务（三期 B17②）：业务角色可用；退回不在本人待办里的对象 404，无业务角色 403
     (("GET", "/api/my-tasks", None),                    (200, 200, 403, 403, 403)),
+    # 我的任务“全组”（五期 A64③）：只给知识专家 / 知识管理员（200 在 test_my_tasks_group 里测）
+    (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
     (("POST", "/api/my-tasks/return", {"kind": "confirmation", "ref_id": 999999, "reason": "依据不对"}),
                                                         (404, 404, 403, 403, 403)),
     # 专家工作台（四期 B23①②）：只给知识专家（200 在 test_expert_bench 里测），矩阵里的角色全部 403
@@ -228,6 +230,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/cards", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/cards/spot-checks", None), (200, 404, 403, 403, 403)),   # 五期 A67 卡片抽检
     (("GET", "/api/projects/GRID-B/cards/spot-checks", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/analysis-desk", None), (200, 404, 403, 403, 403)),   # 五期 A74 判断台
+    (("GET", "/api/projects/GRID-B/analysis-desk", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/analysis-desk/findings/F-01", {"action": "confirm"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/cards/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/cards/999999/spot-check", {"passed": False}), (404, 404, 403, 403, 403)),
     # 三期 A15 写稿助手：项目成员可用（演示模式流式返回），非成员 404
@@ -309,6 +314,14 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/customizations", {"source": "chat", "text": "D4 表格加编号列"}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/customizations/999999/withdraw", None), (404, 404, 403, 403, 403)),
+    # 需求页（五期 A73）：变更单、决定记录、修订指令成员可看，非成员 404；变更单确认只给项目经理（普通成员 403 在
+    # test_requirements_a73 里测），编号不存在 404
+    (("GET", "/api/projects/BANK-A/change-orders", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/change-orders/999999/decide", {"decision": "confirm"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/change-orders/999999/decide", {"decision": "confirm"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/decisions", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/revision-instructions", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/revision-instructions", None), (404, 404, 403, 403, 403)),
     # 项目画像与“只有你知道的”（五期 A56）：成员可看可填，非成员 404；字段与机密级检测在 test_project_profile 里测
     (("GET", "/api/projects/BANK-A/profile", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/BANK-A/profile", {"values": {}}), (200, 404, 403, 403, 403)),

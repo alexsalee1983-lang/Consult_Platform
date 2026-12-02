@@ -4,15 +4,14 @@ import { api, TIER } from "../api.js";
 import { Loading, TopBar } from "../components/common.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { emitHl, gates, mine, notifyTodos, remaining, todos } from "../cockpit/view.js";
-import { useAgentView } from "../components/AgentActivity.jsx";
+import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 
 // 全景（四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
 // ① 顶部一行（进度环只留左栏项目卡，五期 A51）：第 N 周 · 阶段、过关口还差几件、按期 / 预警；② 关口进度线（按产品配置，点关口跳对应页）；
 // ③ “过关口还差”卡片 + “待我处理”（一行一件事，带“只看我的”）。后台自动完成的事不上全景，只进健康看板（负责人 11-27）。
 // 取代 A25 的行动条与泳道全景；结项移到设置页（8.3）。确认卡在右侧抽屉就地办。
 
-const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-v"] };
+const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-v"], cust: ["定制项", "c-a"], judge: ["判断", "c-a"], change: ["变更单", "c-a"], revision: ["修订指令", "c-a"] };
 
 // 点关口跳哪一页：有交付件的跳该关口第一份交付件，否则回输入页
 const gateTo = (base, g) => (g.outputs[0] ? `${base}/deliverables/${g.outputs[0]}` : `${base}/input`);
@@ -28,14 +27,29 @@ export default function Overview({ code, focus }) {
   const [onlyMine, setOnlyMine] = useState(false);
   const [drawer, setDrawer] = useState(focus?.startsWith("card:") ? `drawer:${focus}` : null);   // "drawer:card:{id}"
   const navigate = useNavigate();
-  const { on: agentView } = useAgentView();            // 右上角“查看 Agent 运行情况”（四期 A29）
   const load = useCallback(() => {
     setError(null);
     api.project(code).then(setP).catch(setError);
-    api.panorama(code, agentView).then(setPano).catch(() => setPano(null));
+    api.panorama(code).then(setPano).catch(() => setPano(null));
     api.members(code).then(setMembers).catch(() => setMembers(null));
-  }, [code, agentView]);
+  }, [code]);
   useEffect(load, [load]);
+  // 待我处理与左栏、四页“待你做”同一来源（五期 A75）：另取定制项、分析判断台、A73 变更单与修订指令，办完待办后重取
+  const [extra, setExtra] = useState({});
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const f = () => setTick((t) => t + 1);
+    window.addEventListener(TODOS_EVENT, f);
+    return () => window.removeEventListener(TODOS_EVENT, f);
+  }, []);
+  useEffect(() => {
+    let live = true;
+    api.customizations(code).then((r) => live && setExtra((o) => ({ ...o, cust: r.items }))).catch(() => {});
+    api.analysisDesk(code).then((d) => live && setExtra((o) => ({ ...o, desk: d }))).catch(() => {});
+    api.changeOrders(code).then((r) => live && setExtra((o) => ({ ...o, orders: r.items }))).catch(() => {});   // A73
+    api.revisionInstructions(code).then((r) => live && setExtra((o) => ({ ...o, revs: r }))).catch(() => {});
+    return () => { live = false; };
+  }, [code, tick]);
   const close = useCallback(() => setDrawer(null), []);
   useEffect(() => () => emitHl([]), []);   // 离开全景时撤掉左栏高亮
 
@@ -45,7 +59,7 @@ export default function Overview({ code, focus }) {
   const gl = gates(pano);
   const curGate = gl.find((g) => g.state === "cur");
   const left = remaining(p, pano);
-  const all = pano ? todos(pano) : [];
+  const all = pano ? cockpitTodos({ pano, ...extra, base }) : [];
   const rows = onlyMine && pano ? mine(pano, all) : all;
   const late = left.some((r) => r.blocked);
   const alone = members?.length === 1;

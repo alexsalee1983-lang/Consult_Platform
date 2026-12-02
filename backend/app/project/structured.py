@@ -88,6 +88,7 @@ class Measure(_Strict):
     gaps: list[str] = Field(default_factory=list, max_length=50)  # 对应差距 / 发现编号
     depends: list[str] = Field(default_factory=list, max_length=20)
     resources: str = Field(default="", max_length=200)
+    files: list[str] = Field(default_factory=list, max_length=20)  # 五期 A68：来源 D6 文件编号
 
 
 class GapRef(_Strict):
@@ -98,6 +99,7 @@ class GapRef(_Strict):
 class Roadmap(_Strict):
     measures: list[Measure] = Field(min_length=1, max_length=MAX_ITEMS)
     gap_list: list[GapRef] = Field(default_factory=list, max_length=MAX_ITEMS)
+    file_list: list[GapRef] = Field(default_factory=list, max_length=MAX_ITEMS)   # 五期 A68：D6 文件清单（with_files 填）
 
 
 # ---- D4 差距分析（四期 A36）：发现表是真源，程序写固定段；模型只交总体结论与分域分析 ----
@@ -353,6 +355,14 @@ def _check_d7(m: Roadmap, r: CheckResult) -> None:
                 r.errors.append(f"{x.id} 依赖的 {dep} 不存在")
             elif ids[dep].start_month > x.start_month:
                 r.errors.append(f"{x.id} 依赖的 {dep} 开始得更晚（第 {ids[dep].start_month} 月）")
+    if m.file_list:                               # 五期 A68：D6 每份文件至少一条措施行
+        known = {f.id for f in m.file_list}
+        for x in m.measures:
+            if bad := [f for f in x.files if f not in known]:
+                r.errors.append(f"{x.id} 的来源 D6 文件 {'、'.join(bad)} 不在 D6 文件清单里")
+        done = {f for x in m.measures for f in x.files}
+        if missing := [f.id for f in m.file_list if f.id not in done]:
+            r.errors.append(f"D6 文件 {'、'.join(missing)} 没有对应措施行（D6 文件清单每份一行）")
     if m.gap_list:
         covered = {g for x in m.measures for g in x.gaps}
         missing = [g.id for g in m.gap_list if g.id not in covered]
@@ -410,10 +420,14 @@ def _render_d3(m: FactSheet) -> list[tuple[str, str]]:
     return list(zip(TITLES["D3"], [t1, t2, t3, t4], strict=True))
 
 
+def _with_files(x: Measure) -> str:
+    return f"{x.title} " + " ".join(f"[D6:{f}]" for f in x.files) if x.files else x.title
+
+
 def _render_d7(m: Roadmap) -> list[tuple[str, str]]:
     ms = sorted(m.measures, key=lambda x: (x.start_month, x.id))
     t1 = _table(["编号", "措施", "优先级", "责任部门", "周期", "验收标准", "依赖"],
-                [[x.id, x.title, x.priority, x.owner, x.period, x.acceptance, "、".join(x.depends)] for x in ms])
+                [[x.id, _with_files(x), x.priority, x.owner, x.period, x.acceptance, "、".join(x.depends)] for x in ms])
     end = max(x.start_month + x.months - 1 for x in ms)
     quarters = list(range(1, (end + 2) // 3 + 1))
     parts = []
@@ -542,6 +556,15 @@ def with_findings(db: Session, project: Project, data: object) -> object:
              "doubt": bool(f.control_code) and f.control_code in doubt}
             for f in fsvc.list_for_project(db, project)]
     return {**data, "findings": rows}
+
+
+def with_files(db: Session, project: Project, data: object) -> object:
+    """D7（五期 A68）：D6 文件清单一律取真源（multifile.measure_files），覆盖模型给的 file_list。"""
+    from . import multifile                        # 延迟导入免循环
+
+    if not isinstance(data, dict):
+        return data
+    return {**data, "file_list": [{"id": r.file_key, "title": r.title} for r in multifile.measure_files(db, project)]}
 
 
 # ---- 真源读取 ----

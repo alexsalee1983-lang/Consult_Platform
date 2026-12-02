@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chainIndex, chainSteps, delivDot, gates, mine, progress, remaining, stuckOn, todos } from "./view.js";
+import { chainIndex, chainSteps, cockpitTodos, custCounts, deskCounts, delivDot, gates, inputCounts, mine, outputCounts, progress, remaining, segTodos, stuckOn, todos } from "./view.js";
 
 const P = {
   open_confirmations: 2,
@@ -27,10 +27,10 @@ test("关口落到交付链环节：启动、调研在输入，分析在分析�
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(chainIndex), [0, 0, 2, 3, 3, 3]);
 });
 
-test("左栏交付链：当前关口调研 → 输入为当前；待办数取定制项待定、确认卡、待签署", () => {
-  const cust = [{ status: "pending_pm" }, { status: "proposed" }, { status: "active" }];
-  const s = chainSteps(P, PANO, cust);
-  assert.deepEqual(s.map((x) => [x.label, x.state, x.n]), [["输入", "cur", 0], ["需求", "", 2], ["分析", "", 2], ["输出", "", 1]]);
+test("左栏交付链：当前关口调研 → 输入为当前；待办数取驾驶舱待办（定制项待定、确认卡、待签署）", () => {
+  const cust = [{ id: 1, status: "pending_pm" }, { id: 2, status: "proposed" }, { id: 3, status: "active" }];
+  const s = chainSteps(P, PANO, cockpitTodos({ pano: PANO, cust }));
+  assert.deepEqual(s.map((x) => [x.label, x.state, x.n]), [["输入", "cur", 0], ["需求", "", 2], ["分析", "", 1], ["输出", "", 1]]);
   const later = chainSteps(P, { ...PANO, current: "s2" }, []);
   assert.deepEqual(later.map((x) => x.state), ["ok", "ok", "cur", ""]);
   const done = chainSteps(P, { ...PANO, current: "" }, []);
@@ -76,4 +76,39 @@ test("五期 A57：整份去掉的交付件不计进度、全景不等", () => {
   assert.deepEqual(progress(p), progress(P));
   const pano = { ...PANO, nodes: [...PANO.nodes, { id: "deliv:D6", col: PANO.current, type: "deliverable", title: "D6 实施计划", status: "skip" }] };
   assert.deepEqual(remaining(p, pano).map((x) => x.title), remaining(P, PANO).map((x) => x.title));
+});
+
+test("五期 A75 驾驶舱待办同源：全景总数 = 四个环节之和；判断台取到时分析取六类判断 + 其他待确认，确认卡沿用全景节点", () => {
+  const cust = [{ id: 1, code: "C-1", text: "统一口径", status: "pending_pm" }, { id: 2, status: "active" }, { id: 3, status: "proposed", superseded: true }];
+  const desk = { open: 2, groups: [{ key: "conflict", name: "矛盾定案", items: [{ row: "card", key: "c:5", id: 5, title: "矛盾" }] },
+    { key: "unsure", name: "拿不准的发现", items: [{ row: "finding", key: "x:F-01", fid: "F-01", item: "值守" }] }],
+    other: [{ row: "card", key: "c:9", id: 9, title: "范围待定" }], history: [{ id: 1 }], sign: [{ code: "D3", exists: true, status: "signed" }] };
+  const all = cockpitTodos({ pano: PANO, cust, desk, base: "/project/BANK-A" });
+  const by = (seg) => segTodos(all, seg).map((t) => t.title);
+  assert.deepEqual(by("requirements"), ["C-1 统一口径"]);
+  assert.deepEqual(by("analysis"), ["矛盾", "F-01 值守", "范围待定"]);
+  assert.deepEqual(by("output"), ["签署 D2"]);
+  assert.deepEqual(by("input"), []);
+  assert.equal(all.length, ["input", "requirements", "analysis", "output"].reduce((n, s) => n + segTodos(all, s).length, 0));
+  const card = all.find((t) => t.title === "矛盾");
+  assert.equal(card.target, "drawer:card:5");
+  assert.equal(all.find((t) => t.title === "范围待定").target, "/project/BANK-A/analysis");
+  assert.deepEqual(chainSteps(P, PANO, all).map((x) => x.n), [0, 1, 3, 1]);
+  assert.deepEqual(deskCounts(desk), { pend: 3, ok: 1, upd: 0, fz: 1 });
+  assert.deepEqual(custCounts(cust, { D4: [2, 3] }), { pend: 1, ok: 1, upd: 2, fz: 1 });
+  assert.deepEqual(outputCounts(P), { pend: 2, ok: 0, upd: 0, fz: 1 });
+  assert.deepEqual(inputCounts([{ st: "done" }, { st: "doing" }, { st: "todo" }], { st: "done" }), { pend: 1, ok: 2, upd: 0, fz: 0 });
+});
+
+test("五期 A75 需求页待办接 A73：待项目经理确认的变更单、未关闭的修订指令进需求环节；已处理的不进", () => {
+  const orders = [{ id: 7, code: "CO-7", request: "加做一次复测", status: "draft" }, { id: 8, code: "CO-8", request: "旧需求", status: "effective" }];
+  const revs = { items: [{ route: "return", route_name: "签署人退回", ref: "sign:3", deliverable: "D4", section: 2, text: "第 2 章结论太满", open: true },
+    { route: "feedback", route_name: "客户意见", ref: "confirmation:9", deliverable: "D5", text: "已处理", open: false }] };
+  const all = cockpitTodos({ pano: PANO, cust: [], orders, revs, base: "/project/BANK-A" });
+  const req = segTodos(all, "requirements");
+  assert.deepEqual(req.map((t) => [t.card_type, t.title]), [["变更单", "CO-7 加做一次复测"], ["签署人退回", "D4 第 2 章结论太满"]]);
+  assert.equal(req[0].target, "/project/BANK-A/requirements#stage-classify");
+  assert.equal(req[1].target, "/project/BANK-A/deliverables/D4");
+  assert.deepEqual(chainSteps(P, PANO, all).map((x) => x.n), [0, 2, 1, 1]);
+  assert.deepEqual(custCounts([], {}, orders, revs), { pend: 1, ok: 1, upd: 1, fz: 0 });
 });

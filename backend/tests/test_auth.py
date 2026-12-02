@@ -43,6 +43,7 @@ PROTECTED = [
     ("POST", "/api/agent-md/BANK-A/unpin"),
     ("GET", "/api/workbench"),
     ("GET", "/api/my-tasks"),
+    ("GET", "/api/my-tasks/group"),
     ("POST", "/api/my-tasks/return"),
     ("GET", "/api/expert-bench/cards"),
     ("GET", "/api/expert-bench/templates"),
@@ -175,6 +176,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/cards"),   # 五期 A65 统一卡片
     ("GET", "/api/projects/BANK-A/cards/spot-checks"),   # 五期 A67 卡片抽检
     ("POST", "/api/projects/BANK-A/cards/1/spot-check"),
+    ("GET", "/api/projects/BANK-A/analysis-desk"),   # 五期 A74 分析页判断台
+    ("POST", "/api/projects/BANK-A/analysis-desk/findings/F-01"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
     ("GET", "/api/projects/BANK-A/stages"),
@@ -198,6 +201,10 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/customizations"),            # 四期 A30 项目定制项
     ("POST", "/api/projects/BANK-A/customizations"),
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
+    ("GET", "/api/projects/BANK-A/change-orders"),             # 五期 A73 需求页：变更单、决定记录、修订指令
+    ("POST", "/api/projects/BANK-A/change-orders/1/decide"),
+    ("GET", "/api/projects/BANK-A/decisions"),
+    ("GET", "/api/projects/BANK-A/revision-instructions"),
     ("GET", "/api/projects/BANK-A/profile"),                   # 五期 A56 项目画像
     ("PUT", "/api/projects/BANK-A/profile"),
     ("GET", "/api/projects/BANK-A/deliverables/D6/files"),      # 五期 A61 多文件交付件

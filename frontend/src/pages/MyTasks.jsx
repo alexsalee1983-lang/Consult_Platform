@@ -75,12 +75,45 @@ function TaskRow({ t, kindName, onReturned }) {
   );
 }
 
+// 五期 A64③（25 号示意）：“全组”是同一批知识待办的全组表，供知识专家 / 管理员看派给谁、卡在哪；只读
+function GroupQueue() {
+  const [g, setG] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => { api.myTasksGroup().then(setG).catch((e) => setError(e.message)); }, []);
+  if (error) return <section className="pnl pad err" role="alert">{error}</section>;
+  if (!g) return <section className="pnl pad sub">加载中…</section>;
+  return (
+    <section className="pnl pad" aria-label="知识工作队列 · 全组">
+      <div className="sb"><h2 className="h2">知识工作队列 · 全组 <span className="sub mono">{g.rows.length}</span></h2>
+        <span className="sub">按影响排；超时 3 个工作日提醒，7 天升级</span></div>
+      <table className="tbl">
+        <thead><tr><th>类型</th><th>事项</th><th>派给</th><th>已等</th><th>超时</th><th></th></tr></thead>
+        <tbody>
+          {g.rows.map((r) => (
+            <tr key={`${r.kind}-${r.ref_id}`}>
+              <td>{r.kind_name}</td>
+              <td>{r.title}</td>
+              <td>{r.assignee || "待派"}</td>
+              <td className="mono">{r.days} 天</td>
+              <td style={r.overdue ? { color: "var(--amber)" } : undefined}>{r.overdue}</td>
+              <td><Link className="btn sm" to={r.link}>去看</Link></td>
+            </tr>
+          ))}
+          {g.rows.length === 0 && <tr><td colSpan={6} className="sub">全组没有等人处理的知识事项。</td></tr>}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 export default function MyTasks() {
   const { user } = useAuth();
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [showFolded, setShowFolded] = useState(false);
   const [filter, setFilter] = useState("");
+  const [scope, setScope] = useState("mine");
+  const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
@@ -94,6 +127,15 @@ export default function MyTasks() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <TopBar cap={roles ? `${roles} · 按影响 × 不确定度排序` : "按影响 × 不确定度排序"} title="我的任务" />
+      {canGroup && (
+        <div className="row" role="tablist" aria-label="我的 / 全组" style={{ gap: 6 }}>
+          {[["mine", "我的"], ["group", "全组"]].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={scope === k} className={scope === k ? "btnp sm" : "btn sm"}
+              onClick={() => setScope(k)}>{label}</button>
+          ))}
+        </div>
+      )}
+      {scope === "group" ? <GroupQueue /> : <>
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
@@ -128,6 +170,7 @@ export default function MyTasks() {
           {showFolded && list(later)}
         </section>
       )}
+      </>}
     </div>
   );
 }

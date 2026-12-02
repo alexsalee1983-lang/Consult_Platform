@@ -200,6 +200,24 @@ def rows(db: Session, project: Project, dcode: str) -> list[DeliverableFile]:
                            .order_by(DeliverableFile.position, DeliverableFile.id)))
 
 
+MEASURE_SOURCE = "D6"                 # 五期 A68：D6 文件清单成 D7 措施行
+
+
+def measure_files(db: Session, project: Project) -> list[DeliverableFile]:
+    """五期 A68：D6 本次要起草的文件（纳入且不是“保留”），每份成 D7 的一条措施行。"""
+    return [r for r in rows(db, project, MEASURE_SOURCE) if r.included and r.action != "保留"]
+
+
+def measure_block(db: Session, project: Project) -> str:
+    """D7 起草时交给模型的“D6 文件清单（措施行）”；D6 没有清单返回空串。"""
+    fs = measure_files(db, project)
+    if not fs:
+        return ""
+    lines = "\n".join(f"- [{MEASURE_SOURCE}:{r.file_key}] {r.action}《{r.title}》" for r in fs)
+    return ("# D6 文件清单（措施行）\n\n下面每份制度文件在 D7 措施清单里各占一行（制定或修订并发布实施），"
+            f"措施名写明文件名，行末标来源编号（如 [{MEASURE_SOURCE}:{fs[0].file_key}]）；其余措施照常排。\n\n{lines}")
+
+
 def _started(rs: list[DeliverableFile]) -> bool:
     return any(r.status != "pending" for r in rs)
 
@@ -331,6 +349,10 @@ def on_card_resolved(db: Session, user: User, c: Confirmation) -> None:
         if base is None:
             return
         new = _apply(db, project, base, item)
+        if base.deliverable == MEASURE_SOURCE:             # 五期 A68：D6 清单变了，D7 措施行受影响
+            from . import freeze
+            r = next((x for x in rows(db, project, base.deliverable) if x.title == item.section_title), None)
+            freeze.on_files_changed(db, project, r.file_key if r is not None else f"X-{item.id}")
         db.commit()
         if new is not None and _started(rows(db, project, base.deliverable)):
             start(db, user, project, base.deliverable, only=[new.id])

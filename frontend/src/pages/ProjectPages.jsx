@@ -5,22 +5,20 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useParams, useSearchParams } from "react-router";
 import { api, DELIV_STATUS } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import Assessment from "../components/Assessment.jsx";
+import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
-import { groupCards } from "../components/CardEvidence.jsx";
 import Closeout from "../components/Closeout.jsx";
-import ConfirmCard from "../components/ConfirmCard.jsx";
+import CockpitDesk from "../components/CockpitDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
 import Retention from "../components/Retention.jsx";
-import RunPanel from "../components/RunPanel.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
-import { useAgentView } from "../components/AgentActivity.jsx";
 import { canPersist } from "../survey/draft.js";
+import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -106,6 +104,7 @@ export function inputStages({ intake, evs, packs, d2, selfevals, strict }) {
   };
 }
 
+const EV_KIND = { document: "资料", interview: "访谈纪要", observation: "现场观察" };
 const STAGE_CHIP = { done: ["c-g", "已完成"], doing: ["c-a", "进行中"], todo: ["c-n", "未开始"] };
 
 function Stage({ s, last, aside, children }) {
@@ -164,6 +163,13 @@ export function InputPage({ code }) {
   return (
     <>
       {head(p, "输入")}
+      <CockpitDesk code={p.code} seg="input" counts={inputCounts(stages, gate)}
+        records={{ title: "回收记录", n: (evs || []).length, body: (
+          <ul className="lst">
+            {(evs || []).map((e) => <li key={e.id} className="sb"><span>{e.title || e.filename || `资料 ${e.id}`}</span><span className="sub">{EV_KIND[e.kind] || e.kind}</span></li>)}
+            {(evs || []).length === 0 && <li className="sub">还没有收到资料或纪要</li>}
+          </ul>
+        ) }}>
       <nav className="in-flow pnl" aria-label="输入分层">
         {stages.map((x, i) => (
           <Fragment key={x.key}>
@@ -230,54 +236,19 @@ export function InputPage({ code }) {
         </div>
         {!strict && <Evidence code={p.code} strict={strict} only="note" items={items(["interview", "observation"])} onChange={reload} />}
       </Stage>
+      </CockpitDesk>
     </>
   );
 }
 
+// 分析页 = 专家判断台（五期 A74）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
 export function AnalysisPage({ code }) {
-  const { p, error, load } = useProject(code);
-  // 四期 A32②：证据原文并排与同源合卡（只管展示，处理仍逐张）
-  const [ev, setEv] = useState({ groups: [], evidence: {} });
-  const loadEv = useCallback(() => { api.cardEvidence(code).then(setEv).catch(() => setEv({ groups: [], evidence: {} })); }, [code]);
-  useEffect(loadEv, [loadEv]);
-  // 五期 A65：卡片走统一接口（类型、卡门禁、推翻须写理由）；事实确认在 D3 页处理，这里只给一行入口
-  const [unified, setUnified] = useState(null);
-  const loadCards = useCallback(() => { api.cards(code).then(setUnified).catch(() => setUnified(null)); }, [code]);
-  useEffect(loadCards, [loadCards]);
-  const done = async () => { await load(); loadEv(); loadCards(); };
+  const { p, error } = useProject(code);
   if (!p) return <Loading error={error} />;
-  const list = unified ? unified.filter((c) => c.source === "confirmation") : p.confirmations;
-  const facts = unified ? unified.filter((c) => c.source === "fact") : [];
-  const waitClient = facts.filter((f) => f.owner === "client").length;
-  const card = (c) => (
-    <Fragment key={c.id}>
-      <li style={{ textAlign: "right" }}><LocateLink code={p.code} node={`card:${c.id}`} /></li>
-      <ConfirmCard c={c} evidence={ev.evidence[String(c.id)]} onDone={done} />
-    </Fragment>
-  );
   return (
     <>
       {head(p, "分析")}
-      <section className="pnl pad" aria-label="待你确认">
-        <div className="sb"><h2 className="h2">待你确认 · 检查点</h2><span className="mono" style={{ color: "var(--amber)" }}>{list.length + facts.length}</span></div>
-        <ul className="lst">
-          {facts.length > 0 && (
-            <li className="card" aria-label="事实确认">
-              <div className="sb"><span><span className="chip c-n">事实确认</span> {facts.length} 条事实待定{waitClient ? `（其中 ${waitClient} 条等客户补证）` : ""}</span>
-                <Link className="btn" to={`${base(p.code)}/deliverables/D3`}>去 D3 确认</Link></div>
-            </li>
-          )}
-          {groupCards(list, ev.groups).map((g) => (g.cards.length > 1 ? (
-            <li key={`g-${g.cards[0].id}`} className="card card-group pnl pad" aria-label={`同源确认卡：${g.source}`}>
-              <div className="sb"><span>同一份资料 <span className="mono" style={{ color: "var(--cyan)" }}>{g.source}</span> {g.title}</span>
-                <span className="sub">{g.cards.length} 张，逐张处理</span></div>
-              <ul className="lst">{g.cards.map(card)}</ul>
-            </li>
-          ) : card(g.cards[0])))}
-          {list.length + facts.length === 0 && <li className="sub">没有待确认事项</li>}
-        </ul>
-      </section>
-      <Assessment code={p.code} />
+      <AnalysisDesk code={p.code} />
     </>
   );
 }
@@ -325,12 +296,21 @@ export function RequirementsPage({ code }) {
   const { p, error } = useProject(code);
   const [intake, setIntake] = useState(null);
   const [cust, setCust] = useState(null);
+  const [stale, setStale] = useState({});
+  const [orders, setOrders] = useState(null);     // A73 变更单（#668）；接口未上线时退回纪要回填里的草稿
+  const [revs, setRevs] = useState(null);         // A73 修订指令四路
+  const [decs, setDecs] = useState(null);         // A73 决定记录
   const [check, setCheck] = useState(null);
   const [minutes, setMinutes] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
-  const loadCust = useCallback(() => { api.customizations(code).then((d) => setCust(d.items)).catch(() => setCust([])); }, [code]);
+  const loadCust = useCallback(() => {
+    api.customizations(code).then((d) => { setCust(d.items); setStale(d.needs_update || {}); }).catch(() => setCust([]));
+    api.changeOrders(code).then((d) => setOrders(d.items)).catch(() => setOrders(null));
+    api.revisionInstructions(code).then(setRevs).catch(() => setRevs(null));
+    api.decisions(code).then((d) => setDecs(d.items)).catch(() => setDecs(null));
+  }, [code]);
   const loadMinutes = useCallback(() => { api.minutes(code).then(setMinutes).catch(() => setMinutes(null)); }, [code]);
   useEffect(loadCust, [loadCust]);
   useEffect(loadMinutes, [loadMinutes]);
@@ -354,7 +334,7 @@ export function RequirementsPage({ code }) {
   const run = (fn, ok) => {
     setBusy(true);
     setMsg("");
-    fn().then(() => { if (ok) setMsg(ok); loadCust(); loadMinutes(); }).catch((e) => setMsg(e.message)).finally(() => setBusy(false));
+    fn().then(() => { if (ok) setMsg(ok); loadCust(); loadMinutes(); notifyTodos(); }).catch((e) => setMsg(e.message)).finally(() => setBusy(false));
   };
   const pick = (e) => {
     const f = e.target.files?.[0];
@@ -373,13 +353,26 @@ export function RequirementsPage({ code }) {
   const waiting = items.filter((i) => WAITING.includes(i.status));
   const live = items.filter((i) => !WAITING.includes(i.status));
   const confirm = r?.confirm || [];
-  const orders = r?.change_orders || [];
-  const decisions = [...(r?.filled || []).map((x) => ({ ...x, how: x.source || "会议纪要" })),
-    ...(r?.defaulted || []).map((x) => ({ ...x, how: "未答到 · 按默认写法" }))];
+  const chg = orders ?? (r?.change_orders || []).map((o, k) => ({ ...o, code: `CHG-${String(k + 1).padStart(2, "0")}`, status_name: "草稿 · 待项目经理确认" }));
+  const decisions = decs ? decs.map((x) => ({ key: x.ref, ask: x.title, answer: x.result, how: x.by_manager ? "项目经理" : x.deliverable || "签署" }))
+    : [...(r?.filled || []).map((x) => ({ ...x, key: x.question, how: x.source || "会议纪要" })),
+      ...(r?.defaulted || []).map((x) => ({ ...x, key: x.question, how: "未答到 · 按默认写法" }))];
+  const openRevs = (revs?.items || []).filter((x) => x.open);
+  const own = { ...(orders ? { orders } : {}), ...(revs ? { revs } : {}) };
+  const decide = (o, d) => run(() => api.decideChangeOrder(code, o.id, d));
   const noQ = !questions?.length;
   return (
     <>
       {head(p, "需求")}
+      <CockpitDesk code={p.code} seg="requirements" counts={custCounts(cust, stale, orders, revs)} own={own}
+        records={{ title: "决定记录", n: decisions.length, body: (
+          <>
+            {decisions.map((x) => (
+              <div key={x.key} className="rq-item"><span>{x.ask} → {x.answer}</span><span className="sub">{x.how}</span></div>
+            ))}
+            {!decisions.length && <div className="sub">澄清答案回填、签署和项目经理处理的结果记在这里。</div>}
+          </>
+        ) }}>
       <nav className="in-flow pnl" aria-label="需求分层">
         {[s1, s2, s3].map((x, i) => (
           <Fragment key={x.key}>
@@ -467,23 +460,22 @@ export function RequirementsPage({ code }) {
               {live.length > 4 && <button className="btn sm" onClick={() => setMore(!more)}>{more ? "收起" : `还有 ${live.length - 4} 条 · 展开`}</button>}
               {cust && !live.length && <div className="sub">还没有定制项。客户要求可在 D1 客户要求栏、顾问对话或改稿时提出。</div>}
             </section>
-            <div>
-              <section aria-label="决定记录">
-                <h3 className="rq-h">决定记录 <span className="chip c-n">{decisions.length}</span></h3>
-                {decisions.map((x) => (
-                  <div key={x.question} className="rq-item"><span>{x.ask} → {x.answer}</span><span className="sub">{x.how} · 来自 <Src to="#stage-clarify">澄清</Src></span></div>
-                ))}
-                {!decisions.length && <div className="sub">澄清答案回填后记在这里。</div>}
-              </section>
-              <section aria-label="变更单" style={{ marginTop: 12 }}>
-                <h3 className="rq-h">变更单 <span className="chip c-v">{orders.length}</span></h3>
-                {orders.map((o, k) => (
-                  <div key={k} className="rq-item"><span><span className="mono sub">CHG-{String(k + 1).padStart(2, "0")}</span> {o.request}</span>
-                    <span className="sub">影响 {o.affects.join("、") || "待定"} · {o.schedule} · <span className="chip c-a">草稿 · 待项目经理确认</span></span></div>
-                ))}
-                {!orders.length && <div className="sub">超出合同范围的需求会起草变更单，由项目经理确认。</div>}
-              </section>
-            </div>
+            <section aria-label="变更单">
+              <h3 className="rq-h">变更单 <span className="chip c-v">{chg.length}</span></h3>
+              {chg.map((o, k) => (
+                <div key={o.id ?? k} className="rq-item"><span><span className="mono sub">{o.code}</span> {o.request}</span>
+                  <span className="sub">影响 {(o.affects || []).join("、") || "待定"}{o.schedule ? ` · ${o.schedule}` : ""} · <span className={`chip ${o.status === "effective" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span></span>
+                  {o.id != null && o.status === "draft" && <div className="row">
+                    <button className="btnp" disabled={busy} onClick={() => decide(o, "confirm")}>确认</button>
+                    <button className="btn sm" disabled={busy} onClick={() => decide(o, "reject")}>驳回</button>
+                  </div>}
+                  {o.id != null && o.status === "agreement" && <div className="row">
+                    <button className="btn sm" disabled={busy} onClick={() => decide(o, "agreement_signed")}>补充协议已签</button>
+                  </div>}
+                </div>
+              ))}
+              {!chg.length && <div className="sub">超出合同范围的需求会起草变更单，由项目经理确认。</div>}
+            </section>
           </div>
         </section>
       </Stage>
@@ -497,9 +489,16 @@ export function RequirementsPage({ code }) {
 
       <section className="pnl pad rq-side" aria-label="修订指令">
         <div className="cap">贯穿全程 · 不分先后</div>
-        <h2 className="h2 in-stage-ttl">修订指令（一次性）</h2>
-        <div className="sub">签署人退回、客户意见、上游变更、顾问对话四条回路的修订指令将汇到这里。</div>
+        <h2 className="h2 in-stage-ttl">修订指令（一次性） <span className="chip c-a">{openRevs.length}</span></h2>
+        {openRevs.map((x) => (
+          <div key={x.ref} className="rq-item">
+            <span>{x.deliverable && <span className="mono sub">{x.deliverable}{x.section ? ` 第 ${x.section} 章` : ""}</span>} {x.text}</span>
+            <span className="sub">{x.route_name}{x.deliverable && <> · <Link to={`${base(p.code)}/deliverables/${x.deliverable}`}>去改</Link></>}</span>
+          </div>
+        ))}
+        {!openRevs.length && <div className="sub">签署人退回、客户意见、上游变更、顾问对话四条回路的修订指令汇到这里。</div>}
       </section>
+      </CockpitDesk>
     </>
   );
 }
@@ -520,17 +519,13 @@ function Components({ items }) {
 }
 
 export function OutputPage({ code }) {
-  const { p, error, load } = useProject(code);
+  const { p, error } = useProject(code);
   const [out, setOut] = useState(null);
   const [msg, setMsg] = useState("");
   useEffect(() => { api.outputs(code).then(setOut).catch(() => setOut({ stages: [], closeout: [] })); }, [code]);
-  const { on: agentView } = useAgentView();   // 交付链运行面板属 Agent 运行情况，默认隐藏；非项目经理只读（四期 A29）
-  const [canManage, setCanManage] = useState(false);
-  useEffect(() => {
-    if (agentView) api.panorama(code, true).then((d) => setCanManage(Boolean(d.can_manage_runs))).catch(() => {});
-  }, [code, agentView]);
   if (!p) return <Loading error={error} />;
   const status = Object.fromEntries(p.deliverables.map((d) => [d.code, d.status]));
+  const signed = p.deliverables.filter((d) => d.status === "signed" && !d.dropped);
   const stages = out?.stages?.length ? out.stages
     : [{ stage: "", deliverables: p.deliverables.map((d) => ({ ...d, components: [], signed: d.status === "signed" })) }];
   const exportStage = (stage) => {
@@ -540,6 +535,13 @@ export function OutputPage({ code }) {
   return (
     <>
       {head(p, "输出")}
+      <CockpitDesk code={p.code} seg="output" counts={outputCounts(p)}
+        records={{ title: "签署记录", n: signed.length, body: (
+          <ul className="lst">
+            {signed.map((d) => <li key={d.code} className="sb"><span><span className="mono sub">{d.code}</span> {d.title}</span><span className="chip c-v">已冻结</span></li>)}
+            {signed.length === 0 && <li className="sub">还没有已签署的交付件</li>}
+          </ul>
+        ) }}>
       <div className="grid-main">
         <section className="pnl pad" aria-label="交付件">
           <h2 className="h2">输出包</h2>
@@ -578,8 +580,8 @@ export function OutputPage({ code }) {
             </>
           )}
         </section>
-        {agentView && <RunPanel code={p.code} strict={p.tier === "strict"} onChange={load} canManage={canManage} />}
       </div>
+      </CockpitDesk>
     </>
   );
 }

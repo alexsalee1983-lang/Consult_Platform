@@ -6,6 +6,7 @@ import { Loading, TopBar } from "../components/common.jsx";
 import AssistPanel from "../components/AssistPanel.jsx";
 import KbSidebar from "../components/KbSidebar.jsx";
 import CommentsPanel from "../components/CommentsPanel.jsx";
+import Assessment from "../components/Assessment.jsx";   // 五期 A74：成熟度图从分析页移到 D4
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
 import D2Pack from "../components/D2Pack.jsx";   // 五期 A58
@@ -13,6 +14,7 @@ import D3Facts from "../components/D3Facts.jsx";   // 五期 A60
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
+import StrictBasis from "../components/StrictBasis.jsx";   // 五期 A70
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
 import { BatchSign, ClientFeedback, RevisePanel } from "../components/DeliverableModes.jsx";
 import { ClientAck } from "../components/ClientAck.jsx";
@@ -573,9 +575,10 @@ export default function Deliverable({ code, dcode }) {
           {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager} onChanged={load} />}
           {!signed && !dropped && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
-          {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
+          {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} strict={strict} />}
           {(dcode === "D4" || dcode === "D5") && <ClientAck code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
+          {strict && <StrictBasis code={code} tick={`${so.status}-${d.revision}`} />}
           <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
           {dcode === "D2" && <D2Pack code={code} tick={`${so.status}-${d.revision}`} onChanged={load} />}
           {dcode === "D3" && <D3Facts code={code} tick={`${so.status}-${d.revision}`} />}
@@ -583,7 +586,7 @@ export default function Deliverable({ code, dcode }) {
           {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
           <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass}
             form={formOpen ? null : form} onForm={() => { setContractFile(null); setFormOpen(true); }}
-            onContract={(f) => { setContractFile(f); setFormOpen(true); }}
+            onContract={strict ? null : (f) => { setContractFile(f); setFormOpen(true); }}
             onOutline={async (titles) => { await api.putOutline(code, dcode, titles); await load(); }} />
         </div>
         <div style={{ minWidth: 0 }}>
@@ -610,6 +613,7 @@ export default function Deliverable({ code, dcode }) {
                 {editable && <RefreshPanel code={code} dcode={dcode} seq={cur} rl={rl} editable={editable} intentTick={intentTick} onChanged={load} />}
               </>
             ) : null}
+          {dcode === "D4" && !formOpen && <Assessment code={code} />}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           <section className="pnl pad" aria-label="待你确认">

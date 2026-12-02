@@ -162,12 +162,12 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   const rail = c.querySelector('nav[aria-label="项目导航"]');
   expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
   expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
-  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("全景3");
+  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("全景4");   // A75：全景 = 四环节待办之和（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   const chain = [...rail.querySelectorAll('[aria-label="交付链"] a')];
-  expect(chain.map((a) => a.textContent)).toEqual(["输入", "需求1", "分析", "输出"]);
+  expect(chain.map((a) => a.textContent)).toEqual(["输入", "需求1", "分析2", "输出1"]);
   expect(chain.map((a) => a.dataset.state)).toEqual(["cur", "todo", "todo", "todo"]);
-  expect(chain.find((a) => a.classList.contains("on"))?.textContent).toBe("输出");
+  expect(chain.find((a) => a.classList.contains("on"))?.textContent).toBe("输出1");
   const d1 = rail.querySelector('[aria-label="交付件"] a[href="/project/BANK-A/deliverables/D1"]');
   expect(d1.querySelector(".sd-cur")).toBeTruthy();
   expect(rail.querySelector('a[href="/project/BANK-A/survey"]').textContent).toContain("调研助手");
@@ -502,6 +502,7 @@ test("A55 交付件页：不显示程序核对面板、来源标注、模式条�
   expect(c.querySelector('[aria-label="目录"]').textContent).toContain("人工定稿");
   expect([...c.querySelectorAll('[aria-label="组件切换"] button')].map((b) => b.textContent))
     .toEqual(["现状评估报告 · Word", "发现表、成熟度初判 · Excel", "分析汇报 PPT"]);
+  expect(c.querySelector('[aria-label="成熟度与符合性"]')).not.toBeNull();   // 五期 A74：成熟度图从分析页移到 D4
   expect(c.querySelector('[aria-label="现在要你做"]').textContent).toContain("提交项目经理签署");
   expect([...c.querySelectorAll("button")].some((b) => b.textContent === "修改本章")).toBe(true);
   expect([...c.querySelectorAll("button")].some((b) => b.textContent === "改完传回")).toBe(true);
@@ -893,7 +894,7 @@ test("需求页分层竖排：澄清题带结果；待你确认可一键确认�
   expect(wait.textContent).toContain("C-5");
   expect(wait.textContent).toContain("答案含糊");
   expect(c.querySelector('section[aria-label="定制项"]').textContent).toContain("资质边界");
-  expect(c.querySelector('section[aria-label="决定记录"]').textContent).toContain("分管副行长");
+  expect(c.querySelector('details[aria-label="决定记录"]').textContent).toContain("分管副行长");   // A75：记录区默认折叠
   expect(c.querySelector('section[aria-label="变更单"]').textContent).toContain("CHG-01 增加值班人员培训");
   expect(st[2].querySelector('a[href="/project/BANK-A/deliverables/D1"]')).toBeTruthy();
   expect(c.querySelector('section[aria-label="修订指令"]').textContent).toContain("贯穿全程");

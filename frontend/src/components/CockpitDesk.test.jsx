@@ -1,0 +1,133 @@
+// 五期 A75：驾驶舱输入、需求、分析、输出四页共用 CockpitDesk——状态一行 + 待你做 + 记录默认折叠；
+// 各页“待你做”件数与左栏该环节待办数、全景总数同一来源。只用虚拟客户。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+const stub = {};
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+}));
+vi.mock("../auth.jsx", async (orig) => ({
+  ...(await orig()),
+  useAuth: () => ({ status: "ok", user: { username: "u1", roles: ["consultant"] } }),
+}));
+const { InputPage, RequirementsPage, AnalysisPage, OutputPage } = await import("../pages/ProjectPages.jsx");
+const { default: ProjectRail } = await import("./ProjectRail.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);
+let root, el;
+async function render(node, path = "/project/BANK-A") {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}><Routes><Route path="*" element={node} /></Routes></MemoryRouter>); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  return el;
+}
+afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
+
+const PROJECT = {
+  code: "BANK-A", service: "安全运营中心建设", industry: "银行", tier: "standard", phase: 1, phase_name: "调研", open_confirmations: 1,
+  deliverables: [{ code: "D1", title: "项目启动", status: "signed" }, { code: "D2", title: "调研包", status: "review" },
+    { code: "D3", title: "事实清单", status: "drafting" }],
+  confirmations: [],
+};
+const PANO = {
+  current: "c1", my_lanes: ["consultant"],
+  columns: [{ id: "c0", name: "启动", status: "done" }, { id: "c1", name: "调研", status: "cur" }, { id: "c2", name: "分析", status: "next" }],
+  nodes: [
+    { id: "sign:D2", col: "c1", lane: "manager", type: "signoff", status: "cur", title: "签署 D2", target: "/project/BANK-A/deliverables/D2" },
+    { id: "card:5", col: "c1", lane: "consultant", type: "card", status: "blk", title: "值班制度说法不一", target: "drawer:card:5" },
+    { id: "deliv:D3", col: "c1", lane: "consultant", type: "deliverable", status: "blk", title: "D3 事实清单", target: "/project/BANK-A/deliverables/D3" },
+  ],
+  edges: [{ from: "card:5", to: "deliv:D3" }],
+};
+const DESK = {
+  groups: [{ key: "conflict", name: "矛盾定案", action: "定案", items: [{ row: "card", key: "c:5", id: 5, kind: "来源冲突", type: "确认卡", title: "值班制度说法不一", options: [], gate: true }] },
+    { key: "unsure", name: "拿不准的发现", action: "认可", items: [{ row: "finding", key: "x:F-01", fid: "F-01", domain: "值守", item: "7×24 值守",
+      current: "夜间无人", conclusion: "unmet", priority: "高", rule_priority: "高", status: "draft", doubt: false, deliverable: "D4", gate: true }] }],
+  other: [], open: 2, gate: 2, sign: [{ code: "D3", status: "drafting", exists: true, blocking: 1 }], history: [{ id: 1, kind: "矛盾定案", title: "旧矛盾", choice_text: "以纪要为准" }],
+};
+const CUST = { needs_update: { D4: [2] }, items: [
+  { id: 3, code: "C-3", text: "统一称“安全运营中心”", source_name: "合同", kind_name: "口径", status: "active", status_name: "生效" },
+  { id: 4, code: "C-4", text: "报告加英文摘要", source_name: "顾问对话", kind_name: "形式", status: "pending_pm", status_name: "待项目经理确认" }] };
+
+function stubAll() {
+  stub.project = async () => PROJECT;
+  stub.panorama = async () => PANO;
+  stub.customizations = async () => CUST;
+  stub.analysisDesk = async () => DESK;
+  stub.cardEvidence = async () => ({ evidence: {} });
+  stub.members = async () => [];
+  stub.evidences = async () => [{ id: 1, code: "E-1", kind: "document", title: "值班制度.pdf", created_at: "2026-12-01T08:00:00", status: "received" }];
+  stub.intake = async () => ({ intake: false });
+  stub.surveyPacks = async () => [];
+  stub.d2Pack = async () => ({ code: "D2", questions: [] });
+  stub.selfevalPacks = async () => [];
+  stub.outputs = async () => ({ stages: [], closeout: [] });
+}
+
+const PAGES = [["input", "输入", InputPage, 0, "回收记录"], ["requirements", "需求", RequirementsPage, 1, "决定记录"],
+  ["analysis", "分析", AnalysisPage, 2, "判断记录"], ["output", "输出", OutputPage, 1, "签署记录"]];
+
+test.each(PAGES)("%s 页用同一个 CockpitDesk：状态一行（关口 + 四类计数）→ 待你做 → 记录默认折叠", async (seg, label, Page, n, rec) => {
+  stubAll();
+  const c = await render(<Page code="BANK-A" />);
+  const desk = c.querySelector(`[data-desk="${seg}"]`);
+  expect(desk).toBeTruthy();
+  const st = desk.querySelector('[aria-label="状态"]');
+  expect(st.textContent).toContain("关口 2 · 调研");
+  expect([...st.querySelectorAll("[data-count]")].map((x) => x.textContent.replace(/\s*\d+$/, ""))).toEqual(["待确认", "已确认", "需更新", "已冻结"]);
+  expect(desk.querySelector('[aria-label="待你做"] [data-n]').textContent).toBe(String(n));
+  const r = desk.querySelector(`details[aria-label="${rec}"]`);
+  expect(r.open).toBe(false);
+  expect(c.textContent).not.toContain("Agent");
+});
+
+test("待你做件数与左栏待办数、全景总数同源", async () => {
+  stubAll();
+  const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/requirements");
+  const chain = [...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent);
+  expect(chain).toEqual(["输入", "需求1", "分析2", "输出1"]);
+  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("全景4");
+  const q = c.querySelector('[data-desk="requirements"] [aria-label="待你做"]');
+  expect(q.textContent).toContain("C-4 报告加英文摘要");
+  expect(q.querySelector('a[href="/project/BANK-A/requirements"]').textContent).toBe("去处理");
+  const counts = Object.fromEntries([...c.querySelectorAll("[data-count]")].map((x) => [x.dataset.count, x.textContent.match(/\d+$/)[0]]));
+  expect(counts).toEqual({ pend: "1", ok: "1", upd: "1", fz: "0" });
+});
+
+test("输出页待你做：待签署来自全景签署节点；确认卡回全景抽屉办", async () => {
+  stubAll();
+  stub.analysisDesk = () => new Promise(() => {});   // 判断台未取到时，分析退回全景确认卡
+  const c = await render(<OutputPage code="BANK-A" />);
+  const q = c.querySelector('[data-desk="output"] [aria-label="待你做"]');
+  expect(q.querySelector('a[href="/project/BANK-A/deliverables/D2"]').textContent).toBe("去处理");
+  const counts = Object.fromEntries([...c.querySelectorAll("[data-count]")].map((x) => [x.dataset.count, x.textContent.match(/\d+$/)[0]]));
+  expect(counts).toEqual({ pend: "2", ok: "0", upd: "0", fz: "1" });
+});
+
+test("需求页接 A73：待确认变更单与未关闭修订指令进待你做、计数；项目经理确认变更单走 decide 接口；决定记录取 A73 汇总", async () => {
+  stubAll();
+  stub.changeOrders = async () => ({ items: [{ id: 7, code: "CO-7", request: "加做一次复测", affects: ["D6"], status: "draft", status_name: "待项目经理确认" }] });
+  stub.revisionInstructions = async () => ({ open: 1, items: [
+    { route: "return", route_name: "签署人退回", ref: "sign:3", deliverable: "D4", section: 2, text: "第 2 章结论太满", open: true }] });
+  stub.decisions = async () => ({ items: [{ source: "sign", ref: "sign:1", title: "签署 D1（v1）", result: "范围固定（D1 范围确认单已签）", by_manager: true }] });
+  const calls = [];
+  stub.decideChangeOrder = async (...a) => { calls.push(a); return {}; };
+  const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/requirements");
+  const q = c.querySelector('[data-desk="requirements"] [aria-label="待你做"]');
+  expect(q.querySelector("[data-n]").textContent).toBe("3");
+  expect(q.textContent).toContain("CO-7 加做一次复测");
+  expect(q.querySelector('a[href="/project/BANK-A/deliverables/D4"]')).toBeTruthy();
+  expect([...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent)[1]).toBe("需求3");
+  const counts = Object.fromEntries([...c.querySelectorAll("[data-count]")].map((x) => [x.dataset.count, x.textContent.match(/\d+$/)[0]]));
+  expect(counts).toEqual({ pend: "2", ok: "1", upd: "2", fz: "0" });
+  expect(c.querySelector('section[aria-label="修订指令"]').textContent).toContain("D4 第 2 章");
+  expect(c.querySelector('details[aria-label="决定记录"]').textContent).toContain("范围固定");
+  const ok = [...c.querySelectorAll('section[aria-label="变更单"] button')].find((b) => b.textContent === "确认");
+  await act(async () => { ok.click(); await new Promise((r) => setTimeout(r, 0)); });
+  expect(calls).toEqual([["BANK-A", 7, "confirm"]]);
+});
