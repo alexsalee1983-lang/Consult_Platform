@@ -43,6 +43,7 @@ PROTECTED = [
     ("POST", "/api/agent-md/BANK-A/unpin"),
     ("GET", "/api/workbench"),
     ("GET", "/api/my-tasks"),
+    ("GET", "/api/my-tasks/group"),
     ("POST", "/api/my-tasks/return"),
     ("GET", "/api/expert-bench/cards"),
     ("GET", "/api/expert-bench/templates"),

@@ -335,6 +335,44 @@ def collect(db: Session, user: User) -> list[Task]:
     return out
 
 
+GROUP_STAGE = {1: "已提醒", 2: "已升级"}
+
+
+def group(db: Session) -> list[dict]:
+    """五期 A64③“全组”：知识侧同一批待办的全组表（25 号示意“知识工作队列 · 全组”），供知识专家 / 管理员看派给谁、
+    卡在哪；只读，不含正文。待审（内容 / 合规）、抽检、复审、派出的萃取题和征集卡；按影响排，同影响先来的在前。"""
+    from ..kb import gap_plan
+    from ..kb.expert_ux import assignee_map
+    from ..models import KbGap
+
+    usage = _live_usage(db)
+    opts = (selectinload(KbVersion.item), selectinload(KbVersion.reviews))
+    assigned = assignee_map(db)
+    rows: list[tuple[Task, str, int]] = []
+    for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
+        done = {r.review_role for r in v.reviews if r.decision == "approve"}
+        for role in rv.ROLE_OF:
+            if role in rv.required_roles(v) and role not in done:
+                who = assigned.get(v.id, "") if role == "content" else ""
+                rows.append((_kb_task(REVIEW_KIND[role], v, usage, "", v.submitted_at), who, 0))
+    current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
+               .where(KbItem.retired.is_(False)).options(*opts))
+    for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed")))):
+        rows.append((_kb_task("sample", v, usage, "", v.published_at), "", 0))
+    for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed")))):
+        rows.append((_kb_task("recheck", v, usage, "", v.recheck_at or v.published_at), "", 0))
+    for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(gap_plan.ASSIGNED))):
+        at = gap_plan.gap_pool._aware(g.routed_at) or gap_plan.gap_pool._aware(g.opened_at)
+        rows.append((Task(kind="kb_gap", ref_id=g.id, title=f"{gap_plan.ROUTES[g.route]}：{g.gap_key}",
+                          link=f"/kb/intake?gap={g.id}", impact=1.0 + g.remind_stage + min(g.demand or 0, 3) * 0.5,
+                          created_ts=_ts(at)), g.assignee, g.remind_stage))
+    now = datetime.now().timestamp()
+    rows.sort(key=lambda r: (-r[0].impact, r[0].created_ts))
+    return [{"kind": t.kind, "kind_name": KINDS.get(t.kind, t.kind), "ref_id": t.ref_id, "title": t.title,
+             "link": t.link, "assignee": who, "impact": t.impact, "overdue": GROUP_STAGE.get(stage, ""),
+             "days": int((now - t.created_ts) // 86400) if t.created_ts else 0} for t, who, stage in rows]
+
+
 def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]:
     """交付链延迟卡（A29）：本人当项目经理的项目里，AI 在写的一步超过预计用时 2 倍。只给步骤名和时间，不给内容。"""
     from . import configs, panorama
