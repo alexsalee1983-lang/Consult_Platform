@@ -21,7 +21,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import Agent, Confirmation, Project, User
 from ..services import guard
-from . import deliverables, judgment
+from . import card_model, deliverables, judgment
 
 KINDS = ("方案取舍", "来源冲突", "证据不足", "范围确认", "入库确认", "知识不足",   # 知识不足：三期 A12，平台按槽位发
          "发现表确认")                                                     # 四期 D4：差距分析后平台发（runs）
@@ -172,6 +172,8 @@ def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resoluti
         raise ConfirmationError(422, "所选选项不在这张卡的选项里")
     if not choice and not resolution:
         raise ConfirmationError(422, "请选一个选项，或写下你的意见")
+    if card_model.needs_reason(c, choice) and not resolution:   # 五期 A65：推翻推荐须写理由
+        raise ConfirmationError(422, f"没有选推荐的 {c.recommendation}，请写下理由")
     if len(resolution) > MAX_RESOLUTION:
         raise ConfirmationError(422, f"意见不超过 {MAX_RESOLUTION} 字")
     commented = bool(resolution)
@@ -186,6 +188,10 @@ def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resoluti
     judgment.capture_card(db, c, commented)
     db.commit()
     db.refresh(c)
+    if c.deliverable_code == "D2":             # 五期 A58：D2 卡片清完自动提交
+        from . import d2pack
+        d2pack.after_card(db, c)
+        db.refresh(c)
     return c
 
 

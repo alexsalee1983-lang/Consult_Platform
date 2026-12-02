@@ -258,7 +258,7 @@ def test_client_feedback_reopens_and_revises(team, model):
 
     assert member.post(f"/api/confirmations/{c1}/resolve", json={"choice": "A"}).status_code == 200
     assert member.get(_url(code, "D4", "signoff")).json()["status"] == "signed"          # 还有未处理的意见，先不动
-    assert member.post(f"/api/confirmations/{c2}/resolve", json={"choice": "B"}).status_code == 200
+    assert member.post(f"/api/confirmations/{c2}/resolve", json={"choice": "B", "resolution": "客户口径与正文一致，不改"}).status_code == 200
     st = member.get(_url(code, "D4", "signoff")).json()
     assert st["status"] == "drafting" and st["history"][-1]["action"] == "reopen"
     _work()
