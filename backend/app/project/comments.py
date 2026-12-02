@@ -26,13 +26,14 @@ from ..models import Confirmation, Deliverable, Project, ReviewWaiver, User
 from ..services import guard
 from . import confirmations, deliverables, quality, review_issues, revise, revision_features
 
+SUGGEST_KIND = "改稿建议"            # 五期 A63：顾问对话确认落地的改稿建议卡（app/project/landing.py 生成）
 PROCESS_KIND = "意见处理"            # 不在 confirmations.KINDS 里：Agent 不能发，只由写稿页处理时生成，生成即已处理
 PROCESS_AGENT = "写稿助手"
-SOURCE_NAMES = {"review": "异构评审", "expert": "专家驳回", "client": "客户批注"}
+SOURCE_NAMES = {"review": "异构评审", "expert": "专家驳回", "client": "客户批注", "chat": "对话改稿建议"}   # chat：五期 A63
 ADOPT, DECLINE = "adopt", "decline"
 MAX_REASON = 500
 SUBJECT = "comment:"                 # 意见处理卡的 subject：comment:<意见键>
-_KEY = re.compile(r"^(R\d+-\d+|S\d+|C\d+)$")
+_KEY = re.compile(r"^(R\d+-\d+|S\d+|C\d+|A\d+)$")
 _QUOTE = re.compile(r"[“「『\"‘]([^”」』\"’]{4,80})[”」』\"’]")
 _PARA_NO = re.compile(r"第\s*(\d{1,3})\s*段")
 MIN_SHARED = 3                       # 字面重合：至少共有 3 个相邻二字组才算指到这一段
@@ -136,6 +137,12 @@ def collect(db: Session, p: Project, d: Deliverable) -> list[Item]:
         it = Item(f"C{c.id}", "client", c.section_seq, c.reason, by="客户")
         _apply(it, c)
         items.append(it)
+    # 五期 A63：顾问在对话里确认落地的改稿建议（app/project/landing.py），对话不改稿，在这里逐条接受或退回
+    for c in db.scalars(select(Confirmation).where(Confirmation.project_id == p.id, Confirmation.kind == SUGGEST_KIND,
+                                                   Confirmation.deliverable_code == d.code).order_by(Confirmation.id)):
+        it = Item(f"A{c.id}", "chat", c.section_seq, c.reason, by=c.created_by)
+        _apply(it, c)
+        items.append(it)
     bodies = {s.seq: paragraphs(v.body if (v := deliverables.get_version(s)) else "") for s in d.sections}
     for it in items:
         if it.seq is not None:
@@ -188,7 +195,7 @@ def dispose(db: Session, user: User, p: Project, d: Deliverable, key: str, decis
             db.commit()
             raise CommentError(422, g.summary() + "，理由没有保存")
     choice = "A" if decision == ADOPT else "B"
-    if item.source == "client":
+    if item.source in ("client", "chat"):
         card = db.get(Confirmation, int(key[1:]))
         assert card is not None              # collect() 刚从库里读到
         try:

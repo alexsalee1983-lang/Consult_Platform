@@ -1,6 +1,6 @@
 // 项目栏（四期 A37，docs/交付链输入输出方案.md 8.1；五期 A51 并进左栏，示意 13）：项目卡（名称、档位、进度环）、新建项目、
-// 全景、顾问对话、“输入 → 需求 → 分析 → 输出”竖向交付链（已过绿点、当前琥珀点、进度填充、待办数），D1～D8 挂在“输出”下带状态点，
-// 调研助手、设置。驾驶舱悬停关口时高亮该关口的交付件；驾驶舱里办完待办后重新取数。
+// 全景、“输入 → 需求 → 分析 → 输出”竖向交付链（已过绿点、当前琥珀点、进度填充、待办数），D1～D8 挂在“输出”下带状态点，
+// 调研助手、设置。顾问对话只在每页右侧一个入口（五期 A63），这里不再放。驾驶舱悬停关口时高亮该关口的交付件；驾驶舱里办完待办后重新取数。
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api, TIER } from "../api.js";
@@ -54,9 +54,6 @@ export default function ProjectRail({ code }) {
       <Link className="it" to="/projects?new=1" style={{ "--i": i++ }}><Icon name="proj" /><span className="lbl">＋ 新建项目</span></Link>
       <NavLink className={cls} to={base} end style={{ "--i": i++ }}>
         <Icon name="dash" /><span className="lbl">全景</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
-      </NavLink>
-      <NavLink className={cls} to={`/chat/${encodeURIComponent(code)}`} style={{ "--i": i++ }}>
-        <Icon name="chat" /><span className="lbl">顾问对话</span>
       </NavLink>
       <div className="cap nav-group" style={{ "--i": i++ }}>交付链</div>
       <div className="chain" aria-label="交付链" style={{ "--at": at }}>

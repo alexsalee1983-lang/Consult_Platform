@@ -6,6 +6,10 @@ GET  /api/conversations/{id}                     对话和消息
 POST /api/conversations/{id}/messages            发一条消息，SSE 流式返回（event: delta / done / error）；
                                                  可带 page（驾驶舱抽屉的当前页，四期 A41），只拼进本轮发给模型的内容，不存
 POST /api/conversations/{id}/handoff             按某条回复里的交接信息转交专业 Agent（二期 C2，app/agents/handoff.py）
+POST /api/conversations/{id}/landings/{lid}      落地卡：确认落地 / 不用（五期 A63，app/project/landing.py）
+GET  /api/projects/{code}/landings[?kind=]        本项目对话里落地的事（kind=objection 即项目材料里的客户异议应答）
+五期 A63：新建对话可不带 agent_code，由平台按 page 路由（app/agents/route.py）；严格档项目只用项目卡（摘要卡）和
+公司知识库，不开放其他工具调用。
 
 被机密级拦截的消息不存，只记审计（不含原文）；通过拦截的提问和 Agent 回复存入项目区。
 """
@@ -18,13 +22,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..agents import chat_tools, handoff, knowledge, roster, runtime, tools
+from ..agents import chat_tools, handoff, knowledge, roster, route, runtime, tools
 from ..core import audit
 from ..core.auth import current_user
 from ..core.config import get_settings
 from ..core.db import SessionLocal, get_db, utcnow
 from ..core.permissions import membership, project_for_member, require_business
-from ..models import Agent, Conversation, Message, Project, User
+from ..models import Agent, ChatLanding, Conversation, Message, Project, User
+from ..project import landing
 from ..schemas import ChatIn
 from ..services import gateway
 from ..services.gateway import BlockedError, Completion, ExternalModelForbidden, GatewayError, ToolUse
@@ -36,7 +41,13 @@ NOT_FOUND = "对话不存在"
 
 
 class ConversationIn(BaseModel):
-    agent_code: str = Field(max_length=32)
+    agent_code: str | None = Field(None, max_length=32)   # 五期 A63：不选 Agent 时省略，平台按 page 路由
+    page: str | None = Field(None, max_length=40, pattern=r"^[\w /·～-]+$")
+
+
+class LandingIn(BaseModel):
+    decision: str = Field(max_length=16)               # confirm / dismiss
+    summary: str | None = Field(None, max_length=2000)  # 严格档：确认落地须填的去标识摘要（占位符）
 
 
 class MessageIn(BaseModel):
@@ -81,6 +92,7 @@ class HandoffOut(BaseModel):
 
 class ConversationDetail(ConversationOut):
     messages: list[MessageOut]
+    landings: list[dict] = []          # 五期 A63：这次对话要落地的（落地卡）
 
 
 def _out(db: Session, c: Conversation, project_code: str) -> ConversationOut:
@@ -102,7 +114,8 @@ def _mine(db: Session, cid: int, user: User) -> tuple[Conversation, Project]:
 @router.post("/projects/{code}/conversations", response_model=ConversationOut, status_code=201)
 def create(code: str, body: ConversationIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
     project = project_for_member(db, code, user)
-    agent_code = roster.resolve(db, body.agent_code)      # C6-P：旧代号已停用时新对话记新代号
+    # C6-P：旧代号已停用时新对话记新代号；A63：不带代号时平台按当前页路由
+    agent_code = roster.resolve(db, body.agent_code) if body.agent_code else route.pick(db, body.page)
     try:
         doc = runtime.ready_doc(db, agent_code)
     except runtime.AgentNotReady as e:
@@ -134,7 +147,7 @@ def get(cid: int, db: Session = Depends(get_db), user: User = Depends(current_us
         MessageOut(id=m.id, role=m.role, content=m.content, status=m.status, model=m.model,
                    prompt_version=m.prompt_version, created_at=m.created_at, references=m.kb_refs or [],
                    handoffs=_handoffs(db, c, m) if can_handoff else [])
-        for m in c.messages])
+        for m in c.messages], landings=[landing.out(x) for x in landing.for_conversation(db, c.id)])
 
 
 HANDOFF_TOOL = "agent.handoff"
@@ -179,7 +192,9 @@ def send(cid: int, body: MessageIn, db: Session = Depends(get_db), user: User = 
     username, agent_code, conv_id, version = user.username, c.agent_code, c.id, doc.version
     refs: list[dict] = []
     used: list[str] = []
-    offered = chat_tools.available(db, agent_code) if get_settings().llm_tool_calling else []
+    # A63：严格档只基于摘要卡（项目卡）与公司知识库，不开放读项目资料的工具调用
+    strict = project.tier == "strict"
+    offered = chat_tools.available(db, agent_code) if get_settings().llm_tool_calling and not strict else []
     if offered:
         # 二期 A7：Agent 自己决定调用哪个工具（function calling），每次调用经工具层（授权、硬规则、审计）
         system = runtime.system_prompt(doc, card, tool_mode=True)
@@ -209,6 +224,7 @@ def send(cid: int, body: MessageIn, db: Session = Depends(get_db), user: User = 
     c.updated_at = utcnow()
     db.commit()
     code = project.code
+    question, page, project_id = body.message, body.page, project.id
 
     def events() -> Iterator[str]:
         parts: list[str] = []
@@ -231,10 +247,13 @@ def send(cid: int, body: MessageIn, db: Session = Depends(get_db), user: User = 
                         s.commit()
                         reply_id = reply.id
                         _succeeded(s, username, code, chat_in, item, stream=True, agent=agent_code, extra=extra)
+                        landings = landing.propose(s, s.get(Conversation, conv_id), s.get(Project, project_id),
+                                                   question, page, reply_id)
                     yield _sse("done", {"model": item.model, "demo": item.demo, "prompt_version": version,
                                         "prompt_tokens": item.prompt_tokens,
                                         "completion_tokens": item.completion_tokens, "references": refs,
-                                        "tool_calls": item.tool_calls, "message_id": reply_id})
+                                        "tool_calls": item.tool_calls, "message_id": reply_id,
+                                        "landings": landings})
                     return
                 parts.append(item)
                 yield _sse("delta", {"text": item})
@@ -249,3 +268,25 @@ def send(cid: int, body: MessageIn, db: Session = Depends(get_db), user: User = 
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/conversations/{cid}/landings/{lid}")
+def decide_landing(cid: int, lid: int, body: LandingIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    c, project = _mine(db, cid, user)
+    x = db.get(ChatLanding, lid)
+    if x is None or x.conversation_id != c.id:
+        raise HTTPException(404, "落地卡不存在")
+    try:
+        return landing.out(landing.decide(db, user, project, x, body.decision, body.summary))
+    except landing.LandingError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/projects/{code}/landings")
+def project_landings(code: str, kind: str = "", db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """本项目对话里已落地的事（项目成员可见；待确认和不用的只有发起人在自己的对话里看）。"""
+    project = project_for_member(db, code, user)
+    if kind and kind not in landing.KINDS:
+        raise HTTPException(422, "类别不对")
+    return {"items": [landing.out(x) for x in landing.for_project(db, project, kind) if x.status == landing.LANDED]}

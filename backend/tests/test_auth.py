@@ -81,6 +81,9 @@ PROTECTED = [
     ("GET", "/api/conversations/1"),
     ("POST", "/api/conversations/1/messages"),
     ("POST", "/api/conversations/1/handoff"),
+    ("POST", "/api/conversations/1/landings/1"),                   # 五期 A63 落地卡
+    ("GET", "/api/projects/BANK-A/landings"),
+    ("POST", "/api/kb/ask"),                                        # 五期 A63 公司知识问答
     ("POST", "/api/gateway/check"),
     ("GET", "/api/audit"),
     ("GET", "/api/audit/verify"),
