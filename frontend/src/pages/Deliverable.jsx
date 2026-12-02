@@ -6,6 +6,7 @@ import { Loading, TopBar } from "../components/common.jsx";
 import AssistPanel from "../components/AssistPanel.jsx";
 import KbSidebar from "../components/KbSidebar.jsx";
 import CommentsPanel from "../components/CommentsPanel.jsx";
+import Assessment from "../components/Assessment.jsx";   // 五期 A74：成熟度图从分析页移到 D4
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
 import D2Pack from "../components/D2Pack.jsx";   // 五期 A58
@@ -610,6 +611,7 @@ export default function Deliverable({ code, dcode }) {
                 {editable && <RefreshPanel code={code} dcode={dcode} seq={cur} rl={rl} editable={editable} intentTick={intentTick} onChanged={load} />}
               </>
             ) : null}
+          {dcode === "D4" && !formOpen && <Assessment code={code} />}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           <section className="pnl pad" aria-label="待你确认">
