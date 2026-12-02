@@ -59,7 +59,7 @@ def test_soc_chain_unchanged() -> None:
     """一期的 3→4→7 三步原样保留；A5 补的步骤（第 5、6 步和第 7 步 D5、D7、D8）另行验收，这里只核对位置。"""
     chain = [s for s in runs.chain_of(config.compose_codes("SOC")) if s.key in OLD_QUERIES]
     assert [s.key for s in runs.chain_of(config.compose_codes("SOC"))] == [
-        "facts", "gap", "draft", "design", "policy", "design_doc", "roadmap", "briefing"]
+        "facts", "gap", "draft", "design", "design_doc", "policy", "roadmap", "briefing"]   # 五期 A68：D6 排到 D5 之后
     assert [(s.key, s.number, s.agent, s.deliverable, s.name) for s in chain] == OLD_STEPS
     assert {s.key: s.instruction for s in chain} == _expected()
     assert {s.key: s.query for s in chain} == OLD_QUERIES
