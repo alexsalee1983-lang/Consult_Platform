@@ -365,6 +365,8 @@ def write_structured(db: Session, user: User, project: Project, d: Deliverable, 
 
     if d.code.upper() == "D4":                     # 四期 A36：发现表以真源为准
         data = st.with_findings(db, project, data)
+    elif d.code.upper() == "D7":                   # 五期 A68：D6 文件清单成措施行，清单以真源为准
+        data = st.with_files(db, project, data)
     try:
         r = st.check(d.code, data)
     except st.StructuredError as e:
