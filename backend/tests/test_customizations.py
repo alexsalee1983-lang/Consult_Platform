@@ -46,7 +46,7 @@ def _chat(c, code: str, text: str) -> list[dict]:
 
 
 def _resolve(c, card_id: int, choice: str = "A"):
-    return c.post(f"/api/confirmations/{card_id}/resolve", json={"choice": choice})
+    return c.post(f"/api/confirmations/{card_id}/resolve", json={"choice": choice, "resolution": "" if choice == "A" else "不采纳：五期 A65 推翻推荐须写理由"})
 
 
 # ---- 三个入口汇聚 ----

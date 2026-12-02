@@ -97,8 +97,15 @@ export function AnalysisPage({ code }) {
   const [ev, setEv] = useState({ groups: [], evidence: {} });
   const loadEv = useCallback(() => { api.cardEvidence(code).then(setEv).catch(() => setEv({ groups: [], evidence: {} })); }, [code]);
   useEffect(loadEv, [loadEv]);
-  const done = async () => { await load(); loadEv(); };
+  // 五期 A65：卡片走统一接口（类型、卡门禁、推翻须写理由）；事实确认在 D3 页处理，这里只给一行入口
+  const [unified, setUnified] = useState(null);
+  const loadCards = useCallback(() => { api.cards(code).then(setUnified).catch(() => setUnified(null)); }, [code]);
+  useEffect(loadCards, [loadCards]);
+  const done = async () => { await load(); loadEv(); loadCards(); };
   if (!p) return <Loading error={error} />;
+  const list = unified ? unified.filter((c) => c.source === "confirmation") : p.confirmations;
+  const facts = unified ? unified.filter((c) => c.source === "fact") : [];
+  const waitClient = facts.filter((f) => f.owner === "client").length;
   const card = (c) => (
     <Fragment key={c.id}>
       <li style={{ textAlign: "right" }}><LocateLink code={p.code} node={`card:${c.id}`} /></li>
@@ -109,16 +116,22 @@ export function AnalysisPage({ code }) {
     <>
       {head(p, "分析")}
       <section className="pnl pad" aria-label="待你确认">
-        <div className="sb"><h2 className="h2">待你确认 · 检查点</h2><span className="mono" style={{ color: "var(--amber)" }}>{p.confirmations.length}</span></div>
+        <div className="sb"><h2 className="h2">待你确认 · 检查点</h2><span className="mono" style={{ color: "var(--amber)" }}>{list.length + facts.length}</span></div>
         <ul className="lst">
-          {groupCards(p.confirmations, ev.groups).map((g) => (g.cards.length > 1 ? (
+          {facts.length > 0 && (
+            <li className="card" aria-label="事实确认">
+              <div className="sb"><span><span className="chip c-n">事实确认</span> {facts.length} 条事实待定{waitClient ? `（其中 ${waitClient} 条等客户补证）` : ""}</span>
+                <Link className="btn" to={`${base(p.code)}/deliverables/D3`}>去 D3 确认</Link></div>
+            </li>
+          )}
+          {groupCards(list, ev.groups).map((g) => (g.cards.length > 1 ? (
             <li key={`g-${g.cards[0].id}`} className="card card-group pnl pad" aria-label={`同源确认卡：${g.source}`}>
               <div className="sb"><span>同一份资料 <span className="mono" style={{ color: "var(--cyan)" }}>{g.source}</span> {g.title}</span>
                 <span className="sub">{g.cards.length} 张，逐张处理</span></div>
               <ul className="lst">{g.cards.map(card)}</ul>
             </li>
           ) : card(g.cards[0])))}
-          {p.confirmations.length === 0 && <li className="sub">没有待确认事项</li>}
+          {list.length + facts.length === 0 && <li className="sub">没有待确认事项</li>}
         </ul>
       </section>
       <Assessment code={p.code} />

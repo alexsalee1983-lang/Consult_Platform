@@ -24,7 +24,7 @@ from app.core.db import SessionLocal, utcnow
 from app.core.permissions import CONSULTANT, PROJECT_LEAD
 from app.main import app
 from app.models import AuditLog, Deliverable, Job, LlmUsage, Project
-from app.project import configs, deliverables, multifile, quality, runs
+from app.project import configs, deliverables, multifile, quality, runs, survey
 from app.services import gateway, jobs
 
 from .conftest import create_user, logged_in_client
@@ -162,6 +162,13 @@ def model_on(monkeypatch):
     monkeypatch.setattr(get_settings(), "auto_flow", True)
     monkeypatch.setattr(get_settings(), "llm_base_url", "http://model.internal/v1")
     monkeypatch.setattr(get_settings(), "llm_max_retries", 0)
+    monkeypatch.setattr(get_settings(), "survey_spot_rate", 0.0)
+    with SessionLocal() as db:                                    # 五期 A58：D2 按题库程序生成，每个产品备一道题
+        survey.import_bank(db, [
+            {"id": f"{c[0]}-EZE-001", "product": c[0], "domain": "流程", "control_ids": [f"{c[0]}.EZE.01"],
+             "kind": "closed", "stem": "是否有书面的安全管理制度", "respondent_roles": ["安全负责人"], "channel": "self",
+             "options": [{"key": "A", "level": 1, "text": "没有"}, {"key": "B", "level": 3, "text": "有并执行"}]}
+            for c in CASES])
     holder: dict = {}
 
     def install(snap: dict) -> _Model:
@@ -232,8 +239,8 @@ def test_product_d1_to_d8(product: str, modules: list[str], client: str, materia
             else:
                 assert st["status"] == "drafting" and st["gate"], (dcode, st)
 
-        # D1、D2：交付链不写，项目经理按大纲手写，评审后自动提交（L3）
-        for dcode in ("D1", "D2"):
+        # D1：交付链不写，项目经理按大纲手写，评审后自动提交（L3）；D2 由平台在 D1 签署后程序生成（五期 A58）
+        for dcode in ("D1",):
             titles = model.outline(dcode)
             assert mgr.put(_url(code, dcode, "outline"), json={"titles": titles}).status_code == 200
             for i, t in enumerate(titles, 1):
@@ -269,7 +276,16 @@ def test_product_d1_to_d8(product: str, modules: list[str], client: str, materia
             r = mgr.post(_url(code, dcode, "signoff/submit"), json={"comment": "已逐章核对评审标出的问题"})
             assert r.status_code == 200 and r.json()["status"] == "review", (dcode, r.text)
         assert mgr.post(_url(code, "D4", "signoff/sign"), json={}).status_code == 403
-        for dcode in declared:
+        r = signer.post(_url(code, "D1", "signoff/sign"), json={"comment": "同意"})
+        assert r.status_code == 200 and r.json()["status"] == "signed", r.text
+        _work()                                                   # D1 签署 → 平台生成 D2 → 评审 → 自动提交
+        assert _state(mgr, code, "D2")["status"] == "review", _state(mgr, code, "D2")
+        for dcode in declared[1:]:
+            # 五期 A66：上游（D4 第 1 章探针改动晚于 D5 起草）签署后给下游发影响卡，未处理拦签署；这里选保持
+            for c in mgr.get(f"/api/projects/{code}/cards").json():
+                if c["kind"] == "影响卡" and c["deliverable"] == dcode:
+                    assert mgr.post(f"/api/confirmations/{c['id']}/resolve",
+                                    json={"choice": "B", "resolution": "探针改动已改回，下游不受影响"}).status_code == 200
             r = (mgr if dcode == "D3" else signer).post(_url(code, dcode, "signoff/sign"), json={"comment": "同意"})
             assert r.status_code == 200 and r.json()["status"] == "signed", (dcode, r.text)
         signer.__exit__(None, None, None)
@@ -281,9 +297,10 @@ def test_product_d1_to_d8(product: str, modules: list[str], client: str, materia
             for d in ds:
                 bodies = [deliverables.get_version(s).body for s in d.sections if s.current_version]
                 # 五期 A61：多文件交付件末尾三章是程序生成的表（配套表单、新旧对照、差距映射），不含模型样例正文
+                # 五期 A58：D2 由平台按题库程序生成，不含模型样例正文
                 drafted = [deliverables.get_version(s).body for s in d.sections
                            if s.current_version and s.title not in PROGRAM_TABLES]
-                assert bodies and drafted and all(MARK in b for b in drafted), d.code
+                assert bodies and (d.code == "D2" or (drafted and all(MARK in b for b in drafted))), d.code
                 assert all(quality.qualification_hits(b) == 0 for b in bodies), d.code
                 gates = [g for g in snap["gates"] if g.get("deliverable") in ("", d.code)]
                 versions = {str(s.seq): s.current_version for s in d.sections}

@@ -8,6 +8,7 @@ import KbSidebar from "../components/KbSidebar.jsx";
 import CommentsPanel from "../components/CommentsPanel.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
+import D2Pack from "../components/D2Pack.jsx";   // 五期 A58
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
@@ -571,6 +572,7 @@ export default function Deliverable({ code, dcode }) {
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
           <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
+          {dcode === "D2" && <D2Pack code={code} tick={`${so.status}-${d.revision}`} onChanged={load} />}
           <DocFiles code={code} dcode={dcode} editable={editable} onChanged={load} />
           {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
           <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass}

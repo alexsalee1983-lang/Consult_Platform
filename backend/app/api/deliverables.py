@@ -213,10 +213,17 @@ def get_deliverable(code: str, dcode: str, db: Session = Depends(get_db), user: 
     return _detail(db, d)
 
 
+def _no_manual_d2(d: Deliverable) -> None:
+    """五期 A58：D2 由平台按生成依据程序生成，没有人工编辑入口（改生成依据即重新生成）。"""
+    if d.code == "D2":
+        raise HTTPException(409, "D2 由平台按生成依据程序生成，不能人工编辑；请修改生成依据")
+
+
 @router.put("/{code}/deliverables/{dcode}/outline", response_model=DeliverableDetail)
 def put_outline(code: str, dcode: str, body: OutlineIn, db: Session = Depends(get_db),
                 user: User = Depends(current_user)):
     p, d = _load(db, code, dcode, user)
+    _no_manual_d2(d)
     try:
         d = svc.set_outline(db, user, p, d, body.titles)
     except svc.DeliverableError as e:
@@ -289,6 +296,7 @@ def get_section(code: str, dcode: str, seq: int, version: int | None = Query(def
 def put_section(code: str, dcode: str, seq: int, body: SectionIn, db: Session = Depends(get_db),
                 user: User = Depends(current_user)):
     p, d = _load(db, code, dcode, user)
+    _no_manual_d2(d)
     try:
         svc.write_section(db, user, p, d, seq, body.body, note=body.note, base_version=body.base_version,
                           inserted=body.assist_inserted)

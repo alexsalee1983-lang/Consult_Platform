@@ -23,11 +23,11 @@ deliverables:
   stage: 调研
   client_facing: true
   review_profile: light   # 过程材料：只查红线和专项（A13）
+  # 五期 A58：章节即三件，程序生成（不再有 D2 表单）
   outline:
-  - 调研范围与受访角色
-  - 访谈提纲
   - 资料清单
-  - 现场工作安排
+  - 客户自评
+  - 现场访谈
 - code: D3
   title: 事实清单
   edit: tool   # 工具类产物：程序按依据生成，只读（五期 A55）
@@ -260,12 +260,12 @@ outputs:
   - {id: D1-C04, name: 项目定制项清单, kind: data, format: platform, gen: program, to: [项目组], default: true}
   - {id: D1-C05, name: 资料需求初单, kind: form, format: xlsx, gen: program, to: [客户], default: true}
   - {id: D1-C06, name: 前提与风险清单, kind: data, format: xlsx, gen: program, to: [项目组], default: true}
+  # 五期 A58：D2 三件（资料清单、客户自评、现场访谈），D1 签署后由程序生成（app/project/d2pack.py）；
+  # 调研包全文不单独出，安排说明与数据保护固定段放进各件首页和发客户邮件正文；现场访谈场前版含排期与各角色题目。
   D2:
-  - {id: D2-C01, name: 访谈提纲, kind: doc, format: docx, gen: program, to: [客户, 项目组], default: true, per: persona}
-  - {id: D2-C02, name: 资料清单, kind: form, format: xlsx, gen: program, to: [客户], default: true}
-  - {id: D2-C03, name: 客户自评包, kind: form, format: xlsx, gen: program, to: [客户], default: true}
-  - {id: D2-C04, name: 现场议程, kind: doc, format: docx, gen: program, to: [客户], default: true}
-  - {id: D2-C05, name: 访谈排期, kind: data, format: xlsx, gen: program, to: [客户, 项目组], default: true}
+  - {id: D2-C01, name: 资料清单, kind: form, format: xlsx, gen: program, to: [客户], default: true}
+  - {id: D2-C02, name: 客户自评, kind: form, format: xlsx, gen: program, to: [客户], default: true, per: persona}
+  - {id: D2-C03, name: 现场访谈, kind: doc, format: docx, gen: program, to: [客户, 项目组], default: true}
   D3:
   - {id: D3-C01, name: 事实清单表（带证据编号）, kind: data, format: xlsx, gen: mixed, to: [项目组], default: true, truth: true}
   - {id: D3-C02, name: 证据缺口与补证请求, kind: form, format: xlsx, gen: program, to: [客户, 项目组], default: true}

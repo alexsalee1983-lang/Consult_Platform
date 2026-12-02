@@ -264,6 +264,8 @@ def gate(db: Session, d: Deliverable) -> Gate:
     unfixed = basis_lock.marked_sections(d)
     if unfixed:
         reasons.append(f"第 {'、'.join(map(str, unfixed))} 章还有“待更正”标记，按现行依据改写受影响段落并删去标记后重新评审")
+    from . import freeze                       # 五期 A66：上游客户意见未处理完、影响卡未处理，不放行
+    reasons.extend(freeze.reasons(db, d))
     r = latest_done_review(db, d)
     if r is None:
         reasons.append("还没有完成的质量评审")
@@ -873,12 +875,17 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     db.add(s)
     d.status, d.updated_at, d.updated_by = "signed", utcnow(), user.username
     db.flush()
+    from . import freeze                       # 五期 A66：上游签署后给受影响的下游发影响卡
+    freeze.on_signed(db, project, d)
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  deliverable=d.code, revision=d.revision, versions=s.versions, review_id=g.review.id,
                  submit_id=sub.id, waived=g.waived, comment_length=len(comment),
                  **({"trigger": trigger} if trigger else {}))
     db.commit()
     db.refresh(s)
+    if d.code == "D1":                         # 五期 A58：D1 签署后自动生成 D2 调研包
+        from . import d2pack
+        d2pack.on_d1_signed(db, project, user)
     return s
 
 

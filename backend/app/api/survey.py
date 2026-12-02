@@ -17,6 +17,8 @@ POST /api/projects/{code}/survey/selfeval/{s}/import         导入浏览器本�
 POST /api/projects/{code}/survey/selfeval/{s}/import-xlsx    导入 Excel 答卷（文件不保存）
 DELETE /api/projects/{code}/survey/selfeval/{s}/import       撤销本次导入
 GET  /api/projects/{code}/survey/agenda                    现场议程：按受访角色分快速确认 / 议程 / 补问，补资料请求，转人工（四期 E3③）
+GET  /api/projects/{code}/survey/d2                      D2 调研包页：状态、现在要你做、生成依据、发布后收窄的现场访谈（五期 A58）
+PUT  /api/projects/{code}/survey/d2/basis                D2 生成依据（重点深挖、不访谈范围、受访人）；D2 未签署时立即重新生成
 题库只经命令行 survey-import 导入。规则见 app/project/survey.py。
 """
 from datetime import date, datetime
@@ -34,6 +36,7 @@ from ..models.survey import SurveyAnswer
 from ..models.survey import SelfEvalPack
 from ..project import selfeval as se
 from ..project import agenda as agenda_svc
+from ..project import d2pack
 from ..project import survey as svc
 
 router = APIRouter(prefix="/api/projects", tags=["survey"], dependencies=[Depends(require_business)])
@@ -353,3 +356,28 @@ def selfeval_undo(code: str, s: str, db: Session = Depends(get_db), user: User =
 def survey_agenda(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     return agenda_svc.build(db, p)
+
+
+# ---------- 五期 A58：D2 调研包三件（生成依据 + 页面状态；规则见 app/project/d2pack.py）----------
+
+class D2BasisIn(BaseModel):
+    focus: str = Field("", max_length=d2pack.MAX_FOCUS)
+    exclude: str = Field("", max_length=d2pack.MAX_FOCUS)
+    interviewees: dict[str, str] = Field(default_factory=dict)
+
+
+@router.get("/{code}/survey/d2")
+def d2_state(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return d2pack.state(db, p)
+
+
+@router.put("/{code}/survey/d2/basis")
+def d2_basis(code: str, body: D2BasisIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        d2pack.save_basis(db, user, p, body.focus, body.exclude, body.interviewees)
+    except d2pack.D2Error as e:
+        raise HTTPException(e.status, e.detail) from e
+    db.refresh(p)
+    return d2pack.state(db, p)

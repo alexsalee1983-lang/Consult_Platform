@@ -42,7 +42,7 @@ def proj():
 
 
 def test_repo_forms_are_valid():
-    for code in ("D1", "D2"):
+    for code in ("D1",):
         f = forms.load_form(code)
         assert f is not None and f.code == code and f.sections
     assert forms.load_form("D4") is None and forms.load_form("../x") is None
@@ -97,18 +97,12 @@ def test_get_form_and_submit_d1(proj):
     assert len(logs) == 10 and all("SOC 运营体系" not in str(x.detail) for x in logs)
 
 
-def test_d2_agent_section_only_in_outline(proj):
+def test_d2_has_no_form(proj):
+    """五期 A58：D2 改为程序按生成依据生成三件（app/project/d2pack.py），不再有表单入口。"""
     code, c = proj
-    r = c.post(f"{_base(code, 'D2')}/form", json={"values": {
-        "departments": "安全部", "schedule": "两周", "documents": "组织架构图", "interviewees": "CISO｜第 1 天"}})
-    assert r.status_code == 201, r.text
-    secs = r.json()["sections"]
-    assert secs[-1]["title"] == "访谈提纲" and secs[-1]["current_version"] == 0   # 留给调研访谈 Agent
-    assert all(s["current_version"] == 1 for s in secs[:-1])
-    s1 = c.get(f"{_base(code, 'D2')}/sections/1").json()["body"]
-    assert s1.startswith("# 1.1 调研对象\n\n") and "# 1.2 时间安排" in s1 and "**" not in s1
-    s2 = c.get(f"{_base(code, 'D2')}/sections/2").json()["body"]
-    assert s2.startswith("# 2.1 资料清单\n\n请贵方提供以下资料：\n\n- 组织架构图") and "# 2.2 资料要求" in s2
+    assert c.get(f"{_base(code, 'D2')}/form").status_code == 404
+    assert c.post(f"{_base(code, 'D2')}/form", json={"values": {"documents": "组织架构图"}}).status_code == 404
+    assert forms.load_form("D2") is None and forms.load_form("D2", "SOC") is None
 
 
 def test_validation(proj):
@@ -214,7 +208,7 @@ def test_d1_a28_simplified_prefill_and_tables(proj):
 
 def test_every_field_has_example(proj):
     """负责人 2026-11-26：每个输入框都要有填写示例给顾问参考（只用虚拟客户）。"""
-    for code in ("D1", "D2"):
+    for code in ("D1",):
         form = forms.load_form(code)
         assert form is not None
         for f in form.fields():
@@ -283,7 +277,7 @@ def test_d1_formal_order():
     assert "# 9.3 本项目特别约定\n\n运营值班记录" in s9
 
 
-PRODUCT_FORMS = [(p, c) for p in ("soc", "ire") for c in ("D1", "D2")]
+PRODUCT_FORMS = [(p, c) for p in ("soc", "ire") for c in ("D1",)]   # 五期 A58 起 D2 无表单
 
 
 def _product_form(prod: str, code: str) -> forms.Form:
