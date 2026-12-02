@@ -32,6 +32,7 @@ GATE_KINDS = frozenset({"方案取舍", "定制项确认", "定制项审批", "�
 OWNER_OF = {"定制项审批": "manager"}          # 结构类定制项只有项目经理能处理（customizations.check_can_resolve）
 FACT_DELIVERABLE = "D3"
 FACT_OPEN = {"pending": "consultant", "evidence": "client"}   # evidence：A60 待补证，等客户补证
+AUTO_BY = "platform"                         # 五期 A67：超上限按推荐自动处理的卡（card_cap.AUTO_BY）
 
 
 def type_of(kind: str) -> str:
@@ -57,6 +58,7 @@ def from_confirmation(c: Confirmation) -> dict[str, Any]:
             "recommendation": c.recommendation, "reason": c.reason, "override_reason": bool(c.recommendation),
             "gate": gate_of(c.kind), "owner": owner_of(c.kind), "status": c.status,
             "deliverable": c.deliverable_code, "section": c.section_seq, "choice": c.choice,
+            "auto": c.status == "resolved" and c.resolved_by == AUTO_BY, "spot_check": c.spot_check or "",
             "created_at": c.created_at.isoformat() if c.created_at else None}
 
 
@@ -92,7 +94,8 @@ def fact_cards(db: Session, project: Project, status: str = "open") -> list[dict
                     "title": f"{qid} {first.control}", "agent": "", "impact": f"{FACT_DELIVERABLE} 事实表与引用它的发现",
                     "options": [], "recommendation": "", "reason": "", "override_reason": False, "gate": True,
                     "owner": FACT_OPEN.get(state, "consultant"), "status": "open" if is_open else "resolved",
-                    "deliverable": FACT_DELIVERABLE, "section": None, "choice": "",
+                    "deliverable": FACT_DELIVERABLE, "section": None, "choice": "", "auto": state == "auto",
+                    "spot_check": next((a.spot_check for a in group if a.spot_check), ""),
                     "created_at": first.created_at.isoformat() if first.created_at else None})
     return out
 
@@ -119,6 +122,9 @@ def stats(db: Session, project_ids: list[int]) -> list[dict[str, Any]]:
         else:
             r["resolved"] += 1
             r["overridden"] += bool(c.recommendation) and c.choice != c.recommendation
+            r["auto"] += c.resolved_by == AUTO_BY                     # 五期 A67：超上限按推荐自动处理
+        r["spot_checked"] += c.spot_check in ("passed", "failed")
+        r["spot_failed"] += c.spot_check == "failed"
     f = rows[FACT]
     for group in _facts(db, project_ids).values():
         state = _fact_state(group)

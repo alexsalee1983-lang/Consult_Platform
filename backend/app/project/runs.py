@@ -49,7 +49,7 @@ from ..models import AgentRun, AgentRunStep, Confirmation, Project, ProjectMembe
 from ..products import config
 from ..services import config_registry, gateway, guard, injection, jobs, runtime_config, usage
 from . import cards as cards_svc
-from . import assessment, briefing, configs, findings
+from . import assessment, briefing, card_model, configs, findings
 from . import customizations, deliverables, multifile, revision_features
 
 JOB_KIND = "agent_run.step"
@@ -783,6 +783,11 @@ def _write_deliverable(db: Session, user: User, project: Project, step: Step,
     return {"deliverable": step.deliverable, "versions": versions, **({"conflicts": conflicts} if conflicts else {})}
 
 
+def by_impact(cards: list[dict]) -> list[dict]:
+    """卡门禁的类型（影响正文）排在前，同类保持模型给的顺序。"""
+    return sorted(cards, key=lambda r: not card_model.gate_of(str(r.get("kind", ""))))
+
+
 def _send_cards(db: Session, user: User, project: Project, run: AgentRun, step: Step,
                 cards: list[dict]) -> list[int]:
     """模型提出的确认卡经 confirm.create 发出；单张卡不合规（422）时跳过，不让整步失败。
@@ -790,7 +795,7 @@ def _send_cards(db: Session, user: User, project: Project, run: AgentRun, step: 
     answered = set(db.scalars(select(Confirmation.title).where(
         Confirmation.id.in_(run.card_ids or [-1]), Confirmation.status == "resolved")))
     ids: list[int] = []
-    for raw in cards:
+    for raw in by_impact(cards):              # 五期 A67：影响大的先发，超上限时被自动处理的是影响小的
         if str(raw.get("title", "")).strip() in answered:
             continue
         args = {k: raw.get(k) for k in ("kind", "title", "options", "recommendation", "reason", "impact")

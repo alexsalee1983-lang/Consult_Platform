@@ -169,6 +169,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/component-return"),   # 四期 A43 下载改完传回
     ("GET", "/api/projects/BANK-A/confirmations/evidence"),   # 四期 A32 确认卡证据并排
     ("GET", "/api/projects/BANK-A/cards"),   # 五期 A65 统一卡片
+    ("GET", "/api/projects/BANK-A/cards/spot-checks"),   # 五期 A67 卡片抽检
+    ("POST", "/api/projects/BANK-A/cards/1/spot-check"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
     ("GET", "/api/projects/BANK-A/stages"),
