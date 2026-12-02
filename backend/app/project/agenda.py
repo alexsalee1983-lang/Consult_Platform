@@ -14,6 +14,8 @@
 - 矛盾：相关角色还有没访谈的 → 进其议程“现场定案”；都访谈过仍矛盾 → 转人工。
 - 转人工 = 以调研访谈 Agent 名义经 tools.invoke("confirm.create") 发“证据不足”/“来源冲突”确认卡；卡标题只写题号与控制项，
   同标题未处理的卡不重发。每次回传导入后自动分流（survey.import_results 调 route）。
+- 五期 A59：本服务即 D2“现场访谈”的回传后版本——D2 发布后只按发布那一包收窄，d2_interview 供 D2 页显示；
+  调研助手只用已发布 D2 的那一包现场填答，按这里的三段走。
 审计只记题数和卡片编号，不记答案和题面原文。
 """
 from __future__ import annotations
@@ -70,9 +72,24 @@ def _answer(db: Session, a) -> dict:
             "label": survey.option_label(db, a.qid, a.value) if a.value else "", "fact_status": a.fact_status}
 
 
+def _d2_signed(project: Project) -> bool:
+    return any(d.code == "D2" and d.status == "signed" for d in project.deliverables)
+
+
+def d2_interview(db: Session, project: Project) -> list[dict]:
+    """五期 A59：D2 现场访谈的回传后版本（现算，不改签署版）：每个角色只列要当面问的题和快速确认题数。"""
+    plan = build(db, project)
+    return [{"role": r["role"], "interviewed": r["interviewed"], "quick": len(r["quick_confirm"]),
+             "ask": [{"text": i["text"], "reason": i.get("reason", "")} for i in r["agenda"] + r["followup"]]}
+            for r in plan["roles"]]
+
+
 def build(db: Session, project: Project) -> dict:
     """现算议程：按角色分三段，加补资料请求和转人工清单。"""
-    qids = list(dict.fromkeys(qid for p in survey.list_packs(db, project) for qid in p.qids))
+    packs = survey.list_packs(db, project)
+    if packs and _d2_signed(project):    # 五期 A59：D2 发布后只按发布那一包（最新包）的题，草稿期旧包的题不再进议程
+        packs = packs[-1:]
+    qids = list(dict.fromkeys(qid for p in packs for qid in p.qids))
     qs = {q.qid: q for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.qid.in_(qids)))}
     pool = {row["qid"]: row for row in survey.pool(db, project)}
     answers = [a for row in pool.values() for a in row["answers"]]

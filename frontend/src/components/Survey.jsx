@@ -5,18 +5,19 @@ import { clampInterval, registerShell, REMIND_CHOICES, REMIND_DEFAULT_MIN, remin
 import { clashes, itemsByQid, PHASES, phases, REASONS, sourceLabel } from "../survey/agenda.js";
 import { canPersist, checkResponses, clearDraft, listDrafts, loadDraft, progress, resultsBody, saveDraft } from "../survey/draft.js";
 
-const STATUS = { pending: ["待确认", "c-a"], confirmed: ["已确认", "c-g"], superseded: ["已被取代", ""] };
 const store = () => globalThis.localStorage;
 const blank = () => ({ respondent_role: "", answers: {} });
 
-// 四期 E2②a：项目驾驶舱“调研助手”。生成调研包 → 按包填答（可多份答卷）→ 回传 → 事实确认单。
+// 四期 E2②a：项目驾驶舱“调研助手”。按包填答（可多份答卷）→ 回传。
+// 五期 A59：只用已发布（项目经理已签署）的 D2 调研包，不再在这里生成调研包；现场议程并入 D2“现场访谈”（D2 页显示），
+// 事实确认移到 D3 页（A60）。D2 未发布时不能开始填答。
 // 四期 E3③：现场议程按受访角色分三段（快速确认 → 议程 → 补问），填答按这个顺序走；选项与答案池已有答案不一致时实时提示。
 // 证据不足由平台自动分流（补资料请求 / 进议程 / 转人工确认卡），这里只展示。
 // 普通档草稿存本机浏览器，断网可继续填，回传成功即清；严格档本机留存待负责人决定（#429），草稿只在内存、刷新即丢。
 export default function Survey({ code, tier }) {
   const persist = canPersist(tier);
   const [packs, setPacks] = useState(null);
-  const [facts, setFacts] = useState([]);
+  const [pub, setPub] = useState(null);           // 已发布 D2 的调研包；未发布时 {error}
   const [drafts, setDrafts] = useState([]);
   const [open, setOpen] = useState(null);         // {pack, responses}
   const [idx, setIdx] = useState(0);
@@ -24,7 +25,6 @@ export default function Survey({ code, tier }) {
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
-  const [roles, setRoles] = useState({});         // 事实 id → 确认人角色
   const [agenda, setAgenda] = useState(null);
   const [phase, setPhase] = useState("quick_confirm");
   // 严格档定时导出摘要卡提醒：计时与间隔只在内存，不写 storage（E2②b）
@@ -46,7 +46,7 @@ export default function Survey({ code, tier }) {
 
   const load = useCallback(() => {
     api.surveyPacks(code).then(setPacks).catch(() => setPacks([]));
-    api.surveyFacts(code).then(setFacts).catch(() => setFacts([]));
+    api.d2Pack(code).then(setPub).catch((e) => setPub({ error: e.message }));
     api.surveyAgenda(code).then(setAgenda).catch(() => setAgenda(null));
     if (persist) setDrafts(listDrafts(store(), code));
   }, [code, persist]);
@@ -73,14 +73,13 @@ export default function Survey({ code, tier }) {
     }
   }
 
-  const create = () => run(async () => {
-    const pack = await api.createSurveyPack(code);
+  const start = () => {
     setIdx(0);
     setErrs([]);
-    edit({ pack, responses: [blank()] });
+    const d = persist ? loadDraft(store(), code, pub.pack_hash) : null;
+    edit({ pack: pub, responses: d?.responses?.length ? d.responses : [blank()] });
     exported();
-    load();
-  });
+  };
 
   function resume(hash) {
     const d = loadDraft(store(), code, hash);
@@ -110,11 +109,6 @@ export default function Survey({ code, tier }) {
     });
   };
 
-  const confirm = (f) => run(async () => {
-    await api.confirmSurveyFact(code, f.id, (roles[f.id] || "").trim());
-    load();
-  });
-
   const cur = open?.responses[idx];
   const groups = open && cur ? phases(open.pack, agenda, cur.respondent_role) : null;
   const items = cur ? itemsByQid(agenda, cur.respondent_role) : {};
@@ -142,17 +136,21 @@ export default function Survey({ code, tier }) {
       </div>
       <div className="sub">
         {persist
-          ? "生成调研包后在现场按受访角色逐份填答，草稿自动存在本机浏览器，联网后回传；回传成功即清本机草稿。封闭题回传后成为待确认事实，“不清楚”只计数。"
+          ? "D2 调研包发布后在现场按受访角色逐份填答，草稿自动存在本机浏览器，联网后回传；回传成功即清本机草稿。封闭题回传后成为待确认事实，“不清楚”只计数。"
           : "严格档本机留存方式待负责人决定，现阶段草稿只在本页内存，刷新或关闭即丢失，请当场填完回传；回传须有有效的客户书面同意，开放题按摘要卡规则检查。"}
       </div>
       {error && <div className="err sub">{error}</div>}
       {ok && <div className="sub" style={{ color: "var(--ok)" }}>{ok}</div>}
 
       <div className="row" style={{ flexWrap: "wrap" }}>
-        <button className="btn sm" disabled={busy} onClick={create}>生成调研包</button>
-        {(packs || []).map((k) => (
-          <span key={k.code} className="sub mono">{k.code} · {k.questions} 题 · 已回传 {k.returned} 次</span>
-        ))}
+        {pub && !pub.error && (
+          <>
+            <button className="btn sm" disabled={busy || !!open} onClick={start}>开始现场填答</button>
+            <span className="sub mono">D2 调研包 {pub.code} · {pub.questions.length} 题
+              {(packs || []).filter((k) => k.code === pub.code).map((k) => ` · 已回传 ${k.returned} 次`)}</span>
+          </>
+        )}
+        {pub?.error && <span className="sub">{pub.error}</span>}
       </div>
       {drafts.length > 0 && (
         <div className="row" style={{ flexWrap: "wrap" }}>
@@ -248,52 +246,6 @@ export default function Survey({ code, tier }) {
       )}
 
       {persist && packs && <SelfEval code={code} packs={packs} />}
-      {agenda && agenda.counts.questions > 0 && (
-        <div style={{ display: "grid", gap: 6 }} aria-label="现场议程">
-          <span className="cap">现场议程（按受访角色，平台自动生成）</span>
-          {agenda.roles.length === 0 && <span className="sub">调研包里的题都已确认，没有需要现场谈的。</span>}
-          {agenda.roles.map((r) => (
-            <div key={r.role} className="row" style={{ flexWrap: "wrap" }}>
-              <span className="sub">{r.role}</span>
-              {r.interviewed && <span className="chip c-g">已访谈</span>}
-              <span className="sub">快速确认 {r.quick_confirm.length} · 议程 {r.agenda.length} · 补问 {r.followup.length}</span>
-            </div>
-          ))}
-          {agenda.requests.length > 0 && (
-            <span className="sub">补资料请求 {agenda.requests.length} 题：
-              {[...new Set(agenda.requests.flatMap((i) => i.materials))].join("、")}</span>
-          )}
-          {agenda.manual.length > 0 && (
-            <span className="sub">转人工 {agenda.manual.length} 题（已发确认卡，在“待我确认”处理）：
-              {agenda.manual.map((i) => `${i.qid} ${i.card_kind}`).join("；")}</span>
-          )}
-        </div>
-      )}
-
-      {facts.length > 0 && (
-        <div style={{ display: "grid", gap: 6 }}>
-          <span className="cap">事实确认单</span>
-          {facts.map((f) => {
-            const [label, cls] = STATUS[f.fact_status] || [f.fact_status || "开放题", ""];
-            return (
-              <div key={f.id} className="row" style={{ flexWrap: "wrap" }}>
-                <span className="mono sub">{f.qid}</span>
-                <span className="sub">{f.respondent_role}：{f.kind === "closed" ? f.label : f.text}</span>
-                {f.kind === "closed" && <span className={`chip ${cls}`}>{label}</span>}
-                {f.conflict && <span className="chip c-r">跨角色矛盾</span>}
-                {f.fact_status === "confirmed" && <span className="sub">由 {f.confirmed_role} 确认</span>}
-                {f.kind === "closed" && f.fact_status === "pending" && (
-                  <>
-                    <input className="inp" style={{ width: 160 }} maxLength={64} placeholder="确认人角色" value={roles[f.id] || ""}
-                      onChange={(e) => setRoles({ ...roles, [f.id]: e.target.value })} />
-                    <button className="btn sm" disabled={busy || !(roles[f.id] || "").trim()} onClick={() => confirm(f)}>确认</button>
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
     </section>
   );
 }
