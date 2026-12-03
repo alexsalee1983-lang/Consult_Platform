@@ -96,7 +96,7 @@ test("侧栏：知识中心只留投料箱、知识健康（五期 A64 去掉知
   expect(items.some((t) => /指标看板|质量事件/.test(t))).toBe(false);
 });
 
-test("#695 侧栏：知识审批队列给知识专家、知识管理员，专家工作台只给知识专家；顾问都看不到", async () => {
+test("695 侧栏：知识审批队列给知识专家、知识管理员，专家工作台只给知识专家；顾问都看不到", async () => {
   const links = async (r) => {
     roles = r;
     const c = await render(<Sidebar />);
