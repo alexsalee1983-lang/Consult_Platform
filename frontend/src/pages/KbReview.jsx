@@ -6,6 +6,7 @@ import { TopBar } from "../components/common.jsx";
 import { Chip, EMPTY_META, fmtDate, MetaForm, useKbMeta, VERSION_STATUS } from "../components/kb.jsx";
 import ManualDownload from "../components/ManualDownload.jsx";
 import SourceConfirm from "../components/SourceConfirm.jsx";
+import KbFlags from "../components/KbFlags.jsx";
 
 const PAGE = 100;
 const TABS = [
@@ -397,6 +398,8 @@ export default function KbReview() {
                   {SAMPLE_STATE[v.sample_state] && <span className={`chip ${SAMPLE_STATE[v.sample_state][0]}`}>{SAMPLE_STATE[v.sample_state][1]}</span>}
                   {RECHECK_STATE[v.recheck_state] && <span className={`chip ${RECHECK_STATE[v.recheck_state][0]}`}>{RECHECK_STATE[v.recheck_state][1]}</span>}
                 </div>
+                <KbFlags key={v.id} docId={v.doc_id} versionId={v.id} singleSource={v.single_source}
+                  canCorroborate={hasRole(user, "knowledge_expert")} onChanged={refresh} />
                 {v.recheck_reason && <div className="sub">{v.recheck_reason}。请按七项清单复查：通过清除标记；不通过写明问题，改出新版本或下线后移出队列。</div>}
               </div>
               <div className="pad" style={{ gap: 14 }}>

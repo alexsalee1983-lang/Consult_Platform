@@ -110,17 +110,69 @@ function Detail({ id, user, onChanged }) {
   );
 }
 
+// #696：报告疑似投毒（知识专家、知识管理员、咨询业务负责人），提交后当场冻结该条目所在批次；从条目页“报告疑似投毒”带 ?doc= 进来
+export function ReportForm({ onDone }) {
+  const [docId, setDocId] = useState(() => new URLSearchParams(window.location.search).get("doc") || "");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const submit = async () => {
+    setBusy(true);
+    setErr("");
+    setMsg("");
+    try {
+      const r = await api.kbPoisonReport(docId.trim(), note.trim());
+      setMsg(`已报告，事件 #${r.id}：${r.status_label || "已冻结"}`);
+      setNote("");
+      onDone?.();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="pnl pad" aria-label="报告疑似投毒" style={{ gap: 8 }}>
+      <h2 className="h2">报告疑似投毒</h2>
+      <div className="sub">发现条目被人故意写错或夹带写给 AI 的指令时报告；条目当场冻结、不进检索，等知识管理员核实。顾问请用条目“有误”反馈。</div>
+      <label className="field"><span>条目编号 *</span>
+        <input className="inp" value={docId} maxLength={40} placeholder="KB-…" onChange={(e) => setDocId(e.target.value)} /></label>
+      <label className="field"><span>发现的疑点 *</span>
+        <textarea className="inp" rows={3} value={note} maxLength={500} placeholder="写疑点，勿贴客户原文"
+          onChange={(e) => setNote(e.target.value)} /></label>
+      <div className="row" style={{ gap: 6 }}>
+        <button type="button" className="btnp sm" disabled={busy || !docId.trim() || !note.trim()} onClick={submit}>报告并冻结</button>
+        {msg && <span className="sub" role="status">{msg}</span>}
+      </div>
+      {err && <div className="err" role="alert">{err}</div>}
+    </section>
+  );
+}
+
 export default function KbPoison() {
   const { user } = useAuth();
   const [status, setStatus] = useState("");
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
   const [sel, setSel] = useState(null);
+  const roles = user?.roles || [];
+  const canView = roles.includes("knowledge_admin") || roles.includes("project_lead");   // 知识专家只报告，不看事件列表
 
   const load = useCallback(() => {
+    if (!canView) return;
     api.kbPoisonList(status).then((xs) => { setList(xs); setError(null); }).catch(setError);
-  }, [status]);
+  }, [status, canView]);
   useEffect(load, [load]);
+
+  if (!canView) {
+    return (
+      <>
+        <TopBar cap="知识 · 投毒防护" title="报告疑似投毒" />
+        <ReportForm />
+      </>
+    );
+  }
 
   return (
     <>
@@ -158,6 +210,7 @@ export default function KbPoison() {
         </section>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           {sel != null && <Detail id={sel} user={user} onChanged={load} />}
+          <ReportForm onDone={load} />
         </div>
       </div>
     </>

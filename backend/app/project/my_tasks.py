@@ -59,6 +59,7 @@ KINDS: dict[str, str] = {
     "run_delay": "交付链延迟",
     "kb_gap": "知识缺口",                               # 五期 B45：萃取题、征集卡（app/kb/gap_plan.py）
     "kb_alarm": "入库报警",                             # 四期 B41⑥：采集回传入库数为 0 或正文率低（app/kb/gap_loop.py）
+    "extraction": "萃取题与候选做法",                   # #696：F4 萃取题、B46 静默萃取候选做法（app/project/extraction_trigger.py）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
@@ -111,10 +112,11 @@ class Task:
     situation: str = ""
     supplement: str = ""
     impact_text: str = ""
+    act: str = ""                                      # 按单条定的按钮文字，空则按类别
 
     @property
     def action(self) -> str:
-        return ACTION.get(self.kind, "去处理")
+        return self.act or ACTION.get(self.kind, "去处理")
 
     @property
     def minutes(self) -> int:
@@ -312,6 +314,17 @@ def collect(db: Session, user: User) -> list[Task]:
         tasks.append(Task(kind="kb_gap", ref_id=g["ref_id"], title=g["title"], link=g["link"],
                           impact=1.0 + g["stage"] + min(g["demand"], 3) * 0.5, situation=g["situation"],
                           created_ts=_ts(g["created_at"])))
+    if KNOWLEDGE_EXPERT in roles:                       # #696：派给本人的萃取题；静默萃取的带候选做法，一键认可
+        from . import extraction_trigger, revision_mining, silent_mining
+
+        if revision_mining.enabled():
+            for q in extraction_trigger.mine(db, user):
+                silent = bool(q["candidate"]) and silent_mining.enabled()
+                tasks.append(Task(kind="extraction", ref_id=q["id"], title=f"{q['signal_name']}：{q['topic']}",
+                                  link=f"/kb/extraction?q={q['id']}", impact=1.0 + min(q["projects"] or 0, 3) * 0.5,
+                                  act="去认可" if silent else "去回答",
+                                  situation="候选做法待认可" if silent else "萃取题待回答",
+                                  created_ts=_ts(q["asked_at"])))
     if KNOWLEDGE_ADMIN in roles:
         for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending")):
             tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link="/kb/intake", impact=1.0,

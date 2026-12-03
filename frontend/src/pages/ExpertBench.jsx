@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { TopBar } from "../components/common.jsx";
 import { applyPreview, buildAnswer, CHOICE_LABELS, previewTexts, problems } from "../bench/answers.js";
 import { ComparePanel, GroupView, ProfilePanel, ReviseBox } from "../bench/ExpertUx.jsx";
+import KbFlags from "../components/KbFlags.jsx";
 
 // 专家工作台（四期 B23①②；试用反馈 11-25 起侧栏不再单列，从“我的任务”的知识内容审核项一键进入，?v= 定位到对应卡）：审核问答化 + 按类型填空卡 + 大白话 + 冲突处理卡 + 去标识预览。只给知识专家；回答换成审核决定，规则以后端为准
 function Question({ q, a, onChange }) {
@@ -141,6 +142,7 @@ function BenchCard({ card, plain, onDone }) {
       </div>
       <div className="sub">{plain.source_detail}：{card.source_detail || "没写"} · {card.confidence_plain}</div>
       {card.basis && <div className="sub">Agent 的看法：{card.basis}</div>}
+      <KbFlags docId={card.doc_id} versionId={card.version_id} singleSource={card.single_source} canCorroborate />
       <div className="row" style={{ gap: 6, marginTop: 6 }}>
         <button className="btn sm" onClick={() => setShowBody((v) => !v)}>{showBody ? "收起正文" : "看正文"}</button>
         <button className="btn sm" onClick={() => setShowCompare((v) => !v)}>{showCompare ? "收起对照" : "对照原文与 Agent 意见"}</button>

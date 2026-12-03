@@ -453,6 +453,15 @@ export const api = {
   kbPoisonDecide: (id, approve, note = "") =>
     request(`/api/kb/poison/${id}/decide`, { method: "POST", body: JSON.stringify({ approve, note }) }),
   kbPoisonNotice: (id, action) => request(`/api/kb/poison/${id}/notice`, { method: "POST", body: JSON.stringify({ action }) }),
+  // #696：报告疑似投毒、确认第二来源；萃取题与候选做法（F4、B46 接口）
+  kbPoisonReport: (docId, note) =>
+    request("/api/kb/poison/report", { method: "POST", body: JSON.stringify({ doc_id: docId, note }) }),
+  kbCorroborate: (versionId) => request(`/api/kb/poison/versions/${versionId}/corroborate`, { method: "POST" }),
+  extractionQuestions: () => request("/api/extraction/questions"),
+  extractionAnswer: (id, body) =>
+    request(`/api/extraction/questions/${id}/answer`, { method: "POST", body: JSON.stringify({ body }) }),
+  extractionSkip: (id) => request(`/api/extraction/questions/${id}/skip`, { method: "POST" }),
+  extractionEndorse: (id) => request(`/api/extraction/questions/${id}/endorse`, { method: "POST" }),
   // ---- 交付件（M3）：章节与版本、质量评审、签署、导出 ----
   deliverable: (code, dcode) => request(dpath(code, dcode)),
   // 四期 A14②：D1、D2 按表单成稿（GET 404 表示该交付件没有表单）

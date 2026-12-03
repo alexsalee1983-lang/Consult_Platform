@@ -187,6 +187,7 @@ class VersionOut(VersionBrief):
     deid_status: str
     effective_date: date | None
     self_review_allowed: bool = False   # 公开资料单人发布开关允许作者本人审核这个版本
+    single_source: bool = False         # 四期 B42：只有一个人提供，检索降权；非作者知识专家确认第二来源后清除（#696 界面入口）
     reviews: list[ReviewOut] = []
     diff: list[str] = []
     similar: list[dict] = []
@@ -275,6 +276,7 @@ def _version_out(db: Session, v: KbVersion, user: User) -> VersionOut:
                                                    "deid_status", "effective_date")})
     if rv.is_knowledge_user(db, user):          # 审核信息只给知识侧角色
         out.self_review_allowed = rv.self_review_allowed(v)
+        out.single_source = bool(v.single_source)
         out.reviews = [ReviewOut.model_validate(r, from_attributes=True) for r in v.reviews]
         out.diff = rv.diff_with_current(db, v)
         out.similar = rv.similar_items(db, v) if v.status in ("draft", "in_review") else []

@@ -228,7 +228,7 @@ def cards(db: Session, user: User) -> dict:
                     "kind_plain": meta.KNOWLEDGE_KINDS.get(v.item.knowledge_kind, "") or "通用",
                     "doc_type": v.item.doc_type, "source_detail": v.source_detail, "basis": basis,
                     "confidence_plain": _confidence_plain(confidence), "issues": issues,
-                    "score": t.score, "folded": t.folded,
+                    "score": t.score, "folded": t.folded, "single_source": bool(v.single_source),
                     "conflict": conflict, "questions": _questions(v, unsure, issues, conflict),
                     "template": template_for(v.item.knowledge_kind, v.item.doc_type)})
     return {"quota": w.quota, "folded": folded, "plain": PLAIN, "cards": out}

@@ -78,7 +78,8 @@ test("运行与审计按角色列页面", () => {
   expect(labels(["consultant"])).toEqual([]);
   expect(labels(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件"]);
   expect(labels(["security_auditor"])).toEqual(["审计日志"]);
-  expect(labels(["knowledge_admin"])).toEqual(["入库批次", "来源登记"]);
+  expect(labels(["knowledge_admin"])).toEqual(["入库批次", "报告疑似投毒", "来源登记"]);   // #696 投毒上报入口
+  expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源登记"]);
 });
 
 test("侧栏：知识中心只留投料箱、知识健康（五期 A64 去掉知识检索，依据原文卡进对话）；负责人多规划与规则和运行与审计", async () => {
