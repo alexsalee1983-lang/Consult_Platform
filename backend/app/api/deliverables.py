@@ -42,7 +42,7 @@ from ..project import outward
 from ..project import outputs as outputs_svc
 from ..project import provenance
 from ..project import forms as forms_svc
-from ..project import kb_impact, loops
+from ..project import contract_checks, intake, kb_impact, loops
 from ..products import config as product_config
 from ..services import quality_incidents
 
@@ -249,7 +249,10 @@ def get_form(code: str, dcode: str, db: Session = Depends(get_db), user: User = 
                       .join(ProjectMember, ProjectMember.user_id == User.id).where(ProjectMember.project_id == p.id)
                       .order_by(ProjectMember.project_role != PROJECT_MANAGER, User.username)).all()
     members = [(dn or un, PROJECT_ROLES.get(r, r)) for dn, un, r in rows]   # A28① 角色与职责按项目成员预填
-    return {**forms_svc.schema(form, p.tier, prod, p, members), "writable": not any(s.current_version for s in d.sections)}
+    card = intake.d1_card(db, p) if d.code == "D1" else None     # 五期 A77：已核对的要点卡驱动 D1 预填
+    answers = contract_checks.d1_answers(db, p) if card else {}
+    return {**forms_svc.schema(form, p.tier, prod, p, members, card, answers),
+            "writable": not any(s.current_version for s in d.sections)}
 
 
 @router.post("/{code}/deliverables/{dcode}/form", response_model=DeliverableDetail, status_code=201)

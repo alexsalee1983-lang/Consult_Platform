@@ -68,6 +68,10 @@ FIELDS: list[tuple[str, str, str]] = [
 FIELD_KEYS = [k for k, _, _ in FIELDS]
 FIELD_NAMES = {k: n for k, n, _ in FIELDS}
 SCOPE_KEYS = ("goal", "scope", "exclusions", "deliverables", "acceptance")   # 合同到达时有变化发确认卡
+# 五期 A77：要点 → D1 启动包表单字段（products/forms/D1.yaml），D1 表单按已核对的卡预填（forms.card_prefill）
+D1_KEYS = {"goal": "goal", "scope": "in_scope", "exclusions": "out_of_scope", "period": "period",
+           "milestones": "milestones", "deliverables": "deliverables", "acceptance": "acceptance",
+           "requirements": "client_requirements", "roles": "roles"}
 STATES = {"verified": "已核对", "unstated": "合同未写明", "clarify": "待与客户澄清", "extra": "合同外新增"}
 BASIS_KINDS = {"contract": "合同", "award": "中标通知书", "letter": "委托函", "proposal": "建议书",
                "presales": "售前沟通纪要", "email": "客户确认范围的邮件", "supplement": "补充协议", "manual": "手填"}
@@ -115,6 +119,22 @@ def _checked(db: Session, p: Project, provisional: bool | None = None) -> Contra
     if provisional is not None:
         stmt = stmt.where(ContractCard.provisional.is_(provisional))
     return db.scalar(stmt.order_by(ContractCard.version.desc()).limit(1))
+
+
+def prefill_card(db: Session, p: Project) -> ContractCard | None:
+    """五期 A77：驱动 D1 / D2 的要点卡——最新已核对的正式卡，没有再用已核对的先行启动临时卡（来源另标）。"""
+    return _checked(db, p, provisional=False) or _checked(db, p, provisional=True)
+
+
+def d1_card(db: Session, p: Project) -> dict | None:
+    """D1 表单预填用：要点按 D1_KEYS 换成表单字段；label 标来源（临时卡写明待合同确认）。"""
+    c = prefill_card(db, p)
+    if c is None:
+        return None
+    label = (f"先行启动临时要点卡（第 {c.version} 版，待合同确认）" if c.provisional
+             else f"合同要点卡（第 {c.version} 版）")
+    return {"version": c.version, "provisional": c.provisional, "label": label,
+            "fields": {D1_KEYS[k]: v for k, v in (c.fields or {}).items() if k in D1_KEYS and isinstance(v, dict)}}
 
 
 def contract_signed(db: Session, p: Project) -> bool:
@@ -452,7 +472,11 @@ def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) 
         db.add(card)
     card.fields = clean
     if checked:
+        earlier = _checked(db, p)                  # 核对前已有核对过的旧版：本版是新版本
         card.status, card.checked_by, card.checked_at = "checked", user.username, utcnow()
+        if earlier is not None and earlier.version < card.version:
+            from . import loops
+            loops.on_upstream_change(db, p, UPSTREAM, [("D1", None), ("D2", None)])   # A77：D1、D2 按新卡标“需更新”
     db.flush()
     counts = {s: sum(1 for v in clean.values() if v["state"] == s) for s in STATES}
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, version=card.version,

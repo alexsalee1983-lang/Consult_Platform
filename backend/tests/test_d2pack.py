@@ -269,3 +269,19 @@ def test_d2_no_manual_edit_api():
     with SessionLocal() as db:
         assert not _d2(db, code).sections
     assert c.put(f"/api/projects/{code}/deliverables/D1/outline", json={"titles": ["一"]}).status_code == 200
+
+
+def test_card_exclusions_drop_domain_questions():
+    """五期 A77：要点卡不包含项点名的评估域，D2 不出该域的题（D1 没有正文时用要点卡）。"""
+    from app.models import ContractCard
+
+    code, c, me = _project()
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        db.add(ContractCard(project_id=p.id, version=1, basis_kind="manual", status="checked", created_by="t",
+                            fields={"exclusions": {"value": "组织与人员", "state": "verified", "source": "合同"}}))
+        db.commit()
+    _sign_d1(code, me)
+    joined = "\n".join(_bodies(code))
+    assert f"是否有书面的告警分级规则 {TAG}" in joined
+    assert f"安全运营由谁牵头 {TAG}" not in joined and f"三年内希望安全运营做到什么程度 {TAG}" not in joined
