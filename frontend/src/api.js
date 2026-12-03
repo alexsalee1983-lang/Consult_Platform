@@ -481,6 +481,10 @@ export const api = {
     request(`${dpath(code, dcode)}/signoff/${action}`, { method: "POST", body: JSON.stringify({ comment }) }),
   // 四期 A26：D3 核对与签署合并、一键修订、客户意见回路、D3 批量签
   signMerged: (code, dcode) => request(`${dpath(code, dcode)}/signoff/merged`, { method: "POST" }),
+  // 五期 A76：按关口合签（同关口一次签完，签署记录仍每份一条；任一份不能签整批不签，409 带各份原因）
+  gateSigns: (code) => request(`/api/projects/${encodeURIComponent(code)}/gates/sign`),
+  gateSign: (code, phase, comment = "") =>
+    request(`/api/projects/${encodeURIComponent(code)}/gates/${phase}/sign`, { method: "POST", body: JSON.stringify({ comment }) }),
   reviseState: (code, dcode) => request(`${dpath(code, dcode)}/revise`),
   // 五期 A21：签署锁定的依据清单、一键生成更正版 / 增量版、基线交付包
   basis: (code, dcode) => request(`${dpath(code, dcode)}/basis`),

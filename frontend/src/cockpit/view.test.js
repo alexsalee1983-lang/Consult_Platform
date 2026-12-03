@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chainIndex, chainSteps, cockpitTodos, custCounts, deskCounts, delivDot, gates, inputCounts, mine, outputCounts, progress, remaining, segTodos, stuckOn, todos } from "./view.js";
+import { chainIndex, chainSteps, cockpitTodos, custCounts, deskCounts, delivDot, gates, groupSign, inputCounts, mine, outputCounts, progress, remaining, segTodos, stuckOn, todos } from "./view.js";
 
 const P = {
   open_confirmations: 2,
@@ -111,4 +111,12 @@ test("五期 A75 需求页待办接 A73：待项目经理确认的变更单、�
   assert.equal(req[1].target, "/project/BANK-A/deliverables/D4");
   assert.deepEqual(chainSteps(P, PANO, all).map((x) => x.n), [0, 2, 1, 1]);
   assert.deepEqual(custCounts([], {}, orders, revs), { pend: 1, ok: 1, upd: 1, fz: 0 });
+});
+
+test("A76 同关口两份及以上待签署合成一行，件数不变", () => {
+  const ts = [{ id: "card:1", type: "card" }, { id: "sign:D5", type: "signoff" }, { id: "sign:D2", type: "signoff" }, { id: "sign:D6", type: "signoff" }];
+  const gs = [{ phase: 3, items: [{ deliverable: "D5" }, { deliverable: "D6" }] }, { phase: 1, items: [{ deliverable: "D2" }] }];
+  const rows = groupSign(ts, gs);
+  assert.deepEqual(rows.map((r) => r.t?.id || `gate:${r.g.phase}`), ["card:1", "gate:3", "sign:D2"]);
+  assert.deepEqual(groupSign(ts, undefined).map((r) => r.t.id), ts.map((t) => t.id));
 });
