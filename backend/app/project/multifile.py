@@ -549,8 +549,8 @@ def _draft(db: Session, user: User, project: Project, f: DeliverableFile, run: A
         raise _Retry("模型暂不可用") from e
     if c.demo:
         raise _Failed("未配置大模型")
-    if guard.check(c.text).blocked:
-        raise _Failed("模型输出命中机密级内容，未保存")
+    if (hit := guard.check(c.text)).blocked:                 # #693：报类别不报原文
+        raise _Failed(f"模型输出命中机密级内容（{hit.labels()}），未保存")
     try:
         chapters, forms, gaps = parse_file(c.text, f.title)
     except runs.StepRetry as e:

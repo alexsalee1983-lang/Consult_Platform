@@ -17,7 +17,7 @@ from app.main import app
 from app.models import AuditLog, Deliverable, Project
 from app.project import quality
 from app.seed import DELIVERABLES, seed_signed_sample
-from app.services import gateway, jobs
+from app.services import gateway, guard, jobs
 
 from .conftest import create_user, logged_in_client
 
@@ -241,6 +241,21 @@ def test_bad_format_retries_then_fails_and_duplicate_refused(team, model):
     assert not e.value.retry
     rv = member.get(_url(code, f"reviews/{rid}")).json()
     assert rv["status"] == "failed" and "格式" in rv["error"]
+
+
+def test_blocked_review_output_reports_category_not_text(team, model):
+    """#693：评审输出命中机密级，评审失败，错误只带命中类别不带原文。"""
+    code, member, *_ = team
+    _draft(member, code)
+    model.reply = REVIEW + chr(10) + "堡垒机 admin/Abc@12345"
+    rid = member.post(_url(code, "reviews")).json()["id"]
+    ctx = jobs.JobContext(job_id=0, kind=quality.JOB_KIND, attempt=quality.MAX_ATTEMPTS, project_code=code,
+                          created_by="")
+    with pytest.raises(jobs.JobError):
+        quality._review_job({"review_id": rid}, ctx)
+    rv = member.get(_url(code, f"reviews/{rid}")).json()
+    assert rv["status"] == "failed" and guard.check(model.reply).labels() in rv["error"]
+    assert "Abc@12345" not in rv["error"]
 
 
 def test_gateway_failure_keeps_reason(team, model):

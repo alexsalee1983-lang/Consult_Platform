@@ -623,8 +623,8 @@ def _execute(db: Session, user: User, project: Project, run: AgentRun, step: Ste
         raise StepRetry(f"模型暂不可用（{e}）") from e
     if c.demo:
         raise StepFailed("未配置大模型，交付链不能运行")
-    if guard.check(c.text).blocked:
-        raise StepFailed("模型输出命中机密级内容，未保存")
+    if (hit := guard.check(c.text)).blocked:                 # #693：报类别不报原文
+        raise StepFailed(f"模型输出命中机密级内容（{hit.labels()}），未保存")
     default_title = deliverables.get_deliverable(db, project, step.deliverable).title if step.deliverable else step.name
     sections, cards = parse_output(c.text, default_title)
     db.refresh(run)                                     # 模型调用期间可能被取消：取消了就什么也不写

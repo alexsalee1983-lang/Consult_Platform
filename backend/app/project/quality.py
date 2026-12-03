@@ -717,8 +717,8 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
         c = res.completion
         if c.demo:
             raise ReviewFailed("未配置大模型，不能做质量评审")
-        if guard.check(c.text).blocked:
-            raise ReviewFailed("模型输出命中机密级内容，未保存")
+        if (hit := guard.check(c.text)).blocked:                 # #693：报类别不报原文
+            raise ReviewFailed(f"模型输出命中机密级内容（{hit.labels()}），未保存")
         agent_issues, counts = res.data
         downgraded = review_issues.apply_closed_categories(agent_issues, counts)
         capped = review_issues.apply_profile(agent_issues, counts, profile)     # 按交付件评审档案（A13）
