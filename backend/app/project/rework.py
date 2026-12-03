@@ -7,6 +7,9 @@
 - 意图识别（第 3 条）：比较本章最近一次人工修改与上一版——数字、日期、来源标注变了算“事实”，把引用同一证据的
   其他章标“需更新”（loops.on_upstream_change，门禁拦签署，改写后清空）；称呼、视角或详略（长度变化过半）变了算
   “口径”，界面问“全项目都这样改？”，确认后走现有定制项入口（POST /customizations，口径类）；其余为“措辞”，只改这一处。
+- 事实更正回写（五期 A80，审计第三节第 13 条）：事实类改动里数值“旧→新”命中 D3 结构化真源里带编号的事实（陈述含旧值，
+  且证据编号与本章引用相交或本章提到该事实编号）时，给 D3 发“事实更正”卡（loops.platform_card，同一处只发一次）；
+  选 A 由平台把该事实陈述里的旧值改为新值，经 deliverables.write_structured 出 D3 新版本（D3 已签署的不发卡）。
 - 不满意刷新（第 8 条）：先问原因（4 类），前三类转去改事实、定制项、组件清单，只有“写得不好”才排后台任务重新起草；
   重新起草跳过人工定稿章，经报告与汇报 Agent 改写（沿用 revise._rewrite，模型只经 agents/call.py，写入只经
   deliverables.write_section），生成新版本，版本差异与一键回退用已有 diff 接口和本模块 rollback；同一章连续刷新
@@ -27,9 +30,9 @@ from ..agents import call, runtime, tools
 from ..core import audit
 from ..core.db import SessionLocal
 from ..core.permissions import membership
-from ..models import Deliverable, DeliverableSection, Job, Project, User
+from ..models import Confirmation, Deliverable, DeliverableSection, Job, Project, User
 from ..services import gateway, jobs
-from . import deliverables, loops, quality, review_issues, revise, revision_features
+from . import deliverables, loops, quality, review_issues, revise, revision_features, structured
 
 JOB_KIND = "deliverable.refresh"
 AGENT = revise.AGENT
@@ -48,6 +51,10 @@ HANDOFF_HINT = f"同一章已连续刷新 {REFRESH_MAX} 轮，请人工改写或
 TONE_WORDS = ("贵行", "贵司", "贵公司", "贵单位", "客户", "甲方", "我方", "我司", "我们", "本公司", "你们", "您")
 _FACT_TOKEN = re.compile(r"\[[^\]]+\]|\d+(?:\.\d+)?%?|\d{4}[-年/]\d{1,2}")
 _EV_CODE = re.compile(r"\[((?:I|D|O|S)-\d+)")
+_VALUE = re.compile(r"\d{4}[-年/]\d{1,2}|\d+(?:\.\d+)?%?")
+_BRACKET = re.compile(r"\[([^\]]+)\]")
+FACT_FIX = "事实更正"
+FACT_FIX_MAX = 5
 _SENT = re.compile(r"[^。！？!?\n]+[。！？!?]?")
 MIN_SENTENCE = 20
 RANK = {"门禁提醒": 0, "评审问题": 1, "来源核对不到": 1, "缺正文": 1, "无来源句子": 2, "低置信": 2}
@@ -182,6 +189,7 @@ def detect(db: Session, user: User, project: Project, d: Deliverable, seq: int) 
                     targets.append((other.code, x.seq))
         if targets:
             marked = loops.on_upstream_change(db, project, f"事实更正：{d.code} 第 {seq} 章", targets)
+        out["fact_cards"] = _fact_fix_cards(db, user, project, d, seq, prev.body, cur.body)
     ratio = 1 - difflib.SequenceMatcher(None, prev.body, cur.body, autojunk=False).ratio()
     learned = revision_features.record_rework(db, project, d, seq, out["intent"], prev.body, cur.body, ratio)
     audit.record(db, actor=user.username, action="deliverable.edit_intent", result="allowed",
@@ -189,6 +197,80 @@ def detect(db: Session, user: User, project: Project, d: Deliverable, seq: int) 
                  intent=out["intent"], marked=marked, learned=learned)
     db.commit()
     return {**out, "marked": marked, "ask_project_wide": out["intent"] == TONE}
+
+
+# ---- 事实更正回写 D3 结构化真源（五期 A80） ----
+
+def _value_pairs(old: str, new: str) -> list[tuple[str, str]]:
+    """改掉的数值与改成的数值按出现顺序配对；两边个数不同（增删而非更正）不配。"""
+    a, b = Counter(_VALUE.findall(old)), Counter(_VALUE.findall(new))
+    gone = [t for t in _VALUE.findall(old) if (a - b)[t]]
+    came = [t for t in _VALUE.findall(new) if (b - a)[t]]
+    gone, came = list(dict.fromkeys(gone)), list(dict.fromkeys(came))
+    return list(zip(gone, came, strict=True)) if gone and len(gone) == len(came) else []
+
+
+def _d3_facts(db: Session, project: Project) -> list[structured.Fact]:
+    data = structured.load(db, project.id, "D3")
+    try:
+        return structured.FactSheet.model_validate(data).facts if data is not None else []
+    except ValueError:                              # 旧格式真源不回写
+        return []
+
+
+def _fact_fix_cards(db: Session, user: User, project: Project, d: Deliverable, seq: int, old: str, new: str) -> int:
+    d3 = deliverables.get_deliverable(db, project, "D3")
+    pairs = _value_pairs(old, new)
+    if d3 is None or d3.status == "signed" or not pairs:
+        return 0
+    refs = {x.strip() for m in _BRACKET.findall(old) for x in re.split(r"[、,，;；\s]+", m) if x.strip()}
+    sent = 0
+    for f in _d3_facts(db, project):
+        for was, now in pairs:
+            if was not in _VALUE.findall(f.statement):
+                continue
+            if not (refs & set(f.evidence) or re.search(rf"(?<![\w-]){re.escape(f.id)}(?![\w-])", old)):
+                continue
+            _, created = loops.platform_card(
+                db, project, FACT_FIX, f"D3:{f.id}:{was}>{now}"[:64], f"D3 事实 {f.id} 是否同步更正为“{now}”",
+                ["同步更正 D3 事实清单（平台改结构化真源，出 D3 新版本）", "不改，只改本处"], "A",
+                f"{d.code} 第 {seq} 章把“{was}”改为“{now}”，D3 事实 {f.id}（证据 {'、'.join(f.evidence) or '无'}）仍写“{was}”。",
+                f"选 A：平台把 D3 事实 {f.id} 里的“{was}”改为“{now}”，D3 出新版本；选 B：D3 不改", user.username,
+                deliverable="D3", once=True)
+            sent += int(created)
+            if sent >= FACT_FIX_MAX:
+                return sent
+    return sent
+
+
+def on_card_resolved(db: Session, user: User, c: Confirmation) -> None:
+    """“事实更正”卡选 A：改 D3 结构化真源里该事实的陈述并出新版本。失败（D3 已签署、校验不过）只记审计。"""
+    if c.agent_code or c.kind != FACT_FIX or c.choice != "A":
+        return
+    try:
+        _, fid, change = c.subject.split(":", 2)
+        was, now = change.split(">", 1)
+    except ValueError:
+        return
+    project = c.project
+    d3 = deliverables.get_deliverable(db, project, "D3")
+    data = structured.load(db, project.id, "D3")
+    facts = data.get("facts") if isinstance(data, dict) else None
+    hit = next((f for f in facts or [] if isinstance(f, dict) and f.get("id") == fid), None)
+    if d3 is None or hit is None or was not in _VALUE.findall(str(hit.get("statement", ""))):
+        result = "skipped"
+    else:
+        swapped = _VALUE.sub(lambda m: now if m.group(0) == was else m.group(0), str(hit["statement"]))
+        fixed = {**data, "facts": [{**f, "statement": swapped} if f is hit else f for f in facts or []]}
+        try:
+            deliverables.write_structured(db, user, project, d3, fixed, note=f"事实更正（确认卡 {c.id}）")
+            result = "allowed"
+        except deliverables.DeliverableError:
+            db.rollback()
+            result = "failed"
+    audit.record(db, actor=user.username, action="deliverable.fact_fix", result=result, project_code=project.code,
+                 confirmation_id=c.id, deliverable="D3", fact=fid)
+    db.commit()
 
 
 # ---- 不满意刷新 ----

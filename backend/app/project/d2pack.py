@@ -26,7 +26,7 @@ from ..core.db import utcnow
 from ..models import Confirmation, Deliverable, Project, User
 from ..models.survey import D2Basis, SurveyQuestion
 from ..services import guard
-from . import agenda, survey
+from . import agenda, intake, survey
 from . import deliverables as dsvc
 
 PLATFORM = "platform"
@@ -117,6 +117,59 @@ def _excluded(role: str, exclude: str) -> bool:
 def roles(project: Project, basis: dict[str, Any]) -> list[str]:
     """受访角色：产品 personas 去掉不访谈范围里写到的角色。"""
     return [r for r, _ in agenda.personas(project) if not _excluded(r, basis["exclude"])]
+
+
+# ---------- 评估范围（五期 A77） ----------
+
+def _d1_scope(db: Session, project: Project) -> tuple[str, str] | None:
+    """已签 D1“范围确认”章里“服务范围”“不包含事项”两节的列表项；读不出返回 None。"""
+    d1 = _deliverable(project, "D1")
+    if d1 is None or d1.status != "signed":
+        return None
+    sec = next((s for s in d1.sections if "范围" in s.title and s.current_version), None)
+    cur = dsvc.get_version(sec) if sec is not None else None
+    if cur is None:
+        return None
+    parts: dict[str, list[str]] = {"in": [], "out": []}
+    part: str | None = None
+    for line in cur.body.splitlines():
+        t = line.strip()
+        if t.startswith("#"):
+            part = "in" if "服务范围" in t else "out" if "不包含" in t else None
+        elif part and t.startswith(("- ", "* ")):
+            parts[part].append(t[2:].strip())
+    return ("\n".join(parts["in"]), "\n".join(parts["out"])) if parts["in"] or parts["out"] else None
+
+
+def scope(db: Session, project: Project) -> tuple[str, str, str] | None:
+    """调研评估范围（范围、不包含项、来源）。优先级：D1 已签以 D1 为准（签署版是双方书面确认的范围，顾问可能已按
+    澄清结果改过要点卡的写法）；D1 未签或读不出范围章时用驱动 D1 的要点卡（intake.prefill_card，只取已核对 /
+    合同外新增的要点，待澄清和合同未写明的不算）；都没有返回 None（不限范围）。"""
+    got = _d1_scope(db, project)
+    if got is not None:
+        return (*got, "D1 启动包")
+    card = intake.prefill_card(db, project)
+    if card is None:
+        return None
+    fields = card.fields or {}
+
+    def val(k: str) -> str:
+        item = fields.get(k) or {}
+        return str(item.get("value") or "").strip() if item.get("state") in ("verified", "extra", "") else ""
+    inside, outside = val("scope"), val("exclusions")
+    return (inside, outside, "合同要点卡") if inside or outside else None
+
+
+def excluded_domains(db: Session, project: Project, domains: set[str]) -> set[str]:
+    """不评估的域：不包含项里点名的域；范围里点名了某些域时，没点名的域也不评估。范围没点名任何域时不收窄。"""
+    sc = scope(db, project)
+    if sc is None:
+        return set()
+    inside, outside, _ = sc
+    domains = {d for d in domains if d}
+    out = {d for d in domains if d in outside}
+    named = {d for d in domains if d in inside}
+    return out | (domains - named if named else set())
 
 
 def _cell(s: str) -> str:

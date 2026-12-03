@@ -114,10 +114,28 @@ def _project_read(ctx: ToolContext, args: dict) -> dict:
     if p.tier == "strict":  # 严格档：只给项目画像，事实只来自摘要卡（M4 ④，经 project.evidence 读取）
         return {"project": card, "note": "严格档项目：客户事实只来自去标识摘要卡（经 project.evidence 读取 S-xx），"
                                          "输出一律用占位符"}
-    return {"project": card,
+    return {"project": card, "contract": _contract_points(ctx.db, p),
             "deliverables": [{"code": d.code, "title": d.title, "status": d.status} for d in p.deliverables],
             "open_confirmations": [{"id": c.id, "kind": c.kind, "title": c.title} for c in p.confirmations
                                    if c.status == "open"]}
+
+
+CONTRACT_KEYS = ("scope", "exclusions", "roles")   # 五期 A80（审计 #3）：项目卡的合同范围、不包含项、关键干系人
+
+
+def _contract_points(db: Session, p: Project) -> dict[str, str]:
+    """要点卡已核对的字段（最新一张已核对的卡里状态为“已核对”的）；A77 合并后改为 D1 已签优先（d2pack.scope）。
+    要点卡保存时已过机密级检测，人员只写角色。"""
+    from ..project import intake                   # 延迟导入免循环（intake → agents.call）
+
+    card = intake._checked(db, p)
+    fields = (card.fields or {}) if card is not None else {}
+    out = {}
+    for k in CONTRACT_KEYS:
+        f = fields.get(k) or {}
+        if f.get("state") == "verified" and (v := str(f.get("value", "")).strip()):
+            out[k] = v
+    return out
 
 
 def _int_arg(args: dict, name: str, default: int) -> int:

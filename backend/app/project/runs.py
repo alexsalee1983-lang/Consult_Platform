@@ -447,6 +447,8 @@ def _step_inputs(db: Session, project: Project, run: AgentRun, step: Step) -> tu
         joined = joined[:INPUT_CHARS * max(2, len(blocks))]
     if step.deliverable == briefing.DELIVERABLE and (pts := briefing.points(db, project)):
         joined = f"{pts}\n\n{joined}"        # 四期 A39：D8 先给真源要点，全文仍作背景
+    if pts := briefing.findings_points(db, project, step.deliverable):
+        joined = f"{pts}\n\n{joined}"        # 五期 A80：D5 / D6 / D7 以顾问确认后的发现表为准
     if step.deliverable == "D7" and multifile.MEASURE_SOURCE not in drops and (rows := multifile.measure_block(db, project)):
         joined = f"{rows}\n\n{joined}"       # 五期 A68：D6 文件清单成 D7 措施行
     return joined, f"{step.query} {head[:200]}"
@@ -576,10 +578,13 @@ def _execute(db: Session, user: User, project: Project, run: AgentRun, step: Ste
     try:
         if "evidence" in step.inputs:
             material, record.refs["evidence"] = _evidence_input(db, user, project, step, doc)
-            if not material:
+            answers = briefing.answer_points(db, project) if step.deliverable == "D3" else ""   # 五期 A80：答案池进 D3
+            if not material and not answers:
                 _ask_for_evidence(db, user, project, run, step, record)
                 return
-            inputs, query = f"# 本项目证据\n\n{injection.as_data('本项目证据', material)}", step.query
+            inputs = "\n\n".join(x for x in (
+                answers, f"# 本项目证据\n\n{injection.as_data('本项目证据', material)}" if material else "") if x)
+            query = step.query
         else:
             inputs, query = _step_inputs(db, project, run, step)
         kb_block, refs = knowledge.retrieve(db, user, step.agent, project, query)

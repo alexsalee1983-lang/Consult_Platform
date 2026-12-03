@@ -176,14 +176,82 @@ def prefill_values(product: object | None, project: Project | None = None,
     return out
 
 
+_SIDE = re.compile(r"^(我方|乙方|客户方|甲方)\s*[:：]?\s*")
+CARD_USE = ("verified", "extra", "")        # 已核对 / 合同外新增：按卡预填；合同未写明回落默认；待澄清看回填答案
+
+
+def _lines(value: str) -> list[str]:
+    return [x for x in (y.strip().lstrip("-*•").strip() for y in value.splitlines()) if x]
+
+
+def _card_value(f: Field, value: str, base: str) -> str:
+    """要点卡或澄清答案按表单字段类型整理；表格：交付件对上产品那一行就沿用，角色我方仍按项目成员。"""
+    if f.type == "text":
+        return " ".join(value.split())[:MAX_FIELD["text"]]
+    if f.type == "textarea":
+        return value.strip()[:MAX_FIELD["textarea"]]
+    lines = _lines(value)
+    if f.type == "list" or f.key not in ("deliverables", "roles"):
+        return "\n".join(lines)
+    rows = base.splitlines()
+    if f.key == "deliverables":
+        def hit(x: str) -> str:
+            for r in rows:
+                head = r.split("｜")[0].split(maxsplit=1)
+                if head and (re.search(rf"\b{re.escape(head[0])}\b", x) or (len(head) > 1 and head[1] in x)):
+                    return r
+            return f"{x}｜｜客户项目负责人｜书面确认"
+        return "\n".join(dict.fromkeys(x if "｜" in x else hit(x) for x in lines))
+    ours, ours_card, theirs = [r for r in rows if r.startswith("我方｜")], [], []
+    for x in lines:
+        m = _SIDE.match(x)
+        if "｜" in x:
+            (ours_card if x.startswith("我方") else theirs).append(x)
+        elif m and m.group(1) in ("我方", "乙方"):
+            ours_card.append(f"我方｜{x[m.end():]}｜")
+        else:
+            theirs.append(f"客户方｜{x[m.end():] if m else x}｜")
+    theirs = theirs or [r for r in rows if r.startswith("客户方｜")]
+    return "\n".join((ours or ours_card) + theirs)
+
+
+def card_prefill(form: Form, card: dict, answers: dict[str, str], base: dict[str, str]) -> dict[str, tuple[str, str]]:
+    """五期 A77：要点卡（intake.d1_card：{label, fields: {D1 字段: {value, state}}}）与 A40 回填答案 → {字段: (初值, 提示)}。
+    已核对 / 合同外新增 → 卡上的值；待澄清或合同未写明 → 有明确回填答案用答案（表格字段答案放提示，表格不动），
+    待澄清没答案 → 留空并提示；合同未写明没答案 → 不在返回里，沿用产品默认预填。"""
+    note = f"已按{card['label']}预填，可改"
+    out: dict[str, tuple[str, str]] = {}
+    for f in form.fields():
+        item = card["fields"].get(f.key) or {}
+        value, state = str(item.get("value") or "").strip(), str(item.get("state") or "")
+        default = base.get(f.prefill) or f.default
+        ans = answers.get(f.key, "")
+        if value and state in CARD_USE:
+            out[f.key] = (_card_value(f, value, default), note)
+        elif ans and state in ("clarify", "unstated", ""):
+            out[f.key] = ((default, f"需求澄清答案：{ans}；请据此调整") if f.type == "table"
+                          else (_card_value(f, ans, default), "已按需求澄清回填答案预填，可改"))
+        elif state == "clarify":
+            out[f.key] = ("", "要点卡标“待与客户澄清”：待与客户澄清后填写")
+    return out
+
+
 def schema(form: Form, tier: str = "standard", product: object | None = None, project: Project | None = None,
-           members: Sequence[tuple[str, str]] = ()) -> dict:
+           members: Sequence[tuple[str, str]] = (), card: dict | None = None,
+           answers: dict[str, str] | None = None) -> dict:
+    """card 为 None（没有已核对的要点卡）时行为与 A28 一致；有卡时返回 card（版本、是否临时卡），前端据此不再给“按合同生成”。"""
     pre = prefill_values(product, project, members)
+    by_card = card_prefill(form, card, answers or {}, pre) if card else {}
+
+    def default(f: Field) -> str:
+        return by_card[f.key][0] if f.key in by_card else (pre.get(f.prefill) or f.default)
     return {"code": form.code, "title": form.title,
+            "card": {"version": card["version"], "provisional": card["provisional"]} if card else None,
             "sections": [{"title": s.title, "fixed": s.fixed_for(tier), "drafted_by_agent": not s.fields and not s.fixed_for(tier),
                           "fields": [{"key": f.key, "label": f.label, "type": f.type, "required": f.required,
-                                      "hint": f.hint, "max": MAX_FIELD[f.type], "columns": list(f.columns), "example": f.example,
-                                      "default": pre.get(f.prefill) or f.default}
+                                      "hint": by_card[f.key][1] if f.key in by_card else f.hint,
+                                      "max": MAX_FIELD[f.type], "columns": list(f.columns), "example": f.example,
+                                      "default": default(f)}
                                      for f in s.fields]}
                          for s in form.sections]}
 

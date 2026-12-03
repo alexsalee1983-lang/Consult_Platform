@@ -37,6 +37,7 @@ from ..project import customizations as cust_svc
 from ..project import retention
 from ..project import runs as run_svc
 from ..project import revise as revise_svc
+from ..project import rework
 from ..schemas import PHASES, ConfirmationOut, ProjectDetail, ProjectOut, ResolveIn
 
 router = APIRouter(prefix="/api", tags=["projects"], dependencies=[Depends(require_business)])
@@ -285,6 +286,7 @@ def resolve(cid: int, body: ResolveIn, db: Session = Depends(get_db), user: User
     loops.on_card_resolved(db, user, c)        # 四期 A31：系统卡选重新运行、修订冲突选手工合并
     consistency.on_card_resolved(db, user, c)  # 五期 A62：一致性核对选 A，该章标需更新
     freeze.on_card_resolved(db, user, c)       # 五期 A66：影响卡选刷新，受影响章标“需更新”
+    rework.on_card_resolved(db, user, c)       # 五期 A80：事实更正卡选 A，平台改 D3 结构化真源
     return _conf_out(c)
 
 

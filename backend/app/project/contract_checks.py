@@ -572,6 +572,19 @@ def minutes_state(db: Session, project: Project) -> dict:
     return {"status": job.status, "error": job.last_error, "result": result}
 
 
+def d1_answers(db: Session, project: Project) -> dict[str, str]:
+    """五期 A77：最近一次纪要回填里答案明确、不冲突的（filled），按 checks.yaml 的 d1 对应到 D1 表单字段。
+    含糊或冲突的（confirm）、按默认写法的不算；会上勾选的回填结果不落库，这里取不到。"""
+    result = minutes_state(db, project).get("result") or {}
+    d1 = {f["key"]: f.get("d1") for f in _read("checks").get("fields") or () if f.get("d1")}
+    out: dict[str, str] = {}
+    for row in result.get("filled") or ():
+        key, answer = d1.get(str(row.get("field") or "")), str(row.get("answer") or "").strip()
+        if key and answer and key not in out:
+            out[key] = answer
+    return out
+
+
 @jobs.handler(JOB_KIND)
 def _job(payload: dict, ctx: jobs.JobContext) -> None:
     with SessionLocal() as db:
