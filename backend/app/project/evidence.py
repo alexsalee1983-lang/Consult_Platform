@@ -24,6 +24,7 @@ import json
 import re
 import unicodedata
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
@@ -81,8 +82,10 @@ def _refuse_strict(db: Session, user: User, project: Project, action: str) -> No
         raise EvidenceError(422, STRICT_REFUSAL)
 
 
-def _require_auth(db: Session, user: User, project: Project, action: str) -> None:
-    """四期 A32 授权不先行：附件一、附件三（严格档附件二）签署前不收客户资料（立项依据不经这里）。"""
+def _require_auth(db: Session, user: User, project: Project, action: str,
+                  error: Callable[[int, str], Exception] | None = None) -> None:
+    """四期 A32 授权不先行：附件一、附件三（严格档附件二）签署前不收客户资料（立项依据不经这里）。
+    五期 A79：调研回传、会议纪要、会上勾选、客户批注与意见、签字凭证、客户确认记录同样在开头调用；error 换成调用方的异常类。"""
     from . import intake
 
     why = intake.data_refusal(db, project)
@@ -90,7 +93,7 @@ def _require_auth(db: Session, user: User, project: Project, action: str) -> Non
         audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
                      reason="authorization_missing")
         db.commit()
-        raise EvidenceError(422, why)
+        raise (error or EvidenceError)(422, why)
 
 
 def _guard(db: Session, user: User, project: Project, action: str, text: str, saved_note: str, **meta) -> None:

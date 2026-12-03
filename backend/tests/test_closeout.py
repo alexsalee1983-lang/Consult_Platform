@@ -73,3 +73,55 @@ def test_only_manager_can_terminate(pm):
     with logged_in_client(app, member) as m:
         assert m.post(f"/api/projects/{code}/terminate", json={"reason": "x"}).status_code == 403
         assert m.get(f"/api/projects/{code}/closeout").status_code == 200
+
+
+def _card(code: str, **values: str) -> None:
+    from app.models import ContractCard
+
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        n = len(list(db.scalars(select(ContractCard).where(ContractCard.project_id == p.id))))
+        db.add(ContractCard(project_id=p.id, version=n + 1, provisional=False, basis_kind="contract", status="checked",
+                            fields={k: {"value": v, "state": "verified"} for k, v in values.items()},
+                            created_by="closeout-test", checked_by="closeout-test", checked_at=utcnow()))
+        db.commit()
+
+
+def test_closeout_acceptance_items_must_all_be_ticked(pm):
+    """五期 A79（审计第三节第 9 条）：结项逐条对照要点卡验收标准，未勾完 ready=False；勾选只记条目哈希。"""
+    from app.models import AuditLog
+
+    code, c = pm
+    _card(code, acceptance="1. D4 经甲方书面确认；2. D5 经甲方书面确认\n3、培训完成并签到")
+    items = c.get(f"/api/projects/{code}/closeout").json()["acceptance_items"]
+    assert [i["text"] for i in items] == ["D4 经甲方书面确认", "D5 经甲方书面确认", "培训完成并签到"]
+    assert not any(i["checked"] for i in items)
+    for i in items[:2]:
+        r = c.post(f"/api/projects/{code}/closeout/acceptance", json={"item": i["key"], "checked": True})
+        assert r.status_code == 200, r.text
+    cl = c.get(f"/api/projects/{code}/closeout").json()
+    assert [i["checked"] for i in cl["acceptance_items"]] == [True, True, False]
+    assert cl["acceptance_unchecked"] == 1 and cl["ready"] is False
+    # 取消勾选
+    c.post(f"/api/projects/{code}/closeout/acceptance", json={"item": items[0]["key"], "checked": False})
+    assert c.get(f"/api/projects/{code}/closeout").json()["acceptance_unchecked"] == 2
+    assert c.post(f"/api/projects/{code}/closeout/acceptance", json={"item": "nope", "checked": True}).status_code == 422
+    with SessionLocal() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.project_code == code,
+                                                 AuditLog.action == "closeout.acceptance")).all()
+    assert len(rows) == 3 and all("甲方" not in r.detail for r in rows)          # 审计不记原文
+    # 验收标准改了：旧勾选不再算数
+    _card(code, acceptance="D4 经甲方书面确认并盖章")
+    assert c.get(f"/api/projects/{code}/closeout").json()["acceptance_unchecked"] == 1
+
+
+def test_closeout_acceptance_only_manager(pm):
+    code, _ = pm
+    _card(code, acceptance="D4 经甲方书面确认")
+    member = logged_in_client(app, create_user(("consultant",), {code: "member"}))
+    try:
+        key = member.get(f"/api/projects/{code}/closeout").json()["acceptance_items"][0]["key"]
+        assert member.post(f"/api/projects/{code}/closeout/acceptance",
+                           json={"item": key, "checked": True}).status_code == 403
+    finally:
+        member.__exit__(None, None, None)

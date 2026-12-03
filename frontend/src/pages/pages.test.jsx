@@ -91,6 +91,15 @@ test("待办按影响排序：卡住下游越多越靠前，同影响确认卡�
   expect(todos(PANO).map((t) => [t.id, t.impact])).toEqual([["card:7", 3], ["card:8", 2], ["sign:D1", 0]]);
 });
 
+test("五期 A79：里程碑周次超期时顶部显示“预警”，悬停看原因", async () => {
+  stubOverview();
+  stub.panorama = async () => ({ ...PANO, schedule: { week: 4, late: true, reasons: ["启动阶段计划第 2 周结束，现在第 4 周仍未完成"] } });
+  const c = await render(<Overview code="BANK-A" />);
+  const chip = c.querySelector('section[aria-label="项目进度"] .chip');
+  expect(chip.textContent).toContain("预警");
+  expect(chip.getAttribute("title")).toContain("第 2 周结束");
+});
+
 test("全景三块：顶部一行（第 N 周 · 阶段、还差几件、按期）→ 关口进度线 → 过关口还差 + 待我处理；泳道图与行动条已取消", async () => {
   stubOverview();
   const c = await render(<Overview code="BANK-A" />);
@@ -390,6 +399,22 @@ test("启动包两种成稿入口：大纲上方并排“从合同生成”“�
   Object.defineProperty(input, "files", { value: [new File(["合同"], "合同.docx")] });
   await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
   expect(calls).toEqual(["form", "合同.docx"]);
+});
+
+test("五期 A77：有已核对的合同要点卡时不再给“按合同生成”，表单里说明已按要点卡预填", async () => {
+  const { StartChoices, default: DeliverableForm } = await import("../components/DeliverableForm.jsx");
+  const form = { ...D1_FORM, card: { version: 2, provisional: false } };
+  const el = await render(<StartChoices form={form} onForm={() => {}} onContract={() => {}} />);
+  const box = el.querySelector('[aria-label="成稿方式"]');
+  expect(box.textContent).toContain("按表单成稿");
+  expect(box.textContent).not.toContain("按合同生成");
+  expect(box.querySelector('input[aria-label="合同文件"]')).toBeNull();
+  const f = await render(<DeliverableForm code="BANK-A" dcode="D1" form={form} onDone={() => {}} onCancel={() => {}} />);
+  expect(f.querySelector('input[aria-label="合同文件"]')).toBeNull();
+  expect(f.textContent).toContain("已按合同要点卡（第 2 版）预填");
+  const tmp = await render(<DeliverableForm code="BANK-A" dcode="D1" form={{ ...D1_FORM, card: { version: 1, provisional: true } }}
+    onDone={() => {}} onCancel={() => {}} />);
+  expect(tmp.textContent).toContain("先行启动临时要点卡");
 });
 
 test("启动包两种成稿入口：已有正文时不给按钮，说明原因（表单只用于首次成稿）", async () => {

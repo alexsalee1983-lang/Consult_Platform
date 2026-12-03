@@ -191,11 +191,16 @@ def project_product(db: Session, project: Project) -> str:
 
 
 def select_questions(db: Session, project: Project) -> list[SurveyQuestion]:
-    """按项目画像选题：产品对上（配置快照的产品代号，没有快照按服务产品名推），行业由题目的行业变体换题面。"""
+    """按项目画像选题：产品对上（配置快照的产品代号，没有快照按服务产品名推），行业由题目的行业变体换题面；
+    评估域按范围收窄（五期 A77）。"""
     product = project_product(db, project)
     rows = db.scalars(select(SurveyQuestion).where(SurveyQuestion.enabled.is_(True)).order_by(SurveyQuestion.qid))
-    return [q for q in rows if product in q.products
-            and (not q.industries or project.industry in q.industries)]
+    qs = [q for q in rows if product in q.products and (not q.industries or project.industry in q.industries)]
+    # 五期 A77：按范围与不包含项去掉不评估的域（D1 已签以 D1 为准，否则用要点卡；见 d2pack.scope）；
+    # 范围写法把所有题都排除时不收窄，免得调研包出不来
+    from .d2pack import excluded_domains
+    out = excluded_domains(db, project, {question_meta(q).get("domain") or "" for q in qs})
+    return [q for q in qs if (question_meta(q).get("domain") or "") not in out] or qs
 
 
 # ---------- 调研包 ----------
@@ -336,6 +341,8 @@ def import_results(db: Session, user: User, project: Project, pack_code: str, gi
                    responses: list[ResponseIn], channel: str = "onsite",
                    on_rows: Callable[[list[SurveyAnswer], list[str]], None] | None = None) -> dict:
     """on_rows(新答案, “不清楚”题号)：校验全过、答案落库后在同一事务里调用（E3② 自评包记导入的答案编号）。"""
+    from .evidence import _require_auth
+    _require_auth(db, user, project, "survey.results", SurveyError)     # 五期 A79 授权不先行（含严格档）
     pack = db.scalar(select(SurveyPack).where(SurveyPack.project_id == project.id, SurveyPack.code == pack_code))
     if pack is None:
         raise SurveyError(404, "调研包不存在")

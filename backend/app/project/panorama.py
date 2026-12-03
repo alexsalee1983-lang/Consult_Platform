@@ -260,4 +260,11 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
     return {"project": code, "product": snap["product"], "product_name": snap["product_name"],
             "current": col_id[cur_stage] if cur < len(order) else "", "columns": columns, "lanes": lanes,
             "nodes": nodes, "edges": edges, "my_lanes": ["consultant", "manager"] if is_pm else ["consultant"],
-            "auto_done": auto_done(db, {project.id}), "can_manage_runs": is_pm}
+            "auto_done": auto_done(db, {project.id}), "can_manage_runs": is_pm,
+            "schedule": _schedule(db, project)}
+
+
+def _schedule(db: Session, project: Project) -> dict:
+    """五期 A79：按里程碑周次比对出“按期 / 预警”（stages.schedule，D1 正文或要点卡）。"""
+    from . import stages
+    return stages.schedule(db, project)

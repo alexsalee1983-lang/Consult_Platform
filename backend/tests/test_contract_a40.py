@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.agents import call
 from app.core.db import SessionLocal
 from app.main import app
-from app.models import AuditLog, Job
+from app.models import AuditLog, ContractCard, Job, Project
 from app.project import contract_checks as cc
 from app.services import gateway, jobs, storage
 
@@ -135,6 +135,20 @@ def test_docx_lists_questions_with_recommended(proj_client):
 
 # ---- 接口 ----
 
+def _store(code: str, card: dict) -> None:
+    """五期 A78：接口读库内已核对要点卡；把 checks.yaml 键的测试卡换回 A32 键存成已核对卡。"""
+    back = {v: k for k, v in cc.CARD_KEYS.items()}
+    state = {v: k for k, v in cc.STATUS_OF.items()}
+    fields = {back[k]: {"value": v["value"], "state": state.get(v["status"], "verified"), "source": "测试"}
+              for k, v in card.items() if k in back}
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        n = len(list(db.scalars(select(ContractCard.id).where(ContractCard.project_id == p.id))))
+        db.add(ContractCard(project_id=p.id, version=n + 1, provisional=False, basis_kind="manual", status="checked",
+                            fields=fields, created_by="t", checked_by="t"))
+        db.commit()
+
+
 @pytest.fixture()
 def proj_client():
     code = _new_project()
@@ -143,28 +157,32 @@ def proj_client():
 
 def test_api_check_and_docx(proj_client):
     code, c = proj_client
-    r = c.post(f"/api/projects/{code}/contract/check", json={"card": _card(goal={"value": "", "status": "合同未写明"},
-                                                                             payment="一次性支付")})
+    _store(code, _card(goal={"value": "", "status": "合同未写明"}, payment="一次性支付"))
+    r = c.post(f"/api/projects/{code}/contract/check", json={"card": _card()})     # 前端传的卡不算数
     assert r.status_code == 200, r.text
     body = r.json()
-    assert not body["blocked"] and body["questions"][0]["field"] == "goal"
-    assert [t["check"] for t in body["todo"]] == ["K-03"] and body["note"] == cc.PASSED_NOTE
-    r = c.post(f"/api/projects/{code}/contract/clarifications.docx", json={"card": _card(goal="")})
+    assert not body["blocked"] and "goal" in [q["field"] for q in body["questions"]]
+    assert "K-03" in [t["check"] for t in body["todo"]] and body["note"] == cc.PASSED_NOTE
+    r = c.post(f"/api/projects/{code}/contract/clarifications.docx")
     assert r.status_code == 200 and r.content[:2] == b"PK"
     with SessionLocal() as db:
         a = db.scalars(select(AuditLog).where(AuditLog.action == "contract.clarify_export",
                                               AuditLog.project_code == code)).one()
         assert "建立安全运营体系" not in (a.detail or "")
-    assert c.post(f"/api/projects/{code}/contract/clarifications.docx", json={"card": _card()}).status_code == 422
+    _store(code, _card(survey_scope={"value": "", "status": "合同未写明"}))   # 库内卡没有的字段不出题
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        assert {q["field"] for q in cc.evaluate(db, p)["questions"]} <= {"kb_consent"}   # 只剩授权台账未登记的经验积累
 
 
 def test_api_answers_blocks_and_fills(proj_client):
     code, c = proj_client
-    bad = c.post(f"/api/projects/{code}/contract/answers", json={"card": _card(goal="出具密评结论")})
+    _store(code, _card(goal="出具密评结论"))
+    bad = c.post(f"/api/projects/{code}/contract/answers", json={})
     assert bad.status_code == 422
-    card = _card(goal={"value": "", "status": "合同未写明"})
-    qid = c.post(f"/api/projects/{code}/contract/check", json={"card": card}).json()["questions"][0]["id"]
-    r = c.post(f"/api/projects/{code}/contract/answers", json={"card": card, "answers": [{"question": qid, "option": 1}]})
+    _store(code, _card(goal={"value": "", "status": "合同未写明"}))
+    qid = c.post(f"/api/projects/{code}/contract/check", json={}).json()["questions"][0]["id"]
+    r = c.post(f"/api/projects/{code}/contract/answers", json={"answers": [{"question": qid, "option": 1}]})
     assert r.status_code == 200 and r.json()["filled"][0]["source"] == "会上勾选"
 
 
@@ -180,8 +198,8 @@ def fake_store(monkeypatch):
 
 def test_minutes_import_runs_agent_and_deletes_text(proj_client, fake_store, monkeypatch):
     code, c = proj_client
-    card = _card(goal={"value": "", "status": "合同未写明"})
-    qid = c.post(f"/api/projects/{code}/contract/check", json={"card": card}).json()["questions"][0]["id"]
+    _store(code, _card(goal={"value": "", "status": "合同未写明"}))
+    qid = c.post(f"/api/projects/{code}/contract/check", json={}).json()["questions"][0]["id"]
     seen: list[str] = []
 
     def fake(db, agent, message, **kw):
@@ -192,8 +210,7 @@ def test_minutes_import_runs_agent_and_deletes_text(proj_client, fake_store, mon
         return call.Result(gateway.Completion(text="{}", model="m", demo=False), out, "v", "standard")
     monkeypatch.setattr(cc.call, "call", fake)
     minutes = "启动会纪要（虚拟）：客户选择自建核心团队加外包值守；另提出加一份运营手册。"
-    r = c.post(f"/api/projects/{code}/contract/minutes", data={"card": json.dumps(card)},
-               files={"file": ("纪要.md", minutes.encode(), "text/markdown")})
+    r = c.post(f"/api/projects/{code}/contract/minutes", files={"file": ("纪要.md", minutes.encode(), "text/markdown")})
     assert r.status_code == 202, r.text
     with SessionLocal() as db:
         job = db.scalars(select(Job).where(Job.kind == cc.JOB_KIND, Job.project_code == code)).one()
@@ -213,7 +230,6 @@ def test_minutes_import_runs_agent_and_deletes_text(proj_client, fake_store, mon
 def test_minutes_refused_for_strict_tier(fake_store):
     code = _new_project("strict")
     c = logged_in_client(app, create_user(("consultant",), {code: "member"}))
-    card = _card(goal={"value": "", "status": "合同未写明"})
-    r = c.post(f"/api/projects/{code}/contract/minutes", data={"card": json.dumps(card)},
-               files={"file": ("纪要.md", "虚拟纪要".encode(), "text/markdown")})
+    _store(code, _card(goal={"value": "", "status": "合同未写明"}))
+    r = c.post(f"/api/projects/{code}/contract/minutes", files={"file": ("纪要.md", "虚拟纪要".encode(), "text/markdown")})
     assert r.status_code == 422

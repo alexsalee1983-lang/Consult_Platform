@@ -37,9 +37,10 @@ from ..services import guard
 from . import configs, deliverables
 
 SOURCES = {"d1": "D1 客户要求栏", "chat": "顾问对话", "editor": "编辑器", "files": "文件清单",
-           "change": "变更单"}   # files：五期 A61 多文件交付件增减文件；change：五期 A73 项目经理确认的变更单
+           "change": "变更单", "card": "合同要点卡保密条款"}
+# files：五期 A61 多文件交付件增减文件；change：五期 A73 项目经理确认的变更单；card：五期 A78 要点卡核对完成时的保密条款
 LAYERS = ("红线与资质", "客户书面要求", "项目定制项", "行业", "公司做法与黄金样例", "产品默认大纲")
-LAYER_OF = {"d1": 1, "chat": 2, "editor": 2, "files": 2, "change": 1}
+LAYER_OF = {"d1": 1, "chat": 2, "editor": 2, "files": 2, "change": 1, "card": 1}
 KIND_NAMES = {"form": "形式类", "wording": "口径类", "structure": "结构类"}
 UPSTREAM = "定制项变更"
 STATUS_NAMES = {"proposed": "待顾问确认", "pending_pm": "待项目经理确认", "active": "已生效", "used": "已用（一次性）",
@@ -290,15 +291,21 @@ def from_editor(db: Session, user: User, project: Project, d: Deliverable, seq: 
     return item
 
 
-def from_d1(db: Session, user: User, project: Project, raw: str) -> list[Customization]:
+def from_d1(db: Session, user: User, project: Project, raw: str, source: str = "d1") -> list[Customization]:
     """D1 客户要求栏（客户书面要求层）：顾问填表提交即确认，形式类、口径类直接生效，结构类发项目经理审批卡。
-    由 forms.submit 在写完 D1 后调用；整份表单已过机密级检测。"""
+    由 forms.submit 在写完 D1 后调用；整份表单已过机密级检测。
+    五期 A78：要点卡核对完成时保密条款也走这里（source=card，要点卡已过机密级检测）；同文的未作废条目不重复建。"""
     texts = split_items(raw)
+    if source != "d1":
+        have = set(db.scalars(select(Customization.text).where(
+            Customization.project_id == project.id, Customization.source == source,
+            Customization.status.not_in(("rejected", "withdrawn", "superseded")))))
+        texts = [t for t in texts if t not in have]
     if not texts:
         return []
     codes, out = _codes(project), []
     for t in texts:
-        item = _new(db, user, project, classify(t, codes), "d1")
+        item = _new(db, user, project, classify(t, codes), source)
         if item.status == "proposed":
             if item.kind == "structure":
                 item.status = "pending_pm"

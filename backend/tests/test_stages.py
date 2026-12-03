@@ -185,3 +185,93 @@ def test_weekly_brief_monday_early_beijing(team):
         db.commit()
         b = stages.weekly_brief(db, _project(db, code), now=now)
     assert b["week_start"] == "2026-11-30" and b["auto"]["total"] == 1
+
+
+# ---- 五期 A79：关口 1 退出查客户范围签字凭证（审计第三节第 19 条）；无 D1 时读要点卡里程碑、按周预警（第 14 条）----
+
+def _intake_ready_project(lead) -> str:
+    """intake 项目，关口 1 进入条件已齐（要点卡已核对、附件三与附件一已签）。"""
+    import secrets
+    from datetime import date
+
+    from .test_closeout import _card
+
+    code = f"ST-{secrets.token_hex(3).upper()}"
+    assert lead.post("/api/projects", json={"code": code, "tier": "standard", "product": "SOC",
+                                            "industry": "银行/金融", "intake": True}).status_code == 201
+    for k in ("annex3", "annex1"):
+        assert lead.post(f"/api/projects/{code}/intake/authorizations",
+                         json={"kind": k, "status": "signed", "version": "v1",
+                               "signed_on": date.today().isoformat()}).status_code == 200
+    _card(code, goal="建立安全运营体系")
+    return code
+
+
+@pytest.fixture()
+def lead():
+    from app.core.permissions import PROJECT_LEAD
+
+    c = logged_in_client(app, create_user((PROJECT_LEAD,)))
+    yield c
+    c.close()
+
+
+def test_gate1_exit_needs_scope_sign_proof(auto_on, lead):
+    from datetime import date
+
+    from app.models import User
+    from app.project import client_docs, intake
+
+    code = _intake_ready_project(lead)
+    with SessionLocal() as db:
+        assert intake.gate1_missing(db, _project(db, code)) == []
+    _sign(code, "D1")
+    with SessionLocal() as db:
+        p = _project(db, code)
+        assert stages.scan(db, p) == [] and p.phase == 0                     # 没有范围确认单签字凭证：不出启动
+        assert "客户范围确认单签字凭证未登记" in stages.overview(db, p)["exit_missing"]
+        u = db.scalar(select(User).limit(1))
+        client_docs.add_proof(db, u, p, "acceptance", date.today(), 1, "签字页.png", b"png-acceptance")
+        assert stages.scan(db, p) == []                                      # 验收单不算范围确认
+        client_docs.add_proof(db, u, p, "scope", date.today(), 1, "签字页.png", b"png-scope")
+        assert stages.scan(db, p) == [code] and p.phase == 1
+
+
+def test_legacy_project_gate1_exit_unchanged(auto_on):
+    code = _new_project()
+    _sign(code, "D1")
+    with SessionLocal() as db:
+        assert stages.scan(db, _project(db, code)) == [code]
+
+
+MILESTONES = "启动：第 1～2 周 启动会与 D1\n调研：第 3～5 周 现场调研\n分析：第 6～8 周 差距分析"
+
+
+def test_plan_writeback_falls_back_to_card_milestones(lead):
+    from .test_closeout import _card
+
+    code = _intake_ready_project(lead)
+    _card(code, milestones=MILESTONES, period="2027-01-05 至 2027-03-30")
+    with SessionLocal() as db:
+        p = _project(db, code)
+        assert stages.plan_writeback(db, p, "test") is True
+        assert p.next_milestone == "启动（第 1～2 周）：启动会与 D1" and p.total_weeks == 12
+
+
+def test_schedule_warning_by_week(lead):
+    from datetime import date
+
+    from .test_closeout import _card
+
+    code = _intake_ready_project(lead)
+    _card(code, milestones=MILESTONES, period="2027-01-05 至 2027-03-30")
+    with SessionLocal() as db:
+        p = _project(db, code)
+        ok = stages.schedule(db, p, today=date(2027, 1, 12))               # 第 2 周，仍在启动：按期
+        assert ok["week"] == 2 and ok["late"] is False
+        late = stages.schedule(db, p, today=date(2027, 1, 20))             # 第 3 周还没出启动：预警
+        assert late["late"] is True and "启动" in late["reasons"][0]
+        p.phase = 1
+        db.commit()
+        assert stages.schedule(db, p, today=date(2027, 1, 20))["late"] is False
+        assert stages.schedule(db, p, today=date(2027, 2, 10))["late"] is True   # 第 6 周还在调研

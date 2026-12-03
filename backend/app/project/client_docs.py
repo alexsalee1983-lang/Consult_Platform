@@ -77,6 +77,8 @@ def read_comments(data: bytes, d: Deliverable) -> list[tuple[int | None, str]]:
 
 def import_comments(db: Session, user: User, p: Project, d: Deliverable, data: bytes) -> dict:
     action = "deliverable.client_comments"
+    from .evidence import _require_auth
+    _require_auth(db, user, p, action, ClientDocError)       # 五期 A79 授权不先行
     if p.tier == "strict":
         raise ClientDocError(422, "严格档导出件带回现场回填，不能传回平台；客户意见请在现场整理成去标识摘要后逐条录入")
     items = read_comments(data, d)
@@ -150,6 +152,8 @@ def _proof_text(filename: str, data: bytes) -> tuple[str, int | None]:
 def add_proof(db: Session, user: User, p: Project, kind: str, signed_on: date, pages: int,
               filename: str, data: bytes) -> ClientSignProof:
     action = "project.sign_proof"
+    from .evidence import _require_auth
+    _require_auth(db, user, p, action, ClientDocError)       # 五期 A79 授权不先行
     if p.deleted_at is not None:
         raise ClientDocError(409, "项目资料已删除")
     if kind not in PROOF_KINDS:

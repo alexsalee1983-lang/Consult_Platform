@@ -140,7 +140,8 @@ def create_project(body: ProjectIn, db: Session = Depends(get_db), user: User = 
 
 class AcceptanceIn(BaseModel):
     accepted_on: date
-    retention_months: int = Field(default=retention.DEFAULT_MONTHS)
+    retention_months: int | None = None     # 五期 A78：不填取合同要点卡的保留期，认不出用默认 6 个月
+    reason: str = Field(default="", max_length=200)   # 与要点卡不一致时的理由
 
 
 @router.post("/projects/{code}/acceptance", response_model=ProjectOut)
@@ -149,7 +150,7 @@ def set_acceptance(code: str, body: AcceptanceIn, db: Session = Depends(get_db),
     """项目经理登记（或更正）验收日和保留期；规则见 app/project/retention.py。"""
     p = project_for_member(db, code, user, selectinload(Project.confirmations))
     try:
-        retention.accept(db, user, p, body.accepted_on, body.retention_months)
+        retention.accept(db, user, p, body.accepted_on, body.retention_months, reason=body.reason)
     except retention.RetentionError as e:
         raise HTTPException(e.status, e.detail) from None
     return _out(db, p)
@@ -164,6 +165,22 @@ class TerminateIn(BaseModel):
 def get_closeout(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     """四期 A31 ⑧结项清单：未签交付件、未关的卡、待复查的章；成员可看。"""
     return closeout.checklist(db, project_for_member(db, code, user))
+
+
+class AcceptanceTickIn(BaseModel):
+    item: str = Field(max_length=32)
+    checked: bool = True
+
+
+@router.post("/projects/{code}/closeout/acceptance")
+def tick_acceptance(code: str, body: AcceptanceTickIn, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)) -> dict:
+    """五期 A79：结项逐条对照合同验收标准（项目经理勾选；只记条目哈希）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return {"items": closeout.tick_acceptance(db, user, p, body.item, body.checked)}
+    except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from None
 
 
 @router.post("/projects/{code}/terminate", response_model=ProjectOut)

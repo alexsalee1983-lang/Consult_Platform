@@ -162,12 +162,12 @@ export const api = {
   recordAuthorization: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/intake/authorizations`,
     { method: "POST", body: JSON.stringify(body) }),
   // 五期 A72 需求页第 1 层（四期 A40 接口）：要点卡 → 澄清题；澄清清单 Word；导入会议纪要后台对题回填
-  contractCheck: (code, card) => request(`/api/projects/${encodeURIComponent(code)}/contract/check`, { method: "POST", body: JSON.stringify({ card }) }),
-  clarifyDocx: (code, card) => download(`/api/projects/${encodeURIComponent(code)}/contract/clarifications.docx`, { method: "POST", body: JSON.stringify({ card }) }),
-  importMinutes: (code, file, card) => {
+  // 五期 A78：后端读库内已核对要点卡，不再随请求传卡
+  contractCheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/contract/check`, { method: "POST", body: "{}" }),
+  clarifyDocx: (code) => download(`/api/projects/${encodeURIComponent(code)}/contract/clarifications.docx`, { method: "POST", body: "{}" }),
+  importMinutes: (code, file) => {
     const fd = new FormData();
     fd.append("file", file);
-    fd.append("card", JSON.stringify(card));
     return request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`, { method: "POST", body: fd });
   },
   minutes: (code) => request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`),
@@ -250,9 +250,9 @@ export const api = {
   removeMember: (code, username) =>
     request(`/api/projects/${encodeURIComponent(code)}/members/${encodeURIComponent(username)}`, { method: "DELETE" }),
   // 验收与保留期（M4 ①）：项目经理登记验收日和保留月数
-  setAcceptance: (code, accepted_on, retention_months) =>
+  setAcceptance: (code, accepted_on, retention_months, reason = "") =>
     request(`/api/projects/${encodeURIComponent(code)}/acceptance`,
-      { method: "POST", body: JSON.stringify({ accepted_on, retention_months }) }),
+      { method: "POST", body: JSON.stringify({ accepted_on, retention_months, reason }) }),
   // 严格档客户同意与摘要卡（M4 ④）
   consents: (code) => request(`/api/projects/${encodeURIComponent(code)}/consents`),
   recordConsent: (code, doc_ref, signed_on) =>
@@ -302,6 +302,9 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/summary-cards/${encodeURIComponent(card)}/withdraw`, { method: "POST" }),
   // 项目资料删除（M4 ②）：项目经理发起提前删除、标记客户不同意回流；咨询业务负责人确认
   closeout: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout`),
+  // 五期 A79：结项逐条对照合同验收标准（项目经理勾选）
+  tickAcceptance: (code, item, checked) =>
+    request(`/api/projects/${encodeURIComponent(code)}/closeout/acceptance`, { method: "POST", body: JSON.stringify({ item, checked }) }),
   terminateProject: (code, reason, kind = "terminate") =>   // 四期 A42：kind = terminate 终止 / early_close 提前结项
     request(`/api/projects/${encodeURIComponent(code)}/terminate`, { method: "POST", body: JSON.stringify({ reason, kind }) }),
   // 四期 A42：暂停 / 恢复（项目经理）、客户签字凭证（只记状态与哈希，文件不保存）

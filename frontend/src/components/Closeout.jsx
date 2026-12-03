@@ -54,6 +54,38 @@ function SignProofs({ code, proofs, onDone }) {
   );
 }
 
+// 五期 A79：合同验收标准逐条对照（要点卡“验收标准”拆条），全部勾选才算结项条件满足；只有项目经理能勾
+function Acceptance({ code, items, unchecked, canTick, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function tick(key, checked) {
+    setBusy(true);
+    setError("");
+    try {
+      await api.tickAcceptance(code, key, checked);
+      await onDone();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="sub" aria-label="合同验收标准逐条对照">
+      <b style={{ color: unchecked ? "var(--amber)" : "var(--ok)" }}>合同验收标准逐条对照 · 未勾 {unchecked}</b>
+      <ul className="lst">{items.map((i) => (
+        <li key={i.key}>
+          <label><input type="checkbox" checked={i.checked} disabled={busy || !canTick}
+            onChange={(e) => tick(i.key, e.target.checked)} /> {i.text}</label>
+        </li>
+      ))}</ul>
+      {error && <div className="err" role="alert">{error}</div>}
+    </div>
+  );
+}
+
 function Pause({ p, onDone }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -163,6 +195,10 @@ export default function Closeout({ p, onChange }) {
           {items.length > 0 && <ul className="lst">{items.map((t) => <li key={t}>{t}</li>)}</ul>}
         </div>
       ))}
+      {(list.acceptance_items || []).length > 0 && (
+        <Acceptance code={p.code} items={list.acceptance_items} unchecked={list.acceptance_unchecked || 0}
+          canTick={isManager} onDone={load} />
+      )}
       {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
       {list.retro && <Retro code={p.code} retro={list.retro} isManager={isManager} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && <Pause p={p} onDone={() => { load(); onChange?.(); }} />}
