@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Deliverable, DeliverableSection, Project, SectionVersion
 
-_EVIDENCE = re.compile(r"^(?:I|D|O|S)-\d{2,4}(?:-\d{1,3})?$")
+_EVIDENCE = re.compile(r"^(?:(?:I|D|O|S)-\d{2,4}(?:-\d{1,3})?|[A-Z]{2,8}-[A-Z]{2,8}-\d{3})$")   # A80：答案池题号
 MAX_ITEMS = 300
 HORIZON_MONTHS = 36
 LEVELS = ("高", "中", "低")
@@ -210,6 +210,7 @@ class Form(_Strict):
 class PolicyPack(_Strict):
     policies: list[Policy] = Field(min_length=1, max_length=100)
     forms: list[Form] = Field(default_factory=list, max_length=MAX_ITEMS)
+    gap_list: list[GapRef] = Field(default_factory=list, max_length=MAX_ITEMS)   # 五期 A80：发现表真源（with_gaps 填）
 
 
 SCHEMAS: dict[str, type[_Strict]] = {"D3": FactSheet, "D4": GapAnalysis, "D5": DesignPlan, "D6": PolicyPack,
@@ -323,6 +324,10 @@ def _check_d6(m: PolicyPack, r: CheckResult) -> None:
     for f in m.forms:
         if f.policy not in pids:
             r.errors.append(f"表单 {f.id} 所属制度 {f.policy} 不存在")
+    if m.gap_list:                                # 五期 A80：对着顾问确认后的发现表查覆盖
+        covered = {g for p in m.policies for g in p.gaps}
+        if missing := [g.id for g in m.gap_list if g.id not in covered]:
+            r.warnings.append(f"差距 {'、'.join(missing)} 没有制度覆盖")
 
 
 def _check_d3(m: FactSheet, r: CheckResult) -> None:
@@ -331,7 +336,7 @@ def _check_d3(m: FactSheet, r: CheckResult) -> None:
     for f in m.facts:
         bad = [e for e in f.evidence if not _EVIDENCE.match(e)]
         if bad:
-            r.errors.append(f"{f.id} 证据编号格式不对：{'、'.join(bad)}（应为 I-01、I-01-02、D-03、O-05、S-02）")
+            r.errors.append(f"{f.id} 证据编号格式不对：{'、'.join(bad)}（应为 I-01、I-01-02、D-03、O-05、S-02，答案池事实写题号如 SOC-ORG-001）")
         if f.kind == "事实" and not f.evidence:
             r.errors.append(f"{f.id} 是事实但没有证据编号；没有证据的请标为“判断”")
         if f.kind == "事实" and len(f.evidence) == 1 and f.confidence == "低" and not f.confirmed:
@@ -556,6 +561,17 @@ def with_findings(db: Session, project: Project, data: object) -> object:
              "doubt": bool(f.control_code) and f.control_code in doubt}
             for f in fsvc.list_for_project(db, project)]
     return {**data, "findings": rows}
+
+
+def with_gaps(db: Session, project: Project, data: object) -> object:
+    """D6 / D7（五期 A80）：差距清单取发现表真源（已确认的不符合 / 部分符合 / 证据不足），覆盖模型给的 gap_list；
+    还没有已确认的差距时保留模型给的。"""
+    from . import briefing                         # 延迟导入免循环
+
+    if not isinstance(data, dict):
+        return data
+    rows = briefing.gap_list(db, project)
+    return {**data, "gap_list": rows} if rows else data
 
 
 def with_files(db: Session, project: Project, data: object) -> object:

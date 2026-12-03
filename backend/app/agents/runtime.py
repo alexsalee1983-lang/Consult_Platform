@@ -81,6 +81,21 @@ class Card(str):
     modules: tuple[str, ...] = ()
 
 
+def _one_line(value: str, limit: int = 500) -> str:
+    return "；".join(x.strip() for x in value.splitlines() if x.strip())[:limit]
+
+
+def _contract_lines(contract: dict) -> list[str]:
+    """五期 A80（审计 #3）：合同范围、不包含项、关键干系人取要点卡已核对字段（经 project.read）。"""
+    if not contract.get("scope") and not contract.get("exclusions") and not contract.get("roles"):
+        return ["- 合同范围、关键干系人：要点卡尚未核对，需要时向顾问索取"]
+    out = [f"- 合同范围：包含：{_one_line(contract.get('scope', '')) or '（要点卡未写明）'}；"
+           f"不包含：{_one_line(contract.get('exclusions', '')) or '（要点卡未写明）'}"]
+    if contract.get("roles"):
+        out.append(f"- 关键干系人（角色）：{_one_line(contract['roles'])}")
+    return out
+
+
 def project_card(db: Session, user: User, agent_code: str, project_code: str) -> Card:
     """经工具层读项目区，渲染成公共规范第 6 节的项目卡。"""
     data = tools.invoke(db, user, agent_code, "project.read", {}, project_code)
@@ -112,7 +127,8 @@ def project_card(db: Session, user: User, agent_code: str, project_code: str) ->
                                                    for c in data["open_confirmations"]))
     if data.get("note"):
         lines.append(f"- 平台说明：{data['note']}")
-    lines.append("- 合同范围、适用监管要求、已确认事项、关键干系人、已知敏感点：平台暂未录入，需要时向顾问索取")
+    if "contract" in data:                         # 严格档不给（只有项目画像与摘要卡）
+        lines += _contract_lines(data["contract"])
     card = Card("\n".join(lines))
     card.product, card.modules = str(p.get("product") or ""), tuple(p.get("modules") or ())
     return card
