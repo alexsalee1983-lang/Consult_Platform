@@ -718,8 +718,8 @@ def _gated_entries():
     return [
         ("survey.results", lambda db, u, p: survey.import_results(db, u, p, "SP-NONE", "h", [], "onsite")),
         ("contract.minutes", lambda db, u, p: contract_checks.start_minutes(
-            db, u, p, {}, [], "纪要.txt", SECRET_TEXT.encode())),
-        ("contract.answer", lambda db, u, p: contract_checks.answer(db, u, p, {}, [{"text": SECRET_TEXT}], [], [])),
+            db, u, p, [], "纪要.txt", SECRET_TEXT.encode())),
+        ("contract.answer", lambda db, u, p: contract_checks.answer(db, u, p, [{"text": SECRET_TEXT}], [], [])),
         ("deliverable.client_comments", lambda db, u, p: client_docs.import_comments(
             db, u, p, d_of(p), SECRET_TEXT.encode())),
         ("project.sign_proof", lambda db, u, p: client_docs.add_proof(
