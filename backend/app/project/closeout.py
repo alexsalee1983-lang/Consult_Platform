@@ -62,9 +62,12 @@ def checklist(db: Session, p: Project) -> dict:
     from . import client_docs
     proofs = [client_docs.proof_out(x) for x in client_docs.list_proofs(db, p)]
     no_acceptance = not any(x["kind"] == "acceptance" for x in proofs)   # 四期 A42：验收单签字凭证
+    from . import requirements
+    req = requirements.closeout_blockers(db, p)      # 五期 A73：未处理的变更单、未落实的修订指令
     return {"sign_proofs": proofs, "acceptance_proof_missing": no_acceptance, "unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
-            "contract": contract, "retro": retro_info(p),
-            "ready": not (unsigned or cards or stale or pending or contract or no_acceptance) and bool(p.retro_state),
+            "contract": contract, "retro": retro_info(p), **req,
+            "ready": not (unsigned or cards or stale or pending or contract or no_acceptance
+                          or req["open_change_orders"] or req["open_revisions"]) and bool(p.retro_state),
             "terminated_on": p.terminated_on.isoformat() if p.terminated_on else None,
             "terminate_kind": p.terminate_kind, "paused_on": p.paused_on.isoformat() if p.paused_on else None}
 

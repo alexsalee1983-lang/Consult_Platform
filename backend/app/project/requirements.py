@@ -6,7 +6,8 @@
 - 决定记录（只读汇总，不另建表）：交付件签署、已处理的确认卡（平台运维类卡除外）、项目经理处理过的变更单；
   每条标是否项目经理所定。
 - 修订指令（只读汇总）：签署人退回（SignOff return，之后重新提交或签署即关闭）、客户意见卡、上游变更（章标“需更新”）、
-  顾问对话改稿建议卡，四路一张清单。
+  顾问对话改稿建议卡，四路一张清单；勘误卡（已签署件引用条目下线）按“上游变更”归类，带来源卡编号。
+- 结项核对（closeout.checklist 调 closeout_blockers）：未处理的变更单（待确认、待补充协议）与未落实的修订指令未清不能结项。
 审计只记编号、状态、计数和长度，不记需求、意见原文。
 """
 from __future__ import annotations
@@ -190,6 +191,11 @@ def revision_instructions(db: Session, project: Project) -> dict:
         for c in db.scalars(select(Confirmation).where(Confirmation.project_id == project.id, Confirmation.kind == kind)):
             items.append(_item(route, f"confirmation:{c.id}", c.deliverable_code, c.section_seq, c.reason,
                                c.status == "open", c.created_by, c.created_at, result=c.resolution))
+    for c in db.scalars(select(Confirmation).where(Confirmation.project_id == project.id,
+                                                   Confirmation.kind == loops.ERRATA)):
+        items.append(_item("upstream", f"confirmation:{c.id}", c.deliverable_code, c.section_seq, c.reason,
+                           c.status == "open", c.created_by, c.created_at, result=c.resolution, title=c.title,
+                           source_card=c.id))
     for d in project.deliverables:
         for sec in d.sections:
             if sec.stale_reason:
@@ -201,7 +207,16 @@ def revision_instructions(db: Session, project: Project) -> dict:
 
 
 def _item(route: str, ref: str, dcode: str, seq: int | None, text: str, is_open: bool, by: str, at: datetime,
-          result: str = "", title: str = "") -> dict:
-    return {"route": route, "route_name": ROUTES[route], "ref": ref, "deliverable": dcode, "section": seq,
+          result: str = "", title: str = "", source_card: int | None = None) -> dict:
+    return {"source_card": source_card, "route": route, "route_name": ROUTES[route], "ref": ref, "deliverable": dcode, "section": seq,
             "section_title": title, "text": text, "open": is_open, "result": result, "created_by": by,
             "created_at": at}
+
+
+# ---- 结项核对 ----
+
+def closeout_blockers(db: Session, project: Project) -> dict:
+    """结项前须清的需求侧事项：未处理的变更单、未落实的修订指令（清单）。"""
+    orders = [change_order_out(o) for o in list_change_orders(db, project) if o.status in OPEN]
+    revisions = [i for i in revision_instructions(db, project)["items"] if i["open"]]
+    return {"open_change_orders": orders, "open_revisions": revisions}

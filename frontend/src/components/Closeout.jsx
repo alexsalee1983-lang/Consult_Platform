@@ -143,7 +143,10 @@ export default function Closeout({ p, onChange }) {
     ["未签署的交付件", list.unsigned.map((d) => `${d.code} ${d.title}`)],
     ["未关闭的确认卡", list.open_cards.map((c) => c.title)],
     ["需更新的章", list.stale_sections.map((s) => `${s.deliverable_code} 第 ${s.seq} 章 ${s.title}`)],
-    ["未处理的修订指令", (list.open_customizations || []).map((c) => c.text)],
+    ["未生效的定制项", (list.open_customizations || []).map((c) => c.text)],
+    ["未处理的变更单", (list.open_change_orders || []).map((o) => `${o.code} ${o.request}（${o.status_name}）`)],
+    ["未落实的修订指令", (list.open_revisions || []).map((r) =>
+      `${r.route_name} · ${r.deliverable}${r.section ? ` 第 ${r.section} 章` : ""}${r.source_card ? `（来源卡 #${r.source_card}）` : ""}`)],
     ["缺验收单签字凭证", list.acceptance_proof_missing ? ["请在下面登记验收单签字页"] : []],
   ];
   return (

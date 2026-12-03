@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.core.db import SessionLocal, utcnow
 from app.main import app
 from app.models import AuditLog, ChangeOrder, Confirmation, Customization, Deliverable, DeliverableSection, Project, SignOff
-from app.project import confirmations, landing
+from app.project import confirmations, landing, loops
 
 from .conftest import create_user, logged_in_client
 from .test_contract_a40 import _card
@@ -174,3 +174,46 @@ def test_change_orders_deleted_with_project():
         db.commit()
         assert counts["change_orders"] == 1
         assert not db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == p.id)).all()
+
+
+def test_errata_card_joins_revision_instructions_as_upstream():
+    """勘误卡进修订指令汇总：按“上游变更”归类，带来源卡编号；处理后关闭。"""
+    code, member, pm = _clients()
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        card = Confirmation(project_id=p.id, kind=loops.ERRATA, title="D4 引用的知识条目已下线，需判断是否勘误",
+                            agent="平台", reason="D4 v2 已签署，引用的条目已下线：第 2 章：KB-1。",
+                            deliverable_code="D4", subject="deliverable:D4", created_by=pm.username)
+        db.add(card)
+        db.commit()
+        cid = card.id
+    body = member.get(f"/api/projects/{code}/revision-instructions").json()
+    [it] = [i for i in body["items"] if i["ref"] == f"confirmation:{cid}"]
+    assert it["route"] == "upstream" and it["route_name"] == "上游变更"
+    assert it["source_card"] == cid and it["deliverable"] == "D4" and it["open"] is True
+    assert body["counts"]["upstream"] == 1 and body["open"] == 1
+    with SessionLocal() as db:
+        c = db.get(Confirmation, cid)
+        c.status, c.choice, c.resolution, c.resolved_by = "resolved", "A", "选 A：发起勘误", pm.username
+        db.commit()
+    body = member.get(f"/api/projects/{code}/revision-instructions").json()
+    [it] = [i for i in body["items"] if i["ref"] == f"confirmation:{cid}"]
+    assert it["open"] is False and it["result"] == "选 A：发起勘误" and body["open"] == 0
+
+
+def test_closeout_counts_open_change_orders_and_revisions():
+    """结项核对：未处理的变更单、未落实的修订指令未清不能结项，给出清单。"""
+    code, member, pm = _clients()
+    [o] = _draft(member, code, REQ_MONEY)
+    _seed_history(code, pm.username)
+    cl = member.get(f"/api/projects/{code}/closeout").json()
+    assert [x["id"] for x in cl["open_change_orders"]] == [o["id"]]
+    assert cl["open_change_orders"][0]["status_name"] == "待项目经理确认"
+    routes = sorted(x["route"] for x in cl["open_revisions"])
+    assert routes == ["chat", "feedback", "return", "upstream"]
+    assert all(x["open"] for x in cl["open_revisions"]) and cl["ready"] is False
+    pm.post(f"/api/projects/{code}/change-orders/{o['id']}/decide", json={"decision": "confirm"})
+    cl = member.get(f"/api/projects/{code}/closeout").json()
+    assert cl["open_change_orders"][0]["status"] == "agreement"     # 待补充协议仍算未处理
+    pm.post(f"/api/projects/{code}/change-orders/{o['id']}/decide", json={"decision": "agreement_signed"})
+    assert member.get(f"/api/projects/{code}/closeout").json()["open_change_orders"] == []
