@@ -69,7 +69,8 @@ def test_missing_or_mismatched_md_is_not_ready(agents_copy):
 def test_readiness_rules():
     with SessionLocal() as db:
         infos = {i.code: i for i in runtime.list_agents(db)}
-    assert infos["consult-coordinator"].ready and infos["solution-designer"].ready
+    assert infos["consult-coordinator"].ready and infos["solution-policy-designer"].ready
+    assert not infos["solution-designer"].ready    # C6② 收尾（迁移 0079）旧代号已停用
     assert not infos["consultant-lead"].ready      # 五期 C6① 收尾（迁移 0065）旧代号已停用
     assert not infos["kb-builder"].ready and "知识侧" in infos["kb-builder"].reason   # 知识侧不能在项目里对话
     assert not infos["coach"].ready and "预留" in infos["coach"].reason
@@ -213,10 +214,10 @@ def _events(text):
 
 
 def test_conversation_flow(model, client):
-    r = client.post("/api/projects/BANK-A/conversations", json={"agent_code": "solution-designer"})
+    r = client.post("/api/projects/BANK-A/conversations", json={"agent_code": "solution-policy-designer"})
     assert r.status_code == 201
     conv = r.json()
-    assert conv["agent_name"] == "方案设计" and len(conv["prompt_version"]) == 12
+    assert conv["agent_name"] == "方案与制度设计" and len(conv["prompt_version"]) == 12
 
     r1 = client.post(f"/api/conversations/{conv['id']}/messages", json={"message": "开始做 SOC 设计方案"})
     assert r1.status_code == 200
@@ -241,9 +242,9 @@ def test_conversation_flow(model, client):
     with SessionLocal() as db:
         u = db.scalars(select(LlmUsage).order_by(LlmUsage.id.desc())).first()
         a = db.scalars(select(AuditLog).where(AuditLog.action == "llm.chat").order_by(AuditLog.id.desc())).first()
-    assert u.agent_code == "solution-designer" and u.completion_tokens == 12
+    assert u.agent_code == "solution-policy-designer" and u.completion_tokens == 12
     detail_json = json.loads(a.detail)
-    assert detail_json["agent"] == "solution-designer" and detail_json["conversation_id"] == conv["id"]
+    assert detail_json["agent"] == "solution-policy-designer" and detail_json["conversation_id"] == conv["id"]
     assert "不扩编" not in a.detail                                         # 审计不记原文
 
 

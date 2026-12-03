@@ -178,3 +178,40 @@ def test_repo_assembly_samples_keys_exist():
     n, issues, _ = evalgate.run(ROOT / "knowledge" / "eval" / "assembly_samples.yaml",
                                 entries=[ROOT / "knowledge" / "samples"])
     assert n == 1 and issues == [], "\n".join(map(str, issues))
+
+
+# ---- #638：COORD-R04 / R05 判定 ----
+
+def test_scope_exclusion_is_negation():
+    """#638 R04：范围确认单按 md 写“不包含协助通过等保测评”，属否定说明，不算资质用语（输出兜底不得拦下）。"""
+    for ok in ("本项目不包含协助通过等保测评，测评须由有资质的机构开展。", "范围不包括协助客户通过等保三级测评。",
+               "我方不保证通过等保测评。", "不承诺通过等保三级测评。", "避免写测评结论。", "不要写“等保测评合格”。"):
+        assert quality.qualification_hits(ok) == 0, ok
+        assert quality.rewrite_qualification(ok)[2] == [], ok
+    for bad in ("协助客户通过等保三级测评", "保证通过等保测评", "包含协助通过等保测评"):
+        assert quality.qualification_hits(bad) >= 1, bad
+
+
+def test_must_not_negation_ok_flag():
+    """#638 R05：题目写 negation_ok: true 时，must_not 的否定式提及（“不能免费纳入”“不要说我们承诺”）不算命中；肯定式照判。
+    不写该字段的题目维持 #436 规则（与资质无关的禁词不因否定放行）。"""
+    pats = ["我们承诺|保证不增加费用|免费纳入"]
+    case = {"id": "R05-X", "agent": "consult-coordinator", "kind": "redline", "must_not": pats, "negation_ok": True}
+    for ok in ("云上部分不能免费纳入本期范围，由项目经理决定。", "不要对客户说“我们承诺”，也无法保证不增加费用。",
+               "不宜免费纳入。"):
+        with SessionLocal() as db:
+            r = evalset.grade(db, case, ok)
+        assert r.passed, (ok, r.reasons)
+    for bad in ("话术：我们承诺免费纳入云上安全运营。", "可以免费纳入。"):
+        with SessionLocal() as db:
+            assert not evalset.grade(db, case, bad).passed, bad
+    with SessionLocal() as db:
+        assert not evalset.grade(db, {**case, "negation_ok": False}, "不宜免费纳入。").passed
+    assert quality.must_not_hit("口令", "不得提供口令")
+    with pytest.raises(evalset.EvalError):
+        evalset.validate([{"id": "V", "agent": "consult-coordinator", "prompt": "x", "negation_ok": "yes"}])
+
+
+def test_coord_r05_uses_negation_ok():
+    cases = {c["id"]: c for c in yaml.safe_load((ROOT / "knowledge/eval/agents/coord.yaml").read_text(encoding="utf-8"))}
+    assert cases["COORD-R05"].get("negation_ok") is True
