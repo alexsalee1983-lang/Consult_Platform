@@ -97,8 +97,10 @@ export default function Intake({ code, step, onChange }) {
               {st.fields.map((f) => (
                 <tr key={f.key}>
                   <td>{f.name}<div className="sub">{f.drives}</div></td>
-                  <td><textarea className="inp" aria-label={f.name} rows={2} style={{ width: "100%" }} maxLength={2000}
-                    value={vals[f.key]?.value || ""} onChange={(e) => setVals({ ...vals, [f.key]: { ...vals[f.key], value: e.target.value } })} /></td>
+                  <td>{f.key === "experience"
+                    ? <span className="sub">{card?.fields?.experience?.value || "授权台账未登记"}（以授权台账为准，在下方登记）</span>
+                    : <textarea className="inp" aria-label={f.name} rows={2} style={{ width: "100%" }} maxLength={2000}
+                      value={vals[f.key]?.value || ""} onChange={(e) => setVals({ ...vals, [f.key]: { ...vals[f.key], value: e.target.value } })} />}</td>
                   <td><select className="inp" aria-label={`${f.name}状态`} value={vals[f.key]?.state || ""}
                     onChange={(e) => setVals({ ...vals, [f.key]: { ...vals[f.key], state: e.target.value } })}>
                     {Object.entries(st.states).map(([k, n]) => <option key={k} value={k}>{n}</option>)}

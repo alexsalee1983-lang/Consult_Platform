@@ -12,6 +12,9 @@
 - 回填（backfill）：会上直接勾选，或导入会议纪要由交付项目经理 Agent 对题抽答案（后台任务，经 agents/call.py）；
   答案明确且不冲突的自动回填，含糊或冲突的出确认，没答到的留在清单（到关口按推荐项起草并标“按默认写法”），
   客户新提且超出合同的起草变更单（项目经理确认，涉及商务走补充协议，签后才转为定制项）。要点卡本身不改。
+- 五期 A78：接口不再收前端的卡，后端读库内最新已核对要点卡（card_input），A32 键 → checks.yaml 键（CARD_KEYS）、
+  英文状态码 → 中文状态；行业取立项，授权与经验积累取授权台账；卡里没有的 checks.yaml 字段不查（不出假题）。
+  澄清答案落库（record_answers）：明确的、按默认写法的记成已处理的“范围确认”决定记录，含糊或冲突的发范围确认卡。
 - 审计只记项目、题数、字数和摘要哈希，不记要点卡、纪要原文和答案。纪要正文暂存在项目区，抽完即删。
 """
 from __future__ import annotations
@@ -33,9 +36,9 @@ from sqlalchemy.orm import Session
 
 from ..agents import call
 from ..core import audit
-from ..core.db import SessionLocal
+from ..core.db import SessionLocal, utcnow
 from ..core.permissions import membership
-from ..models import Job, Project, User
+from ..models import Confirmation, Job, Project, User
 from ..products import config
 from ..services import gateway, guard, jobs, storage
 from . import configs, evidence, requirements
@@ -102,11 +105,44 @@ def _check(data: dict, cid: str) -> dict:
 
 # ---- 要点卡 ----
 
-def normalize_card(card: dict[str, Any], data: dict) -> dict[str, dict[str, str]]:
-    """要点卡 {字段: {value, status}}；只收 checks.yaml 里的字段，值截断，状态不认识的当“已核对”。"""
+# 五期 A78：A32 要点卡键（intake.FIELDS，唯一字段定义）→ checks.yaml 键；experience 不映射，kb_consent 取授权台账
+CARD_KEYS = {"goal": "goal", "scope": "in_scope", "exclusions": "out_of_scope", "deliverables": "deliverables",
+             "acceptance": "acceptance", "period": "period", "milestones": "milestones", "payments": "payment",
+             "tier": "tier", "retention": "retention", "requirements": "client_requirements",
+             "confidentiality": "confidentiality", "roles": "roles"}
+STATUS_OF = {"verified": "已核对", "unstated": "合同未写明", "clarify": "待澄清", "extra": "合同外新增"}
+DECISION_KIND = "范围确认"
+
+
+def card_input(db: Session, project: Project) -> dict[str, dict[str, str]]:
+    """库内最新已核对要点卡（正式卡优先，没有再用先行启动临时卡）换成 checks.yaml 键；没有已核对的卡返回空。"""
+    from . import intake
+    c = intake._checked(db, project, provisional=False) or intake._checked(db, project, provisional=True)
+    if c is None:                                  # A77 合并后改用 intake.prefill_card（同义）
+        return {}
+    f = c.fields or {}
+    out = {dst: {"value": str((f.get(src) or {}).get("value") or ""),
+                 "status": STATUS_OF.get(str((f.get(src) or {}).get("state") or ""), "")}
+           for src, dst in CARD_KEYS.items()}
+    if project.industry:
+        out["industry"] = {"value": project.industry, "status": "已核对"}
+    state, need = intake.auth_state(db, project), intake.required_auths(project)
+    ok = all(intake._signed(state, k) for k in need)
+    out["authorizations"] = {"value": "已签：" + "、".join(intake.AUTH_KINDS[k] for k in need) if ok else "",
+                             "status": "已核对" if ok else "合同未写明"}
+    exp = intake.experience_field(db, project)
+    out["kb_consent"] = {"value": exp["value"], "status": STATUS_OF[exp["state"]]}
+    return out
+
+
+def normalize_card(card: dict[str, Any], data: dict, partial: bool = False) -> dict[str, dict[str, str]]:
+    """要点卡 {字段: {value, status}}；只收 checks.yaml 里的字段，值截断，状态不认识的当“已核对”。
+    partial=True 时卡里没有的字段不收（库内卡没有调研对象等字段，不当“未写明”出题）。"""
     status = set(data.get("status") or ())
     out: dict[str, dict[str, str]] = {}
     for f in data.get("fields") or ():
+        if partial and f["key"] not in card:
+            continue
         raw = card.get(f["key"]) or {}
         if isinstance(raw, str):
             raw = {"value": raw}
@@ -135,11 +171,12 @@ def _labels(data: dict) -> dict[str, dict]:
     return {f["key"]: f for f in data.get("fields") or ()}
 
 
-def check(card: dict[str, Any], *, product: str, tier: str, deliverables: list[dict] | None = None) -> dict:
+def check(card: dict[str, Any], *, product: str, tier: str, deliverables: list[dict] | None = None,
+          partial: bool = False) -> dict:
     """规则检查。返回 blocked（资质边界命中，不能保存）、exceptions（只列例外）、passed（通过条数）、note。"""
     data = rules()
     prod = product_rules(product)
-    fields = normalize_card(card, data)
+    fields = normalize_card(card, data, partial)
     meta = _labels(data)
     hits: list[dict] = []
 
@@ -292,10 +329,12 @@ def todo(result: dict) -> list[dict]:
     return out
 
 
-def evaluate(db: Session, project: Project, card: dict[str, Any]) -> dict:
-    """接口用：项目快照定产品与交付件，档位按项目。"""
+def evaluate(db: Session, project: Project) -> dict:
+    """接口用：读库内已核对要点卡；项目快照定产品与交付件，档位按项目。"""
     snap = configs.snapshot(db, project)
-    res = check(card, product=snap["product"], tier=project.tier, deliverables=snap.get("deliverables"))
+    card = card_input(db, project)
+    res = check(card, product=snap["product"], tier=project.tier, deliverables=snap.get("deliverables"),
+                partial=bool(card))
     return {"blocked": res["blocked"],
             "blocks": [h for h in res["exceptions"] if h["action"] == "block"],
             "questions": clarifications(res, product=snap["product"]),
@@ -375,10 +414,58 @@ def _due_gates(gates: list[str]) -> frozenset[str]:
     return frozenset(g for g in gates if g in GATES)
 
 
-def answer(db: Session, user: User, project: Project, card: dict[str, Any], answers: list[dict],
+def _subject(q: dict) -> str:
+    return f"clarify:{q['field']}:{q['id']}"[:64]
+
+
+def record_answers(db: Session, user: User, project: Project, questions: list[dict], out: dict) -> dict[str, int]:
+    """五期 A78：澄清答案落库（复用确认卡表，requirements.decisions 读）。明确的（filled）与到关口按默认写法的（defaulted）
+    记成已处理的“范围确认”决定记录（同题同答案不重复，已有答案不被默认覆盖）；含糊或冲突的（confirm）发范围确认卡。不提交。"""
+    from . import intake, loops
+    by_id = {q["id"]: q for q in questions}
+    n = {"recorded": 0, "cards": 0}
+    keys = "ABCDEF"
+    for how in ("filled", "defaulted"):
+        for row in out.get(how) or ():
+            q = by_id.get(row.get("question"))
+            if q is None:
+                continue
+            result = row["answer"] + (f"（{DEFAULT_MARK}）" if how == "defaulted" else "")
+            last = db.scalar(select(Confirmation).where(
+                Confirmation.project_id == project.id, Confirmation.kind == DECISION_KIND,
+                Confirmation.subject == _subject(q), Confirmation.status == "resolved").order_by(Confirmation.id.desc()))
+            if last is not None and (last.resolution == result or how == "defaulted"):
+                continue
+            opts = q["options"][:len(keys)]
+            db.add(Confirmation(
+                project_id=project.id, kind=DECISION_KIND, title=f"需求澄清：{q['ask']}"[:256],
+                agent=f"{intake.CONTRACT_AGENT} Agent", agent_code="",
+                options=[{"key": keys[i], "text": o["text"]} for i, o in enumerate(opts)],
+                recommendation=next((keys[i] for i, o in enumerate(opts) if o["recommended"]), ""),
+                reason=row.get("source") or DEFAULT_MARK, impact="影响 " + ("、".join(q["affects"]) or "D1 范围确认单"),
+                deliverable_code="D1" if project.deliverables else "", created_by=user.username,
+                choice=next((keys[i] for i, o in enumerate(opts) if o["text"] == row["answer"]), ""),
+                resolution=result, status="resolved", resolved_at=utcnow(),
+                resolved_by=user.username if how == "filled" else "platform", subject=_subject(q)))
+            n["recorded"] += 1
+    for row in out.get("confirm") or ():
+        q = by_id.get(row.get("question"))
+        if q is None:
+            continue
+        opts = ([f"按客户答复：{row['answer']}"] if row.get("answer") else []) + [o["text"] for o in q["options"]]
+        rec = next((i for i, o in enumerate(q["options"]) if o["recommended"]), 0) + (1 if row.get("answer") else 0)
+        _, new = loops.platform_card(db, project, DECISION_KIND, _subject(q), f"澄清答案待确认：{q['label']}",
+                                     opts[:len(keys)], keys[min(rec, len(keys) - 1)], row.get("reason", ""),
+                                     "影响 " + ("、".join(q["affects"]) or "D1 范围确认单"), user.username,
+                                     deliverable="D1" if project.deliverables else "")
+        n["cards"] += int(new)
+    return n
+
+
+def answer(db: Session, user: User, project: Project, answers: list[dict],
            requests: list[dict], gates_due: list[str]) -> dict:
     """会上直接勾选：不调模型，程序回填。"""
-    ev = evaluate(db, project, card)
+    ev = evaluate(db, project)
     if ev["blocked"]:
         raise ContractError(422, "要点卡含测评、密评或认证结论类说法，先改为差距分析、符合性初判口径")
     texts = "\n".join(str(x.get("text") or "") for x in [*answers, *requests] if isinstance(x, dict))
@@ -388,8 +475,9 @@ def answer(db: Session, user: User, project: Project, card: dict[str, Any], answ
     out = backfill(ev["questions"], answers, requests=requests, deliverables=snap.get("deliverables"),
                    gates_due=_due_gates(gates_due), source="会上勾选")
     requirements.save_change_orders(db, user, project, out["change_orders"], "会上勾选")   # 五期 A73 变更单落库
+    n = record_answers(db, user, project, ev["questions"], out)
     audit.record(db, actor=user.username, action="contract.answer", result="allowed", project_code=project.code,
-                 questions=len(ev["questions"]), filled=len(out["filled"]), change_orders=len(out["change_orders"]))
+                 questions=len(ev["questions"]), filled=len(out["filled"]), change_orders=len(out["change_orders"]), **n)
     db.commit()
     return out
 
@@ -422,9 +510,9 @@ def _prefix(project: Project, token: str) -> str:
     return f"{project.code}/contract_minutes/{token}/"
 
 
-def start_minutes(db: Session, user: User, project: Project, card: dict[str, Any], gates_due: list[str],
+def start_minutes(db: Session, user: User, project: Project, gates_due: list[str],
                   filename: str, data: bytes) -> int:
-    ev = evaluate(db, project, card)
+    ev = evaluate(db, project)
     if not ev["questions"]:
         raise ContractError(422, "要点卡没有需要澄清的题，不用导入纪要")
     try:
@@ -435,7 +523,8 @@ def start_minutes(db: Session, user: User, project: Project, card: dict[str, Any
     if not storage.enabled():
         raise ContractError(503, "对象存储未启用，暂时不能导入纪要")
     prefix = _prefix(project, uuid.uuid4().hex)
-    card_n = normalize_card(card, rules())
+    card = card_input(db, project)
+    card_n = normalize_card(card, rules(), partial=bool(card))
     blob = {"text": text, "card": card_n, "questions": ev["questions"], "gates_due": list(_due_gates(gates_due))}
     storage.put(evidence.AREA, prefix + "input.json", json.dumps(blob, ensure_ascii=False).encode(), "application/json")
     job_id = jobs.enqueue(db, JOB_KIND, {"project": project.code, "user": user.username, "prefix": prefix},
@@ -460,11 +549,12 @@ def run_minutes(db: Session, user: User, project: Project, prefix: str) -> dict:
     if guard.check(dump).blocked:
         raise jobs.JobError("回填结果命中机密级检测，未回填", retry=False)
     requirements.save_change_orders(db, user, project, out["change_orders"], "会议纪要")   # 五期 A73 变更单落库
+    n = record_answers(db, user, project, blob["questions"], out)
     dump = json.dumps(out, ensure_ascii=False)
     storage.put(evidence.AREA, prefix + "result.json", dump.encode(), "application/json")
     storage.delete(evidence.AREA, prefix + "input.json")          # 纪要正文不留存
     return {"filled": len(out["filled"]), "confirm": len(out["confirm"]), "change_orders": len(out["change_orders"]),
-            "demo": bool(res.completion.demo)}
+            "demo": bool(res.completion.demo), **n}
 
 
 def minutes_state(db: Session, project: Project) -> dict:

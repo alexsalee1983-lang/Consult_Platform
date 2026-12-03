@@ -139,7 +139,8 @@ def create_project(body: ProjectIn, db: Session = Depends(get_db), user: User = 
 
 class AcceptanceIn(BaseModel):
     accepted_on: date
-    retention_months: int = Field(default=retention.DEFAULT_MONTHS)
+    retention_months: int | None = None     # 五期 A78：不填取合同要点卡的保留期，认不出用默认 6 个月
+    reason: str = Field(default="", max_length=200)   # 与要点卡不一致时的理由
 
 
 @router.post("/projects/{code}/acceptance", response_model=ProjectOut)
@@ -148,7 +149,7 @@ def set_acceptance(code: str, body: AcceptanceIn, db: Session = Depends(get_db),
     """项目经理登记（或更正）验收日和保留期；规则见 app/project/retention.py。"""
     p = project_for_member(db, code, user, selectinload(Project.confirmations))
     try:
-        retention.accept(db, user, p, body.accepted_on, body.retention_months)
+        retention.accept(db, user, p, body.accepted_on, body.retention_months, reason=body.reason)
     except retention.RetentionError as e:
         raise HTTPException(e.status, e.detail) from None
     return _out(db, p)
