@@ -76,7 +76,12 @@ def test_upstream_change_after_downstream_draft_sends_impact_card(team, model): 
     assert all(s["stale"] for s in secs)
 
 
-def test_keep_needs_reason_and_no_card_when_upstream_unchanged(team, model):  # noqa: F811
+def test_keep_needs_reason_and_no_card_when_upstream_unchanged(team, model, monkeypatch):  # noqa: F811
+    from app.services import storage
+
+    from .test_client_ack import _ack                   # 延迟导入：test_client_ack 引用本文件的 _sign
+    monkeypatch.setattr(storage, "enabled", lambda: True)
+    monkeypatch.setattr(storage, "put", lambda area, key, data, content_type="": None)
     code, _, member, mgr, _ = team
     _draft(member, code, "D5")
     _draft(member, code, "D4")
@@ -91,6 +96,10 @@ def test_keep_needs_reason_and_no_card_when_upstream_unchanged(team, model):  # 
         p = db.scalar(select(Project).where(Project.code == code))
         d4 = next(d for d in p.deliverables if d.code == "D4")
         assert freeze.on_signed(db, p, d4) == 0         # 保持之后上游没再改：不重发
+        assert any("客户确认记录" in r for r in freeze.reasons(db, next(d for d in p.deliverables if d.code == "D5")))
+    assert _ack(member, code).status_code == 201        # A69：D4 签署后登记客户确认，冻结点才放行
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
         assert freeze.reasons(db, next(d for d in p.deliverables if d.code == "D5")) == []
 
 

@@ -3,6 +3,7 @@
 1. 冻结点：下游可先起草，签署前须上游客户意见已处理（UPSTREAM：D4→D5，D5→D6、D7）。
    上游还有未处理的客户批注卡（card_model 类型“客户批注”），或已采纳、还没修订的客户意见（revise.pending_feedback），
    下游提交签署、签署的门禁（quality.gate）不放行。
+   A69 起“客户意见已处理”还要有客户确认记录：上游须有一条晚于其最近一次签署的确认记录（client_ack.confirmed）。
 2. 影响卡：上游签署时（quality.sign 调 on_signed），上游有章在下游某章写入之后改过，就给下游发一张“影响卡”
    （平台卡，subject = “上游>下游”，同对象未处理的不重发），列出下游受影响的章：
    A 刷新（推荐）→ 受影响章标“需更新”（loops.on_upstream_change，改写后清空）；B 保持 → 须写理由（A65），不标。
@@ -49,7 +50,7 @@ def _by_code(project: Project, code: str) -> Deliverable | None:
 
 def reasons(db: Session, d: Deliverable) -> list[str]:
     """下游签署前的冻结点检查与未处理的影响卡；空 = 放行。"""
-    from . import revise                      # revise 依赖 quality，quality.gate 依赖这里：延迟导入
+    from . import client_ack, revise          # revise 依赖 quality，quality.gate 依赖这里：延迟导入
     out: list[str] = []
     project = d.project
     for up in UPSTREAM.get(d.code, ()):
@@ -63,6 +64,8 @@ def reasons(db: Session, d: Deliverable) -> list[str]:
         n += len(revise.pending_feedback(db, project, u))
         if n:
             out.append(f"上游 {up} 还有 {n} 条客户意见未处理完（含已采纳待修订），处理后才能签署 {d.code}")
+        elif client_ack.required(db, project, u) and not client_ack.confirmed(db, project, u):
+            out.append(f"上游 {up} 还没有客户确认记录（{up} 签署后登记客户确认邮件或会议纪要），登记后才能签署 {d.code}")
     impact = db.scalar(select(Confirmation.id).where(
         Confirmation.project_id == project.id, Confirmation.kind == IMPACT,
         Confirmation.deliverable_code == d.code, Confirmation.status == "open").limit(1))

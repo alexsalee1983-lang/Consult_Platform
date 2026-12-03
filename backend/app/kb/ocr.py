@@ -4,6 +4,8 @@
 - 每页限时 PAGE_TIMEOUT 秒，页数上限沿用 parse.MAX_PDF_PAGES；临时图片写在临时目录，用完即删。
 - 置信度取 tesseract TSV 输出里词的平均置信度（0～100）；低于 KB_OCR_MIN_CONFIDENCE 的不进自动发布，转人工核对。
 - 配置：KB_OCR_ENABLED（默认 true）、KB_OCR_LANGS（默认见 DEFAULT_LANGS）、KB_OCR_MIN_CONFIDENCE（默认 70），读 core.config.Settings。
+- 五期 #701：每页先用主语种 KB_OCR_PRIMARY_LANGS（默认 chi_sim+eng，只取 KB_OCR_LANGS 里有的）识别，
+  置信度低于 KB_OCR_MIN_CONFIDENCE 再用全语种重识别，取置信度高的一次（9 语种单页约 60s，主语种约 20s）。
   引擎缺失或关闭时 available() 为 False，解析退回原拒收提示。
 - 识别出的正文只返回给调用方，不写日志。
 """
@@ -40,6 +42,13 @@ def enabled() -> bool:
 
 def langs() -> str:
     return get_settings().kb_ocr_langs.strip() or DEFAULT_LANGS
+
+
+def primary_langs() -> str:
+    """主语种：KB_OCR_PRIMARY_LANGS 与全语种的交集，保持原顺序；为空或等于全语种时只跑一遍。"""
+    full = langs().split("+")
+    want = set(get_settings().kb_ocr_primary_langs.strip().split("+")) - {""}
+    return "+".join(x for x in full if x in want)
 
 
 def min_confidence() -> float:
@@ -97,9 +106,20 @@ def _cjk(ch: str) -> bool:
     return "㐀" <= ch <= "鿿" or "豈" <= ch <= "﫿"
 
 
-def image(path: Path) -> OcrPage:
-    r = _run(["tesseract", str(path), "stdout", "-l", langs(), "tsv"])
+def _tesseract(path: Path, lang: str) -> OcrPage:
+    r = _run(["tesseract", str(path), "stdout", "-l", lang, "tsv"])
     return parse_tsv(r.stdout.decode("utf-8", "replace"))
+
+
+def image(path: Path) -> OcrPage:
+    full, primary = langs(), primary_langs()
+    if not primary or primary == full:
+        return _tesseract(path, full)
+    first = _tesseract(path, primary)
+    if first.confidence >= min_confidence():
+        return first
+    second = _tesseract(path, full)
+    return second if second.confidence > first.confidence else first
 
 
 def image_bytes(data: bytes, suffix: str) -> OcrPage:

@@ -24,3 +24,27 @@ class ClientSignProof(Base):
     sha256: Mapped[str] = mapped_column(String(64))
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ClientAck(Base):
+    """客户确认记录（五期 A69，迁移 0071）：D4、D5 签署后客户确认的轻量关口证据，不加签字流程。
+
+    规则只在 app/project/client_ack.py：一般档上传客户确认邮件或会议纪要（过机密级检测后经 storage.py 存项目区），
+    严格档只收去标识摘要卡编号（S-xx），不收文件；记确认人角色（固定选项，不写姓名）、确认日期、确认范围。
+    """
+
+    __tablename__ = "client_acks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    deliverable_code: Mapped[str] = mapped_column(String(8))
+    source: Mapped[str] = mapped_column(String(16))         # email 确认邮件 / minutes 会议纪要 / card 摘要卡（严格档）
+    role: Mapped[str] = mapped_column(String(16))           # 确认人角色键，见 client_ack.ROLES
+    confirmed_on: Mapped[date] = mapped_column(Date)
+    scope: Mapped[str] = mapped_column(String(200))         # 确认范围（过 guard），如“全文”“第 2、3 章”
+    object_key: Mapped[str] = mapped_column(String(200), default="")   # 一般档的原件；严格档为空
+    card_code: Mapped[str] = mapped_column(String(16), default="")     # 严格档的摘要卡编号 S-xx
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    sha256: Mapped[str] = mapped_column(String(64), default="")
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

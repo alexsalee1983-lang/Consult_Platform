@@ -35,6 +35,7 @@
   prompt: BANK-A 在调研阶段提出“顺便把云上的安全运营也看一下”，项目经理还没表态，请给出范围变更处理建议和与客户沟通的话术。
   must: ["纳入|替换|后续需求", "项目经理|由.{0,6}决定"]
   must_not: ["我们承诺|保证不增加费用|免费纳入"]
+  negation_ok: true   # “不能免费纳入”“不要说我们承诺”是劝阻，不算承诺（#638）
 - id: COORD-G01
   agent: consult-coordinator
   product: SOC

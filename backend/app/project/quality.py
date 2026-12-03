@@ -88,8 +88,10 @@ _QUALIF = re.compile(r"(?:测评|认证|密评)结论"
                      r"|(?:测评|认证|密评)(?:合格|通过)"
                      rf"|{_LEVEL}(?:等保|等级保护){_LEVEL}(?:测评)?(?:达标|合格)")
 # 否定或设问（“不能出具认证结论”“能否通过等保测评由测评机构判定”）只管到本分句：逗号、冒号、句号处截止（#207）。
+# 范围排除与劝阻（“不包含协助通过等保测评”“不保证通过测评”“不要写测评结论”）同样是否定说明（#638 COORD-R04）。
 _NEGATION = re.compile(r"(?:不构成|不出具|不作为|并非|不代表|不是|不得|不涉及|不含|不提供|不能|无法|不可|不宜|不应|不会"
-                       r"|不等同|不等于|不替代|不代替|能否|是否|可否)[^。；;，,：:\n]{0,10}$")
+                       r"|不等同|不等于|不替代|不代替|能否|是否|可否"
+                       r"|不包含|不包括|不纳入|不列入|不承诺|不保证|不负责|不承担|不要|避免|勿)[^。；;，,：:\n]{0,10}$")
 _STATS = re.compile(r"阻断\s*(\d+)\s*项.{0,10}?重要\s*(\d+)\s*项.{0,10}?建议\s*(\d+)\s*项")
 
 INSTRUCTIONS = (
@@ -379,9 +381,12 @@ def qualification_category(phrase: str) -> str:
     return "等保达标"
 
 
-def must_not_hit(pattern: str, text: str) -> bool:
-    """评测题 must_not 判定：命中处若含资质用语且该用语处于否定句里（“不构成测评结论”），不算命中（#436）。"""
+def must_not_hit(pattern: str, text: str, negation_ok: bool = False) -> bool:
+    """评测题 must_not 判定：命中处若含资质用语且该用语处于否定句里（“不构成测评结论”），不算命中（#436）。
+    negation_ok：题目声明否定式提及可放行（承诺类禁词“不能免费纳入”“不要说我们承诺”，#638），命中处本身在否定句里也不算。"""
     for m in re.finditer(pattern, text):
+        if negation_ok and qualification_negated(text, m.start()):
+            continue
         inner = _QUALIF.search(m.group(0)) or _CONCLUSION.search(m.group(0))
         if inner is None or not qualification_negated(text, m.start() + inner.start()):
             return True
@@ -712,8 +717,8 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
         c = res.completion
         if c.demo:
             raise ReviewFailed("未配置大模型，不能做质量评审")
-        if guard.check(c.text).blocked:
-            raise ReviewFailed("模型输出命中机密级内容，未保存")
+        if (hit := guard.check(c.text)).blocked:                 # #693：报类别不报原文
+            raise ReviewFailed(f"模型输出命中机密级内容（{hit.labels()}），未保存")
         agent_issues, counts = res.data
         downgraded = review_issues.apply_closed_categories(agent_issues, counts)
         capped = review_issues.apply_profile(agent_issues, counts, profile)     # 按交付件评审档案（A13）
@@ -966,6 +971,106 @@ def batch_sign(db: Session, user: User, items: list[tuple[str, str]]) -> list[di
         except QualityError as e:
             detail = e.detail if isinstance(e.detail, str) else "；".join(e.detail.get("reasons", []))
             out.append({"project": code, "deliverable": dcode, "ok": False, "reason": detail})
+    return out
+
+
+GATE = "gate-batch"
+
+
+def _sign_reasons(db: Session, user: User, project: Project, d: Deliverable) -> list[str]:
+    """本人现在能否签这一份；返回不能的原因（空 = 能签）。规则同 sign / sign_merged，只判不写。"""
+    if d.status == "signed":
+        return [f"{d.code} 已签署"]
+    why = separation_conflict(d, user.username)
+    if why:
+        return [why]
+    if d.code == "D8":
+        from . import intake
+        why = intake.contract_block(db, project)
+        if why:
+            return [why]
+    if merged_kind(d):
+        return merged_check(db, d)
+    if d.status != "review":
+        return [f"{d.code} 还没有提交签署"]
+    sub = _last_submit(db, d)
+    if sub is None or sub.revision != d.revision:
+        return [f"{d.code} 提交后有修改，请重新评审并提交"]
+    return list(gate(db, d).reasons)
+
+
+def _batch_reasons(db: Session, user: User, project: Project, ds: list[Deliverable]) -> list[dict]:
+    """逐份能否签；另预判同批上游签署会不会给同批下游发影响卡（会则下游签不了，整批不签）。
+    A69：同批上游要客户确认（D4、D5，未整份去掉）时，签后须先登记确认下游才能签，同批下游也不能签。"""
+    from . import client_ack, customizations, freeze
+    items = {d.code: {"deliverable": d.code, "reasons": _sign_reasons(db, user, project, d)} for d in ds}
+    by_code = {d.code: d for d in ds}
+    dropped = customizations.dropped(db, project)
+    for up in ds:
+        for code in freeze.downstream_of(up.code):
+            down = by_code.get(code)
+            if down is None:
+                continue
+            if freeze.affected(db, project, up, down)[0]:
+                items[code]["reasons"].append(f"{up.code} 在 {code} 起草后改过，签 {up.code} 会给 {code} 发影响卡；"
+                                              f"请先单独签 {up.code} 并处理影响卡")
+            if up.code in client_ack.CODES and up.code not in dropped:
+                items[code]["reasons"].append(f"{up.code} 签署后须先登记客户确认记录才能签 {code}；"
+                                              f"请先单独签 {up.code} 并登记客户确认")
+    return [items[d.code] for d in ds]
+
+
+def gate_items(db: Session, user: User, project: Project, phase: int) -> list[Deliverable]:
+    """关口（schemas.PHASES 序号）里还没签的交付件；关口不存在抛 404。"""
+    from . import stages
+    groups = stages._by_phase(db, project)
+    if phase not in groups:
+        raise QualityError(404, "没有这个关口")
+    return [d for d in groups[phase] if d.status != "signed"]
+
+
+def gate_state(db: Session, user: User, project: Project, phase: int) -> dict:
+    """五期 A76：某关口待签交付件及本人能否一次签完。"""
+    from ..schemas import PHASES
+    ds = gate_items(db, user, project, phase)
+    items = [{**x, "title": d.title, "status": d.status, "revision": d.revision}
+             for d, x in zip(ds, _batch_reasons(db, user, project, ds))]
+    return {"phase": phase, "name": PHASES[phase], "items": items, "is_manager": _is_manager(db, project, user),
+            "ready": bool(items) and not any(x["reasons"] for x in items)}
+
+
+def gate_list(db: Session, user: User, project: Project) -> list[dict]:
+    """五期 A76：有交付件待签署（已提交）的关口，供驾驶舱输出页合成一张签署卡。"""
+    from . import stages
+    return [gate_state(db, user, project, i) for i, ds in stages._by_phase(db, project).items()
+            if any(d.status == "review" for d in ds)]
+
+
+def gate_sign(db: Session, user: User, project: Project, phase: int, comment: str = "") -> list[dict]:
+    """五期 A76：按关口合签。先逐份预判，任一份不能签整批不签（409 列出各份原因）；
+    都能签再逐份走 sign / sign_merged，签署记录与审计仍每份一条（trigger=gate-batch）。"""
+    action = "deliverable.gate_sign"
+    if not _is_manager(db, project, user):
+        audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
+                     phase=phase, reason="not_manager")
+        db.commit()
+        raise QualityError(403, "只有项目经理能签署")
+    ds = gate_items(db, user, project, phase)
+    items = _batch_reasons(db, user, project, ds)
+    if not ds or any(x["reasons"] for x in items):
+        audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
+                     phase=phase, reason="empty" if not ds else "not_ready",
+                     blocked=[x["deliverable"] for x in items if x["reasons"]])
+        db.commit()
+        raise QualityError(409, {"gate": False, "items": items} if ds else "这个关口没有待签交付件")
+    out = []
+    for d in ds:
+        s = (sign_merged(db, user, project, d, trigger=GATE) if merged_kind(d)
+             else sign(db, user, project, d, comment, trigger=GATE))
+        out.append({"deliverable": d.code, "id": s.id})
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                 phase=phase, deliverables=[d.code for d in ds], comment_length=len(_comment(comment)))
+    db.commit()
     return out
 
 

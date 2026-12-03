@@ -185,7 +185,9 @@ def preflight(db: Session, project: Project) -> tuple[int, str, str] | None:
     if project.tier == "strict" and cards_svc.active_consent(db, project) is None:
         return 422, "no_consent", "严格档项目没有有效的客户书面同意（未登记或已撤回），交付链不能运行"
     active = db.scalar(select(AgentRun).where(AgentRun.project_id == project.id, AgentRun.status.in_(ACTIVE)))
-    if active is not None:
+    if active is not None and active.status == "waiting" and _resume(db, project, active, "platform"):
+        db.refresh(active)                              # #689：在等的卡已被旁路处理完，续跑而不是一直挂着
+    if active is not None and active.status in ACTIVE:
         return 409, "active_run", f"本项目已有未结束的交付链运行（#{active.id}），请等它结束或先取消"
     try:
         chain = steps(db, project)
@@ -276,26 +278,31 @@ def on_card_resolved(db: Session, card: Confirmation) -> AgentRun | None:
                              reason="findings_rejected")
             db.commit()
             return run
-        pending = db.scalars(select(Confirmation.id).where(Confirmation.id.in_(run.waiting_cards),
-                                                           Confirmation.status == "open")).all()
-        if pending:
-            return None
-        if _lock(db, run) != "waiting":
-            db.commit()
-            return None
-        finished = run.step_index >= len(steps(db, card.project))  # 最后一步发的卡：处理完就结束，不再排任务
-        run.status, run.waiting_cards, run.updated_at = ("done" if finished else "queued"), [], utcnow()
-        if finished:
-            run.finished_at = run.updated_at
-        audit.record(db, actor=card.resolved_by or "system", action="run.resume", result="allowed",
-                     project_code=card.project.code, run_id=run.id, step=_step_key(db, card.project, run), next=run.status)
-        db.commit()
-        if finished:
-            _after_done(db, run)
-        else:
-            _enqueue(db, run, card.project)
-        return run
+        return run if _resume(db, card.project, run, card.resolved_by or "system") else None
     return None
+
+
+def _resume(db: Session, project: Project, run: AgentRun, actor: str) -> bool:
+    """在等的卡都处理完了就继续（最后一步发的卡：处理完就结束）；还有没处理的卡或已不在等，返回 False。"""
+    pending = db.scalars(select(Confirmation.id).where(Confirmation.id.in_(run.waiting_cards or []),
+                                                       Confirmation.status == "open")).all()
+    if pending:
+        return False
+    if _lock(db, run) != "waiting":
+        db.commit()
+        return False
+    finished = run.step_index >= len(steps(db, project))
+    run.status, run.waiting_cards, run.updated_at = ("done" if finished else "queued"), [], utcnow()
+    if finished:
+        run.finished_at = run.updated_at
+    audit.record(db, actor=actor, action="run.resume", result="allowed",
+                 project_code=project.code, run_id=run.id, step=_step_key(db, project, run), next=run.status)
+    db.commit()
+    if finished:
+        _after_done(db, run)
+    else:
+        _enqueue(db, run, project)
+    return True
 
 
 def list_runs(db: Session, project: Project) -> list[AgentRun]:
@@ -616,8 +623,8 @@ def _execute(db: Session, user: User, project: Project, run: AgentRun, step: Ste
         raise StepRetry(f"模型暂不可用（{e}）") from e
     if c.demo:
         raise StepFailed("未配置大模型，交付链不能运行")
-    if guard.check(c.text).blocked:
-        raise StepFailed("模型输出命中机密级内容，未保存")
+    if (hit := guard.check(c.text)).blocked:                 # #693：报类别不报原文
+        raise StepFailed(f"模型输出命中机密级内容（{hit.labels()}），未保存")
     default_title = deliverables.get_deliverable(db, project, step.deliverable).title if step.deliverable else step.name
     sections, cards = parse_output(c.text, default_title)
     db.refresh(run)                                     # 模型调用期间可能被取消：取消了就什么也不写

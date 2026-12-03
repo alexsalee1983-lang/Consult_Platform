@@ -58,6 +58,21 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, base = "" }) {
 
 export const segTodos = (items, seg) => (items || []).filter((t) => t.seg === seg);
 
+// 按关口合签（五期 A76）：同一关口两份及以上的待签署合成一行（放在该关口第一份的位置），其余待办原样。
+// 件数仍按待办条目算，与左栏、全景同源。gates 来自 GET /gates/sign。
+export function groupSign(todos, gates) {
+  const of = {};
+  for (const g of gates || []) if (g.items.length > 1) for (const x of g.items) of[`sign:${x.deliverable}`] = g;
+  const seen = new Set();
+  const rows = [];
+  for (const t of todos) {
+    const g = t.type === "signoff" ? of[t.id] : null;
+    if (!g) rows.push({ t });
+    else if (!seen.has(g.phase)) { seen.add(g.phase); rows.push({ g }); }
+  }
+  return rows;
+}
+
 // 状态一行（五期 A75）：四类计数 待确认 / 已确认 / 需更新 / 已冻结；各页把自己的对象归到这四类
 export const STATES = [["pend", "待确认", "c-a"], ["ok", "已确认", "c-g"], ["upd", "需更新", "c-r"], ["fz", "已冻结", "c-v"]];
 

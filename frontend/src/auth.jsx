@@ -102,7 +102,7 @@ export function RequireLead({ children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">只有咨询业务负责人能使用这个页面</h1>
-      <div className="sub" style={{ fontSize: 13 }}>项目经理在项目驾驶舱的“验收与保留期”里发起客户要求的提前删除。</div>
+      <div className="sub" style={{ fontSize: 13 }}>客户要求的提前删除由项目经理在项目的“设置”页（验收与保留期）发起，设置页只有项目经理能看到。</div>
     </section>
   );
 }

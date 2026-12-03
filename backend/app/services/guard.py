@@ -33,8 +33,11 @@ class GuardResult:
     def summary(self) -> str:
         if not self.blocked:
             return "未发现机密级内容"
-        kinds = sorted({f.label for f in self.findings})
-        return "发现机密级内容：" + "、".join(kinds)
+        return "发现机密级内容：" + self.labels()
+
+    def labels(self) -> str:
+        """命中类别名（不含原文），可进错误信息和审计。"""
+        return "、".join(sorted({f.label for f in self.findings}))
 
 
 def mask(text: str) -> str:

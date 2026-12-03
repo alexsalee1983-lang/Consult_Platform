@@ -112,6 +112,8 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/sign-proofs", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/sign-proofs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/client-comments", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/deliverables/D4/client-acks", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D4/client-acks", None), (404, 404, 403, 403, 403)),
     # 五期 A22：意见挂原文，成员可看；处理时键不存在 404（不改 BANK-A）；非成员 404
     (("GET", "/api/projects/BANK-A/deliverables/D7/comments", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deliverables/D7/comments/C999999", {"decision": "adopt"}),
@@ -299,6 +301,12 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/deliverables/D2/client-feedback", {"items": [{"text": "意见"}]}),
      (404, 404, 403, 403, 403)),
     (("GET", "/api/deliverables/batch-sign", None), (200, 200, 403, 403, 403)),
+    # 按关口合签（五期 A76）：成员可看，非成员 404；签只给项目经理（顾问 403、整批拒绝在 test_a76_gate_sign 里测）
+    (("GET", "/api/projects/BANK-A/gates/3/sign", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/gates/3/sign", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/gates/sign", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/gates/sign", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/gates/3/sign", {}), (404, 404, 403, 403, 403)),
     # 立项与合同要点卡（四期 A32）：成员可看，非成员 404；写只给项目经理（403 在 test_intake 里测）；
     # 先行启动确认与待确认清单只给项目负责人（顾问一律 403，不暴露项目是否存在）
     (("GET", "/api/projects/BANK-A/intake", None), (200, 404, 403, 403, 403)),

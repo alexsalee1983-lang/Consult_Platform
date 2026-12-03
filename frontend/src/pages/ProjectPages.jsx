@@ -519,10 +519,13 @@ function Components({ items }) {
 }
 
 export function OutputPage({ code }) {
-  const { p, error } = useProject(code);
+  const { p, error, load } = useProject(code);
   const [out, setOut] = useState(null);
   const [msg, setMsg] = useState("");
   useEffect(() => { api.outputs(code).then(setOut).catch(() => setOut({ stages: [], closeout: [] })); }, [code]);
+  const [gates, setGates] = useState([]);   // 五期 A76：按关口合签
+  const loadGates = useCallback(() => { api.gateSigns(code).then((r) => setGates(r.gates || [])).catch(() => setGates([])); }, [code]);
+  useEffect(loadGates, [loadGates]);
   if (!p) return <Loading error={error} />;
   const status = Object.fromEntries(p.deliverables.map((d) => [d.code, d.status]));
   const signed = p.deliverables.filter((d) => d.status === "signed" && !d.dropped);
@@ -535,7 +538,8 @@ export function OutputPage({ code }) {
   return (
     <>
       {head(p, "输出")}
-      <CockpitDesk code={p.code} seg="output" counts={outputCounts(p)}
+      <CockpitDesk code={p.code} seg="output" counts={outputCounts(p)} gates={gates}
+        onSigned={() => { loadGates(); load(); api.outputs(code).then(setOut).catch(() => {}); notifyTodos(); }}
         records={{ title: "签署记录", n: signed.length, body: (
           <ul className="lst">
             {signed.map((d) => <li key={d.code} className="sb"><span><span className="mono sub">{d.code}</span> {d.title}</span><span className="chip c-v">已冻结</span></li>)}

@@ -67,7 +67,8 @@ def _lead_conversation(user, project: str, agent: str = "consultant-lead") -> in
         return c.id
 
 
-RETIRED = ("consultant-lead", "delivery-pm")   # 五期 C6① 收尾（迁移 0065）已停用，调用按咨询协调的授权运行
+RETIRED = ("consultant-lead", "delivery-pm",   # 五期 C6① 收尾（迁移 0065）已停用，调用按咨询协调的授权运行
+           "solution-designer", "policy-drafter")   # C6② 收尾（迁移 0079）已停用，按方案与制度设计的授权运行
 
 
 def _invoke(user, agent, tool, project="BANK-A", args=None):

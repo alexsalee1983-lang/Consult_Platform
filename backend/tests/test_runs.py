@@ -16,7 +16,7 @@ from app.main import app
 from app.models import AgentRunStep, AuditLog, Confirmation, Deliverable, Job, LlmUsage, Project
 from app.project import deliverables, findings, multifile, runs
 from app.seed import DELIVERABLES
-from app.services import gateway, jobs
+from app.services import gateway, guard, jobs
 
 from .conftest import create_user, logged_in_client
 from .test_assessment import GAP as GAP_TABLE
@@ -220,6 +220,8 @@ def test_blocked_model_output_is_not_saved(proj, model):
     _work()
     run = _run(c, code, rid)
     assert run["status"] == "failed" and "机密级" in run["error"] and "Abc@12345" not in json.dumps(run)
+    labels = guard.check("堡垒机 admin/Abc@12345").labels()                      # #693：报命中类别，不报原文
+    assert labels and labels in run["error"]
     assert _bodies(code, "D3") == []
 
 
@@ -468,3 +470,23 @@ def test_findings_checkpoint_b_cancels_run(proj, model):
     assert _finding_statuses(code) == {"draft"}
     with SessionLocal() as db:
         assert db.scalar(select(AuditLog).where(AuditLog.project_code == code, AuditLog.action == "run.cancel"))
+
+
+def test_waiting_run_with_all_cards_closed_resumes_instead_of_409(proj, model):
+    """#689：运行在等的卡都已处理（未经 on_card_resolved，如并发、旁路处理），不能永远挂在 waiting 让后续发起 409。"""
+    code, c = proj
+    rid = c.post(f"/api/projects/{code}/runs").json()["id"]
+    _work()
+    run = _run(c, code, rid)
+    assert run["status"] == "waiting"
+    _note(c, code)
+    with SessionLocal() as db:                                    # 旁路处理：卡已关，运行没被唤醒
+        card = db.get(Confirmation, run["waiting_cards"][0])
+        card.status, card.choice = "resolved", "A"
+        db.commit()
+    r = c.post(f"/api/projects/{code}/runs")
+    assert r.status_code == 409 and f"#{rid}" in r.json()["detail"]   # 旧运行已续跑，仍占着项目
+    assert _run(c, code, rid)["status"] == "queued"
+    _work()
+    assert _run(c, code, rid)["status"] == "done"
+    assert c.post(f"/api/projects/{code}/runs").status_code == 202

@@ -151,7 +151,7 @@ def test_card_choice_recorded_without_text(proj, capture) -> None:
     assert c.post(f"/api/confirmations/{other['id']}/resolve",
                   json={"choice": "B", "resolution": "预算另批"}).status_code == 200
     a, b = _events(code)
-    assert a.kind == b.kind == "card" and a.category == "方案取舍" and a.agent_code == "solution-designer"
+    assert a.kind == b.kind == "card" and a.category == "方案取舍" and a.agent_code == "solution-policy-designer"   # 0079 起旧代号转新代号
     assert a.deliverable_code == "D5"
     assert a.attrs == {"options": 2, "chose": True, "followed": True, "commented": False}
     assert b.attrs == {"options": 2, "chose": True, "followed": False, "commented": True}
