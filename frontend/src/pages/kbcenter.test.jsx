@@ -97,6 +97,26 @@ test("侧栏：知识中心只留投料箱、知识健康（五期 A64 去掉知
   expect(items.some((t) => /指标看板|质量事件/.test(t))).toBe(false);
 });
 
+test("695 侧栏：知识审批队列给知识专家、知识管理员，专家工作台只给知识专家；顾问都看不到", async () => {
+  const links = async (r) => {
+    roles = r;
+    const c = await render(<Sidebar />);
+    const out = [...c.querySelectorAll("nav a")].map((a) => [a.textContent, a.getAttribute("href")]);
+    act(() => root.unmount()); el.remove();
+    el = document.body.appendChild(document.createElement("div")); root = createRoot(el);
+    return out;
+  };
+  const has = (ls, label, href) => ls.some(([t, h]) => t.includes(label) && h === href);
+  let ls = await links(["consultant"]);
+  expect(has(ls, "审批队列", "/kb/review") || has(ls, "专家工作台", "/kb/bench")).toBe(false);
+  ls = await links(["knowledge_expert"]);
+  expect(has(ls, "审批队列", "/kb/review")).toBe(true);
+  expect(has(ls, "专家工作台", "/kb/bench")).toBe(true);
+  ls = await links(["knowledge_admin"]);
+  expect(has(ls, "审批队列", "/kb/review")).toBe(true);
+  expect(has(ls, "专家工作台", "/kb/bench")).toBe(false);
+});
+
 const LAYERED = { ...READY, products: [
   { product: "SOC", chapters: 1, red: 1, layers: { public: 0.94, method: 0.76, practice: 0.31 } },
   { product: "NSG", chapters: 2, red: 0, layers: { public: 0.9, method: 0.49, practice: null } }],

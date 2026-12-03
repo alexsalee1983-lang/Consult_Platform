@@ -201,14 +201,16 @@ def _kb_uncertainty(v: KbVersion) -> tuple[float, set[str]]:
 
 
 KB_LINK = {"kb_content": "/kb/bench?v={id}", "kb_compliance": "/kb/review?version={id}",
-           "recheck": "/kb/review?tab=recheck", "sample": "/kb/review?tab=sample"}
+           "recheck": "/kb/review?tab=recheck&version={id}", "sample": "/kb/review?tab=sample&version={id}"}
 
 
 def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | None) -> Task:
     ps, ds = usage.get(v.item.doc_id, (set(), set()))
     unc, unsure = _kb_uncertainty(v)
     fields = [_field(n, label, getattr(v, n), n in unsure) for n, label in KB_FIELDS]
-    link = KB_LINK.get(kind, "/kb/review").format(id=v.id)
+    # #695：使用反馈待复查的条目列在审批队列“抽检”页签（autopublish.sample_queue），单人发布补复审才在“待复审”页签
+    tab = "sample" if kind == "recheck" and v.recheck_state in ("pending", "failed") else kind
+    link = KB_LINK.get(tab, "/kb/review").format(id=v.id)
     return Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
                 impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
                 fields=fields)
