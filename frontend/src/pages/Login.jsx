@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api.js";
 import { Navigate, useLocation } from "react-router";
 import { hasBusinessRole, isAuditor, isSysAdmin, useAuth } from "../auth.jsx";
 
@@ -16,6 +17,9 @@ export default function Login() {
   const [form, setForm] = useState({ username: "", password: "", totp: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // 试用机免动态码（决策记录 2026-12-03）：后端 /api/health 返回 login_totp_disabled 时不显示动态码输入框
+  const [noTotp, setNoTotp] = useState(false);
+  useEffect(() => { api.health().then((h) => setNoTotp(!!h?.login_totp_disabled)).catch(() => {}); }, []);
 
   // 只接受站内路径，防止跳转到外部地址
   const from = typeof location.state?.from === "string" && location.state.from.startsWith("/") &&
@@ -41,7 +45,7 @@ export default function Login() {
     }
   }
 
-  const ready = form.username.trim() && form.password && form.totp.length === 6;
+  const ready = form.username.trim() && form.password && (noTotp || form.totp.length === 6);
 
   return (
     <main className="login">
@@ -67,17 +71,18 @@ export default function Login() {
           <span>口令</span>
           <input type="password" autoComplete="current-password" value={form.password} onChange={set("password")} required />
         </label>
-        <label className="field">
+        {!noTotp && <label className="field">
           <span>动态码（认证器中的 6 位数字）</span>
           <input className="mono" inputMode="numeric" autoComplete="one-time-code" value={form.totp} onChange={set("totp")}
             pattern="\d{6}" maxLength={6} required />
-        </label>
+        </label>}
 
         {error && <div className="err" role="alert">{error}</div>}
 
         <button className="btnp" type="submit" disabled={busy || !ready} style={{ height: 36 }}>
           {busy ? "正在登录……" : "登录"}
         </button>
+        {noTotp && <div className="sub">试用环境已关闭动态码，只需用户名和口令。</div>}
         <div className="sub">
           过渡期使用本地账号 + 动态码，接入公司统一认证后改为单点登录。连续 5 次失败会临时锁定，30 分钟无操作自动退出。
         </div>

@@ -30,6 +30,7 @@ def test_prod_baseline_starts() -> None:
     ({"totp_keys": ""}, "TOTP_KEYS"),
     ({"kb_database_url": ""}, "知识区"),
     ({"llm_external": True}, "外部模型"),
+    ({"login_totp_disabled": True}, "动态码"),
     ({"rerank_external": True}, "外部重排"),
     ({"seed_demo_data": True}, "演示数据"),
     ({"llm_base_url": "http://mock-llm:8000/v1"}, "模拟模型"),
@@ -43,6 +44,7 @@ def test_prod_refuses_unsafe_setting(override: dict[str, object], message: str) 
 
 @pytest.mark.parametrize("override", [
     {"seed_demo_data": True}, {"llm_base_url": "http://mock-llm:8000/v1"}, {"llm_external": True},
+    {"login_totp_disabled": True},
 ])
 def test_test_env_allows_dev_settings(override: dict[str, object]) -> None:
     check_settings(Settings(_env_file=None, **{**PROD_OK, "app_env": "test", **override}))

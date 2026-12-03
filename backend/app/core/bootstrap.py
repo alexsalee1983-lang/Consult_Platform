@@ -72,6 +72,8 @@ def check_settings(s: Settings) -> None:
         raise BootstrapError(f"模型目录配置有误（LLM_MODEL_CATALOG）：{e}") from e
     if s.is_prod and s.llm_external:
         raise BootstrapError("生产环境不得使用外部模型（LLM_EXTERNAL=true 只允许开发和测试环境，决策记录 2026-11-08）")
+    if s.is_prod and s.login_totp_disabled:
+        raise BootstrapError("生产环境不得关闭登录动态码（LOGIN_TOTP_DISABLED=true 只允许试用机，决策记录 2026-12-03）")
     if s.is_prod and s.rerank_external:
         raise BootstrapError("生产环境不得使用外部重排服务（RERANK_EXTERNAL=true 只允许开发和测试环境，决策记录 2026-11-14）")
     if s.is_prod and s.seed_demo_data:

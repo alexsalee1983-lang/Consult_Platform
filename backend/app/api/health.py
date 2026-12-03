@@ -54,4 +54,6 @@ def health() -> dict:
     db_ok = checks["database"] == "ok" and checks.get("kb_database", "ok") == "ok"
     # llm_external：界面据此提示“当前为外部测试模型，勿输入真实客户信息”
     return {"status": "ok" if db_ok else "degraded", "checks": checks,
-            "llm_external": uses_external_model()}
+            "llm_external": uses_external_model(),
+            # 试用机免动态码（决策记录 2026-12-03）：登录页据此隐藏动态码输入框
+            "login_totp_disabled": get_settings().login_totp_disabled and not get_settings().is_prod}
