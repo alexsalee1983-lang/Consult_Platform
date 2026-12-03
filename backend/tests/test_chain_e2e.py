@@ -1,8 +1,7 @@
 """五期 A81：交付链跨步端到端回归（虚拟客户 BANK-A，模型不调用）。
 
 立项要点卡（直接造已核对卡）→ D1 表单 → D1 签署 → D2 程序生成 → 输出包组件。
-每一步只断言“上游的数据到了下游”；尚未接通、等 A77（feat/p5-card-flow）的断言用 xfail(strict=True) 标出，
-A77 合并后这些用例会意外通过而报错，届时去掉标记转正。
+每一步只断言“上游的数据到了下游”；原等 A77 的 xfail 用例已在 A77 合并后转正。
 """
 import secrets
 
@@ -132,7 +131,6 @@ def test_chain_card_d1_sign_d2_outputs(chain):
     assert comps["D1-C01"]["included"] is True
 
 
-@pytest.mark.xfail(strict=True, reason="等 A77")
 def test_d1_form_prefilled_from_checked_card(chain):
     """要点卡 → D1 表单初值（审计第 1 条，A77 intake.prefill_card）。"""
     code, c, _ = chain
@@ -140,16 +138,14 @@ def test_d1_form_prefilled_from_checked_card(chain):
     assert "BANK-A" in pre["goal"] and "现状评估" in pre["in_scope"] and "等保测评" in pre["out_of_scope"]
 
 
-@pytest.mark.xfail(strict=True, reason="等 A77")
 def test_d1_requirements_prefilled_from_card(chain):
     """要点卡客户书面要求 → D1 客户要求栏（审计第 12 条第一段，A77 预填）。"""
     code, c, _ = chain
     assert _form_defaults(c, code)["client_requirements"] == CARD["requirements"]["value"]
 
 
-@pytest.mark.xfail(strict=True, reason="等 A77")
 def test_d2_materials_and_interviewees_follow_signed_d1(chain):
-    """已签 D1 的资料初单、访谈对象 → D2 资料清单、现场访谈（审计第 7 条，d2pack 与 A77 同文件，A77 合并后另开）。"""
+    """已签 D1 的资料初单、访谈对象 → D2 资料清单、现场访谈（审计第 7 条）。"""
     code, c, signer = chain
     _submit_d1(c, code)
     _sign_d1(code, signer)

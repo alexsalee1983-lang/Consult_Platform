@@ -157,6 +157,29 @@ def _d1_scope(db: Session, project: Project) -> tuple[str, str] | None:
     return ("\n".join(parts["in"]), "\n".join(parts["out"])) if parts["in"] or parts["out"] else None
 
 
+def d1_cooperation(project: Project) -> tuple[list[str], list[tuple[str, str]]]:
+    """已签 D1“客户配合事项”章：资料清单（列表项）与访谈对象（表格行：对象、时间）（五期 A81，审计第 7 条）。"""
+    d1 = _deliverable(project, "D1")
+    if d1 is None or d1.status != "signed":
+        return [], []
+    sec = next((s for s in d1.sections if "配合" in s.title and s.current_version), None)
+    cur = dsvc.get_version(sec) if sec is not None else None
+    mats: list[str] = []
+    talks: list[tuple[str, str]] = []
+    part: str | None = None
+    for line in (cur.body if cur is not None else "").splitlines():
+        t = line.strip()
+        if t.startswith("#"):
+            part = "mat" if "资料" in t else "talk" if "访谈" in t else None
+        elif part == "mat" and t.startswith(("- ", "* ")):
+            mats.append(t[2:].strip())
+        elif part == "talk" and t.startswith("|") and not set(t) <= set("|-: "):
+            cells = [c.strip() for c in t.strip("|").split("|")]
+            if cells and cells[0] and cells[0] != "对象":
+                talks.append((cells[0], cells[1] if len(cells) > 1 else ""))
+    return mats, talks
+
+
 def scope(db: Session, project: Project) -> tuple[str, str, str] | None:
     """调研评估范围（范围、不包含项、来源）。优先级：D1 已签以 D1 为准（签署版是双方书面确认的范围，顾问可能已按
     澄清结果改过要点卡的写法）；D1 未签或读不出范围章时用驱动 D1 的要点卡（intake.prefill_card，只取已核对 /
@@ -214,8 +237,12 @@ def _plan(db: Session, project: Project, qs: list[SurveyQuestion], basis: dict[s
     return out
 
 
-def _materials(project: Project) -> str:
+def _materials(project: Project, basis: dict[str, Any]) -> str:
     rows = [m for m in _product_inputs(project).get("materials") or [] if isinstance(m, dict) and m.get("name")]
+    if basis.get("d1_materials"):                 # 已签 D1 的资料清单是双方确认的，以它为准（审计第 7 条）
+        known = {m["name"]: m for m in rows}
+        rows = [{"name": n, "provider": (known.get(n) or {}).get("provider") or "贵方接口人", "required": True}
+                for n in basis["d1_materials"]]
     lines = ["请贵方接口人按下表准备资料，每行标注“已提供 / 无此资料 / 不便提供”。", "",
              "| 资料 | 提供方 | 是否必需 |", "| --- | --- | --- |"]
     lines += [f"| {_cell(m['name'])} | {_cell(m.get('provider') or '—')} | {'是' if m.get('required') else '否'} |"
@@ -264,6 +291,9 @@ def _interview(project: Project, plan: dict[str, dict], basis: dict[str, Any]) -
     else:
         parts += ["| 时间 | 受访角色 | 受访人 |", "| --- | --- | --- |"]
         parts += [f"| {w} | {_cell(r)} | {_cell(n) or '待定'} |" for w, r, n in _schedule(project, plan, basis)]
+    if basis.get("d1_interviews"):                # 已签 D1 约定的访谈对象与时间（审计第 7 条）
+        parts += ["", "### D1 约定的访谈对象", "", "| 对象 | 时间 |", "| --- | --- |"]
+        parts += [f"| {_cell(o)} | {_cell(w) or '待定'} |" for o, w in basis["d1_interviews"]]
     for role, p in plan.items():
         parts += ["", f"### {role}", ""]
         parts += [f"- {_cell(q['text'])}" for q in p["ask"]] or ["- 以客户自评的确认为主"]
@@ -273,7 +303,7 @@ def _interview(project: Project, plan: dict[str, dict], basis: dict[str, Any]) -
 
 
 def render(project: Project, plan: dict[str, dict], basis: dict[str, Any]) -> list[str]:
-    return [_materials(project), _selfeval(plan), _interview(project, plan, basis)]
+    return [_materials(project, basis), _selfeval(plan), _interview(project, plan, basis)]
 
 
 def _pack_for(db: Session, project: Project, qs: list[SurveyQuestion]) -> None:
@@ -302,6 +332,7 @@ def generate(db: Session, project: Project, by: User, trigger: str) -> bool:
                      reason="no_questions", trigger=trigger)
         return False
     basis = effective_basis(db, project)
+    basis["d1_materials"], basis["d1_interviews"] = d1_cooperation(project)
     plan = _plan(db, project, qs, basis)
     bodies = render(project, plan, basis)
     me = platform_user()
