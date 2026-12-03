@@ -317,7 +317,7 @@ export function RequirementsPage({ code }) {
   useEffect(() => { api.intake(code).then(setIntake).catch(() => setIntake(null)); }, [code]);
   const fields = intake?.card?.status === "checked" ? intake.card.fields : null;
   useEffect(() => {
-    if (fields) api.contractCheck(code, fields).then(setCheck).catch((e) => setMsg(e.message));
+    if (fields) api.contractCheck(code).then(setCheck).catch((e) => setMsg(e.message));
   }, [code, fields]);
   // 纪要回填是一次性后台任务：排队、运行中每 3 秒取一次，完成即停
   useEffect(() => {
@@ -339,7 +339,7 @@ export function RequirementsPage({ code }) {
   const pick = (e) => {
     const f = e.target.files?.[0];
     e.target.value = "";
-    if (f) run(() => api.importMinutes(code, f, fields), "纪要已提交，后台对题抽答案；纪要正文不留存");
+    if (f) run(() => api.importMinutes(code, f), "纪要已提交，后台对题抽答案；纪要正文不留存");
   };
   const result = (q) => {
     const hit = (list) => (list || []).find((x) => x.question === q.id);
@@ -409,7 +409,7 @@ export function RequirementsPage({ code }) {
               {questions && !questions.length && <div className="sub">规则检查通过，合同要点没有要澄清的。</div>}
               <div className="sb">
                 <div className="row">
-                  <button className="btn sm" disabled={busy || noQ} onClick={() => run(() => api.clarifyDocx(code, fields))}>下载澄清清单（Word）</button>
+                  <button className="btn sm" disabled={busy || noQ} onClick={() => run(() => api.clarifyDocx(code))}>下载澄清清单（Word）</button>
                   <label className="btn sm" aria-disabled={busy || noQ}>导入会议纪要
                     <input type="file" hidden accept=".docx,.md,.txt" aria-label="会议纪要文件" disabled={busy || noQ} onChange={pick} /></label>
                 </div>

@@ -96,18 +96,27 @@ def test_provisional_card_marked_and_formal_preferred():
     assert form["card"]["provisional"] is False and f["goal"]["default"] == "正式目标"
 
 
-def test_clarify_answer_from_a40_backfill(monkeypatch):
+def test_clarify_answer_from_a40_backfill():
     code = _new_project()
     _card(code, CARD)
-    monkeypatch.setattr(contract_checks, "minutes_state", lambda db, p: {"status": "done", "result": {
-        "filled": [{"field": "client_requirements", "answer": "D4 统一称安全运营中心"},
-                   {"field": "acceptance", "answer": "每份交付件 3 个工作日内书面确认"}],
-        "confirm": [{"field": "goal", "answer": "含糊答案"}]}})
+    qs = [{"id": f"q{i}", "field": f, "label": f, "ask": f"问 {f}", "affects": [], "options": [
+        {"text": "选项甲", "recommended": True}, {"text": "选项乙", "recommended": False}]}
+        for i, f in enumerate(("client_requirements", "acceptance", "goal", "period"))]
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        me = db.scalar(select(User).where(User.username == create_user(("consultant",), {code: "manager"})[0]))
+        contract_checks.record_answers(db, me, p, qs, {
+            "filled": [{"question": "q0", "answer": "D4 统一称安全运营中心", "source": "纪要"},
+                       {"question": "q1", "answer": "每份交付件 3 个工作日内书面确认", "source": "纪要"}],
+            "defaulted": [{"question": "q3", "answer": "默认工期"}],
+            "confirm": [{"question": "q2", "answer": "含糊答案", "reason": "含糊"}]})
+        db.commit()
     _, f = _form(code)
     assert f["client_requirements"]["default"] == "D4 统一称安全运营中心"
     assert "澄清" in f["client_requirements"]["hint"]
     assert f["acceptance"]["default"] == "每份交付件 3 个工作日内书面确认"
     assert f["goal"]["default"] == CARD["goal"]["value"]             # 需确认的答案不回填，已核对的不覆盖
+    assert f["period"]["default"] != "默认工期"                       # 按默认写法的不算
 
 
 def test_new_card_version_marks_d1_d2_stale():

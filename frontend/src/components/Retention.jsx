@@ -10,7 +10,8 @@ export default function Retention({ p, onChange }) {
   const [isManager, setIsManager] = useState(false);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(p.accepted_on || today());
-  const [months, setMonths] = useState(p.retention_months ?? 6);
+  const [months, setMonths] = useState(p.accepted_on ? p.retention_months : "");   // 五期 A78：不填取合同要点卡
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dels, setDels] = useState([]);
@@ -34,7 +35,7 @@ export default function Retention({ p, onChange }) {
     setBusy(true);
     setError("");
     try {
-      await api.setAcceptance(p.code, date, Number(months));
+      await api.setAcceptance(p.code, date, months === "" ? null : Number(months), reason);
       setOpen(false);
       onChange?.();
     } catch (e) {
@@ -125,12 +126,15 @@ export default function Retention({ p, onChange }) {
           <label className="sub">验收日
             <input className="inp" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <label className="sub">保留期（月，0～24；默认 6，按合同约定或客户制度可调整）
-            <input className="inp" type="number" min={0} max={24} value={months} onChange={(e) => setMonths(e.target.value)} />
+          <label className="sub">保留期（月，0～24；不填按合同要点卡约定，卡上没写默认 6）
+            <input className="inp" type="number" min={0} max={24} value={months} placeholder="按合同要点卡" onChange={(e) => setMonths(e.target.value)} />
+          </label>
+          <label className="sub">与合同约定不一致的理由（例如客户书面要求缩短）
+            <input className="inp" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           {error && <div className="err" role="alert">{error}</div>}
           <div className="row">
-            <button className="btnp" disabled={busy || !date || months === ""} onClick={submit}>保存</button>
+            <button className="btnp" disabled={busy || !date} onClick={submit}>保存</button>
             <button className="btn" disabled={busy} onClick={() => setOpen(false)}>取消</button>
           </div>
         </div>

@@ -12,7 +12,6 @@ from app.models import AuditLog, ChangeOrder, Confirmation, Customization, Deliv
 from app.project import confirmations, landing, loops
 
 from .conftest import create_user, logged_in_client
-from .test_contract_a40 import _card
 from .test_deliverables import _new_project
 
 REQ_PLAIN = "D6 加一份值班手册"
@@ -29,10 +28,9 @@ def _clients():
 
 
 def _draft(c, code: str, *texts: str) -> list[dict]:
-    card = _card(goal={"value": "", "status": "合同未写明"})
     reqs = [{"text": t, "deliverables": [t.split()[0] if t.startswith("D") else "D7"], "in_contract": False}
             for t in texts]
-    r = c.post(f"/api/projects/{code}/contract/answers", json={"card": card, "requests": reqs})
+    r = c.post(f"/api/projects/{code}/contract/answers", json={"requests": reqs})
     assert r.status_code == 200, r.text
     return r.json()["change_orders"]
 

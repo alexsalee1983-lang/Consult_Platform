@@ -159,9 +159,10 @@ class Context:
 
 def context(db: Session, project: Project, extra_d5: str = "") -> Context:
     from . import findings, intake, runs
-    card = intake.latest(db, project)
+    # 五期 A78：只读已核对的卡（正式卡优先；A77 合并后改用 intake.prefill_card），取要点的 value
+    card = intake.prefill_card(db, project)
     fields = (card.fields or {}) if card is not None else {}
-    scope = " ".join(str(fields.get(k) or "") for k in ("scope", "deliverables", "goal"))
+    scope = " ".join(str((fields.get(k) or {}).get("value") or "") for k in ("scope", "deliverables", "goal"))
     try:
         mods = {m["code"] for m in configs.snapshot(db, project).get("modules") or []}
     except product_config.CatalogError:
