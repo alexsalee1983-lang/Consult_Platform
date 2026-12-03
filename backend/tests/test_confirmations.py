@@ -49,7 +49,8 @@ def test_agent_sends_card_and_duplicates_are_folded(proj):
     assert other["id"] != r["id"]
     with SessionLocal() as db:
         c = db.get(Confirmation, r["id"])
-        assert c.agent == "方案设计 Agent" and c.agent_code == "solution-designer" and c.created_by == name[0]
+        assert c.agent == "方案与制度设计 Agent" and c.agent_code == "solution-policy-designer"   # 0079 起旧代号转新代号
+        assert c.created_by == name[0]
         a = db.scalars(select(AuditLog).where(AuditLog.action == "confirmation.create")
                        .order_by(AuditLog.id.desc())).first()
     assert "人力模型" not in a.detail and "扩编" not in a.detail and '"kind": "方案取舍"' in a.detail
