@@ -66,7 +66,7 @@ def test_my_tasks_covers_all_former_workbench_kinds_with_one_count():
     assert ("kb_content", vid) in by and ("kb_compliance", vid) in by     # 一人兼两角色：内容、合规各一项
     assert by[("kb_content", vid)]["link"] == f"/kb/bench?v={vid}"        # 内容审核一键进专家工作台对应卡
     assert by[("kb_compliance", vid)]["link"] == f"/kb/review?version={vid}"
-    assert by[("recheck", recheck_id)]["link"] == "/kb/review?tab=recheck"  # 保留 #465 的页签链接
+    assert by[("recheck", recheck_id)]["link"] == f"/kb/review?tab=recheck&version={recheck_id}"  # 单人发布补复审
     # A29：按规则须由别人处理的（上传者确认去标识、发起人确认删除）直接隐藏，不灰显
     assert ("deid", upload_id) not in by and ("deletion", dele_id) not in by
     assert all(not t["blocked"] for t in tasks)
@@ -96,3 +96,19 @@ def test_member_projects_zero_for_new_user():
     with logged_in_client(app, u) as c:
         body = c.get("/api/my-tasks").json()
     assert body["member_projects"] == 0
+
+
+def test_recheck_card_links_to_tab_holding_the_item():
+    """#695：使用反馈待复查的条目在审批队列“抽检”页签，卡片跳那里；单人发布补复审跳“待复审”页签。"""
+    me = create_user(("knowledge_expert",))
+    writer = create_user(("knowledge_expert",))[0]
+    tag = secrets.token_hex(3).upper()
+    fb_id = _version(f"{tag}F", writer, status="published")
+    single_id = _version(f"{tag}S", writer, status="published", single=True)
+    with SessionLocal() as db:
+        db.get(KbVersion, fb_id).recheck_state = "pending"
+        db.commit()
+    with logged_in_client(app, me) as c:
+        by = {(t["kind"], t["ref_id"]): t for t in c.get("/api/my-tasks").json()["tasks"]}
+    assert by[("recheck", fb_id)]["link"] == f"/kb/review?tab=sample&version={fb_id}"
+    assert by[("recheck", single_id)]["link"] == f"/kb/review?tab=recheck&version={single_id}"

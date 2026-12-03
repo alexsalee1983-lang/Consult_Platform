@@ -5,7 +5,7 @@ import { TopBar } from "../components/common.jsx";
 import { applyPreview, buildAnswer, CHOICE_LABELS, previewTexts, problems } from "../bench/answers.js";
 import { ComparePanel, GroupView, ProfilePanel, ReviseBox } from "../bench/ExpertUx.jsx";
 
-// 专家工作台（四期 B23①②；试用反馈 11-25 起侧栏不再单列，从“我的任务”的知识内容审核项一键进入，?v= 定位到对应卡）：审核问答化 + 按类型填空卡 + 大白话 + 冲突处理卡 + 去标识预览。只给知识专家；回答换成审核决定，规则以后端为准
+// 专家工作台（四期 B23①②；左栏“知识中心”有入口（#695，负责人 12-03），也可从“我的任务”的知识内容审核项一键进入，?v= 定位到对应卡）：审核问答化 + 按类型填空卡 + 大白话 + 冲突处理卡 + 去标识预览。只给知识专家；回答换成审核决定，规则以后端为准
 function Question({ q, a, onChange }) {
   const choice = a?.choice || "";
   const needValue = q.kind === "field" && (choice === "no" || (q.empty && choice === "yes"));

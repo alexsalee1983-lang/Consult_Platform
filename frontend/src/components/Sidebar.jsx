@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
-import { hasBusinessRole, hasRole, PASSWORD_PATH, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, hasRole, isKnowledge, PASSWORD_PATH, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { systemPagesFor } from "../pages/SystemHub.jsx";
 import { actionableCount } from "../tasks/view.js";
@@ -44,11 +44,14 @@ function navGroups(user, todo) {
     business && lead && { key: "lead", name: "咨询业务负责人", cap: true, icon: "map", items: [
       { to: "/portfolio", icon: "map", label: "项目总览" },
       { to: "/deletions", icon: "trash", label: "资料删除" }] },
-    // 五期 A52 知识中心（改版方案 v3.1 第三节）：只留人要用的页面；审批卡片在“我的任务”里，
+    // 五期 A52 知识中心（改版方案 v3.1 第三节）：只留人要用的页面；审批卡片也在“我的任务”里，
     // 地图、就绪度、使用统计合成“知识健康”（五期 A64 去掉知识检索：查依据在顾问对话里问，答案带依据原文卡），排查与对账页（含指标看板、质量事件）归拢到“系统 · 运行与审计”
     business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
       { to: "/kb/intake", icon: "inbox", label: "投料箱" },
       { to: "/kb/health", icon: "map", label: "知识健康" },
+      // #695（负责人 12-03 自测）：审批队列、专家工作台回到左栏，按角色可见（工作台只给知识专家，与后端一致）
+      ...(isKnowledge(user) ? [{ to: "/kb/review", icon: "review", label: "审批队列" }] : []),
+      ...(hasRole(user, "knowledge_expert") ? [{ to: "/kb/bench", icon: "doc", label: "专家工作台" }] : []),
       ...(lead ? [{ to: "/kb/rules", icon: "doc", label: "规划与规则" }] : []),
     ] },
     systemPagesFor(user).length > 0 && { key: "sys", name: "系统", icon: "audit", items: [{ to: "/system", icon: "audit", label: "运行与审计" }] },
