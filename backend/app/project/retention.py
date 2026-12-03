@@ -53,7 +53,7 @@ def card_months(text: str) -> int | None:
 
 def contract_months(db: Session, p: Project) -> int | None:
     from . import intake
-    c = intake._checked(db, p, provisional=False) or intake._checked(db, p, provisional=True)
+    c = intake.prefill_card(db, p)
     return card_months(str(((c.fields or {}).get("retention") or {}).get("value", ""))) if c is not None else None
 
 

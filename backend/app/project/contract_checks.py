@@ -117,7 +117,7 @@ DECISION_KIND = "范围确认"
 def card_input(db: Session, project: Project) -> dict[str, dict[str, str]]:
     """库内最新已核对要点卡（正式卡优先，没有再用先行启动临时卡）换成 checks.yaml 键；没有已核对的卡返回空。"""
     from . import intake
-    c = intake._checked(db, project, provisional=False) or intake._checked(db, project, provisional=True)
+    c = intake.prefill_card(db, project)
     if c is None:                                  # A77 合并后改用 intake.prefill_card（同义）
         return {}
     f = c.fields or {}
@@ -573,14 +573,19 @@ def minutes_state(db: Session, project: Project) -> dict:
 
 
 def d1_answers(db: Session, project: Project) -> dict[str, str]:
-    """五期 A77：最近一次纪要回填里答案明确、不冲突的（filled），按 checks.yaml 的 d1 对应到 D1 表单字段。
-    含糊或冲突的（confirm）、按默认写法的不算；会上勾选的回填结果不落库，这里取不到。"""
-    result = minutes_state(db, project).get("result") or {}
+    """五期 A77/A78：澄清决定记录（record_answers 落库的“范围确认”，纪要回填与会上勾选都写）里最新的明确答案，
+    按 checks.yaml 的 d1 对应到 D1 表单字段。按默认写法、平台按推荐自动处理的不算；需确认的卡未处理前不算，处理后取所选项。"""
     d1 = {f["key"]: f.get("d1") for f in _read("checks").get("fields") or () if f.get("d1")}
     out: dict[str, str] = {}
-    for row in result.get("filled") or ():
-        key, answer = d1.get(str(row.get("field") or "")), str(row.get("answer") or "").strip()
-        if key and answer and key not in out:
+    for c in db.scalars(select(Confirmation).where(
+            Confirmation.project_id == project.id, Confirmation.kind == DECISION_KIND,
+            Confirmation.status == "resolved", Confirmation.subject.like("clarify:%")).order_by(Confirmation.id.desc())):
+        key = d1.get(c.subject.split(":")[1])
+        if not key or key in out or DEFAULT_MARK in (c.resolution or "") or (c.resolution or "").startswith("平台按推荐"):
+            continue
+        picked = next((o.get("text", "") for o in c.options or () if c.choice and o.get("key") == c.choice), "")
+        answer = (picked or c.resolution or "").removeprefix("按客户答复：").strip()
+        if answer:
             out[key] = answer
     return out
 
