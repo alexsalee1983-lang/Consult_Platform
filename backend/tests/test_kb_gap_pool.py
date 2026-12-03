@@ -1,5 +1,6 @@
 """三期 B25②：缺口池表 kb_gaps（知识区 k0019）、每周计划任务、关闭率与平均关闭时长。"""
 from datetime import date, datetime, timedelta, timezone
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import delete, select
@@ -24,7 +25,7 @@ def clean():
 
 def _active_source(db, url: str) -> None:
     now = datetime.now(timezone.utc)
-    db.add(KbSource(code=f"SR-G{abs(hash(url)) % 9999:04d}", name="测试来源", url=url, host="gp.example.gov.cn",
+    db.add(KbSource(code=f"SR-G{uuid4().hex[:8]}", name="测试来源", url=url, host="gp.example.gov.cn",
                     license="公开发布", authority_kind="法律", authority_level=1, status="active",
                     created_by="t", created_at=now, updated_at=now))
     db.commit()
