@@ -385,6 +385,46 @@ def test_lockout_after_repeated_failures(client, make_user):
     assert "锁定" in r.json()["detail"]
 
 
+# ---- 试用机免动态码（决策记录 2026-12-03）：只在非生产生效，开关关闭时行为不变 ----
+
+
+@pytest.fixture
+def totp_off(monkeypatch):
+    from app.core.config import get_settings
+    monkeypatch.setattr(get_settings(), "login_totp_disabled", True)
+
+
+def _login_audits(name: str) -> list[AuditLog]:
+    with SessionLocal() as db:
+        return list(db.scalars(select(AuditLog).where(AuditLog.action == "auth.login", AuditLog.actor == name)))
+
+
+def test_totp_still_required_when_switch_off(client, make_user):
+    name, pw, _ = make_user()
+    assert client.post("/api/auth/login", json={"username": name, "password": pw}).status_code == 422
+    assert client.post("/api/auth/login", json={"username": name, "password": pw, "totp": "123456"}).status_code == 401
+    assert client.get("/api/health").json()["login_totp_disabled"] is False
+
+
+def test_totp_skipped_when_switch_on(client, make_user, totp_off):
+    name, pw, _ = make_user()
+    assert client.get("/api/health").json()["login_totp_disabled"] is True
+    r = client.post("/api/auth/login", json={"username": name, "password": pw})
+    assert r.status_code == 200 and r.json()["csrf_token"]
+    assert client.get("/api/auth/me").status_code == 200
+    allowed = [a for a in _login_audits(name) if a.result == "allowed"]
+    assert len(allowed) == 1 and "totp_skipped" in allowed[0].detail and pw not in allowed[0].detail
+
+
+def test_totp_off_wrong_password_rejected_and_locks(client, make_user, totp_off):
+    name, pw, _ = make_user()
+    for _ in range(5):
+        assert client.post("/api/auth/login", json={"username": name, "password": "Wrong-pass-1"}).status_code == 401
+    r = client.post("/api/auth/login", json={"username": name, "password": pw})
+    assert r.status_code == 401 and "锁定" in r.json()["detail"]
+    assert all("totp_skipped" not in a.detail for a in _login_audits(name))
+
+
 def test_session_id_rotates_on_login(client, make_user):
     user = make_user()
     _login_ok(client, user)

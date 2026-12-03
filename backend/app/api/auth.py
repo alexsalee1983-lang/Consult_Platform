@@ -28,7 +28,7 @@ LOCKED = "登录失败次数过多，账号已临时锁定，请稍后再试或�
 class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=256)
-    totp: str = Field(min_length=6, max_length=6)
+    totp: str = Field(default="", max_length=6)   # 只有 LOGIN_TOTP_DISABLED（试用机）时可空
 
 
 class MeOut(BaseModel):
@@ -68,6 +68,9 @@ def _as_aware(dt):
 @router.post("/login", response_model=MeOut)
 def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
     s = get_settings()
+    skip_totp = s.login_totp_disabled and not s.is_prod
+    if not skip_totp and len(body.totp) != 6:
+        raise HTTPException(422, "请输入 6 位动态码")
     user = db.scalar(select(User).where(User.username == body.username))
 
     # 用户不存在时也做一次口令校验，响应时间与用户存在时一致
@@ -86,8 +89,11 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
         audit.record(db, actor=user.username, action="auth.login", result="blocked", reason="locked")
         raise HTTPException(401, LOCKED)
 
-    step = match_totp_step(user.totp_secret, body.totp) if password_ok else None
-    replay = step is not None and step <= user.totp_last_step
+    if skip_totp:
+        step, replay = (user.totp_last_step if password_ok else None), False
+    else:
+        step = match_totp_step(user.totp_secret, body.totp) if password_ok else None
+        replay = step is not None and step <= user.totp_last_step
     if not password_ok or step is None or replay:
         reason = "bad_password" if not password_ok else ("totp_replay" if replay else "bad_totp")
         user.failed_logins += 1
@@ -111,7 +117,8 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     token, data = sessions.create(user.id, user.username)
     _set_cookie(response, token)
     metrics.LOGINS.labels("allowed").inc()
-    audit.record(db, actor=user.username, action="auth.login", result="allowed")
+    audit.record(db, actor=user.username, action="auth.login", result="allowed",
+                 **({"totp_skipped": True} if skip_totp else {}))
     return _me(db, user, data.csrf)
 
 
