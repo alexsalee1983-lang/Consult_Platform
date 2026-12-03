@@ -519,7 +519,7 @@ function Components({ items }) {
 }
 
 export function OutputPage({ code }) {
-  const { p, error } = useProject(code);
+  const { p, error, load } = useProject(code);
   const [out, setOut] = useState(null);
   const [msg, setMsg] = useState("");
   useEffect(() => { api.outputs(code).then(setOut).catch(() => setOut({ stages: [], closeout: [] })); }, [code]);
