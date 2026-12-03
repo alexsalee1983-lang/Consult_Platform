@@ -58,8 +58,8 @@ KINDS: dict[str, str] = {
     "poison": "疑似投毒处置",                           # 四期 B42：知识管理员核实、咨询业务负责人批准
     "run_delay": "交付链延迟",
     "kb_gap": "知识缺口",                               # 五期 B45：萃取题、征集卡（app/kb/gap_plan.py）
-    "kb_alarm": "入库报警",
-    "extraction": "萃取题与候选做法",                     # #696：F4 萃取题、B46 静默萃取候选做法（app/project/extraction_trigger.py）                             # 四期 B41⑥：采集回传入库数为 0 或正文率低（app/kb/gap_loop.py）
+    "kb_alarm": "入库报警",                             # 四期 B41⑥：采集回传入库数为 0 或正文率低（app/kb/gap_loop.py）
+    "extraction": "萃取题与候选做法",                   # #696：F4 萃取题、B46 静默萃取候选做法（app/project/extraction_trigger.py）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
