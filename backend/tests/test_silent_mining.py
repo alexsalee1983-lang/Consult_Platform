@@ -164,6 +164,24 @@ def test_endorse_one_click(on, monkeypatch):
         assert c.post(f"/api/extraction/questions/{q1}/endorse").status_code == 403
 
 
+def test_my_tasks_lists_own_questions(on):
+    """#696：萃取题、候选做法进“我的任务”，点进 /kb/extraction 处理；别人的题不出现，开关关了不出现。"""
+    expert, other = create_user(("knowledge_expert",)), create_user(("knowledge_expert",))
+    q1, q2, q3 = _asked(_uid(expert[0])), _asked(_uid(expert[0]), "card_override"), _asked(_uid(other[0]))
+    with logged_in_client(app, expert) as c:
+        tasks = {t["ref_id"]: t for t in c.get("/api/my-tasks").json()["tasks"] if t["kind"] == "extraction"}
+    assert set(tasks) == {q1, q2}
+    assert tasks[q1]["link"] == f"/kb/extraction?q={q1}" and tasks[q1]["action"] == "去认可"
+    assert tasks[q2]["action"] == "去回答"
+    assert q3 not in tasks
+    get_settings().f4_revision_mining = False
+    try:
+        with logged_in_client(app, expert) as c:
+            assert not [t for t in c.get("/api/my-tasks").json()["tasks"] if t["kind"] == "extraction"]
+    finally:
+        get_settings().f4_revision_mining = True
+
+
 def test_cli_silent_mining(on, capsys):
     from app import cli
 

@@ -256,7 +256,9 @@ def test_single_source_and_corroborate(people, author):
         v.single_source = True
         db.commit()
         vid = v.id
+    assert people["expert2"].get(f"/api/kb/versions/{vid}").json()["single_source"] is True   # #696：审核页要看得到
     assert author.post(f"/api/kb/poison/versions/{vid}/corroborate").status_code == 403   # 不能给自己确认
     assert people["admin"].post(f"/api/kb/poison/versions/{vid}/corroborate").status_code == 403
     r = people["expert2"].post(f"/api/kb/poison/versions/{vid}/corroborate")
     assert r.status_code == 200 and r.json()["single_source"] is False
+    assert people["expert2"].get(f"/api/kb/versions/{vid}").json()["single_source"] is False

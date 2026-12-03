@@ -8,6 +8,7 @@ export const SYSTEM_PAGES = [
   { to: "/indicators", label: "指标看板", desc: "交付与知识运营指标、自动化账本", show: (u) => hasRole(u, "project_lead") },
   { to: "/quality-incidents", label: "质量事件", desc: "泄漏应急、投毒事件、质量问题台账", show: (u) => hasRole(u, "project_lead") },
   { to: "/kb/batches", label: "入库批次", desc: "知识批次与按批次清除", show: (u) => hasRole(u, "knowledge_admin") },
+  { to: "/kb/poison", label: "报告疑似投毒", desc: "条目疑似被故意写错时报告，当场冻结", show: (u) => isKnowledge(u) && !hasRole(u, "project_lead") },
   { to: "/kb/sources", label: "来源登记", desc: "公开资料来源与采集状态", show: isKnowledge },
   { to: "/audit", label: "审计日志", desc: "只记长度、摘要哈希和命中类别，不记原文", show: isAuditor },
   { to: "/admin/models", label: "模型配置状态", desc: "模型绑定与网关状态", show: isSysAdmin },

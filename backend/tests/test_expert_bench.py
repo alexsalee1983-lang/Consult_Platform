@@ -66,6 +66,7 @@ def test_cards_questions_plain_words_and_author_excluded():
     assert qs["issue:0"]["text"].endswith("缺适用规模") and qs["issue:0"]["kind"] == "issue"
     assert card["template"]["key"] == "practice" and card["template"]["slots"][0]["required"] is True
     assert card["confidence_plain"] == "Agent 有六成把握"
+    assert card["single_source"] in (True, False)                    # #696：卡上显示单一来源、可确认第二来源
     assert "in_review" in eb.PLAIN and eb.PLAIN["in_review"] == "等你看"
 
 
