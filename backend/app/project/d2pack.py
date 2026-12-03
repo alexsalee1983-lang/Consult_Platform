@@ -69,6 +69,22 @@ def basis_dict(b: D2Basis | None) -> dict[str, Any]:
             "interviewees": dict(b.interviewees or {}) if b else {}}
 
 
+EXCLUDE_WORDS = ("不访谈", "不调研", "不评估", "不涉及", "不包括", "不含", "排除")
+
+
+def effective_basis(db: Session, project: Project) -> dict[str, Any]:
+    """生成依据叠加 D2 生效的非结构类定制项（五期 A81，审计第三节第 16 条）：写了不访谈 / 不评估等的并入不访谈范围，
+    其余并入重点深挖。定制项建立时已过机密级检测，这里不再检测、不回写依据表。"""
+    from . import customizations                  # customizations 依赖链长，延迟导入
+    basis = basis_dict(get_basis(db, project))
+    for i in customizations.effective(db, project, "D2"):
+        if i.deliverable_code != "D2" or i.kind == "structure" or not i.text.strip():
+            continue
+        key = "exclude" if any(w in i.text for w in EXCLUDE_WORDS) else "focus"
+        basis[key] = "；".join(x for x in (basis[key], i.text.strip()) if x)
+    return basis
+
+
 def save_basis(db: Session, user: User, project: Project, focus: str, exclude: str,
                interviewees: dict[str, str]) -> D2Basis:
     """保存生成依据；D1 已签、D2 未签署时立即按新依据重新生成。"""
@@ -227,7 +243,7 @@ def generate(db: Session, project: Project, by: User, trigger: str) -> bool:
         audit.record(db, actor=PLATFORM, action="d2.generate", result="blocked", project_code=project.code,
                      reason="no_questions", trigger=trigger)
         return False
-    basis = basis_dict(get_basis(db, project))
+    basis = effective_basis(db, project)
     plan = _plan(db, project, qs, basis)
     bodies = render(project, plan, basis)
     me = platform_user()
@@ -345,7 +361,8 @@ def published_pack(db: Session, project: Project) -> dict:
 def state(db: Session, project: Project) -> dict[str, Any]:
     """D2 页“现在要你做”和状态标签（只放人要做的事）。"""
     d1, d2 = _deliverable(project, "D1"), _deliverable(project, "D2")
-    basis = basis_dict(get_basis(db, project))
+    basis = basis_dict(get_basis(db, project))       # 给页面编辑的依据原样返回；角色按叠加定制项后的算
+    eff = effective_basis(db, project)
     todo: list[str] = []
     if d1 is None or d1.status != "signed":
         label = "等 D1 签署"
@@ -363,8 +380,8 @@ def state(db: Session, project: Project) -> dict[str, Any]:
         if n:
             todo.append(f"处理 {n} 张待确认卡，处理完自动提交签署")
     if project.tier != "strict" and (d2 is None or d2.status != "signed"):
-        todo += [f"补填受访人：{r}" for r in roles(project, basis) if not basis["interviewees"].get(r)]
+        todo += [f"补填受访人：{r}" for r in roles(project, eff) if not basis["interviewees"].get(r)]
     live = interview_live(db, project) if d2 is not None and d2.status == "signed" and survey.list_answers(db, project) else []
-    return {"status": label, "todo": todo, "basis": basis, "roles": roles(project, basis),
+    return {"status": label, "todo": todo, "basis": basis, "roles": roles(project, eff),
             "editable": not (d2 is not None and d2.status == "signed"), "strict": project.tier == "strict",
             "interview": live}

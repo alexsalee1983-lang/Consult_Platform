@@ -26,8 +26,8 @@ def _sign(member, mgr, code: str, dcode: str):
 
 
 def test_freeze_map_and_impact_card_is_gate_kind():
-    assert freeze.UPSTREAM == {"D5": ("D4",), "D6": ("D5",), "D7": ("D5",)}
-    assert freeze.downstream_of("D5") == ["D6", "D7"]
+    assert {k: freeze.UPSTREAM[k] for k in ("D5", "D6", "D7")} == {"D5": ("D4",), "D6": ("D5",), "D7": ("D5",)}
+    assert freeze.downstream_of("D5") == ["D6", "D7", "D8"]   # A81 补 D5→D8
     assert card_model.gate_of(freeze.IMPACT)
 
 

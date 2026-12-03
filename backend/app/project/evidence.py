@@ -167,6 +167,9 @@ def upload_document(db: Session, user: User, project: Project, filename: str, da
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  evidence=ev.code, ext=_ext(filename), size=len(data), sha256=sha[:16], job_id=job_id)
     _screen(db, user, project, ev, doc.full_text())
+    from . import survey                        # 五期 A81：资料能答的题生成资料预填候选（程序规则，不调模型）
+    if survey.prefill_from_evidence(db, user, project, ev.code, ev.title):
+        db.commit()
     return UploadResult(ev, d, job_id)
 
 

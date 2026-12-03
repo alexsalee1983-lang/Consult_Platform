@@ -463,10 +463,12 @@ def review_issues(db: Session, project: Project, d: Deliverable, versions: dict)
     """质量门禁“定制项逐条核对”的平台规则：结构类增加的章节在不在（阻断）、删除的是否已删（重要）、需更新的章（重要）。"""
     from .quality import _issue                       # quality 引用本模块，延迟导入免循环
 
+    from . import outputs                             # 五期 A81：对上组件名的是增删组件，不按章节核对
     titles = [s.title for s in d.sections]
+    comps = outputs.deliverable_components(project, d.code)
     issues = []
     for i in effective(db, project, d.code):
-        if i.kind != "structure" or i.action == "drop":
+        if i.kind != "structure" or i.action == "drop" or outputs.component_match(comps, i.section_title):
             continue
         present = any(i.section_title in t or t in i.section_title for t in titles)
         if i.action == "add" and not present:

@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.db import utcnow
-from ..models import AuditLog, Confirmation, Deliverable, Project, User
+from ..models import AuditLog, ChangeOrder, Confirmation, Deliverable, Project, User
 from ..products import config as product_config
 from ..schemas import PHASES
 from ..services import quality_incidents
@@ -176,7 +176,7 @@ def weeks_of(period: str) -> int | None:
 
 
 def plan_writeback(db: Session, p: Project, actor: str) -> bool:
-    """按 D1 正文刷新项目“下一个里程碑”和总周数；有变化才写库并记审计。"""
+    """按 D1 正文刷新项目“下一个里程碑”和总周数（加已生效变更单周数）；有变化才写库并记审计。"""
     d = next((x for x in p.deliverables if x.code == "D1"), None)
     if d is None:
         return False
@@ -186,7 +186,10 @@ def plan_writeback(db: Session, p: Project, actor: str) -> bool:
     m = re.search(r"项目周期(?:\*\*：|[ \t]*\n\s*\n)(.+)", "\n".join(bodies))
     weeks = weeks_of(m.group(1)) if m else None
     nxt = pick_milestone(rows, p.phase)[:128] if rows else p.next_milestone
-    total = weeks or p.total_weeks
+    # 五期 A81：D1 周期之外加上已生效变更单的工期（变更生效时已累加到 total_weeks，这里不被 D1 原周期冲掉）
+    extra = db.scalar(select(func.coalesce(func.sum(ChangeOrder.weeks), 0)).where(
+        ChangeOrder.project_id == p.id, ChangeOrder.status == "effective")) or 0
+    total = weeks + int(extra) if weeks else p.total_weeks
     if nxt == p.next_milestone and total == p.total_weeks:
         return False
     p.next_milestone, p.total_weeks = nxt, total

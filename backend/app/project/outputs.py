@@ -1,6 +1,8 @@
 """输出包与阶段包导出（四期 A33，docs/交付链输入输出方案.md 第六节、8.1）。
 
 - 组件清单读产品配置 `outputs:`（C22 起草，规则见 tests/test_product_outputs.py），按交付件所在阶段分组给输出页；
+  五期 A81：叠加生效的结构类定制项（项目经理确认后生效，沿用 customizations 结构类审批）——标题对上本交付件某组件名
+  或编号的，“增加”纳入（可选组件 default: false 也出），“删除”不出；每个组件标 included 与定制项编号 customization。
   已签署的交付件标 signed，输出页给只读查看入口（非项目经理也可看、不可改）。
 - 阶段包 = 该阶段每个交付件的单件导出（Word；组件里有 PPT 的另出 PPT）打成 zip，附“清单.txt”写导出了哪些、跳过哪些及原因。
   单件导出的规则全部沿用（未签署“草稿”水印、页脚导出编号、质量事件冻结、对外硬规则、严格档占位符），每件照常记各自审计；
@@ -13,6 +15,8 @@ import io
 import zipfile
 from collections.abc import Callable
 from typing import Any
+
+from sqlalchemy.orm import object_session
 
 from ..agents.knowledge import product_code
 from ..products import config as product_config
@@ -35,8 +39,41 @@ def _components(raw: list[Any] | None) -> list[dict[str, Any]]:
     return out
 
 
+def component_match(comps: list[dict[str, Any]], title: str) -> dict[str, Any] | None:
+    """定制项章节标题对上的组件（按编号，或去空白后与组件名相等、包含完整组件名）。"""
+    t = "".join((title or "").split())
+    if len(t) < 2:
+        return None
+    for c in comps:
+        name = "".join(str(c.get("name") or "").split())
+        if t == c.get("id") or (len(name) >= 2 and (t == name or name in t)):
+            return c
+    return None
+
+
+def deliverable_components(project: Any, dcode: str) -> list[dict[str, Any]]:
+    prod = _product(project.service)
+    return _components(((prod.raw.get("outputs") if prod else None) or {}).get(dcode))
+
+
+def _overlay(project: Any, dcode: str, comps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """五期 A81：叠加本交付件生效的结构类定制项（增删组件）。"""
+    from . import customizations                  # customizations 引用本模块，延迟导入
+    db = object_session(project)
+    items = customizations.effective(db, project, dcode) if db is not None and comps else []
+    for c in comps:
+        c["included"], c["customization"] = bool(c.get("default", True) is not False), ""
+    for i in items:
+        if i.kind != "structure" or i.action not in ("add", "remove") or i.deliverable_code != dcode:
+            continue
+        c = component_match(comps, i.section_title)
+        if c is not None:
+            c["included"], c["customization"] = i.action == "add", f"C-{i.id}"
+    return comps
+
+
 def packs(project: Any) -> dict[str, Any]:
-    """输出页数据：阶段（按产品配置顺序）→ 交付件 → 组件；外加结项复盘组件。"""
+    """输出页数据：阶段（按产品配置顺序）→ 交付件 → 组件（叠加结构类定制项）；外加结项复盘组件。"""
     prod = _product(project.service)
     outputs = (prod.raw.get("outputs") if prod else None) or {}
     stage_of = {d.code: d.stage for d in prod.deliverables} if prod else {}
@@ -45,7 +82,7 @@ def packs(project: Any) -> dict[str, Any]:
         st = stage_of.get(d.code, "其他")
         stages.setdefault(st, []).append({
             "code": d.code, "title": d.title, "stage": st, "status": d.status, "signed": d.status == "signed",
-            "revision": d.revision, "components": _components(outputs.get(d.code))})
+            "revision": d.revision, "components": _overlay(project, d.code, _components(outputs.get(d.code)))})
     return {"stages": [{"stage": k, "deliverables": v} for k, v in stages.items()],
             "closeout": _components(outputs.get("closeout"))}
 
@@ -91,7 +128,8 @@ def stage_zip(project: Any, stage: str, codes: list[str],
               export_one: Callable[[str, str], tuple[str, bytes] | str]) -> tuple[bytes, dict[str, Any]]:
     """export_one(交付件编号, 格式) → (文件名, 内容) 或跳过原因。返回 zip 与审计字段。"""
     p = packs(project)
-    formats = {d["code"]: {c["format"] for c in d["components"]} for st in p["stages"] for d in st["deliverables"]}
+    formats = {d["code"]: {c["format"] for c in d["components"] if c.get("included", True)}
+               for st in p["stages"] for d in st["deliverables"]}
     buf = io.BytesIO()
     lines = [f"{project.code} · {stage} 阶段包", ""]
     exported = skipped = 0

@@ -13,6 +13,8 @@
   （现场证据 > 客户资料 > 现场口述 > 客户自评）。自动确认只在：非关键控制项、同题无矛盾、有高可信来源（客户资料或现场证据）；
   取可信度最高的一条为 auto，其余一致的转“被取代”。只有客户自评或现场口述的、矛盾的、关键控制项的留给人。
   已自动确认的题来了不一致答案 → 退回待确认并标矛盾。自动确认按 spot_rate() 比例进抽检队列，抽检不通过退回人工。
+- 资料预填候选（五期 A81）：资料导入后按题的 prefill.source 关键词对证据标题，生成 fact_status=prefill 的候选
+  （记证据编号、不填选项）；不进自动确认、不能直接确认，按证据回传资料预填渠道答案后让位；改了已定事实时 D3 标“需更新”。
 - 题的议程信息（四期 E3③，不加列）：受访角色 respondent_roles、控制域 domain、获取渠道 channel（C21）、可预填资料来源
   prefill 存在 variants 的保留键 _meta 里（question_meta 读），不进调研包；现场议程与证据不足分流见 app/project/agenda.py，
   每次回传导入后自动分流。
@@ -53,6 +55,22 @@ CREDIBILITY = {"evidence": 4, "document": 3, "oral": 2, "self": 1}
 HIGH_SOURCES = {"evidence", "document"}
 META = "_meta"                    # variants 里的保留键：题的议程信息（E3③），行业名不会是它
 BANK_CHANNELS = ("prefill", "self", "onsite", "discussion")   # C21 题库 channel 取值
+# 五期 A81（审计第三节第 15 条）：资料导入后按题库 prefill.source 关键词对证据标题，生成待核对的资料预填候选
+PREFILL_STATUS = "prefill"        # 资料可答、待按证据核对作答；不进自动确认、不算事实、不能直接确认
+PREFILL_ROLE = "资料预填"
+PREFILL_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "policy_docs": ("制度", "办法", "规范", "规定", "策略", "细则", "流程"),
+    "org_chart": ("组织", "架构图", "职责", "岗位", "编制"),
+    "incident_record": ("事件", "应急", "处置记录", "复盘"),
+    "siem_stats": ("SIEM", "告警", "日志", "态势"),
+    "prior_report": ("报告", "评估", "审计", "测评"),
+    "runbooks": ("手册", "预案", "剧本", "作业指导"),
+    "data_inventory": ("数据清单", "数据目录", "数据资产"),
+    "asset_list": ("资产清单", "资产台账", "资产"),
+    "ticket_export": ("工单",),
+    "risk_register": ("风险登记", "风险清单", "风险台账"),
+    "self_assessment": ("自评",),
+}
 
 
 class SurveyError(ValueError):
@@ -360,6 +378,12 @@ def import_results(db: Session, user: User, project: Project, pack_code: str, gi
                 _check_text(db, user, project, text, f"{q.qid} 的回答")
                 rows.append(SurveyAnswer(**base, text=text[:4000]))
     db.add_all(rows)
+    if channel == "prefill":                       # A81：按证据回传了答案，同题的预填候选让位
+        answered = {a.qid for a in rows} | set(unclear)
+        for c in db.scalars(select(SurveyAnswer).where(SurveyAnswer.project_id == project.id,
+                                                       SurveyAnswer.fact_status == PREFILL_STATUS)):
+            if c.qid in answered:
+                c.fact_status = "superseded"
     for qid in unclear:
         qs[qid].unclear_count += 1
     pack.returned += 1
@@ -377,6 +401,41 @@ def import_results(db: Session, user: User, project: Project, pack_code: str, gi
 
     plan = agenda.route(db, user, project)
     return {**out, "requests": plan["counts"]["requests"], "to_manual": plan["counts"]["manual"]}
+
+
+def prefill_from_evidence(db: Session, user: User, project: Project, ev_code: str, title: str) -> int:
+    """五期 A81：资料导入后，按最近一次调研包里各题的 prefill.source 关键词对证据标题，生成 channel=prefill 的
+    待核对候选（程序规则，不调模型；不填选项，由顾问按证据回传）。同题已有候选只追加证据编号；已定事实的题不再生成。
+    只对封闭题（开放题要原话，资料替不了）。返回新生成的候选数。不提交，由调用方提交；审计只记证据编号、题号和计数。"""
+    pack = db.scalar(select(SurveyPack).where(SurveyPack.project_id == project.id).order_by(SurveyPack.id.desc()))
+    if pack is None or not title:
+        return 0
+    rows = list(db.scalars(select(SurveyAnswer).where(SurveyAnswer.project_id == project.id,
+                                                      SurveyAnswer.qid.in_(pack.qids))))
+    settled = {a.qid for a in rows if a.fact_status in ("confirmed", "auto")}
+    open_ = {a.qid: a for a in rows if a.fact_status == PREFILL_STATUS}
+    low = title.lower()
+    added, touched = 0, []
+    for q in db.scalars(select(SurveyQuestion).where(SurveyQuestion.qid.in_(pack.qids), SurveyQuestion.kind == "closed")
+                        .order_by(SurveyQuestion.qid)):
+        sources = question_meta(q).get("prefill") or []
+        if q.qid in settled or not any(k.lower() in low for src in sources for k in PREFILL_KEYWORDS.get(src, ())):
+            continue
+        cur = open_.get(q.qid)
+        if cur is not None:
+            if ev_code not in cur.text.split("、"):
+                cur.text = "、".join([*cur.text.split("、"), ev_code])
+        else:
+            db.add(SurveyAnswer(project_id=project.id, pack_id=pack.id, qid=q.qid, control=q.control,
+                                respondent_role=PREFILL_ROLE, kind=q.kind, value="", text=ev_code,
+                                fact_status=PREFILL_STATUS, channel="prefill", source="document"))
+            added += 1
+        touched.append(q.qid)
+    if touched:
+        db.flush()
+        audit.record(db, actor=user.username, action="survey.prefill_match", result="ok", project_code=project.code,
+                     evidence=ev_code, qids=touched, added=added)
+    return added
 
 
 # ---------- 事实确认单 ----------
@@ -401,15 +460,22 @@ def confirm_fact(db: Session, user: User, project: Project, fact: SurveyAnswer, 
     role = confirmed_role.strip()
     if not role or len(role) > 32 or cards.card_problems(role):
         raise SurveyError(422, "确认人只写角色（如“信息科技部负责人”），不写姓名")
-    others = db.scalars(select(SurveyAnswer).where(SurveyAnswer.project_id == project.id,
-                                                   SurveyAnswer.qid == fact.qid, SurveyAnswer.kind == "closed",
-                                                   SurveyAnswer.id != fact.id))
+    if fact.fact_status == PREFILL_STATUS or not fact.value:
+        raise SurveyError(422, "资料预填候选须按证据回传选项（资料预填渠道）后再确认")
+    others = list(db.scalars(select(SurveyAnswer).where(SurveyAnswer.project_id == project.id,
+                                                        SurveyAnswer.qid == fact.qid, SurveyAnswer.kind == "closed",
+                                                        SurveyAnswer.id != fact.id)))
+    # 五期 A81：改了已定事实（同题已确认 / 自动确认的值不同）→ 依据事实的 D3 标“需更新”
+    changed = any(o.fact_status in ("confirmed", "auto") and o.value != fact.value for o in others)
     for o in others:
         o.fact_status, o.conflict = "superseded", False
     fact.fact_status, fact.conflict = "confirmed", False
     if fact.spot_check == "pending":                       # 人工确认后不用再抽检
         fact.spot_check = ""
     fact.confirmed_role, fact.confirmed_at = role, utcnow()
+    if changed:
+        from . import loops                                # loops 依赖链长，延迟导入
+        loops.on_upstream_change(db, project, f"事实 {fact.qid} 更正", [("D3", None)])
     db.commit()
     audit.record(db, actor=user.username, action="survey.confirm", result="ok", project_code=project.code,
                  answer_id=fact.id, qid=fact.qid)
