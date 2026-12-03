@@ -81,3 +81,17 @@ test("结项清单列出未处理的变更单和未落实的修订指令（勘�
   expect(c.textContent).toContain("上游变更 · D4（来源卡 #9）");
   expect(c.textContent).toContain("客户意见 · D4 第 1 章");
 });
+
+test("五期 A79：合同验收标准逐条勾选，未勾的列为待办；只有项目经理能勾", async () => {
+  stub.closeout = vi.fn(async () => ({ ...LIST, acceptance_unchecked: 1, acceptance_items: [
+    { key: "k1", text: "D4 经甲方书面确认", checked: true }, { key: "k2", text: "D5 经甲方书面确认", checked: false }] }));
+  stub.members = vi.fn(async () => [{ username: "pm1", project_role: "manager" }]);
+  stub.tickAcceptance = vi.fn(async () => ({ items: [] }));
+  const c = await render(<Closeout p={{ code: "BANK-A", paused_on: null }} onChange={() => {}} />);
+  const box = c.querySelector('[aria-label="合同验收标准逐条对照"]');
+  expect(box.textContent).toContain("未勾 1");
+  const boxes = [...box.querySelectorAll('input[type="checkbox"]')];
+  expect(boxes.map((b) => b.checked)).toEqual([true, false]);
+  await act(async () => boxes[1].click());
+  expect(stub.tickAcceptance).toHaveBeenCalledWith("BANK-A", "k2", true);
+});

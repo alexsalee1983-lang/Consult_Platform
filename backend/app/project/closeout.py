@@ -12,12 +12,17 @@
 3. 本项目无可沉淀 skip()：须写理由（计入跳过率，审计 project.retro_skip 只记理由长度）。
 4. 结项：复盘提交或跳过之前不能登记验收（retention.accept 拦 409）；核对清单 checklist() 列未签交付件、未关的卡、
    需更新的章、未处理修订指令（定制项 proposed / pending_pm）和复盘状态。
-   合同验收标准逐条（A32 合同要点卡）合并后在 checklist() 里接入；客户确认凭证（A42）：至少登记一份验收单签字凭证。
+   合同验收标准逐条：五期 A79 接入——要点卡（已核对的最新版）“验收标准”按行 / 分号拆条，项目经理逐条勾选，
+   勾选记审计 closeout.acceptance（只记条目哈希与勾否，不记原文；标准改了哈希变、旧勾选自然失效），未勾完 ready=False；
+   客户确认凭证（A42）：至少登记一份验收单签字凭证。
 四期 A42：终止分“终止”与“提前结项”（kind），都写原因、清掉暂停，随即按保留期生成删除计划（deletion_due_on），
 之后照常进结项复盘（可跳过）。
 """
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 from datetime import date
 
 from ..core.db import utcnow
@@ -27,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.permissions import PROJECT_MANAGER, membership
-from ..models import Confirmation, Customization, Deliverable, DeliverableSection, Project, User
+from ..models import AuditLog, Confirmation, Customization, Deliverable, DeliverableSection, Project, User
 from ..services import guard
 from . import retention
 
@@ -41,6 +46,48 @@ class CloseoutError(Exception):
     def __init__(self, status: int, detail: str) -> None:
         super().__init__(detail)
         self.status, self.detail = status, detail
+
+
+ACCEPT_ACTION = "closeout.acceptance"
+_ACCEPT_NO = re.compile(r"^\s*(?:[（(]?\d{1,2}[)）.、．]|[一二三四五六七八九十]{1,2}[、.．])\s*")
+
+
+def _accept_key(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def acceptance_items(db: Session, p: Project) -> list[dict]:
+    """五期 A79：要点卡验收标准逐条 + 是否已勾选（审计里每条的最后一次勾选为准）。"""
+    from . import intake
+
+    card = intake._checked(db, p)
+    value = str(((card.fields or {}).get("acceptance") or {}).get("value") or "") if card else ""
+    texts = [t for x in re.split(r"[\n；;]", value) if (t := _ACCEPT_NO.sub("", x).strip())]
+    if not texts:
+        return []
+    ticks: dict[str, bool] = {}
+    for detail in db.scalars(select(AuditLog.detail).where(AuditLog.project_code == p.code,
+                                                           AuditLog.action == ACCEPT_ACTION,
+                                                           AuditLog.result == "allowed").order_by(AuditLog.id)):
+        d = json.loads(detail or "{}")
+        ticks[str(d.get("item"))] = bool(d.get("checked"))
+    return [{"key": k, "text": t, "checked": ticks.get(k, False)} for t in texts for k in [_accept_key(t)]]
+
+
+def tick_acceptance(db: Session, user: User, p: Project, key: str, checked: bool) -> list[dict]:
+    """项目经理勾选（或取消）一条验收标准；结项后不再改。"""
+    m = membership(db, p.id, user.id)
+    if m is None or m.project_role != PROJECT_MANAGER:
+        audit.record(db, actor=user.username, action=ACCEPT_ACTION, result="denied", project_code=p.code,
+                     reason="not_manager")
+        raise CloseoutError(403, "只有本项目的项目经理能对照验收标准")
+    if p.deleted_at is not None or p.accepted_on is not None:
+        raise CloseoutError(409, "项目已验收或资料已删除")
+    if key not in {i["key"] for i in acceptance_items(db, p)}:
+        raise CloseoutError(422, "要点卡验收标准里没有这一条（可能已改过，请刷新）")
+    audit.record(db, actor=user.username, action=ACCEPT_ACTION, result="allowed", project_code=p.code,
+                 item=key, checked=checked)
+    return acceptance_items(db, p)
 
 
 def checklist(db: Session, p: Project) -> dict:
@@ -64,9 +111,11 @@ def checklist(db: Session, p: Project) -> dict:
     no_acceptance = not any(x["kind"] == "acceptance" for x in proofs)   # 四期 A42：验收单签字凭证
     from . import requirements
     req = requirements.closeout_blockers(db, p)      # 五期 A73：未处理的变更单、未落实的修订指令
-    return {"sign_proofs": proofs, "acceptance_proof_missing": no_acceptance, "unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
+    accept = acceptance_items(db, p)                 # 五期 A79：合同验收标准逐条
+    unticked = sum(not i["checked"] for i in accept)
+    return {"acceptance_items": accept, "acceptance_unchecked": unticked, "sign_proofs": proofs, "acceptance_proof_missing": no_acceptance, "unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
             "contract": contract, "retro": retro_info(p), **req,
-            "ready": not (unsigned or cards or stale or pending or contract or no_acceptance
+            "ready": not (unsigned or cards or stale or pending or contract or no_acceptance or unticked
                           or req["open_change_orders"] or req["open_revisions"]) and bool(p.retro_state),
             "terminated_on": p.terminated_on.isoformat() if p.terminated_on else None,
             "terminate_kind": p.terminate_kind, "paused_on": p.paused_on.isoformat() if p.paused_on else None}

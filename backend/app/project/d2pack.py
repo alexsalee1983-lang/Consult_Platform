@@ -222,6 +222,11 @@ def generate(db: Session, project: Project, by: User, trigger: str) -> bool:
         return False
     if d2.status == "review" and trigger != TRIGGER_BASIS:   # 已提交待签署：自动触发不重生成、不拉回起草中
         return False
+    from . import intake
+    if intake.gate1_missing(db, project):                   # 五期 A79：关口 1 进入条件未齐不生成（含 worker 兜底）
+        audit.record(db, actor=PLATFORM, action="d2.generate", result="blocked", project_code=project.code,
+                     reason="gate1_missing", trigger=trigger)
+        return False
     qs = survey.select_questions(db, project)
     if not qs:
         audit.record(db, actor=PLATFORM, action="d2.generate", result="blocked", project_code=project.code,

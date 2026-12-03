@@ -101,6 +101,7 @@ def test_columns_and_nodes_come_from_config(setup, product, _prefix):
     assert all(e["from"] in ids and e["to"] in ids for e in data["edges"])
     assert not any(e["from"].startswith("step:") or e["to"].startswith("step:") for e in data["edges"])
     assert "auto_done" in data and "agent" not in [lane["id"] for lane in data["lanes"]]
+    assert data["schedule"]["late"] is False and data["schedule"]["reasons"] == []   # 五期 A79：无里程碑不预警
 
 
 def test_node_status_follows_deliverable_status(setup):
