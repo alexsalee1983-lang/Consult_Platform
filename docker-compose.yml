@@ -41,7 +41,7 @@ services:
 
   redis:
     logging: *default-logging
-    # 在官方 redis:7-alpine 上升级 libssl3/libcrypto3 修 CVE-2026-124709，见 deploy/redis/Dockerfile
+    # 在官方 redis:7-alpine 上升级系统包修 openssl、busybox 高危漏洞，见 deploy/redis/Dockerfile
     build: ./deploy/redis
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
@@ -253,7 +253,8 @@ services:
 
   grafana:
     profiles: ["monitoring"]
-    image: grafana/grafana:13.3.1
+    # 在官方 grafana/grafana:13.3.2 上升级系统包修 busybox、openssl 高危漏洞，见 deploy/grafana/Dockerfile
+    build: ./deploy/grafana
     restart: unless-stopped
     depends_on:
       - prometheus
