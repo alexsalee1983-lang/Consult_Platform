@@ -68,6 +68,10 @@ FIELDS: list[tuple[str, str, str]] = [
 FIELD_KEYS = [k for k, _, _ in FIELDS]
 FIELD_NAMES = {k: n for k, n, _ in FIELDS}
 SCOPE_KEYS = ("goal", "scope", "exclusions", "deliverables", "acceptance")   # 合同到达时有变化发确认卡
+# 五期 A77：要点 → D1 启动包表单字段（products/forms/D1.yaml），D1 表单按已核对的卡预填（forms.card_prefill）
+D1_KEYS = {"goal": "goal", "scope": "in_scope", "exclusions": "out_of_scope", "period": "period",
+           "milestones": "milestones", "deliverables": "deliverables", "acceptance": "acceptance",
+           "requirements": "client_requirements", "roles": "roles"}
 STATES = {"verified": "已核对", "unstated": "合同未写明", "clarify": "待与客户澄清", "extra": "合同外新增"}
 BASIS_KINDS = {"contract": "合同", "award": "中标通知书", "letter": "委托函", "proposal": "建议书",
                "presales": "售前沟通纪要", "email": "客户确认范围的邮件", "supplement": "补充协议", "manual": "手填"}
@@ -77,6 +81,10 @@ AUTH_KINDS = {"annex3": "附件三合同条款", "annex1": "附件一（标准�
               "deid_consent": "去标识经验积累同意（X.4）", "strict_switch": "中途转严格处理通知",
               "deletion_request": "删除请求"}
 AUTH_STATUS = {"signed": "已签", "withdrawn": "已撤回"}
+# 五期 A78：是否参与经验积累只读授权台账（去标识经验积累同意，同步 flowback_allowed），卡上不另填
+EXPERIENCE_OF = {"signed": "客户已签去标识经验积累同意（X.4）", "withdrawn": "客户已撤回去标识经验积累同意"}
+TIER_NAMES = {"standard": "标准档", "strict": "严格档"}
+CHANGE_KEYS = (*SCOPE_KEYS, "requirements", "confidentiality")   # 新版本与已核对卡不一致发确认卡的要点
 
 TASK = """
 
@@ -117,6 +125,22 @@ def _checked(db: Session, p: Project, provisional: bool | None = None) -> Contra
     return db.scalar(stmt.order_by(ContractCard.version.desc()).limit(1))
 
 
+def prefill_card(db: Session, p: Project) -> ContractCard | None:
+    """五期 A77：驱动 D1 / D2 的要点卡——最新已核对的正式卡，没有再用已核对的先行启动临时卡（来源另标）。"""
+    return _checked(db, p, provisional=False) or _checked(db, p, provisional=True)
+
+
+def d1_card(db: Session, p: Project) -> dict | None:
+    """D1 表单预填用：要点按 D1_KEYS 换成表单字段；label 标来源（临时卡写明待合同确认）。"""
+    c = prefill_card(db, p)
+    if c is None:
+        return None
+    label = (f"先行启动临时要点卡（第 {c.version} 版，待合同确认）" if c.provisional
+             else f"合同要点卡（第 {c.version} 版）")
+    return {"version": c.version, "provisional": c.provisional, "label": label,
+            "fields": {D1_KEYS[k]: v for k, v in (c.fields or {}).items() if k in D1_KEYS and isinstance(v, dict)}}
+
+
 def contract_signed(db: Session, p: Project) -> bool:
     """正式合同（非临时卡）的要点卡已核对。"""
     return _checked(db, p, provisional=False) is not None
@@ -127,6 +151,25 @@ def auth_state(db: Session, p: Project) -> dict[str, ProjectAuthorization]:
     rows = db.scalars(select(ProjectAuthorization).where(ProjectAuthorization.project_id == p.id)
                       .order_by(ProjectAuthorization.id))
     return {r.kind: r for r in rows}
+
+
+def experience_field(db: Session, p: Project) -> dict:
+    r = auth_state(db, p).get("deid_consent")
+    value = EXPERIENCE_OF.get(r.status, "") if r is not None else ""
+    return {"value": value, "state": "verified" if value else "unstated", "source": "授权台账"}
+
+
+def card_tier(card: ContractCard | None) -> str | None:
+    """要点卡写的档位：只写严格档 → strict，只写标准档 → standard，没写或两个都提到 → None（交 A40 K-06 与人判断）。"""
+    value = str(((card.fields or {}).get("tier") or {}).get("value", "")) if card is not None else ""
+    strict, standard = "严格" in value, "标准" in value
+    return "strict" if strict and not standard else "standard" if standard and not strict else None
+
+
+def tier_conflict(db: Session, p: Project) -> str | None:
+    """五期 A78：最新已核对要点卡的档位与项目档位不一致时返回卡上的档位（不自动改档）。"""
+    t = card_tier(_checked(db, p))
+    return t if p.intake and t is not None and t != p.tier else None
 
 
 def _signed(state: dict[str, ProjectAuthorization], kind: str) -> bool:
@@ -148,6 +191,9 @@ def data_missing(db: Session, p: Project) -> list[str]:
 
 def data_refusal(db: Session, p: Project) -> str:
     """不能导入客户资料时的提示；可以导入返回空串。"""
+    if tier_conflict(db, p) == "strict":          # 五期 A78（红线 5）：卡写严格档、项目按标准档，确认前不收资料
+        return ("合同要点卡写的是严格档，项目却按标准档立项；档位确认卡处理并改按严格档立项、"
+                "或补充协议更正要点卡之前，客户资料暂不能导入")
     missing = data_missing(db, p)
     if not missing:
         return ""
@@ -162,6 +208,8 @@ def gate1_missing(db: Session, p: Project) -> list[str]:
     if _checked(db, p) is None:
         out.append("合同要点卡未核对")
     out += [f"{n}未签" for n in data_missing(db, p)]
+    if tier_conflict(db, p):
+        out.append("要点卡档位与项目档位不一致待确认")
     if p.early_start_on is not None and not p.early_start_approved_by and not contract_signed(db, p):
         out.append("先行启动待部门负责人确认")
     return out
@@ -217,7 +265,9 @@ def overview(db: Session, p: Project) -> dict:
         "intake": p.intake, "tier": p.tier,
         "fields": [{"key": k, "name": n, "drives": d} for k, n, d in FIELDS],
         "states": STATES, "basis_kinds": BASIS_KINDS,
-        "card": card_out(all_cards[0]) if all_cards else None,
+        "card": ({**card_out(all_cards[0]), "fields": {**card_out(all_cards[0])["fields"],
+                                                         "experience": experience_field(db, p)}}
+                 if all_cards else None),
         "versions": [{"version": c.version, "provisional": c.provisional, "status": c.status,
                       "basis_name": BASIS_KINDS.get(c.basis_kind, c.basis_kind)} for c in all_cards],
         "ledger": ledger, "history": [auth_out(r) for r in history],
@@ -309,29 +359,36 @@ def _same(a: str, b: str) -> bool:
 
 
 def _compare(db: Session, p: Project, card: ContractCard, prev: ContractCard) -> list[str]:
-    """合同到达：与先行启动的临时卡逐字段比对。一致的转为已核对；不一致的标待澄清，范围类发确认卡。返回不一致的键。"""
+    """新版本与最新已核对卡逐字段比对（五期 A78：合同到达比先行启动临时卡，补充协议比上一核对版）。
+    一致的转为已核对；不一致的标待澄清，范围类与客户书面要求、保密条款发确认卡。返回不一致的键。"""
+    basis = BASIS_KINDS.get(card.basis_kind, card.basis_kind)
+    other = "先行启动卡" if prev.provisional else f"第 {prev.version} 版要点卡"
     fields, diff = dict(card.fields), []
     for k in FIELD_KEYS:
+        if k == "experience":                      # 只读授权台账，不比对
+            continue
         new, old = fields.get(k, {}).get("value", ""), (prev.fields or {}).get(k, {}).get("value", "")
         if _same(new, old):
             fields[k] = {**fields.get(k, {"value": new}), "state": "verified" if new else "unstated",
-                         "source": "合同（与先行启动卡一致）" if new else "合同"}
+                         "source": f"{basis}（与{other}一致）" if new else basis}
             continue
         diff.append(k)
-        fields[k] = {**fields.get(k, {"value": new}), "state": "clarify", "source": "合同（与先行启动卡不一致）"}
+        fields[k] = {**fields.get(k, {"value": new}), "state": "clarify", "source": f"{basis}（与{other}不一致）"}
     card.fields = fields
-    scope = [k for k in diff if k in SCOPE_KEYS]
-    for k in scope:
-        title = f"合同与先行启动要点卡不一致：{FIELD_NAMES[k]}"
+    for k in (k for k in diff if k in CHANGE_KEYS):
+        title = (f"合同与先行启动要点卡不一致：{FIELD_NAMES[k]}" if prev.provisional and not card.provisional
+                 else f"{basis}与第 {prev.version} 版要点卡不一致：{FIELD_NAMES[k]}")
+        impact = ("影响项目定制项（客户书面要求层），核对完成后按新约定转定制项" if k in ("requirements", "confidentiality")
+                  else "影响 D1 范围确认单及下游交付件")
         exists = db.scalar(select(Confirmation.id).where(Confirmation.project_id == p.id, Confirmation.status == "open",
                                                          Confirmation.title == title))
         if exists is None:
             db.add(Confirmation(
                 project_id=p.id, kind="范围确认", title=title, agent=f"{CONTRACT_AGENT} Agent", agent_code=AGENT,
-                options=[{"key": "A", "text": "按正式合同，已做的准备工作按合同调整"},
-                         {"key": "B", "text": "保留先行启动时的约定，走补充协议"}],
-                recommendation="A", reason="正式合同与先行启动依据在这一要点上不一致",
-                impact="影响 D1 范围确认单及下游交付件", deliverable_code="D1" if p.deliverables else "",
+                options=[{"key": "A", "text": f"按{basis}，已做的工作按新约定调整"},
+                         {"key": "B", "text": f"保留{other}的约定，与客户再确认"}],
+                recommendation="A", reason=f"{basis}与{other}在这一要点上不一致",
+                impact=impact, deliverable_code="D1" if p.deliverables else "",
                 created_by="platform", subject=f"contract_card:{card.version}:{k}"))
     if diff:
         from . import loops
@@ -350,15 +407,23 @@ def run(db: Session, user: User, p: Project, card: ContractCard, prefix: str) ->
     source = BASIS_KINDS[card.basis_kind]
     card.fields = {k: {"value": values.get(k, ""), "state": "" if values.get(k) else "unstated",
                        "source": source if values.get(k) else ""} for k in FIELD_KEYS}
+    card.fields["experience"] = experience_field(db, p)
     card.status = "draft"
     diff: list[str] = []
+    # 五期 A78：比对对象是最新已核对卡（临时或正式）；补充协议只写改动，没写的要点沿用上一核对版
     prev = db.scalar(select(ContractCard).where(ContractCard.project_id == p.id, ContractCard.id != card.id,
-                                                ContractCard.status == "checked", ContractCard.provisional.is_(True))
+                                                ContractCard.status == "checked")
                      .order_by(ContractCard.version.desc()).limit(1))
-    if not card.provisional and prev is not None and _checked(db, p, provisional=False) is None:
+    if prev is not None:
+        if card.basis_kind == "supplement":
+            card.fields = {k: (v if v.get("value") or not (prev.fields or {}).get(k, {}).get("value")
+                               else {**prev.fields[k], "source": f"沿用第 {prev.version} 版"})
+                           for k, v in card.fields.items()}
         diff = _compare(db, p, card, prev)
     storage.delete(evidence.AREA, prefix + "basis.txt")          # 依据正文不留存
-    return {"fields": len(values), "demo": bool(res.completion.demo), "compared": prev is not None and not card.provisional,
+    if card.status == "checked":
+        after_checked(db, user, p, card)
+    return {"fields": len(values), "demo": bool(res.completion.demo), "compared": prev is not None,
             "diff": len(diff), "auto_checked": card.status == "checked"}
 
 
@@ -425,6 +490,7 @@ def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) 
         old = ((card.fields if card else {}) or {}).get(k) or {}
         source = old.get("source", "") if old.get("value", "") == value else ("项目经理填写" if value else "")
         clean[k] = {"value": value, "state": state, "source": source}
+    clean["experience"] = experience_field(db, p)          # 五期 A78：只读授权台账
     text = "\n".join(v["value"] for v in clean.values() if v["value"])
     if text and qualification_matches(text):
         audit.record(db, actor=user.username, action=action, result="blocked", project_code=p.code,
@@ -452,14 +518,42 @@ def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) 
         db.add(card)
     card.fields = clean
     if checked:
+        earlier = _checked(db, p)                  # 核对前已有核对过的旧版：本版是新版本
         card.status, card.checked_by, card.checked_at = "checked", user.username, utcnow()
+        if earlier is not None and earlier.version < card.version:
+            from . import loops
+            loops.on_upstream_change(db, p, UPSTREAM, [("D1", None), ("D2", None)])   # A77：D1、D2 按新卡标“需更新”
     db.flush()
     counts = {s: sum(1 for v in clean.values() if v["state"] == s) for s in STATES}
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, version=card.version,
                  checked=checked, provisional=card.provisional, chars=len(text), **counts)
+    if checked:
+        after_checked(db, user, p, card)
     db.commit()
     db.refresh(card)
     return card
+
+
+def after_checked(db: Session, user: User, p: Project, card: ContractCard) -> None:
+    """五期 A78：要点卡核对完成后——档位与项目不一致发范围确认卡（不自动改档，推荐保住严格档）；
+    保密条款按行转定制项（客户书面要求层，同 D1 客户要求栏）。会提交。"""
+    from . import customizations, loops
+
+    t = card_tier(card)
+    if t is not None and t != p.tier:
+        card_name, proj_name = TIER_NAMES[t], TIER_NAMES.get(p.tier, p.tier)
+        if t == "strict":
+            options = ["项目改按严格档（立项设置改档位、签附件二，资料不出客户现场）", "维持标准档，补充协议更正要点卡档位"]
+        else:
+            options = ["维持严格档，补充协议更正要点卡档位", "项目改按标准档（放宽档位，须客户书面确认并经负责人同意）"]
+        loops.platform_card(db, p, "范围确认", f"tier:{card.version}",
+                            f"合同要点卡档位（{card_name}）与项目档位（{proj_name}）不一致", options,
+                            recommendation="A", reason="档位决定资料能否离开客户现场（数据保护红线），平台不自动改档",
+                            impact="影响授权台账（附件一或附件二）、资料导入和全部交付件的写法", created_by=user.username)
+    db.commit()
+    conf = str(((card.fields or {}).get("confidentiality") or {}).get("value", ""))
+    if conf:
+        customizations.from_d1(db, user, p, conf, source="card")
 
 
 # ---- 第三步：授权台账 ----
