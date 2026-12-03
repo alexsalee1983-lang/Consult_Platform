@@ -191,3 +191,54 @@ def test_real_tesseract_on_drawn_image(ocr_on, monkeypatch):
     img.save(buf, "PNG")
     doc = parse.parse("drawn.png", buf.getvalue())
     assert doc.ocr and "Duty" in doc.full_text() and doc.ocr_confidence and doc.ocr_confidence > 50
+
+
+def _fake_tesseract(monkeypatch, conf_by_langs: dict[str, float]) -> list[str]:
+    """替身 tesseract：按 -l 参数返回不同置信度，记下每次用的语种。"""
+    calls: list[str] = []
+
+    def run(args, timeout=ocr.PAGE_TIMEOUT):
+        lang = args[args.index("-l") + 1]
+        calls.append(lang)
+        tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+        tsv += f"5\t1\t1\t1\t1\t1\t0\t0\t1\t1\t{conf_by_langs[lang]}\t{lang}\n"
+        return type("R", (), {"stdout": tsv.encode()})()
+
+    monkeypatch.setattr(ocr, "_run", run)
+    return calls
+
+
+def test_primary_langs_enough_no_rerun(ocr_on, monkeypatch, tmp_path):
+    calls = _fake_tesseract(monkeypatch, {"chi_sim+eng": 88.0})
+    page = ocr.image(tmp_path / "p.png")
+    assert calls == ["chi_sim+eng"] and page.confidence == 88.0
+
+
+def test_low_confidence_falls_back_to_full_langs(ocr_on, monkeypatch, tmp_path):
+    full = ocr.DEFAULT_LANGS
+    calls = _fake_tesseract(monkeypatch, {"chi_sim+eng": 40.0, full: 82.0})
+    page = ocr.image(tmp_path / "p.png")
+    assert calls == ["chi_sim+eng", full] and page.confidence == 82.0 and page.text == full
+
+
+def test_fallback_keeps_better_primary_result(ocr_on, monkeypatch, tmp_path):
+    full = ocr.DEFAULT_LANGS
+    calls = _fake_tesseract(monkeypatch, {"chi_sim+eng": 50.0, full: 30.0})
+    page = ocr.image(tmp_path / "p.png")
+    assert len(calls) == 2 and page.confidence == 50.0
+
+
+def test_primary_not_in_full_langs_single_pass(ocr_on, monkeypatch, tmp_path):
+    monkeypatch.setenv("KB_OCR_LANGS", "eng")
+    get_settings.cache_clear()
+    calls = _fake_tesseract(monkeypatch, {"eng": 10.0})
+    ocr.image(tmp_path / "p.png")
+    assert calls == ["eng"]
+
+
+def test_primary_empty_uses_full_langs(ocr_on, monkeypatch, tmp_path):
+    monkeypatch.setenv("KB_OCR_PRIMARY_LANGS", "")
+    get_settings.cache_clear()
+    calls = _fake_tesseract(monkeypatch, {ocr.DEFAULT_LANGS: 10.0})
+    ocr.image(tmp_path / "p.png")
+    assert calls == [ocr.DEFAULT_LANGS]
