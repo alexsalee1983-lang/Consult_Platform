@@ -545,6 +545,14 @@ export const api = {
     fd.append("file", file);
     return request(`${dpath(code, dcode)}/client-comments`, { method: "POST", body: fd });
   },
+  // 五期 A69：D4、D5 客户确认记录（一般档传确认邮件或纪要，严格档填摘要卡编号）
+  clientAcks: (code, dcode) => request(`${dpath(code, dcode)}/client-acks`),
+  addClientAck: (code, dcode, form, file) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(form)) fd.append(k, v);
+    if (file) fd.append("file", file);
+    return request(`${dpath(code, dcode)}/client-acks`, { method: "POST", body: fd });
+  },
   wordReturn: (code, dcode, file) => {
     const fd = new FormData();
     fd.append("file", file);
