@@ -80,6 +80,7 @@ class Settings(BaseSettings):
     kb_poison_uploads_per_hour: int = 20      # 四期 B42 第⑤层：每人每小时投料上限，超过拒收并推卡给负责人
     kb_ocr_enabled: bool = True               # 四期 A50：扫描件、图片本地离线文字识别（Tesseract）；引擎缺失时退回拒收
     kb_ocr_langs: str = "chi_sim+chi_tra+eng+fra+por+tha+vie+ind+msa"
+    kb_ocr_primary_langs: str = "chi_sim+eng"  # 五期 #701：先用主语种，置信度不够再回退全语种
     kb_ocr_min_confidence: float = 70.0       # 平均置信度低于此值不进自动发布，转人工核对
     # 起草引用校验（二期 B8）：解读、映射、案例、异议应答引用的“文件 + 条款号”在库里找不到依据原文时不能提交审核。
     # 关掉只显示“待核”、不拦提交（例如依据原文还没切条入库的过渡期）。
