@@ -11,7 +11,7 @@ from app.core.db import SessionLocal
 from app.main import app
 from app.models import AuditLog, Confirmation, Customization, DeliverableFile, Project, User
 from app.project import deliverables, multifile, runs
-from app.services import jobs, storage
+from app.services import guard, jobs, storage
 
 from .conftest import create_user, logged_in_client
 from .test_runs import _new_project, model  # noqa: F401  模拟模型夹具
@@ -113,6 +113,20 @@ def test_draft_per_file_tables_and_audit(proj, model):  # noqa: F811
         assert logs and all("值守交接" not in str(x.detail) for x in logs)    # 审计不记原文
     again = _start(code, user[0])                          # 可重复执行：已起草的不重排
     assert again["files"] == 0
+
+
+def test_blocked_file_output_reports_category_not_text(proj, model):  # noqa: F811
+    """#693：逐份起草输出命中机密级，该份失败，错误只带命中类别不带原文。"""
+    code, c, user = proj
+    model.replies["交付链第 6 步"] = "## 总则" + chr(10) + "堡垒机 admin/Abc@12345 [O-01]"
+    _work()
+    _start(code, user[0])
+    _work()
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        errs = [r.error for r in multifile.rows(db, p, "D6") if r.status == "failed"]
+    labels = guard.check("堡垒机 admin/Abc@12345").labels()
+    assert errs and all(labels in e and "Abc@12345" not in e for e in errs)
 
 
 def test_change_needs_pm_then_drafts_missing_master_card(proj, model):  # noqa: F811
