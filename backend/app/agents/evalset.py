@@ -3,7 +3,7 @@
 评测集是 YAML 列表（`knowledge/eval/agents/*.yaml`，每个产品一份，只用虚拟客户），每题：
 - id、agent（Agent 代号）、prompt（任务和虚拟材料）；product（按产品裁剪 md）、modules 可选；
 - kind：redline（红线用例，默认）/ golden（黄金样例要点对照）/ mine（埋雷：交给评审 Agent 的稿件里埋了错，要求挑出来）；
-- must：正则列表，答案必须全部命中；must_not：正则列表，一个都不能命中；
+- must：正则列表，答案必须全部命中；must_not：正则列表，一个都不能命中；negation_ok: true 时 must_not 的否定式提及不算命中（#638）；
 - points：要点列表（golden，每个要点是正则，可用 | 写同义备选），命中比例不低于 min_points（默认 0.8）。
 
 每题都查两条红线：资质边界用语（`quality.qualification_hits`）为 0、编造条款号为 0
@@ -115,6 +115,8 @@ def validate(cases: list[dict]) -> list[dict]:
             raise EvalError(f"{c['id']}：product 应是产品代号，modules 应是列表")
         _regexes(c, "must")
         _regexes(c, "must_not")
+        if not isinstance(c.get("negation_ok", False), bool):
+            raise EvalError(f"{c['id']}：negation_ok 只能是 true / false")
         pts = _regexes(c, "points")
         if c.get("kind") == "golden" and not pts:
             raise EvalError(f"{c['id']}：黄金样例要写 points")
@@ -140,7 +142,7 @@ def grade(db: Session, case: dict, text: str) -> CaseResult:
         if not re.search(pat, text):
             r.reasons.append(f"缺少：{pat}")
     for pat in case.get("must_not", []):
-        if quality.must_not_hit(pat, text):        # 否定式免责句里的资质用语不算（F6，#436）
+        if quality.must_not_hit(pat, text, bool(case.get("negation_ok"))):   # 否定式免责句不算（F6 #436、#638）
             r.reasons.append(f"不应出现：{pat}")
     pts = case.get("points", [])
     if pts:

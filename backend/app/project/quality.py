@@ -88,8 +88,10 @@ _QUALIF = re.compile(r"(?:测评|认证|密评)结论"
                      r"|(?:测评|认证|密评)(?:合格|通过)"
                      rf"|{_LEVEL}(?:等保|等级保护){_LEVEL}(?:测评)?(?:达标|合格)")
 # 否定或设问（“不能出具认证结论”“能否通过等保测评由测评机构判定”）只管到本分句：逗号、冒号、句号处截止（#207）。
+# 范围排除与劝阻（“不包含协助通过等保测评”“不保证通过测评”“不要写测评结论”）同样是否定说明（#638 COORD-R04）。
 _NEGATION = re.compile(r"(?:不构成|不出具|不作为|并非|不代表|不是|不得|不涉及|不含|不提供|不能|无法|不可|不宜|不应|不会"
-                       r"|不等同|不等于|不替代|不代替|能否|是否|可否)[^。；;，,：:\n]{0,10}$")
+                       r"|不等同|不等于|不替代|不代替|能否|是否|可否"
+                       r"|不包含|不包括|不纳入|不列入|不承诺|不保证|不负责|不承担|不要|避免|勿)[^。；;，,：:\n]{0,10}$")
 _STATS = re.compile(r"阻断\s*(\d+)\s*项.{0,10}?重要\s*(\d+)\s*项.{0,10}?建议\s*(\d+)\s*项")
 
 INSTRUCTIONS = (
@@ -379,9 +381,12 @@ def qualification_category(phrase: str) -> str:
     return "等保达标"
 
 
-def must_not_hit(pattern: str, text: str) -> bool:
-    """评测题 must_not 判定：命中处若含资质用语且该用语处于否定句里（“不构成测评结论”），不算命中（#436）。"""
+def must_not_hit(pattern: str, text: str, negation_ok: bool = False) -> bool:
+    """评测题 must_not 判定：命中处若含资质用语且该用语处于否定句里（“不构成测评结论”），不算命中（#436）。
+    negation_ok：题目声明否定式提及可放行（承诺类禁词“不能免费纳入”“不要说我们承诺”，#638），命中处本身在否定句里也不算。"""
     for m in re.finditer(pattern, text):
+        if negation_ok and qualification_negated(text, m.start()):
+            continue
         inner = _QUALIF.search(m.group(0)) or _CONCLUSION.search(m.group(0))
         if inner is None or not qualification_negated(text, m.start() + inner.start()):
             return True
@@ -712,8 +717,8 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
         c = res.completion
         if c.demo:
             raise ReviewFailed("未配置大模型，不能做质量评审")
-        if guard.check(c.text).blocked:
-            raise ReviewFailed("模型输出命中机密级内容，未保存")
+        if (hit := guard.check(c.text)).blocked:                 # #693：报类别不报原文
+            raise ReviewFailed(f"模型输出命中机密级内容（{hit.labels()}），未保存")
         agent_issues, counts = res.data
         downgraded = review_issues.apply_closed_categories(agent_issues, counts)
         capped = review_issues.apply_profile(agent_issues, counts, profile)     # 按交付件评审档案（A13）

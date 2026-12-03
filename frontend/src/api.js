@@ -407,6 +407,7 @@ export const api = {
     request(`/api/kb/intake/${id}/deid/decision`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
   kbItems: (params = {}) => request(`/api/kb/items?${new URLSearchParams(Object.entries(params).filter(([, v]) => v))}`),
   kbItem: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}`),
+  kbItemUsage: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}/usage`),   // #697 发布影响
   kbCreateItem: (body) => request("/api/kb/items", { method: "POST", body: JSON.stringify(body) }),
   kbRevise: (docId, body) =>
     request(`/api/kb/items/${encodeURIComponent(docId)}/versions`, { method: "POST", body: JSON.stringify(body) }),
