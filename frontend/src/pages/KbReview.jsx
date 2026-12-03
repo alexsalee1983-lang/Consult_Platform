@@ -256,6 +256,26 @@ function NewPublicItem({ onCreated, onCancel }) {
   );
 }
 
+// #697：发布影响显示当前引用此条目的项目、交付件、章节数（只有计数，不含项目代号和内容）
+export function ImpactPanel({ docId }) {
+  const [u, setU] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!docId) return;
+    setU(null); setErr("");
+    api.kbItemUsage(docId).then(setU, (e) => setErr(e.message));
+  }, [docId]);
+  return (
+    <section className="pnl pad" aria-label="发布影响">
+      <div className="cap">发布影响</div>
+      {err ? <div className="sub">引用情况暂时取不到：{err}</div>
+        : !u ? <div className="sub">读取中…</div>
+        : u.sections === 0 ? <div className="sub">目前没有交付件引用此条目，发布或修订不影响在做的交付件。</div>
+        : <div className="sub">目前有 {u.projects} 个项目、{u.deliverables} 份交付件的 {u.sections} 个章节引用此条目；发布新版本或下线后，这些章节的项目顾问会收到复核提醒。</div>}
+    </section>
+  );
+}
+
 export default function KbReview() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -442,10 +462,7 @@ export default function KbReview() {
                   {v.similar.length === 0 && <li className="sub">没有发现</li>}
                 </ul>
               </section>
-              <section className="pnl pad" aria-label="发布影响">
-                <div className="cap">发布影响</div>
-                <div className="sub">引用此条目的交付物：交付链（S3）接入后显示。</div>
-              </section>
+              <ImpactPanel docId={v.doc_id} />
             </>
           )}
           {!v && !creating && hasRole(user, "knowledge_admin") && <section className="pnl pad sub">知识管理员审合规；知识专家审内容。两人都采纳后自动发布。</section>}
