@@ -318,6 +318,8 @@ def import_results(db: Session, user: User, project: Project, pack_code: str, gi
                    responses: list[ResponseIn], channel: str = "onsite",
                    on_rows: Callable[[list[SurveyAnswer], list[str]], None] | None = None) -> dict:
     """on_rows(新答案, “不清楚”题号)：校验全过、答案落库后在同一事务里调用（E3② 自评包记导入的答案编号）。"""
+    from .evidence import _require_auth
+    _require_auth(db, user, project, "survey.results", SurveyError)     # 五期 A79 授权不先行（含严格档）
     pack = db.scalar(select(SurveyPack).where(SurveyPack.project_id == project.id, SurveyPack.code == pack_code))
     if pack is None:
         raise SurveyError(404, "调研包不存在")

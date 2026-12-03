@@ -117,6 +117,8 @@ def _blocked(db: Session, user: User, p: Project, d: Deliverable, text: str, **e
 def add(db: Session, user: User, p: Project, d: Deliverable, *, role: str, confirmed_on: date, scope: str,
         source: str = "", filename: str = "", data: bytes = b"", card: str = "") -> ClientAck:
     action = "project.client_ack"
+    from .evidence import _require_auth
+    _require_auth(db, user, p, action, ClientAckError)       # 五期 A79 授权不先行
     if p.deleted_at is not None:
         raise ClientAckError(409, "项目资料已删除")
     if d.code not in CODES:

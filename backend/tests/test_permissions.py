@@ -2,6 +2,8 @@
 
 改动 app/core/permissions.py 或任何接口的权限时，必须同步更新这里。
 """
+import secrets
+
 import pytest
 from sqlalchemy import select
 
@@ -123,6 +125,9 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/retro/skip", {"reason": ""}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/retro/submit", {"items": []}), (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/retro/preview", None), (404, 404, 403, 403, 403)),
+    # 五期 A79：结项逐条对照合同验收标准（项目经理勾选；BANK-A 没有要点卡，任何条目都是 422）
+    (("POST", "/api/projects/BANK-A/closeout/acceptance", {"item": "x", "checked": True}), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/closeout/acceptance", {"item": "x", "checked": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/acceptance", {"accepted_on": "2026-01-01"}), (404, 404, 403, 403, 403)),
     # 删除（M4 ②）：确认队列只给咨询业务负责人（矩阵里没有这个角色，负责人的 200 在 test_deletion 里测）；
     # member 是 BANK-A 项目经理：收到日期写在将来 → 422（不在 BANK-A 留下申请）；非成员 404
@@ -694,3 +699,149 @@ def test_forbidden_message_names_required_roles() -> None:
         dep(roles=set())
     assert e.value.status_code == 403
     assert "顾问" in e.value.detail and "知识专家" in e.value.detail
+
+
+# ---- 五期 A79：授权不先行，所有客户资料入口开头复用 evidence._require_auth（审计第三节第 2 条，红线）----
+
+SECRET_TEXT = "虚拟客户批注原文-A79-不得进审计"
+
+
+def _gated_entries():
+    """(审计 action, 调用)：每个客户资料入口；调用参数只为走到门禁，门禁之后的报错不关心。"""
+    from datetime import date as _date
+
+    from app.project import client_ack, client_docs, confirmations, contract_checks, survey
+
+    def d_of(p, code=None):
+        return next(d for d in p.deliverables if code is None or d.code == code)
+
+    return [
+        ("survey.results", lambda db, u, p: survey.import_results(db, u, p, "SP-NONE", "h", [], "onsite")),
+        ("contract.minutes", lambda db, u, p: contract_checks.start_minutes(
+            db, u, p, {}, [], "纪要.txt", SECRET_TEXT.encode())),
+        ("contract.answer", lambda db, u, p: contract_checks.answer(db, u, p, {}, [{"text": SECRET_TEXT}], [], [])),
+        ("deliverable.client_comments", lambda db, u, p: client_docs.import_comments(
+            db, u, p, d_of(p), SECRET_TEXT.encode())),
+        ("project.sign_proof", lambda db, u, p: client_docs.add_proof(
+            db, u, p, "scope", _date.today(), 1, "签字页.png", SECRET_TEXT.encode())),
+        ("project.client_ack", lambda db, u, p: client_ack.add(
+            db, u, p, d_of(p), role="x", confirmed_on=_date.today(), scope=SECRET_TEXT)),
+        ("confirmation.create", lambda db, u, p: confirmations.create_feedback(db, u, p, d_of(p), [(None, SECRET_TEXT)])),
+    ]
+
+
+GATED_ACTIONS = [a for a, _ in _gated_entries()]
+
+
+def _a79_project(intake: bool, tier: str = "standard"):
+    from datetime import date as _date
+
+    from app.core.permissions import PROJECT_LEAD
+
+    who = create_user((PROJECT_LEAD,))
+    c = logged_in_client(app, who)
+    code = f"AU-{secrets.token_hex(3).upper()}"
+    body = {"code": code, "tier": tier, "product": "SOC", "industry": "银行/金融"}
+    if intake:
+        body["intake"] = True
+    assert c.post("/api/projects", json=body).status_code == 201
+
+    def sign_all():
+        for k in (("annex3", "annex2") if tier == "strict" else ("annex3", "annex1")):
+            r = c.post(f"/api/projects/{code}/intake/authorizations",
+                       json={"kind": k, "status": "signed", "version": "v1", "signed_on": _date.today().isoformat()})
+            assert r.status_code == 200, r.text
+    return c, who[0], code, sign_all
+
+
+def _call(action, code, username):
+    fn = dict(_gated_entries())[action]
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        u = db.scalar(select(User).where(User.username == username))
+        try:
+            fn(db, u, p)
+        except Exception as e:  # noqa: BLE001  各模块异常类不同，只看状态与提示
+            return getattr(e, "status", None), str(getattr(e, "detail", e))
+        return 200, ""
+
+
+def _auth_blocks(code, action):
+    with SessionLocal() as db:
+        return list(db.scalars(select(AuditLog).where(AuditLog.project_code == code, AuditLog.action == action,
+                                                      AuditLog.result == "blocked")))
+
+
+@pytest.mark.parametrize("tier", ["standard", "strict"])
+@pytest.mark.parametrize("action", GATED_ACTIONS)
+def test_client_data_entries_refused_until_authorized(action, tier):
+    c, username, code, sign_all = _a79_project(True, tier)
+    try:
+        status, detail = _call(action, code, username)
+        assert status == 422 and "授权台账" in detail, (status, detail)
+        rows = _auth_blocks(code, action)
+        assert rows and all("authorization_missing" in r.detail for r in rows)
+        assert all(SECRET_TEXT not in r.detail for r in _rows_of(code))          # 审计不记原文
+        sign_all()
+        status, detail = _call(action, code, username)
+        assert "授权台账" not in detail, detail                                    # 已签：过了门禁
+    finally:
+        c.close()
+
+
+@pytest.mark.parametrize("action", GATED_ACTIONS)
+def test_client_data_entries_legacy_projects_unchanged(action):
+    c, username, code, _ = _a79_project(False)
+    try:
+        status, detail = _call(action, code, username)
+        assert "授权台账" not in detail
+        assert not [r for r in _auth_blocks(code, action) if "authorization_missing" in r.detail]
+    finally:
+        c.close()
+
+
+def _rows_of(code):
+    with SessionLocal() as db:
+        return list(db.scalars(select(AuditLog).where(AuditLog.project_code == code)))
+
+
+def test_client_comments_http_refused_until_authorized():
+    c, _, code, sign_all = _a79_project(True)
+    try:
+        url = f"/api/projects/{code}/deliverables/D4/client-comments"
+        r = c.post(url, files={"file": ("批注.docx", b"x", "application/octet-stream")})
+        assert r.status_code == 422 and "授权台账" in r.json()["detail"]
+        sign_all()
+        r = c.post(url, files={"file": ("批注.docx", b"x", "application/octet-stream")})
+        assert "授权台账" not in r.text
+    finally:
+        c.close()
+
+
+def test_d1_sign_requires_gate1_and_d2_not_bypassed(monkeypatch):
+    """quality.sign 对 D1 查关口 1 进入条件；D2 自动生成（含 worker 兜底）同样不绕过。"""
+    from app.models import Deliverable
+    from app.project import d2pack, quality
+
+    c, username, code, sign_all = _a79_project(True)
+    try:
+        with SessionLocal() as db:
+            p = db.scalar(select(Project).where(Project.code == code))
+            u = db.scalar(select(User).where(User.username == username))
+            d1 = next(d for d in p.deliverables if d.code == "D1")
+            with pytest.raises(quality.QualityError) as e:
+                quality.sign(db, u, p, d1)
+            assert e.value.status == 409 and "关口 1" in str(e.value.detail)
+            assert quality._sign_reasons(db, u, p, d1)                      # 批量签同口径
+            # D1 已被签（旧数据或授权事后撤回）：D2 不自动生成
+            d1.status = "signed"
+            db.commit()
+            monkeypatch.setattr("app.project.autoflow.enabled", lambda: True)
+            assert d2pack.generate(db, p, u, d2pack.TRIGGER_D1) is False
+            blocked = db.scalars(select(AuditLog).where(AuditLog.project_code == code, AuditLog.action == "d2.generate",
+                                                        AuditLog.result == "blocked")).all()
+            assert any("gate1_missing" in r.detail for r in blocked)
+            assert db.scalar(select(Deliverable).where(Deliverable.project_id == p.id, Deliverable.code == "D2")).status \
+                == "not_started"
+    finally:
+        c.close()

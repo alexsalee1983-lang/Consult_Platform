@@ -166,6 +166,22 @@ def get_closeout(code: str, db: Session = Depends(get_db), user: User = Depends(
     return closeout.checklist(db, project_for_member(db, code, user))
 
 
+class AcceptanceTickIn(BaseModel):
+    item: str = Field(max_length=32)
+    checked: bool = True
+
+
+@router.post("/projects/{code}/closeout/acceptance")
+def tick_acceptance(code: str, body: AcceptanceTickIn, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)) -> dict:
+    """五期 A79：结项逐条对照合同验收标准（项目经理勾选；只记条目哈希）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return {"items": closeout.tick_acceptance(db, user, p, body.item, body.checked)}
+    except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from None
+
+
 @router.post("/projects/{code}/terminate", response_model=ProjectOut)
 def terminate_project(code: str, body: TerminateIn, db: Session = Depends(get_db),
                       user: User = Depends(current_user)):

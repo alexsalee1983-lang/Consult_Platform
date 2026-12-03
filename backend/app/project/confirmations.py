@@ -137,6 +137,8 @@ MAX_FEEDBACK_ITEMS = 20
 def create_feedback(db: Session, user: User, project: Project, d, items: list[tuple[int | None, str]]) -> list[Confirmation]:
     """顾问录入客户意见，每条一张确认卡（关联交付件和章）；正文先过机密级检测，任何一条命中整批不保存。"""
     action = "confirmation.create"
+    from .evidence import _require_auth
+    _require_auth(db, user, project, action, ConfirmationError)   # 五期 A79 授权不先行
     if not items or len(items) > MAX_FEEDBACK_ITEMS:
         raise ConfirmationError(422, f"客户意见每次 1～{MAX_FEEDBACK_ITEMS} 条")
     clean: list[tuple[int | None, str]] = []
