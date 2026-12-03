@@ -16,7 +16,7 @@ from app.main import app
 from app.models import AgentRunStep, AuditLog, Confirmation, Deliverable, Job, LlmUsage, Project
 from app.project import deliverables, findings, multifile, runs
 from app.seed import DELIVERABLES
-from app.services import gateway, jobs
+from app.services import gateway, guard, jobs
 
 from .conftest import create_user, logged_in_client
 from .test_assessment import GAP as GAP_TABLE
@@ -220,6 +220,8 @@ def test_blocked_model_output_is_not_saved(proj, model):
     _work()
     run = _run(c, code, rid)
     assert run["status"] == "failed" and "机密级" in run["error"] and "Abc@12345" not in json.dumps(run)
+    labels = guard.check("堡垒机 admin/Abc@12345").labels()                      # #693：报命中类别，不报原文
+    assert labels and labels in run["error"]
     assert _bodies(code, "D3") == []
 
 
