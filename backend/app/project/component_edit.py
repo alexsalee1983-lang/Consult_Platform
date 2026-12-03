@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..models import Deliverable, Finding, Project, User
 from ..services import guard
-from . import deliverables, findings
+from . import deliverables, findings, loops
 from .export import _BULLET, _HEADING, _NUMBERED, _REF, _TABLE_SEP
 from .export_pptx import _NOTES as _NOTES_RE
 from .rework import human_final
@@ -29,6 +29,7 @@ from .rework import human_final
 NOTE = "按组件改稿"
 PAGE_ACTIONS = ("edit", "delete", "move", "split", "merge")
 ROW_ACTIONS = ("priority", "edit", "merge", "reject")
+FINDING_DOWNSTREAM = ("D5", "D6", "D7")      # 发现表 → D5、D6、D7（D8 经 D4/D5/D7 签署影响卡跟进）
 MIN_REASON = 4
 ROW_FIELDS = {"item": "要求", "current": "现状", "recommendation": "整改", "priority": "优先级"}
 
@@ -338,6 +339,9 @@ def row_action(db: Session, user: User, project: Project, fid: str, action: str,
         raise ComponentError(e.status, e.detail) from e
     db.flush()
     synced = _sync(db, user, project, probe, changes, action)
+    if action in ("priority", "reject"):           # 五期 A81：发现表改优先级 / 驳回，依据发现表的 D5～D7 标“需更新”
+        loops.on_upstream_change(db, project, f"发现表 {fid} {'改优先级' if action == 'priority' else '驳回'}",
+                                 [(dc, None) for dc in FINDING_DOWNSTREAM])
     if action == "merge":
         target = db.scalar(select(Finding).where(Finding.project_id == project.id, Finding.fid == payload["into"]))
         if target is not None:

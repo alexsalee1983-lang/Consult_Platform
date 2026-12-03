@@ -302,6 +302,9 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/summary-cards/${encodeURIComponent(card)}/withdraw`, { method: "POST" }),
   // 项目资料删除（M4 ②）：项目经理发起提前删除、标记客户不同意回流；咨询业务负责人确认
   closeout: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout`),
+  // 五期 A79：结项逐条对照合同验收标准（项目经理勾选）
+  tickAcceptance: (code, item, checked) =>
+    request(`/api/projects/${encodeURIComponent(code)}/closeout/acceptance`, { method: "POST", body: JSON.stringify({ item, checked }) }),
   terminateProject: (code, reason, kind = "terminate") =>   // 四期 A42：kind = terminate 终止 / early_close 提前结项
     request(`/api/projects/${encodeURIComponent(code)}/terminate`, { method: "POST", body: JSON.stringify({ reason, kind }) }),
   // 四期 A42：暂停 / 恢复（项目经理）、客户签字凭证（只记状态与哈希，文件不保存）

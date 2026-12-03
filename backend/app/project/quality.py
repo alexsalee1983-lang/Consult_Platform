@@ -855,6 +855,15 @@ def separation_conflict(d: Deliverable, username: str) -> str:
             "请由本项目另一位项目经理签署")
 
 
+def _gate1_block(db: Session, project: Project, d: Deliverable) -> str:
+    """五期 A79：D1 签署即关口 1 退出，须先满足关口 1 进入条件（要点卡已核对、授权已签、先行启动已确认）。"""
+    if d.code != "D1":
+        return ""
+    from . import intake
+    missing = intake.gate1_missing(db, project)
+    return f"关口 1 进入条件未齐（{'、'.join(missing)}），D1 暂不能签署" if missing else ""
+
+
 def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str = "", trigger: str = "") -> SignOff:
     """项目经理签署。"""
     action = "deliverable.sign"
@@ -869,6 +878,9 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
         why = intake.contract_block(db, project)    # 四期 A32：先行启动合同未签不能出 D8 验收
         if why:
             _refuse(db, user, project, d, action, "contract_missing", 409, why)
+    why = _gate1_block(db, project, d)
+    if why:
+        _refuse(db, user, project, d, action, "gate1_missing", 409, why)
     _lock_deliverable(db, d)
     if d.status != "review":
         _refuse(db, user, project, d, action, "not_submitted", 409,
@@ -989,6 +1001,9 @@ def _sign_reasons(db: Session, user: User, project: Project, d: Deliverable) -> 
         why = intake.contract_block(db, project)
         if why:
             return [why]
+    why = _gate1_block(db, project, d)
+    if why:
+        return [why]
     if merged_kind(d):
         return merged_check(db, d)
     if d.status != "review":

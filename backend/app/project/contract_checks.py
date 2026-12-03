@@ -465,6 +465,7 @@ def record_answers(db: Session, user: User, project: Project, questions: list[di
 def answer(db: Session, user: User, project: Project, answers: list[dict],
            requests: list[dict], gates_due: list[str]) -> dict:
     """会上直接勾选：不调模型，程序回填。"""
+    evidence._require_auth(db, user, project, "contract.answer", ContractError)   # 五期 A79 授权不先行
     ev = evaluate(db, project)
     if ev["blocked"]:
         raise ContractError(422, "要点卡含测评、密评或认证结论类说法，先改为差距分析、符合性初判口径")
@@ -512,6 +513,7 @@ def _prefix(project: Project, token: str) -> str:
 
 def start_minutes(db: Session, user: User, project: Project, gates_due: list[str],
                   filename: str, data: bytes) -> int:
+    evidence._require_auth(db, user, project, ACTION, ContractError)   # 五期 A79 授权不先行
     ev = evaluate(db, project)
     if not ev["questions"]:
         raise ContractError(422, "要点卡没有需要澄清的题，不用导入纪要")

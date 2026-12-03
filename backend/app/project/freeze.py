@@ -1,6 +1,6 @@
 """冻结点与影响卡（五期 A66，docs/交付链人机分工与页面.md 第七节 4）。不建表、不迁移。
 
-1. 冻结点：下游可先起草，签署前须上游客户意见已处理（UPSTREAM：D4→D5，D5→D6、D7）。
+1. 冻结点：下游可先起草，签署前须上游客户意见已处理（UPSTREAM：D4→D5，D5→D6、D7；A81 补 D1→D2、D3→D4、D4/D5/D7→D8）。
    上游还有未处理的客户批注卡（card_model 类型“客户批注”），或已采纳、还没修订的客户意见（revise.pending_feedback），
    下游提交签署、签署的门禁（quality.gate）不放行。
    A69 起“客户意见已处理”还要有客户确认记录：上游须有一条晚于其最近一次签署的确认记录（client_ack.confirmed）。
@@ -24,7 +24,9 @@ from ..models import Confirmation, Deliverable, Project, User
 from . import card_model, deliverables, loops
 
 IMPACT = "影响卡"
-UPSTREAM: dict[str, tuple[str, ...]] = {"D5": ("D4",), "D6": ("D5",), "D7": ("D5",)}
+# 五期 A81（审计第三节第 6 条）：补 D1→D2、D3→D4、D4/D5/D7→D8，冻结点与影响卡同一套机制
+UPSTREAM: dict[str, tuple[str, ...]] = {"D2": ("D1",), "D4": ("D3",), "D5": ("D4",), "D6": ("D5",), "D7": ("D5",),
+                                        "D8": ("D4", "D5", "D7")}
 FILES_SUBJECT = "D6清单>D7"            # 五期 A68
 REFRESH, KEEP = "刷新受影响的章（标“需更新”，复核改写后再签）", "保持现稿（写明理由）"
 

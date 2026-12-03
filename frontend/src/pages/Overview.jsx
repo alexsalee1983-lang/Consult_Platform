@@ -61,7 +61,8 @@ export default function Overview({ code, focus }) {
   const left = remaining(p, pano);
   const all = pano ? cockpitTodos({ pano, ...extra, base }) : [];
   const rows = onlyMine && pano ? mine(pano, all) : all;
-  const late = left.some((r) => r.blocked);
+  const sched = pano?.schedule?.late ? pano.schedule.reasons : [];   // 五期 A79：里程碑周次比对
+  const late = left.some((r) => r.blocked) || sched.length > 0;
   const alone = members?.length === 1;
   const card = drawer?.startsWith("drawer:card:") ? p.confirmations.find((c) => `drawer:card:${c.id}` === drawer) : null;
   const doTodo = (t) => (t.target.startsWith("drawer:") ? setDrawer(t.target) : navigate(t.target));
@@ -84,7 +85,7 @@ export default function Overview({ code, focus }) {
               ? <>过关口 {curGate.n}「{curGate.name}」还差 <b style={{ color: "var(--amber)" }}>{left.length} 件事</b> · 下一个里程碑：{p.next_milestone}</>
               : "关口已全部通过"}</div>}
         </div>
-        <span className={`chip ${late ? "c-a" : "c-g"}`}>● {late ? "预警" : "按期"}</span>
+        <span className={`chip ${late ? "c-a" : "c-g"}`} title={sched.join("；") || undefined}>● {late ? "预警" : "按期"}</span>
       </section>
 
       <section className="pnl pad" aria-label="关口进度线">

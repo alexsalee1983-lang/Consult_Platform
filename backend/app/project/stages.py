@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.db import utcnow
-from ..models import AuditLog, Confirmation, Deliverable, Project, User
+from ..models import AuditLog, ChangeOrder, Confirmation, Deliverable, Project, User
 from ..products import config as product_config
 from ..schemas import PHASES
 from ..services import quality_incidents
@@ -107,8 +107,21 @@ def target(db: Session, p: Project, groups: dict[int, list[Deliverable]] | None 
     if k == 0 and intake.gate1_missing(db, p):       # 四期 A32：关口 1 进入条件（要点卡、授权台账）未齐不出“启动”
         return p.phase
     while k < LAST and _done(groups[k]):
+        if k == 0 and gate1_exit_missing(db, p):     # 五期 A79：关口 1 退出还要客户范围确认单签字凭证
+            break
         k += 1
     return max(k, p.phase)
+
+
+SCOPE_PROOF_MISSING = "客户范围确认单签字凭证未登记"
+
+
+def gate1_exit_missing(db: Session, p: Project) -> list[str]:
+    """关口 1 退出条件里除 D1 签署外还差的事（五期 A79，审计第 19 条）；旧流程项目返回空。"""
+    if not p.intake:
+        return []
+    from . import client_docs
+    return [] if any(x.kind == "scope" for x in client_docs.list_proofs(db, p)) else [SCOPE_PROOF_MISSING]
 
 
 def scan(db: Session, project: Project | None = None) -> list[str]:
@@ -175,18 +188,50 @@ def weeks_of(period: str) -> int | None:
     return n if 1 <= n <= 104 else None
 
 
-def plan_writeback(db: Session, p: Project, actor: str) -> bool:
-    """按 D1 正文刷新项目“下一个里程碑”和总周数；有变化才写库并记审计。"""
+_TIME = re.compile(r"第?\s*\d+\s*(?:[～~\-—至到]\s*\d+\s*)?周|\d{4}-\d{2}-\d{2}(?:\s*[～~至到]\s*\d{4}-\d{2}-\d{2})?")
+
+
+def card_milestone_rows(value: str) -> list[tuple[str, str, str]]:
+    """要点卡“里程碑”（自由文本，一行或一个分号一段，段首是阶段名）→（阶段, 时间, 产出）；认不出阶段的段跳过。"""
+    out = []
+    for seg in re.split(r"[\n；;]", value):
+        m = re.match(r"\s*(?:\d{1,2}[.、．)）]\s*)?(启动|调研|分析|设计|汇报|落地辅导|验收)(?:阶段|段)?\s*[：:]?\s*(.*)", seg)
+        if not m:
+            continue
+        rest = m.group(2).strip()
+        t = _TIME.search(rest)
+        when = t.group(0).strip() if t else ""
+        what = (rest[:t.start()] + rest[t.end():]).strip(" ，,：:") if t else rest
+        out.append((m.group(1), when, what))
+    return out
+
+
+def plan_source(db: Session, p: Project) -> tuple[list[tuple[str, str, str]], str]:
+    """里程碑表与项目周期原文：先读 D1 正文，没有再退回已核对要点卡的 milestones、period（五期 A79，审计第 14 条）。"""
     d = next((x for x in p.deliverables if x.code == "D1"), None)
-    if d is None:
-        return False
-    bodies = [v.body for s in d.sections if (v := dsvc.get_version(s)) is not None]
+    bodies = [v.body for s in d.sections if (v := dsvc.get_version(s)) is not None] if d is not None else []
     rows = next((r for b in bodies if (r := milestone_rows(b))), [])
     # 旧稿“**项目周期**：……”，新稿（11-28 格式统一）“# 1.2 项目周期”小节下一段
     m = re.search(r"项目周期(?:\*\*：|[ \t]*\n\s*\n)(.+)", "\n".join(bodies))
-    weeks = weeks_of(m.group(1)) if m else None
+    period = m.group(1) if m else ""
+    if not rows or not period:
+        card = intake._checked(db, p)
+        val = {k: str(((card.fields or {}).get(k) or {}).get("value") or "") if card else ""
+               for k in ("milestones", "period")}
+        rows = rows or card_milestone_rows(val["milestones"])
+        period = period or val["period"]
+    return rows, period
+
+
+def plan_writeback(db: Session, p: Project, actor: str) -> bool:
+    """按 D1 正文（没有则按要点卡）刷新项目“下一个里程碑”和总周数；有变化才写库并记审计。"""
+    rows, period = plan_source(db, p)
+    weeks = weeks_of(period) if period else None
     nxt = pick_milestone(rows, p.phase)[:128] if rows else p.next_milestone
-    total = weeks or p.total_weeks
+    # 五期 A81：D1 周期之外加上已生效变更单的工期（变更生效时已累加到 total_weeks，这里不被 D1 原周期冲掉）
+    extra = db.scalar(select(func.coalesce(func.sum(ChangeOrder.weeks), 0)).where(
+        ChangeOrder.project_id == p.id, ChangeOrder.status == "effective")) or 0
+    total = weeks + int(extra) if weeks else p.total_weeks
     if nxt == p.next_milestone and total == p.total_weeks:
         return False
     p.next_milestone, p.total_weeks = nxt, total
@@ -202,7 +247,40 @@ def overview(db: Session, p: Project) -> dict:
                "deliverables": [{"code": d.code, "title": d.title, "status": d.status} for d in groups[i]]}
               for i, name in enumerate(PHASES)]
     cur = p.phase if 0 <= p.phase < len(PHASES) else 0
-    return {"current": PHASES[cur], "target": PHASES[target(db, p, groups)], "phases": phases}
+    return {"current": PHASES[cur], "target": PHASES[target(db, p, groups)], "phases": phases,
+            "exit_missing": gate1_exit_missing(db, p) if cur == 0 else []}
+
+
+def _end_week(when: str, start: date | None) -> int | None:
+    """里程碑“时间”列的结束周：“第 3～5 周”取 5；日期（区间取后一个）按项目周期起始日折算。"""
+    m = re.search(r"(\d+)\s*周", when)
+    if m:
+        return int(m.group(1))
+    ds = re.findall(r"\d{4}-\d{2}-\d{2}", when)
+    if ds and start is not None:
+        try:
+            return (date.fromisoformat(ds[-1]) - start).days // 7 + 1
+        except ValueError:
+            return None
+    return None
+
+
+def schedule(db: Session, p: Project, today: date | None = None) -> dict:
+    """按期 / 预警（五期 A79，审计第 14 条）：当前周超过某阶段里程碑的结束周、项目还没走出该阶段，即预警。
+    当前周按项目周期的起始日算（D1 正文或要点卡），没有起始日用项目登记的周次。只出阶段名和周次，不含正文。"""
+    rows, period = plan_source(db, p)
+    ds = re.findall(r"\d{4}-\d{2}-\d{2}", period)
+    try:
+        start = date.fromisoformat(ds[0]) if ds else None
+    except ValueError:
+        start = None
+    week = max((today or date.today()) - start, timedelta(0)).days // 7 + 1 if start else p.week
+    reasons = []
+    for stage, when, _ in rows:
+        i, end = phase_index(stage), _end_week(when, start)
+        if i is not None and end is not None and p.phase <= i and week > end:
+            reasons.append(f"{PHASES[i]}阶段计划第 {end} 周结束，现在第 {week} 周仍未完成")
+    return {"week": week, "late": bool(reasons), "reasons": reasons[:1]}
 
 
 # ---- 阶段包 ----

@@ -282,7 +282,12 @@ def test_stage_stays_in_launch_until_gate1(lead, monkeypatch):
         db.commit()
     _sign_auths(lead, code)
     with SessionLocal() as db:
+        from app.models import User
+        from app.project import client_docs
+
         p = db.scalar(select(Project).where(Project.code == code))
+        assert stages.scan(db, p) == []                                 # 五期 A79：还缺客户范围确认单签字凭证
+        client_docs.add_proof(db, db.scalar(select(User).limit(1)), p, "scope", date.today(), 1, "签字页.png", b"png-scope")
         assert stages.scan(db, p) == [code]
 
 

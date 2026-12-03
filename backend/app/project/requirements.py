@@ -3,6 +3,7 @@
 - 变更单：四期 A40 会上勾选 / 会议纪要回填起草的合同外需求落库（同一条未处理的不重复落库），只有本项目项目经理能处理：
   confirm 确认（涉及费用或合同条款的先到“待补充协议”，否则直接转定制项）/ agreement_signed 补充协议已签（转定制项）/
   reject 不通过。转成的定制项 source=change，经项目经理确认即生效（结构类同样），并按上游变更标下游章“需更新”。
+  五期 A81：变更单带工期周数的，转生效时累加到项目总周数并调 stages.plan_writeback（D1 周期 + 已生效变更单周数）。
 - 决定记录（只读汇总，不另建表）：交付件签署、已处理的确认卡（平台运维类卡除外）、项目经理处理过的变更单；
   每条标是否项目经理所定。
 - 修订指令（只读汇总）：签署人退回（SignOff return，之后重新提交或签署即关闭）、客户意见卡、上游变更（章标“需更新”）、
@@ -115,12 +116,17 @@ def decide(db: Session, user: User, project: Project, o: ChangeOrder, decision: 
     else:
         o.customization_id = _to_customization(db, user, project, o).id
         o.status = "effective"
+        if o.weeks:                                  # 五期 A81：加了工期的变更生效，累加总周数并按 D1 回写计划
+            project.total_weeks = (project.total_weeks or 0) + o.weeks
     o.comment = comment or o.comment
     o.decided_by, o.decided_at = user.username, utcnow()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  change_order=o.id, decision=decision, status=o.status, customization=o.customization_id,
                  comment_length=len(comment))
     db.commit()
+    if o.status == "effective" and o.weeks:
+        from . import stages                         # stages 依赖链长，延迟导入
+        stages.plan_writeback(db, project, user.username)
     db.refresh(o)
     return o
 

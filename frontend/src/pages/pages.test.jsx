@@ -91,6 +91,15 @@ test("待办按影响排序：卡住下游越多越靠前，同影响确认卡�
   expect(todos(PANO).map((t) => [t.id, t.impact])).toEqual([["card:7", 3], ["card:8", 2], ["sign:D1", 0]]);
 });
 
+test("五期 A79：里程碑周次超期时顶部显示“预警”，悬停看原因", async () => {
+  stubOverview();
+  stub.panorama = async () => ({ ...PANO, schedule: { week: 4, late: true, reasons: ["启动阶段计划第 2 周结束，现在第 4 周仍未完成"] } });
+  const c = await render(<Overview code="BANK-A" />);
+  const chip = c.querySelector('section[aria-label="项目进度"] .chip');
+  expect(chip.textContent).toContain("预警");
+  expect(chip.getAttribute("title")).toContain("第 2 周结束");
+});
+
 test("全景三块：顶部一行（第 N 周 · 阶段、还差几件、按期）→ 关口进度线 → 过关口还差 + 待我处理；泳道图与行动条已取消", async () => {
   stubOverview();
   const c = await render(<Overview code="BANK-A" />);
