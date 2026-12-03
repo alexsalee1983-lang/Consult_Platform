@@ -4,7 +4,7 @@
   一般档原件对象键与摘要哈希，严格档只记摘要卡编号）。规则见 app/project/client_ack.py。
 
 Revision ID: 0071_client_acks
-Revises: 0069_change_orders
+Revises: 0079_retire_c6_second
 Create Date: 2026-12-02
 """
 from collections.abc import Sequence
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0071_client_acks"
-down_revision: str | None = "0069_change_orders"
+down_revision: str | None = "0079_retire_c6_second"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

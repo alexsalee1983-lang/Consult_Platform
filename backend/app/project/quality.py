@@ -1000,16 +1000,23 @@ def _sign_reasons(db: Session, user: User, project: Project, d: Deliverable) -> 
 
 
 def _batch_reasons(db: Session, user: User, project: Project, ds: list[Deliverable]) -> list[dict]:
-    """逐份能否签；另预判同批上游签署会不会给同批下游发影响卡（会则下游签不了，整批不签）。"""
-    from . import freeze
+    """逐份能否签；另预判同批上游签署会不会给同批下游发影响卡（会则下游签不了，整批不签）。
+    A69：同批上游要客户确认（D4、D5，未整份去掉）时，签后须先登记确认下游才能签，同批下游也不能签。"""
+    from . import client_ack, customizations, freeze
     items = {d.code: {"deliverable": d.code, "reasons": _sign_reasons(db, user, project, d)} for d in ds}
     by_code = {d.code: d for d in ds}
+    dropped = customizations.dropped(db, project)
     for up in ds:
         for code in freeze.downstream_of(up.code):
             down = by_code.get(code)
-            if down is not None and freeze.affected(db, project, up, down)[0]:
+            if down is None:
+                continue
+            if freeze.affected(db, project, up, down)[0]:
                 items[code]["reasons"].append(f"{up.code} 在 {code} 起草后改过，签 {up.code} 会给 {code} 发影响卡；"
                                               f"请先单独签 {up.code} 并处理影响卡")
+            if up.code in client_ack.CODES and up.code not in dropped:
+                items[code]["reasons"].append(f"{up.code} 签署后须先登记客户确认记录才能签 {code}；"
+                                              f"请先单独签 {up.code} 并登记客户确认")
     return [items[d.code] for d in ds]
 
 
