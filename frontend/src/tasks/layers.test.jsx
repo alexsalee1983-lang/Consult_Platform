@@ -1,0 +1,72 @@
+// 五期 A84 我的任务：急缓三层 × 四类；卡片带“项目 / 知识”标签可一键筛选；知识卡固定 5 项、显示排序值
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+const stub = {};
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+}));
+vi.mock("../auth.jsx", async (orig) => ({
+  ...(await orig()),
+  useAuth: () => ({ status: "ok", user: { username: "u1", roles: ["knowledge_expert"] } }),
+}));
+const { default: MyTasks } = await import("../pages/MyTasks.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+async function render() {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter><MyTasks /></MemoryRouter>); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  return el;
+}
+afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
+
+const base = { blocked: "", folded: false, returnable: false, fields: [], situation: "", supplement: "", impact: 1,
+  uncertainty: 0, impact_text: "", action: "去处理", link: "/", score: 2, card: [], know_type: "" };
+const TASKS = [
+  { ...base, kind: "deliverable_review", ref_id: 1, title: "D4 现状评估报告", project_code: "BANK-A", layer: "today",
+    group: "sign", domain: "project", minutes: 15, priority: 8 },
+  { ...base, kind: "poison", ref_id: 2, title: "投毒事件 #2 待核实", project_code: "", layer: "today",
+    group: "exception", domain: "knowledge", minutes: 5, priority: 72 },
+  { ...base, kind: "kb_content", ref_id: 3, title: "L2-OPS v1 告警分级评分锚定", project_code: "", layer: "week",
+    group: "approve", domain: "knowledge", minutes: 5, priority: 24, know_type: "认可",
+    card: [["what", "做什么", "认可：L2-OPS v1 告警分级评分锚定"], ["why", "为什么", "被 1 个在办项目、1 份交付件引用"],
+      ["draft", "初稿", "已有待审版本，改稿后认可"], ["estimate", "预计耗时", "约 5 分钟"], ["due", "截止", "2026-12-10"]]
+      .map(([name, label, value]) => ({ name, label, value })) },
+];
+const MINE = { tasks: TASKS, kinds: {}, quota: 10, folded: 0, pending: 3, minutes: 25, auto_done: 0, member_projects: 1,
+  layers: {}, groups: {}, domains: { project: 1, knowledge: 2 } };
+
+test("三层按急缓、层内按四类；空层写“这一层没有待办”", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  const c = await render();
+  const layers = [...c.querySelectorAll("section[data-layer]")];
+  expect(layers.map((s) => s.querySelector("h2").textContent)).toEqual([expect.stringContaining("今天必须"),
+    expect.stringContaining("本周"), expect.stringContaining("可以等")]);
+  expect([...layers[0].querySelectorAll("h3")].map((h) => h.textContent)).toEqual([expect.stringContaining("签署与确认"),
+    expect.stringContaining("例外与处置")]);
+  expect(layers[0].textContent).toContain("投毒事件");
+  expect(layers[2].textContent).toContain("这一层没有待办");
+});
+
+test("卡片带项目 / 知识标签，点“知识”只看知识卡；知识卡固定 5 项并显示排序值", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  const c = await render();
+  const cards = () => [...c.querySelectorAll('li[aria-label="任务卡"]')];
+  expect(cards()).toHaveLength(3);
+  expect(cards()[0].textContent).toContain("项目");
+  const kb = cards().find((li) => li.textContent.includes("告警分级"));
+  expect([...kb.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["做什么", "为什么", "初稿", "预计耗时", "截止"]);
+  expect(kb.textContent).toContain("排序值 24");
+  const seg = c.querySelector('[role=group][aria-label="项目 / 知识"]');
+  await act(async () => [...seg.querySelectorAll("button")].find((b) => b.textContent.startsWith("知识")).click());
+  expect(cards()).toHaveLength(2);
+  expect(c.textContent).not.toContain("D4 现状评估报告");
+  const types = c.querySelector('[role=group][aria-label="按类型筛选"]');
+  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("审批与认可")).click());
+  expect(cards()).toHaveLength(1);
+});

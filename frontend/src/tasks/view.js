@@ -1,26 +1,39 @@
 // 我的任务的分组与筛选（四期试用反馈：工作台并入我的任务）。纯函数，界面和侧栏角标共用一套口径
-export const FILTER_KINDS = ["confirmation", "deliverable_review", "kb_content", "kb_compliance", "recheck", "deid", "deletion"];
+// 五期 A84（负责人 12-04）：第一层按急缓（今天必须 / 本周 / 可以等），第二层按事情类型（四类）；
+// 每张卡带“项目 / 知识”标签可一键筛选；层内顺序沿用后端排序值（紧迫度 ÷ 预估工时），这里不重排。
+export const LAYERS = [["today", "今天必须", "var(--crim)"], ["week", "本周", "var(--amber)"], ["wait", "可以等", "var(--tx3)"]];
+export const GROUPS = [["sign", "签署与确认"], ["approve", "审批与认可"], ["exception", "例外与处置"], ["material", "补资料"]];
+export const DOMAINS = [["", "全部"], ["project", "项目"], ["knowledge", "知识"]];
 
 // 本人可处理数 = 侧栏角标
 export function actionableCount(tasks) {
   return (tasks || []).filter((t) => !t.blocked).length;
 }
 
-// 筛选条：先列七类固定类别，再列其余接上了且有数的类别；计数用后端给的口径
-export function filterChips(kinds) {
-  const keys = [...FILTER_KINDS.filter((k) => kinds[k]),
-    ...Object.keys(kinds).filter((k) => !FILTER_KINDS.includes(k) && kinds[k].available && kinds[k].count > 0)];
-  return keys.map((k) => ({ key: k, name: kinds[k].name, count: kinds[k].count }));
-}
-
-// 点选一类只看该类，再点同一类取消
+// 点选一项只看该项，再点同一项取消
 export function toggleFilter(current, key) {
   return current === key ? "" : key;
 }
 
-// 分成今天、超出额度两段；filter 为空看全部。四期 A29：别人的卡隐藏，不灰显（后端已不返回，这里再兜一层）
-export function splitTasks(tasks, filter) {
-  const rows = (tasks || []).filter((t) => !t.blocked && (!filter || t.kind === filter));
-  return { today: rows.filter((t) => !t.folded), later: rows.filter((t) => t.folded) };
+// 按“项目 / 知识”和事情类型筛选；别人的卡隐藏，不灰显（后端已不返回，这里再兜一层）
+export function filterTasks(tasks, domain = "", group = "") {
+  return (tasks || []).filter((t) => !t.blocked && (!domain || t.domain === domain) && (!group || t.group === group));
 }
 
+// 计数：domain 筛选下各事情类型的件数（类型条用），或各 domain 的件数（标签条用）
+export function countBy(tasks, key) {
+  const out = {};
+  for (const t of filterTasks(tasks)) out[t[key]] = (out[t[key]] || 0) + 1;
+  return out;
+}
+
+// 分层分类：[{key, name, color, minutes, count, groups: [{key, name, rows}]}]；空的类型不列，空的层保留（显示“这一层没有待办”）
+export function layerSections(rows) {
+  return LAYERS.map(([key, name, color]) => {
+    const xs = rows.filter((t) => (t.layer || "week") === key);
+    return {
+      key, name, color, count: xs.length, minutes: xs.reduce((a, t) => a + (t.minutes || 0), 0),
+      groups: GROUPS.map(([g, gname]) => ({ key: g, name: gname, rows: xs.filter((t) => t.group === g) })).filter((g) => g.rows.length),
+    };
+  });
+}

@@ -1,6 +1,7 @@
 """三期 B17②“我的任务”接口（规则见 app/project/my_tasks.py）。业务角色可用。
 
-GET  /api/my-tasks          各类待办合一（原工作台已并入），按影响 × 不确定度排好，超出每日额度的折叠
+GET  /api/my-tasks          各类待办合一（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
+                            排序值 = 紧迫度 ÷ 预估工时（项目、知识同一口径），超出每日额度的折叠
 GET  /api/my-tasks/group    五期 A64③“全组”：知识侧待办的全组表（派给谁、等了几天），只给知识专家 / 知识管理员
 POST /api/my-tasks/return   退回一项（记退回事件、排队由 Agent 重写）；不在本人待办里的 404
 """
@@ -26,6 +27,17 @@ class FieldOut(BaseModel):
     uncertain: bool
 
 
+class CardItem(BaseModel):
+    name: str
+    label: str
+    value: str
+
+
+class NamedCount(BaseModel):
+    name: str
+    count: int
+
+
 class TaskOut(BaseModel):
     kind: str
     ref_id: int
@@ -44,6 +56,12 @@ class TaskOut(BaseModel):
     action: str = ""
     impact_text: str = ""
     minutes: int = 0
+    layer: str = ""            # 五期 A84：急缓分层 today / week / wait
+    group: str = ""            # 事情类型 sign / approve / exception / material
+    domain: str = ""           # 项目 project / 知识 knowledge
+    priority: float = 0.0      # 排序值 = 紧迫度 ÷ 预估工时（项目卡、知识卡同一口径）
+    know_type: str = ""        # 知识任务 5 类之一；项目卡、例外卡为空
+    card: list[CardItem] = []  # 知识任务卡固定 5 项
 
 
 class KindOut(BaseModel):
@@ -62,6 +80,9 @@ class MyTasksOut(BaseModel):
     pending: int = 0           # 待处理数
     minutes: int = 0           # 预计分钟数合计
     auto_done: int = 0         # 本周 AI 已自动办完多少件（只给计数）
+    layers: dict[str, NamedCount] = {}
+    groups: dict[str, NamedCount] = {}
+    domains: dict[str, int] = {}
 
 
 class GroupRow(BaseModel):
@@ -100,11 +121,14 @@ def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) 
                      impact=t.impact, uncertainty=t.uncertainty, score=t.score, blocked=t.blocked, folded=t.folded,
                      returnable=t.kind in mt.RETURNABLE and not t.blocked,
                      fields=[FieldOut(**f) for f in t.fields], situation=t.situation, supplement=t.supplement,
-                     action=t.action, impact_text=t.impact_text, minutes=t.minutes) for t in s["tasks"]]
+                     action=t.action, impact_text=t.impact_text, minutes=t.minutes, layer=t.layer, group=t.group,
+                     domain=t.domain, priority=t.priority, know_type=t.know_type,
+                     card=[CardItem(**x) for x in t.card()]) for t in s["tasks"]]
     return MyTasksOut(quota=s["quota"], folded=s["folded"], weights=s["weights"],
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
-                      auto_done=s["auto_done"])
+                      auto_done=s["auto_done"], layers={k: NamedCount(**v) for k, v in s["layers"].items()},
+                      groups={k: NamedCount(**v) for k, v in s["groups"].items()}, domains=s["domains"])
 
 
 @router.get("/group", response_model=GroupOut,
