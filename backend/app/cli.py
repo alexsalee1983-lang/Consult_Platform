@@ -392,6 +392,16 @@ def kb_grade_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_health_snapshot(args: argparse.Namespace) -> int:
+    """知识健康每日快照（六期 B56，worker 每天自动执行）：存当天一份，已有则只打印编号。"""
+    from .kb import health_snapshot
+    with SessionLocal() as db:
+        snap, made = health_snapshot.take(db, actor="cli")
+        print(f"{'已存' if made else '当天已有'}快照 {snap.id}（{snap.snap_date}，规则 {snap.rules_version}，"
+              f"产品 {len(snap.cells)} 个）")
+    return 0
+
+
 def kb_review_backfill(args: argparse.Namespace) -> int:
     """积压补跑自动审核（四期 A45，负责人 2026-11-28“执行吧”）：B43 上线前已在审的公开资料版本，按提交时的
     同一分流补跑一次——交知识审核 Agent 的排 kb.agent_review（后台执行，命令里不调模型），其余按程序规则跑
@@ -1708,6 +1718,8 @@ def main(argv: list[str] | None = None) -> int:
     kgs = sub.add_parser("kb-grade-scan", help="条目分级（四期 B43）：按引用、采纳率和三键反馈在候选、可用、推荐之间升降（worker 每天自动执行）")
     kgs.add_argument("--dry-run", action="store_true", help="只列出会升降的条目，不改动")
     kgs.set_defaults(func=kb_grade_scan)
+    khs = sub.add_parser("kb-health-snapshot", help="知识健康每日快照（六期 B56）：存当天一份，已有不重复存（worker 每天自动执行）")
+    khs.set_defaults(func=kb_health_snapshot)
     ae = sub.add_parser("agent-eval", help="Agent 评测（二期 C4）：红线用例、黄金样例要点、埋雷，全部通过时退出码 0")
     ae.add_argument("path", help="评测集 YAML 文件或目录（knowledge/eval/agents）")
     ae.add_argument("--as", dest="as_user", required=True, help="以哪个用户的身份调用（记用量）")

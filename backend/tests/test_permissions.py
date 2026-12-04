@@ -396,6 +396,7 @@ MATRIX = [
     (("GET", "/api/kb/stats", None),                    (200, 200, 403, 403, 403)),   # A52 知识健康：业务角色只读，明细只给知识专家、知识管理员
     (("GET", "/api/kb/readiness", None),                (200, 200, 403, 403, 403)),   # A52 并入知识健康：业务角色只读
     (("GET", "/api/kb/health-dims", None),              (200, 200, 403, 403, 403)),   # 五期 B55：同就绪度
+    (("GET", "/api/kb/health-dims/trend", None),        (200, 200, 403, 403, 403)),   # 六期 B56：同就绪度
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/recheck-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/practice-queue", None),           (403, 403, 403, 403, 403)),   # 公司做法确认队列（三期 B17），同上
