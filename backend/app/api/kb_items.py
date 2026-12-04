@@ -11,8 +11,8 @@ GET  /api/kb/versions/{id}               版本详情：正文、审核记录、
 PATCH /api/kb/versions/{id}              修改草稿
 POST /api/kb/versions/{id}/submit        提交待审
 POST /api/kb/versions/{id}/review        审核：role=content|compliance，decision=approve|reject
-GET  /api/kb/review-queue?limit=&offset=   待审版本，轻量列表 {total, items}，详情走 GET /versions/{id}（知识专家、知识管理员）
-GET  /api/kb/recheck-queue?limit=&offset=  待复审（单人发布、待补复审）的现行版本，同上；复审操作用 POST /items/{doc_id}/reconfirm
+GET  /api/kb/review-queue?limit=&offset=&batch=   待审版本，轻量列表 {total, items}，详情走 GET /versions/{id}（知识专家、知识管理员）
+GET  /api/kb/recheck-queue?limit=&offset=&batch=  待复审（单人发布、待补复审）的现行版本，同上；复审操作用 POST /items/{doc_id}/reconfirm
 GET  /api/kb/practice-queue              公司做法确认队列（三期 B17），按章节就绪度排（知识专家、知识管理员）
 POST /api/kb/practice-queue/decide       采纳 / 修改 / 驳回，可批量（只有知识专家能拍板）
 GET  /api/kb/practice-queue/stats        确认耗时与修改幅度汇总（知识专家、知识管理员）
@@ -408,19 +408,25 @@ def _knowledge_only(db: Session, user: User) -> None:
 
 @router.get("/review-queue", response_model=VersionPage)
 def review_queue(limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0),
+                 batch: str = Query("", max_length=64),
                  db: Session = Depends(get_db), user: User = Depends(current_user)):
     _knowledge_only(db, user)
-    return _page(db, select(KbVersion).where(KbVersion.status == "in_review").order_by(KbVersion.submitted_at, KbVersion.id),
-                 limit, offset)
+    stmt = select(KbVersion).where(KbVersion.status == "in_review")
+    if batch:                                   # 五期 A93：我的任务按批次聚合的卡点进来，只看该入库批次
+        stmt = stmt.where(KbVersion.batch_key == batch)
+    return _page(db, stmt.order_by(KbVersion.submitted_at, KbVersion.id), limit, offset)
 
 
 @router.get("/recheck-queue", response_model=VersionPage)
 def recheck_queue(limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0),
+                  batch: str = Query("", max_length=64),
                   db: Session = Depends(get_db), user: User = Depends(current_user)):
     """单人发布、待另一位知识专家补复审的已发布版本（工作台“补复审”待办的落点）。"""
     _knowledge_only(db, user)
-    return _page(db, select(KbVersion).where(KbVersion.status == "published", KbVersion.single_review.is_(True))
-                 .order_by(KbVersion.id), limit, offset)
+    stmt = select(KbVersion).where(KbVersion.status == "published", KbVersion.single_review.is_(True))
+    if batch:
+        stmt = stmt.where(KbVersion.batch_key == batch)
+    return _page(db, stmt.order_by(KbVersion.id), limit, offset)
 
 
 class PracticeDecisionIn(BaseModel):
@@ -468,9 +474,11 @@ def review_due(days: int = Query(30, ge=0, le=366), db: Session = Depends(get_db
 
 
 @router.get("/samples")
-def samples(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def samples(batch: str = Query("", max_length=64), db: Session = Depends(get_db),
+            user: User = Depends(current_user)) -> dict:
     _knowledge_only(db, user)
-    return {**autopublish.sample_stats(db), "agent": autopublish.sample_stats(db, autopublish.AGENT), "items": [_version_out(db, v, user) for v in autopublish.sample_queue(db)]}
+    rows = [v for v in autopublish.sample_queue(db) if not batch or v.batch_key == batch]
+    return {**autopublish.sample_stats(db), "agent": autopublish.sample_stats(db, autopublish.AGENT), "items": [_version_out(db, v, user) for v in rows]}
 
 
 @router.post("/versions/{version_id}/sample", response_model=VersionOut)
