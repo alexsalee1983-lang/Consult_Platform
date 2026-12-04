@@ -396,7 +396,7 @@ def kb_review_backfill(args: argparse.Namespace) -> int:
     """积压补跑自动审核（四期 A45，负责人 2026-11-28“执行吧”）：B43 上线前已在审的公开资料版本，按提交时的
     同一分流补跑一次——交知识审核 Agent 的排 kb.agent_review（后台执行，命令里不调模型），其余按程序规则跑
     合规自动关；已有 Agent 审核或合规记录、已在队列里的跳过（幂等）。抽检、暂停规则照旧；审计只记计数。
-    五期 A89 批量草稿初审：TPL / POL / PIT / BMK 一并排 Agent 初审（只出意见），依据原文 SRC 按程序规则初审；
+    五期 A94 批量草稿初审：TPL / POL / PIT / BMK 一并排 Agent 初审（只出意见），依据原文 SRC 按程序规则初审；
     --dry-run 另按初审去向和合规例外分类计数。"""
     from .kb import agent_review, compliance_auto, prereview
     from .models import Job, KbVersion
@@ -1697,7 +1697,7 @@ def main(argv: list[str] | None = None) -> int:
     kar.add_argument("--dry-run", action="store_true", help="只按规则预判类别打印计数，不排队")
     kar.set_defaults(func=kb_agent_review_rerun)
     kbf = sub.add_parser("kb-review-backfill",
-                         help="积压补跑自动审核：在审的公开资料补排知识审核 Agent（含 A89 初审）、合规自动关、依据原文规则初审（幂等）")
+                         help="积压补跑自动审核：在审的公开资料补排知识审核 Agent（含 A94 初审）、合规自动关、依据原文规则初审（幂等）")
     kbf.add_argument("--limit", type=int, default=None, help="最多处理几条")
     kbf.add_argument("--dry-run", action="store_true", help="只打印分类计数，不写库")
     kbf.set_defaults(func=kb_review_backfill)

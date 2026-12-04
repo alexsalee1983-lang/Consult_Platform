@@ -353,7 +353,40 @@ function BlockingIssues({ code, dcode, r, isManager, onChanged }) {
   );
 }
 
-const ACT_LABEL = { submit: "提交签署", sign: "签署", merged: "核对并签署", review: "重新核对", blocking: "看阻断问题" };
+const ACT_LABEL = { submit: "提交签署", sign: "签署", merged: "核对并签署", review: "重新核对", blocking: "看阻断问题",
+  "section-review": "看修订痕迹" };
+
+// 五期 A83：复核某章当前版本——看修订痕迹（与上一版的差异；只有第 1 版时看全文），再点“复核通过”
+function SectionReview({ code, dcode, seq, version, onChanged }) {
+  const [lines, setLines] = useState(null);
+  const [body, setBody] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    (version > 1 ? api.sectionDiff(code, dcode, seq, version - 1, version).then((r) => setLines(r.diff))
+      : api.section(code, dcode, seq, version).then((r) => setBody(r.body))).catch((e) => setError(e.message));
+  }, [code, dcode, seq, version]);
+  async function pass() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.reviewSection(code, dcode, seq, version);
+      await onChanged();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }} aria-label={`复核第 ${seq} 章`}>
+      {lines && <Diff lines={lines} />}
+      {body !== null && <div className="mono diff-b"><div className="ctx">{body}</div></div>}
+      <div className="row"><button className="btnp" disabled={busy || (lines === null && body === null)} onClick={pass}>复核通过</button></div>
+      {error && <div className="err" role="alert">{error}</div>}
+    </div>
+  );
+}
 
 // 现在要你做：一行一件，做完消失（行由 delivModes.nowTodos 推出）
 function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
@@ -362,9 +395,11 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
   const [returning, setReturning] = useState(false);
   const [comment, setComment] = useState("");
   const [showBlocking, setShowBlocking] = useState(false);
+  const [reviewing, setReviewing] = useState(null);
 
-  async function act(a, text = "") {
+  async function act(a, text = "", row = null) {
     if (a === "blocking") { setShowBlocking((x) => !x); return; }
+    if (a === "section-review") { setReviewing((x) => (x === row.seq ? null : row.seq)); return; }
     setBusy(true);
     setError("");
     try {
@@ -395,8 +430,8 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
               {t.hint && <span className="sub">{t.hint}</span>}
               {t.act && (
                 <div className="row" style={{ flexWrap: "wrap" }}>
-                  <button className={t.act === "blocking" ? "btn sm" : "btnp"} disabled={disabled(t.act)} onClick={() => act(t.act)}>
-                    {t.act === "blocking" && showBlocking ? "收起" : ACT_LABEL[t.act]}</button>
+                  <button className={t.act === "blocking" || t.act === "section-review" ? "btn sm" : "btnp"} disabled={disabled(t.act)} onClick={() => act(t.act, "", t)}>
+                    {(t.act === "blocking" && showBlocking) || (t.act === "section-review" && reviewing === t.seq) ? "收起" : ACT_LABEL[t.act]}</button>
                   {t.act === "sign" && isManager && !returning && <button className="btn sm" disabled={busy} onClick={() => setReturning(true)}>退回修改</button>}
                 </div>
               )}
@@ -408,6 +443,9 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
                     <button className="btn" disabled={busy} onClick={() => setReturning(false)}>取消</button>
                   </div>
                 </div>
+              )}
+              {t.act === "section-review" && reviewing === t.seq && (
+                <SectionReview code={code} dcode={dcode} seq={t.seq} version={t.version} onChanged={async () => { setReviewing(null); await onChanged(); }} />
               )}
               {t.act === "blocking" && showBlocking && so.latest_review && (
                 <BlockingIssues code={code} dcode={dcode} r={so.latest_review} isManager={isManager} onChanged={onChanged} />

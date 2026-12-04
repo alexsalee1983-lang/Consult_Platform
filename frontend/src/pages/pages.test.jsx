@@ -269,6 +269,24 @@ test("交付件页 ③ 定稿签署：写签分离时签署按钮禁用并给出
   expect(sign.disabled).toBe(true);
 });
 
+test("A83 按章复核：等你复核的章看修订痕迹后复核通过；写过的章提前提示要别人复核", async () => {
+  const sent = [];
+  const so = { ...SO, sign_block: "", reviewable: [{ seq: 2, title: "主要差距", version: 2, author: "u2", waiting: ["u2"] }], sign_conflicts: [] };
+  stubDeliverable({ ...DELIV, sections: [{ seq: 2, title: "主要差距", current_version: 2, unresolved: [], knowledge_updates: [] }] }, so);
+  stub.sectionDiff = async () => ({ diff: ["--- v1", "+++ v2", "@@ -1 +1 @@", "-旧", "+新"] });
+  stub.reviewSection = async (code, dcode, seq, version) => { sent.push([seq, version]); return so; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  expect(c.textContent).toContain("复核第 2 章（u2 写的第 2 版）");
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "看修订痕迹").click(); });
+  expect(c.querySelector('[aria-label="版本差异"]').textContent).toContain("+新");
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "复核通过").click(); });
+  expect(sent).toEqual([[2, 2]]);
+  const rows = nowTodos({ d: { sections: [{ seq: 1 }] }, so: { status: "drafting", gate: true, reasons: [], sign_conflicts: [1, 3], sign_block: "x" }, isManager: true });
+  expect(rows.find((x) => x.key === "sep").text).toBe("你起草或改过第 1、3 章，需另一位项目经理复核后才能签");
+  expect(nowTodos({ d: { sections: [{ seq: 1 }] }, so: { status: "drafting", gate: true, sign_conflicts: [1], reviewable: [{ seq: 1 }] } })
+    .some((x) => x.key === "sep" || x.act === "section-review")).toBe(false);   // 非项目经理不显示
+});
+
 test("交付件页 ④ 客户确认：录入客户意见生成确认卡", async () => {
   const sent = [];
   stubDeliverable({ ...DELIV, status: "signed", sections: [{ seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] },

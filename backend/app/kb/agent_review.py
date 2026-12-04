@@ -50,7 +50,7 @@ ROLE = "agent"
 KIND = "agent"                       # KbVersion.auto_review
 LEVEL = "standard"
 TYPES = ("REF", "MAP", "MTD", "CAS", "OBJ", "ENF", "RAR", "GLS")
-# 五期 A89 批量草稿初审：kb-reviewer 0.4 已覆盖、但不在自动发布范围（决策记录 2026-11-15 ①）的公开资料类型，
+# 五期 A94 批量草稿初审：kb-reviewer 0.4 已覆盖、但不在自动发布范围（决策记录 2026-11-15 ①）的公开资料类型，
 # 只出初审意见、由知识专家认可（未见问题的可在专家工作台成批认可）；KB_PREREVIEW_AUTO_PUBLISH 打开才按第二级自动发布。
 PREREVIEW_TYPES = ("TPL", "POL", "PIT", "BMK")
 RULES = {"citations": "引用都已核对到依据原文", "boundary": "没有测评 / 认证结论用语",
@@ -101,13 +101,13 @@ def eligible(v: KbVersion) -> bool:
 
 
 def prereview(v: KbVersion) -> bool:
-    """五期 A89：公开资料的模板、制度母版、常见坑、经验数值，Agent 只出初审意见（不自动发布、不抽检）。"""
+    """五期 A94：公开资料的模板、制度母版、常见坑、经验数值，Agent 只出初审意见（不自动发布、不抽检）。"""
     return (v.item.doc_type in PREREVIEW_TYPES and v.item.knowledge_kind not in meta.EXPERT_ONLY_KINDS
             and _public(v) and not eligible(v))
 
 
 def advisory(v: KbVersion) -> bool:
-    """第三级（二期 B12）：项目沉淀、专家经验、内部制度改造，Agent 只出意见，由一位知识专家拍板；五期 A89 初审同样只出意见。"""
+    """第三级（二期 B12）：项目沉淀、专家经验、内部制度改造，Agent 只出意见，由一位知识专家拍板；五期 A94 初审同样只出意见。"""
     return rv.level3(v) or prereview(v)
 
 
@@ -322,7 +322,7 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
             db.commit()
     failed, cites = rule_failures(db, v)
     pre = conflict_rules.prejudge(db, v)
-    if pre.verdict == "duplicate" and not rv.level3(v):     # 初审（A89）同第二级：真重复直接退回
+    if pre.verdict == "duplicate" and not rv.level3(v):     # 初审（A94）同第二级：真重复直接退回
         return _duplicate(db, v, failed, pre, rerun)
     status, note, findings, prompt_version, model = _agent(db, v, cites, pre)
     findings = conflict_rules.apply({**findings, "rules_failed": failed, "agent": status, "note": note}, pre)
@@ -433,7 +433,7 @@ def _duplicate(db: Session, v: KbVersion, failed: list[str], pre: conflict_rules
 def _advise(db: Session, v: KbVersion, failed: list[str], status: str, findings: dict, prompt_version: str,
             model: str, decision: ic.Decision | None = None) -> Outcome:
     """第三级：只把程序规则和 Agent 的意见记在审核页，不发布、不抽检；由一位知识专家（不能是作者）拍板。
-    五期 A89 初审（公开资料）：同样只记意见，另要收录判定为“收录”才算未见问题；记完照第二级走合规自动关。"""
+    五期 A94 初审（公开资料）：同样只记意见，另要收录判定为“收录”才算未见问题；记完照第二级走合规自动关。"""
     level3 = rv.level3(v)
     clean = (not failed and status == "ok" and agent_passed(findings)
              and (level3 or decision is None or decision.verdict == "include"))

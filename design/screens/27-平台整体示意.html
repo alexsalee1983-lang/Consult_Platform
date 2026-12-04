@@ -1,0 +1,454 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<title>安全咨询 Agent 平台 · 全平台信息架构示意（2026-12-04）</title>
+<style>
+/* 令牌复制自 frontend/src/theme.css（暗色版） */
+:root{
+  --obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;
+  --ln:#232d3b;--ln2:#2e3a4b;
+  --tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+  --amber:#f5a524;--amber-d:rgba(245,165,36,.12);
+  --crim:#f0454f;--crim-d:rgba(240,69,79,.13);
+  --cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);
+  --ok:#3dd68c;--ok-d:rgba(61,214,140,.12);
+  --vio:#b49cff;--vio-d:rgba(180,156,255,.12);
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.6 "Inter","PingFang SC","Microsoft YaHei",sans-serif;display:flex;min-width:1440px}
+a{color:var(--cyan);text-decoration:none;cursor:pointer}
+.muted{color:var(--tx3)}.t2{color:var(--tx2)}.ok{color:var(--ok)}.am{color:var(--amber)}.cr{color:var(--crim)}.cy{color:var(--cyan)}.vi{color:var(--vio)}
+.hide{display:none!important}
+/* 左栏 */
+.side{width:200px;background:var(--s1);border-right:1px solid var(--ln);padding:16px 10px;min-height:100vh;flex-shrink:0;position:sticky;top:0;align-self:flex-start;display:flex;flex-direction:column}
+.logo{color:var(--tx);font-weight:700;font-size:14.5px;margin:0 6px 4px;display:flex;gap:8px;align-items:center}
+.logo i{width:22px;height:22px;border-radius:6px;background:var(--cyan-d);border:1px solid var(--cyan);display:inline-block}
+.who{margin:0 6px 10px;font-size:12px;color:var(--tx3)}
+.grp{font-size:11px;letter-spacing:.12em;color:var(--tx3);font-weight:600;margin:14px 0 4px 8px}
+.it{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:7px;color:var(--tx2)}
+.it:hover{color:var(--tx);background:var(--s2)}.it.on{color:var(--tx);background:var(--s3);box-shadow:inset 2px 0 0 var(--cyan)}
+.badge{font-size:11px;background:var(--crim-d);color:var(--crim);border-radius:9px;padding:0 7px;font-weight:700}
+.nw{font-size:10.5px;color:var(--ok);border:1px solid var(--ok);border-radius:4px;padding:0 4px;margin-left:6px}
+.side .foot{margin-top:auto;border-top:1px solid var(--ln);padding-top:10px}
+/* 主区 */
+.main{flex:1;padding:12px 26px 80px;min-width:0}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.meta{display:flex;gap:6px}
+.meta a{border:1px dashed var(--ln2);color:var(--tx3);padding:3px 10px;border-radius:6px;font-size:12px}
+.meta a.on{color:var(--amber);border-color:var(--amber)}
+.role{margin-left:auto;display:flex;gap:2px;background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:2px}
+.role a{padding:4px 11px;border-radius:6px;color:var(--tx3);font-size:12.5px}.role a.on{background:var(--s3);color:var(--cyan);font-weight:700}
+/* 统一页头 */
+.ph{border-bottom:1px solid var(--ln);padding-bottom:12px;margin-bottom:16px}
+.bc{font-size:12px;color:var(--tx3);margin-bottom:4px}.bc a{color:var(--tx2)}.bc i{font-style:normal;margin:0 6px;color:var(--ln2)}
+.phr{display:flex;align-items:flex-end;gap:14px}.phr h1{font-size:21px;margin:0}.phr .sub{color:var(--tx2);margin-top:2px}
+.acts{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{background:var(--cyan);color:var(--obs);font-weight:700;border-radius:7px;padding:6px 14px;display:inline-block;border:0}
+.btn2{border:1px solid var(--ln2);color:var(--tx);border-radius:7px;padding:5px 12px;display:inline-block;background:var(--s2)}
+.btn2.sm,.btn.sm{padding:3px 10px;font-size:12px}
+.btn.warn{background:var(--amber)}.btn.ok{background:var(--ok)}
+.seg{display:flex;gap:2px;background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:2px}
+.seg a{padding:3px 12px;border-radius:6px;color:var(--tx3)}.seg a.on{background:var(--s3);color:var(--tx);font-weight:700}
+/* 卡片与标签 */
+.card{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.lay{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:14px}
+.tag{font-size:11.5px;border-radius:4px;padding:1px 7px;font-weight:600;white-space:nowrap;display:inline-block}
+.tag.proj{background:var(--cyan-d);color:var(--cyan)}.tag.know{background:var(--vio-d);color:var(--vio)}
+.st{font-size:11.5px;border-radius:10px;padding:1px 9px;white-space:nowrap;display:inline-block;font-weight:600}
+.st.g{background:var(--ok-d);color:var(--ok)}.st.a{background:var(--amber-d);color:var(--amber)}.st.r{background:var(--crim-d);color:var(--crim)}.st.c{background:var(--cyan-d);color:var(--cyan)}.st.v{background:var(--vio-d);color:var(--vio)}.st.m{background:var(--s3);color:var(--tx3)}
+.kpi{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:12px 14px}.kpi b{font-size:24px;display:block;line-height:1.3}.kpi span{color:var(--tx3);font-size:12px}
+table.tb{width:100%;border-collapse:collapse}.tb th{color:var(--tx3);font-weight:600;font-size:12px;text-align:left;padding:7px 8px;border-bottom:1px solid var(--ln2)}.tb td{padding:8px;border-bottom:1px solid var(--ln);vertical-align:top}.tb tr.hov:hover td{background:var(--s2);cursor:pointer}
+.kv{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--ln)}.kv:last-child{border:0}
+.empty{border:1px dashed var(--ln2);border-radius:10px;padding:18px;text-align:center;color:var(--tx3)}
+.note{border-left:3px solid var(--amber);background:var(--amber-d);padding:8px 12px;border-radius:0 8px 8px 0;color:var(--tx2)}
+.note.c{border-color:var(--cyan);background:var(--cyan-d)}.note.g{border-color:var(--ok);background:var(--ok-d)}.note.v{border-color:var(--vio);background:var(--vio-d)}
+.bar{height:6px;background:var(--s3);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--cyan)}
+/* 任务卡 */
+.lvl{display:flex;align-items:center;gap:10px;margin:18px 0 8px}.lvl h2{font-size:15px;margin:0}.lvl .ln{flex:1;height:1px;background:var(--ln)}
+.lvl .dot{width:9px;height:9px;border-radius:50%}
+.typ{font-size:12px;color:var(--tx3);margin:8px 0 6px 2px;font-weight:600}
+.tcs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tc{background:var(--s1);border:1px solid var(--ln);border-left:3px solid var(--ln2);border-radius:9px;padding:10px 12px;cursor:pointer}
+.tc:hover{border-color:var(--ln2);background:var(--s2)}
+.tc.k-sign{border-left-color:var(--cyan)}.tc.k-appr{border-left-color:var(--vio)}.tc.k-exc{border-left-color:var(--crim)}.tc.k-mat{border-left-color:var(--amber)}
+.tch{display:flex;gap:6px;align-items:center}.tch .due{margin-left:auto;font-size:12px;color:var(--tx3)}.due.today{color:var(--crim)!important}
+.tt{font-weight:700;margin-top:4px}.tp{color:var(--tx2);font-size:12px}.tm{color:var(--tx3);font-size:12px;margin-top:2px}
+.tf{display:flex;justify-content:space-between;margin-top:6px;font-size:12px}.tf .go{color:var(--cyan)}
+.fl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.fl a{border:1px solid var(--ln2);color:var(--tx2);border-radius:14px;padding:2px 11px;font-size:12px}.fl a.on{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-d)}
+/* 抽屉 */
+.drawer{position:fixed;top:0;right:0;width:460px;height:100vh;background:var(--s2);border-left:1px solid var(--ln2);padding:18px 20px;overflow:auto;transform:translateX(100%);transition:transform .2s;z-index:20}
+.drawer.on{transform:none}
+.drawer .x{position:absolute;right:16px;top:14px;color:var(--tx3)}
+.drawer h2{font-size:16px;margin:0 0 4px}
+.mask{position:fixed;inset:0;background:var(--obs);opacity:.55;z-index:10}
+input.in,textarea.in,select.in{width:100%;background:var(--s1);border:1px solid var(--ln2);border-radius:7px;color:var(--tx);padding:6px 9px;font:inherit}
+textarea.in{min-height:70px}
+label.f{display:block;color:var(--tx3);font-size:12px;margin:10px 0 4px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--s3);border:1px solid var(--cyan);color:var(--tx);padding:8px 16px;border-radius:8px;display:none;z-index:30}
+/* 地图 */
+.map{display:grid;grid-template-columns:150px 30px 1fr 30px 1fr;gap:10px 0;align-items:stretch}
+.mrow{display:contents}
+.mn{border:1px solid var(--ln2);background:var(--s1);border-radius:8px;padding:6px 10px;font-size:12.5px;display:inline-flex;gap:6px;align-items:center;margin:3px 4px 3px 0}
+.mn.new{border-color:var(--ok);background:var(--ok-d)}.mn.mrg{border-color:var(--vio);background:var(--vio-d)}.mn.mov{border:1px dashed var(--amber);background:var(--amber-d);color:var(--tx2)}.mn.chg{border-color:var(--cyan)}
+.mn small{color:var(--tx3)}
+.mg{background:var(--s2);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-weight:700;display:flex;flex-direction:column;justify-content:center}
+.mg small{font-weight:400;color:var(--tx3)}
+.mc{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:8px 10px}
+.arr{display:flex;align-items:center;justify-content:center;color:var(--tx3);font-size:18px}
+.lg{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--tx2)}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--ln)}.flow:last-child{border:0}
+.flow .n{background:var(--s2);border:1px solid var(--ln2);border-radius:7px;padding:3px 9px;font-size:12.5px}
+.flow .a{color:var(--tx3)}
+.skel{display:grid;grid-template-columns:70px 1fr 90px;grid-template-rows:26px 1fr;gap:6px;height:150px}
+.skel div{border:1px dashed var(--ln2);border-radius:6px;font-size:11px;color:var(--tx3);display:flex;align-items:center;justify-content:center;text-align:center}
+.skel .s{grid-row:1/3}.skel .h{grid-column:2/4;border-color:var(--cyan);color:var(--cyan)}.skel .d{border-color:var(--vio);color:var(--vio)}
+/* 交付件 */
+.chain{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.chain div{background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:7px 8px;font-size:12px}
+.chain div b{display:block;font-size:12.5px}
+.chain .dn{border-color:var(--ok)}.chain .cur{border-color:var(--amber);background:var(--amber-d)}.chain .bl{border-color:var(--crim);background:var(--crim-d)}
+.doc{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:18px 24px;line-height:1.85}
+.doc h2{font-size:16px;margin:16px 0 6px}.doc sup{color:var(--cyan);cursor:pointer}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.four div{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:12.5px}.four b{display:block;color:var(--tx3);font-size:11.5px}
+.toc a{display:flex;justify-content:space-between;padding:5px 8px;border-radius:6px;color:var(--tx2)}.toc a.on{background:var(--s3);color:var(--tx)}
+.step{display:flex;gap:8px;align-items:center;padding:5px 0}.step i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ln2);flex-shrink:0}.step.d i{background:var(--ok);border-color:var(--ok)}.step.c i{border-color:var(--amber);background:var(--amber-d)}
+/* 知识健康矩阵 */
+.mx td.cell{padding:5px}.cellb{border-radius:7px;padding:6px 8px;font-size:12px;cursor:pointer;border:1px solid transparent}
+.cellb.G{background:var(--ok-d);color:var(--ok)}.cellb.A{background:var(--amber-d);color:var(--amber)}.cellb.R{background:var(--crim-d);color:var(--crim);border-color:var(--crim)}
+.cellb small{display:block;color:var(--tx3)}
+.banner{display:flex;gap:12px;align-items:center;border-radius:10px;padding:10px 14px;margin-bottom:14px;border:1px solid var(--ok);background:var(--ok-d)}
+.banner.f{border-color:var(--cyan);background:var(--cyan-d)}
+.drop{border:2px dashed var(--ln2);border-radius:10px;padding:26px;text-align:center;color:var(--tx2)}
+.sw{display:inline-block;width:34px;height:18px;border-radius:10px;background:var(--s3);position:relative;vertical-align:middle;border:1px solid var(--ln2)}.sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--tx3)}
+.sw.on{background:var(--ok-d);border-color:var(--ok)}.sw.on::after{left:18px;background:var(--ok)}.sw.lock{opacity:.6}
+.snav a{display:block;padding:6px 10px;border-radius:7px;color:var(--tx2)}.snav a.on{background:var(--s3);color:var(--tx)}
+.hm{border-collapse:separate;border-spacing:4px;width:100%}.hm th{font-size:11.5px;color:var(--tx3);font-weight:600;padding:2px}.hm th.p{text-align:left;color:var(--tx);font-size:12.5px;white-space:nowrap}
+.hc{position:relative;border-radius:6px;padding:8px 2px;text-align:center;font-weight:700;font-size:12.5px;min-width:56px;cursor:pointer}
+.hc.g{background:var(--ok-d);border:1px solid var(--ok);color:var(--ok)}.hc.o{background:var(--amber-d);border:1px solid var(--amber);color:var(--amber)}.hc.r{background:var(--crim-d);border:1px solid var(--crim);color:var(--crim)}.hc.no{border-width:2px}.hc.n{background:var(--s2);border:1px dashed var(--ln2);color:var(--tx3);font-weight:400;font-size:11.5px;cursor:default}.hc.sel{outline:2px solid var(--cyan)}
+.stop{position:absolute;top:-9px;right:-6px;background:var(--crim);color:var(--obs);font-size:10.5px;font-weight:700;border-radius:8px;padding:0 5px;line-height:16px;white-space:nowrap}
+.lgd{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12px;color:var(--tx2);margin-bottom:12px}.sq{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.todo{background:var(--s2);border-left:3px solid var(--amber);border-radius:6px;padding:6px 10px;margin:6px 0;font-size:12.5px}.todo a{float:right}
+.sec{font-weight:700;margin:10px 0 4px;color:var(--tx2);font-size:12px}.fold{margin-top:10px}.fold summary{cursor:pointer;color:var(--cyan);font-size:12.5px}
+dl.kd{margin:6px 0 0;display:grid;grid-template-columns:60px 1fr;gap:2px 8px;font-size:12px}dl.kd dt{color:var(--tx3)}dl.kd dd{margin:0;color:var(--tx2)}
+.snav .h{font-size:11px;color:var(--tx3);margin:10px 0 4px 10px;letter-spacing:.1em}
+</style></head><body>
+<aside class="side" id="side"></aside>
+<main class="main">
+  <div class="top">
+    <div class="meta"><span class="muted" style="font-size:12px;align-self:center">示意稿说明：</span><a data-m="map" href="#map">全平台地图</a><a data-m="compare" href="#compare">对照说明</a></div>
+    <div class="role" id="role"></div>
+  </div>
+  <div id="view"></div>
+</main>
+<div class="mask hide" id="mask" onclick="closeD()"></div>
+<div class="drawer" id="drawer"></div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const RN={c:'顾问',pl:'项目负责人',km:'知识管理员',ex:'知识专家',sa:'系统管理员',o:'负责人'};
+const WHO={c:'顾问丙',pl:'项目负责人甲',km:'知识管理员乙',ex:'专家甲',sa:'系统管理员丁',o:'负责人'};
+const ALL=Object.keys(RN);
+const Q=new URLSearchParams(location.search);
+let role=ALL.includes(Q.get('role'))?Q.get('role'):'o';
+let page='map',arg=[],dom='all',typ='all',DONE=new Set(),intakeMode='test',setSec=null;
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
+
+/* ---------- 任务数据（虚拟） ---------- */
+const KN={sign:'签署与确认',appr:'审批与认可',exc:'例外与处置',mat:'补资料'};
+const UN={today:['今天必须','var(--crim)'],week:['本周','var(--amber)'],wait:['可以等','var(--tx3)']};
+const GO={review:'交付件审阅',cockpit:'项目驾驶舱',intake:'投料箱',approve:'裁决冲突',endorse:'认可 / 改稿',poison:'投毒处置',kbhealth:'健康总览',settings:'规则变更审批',ops:'运行与审计','d:stuck':'卡住任务处置','d:extract':'访谈提纲','d:del':'删除确认','d:trade':'取舍卡','d:src':'批新来源','d:deid':'去标识例外'};
+const T=[
+{id:1,u:'today',k:'sign',d:'proj',t:'签署 D4 差距分析报告',p:'BANK-A · 等保 2.0 三级差距分析',m:'质量门 6/6 通过 · 专家已复核',due:'今天 18:00',who:['pl','o'],go:'review',min:20},
+{id:2,u:'today',k:'sign',d:'proj',t:'确认卡：D3 事实清单 4 条待核对',p:'GRID-B · 电力监控系统安全防护差距分析',m:'从访谈纪要摘出，与客户口径不一致的 4 条',due:'今天',who:['c','pl'],go:'review',min:10},
+{id:3,u:'today',k:'exc',d:'know',t:'投毒处置：条目 KB-0412 疑似被改写',p:'知识 · 等保 2.0 / 访问控制',m:'已自动冻结 · 引用它的 2 份草稿已标“待复核”',n:{km:'待你处置：定性 + 选择回滚版本',o:'管理员已提交处置方案（回滚到 v2），待你审批'},due:'今天',who:['km','o'],go:'poison',min:15},
+{id:4,u:'today',k:'exc',d:'proj',t:'任务卡住：D5 设计方案生成超时',p:'GRID-B · 电力监控系统安全防护差距分析',m:'已自动重试 2 次，仍卡在模型排队 · 超时 2 小时',due:'超时 2 小时',who:['pl','sa'],go:'d:stuck',min:5},
+{id:15,u:'today',k:'appr',d:'know',kt:'规则变更审批',t:'规则变更审批：靠不靠谱 红线 55 → 50',p:'设置 · 平台设置 · 规则与阈值',m:'月度试写校准建议（Agent 汇总偏差）· 知识管理员乙提议 · 批后生效、进审计',due:'今天',who:['o'],go:'settings',min:3},
+{id:28,u:'today',k:'exc',d:'know',kt:'去标识例外',t:'去标识例外：投料批次 1203-07 有 2 处拿不准',why:'脱敏审查 Agent 不通过，推知识管理员；处置后负责人审批',draft:'Agent 已标出 2 处并给替换建议',est:'10 分钟',due:'今天',who:['km'],go:'d:deid',min:10},
+{id:21,u:'week',k:'appr',d:'know',kt:'认可',t:'认可 SOC 告警分级评分锚定（3 条）',p:'SOC × 监测与运营 · ⛔不能写',why:'BANK-A 12-15 开工，D4 第 3 章要用',draft:'Agent 已起草，改稿认可即可',est:'15 分钟',due:'12-10',dueN:'12-10（开工前 5 天）',s:'64 = 紧迫度 16 ÷ 0.25 小时',who:['ex'],go:'endorse',min:15},
+{id:26,u:'week',k:'appr',d:'know',kt:'认可',t:'认可 SOC 人员配比基准数据（2 条）',p:'SOC × 监测与运营 · ⛔不能写',why:'BANK-A 12-15 开工，D5 第 2 章要用',draft:'Agent 已按 ≥ 5 个项目汇总成区间',est:'15 分钟',due:'12-10',s:'审核队列第 4 位',who:['km'],go:'endorse',min:15},
+{id:24,u:'week',k:'mat',d:'know',kt:'补经验',t:'补经验：访谈 SOC 人员配比踩坑（1 次）',p:'SOC × 人员与组织',why:'BANK-A 12-15 开工，D5 第 2 章要用',draft:'Agent 已列访谈提纲与待补问题',est:'30 分钟（拆 2 张 15 分钟卡）',due:'12-11',s:'8 = 紧迫度 4 ÷ 0.5 小时',who:['ex'],go:'d:extract',min:30},
+{id:25,u:'week',k:'exc',d:'know',kt:'排不上 · 需取舍',t:'取舍：SOC 专家本周 4 小时已排满，另有 3 张卡（共 1.5 小时）排不上',p:'给负责人',why:'GRID-B 12-20 开工，其中 2 张卡影响 D4 第 5 章',draft:'Agent 已列选项：加人、延期、放弃该章标“把握不大”',est:'5 分钟',due:'12-08',who:['o'],go:'d:trade',min:5},
+{id:29,u:'week',k:'sign',d:'proj',kt:'立项预检',t:'立项预检：BANK-A 是否等补齐后再开工',p:'BANK-A · 等保 2.0 三级差距分析',m:'SOC × 监测与运营 ⛔不能写，预计补齐 12-20，计划开工 12-15',due:'12-08',who:['o'],go:'d:trade',min:5},
+{id:27,u:'week',k:'appr',d:'know',kt:'批新来源',t:'批新来源：ENISA 事件响应指南（S3）',p:'IRE × 连续性与恢复',why:'IRE × 连续性与恢复 38，缺可参考的权威指南',draft:'Agent 已核对域名与许可，附 3 个正文网址',est:'5 分钟',due:'12-09',s:'30 = 紧迫度 3 ÷ 0.1 小时',who:['km'],go:'d:src',min:5},
+{id:22,u:'wait',k:'appr',d:'know',kt:'改稿',t:'改稿 IRE 事件分级判断表（1 张）',p:'IRE × 事件响应与报告',why:'GRID-B 12-20 开工，D4 第 5 章要用',draft:'Agent 已按公开标准起草，专家改稿认可',est:'15 分钟',due:'12-14',s:'36 = 紧迫度 9 ÷ 0.25 小时',who:['ex'],go:'endorse',min:15},
+{id:23,u:'wait',k:'appr',d:'know',kt:'裁决冲突',t:'裁决 DSM 数据分级口径冲突（2 条）',p:'DSM × 数据与个信',why:'MFG-C 商机 01 月，D3 第 2 章要用',draft:'Agent 已列两种说法与依据，建议保留新版',est:'15 分钟',due:'12-28',s:'20 = 紧迫度 5 ÷ 0.25 小时',who:['ex'],go:'approve',min:15},
+{id:13,u:'today',k:'exc',d:'proj',t:'模型网关排队超过阈值（P95 42 秒）',p:'平台 · 私有化模型 A',m:'影响 3 个项目的自动推进',due:'今天',who:['sa'],go:'ops',min:10},
+{id:7,u:'week',k:'sign',d:'proj',t:'定制项确认：MFG-C 范围增加 OT 产线',p:'MFG-C · 工控安全与密评符合性初判',m:'影响 D2 调研包与 D4 第 6 章',due:'12-06',who:['c','pl'],go:'cockpit',min:5},
+{id:8,u:'week',k:'mat',d:'proj',t:'投料：BANK-A 补充制度清单与组织架构',p:'BANK-A · 等保 2.0 三级差距分析',m:'D4 第 5 章“安全管理制度”就绪度 40%',due:'12-09',who:['c'],go:'intake',min:10},
+{id:12,u:'wait',k:'sign',d:'proj',t:'资料删除确认：GRID-B 结项满 30 天',p:'GRID-B · 严格档',m:'删除清单 128 份 · 按合同承诺到期删除',due:'12-20',who:['pl','o'],go:'d:del',min:5},
+{id:16,u:'wait',k:'mat',d:'proj',t:'客户意见回填：MFG-C 调研问卷 2 份',p:'MFG-C · 工控安全与密评符合性初判',m:'客户已回邮件，待上传',due:'12-16',who:['c'],go:'intake',min:5}
+];
+const myT=()=>T.filter(t=>t.who.includes(role)&&!DONE.has(t.id));
+
+/* ---------- 导航 ---------- */
+const NAV=[
+ {g:'任务',items:[{id:'tasks',l:'我的任务',r:ALL,badge:1}]},
+ {g:'项目交付',items:[{id:'projects',l:'我的项目',r:['c','pl','o']},{id:'portfolio',l:'项目总览',r:['pl','o']},{id:'deletions',l:'资料删除',r:['pl','o']}]},
+ {g:'知识中心',items:[{id:'kbhealth',l:'健康总览',r:['c','pl','km','ex','o']},{id:'intake',l:'投料箱',r:['c','pl','km','ex','o']}]},
+ {g:'系统',items:[{id:'ops',l:'运行与审计',r:['pl','km','sa','o']}]}
+];
+const PARENT={cockpit:'projects',review:'projects',approve:'tasks',endorse:'tasks',poison:'tasks',kbrules:'settings'};
+function navHtml(){
+  const cur=(arg[0]&&/^\d+$/.test(arg[0])&&['review','cockpit','intake','approve','endorse','poison','settings'].includes(page))?'tasks':(PARENT[page]||page);
+  let h=`<div class="logo"><i></i>安全咨询平台</div><div class="who">${WHO[role]} · ${RN[role]}</div>`;
+  NAV.forEach(g=>{const its=g.items.filter(i=>i.r.includes(role));if(!its.length)return;
+    h+=`<div class="grp">${g.g}</div>`+its.map(i=>`<a class="it${cur===i.id?' on':''}" href="#${i.id}"><span>${i.l}</span>${i.badge&&myT().length?`<span class="badge">${myT().length}</span>`:''}</a>`).join('')});
+  h+=`<div class="foot"><a class="it${cur==='settings'?' on':''}" href="#settings"><span>设置<span class="nw">新</span></span></a><a class="it" onclick="toast('退出登录（示意）')"><span class="muted">退出</span></a></div>`;
+  return h}
+
+/* ---------- 公共骨架 ---------- */
+function hdr(bc,title,sub,acts){return `<div class="ph"><div class="bc">${bc.join('<i>/</i>')}</div><div class="phr"><div><h1>${title}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div><div class="acts">${acts||''}</div></div></div>`}
+function fromTask(){const id=+arg[0];return id&&T.find(t=>t.id===id)?T.find(t=>t.id===id):null}
+function bcFrom(def){const t=fromTask();return t?['<a href="#tasks">我的任务</a>',`<span>${KN[t.k]}</span>`]:def}
+function backBtn(){return fromTask()?`<a class="btn2" href="#tasks">← 回到我的任务</a>`:''}
+function finish(lbl){const t=fromTask();return t?`<a class="btn" onclick="done(${t.id},'${lbl}')">${lbl}，回到任务</a>`:`<a class="btn" onclick="toast('${lbl}（示意）')">${lbl}</a>`}
+function done(id,l){DONE.add(id);toast('已'+l+'，这张卡已从我的任务移除');location.hash='tasks'}
+function deny(){return `<div class="empty" style="margin-top:40px">“${RN[role]}”看不到这一页（路由权限不变，左栏不显示入口）。<br>右上角切换角色查看。</div>`}
+
+/* ---------- 0 全平台地图 ---------- */
+function pMap(){
+ const N=(t,c,s)=>`<span class="mn ${c||''}">${t}${s?` <small>${s}</small>`:''}</span>`;
+ return hdr(['示意稿说明'],'全平台地图','左栏一级入口 → 二级页面 → 任务卡指向的工作页；一套骨架、一个任务箱、一个设置入口',
+  `<div class="lg">${N('现有')}${N('新增','new')}${N('合并','mrg')}${N('移走','mov')}${N('现有·改','chg')}</div>`)+
+ `<div class="map">
+  <div class="cap muted" style="font-size:12px">左栏一级</div><div></div><div class="muted" style="font-size:12px">二级页面 / 视图</div><div></div><div class="muted" style="font-size:12px">工作页（任务卡点开直达，做完回任务）</div>
+  <div class="mg">任务<small>全角色</small></div><div class="arr">→</div>
+  <div class="mc">${N('我的任务','chg','项目 + 知识，唯一一个')}${N('知识审批队列','mrg','审核自动，例外进任务')}${N('专家工作台','mrg','知识卡 5 类 · 5 项 · 排序值')}<div class="muted" style="font-size:12px;margin-top:4px">第一层：今天必须 / 本周 / 可以等；第二层：签署与确认 · 审批与认可 · 例外与处置 · 补资料；每卡带“项目 / 知识”标签可一键筛选</div></div>
+  <div class="arr">→</div>
+  <div class="mc">${N('交付件审阅','','签署 / 确认卡')}${N('项目驾驶舱','','定制项确认')}${N('认可 / 改稿','chg','知识卡')}${N('裁决冲突','','知识卡')}${N('批新来源','','知识卡')}${N('去标识例外','','管理员 → 负责人')}${N('投毒处置','new','管理员处置 + 负责人审批')}${N('排不上取舍','','给负责人')}${N('卡住任务抽屉','new','重试 / 改派 / 转人工')}${N('投料箱','','补资料')}${N('访谈提纲','','补经验')}${N('规则变更审批','new','设置 · 规则与阈值')}</div>
+  <div class="mg">项目交付<small>顾问 · 项目负责人 · 负责人</small></div><div class="arr">→</div>
+  <div class="mc">${N('我的项目')}${N('项目总览','','负责人')}${N('资料删除','','删除确认变成任务卡')}</div><div class="arr">→</div>
+  <div class="mc">${N('项目驾驶舱','chg','统一骨架；“待你处理”= 任务箱按项目筛')}${N('交付件审阅','chg','统一骨架')}${N('顾问对话')}</div>
+  <div class="mg">知识中心<small>除系统管理员外</small></div><div class="arr">→</div>
+  <div class="mc">${N('健康总览','chg','近期可写率 + 产品 × 12 控制域热力图，格内最差维分数')}${N('投料箱','chg','11 类资料 · 8 标签自动打 · 授权横条')}${N('目标与规则','mov','→ 设置 · 规则与阈值')}</div><div class="arr">→</div>
+  <div class="mc">${N('格子详情','chg','先列卡在哪件人要做的事、谁在做、到期 → 对方任务卡')}${N('控制项 → 检查点 → 章节槽位','','沿用 A64 下钻')}${N('专家认可 / 例外','mrg','进我的任务')}</div>
+  <div class="mg">系统<small>排查与对账</small></div><div class="arr">→</div>
+  <div class="mc">${N('运行与审计','chg','只留 5 项')}${N('审计日志')}${N('质量事件')}${N('入库批次')}${N('指标看板','','Agent 自动工作结果只在这里')}${N('来源与采集')}</div><div class="arr">→</div>
+  <div class="mc">${N('用户与角色','mov','→ 设置')}${N('模型配置状态','mov','→ 设置')}${N('运行层配置','mov','→ 设置')}${N('报告疑似投毒','mov','→ 条目详情页“报告”按钮')}</div>
+  <div class="mg">设置<small>左栏底部 · 全角色</small></div><div class="arr">→</div>
+  <div class="mc">${N('个人设置','new','人人')}${N('修改口令','mov','原“账户”分组移入')}${N('通知方式','new')}${N('默认首页','new')}</div><div class="arr">→</div>
+  <div class="mc">${N('平台设置','new','按角色显示')}${N('用户与角色','mrg')}${N('模型配置','mrg')}${N('运行层门槛与开关','mrg')}${N('规则与阈值','mrg','健康度阈值 · 打分 · 紧迫度 · 工时，带版本')}${N('保留期','new')}</div>
+ </div>
+ <div class="g2" style="margin-top:16px">
+  <div class="card"><h3>跨页对应（点节点可跳到示意页）</h3>
+   <div class="flow"><a class="n" href="#tasks">任务卡「签署 D4」</a><span class="a">→</span><a class="n" href="#review/1">交付件审阅 · BANK-A</a><span class="a">→ 签署 →</span><span class="n">回到我的任务</span></div>
+   <div class="flow"><span class="n">驾驶舱「待你处理」</span><span class="a">=</span><span class="n">我的任务 · 按该项目筛选</span><span class="muted">（同一份数据，不另建待办）</span></div>
+   <div class="flow"><a class="n" href="#kbhealth">健康总览「⛔不能写」格子</a><span class="a">→</span><span class="n">卡在哪件人要做的事 · 谁在做 · 到期</span><span class="a">→</span><span class="n">对方我的任务里的认可 / 取舍卡</span></div>
+   <div class="flow"><span class="n">报告疑似投毒</span><span class="a">→ 自动冻结 →</span><span class="n">管理员处置卡</span><span class="a">→</span><span class="n">负责人审批卡</span><span class="a">→</span><span class="n">质量事件留档</span></div>
+   <div class="flow"><a class="n" href="#settings/platform/rules">设置改阈值</a><span class="a">→ 填理由 · 记审计 →</span><span class="n">负责人规则变更审批卡</span><span class="a">→</span><span class="n">规则集 r8 生效 · 热力图页脚同步</span></div>
+   <div class="flow"><span class="n">Agent / 后台自动工作</span><span class="a">→ 不占页面 →</span><a class="n" href="#ops">指标看板 · 自动化账本</a><span class="muted">卡住 / 超时才变成任务卡</span></div>
+  </div>
+  <div class="card"><h3>统一骨架（项目交付与知识中心共用）</h3>
+   <div class="skel"><div class="s">左栏<br>按角色</div><div class="h">页头：面包屑 / 标题 / 主操作（最多 1 个主按钮）</div><div>主区：卡片 · 表格 · 空状态</div><div class="d">右侧栏<br>或抽屉</div></div>
+   <div style="margin-top:10px" class="t2">同一套组件：页头、卡片、标签（项目=青 / 知识=紫）、状态色（绿=就绪 · 橙=待人 · 红=卡住或超时 · 灰=可以等）、空状态、右侧抽屉。<br>原则：<b>改配置去设置，查问题去运行与审计，要做的事都在我的任务。</b></div>
+  </div>
+ </div>`}
+
+/* ---------- 我的任务 ---------- */
+function pTasks(){
+ const L=myT(),F=L.filter(t=>(dom==='all'||t.d===dom)&&(typ==='all'||t.k===typ));
+ const cnt=k=>L.filter(t=>(dom==='all'||t.d===dom)&&(k==='all'||t.k===k)).length;
+ let h=hdr(['任务'],'我的任务','项目和知识的待办都在这里；卡片点开直达工作页，做完自动回来。后台自动完成的事不在这里出现。',
+  `<div class="seg">${[['all','全部'],['proj','项目'],['know','知识']].map(([k,l])=>`<a class="${dom===k?'on':''}" onclick="dom='${k}';render()">${l} ${L.filter(t=>k==='all'||t.d===k).length}</a>`).join('')}</div>`);
+ h+=`<div class="fl">${[['all','全部类型'],...Object.entries(KN)].map(([k,l])=>`<a class="${typ===k?'on':''}" onclick="typ='${k}';render()">${l} ${cnt(k)}</a>`).join('')}</div>`;
+ let left='';
+ if(!F.length) left=`<div class="empty" style="margin-top:20px">没有待办。<br>新的签署、审批、例外、补资料会自动出现在这里。</div>`;
+ else Object.entries(UN).forEach(([u,[ul,uc]])=>{const xs=F.filter(t=>t.u===u);const mins=xs.reduce((a,t)=>a+t.min,0);
+  left+=`<div class="lvl"><span class="dot" style="background:${uc}"></span><h2>${ul}</h2><span class="muted">${xs.length} 件${xs.length?` · 约 ${mins} 分钟`:''}</span><span class="ln"></span></div>`;
+  if(!xs.length){left+=`<div class="empty" style="padding:10px">这一层没有待办</div>`;return}
+  const ks=Object.keys(KN).filter(k=>F.some(t=>t.k===k));
+  left+=`<div class="tcs" style="grid-template-columns:repeat(${ks.length},minmax(0,1fr))">`+ks.map(k=>{const ys=xs.filter(t=>t.k===k).sort((a,b)=>(parseFloat(b.s)||0)-(parseFloat(a.s)||0));return `<div class="stack" style="gap:8px"><div class="typ" style="margin:0 0 0 2px">${KN[k]} <span class="muted">${ys.length||''}</span></div>${ys.length?ys.map(tcard).join(''):'<div class="empty" style="padding:8px;font-size:12px">无</div>'}</div>`}).join('')+'</div>'});
+ const right=`<div class="stack" style="margin-top:18px">
+  <div class="card"><h3>今天</h3><div class="kv"><span>今天必须</span><b class="cr">${L.filter(t=>t.u==='today').length} 件</b></div><div class="kv"><span>本周</span><b class="am">${L.filter(t=>t.u==='week').length} 件</b></div><div class="kv"><span>可以等</span><b>${L.filter(t=>t.u==='wait').length} 件</b></div><div class="kv"><span>预计用时</span><b>${L.reduce((a,t)=>a+t.min,0)} 分钟</b></div></div>
+  <div class="card"><h3>分类规则</h3><div class="t2" style="font-size:12.5px">急缓按到期日、是否卡住下游、是否超时自动排；卡片类型固定四类；知识卡在同层内按“紧迫度 ÷ 预估工时”排序。<br><span class="tag proj">项目</span> 来自交付链；<span class="tag know">知识</span> 来自知识中心。</div></div>
+  ${['km','ex','o'].includes(role)?`<div class="note v" style="font-size:12.5px">原“审批队列”“专家工作台”已并入这里。知识卡只有 5 类（认可、改稿、裁决冲突、补经验、批新来源），每张固定 5 项，同层按“紧迫度 ÷ 预估工时”排序；完成后格子重算，变好才算完成。</div>`:''}
+  ${role==='ex'?`<div class="card"><h3>本周工时</h3><div class="kv"><span>可用（负责人设定）</span><b>4 小时</b></div><div class="kv"><span>已排</span><b class="am">4 小时 · 已满</b></div><div class="muted" style="font-size:12px;margin-top:6px">超出的不进队列，转“排不上”卡给负责人取舍。</div></div>`:''}
+  <div class="note c" style="font-size:12.5px">Agent 自动完成的事（本周 312 项）不在这里出现，结果看 <a href="#ops">运行与审计 · 指标看板</a>。</div></div>`;
+ return h+`<div class="lay"><div>${left}</div>${right}</div>`}
+function tcard(t){const note=(t.n&&t.n[role])||t.m;const kh=t.why?`<dl class="kd"><dt>为什么</dt><dd>${t.why}</dd><dt>初稿</dt><dd>${t.draft}</dd><dt>预计耗时</dt><dd>${t.est}</dd><dt>截止</dt><dd>${t.dueN||t.due}</dd></dl>`:'';
+ return `<div class="tc k-${t.k}" onclick="openTask(${t.id})"><div class="tch"><span class="tag ${t.d}">${t.d==='proj'?'项目':'知识'}</span><span class="muted" style="font-size:12px">${t.kt||KN[t.k]}</span><span class="due ${t.u==='today'?'today':''}">${t.due}</span></div><div class="tt">${t.t}</div>${t.p?`<div class="tp">${t.p}</div>`:''}${kh||(note?`<div class="tm">${note}</div>`:'')}${t.s?`<div class="tm">排序值 ${t.s}</div>`:''}<div class="tf"><span class="muted">约 ${t.min} 分钟</span><span class="go">去 ${GO[t.go]} →</span></div></div>`}
+function openTask(id){const t=T.find(x=>x.id===id);
+ if(t.go==='d:stuck')return drawer(`<h2>卡住任务处置</h2><div class="muted">${t.p}</div><div class="card" style="margin-top:12px"><div class="kv"><span>步骤</span><b>D5 设计方案 · 生成</b></div><div class="kv"><span>已自动重试</span><b>2 次</b></div><div class="kv"><span>卡在</span><b class="cr">模型排队（私有化模型 A）</b></div><div class="kv"><span>下游影响</span><b>D6 制度包延后</b></div></div><label class="f">处理方式</label><div class="stack" style="gap:6px"><a class="btn2">换用私有化模型 B 重跑</a><a class="btn2">改派给顾问丙手写本节</a><a class="btn2">暂停，等网关恢复后自动继续</a></div><div style="margin-top:14px"><a class="btn" onclick="closeD();done(${id},'处理')">确定</a></div><div class="muted" style="margin-top:10px;font-size:12px">日志与排队明细在 运行与审计 · 指标看板，这里只放要你决定的事。</div>`);
+ if(t.go==='d:extract')return drawer(`<h2>${t.t}</h2><div class="muted">${t.why} · 截止 ${t.due}</div><div class="note v" style="margin:10px 0">访谈提纲由 Agent 列好；拆成 2 张 15 分钟卡。整理稿经受访专家确认后拆成做法 / 踩坑再收，不含客户名。</div>${['1. 7×24 值守的人员配比，你见过的区间是多少？','2. 编制时最容易漏算什么（轮休、培训、休假）？','3. 规模变化时怎么调？'].map(q=>`<label class="f">${q}</label><textarea class="in" placeholder="可直接口述，转写后自动去标识"></textarea>`).join('')}<div style="margin-top:12px"><a class="btn" onclick="closeD();done(${id},'提交')">提交</a> <a class="btn2" onclick="closeD()">稍后再答</a></div>`);
+ if(t.go==='d:del')return drawer(`<h2>资料删除确认</h2><div class="muted">${t.p}</div><div class="card" style="margin-top:12px"><div class="kv"><span>删除清单</span><b>128 份</b></div><div class="kv"><span>依据</span><b>客户数据告知：结项后 30 天删除</b></div><div class="kv"><span>摘要卡</span><b>同步删除</b></div><div class="kv"><span>审计</span><b>只记份数与哈希</b></div></div><div class="note" style="margin-top:12px">删除不可恢复，须本人确认（人工保留项）。</div><div style="margin-top:12px"><a class="btn warn" onclick="closeD();done(${id},'确认删除')">确认删除</a></div>`);
+ if(t.go==='d:trade')return drawer(`<h2>${t.t}</h2><div class="muted">${t.why||t.m}</div><div class="card" style="margin-top:12px"><div class="kv"><span>SOC × 监测与运营</span><b class="cr">⛔不能写 · 41</b></div><div class="kv"><span>预计补齐</span><b>12-20</b></div><div class="kv"><span>BANK-A 计划开工</span><b>12-15</b></div><div class="kv"><span>专家本周工时</span><b>4 / 4 小时（排满）</b></div></div><label class="f">选一项（Agent 已列选项）</label>${['加人：临时借调 IRE 专家 1.5 小时','延期：BANK-A 开工推到 12-22','放弃该章：D4 第 3 章写稿处标“把握不大”'].map((x,i)=>`<label style="display:block;padding:4px 0"><input type="radio" name="tr" ${i?'':'checked'}> ${x}</label>`).join('')}<div style="margin-top:12px"><a class="btn" onclick="closeD();done(${id},'取舍')">确定</a></div>`);
+ if(t.go==='d:src')return drawer(`<h2>${t.t}</h2><div class="muted">${t.why}</div><div class="card" style="margin-top:12px"><div class="kv"><span>来源分级</span><b>S3 权威机构指南 · 作参考资料</b></div><div class="kv"><span>域名与许可</span><b class="ok">已核对</b></div><div class="kv"><span>正文网址</span><b>3 个（示意，不外链）</b></div><div class="kv"><span>批准后</span><b>进白名单，随每周下发包给采集机</b></div></div><div class="note" style="margin-top:12px">平台本身不联网；新增来源须人批（S1/S2 官方域名除外）。</div><div style="margin-top:12px"><a class="btn" onclick="closeD();done(${id},'批准')">批准</a> <a class="btn2" onclick="closeD()">不批</a></div>`);
+ if(t.go==='d:deid')return drawer(`<h2>${t.t}</h2><div class="muted">${t.why}</div><div class="card" style="margin-top:12px"><div class="kv"><span>第 1 处</span><b>“BANK-A 二期机房” → 建议“某城商行机房”</b></div><div class="kv"><span>第 2 处</span><b>人员规模 37 人 → 建议“30～40 人”</b></div></div><div class="note" style="margin-top:12px">去标识例外：知识管理员处置 → 负责人审批（双人确认）。</div><div style="margin-top:12px"><a class="btn" onclick="closeD();done(${id},'提交审批')">按建议替换，提交负责人审批</a></div>`);
+ location.hash=t.go+'/'+id}
+
+/* ---------- 项目交付 ---------- */
+const PJ=[{c:'BANK-A',n:'等保 2.0 三级差距分析',ind:'金融',tier:'标准档',stage:'D4 差距分析 · 待签署',st:'a',prog:3},
+{c:'GRID-B',n:'电力监控系统安全防护差距分析',ind:'电力',tier:'严格档',stage:'D5 设计方案 · 卡住',st:'r',prog:4},
+{c:'MFG-C',n:'工控安全与密评符合性初判',ind:'制造',tier:'标准档',stage:'D2 调研包 · 进行中',st:'c',prog:1}];
+const D8=['启动包','调研包','事实清单','差距分析','设计方案','制度包','路线图','高层汇报'];
+function pProjects(){
+ if(!['c','pl','o'].includes(role))return deny();
+ const pt=c=>myT().filter(t=>t.d==='proj'&&t.p.startsWith(c)).length;
+ return hdr(['项目交付'],'我的项目','我参与的项目；非成员看不到项目',role!=='c'?`<a class="btn" onclick="toast('立项（示意）')">新建项目</a>`:'')+
+ `<div class="g4" style="margin-bottom:14px"><div class="kpi"><b>3</b><span>在办项目</span></div><div class="kpi"><b class="am">${myT().filter(t=>t.d==='proj').length}</b><span>待我处理（项目卡）</span></div><div class="kpi"><b class="cr">1</b><span>卡住</span></div><div class="kpi"><b class="ok">2</b><span>本月已签署交付件</span></div></div>
+ <div class="card" style="padding:6px 10px"><table class="tb"><tr><th>项目</th><th>行业</th><th>数据档位</th><th>当前阶段</th><th style="width:200px">交付进度</th><th>待我处理</th></tr>
+ ${PJ.map(p=>`<tr class="hov" onclick="location.hash='cockpit/${p.c}'"><td><b>${p.c}</b> <span class="t2">${p.n}</span></td><td>${p.ind}</td><td><span class="st ${p.tier==='严格档'?'v':'m'}">${p.tier}</span></td><td><span class="st ${p.st}">${p.stage}</span></td><td><div class="bar"><i style="width:${p.prog/8*100}%"></i></div><span class="muted" style="font-size:12px">D1～D8 已完成 ${p.prog}/8</span></td><td>${pt(p.c)?`<span class="badge">${pt(p.c)}</span>`:'<span class="muted">无</span>'}</td></tr>`).join('')}</table></div>
+ <div class="muted" style="margin-top:10px;font-size:12px">只用虚拟客户。原“Agent 动态”栏去掉：自动工作的结果看驾驶舱进度与指标看板。</div>`}
+function pCockpit(){
+ if(!['c','pl','o'].includes(role))return deny();
+ const code=(arg[0]&&!/^\d+$/.test(arg[0]))?arg[0]:(fromTask()?fromTask().p.split(' ')[0]:'BANK-A');const p=PJ.find(x=>x.c===code)||PJ[0];
+ const tasks=myT().filter(t=>t.d==='proj'&&t.p.startsWith(p.c));
+ const cs=D8.map((n,i)=>{const cls=i<p.prog?'dn':i===p.prog?(p.st==='r'?'bl':'cur'):'';const s=i<p.prog?'<span class="ok">已签署</span>':i===p.prog?(p.st==='r'?'<span class="cr">卡住</span>':'<span class="am">待人</span>'):'<span class="muted">未开始</span>';return `<div class="${cls}"><span class="muted">D${i+1}</span><b>${n}</b>${s}</div>`}).join('');
+ return hdr(bcFrom(['<a href="#projects">我的项目</a>',p.c]),`${p.c} · ${p.n}`,`${p.ind} · <span class="st ${p.tier==='严格档'?'v':'m'}">${p.tier}</span> · 当前：${p.stage}`,backBtn()+(fromTask()?finish('确认定制项'):`<a class="btn" href="#review">打开当前交付件</a>`))+
+ `<div class="g4" style="margin-bottom:14px"><div class="kpi"><b>${p.prog}/8</b><span>交付件已签署</span></div><div class="kpi"><b class="am">${tasks.length}</b><span>待你处理</span></div><div class="kpi"><b>23 <small class="cr" style="font-size:13px">高 4</small></b><span>差距发现</span></div><div class="kpi"><b class="cy">68%</b><span>符合性初判（已覆盖控制项）</span></div></div>
+ <div class="card" style="margin-bottom:14px"><h3>交付链 D1～D8</h3><div class="chain">${cs}</div></div>
+ <div class="lay"><div class="stack"><div class="card"><h3>关键发现</h3><table class="tb"><tr><th>编号</th><th>发现</th><th>层面</th><th>优先级</th></tr>
+ <tr><td class="mono">F-07</td><td>远程运维未启用双因素认证</td><td>安全计算环境</td><td><span class="st r">高</span></td></tr><tr><td class="mono">F-11</td><td>安全管理制度未覆盖外包人员</td><td>安全管理制度</td><td><span class="st r">高</span></td></tr><tr><td class="mono">F-15</td><td>审计记录保留不足 6 个月</td><td>安全管理中心</td><td><span class="st a">中</span></td></tr><tr><td class="mono">F-19</td><td>备份恢复演练无记录</td><td>安全运维管理</td><td><span class="st a">中</span></td></tr></table></div>
+ ${fromTask()?`<div class="card"><h3>定制项确认卡</h3><div class="t2">范围增加“OT 产线（2 条）”。影响：D2 调研包加 1 份问卷；D4 第 6 章“工控专项”。</div><div style="margin-top:8px"><span class="st c">产品配置：工控安全差距分析 + 密评符合性初判</span></div></div>`:''}</div>
+ <div class="stack"><div class="card"><h3>待你处理 <span class="muted" style="font-weight:400;font-size:12px">= 我的任务 · 按本项目筛</span></h3>${tasks.length?tasks.map(tcard).join('<div style="height:8px"></div>'):'<div class="empty">本项目没有你的待办</div>'}</div>
+ <div class="card"><h3>团队</h3><div class="kv"><span>项目负责人</span><b>项目负责人甲</b></div><div class="kv"><span>顾问</span><b>顾问丙</b></div><div class="kv"><span>复核专家</span><b>专家甲</b></div><div style="margin-top:8px"><a href="#ops" style="font-size:12px">Agent 运行情况 → 指标看板</a></div></div></div></div>`}
+function pReview(){
+ if(!['c','pl','o'].includes(role))return deny();
+ const t=fromTask();const isD3=t&&t.id===2;
+ const title=isD3?'GRID-B · D3 事实清单':'BANK-A · D4 差距分析报告';
+ const toc=isD3?['1 访谈对象与范围','2 系统清单（去标识）','3 待核对事实 4','4 已确认事实']:['1 范围与方法','2 总体符合性初判','3 安全计算环境','4 安全管理中心','5 安全管理制度','6 安全运维管理','7 整改建议汇总'];
+ return hdr(bcFrom(['<a href="#projects">我的项目</a>','<a href="#cockpit/BANK-A">BANK-A</a>','交付件审阅']),title,isD3?'确认卡：4 条与客户口径不一致，逐条确认或修改':'差距分析与符合性初判 · 草稿 v5 · 专家已复核',backBtn()+finish(isD3?'确认全部':'签署'))+
+ `<div style="display:grid;grid-template-columns:210px minmax(0,1fr) 300px;gap:16px;align-items:start">
+ <div class="card toc"><h3>目录</h3>${toc.map((x,i)=>`<a class="${i===(isD3?2:2)?'on':''}"><span>${x}</span>${!isD3&&i===4?'<span class="st a">把握不大</span>':''}</a>`).join('')}
+ <h3 style="margin-top:14px">来源构成</h3><div class="kv"><span>客户资料</span><b>54%</b></div><div class="kv"><span>外部公共</span><b>28%</b></div><div class="kv"><span>公司方法 / 实践</span><b>18%</b></div></div>
+ <div class="doc">${isD3?`<h2>3 待核对事实</h2>${['堡垒机已覆盖全部运维入口（访谈）vs 仅覆盖生产区（资料）','日志集中留存 180 天（访谈）vs 90 天（配置截图摘要）','调度数据网已部署纵向加密（访谈）vs 未见记录','外包人员签署保密协议（访谈）vs 制度未提及'].map((x,i)=>`<div class="card" style="margin:8px 0;background:var(--s2)"><b>事实 ${i+1}</b><div class="t2">${x}</div><div style="margin-top:6px;display:flex;gap:6px"><a class="btn2 sm">按访谈</a><a class="btn2 sm">按资料</a><a class="btn2 sm">改写</a></div></div>`).join('')}<div class="muted">严格档：只显示去标识摘要卡，设备与地址一律占位符。</div>`:
+ `<h2>3 安全计算环境</h2><p>远程运维通道目前仅使用口令认证<sup>[1]</sup>，堡垒机未启用第二因素<sup>[2]</sup>。对照 GB/T 22239-2019 第三级“身份鉴别”要求，判定为<b class="am">部分符合</b>。</p>
+ <div class="four"><div><b>问题</b>远程运维未启用双因素认证</div><div><b>依据</b>GB/T 22239-2019 8.1.4.1 a)</div><div><b>建议</b>堡垒机接入动态口令或数字证书</div><div><b>优先级</b><span class="cr">高 · 3 个月内</span></div></div>
+ <table class="tb" style="margin-top:8px"><tr><th>层面</th><th>要求项</th><th>符合</th><th>部分符合</th><th>不符合</th></tr><tr><td>安全计算环境</td><td>34</td><td>21</td><td>9</td><td>4</td></tr><tr><td>安全管理中心</td><td>12</td><td>8</td><td>3</td><td>1</td></tr><tr><td>安全管理制度</td><td>7</td><td>3</td><td>2</td><td>2</td></tr></table>
+ <p class="muted" style="font-size:12px;margin-top:10px">本报告为差距分析、符合性初判与整改建议。</p>`}</div>
+ <div class="stack"><div class="card"><h3>质量门</h3>${['证据可追溯','无机密级内容','资质用语检查','客户意见已闭环','专家复核','格式与模板'].map(x=>`<div class="kv"><span>${x}</span><b class="ok">通过</b></div>`).join('')}</div>
+ <div class="card"><h3>${isD3?'确认流程':'签署流程'}</h3>${(isD3?[['顾问核对','c'],['项目负责人确认','']]:[['顾问编写','d'],['专家复核','d'],['项目负责人签署 ← 你','c'],['导出 Word 交付','']]).map(([x,s])=>`<div class="step ${s}"><i></i><span>${x}</span></div>`).join('')}</div>
+ <div class="note g" style="font-size:12.5px">测试期投料授权不阻断签署。</div></div></div>`}
+
+/* ---------- 知识中心 ---------- */
+const HP=[['SOC 安全运营','62%','am',''],['IRE 应急响应','71%','am',''],['DSM 数据安全','38%','cr','无近期项目，按全量'],['ISO 27001','84%','ok',''],['NSG 治理规划','—','muted','未规划']];
+const DOM=['治理与战略','人员与组织','风险与合规','资产与配置','网络与边界','主机与应用','身份与访问','数据与个信','监测与运营','事件响应与报告','连续性与恢复','供应链与外包'];
+const HM=[['g92','o72','g88','o68','n','n','o81','n','x41','g95','n','o60'],['g86','n','x47','n','o77','o64','n','n','g90','g83','r38','n'],['o84','o58','r52','r44','n','n','n','x35','r50','n','n','r29'],['g97','g79','o70','o75','o62','o66','g91','o80','n','o57','o73','g85'],Array(12).fill('p')];
+let hsel=[0,8];
+function hcell(v,i,j){const k=v[0],n=v.slice(1);if(k==='n'||k==='p')return `<div class="hc n">${k==='n'?'不需要':'未规划'}</div>`;
+ return `<div class="hc ${k==='x'?'r no':k}${hsel[0]===i&&hsel[1]===j?' sel':''}" onclick="hsel=[${i},${j}];render()">${k==='x'?'<span class="stop">⛔不能写</span>':''}${n}</div>`}
+function hDetail(){const [i,j]=hsel,v=HM[i][j],k=v[0],n=+v.slice(1),nm=`${HP[i][0].split(' ')[0]} × ${DOM[j]}`;
+ const todo=(a,b,go)=>`<div class="todo">${a}${go?` <a href="${go}">对方的任务卡 →</a>`:''}<br><span class="muted">谁在做：${b}</span></div>`;
+ if(i===0&&j===8)return `<b>${nm}</b> <span class="stop" style="position:static">⛔不能写</span><div class="muted" style="margin:4px 0 2px">必填检查点缺 2，近期项目 BANK-A（12-15 立项）要用</div>
+  <div class="sec">卡在哪件人要做的事（3）</div>${todo('认可 SOC 告警分级评分锚定（3 条）','SOC 领域专家 · 已排 12-10 · 补完解除“不能写”','#endorse/21')}${todo('认可 SOC 人员配比基准数据（2 条）','知识管理员 · 审核队列第 4 位','#endorse/26')}${todo('BANK-A 是否等补齐后再开工（排不上，需取舍）','咨询业务负责人 · 立项预检卡',"javascript:openTask(29)")}
+  <details class="fold"><summary>展开：三维、趋势、预计补齐</summary><div class="sec">三维（最差：够不够 41，格内显示 41）</div>够不够 41（缺评分锚定、基准数据）<div class="bar"><i style="width:41%;background:var(--crim)"></i></div>新不新 97<div class="bar"><i style="width:97%;background:var(--ok)"></i></div>靠不靠谱 62<div class="bar"><i style="width:62%;background:var(--amber)"></i></div>
+  <div class="muted" style="margin-top:6px">近 30 天：够不够 48 → 41（新增 2 个必填检查点）<br>预计补齐 <b style="color:var(--tx)">12-20</b>（专家排期 12-10 + 审核队列约 4 个工作日）<br>紧迫度 16 = 缺口 4 × 近期需求 4（BANK-A 12-15 立项 3 + GRID-B 商机 1）<br>再往下：控制项 → 检查点 → 章节槽位（沿用 A64 下钻）</div></details>`;
+ if(k==='g')return `<b>${nm}</b> <span class="st g">够写 · ${n}</span><div class="muted" style="margin-top:8px">三维都达标，没有等人的事。</div>`;
+ const lab=k==='x'?'<span class="stop" style="position:static">⛔不能写</span>':k==='r'?'<span class="st r">能写但把握不大 · '+n+'</span>':'<span class="st a">能写，有短板 · '+n+'</span>';
+ return `<b>${nm}</b> ${lab}<div class="sec">卡在哪件人要做的事（1）</div>${todo(i===1&&j===10?'批新来源：ENISA 事件响应指南（S3）':i===1&&j===9?'改稿 IRE 事件分级判断表（1 张）':i===2&&j===7?'裁决 DSM 数据分级口径冲突（2 条）':'改稿：'+DOM[j]+' 判断要点（1 条）',i===1&&j===10?'知识管理员 · 截止 12-09':i===1&&j===9?'IRE 领域专家 · 截止 12-14':i===2&&j===7?'DSM 领域专家 · 截止 12-28':'领域专家 · 已排 12-'+(12+j),i===1&&j===10?'javascript:openTask(27)':i===1&&j===9?'#endorse/22':i===2&&j===7?'#approve/23':'')}<details class="fold"><summary>展开：三维、趋势、预计补齐</summary><div class="muted">三维、30 天趋势、预计补齐日期、紧迫度（示意略）</div></details>`}
+function pHealth(){
+ if(role==='sa')return deny();
+ return hdr(['知识中心'],'健康总览','知识够不够支撑差距分析与整改建议；Agent 和后台在做的不在图上，只列人要做的事',['km','o'].includes(role)?`<a class="btn2" href="#settings/platform/rules">规则与阈值 → 设置</a>`:'')+
+ `<div class="g5" style="margin-bottom:12px">${HP.map(p=>`<div class="kpi"><span>${p[0]}</span><b class="${p[2]}">${p[1]}</b><span>${p[1]==='—'?'未规划':'近期可写率'}${p[3]&&p[1]!=='—'?` · <span class="cy">${p[3]}</span>`:''}</span></div>`).join('')}</div>
+ <div class="lgd"><span><i class="sq" style="background:var(--ok)"></i>够写（三维都达标）</span><span><i class="sq" style="background:var(--amber)"></i>能写，有短板（必填检查点有缺时最高到此色）</span><span><i class="sq" style="background:var(--crim-d);border:1px solid var(--crim)"></i>红 · 能写但把握不大</span><span><span class="stop" style="position:static">⛔不能写</span> 红 · 依据作废，或近期项目要用的必填检查点缺</span><span><i class="sq" style="background:var(--s2);border:1px dashed var(--ln2)"></i>不需要 / 未规划</span><span>格内数字 = 最差一维得分（0～100，不显示趋势箭头）</span>
+ <span style="margin-left:auto" class="seg"><a class="on">行业 银行</a><a>地区 中国大陆</a></span></div>
+ <div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start"><div class="card" style="padding:10px 8px;overflow:auto"><table class="hm"><tr><th></th>${DOM.map(d=>`<th>${d}</th>`).join('')}</tr>${HM.map((r,i)=>`<tr><th class="p">${HP[i][0]}</th>${r.map((v,j)=>`<td>${hcell(v,i,j)}</td>`).join('')}</tr>`).join('')}</table>
+ <div class="muted" style="font-size:12px;margin:8px 6px 0">行 = 产品视图，列 = 12 个统一控制域；三维（够不够、新不新、靠不靠谱）最差一维定颜色。当前规则版本 <span class="mono">r7</span> · 每日快照 12-04 06:00 · 规则改动去 设置 · 规则与阈值</div></div>
+ <div class="card">${hDetail()}</div></div>`}
+function cell(){hsel=[0,8];render()}
+function pIntake(){
+ if(role==='sa')return deny();
+ const pre=arg[0]==='gap'?decodeURIComponent(arg[1]||''):'';
+ const GAP=[['SOC × 监测与运营','缺告警分级评分锚定、人员配比基准数据','BANK-A 12-15 开工要用'],['IRE × 风险与合规','缺必填检查点 2 个','GRID-B 12-20 开工要用'],['DSM × 数据与个信','依据有新版，旧条目作废','MFG-C 商机 01 月']];
+ return hdr(bcFrom(['知识中心']),'投料箱','手上有好资料就投进来；项目里的经验结项时平台自动带走',backBtn()+(fromTask()?finish('上传完成'):''))+
+ `<div class="muted" style="font-size:12px;margin:-4px 0 12px">授权：测试期 · 免授权</div>
+ <div class="lay"><div class="stack"><div class="card"><div class="drop" style="padding:56px 20px;font-size:15px">拖进来就行，类型、标签、去标识都由平台自动处理<br><a class="btn" style="margin-top:14px" onclick="toast('选择文件（示意）')">选择文件</a></div>
+ ${pre?`<div class="note c" style="margin-top:10px;font-size:12.5px">补：${pre}（已预填挂哪，投完自动挂到这一格）</div>`:''}
+ <label class="f">来自哪个项目</label><select class="in" style="max-width:420px" onchange="document.getElementById('ph').style.display=this.value==='p'?'block':'none'"><option value="o">平台外项目（填客户代号）</option><option value="n">不涉及客户</option><option value="p">平台上的项目：BANK-A · 等保 2.0 三级差距分析</option></select>
+ <input class="in" style="max-width:420px;margin-top:6px" placeholder="客户代号，如 MFG-C">
+ <div id="ph" class="note v" style="display:none;margin-top:8px;font-size:12.5px">不用投，结项时平台会自动带走。</div><label style="display:block;margin-top:10px;font-size:13px"><input type="checkbox" > 我觉得可以推荐为黄金样例 <span class="muted" style="font-size:11.5px">选填，供 Agent 参考；是否入选由平台比较后专家认可</span></label></div>
+ <div class="card"><h3>我投的</h3><table class="tb"><tr><th>名称</th><th>状态</th><th style="width:90px">被引用</th></tr>${[['SOC 告警分级做法.md','<span class="st g">已发布</span>',14],['应急演练脚本模板.docx','<span class="st g">已发布</span>',6],['D4 第 3 章样例.docx','<span class="st c">已收</span>',0],['网络拓扑图.vsdx','<span class="st r">退回</span> <span class="t2">含完整网络拓扑，不收</span>',0],['数据分级培训课件.pptx','<span class="st r">退回</span> <span class="t2">和已有课件重复</span>',0]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table></div></div>
+ <div class="stack"><div class="card"><h3>现在最缺</h3>${GAP.map((g,i)=>`<div class="todo" style="border-left-color:var(--crim)"><b>${g[0]}</b><br><span class="muted">${g[1]} · ${g[2]}</span><div style="margin-top:6px"><a class="btn2 sm" style="float:none" href="#intake/gap/${encodeURIComponent(g[0])}">补这个</a> <a class="btn2 sm" style="float:none" onclick="toast('已忽略')">忽略</a></div></div>`).join('')}<div class="muted" style="font-size:12px;margin-top:6px">来自健康总览里“不能写”的格子，最多 3 条。</div></div></div></div>`}
+function pKbRules(){return hdr(['知识中心','目标与规则'],'目标与规则 已移走','改配置统一去设置',`<a class="btn" href="#settings/platform/rules">去 设置 · 规则与阈值</a>`)+`<div class="empty">原知识中心“目标与规则”（/kb/rules）的阈值、打分规则、紧迫度与工时参数都移到“设置 · 平台设置 · 规则与阈值”，带版本号，改动走规则变更审批。旧链接自动跳转。</div>`}
+
+/* ---------- 工作页：知识审批 / 认可卡 / 投毒处置 ---------- */
+function kt(def){return fromTask()||T.find(x=>x.id===def)}
+function pApprove(){const t=kt(23);return hdr(bcFrom(['知识中心','裁决冲突']),t.t,`${t.p} · 排序值 ${t.s}`,backBtn()+`<a class="btn2" onclick="toast('已标：两种都保留，注明适用条件')">都保留并注明条件</a>`+finish('保留新版'))+
+ `<div class="lay"><div class="stack"><div class="g2"><div class="card"><h3>说法 A（旧版条目）</h3><div class="t2">个人信息按“一般 / 敏感”两级处理，数据分级沿用企业自定三级。</div><div class="muted" style="font-size:12px;margin-top:6px">依据：旧版行业指引（已有新版）</div></div><div class="card" style="border-color:var(--cyan)"><h3>说法 B（新版条目） <span class="st c">Agent 建议保留</span></h3><div class="t2">数据分级按“核心 / 重要 / 一般”三级，个人信息在“一般”内再分敏感与否。</div><div class="muted" style="font-size:12px;margin-top:6px">依据：现行国家标准（S2）</div></div></div>
+ <div class="card"><h3>卡片 5 项</h3><dl class="kd"><dt>做什么</dt><dd>${t.t}</dd><dt>为什么</dt><dd>${t.why}</dd><dt>初稿</dt><dd>${t.draft}</dd><dt>预计耗时</dt><dd>${t.est}</dd><dt>截止</dt><dd>${t.due}</dd></dl></div></div>
+ <div class="stack"><div class="card"><h3>完成后</h3><div class="t2">平台重算 DSM × 数据与个信 格子，变好才算完成；没变好，卡上写明原因并派下一步。</div></div><div class="note" style="font-size:12.5px">程序已排除假冲突，剩下的是专业判断。</div></div></div>`}
+function pEndorse(){const t=kt(21);const rw=t.kt==='改稿';return hdr(bcFrom(['知识中心',t.kt||'认可']),t.t,`${t.p} · 排序值 ${t.s}`,backBtn()+`<a class="btn2" onclick="toast('已退回，写明原因')">不认可</a>`+finish(rw?'改稿并认可':'认可'))+
+ `<div class="lay"><div class="stack"><div class="card"><h3>初稿（${t.draft}）</h3>${t.id===21||!fromTask()?['P1 告警：影响核心业务或已确认入侵 → 锚定 3 分：15 分钟内响应','P2 告警：可疑行为、未确认影响 → 锚定 2 分：1 小时内研判','P3 告警：策略命中、低风险 → 锚定 1 分：按日汇总处置'].map((x,i)=>`<div class="kv"><span>${i+1}. ${x}</span><a class="btn2 sm">改</a></div>`).join(''):`<div class="t2">${t.t.replace(/^(认可|改稿)\s*/,'')} 的 Agent 初稿（示意）：逐条可改，改完一键认可。</div>`}</div>
+ <div class="card"><h3>卡片 5 项</h3><dl class="kd"><dt>做什么</dt><dd>${t.t}</dd><dt>为什么</dt><dd>${t.why}</dd><dt>初稿</dt><dd>${t.draft}</dd><dt>预计耗时</dt><dd>${t.est}</dd><dt>截止</dt><dd>${t.dueN||t.due}</dd></dl></div></div>
+ <div class="stack"><div class="card"><h3>完成后</h3><div class="t2">平台重算对应格子（${t.p}），格子确实变好才算完成；没变好，卡上写明原因并派下一步。</div></div><div class="note v" style="font-size:12.5px">公司做法、黄金样例由专家认可，是人的背书，不自动发布。</div></div></div>`}
+function pPoison(){const o=role==='o';return hdr(bcFrom(['知识中心','投毒处置']),'疑似投毒：条目 KB-0412',o?'管理员已提交处置方案，待你审批':'已自动冻结，等待你处置',backBtn()+(o?`<a class="btn2" onclick="toast('已退回管理员')">退回</a>`+finish('批准处置'):finish('提交处置方案')))+
+ `<div class="lay"><div class="stack"><div class="card"><h3>经过</h3>${[['12-04 08:12','顾问丙在 D4 草稿里报告“判定要点与标准相反”','d'],['12-04 08:12','自动冻结条目，2 份引用草稿标“待复核”','d'],['12-04 08:20','比对：v3 由账号“临时导入”改写，与 v2 结论相反','d'],[o?'12-04 09:05':'现在',o?'知识管理员乙提交处置：回滚到 v2，停用该导入账号':'等待管理员处置','c'],['','负责人审批 → 质量事件留档','']].map(([a,b,s])=>`<div class="step ${s}"><i></i><span class="muted" style="width:90px">${a}</span><span>${b}</span></div>`).join('')}</div>
+ <div class="card"><h3>${o?'处置方案':'选择处置'}</h3>${o?`<div class="kv"><span>定性</span><b class="cr">确认投毒</b></div><div class="kv"><span>回滚</span><b>到 v2</b></div><div class="kv"><span>附带</span><b>停用导入账号 · 复核同批次 11 条</b></div>`:`<label><input type="radio" name="p" checked> 确认投毒，回滚到 v2</label><br><label><input type="radio" name="p"> 误报，解冻</label><br><label><input type="radio" name="p"> 内容有误但非故意，改为修订流程</label><label class="f">说明</label><textarea class="in">同批次 11 条一并复核</textarea>`}</div></div>
+ <div class="stack"><div class="card"><h3>影响</h3><div class="kv"><span>引用草稿</span><b>2 份（BANK-A、MFG-C）</b></div><div class="kv"><span>已签署交付件</span><b class="ok">0</b></div></div><div class="note" style="font-size:12.5px">处置记入质量事件；审计不记条目原文。</div></div></div>`}
+
+/* ---------- 设置 ---------- */
+const PS=[{id:'users',l:'用户与角色',r:['sa']},{id:'models',l:'模型配置',r:['sa']},{id:'runtime',l:'运行层门槛与开关',r:['sa','o']},{id:'rules',l:'规则与阈值',r:['km','o','pl']},{id:'retention',l:'保留期',r:['o','pl','sa']}];
+const RULES=[['够不够 绿 / 橙 / 红','≥85 / 65～84 / <65','v1','12-04 负责人'],['新不新 绿 / 橙 / 红','≥95 / 85～94 / <85','v1','12-04 负责人'],['靠不靠谱 绿 / 橙 / 红','≥75 / 55～74 / <55','v1','12-04 负责人'],['格子定色','最差一维定色；必填缺封顶橙；近期必填缺直接红','v1','12-04 负责人'],['检索召回抽测','每格 5 条，按条计','v1','12-04 负责人'],['条目自动升降级','近 90 天被推翻 ≥2 次且占引用 ≥20%，或退回率 >25%，或改稿幅度中位数 >50% → 降一级','v1','12-04 负责人'],['紧迫度参数','立项权重 3/2/1 · 兜底 0.5 · 商机折半 · 严重度 2/1.5/1','v1','12-04 负责人'],['专家每周可用工时','4 小时','v1','12-04 负责人'],['低置信标签阈值','0.8','v1','12-04 负责人'],['待挂载池时限','60 天后降为普通参考','v1','12-04 负责人'],['月度试写校准抽样','绿格、红格各 2 格 · 每格 1～2 道 D4 题','v1','12-04 负责人'],['自动发布后抽检','20% · 超 5% 翻倍 · 20 次 >10% 整类回人工','v2','11-28 负责人']];
+function pSettings(){
+ const plat=PS.filter(s=>s.r.includes(role));
+ const tab=arg[0]==='platform'&&plat.length?'platform':(arg[0]&&/^\d+$/.test(arg[0])?'platform':'personal');
+ let sec=tab==='platform'?((arg[1]&&plat.find(s=>s.id===arg[1]))?arg[1]:(fromTask()?'rules':plat[0].id)):null;
+ if(sec&&!plat.find(s=>s.id===sec))sec=plat[0].id;
+ let h=hdr(bcFrom(['设置']),'设置','个人设置人人可改；平台设置按角色显示。改配置来这里，查问题去运行与审计。',backBtn()+`<div class="seg"><a class="${tab==='personal'?'on':''}" href="#settings/personal">个人设置</a>${plat.length?`<a class="${tab==='platform'?'on':''}" href="#settings/platform">平台设置</a>`:''}</div>`);
+ if(tab==='personal')return h+`<div class="g3"><div class="card"><h3>修改口令</h3><label class="f">当前口令</label><input class="in" type="password"><label class="f">新口令（至少 12 位）</label><input class="in" type="password"><label class="f">再输一次</label><input class="in" type="password"><div style="margin-top:12px"><a class="btn" onclick="toast('口令已修改，其他会话已下线')">保存</a></div></div>
+ <div class="card"><h3>通知方式</h3>${[['站内（我的任务角标）',1,1],['飞书消息：今天必须的卡',1],['飞书消息：每日 09:00 汇总',1],['邮件',0]].map(([l,on,lk])=>`<div class="kv"><span>${l}</span><span class="sw ${on?'on':''} ${lk?'lock':''}"></span></div>`).join('')}<div class="muted" style="font-size:12px;margin-top:6px">通知里只写卡片标题和项目代号，不带客户原文。</div></div>
+ <div class="card"><h3>默认首页</h3>${['我的任务','我的项目','知识健康'].map((x,i)=>`<label style="display:block;padding:4px 0"><input type="radio" name="home" ${i===0?'checked':''}> ${x}</label>`).join('')}<div class="muted" style="font-size:12px;margin-top:6px">登录后先到这一页。</div></div></div>`;
+ const nav=`<div class="card snav" style="padding:8px"><div class="h">平台设置</div>${plat.map(s=>`<a class="${s.id===sec?'on':''}" href="#settings/platform/${s.id}">${s.l}</a>`).join('')}<div class="h">改动规则</div><div class="muted" style="font-size:12px;padding:0 10px">每次改动填理由、记审计；敏感项需负责人二次确认；规则带版本号。</div></div>`;
+ return h+`<div style="display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start">${nav}<div>${secHtml(sec)}</div></div>`}
+function secHtml(s){
+ const ro=(s==='rules'&&role==='pl')||(s==='retention'&&role!=='o');
+ if(s==='rules'){const pend=`<div class="card" style="border-color:var(--amber);margin-bottom:14px"><h3>待负责人审批 <span class="st a">1</span></h3><div class="kv"><span>靠不靠谱 红线 <b>55 → 50</b>（即 ≥75 / 50～74 / <50）· 将生成规则集 r8</span><span class="muted">知识管理员乙提议 · 12-04 09:30</span></div><div class="t2" style="margin:6px 0">理由：11 月月度试写校准抽 2 个红格试写 D4，专家评为可用，Agent 汇总偏差建议下调。</div>${role==='o'?`<a class="btn ok sm" onclick="${fromTask()?`done(${fromTask().id},'批准')`:`toast('已批准，规则集 r8 生效')`}">批准生效</a> <a class="btn2 sm" onclick="toast('已退回')">退回</a>`:'<span class="muted">批准前旧值继续生效</span>'}</div>`;
+  return pend+`<div class="card"><h3>规则与阈值 ${ro?'<span class="st m">只读</span>':''}<span class="muted" style="font-weight:400;font-size:12px"> · 原知识中心“目标与规则”移来 · 当前规则集 r7（热力图页脚同步显示，每日快照记版本）</span></h3><table class="tb"><tr><th style="width:150px">规则</th><th>当前值</th><th>版本</th><th>最后修改</th><th style="width:110px"></th></tr>${RULES.map((r,i)=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td class="mono">${r[2]}</td><td class="muted">${r[3]}</td><td>${ro?'':`<a class="btn2 sm" onclick="editRule(${i})">修改</a>`} <a class="btn2 sm" onclick="hist(${i})">版本</a></td></tr>`).join('')}</table><div class="muted" style="font-size:12px;margin-top:8px">改动走规则变更审批：提议（填理由）→ 负责人批 → 生效，变更进审计；每月试写校准的调整建议也走这条路。</div></div>`}
+ if(s==='runtime')return `<div class="card"><h3>运行层门槛与开关</h3><table class="tb"><tr><th>项</th><th>当前</th><th>说明</th></tr>
+ ${[['交付链自动推进','sw on','质量门通过后自动进入下一步'],['严格档 Agent 输出用占位符','sw on lock','红线 · 不可关'],['外部模型（仅开发测试 · 虚拟数据）','sw lock','生产环境开启即拒绝启动'],['采集机回传入库','sw on','批次哈希核对后走审核'],['任务超时转人工','2 小时','超时生成“卡住任务”卡'],['模型排队告警线','P95 30 秒','超过生成系统管理员任务卡']].map(([a,b,c])=>`<tr><td>${a}</td><td>${b.startsWith('sw')?`<span class="${b}"></span>`:`<b>${b}</b> <a class="btn2 sm" onclick="editRule(0,'${a}','${b}')">修改</a>`}</td><td class="muted">${c}</td></tr>`).join('')}</table><div class="muted" style="font-size:12px;margin-top:8px">原 系统 · 运行层配置 移来。</div></div>`;
+ if(s==='users')return `<div class="card"><h3>用户与角色</h3><table class="tb"><tr><th>账号</th><th>角色</th><th>状态</th><th></th></tr>${[['项目负责人甲','项目负责人'],['顾问丙','顾问'],['专家甲','知识专家'],['专家乙','知识专家'],['知识管理员乙','知识管理员'],['系统管理员丁','系统管理员 · 审计员']].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td><td><span class="st g">启用</span></td><td><a class="btn2 sm">编辑</a></td></tr>`).join('')}</table></div>`;
+ if(s==='models')return `<div class="card"><h3>模型配置</h3><div class="note c" style="margin-bottom:10px">所有调用只经网关；这里只改绑定，网关状态看运行与审计。</div><table class="tb"><tr><th>用途</th><th>绑定</th><th>网关状态</th></tr><tr><td>交付侧 Agent</td><td>私有化模型 A（白名单）</td><td><span class="st a">排队偏高</span></td></tr><tr><td>知识侧 Agent</td><td>私有化模型 B（白名单）</td><td><span class="st g">正常</span></td></tr><tr><td>向量检索</td><td>bge-m3（本地）</td><td><span class="st g">正常</span></td></tr></table></div>`;
+ if(s==='retention')return `<div class="card"><h3>保留期 ${ro?'<span class="st m">只读</span>':''}</h3><table class="tb"><tr><th>数据</th><th>保留</th><th>依据</th></tr><tr><td>项目资料（标准档）</td><td>结项后 30 天</td><td>客户数据告知模板</td></tr><tr><td>去标识摘要卡（严格档）</td><td>结项后 30 天</td><td>客户书面同意</td></tr><tr><td>审计日志</td><td>3 年</td><td>只记长度、哈希、类别</td></tr><tr><td>应用日志</td><td>90 天</td><td>不记客户原文</td></tr></table><div class="muted" style="font-size:12px;margin-top:8px">缩短对客户承诺的保留期须负责人二次确认；到期删除生成“删除确认”任务卡。</div></div>`;
+ return ''}
+function editRule(i,name,val){const r=name?[name,val,'v3','',1]:RULES[i];const kb=!name;
+ drawer(`<h2>修改：${r[0]}</h2><div class="muted">当前 ${r[1]} · ${r[2]}${kb?' · 规则集 r7 → r8':''}</div><label class="f">新值</label><input class="in" value="${i===2&&kb?'≥75 / 50～74 / <50':''}"><label class="f">理由（必填，进审计）</label><textarea class="in">11 月月度试写校准：抽 2 个红格试写 D4，专家评为可用。</textarea>
+ <div class="note" style="margin-top:12px">${kb?'知识健康规则：提交后生成负责人“规则变更审批”任务卡；批准前旧值继续生效。':'敏感项：提交后生成负责人二次确认任务卡；确认前旧值继续生效。'}</div>
+ <div class="muted" style="font-size:12px;margin-top:8px">审计只记：规则名、新旧值、版本号、理由摘要哈希、操作人。</div><div style="margin-top:14px"><a class="btn" onclick="closeD();toast('已提交，等待负责人审批')">提交</a> <a class="btn2" onclick="closeD()">取消</a></div>`)}
+function hist(i){const r=RULES[i];const n=+r[2].slice(1);drawer(`<h2>${r[0]} · 版本</h2>${Array.from({length:n},(_,k)=>`<div class="card" style="margin-top:8px"><b class="mono">v${n-k}</b> ${k===0?'<span class="st g">生效中</span>':''}<div class="muted" style="font-size:12px">${k===0?r[3]:'11-20 负责人'} · 理由已存审计</div></div>`).join('')}<div style="margin-top:10px"><a class="btn2 sm" onclick="toast('回退也走同一流程：填理由、负责人审批')">回退到上一版</a></div>`)}
+
+/* ---------- 运行与审计 ---------- */
+function pOps(){
+ if(!['pl','km','sa','o'].includes(role))return deny();
+ const C=[['审计日志','只记长度、摘要哈希、命中类别','今天 1,204 条',['sa','o','pl']],['质量事件','泄漏应急、投毒事件、质量问题台账','未结 1（KB-0412）',['pl','o','km']],['入库批次','知识批次与按批次清除','本周 6 批 · 拒收 1',['km','o','sa']],['指标看板','交付与知识运营指标、自动化账本','Agent 本周完成 312 项',['pl','o','km','sa']],['来源与采集','公开资料来源、采集机回传状态','白名单 214 个网址',['km','o','sa']]].filter(c=>c[3].includes(role));
+ return hdr(['系统'],'运行与审计','只用来排查与对账；日常不用来这里，卡住、超时、异常会自动变成“我的任务”里的卡片')+
+ `<div class="note c" style="margin-bottom:14px">改配置去 <a href="#settings/platform">设置</a>，查问题来这里。原“用户与角色、模型配置状态、运行层配置”已移到设置。</div>
+ <div class="g5" style="margin-bottom:14px">${C.map(c=>`<div class="card" style="cursor:pointer" onclick="toast('打开 ${c[0]}（现网页面，换统一页头）')"><h3>${c[0]}</h3><div class="muted" style="font-size:12px;min-height:38px">${c[1]}</div><div style="margin-top:6px"><b>${c[2]}</b></div></div>`).join('')}</div>
+ <div class="g2"><div class="card"><h3>指标看板 · 自动化账本（本周）</h3><div class="kv"><span>Agent 自动完成</span><b class="ok">312 项</b></div><div class="kv"><span>转人工（变成任务卡）</span><b class="am">9 项</b></div><div class="kv"><span>超时自动重试成功</span><b>27 次</b></div><div class="kv"><span>机密级拦截</span><b class="cr">4 次</b></div><div class="kv"><span>交付件一次通过质量门</span><b>83%</b></div></div>
+ <div class="card"><h3>审计日志 · 最近</h3><table class="tb"><tr><th>时间</th><th>动作</th><th>对象</th><th>记录内容</th></tr><tr><td class="muted">09:30</td><td>改阈值（待确认）</td><td>知识发布最低评审分</td><td class="mono">0.80→0.75 · 理由 #a91f…</td></tr><tr><td class="muted">09:40</td><td>投料拦截</td><td>GRID-B</td><td class="mono">len 48,213 · #3c07… · 拓扑</td></tr><tr><td class="muted">08:12</td><td>条目冻结</td><td>KB-0412</td><td class="mono">报告人 顾问丙</td></tr></table></div></div>`}
+
+/* ---------- 对照说明 ---------- */
+function pCompare(){const R=[
+['我的任务','/my-tasks','合并·改','全角色','平铺列表 → 急缓三层 × 四类；每卡“项目/知识”标签与一键筛选；卡片直达工作页，完成后回任务。知识卡按定稿：5 类（认可、改稿、裁决冲突、补经验、批新来源）、固定 5 项（做什么、为什么、初稿、预计耗时、截止）、同层按“紧迫度 ÷ 预估工时”排序；另有排不上取舍、去标识例外、投毒处置、规则变更审批卡'],
+['知识审批队列','/kb/review','合并','知识管理员、负责人','左栏移除；审核自动（程序 + 两家模型），人只处理例外卡、裁决冲突卡，都进我的任务'],
+['专家工作台','/kb/bench','合并','知识专家','左栏移除；认可、改稿、裁决、补经验都是任务卡；本周工时上限（4 小时）放我的任务右栏'],
+['投毒处置','—','新增工作页','知识管理员（处置）、负责人（审批）','两段式：管理员定性+回滚方案 → 负责人审批 → 质量事件留档；“报告疑似投毒”从运行与审计移到条目/草稿上的按钮'],
+['我的项目','/projects','现有·重绘','顾问、项目负责人、负责人','统一页头与表格；去掉 Agent 动态栏；“待我处理”数取自任务箱'],
+['项目驾驶舱','/project/:code','现有·统一骨架','同上','页头统一；“待你处理”=任务箱按项目筛，不另建待办；Agent 运行情况只留一个链接到指标看板'],
+['交付件审阅','/project/:code/deliverables/…','现有·统一骨架','同上','从任务卡进入时面包屑为“我的任务 / 签署与确认”，主按钮“签署，回到任务”；右栏质量门与签署流程'],
+['项目总览 / 资料删除','/portfolio /deletions','现有','项目负责人、负责人','换统一页头；到期删除生成“删除确认”任务卡'],
+['健康总览','/kb/health','现有·改','负责人为主（除系统管理员外可看）','按定稿 v3.2：顶部各产品近期可写率；热力图 行=产品视图、列=12 个统一控制域，格内最差一维分数（够不够 / 新不新 / 靠不靠谱）+ ⛔不能写角标；点格子先列卡在哪件人要做的事、谁在做、到期，链到对方任务卡，其下折叠三维、趋势、预计补齐；页脚规则版本'],
+['投料箱','/kb/intake','现有·改','除系统管理员外','极简三块：大上传区（只选“来自哪个项目”，不选类型）· 现在最缺（≤3 条，来自不能写格子，“补这个”预填挂哪）· 我投的（名称 · 状态 · 被引用次数）；授权缩成一行小字“测试期 · 免授权”。资料类型、收录门槛、8 标签、入库流程移到说明页 / 规则与阈值，界面不展示。发布：只有公司做法、黄金样例、基准数据要专家认可（公司经验认可），模板、题库、制度母版、培训、投标方法、访谈纪要、公开资料由程序 + 两家模型审核后自动发布，按比例抽检'],
+['目标与规则','/kb/rules','移走','—','内容照定稿（三维阈值、定色规则、升降级、紧迫度与工时参数等，带版本号、规则变更审批）移到 设置 · 平台设置 · 规则与阈值；旧路由跳转'],
+['设置','/settings（新）','新增','全角色（平台设置按角色）','个人：修改口令（原账户分组）、通知方式、默认首页；平台：用户与角色、模型配置、运行层门槛与开关、规则与阈值、保留期；改动填理由、记审计、敏感项负责人二次确认、规则带版本号'],
+['运行与审计','/system','精简','项目负责人、知识管理员、系统管理员、负责人、审计员','只留审计日志、质量事件、入库批次、指标看板、来源与采集；三项配置移到设置'],
+['公共组件','frontend/src/components','新增','开发','PageHeader（面包屑+标题+主操作）、Card、Tag、StatusChip、EmptyState、Drawer；项目交付与知识中心共用一个布局骨架']];
+ const sc=s=>s.startsWith('新增')?'g':s.startsWith('合并')?'v':s.startsWith('移走')?'a':s.includes('改')||s.includes('统一')||s.includes('精简')?'c':'m';
+ return hdr(['示意稿说明'],'对照说明','每页：现有/新增/合并/移走、给谁看、与现网差异（给开发对照）')+`<div class="card" style="padding:6px 10px"><table class="tb"><tr><th style="width:120px">页面</th><th style="width:170px">现网路由</th><th style="width:100px">状态</th><th style="width:190px">给谁看</th><th>与现网差异</th></tr>${R.map(r=>`<tr><td><b>${r[0]}</b></td><td class="mono muted" style="font-size:12px">${r[1]}</td><td><span class="st ${sc(r[2])}">${r[2]}</span></td><td class="t2">${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</table></div>
+ <div style="margin-top:14px;display:grid;grid-template-columns:2fr 1fr;gap:14px"><div class="card"><h3>左栏按角色</h3><table class="tb"><tr><th>角色</th><th>任务</th><th>项目交付</th><th>知识中心</th><th>系统</th><th>设置</th></tr>${[['顾问','我的任务','我的项目','健康 · 投料','—','个人'],['项目负责人','我的任务','我的项目 · 总览 · 删除','健康 · 投料','运行与审计','个人 · 规则(只读) · 保留期(只读)'],['知识管理员','我的任务','—','健康 · 投料','运行与审计','个人 · 规则与阈值'],['知识专家','我的任务','—','健康 · 投料','—','个人'],['系统管理员','我的任务','—','—','运行与审计','个人 · 用户 · 模型 · 运行层 · 保留期(只读)'],['负责人','我的任务','我的项目 · 总览 · 删除','健康 · 投料','运行与审计','个人 · 运行层 · 规则 · 保留期 + 二次确认']].map(r=>`<tr>${r.map((x,i)=>`<td class="${i?'t2':''}">${i?x:`<b>${x}</b>`}</td>`).join('')}</tr>`).join('')}</table></div>
+ <div class="card"><h3>不变的边界</h3><div class="t2">· 路由权限不变，左栏只是按角色隐藏入口；非项目成员仍 404。<br>· 界面用语：差距分析、符合性初判、整改建议。<br>· 示意数据只用虚拟客户 BANK-A、GRID-B、MFG-C。<br>· 审计与通知不带客户原文。<br>· 人工保留项：签署、删除确认、专家认可、投毒审批、敏感阈值二次确认。</div></div></div>`}
+
+function pPlaceholder(n){return hdr(['项目交付'],n,'现网页面沿用，只换统一页头与卡片')+`<div class="empty">“${n}”内容不变，套统一骨架：页头（面包屑 / 标题 / 主操作）+ 主区 + 右侧抽屉。</div>`}
+
+/* ---------- 路由 ---------- */
+const P={map:pMap,compare:pCompare,tasks:pTasks,projects:pProjects,cockpit:pCockpit,review:pReview,kbhealth:pHealth,intake:pIntake,kbrules:pKbRules,approve:pApprove,endorse:pEndorse,poison:pPoison,settings:pSettings,ops:pOps,portfolio:()=>pPlaceholder('项目总览'),deletions:()=>pPlaceholder('资料删除')};
+function drawer(h){$('#drawer').innerHTML=`<a class="x" onclick="closeD()">关闭 ✕</a>`+h;$('#drawer').classList.add('on');$('#mask').classList.remove('hide')}
+function closeD(){$('#drawer').classList.remove('on');$('#mask').classList.add('hide')}
+function render(){closeD();$('#side').innerHTML=navHtml();$('#role').innerHTML=ALL.map(r=>`<a class="${r===role?'on':''}" onclick="setRole('${r}')">${RN[r]}</a>`).join('');
+ $$('.meta a').forEach(a=>a.classList.toggle('on',a.dataset.m===page));$('#view').innerHTML=(P[page]||pMap)();}
+function setRole(r){role=r;const u=new URL(location.href);u.searchParams.set('role',r);history.replaceState(null,'',u);render()}
+function route(){const h=(location.hash||'#map').slice(1).split('/');page=P[h[0]]?h[0]:'map';arg=h.slice(1).map(decodeURIComponent);render();window.scrollTo(0,0)}
+window.addEventListener('hashchange',route);route();
+const op=Q.get('open');if(op==='cell')cell(1,2);if(op==='rule')editRule(0);if(op==='stuck')openTask(4);
+</script></body></html>

@@ -425,7 +425,7 @@ export const api = {
     request(`/api/kb/versions/${id}/review`, { method: "POST", body: JSON.stringify({ role, decision, comment }) }),
   kbQueue: (p = {}) => request(`/api/kb/review-queue?${new URLSearchParams(p)}`),
   kbRecheckQueue: (p = {}) => request(`/api/kb/recheck-queue?${new URLSearchParams(p)}`),
-  kbSamples: () => request("/api/kb/samples"),
+  kbSamples: (p = {}) => request(`/api/kb/samples?${new URLSearchParams(p)}`),
   kbConfirmQueue: () => request("/api/kb/sources/confirm-queue"),
   kbConfirmDecide: (gapIds, decision, source = null) => request("/api/kb/sources/confirm-queue/decide", { method: "POST", body: JSON.stringify({ gap_ids: gapIds, decision, ...(source ? { source } : {}) }) }),
   kbManualQueue: () => request("/api/kb/sources/manual-queue"),
@@ -492,6 +492,9 @@ export const api = {
   signoff: (code, dcode) => request(`${dpath(code, dcode)}/signoff`),
   signoffAction: (code, dcode, action, comment = "") =>   // submit / sign / return
     request(`${dpath(code, dcode)}/signoff/${action}`, { method: "POST", body: JSON.stringify({ comment }) }),
+  // 五期 A83：项目经理复核某章当前版本（写签分离按章判断）
+  reviewSection: (code, dcode, seq, version) =>
+    request(`${dpath(code, dcode)}/signoff/review`, { method: "POST", body: JSON.stringify({ seq, version }) }),
   // 四期 A26：D3 核对与签署合并、一键修订、客户意见回路、D3 批量签
   signMerged: (code, dcode) => request(`${dpath(code, dcode)}/signoff/merged`, { method: "POST" }),
   // 五期 A76：按关口合签（同关口一次签完，签署记录仍每份一条；任一份不能签整批不签，409 带各份原因）

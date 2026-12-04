@@ -23,8 +23,12 @@
 签署流程（设计稿 04：Agent 起草 → 质量评审 → 顾问审核 → 咨询业务负责人签署）：
 - 提交签署（submit）：项目成员；门禁 = 每章都有正文 + 最近一次评审已完成、针对当前修订、阻断为 0。状态 → review。
 - 签署（sign）：项目经理；交付件在 review 且修订号与提交时一致，门禁再查一次；项目经理可以签自己提交的（负责人 2026-11-12 定）。
-  写签分离（四期 A26，负责人 2026-11-25 阻断）：对客户的交付件，签署人不能是起草人（各章第 1 版的作者）或最后修改人
-  （各章当前版本的作者；Agent 写入记发起的顾问）→ 403；SIGN_SEPARATION_EXEMPT（默认 D3 对内件）豁免。
+  写签分离（四期 A26，负责人 2026-11-25 阻断；五期 A83 按章复核，负责人 2026-12-04）：对客户的交付件按章判断——
+  签署人是某章的起草人（第 1 版作者）或最后修改人（当前版本作者；Agent 写入记发起的顾问），且该章当前版本没有被
+  签署人以外的本项目项目经理复核过，就算冲突；任一章冲突 → 403，原因列出章号和可复核的项目经理。
+  复核（review_section，sign_offs action=section_review，versions 只记 {章节号: 版本号}）：本项目项目经理、不是该章
+  当前版本的作者；复核绑定版本号，该章再写新版本复核自动作废。审计 deliverable.section_review 只记章号、版本号。
+  SIGN_SEPARATION_EXEMPT（默认 D3 对内件）豁免。
   核对与签署合并（A26，MERGED_SIGN_DELIVERABLES 默认 D3）：门禁通过且评审阻断、重要、已驳回都为 0 时，
   项目经理一步完成提交和签署（sign_merged），可跨项目批量签（batch_sign），审计逐份记 trigger。
   状态 → signed，之后交付件只读（写入 409、交付链不跑），导出不再带草稿页眉。
@@ -183,6 +187,9 @@ def kb_ref_states(db: Session, refs: set[str], today: date | None = None) -> dic
 
 def _snapshot(d: Deliverable) -> dict:
     return {str(s.seq): s.current_version for s in d.sections}
+
+
+snapshot = _snapshot
 
 
 def _is_manager(db: Session, project: Project, user: User) -> bool:
@@ -843,16 +850,111 @@ def separation_exempt(d: Deliverable) -> bool:
     return d.code.upper() in _codes(get_settings().sign_separation_exempt)
 
 
-def separation_conflict(d: Deliverable, username: str) -> str:
-    """写签分离：对客户交付件，签署人是起草人或最后修改人时返回中文原因；没有冲突返回空串。"""
+SECTION_REVIEW = "section_review"
+
+
+def _manager_names(db: Session, project: Project) -> set[str]:
+    return set(db.scalars(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id)
+                          .where(ProjectMember.project_id == project.id,
+                                 ProjectMember.project_role == PROJECT_MANAGER)))
+
+
+def section_reviews(db: Session, d: Deliverable) -> dict[str, set[str]]:
+    """五期 A83：当前有效的按章复核 {章节号: {复核人}}；只认复核时的版本号等于该章当前版本的。"""
+    cur, out = _snapshot(d), {}
+    for s in db.scalars(select(SignOff).where(SignOff.deliverable_id == d.id, SignOff.action == SECTION_REVIEW)):
+        for seq, ver in (s.versions or {}).items():
+            if cur.get(seq) == ver:
+                out.setdefault(seq, set()).add(s.actor)
+    return out
+
+
+def _section_roles(s, username: str) -> list[str]:
+    first, cur = deliverables.get_version(s, 1), deliverables.get_version(s)
+    return [n for n, v in (("起草人", first), ("最后修改人", cur)) if v is not None and v.author == username]
+
+
+def section_conflicts(db: Session, project: Project, d: Deliverable, username: str) -> list[tuple[int, list[str]]]:
+    """写签分离按章判断（五期 A83）：[(章节号, [起草人 / 最后修改人])]，该章当前版本已被他人（本项目项目经理）复核的不算。"""
     if separation_exempt(d):
+        return []
+    reviews, managers = section_reviews(db, d), _manager_names(db, project)
+    out = []
+    for s in sorted(d.sections, key=lambda x: x.seq):
+        roles = _section_roles(s, username)
+        if roles and not ((reviews.get(str(s.seq), set()) & managers) - {username}):
+            out.append((s.seq, roles))
+    return out
+
+
+def separation_conflict(db: Session, project: Project, d: Deliverable, username: str) -> str:
+    """写签分离：有冲突章时返回中文原因（列章号和可复核的项目经理）；没有冲突返回空串。"""
+    conflicts = section_conflicts(db, project, d, username)
+    if not conflicts:
         return ""
-    drafters, last = writers(d)
-    roles = [n for n, who in (("起草人", drafters), ("最后修改人", last)) if username in who]
-    if not roles:
-        return ""
-    return (f"写签分离：你是 {d.code} 的{'和'.join(roles)}，不能签署自己写的对客户交付件，"
-            "请由本项目另一位项目经理签署")
+    roles = [r for r in ("起草人", "最后修改人") if any(r in x for _, x in conflicts)]
+    seqs = "、".join(str(seq) for seq, _ in conflicts)
+    others = sorted(_manager_names(db, project) - {username})
+    who = f"另一位项目经理（{'、'.join(others)}）" if others else "另一位项目经理（本项目还没有，请先增加）"
+    return (f"写签分离：你是 {d.code} 的{'和'.join(roles)}，第 {seqs} 章需本项目{who}复核当前版本后你才能签，"
+            "或由另一位项目经理签署")
+
+
+def reviewable_sections(db: Session, project: Project, d: Deliverable, user: User) -> list[dict]:
+    """本人现在可以复核、且有项目经理等着复核才能签的章（界面只给相关的人看）。"""
+    if separation_exempt(d) or d.status == "signed" or not _is_manager(db, project, user):
+        return []
+    reviews, managers = section_reviews(db, d), _manager_names(db, project)
+    out = []
+    for s in sorted(d.sections, key=lambda x: x.seq):
+        cur = deliverables.get_version(s)
+        if cur is None or cur.author == user.username or user.username in reviews.get(str(s.seq), set()):
+            continue
+        waiting = [m for m in managers - {user.username} if _section_roles(s, m)
+                   and not ((reviews.get(str(s.seq), set()) & managers) - {m})]
+        if waiting:
+            out.append({"seq": s.seq, "title": s.title, "version": s.current_version, "author": cur.author,
+                        "waiting": sorted(waiting)})
+    return out
+
+
+def review_section(db: Session, user: User, project: Project, d: Deliverable, seq: int, version: int) -> SignOff:
+    """五期 A83：项目经理复核某章当前版本（看过修订痕迹后点“复核通过”）。不能复核自己写的当前版本；
+    version 须等于该章当前版本（防止看的是旧版）；同一人同一版本重复复核返回原记录。"""
+    action = "deliverable.section_review"
+    if not _is_manager(db, project, user):
+        _refuse(db, user, project, d, action, "not_manager", 403, "只有项目经理能复核")
+    _lock_deliverable(db, d)
+    if d.status == "signed":
+        _refuse(db, user, project, d, action, "signed", 409, f"{d.code} 已签署")
+    try:
+        s = deliverables.require_section(d, seq)
+    except deliverables.DeliverableError as e:
+        _refuse(db, user, project, d, action, "no_section", e.status, e.detail)
+    cur = deliverables.get_version(s)
+    if cur is None:
+        _refuse(db, user, project, d, action, "no_body", 409, f"第 {seq} 章还没有正文")
+    if version != s.current_version:
+        _refuse(db, user, project, d, action, "stale", 409,
+                f"第 {seq} 章已有新版本（第 {s.current_version} 版），请重新看修订痕迹再复核")
+    if cur.author == user.username:
+        _refuse(db, user, project, d, action, "own_version", 403,
+                f"第 {seq} 章当前版本是你写的，不能复核自己的修改，请另一位项目经理复核")
+    key = {str(seq): version}
+    for old in db.scalars(select(SignOff).where(SignOff.deliverable_id == d.id, SignOff.action == SECTION_REVIEW,
+                                                SignOff.actor == user.username)):
+        if old.versions == key:
+            db.commit()
+            return old
+    r = SignOff(project_id=project.id, deliverable_id=d.id, action=SECTION_REVIEW, revision=d.revision,
+                versions=key, review_id=None, comment="", actor=user.username)
+    db.add(r)
+    db.flush()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                 deliverable=d.code, revision=d.revision, section=seq, version=version)
+    db.commit()
+    db.refresh(r)
+    return r
 
 
 def _gate1_block(db: Session, project: Project, d: Deliverable) -> str:
@@ -870,7 +972,7 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     comment = _comment(comment)
     if not _is_manager(db, project, user):
         _refuse(db, user, project, d, action, "not_manager", 403, "只有项目经理能签署")
-    why = separation_conflict(d, user.username)
+    why = separation_conflict(db, project, d, user.username)
     if why:
         _refuse(db, user, project, d, action, "write_sign_separation", 403, why)
     if d.code == "D8":
@@ -961,7 +1063,8 @@ def batch_candidates(db: Session, user: User) -> list[dict]:
     for p in _managed_projects(db, user):
         for d in p.deliverables:
             if merged_kind(d) and d.status in ("drafting", "review") and d.sections:
-                reasons = merged_check(db, d)
+                why = separation_conflict(db, p, d, user.username)        # 五期 A83：可签判断含写签分离
+                reasons = ([why] if why else []) + merged_check(db, d)
                 out.append({"project": p.code, "deliverable": d.code, "title": d.title, "revision": d.revision,
                             "status": d.status, "ready": not reasons, "reasons": reasons})
     return out
@@ -993,7 +1096,7 @@ def _sign_reasons(db: Session, user: User, project: Project, d: Deliverable) -> 
     """本人现在能否签这一份；返回不能的原因（空 = 能签）。规则同 sign / sign_merged，只判不写。"""
     if d.status == "signed":
         return [f"{d.code} 已签署"]
-    why = separation_conflict(d, user.username)
+    why = separation_conflict(db, project, d, user.username)
     if why:
         return [why]
     if d.code == "D8":

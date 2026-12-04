@@ -1,4 +1,4 @@
-"""五期 A89：批量草稿初审（只用虚拟数据、模拟模型）。
+"""五期 A94：批量草稿初审（只用虚拟数据、模拟模型）。
 
 TPL / POL / PIT / BMK 公开资料交知识审核 Agent 只出初审意见；依据原文 SRC 按程序规则初审；未见问题的可成批认可，
 拿不准的标出理由留人；开关 KB_PREREVIEW_AUTO_PUBLISH 打开才按第二级自动发布。
@@ -106,7 +106,7 @@ def test_backfill_prereviews_backlog(lib, model, monkeypatch, capsys):
     monkeypatch.setattr(get_settings(), "kb_compliance_auto", False)
     with SessionLocal() as db:
         src = _src(db, author, url="https://law.example.gov.cn/a89/bf")
-        for r in [x for x in src.reviews if x.review_role == "agent"]:      # 模拟 A89 上线前提交的积压
+        for r in [x for x in src.reviews if x.review_role == "agent"]:      # 模拟 A94 上线前提交的积压
             db.delete(r)
         tpl = _tpl(db, author, law)
         for j in db.scalars(select(Job).where(Job.kind == "kb.agent_review")):

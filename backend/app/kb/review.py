@@ -248,7 +248,7 @@ def submit(db: Session, user: User, v: KbVersion) -> KbVersion:
 
         if compliance_auto.run(db, v) is not None:
             db.commit()
-        prereview.src_run(db, v)            # 五期 A89：依据原文按程序规则初审，只出意见
+        prereview.src_run(db, v)            # 五期 A94：依据原文按程序规则初审，只出意见
     return v
 
 
