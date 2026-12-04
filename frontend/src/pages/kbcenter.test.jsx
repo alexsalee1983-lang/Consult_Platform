@@ -76,7 +76,7 @@ test("知识专家看知识健康：多一页使用与反馈", async () => {
 test("运行与审计按角色列页面", () => {
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(labels(["consultant"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件"]);
+  expect(labels(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件", "报告疑似投毒"]);   // A92 负责人审批投毒处置
   expect(labels(["security_auditor"])).toEqual(["审计日志"]);
   expect(labels(["knowledge_admin"])).toEqual(["入库批次", "报告疑似投毒", "来源登记"]);   // #696 投毒上报入口
   expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源登记"]);
