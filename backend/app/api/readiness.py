@@ -3,16 +3,18 @@
 只返回章节编号与标题、知识 key、条目类型和计数，不含条目正文；口径见 app/kb/readiness.py。
 五期 B55：GET /api/kb/health-dims，近期可写率 + 产品 × 12 个统一控制域三维格子（口径见 app/kb/health_dims.py），
 权限同 /api/kb/readiness（业务角色只读；左栏只给负责人、知识管理员、项目负责人由界面 A64 控制）。
+六期 B56：health-dims 加可选 date / snapshot 读每日快照（无快照 404），现算结果带最近快照编号 snapshot_id；
+GET /api/kb/health-dims/trend 读快照出趋势（口径见 app/kb/health_snapshot.py）。
 """
-from datetime import timedelta
+from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import require_business
-from ..kb import health_dims, readiness
+from ..kb import health_dims, health_snapshot, readiness
 from ..models import User
 from ..services import indicators_v4
 
@@ -29,5 +31,18 @@ def get_readiness(days: int = Query(90, ge=1, le=366), db: Session = Depends(get
 
 
 @router.get("/health-dims")
-def get_health_dims(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    return health_dims.overview(db)
+def get_health_dims(day: date | None = Query(None, alias="date"), snapshot: int | None = Query(None, ge=1),
+                    db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    if day is None and snapshot is None:
+        return {**health_dims.overview(db), "snapshot_id": health_snapshot.latest_id(db)}
+    snap = health_snapshot.get(db, day=day, snap_id=snapshot)
+    if snap is None:
+        raise HTTPException(404, "该日期没有知识健康快照")
+    return health_snapshot.as_overview(snap)
+
+
+@router.get("/health-dims/trend")
+def get_health_trend(days: int = Query(30, ge=1, le=366), end: date | None = None, product: str | None = None,
+                     domain: str | None = None, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    return health_snapshot.trend(db, days=days, end=end, product=product, domain=domain)

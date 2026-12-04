@@ -512,3 +512,23 @@ class KbPoisonIncident(KbBase):
     quality_incident_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # 主库台账，不建外键
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class KbHealthSnapshot(KbBase):
+    """知识健康每日快照（六期 B56，知识区迁移 k0028；规则只在 app/kb/health_snapshot.py）。
+
+    每天一行（snap_date 唯一，UTC 日期）：cells 为 {产品: {统一控制域: {status, score, worst, dims, red_level,
+    required_missing_count}}}，writable 为每产品近期可写率；只存数值和编号，不存条目正文、检查点清单与客户信息。
+    立项预检卡记快照编号 id（B48 接入）。"""
+    __tablename__ = "kb_health_snapshots"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    snap_date: Mapped[date] = mapped_column(Date, unique=True)
+    rules_version: Mapped[str] = mapped_column(String(16))
+    ontology_version: Mapped[str] = mapped_column(String(32), default="")
+    recent_days: Mapped[int] = mapped_column(Integer, default=0)
+    domains: Mapped[list] = mapped_column(JSON, default=list)          # [{key, name}]
+    writable: Mapped[list] = mapped_column(JSON, default=list)
+    cells: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_by: Mapped[str] = mapped_column(String(64), default="platform")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

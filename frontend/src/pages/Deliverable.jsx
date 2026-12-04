@@ -353,7 +353,7 @@ function BlockingIssues({ code, dcode, r, isManager, onChanged }) {
   );
 }
 
-const ACT_LABEL = { submit: "提交签署", sign: "签署", merged: "核对并签署", review: "重新核对", blocking: "看阻断问题",
+const ACT_LABEL = { submit: "提交签署", sign: "签署", "accept-all": "全部按推荐处理", merged: "核对并签署", review: "重新核对", blocking: "看阻断问题",
   "section-review": "看修订痕迹" };
 
 // 五期 A83：复核某章当前版本——看修订痕迹（与上一版的差异；只有第 1 版时看全文），再点“复核通过”
@@ -404,6 +404,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
     setError("");
     try {
       if (a === "merged") await api.signMerged(code, dcode);
+      else if (a === "accept-all") await api.acceptRecommended(code, dcode);
       else if (a === "review") await api.startReview(code, dcode);
       else await api.signoffAction(code, dcode, a, text);
       setComment("");
@@ -421,6 +422,9 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
   return (
     <section className="pnl pad" aria-label="现在要你做">
       <span className="cap">现在要你做</span>
+      {so.status === "review" && so.submitted_by === "platform" && (
+        <div className="note-amber" role="status">已由平台自动提交，等项目经理签署</div>
+      )}
       <ul className="lst">
         {rows.map((t, i) => (
           <li key={t.key} className="todo" style={{ "--i": i, alignItems: "flex-start" }}>
@@ -430,7 +434,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
               {t.hint && <span className="sub">{t.hint}</span>}
               {t.act && (
                 <div className="row" style={{ flexWrap: "wrap" }}>
-                  <button className={t.act === "blocking" || t.act === "section-review" ? "btn sm" : "btnp"} disabled={disabled(t.act)} onClick={() => act(t.act, "", t)}>
+                  <button className={["blocking", "section-review", "accept-all"].includes(t.act) ? "btn sm" : "btnp"} disabled={disabled(t.act)} onClick={() => act(t.act, "", t)}>
                     {(t.act === "blocking" && showBlocking) || (t.act === "section-review" && reviewing === t.seq) ? "收起" : ACT_LABEL[t.act]}</button>
                   {t.act === "sign" && isManager && !returning && <button className="btn sm" disabled={busy} onClick={() => setReturning(true)}>退回修改</button>}
                 </div>
@@ -571,7 +575,8 @@ export default function Deliverable({ code, dcode }) {
   const mode = modeOf(d, so, rv);
   const tabs = d.tabs?.length ? d.tabs : [{ format: "docx", label: "正文 · Word", view: "doc", components: [] }];
   const t = tabs[Math.min(tab, tabs.length - 1)];
-  const rows = nowTodos({ d, so, cards: cards.length, isManager, edit: d.edit, form, ask: signed ? 0 : ask });
+  const rows = nowTodos({ d, so, cards: cards.length, isManager, edit: d.edit, form, ask: signed ? 0 : ask,
+    recommended: cards.filter((c) => c.recommendation && c.kind !== "客户意见" && c.kind !== "意见处理").length });
   const hasPpt = tabs.some((x) => x.format === "pptx");
   const docTab = Math.max(0, tabs.findIndex((x) => x.view === "doc"));
 

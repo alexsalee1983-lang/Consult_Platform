@@ -38,7 +38,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import Project, QualityReview, ReviewWaiver, SignOff, User
-from ..project import basis_lock
+from ..project import basis_lock, card_model
 from ..project import confirmations as conf_svc
 from ..project import deliverables as dsvc
 from ..project import quality as svc
@@ -117,6 +117,11 @@ class SignOffState(BaseModel):
     sign_conflicts: list[int] = []    # 当前用户因写签分离要先经他人复核的章
     reviewable: list[dict] = []       # 当前用户可复核、且有项目经理等着的章 {seq, title, version, author, waiting}
     section_reviews: list[dict] = []  # 当前有效的复核 {seq, version, actor}
+    # 五期 A54 待确认卡进门禁
+    notes: list[str] = []             # 提示类卡：只提醒，不拦提交签署
+    defaulted: int = 0                # 按推荐一键处理（按默认写法）的卡数，签署时给项目经理看
+    defaulted_sections: list[int] = []  # 这些卡关联的章
+    submitted_by: str = ""            # 最近一次提交人；platform = 平台自动提交
 
 
 class SectionReviewIn(BaseModel):
@@ -212,6 +217,7 @@ def _state(db: Session, d, user: User) -> SignOffState:
     latest = svc.latest_review(db, d)
     drafters, last = svc.writers(d)
     merged = svc.merged_kind(d)
+    dflt = card_model.defaulted(db, d)
     return SignOffState(deliverable=d.code, status=d.status, revision=d.revision,
                         gate=g.ok and d.status != "signed", reasons=g.reasons,
                         latest_review=ReviewOut(**_review(db, latest, d.revision)) if latest else None,
@@ -224,7 +230,10 @@ def _state(db: Session, d, user: User) -> SignOffState:
                         reviewable=svc.reviewable_sections(db, p, d, user),
                         section_reviews=[{"seq": int(seq), "version": snap[seq], "actor": a}
                                          for seq, who in sorted(svc.section_reviews(db, d).items(), key=lambda x: int(x[0]))
-                                         for a in sorted(who)])
+                                         for a in sorted(who)],
+                        notes=g.notes, defaulted=len(dflt),
+                        defaulted_sections=sorted({c.section_seq for c in dflt if c.section_seq}),
+                        submitted_by=svc.last_submit_actor(db, d) if d.status == "review" else "")
 
 
 @router.get("/{code}/deliverables/{dcode}/signoff", response_model=SignOffState)

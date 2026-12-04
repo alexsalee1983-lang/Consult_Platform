@@ -39,7 +39,8 @@ export function statusLabel(d, so) {
 // 五期 A55“现在要你做”：一行一件，做完消失。程序核对没过、该提交、该签署都变成这里的一行；
 // 核对通过的不显示，生成方式、评审过程、来源标注一律不上页面。act 是这一行上的按钮动作，由页面接上接口。
 // 返回 [{ key, text, hint, act, wait }]；wait = 灰色序号（等别人或提醒性的一行）。
-export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", form = null, ask = 0 }) {
+// 五期 A54：recommended = 带推荐项的待确认卡数（可一键全部按推荐处理）；卡片分“影响正文”（拦提交签署）与“提示”（so.notes，只提醒）
+export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", form = null, ask = 0, recommended = 0 }) {
   const out = [];
   // 五期 A56：只有你知道的缺必填项（已签署不再问）
   const askRow = { key: "ask", text: `补 ${ask} 项只有你知道的`, hint: "在下方“只有你知道的”；项目画像填过的已自动带入" };
@@ -57,7 +58,8 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
     if (kbs.length) out.push({ key: "kb", text: `引用的知识有变化，复核第 ${kbs.join("、")} 章`, hint: "见下方“签署依据”，可一键生成更正版" });
     return out;
   }
-  if (cards > 0) out.push({ key: "cards", text: `处理 ${cards} 张待确认卡`, hint: "在右边" });
+  if (cards > 0) out.push({ key: "cards", text: `处理 ${cards} 张待确认卡`, act: recommended > 0 ? "accept-all" : undefined,
+    hint: recommended > 0 ? `在右边；其中 ${recommended} 张有推荐，可全部按推荐处理（正文按默认写法，签署时项目经理会看到处数）` : "在右边" });
   if (ask > 0) out.push(askRow);
   const kbs = sections.filter((x) => x.knowledge_updates?.length).map((x) => x.seq);
   if (kbs.length) out.push({ key: "kb", text: `引用的知识有变化，复核第 ${kbs.join("、")} 章`, hint: "改写该章后这一行自动消失" });
@@ -76,16 +78,20 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
     }
   }
   if (status === "review") {
-    if (isManager) out.push({ key: "sign", act: "sign", text: "签署", hint: so?.sign_block || separationNote(so) || "签署后正文只读" });
+    const dflt = so?.defaulted > 0
+      ? `其中 ${so.defaulted} 处按默认写法${so.defaulted_sections?.length ? `（第 ${so.defaulted_sections.join("、")} 章）` : ""}；` : "";
+    if (isManager) out.push({ key: "sign", act: "sign", text: "签署", hint: dflt + (so?.sign_block || separationNote(so) || "签署后正文只读") });
     else out.push({ key: "sign", wait: true, text: "等项目经理签署", hint: separationNote(so) || "写签分离：另一位项目经理签" });
     return out;
   }
   if (edit === "doc") out.push({ key: "read", wait: true, text: "审一遍正文", hint: "要改就点“修改本章”；改过的章标“人工定稿”，刷新时跳过" });
   const reasons = so?.gate ? [] : (so?.reasons || []);
   for (const r of reasons) {
+    if (cards > 0 && /影响正文的待确认卡/.test(r)) continue;   // A54：已有“处理待确认卡”一行
     const act = /阻断问题未处理/.test(r) ? "blocking" : /还没有完成的质量评审|重新评审/.test(r) ? "review" : undefined;
     out.push({ key: `gate-${r}`, act, text: r, hint: act === "blocking" ? "逐条改正，或由项目经理写理由驳回" : "" });
   }
+  for (const n of so?.notes || []) out.push({ key: `note-${n}`, wait: true, text: n, hint: "提示卡只提醒，不拦提交签署" });
   if (so?.merged && isManager) out.push({ key: "merged", act: "merged", text: "核对并签署", hint: so.merged_ready ? separationNote(so) : "门禁还有问题，先逐条核对" });
   else out.push({ key: "submit", act: "submit", wait: !so?.gate, text: so?.gate ? "提交项目经理签署" : `提交签署（还差 ${reasons.length} 项）`,
     hint: separationNote(so) || "写签分离：另一位项目经理签" });

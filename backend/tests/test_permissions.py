@@ -232,6 +232,10 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/confirmations/evidence", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/confirmations/evidence", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/cards", None), (200, 404, 403, 403, 403)),   # 五期 A65 统一卡片
+    # 五期 A54 全部按推荐处理：成员 200（没有待处理卡时处理 0 张）；不存在的交付件 404；非成员 404
+    (("POST", "/api/projects/BANK-A/deliverables/D4/cards/accept-recommended", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deliverables/D99/cards/accept-recommended", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D4/cards/accept-recommended", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/cards", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/cards/spot-checks", None), (200, 404, 403, 403, 403)),   # 五期 A67 卡片抽检
     (("GET", "/api/projects/GRID-B/cards/spot-checks", None), (404, 404, 403, 403, 403)),
@@ -396,6 +400,7 @@ MATRIX = [
     (("GET", "/api/kb/stats", None),                    (200, 200, 403, 403, 403)),   # A52 知识健康：业务角色只读，明细只给知识专家、知识管理员
     (("GET", "/api/kb/readiness", None),                (200, 200, 403, 403, 403)),   # A52 并入知识健康：业务角色只读
     (("GET", "/api/kb/health-dims", None),              (200, 200, 403, 403, 403)),   # 五期 B55：同就绪度
+    (("GET", "/api/kb/health-dims/trend", None),        (200, 200, 403, 403, 403)),   # 六期 B56：同就绪度
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/recheck-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/practice-queue", None),           (403, 403, 403, 403, 403)),   # 公司做法确认队列（三期 B17），同上

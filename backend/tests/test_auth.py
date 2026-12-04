@@ -174,6 +174,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/component-return"),   # 四期 A43 下载改完传回
     ("GET", "/api/projects/BANK-A/confirmations/evidence"),   # 四期 A32 确认卡证据并排
     ("GET", "/api/projects/BANK-A/cards"),   # 五期 A65 统一卡片
+    ("POST", "/api/projects/BANK-A/deliverables/D4/cards/accept-recommended"),   # 五期 A54 全部按推荐处理
     ("GET", "/api/projects/BANK-A/cards/spot-checks"),   # 五期 A67 卡片抽检
     ("POST", "/api/projects/BANK-A/cards/1/spot-check"),
     ("GET", "/api/projects/BANK-A/analysis-desk"),   # 五期 A74 分析页判断台
@@ -308,6 +309,7 @@ PROTECTED = [
     ("POST", "/api/kb/batches"),
     ("GET", "/api/kb/readiness"),
     ("GET", "/api/kb/health-dims"),            # 五期 B55
+    ("GET", "/api/kb/health-dims/trend"),      # 六期 B56
     ("GET", "/api/projects/BANK-A/kb-feedback"),
     ("POST", "/api/projects/BANK-A/kb-feedback"),
     ("GET", "/api/kb-usage"),
