@@ -294,6 +294,9 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/deliverables/D7/signoff/return", {"comment": "退回理由"}),
      (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/sign", {}), (404, 404, 403, 403, 403)),
+    # 五期 A按章复核：项目经理复核某章当前版本；member 是 BANK-A 项目经理，D1 已签署 409；非成员 404
+    (("POST", "/api/projects/BANK-A/deliverables/D1/signoff/review", {"seq": 1, "version": 1}), (409, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/review", {"seq": 1, "version": 1}), (404, 404, 403, 403, 403)),
     # 五期 A21 签署锁定依据、更正版、基线包：成员可看；member 是 BANK-A 项目经理，D7 未签署生成更正版 409；非成员 404
     (("GET", "/api/projects/BANK-A/deliverables/D7/basis", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deliverables/D7/correction", None), (409, 404, 403, 403, 403)),

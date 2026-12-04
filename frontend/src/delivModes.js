@@ -15,7 +15,7 @@ export function separationNote(so) {
   if (!so) return "";
   if (so.separation_exempt) return "对内交付件，不要求写签分离";
   const who = [...new Set([...(so.drafters || []), ...(so.last_modifiers || [])])].join("、");
-  return who ? `写签分离：起草人 / 最后修改人 ${who} 不能签署，需另一位项目经理签` : "";
+  return who ? `写签分离：起草人 / 最后修改人 ${who} 写的章须另一位项目经理复核后才能签，或由另一位项目经理签` : "";
 }
 
 export function reviseNote(rv) {
@@ -63,6 +63,18 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
   if (kbs.length) out.push({ key: "kb", text: `引用的知识有变化，复核第 ${kbs.join("、")} 章`, hint: "改写该章后这一行自动消失" });
   const bad = sections.filter((x) => x.unresolved?.length).map((x) => x.seq);
   if (bad.length) out.push({ key: "refs", text: `第 ${bad.join("、")} 章有引用核对不上`, hint: "改正或删去该处引用" });
+  // 五期 A83 写签分离按章复核：只给相关的项目经理看——等你复核的章、你写过要别人复核的章
+  if (isManager) {
+    for (const r of so?.reviewable || []) {
+      out.push({ key: `sr-${r.seq}`, act: "section-review", seq: r.seq, version: r.version,
+        text: `复核第 ${r.seq} 章（${r.author} 写的第 ${r.version} 版）`,
+        hint: `${(r.waiting || []).join("、")} 起草或改过这一章，你看过修订痕迹、复核通过后才能签` });
+    }
+    const mine = so?.sign_conflicts || [];
+    if (mine.length && status !== "review") {
+      out.push({ key: "sep", wait: true, text: `你起草或改过第 ${mine.join("、")} 章，需另一位项目经理复核后才能签`, hint: so?.sign_block || "" });
+    }
+  }
   if (status === "review") {
     if (isManager) out.push({ key: "sign", act: "sign", text: "签署", hint: so?.sign_block || separationNote(so) || "签署后正文只读" });
     else out.push({ key: "sign", wait: true, text: "等项目经理签署", hint: separationNote(so) || "写签分离：另一位项目经理签" });

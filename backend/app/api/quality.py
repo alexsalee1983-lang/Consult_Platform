@@ -8,6 +8,7 @@ GET  /api/projects/{code}/deliverables/{dcode}/signoff            签署流程�
 POST /api/projects/{code}/deliverables/{dcode}/signoff/submit     顾问审核完成，提交签署（门禁不过 409）
 POST /api/projects/{code}/deliverables/{dcode}/signoff/sign       项目经理签署（非项目经理 403）
 POST /api/projects/{code}/deliverables/{dcode}/signoff/return     项目经理退回修改（必须写理由）
+POST /api/projects/{code}/deliverables/{dcode}/signoff/review     五期 A83：项目经理复核某章当前版本 {seq, version}（不能复核自己写的版本）
 
 四期 A26：
 GET  /api/projects/{code}/deliverables/{dcode}/revise             一键修订状态（最近一次任务、剩余机械问题、是否转人工）
@@ -24,7 +25,7 @@ POST /api/projects/{code}/gates/{phase}/sign                     按关口合签
 GET  /api/projects/{code}/deliverables/{dcode}/basis              签署锁定的依据清单、依据变化、进行中的更正版 / 增量版及增量段落
 POST /api/projects/{code}/deliverables/{dcode}/correction         项目经理一键生成更正版 / 增量版草稿（只改受影响段落）
 GET  /api/projects/{code}/baseline                                基线交付包：包版本、合并依据清单、各交付件状态
-签署接口另按写签分离阻断（对客户交付件，起草人、最后修改人不能签，403）。
+签署接口另按写签分离阻断（对客户交付件按章判断：起草人、最后修改人的章未经另一位项目经理复核不能签，403）。
 严格档 422。规则见 app/project/quality.py、app/project/revise.py。
 """
 from datetime import datetime
@@ -36,7 +37,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
-from ..models import QualityReview, ReviewWaiver, SignOff, User
+from ..models import Project, QualityReview, ReviewWaiver, SignOff, User
 from ..project import basis_lock
 from ..project import confirmations as conf_svc
 from ..project import deliverables as dsvc
@@ -112,6 +113,15 @@ class SignOffState(BaseModel):
     sign_block: str = ""              # 当前用户因写签分离不能签的原因；空 = 无冲突
     merged: bool = False              # 走核对与签署合并（D3）
     merged_ready: bool = False        # 现在就能一步签
+    # 五期 A83 按章复核
+    sign_conflicts: list[int] = []    # 当前用户因写签分离要先经他人复核的章
+    reviewable: list[dict] = []       # 当前用户可复核、且有项目经理等着的章 {seq, title, version, author, waiting}
+    section_reviews: list[dict] = []  # 当前有效的复核 {seq, version, actor}
+
+
+class SectionReviewIn(BaseModel):
+    seq: int = Field(ge=1)
+    version: int = Field(ge=1)
 
 
 class CommentIn(BaseModel):
@@ -197,6 +207,7 @@ def waive_issue(code: str, dcode: str, rid: int, body: WaiveIn, db: Session = De
 
 
 def _state(db: Session, d, user: User) -> SignOffState:
+    p, snap = db.get(Project, d.project_id), svc.snapshot(d)
     g = svc.gate(db, d)
     latest = svc.latest_review(db, d)
     drafters, last = svc.writers(d)
@@ -207,8 +218,13 @@ def _state(db: Session, d, user: User) -> SignOffState:
                         history=[_signoff(db, s) for s in svc.list_signoffs(db, d)],
                         drafters=sorted(drafters), last_modifiers=sorted(last),
                         separation_exempt=svc.separation_exempt(d),
-                        sign_block=svc.separation_conflict(d, user.username), merged=merged,
-                        merged_ready=merged and not svc.merged_check(db, d))
+                        sign_block=svc.separation_conflict(db, p, d, user.username), merged=merged,
+                        merged_ready=merged and not svc.merged_check(db, d),
+                        sign_conflicts=[seq for seq, _ in svc.section_conflicts(db, p, d, user.username)],
+                        reviewable=svc.reviewable_sections(db, p, d, user),
+                        section_reviews=[{"seq": int(seq), "version": snap[seq], "actor": a}
+                                         for seq, who in sorted(svc.section_reviews(db, d).items(), key=lambda x: int(x[0]))
+                                         for a in sorted(who)])
 
 
 @router.get("/{code}/deliverables/{dcode}/signoff", response_model=SignOffState)
@@ -243,6 +259,18 @@ def signoff_sign(code: str, dcode: str, body: CommentIn, db: Session = Depends(g
 def signoff_return(code: str, dcode: str, body: CommentIn, db: Session = Depends(get_db),
                    user: User = Depends(current_user)):
     return _act(svc.send_back, code, dcode, body, db, user)
+
+
+@router.post("/{code}/deliverables/{dcode}/signoff/review", response_model=SignOffState)
+def signoff_section_review(code: str, dcode: str, body: SectionReviewIn, db: Session = Depends(get_db),
+                           user: User = Depends(current_user)):
+    p, d = _load(db, code, dcode, user)
+    try:
+        svc.review_section(db, user, p, d, body.seq, body.version)
+    except svc.QualityError as e:
+        _raise(e)
+    db.refresh(d)
+    return _state(db, d, user)
 
 
 @router.post("/{code}/deliverables/{dcode}/signoff/merged", response_model=SignOffState)
