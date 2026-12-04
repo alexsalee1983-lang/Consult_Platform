@@ -159,3 +159,18 @@ test("A76 输出页同关口待签署合成一张卡：项目经理一次签完�
   expect(card.textContent).toContain("D3 提交后有修改");
   expect(card.querySelector("button").disabled).toBe(true);
 });
+
+test("六期 A75：输入页待你做读任务箱本项目条目（自评包催办），Agent 延迟不上页面", async () => {
+  stubAll();
+  stub.myTasks = async () => ({ tasks: [
+    { kind: "selfeval", ref_id: 2, project_code: "BANK-A", title: "客户自评包 SE-1（运维）已超时", link: "/project/BANK-A" },
+    { kind: "run_delay", ref_id: 1, project_code: "BANK-A", title: "交付链第 2 步 起草 延迟", link: "/project/BANK-A" },
+    { kind: "selfeval", ref_id: 3, project_code: "GRID-B", title: "别的项目自评包", link: "/project/GRID-B" }] });
+  const c = await render(<><ProjectRail code="BANK-A" /><InputPage code="BANK-A" /></>, "/project/BANK-A/input");
+  const q = c.querySelector('[data-desk="input"] [aria-label="待你做"]');
+  expect(q.querySelector("[data-n]").textContent).toBe("1");
+  expect(q.textContent).toContain("客户自评包 SE-1");
+  expect(q.textContent).not.toContain("延迟");
+  expect(q.querySelector('a[href="/project/BANK-A/input#stage-prep"]').textContent).toBe("去处理");
+  expect([...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent)[0]).toBe("输入1");
+});
