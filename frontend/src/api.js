@@ -490,6 +490,8 @@ export const api = {
   waive: (code, dcode, id, issue, reason) =>   // 项目经理驳回评审 Agent 的一条阻断
     request(`${dpath(code, dcode)}/reviews/${id}/waivers`, { method: "POST", body: JSON.stringify({ issue, reason }) }),
   signoff: (code, dcode) => request(`${dpath(code, dcode)}/signoff`),
+  // 五期 A54：本交付件待确认卡全部按推荐处理（按默认写法）
+  acceptRecommended: (code, dcode) => request(`${dpath(code, dcode)}/cards/accept-recommended`, { method: "POST" }),
   signoffAction: (code, dcode, action, comment = "") =>   // submit / sign / return
     request(`${dpath(code, dcode)}/signoff/${action}`, { method: "POST", body: JSON.stringify({ comment }) }),
   // 五期 A83：项目经理复核某章当前版本（写签分离按章判断）

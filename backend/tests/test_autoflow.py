@@ -118,7 +118,7 @@ def test_idle_review_then_gate_passes_auto_submit(review_model, monkeypatch):
 def test_l2_deliverable_not_auto_submitted(review_model):
     """决策记录 2026-11-18：D3、D4、D5、D7 为 L2，门禁通过也不自动提交，由顾问看过标出的问题后提交。"""
     _, code, member, _ = review_model
-    assert set(autoflow.auto_submit_codes()) == {"D1", "D2", "D6", "D8"}
+    assert set(autoflow.auto_submit_codes()) == {"D2", "D6", "D8"}   # 五期 A54：D1 改手动提交
     tq._draft(member, code)
     with SessionLocal() as db:
         p = _project(db, code)

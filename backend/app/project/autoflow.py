@@ -14,7 +14,7 @@
   发起人记为最后写入的人（交付链写入时是运行发起人）；不再是成员的不发起。
 - P10 门禁通过自动提交签署（after_review，评审完成时）：交付件在起草中、评审针对当前修订、门禁通过时，
   平台转为“待签署”，提交记录的提交人写 platform。签署、退回仍由项目经理做。
-  只对自主度 L3 的交付件（AUTO_SUBMIT_DELIVERABLES，默认 D1、D2、D6、D8）自动提交；D3、D4、D5、D7 为 L2，
+  只对自主度 L3 的交付件（AUTO_SUBMIT_DELIVERABLES，默认 D2、D6、D8；五期 A54 起 D1 手动提交）自动提交；D1、D3、D4、D5、D7 为 L2，
   门禁通过后停在起草中，由顾问看过标出的问题后提交（决策记录 2026-11-18）。
 
 审计照旧由 runs.start / quality.request_review / quality.submit 写，另记 trigger（哪条规则判的），不记原文。
