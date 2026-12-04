@@ -89,8 +89,8 @@ export default function KbReadiness({ embed = false }) {   // 五期 A52：嵌�
         </span>
       </section>
       {r.grids && (
-        <section className="pnl pad" aria-label="四格关键章节就绪度">
-          <h2 className="h2">四格关键章节就绪度</h2>
+        <section className="pnl pad" aria-label="产品 × 行业关键章节就绪度">
+          <h2 className="h2">产品 × 行业关键章节就绪度</h2>
           <table className="tbl">
             <thead><tr><th>四格</th><th>章节</th><th>就绪度</th><th>目标</th><th>差距</th><th>状态</th></tr></thead>
             <tbody>

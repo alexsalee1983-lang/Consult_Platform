@@ -20,8 +20,37 @@ def _p(db, industry: str, service: str = "SOC 运营体系设计") -> Project:
     return p
 
 
-def test_grids_fixed_four():
+def _fake_catalog():
+    from types import SimpleNamespace as N
+    prods = {c: N(code=c, status=st) for c, st in (("SOC", "ready"), ("ABC", "ready"), ("XYZ", "draft"))}
+    inds = {"BANK": N(code="BANK", name="银行", aliases=("银行", "商业银行"), status="ready", products=()),
+            "GOV": N(code="GOV", name="政务", aliases=("政务", "政府"), status="ready", products=("ABC",)),
+            "MED": N(code="MED", name="医疗", aliases=("医疗",), status="draft", products=())}
+    return N(products=prods, industries=inds)
+
+
+def test_grids_follow_catalog(monkeypatch):
+    """B53：格子 = 产品目录 ready 产品 × 已配置 ready 行业（行业限定了产品的只配那些产品）；配置读不出来退回四格。"""
+    monkeypatch.setattr(indicators_v4, "_catalog", _fake_catalog)
+    assert [g["key"] for g in indicators_v4.grid_rows()] == ["ABC·银行", "ABC·政务", "SOC·银行"]
+    monkeypatch.setattr(get_settings(), "kb_readiness_targets", "ABC·政务=0.5,IRE·电力=0.6")
+    assert indicators_v4.targets() == {"ABC·政务": 0.5}                    # 目标认所有已配置格子，没配置的格不认
+    with SessionLocal() as db:
+        assert indicators_v4.grid_of(db, _p(db, "政府", "ABC 新产品")) == "ABC·政务"   # 行业别名取行业配置
+        assert indicators_v4.grid_of(db, _p(db, "商业银行", "ABC 新产品")) == "ABC·银行"
+        assert indicators_v4.grid_of(db, _p(db, "政务")) == indicators_v4.OTHER      # SOC 没配政务
+        db.rollback()
+    rows = {r["key"]: r for r in indicators_v4.readiness_grids(
+        [{"product": "ABC", "industry": "政务", "chapters": [{"readiness": 0.4}]}])}
+    assert rows["ABC·政务"]["status"] == "below" and rows["SOC·银行"]["status"] == "na"
+    monkeypatch.setattr(indicators_v4, "_catalog", lambda: None)
     assert [g["key"] for g in indicators_v4.grid_rows()] == ["SOC·银行", "SOC·电力", "IRE·银行", "IRE·电力"]
+
+
+def test_grids_from_repo_catalog():
+    """仓库配置：银行、电力行业包限定 SOC、IRE，格子按配置得出（DSM 等没配行业包的产品不出格）。"""
+    keys = {g["key"] for g in indicators_v4.grid_rows()}
+    assert keys == {"SOC·银行", "SOC·电力", "IRE·银行", "IRE·电力"}
 
 
 def test_grid_of_project():
