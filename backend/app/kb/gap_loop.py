@@ -4,6 +4,7 @@
 
 ① feed：知识健康缺格 → 缺口。四格就绪度设了目标（KB_READINESS_TARGETS）且低于目标的格，对应评测集里没就绪的槽位
    （缺槽、已下线）按条目 key 登记“业务需求”缺口，写明缺哪类资料（need）；槽位补齐后自动关闭（published）。
+   已配置但没有评测集的格（B53）按 evalset:<产品>·<行业> 登记（need=评测集），不排进采集计划，有了评测集自动关闭。
 ② feed：交付件引用的知识编号库里没有 → 按编号登记“使用信号”缺口（只取来源标注里 found=false 的知识编号，
    不读章节正文；事件编号是交付件 id 的哈希，知识侧看不到项目）；条目入库后自动关闭。
    外部变化、生命周期两类信号的产生方也在 feed：
@@ -58,6 +59,7 @@ RECOMMEND_EVERY_DAYS = 7        # 同一缺口一周最多推荐一次
 ALARM_KINDS = {"zero_intake": "入库数为 0", "low_body": "正文率低于门槛"}
 _STD_CODE = re.compile(r"^(?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d", re.I)
 _SAMPLE_TYPES = ("TPL", "GLD", "CAS", "ENF", "BMK")
+EVALSET = "evalset:"   # 没有评测集的格的缺口键前缀（B53）；靠内容线补评测集，不交采集机
 
 
 def need_of(key: str, layer: str = "", doc_type: str = "") -> str:
@@ -91,11 +93,18 @@ def _readiness_signals(db: Session, today: date) -> tuple[list[acq.Signal], dict
     from . import readiness
 
     evalsets = readiness.matrix(db)["evalsets"]
-    below = [g for g in indicators_v4.readiness_grids(evalsets) if g["status"] == "below"]
+    grids = indicators_v4.readiness_grids(evalsets)
+    below = [g for g in grids if g["status"] == "below"]
     ref = f"ready-{today:%Y%m}"
     sigs: list[acq.Signal] = []
     need: dict[str, str] = {}
     seen: set[str] = set()
+    for g in grids:
+        key = f"{EVALSET}{g['product']}·{g['industry']}"
+        seen.add(key)
+        if g["status"] == "na":
+            need[key] = "评测集"
+            sigs.append(acq.Signal(key, "business", ref, impact=1))
     for g in below:
         for es in evalsets:
             if str(es.get("product", "")).upper() != g["product"] or es.get("industry", "") not in ("", g["industry"]):
@@ -173,18 +182,19 @@ def _ready_keys(db: Session, keys: list[str]) -> set[str]:
 
 def feed(db: Session, today: date, *, actor: str = "platform") -> dict[str, int]:
     """每周任务第一步：①②与外部变化、生命周期信号进缺口池；已补齐的自动关闭。返回各路数量。"""
-    r_sigs, r_need, _ = _readiness_signals(db, today)
+    r_sigs, r_need, seen = _readiness_signals(db, today)
     c_sigs, c_need = _citation_signals(db)
     b_sigs, b_need, due_ids = _basis_signals(db, today)
-    ready = _ready_keys(db, sorted({s.key for s in r_sigs + c_sigs}))
+    ready = _ready_keys(db, sorted({s.key for s in r_sigs + c_sigs if not s.key.startswith(EVALSET)}))
     r_sigs = [s for s in r_sigs if s.key not in ready]
     c_sigs = [s for s in c_sigs if s.key not in ready]
     sigs = r_sigs + c_sigs + b_sigs
     if sigs:
         gap_pool.record(db, sigs)
         _set_need(db, {**r_need, **c_need, **b_need})
-    closed = _close_filled(db, due_ids, actor=actor)
-    out = {"readiness": len({s.key for s in r_sigs}), "citation": len({s.key for s in c_sigs}),
+    no_evalset = {s.key for s in r_sigs if s.key.startswith(EVALSET)}
+    closed = _close_filled(db, due_ids, {k for k in seen if k.startswith(EVALSET)} - no_evalset, actor=actor)
+    out = {"readiness": len({s.key for s in r_sigs} - no_evalset), "evalset": len(no_evalset), "citation": len({s.key for s in c_sigs}),
            "external": len({s.key for s in b_sigs if s.kind == "external"}),
            "lifecycle": len({s.key for s in b_sigs if s.kind == "lifecycle"}), "closed": closed}
     if any(out.values()):
@@ -192,7 +202,7 @@ def feed(db: Session, today: date, *, actor: str = "platform") -> dict[str, int]
     return out
 
 
-def _close_filled(db: Session, due_ids: set[str], *, actor: str) -> int:
+def _close_filled(db: Session, due_ids: set[str], has_evalset: set[str] | frozenset[str] = frozenset(), *, actor: str) -> int:
     """缺口补上了就关（published）：业务需求 / 使用信号缺口的键已有现行条目；外部变化缺口的替代文件已入库；
     生命周期缺口的条目不再到期。有定时巡检信号（来源网址）的缺口归采集关闭，不在这里关。"""
     from . import citations
@@ -202,7 +212,7 @@ def _close_filled(db: Session, due_ids: set[str], *, actor: str) -> int:
     cand = [r for r in rows if set(r.kinds or {}) and set(r.kinds or {}) <= need_kinds]
     ready = _ready_keys(db, [r.gap_key for r in cand])
     docs = None
-    done: list[KbGap] = [r for r in cand if r.gap_key in ready]
+    done: list[KbGap] = [r for r in cand if r.gap_key in ready or r.gap_key in has_evalset]
     for r in rows:
         kinds = set(r.kinds or {})
         if kinds == {"external"} and not acq._url_parts(r.gap_key):
