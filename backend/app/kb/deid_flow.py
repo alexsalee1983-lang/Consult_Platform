@@ -7,6 +7,8 @@
    - 通过：报告 passed；投料改用去标识后的文件名；**原件和未去标识的解析结果从对象存储删除**，只留去标识后正文。
    - 退回：报告 rejected；原件、解析结果、去标识结果全部删除。
    复核人必须是知识管理员，且不能是上传者本人（与知识发布的双人审核一致）。
+4. 六期 B52 自动化：后台第一轮结论干净（通过 / 低风险、Agent 已复查、无组合风险和人工确认项、非低置信识别件）
+   且未被抽中抽检（按上传哈希确定、比例 KB_DEID_SAMPLE_RATE）的，由系统自动通过；其余照旧推人工确认（例外卡）。
 报告、审计、日志都不记原文和“原文 → 占位符”对照（sanitizer.md“边界与禁止”）。
 """
 from __future__ import annotations
@@ -17,6 +19,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..core import audit
+from ..core.config import get_settings
 from ..core.db import SessionLocal, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import KbDeidReport, KbUpload, User
@@ -25,6 +28,7 @@ from . import deid, deid_agent, deid_check, parse
 from .intake import AREA
 
 PENDING, PASSED, REJECTED, SUPERSEDED = "pending", "passed", "rejected", "superseded"
+AUTO_ACTOR = "system:deid-auto"
 
 
 class DeidFlowError(ValueError):
@@ -112,6 +116,28 @@ def decide(db: Session, up: KbUpload, reviewer: User, decision: str, comment: st
     if decision == "pass" and report.conclusion == "退回":
         raise DeidFlowError(409, "脱敏审查 Agent 结论为退回，不能直接通过；请补充替换词重跑，或退回")
 
+    return _apply(db, up, report, decision, reviewer.username, comment)
+
+
+def _sampled(up: KbUpload, rate: float) -> bool:
+    """按上传哈希确定是否抽中（可复现，不用随机数）。"""
+    return rate >= 1 or (rate > 0 and int((up.sha256 or "0")[:8].ljust(8, "0"), 16) / 0xFFFFFFFF < rate)
+
+
+def auto_pass_ok(up: KbUpload, report: KbDeidReport) -> bool:
+    s = get_settings()
+    if not s.kb_deid_auto_pass or report.status != PENDING or report.conclusion != "通过" or report.risk_level != "低":
+        return False
+    if report.agent_status != "ok" or report.combination_risks or report.manual_items:
+        return False
+    conf = json.loads(storage.get(AREA, up.parsed_key)).get("ocr_confidence")
+    if conf is not None and conf < s.kb_ocr_min_confidence:
+        return False
+    return not _sampled(up, s.kb_deid_sample_rate)
+
+
+def _apply(db: Session, up: KbUpload, report: KbDeidReport, decision: str, actor: str,
+           comment: str) -> KbDeidReport:
     raw_keys = [up.object_key, up.parsed_key]
     old_deid = db.scalars(select(KbDeidReport.deid_key).where(KbDeidReport.upload_id == up.id,
                                                              KbDeidReport.id != report.id)).all()
@@ -120,13 +146,14 @@ def decide(db: Session, up: KbUpload, reviewer: User, decision: str, comment: st
         if k:
             storage.delete(AREA, k)
     report.status = PASSED if decision == "pass" else REJECTED
-    report.reviewed_by, report.reviewed_at, report.comment = reviewer.username, utcnow(), comment[:1000]
+    report.reviewed_by, report.reviewed_at, report.comment = actor, utcnow(), comment[:1000]
     up.status = "deid_passed" if decision == "pass" else "deid_rejected"
     up.filename = report.safe_filename or up.filename
     up.raw_deleted_at = utcnow()
     db.commit()
-    audit.record(db, actor=reviewer.username, action="kb.deid_decision", result="allowed", upload_id=up.id,
-                 report_id=report.id, decision=decision, deleted_objects=len([k for k in delete_keys if k]))
+    audit.record(db, actor=actor, action="kb.deid_decision", result="allowed", upload_id=up.id,
+                 report_id=report.id, decision=decision, deleted_objects=len([k for k in delete_keys if k]),
+                 auto=actor == AUTO_ACTOR)
     return report
 
 
@@ -139,6 +166,8 @@ def _deid_job(payload: dict, ctx: jobs.JobContext) -> None:
         if up.status != "parsed":          # 已经做过（任务重复执行）或状态已变化
             return
         try:
-            run(db, up, actor=up.uploaded_by)
+            report = run(db, up, actor=up.uploaded_by)
+            if auto_pass_ok(up, report):
+                _apply(db, up, report, "pass", AUTO_ACTOR, "自动通过（B52）")
         except DeidFlowError as e:
             raise jobs.JobError(str(e), retry=False) from e

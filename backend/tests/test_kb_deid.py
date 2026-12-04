@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
-from app.kb import deid
+from app.kb import deid, deid_flow
 from app.kb.deid_agent import review
 from app.main import app
 from app.models import AuditLog, KbDeidReport, KbUpload
@@ -208,3 +208,31 @@ def test_reject_deletes_everything_and_agent_reject_blocks_pass(model):
     finally:
         uploader.__exit__(None, None, None)
         admin2.__exit__(None, None, None)
+
+
+CLEAN = json.dumps({"conclusion": "通过", "risk_level": "低", "residual_terms": [], "combination_risks": [],
+                    "manual_items": []}, ensure_ascii=False)
+
+
+@on_s3
+@pytest.mark.parametrize("rate,expect", [(0.0, "passed"), (1.0, "pending")])
+def test_b52_clean_report_auto_passes_unless_sampled(model, monkeypatch, rate, expect):
+    """六期 B52：规则+Agent+工具都干净的自动通过（原件照删），按配置比例抽检的留给人工确认。"""
+    model(CLEAN)
+    monkeypatch.setattr(get_settings(), "kb_deid_sample_rate", rate)
+    uploader = _client(("knowledge_admin",))
+    try:
+        text = f"# 值班复盘{rate}\n\n一级事件 15 分钟内响应，夜间先初筛。\n"
+        uid = _upload_and_process(uploader, text, "复盘.md")
+        rep = uploader.get(f"/api/kb/intake/{uid}/deid").json()
+        assert rep["status"] == expect, rep
+        with SessionLocal() as db:
+            up = db.get(KbUpload, uid)
+            if expect == "passed":
+                assert up.status == "deid_passed" and up.raw_deleted_at is not None
+                assert storage.stat("knowledge", up.object_key) is None
+                assert deid_flow.latest_report(db, uid).reviewed_by == deid_flow.AUTO_ACTOR
+            else:
+                assert up.status == "deid_pending" and up.raw_deleted_at is None
+    finally:
+        uploader.__exit__(None, None, None)
