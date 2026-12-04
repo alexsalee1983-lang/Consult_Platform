@@ -284,7 +284,7 @@ export default function KbReview() {
   const [tab, setTab] = useState(TABS.some(([k]) => k === urlTab) ? urlTab : params.get("version") ? "draft" : "queue");
   const [total, setTotal] = useState(null);
   const [list, setList] = useState([]);
-  const [batch, setBatch] = useState(params.get("batch") || "");   // 五期 A88：我的任务聚合卡带来的批次筛选
+  const [batch, setBatch] = useState(params.get("batch") || "");   // 五期 A93：我的任务聚合卡带来的批次筛选
   const [selected, setSelected] = useState(params.get("version") ? Number(params.get("version")) : null);
   const [v, setV] = useState(null);
   const [creating, setCreating] = useState(false);

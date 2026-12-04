@@ -1,0 +1,254 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>投料箱 demo</title><style>
+/* 令牌复制自 frontend/src/theme.css（暗色版） */
+:root{
+  --obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;
+  --ln:#232d3b;--ln2:#2e3a4b;
+  --tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+  --amber:#f5a524;--amber-d:rgba(245,165,36,.12);
+  --crim:#f0454f;--crim-d:rgba(240,69,79,.13);
+  --cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);
+  --ok:#3dd68c;--ok-d:rgba(61,214,140,.12);
+  --vio:#b49cff;--vio-d:rgba(180,156,255,.12);
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.6 "Inter","PingFang SC","Microsoft YaHei",sans-serif;display:flex;min-width:1440px}
+a{color:var(--cyan);text-decoration:none;cursor:pointer}
+.muted{color:var(--tx3)}.t2{color:var(--tx2)}.ok{color:var(--ok)}.am{color:var(--amber)}.cr{color:var(--crim)}.cy{color:var(--cyan)}.vi{color:var(--vio)}
+.hide{display:none!important}
+/* 左栏 */
+.side{width:200px;background:var(--s1);border-right:1px solid var(--ln);padding:16px 10px;min-height:100vh;flex-shrink:0;position:sticky;top:0;align-self:flex-start;display:flex;flex-direction:column}
+.logo{color:var(--tx);font-weight:700;font-size:14.5px;margin:0 6px 4px;display:flex;gap:8px;align-items:center}
+.logo i{width:22px;height:22px;border-radius:6px;background:var(--cyan-d);border:1px solid var(--cyan);display:inline-block}
+.who{margin:0 6px 10px;font-size:12px;color:var(--tx3)}
+.grp{font-size:11px;letter-spacing:.12em;color:var(--tx3);font-weight:600;margin:14px 0 4px 8px}
+.it{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:7px;color:var(--tx2)}
+.it:hover{color:var(--tx);background:var(--s2)}.it.on{color:var(--tx);background:var(--s3);box-shadow:inset 2px 0 0 var(--cyan)}
+.badge{font-size:11px;background:var(--crim-d);color:var(--crim);border-radius:9px;padding:0 7px;font-weight:700}
+.nw{font-size:10.5px;color:var(--ok);border:1px solid var(--ok);border-radius:4px;padding:0 4px;margin-left:6px}
+.side .foot{margin-top:auto;border-top:1px solid var(--ln);padding-top:10px}
+/* 主区 */
+.main{flex:1;padding:12px 26px 80px;min-width:0}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.meta{display:flex;gap:6px}
+.meta a{border:1px dashed var(--ln2);color:var(--tx3);padding:3px 10px;border-radius:6px;font-size:12px}
+.meta a.on{color:var(--amber);border-color:var(--amber)}
+.role{margin-left:auto;display:flex;gap:2px;background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:2px}
+.role a{padding:4px 11px;border-radius:6px;color:var(--tx3);font-size:12.5px}.role a.on{background:var(--s3);color:var(--cyan);font-weight:700}
+/* 统一页头 */
+.ph{border-bottom:1px solid var(--ln);padding-bottom:12px;margin-bottom:16px}
+.bc{font-size:12px;color:var(--tx3);margin-bottom:4px}.bc a{color:var(--tx2)}.bc i{font-style:normal;margin:0 6px;color:var(--ln2)}
+.phr{display:flex;align-items:flex-end;gap:14px}.phr h1{font-size:21px;margin:0}.phr .sub{color:var(--tx2);margin-top:2px}
+.acts{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{background:var(--cyan);color:var(--obs);font-weight:700;border-radius:7px;padding:6px 14px;display:inline-block;border:0}
+.btn2{border:1px solid var(--ln2);color:var(--tx);border-radius:7px;padding:5px 12px;display:inline-block;background:var(--s2)}
+.btn2.sm,.btn.sm{padding:3px 10px;font-size:12px}
+.btn.warn{background:var(--amber)}.btn.ok{background:var(--ok)}
+.seg{display:flex;gap:2px;background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:2px}
+.seg a{padding:3px 12px;border-radius:6px;color:var(--tx3)}.seg a.on{background:var(--s3);color:var(--tx);font-weight:700}
+/* 卡片与标签 */
+.card{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.lay{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:14px}
+.tag{font-size:11.5px;border-radius:4px;padding:1px 7px;font-weight:600;white-space:nowrap;display:inline-block}
+.tag.proj{background:var(--cyan-d);color:var(--cyan)}.tag.know{background:var(--vio-d);color:var(--vio)}
+.st{font-size:11.5px;border-radius:10px;padding:1px 9px;white-space:nowrap;display:inline-block;font-weight:600}
+.st.g{background:var(--ok-d);color:var(--ok)}.st.a{background:var(--amber-d);color:var(--amber)}.st.r{background:var(--crim-d);color:var(--crim)}.st.c{background:var(--cyan-d);color:var(--cyan)}.st.v{background:var(--vio-d);color:var(--vio)}.st.m{background:var(--s3);color:var(--tx3)}
+.kpi{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:12px 14px}.kpi b{font-size:24px;display:block;line-height:1.3}.kpi span{color:var(--tx3);font-size:12px}
+table.tb{width:100%;border-collapse:collapse}.tb th{color:var(--tx3);font-weight:600;font-size:12px;text-align:left;padding:7px 8px;border-bottom:1px solid var(--ln2)}.tb td{padding:8px;border-bottom:1px solid var(--ln);vertical-align:top}.tb tr.hov:hover td{background:var(--s2);cursor:pointer}
+.kv{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--ln)}.kv:last-child{border:0}
+.empty{border:1px dashed var(--ln2);border-radius:10px;padding:18px;text-align:center;color:var(--tx3)}
+.note{border-left:3px solid var(--amber);background:var(--amber-d);padding:8px 12px;border-radius:0 8px 8px 0;color:var(--tx2)}
+.note.c{border-color:var(--cyan);background:var(--cyan-d)}.note.g{border-color:var(--ok);background:var(--ok-d)}.note.v{border-color:var(--vio);background:var(--vio-d)}
+.bar{height:6px;background:var(--s3);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--cyan)}
+/* 任务卡 */
+.lvl{display:flex;align-items:center;gap:10px;margin:18px 0 8px}.lvl h2{font-size:15px;margin:0}.lvl .ln{flex:1;height:1px;background:var(--ln)}
+.lvl .dot{width:9px;height:9px;border-radius:50%}
+.typ{font-size:12px;color:var(--tx3);margin:8px 0 6px 2px;font-weight:600}
+.tcs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tc{background:var(--s1);border:1px solid var(--ln);border-left:3px solid var(--ln2);border-radius:9px;padding:10px 12px;cursor:pointer}
+.tc:hover{border-color:var(--ln2);background:var(--s2)}
+.tc.k-sign{border-left-color:var(--cyan)}.tc.k-appr{border-left-color:var(--vio)}.tc.k-exc{border-left-color:var(--crim)}.tc.k-mat{border-left-color:var(--amber)}
+.tch{display:flex;gap:6px;align-items:center}.tch .due{margin-left:auto;font-size:12px;color:var(--tx3)}.due.today{color:var(--crim)!important}
+.tt{font-weight:700;margin-top:4px}.tp{color:var(--tx2);font-size:12px}.tm{color:var(--tx3);font-size:12px;margin-top:2px}
+.tf{display:flex;justify-content:space-between;margin-top:6px;font-size:12px}.tf .go{color:var(--cyan)}
+.fl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.fl a{border:1px solid var(--ln2);color:var(--tx2);border-radius:14px;padding:2px 11px;font-size:12px}.fl a.on{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-d)}
+/* 抽屉 */
+.drawer{position:fixed;top:0;right:0;width:460px;height:100vh;background:var(--s2);border-left:1px solid var(--ln2);padding:18px 20px;overflow:auto;transform:translateX(100%);transition:transform .2s;z-index:20}
+.drawer.on{transform:none}
+.drawer .x{position:absolute;right:16px;top:14px;color:var(--tx3)}
+.drawer h2{font-size:16px;margin:0 0 4px}
+.mask{position:fixed;inset:0;background:var(--obs);opacity:.55;z-index:10}
+input.in,textarea.in,select.in{width:100%;background:var(--s1);border:1px solid var(--ln2);border-radius:7px;color:var(--tx);padding:6px 9px;font:inherit}
+textarea.in{min-height:70px}
+label.f{display:block;color:var(--tx3);font-size:12px;margin:10px 0 4px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--s3);border:1px solid var(--cyan);color:var(--tx);padding:8px 16px;border-radius:8px;display:none;z-index:30}
+/* 地图 */
+.map{display:grid;grid-template-columns:150px 30px 1fr 30px 1fr;gap:10px 0;align-items:stretch}
+.mrow{display:contents}
+.mn{border:1px solid var(--ln2);background:var(--s1);border-radius:8px;padding:6px 10px;font-size:12.5px;display:inline-flex;gap:6px;align-items:center;margin:3px 4px 3px 0}
+.mn.new{border-color:var(--ok);background:var(--ok-d)}.mn.mrg{border-color:var(--vio);background:var(--vio-d)}.mn.mov{border:1px dashed var(--amber);background:var(--amber-d);color:var(--tx2)}.mn.chg{border-color:var(--cyan)}
+.mn small{color:var(--tx3)}
+.mg{background:var(--s2);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;font-weight:700;display:flex;flex-direction:column;justify-content:center}
+.mg small{font-weight:400;color:var(--tx3)}
+.mc{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:8px 10px}
+.arr{display:flex;align-items:center;justify-content:center;color:var(--tx3);font-size:18px}
+.lg{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--tx2)}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--ln)}.flow:last-child{border:0}
+.flow .n{background:var(--s2);border:1px solid var(--ln2);border-radius:7px;padding:3px 9px;font-size:12.5px}
+.flow .a{color:var(--tx3)}
+.skel{display:grid;grid-template-columns:70px 1fr 90px;grid-template-rows:26px 1fr;gap:6px;height:150px}
+.skel div{border:1px dashed var(--ln2);border-radius:6px;font-size:11px;color:var(--tx3);display:flex;align-items:center;justify-content:center;text-align:center}
+.skel .s{grid-row:1/3}.skel .h{grid-column:2/4;border-color:var(--cyan);color:var(--cyan)}.skel .d{border-color:var(--vio);color:var(--vio)}
+/* 交付件 */
+.chain{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.chain div{background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:7px 8px;font-size:12px}
+.chain div b{display:block;font-size:12.5px}
+.chain .dn{border-color:var(--ok)}.chain .cur{border-color:var(--amber);background:var(--amber-d)}.chain .bl{border-color:var(--crim);background:var(--crim-d)}
+.doc{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:18px 24px;line-height:1.85}
+.doc h2{font-size:16px;margin:16px 0 6px}.doc sup{color:var(--cyan);cursor:pointer}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.four div{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:8px;font-size:12.5px}.four b{display:block;color:var(--tx3);font-size:11.5px}
+.toc a{display:flex;justify-content:space-between;padding:5px 8px;border-radius:6px;color:var(--tx2)}.toc a.on{background:var(--s3);color:var(--tx)}
+.step{display:flex;gap:8px;align-items:center;padding:5px 0}.step i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ln2);flex-shrink:0}.step.d i{background:var(--ok);border-color:var(--ok)}.step.c i{border-color:var(--amber);background:var(--amber-d)}
+/* 知识健康矩阵 */
+.mx td.cell{padding:5px}.cellb{border-radius:7px;padding:6px 8px;font-size:12px;cursor:pointer;border:1px solid transparent}
+.cellb.G{background:var(--ok-d);color:var(--ok)}.cellb.A{background:var(--amber-d);color:var(--amber)}.cellb.R{background:var(--crim-d);color:var(--crim);border-color:var(--crim)}
+.cellb small{display:block;color:var(--tx3)}
+.banner{display:flex;gap:12px;align-items:center;border-radius:10px;padding:10px 14px;margin-bottom:14px;border:1px solid var(--ok);background:var(--ok-d)}
+.banner.f{border-color:var(--cyan);background:var(--cyan-d)}
+.drop{border:2px dashed var(--ln2);border-radius:10px;padding:26px;text-align:center;color:var(--tx2)}
+.sw{display:inline-block;width:34px;height:18px;border-radius:10px;background:var(--s3);position:relative;vertical-align:middle;border:1px solid var(--ln2)}.sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--tx3)}
+.sw.on{background:var(--ok-d);border-color:var(--ok)}.sw.on::after{left:18px;background:var(--ok)}.sw.lock{opacity:.6}
+.snav a{display:block;padding:6px 10px;border-radius:7px;color:var(--tx2)}.snav a.on{background:var(--s3);color:var(--tx)}
+.hm{border-collapse:separate;border-spacing:4px;width:100%}.hm th{font-size:11.5px;color:var(--tx3);font-weight:600;padding:2px}.hm th.p{text-align:left;color:var(--tx);font-size:12.5px;white-space:nowrap}
+.hc{position:relative;border-radius:6px;padding:8px 2px;text-align:center;font-weight:700;font-size:12.5px;min-width:56px;cursor:pointer}
+.hc.g{background:var(--ok-d);border:1px solid var(--ok);color:var(--ok)}.hc.o{background:var(--amber-d);border:1px solid var(--amber);color:var(--amber)}.hc.r{background:var(--crim-d);border:1px solid var(--crim);color:var(--crim)}.hc.no{border-width:2px}.hc.n{background:var(--s2);border:1px dashed var(--ln2);color:var(--tx3);font-weight:400;font-size:11.5px;cursor:default}.hc.sel{outline:2px solid var(--cyan)}
+.stop{position:absolute;top:-9px;right:-6px;background:var(--crim);color:var(--obs);font-size:10.5px;font-weight:700;border-radius:8px;padding:0 5px;line-height:16px;white-space:nowrap}
+.lgd{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12px;color:var(--tx2);margin-bottom:12px}.sq{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.todo{background:var(--s2);border-left:3px solid var(--amber);border-radius:6px;padding:6px 10px;margin:6px 0;font-size:12.5px}.todo a{float:right}
+.sec{font-weight:700;margin:10px 0 4px;color:var(--tx2);font-size:12px}.fold{margin-top:10px}.fold summary{cursor:pointer;color:var(--cyan);font-size:12.5px}
+dl.kd{margin:6px 0 0;display:grid;grid-template-columns:60px 1fr;gap:2px 8px;font-size:12px}dl.kd dt{color:var(--tx3)}dl.kd dd{margin:0;color:var(--tx2)}
+.snav .h{font-size:11px;color:var(--tx3);margin:10px 0 4px 10px;letter-spacing:.1em}
+</style></head><body><style>
+.wrap{max-width:1480px;margin:0 auto;padding:22px 28px}
+.tl{list-style:none;margin:0;padding:0}.tl li{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:7px 0;border-bottom:1px dashed var(--ln);animation:fi .35s ease}
+.tl .dot{width:14px;height:14px;border-radius:50%;margin-top:3px;background:var(--ok)}.tl .warn .dot{background:var(--amber)}.tl .tstop .dot{background:var(--crim)}.tl .run .dot{background:var(--cyan);animation:pl 1s infinite}
+.tl b{font-size:13px}.tl .d{font-size:12.5px;color:var(--tx2);margin-top:2px}
+.chip{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:9px;background:var(--s3);color:var(--tx2);margin:2px 4px 0 0}
+.chip i{font-style:normal;color:var(--tx3);margin-left:3px}
+.res{border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13px}
+.res.ok{background:var(--ok-d);border:1px solid var(--ok)}.res.v{background:var(--vio-d);border:1px solid var(--vio)}.res.r{background:var(--crim-d);border:1px solid var(--crim)}.res.a{background:var(--amber-d);border:1px solid var(--amber)}
+.gp{border-left:3px solid var(--crim);background:var(--s2);border-radius:6px;padding:8px 10px;margin:8px 0;font-size:12.5px}.gp.done{border-left-color:var(--ok);opacity:.85}.gp.sel{outline:1px solid var(--cyan)}
+.drop.hov{border-color:var(--cyan);background:var(--cyan-d)}
+.sc{font-size:20px;font-weight:700}
+@keyframes fi{from{opacity:0;transform:translateY(4px)}to{opacity:1}}@keyframes pl{50%{opacity:.35}}
+.new td{background:var(--cyan-d)}
+</style>
+<div class="wrap">
+<div class="muted" style="font-size:12px">知识中心</div>
+<div style="display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--ln);padding-bottom:12px;margin-bottom:8px">
+ <div><h1 style="margin:2px 0 4px;font-size:22px">投料箱 <span class="st c" style="font-size:11px;vertical-align:4px">可交互 demo · 虚拟数据</span></h1><div class="t2">手上有好资料就投进来；项目里的经验结项时平台自动带走</div></div>
+ <a class="btn2" onclick="reset()">重置演示</a></div>
+<div class="muted" style="font-size:12px;margin-bottom:12px">授权：测试期 · 免授权</div>
+<div class="lay"><div class="stack">
+ <div class="card"><div id="drop" class="drop" style="padding:44px 20px;font-size:15px">拖进来就行，类型、标签、去标识都由平台自动处理<br><a class="btn" style="margin-top:14px" onclick="document.getElementById('fi').click()">选择文件</a><input id="fi" type="file" style="display:none" onchange="if(this.files[0])drop(this.files[0].name);this.value=''"></div>
+ <div id="pre"></div>
+ <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div><label class="f">来自哪个项目</label><select id="src" class="in" style="width:320px" onchange="srcChg()"><option value="o">平台外项目（填客户代号）</option><option value="n">不涉及客户</option><option value="p">平台上的项目：BANK-A · 等保 2.0 三级差距分析</option></select></div><input id="code" class="in" style="width:200px" placeholder="客户代号，如 MFG-C"></div>
+ <div id="ph" class="note v" style="display:none;margin-top:8px;font-size:12.5px">不用投，结项时平台会自动带走。</div>
+ <label style="display:block;margin-top:10px;font-size:13px"><input type="checkbox" id="gold"> 我觉得可以推荐为黄金样例 <span class="muted" style="font-size:11.5px">选填，供 Agent 参考；是否入选由平台比较后专家认可</span></label>
+ <div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--ln)"><span class="muted" style="font-size:12px">示例文件（一键投）：</span>
+  <a class="btn2 sm" onclick="play('a')">SOC 告警分级做法（MFG-C 项目复盘）.docx</a> <a class="btn2 sm" onclick="play('b')">应急演练脚本模板.docx</a> <a class="btn2 sm" onclick="play('c')">核心网络拓扑.vsdx</a> <a class="btn2 sm" onclick="play('w')">某厂商白皮书.pdf（挂不上）</a> <a class="btn2 sm" onclick="$('gold').checked=true;play('g')">D4 第 3 章草稿.docx（勾推荐、核不到签章）</a></div></div>
+ <div class="card" id="tlc" style="display:none"><h3 id="tlh"></h3><div class="muted" style="font-size:12px;margin-bottom:6px">这些都是平台自动做的，你不用管。</div><ul class="tl" id="tl"></ul><div id="res"></div></div>
+ <div class="card"><h3>我投的</h3><table class="tb"><thead><tr><th>名称</th><th>状态</th><th style="width:90px">被引用</th></tr></thead><tbody id="mine"></tbody></table></div>
+</div>
+<div class="stack"><div class="card"><h3>现在最缺</h3><div id="gaps"></div><div class="muted" style="font-size:12px;margin-top:6px">来自健康总览里“不能写”的格子，最多 3 条。</div></div>
+ <div class="card" id="cellc"><h3>健康总览 · 格子</h3><div id="cell"></div></div>
+ <div class="card" id="taskc" style="display:none"><h3>专家乙 · 我的任务（预览）</h3><div id="task"></div></div></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const MINE0=[['SOC 告警分级做法.md','g','已发布','',14],['D4 第 3 章样例.docx','c','已收','',0],['数据分级培训课件.pptx','r','退回','和已有课件重复',0]];
+let mine,gaps,sel,timers=[];
+const G0=()=>[{k:'SOC × 监测与运营',cp:'SOC.MET.05-b 告警分级与响应时限',why:'缺告警分级评分锚定 · BANK-A 12-15 开工要用',sc:41,done:false},{k:'IRE × 风险与合规',cp:'IRE.RSK.02-a 事件分级判定依据',why:'缺必填检查点 2 个 · GRID-B 12-20 开工要用',sc:47,done:false},{k:'DSM × 数据与个信',cp:'DSM.DAT.01-c 数据分级口径',why:'依据有新版，旧条目作废 · MFG-C 商机 01 月',sc:35,done:false}];
+const S={
+ a:{f:'SOC 告警分级做法（MFG-C 项目复盘）.docx',src:'o',code:'MFG-C',steps:[
+  ['入口检查','转纯文字 6 页 · 机密级检测未命中 · AI 指令检测未命中'],
+  ['授权','测试期 · 免授权（MFG-C 经验积累授权台账：未撤回）'],
+  ['去标识','客户名、人名已替换 3 处；人员规模改为区间“30～40 人”'],
+  ['识别类型与 8 标签','<span class="chip">类型 公司做法 + 踩坑复盘<i>0.93</i></span><span class="chip">产品 SOC<i>0.97</i></span><span class="chip">行业 制造<i>0.91</i></span><span class="chip">地区 中国大陆<i>0.95</i></span><span class="chip">控制项 监测与运营<i>0.88</i></span><span class="chip">来源 项目复盘<i>0.99</i></span><span class="chip">授权 台账带出<i>—</i></span><span class="chip">有效期 24 个月<i>0.90</i></span>'],
+  ['挂本体','MOUNT'],
+  ['去重选优','与已有 SOC 告警分级条目比对：新增评分锚定 3 条，无重复'],
+  ['审核','程序校验通过 · 模型甲、模型乙两家审核一致'],
+ ],res:'a'},
+ b:{f:'应急演练脚本模板.docx',src:'n',steps:[
+  ['入口检查','转纯文字 11 页 · 机密级检测未命中 · AI 指令检测未命中'],
+  ['授权','测试期 · 免授权（不涉及客户）'],
+  ['去标识','未发现客户名、人名，0 处替换'],
+  ['识别类型与 8 标签','<span class="chip">类型 模板与制度母版（公司方法）<i>0.95</i></span><span class="chip">产品 IRE<i>0.98</i></span><span class="chip">行业 通用<i>0.86</i></span><span class="chip">地区 中国大陆<i>0.90</i></span><span class="chip">控制项 事件响应与报告<i>0.92</i></span><span class="chip">来源 公司内部<i>0.99</i></span><span class="chip">授权 不涉及<i>—</i></span><span class="chip">有效期 24 个月<i>0.88</i></span>'],
+  ['挂本体','MOUNT'],
+  ['去重选优','替换旧版演练脚本模板（旧版下线，引用自动迁移）'],
+  ['审核','程序校验通过 · 模型甲、模型乙两家审核一致'],
+ ],res:'b'},
+ c:{f:'核心网络拓扑.vsdx',src:'o',code:'GRID-B',steps:[['入口检查','STOP']],res:'c'},
+ g:{f:'D4 第 3 章草稿.docx',src:'n',steps:[
+  ['入口检查','转纯文字 18 页 · 机密级检测未命中 · AI 指令检测未命中'],
+  ['授权','测试期 · 免授权（不涉及客户）'],
+  ['去标识','客户名已替换 2 处'],
+  ['识别类型与 8 标签','GOLDNO'],
+  ['挂本体','<div class="d">→ <span class="mono">SOC.MET.05</span> 写法参考（D4 第 3 章）</div>'],
+  ['去重选优','与已有写法参考比对：新增 1 条'],
+  ['审核','程序校验通过 · 模型甲、模型乙两家审核一致'],
+ ],res:'g'},
+ w:{f:'某厂商白皮书.pdf',src:'n',steps:[
+  ['入口检查','转纯文字 24 页 · 机密级检测未命中 · AI 指令检测未命中'],
+  ['授权','测试期 · 免授权（不涉及客户）'],
+  ['去标识','未发现客户名、人名，0 处替换'],
+  ['识别类型与 8 标签','<span class="chip">类型 行业参考资料<i>0.71</i></span><span class="chip">产品 未识别<i>0.42</i></span><span class="chip">来源 厂商资料（S4）<i>0.90</i></span>'],
+  ['挂本体','WAIT'],
+ ],res:'w'}};
+function mountTxt(k){const g=sel!=null?gaps[sel]:null;
+ if(k==='a'){const pre=g&&sel===0?'<div class="d" style="color:var(--cyan)">按你选的缺口预填，Agent 已核对</div>':'';return `${pre}<div class="d">一份拆成 2 条：</div><div class="d">① 公司做法 → <span class="mono">SOC.MET.05-b</span> 检查点“告警分级与响应时限”（评分锚定 3 条）</div><div class="d">② 踩坑复盘 → <span class="mono">SOC.ORG.03</span> 检查点“人员配比与轮休”</div>`}
+ if(k==='b')return `<div class="d">→ <span class="mono">IRE.EXR.02</span> 检查点“应急演练计划与脚本”</div>`;
+ return '';}
+function row(r,isNew){const st=r[1]==='r'?`<span class="st r">退回</span> <span class="t2">${r[3]}</span>`:`<span class="st ${r[1]}">${r[2]}</span>${r[3]&&r[1]!=='r'?` <span class="t2">${r[3]}</span>`:''}`;return `<tr class="${isNew?'new':''}"><td>${r[0]}</td><td>${st}</td><td>${r[r.length-1]}</td></tr>`}
+function renderMine(n){$('mine').innerHTML=mine.map((r,i)=>row(r,i<n)).join('')}
+function renderGaps(){$('gaps').innerHTML=gaps.map((g,i)=>`<div class="gp ${g.done?'done':''} ${sel===i?'sel':''}"><b>${g.k}</b> ${g.done?'<span class="st g">已补</span>':''}<br><span class="muted">${g.why}</span><div style="margin-top:6px">${g.done?'<span class="muted">已挂到 '+g.cp.split(' ')[0]+'</span>':`<a class="btn2 sm" onclick="pick(${i})">${sel===i?'已选，去投':'补这个'}</a> <a class="btn2 sm" onclick="toast('已忽略')">忽略</a>`}</div></div>`).join('');
+ const g=gaps[0];$('cell').innerHTML=`<div style="display:flex;align-items:center;gap:12px"><div class="hc ${g.done?'r':'r no'}" style="min-width:70px;padding:12px 4px;font-size:18px">${g.done?'':'<span class="stop">⛔不能写</span>'}${g.sc}</div><div><b>${g.k}</b><div class="muted" style="font-size:12.5px">${g.done?'够不够 41 → 63，解除“不能写”，变为“能写但把握不大”；评分锚定待专家认可后再重算':'格内数字 = 最差一维得分（够不够 41）'}</div></div></div>`}
+function pick(i){sel=i;renderGaps();$('pre').innerHTML=`<div class="note c" style="margin:10px 0 0;font-size:12.5px">补：${gaps[i].k} · 已预填挂到 <span class="mono">${gaps[i].cp}</span>，投完自动核对</div>`;$('drop').scrollIntoView({block:'center'})}
+function srcChg(){$('ph').style.display=$('src').value==='p'?'block':'none';$('code').style.display=$('src').value==='o'?'':'none'}
+function drop(name){const n=name;const k=/拓扑/.test(n)?'c':/白皮书/.test(n)?'w':/(做法|复盘|SOC)/i.test(n)?'a':'b';play(k,false,n)}
+function clearT(){timers.forEach(clearTimeout);timers=[]}
+function play(k,instant,fname){clearT();const s=S[k];$('src').value=s.src;$('code').value=s.code||'';srcChg();
+ if($('src').value==='p'){toast('平台上的项目不用投');return}
+ $('tlc').style.display='';$('tlh').innerHTML=`处理中：${fname||s.f}`;$('tl').innerHTML='';$('res').innerHTML='';
+ const steps=s.steps.slice();
+ const add=(i)=>{if(i>=steps.length){finish(k,fname||s.f);return}
+  const [t,d]=steps[i];let cls='',dd=d;
+  if(d==='STOP'){cls='tstop';dd='转纯文字 1 页 · <b style="color:var(--crim)">机密级检测命中：完整网络拓扑与 IP 规划</b> · 原文不保存'}
+  else if(d==='MOUNT')dd=mountTxt(k);
+  else if(d==='GOLDNO')dd='<span class="chip">类型 交付件章节<i>0.90</i></span><span class="chip">产品 SOC<i>0.95</i></span><span class="chip">交付件 D4 第 3 章<i>0.92</i></span><div class="d" style="color:var(--amber)">投料人推荐黄金样例 → Agent 核对：签章页 ✗（未找到）、版本 草稿 → 降为写法参考，自动发布</div>';
+  if(k==='a'&&t==='识别类型与 8 标签'&&$('gold').checked)dd='<div class="d">'+dd+'</div><div class="d" style="color:var(--vio)">投料人推荐黄金样例 → Agent 核对：签章页 ✓、版本终版 ✓ → 候选黄金样例（D4 第 3 章，同章现有 2 份，比较后入选）</div>';
+  else if(d==='WAIT'){cls='warn';dd='没找到能挂的控制项（最高匹配 0.38）→ 进待挂载池，60 天内有缺口匹配时自动挂上，不打扰你'}
+  $('tl').insertAdjacentHTML('beforeend',`<li class="${cls}"><span class="dot"></span><div><b>${t}</b>${dd.startsWith('<div')?dd:`<div class="d">${dd}</div>`}</div></li>`);
+  instant?add(i+1):timers.push(setTimeout(()=>add(i+1),600))};
+ add(0)}
+function finish(k,f){let r,html;
+ if(k==='a'){html=`<li><span class="dot"></span><div><b>结果</b><div class="d">踩坑复盘 自动发布；公司做法 进专家认可</div></div></li>`;
+  r=`<div class="res ok">踩坑复盘（SOC.ORG.03）已自动发布，可被引用。</div><div class="res v">公司做法（SOC.MET.05-b）需要公司经验认可：已生成认可卡 → <b>专家乙的我的任务</b>。认可后才发布，你不用跟进。</div>`+($('gold').checked?`<div class="res v">黄金样例（D4 第 3 章）比较后入选：已生成<b>黄金样例认可卡 → 专家乙</b>。</div>`:'');
+  mine.unshift([f.replace('.docx','')+' · 公司做法','v','已收','等专家认可',0],[f.replace('.docx','')+' · 踩坑','g','已发布','',0]);renderMine(2);
+  $('taskc').style.display='';$('task').innerHTML=`<div class="tc k-appr" style="cursor:default"><div class="tch"><span class="tag know">知识</span><span class="muted" style="font-size:12px">认可</span><span class="due">12-10</span></div><div class="tt">认可 SOC 告警分级评分锚定（3 条）</div><div class="tp">SOC × 监测与运营</div><dl class="kd"><dt>为什么</dt><dd>BANK-A 12-15 开工，D4 第 3 章要用</dd><dt>初稿</dt><dd>来自投料，Agent 已整理，改稿认可即可</dd><dt>预计耗时</dt><dd>15 分钟</dd><dt>截止</dt><dd>12-10</dd></dl></div>`+($('gold').checked?`<div class="tc k-appr" style="cursor:default;margin-top:8px"><div class="tch"><span class="tag know">知识</span><span class="muted" style="font-size:12px">认可 · 黄金样例</span><span class="due">12-12</span></div><div class="tt">认可黄金样例：D4 第 3 章（MFG-C 复盘）</div><dl class="kd"><dt>为什么</dt><dd>同章现有 2 份，比较后入选，替换较弱一份</dd><dt>初稿</dt><dd>Agent 已列比较要点</dd><dt>预计耗时</dt><dd>15 分钟</dd><dt>截止</dt><dd>12-12</dd></dl></div>`:'');
+  if(sel===0){gaps[0].done=true;gaps[0].sc=63;sel=null;$('pre').innerHTML=''}}
+ else if(k==='b'){html=`<li><span class="dot"></span><div><b>结果</b><div class="d">自动发布 · 已抽中抽检（20%），不影响使用</div></div></li>`;r=`<div class="res ok">应急演练脚本模板 已自动发布到 IRE.EXR.02。<span class="t2">已抽中抽检，不影响使用。</span></div>`;mine.unshift([f,'g','已发布','已抽中抽检，不影响使用',0]);renderMine(1)}
+ else if(k==='g'){html=`<li><span class="dot"></span><div><b>结果</b><div class="d">降为写法参考，自动发布</div></div></li>`;r=`<div class="res ok">没核到签章页，不作黄金样例；已作为写法参考自动发布。你的推荐已记下，不用再做什么。</div>`;mine.unshift([f,'g','已发布','作写法参考',0]);renderMine(1)}
+ else if(k==='c'){html='';r=`<div class="res r"><b>退回：</b>含完整网络拓扑与 IP 规划，属机密级，不收。文件没进平台，原文不保存；审计只记长度、摘要哈希和命中类别。</div>`;mine.unshift([f,'r','退回','含完整网络拓扑，不收',0]);renderMine(1)}
+ else{html=`<li class="warn"><span class="dot"></span><div><b>结果</b><div class="d">已收，暂放待挂载池</div></div></li>`;r=`<div class="res a">已收，暂时没有对应的控制项，放进待挂载池；有缺口匹配时自动挂上，不需要你做什么。</div>`;mine.unshift([f,'c','已收','',0]);renderMine(1)}
+ $('tl').insertAdjacentHTML('beforeend',html);$('res').innerHTML=r;$('tlh').innerHTML=`处理完成：${f}`;renderGaps()}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--s3);border:1px solid var(--ln2);padding:8px 14px;border-radius:8px;z-index:99';document.body.appendChild(t);setTimeout(()=>t.remove(),1600)}
+function reset(){clearT();mine=MINE0.map(r=>r.slice());gaps=G0();sel=null;$('gold').checked=false;$('pre').innerHTML='';$('tlc').style.display='none';$('taskc').style.display='none';renderMine(0);renderGaps();srcChg()}
+const dz=$('drop');['dragenter','dragover'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.add('hov')}));['dragleave','drop'].forEach(e=>dz.addEventListener(e,ev=>{ev.preventDefault();dz.classList.remove('hov')}));dz.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)drop(f.name)});
+reset();
+const h=new URLSearchParams(location.hash.slice(1));if(h.get('gold'))$('gold').checked=true;if(h.get('gap')!==null)pick(+h.get('gap'));if(h.get('play'))play(h.get('play'),true);
+</script>
+</body></html>

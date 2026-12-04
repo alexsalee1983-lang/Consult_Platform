@@ -1,4 +1,4 @@
-"""五期 A88：我的任务里知识待办按入库批次（KbVersion.batch_key）聚合成一张卡，不再一条版本一张。"""
+"""五期 A93：我的任务里知识待办按入库批次（KbVersion.batch_key）聚合成一张卡，不再一条版本一张。"""
 import secrets
 
 from app.core.db import SessionLocal

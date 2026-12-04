@@ -44,7 +44,7 @@ class TaskOut(BaseModel):
     action: str = ""
     impact_text: str = ""
     minutes: int = 0
-    count: int = 1             # 五期 A88：同批次知识待办聚合，一张卡代表几条
+    count: int = 1             # 五期 A93：同批次知识待办聚合，一张卡代表几条
     batch: str = ""
 
 

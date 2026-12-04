@@ -113,7 +113,7 @@ class Task:
     supplement: str = ""
     impact_text: str = ""
     act: str = ""                                      # 按单条定的按钮文字，空则按类别
-    count: int = 1                                     # 五期 A88：一张卡代表几条（同批次知识待办聚合）
+    count: int = 1                                     # 五期 A93：一张卡代表几条（同批次知识待办聚合）
     batch: str = ""                                    # 知识待办所属入库批次（KbVersion.batch_key）
     tab: str = ""                                      # 审批队列页签，聚合卡的链接用
 
@@ -246,7 +246,7 @@ GROUP_TAB = {"kb_content": "queue", "kb_compliance": "queue"}   # 审批队列�
 
 
 def _group_kb(tasks: list[Task]) -> list[Task]:
-    """五期 A88：同一入库批次（batch_key）、同类别、同页签的知识待办聚合成一张卡（链接带批次筛选）。
+    """五期 A93：同一入库批次（batch_key）、同类别、同页签的知识待办聚合成一张卡（链接带批次筛选）。
     影响、不确定度取批内最大（不累加，免得整批压过其他卡）；预计分钟按条数合计；整批卡不能退回。"""
     buckets: dict[tuple[str, str, str], list[Task]] = {}
     for t in tasks:

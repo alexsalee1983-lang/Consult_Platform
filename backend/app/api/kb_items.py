@@ -412,7 +412,7 @@ def review_queue(limit: int = Query(200, ge=1, le=500), offset: int = Query(0, g
                  db: Session = Depends(get_db), user: User = Depends(current_user)):
     _knowledge_only(db, user)
     stmt = select(KbVersion).where(KbVersion.status == "in_review")
-    if batch:                                   # 五期 A88：我的任务按批次聚合的卡点进来，只看该入库批次
+    if batch:                                   # 五期 A93：我的任务按批次聚合的卡点进来，只看该入库批次
         stmt = stmt.where(KbVersion.batch_key == batch)
     return _page(db, stmt.order_by(KbVersion.submitted_at, KbVersion.id), limit, offset)
 
