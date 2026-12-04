@@ -20,6 +20,7 @@ import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
 import KbRules from "./pages/KbRules.jsx";
 import SystemHub from "./pages/SystemHub.jsx";
+import PlatformSettings from "./pages/Settings.jsx";
 import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
@@ -145,6 +146,7 @@ export default function App() {
           <Route path="/kb/extraction" element={<RequireKnowledge><KbExtraction /></RequireKnowledge>} />
         </Route>
         <Route path="/system" element={<SystemHub />} />
+        <Route path="/settings" element={<PlatformSettings />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
         <Route path="/admin/users" element={<RequireSysAdmin><Users /></RequireSysAdmin>} />
         <Route path="/admin/models" element={<RequireSysAdmin><Models /></RequireSysAdmin>} />

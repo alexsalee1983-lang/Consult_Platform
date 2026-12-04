@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
-import { hasBusinessRole, hasRole, isKnowledge, PASSWORD_PATH, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, hasRole, isKnowledge, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { systemPagesFor } from "../pages/SystemHub.jsx";
 import { actionableCount } from "../tasks/view.js";
@@ -52,10 +52,10 @@ function navGroups(user, todo) {
       // #695（负责人 12-03 自测）：审批队列、专家工作台回到左栏，按角色可见（工作台只给知识专家，与后端一致）
       ...(isKnowledge(user) ? [{ to: "/kb/review", icon: "review", label: "审批队列" }] : []),
       ...(hasRole(user, "knowledge_expert") ? [{ to: "/kb/bench", icon: "doc", label: "专家工作台" }] : []),
-      ...(lead ? [{ to: "/kb/rules", icon: "doc", label: "规划与规则" }] : []),
     ] },
     systemPagesFor(user).length > 0 && { key: "sys", name: "系统", icon: "audit", items: [{ to: "/system", icon: "audit", label: "运行与审计" }] },
-    { key: "me", name: "账户", icon: "key", items: [{ to: PASSWORD_PATH, icon: "key", label: "修改口令" }] },
+    // 六期 A88：修改口令、规划与规则收进设置（路由不变），设置放左栏底部，所有角色都有
+    { key: "set", name: "设置", icon: "gear", items: [{ to: "/settings", icon: "gear", label: "设置" }] },
   ].filter(Boolean);
 }
 
