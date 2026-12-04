@@ -149,6 +149,9 @@ class Task:
     draft: str = ""
     layer: str = ""
     priority: float = 0.0
+    count: int = 1                                     # 五期 A93：一张卡代表几条（同批次知识待办聚合）
+    batch: str = ""                                    # 知识待办所属入库批次（KbVersion.batch_key）
+    tab: str = ""                                      # 审批队列页签，聚合卡的链接用
 
     @property
     def action(self) -> str:
@@ -156,7 +159,7 @@ class Task:
 
     @property
     def minutes(self) -> int:
-        return MINUTES.get(self.kind, 3)
+        return MINUTES.get(self.kind, 3) * self.count
 
     @property
     def domain(self) -> str:
@@ -291,7 +294,8 @@ def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | 
     link = KB_LINK.get(tab, "/kb/review").format(id=v.id)
     return Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
                 impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
-                fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "")
+                fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
+                batch=v.batch_key, tab=tab)
 
 
 def _norm(kind: str) -> str:
@@ -343,8 +347,53 @@ def cap_knowledge(ranked: list[Task], cap: int) -> tuple[list[Task], int]:
     return shown, max(n - cap, 0)
 
 
+GROUP_KINDS = {"kb_content": "待内容审核", "kb_compliance": "待合规审核", "sample": "待抽检", "recheck": "待复审"}
+GROUP_MIN = 5                                          # 同批次待办达到这个数才聚合；更少的仍一条一卡，可单条退回
+GROUP_TAB = {"kb_content": "queue", "kb_compliance": "queue"}   # 审批队列页签（内容、合规都在“待审”）
+
+
+def _group_kb(tasks: list[Task]) -> list[Task]:
+    """五期 A93：同一入库批次（batch_key）、同类别、同页签的知识待办聚合成一张卡（链接带批次筛选）。
+    影响、不确定度取批内最大（不累加，免得整批压过其他卡）；预计分钟按条数合计；整批卡不能退回。"""
+    buckets: dict[tuple[str, str, str], list[Task]] = {}
+    for t in tasks:
+        if t.kind in GROUP_KINDS and t.batch:
+            buckets.setdefault((t.kind, GROUP_TAB.get(t.kind) or t.tab, t.batch), []).append(t)
+    merged: dict[int, Task] = {}
+    for (kind, tab, batch), rows in buckets.items():
+        if len(rows) < GROUP_MIN:
+            continue
+        rows.sort(key=lambda t: t.ref_id)
+        merged[id(rows[0])] = Task(
+            kind=kind, ref_id=rows[0].ref_id, title=f"批次 {batch} · {len(rows)} 条{GROUP_KINDS[kind]}",
+            link=f"/kb/review?tab={tab}&batch={batch}", impact=max(t.impact for t in rows),
+            uncertainty=max(t.uncertainty for t in rows), created_ts=min(t.created_ts for t in rows),
+            count=len(rows), batch=batch, tab=tab,
+            situation=f"同一入库批次的 {len(rows)} 条知识条目{GROUP_KINDS[kind]}",
+            impact_text=f"涉及 {len(rows)} 条知识条目")
+        for t in rows[1:]:
+            merged[id(t)] = None                       # type: ignore[assignment]
+    out: list[Task] = []
+    for t in tasks:
+        if id(t) in merged:
+            if merged[id(t)] is not None:
+                out.append(merged[id(t)])
+        else:
+            out.append(t)
+    return out
+
+
 def collect(db: Session, user: User, routed: bool = False) -> list[Task]:
-    """routed=True（“我的任务”列表）：知识审核 / 抽检 / 复查卡只给分派到的那一人；False（退回、专家工作台等
+    """我的任务清单：知识待办按批次聚合后的卡片（清单、角标用）；routed 见 collect_items。"""
+    out = _group_kb(collect_items(db, user, routed))
+    for t in out:
+        t.fill()
+    return out
+
+
+def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
+    """逐条的待办（不聚合）：退回、专家工作台按单条版本取，用这个。
+    routed=True（“我的任务”列表，A84）：知识审核 / 抽检 / 复查卡只给分派到的那一人；False（退回、专家工作台等
     处理入口）：照旧按角色判定能否处理，分派只管谁的清单里出现，不收紧处理权限。"""
     roles = roles_of(db, user.id)
     me = user.username
@@ -564,7 +613,7 @@ def return_task(db: Session, user: User, kind: str, ref_id: int, reason: str) ->
     if db.scalar(select(TaskReturn.id).where(TaskReturn.kind.in_(same), TaskReturn.ref_id == ref_id,
                                              TaskReturn.status.in_(PENDING_RETURN))):
         raise TaskError(409, "已退回，等 Agent 重写")
-    task = next((t for t in collect(db, user)
+    task = next((t for t in collect_items(db, user)
                  if _norm(t.kind) == _norm(kind) and t.ref_id == ref_id and not t.blocked), None)
     if task is None:
         raise TaskError(404, "没有这项待办")

@@ -284,6 +284,7 @@ export default function KbReview() {
   const [tab, setTab] = useState(TABS.some(([k]) => k === urlTab) ? urlTab : params.get("version") ? "draft" : "queue");
   const [total, setTotal] = useState(null);
   const [list, setList] = useState([]);
+  const [batch, setBatch] = useState(params.get("batch") || "");   // 五期 A93：我的任务聚合卡带来的批次筛选
   const [selected, setSelected] = useState(params.get("version") ? Number(params.get("version")) : null);
   const [v, setV] = useState(null);
   const [creating, setCreating] = useState(false);
@@ -295,21 +296,21 @@ export default function KbReview() {
     setError("");
     if (tab === "confirm" || tab === "manual") return;
     const offset = append ? list.length : 0;
-    const page = { limit: PAGE, offset };
+    const page = { limit: PAGE, offset, ...(batch ? { batch } : {}) };
     const merge = (rows) => { setList(append ? [...list, ...rows] : rows); return rows.length === PAGE; };
     try {
       setTotal(null);
       if (tab === "queue" || tab === "recheck") {
         const r = await (tab === "queue" ? api.kbQueue(page) : api.kbRecheckQueue(page));
         merge(r.items); setTotal(r.total); setMore(offset + r.items.length < r.total);
-      } else if (tab === "sample") { const s = await api.kbSamples(); setStats(s); setList(s.items); setMore(false); }
+      } else if (tab === "sample") { const s = await api.kbSamples(batch ? { batch } : {}); setStats(s); setList(s.items); setMore(false); }
       else if (tab === "published") setMore(merge(await api.kbVersions({ status: "published", ...page })));
       else setMore(merge(await api.kbVersions({ status: tab, mine: true, ...page })));
     } catch (e) {
       setError(e.message);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, list.length]);
+  }, [tab, list.length, batch]);
   const loadV = useCallback(async (id) => {
     if (!id) { setV(null); return; }
     try {
@@ -320,7 +321,7 @@ export default function KbReview() {
   }, []);
 
   useEffect(() => { loadList(); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, batch]);
   useEffect(() => { loadV(selected); }, [selected, loadV]);
 
   const tabBar = (
@@ -349,6 +350,10 @@ export default function KbReview() {
         <section className="pnl pad" aria-label="版本列表">
           {tabBar}
           {error && <div className="err">{error}</div>}
+          {batch && (tab === "queue" || tab === "recheck" || tab === "sample") && (
+            <div className="sub">只看批次 <span className="mono">{batch}</span>{" "}
+              <button type="button" className="btn sm" onClick={() => setBatch("")}>看全部</button></div>
+          )}
           {tab === "sample" && stats && (
             <div className={stats.suspended || !stats.enabled ? "err" : "sub"}>
               平台核验自动发布的依据原文按比例抽检 · 最近 {stats.checked} 次不通过 {stats.failed} 次
