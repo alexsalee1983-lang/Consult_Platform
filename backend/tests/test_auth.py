@@ -307,6 +307,7 @@ PROTECTED = [
     ("GET", "/api/kb/batches/sources"),
     ("POST", "/api/kb/batches"),
     ("GET", "/api/kb/readiness"),
+    ("GET", "/api/kb/health-dims"),            # 五期 B55
     ("GET", "/api/projects/BANK-A/kb-feedback"),
     ("POST", "/api/projects/BANK-A/kb-feedback"),
     ("GET", "/api/kb-usage"),

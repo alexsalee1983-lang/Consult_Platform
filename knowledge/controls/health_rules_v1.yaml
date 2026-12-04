@@ -1,0 +1,27 @@
+# 知识健康三维打分规则（五期 B55，docs/知识中心整体架构.md 4.1、11 第 4/5 条、12.4 第 1 条）。
+# 阈值为建议值，先上线再按每月试写校准（12.3）；改本文件任何值都要把 version 加一（r1 → r2），
+# 经负责人批准合并后生效（规则变更审批；设置页“规则与阈值”的提议审批入口是 A88，六期）。热力图页脚显示 version。
+# 资质边界：分数只回答“知识够不够支撑差距分析与整改建议”，不是测评或认证结论。
+version: r1
+recent_days: 90                 # 近期项目：90 天内立项或仍在办
+# 三维 0～100 整数分：>= green 绿，>= orange 橙，其余红
+thresholds:
+  enough: {green: 85, orange: 65}     # 够不够
+  fresh: {green: 95, orange: 85}      # 新不新
+  reliable: {green: 75, orange: 55}   # 靠不靠谱
+cap_orange_on_required_missing: true  # 必填检查点有缺，整格最高橙
+red_on_recent_required_missing: true  # 近期项目要用的必填检查点缺，直接红且 ⛔不能写
+# 靠不靠谱：分级加权（同 readiness.GRADE_WEIGHT），单一来源再乘系数
+grade_weight: {candidate: 0.5, usable: 0.8, recommended: 1.0}
+single_source_factor: 0.8
+# 检索召回按条计：条目须有现行版本、未下线、已切块进检索才计入“够”；每格抽测条数（只是抽测数量，不是门槛）
+recall_sample: 5
+# 条目挂控制项（不带检查点后缀）时视为覆盖该控制项的全部检查点；挂“控制项.检查点”时只覆盖那一个
+control_tag_covers_checkpoints: true
+# 五类判断工具由哪些条目类型提供（条目也可在 tags 里直接写工具名）；题库另认调研题库里挂该控制项的启用题目
+tool_doc_types:
+  题库: []
+  评分锚定: []
+  发现初判: [PIT]
+  整改建议模板: [TPL]
+  基准数据: [BMK]
