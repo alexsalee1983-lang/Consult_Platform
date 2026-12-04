@@ -53,6 +53,14 @@ SPECS: dict[str, tuple[str, dict[str, Any]]] = {
                          {"type": "object", "properties": {
                              "code": {"type": "string", "description": "可选：证据编号"},
                              "offset": {"type": "integer", "description": "可选：从第几个字开始读"}}}),
+    "help.why_blocked": ("查本人在当前项目里为什么被拦（签署、写签分离、质量门禁、关口条件、资料导入、删除申请）："
+                         "返回平台判断给出的真实原因和解法、页面入口。用户问“为什么不能签 / 为什么卡住”时先查，"
+                         "只按返回的原因回答，不推测；解法里的操作请用户到页面完成。",
+                         {"type": "object", "properties": {
+                             "deliverable": {"type": "string", "description": "可选：交付件代号，如 D3；不给则查全部未签交付件"}}}),
+    "help.my_tasks": ("查本人的待办（与“我的任务”页同一清单、同一排序）：待签、待复核、确认卡、知识任务卡、例外卡及截止。"
+                      "用户问“我该做什么 / 有什么待办”时用；只给入口，不代办。",
+                      {"type": "object", "properties": {"limit": _LIMIT}}),
     "quality.check": ("检查一段文字是否含机密级内容（口令、密钥、IP 规划、漏洞细节、个人信息样本）。",
                       {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}),
 }

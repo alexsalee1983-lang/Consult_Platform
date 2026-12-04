@@ -16,6 +16,8 @@ agent.handoff（对话转交：为专业 Agent 新建对话，规则见 app/agen
 quality.check（机密级检查）、kb.search（知识检索）、basis.lookup（依据查询，只查 L4）、
 kb.mapping（控制映射查询，只读知识区映射矩阵；二期 B3，app/kb/mapping.py）；
 deid.check（去标识检查，只检查不改数据：机密级命中退回、残留直接标识有条件通过，输出不含原文；三期 C7，app/kb/deid_check.py）；
+help.why_blocked（为什么被拦）、help.my_tasks（我的待办）：顾问对话只读工具，调用平台同一套判断与我的任务查询（六期 A85，
+app/agents/chat_help.py）；
 kb.stage_write 在 M2 后续接入，目前是占位实现。
 kb.search / basis.lookup 只查知识区已发布内容，受限条目按调用人的可见范围过滤（app/kb/search.py）。
 """
@@ -259,6 +261,16 @@ def _agent_handoff(ctx: ToolContext, args: dict) -> dict:
         raise ToolError(e.detail, status=e.status) from e
 
 
+def _why_blocked(ctx: ToolContext, args: dict) -> dict:
+    from .chat_help import why_blocked
+    return why_blocked(ctx.db, ctx.user, ctx.project, str(args.get("deliverable") or "")[:8])
+
+
+def _my_tasks(ctx: ToolContext, args: dict) -> dict:
+    from .chat_help import my_tasks
+    return my_tasks(ctx.db, ctx.user, max(1, min(_int_arg(args, "limit", 10), 20)))
+
+
 def _placeholder(milestone: str, empty: dict) -> Callable[[ToolContext, dict], dict]:
     def run(ctx: ToolContext, args: dict) -> dict:
         return {**empty, "placeholder": True, "note": f"该工具在 {milestone} 接入，目前返回空结果"}
@@ -276,9 +288,12 @@ IMPLEMENTATIONS: dict[str, Callable[[ToolContext, dict], dict]] = {
     "doc.generate": _doc_generate,
     "confirm.create": _confirm_create,
     "agent.handoff": _agent_handoff,
+    "help.why_blocked": _why_blocked,
+    "help.my_tasks": _my_tasks,
     "kb.stage_write": _placeholder("M2 投料", {"staged": False}),
 }
-NEEDS_PROJECT = frozenset({"project.read", "project.evidence", "doc.generate", "confirm.create", "agent.handoff"})
+NEEDS_PROJECT = frozenset({"project.read", "project.evidence", "doc.generate", "confirm.create", "agent.handoff",
+                           "help.why_blocked"})
 PROJECT_PREFS = frozenset({"kb.search", "basis.lookup"})   # 在项目里调用时按项目配置快照取默认产品等（B2）
 
 

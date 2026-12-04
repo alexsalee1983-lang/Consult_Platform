@@ -1092,29 +1092,35 @@ def batch_sign(db: Session, user: User, items: list[tuple[str, str]]) -> list[di
 GATE = "gate-batch"
 
 
-def _sign_reasons(db: Session, user: User, project: Project, d: Deliverable) -> list[str]:
-    """本人现在能否签这一份；返回不能的原因（空 = 能签）。规则同 sign / sign_merged，只判不写。"""
+def sign_checks(db: Session, user: User, project: Project, d: Deliverable) -> list[tuple[str, str]]:
+    """本人现在能否签这一份：[(原因代号, 中文原因)]，空 = 能签。规则同 sign / sign_merged，只判不写；
+    原因代号与 sign() 拒绝时的审计 reason 一致（批量签、关口合签、对话“为什么被拦”A85 共用这一套）。"""
     if d.status == "signed":
-        return [f"{d.code} 已签署"]
+        return [("signed", f"{d.code} 已签署")]
     why = separation_conflict(db, project, d, user.username)
     if why:
-        return [why]
+        return [("write_sign_separation", why)]
     if d.code == "D8":
         from . import intake
         why = intake.contract_block(db, project)
         if why:
-            return [why]
+            return [("contract_missing", why)]
     why = _gate1_block(db, project, d)
     if why:
-        return [why]
+        return [("gate1_missing", why)]
     if merged_kind(d):
-        return merged_check(db, d)
+        return [("merged", r) for r in merged_check(db, d)]
     if d.status != "review":
-        return [f"{d.code} 还没有提交签署"]
+        return [("not_submitted", f"{d.code} 还没有提交签署")]
     sub = _last_submit(db, d)
     if sub is None or sub.revision != d.revision:
-        return [f"{d.code} 提交后有修改，请重新评审并提交"]
-    return list(gate(db, d).reasons)
+        return [("stale", f"{d.code} 提交后有修改，请重新评审并提交")]
+    return [("gate", r) for r in gate(db, d).reasons]
+
+
+def _sign_reasons(db: Session, user: User, project: Project, d: Deliverable) -> list[str]:
+    """本人现在能否签这一份；返回不能的原因（空 = 能签）。"""
+    return [r for _, r in sign_checks(db, user, project, d)]
 
 
 def _batch_reasons(db: Session, user: User, project: Project, ds: list[Deliverable]) -> list[dict]:

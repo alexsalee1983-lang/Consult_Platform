@@ -438,6 +438,13 @@ MATRIX = [
                                                         (200, 200, 403, 403, 403)),
     (("POST", "/api/agents/report-writer/tools/deid.check", {"args": {"text": "告警分级"}}),
                                                         (403, 403, 403, 403, 403)),
+    # 六期 A85：顾问对话只读工具“为什么被拦”（按项目，非成员 404）“我的待办”（本人，不涉及他人项目）；知识侧 Agent 一律 403
+    (("POST", "/api/agents/consult-coordinator/tools/help.why_blocked", {"project_code": "BANK-A"}),
+                                                        (200, 404, 403, 403, 403)),
+    (("POST", "/api/agents/consult-coordinator/tools/help.why_blocked", {"project_code": "GRID-B"}),
+                                                        (404, 404, 403, 403, 403)),
+    (("POST", "/api/agents/consult-coordinator/tools/help.my_tasks", {}), (200, 200, 403, 403, 403)),
+    (("POST", "/api/agents/kb-builder/tools/help.my_tasks", {}), (403, 403, 403, 403, 403)),
     # 知识使用反馈（三期 B29）：member 不给引用位置 → 422（不留数据）；非成员 404；看板只给知识专家、知识管理员
     (("GET", "/api/projects/BANK-A/kb-feedback", None), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/kb-feedback", {"doc_id": "L4-NOPE", "rating": "useful"}),
