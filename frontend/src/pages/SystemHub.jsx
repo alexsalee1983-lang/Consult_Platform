@@ -10,7 +10,7 @@ export const SYSTEM_PAGES = [
   { tab: "audit", to: "/quality-incidents", label: "质量事件", desc: "泄漏应急、投毒事件、质量问题台账", show: (u) => hasRole(u, "project_lead") },
   { tab: "run", to: "/indicators", label: "指标看板", desc: "交付与知识运营指标、自动化账本", show: (u) => hasRole(u, "project_lead") },
   { tab: "run", to: "/kb/batches", label: "入库批次", desc: "知识批次与按批次清除", show: (u) => hasRole(u, "knowledge_admin") },
-  { tab: "run", to: "/kb/poison", label: "报告疑似投毒", desc: "条目疑似被故意写错时报告，当场冻结", show: (u) => isKnowledge(u) && !hasRole(u, "project_lead") },
+  { tab: "run", to: "/kb/poison", label: "报告疑似投毒", desc: "条目疑似被故意写错时报告并冻结；负责人在此审批处置意见", show: (u) => isKnowledge(u) || hasRole(u, "project_lead") },
   { tab: "run", to: "/kb/sources", label: "来源与采集", desc: "公开资料来源与采集状态", show: isKnowledge },
 ];
 const TABS = [{ id: "audit", label: "审计" }, { id: "run", label: "运行" }];

@@ -73,7 +73,7 @@ test("A88 运行与审计分审计 / 运行两个页签", async () => {
   expect(texts(c, "[role=tab]")).toEqual(["审计", "运行"]);
   expect(texts(c, "ul a")).toEqual(["审计日志", "质量事件"]);
   await act(async () => c.querySelectorAll("[role=tab]")[1].click());
-  expect(texts(c, "ul a")).toEqual(["指标看板", "入库批次", "来源与采集"]);
+  expect(texts(c, "ul a")).toEqual(["指标看板", "入库批次", "报告疑似投毒", "来源与采集"]);
 });
 
 test("A88 运行与审计：审计员只有审计页签，知识专家只有运行页签（投毒上报卡照旧）", async () => {
