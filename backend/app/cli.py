@@ -395,39 +395,64 @@ def kb_grade_scan(args: argparse.Namespace) -> int:
 def kb_review_backfill(args: argparse.Namespace) -> int:
     """积压补跑自动审核（四期 A45，负责人 2026-11-28“执行吧”）：B43 上线前已在审的公开资料版本，按提交时的
     同一分流补跑一次——交知识审核 Agent 的排 kb.agent_review（后台执行，命令里不调模型），其余按程序规则跑
-    合规自动关；已有 Agent 审核或合规记录、已在队列里的跳过（幂等）。抽检、暂停规则照旧；审计只记计数。"""
-    from .kb import agent_review, compliance_auto
+    合规自动关；已有 Agent 审核或合规记录、已在队列里的跳过（幂等）。抽检、暂停规则照旧；审计只记计数。
+    五期 A94 批量草稿初审：TPL / POL / PIT / BMK 一并排 Agent 初审（只出意见），依据原文 SRC 按程序规则初审；
+    --dry-run 另按初审去向和合规例外分类计数。"""
+    from .kb import agent_review, compliance_auto, prereview
     from .models import Job, KbVersion
 
+    auto = get_settings().kb_agent_auto_publish
     with SessionLocal() as db:
         queued = {json.loads(j.payload).get("version_id") for j in db.scalars(
             select(Job).where(Job.kind == "kb.agent_review", Job.status.in_(("queued", "running"))))}
         to_agent: list[KbVersion] = []
         to_rules: list[KbVersion] = []
+        to_src: list[KbVersion] = []
         for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review", KbVersion.source_type == "public")
                             .order_by(KbVersion.id)):
-            if get_settings().kb_agent_auto_publish and agent_review.eligible(v):
+            if (auto and agent_review.eligible(v)) or agent_review.prereview(v):
                 if v.id not in queued and not any(r.review_role == agent_review.ROLE for r in v.reviews):
                     to_agent.append(v)
-            elif compliance_auto.applicable(v) and not any(
+                continue
+            if compliance_auto.applicable(v) and not any(
                     r.review_role in (compliance_auto.ROLE, compliance_auto.FLAG_ROLE) for r in v.reviews):
                 to_rules.append(v)
+            if prereview.src_due(v):
+                to_src.append(v)
         if args.limit:
-            to_agent, to_rules = to_agent[:args.limit], to_rules[:max(args.limit - len(to_agent), 0)]
+            to_agent = to_agent[:args.limit]
+            to_rules = to_rules[:max(args.limit - len(to_agent), 0)]
+            to_src = to_src[:max(args.limit - len(to_agent), 0)]
         if args.dry_run:
-            print(f"待补跑：交知识审核 Agent {len(to_agent)} 条、合规自动关 {len(to_rules)} 条（只统计，未写库）")
+            pending = [v for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review"))
+                       if not any(r.review_role == "content" and r.decision == "approve" for r in v.reviews)]
+            kinds, exc = prereview.breakdown(db, pending, auto)
+            print(f"待补跑：交知识审核 Agent {len(to_agent)} 条、合规自动关 {len(to_rules)} 条、"
+                  f"依据原文规则初审 {len(to_src)} 条（只统计，未写库）")
+            print(f"待内容审核 {len(pending)} 条，按初审去向：" + "；".join(
+                f"{label} {kinds[k]}" for k, label in prereview.BUCKETS.items() if kinds[k]))
+            if exc:
+                print("合规例外（留知识管理员）：" + "；".join(
+                    f"{compliance_auto.EXCEPTIONS.get(k, k)} {n}" for k, n in exc.most_common()))
             return 0
         for v in to_agent:
             agent_review.enqueue(db, v, created_by="cli")
         passed = flagged = 0
         for v in to_rules:
-            exc = compliance_auto.run(db, v)
-            passed, flagged = passed + (exc == []), flagged + bool(exc)
+            exc_keys = compliance_auto.run(db, v)
+            passed, flagged = passed + (exc_keys == []), flagged + bool(exc_keys)
             db.commit()
+        src_ok = src_flag = 0
+        for v in to_src:
+            failed = prereview.src_run(db, v)
+            src_ok, src_flag = src_ok + (failed == []), src_flag + bool(failed)
         audit.record(db, actor="cli", action="kb.review_backfill", result="allowed", agent_queued=len(to_agent),
-                     compliance_passed=passed, compliance_exceptions=flagged)
-    print(f"已排知识审核 Agent {len(to_agent)} 条；合规自动关通过 {passed} 条、例外留知识管理员 {flagged} 条")
+                     compliance_passed=passed, compliance_exceptions=flagged, src_prereview_ok=src_ok,
+                     src_prereview_flag=src_flag)
+    print(f"已排知识审核 Agent {len(to_agent)} 条；合规自动关通过 {passed} 条、例外留知识管理员 {flagged} 条；"
+          f"依据原文初审未见问题 {src_ok} 条、有问题留人 {src_flag} 条")
     return 0
+
 
 
 def kb_agent_review_rerun(args: argparse.Namespace) -> int:
@@ -1672,7 +1697,7 @@ def main(argv: list[str] | None = None) -> int:
     kar.add_argument("--dry-run", action="store_true", help="只按规则预判类别打印计数，不排队")
     kar.set_defaults(func=kb_agent_review_rerun)
     kbf = sub.add_parser("kb-review-backfill",
-                         help="积压补跑自动审核：B43 前已在审的公开资料补排知识审核 Agent 或补跑合规自动关（幂等）")
+                         help="积压补跑自动审核：在审的公开资料补排知识审核 Agent（含 A94 初审）、合规自动关、依据原文规则初审（幂等）")
     kbf.add_argument("--limit", type=int, default=None, help="最多处理几条")
     kbf.add_argument("--dry-run", action="store_true", help="只打印分类计数，不写库")
     kbf.set_defaults(func=kb_review_backfill)

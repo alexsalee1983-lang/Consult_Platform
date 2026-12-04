@@ -241,13 +241,14 @@ def submit(db: Session, user: User, v: KbVersion) -> KbVersion:
                  version=v.version, flags=v.poison_flags or [], single_source=v.single_source)
     from . import agent_review              # 公开资料的解读、映射等交知识审核 Agent（二期 B11），后台执行；
     job = None
-    if get_settings().kb_agent_auto_publish or level3(v):   # 第三级只出意见（B12），不受自动发布开关影响
+    if get_settings().kb_agent_auto_publish or agent_review.advisory(v):   # 第三级、初审只出意见，不受自动发布开关影响
         job = agent_review.enqueue(db, v, created_by=user.username)
     if job is None:                         # 四期 B43：不交 Agent 的公开资料，合规关按程序规则自动判，例外留给知识管理员
-        from . import compliance_auto
+        from . import compliance_auto, prereview
 
         if compliance_auto.run(db, v) is not None:
             db.commit()
+        prereview.src_run(db, v)            # 五期 A94：依据原文按程序规则初审，只出意见
     return v
 
 
