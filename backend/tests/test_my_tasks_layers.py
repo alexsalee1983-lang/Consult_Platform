@@ -109,9 +109,11 @@ def test_api_returns_layer_group_domain_priority_and_counts():
     assert body["domains"]["project"] >= 2
 
 
-def test_api_knowledge_card_tag_type_and_five_items():
+def test_api_knowledge_card_tag_type_and_five_items(monkeypatch):
     from app.models.kb import KbItem, KbReview, KbVersion
     expert, other = create_user(("knowledge_expert",)), create_user(("knowledge_expert",))
+    monkeypatch.setattr(mt, "pick", lambda ref_id, authors, pool: expert[0])     # 只核卡片口径：分派固定给本人
+    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap: (ranked, 0))
     tag = secrets.token_hex(3).upper()
     with SessionLocal() as db:
         item = KbItem(doc_id=f"L2-OPS-SOC-TPL-{tag}", layer="L2", domain="OPS", product="SOC", doc_type="TPL",
