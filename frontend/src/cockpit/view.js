@@ -28,7 +28,9 @@ export function chainSteps(p, pano, items) {
 // 需求 = 待定的定制项；分析 = 判断台六类判断 + 其他待确认（判断台没取到时退回全景里的确认卡）；输出 = 待签署。
 // 输入页目前没有专家待办（客户交资料不算专家的事）。全景来的条目保留影响面，按影响排。
 // 需求还含 A73 接口：待项目经理确认 / 待补充协议的变更单（orders）、未关闭的修订指令（revs，四路汇总）。
-export function cockpitTodos({ pano, cust, desk, orders, revs, base = "" }) {
+// 六期 A75（《平台整体设计总成》第五节 P1）：另并入任务箱（GET /api/my-tasks）里本项目的条目，与“我的任务”同一份数据；
+// 同一件（全景 / 判断台已列的确认卡、待签署）不重复。Agent 过程（交付链延迟）和不在四页办的事不进驾驶舱。
+export function cockpitTodos({ pano, cust, desk, orders, revs, tasks, code, base = "" }) {
   const pt = pano ? todos(pano) : [];
   const byId = Object.fromEntries(pt.map((n) => [n.id, n]));
   const out = (cust || []).filter((c) => pendingCust(c) && !c.superseded).map((c) => ({
@@ -48,12 +50,27 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, base = "" }) {
     for (const [g, x] of rows) {
       const node = x.row === "card" || !x.row ? byId[`card:${x.id}`] : null;
       out.push({ lane: "consultant", impact: 0, ...node, id: `desk:${g?.key || "other"}:${x.key || x.id}`, seg: "analysis",
+        ref: x.row === "card" || !x.row ? `card:${x.id}` : undefined,
         type: node ? "card" : "judge", card_type: g?.name || "待确认",
         title: x.title || x.text || [x.fid, x.item].filter(Boolean).join(" "), target: node?.target || `${base}/analysis` });
     }
   } else out.push(...pt.filter((n) => n.type === "card").map((n) => ({ ...n, seg: "analysis" })));
   out.push(...pt.filter((n) => n.type === "signoff").map((n) => ({ ...n, seg: "output" })));
+  const have = new Set(out.map((t) => t.ref || t.id));
+  out.push(...boxTodos(tasks, code, base).filter((t) => !have.has(t.id)));
   return out.sort((a, b) => b.impact - a.impact || (a.type === "card" ? 0 : 1) - (b.type === "card" ? 0 : 1));
+}
+
+// 任务箱条目落到哪个环节：确认卡在分析办、客户自评包催办在输入办、待签署在输出办；其余（交付链延迟、删除申请、知识侧）不上四页
+const BOX = {
+  confirmation: (t) => ({ id: `card:${t.ref_id}`, seg: "analysis", type: "card", card_type: "确认卡", lane: "consultant", target: `drawer:card:${t.ref_id}` }),
+  selfeval: (t, base) => ({ id: `selfeval:${t.ref_id}`, seg: "input", type: "selfeval", card_type: "自评包催办", lane: "consultant", target: `${base}/input#stage-prep` }),
+  deliverable_review: (t) => ({ id: `sign:${t.title.split(" ")[0]}`, seg: "output", type: "signoff", card_type: "待签署", lane: "manager", target: t.link }),
+};
+
+export function boxTodos(tasks, code, base = "") {
+  return (tasks || []).filter((t) => t.project_code === code && BOX[t.kind])
+    .map((t) => ({ impact: 0, title: t.title, ...BOX[t.kind](t, base) }));
 }
 
 export const segTodos = (items, seg) => (items || []).filter((t) => t.seg === seg);

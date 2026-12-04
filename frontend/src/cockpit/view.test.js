@@ -120,3 +120,38 @@ test("A76 同关口两份及以上待签署合成一行，件数不变", () => {
   assert.deepEqual(rows.map((r) => r.t?.id || `gate:${r.g.phase}`), ["card:1", "gate:3", "sign:D2"]);
   assert.deepEqual(groupSign(ts, undefined).map((r) => r.t.id), ts.map((t) => t.id));
 });
+
+// 六期 A75（总成第五节 P1）：驾驶舱“待你做”读任务箱按项目筛选，不再另建一份待办
+const BOX = [
+  { kind: "confirmation", ref_id: 5, project_code: "BANK-A", title: "矛盾", link: "/project/BANK-A" },          // 全景已有 card:5
+  { kind: "confirmation", ref_id: 9, project_code: "BANK-A", title: "口径待定", link: "/project/BANK-A" },
+  { kind: "selfeval", ref_id: 2, project_code: "BANK-A", title: "客户自评包 SE-1（运维）已超时", link: "/project/BANK-A" },
+  { kind: "deliverable_review", ref_id: 3, project_code: "BANK-A", title: "D2 调研包", link: "/project/BANK-A/deliverables/D2" },  // 全景已有 sign:D2
+  { kind: "deliverable_review", ref_id: 4, project_code: "BANK-A", title: "D3 事实清单", link: "/project/BANK-A/deliverables/D3" },
+  { kind: "run_delay", ref_id: 1, project_code: "BANK-A", title: "交付链第 2 步延迟", link: "/project/BANK-A" },
+  { kind: "confirmation", ref_id: 7, project_code: "GRID-B", title: "别的项目", link: "/project/GRID-B" },
+  { kind: "kb_gap", ref_id: 8, project_code: "", title: "知识缺口", link: "/kb/intake" },
+];
+
+test("A75 六期：待你做并入任务箱本项目条目，同一件不重复，Agent 过程与别的项目不进", () => {
+  const items = cockpitTodos({ pano: PANO, tasks: BOX, code: "BANK-A", base: "/project/BANK-A" });
+  const ids = items.map((t) => t.id).sort();
+  assert.deepEqual(ids, ["card:5", "card:9", "selfeval:2", "sign:D2", "sign:D3"]);
+  const by = Object.fromEntries(items.map((t) => [t.id, t]));
+  assert.equal(by["card:9"].seg, "analysis");
+  assert.equal(by["card:9"].target, "drawer:card:9");
+  assert.equal(by["selfeval:2"].seg, "input");
+  assert.equal(by["selfeval:2"].target, "/project/BANK-A/input#stage-prep");
+  assert.equal(by["sign:D3"].seg, "output");
+  assert.equal(by["sign:D3"].type, "signoff");
+  assert.equal(by["sign:D3"].target, "/project/BANK-A/deliverables/D3");
+});
+
+test("A75 六期：判断台已列的确认卡，任务箱同一张不再列", () => {
+  const desk = { groups: [{ key: "conflict", name: "矛盾定案", items: [{ row: "card", key: "c:9", id: 9, title: "口径待定" }] }], other: [] };
+  const items = cockpitTodos({ pano: PANO, desk, tasks: BOX, code: "BANK-A", base: "/project/BANK-A" });
+  const ana = items.filter((t) => t.seg === "analysis");
+  assert.equal(ana.filter((t) => t.title === "口径待定").length, 1);   // 判断台那张，不再从任务箱重复
+  assert.equal(ana.length, 2);                                          // 判断台外的确认卡 card:5 由任务箱补上
+  assert.equal(segTodos(items, "input").length, 1);
+});
