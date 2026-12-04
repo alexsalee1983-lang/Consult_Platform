@@ -445,6 +445,10 @@ MATRIX = [
                                                         (404, 404, 403, 403, 403)),
     (("POST", "/api/agents/consult-coordinator/tools/help.my_tasks", {}), (200, 200, 403, 403, 403)),
     (("POST", "/api/agents/kb-builder/tools/help.my_tasks", {}), (403, 403, 403, 403, 403)),
+    # 六期 A86：平台帮助检索使用者指导书，不涉及项目；知识侧 Agent 一律 403
+    (("POST", "/api/agents/consult-coordinator/tools/help.guide", {"args": {"query": "怎么签署"}}),
+                                                        (200, 200, 403, 403, 403)),
+    (("POST", "/api/agents/kb-builder/tools/help.guide", {"args": {"query": "怎么签署"}}), (403, 403, 403, 403, 403)),
     # 知识使用反馈（三期 B29）：member 不给引用位置 → 422（不留数据）；非成员 404；看板只给知识专家、知识管理员
     (("GET", "/api/projects/BANK-A/kb-feedback", None), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/kb-feedback", {"doc_id": "L4-NOPE", "rating": "useful"}),
