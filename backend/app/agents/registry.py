@@ -29,12 +29,14 @@ TOOL_NAMES = {  # md 里工具的中文名 → 工具代号
     "发确认卡": "confirm.create", "转交 Agent": "agent.handoff",
     "控制映射查询": "kb.mapping", "去标识检查": "deid.check",
     "为什么被拦": "help.why_blocked", "我的待办": "help.my_tasks",   # 六期 A85：顾问对话只读工具
+    "查缺口": "help.gaps",   # 六期 A87
 }
 
 # md 写了左边的工具，就视为也写了右边的（只影响不一致提示）：“查证据”是“读项目区”的细分，授权与之同列（迁移 0017）；
 # “发确认卡”授权给全部交付侧 Agent，与“读项目区”同列（迁移 0019，决策记录 2026-11-10），md 不必逐个改写
-# “为什么被拦”“我的待办”（六期 A85，迁移 0080）授权给现役交付侧 Agent，同样与“读项目区”同列，md 不必逐个改写
-IMPLIED = {"project.read": ("project.evidence", "confirm.create", "help.why_blocked", "help.my_tasks")}
+# “为什么被拦”“我的待办”（六期 A85，迁移 0080）、“查缺口”（六期 A87，迁移 0082）授权给现役交付侧 Agent，同样与“读项目区”同列，md 不必逐个改写
+IMPLIED = {"project.read": ("project.evidence", "confirm.create", "help.why_blocked", "help.my_tasks",
+                              "help.gaps")}
 
 
 @dataclass

@@ -17,30 +17,30 @@ from .conftest import create_user, logged_in_client
 
 ALL_TOOLS = ["kb.search", "basis.lookup", "project.read", "doc.generate", "quality.check", "kb.stage_write",
              "project.evidence", "confirm.create", "agent.handoff", "kb.mapping", "deid.check",
-             "help.why_blocked", "help.my_tasks"]
+             "help.why_blocked", "help.my_tasks", "help.gaps"]
 #                      知识检索 依据查询 读项目区 文档生成 质量检查 写待入库区 查证据 发确认卡 转交 映射查询 去标识检查
 # 查证据（M3，迁移 0017）与读项目区同列；发确认卡（M3，迁移 0019）授权全部 8 个交付侧 Agent（决策记录 2026-11-10）
 # 转交（二期 C2，迁移 0033）只授权咨询师 Agent（决策记录 2026-11-14）
 # 控制映射查询（二期 B3，迁移 0035）授权依据与差距分析、方案设计、制度起草和咨询师（docs/接口约定.md 第六节）
 # 去标识检查（三期 C7，迁移 0048）只授权知识库建设 kb-builder（负责人 2026-11-23，#342）
 # 咨询协调（三期 C6-P，迁移 0045）= 咨询师 + 项目交付管理的并集；知识采集在采集机区，不授权任何平台工具
-# 为什么被拦、我的待办（六期 A85，迁移 0080）：顾问对话只读工具，授权现役交付侧 Agent，已停用旧代号不另授权
+# 为什么被拦、我的待办（六期 A85，迁移 0080）、查缺口（六期 A87，迁移 0082）：顾问对话只读工具，授权现役交付侧 Agent，已停用旧代号不另授权
 # 方案与制度设计（五期 C6②，迁移 0066）= 方案设计 + 制度起草的并集，不新增写入类工具
 EXPECTED = {
-    "consultant-lead":    (1, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0),
-    "delivery-pm":        (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0),
-    "research-interview": (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1),
-    "compliance-basis":   (1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1),
-    "solution-designer":  (1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0),
-    "policy-drafter":     (1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0),
-    "report-writer":      (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1),
-    "qa-reviewer":        (1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1),
-    "kb-builder":         (1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0),
-    "sanitizer":          (0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0),
-    "kb-reviewer":        (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),   # 二期 B11（迁移 0036）：平台直接交材料，不授权工具
-    "consult-coordinator": (1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1),
-    "solution-policy-designer": (1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1),
-    "kb-collector":       (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    "consultant-lead":    (1, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0),
+    "delivery-pm":        (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0),
+    "research-interview": (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1),
+    "compliance-basis":   (1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1),
+    "solution-designer":  (1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0),
+    "policy-drafter":     (1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0),
+    "report-writer":      (1, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1),
+    "qa-reviewer":        (1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1),
+    "kb-builder":         (1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0),
+    "sanitizer":          (0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0),
+    "kb-reviewer":        (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),   # 二期 B11（迁移 0036）：平台直接交材料，不授权工具
+    "consult-coordinator": (1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1),
+    "solution-policy-designer": (1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1),
+    "kb-collector":       (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 }
 # 授权矩阵测试里每个工具的调用参数；发确认卡发到严格档 GRID-B（避免改变 BANK-A 演示数据的待确认数）
 MATRIX_CALLS = {"kb.mapping": ("BANK-A", {"source": "ISO 27001"}),
@@ -100,7 +100,7 @@ def test_registered_grants_equal_expected():
 
 @pytest.mark.parametrize("agent", sorted(KNOWLEDGE_SIDE))
 def test_knowledge_agents_cannot_read_project_area(member, agent):
-    for tool in ("project.read", "project.evidence", "help.why_blocked", "help.my_tasks"):
+    for tool in ("project.read", "project.evidence", "help.why_blocked", "help.my_tasks", "help.gaps"):
         with pytest.raises(tools.ToolDenied):
             _invoke(member, agent, tool)
 

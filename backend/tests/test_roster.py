@@ -174,7 +174,7 @@ def test_c6_second_step_registered_by_migration():
         grants = set(db.scalars(select(AgentToolGrant.tool_code).where(AgentToolGrant.agent_code == new)))
         old = set(db.scalars(select(AgentToolGrant.tool_code).where(
             AgentToolGrant.agent_code.in_(("solution-designer", "policy-drafter")))))
-        assert grants - {"help.why_blocked", "help.my_tasks"} == old == {   # A85（迁移 0080）只授权现役代号
+        assert grants - {"help.why_blocked", "help.my_tasks", "help.gaps"} == old == {   # A85（迁移 0080）只授权现役代号
             "kb.search", "basis.lookup", "project.read", "project.evidence", "confirm.create", "kb.mapping",
             "doc.generate"}
         for code in ("solution-designer", "policy-drafter"):
