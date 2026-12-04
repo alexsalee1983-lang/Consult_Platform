@@ -76,13 +76,13 @@ test("知识专家看知识健康：多一页使用与反馈", async () => {
 test("运行与审计按角色列页面", () => {
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(labels(["consultant"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件"]);
+  expect(labels(["consultant", "project_lead"])).toEqual(["质量事件", "指标看板"]);
   expect(labels(["security_auditor"])).toEqual(["审计日志"]);
-  expect(labels(["knowledge_admin"])).toEqual(["入库批次", "报告疑似投毒", "来源登记"]);   // #696 投毒上报入口
-  expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源登记"]);
+  expect(labels(["knowledge_admin"])).toEqual(["入库批次", "报告疑似投毒", "来源与采集"]);   // #696 投毒上报入口
+  expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源与采集"]);
 });
 
-test("侧栏：知识中心只留投料箱、知识健康（五期 A64 去掉知识检索，依据原文卡进对话）；负责人多规划与规则和运行与审计", async () => {
+test("侧栏：知识中心只留投料箱、知识健康（五期 A64 去掉知识检索，依据原文卡进对话）；负责人多运行与审计（六期 A88 规划与规则移到设置）", async () => {
   let c = await render(<Sidebar />);
   let items = texts(c, "a");
   expect(items.some((t) => t.includes("知识健康"))).toBe(true);
@@ -92,7 +92,7 @@ test("侧栏：知识中心只留投料箱、知识健康（五期 A64 去掉知
   roles = ["consultant", "project_lead"];
   c = await render(<Sidebar />);
   items = texts(c, "a");
-  expect(items.some((t) => t.includes("规划与规则"))).toBe(true);
+  expect(items.some((t) => t.includes("规划与规则"))).toBe(false);
   expect(items.some((t) => t.includes("运行与审计"))).toBe(true);
   expect(items.some((t) => /指标看板|质量事件/.test(t))).toBe(false);
 });
