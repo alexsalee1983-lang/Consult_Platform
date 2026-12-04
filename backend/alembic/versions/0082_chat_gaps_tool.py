@@ -1,10 +1,10 @@
 """六期 A87：顾问对话只读工具“查缺口”help.gaps 及授权。
 
 读取类、项目区（知识侧 Agent 按硬规则不能用）；授权与 A85（迁移 0080）同一批现役交付侧 Agent。
-负责人 2026-12-04“ok”（顾问对话功能五类与边界）。迁移号 0082 待统筹确认（0081 已由 #734 A86 使用）。
+负责人 2026-12-04“ok”（顾问对话功能五类与边界）。迁移号 0082 统筹已确认（接 #734 A86 的 0081）。
 
 Revision ID: 0082_chat_gaps_tool
-Revises: 0080_chat_help_tools（main 链头）
+Revises: 0081_chat_guide_tool（main 链头）
 Create Date: 2026-12-04
 """
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0082_chat_gaps_tool"
-down_revision: str | None = "0080_chat_help_tools"
+down_revision: str | None = "0081_chat_guide_tool"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

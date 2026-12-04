@@ -106,6 +106,28 @@ def test_readiness_missing_slot_becomes_gap_and_closes_when_ready(monkeypatch):
         assert SLOT not in a.detail                                   # 审计只记数量
 
 
+def test_grid_without_evalset_becomes_gap_not_planned_and_closes(monkeypatch):
+    """B53：已配置的格没有评测集 → 登记缺口 evalset:<产品>·<行业>（need=评测集），不排进采集计划；有了评测集自动关闭。"""
+    from app.services import indicators_v4
+
+    _no_feeds(monkeypatch)
+    grid = {"product": "ABC", "industry": "政务", "key": "ABC·政务", "status": "na"}
+    monkeypatch.setattr(indicators_v4, "readiness_grids", lambda evalsets: [grid])
+    key = "evalset:ABC·政务"
+    with SessionLocal() as db:
+        out = gap_loop.feed(db, TODAY)
+        assert out["evalset"] == 1
+        g = _gap(db, key)
+        assert g.kinds == {"business": 1} and g.need == "评测集"
+        gap_pool.run_week(db, TODAY)
+        db.refresh(g)
+        assert g.plan == ""                                          # 评测集靠内容线补，不交采集机
+        grid["status"] = "below"
+        out = gap_loop.feed(db, TODAY)
+        db.refresh(g)
+        assert out["closed"] == 1 and g.status == "closed" and g.close_reason == "published"
+
+
 def test_citation_not_found_becomes_usage_gap_without_project_info(monkeypatch):
     ref = "L3-DSL-BANK-GLD-0007"
     cites = [(11, "draft", {"knowledge": [{"ref": ref, "found": False}, {"ref": SLOT, "found": True}]}),

@@ -31,7 +31,7 @@ function V4({ v4 }) {
         <span className={`chip ${st.cls}`}>{s.status === "breach" ? "超阈值" : st.label}</span>
       </div>
       <table className="tbl">
-        <thead><tr><th>四格</th><th>签署</th><th>编造条款号</th><th>发布</th><th>自动发布率</th></tr></thead>
+        <thead><tr><th>产品·行业</th><th>签署</th><th>编造条款号</th><th>发布</th><th>自动发布率</th></tr></thead>
         <tbody>
           {v4.grids.map((g) => (
             <tr key={g.key}>
@@ -44,7 +44,7 @@ function V4({ v4 }) {
           ))}
         </tbody>
       </table>
-      <div className="sub">编造条款号只算签署交付件，对比评测的编造条号在上表总数里；通用条目会同时算进多格。四格关键章节就绪度见就绪度看板。</div>
+      <div className="sub">编造条款号只算签署交付件，对比评测的编造条号在上表总数里；通用条目会同时算进多个格子。各格关键章节就绪度见就绪度看板。</div>
     </section>
   );
 }

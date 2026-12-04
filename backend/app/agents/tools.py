@@ -17,7 +17,8 @@ quality.check（机密级检查）、kb.search（知识检索）、basis.lookup�
 kb.mapping（控制映射查询，只读知识区映射矩阵；二期 B3，app/kb/mapping.py）；
 deid.check（去标识检查，只检查不改数据：机密级命中退回、残留直接标识有条件通过，输出不含原文；三期 C7，app/kb/deid_check.py）；
 help.why_blocked（为什么被拦）、help.my_tasks（我的待办）：顾问对话只读工具，调用平台同一套判断与我的任务查询（六期 A85，
-app/agents/chat_help.py）；help.gaps（查缺口：客户提供 / 顾问或专家补 / Agent 自动补的输入清单与经验访谈题，六期 A87）；
+app/agents/chat_help.py）；help.guide（平台帮助）：检索使用者指导书答用法与规则口径（六期 A86，app/agents/chat_guide.py）；
+help.gaps（查缺口：客户提供 / 顾问或专家补 / Agent 自动补的输入清单与经验访谈题，六期 A87）；
 kb.stage_write 在 M2 后续接入，目前是占位实现。
 kb.search / basis.lookup 只查知识区已发布内容，受限条目按调用人的可见范围过滤（app/kb/search.py）。
 """
@@ -266,6 +267,11 @@ def _why_blocked(ctx: ToolContext, args: dict) -> dict:
     return why_blocked(ctx.db, ctx.user, ctx.project, str(args.get("deliverable") or "")[:8])
 
 
+def _guide(ctx: ToolContext, args: dict) -> dict:
+    from .chat_guide import guide
+    return guide(str(args.get("query") or ""), max(1, min(_int_arg(args, "limit", 3), 5)))
+
+
 def _my_tasks(ctx: ToolContext, args: dict) -> dict:
     from .chat_help import my_tasks
     return my_tasks(ctx.db, ctx.user, max(1, min(_int_arg(args, "limit", 10), 20)))
@@ -295,6 +301,7 @@ IMPLEMENTATIONS: dict[str, Callable[[ToolContext, dict], dict]] = {
     "agent.handoff": _agent_handoff,
     "help.why_blocked": _why_blocked,
     "help.my_tasks": _my_tasks,
+    "help.guide": _guide,
     "help.gaps": _gaps,
     "kb.stage_write": _placeholder("M2 投料", {"staged": False}),
 }
