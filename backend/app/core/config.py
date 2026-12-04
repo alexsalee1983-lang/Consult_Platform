@@ -190,7 +190,7 @@ class Settings(BaseSettings):
     judgment_capture: bool = False
     auto_review_idle_hours: float = 24    # 顾问最后一次修改之后这么久没再改才自动评审
     # 门禁通过后自动提交签署的交付件（自主度 L3）；不在其中的为 L2，由顾问看过标出的问题后提交（决策记录 2026-11-18）
-    auto_submit_deliverables: str = "D1,D2,D6,D8"
+    auto_submit_deliverables: str = "D2,D6,D8"   # 五期 A54：D1 改为顾问手动提交
     # 四期 A26（负责人 2026-11-25）：机械问题一键修订最多自动修几轮，超出转人工
     revise_max_rounds: int = 2
     # 写签分离豁免的交付件（对内件，起草人 / 最后修改人也能签）；其余对客户交付件阻断

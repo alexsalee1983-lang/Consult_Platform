@@ -13,6 +13,7 @@ Agent 遇到需要顾问判断的事（方案取舍、来源冲突、证据不�
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -173,7 +174,9 @@ def create_feedback(db: Session, user: User, project: Project, d, items: list[tu
     return cards
 
 
-def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resolution: str = "") -> Confirmation:
+def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resolution: str = "",
+            default: bool = False) -> Confirmation:
+    """default=True：五期 A54 一键按推荐处理，意见记成“按默认写法：选 X：……”（不算顾问写了意见）。"""
     action = "confirmation.resolve"
     choice, resolution = (choice or "").strip().upper(), (resolution or "").strip()
     if c.status != "open":
@@ -184,7 +187,8 @@ def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resoluti
     if not choice and not resolution:
         raise ConfirmationError(422, "请选一个选项，或写下你的意见")
     if card_model.needs_reason(c, choice) and not resolution:   # 五期 A65：推翻推荐须写理由
-        raise ConfirmationError(422, f"没有选推荐的 {c.recommendation}，请写下理由")
+        raise ConfirmationError(422, f"没有选推荐的 {c.recommendation}，请写下理由" if c.recommendation
+                                and choice != c.recommendation else "选不采纳请写下理由")
     if len(resolution) > MAX_RESOLUTION:
         raise ConfirmationError(422, f"意见不超过 {MAX_RESOLUTION} 字")
     commented = bool(resolution)
@@ -192,6 +196,8 @@ def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resoluti
         _guard(db, user, c.project, action, resolution, confirmation_id=c.id)
     else:
         resolution = next(f"选 {o['key']}：{o['text']}" for o in c.options if o.get("key") == choice)
+        if default:
+            resolution = f"{card_model.DEFAULT_MARK}：{resolution}"
     c.status, c.choice, c.resolution = "resolved", choice, resolution
     c.resolved_by, c.resolved_at = user.username, utcnow()
     card_cap.on_resolved(c)                    # 五期 A67：照常出的待抽检卡按是否照推荐记结论
@@ -205,6 +211,24 @@ def resolve(db: Session, user: User, c: Confirmation, choice: str = "", resoluti
         d2pack.after_card(db, c)
         db.refresh(c)
     return c
+
+
+def accept_recommended(db: Session, user: User, project: Project, dcode: str,
+                       can_resolve: Callable[[Confirmation], bool] = lambda c: True) -> tuple[list[Confirmation], int]:
+    """五期 A54：某交付件的待处理卡一键全部按推荐处理（resolution 记“按默认写法”）。
+    没有推荐的、客户批注类（采纳与否须人判断）、本人无权处理的（can_resolve 为假）跳过，返回（已处理, 跳过数）。"""
+    cards = list(db.scalars(select(Confirmation).where(Confirmation.project_id == project.id,
+                                                       Confirmation.deliverable_code == dcode,
+                                                       Confirmation.status == "open").order_by(Confirmation.id)))
+    done: list[Confirmation] = []
+    for c in cards:
+        if not c.recommendation or card_model.type_of(c.kind) == card_model.CLIENT or not can_resolve(c):
+            continue
+        try:
+            done.append(resolve(db, user, c, c.recommendation, default=True))
+        except ConfirmationError:              # 推荐项已不在选项里等：跳过这张，其余照常
+            db.rollback()
+    return done, len(cards) - len(done)
 
 
 def card_for_agent(c: Confirmation, created: bool | None = None) -> dict:

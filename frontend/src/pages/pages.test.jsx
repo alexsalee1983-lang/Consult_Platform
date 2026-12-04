@@ -577,6 +577,16 @@ test("A56 现在要你做：缺必填的“只有你知道的”出一行，起�
   expect(nowTodos({ d: { sections: sec }, so: { status: "drafting", gate: true, reasons: [] } }).map((x) => x.key)).toEqual(["read", "submit"]);
 });
 
+test("A54 待确认卡进门禁：一键按推荐、提示卡只提醒、签署时显示按默认写法处数", () => {
+  const sec = [{ seq: 1 }];
+  const card = "还有 2 张影响正文的待确认卡未处理（方案取舍）：确认，或写理由不采纳后才能提交签署";
+  const rows = nowTodos({ d: { sections: sec }, so: { status: "drafting", gate: false, reasons: [card], notes: ["另有 1 张提示卡未处理（不影响提交签署）"] }, cards: 2, recommended: 1 });
+  expect(rows.map((x) => x.act || x.key)).toEqual(["accept-all", "read", "note-另有 1 张提示卡未处理（不影响提交签署）", "submit"]);
+  expect(rows.at(-1).text).toBe("提交签署（还差 1 项）");
+  const sign = nowTodos({ d: { sections: sec }, so: { status: "review", gate: true, defaulted: 2, defaulted_sections: [1, 3] }, isManager: true })[0];
+  expect(sign.hint.startsWith("其中 2 处按默认写法（第 1、3 章）")).toBe(true);
+});
+
 test("A56 D5 页：项目画像已填的自动带入，只存改过的项", async () => {
   const saved = [];
   stubDeliverable({ ...DELIV, code: "D5", title: "设计方案", status: "drafting",
