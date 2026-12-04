@@ -124,6 +124,10 @@ class Settings(BaseSettings):
     # 最近 20 次抽检不通过率超过 KB_SAMPLE_FAIL_MAX 时暂停；超过一半时抽检比例加倍。
     kb_agent_auto_publish: bool = True
     kb_sample_rate_agent: float = 0.2
+    # 五期 A89 批量草稿初审：公开资料的模板、制度母版、常见坑、经验数值（TPL / POL / PIT / BMK）提交后由知识审核 Agent
+    # 只出初审意见，未见问题的由知识专家成批认可。打开后这四类按第二级自动发布、照常抽检（扩大决策记录 2026-11-15 ①的范围，
+    # 须负责人同意后才打开）。
+    kb_prereview_auto_publish: bool = False
     # 候选影子期（三期 B24①）：B10、B11 自动发布通过的版本先落 candidate，只供评测和影子检索，交付侧检索仍用旧的已发布版本；
     # 满 KB_CANDIDATE_DAYS 天且抽检没有判不通过的，每日计划任务自动晋级为 published。关掉回到自动发布直接 published。
     # 四期 B43 收录标准与判定（app/kb/intake_criteria.py）：知识审核 Agent 按 6 条收录标准给四种判定之一。

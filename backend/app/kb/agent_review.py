@@ -40,7 +40,7 @@ from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import KbItem, KbReview, KbVersion
 from ..services import gateway, guard, jobs
-from . import autopublish, candidate, citations, compliance_auto, conflict_rules
+from . import autopublish, candidate, citations, compliance_auto, conflict_rules, meta
 from . import intake_criteria as ic
 from . import review as rv
 
@@ -50,6 +50,9 @@ ROLE = "agent"
 KIND = "agent"                       # KbVersion.auto_review
 LEVEL = "standard"
 TYPES = ("REF", "MAP", "MTD", "CAS", "OBJ", "ENF", "RAR", "GLS")
+# 五期 A89 批量草稿初审：kb-reviewer 0.4 已覆盖、但不在自动发布范围（决策记录 2026-11-15 ①）的公开资料类型，
+# 只出初审意见、由知识专家认可（未见问题的可在专家工作台成批认可）；KB_PREREVIEW_AUTO_PUBLISH 打开才按第二级自动发布。
+PREREVIEW_TYPES = ("TPL", "POL", "PIT", "BMK")
 RULES = {"citations": "引用都已核对到依据原文", "boundary": "没有测评 / 认证结论用语",
          "confidential": "没有机密级内容", "metadata": "摘要、适用条件、依据文件齐全"}
 CHECKS = {"faithful": "忠于原文", "no_addition": "不添加要求", "citation_fit": "引用对得上", "boundary": "资质边界",
@@ -87,14 +90,25 @@ class Outcome:
     sampled: bool = False
 
 
+def _public(v: KbVersion) -> bool:
+    return (v.source_type == "public" and v.deid_status == "not_needed" and not v.poison_flags
+            and not v.item.frozen_by)                             # 四期 B42 第③层：有防护标记的不交 Agent 自动发布
+
+
 def eligible(v: KbVersion) -> bool:
-    return (v.item.doc_type in TYPES and v.source_type == "public" and v.deid_status == "not_needed"
-            and not v.poison_flags and not v.item.frozen_by)      # 四期 B42 第③层：有防护标记的不交 Agent 自动发布
+    types = TYPES + (PREREVIEW_TYPES if get_settings().kb_prereview_auto_publish else ())
+    return v.item.doc_type in types and _public(v)
+
+
+def prereview(v: KbVersion) -> bool:
+    """五期 A89：公开资料的模板、制度母版、常见坑、经验数值，Agent 只出初审意见（不自动发布、不抽检）。"""
+    return (v.item.doc_type in PREREVIEW_TYPES and v.item.knowledge_kind not in meta.EXPERT_ONLY_KINDS
+            and _public(v) and not eligible(v))
 
 
 def advisory(v: KbVersion) -> bool:
-    """第三级（二期 B12）：项目沉淀、专家经验、内部制度改造，Agent 只出意见，由一位知识专家拍板。"""
-    return rv.level3(v)
+    """第三级（二期 B12）：项目沉淀、专家经验、内部制度改造，Agent 只出意见，由一位知识专家拍板；五期 A89 初审同样只出意见。"""
+    return rv.level3(v) or prereview(v)
 
 
 def enqueue(db: Session, v: KbVersion, created_by: str) -> int | None:
@@ -308,7 +322,7 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
             db.commit()
     failed, cites = rule_failures(db, v)
     pre = conflict_rules.prejudge(db, v)
-    if pre.verdict == "duplicate" and not advisory(v):
+    if pre.verdict == "duplicate" and not rv.level3(v):     # 初审（A89）同第二级：真重复直接退回
         return _duplicate(db, v, failed, pre, rerun)
     status, note, findings, prompt_version, model = _agent(db, v, cites, pre)
     findings = conflict_rules.apply({**findings, "rules_failed": failed, "agent": status, "note": note}, pre)
@@ -322,7 +336,7 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
                          checks_passed=status == "ok" and agent_passed(findings), live=live)
     findings["verdict"] = decision.to_json()
     if advisory(v):
-        return _advise(db, v, failed, status, findings, prompt_version, model)
+        return _advise(db, v, failed, status, findings, prompt_version, model, decision)
     if live and status == "ok" and decision.verdict != "include":
         return _verdict_return(db, v, failed, findings, decision, prompt_version, model, rerun)
     suspended = autopublish.suspended(db, KIND)
@@ -417,18 +431,26 @@ def _duplicate(db: Session, v: KbVersion, failed: list[str], pre: conflict_rules
 
 
 def _advise(db: Session, v: KbVersion, failed: list[str], status: str, findings: dict, prompt_version: str,
-            model: str) -> Outcome:
-    """第三级：只把程序规则和 Agent 的意见记在审核页，不发布、不抽检；由一位知识专家（不能是作者）拍板。"""
-    clean = not failed and status == "ok" and agent_passed(findings)
-    findings["level"] = 3
-    summary = ("知识审核 Agent（第三级，只出意见）：" + ("七项检查未见问题" if clean else "有问题，见下方清单")
+            model: str, decision: ic.Decision | None = None) -> Outcome:
+    """第三级：只把程序规则和 Agent 的意见记在审核页，不发布、不抽检；由一位知识专家（不能是作者）拍板。
+    五期 A89 初审（公开资料）：同样只记意见，另要收录判定为“收录”才算未见问题；记完照第二级走合规自动关。"""
+    level3 = rv.level3(v)
+    clean = (not failed and status == "ok" and agent_passed(findings)
+             and (level3 or decision is None or decision.verdict == "include"))
+    findings["level"] = 3 if level3 else "prereview"
+    head = "知识审核 Agent（第三级，只出意见）：" if level3 else "知识审核 Agent 初审（只出意见）："
+    summary = (head + ("七项检查未见问题" if clean else "有问题或拿不准，见下方清单")
                + (f"；程序规则未过：{'、'.join(RULES[k] for k in failed)}" if failed else "")
+               + (f"；收录判定：{decision.label}（{'、'.join(decision.reasons[:4])}）"
+                  if not level3 and decision is not None and decision.verdict != "include" else "")
                + (f"；{findings['note']}" if findings["note"] else "") + "。由一位知识专家拍板发布")
     _save(db, v, decision="approve" if clean else "flag", comment=summary[:1000], findings=findings)
+    if not level3:
+        compliance_auto.run(db, v, findings)
     db.commit()
     db.refresh(v)
     audit.record(db, actor=AGENT, action="kb.agent_review", result="allowed", doc_id=v.item.doc_id,
-                 version=v.version, outcome="advice", level=3, rules_failed=failed, agent=AGENT,
+                 version=v.version, outcome="advice", level=findings["level"], rules_failed=failed, agent=AGENT,
                  agent_status=status, prompt_version=prompt_version, model=model,
                  issues=len(findings.get("issues", [])), advice=len(findings.get("rules_advice", [])),
                  tidied=bool(findings.get("format_tidied")), prejudge=findings.get("prejudge", {}).get("verdict", ""),
