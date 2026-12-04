@@ -209,7 +209,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .run-steps > li { padding: 8px 10px; background: var(--s2); border-radius: 6px; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
 
 /* 写稿助手侧栏（三期 A15②） */
-.assist-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+.assist-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
 @media (max-width: 1100px) { .assist-grid { grid-template-columns: minmax(0, 1fr); } }
 .assist { display: flex; flex-direction: column; gap: 10px; padding: 12px; position: sticky; top: 12px; }
 .assist textarea.inp { height: auto; padding: 8px 10px; resize: vertical; }
@@ -400,3 +400,23 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .rq-side { border-style: dashed; }
 .in-stage-main a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 @media (max-width: 900px) { .rq-cols { grid-template-columns: 1fr; } }
+
+/* 六期 A64 知识健康热力格：行 = 产品视图，列 = 统一控制域，格内最差一维分数 */
+.hm-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+.hm { border-collapse: separate; border-spacing: 4px; font-size: 12.5px; }
+.hm thead th { color: var(--tx3); font-weight: 600; font-size: 12px; padding: 2px 4px; max-width: 68px; vertical-align: bottom; }
+.hm th.hm-p { text-align: left; white-space: nowrap; padding-right: 8px; }
+.hm td { padding: 0; }
+.hc { position: relative; display: flex; align-items: center; justify-content: center; width: 64px; height: 38px; border-radius: 6px;
+  border: 1px solid transparent; font: inherit; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 14px; cursor: pointer; }
+.hc-g { color: var(--ok); background: var(--ok-d); }
+.hc-o { color: var(--amber); background: var(--amber-d); }
+.hc-r { color: var(--crim); background: var(--crim-d); }
+.hc-x { border-color: var(--crim); }
+.hc-n { color: var(--tx3); background: var(--s2); border: 1px dashed var(--ln2); font-family: inherit; font-weight: 400; font-size: 12px; cursor: default; }
+.hc.sel { outline: 2px solid var(--tx); outline-offset: 1px; }
+.hc-stop { position: absolute; top: -7px; right: -4px; padding: 0 4px; border-radius: 3px; background: var(--crim); color: var(--obs); font-size: 10px; font-weight: 700; font-family: inherit; }
+.legend.hc-n { border-style: dashed; }
+.hbar { height: 6px; border-radius: 3px; background: var(--s3); overflow: hidden; margin-top: 2px; }
+.hbar i { display: block; height: 100%; }
+@media (max-width: 1200px) { .hm-wrap { grid-template-columns: minmax(0, 1fr); } }

@@ -136,3 +136,65 @@ test("五期 A64② 总体 · 能不能接项目：产品 × 外部公共 / 公�
   expect(c.textContent).toContain("加权 10%");
   expect(texts(c, '[aria-label="缺格"]')[0]).toBe("k-law · 自动获取中 · 必填");
 });
+
+// 六期 A64：就绪度主视图顶部是各产品近期可写率 + 产品 × 统一控制域热力格（GET /api/kb/health-dims）
+const DIMS = { rules_version: "r1", recent_days: 90, recall_sample: 5, ontology_version: "v0",
+  thresholds: { enough: { green: 85, orange: 65 }, fresh: { green: 95, orange: 85 }, reliable: { green: 75, orange: 55 } },
+  domains: [{ key: "GOV", name: "治理与战略" }, { key: "MON", name: "安全监测与运营" }, { key: "SUP", name: "供应链与外包" }],
+  writable: [
+    { product: "SOC", basis: "recent", recent_projects: 1, chapters: 8, writable: 5, rate: 62 },
+    { product: "DSM", basis: "all", recent_projects: 0, chapters: 8, writable: 3, rate: 38 },
+  ],
+  cells: {
+    SOC: {
+      GOV: { status: "green", score: 92, worst: "reliable", dims: { enough: 95, fresh: 100, reliable: 92 },
+        dim_colors: { enough: "green", fresh: "green", reliable: "green" }, red_level: "", blocked_reasons: [], controls: 2,
+        required_missing_count: 0, required_missing: [], void_basis: [] },
+      MON: { status: "red", score: 41, worst: "enough", dims: { enough: 41, fresh: 97, reliable: 62 },
+        dim_colors: { enough: "red", fresh: "green", reliable: "orange" }, red_level: "blocked",
+        blocked_reasons: ["recent_required_missing"], controls: 3, required_missing_count: 2,
+        required_missing: ["SOC.MON.01.a", "SOC.MON.02:评分锚定"], void_basis: [] },
+      SUP: { status: "na" },
+    },
+    DSM: { GOV: { status: "na" }, MON: { status: "na" }, SUP: { status: "na" } },
+  },
+  errors: [] };
+
+test("六期 A64 知识健康：顶部各产品近期可写率，热力格显示最差维分数与不能写角标", async () => {
+  Object.assign(stub, { kbHealthDims: () => Promise.resolve(DIMS), kbMeta: () => Promise.resolve(META) });
+  const c = await render(<KbHealth />, "/kb/health");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const rates = c.querySelector('[aria-label="近期可写率"]').textContent;
+  expect(rates).toContain("SOC");
+  expect(rates).toContain("62%");
+  expect(rates).toContain("无近期项目，按全量");
+  const hm = c.querySelector('[aria-label="知识健康热力图"]');
+  expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "安全监测与运营", "供应链与外包"]);
+  const cells = texts(hm, "tbody tr:first-child button");
+  expect(cells).toEqual(["92", "⛔不能写41"]);
+  expect(hm.querySelector('button[aria-label^="SOC × 安全监测与运营"]').getAttribute("title")).toContain("够不够 41 · 新不新 97 · 靠不靠谱 62");
+  expect(texts(hm, "tbody tr:first-child td")[2]).toBe("不需要");
+  expect(c.querySelector('[aria-label="热力图说明"]').textContent).toContain("规则版本 r1");
+});
+
+test("六期 A64 点格子看三维和缺什么；地址带 cell 时直接选中该格", async () => {
+  Object.assign(stub, { kbHealthDims: () => Promise.resolve(DIMS), kbMeta: () => Promise.resolve(META) });
+  const c = await render(<KbHealth />, "/kb/health?cell=SOC:GOV");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  let d = c.querySelector('[aria-label="格子详情"]');
+  expect(d.textContent).toContain("SOC × 治理与战略");
+  expect(d.textContent).toContain("三维都达标");
+  await act(async () => { c.querySelector('button[aria-label^="SOC × 安全监测与运营"]').click(); });
+  d = c.querySelector('[aria-label="格子详情"]');
+  expect(d.textContent).toContain("⛔不能写");
+  expect(d.textContent).toContain("近期项目要用的必填检查点缺 2 项");
+  expect(texts(d, '[aria-label="缺什么"] li')).toEqual(["SOC.MON.01 检查点 a", "SOC.MON.02 判断工具 评分锚定"]);
+  expect(texts(d, '[aria-label="三维"] .dim-n')).toEqual(["够不够 41", "新不新 97", "靠不靠谱 62"]);
+});
+
+test("六期 A64 没选格子时默认选第一个不能写的格", async () => {
+  Object.assign(stub, { kbHealthDims: () => Promise.resolve(DIMS), kbMeta: () => Promise.resolve(META) });
+  const c = await render(<KbHealth />, "/kb/health");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('[aria-label="格子详情"]').textContent).toContain("SOC × 安全监测与运营");
+});
