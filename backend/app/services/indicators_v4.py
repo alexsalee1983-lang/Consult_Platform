@@ -1,13 +1,15 @@
 """v4.0 验收口径（四期 F2③，总体规划第七节验收第 2、3、7 条）：一处核对，复用已有计算，不建表、不调模型、不写审计。
 
 - 经验萃取跳过率：口径同 app/project/extraction_trigger.stats（跳过 /（已答 + 跳过），累计），高于 30% 标红。
-- 四格（SOC、IRE × 银行、电力）分列：
+- 格子（B53）= 产品目录 status=ready 的产品 × 已配置 status=ready 的行业（行业配置限定了产品的只配那些产品）；
+  配置读不出来时退回 SOC、IRE × 银行、电力四格。下文“四格”即这些格子。
+- 四格分列：
   - 编造条款号：窗内签署交付件按项目归格（产品取立项配置，没有配置按服务名开头；行业取项目行业，城商行、银行/金融、电网等别名先归一），
     对比评测的编造条号不分格，只在总数里（indicators.compute 的 fabricated_clauses）。
   - 自动发布率：窗内发布的知识版本，条目产品是该格产品或 GEN、行业含该格行业或“通用”（或未填）就算进该格；
     通用条目会同时算进多格，所以四格的发布数相加可以大于总数。
 - 四格关键章节就绪度：就绪度看板的装配评测集按 product（和选填的 industry，不填则该产品两格都算）归格，取章节就绪度平均；
-  目标读 KB_READINESS_TARGETS（如 "SOC·银行=0.7,IRE·电力=0.6"，格名也可写 SOC-银行），没配的格显示“未校准”。
+  目标读 KB_READINESS_TARGETS（如 "SOC·银行=0.7,IRE·电力=0.6"，格名也可写 SOC-银行），认所有已配置格子，没配的格显示“未校准”。
 """
 from __future__ import annotations
 
@@ -21,16 +23,39 @@ from ..core.config import get_settings
 from ..models import KbItem, KbVersion, Project, ProjectConfig
 from . import indicators
 
-PRODUCTS = ("SOC", "IRE")
+PRODUCTS = ("SOC", "IRE")          # 配置读不出来时的退回格子
 INDUSTRIES = ("银行", "电力")
-GRIDS = tuple(f"{p}·{i}" for p in PRODUCTS for i in INDUSTRIES)
 OTHER = "其他"
 GENERAL_PRODUCT, GENERAL_INDUSTRY = "GEN", "通用"
 SKIP_THRESHOLD = 0.3
 
 
+def _catalog() -> Any:
+    from ..products import config
+
+    try:
+        return config.catalog()
+    except Exception:                        # noqa: BLE001  配置读不出来时指标仍可用，退回四格
+        return None
+
+
+def _ready_industries(cat: Any) -> list[Any]:
+    return sorted((i for i in cat.industries.values() if i.status == "ready"), key=lambda i: i.code)
+
+
 def grid_rows() -> list[dict[str, str]]:
-    return [{"key": g, "product": g.split("·")[0], "industry": g.split("·")[1]} for g in GRIDS]
+    cat = _catalog()
+    rows: list[dict[str, str]] = []
+    if cat is not None:
+        inds = _ready_industries(cat)
+        for p in sorted((p for p in cat.products.values() if p.status == "ready"), key=lambda p: p.code):
+            rows += [{"key": f"{p.code}·{i.name}", "product": p.code, "industry": i.name}
+                     for i in inds if not i.products or p.code in i.products]
+    return rows or [{"key": f"{p}·{i}", "product": p, "industry": i} for p in PRODUCTS for i in INDUSTRIES]
+
+
+def grid_keys() -> set[str]:
+    return {g["key"] for g in grid_rows()}
 
 
 def _product_of(db: Session, project: Project) -> str:
@@ -38,12 +63,16 @@ def _product_of(db: Session, project: Project) -> str:
     if cfg:
         return str(cfg).upper()
     head = (project.service or "").strip().split(" ")[0].upper()
-    return head if head in PRODUCTS else ""
+    return head if head in {g["product"] for g in grid_rows()} else ""
 
 
 def _industry_of(raw: str | None) -> str:
     """项目行业是自由填写的（试用机见过“城商行”“银行/金融”“电网”），归到四格的两个行业；其余原样返回。"""
     s = (raw or "").strip()
+    cat = _catalog()
+    for ind in _ready_industries(cat) if cat is not None else []:
+        if s == ind.name or s in ind.aliases or any(x.strip() in ind.aliases for x in s.split("/")):
+            return str(ind.name)
     if "银行" in s or s in ("城商行", "农商行", "金融"):
         return "银行"
     if "电力" in s or "电网" in s:
@@ -53,7 +82,7 @@ def _industry_of(raw: str | None) -> str:
 
 def grid_of(db: Session, project: Project) -> str:
     key = f"{_product_of(db, project)}·{_industry_of(project.industry)}"
-    return key if key in GRIDS else OTHER
+    return key if key in grid_keys() else OTHER
 
 
 def item_applies(product: str, industries: list[str] | None, grid: str) -> bool:
@@ -97,6 +126,7 @@ def skip_status(counts: dict) -> dict[str, Any]:
 
 def targets() -> dict[str, float]:
     out: dict[str, float] = {}
+    keys = grid_keys()
     for part in (get_settings().kb_readiness_targets or "").split(","):
         key, _, val = part.strip().partition("=")
         prod, _, ind = key.strip().replace("-", "·").partition("·")
@@ -105,7 +135,7 @@ def targets() -> dict[str, float]:
             num = float(val)
         except ValueError:
             continue
-        if key in GRIDS and 0 <= num <= 1:
+        if key in keys and 0 <= num <= 1:
             out[key] = num
     return out
 

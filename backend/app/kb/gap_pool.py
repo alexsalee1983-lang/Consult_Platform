@@ -116,7 +116,8 @@ def run_week(db: Session, today: date, *, thresholds: dict[str, int] | None = No
     promoted = {r.gap_key for r in rows if r.plan not in HELD and (r.plan == CONFIRMED or r.source_url)
                 and acq.in_whitelist(target(r), wl)}
     manual = [r for r in rows if r.plan in HELD]
-    rows = [r for r in rows if r not in held and r.plan not in HELD]
+    # 没有评测集的格（B53，gap_loop.EVALSET）靠内容线补评测集，不排进采集计划
+    rows = [r for r in rows if r not in held and r.plan not in HELD and not r.gap_key.startswith("evalset:")]
     gaps = {r.gap_key: acq.Gap(key=r.gap_key, kinds=dict(r.kinds or {}), events=list(r.events or []),
                                impact=r.impact, due=r.due, authority=r.authority) for r in rows}
     plan = acq.plan_week([g for k, g in gaps.items() if k not in promoted], today, thresholds=thresholds or {},
