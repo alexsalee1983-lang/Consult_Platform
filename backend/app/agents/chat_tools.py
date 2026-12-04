@@ -58,6 +58,13 @@ SPECS: dict[str, tuple[str, dict[str, Any]]] = {
                          "只按返回的原因回答，不推测；解法里的操作请用户到页面完成。",
                          {"type": "object", "properties": {
                              "deliverable": {"type": "string", "description": "可选：交付件代号，如 D3；不给则查全部未签交付件"}}}),
+    "help.guide": ("查平台帮助：检索平台操作指导书、知识管理指导书、交付指导书等，回答平台怎么用、规则口径"
+                   "（如健康度、红格、紧迫度、签署条件）。用户问“怎么做 / 是什么意思”时用；按摘录回答并注明出处。"
+                   "模型地址、密钥、网关与服务器配置、账号口令一律不答，请用户找系统管理员。",
+                   {"type": "object", "properties": {
+                       "query": {"type": "string", "description": "用户的问题，原话即可"},
+                       "limit": {"type": "integer", "description": "最多返回几段", "minimum": 1, "maximum": 5}},
+                    "required": ["query"]}),
     "help.my_tasks": ("查本人的待办（与“我的任务”页同一清单、同一排序）：待签、待复核、确认卡、知识任务卡、例外卡及截止。"
                       "用户问“我该做什么 / 有什么待办”时用；只给入口，不代办。",
                       {"type": "object", "properties": {"limit": _LIMIT}}),

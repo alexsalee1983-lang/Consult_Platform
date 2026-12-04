@@ -19,5 +19,6 @@
 !industries/**
 !knowledge
 !knowledge/**
+!docs/*指导书*.md
 **/__pycache__
 **/*.pyc
