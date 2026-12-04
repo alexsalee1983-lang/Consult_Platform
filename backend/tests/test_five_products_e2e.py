@@ -3,7 +3,8 @@
 
 每个产品：咨询业务负责人按产品快照立项（勾模块，SOC、ISO、NSG 勾等保 DJBH）→ 项目经理录入虚拟客户纪要和现场观察 →
 发起交付链（第 3～7 步，写 D3～D8；第 4 步模型发一张“方案取舍”卡，按推荐选项处理后继续）→ 自动推进（AUTO_FLOW 打开）
-交付链写完立即评审，D6、D8 门禁通过自动提交，D3、D4、D5、D7（L2）停在起草中 → 项目经理手写 D1、D2 并评审（自动提交）→
+交付链写完立即评审，D6、D8 门禁通过自动提交（影响正文的待确认卡先一键按推荐处理，五期 A54），D3、D4、D5、D7（L2）停在起草中 →
+项目经理手写 D1 并评审后手动提交（A54），D2 由平台在 D1 签署后生成并自动提交 →
 在 D4 里故意写入通用层、产品层、模块层的禁用语，评审三层都判阻断且不能驳回，改回后通过 → 项目经理提交 L2 交付件并签署全部 8 份。
 
 断言：配置声明的交付件都生成并签署；门禁按“通用 + 产品 + 模块”三层跑过，签署版无资质边界用语；
@@ -232,16 +233,23 @@ def test_product_d1_to_d8(product: str, modules: list[str], client: str, materia
             for key, extra in (mod.get("instructions") or {}).items():
                 assert extra in model.prompt(key), (mod["code"], key)
 
-        # 自动推进：交付链写完自动评审；L3（D6、D8）门禁通过自动提交，L2（D3、D4、D5、D7）停在起草中
+        # 自动推进：交付链写完自动评审；L3（D6、D8）门禁通过自动提交，L2（D3、D4、D5、D7）停在起草中。
+        # 五期 A54：影响正文的待确认卡（如 D6 的跨文件冲突）未处理时门禁不放行、停在起草中；一键按推荐处理后重评审即自动提交
         for dcode in ("D3", "D4", "D5", "D6", "D7", "D8"):
             st = _state(mgr, code, dcode)
             assert st["latest_review"] and st["latest_review"]["status"] == "done", (dcode, st)
+            if dcode in ("D6", "D8") and st["status"] == "drafting":
+                assert not st["gate"], (dcode, st)
+                r = mgr.post(_url(code, dcode, "cards/accept-recommended"))
+                assert r.status_code == 200, (dcode, r.text)
+                assert _review(mgr, code, dcode)["status"] == "done"
+                st = _state(mgr, code, dcode)
             if dcode in ("D6", "D8"):
                 assert st["status"] == "review" and st["history"][-1]["actor"] == "platform", (dcode, st)
             else:
                 assert st["status"] == "drafting" and st["gate"], (dcode, st)
 
-        # D1：交付链不写，项目经理按大纲手写，评审后自动提交（L3）；D2 由平台在 D1 签署后程序生成（五期 A58）
+        # D1：交付链不写，项目经理按大纲手写，评审后由顾问手动提交（五期 A54 起 L2）；D2 由平台在 D1 签署后程序生成（五期 A58）
         for dcode in ("D1",):
             titles = model.outline(dcode)
             assert mgr.put(_url(code, dcode, "outline"), json={"titles": titles}).status_code == 200
@@ -249,7 +257,9 @@ def test_product_d1_to_d8(product: str, modules: list[str], client: str, materia
                 assert mgr.put(_url(code, dcode, f"sections/{i}"), json={"body": _body(t)}).status_code == 201
             rv = _review(mgr, code, dcode)
             assert rv["status"] == "done" and rv["blocking"] == 0, rv
-            assert _state(mgr, code, dcode)["status"] == "review"
+            assert _state(mgr, code, dcode)["status"] == "drafting"
+            r = mgr.post(_url(code, dcode, "signoff/submit"), json={"comment": "已核对"})
+            assert r.status_code == 200 and r.json()["status"] == "review", (dcode, r.text)
 
         # 三层门禁：D4 第 1 章写入通用层（资质边界）、产品层、模块层禁用语 → 三层各判阻断、不能驳回；改回后通过
         layer_terms = {g["source"]: g["terms"][0] for g in snap["gates"] if g["kind"] == "forbidden_terms"}

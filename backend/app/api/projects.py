@@ -3,6 +3,7 @@
 确认卡（M3）：GET /api/confirmations 我参与的项目里待处理的卡；GET /api/projects/{code}/confirmations?status=
 某项目的卡（open 待处理 / resolved 已处理 / all）；POST /api/confirmations/{id}/resolve 处理（选选项或写意见），
 规则见 app/project/confirmations.py。
+五期 A54：POST /api/projects/{code}/deliverables/{dcode}/cards/accept-recommended 本交付件待处理卡全部按推荐处理（按默认写法）。
 
 立项（二期 A3）：GET /api/catalog/products 可选的产品和模块；POST /api/projects 咨询业务负责人立项（选产品、勾模块、
 定档、指定首位项目经理），规则见 app/project/configs.py。项目列表和详情带 product、modules、product_version。
@@ -295,6 +296,11 @@ def resolve(cid: int, body: ResolveIn, db: Session = Depends(get_db), user: User
         c = conf_svc.resolve(db, user, c, body.choice, body.resolution)
     except (conf_svc.ConfirmationError, cust_svc.CustomizationError) as e:
         raise HTTPException(e.status, e.detail) from e
+    _after_resolve(db, user, c)
+    return _conf_out(c)
+
+
+def _after_resolve(db: Session, user: User, c: Confirmation) -> None:
     cust_svc.on_card_resolved(db, user, c)   # 四期 A30：定制项确认卡、审批卡处理后改定制项状态
     multifile.on_card_resolved(db, user, c)   # 五期 A61：文件增减生效落到清单；缺母版、跨文件冲突按选择重起草
     run_svc.on_card_resolved(db, c)   # 交付链在等这张卡时，卡都处理完就继续
@@ -303,7 +309,27 @@ def resolve(cid: int, body: ResolveIn, db: Session = Depends(get_db), user: User
     consistency.on_card_resolved(db, user, c)  # 五期 A62：一致性核对选 A，该章标需更新
     freeze.on_card_resolved(db, user, c)       # 五期 A66：影响卡选刷新，受影响章标“需更新”
     rework.on_card_resolved(db, user, c)       # 五期 A80：事实更正卡选 A，平台改 D3 结构化真源
-    return _conf_out(c)
+
+
+def _can_resolve(db: Session, user: User, c: Confirmation) -> bool:
+    try:
+        cust_svc.check_can_resolve(db, user, c)
+    except cust_svc.CustomizationError:
+        return False
+    return True
+
+
+@router.post("/projects/{code}/deliverables/{dcode}/cards/accept-recommended")
+def accept_recommended(code: str, dcode: str, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    """五期 A54：本交付件待处理卡全部按推荐处理（记“按默认写法”，签署时向项目经理显示处数）。"""
+    p = project_for_member(db, code, user)
+    if not any(d.code == dcode for d in p.deliverables):
+        raise HTTPException(404, "交付件不存在")
+    done, skipped = conf_svc.accept_recommended(db, user, p, dcode, lambda c: _can_resolve(db, user, c))
+    for c in done:
+        _after_resolve(db, user, c)
+    return {"resolved": len(done), "skipped": skipped}
 
 
 # ---- 项目成员：成员可查看；只有本项目的项目经理能增删改 ----

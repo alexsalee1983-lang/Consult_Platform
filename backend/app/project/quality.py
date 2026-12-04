@@ -54,7 +54,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from sqlalchemy import select
@@ -70,7 +70,7 @@ from ..models import (AgentRun, AgentRunStep, Deliverable, KbVersion, Project, P
                       ReviewWaiver, SignOff, User)
 from ..products import config
 from ..services import gateway, guard, jobs, model_catalog
-from . import cards, configs, consistency, contradictions, customizations, deliverables, review_issues
+from . import card_model, cards, configs, consistency, contradictions, customizations, deliverables, review_issues
 from . import evidence as evidence_svc
 
 AGENT = "qa-reviewer"
@@ -130,6 +130,7 @@ class Gate:
     reasons: list[str]
     review: QualityReview | None
     waived: int = 0
+    notes: list[str] = field(default_factory=list)   # 五期 A54：提示类卡，只提醒不拦
 
 
 @dataclass
@@ -294,7 +295,9 @@ def gate(db: Session, d: Deliverable) -> Gate:
             reasons.append(custom)
     if mismatch := consistency.gate_reason(db, d):     # 五期 A62：与术语表、关键数字表不一致的卡未处理
         reasons.append(mismatch)
-    return Gate(ok=not reasons, reasons=reasons, review=r, waived=waived)
+    card_block, notes = card_model.gate_reasons(db, d)  # 五期 A54：影响正文的待确认卡未处理不放行，提示卡只提醒
+    reasons.extend(card_block)
+    return Gate(ok=not reasons, reasons=reasons, review=r, waived=waived, notes=notes)
 
 
 # ---- 质量评审：发起 ----
@@ -792,6 +795,12 @@ def _comment(text: str) -> str:
 
 def _lock_deliverable(db: Session, d: Deliverable) -> None:
     db.refresh(d, with_for_update=True)
+
+
+def last_submit_actor(db: Session, d: Deliverable) -> str:
+    """五期 A54：最近一次提交的提交人（platform = 平台自动提交），待签署时给签署面板显示。"""
+    s = _last_submit(db, d)
+    return s.actor if s else ""
 
 
 def _last_submit(db: Session, d: Deliverable) -> SignOff | None:

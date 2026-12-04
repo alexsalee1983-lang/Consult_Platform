@@ -9,7 +9,8 @@
   auto 自动确认计入统计、不出卡）。
 - 推翻须写理由：卡有推荐时，选了别的选项必须写理由（confirmations.resolve 据此 422）。
 - 是否卡门禁：影响正文的卡（事实、发现、定制项、方案取舍、客户批注、来源冲突、修订冲突、跨文件冲突）为 True，
-  其余（补资料、范围、入库、系统卡住等）只提醒。真正拦提交签署由 A54 接这里的 gate。
+  其余（补资料、范围、入库、系统卡住等）只提醒。A54：quality.gate 经 gate_reasons 拦提交与签署（影响卡另由 freeze 拦），
+  提示类只进 signoff 的 notes；选“不采纳”须写理由；一键按推荐处理的卡记 DEFAULT_MARK，签署时显示处数。
 - 全景“卡在谁”（panorama）与健康看板卡片统计（stats，/api/indicators 的 cards）只经这里判，口径一致。
 
 只读：不写审计；统计只出数字，不出标题与正文。
@@ -21,7 +22,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Confirmation, Project
+from ..models import Confirmation, Deliverable, Project
 from ..models.survey import SurveyAnswer
 
 FACT, CARD, TRADE, CUSTOM, CLIENT = "事实确认", "确认卡", "方案取舍", "定制项确认", "客户批注"
@@ -48,8 +49,43 @@ def owner_of(kind: str) -> str:
 
 
 def needs_reason(c: Confirmation, choice: str) -> bool:
-    """推翻须写理由：卡有推荐、选了别的选项。"""
-    return bool(c.recommendation) and bool(choice) and choice != c.recommendation
+    """推翻须写理由：卡有推荐、选了别的选项；A54：选“不采纳”也须写理由。"""
+    if not choice:
+        return False
+    text = next((o.get("text") or "" for o in (c.options or []) if o.get("key") == choice), "")
+    return (bool(c.recommendation) and choice != c.recommendation) or text.startswith("不采纳")
+
+
+DEFAULT_MARK = "按默认写法"          # A54：一键“全部按推荐处理”的卡，resolution 以此开头
+
+
+def _deliverable_cards(db: Session, d: Deliverable) -> list[Confirmation]:
+    return list(db.scalars(select(Confirmation).where(Confirmation.project_id == d.project_id,
+                                                      Confirmation.deliverable_code == d.code)
+                           .order_by(Confirmation.id)))
+
+
+def gate_reasons(db: Session, d: Deliverable) -> tuple[list[str], list[str]]:
+    """A54：(阻断理由, 提示)。影响正文的卡未处理阻断提交与签署（影响卡由 freeze.reasons 另报，不重复）；
+    D3 的事实确认卡待确认（等客户补证的不算）也阻断；提示类卡只提醒。只出数字和类别，不出标题。"""
+    cards = [c for c in _deliverable_cards(db, d) if c.status == "open"]
+    body = [c.kind for c in cards if gate_of(c.kind) and c.kind != "影响卡"]
+    hint = [c for c in cards if not gate_of(c.kind)]
+    if d.code == FACT_DELIVERABLE:
+        body += [FACT for f in fact_cards(db, d.project) if f["owner"] == "consultant"]
+    reasons, notes = [], []
+    if body:
+        kinds = "、".join(dict.fromkeys(body))
+        reasons.append(f"还有 {len(body)} 张影响正文的待确认卡未处理（{kinds}）：确认，或写理由不采纳后才能提交签署")
+    if hint:
+        notes.append(f"另有 {len(hint)} 张提示卡未处理（不影响提交签署）")
+    return reasons, notes
+
+
+def defaulted(db: Session, d: Deliverable) -> list[Confirmation]:
+    """A54：按推荐一键处理（按默认写法）的卡，签署时向项目经理显示处数。"""
+    return [c for c in _deliverable_cards(db, d)
+            if c.status == "resolved" and (c.resolution or "").startswith(DEFAULT_MARK)]
 
 
 def from_confirmation(c: Confirmation) -> dict[str, Any]:

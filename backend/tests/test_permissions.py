@@ -232,6 +232,10 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/confirmations/evidence", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/confirmations/evidence", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/cards", None), (200, 404, 403, 403, 403)),   # 五期 A65 统一卡片
+    # 五期 A54 全部按推荐处理：成员 200（没有待处理卡时处理 0 张）；不存在的交付件 404；非成员 404
+    (("POST", "/api/projects/BANK-A/deliverables/D4/cards/accept-recommended", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deliverables/D99/cards/accept-recommended", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D4/cards/accept-recommended", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/cards", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/cards/spot-checks", None), (200, 404, 403, 403, 403)),   # 五期 A67 卡片抽检
     (("GET", "/api/projects/GRID-B/cards/spot-checks", None), (404, 404, 403, 403, 403)),
