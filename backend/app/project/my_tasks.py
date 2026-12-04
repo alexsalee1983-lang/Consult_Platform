@@ -24,11 +24,18 @@
 - 卡片统一格式：标题、情况（situation）与补充（supplement）两栏、推荐处理按钮（action，放第一个）、
   影响说明（impact_text）、预计分钟数（minutes，按类别估）。顶部：待处理数、预计分钟数合计、本周 AI 已自动办完多少件。
 - 交付链延迟（run_delay）：AI 在写的一步超过预计用时 2 倍（app/project/panorama.py 的 run_eta），推卡给项目经理。
+
+五期 A84（负责人 12-04；《平台整体设计总成》3.2，《知识中心整体架构》8.1、4.3）：
+- 第一层按急缓（LAYERS）：今天必须（今天到期、阻塞下游或已超时）/ 本周（7 天内到期）/ 可以等；
+  第二层按事情类型（GROUPS）：签署与确认 / 审批与认可（原审批队列、专家工作台的待办）/ 例外与处置（含投毒）/ 补资料。
+- 每张卡带 domain（项目 / 知识）；项目卡与知识卡同一个排序值 priority = 紧迫度 score ÷ 预估工时（MINUTES 折小时）。
+- 知识任务只有 5 类（KNOW_TYPES），卡片固定 5 项（Task.card）：做什么、为什么、初稿、预计耗时、截止；
+  “为什么”只写引用数，不点名项目和作者。卡片每次按库里实况重算，处理完回来即收卡。
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
@@ -81,6 +88,27 @@ REWRITE_JOB = "tasks.rewrite"
 KB_FIELDS = (("ref_document", "依据文件"), ("ref_version", "版本"), ("ref_code", "文号或标准号"),
              ("applicability", "适用条件"), ("review_date", "复审日期"))
 
+# 五期 A84（负责人 12-04）：全平台一个“我的任务”，第一层急缓、第二层事情类型；卡片标项目 / 知识；
+# 项目卡与知识卡同一个排序值 = 紧迫度（score）÷ 预估工时（MINUTES 折小时，工时参数暂不调）
+LAYERS = {"today": "今天必须", "week": "本周", "wait": "可以等"}
+GROUPS = {"sign": "签署与确认", "approve": "审批与认可", "exception": "例外与处置", "material": "补资料"}
+GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "sign",
+            "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
+            "practice": "approve", "source_confirm": "approve", "extraction": "approve",
+            "poison": "exception", "run_delay": "exception", "deid": "exception", "kb_alarm": "exception",
+            "selfeval": "material", "kb_gap": "material"}
+KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "source_confirm", "extraction",
+                   "poison", "deid", "kb_alarm", "kb_gap"}
+KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
+KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "extraction": "认可",
+             "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验"}
+TODAY_KINDS = {"deliverable_review", "poison", "run_delay", "deid"}     # 阻塞下游或已出事，恒为今天必须
+DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
+         "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
+         "practice": "Agent 已起草，改稿后认可", "source_confirm": "Agent 已核对域名与许可",
+         "extraction": "Agent 已起草候选做法", "kb_gap": "Agent 已列出待补问题"}
+WEEK_DAYS = 7
+
 
 class TaskError(Exception):
     def __init__(self, status: int, detail: str) -> None:
@@ -113,6 +141,14 @@ class Task:
     supplement: str = ""
     impact_text: str = ""
     act: str = ""                                      # 按单条定的按钮文字，空则按类别
+    urgent: bool = False                               # A84：阻塞下游或已超时 → 今天必须
+    due: date | None = None                            # A84：截止日（有就按它分层）
+    grp: str = ""                                      # A84：按单条定的事情类型，空则按类别
+    ktype: str = ""                                    # A84：按单条定的知识任务类型，空则按类别
+    why: str = ""
+    draft: str = ""
+    layer: str = ""
+    priority: float = 0.0
     count: int = 1                                     # 五期 A93：一张卡代表几条（同批次知识待办聚合）
     batch: str = ""                                    # 知识待办所属入库批次（KbVersion.batch_key）
     tab: str = ""                                      # 审批队列页签，聚合卡的链接用
@@ -124,6 +160,41 @@ class Task:
     @property
     def minutes(self) -> int:
         return MINUTES.get(self.kind, 3) * self.count
+
+    @property
+    def domain(self) -> str:
+        return "knowledge" if self.kind in KNOWLEDGE_KINDS else "project"
+
+    @property
+    def group(self) -> str:
+        return self.grp or GROUP_OF.get(self.kind, "exception")
+
+    @property
+    def know_type(self) -> str:
+        if self.domain != "knowledge" or self.group not in ("approve", "material"):
+            return ""
+        return self.ktype or KNOW_TYPE.get(self.kind, "认可")
+
+    def layer_on(self, today: date) -> str:
+        """今天必须：今天到期、阻塞下游或已超时；本周：7 天内到期；其余可以等。
+        没有截止日的知识审批卡：有在办项目引用算本周，否则可以等；其余项目卡算本周。"""
+        if self.urgent or self.kind in TODAY_KINDS or (self.due and self.due <= today):
+            return "today"
+        if self.due:
+            return "week" if self.due <= today + timedelta(days=WEEK_DAYS) else "wait"
+        if self.domain == "knowledge" and self.group in ("approve", "material"):
+            return "week" if self.impact > 0 else "wait"
+        return "week"
+
+    def card(self) -> list[dict]:
+        """知识任务卡固定 5 项（知识中心整体架构 8.1）；项目卡、例外卡不套。"""
+        if not self.know_type:
+            return []
+        return [{"name": "what", "label": "做什么", "value": f"{self.know_type}：{self.title}"},
+                {"name": "why", "label": "为什么", "value": self.why or self.impact_text or "暂无在办项目引用"},
+                {"name": "draft", "label": "初稿", "value": self.draft or DRAFT.get(self.kind, "Agent 已起草")},
+                {"name": "estimate", "label": "预计耗时", "value": f"约 {self.minutes} 分钟"},
+                {"name": "due", "label": "截止", "value": self.due.isoformat() if self.due else "未定（无项目需要日期）"}]
 
     def fill(self) -> None:
         """补齐统一卡片格式里没单独给的栏：情况取类别说明，补充取预填字段，影响取影响数。"""
@@ -144,10 +215,17 @@ def score(t: Task, w: Weights) -> float:
     return (1 + w.impact * max(t.impact, 0.0)) * (1 + w.uncertainty * max(t.uncertainty, 0.0))
 
 
-def rank(tasks: list[Task], w: Weights) -> list[Task]:
+LAYER_ORDER = {k: i for i, k in enumerate(LAYERS)}
+
+
+def rank(tasks: list[Task], w: Weights, today: date | None = None) -> list[Task]:
+    """A84：先按急缓分层，层内按排序值 = 紧迫度 ÷ 预估工时（项目卡、知识卡同一口径），同值先来的在前。"""
+    today = today or date.today()
     for t in tasks:
         t.score = round(score(t, w), 4)
-    return sorted(tasks, key=lambda t: (bool(t.blocked), -t.score, t.created_ts))
+        t.priority = round(t.score / (t.minutes / 60), 2)
+        t.layer = t.layer_on(today)
+    return sorted(tasks, key=lambda t: (bool(t.blocked), LAYER_ORDER[t.layer], -t.priority, t.created_ts))
 
 
 def apply_quota(ranked: list[Task], quota: int) -> int:
@@ -216,7 +294,8 @@ def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | 
     link = KB_LINK.get(tab, "/kb/review").format(id=v.id)
     return Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
                 impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
-                fields=fields, batch=v.batch_key, tab=tab)
+                fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
+                batch=v.batch_key, tab=tab)
 
 
 def _norm(kind: str) -> str:
@@ -238,6 +317,34 @@ def _memberships(db: Session, user: User) -> list:
 def member_projects(db: Session, user: User) -> int:
     """本人所在的未删除项目数（为 0 时界面给“你还不是任何项目成员”的引导）。"""
     return len(_memberships(db, user))
+
+
+def holders(db: Session, role: str) -> list[str]:
+    """持有某系统角色的在用账号（排好序，轮转派卡用）。"""
+    from ..models import UserRole
+
+    return sorted(set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id)
+                                 .where(UserRole.role_code == role, User.is_active.is_(True)))))
+
+
+def pick(ref_id: int, authors: set[str], pool: list[str]) -> str:
+    """A84 补充（试用机：每位专家都看到同一批几千张卡）：知识审核 / 抽检 / 复查卡按人分派，不全员广播。
+    按专长派到的（expert_ux.assignee_map）照旧；其余在合格的人里去掉作者、按编号轮转定一人。
+    人员不变时结果稳定，不落库、无迁移；只有作者一人时仍派给他（同 review.self_review_allowed 的单人团队）。"""
+    cands = [u for u in pool if u not in authors] or pool
+    return cands[ref_id % len(cands)] if cands else ""
+
+
+def cap_knowledge(ranked: list[Task], cap: int) -> tuple[list[Task], int]:
+    """每人知识任务卡（5 类）按排序值只显示前 cap 张，其余只计数“已排队，由平台按序派发”；项目卡、例外卡不限。"""
+    shown, n = [], 0
+    for t in ranked:
+        if t.know_type:
+            n += 1
+            if n > cap:
+                continue
+        shown.append(t)
+    return shown, max(n - cap, 0)
 
 
 GROUP_KINDS = {"kb_content": "待内容审核", "kb_compliance": "待合规审核", "sample": "待抽检", "recheck": "待复审"}
@@ -276,16 +383,18 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
     return out
 
 
-def collect(db: Session, user: User) -> list[Task]:
-    """我的任务清单：知识待办按批次聚合后的卡片（清单、角标用）。"""
-    out = _group_kb(collect_items(db, user))
+def collect(db: Session, user: User, routed: bool = False) -> list[Task]:
+    """我的任务清单：知识待办按批次聚合后的卡片（清单、角标用）；routed 见 collect_items。"""
+    out = _group_kb(collect_items(db, user, routed))
     for t in out:
         t.fill()
     return out
 
 
-def collect_items(db: Session, user: User) -> list[Task]:
-    """逐条的待办（不聚合）：退回、专家工作台按单条版本取，用这个。"""
+def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
+    """逐条的待办（不聚合）：退回、专家工作台按单条版本取，用这个。
+    routed=True（“我的任务”列表，A84）：知识审核 / 抽检 / 复查卡只给分派到的那一人；False（退回、专家工作台等
+    处理入口）：照旧按角色判定能否处理，分派只管谁的清单里出现，不收紧处理权限。"""
     roles = roles_of(db, user.id)
     me = user.username
     tasks: list[Task] = []
@@ -301,6 +410,7 @@ def collect_items(db: Session, user: User) -> list[Task]:
             tasks.append(Task(kind="confirmation", ref_id=c.id, title=c.title + REMIND_TEXT.get(c.remind_stage, ""),
                               project_code=code, link=f"/project/{code}",
                               impact=1 + bool(c.deliverable_code) + c.remind_stage,   # 四期 A31⑤：提醒、升级只提前排序
+                              urgent=bool(c.deliverable_code) or c.remind_stage > 0,  # A84：卡着交付件或已超时
                               uncertainty=1.0 if unsure else 0.0, created_ts=_ts(c.created_at),
                               situation=f"{c.kind}：{c.reason}"[:80] if c.reason else c.kind,
                               impact_text=c.impact[:80],
@@ -317,6 +427,7 @@ def collect_items(db: Session, user: User) -> list[Task]:
             tasks.append(Task(kind="selfeval", ref_id=sp.id, project_code=code, link=f"/project/{code}",
                               title=f"客户自评包 {sp.code}（{sp.respondent_role}）{STAGE_TEXT[sp.remind_stage]}",
                               impact=2.0 if sp.remind_stage == 3 else 1.0, created_ts=_ts(sp.created_at),
+                              due=sp.due_date, urgent=sp.remind_stage == 3,
                               fields=[_field("due_date", "截止日", sp.due_date.isoformat())]))
     if managed:
         for d in db.scalars(select(Deliverable).where(Deliverable.status == "review",
@@ -332,12 +443,16 @@ def collect_items(db: Session, user: User) -> list[Task]:
         from ..kb.expert_ux import assignee_map    # 四期 B44④：按专长派给别人的内容审核卡不进本人待办
 
         assigned = assignee_map(db) if KNOWLEDGE_EXPERT in roles else {}
+        pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
         for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
             done = {r.review_role for r in v.reviews if r.decision == "approve"}
             mine = me in rv._authors(v) and not rv.self_review_allowed(v)
             for role, need in rv.ROLE_OF.items():
                 if role in rv.required_roles(v) and need in roles and role not in done:
                     if role == "content" and assigned.get(v.id, me) != me:
+                        continue                    # 四期 B44④：按专长派给别人的照旧不进本人待办
+                    who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
+                    if routed and who != me:        # A84：按人分派，不全员广播
                         continue
                     other = "知识专家" if need == KNOWLEDGE_EXPERT else "知识管理员"
                     tasks.append(_kb_task(REVIEW_KIND[role], v, usage,
@@ -346,13 +461,15 @@ def collect_items(db: Session, user: User) -> list[Task]:
             current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
                        .where(KbItem.retired.is_(False)).options(*opts))
             for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed")))):
-                tasks.append(_kb_task("sample", v, usage,
-                                      "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
+                if not routed or pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]) == me:
+                    tasks.append(_kb_task("sample", v, usage,
+                                          "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
             for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed"))
                                               | KbVersion.single_review.is_(True))):
-                tasks.append(_kb_task("recheck", v, usage,
-                                      "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
-                                      v.recheck_at or v.published_at))
+                if not routed or pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]) == me:
+                    tasks.append(_kb_task("recheck", v, usage,
+                                          "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
+                                          v.recheck_at or v.published_at))
     from ..kb import poison                             # 四期 B42：投毒处置卡，影响最高，置顶
 
     for p in poison.tasks(db, user):
@@ -363,7 +480,8 @@ def collect_items(db: Session, user: User) -> list[Task]:
     for g in gap_plan.tasks(db, user, roles):
         tasks.append(Task(kind="kb_gap", ref_id=g["ref_id"], title=g["title"], link=g["link"],
                           impact=1.0 + g["stage"] + min(g["demand"], 3) * 0.5, situation=g["situation"],
-                          created_ts=_ts(g["created_at"])))
+                          created_ts=_ts(g["created_at"]), due=g["need_by"], urgent=g["stage"] > 0,
+                          why=f"{g['demand']} 个在做或即将开工的项目要用" if g["demand"] else ""))
     if KNOWLEDGE_EXPERT in roles:                       # #696：派给本人的萃取题；静默萃取的带候选做法，一键认可
         from . import extraction_trigger, revision_mining, silent_mining
 
@@ -374,6 +492,9 @@ def collect_items(db: Session, user: User) -> list[Task]:
                                   link=f"/kb/extraction?q={q['id']}", impact=1.0 + min(q["projects"] or 0, 3) * 0.5,
                                   act="去认可" if silent else "去回答",
                                   situation="候选做法待认可" if silent else "萃取题待回答",
+                                  grp="approve" if silent else "material", ktype="认可" if silent else "补经验",
+                                  draft="Agent 已起草候选做法" if silent else "Agent 已列萃取题",
+                                  why=f"{q['projects']} 个项目里出现过同一信号" if q["projects"] else "",
                                   created_ts=_ts(q["asked_at"])))
     if KNOWLEDGE_ADMIN in roles:
         for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending")):
@@ -411,19 +532,22 @@ def group(db: Session) -> list[dict]:
     usage = _live_usage(db)
     opts = (selectinload(KbVersion.item), selectinload(KbVersion.reviews))
     assigned = assignee_map(db)
+    pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
     rows: list[tuple[Task, str, int]] = []
     for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
         done = {r.review_role for r in v.reviews if r.decision == "approve"}
-        for role in rv.ROLE_OF:
+        for role, need in rv.ROLE_OF.items():
             if role in rv.required_roles(v) and role not in done:
-                who = assigned.get(v.id, "") if role == "content" else ""
+                who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
                 rows.append((_kb_task(REVIEW_KIND[role], v, usage, "", v.submitted_at), who, 0))
     current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
                .where(KbItem.retired.is_(False)).options(*opts))
     for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed")))):
-        rows.append((_kb_task("sample", v, usage, "", v.published_at), "", 0))
+        rows.append((_kb_task("sample", v, usage, "", v.published_at), pick(v.id, rv._authors(v),
+                                                                               pools[KNOWLEDGE_EXPERT]), 0))
     for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed")))):
-        rows.append((_kb_task("recheck", v, usage, "", v.recheck_at or v.published_at), "", 0))
+        rows.append((_kb_task("recheck", v, usage, "", v.recheck_at or v.published_at),
+                     pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]), 0))
     for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(gap_plan.ASSIGNED))):
         at = gap_plan.gap_pool._aware(g.routed_at) or gap_plan.gap_pool._aware(g.opened_at)
         rows.append((Task(kind="kb_gap", ref_id=g.id, title=f"{gap_plan.ROUTES[g.route]}：{g.gap_key}",
@@ -466,7 +590,7 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
 
 def summary(db: Session, user: User) -> dict:
     w = weights()
-    ranked = rank(collect(db, user), w)
+    ranked, queued = cap_knowledge(rank(collect(db, user, routed=True), w), get_settings().tasks_knowledge_cap)
     folded = apply_quota(ranked, w.quota)
     counts = {k: sum(t.kind == k for t in ranked) for k in KINDS}
     from .panorama import auto_done
@@ -475,7 +599,10 @@ def summary(db: Session, user: User) -> dict:
     return {"pending": len(ranked), "minutes": sum(t.minutes for t in ranked),
             "auto_done": auto_done(db, {m.project_id for m in live}), "quota": w.quota, "folded": folded, "weights": {"impact": w.impact, "uncertainty": w.uncertainty},
             "kinds": {k: {"name": n, "available": k not in UNAVAILABLE, "count": counts[k]} for k, n in KINDS.items()},
-            "tasks": ranked, "member_projects": member_projects(db, user)}
+            "tasks": ranked, "member_projects": member_projects(db, user), "queued": queued,
+            "layers": {k: {"name": n, "count": sum(t.layer == k for t in ranked)} for k, n in LAYERS.items()},
+            "groups": {k: {"name": n, "count": sum(t.group == k for t in ranked)} for k, n in GROUPS.items()},
+            "domains": {d: sum(t.domain == d for t in ranked) for d in ("project", "knowledge")}}
 
 
 def return_task(db: Session, user: User, kind: str, ref_id: int, reason: str) -> TaskReturn:

@@ -164,9 +164,12 @@ def test_return_reason_goes_through_guard():
         assert r.status_code == 422
 
 
-def test_knowledge_tasks_use_agent_flag_and_mark_uncertain_fields():
+def test_knowledge_tasks_use_agent_flag_and_mark_uncertain_fields(monkeypatch):
     from app.models.kb import KbItem, KbReview, KbVersion
     expert, other = create_user(("knowledge_expert",)), create_user(("knowledge_expert",))
+    # A84：知识卡按人分派；本测试只看卡片口径，把分派固定给本人、上限放开
+    monkeypatch.setattr(mt, "pick", lambda ref_id, authors, pool: expert[0])
+    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap: (ranked, 0))
     tag = secrets.token_hex(3).upper()
     with SessionLocal() as db:
         ids = {}

@@ -1,12 +1,22 @@
 """五期 A93：我的任务里知识待办按入库批次（KbVersion.batch_key）聚合成一张卡，不再一条版本一张。"""
 import secrets
 
+import pytest
+
 from app.core.db import SessionLocal
 from app.main import app
 from app.models.kb import KbItem, KbVersion
 from app.project import my_tasks as mt
 
 from .conftest import create_user, logged_in_client
+
+
+@pytest.fixture(autouse=True)
+def _no_routing(monkeypatch):
+    """本文件只核 A93 批次聚合口径；A84 的按人分派与每人上限另有 test_my_tasks_layers.py 覆盖，这里关掉。"""
+    orig = mt.collect
+    monkeypatch.setattr(mt, "collect", lambda db, user, routed=False: orig(db, user, False))
+    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap: (ranked, 0))
 
 
 def _seed(batch: str, n: int, tag: str, *, status: str = "in_review", sample: str = "", author: str = "seed") -> list[int]:

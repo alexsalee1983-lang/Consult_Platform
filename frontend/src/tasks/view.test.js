@@ -1,44 +1,41 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionableCount, filterChips, splitTasks, toggleFilter } from "./view.js";
+import { actionableCount, countBy, filterTasks, layerSections, toggleFilter } from "./view.js";
 
 const tasks = [
-  { kind: "confirmation", ref_id: 1, blocked: "", folded: false },
-  { kind: "kb_content", ref_id: 2, blocked: "", folded: true },
-  { kind: "deid", ref_id: 3, blocked: "你是上传者，需另一位知识管理员确认", folded: false },
-  { kind: "deletion", ref_id: 4, blocked: "", folded: false },
+  { kind: "confirmation", ref_id: 1, blocked: "", folded: false, layer: "today", group: "sign", domain: "project", minutes: 2 },
+  { kind: "kb_content", ref_id: 2, blocked: "", folded: true, layer: "week", group: "approve", domain: "knowledge", minutes: 5 },
+  { kind: "deid", ref_id: 3, blocked: "你是上传者，需另一位知识管理员确认", folded: false, layer: "today", group: "exception", domain: "knowledge" },
+  { kind: "poison", ref_id: 4, blocked: "", folded: false, layer: "today", group: "exception", domain: "knowledge", minutes: 5 },
+  { kind: "deliverable_review", ref_id: 5, blocked: "", folded: false, layer: "today", group: "sign", domain: "project", minutes: 15 },
 ];
-const kinds = {
-  confirmation: { name: "确认卡", available: true, count: 1 }, deliverable_review: { name: "待签署", available: true, count: 0 },
-  kb_content: { name: "知识内容审核", available: true, count: 1 }, kb_compliance: { name: "知识合规审核", available: true, count: 0 },
-  recheck: { name: "待复审", available: true, count: 0 }, deid: { name: "去标识确认", available: true, count: 1 },
-  deletion: { name: "资料删除确认", available: true, count: 1 }, sample: { name: "抽检", available: true, count: 2 },
-  practice: { name: "公司做法确认", available: false, count: 0 }, source_confirm: { name: "来源确认", available: false, count: 0 },
-};
 
 test("角标只数本人能处理的", () => {
-  assert.equal(actionableCount(tasks), 3);
+  assert.equal(actionableCount(tasks), 4);
   assert.equal(actionableCount(undefined), 0);
 });
 
-test("筛选条：七类固定在前，其余有数才列，未接入的不列", () => {
-  const keys = filterChips(kinds).map((c) => c.key);
-  assert.deepEqual(keys, ["confirmation", "deliverable_review", "kb_content", "kb_compliance", "recheck", "deid", "deletion", "sample"]);
-  assert.equal(filterChips(kinds)[5].count, 1);
+test("点选只看该项，再点取消", () => {
+  assert.equal(toggleFilter("", "sign"), "sign");
+  assert.equal(toggleFilter("sign", "sign"), "");
+  assert.equal(toggleFilter("sign", "approve"), "approve");
 });
 
-test("点选只看该类，再点取消", () => {
-  assert.equal(toggleFilter("", "deid"), "deid");
-  assert.equal(toggleFilter("deid", "deid"), "");
-  assert.equal(toggleFilter("deid", "kb_content"), "kb_content");
-  const s = splitTasks(tasks, "deid");
-  assert.equal(s.today.length + s.later.length, 0);
+test("A84：按项目 / 知识、事情类型筛选；别人的卡隐藏", () => {
+  assert.deepEqual(filterTasks(tasks).map((t) => t.ref_id), [1, 2, 4, 5]);
+  assert.deepEqual(filterTasks(tasks, "knowledge").map((t) => t.ref_id), [2, 4]);
+  assert.deepEqual(filterTasks(tasks, "", "sign").map((t) => t.ref_id), [1, 5]);
+  assert.deepEqual(filterTasks(tasks, "project", "exception"), []);
+  assert.deepEqual(countBy(tasks, "domain"), { project: 2, knowledge: 2 });
+  assert.equal(countBy(tasks, "group").exception, 1);
 });
 
-test("A29：分两段（今天、超出额度）；别人的卡隐藏，不灰显", () => {
-  const s = splitTasks(tasks, "");
-  assert.deepEqual(s.today.map((t) => t.ref_id), [1, 4]);
-  assert.deepEqual(s.later.map((t) => t.ref_id), [2]);
-  assert.equal(s.blocked, undefined);
+test("A84：三层固定顺序，层内按四类分组、保持后端顺序，空类型不列", () => {
+  const s = layerSections(filterTasks(tasks));
+  assert.deepEqual(s.map((x) => x.name), ["今天必须", "本周", "可以等"]);
+  assert.deepEqual(s[0].groups.map((g) => g.name), ["签署与确认", "例外与处置"]);
+  assert.deepEqual(s[0].groups[0].rows.map((t) => t.ref_id), [1, 5]);
+  assert.equal(s[0].minutes, 22);
+  assert.equal(s[2].count, 0);
+  assert.deepEqual(s[2].groups, []);
 });
-
