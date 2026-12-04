@@ -70,3 +70,10 @@ test("卡片带项目 / 知识标签，点“知识”只看知识卡；知识�
   await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("审批与认可")).click());
   expect(cards()).toHaveLength(1);
 });
+
+test("A84 补充：超出每人上限的知识卡只给一行“另有 X 条已排队”", async () => {
+  stub.myTasks = () => Promise.resolve({ ...MINE, queued: 4756 });
+  const c = await render();
+  expect(c.querySelector('[aria-label="已排队"]').textContent).toContain("另有 4756 条知识任务已排队，由平台按序派发");
+  expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(3);
+});

@@ -131,3 +131,68 @@ def test_api_knowledge_card_tag_type_and_five_items():
     assert t["layer"] == "wait"                                            # 没有在办项目引用
     assert [x["label"] for x in t["card"]] == ["做什么", "为什么", "初稿", "预计耗时", "截止"]
     assert other[0] not in str(t["card"])                                  # 卡上不点名作者
+
+
+# ---- A84 补充：知识卡按人分派、每人只显示前 N 张 ----
+
+def test_pick_rotates_among_eligible_excluding_authors():
+    pool = ["e1", "e2", "e3"]
+    assert {mt.pick(i, set(), pool) for i in range(6)} == set(pool)         # 轮转摊到每个人
+    assert all(mt.pick(i, {"e2"}, pool) != "e2" for i in range(6))           # 作者不审自己的
+    assert mt.pick(7, set(), pool) == mt.pick(7, set(), pool)                # 同一批人结果稳定
+    assert mt.pick(3, {"e1"}, ["e1"]) == "e1"                                # 只有作者一人：单人团队照派
+    assert mt.pick(3, set(), []) == ""
+
+
+def test_cap_knowledge_keeps_top_n_knowledge_cards_and_all_others():
+    ranked = mt.rank([_t("kb_content", f"k{i}", impact=i) for i in range(5)]
+                     + [_t("poison", "p"), _t("deliverable_review", "d")], W, today=TODAY)
+    shown, queued = mt.cap_knowledge(ranked, 2)
+    assert queued == 3
+    assert [t.title for t in shown if t.know_type] == ["k4", "k3"]           # 按排序值留前 2 张
+    assert {"p", "d"} <= {t.title for t in shown}                             # 例外卡、项目卡不限
+
+
+def test_sample_cards_go_to_one_expert_not_broadcast(monkeypatch):
+    from sqlalchemy import select
+
+    from app.core.permissions import KNOWLEDGE_EXPERT
+    from app.models import User
+    from app.models.kb import KbItem, KbVersion
+    author = create_user(("knowledge_expert",))[0]
+    create_user(("knowledge_expert",)), create_user(("knowledge_expert",))
+    tag = secrets.token_hex(3).upper()
+    with SessionLocal() as db:
+        vids = []
+        for i in range(3):
+            item = KbItem(doc_id=f"L2-OPS-SOC-TPL-{tag}{i}", layer="L2", domain="OPS", product="SOC", doc_type="TPL",
+                          stage="S3", classification="internal", owner=author)
+            db.add(item)
+            db.flush()
+            v = KbVersion(item_id=item.id, version=1, title=f"分派{tag}{i}", body="正文", status="published",
+                          source_type="public", created_by=author, submitted_by=author, sample_state="pending")
+            db.add(v)
+            db.flush()
+            item.current_version_id = v.id
+            vids.append(v.id)
+        db.commit()
+        pool = mt.holders(db, KNOWLEDGE_EXPERT)
+        seen: dict[int, list[str]] = {vid: [] for vid in vids}
+        for name in pool:
+            u = db.scalar(select(User).where(User.username == name))
+            for t in mt.collect(db, u, routed=True):
+                if t.kind == "sample" and t.ref_id in seen:
+                    seen[t.ref_id].append(name)
+        for vid, who in seen.items():
+            assert who == [mt.pick(vid, {author}, pool)] and author not in who   # 恰好一人，不是作者
+        monkeypatch.setenv("TASKS_KNOWLEDGE_CAP", "0")
+        from app.core.config import get_settings
+        get_settings.cache_clear()
+        try:
+            u = db.scalar(select(User).where(User.username == seen[vids[0]][0]))
+            mine = sum(1 for t in mt.collect(db, u, routed=True) if t.know_type)
+            s = mt.summary(db, u)
+            assert s["queued"] == mine and not any(t.know_type for t in s["tasks"])
+            assert any(t.ref_id == vids[1] for t in mt.collect(db, u) if t.kind == "sample")   # 处理入口不收紧
+        finally:
+            get_settings.cache_clear()

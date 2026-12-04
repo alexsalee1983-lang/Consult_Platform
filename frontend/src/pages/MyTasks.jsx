@@ -205,6 +205,9 @@ export default function MyTasks() {
           )) : <div className="sub">这一层没有待办。</div>}
         </section>
       ))}
+      {d.queued > 0 && domain !== "project" && (
+        <div className="sub" aria-label="已排队">另有 <b className="mono">{d.queued}</b> 条知识任务已排队，由平台按序派发</div>
+      )}
       {(hidden > 0 || showFolded) && (
         <div className="row" style={{ gap: 8 }}>
           <span className="sub">每日额度 {d.quota} 项{hidden > 0 ? `，另有 ${hidden} 项超出今日额度已折叠` : ""}</span>

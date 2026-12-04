@@ -315,7 +315,37 @@ def member_projects(db: Session, user: User) -> int:
     return len(_memberships(db, user))
 
 
-def collect(db: Session, user: User) -> list[Task]:
+def holders(db: Session, role: str) -> list[str]:
+    """持有某系统角色的在用账号（排好序，轮转派卡用）。"""
+    from ..models import UserRole
+
+    return sorted(set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id)
+                                 .where(UserRole.role_code == role, User.is_active.is_(True)))))
+
+
+def pick(ref_id: int, authors: set[str], pool: list[str]) -> str:
+    """A84 补充（试用机：每位专家都看到同一批几千张卡）：知识审核 / 抽检 / 复查卡按人分派，不全员广播。
+    按专长派到的（expert_ux.assignee_map）照旧；其余在合格的人里去掉作者、按编号轮转定一人。
+    人员不变时结果稳定，不落库、无迁移；只有作者一人时仍派给他（同 review.self_review_allowed 的单人团队）。"""
+    cands = [u for u in pool if u not in authors] or pool
+    return cands[ref_id % len(cands)] if cands else ""
+
+
+def cap_knowledge(ranked: list[Task], cap: int) -> tuple[list[Task], int]:
+    """每人知识任务卡（5 类）按排序值只显示前 cap 张，其余只计数“已排队，由平台按序派发”；项目卡、例外卡不限。"""
+    shown, n = [], 0
+    for t in ranked:
+        if t.know_type:
+            n += 1
+            if n > cap:
+                continue
+        shown.append(t)
+    return shown, max(n - cap, 0)
+
+
+def collect(db: Session, user: User, routed: bool = False) -> list[Task]:
+    """routed=True（“我的任务”列表）：知识审核 / 抽检 / 复查卡只给分派到的那一人；False（退回、专家工作台等
+    处理入口）：照旧按角色判定能否处理，分派只管谁的清单里出现，不收紧处理权限。"""
     roles = roles_of(db, user.id)
     me = user.username
     tasks: list[Task] = []
@@ -364,12 +394,16 @@ def collect(db: Session, user: User) -> list[Task]:
         from ..kb.expert_ux import assignee_map    # 四期 B44④：按专长派给别人的内容审核卡不进本人待办
 
         assigned = assignee_map(db) if KNOWLEDGE_EXPERT in roles else {}
+        pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
         for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
             done = {r.review_role for r in v.reviews if r.decision == "approve"}
             mine = me in rv._authors(v) and not rv.self_review_allowed(v)
             for role, need in rv.ROLE_OF.items():
                 if role in rv.required_roles(v) and need in roles and role not in done:
                     if role == "content" and assigned.get(v.id, me) != me:
+                        continue                    # 四期 B44④：按专长派给别人的照旧不进本人待办
+                    who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
+                    if routed and who != me:        # A84：按人分派，不全员广播
                         continue
                     other = "知识专家" if need == KNOWLEDGE_EXPERT else "知识管理员"
                     tasks.append(_kb_task(REVIEW_KIND[role], v, usage,
@@ -378,13 +412,15 @@ def collect(db: Session, user: User) -> list[Task]:
             current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
                        .where(KbItem.retired.is_(False)).options(*opts))
             for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed")))):
-                tasks.append(_kb_task("sample", v, usage,
-                                      "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
+                if not routed or pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]) == me:
+                    tasks.append(_kb_task("sample", v, usage,
+                                          "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
             for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed"))
                                               | KbVersion.single_review.is_(True))):
-                tasks.append(_kb_task("recheck", v, usage,
-                                      "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
-                                      v.recheck_at or v.published_at))
+                if not routed or pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]) == me:
+                    tasks.append(_kb_task("recheck", v, usage,
+                                          "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
+                                          v.recheck_at or v.published_at))
     from ..kb import poison                             # 四期 B42：投毒处置卡，影响最高，置顶
 
     for p in poison.tasks(db, user):
@@ -447,19 +483,22 @@ def group(db: Session) -> list[dict]:
     usage = _live_usage(db)
     opts = (selectinload(KbVersion.item), selectinload(KbVersion.reviews))
     assigned = assignee_map(db)
+    pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
     rows: list[tuple[Task, str, int]] = []
     for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
         done = {r.review_role for r in v.reviews if r.decision == "approve"}
-        for role in rv.ROLE_OF:
+        for role, need in rv.ROLE_OF.items():
             if role in rv.required_roles(v) and role not in done:
-                who = assigned.get(v.id, "") if role == "content" else ""
+                who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
                 rows.append((_kb_task(REVIEW_KIND[role], v, usage, "", v.submitted_at), who, 0))
     current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
                .where(KbItem.retired.is_(False)).options(*opts))
     for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed")))):
-        rows.append((_kb_task("sample", v, usage, "", v.published_at), "", 0))
+        rows.append((_kb_task("sample", v, usage, "", v.published_at), pick(v.id, rv._authors(v),
+                                                                               pools[KNOWLEDGE_EXPERT]), 0))
     for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed")))):
-        rows.append((_kb_task("recheck", v, usage, "", v.recheck_at or v.published_at), "", 0))
+        rows.append((_kb_task("recheck", v, usage, "", v.recheck_at or v.published_at),
+                     pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]), 0))
     for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(gap_plan.ASSIGNED))):
         at = gap_plan.gap_pool._aware(g.routed_at) or gap_plan.gap_pool._aware(g.opened_at)
         rows.append((Task(kind="kb_gap", ref_id=g.id, title=f"{gap_plan.ROUTES[g.route]}：{g.gap_key}",
@@ -502,7 +541,7 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
 
 def summary(db: Session, user: User) -> dict:
     w = weights()
-    ranked = rank(collect(db, user), w)
+    ranked, queued = cap_knowledge(rank(collect(db, user, routed=True), w), get_settings().tasks_knowledge_cap)
     folded = apply_quota(ranked, w.quota)
     counts = {k: sum(t.kind == k for t in ranked) for k in KINDS}
     from .panorama import auto_done
@@ -511,7 +550,7 @@ def summary(db: Session, user: User) -> dict:
     return {"pending": len(ranked), "minutes": sum(t.minutes for t in ranked),
             "auto_done": auto_done(db, {m.project_id for m in live}), "quota": w.quota, "folded": folded, "weights": {"impact": w.impact, "uncertainty": w.uncertainty},
             "kinds": {k: {"name": n, "available": k not in UNAVAILABLE, "count": counts[k]} for k, n in KINDS.items()},
-            "tasks": ranked, "member_projects": member_projects(db, user),
+            "tasks": ranked, "member_projects": member_projects(db, user), "queued": queued,
             "layers": {k: {"name": n, "count": sum(t.layer == k for t in ranked)} for k, n in LAYERS.items()},
             "groups": {k: {"name": n, "count": sum(t.group == k for t in ranked)} for k, n in GROUPS.items()},
             "domains": {d: sum(t.domain == d for t in ranked) for d in ("project", "knowledge")}}

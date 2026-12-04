@@ -39,11 +39,14 @@ def _version(tag: str, author: str, status: str = "in_review", single: bool = Fa
         return v.id
 
 
-def test_my_tasks_covers_all_former_workbench_kinds_with_one_count():
+def test_my_tasks_covers_all_former_workbench_kinds_with_one_count(monkeypatch):
     code, pid = _project()
     other_code, other_pid = _project()
     multi = create_user(("consultant", "project_lead", "knowledge_expert", "knowledge_admin"), {code: "manager"})
     me = multi[0]
+    # A84：知识卡按人分派；本测试只看卡片口径，把分派固定给本人、上限放开
+    monkeypatch.setattr(mt, "pick", lambda ref_id, authors, pool: me)
+    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap: (ranked, 0))
     writer = create_user(("knowledge_expert",))[0]
     tag = secrets.token_hex(3).upper()
     vid = _version(f"{tag}A", writer)
@@ -98,9 +101,12 @@ def test_member_projects_zero_for_new_user():
     assert body["member_projects"] == 0
 
 
-def test_recheck_card_links_to_tab_holding_the_item():
+def test_recheck_card_links_to_tab_holding_the_item(monkeypatch):
     """#695：使用反馈待复查的条目在审批队列“抽检”页签，卡片跳那里；单人发布补复审跳“待复审”页签。"""
     me = create_user(("knowledge_expert",))
+    # A84：知识卡按人分派；本测试只看卡片口径，把分派固定给本人、上限放开
+    monkeypatch.setattr(mt, "pick", lambda ref_id, authors, pool: me[0])
+    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap: (ranked, 0))
     writer = create_user(("knowledge_expert",))[0]
     tag = secrets.token_hex(3).upper()
     fb_id = _version(f"{tag}F", writer, status="published")

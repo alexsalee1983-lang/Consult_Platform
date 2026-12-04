@@ -83,6 +83,7 @@ class MyTasksOut(BaseModel):
     layers: dict[str, NamedCount] = {}
     groups: dict[str, NamedCount] = {}
     domains: dict[str, int] = {}
+    queued: int = 0            # A84：超出每人知识卡上限、排队由平台按序派发的条数（只给计数）
 
 
 class GroupRow(BaseModel):
@@ -128,7 +129,8 @@ def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) 
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
                       auto_done=s["auto_done"], layers={k: NamedCount(**v) for k, v in s["layers"].items()},
-                      groups={k: NamedCount(**v) for k, v in s["groups"].items()}, domains=s["domains"])
+                      groups={k: NamedCount(**v) for k, v in s["groups"].items()}, domains=s["domains"],
+                      queued=s["queued"])
 
 
 @router.get("/group", response_model=GroupOut,
