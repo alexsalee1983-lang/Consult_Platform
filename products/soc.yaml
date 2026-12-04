@@ -422,3 +422,17 @@ file_baselines:
     - {name: 演练记录, file: SOC-F18}
     # 程序生成的三章（全部文件起草完写入，导出全部时合成一个 Word）：值 = 本交付件 outputs 里的组件 id，章名取组件名
     tables: {forms: D6-C02, compare: D6-C03, gaps: D6-C04}
+
+# 五期 B54 产品视图（docs/知识中心整体架构.md 3.6）：从统一本体（knowledge/controls/v0.yaml + domains_v1.yaml）选控制项，
+# 不复制本体。include 按本体 product 整组选入，controls 逐项覆盖或跨产品选；required 必填、weight 聚合权重、
+# checkpoints 所选检查点（缺省全选）、tools 要哪几类判断工具（题库/评分锚定/发现初判/整改建议模板/基准数据）、
+# practice 要不要公司实践。必填与深度为起草建议，待专家复核。
+view:
+  include: [SOC]
+  defaults: {required: true, weight: 1, tools: [题库, 评分锚定, 发现初判, 整改建议模板]}
+  controls:
+  - {id: SOC.PRC.01, weight: 2, practice: true}
+  - {id: SOC.TEC.01, weight: 2, practice: true}
+  - {id: SOC.MET.01, tools: [题库, 评分锚定, 发现初判, 整改建议模板, 基准数据]}
+  - {id: SOC.MET.05, required: false, tools: [基准数据]}
+  - {id: IRE.GOV.03, required: false, tools: [题库, 评分锚定]}

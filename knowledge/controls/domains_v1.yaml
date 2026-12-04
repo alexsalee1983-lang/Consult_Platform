@@ -1,0 +1,69 @@
+# 统一控制域 v1（五期 B54，docs/知识中心整体架构.md 3.2、3.6；草案待专家复核）。
+# 控制项、检查点全平台只建一套（v0.yaml），本文件给每个控制项挂一个统一主域（热力图不重复计数），其余相关域写次域。
+# 主域取法：先按产品原域（v0.yaml domains）给默认，再按控制项 overrides 改挂；统一控制域增删须咨询业务负责人批（3.4）。
+# 等保 2.0 安全物理环境没有单列统一域，物理与介质控制暂挂“资产与配置”，待专家复核。
+version: v1
+status: draft
+expert_review: pending
+domains:
+- {key: GOV, name: 治理与战略}
+- {key: PPL, name: 人员与组织}
+- {key: RSK, name: 风险与合规}
+- {key: AST, name: 资产与配置}
+- {key: NET, name: 网络与边界}
+- {key: HST, name: 主机与应用}
+- {key: IAM, name: 身份与访问}
+- {key: DAT, name: 数据安全与个人信息}
+- {key: MON, name: 安全监测与运营}
+- {key: IRR, name: 事件响应与报告}
+- {key: BCR, name: 业务连续性与恢复}
+- {key: SUP, name: 供应链与外包}
+# 产品原域 → 统一主域（默认）
+from_product_domains:
+  SOC: {组织与人员: PPL, 流程: MON, 技术平台与数据源: MON, 度量与改进: GOV}
+  IRE: {事件经过与影响: IRR, 防护: NET, 检测与监测: MON, 响应与处置: IRR, 恢复与业务连续性: BCR, 通报与报告: IRR,
+        治理与改进: GOV}
+  DSM: {数据安全组织与职责: DAT, 数据资产与分类分级: DAT, 数据全生命周期安全: DAT, 数据出境与共享: DAT, 监测与事件处置: MON}
+  ISO: {体系范围与领导作用: GOV, 风险评估与处置: RSK, 组织控制: GOV, 人员控制: PPL, 物理控制: AST, 技术控制: HST,
+        绩效评价与改进: GOV}
+  NSG: {战略与治理架构: GOV, 组织与人员: PPL, 合规与风险管理: RSK, 安全技术体系: NET, 安全运营: MON, 数据安全: DAT,
+        供应链与第三方: SUP, 投入与考核: GOV}
+# 按控制项改挂主域
+overrides:
+  SOC.ORG.05: GOV
+  SOC.BNK.04: SUP
+  SOC.PRC.02: IRR
+  SOC.PRC.05: IRR
+  SOC.BNK.03: IRR
+  SOC.PWR.03: IRR
+  SOC.PWR.04: IRR
+  SOC.TEC.04: AST
+  SOC.TEC.09: BCR
+  SOC.MET.04: MON
+  SOC.BNK.05: BCR
+  IRE.PRO.02: AST
+  IRE.PRO.03: IAM
+  IRE.PRO.04: DAT
+  IRE.BNK.04: SUP
+  DSM.ORG.03: PPL
+  DSM.MON.02: IRR
+  DSM.MON.03: RSK
+  ISO.ORG.02: AST
+  ISO.ORG.03: IAM
+  ISO.ORG.04: SUP
+  ISO.ORG.05: IRR
+  ISO.TEC.01: IAM
+  ISO.TEC.02: AST
+  ISO.TEC.03: MON
+  ISO.TEC.04: NET
+  NSG.TEC.02: IAM
+  NSG.TEC.03: HST
+# 次域（只作关联提示，聚合只算主域）
+secondary:
+  SOC.ORG.04: [SUP]
+  SOC.TEC.07: [IAM]
+  SOC.PRC.07: [AST]
+  IRE.GOV.03: [IRR]
+  IRE.RSP.05: [BCR]
+  ISO.ORG.05: [BCR]
+  NSG.OPS.01: [IRR]

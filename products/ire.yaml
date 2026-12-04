@@ -385,3 +385,12 @@ interview:
   max_questions: 5               # 模式 H、K 每次最多问题数
   dictation_max_minutes: 15      # 四期 C13 模式 J 口述转写：一次整理的口述时长上限（分钟）
   dictation_max_cards: 8         # 模式 J 一次最多出卡数，超出的进“下次再整理”
+
+# 五期 B54 产品视图（写法见 soc.yaml 的 view 注释）；必填与深度为起草建议，待专家复核。
+view:
+  include: [IRE]
+  defaults: {required: true, weight: 1, tools: [题库, 评分锚定, 发现初判, 整改建议模板]}
+  controls:
+  - {id: IRE.INC.03, weight: 2, practice: true}
+  - {id: IRE.RSP.02, weight: 2, practice: true}
+  - {id: SOC.TEC.05, required: false, tools: [题库, 发现初判]}
