@@ -74,6 +74,8 @@ def test_switch_on_tpl_autopublishes(lib, model, monkeypatch):
         v = _tpl(db, author, law, source_detail=OFFICIAL)
         assert agent_review.eligible(v) and not agent_review.prereview(v)
         assert agent_review.run(db, v).status == "published" and v.auto_review == "agent"
+        v.item.retired = True                                               # 不留给其他用例的检索
+        db.commit()
 
 
 def _src(db, author, url: str = "", code: str = "主席令第9号") -> KbVersion:
