@@ -68,6 +68,13 @@ SPECS: dict[str, tuple[str, dict[str, Any]]] = {
     "help.my_tasks": ("查本人的待办（与“我的任务”页同一清单、同一排序）：待签、待复核、确认卡、知识任务卡、例外卡及截止。"
                       "用户问“我该做什么 / 有什么待办”时用；只给入口，不代办。",
                       {"type": "object", "properties": {"limit": _LIMIT}}),
+    "help.gaps": ("查当前项目按产品和章节的缺口与输入清单：客户提供（严格档只列摘要卡评估项）、顾问或专家补"
+                  "（只有你知道的项、等专家 / 等成稿 / 等项目沉淀的知识缺格）、Agent 自动补（只给条数，不列）；"
+                  "另给公司经验访谈题。用户问“还缺什么 / 要客户给什么 / 我能补什么”时用。经验访谈时一次只问一题，"
+                  "答完再问下一题，全部答完把要点整理成一段，请用户到投料箱提交；对话里不执行写入。",
+                  {"type": "object", "properties": {
+                      "chapter": {"type": "string", "description": "可选：章节编号或标题关键词"},
+                      "deliverable": {"type": "string", "description": "可选：交付件代号，如 D3"}}}),
     "quality.check": ("检查一段文字是否含机密级内容（口令、密钥、IP 规划、漏洞细节、个人信息样本）。",
                       {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}),
 }

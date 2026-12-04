@@ -450,6 +450,12 @@ MATRIX = [
                                                         (404, 404, 403, 403, 403)),
     (("POST", "/api/agents/consult-coordinator/tools/help.my_tasks", {}), (200, 200, 403, 403, 403)),
     (("POST", "/api/agents/kb-builder/tools/help.my_tasks", {}), (403, 403, 403, 403, 403)),
+    # 六期 A87：查缺口按项目（非成员 404）；知识侧 Agent 403
+    (("POST", "/api/agents/consult-coordinator/tools/help.gaps", {"project_code": "BANK-A"}),
+                                                        (200, 404, 403, 403, 403)),
+    (("POST", "/api/agents/consult-coordinator/tools/help.gaps", {"project_code": "GRID-B"}),
+                                                        (404, 404, 403, 403, 403)),
+    (("POST", "/api/agents/kb-builder/tools/help.gaps", {"project_code": "BANK-A"}), (403, 403, 403, 403, 403)),
     # 六期 A86：平台帮助检索使用者指导书，不涉及项目；知识侧 Agent 一律 403
     (("POST", "/api/agents/consult-coordinator/tools/help.guide", {"args": {"query": "怎么签署"}}),
                                                         (200, 200, 403, 403, 403)),
