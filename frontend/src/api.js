@@ -390,6 +390,7 @@ export const api = {
   kbBatchSources: () => request("/api/kb/batches/sources"),
   kbBatchStart: (body) => request("/api/kb/batches", { method: "POST", body: JSON.stringify(body) }),
   kbReadiness: (days = 90) => request(`/api/kb/readiness?days=${days}`),   // 三期 F2②
+  kbHealthDims: () => request("/api/kb/health-dims"),   // 五期 B55，六期 A64 知识健康主视图
   // 知识使用反馈（三期 B29）：target 为 {message_id} 或 {deliverable, seq, version}
   kbFeedback: (code, target) => request(`/api/projects/${encodeURIComponent(code)}/kb-feedback?${new URLSearchParams(target)}`),
   sendKbFeedback: (code, body) =>
