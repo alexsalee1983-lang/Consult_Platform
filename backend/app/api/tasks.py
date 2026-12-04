@@ -44,6 +44,8 @@ class TaskOut(BaseModel):
     action: str = ""
     impact_text: str = ""
     minutes: int = 0
+    count: int = 1             # 五期 A88：同批次知识待办聚合，一张卡代表几条
+    batch: str = ""
 
 
 class KindOut(BaseModel):
@@ -98,9 +100,9 @@ def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) 
     s = mt.summary(db, user)
     tasks = [TaskOut(kind=t.kind, ref_id=t.ref_id, title=t.title, link=t.link, project_code=t.project_code,
                      impact=t.impact, uncertainty=t.uncertainty, score=t.score, blocked=t.blocked, folded=t.folded,
-                     returnable=t.kind in mt.RETURNABLE and not t.blocked,
+                     returnable=t.kind in mt.RETURNABLE and not t.blocked and t.count == 1,
                      fields=[FieldOut(**f) for f in t.fields], situation=t.situation, supplement=t.supplement,
-                     action=t.action, impact_text=t.impact_text, minutes=t.minutes) for t in s["tasks"]]
+                     action=t.action, impact_text=t.impact_text, minutes=t.minutes, count=t.count, batch=t.batch) for t in s["tasks"]]
     return MyTasksOut(quota=s["quota"], folded=s["folded"], weights=s["weights"],
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],

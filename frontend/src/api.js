@@ -425,7 +425,7 @@ export const api = {
     request(`/api/kb/versions/${id}/review`, { method: "POST", body: JSON.stringify({ role, decision, comment }) }),
   kbQueue: (p = {}) => request(`/api/kb/review-queue?${new URLSearchParams(p)}`),
   kbRecheckQueue: (p = {}) => request(`/api/kb/recheck-queue?${new URLSearchParams(p)}`),
-  kbSamples: () => request("/api/kb/samples"),
+  kbSamples: (p = {}) => request(`/api/kb/samples?${new URLSearchParams(p)}`),
   kbConfirmQueue: () => request("/api/kb/sources/confirm-queue"),
   kbConfirmDecide: (gapIds, decision, source = null) => request("/api/kb/sources/confirm-queue/decide", { method: "POST", body: JSON.stringify({ gap_ids: gapIds, decision, ...(source ? { source } : {}) }) }),
   kbManualQueue: () => request("/api/kb/sources/manual-queue"),
