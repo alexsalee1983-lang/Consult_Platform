@@ -9,6 +9,7 @@
    复核人必须是知识管理员，且不能是上传者本人（与知识发布的双人审核一致）。
 4. 六期 B52 自动化：后台第一轮结论干净（通过 / 低风险、Agent 已复查、无组合风险和人工确认项、非低置信识别件）
    且未被抽中抽检（按上传哈希确定、比例 KB_DEID_SAMPLE_RATE）的，由系统自动通过；其余照旧推人工确认（例外卡）。
+5. 六期 B52②：通过后入队 kb.intake_draft，由知识库建设 Agent 自动拆条目建草稿（app/kb/intake_draft.py）。
 报告、审计、日志都不记原文和“原文 → 占位符”对照（sanitizer.md“边界与禁止”）。
 """
 from __future__ import annotations
@@ -24,7 +25,7 @@ from ..core.db import SessionLocal, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import KbDeidReport, KbUpload, User
 from ..services import jobs, storage
-from . import deid, deid_agent, deid_check, parse
+from . import deid, deid_agent, deid_check, intake_draft, parse  # noqa: F401  intake_draft 注册 kb.intake_draft
 from .intake import AREA
 
 PENDING, PASSED, REJECTED, SUPERSEDED = "pending", "passed", "rejected", "superseded"
@@ -154,6 +155,8 @@ def _apply(db: Session, up: KbUpload, report: KbDeidReport, decision: str, actor
     audit.record(db, actor=actor, action="kb.deid_decision", result="allowed", upload_id=up.id,
                  report_id=report.id, decision=decision, deleted_objects=len([k for k in delete_keys if k]),
                  auto=actor == AUTO_ACTOR)
+    if decision == "pass" and get_settings().kb_intake_auto_draft:     # B52②：通过后自动起草条目草稿
+        jobs.enqueue(db, "kb.intake_draft", {"upload_id": up.id}, created_by=actor)
     return report
 
 

@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     kb_ocr_min_confidence: float = 70.0       # 平均置信度低于此值不进自动发布，转人工核对
     kb_deid_auto_pass: bool = True            # 六期 B52：去标识结论干净（通过/低、无人工项）自动通过，只推例外卡
     kb_deid_sample_rate: float = 0.2          # 六期 B52：干净的也按此比例抽检留人工确认（负责人未定前默认保留抽检）
+    kb_intake_auto_draft: bool = True        # 六期 B52②：去标识通过后知识库建设 Agent 自动拆条目建草稿（不提交、不发布）
     # 起草引用校验（二期 B8）：解读、映射、案例、异议应答引用的“文件 + 条款号”在库里找不到依据原文时不能提交审核。
     # 关掉只显示“待核”、不拦提交（例如依据原文还没切条入库的过渡期）。
     kb_citation_gate: bool = True

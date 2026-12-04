@@ -7,10 +7,10 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
-from app.kb import deid, deid_flow
+from app.kb import deid, deid_flow, intake_draft
 from app.kb.deid_agent import review
 from app.main import app
-from app.models import AuditLog, KbDeidReport, KbUpload
+from app.models import AuditLog, KbDeidReport, KbUpload, KbVersion
 from app.services import gateway, jobs, storage
 
 from .conftest import create_user, logged_in_client, on_s3
@@ -234,5 +234,50 @@ def test_b52_clean_report_auto_passes_unless_sampled(model, monkeypatch, rate, e
                 assert deid_flow.latest_report(db, uid).reviewed_by == deid_flow.AUTO_ACTOR
             else:
                 assert up.status == "deid_pending" and up.raw_deleted_at is None
+    finally:
+        uploader.__exit__(None, None, None)
+
+
+ENTRY = """---
+key: duty-review-response
+title: 值班一级事件响应要点
+layer: L2
+domain: OPS
+product: SOC
+doc_type: PIT
+stage: 落地辅导
+capabilities: [运营]
+industries: [通用]
+summary: 一级事件 15 分钟内响应，夜间先初筛。
+---
+## 要点
+
+一级事件 15 分钟内响应；夜间值班先做初筛再升级。
+"""
+
+
+@on_s3
+def test_b52_passed_upload_auto_drafts_entries(model, monkeypatch):
+    """六期 B52②：去标识通过后入队 kb.intake_draft，kb-builder 拆出的条目建成草稿（作者=上传者，不提交）。"""
+    m = model(CLEAN)
+    monkeypatch.setattr(get_settings(), "kb_deid_sample_rate", 0.0)
+    uploader = _client(("knowledge_admin",))
+    try:
+        uid = _upload_and_process(uploader, "# 值班复盘B52二\n\n一级事件 15 分钟内响应，夜间先初筛。\n", "复盘2.md")
+        m.reply = ENTRY
+        with SessionLocal() as db:
+            assert db.scalar(select(jobs.Job.id).where(jobs.Job.kind == "kb.intake_draft"))
+            while jobs.run_once(db, "test-worker", kinds=["kb.intake_draft"]):
+                pass
+            vs = db.scalars(select(KbVersion).where(KbVersion.upload_id == uid)).all()
+            assert len(vs) == 1, vs
+            v = vs[0]
+            up = db.get(KbUpload, uid)
+            assert v.status == "draft" and v.deid_status == "passed" and v.source_type == "expert"
+            assert v.created_by == up.uploaded_by and v.batch_key == f"U{uid}"
+            assert intake_draft.run(db, up) == {"skipped": "already_drafted"}       # 重复执行不再起草
+            log = db.scalars(select(AuditLog).where(AuditLog.action == "kb.intake_draft")
+                             .order_by(AuditLog.id.desc())).first()
+            assert log is not None and "一级事件" not in log.detail
     finally:
         uploader.__exit__(None, None, None)
