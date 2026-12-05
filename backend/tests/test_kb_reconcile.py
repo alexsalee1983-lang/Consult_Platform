@@ -118,10 +118,23 @@ def test_reconcile_rates_and_cells(rules):
     r = rc.reconcile(d, sup, "银行", "CN", _clauses, FWS, rules, lambda ref: dom[ref[:3]])
     # 银行：ch1 可写；ch2 槽位只适用电力 → 灰；ch3 只有旧格式 → 灰
     assert (r["chapters"], r["defined"], r["writable"], r["rate"], r["defined_rate"]) == (3, 1, 1, 100, 67)
-    assert r["basis_rate"] == 100 and r["cells"] == {"GOV": {"status": "writable", "ok": 2, "weak": 0, "missing": 0}}
+    assert r["basis_rate"] == 100 and r["cells"] == {"GOV": {"status": "writable", "ok": 2, "weak": 0, "missing": 0,
+                                                       "chapters": {"writable": 1, "weak": 0, "blocked": 0}}}
     r = rc.reconcile(d, sup, "电力", "CN", _clauses, FWS, rules, lambda ref: dom[ref[:3]])
     assert (r["defined"], r["writable"], r["rate"]) == (2, 1, 50)
-    assert r["cells"]["MON"] == {"status": "blocked", "ok": 0, "weak": 0, "missing": 1}
+    assert r["cells"]["MON"] == {"status": "blocked", "ok": 0, "weak": 0, "missing": 1,
+                                "chapters": {"writable": 0, "weak": 0, "blocked": 1}}
+    # A64 抽屉字段：由同一份对账结果换算（依据条款清单 n/m、槽位层名、去补入口、原因计数）
+    ctx = {"industry": "电力", "jurisdiction": "CN", "chapters": [
+        {"chapter": c["chapter"], "title": c["title"], "status": c["status"], "slots": [rc._explain(x) for x in c["slots"]]}
+        for c in r["chapter_list"] if c["slots"]]}
+    pc = rc._page_cell([ctx, {**ctx, "industry": "银行"}])
+    assert pc["state"] == "blocked" and pc["scope"] == "电力 · 中国大陆"
+    assert pc["basis"] == {"have": 1, "need": 1, "items": [{"clause": "MLPS 8.1.7.1", "state": "ok", "reason": "missing"}]}
+    assert {s["layer"] for s in pc["slots"]} == {"basis", "method", "practice"}
+    assert pc["reasons"] == {"missing": 1} and pc["fill"] == ["expert"] and pc["todo"][0]["fill"] == "expert"
+    assert pc["other_scopes"] == [{"scope": "银行 · 中国大陆", "state": "blocked", "note": ""}]
+    assert rc._page_cell([])["state"] == "undefined"
 
 
 def test_repo_config_runs_and_overview_shape():
@@ -135,6 +148,23 @@ def test_repo_config_runs_and_overview_shape():
     assert ov["rules_version"] == "r1" and len(ov["domains"]) == 12
     assert set(ov["heat"]["SOC"]) == {d["key"] for d in ov["domains"]}
     assert ov["products"][0]["basis"] == "filter" and "trend" in ov and isinstance(ov["banners"], list)
+    # A64 页面字段（frontend/src/kbHealth.js 接口约定）
+    assert {"recent_writable_rate", "writable_rate", "defined_rate", "filters", "applied", "recent", "cells"} <= set(ov)
+    assert ov["cells"][0]["product"] == "SOC" and set(ov["cells"][0]["domains"]) == set(ov["heat"]["SOC"])
+    assert "中国大陆" in ov["filters"]["regions"] and ov["applied"]["region"] == "中国大陆"
+    assert set(ov["trend"]) == {"points", "eta", "target", "slowing"} and "outlook" in ov["trend_v33"]
+
+
+def test_page_helpers():
+    assert rc.region_code("中国大陆") == "CN" and rc.region_code("CN") == "CN" and rc.region_code(None) is None
+    assert rc._chapter_counts({"status": "grey"}) == {"undefined": 1}
+    assert rc._chapter_counts({"status": "weak", "chapters": {"weak": 2, "writable": 1}}) ==         {"writable": 1, "weak": 2, "blocked": 0}
+    t = rc._page_trend({"points": [
+        {"date": "2031-06-01", "rules_version": "r1", "rules_changed": False, "products": {"A": {"rate": 40}, "B": {"rate": 60}}},
+        {"date": "2031-07-01", "rules_version": "r2", "rules_changed": True, "products": {"A": {"rate": 60}, "B": {"rate": 70}}},
+    ]})
+    assert [(p["rate"], p["rules_version"], p["note"]) for p in t["points"]] == [(50, "r1", ""), (65, "r2", "规则变更")]
+    assert t["eta"] and t["target"] == hs.TARGET_RATE and t["slowing"] is False
 
 
 DAY = date(2031, 6, 1)
@@ -182,4 +212,20 @@ def test_api_roles():
     r = admin.get("/api/kb/health/cell?product=SOC&domain=GOV&industry=银行")
     assert r.status_code == 200 and r.json()["contexts"][0]["industry"] == "银行"
     assert admin.get("/api/kb/health/cell?product=NOPE&domain=GOV").status_code == 404
+    r = admin.get("/api/kb/health/overview?region=中国大陆")                               # 页面传显示名
+    assert r.status_code == 200 and r.json()["applied"]["region"] == "中国大陆"
     assert cons.get("/api/kb/health/overview").status_code == 403
+
+
+def test_agent_md_take_b70_shape():
+    """同 PR 改 kb-builder 模式 H / F 输入取对账结果、compliance-basis 依据库缺口格式与对账一致（负责人 12-05“ok”）。"""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2] / "agents" / "roles"
+    kb = (root / "kb-builder.md").read_text(encoding="utf-8")
+    h = kb[kb.index("## 模式 H"):kb.index("## 模式 I")]
+    assert "B70" in h and "检查点" in h and "依据层缺口请走采集" in h
+    f = kb[kb.index("## 模式 F"):kb.index("## 模式 G")]
+    assert "B70" in f and "条款清单" in f
+    cb = (root / "compliance-basis.md").read_text(encoding="utf-8")
+    assert "检查点 · 框架 条款号 · 行业 × 地域 · 原因" in cb and "条款待查" in cb

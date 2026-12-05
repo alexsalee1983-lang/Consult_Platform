@@ -40,6 +40,7 @@ LABEL = {"ok": "可用", "weak": "勉强", "missing": "缺", "writable": "可写
 FILL = {"依据": "采集", "方法": "Agent 起草", "实践": "专家 / 投料箱"}
 GENERIC = "通用"
 VOID = ("repealed", "superseded")
+REGION_NAMES = {"CN": "中国大陆", "HK": "香港", "MO": "澳门", "SEA": "东南亚", "AF": "非洲"}   # 页面显示名 ↔ 辖区代码
 MAX_LIST = 50
 
 
@@ -170,8 +171,8 @@ def judge_slot(slot: Mapping[str, Any], supply: list[Supply], industry: str, jur
     layer, ref = slot["layer"], slot["checkpoint"]
     types = (slot["type"],) if slot.get("type") else meta.KNOWLEDGE_LAYERS[layer]
     cands = [s for s in supply if s.doc_type in types and s.covers(ref) and s.applies(industry, jurisdiction)]
-    base = {"slot": slot["id"], "checkpoint": ref, "layer": layer, "required": bool(slot.get("required")),
-            "fill": FILL[layer]}
+    base = {"slot": slot["id"], "title": str(slot.get("title") or slot.get("name") or slot["id"]), "checkpoint": ref,
+            "layer": layer, "required": bool(slot.get("required")), "fill": FILL[layer]}
     if layer != "依据":
         return {**base, **_judge(cands, int(slot.get("need", 1)), layer, rules)}
     rows = []
@@ -241,12 +242,18 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
     """一个产品在一个行业 × 地域上的对账：章节、可写率、需求已定义率、依据层可用率、各域格子。"""
     chapters: dict[str, dict[str, Any]] = {}
     by_domain: dict[str, list[dict[str, Any]]] = {}
+    ch_by_domain: dict[str, dict[str, int]] = {}         # 域 → 章节状态计数（章节只看落在该域的槽位）
     for ch in sorted(demand.all_chapters):
         rows = [judge_slot(s, supply, industry, jurisdiction, clauses, frameworks, rules)
                 for s in demand.chapters.get(ch, []) if _applies(s, industry, jurisdiction)]
+        mine: dict[str, list[dict[str, Any]]] = {}
         for r in rows:
             r["chapter"] = ch
             by_domain.setdefault(domain_of(r["checkpoint"]), []).append(r)
+            mine.setdefault(domain_of(r["checkpoint"]), []).append(r)
+        for dom, rs in mine.items():
+            cnt = ch_by_domain.setdefault(dom, {k: 0 for k in CHAPTER[:3]})
+            cnt[chapter_status(rs)] += 1
         chapters[ch] = {"chapter": ch, "title": demand.titles.get(ch, ""), "status": chapter_status(rows),
                         "slots": rows}
     defined = [c for c in chapters.values() if c["status"] != "grey"]
@@ -255,7 +262,7 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
     cells = {}
     for dom, rows in by_domain.items():
         n = {s: sum(r["state"] == s for r in rows) for s in STATES}
-        cells[dom] = {"status": chapter_status(rows), **n}
+        cells[dom] = {"status": chapter_status(rows), **n, "chapters": ch_by_domain.get(dom, {})}
     return {"product": demand.product, "industry": industry, "jurisdiction": jurisdiction,
             "chapters": len(chapters), "defined": len(defined), "writable": ok,
             "rate": round(100 * ok / len(defined)) if defined else None,
@@ -373,13 +380,24 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
     from . import health_snapshot
 
     eng = Engine(db, base)
+    region = region_code(region)
     recent = recent_contexts(db, eng.rules)
     prods = [p for p in sorted(eng.demands) if not product or p == product.upper()]
     rows, heat = [], {}
     basis_ok = basis_all = 0
+    agg = {"w_ok": 0, "w_def": 0, "ok": 0, "def": 0, "chapters": 0, "defined_ch": 0}
     for p in prods:
         basis, ctxs = eng.contexts(p, industry, region, recent)
         runs = [(eng.run(p, i, j), w) for i, j, w in ctxs]
+        for r, w in runs:
+            agg["w_ok"] += w * r["writable"]
+            agg["w_def"] += w * r["defined"]
+            agg["ok"] += r["writable"]
+            agg["def"] += r["defined"]
+        if runs:
+            d = eng.demands[p]
+            agg["chapters"] += len(d.all_chapters)
+            agg["defined_ch"] += len(d.chapters)
         rows.append({"product": p, "basis": basis, "contexts": [{"industry": i, "jurisdiction": j, "weight": w}
                                                                  for i, j, w in ctxs],
                      "rate": _weighted(runs, "rate"), "defined_rate": runs[0][0]["defined_rate"] if runs else None,
@@ -393,7 +411,8 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
                 heat[p][d.key] = {"status": "grey", "ok": 0, "weak": 0, "missing": 0}
                 continue
             heat[p][d.key] = {"status": max((c["status"] for c in cs), key=CHAPTER[:3].index),
-                              **{s: sum(c[s] for c in cs) for s in STATES}}
+                              **{s: sum(c[s] for c in cs) for s in STATES},
+                              "chapters": {k: max(c["chapters"].get(k, 0) for c in cs) for k in CHAPTER[:3]}}
     fab = _fabricated(db, eng.rules.recent_days)
     basis_rate = round(100 * basis_ok / basis_all) if basis_all else None
     banners = []
@@ -402,11 +421,66 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
     if basis_rate is not None and basis_rate < eng.rules.basis_banner_rate:
         banners.append({"key": "basis_rate",
                         "text": f"依据层可用率 {basis_rate}% 低于 {eng.rules.basis_banner_rate}%"})
+    trend = health_snapshot.trend_v33(db, product=product)
+    pct = lambda a, b: round(100 * a / b) if b else None  # noqa: E731
+    mine = [r for r in recent if not product or r["product"] == product.upper()]
+    for b in banners:
+        b["kind"] = b["key"]
     return {"rules_version": eng.rules.version, "recent_days": eng.rules.recent_days,
             "filter": {"product": product or "", "industry": industry or "", "region": region or ""},
             "domains": [{"key": d.key, "name": d.name} for d in eng.onto.domains],
             "products": rows, "heat": heat, "basis_rate": basis_rate, "fabricated": fab, "banners": banners,
-            "trend": health_snapshot.trend_v33(db, product=product)}
+            "trend": _page_trend(trend), "trend_v33": trend,
+            # ---- 以下为 A64 健康总览页面字段（frontend/src/kbHealth.js 的接口约定），与上面同一份对账结果 ----
+            "recent_writable_rate": pct(agg["w_ok"], agg["w_def"]), "writable_rate": pct(agg["ok"], agg["def"]),
+            "defined_rate": pct(agg["defined_ch"], agg["chapters"]),
+            "recent": {"projects": len(mine), "opportunities": 0},
+            "filters": _filters(eng, recent),
+            "applied": {"industry": industry or "近期涉及", "region": region_name(region) if region else "近期涉及",
+                        "product": product.upper() if product else "全部"},
+            "cells": [{"product": p, "domains": {k: _chapter_counts(v) for k, v in heat[p].items()}} for p in prods]}
+
+
+def region_code(region: str | None) -> str | None:
+    """页面传显示名（中国大陆）或代码（CN）都认，内部统一用代码。"""
+    if not region:
+        return region
+    return next((k for k, v in REGION_NAMES.items() if v == region), region)
+
+
+def region_name(code: str) -> str:
+    return REGION_NAMES.get(code, code)
+
+
+def _filters(eng: Engine, recent: list[dict[str, Any]]) -> dict[str, Any]:
+    inds = sorted({i for i, _ in eng.rules.contexts} | {r["industry"] for r in recent if r["industry"]})
+    regs = sorted({j for _, j in eng.rules.contexts} | {r["jurisdiction"] for r in recent})
+    return {"industries": inds, "regions": [region_name(j) for j in regs], "products": sorted(eng.demands),
+            "recent_industries": sorted({r["industry"] for r in recent if r["industry"]}),
+            "recent_regions": sorted({region_name(r["jurisdiction"]) for r in recent})}
+
+
+def _chapter_counts(h: Mapping[str, Any]) -> dict[str, int]:
+    """热力图格 → 页面计数（章）：可写 / 勉强 / 不能写；灰格只给 undefined。"""
+    if h.get("status") == "grey":
+        return {"undefined": 1}
+    ch = h.get("chapters") or {}
+    return {"writable": ch.get("writable", 0), "weak": ch.get("weak", 0), "blocked": ch.get("blocked", 0)}
+
+
+def _page_trend(trend: Mapping[str, Any]) -> dict[str, Any]:
+    """trend_v33 → 页面趋势：每点取各产品可写率平均；口径变更看 rules_version；预计达标取合并序列的旬区间。"""
+    from . import health_snapshot
+
+    pts = []
+    for p in trend.get("points") or []:
+        rates = [v["rate"] for v in p["products"].values() if v.get("rate") is not None]
+        if rates:
+            pts.append({"date": p["date"], "rate": round(sum(rates) / len(rates)), "rules_version": p["rules_version"],
+                        "note": "规则变更" if p.get("rules_changed") else ""})
+    ol = health_snapshot.outlook([{"date": p["date"], "products": {"ALL": {"rate": p["rate"]}}} for p in pts]).get("ALL", {})
+    return {"points": pts, "eta": ol.get("eta"), "target": health_snapshot.TARGET_RATE,
+            "slowing": ol.get("trend") == "放缓"}
 
 
 def cell(db: Session, product: str, domain: str, industry: str | None = None, region: str | None = None,
@@ -414,6 +488,7 @@ def cell(db: Session, product: str, domain: str, industry: str | None = None, re
     """GET /api/kb/health/cell 的数据：该产品该域涉及的章节 → 槽位三态、原因、依据条款 n/m、去补入口。产品不存在返回 None。"""
     eng = Engine(db, base)
     product = product.upper()
+    region = region_code(region)
     if product not in eng.demands:
         return None
     _, ctxs = eng.contexts(product, industry, region, recent_contexts(db, eng.rules))
@@ -429,11 +504,63 @@ def cell(db: Session, product: str, domain: str, industry: str | None = None, re
         out.append({"industry": i, "jurisdiction": j, "chapters": chs})
     name = next((d.name for d in eng.onto.domains if d.key == domain), "")
     return {"product": product, "domain": domain, "domain_name": name, "rules_version": eng.rules.version,
-            "contexts": out}
+            "contexts": out, **_page_cell(out)}
+
+
+SLOT_LAYER = {"依据": "basis", "方法": "method", "实践": "practice"}
+PAGE_STATE = {"writable": "writable", "weak": "weak", "blocked": "blocked", "grey": "undefined"}
+PAGE_FILL = {"依据": "collect", "方法": "intake", "实践": "expert"}
+
+
+def _page_reason(s: Mapping[str, Any]) -> str:
+    if s.get("effective") and s["state"] == "weak":
+        return "upcoming"
+    rs = s.get("reasons") or []
+    return "missing" if "none" in rs or not rs else rs[0]
+
+
+def _page_cell(ctxs: list[dict[str, Any]]) -> dict[str, Any]:
+    """A64 抽屉字段（frontend/src/kbHealth.js mockCell 的形状）：首个行业 × 地域为主，其余列在“其他范围”。"""
+    def state_of(c: Mapping[str, Any]) -> str:
+        sts = [ch["status"] for ch in c["chapters"]]
+        return PAGE_STATE[max(sts, key=CHAPTER.index)] if sts else "undefined"
+
+    if not ctxs:
+        return {"state": "undefined", "scope": "", "chapters": [], "slots": [], "basis": None, "fill": [], "todo": [],
+                "reasons": {}, "other_scopes": [], "platform_filling": None, "needed_by": "",
+                "note": "这一格的需求（槽位）还没定义，由 Agent 起草、产品专家认可后才计入。"}
+    main, rest = ctxs[0], ctxs[1:]
+    slots = [s for ch in main["chapters"] for s in ch["slots"]]
+    state = state_of(main)
+    reasons: dict[str, int] = {}
+    for s in slots:
+        if s["state"] != "ok":
+            k = _page_reason(s)
+            reasons[k] = reasons.get(k, 0) + 1
+    items = [{"clause": f"{c['fw']} {c['clause']}", "state": c["state"],
+              "reason": "upcoming" if c.get("effective") else _page_reason({**c, "reasons": c.get("reasons", [])}),
+              **({"effective": c["effective"]} if c.get("effective") else {})}
+             for s in slots if s["layer"] == "依据" for c in s.get("clauses", [])]
+    basis = {"have": sum(x["state"] == "ok" for x in items), "need": len(items), "items": items} if items else None
+    gaps = [s for s in slots if s["state"] != "ok"]
+    todo = [{"action": "补做法" if s["state"] == "missing" else "认可", "what": s["slot"], "who": "产品专家",
+             "minutes": 15, "fill": "expert"} for s in gaps if s["layer"] == "实践"]
+    return {
+        "state": state, "scope": f"{main['industry']} · {region_name(main['jurisdiction'])}",
+        "chapters": [f"{ch['chapter']} {ch['title']}".strip() for ch in main["chapters"]],
+        "needed_by": "", "reasons": reasons,
+        "other_scopes": [{"scope": f"{c['industry']} · {region_name(c['jurisdiction'])}", "state": state_of(c), "note": ""}
+                         for c in rest],
+        "todo": todo, "platform_filling": None, "basis": basis,
+        "slots": [{"layer": SLOT_LAYER[s["layer"]], "title": s.get("title") or s["slot"], "state": s["state"],
+                   "reason": _page_reason(s)} for s in slots],
+        "fill": sorted({PAGE_FILL[s["layer"]] for s in gaps}, key=list(PAGE_FILL.values()).index),
+        "note": "" if slots else "这一格的需求（槽位）还没定义，由 Agent 起草、产品专家认可后才计入。",
+    }
 
 
 def _explain(s: Mapping[str, Any]) -> dict[str, Any]:
-    out = {k: s[k] for k in ("slot", "checkpoint", "layer", "required", "state", "reasons", "have", "need", "fill")}
+    out = {k: s[k] for k in ("slot", "title", "checkpoint", "layer", "required", "state", "reasons", "have", "need", "fill")}
     out["label"] = LABEL[s["state"]]
     out["reason_text"] = "、".join(REASONS[x] for x in s["reasons"])
     if s.get("effective"):
