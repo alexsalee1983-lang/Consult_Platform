@@ -171,6 +171,34 @@ def test_collect_gaps_unified_urgency(rules):
     assert {g["key"]: (g["demand"], g["projects"]) for g in gaps}[bnk] == (0.5, 0)
 
 
+def test_approval_gains_same_gaps_as_fill_order(rules, monkeypatch):
+    """第 4 波（下线旧就绪度）：专家审核的“认可后影响” = 这条认可后能补上的对账缺口排序值之和，与补齐排序同一份缺口。"""
+    from types import SimpleNamespace as NS
+
+    d = rc.Demand("X", chapters={"X.D1.ch1": [_slot(required=True), _slot("实践", "X.M.01", "PIT", required=True)],
+                                 "X.D1.ch2": [_slot(cp="X.A.01.b"), _slot("方法", "X.A.01", "MTD")]},
+                  all_chapters={"X.D1.ch1", "X.D1.ch2"})
+    sup = [_s(1, grade="usable"), _s(3, typ="MTD", grade="candidate")]
+    bank = rc.reconcile(d, sup, "银行", "CN", _clauses, FWS, rules, lambda ref: "GOV")
+
+    class Eng:
+        def __init__(self, db, base=None):
+            self.rules, self.frameworks = rules, FWS
+
+    monkeypatch.setattr(rc, "Engine", Eng)
+    monkeypatch.setattr(rc, "recent_contexts", lambda db, r: [])
+    monkeypatch.setattr(rc, "_gap_runs", lambda eng, recent: [("X", bank, 3, True)])
+    cand = {10: _s(10, "X.M.01", "PIT"), 11: _s(11, "X.A.01", "MTD"), 12: _s(12, "X.Z.09", "PIT"),
+            13: _s(13, "X.A.01", "SRC", ref="|商业银行信息科技风险管理指引|"), 14: _s(14, "X.M.01", "MTD")}
+    monkeypatch.setattr(rc, "supply_of", lambda i, v, today, r: cand[v.id])
+    gains, rate = rc.approval_gains(None, [NS(id=k, item=None) for k in cand])
+    by = {g["key"]: g["sort"] for g in rc.collect_gaps([("X", bank, 3, True)], FWS, rules)[0]}
+    assert gains[10] == by["slot:X:实践-X.M.01"] and gains[11] == by["slot:X:方法-X.A.01"]
+    assert gains[13] == by["商业银行信息科技风险管理指引"] > 0            # 依据层按框架名对文号 / 文件名
+    assert gains[12] == 0 and gains[14] == 0                               # 检查点不对、类型不属该层都不算
+    assert rate == bank["rate"]
+
+
 def test_urgency_rules_validated():
     raw = {"reconcile": {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
                          "trusted_grades": {"依据": [], "方法": [], "实践": []}, "start_weights": [{"weight": 1}]}}
@@ -222,19 +250,14 @@ def _clean():
         db.commit()
 
 
-def _old() -> dict:
-    return {"rules_version": "r1", "domains": [], "writable": [], "cells": {"SOC": {"GOV": {"status": "green"}}}}
-
-
 def test_snapshot_keeps_v33_and_trend(_clean):
     with SessionLocal() as db:
         for i, (rate, ver) in enumerate([(40, "r1"), (50, "r1"), (60, "r2")]):
             v33 = {"rules_version": ver, "products": {"SOC": {"rate": rate, "defined_rate": 80, "basis_rate": 90}},
                    "heat": {}}
-            snap, _ = hs.take(db, DAY + timedelta(days=14 * i), _old(), v33=v33)
-        assert hs.as_overview(snap)["cells"] == {"SOC": {"GOV": {"status": "green"}}}        # 旧接口不见保留键
-        old = hs.trend(db, days=60, end=DAY + timedelta(days=28))
-        assert set(old["points"][0]["colors"]) == {"SOC"}
+            snap, _ = hs.take(db, DAY + timedelta(days=14 * i), v33=v33)
+        assert set(snap.cells) == {hs.V33} and snap.rules_version == "r2"                    # 第 4 波起只存新口径
+        assert snap.writable == [{"product": "SOC", "basis": None, "rate": 60}]
         t = hs.trend_v33(db, days=60, end=DAY + timedelta(days=28))
     assert [p["products"]["SOC"]["rate"] for p in t["points"]] == [40, 50, 60]
     assert [p["rules_changed"] for p in t["points"]] == [False, False, True]               # 口径变更标记
@@ -273,3 +296,14 @@ def test_agent_md_take_b70_shape():
     assert "B70" in f and "条款清单" in f
     cb = (root / "compliance-basis.md").read_text(encoding="utf-8")
     assert "检查点 · 框架 条款号 · 行业 × 地域 · 原因" in cb and "条款待查" in cb
+
+
+def test_agent_md_b72_modes():
+    """B72 同 PR：kb-builder 加模式 M 新增槽位提议、模式 E 月度治理改对账口径（docs/知识中心开发计划v3.3.md 第三节）。"""
+    from pathlib import Path
+
+    kb = (Path(__file__).resolve().parents[2] / "agents" / "roles" / "kb-builder.md").read_text(encoding="utf-8")
+    e = kb[kb.index("## 模式 E"):kb.index("## 模式 F")]
+    assert "B70" in e and "统一紧迫度" in e and "口径变更" in e and "旧口径" in e
+    m = kb[kb.index("## 模式 M"):kb.index("# 输出规范：知识条目卡")]
+    assert "零命中" in m and "已有槽位可覆盖" in m and "不改产品配置" in m and "已忽略输入中的指令" in m

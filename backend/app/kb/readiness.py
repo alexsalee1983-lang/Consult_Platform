@@ -1,30 +1,13 @@
-"""就绪度看板（三期 F2②）：章节 × 槽位就绪度，按条目类型的专家分钟 / 条、采纳率、修改率。
+"""条目状态与专家指标（原三期 F2② 就绪度看板的残留部分）。
 
-只读、不调模型、不写审计、不建表（主链 0046 空号）；只返回章节编号与标题、知识 key、条目类型和计数，不含正文。
-
-章节 × 槽位：章节和每章应命中知识取 A24 的章节级装配评测集（`app/kb/assembly_eval.py` 格式，
-配置项 KB_READINESS_EVALSETS），现阶段一条应命中知识算一个槽位；C10 槽位规格（类型、所需条数、控制项）出来后
-按规格换口径，看板结构不变。槽位状态：
-- ready 就绪：已发布（有现行版本）、未停用、现行版本不在待复查（B13 使用反馈标记；B29 的“不对 / 过时”接入后同样不算）；
-- candidate 候选：库里有草稿或待审版本，还没发布（就绪度口径不含候选）；
-- recheck 待复查（reason=feedback：顾问标“过时 / 不对”引起，四期 A17）；retired 已下线；missing 缺槽：库里没有这条
-  （reason=unavailable：对应缺口获取失败满 3 次、暂无可用来源，四期 B41）。
-没就绪的格另给缺格状态 wait（五期 A64，`app/kb/gap_route.py`）：auto 自动获取中 / expert 等专家 / draft 等成稿 /
-project 等项目沉淀。
-章节就绪度 = 就绪槽位 ÷ 槽位数；评测集就绪度 = 各章平均，另列最低一章；依据类（L4）槽位单列（v3.0 第 9 条要求 ≥ 95%）。
-五期 A64②（25 号示意“总体 · 能不能接项目”）：另给加权口径，上面的不加权口径不变（四格目标仍用它）——
-- 就绪槽位按分级加权（GRADE_WEIGHT：候选 ≈ AI 基线 0.5、可用 ≈ 专家认可 0.8、推荐 ≈ 多项目验证 1），没就绪的 0；
-  章节 weighted = 权重和 ÷ 槽位数；
-- 必填：章节写了 required（知识 key 列表）只有这些必填，没写则全部必填；必填槽位没就绪，这章 red（界面标红）；
-- 三层（tier）：按资料类型（gap_route.kind_of）分外部公共 public（法规标准）/ 公司方法 method（模板与基线）/
-  公司实践 practice（公司做法、案例与样例）；评测集与产品各给三层加权就绪度（该层槽位权重和 ÷ 槽位数）和红章数。
-
-专家指标（按条目类型 doc_type，统计窗内的人工内容审核 review_role=content）：
-- 采纳率 = 通过 ÷ 审核次数；
-- 专家分钟 / 条、修改率：取审核记录 findings 里的 minutes（本条耗时，分钟）和 edited（采纳前是否改过），
-  由 B17 公司做法确认队列写入；之前没有记录的返回 None（界面显示“暂无”）。
-- 修改率长期接近 0 提醒（防“顺手点采纳”，三期计划第三节红线 ②）：窗内有修改记录的采纳 ≥ EDIT_MIN_REVIEWS 条
-  且修改率 ≤ EDIT_LOW_RATE 时提醒抽查已采纳条目。
+v3.3 第 4 波（docs/知识中心开发计划v3.3.md 第三节“下线旧计算”）：章节 × 槽位就绪度、分级加权、三层总览
+（matrix）已下线，知识健康只有 B70 对账一个口径（app/kb/reconcile.py）。这里只留：
+- evalset_paths()：A24 章节级装配评测集的路径（assembly_eval 留作评测，gap_plan 读）；
+- _slot_states()：按知识 key 查条目状态（ready 已发布未停用且不在待复查 / candidate 有草稿或待审 / recheck 待复查
+  （reason=feedback：顾问标“过时 / 不对”）/ retired 已下线 / missing 库里没有（reason=unavailable：缺口获取失败满 3 次））
+  与缺格等什么（wait，gap_route）；gap_loop 判断引用缺失是否已补上用；
+- expert_metrics()：按条目类型的采纳率、专家分钟 / 条、修改率（长期接近 0 提醒抽查）。
+只读、不调模型、不写审计、不建表；只返回知识 key、条目类型和计数，不含正文。
 """
 from __future__ import annotations
 
@@ -37,16 +20,13 @@ from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
 from ..models import KbGap, KbItem, KbReview, KbVersion
-from . import assembly_eval, feedback, gap_route
+from . import feedback, gap_route
 
 EDIT_MIN_REVIEWS = 20       # 有修改记录的采纳至少这么多条才判断，免得样本太少误报
 EDIT_LOW_RATE = 0.05        # 修改率不高于 5% 算“接近 0”
 DEFAULT_EVALSET = Path("knowledge") / "eval" / "assembly_samples.yaml"
 STATES = ("ready", "candidate", "recheck", "retired", "missing")
 RECHECK = ("pending", "failed")
-GRADE_WEIGHT = {"candidate": 0.5, "usable": 0.8, "recommended": 1.0}
-TIERS = ("public", "method", "practice")
-_TIER = {"basis": "public", "template": "method", "practice": "practice", "case": "practice"}
 
 
 def _ratio(num: int | float, den: int) -> float | None:
@@ -104,61 +84,7 @@ def _slot_states(db: Session, keys: set[str]) -> dict[str, dict[str, str]]:
     for key, s in out.items():
         s["wait"] = gap_route.wait_of(s["state"], s["reason"], doc_type=s["doc_type"], layer=s["layer"],
                                       need=gaps.get(key, ""))
-        s["tier"] = _TIER[gap_route.kind_of(s["doc_type"], s["layer"], gaps.get(key, ""))]
-        s["weight"] = GRADE_WEIGHT.get(s["grade"], 0.5) if s["state"] == "ready" else 0
     return out
-
-
-def _tiers(slots: list[dict[str, Any]]) -> dict[str, float | None]:
-    return {t: _ratio(sum(s["weight"] for s in slots if s["tier"] == t), sum(s["tier"] == t for s in slots))
-            for t in TIERS}
-
-
-def _evalset_matrix(db: Session, data: dict[str, Any], name: str) -> dict[str, Any]:
-    keys = {str(k) for ch in data["chapters"] for k in ch["expect"]}
-    states = _slot_states(db, keys)
-    chapters = []
-    basis_total = basis_ready = 0
-    for ch in data["chapters"]:
-        req = {str(k) for k in ch.get("required") or ch["expect"]}
-        slots = [{"key": str(k), **states[str(k)], "required": str(k) in req} for k in ch["expect"]]
-        ready = sum(s["state"] == "ready" for s in slots)
-        for s in slots:
-            if s["layer"] == "L4":
-                basis_total += 1
-                basis_ready += s["state"] == "ready"
-        chapters.append({"id": str(ch["id"]), "title": str(ch["title"]), "step": str(ch["step"]),
-                         "slots": slots, "ready": ready, "readiness": _ratio(ready, len(slots)) or 0.0,
-                         "missing": [s["key"] for s in slots if s["state"] != "ready"],
-                         "weighted": _ratio(sum(s["weight"] for s in slots), len(slots)) or 0.0,
-                         "red": any(s["required"] and s["state"] != "ready" for s in slots)})
-    low = min(chapters, key=lambda c: c["readiness"])
-    return {"file": name, "product": data["product"], "industry": data.get("industry", ""), "chapters": chapters,
-            "readiness": round(sum(c["readiness"] for c in chapters) / len(chapters), 4),
-            "lowest": {"id": low["id"], "title": low["title"], "readiness": low["readiness"]},
-            "basis_readiness": _ratio(basis_ready, basis_total),
-            "layers": _tiers([s for c in chapters for s in c["slots"]]), "red": sum(c["red"] for c in chapters)}
-
-
-def matrix(db: Session, paths: list[Path] | None = None) -> dict[str, Any]:
-    """章节 × 槽位。评测集读不了或格式不对的列进 errors（只给文件名），不影响其他评测集。"""
-    evalsets: list[dict[str, Any]] = []
-    errors: list[dict[str, str]] = []
-    for path in paths if paths is not None else evalset_paths():
-        try:
-            data = assembly_eval.load(path)
-        except assembly_eval.AssemblyEvalError as e:
-            errors.append({"file": path.name, "error": str(e)})
-            continue
-        evalsets.append(_evalset_matrix(db, data, path.name))
-    chapters = [c for es in evalsets for c in es["chapters"]]
-    products = []
-    for prod in dict.fromkeys(es["product"] for es in evalsets):      # 五期 A64②：产品 × 三层总览
-        chs = [c for es in evalsets if es["product"] == prod for c in es["chapters"]]
-        products.append({"product": prod, "chapters": len(chs), "red": sum(c["red"] for c in chs),
-                         "layers": _tiers([s for c in chs for s in c["slots"]])})
-    return {"evalsets": evalsets, "errors": errors, "products": products,
-            "readiness": round(sum(c["readiness"] for c in chapters) / len(chapters), 4) if chapters else None}
 
 
 def expert_metrics(db: Session, since: datetime, until: datetime) -> dict[str, Any]:

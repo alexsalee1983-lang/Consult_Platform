@@ -8,12 +8,13 @@
     对比评测的编造条号不分格，只在总数里（indicators.compute 的 fabricated_clauses）。
   - 自动发布率：窗内发布的知识版本，条目产品是该格产品或 GEN、行业含该格行业或“通用”（或未填）就算进该格；
     通用条目会同时算进多格，所以四格的发布数相加可以大于总数。
-- 四格关键章节就绪度：就绪度看板的装配评测集按 product（和选填的 industry，不填则该产品两格都算）归格，取章节就绪度平均；
-  目标读 KB_READINESS_TARGETS（如 "SOC·银行=0.7,IRE·电力=0.6"，格名也可写 SOC-银行），认所有已配置格子，没配的格显示“未校准”。
+- 四格可写率（v3.3 第 4 波起，旧章节就绪度已下线）：每格按 B70 对账（app/kb/reconcile.py，产品 × 行业 × 中国大陆）的
+  章节可写率；产品没有槽位需求的格显示“需求未定义”。目标读 KB_READINESS_TARGETS（如 "SOC·银行=0.7,IRE·电力=0.6"，格名也可写 SOC-银行），认所有已配置格子，没配的格显示“未校准”。
 """
 from __future__ import annotations
 
 from datetime import datetime
+from collections.abc import Mapping
 from typing import Any
 
 from sqlalchemy import select
@@ -140,35 +141,44 @@ def targets() -> dict[str, float]:
     return out
 
 
-def readiness_grids(evalsets: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """evalsets 取 readiness.matrix()["evalsets"]（每份带 product、industry、chapters[].readiness）。"""
+def grid_rates(db: Session) -> dict[str, tuple[float | None, int]]:
+    """每格（产品 × 行业，地域按中国大陆）的 B70 对账可写率（0～1）与已定义章节数；产品没有槽位需求的格不出。"""
+    from ..kb import reconcile
+
+    eng = reconcile.Engine(db)
+    out: dict[str, tuple[float | None, int]] = {}
+    for g in grid_rows():
+        if g["product"] in eng.demands:
+            r = eng.run(g["product"], g["industry"], "CN")
+            out[g["key"]] = (None if r["rate"] is None else round(r["rate"] / 100, 4), int(r["defined"]))
+    return out
+
+
+def writable_grids(rates: Mapping[str, tuple[float | None, int]]) -> list[dict[str, Any]]:
+    """四格可写率与目标（v3.3 第 4 波起取 B70 对账，旧章节就绪度已下线）；rates 取 grid_rates()。"""
     goal = targets()
     out = []
     for g in grid_rows():
-        chs = [c["readiness"] for es in evalsets
-               if str(es.get("product", "")).upper() == g["product"] and es.get("industry", "") in ("", g["industry"])
-               for c in es["chapters"]]
-        value = round(sum(chs) / len(chs), 4) if chs else None
+        value, chapters = rates.get(g["key"], (None, 0))
         target = goal.get(g["key"])
         if value is None:
-            status, label = "na", "没有评测集"
+            status, label = "na", "需求未定义"
         elif target is None:
             status, label = "uncalibrated", "未校准"
         else:
             status, label = ("ok", "达标") if value >= target else ("below", "未达标")
-        out.append({**g, "chapters": len(chs), "readiness": value, "target": target,
+        out.append({**g, "chapters": chapters, "rate": value, "target": target,
                     "gap": round(value - target, 4) if value is not None and target is not None else None,
                     "status": status, "label": label})
     return out
 
 
 def summary(db: Session, start: datetime, end: datetime, project_ids: list[int] | None = None) -> dict[str, Any]:
-    from ..kb import readiness
     from ..project import extraction_trigger
 
     return {"extraction_skip": skip_status(extraction_trigger.stats(db)),
             "grids": by_grid(db, start, end, project_ids),
-            "readiness_grids": readiness_grids(readiness.matrix(db)["evalsets"])}
+            "writable_grids": writable_grids(grid_rates(db))}
 
 
 def render(rep: dict[str, Any]) -> str:
@@ -182,9 +192,9 @@ def render(rep: dict[str, Any]) -> str:
     for r in rep["grids"]:
         lines.append(f"{r['key']:<10}  {r['signed']:>5}  {r['fabricated_clauses']:>9}  {r['published']:>4}  "
                      f"{r['auto']:>4}  {pct(r['auto_publish_rate']):>8}")
-    lines += ["", "四格            章节  就绪度   目标     差距     状态"]
-    for r in rep["readiness_grids"]:
+    lines += ["", "四格            章节  可写率   目标     差距     状态"]
+    for r in rep["writable_grids"]:
         gap = "—" if r["gap"] is None else f"{r['gap'] * 100:+.1f}%"
-        lines.append(f"{r['key']:<10}  {r['chapters']:>4}  {pct(r['readiness']):>7}  {pct(r['target']):>7}  {gap:>7}  "
+        lines.append(f"{r['key']:<10}  {r['chapters']:>4}  {pct(r['rate']):>7}  {pct(r['target']):>7}  {gap:>7}  "
                      f"{r['label']}")
     return "\n".join(lines)

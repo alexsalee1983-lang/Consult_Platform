@@ -93,8 +93,6 @@ export function ReviseBox({ card, onDone }) {
   );
 }
 
-const pct = (x) => `${(x * 100).toFixed(1)}%`;
-
 // 分组、按影响排序、成批认可
 export function GroupView({ onChanged }) {
   const [d, setD] = useState(null);
@@ -122,7 +120,7 @@ export function GroupView({ onChanged }) {
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div className="sub">按产品与章节分组，影响大的在前（认可后知识健康能提升多少）。当前就绪度 {d.readiness == null ? "暂无" : pct(d.readiness)}。有存疑的不能成批认可，请在“逐条看”里处理。</div>
+      <div className="sub">按产品与章节分组，补缺口更急的在前（认可后能补上的知识健康缺口，按紧迫度 ÷ 工时）。近期可写率 {d.writable_rate == null ? "暂无" : `${d.writable_rate}%`}。有存疑的不能成批认可，请在“逐条看”里处理。</div>
       {msg && <div className="sub" role="status">{msg}</div>}
       {!d.groups.length && <section className="pnl pad sub">没有要你认可的。</section>}
       {d.groups.map((g) => {
@@ -132,7 +130,7 @@ export function GroupView({ onChanged }) {
             <div className="sb">
               <h2 className="h2">{g.label} <span className="sub mono">{g.count} 条 · 可成批 {g.clean}</span></h2>
               <span className="row" style={{ gap: 6 }}>
-                {g.gain > 0 && <span className="chip c-n">认可后就绪度 +{pct(g.gain)}</span>}
+                {g.gain > 0 && <span className="chip c-n">补缺口紧迫度 {g.gain}</span>}
                 <button className="btnp sm" disabled={!n || n > d.batch_max} onClick={() => approve(g)}>认可选中的 {n} 条</button>
               </span>
             </div>
@@ -143,7 +141,7 @@ export function GroupView({ onChanged }) {
                     onChange={(e) => setPicked({ ...picked, [i.version_id]: e.target.checked })} aria-label={i.title} />
                   <span className="mono sub">{i.doc_id} v{i.version}</span> {i.title}
                   <span className="chip c-n">{i.kind_plain}</span>
-                  {i.gain > 0 && <span className="sub">+{pct(i.gain)}</span>}
+                  {i.gain > 0 && <span className="sub">紧迫度 {i.gain}</span>}
                   {i.flagged && <span className="chip c-a">{i.flag_count} 处存疑</span>}
                   {i.assigned && <span className="sub">按专长派给你</span>}
                 </li>

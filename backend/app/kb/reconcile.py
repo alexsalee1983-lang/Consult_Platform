@@ -42,6 +42,9 @@ GENERIC = "通用"
 VOID = ("repealed", "superseded")
 REGION_NAMES = {"CN": "中国大陆", "HK": "香港", "MO": "澳门", "SEA": "东南亚", "AF": "非洲"}   # 页面显示名 ↔ 辖区代码
 MAX_LIST = 50
+# B73 签字交付件校准缺省：近 window_days 天；签字前改动率 > heavy 算改得多，< light 算几乎没改；
+# 同章样本 >= min_samples 且背离占比 >= diverge_rate 出“规则校准”卡
+CALIBRATION = {"window_days": 180, "heavy": 0.3, "light": 0.1, "min_samples": 3, "diverge_rate": 0.5}
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,7 @@ class Rules:
     hours: dict[str, float] = field(default_factory=lambda: {"依据": 0.25, "方法": 0.5, "实践": 1.0})
     discovery_days: int = 90                             # B72：零命中聚类看近多少天
     zero_hit_min: int = 3                                # B72：同类零命中几次出“新增槽位提议”
+    calibration: dict[str, float] = field(default_factory=lambda: dict(CALIBRATION))   # B73：签字交付件校准
 
 
 def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
@@ -98,11 +102,17 @@ def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
     days, hits = disc.get("window_days", 90), disc.get("zero_hit_min", 3)
     if not all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in (days, hits)):
         problems.append("reconcile.discovery.window_days、zero_hit_min 应为正整数")
+    cal = {**CALIBRATION, **(r.get("calibration") or {})}
+    if set(cal) != set(CALIBRATION) or not all(isinstance(v, int | float) and not isinstance(v, bool) and v > 0
+                                               for v in cal.values()):
+        problems.append("reconcile.calibration 只能有 " + "、".join(CALIBRATION) + "，且都为正数")
+    elif not (cal["light"] < cal["heavy"] <= 1 and cal["diverge_rate"] <= 1):
+        problems.append("reconcile.calibration 应满足 light < heavy <= 1、diverge_rate <= 1")
     if problems:
         raise ValueError("；".join(problems))
     return Rules(version, recent_days, ctx, tg, tuple(sw), rate, str(r.get("conflict_tag") or "冲突未决"),
                  {k: float(v) for k, v in sev.items()}, float(fb), {k: float(v) for k, v in hours.items()},
-                 int(days), int(hits))
+                 int(days), int(hits), {k: float(v) for k, v in cal.items()})
 
 
 def load_rules(base: Path | None = None) -> Rules:
@@ -602,7 +612,8 @@ def _explain(s: Mapping[str, Any]) -> dict[str, Any]:
 def snapshot_data(db: Session, base: Path | None = None) -> dict[str, Any]:
     """存进每日快照的精简版（只存数值、编号与状态）：默认筛选下每产品三个率与热力图格。"""
     ov = overview(db, base=base)
-    return {"rules_version": ov["rules_version"], "basis_rate": ov["basis_rate"], "fabricated": ov["fabricated"],
+    return {"rules_version": ov["rules_version"], "recent_days": ov["recent_days"], "basis_rate": ov["basis_rate"],
+            "fabricated": ov["fabricated"],
             "products": {r["product"]: {k: r[k] for k in ("basis", "rate", "defined_rate", "basis_rate")}
                          for r in ov["products"]},
             "heat": ov["heat"], "slots": demand_discovery.carry(db, base)}   # B72：槽位指纹，防刷绿基线
@@ -677,13 +688,41 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], float, bool]], fra
     return out, seen
 
 
-def gap_list(db: Session, base: Path | None = None) -> tuple[list[dict[str, Any]], set[str]]:
-    """缺口池的唯一来源（B41 feed、B45 排序共用）：每个产品按近期项目的行业 × 地域对账（无近期项目按默认范围、需求打折）。"""
-    eng = Engine(db, base)
-    recent = recent_contexts(db, eng.rules)
+def _gap_runs(eng: Engine, recent: list[dict[str, Any]]) -> list[tuple[str, dict[str, Any], float, bool]]:
     runs = []
     for p in sorted(eng.demands):
         basis, ctxs = eng.contexts(p, None, None, recent)
         k = 1.0 if basis == "recent" else eng.rules.fallback_demand
         runs += [(p, eng.run(p, i, j), w * k, basis == "recent") for i, j, w in ctxs]
-    return collect_gaps(runs, eng.frameworks, eng.rules)
+    return runs
+
+
+def gap_list(db: Session, base: Path | None = None) -> tuple[list[dict[str, Any]], set[str]]:
+    """缺口池的唯一来源（B41 feed、B45 排序共用）：每个产品按近期项目的行业 × 地域对账（无近期项目按默认范围、需求打折）。"""
+    eng = Engine(db, base)
+    return collect_gaps(_gap_runs(eng, recent_contexts(db, eng.rules)), eng.frameworks, eng.rules)
+
+
+def fills(s: Supply, gap: Mapping[str, Any]) -> bool:
+    """这条条目（认可发布后）能不能补这个缺口：类型属该层；依据层文号或文件名含框架名，方法、实践层覆盖缺口的检查点。"""
+    if s.doc_type not in meta.KNOWLEDGE_LAYERS.get(gap["layer"], ()):
+        return False
+    if gap["layer"] == "依据":
+        return bool(_norm(gap["key"])) and _norm(gap["key"]) in s.ref_text
+    return any(s.covers(w) for w in gap["what"])
+
+
+def approval_gains(db: Session, versions: Iterable[Any], base: Path | None = None) -> tuple[dict[int, float], int | None]:
+    """v3.3 第 4 波（替代旧就绪度的“认可后提升”）：待认可版本 → 认可后能补上的对账缺口排序值之和（B45 紧迫度 ÷ 工时），
+    另给近期可写率（%）。同一口径、同一份缺口清单，专家审核排序与补齐排序一致。"""
+    eng = Engine(db, base)
+    runs = _gap_runs(eng, recent_contexts(db, eng.rules))
+    gaps, _ = collect_gaps(runs, eng.frameworks, eng.rules)
+    today = utcnow().date()
+    out: dict[int, float] = {}
+    for v in versions:
+        s = supply_of(v.item, v, today, eng.rules)
+        out[v.id] = round(sum(g["sort"] for g in gaps if fills(s, g)), 2)
+    w_ok = sum(w * r["writable"] for _, r, w, _ in runs)
+    w_def = sum(w * r["defined"] for _, r, w, _ in runs)
+    return out, round(100 * w_ok / w_def) if w_def else None

@@ -53,3 +53,11 @@ reconcile:
   discovery:
     window_days: 90
     zero_hit_min: 3
+  # B73 签字交付件校准：签字前改动（Agent 初稿 → 签署稿，按行）回挂章节，对照签署时的可写状态算一致率
+  #   可写但改动率 > heavy、或不能写但改动率 < light 算背离；同章样本 >= min_samples 且背离占比 >= diverge_rate 出“规则校准”卡
+  calibration:
+    window_days: 180
+    heavy: 0.3
+    light: 0.1
+    min_samples: 3
+    diverge_rate: 0.5

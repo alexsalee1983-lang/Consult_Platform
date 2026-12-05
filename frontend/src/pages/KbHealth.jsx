@@ -3,6 +3,7 @@ import { isKnowledge, useAuth } from "../auth.jsx";
 import { TopBar } from "../components/common.jsx";
 import KbHealthOverview from "./KbHealthOverview.jsx";
 import KbMap from "./KbMap.jsx";
+import KbRuleCards from "./KbRuleCards.jsx";
 import KbUsage from "./KbUsage.jsx";
 
 // 五期 A52 知识健康（知识中心改版方案 v3.1 第三节）：原“知识地图与健康”“就绪度看板”“知识使用统计”合成一页，
@@ -32,6 +33,7 @@ export default function KbHealth() {
         ))}
       </div>}
       {tab === "stock" && <KbMap embed knowledge={knowledge} />}
+      {tab === "ready" && knowledge && <KbRuleCards />}{/* 六期 B72、B73：三类卡的处理入口 */}
       {tab === "ready" && <KbHealthOverview />}
       {tab === "usage" && <KbUsage />}
     </>
