@@ -213,6 +213,18 @@ def test_cli_and_worker_run_link_import_and_agent(model, monkeypatch, capsys):  
 def test_job_handler_runs_a_batch(model):  # noqa: F811
     model({"links": [], "reason": "泛泛介绍"})
     key = _published()
-    control_link._job({}, None)                                                   # 判一批；没剩的不续排
+    from app.models import Job
+    for _ in range(200):                                                          # 全量跑时库里可能有别的待判条目：逐批判完
+        with SessionLocal() as db:
+            for j in db.scalars(select(Job).where(Job.kind == control_link.KIND, Job.status == "queued")):
+                j.status = "done"
+            db.commit()
+        control_link._job({}, None)
+        with SessionLocal() as db:
+            left = control_link.pending(db, 1)
+            queued = db.scalar(select(Job.id).where(Job.kind == control_link.KIND, Job.status == "queued"))
+            assert (queued is not None) == bool(left)                             # 有剩余才续排下一批
+        if not left:
+            break
     with SessionLocal() as db:
         assert key not in {i.import_key for i, _ in control_link.pending(db)}
