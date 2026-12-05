@@ -8,7 +8,8 @@
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
 - 每 DAILY_SECONDS 秒（启动时先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）、
   排候选影子期晋级任务 kb.candidate_promote（app/kb/candidate.py，三期 B24①）；
-  按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56）。
+  按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56），存前导入控制项目录、按条款补挂控制项（app/kb/controls.py、control_link.py，#744），
+  KB_CONTROL_LINK_AGENT 打开时再排 Agent 按清单判断挂接的分批任务 kb.control_link_agent。
 - 每 RECHECK_SECONDS 秒扫描一次交付件里的知识引用，标记使用反馈待复查（app/kb/recheck.py，二期 B13）。
 - 每 WEEKLY_SECONDS 秒（启动时先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
 - 不做数据库迁移（由 backend 启动时完成），compose 里 worker 在 backend 健康后才启动。
@@ -25,7 +26,7 @@ from pathlib import Path
 from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
-from .kb import agent_review, batches, candidate, deid_flow, gap_manual, gap_pool, intake, reconfirm_agent, search  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
+from .kb import agent_review, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, intake, reconfirm_agent, search  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
 from .project import autoflow, contract_checks, deletion, evidence, form_import, my_tasks, quality, revise, rework, runs, selfeval, stages  # noqa: F401  注册 project.parse、project.delete 等
 from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
 
@@ -200,6 +201,7 @@ def _daily() -> None:
         log.warning("每日运维任务出错：%s", type(e).__name__)
     _reg_lifecycle()
     _grade_scan()
+    _control_link()
     _health_snapshot()
     _eval_gate_scan()
     _deid_sample_expire()
@@ -215,6 +217,34 @@ def _deid_sample_expire() -> None:
             log.info("抽检超时未检 %d 份，已按机器结论通过并删原件", n)
     except Exception as e:  # noqa: BLE001
         log.warning("抽检超时清理出错：%s", type(e).__name__)
+
+
+def _control_link() -> None:
+    """六期 #744：导入控制项目录、条目按引到的条款补挂控制项（都幂等），在存健康快照前跑。"""
+    from .kb import controls
+
+    try:
+        with SessionLocal() as db:
+            added = controls.import_files(db)
+        if any(added.values()):
+            log.info("导入控制项目录：%s", added)
+    except Exception as e:  # noqa: BLE001
+        log.warning("导入控制项目录出错：%s", type(e).__name__)
+    try:
+        with SessionLocal() as db:
+            r = control_link.backfill(db)
+        if r["linked"]:
+            log.info("条目补挂控制项 %d 条（扫描 %d 条）", r["linked"], r["scanned"])
+    except Exception as e:  # noqa: BLE001
+        log.warning("条目补挂控制项出错：%s", type(e).__name__)
+    if not get_settings().kb_control_link_agent:
+        return
+    try:
+        with SessionLocal() as db:
+            if control_link.enqueue_agent(db) is not None:
+                log.info("已排控制项挂接 Agent 分批任务")
+    except Exception as e:  # noqa: BLE001
+        log.warning("排控制项挂接 Agent 任务出错：%s", type(e).__name__)
 
 
 def _health_snapshot() -> None:
