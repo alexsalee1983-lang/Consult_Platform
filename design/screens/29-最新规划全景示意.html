@@ -1,0 +1,172 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>最新规划全景示意（2026-12-05）</title><style>
+/* 令牌复制自 frontend/src/theme.css（暗色版） */
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);
+--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.55 "Microsoft YaHei","PingFang SC",sans-serif;width:1600px;padding:22px 26px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.sub{color:var(--tx3);font-size:12px}.t2{color:var(--tx2)}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1.25fr 1fr 1fr}.g6{grid-template-columns:repeat(6,1fr)}
+.pnl{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:14px}
+.box{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px}
+.st{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid;white-space:nowrap;font-weight:400}
+.s-ok{color:var(--ok);background:var(--ok-d)}.s-pt{color:var(--amber);background:var(--amber-d)}.s-pr{color:var(--cyan);background:var(--cyan-d)}
+.s-no{color:var(--tx2);background:var(--s3);border-color:var(--ln2)}.s-q{color:var(--vio);background:var(--vio-d)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 16px}
+.side{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px;font-size:12px}
+.side b{display:block;margin-bottom:6px}.grp{color:var(--tx3);font-size:11px;margin-top:6px}.it{padding:2px 6px;border-radius:5px}
+.it.on{background:var(--cyan-d);color:var(--cyan)}
+.layer{margin-top:8px}.layer>.cap{font-size:12px;color:var(--tx2);margin-bottom:4px}
+.card{background:var(--s2);border:1px solid var(--ln);border-left:3px solid var(--ln2);border-radius:7px;padding:7px 9px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between;gap:8px}
+.card.r{border-left-color:var(--crim)}.card.a{border-left-color:var(--amber)}.card.c{border-left-color:var(--cyan)}
+.tag{font-size:10.5px;padding:0 6px;border-radius:4px;background:var(--s3);color:var(--tx2);margin-right:4px}
+.hm{border-collapse:separate;border-spacing:3px;font-size:11px}.hm th{color:var(--tx3);font-weight:400;padding:2px}
+.hc{width:52px;height:30px;border-radius:5px;text-align:center;line-height:30px}
+.hr{background:var(--crim-d);color:var(--crim)}.ho{background:var(--amber-d);color:var(--amber)}.hg{background:var(--ok-d);color:var(--ok)}.hn{background:var(--s3);color:var(--tx3)}
+.kpi{font-size:22px;font-weight:700}
+.drop{border:1.5px dashed var(--ln2);border-radius:8px;padding:18px;text-align:center;color:var(--tx2)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{border:1px solid var(--ln2);border-radius:6px;padding:3px 9px;font-size:12px}
+.pill.on{border-color:var(--cyan);color:var(--cyan)}
+.flow{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.fs{background:var(--s2);border:1px solid var(--ln);border-radius:7px;padding:7px;font-size:11.5px}
+.fs b{display:block;font-size:12px;margin-bottom:2px}
+ul{margin:4px 0;padding-left:18px}li{margin:2px 0}
+.q{border:1px solid var(--vio);background:var(--vio-d)}
+.ann{font-size:11px;color:var(--amber);margin-top:6px}
+</style></head><body>
+
+<h1>平台最新规划全景示意</h1>
+<div class="sub">依据：《平台整体设计总成》（12-04）＋ 知识中心定稿 v3.2（12-04）＋ 12-05 负责人决定（版本以新为准、抽检保留、六期提前）。虚拟示例客户 BANK-A、GRID-B。界面与文案只用“差距分析、符合性初判、整改建议”。</div>
+<div class="legend">
+ <span class="st s-ok">已上线</span><span class="st s-pt">已上线但没做完（要返工）</span><span class="st s-pr">PR 中，待测试/合并</span>
+ <span class="st s-no">已登记，未做</span><span class="st s-q">待负责人拍板（本图已无）</span>
+</div>
+
+<!-- 1 左栏 -->
+<section class="pnl"><h2>① 左栏按角色（总成 2.1） <span class="st s-pr">A95 · PR #742</span></h2>
+<div class="grid g6">
+ <div class="side"><b>顾问</b><div class="it on">我的任务</div><div class="grp">项目交付</div><div class="it">我的项目</div><div class="grp">知识中心</div><div class="it">投料箱</div><div class="grp">设置</div><div class="it">个人</div></div>
+ <div class="side"><b>项目负责人 <span class="st s-q">?</span></b><div class="it on">我的任务</div><div class="grp">项目交付</div><div class="it">我的项目 · 项目总览 · 资料删除</div><div class="grp">知识中心</div><div class="it">健康总览 · 投料箱</div><div class="grp">系统</div><div class="it">运行与审计</div><div class="grp">设置</div><div class="it">个人 · 规则（只读）· 保留期（只读）</div></div>
+ <div class="side"><b>知识管理员</b><div class="it on">我的任务</div><div class="grp">知识中心</div><div class="it">健康总览 · 投料箱</div><div class="grp">系统</div><div class="it">运行与审计</div><div class="grp">设置</div><div class="it">个人 · 规则与阈值（提议）</div></div>
+ <div class="side"><b>知识专家</b><div class="it on">我的任务</div><div class="grp">知识中心</div><div class="it">投料箱</div><div class="grp">设置</div><div class="it">个人</div><div class="sub" style="margin-top:6px">审批队列、专家工作台不再单列，全部经任务卡进入</div></div>
+ <div class="side"><b>系统管理员</b><div class="it on">我的任务</div><div class="grp">系统</div><div class="it">运行与审计</div><div class="grp">设置</div><div class="it">个人 · 用户 · 模型 · 运行层 · 保留期（只读）</div></div>
+ <div class="side"><b>负责人</b><div class="it on">我的任务</div><div class="grp">项目交付</div><div class="it">我的项目 · 项目总览 · 资料删除</div><div class="grp">知识中心</div><div class="it">健康总览 · 投料箱</div><div class="grp">系统</div><div class="it">运行与审计</div><div class="grp">设置</div><div class="it">个人 · 平台全部（审批）</div></div>
+</div>
+<div class="box q" style="margin-top:10px"><b class="t2">已定 1（12-05 负责人按建议）：</b>“负责人”与“项目负责人”系统里只有一个角色（project_lead）。负责人 = 咨询业务负责人（project_lead）；项目负责人 = 各项目指定的项目经理，按项目成员身份显示。</div>
+</section>
+
+<div class="grid g3" style="margin-top:14px">
+<!-- 2 我的任务 -->
+<section class="pnl"><h2>② 我的任务（全平台唯一入口） <span class="st s-pt">A84/A93 已上线·要返工</span></h2>
+<div class="row"><span class="pill on">全部</span><span class="pill">项目</span><span class="pill">知识</span><span class="sub">｜ 四类：签署与确认 · 审批与认可 · 例外与处置 · 补资料</span></div>
+<div style="display:grid;grid-template-columns:1fr 170px;gap:10px">
+<div>
+ <div class="layer"><div class="cap">今天必须</div>
+  <div class="card r"><span><span class="tag">项目</span>签署 BANK-A SOC 差距分析报告 · 第 3 章</span><span class="sub">签署与确认</span></div>
+  <div class="card r"><span><span class="tag">知识</span>裁决：两家模型对“日志留存 6 个月”判断冲突</span><span class="sub">审批与认可</span></div>
+  <div class="card r"><span><span class="tag">知识</span>排不上，需取舍：专家本周已排满 4 小时 <span class="st s-no">未登记→补</span></span><span class="sub">例外与处置</span></div></div>
+ <div class="layer"><div class="cap">本周</div>
+  <div class="card a"><span><span class="tag">知识</span>认可公司做法：SOC 告警分级（GRID-B 沉淀）</span><span class="sub">审批与认可</span></div>
+  <div class="card a"><span><span class="tag">项目</span>投料：GRID-B 缺应急演练记录 <span class="st s-no">未登记→补</span></span><span class="sub">补资料</span></div>
+  <div class="card a"><span><span class="tag">知识</span>去标识例外：1 份拿不准 <span class="st s-pr">B52 #741</span></span><span class="sub">例外与处置</span></div></div>
+ <div class="layer"><div class="cap">可以等</div>
+  <div class="card c"><span><span class="tag">知识</span>补经验访谈：IRE × 电力 恢复演练</span><span class="sub">补资料</span></div></div>
+</div>
+<div class="box"><b>本周工时</b><div class="kpi">2.5 / 4 h</div><div class="sub">专家每周上限 4 小时；超出的卡转“排不上，需取舍”给负责人</div><div class="ann">工时上限、取舍卡未做（A97 + 补登记）</div>
+<div class="sub" style="margin-top:8px">卡点开 → 工作页（认可 / 裁决 / 去标识 / 投毒处置），做完回到任务 <span class="st s-no">A97</span></div></div>
+</div>
+<div class="box q" style="margin-top:8px"><b class="t2">已定 3（12-05 负责人按建议）：</b>排序紧迫度两种写法合一：紧迫度 = 阻塞程度（卡下游、近期项目要用：立项 3/2/1，商机减半）× 临近程度 ÷ 预估工时。</div>
+</section>
+
+<!-- 3 健康总览 -->
+<section class="pnl"><h2>③ 健康总览（v3.2） <span class="st s-pt">A64/B55 已上线·要返工</span></h2>
+<div class="row" style="gap:16px"><div><div class="sub">SOC 近期可写率</div><div class="kpi" style="color:var(--amber)">62%</div><div class="sub">13/21 章</div></div>
+<div><div class="sub">IRE 近期可写率</div><div class="kpi" style="color:var(--crim)">41%</div><div class="sub">7/17 章</div></div>
+<div class="box" style="flex:1"><b>红格中 5 格等人、7 格平台在补</b><div class="ann">A98 未做</div></div></div>
+<table class="hm" style="margin-top:8px"><tr><th></th><th>治理</th><th>监测</th><th>响应</th><th>恢复</th><th>访问</th><th>…</th></tr>
+<tr><th>SOC</th><td><div class="hc hg">82</div></td><td><div class="hc ho">64</div></td><td><div class="hc hr">⛔31</div></td><td><div class="hc hn">不需要</div></td><td><div class="hc ho">58</div></td><td class="sub">12 域</td></tr>
+<tr><th>IRE</th><td><div class="hc ho">55</div></td><td><div class="hc hr">22</div></td><td><div class="hc hr">⛔0</div></td><td><div class="hc hr">18</div></td><td><div class="hc hn">不需要</div></td><td></td></tr></table>
+<div class="box" style="margin-top:8px"><b>IRE × 响应 · ⛔不能写</b>
+<div class="sub" style="margin-top:4px">先列卡在哪件人要做的事 <span class="st s-no">A98</span></div>
+<ul><li>等专家：认可“分级响应时限”公司做法（本周卡）</li><li>等项目沉淀：缺 1 份恢复演练黄金样例</li></ul>
+<div class="sub">平台在补：自动获取 2 份公开指南（采集中）</div>
+<div class="sub" style="margin-top:4px">缺什么 · 三维（够不够 / 新不新 / 靠不靠谱）折叠在下</div>
+<div class="ann">30 天趋势、预计补齐未做（A64 返工）</div></div>
+<div class="box" style="margin-top:8px;border-color:var(--crim)"><b style="color:var(--crim)">现在一片红的原因</b><div class="sub">只有挂了控制项的条目才计分，而现有条目都没挂。先做 B63 挂载和存量回填 <span class="st s-no">B63 在做</span>，B65 槽位挂控制项紧跟（可写率靠它）</div></div>
+</section>
+
+<!-- 4 投料箱 -->
+<section class="pnl"><h2>④ 投料箱（极简） <span class="st s-no">A96 未做</span></h2>
+<div class="sub" style="margin-bottom:6px">测试期 · 免授权</div>
+<div class="drop">把资料拖进来（可多份）<div class="sub">类型和收录门槛不在界面上出现，由 Agent 自动识别</div></div>
+<div style="margin-top:8px">来自哪个项目：<span class="pill">平台外项目客户代号 ▾</span> <span class="pill">不涉及客户</span></div>
+<div class="sub">平台上的项目不出现在这里：经验工作中静默留存，结项复盘时带走</div>
+<label style="display:block;margin-top:6px">☐ 我觉得可以推荐为黄金样例</label>
+<div class="grid g2" style="margin-top:10px">
+ <div class="box"><b>我投的</b><div class="sub">名称 · 状态 · 被引用次数</div>
+  <div style="font-size:12px;margin-top:4px">应急预案_v3 · <span class="ok" style="color:var(--ok)">已发布</span> · 4<br>演练记录 · 已收<br>网络图 · <span style="color:var(--crim)">退回：含完整 IP 规划</span></div></div>
+ <div class="box"><b>现在最缺</b><div style="font-size:12px;margin-top:4px">IRE × 响应：恢复演练记录 <a style="color:var(--cyan)">补这个</a><br>SOC × 响应：告警处置手册 <a style="color:var(--cyan)">补这个</a></div></div>
+</div>
+<div class="box" style="margin-top:8px"><b>抽检</b><div class="sub">机器判定干净的 20% 抽检；被抽中的原件最多留 7 天，超时按机器结论通过并删原件；客户撤回或删除项目立即删 <span class="st s-pr">B52 #741</span></div></div>
+</section>
+</div>
+
+<!-- 5 后台流程 -->
+<section class="pnl" style="margin-top:14px"><h2>⑤ 投料后平台自动做的 8 步（不上界面，只在运行与审计看结果）</h2>
+<div class="flow">
+ <div class="fs"><b>1 入口检查</b>纯文字、机密级、AI 指令检测<br><span class="st s-ok">已上线</span></div>
+ <div class="fs"><b>2 授权</b>测试期免授权；查撤回、严格档<br><span class="st s-no">A96 + 补登记</span></div>
+ <div class="fs"><b>3 去标识</b>规则 → 脱敏 Agent；拿不准出例外卡<br><span class="st s-pr">B52 #741</span> <span class="st s-no">B62 分级</span></div>
+ <div class="fs"><b>4 识别类型 + 8 标签</b>带把握度；黄金样例核签章<br><span class="st s-no">B66</span></div>
+ <div class="fs"><b>5 挂本体</b>控制项 → 检查点，一份可拆多条；挂不上进待挂载池<br><span class="st s-no">B63 在做 · B64</span></div>
+ <div class="fs"><b>6 去重选优</b>每章黄金样例 1～3 份<br><span class="st s-no">B69 · B61</span></div>
+ <div class="fs"><b>7 审核</b>程序 + 两家模型；冲突出裁决卡<br><span class="st s-no">补登记</span></div>
+ <div class="fs"><b>8 发布</b>公司做法、黄金样例、基准数据要专家认可，其余自动发布 + 抽检<br><span class="st s-pt">A94 上线 · B52 待合</span></div>
+</div>
+</section>
+
+<div class="grid g3" style="margin-top:14px">
+<!-- 6 设置 -->
+<section class="pnl"><h2>⑥ 设置（左栏底部） <span class="st s-pt">A88 只做了改口令</span></h2>
+<div class="grid g2">
+ <div class="box"><b>个人</b><ul><li>修改口令 <span class="st s-ok">已上线</span></li><li>通知 <span class="st s-no">返工</span></li><li>默认首页 <span class="st s-no">返工</span></li><li>健康总览开关（顾问、专家可自选） <span class="st s-no">补登记</span></li></ul></div>
+ <div class="box"><b>平台（按角色，不能改的显示只读）</b><ul><li>用户与角色 · 模型配置 · 运行层门槛与开关</li><li>规则与阈值（版本 r7 → r8）</li><li>保留期</li></ul>
+ <div class="sub">每次改动填理由进审计；敏感项生成负责人审批卡，批前旧值生效 <span class="st s-no">返工</span></div></div>
+</div>
+</section>
+
+<!-- 7 运行与审计 -->
+<section class="pnl"><h2>⑦ 运行与审计（两页签、五项）</h2>
+<div class="row"><span class="pill on">审计</span><span class="pill">运行</span></div>
+<div class="grid g2" style="margin-top:8px">
+ <div class="box"><b>审计</b><ul><li>审计日志</li><li>质量事件</li></ul></div>
+ <div class="box"><b>运行</b><ul><li>指标看板（Agent 与后台做的事只在这里看结果）</li><li>入库批次</li><li>来源与采集</li></ul></div>
+</div>
+<div class="sub" style="margin-top:6px"><span class="st s-ok">A88 已合并</span> 网关排队超阈值卡 <span class="st s-no">补登记</span></div>
+</section>
+
+<!-- 8 项目交付 -->
+<section class="pnl"><h2>⑧ 项目交付（换骨架）</h2>
+<ul>
+<li>我的项目 / 项目总览：显示本项目产品近期可写率、受 ⛔ 影响章节数，点开到健康总览对应格子 <span class="st s-no">A91</span></li>
+<li>驾驶舱“待你处理” = 我的任务按本项目筛选</li>
+<li>交付件审阅：从任务进入时面包屑为“我的任务 / 签署与确认”，签完回到任务 <span class="st s-no">补登记</span></li>
+<li>引用旁标“把握不大”，门禁提示不阻断 <span class="st s-no">A90</span></li>
+<li>全站统一骨架与美化 <span class="st s-no">A89</span></li>
+<li>交付件章节挂控制项，依据换版时找出受影响章节 <span class="st s-no">B67</span></li>
+</ul>
+</section>
+</div>
+
+<!-- 9 待拍板 -->
+<section class="pnl q" style="margin-top:14px"><h2 style="color:var(--vio)">⑨ 已拍板（4 项，12-05 负责人：按照建议）</h2>
+<div class="grid g2">
+<div>1. 负责人与项目负责人是否同一角色 → 已定：负责人 = project_lead；项目负责人 = 各项目指定的项目经理（见①）<br>
+2. v5.0 验收第 2 条改新口径 → 已定：SOC、IRE 近期可写率 ≥ 70%、依据类 ≥ 95%、编造条款号为 0（B63 挂载完成后才可测）</div>
+<div>3. 紧迫度公式合一 → 已定，见②<br>
+4. 严格档项目结项复盘是否生成知识候选（涉及红线 5，负责人本人定）→ 已定：不收，只留在项目内<br>
+<span class="sub">另：共性控制项（GEN）建议等挂载做完再议。</span></div>
+</div>
+</section>
+</body></html>
