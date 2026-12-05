@@ -407,7 +407,14 @@ def kb_control_link(args: argparse.Namespace) -> int:
     from .kb import control_link
     with SessionLocal() as db:
         r = control_link.backfill(db, actor="cli")
-    print(f"扫描 {r['scanned']} 条，补挂控制项 {r['linked']} 条")
+        print(f"扫描 {r['scanned']} 条，补挂控制项 {r['linked']} 条")
+        if args.agent:
+            job = control_link.enqueue_agent(db, created_by="cli")
+            print(f"已排 Agent 按清单判断挂接任务 #{job}（分批续跑）" if job else "Agent 挂接：没有待判条目或已有任务在排队")
+        if args.exceptions:
+            for r2 in control_link.exceptions(db):
+                c = "、".join(f"{x['id']}({x['confidence']})" for x in r2.findings.get("candidates", []))
+                print(f"{r2.version.item.doc_id}	{c}")
     return 0
 
 
@@ -1739,6 +1746,8 @@ def main(argv: list[str] | None = None) -> int:
     khs = sub.add_parser("kb-health-snapshot", help="知识健康每日快照（六期 B56）：存当天一份，已有不重复存（worker 每天自动执行）")
     khs.set_defaults(func=kb_health_snapshot)
     kcl = sub.add_parser("kb-control-link", help="条目按引到的条款补挂控制项（#744）：只补空的、幂等（worker 每天自动执行）")
+    kcl.add_argument("--agent", action="store_true", help="再排 Agent 按清单判断挂接的分批任务（调模型；试用机先告知负责人）")
+    kcl.add_argument("--exceptions", action="store_true", help="列出低置信例外（条目编号与候选控制项）")
     kcl.set_defaults(func=kb_control_link)
     kci = sub.add_parser("kb-controls-import", help="导入控制项目录与映射（#744）：幂等（worker 每天自动执行）")
     kci.set_defaults(func=kb_controls_import)

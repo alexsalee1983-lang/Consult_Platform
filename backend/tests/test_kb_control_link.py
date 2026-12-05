@@ -71,3 +71,77 @@ def test_import_files_loads_catalog_idempotently():
         assert db.scalar(select(KbControl.id).where(KbControl.code == "SOC.ORG.01")) is not None
         again = controls.import_files(db)
         assert again == {"controls": 0, "checkpoints": 0, "mappings": 0, "frameworks": 0}
+
+
+# ---- 第三步：引不到条款的条目经 Agent 按清单判断（#744） ----
+
+from .test_kb_agent_review import model  # noqa: E402,F401  复用模拟模型夹具
+
+
+def _published(body: str = "## 做法\n\n交接班时核对告警工单是否闭环，未闭环的移交下一班。"):
+    name, *_ = create_user(("knowledge_expert",))
+    key = f"cla-{secrets.token_hex(3)}"
+    with SessionLocal() as db:
+        u = db.scalar(select(User).where(User.username == name))
+        importer.import_entry(db, u, parse_entry(_entry(key=key, body=body)))
+        item = db.scalar(select(KbItem).where(KbItem.import_key == key))
+        item.versions[-1].status = "published"
+        item.current_version_id = item.versions[-1].id
+        db.commit()
+    return key
+
+
+def _judge(key: str) -> tuple[str, KbItem]:
+    with SessionLocal() as db:
+        item = db.scalar(select(KbItem).where(KbItem.import_key == key))
+        out = control_link.judge(db, item, item.versions[-1])
+        db.refresh(item)
+        return out, item
+
+
+def test_agent_high_confidence_links_and_drops_unknown(model):  # noqa: F811
+    soc = control_link.candidates("SOC")[0][0]
+    m = model({"links": [{"id": soc, "confidence": "高"}, {"id": "XXX.NOPE.99", "confidence": "高"}], "reason": "讲交接班"})
+    key = _published()
+    out, item = _judge(key)
+    assert out == "linked" and item.control_ids == [soc]
+    assert any(soc in str(x) for x in m.requests[-1]["messages"])                 # 清单发给了模型
+    with SessionLocal() as db:
+        it = db.scalar(select(KbItem).where(KbItem.import_key == key))
+        assert db.scalar(select(KbItemLabel.value).where(KbItemLabel.item_id == it.id,
+                                                         KbItemLabel.kind == "control")) == soc
+        assert key not in {i.import_key for i, _ in control_link.pending(db)}     # 已挂的不再待判
+        from app.models import AuditLog
+        a = db.scalars(select(AuditLog).where(AuditLog.action == "kb.control_link_agent")
+                       .order_by(AuditLog.id.desc())).first()
+        assert a.result == "allowed" and "交接班" not in a.detail   # 审计不记正文
+
+
+def test_agent_low_confidence_goes_to_exceptions_once(model):  # noqa: F811
+    soc = control_link.candidates("SOC")[0][0]
+    m = model({"links": [{"id": soc, "confidence": "中"}], "reason": "部分相关"})
+    key = _published()
+    out, item = _judge(key)
+    assert out == "flagged" and not item.control_ids
+    with SessionLocal() as db:
+        ex = [r for r in control_link.exceptions(db) if r.version.item.import_key == key]
+        assert ex and ex[0].findings["candidates"] == [{"id": soc, "confidence": "中"}]
+        assert key not in {i.import_key for i, _ in control_link.pending(db)}     # 判过的不重判（续跑标记）
+    n = len(m.requests)
+    assert _judge(key)[0] == "skipped" and len(m.requests) == n
+
+
+def test_agent_none_and_enqueue_once(model):  # noqa: F811
+    model({"links": [], "reason": "泛泛介绍"})
+    key = _published()
+    assert _judge(key)[0] == "none"
+    _published()
+    with SessionLocal() as db:
+        from app.models import Job
+        for j in db.scalars(select(Job).where(Job.kind == control_link.KIND, Job.status.in_(("queued", "running")))):
+            j.status = "done"
+        db.commit()
+        first = control_link.enqueue_agent(db, created_by="test")
+        assert first is not None and control_link.enqueue_agent(db, created_by="test") is None   # 同一时刻只排一个
+        db.get(Job, first).status = "done"
+        db.commit()

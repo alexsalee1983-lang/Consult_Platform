@@ -138,6 +138,9 @@ class Settings(BaseSettings):
     # 四期 B43 公开资料合规关自动为主（app/kb/compliance_auto.py，负责人 2026-11-27“1可以”）：程序规则 + 知识审核 Agent
     # 判合规，通过的平台记合规审核通过并按比例抽检；去标识没过、来源不在白名单、疑似投毒、抽检差错超门槛等例外才留给知识管理员。
     kb_compliance_auto: bool = True
+    # 六期 #744：引不到条款的条目经知识审核 Agent 按控制项清单判断挂接（app/kb/control_link.py）。打开后 worker 每天排
+    # 分批任务 kb.control_link_agent；默认关：存量回填要调大量模型，试用机打开前先告知负责人。
+    kb_control_link_agent: bool = False
     kb_sample_rate_compliance: float = 0.1
     kb_candidate_shadow: bool = True
     kb_candidate_days: int = 7
