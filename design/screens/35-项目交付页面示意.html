@@ -1,0 +1,123 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>项目交付页面示意（讨论稿 2026-12-05）</title><style>
+/* 令牌复制自 frontend/src/theme.css（暗色版） */
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);
+--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.55 "Microsoft YaHei","PingFang SC",sans-serif;width:1600px;padding:22px 26px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.sub{color:var(--tx3);font-size:12px}.t2{color:var(--tx2)}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1.25fr 1fr 1fr}.g6{grid-template-columns:repeat(6,1fr)}
+.pnl{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:14px}
+.box{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px}
+.st{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid;white-space:nowrap;font-weight:400}
+.s-ok{color:var(--ok);background:var(--ok-d)}.s-pt{color:var(--amber);background:var(--amber-d)}.s-pr{color:var(--cyan);background:var(--cyan-d)}
+.s-no{color:var(--tx2);background:var(--s3);border-color:var(--ln2)}.s-q{color:var(--vio);background:var(--vio-d)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 16px}
+.side{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px;font-size:12px}
+.side b{display:block;margin-bottom:6px}.grp{color:var(--tx3);font-size:11px;margin-top:6px}.it{padding:2px 6px;border-radius:5px}
+.it.on{background:var(--cyan-d);color:var(--cyan)}
+.layer{margin-top:8px}.layer>.cap{font-size:12px;color:var(--tx2);margin-bottom:4px}
+.card{background:var(--s2);border:1px solid var(--ln);border-left:3px solid var(--ln2);border-radius:7px;padding:7px 9px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between;gap:8px}
+.card.r{border-left-color:var(--crim)}.card.a{border-left-color:var(--amber)}.card.c{border-left-color:var(--cyan)}
+.tag{font-size:10.5px;padding:0 6px;border-radius:4px;background:var(--s3);color:var(--tx2);margin-right:4px}
+.hm{border-collapse:separate;border-spacing:3px;font-size:11px}.hm th{color:var(--tx3);font-weight:400;padding:2px}
+.hc{width:52px;height:30px;border-radius:5px;text-align:center;line-height:30px}
+.hr{background:var(--crim-d);color:var(--crim)}.ho{background:var(--amber-d);color:var(--amber)}.hg{background:var(--ok-d);color:var(--ok)}.hn{background:var(--s3);color:var(--tx3)}
+.kpi{font-size:22px;font-weight:700}
+.drop{border:1.5px dashed var(--ln2);border-radius:8px;padding:18px;text-align:center;color:var(--tx2)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{border:1px solid var(--ln2);border-radius:6px;padding:3px 9px;font-size:12px}
+.pill.on{border-color:var(--cyan);color:var(--cyan)}
+.flow{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.fs{background:var(--s2);border:1px solid var(--ln);border-radius:7px;padding:7px;font-size:11.5px}
+.fs b{display:block;font-size:12px;margin-bottom:2px}
+ul{margin:4px 0;padding-left:18px}li{margin:2px 0}
+.q{border:1px solid var(--vio);background:var(--vio-d)}
+.ann{font-size:11px;color:var(--amber);margin-top:6px}
+.hg{border:1px solid var(--ok)}.ho{border:1px solid var(--amber)}.hr{border:1px solid var(--crim)}.hc.sel{outline:2px solid var(--cyan)}.sl{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.scr{display:flex;gap:12px;background:var(--obs);border:1px solid var(--ln2);border-radius:10px;padding:12px}
+.lbl{font-size:12px;color:var(--cyan);margin:0 0 6px} .banner{background:var(--crim-d);border:1px solid var(--crim);color:var(--crim);border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between}
+.drawer{background:var(--s1);border-left:1px solid var(--ln2);padding:12px;width:360px;flex:none;border-radius:0 8px 8px 0}
+.mini{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px} .mini .v{font-size:22px;font-weight:700} .spark{height:22px;margin-top:4px;background:linear-gradient(90deg,transparent,var(--cyan-d));border-bottom:1.5px solid var(--cyan);border-radius:3px}
+table.df{border-collapse:collapse;width:100%;font-size:12px}.df td,.df th{border-bottom:1px solid var(--ln);padding:5px 6px;text-align:left}.df th{color:var(--tx3);font-weight:400}
+
+.scrn{background:var(--obs);border:1px solid var(--ln2);border-radius:12px;overflow:hidden;margin-bottom:18px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--ln);background:var(--s1)}
+.top .ttl{font-size:15px;font-weight:700}.top .meta{color:var(--tx3);font-size:12px}
+.lnk{color:var(--cyan);font-size:12px}
+.bar{display:flex;gap:6px;padding:12px 16px;border-bottom:1px solid var(--ln)}
+.seg{flex:1;background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:6px 10px}.seg.cur{border-color:var(--cyan);background:var(--cyan-d)}
+.seg.ok .sn{color:var(--ok)}.seg.cur .sn{color:var(--cyan)}.seg.no .sn{color:var(--tx3)}.sn{font-size:12.5px;font-weight:700}
+.dots{display:flex;gap:4px;margin-top:4px}.dot{width:22px;height:6px;border-radius:3px}.dk{background:var(--ok)}.dc{background:var(--amber)}.dn{background:var(--s3)}
+.body{padding:16px;display:grid;gap:14px}
+.todo{background:var(--s1);border:1px solid var(--ln);border-left:3px solid var(--amber);border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+.todo .w{font-size:14px;font-weight:700}.btn{border:1px solid var(--cyan);color:var(--cyan);border-radius:6px;padding:4px 12px;font-size:12px;white-space:nowrap}
+.btn.p{background:var(--cyan);color:var(--obs)}
+.kv{display:flex;gap:22px}.kv div{font-size:12px;color:var(--tx3)}.kv b{display:block;font-size:18px;color:var(--tx)}
+.rail{width:210px;flex:none;border-right:1px solid var(--ln);padding:12px}.rn{display:flex;gap:8px;align-items:center;padding:8px;border-radius:7px;font-size:12.5px;margin-bottom:4px}
+.rn.on{background:var(--cyan-d);color:var(--cyan)}.rn .c{width:18px;height:18px;border-radius:50%;flex:none;font-size:10px;text-align:center;line-height:18px}
+.c.k{background:var(--ok-d);color:var(--ok);border:1px solid var(--ok)}.c.a{background:var(--amber-d);color:var(--amber);border:1px solid var(--amber)}.c.n{background:var(--s3);color:var(--tx3);border:1px solid var(--ln2)}
+.wk{flex:1;padding:16px 20px}.pv{width:330px;flex:none;border-left:1px solid var(--ln);padding:14px;background:var(--s1)}
+.qa{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:14px 16px;margin-bottom:10px}.qa .qq{font-size:14px;margin-bottom:4px}
+.opt{display:inline-block;border:1px solid var(--ln2);border-radius:7px;padding:6px 12px;margin:6px 6px 0 0;font-size:12.5px}.opt.on{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-d)}
+.ev{font-size:11.5px;color:var(--tx3);margin-top:6px}
+.doc{flex:1;padding:22px 40px;display:flex;justify-content:center}.paper{width:820px}.paper h3{font-size:17px;margin:18px 0 8px}.paper p{color:var(--tx);line-height:1.9;margin:0 0 8px}
+.src{color:var(--tx3);font-size:11px;border-bottom:1px dashed var(--ln2)}.mark{background:var(--amber-d);border-bottom:1px solid var(--amber)}
+.tb{border-collapse:collapse;width:100%;font-size:12.5px}.tb td,.tb th{border:1px solid var(--ln);padding:6px 8px;text-align:left}.tb th{color:var(--tx2);background:var(--s1);font-weight:400}
+.toc .t{padding:6px 8px;border-radius:6px;font-size:12.5px;display:flex;justify-content:space-between}.toc .t.on{background:var(--s2)}
+.k{width:8px;height:8px;border-radius:50%;display:inline-block}.kg{background:var(--ok)}.ka{background:var(--amber)}
+.cap2{font-size:12px;color:var(--cyan);margin:0 0 6px}
+</style></head><body>
+<h1>项目交付页面示意 <span class="st s-pt">讨论稿</span></h1>
+<div class="sub">三级导航：项目首页 → 阶段页 → 工作页 · 每页只放人要做的事，Agent 与程序做的体现为节点状态 · 虚拟客户 BANK-A</div>
+<div class="legend"><span class="st s-ok">绿 = 已完成（人做完、Agent 审完）</span><span class="st s-pt">黄 = 待你处理</span><span class="st s-no">灰 = 未到</span></div>
+
+<div class="cap2">① 第一级 · 项目首页（工作台型）</div>
+<div class="scrn"><div class="top"><div><span class="ttl">BANK-A · SOC 运营体系建设咨询</span> <span class="meta">银行 · 中国大陆 · 标准档 · 第 4 周 / 12 周</span></div><div class="row"><span class="lnk">项目资料 ▾</span><span class="lnk">成员</span></div></div>
+<div class="bar"><div class="seg ok"><div class="sn">立项</div><div class="dots"><span class="dot dk" title="合同导入"></span><span class="dot dk" title="授权"></span></div></div><div class="seg ok"><div class="sn">启动</div><div class="dots"><span class="dot dk" title="D1 启动包"></span><span class="dot dk" title="启动会"></span></div></div><div class="seg cur"><div class="sn">调研</div><div class="dots"><span class="dot dk" title="D2 调研包"></span><span class="dot dk" title="场前回收"></span><span class="dot dk" title="现场访谈"></span><span class="dot dc" title="访谈后补充"></span><span class="dot dn" title="D3 事实清单"></span></div></div><div class="seg no"><div class="sn">分析</div><div class="dots"><span class="dot dn" title="D4 差距分析"></span></div></div><div class="seg no"><div class="sn">设计</div><div class="dots"><span class="dot dn" title="方案取舍"></span><span class="dot dn" title="D5 D6 D7"></span></div></div><div class="seg no"><div class="sn">验收结项</div><div class="dots"><span class="dot dn" title="D8 与验收"></span><span class="dot dn" title="复盘沉淀"></span></div></div></div>
+<div class="body"><div class="grid" style="grid-template-columns:1.6fr 1fr">
+<div><div class="sub" style="margin-bottom:8px">现在要你做（3）</div>
+<div class="todo"><div><div class="w">访谈后补充：定 4 处矛盾</div><div class="sub">调研 · ⑧ · Agent 已从 6 场访谈列出矛盾与选项，逐条点选即可，约 10 分钟</div></div><span class="btn p">去处理</span></div>
+<div class="todo" style="margin-top:8px"><div><div class="w">确认 3 条低置信事实</div><div class="sub">调研 · ⑨ · 单一来源，需你判断是否采信</div></div><span class="btn">去处理</span></div>
+<div class="todo" style="margin-top:8px;border-left-color:var(--ln2)"><div><div class="w">客户补证 2 份未到（不阻断）</div><div class="sub">调研 · ⑥ · 已到期 2 天，需提醒客户对接人</div></div><span class="btn">查看</span></div></div>
+<div class="grid" style="gap:10px">
+<div class="box"><div class="sub">下一个关口</div><div style="font-size:15px;font-weight:700;margin-top:2px">调研 → 分析 · D3 签字</div><div class="sub">计划 12-12 · 预测按期</div></div>
+<div class="box"><div class="sub">本项目知识与资料</div><div class="kv" style="margin-top:6px"><div><b>9 / 11</b>章节知识可写</div><div><b>2</b>勉强</div><div><b>34 / 36</b>客户资料已到</div></div><div class="sub" style="margin-top:6px">勉强：告警分级（实践层缺银行样例）、人员测算（方法过时）→ 已转知识中心补齐</div></div>
+<div class="box"><div class="sub">最近完成</div><div class="sub t2" style="margin-top:4px">✓ D2 调研包已发布 · ✓ 6 场访谈纪要已整理 · ✓ 答案池合并 212 条</div></div></div></div></div></div>
+
+<div class="cap2">② 第二级 · 阶段页（调研），当前节点 ⑧ 访谈后补充（问答型工作区）</div>
+<div class="scrn"><div class="top"><div><span class="lnk">← 项目首页</span> <span class="ttl" style="margin-left:10px">调研</span> <span class="meta">进入：D1 已签、受访名单已定 · 退出：D3 签字</span></div><span class="lnk">项目资料 ▾</span></div>
+<div style="display:flex;min-height:430px">
+<div class="rail"><div class="sub" style="margin-bottom:6px">本阶段节点</div>
+<div class="rn"><span class="c k">✓</span>⑤ D2 调研包</div><div class="rn"><span class="c k">✓</span>⑥ 场前回收</div><div class="rn"><span class="c k">✓</span>⑦ 现场访谈</div>
+<div class="rn on"><span class="c a">4</span>⑧ 访谈后补充</div><div class="rn"><span class="c n"> </span>⑨ D3 事实清单</div></div>
+<div class="wk"><div style="font-size:16px;font-weight:700">访谈后补充 <span class="sub">第 1 / 4 处 · 只问访谈后才知道的</span></div>
+<div class="qa" style="margin-top:12px"><div class="qq">告警研判时限：SOC 负责人说“30 分钟内”，值班员说“经常半天才看”。以哪个为准写进事实清单？</div>
+<div class="ev">证据：I-02-07（SOC 负责人）· I-05-03（值班员）· D-11 值班记录抽样</div>
+<span class="opt">按制度口径 30 分钟</span><span class="opt on">按实际：高峰期超 4 小时</span><span class="opt">两者都写，标“执行偏差”</span><span class="opt">再补证</span>
+<div class="sub" style="margin-top:8px">一句话补充（选填）：<span class="t2">夜间无人值守是主因</span></div></div>
+<div class="qa" style="opacity:.55"><div class="qq">客户口径敏感点：是否在 D4 中点名“外包值班质量”？</div><span class="opt">点名</span><span class="opt">不点名，写“值守能力不足”</span></div>
+<div class="row" style="margin-top:6px"><span class="btn p">确认，下一处</span><span class="sub">做完 4 处 → Agent 回显确认 → 节点变绿，D3 自动更新</span></div></div>
+<div class="pv"><div class="sub">右栏 · 本节点影响</div><div style="font-weight:700;margin:4px 0 8px">D3 事实清单（草稿）</div>
+<div class="box" style="font-size:12px">F-031 告警研判时限<br><span class="sub">待定 → 你选后自动写入</span></div>
+<div class="box" style="font-size:12px;margin-top:6px">下游需更新：D4 第 3 章 告警与研判</div>
+<div class="sub" style="margin-top:12px">过程详情（抽屉）：Agent 怎么找出这 4 处 ›</div></div></div></div>
+
+<div class="cap2">③ 第三级 · 工作页（文稿型）：D1 启动包</div>
+<div class="scrn"><div class="top"><div><span class="lnk">← 启动</span> <span class="ttl" style="margin-left:10px">D1 启动包</span> <span class="st s-pt" style="margin-left:6px">待你确认</span></div>
+<div class="row"><span class="st s-ok">① 核对合同要点 ✓</span><span class="st s-ok">② 补已知风险 ✓</span><span class="st s-pt">③ 确认范围并签字</span><span class="btn">重新生成</span><span class="btn">导出 Word</span></div></div>
+<div style="display:flex;min-height:520px">
+<div class="rail toc" style="width:200px"><div class="sub" style="margin-bottom:6px">章节 · ● 知识可写</div>
+<div class="t on">1 背景与目标 <span class="k kg"></span></div><div class="t">2 范围 <span class="k kg"></span></div><div class="t">3 工作计划与里程碑 <span class="k kg"></span></div><div class="t">4 组织与沟通机制 <span class="k kg"></span></div><div class="t">5 风险与应对 <span class="k ka"></span></div><div class="t">6 交付件与验收标准 <span class="k kg"></span></div></div>
+<div class="doc"><div class="paper"><h3>1 背景与目标</h3>
+<p>BANK-A 现有安全运营中心以白天值守为主，SIEM 已部署但告警量大、误报率高，夜间与节假日事件发现依赖人工巡检<span class="src">〔售前纪要〕</span>。本项目旨在 12 周内完成运营现状评估，设计符合行业监管要求的目标运营模型，并形成可落地的制度与路线图<span class="src">〔合同第 2 条〕</span>。</p>
+<p>项目以<span class="mark">“先摸清告警研判链路、再定人员与值守模式”</span>为主线，评估结论作为后续 7×24 运营建设立项的依据<span class="src">〔合同第 3 条〕</span>。</p>
+<h3>2 范围</h3><table class="tb"><tr><th style="width:50%">包含</th><th>不包含</th></tr><tr><td>安全运营组织、流程、告警分级、平台与数据源、度量</td><td>SIEM 产品选型与采购</td></tr><tr><td>总行科技部及数据中心</td><td>分支机构现场调研</td></tr></table>
+<div class="sub" style="margin-top:6px">表格由程序从合同要点卡生成；成段文字由 Agent 写，每句标来源；直接在正文上改</div></div></div>
+<div class="pv"><div class="sub">只放待你处理</div>
+<div class="todo" style="margin-top:8px;padding:8px 10px"><div><div style="font-weight:700;font-size:12.5px">存疑 1 处</div><div class="sub">“先摸清研判链路”是 Agent 归纳，合同未写，请确认</div></div></div>
+<div class="todo" style="margin-top:8px;padding:8px 10px;border-left-color:var(--cyan)"><div><div style="font-weight:700;font-size:12.5px">与黄金样例差异 2 处</div><div class="sub">不含分支机构；周期 12 周（样例 10 周）</div></div></div>
+<div class="todo" style="margin-top:8px;padding:8px 10px;border-left-color:var(--amber)"><div><div style="font-weight:700;font-size:12.5px">第 5 章知识勉强</div><div class="sub">银行业风险样例不足，已出骨架，补一句经验可作候选</div></div></div>
+<div class="box" style="margin-top:12px;font-size:12px">质量门 ✓ 程序规则 12/12 · 评审 Agent 无阻断<br><span class="sub">审阅清单（抽屉）›</span></div>
+<div class="btn p" style="margin-top:14px;text-align:center">确认范围并签字</div></div></div></div>
+</body></html>
