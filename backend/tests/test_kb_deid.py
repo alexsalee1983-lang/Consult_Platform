@@ -7,10 +7,10 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
-from app.kb import deid
+from app.kb import deid, deid_flow, intake_draft
 from app.kb.deid_agent import review
 from app.main import app
-from app.models import AuditLog, KbDeidReport, KbUpload
+from app.models import AuditLog, KbDeidReport, KbUpload, KbVersion
 from app.services import gateway, jobs, storage
 
 from .conftest import create_user, logged_in_client, on_s3
@@ -208,3 +208,109 @@ def test_reject_deletes_everything_and_agent_reject_blocks_pass(model):
     finally:
         uploader.__exit__(None, None, None)
         admin2.__exit__(None, None, None)
+
+
+CLEAN = json.dumps({"conclusion": "通过", "risk_level": "低", "residual_terms": [], "combination_risks": [],
+                    "manual_items": []}, ensure_ascii=False)
+
+
+@on_s3
+@pytest.mark.parametrize("rate,expect", [(0.0, "passed"), (1.0, "pending")])
+def test_b52_clean_report_auto_passes_unless_sampled(model, monkeypatch, rate, expect):
+    """六期 B52：规则+Agent+工具都干净的自动通过（原件照删），按配置比例抽检的留给人工确认。"""
+    model(CLEAN)
+    monkeypatch.setattr(get_settings(), "kb_deid_sample_rate", rate)
+    uploader = _client(("knowledge_admin",))
+    try:
+        text = f"# 值班复盘{rate}\n\n一级事件 15 分钟内响应，夜间先初筛。\n"
+        uid = _upload_and_process(uploader, text, "复盘.md")
+        rep = uploader.get(f"/api/kb/intake/{uid}/deid").json()
+        assert rep["status"] == expect, rep
+        with SessionLocal() as db:
+            up = db.get(KbUpload, uid)
+            if expect == "passed":
+                assert up.status == "deid_passed" and up.raw_deleted_at is not None
+                assert storage.stat("knowledge", up.object_key) is None
+                assert deid_flow.latest_report(db, uid).reviewed_by == deid_flow.AUTO_ACTOR
+            else:
+                assert up.status == "deid_pending" and up.raw_deleted_at is None
+    finally:
+        uploader.__exit__(None, None, None)
+
+
+
+@on_s3
+def test_b52_sample_raw_kept_at_most_7_days_then_timeout_pass(model, monkeypatch):
+    """负责人 12-05“按建议”（红线 5）：抽中抽检的原件最多留 7 天；超时未检按机器结论通过、删原件、记“超时未检”。
+    未满 7 天的、以及本身有问题的例外件不动。"""
+    from datetime import timedelta
+
+    from app.core.db import utcnow
+
+    model(CLEAN)
+    monkeypatch.setattr(get_settings(), "kb_deid_sample_rate", 1.0)
+    uploader = _client(("knowledge_admin",))
+    try:
+        old = _upload_and_process(uploader, "# 抽检超时\n\n夜间先初筛。\n", "超时.md")
+        fresh = _upload_and_process(uploader, "# 抽检未到期\n\n夜间先初筛再升级。\n", "未到期.md")
+        with SessionLocal() as db:
+            up = db.get(KbUpload, old)
+            up.created_at = utcnow() - timedelta(days=8)
+            db.commit()
+            assert deid_flow.expire_samples(db) == 1
+            up = db.get(KbUpload, old)
+            assert up.status == "deid_passed" and up.raw_deleted_at is not None
+            assert storage.stat("knowledge", up.object_key) is None
+            rep = deid_flow.latest_report(db, old)
+            assert rep.reviewed_by == deid_flow.AUTO_ACTOR and "超时未检" in rep.comment
+            assert db.get(KbUpload, fresh).status == "deid_pending"
+            logs = db.scalars(select(AuditLog).where(AuditLog.action == "kb.deid_sample_timeout")).all()
+            assert len(logs) == 1 and "夜间" not in logs[0].detail
+            assert deid_flow.expire_samples(db) == 0          # 重复跑不重复处理
+    finally:
+        uploader.__exit__(None, None, None)
+
+ENTRY = """---
+key: duty-review-response
+title: 值班一级事件响应要点
+layer: L2
+domain: OPS
+product: SOC
+doc_type: PIT
+stage: 落地辅导
+capabilities: [运营]
+industries: [通用]
+summary: 一级事件 15 分钟内响应，夜间先初筛。
+---
+## 要点
+
+一级事件 15 分钟内响应；夜间值班先做初筛再升级。
+"""
+
+
+@on_s3
+def test_b52_passed_upload_auto_drafts_entries(model, monkeypatch):
+    """六期 B52②：去标识通过后入队 kb.intake_draft，kb-builder 拆出的条目建成草稿（作者=上传者），上传者是知识人员时自动提交进认可队列、不自审。"""
+    m = model(CLEAN)
+    monkeypatch.setattr(get_settings(), "kb_deid_sample_rate", 0.0)
+    uploader = _client(("knowledge_admin",))
+    try:
+        uid = _upload_and_process(uploader, "# 值班复盘B52二\n\n一级事件 15 分钟内响应，夜间先初筛。\n", "复盘2.md")
+        m.reply = ENTRY
+        with SessionLocal() as db:
+            assert db.scalar(select(jobs.Job.id).where(jobs.Job.kind == "kb.intake_draft"))
+            while jobs.run_once(db, "test-worker", kinds=["kb.intake_draft"]):
+                pass
+            vs = db.scalars(select(KbVersion).where(KbVersion.upload_id == uid)).all()
+            assert len(vs) == 1, vs
+            v = vs[0]
+            up = db.get(KbUpload, uid)
+            assert v.status == "in_review" and v.deid_status == "passed" and v.source_type == "expert"
+            assert v.submitted_by == up.uploaded_by                                 # 认可须非作者专家（两人原则）
+            assert v.created_by == up.uploaded_by and v.batch_key == f"U{uid}"
+            assert intake_draft.run(db, up) == {"skipped": "already_drafted"}       # 重复执行不再起草
+            log = db.scalars(select(AuditLog).where(AuditLog.action == "kb.intake_draft")
+                             .order_by(AuditLog.id.desc())).first()
+            assert log is not None and "一级事件" not in log.detail
+    finally:
+        uploader.__exit__(None, None, None)

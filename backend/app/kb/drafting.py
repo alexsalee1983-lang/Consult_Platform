@@ -22,6 +22,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from ..agents import call
+from ..agents.registry import AgentDoc
 from ..core import audit
 from ..models import User
 from ..services import gateway, guard
@@ -119,6 +120,44 @@ def check_clauses(e: Entry, source: str) -> str | None:
     return None
 
 
+def run_segments(db: Session, actor: str, md: AgentDoc, segments: list[str], *, source_type: str, source_detail: str,
+                 extra: str, defaults: dict | None = None) -> DraftReport:
+    """逐段交知识库建设 Agent 起草并逐条校验（公开资料起草与六期 B52 投料自动起草共用）；模型失败抛 GatewayError。"""
+    report = DraftReport()
+    for seg in segments:
+        prompt = f"资料来源：{source_detail}\n\n以下是资料原文片段：\n\n{seg}"
+        out = call.call(db, AGENT, prompt, actor=actor, doc=md, extra=extra, level=LEVEL).completion
+        report.calls += 1
+        report.model = out.model
+        if out.demo:
+            report.note = "未接入模型（演示模式），没有起草"
+            break
+        for chunk in [c.strip() for c in out.text.split(SEPARATOR) if c.strip()]:
+            chunk = re.sub(r"^```\w*\n|\n```$", "", chunk.strip())
+            if chunk.startswith("---") and not re.search(r"^source_type:", chunk.split("---", 2)[1], re.M):
+                chunk = f"---\nsource_type: {source_type}{chunk[3:]}"     # 来源由平台定，Agent 可不写
+            try:
+                e = parse_entry(chunk)
+                for k, v in (defaults or {}).items():
+                    if not getattr(e.meta, k, None):
+                        setattr(e.meta, k, v)
+                e.content.source_type, e.content.source_detail = source_type, source_detail
+                e.content.model = out.model           # 三期 G2③：记起草模型，知识审核换家族
+                reason = check_clauses(e, seg)
+                if reason:
+                    report.rejected.append((chunk, reason))
+                else:
+                    report.accepted.append(e)
+                    if e.meta.doc_type in citations.CITING_TYPES:
+                        todo = citations.pending(citations.check(db, e.content.body, e.content.ref_document,
+                                                                 e.content.ref_code))
+                        if todo:
+                            report.pending[e.key] = todo
+            except EntryError as ex:
+                report.rejected.append((chunk, str(ex)))
+    return report
+
+
 def draft(db: Session, user: User, filename: str, data: bytes, *, source_detail: str,
           defaults: dict | None = None) -> DraftReport:
     try:
@@ -133,40 +172,12 @@ def draft(db: Session, user: User, filename: str, data: bytes, *, source_detail:
         md = call.load(db, AGENT)
     except call.AgentUnavailable as e:
         raise DraftError("知识库建设 Agent 未登记、已停用或 md 缺失") from e
-    report = DraftReport()
-    for seg in _segments(doc.sections):
-        prompt = f"资料来源：{source_detail}\n\n以下是资料原文片段：\n\n{seg}"
-        try:
-            out = call.call(db, AGENT, prompt, actor=user.username, doc=md, extra=RULES, level=LEVEL).completion
-        except gateway.GatewayError as e:
-            audit.record(db, actor=user.username, action="kb.draft_agent", result="error", error=str(e)[:100])
-            raise DraftError(f"模型调用失败：{e}") from e
-        report.calls += 1
-        report.model = out.model
-        if out.demo:
-            report.note = "未接入模型（演示模式），没有起草"
-            break
-        for chunk in [c.strip() for c in out.text.split(SEPARATOR) if c.strip()]:
-            chunk = re.sub(r"^```\w*\n|\n```$", "", chunk.strip())
-            try:
-                e = parse_entry(chunk)
-                for k, v in (defaults or {}).items():
-                    if not getattr(e.meta, k, None):
-                        setattr(e.meta, k, v)
-                e.content.source_type, e.content.source_detail = "public", source_detail
-                e.content.model = out.model           # 三期 G2③：记起草模型，知识审核换家族
-                reason = check_clauses(e, seg)
-                if reason:
-                    report.rejected.append((chunk, reason))
-                else:
-                    report.accepted.append(e)
-                    if e.meta.doc_type in citations.CITING_TYPES:
-                        todo = citations.pending(citations.check(db, e.content.body, e.content.ref_document,
-                                                                 e.content.ref_code))
-                        if todo:
-                            report.pending[e.key] = todo
-            except EntryError as ex:
-                report.rejected.append((chunk, str(ex)))
+    try:
+        report = run_segments(db, user.username, md, _segments(doc.sections), source_type="public",
+                              source_detail=source_detail, extra=RULES, defaults=defaults)
+    except gateway.GatewayError as e:
+        audit.record(db, actor=user.username, action="kb.draft_agent", result="error", error=str(e)[:100])
+        raise DraftError(f"模型调用失败：{e}") from e
     audit.record(db, actor=user.username, action="kb.draft_agent", result="allowed", calls=report.calls,
                  accepted=len(report.accepted), rejected=len(report.rejected), pending=len(report.pending),
                  model=report.model,
