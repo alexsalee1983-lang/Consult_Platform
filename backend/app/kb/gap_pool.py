@@ -116,8 +116,9 @@ def run_week(db: Session, today: date, *, thresholds: dict[str, int] | None = No
     promoted = {r.gap_key for r in rows if r.plan not in HELD and (r.plan == CONFIRMED or r.source_url)
                 and acq.in_whitelist(target(r), wl)}
     manual = [r for r in rows if r.plan in HELD]
-    # 没有评测集的格（B53，gap_loop.EVALSET）靠内容线补评测集，不排进采集计划
-    rows = [r for r in rows if r not in held and r.plan not in HELD and not r.gap_key.startswith("evalset:")]
+    # 没有评测集的格（B53，gap_loop.EVALSET）靠内容线补评测集；方法、实践槽位缺口（slot:，六期 B70）由 B45 分流给
+    # Agent 起草、专家补，都不排进采集计划
+    rows = [r for r in rows if r not in held and r.plan not in HELD and not r.gap_key.startswith(("evalset:", "slot:"))]
     gaps = {r.gap_key: acq.Gap(key=r.gap_key, kinds=dict(r.kinds or {}), events=list(r.events or []),
                                impact=r.impact, due=r.due, authority=r.authority) for r in rows}
     plan = acq.plan_week([g for k, g in gaps.items() if k not in promoted], today, thresholds=thresholds or {},
@@ -381,7 +382,7 @@ def _job(payload: dict, ctx: jobs.JobContext | None) -> None:
     from . import gap_loop
 
     with SessionLocal() as db:
-        gap_loop.feed(db, today)                # 四期 B41：就绪度缺格、引用缺失、法规换版、依据到期 → 缺口；已补齐的关闭
+        gap_loop.feed(db, today)                # 四期 B41（六期改接 B70 对账）：对账缺口、引用缺失、法规换版、依据到期 → 缺口；已补齐的关闭
         gap_loop.retry_unavailable(db, today)   # 暂无可用来源满一个月再试
         patrol(db, today)
         run_week(db, today, cap=int(payload.get("cap", DEFAULT_CAP)))

@@ -21,7 +21,7 @@ WAITS = {"auto": "自动获取中", "expert": "等专家", "draft": "等成稿",
 _BASIS = ("SRC", "REF", "ENF")
 _TEMPLATE = ("TPL", "POL", "MTD", "RAR", "MAP", "BMK", "GLS")
 _CASE = ("GLD", "CAS")
-_NEED_KIND = {"法规": "basis", "标准": "basis", "样例": "case", "条目": "practice"}
+_NEED_KIND = {"法规": "basis", "标准": "basis", "样例": "case", "条目": "practice", "方法": "template", "实践": "practice"}
 
 
 def kind_of(doc_type: str = "", layer: str = "", need: str = "") -> str:

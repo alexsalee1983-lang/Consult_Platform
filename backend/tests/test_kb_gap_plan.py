@@ -18,13 +18,13 @@ PRODUCT = "ZB45"
 TODAY = date(2026, 12, 1)                      # 周二
 
 
-def _project(week: int, members: dict[str, str] | None = None, **kw) -> str:
+def _project(week: int, members: dict[str, str] | None = None, product: str = PRODUCT, **kw) -> str:
     code = f"GAP-{secrets.token_hex(3).upper()}"
     with SessionLocal() as db:
         p = Project(code=code, service="虚拟服务", industry="银行", week=week, **kw)
         db.add(p)
         db.flush()
-        db.add(ProjectConfig(project_id=p.id, product=PRODUCT, modules=[], product_version="t", module_versions={},
+        db.add(ProjectConfig(project_id=p.id, product=product, modules=[], product_version="t", module_versions={},
                              snapshot={}, created_by="t"))
         db.commit()
     return code
@@ -119,3 +119,36 @@ def test_pass_to_someone_else_and_isolation(tmp_path, monkeypatch):
     with SessionLocal() as db:
         g = _gap(db, key)
         assert g.assignee not in ("", owner) and owner in (g.passed or []) and g.remind_stage == 0
+
+
+def test_route_orders_by_unified_urgency(tmp_path, monkeypatch):
+    """六期 v3.3 第 3 波：对账缺口按统一紧迫度（排序值）派题——每人最多 MAX_OPEN 张，排序值低的留到下次；
+    方法槽位分流到认可卡（Agent 起草），实践槽位出萃取题；我的任务按排序值从高到低。"""
+    from app.kb import reconcile
+
+    tag = secrets.token_hex(3)
+    prod = f"ZU{tag}".upper()
+    done = _project(week=12, accepted_on=TODAY - timedelta(days=30), product=prod)
+    vet = f"vu_{tag}"
+    create_user(("consultant",), {done: "member"}, username=vet)
+    keys = [reconcile.slot_key(prod, f"{tag}-{i}") for i in range(5)]
+    sorts = [2.0, 9.0, 4.0, 16.0, 30.0]
+    layers = ["实践", "实践", "实践", "实践", "方法"]
+    rec = [{"key": k, "layer": la, "products": [prod], "sort": s, "projects": 2}
+           for k, la, s in zip(keys, layers, sorts, strict=True)]
+    monkeypatch.setattr(reconcile, "gap_list", lambda db, base=None: (rec, set(keys)))
+    with SessionLocal() as db:
+        for k, la in zip(keys, layers, strict=True):
+            db.add(KbGap(gap_key=k, need=la, status="open"))
+        db.commit()
+        gap_plan.route(db, TODAY, paths=_evalset(tmp_path, []))
+        got = {k: _gap(db, k) for k in keys}
+        assert got[keys[4]].route == "draft" and got[keys[4]].assignee == ""
+        assert {k: g.route for k, g in got.items() if k != keys[4]} == {k: "extract" for k in keys[:4]}
+        assert [got[k].assignee == vet for k in keys[:4]] == [False, True, True, True]   # 排序值 2 的留到下次
+        assert got[keys[3]].score == 16.0 and got[keys[3]].demand == 2
+        from app.models import User
+        u = db.scalar(select(User).where(User.username == vet))
+        mine = [r["title"] for r in gap_plan.tasks(db, u, set())]
+        assert [t.split("：", 1)[1] for t in mine] == [keys[3], keys[1], keys[2]]
+    assert gap_plan._key_products(keys[0]) == {prod}

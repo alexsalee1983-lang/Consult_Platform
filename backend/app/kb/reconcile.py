@@ -53,6 +53,9 @@ class Rules:
     start_weights: tuple[tuple[int | None, int], ...]   # (开工距今天数上限，None = 其余；权重)
     basis_banner_rate: int
     conflict_tag: str
+    severity: dict[str, float] = field(default_factory=lambda: {"blocked": 2.0, "weak": 1.0})
+    fallback_demand: float = 0.5                         # 无近期项目时按默认范围算的需求折扣
+    hours: dict[str, float] = field(default_factory=lambda: {"依据": 0.25, "方法": 0.5, "实践": 1.0})
 
 
 def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
@@ -79,9 +82,20 @@ def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
     version = str(r.get("version") or "")
     if not version:
         problems.append("reconcile.version 必填")
+    u = r.get("urgency") or {}
+    sev = {str(k): v for k, v in (u.get("severity") or {"blocked": 2, "weak": 1}).items()}
+    hours = {str(k): v for k, v in (u.get("hours") or {"依据": 0.25, "方法": 0.5, "实践": 1}).items()}
+    fb = u.get("fallback_demand", 0.5)
+    if set(sev) != {"blocked", "weak"} or not all(isinstance(v, int | float) and v > 0 for v in sev.values()):
+        problems.append("reconcile.urgency.severity 应恰为 blocked、weak 两项正数")
+    if set(hours) != set(meta.KNOWLEDGE_LAYERS) or not all(isinstance(v, int | float) and v > 0 for v in hours.values()):
+        problems.append(f"reconcile.urgency.hours 应恰为 {'/'.join(meta.KNOWLEDGE_LAYERS)} 三层正数（小时）")
+    if not (isinstance(fb, int | float) and 0 < fb <= 1):
+        problems.append("reconcile.urgency.fallback_demand 应在 0～1 之间")
     if problems:
         raise ValueError("；".join(problems))
-    return Rules(version, recent_days, ctx, tg, tuple(sw), rate, str(r.get("conflict_tag") or "冲突未决"))
+    return Rules(version, recent_days, ctx, tg, tuple(sw), rate, str(r.get("conflict_tag") or "冲突未决"),
+                 {k: float(v) for k, v in sev.items()}, float(fb), {k: float(v) for k, v in hours.items()})
 
 
 def load_rules(base: Path | None = None) -> Rules:
@@ -579,3 +593,84 @@ def snapshot_data(db: Session, base: Path | None = None) -> dict[str, Any]:
             "products": {r["product"]: {k: r[k] for k in ("basis", "rate", "defined_rate", "basis_rate")}
                          for r in ov["products"]},
             "heat": ov["heat"]}
+
+
+# ---- 补齐：对账缺口与统一紧迫度（第 3 波：B45 排序、B41 缺口来源改接） ----
+
+def basis_key(fw: str, frameworks: Mapping[str, Any]) -> str:
+    """依据层缺口键：框架名称括号前部分（公开法规标准名，采集机按名称找）；没有名称用框架编号。"""
+    name = str((frameworks.get(fw) or {}).get("name") or fw)
+    return name.split("（")[0].split("(")[0].strip()[:200] or fw
+
+
+def slot_key(product: str, slot_id: str) -> str:
+    """方法、实践层缺口键：slot:<产品>:<槽位编号>（补的是这个槽位要的条目）。"""
+    return f"slot:{product}:{slot_id}"
+
+
+def slot_product(key: str) -> str:
+    """slot_key 的产品部分；不是槽位缺口返回空串。"""
+    return key.split(":")[1] if key.startswith("slot:") and key.count(":") >= 2 else ""
+
+
+def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], float, bool]], frameworks: Mapping[str, Any],
+                 rules: Rules) -> tuple[list[dict[str, Any]], set[str]]:
+    """对账结果 → 缺口清单（docs/知识中心整体架构.md 4.3，负责人 12-05 合一）。runs：（产品，对账结果，需求权重，是否近期项目）。
+    缺口 = 补上后受益章节按严重度求和（不能写 2、勉强 1）；近期需求 = 出现该缺口的行业 × 地域的权重和；
+    紧迫度 = 缺口 × 近期需求；排序值 = 紧迫度 ÷ 预估工时（按层）。依据层按条款清单逐条，同一框架合成一个缺口；
+    缺映射的检查点不出缺口（线 2 补映射，B71 报告可查）。返回（缺口，本次看过的全部键）。"""
+    acc: dict[str, dict[str, Any]] = {}
+    seen: set[str] = set()
+
+    def add(key: str, layer: str, product: str, ch: Mapping[str, Any], ctx: tuple[str, str, str], w: float,
+            recent: bool, what: str) -> None:
+        g = acc.setdefault(key, {"key": key, "layer": layer, "products": set(), "chapters": {}, "contexts": {},
+                                 "projects": 0, "what": set()})
+        g["products"].add(product)
+        sev = rules.severity["blocked" if ch["status"] == "blocked" else "weak"]
+        cid = f"{product}:{ch['chapter']}"
+        g["chapters"][cid] = max(g["chapters"].get(cid, 0.0), sev)
+        if ctx not in g["contexts"]:
+            g["contexts"][ctx] = w
+            g["projects"] += int(recent)
+        g["what"].add(what)
+
+    for product, r, w, recent in runs:
+        ctx = (product, str(r["industry"]), str(r["jurisdiction"]))
+        for ch in r["chapter_list"]:
+            for s in ch["slots"]:
+                if s["layer"] == "依据":
+                    for c in s.get("clauses", []):
+                        k = basis_key(c["fw"], frameworks)
+                        seen.add(k)
+                        if c["state"] != "ok":
+                            add(k, "依据", product, ch, ctx, w, recent, f"{c['fw']} {c['clause']}")
+                    continue
+                k = slot_key(product, s["slot"])
+                seen.add(k)
+                if s["state"] != "ok":
+                    add(k, s["layer"], product, ch, ctx, w, recent, s["checkpoint"])
+    out = []
+    for g in acc.values():
+        gap = sum(g["chapters"].values())
+        demand = sum(g["contexts"].values())
+        urgency = gap * demand
+        hours = rules.hours[g["layer"]]
+        out.append({"key": g["key"], "layer": g["layer"], "products": sorted(g["products"]),
+                    "chapters": sorted(g["chapters"])[:MAX_LIST], "what": sorted(g["what"])[:MAX_LIST],
+                    "gap": gap, "demand": round(demand, 2), "projects": g["projects"], "urgency": round(urgency, 2),
+                    "hours": hours, "sort": round(urgency / hours, 2)})
+    out.sort(key=lambda g: (-g["sort"], g["key"]))
+    return out, seen
+
+
+def gap_list(db: Session, base: Path | None = None) -> tuple[list[dict[str, Any]], set[str]]:
+    """缺口池的唯一来源（B41 feed、B45 排序共用）：每个产品按近期项目的行业 × 地域对账（无近期项目按默认范围、需求打折）。"""
+    eng = Engine(db, base)
+    recent = recent_contexts(db, eng.rules)
+    runs = []
+    for p in sorted(eng.demands):
+        basis, ctxs = eng.contexts(p, None, None, recent)
+        k = 1.0 if basis == "recent" else eng.rules.fallback_demand
+        runs += [(p, eng.run(p, i, j), w * k, basis == "recent") for i, j, w in ctxs]
+    return collect_gaps(runs, eng.frameworks, eng.rules)
