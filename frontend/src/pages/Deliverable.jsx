@@ -13,6 +13,7 @@ import D2Pack from "../components/D2Pack.jsx";   // 五期 A58
 import D3Facts from "../components/D3Facts.jsx";   // 五期 A60
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
+import { sectionMark } from "../kbWritable.js";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import StrictBasis from "../components/StrictBasis.jsx";   // 五期 A70
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
@@ -179,6 +180,10 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   }, [code, dcode, seq, version]);
   useEffect(() => { setDiff(null); load(); }, [load]);
   useEffect(() => { setVersion(null); setEdit(null); }, [seq]);
+  // 六期 A90：本章知识三态与把握不大的引用（B70 对账）；取不到不影响写稿
+  const [kbw, setKbw] = useState(null);
+  const curVer = s?.current_version;
+  useEffect(() => { api.kbWritable(code, dcode).then(setKbw).catch(() => setKbw(null)); }, [code, dcode, curVer]);
 
   // A16② @ 引用与 [ 补全：证据列表进编辑态时取一次（项目成员接口），知识按查询词走已有检索接口（用户可见范围），防抖 300ms
   const [evs, setEvs] = useState(null);
@@ -226,6 +231,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   if (!s) return <Loading error={error} />;
   const isCurrent = s.version === s.current_version;
   const unresolved = s.sources?.unresolved || [];
+  const mark = sectionMark(kbw, s.seq);
 
   return (
     <section className="pnl doc-pnl" aria-label="章节正文">
@@ -233,6 +239,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
         <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
           <span className="mono sub">{dcode} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
           {s.version > 0 && !s.agent_code && docClass && <span className="chip c-a">人工定稿</span>}
+          {mark?.chip && <span className={`chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
           <div className="row">
             {s.versions.length > 1 && (
               <select className="sm" aria-label="版本" value={version ?? ""} onChange={(e) => setVersion(e.target.value ? Number(e.target.value) : null)}>
@@ -247,6 +254,11 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
           </div>
         </div>
         <h2 className="h1" style={{ fontSize: 24 }}>{s.title}</h2>
+        {mark?.weakRefs.length > 0 && (
+          <div className="sub" aria-label="把握不大的引用">把握不大的引用：{mark.weakRefs.map((x) => (
+            <span key={x.ref} className="chip c-a mono" style={{ marginRight: 6 }} title={x.why}>{x.ref} · {x.why}</span>
+          ))}</div>
+        )}
       </div>
       <div className="doc-wrap">
         {error && <div className="err">{error.message}</div>}

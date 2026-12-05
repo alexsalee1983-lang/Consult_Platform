@@ -687,6 +687,8 @@ def _execute(db: Session, user: User, project: Project, d: Deliverable, r: Quali
     else:
         issues += gate_issues(d, r.versions, gates)
     issues += customizations.review_issues(db, project, d, r.versions)   # 四期 A30：定制项逐条核对
+    from . import kb_writable                  # 六期 A90：知识⛔不能写的章可驳回阻断，把握不大只提示
+    issues += kb_writable.review_issues(db, project, d, r.versions)
     report, counts, downgraded, capped, incremental = "", {s: 0 for s in SEVERITIES}, 0, 0, {}
     meta: dict = {}
     hetero: dict = {}

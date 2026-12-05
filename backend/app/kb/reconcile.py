@@ -146,14 +146,14 @@ def fw_keys(fw: Mapping[str, Any]) -> tuple[str, ...]:
     return (_norm(key),) if key else ()
 
 
-def _is_trusted(s: Supply, layer: str, rules: Rules) -> bool:
+def is_trusted(s: Supply, layer: str, rules: Rules) -> bool:
     return not s.conflict and (s.grade in rules.trusted_grades[layer] or (layer == "依据" and s.verified))
 
 
 def _judge(cands: list[Supply], need: int, layer: str, rules: Rules) -> dict[str, Any]:
     """一组候选条目对“要 need 条”的三态与原因。"""
-    good = [s for s in cands if s.state == "current" and _is_trusted(s, layer, rules)]
-    weak = [s for s in cands if s.state == "upcoming" or (s.state == "current" and not _is_trusted(s, layer, rules))]
+    good = [s for s in cands if s.state == "current" and is_trusted(s, layer, rules)]
+    weak = [s for s in cands if s.state == "upcoming" or (s.state == "current" and not is_trusted(s, layer, rules))]
     stale = [s for s in cands if s.state == "stale"]
     reasons: list[str] = []
     if len(good) >= need:
@@ -290,7 +290,6 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
 
 def supply_rows(db: Session, today: date, rules: Rules) -> list[Supply]:
     from ..models import KbChunk, KbItem, KbVersion
-    from .readiness import RECHECK
 
     items = [i for i in db.scalars(select(KbItem).where(KbItem.control_ids.is_not(None))) if i.control_ids]
     vids = [i.current_version_id for i in items if i.current_version_id]
@@ -303,19 +302,26 @@ def supply_rows(db: Session, today: date, rules: Rules) -> list[Supply]:
         v = vers.get(i.current_version_id or 0)
         if v is None or i.retired or i.frozen_by is not None or v.id not in chunked:
             continue
-        void = v.ref_status in VOID or (v.repeal_date is not None and v.repeal_date <= today)
-        if void or v.recheck_state in RECHECK or (v.review_date is not None and v.review_date < today):
-            state = "stale"
-        elif v.ref_status == "upcoming" or (v.effective_date is not None and v.effective_date > today):
-            state = "upcoming"
-        else:
-            state = "current"
-        out.append(Supply(i.id, tuple(str(c).strip().upper() for c in i.control_ids), i.doc_type,
-                          grade=i.grade or "candidate", verified=v.auto_review == "platform", state=state,
-                          effective=v.effective_date, conflict=rules.conflict_tag in (i.tags or []),
-                          industries=tuple(map(str, i.industries or [])), jurisdiction=i.jurisdiction or "",
-                          ref_text=_norm(f"{v.ref_code}|{v.ref_document}|{v.source_detail}")))
+        out.append(supply_of(i, v, today, rules))
     return out
+
+
+def supply_of(i: Any, v: Any, today: date, rules: Rules) -> Supply:
+    """一条条目（KbItem + 现行 KbVersion）的对账要素：时效、可信、冲突、适用范围。"""
+    from .readiness import RECHECK
+
+    void = v.ref_status in VOID or (v.repeal_date is not None and v.repeal_date <= today)
+    if void or v.recheck_state in RECHECK or (v.review_date is not None and v.review_date < today):
+        state = "stale"
+    elif v.ref_status == "upcoming" or (v.effective_date is not None and v.effective_date > today):
+        state = "upcoming"
+    else:
+        state = "current"
+    return Supply(i.id, tuple(str(c).strip().upper() for c in i.control_ids or ()), i.doc_type,
+                  grade=i.grade or "candidate", verified=v.auto_review == "platform", state=state,
+                  effective=v.effective_date, conflict=rules.conflict_tag in (i.tags or []),
+                  industries=tuple(map(str, i.industries or [])), jurisdiction=i.jurisdiction or "",
+                  ref_text=_norm(f"{v.ref_code}|{v.ref_document}|{v.source_detail}"))
 
 
 def recent_contexts(db: Session, rules: Rules) -> list[dict[str, Any]]:
