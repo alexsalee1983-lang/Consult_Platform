@@ -263,6 +263,7 @@ def test_b52_sample_raw_kept_at_most_7_days_then_timeout_pass(model, monkeypatch
             assert storage.stat("knowledge", up.object_key) is None
             rep = deid_flow.latest_report(db, old)
             assert rep.reviewed_by == deid_flow.AUTO_ACTOR and "超时未检" in rep.comment
+            assert rep.status == deid_flow.PASSED          # #746：报告与投料状态一致，不留 pending
             assert db.get(KbUpload, fresh).status == "deid_pending"
             logs = db.scalars(select(AuditLog).where(AuditLog.action == "kb.deid_sample_timeout")).all()
             assert len(logs) == 1 and "夜间" not in logs[0].detail
