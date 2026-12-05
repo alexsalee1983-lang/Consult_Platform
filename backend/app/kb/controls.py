@@ -62,6 +62,10 @@ def _validate_controls(catalog: Mapping[str, Any]) -> set[str]:
 
 def _validate_mappings(codes: set[str], mappings: Mapping[str, Any]) -> None:
     frameworks = mappings.get("frameworks") or {}
+    for code, fw in frameworks.items():   # 六期 B71：scope 只用适用性规则的维度
+        unknown = set((fw or {}).get("scope") or {}) - set(RULE_KEYS)
+        if unknown:
+            raise ControlDataError(f"框架 {code} 适用范围维度未知：{sorted(unknown)}")
     for code, rows in (mappings.get("mappings") or {}).items():
         if code not in codes:
             raise ControlDataError(f"映射的控制项不在清单里：{code}")

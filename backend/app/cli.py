@@ -402,6 +402,65 @@ def kb_health_snapshot(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_slot_check(args: argparse.Namespace) -> int:
+    """槽位新格式校验（六期 C10/B65）：格式错误、检查点不存在、适用范围越界都列出；--strict 时列出的产品还有旧格式槽位也算不通过。"""
+    from .kb import slot_spec
+    from .products import config
+
+    found, stats = slot_spec.check_slots()
+    problems = config.validate() + found
+    for code, st in sorted(stats.items()):
+        if st["new"] or st["old"]:
+            print(f"{code}：新格式 {st['new']} 个，旧格式 {st['old']} 个")
+    for code in args.strict or []:
+        if stats.get(code, {}).get("old"):
+            problems.append(f"{code} 还有 {stats[code]['old']} 个旧格式槽位")
+    for msg in problems:
+        print(f"问题：{msg}")
+    print("通过" if not problems else f"不通过：{len(problems)} 个问题")
+    return 0 if not problems else 1
+
+
+def kb_basis_clauses(args: argparse.Namespace) -> int:
+    """依据条款清单（六期 B71）：产品 × 行业 × 地域到检查点的条款清单，缺映射的单列；--out 写 JSON 明细。"""
+    from pathlib import Path
+
+    from .kb import slot_spec
+
+    r = slot_spec.basis_clauses(args.product, args.industry, args.jurisdiction, deployment=args.deployment)
+    print(f"{r['product']} × {r['industry']} × {r['jurisdiction']}：适用检查点 {r['checkpoints']} 个，条款 {r['clauses']} 条，"
+          f"缺映射 {len(r['missing'])} 个，不适用 {r['not_applicable']} 个")
+    for ref in r["missing"]:
+        print(f"缺映射：{ref}")
+    if args.out:
+        Path(args.out).write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
+def kb_reconcile(args: argparse.Namespace) -> int:
+    """知识健康对账试算（六期 B70）：产品 × 行业 × 地域的章节三态与可写率表，交负责人与专家对照直觉调参；--out 写 JSON 明细。"""
+    from pathlib import Path
+
+    from .kb import reconcile
+
+    with SessionLocal() as db:
+        eng = reconcile.Engine(db)
+        if args.product not in eng.demands:
+            print(f"没有产品 {args.product}（或未就绪）")
+            return 1
+        r = eng.run(args.product, args.industry, args.jurisdiction)
+    print(f"{args.product} × {args.industry} × {args.jurisdiction}（规则 {eng.rules.version}）：章节 {r['chapters']}，"
+          f"已定义 {r['defined']}，可写 {r['writable']}，可写率 {r['rate']}%，需求已定义率 {r['defined_rate']}%，"
+          f"依据层可用率 {r['basis_rate']}%")
+    for ch in r["chapter_list"]:
+        bad = [f"{s['slot']}({reconcile.LABEL[s['state']]}:{'、'.join(reconcile.REASONS[x] for x in s['reasons'])})"
+               for s in ch["slots"] if s["state"] != "ok"]
+        print(f"{ch['chapter']}	{reconcile.LABEL[ch['status']]}	{' '.join(bad)}")
+    if args.out:
+        Path(args.out).write_text(json.dumps(r, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    return 0
+
+
 def kb_control_link(args: argparse.Namespace) -> int:
     """条目按引到的条款补挂控制项（#744，worker 每天自动执行）：只补 control_ids 为空的，幂等。"""
     from .kb import control_link
@@ -1745,6 +1804,22 @@ def main(argv: list[str] | None = None) -> int:
     kgs.set_defaults(func=kb_grade_scan)
     khs = sub.add_parser("kb-health-snapshot", help="知识健康每日快照（六期 B56）：存当天一份，已有不重复存（worker 每天自动执行）")
     khs.set_defaults(func=kb_health_snapshot)
+    ksc = sub.add_parser("kb-slot-check", help="槽位新格式校验（六期 C10/B65）：检查点 × 层 × 适用范围对照控制项清单")
+    ksc.add_argument("--strict", action="append", metavar="PRODUCT", help="该产品还有旧格式槽位也算不通过（可多次，例 SOC）")
+    ksc.set_defaults(func=kb_slot_check)
+    kbc = sub.add_parser("kb-basis-clauses", help="依据条款清单（六期 B71）：产品 × 行业 × 地域到检查点，缺映射单列")
+    kbc.add_argument("--product", required=True, help="产品代号，例 SOC")
+    kbc.add_argument("--industry", required=True, help="行业，例 银行、电力")
+    kbc.add_argument("--jurisdiction", default="CN", help="辖区代码，默认 CN（中国大陆）")
+    kbc.add_argument("--deployment", default="", help="部署形态，例 云（云计算扩展要求只在写了时进清单）")
+    kbc.add_argument("--out", default="", help="把明细写成 JSON 文件")
+    kbc.set_defaults(func=kb_basis_clauses)
+    krc = sub.add_parser("kb-reconcile", help="知识健康对账试算（六期 B70）：章节可写 / 勉强 / 不能写 / 需求未定义与可写率")
+    krc.add_argument("--product", required=True, help="产品代号，例 SOC")
+    krc.add_argument("--industry", required=True, help="行业，例 银行、电力")
+    krc.add_argument("--jurisdiction", default="CN", help="辖区代码，默认 CN（中国大陆）")
+    krc.add_argument("--out", default="", help="把明细写成 JSON 文件")
+    krc.set_defaults(func=kb_reconcile)
     kcl = sub.add_parser("kb-control-link", help="条目按引到的条款补挂控制项（#744）：只补空的、幂等（worker 每天自动执行）")
     kcl.add_argument("--agent", action="store_true", help="再排 Agent 按清单判断挂接的分批任务（调模型；试用机先告知负责人）")
     kcl.add_argument("--exceptions", action="store_true", help="列出低置信例外（条目编号与候选控制项）")

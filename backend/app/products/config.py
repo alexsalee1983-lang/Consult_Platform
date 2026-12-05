@@ -548,7 +548,8 @@ MAX_SLOTS, MAX_SLOT_NEED = 12, 5
 def parse_slots(p: _P, raw: Any) -> tuple[dict[str, Any], ...]:
     """步骤的知识槽位（三期 A12；C10 槽位规格写进产品配置前可不写）。每个槽位：
     id（本步内唯一）、type（条目类型，meta.DOC_TYPES 的键）、query（检索词）、need（所需条数 1～5，默认 1）、
-    required（必需槽位库里没有时发“知识不足”卡，默认否）；可选 chapter（C10 章节槽位键）、expert_review（pending / done）。"""
+    required（必需槽位库里没有时发“知识不足”卡，默认否）；可选 chapter（C10 章节槽位键）、expert_review（pending / done）；
+    六期 v3.3 新格式另写 checkpoint、layer、scope（_slot_v33）。"""
     if raw is None:
         return ()
     if not isinstance(raw, list) or len(raw) > MAX_SLOTS:
@@ -572,13 +573,14 @@ def parse_slots(p: _P, raw: Any) -> tuple[dict[str, Any], ...]:
             sp.add(f"need 应为 1～{MAX_SLOT_NEED} 的整数")
         if not isinstance(req, bool):
             sp.add("required 应为 true 或 false")
-        extra: dict[str, str] = {}
+        extra: dict[str, Any] = {}
         if "chapter" in r:   # C10 章节槽位键，与知识条目的 slot 同一写法（例 SOC.D5.ch2）
             chapter = r["chapter"]
             if not isinstance(chapter, str) or not meta.SLOT_RE.match(chapter):
                 sp.add(f"chapter {chapter!r} 应为章节槽位键（例 SOC.D5.ch2）")
             else:
                 extra["chapter"] = chapter
+        extra.update(_slot_v33(sp, r, typ))
         if "expert_review" in r:   # C10 槽位规格逐条待专家勾选
             if r["expert_review"] not in EXPERT_REVIEWS:
                 sp.add(f"expert_review {r['expert_review']!r} 应为 pending 或 done")
@@ -588,6 +590,35 @@ def parse_slots(p: _P, raw: Any) -> tuple[dict[str, Any], ...]:
         if sid and typ and query and len(p.out) == bad:
             out.append({"id": sid, "type": typ, "query": query, "need": need, "required": req, **extra})
     return tuple(out)
+
+
+CHECKPOINT_RE = re.compile(r"^[A-Z]{2,4}\.[A-Z]{2,4}\.\d{2}(\.[a-z])?$")   # 控制项（SOC.ORG.01）或检查点（SOC.ORG.01.a）
+SCOPE_KEYS = ("industries", "jurisdictions")
+
+
+def _slot_v33(sp: _P, r: dict[str, Any], typ: str) -> dict[str, Any]:
+    """六期 v3.3 槽位新格式（检查点 × 层 × 适用范围）：写了 checkpoint 即为新格式，须同时写 layer，type 须属于该层；
+    scope 可选（industries、jurisdictions 列表，空 = 随控制项）。检查点是否存在、适用范围是否落在控制项内由 kb/slot_spec 核对。"""
+    if "checkpoint" not in r and "layer" not in r and "scope" not in r:
+        return {}
+    out: dict[str, Any] = {}
+    cp, layer, scope = r.get("checkpoint"), r.get("layer"), r.get("scope") or {}
+    if not isinstance(cp, str) or not CHECKPOINT_RE.match(cp):
+        sp.add(f"checkpoint {cp!r} 应为控制项或检查点编号（例 SOC.ORG.01 或 SOC.ORG.01.a）")
+    else:
+        out["checkpoint"] = cp
+    if layer not in meta.KNOWLEDGE_LAYERS:
+        sp.add(f"layer {layer!r} 应为 {'/'.join(meta.KNOWLEDGE_LAYERS)}")
+    else:
+        out["layer"] = layer
+        if typ and typ not in meta.KNOWLEDGE_LAYERS[layer]:
+            sp.add(f"type {typ!r} 不属于{layer}层（{'/'.join(meta.KNOWLEDGE_LAYERS[layer])}）")
+    if not isinstance(scope, dict) or set(scope) - set(SCOPE_KEYS) or not all(
+            isinstance(v, list) and all(isinstance(x, str) and x for x in v) for v in scope.values()):
+        sp.add("scope 应为 {industries: [...], jurisdictions: [...]}")
+    else:
+        out["scope"] = {k: list(v) for k, v in scope.items() if v}
+    return out
 
 
 def _expert_review(p: _P, data: dict[str, Any]) -> str:

@@ -58,7 +58,9 @@ def test_take_live_overview_today():
     with SessionLocal() as db:
         snap, _ = hs.take(db, day=date(2031, 1, 2))           # 不给 data 就现算 health_dims.overview
         assert snap.rules_version == "r1" and {"SOC", "IRE"} <= set(snap.cells)
-        assert {w["product"] for w in snap.writable} == set(snap.cells)
+        old = set(snap.cells) - {hs.V33}                         # 六期 B70：新口径存在保留键 __v33__
+        assert {w["product"] for w in snap.writable} == old
+        assert {"SOC", "IRE"} <= set(snap.cells[hs.V33]["products"])
 
 
 def test_trend_reads_snapshots_in_window():
