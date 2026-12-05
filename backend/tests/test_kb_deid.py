@@ -258,7 +258,7 @@ summary: 一级事件 15 分钟内响应，夜间先初筛。
 
 @on_s3
 def test_b52_passed_upload_auto_drafts_entries(model, monkeypatch):
-    """六期 B52②：去标识通过后入队 kb.intake_draft，kb-builder 拆出的条目建成草稿（作者=上传者，不提交）。"""
+    """六期 B52②：去标识通过后入队 kb.intake_draft，kb-builder 拆出的条目建成草稿（作者=上传者），上传者是知识人员时自动提交进认可队列、不自审。"""
     m = model(CLEAN)
     monkeypatch.setattr(get_settings(), "kb_deid_sample_rate", 0.0)
     uploader = _client(("knowledge_admin",))
@@ -273,7 +273,8 @@ def test_b52_passed_upload_auto_drafts_entries(model, monkeypatch):
             assert len(vs) == 1, vs
             v = vs[0]
             up = db.get(KbUpload, uid)
-            assert v.status == "draft" and v.deid_status == "passed" and v.source_type == "expert"
+            assert v.status == "in_review" and v.deid_status == "passed" and v.source_type == "expert"
+            assert v.submitted_by == up.uploaded_by                                 # 认可须非作者专家（两人原则）
             assert v.created_by == up.uploaded_by and v.batch_key == f"U{uid}"
             assert intake_draft.run(db, up) == {"skipped": "already_drafted"}       # 重复执行不再起草
             log = db.scalars(select(AuditLog).where(AuditLog.action == "kb.intake_draft")

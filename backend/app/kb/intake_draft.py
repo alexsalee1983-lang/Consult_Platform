@@ -5,7 +5,8 @@
   条目格式、条款号只取原文等校验与公开资料起草共用（app/kb/drafting.py run_segments）。
 - 来源按投料定：填了来源项目的为“项目沉淀”，否则“专家萃取”；不会记成公开资料。
 - 每条通过校验的条目建一版草稿：作者记为上传者，挂投料编号、去标识报告、投料批次（U<编号>）。
-  **不自动提交、不发布**：公司做法、黄金样例照旧由非作者知识专家认可后发布（两人原则，上传者不能自审）。
+  上传者是知识专家或知识管理员时，以上传者名义自动提交进认可队列（走提交时的引用、投毒门禁，不过的留草稿）；
+  **不自动发布**：公司做法、黄金样例照旧由非作者知识专家认可后发布（两人原则，上传者不能自审）。
 - 任务重复执行时，这份投料已建过草稿就不再起草。审计只记个数，不记正文。
 """
 from __future__ import annotations
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 from ..agents import call
 from ..core import audit
 from ..core.db import SessionLocal
-from ..models import KbDeidReport, KbUpload, KbVersion
+from ..models import KbDeidReport, KbUpload, KbVersion, User
 from ..services import gateway, guard, jobs, storage
 from . import drafting, meta, parse, poison
 from .files import Entry
@@ -51,7 +52,21 @@ def _create(db: Session, up: KbUpload, report: KbDeidReport, e: Entry) -> str | 
     v.upload_id, v.deid_status, v.deid_report_id = up.id, "passed", report.id
     v.batch_key = poison.batch_key(up.uploaded_by, up.id)
     db.commit()
-    return None
+    return v
+
+
+def _submit(db: Session, user: User | None, v: KbVersion) -> bool:
+    """以上传者名义提交进认可队列；上传者不是知识人员或门禁不过的留草稿。"""
+    from . import review
+
+    if user is None or not review.is_knowledge_user(db, user):
+        return False
+    try:
+        review.submit(db, user, v)
+    except review.ReviewError:
+        db.rollback()
+        return False
+    return True
 
 
 def run(db: Session, up: KbUpload) -> dict:
@@ -79,13 +94,17 @@ def run(db: Session, up: KbUpload) -> dict:
     source_type, detail = _source(up)
     out = drafting.run_segments(db, ACTOR, md, drafting._segments(sections), source_type=source_type,
                                 source_detail=detail, extra=RULES)
-    created, rejected = 0, len(out.rejected)
+    created, submitted, rejected = 0, 0, len(out.rejected)
+    user = db.scalar(select(User).where(User.username == up.uploaded_by))
     for e in out.accepted:
-        if _create(db, up, report, e) is None:
-            created += 1
-        else:
+        v = _create(db, up, report, e)
+        if isinstance(v, str):
             rejected += 1
-    counts = {"calls": out.calls, "created": created, "rejected": rejected, "demo": bool(out.note)}
+            continue
+        created += 1
+        submitted += _submit(db, user, v)
+    counts = {"calls": out.calls, "created": created, "submitted": submitted, "rejected": rejected,
+              "demo": bool(out.note)}
     audit.record(db, actor=ACTOR, action="kb.intake_draft", result="allowed", upload_id=up.id, model=out.model,
                  source_length=len(full), **counts)
     return counts
