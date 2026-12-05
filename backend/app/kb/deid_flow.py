@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -125,16 +126,37 @@ def _sampled(up: KbUpload, rate: float) -> bool:
     return rate >= 1 or (rate > 0 and int((up.sha256 or "0")[:8].ljust(8, "0"), 16) / 0xFFFFFFFF < rate)
 
 
-def auto_pass_ok(up: KbUpload, report: KbDeidReport) -> bool:
+def _clean(up: KbUpload, report: KbDeidReport) -> bool:
+    """规则 + 脱敏 Agent + 工具都干净（不看抽检）。"""
     s = get_settings()
     if not s.kb_deid_auto_pass or report.status != PENDING or report.conclusion != "通过" or report.risk_level != "低":
         return False
     if report.agent_status != "ok" or report.combination_risks or report.manual_items:
         return False
     conf = json.loads(storage.get(AREA, up.parsed_key)).get("ocr_confidence")
-    if conf is not None and conf < s.kb_ocr_min_confidence:
-        return False
-    return not _sampled(up, s.kb_deid_sample_rate)
+    return conf is None or conf >= s.kb_ocr_min_confidence
+
+
+def auto_pass_ok(up: KbUpload, report: KbDeidReport) -> bool:
+    return _clean(up, report) and not _sampled(up, get_settings().kb_deid_sample_rate)
+
+
+def expire_samples(db: Session) -> int:
+    """抽中抽检的原件最多留 KB_DEID_SAMPLE_KEEP_DAYS 天（负责人 2026-12-05“按建议”，红线 5）：
+    超时未检的按机器结论通过、删原件，审计记“超时未检”（不记原文）。有问题的例外件不在此列，仍等人处理。"""
+    days = get_settings().kb_deid_sample_keep_days
+    cutoff = utcnow() - timedelta(days=days)
+    done = 0
+    for up in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending",
+                                                KbUpload.created_at < cutoff)).all():
+        report = latest_report(db, up.id)
+        if report is None or not up.parsed_key or not _clean(up, report):
+            continue
+        audit.record(db, actor=AUTO_ACTOR, action="kb.deid_sample_timeout", result="allowed", upload_id=up.id,
+                     report_id=report.id, keep_days=days)
+        _apply(db, up, report, "pass", AUTO_ACTOR, f"抽检超时未检（{days} 天），按机器结论通过，原件已删")
+        done += 1
+    return done
 
 
 def _apply(db: Session, up: KbUpload, report: KbDeidReport, decision: str, actor: str,

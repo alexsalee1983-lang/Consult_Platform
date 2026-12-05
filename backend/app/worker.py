@@ -202,6 +202,19 @@ def _daily() -> None:
     _grade_scan()
     _health_snapshot()
     _eval_gate_scan()
+    _deid_sample_expire()
+
+
+def _deid_sample_expire() -> None:
+    """六期 B52：抽中抽检的原件超过保留天数仍未检的，按机器结论通过并删原件（负责人 2026-12-05）。"""
+
+    try:
+        with SessionLocal() as db:
+            n = deid_flow.expire_samples(db)
+        if n:
+            log.info("抽检超时未检 %d 份，已按机器结论通过并删原件", n)
+    except Exception as e:  # noqa: BLE001
+        log.warning("抽检超时清理出错：%s", type(e).__name__)
 
 
 def _health_snapshot() -> None:

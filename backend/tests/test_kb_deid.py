@@ -238,6 +238,38 @@ def test_b52_clean_report_auto_passes_unless_sampled(model, monkeypatch, rate, e
         uploader.__exit__(None, None, None)
 
 
+
+@on_s3
+def test_b52_sample_raw_kept_at_most_7_days_then_timeout_pass(model, monkeypatch):
+    """负责人 12-05“按建议”（红线 5）：抽中抽检的原件最多留 7 天；超时未检按机器结论通过、删原件、记“超时未检”。
+    未满 7 天的、以及本身有问题的例外件不动。"""
+    from datetime import timedelta
+
+    from app.core.db import utcnow
+
+    model(CLEAN)
+    monkeypatch.setattr(get_settings(), "kb_deid_sample_rate", 1.0)
+    uploader = _client(("knowledge_admin",))
+    try:
+        old = _upload_and_process(uploader, "# 抽检超时\n\n夜间先初筛。\n", "超时.md")
+        fresh = _upload_and_process(uploader, "# 抽检未到期\n\n夜间先初筛再升级。\n", "未到期.md")
+        with SessionLocal() as db:
+            up = db.get(KbUpload, old)
+            up.created_at = utcnow() - timedelta(days=8)
+            db.commit()
+            assert deid_flow.expire_samples(db) == 1
+            up = db.get(KbUpload, old)
+            assert up.status == "deid_passed" and up.raw_deleted_at is not None
+            assert storage.stat("knowledge", up.object_key) is None
+            rep = deid_flow.latest_report(db, old)
+            assert rep.reviewed_by == deid_flow.AUTO_ACTOR and "超时未检" in rep.comment
+            assert db.get(KbUpload, fresh).status == "deid_pending"
+            logs = db.scalars(select(AuditLog).where(AuditLog.action == "kb.deid_sample_timeout")).all()
+            assert len(logs) == 1 and "夜间" not in logs[0].detail
+            assert deid_flow.expire_samples(db) == 0          # 重复跑不重复处理
+    finally:
+        uploader.__exit__(None, None, None)
+
 ENTRY = """---
 key: duty-review-response
 title: 值班一级事件响应要点
