@@ -145,3 +145,74 @@ def test_agent_none_and_enqueue_once(model):  # noqa: F811
         assert first is not None and control_link.enqueue_agent(db, created_by="test") is None   # 同一时刻只排一个
         db.get(Job, first).status = "done"
         db.commit()
+
+
+def test_agent_unavailable_demo_and_bad_items_skip(model, monkeypatch):  # noqa: F811
+    from types import SimpleNamespace
+
+    from app.agents import call
+    key = _published()
+
+    def boom(*a, **k):
+        raise call.AgentUnavailable("x")
+    monkeypatch.setattr(call, "call", boom)
+    assert _judge(key)[0] == "skipped"                                            # 模型不可用：记审计、下次再判
+    with SessionLocal() as db:
+        from app.models import AuditLog
+        a = db.scalars(select(AuditLog).where(AuditLog.action == "kb.control_link_agent")
+                       .order_by(AuditLog.id.desc())).first()
+        assert a.result == "error"
+    demo = SimpleNamespace(completion=SimpleNamespace(demo=True, model="demo"), data={})
+    monkeypatch.setattr(call, "call", lambda *a, **k: demo)
+    assert _judge(key)[0] == "skipped"                                            # 演示回复不算数
+    soc = control_link.candidates("SOC")[0][0]
+    real = SimpleNamespace(completion=SimpleNamespace(demo=False, model="m"),
+                           data={"links": ["坏的", {"id": soc, "confidence": "随便"}]})
+    monkeypatch.setattr(call, "call", lambda *a, **k: real)
+    assert _judge(key)[0] == "none"                                               # 格式不对、置信度不合法的丢掉
+
+
+def test_cli_and_worker_run_link_import_and_agent(model, monkeypatch, capsys):  # noqa: F811
+    import argparse
+
+    from app import cli, worker
+    from app.core.config import get_settings
+    from app.kb import controls
+    from app.models import Job
+    soc = control_link.candidates("SOC")[0][0]
+    model({"links": [{"id": soc, "confidence": "低"}], "reason": "沾边"})
+    key = _published()
+    with SessionLocal() as db:
+        for j in db.scalars(select(Job).where(Job.kind == control_link.KIND, Job.status.in_(("queued", "running")))):
+            j.status = "done"
+        db.commit()
+    assert cli.kb_controls_import(argparse.Namespace()) == 0
+    assert cli.kb_control_link(argparse.Namespace(agent=True, exceptions=False)) == 0
+    assert "已排 Agent" in capsys.readouterr().out
+    _judge(key)
+    assert cli.kb_control_link(argparse.Namespace(agent=False, exceptions=True)) == 0
+    assert soc in capsys.readouterr().out                                         # 例外列出候选
+    with SessionLocal() as db:
+        for j in db.scalars(select(Job).where(Job.kind == control_link.KIND, Job.status.in_(("queued", "running")))):
+            j.status = "done"
+        db.commit()
+    _published()
+    monkeypatch.setattr(get_settings(), "kb_control_link_agent", True)
+    worker._control_link()                                                        # 开了 Agent：补排分批任务
+    with SessionLocal() as db:
+        assert db.scalar(select(Job.id).where(Job.kind == control_link.KIND, Job.status == "queued")) is not None
+
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(controls, "import_files", boom)
+    monkeypatch.setattr(control_link, "backfill", boom)
+    monkeypatch.setattr(control_link, "enqueue_agent", boom)
+    worker._control_link()                                                        # 各步出错只记日志、不中断
+
+
+def test_job_handler_runs_a_batch(model):  # noqa: F811
+    model({"links": [], "reason": "泛泛介绍"})
+    key = _published()
+    control_link._job({}, None)                                                   # 判一批；没剩的不续排
+    with SessionLocal() as db:
+        assert key not in {i.import_key for i, _ in control_link.pending(db)}
