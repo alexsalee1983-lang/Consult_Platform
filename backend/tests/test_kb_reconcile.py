@@ -1,0 +1,185 @@
+"""六期 B70：知识健康对账（docs/知识健康口径v3.3.md 第三节）——槽位 × 行业 × 地域三态与原因、章节汇总、可写率、
+依据层逐条核对条款清单、即将生效、可信与冲突、快照新口径与趋势、接口权限。只用合成条目与虚拟客户。"""
+from datetime import date, timedelta
+
+import pytest
+from sqlalchemy import delete
+
+from app.core.db import SessionLocal
+from app.kb import health_snapshot as hs
+from app.kb import reconcile as rc
+from app.main import app
+from app.models.kb import KbHealthSnapshot
+
+from .conftest import create_user, logged_in_client
+
+FWS = {"MLPS": {"name": "GB/T 22239 网络安全等级保护基本要求（第三级安全通用要求）"},
+       "BNK": {"name": "商业银行信息科技风险管理指引", "scope": {"industries": ["银行"]}}}
+
+
+def _clauses(ref: str, ind: str, jur: str) -> list[dict]:
+    if ref.startswith("X.NOMAP"):
+        return []
+    out = [{"fw": "MLPS", "clause": "8.1.7.1"}]
+    if ind == "银行":
+        out.append({"fw": "BNK", "clause": "14"})
+    return out
+
+
+@pytest.fixture(scope="module")
+def rules() -> rc.Rules:
+    return rc.load_rules()
+
+
+def _s(i: int, ctl: str = "X.A.01", typ: str = "SRC", ref: str = "GB/T 22239-2019", **kw) -> rc.Supply:
+    return rc.Supply(i, (ctl,), typ, ref_text=rc._norm(ref), **kw)
+
+
+def _slot(layer: str = "依据", cp: str = "X.A.01.a", typ: str = "SRC", **kw) -> dict:
+    return {"id": f"{layer}-{cp}", "checkpoint": cp, "layer": layer, "type": typ, **kw}
+
+
+def test_repo_rules(rules):
+    assert rules.version == "r1" and rules.recent_days == 90
+    assert rules.contexts == (("银行", "CN"), ("电力", "CN"))
+    assert rules.start_weights == ((30, 3), (60, 2), (None, 1)) and rules.basis_banner_rate == 95
+    with pytest.raises(ValueError, match="trusted_grades"):
+        rc.parse_rules({"reconcile": {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
+                                      "trusted_grades": {"依据": []}, "start_weights": [{"weight": 1}]}}, 90)
+
+
+def test_fw_keys():
+    assert rc.fw_keys(FWS["MLPS"]) == ("GB/T22239",)
+    assert rc.fw_keys(FWS["BNK"]) == ("商业银行信息科技风险管理指引",)
+    assert rc.fw_keys({"name": "x", "match": ["银监发〔2009〕19号"]}) == ("银监发〔2009〕19号",)
+
+
+def test_basis_clause_by_clause(rules):
+    slot = _slot(required=False)
+    mlps = _s(1, grade="usable")                                                   # 挂控制项 = 覆盖检查点 a
+    bank = _s(2, "X.A.01.A", ref="|商业银行信息科技风险管理指引|", verified=True)   # 平台核验原文 = 可信
+    # 电力：只要 MLPS 一条，已齐
+    r = rc.judge_slot(slot, [mlps], "电力", "CN", _clauses, FWS, rules)
+    assert (r["state"], r["have"], r["need"]) == ("ok", 1, 1)
+    # 银行：多一条行业条款，缺 → 缺（没有）
+    r = rc.judge_slot(slot, [mlps], "银行", "CN", _clauses, FWS, rules)
+    assert (r["state"], r["reasons"], r["have"], r["need"]) == ("missing", ["none"], 1, 2)
+    assert rc.judge_slot(slot, [mlps, bank], "银行", "CN", _clauses, FWS, rules)["state"] == "ok"
+    # AI 基线未核验 → 勉强（不可信）；冲突未决同样不可信
+    r = rc.judge_slot(slot, [_s(3)], "电力", "CN", _clauses, FWS, rules)
+    assert (r["state"], r["reasons"]) == ("weak", ["untrusted"])
+    assert rc.judge_slot(slot, [_s(3, grade="usable", conflict=True)], "电力", "CN", _clauses, FWS, rules)["state"] == "weak"
+    # 即将生效 → 勉强（过时），带生效日；已废止 → 缺（过时）
+    r = rc.judge_slot(slot, [_s(4, grade="usable", state="upcoming", effective=date(2031, 1, 1))], "电力", "CN",
+                      _clauses, FWS, rules)
+    assert (r["state"], r["reasons"], r["effective"]) == ("weak", ["stale"], "2031-01-01")
+    r = rc.judge_slot(slot, [_s(5, grade="usable", state="stale")], "电力", "CN", _clauses, FWS, rules)
+    assert (r["state"], r["reasons"]) == ("missing", ["stale"])
+    # 别的检查点、别的行业、别的辖区的条目不算
+    assert rc.judge_slot(slot, [_s(6, "X.A.01.B", grade="usable")], "电力", "CN", _clauses, FWS, rules)["state"] == "missing"
+    assert rc.judge_slot(slot, [_s(7, grade="usable", industries=("银行",))], "电力", "CN", _clauses, FWS,
+                         rules)["state"] == "missing"
+    assert rc.judge_slot(slot, [_s(8, grade="usable", jurisdiction="HK")], "电力", "CN", _clauses, FWS,
+                         rules)["state"] == "missing"
+    # 缺映射
+    r = rc.judge_slot(_slot(cp="X.NOMAP.01"), [], "电力", "CN", _clauses, FWS, rules)
+    assert r["state"] == "missing" and r["no_mapping"] is True
+
+
+def test_count_layers(rules):
+    slot = _slot("方法", "X.A.01", "MTD", need=2, required=True)
+    good = [_s(i, "X.A.01.B", "MTD", grade="usable") for i in (1, 2)]               # 槽位到控制项：挂检查点也算
+    assert rc.judge_slot(slot, good, "银行", "CN", _clauses, FWS, rules)["state"] == "ok"
+    r = rc.judge_slot(slot, good[:1] + [_s(3, "X.A.01", "MTD")], "银行", "CN", _clauses, FWS, rules)
+    assert (r["state"], r["reasons"], r["have"]) == ("weak", ["untrusted"], 1)
+    r = rc.judge_slot(slot, good[:1] + [_s(4, "X.A.01", "TPL", grade="usable")], "银行", "CN", _clauses, FWS, rules)
+    assert (r["state"], r["reasons"]) == ("missing", ["none"])                       # 类型不对不算
+
+
+def test_chapter_rules():
+    def row(state: str, layer: str = "方法", required: bool = False) -> dict:
+        return {"state": state, "layer": layer, "required": required}
+    assert rc.chapter_status([]) == "grey"
+    assert rc.chapter_status([row("ok"), row("ok", "依据")]) == "writable"
+    assert rc.chapter_status([row("ok"), row("missing", "实践")]) == "weak"            # 实践层可选缺 → 勉强
+    assert rc.chapter_status([row("missing", "实践", True)]) == "blocked"              # 必填缺 → 不能写
+    assert rc.chapter_status([row("missing", "依据")]) == "blocked"                    # 依据层缺一律不能写
+    assert rc.chapter_status([row("weak", "依据", True), row("ok")]) == "weak"
+
+
+def test_reconcile_rates_and_cells(rules):
+    d = rc.Demand("X", chapters={
+        "X.D1.ch1": [_slot(required=True), _slot("方法", "X.A.01", "MTD", required=True)],
+        "X.D1.ch2": [_slot("实践", "X.M.01", "PIT", scope={"industries": ["电力"]}, required=True)],
+    }, all_chapters={"X.D1.ch1", "X.D1.ch2", "X.D1.ch3"})
+    sup = [_s(1, grade="usable"), _s(2, ref="|商业银行信息科技风险管理指引|", grade="usable"),
+           _s(3, typ="MTD", grade="usable")]
+    dom = {"X.A": "GOV", "X.M": "MON"}
+    r = rc.reconcile(d, sup, "银行", "CN", _clauses, FWS, rules, lambda ref: dom[ref[:3]])
+    # 银行：ch1 可写；ch2 槽位只适用电力 → 灰；ch3 只有旧格式 → 灰
+    assert (r["chapters"], r["defined"], r["writable"], r["rate"], r["defined_rate"]) == (3, 1, 1, 100, 67)
+    assert r["basis_rate"] == 100 and r["cells"] == {"GOV": {"status": "writable", "ok": 2, "weak": 0, "missing": 0}}
+    r = rc.reconcile(d, sup, "电力", "CN", _clauses, FWS, rules, lambda ref: dom[ref[:3]])
+    assert (r["defined"], r["writable"], r["rate"]) == (2, 1, 50)
+    assert r["cells"]["MON"] == {"status": "blocked", "ok": 0, "weak": 0, "missing": 1}
+
+
+def test_repo_config_runs_and_overview_shape():
+    """仓库配置能跑通：SOC 在银行 × 中国大陆可算（新格式槽位未起草前章节为灰），总览形状按接口约定。"""
+    with SessionLocal() as db:
+        eng = rc.Engine(db)
+        assert "SOC" in eng.demands
+        r = eng.run("SOC", "银行", "CN")
+        assert r["chapters"] == len(eng.demands["SOC"].all_chapters)
+        ov = rc.overview(db, product="SOC", industry="银行", region="CN")
+    assert ov["rules_version"] == "r1" and len(ov["domains"]) == 12
+    assert set(ov["heat"]["SOC"]) == {d["key"] for d in ov["domains"]}
+    assert ov["products"][0]["basis"] == "filter" and "trend" in ov and isinstance(ov["banners"], list)
+
+
+DAY = date(2031, 6, 1)
+
+
+@pytest.fixture
+def _clean():
+    yield
+    with SessionLocal() as db:
+        db.execute(delete(KbHealthSnapshot).where(KbHealthSnapshot.snap_date >= date(2031, 1, 1)))
+        db.commit()
+
+
+def _old() -> dict:
+    return {"rules_version": "r1", "domains": [], "writable": [], "cells": {"SOC": {"GOV": {"status": "green"}}}}
+
+
+def test_snapshot_keeps_v33_and_trend(_clean):
+    with SessionLocal() as db:
+        for i, (rate, ver) in enumerate([(40, "r1"), (50, "r1"), (60, "r2")]):
+            v33 = {"rules_version": ver, "products": {"SOC": {"rate": rate, "defined_rate": 80, "basis_rate": 90}},
+                   "heat": {}}
+            snap, _ = hs.take(db, DAY + timedelta(days=14 * i), _old(), v33=v33)
+        assert hs.as_overview(snap)["cells"] == {"SOC": {"GOV": {"status": "green"}}}        # 旧接口不见保留键
+        old = hs.trend(db, days=60, end=DAY + timedelta(days=28))
+        assert set(old["points"][0]["colors"]) == {"SOC"}
+        t = hs.trend_v33(db, days=60, end=DAY + timedelta(days=28))
+    assert [p["products"]["SOC"]["rate"] for p in t["points"]] == [40, 50, 60]
+    assert [p["rules_changed"] for p in t["points"]] == [False, False, True]               # 口径变更标记
+    assert t["outlook"]["SOC"]["trend"] == "趋势向好" and "eta" in t["outlook"]["SOC"]       # 满 4 周给旬区间
+
+
+def test_outlook_short_and_flat():
+    pts = [{"date": "2031-06-01", "products": {"SOC": {"rate": 50}}},
+           {"date": "2031-06-10", "products": {"SOC": {"rate": 55}}}]
+    assert hs.outlook(pts) == {"SOC": {"trend": "趋势向好"}}                               # 不足 4 周不给日期
+    assert hs.outlook(pts[:1]) == {"SOC": {"trend": "数据不足"}}
+
+
+def test_api_roles():
+    admin = logged_in_client(app, create_user(roles=("knowledge_admin",)))
+    cons = logged_in_client(app, create_user(roles=("consultant",)))
+    r = admin.get("/api/kb/health/overview?product=SOC&industry=银行")
+    assert r.status_code == 200 and r.json()["products"][0]["product"] == "SOC"
+    r = admin.get("/api/kb/health/cell?product=SOC&domain=GOV&industry=银行")
+    assert r.status_code == 200 and r.json()["contexts"][0]["industry"] == "银行"
+    assert admin.get("/api/kb/health/cell?product=NOPE&domain=GOV").status_code == 404
+    assert cons.get("/api/kb/health/overview").status_code == 403

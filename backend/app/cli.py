@@ -437,6 +437,30 @@ def kb_basis_clauses(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_reconcile(args: argparse.Namespace) -> int:
+    """知识健康对账试算（六期 B70）：产品 × 行业 × 地域的章节三态与可写率表，交负责人与专家对照直觉调参；--out 写 JSON 明细。"""
+    from pathlib import Path
+
+    from .kb import reconcile
+
+    with SessionLocal() as db:
+        eng = reconcile.Engine(db)
+        if args.product not in eng.demands:
+            print(f"没有产品 {args.product}（或未就绪）")
+            return 1
+        r = eng.run(args.product, args.industry, args.jurisdiction)
+    print(f"{args.product} × {args.industry} × {args.jurisdiction}（规则 {eng.rules.version}）：章节 {r['chapters']}，"
+          f"已定义 {r['defined']}，可写 {r['writable']}，可写率 {r['rate']}%，需求已定义率 {r['defined_rate']}%，"
+          f"依据层可用率 {r['basis_rate']}%")
+    for ch in r["chapter_list"]:
+        bad = [f"{s['slot']}({reconcile.LABEL[s['state']]}:{'、'.join(reconcile.REASONS[x] for x in s['reasons'])})"
+               for s in ch["slots"] if s["state"] != "ok"]
+        print(f"{ch['chapter']}	{reconcile.LABEL[ch['status']]}	{' '.join(bad)}")
+    if args.out:
+        Path(args.out).write_text(json.dumps(r, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    return 0
+
+
 def kb_review_backfill(args: argparse.Namespace) -> int:
     """积压补跑自动审核（四期 A45，负责人 2026-11-28“执行吧”）：B43 上线前已在审的公开资料版本，按提交时的
     同一分流补跑一次——交知识审核 Agent 的排 kb.agent_review（后台执行，命令里不调模型），其余按程序规则跑
@@ -1765,6 +1789,12 @@ def main(argv: list[str] | None = None) -> int:
     kbc.add_argument("--deployment", default="", help="部署形态，例 云（云计算扩展要求只在写了时进清单）")
     kbc.add_argument("--out", default="", help="把明细写成 JSON 文件")
     kbc.set_defaults(func=kb_basis_clauses)
+    krc = sub.add_parser("kb-reconcile", help="知识健康对账试算（六期 B70）：章节可写 / 勉强 / 不能写 / 需求未定义与可写率")
+    krc.add_argument("--product", required=True, help="产品代号，例 SOC")
+    krc.add_argument("--industry", required=True, help="行业，例 银行、电力")
+    krc.add_argument("--jurisdiction", default="CN", help="辖区代码，默认 CN（中国大陆）")
+    krc.add_argument("--out", default="", help="把明细写成 JSON 文件")
+    krc.set_defaults(func=kb_reconcile)
     ae = sub.add_parser("agent-eval", help="Agent 评测（二期 C4）：红线用例、黄金样例要点、埋雷，全部通过时退出码 0")
     ae.add_argument("path", help="评测集 YAML 文件或目录（knowledge/eval/agents）")
     ae.add_argument("--as", dest="as_user", required=True, help="以哪个用户的身份调用（记用量）")

@@ -1,0 +1,454 @@
+"""六期 B70：知识健康对账（docs/知识健康口径v3.3.md 第三节第 3、4 层，docs/知识中心开发计划v3.3.md 第三、四节）。
+
+知识健康唯一口径：需求（产品配置里新格式槽位 = 检查点 × 层 × 适用范围）到库里对账（供给 = 挂了控制项的条目），
+每个槽位在每个“行业 × 地域”上三态——可用 ok / 勉强 weak / 缺 missing；原因只有三种：没有 none / 过时 stale / 不可信 untrusted。
+- 依据层逐条核对条款清单（B71 slot_spec.clauses_for）：每条有现行、可信条目才算齐；即将生效算勉强（写明生效日）；
+  一条条款都没有的检查点为缺（缺映射）。条目对条款：条目挂该检查点（或其控制项），条目类型属依据层，文号或文件名含该框架的标识。
+- 方法、实践层按条数（槽位 need）：可用条数够 = 可用；加上勉强条目才够 = 勉强；否则缺。
+- 可信（负责人 12-05 第 3 条）：依据须原文核对过（平台核验发布 auto_review=platform，或等级达 trusted_grades）；方法、实践按等级；
+  条目 tags 含冲突标签（B69 选优未决）算不可信。时效：现行 / 即将生效（ref_status=upcoming 或生效日在后）/ 过时（废止、被替代、
+  待复查、过了复审日）。条目须有现行版本、未下线、未冻结、已切块进检索。
+- 章节：适用的槽位里，缺且（必填或依据层）→ 不能写 blocked；其余有非可用 → 勉强 weak；全可用 → 可写 writable；
+  没有适用的新格式槽位 → 灰 grey（需求未定义）。可写率 = 可写 ÷ 已定义；需求已定义率 = 有新格式槽位的章节 ÷ 全部有槽位的章节。
+- 近期可写率：近期项目（recent_days 内立项或在办）按项目实际行业、地域算，按开工远近加权（start_weights）；
+  没有近期项目按 reconcile.contexts（v5.0：银行、电力 × 中国大陆）平均，basis=default。
+- 热力图：产品 × 12 个统一控制域，每格按该域槽位用同一章节规则定状态，另给槽位三态计数。
+- 只算知识这一侧（客户资料没到不在这里算）；纯程序、只读、不调模型、不写审计；只返回编号、计数与状态，不含条目正文与客户信息。
+参数在 knowledge/controls/health_rules_v1.yaml 的 reconcile 段（试行 r1），改值升版本、走规则变更审批。
+资质边界：只回答“知识够不够支撑差距分析与整改建议”，不是测评或认证结论。
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+import yaml
+from sqlalchemy import and_, or_, select
+from sqlalchemy.orm import Session
+
+from ..core.db import utcnow
+from . import meta
+
+RULES_FILE = Path("knowledge") / "controls" / "health_rules_v1.yaml"
+STATES = ("ok", "weak", "missing")                       # 好 → 差
+REASONS = {"none": "没有", "stale": "过时", "untrusted": "不可信"}
+CHAPTER = ("writable", "weak", "blocked", "grey")
+LABEL = {"ok": "可用", "weak": "勉强", "missing": "缺", "writable": "可写", "blocked": "不能写", "grey": "需求未定义"}
+FILL = {"依据": "采集", "方法": "Agent 起草", "实践": "专家 / 投料箱"}
+GENERIC = "通用"
+VOID = ("repealed", "superseded")
+MAX_LIST = 50
+
+
+@dataclass(frozen=True)
+class Rules:
+    version: str
+    recent_days: int
+    contexts: tuple[tuple[str, str], ...]
+    trusted_grades: dict[str, tuple[str, ...]]
+    start_weights: tuple[tuple[int | None, int], ...]   # (开工距今天数上限，None = 其余；权重)
+    basis_banner_rate: int
+    conflict_tag: str
+
+
+def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
+    """校验 reconcile 段；不合格抛 ValueError（CI：tests/test_kb_reconcile.py 读仓库文件）。"""
+    r = raw.get("reconcile") or {}
+    problems: list[str] = []
+    ctx = tuple((str(c.get("industry", "")), str(c.get("jurisdiction", ""))) for c in r.get("contexts") or [])
+    if not ctx or not all(i and j for i, j in ctx):
+        problems.append("reconcile.contexts 应为非空的 {industry, jurisdiction} 列表")
+    tg = {str(k): tuple(map(str, v or [])) for k, v in (r.get("trusted_grades") or {}).items()}
+    if set(tg) != set(meta.KNOWLEDGE_LAYERS):
+        problems.append(f"reconcile.trusted_grades 应恰为 {'/'.join(meta.KNOWLEDGE_LAYERS)} 三层")
+    sw: list[tuple[int | None, int]] = []
+    for w in r.get("start_weights") or []:
+        d, n = w.get("within_days"), w.get("weight")
+        if not (isinstance(n, int) and n > 0) or not (d is None or isinstance(d, int) and d > 0):
+            problems.append("reconcile.start_weights 每项应为 {within_days: 正整数或省略, weight: 正整数}")
+        sw.append((d, n))
+    if not sw or sw[-1][0] is not None:
+        problems.append("reconcile.start_weights 最后一项应省略 within_days（其余项目的权重）")
+    rate = r.get("basis_banner_rate", 95)
+    if not (isinstance(rate, int) and 0 < rate <= 100):
+        problems.append("reconcile.basis_banner_rate 应为 1～100")
+    version = str(r.get("version") or "")
+    if not version:
+        problems.append("reconcile.version 必填")
+    if problems:
+        raise ValueError("；".join(problems))
+    return Rules(version, recent_days, ctx, tg, tuple(sw), rate, str(r.get("conflict_tag") or "冲突未决"))
+
+
+def load_rules(base: Path | None = None) -> Rules:
+    from ..products.config import catalog_dir
+
+    raw = yaml.safe_load(((base or catalog_dir()) / RULES_FILE).read_text(encoding="utf-8")) or {}
+    return parse_rules(raw, int(raw.get("recent_days", 90)))
+
+
+# ---- 供给 ----
+
+@dataclass
+class Supply:
+    """一条条目的对账要素（不含正文）。controls 为条目挂的控制项或检查点编号（大写）。"""
+    id: int
+    controls: tuple[str, ...]
+    doc_type: str
+    grade: str = "candidate"
+    verified: bool = False                 # 依据原文经平台核验发布（auto_review=platform）
+    state: str = "current"                 # current / upcoming / stale
+    effective: date | None = None
+    conflict: bool = False
+    industries: tuple[str, ...] = ()
+    jurisdiction: str = ""
+    ref_text: str = ""                     # 文号 + 文件名（大写去空格），对条款清单的框架
+
+    def applies(self, industry: str, jurisdiction: str) -> bool:
+        inds = self.industries or (GENERIC,)
+        return (GENERIC in inds or industry in inds) and (not self.jurisdiction or self.jurisdiction == jurisdiction)
+
+    def covers(self, ref: str) -> bool:
+        """挂控制项 = 覆盖它全部检查点；挂检查点只覆盖那一个；槽位写到控制项时挂其任一检查点也算。"""
+        ref = ref.upper()
+        return any(c == ref or ref.startswith(c + ".") or c.startswith(ref + ".") for c in self.controls)
+
+
+def _norm(s: str) -> str:
+    return "".join(s.split()).upper()
+
+
+def fw_keys(fw: Mapping[str, Any]) -> tuple[str, ...]:
+    """框架标识：映射表可写 match 列表；否则取名称括号前部分，国标取“GB/T 编号”，其余取首个词。"""
+    if fw.get("match"):
+        return tuple(_norm(str(x)) for x in fw["match"])
+    name = str(fw.get("name", "")).split("（")[0].strip()
+    parts = name.split()
+    key = " ".join(parts[:2]) if parts[:1] in (["GB/T"], ["GB"]) else (parts[0] if parts else "")
+    return (_norm(key),) if key else ()
+
+
+def _is_trusted(s: Supply, layer: str, rules: Rules) -> bool:
+    return not s.conflict and (s.grade in rules.trusted_grades[layer] or (layer == "依据" and s.verified))
+
+
+def _judge(cands: list[Supply], need: int, layer: str, rules: Rules) -> dict[str, Any]:
+    """一组候选条目对“要 need 条”的三态与原因。"""
+    good = [s for s in cands if s.state == "current" and _is_trusted(s, layer, rules)]
+    weak = [s for s in cands if s.state == "upcoming" or (s.state == "current" and not _is_trusted(s, layer, rules))]
+    stale = [s for s in cands if s.state == "stale"]
+    reasons: list[str] = []
+    if len(good) >= need:
+        state = "ok"
+    elif len(good) + len(weak) >= need:
+        state = "weak"
+    else:
+        state = "missing"
+        reasons.append("stale" if stale else "none")
+    if state != "ok":
+        if any(s.state == "upcoming" for s in weak):
+            reasons.append("stale")
+        if any(s.state == "current" for s in weak):
+            reasons.append("untrusted")
+    eff = sorted(str(s.effective) for s in weak if s.state == "upcoming" and s.effective)
+    out: dict[str, Any] = {"state": state, "reasons": sorted(set(reasons)), "have": len(good), "need": need,
+                           "items": sorted(s.id for s in good + weak)[:MAX_LIST]}
+    if eff:
+        out["effective"] = eff[0]
+    return out
+
+
+ClauseFn = Callable[[str, str, str], list[dict[str, Any]]]
+
+
+def judge_slot(slot: Mapping[str, Any], supply: list[Supply], industry: str, jurisdiction: str,
+               clauses: ClauseFn, frameworks: Mapping[str, Any], rules: Rules) -> dict[str, Any]:
+    """一个新格式槽位在该行业 × 地域的三态、原因与明细。"""
+    layer, ref = slot["layer"], slot["checkpoint"]
+    types = (slot["type"],) if slot.get("type") else meta.KNOWLEDGE_LAYERS[layer]
+    cands = [s for s in supply if s.doc_type in types and s.covers(ref) and s.applies(industry, jurisdiction)]
+    base = {"slot": slot["id"], "checkpoint": ref, "layer": layer, "required": bool(slot.get("required")),
+            "fill": FILL[layer]}
+    if layer != "依据":
+        return {**base, **_judge(cands, int(slot.get("need", 1)), layer, rules)}
+    rows = []
+    for c in clauses(ref, industry, jurisdiction):
+        keys = fw_keys(frameworks.get(c["fw"]) or {"name": c.get("framework", "")})
+        hit = [s for s in cands if any(k and k in s.ref_text for k in keys)]
+        rows.append({"fw": c["fw"], "clause": c["clause"], **_judge(hit, 1, layer, rules)})
+    if not rows:
+        return {**base, "state": "missing", "reasons": ["none"], "no_mapping": True, "clauses": [], "have": 0,
+                "need": 0}
+    worst = max(rows, key=lambda r: STATES.index(r["state"]))["state"]
+    reasons = sorted({x for r in rows if r["state"] != "ok" for x in r["reasons"]})
+    eff = sorted(r["effective"] for r in rows if r.get("effective"))
+    out = {**base, "state": worst, "reasons": reasons, "have": sum(r["state"] == "ok" for r in rows),
+           "need": len(rows), "clauses": rows[:MAX_LIST]}
+    if eff:
+        out["effective"] = eff[0]
+    return out
+
+
+def _applies(slot: Mapping[str, Any], industry: str, jurisdiction: str) -> bool:
+    sc = slot.get("scope") or {}
+    inds, jurs = sc.get("industries") or [], sc.get("jurisdictions") or []
+    return (not inds or GENERIC in inds or industry in inds) and (not jurs or jurisdiction in jurs)
+
+
+def chapter_status(slots: Iterable[Mapping[str, Any]]) -> str:
+    """章节规则（负责人 12-05 第 1、2 条）：缺且（必填或依据层）不能写；有非可用勉强；全可用可写；无槽位灰。"""
+    rows = list(slots)
+    if not rows:
+        return "grey"
+    if any(r["state"] == "missing" and (r["required"] or r["layer"] == "依据") for r in rows):
+        return "blocked"
+    return "weak" if any(r["state"] != "ok" for r in rows) else "writable"
+
+
+@dataclass
+class Demand:
+    """一个产品的需求：章节 → 新格式槽位；all_chapters 含只有旧格式槽位的章节（需求未定义）。"""
+    product: str
+    chapters: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    titles: dict[str, str] = field(default_factory=dict)
+    all_chapters: set[str] = field(default_factory=set)
+
+
+def demands(base: Path | None = None) -> dict[str, Demand]:
+    """产品配置里的槽位按章节归组（章节键取槽位 chapter，没写取“产品.步骤”）；只看 ready 产品。"""
+    from ..products import config
+
+    out: dict[str, Demand] = {}
+    for prod in config.load(base).products.values():
+        if prod.status != "ready":
+            continue
+        d = out.setdefault(prod.code, Demand(prod.code))
+        for step in prod.chain:
+            for s in step.slots:
+                ch = str(s.get("chapter") or f"{prod.code}.{step.key}")
+                d.all_chapters.add(ch)
+                d.titles.setdefault(ch, step.name)
+                if "checkpoint" in s and "layer" in s:
+                    d.chapters.setdefault(ch, []).append(dict(s))
+    return out
+
+
+def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction: str, clauses: ClauseFn,
+              frameworks: Mapping[str, Any], rules: Rules, domain_of: Callable[[str], str]) -> dict[str, Any]:
+    """一个产品在一个行业 × 地域上的对账：章节、可写率、需求已定义率、依据层可用率、各域格子。"""
+    chapters: dict[str, dict[str, Any]] = {}
+    by_domain: dict[str, list[dict[str, Any]]] = {}
+    for ch in sorted(demand.all_chapters):
+        rows = [judge_slot(s, supply, industry, jurisdiction, clauses, frameworks, rules)
+                for s in demand.chapters.get(ch, []) if _applies(s, industry, jurisdiction)]
+        for r in rows:
+            r["chapter"] = ch
+            by_domain.setdefault(domain_of(r["checkpoint"]), []).append(r)
+        chapters[ch] = {"chapter": ch, "title": demand.titles.get(ch, ""), "status": chapter_status(rows),
+                        "slots": rows}
+    defined = [c for c in chapters.values() if c["status"] != "grey"]
+    ok = sum(c["status"] == "writable" for c in defined)
+    basis = [r for c in defined for r in c["slots"] if r["layer"] == "依据"]
+    cells = {}
+    for dom, rows in by_domain.items():
+        n = {s: sum(r["state"] == s for r in rows) for s in STATES}
+        cells[dom] = {"status": chapter_status(rows), **n}
+    return {"product": demand.product, "industry": industry, "jurisdiction": jurisdiction,
+            "chapters": len(chapters), "defined": len(defined), "writable": ok,
+            "rate": round(100 * ok / len(defined)) if defined else None,
+            "defined_rate": round(100 * len(demand.chapters) / len(demand.all_chapters)) if demand.all_chapters else None,
+            "basis_slots": len(basis), "basis_ok": sum(r["state"] == "ok" for r in basis),
+            "basis_rate": round(100 * sum(r["state"] == "ok" for r in basis) / len(basis)) if basis else None,
+            "chapter_list": list(chapters.values()), "cells": cells}
+
+
+# ---- 读库 ----
+
+def supply_rows(db: Session, today: date, rules: Rules) -> list[Supply]:
+    from ..models import KbChunk, KbItem, KbVersion
+    from .readiness import RECHECK
+
+    items = [i for i in db.scalars(select(KbItem).where(KbItem.control_ids.is_not(None))) if i.control_ids]
+    vids = [i.current_version_id for i in items if i.current_version_id]
+    if not vids:
+        return []
+    vers = {v.id: v for v in db.scalars(select(KbVersion).where(KbVersion.id.in_(vids)))}
+    chunked = set(db.scalars(select(KbChunk.version_id).where(KbChunk.version_id.in_(vids)).distinct()))
+    out: list[Supply] = []
+    for i in items:
+        v = vers.get(i.current_version_id or 0)
+        if v is None or i.retired or i.frozen_by is not None or v.id not in chunked:
+            continue
+        void = v.ref_status in VOID or (v.repeal_date is not None and v.repeal_date <= today)
+        if void or v.recheck_state in RECHECK or (v.review_date is not None and v.review_date < today):
+            state = "stale"
+        elif v.ref_status == "upcoming" or (v.effective_date is not None and v.effective_date > today):
+            state = "upcoming"
+        else:
+            state = "current"
+        out.append(Supply(i.id, tuple(str(c).strip().upper() for c in i.control_ids), i.doc_type,
+                          grade=i.grade or "candidate", verified=v.auto_review == "platform", state=state,
+                          effective=v.effective_date, conflict=rules.conflict_tag in (i.tags or []),
+                          industries=tuple(map(str, i.industries or [])), jurisdiction=i.jurisdiction or "",
+                          ref_text=_norm(f"{v.ref_code}|{v.ref_document}|{v.source_detail}")))
+    return out
+
+
+def recent_contexts(db: Session, rules: Rules) -> list[dict[str, Any]]:
+    """近期项目（未删除，recent_days 内立项或仍在办）的产品、行业（别名归一）、地域（项目暂无辖区字段，按中国大陆）与权重。"""
+    from ..models import Project, ProjectConfig
+    from ..services.indicators_v4 import _industry_of
+
+    now = utcnow()
+    since = now - timedelta(days=rules.recent_days)
+    rows = db.scalars(select(Project).where(Project.deleted_at.is_(None), or_(
+        Project.created_at >= since, and_(Project.accepted_on.is_(None), Project.terminated_on.is_(None)))))
+    cfg = {pid: prod for pid, prod in db.execute(select(ProjectConfig.project_id, ProjectConfig.product))}
+    out = []
+    for p in rows:
+        start = p.early_start_on or p.created_at.date()
+        age = abs((now.date() - start).days)
+        weight = next(w for d, w in rules.start_weights if d is None or age <= d)
+        out.append({"product": str(cfg.get(p.id) or (p.service or "").strip().split(" ")[0]).upper(),
+                    "industry": _industry_of(p.industry), "jurisdiction": "CN", "weight": weight})
+    return out
+
+
+def _fabricated(db: Session, days: int) -> int:
+    from ..services import indicators
+
+    end = utcnow()
+    return sum(s.fabricated for s in indicators._signed(db, end - timedelta(days=days), end, None))
+
+
+class Engine:
+    """一次对账的共享输入（规则、需求、供给、映射、本体），供 overview / cell / 快照共用。"""
+
+    def __init__(self, db: Session, base: Path | None = None) -> None:
+        from . import ontology, slot_spec
+
+        self.db, self.base = db, base
+        self.rules = load_rules(base)
+        self.demands = demands(base)
+        self.supply = supply_rows(db, utcnow().date(), self.rules)
+        self.onto = ontology.load(base)
+        _, mappings = slot_spec._load(slot_spec._root(base))
+        self.frameworks = mappings.get("frameworks") or {}
+        self._clauses = lambda ref, ind, jur: slot_spec.clauses_for(ref, ind, jur, base=base)
+        self._cache: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+    def domain_of(self, ref: str) -> str:
+        c = self.onto.controls.get(".".join(ref.split(".")[:3]))
+        return c.domain_key if c else ""
+
+    def run(self, product: str, industry: str, jurisdiction: str) -> dict[str, Any]:
+        key = (product, industry, jurisdiction)
+        if key not in self._cache:
+            self._cache[key] = reconcile(self.demands[product], self.supply, industry, jurisdiction, self._clauses,
+                                         self.frameworks, self.rules, self.domain_of)
+        return self._cache[key]
+
+    def contexts(self, product: str, industry: str | None, region: str | None,
+                 recent: list[dict[str, Any]]) -> tuple[str, list[tuple[str, str, int]]]:
+        if industry:
+            return "filter", [(industry, region or "CN", 1)]
+        mine = [(r["industry"], r["jurisdiction"], r["weight"]) for r in recent if r["product"] == product
+                and (not region or r["jurisdiction"] == region)]
+        if mine:
+            return "recent", mine
+        return "default", [(i, j, 1) for i, j in self.rules.contexts if not region or j == region]
+
+
+def _weighted(rows: list[tuple[dict[str, Any], int]], key: str) -> int | None:
+    pairs = [(r[key], w) for r, w in rows if r[key] is not None]
+    return round(sum(v * w for v, w in pairs) / sum(w for _, w in pairs)) if pairs else None
+
+
+def overview(db: Session, product: str | None = None, industry: str | None = None, region: str | None = None,
+             base: Path | None = None) -> dict[str, Any]:
+    """GET /api/kb/health/overview 的数据：每产品近期可写率、需求已定义率、依据层可用率，热力图格，横幅，趋势。"""
+    from . import health_snapshot
+
+    eng = Engine(db, base)
+    recent = recent_contexts(db, eng.rules)
+    prods = [p for p in sorted(eng.demands) if not product or p == product.upper()]
+    rows, heat = [], {}
+    basis_ok = basis_all = 0
+    for p in prods:
+        basis, ctxs = eng.contexts(p, industry, region, recent)
+        runs = [(eng.run(p, i, j), w) for i, j, w in ctxs]
+        rows.append({"product": p, "basis": basis, "contexts": [{"industry": i, "jurisdiction": j, "weight": w}
+                                                                 for i, j, w in ctxs],
+                     "rate": _weighted(runs, "rate"), "defined_rate": runs[0][0]["defined_rate"] if runs else None,
+                     "basis_rate": _weighted(runs, "basis_rate")})
+        basis_ok += sum(r["basis_ok"] for r, _ in runs)
+        basis_all += sum(r["basis_slots"] for r, _ in runs)
+        heat[p] = {}
+        for d in eng.onto.domains:
+            cs = [r["cells"][d.key] for r, _ in runs if d.key in r["cells"]]
+            if not cs:
+                heat[p][d.key] = {"status": "grey", "ok": 0, "weak": 0, "missing": 0}
+                continue
+            heat[p][d.key] = {"status": max((c["status"] for c in cs), key=CHAPTER[:3].index),
+                              **{s: sum(c[s] for c in cs) for s in STATES}}
+    fab = _fabricated(db, eng.rules.recent_days)
+    basis_rate = round(100 * basis_ok / basis_all) if basis_all else None
+    banners = []
+    if fab:
+        banners.append({"key": "fabricated", "text": f"近 {eng.rules.recent_days} 天签署交付件有编造条款号 {fab} 次"})
+    if basis_rate is not None and basis_rate < eng.rules.basis_banner_rate:
+        banners.append({"key": "basis_rate",
+                        "text": f"依据层可用率 {basis_rate}% 低于 {eng.rules.basis_banner_rate}%"})
+    return {"rules_version": eng.rules.version, "recent_days": eng.rules.recent_days,
+            "filter": {"product": product or "", "industry": industry or "", "region": region or ""},
+            "domains": [{"key": d.key, "name": d.name} for d in eng.onto.domains],
+            "products": rows, "heat": heat, "basis_rate": basis_rate, "fabricated": fab, "banners": banners,
+            "trend": health_snapshot.trend_v33(db, product=product)}
+
+
+def cell(db: Session, product: str, domain: str, industry: str | None = None, region: str | None = None,
+         base: Path | None = None) -> dict[str, Any] | None:
+    """GET /api/kb/health/cell 的数据：该产品该域涉及的章节 → 槽位三态、原因、依据条款 n/m、去补入口。产品不存在返回 None。"""
+    eng = Engine(db, base)
+    product = product.upper()
+    if product not in eng.demands:
+        return None
+    _, ctxs = eng.contexts(product, industry, region, recent_contexts(db, eng.rules))
+    out = []
+    for i, j, _ in ctxs:
+        r = eng.run(product, i, j)
+        chs = []
+        for ch in r["chapter_list"]:
+            slots = [s for s in ch["slots"] if eng.domain_of(s["checkpoint"]) == domain]
+            if slots:
+                chs.append({"chapter": ch["chapter"], "title": ch["title"], "status": ch["status"],
+                            "slots": [_explain(s) for s in slots]})
+        out.append({"industry": i, "jurisdiction": j, "chapters": chs})
+    name = next((d.name for d in eng.onto.domains if d.key == domain), "")
+    return {"product": product, "domain": domain, "domain_name": name, "rules_version": eng.rules.version,
+            "contexts": out}
+
+
+def _explain(s: Mapping[str, Any]) -> dict[str, Any]:
+    out = {k: s[k] for k in ("slot", "checkpoint", "layer", "required", "state", "reasons", "have", "need", "fill")}
+    out["label"] = LABEL[s["state"]]
+    out["reason_text"] = "、".join(REASONS[x] for x in s["reasons"])
+    if s.get("effective"):
+        out["effective"] = s["effective"]
+    if s["layer"] == "依据":
+        out["no_mapping"] = bool(s.get("no_mapping"))
+        out["clauses"] = [{"fw": c["fw"], "clause": c["clause"], "state": c["state"]} for c in s.get("clauses", [])]
+        out["missing_clauses"] = [f"{c['fw']} {c['clause']}" for c in s.get("clauses", []) if c["state"] != "ok"]
+    return out
+
+
+def snapshot_data(db: Session, base: Path | None = None) -> dict[str, Any]:
+    """存进每日快照的精简版（只存数值、编号与状态）：默认筛选下每产品三个率与热力图格。"""
+    ov = overview(db, base=base)
+    return {"rules_version": ov["rules_version"], "basis_rate": ov["basis_rate"], "fabricated": ov["fabricated"],
+            "products": {r["product"]: {k: r[k] for k in ("basis", "rate", "defined_rate", "basis_rate")}
+                         for r in ov["products"]},
+            "heat": ov["heat"]}

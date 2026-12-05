@@ -310,6 +310,8 @@ PROTECTED = [
     ("GET", "/api/kb/readiness"),
     ("GET", "/api/kb/health-dims"),            # 五期 B55
     ("GET", "/api/kb/health-dims/trend"),      # 六期 B56
+    ("GET", "/api/kb/health/overview"),        # 六期 B70
+    ("GET", "/api/kb/health/cell?product=SOC&domain=GOV"),
     ("GET", "/api/projects/BANK-A/kb-feedback"),
     ("POST", "/api/projects/BANK-A/kb-feedback"),
     ("GET", "/api/kb-usage"),

@@ -25,3 +25,22 @@ tool_doc_types:
   发现初判: [PIT]
   整改建议模板: [TPL]
   基准数据: [BMK]
+# ---- 六期 B70 对账（docs/知识健康口径v3.3.md，唯一口径；参数全部试行，SOC × 银行试算后调一次，改值把 reconcile.version 加一）----
+reconcile:
+  version: r1
+  # 无近期项目时按这些行业 × 地域算（v5.0 范围：银行、电力 × 中国大陆）
+  contexts:
+  - {industry: 银行, jurisdiction: CN}
+  - {industry: 电力, jurisdiction: CN}
+  # 可信（负责人 12-05 第 3 条）：依据须原文核对过（平台核验发布，或等级达下列）；方法双模型审过并入等级；实践 AI 基线只算勉强
+  trusted_grades:
+    依据: [usable, recommended]
+    方法: [usable, recommended]
+    实践: [usable, recommended]
+  # 近期可写率按开工远近加权 3/2/1（开工或立项距今天数）；商机减半待商机数据接入
+  start_weights:
+  - {within_days: 30, weight: 3}
+  - {within_days: 60, weight: 2}
+  - {weight: 1}
+  basis_banner_rate: 95          # 依据层可用率低于此值出横幅
+  conflict_tag: 冲突未决          # 条目 tags 含此标签（B69 选优未决）算不可信
