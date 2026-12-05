@@ -15,6 +15,7 @@ from ..core.db import get_db
 from ..core.config import get_settings
 from ..core.permissions import PROJECT_LEAD, project_for_member, require_business, roles_of
 from ..models import Project, User
+from ..kb import sign_calibration
 from ..project import card_model
 from ..services import automation_ledger, indicators, indicators_drift, indicators_v4, quality_incidents
 
@@ -32,7 +33,8 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
             "quality_incidents": quality_incidents.summary(db, end),   # 四期 F3：质量事件只出计数
             "automation": {**automation_ledger.acceptance(db, start, end),     # 四期 F5：三条验收与自适应抽检
                            "spot": automation_ledger.adaptive_spot_rate(db, _base_rate())},
-            "cards": card_model.stats(db, list(db.scalars(select(Project.id))))}   # 五期 A65：与全景同一口径
+            "cards": card_model.stats(db, list(db.scalars(select(Project.id)))),   # 五期 A65：与全景同一口径
+            "sign_calibration": sign_calibration.metrics(db, start, end)}         # 六期 B73：签字交付件校准一致率
 
 
 @router.get("/indicators/drift")

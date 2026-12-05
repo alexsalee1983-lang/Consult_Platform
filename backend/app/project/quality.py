@@ -1015,6 +1015,8 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
                  deliverable=d.code, revision=d.revision, versions=s.versions, review_id=g.review.id,
                  submit_id=sub.id, waived=g.waived, comment_length=len(comment),
                  **({"trigger": trigger} if trigger else {}))
+    from ..kb import sign_calibration          # 六期 B73：记各章可写状态与签字前改动率（不记正文）
+    sign_calibration.record_at_sign(db, user, project, d)
     db.commit()
     db.refresh(s)
     if d.code == "D1":                         # 五期 A58：D1 签署后自动生成 D2 调研包
