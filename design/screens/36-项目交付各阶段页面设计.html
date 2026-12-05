@@ -1,0 +1,470 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>项目交付各阶段页面设计（v0.3 讨论稿 2026-12-05）</title><style>
+/* 令牌复制自 frontend/src/theme.css（暗色版） */
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);
+--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.55 "Microsoft YaHei","PingFang SC",sans-serif;width:1600px;padding:22px 26px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px;padding-top:10px;border-top:1px solid var(--ln2)}h3{font-size:13.5px;margin:0 0 8px}
+.sub{color:var(--tx3);font-size:12px}.t2{color:var(--tx2)}.t3{color:var(--tx3)}
+.st{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid;white-space:nowrap}
+.s-ok{color:var(--ok);background:var(--ok-d)}.s-pt{color:var(--amber);background:var(--amber-d)}.s-pr{color:var(--cyan);background:var(--cyan-d)}
+.s-no{color:var(--tx2);background:var(--s3);border-color:var(--ln2)}.s-q{color:var(--vio);background:var(--vio-d)}.s-r{color:var(--crim);background:var(--crim-d)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.box{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.toc a{color:var(--cyan);text-decoration:none;border:1px solid var(--ln2);border-radius:6px;padding:2px 8px;font-size:12px}
+/* 工序总图 */
+.map{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.stg{background:var(--s1);border:1px solid var(--ln);border-radius:9px;padding:9px}
+.stg .h{font-weight:700;font-size:13px;margin-bottom:6px}.nd{background:var(--s2);border:1px solid var(--ln);border-radius:6px;padding:5px 7px;margin-bottom:5px;font-size:12px}
+.nd.m{border-color:var(--vio);background:var(--vio-d)}.nd.g{border-color:var(--amber);background:var(--amber-d)}
+.nd .o{display:block;color:var(--tx3);font-size:11px}
+.lane{margin-top:8px;background:var(--s1);border:1px dashed var(--ln2);border-radius:9px;padding:8px 10px;font-size:12px;color:var(--tx2)}
+/* 屏幕 */
+.scrn{background:var(--obs);border:1px solid var(--ln2);border-radius:12px;overflow:hidden;margin-bottom:8px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:9px 16px;border-bottom:1px solid var(--ln);background:var(--s1)}
+.top .ttl{font-size:14.5px;font-weight:700}.top .meta{color:var(--tx3);font-size:12px}.lnk{color:var(--cyan);font-size:12px}
+.lay{display:flex;min-height:340px}
+.rail{width:200px;flex:none;border-right:1px solid var(--ln);padding:10px}.rail .cap{font-size:11px;color:var(--tx3);margin-bottom:6px}
+.rn{display:flex;gap:7px;align-items:center;padding:6px 7px;border-radius:7px;font-size:12px;margin-bottom:3px}.rn.on{background:var(--cyan-d);color:var(--cyan)}
+.ci{width:18px;height:18px;border-radius:50%;flex:none;font-size:10px;text-align:center;line-height:16px}
+.ci.k{background:var(--ok-d);color:var(--ok);border:1px solid var(--ok)}.ci.a{background:var(--amber-d);color:var(--amber);border:1px solid var(--amber)}.ci.n{background:var(--s3);color:var(--tx3);border:1px solid var(--ln2)}.ci.m{background:var(--vio-d);color:var(--vio);border:1px solid var(--vio)}
+.wk{flex:1;padding:14px 18px;min-width:0}.pv{width:320px;flex:none;border-left:1px solid var(--ln);padding:12px;background:var(--s1)}
+.pv .cap{font-size:12px;color:var(--tx2);margin-bottom:6px;font-weight:700}
+.steps{display:flex;gap:6px;margin-bottom:12px}.stp{flex:1;border:1px solid var(--ln);border-radius:7px;padding:6px 9px;font-size:12px}.stp.k{border-color:var(--ok);color:var(--ok)}.stp.a{border-color:var(--amber);color:var(--amber);background:var(--amber-d)}
+.btn{border:1px solid var(--cyan);color:var(--cyan);border-radius:6px;padding:3px 11px;font-size:12px;white-space:nowrap;display:inline-block}.btn.p{background:var(--cyan);color:var(--obs)}.btn.g{border-color:var(--ln2);color:var(--tx2)}
+table.df{border-collapse:collapse;width:100%;font-size:12px}.df td,.df th{border-bottom:1px solid var(--ln);padding:5px 6px;text-align:left;vertical-align:top}.df th{color:var(--tx3);font-weight:400}
+.df tr.hl td{background:var(--amber-d)}.df tr.dl td{color:var(--tx3);text-decoration:line-through}
+.fld{border:1px solid var(--ln2);border-radius:6px;padding:5px 8px;background:var(--s2);font-size:12px}.fld .src{color:var(--tx3);font-size:11px;margin-left:6px}
+.opt{border:1px solid var(--ln2);border-radius:6px;padding:4px 10px;font-size:12px;display:inline-block}.opt.on{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-d)}
+.card{background:var(--s2);border:1px solid var(--ln);border-left:3px solid var(--ln2);border-radius:7px;padding:8px 10px;margin-bottom:7px;font-size:12px}
+.card.a{border-left-color:var(--amber)}.card.r{border-left-color:var(--crim)}.card.c{border-left-color:var(--cyan)}.card.k{border-left-color:var(--ok)}.card.v{border-left-color:var(--vio)}
+.tag{font-size:10.5px;padding:0 6px;border-radius:4px;background:var(--s3);color:var(--tx2);margin-right:4px}
+.gate{background:var(--crim-d);border:1px solid var(--crim);color:var(--crim);border-radius:8px;padding:7px 12px;margin-bottom:10px;font-size:12px}
+.note{border:1px solid var(--ln);border-left:3px solid var(--vio);background:var(--s1);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--tx2);margin:6px 0 4px}
+.note b{color:var(--vio)}
+.slide{background:var(--s2);border:1px solid var(--ln2);border-radius:6px;aspect-ratio:16/9;padding:8px;font-size:11px;position:relative}.slide .n{position:absolute;right:6px;bottom:4px;color:var(--tx3);font-size:10px}
+.slide.q{border-color:var(--vio)}
+.xl{border:1px solid var(--ln2);border-radius:6px;overflow:hidden;font-size:11.5px}.xl .tabs{display:flex;background:var(--s3)}.xl .tabs span{padding:3px 10px;border-right:1px solid var(--ln2);color:var(--tx2)}.xl .tabs span.on{background:var(--s2);color:var(--cyan)}
+.xl table{border-collapse:collapse;width:100%}.xl td,.xl th{border:1px solid var(--ln);padding:3px 6px}.xl th{background:var(--s3);color:var(--tx2);font-weight:400}
+.req{background:var(--amber-d)}.hid{color:var(--tx3);font-size:10px}
+.cal{display:grid;grid-template-columns:60px repeat(5,1fr);gap:3px;font-size:11px}.cal div{background:var(--s2);border:1px solid var(--ln);border-radius:4px;padding:3px 5px;min-height:24px}.cal .hd{background:none;border:none;color:var(--tx3)}
+.cal .ev{background:var(--cyan-d);border-color:var(--cyan);color:var(--cyan)}.cal .bk{background:var(--crim-d);border-color:var(--crim);color:var(--crim)}
+.gantt{font-size:11px}.gantt .gr{display:grid;grid-template-columns:170px 1fr;gap:6px;align-items:center;margin-bottom:4px}.gantt .tr{position:relative;height:14px;background:var(--s2);border-radius:3px}.gantt .b{position:absolute;top:0;height:14px;border-radius:3px;background:var(--cyan-d);border:1px solid var(--cyan)}.gantt .b.a{background:var(--amber-d);border-color:var(--amber)}.gantt .b.v{background:var(--vio-d);border-color:var(--vio)}
+.kpi{font-size:20px;font-weight:700}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.dg{background:var(--ok)}.da{background:var(--amber)}.dr{background:var(--crim)}
+textarea{width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:6px;color:var(--tx);font:12px/1.6 inherit;padding:6px 8px;resize:none}
+</style></head><body>
+
+<h1>项目交付各阶段页面设计 <span class="st s-q">v0.3 讨论稿</span></h1>
+<div class="sub">对应 <code>docs/项目交付整体框架.md</code> v0.3 · 6 个阶段 21 个节点 + 项目管理横线 · 每次客户会议都是“会前材料 → 会上确认 → 会后回流刷新” · 全部为虚拟客户 BANK-A（SOC 运营体系建设咨询，12 周）</div>
+<div class="row" style="margin-top:8px"><span class="st s-ok">绿 已完成</span><span class="st s-pt">黄 待你处理</span><span class="st s-r">红 阻断</span><span class="st s-no">灰 未到</span><span class="st s-q">紫 客户会议节点</span></div>
+<div class="toc">
+<a href="#p0">〇 工序总图与输出件</a><a href="#home">首页</a><a href="#s1">① 新建与合同</a><a href="#s2">② 知识预检</a><a href="#s3">③ 启动包</a><a href="#s3b">③ 启动会 PPT</a><a href="#s4">④ 启动会回流</a><a href="#s5">⑤ 授权</a>
+<a href="#s6a">⑥ 调研准备·问卷</a><a href="#s6b">⑥ 提纲与日程</a><a href="#s6c">⑥ 客户 Excel</a><a href="#s7">⑦ 资料与自评回收</a><a href="#s8">⑧ 现场访谈与观察</a><a href="#s10">⑨⑩ 补充与 D3</a>
+<a href="#s11">⑪ 差距判定</a><a href="#s13">⑫⑬ D4 与中期汇报</a><a href="#s14">⑭ 方案取舍</a><a href="#s15">⑮ 方案与路线图</a><a href="#s16">⑯ 制度包</a><a href="#s17">⑰ 方案评审回流</a>
+<a href="#s18">⑱⑲ 结项汇报与验收</a><a href="#s20">⑳ 数据处置</a><a href="#s21">㉑ 复盘沉淀</a><a href="#pm">项目管理</a></div>
+
+<!-- ================= 〇 工序总图 ================= -->
+<h2 id="p0">〇 工序总图（6 阶段 21 节点）与输出件</h2>
+<div class="map">
+ <div class="stg"><div class="h">0 立项</div>
+  <div class="nd">① 新建项目与合同导入<span class="o">→ 合同要点卡、初版主计划</span></div>
+  <div class="nd">② 知识预检<span class="o">→ 本项目知识补齐计划（进知识健康）</span></div></div>
+ <div class="stg"><div class="h">1 启动</div>
+  <div class="nd">③ 启动包（会前）<span class="o">→ 启动会 PPT、确认单、资料清单、授权与告知书</span></div>
+  <div class="nd m">④ 启动会回流与刷新<span class="o">→ 确认单签字、纪要；刷新计划、名单、日程、催收</span></div>
+  <div class="nd g">⑤ 授权书签回（关口）<span class="o">收客户资料前必须完成</span></div></div>
+ <div class="stg"><div class="h">2 调研</div>
+  <div class="nd">⑥ 调研准备<span class="o">→ 调研包：问卷 Excel + 访谈计划与提纲</span></div>
+  <div class="nd">⑦ 资料与自评回收<span class="o">→ 答案池、资料台账</span></div>
+  <div class="nd m">⑧ 现场访谈与观察<span class="o">→ 纪要（内部）、待补证</span></div>
+  <div class="nd">⑨ 访谈后补充<span class="o">→ 决定记录、定制项</span></div>
+  <div class="nd g">⑩ D3 事实清单与客户确认</div></div>
+ <div class="stg"><div class="h">3 分析</div>
+  <div class="nd">⑪ 差距判定<span class="o">→ 判定表</span></div>
+  <div class="nd">⑫ D4 差距分析报告</div>
+  <div class="nd m">⑬ 中期汇报与回流<span class="o">→ D4 客户确认版</span></div></div>
+ <div class="stg"><div class="h">4 设计</div>
+  <div class="nd">⑭ 方案取舍<span class="o">→ 取舍卡结果</span></div>
+  <div class="nd">⑮ 目标方案与实施路线图<span class="o">D5 + D7 合成一份导出</span></div>
+  <div class="nd">⑯ D6 制度包</div>
+  <div class="nd m">⑰ 方案评审与回流<span class="o">→ 定稿</span></div></div>
+ <div class="stg"><div class="h">5 验收结项</div>
+  <div class="nd m">⑱ 结项汇报<span class="o">→ D8 PPT</span></div>
+  <div class="nd g">⑲ 验收<span class="o">→ 验收单（含对照表）</span></div>
+  <div class="nd g">⑳ 数据处置与归档<span class="o">→ 数据处置确认书</span></div>
+  <div class="nd">㉑ 复盘与沉淀</div></div>
+</div>
+<div class="lane"><b>项目管理横线（贯穿全程，页头右上进入）：</b>主计划与关口预测 · 周报（按节点状态自动生成，审一下一键发）· 问题与风险 · 变更单（回流中的合同外需求自动成候选）· 催收（资料、确认、签字）</div>
+<div class="note"><b>客户会议统一模式（紫色节点）：</b>会前平台出材料和“请您确认”清单 → 会上逐项确认 → 会后在回流页逐项点“确认 / 改为… / 待定”（或导入纪要，Agent 抽取后人核对）→ 程序刷新下游，变化处标“需更新”。五次会议：启动会、现场访谈、中期汇报、方案评审会、结项汇报。</div>
+<table class="df" style="margin-top:10px">
+<tr><th style="width:90px">阶段</th><th>客户版主材料</th><th>附件 / 并入</th><th>内部材料（不交客户）</th><th style="width:130px">格式</th></tr>
+<tr><td>启动</td><td><b>启动会 PPT</b></td><td>范围与计划确认单（签字，含交付件与验收标准）、资料清单、客户数据授权与告知书；会后纪要附确认单后</td><td>—</td><td>PPT / Word / Excel</td></tr>
+<tr><td>调研</td><td><b>D3 调研事实清单</b>（客户确认）</td><td>调研包 = 自评问卷（Excel）+ 访谈计划与提纲（Word，按角色分节）</td><td>访谈纪要、观察记录</td><td>Excel / Word</td></tr>
+<tr><td>分析</td><td><b>D4 差距分析报告</b></td><td>发现表、热力图作附录；中期汇报 PPT 由 D4 抽页</td><td>判定表</td><td>Word / PPT</td></tr>
+<tr><td>设计</td><td><b>目标方案与实施路线图</b>（D5 + D7）</td><td>D6 制度包（独立文件）；评审 PPT 由方案抽页</td><td>取舍记录</td><td>Word / PPT</td></tr>
+<tr><td>验收结项</td><td><b>D8 结项汇报 PPT</b></td><td>验收单（含对照表）、数据处置确认书</td><td>复盘</td><td>PPT / Word</td></tr>
+</table>
+<div class="sub" style="margin-top:4px">精简：原单独的工作计划、组织与沟通机制文档并入启动会 PPT 与确认单；D5、D7 数据与质量门不变，只在导出时合成一份。</div>
+
+<!-- ================= 首页 ================= -->
+<h2 id="home">项目首页（工作台型）</h2>
+<div class="scrn"><div class="top"><div><span class="ttl">BANK-A · SOC 运营体系建设咨询</span> <span class="meta">银行 · 中国大陆 · 标准档 · 第 3 周 / 12 周</span></div><div class="row"><span class="lnk">项目资料 ▾</span><span class="lnk">项目管理 ▾</span><span class="lnk">成员</span></div></div>
+<div style="padding:12px 16px;display:flex;gap:6px">
+ <div class="stp k" style="flex:1"><b>0 立项</b> ✓</div><div class="stp k" style="flex:1"><b>1 启动</b> ✓ 确认单已签 · 授权已签回</div><div class="stp a" style="flex:1.4"><b>2 调研</b> ⑦ 回收中 · ⑧ 访谈 4/6 场</div><div class="stp" style="flex:1"><b>3 分析</b></div><div class="stp" style="flex:1"><b>4 设计</b></div><div class="stp" style="flex:1"><b>5 验收结项</b></div></div>
+<div class="grid" style="grid-template-columns:1.4fr 1fr;padding:0 16px 14px">
+ <div><h3>现在要你做（3）</h3>
+  <div class="card a"><div class="row sp"><b>明天 2 场访谈：确认提纲重点</b><span class="btn">去处理</span></div><div class="t3">调研 · ⑧ · 运维部、数据中心；Agent 已按自评冲突标出 5 个追问点</div></div>
+  <div class="card a"><div class="row sp"><b>客户资料 3 项逾期</b><span class="btn">去催收</span></div><div class="t3">调研 · ⑦ · 值班记录、告警处置台账、外包合同；催收函已拟好，一键发接口人</div></div>
+  <div class="card a"><div class="row sp"><b>本周周报待发</b><span class="btn">审一下</span></div><div class="t3">项目管理 · 按节点状态自动生成</div></div></div>
+ <div><h3>下一个客户会议与关口</h3>
+  <div class="box"><div class="row sp"><span><span class="st s-q">会</span> 中期汇报</span><span class="t3">计划 12-26 · 预测按期</span></div><div class="t3" style="margin-top:4px">关口 调研 → 分析：D3 客户确认（计划 12-19）</div></div>
+  <h3 style="margin-top:10px">知识与资料</h3>
+  <div class="box"><span class="dot dg"></span>9 / 11 章知识可写 · <span class="dot da"></span>2 章补齐中（计划 12-20 前，D4 起草前）<br><span class="dot dg"></span>客户资料 31 / 36 到位 · 3 逾期 · 2 不适用</div></div></div></div>
+
+<!-- ================= ① ================= -->
+<h2 id="s1">0 立项 · ① 新建项目与合同导入</h2>
+<div class="scrn"><div class="top"><div class="ttl">新建项目</div><div class="meta">合同是立项唯一必需输入；导入后抽取要点卡，原文按约定删除</div></div>
+<div class="lay"><div class="wk">
+ <div class="steps"><div class="stp k">1 上传合同 ✓</div><div class="stp a">2 核对合同要点</div><div class="stp">3 定项目经理与成员</div><div class="stp">4 创建</div></div>
+ <div class="grid g2">
+  <div class="fld">客户代号 <b>BANK-A</b><span class="src">来自合同首页</span></div><div class="fld">行业 / 地域 <b>银行 · 中国大陆</b><span class="src">合同第 1 条</span></div>
+  <div class="fld">产品 <b>SOC 运营体系建设咨询</b><span class="src">合同第 2 条 · 匹配产品基线</span></div><div class="fld">档位（初判）<b>标准档</b><span class="src">启动会确认</span></div>
+  <div class="fld">合同周期 <b>12 周</b><span class="src">合同第 5 条</span></div><div class="fld">付款节点 <b>启动 30% · D4 30% · 验收 40%</b><span class="src">合同第 7 条</span></div></div>
+ <div style="margin-top:8px" class="t2">范围（合同原意，通栏，自动增高）<span class="sub"> 来自合同第 3 条</span></div>
+ <textarea rows="4">评估甲方安全运营中心现状（组织、流程、告警分级、平台与数据源、度量），对照行业监管要求进行差距分析，设计目标运营模型并编制配套制度与实施路线图。不含：SIEM 产品选型与采购、分支机构现场调研。</textarea>
+ <div style="margin-top:8px" class="t2">交付件与验收标准 <span class="sub">逐条抽取，⑲ 验收时逐条对照</span></div>
+ <table class="df"><tr><th>合同交付件</th><th>验收标准</th><th>对应平台交付件</th></tr>
+ <tr><td>现状评估与差距分析报告</td><td>经甲方确认</td><td>D4</td></tr><tr><td>运营体系设计方案及路线图</td><td>经甲方评审通过</td><td>D5 + D7</td></tr><tr><td>制度文件 3 份及表单</td><td>经甲方评审通过</td><td>D6</td></tr><tr class="hl"><td>培训 1 次</td><td>未写</td><td><span class="st s-pt">平台无对应，标为项目管理任务</span></td></tr></table>
+</div><div class="pv"><div class="cap">只放待你处理</div>
+ <div class="card a">存疑 1 处：“培训 1 次”无验收标准，建议启动会确认（已加入 A 类确认项）</div>
+ <div class="card c">初版主计划已按 12 周和产品基线排好，启动会后会重排</div>
+ <div class="card">售前材料（选填）：拖入纪要或方案，用于背景与目标</div>
+ <div class="sub">合同原文抽取后按删除约定处理，要点卡留在“项目资料”，可查可改。</div></div></div></div>
+
+<!-- ================= ② ================= -->
+<h2 id="s2">0 立项 · ② 知识预检（自动跑，人只看短板）</h2>
+<div class="scrn"><div class="top"><div class="ttl">知识预检 · SOC × 银行 × 中国大陆</div><div class="meta">来源：知识中心对账（B70）· 创建项目后自动生成</div></div>
+<div class="lay"><div class="wk">
+ <table class="df"><tr><th>交付件 · 章节</th><th>可写状态</th><th>缺什么</th><th>哪天要用（按主计划）</th><th>处理</th></tr>
+ <tr><td>D2 · 访谈提纲：告警研判</td><td><span class="dot dg"></span>可写</td><td>—</td><td>12-09</td><td></td></tr>
+ <tr class="hl"><td>D4 · 告警分级</td><td><span class="dot da"></span>勉强</td><td>实践层缺银行业样例</td><td>12-22</td><td><span class="st s-pr">已进补齐计划</span></td></tr>
+ <tr class="hl"><td>D5 · 人员测算</td><td><span class="dot dr"></span>不足</td><td>测算方法版本过时；缺 7×24 值守模型</td><td>01-05</td><td><span class="btn">生成补齐</span></td></tr>
+ <tr><td>D6 · 值班管理规程</td><td><span class="dot dg"></span>可写</td><td>—</td><td>01-12</td><td></td></tr></table>
+ <div class="note"><b>补齐计划怎么走：</b>点“生成补齐”→ 按“哪天要用”倒排期限，生成知识补齐任务，推到知识中心“知识健康 · 导入计划”（同一份数据，两边都能看进度）→ 知识专家按队列处理 → 状态回显到这里。项目不卡；到了起草日仍不足的章节只出骨架。</div>
+</div><div class="pv"><div class="cap">你可以补一点（选填）</div>
+ <div class="card">对“7×24 值守模型”有过往经验？一句话补充，或把自有资料投进投料箱，作为候选给知识中心</div>
+ <div class="box"><div class="kpi">9 / 11</div><div class="t3">章节可写 · 2 章补齐中</div></div></div></div></div>
+
+<!-- ================= ③ ================= -->
+<h2 id="s3">1 启动 · ③ 启动包（会前）</h2>
+<div class="scrn"><div class="top"><div><span class="ttl">启动包（会前版）</span> <span class="meta">启动会 12-02 · 客户项目负责人：待确认</span></div><div class="row"><span class="btn g">重新生成</span><span class="btn">导出全部（PPT + Word + Excel）</span></div></div>
+<div class="lay"><div class="rail"><div class="cap">1 启动</div><div class="rn on"><span class="ci a">3</span>启动包（会前）</div><div class="rn"><span class="ci n">4</span>启动会回流与刷新</div><div class="rn"><span class="ci n">5</span>授权书签回</div></div>
+<div class="wk">
+ <div class="steps"><div class="stp k">1 核对带入信息 ✓</div><div class="stp a">2 改“请您确认”建议值</div><div class="stp">3 内部评审签字</div><div class="stp">4 导出发客户</div></div>
+ <div class="grid g4" style="margin-bottom:12px">
+  <div class="box"><b>启动会 PPT</b> <span class="st s-q">主材料</span><div class="t3">14 页 · 含“请您确认”页</div><span class="lnk">预览 ›</span></div>
+  <div class="box"><b>范围与计划确认单</b><div class="t3">Word 2 页 · 会后定稿签字</div><span class="lnk">预览 ›</span></div>
+  <div class="box"><b>资料清单</b><div class="t3">Excel · 36 项 · 按产品基线生成</div><span class="lnk">预览 ›</span></div>
+  <div class="box"><b>客户数据授权与告知书</b><div class="t3">Word · 标准档版 · 会上说明、会后签回</div><span class="lnk">预览 ›</span></div></div>
+ <h3>请您确认清单（A～G，平台预填建议值；这张清单就是 PPT 的确认页，也是会后回流页）</h3>
+ <table class="df"><tr><th style="width:110px">类别</th><th>确认项</th><th>建议值（可改）</th><th>来源</th><th>会后用于</th></tr>
+ <tr><td>A 范围</td><td>组织范围</td><td>总行科技部、数据中心；不含分支机构</td><td class="t3">合同第 3 条</td><td class="t3">各交付件范围</td></tr>
+ <tr class="hl"><td>A 范围</td><td>“培训 1 次”验收标准</td><td>培训签到表 + 满意度反馈</td><td class="t3">Agent 建议</td><td class="t3">⑲ 验收</td></tr>
+ <tr><td>B 周期</td><td>客户不可用时段</td><td>12-28～01-03 年终决算封网</td><td class="t3">行业惯例 · 待确认</td><td class="t3">主计划重排</td></tr>
+ <tr><td>C 接口人</td><td>日常接口人 / 各条线接口人</td><td>待客户指定（6 个条线）</td><td class="t3">—</td><td class="t3">通讯录、催收</td></tr>
+ <tr><td>D 调研</td><td>受访角色</td><td>SOC 负责人、值班员、运维、网络、应用、外包管理 6 类</td><td class="t3">产品基线</td><td class="t3">访谈日程与提纲</td></tr>
+ <tr><td>E 数据与授权</td><td>档位 / 授权书签署人</td><td>标准档 / 信息科技部负责人</td><td class="t3">合同初判</td><td class="t3">授权关口</td></tr>
+ <tr><td>F 期望与约束</td><td>本期最关注</td><td>夜间值守与告警误报</td><td class="t3">售前纪要</td><td class="t3">定制项、D4 口径</td></tr>
+ <tr><td>G 沟通</td><td>例会与周报</td><td>每周五例会；周报周四发</td><td class="t3">默认</td><td class="t3">周报节奏</td></tr></table>
+</div><div class="pv"><div class="cap">只放待你处理</div>
+ <div class="card a">存疑 1：背景中“先摸清研判链路”为 Agent 归纳，合同未写</div>
+ <div class="card a">与黄金样例差异 2：不含分支；周期 12 周（样例 10 周）</div>
+ <div class="card c">质量门：程序规则 12/12 · 评审 Agent 无阻断</div>
+ <div class="card">启动会议程已含“授权书说明与签署安排”</div></div></div></div>
+
+<h2 id="s3b">1 启动 · ③ 启动会 PPT 结构（导出预览）</h2>
+<div class="grid" style="grid-template-columns:repeat(7,1fr)">
+ <div class="slide"><b>封面</b><br>BANK-A SOC 运营体系建设咨询 · 项目启动会<span class="n">1</span></div>
+ <div class="slide"><b>项目背景与目标</b><br>Agent 成段写，标来源<span class="n">2</span></div>
+ <div class="slide"><b>范围</b><br>包含 / 不包含 表<span class="n">3</span></div>
+ <div class="slide"><b>方法与阶段</b><br>5 阶段 · 每阶段产出<span class="n">4</span></div>
+ <div class="slide"><b>主计划</b><br>甘特 · 里程碑 · 5 次会议<span class="n">5</span></div>
+ <div class="slide"><b>交付件与验收标准</b><span class="n">6</span></div>
+ <div class="slide"><b>项目组织</b><br>双方组织图 · 接口人待填<span class="n">7</span></div>
+ <div class="slide"><b>沟通机制</b><br>例会、周报、升级路径<span class="n">8</span></div>
+ <div class="slide"><b>调研安排</b><br>受访角色 · 访谈初排 · 现场观察<span class="n">9</span></div>
+ <div class="slide"><b>资料清单摘要</b><br>36 项按领域 · 详见 Excel<span class="n">10</span></div>
+ <div class="slide"><b>数据保护与授权</b><br>我们怎么处理贵方资料<span class="n">11</span></div>
+ <div class="slide q"><b>请您确认（A～G）</b><br>建议值 · 确认 · 修改<span class="n">12–13</span></div>
+ <div class="slide"><b>下一步</b><br>两周内事项与责任人<span class="n">14</span></div>
+ <div class="slide" style="border-style:dashed"><b>模板</b><br>公司启动会专用模板（A53）· python-pptx 本地生成</div></div>
+
+<!-- ================= ④ ================= -->
+<h2 id="s4">1 启动 · ④ 启动会回流与刷新（问答型 + 影响预览）</h2>
+<div class="scrn"><div class="top"><div><span class="ttl">启动会回流</span> <span class="meta">12-02 已开 · 逐项点选，或导入会议纪要由 Agent 先填</span></div><div class="row"><span class="btn g">导入纪要</span><span class="btn p">确认并刷新</span></div></div>
+<div class="lay"><div class="rail"><div class="cap">1 启动</div><div class="rn"><span class="ci k">✓</span>启动包（会前）</div><div class="rn on"><span class="ci m">4</span>启动会回流与刷新</div><div class="rn"><span class="ci n">5</span>授权书签回</div></div>
+<div class="wk">
+ <div class="row sp"><span class="t2">26 项 · 已确认 19 · 改动 5 · 待定 2</span><span class="sub">Agent 已从纪要预填，标 ◆ 的请核对</span></div>
+ <table class="df" style="margin-top:6px"><tr><th style="width:90px">类别</th><th>确认项</th><th>会前建议值</th><th style="width:300px">会上结果</th></tr>
+ <tr><td>A 范围</td><td>组织范围</td><td>总行科技部、数据中心</td><td><span class="opt">确认</span> <span class="opt on">改为</span> <b>+ 信用卡中心 SOC 值班组</b> ◆</td></tr>
+ <tr><td>B 周期</td><td>不可用时段</td><td>12-28～01-03</td><td><span class="opt on">确认</span> 另加 <b>12-15 当周不能访谈</b> ◆</td></tr>
+ <tr><td>C 接口人</td><td>日常接口人</td><td>待指定</td><td><b>KH-01（信息科技部安全室）</b></td></tr>
+ <tr><td>D 调研</td><td>资料清单</td><td>36 项</td><td>33 项可提供 · 2 项无（替代：抽样截图）· 1 项不适用</td></tr>
+ <tr><td>E 授权</td><td>签署</td><td>标准档</td><td><span class="opt on">确认</span> 授权书 12-06 前签回</td></tr>
+ <tr class="hl"><td>F 期望</td><td>额外需求</td><td>—</td><td><b>希望加一次值班员培训</b> ◆ <span class="st s-pt">合同外</span></td></tr>
+ <tr class="hl"><td>F 期望</td><td>口径敏感点</td><td>—</td><td><span class="opt">待定</span> 外包值班质量是否点名</td></tr></table>
+</div><div class="pv"><div class="cap">确认后自动刷新（预览）</div>
+ <div class="card c"><b>主计划</b>：访谈避开 12-15 当周，调研阶段 +3 天；关口 D3 改 12-19（仍按期）</div>
+ <div class="card c"><b>访谈日程</b>：按受访名单与窗口自动排 7 场（多出信用卡中心 1 场）</div>
+ <div class="card c"><b>通讯录与催收</b>：KH-01 为催收对象；33 项资料按承诺日期进催收计划</div>
+ <div class="card c"><b>范围</b>：确认单定稿；D2～D5 标“需更新”</div>
+ <div class="card a"><b>变更单候选</b>：值班员培训（合同外）→ 项目管理 · 变更单</div>
+ <div class="card"><b>待定 2 项</b>：进项目管理问题清单，⑨ 访谈后再定</div></div></div></div>
+
+<!-- ================= ⑤ ================= -->
+<h2 id="s5">1 启动 · ⑤ 授权书签回（关口：收客户资料之前）</h2>
+<div class="scrn"><div class="top"><div class="ttl">授权</div><div class="meta">《客户数据授权与告知书》一份：告知 + 授权要点；严格档条款勾选生效（模板待法务审核）</div></div>
+<div class="lay"><div class="wk">
+ <div class="gate">授权书未签回：调研的“资料与自评回收”“访谈纪要录入”入口已灰；起草、发空白问卷与资料清单不受影响。</div>
+ <div class="grid g2"><div class="fld">档位 <b>标准档</b><span class="src">启动会确认</span></div><div class="fld">签署人 <b>信息科技部负责人</b><span class="src">启动会确认</span></div>
+ <div class="fld">承诺签回 <b>12-06</b> · 已提醒 1 次</div><div class="fld">严格档条款 <b>不适用</b></div></div>
+ <div style="margin-top:12px" class="drop box" align="center">拖入签字页扫描件 · Agent 核验签字、日期、档位与项目一致 → 关口变绿，入口解锁</div>
+</div><div class="pv"><div class="cap">后台照记（只读）</div>
+ <div class="card">授权台账：告知 ✓ · 处理授权 ✓ · 经验积累 ✓ · 保留期 结项后 30 天</div>
+ <div class="sub">红线 5 与告知书承诺不变；结项时 ⑳ 按此台账兑现删除 / 返还。</div></div></div></div>
+
+<!-- ================= ⑥ 问卷 ================= -->
+<h2 id="s6a">2 调研 · ⑥ 调研准备 · 自评问卷（只看本项目差异，可增删改）</h2>
+<div class="scrn"><div class="top"><div><span class="ttl">调研准备</span> <span class="meta">资料清单 · <b style="color:var(--cyan)">自评问卷</b> · 访谈提纲 · 访谈日程</span></div><div class="row"><span class="btn g">从题库加题</span><span class="btn">导出客户 Excel</span></div></div>
+<div class="lay"><div class="rail"><div class="cap">领域（题数 · 改动）</div>
+ <div class="rn on">组织与人员 18 · <span style="color:var(--amber)">3</span></div><div class="rn">运营流程 24 · 1</div><div class="rn">告警分级 16 · 2</div><div class="rn">平台与数据源 20</div><div class="rn">度量指标 10</div>
+ <div class="cap" style="margin-top:10px">视图</div><div class="rn on">只看改动（6）</div><div class="rn">全部 88 题</div></div>
+<div class="wk">
+ <table class="df"><tr><th>题号</th><th>题干（客户看到的）</th><th>答题方式</th><th>谁填</th><th>改动</th><th></th></tr>
+ <tr class="hl"><td>Q-ORG-03</td><td>贵行 SOC 夜间（22:00–8:00）由谁值守？请选择并说明人数。</td><td>单选 + 数字</td><td>SOC 负责人</td><td><span class="st s-pt">Agent 改写</span> 原题“是否 7×24 值守”</td><td class="lnk">改 · 恢复</td></tr>
+ <tr class="hl"><td>Q-ORG-19</td><td>信用卡中心值班组与总行 SOC 的分工是什么？</td><td>文本</td><td>信用卡中心</td><td><span class="st s-pr">新增</span> 来自启动会范围变化</td><td class="lnk">改 · 删</td></tr>
+ <tr class="dl"><td>Q-ORG-11</td><td>分支机构安全员配置情况</td><td>表格</td><td>—</td><td><span class="st s-no">已删</span> 理由：分支不在范围</td><td class="lnk">恢复</td></tr>
+ <tr><td>Q-ORG-07</td><td>值班交接是否有书面记录？请附近 1 个月样例。</td><td>是否 + 证据</td><td>值班员</td><td><span class="st s-pt">重点深挖</span></td><td class="lnk">改</td></tr></table>
+ <div class="note"><b>为什么不逐题评审：</b>题库已经知识专家认可，评审 Agent 再查一遍；顾问只看本项目差异（改写、新增、删除）。删除须写一句理由；改动作为候选回知识中心（B73 校准）。</div>
+</div><div class="pv"><div class="cap">右栏 · 选中题详情</div>
+ <div class="box">Q-ORG-03 · 关联评估项 E-ORG-02 值守模式<br><span class="t3">依据：行业监管关于连续监测的要求（知识中心条目）</span><br><span class="t3">答案去向：答案池 → D3 F-0xx</span></div>
+ <div class="card c" style="margin-top:8px">质量门：每题可追溯评估项 ✓ · 无机密级索取 ✓（不索要口令、IP 规划）</div></div></div></div>
+
+<!-- ================= ⑥ 提纲与日程 ================= -->
+<h2 id="s6b">2 调研 · ⑥ 调研准备 · 访谈提纲与日程（日程由启动会回流自动排）</h2>
+<div class="scrn"><div class="top"><div><span class="ttl">调研准备</span> <span class="meta">资料清单 · 自评问卷 · <b style="color:var(--cyan)">访谈提纲 · 访谈日程</b></span></div><div class="row"><span class="btn">一键发客户接口人确认日程</span></div></div>
+<div class="lay"><div class="wk" style="flex:1.1">
+ <h3>访谈提纲（按受访角色，一角色一张卡）</h3>
+ <div class="card c"><div class="row sp"><b>SOC 负责人 · 90 分钟</b><span class="lnk">展开 · 改</span></div><div class="t3">目的：值守模式、告警研判链路、考核 · 主问题 9 · 追问 14 · 现场要看：值班表、研判记录</div><div style="margin-top:4px"><span class="tag">重点深挖</span>夜间研判时限（自评与售前说法不一）</div></div>
+ <div class="card"><div class="row sp"><b>值班员 · 60 分钟</b><span class="lnk">展开 · 改</span></div><div class="t3">主问题 7 · 追问 10 · 现场观察：交接班、告警处置演示</div></div>
+ <div class="card"><div class="row sp"><b>信用卡中心值班组 · 60 分钟</b><span class="st s-pr">启动会新增</span></div><div class="t3">按“值班员”模板派生，Agent 加 2 题分工问题</div></div>
+ <div class="sub">增删改同问卷：只显示改动；从题库加题；删除写理由；恢复标准版。</div></div>
+<div class="wk" style="border-left:1px solid var(--ln)">
+ <h3>访谈日程（自动排，可拖动）</h3>
+ <div class="cal"><div class="hd"></div><div class="hd">12-08 一</div><div class="hd">12-09 二</div><div class="hd">12-10 三</div><div class="hd">12-11 四</div><div class="hd">12-12 五</div>
+ <div class="hd">上午</div><div class="ev">SOC 负责人</div><div class="ev">运维</div><div class="ev">网络</div><div class="ev">信用卡中心</div><div>补访</div>
+ <div class="hd">下午</div><div class="ev">值班员 + 观察</div><div class="ev">应用</div><div class="ev">外包管理</div><div></div><div class="bk">客户例会</div></div>
+ <div class="t3" style="margin-top:8px">排法：受访名单（④ 回流）× 现场窗口（④）× 不可用时段 × 先管理后执行。人只做两件事：拖动微调；发客户确认。客户确认后状态回填，变化进主计划。</div>
+ <div class="row" style="margin-top:8px"><span class="st s-ok">已确认 5</span><span class="st s-pt">待客户确认 2</span></div></div></div></div>
+
+<!-- ================= ⑥ Excel ================= -->
+<h2 id="s6c">2 调研 · ⑥ 交给客户的 Excel 设计（问卷与资料清单同一套版式）</h2>
+<div class="grid g2">
+<div class="xl"><div class="tabs"><span class="on">封面与说明</span><span>填写进度</span><span>1 组织与人员</span><span>2 运营流程</span><span>3 告警分级</span><span>…</span><span>资料清单</span></div>
+ <div style="padding:10px"><b style="font-size:14px">BANK-A SOC 运营现状自评问卷</b><div class="t3">请于 12-12 前填写 · 有疑问联系项目接口人</div>
+ <ul style="font-size:11.5px;margin:6px 0;padding-left:16px"><li>黄色格为必填，下拉选择即可；不清楚请选“不确定”，现场再沟通</li><li>证据列只写文件名，文件另行提供；<b>请勿填写口令、密钥、IP 地址规划、个人信息</b></li><li>每个分页顶部显示本页填写进度</li></ul></div></div>
+<div class="xl"><div class="tabs"><span>封面与说明</span><span>填写进度</span><span class="on">1 组织与人员</span><span>…</span></div>
+ <table><tr><th class="hid">编号(隐藏)</th><th>题目</th><th>回答</th><th>说明</th><th>证据文件名</th></tr>
+ <tr><td class="hid">Q-ORG-03</td><td>夜间由谁值守？</td><td class="req">▾ 外包驻场</td><td class="req">2 人</td><td>值班表_11月.xlsx</td></tr>
+ <tr><td class="hid">Q-ORG-07</td><td>交接是否有书面记录？</td><td class="req">▾ 部分有</td><td></td><td></td></tr>
+ <tr><td class="hid">Q-ORG-19</td><td>信用卡中心分工</td><td colspan="3" class="req"></td></tr></table>
+ <div class="t3" style="padding:6px 8px">导回平台时按隐藏编号逐题对上；改过题面或加删行也能识别。版式由 XlsxWriter 本地生成（已装依赖）。</div></div></div>
+<div class="note"><b>两种填写方式：</b>① 客户自填：导出这份 Excel → 客户填写 → ⑦ 导回；② 顾问代填：调研助手（全屏），现场或远程逐题录入。客户在线填写需对外开放平台访问，属新增暴露面，本期不做（待负责人确认）。</div>
+
+<!-- ================= ⑦ ================= -->
+<h2 id="s7">2 调研 · ⑦ 资料与自评回收（客户资料唯一入口）</h2>
+<div class="scrn"><div class="top"><div class="ttl">资料与自评回收</div><div class="row"><span class="btn g">催收（3 项逾期，函已拟好）</span><span class="btn p">导入文件</span></div></div>
+<div class="lay"><div class="wk">
+ <div class="box" style="text-align:center;margin-bottom:10px">拖入客户回填的问卷 Excel、资料清单 Excel 或资料文件（可多份）· 先过机密级检测（guard），再按编号或文件名挂到清单项</div>
+ <table class="df"><tr><th>资料清单项</th><th>提供人</th><th>承诺日期</th><th>状态</th><th>已挂文件</th></tr>
+ <tr><td>R-01 SOC 组织架构与岗位说明</td><td>KH-01</td><td>12-05</td><td><span class="st s-ok">已入库</span></td><td>组织架构.pdf</td></tr>
+ <tr><td>R-07 近 1 个月值班记录</td><td>KH-03</td><td>12-06</td><td><span class="st s-r">逾期 2 天</span></td><td>—</td></tr>
+ <tr class="hl"><td>R-12 告警处置台账</td><td>KH-03</td><td>12-08</td><td><span class="st s-pt">已收未传</span> 客户已邮件发出，待你上传</td><td>—</td></tr>
+ <tr><td>R-15 SIEM 数据源清单</td><td>KH-04</td><td>12-08</td><td><span class="st s-pt">guard 拦截</span> 含 IP 段，已退回请脱敏</td><td>—</td></tr>
+ <tr><td>R-21 外包合同 SLA 条款</td><td>KH-01</td><td>—</td><td><span class="st s-no">替代</span> 只提供 SLA 摘录</td><td>SLA摘录.docx</td></tr>
+ <tr><td>自评问卷（6 份）</td><td>各条线</td><td>12-12</td><td><span class="st s-pr">4 / 6 已导入</span></td><td>答案池 212 条</td></tr></table>
+</div><div class="pv"><div class="cap">状态只有五种</div>
+ <div class="t2" style="font-size:12px">未提供 · 已收未传 · 已入库 · 替代 / 不适用 · 被拦截（退回）</div>
+ <div class="card c" style="margin-top:8px">Agent 已从 4 份问卷和 18 份文件抽取事实 → 答案池；与自评冲突 6 处，已推到 ⑧ 作追问点</div>
+ <div class="card">“已收未传”= 客户通过邮件等渠道已发给顾问、还没上传平台的资料，提醒你上传</div></div></div></div>
+
+<!-- ================= ⑧ ================= -->
+<h2 id="s8">2 调研 · ⑧ 现场访谈与观察（现场型，全屏，可离线）</h2>
+<div class="scrn"><div class="top"><div><span class="ttl">现场 · 12-08 上午 · SOC 负责人（KH-02）</span> <span class="meta">90 分钟 · 已进行 38 分钟</span></div><div class="row"><span class="btn g">观察记录</span><span class="btn p">结束本场</span></div></div>
+<div class="lay"><div class="rail"><div class="cap">今日日程</div><div class="rn on"><span class="ci a">●</span>09:30 SOC 负责人</div><div class="rn"><span class="ci n">○</span>14:00 值班员 + 观察</div>
+ <div class="cap" style="margin-top:10px">本场进度</div><div class="t3" style="font-size:12px">主问题 5 / 9 · 追问 3 · 要证据 2</div></div>
+<div class="wk">
+ <div class="card c"><b>主问题 5：夜间告警从产生到研判完成通常多久？</b>
+  <div class="row" style="margin:6px 0"><span class="opt">符合</span><span class="opt on">部分</span><span class="opt">不符合</span><span class="opt">不清楚</span><span class="opt on">要证据</span></div>
+  <textarea rows="2">制度要求 30 分钟；负责人承认夜间外包只做转派，次日上午才研判。</textarea>
+  <div class="t3">追问（Agent 建议）：夜间转派的判定标准是什么？是否有超时考核？</div></div>
+ <div class="card v"><b>观察记录</b>（由评估项生成观察点）<div class="t3">O-03 交接班过程 · O-05 告警处置演示 · O-08 工单系统超时统计页</div>
+  <div class="row" style="margin-top:4px"><span class="tag">O-05</span>演示 1 条高危告警：分派 4 分钟，研判记录无结论字段 · 证据编号 EV-031（截图留客户现场）</div></div>
+</div><div class="pv"><div class="cap">现场提示</div>
+ <div class="card r"><b>与自评冲突</b>：Q-ORG-03 自评“7×24 自有人员值守”，本场说夜间外包</div>
+ <div class="card a"><b>guard</b>：录入中出现疑似 IP 地址，已打码，原文不入平台</div>
+ <div class="card">结束本场 → Agent 整理纪要（内部）→ 待补证清单自动进 ⑦ 催收 → 冲突进 ⑨</div></div></div></div>
+
+<!-- ================= ⑨⑩ ================= -->
+<h2 id="s10">2 调研 · ⑨ 访谈后补充 与 ⑩ D3 事实清单客户确认</h2>
+<div class="grid g2">
+<div class="scrn"><div class="top"><div class="ttl">⑨ 访谈后补充 · 第 1 / 4 处</div><div class="meta">只问访谈后才知道的（问答型，详见示意 35）</div></div>
+ <div style="padding:12px 16px"><b>告警研判时限：制度 30 分钟，实际夜间次日研判。以哪个为准写进事实清单？</b>
+ <div class="t3">证据：访谈 I-02-05 · 观察 EV-031 · 自评 Q-ORG-03</div>
+ <div class="row" style="margin:8px 0"><span class="opt">按制度口径</span><span class="opt">按实际</span><span class="opt on">两者都写，标“执行偏差”</span><span class="opt">再补证</span></div>
+ <div class="t3">启动会待定项也在这里定：外包值班质量是否点名 → <span class="opt">点名</span> <span class="opt on">写“值守能力不足”</span></div></div></div>
+<div class="scrn"><div class="top"><div class="ttl">⑩ D3 事实清单 · 客户确认</div><div class="row"><span class="btn">导出客户确认版 Excel</span><span class="btn g">导入客户反馈</span></div></div>
+ <div style="padding:12px 16px"><div class="row"><span class="st s-ok">已确认 186</span><span class="st s-pt">客户异议 4</span><span class="st s-no">待客户 22</span></div>
+ <table class="df" style="margin-top:6px"><tr><th>事实</th><th>证据</th><th>客户意见</th><th>处理</th></tr>
+ <tr class="hl"><td>F-031 夜间告警次日研判（执行偏差）</td><td>I-02-05 · EV-031</td><td>“只是个别情况”</td><td><span class="opt on">补证：调 1 个月工单超时统计</span></td></tr>
+ <tr><td>F-044 交接记录不完整</td><td>R-07</td><td>认可</td><td><span class="st s-ok">✓</span></td></tr></table>
+ <div class="t3" style="margin-top:6px">客户版只含事实与证据编号，不含判断；全部确认后关口变绿，进入分析。</div></div></div></div>
+
+<!-- ================= ⑪ ================= -->
+<h2 id="s11">3 分析 · ⑪ 差距判定（清单型：程序初判，人只看例外）</h2>
+<div class="scrn"><div class="top"><div><span class="ttl">差距判定</span> <span class="meta">评估项 96 · 程序初判 96 · 需你看 11</span></div><div class="row"><span class="opt on">只看需你看的（11）</span><span class="opt">全部</span></div></div>
+<div class="lay"><div class="wk">
+ <table class="df"><tr><th>评估项</th><th>依据（知识中心）</th><th>相关事实</th><th>初判</th><th>为什么要你看</th><th>你的判定</th></tr>
+ <tr class="hl"><td>E-ORG-02 连续监测值守</td><td>行业监管 · 连续监测要求</td><td>F-031、F-033</td><td>不符合</td><td>高风险，影响 D8 结论</td><td><span class="opt on">不符合</span><span class="opt">部分</span></td></tr>
+ <tr class="hl"><td>E-ALT-05 告警分级标准</td><td>公司方法 · 告警分级四级</td><td>F-052</td><td>部分</td><td>单一来源，置信低</td><td><span class="opt">部分</span><span class="opt on">再补证</span></td></tr>
+ <tr class="hl"><td>E-MET-02 研判时效度量</td><td>公司实践 · 银行样例（勉强）</td><td>F-060</td><td>不符合</td><td>知识勉强（② 补齐中）</td><td><span class="opt on">不符合</span></td></tr>
+ <tr><td>E-PLT-01 数据源覆盖</td><td>公司方法</td><td>F-071～F-075</td><td>部分</td><td class="t3">—（已自动通过）</td><td></td></tr></table>
+</div><div class="pv"><div class="cap">判定概览</div>
+ <div class="box"><div class="row"><span class="st s-r">不符合 21</span><span class="st s-pt">部分 38</span><span class="st s-ok">符合 33</span><span class="st s-no">不适用 4</span></div></div>
+ <div class="card c" style="margin-top:8px">每个“不符合 / 部分”自动生成发现卡（现状、差距、依据、影响、风险等级、整改方向），⑫ 起草 D4 直接用</div>
+ <div class="sub">资质边界：只写“差距分析、符合性初判”，不出测评或认证结论。</div></div></div></div>
+
+<!-- ================= ⑫⑬ ================= -->
+<h2 id="s13">3 分析 · ⑫ D4 差距分析报告 与 ⑬ 中期汇报回流</h2>
+<div class="grid g2">
+<div class="scrn"><div class="top"><div class="ttl">⑫ D4 差距分析报告（文稿型，同 D1 工作页骨架）</div><div class="row"><span class="btn">导出 Word</span><span class="btn g">生成中期汇报 PPT</span></div></div>
+ <div style="padding:12px 16px"><div class="row"><span class="tag">● 1 摘要</span><span class="tag">● 2 现状</span><span class="tag">● 3 告警与研判</span><span class="tag" style="color:var(--amber)">● 4 度量（勉强）</span><span class="tag">● 5 整改优先级</span><span class="tag">附录 发现表 · 热力图</span></div>
+ <div class="card a" style="margin-top:8px">只放待你处理：校准优先级 3 条（高 → 中？）· 存疑 2 句 · 第 4 章知识勉强已出骨架</div>
+ <div class="t3">中期汇报 PPT 由 D4 抽页：结论 1 页 + 热力图 + 前 5 项高风险 + 请您确认（发现、优先级、口径）</div></div></div>
+<div class="scrn"><div class="top"><div class="ttl"><span class="st s-q">会</span> ⑬ 中期汇报回流</div><div class="row"><span class="btn g">导入纪要 / 客户批注 Word</span><span class="btn p">确认并刷新</span></div></div>
+ <div style="padding:12px 16px"><table class="df"><tr><th>客户意见</th><th>涉及</th><th>处理</th></tr>
+ <tr class="hl"><td>“夜间研判”降为中风险，理由已有外包 SLA</td><td>发现 G-03</td><td><span class="opt">接受</span><span class="opt on">不接受，补证据说明</span><span class="opt">改措辞</span></td></tr>
+ <tr><td>希望补一章与同业对比</td><td>D4 新章</td><td><span class="opt on">接受（知识可写 ✓）</span><span class="opt">变更单</span></td></tr>
+ <tr><td>不在报告中点名外包商</td><td>口径</td><td><span class="opt on">接受 → 定制项</span></td></tr></table>
+ <div class="t3" style="margin-top:6px">刷新：D4 改稿 → 客户确认版；变化标到 D5 / D7 / D8；新增需求可转变更单。</div></div></div></div>
+
+<!-- ================= ⑭ ================= -->
+<h2 id="s14">4 设计 · ⑭ 方案取舍（问答型：先定约束，再选方案）</h2>
+<div class="scrn"><div class="top"><div class="ttl">方案取舍 · 第 2 / 5 题</div><div class="meta">约束来自 ④ 回流、⑬ 中期汇报和访谈；Agent 给选项与利弊，你选</div></div>
+<div class="lay"><div class="wk">
+ <div class="box" style="margin-bottom:10px"><b>已知约束</b> <span class="tag">编制：明年 +3 人上限</span><span class="tag">预算：不新购 SIEM</span><span class="tag">外包合同 2027-06 到期</span><span class="tag">口径：不点名外包商</span></div>
+ <b>夜间值守模式选哪种？</b>
+ <div class="grid g3" style="margin-top:8px">
+  <div class="card"><b>A 自建 7×24</b><div class="t3">需 +8 人，超编制上限 · 研判质量最高</div></div>
+  <div class="card k"><b>B 外包一线 + 自有二线值守待命</b> <span class="st s-ok">推荐</span><div class="t3">+3 人可行；与外包合同续签条款衔接；需 SLA 改为研判时限</div></div>
+  <div class="card"><b>C 夜间托管服务</b><div class="t3">无需加人；数据出域需客户合规评估</div></div></div>
+ <div class="row" style="margin-top:8px"><span class="opt">A</span><span class="opt on">B</span><span class="opt">C</span><span class="t3">一句话理由（选填）：</span><span class="fld" style="flex:1">配合 2027-06 外包续签</span></div>
+</div><div class="pv"><div class="cap">影响</div><div class="card c">选 B → D5 人员测算按“外包一线 + 二线 3 人”；D7 路线图加“外包续签 SLA 改造”项目包；D6 值班管理规程按两级值守起草</div></div></div></div>
+
+<!-- ================= ⑮ ================= -->
+<h2 id="s15">4 设计 · ⑮ 目标方案与实施路线图（D5 + D7 合成一份导出）</h2>
+<div class="scrn"><div class="top"><div class="ttl">目标方案与实施路线图</div><div class="row"><span class="btn">导出 Word（一份）</span><span class="btn g">生成评审 PPT</span></div></div>
+<div class="lay"><div class="rail"><div class="cap">章节 · 知识可写</div><div class="rn">● 1 目标与原则</div><div class="rn">● 2 组织与人员（D5）</div><div class="rn">● 3 运营流程（D5）</div><div class="rn">● 4 告警分级（D5）</div><div class="rn">● 5 平台与数据源（D5）</div><div class="rn">● 6 度量（D5）</div><div class="rn on">● 7 实施路线图（D7）</div><div class="rn">● 8 资源与依赖（D7）</div></div>
+<div class="wk"><h3>7 实施路线图（程序出图，Agent 写说明）</h3>
+ <div class="gantt">
+  <div class="gr"><span>P1 告警分级与研判时限</span><div class="tr"><div class="b" style="left:0;width:22%"></div></div></div>
+  <div class="gr"><span>P2 两级值守与外包 SLA 改造</span><div class="tr"><div class="b a" style="left:15%;width:35%"></div></div></div>
+  <div class="gr"><span>P3 数据源补齐</span><div class="tr"><div class="b" style="left:25%;width:45%"></div></div></div>
+  <div class="gr"><span>P4 度量与考核</span><div class="tr"><div class="b v" style="left:55%;width:40%"></div></div></div>
+  <div class="gr"><span class="t3">短期 0–6 月 · 中期 6–18 月 · 长期 18 月+</span><div></div></div></div>
+ <div class="card c" style="margin-top:8px">每个项目包四要素（做什么、谁做、要多少资源、怎么验收）程序校验 ✓；每项追溯到 D4 发现编号</div>
+</div><div class="pv"><div class="cap">只放待你处理</div><div class="card a">人员测算：二线 3 人按排班公式成立；待你确认是否含休假系数</div><div class="card a">P2 依赖外包续签，时间不可控，建议标为风险</div><div class="card">第 2 章知识已补齐（② 补齐计划完成）</div></div></div></div>
+
+<!-- ================= ⑯ ================= -->
+<h2 id="s16">4 设计 · ⑯ D6 制度包（清单型：逐份状态，客户批注回改）</h2>
+<div class="scrn"><div class="top"><div class="ttl">制度包</div><div class="row"><span class="btn g">从制度库加</span><span class="btn g">导入客户批注 Word</span><span class="btn">导出全部</span></div></div>
+<div class="lay"><div class="wk">
+ <table class="df"><tr><th>制度 / 表单</th><th>来源</th><th>状态</th><th>客户批注</th><th>四件套</th></tr>
+ <tr><td>安全事件分级与响应管理办法</td><td>制度库 · 银行版</td><td><span class="st s-ok">客户已认可</span></td><td>0</td><td>✓</td></tr>
+ <tr class="hl"><td>安全监测与告警处置规程</td><td>制度库</td><td><span class="st s-pt">按批注回改待你审</span></td><td>7 条（Agent 已改 6，1 条需你定）</td><td>✓</td></tr>
+ <tr><td>值班管理规程（两级值守）</td><td>按 ⑭ 选 B 起草</td><td><span class="st s-pr">草稿</span></td><td>—</td><td>表单缺 1</td></tr>
+ <tr><td>配套表单：交接班记录、告警研判单</td><td>制度库</td><td><span class="st s-pr">草稿</span></td><td>—</td><td>—</td></tr></table>
+ <div class="note"><b>增删改：</b>从制度库加、删（写理由）、改名；清单变化超出合同“3 份”时自动提示变更单。</div>
+</div><div class="pv"><div class="cap">需你定的 1 条批注</div><div class="card a">客户：“告警处置时限改为 2 小时”。与 D5 研判时限 30 分钟冲突。<div class="row" style="margin-top:4px"><span class="opt">按客户改，D5 同步</span><span class="opt on">保留 30 分钟，加分级</span></div></div></div></div></div>
+
+<!-- ================= ⑰ ================= -->
+<h2 id="s17">4 设计 · ⑰ 方案评审与回流</h2>
+<div class="scrn"><div class="top"><div class="ttl"><span class="st s-q">会</span> 方案评审会回流</div><div class="row"><span class="btn g">导入纪要 / 批注</span><span class="btn p">确认并定稿</span></div></div>
+ <div style="padding:12px 16px"><table class="df"><tr><th>评审意见</th><th>涉及</th><th>处理</th><th>回改</th></tr>
+ <tr><td>路线图 P3 提前到短期</td><td>D7 · P3</td><td><span class="opt on">接受</span></td><td class="t3">程序重排甘特；资源冲突提示 1 处</td></tr>
+ <tr class="hl"><td>增加信用卡中心值班组纳入两级值守</td><td>D5 第 2 章 · D6 值班规程</td><td><span class="opt on">接受</span><span class="opt">变更单</span></td><td class="t3">Agent 回改两处，待你审</td></tr>
+ <tr><td>“度量指标太多”</td><td>D5 第 6 章</td><td><span class="opt on">精简到 8 个核心指标</span></td><td class="t3">Agent 给精简方案</td></tr></table>
+ <div class="t3" style="margin-top:6px">全部处理后：方案与制度定稿（签字）→ 关口变绿，进入验收结项。评审意见处理表作为方案附件。</div></div></div>
+
+<!-- ================= ⑱⑲ ================= -->
+<h2 id="s18">5 验收结项 · ⑱ 结项汇报 与 ⑲ 验收</h2>
+<div class="grid g2">
+<div class="scrn"><div class="top"><div class="ttl"><span class="st s-q">会</span> ⑱ D8 结项汇报 PPT</div><div class="row"><span class="btn">导出 PPT</span></div></div>
+ <div style="padding:12px 16px"><div class="grid g2"><div class="fld">汇报对象 <b>分管行领导</b><span class="src">④ C 类</span></div><div class="fld">时长 <b>30 分钟</b></div></div>
+ <div class="t2" style="margin-top:6px">回避话题（人填，只有人知道）</div><textarea rows="2">不点名外包商；预算数字只给区间。</textarea>
+ <div class="grid g4" style="margin-top:8px"><div class="slide"><b>结论先行</b><span class="n">1</span></div><div class="slide"><b>三大差距</b><span class="n">2</span></div><div class="slide"><b>目标模式</b><span class="n">3</span></div><div class="slide"><b>路线图与投入</b><span class="n">4</span></div></div>
+ <div class="card c" style="margin-top:8px">预判问答 8 条（Agent）· 要点均取自 D4 / 方案客户确认版</div></div></div>
+<div class="scrn"><div class="top"><div class="ttl">⑲ 验收（对照合同逐条）</div><div class="row"><span class="btn">导出验收单 Word</span></div></div>
+ <div style="padding:12px 16px"><table class="df"><tr><th>合同交付件 · 验收标准</th><th>平台证据</th><th>状态</th></tr>
+ <tr><td>差距分析报告 · 经甲方确认</td><td>D4 客户确认版 12-29</td><td><span class="st s-ok">满足</span></td></tr>
+ <tr><td>方案及路线图 · 评审通过</td><td>⑰ 定稿 01-16</td><td><span class="st s-ok">满足</span></td></tr>
+ <tr><td>制度 3 份及表单 · 评审通过</td><td>D6 定稿</td><td><span class="st s-ok">满足</span></td></tr>
+ <tr class="hl"><td>培训 1 次 · 签到表 + 反馈（④ 确认）</td><td>待上传签到表</td><td><span class="st s-pt">缺证据</span></td></tr></table>
+ <div class="box" style="margin-top:8px;text-align:center">上传客户签字的验收单 → 结项关口 1 / 2</div></div></div></div>
+
+<!-- ================= ⑳ ================= -->
+<h2 id="s20">5 验收结项 · ⑳ 数据处置与归档（兑现告知书承诺）</h2>
+<div class="scrn"><div class="top"><div class="ttl">数据处置与归档</div><div class="meta">按授权台账：结项后 30 天内删除客户资料；交付件按合同归档</div></div>
+<div class="lay"><div class="wk">
+ <table class="df"><tr><th>数据类别</th><th>数量</th><th>处置方式</th><th>状态</th></tr>
+ <tr><td>客户提供文件</td><td>34</td><td>删除（走删除约定，留删除凭证）</td><td><span class="st s-pt">待你确认</span></td></tr>
+ <tr><td>答案池与访谈纪要</td><td>418 条</td><td>删除；去标识经验候选已在 ㉑ 勾选</td><td><span class="st s-pt">待你确认</span></td></tr>
+ <tr><td>客户签字交付件</td><td>8</td><td>归档（合同约定保留期）</td><td><span class="st s-ok">已归档</span></td></tr>
+ <tr><td>审计日志</td><td>—</td><td>保留（不含原文）</td><td><span class="st s-no">不处置</span></td></tr></table>
+</div><div class="pv"><div class="cap">两步</div>
+ <div class="card a">1 你确认处置清单（删除不可恢复，按删除约定二次确认）</div>
+ <div class="card">2 导出《数据处置确认书》→ 客户签收上传 → 结项关口 2 / 2 → 项目归档</div></div></div></div>
+
+<!-- ================= ㉑ ================= -->
+<h2 id="s21">5 验收结项 · ㉑ 复盘与沉淀</h2>
+<div class="scrn"><div class="top"><div class="ttl">复盘与沉淀</div><div class="meta">程序推荐候选，人勾选；回知识中心走审核</div></div>
+<div class="lay"><div class="wk">
+ <div class="grid g3"><div class="box"><div class="kpi">11.5 周</div><div class="t3">实际周期（计划 12）</div></div><div class="box"><div class="kpi">23%</div><div class="t3">签字前改动率（进 B73 校准）</div></div><div class="box"><div class="kpi">2</div><div class="t3">变更单（培训、同业对比）</div></div></div>
+ <h3 style="margin-top:10px">沉淀候选（去标识）</h3>
+ <div class="card k"><label>☑ 银行业两级值守人员测算样例 → 知识中心 实践层</label></div>
+ <div class="card k"><label>☑ 问卷改写 Q-ORG-03（夜间值守）→ 题库候选</label></div>
+ <div class="card"><label>☐ 中期汇报异议应对：外包 SLA 不等于研判时限 → 经验候选</label></div>
+ <div class="t2" style="margin-top:6px">一两句心得（选填）</div><textarea rows="2">启动会就该把信用卡中心问清楚；范围变化导致调研多 3 天。</textarea>
+</div></div></div>
+
+<!-- ================= 项目管理 ================= -->
+<h2 id="pm">项目管理横线（页头“项目管理”进入）</h2>
+<div class="scrn"><div class="top"><div class="ttl">项目管理</div><div class="meta">主计划 · 周报 · 问题与风险 · 变更单 · 催收</div></div>
+<div class="lay"><div class="wk">
+ <h3>主计划与关口预测（④ 回流后自动重排）</h3>
+ <div class="gantt">
+  <div class="gr"><span>启动 · 启动会 12-02</span><div class="tr"><div class="b" style="left:0;width:10%"></div></div></div>
+  <div class="gr"><span>调研 · D3 确认 12-19</span><div class="tr"><div class="b a" style="left:8%;width:25%"></div></div></div>
+  <div class="gr"><span>分析 · 中期汇报 12-26</span><div class="tr"><div class="b" style="left:30%;width:18%"></div></div></div>
+  <div class="gr"><span>设计 · 方案评审 01-16</span><div class="tr"><div class="b" style="left:46%;width:32%"></div></div></div>
+  <div class="gr"><span>验收结项 · 结项汇报 01-23</span><div class="tr"><div class="b v" style="left:76%;width:20%"></div></div></div></div>
+</div><div class="pv"><div class="cap">本周</div>
+ <div class="card a"><b>周报</b>（自动生成）：完成 4 场访谈；资料到位 31/36；风险 1：值班记录逾期 → <span class="lnk">审一下一键发</span></div>
+ <div class="card a"><b>变更单 1</b>：值班员培训（来自 ④）→ 待你提交客户</div>
+ <div class="card"><b>问题</b>：外包值班质量口径（来自 ④ 待定）→ ⑨ 已定</div></div></div></div>
+
+<div class="sub" style="margin-top:18px">本稿为讨论稿：待负责人确认 <code>docs/项目交付整体框架.md</code> 第九节 6 项后，按页面拆工作项登记，再出人与 Agent 配合流程图。</div>
+</body></html>
