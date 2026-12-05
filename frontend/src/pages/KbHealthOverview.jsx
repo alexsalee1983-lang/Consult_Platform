@@ -1,135 +1,227 @@
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
-import { useKbMeta } from "../components/kb.jsx";
-import { DIM_KEYS, DIM_LABELS, blockTexts, cellKey, cellState, cellTitle, missingLabel, parseCellKey, rateTone } from "../kbHealthDims.js";
+import Drawer from "../components/Drawer.jsx";
+import { CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellKey, cellState, cellTitle, mockCell, mockOverview,
+  parseCellKey, rateTone, reasonText, trendText, versionMarks } from "../kbHealth.js";
 
-// 六期 A64（知识中心整体架构定稿 v3.2 4.1、4.2、12.1）：知识健康主视图顶部——各产品近期可写率 +
-// 产品 × 12 个统一控制域热力格（格内最差一维分数，⛔不能写角标），点格子看缺什么，三维折叠在后。
-// 只放结果和人要补的缺口，Agent 与后台过程不上图；分数只说明知识够不够支撑差距分析与整改建议。
-const TONE = { green: "ok", orange: "amber", red: "crim" };
+// 六期 A64（含 A98）健康总览（docs/知识健康口径v3.3.md 第四节，示意 design/screens/32 A～C）：
+// 首屏一个数（近期可写率，旁附需求已定义率）+ 趋势（口径变更标记、预计日区间）+ 产品 × 12 域热力图 + 行业 / 地域 / 产品筛选；
+// 红线指标异常才出横幅；点格子开右侧抽屉看卡在哪、要人做的、依据条款清单 n/m 与槽位明细、去补。
+// 数据只取 B70 对账（/api/kb/health/overview、/cell）；接口未上线（404）时用示意数据并标明。
+// 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识够不够支撑差距分析与整改建议。
+const FILTER_KEYS = ["industry", "region", "product"];
 
-function firstBlocked(d) {
-  for (const [p, row] of Object.entries(d.cells)) {
-    for (const dom of d.domains) if (cellState(row[dom.key]).kind === "blocked") return [p, dom.key];
-  }
-  return null;
+function orMock(promise, mock) {
+  return promise.catch((e) => { if (e?.status === 404) return mock(); throw e; });
 }
 
-function Detail({ product, domain, cell }) {
-  const st = cellState(cell);
-  const head = <div className="row" style={{ flexWrap: "wrap" }}><b>{product} × {domain}</b>
-    <span className={`legend ${st.cls}`}>{st.label}{st.kind !== "na" ? ` · ${cell.score}` : ""}</span></div>;
-  if (st.kind === "na") return <>{head}<div className="sub">这个产品视图不涉及这个控制域，不计分。</div></>;
-  const reasons = blockTexts(cell);
-  const miss = cell.required_missing || [];
+const mmdd = (d) => (d || "").slice(5);
+
+function Filters({ d, q, set }) {
+  const f = d.filters || {};
+  const recentInd = (f.recent_industries || []).join("、");
+  const recentReg = (f.recent_regions || []).join("、");
+  const sel = (key, label, first, opts) => (
+    <label className="sub">{label}{" "}
+      <select className="sm" aria-label={label} value={q[key] || ""} onChange={(e) => set(key, e.target.value)}>
+        <option value="">{first}</option>
+        {(opts || []).map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </label>
+  );
   return (
-    <>
-      {head}
-      {reasons.map((t) => <div key={t} className="sub" style={{ color: "var(--crim)" }}>{t}</div>)}
-      {miss.length > 0 ? (
-        <div>
-          <div className="cap">缺什么（必填 {cell.required_missing_count}）</div>
-          <ul className="lst" aria-label="缺什么">
-            {miss.map((m) => { const x = missingLabel(m); return <li key={m}><span className="mono">{x.control}</span> {x.what}</li>; })}
+    <div className="row" style={{ gap: 10, flexWrap: "wrap" }} aria-label="筛选">
+      {sel("industry", "行业", recentInd ? `近期涉及 · ${recentInd}` : "近期涉及", f.industries)}
+      {sel("region", "地域", recentReg ? `近期涉及 · ${recentReg}` : "近期涉及", f.regions)}
+      {sel("product", "产品", "全部", f.products)}
+    </div>
+  );
+}
+
+function Trend({ trend }) {
+  const marks = versionMarks(trend?.points);
+  if (!trend?.points?.length) return null;
+  return (
+    <div aria-label="趋势" style={{ position: "relative", height: 22, width: "min(420px, 100%)", margin: "4px 0 8px",
+      borderBottom: "1.5px solid var(--cyan)", background: "linear-gradient(90deg, transparent, var(--cyan-d))" }}>
+      {marks.map((m) => (
+        <span key={m.date} title={m.note || undefined}>
+          <span style={{ position: "absolute", left: `${m.at * 100}%`, top: -4, bottom: -4, borderLeft: "1.5px dashed var(--vio)" }} />
+          <span className="sub" style={{ position: "absolute", left: `calc(${m.at * 100}% + 4px)`, top: 2, color: "var(--vio)", whiteSpace: "nowrap" }}>
+            {mmdd(m.date)} 口径 {m.from}→{m.to}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function CellDrawer({ title, c, onClose }) {
+  if (!c) return <Drawer title={title} onClose={onClose}><Loading /></Drawer>;
+  const st = CELL_STATES[c.state] || CELL_STATES.undefined;
+  const reasons = reasonText(c.reasons);
+  const todo = c.todo || [];
+  const mins = todo.reduce((n, t) => n + (t.minutes || 0), 0);
+  const basis = c.basis;
+  const lack = basis ? basis.items.filter((x) => x.state !== "ok") : [];
+  const upcoming = lack.filter((x) => x.effective);
+  const layerCount = (layer) => {
+    const s = (c.slots || []).filter((x) => x.layer === layer);
+    return s.length ? `${LAYERS[layer]} ${s.filter((x) => x.state === "ok").length}/${s.length}` : null;
+  };
+  const slotSum = ["method", "practice"].map(layerCount).filter(Boolean).join(" · ");
+  return (
+    <Drawer title={title} onClose={onClose}>
+      <div>
+        <span className={`legend ${st.cls}`}>{st.label}</span> <span className="sub">（{c.scope}）</span>
+        {c.chapters?.length > 0 && <span className="sub"> · 影响 {c.chapters.join("、")}</span>}
+      </div>
+      {(c.needed_by || reasons) && <div className="sub">{c.needed_by}{c.needed_by && reasons ? " · " : ""}{reasons && `原因：${reasons}`}</div>}
+      {(c.other_scopes || []).map((o) => (
+        <div key={o.scope} className="sub">{o.scope}：{(CELL_STATES[o.state] || CELL_STATES.undefined).label}{o.note ? `（${o.note}）` : ""}</div>
+      ))}
+      {c.note && <div className="sub">{c.note}</div>}
+      {todo.length > 0 && (
+        <section aria-label="要人做的">
+          <div className="cap">要人做的（{todo.length} 件，约 {mins} 分钟）</div>
+          <ul className="lst">
+            {todo.map((t) => (
+              <li key={`${t.action}-${t.what}`} className="sb">
+                <span><b>{t.action}</b> {t.what}</span>
+                <span className="sub">{t.who} · {t.minutes} 分{t.fill && FILL_LINKS[t.fill] && <> · <Link to={FILL_LINKS[t.fill].to}>去做</Link></>}</span>
+              </li>
+            ))}
           </ul>
-          {cell.required_missing_count > miss.length && <div className="sub">只列前 {miss.length} 项</div>}
+        </section>
+      )}
+      {c.platform_filling && <div className="sub" style={{ color: "var(--cyan)" }}>平台在补 {c.platform_filling.count} 项，预计 {c.platform_filling.eta} 前完成，不用管</div>}
+      {basis && (
+        <details>
+          <summary className="sub">依据条款清单 {basis.have}/{basis.need}
+            {basis.need > basis.have && `（缺 ${basis.need - basis.have} 条${upcoming.length ? `，${upcoming.length} 条 ${upcoming[0].effective} 生效` : ""}）`}</summary>
+          <ul className="lst" aria-label="依据条款清单">
+            {basis.items.map((x) => {
+              const [label, color] = SLOT_STATES[x.state] || SLOT_STATES.missing;
+              return <li key={x.clause} className="sb"><span>{x.clause}</span>
+                <span className="sub" style={{ color }}>{label}{x.state !== "ok" && x.reason ? ` · ${REASONS[x.reason] || x.reason}` : ""}{x.effective ? ` · ${x.effective} 生效` : ""}</span></li>;
+            })}
+          </ul>
+        </details>
+      )}
+      {(c.slots || []).length > 0 && (
+        <details>
+          <summary className="sub">槽位明细（{slotSum}）</summary>
+          <ul className="lst" aria-label="槽位明细">
+            {c.slots.map((x) => {
+              const [label, color] = SLOT_STATES[x.state] || SLOT_STATES.missing;
+              return <li key={`${x.layer}-${x.title}`} className="sb"><span><span className="sub">{LAYERS[x.layer] || x.layer}</span> {x.title}</span>
+                <span className="sub" style={{ color }}>{label}{x.state !== "ok" && x.reason ? ` · ${REASONS[x.reason] || x.reason}` : ""}</span></li>;
+            })}
+          </ul>
+        </details>
+      )}
+      {(c.fill || []).length > 0 && (
+        <div className="row" style={{ gap: 6 }} aria-label="去补">
+          <span className="sub">去补：</span>
+          {c.fill.map((k) => FILL_LINKS[k] && <Link key={k} className="btn sm" to={FILL_LINKS[k].to}>{FILL_LINKS[k].label}</Link>)}
         </div>
-      ) : st.kind === "green" ? <div className="sub">三维都达标，没有缺的。</div>
-        : <div className="sub">必填不缺；看下面三维哪一维偏低。</div>}
-      <details open={st.kind !== "green"}>
-        <summary className="sub">三维（最差：{DIM_LABELS[cell.worst]} {cell.score}，格内显示 {cell.score}）</summary>
-        <div aria-label="三维" style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
-          {DIM_KEYS.map((k) => (
-            <div key={k}>
-              <span className="dim-n">{DIM_LABELS[k]} {cell.dims[k]}</span>
-              <div className="hbar"><i style={{ width: `${cell.dims[k]}%`, background: `var(--${TONE[cell.dim_colors?.[k]] || "tx3"})` }} /></div>
-            </div>
-          ))}
-          <div className="sub">本格含 {cell.controls} 个控制项</div>
-        </div>
-      </details>
-    </>
+      )}
+    </Drawer>
   );
 }
 
 export default function KbHealthOverview() {
-  const meta = useKbMeta();
   const [params, setParams] = useSearchParams();
+  const q = Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)]));
+  const qKey = JSON.stringify(q);
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
-  useEffect(() => { api.kbHealthDims().then(setD).catch(setError); }, []);
-  if (!d) return <Loading error={error} />;
+  const [cell, setCell] = useState(null);
+  const sel = parseCellKey(params.get("cell"));
+  const selKey = sel ? cellKey(...sel) : "";
 
-  const name = (p) => meta?.products?.[p] || "";
-  const full = (p) => (name(p).startsWith(p) ? name(p) : `${p} ${name(p)}`.trim());
-  const products = Object.keys(d.cells);
+  useEffect(() => {
+    const f = JSON.parse(qKey);
+    orMock(api.kbHealthOverview(f), () => mockOverview(f)).then(setD).catch(setError);
+  }, [qKey]);
+  useEffect(() => {
+    setCell(null);
+    if (!selKey) return;
+    const [product, domain] = parseCellKey(selKey);
+    const f = { ...JSON.parse(qKey), product, domain };
+    orMock(api.kbHealthCell(f), () => mockCell(f)).then(setCell).catch(setError);
+  }, [selKey, qKey]);
+
+  const update = useCallback((k, v) => {
+    const next = new URLSearchParams(params);
+    if (v) next.set(k, v); else next.delete(k);
+    setParams(next, { replace: true });
+  }, [params, setParams]);
+
+  if (!d) return <Loading error={error} />;
   const domName = Object.fromEntries(d.domains.map((x) => [x.key, x.name]));
-  const want = parseCellKey(params.get("cell"));
-  const sel = want && d.cells[want[0]] && domName[want[1]] ? want : firstBlocked(d);
-  const pick = (p, k) => { const next = new URLSearchParams(params); next.set("cell", cellKey(p, k)); setParams(next, { replace: true }); };
+  const undefinedCells = d.cells.reduce((n, r) => n + d.domains.filter((x) => cellState(r.domains[x.key]) === "undefined").length, 0);
+  const a = d.applied || {};
+  const tone = rateTone(d.recent_writable_rate);
 
   return (
     <>
-      <div className="kpis" aria-label="近期可写率">
-        {d.writable.map((w) => (
-          <div key={w.product} className="pnl pad" style={{ gap: 4 }}>
-            <div className="cap">{full(w.product)}</div>
-            <div className="kpi-v" style={rateTone(w.rate) ? { color: `var(--${rateTone(w.rate)})` } : undefined}>{w.rate === null ? "—" : `${w.rate}%`}</div>
-            <div className="sub">近期可写率 · {w.writable}/{w.chapters} 章
-              {w.basis === "all" ? <> · <span style={{ color: "var(--cyan)" }}>无近期项目，按全量</span></> : ` · 近期项目 ${w.recent_projects} 个`}</div>
-          </div>
-        ))}
-      </div>
-      <section className="pnl pad" aria-label="热力图说明">
-        <span className="row sub" style={{ gap: 10, flexWrap: "wrap" }}>
-          <span className="legend hc-g">够写（三维都达标）</span>
-          <span className="legend hc-o">能写，有短板（必填有缺最高到此色）</span>
-          <span className="legend hc-r">能写但把握不大</span>
-          <span className="legend hc-r hc-x">⛔不能写 · 依据作废，或近期项目要用的必填缺</span>
-          <span className="legend hc-n">不需要</span>
-          <span>格内数字 = 最差一维得分（0～100）</span>
-        </span>
-        <div className="hm-wrap">
-          <div style={{ overflowX: "auto" }}>
-            <table className="hm" aria-label="知识健康热力图">
-              <thead><tr><th />{d.domains.map((x) => <th key={x.key}>{x.name}</th>)}</tr></thead>
-              <tbody>
-                {products.map((p) => (
-                  <tr key={p}>
-                    <th className="hm-p">{p}<div className="sub">{name(p)}</div></th>
-                    {d.domains.map((x) => {
-                      const cell = d.cells[p][x.key];
-                      const st = cellState(cell);
-                      if (st.kind === "na") return <td key={x.key}><div className="hc hc-n">不需要</div></td>;
-                      const on = sel && sel[0] === p && sel[1] === x.key;
-                      return (
-                        <td key={x.key}>
-                          <button type="button" className={`hc ${st.cls}${on ? " sel" : ""}`} aria-pressed={on}
-                            aria-label={`${p} × ${x.name}`} title={cellTitle(p, x.name, cell)} onClick={() => pick(p, x.key)}>
-                            {st.kind === "blocked" && <span className="hc-stop">⛔不能写</span>}{cell.score}
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <aside className="pnl pad" aria-label="格子详情" style={{ background: "var(--s2)" }}>
-            {sel ? <Detail product={sel[0]} domain={domName[sel[1]]} cell={d.cells[sel[0]][sel[1]]} />
-              : <div className="sub">点格子看三维和缺什么。</div>}
-          </aside>
+      {(d.banners || []).map((b) => (
+        <div key={b.kind} role="alert" className="pnl pad row" style={{ borderColor: "var(--crim)", background: "var(--crim-d)", color: "var(--crim)", justifyContent: "space-between" }}>
+          <span>⚠ {b.text}</span>{b.to && <Link to={b.to}>去处理 →</Link>}
         </div>
-        <div className="sub">行 = 产品视图，列 = 统一控制域；三维（够不够、新不新、靠不靠谱）最差一维定颜色。
-          规则版本 <span className="mono">{d.rules_version}</span> · 控制项本体 <span className="mono">{d.ontology_version}</span> · 近期项目指 {d.recent_days} 天内立项或在办。
-          知识健康只说明知识够不够支撑差距分析与整改建议。</div>
-        {d.errors.length > 0 && (
-          <ul className="lst">{d.errors.map((e) => <li key={e.product} className="err">{e.product} 产品视图配置有误：{e.error}</li>)}</ul>
-        )}
+      ))}
+      <section className="pnl pad" aria-label="健康总览">
+        <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
+          <Filters d={d} q={q} set={update} />
+          {d.mock && <span className="chip c-a" title="B70 对账接口上线后自动换成真实数据">示意数据 · 对账接口未上线</span>}
+        </div>
+        <div className="sub">近期可写率（按近期 {d.recent?.projects ?? 0} 个项目、{d.recent?.opportunities ?? 0} 个商机各自的行业与地域计算）</div>
+        <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="近期可写率">
+          <span className="kpi-v" style={{ fontSize: 40, color: tone ? `var(--${tone})` : undefined }}>
+            {d.recent_writable_rate == null ? "—" : `${d.recent_writable_rate}%`}</span>
+          <span style={{ color: "var(--tx2)" }}>{trendText(d.trend)}</span>
+          <span className="sub" style={{ borderLeft: "1px solid var(--ln2)", paddingLeft: 10 }}>需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>
+        </div>
+        <Trend trend={d.trend} />
+        <div style={{ overflowX: "auto" }}>
+          <table className="hm" aria-label="知识健康热力图">
+            <thead><tr><th />{d.domains.map((x) => <th key={x.key}>{x.name}</th>)}</tr></thead>
+            <tbody>
+              {d.cells.map((r) => (
+                <tr key={r.product}>
+                  <th className="hm-p">{r.product}</th>
+                  {d.domains.map((x) => {
+                    const counts = r.domains[x.key];
+                    const s = cellState(counts);
+                    const cs = CELL_STATES[s];
+                    if (s === "undefined") return <td key={x.key}><div className="hc hc-n" title={`${r.product} × ${x.name}：需求未定义`} /></td>;
+                    const on = selKey === cellKey(r.product, x.key);
+                    return (
+                      <td key={x.key}>
+                        <button type="button" className={`hc ${cs.cls}${on ? " sel" : ""}`} aria-pressed={on}
+                          aria-label={`${r.product} × ${x.name} ${cs.label}`} title={cellTitle(r.product, x.name, counts)}
+                          onClick={() => update("cell", cellKey(r.product, x.key))}>{cs.mark}</button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="row sub" style={{ gap: 10, flexWrap: "wrap" }} aria-label="图例">
+          <span className="legend hc-g">可写</span>
+          <span className="legend hc-o">勉强能写</span>
+          <span className="legend hc-r hc-x">⛔ 不能写</span>
+          <span className="legend hc-n">需求未定义 {undefinedCells} 格</span>
+          <span>· 当前筛选：{a.industry || "近期涉及"} · {a.region || "近期涉及"} · {a.product || "全部"}</span>
+        </div>
+        <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
+          可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识够不够支撑差距分析与整改建议。</div>
       </section>
+      {sel && <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />}
     </>
   );
 }
