@@ -134,6 +134,8 @@ def run_segments(db: Session, actor: str, md: AgentDoc, segments: list[str], *, 
             break
         for chunk in [c.strip() for c in out.text.split(SEPARATOR) if c.strip()]:
             chunk = re.sub(r"^```\w*\n|\n```$", "", chunk.strip())
+            if chunk.startswith("---") and not re.search(r"^source_type:", chunk.split("---", 2)[1], re.M):
+                chunk = f"---\nsource_type: {source_type}{chunk[3:]}"     # 来源由平台定，Agent 可不写
             try:
                 e = parse_entry(chunk)
                 for k, v in (defaults or {}).items():
