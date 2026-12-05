@@ -10,30 +10,31 @@
 # 第七批（五期 B33）：国家层面依据——网络安全法、关基条例、国家网络安全事件报告管理办法、国家网络安全事件应急预案，
 #   与 GB/T 20986-2023、GB/T 38645-2020、GB/T 39204-2022（国标只写条款号，理由自写，决策记录 2026-11-28）；SOC、IRE 只缺 IRE.RPT.03（对外发布无对应义务条款）。
 # SOC-CMM（等法务）为下一批（12-18 前）。
+# 六期 B71：框架 scope 写适用的辖区、行业、部署形态（依据条款清单按项目的行业 × 地域筛）；basis: false 为国际方法框架，只作方法参考，不进依据条款清单。
 # 资质边界：映射只用于差距分析定位依据，不代表测评或认证的判定。
 catalog_version: v0
 status: draft
 expert_review: pending
 frameworks:
-  ISO27001: {name: ISO/IEC 27001, version: "2022"}
-  CSF: {name: NIST Cybersecurity Framework, version: "2.0"}
-  MLPS: {name: GB/T 22239 网络安全等级保护基本要求（第三级安全通用要求）, version: "2019"}
-  MLPS_ICS: {name: GB/T 22239 网络安全等级保护基本要求（第三级工业控制系统安全扩展要求）, version: "2019"}
-  SP80061: {name: NIST SP 800-61 事件响应建议（按 CSF 2.0 子类挂接）, version: "Rev.3"}
-  MLPS_CLOUD: {name: GB/T 22239 网络安全等级保护基本要求（第三级云计算安全扩展要求）, version: "2019"}
-  BNK_ITRM: {name: 商业银行信息科技风险管理指引, version: "2009"}
-  BNK_BCM: {name: 商业银行业务连续性监管指引, version: "2011"}
-  BNK_OUTS: {name: 银行保险机构信息科技外包风险监管办法（银保监办发〔2021〕141号）, version: "2021"}
-  PBOC_IR: {name: 中国人民银行业务领域网络安全事件报告管理办法, version: "2025"}
-  PWR_SCADA: {name: 电力监控系统安全防护规定（国家发展改革委令第27号）, version: "2024"}
-  PWR_NSM: {name: 电力行业网络安全管理办法, version: "2022"}
-  CSL: {name: 中华人民共和国网络安全法（2025 年修正）, version: "2025"}
-  CII_REG: {name: 关键信息基础设施安全保护条例（国务院令第745号）, version: "2021"}
-  CAC_IR: {name: 国家网络安全事件报告管理办法（国家互联网信息办公室）, version: "2025"}
-  NIRP: {name: 国家网络安全事件应急预案（中网办发文〔2017〕4号）, version: "2017"}
-  GBT20986: {name: GB/T 20986 信息安全技术 网络安全事件分类分级指南, version: "2023"}
-  GBT38645: {name: GB/T 38645 信息安全技术 网络安全事件应急演练指南, version: "2020"}
-  GBT39204: {name: GB/T 39204 信息安全技术 关键信息基础设施安全保护要求, version: "2022"}
+  ISO27001: {name: ISO/IEC 27001, version: "2022", basis: false}
+  CSF: {name: NIST Cybersecurity Framework, version: "2.0", basis: false}
+  MLPS: {name: GB/T 22239 网络安全等级保护基本要求（第三级安全通用要求）, version: "2019", scope: {jurisdictions: [CN]}}
+  MLPS_ICS: {name: GB/T 22239 网络安全等级保护基本要求（第三级工业控制系统安全扩展要求）, version: "2019", scope: {jurisdictions: [CN], industries: [电力]}}
+  SP80061: {name: NIST SP 800-61 事件响应建议（按 CSF 2.0 子类挂接）, version: "Rev.3", basis: false}
+  MLPS_CLOUD: {name: GB/T 22239 网络安全等级保护基本要求（第三级云计算安全扩展要求）, version: "2019", scope: {jurisdictions: [CN], deployments: [云]}}
+  BNK_ITRM: {name: 商业银行信息科技风险管理指引, version: "2009", scope: {jurisdictions: [CN], industries: [银行]}}
+  BNK_BCM: {name: 商业银行业务连续性监管指引, version: "2011", scope: {jurisdictions: [CN], industries: [银行]}}
+  BNK_OUTS: {name: 银行保险机构信息科技外包风险监管办法（银保监办发〔2021〕141号）, version: "2021", scope: {jurisdictions: [CN], industries: [银行]}}
+  PBOC_IR: {name: 中国人民银行业务领域网络安全事件报告管理办法, version: "2025", scope: {jurisdictions: [CN], industries: [银行]}}
+  PWR_SCADA: {name: 电力监控系统安全防护规定（国家发展改革委令第27号）, version: "2024", scope: {jurisdictions: [CN], industries: [电力]}}
+  PWR_NSM: {name: 电力行业网络安全管理办法, version: "2022", scope: {jurisdictions: [CN], industries: [电力]}}
+  CSL: {name: 中华人民共和国网络安全法（2025 年修正）, version: "2025", scope: {jurisdictions: [CN]}}
+  CII_REG: {name: 关键信息基础设施安全保护条例（国务院令第745号）, version: "2021", scope: {jurisdictions: [CN]}}
+  CAC_IR: {name: 国家网络安全事件报告管理办法（国家互联网信息办公室）, version: "2025", scope: {jurisdictions: [CN]}}
+  NIRP: {name: 国家网络安全事件应急预案（中网办发文〔2017〕4号）, version: "2017", scope: {jurisdictions: [CN]}}
+  GBT20986: {name: GB/T 20986 信息安全技术 网络安全事件分类分级指南, version: "2023", scope: {jurisdictions: [CN]}}
+  GBT38645: {name: GB/T 38645 信息安全技术 网络安全事件应急演练指南, version: "2020", scope: {jurisdictions: [CN]}}
+  GBT39204: {name: GB/T 39204 信息安全技术 关键信息基础设施安全保护要求, version: "2022", scope: {jurisdictions: [CN]}}
 ics_not_applicable:
   SOC.PWR.04: 通报衔接属行业管理规定，工控扩展无对应控制点（已挂行业条款）
   SOC.PWR.05: 值守协同属管理要求，工控扩展无对应控制点（已挂行业条款）

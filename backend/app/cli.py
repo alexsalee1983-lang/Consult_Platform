@@ -402,6 +402,41 @@ def kb_health_snapshot(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_slot_check(args: argparse.Namespace) -> int:
+    """槽位新格式校验（六期 C10/B65）：格式错误、检查点不存在、适用范围越界都列出；--strict 时列出的产品还有旧格式槽位也算不通过。"""
+    from .kb import slot_spec
+    from .products import config
+
+    found, stats = slot_spec.check_slots()
+    problems = config.validate() + found
+    for code, st in sorted(stats.items()):
+        if st["new"] or st["old"]:
+            print(f"{code}：新格式 {st['new']} 个，旧格式 {st['old']} 个")
+    for code in args.strict or []:
+        if stats.get(code, {}).get("old"):
+            problems.append(f"{code} 还有 {stats[code]['old']} 个旧格式槽位")
+    for msg in problems:
+        print(f"问题：{msg}")
+    print("通过" if not problems else f"不通过：{len(problems)} 个问题")
+    return 0 if not problems else 1
+
+
+def kb_basis_clauses(args: argparse.Namespace) -> int:
+    """依据条款清单（六期 B71）：产品 × 行业 × 地域到检查点的条款清单，缺映射的单列；--out 写 JSON 明细。"""
+    from pathlib import Path
+
+    from .kb import slot_spec
+
+    r = slot_spec.basis_clauses(args.product, args.industry, args.jurisdiction, deployment=args.deployment)
+    print(f"{r['product']} × {r['industry']} × {r['jurisdiction']}：适用检查点 {r['checkpoints']} 个，条款 {r['clauses']} 条，"
+          f"缺映射 {len(r['missing'])} 个，不适用 {r['not_applicable']} 个")
+    for ref in r["missing"]:
+        print(f"缺映射：{ref}")
+    if args.out:
+        Path(args.out).write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
 def kb_review_backfill(args: argparse.Namespace) -> int:
     """积压补跑自动审核（四期 A45，负责人 2026-11-28“执行吧”）：B43 上线前已在审的公开资料版本，按提交时的
     同一分流补跑一次——交知识审核 Agent 的排 kb.agent_review（后台执行，命令里不调模型），其余按程序规则跑
@@ -1720,6 +1755,16 @@ def main(argv: list[str] | None = None) -> int:
     kgs.set_defaults(func=kb_grade_scan)
     khs = sub.add_parser("kb-health-snapshot", help="知识健康每日快照（六期 B56）：存当天一份，已有不重复存（worker 每天自动执行）")
     khs.set_defaults(func=kb_health_snapshot)
+    ksc = sub.add_parser("kb-slot-check", help="槽位新格式校验（六期 C10/B65）：检查点 × 层 × 适用范围对照控制项清单")
+    ksc.add_argument("--strict", action="append", metavar="PRODUCT", help="该产品还有旧格式槽位也算不通过（可多次，例 SOC）")
+    ksc.set_defaults(func=kb_slot_check)
+    kbc = sub.add_parser("kb-basis-clauses", help="依据条款清单（六期 B71）：产品 × 行业 × 地域到检查点，缺映射单列")
+    kbc.add_argument("--product", required=True, help="产品代号，例 SOC")
+    kbc.add_argument("--industry", required=True, help="行业，例 银行、电力")
+    kbc.add_argument("--jurisdiction", default="CN", help="辖区代码，默认 CN（中国大陆）")
+    kbc.add_argument("--deployment", default="", help="部署形态，例 云（云计算扩展要求只在写了时进清单）")
+    kbc.add_argument("--out", default="", help="把明细写成 JSON 文件")
+    kbc.set_defaults(func=kb_basis_clauses)
     ae = sub.add_parser("agent-eval", help="Agent 评测（二期 C4）：红线用例、黄金样例要点、埋雷，全部通过时退出码 0")
     ae.add_argument("path", help="评测集 YAML 文件或目录（knowledge/eval/agents）")
     ae.add_argument("--as", dest="as_user", required=True, help="以哪个用户的身份调用（记用量）")

@@ -67,6 +67,9 @@ DOC_TYPES = {
 KNOWLEDGE_KINDS = {"": "通用", "practice": "公司做法", "golden": "黄金样例"}
 PRACTICE_TYPES = ("TPL", "MTD", "CAS", "PIT", "POL", "OBJ", "BMK")   # 模板、方法、案例、常见坑、制度母版、异议应答、经验数值
 EXPERT_ONLY_KINDS = ("practice", "golden")
+# 知识层（六期 v3.3 槽位新格式：检查点 × 层 × 适用范围）：依据按条款清单逐条核对，方法、实践按条数；条目层由类型推出
+KNOWLEDGE_LAYERS = {"依据": ("SRC", "REF", "ENF"), "方法": ("MTD", "TPL", "MAP", "BMK", "POL", "RAR", "GLS"),
+                    "实践": ("PIT", "GLD", "CAS", "OBJ")}
 SLOT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")             # C10 章节槽位键，例 SOC.D5.ch3；C10 落配置后再收紧
 # 能力域标签（可多选）
 CAPABILITIES = ("管理", "运营", "技术支撑")
