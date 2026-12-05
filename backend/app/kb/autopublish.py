@@ -333,8 +333,9 @@ def sample_check(db: Session, user: User, v: KbVersion, decision: str, comment: 
         deny(403, "role_mismatch", "抽检须由知识专家进行")
     from . import compliance_auto               # 四期 B43：合规关自动通过、被抽中的人审版本也在这里抽检
 
-    sample = ((v.auto_review in (PLATFORM, AGENT) or compliance_auto.auto_passed(v))
-              and v.sample_state not in ("passed", "failed"))
+    auto = v.auto_review in (PLATFORM, AGENT) or compliance_auto.auto_passed(v)
+    picked = not auto and v.sample_state == "pending"   # 六期 B72：人工采纳被认可类抽检抽中（app/kb/approval_sample.py）
+    sample = (auto or picked) and v.sample_state not in ("passed", "failed")
     recheck = v.recheck_state == "pending"           # 使用反馈待复查（B13）：人审版本也可以，不计入抽检不通过率
     shadow = v.status == candidate.STATUS and not v.item.retired          # 候选（三期 B24①）
     current = v.item.current_version_id == v.id and not v.item.retired and v.status == "published"
@@ -344,6 +345,10 @@ def sample_check(db: Session, user: User, v: KbVersion, decision: str, comment: 
         raise rv.ReviewError(409, "只有自动发布或待复查的现行版本需要抽检")
     if user.username in {v.created_by, v.submitted_by}:
         deny(403, "self_review", "不能抽检自己导入的版本")
+    if picked:
+        from . import approval_sample
+        if user.username in approval_sample.approvers(v):
+            deny(403, "self_review", "不能抽检自己采纳的版本")
     if decision == "fail" and len(comment.strip()) < 5:
         raise rv.ReviewError(422, "不通过要写明问题（至少 5 个字）")
     state = "passed" if decision == "pass" else "failed"

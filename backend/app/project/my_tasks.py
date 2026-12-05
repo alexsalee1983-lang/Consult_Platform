@@ -451,6 +451,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     if roles & rv.KNOWLEDGE_ROLES:
         usage = _live_usage(db)
         opts = (selectinload(KbVersion.item), selectinload(KbVersion.reviews))
+        from ..kb import approval_sample
         from ..kb.expert_ux import assignee_map    # 四期 B44④：按专长派给别人的内容审核卡不进本人待办
 
         assigned = assignee_map(db) if KNOWLEDGE_EXPERT in roles else {}
@@ -472,7 +473,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
                        .where(KbItem.retired.is_(False)).options(*opts))
             for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed")))):
-                if not routed or pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]) == me:
+                if not routed or pick(v.id, rv._authors(v) | approval_sample.approvers(v),   # B72：不派回采纳人
+                                      pools[KNOWLEDGE_EXPERT]) == me:
                     tasks.append(_kb_task("sample", v, usage,
                                           "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
             for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed"))
