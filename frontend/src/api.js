@@ -392,6 +392,12 @@ export const api = {
   // 六期 A64（含 A98）：健康总览只取 B70 对账结果（docs/知识中心开发计划v3.3.md 第四节）
   kbHealthOverview: (q = {}) => request(`/api/kb/health/overview?${new URLSearchParams(q)}`),
   kbHealthCell: (q) => request(`/api/kb/health/cell?${new URLSearchParams(q)}`),
+  // 六期 B72、B73：新增槽位提议、槽位删减 / 降级待认可、规则校准（知识专家处理）
+  kbDiscovery: () => request("/api/kb/health/discovery"),
+  kbDecideProposal: (id, decision) => request(`/api/kb/health/discovery/proposals/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
+  kbApproveSlotChange: (id, reason) => request(`/api/kb/health/discovery/changes/${id}/approve`, { method: "POST", body: JSON.stringify({ reason }) }),
+  kbCalibration: () => request("/api/kb/health/calibration"),
+  kbDecideCalibration: (id, decision) => request(`/api/kb/health/calibration/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   // 知识使用反馈（三期 B29）：target 为 {message_id} 或 {deliverable, seq, version}
   kbFeedback: (code, target) => request(`/api/projects/${encodeURIComponent(code)}/kb-feedback?${new URLSearchParams(target)}`),
   sendKbFeedback: (code, body) =>

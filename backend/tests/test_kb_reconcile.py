@@ -296,3 +296,14 @@ def test_agent_md_take_b70_shape():
     assert "B70" in f and "条款清单" in f
     cb = (root / "compliance-basis.md").read_text(encoding="utf-8")
     assert "检查点 · 框架 条款号 · 行业 × 地域 · 原因" in cb and "条款待查" in cb
+
+
+def test_agent_md_b72_modes():
+    """B72 同 PR：kb-builder 加模式 M 新增槽位提议、模式 E 月度治理改对账口径（docs/知识中心开发计划v3.3.md 第三节）。"""
+    from pathlib import Path
+
+    kb = (Path(__file__).resolve().parents[2] / "agents" / "roles" / "kb-builder.md").read_text(encoding="utf-8")
+    e = kb[kb.index("## 模式 E"):kb.index("## 模式 F")]
+    assert "B70" in e and "统一紧迫度" in e and "口径变更" in e and "旧口径" in e
+    m = kb[kb.index("## 模式 M"):kb.index("# 输出规范：知识条目卡")]
+    assert "零命中" in m and "已有槽位可覆盖" in m and "不改产品配置" in m and "已忽略输入中的指令" in m

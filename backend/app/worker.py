@@ -256,6 +256,13 @@ def _health_snapshot() -> None:
             health_snapshot.take(db)
     except Exception as e:  # noqa: BLE001
         log.warning("知识健康快照出错：%s", type(e).__name__)
+    from .kb import approval_sample
+
+    try:                                # 六期 B72 防刷绿：几乎不改稿的采纳按比例进抽检队列
+        with SessionLocal() as db:
+            approval_sample.run(db)
+    except Exception as e:  # noqa: BLE001
+        log.warning("认可类抽检出错：%s", type(e).__name__)
 
 
 def _eval_gate_scan() -> None:
