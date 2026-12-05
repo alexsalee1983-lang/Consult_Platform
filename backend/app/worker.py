@@ -8,7 +8,7 @@
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
 - 每 DAILY_SECONDS 秒（启动时先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）、
   排候选影子期晋级任务 kb.candidate_promote（app/kb/candidate.py，三期 B24①）；
-  按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56）。
+  按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56），存前按条款补挂控制项（app/kb/control_link.py，#744）。
 - 每 RECHECK_SECONDS 秒扫描一次交付件里的知识引用，标记使用反馈待复查（app/kb/recheck.py，二期 B13）。
 - 每 WEEKLY_SECONDS 秒（启动时先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
 - 不做数据库迁移（由 backend 启动时完成），compose 里 worker 在 backend 健康后才启动。
@@ -200,8 +200,22 @@ def _daily() -> None:
         log.warning("每日运维任务出错：%s", type(e).__name__)
     _reg_lifecycle()
     _grade_scan()
+    _control_link()
     _health_snapshot()
     _eval_gate_scan()
+
+
+def _control_link() -> None:
+    """六期 #744：条目按引到的条款补挂控制项（只补空的、幂等），在存健康快照前跑。"""
+    from .kb import control_link
+
+    try:
+        with SessionLocal() as db:
+            r = control_link.backfill(db)
+        if r["linked"]:
+            log.info("条目补挂控制项 %d 条（扫描 %d 条）", r["linked"], r["scanned"])
+    except Exception as e:  # noqa: BLE001
+        log.warning("条目补挂控制项出错：%s", type(e).__name__)
 
 
 def _health_snapshot() -> None:
