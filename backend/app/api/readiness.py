@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
-from ..kb import demand_discovery, health_dims, health_snapshot, readiness, reconcile
+from ..kb import demand_discovery, health_dims, sign_calibration, health_snapshot, readiness, reconcile
 from ..models import User
 from ..services import guard, indicators_v4
 
@@ -107,3 +107,15 @@ def approve_change(ref_id: int, body: ChangeIn, db: Session = Depends(get_db),
     if guard.check(body.reason).blocked:              # 理由只记长度，但仍不收机密级内容
         raise HTTPException(422, "理由含机密级内容，请改写")
     return _run(lambda: demand_discovery.approve_change(db, user, ref_id, body.reason))
+
+
+# ---- 六期 B73：签字交付件校准（app/kb/sign_calibration.py）：知识管理员、知识专家看；只有知识专家能处理 ----
+@router.get("/health/calibration", dependencies=_KB)
+def get_calibration(db: Session = Depends(get_db)) -> dict:
+    return sign_calibration.listing(db)
+
+
+@router.post("/health/calibration/{ref_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
+def decide_calibration(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    return _run(lambda: sign_calibration.decide(db, user, ref_id, body.decision))

@@ -42,6 +42,9 @@ GENERIC = "通用"
 VOID = ("repealed", "superseded")
 REGION_NAMES = {"CN": "中国大陆", "HK": "香港", "MO": "澳门", "SEA": "东南亚", "AF": "非洲"}   # 页面显示名 ↔ 辖区代码
 MAX_LIST = 50
+# B73 签字交付件校准缺省：近 window_days 天；签字前改动率 > heavy 算改得多，< light 算几乎没改；
+# 同章样本 >= min_samples 且背离占比 >= diverge_rate 出“规则校准”卡
+CALIBRATION = {"window_days": 180, "heavy": 0.3, "light": 0.1, "min_samples": 3, "diverge_rate": 0.5}
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,7 @@ class Rules:
     hours: dict[str, float] = field(default_factory=lambda: {"依据": 0.25, "方法": 0.5, "实践": 1.0})
     discovery_days: int = 90                             # B72：零命中聚类看近多少天
     zero_hit_min: int = 3                                # B72：同类零命中几次出“新增槽位提议”
+    calibration: dict[str, float] = field(default_factory=lambda: dict(CALIBRATION))   # B73：签字交付件校准
 
 
 def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
@@ -98,11 +102,17 @@ def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
     days, hits = disc.get("window_days", 90), disc.get("zero_hit_min", 3)
     if not all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in (days, hits)):
         problems.append("reconcile.discovery.window_days、zero_hit_min 应为正整数")
+    cal = {**CALIBRATION, **(r.get("calibration") or {})}
+    if set(cal) != set(CALIBRATION) or not all(isinstance(v, int | float) and not isinstance(v, bool) and v > 0
+                                               for v in cal.values()):
+        problems.append("reconcile.calibration 只能有 " + "、".join(CALIBRATION) + "，且都为正数")
+    elif not (cal["light"] < cal["heavy"] <= 1 and cal["diverge_rate"] <= 1):
+        problems.append("reconcile.calibration 应满足 light < heavy <= 1、diverge_rate <= 1")
     if problems:
         raise ValueError("；".join(problems))
     return Rules(version, recent_days, ctx, tg, tuple(sw), rate, str(r.get("conflict_tag") or "冲突未决"),
                  {k: float(v) for k, v in sev.items()}, float(fb), {k: float(v) for k, v in hours.items()},
-                 int(days), int(hits))
+                 int(days), int(hits), {k: float(v) for k, v in cal.items()})
 
 
 def load_rules(base: Path | None = None) -> Rules:
