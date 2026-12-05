@@ -82,22 +82,7 @@ test("运行与审计按角色列页面", () => {
   expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源与采集"]);
 });
 
-test("侧栏：知识中心只留投料箱、知识健康（五期 A64 去掉知识检索，依据原文卡进对话）；负责人多运行与审计（六期 A88 规划与规则移到设置）", async () => {
-  let c = await render(<Sidebar />);
-  let items = texts(c, "a");
-  expect(items.some((t) => t.includes("知识健康"))).toBe(true);
-  expect(items.some((t) => t.includes("知识检索"))).toBe(false);
-  expect(items.some((t) => /审批队列|知识地图|就绪度看板|规划与规则|运行与审计/.test(t))).toBe(false);
-  act(() => root.unmount()); el.remove();
-  roles = ["consultant", "project_lead"];
-  c = await render(<Sidebar />);
-  items = texts(c, "a");
-  expect(items.some((t) => t.includes("规划与规则"))).toBe(false);
-  expect(items.some((t) => t.includes("运行与审计"))).toBe(true);
-  expect(items.some((t) => /指标看板|质量事件/.test(t))).toBe(false);
-});
-
-test("695 侧栏：知识审批队列给知识专家、知识管理员，专家工作台只给知识专家；顾问都看不到", async () => {
+test("A95 侧栏按总成 2.1 角色表：知识中心只留健康总览、投料箱；审批队列、专家工作台不再单列", async () => {
   const links = async (r) => {
     roles = r;
     const c = await render(<Sidebar />);
@@ -107,14 +92,27 @@ test("695 侧栏：知识审批队列给知识专家、知识管理员，专家�
     return out;
   };
   const has = (ls, label, href) => ls.some(([t, h]) => t.includes(label) && h === href);
+  const gone = (ls) => !ls.some(([t, h]) => /审批队列|专家工作台|知识地图|就绪度看板|规划与规则|知识检索/.test(t) || h === "/kb/review" || h === "/kb/bench");
+  // 顾问：我的任务、我的项目、投料箱；不见健康总览、运行与审计
   let ls = await links(["consultant"]);
-  expect(has(ls, "审批队列", "/kb/review") || has(ls, "专家工作台", "/kb/bench")).toBe(false);
+  expect(gone(ls)).toBe(true);
+  expect(has(ls, "我的任务", "/my-tasks") && has(ls, "我的项目", "/projects") && has(ls, "投料箱", "/kb/intake")).toBe(true);
+  expect(has(ls, "健康总览", "/kb/health") || ls.some(([t]) => t.includes("运行与审计"))).toBe(false);
+  // 项目负责人：多项目总览、资料删除、健康总览、运行与审计
+  ls = await links(["consultant", "project_lead"]);
+  expect(gone(ls)).toBe(true);
+  expect(has(ls, "项目总览", "/portfolio") && has(ls, "健康总览", "/kb/health")).toBe(true);
+  expect(ls.some(([t]) => t.includes("运行与审计"))).toBe(true);
+  // 知识专家：只有我的任务、投料箱（无项目交付、无健康总览）
   ls = await links(["knowledge_expert"]);
-  expect(has(ls, "审批队列", "/kb/review")).toBe(true);
-  expect(has(ls, "专家工作台", "/kb/bench")).toBe(true);
+  expect(gone(ls)).toBe(true);
+  expect(has(ls, "投料箱", "/kb/intake")).toBe(true);
+  expect(has(ls, "我的项目", "/projects") || has(ls, "健康总览", "/kb/health")).toBe(false);
+  // 知识管理员：健康总览、投料箱；无项目交付
   ls = await links(["knowledge_admin"]);
-  expect(has(ls, "审批队列", "/kb/review")).toBe(true);
-  expect(has(ls, "专家工作台", "/kb/bench")).toBe(false);
+  expect(gone(ls)).toBe(true);
+  expect(has(ls, "健康总览", "/kb/health") && has(ls, "投料箱", "/kb/intake")).toBe(true);
+  expect(has(ls, "我的项目", "/projects")).toBe(false);
 });
 
 const LAYERED = { ...READY, products: [

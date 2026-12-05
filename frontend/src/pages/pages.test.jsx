@@ -816,7 +816,8 @@ test("左栏统一：进项目后同一栏换成项目栏，全局导航收成�
   const kb = aside.querySelector('[aria-label="全局导航"] button[aria-label="知识中心"]');
   expect(c.querySelector('[role="menu"]')).toBeNull();
   await act(async () => kb.click());
-  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/health"]')).toBeTruthy();
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/intake"]')).toBeTruthy();
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/health"]')).toBeNull();   // 六期 A95：顾问不见健康总览
   expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/search"]')).toBeNull();   // 五期 A64
 });
 

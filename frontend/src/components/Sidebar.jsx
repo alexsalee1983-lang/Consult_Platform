@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
-import { hasBusinessRole, hasRole, isKnowledge, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { systemPagesFor } from "../pages/SystemHub.jsx";
 import { actionableCount } from "../tasks/view.js";
@@ -38,20 +38,19 @@ export function projectCode(pathname) {
 function navGroups(user, todo) {
   const business = hasBusinessRole(user);
   const lead = hasRole(user, "project_lead");
+  const delivery = lead || hasRole(user, "consultant");
   return [
     business && { key: "task", name: "任务", icon: "inbox", items: [{ to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo }] },
-    business && { key: "proj", name: "项目交付", cap: true, icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
+    // 六期 A95（总成 2.1 角色表）：知识专家、知识管理员没有项目交付组；兼顾问或负责人时照常显示
+    delivery && { key: "proj", name: "项目交付", cap: true, icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
     business && lead && { key: "lead", name: "咨询业务负责人", cap: true, icon: "map", items: [
       { to: "/portfolio", icon: "map", label: "项目总览" },
       { to: "/deletions", icon: "trash", label: "资料删除" }] },
-    // 五期 A52 知识中心（改版方案 v3.1 第三节）：只留人要用的页面；审批卡片也在“我的任务”里，
-    // 地图、就绪度、使用统计合成“知识健康”（五期 A64 去掉知识检索：查依据在顾问对话里问，答案带依据原文卡），排查与对账页（含指标看板、质量事件）归拢到“系统 · 运行与审计”
+    // 六期 A95（总成决定 3、8 与 2.1 角色表）：知识中心左栏只留健康总览、投料箱；审批队列、专家工作台、认可卡等
+    // 全部经“我的任务”的卡进入（路由与后端权限不变，旧地址仍可从任务卡打开）。健康总览只给负责人、知识管理员、项目负责人
     business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
+      ...(lead || hasRole(user, "knowledge_admin") ? [{ to: "/kb/health", icon: "map", label: "健康总览" }] : []),
       { to: "/kb/intake", icon: "inbox", label: "投料箱" },
-      { to: "/kb/health", icon: "map", label: "知识健康" },
-      // #695（负责人 12-03 自测）：审批队列、专家工作台回到左栏，按角色可见（工作台只给知识专家，与后端一致）
-      ...(isKnowledge(user) ? [{ to: "/kb/review", icon: "review", label: "审批队列" }] : []),
-      ...(hasRole(user, "knowledge_expert") ? [{ to: "/kb/bench", icon: "doc", label: "专家工作台" }] : []),
     ] },
     systemPagesFor(user).length > 0 && { key: "sys", name: "系统", icon: "audit", items: [{ to: "/system", icon: "audit", label: "运行与审计" }] },
     // 六期 A88：修改口令、规划与规则收进设置（路由不变），设置放左栏底部，所有角色都有
