@@ -1,0 +1,139 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知识本体与健康全景（2026-12-05）</title><style>
+/* 令牌复制自 frontend/src/theme.css（暗色版） */
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);
+--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.55 "Microsoft YaHei","PingFang SC",sans-serif;width:1600px;padding:22px 26px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.sub{color:var(--tx3);font-size:12px}.t2{color:var(--tx2)}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1.25fr 1fr 1fr}.g6{grid-template-columns:repeat(6,1fr)}
+.pnl{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:14px}
+.box{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px}
+.st{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid;white-space:nowrap;font-weight:400}
+.s-ok{color:var(--ok);background:var(--ok-d)}.s-pt{color:var(--amber);background:var(--amber-d)}.s-pr{color:var(--cyan);background:var(--cyan-d)}
+.s-no{color:var(--tx2);background:var(--s3);border-color:var(--ln2)}.s-q{color:var(--vio);background:var(--vio-d)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 16px}
+.side{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px;font-size:12px}
+.side b{display:block;margin-bottom:6px}.grp{color:var(--tx3);font-size:11px;margin-top:6px}.it{padding:2px 6px;border-radius:5px}
+.it.on{background:var(--cyan-d);color:var(--cyan)}
+.layer{margin-top:8px}.layer>.cap{font-size:12px;color:var(--tx2);margin-bottom:4px}
+.card{background:var(--s2);border:1px solid var(--ln);border-left:3px solid var(--ln2);border-radius:7px;padding:7px 9px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between;gap:8px}
+.card.r{border-left-color:var(--crim)}.card.a{border-left-color:var(--amber)}.card.c{border-left-color:var(--cyan)}
+.tag{font-size:10.5px;padding:0 6px;border-radius:4px;background:var(--s3);color:var(--tx2);margin-right:4px}
+.hm{border-collapse:separate;border-spacing:3px;font-size:11px}.hm th{color:var(--tx3);font-weight:400;padding:2px}
+.hc{width:52px;height:30px;border-radius:5px;text-align:center;line-height:30px}
+.hr{background:var(--crim-d);color:var(--crim)}.ho{background:var(--amber-d);color:var(--amber)}.hg{background:var(--ok-d);color:var(--ok)}.hn{background:var(--s3);color:var(--tx3)}
+.kpi{font-size:22px;font-weight:700}
+.drop{border:1.5px dashed var(--ln2);border-radius:8px;padding:18px;text-align:center;color:var(--tx2)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{border:1px solid var(--ln2);border-radius:6px;padding:3px 9px;font-size:12px}
+.pill.on{border-color:var(--cyan);color:var(--cyan)}
+.flow{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.fs{background:var(--s2);border:1px solid var(--ln);border-radius:7px;padding:7px;font-size:11.5px}
+.fs b{display:block;font-size:12px;margin-bottom:2px}
+ul{margin:4px 0;padding-left:18px}li{margin:2px 0}
+.q{border:1px solid var(--vio);background:var(--vio-d)}
+.ann{font-size:11px;color:var(--amber);margin-top:6px}
+</style></head><body>
+
+<style>
+.col3{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:16px}
+.colh{font-size:13px;font-weight:700;margin-bottom:6px;padding:4px 8px;border-radius:6px}
+.nd{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:4px}
+.nd b{font-size:13px}.nd .e{color:var(--tx3);font-size:11px}
+.dn{text-align:center;color:var(--tx3);font-size:12px;line-height:14px;margin:2px 0}
+.lk{border:1px dashed var(--cyan);color:var(--cyan);border-radius:7px;padding:6px 8px;font-size:12px;margin:6px 0;text-align:center}
+.mid .nd{border-color:var(--vio)}
+table.df{border-collapse:collapse;width:100%;font-size:12px}.df td,.df th{border-bottom:1px solid var(--ln);padding:5px 6px;text-align:left;vertical-align:top}.df th{color:var(--tx3);font-weight:400}
+.chain{display:flex;gap:6px;align-items:stretch;flex-wrap:nowrap}.chain .nd{flex:1;margin:0}.chain .ar{color:var(--tx3);align-self:center}
+.pyr{display:flex;flex-direction:column;align-items:center;gap:3px}.pyr div{background:var(--s2);border:1px solid var(--ln);border-radius:6px;padding:4px 8px;font-size:12px;text-align:center}
+</style></head><body>
+<h1>知识本体与知识健康全景</h1>
+<div class="sub">2026-12-05 · 依据 v3.2 定稿 + v3.3 讨论稿（PR #749）· 编号与示例取自现有配置，客户只用虚拟代号 BANK-A · 只用“差距分析、符合性初判、整改建议”口径</div>
+<div class="box" style="margin:12px 0 14px;border-color:var(--cyan)"><b>读法：</b>中间一根轴是<b style="color:var(--vio)">知识本体</b>（控制域 → 控制项 → 检查点，全平台只建一套）。左边<b style="color:var(--cyan)">需求</b>（写交付件要什么）挂到本体上，右边<b style="color:var(--ok)">供给</b>（库里有什么）也挂到本体上；两边在检查点上<b>对账</b>，算出全部健康指标。</div>
+
+<section class="pnl"><h2>① 全景：需求 · 本体 · 供给</h2>
+<div class="col3">
+<div>
+<div class="colh" style="background:var(--cyan-d);color:var(--cyan)">需求侧：写交付件要什么</div>
+<div class="nd"><b>产品</b> SOC · IRE · DSM · ISO · NSG<div class="e">products/*.yaml</div></div><div class="dn">↓</div>
+<div class="nd"><b>产品视图（投影）</b> 从本体里选哪些控制项 / 检查点、要多深、聚合权重；不复制本体<div class="e">v3.2 3.6 · 未做</div></div><div class="dn">↓</div>
+<div class="nd"><b>交付件</b> D1～D8（调研、差距分析、设计方案、制度、路线图……）</div><div class="dn">↓</div>
+<div class="nd"><b>章节</b> 如 SOC.D5.ch2 告警分级与处置流程</div><div class="dn">↓</div>
+<div class="nd" style="border-color:var(--cyan)"><b style="color:var(--cyan)">槽位</b> = 一章 × 一个检查点 × 一层知识<br>写明：挂哪个检查点、要哪一层、要几条、必填 / 可选<div class="e">现为 v0（只有类型 + 检索词 + 条数）；C10/B65 按新格式重做（暂停中）</div></div>
+<div class="lk">需求连接线：槽位 → 检查点（controls + tier）</div>
+</div>
+
+<div class="mid">
+<div class="colh" style="background:var(--vio-d);color:var(--vio)">知识本体：全平台一套，只增不改</div>
+<div class="nd"><b>统一控制域</b> 12 个（跨产品横轴，热力图的列）<div class="e">治理与战略 · 人员与组织 · 风险与合规 · 资产与配置 · 网络与边界 · 主机与应用 · 身份与访问 · 数据安全与个人信息 · 安全监测与运营 · 事件响应与报告 · 业务连续性与恢复 · 供应链与外包 &nbsp;|&nbsp; domains_v1.yaml · 草案待专家复核</div></div><div class="dn">↓ 每个控制项一个主域，可有次域</div>
+<div class="nd"><b>控制项</b> 评估维度，编号 产品.段.序号，现 129 项<div class="e">例：SOC.PRC.01 告警分级与研判 · SOC.ORG.01 职责与编制 &nbsp;|&nbsp; knowledge/controls/v0.yaml（B19、C21）· 改名做别名</div></div><div class="dn">↓</div>
+<div class="nd"><b>检查点</b> 一条可核查的事实 + 核查方法（查文档 / 访谈 / 测试）<div class="e">例：SOC.PRC.01.b “各级告警有约定的研判时限”[查文档] &nbsp;|&nbsp; kb_control_checkpoints（k0013）· 题库、评分锚定、发现初判都挂这里</div></div>
+<div class="row" style="margin-top:8px">
+<div class="nd" style="flex:1"><b>映射</b> 控制项 ↔ 等保 2.0 / 行业监管（主轴）、ISO 27001 附录 A、CSF 2.0；等价 / 子集 / 超集 / 交集 + 强度 1～10；只写条款号<div class="e">mappings_v0.yaml</div></div>
+<div class="nd" style="flex:1"><b>GEN 共性控制项</b> 两个以上产品共有的要求抽成 GEN.域.序号，“一控多用”<div class="e">等 B63 挂载完再议</div></div></div>
+<div class="nd" style="margin-top:4px"><b>谁批</b> 控制项 / 检查点 / 映射增改：领域专家认可（作者不自审）· 控制域增删、GEN：负责人 · 每次批准发新版（catalog_version）并自动重算</div>
+</div>
+
+<div>
+<div class="colh" style="background:var(--ok-d);color:var(--ok)">供给侧：库里有什么</div>
+<div class="nd"><b>来源</b> 采集机（公开法规标准）· 投料箱 · 工作中留存 · 结项复盘（严格档不收）</div><div class="dn">↓ 去标识、选优去重、审核</div>
+<div class="nd"><b>知识条目</b> KB-000123，一条可挂多处</div><div class="dn">↓ 按条目类型分层</div>
+<div class="nd"><b>知识三层 + 行业参考</b><br>
+<span style="color:var(--ok)">依据</span>：法规 SRC · 标准 REF · 监管 ENF（唯一能作依据的层）<br>
+<span style="color:var(--ok)">方法</span>：方法 MTD · 模板 TPL · 映射 MAP · 基准 BMK · 制度母版 POL<br>
+<span style="color:var(--ok)">实践</span>：公司做法 · 坑点 PIT · 黄金样例 GLD · 案例 CAS<br>
+<span class="t2">行业参考</span>：公开白皮书要点，标“非依据”，不计入可写</div><div class="dn">↓</div>
+<div class="nd"><b>条目三属性</b>（对账时用）<br>时效：现行 / 换版 / 废止 · 可信：AI 基线 / 专家认可 / 多项目验证 · 口碑：顾问“不对 / 过时”反馈</div>
+<div class="lk" style="border-color:var(--ok);color:var(--ok)">供给连接线：条目 → 控制项 / 检查点（B63，PR #745）<br>挂不上进待挂载池（B64），同类 ≥ 3 条提议新检查点</div>
+</div>
+</div>
+</section>
+
+<div class="grid" style="grid-template-columns:1fr 1.35fr;margin-top:14px">
+<section class="pnl"><h2>② 对账：在检查点上，一次算完</h2>
+<div class="pyr">
+<div style="width:100%;border-color:var(--cyan)"><b>槽位三态</b> <span style="color:var(--ok)">可用</span> / <span style="color:var(--amber)">勉强</span> / <span style="color:var(--crim)">缺</span> · 原因只有三种：没有 · 过时 · 不可信</div>
+<div class="dn">↓ 汇总</div>
+<div style="width:88%"><b>章节</b>：必填全可用 = 可写 · 无缺有勉强 = 勉强 · 必填有缺 = ⛔不能写 · 需求没定义 = 灰</div>
+<div class="dn">↓</div>
+<div style="width:76%"><b>交付件 / 项目</b>：受 ⛔ 影响章节数</div>
+<div class="dn">↓</div>
+<div style="width:64%"><b>产品 × 控制域</b> = 热力图一格</div>
+<div class="dn">↓</div>
+<div style="width:50%;border-color:var(--amber)"><b>近期可写率</b>（一个总数）</div>
+</div>
+<div class="ann">每一层规则不同：依据层须原文核对 + 现行才算可用；方法层双模型审过算可用；实践层须专家认可（AI 基线只算勉强）——v3.3 待拍板第 1～3 条。</div>
+<div class="nd" style="margin-top:8px"><b>贯穿实例</b>（虚拟）：SOC.D5.ch2 → 槽位“SOC.PRC.01.b × 依据”要 2 条：库里 1 条现行 + 1 条已换版 → <span style="color:var(--amber)">勉强（过时）</span>；“× 实践”要 1 条：只有 AI 基线 → <span style="color:var(--amber)">勉强（不可信）</span>；“× 方法”告警分级矩阵模板已认可 → <span style="color:var(--ok)">可用</span>。本章 = 勉强能写。</div>
+</section>
+
+<section class="pnl"><h2>③ 知识健康指标一览</h2>
+<table class="df">
+<tr><th>指标</th><th>怎么算</th><th>给谁看</th><th>目标 / 用途</th></tr>
+<tr><td><b style="color:var(--amber)">近期可写率</b>（总指标）</td><td>90 天内立项与商机要用的章节里，可写的占比（按开工远近加权）</td><td>负责人、知识管理员、项目负责人</td><td>v5.0：SOC、IRE ≥ 70%</td></tr>
+<tr><td>可写率</td><td>可写章节 ÷ 已定义需求的章节（不加权，全产品）</td><td>知识管理员</td><td>长期建设进度</td></tr>
+<tr><td>依据层可用率</td><td>依据层槽位里可用的占比</td><td>同上</td><td>≥ 95%</td></tr>
+<tr><td>编造条款号</td><td>试写和交付件里引用不存在或错的条款号次数</td><td>负责人</td><td>= 0（红线级）</td></tr>
+<tr><td>需求已定义率</td><td>已有槽位规格并经专家认可的章节占比</td><td>负责人、知识管理员</td><td>暴露需求侧缺口（灰格）</td></tr>
+<tr><td>热力图格</td><td>产品 × 控制域内必填槽位的最差状态</td><td>同总指标</td><td>点格子 → 要人做的事</td></tr>
+<tr><td>缺口排序值</td><td>受益章节 × 近期需求 ÷ 预估工时</td><td>不显示数字，用于任务卡排序</td><td>同 12-05 紧迫度合一</td></tr>
+<tr><td colspan="4" class="t2" style="padding-top:8px">滞后指标（检验可写率准不准，背离就调对账规则，走规则变更审批）：</td></tr>
+<tr><td>试写评分</td><td>每月抽绿格、红格各 2 格试写 D4，专家打分</td><td>负责人</td><td>与可写率方向一致</td></tr>
+<tr><td>签字前修改率</td><td>专家签字前改动的段落占比，按章节回挂到槽位</td><td>知识管理员</td><td>高 = 该处知识不可信</td></tr>
+<tr><td>顾问反馈</td><td>引用条目被标“不对 / 过时”的次数</td><td>知识管理员</td><td>触发槽位降为勉强并复审</td></tr>
+<tr><td>专家一致率</td><td>专家与 Agent 判断的 kappa，按类别</td><td>负责人</td><td>达标放宽抽检，不达标收紧</td></tr>
+</table>
+<div class="ann">资质边界：所有指标只回答“知识够不够支撑差距分析与整改建议”，不是测评或认证结论。</div>
+</section>
+</div>
+
+<section class="pnl" style="margin-top:14px"><h2>④ 落地现状</h2>
+<div class="grid" style="grid-template-columns:repeat(4,1fr)">
+<div class="nd"><span class="st s-ok">已有</span> 产品 · 交付件 · 章节配置；控制项 129 项；检查点表；映射 v0；条目与三层分类（readiness TIERS）</div>
+<div class="nd"><span class="st s-pr">在做</span> B63 条目挂控制项（PR #745 待测试）· B64 待挂载池 · B66 八个标签 · B69 统一选优</div>
+<div class="nd"><span class="st s-pt">暂停（等 v3.3 定稿）</span> C10/B65 槽位新格式 · B55 打分 · A64/A98 健康页 · A90/A91 · B45 加功能</div>
+<div class="nd"><span class="st s-no">未做</span> 12 控制域专家复核 · 产品视图投影 · 对账程序（替换 readiness、kbmap 两套，定稿时登记编号）· GEN</div>
+</div>
+<div class="ann">顺序：v3.3 定稿 → C10 槽位规格 → B63 挂载 → 对账程序 → 健康总览返工 → A90、A91。</div>
+</section>
+</body></html>
