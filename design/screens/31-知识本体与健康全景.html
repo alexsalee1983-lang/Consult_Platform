@@ -48,7 +48,7 @@ table.df{border-collapse:collapse;width:100%;font-size:12px}.df td,.df th{border
 .chain{display:flex;gap:6px;align-items:stretch;flex-wrap:nowrap}.chain .nd{flex:1;margin:0}.chain .ar{color:var(--tx3);align-self:center}
 .pyr{display:flex;flex-direction:column;align-items:center;gap:3px}.pyr div{background:var(--s2);border:1px solid var(--ln);border-radius:6px;padding:4px 8px;font-size:12px;text-align:center}
 </style></head><body>
-<h1>知识本体与知识健康全景</h1>
+<h1>知识本体与知识健康全景</h1><div class="sub" style="color:var(--amber)">12-05 专家复审刷新：槽位加行业 × 地域适用范围；依据层改条款清单；即将生效状态；需求发现（零命中）；只算知识侧；签字交付件连续校准。</div>
 <div class="sub">2026-12-05 · 依据 v3.2 定稿 + v3.3 讨论稿（PR #749）· 编号与示例取自现有配置，客户只用虚拟代号 BANK-A · 只用“差距分析、符合性初判、整改建议”口径</div>
 <div class="box" style="margin:12px 0 14px;border-color:var(--cyan)"><b>读法：</b>中间一根轴是<b style="color:var(--vio)">知识本体</b>（控制域 → 控制项 → 检查点，全平台只建一套）。左边<b style="color:var(--cyan)">需求</b>（写交付件要什么）挂到本体上，右边<b style="color:var(--ok)">供给</b>（库里有什么）也挂到本体上；两边在检查点上<b>对账</b>，算出全部健康指标。</div>
 
@@ -60,8 +60,8 @@ table.df{border-collapse:collapse;width:100%;font-size:12px}.df td,.df th{border
 <div class="nd"><b>产品视图（投影）</b> 从本体里选哪些控制项 / 检查点、要多深、聚合权重；不复制本体<div class="e">v3.2 3.6 · 未做</div></div><div class="dn">↓</div>
 <div class="nd"><b>交付件</b> D1～D8（调研、差距分析、设计方案、制度、路线图……）</div><div class="dn">↓</div>
 <div class="nd"><b>章节</b> 如 SOC.D5.ch2 告警分级与处置流程</div><div class="dn">↓</div>
-<div class="nd" style="border-color:var(--cyan)"><b style="color:var(--cyan)">槽位</b> = 一章 × 一个检查点 × 一层知识<br>写明：挂哪个检查点、要哪一层、要几条、必填 / 可选<div class="e">现为 v0（只有类型 + 检索词 + 条数）；C10/B65 按新格式重做（暂停中）</div></div>
-<div class="lk">需求连接线：槽位 → 检查点（controls + tier）</div>
+<div class="nd" style="border-color:var(--cyan)"><b style="color:var(--cyan)">槽位</b> = 一章 × 一个检查点 × 一层知识<br>写明：挂哪个检查点、要哪一层、必填 / 可选；<b>适用范围</b>：行业（银行 / 电力……）× 地域（大陆 / 香港 / 东南亚 / 非洲……）<br>依据层 = <b>条款清单</b>（映射表穷举，逐条核对）；方法、实践层 = 要几条<div class="e">现为 v0（只有类型 + 检索词 + 条数）；C10/B65 按新格式重做（暂停中）</div></div>
+<div class="lk">需求连接线：槽位 → 检查点（controls + tier + 适用范围）</div><div class="nd" style="border-style:dashed"><b>需求发现</b> 顾问检索零命中按类聚合，同类 ≥ 3 次 → “新增槽位提议”卡给产品专家；删减槽位也须专家认可（防刷绿）</div>
 </div>
 
 <div class="mid">
@@ -84,7 +84,7 @@ table.df{border-collapse:collapse;width:100%;font-size:12px}.df td,.df th{border
 <span style="color:var(--ok)">方法</span>：方法 MTD · 模板 TPL · 映射 MAP · 基准 BMK · 制度母版 POL<br>
 <span style="color:var(--ok)">实践</span>：公司做法 · 坑点 PIT · 黄金样例 GLD · 案例 CAS<br>
 <span class="t2">行业参考</span>：公开白皮书要点，标“非依据”，不计入可写</div><div class="dn">↓</div>
-<div class="nd"><b>条目三属性</b>（对账时用）<br>时效：现行 / 换版 / 废止 · 可信：AI 基线 / 专家认可 / 多项目验证 · 口碑：顾问“不对 / 过时”反馈</div>
+<div class="nd"><b>条目三属性</b>（对账时用）<br>时效：现行 / <b>即将生效</b>（含征求意见稿）/ 换版 / 废止 · 可信：AI 基线 / 专家认可 / 多项目验证 · 口碑：顾问“不对 / 过时”反馈</div>
 <div class="lk" style="border-color:var(--ok);color:var(--ok)">供给连接线：条目 → 控制项 / 检查点（B63，PR #745）<br>挂不上进待挂载池（B64），同类 ≥ 3 条提议新检查点</div>
 </div>
 </div>
@@ -93,9 +93,9 @@ table.df{border-collapse:collapse;width:100%;font-size:12px}.df td,.df th{border
 <div class="grid" style="grid-template-columns:1fr 1.35fr;margin-top:14px">
 <section class="pnl"><h2>② 对账：在检查点上，一次算完</h2>
 <div class="pyr">
-<div style="width:100%;border-color:var(--cyan)"><b>槽位三态</b> <span style="color:var(--ok)">可用</span> / <span style="color:var(--amber)">勉强</span> / <span style="color:var(--crim)">缺</span> · 原因只有三种：没有 · 过时 · 不可信</div>
+<div style="width:100%;border-color:var(--cyan)"><b>槽位三态（按行业 × 地域分别算）</b> <span style="color:var(--ok)">可用</span> / <span style="color:var(--amber)">勉强</span> / <span style="color:var(--crim)">缺</span> · 原因只有三种：没有 · 过时 · 不可信</div>
 <div class="dn">↓ 汇总</div>
-<div style="width:88%"><b>章节</b>：必填全可用 = 可写 · 无缺有勉强 = 勉强 · 必填有缺 = ⛔不能写 · 需求没定义 = 灰</div>
+<div style="width:88%"><b>章节</b>：必填全可用 = 可写 · 无缺有勉强 = 勉强 · 必填有缺 = ⛔不能写 · 需求没定义 = 灰 · <b>只算知识侧</b>，客户资料没到另列</div>
 <div class="dn">↓</div>
 <div style="width:76%"><b>交付件 / 项目</b>：受 ⛔ 影响章节数</div>
 <div class="dn">↓</div>
@@ -110,15 +110,15 @@ table.df{border-collapse:collapse;width:100%;font-size:12px}.df td,.df th{border
 <section class="pnl"><h2>③ 知识健康指标一览</h2>
 <table class="df">
 <tr><th>指标</th><th>怎么算</th><th>给谁看</th><th>目标 / 用途</th></tr>
-<tr><td><b style="color:var(--amber)">近期可写率</b>（总指标）</td><td>90 天内立项与商机要用的章节里，可写的占比（按开工远近加权）</td><td>负责人、知识管理员、项目负责人</td><td>v5.0：SOC、IRE ≥ 70%</td></tr>
+<tr><td><b style="color:var(--amber)">近期可写率</b>（总指标）</td><td>90 天内立项与商机要用的章节里可写的占比，按各项目<b>实际行业、地域</b>算，再按开工远近加权</td><td>负责人、知识管理员、项目负责人</td><td>v5.0：SOC、IRE ≥ 70%</td></tr>
 <tr><td>可写率</td><td>可写章节 ÷ 已定义需求的章节（不加权，全产品）</td><td>知识管理员</td><td>长期建设进度</td></tr>
 <tr><td>依据层可用率</td><td>依据层槽位里可用的占比</td><td>同上</td><td>≥ 95%</td></tr>
 <tr><td>编造条款号</td><td>试写和交付件里引用不存在或错的条款号次数</td><td>负责人</td><td>= 0（红线级）</td></tr>
 <tr><td>需求已定义率</td><td>已有槽位规格并经专家认可的章节占比</td><td>负责人、知识管理员</td><td>暴露需求侧缺口（灰格）</td></tr>
-<tr><td>热力图格</td><td>产品 × 控制域内必填槽位的最差状态</td><td>同总指标</td><td>点格子 → 要人做的事</td></tr>
+<tr><td>热力图格</td><td>产品 × 控制域内必填槽位的最差状态（默认筛近期项目的行业、地域）</td><td>同总指标</td><td>点格子 → 要人做的事</td></tr>
 <tr><td>缺口排序值</td><td>受益章节 × 近期需求 ÷ 预估工时</td><td>不显示数字，用于任务卡排序</td><td>同 12-05 紧迫度合一</td></tr>
 <tr><td colspan="4" class="t2" style="padding-top:8px">滞后指标（检验可写率准不准，背离就调对账规则，走规则变更审批）：</td></tr>
-<tr><td>试写评分</td><td>每月抽绿格、红格各 2 格试写 D4，专家打分</td><td>负责人</td><td>与可写率方向一致</td></tr>
+<tr><td>签字校准一致率（主）</td><td>每份签字交付件的改动回挂槽位：可写却被大改、勉强却没改</td><td>知识管理员</td><td>背离 → 规则校准卡</td></tr><tr><td>试写评分（辅）</td><td>每月抽绿格、红格各 2 格试写 D4，专家打分</td><td>负责人</td><td>与可写率方向一致</td></tr>
 <tr><td>签字前修改率</td><td>专家签字前改动的段落占比，按章节回挂到槽位</td><td>知识管理员</td><td>高 = 该处知识不可信</td></tr>
 <tr><td>顾问反馈</td><td>引用条目被标“不对 / 过时”的次数</td><td>知识管理员</td><td>触发槽位降为勉强并复审</td></tr>
 <tr><td>专家一致率</td><td>专家与 Agent 判断的 kappa，按类别</td><td>负责人</td><td>达标放宽抽检，不达标收紧</td></tr>
