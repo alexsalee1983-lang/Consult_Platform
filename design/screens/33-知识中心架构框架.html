@@ -1,0 +1,88 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>知识中心架构框架（v3.3 定稿，2026-12-05）</title><style>
+/* 令牌复制自 frontend/src/theme.css（暗色版） */
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);
+--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.55 "Microsoft YaHei","PingFang SC",sans-serif;width:1600px;padding:22px 26px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.sub{color:var(--tx3);font-size:12px}.t2{color:var(--tx2)}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1.25fr 1fr 1fr}.g6{grid-template-columns:repeat(6,1fr)}
+.pnl{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:14px}
+.box{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px}
+.st{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid;white-space:nowrap;font-weight:400}
+.s-ok{color:var(--ok);background:var(--ok-d)}.s-pt{color:var(--amber);background:var(--amber-d)}.s-pr{color:var(--cyan);background:var(--cyan-d)}
+.s-no{color:var(--tx2);background:var(--s3);border-color:var(--ln2)}.s-q{color:var(--vio);background:var(--vio-d)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 16px}
+.side{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px;font-size:12px}
+.side b{display:block;margin-bottom:6px}.grp{color:var(--tx3);font-size:11px;margin-top:6px}.it{padding:2px 6px;border-radius:5px}
+.it.on{background:var(--cyan-d);color:var(--cyan)}
+.layer{margin-top:8px}.layer>.cap{font-size:12px;color:var(--tx2);margin-bottom:4px}
+.card{background:var(--s2);border:1px solid var(--ln);border-left:3px solid var(--ln2);border-radius:7px;padding:7px 9px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between;gap:8px}
+.card.r{border-left-color:var(--crim)}.card.a{border-left-color:var(--amber)}.card.c{border-left-color:var(--cyan)}
+.tag{font-size:10.5px;padding:0 6px;border-radius:4px;background:var(--s3);color:var(--tx2);margin-right:4px}
+.hm{border-collapse:separate;border-spacing:3px;font-size:11px}.hm th{color:var(--tx3);font-weight:400;padding:2px}
+.hc{width:52px;height:30px;border-radius:5px;text-align:center;line-height:30px}
+.hr{background:var(--crim-d);color:var(--crim)}.ho{background:var(--amber-d);color:var(--amber)}.hg{background:var(--ok-d);color:var(--ok)}.hn{background:var(--s3);color:var(--tx3)}
+.kpi{font-size:22px;font-weight:700}
+.drop{border:1.5px dashed var(--ln2);border-radius:8px;padding:18px;text-align:center;color:var(--tx2)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{border:1px solid var(--ln2);border-radius:6px;padding:3px 9px;font-size:12px}
+.pill.on{border-color:var(--cyan);color:var(--cyan)}
+.flow{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.fs{background:var(--s2);border:1px solid var(--ln);border-radius:7px;padding:7px;font-size:11.5px}
+.fs b{display:block;font-size:12px;margin-bottom:2px}
+ul{margin:4px 0;padding-left:18px}li{margin:2px 0}
+.q{border:1px solid var(--vio);background:var(--vio-d)}
+.ann{font-size:11px;color:var(--amber);margin-top:6px}
+.hg{border:1px solid var(--ok)}.ho{border:1px solid var(--amber)}.hr{border:1px solid var(--crim)}.hc.sel{outline:2px solid var(--cyan)}.sl{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.scr{display:flex;gap:12px;background:var(--obs);border:1px solid var(--ln2);border-radius:10px;padding:12px}
+.lbl{font-size:12px;color:var(--cyan);margin:0 0 6px} .banner{background:var(--crim-d);border:1px solid var(--crim);color:var(--crim);border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between}
+.drawer{background:var(--s1);border-left:1px solid var(--ln2);padding:12px;width:360px;flex:none;border-radius:0 8px 8px 0}
+.mini{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px} .mini .v{font-size:22px;font-weight:700} .spark{height:22px;margin-top:4px;background:linear-gradient(90deg,transparent,var(--cyan-d));border-bottom:1.5px solid var(--cyan);border-radius:3px}
+table.df{border-collapse:collapse;width:100%;font-size:12px}.df td,.df th{border-bottom:1px solid var(--ln);padding:5px 6px;text-align:left}.df th{color:var(--tx3);font-weight:400}
+
+.m{margin-bottom:8px}.m.c{border-left:3px solid var(--amber)}.m.n{border-left:3px solid var(--cyan)}.m.k{border-left:3px solid var(--ok)}.m.x{border-left:3px solid var(--ln2)}
+.main{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0}.ms{background:var(--s2);border:1px solid var(--cyan);border-radius:8px;padding:8px;text-align:center}
+.ms b{color:var(--cyan)} table.t{border-collapse:collapse;width:100%;font-size:12px} .t td,.t th{border-bottom:1px solid var(--ln);padding:5px 6px;text-align:left;vertical-align:top} .t th{color:var(--tx3);font-weight:400}
+</style></head><body>
+<h1>知识中心架构框架 <span class="st s-ok">v3.3 定稿</span></h1>
+<div class="sub">一根本体轴 + 一条对账主线 + 两条获取链路 + 一组人工任务。只改 4 处（<span style="color:var(--amber)">改造</span>），新增 4 项（<span style="color:var(--cyan)">新增</span>），其余<span style="color:var(--ok)">利旧</span>。v5.0 范围：SOC、IRE × 银行、电力 × 中国大陆；参数试行 r1。</div>
+<div class="legend"><span class="st s-ok">利旧 / 照常</span><span class="st s-pt">改造</span><span class="st s-pr">新增</span><span class="st s-no">作废并入</span></div>
+<div class="pnl"><h2>主线：需求 → 供给 → 对账 → 汇总 → 补齐 → 校准</h2>
+<div class="main"><div class="ms"><b>需求</b><div class="sub">槽位 = 检查点 × 层 × 行业地域<br>C10/B65 改格式 · B71 条款清单 · B72 需求发现</div></div>
+<div class="ms"><b>供给</b><div class="sub">已发布条目<br>挂控制项 B63/B64</div></div>
+<div class="ms"><b>对账</b><div class="sub">B70 唯一口径<br>可用 / 勉强 / 缺（没有·过时·不可信）</div></div>
+<div class="ms"><b>汇总</b><div class="sub">章节可写 → 可写率 · 近期可写率<br>热力图 产品 × 12 域</div></div>
+<div class="ms"><b>补齐</b><div class="sub">gap_route/gap_plan 利旧<br>统一紧迫度 → 采集 / 投料箱 / 专家</div></div>
+<div class="ms"><b>校准</b><div class="sub">B73 签字交付件为主<br>B57 月度试写为辅</div></div></div></div>
+<div class="grid g3" style="margin-top:14px">
+<div class="pnl"><h2>底座</h2>
+<div class="box m k"><div class="row" style="justify-content:space-between"><b>0 规则与配置</b><span class="st s-ok">利旧</span></div><div class="sub">health_rules_v1.yaml（参数 r1）· intake_criteria · conflict_rules · source_registry · A88</div></div>
+<div class="box m k"><div class="row" style="justify-content:space-between"><b>1 本体</b><span class="st s-ok">照常</span></div><div class="sub">ontology（B54）· controls · mapping · 129 控制项 · 12 域草案 · B63 #745 · B64</div></div>
+<div class="box m c"><div class="row" style="justify-content:space-between"><b>2 需求（槽位）</b><span class="st s-pt">改造+新增</span></div><div class="sub">products/*.yaml slots · C10/B65 新格式 · B71 依据条款清单 · B72 零命中→新增槽位提议、防刷绿</div></div>
+<h2 style="margin-top:12px">展示</h2>
+<div class="box m c"><div class="row" style="justify-content:space-between"><b>12 健康总览</b><span class="st s-pt">改造</span></div><div class="sub">A64 重做（A98 并入）：一个数 + 热力图 + 右侧抽屉；取消“覆盖与缺口”；KbMap 降为库存统计；运营指标进 F2</div></div>
+</div>
+<div class="pnl"><h2>供给侧</h2>
+<div class="box m k"><div class="row" style="justify-content:space-between"><b>3 获取 A：采集</b><span class="st s-ok">利旧·改接对账缺口</span></div><div class="sub">acquisition · gap_pool · gap_loop · reg_lifecycle（已有即将实施）· B40 B41 B44 B68</div></div>
+<div class="box m k"><div class="row" style="justify-content:space-between"><b>4 获取 B：投料箱</b><span class="st s-ok">照常</span></div><div class="sub">intake · deid · B52 · A96 · B62；“现在最缺”取对账缺口</div></div>
+<div class="box m k"><div class="row" style="justify-content:space-between"><b>5 加工：选优去重挂载</b><span class="st s-ok">照常</span></div><div class="sub">candidate · labels · B63 B66 B69；冲突未决 = 不可信</div></div>
+<div class="box m k"><div class="row" style="justify-content:space-between"><b>6 审核发布</b><span class="st s-ok">照常</span></div><div class="sub">review · agent_review · autopublish · grade（=可信）· poison · A94 B42 B47</div></div>
+<div class="box m k"><div class="row" style="justify-content:space-between"><b>7 保鲜</b><span class="st s-ok">利旧</span></div><div class="sub">recheck · basis_change · feedback · sweep · B59；结果 = 槽位降勉强</div></div>
+</div>
+<div class="pnl"><h2>对账与闭环</h2>
+<div class="box m c"><div class="row" style="justify-content:space-between"><b>8 对账与健康</b><span class="st s-pt">改造</span></div><div class="sub">B70 新增；readiness、health_dims 计算被取代（替换前照常跑）；health_snapshot 利旧存三态；assembly_eval 留作评测</div></div>
+<div class="box m k"><div class="row" style="justify-content:space-between"><b>9 人工任务</b><span class="st s-ok">照常+新卡</span></div><div class="sub">我的任务 A84 A93 A97 · 访谈 B49 C13；新卡：新增槽位提议、规则校准</div></div>
+<div class="box m k"><div class="row" style="justify-content:space-between"><b>10 使用</b><span class="st s-ok">利旧</span></div><div class="sub">search · ask · citations · refcheck（编造条款号）· A90 A91 恢复按三态 · B48</div></div>
+<div class="box m c"><div class="row" style="justify-content:space-between"><b>11 校准与学习</b><span class="st s-pt">改造+新增</span></div><div class="sub">B73 签字交付件校准（复用 revision_mining）为主；B57 降辅；B60 → B73；B51 C17 B61 照常</div></div>
+</div></div>
+<div class="pnl" style="margin-top:14px"><h2>正在做的工作怎么处置</h2><table class="t">
+<tr><th style="width:120px">处置</th><th>工作项</th><th style="width:520px">说明</th></tr>
+<tr><td><span class="st s-ok">继续，不受影响</span></td><td>#745 B63 · #747 · B64 · B66 · B67 · B68 · B69 · B52 · B62 · A93 · A94 · A96 · A97 · B58 · B59 · B61 · B42 · B47</td><td>供给侧与人工任务，和口径无关</td></tr>
+<tr><td><span class="st s-pt">恢复，按新格式</span></td><td>C10 · B65 · A64（含 A98）· A90 · A91 · B45</td><td>C10 先起草 SOC 槽位 → 试算 SOC × 银行调参；A64 在 B70 之后</td></tr>
+<tr><td><span class="st s-pt">改口径</span></td><td>B55 health_dims · B57 试写 · kbmap</td><td>三维 → 三态原因，算法并入 B70；试写降为辅；kbmap 只做库存统计</td></tr>
+<tr><td><span class="st s-no">停，作废并入</span></td><td>A98 → A64 · B60 → B73 · B50 衡量部分 → B73</td><td>不再单独开发</td></tr>
+<tr><td><span class="st s-pr">新增</span></td><td>B70 对账程序 · B71 依据条款清单 · B72 需求发现与防刷绿 · B73 签字交付件校准</td><td>顺序：C10 槽位 → B71 → B70 → A64 页面 → B72、B73</td></tr>
+</table></div>
+<div class="sub" style="margin-top:10px">详见 docs/知识健康口径v3.3.md 第五～七节 · 规则 r1（试行）</div>
+</body></html>
