@@ -8,17 +8,19 @@ GET /api/kb/health-dims/trend 读快照出趋势（口径见 app/kb/health_snaps
 六期 B70（知识健康口径 v3.3 唯一口径，app/kb/reconcile.py）：GET /api/kb/health/overview、/api/kb/health/cell，
 只给知识管理员、知识专家（产品专家）、项目负责人（docs/知识中心开发计划v3.3.md 第四节）；只返回编号、计数与状态。
 """
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
-from ..kb import health_dims, health_snapshot, readiness, reconcile
+from ..kb import demand_discovery, health_dims, health_snapshot, readiness, reconcile
 from ..models import User
-from ..services import indicators_v4
+from ..services import guard, indicators_v4
 
 router = APIRouter(prefix="/api/kb", tags=["kb"], dependencies=[Depends(require_business)])
 
@@ -67,3 +69,41 @@ def get_health_cell(product: str = Query(..., max_length=16), domain: str = Quer
     if out is None:
         raise HTTPException(404, "没有这个产品")
     return out
+
+
+# ---- 六期 B72：需求发现与防刷绿（app/kb/demand_discovery.py）：知识管理员、知识专家看；只有知识专家能处理 ----
+_KB = [Depends(require_any(KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT))]
+
+
+class ProposalIn(BaseModel):
+    decision: str = Field(max_length=16)
+
+
+class ChangeIn(BaseModel):
+    reason: str = Field(min_length=2, max_length=500)
+
+
+def _run(fn: Callable[[], dict]) -> dict:
+    try:
+        return fn()
+    except demand_discovery.DiscoveryError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/health/discovery", dependencies=_KB)
+def get_discovery(db: Session = Depends(get_db)) -> dict:
+    return demand_discovery.listing(db)
+
+
+@router.post("/health/discovery/proposals/{ref_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
+def decide_proposal(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)) -> dict:
+    return _run(lambda: demand_discovery.decide_proposal(db, user, ref_id, body.decision))
+
+
+@router.post("/health/discovery/changes/{ref_id}/approve", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
+def approve_change(ref_id: int, body: ChangeIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    if guard.check(body.reason).blocked:              # 理由只记长度，但仍不收机密级内容
+        raise HTTPException(422, "理由含机密级内容，请改写")
+    return _run(lambda: demand_discovery.approve_change(db, user, ref_id, body.reason))

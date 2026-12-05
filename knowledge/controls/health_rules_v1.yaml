@@ -49,3 +49,7 @@ reconcile:
     severity: {blocked: 2, weak: 1}   # 缺口 = 受益章节按严重度求和：不能写 2、勉强 1
     fallback_demand: 0.5              # 无近期项目、按默认行业 × 地域算时的需求折扣（兜底 0.5）
     hours: {依据: 0.25, 方法: 0.5, 实践: 1}   # 预估工时（小时）：依据自动采集、方法 Agent 起草 + 认可、实践专家补
+  # B72 需求发现：顾问检索零命中按摘要哈希 × 产品聚类，近 window_days 天同类 >= zero_hit_min 次出“新增槽位提议”卡
+  discovery:
+    window_days: 90
+    zero_hit_min: 3

@@ -30,7 +30,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ..core.db import utcnow
-from . import meta
+from . import demand_discovery, meta
 
 RULES_FILE = Path("knowledge") / "controls" / "health_rules_v1.yaml"
 STATES = ("ok", "weak", "missing")                       # 好 → 差
@@ -56,6 +56,8 @@ class Rules:
     severity: dict[str, float] = field(default_factory=lambda: {"blocked": 2.0, "weak": 1.0})
     fallback_demand: float = 0.5                         # 无近期项目时按默认范围算的需求折扣
     hours: dict[str, float] = field(default_factory=lambda: {"依据": 0.25, "方法": 0.5, "实践": 1.0})
+    discovery_days: int = 90                             # B72：零命中聚类看近多少天
+    zero_hit_min: int = 3                                # B72：同类零命中几次出“新增槽位提议”
 
 
 def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
@@ -92,10 +94,15 @@ def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
         problems.append(f"reconcile.urgency.hours 应恰为 {'/'.join(meta.KNOWLEDGE_LAYERS)} 三层正数（小时）")
     if not (isinstance(fb, int | float) and 0 < fb <= 1):
         problems.append("reconcile.urgency.fallback_demand 应在 0～1 之间")
+    disc = r.get("discovery") or {}
+    days, hits = disc.get("window_days", 90), disc.get("zero_hit_min", 3)
+    if not all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in (days, hits)):
+        problems.append("reconcile.discovery.window_days、zero_hit_min 应为正整数")
     if problems:
         raise ValueError("；".join(problems))
     return Rules(version, recent_days, ctx, tg, tuple(sw), rate, str(r.get("conflict_tag") or "冲突未决"),
-                 {k: float(v) for k, v in sev.items()}, float(fb), {k: float(v) for k, v in hours.items()})
+                 {k: float(v) for k, v in sev.items()}, float(fb), {k: float(v) for k, v in hours.items()},
+                 int(days), int(hits))
 
 
 def load_rules(base: Path | None = None) -> Rules:
@@ -598,7 +605,7 @@ def snapshot_data(db: Session, base: Path | None = None) -> dict[str, Any]:
     return {"rules_version": ov["rules_version"], "basis_rate": ov["basis_rate"], "fabricated": ov["fabricated"],
             "products": {r["product"]: {k: r[k] for k in ("basis", "rate", "defined_rate", "basis_rate")}
                          for r in ov["products"]},
-            "heat": ov["heat"]}
+            "heat": ov["heat"], "slots": demand_discovery.carry(db, base)}   # B72：槽位指纹，防刷绿基线
 
 
 # ---- 补齐：对账缺口与统一紧迫度（第 3 波：B45 排序、B41 缺口来源改接） ----
