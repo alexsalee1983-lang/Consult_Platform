@@ -34,44 +34,25 @@ const STATS = { published: 3, in_review: 0, drafts: 0, review_due: 0, review_due
 const META = { industries: ["银行"], stages: ["通用"], doc_types: {}, products: {} };
 const texts = (c, sel) => [...c.querySelectorAll(sel)].map((x) => x.textContent);
 
-const READY = { readiness: 0.25, errors: [], grids: null,
-  experts: { alerts: [], by_type: [], edit_min_reviews: 20, edit_low_rate: 0.05 },
-  evalsets: [{ file: "soc.yaml", product: "SOC", readiness: 0.25, basis_readiness: null, chapters: [
-    { id: "SOC-D5-01", title: "组织与人员", ready: 1, readiness: 0.2, slots: [
-      { key: "k-ok", state: "ready", wait: "", reason: "" },
-      { key: "k-law", state: "missing", wait: "auto", reason: "" },
-      { key: "k-cand", state: "candidate", wait: "expert", reason: "" },
-      { key: "k-gld", state: "missing", wait: "draft", reason: "" },
-      { key: "k-none", state: "missing", wait: "project", reason: "unavailable" }] }] }] };
-
-test("五期 A64 知识健康以就绪度为主视图：缺格标出自动获取中 / 等专家 / 等成稿 / 等项目沉淀", async () => {
-  Object.assign(stub, { kbReadiness: () => Promise.resolve(READY), kbMeta: () => Promise.resolve(META) });
-  const c = await render(<KbHealth />, "/kb/health");
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  expect(c.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("就绪度");
-  const cells = texts(c, '[aria-label="缺格"]');
-  expect(cells).toEqual(["k-law · 自动获取中", "k-cand · 等专家", "k-gld · 等成稿", "k-none · 等项目沉淀"]);
-  const sum = c.querySelector('[aria-label="缺格状态"]').textContent;
-  expect(sum).toContain("自动获取中 1");
-  expect(sum).toContain("等项目沉淀 1");
-});
-
-test("顾问看知识健康：只有就绪度与覆盖两页，不拉待复审，不显示贡献统计", async () => {
+test("顾问看知识健康：只有健康总览一页，没有覆盖与缺口、库存统计页签", async () => {
   const due = vi.fn(() => Promise.resolve([]));
   Object.assign(stub, { kbStats: () => Promise.resolve(STATS), kbMeta: () => Promise.resolve(META), kbDue: due });
   const c = await render(<KbHealth />, "/kb/health?tab=cover");
-  expect(texts(c, "[role=tab]")).toEqual(["就绪度", "覆盖与缺口"]);
+  expect(texts(c, "[role=tab]")).toEqual([]);
   expect(due).not.toHaveBeenCalled();
   expect(c.textContent).not.toContain("贡献统计");
 });
 
-test("知识专家看知识健康：多一页使用与反馈", async () => {
+test("知识专家看知识健康：健康总览、库存统计（不判红绿、无缺口 TOP）、使用与反馈", async () => {
   roles = ["knowledge_expert"];
   Object.assign(stub, { kbStats: () => Promise.resolve(STATS), kbMeta: () => Promise.resolve(META), kbDue: () => Promise.resolve([]) });
-  const c = await render(<KbHealth />, "/kb/health?tab=cover");
-  expect(texts(c, "[role=tab]")).toEqual(["就绪度", "覆盖与缺口", "使用与反馈"]);
+  const c = await render(<KbHealth />, "/kb/health?tab=stock");
+  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "库存统计", "使用与反馈"]);
   expect(c.textContent).toContain("贡献统计");
+  expect(c.querySelector('[aria-label="缺口 TOP"]')).toBeNull();
+  expect(c.querySelector(".cov-gap, .cov-ok, .cov-weak")).toBeNull();
 });
+
 
 test("运行与审计按角色列页面", () => {
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
@@ -115,84 +96,103 @@ test("A95 侧栏按总成 2.1 角色表：知识中心只留健康总览、投�
   expect(has(ls, "我的项目", "/projects")).toBe(false);
 });
 
-const LAYERED = { ...READY, products: [
-  { product: "SOC", chapters: 1, red: 1, layers: { public: 0.94, method: 0.76, practice: 0.31 } },
-  { product: "NSG", chapters: 2, red: 0, layers: { public: 0.9, method: 0.49, practice: null } }],
-  evalsets: [{ ...READY.evalsets[0], chapters: [{ ...READY.evalsets[0].chapters[0], weighted: 0.1, red: true,
-    slots: READY.evalsets[0].chapters[0].slots.map((s, i) => ({ ...s, required: i < 2 })) }] }] };
+// 六期 A64（含 A98）：健康总览只取 B70 对账（GET /api/kb/health/overview、/cell），按示意 32 A～C
+const DOMAINS = [{ key: "GOV", name: "治理与战略" }, { key: "IAM", name: "身份与访问" }, { key: "MON", name: "安全监测与运营" }];
+const OVERVIEW = { rules_version: "r2", updated_at: "每日 06:00",
+  filters: { industries: ["银行", "电力"], regions: ["中国大陆"], products: ["SOC", "IRE"], recent_industries: ["银行", "电力"], recent_regions: ["中国大陆"] },
+  applied: { industry: "近期涉及", region: "近期涉及", product: "全部" },
+  recent: { projects: 3, opportunities: 2 }, recent_writable_rate: 62, writable_rate: 54, defined_rate: 74, banners: [],
+  trend: { points: [{ date: "2026-11-05", rate: 53, rules_version: "r1" }, { date: "2026-11-28", rate: 58, rules_version: "r2" },
+    { date: "2026-12-05", rate: 62, rules_version: "r2" }], eta: "1 月中下旬", target: 70 },
+  domains: DOMAINS,
+  cells: [{ product: "SOC", domains: { GOV: { writable: 1, blocked: 1 }, IAM: { undefined: 2 }, MON: { writable: 3 } } },
+    { product: "IRE", domains: { GOV: { writable: 1, weak: 1 }, IAM: { undefined: 1 }, MON: { writable: 2 } } }] };
+const CELL = { product: "SOC", domain: "GOV", scope: "银行 · 中国大陆", state: "blocked", chapters: ["D4 第 3 章", "D5 第 2 章"],
+  needed_by: "BANK-A 12-15 立项要用", reasons: { missing: 2, untrusted: 1, upcoming: 1 },
+  other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 商机" }],
+  todo: [{ action: "认可", what: "公司做法", who: "SOC 专家", minutes: 15, fill: "expert" }, { action: "访谈", what: "常见异议", who: "项目顾问", minutes: 15 }],
+  platform_filling: { count: 3, eta: "12-09" },
+  basis: { have: 5, need: 7, items: [{ clause: "条款甲", state: "ok" }, { clause: "条款乙", state: "missing", reason: "missing" },
+    { clause: "条款丙", state: "weak", reason: "upcoming", effective: "2027-03-01" }] },
+  slots: [{ layer: "method", title: "方法一", state: "ok" }, { layer: "method", title: "方法二", state: "weak", reason: "stale" },
+    { layer: "practice", title: "做法一", state: "missing", reason: "missing" }],
+  fill: ["collect", "intake", "expert"] };
+const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-test("五期 A64② 总体 · 能不能接项目：产品 × 外部公共 / 公司方法 / 公司实践，必填空的章标红", async () => {
-  Object.assign(stub, { kbReadiness: () => Promise.resolve(LAYERED), kbMeta: () => Promise.resolve(META) });
+test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与口径变更标记 + 产品 × 域热力图 + 筛选", async () => {
+  roles = ["knowledge_admin"];
+  const ov = vi.fn(() => Promise.resolve(OVERVIEW));
+  Object.assign(stub, { kbHealthOverview: ov });
   const c = await render(<KbHealth />, "/kb/health");
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  const ov = c.querySelector('[aria-label="总体就绪度"]');
-  expect(texts(ov, "thead th")).toEqual(["产品", "外部公共", "公司方法", "公司实践", "必填缺格的章"]);
-  const rows = [...ov.querySelectorAll("tbody tr")].map((r) => texts(r, "td"));
-  expect(rows[0]).toEqual(["SOC", "94%", "76%", "31%", "1 章"]);
-  expect(rows[1]).toEqual(["NSG", "90%", "49%", "暂无", "无"]);
-  expect(c.querySelector('[aria-label="必填缺格"]').textContent).toContain("必填空");
-  expect(c.textContent).toContain("加权 10%");
-  expect(texts(c, '[aria-label="缺格"]')[0]).toBe("k-law · 自动获取中 · 必填");
-});
-
-// 六期 A64：就绪度主视图顶部是各产品近期可写率 + 产品 × 统一控制域热力格（GET /api/kb/health-dims）
-const DIMS = { rules_version: "r1", recent_days: 90, recall_sample: 5, ontology_version: "v0",
-  thresholds: { enough: { green: 85, orange: 65 }, fresh: { green: 95, orange: 85 }, reliable: { green: 75, orange: 55 } },
-  domains: [{ key: "GOV", name: "治理与战略" }, { key: "MON", name: "安全监测与运营" }, { key: "SUP", name: "供应链与外包" }],
-  writable: [
-    { product: "SOC", basis: "recent", recent_projects: 1, chapters: 8, writable: 5, rate: 62 },
-    { product: "DSM", basis: "all", recent_projects: 0, chapters: 8, writable: 3, rate: 38 },
-  ],
-  cells: {
-    SOC: {
-      GOV: { status: "green", score: 92, worst: "reliable", dims: { enough: 95, fresh: 100, reliable: 92 },
-        dim_colors: { enough: "green", fresh: "green", reliable: "green" }, red_level: "", blocked_reasons: [], controls: 2,
-        required_missing_count: 0, required_missing: [], void_basis: [] },
-      MON: { status: "red", score: 41, worst: "enough", dims: { enough: 41, fresh: 97, reliable: 62 },
-        dim_colors: { enough: "red", fresh: "green", reliable: "orange" }, red_level: "blocked",
-        blocked_reasons: ["recent_required_missing"], controls: 3, required_missing_count: 2,
-        required_missing: ["SOC.MON.01.a", "SOC.MON.02:评分锚定"], void_basis: [] },
-      SUP: { status: "na" },
-    },
-    DSM: { GOV: { status: "na" }, MON: { status: "na" }, SUP: { status: "na" } },
-  },
-  errors: [] };
-
-test("六期 A64 知识健康：顶部各产品近期可写率，热力格显示最差维分数与不能写角标", async () => {
-  Object.assign(stub, { kbHealthDims: () => Promise.resolve(DIMS), kbMeta: () => Promise.resolve(META) });
-  const c = await render(<KbHealth />, "/kb/health");
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  const rates = c.querySelector('[aria-label="近期可写率"]').textContent;
-  expect(rates).toContain("SOC");
-  expect(rates).toContain("62%");
-  expect(rates).toContain("无近期项目，按全量");
+  await tick();
+  expect(c.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("健康总览");
+  expect(texts(c, "[role=tab]")).not.toContain("覆盖与缺口");
+  const big = c.querySelector('[aria-label="近期可写率"]').textContent;
+  expect(big).toContain("62%");
+  expect(big).toContain("30 天 ↑ 9 · 趋势向好，预计 1 月中下旬到 70%");
+  expect(big).toContain("需求已定义 74%");
+  expect(c.textContent).toContain("按近期 3 个项目、2 个商机");
+  expect(c.querySelector('[aria-label="趋势"]').textContent).toBe("11-28 口径 r1→r2");
   const hm = c.querySelector('[aria-label="知识健康热力图"]');
-  expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "安全监测与运营", "供应链与外包"]);
-  const cells = texts(hm, "tbody tr:first-child button");
-  expect(cells).toEqual(["92", "⛔不能写41"]);
-  expect(hm.querySelector('button[aria-label^="SOC × 安全监测与运营"]').getAttribute("title")).toContain("够不够 41 · 新不新 97 · 靠不靠谱 62");
-  expect(texts(hm, "tbody tr:first-child td")[2]).toBe("不需要");
-  expect(c.querySelector('[aria-label="热力图说明"]').textContent).toContain("规则版本 r1");
+  expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "身份与访问", "安全监测与运营"]);
+  expect(hm.querySelector('button[aria-label="SOC × 治理与战略 ⛔ 不能写"]').textContent).toBe("⛔");
+  expect(hm.querySelector('button[aria-label="IRE × 治理与战略 勉强能写"]')).not.toBeNull();
+  expect(hm.querySelector('button[aria-label^="SOC × 身份与访问"]')).toBeNull();   // 需求未定义的灰格不可点
+  expect(c.querySelector('[aria-label="图例"]').textContent).toContain("需求未定义 2 格");
+  expect(c.querySelector('[role=alert]')).toBeNull();   // 平时没有横幅
+  expect(c.textContent).not.toContain("示意数据");
+  await act(async () => {
+    const s = c.querySelector('select[aria-label="行业"]');
+    s.value = "银行"; s.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await tick();
+  expect(ov).toHaveBeenLastCalledWith({ industry: "银行" });
 });
 
-test("六期 A64 点格子看三维和缺什么；地址带 cell 时直接选中该格", async () => {
-  Object.assign(stub, { kbHealthDims: () => Promise.resolve(DIMS), kbMeta: () => Promise.resolve(META) });
-  const c = await render(<KbHealth />, "/kb/health?cell=SOC:GOV");
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  let d = c.querySelector('[aria-label="格子详情"]');
-  expect(d.textContent).toContain("SOC × 治理与战略");
-  expect(d.textContent).toContain("三维都达标");
-  await act(async () => { c.querySelector('button[aria-label^="SOC × 安全监测与运营"]').click(); });
-  d = c.querySelector('[aria-label="格子详情"]');
-  expect(d.textContent).toContain("⛔不能写");
-  expect(d.textContent).toContain("近期项目要用的必填检查点缺 2 项");
-  expect(texts(d, '[aria-label="缺什么"] li')).toEqual(["SOC.MON.01 检查点 a", "SOC.MON.02 判断工具 评分锚定"]);
-  expect(texts(d, '[aria-label="三维"] .dim-n')).toEqual(["够不够 41", "新不新 97", "靠不靠谱 62"]);
-});
-
-test("六期 A64 没选格子时默认选第一个不能写的格", async () => {
-  Object.assign(stub, { kbHealthDims: () => Promise.resolve(DIMS), kbMeta: () => Promise.resolve(META) });
+test("六期 A64 红线指标异常才出横幅（编造条款号 > 0、依据层可用率 < 95%）", async () => {
+  roles = ["knowledge_admin"];
+  Object.assign(stub, { kbHealthOverview: () => Promise.resolve({ ...OVERVIEW, banners: [
+    { kind: "basis_rate", text: "依据层可用率降到 91%（低于 95%）", to: "/my-tasks" },
+    { kind: "fabricated", text: "近 30 天试写出现 1 处编造条款号", to: "/my-tasks" }] }) });
   const c = await render(<KbHealth />, "/kb/health");
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  expect(c.querySelector('[aria-label="格子详情"]').textContent).toContain("SOC × 安全监测与运营");
+  await tick();
+  const al = texts(c, "[role=alert]");
+  expect(al.length).toBe(2);
+  expect(al[0]).toContain("依据层可用率降到 91%");
+  expect(al[0]).toContain("去处理");
+});
+
+test("六期 A64 点格子开右侧抽屉：三态与原因、要人做的、平台在补、依据条款清单 n/m、槽位明细、去补；✕ 关闭", async () => {
+  roles = ["knowledge_admin"];
+  const cell = vi.fn(() => Promise.resolve(CELL));
+  Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW), kbHealthCell: cell });
+  const c = await render(<KbHealth />, "/kb/health?industry=银行");
+  await tick();
+  expect(c.querySelector("dialog")).toBeNull();
+  await act(async () => { c.querySelector('button[aria-label^="SOC × 治理与战略"]').click(); });
+  await tick();
+  expect(cell).toHaveBeenLastCalledWith({ industry: "银行", product: "SOC", domain: "GOV" });
+  const d = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
+  expect(d.textContent).toContain("⛔ 不能写 （银行 · 中国大陆） · 影响 D4 第 3 章、D5 第 2 章");
+  expect(d.textContent).toContain("BANK-A 12-15 立项要用 · 原因：没有 2 处、不可信 1 处、即将生效 1 处");
+  expect(d.textContent).toContain("电力 · 中国大陆：勉强能写（GRID-B 商机）");
+  expect(d.querySelector('[aria-label="要人做的"] .cap').textContent).toBe("要人做的（2 件，约 30 分钟）");
+  expect(d.textContent).toContain("平台在补 3 项，预计 12-09 前完成，不用管");
+  expect(texts(d, "summary")).toEqual(["依据条款清单 5/7（缺 2 条，1 条 2027-03-01 生效）", "槽位明细（方法 1/2 · 实践 0/1）"]);
+  expect(texts(d, '[aria-label="依据条款清单"] li')[1]).toBe("条款乙缺 · 没有");
+  expect([...d.querySelectorAll('[aria-label="去补"] a')].map((a) => [a.textContent, a.getAttribute("href")]))
+    .toEqual([["采集", "/kb/sources"], ["投料箱", "/kb/intake"], ["找专家", "/my-tasks"]]);
+  await act(async () => { d.querySelector('button[aria-label="关闭"]').click(); });
+  expect(c.querySelector("dialog")).toBeNull();
+});
+
+test("六期 A64 B70 接口未上线（404）时用示意数据并标明；地址带 cell 直接开抽屉", async () => {
+  roles = ["knowledge_admin"];
+  Object.assign(stub, { kbHealthOverview: () => Promise.reject(Object.assign(new Error("HTTP 404"), { status: 404 })),
+    kbHealthCell: () => Promise.reject(Object.assign(new Error("HTTP 404"), { status: 404 })) });
+  const c = await render(<KbHealth />, "/kb/health?cell=SOC:GOV");
+  await tick(); await tick();
+  expect(c.textContent).toContain("示意数据 · 对账接口未上线");
+  expect(c.querySelectorAll('[aria-label="知识健康热力图"] tbody tr').length).toBe(5);
+  expect(c.querySelector('dialog[aria-label="SOC × 治理与战略"]').textContent).toContain("依据条款清单 5/7");
 });
