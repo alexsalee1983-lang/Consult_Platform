@@ -59,3 +59,15 @@ def test_backfill_links_empty_only_and_is_idempotent():
                                                          KbItemLabel.kind == "control")) == "SOC.ORG.01"
         again = control_link.backfill(db)
         assert again["linked"] == 0
+
+
+def test_import_files_loads_catalog_idempotently():
+    """#744 第二步：控制项目录随部署自动导入（knowledge/controls/v0.yaml + mappings_v0.yaml），重复导入不新增。"""
+    from app.kb import controls
+    from app.models import KbControl
+
+    with SessionLocal() as db:
+        controls.import_files(db)
+        assert db.scalar(select(KbControl.id).where(KbControl.code == "SOC.ORG.01")) is not None
+        again = controls.import_files(db)
+        assert again == {"controls": 0, "checkpoints": 0, "mappings": 0, "frameworks": 0}

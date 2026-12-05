@@ -1,5 +1,6 @@
 """三期 B19：控制项中枢（知识区 k0013 的 kb_frameworks / kb_controls / kb_control_checkpoints / kb_control_mappings）。
 
+- import_files：把随镜像发布的 knowledge/controls/v0.yaml 与 mappings_v0.yaml 导入（#744，worker 每天、运维命令 kb-controls-import），幂等；
 - import_catalog：导入 knowledge/controls 的控制项清单（#237 格式）与映射（#245 格式），按（编号, 目录版本）幂等；
 - applies：适用性规则判定（行业、等保级别、辖区、部署形态；参照 800-53B 基线、OSCAL Profile）；
 - supersede_framework：标准换版，旧版标 superseded，返回受影响的映射与控制项（模板、在办项目的影响由 B15/A12 接上后补）。
@@ -10,7 +11,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
+
+import yaml
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -133,6 +137,18 @@ def import_catalog(db: Session, catalog: Mapping[str, Any],
                                             mapping_version=mver))
                     added["mappings"] += 1
     db.flush()
+    return added
+
+
+def import_files(db: Session, base: Path | None = None) -> dict[str, int]:
+    """#744：导入随部署发布的控制项清单与映射（catalog_dir()/knowledge/controls），幂等；会提交。"""
+    from ..products.config import catalog_dir
+
+    d = (base or catalog_dir()) / "knowledge" / "controls"
+    catalog = yaml.safe_load((d / "v0.yaml").read_text(encoding="utf-8"))
+    mappings = yaml.safe_load((d / "mappings_v0.yaml").read_text(encoding="utf-8"))
+    added = import_catalog(db, catalog, mappings)
+    db.commit()
     return added
 
 
