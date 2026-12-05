@@ -18,14 +18,9 @@ function Kpi({ cap, value, sub, color }) {
   );
 }
 
-// 覆盖矩阵着色：充足 ≥ 8 / 薄弱 3–7 / 缺口 0–2（设计稿 06）
-function level(n) {
-  if (n >= 8) return "cov-ok";
-  if (n >= 3) return "cov-weak";
-  return "cov-gap";
-}
-
 // 五期 A52：嵌在“知识健康”里（embed 不出标题栏）；非知识专家、知识管理员只看计数，不看贡献者和待复审明细。
+// 六期 A64：降为库存统计（只给知识专家、知识管理员），只数条数、来源、贡献，不判红绿；红绿只看健康总览（B70 对账）。
+// 零命中缺口交给 B72 新增槽位提议，这里不再排缺口 TOP。
 export default function KbMap({ embed = false, knowledge = true }) {
   const meta = useKbMeta();
   const [s, setS] = useState(null);
@@ -49,13 +44,11 @@ export default function KbMap({ embed = false, knowledge = true }) {
         <Kpi cap="已发布条目" value={s.published} sub={sources} />
         <Kpi cap="待审 / 草稿" value={`${s.in_review} / ${s.drafts}`} sub="在审批队列处理" color="var(--amber)" />
         <Kpi cap="待复审" value={s.review_due_30d} sub={`已到期 ${s.review_due} 条 · 30 天内到期`} color={s.review_due ? "var(--crim)" : "var(--tx)"} />
-        <Kpi cap="30 天零命中检索" value={s.zero_hit_searches_30d} sub={`共 ${s.searches_30d} 次检索 · 知识库答不上的问题`} color={s.zero_hit_searches_30d ? "var(--amber)" : "var(--ok)"} />
+        <Kpi cap="30 天零命中检索" value={s.zero_hit_searches_30d} sub={`共 ${s.searches_30d} 次检索 · 知识库答不上的问题`} />
       </div>
       <div className="grid-main">
-        <section className="pnl pad" aria-label="覆盖矩阵">
-          <div className="sb"><h2 className="h2">覆盖矩阵 · 服务产品 × 交付阶段</h2>
-            <span className="row sub" style={{ gap: 8 }}><span className="cov-ok legend">充足 ≥ 8</span><span className="cov-weak legend">薄弱 3–7</span><span className="cov-gap legend">缺口 0–2</span></span>
-          </div>
+        <section className="pnl pad" aria-label="库存矩阵">
+          <div className="sb"><h2 className="h2">库存 · 服务产品 × 交付阶段（条数）</h2></div>
           <div style={{ overflowX: "auto" }}>
             <table className="tbl cov">
               <thead><tr><th>服务产品</th>{stages.map((st) => <th key={st}>{st}</th>)}</tr></thead>
@@ -71,7 +64,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
                       const n = r.cells[st] || 0;
                       const w = (r.pending || {})[st] || 0;
                       return (
-                        <td key={st} className={`mono ${level(n)}`} title={w ? `另有 ${w} 条已导入、待专家审，审过发布后计入` : undefined}>
+                        <td key={st} className="mono" title={w ? `另有 ${w} 条已导入、待专家审，审过发布后计入` : undefined}>
                           {n}{w > 0 && <div className="sub" style={{ color: "var(--amber)" }}>待审 {w}</div>}
                         </td>
                       );
@@ -81,7 +74,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
               </tbody>
             </table>
           </div>
-          <div className="sub">按已发布、未下线的现行版本统计；格内“待审 N”是已导入、等专家审的条目，审过发布后计入，没有这行的红格才是真缺内容。“通用”阶段和通用知识（GEN）检索时会自动带上。服务产品按产品配置列出，新产品加了配置就出现；模块行统计带模块检索标签的条目，不分产品。</div>
+          <div className="sub">按已发布、未下线的现行版本统计；格内“待审 N”是已导入、等专家审的条目，审过发布后计入，条数只作运营统计，能不能写看健康总览。“通用”阶段和通用知识（GEN）检索时会自动带上。服务产品按产品配置列出，新产品加了配置就出现；模块行统计带模块检索标签的条目，不分产品。</div>
           {knowledge && <>
           <h2 className="h2" style={{ marginTop: 14 }}>贡献统计</h2>
           <table className="tbl">
@@ -102,23 +95,6 @@ export default function KbMap({ embed = false, knowledge = true }) {
           </>}
         </section>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-          <section className="pnl pad" aria-label="缺口 TOP">
-            <div className="sb"><h2 className="h2">缺口 TOP {(s.gaps || []).length}</h2>
-              <span className="sub">反复零命中的问题 <span className="mono" style={{ color: "var(--amber)" }}>{s.repeated_zero_hit_questions_30d || 0}</span></span></div>
-            <ul className="lst">
-              {(s.gaps || []).map((g) => (
-                <li key={`${g.product}-${g.stage}`} className="sb">
-                  <span>{g.product_name} · {g.stage}</span>
-                  <span className="row" style={{ gap: 6 }}>
-                    <span className={`mono ${level(g.items)} legend`}>{g.items} 条</span>
-                    <span className="mono sub">零命中 {g.zero_hits_30d}</span>
-                  </span>
-                </li>
-              ))}
-              {(s.gaps || []).length === 0 && <li className="sub">各产品、各阶段都已充足</li>}
-            </ul>
-            <div className="sub">按近 30 天检索时所选产品、阶段的零命中次数和条目数排序。检索词原文按数据保护要求不记录，看不到具体问题。</div>
-          </section>
           {knowledge && <section className="pnl pad" aria-label="待复审">
             <div className="sb"><h2 className="h2">待复审</h2><span className="mono" style={{ color: "var(--amber)" }}>{due.length}</span></div>
             <ul className="lst">
@@ -199,7 +175,7 @@ function FeedbackHealth({ f }) {
         ))}
         {(f.top_flagged || []).length === 0 && <li className="sub">近期没有被标过时或不对的条目</li>}
       </ul>
-      <div className="sub">被标“过时 / 不对”的条目进待复查（复查通过前不计入就绪度），同时作为使用信号进缺口池。附言原文不在这里显示。</div>
+      <div className="sub">被标“过时 / 不对”的条目进待复查（复查通过前不计入可写率），同时作为使用信号进缺口池。附言原文不在这里显示。</div>
     </section>
   );
 }

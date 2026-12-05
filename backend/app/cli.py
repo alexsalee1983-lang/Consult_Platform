@@ -437,6 +437,31 @@ def kb_basis_clauses(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_control_link(args: argparse.Namespace) -> int:
+    """条目按引到的条款补挂控制项（#744，worker 每天自动执行）：只补 control_ids 为空的，幂等。"""
+    from .kb import control_link
+    with SessionLocal() as db:
+        r = control_link.backfill(db, actor="cli")
+        print(f"扫描 {r['scanned']} 条，补挂控制项 {r['linked']} 条")
+        if args.agent:
+            job = control_link.enqueue_agent(db, created_by="cli")
+            print(f"已排 Agent 按清单判断挂接任务 #{job}（分批续跑）" if job else "Agent 挂接：没有待判条目或已有任务在排队")
+        if args.exceptions:
+            for r2 in control_link.exceptions(db):
+                c = "、".join(f"{x['id']}({x['confidence']})" for x in r2.findings.get("candidates", []))
+                print(f"{r2.version.item.doc_id}	{c}")
+    return 0
+
+
+def kb_controls_import(args: argparse.Namespace) -> int:
+    """导入控制项目录（#744，worker 每天自动执行）：knowledge/controls/v0.yaml 与 mappings_v0.yaml，幂等。"""
+    from .kb import controls
+    with SessionLocal() as db:
+        added = controls.import_files(db)
+    print("新增 控制项 {controls}、检查点 {checkpoints}、框架 {frameworks}、映射 {mappings}".format(**added))
+    return 0
+
+
 def kb_review_backfill(args: argparse.Namespace) -> int:
     """积压补跑自动审核（四期 A45，负责人 2026-11-28“执行吧”）：B43 上线前已在审的公开资料版本，按提交时的
     同一分流补跑一次——交知识审核 Agent 的排 kb.agent_review（后台执行，命令里不调模型），其余按程序规则跑
@@ -1765,6 +1790,12 @@ def main(argv: list[str] | None = None) -> int:
     kbc.add_argument("--deployment", default="", help="部署形态，例 云（云计算扩展要求只在写了时进清单）")
     kbc.add_argument("--out", default="", help="把明细写成 JSON 文件")
     kbc.set_defaults(func=kb_basis_clauses)
+    kcl = sub.add_parser("kb-control-link", help="条目按引到的条款补挂控制项（#744）：只补空的、幂等（worker 每天自动执行）")
+    kcl.add_argument("--agent", action="store_true", help="再排 Agent 按清单判断挂接的分批任务（调模型；试用机先告知负责人）")
+    kcl.add_argument("--exceptions", action="store_true", help="列出低置信例外（条目编号与候选控制项）")
+    kcl.set_defaults(func=kb_control_link)
+    kci = sub.add_parser("kb-controls-import", help="导入控制项目录与映射（#744）：幂等（worker 每天自动执行）")
+    kci.set_defaults(func=kb_controls_import)
     ae = sub.add_parser("agent-eval", help="Agent 评测（二期 C4）：红线用例、黄金样例要点、埋雷，全部通过时退出码 0")
     ae.add_argument("path", help="评测集 YAML 文件或目录（knowledge/eval/agents）")
     ae.add_argument("--as", dest="as_user", required=True, help="以哪个用户的身份调用（记用量）")
