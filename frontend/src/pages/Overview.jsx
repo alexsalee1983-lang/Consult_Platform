@@ -6,7 +6,7 @@ import ConfirmCard from "../components/ConfirmCard.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 
-// 全景（四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
+// 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
 // ① 顶部一行（进度环只留左栏项目卡，五期 A51）：第 N 周 · 阶段、过关口还差几件、按期 / 预警；② 关口进度线（按产品配置，点关口跳对应页）；
 // ③ “过关口还差”卡片 + “待我处理”（一行一件事，带“只看我的”）。后台自动完成的事不上全景，只进健康看板（负责人 11-27）。
 // 取代 A25 的行动条与泳道全景；结项移到设置页（8.3）。确认卡在右侧抽屉就地办。
@@ -15,6 +15,21 @@ const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-v"], cust: ["�
 
 // 点关口跳哪一页：有交付件的跳该关口第一份交付件，否则回输入页
 const gateTo = (base, g) => (g.outputs[0] ? `${base}/deliverables/${g.outputs[0]}` : `${base}/input`);
+
+
+// 六期项目首页（docs/项目交付整体框架.md 第三节，示意 design/screens/35 ①）：工序条每个关口下挂本关口交付件的节点点，
+// 左“现在要你做”前三件大卡、其余折叠，右“下一个关口 / 最近完成”。数据仍只用项目、全景与驾驶舱待办，不新增接口。
+const nodesOf = (pano, col) => (pano?.nodes || []).filter((n) => n.col === col && n.type === "deliverable" && n.status !== "skip");
+function dotState(g, n) {
+  if (g.state === "ok" || n.status === "ok") return "ok";
+  if (n.status === "blk") return "blk";
+  return n.status === "cur" || n.status === "ai" ? "cur" : "todo";
+}
+// 待办在哪：全景节点带所在关口；其余（定制项、变更单等）记在当前关口
+function whereOf(gl, t, cur) {
+  const g = gl.find((x) => x.id === t.col) || cur;
+  return g ? `${g.name}阶段` : "";
+}
 
 export default function Overview({ code, focus }) {
   const [p, setP] = useState(null);
@@ -66,12 +81,10 @@ export default function Overview({ code, focus }) {
   const alone = members?.length === 1;
   const card = drawer?.startsWith("drawer:card:") ? p.confirmations.find((c) => `drawer:card:${c.id}` === drawer) : null;
   const doTodo = (t) => (t.target.startsWith("drawer:") ? setDrawer(t.target) : navigate(t.target));
-  const ci = gl.findIndex((g) => g.state === "cur");
-  const doneW = gl.length > 1 ? (100 * gl.filter((g) => g.state === "ok").length) / (gl.length - 1) : 0;
 
   return (
     <>
-      <TopBar cap={`${p.code} · ${p.industry} · ${tier.label}`} title={`项目驾驶舱 · ${p.service}`}>
+      <TopBar cap={`${p.code} · ${p.industry} · ${tier.label}`} title={`项目首页 · ${p.service}`}>
         <span className={`chip ${p.tier === "strict" ? "c-r" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
       </TopBar>
       {error && <div className="err">{error.message}</div>}
@@ -88,60 +101,85 @@ export default function Overview({ code, focus }) {
         <span className={`chip ${late ? "c-a" : "c-g"}`} title={sched.join("；") || undefined}>● {late ? "预警" : "按期"}</span>
       </section>
 
-      <section className="pnl pad" aria-label="关口进度线">
-        <div className="metro" style={{ "--n": gl.length, "--done": `${doneW}%` }}>
-          <div className="trk"><i /></div>
-          {ci >= 0 && ci < gl.length - 1 && <i className="flow" aria-hidden="true" style={{ "--c": ci }} />}
+      <section className="pnl pad" aria-label="工序条">
+        <div className="proc" style={{ "--n": gl.length }}>
           {gl.map((g) => (
-            <Link key={g.id} to={gateTo(base, g)} className={`stn${g.state ? ` ${g.state}` : ""}`} aria-current={g.state === "cur" ? "step" : undefined}
+            <Link key={g.id} to={gateTo(base, g)} className="seg" data-state={g.state || "todo"} aria-current={g.state === "cur" ? "step" : undefined}
               onMouseEnter={() => emitHl(g.outputs)} onMouseLeave={() => emitHl([])} onFocus={() => emitHl(g.outputs)} onBlur={() => emitHl([])}>
-              <span className="nd">{g.state === "ok" ? "✓" : g.n}</span>
               <b>{g.name}</b>
-              <small className="sub">{g.state === "ok" ? "已过" : g.state === "cur" ? "进行中" : g.outputs.join("、")}</small>
+              <span className="pds">
+                {nodesOf(pano, g.id).map((n) => <i key={n.id} className="pd" title={n.title} data-st={dotState(g, n)} />)}
+              </span>
             </Link>
           ))}
         </div>
       </section>
 
-      {curGate && (
-        <section aria-label="过关口还差">
-          <h2 className="h2">过关口 {curGate.n} 还差</h2>
-          <div className="blk">
-            {left.map((r, i) => (
-              <Link key={r.id} className={`pnl pad bt${r.blocked ? " late" : ""}${focus === r.id ? " flash" : ""}`} style={{ "--i": i }} to={r.target} data-node={r.id}>
-                <div className="sb"><b>{r.title}</b><span className={`chip ${r.blocked ? "c-r" : "c-n"}`}>{r.note}</span></div>
-                <div className="bar"><i style={{ width: `${r.pct}%`, background: r.blocked ? "var(--crim)" : "var(--amber)" }} /></div>
-                <div className="sub">卡在：{r.who}</div>
-              </Link>
-            ))}
-            {left.length === 0 && <div className="sub">本关口要人做的事都已办完，等待过关。</div>}
+      <div className="home">
+        <section aria-label="现在要你做">
+          <div className="sb">
+            <h2 className="h2">现在要你做 <span className="mono">{rows.length}</span></h2>
+            <span className="row" style={{ gap: 4 }}>
+              {[[false, "全部"], [true, "只看我的"]].map(([v, t]) => (
+                <button key={t} type="button" className="btn sm" aria-pressed={onlyMine === v} onClick={() => setOnlyMine(v)}
+                  style={onlyMine === v ? { borderColor: "var(--amber)", color: "var(--amber)" } : undefined}>{t}</button>
+              ))}
+            </span>
           </div>
-        </section>
-      )}
-
-      <section aria-label="待我处理">
-        <div className="sb">
-          <h2 className="h2">待我处理</h2>
-          <span className="row" style={{ gap: 4 }}>
-            {[[false, "全部"], [true, "只看我的"]].map(([v, t]) => (
-              <button key={t} type="button" className="btn sm" aria-pressed={onlyMine === v} onClick={() => setOnlyMine(v)}
-                style={onlyMine === v ? { borderColor: "var(--amber)", color: "var(--amber)" } : undefined}>{t}</button>
+          <ol className="lst big">
+            {rows.slice(0, 3).map((t, i) => (
+              <li key={t.id} className="todo" style={{ "--i": i }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <span className={`chip ${KIND[t.type]?.[1] || "c-n"}`}>{t.card_type || KIND[t.type]?.[0] || "待办"}</span> <b>{t.title}</b>
+                  <div className="sub">{whereOf(gl, t, curGate)}{t.impact > 0 ? ` · 卡住下游 ${t.impact} 项` : ""}</div>
+                </div>
+                <button type="button" className={i === 0 ? "btnp" : "btn sm"} onClick={() => doTodo(t)}>去处理</button>
+              </li>
             ))}
-            <span className="sub">按影响排，只列要人做的事</span>
-          </span>
-        </div>
-        <ol className="lst" style={{ gap: 6 }}>
-          {rows.map((t, i) => (
-            <li key={t.id} className="todo" style={{ "--i": i }}>
-              <span className={`chip ${KIND[t.type]?.[1] || "c-n"}`}>{t.card_type || KIND[t.type]?.[0] || "待办"}</span>
-              <span style={{ flex: 1 }}>{t.title}</span>
-              <span className="sub mono" title="下游受影响的节点数">影响 {t.impact}</span>
-              <button type="button" className="btn sm" onClick={() => doTodo(t)}>处理</button>
-            </li>
-          ))}
-          {rows.length === 0 && <li className="sub">没有待你处理的事项</li>}
-        </ol>
-      </section>
+            {rows.length === 0 && <li className="sub">没有待你处理的事项</li>}
+          </ol>
+          {rows.length > 3 && (
+            <details className="more">
+              <summary className="sub">其余 {rows.length - 3} 件</summary>
+              <ol className="lst" style={{ gap: 6 }}>
+                {rows.slice(3).map((t, i) => (
+                  <li key={t.id} className="todo" style={{ "--i": i }}>
+                    <span className={`chip ${KIND[t.type]?.[1] || "c-n"}`}>{t.card_type || KIND[t.type]?.[0] || "待办"}</span>
+                    <b style={{ flex: 1, fontWeight: 400 }}>{t.title}</b>
+                    <button type="button" className="btn sm" onClick={() => doTodo(t)}>去处理</button>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+        </section>
+
+        <aside className="home-side">
+          {curGate && (
+            <section className="pnl pad" aria-label="下一个关口">
+              <div className="cap">下一个关口</div>
+              <div className="hero-t" style={{ fontSize: 15 }}>关口 {curGate.n} · {curGate.name}</div>
+              <div className="sub">{left.length ? `还差 ${left.length} 件` : "要人做的事都已办完，等待过关"} · 下一个里程碑：{p.next_milestone}</div>
+              <ul className="lst" style={{ gap: 4, marginTop: 8 }}>
+                {left.map((r) => (
+                  <li key={r.id} className={focus === r.id ? "flash" : undefined} data-node={r.id}>
+                    <Link to={r.target}>{r.title}</Link> <span className={`chip ${r.blocked ? "c-r" : "c-n"}`}>{r.note}</span>
+                    <span className="sub"> 卡在：{r.who}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section className="pnl pad" aria-label="最近完成">
+            <div className="cap">最近完成</div>
+            <ul className="lst" style={{ gap: 4, marginTop: 6 }}>
+              {gl.filter((g) => g.state === "ok").map((g) => <li key={g.id} className="sub">✓ {g.name}关口已过</li>)}
+              {(p.deliverables || []).filter((d) => d.status === "signed").map((d) => <li key={d.code} className="sub">✓ {d.code} {d.title} 已签署</li>)}
+              {!gl.some((g) => g.state === "ok") && !(p.deliverables || []).some((d) => d.status === "signed") && <li className="sub">还没有完成的关口或交付件</li>}
+            </ul>
+          </section>
+        </aside>
+      </div>
 
       {card && (
         <Drawer title="确认卡" onClose={close} more={{ to: `${base}/analysis`, label: "查看全部待确认" }}>
