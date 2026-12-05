@@ -437,7 +437,7 @@ class KbGap(KbBase):
     plan: Mapped[str] = mapped_column(String(12), default="")  # direct / confirm / deferred / waiting / confirmed / manual / uploaded / unavailable
     manual_reason: Mapped[str] = mapped_column(String(16), default="")          # 需人工下载的原因类别（k0022）
     # 四期 B41（k0026）：缺什么、取正文网址与来路、失败次数、来源推荐次数
-    need: Mapped[str] = mapped_column(String(8), default="")                    # 法规 / 标准 / 样例 / 条目
+    need: Mapped[str] = mapped_column(String(8), default="")                    # 法规 / 标准 / 样例 / 条目；六期对账缺口另有 方法 / 实践
     source_url: Mapped[str] = mapped_column(String(500), default="")            # 要取的正文网址（缺口键是编号时下发包用它）
     source_via: Mapped[str] = mapped_column(String(8), default="")              # agent 来源推荐 / listing 栏目页解析
     attempts: Mapped[int] = mapped_column(Integer, default=0)                   # 获取失败次数，满 3 次标暂无可用来源

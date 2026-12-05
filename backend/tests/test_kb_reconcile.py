@@ -137,6 +137,50 @@ def test_reconcile_rates_and_cells(rules):
     assert rc._page_cell([])["state"] == "undefined"
 
 
+def test_collect_gaps_unified_urgency(rules):
+    """第 3 波（B45、B41 改接）：缺口 = 受益章节按严重度求和，紧迫度 = 缺口 × 近期需求，排序值 = 紧迫度 ÷ 工时；
+    依据按条款清单、同框架合一；缺映射不出缺口；可用的只记在看过的键里。"""
+    d = rc.Demand("X", chapters={
+        "X.D1.ch1": [_slot(required=True), _slot("实践", "X.M.01", "PIT", required=True)],
+        "X.D1.ch2": [_slot(cp="X.A.01.b"), _slot("方法", "X.A.01", "MTD")],
+        "X.D1.ch3": [_slot(cp="X.NOMAP.01.a")],
+    }, all_chapters={"X.D1.ch1", "X.D1.ch2", "X.D1.ch3"})
+    sup = [_s(1, grade="usable"), _s(3, typ="MTD", grade="candidate")]   # MLPS 可用；BNK 没有；方法只有候选（勉强）
+    dom = lambda ref: "GOV"  # noqa: E731
+    bank = rc.reconcile(d, sup, "银行", "CN", _clauses, FWS, rules, dom)
+    power = rc.reconcile(d, sup, "电力", "CN", _clauses, FWS, rules, dom)
+    gaps, seen = rc.collect_gaps([("X", bank, 3, True), ("X", power, 1, True)], FWS, rules)
+    by = {g["key"]: g for g in gaps}
+    bnk, mlps = "商业银行信息科技风险管理指引", rc.basis_key("MLPS", FWS)
+    assert mlps == "GB/T 22239 网络安全等级保护基本要求" and mlps in seen and mlps not in by
+    assert set(by) == {bnk, "slot:X:实践-X.M.01", "slot:X:方法-X.A.01"}
+    # BNK 只在银行缺：ch1、ch2 都不能写（依据缺）→ 缺口 2+2；近期需求 3
+    assert (by[bnk]["gap"], by[bnk]["demand"], by[bnk]["urgency"], by[bnk]["sort"]) == (4, 3, 12, 48)
+    assert by[bnk]["what"] == ["BNK 14"] and by[bnk]["projects"] == 1
+    # 实践槽位两个范围都缺：银行 ch1 不能写 2，电力 ch1 不能写 2（同章取一次）；需求 3+1
+    p = by["slot:X:实践-X.M.01"]
+    assert (p["gap"], p["demand"], p["urgency"], p["hours"], p["sort"]) == (2, 4, 8, 1, 8)
+    assert p["products"] == ["X"] and p["projects"] == 2
+    # 方法勉强：银行 ch2 不能写（BNK 缺）2，电力 ch2 勉强 1 → 同章取最重 2；工时 0.5
+    m = by["slot:X:方法-X.A.01"]
+    assert (m["gap"], m["urgency"], m["sort"]) == (2, 8, 16)
+    assert [g["key"] for g in gaps] == [bnk, "slot:X:方法-X.A.01", "slot:X:实践-X.M.01"]   # 排序值从高到低
+    assert rc.slot_product("slot:X:实践-X.M.01") == "X" and rc.slot_product("GB/T 22239") == ""
+    # 默认范围（无近期项目）需求打折，不计项目数
+    gaps, _ = rc.collect_gaps([("X", bank, 1 * rules.fallback_demand, False)], FWS, rules)
+    assert {g["key"]: (g["demand"], g["projects"]) for g in gaps}[bnk] == (0.5, 0)
+
+
+def test_urgency_rules_validated():
+    raw = {"reconcile": {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
+                         "trusted_grades": {"依据": [], "方法": [], "实践": []}, "start_weights": [{"weight": 1}]}}
+    r = rc.parse_rules(raw, 90)
+    assert r.severity == {"blocked": 2, "weak": 1} and r.fallback_demand == 0.5 and r.hours["依据"] == 0.25
+    raw["reconcile"]["urgency"] = {"severity": {"blocked": 2}, "hours": {"依据": 0}, "fallback_demand": 2}
+    with pytest.raises(ValueError, match="severity.*hours.*fallback_demand"):
+        rc.parse_rules(raw, 90)
+
+
 def test_repo_config_runs_and_overview_shape():
     """仓库配置能跑通：SOC 在银行 × 中国大陆可算（新格式槽位未起草前章节为灰），总览形状按接口约定。"""
     with SessionLocal() as db:
