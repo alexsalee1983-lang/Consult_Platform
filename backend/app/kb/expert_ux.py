@@ -12,7 +12,8 @@
    发布，认可人即该专家。AI 基线草稿没有作者可接退回，所以必须能改完就认。改后正文过元数据校验和机密级检测；
    专家新写的文字有可识别信息时要先看去标识预览（同 B23②，deid_ack）。
 3. 分组、按影响排序、成批认可 groups / batch_approve：本人可认可的待审版本按“产品 × 章节槽位”分组；
-   影响 = 认可后知识健康（readiness.matrix 的总体就绪度）提升多少，组内、组间都按它从高到低排，同分按同槽位已发布
+   影响 = 认可后能补上的知识健康缺口（v3.3 第 4 波起取 B70 对账 reconcile.approval_gains：缺口排序值 = 紧迫度 ÷ 工时，
+   与补齐排序同一口径；旧就绪度已下线），组内、组间都按它从高到低排，同分按同槽位已发布
    条数从少到多；同组可一次认可（≤ 50 条，逐条走 review.review、各自留审计），有 flags 的跳过、请逐条看。
 4. 按专长派卡 set_profile / assign_pending：专家档案写擅长的产品、行业；待审版本按专长派给一位专家（产品对上为 1 分，
    行业也对上为 2 分，取最高分里当前待审最少的），没有匹配的不派、发全体知识专家；档案撤了或不再是知识专家的
@@ -35,7 +36,7 @@ from ..core.db import utcnow
 from ..core.permissions import KNOWLEDGE_EXPERT
 from ..models import KbExpertProfile, KbItem, KbPracticeDecision, KbReview, KbReviewAssignment, KbVersion, User
 from ..models.rbac import UserRole
-from . import citations, meta, readiness
+from . import citations, meta, reconcile
 from . import expert_bench as eb
 from . import practice_queue as pq
 from . import review as rv
@@ -308,31 +309,20 @@ def profile_view(db: Session, user: User) -> dict:
 
 # ---- 3. 分组、按影响排序、成批认可 ----
 
-def _gains(db: Session, paths: list[Path] | None) -> tuple[dict[str, float], float | None]:
-    """知识 key → 认可后总体就绪度提升（readiness.matrix：总体 = 各章平均，章 = 就绪槽位 ÷ 槽位数）。"""
-    m = readiness.matrix(db, paths)
-    chapters = [c for es in m["evalsets"] for c in es["chapters"]]
-    gains: dict[str, float] = {}
-    for ch in chapters:
-        for s in ch["slots"]:
-            if s["state"] != "ready":
-                gains[s["key"]] = gains.get(s["key"], 0.0) + 1 / len(ch["slots"]) / len(chapters)
-    return {k: round(g, 4) for k, g in gains.items()}, m["readiness"]
-
-
 def _mine(db: Session, user: User) -> list[KbVersion]:
     amap = assign_pending(db)
     return [v for v in _pending(db) if user.username not in rv._authors(v)
             and amap.get(v.id, user.username) == user.username]
 
 
-def groups(db: Session, user: User, paths: list[Path] | None = None) -> dict:
+def groups(db: Session, user: User, base: Path | None = None) -> dict:
     require_expert(db, user)
-    gains, overall = _gains(db, paths)
+    mine = _mine(db, user)
+    gains, overall = reconcile.approval_gains(db, mine, base)
     ready = pq._slot_ready(db)
     amap = assign_pending(db)
     out: dict[tuple[str, str], dict] = {}
-    for v in _mine(db, user):
+    for v in mine:
         item = v.item
         key = (item.product, item.slot or "")
         g = out.setdefault(key, {"product": item.product, "slot": item.slot or "",
@@ -341,7 +331,7 @@ def groups(db: Session, user: User, paths: list[Path] | None = None) -> dict:
         flags = _flags(_citation_rows(db, v), _agent(v))
         g["items"].append({"version_id": v.id, "doc_id": item.doc_id, "version": v.version, "title": v.title,
                            "kind_plain": meta.KNOWLEDGE_KINDS.get(item.knowledge_kind, "") or "通用",
-                           "doc_type": item.doc_type, "gain": gains.get(item.import_key or "", 0.0),
+                           "doc_type": item.doc_type, "gain": gains.get(v.id, 0.0),
                            "flagged": bool(flags), "flag_count": len(flags), "assigned": v.id in amap})
     result = []
     for g in out.values():
@@ -351,11 +341,10 @@ def groups(db: Session, user: User, paths: list[Path] | None = None) -> dict:
         g["clean"] = sum(not x["flagged"] for x in g["items"])
         result.append(g)
     result.sort(key=lambda g: (-g["gain"], g["slot_ready"] is None, g["slot_ready"] or 0, -g["count"], g["label"]))
-    return {"readiness": overall, "groups": result, "batch_max": BATCH_MAX}
+    return {"writable_rate": overall, "groups": result, "batch_max": BATCH_MAX}
 
 
-def batch_approve(db: Session, user: User, version_ids: list[int], comment: str = "", elapsed_ms: int = 0,
-                  paths: list[Path] | None = None) -> dict:
+def batch_approve(db: Session, user: User, version_ids: list[int], comment: str = "", elapsed_ms: int = 0) -> dict:
     require_expert(db, user)
     ids = list(dict.fromkeys(int(x) for x in version_ids))
     if not ids or len(ids) > BATCH_MAX:
