@@ -42,7 +42,7 @@ from ..project import outward
 from ..project import outputs as outputs_svc
 from ..project import provenance
 from ..project import forms as forms_svc
-from ..project import contract_checks, intake, kb_impact, loops
+from ..project import contract_checks, intake, kb_impact, kb_writable, loops
 from ..products import config as product_config
 from ..services import quality_incidents
 
@@ -208,6 +208,20 @@ def project_assessment(code: str, db: Session = Depends(get_db), user: User = De
 @router.get("/{code}/knowledge-updates", response_model=list[KnowledgeUpdate])
 def knowledge_updates(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     return kb_impact.project_updates(db, project_for_member(db, code, user))
+
+
+@router.get("/{code}/kb-line")
+def kb_line(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A91：项目页一行“知识 N 章不能写 · 客户资料 N 项未到”（项目成员，非成员 404）。"""
+    return kb_writable.project_line(db, project_for_member(db, code, user))
+
+
+@router.get("/{code}/deliverables/{dcode}/kb-writable")
+def deliverable_kb_writable(code: str, dcode: str, db: Session = Depends(get_db),
+                            user: User = Depends(current_user)) -> dict:
+    """六期 A90：各章知识三态（可写 / 把握不大 / ⛔不能写）与把握不大的引用。"""
+    p, d = _load(db, code, dcode, user)
+    return kb_writable.deliverable_view(db, p, d)
 
 
 @router.get("/{code}/deliverables/{dcode}", response_model=DeliverableDetail)
