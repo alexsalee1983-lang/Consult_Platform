@@ -401,9 +401,6 @@ MATRIX = [
     (("POST", "/api/kb/sources/alarms/999999/resolve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/meta", None),                     (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/stats", None),                    (200, 200, 403, 403, 403)),   # A52 知识健康：业务角色只读，明细只给知识专家、知识管理员
-    (("GET", "/api/kb/readiness", None),                (200, 200, 403, 403, 403)),   # A52 并入知识健康：业务角色只读
-    (("GET", "/api/kb/health-dims", None),              (200, 200, 403, 403, 403)),   # 五期 B55：同就绪度
-    (("GET", "/api/kb/health-dims/trend", None),        (200, 200, 403, 403, 403)),   # 六期 B56：同就绪度
     (("GET", "/api/kb/health/overview", None),          (403, 403, 403, 403, 403)),   # 六期 B70：知识管理员、知识专家、项目负责人
     (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/discovery", None),         (403, 403, 403, 403, 403)),   # 六期 B72：知识管理员、知识专家

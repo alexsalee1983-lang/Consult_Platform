@@ -111,11 +111,10 @@ def _snap():
 
 def test_slot_removal_needs_expert_approval(_snap):
     gone = f"SOC:SOC.D9:b72-{uuid.uuid4().hex[:6]}"                         # 基线里有、当前配置里没有 → 删减
-    old = {"rules_version": "r1", "domains": [], "writable": [], "cells": {}}
     with SessionLocal() as db:
         cur = dd.fingerprint(rc.demands())
         base = {**cur, gone: {"checkpoint": "X.A.01.a", "layer": "依据", "need": 1, "required": True}}
-        hs.take(db, SNAP_DAY, old, v33={"rules_version": "r1", "products": {}, "heat": {}, dd.SLOTS_KEY: base})
+        hs.take(db, SNAP_DAY, v33={"rules_version": "r1", "products": {}, "heat": {}, dd.SLOTS_KEY: base})
         pend = [c for c in dd.pending_changes(db) if c["key"] == gone]
         assert len(pend) == 1 and pend[0]["kind"] == "remove"
         assert gone in dd.carry(db)                                          # 未认可：下一份快照仍记原槽位

@@ -612,7 +612,8 @@ def _explain(s: Mapping[str, Any]) -> dict[str, Any]:
 def snapshot_data(db: Session, base: Path | None = None) -> dict[str, Any]:
     """存进每日快照的精简版（只存数值、编号与状态）：默认筛选下每产品三个率与热力图格。"""
     ov = overview(db, base=base)
-    return {"rules_version": ov["rules_version"], "basis_rate": ov["basis_rate"], "fabricated": ov["fabricated"],
+    return {"rules_version": ov["rules_version"], "recent_days": ov["recent_days"], "basis_rate": ov["basis_rate"],
+            "fabricated": ov["fabricated"],
             "products": {r["product"]: {k: r[k] for k in ("basis", "rate", "defined_rate", "basis_rate")}
                          for r in ov["products"]},
             "heat": ov["heat"], "slots": demand_discovery.carry(db, base)}   # B72：槽位指纹，防刷绿基线
@@ -687,13 +688,41 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], float, bool]], fra
     return out, seen
 
 
-def gap_list(db: Session, base: Path | None = None) -> tuple[list[dict[str, Any]], set[str]]:
-    """缺口池的唯一来源（B41 feed、B45 排序共用）：每个产品按近期项目的行业 × 地域对账（无近期项目按默认范围、需求打折）。"""
-    eng = Engine(db, base)
-    recent = recent_contexts(db, eng.rules)
+def _gap_runs(eng: Engine, recent: list[dict[str, Any]]) -> list[tuple[str, dict[str, Any], float, bool]]:
     runs = []
     for p in sorted(eng.demands):
         basis, ctxs = eng.contexts(p, None, None, recent)
         k = 1.0 if basis == "recent" else eng.rules.fallback_demand
         runs += [(p, eng.run(p, i, j), w * k, basis == "recent") for i, j, w in ctxs]
-    return collect_gaps(runs, eng.frameworks, eng.rules)
+    return runs
+
+
+def gap_list(db: Session, base: Path | None = None) -> tuple[list[dict[str, Any]], set[str]]:
+    """缺口池的唯一来源（B41 feed、B45 排序共用）：每个产品按近期项目的行业 × 地域对账（无近期项目按默认范围、需求打折）。"""
+    eng = Engine(db, base)
+    return collect_gaps(_gap_runs(eng, recent_contexts(db, eng.rules)), eng.frameworks, eng.rules)
+
+
+def fills(s: Supply, gap: Mapping[str, Any]) -> bool:
+    """这条条目（认可发布后）能不能补这个缺口：类型属该层；依据层文号或文件名含框架名，方法、实践层覆盖缺口的检查点。"""
+    if s.doc_type not in meta.KNOWLEDGE_LAYERS.get(gap["layer"], ()):
+        return False
+    if gap["layer"] == "依据":
+        return bool(_norm(gap["key"])) and _norm(gap["key"]) in s.ref_text
+    return any(s.covers(w) for w in gap["what"])
+
+
+def approval_gains(db: Session, versions: Iterable[Any], base: Path | None = None) -> tuple[dict[int, float], int | None]:
+    """v3.3 第 4 波（替代旧就绪度的“认可后提升”）：待认可版本 → 认可后能补上的对账缺口排序值之和（B45 紧迫度 ÷ 工时），
+    另给近期可写率（%）。同一口径、同一份缺口清单，专家审核排序与补齐排序一致。"""
+    eng = Engine(db, base)
+    runs = _gap_runs(eng, recent_contexts(db, eng.rules))
+    gaps, _ = collect_gaps(runs, eng.frameworks, eng.rules)
+    today = utcnow().date()
+    out: dict[int, float] = {}
+    for v in versions:
+        s = supply_of(v.item, v, today, eng.rules)
+        out[v.id] = round(sum(g["sort"] for g in gaps if fills(s, g)), 2)
+    w_ok = sum(w * r["writable"] for _, r, w, _ in runs)
+    w_def = sum(w * r["defined"] for _, r, w, _ in runs)
+    return out, round(100 * w_ok / w_def) if w_def else None

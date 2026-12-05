@@ -1,18 +1,14 @@
-"""三期 F2②：就绪度看板（章节 × 槽位；按类型的专家分钟 / 条、采纳率、修改率；修改率长期接近 0 提醒）。"""
+"""条目状态与专家指标（三期 F2② 残留；v3.3 第 4 波起章节就绪度已下线，只有 B70 对账一个口径）。"""
 from collections.abc import Iterator
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
-import yaml
 from sqlalchemy import select
 
 from app.core.db import SessionLocal, utcnow
 from app.kb import readiness as rd
-from app.main import app
 from app.models import KbItem, KbReview, KbVersion
 
-from .conftest import create_user, logged_in_client
 
 PREFIX = "rd-"
 
@@ -40,63 +36,31 @@ def _item(db, key: str, doc_type: str = "MTD", layer: str = "L2", status: str | 
 
 
 @pytest.fixture(scope="module")
-def evalset_file(tmp_path_factory) -> Iterator[Path]:
-    """两章：第一章 4 槽各种状态，第二章 3 槽全就绪（其中一条依据）。"""
+def keys() -> Iterator[dict[str, str]]:
     with SessionLocal() as db:
         _item(db, "ok-1")
         _item(db, "cand", status="in_review")
         _item(db, "recheck", recheck="pending")
         _item(db, "gone", retired=True)
-        _item(db, "ok-2", doc_type="TPL")
-        _item(db, "ok-3", doc_type="PIT")
-        _item(db, "basis", doc_type="REG", layer="L4")
-    p = tmp_path_factory.mktemp("rd") / "soc.yaml"
-    p.write_text(yaml.safe_dump({"product": "SOC", "chapters": [
-        {"id": "SOC-D5-01", "step": "design_doc", "title": "组织与人员",
-         "expect": [PREFIX + k for k in ("ok-1", "cand", "recheck", "nothing")]},
-        {"id": "SOC-D5-02", "step": "design_doc", "title": "告警分级",
-         "expect": [PREFIX + k for k in ("ok-2", "ok-3", "basis")]},
-    ]}, allow_unicode=True), encoding="utf-8")
-    yield p
+    yield {k: PREFIX + k for k in ("ok-1", "cand", "recheck", "gone", "nothing")}
     with SessionLocal() as db:
         for item in db.scalars(select(KbItem).where(KbItem.import_key.like(f"{PREFIX}%"))):
             item.retired = True
         db.commit()
 
 
-def test_slot_states_and_chapter_readiness(evalset_file):
+def test_slot_states(keys):
     with SessionLocal() as db:
-        out = rd.matrix(db, [evalset_file])
-    assert out["errors"] == []
-    (es,) = out["evalsets"]
-    ch1, ch2 = es["chapters"]
-    assert [s["state"] for s in ch1["slots"]] == ["ready", "candidate", "recheck", "missing"]
-    assert ch1["readiness"] == 0.25 and ch1["missing"] == [PREFIX + k for k in ("cand", "recheck", "nothing")]
-    assert ch1["slots"][0]["doc_type"] == "MTD" and ch1["slots"][3]["doc_type"] == ""
-    assert ch2["readiness"] == 1.0
-    assert es["readiness"] == 0.625                       # 章节平均
-    assert es["lowest"] == {"id": "SOC-D5-01", "title": "组织与人员", "readiness": 0.25}
-    assert es["basis_readiness"] == 1.0                   # 依据类槽位（L4）单列
-    assert out["readiness"] == 0.625
+        st = rd._slot_states(db, set(keys.values()))
+    assert {k: st[v]["state"] for k, v in keys.items()} == {
+        "ok-1": "ready", "cand": "candidate", "recheck": "recheck", "gone": "retired", "nothing": "missing"}
+    assert st[keys["ok-1"]]["doc_type"] == "MTD" and st[keys["nothing"]]["doc_type"] == ""
+    assert st[keys["ok-1"]]["wait"] == "" and st[keys["cand"]]["wait"] == "expert"
+    assert "tier" not in st[keys["ok-1"]] and "weight" not in st[keys["ok-1"]]     # 旧就绪度加权已下线
 
 
-def test_retired_is_not_ready(evalset_file, tmp_path):
-    p = tmp_path / "e.yaml"
-    p.write_text(yaml.safe_dump({"product": "SOC", "chapters": [
-        {"id": "X", "step": "facts", "title": "t", "expect": [PREFIX + k for k in ("gone", "ok-1", "ok-2")]}]}),
-        encoding="utf-8")
-    with SessionLocal() as db:
-        (ch,) = rd.matrix(db, [p])["evalsets"][0]["chapters"]
-    assert ch["slots"][0]["state"] == "retired" and ch["readiness"] == round(2 / 3, 4)
-
-
-def test_bad_evalset_reported_not_raised(tmp_path):
-    bad = tmp_path / "bad.yaml"
-    bad.write_text("chapters: []", encoding="utf-8")
-    with SessionLocal() as db:
-        out = rd.matrix(db, [bad, tmp_path / "nope.yaml"])
-    assert out["evalsets"] == [] and len(out["errors"]) == 2 and out["readiness"] is None
-    assert all(str(tmp_path) not in e["file"] for e in out["errors"])      # 只给文件名，不暴露部署路径
+def test_old_matrix_retired():
+    assert not hasattr(rd, "matrix") and not hasattr(rd, "GRADE_WEIGHT")
 
 
 def test_paths_from_dir_and_default(tmp_path, monkeypatch):
@@ -144,21 +108,3 @@ def test_expert_metrics_by_type_and_low_edit_alert():
     assert "ZZD" not in rows
     mine = [a for a in alerts if "ZZ" in a]
     assert len(mine) == 1 and "ZZA" in mine[0] and "抽查" in mine[0]
-
-
-def test_api_roles():
-    lead = logged_in_client(app, create_user(("project_lead",)))
-    expert = logged_in_client(app, create_user(("knowledge_expert",)))
-    consultant = logged_in_client(app, create_user(("consultant",)))
-    try:
-        r = expert.get("/api/kb/readiness?days=30")
-        assert r.status_code == 200, r.text
-        body = r.json()
-        assert body["days"] == 30 and {"evalsets", "errors", "readiness", "experts"} <= set(body)
-        assert body["experts"]["edit_min_reviews"] == rd.EDIT_MIN_REVIEWS
-        assert lead.get("/api/kb/readiness").status_code == 200
-        assert consultant.get("/api/kb/readiness").status_code == 200   # 五期 A52：知识健康所有业务角色只读
-        assert expert.get("/api/kb/readiness?days=0").status_code == 422
-    finally:
-        for c in (lead, expert, consultant):
-            c.__exit__(None, None, None)
