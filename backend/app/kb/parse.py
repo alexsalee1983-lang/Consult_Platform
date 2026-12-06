@@ -27,7 +27,7 @@ MAX_BYTES = 20 * 1024 * 1024          # 单个文件上限（nginx 上限 50MB�
 MAX_CHARS = 2_000_000                  # 解析后正文上限
 MAX_PDF_PAGES = 500
 SCANNED_CHARS_PER_PAGE = 30            # 平均每页少于这么多字，视为扫描件
-_UNREADABLE = re.compile(r"\s|/G[0-9A-Fa-f]{2,4}|�")   # #871 字形码、替换符不算可读字
+_UNREADABLE = re.compile(r"\s|/G[0-9A-Fa-f]{2,4}|Fffd")   # #871 字形码、替换符不算可读字
 CHUNK_CHARS = 800                      # 检索片段目标长度
 CHUNK_OVERLAP = 100
 
