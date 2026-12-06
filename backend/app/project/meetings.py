@@ -44,9 +44,9 @@ class Spec:
     card: tuple[str, ...] = ()          # 建议值取要点卡的哪些字段（checks.yaml 键）
 
 
-KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审会"}
+KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审会", "onsite": "现场访谈"}   # onsite：A109 结束本场时直接建成已确认
 CATEGORIES = {"A": "范围", "B": "周期", "C": "接口人", "D": "调研", "E": "数据与授权", "F": "期望与约束",
-              "G": "沟通机制"}
+              "G": "沟通机制", "H": "现场访谈"}
 CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("A", "scope_org", "组织范围（部门、分支、子公司）", ("in_scope",)),
     Spec("A", "scope_system", "系统与业务范围"),
@@ -198,7 +198,7 @@ def mark(db: Session, user: User, project: Project, m: Meeting, iid: int, result
 # ---- 影响预览与确认 ----
 
 def _final(i: MeetingItem) -> str:
-    return i.value if i.result == "change" else i.suggested
+    return i.value if i.result == "change" or i.category == "H" else i.suggested     # H：A109 现场记录，value 是现场结论
 
 
 def _effects(db: Session, project: Project, rows: list[MeetingItem]) -> list[dict]:
