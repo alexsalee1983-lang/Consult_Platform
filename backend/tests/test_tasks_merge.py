@@ -46,7 +46,7 @@ def test_my_tasks_covers_all_former_workbench_kinds_with_one_count(monkeypatch):
     me = multi[0]
     # A84：知识卡按人分派；本测试只看卡片口径，把分派固定给本人、上限放开
     monkeypatch.setattr(mt, "pick", lambda ref_id, authors, pool: me)
-    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap: (ranked, 0))
+    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap, minutes=None: (ranked, 0))
     writer = create_user(("knowledge_expert",))[0]
     tag = secrets.token_hex(3).upper()
     vid = _version(f"{tag}A", writer)
@@ -106,7 +106,7 @@ def test_recheck_card_links_to_tab_holding_the_item(monkeypatch):
     me = create_user(("knowledge_expert",))
     # A84：知识卡按人分派；本测试只看卡片口径，把分派固定给本人、上限放开
     monkeypatch.setattr(mt, "pick", lambda ref_id, authors, pool: me[0])
-    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap: (ranked, 0))
+    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap, minutes=None: (ranked, 0))
     writer = create_user(("knowledge_expert",))[0]
     tag = secrets.token_hex(3).upper()
     fb_id = _version(f"{tag}F", writer, status="published")

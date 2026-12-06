@@ -72,6 +72,11 @@ class KindOut(BaseModel):
     count: int
 
 
+class WeekOut(BaseModel):
+    cap_minutes: int
+    planned_minutes: int
+
+
 class MyTasksOut(BaseModel):
     quota: int
     folded: int
@@ -86,6 +91,7 @@ class MyTasksOut(BaseModel):
     groups: dict[str, NamedCount] = {}
     domains: dict[str, int] = {}
     queued: int = 0            # A84：超出每人知识卡上限、排队由平台按序派发的条数（只给计数）
+    week: WeekOut | None = None  # 六期 A97：知识专家本周工时（上限、已排），我的任务右栏；其他角色为空
 
 
 class GroupRow(BaseModel):
@@ -132,7 +138,7 @@ def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) 
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
                       auto_done=s["auto_done"], layers={k: NamedCount(**v) for k, v in s["layers"].items()},
                       groups={k: NamedCount(**v) for k, v in s["groups"].items()}, domains=s["domains"],
-                      queued=s["queued"])
+                      queued=s["queued"], week=s["week"])
 
 
 @router.get("/group", response_model=GroupOut,

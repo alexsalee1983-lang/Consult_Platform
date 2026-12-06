@@ -358,16 +358,20 @@ def pick(ref_id: int, authors: set[str], pool: list[str]) -> str:
     return cands[ref_id % len(cands)] if cands else ""
 
 
-def cap_knowledge(ranked: list[Task], cap: int) -> tuple[list[Task], int]:
-    """每人知识任务卡（5 类）按排序值只显示前 cap 张，其余只计数“已排队，由平台按序派发”；项目卡、例外卡不限。"""
-    shown, n = [], 0
+def cap_knowledge(ranked: list[Task], cap: int, minutes: int | None = None) -> tuple[list[Task], int]:
+    """每人知识任务卡（5 类）按排序值只显示前 cap 张，其余只计数“已排队，由平台按序派发”；项目卡、例外卡不限。
+
+    六期 A97：给了 minutes（知识专家每周可用工时）时，知识卡按排序值累计预计分钟，装不下的也排队。"""
+    shown, n, used, queued = [], 0, 0, 0
     for t in ranked:
         if t.know_type:
             n += 1
-            if n > cap:
+            if n > cap or (minutes is not None and used + t.minutes > minutes):
+                queued += 1
                 continue
+            used += t.minutes
         shown.append(t)
-    return shown, max(n - cap, 0)
+    return shown, queued
 
 
 GROUP_KINDS = {"kb_content": "待内容审核", "kb_compliance": "待合规审核", "sample": "待抽检", "recheck": "待复审"}
@@ -644,7 +648,10 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
 
 def summary(db: Session, user: User) -> dict:
     w = weights()
-    ranked, queued = cap_knowledge(rank(collect(db, user, routed=True), w), get_settings().tasks_knowledge_cap)
+    st = get_settings()
+    expert = KNOWLEDGE_EXPERT in roles_of(db, user.id)
+    week_cap = st.tasks_expert_week_minutes if expert else None
+    ranked, queued = cap_knowledge(rank(collect(db, user, routed=True), w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
     counts = {k: sum(t.kind == k for t in ranked) for k in KINDS}
     from .panorama import auto_done
@@ -656,7 +663,9 @@ def summary(db: Session, user: User) -> dict:
             "tasks": ranked, "member_projects": member_projects(db, user), "queued": queued,
             "layers": {k: {"name": n, "count": sum(t.layer == k for t in ranked)} for k, n in LAYERS.items()},
             "groups": {k: {"name": n, "count": sum(t.group == k for t in ranked)} for k, n in GROUPS.items()},
-            "domains": {d: sum(t.domain == d for t in ranked) for d in ("project", "knowledge")}}
+            "domains": {d: sum(t.domain == d for t in ranked) for d in ("project", "knowledge")},
+            "week": None if week_cap is None else {
+                "cap_minutes": week_cap, "planned_minutes": sum(t.minutes for t in ranked if t.know_type)}}
 
 
 def return_task(db: Session, user: User, kind: str, ref_id: int, reason: str) -> TaskReturn:
