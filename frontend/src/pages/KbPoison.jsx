@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
 
 // 五期 #632：投毒事件处置页（四期 B42 接口）。我的任务里的投毒卡点进来。
 // 知识管理员核实并提处置意见；咨询业务负责人批准或驳回、处理提交过快提醒。权限与写签分离由后端判，界面只按角色出按钮、原样显示后端提示。
 const FILTERS = [["", "全部"], ["frozen", "待核实"], ["proposed", "待批准"], ["notice", "提交过快提醒"], ["closed", "已关闭"]];
 const PROPOSALS = [["clear", "提议清除"], ["partial", "提议部分清除"], ["restore", "提议恢复"]];
 const fmt = (t) => (t ? String(t).slice(0, 16).replace("T", " ") : "—");
-const chip = (s) => ({ frozen: "c-r", proposed: "c-a", notice: "c-a", closed: "c-n" }[s] || "c-n");
+const tone = (s) => ({ frozen: "danger", proposed: "warn", notice: "warn", closed: "muted" }[s] || "muted");   // 六期 A89 状态签
 
 function Detail({ id, user, onChanged }) {
   const [d, setD] = useState(null);
@@ -47,7 +48,7 @@ function Detail({ id, user, onChanged }) {
   const toggle = (doc) => setPicked((xs) => (xs.includes(doc) ? xs.filter((x) => x !== doc) : [...xs, doc]));
   return (
     <section className="pnl pad" aria-label="事件详情" style={{ gap: 10 }}>
-      <div className="sb"><h2 className="h2">投毒事件 #{d.id}</h2><span className={`chip ${chip(d.status)}`}>{d.status_label}</span></div>
+      <div className="sb"><h2 className="h2">投毒事件 #{d.id}</h2><StatusChip tone={tone(d.status)}>{d.status_label}</StatusChip></div>
       <div className="sb"><span className="sub">触发</span><span>{d.trigger_label}</span></div>
       <div className="sb"><span className="sub">范围</span><span className="mono">{d.scope_label} · {d.scope_value}</span></div>
       {d.submitter && <div className="sb"><span className="sub">提交人</span><span>{d.submitter}</span></div>}
@@ -155,7 +156,8 @@ export default function KbPoison() {
   const [status, setStatus] = useState("");
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
-  const [sel, setSel] = useState(null);
+  // 六期 A92：任务卡链接带 ?id=，负责人点进来直接打开该事件审批
+  const [sel, setSel] = useState(() => Number(new URLSearchParams(window.location.search).get("id")) || null);
   const roles = user?.roles || [];
   const canView = roles.includes("knowledge_admin") || roles.includes("project_lead");   // 知识专家只报告，不看事件列表
 
@@ -168,7 +170,7 @@ export default function KbPoison() {
   if (!canView) {
     return (
       <>
-        <TopBar cap="知识 · 投毒防护" title="报告疑似投毒" />
+        <PageHeader cap="知识 · 投毒防护" title="报告疑似投毒" />
         <ReportForm />
       </>
     );
@@ -176,7 +178,7 @@ export default function KbPoison() {
 
   return (
     <>
-      <TopBar cap="知识 · 投毒防护" title="投毒事件处置" />
+      <PageHeader cap="知识 · 投毒防护" title="投毒事件处置" desc="知识管理员核实并提处置意见，另一位咨询业务负责人批准后执行" />
       <div className="grid-main">
         <section className="pnl pad" aria-label="事件列表" style={{ gap: 10 }}>
           <div className="tabs" role="tablist">
@@ -185,7 +187,9 @@ export default function KbPoison() {
                 className={status === k ? "on" : undefined} onClick={() => setStatus(k)}>{l}</button>
             ))}
           </div>
-          {!list ? <Loading error={error} /> : (
+          {!list ? <Loading error={error} /> : list.length === 0 && !status ? (
+            <EmptyState title="没有事件">疑似投毒的报告、提交过快的提醒会出现在这里，并变成“我的任务”里的卡</EmptyState>
+          ) : (
             <div style={{ overflowX: "auto" }}>
               <table className="tbl">
                 <thead><tr><th>编号</th><th>触发</th><th>范围</th><th>条目</th><th>状态</th><th>时间</th></tr></thead>
@@ -197,7 +201,7 @@ export default function KbPoison() {
                       <td>{i.trigger_label}</td>
                       <td className="mono">{i.scope_label} · {i.scope_value}</td>
                       <td className="mono">{i.items}</td>
-                      <td><span className={`chip ${chip(i.status)}`}>{i.status_label}{i.escalated ? "（已超时）" : ""}</span></td>
+                      <td><StatusChip tone={tone(i.status)}>{i.status_label}{i.escalated ? "（已超时）" : ""}</StatusChip></td>
                       <td className="mono sub">{fmt(i.created_at)}</td>
                     </tr>
                   ))}

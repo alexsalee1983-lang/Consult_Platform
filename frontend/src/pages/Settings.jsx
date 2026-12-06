@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { hasRole, isSysAdmin, PASSWORD_PATH, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader, StatusChip } from "../components/kit.jsx";
 
 // 六期 A88 设置（平台整体设计总成决定 5）：个人设置人人可改；平台设置按角色显示，复用原有页面，路由与后端权限不变。
 // 通知方式、默认首页后端还没有支持，先只放修改口令（列为后续）。
@@ -26,7 +26,7 @@ export function platformSettingsFor(user) {
 function Item({ p }) {
   return (
     <li className="sb">
-      {p.to ? <Link to={p.to} style={{ color: "var(--tx)" }}>{p.label}</Link> : <span>{p.label}<span className="sub">（只读）</span></span>}
+      {p.to ? <Link to={p.to} style={{ color: "var(--tx)" }}>{p.label}</Link> : <span className="row" style={{ gap: 6 }}>{p.label}<StatusChip>只读</StatusChip></span>}
       <span className="sub">{p.desc}</span>
     </li>
   );
@@ -37,7 +37,7 @@ export default function Settings() {
   const platform = platformSettingsFor(user);
   return (
     <>
-      <TopBar cap="账户与平台" title="设置" />
+      <PageHeader cap="账户与平台" title="设置" desc="个人设置人人可改；平台设置按角色显示" />
       <section className="pnl pad" aria-label="个人设置">
         <h2 className="h2">个人设置</h2>
         <ul className="lst">{PERSONAL_SETTINGS.map((p) => <Item key={p.label} p={p} />)}</ul>
