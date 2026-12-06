@@ -3,6 +3,8 @@
 GET  /api/projects/{code}/survey/questions                 按项目画像选出的题目
 GET  /api/projects/{code}/survey/packs                     调研包清单（不含题面）
 POST /api/projects/{code}/survey/packs/{pack}/results      导入回传：封闭题转待确认事实，矛盾标出；不过检查整批 422
+GET  /api/projects/{code}/survey/packs/{pack}/client.xlsx  交给客户的问卷 Excel（封面、进度页、分领域、下拉、隐藏编号；六期 A107）
+GET  /api/projects/{code}/survey/materials/client.xlsx     交给客户的资料清单 Excel（同一版式；六期 A107）
 GET  /api/projects/{code}/survey/facts                     事实确认单（含开放题回答）
 POST /api/projects/{code}/survey/facts/{id}/confirm        确认一条事实（只记确认人角色）
 GET  /api/projects/{code}/survey/pool                      答案池：按题号汇聚，带来源渠道、可信度、题状态（四期 E3①）
@@ -28,6 +30,10 @@ GET  /api/projects/{code}/survey/interview-plan/export   导出访谈计划与�
 GET  /api/projects/{code}/survey/d2                      D2 调研包页：状态、现在要你做、生成依据、发布后收窄的现场访谈（五期 A58）
 PUT  /api/projects/{code}/survey/d2/basis                D2 生成依据（重点深挖、不访谈范围、受访人）；D2 未签署时立即重新生成
 GET  /api/projects/{code}/survey/d2/pack                 已发布 D2 的调研包（现场填答用；D2 未签署 409；生成调研包只由平台内部调用，不对外，五期 A59）
+GET  /api/projects/{code}/d3/client-confirm               D3 事实清单客户确认：本轮状态、逐条客户意见与处理（六期 A111）
+GET  /api/projects/{code}/d3/client-confirm/export.xlsx   导出客户确认版 Excel（只含事实与证据编号；没有进行中的轮次就开一轮）
+POST /api/projects/{code}/d3/client-confirm/import        导入客户反馈 Excel（multipart：file，按隐藏编号对上，文件不保存）
+POST /api/projects/{code}/d3/client-confirm/items/{id}    逐条处理异议：evidence 补证 / change 修改（带 value）/ accept 认可
 题库只经命令行 survey-import 导入。规则见 app/project/survey.py。
 """
 from datetime import date, datetime
@@ -44,10 +50,13 @@ from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..models.survey import SurveyAnswer
 from ..models.survey import SelfEvalPack
+from ..project import client_excel
 from ..project import selfeval as se
 from ..project import agenda as agenda_svc
 from ..project import d2pack
+from ..project import d3_confirm as d3c
 from ..project import interview_plan as iplan
+from ..project import onsite
 from ..project import survey as svc
 
 router = APIRouter(prefix="/api/projects", tags=["survey"], dependencies=[Depends(require_business)])
@@ -163,6 +172,30 @@ def list_packs(code: str, db: Session = Depends(get_db), user: User = Depends(cu
     p = project_for_member(db, code, user)
     return [PackOut(code=k.code, pack_hash=k.pack_hash, tier=k.tier, questions=len(k.qids), created_by=k.created_by,
                     created_at=k.created_at, returned=k.returned) for k in svc.list_packs(db, p)]
+
+
+def _xlsx_response(name: str, data: bytes) -> Response:
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=\"client.xlsx\"; filename*=UTF-8''{quote(name)}"})
+
+
+@router.get("/{code}/survey/packs/{pack}/client.xlsx")
+def client_questionnaire(code: str, pack: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """六期 A107：交给客户的问卷 Excel；导回由 A108 用 client_excel.read_back 按隐藏编号对上。"""
+    p = project_for_member(db, code, user)
+    try:
+        return _xlsx_response(*client_excel.export_questionnaire(db, user, p, pack))
+    except svc.SurveyError as e:
+        _raise(e)
+
+
+@router.get("/{code}/survey/materials/client.xlsx")
+def client_materials(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = project_for_member(db, code, user)
+    try:
+        return _xlsx_response(*client_excel.export_materials(db, user, p))
+    except svc.SurveyError as e:
+        _raise(e)
 
 
 @router.post("/{code}/survey/packs/{pack}/results", response_model=ResultsOut, status_code=201)
@@ -499,6 +532,74 @@ def interview_export(code: str, db: Session = Depends(get_db), user: User = Depe
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
 
 
+# ---------- 六期 A109：现场访谈与观察（规则见 app/project/onsite.py）----------
+
+class OnsiteTodayIn(ScheduleIn):
+    day: date
+
+
+class OnsiteMaskIn(BaseModel):
+    text: str = Field(max_length=onsite.MAX_NOTE)
+
+
+class OnsitePickIn(BaseModel):
+    qid: str = Field(max_length=32)
+    pick: str = Field(max_length=16)
+    note: str = Field("", max_length=onsite.MAX_NOTE)
+    conflict: bool = False
+
+
+class OnsiteObsIn(BaseModel):
+    qid: str = Field("", max_length=32)
+    text: str = Field(max_length=onsite.MAX_NOTE)
+
+
+class OnsiteFinishIn(BaseModel):
+    role: str = Field(max_length=40)
+    day: date
+    picks: list[OnsitePickIn] = Field(max_length=onsite.MAX_ITEMS)
+    observations: list[OnsiteObsIn] = Field(default_factory=list, max_length=onsite.MAX_ITEMS)
+    extra: str = Field("", max_length=onsite.MAX_NOTE)
+
+
+def _onsite_call(fn):
+    try:
+        return fn()
+    except onsite.OnsiteError as e:
+        raise HTTPException(e.status, e.detail) from e
+    except iplan.PlanError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.post("/{code}/survey/onsite/today")
+def onsite_today(code: str, body: OnsiteTodayIn, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.today(db, p, body.model_dump(mode="json", exclude={"day"}), body.day))
+
+
+@router.get("/{code}/survey/onsite")
+def onsite_view(code: str, role: str = Query(min_length=1, max_length=40), db: Session = Depends(get_db),
+                user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.view(db, p, role.strip()))
+
+
+@router.post("/{code}/survey/onsite/mask")
+def onsite_mask(code: str, body: OnsiteMaskIn, db: Session = Depends(get_db),
+                user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.mask(db, user, p, body.text))
+
+
+@router.post("/{code}/survey/onsite/finish", status_code=201)
+def onsite_finish(code: str, body: OnsiteFinishIn, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.finish(db, user, p, body.role, body.day,
+                                              [x.model_dump() for x in body.picks],
+                                              [x.model_dump() for x in body.observations], body.extra))
+
 # ---------- 五期 A58：D2 调研包三件（生成依据 + 页面状态；规则见 app/project/d2pack.py）----------
 
 class D2BasisIn(BaseModel):
@@ -532,3 +633,50 @@ def d2_basis(code: str, body: D2BasisIn, db: Session = Depends(get_db), user: Us
         raise HTTPException(e.status, e.detail) from e
     db.refresh(p)
     return d2pack.state(db, p)
+
+
+# ---- 六期 A111：D3 事实清单客户确认 ----
+
+class ResolveIn(BaseModel):
+    action: str = Field(max_length=16)
+    value: str = Field(default="", max_length=4000)
+
+
+@router.get("/{code}/d3/client-confirm")
+def d3_confirm_state(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return d3c.state(db, project_for_member(db, code, user))
+
+
+@router.get("/{code}/d3/client-confirm/export.xlsx")
+def d3_confirm_export(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = project_for_member(db, code, user)
+    try:
+        m, data = d3c.export_xlsx(db, user, p)
+    except svc.SurveyError as e:
+        _raise(e)
+    name = f"{p.code}-D3事实清单-客户确认版-第{m.id}轮.xlsx"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=\"{p.code}-D3-confirm.xlsx\"; "
+                                                    f"filename*=UTF-8''{quote(name)}"})
+
+
+@router.post("/{code}/d3/client-confirm/import")
+async def d3_confirm_import(code: str, file: UploadFile | None = File(None), db: Session = Depends(get_db),
+                            user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)          # 先判成员（非成员 404），再看文件
+    try:
+        if file is None:
+            raise svc.SurveyError(422, "请选择客户填回的 Excel 文件")
+        return d3c.import_feedback(db, user, p, await file.read(se.XLSX_MAX + 1))
+    except svc.SurveyError as e:
+        _raise(e)
+
+
+@router.post("/{code}/d3/client-confirm/items/{iid}")
+def d3_confirm_resolve(code: str, iid: int, body: ResolveIn, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return d3c.item_out(d3c.resolve(db, user, p, iid, body.action, body.value))
+    except svc.SurveyError as e:
+        _raise(e)

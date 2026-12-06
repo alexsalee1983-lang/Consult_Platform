@@ -4,6 +4,7 @@ GET  /api/my-tasks          各类待办合一（原工作台已并入）；五�
                             排序值 = 紧迫度 ÷ 预估工时（项目、知识同一口径），超出每日额度的折叠
 GET  /api/my-tasks/group    五期 A64③“全组”：知识侧待办的全组表（派给谁、等了几天），只给知识专家 / 知识管理员
 POST /api/my-tasks/return   退回一项（记退回事件、排队由 Agent 重写）；不在本人待办里的 404
+POST /api/my-tasks/trade    #791：负责人对“排不上，需取舍”卡做决定（加人 / 延期 / 放弃该章）；只给咨询业务负责人
 """
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -12,8 +13,9 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, require_any, require_business
+from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
 from ..models import User
+from ..project import capacity_trade as ct
 from ..project import my_tasks as mt
 from ..services import guard
 
@@ -164,3 +166,24 @@ def return_task(body: ReturnIn, db: Session = Depends(get_db), user: User = Depe
     audit.record(db, actor=user.username, action="tasks.return", result="ok", kind=body.kind, ref_id=body.ref_id,
                  length=len(body.reason), job_id=ret.job_id)
     return ReturnOut(id=ret.id, status=ret.status, job_id=ret.job_id)
+
+
+class TradeIn(BaseModel):
+    expert_id: int
+    choice: str = Field(max_length=8)        # add 加人 / delay 延期 / drop 放弃该章
+
+
+class TradeOut(BaseModel):
+    id: int
+    choice: str
+
+
+@router.post("/trade", response_model=TradeOut, dependencies=[Depends(require_any(PROJECT_LEAD))])
+def trade(body: TradeIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> TradeOut:
+    try:
+        row = ct.decide(db, user, body.expert_id, body.choice)
+    except mt.TaskError as e:
+        raise HTTPException(e.status, e.detail) from e
+    audit.record(db, actor=user.username, action="tasks.trade", result="ok", kind=ct.KIND, ref_id=body.expert_id,
+                 choice=body.choice)
+    return TradeOut(id=row.id, choice=ct.CHOICES[body.choice])
