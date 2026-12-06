@@ -364,6 +364,12 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/kickoff-pack/notice", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meeting-events", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/meeting-events", None), (404, 404, 403, 403, 403)),
+    # 项目管理横线（六期 A122）：成员可看、可导出周报，非成员 404
+    (("GET", "/api/projects/BANK-A/pm", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/pm", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/pm/weekly-report", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/pm/weekly-report/export", {}), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/pm/weekly-report/export", {}), (404, 404, 403, 403, 403)),
     # 项目画像与“只有你知道的”（五期 A56）：成员可看可填，非成员 404；字段与机密级检测在 test_project_profile 里测
     (("GET", "/api/projects/BANK-A/profile", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/BANK-A/profile", {"values": {}}), (200, 404, 403, 403, 403)),

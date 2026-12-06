@@ -579,6 +579,10 @@ export const api = {
   downloadDeliverableFiles: (code, dcode, jid) => download(`${dpath(code, dcode)}/files/export/${jid}/download`),
   // 四期 A33：输出页（按阶段的输出包组件清单）与阶段包一键导出（zip）
   outputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/outputs`),
+  // 六期 A122 项目管理横线
+  pm: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm`),
+  pmWeekly: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm/weekly-report`),
+  pmWeeklyExport: (code, text) => download(`/api/projects/${encodeURIComponent(code)}/pm/weekly-report/export`, { method: "POST", body: JSON.stringify({ text }) }),
   exportStage: (code, stage) => download(`/api/projects/${encodeURIComponent(code)}/outputs/export?stage=${encodeURIComponent(stage)}`),
   // 四期 A32：Word 回传、编辑器知识侧栏、确认卡证据并排
   clientComments: (code, dcode, file) => {   // 四期 A42：导入客户批注过的 Word，每条批注一张客户意见卡
