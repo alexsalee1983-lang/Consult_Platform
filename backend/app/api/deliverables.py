@@ -165,8 +165,9 @@ class KnowledgeUpdate(BaseModel):
     section_title: str
     section_version: int
     doc_id: str
-    change: str                  # updated 条目发布了新版本 / retired 条目已下线
+    change: str                  # updated 条目发布了新版本 / retired 条目已下线 / basis 挂的控制项上依据换版（B67）
     current_version: int | None
+    control_ids: list[str] = []  # 六期 B67：change=basis 时，本章与换版依据共同挂的控制项
 
 
 class Score(BaseModel):
@@ -208,6 +209,13 @@ def project_assessment(code: str, db: Session = Depends(get_db), user: User = De
 @router.get("/{code}/knowledge-updates", response_model=list[KnowledgeUpdate])
 def knowledge_updates(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     return kb_impact.project_updates(db, project_for_member(db, code, user))
+
+
+@router.get("/{code}/control-refs/{control_id}")
+def control_refs(code: str, control_id: str, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)) -> list[dict]:
+    """六期 B67：本项目哪些章节挂了该控制项（项目成员，非成员 404）。"""
+    return kb_impact.control_sections(db, project_for_member(db, code, user), control_id)
 
 
 @router.get("/{code}/kb-line")
