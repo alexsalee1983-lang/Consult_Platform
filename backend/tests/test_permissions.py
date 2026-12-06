@@ -281,6 +281,10 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/policy-pack/files/1/mark", {"state": "reviewed"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/policy-pack/files/1/comments/W0-1/decide", {"choice": "keep"}),
      (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/tradeoffs", None), (200, 404, 403, 403, 403)),   # 六期 A114 方案取舍
+    (("GET", "/api/projects/GRID-B/tradeoffs", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/generate", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/1", {"choice": "A"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/post-interview", None), (200, 404, 403, 403, 403)),   # 六期 A110 访谈后补充
     (("GET", "/api/projects/GRID-B/post-interview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/post-interview/p:1", {"choice": "confirm"}), (404, 404, 403, 403, 403)),
