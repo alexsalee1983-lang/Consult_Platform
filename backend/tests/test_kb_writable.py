@@ -43,12 +43,15 @@ def test_chapter_states_pure():
     assert kb_writable.chapter_states(None, "SOC", "D4") == {}
 
 
-def test_context_and_no_slots_means_grey():
+def test_context_and_no_slots_means_grey(monkeypatch):
     code = _new_project()
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         assert kb_writable.context(db, p) == ("SOC", "银行", "CN")
-        product, result = kb_writable._run(db, p)                  # 仓库配置暂无新格式槽位：需求未定义，不读供给
+        product, result = kb_writable._run(db, p)                  # #751：SOC 已全部新格式槽位，出对账结果
+        assert product == "SOC" and result is not None and result["chapter_list"]
+        monkeypatch.setattr(kb_writable.reconcile, "demands", lambda: {})
+        product, result = kb_writable._run(db, p)                  # 产品没有新格式槽位：需求未定义，不读供给
         assert product == "SOC" and result is None
 
 
