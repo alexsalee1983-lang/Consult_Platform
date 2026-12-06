@@ -37,7 +37,7 @@ from ..core.db import SessionLocal, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_of
 from ..models import Confirmation, ContractCard, Project, ProjectAuthorization, ProjectMember, User
 from ..services import gateway, guard, jobs, storage
-from . import evidence
+from . import contract_plan, evidence
 
 JOB_KIND = "project.contract_card"
 AGENT = "consult-coordinator"   # 五期 C6① 收尾：项目经理并入咨询协调（旧代号已停用）
@@ -96,7 +96,10 @@ TASK = """
 已经过机密级检测。只抽取下列要点，不起草任何交付件，不编造依据里没有的内容；依据没写的要点给空字符串。
 只输出一个 JSON 对象，键为要点键，值为字符串（多项时每行一项）：
 - 不写口令、密钥、IP、个人联系方式；人员只写岗位或角色；
-- 不出具或暗示测评、认证、密评结论，合同里有这类字样时照录原意但改写为“差距分析”“符合性初判”。
+- 不出具或暗示测评、认证、密评结论，合同里有这类字样时照录原意但改写为“差距分析”“符合性初判”；
+- deliverables 每行一项合同交付件（照合同名称，如“培训 1 次”也单列）；acceptance 每行一条，写成“交付件名称：验收标准”，
+  合同没写验收标准的交付件不编造；
+- 正文末尾若有“售前材料”一段，只可用于 goal（背景与目标），其余要点只按合同正文抽取。
 """
 
 
@@ -275,6 +278,8 @@ def overview(db: Session, p: Project) -> dict:
                            if consent else None),
         "gate1": {"missing": gate1_missing(db, p)}, "data_refusal": data_refusal(db, p),
         "early_start": early_start(db, p),
+        # 六期 A100：交付件逐条、“请您确认”A 类存疑、初版主计划（按最新草稿或已核对卡现算）
+        **contract_plan.outputs(db, p, next((c for c in all_cards if c.status in ("draft", "checked")), None)),
     }
 
 
@@ -299,7 +304,9 @@ def _next_version(db: Session, p: Project) -> int:
 
 # ---- 第一步：上传依据 ----
 
-def upload_basis(db: Session, user: User, p: Project, basis_kind: str, filename: str, data: bytes) -> ContractCard:
+def upload_basis(db: Session, user: User, p: Project, basis_kind: str, filename: str, data: bytes,
+                 presales: tuple[str, bytes] | None = None) -> ContractCard:
+    """presales：选填的售前材料（六期 A100），同样过格式与机密级检测，只用于背景与目标，随依据正文一并删除。"""
     action = "project.contract_card.upload"
     _require_manager(db, user, p, action)
     if not p.intake:
@@ -314,6 +321,10 @@ def upload_basis(db: Session, user: User, p: Project, basis_kind: str, filename:
     try:
         text = evidence.extract_text(db, user, p, filename, data, action=action, label="立项依据",
                                      kinds=KINDS, kinds_msg=KINDS_MSG, basis=basis_kind)
+        if presales is not None:
+            extra = evidence.extract_text(db, user, p, presales[0], presales[1], action=action, label="售前材料",
+                                          kinds=KINDS, kinds_msg=KINDS_MSG, basis="presales")
+            text = "\n\n".join((text, contract_plan.PRESALES_MARK + "\n" + extra))
     except evidence.EvidenceError as e:
         raise IntakeError(e.status, e.detail) from None
     if not storage.enabled():
@@ -405,8 +416,10 @@ def run(db: Session, user: User, p: Project, card: ContractCard, prefix: str) ->
     if values and guard.check("\n".join(values.values())).blocked:
         raise jobs.JobError("抽取结果命中机密级检测，未保存", retry=False)
     source = BASIS_KINDS[card.basis_kind]
+    cl = contract_plan.clauses(text)           # 六期 A100：出处标到“合同第 n 条”，原文随后删除
     card.fields = {k: {"value": values.get(k, ""), "state": "" if values.get(k) else "unstated",
-                       "source": source if values.get(k) else ""} for k in FIELD_KEYS}
+                       "source": contract_plan.clause_source(source, values[k], cl) if values.get(k) else ""}
+                   for k in FIELD_KEYS}
     card.fields["experience"] = experience_field(db, p)
     card.status = "draft"
     diff: list[str] = []
