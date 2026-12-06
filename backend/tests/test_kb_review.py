@@ -27,7 +27,8 @@ def people():
     made = {name: logged_in_client(app, create_user(roles)) for name, roles in {
         "author": ("knowledge_expert",), "expert2": ("knowledge_expert",), "expert3": ("knowledge_expert",),
         "admin": ("knowledge_admin",), "admin2": ("knowledge_admin",), "consultant": ("consultant",),
-        "both": ("knowledge_expert", "knowledge_admin"), "both2": ("knowledge_expert", "knowledge_admin")}.items()}
+        "both": ("knowledge_expert", "knowledge_admin"), "both2": ("knowledge_expert", "knowledge_admin"),
+        "lead": ("project_lead",)}.items()}
     yield made
     for c in made.values():
         c.__exit__(None, None, None)
@@ -289,7 +290,10 @@ def test_item_from_deid_passed_upload(people, monkeypatch):
     p = _payload(title="夜间一级事件响应时限", source_type="project")
     p["upload_id"] = uid
     assert people["author"].post("/api/kb/items", json=p).status_code == 409             # 去标识还没通过
-    assert people["admin"].post(f"/api/kb/intake/{uid}/deid/decision", json={"decision": "pass"}).status_code == 200
+    r = people["admin"].post(f"/api/kb/intake/{uid}/deid/decision", json={"decision": "pass"})
+    assert r.status_code == 200
+    if r.json()["status"] == "owner_pending":      # B62：无模型时 Agent 未复查，按两步走，负责人再批准
+        assert people["lead"].post(f"/api/kb/intake/{uid}/deid/decision", json={"decision": "pass"}).status_code == 200
     p["content"]["body"] = ""
     r = people["author"].post("/api/kb/items", json=p)
     assert r.status_code == 201
