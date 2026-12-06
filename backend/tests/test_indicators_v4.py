@@ -1,4 +1,4 @@
-"""四期 F2③：v4.0 验收口径（经验萃取跳过率、四格分列、四格关键章节就绪度）。"""
+"""四期 F2③：v4.0 验收口径（经验萃取跳过率、四格分列、四格可写率，v3.3 第 4 波起取 B70 对账）。"""
 from __future__ import annotations
 
 import secrets
@@ -40,8 +40,7 @@ def test_grids_follow_catalog(monkeypatch):
         assert indicators_v4.grid_of(db, _p(db, "商业银行", "ABC 新产品")) == "ABC·银行"
         assert indicators_v4.grid_of(db, _p(db, "政务")) == indicators_v4.OTHER      # SOC 没配政务
         db.rollback()
-    rows = {r["key"]: r for r in indicators_v4.readiness_grids(
-        [{"product": "ABC", "industry": "政务", "chapters": [{"readiness": 0.4}]}])}
+    rows = {r["key"]: r for r in indicators_v4.writable_grids({"ABC·政务": (0.4, 3)})}
     assert rows["ABC·政务"]["status"] == "below" and rows["SOC·银行"]["status"] == "na"
     monkeypatch.setattr(indicators_v4, "_catalog", lambda: None)
     assert [g["key"] for g in indicators_v4.grid_rows()] == ["SOC·银行", "SOC·电力", "IRE·银行", "IRE·电力"]
@@ -100,35 +99,44 @@ def test_skip_rate_threshold():
     assert none["value"] is None and none["status"] == "na"
 
 
-def test_readiness_grids_uncalibrated_and_target(monkeypatch):
-    evalsets = [{"product": "SOC", "industry": "", "chapters": [{"readiness": 0.5}, {"readiness": 0.7}]},
-                {"product": "IRE", "industry": "电力", "chapters": [{"readiness": 0.2}]}]
+def test_writable_grids_uncalibrated_and_target(monkeypatch):
+    rates = {"SOC·银行": (0.6, 5), "SOC·电力": (0.6, 5), "IRE·电力": (0.2, 2), "IRE·银行": (None, 0)}
     monkeypatch.setattr(get_settings(), "kb_readiness_targets", "")
-    rows = {r["key"]: r for r in indicators_v4.readiness_grids(evalsets)}
-    assert rows["SOC·银行"]["readiness"] == 0.6 and rows["SOC·电力"]["readiness"] == 0.6   # 不分行业的评测集两格都算
+    rows = {r["key"]: r for r in indicators_v4.writable_grids(rates)}
+    assert rows["SOC·银行"]["rate"] == 0.6 and rows["SOC·银行"]["chapters"] == 5
     assert rows["SOC·银行"]["target"] is None and rows["SOC·银行"]["status"] == "uncalibrated"
     assert rows["SOC·银行"]["label"] == "未校准"
-    assert rows["IRE·银行"]["readiness"] is None and rows["IRE·银行"]["status"] == "na"
+    assert rows["IRE·银行"]["rate"] is None and rows["IRE·银行"]["status"] == "na"
     monkeypatch.setattr(get_settings(), "kb_readiness_targets", "SOC·银行=0.7, IRE-电力=0.1,坏=x")
-    rows = {r["key"]: r for r in indicators_v4.readiness_grids(evalsets)}
+    rows = {r["key"]: r for r in indicators_v4.writable_grids(rates)}
     assert rows["SOC·银行"]["target"] == 0.7 and rows["SOC·银行"]["gap"] == -0.1
     assert rows["SOC·银行"]["status"] == "below"
     assert rows["IRE·电力"]["target"] == 0.1 and rows["IRE·电力"]["status"] == "ok"
+
+
+def test_grid_rates_from_reconcile():
+    """四格可写率与 B70 对账同一口径（同产品 × 行业 × 中国大陆）。"""
+    from app.kb import reconcile
+
+    with SessionLocal() as db:
+        rates = indicators_v4.grid_rates(db)
+        r = reconcile.Engine(db).run("SOC", "银行", "CN")
+    assert rates["SOC·银行"][1] == r["defined"]
+    assert rates["SOC·银行"][0] == (None if r["rate"] is None else round(r["rate"] / 100, 4))
 
 
 def test_summary_shape_and_api(library):  # noqa: F811
     with SessionLocal() as db:
         rep = indicators_v4.summary(db, datetime(2001, 1, 1, tzinfo=timezone.utc),
                                     datetime(2001, 2, 1, tzinfo=timezone.utc), project_ids=[])
-    assert set(rep) == {"extraction_skip", "grids", "readiness_grids"}
-    assert len(rep["grids"]) == 4 and len(rep["readiness_grids"]) == 4
+    assert set(rep) == {"extraction_skip", "grids", "writable_grids"}
+    assert len(rep["grids"]) == 4 and len(rep["writable_grids"]) == 4
     from .conftest import create_user, logged_in_client
     from app.main import app
     lead = create_user(("consultant", "project_lead"), {})
     with logged_in_client(app, lead) as c:
         body = c.get("/api/indicators?days=30").json()
-        assert set(body["v4"]) == {"extraction_skip", "grids", "readiness_grids"}
-        assert len(c.get("/api/kb/readiness").json()["grids"]) == 4
+        assert set(body["v4"]) == {"extraction_skip", "grids", "writable_grids"}
 
 
 def test_cli_v4(capsys):

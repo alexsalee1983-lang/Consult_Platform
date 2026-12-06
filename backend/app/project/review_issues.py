@@ -95,9 +95,13 @@ def apply_profile(issues: list[dict], counts: dict[str, int], name: str) -> int:
     return n
 
 
+SOFT_RULES = frozenset({"contradiction", "kb_blocked"})
+
+
 def soft(issue: dict) -> bool:
-    """可驳回、驳回后不重提的问题：评审 Agent 提的，或 A18 矛盾核对（程序比对，可能误报）判的。"""
-    return issue.get("by") == "agent" or issue.get("rule") == "contradiction"
+    """可驳回、驳回后不重提的问题：评审 Agent 提的，A18 矛盾核对（程序比对，可能误报）判的，
+    或六期 A90 知识⛔不能写的章（项目经理写理由后放行）。"""
+    return issue.get("by") == "agent" or issue.get("rule") in SOFT_RULES
 
 
 def _norm(s: str) -> str:

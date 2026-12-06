@@ -379,6 +379,9 @@ MATRIX = [
     (("GET", "/api/kb/items/L4-NOPE/usage", None),      (403, 403, 403, 403, 403)),   # 引用计数只限知识专家、知识管理员（B4）
     (("GET", "/api/projects/BANK-A/knowledge-updates", None), (200, 404, 403, 403, 403)),   # B4：只给项目成员
     (("GET", "/api/projects/GRID-B/knowledge-updates", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/kb-line", None), (200, 404, 403, 403, 403)),                # 六期 A91：只给项目成员
+    (("GET", "/api/projects/GRID-B/kb-line", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable", None), (200, 404, 403, 403, 403)),  # 六期 A90
     (("GET", "/api/projects/BANK-A/assessment", None), (200, 404, 403, 403, 403)),        # A10：只给项目成员
     (("GET", "/api/projects/GRID-B/assessment", None), (404, 404, 403, 403, 403)),
     # 四期 A27：阶段、阶段包、本周简报只给项目成员
@@ -398,9 +401,13 @@ MATRIX = [
     (("POST", "/api/kb/sources/alarms/999999/resolve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/meta", None),                     (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/stats", None),                    (200, 200, 403, 403, 403)),   # A52 知识健康：业务角色只读，明细只给知识专家、知识管理员
-    (("GET", "/api/kb/readiness", None),                (200, 200, 403, 403, 403)),   # A52 并入知识健康：业务角色只读
-    (("GET", "/api/kb/health-dims", None),              (200, 200, 403, 403, 403)),   # 五期 B55：同就绪度
-    (("GET", "/api/kb/health-dims/trend", None),        (200, 200, 403, 403, 403)),   # 六期 B56：同就绪度
+    (("GET", "/api/kb/health/overview", None),          (403, 403, 403, 403, 403)),   # 六期 B70：知识管理员、知识专家、项目负责人
+    (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (403, 403, 403, 403, 403)),
+    (("GET", "/api/kb/health/discovery", None),         (403, 403, 403, 403, 403)),   # 六期 B72：知识管理员、知识专家
+    (("POST", "/api/kb/health/discovery/proposals/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
+    (("POST", "/api/kb/health/discovery/changes/1/approve", {"reason": "合并到上一槽位"}), (403, 403, 403, 403, 403)),
+    (("GET", "/api/kb/health/calibration", None),       (403, 403, 403, 403, 403)),   # 六期 B73：知识管理员、知识专家
+    (("POST", "/api/kb/health/calibration/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/recheck-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/practice-queue", None),           (403, 403, 403, 403, 403)),   # 公司做法确认队列（三期 B17），同上

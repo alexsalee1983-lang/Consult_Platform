@@ -67,18 +67,25 @@ KINDS: dict[str, str] = {
     "kb_gap": "知识缺口",                               # 五期 B45：萃取题、征集卡（app/kb/gap_plan.py）
     "kb_alarm": "入库报警",                             # 四期 B41⑥：采集回传入库数为 0 或正文率低（app/kb/gap_loop.py）
     "extraction": "萃取题与候选做法",                   # #696：F4 萃取题、B46 静默萃取候选做法（app/project/extraction_trigger.py）
+    "slot_proposal": "新增槽位提议",                    # 六期 B72：零命中聚类（app/kb/demand_discovery.py）
+    "slot_change": "槽位删减待认可",                    # 六期 B72：防刷绿，删减或降级须知识专家认可
+    "rule_calibration": "规则校准",                     # 六期 B73：签字交付件校准背离（app/kb/sign_calibration.py）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置",
-          "kb_gap": "去投料"}
+          "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准"}
 MINUTES = {"confirmation": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
-           "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5}
+           "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5,
+           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5}
 SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可",
-             "source_confirm": "新来源待确认", "selfeval": "客户自评包待跟进", "confirmation": "Agent 需要你拍板"}
+             "source_confirm": "新来源待确认", "selfeval": "客户自评包待跟进", "confirmation": "Agent 需要你拍板",
+             "slot_proposal": "顾问同类检索反复零命中，可能缺一个槽位",
+             "slot_change": "产品配置删减或降级了槽位，认可前仍按原槽位计",
+             "rule_calibration": "签字交付件的实际改动与知识可写判断多次不符"}
 UNAVAILABLE = {"practice", "source_confirm"}           # 接口未合并（#283、#297），先留空位
 KB_REVIEW_KINDS = ("kb_content", "kb_compliance")
 RETURNABLE = {*KB_REVIEW_KINDS, "kb_review", "sample", "recheck", "confirmation"}  # kb_review = 旧类名，兼容
@@ -95,18 +102,22 @@ GROUPS = {"sign": "签署与确认", "approve": "审批与认可", "exception": 
 GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "sign",
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "source_confirm": "approve", "extraction": "approve",
+            "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve",
             "poison": "exception", "run_delay": "exception", "deid": "exception", "kb_alarm": "exception",
             "selfeval": "material", "kb_gap": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "source_confirm", "extraction",
-                   "poison", "deid", "kb_alarm", "kb_gap"}
+                   "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "extraction": "认可",
-             "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验"}
+             "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验",
+             "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可"}
 TODAY_KINDS = {"deliverable_review", "poison", "run_delay", "deid"}     # 阻塞下游或已出事，恒为今天必须
 DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
          "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
          "practice": "Agent 已起草，改稿后认可", "source_confirm": "Agent 已核对域名与许可",
-         "extraction": "Agent 已起草候选做法", "kb_gap": "Agent 已列出待补问题"}
+         "extraction": "Agent 已起草候选做法", "kb_gap": "Agent 已列出待补问题",
+         "slot_proposal": "已按检索词摘要聚类（审计不记原文）", "slot_change": "已列出改动前后的槽位",
+         "rule_calibration": "已按章节汇总签字前改动率与可写判断"}
 WEEK_DAYS = 7
 
 
@@ -440,6 +451,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     if roles & rv.KNOWLEDGE_ROLES:
         usage = _live_usage(db)
         opts = (selectinload(KbVersion.item), selectinload(KbVersion.reviews))
+        from ..kb import approval_sample
         from ..kb.expert_ux import assignee_map    # 四期 B44④：按专长派给别人的内容审核卡不进本人待办
 
         assigned = assignee_map(db) if KNOWLEDGE_EXPERT in roles else {}
@@ -461,7 +473,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
                        .where(KbItem.retired.is_(False)).options(*opts))
             for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed")))):
-                if not routed or pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]) == me:
+                if not routed or pick(v.id, rv._authors(v) | approval_sample.approvers(v),   # B72：不派回采纳人
+                                      pools[KNOWLEDGE_EXPERT]) == me:
                     tasks.append(_kb_task("sample", v, usage,
                                           "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
             for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed"))
@@ -482,6 +495,19 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                           impact=1.0 + g["stage"] + min(g["demand"], 3) * 0.5, situation=g["situation"],
                           created_ts=_ts(g["created_at"]), due=g["need_by"], urgent=g["stage"] > 0,
                           why=f"{g['demand']} 个在做或即将开工的项目要用" if g["demand"] else ""))
+    if KNOWLEDGE_EXPERT in roles:                       # 六期 B72：新增槽位提议、槽位删减 / 降级待认可
+        from ..kb import demand_discovery
+
+        experts = holders(db, KNOWLEDGE_EXPERT)
+        from ..kb import sign_calibration
+
+        for d in [*demand_discovery.tasks(db), *sign_calibration.tasks(db)]:
+            if routed and pick(d["ref_id"], set(), experts) != me:
+                continue
+            tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
+                              impact=1.0 + min(d["hits"], 6) * 0.25, created_ts=_ts(d["created_at"]),
+                              why=(f"近期背离 {d['hits']} 次" if d["kind"] == "rule_calibration"
+                                   else f"近期同类检索零命中 {d['hits']} 次") if d["hits"] else ""))
     if KNOWLEDGE_EXPERT in roles:                       # #696：派给本人的萃取题；静默萃取的带候选做法，一键认可
         from . import extraction_trigger, revision_mining, silent_mining
 

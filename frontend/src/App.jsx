@@ -137,7 +137,7 @@ export default function App() {
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
-          <Route path="/kb/map" element={<Navigate to="/kb/health?tab=cover" replace />} />
+          <Route path="/kb/map" element={<Navigate to="/kb/health?tab=stock" replace />} />
           <Route path="/kb/batches" element={<KbBatches />} />
           <Route path="/kb/readiness" element={<Navigate to="/kb/health" replace />} />
           <Route path="/kb/usage" element={<Navigate to="/kb/health?tab=usage" replace />} />

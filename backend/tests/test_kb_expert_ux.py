@@ -167,27 +167,27 @@ def test_revise_rules():
 
 # ---- 3. 分组、按影响排序、成批认可 ----
 
-def _evalset(tmp_path, keys: list[str]) -> list:
-    p = tmp_path / "es.yaml"
-    p.write_text("product: IRE\nchapters:\n  - id: IRE-T-01\n    step: facts\n    title: 示范章\n    query: 示范\n"
-                 f"    expect: [{', '.join(keys)}]\n", encoding="utf-8")
-    return [p]
-
-
-def test_groups_sorted_by_health_gain_and_batch_approve(tmp_path):
+def test_groups_sorted_by_health_gain_and_batch_approve(monkeypatch):
     author, _ = _user("knowledge_expert")
     expert, _ = _user("knowledge_expert")
     tag = uuid.uuid4().hex[:6]
     slot = f"IRE.T{tag}"
     keys = [f"b44-{tag}-{i}" for i in range(3)]
-    paths = _evalset(tmp_path, keys)
     hi = _version(author, "## 做法\n\n示范高影响。", product="IRE", slot=slot, key=keys[0])
     lo = _version(author, "## 做法\n\n示范低影响。", product="IRE", slot=slot)
     flagged = _version(author, "## 做法\n\n示范存疑。", product="IRE", slot=slot, key=keys[1],
                        agent={"decision": "flag", "issues": ["存疑"]})
     other = _version(author, "## 做法\n\n示范其他。", product="DSM", slot=f"DSM.T{tag}")
+    seen = []        # v3.3 第 4 波：影响取 B70 对账（reconcile.approval_gains），旧就绪度已下线
+
+    def gains(db, versions, base=None):
+        seen.extend(v.id for v in versions)
+        return {hi: 12.5, flagged: 3.0}, 40
+
+    monkeypatch.setattr(ux.reconcile, "approval_gains", gains)
     with SessionLocal() as db:
-        g = ux.groups(db, db.merge(expert), paths=paths)
+        g = ux.groups(db, db.merge(expert))
+        assert g["writable_rate"] == 40 and {hi, lo, flagged} <= set(seen)
         grp = next(x for x in g["groups"] if x["slot"] == slot)
         assert grp["product"] == "IRE" and grp["label"].startswith("事件后")
         ids = [i["version_id"] for i in grp["items"]]
@@ -195,9 +195,9 @@ def test_groups_sorted_by_health_gain_and_batch_approve(tmp_path):
         assert grp["items"][ids.index(hi)]["gain"] > 0 and grp["items"][ids.index(lo)]["gain"] == 0
         assert grp["items"][ids.index(flagged)]["flagged"] is True
         with SessionLocal() as db2, pytest.raises(rv.ReviewError) as e:      # 不同组不能一起认可
-            ux.batch_approve(db2, db2.merge(expert), [hi, other], paths=paths)
+            ux.batch_approve(db2, db2.merge(expert), [hi, other])
         assert e.value.status == 422
-        out = ux.batch_approve(db, db.merge(expert), [hi, lo, flagged], comment="成批", paths=paths)
+        out = ux.batch_approve(db, db.merge(expert), [hi, lo, flagged], comment="成批")
     assert sorted(out["approved"]) == sorted([hi, lo]) and [s["version_id"] for s in out["skipped"]] == [flagged]
     with SessionLocal() as db:
         assert db.get(KbVersion, hi).status == "published" and db.get(KbVersion, lo).status == "published"

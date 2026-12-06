@@ -6,8 +6,9 @@
 - 公司做法 → extract 萃取题：派给做过同类项目（同产品、已验收或在做）的人，在投料箱里回答；
 - 案例与样例 → solicit 征集卡：同样派给做过同类项目的人，把定稿交付件里可沉淀的部分去标识后投料；
 - 暂无可用来源（获取失败满 3 次）→ project 等项目沉淀：不派人，等项目做出来（结项复盘、B46 静默萃取）。
-优先级按即将开工、在做的同类项目倒推：评测集里每章有交付步骤，按步骤大致所在周（STEP_WEEK）减项目当前周，
-得出需要日期 need_by 与涉及项目数 demand；派题按需要日期从早到晚，每人同时最多 MAX_OPEN 张。
+优先级（六期 v3.3 第 3 波改接）：统一紧迫度——B70 对账缺口（app/kb/reconcile.gap_list）的排序值 = 缺口 × 近期需求 ÷ 预估工时
+写进 score，涉及近期项目数写进 demand；派题与“我的任务”按排序值从高到低，同分再按需要日期。需要日期 need_by 仍按评测集
+每章交付步骤大致所在周（STEP_WEEK）减项目当前周倒推（只作同分时的次序与提示）；每人同时最多 MAX_OPEN 张。
 超时沿用交付侧确认卡口径（app/project/loops.py）：3 个工作日未处理标已提醒，7 天未处理升级知识管理员；
 只提高待办排序、不阻塞交付，不代人决定。槽位补齐后缺口由 gap_loop 自动关闭，卡片随之消失。
 只看缺口键、类型、项目数和周次，不读项目资料、不调模型；审计只记计数。
@@ -25,7 +26,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import KbGap, KbItem, Project, ProjectConfig, ProjectMember, User
 from ..products.config import DEFAULT_PRODUCT
-from . import assembly_eval, gap_pool, gap_route, readiness
+from . import assembly_eval, gap_pool, gap_route, readiness, reconcile
 
 ROUTES = {"collect": "自动获取", "draft": "认可卡", "extract": "萃取题", "solicit": "征集卡", "project": "等项目沉淀"}
 _KIND_ROUTE = {"basis": "collect", "template": "draft", "practice": "extract", "case": "solicit"}
@@ -95,6 +96,7 @@ def route(db: Session, today: date, *, paths: list[Path] | None = None, now: dat
     """给所有未关闭缺口定去向、排需要日期，派萃取题与征集卡，再走一遍提醒。"""
     now = now or utcnow()
     dem = demand(db, today, paths)
+    rec = {g["key"]: g for g in reconcile.gap_list(db)[0]}
     gaps = list(db.scalars(select(KbGap).where(KbGap.status == "open")))
     items = {i.import_key: i for i in db.scalars(select(KbItem).where(
         KbItem.import_key.in_([g.gap_key for g in gaps])))}
@@ -105,11 +107,16 @@ def route(db: Session, today: date, *, paths: list[Path] | None = None, now: dat
         r = "project" if g.plan == gap_pool.UNAVAILABLE else _KIND_ROUTE[kind]
         d = dem.get(g.gap_key)
         g.need_by, g.demand = (d["need_by"], len(d["projects"])) if d else (None, 0)
+        if g.gap_key in rec:                           # 统一紧迫度（对账缺口）
+            g.score, g.demand = rec[g.gap_key]["sort"], rec[g.gap_key]["projects"]
         if r != g.route:
             g.route, g.routed_at, g.assignee, g.remind_stage = r, now, "", 0
             routed += 1
     db.flush()
-    assigned = _assign(db, gaps, {k: d["products"] for k, d in dem.items()}, now)
+    products = {k: set(d["products"]) for k, d in dem.items()}
+    for k, g in rec.items():
+        products.setdefault(k, set()).update(g["products"])
+    assigned = _assign(db, gaps, products, now)
     db.commit()
     reminded = remind(db, now)
     counts = Counter(g.route for g in gaps)
@@ -119,7 +126,8 @@ def route(db: Session, today: date, *, paths: list[Path] | None = None, now: dat
 
 
 def _order(g: KbGap) -> tuple:
-    return (g.need_by is None, g.need_by or date.max, -g.demand, -(g.score or 0), g.id)
+    """统一紧迫度排序值（score）从高到低；同分按需要日期、涉及项目数。"""
+    return (-(g.score or 0), g.need_by is None, g.need_by or date.max, -g.demand, g.id)
 
 
 def _assign(db: Session, gaps: list[KbGap], products: dict[str, set[str]], now: datetime) -> int:
@@ -163,8 +171,8 @@ def tasks(db: Session, user: User, roles: set[str]) -> list[dict]:
     if KNOWLEDGE_ADMIN in roles:
         cond = cond | (KbGap.remind_stage >= 2)
     rows = []
-    for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(ASSIGNED), KbGap.assignee != "",
-                                            cond).order_by(KbGap.id)):
+    for g in sorted(db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(ASSIGNED),
+                                                   KbGap.assignee != "", cond)), key=_order):
         mine = g.assignee == user.username
         rows.append({"ref_id": g.id, "title": f"{ROUTES[g.route]}：{g.gap_key}{REMIND_TEXT.get(g.remind_stage, '')}",
                      "link": f"/kb/intake?gap={g.id}", "mine": mine, "need_by": g.need_by, "demand": g.demand,
@@ -175,6 +183,8 @@ def tasks(db: Session, user: User, roles: set[str]) -> list[dict]:
 
 
 def _key_products(key: str) -> set[str]:
+    if reconcile.slot_product(key):
+        return {reconcile.slot_product(key)}
     for data in _evalsets(None):
         if any(key in map(str, ch["expect"]) for ch in data["chapters"]):
             return {data["product"]}

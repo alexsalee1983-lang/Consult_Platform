@@ -2,9 +2,10 @@
 
 缺口池的落表和每周计划仍在 app/kb/gap_pool.py；本模块只补闭环里缺的几环，全部是程序规则，模型只在 ③ 经网关调用：
 
-① feed：知识健康缺格 → 缺口。四格就绪度设了目标（KB_READINESS_TARGETS）且低于目标的格，对应评测集里没就绪的槽位
-   （缺槽、已下线）按条目 key 登记“业务需求”缺口，写明缺哪类资料（need）；槽位补齐后自动关闭（published）。
-   已配置但没有评测集的格（B53）按 evalset:<产品>·<行业> 登记（need=评测集），不排进采集计划，有了评测集自动关闭。
+① feed：知识健康缺格 → 缺口。六期 v3.3 第 3 波起只取 B70 对账（app/kb/reconcile.gap_list，唯一口径）：依据层按 B71 条款清单
+   逐条，非可用的条款按框架名称登记（同框架合一，need=标准 / 法规，交采集）；方法、实践层非可用槽位按 slot:<产品>:<槽位编号> 登记
+   （need=方法 / 实践，B45 分流成认可卡、萃取题）；impact 取统一紧迫度。对账可用后关闭（published），对账里已没有的需求
+   （旧就绪度、评测集来源的缺口）关闭为 dropped。
 ② feed：交付件引用的知识编号库里没有 → 按编号登记“使用信号”缺口（只取来源标注里 found=false 的知识编号，
    不读章节正文；事件编号是交付件 id 的哈希，知识侧看不到项目）；条目入库后自动关闭。
    外部变化、生命周期两类信号的产生方也在 feed：
@@ -19,7 +20,7 @@
    回传批次里的网页按链接占比判为栏目页，栏目页不入库；从中解析出白名单内的正文链接，登记为外部变化缺口并直接排进
    下一轮下发包（plan=direct, source_via=listing）。已登记过的网址不重复登记。
 ⑤ 获取失败计次在 gap_pool.note_failure（满 3 次标“暂无可用来源”）；retry_unavailable 每月把它们放回计划再试一次；
-   知识健康格里缺槽对应的缺口暂无可用来源时，readiness 标 reason=unavailable。
+   知识健康格里缺槽对应的缺口暂无可用来源时，readiness 标 reason=unavailable（readiness 第 4 波下线）。
 ⑥ check_intake：一批回传导入后，非栏目页文件里正文率低于 KB_BODY_RATE_MIN、或入库数为 0，推入库报警卡（kb_alarms）
    给知识管理员（我的任务“入库报警”）；同类未处理的并成一张；下一批正常入库时平台自动关闭。
 
@@ -87,35 +88,22 @@ def _set_need(db: Session, keys: dict[str, str]) -> None:
 
 # ---- ① ② 及外部变化、生命周期信号 ----
 
-def _readiness_signals(db: Session, today: date) -> tuple[list[acq.Signal], dict[str, str], set[str]]:
-    """低于目标的四格 → 没就绪的槽位。返回（信号，需要类型，这次看过的槽位 key 及其是否已就绪由调用方再查）。"""
-    from ..services import indicators_v4
-    from . import readiness
+def need_of_layer(key: str, layer: str) -> str:
+    """对账缺口缺哪类资料：依据层按名称分标准 / 法规；方法、实践层原样（gap_route 分流到认可卡、萃取题）。"""
+    if layer == "依据":
+        return "标准" if _STD_CODE.match(key) else "法规"
+    return layer
 
-    evalsets = readiness.matrix(db)["evalsets"]
-    grids = indicators_v4.readiness_grids(evalsets)
-    below = [g for g in grids if g["status"] == "below"]
-    ref = f"ready-{today:%Y%m}"
-    sigs: list[acq.Signal] = []
-    need: dict[str, str] = {}
-    seen: set[str] = set()
-    for g in grids:
-        key = f"{EVALSET}{g['product']}·{g['industry']}"
-        seen.add(key)
-        if g["status"] == "na":
-            need[key] = "评测集"
-            sigs.append(acq.Signal(key, "business", ref, impact=1))
-    for g in below:
-        for es in evalsets:
-            if str(es.get("product", "")).upper() != g["product"] or es.get("industry", "") not in ("", g["industry"]):
-                continue
-            for ch in es["chapters"]:
-                for s in ch["slots"]:
-                    seen.add(s["key"])
-                    if s["state"] in ("missing", "retired") and s["key"] not in need:
-                        need[s["key"]] = need_of(s["key"], s.get("layer", ""), s.get("doc_type", ""))
-                        sigs.append(acq.Signal(s["key"], "business", ref, impact=1))
-    return sigs, need, seen
+
+def _reconcile_signals(db: Session, today: date) -> tuple[list[acq.Signal], dict[str, str], set[str], set[str]]:
+    """六期 B70 对账（唯一口径）的非可用槽位 → 缺口：依据按条款清单（同框架合一），方法、实践按槽位。
+    返回（信号，需要类型，本次看过的键，当前仍缺的键）；impact 取统一紧迫度。"""
+    from . import reconcile
+
+    gaps, seen = reconcile.gap_list(db)
+    ref = f"rec-{today:%Y%m}"
+    sigs = [acq.Signal(g["key"], "business", ref, impact=max(1, round(g["urgency"]))) for g in gaps]
+    return sigs, {g["key"]: need_of_layer(g["key"], g["layer"]) for g in gaps}, seen, {g["key"] for g in gaps}
 
 
 def _citation_signals(db: Session) -> tuple[list[acq.Signal], dict[str, str]]:
@@ -181,20 +169,18 @@ def _ready_keys(db: Session, keys: list[str]) -> set[str]:
 
 
 def feed(db: Session, today: date, *, actor: str = "platform") -> dict[str, int]:
-    """每周任务第一步：①②与外部变化、生命周期信号进缺口池；已补齐的自动关闭。返回各路数量。"""
-    r_sigs, r_need, seen = _readiness_signals(db, today)
+    """每周任务第一步：对账缺口、引用缺失与外部变化、生命周期信号进缺口池；已补齐的自动关闭。返回各路数量。"""
+    r_sigs, r_need, seen, live = _reconcile_signals(db, today)
     c_sigs, c_need = _citation_signals(db)
     b_sigs, b_need, due_ids = _basis_signals(db, today)
-    ready = _ready_keys(db, sorted({s.key for s in r_sigs + c_sigs if not s.key.startswith(EVALSET)}))
-    r_sigs = [s for s in r_sigs if s.key not in ready]
+    ready = _ready_keys(db, sorted({s.key for s in c_sigs}))
     c_sigs = [s for s in c_sigs if s.key not in ready]
     sigs = r_sigs + c_sigs + b_sigs
     if sigs:
         gap_pool.record(db, sigs)
         _set_need(db, {**r_need, **c_need, **b_need})
-    no_evalset = {s.key for s in r_sigs if s.key.startswith(EVALSET)}
-    closed = _close_filled(db, due_ids, {k for k in seen if k.startswith(EVALSET)} - no_evalset, actor=actor)
-    out = {"readiness": len({s.key for s in r_sigs} - no_evalset), "evalset": len(no_evalset), "citation": len({s.key for s in c_sigs}),
+    closed = _close_filled(db, due_ids, seen, live, actor=actor)
+    out = {"reconcile": len(live), "citation": len({s.key for s in c_sigs}),
            "external": len({s.key for s in b_sigs if s.kind == "external"}),
            "lifecycle": len({s.key for s in b_sigs if s.kind == "lifecycle"}), "closed": closed}
     if any(out.values()):
@@ -202,27 +188,31 @@ def feed(db: Session, today: date, *, actor: str = "platform") -> dict[str, int]
     return out
 
 
-def _close_filled(db: Session, due_ids: set[str], has_evalset: set[str] | frozenset[str] = frozenset(), *, actor: str) -> int:
-    """缺口补上了就关（published）：业务需求 / 使用信号缺口的键已有现行条目；外部变化缺口的替代文件已入库；
-    生命周期缺口的条目不再到期。有定时巡检信号（来源网址）的缺口归采集关闭，不在这里关。"""
+def _close_filled(db: Session, due_ids: set[str], seen: set[str], live: set[str], *, actor: str) -> int:
+    """缺口补上了就关：业务需求缺口只认对账——这次对账看过且已可用 → published，对账里已没有这个需求
+    （旧就绪度、评测集来源的缺口，或槽位被删）→ dropped；使用信号缺口的键已有现行条目 → published；
+    外部变化缺口的替代文件已入库；生命周期缺口的条目不再到期。有定时巡检信号（来源网址）的缺口归采集关闭，不在这里关。"""
     from . import citations
 
     rows = list(db.scalars(select(KbGap).where(KbGap.status == "open")))
-    need_kinds = {"business", "usage"}
-    cand = [r for r in rows if set(r.kinds or {}) and set(r.kinds or {}) <= need_kinds]
-    ready = _ready_keys(db, [r.gap_key for r in cand])
+    done: list[tuple[KbGap, str]] = []
+    usage = [r for r in rows if set(r.kinds or {}) and set(r.kinds or {}) <= {"business", "usage"}
+             and "usage" in (r.kinds or {})]
+    ready = _ready_keys(db, [r.gap_key for r in usage])
+    done += [(r, "published") for r in usage if r.gap_key in ready and r.gap_key not in live]
     docs = None
-    done: list[KbGap] = [r for r in cand if r.gap_key in ready or r.gap_key in has_evalset]
     for r in rows:
         kinds = set(r.kinds or {})
-        if kinds == {"external"} and not acq._url_parts(r.gap_key):
+        if kinds == {"business"} and r.gap_key not in live:
+            done.append((r, "published" if r.gap_key in seen else "dropped"))
+        elif kinds == {"external"} and not acq._url_parts(r.gap_key):
             docs = docs if docs is not None else citations._sources(db)
             if _library_has(docs, r.gap_key):
-                done.append(r)
+                done.append((r, "published"))
         elif kinds == {"lifecycle"} and r.gap_key not in due_ids:
-            done.append(r)
-    for r in done:
-        gap_pool.close(db, r.gap_key, "published", actor=actor)
+            done.append((r, "published"))
+    for r, why in done:
+        gap_pool.close(db, r.gap_key, why, actor=actor)
     return len(done)
 
 

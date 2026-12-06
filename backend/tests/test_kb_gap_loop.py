@@ -1,6 +1,6 @@
 """四期 B41：知识缺口闭环补齐（app/kb/gap_loop.py）。
 
-① 就绪度缺格 → 缺口；② 交付件引用库里没有 → 缺口；外部变化（法规换版）、生命周期（条目到期）信号；
+① B70 对账缺口 → 缺口（六期 v3.3 第 3 波改接）；② 交付件引用库里没有 → 缺口；外部变化（法规换版）、生命周期（条目到期）信号；
 ③ 来源推荐的程序硬校验与命中率停用；④ 栏目页两级取正文（端到端：回传 → 解析 → 下一轮下发包 → 入库）；
 ⑤ 失败 3 次暂无可用来源、每月再试、健康格注明；⑥ 入库报警卡。全部虚拟数据。
 """
@@ -58,15 +58,11 @@ def _gap(db, key: str) -> KbGap:
     return db.scalar(select(KbGap).where(KbGap.gap_key == key))
 
 
-def _no_feeds(monkeypatch, *, readiness=None, cites=None, basis=None, docs=None) -> None:
-    """把四路信号的数据源换成虚拟的（不建评测集、交付件、依据条目）。"""
-    from app.kb import basis_change, citations, reg_lifecycle
-    from app.kb import readiness as rd
-    from app.services import indicators_v4
+def _no_feeds(monkeypatch, *, rec=None, cites=None, basis=None, docs=None) -> None:
+    """把四路信号的数据源换成虚拟的（不建槽位、交付件、依据条目）。rec：（对账缺口，看过的键）。"""
+    from app.kb import basis_change, citations, reconcile, reg_lifecycle
 
-    monkeypatch.setattr(rd, "matrix", lambda db: {"evalsets": readiness or []})
-    monkeypatch.setattr(indicators_v4, "readiness_grids",
-                        lambda evalsets: [{"product": "DSM", "industry": "银行", "status": "below"}] if evalsets else [])
+    monkeypatch.setattr(reconcile, "gap_list", lambda db, base=None: rec or ([], set()))
     monkeypatch.setattr(reg_lifecycle, "_deliverable_refs", lambda db: cites or [])
     monkeypatch.setattr(basis_change, "_basis_versions", lambda db: basis or [])
     monkeypatch.setattr(citations, "_sources", lambda db: docs if docs is not None else [])
@@ -81,51 +77,53 @@ def test_need_of_maps_key_to_material_kind():
 
 # ---- ① ② ----
 
-def test_readiness_missing_slot_becomes_gap_and_closes_when_ready(monkeypatch):
-    evalset = {"product": "DSM", "industry": "银行", "chapters": [{"slots": [
-        {"key": SLOT, "state": "missing", "layer": "L2", "doc_type": "CHK"},
-        {"key": SRC_SLOT, "state": "missing", "layer": "L4", "doc_type": "SRC"},
-        {"key": "L2-DSL-BANK-CHK-0002", "state": "ready", "layer": "L2", "doc_type": "CHK"}]}]}
-    _no_feeds(monkeypatch, readiness=[evalset])
+MLPS = "GB/T 22239"
+PSLOT = "slot:SOC:SOC.D3.mon.practice"
+
+
+def _rg(key: str, layer: str, urgency: float = 8.0) -> dict:
+    return {"key": key, "layer": layer, "products": ["SOC"], "chapters": ["SOC:SOC.D3.mon"], "what": [],
+            "gap": 2, "demand": 4, "projects": 1, "urgency": urgency, "hours": 1.0, "sort": urgency}
+
+
+def test_reconcile_gap_becomes_gap_and_closes_when_ok(monkeypatch):
+    gaps = [_rg(MLPS, "依据"), _rg(PSLOT, "实践", 3.4)]
+    seen = {MLPS, PSLOT, "slot:SOC:ok"}
+    _no_feeds(monkeypatch, rec=(gaps, seen))
     with SessionLocal() as db:
         out = gap_loop.feed(db, TODAY)
-        assert out["readiness"] == 2
-        g = _gap(db, SLOT)
-        assert g.kinds == {"business": 1} and g.need == "条目" and _gap(db, SRC_SLOT).need == "法规"
-        assert _gap(db, "L2-DSL-BANK-CHK-0002") is None
+        assert out["reconcile"] == 2
+        g = _gap(db, MLPS)
+        assert g.kinds == {"business": 1} and g.need == "标准" and g.impact == 8
+        p = _gap(db, PSLOT)
+        assert p.need == "实践" and p.impact == 3
+        assert _gap(db, "slot:SOC:ok") is None
         gap_loop.feed(db, TODAY)                                     # 同月重复跑不重复计
         db.refresh(g)
         assert g.kinds == {"business": 1}
-        monkeypatch.setattr(gap_loop, "_ready_keys", lambda db, keys: {SLOT} & set(keys))
+        gap_pool.run_week(db, TODAY)
+        db.refresh(p)
+        assert p.plan == ""                                          # 槽位缺口不交采集机，由 B45 分流
+        _no_feeds(monkeypatch, rec=([gaps[1]], seen))                # 依据条款都可用了
         out = gap_loop.feed(db, TODAY)
         assert out["closed"] == 1
         db.refresh(g)
         assert g.status == "closed" and g.close_reason == "published"
-        assert _gap(db, SRC_SLOT).status == "open"
+        assert _gap(db, PSLOT).status == "open"
         a = db.scalar(select(AuditLog).where(AuditLog.action == "kb.gap.feed").order_by(AuditLog.id.desc()))
-        assert SLOT not in a.detail                                   # 审计只记数量
+        assert MLPS not in a.detail and "SOC" not in a.detail         # 审计只记数量
 
 
-def test_grid_without_evalset_becomes_gap_not_planned_and_closes(monkeypatch):
-    """B53：已配置的格没有评测集 → 登记缺口 evalset:<产品>·<行业>（need=评测集），不排进采集计划；有了评测集自动关闭。"""
-    from app.services import indicators_v4
-
+def test_old_readiness_and_evalset_gaps_dropped(monkeypatch):
+    """缺口池来源全部是对账：旧就绪度槽位、评测集来源的业务需求缺口，对账里没有 → 关闭为 dropped；使用信号缺口不受影响。"""
     _no_feeds(monkeypatch)
-    grid = {"product": "ABC", "industry": "政务", "key": "ABC·政务", "status": "na"}
-    monkeypatch.setattr(indicators_v4, "readiness_grids", lambda evalsets: [grid])
-    key = "evalset:ABC·政务"
     with SessionLocal() as db:
-        out = gap_loop.feed(db, TODAY)
-        assert out["evalset"] == 1
-        g = _gap(db, key)
-        assert g.kinds == {"business": 1} and g.need == "评测集"
-        gap_pool.run_week(db, TODAY)
-        db.refresh(g)
-        assert g.plan == ""                                          # 评测集靠内容线补，不交采集机
-        grid["status"] = "below"
-        out = gap_loop.feed(db, TODAY)
-        db.refresh(g)
-        assert out["closed"] == 1 and g.status == "closed" and g.close_reason == "published"
+        gap_pool.record(db, [Signal(SLOT, "business", "ready-202611", impact=1),
+                             Signal("evalset:ABC·政务", "business", "ready-202611", impact=1),
+                             Signal("L3-DSL-BANK-GLD-0009", "usage", "cite-abc", impact=1)])
+        assert gap_loop.feed(db, TODAY)["closed"] == 2
+        assert _gap(db, SLOT).close_reason == "dropped" and _gap(db, "evalset:ABC·政务").status == "closed"
+        assert _gap(db, "L3-DSL-BANK-GLD-0009").status == "open"
 
 
 def test_citation_not_found_becomes_usage_gap_without_project_info(monkeypatch):
@@ -204,8 +202,7 @@ def test_return_failed_three_times_marks_unavailable_and_readiness_notes_it(tmp_
         from app.kb import readiness
 
         assert readiness._slot_states(db, {SLOT})[SLOT] == {"state": "missing", "doc_type": "", "layer": "",
-                                                             "reason": "unavailable", "wait": "project", "grade": "",
-                                                             "tier": "practice", "weight": 0}
+                                                             "reason": "unavailable", "wait": "project", "grade": ""}
 
 
 # ---- ③ ----

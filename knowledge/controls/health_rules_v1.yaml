@@ -25,3 +25,39 @@ tool_doc_types:
   发现初判: [PIT]
   整改建议模板: [TPL]
   基准数据: [BMK]
+# ---- 六期 B70 对账（docs/知识健康口径v3.3.md，唯一口径；参数全部试行，SOC × 银行试算后调一次，改值把 reconcile.version 加一）----
+reconcile:
+  version: r1
+  # 无近期项目时按这些行业 × 地域算（v5.0 范围：银行、电力 × 中国大陆）
+  contexts:
+  - {industry: 银行, jurisdiction: CN}
+  - {industry: 电力, jurisdiction: CN}
+  # 可信（负责人 12-05 第 3 条）：依据须原文核对过（平台核验发布，或等级达下列）；方法双模型审过并入等级；实践 AI 基线只算勉强
+  trusted_grades:
+    依据: [usable, recommended]
+    方法: [usable, recommended]
+    实践: [usable, recommended]
+  # 近期可写率按开工远近加权 3/2/1（开工或立项距今天数）；商机减半待商机数据接入
+  start_weights:
+  - {within_days: 30, weight: 3}
+  - {within_days: 60, weight: 2}
+  - {weight: 1}
+  basis_banner_rate: 95          # 依据层可用率低于此值出横幅
+  conflict_tag: 冲突未决          # 条目 tags 含此标签（B69 选优未决）算不可信
+  # 补齐排序（docs/知识中心整体架构.md 4.3，负责人 12-05 合一）：紧迫度 = 缺口 × 近期需求，排序值 = 紧迫度 ÷ 预估工时
+  urgency:
+    severity: {blocked: 2, weak: 1}   # 缺口 = 受益章节按严重度求和：不能写 2、勉强 1
+    fallback_demand: 0.5              # 无近期项目、按默认行业 × 地域算时的需求折扣（兜底 0.5）
+    hours: {依据: 0.25, 方法: 0.5, 实践: 1}   # 预估工时（小时）：依据自动采集、方法 Agent 起草 + 认可、实践专家补
+  # B72 需求发现：顾问检索零命中按摘要哈希 × 产品聚类，近 window_days 天同类 >= zero_hit_min 次出“新增槽位提议”卡
+  discovery:
+    window_days: 90
+    zero_hit_min: 3
+  # B73 签字交付件校准：签字前改动（Agent 初稿 → 签署稿，按行）回挂章节，对照签署时的可写状态算一致率
+  #   可写但改动率 > heavy、或不能写但改动率 < light 算背离；同章样本 >= min_samples 且背离占比 >= diverge_rate 出“规则校准”卡
+  calibration:
+    window_days: 180
+    heavy: 0.3
+    light: 0.1
+    min_samples: 3
+    diverge_rate: 0.5

@@ -143,6 +143,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/components/findings"),
     ("POST", "/api/projects/BANK-A/components/findings/F-01"),
     ("GET", "/api/projects/BANK-A/knowledge-updates"),
+    ("GET", "/api/projects/BANK-A/kb-line"),
+    ("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable"),
     ("GET", "/api/projects/BANK-A/assessment"),
     ("GET", "/api/projects/BANK-A/confirmations"),
     ("PUT", "/api/projects/BANK-A/deliverables/D4/outline"),
@@ -307,9 +309,13 @@ PROTECTED = [
     ("GET", "/api/kb/batches"),
     ("GET", "/api/kb/batches/sources"),
     ("POST", "/api/kb/batches"),
-    ("GET", "/api/kb/readiness"),
-    ("GET", "/api/kb/health-dims"),            # 五期 B55
-    ("GET", "/api/kb/health-dims/trend"),      # 六期 B56
+    ("GET", "/api/kb/health/overview"),        # 六期 B70
+    ("GET", "/api/kb/health/cell?product=SOC&domain=GOV"),
+    ("GET", "/api/kb/health/discovery"),       # 六期 B72
+    ("POST", "/api/kb/health/discovery/proposals/1"),
+    ("POST", "/api/kb/health/discovery/changes/1/approve"),
+    ("GET", "/api/kb/health/calibration"),     # 六期 B73
+    ("POST", "/api/kb/health/calibration/1"),
     ("GET", "/api/projects/BANK-A/kb-feedback"),
     ("POST", "/api/projects/BANK-A/kb-feedback"),
     ("GET", "/api/kb-usage"),

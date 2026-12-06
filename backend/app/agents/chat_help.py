@@ -85,7 +85,7 @@ def my_tasks(db: Session, user: User, limit: int = 10) -> dict[str, Any]:
 # ---------- 六期 A87：查缺口与经验访谈 ----------
 
 WHO = {"client": "客户提供", "consultant": "顾问或专家补", "agent": "Agent 自动补"}
-TIER_NAMES = {"public": "法规标准", "method": "模板与基线", "practice": "公司实践"}   # readiness 三层
+LAYER_NAMES = {"方法": "模板与基线", "实践": "公司实践"}      # B70 对账的层（依据层由 Agent 自动采集，只给条数）
 INTERVIEW_MAX = 5           # 一次访谈最多几题（与产品配置 interview.max_questions 同口径）
 GAPS_NOTE = ("只读查询：Agent 自动补的只告知不列；顾问或专家补的知识缺口可在对话里逐条访谈，"
              "访谈答完由用户到投料箱提交（去标识与入库由平台按投料箱流程自动处理），对话里不执行写入。")
@@ -95,28 +95,19 @@ def _match(ch: dict[str, Any], chapter: str) -> bool:
     return not chapter or chapter in ch["id"] or chapter in ch["title"]
 
 
-def _titles(db: Session, keys: set[str]) -> dict[str, str]:
-    if not keys:
-        return {}
-    from sqlalchemy import select
-
-    from ..models import KbItem, KbVersion
-    rows = db.execute(select(KbItem.import_key, KbVersion.title).join(KbVersion, KbVersion.item_id == KbItem.id)
-                      .where(KbItem.import_key.in_(keys)).order_by(KbVersion.version)).all()
-    return dict(rows)      # 同一条取最新一版的标题（条目标题不含客户信息）
-
-
 def gaps(db: Session, project: Project, chapter: str = "", dcode: str = "") -> dict[str, Any]:
     """本项目按产品和章节的缺口与输入清单（六期 A87）。
 
     - 客户提供：产品配置 inputs.materials（资料清单）；严格档资料不出现场，只列摘要卡评估项（cards.card_items）；
     - 顾问或专家补：产品配置 inputs.ask 里还没填的项（profile），本产品章节 × 槽位里没就绪、等人补的知识缺格
-      （readiness 同一口径，等什么取 gap_route.WAITS）；
-    - Agent 自动补：缺格状态 auto（法规标准自动获取中）只给条数，不列。
+      （v3.3 第 4 波起与知识健康同一口径：B70 对账 reconcile，产品 × 项目行业 × 中国大陆，方法、实践层非“可用”的槽位；
+      谁来补取 reconcile.FILL）；
+    - Agent 自动补：依据层（法规标准，采集机自动获取）非“可用”的槽位只给条数，不列。
     chapter 按章节编号或标题关键词过滤知识缺格；dcode 按交付件过滤资料和要补的项。不调模型、不读正文、不写审计。
     """
-    from ..kb import gap_route, readiness
+    from ..kb import reconcile
     from ..products import config
+    from ..services.indicators_v4 import _industry_of
     from ..project import cards, configs, d2pack, profile
 
     base = f"/project/{project.code}"
@@ -146,27 +137,26 @@ def gaps(db: Session, project: Project, chapter: str = "", dcode: str = "") -> d
         if not (vals.get(a.key) and vals[a.key].value) and (not dcode or any(d == dcode for d, _ in a.to))]
     auto = 0
     slots: list[tuple[dict[str, Any], dict[str, Any]]] = []
-    for es in readiness.matrix(db)["evalsets"] if product else []:
-        if es["product"] != product:
-            continue
-        for ch in es["chapters"]:
-            if not _match(ch, chapter.strip()):
+    eng = reconcile.Engine(db) if product else None
+    if eng is not None and product in eng.demands:
+        for ch in eng.run(product, _industry_of(project.industry), "CN")["chapter_list"]:
+            c = {"id": ch["chapter"], "title": ch["title"]}
+            if not _match(c, chapter.strip()):
                 continue
             for s in ch["slots"]:
-                if not s["wait"]:
+                if s["state"] == "ok":
                     continue
-                if s["wait"] == "auto":
+                if s["layer"] == "依据":
                     auto += 1
                 else:
-                    slots.append((ch, s))
-    titles = _titles(db, {s["key"] for _, s in slots})
+                    slots.append((c, s))
     interview = []
     for ch, s in slots:
-        title = titles.get(s["key"]) or s["key"]
-        consultant.append({"item": title, "kind": TIER_NAMES[s["tier"]], "wait": gap_route.WAITS[s["wait"]],
-                           "chapter": f"{ch['id']} {ch['title']}", "required": s["required"],
-                           "link": "/kb/health"})
-        if s["tier"] == "practice" and s["wait"] == "expert" and len(interview) < INTERVIEW_MAX:   # 公司做法才访谈
+        title = s["title"]
+        consultant.append({"item": title, "kind": LAYER_NAMES[s["layer"]], "wait": reconcile.FILL[s["layer"]],
+                           "state": reconcile.LABEL[s["state"]], "chapter": f"{ch['id']} {ch['title']}",
+                           "required": s["required"], "link": "/kb/health"})
+        if s["layer"] == "实践" and len(interview) < INTERVIEW_MAX:   # 公司做法才访谈
             interview.append({"chapter": ch["title"], "topic": title,
                               "question": f"在“{ch['title']}”这一章，关于“{title}”：你做过的同类项目通常怎么做？"
                                           "踩过什么坑、客户常提什么异议、你会怎么应答？（不要说客户名称和机密信息）"})
@@ -174,7 +164,7 @@ def gaps(db: Session, project: Project, chapter: str = "", dcode: str = "") -> d
             "client": {"who": WHO["client"], "items": client, "link": f"{base}/input"},
             "consultant": {"who": WHO["consultant"], "items": consultant},
             "agent": {"who": WHO["agent"], "count": auto,
-                      "note": f"另有 {auto} 项法规标准缺格由 Agent 自动获取中，不需要你做" if auto else ""},
+                      "note": f"另有 {auto} 项法规标准缺口由 Agent 自动采集中，不需要你做" if auto else ""},
             "interview": {"questions": interview, "how": "一次只问一题，等用户答完再问下一题；全部答完后把要点整理成一段，"
                                                        "请用户到投料箱提交",
                           "link": "/kb/intake"},

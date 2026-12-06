@@ -90,7 +90,7 @@ def test_close_reopen_and_stats():
 def test_weekly_job_registered_and_runs():
     assert gap_pool.JOB_KIND in jobs.registered()
     with SessionLocal() as db:
-        gap_pool.record(db, [Signal("K-J", "business", "E1")])
+        gap_pool.record(db, [Signal("K-J", "usage", "E1")])   # 业务需求缺口只认对账（六期 B70），这里用使用信号
     gap_pool._job({"today": TODAY.isoformat()}, None)
     with SessionLocal() as db:
         assert db.scalar(select(KbGap).where(KbGap.gap_key == "K-J")).plan == "confirm"

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ROLES = ROOT / "agents" / "roles"
 EVAL = ROOT / "knowledge" / "eval" / "agents" / "kbx.yaml"
 CODE = "kb-builder"
-BUILD = ("A 盘点筛选", "B 加工入库", "E 月度治理", "F 知识源清单", "I 提炼与挂载")
+BUILD = ("A 盘点筛选", "B 加工入库", "E 月度治理", "F 知识源清单", "I 提炼与挂载", "M 新增槽位提议")
 EXTRACT = ("C 萃取工作坊", "G 反向提炼", "H 缺槽专题访谈", "J 口述转写", "K 结构化追问", "D 结项沉淀")
 
 
@@ -29,7 +29,7 @@ def _meta() -> dict:
 
 def test_renamed_and_versioned_without_new_tools_or_write_scope():
     doc, meta = _doc(), _meta()
-    assert doc.display_name == "知识建设与萃取 Agent" and doc.md_version.startswith(("0.6", "0.7"))
+    assert doc.display_name == "知识建设与萃取 Agent" and doc.md_version.startswith(("0.6", "0.7", "0.8"))
     assert [registry.TOOL_NAMES[t] for t in doc.md_tools] == ["kb.search", "basis.lookup", "kb.stage_write", "deid.check"]
     assert meta["knowledge_access"]["write"] == ["待入库区"]
     assert "读项目区" not in doc.md_tools and "project.read" not in {registry.TOOL_NAMES[t] for t in doc.md_tools}
@@ -42,7 +42,7 @@ def test_overview_lists_every_mode_once_and_each_mode_section_kept():
         assert f"| {row} | 建设" in overview, row
     for row in EXTRACT:
         assert f"| {row} | 萃取" in overview, row
-    for letter in "ABCDEFGHIJKL":
+    for letter in "ABCDEFGHIJKLM":
         assert body.count(f"## 模式 {letter}：") == 1, letter
     assert "走模式 L" in overview  # 五期 C16（#604）合成已开放
 
