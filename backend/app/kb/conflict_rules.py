@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from ..core.db import utcnow
 from ..models import KbItem, KbVersion
-from . import citations
+from . import citations, precedence
 from . import review as rv
 from .recheck import OPEN_STATES
 
@@ -195,12 +195,14 @@ def agent_block(pre: Prejudge) -> str:
         o = r.other
         brief = (o.summary or "").strip() or (o.body or "")[:MAX_SIMILAR_PIECE]
         piece = (f"## {r.doc_id} {o.title}\n依据文件：{o.ref_document} {o.ref_version} {o.ref_code}　"
-                 f"行业：{'、'.join(o.item.industries or []) or '未标'}\n摘要：{brief[:MAX_SIMILAR_PIECE]}")
+                 f"行业：{'、'.join(o.item.industries or []) or '未标'}　权威：{precedence.tier(o)}\n摘要：{brief[:MAX_SIMILAR_PIECE]}")
         if total + len(piece) > MAX_SIMILAR_TOTAL:
             lines.append(f"（其余 {len(todo) - i} 条相近条目超出长度，只列编号：{'、'.join(x.doc_id for x in todo[i:])}）")
             break
         lines.append(piece)
         total += len(piece)
+    if todo:                                            # B69：冲突时按统一选优次序取舍，Agent 与规则同一口径
+        lines.insert(0, "选优次序：" + precedence.ORDER_TEXT)
     done = [r for r in pre.relations if r.kind != "agent"]
     if done:
         lines.append("已由规则判定、无需再判：" + "；".join(r.label() for r in done))
