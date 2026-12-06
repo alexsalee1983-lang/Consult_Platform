@@ -18,8 +18,8 @@ def _publish(db, users, layer: str, control: str, status: str = "current") -> st
     expert, expert2, admin = users
     v = rv.new_item(db, expert, ItemMeta(layer=layer, domain="OPS", product="GEN", doc_type="REF", stage="通用",
                                          capabilities=["运营"], visible_roles=["consultant"], control_ids=[control]),
-                    VersionContent(title=f"挂载测试 {layer} {secrets.token_hex(4)}", body="## 8.1.5 集中管控\n\n应集中分析。",
-                                   source_type="public", source_detail="公开资料", ref_document="GB/T 22239",
+                    VersionContent(title=f"挂载测试 {layer} {secrets.token_hex(4)}", body="## 挂载样例 集中管控\n\n应集中分析。",
+                                   source_type="public", source_detail="公开资料", ref_document="挂载测试标准",
                                    ref_version="2019", ref_status=status))
     rv.submit(db, expert, v)
     rv.review(db, expert2, v, "content", "approve")
@@ -56,7 +56,7 @@ def test_section_mounts_controls_reverse_lookup_and_basis_change_locates_section
         # 3. 依据换版（B26/B5 发布新状态）：挂同一控制项的在办章节进“需更新”
         with SessionLocal() as db:
             item = db.scalar(select(KbItem).where(KbItem.doc_id == basis))
-            basis_change.publish_status(db, "platform", item, status="superseded", replaced_by="GB/T 22239-2030",
+            basis_change.publish_status(db, "platform", item, status="superseded", replaced_by="挂载测试标准-2030",
                                         effective=None, note="测试换版")
         rows = c.get(url).json()
         assert [(r["section"], r["doc_id"], r["change"], r["control_ids"]) for r in rows] == \
