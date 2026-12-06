@@ -28,7 +28,7 @@ from ..models import ClientSignProof, Deliverable, Project, User
 from ..services import guard
 from . import confirmations, word_return
 
-PROOF_KINDS = {"scope": "范围确认单", "acceptance": "验收单"}
+PROOF_KINDS = {"scope": "范围确认单", "acceptance": "验收单", "disposal": "数据处置确认书"}   # 六期 A120 加处置确认书
 PROOF_MAX_BYTES = 10 * 1024 * 1024
 PROOF_EXT = (".pdf", ".docx", ".jpg", ".jpeg", ".png")
 MAX_PAGES = 200
@@ -157,7 +157,13 @@ def add_proof(db: Session, user: User, p: Project, kind: str, signed_on: date, p
     if p.deleted_at is not None:
         raise ClientDocError(409, "项目资料已删除")
     if kind not in PROOF_KINDS:
-        raise ClientDocError(422, "凭证类型只能是范围确认单或验收单")
+        raise ClientDocError(422, "凭证类型只能是范围确认单、验收单或数据处置确认书")
+    if kind == "disposal":                                   # 六期 A120：处置清单确认有效后才收客户签收
+        from . import disposal
+        try:
+            disposal.require_confirmed(db, p)
+        except disposal.DisposalError as e:
+            raise ClientDocError(e.status, e.detail) from e
     if signed_on > date.today():
         raise ClientDocError(422, "签字日期不能晚于今天")
     if not data:
@@ -188,6 +194,9 @@ def add_proof(db: Session, user: User, p: Project, kind: str, signed_on: date, p
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, kind=kind,
                  proof_id=x.id, pages=pages, size=len(data), sha256=sha[:16])
     db.commit()
+    if kind in ("acceptance", "disposal"):                   # 六期 A120：结项关口 2 / 2 → 项目归档
+        from . import disposal
+        disposal.after_proof(db, user, p)
     db.refresh(x)
     return x
 

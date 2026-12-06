@@ -44,6 +44,9 @@ export default function ProjectRail({ code }) {
       <NavLink className={cls} to={base} end style={{ "--i": i++ }}>
         <Icon name="dash" /><span className="lbl">全景</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
       </NavLink>
+      <NavLink className={cls} to={`${base}/kickoff`} style={{ "--i": i++ }} title="启动会前的四件材料与“请您确认”清单">
+        <Icon name="doc" /><span className="lbl">启动包（会前）</span>
+      </NavLink>
       <div className="cap nav-group" style={{ "--i": i++ }}>交付链</div>
       <div className="chain" aria-label="交付链" style={{ "--at": at }}>
         <i className="chain-fill" aria-hidden="true" />

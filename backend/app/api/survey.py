@@ -46,6 +46,7 @@ from ..project import agenda as agenda_svc
 from ..project import d2pack
 from ..project import d3_confirm as d3c
 from ..project import interview_plan as iplan
+from ..project import onsite
 from ..project import survey as svc
 
 router = APIRouter(prefix="/api/projects", tags=["survey"], dependencies=[Depends(require_business)])
@@ -422,6 +423,74 @@ def interview_schedule(code: str, body: ScheduleIn, db: Session = Depends(get_db
     audit.record(db, actor=user.username, action="survey.interview_schedule", result="ok", project_code=p.code,
                  **out["counts"])      # 只记人数、场数，不记姓名
     return out
+
+# ---------- 六期 A109：现场访谈与观察（规则见 app/project/onsite.py）----------
+
+class OnsiteTodayIn(ScheduleIn):
+    day: date
+
+
+class OnsiteMaskIn(BaseModel):
+    text: str = Field(max_length=onsite.MAX_NOTE)
+
+
+class OnsitePickIn(BaseModel):
+    qid: str = Field(max_length=32)
+    pick: str = Field(max_length=16)
+    note: str = Field("", max_length=onsite.MAX_NOTE)
+    conflict: bool = False
+
+
+class OnsiteObsIn(BaseModel):
+    qid: str = Field("", max_length=32)
+    text: str = Field(max_length=onsite.MAX_NOTE)
+
+
+class OnsiteFinishIn(BaseModel):
+    role: str = Field(max_length=40)
+    day: date
+    picks: list[OnsitePickIn] = Field(max_length=onsite.MAX_ITEMS)
+    observations: list[OnsiteObsIn] = Field(default_factory=list, max_length=onsite.MAX_ITEMS)
+    extra: str = Field("", max_length=onsite.MAX_NOTE)
+
+
+def _onsite_call(fn):
+    try:
+        return fn()
+    except onsite.OnsiteError as e:
+        raise HTTPException(e.status, e.detail) from e
+    except iplan.PlanError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.post("/{code}/survey/onsite/today")
+def onsite_today(code: str, body: OnsiteTodayIn, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.today(db, p, body.model_dump(mode="json", exclude={"day"}), body.day))
+
+
+@router.get("/{code}/survey/onsite")
+def onsite_view(code: str, role: str = Query(min_length=1, max_length=40), db: Session = Depends(get_db),
+                user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.view(db, p, role.strip()))
+
+
+@router.post("/{code}/survey/onsite/mask")
+def onsite_mask(code: str, body: OnsiteMaskIn, db: Session = Depends(get_db),
+                user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.mask(db, user, p, body.text))
+
+
+@router.post("/{code}/survey/onsite/finish", status_code=201)
+def onsite_finish(code: str, body: OnsiteFinishIn, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.finish(db, user, p, body.role, body.day,
+                                              [x.model_dump() for x in body.picks],
+                                              [x.model_dump() for x in body.observations], body.extra))
 
 # ---------- 五期 A58：D2 调研包三件（生成依据 + 页面状态；规则见 app/project/d2pack.py）----------
 

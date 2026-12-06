@@ -200,7 +200,7 @@ export default function Closeout({ p, onChange }) {
           canTick={isManager} onDone={load} />
       )}
       {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
-      {list.retro && <Retro code={p.code} retro={list.retro} isManager={isManager} onDone={() => { load(); onChange?.(); }} />}
+      {list.retro && <Retro code={p.code} retro={list.retro} summary={list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && <Pause p={p} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && (
         <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>
