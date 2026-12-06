@@ -487,6 +487,8 @@ table.frm{width:100%;border-collapse:collapse}table.frm td{padding:7px 6px;verti
 .in{background:var(--s2);border:1px solid var(--ln2);color:var(--tx);border-radius:7px;padding:6px 8px;font:inherit;font-size:13px;box-sizing:border-box}
 .btn.son{border-color:var(--tx2);background:var(--s3)}
 .cite{font-size:11px;color:var(--cyan)}
+.raci{display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:8px;overflow:hidden;margin:0 0 14px}.raci>div{background:var(--s1);padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+.sbn{display:flex;gap:10px;align-items:center;border:1px solid var(--vio);border-radius:8px;padding:8px 12px;margin:0 0 10px;background:var(--s1)}
 </style>
 </head>
 <body>
@@ -608,7 +610,7 @@ table.frm{width:100%;border-collapse:collapse}table.frm td{padding:7px 6px;verti
  </div></div>
 </template>
 <template id="f-p-contract">
- <div class="v-ph"><div><div class="v-h1">合同要点卡</div><div class="v-sub">项目经理在内部逐条核对；锁定后作为范围基线，变更登记和验收都对照它。需要客户确认的项自动进启动会“请您确认”</div></div><div class="v-sp"></div><button class="v-btn">打开合同原文</button><button class="v-btn v-pri" onclick="toast('已锁定为范围基线 v1；7 项已推入启动会“请您确认”')"><svg class="v-i"><use href="#lck"/></svg>核对完成并锁定</button></div>
+ <div class="v-ph"><div><div class="v-h1">合同要点卡</div><div class="v-sub">自动与应答书、售前纪要比对，项目经理只处理“待核对”和“不一致”项；锁定后作为范围基线，变更登记和验收都对照它。需要客户确认的项自动进启动会“请您确认”</div></div><div class="v-sp"></div><button class="v-btn">打开合同原文</button><button class="v-btn v-pri" onclick="toast('已锁定为范围基线 v1；7 项已推入启动会“请您确认”')"><svg class="v-i"><use href="#lck"/></svg>核对完成并锁定</button></div>
  <div class="v-sd"><div class="v-stack">
   <div class="v-card"><div class="v-hd"><span class="v-h3">不一致，需要你定</span><span class="v-chip v-c-a">2</span></div>
    <div class="v-fb v-cur" style="grid-template-columns:minmax(0,1fr) 320px"><div><div class="v-ttl">培训次数</div><div class="v-meta">合同第 4.3 条：未提及培训 · 技术应答书 5.2 节：“提供 2 次制度宣贯培训”</div></div><div class="v-opt"><button>纳入范围</button><button>不纳入</button><button class="v-c v-on">交客户在启动会上确认</button></div></div>
@@ -642,7 +644,7 @@ table.frm{width:100%;border-collapse:collapse}table.frm td{padding:7px 6px;verti
  </div>
  <div class="v-card">
   <table class="v-tb"><tr><th>交付件 · 章节</th><th>状态</th><th>缺什么</th><th>哪天要用</th><th>补齐方式</th></tr>
-   <tr><td>调研包 · 数据出境访谈题</td><td><span class="v-chip v-c-a">短板</span></td><td>银行业数据出境监管口径 2025 修订</td><td>12-15</td><td class="v-t2">采集机已有清单，自动补</td></tr>
+   <tr><td>调研包 · 数据出境访谈题</td><td><span class="v-chip v-c-a">短板</span></td><td>银行业数据出境监管口径 2025 修订</td><td>12-15</td><td class="v-t2">已自动排补齐</td></tr>
    <tr><td>差距分析报告 · 第 5 章 数据分类分级</td><td><span class="v-chip v-c-a">短板</span></td><td>金融行业分级样例仅 1 份</td><td>01-04</td><td class="v-t2">投料箱补样例</td></tr>
    <tr><td>差距分析报告 · 第 7 章 第三方数据共享</td><td><span class="v-chip v-c-a">短板</span></td><td>缺黄金样例</td><td>01-04</td><td class="v-t2">专家认可候选</td></tr>
    <tr><td>目标方案 · 数据安全组织架构</td><td><span class="v-chip v-c-k">可写</span></td><td class="v-t3">—</td><td>01-20</td><td class="v-t3">—</td></tr>
@@ -957,7 +959,7 @@ table.frm{width:100%;border-collapse:collapse}table.frm td{padding:7px 6px;verti
    <div class="v-card"><div class="v-h3" style="margin-bottom:12px">判定分布</div>
     <div class="v-row" style="height:10px;border-radius:3px;overflow:hidden;gap:2px"><i style="flex:41;background:var(--ok);height:100%"></i><i style="flex:52;background:var(--amber);height:100%"></i><i style="flex:25;background:var(--crim);height:100%"></i></div>
     <div class="v-row v-sm v-t2" style="margin-top:8px;gap:14px"><span><span class="v-dot v-k"></span> 符合 41</span><span><span class="v-dot v-a"></span> 部分 52</span><span><span class="v-dot v-r"></span> 不符合 25</span></div></div>
-   <div class="v-note v-n"><span>改动会写入判断数据，用于校准程序初判；理由由 Agent 按你的选择改写。</span></div>
+   
   </div>
  </div>
 </template>
@@ -1198,7 +1200,7 @@ table.frm{width:100%;border-collapse:collapse}table.frm td{padding:7px 6px;verti
   <div class="v-ck v-done"><span class="v-bx"></span><span>数据跨境传输管理办法 → 制度模板 · 认可：领域专家</span></div>
   <div class="v-ck v-done"><span class="v-bx"></span><span>启动会确认项加“牵头部门”“差距等级口径” → 产品基线 · 认可：产品负责人</span></div>
   <div class="v-ck v-done"><span class="v-bx"></span><span>返工 Top 3（等级口径、路线图颗粒度、制度适用范围）→ Agent 评测题 · 认可：Agent 组</span></div>
-  <div class="v-ck v-done"><span class="v-bx"></span><span>实际人日 101（标准档 · 银行 · 体系建设）→ 档位估算校准 · 自动，无需认可</span></div>
+  <div class="v-ck v-done"><span class="v-bx"></span><span>实际人日 102（标准档 · 银行 · 体系建设）→ 档位估算校准 · 自动，无需认可</span></div>
   <div class="v-sm v-t3" style="margin-top:8px">签字前的改动已自动回挂到对应知识槽位；BANK-A 已书面同意去标识回流，不同意的项目只回流公司自有产出；严格档只用摘要卡与公司自有产出</div></div>
 </template>
 <template id="f-docs">
@@ -1372,7 +1374,7 @@ P6.change=function(){
  h+='<div class="pnl flat"><table><tr><th>编号</th><th>内容</th><th>来源</th><th>Agent 影响评估</th><th>判定</th><th>状态</th></tr><tr><td class="mono">BG-01</td><td>中期汇报提前一周</td><td class="t2">启动会意见</td><td class="t2">人日 0 · 工期 0</td><td><span class="chip c-c">范围内调整</span></td><td><span class="chip c-g">已纳入 · 客户已确认</span></td></tr><tr><td class="mono">BG-02</td><td>新增“数据安全考核办法”</td><td class="t2">风险部 01-06 电话</td><td class="t2">+6 人日 · 制度包 +1 份 · 超出基线“不含考核类”</td><td><span class="chip c-a">建议：正式变更</span></td><td><button class="btnp" onclick="om(\'change\')">去判定</button></td></tr><tr><td class="mono">BG-03</td><td>分行补 1 场访谈（S-19）</td><td class="t2">客户 12-18 提出</td><td class="t2">+0.5 人日 · 在场次上限内</td><td><span class="chip c-n">范围内澄清</span></td><td><span class="chip c-g">已记录</span></td></tr></table></div>';
  return h;};
 M6.new=function(){return '<div class="row"><b class="h2">新建项目</b><span class="sp"></span><button class="btnt" onclick="cm()">关闭</button></div><div class="sm t2">一步：放合同包、选档位，创建后直接进入项目，在“立项”节点核对合同要点。</div><div class="drop" style="margin-top:12px">把合同、技术应答书、售前纪要拖到这里 · 自动做机密级检测</div><div class="cap" style="margin:14px 0 8px">咨询档位（由合同金额与工期推荐，项目经理定）</div><div class="g3">'+
- [["轻量 · 体检","回答“差在哪”","2～4 周 · 问卷到控制域 · 访谈 ≤ 5 场 · 不做观察 · 出差距初判与整改建议（一份）· 2 场会",""],["标准 · 建体系","回答“差在哪、改成什么样、按什么顺序”","约 12 周 · 控制项 · 访谈 12～20 场 + 资料 + 观察 · 报告、方案、路线图、制度包 · 5 场会","on"],["深度 · 经得起检查","回答“证实差在哪，改到能迎检”","16～24 周 · 控制点附证据 · 25 场以上 + 技术抽样验证 · 全套，路线图到周 · 5 场会 + 月度例会",""]].map(function(o){return '<div class="opt '+o[3]+'"><b>'+o[0]+'</b><div class="sm" style="color:var(--amber);margin:4px 0">'+o[1]+'</div><div class="xs t2">'+o[2]+'</div></div>';}).join("")+'</div><div class="xs t3" style="margin-top:8px">差别：证据强度（自述 → 资料与观察印证 → 技术抽样）、结论颗粒度、交付件范围、陪跑程度。流程骨架不变。</div><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" onclick="cm()">取消</button><button class="btnp" onclick="cm();openNode=\'n0\';go(\'p0-contract\')">创建并进入项目</button></div>';};
+ [["轻量 · 体检","回答“差在哪”","2～4 周 · 问卷到控制域 · 访谈 ≤ 5 场 · 不做观察 · 出差距初判与整改建议（一份）· 2 场会",""],["标准 · 建体系","回答“差在哪、改成什么样、按什么顺序”","约 12 周 · 控制项 · 访谈 12～20 场 + 资料 + 观察 · 报告、方案、路线图、制度包 · 5 场会","on"],["深度 · 证据充分","回答“证实差在哪，整改可落地”","16～24 周 · 控制点附证据 · 25 场以上 + 技术抽样验证 · 全套，路线图到周 · 5 场会 + 月度例会",""]].map(function(o){return '<div class="opt '+o[3]+'"><b>'+o[0]+'</b><div class="sm" style="color:var(--amber);margin:4px 0">'+o[1]+'</div><div class="xs t2">'+o[2]+'</div></div>';}).join("")+'</div><div class="xs t3" style="margin-top:8px">差别：证据强度（自述 → 资料与观察印证 → 技术抽样）、结论颗粒度、交付件范围、陪跑程度。流程骨架不变。</div><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" onclick="cm()">取消</button><button class="btnp" onclick="cm();openNode=\'n0\';go(\'p0-contract\')">创建并进入项目</button></div>';};
 M6.change=function(){return '<div class="row"><b class="h2">变更判定 · BG-02</b><span class="sp"></span><button class="btnt" onclick="cm()">关闭</button></div><div class="sm" style="margin-top:8px">新增“数据安全考核办法” · 来源 风险部 01-06 电话 · 记录人 许晴</div><div class="tip" style="margin-top:10px">Agent 对照范围基线 v1.0：基线写明“制度包不含考核类”（售前纪要 11-20）；估算 +6 人日，制度包 8 → 9 份，工期不变。建议：正式变更。</div><div class="g3" style="margin-top:12px"><div class="opt"><b>范围内澄清</b><div class="xs t2">只记录，不动计划</div></div><div class="opt"><b>范围内调整</b><div class="xs t2">不动费用工期，项目经理定</div></div><div class="opt on"><b>正式变更</b><div class="xs t2">客户书面确认 + 商务；确认后基线升 v1.1</div></div></div><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn" onclick="cm()">稍后</button><button class="btnp" onclick="cm()">确定</button></div>';};
 M6.import=function(){return '<div class="row"><b class="h2">导入回收</b><span class="sp"></span><button class="btnt" onclick="cm()">关闭</button></div><div class="drop" style="margin-top:10px">文件夹 / 压缩包 / 离线包 · 先过机密级检测</div><div class="g2" style="margin-top:12px;grid-template-columns:1fr 1fr"><div><div class="cap" style="margin-bottom:6px">回收基线（按来源）</div><div class="sm" style="line-height:2"><b>启动会资料清单</b> 24 · <span style="color:var(--ok)">已到 22</span> · <span style="color:var(--crim)">逾期 1</span> · 拦截 1<br><b>访谈中提及</b> 5 · <span style="color:var(--ok)">已到 4</span> · <span style="color:var(--crim)">逾期 1</span><br><b>观察补证</b> 1 · 未到期 1<br><b>访谈后待确认</b> 6 · 待定 2</div><div class="warn" style="margin-top:8px">缺：R-15（风险部）、R-18（科技部，影响 F-44）<br><button class="btn" style="margin-top:6px">再催一次（登记）</button></div></div><div><div class="cap" style="margin-bottom:6px">本次 63 份 · 待你确认 3</div><table><tr><th>文件</th><th>归入</th></tr><tr><td class="sm">数据管理办法(2024修订).docx</td><td class="sm">R-07 · 旧版标已替代</td></tr><tr><td class="sm">附件3.xlsx</td><td class="sm">R-12？把握 62% <button class="btnt">改</button></td></tr><tr><td class="sm">测试数据说明.pdf</td><td class="sm">R-31 观察补证</td></tr><tr><td class="sm">会议签到表.pdf</td><td class="sm t3">不入库</td></tr></table></div></div><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btnp" onclick="cm()">确认归入</button></div>';};
 M6.export=function(){return '<div class="row"><b class="h2">导出</b><span class="sp"></span><button class="btnt" onclick="cm()">关闭</button></div><div class="sm" style="margin-top:8px">Word / PDF / 离线包。导出即自动登记（谁、何时、哪个版本、给谁），不另建“发送包”。</div><div class="row" style="margin-top:14px"><span class="sp"></span><button class="btnp" onclick="cm()">导出并登记</button></div>';};
@@ -1428,7 +1430,7 @@ function rail(){
   n[3].forEach(function(x){h+='<div class="ri'+(cur==x[0]?" on":"")+'" data-go="'+x[0]+'"><span class="l '+LIGHT[ltOf(x[0])]+'"></span>'+x[1]+(OV[x[0]]=="reopen"||(SV=="reopen"&&!OV[x[0]])?'<span class="sp"></span><span class="xs" style="color:var(--amber)">v+1</span>':'')+'</div>';});
   h+='</div>';});
  h+='<div class="rsep"></div><div class="rcap">项目管理（跨节点汇总）</div>';
- BOTTOM.slice(1).forEach(function(b){h+='<div class="ri'+(cur==b[0]?" on":"")+'" data-go="'+b[0]+'">'+b[1]+(b[0]=="change"&&PROJ=="A"?'<span class="sp"></span><span class="chip c-a">2</span>':'')+'</div>';});
+ BOTTOM.slice(1).forEach(function(b){h+='<div class="ri'+(cur==b[0]?" on":"")+'" data-go="'+b[0]+'">'+b[1]+(b[0]=="change"&&PROJ=="A"?'<span class="sp"></span><span class="chip c-a" title="待判定 1 条">1</span>':'')+'</div>';});
  h+='<div class="rsep"></div><div class="xs t3" style="padding:2px 8px;line-height:1.9"><span class="l l-ok"></span> 完成 <span class="l l-b"></span> 进行 <span class="l l-y"></span> 等我<br><span class="l l-r"></span> 逾期 <span class="l l-g"></span> 未就绪</div>';
  Q("#rail").innerHTML=h;}
 
@@ -1436,7 +1438,7 @@ function rail(){
 function head(o){
  var st={todo:'<span class="chip c-n">未就绪</span>',work:'<span class="chip c-c">作业中</span>',done:'<span class="chip c-g">已完成</span>',reopen:'<span class="chip c-a">作业中 · 重新打开</span>'}[o.state]||"";
  var c="";if(o.cond){c='<div class="cond"><span class="t3" style="border:0;padding-left:0">完成条件</span>'+o.cond.map(function(x){return '<span class="'+(x[1]?"y":"")+'">'+(x[1]?"<svg class=si><use href=#ok></use></svg> ":"<svg class=si><use href=#pend></use></svg> ")+x[0]+'</span>';}).join("")+'</div>';}
- var f=FILTER?'<span class="chip c-c fchip">筛选：'+FILTER+' <a onclick="FILTER=\'\';go(cur)"><svg class=si><use href=#x></use></svg></a></span>':"";
+ var f=FCHIP();
  return '<div class="crumb">'+(o.crumb||"")+'</div><div class="hd"><div style="flex:1"><div class="row"><h1 class="h1">'+o.title+'</h1>'+st+(o.who?'<span class="xs t3">'+o.who+'</span>':'')+f+'</div>'+(o.sub?'<div class="t2 sm" style="margin-top:2px">'+o.sub+'</div>':'')+c+'</div><div class="row">'+(o.act||"")+'</div></div>';}
 function done(o){
  return '<div class="res"><div class="row"><b><svg class=si><use href=#ok></use></svg> '+o.what+'</b><span class="t2 sm">'+o.when+'</span><span class="sp"></span>'+(o.links||"")+'<button class="btn" onclick="toast(\'已下载终版（导出自动登记外发记录）\')">下载</button><button class="btn" onclick="var p=this.closest(\'.pg\').querySelector(\'.proc\');p.style.display=p.style.display==\'block\'?\'none\':\'block\'">查看过程</button><button class="btn" onclick="om(\'reopen\')">重新打开</button></div><div class="kv">'+o.kv.map(function(x){return '<div><b>'+x[0]+'</b><span class="xs t3">'+x[1]+'</span></div>';}).join("")+'</div>'+(o.left?'<div class="sm" style="margin-top:10px">遗留：'+o.left+'</div>':'')+'</div>';}
@@ -1446,7 +1448,7 @@ function tabs(id,list){
  list.forEach(function(t,i){h+='<div class="tp'+(i==0?" on":"")+'" id="'+id+'-'+t[0]+'">'+t[2]+'</div>';});return h+'</div>';}
 function wb(o){
  var views={doc:"文档",table:"表格",gantt:"甘特",slides:"幻灯"};
- var tb='<div class="wbt"><b>'+o.name+'</b><span class="chip c-n mono">'+o.ver+'</span><span class="chip c-v">'+views[o.view]+'视图</span><span class="xs t3">'+(o.saved||"自动保存 10:12")+'</span><span class="sp"></span><button class="btn" data-modal="diff">导入离线修改</button><button class="btn" data-modal="export">导出</button>'+(o.extra||"")+'<button class="btnp" onclick="fin()">'+(o.submit||"提交审阅")+'</button></div>';
+ var tb='<div class="wbt"><b>'+o.name+'</b><span class="chip c-n mono">'+o.ver+'</span><span class="chip c-v">'+views[o.view]+'视图</span><span class="xs t3">'+(o.saved||"自动保存 10:12")+'</span><span class="sp"></span><button class="btn" onclick="toast(\'在线编辑：修改自动留痕\')">在线编辑（留痕）</button><button class="btn" data-modal="diff">导入离线修改</button><button class="btn" data-modal="cmt">导入客户批注</button><button class="btn" data-modal="export">导出（自动登记）</button>'+(o.extra||"")+'<button class="btnp" onclick="fin()">'+(o.submit||"提交审阅")+'</button></div>';
  var ol='<div class="ol"><div class="cap" style="padding:0 0 6px">目录</div>'+o.outline.map(function(x,i){return '<div class="'+(i==(o.oi||0)?"on":"")+'">'+(x[1]?'<span class="l '+LIGHT[x[1]]+'"></span>':'')+x[0]+'</div>';}).join("")+'</div>';
  var rp='<div class="rp">'+tabs("rp"+o.id,[["ra","审阅",o.review||'<div class="t3 sm">暂无审阅意见</div>'],["rb","依据",o.basis||'<div class="t3 sm">点正文任一句，显示其事实与知识来源</div>'],["rc","版本",'<div class="sm">'+(o.vers||"v0.2 · Agent 初稿<br>v0.1 · 模板（黄金样例）")+'</div>']])+'</div>';
  return '<div class="pnl flat"'+(o.v?' data-v="'+o.v+'"':'')+'>'+tb+'<div class="wb">'+ol+'<div class="ed">'+o.body+'</div>'+rp+'</div></div>';}
@@ -1641,8 +1643,8 @@ function V09(){
  '<div class="pnl"><b>重新打开后哪些可改、哪些只读</b><div class="sm" style="margin-top:8px">'+tb([["本页自己的草稿内容","回到编辑：起新版本，改动留痕，定稿时和上一版对比"],["交付件正文","只解锁受影响的章节，其余只读，要动须写原因"],["已发给客户的版本","永远只读；新版定稿后重新导出、自动登记"],["客户已确认、已签回的东西","只读，只能追加更正；要改须客户再确认"],["导入的原件（资料、访谈记录、观察表）","只读；新版本并列保存，不覆盖"],["已执行的数据处置、外发登记、审计","不可重开"]],{h:["对象","重新打开后"]})+'</div><div class="xs t3" style="margin-top:6px">状态预览选“重新打开”，任一页面顶部都会显示“这次可改 / 保持只读”。下游已完成的节点不自动重开，只标“需更新”；涉及范围的改动先进变更登记册。</div></div></div>';}
 
 def("p0-contract",{title:"合同要点与范围基线",auto:"done",lt:"ok",who:"林舟（项目经理）",
- cond:[["要点 22 项逐条核对",1],["不一致 3 项已定",0],["标“推送”的项进启动会“请您确认”",1]],
- todo:{when:"12-07 新建后即刻",wait:["合同包上传","机密级检测"],will:"合同要点卡（22 项，Agent 抽取，你逐条核对）+ 范围基线草案",owner:"林舟"},
+ cond:[["低置信 4 项已核对；其余 15 项自动核对",1],["不一致 3 项已定",0],["标“推送”的项进启动会“请您确认”",1]],
+ todo:{when:"12-07 新建后即刻",wait:["合同包上传","机密级检测"],will:"合同要点卡（22 项自动抽取并与应答书、售前纪要比对；只推低置信和不一致项给你）+ 范围基线草案",owner:"林舟"},
  done:{what:"范围基线 v1.0 已锁定",when:"12-07 生成草案 · 12-16 确认单与授权书签回时锁定",kv:[["22","要点"],["18","范围条目"],["96","估算人日 · 偏差 +4%"],["3","锁定后变更"]],left:"锁定后改动一律进“变更”判定",links:J("变更登记册","change","","范围基线")},
  re:{from:"基线 v1.0",to:"v1.1",reason:"BG-02 判为正式变更，客户书面确认",cond:[["变更单客户签回",0],["受影响要点重算（人日、交付件）",1],["项目经理确认",0]],chg:"本次重新打开由变更 BG-02 触发，定稿后基线升 v1.1，变更登记册自动关闭该条"},
  body:function(m){return tabs("ct",[
@@ -1652,12 +1654,12 @@ def("p0-contract",{title:"合同要点与范围基线",auto:"done",lt:"ok",who:"
   rel([J("启动会 › 请您确认（推送项）","n1-mat","ask"),J("变更登记册","change","","范围基线"),J("启动会 › 会议（签回即锁定）","n1-meet","back")]),tl(m,"ok")]]);}});
 
 def("p0-team",{title:"团队、分工与客户接口人",auto:"done",lt:"ok",who:"林舟",
- cond:[["项目经理、主问、记录、专家到位",1],["客户接口人 3 位",1],["内部评审链（项目经理 → 专家 → 签字人）",1]],
+ cond:[["项目经理、主问、记录、专家、签字人到位",1],["客户接口人 3 位",1],["内部评审链（项目经理 → 专家 → 签字人）",1]],
  todo:{when:"12-07",wait:["合同要点卡"],will:"团队与分工表 + 客户方通讯录（接口人换人只改这里）",owner:"林舟"},
- done:{what:"团队已定",when:"12-07",kv:[["4","成员"],["1","专家"],["3","客户接口人"]],left:"人员调整在“设置 › 团队与转交”，未完成任务自动转给接替人",links:J("设置 · 团队与转交","settings","team")},
+ done:{what:"团队已定",when:"12-07",kv:[["4","成员"],["1","专家"],["1","签字人"],["3","客户接口人"]],left:"人员调整在“设置 › 团队与转交”，未完成任务自动转给接替人",links:J("设置 · 团队与转交","settings","team")},
  re:{from:"v1",to:"v2",reason:"许晴调往 MFG-C，补接替人",cond:[["接替人确认",0],["未完成任务转交",0]],chg:"人员变化不涉及范围，不登记变更；转交摘要由 Agent 生成"},
  body:function(m){return tabs("tm",[
-  ["us","我方团队",'<div class="pnl flat">'+tb([["林舟","项目经理 · 主问（管理）","全程","—"],["许晴","记录 · 制度包","访谈、方案评审","—"],["周宁","主问（技术）· 观察","现场访谈","—"],["王立","记录（技术组）","现场访谈","—"],["陈岩","专家审阅","中期、方案","内部评审第二道"]],{h:["成员","角色","参与节点","备注"]})+'</div>',tl(m,"ok")],
+  ["us","我方团队",'<div class="pnl flat">'+tb([["林舟","项目经理 · 主问（管理）","全程","内部评审第一道"],["许晴","记录 · 制度包","访谈、方案评审","—"],["周宁","主问（技术）· 观察","现场访谈","—"],["王立","记录（技术组）","现场访谈","—"],["陈岩","专家审阅","中期、方案","内部评审第二道"],["顾衡","签字人（交付总监）","关口与对外定稿","内部评审第三道"]],{h:["成员","角色","参与节点","备注"]})+'</div>',tl(m,"ok")],
   ["cu","客户接口人（通讯录）",'<div class="pnl flat">'+tb([["项目负责人","信息科技部 · 负责人","启动会、中期、结项","会议对象"],["日常接口人","信息科技部 · 数据管理岗","全程","催办对象"],["高层汇报对象","分管副行长","中期、结项","汇报版本：管理层版"]],{h:["角色","单位与岗位","出现在","平台用途"]})+'</div><div class="xs t3" style="margin-top:6px">只记岗位，不记个人联系方式；接口人换人只改这里，催办和会议对象自动跟着改。</div>',tl(m,"ok")]]);}});
 
 def("p0-kb",{title:"知识预检",auto:"done",lt:"ok",who:"Agent 自动 · 林舟看结论",
@@ -1671,7 +1673,7 @@ def("p0-kb",{title:"知识预检",auto:"done",lt:"ok",who:"Agent 自动 · 林�
 function cfTable(rows){return '<table><tr><th>确认项</th><th>类别</th><th>打标</th></tr>'+rows.map(function(r){var c=r[2]=="待打标"?"c-a":(r[2]=="会上定"?"c-c":"c-n");return '<tr><td>'+r[0]+'</td><td class="xs t3">'+r[1]+'</td><td>'+ch(r[2],c)+'</td></tr>';}).join("")+'</table>';}
 var OUT_OK=[["项目目标与范围","ok"],["方法与工序","ok"],["日程与访谈安排","ok"],["请您确认（29 + 7）","ok"],["资料清单","ok"],["授权与数据规则","ok"]];
 def("n1-mat",{title:"启动会材料",auto:"done",lt:"ok",who:"林舟 · 截止 12-08",
- cond:[["6 节写完",0],["确认项全部打标（会上 / 会后）",0],["内部评审（周宁、陈岩）",1]],fin:"提交定稿",
+ cond:[["6 节写完",0],["确认项全部打标（会上 / 会后）",0],["内部评审（陈岩 → 顾衡）",1]],fin:"提交定稿",
  todo:{when:"12-07 下午",wait:["合同要点 <svg class=si><use href=#ok></use></svg>","团队 待确认","知识预检 进行中"],will:"启动会材料工作台：Agent 按合同和标准档先出初稿（目标范围、方法、日程、请您确认、资料清单、授权）",owner:"林舟"},
  done:{what:"启动会材料定稿 v1",when:"12-08 定稿 · 12-10 上会",kv:[["16","页"],["29","会上确认项"],["7","会后确认项"]],left:"无",who:"林舟 · 12-08 定稿"},
  re:{from:"v1",to:"v1.1",reason:"客户要求分行补 1 场访谈",cond:[["“分行纳入访谈”改为会上定",0],["日程页补分行场次",0],["项目经理定稿",0]],chg:"范围基线已锁定，已同时登记变更 BG-03（范围内澄清）"},
@@ -1683,7 +1685,7 @@ def("n1-mat",{title:"启动会材料",auto:"done",lt:"ok",who:"林舟 · 截止 
    review:re?'<div class="sm">Agent：分行补 1 场访谈（S-19）、人日 +0.5，在场次上限内，按范围内澄清登记为 BG-03。</div>':'<div class="sm" style="line-height:1.8">Agent 建议：<br>· “数据档位”建议会上定（影响后续全部资料收法）<br>· “制度清单”建议会后定，自动进回收<br><button class="btn" style="margin-top:6px">全部采纳</button></div>',
    vers:re?"v1.1 · 12-09 林舟（草稿）<br>v1 · 12-08 定稿 <svg class=si><use href=#ok></use></svg><br>v0.2 · 12-08 林舟<br>v0.1 · 12-07 Agent 初稿":"v1 · 12-08 定稿<br>v0.2 · 12-08 林舟<br>v0.1 · 12-07 Agent 初稿<br>模板 · 黄金样例",
    body:'<div class="sm t2" style="margin-bottom:8px">第 4 节“请您确认”：逐条打标“会上定 / 会后定”。会上定的进会议模式，会后定的会后自动进“回收”。完整 36 项在“请您确认”页签。</div>'+cfTable(rows)});
-  return tabs("mt",[["wb","工作台",w+'<div class="cap" style="margin:14px 0 6px">幻灯版式与模板（来自黄金样例）</div>'+F("m1-ws"),tl(m,re?"y":"b")],["ask","请您确认（36 项打标）",F("m1-pre"),tl(m,"y")]])+rel([J("合同要点卡（推送项来源）","p0-contract","card"),J("启动会 › 会议","n1-meet","live")]);}});
+  return tabs("mt",[["wb","工作台",w+'<div class="cap" style="margin:14px 0 6px">幻灯版式与模板（来自黄金样例）</div>'+F("m1-ws"),tl(m,re?"y":"b")],["ask","请您确认（36 项打标）",F("m1-pre"),tl(m,"y")],["qa","预判问答",PQA("n1"),tl(m,"b")]])+rel([J("合同要点卡（推送项来源）","p0-contract","card"),J("启动会 › 会议","n1-meet","live")]);}});
 
 def("n1-meet",{title:"启动会",auto:"done",lt:"ok",who:"12-10 · 客户总部",sub:"会议页固定四页签：会议模式｜纪要｜回收｜意见；会上点条目弹框改",
  cond:[["会上确认 29 / 29",1],["纪要两版定稿",1],["会后确认 7 / 7",0],["关口① 授权书与确认单签回（签回即锁定范围基线 v1.0）",0]],fin:"会议闭环",
@@ -1698,28 +1700,28 @@ def("n1-meet",{title:"启动会",auto:"done",lt:"ok",who:"12-10 · 客户总部"
 
 /* ---------- 现场访谈 ---------- */
 def("n2-prep",{title:"访谈准备",auto:"done",lt:"ok",who:"林舟 · 12-14",sub:"一个对象“这次现场怎么问、怎么看”：问卷对齐 → 提纲 → 观察清单 → 日程；离线包是导出动作（含访谈记录表、观察填写表）",
- cond:[["问卷回收 3 / 3 部门，全景审完",1],["提纲按场次审阅，项目经理确认",1],["观察清单审完、导出现场填写表",1],["日程待定项更新、发客户（外发登记）",1]],
+ cond:[["问卷回收 3 / 3 部门，全景审完",1],["覆盖检查通过的场次自动定稿；不过的推项目经理",1],["观察清单审完、导出现场填写表",1],["日程待定项更新、发客户（外发登记）",1]],
  act:function(m){return '<button class="btn" onclick="om(\'pack\')">'+(PROJ=="G"?"导出现场工具包":"导出离线包")+'</button>';},
  todo:{when:"12-12",wait:["关口① 授权书签回","受访部门确认"],will:"问卷对齐｜提纲｜观察清单｜日程；启动会后 Agent 按纪要和疑点定制观察项",owner:"林舟"},
- done:{what:"访谈准备完成",when:"12-14",kv:[["160","问卷题 · 回收 3 / 3 部门"],["9","本场先确认"],["17","场次（含观察 2）"]],links:'<button class="btn" onclick="om(\'pack\')">导出离线包</button>'},
+ done:{what:"访谈准备完成",when:"12-14",kv:[["160","问卷题 · 回收 3 / 3 部门"],["9","本场先确认"],["21","场次（访谈 19 + 观察 2）"]],links:'<button class="btn" onclick="om(\'pack\')">导出离线包</button>'},
  re:{from:"提纲 v2",to:"提纲 v3",reason:"分行补 1 场访谈（BG-03），补 1 场提纲",cond:[["新增 1 场提纲审完",0],["日程更新发客户",0]],chg:"范围改动已在 BG-03 登记，本页只更新提纲与日程"},
  body:function(m){return tabs("pr",[
   ["survey","问卷对齐",F("m2-survey")+'<div class="pnl flat" style="margin-top:12px">'+tb([["数据安全牵头部门到底是谁","S-07、S-09",ch("部门矛盾","c-a")],["出境自评估报告是否存在","S-07",ch("无证据","c-r")],["共享前评估由谁做","S-09、S-12",ch("部门矛盾","c-a")]],{h:["待确认（进“本场先确认”）","放进哪场","类型"]})+'</div>',tl(m,"ok")],
-  ["outline","提纲",WB("ol","访谈提纲（19 场）","table",m=="done"?"v2 定稿":"v2",[["S-07 科技部","ok"],["S-09 风险部","ok"],["S-10 开发中心","ok"],["… 共 19 场",""]],F("m2-prep")),tl(m,"ok")],
+  ["outline","提纲",WB("ol","访谈提纲（19 场）","table",m=="done"?"v2 定稿":"v2",[["S-07 科技部","ok"],["S-09 风险部","ok"],["S-10 开发中心","ok"],["… 共 19 场",""]],'<div class="tip" style="margin-bottom:10px">覆盖检查：19 场中 16 场通过已自动定稿；3 场不过推项目经理：S-10 重复 2 题 · S-14 缺印证 · S-19 有 1 道无关题</div>'+F("m2-prep")),tl(m,"ok")],
   ["obsl","观察清单",OBSPLAN(m),tl(m,"ok")],
-  ["sched","日程",F("m2-sched")+'<div class="pnl flat" style="margin-top:12px">'+tb([["单场改期、换受访人","这里拖动；自动查人员冲突","主问顾问，通知进相关人任务"],["拉长访谈周期、影响客户会议",J("计划","plan","gantt"),"项目经理 + 客户确认"],["超出合同工期","自动生成变更 "+J("变更","change"),"正式变更流程"],["我方换人",J("设置 · 转交","settings","team"),"项目经理；未完成场次自动转"]],{h:["改什么","在哪改","谁定"]})+'</div>',tl(m,"ok")]]);}});
+  ["sched","日程",WB("sc","访谈日程表（发客户）","table","v3",[["管理类场次","ok"],["技术类场次","ok"],["观察","ok"],["待定","y"]],F("m2-sched"))+'<div class="pnl flat" style="margin-top:12px">'+tb([["单场改期、换受访人","这里拖动；自动查人员冲突","主问顾问，通知进相关人任务"],["拉长访谈周期、影响客户会议",J("计划","plan","gantt"),"项目经理 + 客户确认"],["超出合同工期","自动生成变更 "+J("变更","change"),"正式变更流程"],["我方换人",J("设置 · 转交","settings","team"),"项目经理；未完成场次自动转"]],{h:["改什么","在哪改","谁定"]})+'</div>',tl(m,"ok")]]);}});
 
 def("n2-run",{title:"现场（访谈 · 观察）",auto:"done",lt:"ok",who:"12-15～12-24",sub:"访谈和观察同一页不同页签；在线时直接录，离线时现场填表、回来在“回收”导入；驻场期间日报替代周报",
- cond:[["场次 15 / 15 受访人已确认",1],["本场先确认 9 / 9",1],["观察 6 / 6 已记录或已转补证",1],["未问题目转访谈后补充",1]],
+ cond:[["场次 19 / 19 受访人已确认",1],["本场先确认 9 / 9",1],["观察 6 / 6 已记录或已转补证",1],["未问题目转访谈后补充",1]],
  todo:{when:"12-15",wait:["访谈准备完成","离线包已导出"],will:"总览｜访谈记录｜观察｜驻场日报",owner:"林舟"},
- done:{what:"现场访谈完成",when:"12-24",kv:[["15 / 15","场次"],["96%","题目覆盖"],["3","访谈中新增（资料 2 · 变更 1）"]],left:"未问 6 题已转“回收 › 访谈后待确认”",links:J("回收","n2-back","follow")},
+ done:{what:"现场访谈完成",when:"12-24",kv:[["19 / 19","场次"],["96%","题目覆盖"],["3","访谈中新增（资料 2 · 变更 1）"]],left:"未问 6 题已转“回收 › 访谈后待确认”",links:J("回收","n2-back","follow")},
  re:{from:"S-09 记录 v1",to:"v2",reason:"受访人书面更正第 9 题表述",cond:[["受访人重新确认",0]],chg:"不涉及范围；事实清单受影响条目自动标“需更新”"},
  body:function(m){return tabs("rn",[
-  ["ov","总览",'<div class="g4"><div class="pnl"><span class="sm t2">场次</span><div class="row"><b style="font-size:22px">15 / 15</b><span class="xs t3">已确认</span></div><div class="bar"><i style="width:100%;background:var(--ok)"></i></div></div><div class="pnl"><span class="sm t2">本场先确认</span><div class="row"><b style="font-size:22px">9 / 9</b></div><div class="bar"><i style="width:100%;background:var(--ok)"></i></div></div><div class="pnl"><span class="sm t2">题目覆盖率</span><div class="row"><b style="font-size:22px">96%</b><span class="xs t3">未问 6 题已转补充</span></div><div class="bar"><i style="width:96%;background:var(--cyan)"></i></div></div><div class="pnl"><span class="sm t2">访谈中新增</span><div class="row"><b style="font-size:22px">3</b><span class="xs t3">资料 2 · 变更 1</span></div></div></div>'+
+  ["ov","总览",'<div class="g4"><div class="pnl"><span class="sm t2">场次</span><div class="row"><b style="font-size:22px">19 / 19</b><span class="xs t3">已确认</span></div><div class="bar"><i style="width:100%;background:var(--ok)"></i></div></div><div class="pnl"><span class="sm t2">本场先确认</span><div class="row"><b style="font-size:22px">9 / 9</b></div><div class="bar"><i style="width:100%;background:var(--ok)"></i></div></div><div class="pnl"><span class="sm t2">题目覆盖率</span><div class="row"><b style="font-size:22px">96%</b><span class="xs t3">未问 6 题已转补充</span></div><div class="bar"><i style="width:96%;background:var(--cyan)"></i></div></div><div class="pnl"><span class="sm t2">访谈中新增</span><div class="row"><b style="font-size:22px">3</b><span class="xs t3">资料 2 · 变更 1</span></div></div></div>'+
    '<div class="pnl flat" style="margin-top:14px">'+tb([["S-07","科技部负责人","林舟 / 许晴","12-15 09:30","16/16",ch("受访人已确认","c-g")],["S-09","风险部 数据治理负责人","林舟 / 许晴","12-17 09:30","15/16",ch("受访人已确认","c-g")],["S-10","开发中心","周宁 / 王立","12-16 11:00","14/14",ch("受访人已确认","c-g")],["S-14","运营部负责人","林舟 / 许晴","12-18 10:00","12/12",ch("改期后完成","c-g")]],{h:["场次","受访","主问 / 记录","时间","覆盖","状态"]})+'</div><div class="xs t3" style="margin-top:6px">同一时段两组并行时按组区分，记录锁在记录人手上。</div>',tl(m,"ok")],
   ["rec","访谈记录",WB("iv","访谈记录 · S-09 风险部","table",m=="done"?"v1 受访人已确认":"v1",[["第 1～8 题","ok"],["第 9 题 出境备案","y"],["第 10～16 题","ok"]],F("m2-interview"),'<button class="btn" onclick="toast(\'冲突已标红：S-09 第 9 题与 S-07 第 12 题说法不一，已进“回收 › 访谈后待确认”（来源：Agent 发现）\')">看 Agent 标红</button>'),tl(m,"ok")],
   ["obs","观察",OBSRUN(m),tl(m,"ok")],
-  ["daily","驻场日报",WB("dl","驻场日报 12-17","doc","v1",[["今日完成","ok"],["发现与疑点","ok"],["明日安排","ok"]],F("m2-daily"))+rel([J("计划 · 周报（驻场结束后恢复）","plan","weekly")]),tl(m,"ok")]]);}});
+  ["daily","驻场日报",WB("dl","驻场日报 12-17","doc","v1",[["今日完成","ok"],["发现与疑点","ok"],["明日安排","ok"]],DAILYCH()+F("m2-daily"))+rel([J("计划 · 周报（驻场结束后恢复）","plan","weekly")]),tl(m,"ok")]]);}});
 
 def("n2-verify",{title:"技术抽样验证（深度档）",auto:"done",lt:"ok",who:"周宁 · 12-19～12-23",sub:"深度档才有：按控制点抽样，验证证据只记结论和样本编号，不存配置原文",
  cond:[["抽样 24 / 24",1],["证据只记结论与样本号",1]],
@@ -1738,7 +1740,7 @@ def("n2-back",{title:"回收",auto:"work",lt:"r",who:"林舟",sub:"本阶段要�
   var docs=PROJ=="G"?strictCard("现场访谈回收")+'<div class="pnl flat" style="margin-top:10px">'+tb([["【单位A】数据安全组织与职责摘要","同意书 GRID-B-02",ch("通过","c-g")],["【系统1】～【系统6】分级现状摘要","同意书 GRID-B-02",ch("通过","c-g")],["访谈 S-03 去标识纪要","—",ch("含疑似人名 1 处，退回现场","c-r")]],{h:["摘要卡","客户同意","自检"]})+'</div>':
    (m=="work"||m=="reopen"?'<div class="warn" style="margin-bottom:12px">逾期 2 项已冒泡到“我的任务”：R-15 第三方共享协议清单（逾期 3 天，已催 2 次）、R-18 出境自评估报告（影响事实 F-44）</div>':'')+
    '<div class="pnl flat">'+tb([["R-07 数据安全管理制度","启动会资料清单","风险部","12-20",ch("已回收 · 2024 修订版","c-g")],["R-12 数据资产清单（去敏）","启动会资料清单","科技部","12-20",ch("已回收","c-g")],["R-15 第三方共享协议清单","启动会资料清单","风险部","01-05",ch("逾期 3 天 · 已催 2 次","c-r")],["R-18 出境自评估报告","访谈中提及 S-09","科技部","01-05",ch("逾期 · 影响 F-44","c-r")],["R-21 网络区域划分","启动会资料清单","科技部","12-24",ch("已拦截 · 含 IP 规划，待去除后重交","c-a")],["R-31 测试环境数据来源说明","观察补证","开发中心","01-10",ch("未到期","c-c")]],{h:["回收项","来源","提供人","截止","状态"]})+'</div><div class="cap" style="margin:14px 0 6px">资料回流基线（客户现有资料）</div>'+F("m2-import");
-  return tabs("bk",[["docs",PROJ=="G"?"摘要卡":"资料",docs,tl(m,"r")],
+  return tabs("bk",[["docs",PROJ=="G"?"摘要卡":"资料",(PROJ=="G"?"":BACKBAR())+docs,tl(m,"r")],
    ["obs","观察",OBSBACK(m),tl(m,"ok")],
    ["follow","访谈后待确认",FOLLOW(m),tl(m,"y")]])+
   rel([J("变更登记册","change","","范围类"),J("事实清单","n3-facts","","受回收影响"),J("我的任务","tasks","","BANK-A 回收"),J("资料台账（全项目）","docs","ledger")]);}});
@@ -1844,7 +1846,7 @@ def("n5-close",{title:"收尾",auto:"todo",lt:"g",who:"林舟",sub:"一个对象
  todo:{when:"02-24",wait:["关口③ 验收单签回"],will:"验收对照｜复盘与沉淀｜归档｜数据处置",owner:"林舟"},
  done:{what:"项目已关闭",when:"03-20",kv:[["14 / 14","验收对照"],["已交","归档包"],["已删除","客户资料（告知书承诺）"],["3","沉淀候选"]]},
  re:{from:"归档 v1",to:"v1.1",reason:"客户补签一份交付件签字页",cond:[["归档包更新",0]],chg:"不涉及范围；数据处置若已执行不可撤回"},
- body:function(m){return tabs("cl",[["accept","验收对照",F("accept"),tl(m,"y")],["retro","复盘与沉淀",F("retro"),tl(m,"g")],["archive","归档",F("archive"),tl(m,"g")],["dispose","数据处置",F("dispose"),tl(m,"g")]]);}});
+ body:function(m){return tabs("cl",[["accept","验收对照",F("accept")+ACCWB(m),tl(m,"y")],["retro","复盘与沉淀",RETROCH()+F("retro"),tl(m,"g")],["archive","归档",F("archive"),tl(m,"g")],["dispose","数据处置",F("dispose")+DISPWB(m),tl(m,"g")]]);}});
 
 def("mm",{title:"月度例会（深度档）",auto:"todo",lt:"g",who:"每月最后一个周三",
  cond:[["本月进展与风险",0],["纪要",0],["回收",0]],fin:"会议闭环",
@@ -1878,7 +1880,7 @@ P.projects=function(){
 P.audit=function(){
  var S={y:ch("v0.8 已改","c-g"),d:ch("待负责人定","c-a"),p:ch("排后端工作项","c-c"),h:ch("已有","c-n")};
  var h=head({title:"v1.0 · 按九个角色各跑一遍（含 v0.9、v1.0 修订）",sub:"演示日 2027-01-08；每个角色按一天的实际作业走一遍：从哪进、做什么、做完回哪、卡在哪"});
- h+=V12()+V11()+V10()+V09()+'<div class="g3"><div class="pnl"><b>v0.8 改了什么</b><div class="sm" style="margin-top:8px;line-height:1.9">'+
+ h+=V13()+V12()+V11()+V10()+V09()+'<div class="g3"><div class="pnl"><b>v0.8 改了什么</b><div class="sm" style="margin-top:8px;line-height:1.9">'+
   '1. <a data-go="home">项目主页</a>：进度时间线与“客户会议”合并为一条会议轴；待办只留一行数字；加“当前节点”、五灯健康、关键发现、在等谁、客户关键人、付款节点<br>'+
   '2. <a data-go="n5-close" data-gt="retro">复盘与沉淀</a>：调到归档、数据处置之前；自动汇总计划对实际 + 三问 + 客户回访 + 候选分流 + 后续机会<br>'+
   '3. <a data-go="projects">我的项目</a>：加组合视图（交付总监）与专家审阅队列</div></div>'+
@@ -1945,7 +1947,7 @@ P.home=function(){
  /* ⑧ 范围 */
  h+='<div class="pnl"><b>⑧ 范围与变更</b><div class="sm" style="margin-top:6px">'+(g?'<span class="chip c-c">基线草案</span> 启动会确认单签回后锁定':'<span class="chip c-g">基线 v1.0 已锁定</span> 12-16 确认单与授权书签回</div><div class="sm t2" style="margin-top:6px">锁定后的改动 3 条：BG-01 已纳入（范围内调整）· BG-02 待判定 · BG-03 已纳入（范围内澄清）')+'</div><a class="sm" data-go="change">变更登记册 →</a></div>';
  /* ⑨ 商务与资源 */
- h+='<div class="pnl"><b>⑨ 商务与资源</b><div class="sm t2" style="margin-top:6px;line-height:1.8">'+(g?'人日 6 / 64 · 付款：启动 30%（关口① 后）未到':'<div class="row" style="gap:18px;margin:2px 0 4px"><span><span class="kpi">46</span><span class="t3"> / 96 人日</span></span><span class="t2">进度 48% · 预测 102（超 6，待 BG-02 判定）</span></div>'+BURN(520)+'付款节点挂关口：启动 30% <span class="chip c-g">已到账</span> · 中期 40%（关口②）<span class="chip c-n">未到</span> · 验收 30%（关口③）')+'<br>林舟（项目经理）· 许晴 · 周宁 · 王立 · 陈岩（专家）</div>'+J("团队与转交","settings","team")+'</div>';
+ h+='<div class="pnl"><b>⑨ 商务与资源</b><div class="sm t2" style="margin-top:6px;line-height:1.8">'+(g?'人日 6 / 64 · 付款：启动 30%（关口① 后）未到':'<div class="row" style="gap:18px;margin:2px 0 4px"><span><span class="kpi">46</span><span class="t3"> / 96 人日</span></span><span class="t2">进度 48% · 预测 102（超 6，待 BG-02 判定）</span></div>'+BURN(520)+'付款节点挂关口：启动 30% <span class="chip c-g">已到账</span> · 中期 40%（关口②）<span class="chip c-n">未到</span> · 验收 30%（关口③）')+'<br>林舟（项目经理）· 许晴 · 周宁 · 王立 · 陈岩（专家）· 顾衡（签字人）</div>'+J("团队与转交","settings","team")+'</div>';
  return h+'</div>';};
 
 /* ---------- 横线页 ---------- */
@@ -2066,7 +2068,7 @@ function MANDAY(){
  '<div class="xs t3" style="margin-top:6px">估算只看平台内的动作记录（会议、编辑时长、审阅、导入），不装监控、不看电脑；以本人确认数为准。两周未确认提醒项目经理代确认并留痕。实际人日流向：项目主页 ⑨ 商务与资源、组合视图“投入”灯、复盘的估算偏差。</div></div></div>'+rel([J("超出部分记为变更","change"),J("复盘 · 估算偏差","n5-close","retro"),J("我的任务","tasks")]);}
 function CUST(){
  var W=function(t,c){var n=parseFloat(t)||0;return '<div class="heat'+(n>4?" over":"")+'" style="--h:'+Math.round(n/6*55)+'%;text-align:left">'+t+'</div>';};
- return '<div class="pnl"><div class="row"><b>客户侧要做的事 · 按部门 × 周</b><span class="sp"></span><span class="xs t3">Agent 从关口、确认卡、回收清单、会议预读自动汇总；单位：小时（估）· 颜色越深越忙，红框 = 超过约定每周 4 小时</span></div><div style="margin-top:8px">'+
+ return '<div class="pnl"><div class="row"><b>客户侧要做的事 · 按部门 × 周</b><span class="sp"></span><span class="xs t3">单位：小时（估）· 颜色越深越忙，红框 = 超过约定每周 4 小时</span></div><div style="margin-top:8px">'+
  tb([["科技部（对接人 赵工）",W("2 · 资料补交 2 份"),W("6 · 预读 + 待确认 3 条 + 关口签字","c-r"),W("1 · 会后确认")],["风险部",W("1 · 待确认 1 条"),W("2 · 预读"),"—"],["合规部","—",W("2 · 预读"),W("1 · 制度清单核对")],["办公室（会务）",W("0.5 · 订会议室"),W("0.5 · 投屏"),"—"]],{h:["部门","第 6 周 01-04（本周）","第 7 周 01-11（中期汇报 01-14）","第 8 周 01-18"]})+
  '</div><div class="sm" style="margin-top:8px;border-left:3px solid var(--amber);padding-left:8px"><svg class=si><use href=#al></use></svg> 科技部第 7 周 6 小时，超过启动会约定的每周 4 小时。Agent 建议：资料补交提前到第 6 周、3 条待确认拆 2 条到第 6 周。<button class="btn" onclick="toast(\'已按建议调整，变更后的安排会出现在下一次会前预读里\')">按建议调整</button></div></div>'+
  '<div class="pnl" style="margin-top:12px"><b>会前预读说明（中期汇报 01-14 · 按部门自动生成，随会议通知由你发出）</b><div style="margin-top:8px">'+
@@ -2329,6 +2331,248 @@ function V12(){return '<div class="pnl" style="border-color:var(--tx3);margin-bo
  '4. <a data-go="n4-plan">方案评审 › 方案与制度</a>：左栏子项改为“方案与制度、材料、会议”；三个页签 目标方案 | 路线图 | 制度包，各带状态点；目标方案顶部是关键方向条（点开抽屉看客户约束与候选），下方分域工作台标来源取舍，改选后受影响行标“需更新”，未定方向自动进评审材料“待您决定的取舍点”；批注合并按单份制度进入；评审回流仍在会议页“回收、意见”<br>'+
  '5. <a data-go="exc">异常处理</a>：上半页是本项目当前异常和处置按钮（无则显示“当前无异常”）；三个发起按钮弹出表单抽屉；拒签 / 迟签、Agent 不可用自动触发；规则表收进“说明”<br>'+
  '6. <a data-go="settings" data-gt="custom">设置</a>：收成 团队与转交 | 定制 | 对外格式 三个页签；定制只列与默认不同的项，数据档位只出现一次，会议日期改到计划，“继承自”折叠；客户级报告模板、密级、术语并入对外格式</div></div>';}
+
+/* ================= v1.2 · 负责人 12-06“全部”：示意 46 整体审阅 12 条 ================= */
+function N13(t){return '<div class="xs t3" style="margin-top:6px">'+t+'</div>';}
+function CONC(t){return '<div class="sm" style="margin-top:8px"><b>结论</b> · '+t+'</div>';}
+function TXT(h,fn){return h.replace(/>([^<>]+)</g,function(_,t){return '>'+fn(t)+'<';});}
+function NM(id){return nameOf(id)||({tasks:"我的任务",projects:"我的项目",audit:"修订与走查",map:"对照",idx:"全部页面",vis:"视觉审视",frame:"框架说明"})[id]||id;}
+function nz(parts){return parts.filter(function(p){return p[1]>0;});}
+
+/* ---------- 12 跳转：筛选条写“来自… ｜处理完回到… ←” ---------- */
+var FROM=null;
+var _go13=go;
+go=function(id,tab,f){
+ if(f&&cur!==id&&(PG[cur]||P[cur])){var on=Q("#main .tabs .tab.on");FROM={id:cur,tab:on?on.getAttribute("data-tab").split("-").pop():"",f:f};}
+ else if(!f)FROM=null;
+ _go13(id,tab,f);};
+function goBack(){var b=FROM;FROM=null;if(b)go(b.id,b.tab);}
+function FCHIP(){if(!FILTER)return "";
+ var x='<a title="清除筛选" onclick="FROM=null;FILTER=\'\';go(cur)"><svg class=si><use href=#x></use></svg></a>';
+ if(!FROM)return '<span class="chip c-c fchip">筛选：'+FILTER+' '+x+'</span>';
+ return '<span class="chip c-c fchip">来自：'+NM(FROM.id)+'（'+FILTER+'）｜处理完回到 <a onclick="goBack()">'+NM(FROM.id).split(" › ").pop()+' ←</a> '+x+'</span>';}
+var _fin13=fin;
+fin=function(){var b=FROM;_fin13();if(b&&PG[cur]){FROM=b;var m=Q("#main .pg");if(m)m.insertAdjacentHTML("afterbegin",'<div class="tip row" style="margin-bottom:10px"><span>已处理完：'+NM(cur)+'</span><span class="sp"></span><button class="btn" onclick="goBack()">回到来源：'+NM(b.id)+' ←</button></div>');}};
+
+/* ---------- 7 页头三格：录入 · 审阅 · 签字 / 客户确认（取值同团队表） ---------- */
+var ROLES={
+ "p0-contract":["林舟（项目经理）","陈岩（专家）","客户 · 确认单签回即锁定","新建项目后自动进 林舟 的“我的任务”"],
+ "p0-team":["林舟（项目经理）","顾衡（签字人）","—（内部）"],
+ "p0-kb":["自动预检","林舟（只处理需要你做的事）","—（内部）","合同要点抽取后自动运行，有需要你做的事才进 林舟 的“我的任务”"],
+ "n1-mat":["林舟（项目经理）","陈岩（专家）","顾衡签字 · 客户会上确认"],
+ "n1-meet":["许晴（会上记录）","林舟（项目经理）","客户 · 授权书与确认单签回（关口①）"],
+ "n2-prep":["周宁（提纲）· 许晴（观察清单）","林舟（只看覆盖检查不过的场次）","客户 · 日程确认"],
+ "n2-run":["许晴 / 王立（记录）","林舟 / 周宁（主问）","受访人确认"],
+ "n2-verify":["周宁（主问 · 技术）","陈岩（专家）","客户 · 抽样范围同意"],
+ "n2-back":["许晴（记录 · 制度包）","林舟（项目经理）","客户 · 按基线提供"],
+ "n3-facts":["许晴（记录 · 制度包）","林舟（只看低置信与冲突）","客户 · 中期会上按域确认"],
+ "n3-report":["林舟（项目经理）","陈岩（专家）","顾衡签字 · 客户确认"],
+ "n3-slides":["许晴（记录 · 制度包）","林舟 → 陈岩","顾衡签字"],
+ "n3-meet":["许晴（会上记录）","林舟（项目经理）","客户 · 会上 7 项 + 会后 2 项"],
+ "n4-plan":["林舟（方案）· 周宁（路线图）· 许晴（制度包）","陈岩（专家）","顾衡签字 · 客户评审"],
+ "n4-slides":["许晴（记录 · 制度包）","林舟 → 陈岩","顾衡签字"],
+ "n4-meet":["许晴（会上记录）","林舟（项目经理）","客户 · 取舍点决定"],
+ "n5-slides":["许晴（记录 · 制度包）","林舟 → 陈岩","顾衡签字"],
+ "n5-meet":["许晴（会上记录）","林舟（项目经理）","客户 · 验收单签回（关口③）"],
+ "n5-close":["林舟（项目经理）","顾衡（签字人）","客户 · 数据处置确认书签收"],
+ "mm":["许晴（会上记录）","林舟（项目经理）","客户 · 纪要确认"]};
+function RACI(id){var r=ROLES[id];
+ return '<div class="raci"><div><span class="xs t3">录入</span><b class="sm">'+r[0]+'</b></div><div><span class="xs t3">审阅</span><b class="sm">'+r[1]+'</b></div><div><span class="xs t3">签字 / 客户确认</span><b class="sm">'+r[2]+'</b></div><div class="xs t3" style="justify-content:center">'+(r[3]||('前置完成后自动进 '+r[0].split(/[（ ·/]/)[0]+' 的“我的任务”'))+'</div></div>';}
+function STRICTBAR(){return '<div class="sbn"><span class="chip c-v">严格档 · 只收摘要卡</span><span class="sm t2">资料不出客户现场；本页只显示客户书面同意后的去标识摘要卡内容，单位、部门、系统一律用占位符（【单位A】【部门1】【系统1】）</span></div>';}
+var _head13=head;
+head=function(o){var h=_head13(o),a="";if(PG[cur]){if(PROJ=="G")a+=STRICTBAR();if(ROLES[cur])a+=RACI(cur);}return h+a;};
+
+/* ---------- 2 严格档：各工序页一律占位符，访谈记录改摘要卡清单 ---------- */
+var STRICTMAP=[["BANK-A","GRID-B"],["信息科技部","【部门1】"],["科技部","【部门1】"],["风险部","【部门2】"],["合规部","【部门3】"],["运营部","【部门4】"],["开发中心","【部门5】"],["办公室","【部门6】"],["分管副行长","【高层1】"],["赵工","【接口人1】"],["华东一分行","【单位B】"],["华东二分行","【单位C】"],["总行","【单位A】"],["营销模型","【系统1】"]];
+function STRICTIFY(h,id){return TXT(h,function(t){STRICTMAP.forEach(function(p){t=t.split(p[0]).join(p[1]);});
+ if(id=="n3-facts"||id=="n3-report")t=t.replace(/S-(\d\d)(?: 第 \d+ 题(?:记录)?| 口述)?/g,"摘要卡 #$1");return t;});}
+function CARDS(){var W=ch("待导入","c-a");
+ return '<div class="pnl flat">'+tb([["C-01","S-01 【部门1】负责人","S-01.cpcard","GRID-B-02",ch("自检通过","c-g"),W],["C-02","S-02 【部门2】数据管理岗","S-02.cpcard","GRID-B-02",ch("自检通过","c-g"),W],["C-03","S-03 【部门1】安全管理岗","S-03.cpcard","GRID-B-02",ch("疑似人名 1 处","c-r"),ch("已退回现场重做","c-n")],["C-04","S-04 【部门3】合规岗","S-04.cpcard","GRID-B-02",ch("自检通过","c-g"),W],["C-05","观察 O-01 【单位A】机房","O-01.cpcard","GRID-B-03",ch("自检通过","c-g"),W]],{h:["摘要卡","场次 / 观察","来源文件","同意书编号","自检结果","状态"]})+'</div>'+
+ N13("严格档不出逐题原话：受访人原话只留在客户现场的现场工具里，平台只收客户书面同意后的去标识摘要卡；事实来源一律标“摘要卡 #”。")+rel([J("导入摘要卡（启动会 › 会议 › 回收）","n1-meet","back")]);}
+var _rn13=PG["n2-run"].body;
+PG["n2-run"].body=function(m){var h=_rn13(m);if(PROJ!="G")return h;
+ h=h.replace(/(data-tab="rn-rec">(?:<span[^>]*><\/span>)?)访谈记录/,"$1摘要卡清单");
+ var a=h.indexOf('id="rn-rec">'),o=h.indexOf('id="rn-obs"'),b=o>0?h.lastIndexOf('<div class="tp',o):-1;
+ if(a>0&&b>a)h=h.slice(0,a)+'id="rn-rec">'+CARDS()+'</div>'+h.slice(b);
+ return h;};
+
+/* ---------- 6 档位：对照条；轻量档数字跟着变 ---------- */
+var TIERS=[["lite","轻量 · 体检","问卷到控制域（约 50 题）· 访谈 ≤ 5 场 · 差距初判与整改建议合一份 · 2 场会","现场观察、技术抽样、目标方案、路线图、制度包"],
+ ["std","标准 · 建体系","控制项问卷 · 访谈 12～20 场 + 资料 + 观察 · 报告、方案、路线图、制度包 · 5 场会","技术抽样验证、月度例会"],
+ ["deep","深度 · 证据充分","控制点附证据 · 访谈 25 场以上 + 技术抽样验证 · 全套，路线图到周 · 5 场会 + 月度例会","—（全做）"]];
+function EVS(n){return ["自述","资料","抽样"].map(function(x,i){return ch(x,i<n?"c-c":"c-n");}).join(" → ");}
+function TIERBAR(full){var t=TIERS.filter(function(x){return x[0]==TIER;})[0],n={lite:1,std:2,deep:3}[TIER];
+ var one='<div class="pnl" style="margin-bottom:14px"><div class="row"><b>本档位做什么、不做什么</b>'+ch(t[1],"c-n")+'<span class="sp"></span><span class="xs t3">证据强度</span>'+EVS(n)+'</div><div class="g2" style="margin-top:8px;grid-template-columns:1fr 1fr"><div class="sm"><span class="xs t3">做</span><br>'+t[2]+'</div><div class="sm"><span class="xs t3">不做</span><br>'+t[3]+'</div></div>'+
+  (TIER=="deep"?N13("深度档：证据充分 · 整改可落地。"):"")+N13("任何档位都只做差距分析、符合性初判和整改建议，不出具测评、密评或认证结论。")+'</div>';
+ if(!full)return one;
+ return one+'<div class="pnl flat" style="margin-bottom:14px">'+tb(TIERS.map(function(x,i){return [x[0]==TIER?'<b>'+x[1]+'</b> '+ch("本项目","c-n"):x[1],x[2],x[3],EVS(i+1)];}),{h:["档位","做什么","不做什么","证据强度"]})+'</div>';}
+var LITEMAP=[["差距分析报告","差距初判与整改建议"],["访谈 12～20 场","访谈 ≤ 5 场"],["160 题","50 题"],["专家审阅 9 条","专家审阅 3 条"],["118 项","36 项"],["差距项 77","差距项 24"],["符合 41","符合 12"],["部分 52","部分 16"],["不符合 25","不符合 8"],["132 条","48 条"],["高置信 98 条、中置信 28 条","高置信 36 条、中置信 9 条"],["低置信 6 条","低置信 3 条"],["6 条低置信","3 条低置信"],["19 / 19","5 / 5"]];
+var LITEN={"160":"50","118":"36","132":"48","98":"36","28":"9"};
+function LITE(h){return TXT(h,function(t){LITEMAP.forEach(function(p){t=t.split(p[0]).join(p[1]);});
+ t=t.replace(/(^|[^\d～])(1[5-9]|20) 场/g,function(_,a){return a+"5 场";});var k=t.trim();return LITEN[k]?t.replace(k,LITEN[k]):t;});}
+var _render13=render;
+render=function(id){var h=_render13(id);
+ if(PROJ=="G"&&PG[id])h=STRICTIFY(h,id);
+ if(TIER=="lite"&&(PG[id]||id=="home"))h=LITE(h);
+ return h;};
+var _home13=P.home;
+P.home=function(){var h=_home13(),i=h.indexOf('<div class="pnl row"');return i>0?h.slice(0,i)+TIERBAR(false)+h.slice(i):h;};
+var _set13=P.settings;
+P.settings=function(){var h=_set13(),i=h.indexOf('<div class="tbx">');return i>0?h.slice(0,i)+TIERBAR(true)+h.slice(i):h+TIERBAR(true);};
+
+/* ---------- 3 / 4 / 5 / 8 会议：统一骨架、回流基线、离线确认表、主持提示 ---------- */
+var NO3="① 记意见：“我们记下来，会后书面回复您。” ② 转补证：“请您会后提供相关材料，我们据此复核。” ③ 记为变更：“这超出了本次范围，我们登记一条变更，评估后给您书面意见。”";
+var MC={
+ m1:{title:"启动会",on:29,off:7,
+  ask:[["组织范围：总行 + 华东一分行、华东二分行","A 范围","会上"],["制度宣贯培训 2 次 → 1 次，方案评审后","A 范围","会上"],["客户不可用时段 12-28～01-03 年终决算封网","B 周期","会上"],["资料能否带离现场：制度类可带离，资产清单只在现场查看","E 数据","会上"],["高层汇报对象","E 人员","会后"],["客户现有制度清单","D 资料","会后"]],
+  askx:N13("这里列示例；完整 36 项（会上 29 · 会后 7）在启动会材料 › 请您确认。")+rel([J("启动会材料 › 请您确认","n1-mat","ask")]),
+  agenda:["09:30 开场与双方介绍（5 分钟）","09:35 项目目标、范围与方法","10:05 请您确认：会上 29 项逐条","10:50 访谈日程与资料清单（排不定的标“待定”，会后电话确认）","11:10 授权与数据规则 · 下一步"],
+  rec:["风险部提出：数据分级归口有分歧，访谈时分别确认","客户希望 12-25 也不安排访谈（全行系统升级）","客户问能否顺带出考核办法 → 已点“记为变更”"],
+  host:["介绍双方；说明今天要定 29 件事、另有 7 件会后书面确认；本项目做差距分析与整改建议，不出测评结论。","“第 N 项，我们建议……，您看是否确认？”同意点“确认”，改了点“改”，改过的自动进纪要。","风险部对数据分级归口有分歧：先记录，访谈时分别确认，不在会上争。"]},
+ m3:{title:"中期汇报会",
+  ask:[["差距分析总体结论口径（差距分析初判，不是测评结论）","A 口径","会上"],["前 5 项风险排序","B 风险","会上"],["数据安全牵头部门：风险部统筹、科技部执行","C 组织","会上"],["出境数据口径（报告 4.3）","D 口径","会上"],["第三方共享范围（报告第 7 章）","D 口径","会上"],["分类分级是否覆盖非结构化数据","C 范围","会上"],["方案评审会日期 02-04","E 计划","会上"],["R-18 出境自评估报告补交（影响 F-44）","F 资料","会后"],["书面异议回函（如有）","F 意见","会后"]],
+  askx:'<div class="pnl" style="margin-top:12px"><div class="row"><b>事实清单按域确认</b>'+ch("客户版 v2 · 迟签 3 天，改为会上按域确认","c-a")+'</div><div style="margin-top:8px">'+tb([["组织与职责","18",'<button class="btn">确认</button>'],["分类分级","21",'<button class="btn">确认</button>'],["数据共享","16",'<button class="btn">确认</button> <button class="btnt">打“会后”</button>'],["数据出境","9",'<button class="btn">确认</button> <button class="btnt">打“会后”</button>'],["个人信息","20",'<button class="btn">确认</button>'],["… 共 9 域 · 132 条","",""]],{h:["域","事实","会上"]})+'</div>'+N13("当场没确认的域打“会后”，自动进本会回收基线。")+'</div>',
+  agenda:["10:00 开场（5 分钟）","10:05 差距分析总体情况","10:30 前 5 项风险","11:00 请您确认 7 项 + 事实清单按域确认","11:40 下一步：方案设计 · 方案评审会 02-04"],
+  rec:["（会上实时记录，只在我方笔记本显示；示例）风险部对第 3 项风险等级有不同意见 → 记意见","科技部表示 R-18 可在 01-21 前补交 → 转补证"],
+  host:["说明今天是差距分析初判汇报：要定 7 件事、事实清单按域确认；强调不是测评结论。","先讲依据（事实编号），再请确认结论；客户有异议先问依据，不当场改判。","全项目异议 13 条里中期最集中：风险部的分级口径分歧启动会已记，先展示 F-23 的三方印证，再问意见。"],
+  back:[["会议纪要客户签认版","客户项目负责人","01-18","g",J("纪要","n3-meet","min")],["R-18 出境自评估报告（补交）","科技部","01-21","g",J("报告 4.3","n3-report","wb","R-18")],["书面异议回函（如有）","风险部","01-18","g",J("意见","n3-meet","op")],["离线确认表（会后 2 项）","客户接口人","01-18","g",""],["事实清单未当场确认的域","客户项目负责人","01-18","g",J("事实清单","n3-facts","","会后确认")]]},
+ m4:{title:"方案评审会",
+  ask:[["取舍点 1 · 分级与访问控制联动：建议 B 先管三级以上","A 取舍","会上"],["取舍点 2 · 牵头部门：风险部统筹","A 取舍","会上"],["取舍点 3 · 出境评估：下期专项（需变更，只记倾向）","A 取舍","会上"],["结项汇报会日期 02-24","E 计划","会上"],["各部门制度包书面批注（02-08 前）","D 意见","会后"]],
+  agenda:["14:00 目标蓝图","14:20 待您决定的 3 个取舍点（逐个表决）","15:00 路线图（18 个月）","15:20 制度包清单与批注方式","15:40 下一步：结项汇报 02-24"],
+  rec:["（会上实时记录；示例）客户倾向取舍点 1 选 B","取舍点 3 涉及合同外工作：只记倾向 → 记为变更评估"],
+  host:["说明今天要客户拍板 3 个取舍点，制度包不逐条评、会后书面批注。","“这一项我们建议 B，理由是……您倾向哪一个？”决定当场点“确认”。","取舍点 3 涉及合同外工作：只记客户倾向，不当场承诺（陈岩）。"],
+  back:[["会议纪要客户签认版","客户项目负责人","02-08","g",J("纪要","n4-meet","min")],["风险部 制度包批注","风险部","02-08","g",J("制度包","n4-plan","policy")],["科技部 制度包批注","科技部","02-08","g",J("制度包","n4-plan","policy")],["运营部 制度包批注","运营部","02-08","g",J("制度包","n4-plan","policy")],["离线确认表（会后 1 项）","客户接口人","02-08","g",""]]},
+ m5:{title:"结项汇报会",keep:1,
+  ask:[["验收对照 1 · 启动包","验收","会上"],["验收对照 2 · 调研事实清单","验收","会上"],["验收对照 3 · 差距分析报告","验收","会上"],["验收对照 4 · 目标方案与实施路线图","验收","会上"],["验收对照 5 · 制度包不少于 8 份（8 份定稿）","验收","会上"],["验收对照 6 · 结项汇报","验收","会上"],["回访 1 · 专业度","回访","会后"],["回访 2 · 交付件能直接用","回访","会后"],["回访 3 · 响应与沟通","回访","会后"],["回访 4 · 对日常工作的打扰","回访","会后"],["回访 5 · 是否愿意推荐","回访","会后"]],
+  agenda:["10:00 项目回顾：5 场会、19 场访谈、132 条事实","10:20 主要差距与整改建议（前 5 项）","10:50 验收对照逐条确认（6 项）","11:20 后续建议：整改第一季度"],
+  rec:["（会上实时记录；示例）分管副行长：希望增加一次制度宣贯 → 记为变更评估"],
+  host:["回顾一句话讲清做了什么、交了什么；本汇报为差距分析与整改建议，不构成测评或认证结论。","验收对照逐条念合同原文和对应交付件，“这一项是否确认验收？”","回访 5 题会后由交付总监电话做，会上只预告，不当面打分。"],
+  back:[["验收单盖章扫描件（关口③）","客户签字人","02-26","g",J("验收对照","n5-close","accept")],["客户回访 5 题（交付总监电话）","交付总监","03-02","g",J("复盘","n5-close","retro")],["会议纪要客户签认版","客户项目负责人","02-27","g",J("纪要","n5-meet","min")],["离线确认表（会后 5 项）","客户接口人","02-27","g",""]]},
+ mm:{title:"月度例会",
+  ask:[["本月节点进展","A 进展","会上"],["逾期回收 2 项的新期限与责任人","F 资料","会上"],["变更 BG-02 判定结果知悉","A 范围","会上"],["下月客户会安排","E 计划","会上"],["2 月资料补交清单","F 资料","会后"]],
+  agenda:["本月节点进展","逾期回收","变更","下月客户会安排"],
+  rec:["（会上实时记录；示例）科技部确认 R-15 新期限"],
+  host:["开场直接给本月一句话结论：按计划 / 延期几天、为什么。","逾期项先说影响（影响哪条事实、哪份交付件），再请定新期限和责任人。","客户临时加需求一律走第 ③ 种接法：记为变更。"],
+  back:[["会议纪要客户签认版","客户项目负责人","02-01","g",J("纪要","mm","min")],["会后确认项（2 月资料补交清单）","客户接口人","02-01","g",""]]}};
+function HOST(x){return '<details class="exp" open style="margin-top:0;margin-bottom:10px"><summary>主持提示（新手默认展开）</summary><div class="sm" style="line-height:1.9"><b>开场 1 分钟</b>：'+x[0]+'<br><b>逐项确认</b>：'+x[1]+'<br><b>客户说“不同意”时三种接法</b>：'+NO3+(x[2]?'<br><b>本场提醒</b>：'+x[2]:'')+'</div></details>';}
+function MLIVE(id,c){var on=c.on||c.ask.filter(function(a){return a[2]=="会上";}).length,off=c.off||c.ask.length-on;
+ var ask='<div class="pnl flat">'+tb(c.ask.map(function(a){return [a[0],'<span class="xs t3">'+a[1]+'</span>',ch(a[2],a[2]=="会上"?"c-c":"c-n"),a[2]=="会上"?'<button class="btn">确认</button> <button class="btnt" data-modal="edit" data-k="'+a[0].split(" · ")[0]+'">改</button>':'<span class="xs t3">会后进回收</span>'];}),{h:["事项","类别","打标","会上"]})+'</div>'+(c.askx||"")+N13("会上点过确认的只进纪要；打“会后”的自动进本会回收基线。");
+ var ag='<div class="slide"><b>'+c.title+' · 投屏</b><div class="sm" style="line-height:1.9;margin-top:6px">'+c.agenda.join("<br>")+'</div><div class="xs t3" style="margin-top:8px">投屏只读；本页内容为差距分析与整改建议，不构成测评或认证结论。</div></div>';
+ var rec=HOST(c.host)+'<div class="pnl"><div class="row"><b>会上记录</b><span class="xs t3">只在我方笔记本显示，不投屏</span><span class="sp"></span><button class="btn" data-modal="change">记为变更</button></div><div class="sm" style="margin-top:6px;line-height:1.9">'+c.rec.map(function(x){return "· "+x;}).join("<br>")+'</div></div>';
+ return '<div class="xs t3" style="margin-bottom:8px">四场会同一骨架：请您确认（会上 / 会后打标）｜议程投屏｜会上记录</div>'+tabs(id+"lv",[["ask","请您确认（会上 "+on+" · 会后 "+off+"）",ask],["ag","议程投屏",ag],["rec","会上记录",rec]]);}
+function BASE(rows){var c={ok:0,r:0,g:0};rows.forEach(function(r){c[r[3]]++;});
+ var S={ok:ch("已回流","c-g"),r:ch("逾期 · 已冒泡","c-r"),g:ch("未回流","c-n")};
+ return '<div class="pnl" style="margin-bottom:12px"><div class="row"><b>会后回流</b><span class="sm t2">回流基线 '+rows.length+' 项 · 已回流 '+c.ok+' · 逾期 '+c.r+' · 未回流 '+c.g+'</span><span class="sp"></span><button class="btn" data-modal="import">导入回收</button></div><div style="margin-top:8px">'+sbar(nz([["已回流",c.ok,"ok"],["逾期",c.r,"crim"],["未回流",c.g,"ln2"]]),rows.length)+'</div><div style="margin-top:10px">'+
+  tb(rows.map(function(r){return [r[0],r[1],r[2],S[r[3]],r[4]||"—"];}),{h:["材料","谁提供","截止","状态","去处理"]})+'</div>'+
+  N13("基线由本会“请您确认”的会后项 + 产品配置的固定回流材料自动生成；冒泡规则：截止当天进责任人“我的任务·本周”，逾期 1 天升“今天必须”，项目主页时间线标红。")+'</div>';}
+function OFFWB(id,c,m){var off=c.ask.filter(function(a){return a[2]=="会后";});if(!off.length)return "";var n=c.off||off.length;
+ return '<div style="margin-top:12px">'+wb({id:id+"of",name:"会后离线确认表（"+n+" 项）",view:"table",ver:m=="done"?"v1 已签回":"v1 待发",submit:"定稿",outline:[["会后确认项","y"],["签字页",""]],
+  body:tb(off.map(function(a){return [a[0],'<span class="xs t3">'+a[1]+'</span>','<span class="xs t3">客户勾选：同意 / 修改 / 不同意</span>'];}),{h:["事项","类别","客户确认"]})+(n>off.length?N13("… 共 "+n+" 项"):"")+N13("导出给客户线下填；签回后“导入离线修改”自动核对，回写纪要和回收基线。")})+'</div>';}
+var _meet13=meeting;
+meeting=function(o,m){var c=MC[o.id];if(c)o=ext(o,{live:MLIVE(o.id,c),back:(c.back?BASE(c.back)+(c.keep?o.back:""):o.back)+OFFWB(o.id,c,m)});return _meet13(o,m);};
+
+/* ---------- 8 材料页：预判问答（新手默认展开） ---------- */
+var PQ={
+ n1:[["你们会出测评结论吗？","不会。本项目做差距分析、符合性初判和整改建议，不出具测评、密评或认证结论。","合同 1.2"],["访谈会不会影响日常工作？","每场 60～90 分钟，按部门错峰；12-28～01-03 封网期不安排。","请您确认 B 周期"],["资料能不能不带出现场？","可以：资产清单只在现场查看，制度类可带离；进平台前先做机密级检测。","授权与数据规则"]],
+ n3:[["我们有文件，为什么说牵头部门不明确？","问卷和两场访谈说法不一致；请会后提供任命文件，我们据此复核（转补证）。","F-23"],["出境评估做过，为什么列高风险？","做过自评估但未报监管；R-18 补交后复核等级。","F-44"],["差距项 77 项是不是太多？","118 项判定中符合 41 项；77 项差距里高风险只有前 5 项，路线图按优先级分期。","报告第 3 章"],["这个结论能拿去给监管看吗？","这是差距分析初判，不是测评或认证结论；对外请使用整改计划。","资质边界"]],
+ n4:[["为什么建议先管三级以上？","人日 +0，先覆盖最敏感的数据，二期再扩。","方案 4.2"],["考核办法能一起做吗？","已登记变更 BG-02（+6 人日），判定后书面答复，会上不承诺。","BG-02"],["路线图 18 个月太长？","前 3 个月按周排，可先启动一期 6 项。","路线图"]]};
+function PQA(k){return '<div class="sm t2" style="margin-bottom:8px">按事实和口径敏感点起草，你改后定稿；新手默认展开，熟手可在设置里改为默认收起。</div>'+PQ[k].map(function(q){return '<details class="exp" open style="margin-top:6px"><summary>问：'+q[0]+'</summary><div class="sm" style="padding:0 0 6px 14px">答（建议口径）：'+q[1]+' <span class="xs t3">依据 '+q[2]+'</span></div></details>';}).join("");}
+["n3-slides","n4-slides"].forEach(function(id){var b=PG[id].body;PG[id].body=function(m){return tabs(id.replace("-","")+"q",[["mat","材料",b(m)],["qa","预判问答",PQA(id.slice(0,2)),"b"]]);};});
+
+/* ---------- 4 访谈后待确认：补截止日和责任人 ---------- */
+FOLLOW=function(m){
+ var body=F("m2-follow")+'<div class="pnl flat" style="margin-top:12px">'+tb([["出境评估是否备案","S-07“已备案” vs S-09“没报监管”",ch("Agent 发现","c-c"),ch("待 R-18 到后定","c-a"),"01-12","林舟"],["共享前评估由谁做","问卷 vs S-12",ch("Agent 发现","c-c"),ch("电话确认","c-a"),"01-09","许晴"],["运营部第 14、15 题","S-14 未问到",ch("Agent 发现","c-c"),ch("补访 15 分钟","c-n"),"01-10","周宁"],["外包审计频次","许晴现场追问后存疑",ch("顾问补加","c-a"),ch("已定案 → F-70","c-g"),"12-30","许晴"]],{h:["事项","冲突来源","提出方","处理","截止","责任人"]})+'</div>'+
+  N13("Agent 提出为主，顾问可手动补加；定案由顾问做，结果写进事实清单。每条都有截止日和责任人：截止当天进责任人“我的任务”，逾期 1 天升“今天必须”并在项目主页冒泡。");
+ return WB("fo","访谈后补充定案","table",m=="done"?"v1 定稿":"v0.6",[["场次冲突","y"],["三方不一致","y"],["未问题目","b"],["顾问补加","ok"]],body);};
+
+/* ---------- 11 图：回收、事实、驻场日报、复盘、变更 ---------- */
+function LG(segs){return legend(segs).replace('class="lgd"','class="lgd row"');}
+function BACKBAR(){var S=[["启动会资料清单",22,1,1,0],["访谈中提及",4,1,0,0],["观察补证",0,0,0,1]];
+ return '<div class="pnl" style="margin-bottom:12px"><div class="row"><b>回流基线 30 项</b><span class="sm t2">已回流 26 · 逾期 2 · 未回流 2（拦截待重交 1 · 未到期 1）</span></div>'+
+  S.map(function(r){var t=r[1]+r[2]+r[3]+r[4];return '<div class="row xs" style="margin-top:8px"><span style="width:130px">'+r[0]+' '+t+'</span><div style="flex:1;max-width:520px">'+sbar(nz([["已回流",r[1],"ok"],["逾期",r[2],"crim"],["拦截待重交",r[3],"cyan"],["未到期",r[4],"ln2"]]),t)+'</div><span class="t3">已回流 '+r[1]+' / '+t+'</span></div>';}).join("")+
+  LG([["已回流",26,"ok"],["逾期",2,"crim"],["拦截待重交",1,"cyan"],["未到期",1,"ln2"]])+CONC("逾期 2 项都已冒泡到“我的任务”：R-15 来自启动会清单，R-18 来自访谈中提及、影响 F-44；其余按期回流。")+
+  N13("冒泡规则：截止当天进责任人“我的任务·本周”，逾期 1 天升“今天必须”，项目主页时间线标红。")+'</div>';}
+function FACTCH(){var s=[["三方印证",98,"ok"],["单一来源",28,"cyan"],["低置信",6,"amber"]];
+ return '<div class="pnl" style="margin-bottom:12px"><div class="row" style="gap:18px;align-items:center">'+donut(s,"132","事实")+'<div style="flex:1"><b>来源构成</b>'+legend(s," 条")+CONC("三方印证 98 条占四分之三；要你看的只剩低置信 6 条，其中 2 条在等 R-18，可先标缺证。")+'</div></div></div>';}
+function DAILYCH(){return '<div class="pnl" style="margin-bottom:12px"><b>场次累计</b>'+lines({w:560,h:150,xs:["12-15","12-16","12-17","12-18","12-21","12-22","12-23","12-24"],ymax:20,ticks:[0,6,12,18],today:2,
+ series:[{l:"计划累计（18 场）",c:"tx3",dash:1,p:[[0,2],[1,5],[2,7],[3,9],[4,11],[5,14],[6,16],[7,18]]},{l:"实际累计",c:"cyan",end:1,w:2.5,p:[[0,4],[1,7],[2,11]]}]})+CONC("累计 11 / 18，比计划多 4 场；按当前节奏 12-22 可访完，余下 2 天留给补访。")+'</div>';}
+function RETROCH(){return '<div class="blk" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-bottom:14px"><div class="pnl"><b>人日累积（计划 / 实际 / 合同 + 变更）</b>'+lines({w:560,h:170,xs:["","W1","W2","W3","W4","W5","W6","W7","W8","W9","W10","W11","W12"],ymax:110,ticks:[0,25,50,75,100],ref:[96,"合同 96 人日"],
+ series:[{l:"计划",c:"tx3",dash:1,p:[[0,0],[12,96]]},{l:"合同 + 正式变更 BG-02",c:"tx2",dash:1,p:[[5,96],[5,102],[12,102]]},{l:"实际 102",c:"cyan",end:1,w:2.5,p:[[0,0],[1,8],[2,17],[3,27],[4,37],[5,46],[6,55],[7,63],[8,72],[9,80],[10,88],[11,95],[12,102]]}]})+
+ CONC("实际 102 人日，超合同 6%，全部来自正式变更 BG-02（+6）；扣除变更与计划一致。")+'</div><div class="pnl"><b>客户回访 5 维</b><div style="display:flex;justify-content:center">'+radar(["专业度","能直接用","响应沟通","打扰少","愿推荐"],[{v:[100,80,80,80,100],c:"ok"}],{size:190,pad:34,fs:10,lab:26})+'</div>'+CONC("专业度和推荐意愿满分；“能直接用”4 分，改进意见 1 条已转变更评估。")+'</div></div>';}
+function CHGCH(){return '<div class="pnl" style="margin-bottom:12px"><b>累计变更人日 vs 合同 96 人日</b><div class="blk" style="grid-template-columns:minmax(0,3fr) minmax(0,2fr);margin-top:6px"><div>'+lines({w:520,h:150,xs:["12-16 锁定","12-18","12-25","01-01","01-06","01-08"],ymax:8,ticks:[0,2,4,6,8],today:5,
+ series:[{l:"已纳入（BG-01 0 · BG-03 +0.5）",c:"cyan",end:1,w:2.5,p:[[0,0],[1,0.5],[5,0.5]]},{l:"含待判定 BG-02 +6",c:"amber",dash:1,end:1,p:[[4,0.5],[4,6.5],[5,6.5]]}]})+'</div><div><div class="xs t3" style="margin:18px 0 6px">合同 96 · +0.5 · +6</div>'+sbar([["合同 96",96,"ln2"],["BG-03 +0.5（档位内吸收）",0.5,"cyan"],["BG-02 +6（待判定）",6,"amber"]],102.5)+
+ LG([["合同",96,"ln2"],["已纳入",0.5,"cyan"],["待判定",6,"amber"]])+'</div></div>'+CONC("锁定后累计 +6.5 人日：BG-03 +0.5 在档位范围内吸收、不动合同；BG-02 +6 待判定，判为正式变更后合同人日 96 → 102，与人日预测一致。")+'</div>';}
+var _fx13=PG["n3-facts"].body;
+PG["n3-facts"].body=function(m){var h=_fx13(m);
+ if(TIER=="deep"){var ev=["抽样","资料","自述","资料（观察）"],i=0;h=h.replace('<th style="width:110px">置信</th>','<th style="width:110px">置信</th><th style="width:96px">证据强度</th>').replace(/<td><span class="v-chip v-c-[a-z]">(?:高|中|低)<\/span><\/td>/g,function(x){return x+'<td class="v-sm">'+(ev[i++]||"资料")+'</td>';});}
+ if(PROJ=="G"){var k=0;h=h.replace(/<td class="v-sm v-t3">[^<]*<\/td>/g,function(){k++;return '<td class="v-sm v-t3">摘要卡 #C-0'+k+' · 同意书 GRID-B-02</td>';});return h;}
+ return FACTCH()+h;};
+
+/* ---------- 1 横线页：变更登记册、交付件总表、计划各只留一份 ---------- */
+P.change=function(){
+ var h=head({crumb:"项目管理",title:"变更登记册",sub:"全项目一份：任何页面“记为变更”都进这里；范围基线锁定后，改动在这里三选一判定：范围内澄清 / 范围内调整 / 正式变更",act:'<button class="btnp" onclick="om(\'change\')">记为变更</button>'});
+ if(PROJ=="G")return h+'<div class="pnl sm">基线草案期：启动会确认单签回前直接改基线、留版本，不算变更；锁定后的改动才进这里。</div>'+rel([J("范围基线","p0-contract","base")]);
+ h+=CHGCH()+'<div class="pnl flat">'+tb([
+  ['<span class="mono" style="white-space:nowrap">BG-01</span>',"中期汇报提前一周",'<span class="t2">启动会意见 · 风险部</span>','<span class="t2">合同未约定会议日期</span>','<span class="t2">人日 0 · 工期 0</span>',ch("范围内调整","c-c"),ch("已纳入 · 客户已确认","c-g")],
+  ['<span class="mono" style="white-space:nowrap">BG-02</span>',"新增“数据安全考核办法”",'<span class="t2">风险部 01-06 电话</span>','<span class="t2">超出：基线“不含考核类制度”（售前纪要 11-20）</span>','<span class="t2">+6 人日 · 制度包 8 → 9 份 · 工期不变</span>',ch("建议：正式变更","c-n"),'<button class="btnp" onclick="om(\'change\')">判定</button>'],
+  ['<span class="mono" style="white-space:nowrap">BG-03</span>',"分行补 1 场访谈（S-19）",'<span class="t2">客户 12-18 提出</span>','<span class="t2">在档位范围内（访谈 12～20 场）</span>','<span class="t2">+0.5 人日 · 不需签认</span>',ch("范围内澄清","c-c"),ch("已纳入","c-g")]],
+  {h:["编号","内容","来源","对照基线","影响（评估）","判定","签认状态"]})+'</div>'+N13("正式变更签认后范围基线升版（v1.0 → v1.1），验收对照按最新基线；人员调整走“设置 › 团队与转交”，不登记变更；周报自动列本周新增变更。")+
+  '<div style="margin-top:14px">'+wb({id:"cr",name:"变更单 · BG-02",view:"doc",ver:"v0.1 待发",submit:"判定后发客户签认",outline:[["变更内容","ok"],["影响（人日、交付件、工期）","ok"],["对照范围基线","ok"],["双方签认","y"]],
+   body:'<div class="sm" style="line-height:1.9">一、变更内容：新增《数据安全考核办法》1 份<br>二、来源：风险部 01-06 电话提出，记录人 许晴<br>三、对照范围基线 v1.0：基线写明“制度包不含考核类”（售前纪要 11-20）<br>四、影响：+6 人日；制度包 8 → 9 份；工期不变<br>五、签认：项目经理 林舟 · 客户项目负责人（签认后基线升 v1.1）</div>'})+'</div>'+
+  rel([J("范围基线","p0-contract","base"),J("我的任务","tasks","","变更判定")]);
+ return h;};
+P.docs=function(){
+ var L=function(c){return '<span class="l '+LIGHT[c]+'"></span>';};
+ var A=[["启动会材料","幻灯","ok","定稿","v1","v1 · 12-08","—","n1-mat",""],["访谈提纲（19 场）","表格","ok","定稿","v2","—（内部）","—","n2-prep","outline"],["观察清单","表格","ok","定稿","v1","12-14 现场填写表","—","n2-prep","obsl"],["访谈记录（19 场）","表格","ok","定稿 · 受访人已确认","v1","—","—","n2-run","rec"],["访谈后补充定案","表格","y","内部评审","v0.6","—","2 条待定","n2-back","follow"],["启动会纪要","文档","ok","定稿","v1","v1 · 12-12","—","n1-meet","min"],["事实清单","表格","y","客户确认中","内部 v0.4 · 客户版 v2","v2 · 01-02","迟签 3 天 · 中期会上按域确认","n3-facts",""],["差距分析报告","文档","b","内部评审","v0.3","未发","处理评审意见 3 条","n3-report","wb"],["中期汇报材料","幻灯","b","起草中","v0.2","未发","01-11 内部评审","n3-slides",""],["目标方案","文档","g","未开始","—","—","中期汇报后起草","n4-plan",""],["实施路线图","甘特","g","未开始","—","—","目标方案 v0.5 后","n4-plan","road"],["制度包（8 份）","文档","g","未开始","—","—","方案取舍后","n4-plan","policy"],["评审意见处理表","表格","g","未开始","—","—","方案评审会后","n4-meet","op"],["结项汇报材料","幻灯","g","未开始","—","—","方案评审意见闭环后","n5-slides",""],["验收对照","表格","g","未开始","—","—","关口③ 后","n5-close","accept"]];
+ var O=[["周报（第 5 周）","文档","ok","定稿 · 无例外自动定稿","v1","按需导出","—","plan","weekly"],["访谈日程表","表格","ok","定稿","v3","v3 · 12-18","—","n2-prep","sched"],["会后离线确认表（启动会 7 项）","表格","ok","定稿 · 已签回","v1","v1 · 12-10","—","n1-meet","back"],["变更单 BG-02","文档","y","起草中","v0.1","—","判定后发客户签认","change",""],["验收单","文档","g","未开始","—","—","结项汇报会后","n5-close","accept"],["数据处置确认书","文档","g","未开始","—","—","结项后 30 日内","n5-close","dispose"]];
+ var T=function(rows){return '<div class="pnl flat">'+tb(rows.map(function(r){return [L(r[2])+' '+r[0],'<span class="t2">'+r[1]+'</span>',ch(r[3],{ok:"c-g",y:"c-a",b:"c-c",g:"c-n"}[r[2]]),'<span class="mono xs">'+r[4]+'</span>','<span class="t2">'+r[5]+'</span>','<span class="t2">'+r[6]+'</span>','<a class="jmp" data-go="'+r[7]+'"'+(r[8]?' data-gt="'+r[8]+'"':'')+'>→ 打开</a>'];}),{h:["交付件","视图","状态","当前版本","客户手里","下一步",""]})+'</div>';};
+ return head({crumb:"项目管理",title:"交付件",sub:"跨节点汇总，全项目一份；状态四种：起草中、内部评审、客户确认中、定稿。编辑都在各工序页的统一工作台里，导出自动登记"})+
+  tabs("dc",[["list","交付件总表",'<div class="cap" style="margin-bottom:6px">交付件</div>'+T(A)+'<div class="cap" style="margin:14px 0 6px">对外文件（同一工作台：在线编辑留痕 / 导入离线修改 / 导入客户批注 / 导出自动登记）</div>'+T(O)],
+   ["ledger","资料台账",F("data")+rel([J("回收（本阶段）","n2-back","docs"),J("合同要点卡","p0-contract","card"),J("授权书（关口①）","n1-meet","back"),J("客户通讯录","p0-team","cu"),J("四层定制","settings","custom")])]]);};
+function WEEKLY(){
+ return '<div class="tip" style="margin-bottom:10px">本周例外 0 项（无新增逾期、无新增待判定变更、人日偏差均在 0.5 天内）→ 已自动定稿。有例外时才进项目经理“我的任务”；要导出给客户时再审一遍。</div>'+
+  wb({id:"wk",name:"第 5 周周报（01-04～01-08）",view:"doc",ver:"v1 自动定稿",saved:"01-08 17:30 自动定稿",submit:"导出前审阅",outline:[["本周完成","ok"],["下周计划","ok"],["需客户配合","y"],["本周变更","ok"],["风险","y"]],
+   body:'<div class="sm" style="line-height:1.9"><b>本周完成</b>：事实清单 132 条、差距判定 118 项、差距分析报告初稿。<br><b>下周计划</b>：01-14 中期汇报。<br><b>需客户配合</b>：R-15、R-18 两项资料逾期；事实清单客户版迟签 3 天。<br><b>本周变更</b>：BG-02 新增考核办法（+6 人日，待判定）。<br><b>风险</b>：R-18 未到，事实 F-44 只能标缺证。</div>'})+
+  N13("驻场期间（12-15～12-24）由“现场 › 驻场日报”替代。");}
+P.plan=function(){var b=P6.plan();
+ return head({crumb:"项目管理",title:"计划",sub:"主计划（会议与里程碑）· 周报 · 人日 · 客户侧安排；单场访谈改期在“访谈准备 › 日程”，超合同工期自动生成变更",act:'<button class="btnp" onclick="om(\'sched\')">调整计划</button>'})+
+  tabs("pn",[["gantt","主计划",b.slice(b.indexOf('<div class="pnl'))+'<div class="pnl" style="margin-top:12px"><div class="sm" style="line-height:1.9"><b>关口预测</b> 分析 → 设计：预计 01-20 放行 · 设计 → 验收：预计 02-12，制度批注轮次偏多，可能晚 3 天<br><b>问题与风险</b> 补证 2 项未到（R-15、R-18）· 高层汇报对象已定</div></div>'+rel([J("访谈日程","n2-prep","sched"),J("变更","change")])],
+   ["weekly","周报",WEEKLY()],["md","人日",MANDAY()],["cust","客户侧安排",CUST()]]);};
+
+/* ---------- 9 / 10 人工环节收窄、后台过程下页面 ---------- */
+MANDAY=function(){
+ return '<div class="g3" style="margin-bottom:12px"><div class="pnl"><b>合同</b><div class="kpi">96<span class="sm t3"> 人日</span></div></div><div class="pnl"><b>已用（已确认）</b><div class="kpi">46<span class="sm t3"> 人日</span></div><div class="xs t3">至第 5 周</div></div><div class="pnl"><b>预计完工</b><div class="kpi">102<span class="sm t3"> 人日</span></div><div class="xs t3">超 6 人日，来自 BG-02（待判定），判定后进变更</div></div></div>'+
+ '<div class="pnl" style="margin-bottom:12px"><b>人日累积（计划 / 实际 / 挣值 / 预测）</b><div style="margin-top:8px">'+BURN(760)+'</div>'+CONC("实际与挣值重合，花掉的人日和做出的进度相符；预测越过合同线的 6 人日来自 BG-02，判定后进变更。")+'</div>'+
+ '<div class="pnl"><div class="row"><b>本周（01-04～01-08）人日：自动估算，与日历一致的自动确认</b><span class="sp"></span><span class="xs t3">偏差超过 0.5 天才推给本人</span></div><div style="margin-top:8px">'+
+ tb([["林舟（项目经理）","4.5","日历 2 场会 · 工作台编辑 11 小时 · 审阅 6 份","4.5",ch("与日历一致 · 自动确认","c-g")],["许晴（顾问）","5.0","工作台编辑 26 小时 · 导入观察表 2 份；日历周三半天在别的项目","4.0",ch("偏差 1.0 天 · 已推本人，本人改为 4.0","c-g")],["周宁（顾问）","3.0","现场访谈整理 · 工作台编辑 14 小时","3.0",ch("与日历一致 · 自动确认","c-g")],["陈岩（专家）","1.0","专家审阅 3 份（按审阅时长）","1.0",ch("与日历一致 · 自动确认","c-g")]],{h:["人员","估算","估算依据（只用平台内记录与日历）","确认","状态"]})+
+ '</div><div class="xs t3" style="margin-top:6px">估算只看平台内的动作记录（会议、编辑时长、审阅、导入）和日历，不装监控、不看电脑；与日历一致的自动确认，偏差超过 0.5 天才进本人“我的任务”，以本人确认数为准。实际人日流向：项目主页 ⑨ 商务与资源、组合视图“投入”灯、复盘的估算偏差。</div></div>'+
+ rel([J("超出部分记为变更","change"),J("复盘 · 估算偏差","n5-close","retro"),J("我的任务","tasks")]);};
+PG["p0-kb"].who="林舟（只处理需要你做的事）";
+PG["p0-kb"].cond=[["需要你做的 1 件已处理",1],["其余短板已自动排补齐，起草前到位",1]];
+PG["p0-kb"].body=function(m){var d=m=="done";
+ return '<div class="pnl" style="border-color:var(--'+(d?"ln":"amber")+')"><div class="row"><b>需要你做的 1 件</b>'+(d?ch("12-09 已处理","c-g"):ch("01-20 前","c-a"))+'</div><div class="sm" style="margin-top:6px">制度包 · 数据跨境传输管理办法：知识库没有模板，补一句经验或指定一份参考（进入知识中心候选）。</div>'+
+  (d?'<div class="sm t2" style="margin-top:6px">林舟 12-09：参照 MFG-C 项目的跨境管理办法框架，按银行业口径改。</div>':'<textarea class="in" rows="2" style="width:100%;margin-top:8px" placeholder="补一句经验，或写明参考哪份材料"></textarea><div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn">指定参考</button><button class="btnp" onclick="toast(\'已提交，进入知识中心候选\')">提交</button></div>')+'</div>'+
+  '<div class="sm" style="margin-top:12px"><b>结果</b> · 47 章可写 41；短板 5 项已自动排补齐，起草前到位；无知识 1 项即上面这件。</div><details class="exp"><summary>明细（逐章）</summary>'+F("p-kb")+'</details>';};
+function DISPWB(m){return '<div style="margin-top:12px">'+wb({id:"dp",name:"数据处置确认书",view:"doc",ver:m=="done"?"v1 客户已签收":"v0.1 初稿",submit:"定稿",outline:[["处置范围","ok"],["处置方式与时间","ok"],["经验回流（去标识）","ok"],["双方签字","y"]],
+ body:'<div class="sm" style="line-height:1.9">一、处置范围：客户提供的文件 146 份、问卷回填 3 份、访谈纪要与观察 21 份、交付件 23 份<br>二、处置方式：删除；客户指定模板 1 份返还<br>三、时间：结项后 30 日内（03-26 前）<br>四、经验回流：只回流去标识后的 5 条经验，不含客户信息<br>五、签字：项目经理 林舟 · 客户项目负责人</div>'})+'</div>';}
+function ACCWB(m){return '<div style="margin-top:12px">'+wb({id:"ac",name:"验收单",view:"doc",ver:m=="done"?"v1 已签回":"v0.1 初稿",submit:"定稿",outline:[["验收对照（6 项）","ok"],["遗留事项","ok"],["签字盖章","y"]],
+ body:'<div class="sm" style="line-height:1.9">一、验收对照：启动包、调研事实清单、差距分析报告、目标方案与实施路线图、制度包（8 份）、结项汇报，逐条对应交付件与客户确认记录<br>二、遗留事项：0<br>三、签字盖章：客户签字人（关口③）· 项目经理 林舟</div>'})+'</div>';}
+
+/* ---------- v1.2 改了什么（12 条） ---------- */
+function V13(){
+ var R=[["严格档","GRID-B 下各工序页页头挂紫色“严格档 · 只收摘要卡”条，正文一律占位符；访谈记录改成摘要卡清单（来源 .cpcard、同意书编号、自检结果）；事实来源标“摘要卡 #”"],
+  ["横线页只留一份","变更登记册、交付件总表、计划删掉旧片段；登记册合并“对照基线、判定、签认状态”，交付件总表加“对外文件”分组"],
+  ["会议模式","四场会统一“请您确认（会上 / 会后打标）｜议程投屏｜会上记录”；中期放 9 项 + 事实清单按域确认，结项放验收对照 + 回访 5 题"],
+  ["回收","中期、方案评审、结项、月度例会的回收复用启动会回流基线块（基线 N 项、已回流 / 逾期 / 未回流、冒泡规则）；访谈后待确认补截止日和责任人"],
+  ["对外文件","周报、访谈日程表、变更单、数据处置确认书、验收单、会后离线确认表都套统一工作台；工作台四个按钮：在线编辑（留痕）/ 导入离线修改 / 导入客户批注 / 导出（自动登记）"],
+  ["档位","主页和设置加“本档位做什么、不做什么”对照条（证据强度 自述 → 资料 → 抽样）；轻量档各页数字跟着变；深度档事实清单加证据强度列，文案改为“证据充分 · 整改可落地”"],
+  ["页头三格","各工序页页头固定“录入 · 审阅 · 签字或客户确认”，取值同团队表；团队表补签字人 顾衡（交付总监），评审链对齐"],
+  ["新手","启动会、中期、方案评审材料加“预判问答”页签；会议模式“会上记录”上方加主持提示；都默认展开"],
+  ["人工收窄","合同要点只核对低置信和不一致项；提纲只推覆盖检查不过的场次；周报无例外自动定稿；人日与日历一致自动确认，偏差超过 0.5 天才提醒"],
+  ["后台下页面","知识预检只留“需要你做的 1 件”和一句结果，明细折叠；删掉人日表 Agent 行和“写入判断数据用于校准”“自动汇总”等机制说明"],
+  ["图","复盘（人日累积线 + 回访雷达）、驻场日报（场次累计线）、事实清单（来源构成环）、回收（按来源分段条）、变更（累计变更人日 vs 合同）都配一句结论"],
+  ["跳转","目标页筛选条改为“来自：… ｜处理完回到 … ←”，处理完成的提示带“回到来源”按钮"]];
+ return '<div class="pnl" style="margin-bottom:14px"><b>v1.2 · 示意 46 整体审阅 12 条（负责人 12-06：全部）</b><div style="margin-top:8px">'+tb(R.map(function(r,i){return [String(i+1),r[0],r[1]];}),{h:["#","项","改法"]})+'</div></div>';}
 
 function selfTest(){
  var out=[],n=0,bad=0,ids=Object.keys(PG).concat(["tasks","projects","home","docs","plan","change","exc","settings","vis","audit","frame","map","idx"]);
