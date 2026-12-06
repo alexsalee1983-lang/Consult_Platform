@@ -290,7 +290,7 @@ class KbDeidReport(KbBase):
     # [{"category": "客户名", "placeholder": "【客户】", "count": 3}, ……]，不记被替换的原文
     replacements: Mapped[list] = mapped_column(JSON, default=list)
     residual_findings: Mapped[list] = mapped_column(JSON, default=list)       # 替换后仍疑似可识别的类别
-    status: Mapped[str] = mapped_column(String(16), default="pending")        # pending / passed / rejected / superseded
+    status: Mapped[str] = mapped_column(String(16), default="pending")        # pending / owner_pending（B62）/ passed / rejected / superseded
     reviewed_by: Mapped[str] = mapped_column(String(64), default="")
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -547,8 +547,18 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         tasks.append(Task(kind="intake_fields", ref_id=uid, title=f"投料 #{uid}", link=f"/kb/intake?fill={uid}",
                           situation=f"自动起草的草稿缺{'、'.join(missing)}，补齐后才能提交审核",
                           created_ts=_ts(at)))
+    from ..kb import deid_flow                         # 六期 B62：涉及客户/机构的例外，管理员通过后转负责人批准
+
+    owner_q = deid_flow.owner_pending_ids(db) if roles & {KNOWLEDGE_ADMIN, PROJECT_LEAD} else set()
+    if PROJECT_LEAD in roles and owner_q:
+        for u in db.scalars(select(KbUpload).where(KbUpload.id.in_(owner_q), KbUpload.status == "deid_pending")):
+            rep = deid_flow.latest_report(db, u.id)
+            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id} 去标识例外涉及客户，待批准",
+                              link=f"/kb/intake?id={u.id}", impact=1.0, created_ts=_ts(u.created_at),
+                              blocked="你是上传者或已确认的知识管理员，需另一位咨询业务负责人批准"
+                              if me in (u.uploaded_by, rep.reviewed_by if rep else "") else ""))
     if KNOWLEDGE_ADMIN in roles:
-        for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending")):
+        for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending", KbUpload.id.not_in(owner_q))):
             tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link="/kb/intake", impact=1.0,
                               created_ts=_ts(u.created_at),
                               blocked="你是上传者，需另一位知识管理员确认" if u.uploaded_by == me else ""))
