@@ -14,7 +14,7 @@
   只经 agents/call.py → 网关；Agent 只能从清单里选，清单外编号丢弃；
 - 置信“高”的直接写进 control_ids 并同步标签；只有“中/低”的不写，记一条 review_role=control_link、decision=flag 的
   例外（findings 带候选编号，供知识管理员处理）；判为都不涉及的记 decision=approve、空候选；
-- 每个现行版本只判一次（同一条记录即续跑标记，版本更新后重判）；演示模式、模型出错不记，下次再判；
+- 每个现行版本只判一次（同一条记录即续跑标记，版本更新或 B64 换版标 stale 后重判）；演示模式、模型出错不记，下次再判；
 - 分批：一个任务判 AGENT_BATCH 条，还有剩余就排下一个任务（同一时刻只排一个）；
   worker 每天在 KB_CONTROL_LINK_AGENT 打开时排；运维命令 kb-control-link --agent 手动排；
 - 审计 kb.control_link_agent 只记编号、结果和计数，不记正文。
@@ -115,6 +115,7 @@ LEVEL = "standard"
 AGENT_BATCH = 50
 MAX_BODY = 4000
 CONFIDENCE = ("高", "中", "低")
+STALE = "stale"          # B64：控制项目录或映射换版后作废的判断，按新清单重判（link_pool.relink）
 
 OUTPUT_RULES = """
 
@@ -153,12 +154,13 @@ def _message(item: KbItem, v: KbVersion, cands: list[tuple[str, str, str]]) -> s
 
 def _record(db: Session, v: KbVersion) -> KbReview | None:
     return db.scalar(select(KbReview).where(KbReview.version_id == v.id, KbReview.reviewer == REVIEWER,
-                                            KbReview.review_role == ROLE))
+                                            KbReview.review_role == ROLE, KbReview.decision != STALE))
 
 
 def pending(db: Session, limit: int | None = None) -> list[tuple[KbItem, KbVersion]]:
     """control_ids 仍空、现行版本还没经 Agent 判过的条目（按编号顺序，续跑从这里接着来）。"""
-    done = select(KbReview.version_id).where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE)
+    done = select(KbReview.version_id).where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE,
+                                             KbReview.decision != STALE)
     q = (select(KbItem, KbVersion).join(KbVersion, KbVersion.id == KbItem.current_version_id)
          .where(KbItem.retired.is_(False), KbVersion.id.not_in(done)).order_by(KbItem.id))
     out: list[tuple[KbItem, KbVersion]] = []
@@ -210,9 +212,15 @@ def judge(db: Session, item: KbItem, v: KbVersion, *, base: Path | None = None, 
     else:
         outcome, decision = "none", "approve"
         comment = "控制项挂接 Agent：与本产品控制项都不直接相关"
-    db.add(KbReview(version_id=v.id, reviewer=REVIEWER, review_role=ROLE, decision=decision, comment=comment,
-                    findings={"linked": high, "candidates": [{"id": c, "confidence": f} for c, f in picks.items()],
-                              "reason": reason, "model": res.completion.model}))
+    findings = {"linked": high, "candidates": [{"id": c, "confidence": f} for c, f in picks.items()],
+                "reason": reason, "model": res.completion.model}
+    stale = db.scalar(select(KbReview).where(KbReview.version_id == v.id, KbReview.reviewer == REVIEWER,
+                                             KbReview.review_role == ROLE, KbReview.decision == STALE))
+    if stale is not None:                       # B64 换版后重判：同一版本只有一条记录（唯一约束），原地改写
+        stale.decision, stale.comment, stale.findings = decision, comment, findings
+    else:
+        db.add(KbReview(version_id=v.id, reviewer=REVIEWER, review_role=ROLE, decision=decision, comment=comment,
+                        findings=findings))
     db.commit()
     audit.record(db, actor=actor, action="kb.control_link_agent", result="allowed", doc_id=item.doc_id,
                  version=v.version, outcome=outcome, linked=len(high), candidates=len(picks),

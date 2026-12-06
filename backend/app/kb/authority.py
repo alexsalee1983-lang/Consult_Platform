@@ -45,5 +45,6 @@ def label(level: int | None) -> str:
 
 
 def sort_rank(level: int | None) -> int:
-    """检索同分时的排序键：高等级在前，不分级的最后。"""
-    return level if level in LABELS else len(LABELS) + 1
+    """检索同分时的排序键，与统一选优次序（B69，precedence）一致：S1 > S2 > S3 > 不分级（公司实践）> S4。"""
+    from .precedence import authority_rank
+    return authority_rank(level) + 1
