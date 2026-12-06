@@ -2,7 +2,7 @@
 
 - 事实来源：答案池里已定（人工确认 / 自动确认）与待补证（A60）的封闭题事实，每题一条，写“题面：选项（可观察状态）”；
   证据编号取同题资料预填候选记下的证据编号，待补证的写“待补证”。另收 A110 ⑨ 访谈后补充的决定记录
-  （确认卡 kind=POST_INTERVIEW_KIND 已处理的，标题 + 结论；A110 未合并前为空，接口留口子）。只含事实与证据编号，
+  （确认卡 kind=POST_INTERVIEW_KIND 已处理的，标题 + 结论）。只含事实与证据编号，
   不含评分、差距、风险等判断。
 - 一轮确认 = 一条 Meeting（kind=KIND，不出现在客户会议回流清单）+ 每条事实一条 MeetingItem（category D、key 为题号或 C-确认卡号、
   suggested 为事实、source 为证据编号、result 为客户意见或处理结果、value 为异议说明 / 修改后的事实）。
@@ -29,11 +29,11 @@ from ..core.db import utcnow
 from ..models import Confirmation, Meeting, MeetingItem, Project, User
 from ..models.survey import SurveyAnswer, SurveyQuestion
 from ..services import guard
-from . import loops, meetings, selfeval, survey
+from . import loops, meetings, post_interview, selfeval, survey
 from .survey import SurveyError
 
 KIND = meetings.D3_KIND
-POST_INTERVIEW_KIND = "访谈后补充"           # A110 ⑨ 决定记录（确认卡 kind），A110 合并后由它生产
+POST_INTERVIEW_KIND = post_interview.KIND       # A110 ⑨ 决定记录（确认卡 kind），由 post_interview 生产
 MARK = "CP-D3-CONFIRM"
 HEADER = ("编号", "序号", "控制项", "事实", "证据编号", "您的意见", "异议说明")
 AGREE, DISPUTE = "认可", "有异议"

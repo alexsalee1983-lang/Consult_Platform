@@ -13,9 +13,9 @@ from sqlalchemy import select
 
 from app.core.db import SessionLocal
 from app.main import app
-from app.models import AuditLog, Confirmation, Meeting, Project
+from app.models import AuditLog, Meeting, Project, User
 from app.models.survey import SurveyAnswer, SurveyPack, SurveyQuestion
-from app.project import d3_confirm, selfeval, stages
+from app.project import d3_confirm, post_interview, selfeval, stages
 
 from .conftest import create_user, logged_in_client
 
@@ -121,7 +121,7 @@ def test_import_matches_hidden_id_guard_and_resolve_until_gate_green():
         assert d3_confirm.missing(db, p) == [d3_confirm.NOT_EXPORTED]
     rows = _rows(_export(c, code))
     # 异议说明命中机密级：整份拒收，不落库
-    bad = _feedback(rows, {Q1: ("有异议", "口令是 P@ssw0rd123，密钥 AKIAABCDEFGHIJKLMNOP")})
+    bad = _feedback(rows, {Q1: ("有异议", "口令是 P@ssw0rd123，密钥 " + "AKIA" + "ABCDEFGHIJKLMNOP")})
     r = _import(c, code, bad)
     assert r.status_code == 422
     st = c.get(f"/api/projects/{code}/d3/client-confirm").json()
@@ -179,8 +179,9 @@ def test_post_interview_decisions_included_and_old_projects_not_gated():
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         assert stages.phase2_exit_missing(db, p) == []                        # 旧流程、没开过确认的不卡
-        db.add(Confirmation(project_id=p.id, kind=d3_confirm.POST_INTERVIEW_KIND, title="告警分级口径以制度为准",
-                            agent="平台规则", status="resolved", resolution="按制度口径"))
+        # 生产方 A110：访谈后补充的决定记录（真实写入路径）
+        user = db.scalar(select(User))
+        post_interview._record(db, user, p, "告警分级口径以制度为准", "keep", [], "按制度口径")
         db.commit()
     keys = {r[0] for r in _rows(_export(c, code))[2:] if r}
     assert any(k.startswith("C-") for k in keys)
