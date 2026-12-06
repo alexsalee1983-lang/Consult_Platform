@@ -74,16 +74,17 @@ def _d4(project: Project) -> Deliverable | None:
     return next((d for d in project.deliverables if d.code == DCODE), None)
 
 
-def _chapters(d: Deliverable | None) -> list[tuple[int, str, bool]]:
-    """(章序号, 标题, 需更新)；没有大纲按结构化固定章。"""
+def _chapters(d: Deliverable | None, dcode: str = DCODE) -> list[tuple[int, str, bool]]:
+    """(章序号, 标题, 需更新)；没有大纲按结构化固定章。A115 D5 / D7 复用。"""
     if d is not None and d.sections:
         return [(s.seq, s.title, bool(s.stale_reason)) for s in d.sections]
-    return [(i + 1, t, False) for i, t in enumerate(structured.TITLES[DCODE])]
+    return [(i + 1, t, False) for i, t in enumerate(structured.TITLES[dcode])]
 
 
-def _kb_chapters(db: Session, project: Project) -> dict[int, dict[str, Any]]:
+def _kb_chapters(db: Session, project: Project, dcode: str = DCODE) -> dict[int, dict[str, Any]]:
+    """B70 对账按章取可写状态；每次调用都重算（A115 起草前再取一次）。"""
     product, result = kb_writable._run(db, project)
-    prefix = f"{product}.{DCODE}.ch"
+    prefix = f"{product}.{dcode}.ch"
     out: dict[int, dict[str, Any]] = {}
     for c in (result or {}).get("chapter_list", []):
         key = c["chapter"]
@@ -175,6 +176,27 @@ def workpage(db: Session, project: Project) -> dict[str, Any]:
 
 # ---- ⑫ 中期汇报 PPT ----
 
+def open_deck(project: Project, d: Deliverable | None, dcode: str, name: str, stage: str) -> tuple[Any, Any, str, Any, str]:
+    """汇报类 PPT 的公共开头（A113 中期汇报、A115 评审 PPT 复用）：模板、占位符、没有封面时平台生成封面。"""
+    try:
+        prs, template_kind = export_pptx._load_template()
+    except ExportError as e:
+        raise MidtermError(e.status, str(e.detail)) from e
+    now = utcnow().astimezone(TZ)
+    export_id = secrets.token_hex(4).upper()
+    status = STATUS_NAMES.get(d.status, d.status) if d is not None else "草稿"
+    values = {"{{项目代号}}": project.code, "{{服务}}": project.service, "{{行业}}": project.industry,
+              "{{交付件编号}}": dcode, "{{交付件名称}}": name, "{{修订}}": f"v{d.revision}" if d else "",
+              "{{导出日期}}": now.strftime("%Y-%m-%d"), "{{状态}}": status}
+    export_pptx._replace_placeholders(prs, {k: _xml_safe(v) for k, v in values.items()})
+    deck = export_pptx._Deck(prs)
+    if not len(prs.slides):
+        s = deck.slide(f"{project.code} {name}")
+        tf = deck._box(s).text_frame
+        deck._runs(tf.paragraphs[0], f"{_xml_safe(project.service)} · {stage} · {now:%Y-%m-%d}", 20)
+    return prs, deck, template_kind, now, export_id
+
+
 def _summary(d: Deliverable | None, rows: list[Finding]) -> str:
     if d is not None:
         sec = next((s for s in d.sections if s.seq == 1), None)
@@ -199,23 +221,8 @@ def midterm_pptx(db: Session, user: User, project: Project) -> export_pptx.Expor
                      reason="outward_rule", categories=hits)
         db.commit()
         raise MidtermError(422, f"中期汇报内容命中对外硬规则（{'、'.join(hits)}），改正后再导出")
-    try:
-        prs, template_kind = export_pptx._load_template()
-    except ExportError as e:
-        raise MidtermError(e.status, str(e.detail)) from e
-    now = utcnow().astimezone(TZ)
-    export_id = secrets.token_hex(4).upper()
+    prs, deck, template_kind, now, export_id = open_deck(project, d, DCODE, "中期汇报", "差距分析阶段")
     draft = d is None or d.status != "signed"
-    status = STATUS_NAMES.get(d.status, d.status) if d is not None else "草稿"
-    values = {"{{项目代号}}": project.code, "{{服务}}": project.service, "{{行业}}": project.industry,
-              "{{交付件编号}}": DCODE, "{{交付件名称}}": "中期汇报", "{{修订}}": f"v{d.revision}" if d else "",
-              "{{导出日期}}": now.strftime("%Y-%m-%d"), "{{状态}}": status}
-    export_pptx._replace_placeholders(prs, {k: _xml_safe(v) for k, v in values.items()})
-    deck = export_pptx._Deck(prs)
-    if not len(prs.slides):
-        s = deck.slide(f"{project.code} 中期汇报")
-        tf = deck._box(s).text_frame
-        deck._runs(tf.paragraphs[0], f"{_xml_safe(project.service)} · 差距分析阶段 · {now:%Y-%m-%d}", 20)
     deck.section("总体结论", _xml_safe(summary))
     grid = heatmap(rows)["grid"]
     deck.table_slide("差距热力图（影响 × 可能性，发现条数）",

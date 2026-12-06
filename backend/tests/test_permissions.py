@@ -366,6 +366,13 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/d4/midterm-return/items/1", {"result": "accept"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/d4/midterm-return/preview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/d4/midterm-return/confirm", None), (404, 404, 403, 403, 403)),
+    # 目标方案与实施路线图（六期 A115）：成员可看可下载，非成员 404
+    (("GET", "/api/projects/BANK-A/plan/workpage", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/workpage", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/plan/roadmap", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/sections/D5/1/writable", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/export.docx", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/review.pptx", None), (404, 404, 403, 403, 403)),
     # 启动包会前版（六期 A102）：成员可看可下载，非成员 404
     (("GET", "/api/projects/BANK-A/kickoff-pack", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/kickoff-pack", None), (404, 404, 403, 403, 403)),
