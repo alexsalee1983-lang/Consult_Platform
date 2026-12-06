@@ -157,6 +157,9 @@ def test_tier_change_emits_auth_ledger_event(proj):
     ev = member.get(f"/api/projects/{code}/meeting-events", params={"target": "auth_ledger"}).json()["items"]
     assert {e["key"] for e in ev} >= {"tier"}
     assert next(e for e in ev if e["key"] == "tier")["value"] == "严格档"
+    led = member.get(f"/api/projects/{code}/intake/authorizations").json()    # A104 台账视图带出会上改动
+    upd = {u["key"]: u for u in led["meeting_updates"]}
+    assert upd["tier"]["value"] == "严格档" and upd["tier"]["label"]
 
 
 @pytest.fixture()

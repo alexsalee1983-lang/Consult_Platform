@@ -13,7 +13,7 @@
   A 范围改了 → D2～D5 已写的章标“需更新”（loops.on_upstream_change，A81 连线）；
   F 合同外需求 → 变更单候选（requirements.save_change_orders，A73，项目经理在需求页处理）；
   待定项 → 问题清单（刷新事件 issues，A110 ⑨ / A122 消费）；
-  E 档位与签署人 → 授权台账（刷新事件 auth_ledger，A104 消费）；
+  E 档位与签署人 → 授权台账（刷新事件 auth_ledger，A104 台账视图 meeting_updates 带出，提示项目经理核对）；
   B 周期、C 接口人、D 调研、G 沟通机制 → 刷新事件 plan / directory / collection，留给 A122、A106、A108 消费。
 审计只记会议编号、项编号、类别、结果、计数和长度，不记建议值、改后值和纪要原文。
 """

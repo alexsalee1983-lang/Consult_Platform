@@ -327,7 +327,16 @@ def ledger_view(db: Session, p: Project) -> dict:
     o = overview(db, p)
     return {"intake": p.intake, "tier": p.tier, "required": [AUTH_KINDS[k] for k in required_auths(p)],
             "signed": not data_missing(db, p), "ledger": o["ledger"], "history": o["history"],
-            "data_refusal": o["data_refusal"], "promise": o["promise"], "strict_consent": o["strict_consent"]}
+            "data_refusal": o["data_refusal"], "promise": o["promise"], "strict_consent": o["strict_consent"],
+            "meeting_updates": meeting_updates(db, p)}
+
+
+def meeting_updates(db: Session, p: Project) -> list[dict]:
+    """六期 A103 对接：会议回流 E 类（档位、签署人、传递方式等）确认后的刷新事件，台账页提示项目经理核对。
+    只提示不自动改档、不代登记签署（档位变化仍走档位确认卡，签署仍凭签字页或手工登记）。"""
+    from . import meetings
+
+    return meetings.events(db, p, "auth_ledger")
 
 
 # ---- 权限 ----
