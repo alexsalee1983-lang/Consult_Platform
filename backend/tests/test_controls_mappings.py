@@ -233,7 +233,8 @@ def test_cloud_clause_validator() -> None:
 
 
 def test_industry_controls_mapped_to_own_industry(data: tuple[dict, dict]) -> None:
-    """行业项至少 2 条本行业规定；行业规定只挂本行业项（银行规定不挂电力项，反之亦然）。"""
+    """行业项至少 2 条本行业规定，且不挂别的行业的规定。通用项可挂行业规定（第八批，知识健康 v3.3：
+    框架标了 industries，B71 只在该行业项目的条款清单里列出），见 test_slots_v33。"""
     _, m = data
     for cid, rows in m["mappings"].items():
         fws = [r["fw"] for r in rows if r["fw"] in INDUSTRY_FW]
@@ -243,8 +244,6 @@ def test_industry_controls_mapped_to_own_industry(data: tuple[dict, dict]) -> No
         elif ".PWR." in cid:
             assert sum(f in PWR_FW for f in fws) >= 2, cid
             assert not [f for f in fws if f in BNK_FW], cid
-        else:
-            assert not fws, cid
 
 
 def test_industry_clause_validator() -> None:
