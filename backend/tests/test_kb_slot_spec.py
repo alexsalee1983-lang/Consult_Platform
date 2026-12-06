@@ -89,10 +89,12 @@ def test_missing_mapping_and_checkpoint_narrowing(tmp_path: Path) -> None:
 def test_check_slots_against_catalog(tmp_path: Path) -> None:
     root = _copy_repo(tmp_path)
     problems, stats = slot_spec.check_slots(root)
-    assert problems == [] and stats["SOC"]["old"] > 0
+    assert problems == [] and stats["SOC"]["old"] == 0 and stats["IRE"]["old"] == 0   # #751：SOC、IRE 全部新格式
+    before = stats["SOC"]["new"]
     p = root / "products" / "soc.yaml"
     data = yaml.safe_load(p.read_text(encoding="utf-8"))
     step = next(s for s in data["chain"] if s.get("slots"))
+    replaced = len(step["slots"])
     step["slots"] = [
         {"id": "ok", "type": "SRC", "query": "q", "checkpoint": "SOC.BNK.04.a", "layer": "依据",
          "scope": {"industries": ["银行"], "jurisdictions": ["CN"]}},
@@ -104,7 +106,7 @@ def test_check_slots_against_catalog(tmp_path: Path) -> None:
     p.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     problems, stats = slot_spec.check_slots(root)
     text = "\n".join(problems)
-    assert stats["SOC"]["new"] == 4
+    assert stats["SOC"]["new"] == before - replaced + 4
     assert "没有检查点 z" in text and "SOC.ORG.99 不在控制项清单" in text
     assert "适用行业 ['电力']" in text and "适用辖区 ['HK']" in text
     assert " ok：" not in text
@@ -126,8 +128,8 @@ def test_cli_commands(tmp_path: Path, capsys) -> None:
                                                    deployment="", out=str(out))) == 0
     assert json.loads(out.read_text(encoding="utf-8"))["checkpoints"] > 0
     assert cli.kb_slot_check(argparse.Namespace(strict=None)) == 0
-    assert cli.kb_slot_check(argparse.Namespace(strict=["SOC"])) == 1   # SOC 仍有旧格式槽位
-    assert "旧格式槽位" in capsys.readouterr().out
+    assert cli.kb_slot_check(argparse.Namespace(strict=["SOC", "IRE"])) == 0   # #751：SOC、IRE 旧格式为 0
+    assert "SOC：新格式" in capsys.readouterr().out
 
 
 def test_framework_scope_key_checked() -> None:

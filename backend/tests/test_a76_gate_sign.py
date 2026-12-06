@@ -2,6 +2,10 @@
 from .test_a26_deliv import BODY1, BODY2, _audit, _review, _url, model, team  # noqa: F401
 from .test_client_ack import _ack, store  # noqa: F401  store 是 fixture（客户确认原件打桩）
 
+import pytest  # noqa: E402
+
+pytestmark = pytest.mark.usefixtures("no_kb_slots")   # #751：签署 / 审阅链不受仓库槽位与空知识库影响
+
 DESIGN = 3        # schemas.PHASES 里“设计”的序号；SOC 产品设计关口是 D5、D6、D7
 G = "gates/3/sign"
 

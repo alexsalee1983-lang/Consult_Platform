@@ -6,6 +6,8 @@
 # 第四批：NIST SP 800-61r3（2025），其建议按 CSF 2.0 子类组织，条款号即该文挂接的 CSF 子类；IRE 全部映射，SOC 只映射处置、复盘、手册 3 项。
 # 第五批：第三级云计算安全扩展要求（8.2.层面.控制点），只映射与云上系统直接相关的 16 项；电力行业项（生产控制区不上云）不映射。
 # 第六批：行业条款，条款号为“第 N 条”的 N；银行项只挂银行规定，电力项只挂电力规定（电力等保管理办法属定级备案程序，不挂）。
+# 第八批（六期 #751，知识健康 v3.3）：通用项补挂银行、电力规定（复用行业项已核条款），框架适用范围按 scope 筛（#757），
+#   B71 按“检查点 × 行业 × 地域”穷举依据层条款清单时，同一检查点在银行、电力项目里依据不同。
 # 自查（11-22）：编号、顺序、四格范围与 #237 清单一致；补 5 项 CSF 子类，使 r3 挂接子类都见于本项 CSF 映射。
 # 第七批（五期 B33）：国家层面依据——网络安全法、关基条例、国家网络安全事件报告管理办法、国家网络安全事件应急预案，
 #   与 GB/T 20986-2023、GB/T 38645-2020、GB/T 39204-2022（国标只写条款号，理由自写，决策记录 2026-11-28）；SOC、IRE 只缺 IRE.RPT.03（对外发布无对应义务条款）。
@@ -74,6 +76,8 @@ mappings:
   - {fw: MLPS_CLOUD, clause: "8.2.7.1", rel: 交集, strength: 4, why: 云计算环境运维与外包协同}
   - {fw: CAC_IR, clause: "5", rel: 交集, strength: 8, why: 服务方须报告监测发现的事件}
   - {fw: CII_REG, clause: "20", rel: 交集, strength: 4, why: 与服务提供者约定安全保密义务}
+  - {fw: BNK_OUTS, clause: "23", rel: 交集, strength: 5, why: 银行项目：外包服务过程持续监控}
+  - {fw: BNK_ITRM, clause: "40", rel: 交集, strength: 4, why: 银行项目：第三方人员活动受监控}
   SOC.ORG.05:
   - {fw: ISO27001, clause: A.5.1, rel: 交集, strength: 6, why: 运营制度与策略}
   - {fw: ISO27001, clause: A.5.37, rel: 交集, strength: 6, why: 文件化操作规程}
@@ -133,6 +137,9 @@ mappings:
   - {fw: CAC_IR, clause: "4", rel: 交集, strength: 7, why: 较大以上事件研判与报告时限}
   - {fw: GBT39204, clause: "11.3", rel: 交集, strength: 6, why: 响应和处置}
   - {fw: NIRP, clause: "4.2", rel: 交集, strength: 5, why: 四级应急响应}
+  - {fw: BNK_ITRM, clause: "44", rel: 交集, strength: 5, why: 银行项目：事故管理与处置机制}
+  - {fw: PWR_NSM, clause: "23", rel: 交集, strength: 5, why: 电力项目：事件发生后启动预案并报告}
+  - {fw: PWR_SCADA, clause: "29", rel: 交集, strength: 4, why: 电力项目：调度机构统一指挥应急处置}
   SOC.PRC.03:
   - {fw: ISO27001, clause: A.5.7, rel: 交集, strength: 8, why: 威胁情报收集与分析}
   - {fw: CSF, clause: ID.RA-02, rel: 交集, strength: 7, why: 从共享渠道获取情报}
@@ -160,6 +167,7 @@ mappings:
   - {fw: GBT39204, clause: "10.3", rel: 交集, strength: 6, why: 攻防演练}
   - {fw: NIRP, clause: "6.2", rel: 交集, strength: 5, why: 定期组织预案演练}
   - {fw: CAC_IR, clause: "8", rel: 交集, strength: 5, why: 处置结束后总结分析}
+  - {fw: PWR_NSM, clause: "21", rel: 交集, strength: 4, why: 电力项目：应急预案与演练}
   SOC.PRC.06:
   - {fw: ISO27001, clause: A.8.16, rel: 交集, strength: 5, why: 主动发现异常活动}
   - {fw: ISO27001, clause: A.5.7, rel: 交集, strength: 4, why: 情报驱动的狩猎假设}
@@ -232,6 +240,8 @@ mappings:
   - {fw: MLPS_CLOUD, clause: "8.2.5.1", rel: 交集, strength: 5, why: 云资源日志集中收集}
   - {fw: CSL, clause: "23", rel: 交集, strength: 6, why: 监测、记录运行状态与事件}
   - {fw: GBT39204, clause: "9.2", rel: 交集, strength: 7, why: 持续监测关键业务与资产}
+  - {fw: BNK_ITRM, clause: "46", rel: 交集, strength: 3, why: 银行项目：系统连续监控与预警}
+  - {fw: PWR_SCADA, clause: "17", rel: 交集, strength: 5, why: 电力项目：网络安全监测预警与探针部署}
   SOC.TEC.02:
   - {fw: ISO27001, clause: A.8.16, rel: 交集, strength: 7, why: 异常行为监视}
   - {fw: CSF, clause: DE.AE-02, rel: 交集, strength: 6, why: 检测逻辑支撑事态分析}
@@ -367,6 +377,7 @@ mappings:
   - {fw: MLPS, clause: "8.1.7.5", rel: 交集, strength: 5, why: 定期安全检查与统计}
   - {fw: MLPS, clause: "8.1.10.5", rel: 交集, strength: 3, why: 定期风险评估与核查}
   - {fw: CII_REG, clause: "15", rel: 交集, strength: 4, why: 建立评价考核制度}
+  - {fw: BNK_BCM, clause: "60", rel: 交集, strength: 3, why: 银行项目：运营中断风险预警指标}
   SOC.MET.02:
   - {fw: ISO27001, clause: "9.3", rel: 交集, strength: 7, why: 管理评审}
   - {fw: CSF, clause: GV.OV-01, rel: 交集, strength: 6, why: 结果评审支撑决策}
@@ -375,6 +386,7 @@ mappings:
   - {fw: MLPS, clause: "8.1.6.4", rel: 交集, strength: 5, why: 制度定期论证与评审}
   - {fw: CII_REG, clause: "13", rel: 交集, strength: 5, why: 主要负责人对安全保护负总责}
   - {fw: CII_REG, clause: "16", rel: 交集, strength: 4, why: 安全机构参与相关决策}
+  - {fw: PWR_NSM, clause: "20", rel: 交集, strength: 3, why: 电力项目：信息通报与定期报告}
   SOC.MET.03:
   - {fw: ISO27001, clause: "10.1", rel: 交集, strength: 7, why: 持续改进}
   - {fw: CSF, clause: ID.IM-01, rel: 交集, strength: 6, why: 从评价中识别改进}
@@ -430,6 +442,7 @@ mappings:
   - {fw: SP80061, clause: DE.AE-04, rel: 交集, strength: 6, why: 评估事件影响与范围}
   - {fw: GBT20986, clause: "6", rel: 交集, strength: 7, why: 按影响对象、损失与危害分级}
   - {fw: CAC_IR, clause: "7", rel: 交集, strength: 6, why: 报告含影响和危害}
+  - {fw: BNK_BCM, clause: "66", rel: 交集, strength: 5, why: 银行项目：事件影响评估与定级}
   IRE.INC.03:
   - {fw: ISO27001, clause: A.5.27, rel: 交集, strength: 5, why: 从事件中学习}
   - {fw: CSF, clause: RS.AN-03, rel: 交集, strength: 8, why: 根因分析}
@@ -439,6 +452,7 @@ mappings:
   - {fw: CAC_IR, clause: "7", rel: 交集, strength: 6, why: 原因初步分析与溯源线索}
   - {fw: CAC_IR, clause: "8", rel: 交集, strength: 6, why: 总结报告含事件原因}
   - {fw: NIRP, clause: "5", rel: 交集, strength: 5, why: 调查与评估}
+  - {fw: PWR_NSM, clause: "23", rel: 交集, strength: 4, why: 电力项目：事件调查评估}
   IRE.BNK.01:
   - {fw: ISO27001, clause: A.5.29, rel: 交集, strength: 4, why: 中断期间的安全}
   - {fw: CSF, clause: DE.AE-04, rel: 交集, strength: 5, why: 影响估计}
@@ -476,6 +490,7 @@ mappings:
   - {fw: MLPS_CLOUD, clause: "8.2.3.1", rel: 交集, strength: 7, why: 云边界访问控制策略}
   - {fw: CSL, clause: "23", rel: 交集, strength: 5, why: 防范网络攻击、侵入的措施}
   - {fw: GBT39204, clause: "7.5", rel: 交集, strength: 5, why: 安全通信网络}
+  - {fw: PWR_SCADA, clause: "15", rel: 交集, strength: 5, why: 电力项目：分区边界防护}
   IRE.PRO.02:
   - {fw: ISO27001, clause: A.8.8, rel: 交集, strength: 7, why: 技术脆弱性管理}
   - {fw: ISO27001, clause: A.8.9, rel: 交集, strength: 7, why: 配置管理}
@@ -555,6 +570,7 @@ mappings:
   - {fw: MLPS_CLOUD, clause: "8.2.5.1", rel: 交集, strength: 6, why: 云资源集中监测}
   - {fw: CSL, clause: "23", rel: 交集, strength: 7, why: 日志留存不少于六个月}
   - {fw: GBT39204, clause: "9.2", rel: 交集, strength: 6, why: 监测覆盖}
+  - {fw: PWR_SCADA, clause: "17", rel: 交集, strength: 5, why: 电力项目：运行状态与可疑行为监测}
   IRE.DET.03:
   - {fw: ISO27001, clause: A.5.7, rel: 交集, strength: 5, why: 威胁情报提供指标}
   - {fw: CSF, clause: DE.AE-07, rel: 交集, strength: 6, why: 情报融入分析}
@@ -579,6 +595,8 @@ mappings:
   - {fw: CII_REG, clause: "15", rel: 交集, strength: 6, why: 按国家及行业预案制定本单位预案}
   - {fw: GBT39204, clause: "11.2", rel: 交集, strength: 7, why: 应急预案和演练}
   - {fw: NIRP, clause: "2", rel: 交集, strength: 4, why: 组织机构与职责参考}
+  - {fw: BNK_ITRM, clause: "44", rel: 交集, strength: 5, why: 银行项目：事故管理与处置机制}
+  - {fw: PWR_NSM, clause: "21", rel: 交集, strength: 6, why: 电力项目：事件应急预案与演练}
   IRE.RSP.02:
   - {fw: ISO27001, clause: A.5.26, rel: 交集, strength: 6, why: 事件响应}
   - {fw: ISO27001, clause: A.5.28, rel: 交集, strength: 5, why: 证据收集}
@@ -595,6 +613,8 @@ mappings:
   - {fw: CSL, clause: "27", rel: 交集, strength: 5, why: 采取补救措施}
   - {fw: GBT39204, clause: "11.3", rel: 交集, strength: 6, why: 响应和处置}
   - {fw: CAC_IR, clause: "7", rel: 交集, strength: 5, why: 报告含现场保护情况}
+  - {fw: BNK_BCM, clause: "66", rel: 交集, strength: 4, why: 银行项目：响应事件并防止事态升级}
+  - {fw: PWR_NSM, clause: "23", rel: 交集, strength: 5, why: 电力项目：消除隐患防止危害扩大}
   IRE.RSP.03:
   - {fw: ISO27001, clause: A.5.6, rel: 交集, strength: 4, why: 与专业组织的联系}
   - {fw: CSF, clause: RS.MA-01, rel: 交集, strength: 6, why: 与第三方协同执行响应}
@@ -624,6 +644,7 @@ mappings:
   - {fw: SP80061, clause: RS.CO-02, rel: 交集, strength: 5, why: 通知内外部相关方}
   - {fw: CII_REG, clause: "13", rel: 交集, strength: 6, why: 主要负责人领导重大事件处置}
   - {fw: NIRP, clause: "4.2", rel: 交集, strength: 5, why: 分级响应与决策}
+  - {fw: BNK_BCM, clause: "67", rel: 交集, strength: 4, why: 银行项目：应急处置措施与对外沟通}
   IRE.BNK.02:
   - {fw: ISO27001, clause: A.5.26, rel: 交集, strength: 3, why: 业务侧风险处置}
   - {fw: CSF, clause: RS.MI-01, rel: 交集, strength: 4, why: 交易风险遏制}
@@ -682,6 +703,9 @@ mappings:
   - {fw: MLPS_CLOUD, clause: "8.2.4.4", rel: 交集, strength: 4, why: 镜像与快照恢复}
   - {fw: CSL, clause: "36", rel: 交集, strength: 5, why: 重要系统和数据库容灾备份}
   - {fw: GBT39204, clause: "11.3", rel: 交集, strength: 5, why: 响应处置含恢复}
+  - {fw: BNK_ITRM, clause: "52", rel: 交集, strength: 5, why: 银行项目：系统恢复措施}
+  - {fw: PWR_NSM, clause: "24", rel: 交集, strength: 5, why: 电力项目：容灾备份制度}
+  - {fw: PWR_SCADA, clause: "28", rel: 交集, strength: 5, why: 电力项目：系统备用恢复与恢复性测试}
   IRE.REC.02:
   - {fw: ISO27001, clause: A.5.29, rel: 交集, strength: 6, why: 中断期间的安全}
   - {fw: ISO27001, clause: A.5.30, rel: 交集, strength: 7, why: 业务连续性信息通信就绪}
@@ -691,6 +715,7 @@ mappings:
   - {fw: SP80061, clause: RC.RP-04, rel: 交集, strength: 6, why: 结合关键功能确定恢复规范}
   - {fw: CSL, clause: "36", rel: 交集, strength: 5, why: 容灾备份}
   - {fw: NIRP, clause: "6.1", rel: 交集, strength: 4, why: 日常预防含容灾备份}
+  - {fw: BNK_BCM, clause: "25", rel: 交集, strength: 6, why: 银行项目：恢复时间目标与恢复点目标}
   IRE.REC.03:
   - {fw: CSF, clause: RC.RP-05, rel: 交集, strength: 8, why: 恢复资产完整性校验}
   - {fw: CSF, clause: RC.RP-06, rel: 交集, strength: 5, why: 宣告恢复结束}
@@ -752,6 +777,9 @@ mappings:
   - {fw: CAC_IR, clause: "7", rel: 交集, strength: 8, why: 报告内容与补报}
   - {fw: CSL, clause: "27", rel: 交集, strength: 6, why: 向有关主管部门报告}
   - {fw: CII_REG, clause: "18", rel: 交集, strength: 7, why: 重大事件向保护工作部门报告}
+  - {fw: PBOC_IR, clause: "15", rel: 交集, strength: 7, why: 银行项目：事发报告时限}
+  - {fw: PBOC_IR, clause: "19", rel: 交集, strength: 6, why: 银行项目：报告内容要素}
+  - {fw: PWR_NSM, clause: "23", rel: 交集, strength: 6, why: 电力项目：事件按规定向主管部门报告}
   IRE.RPT.03:
   - {fw: CSF, clause: RC.CO-04, rel: 交集, strength: 7, why: 按批准口径公开通报}
   - {fw: CSF, clause: RC.CO-03, rel: 交集, strength: 4, why: 恢复进展沟通}
@@ -797,6 +825,8 @@ mappings:
   - {fw: CAC_IR, clause: "8", rel: 交集, strength: 8, why: 处置结束 30 日内总结报告}
   - {fw: NIRP, clause: "5", rel: 交集, strength: 6, why: 调查与总结评估}
   - {fw: GBT39204, clause: "11.4", rel: 交集, strength: 5, why: 重新识别}
+  - {fw: PBOC_IR, clause: "17", rel: 交集, strength: 6, why: 银行项目：事后调查总结报告}
+  - {fw: BNK_BCM, clause: "89", rel: 交集, strength: 4, why: 银行项目：中断事件评估总结报送}
   IRE.GOV.02:
   - {fw: ISO27001, clause: A.6.3, rel: 交集, strength: 5, why: 培训与意识}
   - {fw: ISO27001, clause: A.5.24, rel: 交集, strength: 4, why: 响应准备含演练}
@@ -811,6 +841,7 @@ mappings:
   - {fw: NIRP, clause: "6.2", rel: 交集, strength: 6, why: 每年至少一次预案演练}
   - {fw: NIRP, clause: "6.4", rel: 交集, strength: 5, why: 培训}
   - {fw: GBT39204, clause: "11.2", rel: 交集, strength: 6, why: 应急预案和演练}
+  - {fw: PWR_NSM, clause: "21", rel: 交集, strength: 6, why: 电力项目：事件应急预案与演练}
   IRE.GOV.03:
   - {fw: ISO27001, clause: A.5.25, rel: 交集, strength: 6, why: 事态评估与分级准则}
   - {fw: CSF, clause: RS.MA-03, rel: 交集, strength: 6, why: 事件分类与优先级}
