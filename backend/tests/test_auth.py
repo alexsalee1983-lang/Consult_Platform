@@ -217,6 +217,15 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
     ("GET", "/api/projects/BANK-A/change-orders"),             # 五期 A73 需求页：变更单、决定记录、修订指令
     ("POST", "/api/projects/BANK-A/change-orders/1/decide"),
+    ("GET", "/api/projects/BANK-A/meetings"),                   # 六期 A103 客户会议回流
+    ("POST", "/api/projects/BANK-A/meetings"),
+    ("GET", "/api/projects/BANK-A/meetings/1"),
+    ("POST", "/api/projects/BANK-A/meetings/1/items/1"),
+    ("POST", "/api/projects/BANK-A/meetings/1/minutes"),
+    ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
+    ("GET", "/api/projects/BANK-A/meetings/1/preview"),
+    ("POST", "/api/projects/BANK-A/meetings/1/confirm"),
+    ("GET", "/api/projects/BANK-A/meeting-events"),
     ("GET", "/api/projects/BANK-A/decisions"),
     ("GET", "/api/projects/BANK-A/revision-instructions"),
     ("GET", "/api/projects/BANK-A/profile"),                   # 五期 A56 项目画像
