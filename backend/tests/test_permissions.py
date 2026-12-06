@@ -325,6 +325,11 @@ MATRIX = [
     (("PUT", "/api/projects/GRID-B/intake/card", {"fields": {}}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/intake/authorizations", {"kind": "x", "signed_on": "2026-11-01"}),
      (422, 404, 403, 403, 403)),
+    # 六期 A104：授权台账只读成员可看；签字页核验、承诺签回日期只给项目经理（403 在 test_intake_a104 里测），非成员 404
+    (("GET", "/api/projects/BANK-A/intake/authorizations", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/intake/authorizations", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/intake/signature", None), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/intake/promise", {"due": "2026-12-10"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/early-start/approve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/early-starts", None), (403, 403, 403, 403, 403)),
     # 项目定制项（四期 A30）：成员可看可提，非成员和别的项目的定制项 404；结构类审批只给项目经理，在 test_customizations 里测
@@ -820,6 +825,7 @@ def test_client_data_entries_refused_until_authorized(action, tier):
     try:
         status, detail = _call(action, code, username)
         assert status == 422 and "授权台账" in detail, (status, detail)
+        assert detail.startswith("授权书未签回"), detail                          # 六期 A104 统一提示
         rows = _auth_blocks(code, action)
         assert rows and all("authorization_missing" in r.detail for r in rows)
         assert all(SECRET_TEXT not in r.detail for r in _rows_of(code))          # 审计不记原文
