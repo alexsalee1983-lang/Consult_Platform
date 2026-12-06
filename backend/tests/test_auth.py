@@ -191,6 +191,13 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/analysis-desk/findings/F-01"),
     ("GET", "/api/projects/BANK-A/gap-judgement"),   # 六期 A112 差距判定清单
     ("POST", "/api/projects/BANK-A/gap-judgement/F-01"),
+    ("GET", "/api/projects/BANK-A/policy-pack"),   # 六期 A116 D6 制度包清单页
+    ("POST", "/api/projects/BANK-A/policy-pack/add"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/remove"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/rename"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/mark"),
+    ("POST", "/api/projects/BANK-A/policy-pack/comments"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/comments/W0-1/decide"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
     ("GET", "/api/projects/BANK-A/stages"),

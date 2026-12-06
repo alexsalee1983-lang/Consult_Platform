@@ -247,6 +247,14 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/gap-judgement", None), (200, 404, 403, 403, 403)),   # 六期 A112 差距判定清单
     (("GET", "/api/projects/GRID-B/gap-judgement", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gap-judgement/F-01", {"action": "evidence"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/policy-pack", None), (200, 404, 403, 403, 403)),   # 六期 A116 制度包清单页
+    (("GET", "/api/projects/GRID-B/policy-pack", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/policy-pack/add", {"file_key": "SOC-F04"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/policy-pack/files/1/remove", {"reason": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/policy-pack/files/1/rename", {"title": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/policy-pack/files/1/mark", {"state": "reviewed"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/policy-pack/files/1/comments/W0-1/decide", {"choice": "keep"}),
+     (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/cards/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/cards/999999/spot-check", {"passed": False}), (404, 404, 403, 403, 403)),
     # 三期 A15 写稿助手：项目成员可用（演示模式流式返回），非成员 404
