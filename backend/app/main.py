@@ -21,6 +21,7 @@ from .api import requirements as requirements_api   # 五期 A73 需求页后端
 from .api import materials as materials_api   # 六期 A108 资料与自评回收
 from .api import meetings as meetings_api   # 六期 A103 客户会议回流
 from .api import kickoff_pack as kickoff_pack_api   # 六期 A102 启动包会前版
+from .api import pm_line as pm_line_api   # 六期 A122 项目管理横线
 from .api import profile as profile_api   # 五期 A56
 from .api import deliverable_files as deliverable_files_api   # 五期 A61
 from .api import rework as rework_api   # 四期 A35
@@ -28,6 +29,7 @@ from .api import intake as intake_api   # 四期 A32
 from .api import component_return   # 四期 A43
 from .api import consultant_aids   # 四期 A32
 from .api import contract_checks as contract_checks_api   # 四期 A40
+from .api import acceptance_check as acceptance_check_api   # 六期 A119
 from .api import client_docs as client_docs_api   # 四期 A42
 from .api import comments as comments_api   # 五期 A22
 from .api import disposal as disposal_api   # 六期 A120
@@ -132,6 +134,7 @@ app.include_router(requirements_api.router)
 app.include_router(meetings_api.router)
 app.include_router(materials_api.router)
 app.include_router(kickoff_pack_api.router)
+app.include_router(pm_line_api.router)
 app.include_router(profile_api.router)
 app.include_router(deliverable_files_api.router)
 app.include_router(rework_api.router)
@@ -139,6 +142,7 @@ app.include_router(intake_api.router)
 app.include_router(consultant_aids.router)
 app.include_router(component_return.router)
 app.include_router(contract_checks_api.router)
+app.include_router(acceptance_check_api.router)
 app.include_router(client_docs_api.router)
 app.include_router(comments_api.router)
 app.include_router(disposal_api.router)

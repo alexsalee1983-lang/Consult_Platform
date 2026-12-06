@@ -109,6 +109,8 @@ def target(db: Session, p: Project, groups: dict[int, list[Deliverable]] | None 
     while k < LAST and _done(groups[k]):
         if k == 0 and gate1_exit_missing(db, p):     # 五期 A79：关口 1 退出还要客户范围确认单签字凭证
             break
+        if k == 1 and phase2_exit_missing(db, p):    # 六期 A111：调研 → 分析要 D3 事实清单客户确认全部闭环
+            break
         k += 1
     return max(k, p.phase)
 
@@ -122,6 +124,15 @@ def gate1_exit_missing(db: Session, p: Project) -> list[str]:
         return []
     from . import client_docs
     return [] if any(x.kind == "scope" for x in client_docs.list_proofs(db, p)) else [SCOPE_PROOF_MISSING]
+
+
+def phase2_exit_missing(db: Session, p: Project) -> list[str]:
+    """调研 → 分析除签署外还差的事（六期 A111）：D3 事实清单客户确认未闭环。新流程（intake）项目，
+    或开过客户确认轮次的项目才查；旧流程没开过的返回空。"""
+    from . import d3_confirm
+    if not p.intake and not d3_confirm.rounds(db, p):
+        return []
+    return d3_confirm.missing(db, p)
 
 
 def scan(db: Session, project: Project | None = None) -> list[str]:
@@ -248,7 +259,7 @@ def overview(db: Session, p: Project) -> dict:
               for i, name in enumerate(PHASES)]
     cur = p.phase if 0 <= p.phase < len(PHASES) else 0
     return {"current": PHASES[cur], "target": PHASES[target(db, p, groups)], "phases": phases,
-            "exit_missing": gate1_exit_missing(db, p) if cur == 0 else []}
+            "exit_missing": gate1_exit_missing(db, p) if cur == 0 else phase2_exit_missing(db, p) if cur == 1 else []}
 
 
 def _end_week(when: str, start: date | None) -> int | None:

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
-from ..kb import demand_discovery, expert_signoff, link_pool, reconcile, sign_calibration
+from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, reconcile, sign_calibration
 from ..models import User
 from ..services import guard
 
@@ -163,3 +163,15 @@ def sign_slots(ref_id: int, body: SlotSignIn, db: Session = Depends(get_db), use
 def review_domains(body: DomainReviewIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     items = [x.model_dump(exclude_none=True) for x in body.items]
     return _signoff(lambda: expert_signoff.review_domains(db, user, items))
+
+
+# ---- 六期 B61：黄金样例自动提名（app/kb/golden_nominate.py）：知识管理员、知识专家看；只有知识专家能认可 ----
+@router.get("/health/golden", dependencies=_KB)
+def get_golden(db: Session = Depends(get_db)) -> dict:
+    return golden_nominate.listing(db)
+
+
+@router.post("/health/golden/{ref_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
+def decide_golden(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)) -> dict:
+    return _run(lambda: golden_nominate.decide(db, user, ref_id, body.decision))
