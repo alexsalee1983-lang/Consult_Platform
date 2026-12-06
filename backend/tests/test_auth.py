@@ -227,6 +227,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
     ("POST", "/api/projects/BANK-A/meetings/1/confirm"),
+    ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
+    ("POST", "/api/projects/BANK-A/closing-report/draft"),
+    ("POST", "/api/projects/BANK-A/closing-report/write"),
     ("GET", "/api/projects/BANK-A/meeting-events"),
     ("GET", "/api/projects/BANK-A/decisions"),
     ("GET", "/api/projects/BANK-A/revision-instructions"),

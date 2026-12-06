@@ -352,6 +352,8 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/revision-instructions", None), (404, 404, 403, 403, 403)),
     # 客户会议回流（六期 A103）：成员可看可点选，非成员 404；确认只给项目经理（普通成员 403 在 test_meetings_a103 里测）
     (("GET", "/api/projects/BANK-A/meetings", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/closing-report", None), (200, 404, 403, 403, 403)),    # 六期 A118
+    (("GET", "/api/projects/GRID-B/closing-report", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/meetings", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meetings/999999", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/items/1", {"result": "confirm"}), (404, 404, 403, 403, 403)),
