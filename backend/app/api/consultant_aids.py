@@ -9,6 +9,10 @@ GET  /api/projects/{code}/analysis-desk                                五期 A7
 POST /api/projects/{code}/analysis-desk/findings/{fid}                 五期 A74 对发现下判断：认可 / 例外说明 / 改口径（analysis_desk.py）
 GET  /api/projects/{code}/gap-judgement?all=                          六期 A112 差距判定清单：默认只看“需你看”，附发现卡（gap_judgement.py）
 POST /api/projects/{code}/gap-judgement/{fid}                          六期 A112 人点选判定或再补证
+GET  /api/projects/{code}/tradeoffs                                    六期 A114 方案取舍：已知约束、取舍题、已定结果（tradeoffs.py）
+POST /api/projects/{code}/tradeoffs/generate                           六期 A114 Agent 逐题给 2～3 个选项与利弊（后台任务）
+GET  /api/projects/{code}/tradeoffs/{id}/preview?choice=               六期 A114 选某项对 D5 / D6 / D7 的影响预览（不落库）
+POST /api/projects/{code}/tradeoffs/{id}                               六期 A114 人选并可写一句理由
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/kb-suggest?q=   编辑器知识侧栏：条款、公司做法、黄金样例
 
 规则见 app/project/word_return.py、card_evidence.py、kb_suggest.py。
@@ -23,7 +27,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..kb import search
 from ..models import Confirmation, User
-from ..project import analysis_desk, card_cap, card_evidence, card_model, gap_judgement, kb_suggest, word_return
+from ..project import analysis_desk, card_cap, card_evidence, card_model, gap_judgement, kb_suggest, tradeoffs, word_return
 from ..project import deliverables as dsvc
 
 router = APIRouter(prefix="/api/projects", tags=["consultant-aids"], dependencies=[Depends(require_business)])
@@ -112,6 +116,40 @@ def gap_judgement_act(code: str, fid: str, body: GapJudgeIn, db: Session = Depen
     try:
         return gap_judgement.act(db, user, p, fid, body.action, body.conclusion)
     except gap_judgement.GapJudgementError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/{code}/tradeoffs")
+def tradeoffs_view(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return tradeoffs.view(db, project_for_member(db, code, user))
+
+
+@router.post("/{code}/tradeoffs/generate", status_code=202)
+def tradeoffs_generate(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return {"job_id": tradeoffs.start(db, user, project_for_member(db, code, user))}
+
+
+@router.get("/{code}/tradeoffs/{cid}/preview")
+def tradeoffs_preview(code: str, cid: int, choice: str = Query(default=""), db: Session = Depends(get_db),
+                      user: User = Depends(current_user)) -> dict:
+    try:
+        return tradeoffs.preview(db, project_for_member(db, code, user), cid, choice)
+    except tradeoffs.TradeoffError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+class TradeoffIn(BaseModel):
+    choice: str
+    reason: str = ""
+
+
+@router.post("/{code}/tradeoffs/{cid}")
+def tradeoffs_choose(code: str, cid: int, body: TradeoffIn, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return tradeoffs.question_out(tradeoffs.choose(db, user, p, cid, body.choice, body.reason))
+    except tradeoffs.TradeoffError as e:
         raise HTTPException(e.status, e.detail) from e
 
 
