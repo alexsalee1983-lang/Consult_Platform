@@ -101,19 +101,41 @@ if ! docker compose up -d --build >"$LOGDIR/up.log" 2>&1; then
   tail -20 "$LOGDIR/up.log" > "$LOGDIR/failed.txt"
   env_fail "docker compose up --build 失败（见 up.log）"
 fi
+# >>> wait_healthy
+# 测试机整套启动的健康等待（#787），由 pr_test.sh source。
+# wait_healthy <网址> <超时秒> <日志目录>：/api/health 返回 200 且 compose 里没有 starting/unhealthy/restarting 容器即成功（返回 0）；
+# 每轮把 curl 退出码、HTTP 码、未健康容器写进 health.log；超时返回 1，failed.txt 里放最后几轮探测和未健康容器的日志。
+# HEALTH_STEP：探测间隔秒，默认 5。
+wait_healthy() {
+  local base="$1" timeout="$2" logdir="$3" step="${HEALTH_STEP:-5}" t=0 code rc bad
+  : > "$logdir/health.log"
+  while :; do
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$base/api/health")"; rc=$?
+    bad="$(docker compose ps --format '{{.Name}} {{.State}} {{.Health}}' 2>/dev/null \
+      | grep -E 'starting|unhealthy|restarting' | awk '{print $1}' | tr '\n' ' ')"
+    echo "$(date +%T) curl=$rc http=$code 未健康=[${bad% }]" >> "$logdir/health.log"
+    if [ "$rc" = 0 ] && [ "$code" = 200 ] && [ -z "$bad" ]; then return 0; fi
+    t=$((t + step)); [ "$t" -ge "$timeout" ] && break
+    sleep "$step"
+  done
+  {
+    echo "== 最后几轮探测（全部见 health.log）"; tail -5 "$logdir/health.log"
+    for c in $bad; do echo "== 容器 $c 日志"; docker logs --tail 50 "$c" 2>&1; done
+    if [ "$code" != 200 ]; then
+      for s in backend frontend; do echo "== 服务 $s 日志"; docker compose logs --no-color --tail 50 "$s" 2>&1; done
+    fi
+  } > "$logdir/failed.txt"
+  return 1
+}
+# <<< wait_healthy
 BASE="http://localhost:$PORT"
-ok=0
-for _ in $(seq 1 90); do
-  bad="$(docker compose ps --format '{{.Name}} {{.Health}}' 2>/dev/null | grep -c -E 'starting|unhealthy')"
-  if curl -s -o /dev/null --max-time 5 "$BASE/api/health" && [ "$bad" = "0" ]; then ok=1; break; fi
-  sleep 5
-done
+HEALTH_TIMEOUT="${PR_TEST_HEALTH_TIMEOUT:-450}"   # 本机配置项（#787），默认 7.5 分钟
+wait_healthy "$BASE" "$HEALTH_TIMEOUT" "$LOGDIR"; ok=$?
 docker compose ps > "$LOGDIR/ps.log" 2>&1
-if [ "$ok" = 1 ]; then
+if [ "$ok" = 0 ]; then
   row "整套启动并健康" 通过 "项目 $COMPOSE_PROJECT_NAME，端口 $PORT"
 else
-  docker compose logs --no-color backend 2>&1 | tail -50 > "$LOGDIR/failed.txt"
-  env_fail "服务 7.5 分钟内未全部健康"
+  env_fail "服务 $HEALTH_TIMEOUT 秒内未全部健康（health.log、failed.txt）"
 fi
 
 # 3. 冒烟
