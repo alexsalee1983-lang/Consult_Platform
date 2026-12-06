@@ -3,6 +3,8 @@
 GET  /api/projects/{code}/survey/questions                 按项目画像选出的题目
 GET  /api/projects/{code}/survey/packs                     调研包清单（不含题面）
 POST /api/projects/{code}/survey/packs/{pack}/results      导入回传：封闭题转待确认事实，矛盾标出；不过检查整批 422
+GET  /api/projects/{code}/survey/packs/{pack}/client.xlsx  交给客户的问卷 Excel（封面、进度页、分领域、下拉、隐藏编号；六期 A107）
+GET  /api/projects/{code}/survey/materials/client.xlsx     交给客户的资料清单 Excel（同一版式；六期 A107）
 GET  /api/projects/{code}/survey/facts                     事实确认单（含开放题回答）
 POST /api/projects/{code}/survey/facts/{id}/confirm        确认一条事实（只记确认人角色）
 GET  /api/projects/{code}/survey/pool                      答案池：按题号汇聚，带来源渠道、可信度、题状态（四期 E3①）
@@ -37,6 +39,7 @@ from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..models.survey import SurveyAnswer
 from ..models.survey import SelfEvalPack
+from ..project import client_excel
 from ..project import selfeval as se
 from ..project import agenda as agenda_svc
 from ..project import d2pack
@@ -157,6 +160,30 @@ def list_packs(code: str, db: Session = Depends(get_db), user: User = Depends(cu
     p = project_for_member(db, code, user)
     return [PackOut(code=k.code, pack_hash=k.pack_hash, tier=k.tier, questions=len(k.qids), created_by=k.created_by,
                     created_at=k.created_at, returned=k.returned) for k in svc.list_packs(db, p)]
+
+
+def _xlsx_response(name: str, data: bytes) -> Response:
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=\"client.xlsx\"; filename*=UTF-8''{quote(name)}"})
+
+
+@router.get("/{code}/survey/packs/{pack}/client.xlsx")
+def client_questionnaire(code: str, pack: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """六期 A107：交给客户的问卷 Excel；导回由 A108 用 client_excel.read_back 按隐藏编号对上。"""
+    p = project_for_member(db, code, user)
+    try:
+        return _xlsx_response(*client_excel.export_questionnaire(db, user, p, pack))
+    except svc.SurveyError as e:
+        _raise(e)
+
+
+@router.get("/{code}/survey/materials/client.xlsx")
+def client_materials(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = project_for_member(db, code, user)
+    try:
+        return _xlsx_response(*client_excel.export_materials(db, user, p))
+    except svc.SurveyError as e:
+        _raise(e)
 
 
 @router.post("/{code}/survey/packs/{pack}/results", response_model=ResultsOut, status_code=201)
