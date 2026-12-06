@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
+import { Steps } from "./NewProject.jsx";
 
 // 四期 A32：合同要点卡（含授权台账），放在“输入”页最上面；新建项目第二、三步也在这里做。
 // 规则见 app/project/intake.py：字段状态四选一；已核对的卡不改（补充协议或合同到达上传出新版本）；
 // 附件一、附件三（严格档附件二）签署前客户资料一律拒收。只放人要做的事（负责人 11-27），后台抽取不展示过程。
 const STATE_CLS = { verified: "c-g", unstated: "c-n", clarify: "c-a", extra: "c-v" };
 const UPLOAD_KINDS = ["contract", "supplement", "award", "letter", "proposal", "presales", "email"];
+
+// 六期 A100：抽取带入的字段显示“已带入，来源合同第 n 条，可改”
+export function srcText(source) {
+  if (!source) return "";
+  return source === "项目经理填写" ? source : `已带入，来源${source}，可改`;
+}
 
 export function defaultState(v) {
   return v.state || (v.value ? "verified" : "unstated");
@@ -59,8 +66,8 @@ export default function Intake({ code, step, onChange }) {
           {card?.provisional && <span className="chip c-a" style={{ marginLeft: 8 }}>先行启动 · 待合同确认</span>}
           {card?.status === "checked" && <span className="chip c-g" style={{ marginLeft: 8 }}>已核对</span>}
         </h2>
-        {step > 0 && <span className="sub">新建项目 · 第 {step} 步，共 3 步</span>}
       </div>
+      {step > 0 && <Steps at={card?.status === "checked" ? 3 : 2} />}
       {es && !es.contract_signed && (
         <div className={`chip ${es.overdue ? "c-r" : "c-a"}`} role="status">
           先行启动第 {es.days} 天 · 合同未签{es.approved ? "" : " · 待部门负责人确认"}{es.overdue ? ` · 已满 ${es.escalate_days} 天，已提醒部门负责人` : ""}
@@ -105,7 +112,7 @@ export default function Intake({ code, step, onChange }) {
                     onChange={(e) => setVals({ ...vals, [f.key]: { ...vals[f.key], state: e.target.value } })}>
                     {Object.entries(st.states).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
                   </select></td>
-                  <td className="sub">{card?.fields?.[f.key]?.source || ""}</td>
+                  <td className="sub">{srcText(card?.fields?.[f.key]?.source)}</td>
                 </tr>
               ))}
             </tbody>
@@ -126,9 +133,18 @@ export default function Intake({ code, step, onChange }) {
               <div key={f.key} className="in-kv-tile">
                 <div className="sb"><span className="sub">{f.name}</span><span className={`chip ${STATE_CLS[v.state] || "c-n"}`}>{st.states[v.state] || "未标"}</span></div>
                 <div className="in-kv-v">{v.value || <span className="sub">—</span>}</div>
+                {v.source && <div className="sub">来源：{v.source}</div>}
               </div>
             );
           })}
+        </div>
+      )}
+
+      <ContractOutputs st={st} />
+      {step > 0 && isManager && card?.status === "checked" && (
+        <div className="row" style={{ flexWrap: "wrap" }}>
+          <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/settings?new=1`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>第 3 步 · 定项目经理与成员</Link>
+          <Link className="btnp" to={`/project/${encodeURIComponent(code)}`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>第 4 步 · 创建完成，进入项目</Link>
         </div>
       )}
 
@@ -155,7 +171,7 @@ export default function Intake({ code, step, onChange }) {
       </table>
       {isManager && (
         <div className="row" style={{ flexWrap: "wrap" }}>
-          <span className="sub">第 3 步 · 登记授权</span>
+          <span className="sub">登记授权</span>
           <select className="inp" aria-label="授权类型" value={auth.kind} onChange={(e) => setAuth({ ...auth, kind: e.target.value })}>
             {st.ledger.map((x) => <option key={x.kind} value={x.kind}>{x.name}</option>)}
           </select>
@@ -170,5 +186,53 @@ export default function Intake({ code, step, onChange }) {
       )}
       <div className="sub">台账只记签署状态，不存附件正文；变更留历史（共 {st.history.length} 条）。</div>
     </section>
+  );
+}
+
+// 六期 A100：合同交付件与验收标准逐条（⑲ 验收对照）、存疑进“请您确认”A 类、初版主计划（示意 36 ①）
+export function ContractOutputs({ st }) {
+  const items = st.items || [];
+  const conf = st.kickoff_confirm || [];
+  const plan = st.plan;
+  if (!st.card && !items.length) return null;
+  return (
+    <>
+      {items.length > 0 && (
+        <>
+          <h3 className="h2" style={{ fontSize: 15 }}>交付件与验收标准<span className="sub"> 逐条抽取，验收时逐条对照</span></h3>
+          <table className="tbl" aria-label="合同交付件">
+            <thead><tr><th>合同交付件</th><th>验收标准</th><th>对应平台交付件</th></tr></thead>
+            <tbody>
+              {items.map((x) => (
+                <tr key={x.name}>
+                  <td>{x.name}</td>
+                  <td>{x.acceptance || <span className="sub">未写</span>}</td>
+                  <td>{x.pm_task ? <span className="chip c-a">平台无对应，标为项目管理任务</span> : <span title={x.titles.join("、")}>{x.mapped_to}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {items[0]?.source && <div className="sub">已带入，来源{items[0].source}，可在要点卡里改。</div>}
+        </>
+      )}
+      {conf.length > 0 && (
+        <div className="chip c-a" role="status" aria-label="存疑">
+          存疑 {conf.length} 处，已加入启动会“请您确认”A 类：{conf.map((x) => `${x.item}（${x.suggestion}）`).join("；")}
+        </div>
+      )}
+      {plan && plan.rows.length > 0 && (
+        <details>
+          <summary className="sub">初版主计划已按 {plan.weeks} 周（{plan.weeks_source}）和产品基线排好，自 {plan.start} 起，启动会后会重排</summary>
+          <table className="tbl" aria-label="初版主计划">
+            <thead><tr><th>交付件</th><th>阶段</th><th>周次</th><th>起草日</th><th>完成日</th></tr></thead>
+            <tbody>
+              {plan.rows.map((r) => (
+                <tr key={r.code}><td>{r.code} {r.title}</td><td>{r.stage}</td><td>{r.weeks}</td><td className="mono">{r.draft_on}</td><td className="mono">{r.due_on}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+    </>
   );
 }

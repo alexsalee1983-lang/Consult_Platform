@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from dataclasses import dataclass
 
@@ -24,7 +25,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.db import SessionLocal, utcnow
 from ..core.permissions import project_for_member
-from ..models import KbUpload, User
+from ..models import KbGap, KbUpload, User
 from ..services import guard, jobs, storage
 from . import parse
 
@@ -48,6 +49,29 @@ def _ext(filename: str) -> str:
     return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
 
+EXTERNAL_PREFIX = "外:"                               # 平台外项目：source_project 记 外:<客户代号>
+CLIENT_CODE = re.compile(r"[A-Z0-9][A-Z0-9-]{0,23}")
+WANTED_NEEDS = ("方法", "实践", "样例")               # 投料能补的缺口；法规标准走自动采集，不在投料箱求
+WANTED_MAX = 3
+
+
+def wanted_gap(db: Session, gap_id: int) -> KbGap | None:
+    g = db.get(KbGap, gap_id)
+    return g if g is not None and g.status == "open" and g.need in WANTED_NEEDS else None
+
+
+def wanted(db: Session) -> list[dict]:
+    """“现在最缺”：仍开着、投料能补的缺口按统一紧迫度取前 3（B70 对账缺口，gap_loop 落表）；只给缺口键，不含项目信息。"""
+    rows = db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.need.in_(WANTED_NEEDS))
+                      .order_by(KbGap.score.desc(), KbGap.demand.desc(), KbGap.id).limit(WANTED_MAX))
+    return [{"id": g.id, "label": gap_label(g.gap_key), "need": g.need, "demand": g.demand} for g in rows]
+
+
+def gap_label(key: str) -> str:
+    parts = key.split(":", 2)
+    return f"{parts[1]} · {parts[2]}" if key.startswith("slot:") and len(parts) == 3 else key
+
+
 def clean_filename(name: str) -> str:
     """只保留文件名本身（去掉路径），限制长度，去掉控制字符。"""
     name = name.replace("\\", "/").rsplit("/", 1)[-1]
@@ -56,12 +80,22 @@ def clean_filename(name: str) -> str:
 
 
 def submit(db: Session, user: User, filename: str, data: bytes, content_type: str = "",
-           project: str = "") -> IntakeResult:
-    """project：来源项目代号（选填，二期 P16），只能是自己所在的项目，否则同项目不存在一样 404。"""
+           project: str = "", *, client: str = "", gap: int = 0) -> IntakeResult:
+    """project：来源项目代号（选填，二期 P16），只能是自己所在的项目，否则同项目不存在一样 404。
+    六期 A96 投料箱极简：client 为平台外项目的客户代号（只收代号，不收名称），记为 外:<代号>，与平台项目代号不会撞；
+    gap 为“现在最缺”点“补这个”的缺口编号，须是仍开着、可投料补的缺口，否则 404；只进审计计数，挂到哪由平台核对。"""
     filename = clean_filename(filename)
-    project = project.strip()
+    project, client = project.strip(), client.strip().upper()
+    if project and client:
+        raise IntakeError(422, "平台上的项目不用投，结项时平台自动带走；平台外项目只填客户代号")
     if project:
         project_for_member(db, project, user)
+    if client:
+        if not CLIENT_CODE.fullmatch(client):
+            raise IntakeError(422, "客户代号只填字母、数字和短横线（如 MFG-C），不要填客户名称")
+        project = EXTERNAL_PREFIX + client
+    if gap and wanted_gap(db, gap) is None:
+        raise IntakeError(404, "这个缺口已补上或不存在")
     needs_ocr = False
     try:
         doc = parse.parse(filename, data, allow_ocr=False)
@@ -105,7 +139,7 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
     up.job_id = job_id
     db.commit()
     audit.record(db, actor=user.username, action="kb.intake", result="allowed", project_code=project,
-                 upload_id=up.id, ext=_ext(filename),
+                 upload_id=up.id, **({"gap_id": gap} if gap else {}), ext=_ext(filename),
                  size=len(data), sha256=sha[:16], job_id=job_id, hidden=doc.hidden, ocr=needs_ocr)
     return IntakeResult(up, job_id)
 
