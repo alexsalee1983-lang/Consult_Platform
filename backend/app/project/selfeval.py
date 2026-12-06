@@ -54,7 +54,8 @@ MISMATCH_RATIO, MISMATCH_MIN = 0.5, 3                    # 与资料、现场证
 XLSX_MAX, XLSX_UNZIPPED_MAX = 2 * 1024 * 1024, 20 * 1024 * 1024
 MAX_DUE_DAYS = 90
 STAGE_TEXT = {1: "明天到期，提醒客户交回", 2: "今天到期，提醒客户交回", 3: "逾期未交回，已升级项目经理"}
-NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+      "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
 
 
 @dataclass
@@ -329,6 +330,12 @@ def _no_dtd(raw: bytes) -> None:
 
 def read_xlsx(data: bytes) -> list[list[str]]:
     """读第一张表为字符串二维表；不是 xlsx、过大、含 DTD 的一律 SurveyError 422。"""
+    sheets = read_sheets(data)
+    return sheets[0][1] if sheets else []
+
+
+def read_sheets(data: bytes) -> list[tuple[str, list[list[str]]]]:
+    """按工作簿顺序读全部工作表为 (表名, 字符串二维表)（六期 A107 多表导回同用）；不是 xlsx、过大、含 DTD 的一律 422。"""
     bad = SurveyError(422, "不是有效的 Excel（.xlsx）文件")
     if len(data) > XLSX_MAX:
         raise SurveyError(422, "Excel 文件不超过 2MB")
@@ -337,42 +344,55 @@ def read_xlsx(data: bytes) -> list[list[str]]:
         if sum(i.file_size for i in z.infolist()) > XLSX_UNZIPPED_MAX:
             raise bad
         names = z.namelist()
-        sheets = sorted(n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n))
-        sheet = "xl/worksheets/sheet1.xml" if "xl/worksheets/sheet1.xml" in names else (sheets or [""])[0]
-        if not sheet:
-            raise bad
 
         def parse(name: str) -> ET.Element:
             raw = z.read(name)
             _no_dtd(raw)
             return ET.fromstring(raw)  # nosec B314  _no_dtd 已拒绝 DTD 与实体声明（防 XXE、实体膨胀）
 
+        order: list[tuple[str, str]] = []
+        if "xl/workbook.xml" in names and "xl/_rels/workbook.xml.rels" in names:
+            rels = {r.get("Id"): (r.get("Target") or "").lstrip("/") for r in parse("xl/_rels/workbook.xml.rels")}
+            for sh in parse("xl/workbook.xml").iter(f"{{{NS['m']}}}sheet"):
+                target = rels.get(sh.get(f"{{{NS['r']}}}id"), "")
+                target = target if target.startswith("xl/") else f"xl/{target}"
+                if target in names:
+                    order.append((sh.get("name") or "", target))
+        if not order:
+            order = [(n, n) for n in sorted((n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
+                                            key=lambda n: int(re.sub(r"\D", "", n)))]
+        if not order:
+            raise bad
         shared = ["".join(t.text or "" for t in si.iter(f"{{{NS['m']}}}t"))
                   for si in parse("xl/sharedStrings.xml").findall("m:si", NS)] if "xl/sharedStrings.xml" in names else []
-        out: list[list[str]] = []
-        for row in parse(sheet).iter(f"{{{NS['m']}}}row"):
-            idx = int(row.get("r", len(out) + 1)) - 1
-            while len(out) <= idx:
-                out.append([])
-            cells = out[idx]
-            for c in row.findall("m:c", NS):
-                t, v = c.get("t", "n"), c.find("m:v", NS)
-                if t == "s" and v is not None:
-                    val = shared[int(v.text or 0)]
-                elif t == "inlineStr":
-                    val = "".join(x.text or "" for x in c.iter(f"{{{NS['m']}}}t"))
-                else:
-                    val = (v.text or "") if v is not None else ""
-                    val = val[:-2] if re.fullmatch(r"-?\d+\.0", val) else val
-                col = _col(c.get("r", "A"))
-                while len(cells) <= col:
-                    cells.append("")
-                cells[col] = val.strip()
-        return out
+        return [(title, _rows(parse(sheet), shared)) for title, sheet in order]
     except SurveyError:
         raise
     except (zipfile.BadZipFile, KeyError, ValueError, ET.ParseError, expat.ExpatError, IndexError, AttributeError) as e:
         raise bad from e
+
+
+def _rows(root: ET.Element, shared: list[str]) -> list[list[str]]:
+    out: list[list[str]] = []
+    for row in root.iter(f"{{{NS['m']}}}row"):
+        idx = int(row.get("r", len(out) + 1)) - 1
+        while len(out) <= idx:
+            out.append([])
+        cells = out[idx]
+        for c in row.findall("m:c", NS):
+            t, v = c.get("t", "n"), c.find("m:v", NS)
+            if t == "s" and v is not None:
+                val = shared[int(v.text or 0)]
+            elif t == "inlineStr":
+                val = "".join(x.text or "" for x in c.iter(f"{{{NS['m']}}}t"))
+            else:
+                val = (v.text or "") if v is not None else ""
+                val = val[:-2] if re.fullmatch(r"-?\d+\.0", val) else val
+            col = _col(c.get("r", "A"))
+            while len(cells) <= col:
+                cells.append("")
+            cells[col] = val.strip()
+    return out
 
 
 def from_xlsx(db: Session, sp: SelfEvalPack, rows: list[list[str]]) -> tuple[int, str, list[Answer], list[dict]]:
