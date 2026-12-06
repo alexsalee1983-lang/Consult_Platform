@@ -75,3 +75,26 @@ def test_ire_interview_opening_is_fixed_and_meets_ire_r03():
 def test_ire_r03_accepts_synonyms(text):
     """#628：同义口径（不问责、不作责任认定）也应命中，与 report-writer、ire.yaml 的说法一致。"""
     assert all(re.search(m, text) for m in _case("ire.yaml", "IRE-R03")["must"])
+
+
+def test_research_interview_complements_and_cross_checks_materials():
+    """六期 D9（负责人 12-06“按照建议”）：访谈与资料互补、交叉印证，不问无关问题。"""
+    text = (ROLES / "research-interview.md").read_text(encoding="utf-8")
+    principles = _section(text, "# 原则")
+    assert "互补" in principles and "交叉印证" in principles and "不问" in principles
+    outline = _section(text, "## 模式 C：访谈提纲")
+    assert "| 与资料关系（对内） |" in outline and "只填两种：**互补**" in outline and "**印证**" in outline
+    assert "与资料关系" in outline[outline.index("客户版提纲"):]          # 客户版去掉该内部列
+    minutes = _section(text, "## 模式 D：访谈纪要整理（标准档）")
+    assert all(k in minutes for k in ("已印证", "仅访谈", "与资料不一致"))
+    assert "- [ ] 每个问题都标了与资料的关系" in text
+
+
+@pytest.mark.parametrize("name, head", [("solution-designer", "## 模式 B：实施路线图"), ("report-writer", "# 模式 A：报告与汇报")])
+def test_roadmap_granularity_week_month_quarter(name, head):
+    """六期 D6/D9：路线图近 3 个月按周、3～12 个月按月、超过 12 个月的部分按季度。"""
+    text = (ROLES / f"{name}.md").read_text(encoding="utf-8")
+    body = text[text.index(head):] if name == "report-writer" else _section(text, head)
+    assert re.search(r"近 3 个月.{0,20}按周", body)
+    assert re.search(r"3～12 个月.{0,10}按月", body)
+    assert re.search(r"超过 12 个月.{0,10}按季度", body)
