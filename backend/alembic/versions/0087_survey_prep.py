@@ -2,10 +2,10 @@
 
 survey_prep_items：按范围选出的题与资料项，存标准版题面、当前题面、Agent 改写待核对、预填、删除理由；
 survey_prep_changes：人工改动（改、核对、加、删、恢复）只记动作、理由、长度与哈希，作为回知识中心的候选（B73）。
-迁移号 0083 已在 issue #810 占号。
+迁移号原占 0083（issue #810），与 main 的 0083_meetings 撞号，合并 main 时改为 0087。
 
-Revision ID: 0083_survey_prep
-Revises: 0082_chat_gaps_tool
+Revision ID: 0087_survey_prep
+Revises: 0085_material_receipts
 Create Date: 2026-12-06
 """
 from collections.abc import Sequence
@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0083_survey_prep"
-down_revision: str | None = "0082_chat_gaps_tool"
+revision: str = "0087_survey_prep"
+down_revision: str | None = "0085_material_receipts"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
