@@ -40,7 +40,7 @@ from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import KbItem, KbReview, KbVersion
 from ..services import gateway, guard, jobs
-from . import autopublish, candidate, citations, compliance_auto, conflict_rules, meta
+from . import autopublish, candidate, citations, compliance_auto, conflict_rules, meta, precedence
 from . import intake_criteria as ic
 from . import review as rv
 
@@ -337,7 +337,9 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
     findings["verdict"] = decision.to_json()
     if advisory(v):
         return _advise(db, v, failed, status, findings, prompt_version, model, decision)
-    if live and status == "ok" and decision.verdict != "include":
+    if decision.verdict == "merge" and (pr := _merge_precedence(db, v, findings)):
+        findings["precedence"] = pr                     # B69：本条按选优次序优于印证对象，不退回，转人工定主条目
+    elif live and status == "ok" and decision.verdict != "include":
         return _verdict_return(db, v, failed, findings, decision, prompt_version, model, rerun)
     suspended = autopublish.suspended(db, KIND)
     ok = (not failed and status == "ok" and agent_passed(findings) and decision.verdict == "include"
@@ -373,6 +375,15 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
                  sampled=out.sampled, suspended=bool(suspended), rerun=rerun, prejudge=_counts(pre),
                  verdict=decision.verdict, **_hetero(findings))
     return out
+
+
+def _merge_precedence(db: Session, v: KbVersion, findings: dict) -> dict | None:
+    """“合并为印证”时，本条按统一选优次序（B69）严格优于对方已发布条目：返回 {primary, over, reason}，否则 None。"""
+    other_id = findings.get("intake", {}).get("merge_with", "")
+    other = conflict_rules._live(db, other_id) if other_id else None
+    if other is None or other.item_id == v.item_id or not precedence.better(v, other):
+        return None
+    return {"primary": v.item.doc_id, "over": other_id, "reason": precedence.reason(v, other)}
 
 
 def _verdict_return(db: Session, v: KbVersion, failed: list[str], findings: dict, decision: ic.Decision,

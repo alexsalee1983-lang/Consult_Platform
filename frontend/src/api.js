@@ -416,6 +416,8 @@ export const api = {
   kbDeid: (id) => request(`/api/kb/intake/${id}/deid`),
   kbDeidRerun: (id, extra_terms) =>
     request(`/api/kb/intake/${id}/deid/rerun`, { method: "POST", body: JSON.stringify({ extra_terms }) }),
+  kbSourceFields: (id, industry, reuse) =>
+    request(`/api/kb/intake/${id}/source-fields`, { method: "POST", body: JSON.stringify({ industry, reuse }) }),
   kbDeidDecide: (id, decision, comment) =>
     request(`/api/kb/intake/${id}/deid/decision`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
   kbItems: (params = {}) => request(`/api/kb/items?${new URLSearchParams(Object.entries(params).filter(([, v]) => v))}`),

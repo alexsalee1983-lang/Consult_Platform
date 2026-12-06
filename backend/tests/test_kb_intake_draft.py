@@ -67,6 +67,7 @@ def fake(monkeypatch):
     def segs(db, actor, md, segments, **kw):
         assert kw["source_type"] in ("expert", "project")
         state["source"] = kw["source_type"]
+        state["detail"], state["extra"] = kw["source_detail"], kw["extra"]
         r = DraftReport()
         r.calls, r.accepted = 1, list(state["entries"])
         return r
@@ -140,3 +141,122 @@ def test_draft_error_paths(monkeypatch):
         monkeypatch.setattr(drafting, "run_segments", fail)
         with pytest.raises(DraftError):
             drafting.draft(db, user, "a.md", "# 标题\n\n正文".encode(), source_detail="x")
+
+
+# ---- #746 第 2 点（负责人 12-05）：来源信息自动带出；推不出的草稿保留并标“待补字段”，进上传人的我的任务补齐 ----
+
+def _project(consent: str | None = None, tier: str = "standard", flowback: bool = True) -> str:
+    from datetime import date
+
+    from app.models import Project
+    from app.models.intake import ProjectAuthorization
+
+    code = f"MFG-{uuid.uuid4().hex[:6].upper()}"
+    with SessionLocal() as db:
+        p = Project(code=code, service="SOC 运营体系设计", industry="制造", tier=tier, flowback_allowed=flowback)
+        db.add(p)
+        db.commit()
+        if consent:
+            db.add(ProjectAuthorization(project_id=p.id, kind="deid_consent", status=consent,
+                                        signed_on=date(2026, 12, 1), recorded_by="test"))
+            db.commit()
+    return code
+
+
+def test_source_info_from_project_and_ledger(fake):
+    """来源行业取项目行业，保密协议取授权台账“去标识经验积累同意”；带进起草的资料来源说明。"""
+    uploader = create_user(())[0]
+    fake["entries"] = [_entry(1)]
+    with SessionLocal() as db:
+        up = _upload(db, uploader, project=_project("signed"))
+        out = intake_draft.run(db, up)
+        assert out["created"] == 1 and out["pending_fields"] == 0, out
+        assert "来源行业：制造" in fake["detail"] and "允许脱敏复用" in fake["detail"]
+        assert "不需要授权编号" in fake["extra"] and "不要退回" in fake["extra"]
+        v = db.scalars(select(KbVersion).where(KbVersion.upload_id == up.id)).one()
+        assert "待补字段" not in v.source_detail and "来源行业：制造" in v.source_detail
+
+
+def test_missing_fields_keep_draft_and_block_submit(fake):
+    """推不出的：草稿保留、标待补字段，不自动提交、人工提交也拦；不填默认值。"""
+    from app.core.permissions import KNOWLEDGE_EXPERT
+    from app.kb import review
+    from app.models import User
+
+    uploader = create_user((KNOWLEDGE_EXPERT,))[0]
+    fake["entries"] = [_entry(1)]
+    with SessionLocal() as db:
+        up = _upload(db, uploader)                                      # 专家萃取：无来源项目
+        out = intake_draft.run(db, up)
+        assert out["created"] == 1 and out["submitted"] == 0 and out["pending_fields"] == 1, out
+        v = db.scalars(select(KbVersion).where(KbVersion.upload_id == up.id)).one()
+        assert v.status == "draft" and "待补字段：来源行业、保密协议" in v.source_detail
+        user = db.scalar(select(User).where(User.username == uploader))
+        with pytest.raises(review.ReviewError) as e:
+            review.submit(db, user, v)
+        assert "待补" in str(e.value)
+        assert intake_draft.pending_fields(db, up.id) == ["来源行业", "保密协议"]
+
+
+def test_consent_withdrawn_skips_drafting(fake):
+    """客户撤回去标识经验积累同意（或不同意回流）：明确不允许复用，不起草。"""
+    uploader = create_user(())[0]
+    fake["entries"] = [_entry(1)]
+    with SessionLocal() as db:
+        assert intake_draft.run(db, _upload(db, uploader, project=_project("withdrawn"))) == {"skipped": "reuse_denied"}
+        assert intake_draft.run(db, _upload(db, uploader, project=_project(flowback=False))) == \
+            {"skipped": "reuse_denied"}
+
+
+def test_fill_fields_task_and_api(fake):
+    """上传人在我的任务里看到补字段卡；补齐后草稿去掉标记，知识人员上传的自动提交；别人补 403。"""
+    from app.core.permissions import KNOWLEDGE_EXPERT
+    from app.main import app
+    from app.models import User
+    from app.project import my_tasks
+
+    from .conftest import logged_in_client
+
+    uploader = create_user((KNOWLEDGE_EXPERT,))
+    other = create_user((KNOWLEDGE_EXPERT,))
+    fake["entries"] = [_entry(1), _entry(2)]
+    with SessionLocal() as db:
+        up = _upload(db, uploader[0])
+        intake_draft.run(db, up)
+        me = db.scalar(select(User).where(User.username == uploader[0]))
+        cards = [t for t in my_tasks.collect(db, me) if t.kind == "intake_fields"]
+        assert len(cards) == 1 and cards[0].ref_id == up.id and cards[0].group == "material", cards
+        assert "来源行业" in cards[0].situation and cards[0].link == f"/kb/intake?fill={up.id}"
+    c_other = logged_in_client(app, other)
+    r = c_other.post(f"/api/kb/intake/{up.id}/source-fields", json={"industry": "银行", "reuse": "allowed"})
+    assert r.status_code == 403, r.text
+    c = logged_in_client(app, uploader)
+    assert c.get(f"/api/kb/intake/{up.id}").json()["pending_fields"] == ["来源行业", "保密协议"]
+    assert c.post(f"/api/kb/intake/{up.id}/source-fields", json={"reuse": "allowed"}).status_code == 422
+    r = c.post(f"/api/kb/intake/{up.id}/source-fields", json={"industry": "银行", "reuse": "allowed"})
+    assert r.status_code == 200 and r.json() == {"filled": 2, "submitted": 2, "rejected": 0}, r.text
+    with SessionLocal() as db:
+        vs = list(db.scalars(select(KbVersion).where(KbVersion.upload_id == up.id)))
+        assert all("待补字段" not in v.source_detail and "来源行业：银行" in v.source_detail for v in vs)
+        assert all(v.status == "in_review" for v in vs)
+        assert intake_draft.pending_fields(db, up.id) == []
+    c.close()
+    c_other.close()
+
+
+def test_fill_denied_rejects_drafts(fake):
+    from app.main import app
+
+    from .conftest import logged_in_client
+
+    uploader = create_user(("consultant",))
+    fake["entries"] = [_entry(1)]
+    with SessionLocal() as db:
+        up = _upload(db, uploader[0])
+        intake_draft.run(db, up)
+    c = logged_in_client(app, uploader)
+    r = c.post(f"/api/kb/intake/{up.id}/source-fields", json={"reuse": "denied"})
+    assert r.status_code == 200 and r.json()["rejected"] == 1, r.text
+    with SessionLocal() as db:
+        assert db.scalars(select(KbVersion).where(KbVersion.upload_id == up.id)).one().status == "rejected"
+    c.close()

@@ -282,6 +282,7 @@ PROTECTED = [
     ("GET", "/api/kb/intake/1/deid"),
     ("POST", "/api/kb/intake/1/deid/rerun"),
     ("POST", "/api/kb/intake/1/deid/decision"),
+    ("POST", "/api/kb/intake/1/source-fields"),
     ("GET", "/api/kb/items"),
     ("POST", "/api/kb/items"),
     ("GET", "/api/kb/items/x"),
