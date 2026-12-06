@@ -142,6 +142,12 @@ MATRIX = [
      (404, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/flowback", {"allowed": False}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/evidences", None),   (200, 404, 403, 403, 403)),
+    # 六期 A108 资料清单台账与拖入：成员可看可写，非成员 404；未选文件 422；改状态缺说明 422
+    (("GET", "/api/projects/BANK-A/materials", None),   (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/materials", None),   (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/materials/intake", None), (422, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/BANK-A/materials/M-01", {"status": "substitute"}), (422, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/materials/M-01", {"status": "offline"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/notes", NOTE),      (201, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/evidences/O-01", None), (200, 404, 403, 403, 403)),   # 上一行建的第一条观察
     (("POST", "/api/projects/GRID-B/notes", NOTE),      (404, 404, 403, 403, 403)),
