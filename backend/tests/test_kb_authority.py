@@ -33,7 +33,7 @@ def test_label_and_sort_rank():
     assert authority.label(1) == "法律法规与监管文件"
     assert authority.label(3) == "参考资料"
     assert authority.label(None) == ""
-    assert [authority.sort_rank(x) for x in (1, 2, 3, None)] == [1, 2, 3, 4]
+    assert [authority.sort_rank(x) for x in (1, 2, 3, None, 4)] == [1, 2, 3, 4, 5]   # B68：S4 最后
 
 
 def test_search_tie_prefers_higher_authority_and_labels_reference(people):  # noqa: F811
