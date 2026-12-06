@@ -211,13 +211,15 @@ def test_escalation_after_two_days_and_tasks(people, author):
     pid = people["admin"].post("/api/kb/poison/report", json={"doc_id": base["doc_id"], "note": NOTE}).json()["id"]
     cards = people["admin"].get("/api/my-tasks").json()["tasks"]
     assert any(t["kind"] == "poison" and t["ref_id"] == pid for t in cards)          # 先发给知识管理员
+    assert {t["link"] for t in cards if t["kind"] == "poison" and t["ref_id"] == pid} == {f"/kb/poison?id={pid}"}  # A92 直达事件
     assert not any(t["kind"] == "poison" and t["ref_id"] == pid for t in people["lead"].get("/api/my-tasks").json()["tasks"])
     assert people["lead"].post(f"/api/kb/poison/{pid}/propose", json={"decision": "clear"}).status_code == 403
     with SessionLocal() as db:
         db.get(KbPoisonIncident, pid).created_at = utcnow() - timedelta(days=poison.ESCALATE_DAYS, hours=1)
         db.commit()
     cards = people["lead"].get("/api/my-tasks").json()["tasks"]
-    assert any(t["kind"] == "poison" and t["ref_id"] == pid and "升级" in t["title"] for t in cards)
+    assert any(t["kind"] == "poison" and t["ref_id"] == pid and "升级" in t["title"]
+               and t["link"] == f"/kb/poison?id={pid}" for t in cards)                # A92 负责人从任务卡直达审批
     assert people["lead"].post(f"/api/kb/poison/{pid}/propose", json={"decision": "clear"}).status_code == 200
     assert people["lead"].post(f"/api/kb/poison/{pid}/decide", json={"approve": True}).status_code == 403
     assert people["lead2"].post(f"/api/kb/poison/{pid}/decide", json={"approve": True}).status_code == 200

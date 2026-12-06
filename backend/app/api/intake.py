@@ -4,10 +4,13 @@ GET  /api/projects/{code}/intake                       要点卡（当前版本�
 POST /api/projects/{code}/intake/basis                 上传立项依据（multipart：file、basis_kind、选填 presales 售前材料），后台 Agent 抽要点卡（202）
 PUT  /api/projects/{code}/intake/card                  保存要点卡（fields: {键: {value, state}}，checked=true 为核对完成）
 POST /api/projects/{code}/intake/authorizations        登记授权（kind、status、version、signed_on），追加式留历史
+GET  /api/projects/{code}/intake/authorizations        六期 A104 授权台账只读（成员可看）：必签项、是否签回、历史、承诺签回日期
+POST /api/projects/{code}/intake/signature             六期 A104 上传签字页（multipart：file），Agent 核验后关口变绿；不过给原因
+PUT  /api/projects/{code}/intake/promise               六期 A104 登记承诺签回日期（due），到期前一天起“我的任务”出提醒卡
 POST /api/projects/{code}/early-start/approve          部门负责人一键确认先行启动（项目负责人角色，不必是成员）
 GET  /api/early-starts                                 待确认或超期未签合同的先行启动项目（项目负责人，只含元数据）
 
-前四个先判成员（非成员 404），写操作只给本项目的项目经理（403）；严格档上传依据 422（手填要点卡）。
+项目内接口先判成员（非成员 404），写操作只给本项目的项目经理（403）；严格档上传依据 422（手填要点卡）。
 """
 from datetime import date
 from typing import NoReturn
@@ -88,6 +91,39 @@ def record_auth(code: str, body: AuthIn, db: Session = Depends(get_db), user: Us
     except svc.IntakeError as e:
         _raise(e)
     return _overview(db, p, user)
+
+
+@router.get("/projects/{code}/intake/authorizations")
+def get_ledger(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return svc.ledger_view(db, p)
+
+
+@router.post("/projects/{code}/intake/signature")
+def upload_signature(code: str, file: UploadFile | None = File(default=None), db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)          # 先判成员（非成员 404），再看文件
+    if file is None:
+        raise HTTPException(422, "请选择签字页文件")
+    data = file.file.read(svc.evidence.NOTE_FILE_MAX + 1)
+    try:
+        return svc.verify_signature(db, user, p, file.filename or "", data)
+    except svc.IntakeError as e:
+        _raise(e)
+
+
+class PromiseIn(BaseModel):
+    due: date
+
+
+@router.put("/projects/{code}/intake/promise")
+def set_promise(code: str, body: PromiseIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        svc.set_promise(db, user, p, body.due)
+    except svc.IntakeError as e:
+        _raise(e)
+    return svc.ledger_view(db, p)
 
 
 def _require_lead(db: Session, user: User) -> None:
