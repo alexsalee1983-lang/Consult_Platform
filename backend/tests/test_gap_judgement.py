@@ -16,6 +16,7 @@ def proj():
     code = _new_project()
     user = create_user(("consultant",), {code: "member"})
     c = logged_in_client(app, user)
+    c.username = user[0]
     yield code, c
     c.__exit__(None, None, None)
 
@@ -122,3 +123,60 @@ def test_non_member_404(proj):
     other = create_user(("consultant",), {})
     with logged_in_client(app, other) as c2:
         assert c2.get(f"/api/projects/{code}/gap-judgement").status_code == 404
+
+
+def _fake_agent(monkeypatch, reasons: list[dict]) -> dict:
+    from app.agents import call
+    from app.services import storage
+
+    objs: dict[str, bytes] = {}
+    monkeypatch.setattr(storage, "enabled", lambda: True)
+    monkeypatch.setattr(storage, "put", lambda area, key, data, ct="": objs.__setitem__(f"{area}:{key}", data))
+    monkeypatch.setattr(storage, "get", lambda area, key: objs[f"{area}:{key}"])
+    seen: dict = {}
+
+    def fake(db, code, message, **kw):
+        seen.update(code=code, message=message)
+        return call.Result(completion=type("C", (), {"demo": False})(), data={"reasons": reasons},
+                           version="v", level="standard")
+
+    monkeypatch.setattr(call, "call", fake)
+    return seen
+
+
+def test_agent_reasons_replace_rule_text(proj, monkeypatch):
+    """#818②：理由由 Agent（compliance-basis，经 agents/call.py）补，仍标待核对；没给的、不在清单的仍用程序理由兜底。"""
+    code, c = proj
+    _seed(code)
+    seen = _fake_agent(monkeypatch, [{"fid": "F-01", "reason": "夜间无人值守，与 5.1 要求的 7×24 值守存在差距"},
+                                     {"fid": "F-02", "reason": "不在清单"}, {"fid": "F-04", "reason": ""}, "bad"])
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        from app.models import User
+        u = db.scalar(select(User).where(User.username == c.username))
+        out = gj.run_reasons(db, u, p)
+    assert out == {"reasons": 1, "demo": False}
+    assert seen["code"] == "compliance-basis" and "F-01" in seen["message"] and "F-02" not in seen["message"]
+    v = c.get(f"/api/projects/{code}/gap-judgement").json()
+    x = {i["fid"]: i for i in v["items"]}
+    assert x["F-01"]["reason_source"] == "agent" and x["F-01"]["reason_text"].startswith("夜间无人值守")
+    assert x["F-01"]["pending_check"] is True
+    assert x["F-04"]["reason_source"] == "rule" and x["F-04"]["reason_text"].startswith("符合性初判")
+    assert v["reasons_job"]["status"] == ""
+
+
+def test_start_reasons_endpoint(proj, monkeypatch):
+    code, c = proj
+    base = f"/api/projects/{code}/gap-judgement/reasons"
+    from app.services import storage
+
+    monkeypatch.setattr(storage, "enabled", lambda: False)
+    _seed(code)
+    assert c.post(base).status_code == 503
+    _fake_agent(monkeypatch, [])
+    r = c.post(base)
+    assert r.status_code == 202 and r.json()["job_id"]
+    v = c.get(f"/api/projects/{code}/gap-judgement").json()
+    assert v["reasons_job"]["status"] == "queued"
+    with SessionLocal() as db:
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "gap.reasons")) is not None
