@@ -93,7 +93,9 @@ def test_fill_pushes_gaps_into_pool_with_project_deadline(stub):
         assert rows[f"FW-{stub}"].need == "法规" and rows[f"slot:SOC:{stub}-pit"].need == "实践"
         assert all(len([e for e in g.events if e.startswith("pre-")]) == 1 for g in rows.values())
         assert all(code not in e for g in rows.values() for e in g.events)                # 知识侧看不到项目代号
-        logs = list(db.scalars(select(AuditLog).where(AuditLog.action == "project.kb_precheck.fill")))
+        logs = list(db.scalars(select(AuditLog).where(
+            AuditLog.action == "project.kb_precheck.fill", AuditLog.project_code == code,
+            AuditLog.result == "allowed").order_by(AuditLog.id)))
         assert logs and json.loads(logs[-1].detail)["gaps"] == 3 and "FW-" not in logs[-1].detail
 
 
