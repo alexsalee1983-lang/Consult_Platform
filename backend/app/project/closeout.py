@@ -17,6 +17,12 @@
    客户确认凭证（A42）：至少登记一份验收单签字凭证。
 四期 A42：终止分“终止”与“提前结项”（kind），都写原因、清掉暂停，随即按保留期生成删除计划（deletion_due_on），
 之后照常进结项复盘（可跳过）。
+六期 A121 ㉑ 复盘与沉淀（docs/项目交付整体框架.md v0.3、示意 36）：
+- 结项清单另出 retro_summary：实际周期（对计划，主计划 A100 未上线前取立项日期 + 计划周数，同 kb_precheck.need_by）、
+  签字前改动率（读 B73 已记的审计 kb.sign_calibration，同一交付件重签取最后一次，不重算）、变更单数。只出数字。
+- 预览候选除改稿差异外，加“题库改写”：A105 调研准备里人工改过的题面（标准版 → 本项目版；Agent 改写待核对的不算），
+  A105 未合并时跳过；同样换项目代号、过机密级检测。
+- 一两句心得选填（note，≤200 字），与勾选的候选拼进同一份投料；只有心得也可提交；审计只记长度。
 """
 from __future__ import annotations
 
@@ -39,7 +45,7 @@ from . import retention
 TERMINATED_NOTE = "项目终止，自动关闭"
 OPEN_CUSTOMIZATION = ("proposed", "pending_pm")       # 未处理的修订指令 / 定制项
 RETRO_FILE = "结项复盘候选.md"
-ITEM_TITLE_MAX, ITEM_TEXT_MAX, ITEMS_MAX = 200, 4000, 50
+ITEM_TITLE_MAX, ITEM_TEXT_MAX, ITEMS_MAX, NOTE_MAX = 200, 4000, 50, 200
 
 
 class CloseoutError(Exception):
@@ -65,13 +71,19 @@ def acceptance_items(db: Session, p: Project) -> list[dict]:
     texts = [t for x in re.split(r"[\n；;]", value) if (t := _ACCEPT_NO.sub("", x).strip())]
     if not texts:
         return []
+    ticks = acceptance_ticks(db, p)
+    return [{"key": k, "text": t, "checked": ticks.get(k, False)} for t in texts for k in [_accept_key(t)]]
+
+
+def acceptance_ticks(db: Session, p: Project) -> dict[str, bool]:
+    """条目哈希 → 最后一次勾选（A79 验收标准、六期 A119 项目管理任务共用）。"""
     ticks: dict[str, bool] = {}
     for detail in db.scalars(select(AuditLog.detail).where(AuditLog.project_code == p.code,
                                                            AuditLog.action == ACCEPT_ACTION,
                                                            AuditLog.result == "allowed").order_by(AuditLog.id)):
         d = json.loads(detail or "{}")
         ticks[str(d.get("item"))] = bool(d.get("checked"))
-    return [{"key": k, "text": t, "checked": ticks.get(k, False)} for t in texts for k in [_accept_key(t)]]
+    return ticks
 
 
 def tick_acceptance(db: Session, user: User, p: Project, key: str, checked: bool) -> list[dict]:
@@ -83,7 +95,8 @@ def tick_acceptance(db: Session, user: User, p: Project, key: str, checked: bool
         raise CloseoutError(403, "只有本项目的项目经理能对照验收标准")
     if p.deleted_at is not None or p.accepted_on is not None:
         raise CloseoutError(409, "项目已验收或资料已删除")
-    if key not in {i["key"] for i in acceptance_items(db, p)}:
+    from . import acceptance_check                   # 六期 A119：交付件清单里的项目管理任务也在这里登记
+    if key not in {i["key"] for i in acceptance_items(db, p)} | acceptance_check.task_keys(db, p):
         raise CloseoutError(422, "要点卡验收标准里没有这一条（可能已改过，请刷新）")
     audit.record(db, actor=user.username, action=ACCEPT_ACTION, result="allowed", project_code=p.code,
                  item=key, checked=checked)
@@ -114,7 +127,7 @@ def checklist(db: Session, p: Project) -> dict:
     accept = acceptance_items(db, p)                 # 五期 A79：合同验收标准逐条
     unticked = sum(not i["checked"] for i in accept)
     return {"acceptance_items": accept, "acceptance_unchecked": unticked, "sign_proofs": proofs, "acceptance_proof_missing": no_acceptance, "unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
-            "contract": contract, "retro": retro_info(p), **req,
+            "contract": contract, "retro": retro_info(p), "retro_summary": retro_summary(db, p), **req,
             "ready": not (unsigned or cards or stale or pending or contract or no_acceptance or unticked
                           or req["open_change_orders"] or req["open_revisions"]) and bool(p.retro_state),
             "terminated_on": p.terminated_on.isoformat() if p.terminated_on else None,
@@ -151,6 +164,81 @@ def terminate(db: Session, user: User, p: Project, reason: str, today: date | No
                  reason_len=len(reason), kind=kind, closed_cards=closed, deletion_due_on=p.deletion_due_on.isoformat())
     db.commit()
     return p
+
+
+def _cycle(p: Project) -> dict:
+    from .kb_precheck import need_by
+
+    start = p.early_start_on or p.created_at.date()
+    if p.accepted_on:
+        end, src = p.accepted_on, "accepted"
+    elif p.terminated_on:
+        end, src = p.terminated_on, "terminated"
+    else:
+        end, src = date.today(), "today"
+    planned, actual = (need_by(p) - start).days, (end - start).days
+    return {"start": start.isoformat(), "end": end.isoformat(), "end_source": src, "planned_days": planned,
+            "actual_days": actual, "delta_days": actual - planned,
+            "plan_source": "立项日期 + 计划周数（主计划 A100 上线后改取主计划）"}
+
+
+def _edit_rate(db: Session, p: Project) -> dict:
+    """B73 签署时已记的各章签字前改动率；同一交付件重签只取最后一次。"""
+    from ..kb.sign_calibration import ACTION
+
+    last: dict = {}
+    for detail in db.scalars(select(AuditLog.detail).where(AuditLog.action == ACTION, AuditLog.result == "recorded",
+                                                            AuditLog.project_code == p.code).order_by(AuditLog.id)):
+        try:
+            x = json.loads(detail or "{}")
+        except ValueError:
+            continue
+        last[x.get("ref", x.get("deliverable"))] = x
+    per: list[dict] = []
+    allr: list[float] = []
+    for x in last.values():
+        rates = []
+        for v in (x.get("chapters") or {}).values():
+            try:
+                rates.append(float(v[1]))
+            except (TypeError, ValueError, IndexError):
+                continue
+        if rates:
+            allr += rates
+            per.append({"code": str(x.get("deliverable", "")), "rate": round(sum(rates) / len(rates), 4)})
+    per.sort(key=lambda d: d["code"])
+    return {"rate": round(sum(allr) / len(allr), 4) if allr else None, "chapters": len(allr), "deliverables": per}
+
+
+def retro_summary(db: Session, p: Project) -> dict:
+    """六期 A121：复盘页的三项数字（实际周期、签字前改动率、变更单数），只出数字不出正文。"""
+    from ..models import ChangeOrder
+
+    status = list(db.scalars(select(ChangeOrder.status).where(ChangeOrder.project_id == p.id)))
+    return {"cycle": _cycle(p), "edit_rate": _edit_rate(db, p),
+            "change_orders": {"total": len(status), "effective": sum(s == "effective" for s in status)}}
+
+
+def _survey_rewrites(db: Session, p: Project) -> tuple[list[dict], int]:
+    """A105 调研准备里人工改过的题面 → “题库改写”候选（A105 未合并时为空）。"""
+    try:
+        from ..models.survey import SurveyPrepItem  # type: ignore[attr-defined]
+    except ImportError:
+        return [], 0
+    out, blocked = [], 0
+    for it in db.scalars(select(SurveyPrepItem).where(
+            SurveyPrepItem.project_id == p.id, SurveyPrepItem.kind == "question", SurveyPrepItem.status == "active",
+            SurveyPrepItem.std_text != "", SurveyPrepItem.rewritten.is_(False)).order_by(SurveyPrepItem.code)):
+        if it.text.strip() == it.std_text.strip():
+            continue
+        text = _deid(f"- 标准题面：{it.std_text}\n- 本项目改写：{it.text}", p.code)
+        if guard.check(text).blocked:
+            blocked += 1
+            continue
+        out.append({"id": f"Q-{it.code}", "deliverable": "", "kind_name": "题库改写",
+                    "title": _deid(f"题库改写 {it.code}" + (f"（{it.control}）" if it.control else ""), p.code),
+                    "text": text})
+    return out, blocked
 
 
 def retro_info(p: Project) -> dict:
@@ -211,6 +299,9 @@ def preview(db: Session, user: User, p: Project) -> dict:
         for c in cands:
             items.append({"id": f"{d.code}-{c['section']}-{c['kind']}", "deliverable": d.code,
                           "kind_name": c["kind_name"], "title": c["title"], "text": _item_text(c)})
+    survey, survey_blocked = _survey_rewrites(db, p)    # 六期 A121
+    items += survey
+    blocked += survey_blocked
     p.retro_previewed_at = utcnow()
     db.commit()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
@@ -218,7 +309,7 @@ def preview(db: Session, user: User, p: Project) -> dict:
     return {"items": items, "blocked": blocked, "retro": retro_info(p)}
 
 
-def submit(db: Session, user: User, p: Project, items: list[dict]) -> dict:
+def submit(db: Session, user: User, p: Project, items: list[dict], note: str = "") -> dict:
     """第 2 步：预览后提交知识中心；项目经理确认去标识并担责。"""
     from ..kb import intake
 
@@ -229,11 +320,16 @@ def submit(db: Session, user: User, p: Project, items: list[dict]) -> dict:
         raise CloseoutError(409, "先预览去标识结果，再提交知识中心")
     rows = [(_deid(i.get("title", "").strip(), p.code), _deid(i.get("text", "").strip(), p.code)) for i in items]
     rows = [(t, x) for t, x in rows if t or x]
-    if not rows:
+    note = _deid(note.strip(), p.code)
+    if len(note) > NOTE_MAX:
+        raise CloseoutError(422, f"心得最多 {NOTE_MAX} 字")
+    if not rows and not note:
         raise CloseoutError(422, "没有勾选要提交的内容；无可沉淀请选“本项目无可沉淀”并写理由")
     lines = ["# 结项复盘候选", "", "来源：项目沉淀（结项复盘，四期 A38），项目经理已预览并确认去标识，待知识审核。", ""]
     for t, x in rows:
         lines += [f"## {t or '（无标题）'}", "", x, ""]
+    if note:
+        lines += ["## 心得", "", note, ""]
     md = "\n".join(lines)
     g = guard.check(md)
     if g.blocked:
@@ -248,7 +344,8 @@ def submit(db: Session, user: User, p: Project, items: list[dict]) -> dict:
     p.retro_state, p.retro_at, p.retro_by, p.retro_upload_id = "submitted", utcnow(), user.username, res.upload.id
     db.commit()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
-                 items=len(rows), chars=len(md), upload_id=res.upload.id, deid_confirmed_by=user.username)
+                 items=len(rows), note_len=len(note), chars=len(md), upload_id=res.upload.id,
+                 deid_confirmed_by=user.username)
     return {"retro": retro_info(p)}
 
 

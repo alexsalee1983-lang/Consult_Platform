@@ -19,7 +19,7 @@ from app.models import AuditLog, KbUpload
 from app.services import jobs
 
 from .conftest import create_user, logged_in_client, on_s3
-from .kb_samples import blank_pdf_bytes
+from .kb_samples import blank_pdf_bytes, text_pdf_bytes
 
 PNG_HEAD = bytes.fromhex("89504e470d0a1a0a")
 
@@ -91,6 +91,19 @@ def test_scanned_pdf_recognised_and_cached(fake_engine):
     assert parse.ocr_confidence(data) == 91.0
     parse.parse("scan.pdf", data)                       # 同一原件再解析不重识别
     assert fake_engine["calls"] == 2
+
+
+def test_glyph_code_pdf_treated_as_scanned(fake_engine):
+    """#871：文字层全是字形码（/G21/G25…）的 PDF 按扫描件走文字识别。"""
+    data = text_pdf_bytes(["/G21/G25/G3A/G4F" * 20, "/G0A/G1B/G2C/G3D" * 20])
+    doc = parse.parse("gbt.pdf", data)
+    assert doc.ocr and fake_engine["calls"] == 2
+
+
+def test_text_pdf_with_few_glyph_codes_kept(fake_engine):
+    data = text_pdf_bytes(["Section 1 Scope of this standard covers security controls /G21 here"])
+    doc = parse.parse("ok.pdf", data)
+    assert not doc.ocr and fake_engine["calls"] == 0
 
 
 def test_allow_ocr_false_raises_needs_ocr(fake_engine):
