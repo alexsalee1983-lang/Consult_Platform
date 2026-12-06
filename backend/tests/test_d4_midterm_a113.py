@@ -161,7 +161,7 @@ def test_midterm_all_accepted_no_refresh(proj):
     _written(code, "D4", "D5")
     m = member.post(_url(code, RET)).json()
     for i in m["items"]:
-        res = "accept" if i["category"] == "H" else "none"
+        res = "accept" if i["category"] == "K" else "none"
         assert member.post(_url(code, f"{RET}/items/{i['id']}"), json={"result": res}).status_code == 200
     r = pm.post(_url(code, f"{RET}/confirm"))
     assert r.status_code == 200 and r.json()["stale_sections"] == 0

@@ -51,7 +51,7 @@ PACK_VERSION = 1
 # 答案池：渠道 → 允许的可信度来源（第一个是默认）；可信度数值越大越可信
 CHANNELS = {"prefill": ("document",), "self_assess": ("self",), "onsite": ("oral", "evidence"),
             "discussion": ("oral",)}
-CREDIBILITY = {"evidence": 4, "document": 3, "oral": 2, "self": 1}
+CREDIBILITY = {"evidence": 4, "document": 3, "oral": 2, "self": 1, "extract": 1}   # extract：A108 Agent 资料抽取，待核对
 HIGH_SOURCES = {"evidence", "document"}
 META = "_meta"                    # variants 里的保留键：题的议程信息（E3③），行业名不会是它
 BANK_CHANNELS = ("prefill", "self", "onsite", "discussion")   # C21 题库 channel 取值
