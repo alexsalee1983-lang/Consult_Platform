@@ -6,6 +6,7 @@ import { Link, Outlet, useLocation, useParams, useSearchParams } from "react-rou
 import { api, DELIV_STATUS } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
+import GapJudgement from "../components/GapJudgement.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
 import Closeout from "../components/Closeout.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
@@ -249,6 +250,7 @@ export function AnalysisPage({ code }) {
     <>
       {head(p, "分析")}
       <AnalysisDesk code={p.code} />
+      <GapJudgement code={p.code} />
     </>
   );
 }
