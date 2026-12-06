@@ -18,6 +18,7 @@ from .api import kb_poison as kb_poison_api   # 四期 B42
 from .api import kb_gaps as kb_gaps_api   # 五期 B45
 from .api import customizations as customizations_api   # 四期 A30
 from .api import requirements as requirements_api   # 五期 A73 需求页后端
+from .api import materials as materials_api   # 六期 A108 资料与自评回收
 from .api import meetings as meetings_api   # 六期 A103 客户会议回流
 from .api import kickoff_pack as kickoff_pack_api   # 六期 A102 启动包会前版
 from .api import profile as profile_api   # 五期 A56
@@ -30,6 +31,7 @@ from .api import contract_checks as contract_checks_api   # 四期 A40
 from .api import acceptance_check as acceptance_check_api   # 六期 A119
 from .api import client_docs as client_docs_api   # 四期 A42
 from .api import comments as comments_api   # 五期 A22
+from .api import disposal as disposal_api   # 六期 A120
 from .core import audit as core_audit
 from .core.auth import authenticate
 from .core.bootstrap import check_db_accounts, check_settings, encrypt_plaintext_rows, ensure_initial_users, ensure_test_memberships
@@ -129,6 +131,7 @@ app.include_router(stages_api.router)
 app.include_router(customizations_api.router)
 app.include_router(requirements_api.router)
 app.include_router(meetings_api.router)
+app.include_router(materials_api.router)
 app.include_router(kickoff_pack_api.router)
 app.include_router(profile_api.router)
 app.include_router(deliverable_files_api.router)
@@ -140,3 +143,4 @@ app.include_router(contract_checks_api.router)
 app.include_router(acceptance_check_api.router)
 app.include_router(client_docs_api.router)
 app.include_router(comments_api.router)
+app.include_router(disposal_api.router)

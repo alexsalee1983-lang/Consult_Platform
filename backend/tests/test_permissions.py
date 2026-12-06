@@ -79,6 +79,9 @@ MATRIX = [
     (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
     (("POST", "/api/my-tasks/return", {"kind": "confirmation", "ref_id": 999999, "reason": "依据不对"}),
                                                         (404, 404, 403, 403, 403)),
+    # #791 排不上需取舍：只给咨询业务负责人（200、404 在 test_capacity_trade 里测）
+    (("POST", "/api/my-tasks/trade", {"expert_id": 999999, "choice": "delay"}),
+                                                        (403, 403, 403, 403, 403)),
     # 专家工作台（四期 B23①②）：只给知识专家（200 在 test_expert_bench 里测），矩阵里的角色全部 403
     (("GET", "/api/expert-bench/cards", None),          (403, 403, 403, 403, 403)),
     (("GET", "/api/expert-bench/templates", None),      (403, 403, 403, 403, 403)),
@@ -131,6 +134,11 @@ MATRIX = [
     # 六期 A119：验收对照与验收单导出，成员可用，非成员 404
     (("GET", "/api/projects/BANK-A/acceptance-check", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/acceptance-check/export", None), (404, 404, 403, 403, 403)),
+    # 六期 A120：数据处置清单成员可看、确认只给项目经理（代号不对 422），未确认不导出 409；非成员 404
+    (("GET", "/api/projects/BANK-A/disposal", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/disposal/confirm", {"delete_confirmed": True, "project_code": "X"}), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/disposal/confirm", {"delete_confirmed": True, "project_code": "GRID-B"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/disposal/export", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/acceptance", {"accepted_on": "2026-01-01"}), (404, 404, 403, 403, 403)),
     # 删除（M4 ②）：确认队列只给咨询业务负责人（矩阵里没有这个角色，负责人的 200 在 test_deletion 里测）；
     # member 是 BANK-A 项目经理：收到日期写在将来 → 422（不在 BANK-A 留下申请）；非成员 404
@@ -145,6 +153,17 @@ MATRIX = [
      (404, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/flowback", {"allowed": False}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/evidences", None),   (200, 404, 403, 403, 403)),
+    # 六期 A108 资料清单台账与拖入：成员可看可写，非成员 404；未选文件 422；改状态缺说明 422
+    (("GET", "/api/projects/BANK-A/materials", None),   (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/materials", None),   (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/materials/intake", None), (422, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/BANK-A/materials/M-01", {"status": "substitute"}), (422, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/materials/M-01", {"status": "offline"}), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/BANK-A/materials/M-99/due", {"due_on": None}), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/materials/M-01/due", {"due_on": None}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/materials/chase", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/materials/chases/999999/send", {}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/materials/chases/1/send", {}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/notes", NOTE),      (201, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/evidences/O-01", None), (200, 404, 403, 403, 403)),   # 上一行建的第一条观察
     (("POST", "/api/projects/GRID-B/notes", NOTE),      (404, 404, 403, 403, 403)),
@@ -191,6 +210,13 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/survey/agenda", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/interview-plan", None), (200, 404, 403, 403, 403)),   # 六期 A106
     (("GET", "/api/projects/GRID-B/survey/interview-plan", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/onsite?role=x", None), (404, 404, 403, 403, 403)),   # 六期 A109
+    (("POST", "/api/projects/GRID-B/survey/onsite/mask", {"text": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/onsite/finish",
+      {"role": "x", "day": "2027-03-08", "picks": [{"qid": "q", "pick": "yes"}]}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/onsite/today",
+      {"people": [], "window": {"start": "2027-03-08", "end": "2027-03-08"}, "day": "2027-03-08"}),
+     (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/d2", None), (200, 404, 403, 403, 403)),       # 五期 A58
     (("GET", "/api/projects/GRID-B/survey/d2", None), (404, 404, 403, 403, 403)),
     # 受访人称呼超长：长度检查在“D2 已签署 409”之前，与共享库里 BANK-A 的 D2 状态无关
@@ -250,6 +276,10 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/gap-judgement", None), (200, 404, 403, 403, 403)),   # 六期 A112 差距判定清单
     (("GET", "/api/projects/GRID-B/gap-judgement", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gap-judgement/F-01", {"action": "evidence"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/post-interview", None), (200, 404, 403, 403, 403)),   # 六期 A110 访谈后补充
+    (("GET", "/api/projects/GRID-B/post-interview", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/post-interview/p:1", {"choice": "confirm"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/gap-judgement/reasons", None), (404, 404, 403, 403, 403)),   # #818
     (("POST", "/api/projects/BANK-A/cards/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/cards/999999/spot-check", {"passed": False}), (404, 404, 403, 403, 403)),
     # 三期 A15 写稿助手：项目成员可用（演示模式流式返回），非成员 404
