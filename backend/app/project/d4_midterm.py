@@ -359,7 +359,7 @@ def _customize(db: Session, user: User, project: Project, text: str) -> int:
             p = replace(p, kind="wording")                 # 本项就是口径与措辞
         if not p.deliverable and DCODE in codes:
             p = replace(p, deliverable=DCODE)
-        item = customizations._new(db, user, project, p, "meeting")
+        item = customizations._new(db, user, project, p, "midterm")
         if item.status == "proposed":                      # 项目经理确认回流即确认，直接生效
             customizations._activate(item, user.username)
             customizations._upstream(db, project, item)

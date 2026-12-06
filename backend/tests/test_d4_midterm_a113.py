@@ -145,7 +145,7 @@ def test_midterm_return_flow(proj):
         co = db.scalar(select(ChangeOrder).where(ChangeOrder.project_id == p.id))
         assert co is not None and co.source == d4_midterm.SOURCE and co.affects == ["D4"]
         cz = db.scalar(select(Customization).where(Customization.project_id == p.id))
-        assert cz is not None and cz.source == "meeting" and cz.kind == "wording" and cz.status == "active"
+        assert cz is not None and cz.source == "midterm" and cz.kind == "wording" and cz.status == "active"
         assert db.scalar(select(Meeting).where(Meeting.project_id == p.id, Meeting.kind == "midterm")).status \
             == "confirmed"
         a = db.scalars(select(AuditLog).where(AuditLog.action == "d4.midterm_confirm")).all()
