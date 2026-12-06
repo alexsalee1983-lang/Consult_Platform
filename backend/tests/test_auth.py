@@ -164,6 +164,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kb-precheck"),
     ("POST", "/api/projects/BANK-A/kb-precheck/fill"),
     ("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable"),
+    ("GET", "/api/projects/BANK-A/deliverables/D7/sections/1/kb-slots"),                # 六期 B48①
+    ("POST", "/api/projects/BANK-A/deliverables/D7/sections/1/kb-slots/S1/gap"),
     ("GET", "/api/projects/BANK-A/assessment"),
     ("GET", "/api/projects/BANK-A/confirmations"),
     ("PUT", "/api/projects/BANK-A/deliverables/D4/outline"),

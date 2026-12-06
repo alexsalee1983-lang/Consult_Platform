@@ -38,3 +38,26 @@ export function precheckText(pre) {
 }
 
 export const precheckPending = (pre) => !!pre?.gaps?.some((g) => !g.pushed);
+
+// 六期 B48①：编辑器知识侧栏的本章槽位四态（后端 app/project/kb_draft_gap.py，只读 B70 对账）。
+// 一色一义：绿 = 够写，琥珀 = 有短板（可选槽位缺），浅红 = 把握不大（勉强），猩红 = ⛔不能写（必填或依据缺）。
+export const SLOT_MARK = {
+  ok: { bg: "var(--ok)", label: "够写" },
+  short: { bg: "var(--amber)", label: "有短板" },
+  weak: { bg: "var(--crim-d)", border: "var(--crim)", label: "把握不大" },
+  blocked: { bg: "var(--crim)", label: "⛔不能写" },
+};
+
+// 列表只列非够写的格；action：push 可转知识任务 / note 不能转（缺映射等）/ open 补齐中 / closed 已补齐
+export function slotRows(v) {
+  return (v?.slots || []).filter((s) => s.state !== "ok").map((s) => ({
+    ...s,
+    why: `${s.layer} · ${(s.reasons || []).join("、") || s.label}`,
+    action: !s.can_push ? "note" : s.task === "pending" ? "push" : s.task,
+  }));
+}
+
+export function slotSummary(v) {
+  if (!v || v.status === "grey" || !v.slots?.length) return "本章需求未定义";
+  return Object.entries(SLOT_MARK).map(([k, m]) => `${m.label} ${v.counts?.[k] || 0}`).join(" · ");
+}
