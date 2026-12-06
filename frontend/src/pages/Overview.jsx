@@ -4,7 +4,7 @@ import { api, TIER } from "../api.js";
 import { Loading, TopBar } from "../components/common.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { kbLineLink, kbLineText } from "../kbWritable.js";
+import { kbLineLink, kbLineText, precheckPending, precheckText } from "../kbWritable.js";
 import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 
 // 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
@@ -41,6 +41,8 @@ export default function Overview({ code, focus }) {
   const [pano, setPano] = useState(null);
   const [members, setMembers] = useState(null);
   const [kbLine, setKbLine] = useState(null);
+  const [pre, setPre] = useState(null);           // 六期 A101 知识预检
+  const [preMsg, setPreMsg] = useState("");
   const [onlyMine, setOnlyMine] = useState(false);
   const [drawer, setDrawer] = useState(focus?.startsWith("card:") ? `drawer:${focus}` : null);   // "drawer:card:{id}"
   const navigate = useNavigate();
@@ -50,6 +52,7 @@ export default function Overview({ code, focus }) {
     api.panorama(code).then(setPano).catch(() => setPano(null));
     api.members(code).then(setMembers).catch(() => setMembers(null));
     api.kbLine(code).then(setKbLine).catch(() => setKbLine(null));   // 六期 A91
+    api.kbPrecheck(code).then(setPre).catch(() => setPre(null));     // 六期 A101
   }, [code]);
   useEffect(load, [load]);
   // 待我处理与左栏、四页“待你做”同一来源（五期 A75）：另取定制项、分析判断台、A73 变更单与修订指令，办完待办后重取
@@ -103,6 +106,13 @@ export default function Overview({ code, focus }) {
           {kbLine && (
             <div className="sub" aria-label="知识与客户资料">
               <Link to={kbLineLink(kbLine)} title="知识按本项目产品、行业对账；客户资料是待客户补证的事实">{kbLineText(kbLine)}</Link>
+              {precheckText(pre) && <> · <span title={pre.need_by_note}>{precheckText(pre)}</span></>}
+              {precheckPending(pre) && (
+                <> <button type="button" className="btn sm" title="把本项目的知识缺口按需要日期推入知识健康导入计划（项目经理）"
+                  onClick={() => { setPreMsg(""); api.kbPrecheckFill(code).then(setPre).catch((e) => setPreMsg(e.message || "生成补齐失败")); }}>生成补齐</button></>
+              )}
+              {pre?.defined && <> · <Link to={pre.intake_link} title="有一句经验或资料，去投料箱（勿写客户原文）">去投料箱</Link></>}
+              {preMsg && <span style={{ color: "var(--crim)" }}> {preMsg}</span>}
             </div>
           )}
         </div>

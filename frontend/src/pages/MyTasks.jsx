@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TopBar } from "../components/common.jsx";
+import Drawer from "../components/Drawer.jsx";
 import { countBy, DOMAINS, filterTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
@@ -40,7 +41,43 @@ function KnowCard({ card }) {
   );
 }
 
-function TaskRow({ t, kindName, onReturned }) {
+// #791（总成 2.3、知识中心 v3.2 4.3、示意 27 d:trade）：专家本周工时排满，负责人就地取舍，办完重算收卡
+const TRADE = [["add", "加人：临时借调其他专家"], ["delay", "延期：在办项目推迟用到这些知识"],
+  ["drop", "放弃该章：写稿处标“把握不大”"]];
+function TradeDrawer({ t, onClose, onDone }) {
+  const [choice, setChoice] = useState("delay");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const submit = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      await api.tradeTask(t.ref_id, choice);
+      onClose();
+      onDone();
+    } catch (e) {
+      setErr(e.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Drawer title="排不上，需取舍" onClose={onClose}>
+      <div>{t.title}</div>
+      <div className="sub">{t.impact_text}</div>
+      <div className="cap" style={{ marginTop: 12 }}>选一项（Agent 已列选项）</div>
+      {TRADE.map(([k, label]) => (
+        <label key={k} style={{ display: "block", padding: "4px 0" }}>
+          <input type="radio" name="trade" value={k} checked={choice === k} onChange={() => setChoice(k)} /> {label}
+        </label>
+      ))}
+      <div className="sub">选项的落实（借调、改计划、标“把握不大”）在对应页面办；这里只记下决定，本周不再提醒。</div>
+      <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy} onClick={submit}>确定</button></div>
+      {err && <div className="err" role="alert">{err}</div>}
+    </Drawer>
+  );
+}
+
+function TaskRow({ t, kindName, onReturned, onTrade }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -79,7 +116,9 @@ function TaskRow({ t, kindName, onReturned }) {
       <div className="sb" style={{ marginTop: 6 }}>
         <span className="sub">{t.impact_text}</span>
         <span className="row" style={{ gap: 6 }}>
-          <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link>
+          {t.kind === "capacity_trade"
+            ? <button className="btnp sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
+            : <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link>}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>
@@ -92,6 +131,21 @@ function TaskRow({ t, kindName, onReturned }) {
       )}
       {err && <div className="err" role="alert">{err}</div>}
     </li>
+  );
+}
+
+// 六期 A97（总成 2.2：专家工作台并入任务卡）：知识专家每周可用工时上限放右栏；超出的知识卡排队，由平台按序派发
+const hours = (m) => `${Number((m / 60).toFixed(1))} 小时`;
+function WeekHours({ week }) {
+  const full = week.planned_minutes >= week.cap_minutes;
+  return (
+    <aside className="pnl pad" aria-label="本周工时" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <h2 className="h2">本周工时</h2>
+      <div className="sb"><span className="sub">可用（负责人设定）</span><b className="mono">{hours(week.cap_minutes)}</b></div>
+      <div className="sb"><span className="sub">已排</span>
+        <b className="mono" style={full ? { color: "var(--amber)" } : undefined}>{hours(week.planned_minutes)}{full ? " · 已满" : ""}</b></div>
+      <span className="sub">超出的排队，由平台按序派发。</span>
+    </aside>
   );
 }
 
@@ -134,6 +188,8 @@ export default function MyTasks() {
   const [domain, setDomain] = useState("");
   const [group, setGroup] = useState("");
   const [scope, setScope] = useState("mine");
+  const [params] = useSearchParams();
+  const [tradeId, setTradeId] = useState(() => Number(params.get("trade")) || 0);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
@@ -147,8 +203,10 @@ export default function MyTasks() {
   const domainCount = countBy(all, "domain");
   const groupCount = countBy(inDomain, "group");
   const roles = (user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、");
+  const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
-    <ul className="lst">{rows.map((t) => <TaskRow key={`${t.kind}-${t.ref_id}`} t={t} kindName={name(t.kind)} onReturned={load} />)}</ul>
+    <ul className="lst">{rows.map((t) => <TaskRow key={`${t.kind}-${t.ref_id}`} t={t} kindName={name(t.kind)} onReturned={load}
+      onTrade={(x) => setTradeId(x.ref_id)} />)}</ul>
   );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -161,7 +219,8 @@ export default function MyTasks() {
           ))}
         </div>
       )}
-      {scope === "group" ? <GroupQueue /> : <>
+      {scope === "group" ? <GroupQueue /> : <div style={d.week ? { display: "grid", gridTemplateColumns: "1fr 240px", gap: 12, alignItems: "start" } : undefined}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
@@ -214,7 +273,10 @@ export default function MyTasks() {
           <button className="btn sm" onClick={() => setShowFolded((v) => !v)}>{showFolded ? "收起" : "展开"}</button>
         </div>
       )}
-      </>}
+      </div>
+      {d.week && <WeekHours week={d.week} />}
+      </div>}
+      {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
     </div>
   );
 }

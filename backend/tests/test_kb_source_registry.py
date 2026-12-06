@@ -47,11 +47,12 @@ def test_create_requires_license_and_authority(people):
     assert _new(c, url="https://x.example.org/b16-5").status_code == 409   # 同一地址不重复登记
 
 
-def test_authority_levels_three_tiers(people):
+def test_authority_levels_four_tiers(people):
     c = people["expert"]
-    levels = {k: _new(c, url=f"https://lv.example.org/{i}", authority_kind=k).json()["authority_level"]
+    levels = {k: _new(c, url=f"https://lv.example.org/{i}", authority_kind=k,
+                          license="公开发布，版权归发布方，可内部引用并注明出处").json()["authority_level"]
               for i, k in enumerate(("法律", "行政法规", "监管通报", "国家标准", "行业标准", "白皮书", "厂商资料"))}
-    assert levels == {"法律": 1, "行政法规": 1, "监管通报": 1, "国家标准": 2, "行业标准": 2, "白皮书": 3, "厂商资料": 3}
+    assert levels == {"法律": 1, "行政法规": 1, "监管通报": 1, "国家标准": 2, "行业标准": 2, "白皮书": 3, "厂商资料": 4}
 
 
 def test_guard_blocks_secret_in_note(people):

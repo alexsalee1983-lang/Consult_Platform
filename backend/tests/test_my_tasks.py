@@ -169,7 +169,7 @@ def test_knowledge_tasks_use_agent_flag_and_mark_uncertain_fields(monkeypatch):
     expert, other = create_user(("knowledge_expert",)), create_user(("knowledge_expert",))
     # A84：知识卡按人分派；本测试只看卡片口径，把分派固定给本人、上限放开
     monkeypatch.setattr(mt, "pick", lambda ref_id, authors, pool: expert[0])
-    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap: (ranked, 0))
+    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap, minutes=None: (ranked, 0))
     tag = secrets.token_hex(3).upper()
     with SessionLocal() as db:
         ids = {}

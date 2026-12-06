@@ -36,7 +36,7 @@ from ..core.db import KB_BIND, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, roles_of
 from ..models import KbChunk, KbDeidReport, KbItem, KbReview, KbUpload, KbVersion, User
 from ..services import guard, storage
-from . import labels, meta, multilang, parse, poison, refs
+from . import industry_ref, labels, meta, multilang, parse, poison, refs
 from .items import ItemMeta, VersionContent, create_draft, create_item, replace_mapping_rows
 
 ROLE_OF = {"content": KNOWLEDGE_EXPERT, "compliance": KNOWLEDGE_ADMIN}
@@ -216,6 +216,9 @@ def submit(db: Session, user: User, v: KbVersion) -> KbVersion:
         raise ReviewError(409, "去标识还没有通过，不能提交" if v.deid_status != "virtual" else "生产环境不收 AI 基线草稿")
     if not v.body.strip():
         raise ReviewError(422, "正文不能为空")
+    if meta.SOURCE_PENDING in (v.source_detail or ""):        # #746：投料自动起草推不出的来源字段，上传人补齐前不收
+        raise ReviewError(409, f"来源信息待补（{v.source_detail.split(meta.SOURCE_PENDING, 1)[1]}）："
+                               "上传人在我的任务里补齐后再提交")
     _check_multilang(db, v, user.username, "kb.submit")
     if v.item.knowledge_kind in meta.EXPERT_ONLY_KINDS and v.source_type == "public":
         raise ReviewError(422, f"{meta.KNOWLEDGE_KINDS[v.item.knowledge_kind]}不收公开资料：请经投料箱以专家萃取、项目沉淀"
@@ -351,6 +354,12 @@ def publish(db: Session, v: KbVersion) -> None:
         audit.record(db, actor="platform", action="kb.publish", result="blocked", doc_id=item.doc_id,
                      version=v.version, reason="expert_required")
         raise ReviewError(409, f"{meta.KNOWLEDGE_KINDS[item.knowledge_kind]}必须由作者以外的知识专家确认后才能发布")
+    if item.knowledge_kind == industry_ref.KIND:   # 六期 B68：S4 正式 + 摘录不超上限 + 营销识别分不高于阈值
+        why = industry_ref.publish_block(db, item.source_code, v.body, v.marketing_score)
+        if why:
+            audit.record(db, actor="platform", action="kb.publish", result="blocked", doc_id=item.doc_id,
+                         version=v.version, reason="industry_gate")
+            raise ReviewError(409, f"行业参考未过入库门槛：{why}")
     chunks = make_chunks(db, v)
     if item.current_version_id and item.current_version_id != v.id:
         old = db.get(KbVersion, item.current_version_id)

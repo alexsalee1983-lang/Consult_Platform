@@ -969,7 +969,7 @@ def review_section(db: Session, user: User, project: Project, d: Deliverable, se
 
 
 def _gate1_block(db: Session, project: Project, d: Deliverable) -> str:
-    """五期 A79：D1 签署即关口 1 退出，须先满足关口 1 进入条件（要点卡已核对、授权已签、先行启动已确认）。"""
+    """五期 A79：D1 签署即关口 1 退出，须先满足关口 1 进入条件（要点卡已核对、先行启动已确认；六期 A104 起授权签回不卡开工）。"""
     if d.code != "D1":
         return ""
     from . import intake

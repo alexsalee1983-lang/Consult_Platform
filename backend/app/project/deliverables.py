@@ -31,7 +31,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..kb import refs as kb_refs_svc
 from ..kb.meta import LAYERS
-from ..models import Deliverable, DeliverableSection, Evidence, Project, SectionVersion, User
+from ..models import Deliverable, DeliverableSection, Evidence, KbItem, Project, SectionVersion, User
 from ..services import gateway, guard
 from . import cards
 from . import evidence as evidence_svc
@@ -115,7 +115,10 @@ def parse_sources(db: Session, project: Project, body: str) -> dict:
                   "layer_name": LAYERS.get(layers.get(ref, ""), ""),
                   **({"doc_id": resolved[ref].doc_id} if ref in resolved else {})} for ref in kb_refs]
     inferred = len(_INFERRED.findall(body))
-    return {"evidence": evidence, "knowledge": knowledge, "inferred": inferred,
+    # 六期 B67：挂控制项——由引用上的条目带出（顾问不手填），换版定位与反查用
+    ids = {r.item_id for r in resolved.values() if r.usable}
+    controls = sorted({c for cs in db.scalars(select(KbItem.control_ids).where(KbItem.id.in_(ids))) for c in cs or []})         if ids else []
+    return {"evidence": evidence, "knowledge": knowledge, "inferred": inferred, "controls": controls,
             "counts": {"evidence": len(evidence), "knowledge": len(knowledge), "inferred": inferred},
             "unresolved": [x["ref"] for x in evidence + knowledge if not x["found"]]}
 
