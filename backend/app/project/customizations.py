@@ -39,6 +39,7 @@ from . import configs, deliverables
 SOURCES = {"d1": "D1 客户要求栏", "chat": "顾问对话", "editor": "编辑器", "files": "文件清单",
            "change": "变更单", "card": "合同要点卡保密条款", "meeting": "客户会议回流"}
 # files：五期 A61 多文件交付件增减文件；change：五期 A73 项目经理确认的变更单；card：五期 A78 要点卡核对完成时的保密条款
+# meeting：六期 A110 启动会 F 类（期望与约束）待定项在访谈后补充定为“改为…”，客户会上确认的，与书面要求同层
 LAYERS = ("红线与资质", "客户书面要求", "项目定制项", "行业", "公司做法与黄金样例", "产品默认大纲")
 LAYER_OF = {"d1": 1, "chat": 2, "editor": 2, "files": 2, "change": 1, "card": 1, "meeting": 1}
 KIND_NAMES = {"form": "形式类", "wording": "口径类", "structure": "结构类"}

@@ -247,7 +247,7 @@ def midterm_pptx(db: Session, user: User, project: Project) -> export_pptx.Expor
 # ---- ⑬ 中期汇报回流（借 A103 会议表） ----
 
 def _item_out(i: MeetingItem) -> dict[str, Any]:
-    names = H_RESULTS if i.category == "H" else X_RESULTS
+    names = H_RESULTS if i.category == "K" else X_RESULTS
     return {"id": i.id, "category": i.category, "category_name": mt.CATEGORIES[i.category], "key": i.key,
             "label": i.label, "suggested": i.suggested, "source": i.source, "result": i.result,
             "result_name": names.get(i.result, ""), "value": i.value, "decided_by": i.decided_by,
@@ -276,11 +276,11 @@ def open_return(db: Session, user: User, project: Project) -> Meeting:
     db.add(m)
     db.flush()
     for f in rows:
-        db.add(MeetingItem(meeting_id=m.id, category="H", key=f.fid, label=f"{f.fid} {f.item}"[:64],
+        db.add(MeetingItem(meeting_id=m.id, category="K", key=f.fid, label=f"{f.fid} {f.item}"[:64],
                            suggested=f"现状：{f.current}；符合性初判：{gap_judgement.LABELS.get(f.conclusion, '')}；"
                                      f"风险等级：{_risk(f)}", source=FINDING_SOURCE))
-    db.add(MeetingItem(meeting_id=m.id, category="I", key=NEW_KEY, label="新增章节需求（合同外转变更单）"))
-    db.add(MeetingItem(meeting_id=m.id, category="J", key=WORDING_KEY, label="口径与措辞要求（进项目定制项）"))
+    db.add(MeetingItem(meeting_id=m.id, category="L", key=NEW_KEY, label="新增章节需求（合同外转变更单）"))
+    db.add(MeetingItem(meeting_id=m.id, category="M", key=WORDING_KEY, label="口径与措辞要求（进项目定制项）"))
     audit.record(db, actor=user.username, action="d4.midterm_open", result="allowed", project_code=project.code,
                  meeting=m.id, items=len(rows) + 2)
     db.commit()
@@ -301,7 +301,7 @@ def mark(db: Session, user: User, project: Project, iid: int, result: str, value
         raise MidtermError(404, "确认项不存在")
     if m.status != "open":
         raise MidtermError(409, "这次中期汇报回流已确认，不能再改")
-    allowed = H_RESULTS if item.category == "H" else X_RESULTS
+    allowed = H_RESULTS if item.category == "K" else X_RESULTS
     if result not in allowed:
         raise MidtermError(422, "结果只能是：" + " / ".join(allowed.values()))
     value = (value or "").strip()
@@ -327,9 +327,9 @@ def mark(db: Session, user: User, project: Project, iid: int, result: str, value
 def _effects(db: Session, project: Project, rows: list[MeetingItem]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for i in rows:
-        if i.category == "H" and i.result == "reword":
+        if i.category == "K" and i.result == "reword":
             out.append({"kind": "reword", "item": i.key, "text": f"{i.key} 现状改用客户确认的措辞"})
-        elif i.category == "H" and i.result == "evidence":
+        elif i.category == "K" and i.result == "evidence":
             out.append({"kind": "evidence", "item": i.key, "text": f"{i.key} 改为证据不足，开证据不足卡补证"})
         elif i.key == NEW_KEY and i.result == "change":
             out.append({"kind": "change_order", "item": i.key, "text": "新增章节成变更单候选，项目经理在需求页处理"})
@@ -410,7 +410,7 @@ def confirm(db: Session, user: User, project: Project) -> dict[str, Any]:
         db.rollback()
         raise MidtermError(e.status, str(e)) from e
     m.status, m.confirmed_by, m.confirmed_at = "confirmed", user.username, utcnow()
-    counts = {r: sum(1 for i in rows if i.category == "H" and i.result == r) for r in H_RESULTS}
+    counts = {r: sum(1 for i in rows if i.category == "K" and i.result == r) for r in H_RESULTS}
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code, meeting=m.id,
                  stale_sections=stale, locked=locked, change_orders=orders, customizations=custom, **counts)
     db.commit()

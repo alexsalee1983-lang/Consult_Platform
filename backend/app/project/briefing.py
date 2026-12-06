@@ -145,7 +145,8 @@ ANSWER_MARK = "# 调研答案池已确认事实（平台按控制项摘取；可
 FINDINGS_MARK = "# 已确认发现摘要（平台从 D4 发现表真源摘取，优先级以此为准）"
 FINDINGS_FOR = ("D5", "D6", "D7")
 CHANNEL_NAMES = {"prefill": "资料预填", "self_assess": "客户自评包", "onsite": "现场题卡", "discussion": "开放讨论"}
-SOURCE_NAMES = {"evidence": "现场证据", "document": "客户资料", "oral": "现场口述", "self": "客户自评"}
+SOURCE_NAMES = {"evidence": "现场证据", "document": "客户资料", "oral": "现场口述", "self": "客户自评",
+                "extract": "资料抽取（待核对）"}
 MAX_ANSWERS = 80
 
 

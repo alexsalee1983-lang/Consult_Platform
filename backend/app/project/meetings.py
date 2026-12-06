@@ -44,10 +44,10 @@ class Spec:
     card: tuple[str, ...] = ()          # 建议值取要点卡的哪些字段（checks.yaml 键）
 
 
-KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审会"}
+KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审会", "onsite": "现场访谈"}   # onsite：A109 结束本场时直接建成已确认
 CATEGORIES = {"A": "范围", "B": "周期", "C": "接口人", "D": "调研", "E": "数据与授权", "F": "期望与约束",
-              "G": "沟通机制",
-              "H": "发现", "I": "新增章节", "J": "口径"}     # H～J：⑬ 中期汇报回流（A113，app/project/d4_midterm.py）
+              "G": "沟通机制", "H": "现场访谈",
+              "K": "发现", "L": "新增章节", "M": "口径"}     # K～M：⑬ 中期汇报回流（A113，app/project/d4_midterm.py）；H 已给 A109 现场访谈
 CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("A", "scope_org", "组织范围（部门、分支、子公司）", ("in_scope",)),
     Spec("A", "scope_system", "系统与业务范围"),
@@ -81,6 +81,7 @@ CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("G", "channels", "沟通渠道"),
     Spec("G", "escalation", "问题升级路径"),
 )}
+D3_KIND = "d3_client"                    # 六期 A111 D3 客户确认轮次借用本表，不进会议回流（app/project/d3_confirm.py）
 RESULTS = {"confirm": "确认", "change": "改为…", "pending": "待定"}
 MISSING, CARD_SOURCE, PROJECT_SOURCE = "待补", "合同要点卡", "立项"
 TIER_NAMES = {"standard": "标准档", "strict": "严格档"}
@@ -139,12 +140,13 @@ def open_meeting(db: Session, user: User, project: Project, kind: str) -> Meetin
 
 
 def list_meetings(db: Session, project: Project) -> list[Meeting]:
-    return list(db.scalars(select(Meeting).where(Meeting.project_id == project.id).order_by(Meeting.id.desc())))
+    return list(db.scalars(select(Meeting).where(Meeting.project_id == project.id, Meeting.kind != D3_KIND)
+                           .order_by(Meeting.id.desc())))
 
 
 def get_meeting(db: Session, project: Project, mid: int) -> Meeting | None:
     m = db.get(Meeting, mid)
-    return m if m is not None and m.project_id == project.id else None
+    return m if m is not None and m.project_id == project.id and m.kind != D3_KIND else None
 
 
 def items(db: Session, m: Meeting) -> list[MeetingItem]:
@@ -206,7 +208,7 @@ def mark(db: Session, user: User, project: Project, m: Meeting, iid: int, result
 # ---- 影响预览与确认 ----
 
 def _final(i: MeetingItem) -> str:
-    return i.value if i.result == "change" else i.suggested
+    return i.value if i.result == "change" or i.category == "H" else i.suggested     # H：A109 现场记录，value 是现场结论
 
 
 def _effects(db: Session, project: Project, rows: list[MeetingItem]) -> list[dict]:
