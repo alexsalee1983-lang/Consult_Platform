@@ -19,6 +19,7 @@ from .api import kb_gaps as kb_gaps_api   # 五期 B45
 from .api import customizations as customizations_api   # 四期 A30
 from .api import requirements as requirements_api   # 五期 A73 需求页后端
 from .api import meetings as meetings_api   # 六期 A103 客户会议回流
+from .api import closing_report as closing_report_api   # 六期 A118 D8 结项汇报
 from .api import kickoff_pack as kickoff_pack_api   # 六期 A102 启动包会前版
 from .api import profile as profile_api   # 五期 A56
 from .api import deliverable_files as deliverable_files_api   # 五期 A61
@@ -128,6 +129,7 @@ app.include_router(stages_api.router)
 app.include_router(customizations_api.router)
 app.include_router(requirements_api.router)
 app.include_router(meetings_api.router)
+app.include_router(closing_report_api.router)
 app.include_router(kickoff_pack_api.router)
 app.include_router(profile_api.router)
 app.include_router(deliverable_files_api.router)
