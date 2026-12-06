@@ -230,6 +230,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
     ("POST", "/api/projects/BANK-A/closing-report/draft"),
     ("POST", "/api/projects/BANK-A/closing-report/write"),
+    ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
+    ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
+    ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
     ("GET", "/api/projects/BANK-A/meeting-events"),
     ("GET", "/api/projects/BANK-A/decisions"),
     ("GET", "/api/projects/BANK-A/revision-instructions"),
