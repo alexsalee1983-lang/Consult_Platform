@@ -154,3 +154,129 @@ def test_delete_for_project_clears_receipts(proj):
         assert materials.delete_for_project(db, p.id) == 1
         db.commit()
         assert db.scalar(select(MaterialReceipt).where(MaterialReceipt.project_id == p.id)) is None
+
+
+# ---- 第二段：承诺日期、到期自动拟催收函、一键发接口人（只生成待发） ----
+
+def _pid(code: str) -> int:
+    with SessionLocal() as db:
+        return db.scalar(select(Project.id).where(Project.code == code))
+
+
+def _fake_agent(monkeypatch, text: str | Exception, seen: list[str] | None = None):
+    from app.agents import call
+    from app.services import gateway
+
+    def fake(db, agent, message, **kw):
+        if seen is not None:
+            seen.append(message)
+        assert agent == materials.AGENT and kw["project"] is not None
+        if isinstance(text, Exception):
+            raise text
+        return call.Result(gateway.Completion(text=text, model="m", demo=False), None, "v", "standard")
+    monkeypatch.setattr(materials.call, "call", fake)
+
+
+def _run_chase_jobs(code: str) -> None:
+    from app.models import Job
+    from app.services import jobs
+    with SessionLocal() as db:
+        for job in db.scalars(select(Job).where(Job.kind == materials.CHASE_JOB, Job.project_code == code,
+                                                Job.status == jobs.QUEUED)).all():
+            jobs.run(db, job)
+
+
+def test_due_date_set_and_cleared(proj):
+    code, c = proj
+    r = c.put(f"/api/projects/{code}/materials/M-01/due", json={"due_on": "2026-12-01"})
+    assert r.status_code == 200, r.text
+    assert r.json()["due_on"] == "2026-12-01"
+    led = c.get(f"/api/projects/{code}/materials").json()
+    assert _item(led, "M-01")["due_on"] == "2026-12-01" and _item(led, "M-01")["overdue"] is True
+    assert led["overdue"] == 1 and led["chases"] == []
+    assert c.put(f"/api/projects/{code}/materials/M-01/due", json={"due_on": None}).json()["due_on"] == ""
+    assert c.put(f"/api/projects/{code}/materials/M-99/due", json={"due_on": "2026-12-01"}).status_code == 404
+    assert c.put(f"/api/projects/{code}/materials/M-01/due", json={"due_on": "明天"}).status_code == 422
+
+
+def test_overdue_scan_drafts_chase_then_one_click_ready(proj, monkeypatch):
+    from datetime import date
+
+    from app.models import Meeting, MeetingItem
+    code, c = proj
+    pid = _pid(code)
+    with SessionLocal() as db:                                    # 启动会回流已确认：日常接口人（岗位）
+        m = Meeting(project_id=pid, kind="kickoff", status="confirmed", created_by="t")
+        db.add(m)
+        db.flush()
+        db.add(MeetingItem(meeting_id=m.id, category="C", key="daily_contact", label="日常接口人",
+                           suggested="信息科技部安全管理岗", source="待补", result="confirm"))
+        db.commit()
+    for it, due in (("M-01", "2026-11-30"), ("M-02", "2026-12-20")):
+        c.put(f"/api/projects/{code}/materials/{it}/due", json={"due_on": due})
+    seen: list[str] = []
+    _fake_agent(monkeypatch, "您好：组织架构与安全岗位职责文件已过承诺日期，烦请尽快提供。", seen)
+
+    with SessionLocal() as db:
+        made = materials.scan_chases(db, today=date(2026, 12, 6))
+    assert code in made
+    with SessionLocal() as db:
+        assert code not in materials.scan_chases(db, today=date(2026, 12, 6))   # 已有未发的催收函不重复拟
+    _run_chase_jobs(code)
+    assert "组织架构与安全岗位职责文件" in seen[0] and "2026-11-30" in seen[0]
+    assert "安全运营相关制度与流程清单" not in seen[0]                         # 未到期的不催
+    ch = c.get(f"/api/projects/{code}/materials").json()["chases"][0]
+    assert ch["status"] == "draft" and ch["status_name"] == "待审" and ch["items"] == ["M-01"]
+    assert ch["recipient"] == "信息科技部安全管理岗" and ch["drafted_by"] == materials.AGENT
+    assert "烦请尽快提供" in ch["body"]
+
+    assert c.post(f"/api/projects/{code}/materials/chases/{ch['id']}/send", json={"body": SECRET}).status_code == 422
+    r = c.post(f"/api/projects/{code}/materials/chases/{ch['id']}/send", json={"body": ch["body"] + "（顾问补充）"})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "ready" and r.json()["status_name"] == "待发" and r.json()["body"].endswith("（顾问补充）")
+    assert c.post(f"/api/projects/{code}/materials/chases/{ch['id']}/send", json={}).status_code == 409
+    with SessionLocal() as db:                                    # 固定发出时间，不依赖跑测试的日期
+        from datetime import datetime, timezone
+        db.get(materials.MaterialChase, ch["id"]).sent_at = datetime(2026, 12, 6, 9, tzinfo=timezone.utc)
+        db.commit()
+        assert code not in materials.scan_chases(db, today=date(2026, 12, 7))   # 刚发过，间隔内不再自动拟
+        a = db.scalars(select(AuditLog).where(AuditLog.action == "project.material_chase_send",
+                                              AuditLog.result == "allowed", AuditLog.project_code == code)).one()
+        assert "烦请" not in a.detail and "信息科技部" not in a.detail         # 审计不记正文与接口人
+    with SessionLocal() as db:
+        assert code in materials.scan_chases(db, today=date(2026, 12, 10))
+
+
+def test_manual_chase_falls_back_to_template(proj, monkeypatch):
+    from app.services import gateway
+    code, c = proj
+    assert c.post(f"/api/projects/{code}/materials/chase").status_code == 409        # 没有到期项
+    c.put(f"/api/projects/{code}/materials/M-03/due", json={"due_on": "2026-11-01"})
+    _fake_agent(monkeypatch, gateway.GatewayError("模型不可用"))
+    r = c.post(f"/api/projects/{code}/materials/chase")
+    assert r.status_code == 202, r.text
+    assert c.post(f"/api/projects/{code}/materials/chase").json()["id"] == r.json()["id"]   # 未审完不重复建
+    _run_chase_jobs(code)
+    ch = c.get(f"/api/projects/{code}/materials").json()["chases"][0]
+    assert ch["status"] == "draft" and ch["drafted_by"] == "platform" and ch["recipient"] == "贵方接口人"
+    assert "2026-11-01" in ch["body"] and "勿" in ch["body"]                # 模板：资料名、承诺日期、勿传口令提示
+
+    _fake_agent(monkeypatch, SECRET)                                         # Agent 正文触发 guard 也回落模板
+    with SessionLocal() as db:
+        chase = db.get(materials.MaterialChase, ch["id"])
+        chase.status = "drafting"
+        db.commit()
+        materials.draft_chase(db, chase.id, actor="platform")
+        db.refresh(chase)
+        assert chase.drafted_by == "platform" and "Abc" not in chase.body
+
+
+def test_delete_for_project_clears_chases(proj, monkeypatch):
+    code, c = proj
+    c.put(f"/api/projects/{code}/materials/M-03/due", json={"due_on": "2026-11-01"})
+    _fake_agent(monkeypatch, "催收函（虚拟）")
+    assert c.post(f"/api/projects/{code}/materials/chase").status_code == 202
+    with SessionLocal() as db:
+        assert materials.delete_for_project(db, _pid(code)) == 2
+        db.commit()
+        assert db.scalar(select(materials.MaterialChase).where(materials.MaterialChase.project_id == _pid(code))) is None

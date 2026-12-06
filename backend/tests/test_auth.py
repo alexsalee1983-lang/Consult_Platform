@@ -26,6 +26,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/materials"),   # 六期 A108 资料清单台账
     ("POST", "/api/projects/BANK-A/materials/intake"),
     ("PUT", "/api/projects/BANK-A/materials/M-01"),
+    ("PUT", "/api/projects/BANK-A/materials/M-01/due"),
+    ("POST", "/api/projects/BANK-A/materials/chase"),
+    ("POST", "/api/projects/BANK-A/materials/chases/1/send"),
     ("PUT", "/api/projects/BANK-A/intake/promise"),
     ("POST", "/api/projects/BANK-A/early-start/approve"),
     ("GET", "/api/early-starts"),

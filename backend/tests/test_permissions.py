@@ -148,6 +148,11 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/materials/intake", None), (422, 404, 403, 403, 403)),
     (("PUT", "/api/projects/BANK-A/materials/M-01", {"status": "substitute"}), (422, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/materials/M-01", {"status": "offline"}), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/BANK-A/materials/M-99/due", {"due_on": None}), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/materials/M-01/due", {"due_on": None}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/materials/chase", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/materials/chases/999999/send", {}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/materials/chases/1/send", {}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/notes", NOTE),      (201, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/evidences/O-01", None), (200, 404, 403, 403, 403)),   # 上一行建的第一条观察
     (("POST", "/api/projects/GRID-B/notes", NOTE),      (404, 404, 403, 403, 403)),
