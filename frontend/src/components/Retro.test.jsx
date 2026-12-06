@@ -44,7 +44,7 @@ test("两步提交：预览后才可提交，取消勾选的不交，改过的�
   expect(btn(c, "提交知识中心").textContent).toContain("1 条");
   await act(async () => btn(c, "提交知识中心").click());
   expect(stub.retroSubmit).toHaveBeenCalledWith("BANK-A",
-    [{ title: "候选常见坑：《【客户】现状》", text: "- 初稿：a\n补充：夜班值守" }]);
+    [{ title: "候选常见坑：《【客户】现状》", text: "- 初稿：a\n补充：夜班值守" }], "");
   expect(done).toHaveBeenCalled();
 });
 
@@ -65,4 +65,40 @@ test("非项目经理只看状态，不出按钮", async () => {
   expect(c.textContent).toContain("本项目无可沉淀");
   expect(c.textContent).toContain("理由：无新做法");
   expect(c.querySelectorAll("button").length).toBe(0);
+});
+
+// 六期 A121 ㉑ 复盘与沉淀：三项数字（实际周期对计划、签字前改动率、变更单数）成员都看得到；一两句心得选填，只有心得也可提交
+const SUMMARY = {
+  cycle: { planned_days: 28, actual_days: 35, delta_days: 7, end_source: "accepted", plan_source: "立项日期 + 计划周数" },
+  edit_rate: { rate: 0.4, chapters: 3, deliverables: [{ code: "D4", rate: 0.3 }, { code: "D5", rate: 0.6 }] },
+  change_orders: { total: 2, effective: 1 },
+};
+
+test("复盘数字：实际周期对计划、签字前改动率、变更单数", async () => {
+  const c = await render(<Retro code="BANK-A" retro={OPEN} summary={SUMMARY} isManager={false} />);
+  const box = c.querySelector('[aria-label="复盘数字"]');
+  expect(box.textContent).toContain("实际 35 天");
+  expect(box.textContent).toContain("计划 28 天");
+  expect(box.textContent).toContain("超 7 天");
+  expect(box.textContent).toContain("签字前改动率 40%");
+  expect(box.textContent).toContain("D4 30%");
+  expect(box.textContent).toContain("变更单 2 份（生效 1）");
+});
+
+test("改动率没有记录时写“暂无”", async () => {
+  const s = { ...SUMMARY, edit_rate: { rate: null, chapters: 0, deliverables: [] } };
+  const c = await render(<Retro code="BANK-A" retro={OPEN} summary={s} isManager={false} />);
+  expect(c.textContent).toContain("签字前改动率 暂无");
+});
+
+test("心得选填：只有心得也能提交，随提交一起送", async () => {
+  stub.retroPreview = vi.fn(async () => ({ items: [] }));
+  stub.retroSubmit = vi.fn(async () => ({ retro: { ...OPEN, state: "submitted" } }));
+  const c = await render(<Retro code="BANK-A" retro={OPEN} summary={SUMMARY} isManager onDone={() => {}} />);
+  await act(async () => btn(c, "预览去标识结果").click());
+  expect(btn(c, "提交知识中心").disabled).toBe(true);
+  await act(async () => type(c.querySelector('[aria-label="一两句心得"]'), "夜班交接要提前一周约"));
+  expect(btn(c, "提交知识中心").disabled).toBe(false);
+  await act(async () => btn(c, "提交知识中心").click());
+  expect(stub.retroSubmit).toHaveBeenCalledWith("BANK-A", [], "夜班交接要提前一周约");
 });
