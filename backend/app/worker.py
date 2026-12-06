@@ -231,6 +231,15 @@ def _control_link() -> None:
     except Exception as e:  # noqa: BLE001
         log.warning("导入控制项目录出错：%s", type(e).__name__)
     try:
+        from .kb import link_pool
+
+        with SessionLocal() as db:
+            rl = link_pool.relink(db)         # 六期 B64：产品配置、映射或目录换版时自动重挂（指纹没变不跑）
+        if rl:
+            log.info("换版重挂：%s", rl)
+    except Exception as e:  # noqa: BLE001
+        log.warning("换版重挂出错：%s", type(e).__name__)
+    try:
         with SessionLocal() as db:
             r = control_link.backfill(db)
         if r["linked"]:
