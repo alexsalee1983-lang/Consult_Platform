@@ -57,7 +57,8 @@ def overflow(ranked: list[mt.Task], minutes: int) -> list[mt.Task]:
 def _week_start(now: datetime | None = None) -> datetime:
     today = (now or datetime.now(UTC)).astimezone(CST).date()
     monday = today - timedelta(days=today.weekday())
-    return datetime(monday.year, monday.month, monday.day, tzinfo=CST)
+    # 转成 UTC：SQLite 按字面比较时间，带 +08:00 的参数在北京周一 0～8 点会漏掉已决定的卡
+    return datetime(monday.year, monday.month, monday.day, tzinfo=CST).astimezone(UTC)
 
 
 def _decided(db: Session) -> set[int]:
