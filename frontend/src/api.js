@@ -139,6 +139,15 @@ async function download(path, init = {}) {
   return { name, exportId: res.headers.get("X-Export-Id") || "" };
 }
 
+// 六期 B49 当下一问：签署、结项复盘、处理确认卡、方案取舍成功后通知全局弹层取一次待答题（不阻塞原操作）
+export const ASK_NOW_EVENT = "asknow:check";
+function askAfter(p) {
+  return p.then((r) => {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(ASK_NOW_EVENT));
+    return r;
+  });
+}
+
 export const api = {
   login: (username, password, totp) =>
     request("/api/auth/login", { method: "POST", body: JSON.stringify({ username, password, totp }), skipAuthRedirect: true }),
@@ -193,7 +202,7 @@ export const api = {
   confirmations: () => request("/api/confirmations"),
   // 处理确认卡：选一个选项（choice）或写意见（resolution），或两者都有
   resolve: (id, { choice = "", resolution = "" }) =>
-    request(`/api/confirmations/${id}/resolve`, { method: "POST", body: JSON.stringify({ choice, resolution }) }),
+    askAfter(request(`/api/confirmations/${id}/resolve`, { method: "POST", body: JSON.stringify({ choice, resolution }) })),
   // 五期 A65 统一卡片：确认卡 + 事实确认，带类型、是否卡门禁、推翻须写理由、卡在谁（status：open / resolved / all）
   cards: (code, status = "open") => request(`/api/projects/${encodeURIComponent(code)}/cards?status=${status}`),
   projectConfirmations: (code, status = "open") =>
@@ -326,7 +335,7 @@ export const api = {
   // 结项复盘（四期 A38）：预览去标识结果 → 提交知识中心；或“本项目无可沉淀”写理由
   retroPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/retro/preview`, { method: "POST" }),
   retroSubmit: (code, items, note = "") =>
-    request(`/api/projects/${encodeURIComponent(code)}/retro/submit`, { method: "POST", body: JSON.stringify({ items, note }) }),
+    askAfter(request(`/api/projects/${encodeURIComponent(code)}/retro/submit`, { method: "POST", body: JSON.stringify({ items, note }) })),
   retroSkip: (code, reason) =>
     request(`/api/projects/${encodeURIComponent(code)}/retro/skip`, { method: "POST", body: JSON.stringify({ reason }) }),
   projectDeletions: (code) => request(`/api/projects/${encodeURIComponent(code)}/deletions`),
@@ -481,6 +490,14 @@ export const api = {
     request("/api/kb/poison/report", { method: "POST", body: JSON.stringify({ doc_id: docId, note }) }),
   kbCorroborate: (versionId) => request(`/api/kb/poison/versions/${versionId}/corroborate`, { method: "POST" }),
   extractionQuestions: () => request("/api/extraction/questions"),
+  // 六期 B49：当下一问（本人待答题、选项作答）与萃取访谈（受访人、知识专家）
+  askNowPending: () => request("/api/ask-now/pending"),
+  askNowAnswer: (id, choice) => request(`/api/ask-now/${id}/answer`, { method: "POST", body: JSON.stringify({ choice }) }),
+  interview: (id) => request(`/api/interviews/${id}`),
+  interviewTranscript: (id, text) =>
+    request(`/api/interviews/${id}/transcript`, { method: "POST", body: JSON.stringify({ text }) }),
+  interviewConfirm: (id) => request(`/api/interviews/${id}/confirm`, { method: "POST" }),
+  interviewReturn: (id) => request(`/api/interviews/${id}/return`, { method: "POST" }),
   extractionAnswer: (id, body) =>
     request(`/api/extraction/questions/${id}/answer`, { method: "POST", body: JSON.stringify({ body }) }),
   extractionSkip: (id) => request(`/api/extraction/questions/${id}/skip`, { method: "POST" }),
@@ -516,8 +533,10 @@ export const api = {
   signoff: (code, dcode) => request(`${dpath(code, dcode)}/signoff`),
   // 五期 A54：本交付件待确认卡全部按推荐处理（按默认写法）
   acceptRecommended: (code, dcode) => request(`${dpath(code, dcode)}/cards/accept-recommended`, { method: "POST" }),
-  signoffAction: (code, dcode, action, comment = "") =>   // submit / sign / return
-    request(`${dpath(code, dcode)}/signoff/${action}`, { method: "POST", body: JSON.stringify({ comment }) }),
+  signoffAction: (code, dcode, action, comment = "") => {   // submit / sign / return
+    const r = request(`${dpath(code, dcode)}/signoff/${action}`, { method: "POST", body: JSON.stringify({ comment }) });
+    return action === "sign" ? askAfter(r) : r;
+  },
   // 五期 A83：项目经理复核某章当前版本（写签分离按章判断）
   reviewSection: (code, dcode, seq, version) =>
     request(`${dpath(code, dcode)}/signoff/review`, { method: "POST", body: JSON.stringify({ seq, version }) }),
@@ -563,8 +582,8 @@ export const api = {
   tradeoffsGenerate: (code) =>
     request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/generate`, { method: "POST" }),
   tradeoffChoose: (code, id, body) =>
-    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}`,
-      { method: "POST", body: JSON.stringify(body) }),
+    askAfter(request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}`,
+      { method: "POST", body: JSON.stringify(body) })),
   // 六期 A112 / #818 差距判定清单：默认只看“需你看”；人点选判定（judge）或再补证（evidence）；后台补理由
   gapJudgement: (code, all = false) =>
     request(`/api/projects/${encodeURIComponent(code)}/gap-judgement${all ? "?all=true" : ""}`),

@@ -31,6 +31,7 @@ from . import revision_mining
 SIGNALS = ("silent_card", "silent_self", "silent_tradeoff", "silent_edit", "silent_comment")
 NAMES = {"silent_card": "卡片选择", "silent_self": "我来定理由", "silent_tradeoff": "方案取舍",
          "silent_edit": "定稿改动", "silent_comment": "客户批注处理"}
+ASK_NOW = "ask_now"                                    # 六期 B49 当下一问汇总的候选（app/project/ask_now.py）
 SAME_AS = {"silent_card": "card_override", "silent_edit": "revision_cluster"}   # F4 已问过同主题的不再出
 TRADEOFF = "方案取舍"
 EDIT_BUCKETS = ("moderate", "heavy")
@@ -55,17 +56,32 @@ def enabled() -> bool:
 
 
 def is_silent(q: ExtractionQuestion) -> bool:
-    return q.signal in SIGNALS
+    return is_candidate_signal(q.signal)
+
+
+def is_candidate_signal(signal: str) -> bool:
+    """带候选做法、可一键认可的题：B46 五类静默痕迹 + 六期 B49 当下一问汇总（app/project/ask_now.py）。"""
+    return signal in SIGNALS or signal == ASK_NOW
+
+
+def name(signal: str) -> str:
+    return "当下一问" if signal == ASK_NOW else NAMES.get(signal, signal)
 
 
 def candidate(q: ExtractionQuestion) -> str:
     """候选做法正文 + 证据（只有项目数和次数）。"""
+    if q.signal == ASK_NOW:
+        from . import ask_now
+        return ask_now.candidate(q)
     body = _TEXT[q.signal].format(t=q.topic)
     return (f"候选做法：{body}\n\n证据（去标识）：{q.projects} 个项目、{q.count} 次；"
             "只统计计数和类别，不含项目代号、客户名称和原文。")
 
 
 def question_text(q: ExtractionQuestion) -> str:
+    if q.signal == ASK_NOW:
+        from . import ask_now
+        return ask_now.question_text(q)
     return (f"工作痕迹静默萃取（{NAMES[q.signal]}）归纳出一条候选做法：{_TEXT[q.signal].format(t=q.topic)}"
             f"（{q.projects} 个项目、{q.count} 次）。认可就一键提交；要改就写出修改后的做法；不认就跳过。")
 

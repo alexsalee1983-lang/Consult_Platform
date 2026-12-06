@@ -34,6 +34,7 @@ import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
 import Users from "./pages/Users.jsx";
+import AskNow from "./components/AskNow.jsx";   // 六期 B49 当下一问
 
 // 左栏一栏到底：进项目后全局导航收成图标条，同一栏换成项目栏（五期 A51，取代四期 A37 的窄栏 + 第二栏）
 function Shell() {
@@ -44,6 +45,7 @@ function Shell() {
           <Sidebar />
           <main className="content"><AgentBar /><Outlet /></main>
         </div>
+        <AskNow />
       </AgentViewProvider>
     </RequireAuth>
   );

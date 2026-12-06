@@ -31,7 +31,7 @@ from ..core.permissions import (
     roles_of,
 )
 from ..models import Confirmation, Project, ProjectMember, User
-from ..project import closeout, configs, freeze, loops, multifile
+from ..project import ask_now, closeout, configs, freeze, loops, multifile
 from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import customizations as cust_svc
@@ -252,9 +252,11 @@ def retro_submit(code: str, body: RetroSubmitIn, db: Session = Depends(get_db),
     """四期 A38 结项复盘第 2 步：预览后提交知识中心，经投料箱以项目沉淀投料（项目经理确认去标识）。"""
     p = project_for_member(db, code, user)
     try:
-        return closeout.submit(db, user, p, [i.model_dump() for i in body.items], body.note)
+        out = closeout.submit(db, user, p, [i.model_dump() for i in body.items], body.note)
     except closeout.CloseoutError as e:
         raise HTTPException(e.status, e.detail) from None
+    ask_now.on_closeout(db, user, p)           # 六期 B49：结项后就地问一句（不阻塞）
+    return out
 
 
 @router.post("/projects/{code}/retro/skip")
@@ -308,6 +310,7 @@ def _after_resolve(db: Session, user: User, c: Confirmation) -> None:
     revise_svc.on_card_resolved(db, user, c)   # 四期 A26：客户意见都处理完、有采纳的，自动生成修订稿
     loops.on_card_resolved(db, user, c)        # 四期 A31：系统卡选重新运行、修订冲突选手工合并
     consistency.on_card_resolved(db, user, c)  # 五期 A62：一致性核对选 A，该章标需更新
+    ask_now.on_card(db, user, c)               # 六期 B49：没按推荐选、我来定、方案取舍，就地问一句（不阻塞）
     freeze.on_card_resolved(db, user, c)       # 五期 A66：影响卡选刷新，受影响章标“需更新”
     rework.on_card_resolved(db, user, c)       # 五期 A80：事实更正卡选 A，平台改 D3 结构化真源
 

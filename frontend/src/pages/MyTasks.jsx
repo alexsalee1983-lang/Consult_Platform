@@ -77,7 +77,62 @@ function TradeDrawer({ t, onClose, onDone }) {
   );
 }
 
-function TaskRow({ t, kindName, onReturned, onTrade }) {
+// 六期 B49④ 萃取访谈：只进“我的任务”，不新增页面。看 Agent 备的提纲；专家（或受访人）访谈后贴转写稿；
+// 受访人确认后才拆条目进审核，不认可退回。贡献者看得到自己贡献的条目数。
+function InterviewDrawer({ id, onClose, onDone }) {
+  const [iv, setIv] = useState(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.interview(id).then(setIv).catch((e) => setErr(e.message)); }, [id]);
+  const run = async (fn) => {
+    setBusy(true);
+    setErr("");
+    try {
+      await fn();
+      onClose();
+      onDone();
+    } catch (e) {
+      setErr(e.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Drawer title="萃取访谈" onClose={onClose}>
+      {!iv ? <div className="sub">{err || "加载中…"}</div> : <>
+        <div>{iv.topic}</div>
+        <div className="sub">产品 {iv.product} · 预约 {iv.scheduled_on || "—"} · 受访人 {iv.interviewee} · 知识专家 {iv.expert}</div>
+        <div className="cap" style={{ marginTop: 12 }}>访谈提纲（{iv.outline_by === "agent" ? "Agent 已备" : "通用模板"}）</div>
+        <pre className="sub" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{iv.outline}</pre>
+        {iv.status === "scheduled" && <>
+          <div className="cap" style={{ marginTop: 12 }}>转写稿</div>
+          <textarea className="inp" rows={8} style={{ width: "100%" }} maxLength={20000} value={text}
+            placeholder="贴访谈转写稿（勿写客户名称、项目代号和客户原文；会先过机密级检测）"
+            onChange={(e) => setText(e.target.value)} />
+          <div style={{ marginTop: 8 }}>
+            <button className="btnp sm" disabled={busy || !text.trim()}
+              onClick={() => run(() => api.interviewTranscript(id, text.trim()))}>上传转写稿</button>
+          </div>
+          <div className="sub">上传后由受访人确认，确认后才自动拆成候选条目进审核。</div>
+        </>}
+        {iv.status === "transcribed" && iv.role === "interviewee" && <>
+          <div className="cap" style={{ marginTop: 12 }}>待你确认的转写稿</div>
+          <pre className="sub" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{iv.transcript}</pre>
+          <div className="row" style={{ gap: 6, marginTop: 8 }}>
+            <button className="btnp sm" disabled={busy} onClick={() => run(() => api.interviewConfirm(id))}>确认，拆条目进审核</button>
+            <button className="btn sm" disabled={busy} onClick={() => run(() => api.interviewReturn(id))}>退回重传</button>
+          </div>
+        </>}
+        <div className="sub" style={{ marginTop: 12 }} aria-label="我的贡献">
+          你已贡献 <b className="mono">{iv.contributed?.items || 0}</b> 条经验（访谈 {iv.contributed?.interviews || 0}、萃取题 {iv.contributed?.answers || 0}）
+        </div>
+      </>}
+      {err && iv && <div className="err" role="alert">{err}</div>}
+    </Drawer>
+  );
+}
+
+function TaskRow({ t, kindName, onReturned, onTrade, onInterview }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -118,7 +173,9 @@ function TaskRow({ t, kindName, onReturned, onTrade }) {
         <span className="row" style={{ gap: 6 }}>
           {t.kind === "capacity_trade"
             ? <button className="btnp sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
-            : <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link>}
+            : t.kind === "interview"
+              ? <button className="btnp sm" onClick={() => onInterview(t)}>{t.action || "去处理"}</button>
+              : <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link>}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>
@@ -190,6 +247,7 @@ export default function MyTasks() {
   const [scope, setScope] = useState("mine");
   const [params] = useSearchParams();
   const [tradeId, setTradeId] = useState(() => Number(params.get("trade")) || 0);
+  const [interviewId, setInterviewId] = useState(() => Number(params.get("interview")) || 0);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
@@ -206,7 +264,7 @@ export default function MyTasks() {
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
     <ul className="lst">{rows.map((t) => <TaskRow key={`${t.kind}-${t.ref_id}`} t={t} kindName={name(t.kind)} onReturned={load}
-      onTrade={(x) => setTradeId(x.ref_id)} />)}</ul>
+      onTrade={(x) => setTradeId(x.ref_id)} onInterview={(x) => setInterviewId(x.ref_id)} />)}</ul>
   );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -277,6 +335,7 @@ export default function MyTasks() {
       {d.week && <WeekHours week={d.week} />}
       </div>}
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
+      {interviewId > 0 && <InterviewDrawer id={interviewId} onClose={() => setInterviewId(0)} onDone={load} />}
     </div>
   );
 }

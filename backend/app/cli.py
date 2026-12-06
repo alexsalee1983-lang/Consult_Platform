@@ -1198,6 +1198,15 @@ def silent_mining(args: argparse.Namespace) -> int:
     return 0
 
 
+def interview_plan(args: argparse.Namespace) -> int:
+    """萃取访谈排期一轮（六期 B49，每月一次）：每产品最多 1 次，选题、选人、备提纲；只打印计数。"""
+    from .project import interview as iv
+    with SessionLocal() as db:
+        r = iv.plan_month(db, actor="cli")
+    print("萃取访谈：" + "，".join(f"{k}={v}" for k, v in r.items()) + ("" if iv.enabled() else "（开关未开）"))
+    return 0
+
+
 def survey_import(args: argparse.Namespace) -> int:
     """调研题库导入（四期 E2①）：整批校验后按题号增改；只打印计数。"""
     from pathlib import Path
@@ -1715,6 +1724,8 @@ def main(argv: list[str] | None = None) -> int:
     ew.set_defaults(func=extraction_week)
     sm = sub.add_parser("silent-mining", help="工作痕迹静默萃取一轮（五期 B46，每月一次）：候选做法派给知识专家一键认可")
     sm.set_defaults(func=silent_mining)
+    ivp = sub.add_parser("interview-plan", help="萃取访谈排期一轮（六期 B49，每月一次）：每产品最多 1 次，预约进“我的任务”")
+    ivp.set_defaults(func=interview_plan)
     si = sub.add_parser("survey-import", help="导入调研题库文件（四期 E2①，E1 题库格式 YAML，可多个）")
     si.add_argument("files", nargs="+")
     si.set_defaults(func=survey_import)
