@@ -461,6 +461,22 @@ def kb_reconcile(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_signoff_export(args: argparse.Namespace) -> int:
+    """#857：导出专家槽位认可、统一域复核结论（开发线 2 据此改 yaml、expert_review: done、升版本）。"""
+    from pathlib import Path
+
+    from .kb import expert_signoff
+    with SessionLocal() as db:
+        out = expert_signoff.export(db)
+    text = json.dumps(out, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    else:
+        print(text)
+    print(f"槽位结论 {sum(len(v) for v in out['slots'].values())} 条，统一域复核 {len(out['domains'])} 份", file=sys.stderr)
+    return 0
+
+
 def kb_control_link(args: argparse.Namespace) -> int:
     """条目按引到的条款补挂控制项（#744，worker 每天自动执行）：只补 control_ids 为空的，幂等。"""
     from .kb import control_link
@@ -1820,6 +1836,9 @@ def main(argv: list[str] | None = None) -> int:
     krc.add_argument("--jurisdiction", default="CN", help="辖区代码，默认 CN（中国大陆）")
     krc.add_argument("--out", default="", help="把明细写成 JSON 文件")
     krc.set_defaults(func=kb_reconcile)
+    kso = sub.add_parser("kb-signoff-export", help="导出专家槽位认可与统一域复核结论（#857），交开发线 2 改配置升版本")
+    kso.add_argument("--out", default="", help="写成 JSON 文件；不给则打印")
+    kso.set_defaults(func=kb_signoff_export)
     kcl = sub.add_parser("kb-control-link", help="条目按引到的条款补挂控制项（#744）：只补空的、幂等（worker 每天自动执行）")
     kcl.add_argument("--agent", action="store_true", help="再排 Agent 按清单判断挂接的分批任务（调模型；试用机先告知负责人）")
     kcl.add_argument("--exceptions", action="store_true", help="列出低置信例外（条目编号与候选控制项）")

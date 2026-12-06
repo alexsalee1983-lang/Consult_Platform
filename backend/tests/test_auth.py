@@ -357,6 +357,9 @@ PROTECTED = [
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
     ("GET", "/api/kb/health/link-pool"),       # 六期 B64
     ("POST", "/api/kb/health/link-pool/cards/1"),
+    ("GET", "/api/kb/signoff"),                # #857 槽位认可、统一域复核
+    ("POST", "/api/kb/signoff/cards/1"),
+    ("POST", "/api/kb/signoff/domains"),
     ("GET", "/api/kb/health/calibration"),     # 六期 B73
     ("POST", "/api/kb/health/calibration/1"),
     ("GET", "/api/projects/BANK-A/kb-feedback"),
