@@ -105,10 +105,9 @@ def test_no_card_for_unknown_expert(lead_and_expert):
         assert c.post("/api/my-tasks/trade", json={"expert_id": 999999, "choice": "drop"}).status_code == 404
 
 
-def test_week_start_is_utc_so_sqlite_compare_holds_across_beijing_monday():
-    # 北京时间周一 02:00 = UTC 周日 18:00：周起点须换成 UTC 再与库里的 UTC 时间比较（SQLite 按字符串比）
-    from datetime import UTC, datetime
-    ws = ct._week_start(datetime(2026, 12, 6, 18, 0, tzinfo=UTC))
-    assert ws.utcoffset().total_seconds() == 0
+def test_week_start_is_utc_so_sqlite_string_compare_holds():
+    # 北京周一 00:00～08:00 对应 UTC 周日晚；SQLite 按字符串比较且丢时区，周起点须换成 UTC 再比
+    from datetime import UTC, datetime, timedelta
+    ws = ct._week_start(datetime(2026, 12, 6, 17, 0, tzinfo=UTC))   # 北京 12-07 周一 01:00
     assert ws == datetime(2026, 12, 6, 16, 0, tzinfo=UTC)
-    assert ws.replace(tzinfo=None) <= datetime(2026, 12, 6, 18, 0)
+    assert ws.utcoffset() == timedelta(0)
