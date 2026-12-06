@@ -21,6 +21,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/intake/basis"),
     ("PUT", "/api/projects/BANK-A/intake/card"),
     ("POST", "/api/projects/BANK-A/intake/authorizations"),
+    ("GET", "/api/projects/BANK-A/intake/authorizations"),            # 六期 A104 授权台账只读、签字页核验、承诺签回
+    ("POST", "/api/projects/BANK-A/intake/signature"),
+    ("PUT", "/api/projects/BANK-A/intake/promise"),
     ("POST", "/api/projects/BANK-A/early-start/approve"),
     ("GET", "/api/early-starts"),
     ("GET", "/api/indicators"),

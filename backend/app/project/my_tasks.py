@@ -73,17 +73,19 @@ KINDS: dict[str, str] = {
     "link_pool": "待挂载池",                            # 六期 B64：只出一张汇总卡给知识管理员（app/kb/link_pool.py）
     "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
+    "auth_signback": "授权书签回提醒",                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准",
-          "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐"}
+          "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐",
+          "auth_signback": "去催签"}
 MINUTES = {"confirmation": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "link_pool": 10, "ontology_change": 10,
-           "intake_fields": 2}
+           "intake_fields": 2, "auth_signback": 2}
 SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可",
@@ -112,7 +114,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "s
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve",
             "ontology_change": "approve", "link_pool": "exception",
             "poison": "exception", "run_delay": "exception", "deid": "exception", "kb_alarm": "exception",
-            "selfeval": "material", "kb_gap": "material", "intake_fields": "material"}
+            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration",
                    "link_pool", "ontology_change", "intake_fields"}
@@ -463,6 +465,16 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             tasks.append(Task(kind="deliverable_review", ref_id=d.id, title=f"{d.code} {d.title}", project_code=code,
                               link=f"/project/{code}/deliverables/{d.code}", impact=2.0))
         tasks += _delays(db, managed, codes)
+        from .intake import signback_reminders                   # 六期 A104：授权书承诺签回到期提醒
+
+        today = date.today()
+        for p, due in signback_reminders(db, managed, today):
+            code = codes[p.id]
+            tasks.append(Task(kind="auth_signback", ref_id=p.id, project_code=code, link=f"/project/{code}",
+                              title=f"授权书承诺 {due.isoformat()} 签回，尚未签回", due=due, urgent=due < today,
+                              impact=1.0, situation="客户资料入口在授权书签回前关闭",
+                              impact_text="签回前不能导入客户资料、回收自评、录入访谈纪要",
+                              fields=[_field("due", "承诺签回日期", due.isoformat())]))
 
     if roles & rv.KNOWLEDGE_ROLES:
         usage = _live_usage(db)
