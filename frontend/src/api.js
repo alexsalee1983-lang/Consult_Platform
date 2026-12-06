@@ -170,6 +170,10 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`, { method: "POST", body: fd });
   },
+  // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）
+  kickoffPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/kickoff-pack`),
+  kickoffPackExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/export`),
+  kickoffPackFile: (code, item) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/${encodeURIComponent(item)}`),
   minutes: (code) => request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`),
   // 五期 A73 需求页后端：变更单（项目经理 confirm / agreement_signed / reject）、决定记录、修订指令四路
   changeOrders: (code) => request(`/api/projects/${encodeURIComponent(code)}/change-orders`),
