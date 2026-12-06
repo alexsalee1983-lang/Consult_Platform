@@ -375,6 +375,7 @@ MATRIX = [
     (("POST", "/api/admin/users/matrix_target/reset-password", None), (403, 403, 200, 403, 403)),
     (("POST", "/api/admin/users/matrix_target/reset-totp", None),     (403, 403, 200, 403, 403)),
     (("GET", "/api/kb/intake", None),                   (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/deid/weekly", None),              (403, 403, 403, 403, 403)),   # 六期 B62：咨询业务负责人、知识管理员
     (("GET", "/api/kb/items", None),                    (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/items/L4-NOPE/usage", None),      (403, 403, 403, 403, 403)),   # 引用计数只限知识专家、知识管理员（B4）
     (("GET", "/api/projects/BANK-A/knowledge-updates", None), (200, 404, 403, 403, 403)),   # B4：只给项目成员
