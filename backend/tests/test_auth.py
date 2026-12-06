@@ -266,6 +266,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/retro/submit"),
     ("POST", "/api/projects/BANK-A/retro/skip"),
     ("POST", "/api/projects/BANK-A/closeout/acceptance"),
+    ("GET", "/api/projects/BANK-A/acceptance-check"),          # 六期 A119
+    ("GET", "/api/projects/BANK-A/acceptance-check/export"),
     ("GET", "/api/deletions"),
     ("GET", "/api/deletions/1"),
     ("POST", "/api/deletions/1/confirm"),
