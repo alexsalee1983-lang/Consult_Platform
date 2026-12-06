@@ -103,6 +103,19 @@ def view(db: Session, project: Project, show_all: bool = False) -> dict[str, Any
             "judged": sum(not x["pending_check"] for x in items)}
 
 
+def request_evidence(db: Session, user: User, project: Project, f: Finding, agent: str = AGENT) -> str:
+    """再补证：结论改证据不足，开一张“证据不足”确认卡（D3，同题未处理的不重开）。不提交；A113 中期回流复用。"""
+    findings.update(db, f, {"conclusion": "insufficient"})
+    title = f"{f.fid} 再补证：{f.item}"[:256]
+    exists = db.scalar(select(Confirmation.id).where(
+        Confirmation.project_id == project.id, Confirmation.kind == EVIDENCE_KIND,
+        Confirmation.status == "open", Confirmation.title == title))
+    if exists is None:
+        db.add(Confirmation(project_id=project.id, kind=EVIDENCE_KIND, title=title, agent=agent,
+                            deliverable_code="D3", created_by=user.username))
+    return "insufficient"
+
+
 def act(db: Session, user: User, project: Project, fid: str, action: str, conclusion: str = "") -> dict[str, Any]:
     if action not in ACTIONS:
         raise GapJudgementError(422, "动作取值不对")
@@ -119,15 +132,7 @@ def act(db: Session, user: User, project: Project, fid: str, action: str, conclu
             if f.status == "draft":
                 findings.advance(db, project, f, "confirmed")
         else:
-            conclusion = "insufficient"
-            findings.update(db, f, {"conclusion": conclusion})
-            title = f"{fid} 再补证：{f.item}"[:256]
-            exists = db.scalar(select(Confirmation.id).where(
-                Confirmation.project_id == project.id, Confirmation.kind == EVIDENCE_KIND,
-                Confirmation.status == "open", Confirmation.title == title))
-            if exists is None:
-                db.add(Confirmation(project_id=project.id, kind=EVIDENCE_KIND, title=title, agent=AGENT,
-                                    deliverable_code="D3", created_by=user.username))
+            conclusion = request_evidence(db, user, project, f)
     except findings.FindingError as e:
         raise GapJudgementError(e.status, str(e)) from e
     db.commit()
