@@ -74,6 +74,8 @@ KINDS: dict[str, str] = {
     "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
     "auth_signback": "授权书签回提醒",                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
+    "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
+    "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
@@ -81,11 +83,12 @@ ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_co
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准",
           "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐",
-          "auth_signback": "去催签"}
+          "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核"}
 MINUTES = {"confirmation": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "link_pool": 10, "ontology_change": 10,
-           "intake_fields": 2, "auth_signback": 2}
+           "intake_fields": 2, "auth_signback": 2,
+           "slot_signoff": 8, "domain_review": 20}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可",
@@ -94,7 +97,9 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_cont
              "slot_change": "产品配置删减或降级了槽位，认可前仍按原槽位计",
              "rule_calibration": "签字交付件的实际改动与知识可写判断多次不符",
              "link_pool": "这些条目规则挂不上、Agent 只给了中低置信候选，请确认挂哪些控制项",
-             "ontology_change": "同类条目都挂不上现有检查点，提议在控制项下新增检查点"}
+             "ontology_change": "同类条目都挂不上现有检查点，提议在控制项下新增检查点",
+             "slot_signoff": "槽位规格 v0 待专家认可，认可前不发“知识不足”卡",
+             "domain_review": "12 统一控制域仍是草案，复核后升版本"}
 UNAVAILABLE = {"practice", "source_confirm"}           # 接口未合并（#283、#297），先留空位
 KB_REVIEW_KINDS = ("kb_content", "kb_compliance")
 RETURNABLE = {*KB_REVIEW_KINDS, "kb_review", "sample", "recheck", "confirmation"}  # kb_review = 旧类名，兼容
@@ -112,17 +117,17 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "s
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "source_confirm": "approve", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve",
-            "ontology_change": "approve", "link_pool": "exception",
+            "ontology_change": "approve", "link_pool": "exception", "slot_signoff": "approve", "domain_review": "approve",
             "poison": "exception", "run_delay": "exception", "deid": "exception", "kb_alarm": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration",
-                   "link_pool", "ontology_change", "intake_fields"}
+                   "link_pool", "ontology_change", "intake_fields", "slot_signoff", "domain_review"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "extraction": "认可",
              "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验",
              "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "ontology_change": "认可",
-             "intake_fields": "补经验"}
+             "intake_fields": "补经验", "slot_signoff": "认可", "domain_review": "认可"}
 TODAY_KINDS = {"deliverable_review", "poison", "run_delay", "deid"}     # 阻塞下游或已出事，恒为今天必须
 DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
          "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
@@ -131,7 +136,8 @@ DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": 
          "slot_proposal": "已按检索词摘要聚类（审计不记原文）", "slot_change": "已列出改动前后的槽位",
          "rule_calibration": "已按章节汇总签字前改动率与可写判断",
          "link_pool": "Agent 已给出候选控制项", "ontology_change": "已按候选控制项聚类，附候选映射和例子条目",
-         "intake_fields": "Agent 已起草，补齐来源字段后才能提交审核"}
+         "intake_fields": "Agent 已起草，补齐来源字段后才能提交审核",
+         "slot_signoff": "Agent 已起草槽位规格 v0，逐条采纳、修改或驳回", "domain_review": "已有 12 域草案与默认主域"}
 WEEK_DAYS = 7
 
 
@@ -539,6 +545,15 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               why=(f"近期背离 {d['hits']} 次" if d["kind"] == "rule_calibration"
                                    else f"同类 {d['hits']} 条挂不上" if d["kind"] == "ontology_change"
                                    else f"近期同类检索零命中 {d['hits']} 次") if d["hits"] else ""))
+    if KNOWLEDGE_EXPERT in roles:                       # #857：槽位认可、12 统一域复核，按产品派给配置的专家
+        from ..kb import expert_signoff
+
+        for d in expert_signoff.tasks(db, holders(db, KNOWLEDGE_EXPERT)):
+            if routed and d["assignee"] != me:
+                continue
+            tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"], count=d["count"],
+                              impact=1.0, why="认可后槽位才计入知识健康口径" if d["kind"] == "slot_signoff"
+                              else "统一域是知识健康热力图的行"))
     if KNOWLEDGE_EXPERT in roles:                       # #696：派给本人的萃取题；静默萃取的带候选做法，一键认可
         from . import extraction_trigger, revision_mining, silent_mining
 

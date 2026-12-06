@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     llm_tool_max_rounds: int = 4
     llm_tool_max_calls: int = 8       # 每次提问最多执行几次工具调用，超过的回错误说明并要求直接答复
     llm_model_tools: str = ""
+    kb_signoff_owners: str = "SOC:zj1,IRE:zj2"  # #857：槽位认可、12 统一域复核派给谁（产品:用户名，逗号分隔）
     # 我的任务（三期 B17②）：分数 = (1 + 影响权重 × 影响) × (1 + 不确定度权重 × 不确定度)；超出每日额度的折叠。
     tasks_impact_weight: float = 1.0
     tasks_uncertainty_weight: float = 2.0
