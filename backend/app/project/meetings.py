@@ -46,7 +46,8 @@ class Spec:
 
 KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审会"}
 CATEGORIES = {"A": "范围", "B": "周期", "C": "接口人", "D": "调研", "E": "数据与授权", "F": "期望与约束",
-              "G": "沟通机制"}
+              "G": "沟通机制",
+              "H": "发现", "I": "新增章节", "J": "口径"}     # H～J：⑬ 中期汇报回流（A113，app/project/d4_midterm.py）
 CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("A", "scope_org", "组织范围（部门、分支、子公司）", ("in_scope",)),
     Spec("A", "scope_system", "系统与业务范围"),
@@ -168,10 +169,17 @@ def meeting_out(db: Session, m: Meeting, with_items: bool = True) -> dict:
 
 # ---- 逐项点选 ----
 
+def _generic(m: Meeting) -> None:
+    """清单不在 CATALOG 里的会议（⑬ 中期汇报回流）有自己的点选与刷新规则，不走这里。"""
+    if m.kind not in CATALOG:
+        raise MeetingError(409, f"{KINDS.get(m.kind, m.kind)}回流在对应工作页处理")
+
+
 def mark(db: Session, user: User, project: Project, m: Meeting, iid: int, result: str, value: str = "") -> MeetingItem:
     item = db.get(MeetingItem, iid)
     if item is None or item.meeting_id != m.id:
         raise MeetingError(404, "确认项不存在")
+    _generic(m)
     if m.status != "open":
         raise MeetingError(409, "这次会议的回流已确认，不能再改")
     if result not in RESULTS:
@@ -231,6 +239,7 @@ def preview(db: Session, project: Project, m: Meeting) -> dict:
 
 def confirm(db: Session, user: User, project: Project, m: Meeting) -> Meeting:
     action = "meeting.confirm"
+    _generic(m)
     if not requirements._is_manager(db, project, user):
         audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
                      meeting=m.id, reason="not_manager")
@@ -316,6 +325,7 @@ def _prefix(project: Project, m: Meeting, token: str) -> str:
 
 
 def start_minutes(db: Session, user: User, project: Project, m: Meeting, filename: str, data: bytes) -> int:
+    _generic(m)
     if m.status != "open":
         raise MeetingError(409, "这次会议的回流已确认，不能再导入纪要")
     try:
