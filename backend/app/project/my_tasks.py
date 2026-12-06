@@ -70,22 +70,29 @@ KINDS: dict[str, str] = {
     "slot_proposal": "新增槽位提议",                    # 六期 B72：零命中聚类（app/kb/demand_discovery.py）
     "slot_change": "槽位删减待认可",                    # 六期 B72：防刷绿，删减或降级须知识专家认可
     "rule_calibration": "规则校准",                     # 六期 B73：签字交付件校准背离（app/kb/sign_calibration.py）
+    "link_pool": "待挂载池",                            # 六期 B64：只出一张汇总卡给知识管理员（app/kb/link_pool.py）
+    "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
+    "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置",
-          "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准"}
+          "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准",
+          "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐"}
 MINUTES = {"confirmation": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5,
-           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5}
+           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "link_pool": 10, "ontology_change": 10,
+           "intake_fields": 2}
 SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可",
              "source_confirm": "新来源待确认", "selfeval": "客户自评包待跟进", "confirmation": "Agent 需要你拍板",
              "slot_proposal": "顾问同类检索反复零命中，可能缺一个槽位",
              "slot_change": "产品配置删减或降级了槽位，认可前仍按原槽位计",
-             "rule_calibration": "签字交付件的实际改动与知识可写判断多次不符"}
+             "rule_calibration": "签字交付件的实际改动与知识可写判断多次不符",
+             "link_pool": "这些条目规则挂不上、Agent 只给了中低置信候选，请确认挂哪些控制项",
+             "ontology_change": "同类条目都挂不上现有检查点，提议在控制项下新增检查点"}
 UNAVAILABLE = {"practice", "source_confirm"}           # 接口未合并（#283、#297），先留空位
 KB_REVIEW_KINDS = ("kb_content", "kb_compliance")
 RETURNABLE = {*KB_REVIEW_KINDS, "kb_review", "sample", "recheck", "confirmation"}  # kb_review = 旧类名，兼容
@@ -103,21 +110,26 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "s
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "source_confirm": "approve", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve",
+            "ontology_change": "approve", "link_pool": "exception",
             "poison": "exception", "run_delay": "exception", "deid": "exception", "kb_alarm": "exception",
-            "selfeval": "material", "kb_gap": "material"}
+            "selfeval": "material", "kb_gap": "material", "intake_fields": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "source_confirm", "extraction",
-                   "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration"}
+                   "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration",
+                   "link_pool", "ontology_change", "intake_fields"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "extraction": "认可",
              "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验",
-             "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可"}
+             "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "ontology_change": "认可",
+             "intake_fields": "补经验"}
 TODAY_KINDS = {"deliverable_review", "poison", "run_delay", "deid"}     # 阻塞下游或已出事，恒为今天必须
 DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
          "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
          "practice": "Agent 已起草，改稿后认可", "source_confirm": "Agent 已核对域名与许可",
          "extraction": "Agent 已起草候选做法", "kb_gap": "Agent 已列出待补问题",
          "slot_proposal": "已按检索词摘要聚类（审计不记原文）", "slot_change": "已列出改动前后的槽位",
-         "rule_calibration": "已按章节汇总签字前改动率与可写判断"}
+         "rule_calibration": "已按章节汇总签字前改动率与可写判断",
+         "link_pool": "Agent 已给出候选控制项", "ontology_change": "已按候选控制项聚类，附候选映射和例子条目",
+         "intake_fields": "Agent 已起草，补齐来源字段后才能提交审核"}
 WEEK_DAYS = 7
 
 
@@ -501,12 +513,15 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         experts = holders(db, KNOWLEDGE_EXPERT)
         from ..kb import sign_calibration
 
-        for d in [*demand_discovery.tasks(db), *sign_calibration.tasks(db)]:
+        from ..kb import link_pool
+
+        for d in [*demand_discovery.tasks(db), *sign_calibration.tasks(db), *link_pool.tasks(db)]:
             if routed and pick(d["ref_id"], set(), experts) != me:
                 continue
             tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
                               impact=1.0 + min(d["hits"], 6) * 0.25, created_ts=_ts(d["created_at"]),
                               why=(f"近期背离 {d['hits']} 次" if d["kind"] == "rule_calibration"
+                                   else f"同类 {d['hits']} 条挂不上" if d["kind"] == "ontology_change"
                                    else f"近期同类检索零命中 {d['hits']} 次") if d["hits"] else ""))
     if KNOWLEDGE_EXPERT in roles:                       # #696：派给本人的萃取题；静默萃取的带候选做法，一键认可
         from . import extraction_trigger, revision_mining, silent_mining
@@ -522,6 +537,12 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                                   draft="Agent 已起草候选做法" if silent else "Agent 已列萃取题",
                                   why=f"{q['projects']} 个项目里出现过同一信号" if q["projects"] else "",
                                   created_ts=_ts(q["asked_at"])))
+    from ..kb import intake_draft                       # #746：本人投料的自动起草草稿待补来源字段（任何上传人）
+
+    for uid, missing, at in intake_draft.pending_uploads(db, me):
+        tasks.append(Task(kind="intake_fields", ref_id=uid, title=f"投料 #{uid}", link=f"/kb/intake?fill={uid}",
+                          situation=f"自动起草的草稿缺{'、'.join(missing)}，补齐后才能提交审核",
+                          created_ts=_ts(at)))
     if KNOWLEDGE_ADMIN in roles:
         for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending")):
             tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link="/kb/intake", impact=1.0,
@@ -529,6 +550,13 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               blocked="你是上传者，需另一位知识管理员确认" if u.uploaded_by == me else ""))
         from ..models import KbAlarm
 
+        from ..kb import link_pool                     # 六期 B64：待挂载池只出一张汇总卡，派给一位知识管理员
+
+        lp = link_pool.summary(db)
+        if lp["count"] and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
+            tasks.append(Task(kind="link_pool", ref_id=0, title=f"待挂载池 {lp['count']} 条待确认挂哪些控制项",
+                              link=link_pool.LINK, impact=1.0 + min(lp["count"], 20) * 0.05,
+                              created_ts=_ts(lp["oldest"])))
         for a in db.scalars(select(KbAlarm).where(KbAlarm.status == "open")):
             tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",
                               link="/kb/sources", impact=1.0, created_ts=_ts(a.created_at)))

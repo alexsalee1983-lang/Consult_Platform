@@ -216,6 +216,9 @@ def submit(db: Session, user: User, v: KbVersion) -> KbVersion:
         raise ReviewError(409, "去标识还没有通过，不能提交" if v.deid_status != "virtual" else "生产环境不收 AI 基线草稿")
     if not v.body.strip():
         raise ReviewError(422, "正文不能为空")
+    if meta.SOURCE_PENDING in (v.source_detail or ""):        # #746：投料自动起草推不出的来源字段，上传人补齐前不收
+        raise ReviewError(409, f"来源信息待补（{v.source_detail.split(meta.SOURCE_PENDING, 1)[1]}）："
+                               "上传人在我的任务里补齐后再提交")
     _check_multilang(db, v, user.username, "kb.submit")
     if v.item.knowledge_kind in meta.EXPERT_ONLY_KINDS and v.source_type == "public":
         raise ReviewError(422, f"{meta.KNOWLEDGE_KINDS[v.item.knowledge_kind]}不收公开资料：请经投料箱以专家萃取、项目沉淀"
