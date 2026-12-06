@@ -316,3 +316,79 @@ def test_b52_passed_upload_auto_drafts_entries(model, monkeypatch):
             assert log is not None and "一级事件" not in log.detail
     finally:
         uploader.__exit__(None, None, None)
+
+
+# ---- 六期 B62：去标识例外分级 ----
+
+def _rep(**kw) -> KbDeidReport:
+    base = {"agent_status": "ok", "risk_level": "低", "manual_items": [], "combination_risks": []}
+    return KbDeidReport(**{**base, **kw})
+
+
+def test_b62_needs_owner_only_for_customer_or_high_risk():
+    one = deid_flow.needs_owner
+    assert not one(_rep(manual_items=["确认张某是否为现任员工"], risk_level="中"))           # 人名：一步
+    assert not one(_rep(combination_risks=[{"description": "员工 300 人量级", "handling": "改为区间"}]))
+    assert one(_rep(manual_items=["确认江南数据中心是否为客户自有"]))                        # 涉及客户：两步
+    assert one(_rep(combination_risks=[{"description": "事件时间可锁定某机构", "handling": "泛化"}]))
+    assert one(_rep(risk_level="高"))
+    assert one(_rep(agent_status="skipped"))                                              # 宁可多两步
+
+
+CUSTOMER = json.dumps({"conclusion": "有条件通过", "risk_level": "中", "residual_terms": [],
+                       "combination_risks": [], "manual_items": ["确认【客户1】下属单位名称是否已全部替换"]},
+                      ensure_ascii=False)
+
+
+@on_s3
+def test_b62_customer_exception_needs_owner_second_step(model):
+    model(CUSTOMER)
+    uploader, admin2 = _client(("knowledge_expert",)), _client(("knowledge_admin",))
+    lead, both, consultant = (_client(("project_lead",)), _client(("knowledge_admin", "project_lead")),
+                              _client(("consultant",)))
+    try:
+        uid = _upload_and_process(uploader, MD.format(tag="两步"), "复盘两步.md")
+        assert lead.get(f"/api/kb/intake/{uid}/deid").status_code == 404           # 管理员前，负责人看不到
+        r = both.post(f"/api/kb/intake/{uid}/deid/decision", json={"decision": "pass", "comment": "已核"})
+        assert r.status_code == 200 and r.json()["status"] == "owner_pending"
+        with SessionLocal() as db:
+            up = db.get(KbUpload, uid)
+            assert up.status == "deid_pending" and storage.stat("knowledge", up.object_key) is not None
+        assert admin2.post(f"/api/kb/intake/{uid}/deid/decision", json={"decision": "pass"}).status_code == 403
+        assert both.post(f"/api/kb/intake/{uid}/deid/decision", json={"decision": "pass"}).status_code == 403
+        assert consultant.get(f"/api/kb/intake/{uid}/deid").status_code == 404
+        assert uid in [u["id"] for u in lead.get("/api/kb/intake").json()]
+        assert lead.get(f"/api/kb/intake/{uid}/deid").json()["status"] == "owner_pending"
+        assert any(t["kind"] == "deid" and t["ref_id"] == uid for t in lead.get("/api/my-tasks").json()["tasks"])
+        assert not any(t["kind"] == "deid" and t["ref_id"] == uid
+                       for t in admin2.get("/api/my-tasks").json()["tasks"])
+        r = lead.post(f"/api/kb/intake/{uid}/deid/decision", json={"decision": "pass", "comment": "同意"})
+        assert r.status_code == 200 and r.json()["status"] == "passed"
+        with SessionLocal() as db:
+            up = db.get(KbUpload, uid)
+            assert up.status == "deid_passed" and storage.stat("knowledge", up.object_key) is None
+    finally:
+        for c in (uploader, admin2, lead, both, consultant):
+            c.__exit__(None, None, None)
+
+
+@on_s3
+def test_b62_admin_reject_is_one_step_and_weekly_summary_counts(model):
+    model(CUSTOMER)
+    uploader, admin2, lead = _client(("knowledge_expert",)), _client(("knowledge_admin",)), _client(("project_lead",))
+    consultant = _client(("consultant",))
+    try:
+        uid = _upload_and_process(uploader, MD.format(tag="周汇总"), "复盘周汇总.md")
+        r = admin2.post(f"/api/kb/intake/{uid}/deid/decision", json={"decision": "reject"})
+        assert r.status_code == 200 and r.json()["status"] == "rejected"
+        w = lead.get("/api/kb/deid/weekly")
+        assert w.status_code == 200, w.text
+        body = w.json()
+        assert body["days"] == 7 and body["rejected"] >= 1 and body["one_step"] >= 1
+        assert isinstance(body["categories"], dict)
+        assert "江南农商行" not in json.dumps(body, ensure_ascii=False)
+        assert admin2.get("/api/kb/deid/weekly").status_code == 200
+        assert consultant.get("/api/kb/deid/weekly").status_code == 403
+    finally:
+        for c in (uploader, admin2, lead, consultant):
+            c.__exit__(None, None, None)
