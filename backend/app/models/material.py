@@ -28,6 +28,7 @@ class MaterialReceipt(Base):
     note: Mapped[str] = mapped_column(String(200), server_default="")
     blocked_count: Mapped[int] = mapped_column(Integer, server_default="0")    # 被机密级检测拦下的次数
     due_on: Mapped[date | None] = mapped_column(Date, nullable=True)            # 客户承诺提供日期（到期进催收）
+    facts_code: Mapped[str] = mapped_column(String(16), server_default="")     # 已抽过事实的证据编号（第三段）
     updated_by: Mapped[str] = mapped_column(String(64), server_default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
