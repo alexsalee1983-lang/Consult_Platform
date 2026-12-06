@@ -188,6 +188,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/survey/agenda", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/interview-plan", None), (200, 404, 403, 403, 403)),   # 六期 A106
     (("GET", "/api/projects/GRID-B/survey/interview-plan", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/interview-plan/saved", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/interview-plan/saved", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/interview-plan/export", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/d2", None), (200, 404, 403, 403, 403)),       # 五期 A58
     (("GET", "/api/projects/GRID-B/survey/d2", None), (404, 404, 403, 403, 403)),
     # 受访人称呼超长：长度检查在“D2 已签署 409”之前，与共享库里 BANK-A 的 D2 状态无关

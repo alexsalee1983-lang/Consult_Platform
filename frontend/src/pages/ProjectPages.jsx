@@ -17,6 +17,7 @@ import Retention from "../components/Retention.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
+import InterviewPlan from "../components/InterviewPlan.jsx";
 import { canPersist } from "../survey/draft.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
 
@@ -222,6 +223,7 @@ export function InputPage({ code }) {
       </Stage>
 
       <Stage s={s} last aside={needD2}>
+        <InterviewPlan code={p.code} />
         <div className="pnl pad" aria-label="调研助手">
           <ol className="in-steps">
             <li><b>快速确认</b><span className="sub">资料与自评已答的，现场只核一句</span></li>
