@@ -79,6 +79,9 @@ MATRIX = [
     (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
     (("POST", "/api/my-tasks/return", {"kind": "confirmation", "ref_id": 999999, "reason": "依据不对"}),
                                                         (404, 404, 403, 403, 403)),
+    # #791 排不上需取舍：只给咨询业务负责人（200、404 在 test_capacity_trade 里测）
+    (("POST", "/api/my-tasks/trade", {"expert_id": 999999, "choice": "delay"}),
+                                                        (403, 403, 403, 403, 403)),
     # 专家工作台（四期 B23①②）：只给知识专家（200 在 test_expert_bench 里测），矩阵里的角色全部 403
     (("GET", "/api/expert-bench/cards", None),          (403, 403, 403, 403, 403)),
     (("GET", "/api/expert-bench/templates", None),      (403, 403, 403, 403, 403)),

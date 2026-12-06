@@ -45,6 +45,7 @@ PROTECTED = [
     ("GET", "/api/my-tasks"),
     ("GET", "/api/my-tasks/group"),
     ("POST", "/api/my-tasks/return"),
+    ("POST", "/api/my-tasks/trade"),
     ("GET", "/api/expert-bench/cards"),
     ("GET", "/api/expert-bench/templates"),
     ("POST", "/api/expert-bench/fill"),
