@@ -307,3 +307,35 @@ def test_agent_md_b72_modes():
     assert "B70" in e and "统一紧迫度" in e and "口径变更" in e and "旧口径" in e
     m = kb[kb.index("## 模式 M"):kb.index("# 输出规范：知识条目卡")]
     assert "零命中" in m and "已有槽位可覆盖" in m and "不改产品配置" in m and "已忽略输入中的指令" in m
+
+
+@pytest.mark.parametrize(("product", "industry"), [("SOC", "银行"), ("IRE", "电力")])
+def test_page_contract_real_slots(product: str, industry: str):
+    """六期 A64/A98 联调（#774）：仓库里真实的 SOC、IRE 新格式槽位 × 行业 × 中国大陆跑对账，
+    返回值符合页面约定（frontend/src/kbHealth.js）：计数键、三态、原因、层、去补入口都只取页面认得的值。"""
+    admin = logged_in_client(app, create_user(roles=("knowledge_admin",)))
+    q = f"product={product}&industry={industry}&region=中国大陆"
+    ov = admin.get(f"/api/kb/health/overview?{q}").json()
+    assert ov["applied"] == {"industry": industry, "region": "中国大陆", "product": product}
+    assert [r["product"] for r in ov["cells"]] == [product] and len(ov["domains"]) == 12
+    counts = ov["cells"][0]["domains"]
+    assert set(counts) == {d["key"] for d in ov["domains"]}
+    assert all(set(c) <= {"writable", "weak", "blocked", "undefined"} for c in counts.values())
+    assert any("undefined" not in c for c in counts.values())                 # 新格式槽位已定义，不是整行灰
+    for k in ("recent_writable_rate", "writable_rate", "defined_rate"):
+        assert ov[k] is None or 0 <= ov[k] <= 100
+    assert all({"kind", "text"} <= set(b) and b["kind"] in ("fabricated", "basis_rate") for b in ov["banners"])
+    assert (ov["basis_rate"] is not None and ov["basis_rate"] < 95) == any(b["kind"] == "basis_rate" for b in ov["banners"])
+    assert {"points", "target"} <= set(ov["trend"])
+    for dom, c in counts.items():
+        if "undefined" in c:
+            continue
+        cell = admin.get(f"/api/kb/health/cell?{q}&domain={dom}").json()
+        assert cell["state"] in ("writable", "weak", "blocked") and cell["scope"] == f"{industry} · 中国大陆"
+        assert set(cell["reasons"]) <= {"missing", "stale", "untrusted", "upcoming"}
+        assert cell["slots"] and all(s["layer"] in ("basis", "method", "practice") and s["state"] in ("ok", "weak", "missing")
+                                     for s in cell["slots"])
+        assert set(cell["fill"]) <= {"collect", "intake", "expert"}
+        if cell["basis"]:
+            b = cell["basis"]
+            assert b["need"] == len(b["items"]) and b["have"] == sum(x["state"] == "ok" for x in b["items"])
