@@ -14,6 +14,7 @@ import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
+import PmLine from "../components/PmLine.jsx";
 import PostInterview from "../components/PostInterview.jsx";
 import Retention from "../components/Retention.jsx";
 import SelfEval from "../components/SelfEval.jsx";
@@ -46,6 +47,7 @@ export function ProjectLayout() {
     return () => { live = false; };
   }, [code, user?.username]);
   const onSettings = pathname.endsWith("/settings");
+  const onPm = pathname.endsWith("/pm");
   return (
     <div className="content">
       {alone && !onSettings && (
@@ -53,6 +55,9 @@ export function ProjectLayout() {
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
         </div>
       )}
+      {!onPm && <div className="row" style={{ justifyContent: "flex-end" }}>
+        <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">项目管理</Link>
+      </div>}
       {dcode && <div className="sub">{code} / <Link to={`${base(code)}/output`}>输出</Link> / {decodeURIComponent(dcode)}</div>}
       <Outlet />
     </div>
@@ -625,4 +630,11 @@ export function SurveyFull({ code }) {
       <Survey code={p.code} tier={p.tier} />
     </div>
   );
+}
+
+// 六期 A122：项目管理横线（页头“项目管理”进入）
+export function PmPage({ code }) {
+  const { p, error } = useProject(code);
+  if (!p) return <Loading error={error} />;
+  return <>{head(p, "项目管理")}<PmLine code={p.code} /></>;
 }
