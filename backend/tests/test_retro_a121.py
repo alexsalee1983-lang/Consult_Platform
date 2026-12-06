@@ -109,3 +109,20 @@ def test_survey_rewrite_candidates_when_a105_present(pm):  # noqa: F811
     rw = [i for i in items if i["kind_name"] == "题库改写"]
     assert len(rw) == 1 and "覆盖夜班" in rw[0]["text"] and code not in rw[0]["text"]
     assert "是否有安全管理制度" in rw[0]["text"]
+
+
+def test_edit_rate_skips_malformed_records(pm):  # noqa: F811
+    """坏记录（详情不是 JSON、章节值缺改动率或不是数字）跳过，不报错；只有坏章节的交付件不计入。"""
+    code, c, _ = pm
+    with SessionLocal() as db:
+        db.add(AuditLog(actor="pm", project_code=code, action=sign_calibration.ACTION, result="recorded",
+                        detail="{坏 JSON"))
+        db.commit()
+        audit.record(db, actor="pm", action=sign_calibration.ACTION, result="recorded", project_code=code,
+                     ref=1, deliverable="D6", chapters={"k1": ["writable"], "k2": ["writable", "不是数"]})
+        audit.record(db, actor="pm", action=sign_calibration.ACTION, result="recorded", project_code=code,
+                     ref=2, deliverable="D7", chapters={"k1": ["writable", 0.5], "k2": None})
+        db.commit()
+    s = c.get(f"/api/projects/{code}/closeout").json()["retro_summary"]["edit_rate"]
+    assert s["rate"] == 0.5 and s["chapters"] == 1
+    assert s["deliverables"] == [{"code": "D7", "rate": 0.5}]
