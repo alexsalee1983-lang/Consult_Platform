@@ -8,7 +8,9 @@ GET  /api/kb/intake          投料列表：知识专家、知识管理员看全
 GET  /api/kb/intake/{id}     投料详情，附前 20 个片段预览（去标识通过后为去标识后的内容）；看不到的一律 404
 GET  /api/kb/intake/{id}/deid           去标识报告（不含原文）+ 去标识后预览
 POST /api/kb/intake/{id}/deid/rerun     带补充词重跑去标识（知识专家、知识管理员；补充词不保存）
-POST /api/kb/intake/{id}/deid/decision  确认去标识结果：pass / reject（知识管理员，不能是上传者本人）
+POST /api/kb/intake/{id}/deid/decision  确认去标识结果：pass / reject（知识管理员，不能是上传者本人；
+                                        B62 涉及客户/机构的例外再由咨询业务负责人批准）
+GET  /api/kb/deid/weekly                去标识处置周汇总（B62：咨询业务负责人、知识管理员；只有计数）
 POST /api/kb/intake/{id}/source-fields  上传人补齐自动起草草稿的待补来源字段（#746）：
                              {"industry": 来源行业, "reuse": "allowed" | "denied"}；不是上传人 403，没有待补 409
 
@@ -18,12 +20,12 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, require_business, roles_of
+from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_business, roles_of
 from ..kb import deid, deid_flow, intake, intake_draft, parse
 from ..models import KbUpload, User
 
@@ -92,15 +94,15 @@ def wanted(db: Session = Depends(get_db)):
 def list_uploads(db: Session = Depends(get_db), user: User = Depends(current_user)):
     q = select(KbUpload).order_by(KbUpload.id.desc()).limit(200)
     if not _sees_all(db, user):
-        q = q.where(KbUpload.uploaded_by == user.username)
+        mine = KbUpload.uploaded_by == user.username
+        lead = _owner_queue(db, user)                     # B62：负责人另看待自己批准的去标识件
+        q = q.where(or_(mine, KbUpload.id.in_(lead)) if lead else mine)
     return [_out(u) for u in db.scalars(q)]
 
 
 @router.get("/intake/{upload_id}", response_model=UploadDetail)
 def get_upload(upload_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    up = db.get(KbUpload, upload_id)
-    if up is None or (up.uploaded_by != user.username and not _sees_all(db, user)):
-        raise HTTPException(404, NOT_FOUND)
+    up = _visible_upload(db, upload_id, user)
     if up.status.startswith("deid_"):
         report = deid_flow.latest_report(db, up.id)
         preview = deid_flow.preview(report, PREVIEW_CHUNKS) if report else []
@@ -149,9 +151,14 @@ class DecisionIn(BaseModel):
     comment: str = Field(default="", max_length=1000)
 
 
+def _owner_queue(db: Session, user: User) -> set[int]:
+    return deid_flow.owner_pending_ids(db) if PROJECT_LEAD in roles_of(db, user.id) else set()
+
+
 def _visible_upload(db: Session, upload_id: int, user: User) -> KbUpload:
     up = db.get(KbUpload, upload_id)
-    if up is None or (up.uploaded_by != user.username and not _sees_all(db, user)):
+    if up is None or (up.uploaded_by != user.username and not _sees_all(db, user)
+                      and up.id not in _owner_queue(db, user)):
         raise HTTPException(404, NOT_FOUND)
     return up
 
@@ -194,6 +201,13 @@ def decide_deid(upload_id: int, body: DecisionIn, db: Session = Depends(get_db),
     except deid_flow.DeidFlowError as e:
         raise HTTPException(e.status, str(e)) from e
     return _report_out(report)
+
+
+@router.get("/deid/weekly")
+def deid_weekly(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    if not roles_of(db, user.id) & {PROJECT_LEAD, KNOWLEDGE_ADMIN}:
+        raise HTTPException(403, "去标识周汇总只给咨询业务负责人、知识管理员")
+    return deid_flow.weekly(db)
 
 
 class SourceFieldsIn(BaseModel):

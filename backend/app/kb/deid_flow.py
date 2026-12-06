@@ -10,6 +10,9 @@
 4. 六期 B52 自动化：后台第一轮结论干净（通过 / 低风险、Agent 已复查、无组合风险和人工确认项、非低置信识别件）
    且未被抽中抽检（按上传哈希确定、比例 KB_DEID_SAMPLE_RATE）的，由系统自动通过；其余照旧推人工确认（例外卡）。
 5. 六期 B52②：通过后入队 kb.intake_draft，由知识库建设 Agent 自动拆条目建草稿（app/kb/intake_draft.py）。
+6. 六期 B62 例外分级：只涉及人名、规模、区间的低风险例外由知识管理员一步处置；涉及客户/机构名称、残余风险高
+   或 Agent 未完成复查的（needs_owner），管理员通过后进 owner_pending，由咨询业务负责人第二步批准才生效
+   （负责人≠管理员≠上传者）；退回一步生效。负责人另看一步处置的周汇总（weekly）。
 报告、审计、日志都不记原文和“原文 → 占位符”对照（sanitizer.md“边界与禁止”）。
 """
 from __future__ import annotations
@@ -23,13 +26,15 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.config import get_settings
 from ..core.db import SessionLocal, utcnow
-from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
+from ..core.permissions import KNOWLEDGE_ADMIN, PROJECT_LEAD, roles_of
 from ..models import KbDeidReport, KbUpload, User
 from ..services import jobs, storage
 from . import deid, deid_agent, deid_check, intake_draft, parse  # noqa: F401  intake_draft 注册 kb.intake_draft
 from .intake import AREA
 
 PENDING, PASSED, REJECTED, SUPERSEDED = "pending", "passed", "rejected", "superseded"
+OWNER_PENDING = "owner_pending"     # B62：管理员已通过，待咨询业务负责人批准
+OWNER_WORDS = ("客户", "机构", "单位", "公司", "名称")
 AUTO_ACTOR = "system:deid-auto"
 
 
@@ -72,7 +77,8 @@ def run(db: Session, up: KbUpload, actor: str, extra_terms: list[deid.Term] | No
     key = up.object_key.rsplit("/", 1)[0] + f"/deid-{utcnow().strftime('%Y%m%d%H%M%S%f')}.json"
     storage.put(AREA, key, json.dumps(body, ensure_ascii=False).encode(), "application/json")
 
-    db.execute(update(KbDeidReport).where(KbDeidReport.upload_id == up.id, KbDeidReport.status == PENDING)
+    db.execute(update(KbDeidReport).where(KbDeidReport.upload_id == up.id,
+                                          KbDeidReport.status.in_((PENDING, OWNER_PENDING)))
                .values(status=SUPERSEDED))
     # 工具层检测（C7）：对去标识后的全文做机密级检测和直接标识复查，结论与 Agent 取更严的一方
     tool = deid_check.check("\n\n".join(f"{h}\n{b}" for h, b in result.sections) + "\n" + result.filename)
@@ -103,22 +109,79 @@ def preview(report: KbDeidReport, limit: int = 20) -> list[dict]:
     return json.loads(storage.get(AREA, report.deid_key)).get("chunks", [])[:limit]
 
 
+def needs_owner(report: KbDeidReport) -> bool:
+    """B62：例外涉及客户/机构名称、残余风险高、Agent 未完成复查 → 两步；只涉及人名、规模、区间 → 一步（宁可多两步）。"""
+    if report.risk_level == "高" or report.agent_status != "ok":
+        return True
+    texts = list(report.manual_items or []) + [f"{r.get('description', '')} {r.get('handling', '')}"
+                                                for r in report.combination_risks or []]
+    return any(w in t for t in texts for w in OWNER_WORDS)
+
+
 def decide(db: Session, up: KbUpload, reviewer: User, decision: str, comment: str) -> KbDeidReport:
+    report = latest_report(db, up.id)
+    if report is not None and report.status == OWNER_PENDING and up.status == "deid_pending":
+        return _owner_decide(db, up, report, reviewer, decision, comment)
     if KNOWLEDGE_ADMIN not in roles_of(db, reviewer.id):
         raise DeidFlowError(403, "只有知识管理员能确认去标识结果")
     if reviewer.username == up.uploaded_by:
         audit.record(db, actor=reviewer.username, action="kb.deid_decision", result="blocked", upload_id=up.id,
                      reason="self_review")
         raise DeidFlowError(403, "不能确认自己上传的资料，请由另一位知识管理员确认")
-    report = latest_report(db, up.id)
     if report is None or report.status != PENDING or up.status != "deid_pending":
         raise DeidFlowError(409, "没有待确认的去标识报告")
     if decision not in ("pass", "reject"):
         raise DeidFlowError(422, "decision 只能是 pass 或 reject")
     if decision == "pass" and report.conclusion == "退回":
         raise DeidFlowError(409, "脱敏审查 Agent 结论为退回，不能直接通过；请补充替换词重跑，或退回")
-
+    if decision == "pass" and needs_owner(report):
+        report.status = OWNER_PENDING
+        report.reviewed_by, report.reviewed_at, report.comment = reviewer.username, utcnow(), comment[:1000]
+        db.commit()
+        audit.record(db, actor=reviewer.username, action="kb.deid_decision", result="allowed", upload_id=up.id,
+                     report_id=report.id, decision="pass", stage="admin", next="owner")
+        return report
     return _apply(db, up, report, decision, reviewer.username, comment)
+
+
+def _owner_decide(db: Session, up: KbUpload, report: KbDeidReport, reviewer: User, decision: str,
+                  comment: str) -> KbDeidReport:
+    if PROJECT_LEAD not in roles_of(db, reviewer.id):
+        raise DeidFlowError(403, "这份资料的例外涉及客户或机构，需咨询业务负责人批准")
+    if reviewer.username in (up.uploaded_by, report.reviewed_by):
+        audit.record(db, actor=reviewer.username, action="kb.deid_decision", result="blocked", upload_id=up.id,
+                     reason="same_person")
+        raise DeidFlowError(403, "批准人不能是上传者或已确认的知识管理员，请由另一位咨询业务负责人批准")
+    if decision not in ("pass", "reject"):
+        raise DeidFlowError(422, "decision 只能是 pass 或 reject")
+    admin = report.reviewed_by
+    note = f"知识管理员 {admin} 已确认；负责人：{comment}" if comment else f"知识管理员 {admin} 已确认"
+    return _apply(db, up, report, decision, reviewer.username, note)
+
+
+def owner_pending_ids(db: Session) -> set[int]:
+    return set(db.scalars(select(KbDeidReport.upload_id).where(KbDeidReport.status == OWNER_PENDING)))
+
+
+def weekly(db: Session, days: int = 7) -> dict:
+    """B62 周汇总：近 N 天已处置的去标识件数与类别计数（只有计数，不含原文和占位符对照）。"""
+    since = utcnow() - timedelta(days=days)
+    rows = db.scalars(select(KbDeidReport).where(KbDeidReport.status.in_((PASSED, REJECTED)),
+                                                 KbDeidReport.reviewed_at >= since)).all()
+    out = {"days": days, "total": len(rows), "passed": 0, "rejected": 0, "auto": 0, "one_step": 0,
+           "two_step": 0, "categories": {}}
+    for r in rows:
+        out["passed" if r.status == PASSED else "rejected"] += 1
+        if r.reviewed_by == AUTO_ACTOR:
+            out["auto"] += 1
+        elif r.status == PASSED and needs_owner(r):
+            out["two_step"] += 1
+        else:
+            out["one_step"] += 1
+        for x in r.replacements or []:
+            c = str(x.get("category", ""))
+            out["categories"][c] = out["categories"].get(c, 0) + int(x.get("count", 0))
+    return out
 
 
 def _sampled(up: KbUpload, rate: float) -> bool:

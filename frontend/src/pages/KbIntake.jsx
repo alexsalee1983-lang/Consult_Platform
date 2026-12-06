@@ -102,7 +102,11 @@ function DeidReport({ upload, report, reload }) {
   const [error, setError] = useState("");
   const [comment, setComment] = useState("");
   const pending = report.status === "pending" && upload.status === "deid_pending";
-  const canDecide = pending && hasRole(user, "knowledge_admin") && upload.uploaded_by !== user?.username;
+  // 六期 B62：例外涉及客户/机构时，知识管理员通过后转咨询业务负责人批准（负责人≠管理员≠上传者）
+  const ownerPending = report.status === "owner_pending" && upload.status === "deid_pending";
+  const canOwner = ownerPending && hasRole(user, "project_lead")
+    && ![upload.uploaded_by, report.reviewed_by].includes(user?.username);
+  const canDecide = (pending && hasRole(user, "knowledge_admin") && upload.uploaded_by !== user?.username) || canOwner;
 
   async function act(fn) {
     setBusy(true);
@@ -164,12 +168,12 @@ function DeidReport({ upload, report, reload }) {
       {canDecide && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <label className="field"><span>确认意见</span>
-            <input value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} placeholder="例如：已逐段核对，无残留客户信息" />
+            <input value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} placeholder={canOwner ? "例如：同意，客户相关内容已泛化" : "例如：已逐段核对，无残留客户信息"} />
           </label>
           <div className="row">
             <button type="button" className="btnp" disabled={busy || report.conclusion === "退回"}
               onClick={() => window.confirm("确认去标识通过？通过后原件和未去标识的解析结果会被删除，不能恢复。")
-                && act(() => api.kbDeidDecide(upload.id, "pass", comment))}>去标识通过</button>
+                && act(() => api.kbDeidDecide(upload.id, "pass", comment))}>{canOwner ? "批准通过" : "去标识通过"}</button>
             <button type="button" className="btn" disabled={busy}
               onClick={() => window.confirm("退回这份资料？原件和全部解析结果都会被删除。")
                 && act(() => api.kbDeidDecide(upload.id, "reject", comment))}>退回</button>
@@ -181,7 +185,10 @@ function DeidReport({ upload, report, reload }) {
         <div className="sub">这是你上传的资料，需由另一位知识管理员确认。</div>
       )}
       {pending && !hasRole(user, "knowledge_admin") && <div className="sub">等待知识管理员确认去标识结果。</div>}
-      {report.status !== "pending" && (
+      {ownerPending && (
+        <div className="note-amber">知识管理员 {report.reviewed_by} 已确认 · 例外涉及客户或机构，待咨询业务负责人批准{report.comment ? ` · ${report.comment}` : ""}</div>
+      )}
+      {!["pending", "owner_pending"].includes(report.status) && (
         <div className="sub">{report.status === "passed" ? "已通过" : "已退回"} · {report.reviewed_by} · {fmtDate(report.reviewed_at)}{report.comment ? ` · ${report.comment}` : ""}</div>
       )}
       {error && <div className="err" role="alert">{error}</div>}
@@ -274,7 +281,7 @@ export default function KbIntake() {
   const { user } = useAuth();
   const [params] = useSearchParams();
   const [list, setList] = useState([]);
-  const [selected, setSelected] = useState(() => Number(params.get("fill")) || null);   // 我的任务“去补齐”带 ?fill=编号
+  const [selected, setSelected] = useState(() => Number(params.get("fill") || params.get("id")) || null);   // 我的任务“去补齐”带 ?fill=编号
   const [detail, setDetail] = useState(null);
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");

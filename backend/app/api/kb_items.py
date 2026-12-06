@@ -71,6 +71,7 @@ class ItemMetaIn(BaseModel):
     slot: str = ""
     products: list[str] = Field(default_factory=list)   # 多个产品（B15），主产品 product 在前；空 = 只有主产品
     derived_from: str = Field(default="", max_length=40)   # 四期 B42：派生自哪个条目（解读、做法挂依据）
+    source_code: str = Field(default="", max_length=16)    # 六期 B68：行业参考条目挂的 S4 来源编号
 
 
 class ContentIn(BaseModel):
@@ -88,6 +89,7 @@ class ContentIn(BaseModel):
     ref_replaced_by: str = Field(default="", max_length=200)
     effective_date: date | None = None
     review_date: date | None = None
+    marketing_score: int | None = Field(default=None, ge=0, le=100)   # 六期 B68：行业参考营销识别分
 
 
 class NewItemIn(BaseModel):
