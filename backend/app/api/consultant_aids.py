@@ -7,6 +7,8 @@ GET  /api/projects/{code}/cards/spot-checks                            五期 A6
 POST /api/projects/{code}/cards/{id}/spot-check                        五期 A67 抽检结论（不通过退回人工）
 GET  /api/projects/{code}/analysis-desk                                五期 A74 分析页专家判断台（六类判断、签 D3/D4 入口、历史）
 POST /api/projects/{code}/analysis-desk/findings/{fid}                 五期 A74 对发现下判断：认可 / 例外说明 / 改口径（analysis_desk.py）
+GET  /api/projects/{code}/gap-judgement?all=                          六期 A112 差距判定清单：默认只看“需你看”，附发现卡（gap_judgement.py）
+POST /api/projects/{code}/gap-judgement/{fid}                          六期 A112 人点选判定或再补证
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/kb-suggest?q=   编辑器知识侧栏：条款、公司做法、黄金样例
 
 规则见 app/project/word_return.py、card_evidence.py、kb_suggest.py。
@@ -21,7 +23,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..kb import search
 from ..models import Confirmation, User
-from ..project import analysis_desk, card_cap, card_evidence, card_model, kb_suggest, word_return
+from ..project import analysis_desk, card_cap, card_evidence, card_model, gap_judgement, kb_suggest, word_return
 from ..project import deliverables as dsvc
 
 router = APIRouter(prefix="/api/projects", tags=["consultant-aids"], dependencies=[Depends(require_business)])
@@ -89,6 +91,27 @@ def analysis_desk_act(code: str, fid: str, body: DeskIn, db: Session = Depends(g
     try:
         return analysis_desk.act(db, user, p, fid, body.action, body.model_dump(exclude_none=True))
     except analysis_desk.DeskError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/{code}/gap-judgement")
+def gap_judgement_view(code: str, all: bool = Query(default=False), db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    return gap_judgement.view(db, project_for_member(db, code, user), all)
+
+
+class GapJudgeIn(BaseModel):
+    action: str
+    conclusion: str = ""
+
+
+@router.post("/{code}/gap-judgement/{fid}", status_code=201)
+def gap_judgement_act(code: str, fid: str, body: GapJudgeIn, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return gap_judgement.act(db, user, p, fid, body.action, body.conclusion)
+    except gap_judgement.GapJudgementError as e:
         raise HTTPException(e.status, e.detail) from e
 
 

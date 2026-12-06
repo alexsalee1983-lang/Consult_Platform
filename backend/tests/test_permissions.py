@@ -186,6 +186,8 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/survey/pool", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/agenda", None), (200, 404, 403, 403, 403)),   # 四期 E3③
     (("GET", "/api/projects/GRID-B/survey/agenda", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/interview-plan", None), (200, 404, 403, 403, 403)),   # 六期 A106
+    (("GET", "/api/projects/GRID-B/survey/interview-plan", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/d2", None), (200, 404, 403, 403, 403)),       # 五期 A58
     (("GET", "/api/projects/GRID-B/survey/d2", None), (404, 404, 403, 403, 403)),
     # 受访人称呼超长：长度检查在“D2 已签署 409”之前，与共享库里 BANK-A 的 D2 状态无关
@@ -242,6 +244,9 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/analysis-desk", None), (200, 404, 403, 403, 403)),   # 五期 A74 判断台
     (("GET", "/api/projects/GRID-B/analysis-desk", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/analysis-desk/findings/F-01", {"action": "confirm"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/gap-judgement", None), (200, 404, 403, 403, 403)),   # 六期 A112 差距判定清单
+    (("GET", "/api/projects/GRID-B/gap-judgement", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/gap-judgement/F-01", {"action": "evidence"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/cards/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/cards/999999/spot-check", {"passed": False}), (404, 404, 403, 403, 403)),
     # 三期 A15 写稿助手：项目成员可用（演示模式流式返回），非成员 404
@@ -345,6 +350,15 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/decisions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/revision-instructions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/revision-instructions", None), (404, 404, 403, 403, 403)),
+    # 客户会议回流（六期 A103）：成员可看可点选，非成员 404；确认只给项目经理（普通成员 403 在 test_meetings_a103 里测）
+    (("GET", "/api/projects/BANK-A/meetings", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/meetings", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/meetings/999999", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/meetings/999999/items/1", {"result": "confirm"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/meetings/999999/preview", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/meetings/999999/confirm", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/meeting-events", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/meeting-events", None), (404, 404, 403, 403, 403)),
     # 项目画像与“只有你知道的”（五期 A56）：成员可看可填，非成员 404；字段与机密级检测在 test_project_profile 里测
     (("GET", "/api/projects/BANK-A/profile", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/BANK-A/profile", {"values": {}}), (200, 404, 403, 403, 403)),
