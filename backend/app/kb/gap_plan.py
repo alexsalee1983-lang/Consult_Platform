@@ -107,6 +107,8 @@ def route(db: Session, today: date, *, paths: list[Path] | None = None, now: dat
         r = "project" if g.plan == gap_pool.UNAVAILABLE else _KIND_ROUTE[kind]
         d = dem.get(g.gap_key)
         g.need_by, g.demand = (d["need_by"], len(d["projects"])) if d else (None, 0)
+        if g.due and (g.need_by is None or g.due < g.need_by):   # 六期 A101：项目预检倒排的期限（due）不被冲掉
+            g.need_by = g.due
         if g.gap_key in rec:                           # 统一紧迫度（对账缺口）
             g.score, g.demand = rec[g.gap_key]["sort"], rec[g.gap_key]["projects"]
         if r != g.route:

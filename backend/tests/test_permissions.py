@@ -384,6 +384,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/control-refs/C1", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/kb-line", None), (200, 404, 403, 403, 403)),                # 六期 A91：只给项目成员
     (("GET", "/api/projects/GRID-B/kb-line", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/kb-precheck", None), (200, 404, 403, 403, 403)),          # 六期 A101：只给项目成员
+    (("GET", "/api/projects/GRID-B/kb-precheck", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/kb-precheck/fill", None), (404, 404, 403, 403, 403)),   # 写只给项目经理（403 在 test_kb_precheck）
     (("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable", None), (200, 404, 403, 403, 403)),  # 六期 A90
     (("GET", "/api/projects/BANK-A/assessment", None), (200, 404, 403, 403, 403)),        # A10：只给项目成员
     (("GET", "/api/projects/GRID-B/assessment", None), (404, 404, 403, 403, 403)),
