@@ -11,9 +11,18 @@
    已核对的卡不改，补充协议或合同到达时上传出新版本，旧版保留。
 3. 授权与成员：授权台账只记签署状态（版本、日期、记录人），追加式留历史；去标识经验积累同意同步 projects.flowback_allowed。
 
-关口 1 进入条件（gate1_missing）：要点卡已核对；附件三与附件一（严格档附件二）已签；先行启动已经部门负责人确认。
-未满足时阶段不自动推进出“启动”。授权不先行（data_missing）：附件一、附件三（严格档附件二、附件三）签署前，客户资料、
-纪要、自评答卷、摘要卡一律拒收——这条与合同是否签订无关（数据保护红线），立项依据本身不受此限。
+关口 1 进入条件（gate1_missing）：要点卡已核对；先行启动已经部门负责人确认。未满足时阶段不自动推进出“启动”。
+六期 A104：授权关口从“开工前”移到“收第一份客户资料之前”，授权书未签回不再卡开工（不再是关口 1 进入条件）。
+授权不先行（data_missing）：附件一、附件三（严格档附件二、附件三）签署前，客户资料导入、自评回收、访谈纪要录入、摘要卡
+一律拒收，提示以“授权书未签回”开头——这条与合同是否签订无关（数据保护红线），立项依据本身不受此限；起草启动包、
+开启动会、发空白问卷与资料清单不受影响。
+
+六期 A104 签字页核验（verify_signature）：项目经理上传《客户数据授权与告知书》签字页（文字版），机密级检测后正文经
+agents/call.py 请咨询协调 Agent 只回答签字、日期、档位、项目四项；程序按回答逐项判定（日期不晚于今天、档位与项目一致），
+全过则按本项目档位把必签的授权登记为已签（关口变绿），不过给出原因（原因由程序按项判定生成，不转述模型原文）。
+签字页文件与正文都不保存。严格档签字页不上传（资料不出现场），照旧手工登记授权台账。
+承诺签回日期（set_promise）：授权台账追加一行 kind=sign_promise（signed_on 存承诺日期，不算授权种类）；
+未签回且承诺日期在一天内或已过的，“我的任务”给项目经理出提醒卡（auth_signback，过期为今天必须），签回即收卡。
 
 先行启动：立项时勾选，部门负责人（项目负责人角色，且不是本项目的项目经理）一键确认；全程提示“先行启动第 N 天 · 合同未签”，
 满 EARLY_START_ESCALATE_DAYS 天未签标 overdue（待我处理升级提醒部门负责人）。合同到达：上传合同抽出正式卡后逐字段与临时卡比对，
@@ -25,7 +34,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -81,6 +90,27 @@ AUTH_KINDS = {"annex3": "附件三合同条款", "annex1": "附件一（标准�
               "deid_consent": "去标识经验积累同意（X.4）", "strict_switch": "中途转严格处理通知",
               "deletion_request": "删除请求"}
 AUTH_STATUS = {"signed": "已签", "withdrawn": "已撤回"}
+PROMISE_KIND = "sign_promise"           # 六期 A104：承诺签回日期（台账追加行，signed_on 存承诺日期；不在 AUTH_KINDS 里）
+PROMISE_STATUS = "promised"
+REFUSAL_HEAD = "授权书未签回"            # 六期 A104：资料入口拒收提示统一开头
+SIGN_KINDS = ("docx", "pdf", "markdown", "text")
+SIGN_KINDS_MSG = " Word（.docx）、PDF（文字版）、Markdown（.md）和纯文本（.txt）"
+SIGN_VERSION = "签字页核验"
+SIGN_TASK = """
+
+---
+
+## 本次任务：核验《客户数据授权与告知书》签字页
+
+下面给你本项目的项目代号、服务产品、档位，以及客户签回的签字页正文（已经过机密级检测）。只核对，不起草、不改写。
+只输出一个 JSON 对象，键固定为：
+- signed：页上能看到客户签字或盖章为 true，否则 false；
+- signed_on：签署日期，格式 YYYY-MM-DD，看不到填空字符串；
+- tier：签字页勾选或写明的档位，只填“标准档”或“严格档”，看不出填空字符串；
+- project_match：签字页写的项目（代号或名称）与给出的项目一致为 true，否则 false。
+不要输出其他键，不要复述签字人姓名和联系方式。
+"""
+
 # 五期 A78：是否参与经验积累只读授权台账（去标识经验积累同意，同步 flowback_allowed），卡上不另填
 EXPERIENCE_OF = {"signed": "客户已签去标识经验积累同意（X.4）", "withdrawn": "客户已撤回去标识经验积累同意"}
 TIER_NAMES = {"standard": "标准档", "strict": "严格档"}
@@ -148,9 +178,22 @@ def contract_signed(db: Session, p: Project) -> bool:
 
 def auth_state(db: Session, p: Project) -> dict[str, ProjectAuthorization]:
     """每类授权的当前记录（最新一行）。"""
-    rows = db.scalars(select(ProjectAuthorization).where(ProjectAuthorization.project_id == p.id)
+    rows = db.scalars(select(ProjectAuthorization).where(ProjectAuthorization.project_id == p.id,
+                                                         ProjectAuthorization.kind != PROMISE_KIND)
                       .order_by(ProjectAuthorization.id))
     return {r.kind: r for r in rows}
+
+
+def promise(db: Session, p: Project, today: date | None = None) -> dict | None:
+    """六期 A104：最新的承诺签回日期；已签回或没登记过返回 None。"""
+    r = db.scalar(select(ProjectAuthorization).where(ProjectAuthorization.project_id == p.id,
+                                                     ProjectAuthorization.kind == PROMISE_KIND)
+                  .order_by(ProjectAuthorization.id.desc()).limit(1))
+    if r is None:
+        return None
+    today = today or date.today()
+    return {"due": r.signed_on.isoformat(), "overdue": r.signed_on < today and bool(data_missing(db, p)),
+            "recorded_by": r.recorded_by, "recorded_at": r.recorded_at.isoformat() if r.recorded_at else None}
 
 
 def experience_field(db: Session, p: Project) -> dict:
@@ -197,7 +240,8 @@ def data_refusal(db: Session, p: Project) -> str:
     missing = data_missing(db, p)
     if not missing:
         return ""
-    return f"授权台账里{'、'.join(missing)}还没有登记签署，客户资料暂不能导入（只能做不碰客户数据的准备工作）"
+    return (f"{REFUSAL_HEAD}：授权台账里{'、'.join(missing)}还没有登记签署，客户资料导入、自评回收、访谈纪要录入暂不能做"
+            "（起草、开启动会、发空白问卷与资料清单不受影响；上传签字页核验后放行）")
 
 
 def gate1_missing(db: Session, p: Project) -> list[str]:
@@ -207,7 +251,7 @@ def gate1_missing(db: Session, p: Project) -> list[str]:
     out: list[str] = []
     if _checked(db, p) is None:
         out.append("合同要点卡未核对")
-    out += [f"{n}未签" for n in data_missing(db, p)]
+    # 六期 A104：授权书未签回不再卡开工，改在客户资料入口拦（data_missing / data_refusal）
     if tier_conflict(db, p):
         out.append("要点卡档位与项目档位不一致待确认")
     if p.early_start_on is not None and not p.early_start_approved_by and not contract_signed(db, p):
@@ -270,12 +314,20 @@ def overview(db: Session, p: Project) -> dict:
                  if all_cards else None),
         "versions": [{"version": c.version, "provisional": c.provisional, "status": c.status,
                       "basis_name": BASIS_KINDS.get(c.basis_kind, c.basis_kind)} for c in all_cards],
-        "ledger": ledger, "history": [auth_out(r) for r in history],
+        "ledger": ledger, "history": [auth_out(r) for r in history if r.kind != PROMISE_KIND],
         "strict_consent": ({"doc_ref": consent.doc_ref, "signed_on": consent.signed_on.isoformat()}
                            if consent else None),
         "gate1": {"missing": gate1_missing(db, p)}, "data_refusal": data_refusal(db, p),
-        "early_start": early_start(db, p),
+        "early_start": early_start(db, p), "promise": promise(db, p),
     }
+
+
+def ledger_view(db: Session, p: Project) -> dict:
+    """六期 A104：授权台账只读（成员可看；A120 数据处置消费）。只有签署状态与日期，不含附件正文。"""
+    o = overview(db, p)
+    return {"intake": p.intake, "tier": p.tier, "required": [AUTH_KINDS[k] for k in required_auths(p)],
+            "signed": not data_missing(db, p), "ledger": o["ledger"], "history": o["history"],
+            "data_refusal": o["data_refusal"], "promise": o["promise"], "strict_consent": o["strict_consent"]}
 
 
 # ---- 权限 ----
@@ -585,6 +637,116 @@ def record_auth(db: Session, user: User, p: Project, kind: str, status: str, ver
     db.commit()
     db.refresh(r)
     return r
+
+
+# ---- 六期 A104：签字页核验、承诺签回日期 ----
+
+def _sign_message(p: Project, text: str) -> str:
+    return (f"项目代号：{p.code}\n服务产品：{p.service}\n档位：{TIER_NAMES.get(p.tier, p.tier)}\n\n"
+            f"签字页正文：\n{text[:MAX_TEXT_CHARS]}")
+
+
+def _sign_reasons(p: Project, data: dict | None, today: date) -> tuple[list[str], date | None]:
+    """按 Agent 的四项回答逐项判定；原因由程序生成，不转述模型原文。"""
+    if not isinstance(data, dict):
+        return ["没有拿到核验结果（模型演示模式或输出无法解析），请重新上传或手工登记授权台账"], None
+    reasons: list[str] = []
+    if data.get("signed") is not True:
+        reasons.append("未见客户签字或盖章")
+    signed_on: date | None = None
+    try:
+        signed_on = date.fromisoformat(str(data.get("signed_on") or "").strip())
+    except ValueError:
+        reasons.append("签署日期缺失或无法识别")
+    else:
+        if signed_on > today:
+            reasons.append("签署日期晚于今天")
+            signed_on = None
+    tier = str(data.get("tier") or "")
+    expect = TIER_NAMES.get(p.tier, p.tier)
+    if tier != expect:
+        reasons.append(f"签字页档位（{tier if tier in TIER_NAMES.values() else '未写明'}）与项目档位（{expect}）不一致")
+    if data.get("project_match") is not True:
+        reasons.append("签字页上的项目与本项目不一致")
+    return reasons, signed_on
+
+
+def verify_signature(db: Session, user: User, p: Project, filename: str, data: bytes) -> dict:
+    """上传签字页 → 机密级检测 → Agent 核验 → 全过则登记必签授权（关口变绿）；不过返回原因。文件与正文不保存。"""
+    action = "project.authorization.verify"
+    _require_manager(db, user, p, action)
+    if not p.intake:
+        raise IntakeError(409, "本项目不是按新立项流程建的，没有授权台账")
+    if p.tier == "strict":
+        raise IntakeError(422, "严格档签字页留在客户现场，不上传；请在授权台账手工登记附件二、附件三的签署")
+    try:
+        text = evidence.extract_text(db, user, p, filename, data, action=action, label="签字页",
+                                     kinds=SIGN_KINDS, kinds_msg=SIGN_KINDS_MSG)
+    except evidence.EvidenceError as e:
+        raise IntakeError(e.status, e.detail) from None
+    try:
+        res = call.call(db, AGENT, _sign_message(p, text), actor=user.username, extra=SIGN_TASK, project=p,
+                        parse=call.json_object)
+        out = res.data
+    except (gateway.GatewayError, call.OutputInvalid, call.AgentUnavailable, call.QualificationBlocked) as e:
+        audit.record(db, actor=user.username, action=action, result="error", project_code=p.code,
+                     reason=type(e).__name__, chars=len(text), digest=evidence.text_digest(text))
+        db.commit()
+        raise IntakeError(503, "签字页核验暂时不可用，请稍后重试或手工登记授权台账") from None
+    reasons, signed_on = _sign_reasons(p, out, date.today())
+    if reasons:
+        audit.record(db, actor=user.username, action=action, result="rejected", project_code=p.code,
+                     reasons=len(reasons), chars=len(text), digest=evidence.text_digest(text))
+        db.commit()
+        return {"passed": False, "reasons": reasons, "signed_on": None, "ledger": ledger_view(db, p)}
+    assert signed_on is not None
+    _lock(db, p)
+    for kind in required_auths(p):
+        db.add(ProjectAuthorization(project_id=p.id, kind=kind, status="signed", version=SIGN_VERSION,
+                                    signed_on=signed_on, recorded_by=user.username))
+    db.flush()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
+                 kinds=list(required_auths(p)), signed_on=signed_on.isoformat(), chars=len(text),
+                 digest=evidence.text_digest(text))
+    db.commit()
+    return {"passed": True, "reasons": [], "signed_on": signed_on.isoformat(), "ledger": ledger_view(db, p)}
+
+
+def set_promise(db: Session, user: User, p: Project, due: date) -> ProjectAuthorization:
+    """登记客户承诺签回授权书的日期（追加式）；到期前一天起“我的任务”出提醒卡。"""
+    action = "project.authorization.promise"
+    _require_manager(db, user, p, action)
+    if not p.intake:
+        raise IntakeError(409, "本项目不是按新立项流程建的，没有授权台账")
+    if not data_missing(db, p):
+        raise IntakeError(409, "授权书已签回，不需要登记承诺签回日期")
+    _lock(db, p)
+    r = ProjectAuthorization(project_id=p.id, kind=PROMISE_KIND, status=PROMISE_STATUS, version="", signed_on=due,
+                             recorded_by=user.username)
+    db.add(r)
+    db.flush()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
+                 due=due.isoformat())
+    db.commit()
+    db.refresh(r)
+    return r
+
+
+def signback_reminders(db: Session, project_ids: set[int], today: date | None = None) -> list[tuple[Project, date]]:
+    """未签回且承诺日期在一天内或已过的项目（我的任务提醒卡用）。"""
+    today = today or date.today()
+    out: list[tuple[Project, date]] = []
+    for pid in project_ids:
+        p = db.get(Project, pid)
+        if p is None or not p.intake or p.deleted_at is not None:
+            continue
+        pr = promise(db, p, today)
+        if pr is None or not data_missing(db, p):
+            continue
+        due = date.fromisoformat(pr["due"])
+        if due <= today + timedelta(days=1):
+            out.append((p, due))
+    return out
 
 
 # ---- 先行启动 ----
