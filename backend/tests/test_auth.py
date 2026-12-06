@@ -119,6 +119,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/questions"),
     ("GET", "/api/projects/BANK-A/survey/packs"),
     ("POST", "/api/projects/BANK-A/survey/packs/P-01/results"),
+    ("GET", "/api/projects/BANK-A/survey/packs/P-01/client.xlsx"),   # 六期 A107
+    ("GET", "/api/projects/BANK-A/survey/materials/client.xlsx"),
     ("GET", "/api/projects/BANK-A/survey/facts"),
     ("POST", "/api/projects/BANK-A/survey/facts/1/confirm"),
     ("GET", "/api/projects/BANK-A/survey/pool"),
@@ -237,6 +239,10 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
     ("GET", "/api/projects/BANK-A/change-orders"),             # 五期 A73 需求页：变更单、决定记录、修订指令
     ("POST", "/api/projects/BANK-A/change-orders/1/decide"),
+    ("GET", "/api/projects/BANK-A/d3/client-confirm"),          # 六期 A111 D3 事实清单客户确认
+    ("GET", "/api/projects/BANK-A/d3/client-confirm/export.xlsx"),
+    ("POST", "/api/projects/BANK-A/d3/client-confirm/import"),
+    ("POST", "/api/projects/BANK-A/d3/client-confirm/items/1"),
     ("GET", "/api/projects/BANK-A/meetings"),                   # 六期 A103 客户会议回流
     ("POST", "/api/projects/BANK-A/meetings"),
     ("GET", "/api/projects/BANK-A/meetings/1"),
@@ -287,6 +293,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/retro/submit"),
     ("POST", "/api/projects/BANK-A/retro/skip"),
     ("POST", "/api/projects/BANK-A/closeout/acceptance"),
+    ("GET", "/api/projects/BANK-A/acceptance-check"),          # 六期 A119
+    ("GET", "/api/projects/BANK-A/acceptance-check/export"),
     ("GET", "/api/projects/BANK-A/disposal"),                  # 六期 A120
     ("POST", "/api/projects/BANK-A/disposal/confirm"),
     ("GET", "/api/projects/BANK-A/disposal/export"),
@@ -324,6 +332,7 @@ PROTECTED = [
     ("GET", "/api/kb/sources/alarms"),
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),
+    ("GET", "/api/kb/intake/wanted"),
     ("GET", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1/deid"),
     ("POST", "/api/kb/intake/1/deid/rerun"),
