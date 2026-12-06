@@ -19,7 +19,7 @@ ItemMeta / VersionContent）：
 | 密级 | classification | internal 内部 / restricted 受限 |
 | 脱敏状态 | KbVersion.deid_status | pending 未脱敏 / passed 已脱敏 / not_needed 无需脱敏 / virtual 虚拟基线免脱敏（非生产） |
 | 来源 | source_type | expert 专家萃取 / project 项目沉淀 / public 公开资料 / internal 公司内部制度改造 |
-| 授权编号、标准编号 | source_detail | internal 必填 |
+| 授权编号、标准编号 | source_detail | 选填（A96 起内部资料不逐份填授权编号） |
 | 负责人 | KbItem.owner | 用户名 |
 | 版本 | KbVersion.version | 1, 2, 3……自动递增 |
 | 生效日期 / 复审日期 | effective_date / review_date | 复审日期不填时按层级和交付物类型自动算 |
@@ -76,7 +76,7 @@ SLOT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")             # C10 章
 CAPABILITIES = ("管理", "运营", "技术支撑")
 # 密级：受限条目只对 visible_roles 中的角色可见
 CLASSIFICATIONS = {"internal": "内部", "restricted": "受限"}
-# 来源；公司内部制度改造须写授权编号（source_detail）
+# 来源；公司内部制度改造不再逐份填授权编号（A96）
 SOURCE_TYPES = {
     "expert": "专家萃取", "project": "项目沉淀", "public": "公开资料", "internal": "公司内部制度改造",
 }
@@ -168,8 +168,7 @@ def check_tags(stage: str, capabilities: list[str], industries: list[str]) -> No
 def check_source(source_type: str, source_detail: str) -> None:
     if source_type not in SOURCE_TYPES:
         raise MetaError(f"来源取值不对：{source_type!r}，可选 {', '.join(SOURCE_TYPES)}")
-    if source_type == "internal" and not source_detail.strip():
-        raise MetaError("公司内部制度改造必须写明授权编号")
+    # 六期 A96（负责人 2026-12-04）：内部资料整体授权，测试期不卡、不逐份填授权编号；客户撤回与严格档另由台账照拦
 
 
 def check_reference(layer: str, ref_document: str, ref_version: str, ref_status: str) -> None:

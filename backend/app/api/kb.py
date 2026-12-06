@@ -1,7 +1,9 @@
 """知识投料接口（投料箱）。要求业务角色。
 
-POST /api/kb/intake          上传一个文件（multipart，字段名 file；可选 project 来源项目，须是成员，否则 404），
+POST /api/kb/intake          上传一个文件（multipart，字段名 file；可选 project 来源项目，须是成员，否则 404；
+                             A96：可选 client 平台外项目客户代号、gap “补这个”的缺口编号），
                              返回投料记录（不含来源项目）；机密级命中 422、重复 409
+GET  /api/kb/intake/wanted   A96“现在最缺”：投料能补的缺口最多 3 条
 GET  /api/kb/intake          投料列表：知识专家、知识管理员看全部，其他人只看自己上传的
 GET  /api/kb/intake/{id}     投料详情，附前 20 个片段预览（去标识通过后为去标识后的内容）；看不到的一律 404
 GET  /api/kb/intake/{id}/deid           去标识报告（不含原文）+ 去标识后预览
@@ -61,16 +63,29 @@ def _out(up: KbUpload) -> UploadOut:
 
 
 @router.post("/intake", response_model=UploadOut, status_code=201)
-def submit(file: UploadFile = File(...), project: str = Form("", max_length=32), db: Session = Depends(get_db),
-           user: User = Depends(current_user)):
+def submit(file: UploadFile = File(...), project: str = Form("", max_length=32), client: str = Form("", max_length=24),
+           gap: int = Form(0, ge=0), db: Session = Depends(get_db), user: User = Depends(current_user)):
     data = file.file.read(parse.MAX_BYTES + 1)   # 同步端点在线程池执行，不阻塞事件循环
     if len(data) > parse.MAX_BYTES:
         raise HTTPException(413, f"文件超过 {parse.MAX_BYTES // 1024 // 1024}MB")
     try:
-        r = intake.submit(db, user, file.filename or "", data, file.content_type or "", project)
+        r = intake.submit(db, user, file.filename or "", data, file.content_type or "", project, client=client, gap=gap)
     except intake.IntakeError as e:
         raise HTTPException(e.status, e.detail) from e
     return _out(r.upload)
+
+
+class WantedOut(BaseModel):
+    id: int
+    label: str              # 产品 · 槽位编号
+    need: str               # 方法 / 实践 / 样例
+    demand: int             # 需要它的在做 / 即将开工项目数
+
+
+@router.get("/intake/wanted", response_model=list[WantedOut])
+def wanted(db: Session = Depends(get_db)):
+    """六期 A96“现在最缺”：投料能补的开着的缺口，按统一紧迫度最多 3 条。"""
+    return intake.wanted(db)
 
 
 @router.get("/intake", response_model=list[UploadOut])

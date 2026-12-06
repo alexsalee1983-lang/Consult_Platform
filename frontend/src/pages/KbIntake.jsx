@@ -12,26 +12,60 @@ const ACCEPT = ".docx,.pdf,.xlsx,.pptx,.json,.md,.markdown,.html,.htm,.txt";
 const MAX_BYTES = 20 * 1024 * 1024;   // 与后端 parse.MAX_BYTES 一致
 const BUSY = new Set(["received", "parsed"]);   // 后台还在处理，定时刷新
 
-function Uploader({ onDone }) {
-  const [projects, setProjects] = useState([]);
-  const [project, setProject] = useState("");
-  useEffect(() => { api.projects().then(setProjects).catch(() => setProjects([])); }, []);
-
+// 六期 A96：极简投料——拖进来，只问“来自哪个项目”；平台上的项目不用投（结项时自动带走）
+function Uploader({ onDone, gap, onClearGap }) {
+  const [src, setSrc] = useState("none");
+  const [code, setCode] = useState("");
+  const needCode = src === "other" && !code.trim();
   return (
     <section className="pnl pad" aria-label="上传资料">
-      <h2 className="h2">投料</h2>
-      {projects.length > 0 && (
-        <label className="sub">来源项目（项目沉淀选填，删除项目时自动预填经验回流）
-          <select className="inp" value={project} onChange={(e) => setProject(e.target.value)}>
-            <option value="">不属于某个项目</option>
-            {projects.map((p) => <option key={p.code} value={p.code}>{p.code}</option>)}
+      <div className="sb"><h2 className="h2">投料</h2><span className="chip c-n">授权：测试期 · 免授权</span></div>
+      <div className="row">
+        <label className="sub">来自哪个项目
+          <select className="inp" value={src} onChange={(e) => setSrc(e.target.value)}>
+            <option value="none">不涉及客户</option>
+            <option value="other">平台外项目（填客户代号）</option>
           </select>
-        </label>)}
-      <BatchUpload accept={ACCEPT} maxBytes={MAX_BYTES} send={(file, onProgress) => api.kbUpload(file, project, onProgress)}
-        onDone={onDone} doneText={(u) => `编号 #${u.id}，正在解析和去标识`}>
-        <span className="sub">Word（.docx）、文字版 PDF、Excel（.xlsx）、PowerPoint（.pptx）、OSCAL 控制框架（.json）、Markdown、网页、纯文本，单个 20MB 以内，可一次选多个。扫描件请提供文字版，带宏的 Office 文件不收。</span>
+        </label>
+        {src === "other" && (
+          <input className="inp" aria-label="客户代号" value={code} maxLength={24} placeholder="客户代号，如 MFG-C"
+            onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z0-9-]/g, ""))} />)}
+      </div>
+      {gap && (
+        <div className="row sub" aria-label="补缺口">补：{gap.label}，投完平台自动核对挂到哪
+          <button type="button" className="btn sm" onClick={onClearGap}>不补了</button>
+        </div>)}
+      <BatchUpload accept={ACCEPT} maxBytes={MAX_BYTES} disabled={needCode}
+        send={(file, onProgress) => api.kbUpload(file, { client: src === "other" ? code.trim() : "", gap: gap?.id }, onProgress)}
+        onDone={onDone} doneText={(u) => `编号 #${u.id}，平台正在处理`}>
+        <span className="sub">拖进来就行，类型、标签、去标识都由平台自动处理。单个 20MB 以内，可一次多个；扫描件请提供文字版。</span>
       </BatchUpload>
-      <div className="sub">上传时先做机密级检查，命中的文件不保存。通过后自动解析、去标识，再由知识管理员确认。</div>
+      {needCode && <div className="sub">先填客户代号（只填代号，不填客户名称）。</div>}
+    </section>
+  );
+}
+
+// “现在最缺”：健康总览里投料能补的缺口，最多 3 条；点“补这个”预填，忽略只在本页隐藏
+function Wanted({ rows, selected, onPick }) {
+  const [hidden, setHidden] = useState([]);
+  const shown = rows.filter((w) => !hidden.includes(w.id));
+  return (
+    <section className="pnl pad" aria-label="现在最缺">
+      <h2 className="h2">现在最缺</h2>
+      <div className="sub">来自健康总览里写不了的格子，最多 3 条。</div>
+      <ul className="lst">
+        {shown.map((w) => (
+          <li key={w.id} className="sb">
+            <span>{w.label}<span className="sub"> · 缺{w.need}{w.demand ? ` · ${w.demand} 个项目要用` : ""}</span></span>
+            <span className="row">
+              <button type="button" className="btn sm" disabled={selected === w.id} onClick={() => onPick(w)}>
+                {selected === w.id ? "已选，去投" : "补这个"}</button>
+              <button type="button" className="btn sm" onClick={() => setHidden((h) => [...h, w.id])}>忽略</button>
+            </span>
+          </li>
+        ))}
+        {shown.length === 0 && <li className="sub">暂时不缺</li>}
+      </ul>
     </section>
   );
 }
@@ -223,7 +257,7 @@ function CreateItem({ upload }) {
               {meta && Object.entries(meta.source_types).filter(([k]) => k !== "public").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
-          <label className="field"><span>{c.source_type === "internal" ? "授权编号 *" : "来源说明"}</span>
+          <label className="field"><span>来源说明</span>
             <input value={c.source_detail} maxLength={300} onChange={set("source_detail")} />
           </label>
         </div>
@@ -244,6 +278,13 @@ export default function KbIntake() {
   const [detail, setDetail] = useState(null);
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
+  const [wanted, setWanted] = useState([]);
+  const [gap, setGap] = useState(() => (Number(params.get("gap")) ? { id: Number(params.get("gap")), label: `缺口 #${params.get("gap")}` } : null));
+
+  useEffect(() => { api.kbWanted().then((rows) => {
+    setWanted(rows);
+    setGap((g) => (g ? rows.find((w) => w.id === g.id) || g : g));   // 我的任务带 ?gap=编号 进来时换成可读名称
+  }).catch(() => setWanted([])); }, []);
 
   const loadList = useCallback(() => api.kbUploads().then(setList).catch((e) => setError(e.message)), []);
   const loadDetail = useCallback(async (id) => {
@@ -266,12 +307,13 @@ export default function KbIntake() {
 
   return (
     <>
-      <TopBar cap={isKnowledge(user) ? "知识 · 全部投料" : "知识 · 我的投料"} title="投料箱" />
+      <TopBar cap="手上有好资料就投进来；项目里的经验结项时平台自动带走" title="投料箱" />
       <div className="kb2">
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-          <Uploader onDone={(up) => { loadList(); setSelected(up.id); }} />
+          <Uploader gap={gap} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />
+          <Wanted rows={wanted} selected={gap?.id} onPick={setGap} />
           <section className="pnl pad" aria-label="投料列表">
-            <div className="sb"><h2 className="h2">投料记录</h2><span className="mono sub">{list.length}</span></div>
+            <div className="sb"><h2 className="h2">{isKnowledge(user) ? "全部投料" : "我投的"}</h2><span className="mono sub">{list.length}</span></div>
             {error && <div className="err">{error}</div>}
             <ul className="pick">
               {list.map((u) => (
