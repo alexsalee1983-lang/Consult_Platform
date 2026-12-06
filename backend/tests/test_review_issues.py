@@ -10,6 +10,10 @@ from app.project import review_issues
 
 from .test_quality import BODY2, _draft, _review, _url, model, team  # noqa: F401
 
+import pytest  # noqa: E402
+
+pytestmark = pytest.mark.usefixtures("no_kb_slots")   # #751：签署 / 审阅链不受仓库槽位与空知识库影响
+
 HEAD = "# 评审意见\n评审结论：不通过\n统计：阻断 {b} 项，重要 {m} 项，建议 0 项\n\n" \
        "| # | 位置 | 维度 | 严重度 | 问题 | 修改建议 |\n|---|---|---|---|---|---|\n"
 ROW_A = "| 1 | 第 2 章 | 证据链 | 阻断 | 夜间差距结论没有证据编号 | 补证据 |\n"
