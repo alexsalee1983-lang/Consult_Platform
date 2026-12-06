@@ -273,6 +273,10 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/gap-judgement", None), (200, 404, 403, 403, 403)),   # 六期 A112 差距判定清单
     (("GET", "/api/projects/GRID-B/gap-judgement", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gap-judgement/F-01", {"action": "evidence"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/tradeoffs", None), (200, 404, 403, 403, 403)),   # 六期 A114 方案取舍
+    (("GET", "/api/projects/GRID-B/tradeoffs", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/generate", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tradeoffs/1", {"choice": "A"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/post-interview", None), (200, 404, 403, 403, 403)),   # 六期 A110 访谈后补充
     (("GET", "/api/projects/GRID-B/post-interview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/post-interview/p:1", {"choice": "confirm"}), (404, 404, 403, 403, 403)),
@@ -393,6 +397,12 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/kickoff-pack/notice", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meeting-events", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/meeting-events", None), (404, 404, 403, 403, 403)),
+    # 项目管理横线（六期 A122）：成员可看、可导出周报，非成员 404
+    (("GET", "/api/projects/BANK-A/pm", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/pm", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/pm/weekly-report", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/pm/weekly-report/export", {}), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/pm/weekly-report/export", {}), (404, 404, 403, 403, 403)),
     # 项目画像与“只有你知道的”（五期 A56）：成员可看可填，非成员 404；字段与机密级检测在 test_project_profile 里测
     (("GET", "/api/projects/BANK-A/profile", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/BANK-A/profile", {"values": {}}), (200, 404, 403, 403, 403)),
@@ -471,6 +481,8 @@ MATRIX = [
     (("POST", "/api/kb/health/calibration/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("GET", "/api/kb/health/trial", None),             (403, 403, 403, 403, 403)),   # 六期 B57：同健康总览
     (("POST", "/api/kb/health/trial/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限咨询业务负责人
+    (("GET", "/api/kb/health/golden", None),            (403, 403, 403, 403, 403)),   # 六期 B61：知识管理员、知识专家
+    (("POST", "/api/kb/health/golden/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/recheck-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/practice-queue", None),           (403, 403, 403, 403, 403)),   # 公司做法确认队列（三期 B17），同上

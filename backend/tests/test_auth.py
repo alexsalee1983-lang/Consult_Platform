@@ -202,6 +202,10 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/analysis-desk/findings/F-01"),
     ("GET", "/api/projects/BANK-A/gap-judgement"),   # 六期 A112 差距判定清单
     ("POST", "/api/projects/BANK-A/gap-judgement/F-01"),
+    ("GET", "/api/projects/BANK-A/tradeoffs"),   # 六期 A114 方案取舍
+    ("POST", "/api/projects/BANK-A/tradeoffs/generate"),
+    ("GET", "/api/projects/BANK-A/tradeoffs/1/preview?choice=A"),
+    ("POST", "/api/projects/BANK-A/tradeoffs/1"),
     ("GET", "/api/projects/BANK-A/post-interview"),   # 六期 A110 访谈后补充
     ("POST", "/api/projects/BANK-A/post-interview/p:1"),
     ("POST", "/api/projects/BANK-A/gap-judgement/reasons"),   # #818 Agent 补理由
@@ -244,6 +248,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
     ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
+    ("GET", "/api/projects/BANK-A/pm"),                          # 六期 A122 项目管理横线
+    ("GET", "/api/projects/BANK-A/pm/weekly-report"),
+    ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
     ("GET", "/api/projects/BANK-A/meeting-events"),
     ("GET", "/api/projects/BANK-A/decisions"),
     ("GET", "/api/projects/BANK-A/revision-instructions"),
@@ -361,6 +368,8 @@ PROTECTED = [
     ("POST", "/api/kb/health/calibration/1"),
     ("GET", "/api/kb/health/trial"),           # 六期 B57
     ("POST", "/api/kb/health/trial/1"),
+    ("GET", "/api/kb/health/golden"),           # 六期 B61
+    ("POST", "/api/kb/health/golden/1"),
     ("GET", "/api/projects/BANK-A/kb-feedback"),
     ("POST", "/api/projects/BANK-A/kb-feedback"),
     ("GET", "/api/kb-usage"),

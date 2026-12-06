@@ -71,6 +71,7 @@ KINDS: dict[str, str] = {
     "slot_change": "槽位删减待认可",                    # 六期 B72：防刷绿，删减或降级须知识专家认可
     "rule_calibration": "规则校准",                     # 六期 B73：签字交付件校准背离（app/kb/sign_calibration.py）
     "rule_change": "规则变更待审",                      # 六期 B57：月度试写校准的阈值调整建议，给咨询业务负责人（app/kb/trial_calibration.py）
+    "golden_nominate": "黄金样例认可",                  # 六期 B61：签署终版且客户验收后自动提名（app/kb/golden_nominate.py）
     "capacity_trade": "排不上，需取舍",                 # #791：专家本周工时排满，给负责人（app/project/capacity_trade.py）
     "link_pool": "待挂载池",                            # 六期 B64：只出一张汇总卡给知识管理员（app/kb/link_pool.py）
     "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
@@ -83,11 +84,11 @@ ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_co
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签"}
+          "auth_signback": "去催签", "golden_nominate": "去认可"}
 MINUTES = {"confirmation": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2}
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3}
 SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可",
@@ -98,7 +99,8 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_cont
              "rule_change": "月度试写校准发现健康度颜色与试写得分不符，批准后改规则配置升版本才生效",
              "link_pool": "这些条目规则挂不上、Agent 只给了中低置信候选，请确认挂哪些控制项",
              "ontology_change": "同类条目都挂不上现有检查点，提议在控制项下新增检查点",
-             "capacity_trade": "知识专家本周可用工时已排满"}
+             "capacity_trade": "知识专家本周可用工时已排满",
+             "golden_nominate": "签署终版且客户验收的章节入选本章黄金样例候选"}
 UNAVAILABLE = {"practice", "source_confirm"}           # 接口未合并（#283、#297），先留空位
 KB_REVIEW_KINDS = ("kb_content", "kb_compliance")
 RETURNABLE = {*KB_REVIEW_KINDS, "kb_review", "sample", "recheck", "confirmation"}  # kb_review = 旧类名，兼容
@@ -116,18 +118,18 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "s
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "source_confirm": "approve", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
-            "ontology_change": "approve", "link_pool": "exception",
+            "ontology_change": "approve", "link_pool": "exception", "golden_nominate": "approve",
             "poison": "exception", "run_delay": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
-                   "link_pool", "ontology_change", "intake_fields", "capacity_trade"}
+                   "link_pool", "ontology_change", "intake_fields", "capacity_trade", "golden_nominate"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "extraction": "认可",
              "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验",
              "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "rule_change": "认可", "ontology_change": "认可",
-             "intake_fields": "补经验"}
+             "intake_fields": "补经验", "golden_nominate": "认可"}
 TODAY_KINDS = {"deliverable_review", "poison", "run_delay", "deid"}     # 阻塞下游或已出事，恒为今天必须
 DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
          "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
@@ -137,7 +139,8 @@ DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": 
          "rule_calibration": "已按章节汇总签字前改动率与可写判断",
          "rule_change": "已试写打分并给出建议值与理由（不自动改阈值）",
          "link_pool": "Agent 已给出候选控制项", "ontology_change": "已按候选控制项聚类，附候选映射和例子条目",
-         "intake_fields": "Agent 已起草，补齐来源字段后才能提交审核"}
+         "intake_fields": "Agent 已起草，补齐来源字段后才能提交审核",
+         "golden_nominate": "已与本章现有样例比较（每章保留 1～3 份）"}
 WEEK_DAYS = 7
 
 
@@ -535,11 +538,12 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         from ..kb import demand_discovery
 
         experts = holders(db, KNOWLEDGE_EXPERT)
-        from ..kb import sign_calibration
+        from ..kb import golden_nominate, sign_calibration
 
         from ..kb import link_pool
 
-        for d in [*demand_discovery.tasks(db), *sign_calibration.tasks(db), *link_pool.tasks(db)]:
+        for d in [*demand_discovery.tasks(db), *sign_calibration.tasks(db), *link_pool.tasks(db),
+                  *golden_nominate.tasks(db)]:
             if routed and pick(d["ref_id"], set(), experts) != me:
                 continue
             tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
