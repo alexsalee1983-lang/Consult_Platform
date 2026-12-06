@@ -89,16 +89,19 @@ def test_bank_a_questionnaire_export_edit_and_read_back_by_hidden_code():
     assert "FFF2CC" in xml.upper()
     assert "口令、密钥、IP 规划" in xml and "个人信息" in xml
     prc = dict(sheets)["PRC"]
-    assert prc[2] == ce.HEAD and [row[0] for row in prc[3:]] == [Q1, Q2]
+    ours = [row[0] for row in prc[3:] if TAG in row[0]]            # 全量跑时包里可能有别的测试导入的题
+    assert prc[2] == ce.HEAD and ours == [Q1, Q2]
 
     # 客户编辑：改 Q1 题面并作答，删掉 Q2 行，ORG 页加一行，Q3 答“B：…”原文；另存时把 ORG 页挪到 PRC 前面
     edited = []
     for name, rows in sheets:
         rows = [list(x) for x in rows]
         if name == "PRC":
-            rows[3] += [""] * (7 - len(rows[3]))
-            rows[3][ce.TEXT_COL], rows[3][ce.ANS_COL] = "告警是否按影响分级？", "b"
-            del rows[4]
+            for row in rows[3:]:
+                row += [""] * (7 - len(row))
+                if row[0] == Q1:
+                    row[ce.TEXT_COL], row[ce.ANS_COL] = "告警是否按影响分级？", "b"
+            rows = [row for row in rows if not row or row[0] != Q2]
         if name == "ORG":
             for row in rows[3:]:
                 row += [""] * (7 - len(row))
@@ -112,7 +115,7 @@ def test_bank_a_questionnaire_export_edit_and_read_back_by_hidden_code():
     assert back.kind == "questionnaire" and back.pack == pack
     assert got[Q1]["key"] == "B" and got[Q1]["text_changed"] and got[Q1]["text"] == "告警是否按影响分级？"
     assert got[Q3]["key"] == "B" and got[Q3]["note"] == "去年才建" and not got[Q3]["text_changed"]
-    assert back.missing == [Q2]
+    assert Q2 in back.missing and Q1 not in back.missing and Q3 not in back.missing
     assert [(a["sheet"], a["text"], a["value"]) for a in back.added] == [("ORG", "夜班是否双人值守？", "是")]
     assert back.duplicate == []
     with SessionLocal() as db:
