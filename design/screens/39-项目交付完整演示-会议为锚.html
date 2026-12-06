@@ -1,0 +1,1363 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目交付完整演示 · 会议为锚 v0.5（2026-12-05）</title>
+<style>
+/* 暗色令牌：照抄 frontend/src/theme.css */
+:root{
+ --obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;
+ --tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+ --amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);
+ --cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);
+ --vio:#b49cff;--vio-d:rgba(180,156,255,.12);
+ /* 新增场景表面（Q8 待负责人确认，只用于交付件阅读与会议投屏） */
+ --paper:#f5f3ee;--paper-tx:#1d2127;--paper-tx2:#5a6270;--paper-ln:#dcd7cd;--paper-ac:#0e7490;
+ --pj:#fbfaf7;--pj-tx:#14171c;--pj-tx2:#4d5562;--pj-ln:#d9d5cc;--pj-ac:#0e7490;--pj-ok:#15803d;--pj-am:#b45309;
+  /* 派生文字色（由上方令牌调亮/调暗） */
+ --on-cy:#062a33;--n-a:#f3cf8f;--n-c:#a6e9f4;--n-r:#f6a7ac;--n-k:#a5ebc6;--on-ok:#062a1a;--paper-th:#ebe7df;--sk1:#e6e2da;--sk2:#efece6;
+ color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--obs);color:var(--tx);font:14px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+a{color:var(--cyan);text-decoration:none}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* 文字六级：12 13 14 16 20 24 */
+.h1{font-size:20px;font-weight:600;margin:0;letter-spacing:.01em}
+.h2{font-size:16px;font-weight:600;margin:0}
+.h3{font-size:14px;font-weight:600;margin:0}
+.sub{font-size:13px;color:var(--tx2)}
+.cap{font-size:12px;color:var(--tx3);font-weight:500;letter-spacing:.04em}
+.t3{color:var(--tx3)} .t2{color:var(--tx2)} .sm{font-size:12px} .md{font-size:13px}
+.num{font-size:24px;font-weight:600;line-height:1.2}
+/* 骨架 */
+.top{height:48px;display:flex;align-items:center;gap:28px;padding:0 24px;border-bottom:1px solid var(--ln);background:var(--s1);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600}
+.brand i{width:18px;height:18px;border:1.5px solid var(--cyan);border-radius:4px;display:inline-block;position:relative}
+.brand i:after{content:"";position:absolute;inset:4px;background:var(--cyan);border-radius:1px;opacity:.8}
+.tn{display:flex;gap:24px;height:100%}
+.tn a{color:var(--tx2);display:flex;align-items:center;gap:6px;border-bottom:2px solid transparent;font-size:13px}
+.tn a.on{color:var(--tx);border-color:var(--cyan)}
+.cnt{font-size:12px;background:var(--s3);color:var(--tx2);border-radius:9px;padding:0 6px;line-height:18px}
+.cnt.a{background:var(--amber-d);color:var(--amber)}
+.sp{flex:1}
+.kq{display:flex;align-items:center;gap:8px;height:30px;width:260px;padding:0 10px;border:1px solid var(--ln2);border-radius:6px;color:var(--tx3);font-size:13px;background:var(--s2);white-space:nowrap;overflow:hidden}
+.kbd{font-size:11px;border:1px solid var(--ln2);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--tx2);background:var(--s2);font-family:ui-monospace,monospace}
+.me{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--tx2)}
+.av{width:26px;height:26px;border-radius:50%;background:var(--s3);display:grid;place-items:center;font-size:12px;color:var(--tx)}
+.phd{padding:16px 24px 0;border-bottom:1px solid var(--ln);background:var(--s1)}
+.phd .row1{display:flex;align-items:center;gap:12px}
+.code{font-family:ui-monospace,"JetBrains Mono",monospace;font-size:12px;color:var(--tx3)}
+.tabs{display:flex;gap:28px;margin-top:12px}
+.tabs a{color:var(--tx2);font-size:13px;padding:8px 0 10px;border-bottom:2px solid transparent}
+.tabs a.on{color:var(--tx);border-color:var(--cyan)}
+.cd{display:flex;align-items:center;gap:16px;font-size:13px;color:var(--tx2)}
+.cd b{color:var(--tx);font-weight:600}
+.body{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:calc(100vh - 140px)}
+.body.norail{grid-template-columns:minmax(0,1fr)}
+.body.norail .rail{display:none}
+.rail{border-right:1px solid var(--ln);padding:16px 12px 96px;background:var(--s1);font-size:13px}
+.rm{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;color:var(--tx2);cursor:pointer}
+.rm:hover{background:var(--s2)}
+.rm.cur{color:var(--tx);font-weight:600}
+.rm .when{margin-left:auto;font-size:12px;color:var(--tx3);font-weight:400}
+.ri{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 26px;border-radius:6px;color:var(--tx2);cursor:pointer}
+.ri:hover{background:var(--s2)}
+.ri.on{background:var(--s3);color:var(--tx)}
+.rph{padding:8px 8px 2px 26px;font-size:12px;color:var(--tx3)}
+.main{padding:24px 32px 120px;min-width:0}
+.pg{display:none;max-width:1240px}
+.pg.on{display:block;animation:fi .18s ease-out}
+@keyframes fi{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.ph{display:flex;align-items:flex-start;gap:16px;margin-bottom:24px}
+.ph .sub{margin-top:4px}
+.crumb{font-size:12px;color:var(--tx3);margin-bottom:8px}
+.crumb a{color:var(--tx3)} .crumb a:hover{color:var(--tx2)}
+/* 组件 */
+.card{background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:16px}
+.card+.card{margin-top:16px}
+.g2>.card,.g3>.card,.g4>.card{margin-top:0}
+.card .hd{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.sd{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.stack>*+*{margin-top:16px}
+.row{display:flex;align-items:center;gap:8px}
+.wrap{flex-wrap:wrap}
+.btn{height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--ln2);background:transparent;color:var(--tx);font-size:13px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:background .15s ease-out,border-color .15s ease-out}
+.btn:hover{background:var(--s2)}
+.btn.pri{background:var(--cyan);border-color:var(--cyan);color:var(--on-cy);font-weight:600}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.txt{border-color:transparent;color:var(--tx2);padding:0 8px}
+.btn.txt:hover{color:var(--tx)}
+.btn.dz{border-color:transparent;color:var(--crim);padding:0 8px}
+.btn.sm{height:26px;padding:0 10px;font-size:12px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:0 8px;height:22px;border-radius:4px;font-size:12px;font-weight:500;white-space:nowrap}
+.c-k{background:var(--ok-d);color:var(--ok)} .c-a{background:var(--amber-d);color:var(--amber)}
+.c-r{background:var(--crim-d);color:var(--crim)} .c-n{background:var(--s3);color:var(--tx3)}
+.c-c{background:var(--cyan-d);color:var(--cyan)} .c-v{background:var(--vio-d);color:var(--vio)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dot.k{background:var(--ok)} .dot.a{background:var(--amber)} .dot.r{background:var(--crim)} .dot.n{background:var(--ln2)} .dot.c{background:var(--cyan)}
+.tb{width:100%;border-collapse:collapse;font-size:13px}
+.tb th{text-align:left;color:var(--tx3);font-weight:500;font-size:12px;padding:8px 12px;border-bottom:1px solid var(--ln);white-space:nowrap}
+.tb td{padding:9px 12px;border-bottom:1px solid var(--ln);vertical-align:top}
+.tb tr:hover td{background:var(--s2)}
+.tb tr.hl td{background:var(--cyan-d)}
+.tb .r{text-align:right}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px}
+.kv .full{grid-column:1/-1}
+.lb{font-size:12px;color:var(--tx3);margin-bottom:4px}
+.vl{font-size:14px}
+.src{font-size:12px;color:var(--tx3);margin-top:4px}
+.src a{color:var(--tx3);border-bottom:1px dotted var(--tx3)}
+.in{height:32px;width:100%;background:var(--s2);border:1px solid var(--ln2);border-radius:6px;color:var(--tx);padding:0 10px;font:inherit;font-size:13px}
+textarea.in{height:auto;min-height:96px;padding:8px 10px;line-height:1.6;resize:vertical}
+.in:focus{outline:none;border-color:var(--cyan)}
+.note{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:6px;font-size:13px;line-height:1.6}
+.note.a{background:var(--amber-d);color:var(--n-a)} .note.c{background:var(--cyan-d);color:var(--n-c)}
+.note.r{background:var(--crim-d);color:var(--n-r)} .note.k{background:var(--ok-d);color:var(--n-k)}
+.note.n{background:var(--s2);color:var(--tx2)}
+.note svg{margin-top:2px}
+.ln{border-top:1px solid var(--ln);margin:16px 0}
+.bar{height:6px;background:var(--s3);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--cyan);border-radius:3px}
+.bar i.k{background:var(--ok)} .bar i.a{background:var(--amber)}
+.list{display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--ln)}
+.li:last-child{border-bottom:0}
+.li .grow{flex:1;min-width:0}
+.ttl{font-size:14px}
+.meta{font-size:12px;color:var(--tx3);margin-top:2px}
+.seg{display:inline-flex;border:1px solid var(--ln2);border-radius:6px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--tx2);font-size:13px;padding:0 12px;height:30px}
+.seg button+button{border-left:1px solid var(--ln2)}
+.seg button.on{background:var(--s3);color:var(--tx)}
+.ok-ic{color:var(--ok)} .am-ic{color:var(--amber)} .cr-ic{color:var(--crim)}
+.drop{border:1px dashed var(--ln2);border-radius:8px;padding:24px;text-align:center;color:var(--tx2);font-size:13px}
+.empty{color:var(--tx3);font-size:13px;padding:24px;text-align:center}
+.tag{font-size:12px;color:var(--tx3);border:1px solid var(--ln2);border-radius:4px;padding:0 6px;line-height:20px}
+.ag{font-size:12px;color:var(--vio)}
+.gray{opacity:.45;pointer-events:none}
+/* 时间线 */
+.tl{display:grid;grid-template-columns:repeat(5,1fr);position:relative;margin:8px 0 4px}
+.tl:before{content:"";position:absolute;left:10%;right:10%;top:11px;height:2px;background:var(--ln2)}
+.tl .st{position:relative;text-align:center;cursor:pointer;padding:0 8px}
+.tl .st .o{width:24px;height:24px;border-radius:50%;margin:0 auto 8px;border:2px solid var(--ln2);background:var(--s1);display:grid;place-items:center;position:relative;z-index:1}
+.tl .st.done .o{border-color:var(--ok);background:var(--ok-d)}
+.tl .st.cur .o{border-color:var(--cyan);background:var(--cyan);box-shadow:0 0 0 5px var(--cyan-d)}
+.tl .st .n{font-size:13px;font-weight:600}
+.tl .st .d{font-size:12px;color:var(--tx3)}
+.tl .st.cur .n{color:var(--cyan)}
+.tl .seg-l{position:absolute;top:11px;height:2px;background:var(--ok);left:10%;z-index:0}
+/* 三格 */
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.cell{background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.cell.now{border-color:rgba(34,211,238,.45)}
+.cell .ch{display:flex;align-items:center;gap:8px}
+.ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5}
+.ck .bx{width:16px;height:16px;border:1.5px solid var(--ln2);border-radius:4px;flex:none;margin-top:2px;display:grid;place-items:center}
+.ck.done .bx{background:var(--ok);border-color:var(--ok)}
+.ck.done .bx:after{content:"";width:8px;height:4px;border:2px solid var(--on-ok);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.ck.done span{color:var(--tx3)}
+/* 任务卡 */
+.tk{display:flex;gap:12px;align-items:center;padding:12px 16px;border:1px solid var(--ln);border-radius:8px;background:var(--s1)}
+.tk+.tk{margin-top:8px}
+.tk .grow{flex:1;min-width:0}
+.tier{display:flex;align-items:center;gap:8px;margin:24px 0 10px}
+.tier:first-child{margin-top:0}
+/* 文稿纸面 */
+.ws{display:grid;grid-template-columns:220px minmax(0,1fr) 280px;gap:20px;align-items:start}
+.toc .it{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;font-size:13px;color:var(--tx2);cursor:pointer}
+.toc .it.on{background:var(--s3);color:var(--tx)}
+.paper{background:var(--paper);color:var(--paper-tx);border-radius:4px;padding:48px 56px;font-size:15px;line-height:1.75;max-width:820px;margin:0 auto;box-shadow:0 1px 0 rgba(0,0,0,.4)}
+.paper h2{font-size:20px;margin:0 0 16px;font-weight:600}
+.paper h3{font-size:16px;margin:24px 0 8px;font-weight:600}
+.paper p{margin:0 0 12px}
+.paper .fn{font-size:12px;color:var(--paper-tx2);border-top:1px solid var(--paper-ln);padding-top:12px;margin-top:32px}
+.paper mark{background:rgba(245,165,36,.25);color:inherit;padding:0 2px;border-radius:2px}
+.paper .cite{font-size:11px;color:var(--paper-ac);vertical-align:super;cursor:pointer}
+.paper table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 16px}
+.paper th,.paper td{border:1px solid var(--paper-ln);padding:6px 8px;text-align:left}
+.paper th{background:var(--paper-th);font-weight:600}
+.vb{display:flex;align-items:center;gap:12px;padding:8px 12px;border:1px solid var(--ln);border-radius:8px;background:var(--s1);margin-bottom:16px;font-size:13px}
+.skel{height:12px;border-radius:3px;background:linear-gradient(90deg,var(--sk1) 0%,var(--sk2) 50%,var(--sk1) 100%);background-size:200% 100%;animation:sh 1.2s linear infinite;margin:10px 0}
+@keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
+/* 投屏模式 */
+.pjw{background:var(--pj);color:var(--pj-tx);border-radius:8px;padding:40px 56px;font-size:18px;line-height:1.6;min-height:640px}
+.pjw .pt{font-size:28px;font-weight:600;margin:0 0 4px}
+.pjw .ps{color:var(--pj-tx2);font-size:16px;margin-bottom:28px}
+.pjw table{width:100%;border-collapse:collapse}
+.pjw th{font-size:14px;color:var(--pj-tx2);text-align:left;font-weight:500;padding:10px 12px;border-bottom:2px solid var(--pj-ln)}
+.pjw td{padding:14px 12px;border-bottom:1px solid var(--pj-ln);vertical-align:top}
+.pjw .cat{font-size:14px;color:var(--pj-ac);font-weight:600}
+.pjb{border:1.5px solid var(--pj-ln);background:#fff;color:var(--pj-tx);border-radius:6px;padding:6px 14px;font-size:15px;margin-right:6px}
+.pjb.on{background:var(--pj-ac);border-color:var(--pj-ac);color:#fff}
+.pjb.am.on{background:var(--pj-am);border-color:var(--pj-am)}
+/* 回流 */
+.fb{display:grid;grid-template-columns:28px minmax(0,1fr) 300px;gap:12px;align-items:start;padding:14px 12px;border-bottom:1px solid var(--ln);border-radius:6px}
+.fb.cur{background:var(--s2);box-shadow:inset 2px 0 0 var(--cyan)}
+.fb .fi{font-size:12px;color:var(--tx3);padding-top:2px}
+.opt{display:flex;gap:6px;flex-wrap:wrap}
+.opt button{height:28px;border-radius:6px;border:1px solid var(--ln2);background:transparent;color:var(--tx2);font-size:12px;padding:0 10px;display:inline-flex;align-items:center;gap:6px}
+.opt button.on.k{background:var(--ok-d);border-color:var(--ok);color:var(--ok)}
+.opt button.on.c{background:var(--cyan-d);border-color:var(--cyan);color:var(--cyan)}
+.opt button.on.a{background:var(--amber-d);border-color:var(--amber);color:var(--amber)}
+.opt .kbd{font-size:10px}
+.imp{font-size:12px;color:var(--tx3);margin-top:6px}
+/* 合并对照 */
+.mg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--ln);border-radius:8px;overflow:hidden}
+.mg>div{padding:14px 16px;font-size:13px;line-height:1.7}
+.mg>div+div{border-left:1px solid var(--ln)}
+.del{background:var(--crim-d);color:var(--n-r);text-decoration:line-through;padding:0 2px;border-radius:2px}
+.ins{background:var(--ok-d);color:var(--n-k);padding:0 2px;border-radius:2px}
+.cm{border-left:2px solid var(--amber);padding:4px 0 4px 10px;margin-top:8px;font-size:12px;color:var(--tx2)}
+/* 甘特 */
+.gt{display:grid;grid-template-columns:200px repeat(12,1fr);font-size:12px}
+.gt>div{border-bottom:1px solid var(--ln);padding:6px 4px;height:32px}
+.gt .hdw{color:var(--tx3)}
+.gb{height:10px;border-radius:3px;margin-top:5px}
+/* 抽屉、提示条 */
+.toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--s3);border:1px solid var(--ln2);border-radius:8px;padding:10px 16px;font-size:13px;display:flex;gap:16px;align-items:center;transition:all .2s ease-out;z-index:50;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
+/* 演示控件（不属于产品界面） */
+.demo{position:fixed;right:20px;bottom:16px;z-index:60;display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px dashed var(--vio);border-radius:10px;background:rgba(16,21,28,.96);font-size:12px;color:var(--tx2)}
+.demo .lab{color:var(--vio);padding:0 6px}
+.demo b{color:var(--tx);font-weight:500;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idx{position:fixed;inset:0;background:rgba(5,7,10,.72);z-index:70;display:none}
+.idx.on{display:block}
+.idx .box{position:absolute;right:20px;bottom:64px;width:760px;max-height:78vh;overflow:auto;background:var(--s1);border:1px solid var(--ln2);border-radius:10px;padding:20px 24px}
+.idx .cols{columns:3;column-gap:24px;font-size:13px}
+.idx .grp{break-inside:avoid;margin-bottom:14px}
+.idx .grp div{padding:3px 0;color:var(--tx2);cursor:pointer}
+.idx .grp div:hover{color:var(--cyan)}
+.idx .grp .cap{cursor:default;color:var(--tx3);margin-bottom:2px}
+.idx .grp div.on{color:var(--cyan)}
+.dn{font-size:12px;color:var(--vio);border-left:2px solid var(--vio);padding:2px 0 2px 10px;margin:-8px 0 20px}
+@media (max-width:1400px){.ws{grid-template-columns:200px minmax(0,1fr)}.ws .wsr{display:none}.sd{grid-template-columns:minmax(0,1fr) 280px}}
+@media print{.top,.phd,.rail,.demo,.idx,.no-print{display:none!important}body{background:#fff;color:#000}.main{padding:0}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="al" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.5"/></symbol>
+<symbol id="inf" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+<symbol id="fl" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+<symbol id="dn" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+<symbol id="snd" viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="usr" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></symbol>
+<symbol id="ar" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="clk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="lck" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+<symbol id="pls" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="sch" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="pj" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></symbol>
+<symbol id="prt" viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-8h16v8h-3"/><rect x="7" y="14" width="10" height="7"/></symbol>
+<symbol id="fd" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/></symbol>
+<symbol id="ed" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+<symbol id="und" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></symbol>
+<symbol id="flg" viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></symbol>
+<symbol id="sw" viewBox="0 0 24 24"><path d="M7 7h13l-4-4M17 17H4l4 4"/></symbol>
+<symbol id="pse" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+<symbol id="arc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/></symbol>
+<symbol id="cht" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+<symbol id="msg" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+</defs></svg>
+
+<header class="top">
+ <div class="brand"><i></i>安全咨询平台</div>
+ <nav class="tn">
+  <a href="#/g-tasks" data-nav="g-tasks">我的任务 <span class="cnt a">7</span></a>
+  <a href="#/p-home" data-nav="proj">我的项目</a>
+  <a href="#/g-tasks" data-nav="kb">知识中心</a>
+ </nav>
+ <div class="sp"></div>
+ <div class="kq"><svg class="i"><use href="#sch"/></svg>跳转到项目、会议、交付件…<span class="sp"></span><span class="kbd">Ctrl</span><span class="kbd">K</span></div>
+ <div class="me"><div class="av">林</div>林舟 · 顾问</div>
+</header>
+
+<div class="phd" id="phd">
+ <div class="row1">
+  <div>
+   <div class="row"><span class="h1">BANK-A · 数据安全管理体系建设</span><span class="chip c-n">标准档</span><span class="chip c-n">现场：离线包</span><span class="chip c-n">中文交付</span></div>
+   <div class="code" style="margin-top:4px">BANK-A-DSM-2612 · 2026-12-07 ～ 2027-02-26 · 项目经理 周宁</div>
+  </div>
+  <div class="sp"></div>
+  <div class="cd">
+   <span><svg class="i" style="vertical-align:-3px"><use href="#cal"/></svg> 下一场会 <b>中期汇报 01-14（周四）</b> · 还有 6 天</span>
+   <span>关口 <b>分析 → 设计</b> 待差距分析报告客户确认</span>
+   <span class="chip c-a">风险 2</span>
+  </div>
+ </div>
+ <nav class="tabs">
+  <a href="#/p-home" data-tab="home">主页</a>
+  <a href="#/docs" data-tab="docs">交付件</a>
+  <a href="#/data" data-tab="data">资料</a>
+  <a href="#/plan" data-tab="plan">计划 <span class="t3 sm">项目经理</span></a>
+ </nav>
+</div>
+
+<div class="body" id="body">
+<aside class="rail" id="rail"></aside>
+<main class="main">
+
+<!-- ============ 平台层 ============ -->
+<section class="pg" id="g-tasks" data-t="我的任务（全平台）" data-g="平台" data-scope="g">
+ <div class="ph"><div><div class="h1">我的任务</div><div class="sub">1 月 8 日 周五 · 3 件今天必须完成，跨 3 个项目和知识中心</div></div><div class="sp"></div>
+  <div class="seg"><button class="on">全部</button><button>项目</button><button>知识</button></div></div>
+ <div class="sd">
+  <div>
+   <div class="tier"><span class="dot r"></span><span class="h3">今天必须</span><span class="t3 sm">3</span></div>
+   <div class="tk"><span class="chip c-a">签署与确认</span><div class="grow"><div class="ttl">差距分析报告：内部评审意见 3 条待处理</div><div class="meta">BANK-A · 中期汇报会前 · 专家 陈岩 01-07 提出 · 今天 18:00 前</div></div><a class="btn pri" href="#/doc-ws">去处理</a></div>
+   <div class="tk"><span class="chip c-a">例外与处置</span><div class="grow"><div class="ttl">差距判定：6 项低置信待你校准</div><div class="meta">BANK-A · 其余 112 项已由程序初判、Agent 审完</div></div><a class="btn pri" href="#/m3-judge">去处理</a></div>
+   <div class="tk"><span class="chip c-c">补资料</span><div class="grow"><div class="ttl">客户补证 2 项：催收邮件已起草，确认后由你发出</div><div class="meta">BANK-A · 来自访谈后补充 · 中期汇报前需到位</div></div><a class="btn pri" href="#/send">打开发送包</a></div>
+   <div class="tier"><span class="dot a"></span><span class="h3">本周</span><span class="t3 sm">3</span></div>
+   <div class="tk"><span class="chip c-a">签署与确认</span><div class="grow"><div class="ttl">中期汇报 PPT：选汇报版本并提交内部评审</div><div class="meta">BANK-A · 内部评审截止 01-11（会前 3 个工作日）</div></div><a class="btn" href="#/m3-pre">去处理</a></div>
+   <div class="tk"><span class="chip c-c">补资料</span><div class="grow"><div class="ttl">启动会回流：摘要卡 4 张待导入</div><div class="meta">GRID-B · 严格档 · 会后回流截止 01-13</div></div><a class="btn" href="#/strict">去处理</a></div>
+   <div class="tk"><span class="chip c-a">签署与确认</span><div class="grow"><div class="ttl">验收单：客户盖章扫描件待上传</div><div class="meta">MFG-C · 结项 · 验收对照 14 / 14 已核对</div></div><a class="btn" href="#/accept">去处理</a></div>
+   <div class="tier"><span class="dot n"></span><span class="h3">可以等</span><span class="t3 sm">1</span></div>
+   <div class="tk"><span class="chip c-v">知识</span><div class="grow"><div class="ttl">你在 BANK-A 改过的 3 道问卷题，被提名为标准版候选</div><div class="meta">知识中心 · 勾选同意即可，专家另行认可</div></div><a class="btn" href="#/retro">查看</a></div>
+  </div>
+  <div class="stack">
+   <div class="card"><div class="hd"><svg class="i"><use href="#cal"/></svg><span class="h3">本周和下周的客户会</span></div>
+    <div class="list">
+     <div class="li"><div style="width:52px"><div class="h3">01-11</div><div class="meta">周一</div></div><div class="grow"><div class="ttl">GRID-B 启动会</div><div class="meta">14:00 · 客户现场 · 严格档，资料不出现场</div></div></div>
+     <div class="li"><div style="width:52px"><div class="h3" style="color:var(--cyan)">01-14</div><div class="meta">周四</div></div><div class="grow"><div class="ttl">BANK-A 中期汇报</div><div class="meta">10:00 · 客户总部 · 会前材料 3 / 5</div></div></div>
+     <div class="li"><div style="width:52px"><div class="h3">01-15</div><div class="meta">周五</div></div><div class="grow"><div class="ttl">MFG-C 结项汇报</div><div class="meta">15:00 · 线上 · 材料已定稿</div></div></div>
+    </div></div>
+   <div class="card"><div class="hd"><span class="h3">我的项目</span></div>
+    <div class="list">
+     <a class="li" href="#/p-home" style="color:inherit"><div class="grow"><div class="ttl">BANK-A · 数据安全管理体系</div><div class="meta">中期汇报会前 · 第 5 / 12 周</div></div><span class="dot a"></span></a>
+     <a class="li" href="#/strict" style="color:inherit"><div class="grow"><div class="ttl">GRID-B · 网络安全治理规划</div><div class="meta">启动会会前 · 严格档</div></div><span class="dot a"></span></a>
+     <a class="li" href="#/accept" style="color:inherit"><div class="grow"><div class="ttl">MFG-C · SOC 运营体系设计</div><div class="meta">结项收尾 · 4 周小项目，3 场会</div></div><span class="dot k"></span></a>
+    </div></div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 立项 ============ -->
+<section class="pg" id="p-new" data-t="新建项目：导入合同包" data-g="立项" data-m="m0" data-scope="g">
+ <div class="crumb"><a href="#/g-tasks">我的项目</a> › 新建项目</div>
+ <div class="ph"><div><div class="h1">新建项目</div><div class="sub">放入合同包，其余字段由平台抽取预填，你只核对</div></div></div>
+ <div class="sd">
+ <div class="stack">
+  <div class="card"><div class="hd"><span class="h3">1 · 合同包</span><span class="t3 sm">合同、技术方案（应答书）、售前沟通纪要，一次放入</span></div>
+   <div class="drop"><svg class="i" style="width:22px;height:22px"><use href="#up"/></svg><div style="margin-top:6px">拖入文件或文件夹，也可以</div><button class="btn sm" style="margin-top:8px">选择文件</button></div>
+   <table class="tb" style="margin-top:12px"><tr><th>文件</th><th>识别为</th><th>机密级检测</th><th></th></tr>
+    <tr><td><svg class="i" style="vertical-align:-3px"><use href="#fl"/></svg> 服务合同-签字版.pdf</td><td>合同</td><td><span class="chip c-k">未发现</span></td><td class="r"><button class="btn txt sm">改类型</button></td></tr>
+    <tr><td><svg class="i" style="vertical-align:-3px"><use href="#fl"/></svg> 技术应答书-v3.docx</td><td>技术方案</td><td><span class="chip c-k">未发现</span></td><td class="r"><button class="btn txt sm">改类型</button></td></tr>
+    <tr><td><svg class="i" style="vertical-align:-3px"><use href="#fl"/></svg> 售前沟通纪要-1120.docx</td><td>售前纪要</td><td><span class="chip c-a">已脱敏 2 处</span></td><td class="r"><button class="btn txt sm">看详情</button></td></tr>
+   </table>
+  </div>
+  <div class="card"><div class="hd"><span class="h3">2 · 基本信息</span><span class="t3 sm">已带入的可以直接改</span></div>
+   <div class="kv">
+    <div><div class="lb">客户代号</div><input class="in" value="BANK-A"><div class="src">已带入 · 来源 合同首页</div></div>
+    <div><div class="lb">产品</div><input class="in" value="数据安全管理体系建设（DSM）"><div class="src">已带入 · 来源 合同第 2 条</div></div>
+    <div><div class="lb">行业 / 地域</div><input class="in" value="银行 · 华东"><div class="src">已带入 · 来源 技术应答书 1.1 节</div></div>
+    <div><div class="lb">交付语言</div><input class="in" value="中文"><div class="src">境外项目选英文，多语言四期启用</div></div>
+    <div><div class="lb">数据档位</div><div class="seg"><button class="on">标准档</button><button>严格档</button></div><div class="src">预选，启动会 E 类再与客户确认</div></div>
+    <div><div class="lb">客户现场模式</div><div class="seg"><button>在线</button><button class="on">离线包</button><button>严格档现场工具</button></div><div class="src">银行现场一般不能接公司网络，默认离线包</div></div>
+    <div class="full"><div class="lb">启动会预约日期</div><input class="in" style="width:200px" value="2026-12-10 周四 14:00">
+     <div class="row md t2" style="margin-top:8px;gap:20px"><span><span class="dot a"></span> 内部评审截止 12-07</span><span><span class="dot c"></span> 发客户预读 12-08</span><span><span class="dot n"></span> 会后回流截止 12-14</span><span class="t3 sm">按会前 3 / 2 个工作日、会后 2 个工作日自动倒排</span></div></div>
+   </div>
+  </div>
+ </div>
+ <div class="stack">
+  <div class="card"><div class="h3" style="margin-bottom:8px">创建后平台会</div>
+   <div class="ck done"><span class="bx"></span><span>抽取合同要点卡，标出每条来源</span></div>
+   <div class="ck done"><span class="bx"></span><span>列出合同与技术方案不一致处，等你定</span></div>
+   <div class="ck done"><span class="bx"></span><span>按周期和产品基线排初版主计划</span></div>
+   <div class="ck done"><span class="bx"></span><span>做知识预检，生成补齐计划</span></div>
+   <div class="ck done"><span class="bx"></span><span>起草启动包</span></div>
+  </div>
+  <div class="note n"><svg class="i"><use href="#lck"/></svg><span>合同包是公司自有商务文件，可在授权书签回前导入（Q1）；客户资料仍要等授权书签回。</span></div>
+  <a class="btn pri" href="#/p-contract" style="justify-content:center">创建项目</a>
+ </div>
+ </div>
+</section>
+
+<section class="pg" id="p-contract" data-t="合同要点卡与项目团队" data-g="立项" data-m="m0">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 立项 › 合同要点卡</div>
+ <div class="ph"><div><div class="h1">合同要点卡</div><div class="sub">22 项已抽取，2 处合同与技术方案不一致需要你定</div></div><div class="sp"></div><button class="btn">打开合同原文</button><a class="btn pri" href="#/p-kb">确认要点卡</a></div>
+ <div class="sd">
+ <div class="stack">
+  <div class="card"><div class="hd"><svg class="i am-ic"><use href="#al"/></svg><span class="h3">不一致，需要你定</span></div>
+   <div class="li" style="align-items:flex-start"><div class="grow"><div class="ttl">培训次数</div>
+     <div class="md t2" style="margin-top:4px">合同第 4.3 条：未提及培训 · 技术应答书 5.2 节：“提供 2 次制度宣贯培训”</div>
+     <div class="row" style="margin-top:10px"><button class="btn sm">纳入范围</button><button class="btn sm">不纳入（写一句理由）</button><button class="btn sm" style="border-color:var(--cyan);color:var(--cyan)">启动会上确认</button></div>
+     <div class="imp">选“启动会上确认”会进入启动会 A 类“请您确认”清单</div></div></div>
+   <div class="li" style="align-items:flex-start"><div class="grow"><div class="ttl">项目周期</div>
+     <div class="md t2" style="margin-top:4px">合同第 3.1 条：12 周 · 技术应答书 4.1 节：10 周</div>
+     <div class="row" style="margin-top:10px"><button class="btn sm" style="border-color:var(--ok);color:var(--ok)"><svg class="i"><use href="#ok"/></svg>以合同为准</button><button class="btn sm">以技术方案为准</button></div></div></div>
+  </div>
+  <div class="card"><div class="hd"><span class="h3">要点</span><span class="t3 sm">点来源可跳到原文位置</span></div>
+   <div class="kv">
+    <div><div class="lb">服务范围</div><div class="vl">总行及 2 家省分行；数据安全管理体系</div><div class="src">合同 2.1 · <a>原文</a></div></div>
+    <div><div class="lb">对标依据</div><div class="vl">数据安全法、个人信息保护法、金融数据安全分级指南</div><div class="src">技术应答书 3.2 · <a>原文</a></div></div>
+    <div><div class="lb">交付件</div><div class="vl">启动包、调研包、调研事实清单、差距分析报告、目标方案与实施路线图、制度包、结项汇报</div><div class="src">合同附件一 · <a>原文</a></div></div>
+    <div><div class="lb">验收标准</div><div class="vl">交付件经客户书面确认；制度包不少于 12 份</div><div class="src">合同 6.2 · <a>原文</a></div></div>
+    <div><div class="lb">付款节点</div><div class="vl">签约 30% · 中期汇报 40% · 验收 30%</div><div class="src">合同 7.1 · <a>原文</a></div></div>
+    <div><div class="lb">保密与数据处置</div><div class="vl">项目结束后 30 日内返还或删除客户资料</div><div class="src">合同 9.4 · <a>原文</a></div></div>
+   </div>
+  </div>
+ </div>
+ <div class="stack">
+  <div class="card"><div class="hd"><svg class="i"><use href="#usr"/></svg><span class="h3">项目团队</span><span class="chip c-a" style="margin-left:auto">只有你能定</span></div>
+   <div class="list">
+    <div class="li"><div class="av">周</div><div class="grow"><div class="ttl">周宁</div><div class="meta">项目经理</div></div></div>
+    <div class="li"><div class="av">林</div><div class="grow"><div class="ttl">林舟</div><div class="meta">顾问 · 主写差距分析</div></div></div>
+    <div class="li"><div class="av">许</div><div class="grow"><div class="ttl">许晴</div><div class="meta">顾问 · 主写制度包</div></div></div>
+    <div class="li"><div class="av">陈</div><div class="grow"><div class="ttl">陈岩</div><div class="meta">专家 · 只在评审时进入</div></div></div>
+    <div class="li"><div class="av">王</div><div class="grow"><div class="ttl">王立</div><div class="meta">签字人</div></div></div>
+   </div><button class="btn sm" style="margin-top:8px"><svg class="i"><use href="#pls"/></svg>加人</button></div>
+  <div class="card"><div class="h3" style="margin-bottom:8px">初版主计划</div>
+   <div class="md t2">12 周 · 5 场客户会 · 付款节点已对齐中期汇报和验收</div><a class="btn sm" href="#/plan" style="margin-top:10px">在计划页查看</a></div>
+ </div>
+ </div>
+</section>
+
+<section class="pg" id="p-kb" data-t="知识预检" data-g="立项" data-m="m0">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 立项 › 知识预检</div>
+ <div class="ph"><div><div class="h1">知识预检</div><div class="sub">按 数据安全管理 × 银行 × 华东 逐章看知识是否够写；短板按交付件起草日排补齐期限</div></div><div class="sp"></div><button class="btn pri">生成补齐计划</button></div>
+ <div class="g4" style="margin-bottom:16px">
+  <div class="card"><div class="cap">可写章节</div><div class="num">41</div><div class="sm t3">共 47 章</div></div>
+  <div class="card"><div class="cap">短板</div><div class="num" style="color:var(--amber)">5</div><div class="sm t3">起草前需补齐</div></div>
+  <div class="card"><div class="cap">无知识</div><div class="num" style="color:var(--crim)">1</div><div class="sm t3">只能出骨架</div></div>
+  <div class="card"><div class="cap">最早要用</div><div class="num">12-15</div><div class="sm t3">调研包起草日</div></div>
+ </div>
+ <div class="card">
+  <table class="tb"><tr><th>交付件 · 章节</th><th>状态</th><th>缺什么</th><th>哪天要用</th><th>补齐方式</th></tr>
+   <tr><td>调研包 · 数据出境访谈题</td><td><span class="chip c-a">短板</span></td><td>银行业数据出境监管口径 2025 修订</td><td>12-15</td><td class="t2">采集机已有清单，自动补</td></tr>
+   <tr><td>差距分析报告 · 第 5 章 数据分类分级</td><td><span class="chip c-a">短板</span></td><td>金融行业分级样例仅 1 份</td><td>01-04</td><td class="t2">投料箱补样例</td></tr>
+   <tr><td>差距分析报告 · 第 7 章 第三方数据共享</td><td><span class="chip c-a">短板</span></td><td>缺黄金样例</td><td>01-04</td><td class="t2">专家认可候选</td></tr>
+   <tr><td>目标方案 · 数据安全组织架构</td><td><span class="chip c-k">可写</span></td><td class="t3">—</td><td>01-20</td><td class="t3">—</td></tr>
+   <tr><td>制度包 · 数据跨境传输管理办法</td><td><span class="chip c-r">无知识</span></td><td>无制度模板</td><td>01-25</td><td class="t2">需你补一句经验或指定参考</td></tr>
+  </table>
+  <div class="ln"></div>
+  <div class="lb">补一句经验（可选，进入知识中心候选）</div>
+  <textarea class="in" placeholder="例：银行客户的跨境传输一般只涉及境外母行报送，可按报送场景写"></textarea>
+ </div>
+</section>
+
+<!-- ============ 项目主页 ============ -->
+<section class="pg" id="p-home" data-t="项目主页（会议时间线）" data-g="项目" data-m="m3">
+ <div class="card" style="padding:20px 24px 16px">
+  <div class="row" style="margin-bottom:16px"><span class="h2">客户会议</span><span class="t3 sm">第 5 / 12 周 · 点会议展开</span><div class="sp"></div><a class="btn txt sm" href="#/settings">调整会议（合并、跳过、加会）</a></div>
+  <div class="tl"><div class="seg-l" style="width:40%"></div>
+   <a class="st done" href="#/m1-pre" style="color:inherit"><div class="o"><svg class="i ok-ic" style="width:12px;height:12px"><use href="#ok"/></svg></div><div class="n">启动会</div><div class="d">12-10 · 已回流</div></a>
+   <a class="st done" href="#/m2-prep" style="color:inherit"><div class="o"><svg class="i ok-ic" style="width:12px;height:12px"><use href="#ok"/></svg></div><div class="n">现场访谈</div><div class="d">12-15～12-24 · 已回流</div></a>
+   <a class="st cur" href="#/m3-pre" style="color:inherit"><div class="o"></div><div class="n">中期汇报</div><div class="d">01-14 · 会前准备中</div></a>
+   <a class="st" href="#/m4-choice" style="color:inherit"><div class="o"></div><div class="n">方案评审</div><div class="d">02-04</div></a>
+   <a class="st" href="#/m5-pre" style="color:inherit"><div class="o"></div><div class="n">结项汇报</div><div class="d">02-24</div></a>
+  </div>
+ </div>
+ <div class="sd" style="margin-top:16px">
+  <div>
+   <div class="row" style="margin-bottom:12px"><span class="h2">中期汇报 · 01-14 周四 10:00</span><span class="chip c-c">会前准备中</span><span class="t3 sm">内部评审截止 01-11 · 发客户预读 01-12</span></div>
+   <div class="three">
+    <div class="cell now"><div class="ch"><span class="h3">会前准备</span><span class="t3 sm">3 / 6</span></div><div class="bar"><i style="width:50%"></i></div>
+     <div class="ck done"><span class="bx"></span><span>调研事实清单定稿，作汇报附件</span></div>
+     <div class="ck done"><span class="bx"></span><span>差距判定 112 项初判</span></div>
+     <div class="ck done"><span class="bx"></span><span>差距分析报告起草</span></div>
+     <div class="ck"><span class="bx"></span><a href="#/m3-judge">校准 6 项低置信判定</a></div>
+     <div class="ck"><span class="bx"></span><a href="#/doc-ws">处理内部评审意见 3 条</a></div>
+     <div class="ck"><span class="bx"></span><a href="#/m3-pre">选汇报版本，出发送包</a></div>
+    </div>
+    <div class="cell"><div class="ch"><span class="h3">会上确认</span></div>
+     <div class="md t2">议程 5 项 · 请您确认 9 项（事实 3、发现口径 6）</div>
+     <a class="btn" href="#/m1-meet"><svg class="i"><use href="#pj"/></svg>进入会议模式</a>
+     <button class="btn"><svg class="i"><use href="#prt"/></svg>打印离线确认表</button>
+     <div class="sm t3">现场模式：离线包 · 会前一天自动备好</div>
+    </div>
+    <div class="cell"><div class="ch"><span class="h3">会后回流</span><span class="chip c-n">未到</span></div>
+     <div class="md t2">会后 2 个工作日内（01-16）逐项回流</div>
+     <div class="sm t3">回流后自动刷新：差距分析报告、发现表、方案取舍候选、变更单候选、主计划</div>
+    </div>
+   </div>
+   <div class="card" style="margin-top:16px"><div class="hd"><span class="h3">已完成的会议</span></div>
+    <div class="list">
+     <div class="li"><span class="dot k"></span><div class="grow"><div class="ttl">启动会 · 12-10</div><div class="meta">确认 31 · 改为 4 · 待定 1（已于 12-18 定）· 确认单与授权书 12-16 签回</div></div><a class="btn txt sm" href="#/m1-post">查看回流</a></div>
+     <div class="li"><span class="dot k"></span><div class="grow"><div class="ttl">现场访谈 · 12-15～12-24</div><div class="meta">访谈 18 场 · 资料 146 份 · 冲突 5 项已定案 · 补证 2 项在催</div></div><a class="btn txt sm" href="#/m2-daily">查看日报</a></div>
+    </div></div>
+  </div>
+  <div class="stack">
+   <div class="card"><div class="hd"><span class="h3">本项目待办</span><span class="t3 sm">我的任务 · 按本项目筛选</span></div>
+    <div class="list">
+     <a class="li" href="#/doc-ws" style="color:inherit"><span class="dot r"></span><div class="grow"><div class="ttl md">内部评审意见 3 条</div><div class="meta">今天</div></div><svg class="i t3"><use href="#ar"/></svg></a>
+     <a class="li" href="#/m3-judge" style="color:inherit"><span class="dot r"></span><div class="grow"><div class="ttl md">校准低置信判定 6 项</div><div class="meta">今天</div></div><svg class="i t3"><use href="#ar"/></svg></a>
+     <a class="li" href="#/send" style="color:inherit"><span class="dot r"></span><div class="grow"><div class="ttl md">发出补证催收</div><div class="meta">今天</div></div><svg class="i t3"><use href="#ar"/></svg></a>
+     <a class="li" href="#/m3-pre" style="color:inherit"><span class="dot a"></span><div class="grow"><div class="ttl md">中期汇报选版本</div><div class="meta">01-11</div></div><svg class="i t3"><use href="#ar"/></svg></a>
+    </div></div>
+   <div class="card"><div class="hd"><span class="h3">需更新</span><span class="t3 sm">上游改动影响</span></div>
+    <div class="md t2">访谈后补充定案“数据分级沿用总行标准”，影响差距分析报告第 5 章 2 段。</div><a class="btn sm" href="#/doc-ws" style="margin-top:8px">看变化摘要</a></div>
+   <div class="card"><div class="row md"><span class="t2">知识</span><span class="sp"></span><span>短板 2 / 5 已补齐</span></div><div class="ln" style="margin:10px 0"></div><div class="row md"><span class="t2">资料</span><span class="sp"></span><span>146 份 · 缺 2 项</span></div></div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 启动会 ============ -->
+<section class="pg" id="m1-pre" data-t="启动会·会前：启动包与请您确认" data-g="启动会" data-m="m1">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 启动会 12-10 › 会前准备</div>
+ <div class="ph"><div><div class="h1">启动包</div><div class="sub">四份材料已起草；你只改“请您确认”的建议值，然后提交内部评审</div></div><div class="sp"></div><a class="btn" href="#/m1-offline">离线确认表</a><a class="btn pri" href="#/send">出发送包</a></div>
+ <div class="row md t2" style="gap:24px;margin:-8px 0 20px"><span><span class="dot k"></span> 内部评审 12-07 已通过</span><span><span class="dot c"></span> 发客户预读 12-08</span><span><span class="dot n"></span> 会后回流截止 12-14</span></div>
+ <div class="sd">
+  <div class="card"><div class="hd"><span class="h3">请您确认 · 建议值</span><span class="t3 sm">平台按合同和产品基线预填，A～G 七类共 36 项，下表只列与基线不同的 8 项</span></div>
+   <table class="tb"><tr><th style="width:56px">类别</th><th>确认事项</th><th>建议值</th><th>来源</th></tr>
+    <tr><td>A 范围</td><td>组织范围</td><td><input class="in" value="总行 + 华东一分行、华东二分行"></td><td class="sm t3">合同 2.1</td></tr>
+    <tr><td>A 范围</td><td>制度宣贯培训</td><td><input class="in" value="2 次（技术应答书承诺，合同未写）"></td><td class="sm t3">立项时选“会上确认”</td></tr>
+    <tr><td>B 周期</td><td>客户不可用时段</td><td><input class="in" value="12-28 ～ 01-03 年终决算封网"></td><td class="sm t3">行业基线</td></tr>
+    <tr><td>B 周期</td><td>现场窗口</td><td><input class="in" value="12-15 ～ 12-24，每天 9:30-17:00"></td><td class="sm t3">主计划</td></tr>
+    <tr><td>C 接口人</td><td>高层汇报对象</td><td><input class="in" value="分管副行长（待客户指定）"></td><td class="sm t3">产品基线</td></tr>
+    <tr><td>D 调研</td><td>自评问卷由谁填</td><td><input class="in" value="按部门分发：科技部、风险部、运营部各一份"></td><td class="sm t3">产品基线</td></tr>
+    <tr><td>E 数据</td><td>资料能否带离现场</td><td><input class="in" value="可带离，经加密 U 盘交接"></td><td class="sm t3">标准档默认</td></tr>
+    <tr><td>F 期望</td><td>口径敏感点</td><td><input class="in" value="避免“不合规”措辞，统一用“差距”"></td><td class="sm t3">售前纪要</td></tr>
+   </table>
+   <button class="btn txt sm" style="margin-top:8px">显示全部 36 项</button>
+  </div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:10px">本次材料</div>
+    <div class="list">
+     <div class="li"><svg class="i t3"><use href="#fl"/></svg><div class="grow"><div class="ttl md">启动会 PPT</div><div class="meta">16 页 · 含“请您确认”页</div></div><span class="chip c-k">已评审</span></div>
+     <div class="li"><svg class="i t3"><use href="#fl"/></svg><div class="grow"><div class="ttl md">范围与计划确认单</div><div class="meta">含交付件与验收标准，待签字</div></div><span class="chip c-k">已评审</span></div>
+     <div class="li"><svg class="i t3"><use href="#fl"/></svg><div class="grow"><div class="ttl md">客户填写表（一个 Excel）</div><div class="meta">说明 · 资料清单 · 自评问卷 · 通讯录</div></div><span class="chip c-k">已评审</span></div>
+     <div class="li"><svg class="i t3"><use href="#fl"/></svg><div class="grow"><div class="ttl md">客户数据授权与告知书</div><div class="meta">与确认单同一次签字盖章</div></div><span class="chip c-k">已评审</span></div>
+    </div></div>
+   <div class="note n"><svg class="i"><use href="#inf"/></svg><span>PPT 用公司模板；客户指定模板在“项目设置”里换，换后自动重排版。</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="send" data-t="发送包与外发登记" data-g="启动会" data-m="m1">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 发送包</div>
+ <div class="ph"><div><div class="h1">发送包</div><div class="sub">所有发给客户的文件都从这里出，平台记下版本和时间；邮件由你用公司邮箱发送</div></div></div>
+ <div class="sd">
+  <div class="stack">
+   <div class="card"><div class="hd"><span class="h3">本次：中期汇报前补证催收</span><span class="chip c-a" style="margin-left:auto">待发出</span></div>
+    <table class="tb"><tr><th>文件</th><th>版本</th><th>类型</th></tr>
+     <tr><td>补充资料清单-0108.xlsx</td><td>客户版 v1</td><td class="t2">只含 2 项待补证</td></tr>
+    </table>
+    <div class="lb" style="margin-top:16px">收件人</div><div class="vl md">客户日常接口人（信息科技部）· 抄送 客户项目负责人</div>
+    <div class="lb" style="margin-top:16px">邮件正文草稿 <span class="ag">· 草稿，可改</span></div>
+    <textarea class="in" style="min-height:150px">您好：
+
+为准备 1 月 14 日的中期汇报，还需要以下 2 项资料，烦请于 1 月 12 日前提供：
+1. 2026 年第三方数据共享协议清单（风险部）
+2. 数据分类分级结果最新版（科技部）
+
+清单见附件。如某项无法提供，请在表中注明原因，我们按现有资料处理。
+
+谢谢！</textarea>
+    <div class="row" style="margin-top:16px"><button class="btn"><svg class="i"><use href="#dn"/></svg>下载发送包</button><button class="btn" onclick="toast('邮件正文已复制')">复制正文</button><div class="sp"></div><button class="btn pri" onclick="toast('已登记外发：补充资料清单 客户版 v1 · 01-08 15:42')">我已发出，登记</button></div>
+   </div>
+   <div class="card"><div class="hd"><span class="h3">外发登记</span><span class="t3 sm">客户手里是哪一版，以此为准</span><div class="sp"></div><input class="in" style="width:200px;height:28px" placeholder="按文件名筛选"></div>
+    <table class="tb"><tr><th>时间</th><th>文件</th><th>版本</th><th>发给</th><th>发送人</th><th>客户状态</th></tr>
+     <tr><td>12-28 10:15</td><td>调研事实清单</td><td>客户版 v2</td><td>日常接口人</td><td>林舟</td><td><span class="chip c-n">作中期附件</span></td></tr>
+     <tr><td>12-11 17:20</td><td>启动会纪要</td><td>客户版 v1</td><td>项目负责人</td><td>周宁</td><td><span class="chip c-k">12-14 确认</span></td></tr>
+     <tr><td>12-10 18:05</td><td>客户填写表</td><td>v1（3 部门各一份）</td><td>各部门接口人</td><td>许晴</td><td><span class="chip c-k">已回收 3 / 3</span></td></tr>
+     <tr><td>12-08 09:30</td><td>启动会 PPT</td><td>预读版 v1</td><td>项目负责人</td><td>周宁</td><td><span class="chip c-n">已读</span></td></tr>
+     <tr><td>12-08 09:30</td><td>范围与计划确认单</td><td>v1</td><td>项目负责人</td><td>周宁</td><td><span class="chip c-k">12-16 签回</span></td></tr>
+    </table></div>
+  </div>
+  <div class="stack">
+   <div class="note c"><svg class="i"><use href="#inf"/></svg><span>平台不代发邮件、不连外网。发送包是一个压缩包，文件名带版本和日期。</span></div>
+   <div class="card"><div class="h3" style="margin-bottom:8px">发出前自动检查</div>
+    <div class="ck done"><span class="bx"></span><span>只含客户版，不含内部记录</span></div>
+    <div class="ck done"><span class="bx"></span><span>机密级检测通过</span></div>
+    <div class="ck done"><span class="bx"></span><span>页脚资质边界说明已加</span></div>
+    <div class="ck done"><span class="bx"></span><span>无内部编号、无 Agent 批注</span></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="m1-meet" data-t="会议模式（投屏）" data-g="启动会" data-m="m1">
+ <div class="row" style="margin-bottom:12px"><span class="chip c-c">会议模式</span><span class="t2 md">启动会 · 投屏只显示请您确认清单，你的笔记本上可直接点选</span><div class="sp"></div><span class="t3 sm">在线</span><button class="btn sm">字号 A+</button><button class="btn sm"><svg class="i"><use href="#x"/></svg>退出</button></div>
+ <div class="pjw">
+  <div class="pt">请您确认</div>
+  <div class="ps">BANK-A 数据安全管理体系建设 · 启动会 · 2026 年 12 月 10 日</div>
+  <table>
+   <tr><th style="width:110px">类别</th><th>事项</th><th>建议</th><th style="width:300px">确认</th></tr>
+   <tr><td class="cat">A 范围</td><td>组织范围</td><td>总行 + 华东一分行、华东二分行</td><td><button class="pjb on">确认</button><button class="pjb">改为…</button><button class="pjb am">待定</button></td></tr>
+   <tr><td class="cat">A 范围</td><td>制度宣贯培训</td><td>2 次</td><td><button class="pjb">确认</button><button class="pjb on">改为 1 次</button><button class="pjb am">待定</button></td></tr>
+   <tr><td class="cat">B 周期</td><td>客户不可用时段</td><td>12-28 ～ 01-03 年终决算封网</td><td><button class="pjb on">确认</button><button class="pjb">改为…</button><button class="pjb am">待定</button></td></tr>
+   <tr><td class="cat">C 接口人</td><td>高层汇报对象</td><td>分管副行长</td><td><button class="pjb">确认</button><button class="pjb">改为…</button><button class="pjb am on">待定</button></td></tr>
+   <tr><td class="cat">D 调研</td><td>自评问卷</td><td>科技部、风险部、运营部各填一份</td><td><button class="pjb">确认</button><button class="pjb">改为…</button><button class="pjb am">待定</button></td></tr>
+  </table>
+  <div style="margin-top:28px;color:var(--pj-tx2);font-size:14px">本页内容为差距分析咨询的工作安排，不构成测评或认证结论。</div>
+ </div>
+</section>
+
+<section class="pg" id="m1-offline" data-t="离线确认表（打印 / Excel）" data-g="启动会" data-m="m1">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 启动会 12-10 › 离线确认表</div>
+ <div class="ph"><div><div class="h1">离线确认表</div><div class="sub">现场连不上平台时用：打印纸面或用 Excel 勾选，会后回公司导入，按隐藏编号逐项回流</div></div><div class="sp"></div><button class="btn"><svg class="i"><use href="#dn"/></svg>下载 Excel</button><button class="btn" onclick="window.print()"><svg class="i"><use href="#prt"/></svg>打印</button><a class="btn pri" href="#/m1-post"><svg class="i"><use href="#up"/></svg>会后导入</a></div>
+ <div class="paper" style="max-width:900px">
+  <h2>启动会 · 请您确认</h2>
+  <p style="color:var(--paper-tx2);font-size:13px">BANK-A 数据安全管理体系建设 · 2026-12-10 · 第 1 / 3 页 · 表单编号 CF-01（请勿删除）</p>
+  <table><tr><th style="width:80px">类别</th><th>事项</th><th>建议值</th><th style="width:70px">确认</th><th style="width:180px">修改为</th><th style="width:60px">待定</th></tr>
+   <tr><td>A 范围</td><td>组织范围</td><td>总行 + 华东一分行、华东二分行</td><td>□</td><td></td><td>□</td></tr>
+   <tr><td>A 范围</td><td>不包含</td><td>境外分支、子公司</td><td>□</td><td></td><td>□</td></tr>
+   <tr><td>A 范围</td><td>制度宣贯培训</td><td>2 次</td><td>□</td><td></td><td>□</td></tr>
+   <tr><td>B 周期</td><td>客户不可用时段</td><td>12-28 ～ 01-03 年终决算封网</td><td>□</td><td></td><td>□</td></tr>
+   <tr><td>B 周期</td><td>中期汇报</td><td>01-14 上午</td><td>□</td><td></td><td>□</td></tr>
+   <tr><td>C 接口人</td><td>日常接口人</td><td>信息科技部（请填姓名与电话）</td><td>□</td><td></td><td>□</td></tr>
+  </table>
+  <p style="font-size:13px">客户确认人：____________　　日期：____________</p>
+  <div class="fn">本表用于差距分析咨询的工作安排确认，不构成测评或认证结论。</div>
+ </div>
+</section>
+
+<section class="pg" id="m1-post" data-t="启动会·会后回流" data-g="启动会" data-m="m1">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 启动会 12-10 › 会后回流</div>
+ <div class="ph"><div><div class="h1">会后回流</div><div class="sub">离线确认表已导入，Agent 从纪要补抽 3 项；你逐项核对，应用后自动刷新下游</div></div><div class="sp"></div>
+  <div class="seg"><button class="on">逐项核对</button><button>导入纪要</button><button>导入确认表</button></div></div>
+ <div class="row sm t3" style="margin:-8px 0 12px;gap:16px"><span><span class="kbd">1</span> 确认</span><span><span class="kbd">2</span> 改为</span><span><span class="kbd">3</span> 待定</span><span><span class="kbd">J</span> <span class="kbd">K</span> 上下</span><span class="sp"></span><span>36 项 · 已核对 <b id="fbn" style="color:var(--tx)">33</b></span></div>
+ <div class="card" style="padding:4px 8px" id="fblist">
+  <div class="fb"><div class="fi">A1</div><div><div class="ttl">组织范围</div><div class="meta">建议：总行 + 华东一分行、华东二分行 · 来源 离线确认表</div></div><div class="opt"><button class="k on">确认<span class="kbd">1</span></button><button class="c">改为<span class="kbd">2</span></button><button class="a">待定<span class="kbd">3</span></button></div></div>
+  <div class="fb"><div class="fi">A4</div><div><div class="ttl">制度宣贯培训</div><div class="meta">建议：2 次 · 会上改为 1 次</div><div class="imp">将刷新：范围与计划确认单、主计划；合同未写此项 → 生成变更单候选</div></div><div class="opt"><button class="k">确认<span class="kbd">1</span></button><button class="c on">改为 1 次<span class="kbd">2</span></button><button class="a">待定<span class="kbd">3</span></button></div></div>
+  <div class="fb cur"><div class="fi">B3</div><div><div class="ttl">客户不可用时段</div><div class="meta">建议：12-28 ～ 01-03 · <span class="ag">纪要抽取：另加 12-25 全行系统升级</span></div><div class="imp">将刷新：主计划（中期汇报不受影响）、催收计划</div></div><div class="opt"><button class="k">确认<span class="kbd">1</span></button><button class="c">改为<span class="kbd">2</span></button><button class="a">待定<span class="kbd">3</span></button></div></div>
+  <div class="fb"><div class="fi">C4</div><div><div class="ttl">高层汇报对象</div><div class="meta">会上未定 · 客户 12-17 前回复</div><div class="imp">待定项进入催办，责任人：客户项目负责人</div></div><div class="opt"><button class="k">确认<span class="kbd">1</span></button><button class="c">改为<span class="kbd">2</span></button><button class="a on">待定<span class="kbd">3</span></button></div></div>
+  <div class="fb"><div class="fi">D2</div><div><div class="ttl">受访角色与人员</div><div class="meta">建议 14 人 · <span class="ag">纪要抽取：风险部加 1 人</span></div><div class="imp">将刷新：访谈日程与提纲（+1 场）、通讯录</div></div><div class="opt"><button class="k">确认<span class="kbd">1</span></button><button class="c">改为<span class="kbd">2</span></button><button class="a">待定<span class="kbd">3</span></button></div></div>
+ </div>
+ <div class="row" style="margin-top:16px"><span class="md t2">确认 31 · 改为 4 · 待定 1 · 会生成变更单候选 1 项</span><div class="sp"></div><a class="btn" href="#/m1-min">看两版纪要</a><button class="btn pri" onclick="toast('已应用回流：刷新 6 处，生成变更单候选 1 项',1)">应用回流</button></div>
+</section>
+
+<section class="pg" id="m1-min" data-t="会后两版纪要" data-g="启动会" data-m="m1">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 启动会 12-10 › 纪要</div>
+ <div class="ph"><div><div class="h1">会议纪要</div><div class="sub">回流后自动生成两份：客户版发客户确认，内部记录不外发</div></div><div class="sp"></div>
+  <div class="seg" id="minseg"><button class="on" onclick="mt(0)">客户版</button><button onclick="mt(1)">内部记录</button></div></div>
+ <div class="sd">
+  <div>
+   <div class="paper" id="min0">
+    <h2>启动会会议纪要</h2>
+    <p style="color:var(--paper-tx2);font-size:13px">时间：2026-12-10 14:00-16:00　地点：客户总部 3 楼会议室　客户版 v1</p>
+    <h3>一、确认事项</h3>
+    <p>1. 项目范围为总行及华东一分行、华东二分行；境外分支与子公司不在本期范围。</p>
+    <p>2. 制度宣贯培训 1 次，安排在方案评审后。</p>
+    <p>3. 12 月 25 日及 12 月 28 日至 1 月 3 日为客户不可用时段，现场调研安排在 12 月 15 日至 24 日。</p>
+    <h3>二、待定事项</h3>
+    <table><tr><th>事项</th><th>责任方</th><th>期限</th></tr><tr><td>高层汇报对象</td><td>客户项目负责人</td><td>12-17</td></tr></table>
+    <h3>三、后续安排</h3>
+    <p>客户于 12 月 16 日前签回范围与计划确认单及客户数据授权与告知书。</p>
+    <div class="fn">本纪要经双方确认后，作为项目范围与计划的依据。本项目为差距分析与整改建议咨询，不构成测评或认证结论。</div>
+   </div>
+   <div class="paper" id="min1" style="display:none">
+    <h2>启动会内部记录</h2>
+    <p style="color:var(--paper-tx2);font-size:13px">仅项目组可见 · 不进入发送包</p>
+    <h3>口径敏感点</h3>
+    <p>客户分管领导对“不合规”措辞敏感，报告统一用“差距”；监管检查问题不在汇报中点名。</p>
+    <h3>观察</h3>
+    <p>风险部与科技部对数据分级归口有分歧，访谈时分别确认，<mark>中期汇报前需定案</mark>。</p>
+    <h3>风险</h3>
+    <p>年终封网可能压缩现场窗口；已在主计划预留 2 天缓冲。</p>
+   </div>
+  </div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:8px">客户版</div><div class="md t2">放入发送包，客户确认后作为范围依据</div><a class="btn sm" href="#/send" style="margin-top:10px"><svg class="i"><use href="#snd"/></svg>放入发送包</a></div>
+   <div class="card"><div class="h3" style="margin-bottom:8px">已联动</div><div class="md t2">“培训 1 次”合同未写 → 变更单候选 BG-01，等项目经理批</div><a class="btn sm" href="#/weekly" style="margin-top:10px">看变更单</a></div>
+   <div class="note n"><svg class="i"><use href="#lck"/></svg><span>内部记录永不进入发送包，发出前自动检查会拦截。</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="auth" data-t="授权书与确认单签回（关口）" data-g="启动会" data-m="m1">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 启动会 12-10 › 签回</div>
+ <div class="ph"><div><div class="h1">签回</div><div class="sub">授权书与确认单在同一次签字盖章；授权书签回前，客户资料入口关闭</div></div></div>
+ <div class="sd">
+  <div class="stack">
+   <div class="card"><div class="hd"><span class="h3">客户数据授权与告知书</span><span class="chip c-k" style="margin-left:auto">核验通过</span></div>
+    <table class="tb"><tr><th>核验项</th><th>结果</th></tr>
+     <tr><td>签字与盖章</td><td><svg class="i ok-ic" style="vertical-align:-3px"><use href="#ok"/></svg> 第 4 页签字、骑缝章齐全</td></tr>
+     <tr><td>档位</td><td><svg class="i ok-ic" style="vertical-align:-3px"><use href="#ok"/></svg> 勾选“标准档”，与项目一致</td></tr>
+     <tr><td>签署日期</td><td><svg class="i ok-ic" style="vertical-align:-3px"><use href="#ok"/></svg> 2026-12-16</td></tr>
+    </table><div class="sm t3" style="margin-top:8px">扫描件：授权与告知书-签字页.pdf · 12-16 11:02 林舟上传</div></div>
+   <div class="card"><div class="hd"><span class="h3">范围与计划确认单</span><span class="chip c-a" style="margin-left:auto">待上传</span></div>
+    <div class="drop"><svg class="i"><use href="#up"/></svg> 拖入盖章扫描件</div>
+    <div class="sm t3" style="margin-top:8px">未签回不卡后续工作，只标“未签”并每 3 个工作日催办一次</div></div>
+  </div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:10px">授权关口</div>
+    <div class="note k"><svg class="i"><use href="#ok"/></svg><span>授权书已签回，客户资料入口已开放</span></div>
+    <div class="sm t3" style="margin:12px 0 6px">签回前的样子：</div>
+    <div class="gray"><button class="btn" style="width:100%"><svg class="i"><use href="#up"/></svg>导入客户资料</button></div>
+    <div class="sm t3" style="margin-top:6px">“授权书未签回”，可以起草、开会、发空白问卷</div></div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 现场访谈 ============ -->
+<section class="pg" id="m2-prep" data-t="现场访谈·会前：调研准备" data-g="现场访谈" data-m="m2">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 现场访谈 12-15～12-24 › 调研准备</div>
+ <div class="ph"><div><div class="h1">调研准备</div><div class="sub">问卷和提纲按范围从标准版选题、预填；你只看和标准版不同的地方</div></div><div class="sp"></div><a class="btn" href="#/m2-pack">导出离线包</a><a class="btn pri" href="#/send">日程发客户确认</a></div>
+ <div class="g2">
+  <div class="card"><div class="hd"><span class="h3">自评问卷 · 与标准版不同的 12 处</span><div class="sp"></div><button class="btn sm"><svg class="i"><use href="#pls"/></svg>从库里加题</button></div>
+   <div class="list">
+    <div class="li" style="align-items:flex-start"><span class="chip c-c">改</span><div class="grow"><div class="ttl md">Q2.4 贵行是否已按《金融数据安全 数据安全分级指南》完成分级？</div><div class="meta">标准版：“是否已完成数据分级” · 按行业改写</div></div><button class="btn txt sm">恢复标准版</button></div>
+    <div class="li" style="align-items:flex-start"><span class="chip c-k">加</span><div class="grow"><div class="ttl md">Q5.7 境外母行报送涉及哪些数据类别？</div><div class="meta">来自知识补齐：银行数据出境口径</div></div><button class="btn txt sm">删除</button></div>
+    <div class="li" style="align-items:flex-start"><span class="chip c-n">删</span><div class="grow"><div class="ttl md t3" style="text-decoration:line-through">Q6.2 工控系统数据采集…</div><div class="meta">理由：银行无工控场景</div></div><button class="btn txt sm">恢复</button></div>
+    <div class="li" style="align-items:flex-start"><span class="chip c-c">改</span><div class="grow"><div class="ttl md">Q3.1 数据安全牵头部门及职责分工</div><div class="meta">加选项“科技部与风险部共管”（启动会纪要提及分歧）</div></div><button class="btn txt sm">恢复标准版</button></div>
+   </div><button class="btn txt sm" style="margin-top:4px">显示其余 8 处</button>
+   <div class="ln"></div>
+   <div class="lb">按部门分发</div>
+   <div class="row wrap"><span class="tag">信息科技部 86 题</span><span class="tag">风险管理部 41 题</span><span class="tag">运营管理部 33 题</span><span class="t3 sm">各一份 Excel，回收后自动合并</span></div>
+  </div>
+  <div class="card"><div class="hd"><span class="h3">访谈日程</span><span class="t3 sm">按启动会回流自动排 · 拖动微调</span></div>
+   <table class="tb"><tr><th>时间</th><th>12-15 周二</th><th>12-16 周三</th><th>12-17 周四</th></tr>
+    <tr><td class="t3">09:30</td><td><span class="chip c-c">科技部负责人</span></td><td><span class="chip c-c">数据管理岗</span></td><td><span class="chip c-c">风险部负责人</span></td></tr>
+    <tr><td class="t3">11:00</td><td><span class="chip c-c">安全管理岗</span></td><td><span class="chip c-c">开发中心</span></td><td><span class="chip c-c">数据治理岗</span></td></tr>
+    <tr><td class="t3">14:00</td><td><span class="chip c-n">机房观察</span></td><td><span class="chip c-c">运营部负责人</span></td><td><span class="chip c-c">合规岗</span></td></tr>
+    <tr><td class="t3">15:30</td><td></td><td><span class="chip c-c">外包管理岗</span></td><td><span class="chip c-a">风险部加 1 人</span></td></tr>
+   </table>
+   <div class="sm t3" style="margin-top:8px">共 18 场 · 每场提纲按角色生成，可在场次上点开改</div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="m2-pack" data-t="离线包导出" data-g="现场访谈" data-m="m2">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 现场访谈 › 离线包</div>
+ <div class="ph"><div><div class="h1">离线包</div><div class="sub">客户现场不能连公司网络时，把这次要用的材料带走；回公司后一次导入</div></div></div>
+ <div class="sd">
+  <div class="card"><div class="hd"><span class="h3">本次离线包 · 现场访谈 12-15～12-24</span></div>
+   <table class="tb"><tr><th>内容</th><th>格式</th><th>数量</th></tr>
+    <tr><td>访谈提纲（按角色）</td><td>Word</td><td>18 份</td></tr>
+    <tr><td>访谈记录表（逐题三态：已问 / 未问 / 客户不清楚）</td><td>Word</td><td>18 份</td></tr>
+    <tr><td>资料回收台账</td><td>Excel</td><td>1 份</td></tr>
+    <tr><td>现场观察记录表（只记文字，不拍照）</td><td>Word</td><td>1 份</td></tr>
+    <tr><td>日程（打印版）</td><td>PDF</td><td>1 份</td></tr>
+   </table>
+   <div class="note n" style="margin-top:12px"><svg class="i"><use href="#inf"/></svg><span>每个文件首行带隐藏编号，回流按编号对位；改了文件名也能识别。</span></div>
+   <div class="row" style="margin-top:16px"><span class="sm t3">上次导出 12-14 18:20 · v1</span><div class="sp"></div><button class="btn pri"><svg class="i"><use href="#dn"/></svg>导出离线包</button></div>
+  </div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:10px">现场模式</div>
+    <div class="list">
+     <div class="li"><span class="dot n"></span><div class="grow"><div class="ttl md">在线</div><div class="meta">现场能连公司网络时直接用平台</div></div></div>
+     <div class="li"><span class="dot c"></span><div class="grow"><div class="ttl md">离线包（本项目）</div><div class="meta">带 Word / Excel，回公司导入</div></div></div>
+     <div class="li"><span class="dot n"></span><div class="grow"><div class="ttl md">严格档现场工具</div><div class="meta">资料不出现场，只带回摘要卡</div></div></div>
+    </div><a class="btn sm" href="#/settings" style="margin-top:8px">在项目设置里改</a></div>
+   <div class="note a"><svg class="i"><use href="#al"/></svg><span>机房照片、配置截图不进平台（Q6）；观察只记文字，看到 IP、口令的地方写“已查看，未记录”。</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="m2-import" data-t="资料与问卷批量回流导入" data-g="现场访谈" data-m="m2">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 现场访谈 › 回流导入</div>
+ <div class="ph"><div><div class="h1">回流导入</div><div class="sub">拖入客户给的文件夹、压缩包和离线包，平台自动对位；你只确认拿不准的</div></div></div>
+ <div class="drop" style="margin-bottom:16px"><svg class="i" style="width:22px;height:22px"><use href="#fd"/></svg><div style="margin-top:6px">拖入文件夹或压缩包（U 盘拷回的、邮件附件、离线包都可以）</div></div>
+ <div class="g4" style="margin-bottom:16px">
+  <div class="card"><div class="cap">本次文件</div><div class="num">63</div></div>
+  <div class="card"><div class="cap">已自动对位</div><div class="num" style="color:var(--ok)">54</div></div>
+  <div class="card"><div class="cap">待你确认</div><div class="num" style="color:var(--amber)">6</div></div>
+  <div class="card"><div class="cap">已拦截</div><div class="num" style="color:var(--crim)">1</div></div>
+ </div>
+ <div class="g2">
+  <div class="card"><div class="hd"><span class="h3">待你确认</span></div>
+   <table class="tb"><tr><th>文件</th><th>建议挂到</th><th></th></tr>
+    <tr><td>数据管理办法(2024修订).docx<div class="meta">与 12-16 收到的 2023 版是同一文件的新版</div></td><td>R-07 数据安全管理制度</td><td class="r"><button class="btn sm">确认，旧版标已替代</button></td></tr>
+    <tr><td>附件3.xlsx</td><td>R-12 数据资产清单<div class="meta">把握 62%</div></td><td class="r"><button class="btn sm">确认</button> <button class="btn txt sm">改</button></td></tr>
+    <tr><td>会议签到表.pdf</td><td class="t3">不属于资料清单</td><td class="r"><button class="btn txt sm">不入库</button></td></tr>
+   </table>
+   <div class="note r" style="margin-top:12px"><svg class="i"><use href="#lck"/></svg><span>“网络区域划分.vsdx”含完整 IP 规划，属机密级，已拦截、未入库。请客户提供去除 IP 的版本。</span></div>
+  </div>
+  <div class="card"><div class="hd"><span class="h3">问卷合并 · 3 / 3 部门已回收</span></div>
+   <div class="md t2" style="margin-bottom:10px">160 题合并完成；同一题各部门答案不一致 5 处，已进访谈后补充</div>
+   <table class="tb"><tr><th>题目</th><th>科技部</th><th>风险部</th></tr>
+    <tr><td>Q3.1 数据安全牵头部门</td><td>科技部</td><td>风险部</td></tr>
+    <tr><td>Q2.4 是否已完成分级</td><td>已完成</td><td>部分完成</td></tr>
+    <tr><td>Q4.2 共享前是否评估</td><td>是</td><td>否</td></tr>
+   </table><a class="btn sm" href="#/m2-follow" style="margin-top:10px">去访谈后补充</a></div>
+ </div>
+</section>
+
+<section class="pg" id="m2-interview" data-t="现场访谈逐题记录（现场型）" data-g="现场访谈" data-m="m2">
+ <div class="row" style="margin-bottom:16px"><span class="chip c-c">访谈中</span><span class="h2">风险管理部 · 数据治理负责人</span><span class="t3 md">12-17 09:30-11:00 · 林舟记录 · 许晴提问</span><div class="sp"></div><span class="md t2">第 9 / 16 题</span><button class="btn sm">结束访谈</button></div>
+ <div class="ws" style="grid-template-columns:240px minmax(0,1fr) 280px">
+  <div class="toc card" style="padding:8px">
+   <div class="it"><svg class="i ok-ic"><use href="#ok"/></svg>1 职责分工</div>
+   <div class="it"><svg class="i ok-ic"><use href="#ok"/></svg>2 分级目录</div>
+   <div class="it"><svg class="i am-ic"><use href="#al"/></svg>3 分级变更流程<span class="sp"></span><span class="sm t3">不清楚</span></div>
+   <div class="it"><svg class="i ok-ic"><use href="#ok"/></svg>4 数据共享审批</div>
+   <div class="it t3">5 第三方评估 · 未问</div>
+   <div class="it"><svg class="i ok-ic"><use href="#ok"/></svg>6 ～ 8 …</div>
+   <div class="it on">9 境外报送数据类别</div>
+   <div class="it t3">10 数据销毁</div>
+   <div class="it t3">11 ～ 16 …</div>
+  </div>
+  <div class="card">
+   <div class="cap">第 9 题 · 数据出境</div>
+   <div class="h2" style="margin:6px 0 12px">向境外母行报送的数据涉及哪些类别？是否做过出境评估？</div>
+   <div class="seg" style="margin-bottom:12px"><button class="on">已问</button><button>未问</button><button>客户不清楚</button></div>
+   <textarea class="in" style="min-height:200px">每季度报送风险敞口汇总，不含客户明细；2025 年做过一次自评估，没有报监管；报送通道由科技部负责，▇▇▇▇ 走专线</textarea>
+   <div class="note r" style="margin-top:8px"><svg class="i"><use href="#lck"/></svg><span>检测到疑似 IP 地址，已遮蔽为 ▇▇▇▇，原文不保存。</span></div>
+   <div class="row" style="margin-top:12px"><button class="btn sm"><svg class="i"><use href="#flg"/></svg>记为待补证</button><button class="btn sm"><svg class="i"><use href="#pls"/></svg>记一条观察</button><div class="sp"></div><button class="btn sm">上一题</button><button class="btn pri sm">下一题</button></div>
+  </div>
+  <div class="stack wsr">
+   <div class="note a"><svg class="i"><use href="#al"/></svg><span>与自评冲突：科技部自评“已做出境安全评估并备案”。</span></div>
+   <div class="card"><div class="h3" style="margin-bottom:6px">追问提示</div><div class="md t2">自评估报告能否提供？是否覆盖个人信息？</div></div>
+   <div class="card"><div class="h3" style="margin-bottom:6px">访谈后</div><div class="md t2">Agent 整理纪要，你只核对标黄处；“未问”的 1 题自动进待补证。</div></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="m2-daily" data-t="驻场日报" data-g="现场访谈" data-m="m2">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 现场访谈 › 驻场日报</div>
+ <div class="ph"><div><div class="h1">驻场日报 · 12-17 周四</div><div class="sub">每天 17:30 自动生成，驻场期间替代周报；项目组内部看</div></div><div class="sp"></div><button class="btn">上一天</button><button class="btn pri" onclick="toast('已发项目组')">发项目组</button></div>
+ <div class="g4" style="margin-bottom:16px">
+  <div class="card"><div class="cap">今日访谈</div><div class="num">4 / 4</div><div class="sm t3">累计 11 / 18</div></div>
+  <div class="card"><div class="cap">新增资料</div><div class="num">23</div><div class="sm t3">累计 108 份</div></div>
+  <div class="card"><div class="cap">新增冲突</div><div class="num" style="color:var(--amber)">2</div><div class="sm t3">累计 5</div></div>
+  <div class="card"><div class="cap">还缺资料</div><div class="num" style="color:var(--amber)">7</div><div class="sm t3">3 项已过期</div></div>
+ </div>
+ <div class="g2">
+  <div class="card"><div class="hd"><span class="h3">明天 12-18</span></div>
+   <div class="list">
+    <div class="li"><span class="t3 md" style="width:48px">09:30</span><div class="grow"><div class="ttl md">运营部 · 数据使用岗</div></div><span class="t3 sm">许晴</span></div>
+    <div class="li"><span class="t3 md" style="width:48px">11:00</span><div class="grow"><div class="ttl md">科技部 · 数据库管理岗</div></div><span class="t3 sm">林舟</span></div>
+    <div class="li"><span class="t3 md" style="width:48px">14:00</span><div class="grow"><div class="ttl md">风险部负责人（补访 第 9 题）</div><div class="meta">今天新增冲突，建议追加 20 分钟</div></div><span class="t3 sm">林舟</span></div>
+   </div></div>
+  <div class="card"><div class="hd"><span class="h3">还缺的资料</span><div class="sp"></div><a class="btn sm" href="#/send">催收草稿</a></div>
+   <table class="tb"><tr><th>资料</th><th>提供人</th><th>约定</th></tr>
+    <tr><td>数据资产清单</td><td>科技部</td><td style="color:var(--crim)">12-15 已过期</td></tr>
+    <tr><td>第三方共享协议清单</td><td>风险部</td><td style="color:var(--crim)">12-16 已过期</td></tr>
+    <tr><td>出境自评估报告</td><td>科技部</td><td>12-19</td></tr>
+   </table></div>
+ </div>
+</section>
+
+<section class="pg" id="m2-follow" data-t="访谈后补充与事实清单" data-g="现场访谈" data-m="m2">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 现场访谈 › 访谈后补充</div>
+ <div class="ph"><div><div class="h1">访谈后补充</div><div class="sub">冲突定案、口径、低置信确认，共 9 问；选一项或写一句话</div></div><div class="sp"></div><span class="md t2">已答 7 / 9</span></div>
+ <div class="sd">
+  <div class="stack">
+   <div class="card"><div class="cap">冲突定案 · 来自问卷合并与访谈</div>
+    <div class="h3" style="margin:6px 0 4px">数据安全牵头部门到底是谁？</div>
+    <div class="md t2">科技部问卷：科技部 · 风险部问卷：风险部 · 12-17 访谈风险部负责人：“制度上是风险部，实际执行在科技部”</div>
+    <div class="opt" style="margin-top:12px"><button>以制度为准：风险部</button><button class="c on">按实际：风险部牵头、科技部执行</button><button>列为差距：职责不清</button></div>
+    <textarea class="in" style="margin-top:10px;min-height:60px" placeholder="补一句（可选）">职责不清本身也写进差距，但措辞用“分工待明确”。</textarea>
+    <div class="imp">将影响：调研事实清单 F-23、差距判定 3.1、报告第 3 章</div></div>
+   <div class="card"><div class="cap">低置信确认</div>
+    <div class="h3" style="margin:6px 0 4px">“2025 年做过出境自评估”是否作为事实？</div>
+    <div class="md t2">只有访谈口述，没有报告</div>
+    <div class="opt" style="margin-top:12px"><button>作为事实</button><button class="a on">待补证（已加入催收）</button><button>不采用</button></div></div>
+  </div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:8px">调研事实清单</div>
+    <div class="md t2">132 条事实 · 证据挂齐 124 条 · 程序已合并去重，Agent 已区分事实与判断</div>
+    <div class="note c" style="margin-top:10px"><svg class="i"><use href="#inf"/></svg><span>按建议（Q4），事实清单作为中期汇报附件一并请客户确认，不单独走确认。</span></div>
+    <a class="btn sm" href="#/m3-pre" style="margin-top:10px">定稿，挂到中期汇报</a></div>
+  </div>
+ </div>
+</section>
+
+<!-- ============ 中期汇报 ============ -->
+<section class="pg" id="m3-judge" data-t="差距判定（只看例外）" data-g="中期汇报" data-m="m3">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 中期汇报 01-14 › 差距判定</div>
+ <div class="ph"><div><div class="h1">差距判定</div><div class="sub">118 项已由程序按事实与依据初判、Agent 写好理由；你只看低置信、有冲突、高风险的</div></div><div class="sp"></div>
+  <div class="seg"><button class="on">需要你看 6</button><button>全部 118</button></div></div>
+ <div class="sd">
+  <div class="card" style="padding:8px 12px">
+   <table class="tb"><tr><th>评估项</th><th>初判</th><th>为什么要你看</th><th style="width:250px">你的判定</th></tr>
+    <tr class="hl"><td><div class="ttl md">3.1 数据安全组织与职责</div><div class="meta">事实 F-23、F-24 · 依据 数据安全法第 27 条</div></td><td><span class="chip c-a">部分符合</span></td><td class="md t2">访谈后补充刚定案，口径为“分工待明确”</td><td><div class="opt"><button>符合</button><button class="a on">部分符合</button><button>不符合</button></div></td></tr>
+    <tr><td><div class="ttl md">5.2 数据出境安全评估</div><div class="meta">事实 F-61（口述，待补证）</div></td><td><span class="chip c-r">不符合</span></td><td class="md t2">证据只有口述，置信 54%</td><td><div class="opt"><button>符合</button><button>部分符合</button><button>不符合</button></div></td></tr>
+    <tr><td><div class="ttl md">4.3 数据共享前评估</div><div class="meta">事实 F-40、F-41 冲突</div></td><td><span class="chip c-a">部分符合</span></td><td class="md t2">科技部与风险部问卷相反</td><td><div class="opt"><button>符合</button><button>部分符合</button><button>不符合</button></div></td></tr>
+    <tr><td><div class="ttl md">6.1 个人信息去标识化</div><div class="meta">事实 F-77</div></td><td><span class="chip c-r">不符合</span></td><td class="md t2">高风险，进管理层汇报</td><td><div class="opt"><button>符合</button><button>部分符合</button><button>不符合</button></div></td></tr>
+   </table><button class="btn txt sm" style="margin:8px 0 4px">显示其余 2 项</button>
+  </div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:12px">判定分布</div>
+    <div class="row" style="height:10px;border-radius:3px;overflow:hidden;gap:2px"><i style="flex:41;background:var(--ok);height:100%"></i><i style="flex:52;background:var(--amber);height:100%"></i><i style="flex:25;background:var(--crim);height:100%"></i></div>
+    <div class="row sm t2" style="margin-top:8px;gap:14px"><span><span class="dot k"></span> 符合 41</span><span><span class="dot a"></span> 部分 52</span><span><span class="dot r"></span> 不符合 25</span></div></div>
+   <div class="note n"><svg class="i"><use href="#inf"/></svg><span>改动会写入判断数据，用于校准程序初判；理由由 Agent 按你的选择改写。</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="doc-ws" data-t="交付件工作台：差距分析报告" data-g="中期汇报" data-m="m3">
+ <div class="crumb"><a href="#/docs">交付件</a> › 差距分析报告</div>
+ <div class="vb">
+  <span class="h3">差距分析报告</span><span class="t3">内部版 v0.3</span>
+  <span class="row sm" style="gap:6px;margin-left:12px"><span class="chip c-k">起草中</span><svg class="i t3"><use href="#ar"/></svg><span class="chip c-a">内部评审</span><svg class="i t3"><use href="#ar"/></svg><span class="chip c-n">客户确认中</span><svg class="i t3"><use href="#ar"/></svg><span class="chip c-n">定稿</span></span>
+  <div class="sp"></div><span class="sm t3">外发 0 次 · 客户批注 0 轮</span><button class="btn sm">版本</button><button class="btn sm"><svg class="i"><use href="#dn"/></svg>导出 Word</button>
+ </div>
+ <div class="ws">
+  <div class="toc card" style="padding:8px">
+   <div class="cap" style="padding:4px 8px 8px">目录 · 知识可写</div>
+   <div class="it"><span class="dot k"></span>1 项目概述</div>
+   <div class="it"><span class="dot k"></span>2 总体结论</div>
+   <div class="it"><span class="dot k"></span>3 组织与职责</div>
+   <div class="it"><span class="dot k"></span>4 数据共享</div>
+   <div class="it on"><span class="dot a"></span>5 数据分类分级<span class="sp"></span><span class="chip c-a" style="height:18px">需更新</span></div>
+   <div class="it"><span class="dot k"></span>6 个人信息保护</div>
+   <div class="it"><span class="dot a"></span>7 第三方数据共享</div>
+   <div class="it"><span class="dot k"></span>8 整改方向</div>
+   <div class="it"><span class="dot k"></span>附录 发现表</div>
+  </div>
+  <div>
+   <div class="paper" id="ppr">
+    <h2>5 数据分类分级</h2>
+    <h3>5.1 现状</h3>
+    <p>贵行已于 2025 年发布《数据分类分级管理办法》，确定四级分级框架<span class="cite">[1]</span>。总行已完成核心业务系统数据的分级标注，覆盖 23 个系统中的 17 个<span class="cite">[2]</span>；两家分行<mark>沿用总行分级标准，未单独制定分行目录</mark><span class="cite">[3]</span>。</p>
+    <h3>5.2 差距</h3>
+    <p id="regen">对照《金融数据安全 数据安全分级指南》，主要差距在于分级结果未与访问控制策略联动：已标注为三级及以上的数据，仍有 6 个系统沿用通用访问权限<span class="cite">[4]</span>。此外，分级变更缺少审批与留痕流程，访谈中相关岗位对变更流程不清楚<span class="cite">[5]</span>。</p>
+    <h3>5.3 影响</h3>
+    <p>高敏感数据可能被超出业务需要的人员访问，在监管检查中易被认定为分级管理未落地。</p>
+    <div class="fn">本报告为差距分析与整改建议，不构成测评或认证结论。</div>
+   </div>
+   <div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm" onclick="regen()"><svg class="i"><use href="#ed"/></svg>按新定案重写 5.2</button><span class="sm t3">只改标黄处相关段落，其他段落不动</span></div>
+  </div>
+  <div class="stack wsr">
+   <div class="card"><div class="h3" style="margin-bottom:8px">来源 [3]</div>
+    <div class="md t2">事实 F-31：两家分行沿用总行分级标准</div><div class="sm t3" style="margin-top:4px">证据：华东一分行访谈纪要 12-16 · 问卷 Q2.4</div>
+    <div class="note a" style="margin-top:10px"><svg class="i"><use href="#al"/></svg><span>上游已改：访谈后补充定案“分级沿用总行标准属正常”，本句口径需更新。</span></div></div>
+   <div class="card"><div class="hd"><span class="h3">内部评审意见</span><span class="t3 sm">陈岩 · 3 条</span></div>
+    <div class="list">
+     <div class="li" style="display:block"><div class="md">5.2 “6 个系统”要列出名称附在附录，不进正文。</div><div class="row" style="margin-top:8px"><button class="btn sm" onclick="toast('已接受，附录已更新',1)">接受</button><button class="btn txt sm">说明理由</button></div></div>
+     <div class="li" style="display:block"><div class="md">5.3 影响写得偏重，改为“存在被认定的风险”。</div><div class="row" style="margin-top:8px"><button class="btn sm">接受</button><button class="btn txt sm">说明理由</button></div></div>
+    </div></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="expert" data-t="专家审阅包" data-g="中期汇报" data-m="m3">
+ <div class="crumb"><a href="#/g-tasks">我的任务</a> › 专家审阅包</div>
+ <div class="ph"><div><div class="h1">审阅包 · BANK-A 差距分析报告</div><div class="sub">只推需要专家判断的 9 条，预计 25 分钟；其余 109 项已由 Agent 按清单审完</div></div><div class="sp"></div><button class="btn">抽查 5 条 Agent 已审项</button></div>
+ <div class="sd">
+  <div class="stack">
+   <div class="card"><div class="row"><span class="chip c-r">高风险发现</span><span class="t3 sm">1 / 9</span></div>
+    <div class="h3" style="margin:10px 0 6px">6.1 个人信息去标识化：不符合</div>
+    <div class="md t2">理由：营销系统使用含身份证号的明细数据做模型训练，未做去标识化（事实 F-77，访谈 + 问卷两处一致）。</div>
+    <div class="md t2" style="margin-top:6px">拟写入管理层汇报前 5 项风险。</div>
+    <div class="row" style="margin-top:12px"><button class="btn sm" style="border-color:var(--ok);color:var(--ok)"><svg class="i"><use href="#ok"/></svg>认可</button><button class="btn sm">改判定</button><button class="btn txt sm">退回补证</button></div>
+    <textarea class="in" style="margin-top:10px;min-height:56px" placeholder="一句话意见（可选）"></textarea></div>
+   <div class="card"><div class="row"><span class="chip c-a">口径敏感</span><span class="t3 sm">2 / 9</span></div>
+    <div class="h3" style="margin:10px 0 6px">3.1 职责：“分工待明确”的写法是否够</div>
+    <div class="md t2">客户启动会提出避免“不合规”措辞；Agent 建议用“分工待明确，建议由风险部统筹”。</div>
+    <div class="row" style="margin-top:12px"><button class="btn sm">认可</button><button class="btn sm">改写</button></div></div>
+  </div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:8px">进度</div><div class="bar"><i style="width:11%"></i></div><div class="sm t3" style="margin-top:6px">1 / 9 · 剩约 22 分钟</div></div>
+   <div class="card"><div class="h3" style="margin-bottom:6px">本包构成</div><div class="md t2">高风险发现 3 · 低置信判定 4 · 口径敏感 2</div></div>
+   <div class="note n"><svg class="i"><use href="#inf"/></svg><span>你的认可会作为公司经验候选；改判会回流到判定校准。</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="m3-pre" data-t="中期汇报·会前：选版本与发送" data-g="中期汇报" data-m="m3">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 中期汇报 01-14 › 会前准备</div>
+ <div class="ph"><div><div class="h1">中期汇报材料</div><div class="sub">PPT 从差距分析报告抽页生成；按汇报对象选版本</div></div><div class="sp"></div><a class="btn" href="#/m1-meet"><svg class="i"><use href="#pj"/></svg>预览会议模式</a><a class="btn pri" href="#/send">出发送包</a></div>
+ <div class="row" style="margin-bottom:16px"><div class="seg"><button class="on">管理层版 · 12 页</button><button>技术层版 · 28 页</button></div><span class="t3 sm">汇报对象：分管副行长（启动会待定项，12-17 客户回复）</span></div>
+ <div class="g4">
+  <div class="card" style="aspect-ratio:16/9;display:flex;flex-direction:column;justify-content:flex-end"><div class="sm t3">1</div><div class="md">封面</div></div>
+  <div class="card" style="aspect-ratio:16/9;display:flex;flex-direction:column;justify-content:flex-end"><div class="sm t3">2</div><div class="md">调研开展情况</div></div>
+  <div class="card" style="aspect-ratio:16/9;display:flex;flex-direction:column;justify-content:flex-end"><div class="sm t3">3</div><div class="md">总体结论</div></div>
+  <div class="card" style="aspect-ratio:16/9;display:flex;flex-direction:column;justify-content:space-between"><div class="row" style="gap:3px;flex-wrap:wrap"><i style="width:14px;height:10px;background:var(--ok)"></i><i style="width:14px;height:10px;background:var(--amber)"></i><i style="width:14px;height:10px;background:var(--crim)"></i><i style="width:14px;height:10px;background:var(--amber)"></i><i style="width:14px;height:10px;background:var(--ok)"></i></div><div><div class="sm t3">4</div><div class="md">差距热力图</div></div></div>
+  <div class="card" style="aspect-ratio:16/9;display:flex;flex-direction:column;justify-content:flex-end"><div class="sm t3">5</div><div class="md">前 5 项风险</div></div>
+  <div class="card" style="aspect-ratio:16/9;display:flex;flex-direction:column;justify-content:flex-end"><div class="sm t3">6-10</div><div class="md">分领域差距</div></div>
+  <div class="card" style="aspect-ratio:16/9;display:flex;flex-direction:column;justify-content:flex-end"><div class="sm t3">11</div><div class="md">请您确认（9 项）</div></div>
+  <div class="card" style="aspect-ratio:16/9;display:flex;flex-direction:column;justify-content:flex-end"><div class="sm t3">12</div><div class="md">下一步安排</div></div>
+ </div>
+ <div class="g2" style="margin-top:16px">
+  <div class="card"><div class="h3" style="margin-bottom:8px">附件</div>
+   <div class="li"><svg class="i t3"><use href="#fl"/></svg><div class="grow"><div class="ttl md">调研事实清单（请客户确认）</div><div class="meta">客户版 v2 · 132 条</div></div><span class="chip c-k">已定稿</span></div>
+   <div class="li"><svg class="i t3"><use href="#fl"/></svg><div class="grow"><div class="ttl md">发现表</div><div class="meta">77 条差距</div></div><span class="chip c-a">随报告评审</span></div></div>
+  <div class="card"><div class="h3" style="margin-bottom:8px">会前检查</div>
+   <div class="ck done"><span class="bx"></span><span>口径敏感词已替换（不合规 → 差距）</span></div>
+   <div class="ck"><span class="bx"></span><span>内部评审（01-11 截止）</span></div>
+   <div class="ck"><span class="bx"></span><span>发客户预读（01-12）</span></div></div>
+ </div>
+</section>
+
+<section class="pg" id="m3-post" data-t="中期汇报·会后：异议处理" data-g="中期汇报" data-m="m3">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 中期汇报 01-14 › 会后回流</div>
+ <div class="ph"><div><div class="h1">客户异议处理</div><div class="sub">会上记录 5 条，逐条选接受、修改或补证；处理完出差距分析报告客户确认版</div></div><div class="sp"></div><span class="md t2">已处理 3 / 5</span></div>
+ <div class="card" style="padding:4px 8px">
+  <div class="fb"><div class="fi">1</div><div><div class="ttl">“6.1 去标识化”客户认为测试环境已脱敏</div><div class="meta">客户：科技部负责人</div><div class="imp">补证 → 生成催收：测试数据脱敏方案</div></div><div class="opt"><button>接受</button><button>修改</button><button class="a on">补证</button></div></div>
+  <div class="fb"><div class="fi">2</div><div><div class="ttl">热力图“数据共享”颜色过重</div><div class="meta">客户：分管副行长</div><div class="imp">修改 → 部分符合项改用浅色，结论不变</div></div><div class="opt"><button>接受</button><button class="c on">修改</button><button>补证</button></div></div>
+  <div class="fb"><div class="fi">3</div><div><div class="ttl">事实 F-23 牵头部门表述</div><div class="meta">客户：风险部负责人</div><div class="imp">接受 → 改事实清单与报告第 3 章，下游方案标“需更新”</div></div><div class="opt"><button class="k on">接受</button><button>修改</button><button>补证</button></div></div>
+ </div>
+ <div class="g2" style="margin-top:16px">
+  <div class="card"><div class="h3" style="margin-bottom:8px">回流后</div><div class="md t2">差距分析报告客户确认版 v1 · 事实清单确认 · 关口“分析 → 设计”放行</div></div>
+  <div class="card"><div class="h3" style="margin-bottom:8px">提醒</div><div class="md t2">合同付款节点：中期汇报确认后 40%，已提醒商务。</div></div>
+ </div>
+</section>
+
+<!-- ============ 方案评审 ============ -->
+<section class="pg" id="m4-choice" data-t="方案评审·会前：方案取舍" data-g="方案评审" data-m="m4">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 方案评审 02-04 › 方案取舍</div>
+ <div class="ph"><div><div class="h1">方案取舍</div><div class="sub">每个关键方向 2～3 个选项，你先选；拿不准的带到会上让客户定</div></div><div class="sp"></div><span class="md t2">已定 2 / 4</span></div>
+ <div class="card" style="margin-bottom:16px"><div class="row wrap" style="gap:24px"><span class="cap">客户约束（来自启动会 F 类与中期回流）</span><span class="md">预算：分两年投入</span><span class="md">人力：不新增编制</span><span class="md">时间：一年内满足监管检查</span><span class="md">偏好：优先用现有数据治理平台</span></div></div>
+ <div class="h3" style="margin-bottom:10px">分级结果与访问控制联动，怎么做？</div>
+ <div class="g3">
+  <div class="card"><div class="row"><span class="h3">A 改造现有平台</span></div><div class="md t2" style="margin:8px 0">在数据治理平台加分级标签下发，访问控制系统按标签授权</div><div class="sm"><span class="ok-ic">＋</span> 符合“用现有平台”偏好</div><div class="sm"><span class="cr-ic">－</span> 需两个厂商配合，周期 6 个月</div><button class="btn sm" style="margin-top:12px">选这个</button></div>
+  <div class="card" style="border-color:var(--cyan)"><div class="row"><span class="h3">B 先管住三级以上</span><span class="chip c-c" style="margin-left:auto">已选</span></div><div class="md t2" style="margin:8px 0">只对 6 个含三级以上数据的系统做联动，其余按年度推进</div><div class="sm"><span class="ok-ic">＋</span> 3 个月见效，满足检查</div><div class="sm"><span class="cr-ic">－</span> 分两期，第二年仍有投入</div><button class="btn sm" style="margin-top:12px">改选</button></div>
+  <div class="card"><div class="row"><span class="h3">C 管理措施先行</span></div><div class="md t2" style="margin:8px 0">先靠审批和季度复核，技术联动放到第二年</div><div class="sm"><span class="ok-ic">＋</span> 几乎不需要投入</div><div class="sm"><span class="cr-ic">－</span> 依赖人工，检查时说服力弱</div><button class="btn sm" style="margin-top:12px">选这个</button></div>
+ </div>
+ <div class="row" style="margin-top:16px"><button class="btn"><svg class="i"><use href="#pj"/></svg>带到会上让客户定</button><span class="t3 sm">会议模式里显示这三个选项，会后回流</span><div class="sp"></div><a class="btn pri" href="#/m4-plan">去目标方案与路线图</a></div>
+</section>
+
+<section class="pg" id="m4-plan" data-t="目标方案与实施路线图" data-g="方案评审" data-m="m4">
+ <div class="crumb"><a href="#/docs">交付件</a> › 目标方案与实施路线图</div>
+ <div class="vb"><span class="h3">目标方案与实施路线图</span><span class="t3">内部版 v0.2 · 方案与路线图两部分，导出合成一份</span><div class="sp"></div><span class="chip c-a">内部评审</span><button class="btn sm"><svg class="i"><use href="#dn"/></svg>导出 Word</button></div>
+ <div class="card"><div class="hd"><span class="h3">实施路线图</span><span class="t3 sm">程序已校验：每条建议都有“做什么、谁做、何时、怎么验收”</span></div>
+  <div class="gt">
+   <div class="hdw">建议</div><div class="hdw">Q1</div><div class="hdw">Q2</div><div class="hdw">Q3</div><div class="hdw">Q4</div><div class="hdw">Q1</div><div class="hdw">Q2</div><div class="hdw">Q3</div><div class="hdw">Q4</div><div class="hdw"></div><div class="hdw"></div><div class="hdw"></div><div class="hdw"></div>
+   <div>明确牵头部门与职责</div><div style="grid-column:span 1"><div class="gb" style="background:var(--cyan)"></div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+   <div>三级以上系统分级联动</div><div style="grid-column:span 2"><div class="gb" style="background:var(--cyan)"></div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+   <div>分级变更审批流程</div><div></div><div style="grid-column:span 1"><div class="gb" style="background:var(--cyan)"></div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+   <div>其余系统分级联动</div><div></div><div></div><div></div><div></div><div style="grid-column:span 3"><div class="gb" style="background:var(--ln2)"></div></div><div></div><div></div><div></div><div></div><div></div>
+   <div>个人信息去标识化改造</div><div></div><div style="grid-column:span 2"><div class="gb" style="background:var(--amber)"></div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+  </div>
+  <div class="row sm t3" style="margin-top:10px;gap:16px"><span><span class="dot c"></span> 第一年</span><span><span class="dot a"></span> 高风险优先</span><span><span class="dot n"></span> 第二年</span></div>
+ </div>
+</section>
+
+<section class="pg" id="m4-policy" data-t="制度包清单" data-g="方案评审" data-m="m4">
+ <div class="crumb"><a href="#/docs">交付件</a> › 制度包</div>
+ <div class="ph"><div><div class="h1">制度包</div><div class="sub">合同要求不少于 12 份；清单由方案自动选出，你确认后逐份起草</div></div><div class="sp"></div><button class="btn"><svg class="i"><use href="#pls"/></svg>从库里加</button><a class="btn pri" href="#/m4-merge"><svg class="i"><use href="#up"/></svg>导入客户批注</a></div>
+ <div class="card" style="padding:8px 12px">
+  <table class="tb"><tr><th>制度</th><th>状态</th><th>主写</th><th>客户批注</th><th>知识</th></tr>
+   <tr><td>数据安全管理总则</td><td><span class="chip c-c">客户确认中</span></td><td>许晴</td><td>第 2 轮 · 3 个部门</td><td><span class="dot k"></span></td></tr>
+   <tr><td>数据分类分级管理办法</td><td><span class="chip c-c">客户确认中</span></td><td>许晴</td><td>第 1 轮 · 冲突 2 处</td><td><span class="dot k"></span></td></tr>
+   <tr><td>数据共享与对外提供管理办法</td><td><span class="chip c-a">内部评审</span></td><td>林舟</td><td class="t3">—</td><td><span class="dot a"></span></td></tr>
+   <tr><td>数据跨境传输管理办法</td><td><span class="chip c-n">起草中</span></td><td>许晴</td><td class="t3">—</td><td><span class="dot r"></span> <span class="sm t3">只出骨架</span></td></tr>
+   <tr><td>个人信息去标识化操作规程</td><td><span class="chip c-k">定稿</span></td><td>林舟</td><td>2 轮完成</td><td><span class="dot k"></span></td></tr>
+   <tr><td class="t3">……其余 9 份</td><td></td><td></td><td></td><td></td></tr>
+  </table>
+ </div>
+ <div class="row sm t3" style="margin-top:10px;gap:16px"><span>14 份 · 定稿 4 · 客户确认中 5 · 内部评审 3 · 起草中 2</span><span class="sp"></span><span>每份都过“四件套”检查：目的、适用范围、职责、流程</span></div>
+</section>
+
+<section class="pg" id="m4-merge" data-t="客户批注合并" data-g="方案评审" data-m="m4">
+ <div class="crumb"><a href="#/m4-policy">制度包</a> › 数据分类分级管理办法 › 批注合并</div>
+ <div class="ph"><div><div class="h1">批注合并 · 第 1 轮</div><div class="sub">3 个部门返回的 Word 已按段落合并：一致的 19 处已自动采纳，冲突 2 处、批注 5 条等你处理</div></div><div class="sp"></div><span class="md t2">冲突 1 / 2</span></div>
+ <div class="row wrap" style="margin-bottom:16px;gap:8px"><span class="tag">科技部 · 分类分级办法-科技部意见.docx</span><span class="tag">风险部 · 分类分级办法(风险部).docx</span><span class="tag">法规部 · 回复-法规部.docx</span></div>
+ <div class="card">
+  <div class="hd"><span class="h3">第 4.2 条 分级变更</span><span class="chip c-a">冲突</span></div>
+  <div class="mg">
+   <div><div class="cap" style="margin-bottom:6px">科技部</div>数据级别需要调整的，由数据责任部门提出申请，<span class="del">经数据安全领导小组审批后</span><span class="ins">经信息科技部复核后</span>变更，并在 5 个工作日内更新分级目录。</div>
+   <div><div class="cap" style="margin-bottom:6px">风险部</div>数据级别需要调整的，由数据责任部门提出申请，经数据安全领导小组审批后变更，并在 <span class="del">5 个工作日</span><span class="ins">10 个工作日</span>内更新分级目录。
+    <div class="cm">风险部批注：领导小组审批不能省，监管检查会看审批记录。</div></div>
+  </div>
+  <div class="row" style="margin-top:12px"><button class="btn sm">采纳科技部</button><button class="btn sm">采纳风险部</button><button class="btn sm" style="border-color:var(--cyan);color:var(--cyan)">合并：领导小组审批 + 10 个工作日</button><button class="btn txt sm">都不采纳（写理由）</button></div>
+  <div class="imp">合并后的写法由 Agent 起草，你确认；处理结果自动进评审意见处理表</div>
+ </div>
+ <div class="card"><div class="hd"><span class="h3">批注</span><span class="t3 sm">5 条</span></div>
+  <div class="list">
+   <div class="li"><span class="tag">法规部</span><div class="grow md">第 2 条依据请补充《个人信息保护法》</div><button class="btn sm">已改</button><button class="btn txt sm">答复</button></div>
+   <div class="li"><span class="tag">科技部</span><div class="grow md">附件分级目录太细，建议只列到二级类目</div><button class="btn sm">已改</button><button class="btn txt sm">答复</button></div>
+  </div></div>
+</section>
+
+<section class="pg" id="m4-post" data-t="方案评审·会后：评审意见处理表" data-g="方案评审" data-m="m4">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 方案评审 02-04 › 会后回流</div>
+ <div class="ph"><div><div class="h1">评审意见处理表</div><div class="sub">会上意见与各部门批注汇成一张表；处理完即可定稿，表本身也交客户</div></div><div class="sp"></div><a class="btn" href="#/send">处理表放入发送包</a><button class="btn pri" onclick="toast('方案与制度包已定稿，关口“设计 → 验收”放行',1)">定稿</button></div>
+ <div class="card" style="padding:8px 12px">
+  <table class="tb"><tr><th>意见</th><th>提出</th><th>涉及</th><th>处理</th><th>说明</th></tr>
+   <tr><td>路线图第一年投入过集中</td><td>分管副行长</td><td>路线图</td><td><span class="chip c-k">采纳</span></td><td class="md t2">去标识化改造拆到 Q2、Q3</td></tr>
+   <tr><td>分级变更需领导小组审批</td><td>风险部</td><td>分类分级办法 4.2</td><td><span class="chip c-c">部分采纳</span></td><td class="md t2">保留审批，时限改 10 个工作日</td></tr>
+   <tr><td>增加数据安全考核办法</td><td>人力部</td><td>制度包</td><td><span class="chip c-n">不采纳</span></td><td class="md t2">超出合同范围，已生成变更单候选</td></tr>
+  </table>
+ </div>
+</section>
+
+<!-- ============ 结项 ============ -->
+<section class="pg" id="m5-pre" data-t="结项汇报·会前" data-g="结项汇报" data-m="m5">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 结项汇报 02-24 › 会前准备</div>
+ <div class="ph"><div><div class="h1">结项汇报</div><div class="sub">要点从定稿交付件自动取；你定汇报对象和回避话题</div></div><div class="sp"></div><a class="btn pri" href="#/send">出发送包</a></div>
+ <div class="sd">
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:12px">只有你能定</div>
+    <div class="kv"><div><div class="lb">汇报对象</div><input class="in" value="行长办公会（分管副行长主持）"></div><div><div class="lb">时长</div><input class="in" value="30 分钟"></div>
+     <div class="full"><div class="lb">回避话题</div><textarea class="in" style="min-height:60px">不点名具体部门；监管检查历史问题不展开</textarea></div></div></div>
+   <div class="card"><div class="hd"><span class="h3">预判问答</span><span class="ag">草稿 · 来源可追溯</span></div>
+    <div class="list">
+     <div class="li" style="display:block"><div class="ttl md">问：做完这些，明年监管检查能不能过？</div><div class="md t2" style="margin-top:4px">答：本项目是差距分析和整改建议，不对检查结果作结论；按路线图第一年完成后，检查关注的分级落地、审批留痕两项会有据可查。</div></div>
+     <div class="li" style="display:block"><div class="ttl md">问：第二年的投入能否压缩？</div><div class="md t2" style="margin-top:4px">答：其余系统联动可按系统重要性分批，最少可压到……</div></div>
+    </div></div>
+  </div>
+  <div class="card"><div class="h3" style="margin-bottom:8px">结项汇报 PPT</div><div class="md t2">10 页 · 项目回顾、主要发现、路线图、下一步</div><div class="ck done" style="margin-top:10px"><span class="bx"></span><span>资质边界说明在封底</span></div><div class="ck"><span class="bx"></span><span>签字人终签</span></div></div>
+ </div>
+</section>
+
+<section class="pg" id="accept" data-t="验收对照" data-g="结项汇报" data-m="m5">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 结项 › 验收</div>
+ <div class="ph"><div><div class="h1">验收对照</div><div class="sub">按合同验收标准逐条对照交付件、签字记录和外发登记</div></div><div class="sp"></div><button class="btn"><svg class="i"><use href="#dn"/></svg>导出验收单</button></div>
+ <div class="sd">
+  <div class="card" style="padding:8px 12px">
+   <table class="tb"><tr><th>合同要求</th><th>交付件</th><th>客户确认</th><th>外发记录</th><th></th></tr>
+    <tr><td>启动包</td><td>启动会 PPT 等 4 份</td><td>确认单 12-16 签回</td><td>12-08</td><td><svg class="i ok-ic"><use href="#ok"/></svg></td></tr>
+    <tr><td>调研事实清单</td><td>客户版 v2</td><td>中期汇报 01-14 确认</td><td>12-28</td><td><svg class="i ok-ic"><use href="#ok"/></svg></td></tr>
+    <tr><td>差距分析报告</td><td>客户确认版 v1</td><td>01-20 邮件确认</td><td>01-17</td><td><svg class="i ok-ic"><use href="#ok"/></svg></td></tr>
+    <tr><td>目标方案与实施路线图</td><td>定稿 v1</td><td>02-10 邮件确认</td><td>02-06</td><td><svg class="i ok-ic"><use href="#ok"/></svg></td></tr>
+    <tr><td>制度包不少于 12 份</td><td>14 份定稿</td><td>02-12 评审意见处理表</td><td>02-12</td><td><svg class="i ok-ic"><use href="#ok"/></svg></td></tr>
+    <tr><td>结项汇报</td><td>PPT v1</td><td class="t3">待会议</td><td class="t3">—</td><td><span class="dot a"></span></td></tr>
+   </table></div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:8px">验收单</div><div class="drop"><svg class="i"><use href="#up"/></svg> 拖入客户盖章扫描件</div></div>
+   <div class="note n"><svg class="i"><use href="#inf"/></svg><span>验收单签回后进入归档和数据处置；合同尾款 30% 提醒商务。</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="archive" data-t="交付归档包" data-g="结项汇报" data-m="m5">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 结项 › 归档</div>
+ <div class="ph"><div><div class="h1">交付归档包</div><div class="sub">终版交付件、签字页、外发登记和验收对照一次打包，交公司档案</div></div><div class="sp"></div><button class="btn pri"><svg class="i"><use href="#arc"/></svg>生成归档包</button></div>
+ <div class="g2">
+  <div class="card"><div class="h3" style="margin-bottom:10px">内容</div>
+   <div class="ck done"><span class="bx"></span><span>终版交付件 7 类 · 23 个文件</span></div>
+   <div class="ck done"><span class="bx"></span><span>签字页 5 份（确认单、授权书、验收单等）</span></div>
+   <div class="ck done"><span class="bx"></span><span>外发登记 41 条</span></div>
+   <div class="ck done"><span class="bx"></span><span>验收对照表</span></div>
+   <div class="ck"><span class="bx"></span><span class="t2">不含：访谈纪要、客户原始资料、内部记录</span></div></div>
+  <div class="note a"><svg class="i"><use href="#al"/></svg><span>终版交付件含客户信息，公司能否留存、留存多久要与告知书承诺一致（Q9 待法务）；在此之前，归档包同样受保留期和删除约定管理。</span></div>
+ </div>
+</section>
+
+<section class="pg" id="dispose" data-t="数据处置" data-g="结项汇报" data-m="m5">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 结项 › 数据处置</div>
+ <div class="ph"><div><div class="h1">数据处置</div><div class="sub">兑现告知书承诺：合同约定结项后 30 日内删除或返还；到期由平台自动发起</div></div><div class="sp"></div><button class="btn">生成数据处置确认书</button></div>
+ <div class="sd">
+  <div class="card" style="padding:8px 12px">
+   <table class="tb"><tr><th>客户资料</th><th>数量</th><th>处置方式</th><th>状态</th></tr>
+    <tr><td>客户提供的文件</td><td>146</td><td>删除</td><td><span class="chip c-n">03-26 到期</span></td></tr>
+    <tr><td>问卷回填</td><td>3</td><td>删除</td><td><span class="chip c-n">03-26 到期</span></td></tr>
+    <tr><td>访谈纪要与观察</td><td>18</td><td>删除</td><td><span class="chip c-n">03-26 到期</span></td></tr>
+    <tr><td>客户指定模板</td><td>1</td><td>返还</td><td><span class="chip c-a">待确认</span></td></tr>
+    <tr><td>交付件（含已签署）</td><td>23</td><td>按删除约定</td><td><span class="chip c-n">03-26 到期</span></td></tr>
+   </table></div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:8px">经验回流</div>
+    <div class="opt" style="flex-direction:column;align-items:stretch"><button class="k on">已回流（去标识后的 5 条经验）</button><button>无可回流</button><button>客户不同意回流</button></div></div>
+   <div class="note n"><svg class="i"><use href="#lck"/></svg><span>删除需项目经理确认，完成后生成确认书交客户签收。</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="retro" data-t="复盘与沉淀" data-g="结项汇报" data-m="m5">
+ <div class="crumb"><a href="#/p-home">BANK-A</a> › 结项 › 复盘</div>
+ <div class="ph"><div><div class="h1">复盘</div><div class="sub">项目数据已自动汇总；你补一两句心得，勾选要沉淀的候选</div></div><div class="sp"></div><button class="btn pri" onclick="toast('复盘已提交，5 条候选进知识中心',1)">提交</button></div>
+ <div class="g4" style="margin-bottom:16px">
+  <div class="card"><div class="cap">客户会议</div><div class="num">5</div><div class="sm t3">回流 71 项</div></div>
+  <div class="card"><div class="cap">客户异议</div><div class="num">13</div><div class="sm t3">补证 4</div></div>
+  <div class="card"><div class="cap">交付件返工</div><div class="num">2.1</div><div class="sm t3">平均轮次</div></div>
+  <div class="card"><div class="cap">延期</div><div class="num">0</div><div class="sm t3">天</div></div>
+ </div>
+ <div class="g2">
+  <div class="card"><div class="lb">心得（一两句）</div><textarea class="in" style="min-height:120px">银行客户的牵头部门分歧要在启动会就挑明，放到访谈后补充才定案，浪费了一轮。</textarea></div>
+  <div class="card"><div class="h3" style="margin-bottom:10px">沉淀候选</div>
+   <div class="ck done"><span class="bx"></span><span>问卷题 Q2.4、Q3.1、Q5.7 改写 → 银行行业版题库</span></div>
+   <div class="ck done"><span class="bx"></span><span>差距分析报告第 5 章 → 黄金样例候选（去标识）</span></div>
+   <div class="ck done"><span class="bx"></span><span>数据跨境传输管理办法 → 制度模板</span></div>
+   <div class="ck"><span class="bx"></span><span>启动会 A～G 加一项“牵头部门” → 产品基线</span></div>
+   <div class="sm t3" style="margin-top:8px">签字前的改动已自动回挂到对应知识槽位</div></div>
+ </div>
+</section>
+
+<!-- ============ 横线与设置 ============ -->
+<section class="pg" id="docs" data-t="交付件（四态）" data-g="项目横线">
+ <div class="ph"><div><div class="h1">交付件</div><div class="sub">状态统一四种：起草中、内部评审、客户确认中、定稿</div></div><div class="sp"></div><div class="seg"><button class="on">全部</button><button>我负责的</button></div></div>
+ <div class="card" style="padding:8px 12px">
+  <table class="tb"><tr><th>交付件</th><th>状态</th><th>当前版本</th><th>客户手里</th><th>下一步</th></tr>
+   <tr><td><a href="#/m1-pre">启动包</a></td><td><span class="chip c-k">定稿</span></td><td>v1</td><td>v1 · 12-08</td><td class="t3">—</td></tr>
+   <tr><td><a href="#/m2-prep">调研包</a></td><td><span class="chip c-k">定稿</span></td><td>v1</td><td>v1 · 12-10</td><td class="t3">—</td></tr>
+   <tr><td><a href="#/m2-follow">调研事实清单</a></td><td><span class="chip c-c">客户确认中</span></td><td>客户版 v2</td><td>v2 · 12-28</td><td class="md">中期汇报一并确认</td></tr>
+   <tr><td><a href="#/doc-ws">差距分析报告</a></td><td><span class="chip c-a">内部评审</span></td><td>内部版 v0.3</td><td class="t3">未发</td><td class="md">处理评审意见 3 条</td></tr>
+   <tr><td><a href="#/m4-plan">目标方案与实施路线图</a></td><td><span class="chip c-n">起草中</span></td><td>v0.1</td><td class="t3">未发</td><td class="md">中期汇报后起草</td></tr>
+   <tr><td><a href="#/m4-policy">制度包（14 份）</a></td><td><span class="chip c-n">起草中</span></td><td>—</td><td class="t3">未发</td><td class="md">方案取舍后确认清单</td></tr>
+   <tr><td><a href="#/m5-pre">结项汇报</a></td><td><span class="chip c-n">未开始</span></td><td>—</td><td class="t3">—</td><td class="t3">—</td></tr>
+  </table></div>
+</section>
+
+<section class="pg" id="data" data-t="资料（台账、通讯录、定制项）" data-g="项目横线">
+ <div class="ph"><div><div class="h1">资料</div><div class="sub">只查不干活；导入在会议的“会后回流”或“回流导入”里做</div></div><div class="sp"></div><a class="btn" href="#/m2-import"><svg class="i"><use href="#up"/></svg>回流导入</a></div>
+ <div class="row" style="margin-bottom:16px"><div class="seg"><button class="on">资料台账</button><button>合同要点卡</button><button>授权台账</button><button>通讯录</button><button>定制项与决定</button></div></div>
+ <div class="sd">
+  <div class="card" style="padding:8px 12px">
+   <table class="tb"><tr><th>清单项</th><th>提供人</th><th>状态</th><th>文件</th></tr>
+    <tr><td>R-07 数据安全管理制度</td><td>风险部</td><td><span class="chip c-k">已收</span></td><td class="md">2024 修订版（替代 2023 版）</td></tr>
+    <tr><td>R-12 数据资产清单</td><td>科技部</td><td><span class="chip c-k">已收</span></td><td class="md">附件3.xlsx</td></tr>
+    <tr><td>R-15 第三方共享协议清单</td><td>风险部</td><td><span class="chip c-r">过期 3 天</span></td><td class="t3">催办 2 次</td></tr>
+    <tr><td>R-18 出境自评估报告</td><td>科技部</td><td><span class="chip c-a">补证中</span></td><td class="t3">访谈中提及</td></tr>
+    <tr><td>R-21 网络区域划分</td><td>科技部</td><td><span class="chip c-r">已拦截</span></td><td class="md">含 IP 规划，待去除后重交</td></tr>
+   </table></div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:8px">通讯录 · 客户方</div>
+    <div class="list md"><div class="li"><div class="grow">项目负责人</div><span class="t3">信息科技部</span></div><div class="li"><div class="grow">日常接口人</div><span class="t3">信息科技部</span></div><div class="li"><div class="grow">高层汇报对象</div><span class="t3">分管副行长</span></div></div>
+    <div class="sm t3" style="margin-top:6px">接口人换人只改这里，催办和会议对象自动跟着改</div></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="plan" data-t="计划（项目经理）" data-g="项目横线">
+ <div class="ph"><div><div class="h1">计划</div><div class="sub">完整节点、关口预测和暂停平移；只给项目经理看</div></div><div class="sp"></div><button class="btn" onclick="toast('已暂停：时间线整体平移，催办暂停')"><svg class="i"><use href="#pse"/></svg>项目暂停</button><a class="btn" href="#/handover"><svg class="i"><use href="#sw"/></svg>转交</a></div>
+ <div class="card">
+  <div class="gt">
+   <div class="hdw">节点</div><div class="hdw">W1</div><div class="hdw">W2</div><div class="hdw">W3</div><div class="hdw">W4</div><div class="hdw">W5</div><div class="hdw">W6</div><div class="hdw">W7</div><div class="hdw">W8</div><div class="hdw">W9</div><div class="hdw">W10</div><div class="hdw">W11</div><div class="hdw">W12</div>
+   <div>立项与启动会 ①～⑤</div><div style="grid-column:span 2"><div class="gb" style="background:var(--ok)"></div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+   <div>现场访谈 ⑥～⑩</div><div></div><div style="grid-column:span 3"><div class="gb" style="background:var(--ok)"></div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+   <div>年终封网</div><div></div><div></div><div></div><div style="grid-column:span 1"><div class="gb" style="background:repeating-linear-gradient(45deg,var(--ln2) 0 4px,transparent 4px 8px)"></div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+   <div>中期汇报 ⑪～⑬</div><div></div><div></div><div></div><div></div><div style="grid-column:span 2"><div class="gb" style="background:var(--cyan)"></div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+   <div>方案评审 ⑭～⑰</div><div></div><div></div><div></div><div></div><div></div><div></div><div style="grid-column:span 3"><div class="gb" style="background:var(--ln2)"></div></div><div></div><div></div><div></div>
+   <div>结项 ⑱～㉑</div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div style="grid-column:span 3"><div class="gb" style="background:var(--ln2)"></div></div>
+  </div></div>
+ <div class="g3" style="margin-top:16px">
+  <div class="card"><div class="h3" style="margin-bottom:8px">关口预测</div><div class="md t2">分析 → 设计：预计 01-20 放行</div><div class="md t2">设计 → 验收：预计 02-12，<span style="color:var(--amber)">制度批注轮次偏多，可能晚 3 天</span></div></div>
+  <div class="card"><div class="h3" style="margin-bottom:8px">问题与风险</div><div class="md t2">补证 2 项未到（风险）· 高层汇报对象已定</div></div>
+  <div class="card"><div class="h3" style="margin-bottom:8px">工时</div><div class="md t3">不统计（Q12）</div></div>
+ </div>
+</section>
+
+<section class="pg" id="weekly" data-t="周报与变更单" data-g="项目横线">
+ <div class="ph"><div><div class="h1">周报与变更单</div><div class="sub">周报按节点状态自动出，你审一遍发出；回流里超出合同的项自动成为变更单候选</div></div></div>
+ <div class="g2">
+  <div class="card"><div class="hd"><span class="h3">第 5 周周报</span><span class="ag">草稿</span><div class="sp"></div><a class="btn sm" href="#/send">审完放入发送包</a></div>
+   <div class="md" style="line-height:1.75"><b>本周完成</b>：差距判定 118 项、差距分析报告初稿。<br><b>下周计划</b>：01-14 中期汇报。<br><b>需客户配合</b>：01-12 前提供 2 项补充资料。<br><b>风险</b>：补证未到将影响 5.2 节结论。</div></div>
+  <div class="card"><div class="hd"><span class="h3">变更单候选</span></div>
+   <div class="list">
+    <div class="li"><span class="chip c-a">BG-01</span><div class="grow"><div class="ttl md">制度宣贯培训 1 次</div><div class="meta">来源 启动会回流 A4 · 合同未写</div></div><button class="btn sm">批准</button><button class="btn txt sm">不立</button></div>
+    <div class="li"><span class="chip c-a">BG-02</span><div class="grow"><div class="ttl md">增加数据安全考核办法</div><div class="meta">来源 方案评审意见 · 人力部</div></div><button class="btn sm">批准</button><button class="btn txt sm">不立</button></div>
+   </div></div>
+ </div>
+</section>
+
+<section class="pg" id="handover" data-t="人员转交" data-g="项目横线">
+ <div class="ph"><div><div class="h1">转交</div><div class="sub">许晴调去其他项目，她手上的工作一键交给新人；交接摘要由 Agent 生成</div></div></div>
+ <div class="sd">
+  <div class="card"><div class="kv"><div><div class="lb">交出人</div><div class="vl">许晴 · 顾问</div></div><div><div class="lb">接手人</div><input class="in" value="赵越 · 顾问"></div></div>
+   <div class="ln"></div><div class="h3" style="margin-bottom:8px">交接摘要 <span class="ag">· 草稿</span></div>
+   <div class="md t2" style="line-height:1.75">制度包 14 份中主写 9 份：定稿 3、客户确认中 4、起草中 2。分类分级办法第 4.2 条与风险部有冲突，倾向“领导小组审批 + 10 个工作日”。客户风险部负责人重视审批留痕；口径避免“不合规”。</div></div>
+  <div class="stack"><div class="card"><div class="h3" style="margin-bottom:8px">一并转交</div><div class="ck done"><span class="bx"></span><span>待办 6 条</span></div><div class="ck done"><span class="bx"></span><span>交付件主写 9 份</span></div><div class="ck done"><span class="bx"></span><span>访谈场次 0（已结束）</span></div></div>
+   <button class="btn pri" onclick="toast('已转交给赵越',1)">确认转交</button></div>
+ </div>
+</section>
+
+<section class="pg" id="settings" data-t="项目设置（四层定制）" data-g="项目横线">
+ <div class="ph"><div><div class="h1">项目设置</div><div class="sub">定制都在这一页；只显示和默认不一样的项</div></div></div>
+ <div class="sd">
+  <div class="stack">
+   <div class="card"><div class="hd"><span class="h3">客户会议</span><span class="t3 sm">项目级 · 项目经理可改，写一句理由</span></div>
+    <table class="tb"><tr><th>会议</th><th>安排</th><th></th></tr>
+     <tr><td>启动会</td><td>12-10</td><td></td></tr><tr><td>现场访谈</td><td>12-15 ～ 12-24</td><td></td></tr>
+     <tr><td>中期汇报</td><td>01-14</td><td class="r"><button class="btn txt sm">与方案评审合并</button></td></tr>
+     <tr><td>方案评审</td><td>02-04</td><td class="r"><button class="btn txt sm">跳过</button></td></tr>
+     <tr><td>结项汇报</td><td>02-24</td><td></td></tr></table>
+    <button class="btn sm" style="margin-top:8px"><svg class="i"><use href="#pls"/></svg>加一场会</button>
+    <div class="sm t3" style="margin-top:6px">4 周以内的小项目默认 3 场：启动、中期与评审合并、结项</div></div>
+   <div class="card"><div class="hd"><span class="h3">客户级</span><span class="t3 sm">属客户资料，随项目删除</span></div>
+    <div class="kv"><div><div class="lb">报告模板</div><div class="vl md">BANK-A 指定封面与页眉（已上传）</div></div><div><div class="lb">密级标注</div><div class="vl md">每页页眉“内部资料”</div></div><div><div class="lb">术语与口径</div><div class="vl md">“不合规”→“差距” 等 6 条</div></div><div><div class="lb">交付语言</div><div class="vl md">中文</div></div></div></div>
+   <div class="card"><div class="hd"><span class="h3">项目级</span></div>
+    <div class="kv"><div><div class="lb">数据档位</div><div class="vl md">标准档（启动会已确认）</div></div><div><div class="lb">现场模式</div><div class="vl md">离线包</div></div><div><div class="lb">事实清单客户确认</div><div class="vl md">并入中期汇报（默认）</div></div><div><div class="lb">交付件</div><div class="vl md">按合同 7 类，无增减</div></div></div></div>
+  </div>
+  <div class="stack">
+   <div class="card"><div class="h3" style="margin-bottom:8px">继承自</div>
+    <div class="list md"><div class="li"><div class="grow">产品模板</div><span class="t3">DSM · 评估—设计类</span></div><div class="li"><div class="grow">公司模板</div><span class="t3">2026 版 Word / PPT 母版</span></div><div class="li"><div class="grow">内部评审</div><span class="t3">项目经理 → 专家 → 签字人</span></div></div>
+    <div class="sm t3" style="margin-top:6px">公司级和产品级在管理端改，变更走专家认可</div></div>
+  </div>
+ </div>
+</section>
+
+<section class="pg" id="strict" data-t="严格档项目：摘要卡回流（GRID-B）" data-g="项目横线" data-scope="g">
+ <div class="crumb"><a href="#/g-tasks">我的项目</a> › GRID-B</div>
+ <div class="ph"><div><div class="row"><span class="h1">GRID-B · 网络安全治理规划</span><span class="chip c-r">严格档</span><span class="chip c-n">现场：严格档现场工具</span></div><div class="sub">资料不出客户现场；平台只收客户书面同意后的去标识摘要卡，交付件一律用占位符</div></div></div>
+ <div class="sd">
+  <div class="stack">
+   <div class="card"><div class="hd"><span class="h3">启动会回流 · 摘要卡导入</span><span class="chip c-a" style="margin-left:auto">4 张待导入</span></div>
+    <div class="drop"><svg class="i"><use href="#up"/></svg> 拖入现场工具导出的 .cpcard 上传包</div>
+    <table class="tb" style="margin-top:12px"><tr><th>摘要卡</th><th>自检</th><th>客户同意</th></tr>
+     <tr><td>【单位A】组织范围与职责</td><td><span class="chip c-k">通过</span></td><td>同意书 GRID-B-01</td></tr>
+     <tr><td>【系统1】～【系统6】范围</td><td><span class="chip c-k">通过</span></td><td>同意书 GRID-B-01</td></tr>
+     <tr><td>访谈安排</td><td><span class="chip c-a">含疑似人名 1 处</span></td><td>—</td></tr>
+    </table></div>
+  </div>
+  <div class="stack">
+   <div class="note r"><svg class="i"><use href="#lck"/></svg><span>严格档下：没有“导入客户资料”入口；离线包换成现场工具；发送包只含占位符版本，真名在现场工作文件里替换。</span></div>
+   <div class="card"><div class="h3" style="margin-bottom:8px">会议节奏不变</div><div class="md t2">同样是 5 场会、会前 / 会上 / 会后三格，只是回流来源换成摘要卡。</div></div>
+  </div>
+ </div>
+</section>
+
+</main></div>
+
+<div class="toast" id="toast"><span id="tmsg"></span><button class="btn txt sm" id="tundo" onclick="hideToast()"><svg class="i"><use href="#und"/></svg>撤销</button></div>
+
+<div class="demo no-print"><span class="lab">演示控件</span><button class="btn sm" onclick="step(-1)">‹ 上一屏</button><span id="dpos" class="t3"></span><b id="dttl"></b><button class="btn sm" onclick="step(1)">下一屏 ›</button><button class="btn sm" onclick="idx(1)">目录</button></div>
+<div class="idx no-print" id="idx" onclick="if(event.target===this)idx(0)"><div class="box">
+ <div class="row" style="margin-bottom:14px"><span class="h2">全部页面</span><span class="t3 sm">按顾问实际作业顺序；虚拟客户 BANK-A，演示日为 2027-01-08</span><div class="sp"></div><button class="btn txt sm" onclick="idx(0)"><svg class="i"><use href="#x"/></svg></button></div>
+ <div class="cols" id="idxc"></div>
+ <div class="dn" style="margin:12px 0 0">紫色虚线框是演示控件，不属于产品界面。浅色纸面与会议投屏为新增场景表面，待负责人确认（Q8）。</div>
+</div></div>
+<script>
+var RM=[
+ ["m0","立项","12-07","k",[["p-new","新建项目与合同包"],["p-contract","合同要点卡与团队"],["p-kb","知识预检"]]],
+ ["m1","启动会","12-10","k",[["#会前"],["m1-pre","启动包与请您确认"],["send","发送包与外发登记"],["#会上"],["m1-meet","会议模式（投屏）"],["m1-offline","离线确认表"],["#会后"],["m1-post","会后回流"],["m1-min","两版纪要"],["auth","授权书与确认单签回"]]],
+ ["m2","现场访谈","12-15","k",[["#会前"],["m2-prep","调研准备"],["m2-pack","离线包"],["#会上"],["m2-interview","逐题记录"],["m2-daily","驻场日报"],["#会后"],["m2-import","回流导入"],["m2-follow","访谈后补充"]]],
+ ["m3","中期汇报","01-14","c",[["#会前"],["m3-judge","差距判定"],["doc-ws","差距分析报告"],["expert","专家审阅包"],["m3-pre","汇报材料"],["#会后"],["m3-post","异议处理"]]],
+ ["m4","方案评审","02-04","n",[["#会前"],["m4-choice","方案取舍"],["m4-plan","目标方案与路线图"],["m4-policy","制度包"],["m4-merge","批注合并"],["#会后"],["m4-post","评审意见处理表"]]],
+ ["m5","结项汇报","02-24","n",[["#会前"],["m5-pre","结项汇报"],["#会后收尾"],["accept","验收对照"],["archive","归档包"],["dispose","数据处置"],["retro","复盘"]]]];
+var PX=[["docs","交付件"],["data","资料"],["plan","计划"],["weekly","周报与变更单"],["handover","转交"],["settings","项目设置"]];
+var ORDER=["g-tasks","p-new","p-contract","p-kb","p-home","m1-pre","send","m1-meet","m1-offline","m1-post","m1-min","auth","m2-prep","m2-pack","m2-interview","m2-daily","m2-import","m2-follow","m3-judge","doc-ws","expert","m3-pre","m3-post","m4-choice","m4-plan","m4-policy","m4-merge","m4-post","m5-pre","accept","archive","dispose","retro","docs","data","plan","weekly","handover","settings","strict"];
+var cur="g-tasks";
+function $(s){return document.querySelector(s)}
+function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s))}
+function meetOf(id){var m=null;RM.forEach(function(r){r[4].forEach(function(x){if(x[0]==id)m=r;});});return m;}
+function rail(id){
+ var m=meetOf(id),h='<div class="cap" style="padding:0 8px 8px">客户会议</div>';
+ RM.forEach(function(r){var open=(m&&m[0]==r[0]);var first=r[4].filter(function(x){return x[0].charAt(0)!="#";})[0][0];
+  h+='<div class="rm'+(open?' cur':'')+'" data-go="'+(open?"p-home":first)+'"><span class="dot '+r[3]+'"></span>'+r[1]+'<span class="when">'+r[2]+'</span></div>';
+  if(open)r[4].forEach(function(x){h+=x[0].charAt(0)=="#"?'<div class="rph">'+x[0].slice(1)+'</div>':'<div class="ri'+(x[0]==id?' on':'')+'" data-go="'+x[0]+'">'+x[1]+'</div>';});});
+ h+='<div class="cap" style="padding:20px 8px 8px">项目</div>';
+ h+='<div class="rm'+(id=="p-home"?' cur':'')+'" data-go="p-home">项目主页</div>';
+ PX.forEach(function(x){h+='<div class="rm'+(id==x[0]?' cur':'')+'" data-go="'+x[0]+'">'+x[1]+'</div>';});
+ $("#rail").innerHTML=h;}
+function show(id){
+ var p=document.getElementById(id);if(!p||!p.classList.contains("pg")){id="g-tasks";p=document.getElementById(id);}
+ cur=id;$$(".pg").forEach(function(x){x.classList.toggle("on",x===p);});
+ var g=p.getAttribute("data-scope")=="g";
+ $("#phd").style.display=g?"none":"";$("#body").classList.toggle("norail",g);
+ if(!g)rail(id);
+ var tab="home";if(["docs","doc-ws","m4-plan","m4-policy","m4-merge"].indexOf(id)>=0)tab="docs";
+ if(["data","settings"].indexOf(id)>=0)tab="data";if(["plan","weekly","handover"].indexOf(id)>=0)tab="plan";
+ $$(".tabs a").forEach(function(a){a.classList.toggle("on",a.getAttribute("data-tab")==tab);});
+ var mine=(id=="g-tasks"||id=="expert");
+ $$(".tn a").forEach(function(a){var k=a.getAttribute("data-nav");a.classList.toggle("on",(k=="g-tasks"&&mine)||(k=="proj"&&!mine));});
+ var i=ORDER.indexOf(id);$("#dpos").textContent=(i+1)+" / "+ORDER.length;$("#dttl").textContent=p.getAttribute("data-t");
+ $$("#idxc div[data-go]").forEach(function(d){d.classList.toggle("on",d.getAttribute("data-go")==id);});
+ window.scrollTo(0,0);
+ if(hid()!=id)history.replaceState(null,"","#/"+id);}
+function hid(){return location.hash.replace(/^#\/?/,"");}
+function step(d){var i=ORDER.indexOf(cur)+d;if(i<0||i>=ORDER.length)return;location.hash="/"+ORDER[i];}
+function idx(o){$("#idx").classList.toggle("on",!!o);}
+(function(){var gs={},go=[];ORDER.forEach(function(id){var p=document.getElementById(id),g=p.getAttribute("data-g");if(!gs[g]){gs[g]=[];go.push(g);}gs[g].push([id,p.getAttribute("data-t")]);});
+ var h="",n=0;go.forEach(function(g){h+='<div class="grp"><div class="cap">'+g+'</div>';gs[g].forEach(function(x){n++;h+='<div data-go="'+x[0]+'">'+n+'. '+x[1]+'</div>';});h+='</div>';});
+ $("#idxc").innerHTML=h;})();
+var tt;function toast(m,u){$("#tmsg").textContent=m;$("#tundo").style.display=u?"":"none";$("#toast").classList.add("on");clearTimeout(tt);tt=setTimeout(hideToast,3200);}
+function hideToast(){$("#toast").classList.remove("on");}
+function mt(i){$("#min0").style.display=i?"none":"";$("#min1").style.display=i?"":"none";}
+function regen(){var e=$("#regen");e.innerHTML='<div class="skel" style="width:96%"></div><div class="skel" style="width:88%"></div><div class="skel" style="width:70%"></div>';
+ setTimeout(function(){e.innerHTML='对照《金融数据安全 数据安全分级指南》，两家分行沿用总行分级标准符合集中管理要求；主要差距在于分级结果未与访问控制联动：已标注为三级及以上的数据，仍有 6 个系统沿用通用访问权限<span class="cite">[4]</span>（系统清单见附录）。此外，分级变更缺少审批与留痕流程<span class="cite">[5]</span>。';e.style.animation="fi .2s ease-out";toast("5.2 已按新定案重写，改动 2 处",1);},900);}
+document.addEventListener("click",function(e){
+ var g=e.target.closest("[data-go]");if(g){location.hash="/"+g.getAttribute("data-go");idx(0);return;}
+ var b=e.target.closest(".opt button");if(b){var s=Array.prototype.slice.call(b.parentNode.children);s.forEach(function(x){x.classList.remove("on");});
+  if(!/\b(k|c|a)\b/.test(b.className))b.classList.add(["k","c","a"][Math.min(s.indexOf(b),2)]);b.classList.add("on");
+  var r=b.closest(".fb");if(r&&r.parentNode.id=="fblist"){$$("#fblist .fb").forEach(function(x){x.classList.toggle("cur",x===r);});}return;}
+ var sg=e.target.closest(".seg button");if(sg){Array.prototype.forEach.call(sg.parentNode.children,function(x){x.classList.toggle("on",x===sg);});return;}
+ var pb=e.target.closest(".pjb");if(pb){Array.prototype.forEach.call(pb.parentNode.children,function(x){x.classList.toggle("on",x===pb);});}
+});
+document.addEventListener("keydown",function(e){
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=="k"){e.preventDefault();idx(1);return;}
+ if(e.key=="Escape"){idx(0);return;}
+ var t=e.target.tagName;if(t=="INPUT"||t=="TEXTAREA")return;
+ if(cur=="m1-post"){var rows=$$("#fblist .fb"),c=rows.indexOf($("#fblist .fb.cur"));
+  if(e.key=="j"||e.key=="k"){c=Math.max(0,Math.min(rows.length-1,c+(e.key=="j"?1:-1)));rows.forEach(function(x,i){x.classList.toggle("cur",i==c);});rows[c].scrollIntoView({block:"nearest"});return;}
+  if("123".indexOf(e.key)>=0&&c>=0){rows[c].querySelectorAll(".opt button")[+e.key-1].click();var n=$("#fbn");if(n.textContent<36)n.textContent=+n.textContent+1;
+   if(c<rows.length-1){rows.forEach(function(x,i){x.classList.toggle("cur",i==c+1);});}return;}}
+ if(e.key=="ArrowRight")step(1);if(e.key=="ArrowLeft")step(-1);
+});
+window.addEventListener("hashchange",function(){show(hid());});
+if("scrollRestoration" in history)history.scrollRestoration="manual";show(hid()||"g-tasks");
+</script>
+</body></html>
