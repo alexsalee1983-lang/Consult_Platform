@@ -250,6 +250,7 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/post-interview", None), (200, 404, 403, 403, 403)),   # 六期 A110 访谈后补充
     (("GET", "/api/projects/GRID-B/post-interview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/post-interview/p:1", {"choice": "confirm"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/gap-judgement/reasons", None), (404, 404, 403, 403, 403)),   # #818
     (("POST", "/api/projects/BANK-A/cards/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/cards/999999/spot-check", {"passed": False}), (404, 404, 403, 403, 403)),
     # 三期 A15 写稿助手：项目成员可用（演示模式流式返回），非成员 404
@@ -360,6 +361,10 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/meetings/999999/items/1", {"result": "confirm"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meetings/999999/preview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/confirm", None), (404, 404, 403, 403, 403)),
+    # 启动包会前版（六期 A102）：成员可看可下载，非成员 404
+    (("GET", "/api/projects/BANK-A/kickoff-pack", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/kickoff-pack", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/kickoff-pack/notice", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meeting-events", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/meeting-events", None), (404, 404, 403, 403, 403)),
     # 项目画像与“只有你知道的”（五期 A56）：成员可看可填，非成员 404；字段与机密级检测在 test_project_profile 里测

@@ -321,8 +321,8 @@ export const api = {
   },
   // 结项复盘（四期 A38）：预览去标识结果 → 提交知识中心；或“本项目无可沉淀”写理由
   retroPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/retro/preview`, { method: "POST" }),
-  retroSubmit: (code, items) =>
-    request(`/api/projects/${encodeURIComponent(code)}/retro/submit`, { method: "POST", body: JSON.stringify({ items }) }),
+  retroSubmit: (code, items, note = "") =>
+    request(`/api/projects/${encodeURIComponent(code)}/retro/submit`, { method: "POST", body: JSON.stringify({ items, note }) }),
   retroSkip: (code, reason) =>
     request(`/api/projects/${encodeURIComponent(code)}/retro/skip`, { method: "POST", body: JSON.stringify({ reason }) }),
   projectDeletions: (code) => request(`/api/projects/${encodeURIComponent(code)}/deletions`),
@@ -550,6 +550,14 @@ export const api = {
   postInterviewAnswer: (code, qid, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/post-interview/${encodeURIComponent(qid)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A112 / #818 差距判定清单：默认只看“需你看”；人点选判定（judge）或再补证（evidence）；后台补理由
+  gapJudgement: (code, all = false) =>
+    request(`/api/projects/${encodeURIComponent(code)}/gap-judgement${all ? "?all=true" : ""}`),
+  gapJudge: (code, fid, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/gap-judgement/${encodeURIComponent(fid)}`,
+      { method: "POST", body: JSON.stringify(body) }),
+  gapReasons: (code) =>
+    request(`/api/projects/${encodeURIComponent(code)}/gap-judgement/reasons`, { method: "POST" }),
   clientFeedback: (code, dcode, items) =>   // items: [{section: 章号或 null, text}]
     request(`${dpath(code, dcode)}/client-feedback`, { method: "POST", body: JSON.stringify({ items }) }),
   batchCandidates: () => request("/api/deliverables/batch-sign"),
