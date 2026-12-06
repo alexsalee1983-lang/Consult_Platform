@@ -10,15 +10,12 @@ POST /api/projects/{code}/analysis-desk/findings/{fid}                 五期 A7
 GET  /api/projects/{code}/gap-judgement?all=                          六期 A112 差距判定清单：默认只看“需你看”，附发现卡（gap_judgement.py）
 POST /api/projects/{code}/gap-judgement/reasons                        #818 后台请依据与差距分析 Agent 补“需你看”理由（202）
 POST /api/projects/{code}/gap-judgement/{fid}                          六期 A112 人点选判定或再补证
-<<<<<<< HEAD
 GET  /api/projects/{code}/tradeoffs                                    六期 A114 方案取舍：已知约束、取舍题、已定结果（tradeoffs.py）
 POST /api/projects/{code}/tradeoffs/generate                           六期 A114 Agent 逐题给 2～3 个选项与利弊（后台任务）
 GET  /api/projects/{code}/tradeoffs/{id}/preview?choice=               六期 A114 选某项对 D5 / D6 / D7 的影响预览（不落库）
 POST /api/projects/{code}/tradeoffs/{id}                               六期 A114 人选并可写一句理由
-=======
 GET  /api/projects/{code}/post-interview                               六期 A110 访谈后补充：矛盾定案、口径敏感点、低置信确认、启动会待定项
 POST /api/projects/{code}/post-interview/{qid}                         六期 A110 逐题选定（含再补证、改为…），结果进决定记录（post_interview.py）
->>>>>>> origin/main
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/kb-suggest?q=   编辑器知识侧栏：条款、公司做法、黄金样例
 
 规则见 app/project/word_return.py、card_evidence.py、kb_suggest.py。
@@ -33,11 +30,8 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..kb import search
 from ..models import Confirmation, User
-<<<<<<< HEAD
-from ..project import analysis_desk, card_cap, card_evidence, card_model, gap_judgement, kb_suggest, tradeoffs, word_return
-=======
-from ..project import analysis_desk, card_cap, card_evidence, card_model, gap_judgement, kb_suggest, post_interview, word_return
->>>>>>> origin/main
+from ..project import (analysis_desk, card_cap, card_evidence, card_model, gap_judgement, kb_suggest, post_interview,
+                       tradeoffs, word_return)
 from ..project import deliverables as dsvc
 
 router = APIRouter(prefix="/api/projects", tags=["consultant-aids"], dependencies=[Depends(require_business)])
@@ -138,7 +132,6 @@ def gap_judgement_act(code: str, fid: str, body: GapJudgeIn, db: Session = Depen
         raise HTTPException(e.status, e.detail) from e
 
 
-<<<<<<< HEAD
 @router.get("/{code}/tradeoffs")
 def tradeoffs_view(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     return tradeoffs.view(db, project_for_member(db, code, user))
@@ -170,7 +163,9 @@ def tradeoffs_choose(code: str, cid: int, body: TradeoffIn, db: Session = Depend
     try:
         return tradeoffs.question_out(tradeoffs.choose(db, user, p, cid, body.choice, body.reason))
     except tradeoffs.TradeoffError as e:
-=======
+        raise HTTPException(e.status, e.detail) from e
+
+
 @router.get("/{code}/post-interview")
 def post_interview_view(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     return post_interview.view(db, project_for_member(db, code, user))
@@ -188,7 +183,6 @@ def post_interview_answer(code: str, qid: str, body: PostInterviewIn, db: Sessio
     try:
         return post_interview.answer(db, user, p, qid, body.choice, body.value)
     except post_interview.PostInterviewError as e:
->>>>>>> origin/main
         raise HTTPException(e.status, e.detail) from e
 
 

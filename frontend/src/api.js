@@ -556,6 +556,13 @@ export const api = {
   postInterviewAnswer: (code, qid, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/post-interview/${encodeURIComponent(qid)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A114 方案取舍：已知约束 + 取舍题（选项含利弊与 D5/D6/D7 影响）；Agent 出题走后台任务；body: {choice, reason}
+  tradeoffs: (code) => request(`/api/projects/${encodeURIComponent(code)}/tradeoffs`),
+  tradeoffsGenerate: (code) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/generate`, { method: "POST" }),
+  tradeoffChoose: (code, id, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}`,
+      { method: "POST", body: JSON.stringify(body) }),
   // 六期 A112 / #818 差距判定清单：默认只看“需你看”；人点选判定（judge）或再补证（evidence）；后台补理由
   gapJudgement: (code, all = false) =>
     request(`/api/projects/${encodeURIComponent(code)}/gap-judgement${all ? "?all=true" : ""}`),

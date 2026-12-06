@@ -19,6 +19,7 @@ import Retention from "../components/Retention.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
+import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
 
@@ -243,7 +244,7 @@ export function InputPage({ code }) {
   );
 }
 
-// 分析页 = 访谈后补充（六期 A110，有题才显示）+ 专家判断台（五期 A74）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
+// 分析页 = 访谈后补充（六期 A110，有题才显示）+ 专家判断台（五期 A74）+ 方案取舍（六期 A114）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
 export function AnalysisPage({ code }) {
   const { p, error } = useProject(code);
   if (!p) return <Loading error={error} />;
@@ -253,6 +254,7 @@ export function AnalysisPage({ code }) {
       <PostInterview code={p.code} />
       <AnalysisDesk code={p.code} />
       <GapJudgement code={p.code} />
+      <Tradeoffs code={p.code} />
     </>
   );
 }
