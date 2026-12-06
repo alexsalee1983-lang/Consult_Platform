@@ -196,6 +196,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/analysis-desk/findings/F-01"),
     ("GET", "/api/projects/BANK-A/gap-judgement"),   # 六期 A112 差距判定清单
     ("POST", "/api/projects/BANK-A/gap-judgement/F-01"),
+    ("GET", "/api/projects/BANK-A/post-interview"),   # 六期 A110 访谈后补充
+    ("POST", "/api/projects/BANK-A/post-interview/p:1"),
     ("POST", "/api/projects/BANK-A/gap-judgement/reasons"),   # #818 Agent 补理由
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
