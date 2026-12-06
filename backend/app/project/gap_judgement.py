@@ -100,9 +100,11 @@ def _reasons_key(project: Project) -> str:
 def _agent_reasons(project: Project) -> dict[str, str]:
     if not storage.enabled():
         return {}
+    from minio.error import S3Error
+
     try:
         data = json.loads(storage.get("project", _reasons_key(project)))
-    except (storage.StorageError, KeyError, ValueError):
+    except (storage.StorageError, S3Error, KeyError, ValueError):  # 尚未生成说明（NoSuchKey）按无说明处理
         return {}
     return {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(data, dict) else {}
 
