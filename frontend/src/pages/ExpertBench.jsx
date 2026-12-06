@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { TopBar } from "../components/common.jsx";
 import { applyPreview, buildAnswer, CHOICE_LABELS, previewTexts, problems } from "../bench/answers.js";
@@ -178,6 +178,7 @@ export default function ExpertBench() {
   const [view, setView] = useState("cards");
   const [showProfile, setShowProfile] = useState(false);
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const focus = Number(params.get("v")) || 0;
   const load = useCallback(() => { api.benchCards().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
@@ -188,14 +189,24 @@ export default function ExpertBench() {
   const today = [...picked, ...d.cards.filter((c) => !c.folded && c.version_id !== focus)];
   const later = d.cards.filter((c) => c.folded && c.version_id !== focus);
   const list = (rows) => rows.map((c) => <BenchCard key={c.version_id} card={c} plain={d.plain} onDone={finished} />);
+  // 六期 A97（总成 2.3）：从任务卡进来就是这一张卡的认可页，办完回我的任务（重算收卡）
+  if (focus > 0) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <TopBar cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title="认可 / 改稿" />
+        {picked.length
+          ? picked.map((c) => <BenchCard key={c.version_id} card={c} plain={d.plain} onDone={() => navigate("/my-tasks")} />)
+          : <section className="pnl pad sub">这条已处理或已不在你的待审里。<Link className="btn sm" to="/my-tasks">回我的任务</Link></section>}
+      </div>
+    );
+  }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <TopBar cap="一题一答，Agent 已经起好草稿，你只做判断" title="专家工作台" />
       <div className="row" style={{ gap: 6 }}><Link className="btn sm" to="/my-tasks">回我的任务</Link>
         <button className={view === "cards" ? "btnp sm" : "btn sm"} aria-pressed={view === "cards"} onClick={() => setView("cards")}>逐条看</button>
         <button className={view === "groups" ? "btnp sm" : "btn sm"} aria-pressed={view === "groups"} onClick={() => setView("groups")}>按组成批认可</button>
-        <button className="btn sm" onClick={() => setShowProfile((v) => !v)}>{showProfile ? "收起我的专长" : "我的专长"}</button>
-        {focus > 0 && !picked.length && <span className="sub">这条已处理或已不在你的待审里。</span>}</div>
+        <button className="btn sm" onClick={() => setShowProfile((v) => !v)}>{showProfile ? "收起我的专长" : "我的专长"}</button></div>
       {showProfile && <ProfilePanel />}
       {view === "groups" && <GroupView onChanged={load} />}
       <div className="sub">今天先看这 {today.length} 条（每日 {d.quota} 条）。不确定的就选“不确定”，这条会留着不定。</div>

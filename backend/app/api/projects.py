@@ -233,6 +233,7 @@ class RetroItemIn(BaseModel):
 
 class RetroSubmitIn(BaseModel):
     items: list[RetroItemIn] = Field(default_factory=list, max_length=closeout.ITEMS_MAX)
+    note: str = Field(default="", max_length=closeout.NOTE_MAX * 2)   # 六期 A121 心得，去标识后再按 NOTE_MAX 卡
 
 
 @router.post("/projects/{code}/retro/preview")
@@ -251,7 +252,7 @@ def retro_submit(code: str, body: RetroSubmitIn, db: Session = Depends(get_db),
     """四期 A38 结项复盘第 2 步：预览后提交知识中心，经投料箱以项目沉淀投料（项目经理确认去标识）。"""
     p = project_for_member(db, code, user)
     try:
-        return closeout.submit(db, user, p, [i.model_dump() for i in body.items])
+        return closeout.submit(db, user, p, [i.model_dump() for i in body.items], body.note)
     except closeout.CloseoutError as e:
         raise HTTPException(e.status, e.detail) from None
 

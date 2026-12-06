@@ -42,7 +42,7 @@ from ..project import outward
 from ..project import outputs as outputs_svc
 from ..project import provenance
 from ..project import forms as forms_svc
-from ..project import contract_checks, intake, kb_impact, kb_writable, loops
+from ..project import contract_checks, intake, kb_impact, kb_precheck, kb_writable, loops
 from ..products import config as product_config
 from ..services import quality_incidents
 
@@ -165,8 +165,9 @@ class KnowledgeUpdate(BaseModel):
     section_title: str
     section_version: int
     doc_id: str
-    change: str                  # updated 条目发布了新版本 / retired 条目已下线
+    change: str                  # updated 条目发布了新版本 / retired 条目已下线 / basis 挂的控制项上依据换版（B67）
     current_version: int | None
+    control_ids: list[str] = []  # 六期 B67：change=basis 时，本章与换版依据共同挂的控制项
 
 
 class Score(BaseModel):
@@ -210,10 +211,35 @@ def knowledge_updates(code: str, db: Session = Depends(get_db), user: User = Dep
     return kb_impact.project_updates(db, project_for_member(db, code, user))
 
 
+@router.get("/{code}/control-refs/{control_id}")
+def control_refs(code: str, control_id: str, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)) -> list[dict]:
+    """六期 B67：本项目哪些章节挂了该控制项（项目成员，非成员 404）。"""
+    return kb_impact.control_sections(db, project_for_member(db, code, user), control_id)
+
+
 @router.get("/{code}/kb-line")
 def kb_line(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     """六期 A91：项目页一行“知识 N 章不能写 · 客户资料 N 项未到”（项目成员，非成员 404）。"""
     return kb_writable.project_line(db, project_for_member(db, code, user))
+
+
+@router.get("/{code}/kb-precheck")
+def kb_precheck_view(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A101：知识预检——章节可写状态、哪天要用与来源、已推入导入计划的缺口状态（项目成员，非成员 404）。"""
+    return kb_precheck.view(db, project_for_member(db, code, user))
+
+
+@router.post("/{code}/kb-precheck/fill")
+def kb_precheck_fill(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A101：生成补齐——本项目缺口倒排期限推入缺口池（只给本项目项目经理）。"""
+    p = project_for_member(db, code, user)
+    m = db.get(ProjectMember, (p.id, user.id))
+    if m is None or m.project_role != PROJECT_MANAGER:
+        audit.record(db, actor=user.username, action="project.kb_precheck.fill", result="denied",
+                     project_code=p.code, reason="not_manager")
+        raise HTTPException(403, "只有本项目的项目经理能生成补齐")
+    return kb_precheck.fill(db, p, user)
 
 
 @router.get("/{code}/deliverables/{dcode}/kb-writable")

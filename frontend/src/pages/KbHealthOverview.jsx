@@ -3,19 +3,16 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellKey, cellState, cellTitle, mockCell, mockOverview,
+import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellKey, cellState, cellTitle, mockCell, mockOverview,
   parseCellKey, rateTone, reasonText, trendText, versionMarks } from "../kbHealth.js";
 
 // 六期 A64（含 A98）健康总览（docs/知识健康口径v3.3.md 第四节，示意 design/screens/32 A～C）：
 // 首屏一个数（近期可写率，旁附需求已定义率）+ 趋势（口径变更标记、预计日区间）+ 产品 × 12 域热力图 + 行业 / 地域 / 产品筛选；
 // 红线指标异常才出横幅；点格子开右侧抽屉看卡在哪、要人做的、依据条款清单 n/m 与槽位明细、去补。
-// 数据只取 B70 对账（/api/kb/health/overview、/cell）；接口未上线（404）时用示意数据并标明。
+// 数据只取 B70 对账（/api/kb/health/overview、/cell），接口报错照实显示错误；示意数据只在演示模式（?demo=1）用并标明。
 // 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识够不够支撑差距分析与整改建议。
 const FILTER_KEYS = ["industry", "region", "product"];
 
-function orMock(promise, mock) {
-  return promise.catch((e) => { if (e?.status === 404) return mock(); throw e; });
-}
 
 const mmdd = (d) => (d || "").slice(5);
 
@@ -140,18 +137,19 @@ export default function KbHealthOverview() {
   const [cell, setCell] = useState(null);
   const sel = parseCellKey(params.get("cell"));
   const selKey = sel ? cellKey(...sel) : "";
+  const demo = params.get("demo") === "1";
 
   useEffect(() => {
     const f = JSON.parse(qKey);
-    orMock(api.kbHealthOverview(f), () => mockOverview(f)).then(setD).catch(setError);
-  }, [qKey]);
+    (demo ? Promise.resolve(mockOverview(f)) : api.kbHealthOverview(f)).then(setD).catch(setError);
+  }, [qKey, demo]);
   useEffect(() => {
     setCell(null);
     if (!selKey) return;
     const [product, domain] = parseCellKey(selKey);
     const f = { ...JSON.parse(qKey), product, domain };
-    orMock(api.kbHealthCell(f), () => mockCell(f)).then(setCell).catch(setError);
-  }, [selKey, qKey]);
+    (demo ? Promise.resolve(mockCell(f)) : api.kbHealthCell(f)).then(setCell).catch(setError);
+  }, [selKey, qKey, demo]);
 
   const update = useCallback((k, v) => {
     const next = new URLSearchParams(params);
@@ -169,13 +167,13 @@ export default function KbHealthOverview() {
     <>
       {(d.banners || []).map((b) => (
         <div key={b.kind} role="alert" className="pnl pad row" style={{ borderColor: "var(--crim)", background: "var(--crim-d)", color: "var(--crim)", justifyContent: "space-between" }}>
-          <span>⚠ {b.text}</span>{b.to && <Link to={b.to}>去处理 →</Link>}
+          <span>⚠ {b.text}</span>{(b.to || BANNER_LINKS[b.kind]) && <Link to={b.to || BANNER_LINKS[b.kind]}>去处理 →</Link>}
         </div>
       ))}
       <section className="pnl pad" aria-label="健康总览">
         <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
           <Filters d={d} q={q} set={update} />
-          {d.mock && <span className="chip c-a" title="B70 对账接口上线后自动换成真实数据">示意数据 · 对账接口未上线</span>}
+          {d.mock && <span className="chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
         </div>
         <div className="sub">近期可写率（按近期 {d.recent?.projects ?? 0} 个项目、{d.recent?.opportunities ?? 0} 个商机各自的行业与地域计算）</div>
         <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="近期可写率">

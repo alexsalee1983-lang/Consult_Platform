@@ -1,7 +1,7 @@
 // 六期 A90、A91：知识可写标识的显示口径
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { kbLineLink, kbLineText, sectionMark } from "./kbWritable.js";
+import { kbLineLink, kbLineText, precheckPending, precheckText, sectionMark } from "./kbWritable.js";
 
 const view = { product: "SOC", sections: [
   { seq: 1, status: "blocked", slots: [{ slot: "d4-basis", layer: "依据", state: "missing", reasons: ["没有"] }], weak_refs: [] },
@@ -27,4 +27,15 @@ test("项目页一行：知识与客户资料分开", () => {
   assert.equal(kbLineText({ ...line, defined: false }), "知识：需求未定义 · 客户资料：3 项未到");
   assert.equal(kbLineText(null), "");
   assert.equal(kbLineLink(line), "/kb/health?product=SOC&industry=%E9%93%B6%E8%A1%8C");
+});
+
+test("A101 知识预检回显：未推入、已推入、已补齐", () => {
+  const gaps = [{ key: "a", pushed: false, state: "pending" }, { key: "b", pushed: false, state: "pending" }];
+  const pre = { defined: true, need_by: "2027-03-01", pushed: 0, gaps };
+  assert.equal(precheckText(pre), "补齐：2 项缺口未推入 · 需在 2027-03-01 前");
+  assert.equal(precheckPending(pre), true);
+  const done = { ...pre, pushed: 2, gaps: [{ key: "a", pushed: true, state: "open" }, { key: "b", pushed: true, state: "closed" }] };
+  assert.equal(precheckText(done), "补齐：2/2 项已推入导入计划，1 项已补齐 · 需在 2027-03-01 前");
+  assert.equal(precheckPending(done), false);
+  assert.equal(precheckText({ defined: false, gaps: [] }), "");
 });
