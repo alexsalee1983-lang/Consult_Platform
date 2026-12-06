@@ -172,11 +172,12 @@ def _levels(db: Session, ids: set[int]) -> dict[int, int | None]:
     """切片所属条目的来源权威等级（B27 最小版，按依据字段推断；不读正文）。"""
     if not ids:
         return {}
-    rows = db.execute(select(KbChunk.id, KbVersion.ref_document, KbVersion.ref_code, KbVersion.source_type, KbItem.layer)
+    rows = db.execute(select(KbChunk.id, KbVersion.ref_document, KbVersion.ref_code, KbVersion.source_type, KbItem.layer,
+                             KbItem.knowledge_kind)
                       .join(KbVersion, KbChunk.version_id == KbVersion.id).join(KbItem, KbVersion.item_id == KbItem.id)
                       .where(KbChunk.id.in_(ids))).all()
-    return {cid: authority.infer_level(ref_document=d, ref_code=c, source_type=t, layer=layer)
-            for cid, d, c, t, layer in rows}
+    return {cid: authority.infer_level(ref_document=d, ref_code=c, source_type=t, layer=layer, knowledge_kind=k)
+            for cid, d, c, t, layer, k in rows}
 
 
 def _tiebreak(ranked: list[tuple[int, float]], levels: dict[int, int | None]) -> list[int]:
