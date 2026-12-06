@@ -209,3 +209,12 @@ def survey_pack(code: str) -> dict:
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         return survey.build_pack(db, User(username="platform"), p)
+
+
+@pytest.fixture()
+def no_kb_slots(monkeypatch):
+    """#751：产品配置有了新格式槽位后，空知识库的项目会出“知识⛔不能写”可驳回阻断（A90）；
+    只测签署 / 审阅链的模块用它把对账需求置空（需求未定义，不出知识可写问题），知识可写本身见 test_kb_writable。"""
+    from app.project import kb_writable
+
+    monkeypatch.setattr(kb_writable.reconcile, "demands", lambda: {})

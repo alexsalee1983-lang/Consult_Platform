@@ -3,6 +3,10 @@
 from .test_quality import BODY1, BODY2, _draft, _review, _url, model, team  # noqa: F401
 from .test_review_issues import HEAD, ROW_A, ROW_B, ROW_C, _codes, _ledger
 
+import pytest  # noqa: E402
+
+pytestmark = pytest.mark.usefixtures("no_kb_slots")   # #751：签署 / 审阅链不受仓库槽位与空知识库影响
+
 
 def _user_msg(model) -> str:  # noqa: F811
     return model.requests[-1]["messages"][-1]["content"]
