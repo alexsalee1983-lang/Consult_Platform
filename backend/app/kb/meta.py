@@ -64,7 +64,7 @@ DOC_TYPES = {
 }
 # 知识类型（三期 B35 最小版，知识区迁移 k0017）：公司做法、黄金样例只能靠人——Agent 或规划会话起草、专家确认；
 # 必须有作者以外的知识专家人工内容审核通过才能发布进检索（review.publish 守卫），不收公开资料。评分锚定与四格内容留四期 B35。
-KNOWLEDGE_KINDS = {"": "通用", "practice": "公司做法", "golden": "黄金样例"}
+KNOWLEDGE_KINDS = {"": "通用", "practice": "公司做法", "golden": "黄金样例", "industry": "行业参考"}   # industry：六期 B68，k0029
 PRACTICE_TYPES = ("TPL", "MTD", "CAS", "PIT", "POL", "OBJ", "BMK")   # 模板、方法、案例、常见坑、制度母版、异议应答、经验数值
 EXPERT_ONLY_KINDS = ("practice", "golden")
 # 知识层（六期 v3.3 槽位新格式：检查点 × 层 × 适用范围）：依据按条款清单逐条核对，方法、实践按条数；条目层由类型推出
@@ -203,6 +203,8 @@ def check_kind(kind: str, doc_type: str, slot: str) -> None:
         raise MetaError(f"知识类型只能是 {'、'.join(k for k in KNOWLEDGE_KINDS if k)} 或留空")
     if (kind == "golden") != (doc_type == "GLD"):
         raise MetaError("黄金样例的交付物类型必须是 GLD，GLD 条目的知识类型必须是黄金样例")
+    if kind == "industry" and doc_type in ("SRC", "GLD"):
+        raise MetaError("行业参考不能作依据原文或黄金样例")
     if kind == "practice" and doc_type not in PRACTICE_TYPES:
         raise MetaError(f"公司做法的交付物类型只能是 {' / '.join(PRACTICE_TYPES)}")
     if slot and not SLOT_RE.match(slot):

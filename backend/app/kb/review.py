@@ -36,7 +36,7 @@ from ..core.db import KB_BIND, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, roles_of
 from ..models import KbChunk, KbDeidReport, KbItem, KbReview, KbUpload, KbVersion, User
 from ..services import guard, storage
-from . import labels, meta, multilang, parse, poison, refs
+from . import industry_ref, labels, meta, multilang, parse, poison, refs
 from .items import ItemMeta, VersionContent, create_draft, create_item, replace_mapping_rows
 
 ROLE_OF = {"content": KNOWLEDGE_EXPERT, "compliance": KNOWLEDGE_ADMIN}
@@ -351,6 +351,12 @@ def publish(db: Session, v: KbVersion) -> None:
         audit.record(db, actor="platform", action="kb.publish", result="blocked", doc_id=item.doc_id,
                      version=v.version, reason="expert_required")
         raise ReviewError(409, f"{meta.KNOWLEDGE_KINDS[item.knowledge_kind]}必须由作者以外的知识专家确认后才能发布")
+    if item.knowledge_kind == industry_ref.KIND:   # 六期 B68：S4 正式 + 摘录不超上限 + 营销识别分不高于阈值
+        why = industry_ref.publish_block(db, item.source_code, v.body, v.marketing_score)
+        if why:
+            audit.record(db, actor="platform", action="kb.publish", result="blocked", doc_id=item.doc_id,
+                         version=v.version, reason="industry_gate")
+            raise ReviewError(409, f"行业参考未过入库门槛：{why}")
     chunks = make_chunks(db, v)
     if item.current_version_id and item.current_version_id != v.id:
         old = db.get(KbVersion, item.current_version_id)
