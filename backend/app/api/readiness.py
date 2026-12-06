@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
-from ..kb import demand_discovery, reconcile, sign_calibration
+from ..kb import demand_discovery, golden_nominate, reconcile, sign_calibration
 from ..models import User
 from ..services import guard
 
@@ -86,3 +86,15 @@ def get_calibration(db: Session = Depends(get_db)) -> dict:
 def decide_calibration(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
                        user: User = Depends(current_user)) -> dict:
     return _run(lambda: sign_calibration.decide(db, user, ref_id, body.decision))
+
+
+# ---- 六期 B61：黄金样例自动提名（app/kb/golden_nominate.py）：知识管理员、知识专家看；只有知识专家能认可 ----
+@router.get("/health/golden", dependencies=_KB)
+def get_golden(db: Session = Depends(get_db)) -> dict:
+    return golden_nominate.listing(db)
+
+
+@router.post("/health/golden/{ref_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
+def decide_golden(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)) -> dict:
+    return _run(lambda: golden_nominate.decide(db, user, ref_id, body.decision))

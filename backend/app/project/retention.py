@@ -127,4 +127,11 @@ def accept(db: Session, user: User, p: Project, accepted_on: date, months: int |
     from .deletion import cancel_if_not_due      # 更正后不再到期：撤销待确认的到期删除申请
 
     cancel_if_not_due(db, user.username, p)
+    if before[0] is None:                        # 六期 B61：第一次登记验收后逐章提名黄金样例；更正验收日不重提
+        from ..kb import golden_nominate
+
+        try:
+            golden_nominate.on_accept(db, user, p)
+        except (ValueError, OSError):            # 配置读不出来不挡验收
+            db.rollback()
     return p
