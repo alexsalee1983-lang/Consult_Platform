@@ -23,6 +23,10 @@ POST /api/projects/{code}/survey/interview-plan/schedule 访谈日程自动排�
 GET  /api/projects/{code}/survey/d2                      D2 调研包页：状态、现在要你做、生成依据、发布后收窄的现场访谈（五期 A58）
 PUT  /api/projects/{code}/survey/d2/basis                D2 生成依据（重点深挖、不访谈范围、受访人）；D2 未签署时立即重新生成
 GET  /api/projects/{code}/survey/d2/pack                 已发布 D2 的调研包（现场填答用；D2 未签署 409；生成调研包只由平台内部调用，不对外，五期 A59）
+GET  /api/projects/{code}/d3/client-confirm               D3 事实清单客户确认：本轮状态、逐条客户意见与处理（六期 A111）
+GET  /api/projects/{code}/d3/client-confirm/export.xlsx   导出客户确认版 Excel（只含事实与证据编号；没有进行中的轮次就开一轮）
+POST /api/projects/{code}/d3/client-confirm/import        导入客户反馈 Excel（multipart：file，按隐藏编号对上，文件不保存）
+POST /api/projects/{code}/d3/client-confirm/items/{id}    逐条处理异议：evidence 补证 / change 修改（带 value）/ accept 认可
 题库只经命令行 survey-import 导入。规则见 app/project/survey.py。
 """
 from datetime import date, datetime
@@ -43,6 +47,7 @@ from ..project import client_excel
 from ..project import selfeval as se
 from ..project import agenda as agenda_svc
 from ..project import d2pack
+from ..project import d3_confirm as d3c
 from ..project import interview_plan as iplan
 from ..project import onsite
 from ..project import survey as svc
@@ -547,3 +552,50 @@ def d2_basis(code: str, body: D2BasisIn, db: Session = Depends(get_db), user: Us
         raise HTTPException(e.status, e.detail) from e
     db.refresh(p)
     return d2pack.state(db, p)
+
+
+# ---- 六期 A111：D3 事实清单客户确认 ----
+
+class ResolveIn(BaseModel):
+    action: str = Field(max_length=16)
+    value: str = Field(default="", max_length=4000)
+
+
+@router.get("/{code}/d3/client-confirm")
+def d3_confirm_state(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return d3c.state(db, project_for_member(db, code, user))
+
+
+@router.get("/{code}/d3/client-confirm/export.xlsx")
+def d3_confirm_export(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = project_for_member(db, code, user)
+    try:
+        m, data = d3c.export_xlsx(db, user, p)
+    except svc.SurveyError as e:
+        _raise(e)
+    name = f"{p.code}-D3事实清单-客户确认版-第{m.id}轮.xlsx"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=\"{p.code}-D3-confirm.xlsx\"; "
+                                                    f"filename*=UTF-8''{quote(name)}"})
+
+
+@router.post("/{code}/d3/client-confirm/import")
+async def d3_confirm_import(code: str, file: UploadFile | None = File(None), db: Session = Depends(get_db),
+                            user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)          # 先判成员（非成员 404），再看文件
+    try:
+        if file is None:
+            raise svc.SurveyError(422, "请选择客户填回的 Excel 文件")
+        return d3c.import_feedback(db, user, p, await file.read(se.XLSX_MAX + 1))
+    except svc.SurveyError as e:
+        _raise(e)
+
+
+@router.post("/{code}/d3/client-confirm/items/{iid}")
+def d3_confirm_resolve(code: str, iid: int, body: ResolveIn, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return d3c.item_out(d3c.resolve(db, user, p, iid, body.action, body.value))
+    except svc.SurveyError as e:
+        _raise(e)
