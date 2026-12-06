@@ -8,7 +8,8 @@
   选项 = 保持原文 / 改口径（写改后的现状）/ 再补证（同 A112，结论改证据不足并开证据不足卡）。
 - low_conf 低置信确认：只有一个受访角色、同题没有已确认答案的待确认事实。选项 = 确认 / 再补证。
 - pending 启动会待定项：A103 回流里点了“待定”、进问题清单（meeting_events target=issues、status=open）的项。
-  选项 = 按原建议定 / 改为…（写值，过机密级检测）；定下后回写会议项结果，事件标 done。
+  选项 = 按原建议定 / 改为…（写值，过机密级检测）；定下后回写会议项结果，事件标 done；
+  F 类（期望与约束，合同外需求除外）定为“改为…”的同步写 A30 定制项（source=meeting，客户书面要求层，直接生效）。
 结果进决定记录：矛盾、低置信、待定项记成已处理确认卡（kind 访谈后补充）；口径照 A74 记“口径敏感”卡。消费方 A111。
 “再补证”进 ⑦ 催收：A108 #830 合并后按待补证事实与证据不足卡出催收（本模块不另建催收）。
 审计只记题号、选项键与值长度，不记原文。
@@ -24,7 +25,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import Confirmation, Meeting, MeetingEvent, MeetingItem, Project, SurveyAnswer, User
 from ..services import guard
-from . import analysis_desk, findings, gap_judgement
+from . import analysis_desk, customizations, findings, gap_judgement, meetings
 from . import survey as ssvc
 
 KIND = "访谈后补充"
@@ -32,6 +33,7 @@ AGENT = "访谈后补充"
 KINDS = (("conflict", "矛盾定案"), ("wording", "口径敏感点"), ("low_conf", "低置信确认"), ("pending", "启动会待定项"))
 EVIDENCE = {"key": "evidence", "text": "再补证"}
 MAX_VALUE = 200
+CUSTOM_CATEGORIES = ("F",)   # 期望与约束：定为“改为…”同步成 A30 定制项（合同外需求走变更单，不在此）
 MAX_HISTORY = 50
 
 
@@ -176,6 +178,8 @@ def answer(db: Session, user: User, project: Project, qid: str, choice: str, val
             text = f"{i.label}：{v or i.suggested}"
             _record(db, user, project, q["title"], choice, q["options"], text)
             db.commit()
+            if choice == "change" and i.category in CUSTOM_CATEGORIES and i.key != meetings.EXTRA_KEY:
+                customizations.from_d1(db, user, project, text, source="meeting")   # A30 定制项，自带提交与审计
         else:
             pool = _answers(db, project).get(ref, []) if kind == "conflict" else \
                 [a for rows in _answers(db, project).values() for a in rows if str(a.id) == ref]

@@ -134,3 +134,41 @@ def test_non_member_404(proj):
     other = create_user(("consultant",), {})
     with logged_in_client(app, other) as c2:
         assert c2.get(f"/api/projects/{code}/post-interview").status_code == 404
+
+
+def _seed_f(code: str, key: str, label: str) -> None:
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        m = Meeting(project_id=p.id, kind="kickoff", status="confirmed", created_by="t")
+        db.add(m)
+        db.flush()
+        item = MeetingItem(meeting_id=m.id, category="F", key=key, label=label, suggested="按原口径", result="pending")
+        db.add(item)
+        db.flush()
+        db.add(MeetingEvent(project_id=p.id, meeting_id=m.id, item_id=item.id, target="issues"))
+        db.commit()
+
+
+def test_pending_expectation_change_becomes_customization(proj):
+    """F 类（期望与约束）待定项定为“改为…”：同步写一条 A30 定制项（启动会回流层，直接生效）；D 类不写。"""
+    from app.models import Customization
+    code, c = proj
+    _seed(code)
+    _seed_f(code, "sensitive", "口径敏感点")
+    base = f"/api/projects/{code}/post-interview"
+    pend = [q for q in _view(c, code)["questions"] if q["kind"] == "pending"]
+    by_title = {q["title"]: q["id"] for q in pend}
+    r = c.post(f"{base}/{by_title['启动会待定：口径敏感点']}",
+               json={"choice": "change", "value": "报告统一称“值守缺口”，不用“失职”"})
+    assert r.status_code == 201, r.text
+    assert c.post(f"{base}/{by_title['启动会待定：自评回收日期']}",
+                  json={"choice": "change", "value": "第三周周三"}).status_code == 201
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        items = list(db.scalars(select(Customization).where(Customization.project_id == p.id)))
+        assert len(items) == 1
+        it = items[0]
+        assert it.source == "meeting" and it.status == "active" and it.kind == "wording"
+        assert "值守缺口" in it.text and "第三周周三" not in it.text
+    r = c.get(f"/api/projects/{code}/customizations")
+    assert r.status_code == 200 and "启动会回流" in r.text
