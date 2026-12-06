@@ -126,6 +126,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/import-xlsx"),
     ("DELETE", "/api/projects/BANK-A/survey/selfeval/S-01/import"),
     ("GET", "/api/projects/BANK-A/survey/agenda"),
+    ("GET", "/api/projects/BANK-A/survey/interview-plan"),               # 六期 A106
+    ("POST", "/api/projects/BANK-A/survey/interview-plan/schedule"),
     ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
     ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
     ("GET", "/api/projects/BANK-A/survey/d2/pack"),         # 五期 A59
@@ -187,6 +189,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/cards/1/spot-check"),
     ("GET", "/api/projects/BANK-A/analysis-desk"),   # 五期 A74 分析页判断台
     ("POST", "/api/projects/BANK-A/analysis-desk/findings/F-01"),
+    ("GET", "/api/projects/BANK-A/gap-judgement"),   # 六期 A112 差距判定清单
+    ("POST", "/api/projects/BANK-A/gap-judgement/F-01"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
     ("GET", "/api/projects/BANK-A/stages"),
