@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 from types import ModuleType
+
+import pytest
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "pr_test_runner.py"
 
@@ -394,3 +397,54 @@ def test_token_usage_under_budget_not_capped(tmp_path: Path, monkeypatch, capsys
     out = capsys.readouterr().out
     assert stats["token_capped"] is False and stats["call_capped"] is False
     assert "逐次上限未生效" in out and "整单用量 300000" in out
+
+
+# —— #787：健康等待写探测日志、只认 HTTP 200、失败时导出未健康容器日志 ——
+
+def _wait_healthy(tmp_path: Path, ps_line: str, http: str) -> tuple[int, str, str]:
+    import shutil
+    import subprocess
+
+    bash = shutil.which("bash")
+    if not bash or os.name == "nt":
+        pytest.skip("需要 Linux bash（CI 上跑）")
+    sh = (SCRIPT.parent / "pr_test.sh").read_text(encoding="utf-8")
+    fn = sh[sh.index("# >>> wait_healthy"):sh.index("# <<< wait_healthy")]
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "curl").write_text(f"#!/bin/sh\nprintf '{http}'\n[ '{http}' = 000 ] && exit 7\nexit 0\n")
+    (stub / "docker").write_text(
+        "#!/bin/sh\n"
+        f"if [ \"$2\" = ps ]; then printf '%s\n' '{ps_line}'; exit 0; fi\n"
+        "echo \"日志 $*\"\n")
+    for f in stub.iterdir():
+        f.chmod(0o755)
+    script = fn + f'\nHEALTH_STEP=1 wait_healthy http://x 1 "{tmp_path}"\n'
+    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}"}
+    rc = subprocess.run([bash, "-c", script], env=env, check=False).returncode
+    failed = tmp_path / "failed.txt"
+    return rc, (tmp_path / "health.log").read_text(encoding="utf-8"), \
+        failed.read_text(encoding="utf-8") if failed.exists() else ""
+
+
+def test_wait_healthy_passes_on_200_and_all_healthy(tmp_path: Path) -> None:
+    rc, log, failed = _wait_healthy(tmp_path, "cpa-pr1-worker-1 running healthy", "200")
+    assert rc == 0 and "curl=0 http=200 未健康=[]" in log and failed == ""
+
+
+def test_wait_healthy_dumps_unhealthy_container_logs(tmp_path: Path) -> None:
+    rc, log, failed = _wait_healthy(tmp_path, "cpa-pr1-worker-1 running unhealthy", "200")
+    assert rc == 1 and "未健康=[cpa-pr1-worker-1]" in log
+    assert "容器 cpa-pr1-worker-1 日志" in failed and "logs --tail 50 cpa-pr1-worker-1" in failed
+    assert "服务 backend" not in failed  # 接口正常时不误导地导出 backend
+
+
+def test_wait_healthy_502_is_not_healthy(tmp_path: Path) -> None:
+    rc, log, failed = _wait_healthy(tmp_path, "cpa-pr1-frontend-1 running ", "502")
+    assert rc == 1 and "http=502" in log  # 以前 curl -s 对 502 也算连通
+    assert "服务 backend 日志" in failed and "服务 frontend 日志" in failed
+
+
+def test_pr_test_sh_health_timeout_configurable() -> None:
+    sh = (SCRIPT.parent / "pr_test.sh").read_text(encoding="utf-8")
+    assert '"${PR_TEST_HEALTH_TIMEOUT:-450}"' in sh and "7.5 分钟内" not in sh
