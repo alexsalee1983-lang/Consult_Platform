@@ -67,6 +67,8 @@ class KbItem(KbBase):
     # frozen_by 冻结它的投毒事件编号（冻结时 retired 置真、检索不到，恢复时还原）
     derived_from: Mapped[str] = mapped_column(String(40), default="", server_default="", index=True)
     frozen_by: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    # 行业参考层（六期 B68，知识区迁移 k0029，app/kb/industry_ref.py）：knowledge_kind=industry 的条目挂 S4 来源编号
+    source_code: Mapped[str] = mapped_column(String(16), default="", server_default="", index=True)
     created_by: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -156,6 +158,8 @@ class KbVersion(KbBase):
     batch_key: Mapped[str] = mapped_column(String(64), default="", server_default="", index=True)
     poison_flags: Mapped[list | None] = mapped_column(JSON, nullable=True)
     single_source: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sql_false())
+    # 行业参考营销识别分（六期 B68，k0029）：0～100，Agent 经网关识别后写入；空 = 未识别，行业参考不发布
+    marketing_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     item: Mapped[KbItem] = relationship(back_populates="versions", foreign_keys=[item_id])
     reviews: Mapped[list["KbReview"]] = relationship(back_populates="version", order_by="KbReview.id")
