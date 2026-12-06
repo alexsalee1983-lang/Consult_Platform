@@ -21,6 +21,8 @@ from app.services import gateway, guard, jobs
 
 from .conftest import create_user, logged_in_client
 
+pytestmark = pytest.mark.usefixtures("no_kb_slots")   # #751：签署 / 审阅链不受仓库槽位与空知识库影响
+
 REVIEW = ("# 评审意见\n- 交付物：D4 ｜ 评审结论：通过\n- 统计：阻断 0 项，重要 1 项，建议 1 项\n\n"
           "| # | 位置 | 维度 | 严重度 | 问题 | 修改建议 |\n|---|---|---|---|---|---|\n"
           "| 1 | 第 1 章 | 建议质量 | 重要 | 建议缺少验收标准 | 补充验收标准 |\n"

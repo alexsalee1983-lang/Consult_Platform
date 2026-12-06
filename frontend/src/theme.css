@@ -420,3 +420,23 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .hbar { height: 6px; border-radius: 3px; background: var(--s3); overflow: hidden; margin-top: 2px; }
 .hbar i { display: block; height: 100%; }
 @media (max-width: 1200px) { .hm-wrap { grid-template-columns: minmax(0, 1fr); } }
+
+/* 六期项目首页（示意 design/screens/35 ①）：工序条 + 两栏 */
+.proc { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 6px; }
+.proc .seg { display: block; background: var(--s1); border: 1px solid var(--ln); border-radius: 8px; padding: 8px 10px; color: var(--tx3); text-decoration: none; }
+.proc .seg[data-state="ok"] { color: var(--ok); }
+.proc .seg[data-state="ok"] b::before { content: "✓ "; }
+.proc .seg[data-state="cur"] { color: var(--cyan); border-color: var(--cyan); background: var(--cyan-d); }
+.proc .seg b { font-size: 13px; }
+.proc .pds { display: flex; gap: 4px; margin-top: 6px; min-height: 6px; }
+.proc .pd { width: 22px; height: 6px; border-radius: 3px; background: var(--s3); }
+.proc .pd[data-st="ok"] { background: var(--ok); }
+.proc .pd[data-st="cur"] { background: var(--amber); }
+.proc .pd[data-st="blk"] { background: var(--crim); }
+.home { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
+.home-side { display: grid; gap: 10px; }
+.lst.big { gap: 8px; }
+.lst.big > li.todo { background: var(--s1); border: 1px solid var(--ln); border-left: 3px solid var(--amber); border-radius: 8px; padding: 12px 14px; align-items: center; }
+.lst.big > li.todo b { font-size: 14px; }
+.home .more { margin-top: 10px; }
+@media (max-width: 1100px) { .home { grid-template-columns: 1fr; } }
