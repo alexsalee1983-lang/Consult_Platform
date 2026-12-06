@@ -1,7 +1,9 @@
 """来源登记表规则（三期 B16，知识区迁移 k0014）。接口 app/api/kb_sources.py、命令 kb-source-registry 只调这里。
 
 - 生命周期：candidate 候选 → trial 试用 → active 正式 → demoted 降级 → retired 停用；停用后只能重新登记为候选。
-- 许可、权威类别必填；等级由类别推出（B27 最小版三级：1 法律法规与监管文件、2 标准、3 参考资料）。
+- 许可、权威类别必填；等级由类别推出（六期 B68 拆四级 S1～S4，常量只在 app/kb/authority.py：
+  S1 法律法规与监管文件、S2 标准、S3 权威机构指南与参考资料、S4 行业参考）。
+- S4 行业参考来源：许可栏须写版权说明；不自动转正式，须另一位知识管理员批准（第 286 行口径）。
 - 转正式只限知识管理员，且不能是登记人本人（页面批准）；降级、停用必须写理由。
 - 采集机只抓试用、正式的来源（export_for_collector）；正式来源属已批准来源，入库审核把关（三期计划第八节）。
 - 文字字段过机密级检测；审计只记编号、状态和理由长度，不记理由原文。
@@ -22,6 +24,7 @@ from ..core.db import utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import KbSource, KbSourceEvent, User
 from ..services import guard
+from . import authority
 
 STATUSES = ("candidate", "trial", "active", "demoted", "retired")
 STATUS_LABELS = {"candidate": "候选", "trial": "试用", "active": "正式", "demoted": "降级", "retired": "停用"}
@@ -37,9 +40,7 @@ AUTO_ACTOR = "platform:source-rules"
 AUTO_LEVELS = (1, 2)
 AUTO_REASON = "官方域名白名单内，规则核对通过，自动转正式"
 COLLECT_STATUSES = ("trial", "active")
-# B27：类别固定七类，从高到低；等级为最小版三级
-AUTHORITY_LEVELS: dict[str, int] = {"法律": 1, "行政法规": 1, "监管通报": 1, "国家标准": 2, "行业标准": 2,
-                                    "白皮书": 3, "厂商资料": 3}
+AUTHORITY_LEVELS = authority.KIND_LEVELS   # 六期 B68：类别 → S1～S4 等级，常量在 authority.py
 TEXT_FIELDS = ("name", "publisher", "license", "note")
 EDITABLE = ("name", "url", "license", "authority_kind", "publisher", "note")
 
@@ -69,6 +70,9 @@ def _validate(fields: dict) -> None:
         raise SourceError(422, "许可必填：写明能否内部引用、是否须注明出处")
     if fields.get("authority_kind") not in AUTHORITY_LEVELS:
         raise SourceError(422, "权威类别必填，只能是：" + "、".join(AUTHORITY_LEVELS))
+    if AUTHORITY_LEVELS[fields["authority_kind"]] == authority.INDUSTRY_LEVEL and \
+            "版权" not in str(fields.get("license") or ""):
+        raise SourceError(422, "行业参考（S4）来源须在许可栏写版权说明（含“版权”二字）")
     result = guard.check("\n".join(str(fields.get(k) or "") for k in TEXT_FIELDS))
     if result.blocked:
         raise SourceError(422, result.summary() + "，请修改后再保存")

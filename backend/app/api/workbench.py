@@ -12,6 +12,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import require_business, roles_of
 from ..models import User
+from ..project import capacity_trade
 from ..project import my_tasks as mt
 
 router = APIRouter(prefix="/api", tags=["workbench"], dependencies=[Depends(require_business)])
@@ -36,6 +37,6 @@ class WorkbenchOut(BaseModel):
 @router.get("/workbench", response_model=WorkbenchOut)
 def workbench(db: Session = Depends(get_db), user: User = Depends(current_user)) -> WorkbenchOut:
     todos = [Todo(kind=LEGACY_KIND.get(t.kind, t.kind), title=t.title, project_code=t.project_code, link=t.link,
-                  blocked=t.blocked) for t in mt.collect(db, user)]
+                  blocked=t.blocked) for t in mt.collect(db, user) + capacity_trade.tasks(db, user)]  # 与 /api/my-tasks 同口径（#791）
     return WorkbenchOut(roles=sorted(roles_of(db, user.id)), member_projects=mt.member_projects(db, user),
                         todos=todos)

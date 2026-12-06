@@ -9,8 +9,15 @@ from __future__ import annotations
 
 import re
 
-LABELS: dict[int, str] = {1: "法律法规与监管文件", 2: "标准", 3: "参考资料"}
+# 六期 B68：来源等级常量只在这里（S1～S4），source_registry、检索、选优次序（B69）都从这里读
+LABELS: dict[int, str] = {1: "法律法规与监管文件", 2: "标准", 3: "参考资料", 4: "行业参考（非依据）"}
+S_CODES: dict[int, str] = {1: "S1", 2: "S2", 3: "S3", 4: "S4"}
 REFERENCE_LEVEL = 3   # 只有三级来源支撑的结论标“参考资料”，不写成合规要求
+INDUSTRY_LEVEL = 4    # S4 行业参考（友商、咨询公司公开白皮书与最佳实践）：只做提示，不能作依据
+BASIS_LEVELS = (1, 2, 3)   # 能作依据或参考资料的等级；S4 不在内
+# 来源登记表的权威类别 → 等级（从高到低）。S3 权威机构指南（CISA、ENISA、行业协会、MITRE 等）
+KIND_LEVELS: dict[str, int] = {"法律": 1, "行政法规": 1, "监管通报": 1, "国家标准": 2, "行业标准": 2,
+                               "权威机构指南": 3, "白皮书": 3, "厂商资料": 4, "咨询公司资料": 4}
 
 _STANDARD_CODE = re.compile(
     r"^\s*(GB(/[TZ])?|[A-Z]{2}/[TZ]|ISO(/IEC)?|IEC|NIST\s*SP|ITU-T|T/[A-Z]+)\s*[\d.\-—]", re.I)
@@ -24,8 +31,11 @@ def _clean(s: str) -> str:
     return re.sub(r"[（(][^）)]*[）)]$", "", s)   # 去掉末尾括注，如“（2021 年修订）”
 
 
-def infer_level(*, ref_document: str = "", ref_code: str = "", source_type: str = "", layer: str = "") -> int | None:
-    """按依据字段推等级；内部 / 专家 / 项目条目返回 None。"""
+def infer_level(*, ref_document: str = "", ref_code: str = "", source_type: str = "", layer: str = "",
+                knowledge_kind: str = "") -> int | None:
+    """按依据字段推等级；内部 / 专家 / 项目条目返回 None；行业参考条目（B68）一律 S4。"""
+    if knowledge_kind == "industry":
+        return INDUSTRY_LEVEL
     doc, code = _clean(ref_document), (ref_code or "").strip()
     if not doc and not code:
         return REFERENCE_LEVEL if source_type == "public" else None

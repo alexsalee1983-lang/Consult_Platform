@@ -57,9 +57,9 @@ test("知识专家看知识健康：健康总览、库存统计（不判红绿�
 test("运行与审计按角色列页面", () => {
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(labels(["consultant"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["质量事件", "指标看板", "报告疑似投毒"]);   // A92 负责人审批投毒处置
+  expect(labels(["consultant", "project_lead"])).toEqual(["质量事件", "指标看板", "投毒处置"]);   // A92 负责人看到的是处置工作页
   expect(labels(["security_auditor"])).toEqual(["审计日志"]);
-  expect(labels(["knowledge_admin"])).toEqual(["入库批次", "报告疑似投毒", "来源与采集"]);   // #696 投毒上报入口
+  expect(labels(["knowledge_admin"])).toEqual(["入库批次", "投毒处置", "来源与采集"]);   // #696 投毒上报并入处置页
   expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源与采集"]);
 });
 
@@ -152,14 +152,15 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
 test("六期 A64 红线指标异常才出横幅（编造条款号 > 0、依据层可用率 < 95%）", async () => {
   roles = ["knowledge_admin"];
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve({ ...OVERVIEW, banners: [
-    { kind: "basis_rate", text: "依据层可用率降到 91%（低于 95%）", to: "/my-tasks" },
-    { kind: "fabricated", text: "近 30 天试写出现 1 处编造条款号", to: "/my-tasks" }] }) });
+    { kind: "basis_rate", text: "依据层可用率 91% 低于 95%" },
+    { kind: "fabricated", text: "近 30 天签署交付件有编造条款号 1 次" }] }) });
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
   const al = texts(c, "[role=alert]");
   expect(al.length).toBe(2);
-  expect(al[0]).toContain("依据层可用率降到 91%");
-  expect(al[0]).toContain("去处理");
+  expect(al[0]).toContain("依据层可用率 91% 低于 95%");
+  // B70 横幅只给 kind 与 text，去处理入口按 kind 补：依据层缺口走采集，编造条款号进我的任务（规则校准卡）
+  expect([...c.querySelectorAll("[role=alert] a")].map((a) => a.getAttribute("href"))).toEqual(["/kb/sources", "/my-tasks"]);
 });
 
 test("六期 A64 点格子开右侧抽屉：三态与原因、要人做的、平台在补、依据条款清单 n/m、槽位明细、去补；✕ 关闭", async () => {
@@ -186,13 +187,19 @@ test("六期 A64 点格子开右侧抽屉：三态与原因、要人做的、平
   expect(c.querySelector("dialog")).toBeNull();
 });
 
-test("六期 A64 B70 接口未上线（404）时用示意数据并标明；地址带 cell 直接开抽屉", async () => {
+test("六期 A64/A98 联调：接口报错不再回落示意数据；只有 ?demo=1 演示模式用示意数据并标明，地址带 cell 直接开抽屉", async () => {
   roles = ["knowledge_admin"];
-  Object.assign(stub, { kbHealthOverview: () => Promise.reject(Object.assign(new Error("HTTP 404"), { status: 404 })),
-    kbHealthCell: () => Promise.reject(Object.assign(new Error("HTTP 404"), { status: 404 })) });
-  const c = await render(<KbHealth />, "/kb/health?cell=SOC:GOV");
+  const err = () => Promise.reject(Object.assign(new Error("HTTP 404"), { status: 404 }));
+  Object.assign(stub, { kbHealthOverview: vi.fn(err), kbHealthCell: vi.fn(err) });
+  let c = await render(<KbHealth />, "/kb/health");
+  await tick();
+  expect(c.textContent).not.toContain("示意");
+  expect(c.querySelector('[aria-label="知识健康热力图"]')).toBeNull();
+  stub.kbHealthOverview.mockClear();
+  c = await render(<KbHealth />, "/kb/health?demo=1&cell=SOC:GOV");
   await tick(); await tick();
-  expect(c.textContent).toContain("示意数据 · 对账接口未上线");
+  expect(stub.kbHealthOverview).not.toHaveBeenCalled();
+  expect(c.textContent).toContain("演示数据");
   expect(c.querySelectorAll('[aria-label="知识健康热力图"] tbody tr').length).toBe(5);
   expect(c.querySelector('dialog[aria-label="SOC × 治理与战略"]').textContent).toContain("依据条款清单 5/7");
 });

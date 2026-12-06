@@ -1,6 +1,6 @@
 // 六期 A64（含 A98）健康总览的口径换算：知识健康只有一个口径 B70 对账（docs/知识健康口径v3.3.md）。
 // 接口：GET /api/kb/health/overview、/api/kb/health/cell（docs/知识中心开发计划v3.3.md 第四节）。
-// 页面只做显示换算，不再自己算分；B70 接口未上线（404）时用本文件的示意数据，页面标“示意数据”。
+// 页面只做显示换算，不再自己算分；本文件的示意数据只给演示模式（地址带 ?demo=1）用，页面标“演示数据”。
 
 export const CELL_STATES = {
   writable: { label: "可写", cls: "hc-g", mark: "" },
@@ -81,7 +81,10 @@ export const FILL_LINKS = {
   expert: { label: "找专家", to: "/my-tasks" },
 };
 
-// ---- 示意数据（B70 接口上线前用；产品与数字均为示意，客户只用虚拟代号） ----
+// 红线横幅的去处理入口（B70 只给 kind 与 text）：依据层缺口走采集，编造条款号进我的任务（规则校准卡）
+export const BANNER_LINKS = { basis_rate: "/kb/sources", fabricated: "/my-tasks" };
+
+// ---- 示意数据（只给演示模式 ?demo=1；产品与数字均为示意，客户只用虚拟代号） ----
 const DOMAINS = [
   ["GOV", "治理与战略"], ["ORG", "人员与组织"], ["RSK", "风险与合规"], ["AST", "资产与配置"],
   ["NET", "网络与边界"], ["HST", "主机与应用"], ["IAM", "身份与访问"], ["DAT", "数据安全与个人信息"],

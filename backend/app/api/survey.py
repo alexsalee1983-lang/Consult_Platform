@@ -16,6 +16,8 @@ POST /api/projects/{code}/survey/selfeval/{s}/import         导入浏览器本�
 POST /api/projects/{code}/survey/selfeval/{s}/import-xlsx    导入 Excel 答卷（文件不保存）
 DELETE /api/projects/{code}/survey/selfeval/{s}/import       撤销本次导入
 GET  /api/projects/{code}/survey/agenda                    现场议程：按受访角色分快速确认 / 议程 / 补问，补资料请求，转人工（四期 E3③）
+GET  /api/projects/{code}/survey/interview-plan          访谈提纲：一角色一卡，?extra=启动会新增角色（按相近模板派生）（六期 A106）
+POST /api/projects/{code}/survey/interview-plan/schedule 访谈日程自动排：受访名单 × 现场窗口 × 不可用时段 × 先管理后执行（不落库，六期 A106）
 GET  /api/projects/{code}/survey/d2                      D2 调研包页：状态、现在要你做、生成依据、发布后收窄的现场访谈（五期 A58）
 PUT  /api/projects/{code}/survey/d2/basis                D2 生成依据（重点深挖、不访谈范围、受访人）；D2 未签署时立即重新生成
 GET  /api/projects/{code}/survey/d2/pack                 已发布 D2 的调研包（现场填答用；D2 未签署 409；生成调研包只由平台内部调用，不对外，五期 A59）
@@ -24,10 +26,11 @@ GET  /api/projects/{code}/survey/d2/pack                 已发布 D2 的调研�
 from datetime import date, datetime
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ..core import audit
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
@@ -37,6 +40,8 @@ from ..models.survey import SelfEvalPack
 from ..project import selfeval as se
 from ..project import agenda as agenda_svc
 from ..project import d2pack
+from ..project import interview_plan as iplan
+from ..project import onsite
 from ..project import survey as svc
 
 router = APIRouter(prefix="/api/projects", tags=["survey"], dependencies=[Depends(require_business)])
@@ -365,6 +370,122 @@ def survey_agenda(code: str, db: Session = Depends(get_db), user: User = Depends
     p = project_for_member(db, code, user)
     return agenda_svc.build(db, p)
 
+
+
+# ---------- 六期 A106：访谈提纲（一角色一卡）与日程自动排（规则见 app/project/interview_plan.py）----------
+class PersonIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    role: str = Field(min_length=1, max_length=40)
+
+
+class WindowIn(BaseModel):
+    start: date
+    end: date
+
+
+class RangeIn(BaseModel):
+    start: date
+    end: date | None = None
+
+
+class UnavailIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    date: date
+
+
+class ScheduleIn(BaseModel):
+    people: list[PersonIn] = Field(max_length=200)
+    window: WindowIn
+    blackout: list[RangeIn] = Field(default_factory=list, max_length=100)
+    unavailable: list[UnavailIn] = Field(default_factory=list, max_length=500)
+
+
+@router.get("/{code}/survey/interview-plan")
+def interview_outline(code: str, extra: list[str] = Query(default_factory=list, max_length=30),
+                      db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return iplan.outline(db, p, [e[:40] for e in extra])
+
+
+@router.post("/{code}/survey/interview-plan/schedule")
+def interview_schedule(code: str, body: ScheduleIn, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        out = iplan.schedule_for(p, body.model_dump(mode="json"))
+    except iplan.PlanError as e:
+        raise HTTPException(422, str(e)) from e
+    audit.record(db, actor=user.username, action="survey.interview_schedule", result="ok", project_code=p.code,
+                 **out["counts"])      # 只记人数、场数，不记姓名
+    return out
+
+# ---------- 六期 A109：现场访谈与观察（规则见 app/project/onsite.py）----------
+
+class OnsiteTodayIn(ScheduleIn):
+    day: date
+
+
+class OnsiteMaskIn(BaseModel):
+    text: str = Field(max_length=onsite.MAX_NOTE)
+
+
+class OnsitePickIn(BaseModel):
+    qid: str = Field(max_length=32)
+    pick: str = Field(max_length=16)
+    note: str = Field("", max_length=onsite.MAX_NOTE)
+    conflict: bool = False
+
+
+class OnsiteObsIn(BaseModel):
+    qid: str = Field("", max_length=32)
+    text: str = Field(max_length=onsite.MAX_NOTE)
+
+
+class OnsiteFinishIn(BaseModel):
+    role: str = Field(max_length=40)
+    day: date
+    picks: list[OnsitePickIn] = Field(max_length=onsite.MAX_ITEMS)
+    observations: list[OnsiteObsIn] = Field(default_factory=list, max_length=onsite.MAX_ITEMS)
+    extra: str = Field("", max_length=onsite.MAX_NOTE)
+
+
+def _onsite_call(fn):
+    try:
+        return fn()
+    except onsite.OnsiteError as e:
+        raise HTTPException(e.status, e.detail) from e
+    except iplan.PlanError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.post("/{code}/survey/onsite/today")
+def onsite_today(code: str, body: OnsiteTodayIn, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.today(db, p, body.model_dump(mode="json", exclude={"day"}), body.day))
+
+
+@router.get("/{code}/survey/onsite")
+def onsite_view(code: str, role: str = Query(min_length=1, max_length=40), db: Session = Depends(get_db),
+                user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.view(db, p, role.strip()))
+
+
+@router.post("/{code}/survey/onsite/mask")
+def onsite_mask(code: str, body: OnsiteMaskIn, db: Session = Depends(get_db),
+                user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.mask(db, user, p, body.text))
+
+
+@router.post("/{code}/survey/onsite/finish", status_code=201)
+def onsite_finish(code: str, body: OnsiteFinishIn, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.finish(db, user, p, body.role, body.day,
+                                              [x.model_dump() for x in body.picks],
+                                              [x.model_dump() for x in body.observations], body.extra))
 
 # ---------- 五期 A58：D2 调研包三件（生成依据 + 页面状态；规则见 app/project/d2pack.py）----------
 

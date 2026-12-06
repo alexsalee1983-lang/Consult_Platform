@@ -76,7 +76,7 @@ def test_three_steps_contract_card_and_gate1(lead, fake_store, agent):  # noqa: 
     code = _new(lead)
     st = lead.get(f"/api/projects/{code}/intake").json()
     assert st["intake"] and st["card"] is None
-    assert st["gate1"]["missing"] == ["合同要点卡未核对", "附件三合同条款未签", "附件一（标准档）未签"]
+    assert st["gate1"]["missing"] == ["合同要点卡未核对"]          # 六期 A104：授权签回不再卡开工
     assert "附件三合同条款" in st["data_refusal"]
     # 第一步：上传合同 → 后台抽要点卡，正文不留存
     r = _upload(lead, code)
@@ -144,7 +144,8 @@ def test_legacy_projects_unaffected(lead):
 def test_strict_manual_card_and_annex2(lead):
     code = _new(lead, tier="strict")
     st = lead.get(f"/api/projects/{code}/intake").json()
-    assert st["gate1"]["missing"][1:] == ["附件三合同条款未签", "附件二（严格档）未签"]
+    assert st["gate1"]["missing"] == ["合同要点卡未核对"]          # 六期 A104：授权签回不卡开工
+    assert "附件三合同条款、附件二（严格档）" in st["data_refusal"]
     assert {x["kind"] for x in st["ledger"]} >= {"annex2", "deid_consent"} and "annex1" not in {x["kind"] for x in st["ledger"]}
     assert _upload(lead, code).status_code == 422                          # 严格档不上传合同
     fields = {k: {"value": "", "state": "unstated"} for k in intake.FIELD_KEYS}
@@ -155,8 +156,9 @@ def test_strict_manual_card_and_annex2(lead):
     r = lead.post(f"/api/projects/{code}/intake/authorizations",
                   json={"kind": "annex1", "signed_on": date.today().isoformat()})
     assert r.status_code == 422
+    assert lead.get(f"/api/projects/{code}/intake").json()["gate1"]["missing"] == []
     st = _sign_auths(lead, code, ("annex3", "annex2"))
-    assert st["gate1"]["missing"] == []
+    assert st["data_refusal"] == ""
 
 
 def test_deid_consent_syncs_flowback(lead):

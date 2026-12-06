@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ..core.db import utcnow
 from ..models import KbItem, KbItemAlias, KbMapping, KbVersion
 from ..services import model_catalog
-from . import labels, mapping, meta, multilang
+from . import industry_ref, labels, mapping, meta, multilang
 
 
 @dataclass
@@ -40,6 +40,7 @@ class ItemMeta:
     translation_of: str = ""
     translation_notice: str = ""
     derived_from: str = ""         # 四期 B42 第⑥层：解读、做法等派生条目挂依据条目编号，清除时一起清
+    source_code: str = ""          # 六期 B68：行业参考条目挂的 S4 来源编号（SR-0001）；挂 S4 来源即为行业参考
 
     def check(self) -> None:
         meta.check_classification(self.layer, self.domain, self.product, self.doc_type)
@@ -99,6 +100,7 @@ class VersionContent:
     repeal_date: date | None = None
     review_date: date | None = None
     model: str = ""                  # 起草模型 ID（三期 G2③）；空 = 沿用上一版
+    marketing_score: int | None = None   # 六期 B68：行业参考营销识别分 0～100（app/kb/industry_ref.py）
 
     def check(self, layer: str) -> None:
         if not self.title.strip():
@@ -107,6 +109,7 @@ class VersionContent:
             raise meta.MetaError("标题不能超过 200 字")
         meta.check_source(self.source_type, self.source_detail)
         meta.check_reference(layer, self.ref_document, self.ref_version, self.ref_status)
+        industry_ref.check_marketing_score(self.marketing_score)
 
 
 def next_doc_id(db: Session) -> str:
@@ -140,7 +143,8 @@ def _new_version(db: Session, item: KbItem, c: VersionContent, created_by: str) 
                   ref_version=c.ref_version, ref_status=c.ref_status, ref_code=c.ref_code,
                   ref_replaced_by=c.ref_replaced_by, ref_replaces=c.ref_replaces, ref_amends=c.ref_amends,
                   effective_date=effective, repeal_date=c.repeal_date,
-                  review_date=review, created_by=created_by, **_generator(db, item, c))
+                  review_date=review, created_by=created_by, marketing_score=c.marketing_score,
+                  **_generator(db, item, c))
     db.add(v)
     if rows:
         db.flush()
@@ -153,8 +157,16 @@ def create_item(db: Session, m: ItemMeta, c: VersionContent, created_by: str, re
     """新建条目并建第 1 版草稿，返回该版本（已提交）。doc_id 序号并发冲突时重试。"""
     m.check()
     c.check(m.layer)
-    kind = m.knowledge_kind or meta.derive_kind(m.doc_type, c.source_type)
+    m.source_code = m.source_code.strip()
+    kind = m.knowledge_kind or (industry_ref.KIND if industry_ref.is_s4(db, m.source_code)
+                                else meta.derive_kind(m.doc_type, c.source_type))
     meta.check_kind(kind, m.doc_type, m.slot)
+    if kind == industry_ref.KIND:                # 六期 B68：S4 未批准来源、摘录超上限拒收
+        if c.source_type != "public":
+            raise meta.MetaError("行业参考只收公开资料")
+        industry_ref.check_new(db, m.source_code, c.body)
+    elif m.source_code:
+        raise meta.MetaError("只有行业参考条目挂来源编号")
     for attempt in range(retries):
         doc_id = next_doc_id(db)
         item = KbItem(doc_id=doc_id, seq=int(doc_id[3:]), layer=m.layer, domain=m.domain, product=m.product,
@@ -163,7 +175,7 @@ def create_item(db: Session, m: ItemMeta, c: VersionContent, created_by: str, re
                       visible_roles=list(m.visible_roles), owner=m.owner, tags=list(m.tags), control_ids=list(m.control_ids),
                       knowledge_kind=kind, slot=m.slot, language=m.language, jurisdiction=m.jurisdiction,
                       translation_of=m.translation_of, translation_notice=m.translation_notice,
-                      derived_from=m.derived_from,
+                      derived_from=m.derived_from, source_code=m.source_code,
                       created_by=created_by)
         db.add(item)
         try:
@@ -184,6 +196,8 @@ def create_draft(db: Session, item: KbItem, c: VersionContent, created_by: str) 
     """给已有条目建新的草稿版本（修订）。条目已下线时不允许。"""
     if item.retired:
         raise meta.MetaError("条目已下线，不能再修订")
+    if item.knowledge_kind == industry_ref.KIND:
+        industry_ref.check_new(db, item.source_code, c.body)
     v = _new_version(db, item, c, created_by)
     db.commit()
     return v
