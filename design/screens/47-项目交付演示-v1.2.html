@@ -628,7 +628,7 @@ table.frm{width:100%;border-collapse:collapse}table.frm td{padding:7px 6px;verti
    </table><div class="v-sm v-t3" style="margin-top:8px">显示其余 15 项</div></div>
  </div>
  <div class="v-stack">
-  <div class="v-card"><div class="v-h3" style="margin-bottom:8px">项目团队 <span class="v-t3 v-sm">只有项目经理能定</span></div><div class="v-sm v-t2" style="line-height:2">林舟 · 项目经理<br>林舟 · 顾问 · 主写差距分析、访谈主问<br>许晴 · 顾问 · 主写制度包、访谈记录<br>陈岩 · 专家 · 评审时进入<br>王立 · 签字人</div></div>
+  <div class="v-card"><div class="v-h3" style="margin-bottom:8px">项目团队 <span class="v-t3 v-sm">只有项目经理能定</span></div><div class="v-sm v-t2" style="line-height:2">林舟 · 项目经理<br>周宁 · 顾问 · 主写差距分析、访谈主问（技术）<br>许晴 · 顾问 · 主写制度包、访谈记录<br>陈岩 · 专家 · 评审时进入<br>王立 · 记录<br>林舟（项目经理）· 签字人（合同未另行指定我方签字人，默认项目经理）</div></div>
   <div class="v-note v-c"><span>两种确认分开：这里是公司内部核对合同；启动会“请您确认”是请客户确认，只引用这里标“推送”的项。</span></div>
   <div class="v-card"><div class="v-h3" style="margin-bottom:6px">锁定之后</div><div class="v-sm v-t2" style="line-height:1.8">任何超出基线的需求，都在“变更登记册”登记并对照这里评估；基线只能通过已签认的变更单升版。</div><a class="v-btn v-sm" style="margin-top:8px" data-go="change">变更登记册</a></div>
  </div></div>
@@ -1296,7 +1296,7 @@ table.frm{width:100%;border-collapse:collapse}table.frm td{padding:7px 6px;verti
   </div>
   <div class="v-stack">
    <div class="v-card"><div class="v-h3" style="margin-bottom:8px">继承自</div>
-    <div class="v-list v-md"><div class="v-li"><div class="v-grow">产品模板</div><span class="v-t3">DSM · 评估—设计类</span></div><div class="v-li"><div class="v-grow">公司模板</div><span class="v-t3">2026 版 Word / PPT 母版</span></div><div class="v-li"><div class="v-grow">内部评审</div><span class="v-t3">项目经理 → 专家 → 签字人</span></div></div>
+    <div class="v-list v-md"><div class="v-li"><div class="v-grow">产品模板</div><span class="v-t3">DSM · 评估—设计类</span></div><div class="v-li"><div class="v-grow">公司模板</div><span class="v-t3">2026 版 Word / PPT 母版</span></div><div class="v-li"><div class="v-grow">内部评审</div><span class="v-t3">顾问起草 → 项目经理复核 → 专家审阅 → 签署人签署</span></div></div>
     <div class="v-sm v-t3" style="margin-top:6px">公司级和产品级在管理端改，变更走专家认可</div></div>
   </div>
  </div>
@@ -1654,12 +1654,12 @@ def("p0-contract",{title:"合同要点与范围基线",auto:"done",lt:"ok",who:"
   rel([J("启动会 › 请您确认（推送项）","n1-mat","ask"),J("变更登记册","change","","范围基线"),J("启动会 › 会议（签回即锁定）","n1-meet","back")]),tl(m,"ok")]]);}});
 
 def("p0-team",{title:"团队、分工与客户接口人",auto:"done",lt:"ok",who:"林舟",
- cond:[["项目经理、主问、记录、专家、签字人到位",1],["客户接口人 3 位",1],["内部评审链（项目经理 → 专家 → 签字人）",1]],
+ cond:[["项目经理、主问、记录、专家到位；签署人默认项目经理",1],["客户接口人 3 位",1],["内部评审链（顾问起草 → 项目经理复核 → 专家审阅 → 签署人签署）",1]],
  todo:{when:"12-07",wait:["合同要点卡"],will:"团队与分工表 + 客户方通讯录（接口人换人只改这里）",owner:"林舟"},
- done:{what:"团队已定",when:"12-07",kv:[["4","成员"],["1","专家"],["1","签字人"],["3","客户接口人"]],left:"人员调整在“设置 › 团队与转交”，未完成任务自动转给接替人",links:J("设置 · 团队与转交","settings","team")},
+ done:{what:"团队已定",when:"12-07",kv:[["4","成员"],["1","专家"],["3","客户接口人"]],left:"人员调整在“设置 › 团队与转交”，未完成任务自动转给接替人",links:J("设置 · 团队与转交","settings","team")},
  re:{from:"v1",to:"v2",reason:"许晴调往 MFG-C，补接替人",cond:[["接替人确认",0],["未完成任务转交",0]],chg:"人员变化不涉及范围，不登记变更；转交摘要由 Agent 生成"},
  body:function(m){return tabs("tm",[
-  ["us","我方团队",'<div class="pnl flat">'+tb([["林舟","项目经理 · 主问（管理）","全程","内部评审第一道"],["许晴","记录 · 制度包","访谈、方案评审","—"],["周宁","主问（技术）· 观察","现场访谈","—"],["王立","记录（技术组）","现场访谈","—"],["陈岩","专家审阅","中期、方案","内部评审第二道"],["顾衡","签字人（交付总监）","关口与对外定稿","内部评审第三道"]],{h:["成员","角色","参与节点","备注"]})+'</div>',tl(m,"ok")],
+  ["us","我方团队",'<div class="pnl flat">'+tb([["林舟","项目经理 · 主问（管理）","全程","项目经理复核 · 签署人（默认）"],["许晴","顾问 · 记录 · 制度包","访谈、方案评审","顾问起草"],["周宁","顾问 · 主问（技术）· 观察","现场访谈","顾问起草"],["王立","记录","现场访谈","—"],["陈岩","专家审阅","中期、方案","专家审阅"]],{h:["成员","角色","参与节点","备注"]})+'</div>',tl(m,"ok")],
   ["cu","客户接口人（通讯录）",'<div class="pnl flat">'+tb([["项目负责人","信息科技部 · 负责人","启动会、中期、结项","会议对象"],["日常接口人","信息科技部 · 数据管理岗","全程","催办对象"],["高层汇报对象","分管副行长","中期、结项","汇报版本：管理层版"]],{h:["角色","单位与岗位","出现在","平台用途"]})+'</div><div class="xs t3" style="margin-top:6px">只记岗位，不记个人联系方式；接口人换人只改这里，催办和会议对象自动跟着改。</div>',tl(m,"ok")]]);}});
 
 def("p0-kb",{title:"知识预检",auto:"done",lt:"ok",who:"Agent 自动 · 林舟看结论",
@@ -1673,7 +1673,7 @@ def("p0-kb",{title:"知识预检",auto:"done",lt:"ok",who:"Agent 自动 · 林�
 function cfTable(rows){return '<table><tr><th>确认项</th><th>类别</th><th>打标</th></tr>'+rows.map(function(r){var c=r[2]=="待打标"?"c-a":(r[2]=="会上定"?"c-c":"c-n");return '<tr><td>'+r[0]+'</td><td class="xs t3">'+r[1]+'</td><td>'+ch(r[2],c)+'</td></tr>';}).join("")+'</table>';}
 var OUT_OK=[["项目目标与范围","ok"],["方法与工序","ok"],["日程与访谈安排","ok"],["请您确认（29 + 7）","ok"],["资料清单","ok"],["授权与数据规则","ok"]];
 def("n1-mat",{title:"启动会材料",auto:"done",lt:"ok",who:"林舟 · 截止 12-08",
- cond:[["6 节写完",0],["确认项全部打标（会上 / 会后）",0],["内部评审（陈岩 → 顾衡）",1]],fin:"提交定稿",
+ cond:[["6 节写完",0],["确认项全部打标（会上 / 会后）",0],["内部评审（许晴起草 → 林舟复核 → 陈岩审阅 → 林舟签署）",1]],fin:"提交定稿",
  todo:{when:"12-07 下午",wait:["合同要点 <svg class=si><use href=#ok></use></svg>","团队 待确认","知识预检 进行中"],will:"启动会材料工作台：Agent 按合同和标准档先出初稿（目标范围、方法、日程、请您确认、资料清单、授权）",owner:"林舟"},
  done:{what:"启动会材料定稿 v1",when:"12-08 定稿 · 12-10 上会",kv:[["16","页"],["29","会上确认项"],["7","会后确认项"]],left:"无",who:"林舟 · 12-08 定稿"},
  re:{from:"v1",to:"v1.1",reason:"客户要求分行补 1 场访谈",cond:[["“分行纳入访谈”改为会上定",0],["日程页补分行场次",0],["项目经理定稿",0]],chg:"范围基线已锁定，已同时登记变更 BG-03（范围内澄清）"},
@@ -1947,7 +1947,7 @@ P.home=function(){
  /* ⑧ 范围 */
  h+='<div class="pnl"><b>⑧ 范围与变更</b><div class="sm" style="margin-top:6px">'+(g?'<span class="chip c-c">基线草案</span> 启动会确认单签回后锁定':'<span class="chip c-g">基线 v1.0 已锁定</span> 12-16 确认单与授权书签回</div><div class="sm t2" style="margin-top:6px">锁定后的改动 3 条：BG-01 已纳入（范围内调整）· BG-02 待判定 · BG-03 已纳入（范围内澄清）')+'</div><a class="sm" data-go="change">变更登记册 →</a></div>';
  /* ⑨ 商务与资源 */
- h+='<div class="pnl"><b>⑨ 商务与资源</b><div class="sm t2" style="margin-top:6px;line-height:1.8">'+(g?'人日 6 / 64 · 付款：启动 30%（关口① 后）未到':'<div class="row" style="gap:18px;margin:2px 0 4px"><span><span class="kpi">46</span><span class="t3"> / 96 人日</span></span><span class="t2">进度 48% · 预测 102（超 6，待 BG-02 判定）</span></div>'+BURN(520)+'付款节点挂关口：启动 30% <span class="chip c-g">已到账</span> · 中期 40%（关口②）<span class="chip c-n">未到</span> · 验收 30%（关口③）')+'<br>林舟（项目经理）· 许晴 · 周宁 · 王立 · 陈岩（专家）· 顾衡（签字人）</div>'+J("团队与转交","settings","team")+'</div>';
+ h+='<div class="pnl"><b>⑨ 商务与资源</b><div class="sm t2" style="margin-top:6px;line-height:1.8">'+(g?'人日 6 / 64 · 付款：启动 30%（关口① 后）未到':'<div class="row" style="gap:18px;margin:2px 0 4px"><span><span class="kpi">46</span><span class="t3"> / 96 人日</span></span><span class="t2">进度 48% · 预测 102（超 6，待 BG-02 判定）</span></div>'+BURN(520)+'付款节点挂关口：启动 30% <span class="chip c-g">已到账</span> · 中期 40%（关口②）<span class="chip c-n">未到</span> · 验收 30%（关口③）')+'<br>林舟（项目经理 · 签署人）· 许晴 · 周宁 · 王立（记录）· 陈岩（专家）</div>'+J("团队与转交","settings","team")+'</div>';
  return h+'</div>';};
 
 /* ---------- 横线页 ---------- */
@@ -2310,11 +2310,11 @@ M.xdispute=function(){return mh("记录结论异议")+FRM([["涉及结论",'<inp
 function CUST12(){var g=PROJ=="G";
  var h='<div class="pnl"><div class="row"><b>数据档位</b>'+(g?ch("严格档","c-v"):ch("标准数据档","c-g"))+'<span class="sm t2">'+(g?"资料不出客户现场，只收客户书面同意后的去标识摘要卡；交付件一律占位符":"启动会已确认")+'</span><span class="sp"></span><button class="btn" onclick="toast(\'切换档位须上传客户书面同意\')">申请切换</button></div></div>';
  var R=g?[["现场模式","严格档现场工具","离线包","随数据档位自动"],["交付件文字","一律占位符（【单位A】【系统1】）","客户真名","随数据档位自动"]]
-  :[["现场模式","离线包","现场在线（内网接入）","林舟 · 客户现场不允许接入外部设备"],["访谈场次上限","20 场","16 场（标准档）","林舟 · 含两家分行"],["内部评审","项目经理 → 专家 ×2 → 签字人","专家 ×1","交付总监 · 专家负载超常值"],["交付件","制度包 8 → 9 份（含考核办法）","按合同","变更 BG-02 待判定"]];
+  :[["现场模式","离线包","现场在线（内网接入）","林舟 · 客户现场不允许接入外部设备"],["访谈场次上限","20 场","16 场（标准档）","林舟 · 含两家分行"],["内部评审","顾问起草 → 项目经理复核 → 专家 ×2 → 签署人签署","专家 ×1","交付总监 · 专家负载超常值"],["交付件","制度包 8 → 9 份（含考核办法）","按合同","变更 BG-02 待判定"]];
  h+='<div class="pnl flat" style="margin-top:12px"><div class="row" style="padding:12px 16px 4px"><b>与默认不同的项</b>'+ch(String(R.length),"c-n")+'<span class="sp"></span><span class="xs t3">其余项与默认一致，不列出</span></div>'+
   tb(R.map(function(r){return [r[0],'<b>'+r[1]+'</b>','<span class="t3">'+r[2]+'</span>','<span class="t2">'+r[3]+'</span>','<button class="btnt" onclick="toast(\'已恢复默认（留痕）\')">恢复默认</button>'];}),{h:["项","本项目","默认","谁改 · 理由",""]})+'</div>';
  h+='<div class="pnl sm" style="margin-top:12px">'+SI("cal")+' <a data-go="plan">会议日期在 计划 里改 →</a></div>';
- h+='<details class="exp"><summary>继承自（只读）</summary><div class="pnl flat" style="margin-top:8px">'+tb([["产品模板","DSM · 评估—设计类"],["公司模板","2026 版 Word / PPT 母版"],["内部评审","项目经理 → 专家 → 签字人"]],{h:["层级","内容"]})+'</div><div class="xs t3" style="margin-top:6px">公司级和产品级在管理端改，变更走专家认可。</div></details>';
+ h+='<details class="exp"><summary>继承自（只读）</summary><div class="pnl flat" style="margin-top:8px">'+tb([["产品模板","DSM · 评估—设计类"],["公司模板","2026 版 Word / PPT 母版"],["内部评审","顾问起草 → 项目经理复核 → 专家审阅 → 签署人签署"]],{h:["层级","内容"]})+'</div><div class="xs t3" style="margin-top:6px">公司级和产品级在管理端改，变更走专家认可。</div></details>';
  return h;}
 function FMT12(){var g=PROJ=="G",c=g?"【单位A】":"BANK-A";
  return '<div class="pnl flat">'+tb([["报告模板",g?"公司统一封面（客户未指定）；版本页自动填版本、日期、编写与审核人、密级":"BANK-A 指定封面与页眉；版本页自动填版本、日期、编写与审核人、密级",ch("客户级","c-n"),g?"公司模板":"已上传"],
@@ -2357,27 +2357,27 @@ fin=function(){var b=FROM;_fin13();if(b&&PG[cur]){FROM=b;var m=Q("#main .pg");if
 /* ---------- 7 页头三格：录入 · 审阅 · 签字 / 客户确认（取值同团队表） ---------- */
 var ROLES={
  "p0-contract":["林舟（项目经理）","陈岩（专家）","客户 · 确认单签回即锁定","新建项目后自动进 林舟 的“我的任务”"],
- "p0-team":["林舟（项目经理）","顾衡（签字人）","—（内部）"],
+ "p0-team":["林舟（项目经理）","—（团队表本身）","—（内部）","签署人默认项目经理林舟；合同另行指定我方签字人时从合同要点卡带出"],
  "p0-kb":["自动预检","林舟（只处理需要你做的事）","—（内部）","合同要点抽取后自动运行，有需要你做的事才进 林舟 的“我的任务”"],
- "n1-mat":["林舟（项目经理）","陈岩（专家）","顾衡签字 · 客户会上确认"],
+ "n1-mat":["许晴（顾问起草）","林舟复核 → 陈岩审阅","林舟签署 · 客户会上确认"],
  "n1-meet":["许晴（会上记录）","林舟（项目经理）","客户 · 授权书与确认单签回（关口①）"],
  "n2-prep":["周宁（提纲）· 许晴（观察清单）","林舟（只看覆盖检查不过的场次）","客户 · 日程确认"],
- "n2-run":["许晴 / 王立（记录）","林舟 / 周宁（主问）","受访人确认"],
+ "n2-run":["许晴（记录）/ 王立（记录）","林舟 / 周宁（主问）","受访人确认"],
  "n2-verify":["周宁（主问 · 技术）","陈岩（专家）","客户 · 抽样范围同意"],
  "n2-back":["许晴（记录 · 制度包）","林舟（项目经理）","客户 · 按基线提供"],
  "n3-facts":["许晴（记录 · 制度包）","林舟（只看低置信与冲突）","客户 · 中期会上按域确认"],
- "n3-report":["林舟（项目经理）","陈岩（专家）","顾衡签字 · 客户确认"],
- "n3-slides":["许晴（记录 · 制度包）","林舟 → 陈岩","顾衡签字"],
+ "n3-report":["许晴 / 周宁（顾问起草）","林舟复核 → 陈岩审阅","林舟签署 · 客户确认"],
+ "n3-slides":["许晴（顾问起草）","林舟复核 → 陈岩审阅","林舟签署"],
  "n3-meet":["许晴（会上记录）","林舟（项目经理）","客户 · 会上 7 项 + 会后 2 项"],
- "n4-plan":["林舟（方案）· 周宁（路线图）· 许晴（制度包）","陈岩（专家）","顾衡签字 · 客户评审"],
- "n4-slides":["许晴（记录 · 制度包）","林舟 → 陈岩","顾衡签字"],
+ "n4-plan":["周宁（方案 · 路线图）· 许晴（制度包）","林舟复核 → 陈岩审阅","林舟签署 · 客户评审"],
+ "n4-slides":["许晴（顾问起草）","林舟复核 → 陈岩审阅","林舟签署"],
  "n4-meet":["许晴（会上记录）","林舟（项目经理）","客户 · 取舍点决定"],
- "n5-slides":["许晴（记录 · 制度包）","林舟 → 陈岩","顾衡签字"],
+ "n5-slides":["许晴（顾问起草）","林舟复核 → 陈岩审阅","林舟签署"],
  "n5-meet":["许晴（会上记录）","林舟（项目经理）","客户 · 验收单签回（关口③）"],
- "n5-close":["林舟（项目经理）","顾衡（签字人）","客户 · 数据处置确认书签收"],
+ "n5-close":["许晴（顾问起草）","林舟复核","林舟签署 · 客户数据处置确认书签收"],
  "mm":["许晴（会上记录）","林舟（项目经理）","客户 · 纪要确认"]};
 function RACI(id){var r=ROLES[id];
- return '<div class="raci"><div><span class="xs t3">录入</span><b class="sm">'+r[0]+'</b></div><div><span class="xs t3">审阅</span><b class="sm">'+r[1]+'</b></div><div><span class="xs t3">签字 / 客户确认</span><b class="sm">'+r[2]+'</b></div><div class="xs t3" style="justify-content:center">'+(r[3]||('前置完成后自动进 '+r[0].split(/[（ ·/]/)[0]+' 的“我的任务”'))+'</div></div>';}
+ return '<div class="raci"><div><span class="xs t3">录入</span><b class="sm">'+r[0]+'</b></div><div><span class="xs t3">审阅</span><b class="sm">'+r[1]+'</b></div><div><span class="xs t3">签字 / 客户确认</span><b class="sm">'+r[2]+'</b></div><div class="xs t3" style="justify-content:center">'+(r[3]||('前置完成后自动进 '+r[0].split(/[（ ·/]/)[0]+' 的“我的任务”'))+(r[2].indexOf("签署")>=0?'<br>写签分离：签署人不能签自己写的章节，除非已经另一位项目经理复核，平台自动拦截':'')+'</div></div>';}
 function STRICTBAR(){return '<div class="sbn"><span class="chip c-v">严格档 · 只收摘要卡</span><span class="sm t2">资料不出客户现场；本页只显示客户书面同意后的去标识摘要卡内容，单位、部门、系统一律用占位符（【单位A】【部门1】【系统1】）</span></div>';}
 var _head13=head;
 head=function(o){var h=_head13(o),a="";if(PG[cur]){if(PROJ=="G")a+=STRICTBAR();if(ROLES[cur])a+=RACI(cur);}return h+a;};
@@ -2566,7 +2566,7 @@ function V13(){
   ["回收","中期、方案评审、结项、月度例会的回收复用启动会回流基线块（基线 N 项、已回流 / 逾期 / 未回流、冒泡规则）；访谈后待确认补截止日和责任人"],
   ["对外文件","周报、访谈日程表、变更单、数据处置确认书、验收单、会后离线确认表都套统一工作台；工作台四个按钮：在线编辑（留痕）/ 导入离线修改 / 导入客户批注 / 导出（自动登记）"],
   ["档位","主页和设置加“本档位做什么、不做什么”对照条（证据强度 自述 → 资料 → 抽样）；轻量档各页数字跟着变；深度档事实清单加证据强度列，文案改为“证据充分 · 整改可落地”"],
-  ["页头三格","各工序页页头固定“录入 · 审阅 · 签字或客户确认”，取值同团队表；团队表补签字人 顾衡（交付总监），评审链对齐"],
+  ["页头三格","各工序页页头固定“录入 · 审阅 · 签字或客户确认”，取值同团队表；评审链统一为 顾问起草 → 项目经理复核 → 专家审阅 → 签署人签署，签署人默认项目经理林舟（合同另行指定时从合同要点卡带出），写签分离：签署人不能签自己写的章节，除非已经另一位项目经理复核"],
   ["新手","启动会、中期、方案评审材料加“预判问答”页签；会议模式“会上记录”上方加主持提示；都默认展开"],
   ["人工收窄","合同要点只核对低置信和不一致项；提纲只推覆盖检查不过的场次；周报无例外自动定稿；人日与日历一致自动确认，偏差超过 0.5 天才提醒"],
   ["后台下页面","知识预检只留“需要你做的 1 件”和一句结果，明细折叠；删掉人日表 Agent 行和“写入判断数据用于校准”“自动汇总”等机制说明"],
