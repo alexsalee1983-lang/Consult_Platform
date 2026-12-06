@@ -13,6 +13,7 @@ import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
+import PostInterview from "../components/PostInterview.jsx";
 import Retention from "../components/Retention.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
@@ -241,13 +242,14 @@ export function InputPage({ code }) {
   );
 }
 
-// 分析页 = 专家判断台（五期 A74）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
+// 分析页 = 访谈后补充（六期 A110，有题才显示）+ 专家判断台（五期 A74）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
 export function AnalysisPage({ code }) {
   const { p, error } = useProject(code);
   if (!p) return <Loading error={error} />;
   return (
     <>
       {head(p, "分析")}
+      <PostInterview code={p.code} />
       <AnalysisDesk code={p.code} />
     </>
   );

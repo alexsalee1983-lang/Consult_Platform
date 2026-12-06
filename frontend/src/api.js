@@ -545,6 +545,11 @@ export const api = {
   deskAction: (code, fid, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/analysis-desk/findings/${encodeURIComponent(fid)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A110 访谈后补充：四类问答（矛盾定案、口径敏感点、低置信确认、启动会待定项），body: {choice, value}
+  postInterview: (code) => request(`/api/projects/${encodeURIComponent(code)}/post-interview`),
+  postInterviewAnswer: (code, qid, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/post-interview/${encodeURIComponent(qid)}`,
+      { method: "POST", body: JSON.stringify(body) }),
   clientFeedback: (code, dcode, items) =>   // items: [{section: 章号或 null, text}]
     request(`${dpath(code, dcode)}/client-feedback`, { method: "POST", body: JSON.stringify({ items }) }),
   batchCandidates: () => request("/api/deliverables/batch-sign"),
