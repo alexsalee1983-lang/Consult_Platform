@@ -128,6 +128,10 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/agenda"),
     ("GET", "/api/projects/BANK-A/survey/interview-plan"),               # 六期 A106
     ("POST", "/api/projects/BANK-A/survey/interview-plan/schedule"),
+    ("GET", "/api/projects/BANK-A/survey/onsite?role=x"),               # 六期 A109
+    ("POST", "/api/projects/BANK-A/survey/onsite/today"),
+    ("POST", "/api/projects/BANK-A/survey/onsite/mask"),
+    ("POST", "/api/projects/BANK-A/survey/onsite/finish"),
     ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
     ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
     ("GET", "/api/projects/BANK-A/survey/d2/pack"),         # 五期 A59

@@ -188,6 +188,13 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/survey/agenda", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/interview-plan", None), (200, 404, 403, 403, 403)),   # 六期 A106
     (("GET", "/api/projects/GRID-B/survey/interview-plan", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/onsite?role=x", None), (404, 404, 403, 403, 403)),   # 六期 A109
+    (("POST", "/api/projects/GRID-B/survey/onsite/mask", {"text": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/onsite/finish",
+      {"role": "x", "day": "2027-03-08", "picks": [{"qid": "q", "pick": "yes"}]}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/onsite/today",
+      {"people": [], "window": {"start": "2027-03-08", "end": "2027-03-08"}, "day": "2027-03-08"}),
+     (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/d2", None), (200, 404, 403, 403, 403)),       # 五期 A58
     (("GET", "/api/projects/GRID-B/survey/d2", None), (404, 404, 403, 403, 403)),
     # 受访人称呼超长：长度检查在“D2 已签署 409”之前，与共享库里 BANK-A 的 D2 状态无关
