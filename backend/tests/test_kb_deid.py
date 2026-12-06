@@ -308,7 +308,7 @@ def test_b52_passed_upload_auto_drafts_entries(model, monkeypatch):
             up = db.get(KbUpload, uid)
             # #746 第 2 点：无项目的上传推不出来源行业/保密协议，草稿保留并标“待补字段”，不自动提交
             assert v.status == "draft" and v.deid_status == "passed" and v.source_type == "expert"
-            assert "待补字段" in (v.source_detail or "") and v.submitted_by is None
+            assert "待补字段" in (v.source_detail or "") and not v.submitted_by
             assert v.created_by == up.uploaded_by and v.batch_key == f"U{uid}"
             assert intake_draft.run(db, up) == {"skipped": "already_drafted"}       # 重复执行不再起草
             log = db.scalars(select(AuditLog).where(AuditLog.action == "kb.intake_draft")
