@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main]   # 负责人 2026-12-06：分支只经 PR 跑一遍，免得推送和 PR 各跑一次
     tags: ["v*"]
   pull_request:
   schedule:
@@ -10,6 +10,11 @@ on:
 
 permissions:
   contents: read
+
+# 同一 PR / 分支有新提交时取消旧的运行；main 与标签不取消（负责人 2026-12-06）
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:

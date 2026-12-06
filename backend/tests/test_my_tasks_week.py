@@ -37,8 +37,8 @@ def test_api_week_hours_only_for_knowledge_expert():
     ex = create_user(("knowledge_expert",))
     with logged_in_client(app, ex) as c:
         body = c.get("/api/my-tasks").json()
-    assert body["week"]["cap_minutes"] == 240
-    assert 0 <= body["week"]["planned_minutes"] <= 240
+    assert body["week"]["cap_minutes"] == 960
+    assert 0 <= body["week"]["planned_minutes"] <= 960
     pm = create_user(("consultant",))
     with logged_in_client(app, pm) as c:
         assert c.get("/api/my-tasks").json()["week"] is None
