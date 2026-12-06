@@ -4,7 +4,7 @@
 权威（S1 > S2 > S3 > 公司实践 > S4）> 新旧（现行 > 即将实施 > 已替代）> 多项目验证（项目数多者优）> 信息完整度。
 
 权威等级沿用 authority.infer_level：1/2/3 即 S1/S2/S3，不分级（内部、专家、项目沉淀）即公司实践；
-S4（行业参考，B68）等级值为 4，B68 合并后来源登记表给出，这里只认数值。
+S4（行业参考，B68）等级值取 authority.INDUSTRY_LEVEL。
 多项目验证暂无字段，调用方可传 projects；不传按 0。只看元数据，不读正文、不调模型。
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from datetime import date
 from ..core.db import utcnow
 from . import authority
 
-S4_LEVEL = 4
+S4_LEVEL = authority.INDUSTRY_LEVEL   # 等级常量唯一定义在 authority.py（B68）
 AUTHORITY_ORDER: tuple[str, ...] = ("S1", "S2", "S3", "公司实践", "S4")
 CURRENCY_ORDER: tuple[str, ...] = ("现行", "即将实施", "已替代")
 _COMPANY = AUTHORITY_ORDER.index("公司实践")
