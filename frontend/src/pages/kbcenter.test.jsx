@@ -203,3 +203,25 @@ test("六期 A64/A98 联调：接口报错不再回落示意数据；只有 ?dem
   expect(c.querySelectorAll('[aria-label="知识健康热力图"] tbody tr').length).toBe(5);
   expect(c.querySelector('dialog[aria-label="SOC × 治理与战略"]').textContent).toContain("依据条款清单 5/7");
 });
+
+test("六期 B57 健康总览只加一行试写校准入口：上次校准日期 · 偏差 n 格 · 待审建议（去我的任务）", async () => {
+  roles = ["knowledge_admin"];
+  Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW),
+    kbTrialCalibration: () => Promise.resolve({ last: { date: "2026-12-01", deviated: 2, judged: 6, rules_version: "r1" }, pending: 1, cards: [] }) });
+  const c = await render(<KbHealth />, "/kb/health");
+  await tick();
+  const line = c.querySelector('[aria-label="试写校准"]');
+  expect(line.textContent).toBe("上次校准：2026-12-01 · 偏差 2/6 格 · 待审建议 1 项 →");
+  expect(line.querySelector("a").getAttribute("href")).toBe("/my-tasks");
+});
+
+test("六期 B57 尚未校准、无待审建议时只显示状态，不给入口", async () => {
+  roles = ["knowledge_admin"];
+  Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW),
+    kbTrialCalibration: () => Promise.resolve({ last: null, pending: 0, cards: [] }) });
+  const c = await render(<KbHealth />, "/kb/health");
+  await tick();
+  const line = c.querySelector('[aria-label="试写校准"]');
+  expect(line.textContent).toBe("上次校准：尚未校准 · 无待审建议");
+  expect(line.querySelector("a")).toBeNull();
+});
