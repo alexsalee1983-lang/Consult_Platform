@@ -364,6 +364,8 @@ export const api = {
   benchSaveProfile: (body) => request("/api/expert-bench/profile", { method: "PUT", body: JSON.stringify(body) }),
   returnTask: (kind, ref_id, reason) =>
     request("/api/my-tasks/return", { method: "POST", body: JSON.stringify({ kind, ref_id, reason }) }),
+  tradeTask: (expert_id, choice) =>       // #791 排不上需取舍：add 加人 / delay 延期 / drop 放弃该章
+    request("/api/my-tasks/trade", { method: "POST", body: JSON.stringify({ expert_id, choice }) }),
   deletion: (id) => request(`/api/deletions/${id}`),
   confirmDeletion: (id, flowback, flowback_refs) =>
     request(`/api/deletions/${id}/confirm`, { method: "POST", body: JSON.stringify({ flowback, flowback_refs }) }),
@@ -552,6 +554,11 @@ export const api = {
   analysisDesk: (code) => request(`/api/projects/${encodeURIComponent(code)}/analysis-desk`),
   deskAction: (code, fid, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/analysis-desk/findings/${encodeURIComponent(fid)}`,
+      { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A110 访谈后补充：四类问答（矛盾定案、口径敏感点、低置信确认、启动会待定项），body: {choice, value}
+  postInterview: (code) => request(`/api/projects/${encodeURIComponent(code)}/post-interview`),
+  postInterviewAnswer: (code, qid, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/post-interview/${encodeURIComponent(qid)}`,
       { method: "POST", body: JSON.stringify(body) }),
   // 六期 A112 / #818 差距判定清单：默认只看“需你看”；人点选判定（judge）或再补证（evidence）；后台补理由
   gapJudgement: (code, all = false) =>

@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     tasks_uncertainty_weight: float = 2.0
     tasks_daily_quota: int = 20         # 对话带工具时用的模型；空为按 Agent 等级选（工具调用不稳的轻量模型可换掉）
     tasks_knowledge_cap: int = 20       # 五期 A84：每人知识任务卡按排序值只显示前 N 张，其余排队由平台按序派发
-    tasks_expert_week_minutes: int = 240  # 六期 A97：知识专家每周可用工时上限（分钟，知识中心 v3.2 建议 4 小时），超出的知识卡排队
+    tasks_expert_week_minutes: int = 960  # 六期 A97：知识专家每周可用工时上限（分钟；负责人 2026-12-06 定每周 16 小时），超出的知识卡排队
 
     # 向量服务（OpenAI 兼容 /embeddings），同样只经网关调用。决策记录 2026-11-08：公司模型平台的 embedding
     # 接口就绪前，用 CPU 上的小型中文向量模型（docker compose 的 embed 服务）；就绪后只改这里并重新向量化。
