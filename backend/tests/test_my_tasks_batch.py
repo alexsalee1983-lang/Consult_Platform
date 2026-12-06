@@ -44,7 +44,7 @@ def _cards(c, batch: str, kind: str) -> list[dict]:
 
 
 def test_same_batch_in_review_becomes_one_card_per_kind_with_count_and_batch_link():
-    tag = secrets.token_hex(2).upper()
+    tag = secrets.token_hex(4).upper()
     batch = f"I-{tag}-aaaa"
     _seed(batch, 12, tag)
     expert = create_user(("knowledge_expert", "knowledge_admin"))
@@ -63,7 +63,7 @@ def test_same_batch_in_review_becomes_one_card_per_kind_with_count_and_batch_lin
 
 
 def test_different_batches_are_separate_cards_and_small_batches_stay_individual():
-    tag = secrets.token_hex(2).upper()
+    tag = secrets.token_hex(4).upper()
     a, b, small = f"I-{tag}-a", f"I-{tag}-b", f"I-{tag}-s"
     _seed(a, 6, tag + "A")
     _seed(b, 7, tag + "B")
@@ -78,7 +78,7 @@ def test_different_batches_are_separate_cards_and_small_batches_stay_individual(
 
 
 def test_sample_batch_groups_and_links_to_sample_tab():
-    tag = secrets.token_hex(2).upper()
+    tag = secrets.token_hex(4).upper()
     batch = f"U{tag}"
     _seed(batch, 8, tag, status="published", sample="pending")
     with logged_in_client(app, create_user(("knowledge_expert",))) as c:
@@ -88,7 +88,7 @@ def test_sample_batch_groups_and_links_to_sample_tab():
 
 
 def test_queue_endpoints_filter_by_batch():
-    tag = secrets.token_hex(2).upper()
+    tag = secrets.token_hex(4).upper()
     batch = f"I-{tag}-q"
     _seed(batch, 6, tag)
     _seed(f"I-{tag}-other", 3, tag + "Z")
@@ -101,7 +101,7 @@ def test_queue_endpoints_filter_by_batch():
 
 
 def test_return_still_works_for_single_card_and_rejects_grouped_ref():
-    tag = secrets.token_hex(2).upper()
+    tag = secrets.token_hex(4).upper()
     ids = _seed(f"I-{tag}-r", 1, tag)
     ids_big = _seed(f"I-{tag}-big", 6, tag + "B")
     expert = create_user(("knowledge_expert",))
