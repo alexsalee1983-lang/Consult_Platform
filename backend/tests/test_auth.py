@@ -145,6 +145,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/knowledge-updates"),
     ("GET", "/api/projects/BANK-A/control-refs/C1"),
     ("GET", "/api/projects/BANK-A/kb-line"),
+    ("GET", "/api/projects/BANK-A/kb-precheck"),
+    ("POST", "/api/projects/BANK-A/kb-precheck/fill"),
     ("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable"),
     ("GET", "/api/projects/BANK-A/assessment"),
     ("GET", "/api/projects/BANK-A/confirmations"),

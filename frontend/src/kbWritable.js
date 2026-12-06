@@ -27,3 +27,14 @@ export function kbLineLink(line) {
   if (line.industry) q.set("industry", line.industry);
   return `/kb/health?${q}`;
 }
+
+// 六期 A101 知识预检：缺口推入导入计划的回显（后端 app/project/kb_precheck.py）
+export function precheckText(pre) {
+  if (!pre || !pre.defined || !pre.gaps?.length) return "";
+  const n = pre.gaps.length;
+  const done = pre.gaps.filter((g) => g.state === "closed").length;
+  const head = pre.pushed ? `补齐：${pre.pushed}/${n} 项已推入导入计划` : `补齐：${n} 项缺口未推入`;
+  return `${head}${done ? `，${done} 项已补齐` : ""} · 需在 ${pre.need_by} 前`;
+}
+
+export const precheckPending = (pre) => !!pre?.gaps?.some((g) => !g.pushed);
