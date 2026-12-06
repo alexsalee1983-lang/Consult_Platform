@@ -350,6 +350,12 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/decisions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/revision-instructions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/revision-instructions", None), (404, 404, 403, 403, 403)),
+    # D3 事实清单客户确认（六期 A111）：成员可看可导入可处理，非成员 404；导出、导入、处理规则在 test_d3_client_confirm_a111 里测
+    (("GET", "/api/projects/BANK-A/d3/client-confirm", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/d3/client-confirm", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/d3/client-confirm/export.xlsx", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/d3/client-confirm/items/999999", {"action": "accept"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/d3/client-confirm/items/999999", {"action": "accept"}), (404, 404, 403, 403, 403)),
     # 客户会议回流（六期 A103）：成员可看可点选，非成员 404；确认只给项目经理（普通成员 403 在 test_meetings_a103 里测）
     (("GET", "/api/projects/BANK-A/meetings", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/meetings", None), (404, 404, 403, 403, 403)),

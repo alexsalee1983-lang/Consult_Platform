@@ -80,6 +80,7 @@ CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("G", "channels", "沟通渠道"),
     Spec("G", "escalation", "问题升级路径"),
 )}
+D3_KIND = "d3_client"                    # 六期 A111 D3 客户确认轮次借用本表，不进会议回流（app/project/d3_confirm.py）
 RESULTS = {"confirm": "确认", "change": "改为…", "pending": "待定"}
 MISSING, CARD_SOURCE, PROJECT_SOURCE = "待补", "合同要点卡", "立项"
 TIER_NAMES = {"standard": "标准档", "strict": "严格档"}
@@ -138,12 +139,13 @@ def open_meeting(db: Session, user: User, project: Project, kind: str) -> Meetin
 
 
 def list_meetings(db: Session, project: Project) -> list[Meeting]:
-    return list(db.scalars(select(Meeting).where(Meeting.project_id == project.id).order_by(Meeting.id.desc())))
+    return list(db.scalars(select(Meeting).where(Meeting.project_id == project.id, Meeting.kind != D3_KIND)
+                           .order_by(Meeting.id.desc())))
 
 
 def get_meeting(db: Session, project: Project, mid: int) -> Meeting | None:
     m = db.get(Meeting, mid)
-    return m if m is not None and m.project_id == project.id else None
+    return m if m is not None and m.project_id == project.id and m.kind != D3_KIND else None
 
 
 def items(db: Session, m: Meeting) -> list[MeetingItem]:
