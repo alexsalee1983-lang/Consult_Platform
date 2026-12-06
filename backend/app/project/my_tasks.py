@@ -514,7 +514,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     from ..kb import poison                             # 四期 B42：投毒处置卡，影响最高，置顶
 
     for p in poison.tasks(db, user):
-        tasks.append(Task(kind="poison", ref_id=p["ref_id"], title=p["title"], link="/kb/poison", impact=5.0,
+        tasks.append(Task(kind="poison", ref_id=p["ref_id"], title=p["title"], link=f"/kb/poison?id={p['ref_id']}", impact=5.0,
                           blocked=p["blocked"], created_ts=_ts(poison._aware(p["created_at"]))))
     from ..kb import gap_plan                           # 五期 B45：派给做过同类项目的人；超时 7 天知识管理员也看到
 

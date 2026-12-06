@@ -16,14 +16,5 @@ export function Loading({ error }) {
   return <div className="pnl pad sub">加载中……</div>;
 }
 
-export function TopBar({ cap, title, children }) {
-  return (
-    <div className="sb" style={{ flexWrap: "wrap" }}>
-      <div style={{ lineHeight: 1.3, minWidth: 0 }}>
-        <div className="cap">{cap}</div>
-        <h1 className="h1">{title}</h1>
-      </div>
-      <div className="row">{children}</div>
-    </div>
-  );
-}
+// 六期 A89：页头统一为公共组件 PageHeader，旧名 TopBar 保留给已有页面
+export { PageHeader as TopBar } from "./kit.jsx";
