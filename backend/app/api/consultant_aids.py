@@ -8,6 +8,7 @@ POST /api/projects/{code}/cards/{id}/spot-check                        五期 A6
 GET  /api/projects/{code}/analysis-desk                                五期 A74 分析页专家判断台（六类判断、签 D3/D4 入口、历史）
 POST /api/projects/{code}/analysis-desk/findings/{fid}                 五期 A74 对发现下判断：认可 / 例外说明 / 改口径（analysis_desk.py）
 GET  /api/projects/{code}/gap-judgement?all=                          六期 A112 差距判定清单：默认只看“需你看”，附发现卡（gap_judgement.py）
+POST /api/projects/{code}/gap-judgement/reasons                        #818 后台请依据与差距分析 Agent 补“需你看”理由（202）
 POST /api/projects/{code}/gap-judgement/{fid}                          六期 A112 人点选判定或再补证
 GET  /api/projects/{code}/tradeoffs                                    六期 A114 方案取舍：已知约束、取舍题、已定结果（tradeoffs.py）
 POST /api/projects/{code}/tradeoffs/generate                           六期 A114 Agent 逐题给 2～3 个选项与利弊（后台任务）
@@ -102,6 +103,15 @@ def analysis_desk_act(code: str, fid: str, body: DeskIn, db: Session = Depends(g
 def gap_judgement_view(code: str, all: bool = Query(default=False), db: Session = Depends(get_db),
                        user: User = Depends(current_user)) -> dict:
     return gap_judgement.view(db, project_for_member(db, code, user), all)
+
+
+@router.post("/{code}/gap-judgement/reasons", status_code=202)
+def gap_judgement_reasons(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return {"job_id": gap_judgement.start_reasons(db, user, p)}
+    except gap_judgement.GapJudgementError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 class GapJudgeIn(BaseModel):

@@ -151,7 +151,7 @@ def create_user(roles=(), projects=None, username: str | None = None):
     from app.core.security import hash_password
     from app.models import Project, ProjectMember, User
 
-    username = username or "u_" + secrets.token_hex(4)
+    username = username or "u_" + secrets.token_hex(8)
     password = "Aa1!" + secrets.token_urlsafe(16)
     secret = pyotp.random_base32()
     with SessionLocal() as db:
