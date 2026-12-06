@@ -95,6 +95,21 @@ function TaskRow({ t, kindName, onReturned }) {
   );
 }
 
+// 六期 A97（总成 2.2：专家工作台并入任务卡）：知识专家每周可用工时上限放右栏；超出的知识卡排队，由平台按序派发
+const hours = (m) => `${Number((m / 60).toFixed(1))} 小时`;
+function WeekHours({ week }) {
+  const full = week.planned_minutes >= week.cap_minutes;
+  return (
+    <aside className="pnl pad" aria-label="本周工时" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <h2 className="h2">本周工时</h2>
+      <div className="sb"><span className="sub">可用（负责人设定）</span><b className="mono">{hours(week.cap_minutes)}</b></div>
+      <div className="sb"><span className="sub">已排</span>
+        <b className="mono" style={full ? { color: "var(--amber)" } : undefined}>{hours(week.planned_minutes)}{full ? " · 已满" : ""}</b></div>
+      <span className="sub">超出的排队，由平台按序派发。</span>
+    </aside>
+  );
+}
+
 // 五期 A64③（25 号示意）：“全组”是同一批知识待办的全组表，供知识专家 / 管理员看派给谁、卡在哪；只读
 function GroupQueue() {
   const [g, setG] = useState(null);
@@ -161,7 +176,8 @@ export default function MyTasks() {
           ))}
         </div>
       )}
-      {scope === "group" ? <GroupQueue /> : <>
+      {scope === "group" ? <GroupQueue /> : <div style={d.week ? { display: "grid", gridTemplateColumns: "1fr 240px", gap: 12, alignItems: "start" } : undefined}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
@@ -214,7 +230,9 @@ export default function MyTasks() {
           <button className="btn sm" onClick={() => setShowFolded((v) => !v)}>{showFolded ? "收起" : "展开"}</button>
         </div>
       )}
-      </>}
+      </div>
+      {d.week && <WeekHours week={d.week} />}
+      </div>}
     </div>
   );
 }

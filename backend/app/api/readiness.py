@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
-from ..kb import demand_discovery, golden_nominate, reconcile, sign_calibration
+from ..kb import demand_discovery, golden_nominate, link_pool, reconcile, sign_calibration
 from ..models import User
 from ..services import guard
 
@@ -74,6 +74,28 @@ def approve_change(ref_id: int, body: ChangeIn, db: Session = Depends(get_db),
     if guard.check(body.reason).blocked:              # 理由只记长度，但仍不收机密级内容
         raise HTTPException(422, "理由含机密级内容，请改写")
     return _run(lambda: demand_discovery.approve_change(db, user, ref_id, body.reason))
+
+
+# ---- 六期 B64：待挂载池汇总与本体变更卡（app/kb/link_pool.py）：知识管理员、知识专家看；只有知识专家能认可 ----
+class OntologyIn(BaseModel):
+    decision: str = Field(max_length=16)
+    objective: str = Field("", max_length=500)
+
+
+@router.get("/health/link-pool", dependencies=_KB)
+def get_link_pool(db: Session = Depends(get_db)) -> dict:
+    return link_pool.listing(db)
+
+
+@router.post("/health/link-pool/cards/{ref_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
+def decide_ontology_change(ref_id: int, body: OntologyIn, db: Session = Depends(get_db),
+                           user: User = Depends(current_user)) -> dict:
+    if body.objective and guard.check(body.objective).blocked:
+        raise HTTPException(422, "检查点目标含机密级内容，请改写")
+    try:
+        return link_pool.decide(db, user, ref_id, body.decision, body.objective)
+    except link_pool.PoolError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 # ---- 六期 B73：签字交付件校准（app/kb/sign_calibration.py）：知识管理员、知识专家看；只有知识专家能处理 ----

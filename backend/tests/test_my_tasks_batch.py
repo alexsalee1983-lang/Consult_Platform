@@ -16,7 +16,7 @@ def _no_routing(monkeypatch):
     """本文件只核 A93 批次聚合口径；A84 的按人分派与每人上限另有 test_my_tasks_layers.py 覆盖，这里关掉。"""
     orig = mt.collect
     monkeypatch.setattr(mt, "collect", lambda db, user, routed=False: orig(db, user, False))
-    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap: (ranked, 0))
+    monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap, minutes=None: (ranked, 0))
 
 
 def _seed(batch: str, n: int, tag: str, *, status: str = "in_review", sample: str = "", author: str = "seed") -> list[int]:

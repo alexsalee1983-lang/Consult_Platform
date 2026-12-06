@@ -143,6 +143,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/components/findings"),
     ("POST", "/api/projects/BANK-A/components/findings/F-01"),
     ("GET", "/api/projects/BANK-A/knowledge-updates"),
+    ("GET", "/api/projects/BANK-A/control-refs/C1"),
     ("GET", "/api/projects/BANK-A/kb-line"),
     ("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable"),
     ("GET", "/api/projects/BANK-A/assessment"),
@@ -282,6 +283,7 @@ PROTECTED = [
     ("GET", "/api/kb/intake/1/deid"),
     ("POST", "/api/kb/intake/1/deid/rerun"),
     ("POST", "/api/kb/intake/1/deid/decision"),
+    ("POST", "/api/kb/intake/1/source-fields"),
     ("GET", "/api/kb/items"),
     ("POST", "/api/kb/items"),
     ("GET", "/api/kb/items/x"),
@@ -314,6 +316,8 @@ PROTECTED = [
     ("GET", "/api/kb/health/discovery"),       # 六期 B72
     ("POST", "/api/kb/health/discovery/proposals/1"),
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
+    ("GET", "/api/kb/health/link-pool"),       # 六期 B64
+    ("POST", "/api/kb/health/link-pool/cards/1"),
     ("GET", "/api/kb/health/calibration"),     # 六期 B73
     ("POST", "/api/kb/health/calibration/1"),
     ("GET", "/api/kb/health/golden"),           # 六期 B61

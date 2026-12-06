@@ -19,9 +19,10 @@ from sqlalchemy.orm import Session
 
 from ..models import Deliverable, DeliverableSection, Project, SectionVersion
 from ..kb import refs as kb_refs
-from ..models.kb import KbVersion
+from ..models.kb import KbItem, KbVersion
 
-UPDATED, RETIRED = "updated", "retired"
+UPDATED, RETIRED, BASIS = "updated", "retired", "basis"
+BASIS_OFF = ("repealed", "superseded")       # 六期 B67：依据换版（B5/B26 发布的已废止、已被替代）
 
 
 def _utc(t: datetime | None) -> datetime | None:
@@ -67,6 +68,44 @@ def _changes(v: SectionVersion, state: dict) -> list[dict]:
     return out
 
 
+def section_controls(v: SectionVersion | None) -> list[str]:
+    """六期 B67：本版本挂的控制项（写入时由引用条目带出，见 deliverables.parse_sources）。"""
+    return list((v.sources or {}).get("controls", [])) if v is not None else []
+
+
+def _basis_changes(db: Session, controls: set[str]) -> list[tuple[str, set[str], int, datetime | None]]:
+    """挂这些控制项、现行状态为已废止或已被替代的依据（L4）：[(编号, 交集控制项, 现行版本号, 发布时间)]。
+    控制项存 JSON 列，各库写法不一，取 L4 未下线条目在内存里求交集。"""
+    if not controls:
+        return []
+    out = []
+    for doc_id, cids, num, status, published in db.execute(
+            select(KbItem.doc_id, KbItem.control_ids, KbVersion.version, KbVersion.ref_status, KbVersion.published_at)
+            .join(KbVersion, KbVersion.id == KbItem.current_version_id)
+            .where(KbItem.layer == "L4", KbItem.retired.is_(False))).all():
+        hit = set(cids or []) & controls
+        if hit and status in BASIS_OFF:
+            out.append((doc_id, hit, num, _utc(published)))
+    return out
+
+
+def _basis_rows(v: SectionVersion, basis: list, cited: set[str]) -> list[dict]:
+    """章节挂的控制项上有依据换版（且发布在本章当前版本之后、本章没直接引用它）→ 定位到本章。"""
+    mine, written = set(section_controls(v)), _utc(v.created_at)
+    return [{"doc_id": doc_id, "ref": doc_id, "change": BASIS, "current_version": num, "control_ids": sorted(hit & mine)}
+            for doc_id, hit, num, published in basis
+            if hit & mine and doc_id not in cited and published is not None and written is not None and published > written]
+
+
+def control_sections(db: Session, project: Project, control_id: str) -> list[dict]:
+    """六期 B67 反查：本项目哪些章节（当前版本）挂了该控制项。调用方先核项目成员（非成员 404）。"""
+    ds = list(db.scalars(select(Deliverable).where(Deliverable.project_id == project.id).order_by(Deliverable.code)))
+    cid = control_id.strip().upper()
+    return [{"deliverable": d.code, "deliverable_title": d.title, "status": d.status, "section": s.seq,
+             "section_title": s.title, "section_version": v.version}
+            for d in ds for s, v in _current_versions(d) if cid in section_controls(v)]
+
+
 def _current_versions(d: Deliverable) -> list[tuple[DeliverableSection, SectionVersion]]:
     out = []
     for s in d.sections:
@@ -81,8 +120,10 @@ def deliverable_updates(db: Session, d: Deliverable) -> dict[int, list[dict]]:
     pairs = _current_versions(d)
     state = _kb_state(db, {x for _, v in pairs for x in cited_doc_ids(v)})
     out = {}
+    basis = _basis_changes(db, {c for _, v in pairs for c in section_controls(v)})
     for s, v in pairs:
         ch = _changes(v, state)
+        ch += _basis_rows(v, basis, {c["doc_id"] for c in ch} | set(cited_doc_ids(v)))
         if ch:
             out[s.seq] = ch
     return out
@@ -93,9 +134,11 @@ def project_updates(db: Session, project: Project) -> list[dict]:
     ds = list(db.scalars(select(Deliverable).where(Deliverable.project_id == project.id).order_by(Deliverable.code)))
     pairs = [(d, s, v) for d in ds for s, v in _current_versions(d)]
     state = _kb_state(db, {x for _, _, v in pairs for x in cited_doc_ids(v)})
+    basis = _basis_changes(db, {c for _, _, v in pairs for c in section_controls(v)})
     rows = []
     for d, s, v in pairs:
-        for ch in _changes(v, state):
+        ch_list = _changes(v, state)
+        for ch in ch_list + _basis_rows(v, basis, {c["doc_id"] for c in ch_list} | set(cited_doc_ids(v))):
             rows.append({"deliverable": d.code, "deliverable_title": d.title, "status": d.status,
                          "section": s.seq, "section_title": s.title, "section_version": v.version, **ch})
     return rows
