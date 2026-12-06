@@ -131,6 +131,9 @@ MATRIX = [
     # 五期 A79：结项逐条对照合同验收标准（项目经理勾选；BANK-A 没有要点卡，任何条目都是 422）
     (("POST", "/api/projects/BANK-A/closeout/acceptance", {"item": "x", "checked": True}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/closeout/acceptance", {"item": "x", "checked": True}), (404, 404, 403, 403, 403)),
+    # 六期 A119：验收对照与验收单导出，成员可用，非成员 404
+    (("GET", "/api/projects/BANK-A/acceptance-check", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/acceptance-check/export", None), (404, 404, 403, 403, 403)),
     # 六期 A120：数据处置清单成员可看、确认只给项目经理（代号不对 422），未确认不导出 409；非成员 404
     (("GET", "/api/projects/BANK-A/disposal", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/disposal/confirm", {"delete_confirmed": True, "project_code": "X"}), (422, 404, 403, 403, 403)),
