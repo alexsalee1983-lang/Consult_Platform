@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import BatchUpload from "../components/BatchUpload.jsx";
@@ -155,6 +155,38 @@ function DeidReport({ upload, report, reload }) {
   );
 }
 
+// #746：自动起草推不出来源信息（来源行业、保密协议是否允许脱敏复用）时，上传人在这里补齐；不填默认值
+function SourceFields({ upload, reload }) {
+  const [industry, setIndustry] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const needIndustry = upload.pending_fields.includes("来源行业");
+  const send = async (reuse) => {
+    setBusy(true);
+    setError("");
+    try { await api.kbSourceFields(upload.id, industry.trim(), reuse); await reload(); } catch (e) { setError(e.message); }
+    setBusy(false);
+  };
+  return (
+    <section className="pnl pad" aria-label="补来源字段">
+      <h2 className="h2">补来源字段</h2>
+      <div className="sub">Agent 已按这份投料起草条目，但推不出{upload.pending_fields.join("、")}；补齐后草稿才能提交审核。</div>
+      {needIndustry && (
+        <label className="sub">来源行业
+          <input className="inp" value={industry} maxLength={32} onChange={(e) => setIndustry(e.target.value)} placeholder="如 银行、电力" />
+        </label>
+      )}
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <button type="button" className="btnp" disabled={busy || (needIndustry && !industry.trim())}
+          onClick={() => send("allowed")}>我已核对：保密协议允许脱敏复用</button>
+        <button type="button" className="btn" disabled={busy}
+          onClick={() => window.confirm("保密协议不允许复用：这份投料起草的草稿将全部退回。") && send("denied")}>不允许复用，退回草稿</button>
+      </div>
+      {error && <div className="err" role="alert">{error}</div>}
+    </section>
+  );
+}
+
 function CreateItem({ upload }) {
   const navigate = useNavigate();
   const meta = useKbMeta();
@@ -206,8 +238,9 @@ function CreateItem({ upload }) {
 
 export default function KbIntake() {
   const { user } = useAuth();
+  const [params] = useSearchParams();
   const [list, setList] = useState([]);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(() => Number(params.get("fill")) || null);   // 我的任务“去补齐”带 ?fill=编号
   const [detail, setDetail] = useState(null);
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
@@ -267,6 +300,8 @@ export default function KbIntake() {
               {detail.status === "deid_rejected" && <div className="sub">已退回，原件和解析结果已删除。</div>}
             </section>
           )}
+          {detail?.pending_fields?.length > 0 && detail.uploaded_by === user?.username
+            && <SourceFields upload={detail} reload={reload} />}
           {detail && report && <DeidReport upload={detail} report={report} reload={reload} />}
           {detail?.status === "deid_passed" && isKnowledge(user) && <CreateItem upload={detail} />}
         </div>

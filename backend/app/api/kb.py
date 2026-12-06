@@ -7,6 +7,8 @@ GET  /api/kb/intake/{id}     投料详情，附前 20 个片段预览（去标�
 GET  /api/kb/intake/{id}/deid           去标识报告（不含原文）+ 去标识后预览
 POST /api/kb/intake/{id}/deid/rerun     带补充词重跑去标识（知识专家、知识管理员；补充词不保存）
 POST /api/kb/intake/{id}/deid/decision  确认去标识结果：pass / reject（知识管理员，不能是上传者本人）
+POST /api/kb/intake/{id}/source-fields  上传人补齐自动起草草稿的待补来源字段（#746）：
+                             {"industry": 来源行业, "reuse": "allowed" | "denied"}；不是上传人 403，没有待补 409
 
 顾问也可以投料（架构设计：交付顾问“可以投料和反馈”）。投料只是原料，进入知识库还要去标识和双人审核。
 """
@@ -20,7 +22,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, require_business, roles_of
-from ..kb import deid, deid_flow, intake, parse
+from ..kb import deid, deid_flow, intake, intake_draft, parse
 from ..models import KbUpload, User
 
 router = APIRouter(prefix="/api/kb", tags=["kb"], dependencies=[Depends(require_business)])
@@ -47,6 +49,7 @@ class UploadOut(BaseModel):
 
 class UploadDetail(UploadOut):
     preview: list[dict]     # [{heading, text}]，前 20 个片段
+    pending_fields: list[str] = []   # #746：自动起草的草稿待补的来源字段（上传人补齐）
 
 
 def _sees_all(db: Session, user: User) -> bool:
@@ -90,7 +93,8 @@ def get_upload(upload_id: int, db: Session = Depends(get_db), user: User = Depen
         preview = (intake.parsed_result(up) or {}).get("chunks", [])[:PREVIEW_CHUNKS]
     else:
         preview = []
-    return UploadDetail(**_out(up).model_dump(), preview=preview)
+    return UploadDetail(**_out(up).model_dump(), preview=preview,
+                        pending_fields=intake_draft.pending_fields(db, up.id))
 
 
 # ---- 去标识 ----
@@ -175,3 +179,18 @@ def decide_deid(upload_id: int, body: DecisionIn, db: Session = Depends(get_db),
     except deid_flow.DeidFlowError as e:
         raise HTTPException(e.status, str(e)) from e
     return _report_out(report)
+
+
+class SourceFieldsIn(BaseModel):
+    industry: str = Field(default="", max_length=32)
+    reuse: str = Field(pattern="^(allowed|denied)$")
+
+
+@router.post("/intake/{upload_id}/source-fields")
+def fill_source_fields(upload_id: int, body: SourceFieldsIn, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    up = _visible_upload(db, upload_id, user)
+    try:
+        return intake_draft.fill(db, user, up, body.industry, body.reuse)
+    except intake_draft.FillError as e:
+        raise HTTPException(e.status, str(e)) from e
