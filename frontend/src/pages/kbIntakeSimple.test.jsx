@@ -57,7 +57,7 @@ test("现在最缺点补这个预填；?gap 从我的任务进来换成可读名
   expect(panel.textContent).not.toContain("IRE · IRE.RSK.02-a");
 });
 
-test("#906 现在最缺显示中文章节名、内部键只放悬停；待确认写明原因", async () => {
+test("问题 906：现在最缺显示中文章节名、内部键只放悬停；待确认写明原因", async () => {
   const rows = [{ id: 5, label: "SOC · ④ 现状评估报告初稿 第 3 章", key: "SOC.d4-ch3-method", need: "方法", demand: 6 }];
   const ups = [{ id: 9, filename: "复盘.md", status: "deid_pending", uploaded_by: "u1", size: 10,
     created_at: "2026-12-07T00:00:00Z", pending_reason: "未自动通过：审查结论“有条件通过”、风险低" }];
