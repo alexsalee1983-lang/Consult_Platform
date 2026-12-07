@@ -44,9 +44,9 @@ const DATA = {
     daily_manual: { label: "日均", status: "ok", value: 2, threshold: 5 } },
   cards: [],
 };
-const LEAK = { id: 27, category: "cross_project_leak", category_label: "客户信息跨项目泄露", status: "grade", level: "P1",
+const LEAK = { id: 27, no: "QE-0108-01", category: "cross_project_leak", category_label: "客户信息跨项目泄露", status: "grade", level: "P1",
   contain_due: new Date(Date.now() + 80 * 60 * 1000).toISOString(), contained_at: null, overdue: false,
-  ref_kind: "deliverable", ref_id: "D3", project: "BANK-A", reported_by: "u1", created_at: new Date().toISOString(), root_cause: null };
+  ref_kind: "deliverable", ref_id: "DLV-A143", project: "BANK-A", reported_by: "u1", created_at: new Date().toISOString(), root_cause: null };
 
 test("经营盘：北极星、三条红线（泄漏链到质量事件）、四格、暂无数据一行、验收与口径默认收起", async () => {
   stub.indicators = vi.fn(async () => DATA);
@@ -60,7 +60,7 @@ test("经营盘：北极星、三条红线（泄漏链到质量事件）、四�
   expect(leak.getAttribute("href")).toBe("/quality-incidents?id=27");
   expect(leak.textContent).toContain("泄漏事件 1 起未关闭");
   expect(c.querySelectorAll('[data-light="ok"]').length).toBe(2);
-  for (const t of ["质量 · 门禁一次通过率", "效率 · 初稿时长", "知识 · 近期可写率", "自动化 · 谁在做", "63%", "自动 78%"]) {
+  for (const t of ["质量 · 门禁一次通过率", "效率 · 初稿时长", "知识 · 可写率", "自动化 · 谁在做", "63%", "自动 78%"]) {
     expect(c.textContent).toContain(t);
   }
   expect(c.textContent).toContain("暂无数据 1 项：客户评审轮次（随客户评审登记）");
@@ -74,7 +74,7 @@ test("经营盘：北极星、三条红线（泄漏链到质量事件）、四�
 });
 
 test("质量事件：分级计数带遏制倒计时、根因环形、八步进度条；投毒处置为页签", async () => {
-  const closed = { ...LEAK, id: 21, level: "P3", status: "closed", category: "fact_mismatch", root_cause: "knowledge" };
+  const closed = { ...LEAK, id: 21, no: "QE-1230-01", level: "P3", status: "closed", category: "fact_mismatch", root_cause: "knowledge" };
   stub.qualityIncidents = vi.fn(async () => ({ items: [LEAK, closed], summary: { open: 1, by_level: { P1: 1 }, overdue: 0 } }));
   stub.kbPoisonList = vi.fn(async () => [{ id: 7, status: "frozen", status_label: "待核实", trigger_label: "人工报告",
     scope_label: "批次", scope_value: "B-TEST-01", items: 1, created_at: "2026-12-01T02:00:00Z" }]);
@@ -84,10 +84,11 @@ test("质量事件：分级计数带遏制倒计时、根因环形、八步进�
   expect(p1.textContent).toMatch(/1P1 未关闭遏制剩 1 小时 (19|20) 分/);
   expect(c.textContent).toContain("近 90 天根因");
   expect(c.textContent).toContain("2 起");
-  const row = [...c.querySelectorAll("tbody tr")].find((r) => r.textContent.includes("#27"));
+  const row = [...c.querySelectorAll("tbody tr")].find((r) => r.textContent.includes("QE-0108-01"));
+  expect(c.textContent).not.toMatch(/#2\d/);                 // 54-v4 P17：编号统一 QE-月日-序号
   expect([...row.querySelectorAll("[data-step]")].map((x) => x.dataset.step).join(","))
     .toBe("d,d,c,todo,todo,todo,todo,todo");
-  expect(c.textContent).not.toContain("#21");                 // 默认只看未关闭
+  expect(c.textContent).not.toContain("QE-1230-01");                 // 默认只看未关闭
   const poison = [...c.querySelectorAll('[role="tab"]')].find((b) => b.textContent.startsWith("投毒处置"));
   expect(poison.textContent).toBe("投毒处置1");
   await act(async () => poison.click());

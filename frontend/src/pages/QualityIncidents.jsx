@@ -213,7 +213,7 @@ function Detail({ id, onChanged }) {
   return (
     <section className="pnl pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <b>事件 #{d.id}</b>
+        <b>事件 {d.no || `#${d.id}`}</b>
         <span className="chip c-v">{d.category_label || CATEGORIES[d.category] || d.category}</span>
         {d.level ? <span className={`chip ${LEVEL_CLS[d.level]}`}>{d.level}</span> : <span className="chip c-n">未分级</span>}
         <span className={`chip ${d.status === "closed" ? "c-g" : "c-a"}`}>{statusLabel(d.status)}</span>
@@ -289,7 +289,7 @@ function Incidents({ initialId }) {
               <tbody>
                 {items.map((i) => (
                   <tr key={i.id} onClick={() => setSel(i.id)} style={{ cursor: "pointer" }} aria-selected={sel === i.id}>
-                    <td className="mono">#{i.id}</td>
+                    <td className="mono">{i.no || `#${i.id}`}</td>
                     <td>{i.level ? <span className={`chip ${LEVEL_CLS[i.level]}`}>{i.level}</span> : <span className="sub">未分级</span>}</td>
                     <td>{i.category_label || CATEGORIES[i.category] || i.category}</td>
                     <td>{REF_KINDS[i.ref_kind] || i.ref_kind} <span className="mono">{i.ref_id}</span></td>

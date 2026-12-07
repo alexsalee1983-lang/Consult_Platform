@@ -69,10 +69,25 @@ def contain_due(level: str, registered: datetime) -> datetime | None:
     return None
 
 
+BJ = timezone(timedelta(hours=8))
+
+
+def _numbers(incs: list[QualityIncident]) -> dict[int, str]:
+    """54-v4 P17：编号 QE-月日-序号，按北京时间同一天登记先后编序号。"""
+    seq: dict[object, int] = {}
+    out: dict[int, str] = {}
+    for i in sorted(incs, key=lambda x: x.id):
+        day = _aware(i.created_at).astimezone(BJ).date()
+        seq[day] = seq.get(day, 0) + 1
+        out[i.id] = f"QE-{day:%m%d}-{seq[day]:02d}"
+    return out
+
+
 @dataclass
 class View:
     incident: QualityIncident
     events: list[QualityIncidentEvent]
+    no: str = ""
 
     @property
     def level(self) -> str | None:
@@ -97,7 +112,7 @@ class View:
 
     def out(self, now: datetime, with_events: bool = False) -> dict:
         i = self.incident
-        d = {"id": i.id, "project": i.project_code, "category": i.category,
+        d = {"id": i.id, "no": self.no, "project": i.project_code, "category": i.category,
              "category_label": CATEGORIES.get(i.category, ""), "ref_kind": i.ref_kind, "ref_id": i.ref_id,
              "description_len": i.description_len, "description_sha": i.description_sha,
              "reported_by": i.reported_by, "created_at": _aware(i.created_at), "level": self.level,
@@ -114,7 +129,9 @@ class View:
 def _view(db: Session, inc: QualityIncident) -> View:
     ev = db.scalars(select(QualityIncidentEvent).where(QualityIncidentEvent.incident_id == inc.id)
                     .order_by(QualityIncidentEvent.id)).all()
-    return View(inc, list(ev))
+    near = db.scalars(select(QualityIncident).where(QualityIncident.id <= inc.id,
+                                                    QualityIncident.created_at >= inc.created_at - timedelta(days=1))).all()
+    return View(inc, list(ev), _numbers(list({x.id: x for x in [*near, inc]}.values())).get(inc.id, ""))
 
 
 def _is_member(db: Session, code: str, user: User, manager_only: bool = False) -> bool:
@@ -220,7 +237,7 @@ def _offline_item(db: Session, user: User, inc: QualityIncident) -> None:
     if item is None:
         raise IncidentError(422, "关联的知识条目不存在")
     if not item.retired:
-        review.retire(db, user, item, f"质量事件 #{inc.id} 遏制")
+        review.retire(db, user, item, f"质量事件 {_view(db, inc).no} 遏制")
 
 
 def _rollback_agent(db: Session, user: User, inc: QualityIncident, agent: str, version: str) -> None:
@@ -239,7 +256,8 @@ def all_views(db: Session) -> list[View]:
     evs: dict[int, list[QualityIncidentEvent]] = {}
     for e in db.scalars(select(QualityIncidentEvent).order_by(QualityIncidentEvent.id)):
         evs.setdefault(e.incident_id, []).append(e)
-    return [View(i, evs.get(i.id, [])) for i in incs]
+    nos = _numbers(list(incs))
+    return [View(i, evs.get(i.id, []), nos[i.id]) for i in incs]
 
 
 def summary(db: Session, now: datetime | None = None) -> dict:

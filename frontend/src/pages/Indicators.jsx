@@ -222,9 +222,9 @@ function Quad({ m, series, ledger, spot, health }) {
         <div className="sub">证据齐到初稿齐的日历小时，含 Agent 自动起草</div>
       </section>
       <section className="pnl pad" style={card} aria-label="知识">
-        <b>知识 · 近期可写率</b>
+        <b>知识 · 可写率</b>
         <Big extra={<Link className="sub" to="/kb/health" style={{ color: "var(--cyan)" }}>看健康总览 →</Link>}>
-          {health?.recent_writable_rate ?? health?.writable_rate ?? "—"}{(health?.recent_writable_rate ?? health?.writable_rate) != null ? "%" : ""}
+          {health?.recent_writable_rate == null ? "—" : `${health.recent_writable_rate}%`}
         </Big>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
           {mini("有效引用", show(m.effective_citations || {}))}
@@ -261,7 +261,7 @@ export default function Indicators() {
     setError(null);
     api.indicators(days).then(setData).catch((e) => setError(e.message));
   }, [days]);
-  useEffect(() => {      // 泄漏灯链到质量事件；近期可写率取知识健康同一口径（B70），取不到只显示“—”
+  useEffect(() => {      // 泄漏灯链到质量事件；可写率与健康总览首屏同一个数（B70，54-v4 P18），取不到只显示“—”
     api.qualityIncidents("open").then((r) => setIncidents(r.items || [])).catch(() => setIncidents([]));
     api.kbHealthOverview().then(setHealth).catch(() => setHealth(null));
   }, []);

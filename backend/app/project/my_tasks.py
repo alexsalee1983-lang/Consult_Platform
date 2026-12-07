@@ -551,7 +551,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
 
         for v in qi.contain_overdue(db):
             i = v.incident
-            tasks.append(Task(kind="incident_contain", ref_id=i.id, title=f"质量事件 #{i.id} {v.level} 遏制超时",
+            tasks.append(Task(kind="incident_contain", ref_id=i.id, title=f"质量事件 {v.no} {v.level} 遏制超时",
                               link=f"/quality-incidents?id={i.id}", project_code=i.project_code, impact=5.0,
                               created_ts=_ts(qi._aware(i.created_at)), situation=qi.CATEGORIES.get(i.category, i.category),
                               impact_text="先遏制（冻结导出、下线条目、回滚 Agent 版本或降自主度），再走后续步骤"))

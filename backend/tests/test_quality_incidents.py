@@ -155,6 +155,24 @@ def test_contain_overdue_goes_to_lead_tasks(lead):
     cards = [t for t in lead.get("/api/my-tasks").json()["tasks"] if t["kind"] == "incident_contain"]
     card = next(t for t in cards if t["ref_id"] == iid)
     assert card["link"] == f"/quality-incidents?id={iid}" and card["layer"] == "today" and "P1" in card["title"]
+    assert "QE-" in card["title"] and "#" not in card["title"]
     assert lead.post(f"/api/quality-incidents/{iid}/events", json={"step": "contain", "action": "lower_autonomy"}).status_code == 201
     assert not [t for t in lead.get("/api/my-tasks").json()["tasks"]
                 if t["kind"] == "incident_contain" and t["ref_id"] == iid]
+
+
+def test_incident_no_is_qe_month_day_seq():
+    """六期 A143（54-v4 P17）：编号统一为 QE-月日-序号，按北京时间同一天登记先后编序号。"""
+    day = datetime(2027, 1, 8, 1, 0, tzinfo=timezone.utc)          # 北京时间 01-08 09:00
+    prev = datetime(2027, 1, 7, 15, 30, tzinfo=timezone.utc)       # 北京时间 01-07 23:30
+    with SessionLocal() as db:
+        incs = [QualityIncident(project_code="BANK-A", category="other", ref_kind="deliverable", ref_id=f"QE-{k}",
+                                description_len=0, description_sha="", reported_by="t", created_at=t)
+                for k, t in enumerate([prev, day, day + timedelta(hours=3)])]
+        db.add_all(incs)
+        db.commit()
+        nos = [qi._view(db, i).out(day)["no"] for i in incs]
+        listed = {v.incident.id: v.no for v in qi.all_views(db)}
+    assert nos[0].startswith("QE-0107-") and nos[1].startswith("QE-0108-") and nos[2].startswith("QE-0108-")
+    assert int(nos[2][-2:]) == int(nos[1][-2:]) + 1
+    assert [listed[i.id] for i in incs] == nos
