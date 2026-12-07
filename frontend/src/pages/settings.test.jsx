@@ -34,7 +34,7 @@ test("A88 平台设置按角色显示", () => {
   expect(labels(["consultant"])).toEqual([]);
   expect(labels(["knowledge_expert"])).toEqual([]);
   expect(labels(["security_auditor"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["规则与阈值", "保留期"]);
+  expect(labels(["consultant", "project_lead"])).toEqual(["保留期"]);   // 规则与阈值移到账户区（#917）
   expect(labels(["sys_admin"])).toEqual(["用户与角色", "模型配置", "运行层门槛与开关", "保留期"]);
 });
 
@@ -54,11 +54,11 @@ test("A88 设置页：系统管理员看到用户、模型、运行层，保留�
   expect(pf.textContent).toContain("只读");
 });
 
-test("A88 设置页：项目负责人看到规则与阈值和保留期（链到资料删除）", async () => {
+test("A88 设置页：项目负责人看到保留期（链到资料删除）；规则与阈值移到账户区", async () => {
   roles = ["consultant", "project_lead"];
   const c = await render(<Settings />, "/settings");
   const hrefs = [...c.querySelector('[aria-label="平台设置"]').querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toEqual(["/settings/rules", "/deletions"]);
+  expect(hrefs).toEqual(["/deletions"]);
 });
 
 test("A88 运行与审计不再列用户、模型、运行层", () => {

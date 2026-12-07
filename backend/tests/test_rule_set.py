@@ -34,7 +34,9 @@ def _clean():
 def people():
     made = {"kadmin": create_user(("knowledge_admin",)), "lead": create_user(("project_lead",)),
             "lead2": create_user(("project_lead",)), "admin": create_user(("sys_admin",)),
-            "consultant": create_user(("consultant",))}
+            "consultant": create_user(("consultant",)),
+            "both": create_user(("knowledge_admin", "project_lead")),
+            "pm": create_user(("consultant",), projects={"BANK-A": "manager"})}
     clients = {k: logged_in_client(app, u) for k, u in made.items()}
     yield clients, made
     for c in clients.values():
@@ -53,8 +55,14 @@ def test_view_lists_items_with_ruleset_version(people):
     assert body["version"] == _base_version() and body["version"].startswith("r")
     item = next(i for i in body["items"] if i["key"] == "reconcile.basis_banner_rate")
     assert item["label"] and item["value"] == item["default"] and item["since"] == ""
-    assert body["can_propose"] is True and body["can_approve"] is False
-    assert c["lead"].get(RULES).json()["can_approve"] is True
+    assert body["can_propose"] is True and body["can_approve"] is False and body["mode"] == "propose"
+    lead = c["lead"].get(RULES).json()
+    assert lead["can_approve"] is True and lead["can_propose"] is False and lead["mode"] == "approve"
+    assert lead["can_set_default"] is True and body["can_set_default"] is False
+    # 54-v4：项目经理只读可进，不能提议
+    pm = c["pm"].get(RULES)
+    assert pm.status_code == 200 and pm.json()["mode"] == "readonly" and pm.json()["can_propose"] is False
+    assert c["pm"].post(RULES, json={"reason": "x", "values": {"recent_days": 60}}).status_code == 403
     assert c["consultant"].get(RULES).status_code == 403
     assert c["admin"].get(RULES).status_code == 403
 
@@ -65,6 +73,9 @@ def test_change_requires_reason_and_valid_value(people):
     assert c["kadmin"].post(RULES, json={"reason": "x", "values": {"nope": 1}}).status_code == 422
     assert c["kadmin"].post(RULES, json={"reason": "x", "values": {"reconcile.calibration.heavy": 3}}).status_code == 422
     assert c["consultant"].post(RULES, json={"reason": "x", "values": {"recent_days": 60}}).status_code == 403
+    # 54-v4：知识管理员提议、业务负责人审批；负责人不直接提议
+    assert c["lead"].post(RULES, json={"reason": "x", "values": {"recent_days": 60}}).status_code == 403
+    assert c["lead"].post(f"{RULES}/rollback", json={"reason": "x", "to_version": 0}).status_code == 403
 
 
 def test_propose_approve_bumps_version_and_old_value_holds_until_approved(people):
@@ -101,8 +112,8 @@ def test_propose_approve_bumps_version_and_old_value_holds_until_approved(people
 
 def test_proposer_cannot_approve_own_and_reject_keeps_old(people):
     c, _ = people
-    vid = c["lead"].post(RULES, json={"reason": "放宽", "values": {"recent_days": 120}}).json()["id"]
-    assert c["lead"].post(f"{APPROVALS}/{vid}/approve").status_code == 403
+    vid = c["both"].post(RULES, json={"reason": "放宽", "values": {"recent_days": 120}}).json()["id"]
+    assert c["both"].post(f"{APPROVALS}/{vid}/approve").status_code == 403
     with SessionLocal() as db:
         assert db.scalar(select(RuntimeConfigVersion.status).where(RuntimeConfigVersion.id == vid)) == "pending"
     r = c["lead2"].post(f"{APPROVALS}/{vid}/reject")
@@ -142,3 +153,38 @@ def test_runtime_sensitive_change_goes_to_lead_approval_card(people):
     c["kadmin"].post(RULES, json={"reason": "调", "values": {"recent_days": 60}})
     hist = c["admin"].get("/api/admin/config-registry/runtime/versions").json()["versions"]
     assert all(not i["key"].startswith(rule_set.PREFIX) for v in hist for i in v["items"])
+
+
+def test_one_proposal_is_one_approval_card(people):
+    """F24：一次提议（多项）只出一张审批卡。"""
+    c, made = people
+    vid = c["kadmin"].post(RULES, json={"reason": "银行试算调参", "values": {
+        "recent_days": 60, "reconcile.calibration.heavy": 0.5}}).json()["id"]
+    cards = [x for x in c["lead"].get(APPROVALS).json()["cards"] if x["kind"] == "rules"]
+    assert [x["id"] for x in cards] == [vid] and len(cards[0]["items"]) == 2
+    with SessionLocal() as db:
+        lead = db.scalar(select(User).where(User.username == made["lead"][0]))
+        tasks = [t for t in my_tasks.collect(db, lead, routed=True) if t.kind == "approval"]
+    assert [t.ref_id for t in tasks] == [vid]
+
+
+def test_writable_default_set_by_lead(people):
+    """X21：可写率默认组合（产品 × 行业 × 地域）由业务负责人设定，写理由，直接生效并升 r#。"""
+    c, _ = people
+    url = f"{RULES}/writable-default"
+    base = _base_version()
+    assert c["lead"].get(RULES).json()["writable_default"] == {"product": "", "industry": "", "region": ""}
+    body = {"reason": "本季度主推", "product": "SOC", "industry": "银行", "region": ""}
+    assert c["kadmin"].post(url, json=body).status_code == 403
+    assert c["pm"].post(url, json=body).status_code == 403
+    assert c["lead"].post(url, json={**body, "reason": ""}).status_code == 422
+    assert c["lead"].post(url, json={**body, "product": "NOPE"}).status_code == 422
+    r = c["lead"].post(url, json=body)
+    assert r.status_code == 201 and r.json()["status"] == "applied"
+    v = c["kadmin"].get(RULES).json()
+    assert v["writable_default"] == {"product": "SOC", "industry": "银行", "region": ""}
+    assert v["version"] != base and reconcile.load_rules().version == v["version"]
+    with SessionLocal() as db:
+        assert rule_set.writable_default(db)["product"] == "SOC"
+    assert c["lead"].post(url, json=body).status_code == 409                       # 与现值相同
+    assert not [x for x in c["lead"].get(APPROVALS).json()["cards"] if x["kind"] == "rules"]

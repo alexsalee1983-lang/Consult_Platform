@@ -29,7 +29,8 @@ const type = (node, value) => {
 };
 
 const VIEW = {
-  version: "r2", file_version: "r1", can_propose: true,
+  version: "r2", file_version: "r1", mode: "propose", can_propose: true, can_approve: false, can_set_default: false,
+  writable_default: { product: "SOC", industry: "", region: "" },
   items: [
     { key: "recent_days", label: "近期项目天数", value: 90, default: 90, since: "" },
     { key: "reconcile.basis_banner_rate", label: "依据层可用率横幅线（%）", value: 90, default: 95, since: "r2" },
@@ -66,7 +67,7 @@ test("知识管理员：看到规则集版本和“自 r# 起”，不填理由�
 
 test("咨询业务负责人：审批卡含规则和运行层，发起人不能批自己的", async () => {
   roles = ["project_lead"];
-  stub.settingsRules = vi.fn(async () => VIEW);
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "approve", can_propose: false, can_approve: true, can_set_default: true }));
   stub.approvals = vi.fn(async () => ({ cards: [
     { id: 9, kind: "rules", title: "规则与阈值改动", reason: "调", requested_by: "kadmin", created_at: "2026-12-07T00:00:00Z",
       eval_gate: "", items: [{ key: "recent_days", label: "近期项目天数", value: 60, old_value: 90 }] },
@@ -88,8 +89,42 @@ test("咨询业务负责人：审批卡含规则和运行层，发起人不能�
   expect(stub.decideApproval).toHaveBeenCalledWith(9, true);
 });
 
-test("顾问没有权限", async () => {
+test("顾问没有权限（后端 403）", async () => {
   roles = ["consultant"];
+  stub.settingsRules = vi.fn(async () => { const e = new Error("无权限"); e.status = 403; throw e; });
   const c = await render();
-  expect(c.textContent).toContain("只有知识管理员、咨询业务负责人");
+  expect(c.textContent).toContain("只有项目经理（只读）、知识管理员、咨询业务负责人");
+});
+
+test("54-v4：五个页签，默认知识规则；项目经理只读，没有输入框和提交", async () => {
+  roles = ["consultant"];
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "readonly", can_propose: false }));
+  stub.catalogProducts = vi.fn(async () => []);
+  const c = await render();
+  const tabs = [...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent);
+  expect(tabs).toEqual(["产品与模块配置", "交付规则", "知识规则", "公司模板", "版本与审批"]);
+  expect(c.querySelector('[role="tab"][aria-selected="true"]').textContent).toBe("知识规则");
+  expect(c.textContent).toContain("只读");
+  expect(c.querySelector('input[aria-label="近期项目天数"]')).toBeNull();
+  expect(btn(c, "提交审批")).toBeUndefined();
+  expect(c.textContent).toContain("SOC × 近期涉及的行业 × 近期涉及的地域");
+  expect(btn(c, "设定默认组合")).toBeUndefined();
+  await act(async () => btn(c, "公司模板").click());
+  expect(c.textContent).toContain("知识管理员维护，咨询业务负责人审批");
+  expect(c.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够|D1～D8/);
+});
+
+test("X21：负责人设定可写率默认组合，须写理由", async () => {
+  roles = ["project_lead"];
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "approve", can_propose: false, can_approve: true, can_set_default: true }));
+  stub.catalogProducts = vi.fn(async () => [{ code: "SOC", name: "安全运营中心", modules: [], deliverables: [] },
+    { code: "IRE", name: "应急响应", modules: [], deliverables: [] }]);
+  stub.setWritableDefault = vi.fn(async () => ({ id: 3, status: "applied" }));
+  const c = await render("/settings/rules?tab=kb");
+  expect(btn(c, "设定默认组合").disabled).toBe(true);
+  const sel = c.querySelector('select[aria-label="默认产品"]');
+  await act(async () => { sel.value = "IRE"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => type(c.querySelector('input[aria-label="默认组合理由"]'), "本季度主推应急"));
+  await act(async () => btn(c, "设定默认组合").click());
+  expect(stub.setWritableDefault).toHaveBeenCalledWith("本季度主推应急", { product: "IRE", industry: "", region: "" });
 });

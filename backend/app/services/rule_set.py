@@ -41,6 +41,10 @@ KEYS: dict[str, tuple[str, type, float, float]] = {
     "reconcile.calibration.diverge_rate": ("背离占比高于此出校准卡", float, 0, 1),
 }
 
+# X21（54-v4）：可写率默认组合（产品 × 行业 × 地域），业务负责人设定、写理由、直接生效并升 r#；空 = 全部 / 近期涉及
+DEFAULT_KEYS: dict[str, str] = {"writable_default.product": "产品", "writable_default.industry": "行业",
+                                "writable_default.region": "地域"}
+
 _state: dict[str, Any] = {}    # 本进程已生效的覆盖值（键 → 值）
 _bumps = 0                     # 本进程已生效的规则改动次数（r# 增量）
 
@@ -142,6 +146,12 @@ def reset_process_state() -> None:
     _bumps = 0
 
 
+def _label(key: str) -> str:
+    if key in KEYS:
+        return KEYS[key][0]
+    return f"可写率默认组合 · {DEFAULT_KEYS[key]}" if key in DEFAULT_KEYS else key
+
+
 def _validate(path: str, value: Any) -> Any:
     if path not in KEYS:
         raise RuleError(422, f"{path} 不是可在页面修改的规则项")
@@ -209,6 +219,47 @@ def rollback(db: Session, actor: str, reason: str, to_version: int) -> RuntimeCo
     return _create(db, actor, reason, changes, to_version)
 
 
+def writable_default(db: Session | None = None) -> dict[str, str]:
+    """可写率默认组合（健康总览首屏用）；空串 = 全部产品 / 近期涉及的行业、地域。"""
+    if db is not None:
+        from . import runtime_config
+
+        runtime_config.sync(db)
+    return {k.split(".", 1)[1]: str(_state.get(k) or "") for k in DEFAULT_KEYS}
+
+
+def set_writable_default(db: Session, actor: str, reason: str, combo: Mapping[str, str]) -> RuntimeConfigVersion:
+    """业务负责人设定可写率默认组合：写理由、直接生效（不另出审批卡）、升 r#、进审计。"""
+    from ..project import configs
+    from . import runtime_config
+
+    reason = (reason or "").strip()
+    if not reason:
+        raise RuleError(422, "设定默认组合必须填写理由")
+    want = {f"writable_default.{k}": str(combo.get(k) or "").strip() for k in ("product", "industry", "region")}
+    if want["writable_default.product"] and want["writable_default.product"] not in {p["code"] for p in configs.options()}:
+        raise RuleError(422, "产品不在产品目录里")
+    if any(len(v) > 32 for v in want.values()):
+        raise RuleError(422, "行业、地域不超过 32 字")
+    runtime_config.sync(db)
+    cur = {k: str(_state.get(k) or "") for k in DEFAULT_KEYS}
+    changes = {k: (v or None) for k, v in want.items() if v != cur[k]}
+    if not changes:
+        raise RuleError(409, "默认组合与现值相同")
+    now = utcnow()
+    v = RuntimeConfigVersion(reason=reason[:500], status=APPLIED, needs_confirm=False, requested_by=actor,
+                             decided_by=actor, decided_at=now)
+    db.add(v)
+    db.flush()
+    items = [RuntimeConfigItem(version_id=v.id, key=PREFIX + k, value=val, old_value=cur[k] or None)
+             for k, val in sorted(changes.items())]
+    db.add_all(items)
+    db.commit()
+    runtime_config.sync(db)
+    runtime_config._audit(db, actor, "config.rules.writable_default", v, items)
+    return v
+
+
 def is_rule_version(db: Session, version_id: int) -> bool:
     return db.scalar(select(RuntimeConfigItem.id).where(RuntimeConfigItem.version_id == version_id,
                                                         RuntimeConfigItem.key.like(PREFIX + "%")).limit(1)) is not None
@@ -235,10 +286,12 @@ def view(db: Session) -> dict:
         return {"id": v.id, "status": v.status, "reason": v.reason, "requested_by": v.requested_by,
                 "decided_by": v.decided_by, "created_at": v.created_at, "decided_at": v.decided_at,
                 "rollback_to": v.rollback_to, "ruleset": ruleset.get(v.id, ""),
-                "items": [{"key": i.key[len(PREFIX):], "label": KEYS.get(i.key[len(PREFIX):], (i.key,))[0],
+                "items": [{"key": i.key[len(PREFIX):], "label": _label(i.key[len(PREFIX):]),
                            "value": i.value, "old_value": i.old_value} for i in its.get(v.id, [])]}
 
+    combo = {k.split(".", 1)[1]: str(state.get(k) or "") for k in DEFAULT_KEYS}
     return {"version": str(_get(cur, "reconcile.version") or ""), "file_version": f"r{base}", "items": items,
+            "writable_default": combo,
             "pending": [card(v) for v in recent if v.status == PENDING],
             "history": [card(v) for v in reversed(recent) if v.status != PENDING]}
 
@@ -258,7 +311,7 @@ def pending_cards(db: Session) -> list[dict]:
         items = []
         for i in rows:
             key = i.key[len(PREFIX):] if rule else i.key
-            items.append({"key": key, "label": KEYS[key][0] if rule and key in KEYS else key,
+            items.append({"key": key, "label": _label(key) if rule else key,
                           "value": i.value, "old_value": i.old_value})
         gate = "" if rule else eval_gate.passed_for(db, v.id) or ""
         out.append({"id": v.id, "kind": "rules" if rule else "runtime",

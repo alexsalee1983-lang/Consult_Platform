@@ -398,6 +398,8 @@ export const api = {
     request("/api/settings/rules", { method: "POST", body: JSON.stringify({ reason, values }) }),
   rollbackRules: (reason, to_version) =>
     request("/api/settings/rules/rollback", { method: "POST", body: JSON.stringify({ reason, to_version }) }),
+  setWritableDefault: (reason, combo) =>
+    request("/api/settings/rules/writable-default", { method: "POST", body: JSON.stringify({ reason, ...combo }) }),
   approvals: () => request("/api/settings/approvals"),
   decideApproval: (id, approve) =>
     request(`/api/settings/approvals/${id}/${approve ? "approve" : "reject"}`, { method: "POST" }),

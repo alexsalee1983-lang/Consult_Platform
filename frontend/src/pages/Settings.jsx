@@ -14,8 +14,7 @@ export const PLATFORM_SETTINGS = [
   { to: "/admin/users", label: "用户与角色", desc: "账号、角色分配", show: isSysAdmin },
   { to: "/admin/models", label: "模型配置", desc: "模型绑定与网关状态", show: isSysAdmin },
   { to: "/admin/runtime-config", label: "运行层门槛与开关", desc: "门槛、开关、阈值；改动须填理由，敏感项生成负责人审批卡", show: isSysAdmin },
-  { to: "/settings/rules", label: "规则与阈值", desc: "规则集 r# 版本；改动写理由，负责人审批后生效（知识管理员可提议）；敏感设置的审批卡也在这里",
-    show: (u) => lead(u) || hasRole(u, "knowledge_admin") },
+  // 规则与阈值移到账户区（54-v4 定稿，#917），不在设置页列
   { label: "保留期", desc: "项目资料验收后默认保留 6 个月（0～24 个月），在项目“设置 · 验收与保留期”登记；到期删除计划见资料删除",
     show: (u) => lead(u) || isSysAdmin(u), link: (u) => (lead(u) ? "/deletions" : "") },
 ];
