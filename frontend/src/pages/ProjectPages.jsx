@@ -8,15 +8,11 @@ import { useAuth } from "../auth.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
-import Closeout from "../components/Closeout.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
-import Members from "../components/Members.jsx";
-import PmLine from "../components/PmLine.jsx";
 import PostInterview from "../components/PostInterview.jsx";
-import Retention from "../components/Retention.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
@@ -48,7 +44,6 @@ export function ProjectLayout() {
     return () => { live = false; };
   }, [code, user?.username]);
   const onSettings = pathname.endsWith("/settings");
-  const onPm = pathname.endsWith("/pm");
   return (
     <div className="content">
       {alone && !onSettings && (
@@ -56,16 +51,13 @@ export function ProjectLayout() {
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
         </div>
       )}
-      {!onPm && <div className="row" style={{ justifyContent: "flex-end" }}>
-        <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">项目管理</Link>
-      </div>}
       {dcode && <div className="sub">{code} / <Link to={`${base(code)}/output`}>输出</Link> / {decodeURIComponent(dcode)}</div>}
       <Outlet />
     </div>
   );
 }
 
-function useProject(code) {
+export function useProject(code) {
   const [p, setP] = useState(null);
   const [error, setError] = useState(null);
   const load = useCallback(() => { api.project(code).then(setP).catch(setError); }, [code]);
@@ -73,7 +65,7 @@ function useProject(code) {
   return { p, error, load };
 }
 
-const head = (p, title) => <TopBar cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`${title} · ${p.service}`} />;
+export const head = (p, title) => <TopBar cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`${title} · ${p.service}`} />;
 
 // 输入页分层（A71，负责人 12-02）：合同 → [D2 调研包已发布] → 场前回收 → 现场访谈，有先后。
 // D2 调研包是输出（交付件），这里只当关口显示：未发布时场前自评、现场填答都不能开始（A59）。
@@ -531,7 +523,7 @@ function Components({ items }) {
   );
 }
 
-export function OutputPage({ code }) {
+export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管理 › 交付件里，不另出页头（六期 A171）
   const { p, error, load } = useProject(code);
   const [out, setOut] = useState(null);
   const [msg, setMsg] = useState("");
@@ -550,7 +542,7 @@ export function OutputPage({ code }) {
   };
   return (
     <>
-      {head(p, "输出")}
+      {!bare && head(p, "输出")}
       <CockpitDesk code={p.code} seg="output" counts={outputCounts(p)} gates={gates}
         onSigned={() => { loadGates(); load(); api.outputs(code).then(setOut).catch(() => {}); notifyTodos(); }}
         records={{ title: "签署记录", n: signed.length, body: (
@@ -603,25 +595,6 @@ export function OutputPage({ code }) {
   );
 }
 
-export function SettingsPage({ code }) {
-  const { p, error, load } = useProject(code);
-  const [params] = useSearchParams();
-  if (!p) return <Loading error={error} />;
-  return (
-    <>
-      {head(p, "设置")}
-      {params.get("new") === "1" && (
-        <div className="pnl pad" role="status" aria-label="立项后下一步">
-          立项完成。下一步：在下面勾选项目成员并添加，然后<Link to={base(p.code)}>回驾驶舱</Link>开始启动包。
-        </div>
-      )}
-      <Members code={p.code} />
-      <Retention p={p} onChange={load} />
-      <Closeout p={p} onChange={load} />
-    </>
-  );
-}
-
 // 调研助手全屏：不带侧栏和项目导航，现场用
 export function SurveyFull({ code }) {
   const { p, error } = useProject(code);
@@ -632,11 +605,4 @@ export function SurveyFull({ code }) {
       <Survey code={p.code} tier={p.tier} />
     </div>
   );
-}
-
-// 六期 A122：项目管理横线（页头“项目管理”进入）
-export function PmPage({ code }) {
-  const { p, error } = useProject(code);
-  if (!p) return <Loading error={error} />;
-  return <>{head(p, "项目管理")}<PmLine code={p.code} /></>;
 }

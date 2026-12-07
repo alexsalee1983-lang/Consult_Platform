@@ -29,7 +29,8 @@ import Login from "./pages/Login.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
-import { AnalysisPage, InputPage, OutputPage, PmPage, ProjectLayout, RequirementsPage, SettingsPage, SurveyFull } from "./pages/ProjectPages.jsx";
+import { AnalysisPage, InputPage, OutputPage, ProjectLayout, RequirementsPage, SurveyFull } from "./pages/ProjectPages.jsx";
+import { DeliveryManagePage, DeliverySettingsPage } from "./pages/Delivery.jsx";
 import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
@@ -69,7 +70,14 @@ function withCode(Page) {
   };
 }
 const Input = withCode(InputPage), Requirements = withCode(RequirementsPage), Analysis = withCode(AnalysisPage), Output = withCode(OutputPage),
-  Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull), Pm = withCode(PmPage), Kickoff = withCode(KickoffPack);
+  Settings = withCode(DeliverySettingsPage), SurveyPage = withCode(SurveyFull), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack);
+
+// 旧链接 /pm 转到 交付管理 › 计划与人日，保留 ? 和 #
+function ToPlan() {
+  const { code } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate to={`/project/${encodeURIComponent(code)}/plan${search}${hash}`} replace />;
+}
 
 function DeliverablePage() {
   const { code, dcode } = useParams();
@@ -122,7 +130,8 @@ export default function App() {
             <Route path="analysis" element={<Analysis />} />
             <Route path="output" element={<Output />} />
             <Route path="settings" element={<Settings />} />
-            <Route path="pm" element={<Pm />} />
+            <Route path="pm" element={<ToPlan />} />{/* 旧“项目管理”横线并入交付管理 › 计划与人日（六期 A171） */}
+            {["docs", "plan", "change", "exc"].map((s) => <Route key={s} path={s} element={<Manage />} />)}
             <Route path="deliverables" element={<DeliverableHome />} />
             <Route path="deliverables/:dcode" element={<DeliverablePage />} />
           </Route>

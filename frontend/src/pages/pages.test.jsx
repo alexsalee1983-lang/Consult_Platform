@@ -19,7 +19,7 @@ const { default: Login } = await import("./Login.jsx");
 const { Toc, withInserted } = await import("./Deliverable.jsx");
 const { default: Projects } = await import("./Projects.jsx");
 const { default: Overview } = await import("./Overview.jsx");
-const { OutputPage, ProjectLayout, RequirementsPage, SettingsPage } = await import("./ProjectPages.jsx");
+const { OutputPage, ProjectLayout, RequirementsPage } = await import("./ProjectPages.jsx");
 const { default: Drawer } = await import("../components/Drawer.jsx");
 const { todos } = await import("../cockpit/view.js");
 const { default: Members } = await import("../components/Members.jsx");
@@ -195,7 +195,8 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   const d1 = rail.querySelector('[aria-label="交付件"] a[href="/project/BANK-A/deliverables/D1"]');
   expect(d1.querySelector(".sd-cur")).toBeTruthy();
   expect(rail.querySelector('a[href="/project/BANK-A/survey"]').textContent).toContain("调研助手");
-  expect(rail.querySelector('a[href="/project/BANK-A/settings"]')).toBeTruthy();
+  expect(rail.querySelector('a[href="/project/BANK-A/settings"]').textContent).toBe("交付设置");
+  expect(rail.querySelector('a[href="/project/BANK-A/docs"]').textContent).toBe("交付管理");
   expect(c.textContent).toContain("BANK-A / 输出 / D1");
   expect(c.textContent).toContain("交付件页");
   expect(c.querySelector("nav.tabs")).toBeNull();
@@ -396,26 +397,7 @@ test("项目成员：项目经理不用输入就能看到全部可加入的同�
   expect(added).toEqual([["u2", "member"], ["u3", "member"]]);
 });
 
-test("立项后直接进成员设置：带 new=1 时设置页顶部提示下一步加成员，并给回驾驶舱的入口", async () => {
-  stub.project = async () => PROJECT;
-  stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];
-  stub.lookupUsers = async () => [];
-  const c = await render(<Routes><Route path="/project/:code/settings" element={<SettingsPage code="BANK-A" />} /></Routes>,
-    "/project/BANK-A/settings?new=1");
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  const tip = c.querySelector('[aria-label="立项后下一步"]');
-  expect(tip?.textContent).toContain("立项完成");
-  expect(tip.querySelector('a[href="/project/BANK-A"]')).toBeTruthy();
-});
-
-test("普通进入设置页不出立项提示", async () => {
-  stub.project = async () => PROJECT;
-  stub.members = async () => [];
-  const c = await render(<Routes><Route path="/project/:code/settings" element={<SettingsPage code="BANK-A" />} /></Routes>,
-    "/project/BANK-A/settings");
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  expect(c.querySelector('[aria-label="立项后下一步"]')).toBeNull();
-});
+// 交付设置（原项目设置页）的立项提示测试移到 delivery.test.jsx（六期 A171）
 
 const D1_FORM = { code: "D1", title: "启动包", writable: true, sections: [
   { title: "项目概况", fixed: "", fields: [{ key: "goal", label: "项目目标", type: "textarea", required: true, max: 2000, default: "" }] }] };

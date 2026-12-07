@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { api, TIER } from "../api.js";
 import { Loading, TopBar } from "../components/common.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
+import DeliveryBrief from "../components/DeliveryBrief.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { kbLineLink, kbLineText, precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
 import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
@@ -100,7 +101,7 @@ export default function Overview({ code, focus }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="hero-t">第 {p.week} 周 · {p.phase_name}阶段</div>
           {alone   // 新项目只有项目经理一人时先提示加成员（负责人 2026-11-26）
-            ? <Link to={`${base}/settings`}>先添加项目成员 → 去设置页勾选同事</Link>
+            ? <Link to={`${base}/settings`}>先添加项目成员 → 去交付设置勾选同事</Link>
             : <div className="sub">{curGate
               ? <>过关口 {curGate.n}「{curGate.name}」还差 <b style={{ color: "var(--amber)" }}>{left.length} 件事</b> · 下一个里程碑：{p.next_milestone}</>
               : "关口已全部通过"}</div>}
@@ -214,6 +215,8 @@ export default function Overview({ code, focus }) {
           </section>
         </aside>
       </div>
+
+      <DeliveryBrief code={p.code} />{/* 六期 A171：⑧ 交付管理三页签摘要，只读，维护在交付管理页 */}
 
       {card && (
         <Drawer title="确认卡" onClose={close} more={{ to: `${base}/analysis`, label: "查看全部待确认" }}>

@@ -1,11 +1,12 @@
 // 项目栏（四期 A37，docs/交付链输入输出方案.md 8.1；五期 A51 并进左栏，示意 13）：项目卡（名称、档位、进度环）、新建项目、
 // 全景、“输入 → 需求 → 分析 → 输出”竖向交付链（已过绿点、当前琥珀点、进度填充、待办数），D1～D8 挂在“输出”下带状态点，
-// 调研助手、设置。顾问对话只在每页右侧一个入口（五期 A63），这里不再放。驾驶舱悬停关口时高亮该关口的交付件；驾驶舱里办完待办后重新取数。
+// 调研助手；末尾“项目管理”组两项：交付管理（四页签）、交付设置（六期 A171，示意 54-v4）。顾问对话只在每页右侧一个入口（五期 A63），这里不再放。驾驶舱悬停关口时高亮该关口的交付件；驾驶舱里办完待办后重新取数。
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { TIER } from "../api.js";
 import { chainSteps, delivDot, HL_EVENT, progress } from "../cockpit/view.js";
 import { useCockpit } from "../cockpit/useCockpit.js";
+import { inManage } from "../delivery.js";
 import Icon from "./Icon.jsx";
 
 const cls = ({ isActive }) => (isActive ? "on" : undefined);
@@ -68,7 +69,12 @@ export default function ProjectRail({ code }) {
       </div>
       <div className="cap nav-group" style={{ "--i": i++ }}>现场</div>
       <Link to={`${base}/survey`} title="现场用，全屏打开" style={{ "--i": i++ }}><Icon name="field" /><span className="lbl">调研助手 ⤢</span></Link>
-      <NavLink className={cls} to={`${base}/settings`} style={{ "--i": i++ }}><Icon name="gear" /><span className="lbl">设置</span></NavLink>
+      <div role="group" aria-label="项目管理">
+        <div className="cap nav-group" style={{ "--i": i++ }}>项目管理</div>
+        <NavLink to={`${base}/docs`} style={{ "--i": i++ }} className={() => (inManage(pathname) ? "on" : undefined)}
+          title="交付件 · 计划与人日 · 变更 · 异常处理"><Icon name="doc" /><span className="lbl">交付管理</span></NavLink>
+        <NavLink className={cls} to={`${base}/settings`} style={{ "--i": i++ }} title="团队与转交 · 定制 · 对外格式"><Icon name="gear" /><span className="lbl">交付设置</span></NavLink>
+      </div>
     </nav>
   );
 }

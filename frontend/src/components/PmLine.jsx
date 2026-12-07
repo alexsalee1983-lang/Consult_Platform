@@ -85,7 +85,8 @@ function Panel({ title, n, children }) {
   );
 }
 
-export default function PmLine({ code }) {
+// part：all = 全部（旧横线）；plan = 交付管理 › 计划与人日；change = 交付管理 › 变更（六期 A171）
+export default function PmLine({ code, part = "all" }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const load = useCallback(() => { api.pm(code).then(setD).catch(setError); }, [code]);
@@ -94,46 +95,63 @@ export default function PmLine({ code }) {
   const { plan, issues, change_orders: co, chase, summary } = d;
   const fin = summary.finish;
   const late = fin.predicted && fin.planned && fin.predicted > fin.planned;
+  const showPlan = part !== "change", showChange = part !== "plan";
+  const chasePanel = (
+    <Panel title="催收" n={chase.contact ? `催收对象：${chase.contact}` : "催收对象待启动会回流"}>
+      {chaseGroups(chase.items).map((g) => (
+        <div key={g.kind}>
+          <div className="row"><b>{g.kind}</b><span className="sub">{g.items.length} 项{g.overdue ? `，逾期 ${g.overdue}` : ""}</span></div>
+          <ul className="lst">{g.items.map((x, i) => (
+            <li key={i} style={{ color: x.overdue ? "var(--crim)" : undefined }}>
+              {x.what}{x.due && <span className="sub"> · {x.due}{x.overdue ? " 已逾期" : " 到期"}</span>}
+            </li>))}
+          </ul>
+        </div>
+      ))}
+    </Panel>
+  );
+  const issuePanel = (
+    <Panel title="问题与风险" n={issues.items.length}>
+      {issues.items.length ? <ul className="lst">{issues.items.map((x, i) => (
+        <li key={i}><span className="chip" style={{ background: x.kind === "risk" ? "var(--crim-d)" : "var(--amber-d)", color: x.kind === "risk" ? "var(--crim)" : "var(--amber)" }}>
+          {x.kind === "risk" ? "风险" : "问题"}</span> {x.text}</li>))}</ul> : <div className="sub">暂无</div>}
+    </Panel>
+  );
+  const changePanel = (
+    <Panel title="变更单" n={<Link to={`/project/${encodeURIComponent(code)}/requirements`}>去需求页确认</Link>}>
+      {co.items.length ? <ul className="lst">{co.items.map((x) => (
+        <li key={x.id}><span className="chip" style={{ background: "var(--vio-d)", color: "var(--vio)" }}>{x.status_name}</span> {x.request}
+          <span className="sub"> · {x.source}{x.weeks ? ` · +${x.weeks} 周` : ""}</span></li>))}</ul> : <div className="sub">暂无变更单候选</div>}
+      <div className="sub">{co.note}</div>
+    </Panel>
+  );
   return (
     <div className="desk">
       <div className="kpis">
-        <Kpi label="预计结束" value={fin.predicted || "未排期"} tone={late ? "amber" : "cyan"} />
-        <Kpi label="问题 / 风险" value={`${summary.issues} / ${summary.risks}`} tone={summary.risks ? "crim" : undefined} />
-        <Kpi label="变更单候选" value={summary.change_candidates} tone={summary.change_candidates ? "vio" : undefined} />
-        <Kpi label="催收（逾期）" value={`${summary.chase_total}（${summary.chase_overdue}）`} tone={summary.chase_overdue ? "crim" : undefined} />
+        {showPlan && <Kpi label="预计结束" value={fin.predicted || "未排期"} tone={late ? "amber" : "cyan"} />}
+        {showChange && <Kpi label="问题 / 风险" value={`${summary.issues} / ${summary.risks}`} tone={summary.risks ? "crim" : undefined} />}
+        {showChange && <Kpi label="变更单候选" value={summary.change_candidates} tone={summary.change_candidates ? "vio" : undefined} />}
+        {showPlan && <Kpi label="催收（逾期）" value={`${summary.chase_total}（${summary.chase_overdue}）`} tone={summary.chase_overdue ? "crim" : undefined} />}
       </div>
-      <Panel title="主计划与关口预测" n={`第 ${plan.week} 周 · ${plan.phase}阶段 · 来源 ${plan.source}`}>
-        <Forecast plan={plan} />
-        {plan.milestones.filter((m) => m.reason).map((m) => <div key={m.stage} className="sub">{m.stage}：{m.reason}</div>)}
-      </Panel>
-      <div className="grid-main">
-        <Panel title="周报草稿（按节点状态生成，审一下导出发出）"><Weekly code={code} /></Panel>
-        <div className="desk">
-          <Panel title="催收" n={chase.contact ? `催收对象：${chase.contact}` : "催收对象待启动会回流"}>
-            {chaseGroups(chase.items).map((g) => (
-              <div key={g.kind}>
-                <div className="row"><b>{g.kind}</b><span className="sub">{g.items.length} 项{g.overdue ? `，逾期 ${g.overdue}` : ""}</span></div>
-                <ul className="lst">{g.items.map((x, i) => (
-                  <li key={i} style={{ color: x.overdue ? "var(--crim)" : undefined }}>
-                    {x.what}{x.due && <span className="sub"> · {x.due}{x.overdue ? " 已逾期" : " 到期"}</span>}
-                  </li>))}
-                </ul>
-              </div>
-            ))}
-          </Panel>
-          <Panel title="问题与风险" n={issues.items.length}>
-            {issues.items.length ? <ul className="lst">{issues.items.map((x, i) => (
-              <li key={i}><span className="chip" style={{ background: x.kind === "risk" ? "var(--crim-d)" : "var(--amber-d)", color: x.kind === "risk" ? "var(--crim)" : "var(--amber)" }}>
-                {x.kind === "risk" ? "风险" : "问题"}</span> {x.text}</li>))}</ul> : <div className="sub">暂无</div>}
-          </Panel>
-          <Panel title="变更单" n={<Link to={`/project/${encodeURIComponent(code)}/requirements`}>去需求页确认</Link>}>
-            {co.items.length ? <ul className="lst">{co.items.map((x) => (
-              <li key={x.id}><span className="chip" style={{ background: "var(--vio-d)", color: "var(--vio)" }}>{x.status_name}</span> {x.request}
-                <span className="sub"> · {x.source}{x.weeks ? ` · +${x.weeks} 周` : ""}</span></li>))}</ul> : <div className="sub">暂无变更单候选</div>}
-            <div className="sub">{co.note}</div>
-          </Panel>
+      {showPlan && (
+        <Panel title="主计划与关口预测" n={`第 ${plan.week} 周 · ${plan.phase}阶段 · 来源 ${plan.source}`}>
+          <Forecast plan={plan} />
+          {plan.milestones.filter((m) => m.reason).map((m) => <div key={m.stage} className="sub">{m.stage}：{m.reason}</div>)}
+        </Panel>
+      )}
+      {part === "all" && (
+        <div className="grid-main">
+          <Panel title="周报草稿（按节点状态生成，审一下导出发出）"><Weekly code={code} /></Panel>
+          <div className="desk">{chasePanel}{issuePanel}{changePanel}</div>
         </div>
-      </div>
+      )}
+      {part === "plan" && (
+        <div className="grid-main">
+          <Panel title="周报草稿（按节点状态生成，审一下导出发出）"><Weekly code={code} /></Panel>
+          <div className="desk">{chasePanel}</div>
+        </div>
+      )}
+      {part === "change" && <div className="grid-main">{changePanel}{issuePanel}</div>}
     </div>
   );
 }
