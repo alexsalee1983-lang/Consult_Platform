@@ -133,6 +133,8 @@ def test_pending_reason_explains_why_not_auto_passed(monkeypatch):
 
 def test_list_and_my_tasks_carry_reason(mem_storage, monkeypatch):
     monkeypatch.setattr(get_settings(), "kb_deid_sample_rate", 0.0)
+    # PostgreSQL 下库跨测试保留，前序测试留下的待确认件的解析结果不在本测试的存储桩里
+    monkeypatch.setattr(storage, "get", lambda area, key: mem_storage.get(key, b"{}"))
     up_c = _client(("consultant",))
     admin = _client(("knowledge_admin",))
     try:
@@ -163,6 +165,7 @@ def test_wanted_label_uses_chinese_chapter_and_keeps_key_for_tooltip():
     with SessionLocal() as db:
         for g in db.scalars(select(KbGap)):
             db.delete(g)
+        db.flush()                       # 先删后插：否则同一次 flush 先 INSERT，撞 uq_kb_gaps_gap_key
         db.add(KbGap(gap_key="slot:SOC:d4-ch3-method", need="方法", score=9, status="open", demand=6))
         db.commit()
         rows = intake.wanted(db)
