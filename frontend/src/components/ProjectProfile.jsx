@@ -40,7 +40,7 @@ export default function ProjectProfile({ code, dcode = "", readOnly = false, onM
         <h2 className="h2">只有你知道的</h2>
         {data.missing.length > 0 && <span className="chip c-a">缺 {data.missing.length} 项必填</span>}
       </div>
-      <div className="sub">{shared ? "项目画像：在这里一次填好，D5、D7、D8 起草时自动带入，有变化再回来改。" : "已在立项或 D1 填过的项自动带入；改了会同步到用到它的交付件。"}</div>
+      <div className="sub">{shared ? "项目画像：在这里一次填好，目标方案、实施路线图、结项汇报起草时自动带入，有变化再回来改。" : "已在立项或启动包填过的项自动带入；改了会同步到用到它的交付件。"}</div>
       {data.fields.map((f) => (
         <label key={f.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span className="cap">{f.label}{f.required ? " *" : ""}{!shared && f.profile && f.value ? " · 已从项目画像带入" : ""}</span>

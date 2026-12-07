@@ -25,6 +25,7 @@ import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
 import { modeOf, nowTodos, statusLabel } from "../delivModes.js";
 import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // A15：新编辑器按需加载；新旧并存一个关口，新编辑器默认开启（决策记录 2026-11-21 ⑦），可一键切回文本框
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
@@ -238,7 +239,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
     <section className="pnl doc-pnl" aria-label="章节正文">
       <div className="vhead">
         <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
-          <span className="mono sub">{dcode} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
+          <span className="mono sub">{delivName(dcode)} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
           {s.version > 0 && !s.agent_code && docClass && <span className="chip c-a">人工定稿</span>}
           {mark?.chip && <span className={`chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
           <div className="row">
@@ -595,7 +596,7 @@ export default function Deliverable({ code, dcode }) {
 
   return (
     <>
-      <TopBar cap={`${p.code} · ${d.code}`} title={d.title}>
+      <TopBar cap={p.code} title={d.title}>
         <span className={`chip ${dropped ? "c-n" : signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{dropped ? "已去掉" : statusLabel(d, so)}</span>
         <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(`/project/${encodeURIComponent(code)}/deliverables/${e.target.value}`)}>
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}

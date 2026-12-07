@@ -21,7 +21,7 @@ function Kpi({ label, value, tone }) {
 // 关口预测：横向时间线，空心灰点 = 计划，实心点 = 预测（颜色见图例），两点间连线即顺延量；竖虚线 = 今天
 export function Forecast({ plan }) {
   const t = timeline(plan, W);
-  if (!t.points.length) return <div className="sub">还没有带日期的里程碑：D1 或合同要点卡写明周期与里程碑后自动出预测。</div>;
+  if (!t.points.length) return <div className="sub">还没有带日期的里程碑：启动包或合同要点卡写明周期与里程碑后自动出预测。</div>;
   return (
     <figure style={{ margin: 0 }} aria-label="关口预测时间线">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img">

@@ -7,6 +7,7 @@ import { TIER } from "../api.js";
 import { chainSteps, delivDot, HL_EVENT, progress } from "../cockpit/view.js";
 import { useCockpit } from "../cockpit/useCockpit.js";
 import Icon from "./Icon.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 const cls = ({ isActive }) => (isActive ? "on" : undefined);
 
@@ -62,7 +63,7 @@ export default function ProjectRail({ code }) {
           <NavLink key={d.code} to={`${base}/deliverables/${d.code}`} title={d.dropped ? `${d.title}（已去掉）` : d.title}
             style={{ "--i": i++, ...(d.dropped ? { opacity: 0.45 } : {}) }}
             className={({ isActive }) => [isActive ? "on" : "", hl.includes(d.code) ? "hl" : ""].join(" ").trim() || undefined}>
-            <i className={`sd sd-${delivDot(d.status) || "todo"}`} aria-hidden="true" /><span className="lbl"><span className="mono">{d.code}</span> {d.title}</span>
+            <i className={`sd sd-${delivDot(d.status) || "todo"}`} aria-hidden="true" /><span className="lbl">{delivName(d.code, d.title)}</span>
           </NavLink>
         ))}
       </div>

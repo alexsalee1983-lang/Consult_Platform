@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { MODES, reviseNote } from "../delivModes.js";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 export function ModeBar({ mode }) {
   return (
@@ -153,14 +154,14 @@ export function BatchSign({ onChanged }) {
   }
 
   return (
-    <section className="pnl pad" aria-label="D3 批量签">
-      <span className="cap">D3 批量签（门禁 0 问题）</span>
+    <section className="pnl pad" aria-label="调研事实清单批量签">
+      <span className="cap">调研事实清单批量签（门禁 0 问题）</span>
       <ul className="lst">
         {rows.map((r) => (
           <li key={`${r.project}-${r.deliverable}`}>
             <label className="row">
               <input type="checkbox" disabled={!r.ready} checked={!!picked[r.project]} onChange={(e) => setPicked((p) => ({ ...p, [r.project]: e.target.checked }))} />
-              <span>{r.project} · {r.deliverable} {r.title}</span>
+              <span>{r.project} · {delivName(r.deliverable, r.title)}</span>
             </label>
             {!r.ready && <div className="sub">{r.reasons.join("；")}</div>}
           </li>

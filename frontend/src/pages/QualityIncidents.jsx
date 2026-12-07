@@ -6,6 +6,7 @@ import {
   ACTIONS, CATEGORIES, LEVELS, LEVEL_CLS, NOTE_MAX, REF_KINDS, ROOT_CAUSES, STEPS, STEP_LABEL,
   dueText, eventPayload, nextStep, rollbackVersions, statusLabel, validateEvent, versionLabel,
 } from "../qualityIncidents.js";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // AI 质量事件台账与处置（四期 F3②）：只给咨询业务负责人。描述与处置说明只记长度和摘要哈希，页面不回显原文。
 const STATUS_FILTER = [["", "全部"], ["open", "未关闭"], ["closed", "已关闭"]];
@@ -183,7 +184,7 @@ function Detail({ id, onChanged }) {
         {d.impact?.length ? d.impact.map((x) => (
           <Link key={`${x.project}/${x.deliverable}`} className="mono" style={{ marginRight: 12 }}
             to={`/project/${encodeURIComponent(x.project)}/deliverables/${encodeURIComponent(x.deliverable)}`}>
-            {x.project}/{x.deliverable}
+            {x.project} · {delivName(x.deliverable)}
           </Link>
         )) : <span className="sub">没有查到受影响的交付件</span>}
       </div>
