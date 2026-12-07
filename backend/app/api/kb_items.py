@@ -396,8 +396,11 @@ def submit(version_id: int, db: Session = Depends(get_db), user: User = Depends(
 
 @router.post("/versions/{version_id}/review", response_model=VersionOut)
 def do_review(version_id: int, body: ReviewIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    v = _version(db, version_id, user)
+    if body.decision == "reject" and not body.comment.strip():      # 六期 A97 续（54-v4 F19）：退回必填理由
+        raise HTTPException(422, "退回须写理由：哪里不对、要怎么改")
     try:
-        v = rv.review(db, user, _version(db, version_id, user), body.role, body.decision, body.comment)
+        v = rv.review(db, user, v, body.role, body.decision, body.comment)
     except rv.ReviewError as e:
         raise _err(e) from e
     return _version_out(db, v, user)
