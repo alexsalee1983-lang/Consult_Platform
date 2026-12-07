@@ -168,7 +168,7 @@ function Detail({ id, onChanged }) {
     <section className="pnl pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <b>事件 #{d.id}</b>
-        <span className="chip c-v">{d.category_label || CATEGORIES[d.category] || d.category}</span>
+        <span className="chip c-n">{d.category_label || CATEGORIES[d.category] || d.category}</span>
         {d.level ? <span className={`chip ${LEVEL_CLS[d.level]}`}>{d.level}</span> : <span className="chip c-n">未分级</span>}
         <span className={`chip ${d.status === "closed" ? "c-g" : "c-a"}`}>{statusLabel(d.status)}</span>
         <span className={`chip ${d.overdue ? "c-r" : "c-n"}`}>{dueText(d)}</span>

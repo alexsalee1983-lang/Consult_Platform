@@ -53,7 +53,7 @@ function Detail({ code, ev, onChange }) {
       ))}
       {d.kind === "document" && d.status === "received" && <div className="sub">资料正在后台解析，稍后刷新。</div>}
       {d.local_only && (
-        <div className="sub" style={{ color: "var(--vio)" }}>
+        <div className="sub strict-tx">
           仅现场使用（客户通知 {d.local_only_ref} · {d.local_only_by} · {d.local_only_at?.slice(0, 10)}）：平台已删除原件和解析结果，
           只能在客户现场查阅；Agent 读不到，交付件不能引用。
         </div>

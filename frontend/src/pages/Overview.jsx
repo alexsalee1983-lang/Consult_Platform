@@ -13,7 +13,7 @@ import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT 
 // ③ “过关口还差”卡片 + “待我处理”（一行一件事，带“只看我的”）。后台自动完成的事不上全景，只进健康看板（负责人 11-27）。
 // 取代 A25 的行动条与泳道全景；结项移到设置页（8.3）。确认卡在右侧抽屉就地办。
 
-const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-v"], cust: ["定制项", "c-a"], judge: ["判断", "c-a"], change: ["变更单", "c-a"], revision: ["修订指令", "c-a"] };
+const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-a"], cust: ["定制项", "c-a"], judge: ["判断", "c-a"], change: ["变更单", "c-a"], revision: ["修订指令", "c-a"] };
 
 // 点关口跳哪一页：有交付件的跳该关口第一份交付件，否则回输入页
 const gateTo = (base, g) => (g.outputs[0] ? `${base}/deliverables/${g.outputs[0]}` : `${base}/input`);
@@ -93,7 +93,7 @@ export default function Overview({ code, focus }) {
   return (
     <>
       <TopBar cap={`${p.code} · ${p.industry} · ${tier.label}`} title={`项目首页 · ${p.service}`}>
-        <span className={`chip ${p.tier === "strict" ? "c-r" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
+        <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
       </TopBar>
       {error && <div className="err">{error.message}</div>}
 

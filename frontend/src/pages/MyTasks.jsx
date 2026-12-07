@@ -98,7 +98,7 @@ function TaskRow({ t, kindName, onReturned, onTrade }) {
     <li aria-label="任务卡">
       <div className="sb">
         <span>
-          <span className={`chip ${t.domain === "knowledge" ? "c-v" : "c-c"}`}>{t.domain === "knowledge" ? "知识" : "项目"}</span>{" "}
+          <span className={`chip ${t.domain === "knowledge" ? "c-n" : "c-c"}`}>{t.domain === "knowledge" ? "知识" : "项目"}</span>{" "}
           <span className="chip c-n">{t.know_type || kindName}</span>{" "}
           {t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title}
           {t.uncertainty > 0 && <> <span className="chip c-a">存疑</span></>}

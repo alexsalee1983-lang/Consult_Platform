@@ -45,8 +45,8 @@ function Trend({ trend }) {
       borderBottom: "1.5px solid var(--cyan)", background: "linear-gradient(90deg, transparent, var(--cyan-d))" }}>
       {marks.map((m) => (
         <span key={m.date} title={m.note || undefined}>
-          <span style={{ position: "absolute", left: `${m.at * 100}%`, top: -4, bottom: -4, borderLeft: "1.5px dashed var(--vio)" }} />
-          <span className="sub" style={{ position: "absolute", left: `calc(${m.at * 100}% + 4px)`, top: 2, color: "var(--vio)", whiteSpace: "nowrap" }}>
+          <span style={{ position: "absolute", left: `${m.at * 100}%`, top: -4, bottom: -4, borderLeft: "1.5px dashed var(--tx3)" }} />
+          <span className="sub" style={{ position: "absolute", left: `calc(${m.at * 100}% + 4px)`, top: 2, color: "var(--tx3)", whiteSpace: "nowrap" }}>
             {mmdd(m.date)} 口径 {m.from}→{m.to}</span>
         </span>
       ))}

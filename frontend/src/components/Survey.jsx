@@ -132,7 +132,7 @@ export default function Survey({ code, tier }) {
     <section className="pnl pad" aria-label="调研助手">
       <div className="sb">
         <h2 className="h2">调研助手</h2>
-        <span className={`chip ${persist ? "c-g" : "c-r"}`}>{persist ? "草稿存本机浏览器 · 断网可填" : "严格档 · 草稿不落盘"}</span>
+        <span className={`chip ${persist ? "c-g" : "c-v"}`}>{persist ? "草稿存本机浏览器 · 断网可填" : "严格档 · 草稿不落盘"}</span>
       </div>
       <div className="sub">
         {persist

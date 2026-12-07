@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 
-const PHASE_COLOR = { 短期: "var(--cyan)", 中期: "var(--amber)", 长期: "var(--vio)" };
+const PHASE_COLOR = { 短期: "var(--cyan)", 中期: "var(--tx2)", 长期: "var(--tx3)" };
 
 function Gantt({ rm }) {
   if (!rm.bars.length) return <span className="sub">D7 路线图还没有结构化措施，起草 D7 后自动出图。</span>;
