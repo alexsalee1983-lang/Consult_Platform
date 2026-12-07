@@ -617,6 +617,10 @@ export const api = {
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   exportWord: (code, dcode) => download(`${dpath(code, dcode)}/export`),
   exportPpt: (code, dcode) => download(`${dpath(code, dcode)}/export?format=pptx`),   // 二期 A9
+  // 六期 A115：D5 + D7 一个工作页、合成 Word、评审 PPT
+  planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
+  exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),
+  exportPlanReview: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/review.pptx`),
   // 五期 A61：多文件交付件的本次文件清单、增减（记定制项）、导出全部（后台 zip）
   deliverableFiles: (code, dcode) => request(`${dpath(code, dcode)}/files`),
   changeDeliverableFiles: (code, dcode, body) =>
