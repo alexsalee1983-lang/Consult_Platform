@@ -77,7 +77,7 @@ function gapRow54(g){var st=K_gstep(g),own=K_gown(g),oth=K_gopen().filter(functi
  return '<tr><td><b>'+g.p+' × '+(K_DOM[g.d]||"—")+'</b></td><td>'+g.cp+' · '+g.ly+'（'+g.why+'）</td><td><span class="ty">'+st[0]+'</span></td><td>'+st[2]+'</td><td class="'+(g.wt>=7?"late":"")+'">'+g.wt+' 天'+(g.wt>=7?" 逾期":"")+'</td><td class="sub">'+g.ch.split(" · ")[0]+'</td><td class="up">'+(oth?'离解锁还差 '+oth+' 项':'补完解锁 '+n+' 章（'+g.eff+'）')+'</td><td>'+(own=="h"?'<span class="go" data-v4="task:'+g.id+'">去处理</span>':'<span class="sub">'+(own=="def"?"待定义":"平台在补")+'</span>')+'</td></tr>';}
 function gapTitle54(n){return GAPC54?GAPC54.p+' × '+K_DOM[GAPC54.d]+' 未关闭的 '+n+' 个':GK54?{fix:"补齐",pool:"待挂载池",onto:"本体变更",rev:"知识审批"}[GK54]+' '+n+' 个':(UR=="ex"&&GSC54=="mine"?"与我相关、卡在人身上的 ":"卡在人身上的 ")+n+' 个';}
 function gapDoc54(){var c=gapCnt54(),L=gapSel54(),nv=K_nearV();
- var kpi='<div><b>'+c.o+'</b>未关闭缺口</div><div><b class="a">'+c.h+'</b>卡在人身上</div><div><b>'+(c.a+c.u)+'</b>平台在补</div><div><b class="g">'+c.d+'</b>已补齐</div><div class="filt">产品 全部 ▾　行业 全部 ▾　地区 全部 ▾</div>';
+ var kpi='<div><b>'+c.o+'</b>未补缺口</div><div><b class="a">'+c.h+'</b>卡在人身上</div><div><b class="g">'+c.d+'</b>本周补齐</div><div><b>4.2 天</b>平均补齐时长</div><div class="filt">产品 全部 ▾　行业 全部 ▾　地区 全部 ▾</div>';
  var op=K_gopen(),ag=op.filter(function(g){return K_gown(g)!="h";}),rv=op.filter(function(g){return /审核|发布/.test(K_gstep(g)[0]);}).length,cj=ag.filter(function(g){return /采集/.test(K_gstep(g)[0]);}).length;
  var R={"@@KPI@@":kpi,"@@FO@@":c.o,"@@FA@@":ag.length,"@@FAS@@":"采集 "+cj+" · 核对 "+(ag.length-cj),"@@FH@@":c.h,"@@FR@@":rv,"@@FD@@":c.d,"@@NEAR@@":nv,"@@TT@@":'可写率（全部产品） <span class="sub">— 实线已发生，虚线按当前补齐速度预计；验收线 70%，预计 2 月中下旬达标</span>',
   "@@HT@@":gapTitle54(L.length)+' <span class="sub">— 按 紧迫度 ÷ 预估工时 排序；每行写明补完解锁几章或离解锁还差几项</span>',
@@ -173,7 +173,7 @@ var _st54v4=st54;st54=function(){var E=[],NA=0,NM={},A=function(ok,name){NA++;NM
   if(x[1]=="metrics")A(t.indexOf(K_nearV()+"%")>=0&&t.indexOf("63%")<0,"P18 指标看板可写率");
   if(x[1]=="kpano"){A(t.indexOf("95%")>=0,"F14 已挂比例");A((x[0]=="pm"||x[0]=="gw")==(t.indexOf("未挂 142")<0),"F15 未挂入口按角色");}
   if(x[1]=="qevents")A(!/#2\d/.test(t)&&t.indexOf("QE-0106-02")>=0,"P17 质量事件编号");
-  if(x[1]=="gap"){var c=gapCnt54();A(t.indexOf(c.o+"未关闭缺口")>=0,"F04 缺口页未关闭数="+c.o);A(/2 月中下旬/.test(t)&&!/01-06～01-12|目标 80/.test(t),"F05 预计达标");A(t.indexOf("产品 全部")>=0,"F06 默认全部产品");
+  if(x[1]=="gap"){var c=gapCnt54();A(t.indexOf(c.o+"未补缺口")>=0,"F04 缺口页未补缺口数="+c.o);A(/2 月中下旬/.test(t)&&!/01-06～01-12|目标 80/.test(t),"F05 预计达标");A(t.indexOf("产品 全部")>=0,"F06 默认全部产品");
    A(/补完解锁|离解锁还差/.test(t),"F07 解锁说明");A(!/ISO × 供应链|日志与审计|王专家|李专家/.test(t),"F09 行来自 K_GAP");
    if(x[0]=="ex")A(gapSel54().every(rel54)&&gapSel54().length>0,"F08 专家默认与我相关");}
   nx();});});});

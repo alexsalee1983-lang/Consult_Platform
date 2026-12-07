@@ -41,8 +41,7 @@ for a, b in [('class="big">42</text>', 'class="big">@@FO@@</text>'),
              ('>采集 15 · 核对 9</text>', '>@@FAS@@</text>'),
              ('class="big a">12</text>', 'class="big a">@@FH@@</text>'),
              ('class="big">6</text>', 'class="big">@@FR@@</text>'),
-             ('class="big g">9</text>', 'class="big g">@@FD@@</text>'),
-             ('>本周补齐</text>', '>已补齐</text>')]:
+             ('class="big g">9</text>', 'class="big g">@@FD@@</text>')]:
     fl0 = one(fl0, a, b)
 tr0 = svgs[1]
 for a, b in [('>目标 80%</text>', '>验收线 70%</text>'), ('>63%</text>', '>@@NEAR@@%</text>'),
