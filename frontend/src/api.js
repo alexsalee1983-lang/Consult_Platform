@@ -171,6 +171,23 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`, { method: "POST", body: fd });
   },
+  // 六期 A128：会议四页签（会议模式 / 纪要 / 回收 / 意见），用 A103 客户会议回流接口
+  meetings: (code) => request(`/api/projects/${encodeURIComponent(code)}/meetings`),
+  openMeeting: (code, kind) => request(`/api/projects/${encodeURIComponent(code)}/meetings`,
+    { method: "POST", body: JSON.stringify({ kind }) }),
+  meeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}`),
+  markMeetingItem: (code, mid, iid, result, value = "") => request(
+    `/api/projects/${encodeURIComponent(code)}/meetings/${mid}/items/${iid}`,
+    { method: "POST", body: JSON.stringify({ result, value }) }),
+  meetingMinutes: (code, mid, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`, { method: "POST", body: fd });
+  },
+  meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
+  meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
+  confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
+    { method: "POST", body: "{}" }),
   // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）
   kickoffPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/kickoff-pack`),
   kickoffPackExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/export`),
