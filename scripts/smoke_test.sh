@@ -159,6 +159,13 @@ if [ "$status" = "deid_pending" ] || [ "$status" = "deid_passed" ]; then echo " 
 check "知识投料：去标识报告可查看"      200 "$BASE/api/kb/intake/${upload_id:-0}/deid"
 if grep -q "冒烟测试农商行" "$BODY"; then echo "  失败  知识投料：去标识报告里仍有客户名"; fail=$((fail+1)); else
   echo "  通过  知识投料：去标识报告和预览不含客户名"; pass=$((pass+1)); fi
+# #906：冒烟投料用完即撤回（删原件、解析和去标识结果），不在投料列表和统计里留残留
+if [ -n "$upload_id" ]; then
+  wcode=$(curl -s -o "$BODY" -w '%{http_code}' -b "$JAR" -c "$JAR" -X DELETE "$BASE/api/kb/intake/$upload_id" -H "$C")
+  if [ "$wcode" = "204" ]; then echo "  通过  知识投料：冒烟投料已撤回，不留残留"; pass=$((pass+1))
+  elif [ "$wcode" = "409" ]; then echo "  跳过  知识投料：去标识已自动通过并起草了草稿，未撤回（运维用 kb-intake-purge 清理，见 docs/模块约定.md）"
+  else echo "  失败  知识投料：撤回冒烟投料（期望 204，实际 $wcode）"; head -c 300 "$BODY"; echo; fail=$((fail+1)); fi
+fi
 check "知识条目列表（已发布）"          200 "$BASE/api/kb/items?status=published"
 check "知识检索可用"                  200 "$BASE/api/kb/search?q=%E5%80%BC%E7%8F%AD"
 embedding="$(curl -s "$BASE/api/health" | python3 -c "import json,sys; print(json.load(sys.stdin)['checks'].get('embedding', ''))")"

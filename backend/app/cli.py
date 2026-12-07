@@ -357,6 +357,16 @@ def retention_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_intake_purge(args: argparse.Namespace) -> int:
+    """#906 一次性清理投料残留（如试用机上冒烟测试留下的 smoke.md）：按文件名 + 上传人逐份撤回，记审计。"""
+    from .kb import intake
+    with SessionLocal() as db:
+        done, kept = intake.purge(db, args.filename, args.uploader, actor="cli", dry_run=args.dry_run)
+    verb = "将清理" if args.dry_run else "清理"
+    print(f"{verb} {len(done)} 份" + (f"；已起草条目草稿、未清理 {len(kept)} 份：{kept}" if kept else ""))
+    return 0
+
+
 def kb_recheck_scan(args: argparse.Namespace) -> int:
     """立即执行一次使用反馈扫描（worker 每天自动执行）：顾问常删掉 Agent 引用的知识条目标为待复查（二期 B13）。"""
     from .kb import recheck
@@ -1649,6 +1659,11 @@ def main(argv: list[str] | None = None) -> int:
     rr = sub.add_parser("retention-report", help="已验收项目的保留期与到期状态（--all 含未验收）")
     rr.add_argument("--all", action="store_true")
     rr.set_defaults(func=retention_report)
+    ip = sub.add_parser("kb-intake-purge", help="一次性清理投料残留（如冒烟测试的 smoke.md）：按文件名 + 上传人撤回，记审计")
+    ip.add_argument("--filename", required=True)
+    ip.add_argument("--uploader", required=True)
+    ip.add_argument("--dry-run", action="store_true", help="只列出将清理的份数，不删除")
+    ip.set_defaults(func=kb_intake_purge)
     sub.add_parser("kb-recheck-scan", help="立即扫描交付件里的知识引用，标记使用反馈待复查（worker 每天自动执行）")         .set_defaults(func=kb_recheck_scan)
     sub.add_parser("deletion-scan", help="立即扫描到期项目并发起删除申请（worker 每小时自动执行）")         .set_defaults(func=deletion_scan)
     dr = sub.add_parser("deletion-report", help="未完成的删除申请（--all 含已删除、已撤销）")
