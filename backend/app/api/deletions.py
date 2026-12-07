@@ -47,6 +47,8 @@ class DeletionOut(BaseModel):
     cancel_reason: str
     completed_at: datetime | None
     counts: dict
+    allowed_actions: list[str] = []        # 六期 F1：当前用户可执行的操作，blocked_reason 为不能做的原因
+    blocked_reason: str = ""
 
 
 class DeletionDetail(DeletionOut):
@@ -72,8 +74,9 @@ class FlowbackIn(BaseModel):
     allowed: bool
 
 
-def _out(d: ProjectDeletion, cls=DeletionOut):
+def _out(d: ProjectDeletion, cls=DeletionOut, user: User | None = None):
     p = d.project
+    acts = svc.actions(d, user) if user is not None else {}
     return cls(id=d.id, project_code=p.code, tier=p.tier, kind=d.kind, status=d.status, requested_by=d.requested_by,
                requested_at=d.requested_at, request_ref=d.request_ref, received_on=d.received_on, due_by=d.due_by,
                overdue=d.status in svc.OPEN and date.today() > d.due_by, confirmed_by=d.confirmed_by,
@@ -81,7 +84,7 @@ def _out(d: ProjectDeletion, cls=DeletionOut):
                flowback_allowed=p.flowback_allowed, cancelled_by=d.cancelled_by, cancel_reason=d.cancel_reason,
                completed_at=d.completed_at, counts=d.counts or {},
                flowback_suggested=(svc.flowback_suggested(object_session(d), p)
-                                   if d.status == svc.PENDING else []))
+                                   if d.status == svc.PENDING else []), **acts)
 
 
 def _err(e: svc.DeletionError):
@@ -92,7 +95,7 @@ def _err(e: svc.DeletionError):
 def queue(status: str = Query("open", pattern="^(open|pending|confirmed|done|cancelled|all)$"),
           db: Session = Depends(get_db), user: User = Depends(current_user)):
     try:
-        return [_out(d) for d in svc.list_for_lead(db, user, status)]
+        return [_out(d, user=user) for d in svc.list_for_lead(db, user, status)]
     except svc.DeletionError as e:
         raise _err(e) from None
 
@@ -103,7 +106,7 @@ def detail(deletion_id: int, db: Session = Depends(get_db), user: User = Depends
         d = svc.get_for_lead(db, user, deletion_id, "project.deletion.view")
     except svc.DeletionError as e:
         raise _err(e) from None
-    out = _out(d, DeletionDetail)
+    out = _out(d, DeletionDetail, user)
     if d.status in svc.OPEN:
         out.pending_counts = svc.pending_counts(db, d.project)
     if d.status == svc.DONE:
@@ -114,7 +117,7 @@ def detail(deletion_id: int, db: Session = Depends(get_db), user: User = Depends
 @router.post("/deletions/{deletion_id}/confirm", response_model=DeletionOut)
 def confirm(deletion_id: int, body: ConfirmIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
     try:
-        return _out(svc.confirm(db, user, deletion_id, body.flowback, body.flowback_refs))
+        return _out(svc.confirm(db, user, deletion_id, body.flowback, body.flowback_refs), user=user)
     except svc.DeletionError as e:
         raise _err(e) from None
 

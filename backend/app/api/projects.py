@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..core import audit
+from ..core import allowed, audit
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import (
@@ -70,9 +70,12 @@ def _out(db: Session, p: Project, cls=ProjectOut):
     return data
 
 
-def _conf_out(c: Confirmation) -> ConfirmationOut:
+def _conf_out(c: Confirmation, db: Session | None = None, user: User | None = None) -> ConfirmationOut:
     o = ConfirmationOut.model_validate(c, from_attributes=True)
     o.project_code = c.project.code
+    if db is not None and user is not None and c.status == "open":   # 六期 F1：卡的 owner 与当前用户
+        acts = allowed.pack({"resolve": cust_svc.resolve_blocked(db, user, c)})
+        o.allowed_actions, o.blocked_reason = acts["allowed_actions"], acts["blocked_reason"]
     return o
 
 
@@ -93,7 +96,9 @@ def get_project(code: str, db: Session = Depends(get_db), user: User = Depends(c
     detail = ProjectDetail.model_validate(p, from_attributes=True)
     detail.phase_name = PHASES[p.phase] if 0 <= p.phase < len(PHASES) else ""
     detail.open_confirmations = sum(1 for c in p.confirmations if c.status == "open")
-    detail.confirmations = [_conf_out(c) for c in p.confirmations if c.status == "open"]
+    detail.confirmations = [_conf_out(c, db, user) for c in p.confirmations if c.status == "open"]
+    acts = allowed.pack({"manage": allowed.not_manager(db, p, user, "设置里的保留期、暂停与结项由本项目项目经理处理")})
+    detail.allowed_actions, detail.blocked_reason = acts["allowed_actions"], acts["blocked_reason"]   # 六期 F1
     detail.deliverables = sorted(detail.deliverables, key=lambda d: _dnum(d.code))    # D10 排在 D9 后面
     drops = cust_svc.dropped(db, p)                                              # 五期 A57
     for d in detail.deliverables:
@@ -273,7 +278,7 @@ def list_confirmations(db: Session = Depends(get_db), user: User = Depends(curre
     rows = db.scalars(select(Confirmation).join(ProjectMember, ProjectMember.project_id == Confirmation.project_id)
                       .where(Confirmation.status == "open", ProjectMember.user_id == user.id)
                       .options(selectinload(Confirmation.project)).order_by(Confirmation.id)).all()
-    return [_conf_out(c) for c in rows]
+    return [_conf_out(c, db, user) for c in rows]
 
 
 @router.get("/projects/{code}/confirmations", response_model=list[ConfirmationOut])
@@ -283,7 +288,7 @@ def project_confirmations(code: str, status: str = Query(default="all", pattern=
     q = select(Confirmation).where(Confirmation.project_id == p.id)
     if status != "all":
         q = q.where(Confirmation.status == status)
-    return [_conf_out(c) for c in db.scalars(q.options(selectinload(Confirmation.project))
+    return [_conf_out(c, db, user) for c in db.scalars(q.options(selectinload(Confirmation.project))
                                              .order_by(Confirmation.id.desc()))]
 
 

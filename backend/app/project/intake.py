@@ -40,7 +40,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
-from ..core import audit
+from ..core import allowed, audit
 from ..core.config import get_settings
 from ..core.db import SessionLocal, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_of
@@ -773,19 +773,28 @@ def signback_reminders(db: Session, project_ids: set[int], today: date | None = 
 
 # ---- 先行启动 ----
 
+NOT_LEAD = "先行启动须由部门负责人（项目负责人角色）确认"
+SELF_APPROVE = "你是本项目项目经理，需另一位负责人确认"
+
+
+def early_start_blocked(db: Session, user: User, p: Project) -> str | None:
+    """六期 F1：先行启动确认的角色校验（写签分离），approve 与 allowed_actions 共用。"""
+    if PROJECT_LEAD not in roles_of(db, user.id):
+        return NOT_LEAD
+    m = membership(db, p.id, user.id)
+    if m is not None and m.project_role == PROJECT_MANAGER:
+        return SELF_APPROVE
+    return None
+
+
 def approve_early_start(db: Session, user: User, p: Project) -> Project:
     """部门负责人一键确认先行启动：须持项目负责人角色，且不是本项目的项目经理（不签合同就投入人力，须由人担责）。"""
     action = "project.early_start.approve"
-    if PROJECT_LEAD not in roles_of(db, user.id):
-        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code, reason="not_lead")
-        db.commit()
-        raise IntakeError(403, "先行启动须由部门负责人（项目负责人角色）确认")
-    m = membership(db, p.id, user.id)
-    if m is not None and m.project_role == PROJECT_MANAGER:
+    if why := early_start_blocked(db, user, p):
         audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
-                     reason="self_approve")
+                     reason="not_lead" if why == NOT_LEAD else "self_approve")
         db.commit()
-        raise IntakeError(403, "项目经理不能确认自己项目的先行启动，请由部门负责人确认")
+        raise IntakeError(403, why)
     if p.early_start_on is None:
         raise IntakeError(409, "本项目没有申请先行启动")
     if p.early_start_approved_by:
@@ -796,7 +805,7 @@ def approve_early_start(db: Session, user: User, p: Project) -> Project:
     return p
 
 
-def pending_early_starts(db: Session) -> list[dict]:
+def pending_early_starts(db: Session, user: User) -> list[dict]:
     """待部门负责人确认或合同超期未签的先行启动项目（只给项目负责人看，只含元数据）。"""
     rows = db.scalars(select(Project).where(Project.early_start_on.is_not(None), Project.deleted_at.is_(None))
                       .order_by(Project.early_start_on))
@@ -808,7 +817,8 @@ def pending_early_starts(db: Session) -> list[dict]:
         mgr = db.scalar(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id)
                         .where(ProjectMember.project_id == p.id, ProjectMember.project_role == PROJECT_MANAGER)
                         .limit(1))
-        out.append({"code": p.code, "service": p.service, "manager": mgr or "", **st})
+        acts = allowed.pack({} if st["approved"] else {"approve": early_start_blocked(db, user, p)})
+        out.append({"code": p.code, "service": p.service, "manager": mgr or "", **st, **acts})
     return out
 
 

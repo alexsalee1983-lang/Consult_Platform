@@ -34,6 +34,8 @@ class ConfirmationOut(BaseModel):
     resolution: str = ""
     resolved_by: str = ""
     resolved_at: datetime | None = None
+    allowed_actions: list[str] = []   # 六期 F1：当前用户可执行的操作（resolve），blocked_reason 为不能做的原因
+    blocked_reason: str = ""
 
 
 class ProjectOut(BaseModel):
@@ -74,6 +76,8 @@ class ProjectOut(BaseModel):
 class ProjectDetail(ProjectOut):
     deliverables: list[DeliverableOut]
     confirmations: list[ConfirmationOut]
+    allowed_actions: list[str] = []   # 六期 F1：manage = 本项目项目经理专属设置（保留期、暂停、结项、成员调整）
+    blocked_reason: str = ""
 
 
 class ResolveIn(BaseModel):

@@ -48,6 +48,7 @@ from ..models import (Confirmation, Deliverable, DeliverableSection, Project, Pr
 from ..models.kb import KbItem, KbUpload, KbVersion
 from ..models.survey import SelfEvalPack
 from ..services import jobs
+from .card_model import OWNER_OF
 from .loops import REMIND_TEXT
 
 KINDS: dict[str, str] = {
@@ -463,6 +464,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     if codes:
         for c in db.scalars(select(Confirmation).where(Confirmation.status == "open",
                                                        Confirmation.project_id.in_(codes))):
+            if OWNER_OF.get(c.kind) == "manager" and c.project_id not in managed:
+                continue                                    # 六期 F1：定制项审批卡只进项目经理的待办
             code = codes[c.project_id]
             unsure = not c.recommendation                   # Agent 没给推荐 = 存疑
             tasks.append(Task(kind="confirmation", ref_id=c.id, title=c.title + REMIND_TEXT.get(c.remind_stage, ""),

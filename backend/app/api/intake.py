@@ -147,4 +147,4 @@ def approve_early_start(code: str, db: Session = Depends(get_db), user: User = D
 @router.get("/early-starts")
 def early_starts(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
     _require_lead(db, user)
-    return svc.pending_early_starts(db)
+    return svc.pending_early_starts(db, user)
