@@ -63,8 +63,10 @@ tr:last-child td{border-bottom:0}
 .demo button.on{background:var(--vio);color:var(--obs)}
 /* 布局 */
 .wrap{display:grid;grid-template-columns:216px minmax(0,1fr);gap:14px;padding:14px 16px}
-.wrap.full{grid-template-columns:minmax(0,1fr)}
-.wrap.full .rail{display:none}
+.wrap.full{grid-template-columns:216px minmax(0,1fr)}
+.ri.m{font-weight:600;color:var(--tx)}
+.pj{margin-left:10px;padding-left:6px;border-left:1px solid var(--ln)}
+.gsrch{height:30px;width:260px;border-radius:15px;border:1px solid var(--ln2);background:var(--s2);color:var(--tx3);padding:0 12px;font-size:12.5px;display:flex;align-items:center}
 body.ai .wrap{margin-right:360px}
 .rail{position:sticky;top:66px;align-self:start;max-height:calc(100vh - 80px);overflow:auto;background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:12px 10px}
 .ph{padding:2px 6px 10px;border-bottom:1px solid var(--ln);margin-bottom:8px}
@@ -524,12 +526,9 @@ table.frm{width:100%;border-collapse:collapse}table.frm td{padding:7px 6px;verti
 </defs></svg>
 <div class="top">
  <div class="logo"><span class="lm"><svg class="si"><use href="#brand"/></svg></span>安全咨询专家平台</div>
- <div class="tn" data-go="tasks">我的任务<span class="n">7</span></div>
- <div class="tn" data-go="projects">我的项目</div>
- <div class="psw" id="psw"></div>
- <div class="tn" onclick="toast('知识中心不在本演示范围')">知识中心</div>
+ <span class="t3 sm" id="crumbTop">我的项目</span>
  <div class="sp"></div>
- <button class="ai-btn" onclick="ai()"><svg class=si><use href=#spk></use></svg> 顾问对话</button>
+ <div class="gsrch" onclick="om('search')">全局搜索：项目、知识、交付件</div>
  <div class="avw"><button class="av" onclick="this.parentNode.classList.toggle('open')">林</button><div class="dd r"><div class="ddh"><b>林舟</b><div class="xs t3">项目经理 · 咨询二部</div></div><div class="ddi" onclick="toast('个人设置：通知、签名、常用模板')"><svg class="si"><use href="#usr"/></svg>个人设置</div><div class="ddi" onclick="toast('平台设置：只对管理员显示')"><svg class="si"><use href="#set"/></svg>平台设置<span class="rl">按角色显示</span></div><div class="ddi" onclick="toast('运行与审计：只对管理员、交付总监显示')"><svg class="si"><use href="#cht"/></svg>运行与审计<span class="rl">按角色显示</span></div><div class="ddsep"></div><div class="ddi" onclick="toast('已退出（演示）')"><svg class="si"><use href="#out"/></svg>退出</div></div></div>
 </div>
 <div class="demo" id="demo"></div>
@@ -1419,9 +1418,18 @@ function def(id,o){PG[id]=o;}
 function stOf(id){var o=PG[id];if(!o)return "";if(OV[id])return OV[id];return SV=="auto"?o.auto:SV;}
 function ltOf(id){var o=PG[id];if(!o)return "g";var s=stOf(id);if(OV[id]||SV!="auto")return {todo:"g",work:"b",done:"ok",reopen:"y"}[s];return o.lt;}
 function tl(m,x){return m=="done"?"ok":m=="todo"?"g":(x||"b");}
+function kc48(){window.open("48-知识中心演示-v1.0.html#health","_blank");}
+function ops47(){toast("运行与审计：只对管理员、交付总监显示");}
+function swp(e){PROJ=e.getAttribute("data-p");go("home");}
 function rail(){
- var p=proj();
- var h=SRCH()+'<div class="ph"><b>'+p.name+'</b><span class="xs t3">'+({lite:"轻量档",std:"标准档",deep:"深度档"})[TIER]+' · '+p.tier+'</span><div class="row xs" style="margin-top:4px">'+(PROJ=="G"?'<span class="chip c-v">严格档 · 只收摘要卡</span>':'<span class="chip c-g">范围基线 v1.0 已锁定</span><span class="chip c-a">变更 3</span>')+'</div></div>';
+ var p=proj(),inP=GLOBAL.indexOf(cur)<0;
+ var top='<div class="ri m'+(cur=="tasks"?" on":"")+'" data-go="tasks">我的任务<span class="sp"></span><span class="chip c-w">7</span></div><div class="ri m" onclick="ai()">顾问对话</div>';
+ top+='<div class="ri m'+(cur=="projects"?" on":"")+'" data-go="projects">▾ 我的项目</div><div class="pj">';
+ var kc='</div><div class="ri m" onclick="kc48()">▸ 知识中心</div><div class="ri m" onclick="ops47()">运行与审计</div>';
+ var c=Q("#crumbTop");if(c)c.textContent=cur=="tasks"?"我的任务":inP?"我的项目 › "+p.code:"我的项目";
+ if(!inP){Q("#rail").innerHTML=top+[["A","BANK-A 数据安全管理体系"],["G","GRID-B 数据安全合规差距"]].map(function(x){return '<div class="ri" onclick="swp(this)" data-p="'+x[0]+'">▸ '+x[1]+'</div>';}).join("")+kc;return;}
+ var other=PROJ=="G"?["A","BANK-A 数据安全管理体系"]:["G","GRID-B 数据安全合规差距"];
+ var h=top+SRCH()+'<div class="ph"><b>'+p.name+'</b><span class="xs t3">'+({lite:"轻量档",std:"标准档",deep:"深度档"})[TIER]+' · '+p.tier+'</span><div class="row xs" style="margin-top:4px">'+(PROJ=="G"?'<span class="chip c-v">严格档 · 只收摘要卡</span>':'<span class="chip c-g">范围基线 v1.0 已锁定</span><span class="chip c-a">变更 3</span>')+'</div></div>';
  h+='<div class="ri'+(cur=="home"?" on":"")+'" data-go="home">项目主页</div><div class="rsep"></div><div class="rcap">工序（点节点展开收拢）</div>';
  NODES[TIER].forEach(function(n){
   var w=worst(n[3]);
@@ -1431,6 +1439,7 @@ function rail(){
  h+='<div class="rsep"></div><div class="rcap">项目管理（跨节点汇总）</div>';
  BOTTOM.slice(1).forEach(function(b){h+='<div class="ri'+(cur==b[0]?" on":"")+'" data-go="'+b[0]+'">'+b[1]+(b[0]=="change"&&PROJ=="A"?'<span class="sp"></span><span class="chip c-w" title="待判定 1 条">1</span>':'')+'</div>';});
  h+='<div class="rsep"></div><div class="xs t3" style="padding:2px 8px;line-height:1.9"><span class="l l-ok"></span> 完成 <span class="l l-b"></span> 进行 <span class="l l-y"></span> 等我<br><span class="l l-r"></span> 逾期 <span class="l l-g"></span> 未就绪</div>';
+ h+='<div class="ri" onclick="swp(this)" data-p="'+other[0]+'">▸ '+other[1]+'</div>'+kc;
  Q("#rail").innerHTML=h;}
 
 /* ===== 通用片段（沿用 v0.6，补重新打开、筛选） ===== */
