@@ -1329,6 +1329,13 @@ def kb_acquire_import(args: argparse.Namespace) -> int:
                                               report=args.report, counts=counts))
     if rc == 0:
         intake(counts["stored"] if "stored" in counts else None)
+        from datetime import date
+
+        from .kb import basis_downgrade
+        from .services import jobs
+        with SessionLocal() as db:            # 六期 B59：回传入库当天再跑法规生命周期，作废类变化随即降级并复审
+            jobs.enqueue(db, basis_downgrade.SWEEP_KIND, {"day": date.today().isoformat()}, created_by="cli",
+                         max_attempts=2)
     return rc
 
 
