@@ -24,7 +24,7 @@ import InterviewPlan from "../components/InterviewPlan.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
-import { stepName } from "../cockpit/navTree.js";
+import { CLOSE_STEPS, DM_TABS, stepName } from "../cockpit/navTree.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -32,7 +32,7 @@ export function LocateLink({ code, node }) {
   return <Link className="locate" to={`${base(code)}?focus=${encodeURIComponent(node)}`} title="回全景并高亮这个节点">⌖ 全景</Link>;
 }
 
-// 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 项目管理 › 交付件 / Dx（六期 A127）
+// 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 交付管理 › 交付件（六期 A127；示意 54 v4 不显示内部编号）
 export function ProjectLayout() {
   const { code } = useParams();
   const { pathname } = useLocation();
@@ -56,7 +56,7 @@ export function ProjectLayout() {
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
         </div>
       )}
-      {dcode && <div className="sub">{code} / <Link to={`${base(code)}/docs`}>项目管理 › 交付件</Link> / {decodeURIComponent(dcode)}</div>}
+      {dcode && <div className="sub">{code} / <Link to={`${base(code)}/docs`}>交付管理 › 交付件</Link></div>}
       <Outlet />
     </div>
   );
@@ -600,21 +600,52 @@ export function OutputPage({ code }) {
   );
 }
 
-export function SettingsPage({ code }) {
+// 交付管理（示意 54 v4）：一页四页签——交付件 / 计划与人日 / 变更 / 异常处理；各页签沿用原页面，套同一页签条
+export function DmTabs({ code, children }) {
+  const { pathname } = useLocation();
+  const seg = pathname.split("/")[3] || "";
+  return (
+    <>
+      <nav className="tabs" aria-label="交付管理">
+        {DM_TABS.map(([s, label]) => (
+          <Link key={s} to={`${base(code)}/${s}`} className={s === seg ? "on" : undefined} aria-current={s === seg ? "page" : undefined}>{label}</Link>
+        ))}
+      </nav>
+      {children}
+    </>
+  );
+}
+
+// 结项汇报 › 收尾（示意 54 v4）：一个对象四步，验收 → 复盘 → 归档 → 处置（处置最后做：去标识候选要先从资料里取）。
+// 验收对照、签字凭证、复盘在结项清单里，归档与处置在保留期里（原挂在设置页，挪到这里）
+export function ClosePage({ code }) {
   const { p, error, load } = useProject(code);
+  if (!p) return <Loading error={error} />;
+  return (
+    <>
+      {head(p, stepName("n5-close", p.depth))}
+      <ol className="row sm" aria-label="收尾顺序" style={{ listStyle: "none", padding: 0, gap: 6 }}>
+        {CLOSE_STEPS.map(([k, label], i) => <li key={k} className="chip">{i > 0 && "→ "}{label}</li>)}
+      </ol>
+      <Closeout p={p} onChange={load} />
+      <Retention p={p} onChange={load} />
+    </>
+  );
+}
+
+export function SettingsPage({ code }) {
+  const { p, error } = useProject(code);
   const [params] = useSearchParams();
   if (!p) return <Loading error={error} />;
   return (
     <>
-      {head(p, "设置")}
+      {head(p, "交付设置")}
       {params.get("new") === "1" && (
         <div className="pnl pad" role="status" aria-label="立项后下一步">
           立项完成。下一步：在下面勾选项目成员并添加，然后<Link to={base(p.code)}>回驾驶舱</Link>开始启动包。
         </div>
       )}
       <Members code={p.code} />
-      <Retention p={p} onChange={load} />
-      <Closeout p={p} onChange={load} />
     </>
   );
 }

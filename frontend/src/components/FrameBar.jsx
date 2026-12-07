@@ -27,8 +27,8 @@ export function crumbOf(pathname) {
     return [proj, [b, seg ? `/project/${encodeURIComponent(b)}` : ""], ...(seg ? [[stepName(seg) || seg, ""]] : [])];
   }
   if (a === "kb") return [["知识中心", "/kb/intake"], [KB_NAMES[b] || "下钻", ""]];
-  if (a === "system") return [["运行与审计", ""]];
-  if (a === "audit") return [["运行与审计", "/system"], ["审计日志", ""]];
+  if (a === "system") return [["系统", ""]];   // 示意 54 v4：旧名已取消，统一叫“系统”
+  if (a === "audit") return [["系统", "/system"], ["审计日志", ""]];
   if (a === "settings") return [["平台设置", ""]];
   if (a === "admin") return [["平台设置", "/settings"], [ADMIN_NAMES[b] || b, ""]];
   if (a === "account") return [["个人设置", "/settings"], ["修改口令", ""]];

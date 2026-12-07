@@ -31,7 +31,7 @@ test("面包屑按模块：项目页 = 我的项目 › 项目 › 节点 › �
   expect(t("/my-tasks")).toBe("我的任务");
   expect(t("/project/BANK-A")).toBe("我的项目 / BANK-A");
   expect(t("/project/BANK-A/n2-run")).toBe("我的项目 / BANK-A / 现场访谈 › 现场");
-  expect(t("/project/BANK-A/deliverables/D1")).toBe("我的项目 / BANK-A / 项目管理 › 交付件");
+  expect(t("/project/BANK-A/deliverables/D1")).toBe("我的项目 / BANK-A / 交付管理 › 交付件");
   expect(t("/portfolio")).toBe("我的项目 / 项目总览");
   expect(t("/kb/review")).toBe("知识中心 / 知识审批");
   expect(t("/admin/users")).toBe("平台设置 / 用户与角色");

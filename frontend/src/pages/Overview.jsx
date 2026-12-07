@@ -91,7 +91,7 @@ export default function Overview({ code, focus }) {
 
   return (
     <>
-      <TopBar cap={`${p.code} · ${p.industry} · ${tier.label}`} title={`项目首页 · ${p.service}`}>
+      <TopBar cap={`${p.code} · ${p.industry} · ${tier.label}`} title={`驾驶舱 · ${p.service}`}>
         <span className={`chip ${p.tier === "strict" ? "c-r" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
       </TopBar>
       {error && <div className="err">{error.message}</div>}

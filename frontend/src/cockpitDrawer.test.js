@@ -4,22 +4,22 @@ import assert from "node:assert/strict";
 import { advisorFullPath, pageContext, pickConversation, projectTodos } from "./cockpitDrawer.js";
 
 test("当前页：工序树各页、项目管理页、旧路由与交付件页（六期 A127）", () => {
-  assert.equal(pageContext("/project/BANK-A"), "项目主页");
-  assert.equal(pageContext("/project/BANK-A/"), "项目主页");
+  assert.equal(pageContext("/project/BANK-A"), "驾驶舱");
+  assert.equal(pageContext("/project/BANK-A/"), "驾驶舱");
   assert.equal(pageContext("/project/BANK-A/n2-run"), "现场访谈 · 现场");
   assert.equal(pageContext("/project/BANK-A/input"), "现场访谈 · 准备");
   assert.equal(pageContext("/project/BANK-A/requirements"), "启动会 · 会议");
   assert.equal(pageContext("/project/BANK-A/analysis"), "中期汇报 · 事实");
-  assert.equal(pageContext("/project/BANK-A/output"), "项目管理 · 交付件");
-  assert.equal(pageContext("/project/BANK-A/settings"), "项目管理 · 设置");
-  assert.equal(pageContext("/project/BANK-A/deliverables"), "项目管理 · 交付件");
-  assert.equal(pageContext("/project/BANK-A/deliverables/D4"), "项目管理 · 交付件 / D4");
-  assert.equal(pageContext("/project/BANK-A/deliverables/D4", "差距分析"), "项目管理 · 交付件 / D4 差距分析");
-  assert.equal(pageContext("/project/BANK-A/deliverables/%E3%80%90x"), "项目管理 · 交付件");   // 不合规的段不带
-  assert.equal(pageContext("/project/BANK-A/weird"), "项目主页");
+  assert.equal(pageContext("/project/BANK-A/output"), "交付管理 · 交付件");
+  assert.equal(pageContext("/project/BANK-A/settings"), "交付设置");
+  assert.equal(pageContext("/project/BANK-A/deliverables"), "交付管理 · 交付件");
+  assert.equal(pageContext("/project/BANK-A/deliverables/D4"), "交付管理 · 交付件");
+  assert.equal(pageContext("/project/BANK-A/deliverables/D4", "差距分析"), "交付管理 · 交付件 / 差距分析");
+  assert.equal(pageContext("/project/BANK-A/deliverables/%E3%80%90x"), "交付管理 · 交付件");   // 不合规的段不带
+  assert.equal(pageContext("/project/BANK-A/weird"), "驾驶舱");
   const long = pageContext("/project/BANK-A/deliverables/D4", "很".repeat(60));
-  assert.ok(long.length <= 40 && long.startsWith("项目管理 · 交付件 / D4 "));
-  assert.equal(pageContext("/project/BANK-A/deliverables/D4", "差距【分析】\n"), "项目管理 · 交付件 / D4 差距分析");
+  assert.ok(long.length <= 40 && long.startsWith("交付管理 · 交付件 / "));
+  assert.equal(pageContext("/project/BANK-A/deliverables/D4", "差距【分析】\n"), "交付管理 · 交付件 / 差距分析");
   assert.match(pageContext("/project/BANK-A/n3-facts"), /^[\p{L}\p{N}_ /·～-]+$/u);   // 后端只收这些字符
 });
 

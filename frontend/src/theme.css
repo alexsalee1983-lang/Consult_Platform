@@ -348,6 +348,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .l-y { width: 9px; height: 9px; margin: 0 1px; border-radius: 2px; background: var(--amber); transform: rotate(45deg); }
 .l-r { background: var(--crim); box-shadow: 0 0 0 3px var(--crim-d); }
 .l-r::after { content: "!"; color: var(--obs); font: 800 8.5px/1 Inter, system-ui, sans-serif; }
+.l-x { border: 1.5px solid var(--ln2); opacity: .55; }   /* 本项目不做（吸收 #929） */
 .l-ok { background: var(--ok); }
 .l-ok::after { content: ""; width: 5px; height: 2.5px; border: solid var(--obs); border-width: 0 0 1.6px 1.6px; transform: translateY(-.5px) rotate(-45deg); }
 @keyframes grow { from { transform: scaleY(0); } }
@@ -491,6 +492,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .pjs b { flex: 1; text-align: left; }
 .pjm { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; padding: 4px; border-radius: 8px; background: var(--s1); border: 1px solid var(--ln2); }
 .pjt { padding: 0 10px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 项目管理两项（示意 54 v4）：与工序树分开成独立一组，各占一行带图标 */
+.rail .rsep { height: 1px; margin: 8px 10px 2px; background: var(--ln); }
+.pm2 { display: flex; flex-direction: column; gap: 2px; }
 .pmg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 0 4px; }
 .side .rail .pmg a { justify-content: center; height: 26px; padding: 0 4px; border-radius: 6px; background: var(--s2); font-size: 12px; }
 .side .rail .pmg a.on { background: var(--s3); color: var(--tx); box-shadow: inset 0 0 0 1px var(--ln2); }

@@ -38,7 +38,7 @@ export function projectCode(pathname) {
 
 // 统一外框（X15）：左栏一级按角色显示模块，进入模块后原位展开二级。
 // 我的任务、顾问对话给业务角色；我的项目给顾问与负责人（负责人二级另有项目总览、资料删除）；知识中心二级 = 健康总览
-// （负责人、知识管理员）· 投料箱，下钻各页从健康总览进；运行与审计给有系统页面的角色。设置在顶栏头像菜单（X16）。
+// （负责人、知识管理员）· 投料箱，下钻各页从健康总览进；系统页给有系统页面的角色（示意 54 v4 改名“系统”）。设置在顶栏头像菜单（X16）。
 export function navModules(user, todo = 0) {
   const business = hasBusinessRole(user);
   const lead = hasRole(user, "project_lead");
@@ -53,7 +53,7 @@ export function navModules(user, todo = 0) {
     delivery && { key: "proj", label: "我的项目", to: "/projects", icon: "proj", at: /^\/(projects|portfolio|deletions)(\/|$)/,
       kids: lead ? [{ to: "/portfolio", label: "项目总览" }, { to: "/deletions", label: "资料删除" }] : [] },
     business && { key: "kb", label: "知识中心", to: kb[0].to, icon: "search", at: /^\/kb\//, kids: kb },
-    systemPagesFor(user).length > 0 && { key: "sys", label: "运行与审计", to: "/system", icon: "audit", at: /^\/(system|audit)(\/|$)/ },
+    systemPagesFor(user).length > 0 && { key: "sys", label: "系统", to: "/system", icon: "audit", at: /^\/(system|audit)(\/|$)/ },
   ].filter(Boolean);
 }
 

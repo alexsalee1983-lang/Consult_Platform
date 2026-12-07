@@ -103,7 +103,7 @@ test("五期 A79：里程碑周次超期时顶部显示“预警”，悬停看�
 test("六期 项目首页（示意 35）：顶部一行 → 工序条（关口 + 交付件节点点）→ 左“现在要你做”前三件大卡 + 其余折叠，右“下一个关口 / 最近完成”", async () => {
   stubOverview();
   const c = await render(<Overview code="BANK-A" />);
-  expect(c.querySelector("h1").textContent).toBe("项目首页 · 安全运营中心建设");
+  expect(c.querySelector("h1").textContent).toBe("驾驶舱 · 安全运营中心建设");
   expect(c.textContent).toContain("当前为外部测试模型");
   const hero = c.querySelector('section[aria-label="项目进度"]');
   expect(hero.textContent).toContain("第 3 周 · 调研阶段");
@@ -175,7 +175,7 @@ test("⌖ 全景定位：focus 为交付件时高亮“下一个关口”里对�
   expect(c.querySelector('section[aria-label="下一个关口"] li.flash')?.getAttribute("data-node")).toBe("deliv:D1");
 });
 
-test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位一行 + 项目主页 + 会议节点工序树（带灯、悬停看状态、点节点展开收拢）+ 项目管理三列小格；无项目卡、新建项目、灯例；交付件页算在“项目管理 › 交付件”", async () => {
+test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位一行 + 驾驶舱 + 会议节点工序树（带灯、悬停看状态、点节点展开收拢）+ 项目管理两项（示意 54 v4：交付管理、交付设置）；无项目卡、新建项目、灯例；交付件页算在“交付管理”", async () => {
   stub.project = async () => PROJECT;
   stub.panorama = async () => PANO;
   stub.customizations = async () => ({ items: [{ id: 1, status: "pending_pm" }], needs_update: {} });
@@ -187,14 +187,15 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   expect(rail.querySelector(".pcard")).toBeNull();                          // X15：去掉项目信息胶囊
   expect(rail.querySelector('a[href="/projects?new=1"]')).toBeNull();       // 新建项目进项目下拉
   expect(rail.querySelector(".pjt").textContent).toContain("标准");
-  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("项目主页4");   // A75：待办总数（定制项 1 + 确认卡 2 + 待签署 1）
+  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");   // A75：待办总数（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   expect(rail.querySelector('[aria-label="交付链"]')).toBeNull();
   const nodes = [...rail.querySelectorAll('[aria-label="工序"] button.nd')];
   expect(nodes.map((b) => b.textContent.replace("▸", ""))).toEqual(["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
   const kids = [...rail.querySelectorAll('[aria-label="工序"] .kids a')];
   expect(kids).toHaveLength(18);
-  expect(kids.every((a) => [...a.textContent].length <= 4)).toBe(true);
+  expect(kids.every((a) => [...a.textContent].length <= 5)).toBe(true);
+  expect(kids.every((a) => !/[①-⑳]|D\d/.test(a.textContent))).toBe(true);   // 不显示节点编号与内部编号
   expect(kids.every((a) => a.querySelector(".l"))).toBe(true);              // 每个子项都带状态灯
   expect(kids.every((a) => a.querySelector(".l").title)).toBe(true);        // 状态说明改悬停提示
   const lamp = (seg) => rail.querySelector(`a[href="/project/BANK-A/${seg}"]`).dataset.light;
@@ -203,12 +204,12 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   await act(async () => nodes[2].click());
   expect(nodes[2].getAttribute("aria-expanded")).toBe("true");
   expect(nodes[2].nextElementSibling.hidden).toBe(false);
-  expect(rail.querySelector('[aria-label="项目管理"]').classList.contains("pmg")).toBe(true);   // 三列小格
   const manage = [...rail.querySelectorAll('[aria-label="项目管理"] a')];
-  expect(manage.map((a) => a.textContent)).toEqual(["交付件", "计划", "变更", "异常处理", "设置"]);
-  expect(manage[0].classList.contains("on")).toBe(true);                    // 交付件工作台算在“项目管理 › 交付件”
+  expect(manage.map((a) => a.textContent)).toEqual(["交付管理", "交付设置"]);
+  expect(manage[0].classList.contains("on")).toBe(true);                    // 交付件工作台算在“交付管理”
   expect(rail.querySelector('[aria-label="灯例"]')).toBeNull();
-  expect(c.textContent).toContain("BANK-A / 项目管理 › 交付件 / D1");
+  expect(c.textContent).toContain("BANK-A / 交付管理 › 交付件");
+  expect(c.textContent).not.toContain("交付件 / D1");
   expect(c.textContent).toContain("交付件页");
   await act(async () => rail.querySelector('a[href="/project/BANK-A/n2-run"]').click());
   expect(c.textContent).toContain("现场页");

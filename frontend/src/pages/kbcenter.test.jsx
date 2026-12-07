@@ -79,16 +79,16 @@ test("A95 侧栏按总成 2.1 角色表：知识中心只留健康总览、投�
   };
   const has = (ls, label, href) => ls.some(([t, h]) => t.includes(label) && h === href);
   const gone = (ls) => !ls.some(([t, h]) => /审批队列|专家工作台|知识地图|就绪度看板|规划与规则|知识检索/.test(t) || h === "/kb/review" || h === "/kb/bench");
-  // 顾问：我的任务、我的项目、投料箱；不见健康总览、运行与审计
+  // 顾问：我的任务、我的项目、投料箱；不见健康总览、系统
   let ls = await links(["consultant"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "我的任务", "/my-tasks") && has(ls, "我的项目", "/projects") && has(ls, "投料箱", "/kb/intake")).toBe(true);
-  expect(has(ls, "健康总览", "/kb/health") || ls.some(([t]) => t.includes("运行与审计"))).toBe(false);
-  // 项目负责人：多项目总览、资料删除、健康总览、运行与审计
+  expect(has(ls, "健康总览", "/kb/health") || has(ls, "系统", "/system")).toBe(false);
+  // 项目负责人：多项目总览、资料删除、健康总览、系统（示意 54 v4 改名）
   ls = await links(["consultant", "project_lead"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "项目总览", "/portfolio") && has(ls, "健康总览", "/kb/health")).toBe(true);
-  expect(ls.some(([t]) => t.includes("运行与审计"))).toBe(true);
+  expect(has(ls, "系统", "/system")).toBe(true);
   // 知识专家：只有我的任务、投料箱（无项目交付、无健康总览）
   ls = await links(["knowledge_expert"]);
   expect(gone(ls)).toBe(true);

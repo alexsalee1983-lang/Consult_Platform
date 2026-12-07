@@ -46,7 +46,7 @@ test("沿用本项目最近的咨询师对话，发消息带当前页", async ()
   await render("/project/BANK-A/deliverables/D4");
   expect(byText("待我处理 1")).toBeTruthy();                         // 按钮上带本项目待办数，别的项目不算
   await click(byText("顾问对话"));
-  expect(el.textContent).toContain("当前页：项目管理 · 交付件 / D4");
+  expect(el.textContent).toContain("当前页：交付管理 · 交付件");
   expect(el.textContent).toContain("上次的问题");
   const ta = el.querySelector("textarea");
   await act(async () => {
@@ -54,7 +54,7 @@ test("沿用本项目最近的咨询师对话，发消息带当前页", async ()
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => { el.querySelector("form.composer").requestSubmit(); });
-  expect(sent).toEqual([{ id: 7, message: "这一章还缺什么", page: "项目管理 · 交付件 / D4" }]);
+  expect(sent).toEqual([{ id: 7, message: "这一章还缺什么", page: "交付管理 · 交付件" }]);
   expect(el.textContent).toContain("草稿回复");
 });
 

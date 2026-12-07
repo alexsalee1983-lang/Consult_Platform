@@ -90,8 +90,8 @@ test("待你做件数与左栏待办数、全景总数同源", async () => {
   stubAll();
   const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/n1-meet");
   const lamps = Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]));   // 六期 A127：工序树子项有待办亮“等我”
-  expect([lamps["n1-meet"], lamps["n2-prep"], lamps["n3-facts"], lamps["n3-report"]]).toEqual(["y", "b", "y", "y"]);
-  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("项目主页4");
+  expect([lamps["n1-meet"], lamps["n2-prep"], lamps["n3-facts"], lamps["n3-report"]]).toEqual(["y", "y", "y", "y"]);   // D2 待签署：按交付件推导亮等我（吸收 PR 929）
+  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");
   const q = c.querySelector('[data-desk="requirements"] [aria-label="待你做"]');
   expect(q.textContent).toContain("C-4 报告加英文摘要");
   expect(q.querySelector('a[href="/project/BANK-A/n1-meet"]').textContent).toBe("去处理");
