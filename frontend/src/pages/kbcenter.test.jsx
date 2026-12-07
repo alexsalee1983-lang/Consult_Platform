@@ -127,11 +127,11 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   await tick();
   expect(c.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("健康总览");
   expect(texts(c, "[role=tab]")).not.toContain("覆盖与缺口");
-  const big = c.querySelector('[aria-label="近期可写率"]').textContent;
+  const big = c.querySelector('[aria-label="可写率"]').textContent;
   expect(big).toContain("62%");
   expect(big).toContain("30 天 ↑ 9 · 趋势向好，预计 1 月中下旬到 70%");
   expect(big).toContain("需求已定义 74%");
-  expect(c.textContent).toContain("按近期 3 个项目、2 个商机");
+  expect(c.textContent).toContain("按 3 个在办项目、2 个待立项项目");
   expect(c.querySelector('[aria-label="趋势"]').textContent).toBe("11-28 口径 r1→r2");
   const hm = c.querySelector('[aria-label="知识健康热力图"]');
   expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "身份与访问", "安全监测与运营"]);

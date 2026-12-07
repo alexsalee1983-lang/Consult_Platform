@@ -91,7 +91,7 @@ test("待你做件数与左栏待办数、全景总数同源", async () => {
   const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/requirements");
   const chain = [...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent);
   expect(chain).toEqual(["输入", "需求1", "分析2", "输出1"]);
-  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("全景4");
+  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");
   const q = c.querySelector('[data-desk="requirements"] [aria-label="待你做"]');
   expect(q.textContent).toContain("C-4 报告加英文摘要");
   expect(q.querySelector('a[href="/project/BANK-A/requirements"]').textContent).toBe("去处理");

@@ -193,8 +193,8 @@ export default function KbHealthOverview({ fill = false }) {
           <Filters d={d} q={q} set={update} />
           {d.mock && <span className="chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
         </div>
-        <div className="sub">近期可写率（按近期 {d.recent?.projects ?? 0} 个项目、{d.recent?.opportunities ?? 0} 个商机各自的行业与地域计算）</div>
-        <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="近期可写率">
+        <div className="sub">可写率（按 {d.recent?.projects ?? 0} 个在办项目、{d.recent?.opportunities ?? 0} 个待立项项目各自的行业与地域计算）</div>
+        <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="可写率">
           <span className="kpi-v" style={{ fontSize: 40, color: tone ? `var(--${tone})` : undefined }}>
             {d.recent_writable_rate == null ? "—" : `${d.recent_writable_rate}%`}</span>
           <span style={{ color: "var(--tx2)" }}>{trendText(d.trend)}</span>
@@ -235,7 +235,7 @@ export default function KbHealthOverview({ fill = false }) {
           <span>· 当前筛选：{a.industry || "近期涉及"} · {a.region || "近期涉及"} · {a.product || "全部"}</span>
         </div>
         <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
-          可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识够不够支撑差距分析与整改建议。</div>
+          可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>
         <TrialLine t={trial} />
       </section>
       {sel && <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} fill={fill} onClose={() => update("cell", "")} />}

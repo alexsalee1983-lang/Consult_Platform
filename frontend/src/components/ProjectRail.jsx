@@ -43,7 +43,7 @@ export default function ProjectRail({ code }) {
       </div>
       <Link className="it" to="/projects?new=1" style={{ "--i": i++ }}><Icon name="proj" /><span className="lbl">＋ 新建项目</span></Link>
       <NavLink className={cls} to={base} end style={{ "--i": i++ }}>
-        <Icon name="dash" /><span className="lbl">全景</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
+        <Icon name="dash" /><span className="lbl">驾驶舱</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
       </NavLink>
       <NavLink className={cls} to={`${base}/kickoff`} style={{ "--i": i++ }} title="启动会前的四件材料与“请您确认”清单">
         <Icon name="doc" /><span className="lbl">启动包（会前）</span>
