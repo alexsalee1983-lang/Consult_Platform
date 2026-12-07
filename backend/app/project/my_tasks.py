@@ -23,6 +23,7 @@
 - 只显示自己能处理的卡：按规则须由别人处理的（blocked 非空）直接隐藏，不再灰显列出（blocked 字段保留，恒为空）。
 - 卡片统一格式：标题、情况（situation）与补充（supplement）两栏、推荐处理按钮（action，放第一个）、
   影响说明（impact_text）、预计分钟数（minutes，按类别估）。顶部：待处理数、预计分钟数合计、本周 AI 已自动办完多少件。
+- 网关排队（gateway_queue，六期 #922）：本进程网关排队数或最久等待超过阈值，推卡给系统管理员，恢复正常自动消失。
 - 交付链延迟（run_delay）：AI 在写的一步超过预计用时 2 倍（app/project/panorama.py 的 run_eta），推卡给项目经理。
 
 五期 A84（负责人 12-04；《平台整体设计总成》3.2，《知识中心整体架构》8.1、4.3）：
@@ -45,7 +46,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.config import get_settings
-from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, roles_of
+from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, SYS_ADMIN, roles_of
 from ..kb import review as rv
 from ..models import (Confirmation, Deliverable, DeliverableSection, Project, ProjectDeletion, ProjectMember,
                       SectionVersion, TaskReturn, User)
@@ -83,6 +84,7 @@ KINDS: dict[str, str] = {
     "auth_signback": "授权书签回提醒",                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
     "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
+    "gateway_queue": "网关排队",                        # 六期 #922：网关排队超过阈值，给系统管理员（总成 2.3）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
@@ -90,11 +92,12 @@ ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_co
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可"}
+          "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
+          "gateway_queue": "去查看"}
 MINUTES = {"confirmation": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3, "gateway_queue": 5,
            "slot_signoff": 8, "domain_review": 20}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
@@ -130,7 +133,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "s
             "ontology_change": "approve", "link_pool": "exception", "slot_signoff": "approve", "domain_review": "approve",
             "golden_nominate": "approve",
             "poison": "exception", "run_delay": "exception", "deid": "exception", "kb_alarm": "exception",
-            "capacity_trade": "exception",
+            "capacity_trade": "exception", "gateway_queue": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
@@ -141,7 +144,7 @@ KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认�
              "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验",
              "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "rule_change": "认可", "ontology_change": "认可",
              "intake_fields": "补经验", "slot_signoff": "认可", "domain_review": "认可", "golden_nominate": "认可"}
-TODAY_KINDS = {"deliverable_review", "poison", "run_delay", "deid"}     # 阻塞下游或已出事，恒为今天必须
+TODAY_KINDS = {"deliverable_review", "poison", "run_delay", "deid", "gateway_queue"}     # 阻塞下游或已出事，恒为今天必须
 DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
          "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
          "practice": "Agent 已起草，改稿后认可", "source_confirm": "Agent 已核对域名与许可",
@@ -672,6 +675,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         for a in db.scalars(select(KbAlarm).where(KbAlarm.status == "open")):
             tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",
                               link="/kb/sources", impact=1.0, created_ts=_ts(a.created_at)))
+    if SYS_ADMIN in roles:                              # 六期 #922：网关排队超过阈值，恢复正常后卡自动消失
+        tasks.extend(_gateway_queue())
     if PROJECT_LEAD in roles:
         for d in db.scalars(select(ProjectDeletion).where(ProjectDeletion.status == "pending")
                             .options(selectinload(ProjectDeletion.project))):
@@ -683,6 +688,22 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     for t in out:
         t.fill()
     return out
+
+
+def _gateway_queue() -> list[Task]:
+    """总成 2.3“网关排队超过阈值”：本进程网关排队数达到 LLM_QUEUE_ALERT，或最久的已等 LLM_QUEUE_ALERT_SECONDS 秒。"""
+    from ..services import gateway
+
+    st = get_settings()
+    waiting, oldest = gateway.queue_state()
+    if not waiting or (waiting < st.llm_queue_alert and oldest < st.llm_queue_alert_seconds):
+        return []
+    wait = f"{int(oldest // 60)} 分钟" if oldest >= 60 else f"{int(oldest)} 秒"
+    return [Task(kind="gateway_queue", ref_id=0, title=f"网关排队 {waiting} 个模型调用，最久已等 {wait}",
+                 link="/admin/models", impact=1.0 + min(waiting, 50) * 0.02, urgent=True,
+                 situation=f"排队 {waiting} 个（阈值 {st.llm_queue_alert}），最久已等 {wait}"
+                           f"（阈值 {st.llm_queue_alert_seconds} 秒）；对话优先，交付链和知识后台在等",
+                 supplement="看模型可用性和并发上限 LLM_MAX_CONCURRENCY；排队恢复正常后这张卡自动消失")]
 
 
 GROUP_STAGE = {1: "已提醒", 2: "已升级"}

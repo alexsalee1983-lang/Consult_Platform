@@ -444,11 +444,13 @@ export const api = {
     fd.append("file", file);
     if (opts.client) fd.append("client", opts.client);
     if (opts.gap) fd.append("gap", String(opts.gap));
+    if (opts.golden) fd.append("golden", "true");   // #922：投料人推荐为黄金样例（只作参考）
     return uploadForm("/api/kb/intake", fd, onProgress);
   },
   kbWanted: () => request("/api/kb/intake/wanted"),
   kbUploads: () => request("/api/kb/intake"),
   kbUpload1: (id) => request(`/api/kb/intake/${id}`),
+  kbDeidWeekly: () => request("/api/kb/deid/weekly"),   // #922：去标识周汇总（负责人、知识管理员；只有计数）
   kbDeid: (id) => request(`/api/kb/intake/${id}/deid`),
   kbDeidRerun: (id, extra_terms) =>
     request(`/api/kb/intake/${id}/deid/rerun`, { method: "POST", body: JSON.stringify({ extra_terms }) }),
