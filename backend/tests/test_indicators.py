@@ -11,8 +11,8 @@ from sqlalchemy import select
 
 from app.core.db import SessionLocal
 from app.main import app
-from app.models import (Deliverable, DeliverableSection, Evidence, JudgmentEvent, KbItem, KbVersion, Project, SectionVersion,
-                        SignOff)
+from app.models import (AgentRun, Deliverable, DeliverableSection, Evidence, Job, JudgmentEvent, KbItem, KbVersion,
+                        Project, SectionVersion, SignOff)
 from app.core import audit
 from app.services import indicators
 
@@ -22,7 +22,7 @@ from .test_kb_citations import library  # noqa: F401  （依据原文：示范�
 NOW = datetime.now(timezone.utc)
 KEYS = {"qualified_deliverables", "fabricated_clauses", "gb_citations", "eval_accuracy", "gate_first_pass",
         "advice_edit_magnitude", "client_review_rounds", "draft_hours", "fact_sheet_edit_rate",
-        "effective_citations", "expert_on_time", "auto_publish_rate", "human_minutes_per_100"}
+        "effective_citations", "expert_on_time", "auto_publish_rate", "human_minutes_per_100", "agent_runs"}
 
 
 def _sign(db, p: Project, code: str, titles_bodies: list[tuple[str, str]], flow: list[str]) -> Deliverable:
@@ -139,3 +139,25 @@ def test_api_only_for_project_lead():
         assert c.get("/api/indicators?days=0").status_code == 422
     with logged_in_client(app, mgr) as c:
         assert c.get("/api/indicators").status_code == 403
+
+
+def test_agent_runs_count_only() -> None:
+    """六期 #934：右上“查看 Agent 运行情况”去掉后，运行状态只在指标看板出一行计数（不铺列表、不出项目代号）。"""
+    t0 = datetime(2001, 1, 1, tzinfo=timezone.utc)
+    with SessionLocal() as db:
+        p = _project(db)
+        gone = _project(db)
+        gone.deleted_at = t0
+        db.add_all([Job(kind="kb.parse", status="failed", last_error="ValueError: x", created_at=t0),
+                    Job(kind="kb.embed", status="done", created_at=t0),
+                    Job(kind="evidence.parse", status="failed", project_code=p.code, created_at=t0),
+                    Job(kind="kb.parse", status="failed", created_at=t0 - timedelta(days=3)),   # 窗外
+                    AgentRun(project_id=p.id, status="failed", error="ModelUnavailable", created_by="t", created_at=t0),
+                    AgentRun(project_id=p.id, status="done", created_by="t", created_at=t0),
+                    AgentRun(project_id=gone.id, status="failed", created_by="t", created_at=t0)])   # 已删项目不计
+        db.commit()
+        rep = indicators.compute(db, t0, t0 + timedelta(days=1))
+    m = _by_key(rep)["agent_runs"]
+    assert m["category"] == "运行" and m["value"] == 3 and m["status"] == "trend"
+    assert m["detail"] == {"jobs": 3, "jobs_failed": 2, "kb_failed": 1, "runs": 2, "runs_failed": 1}
+    assert p.code not in json.dumps(rep, ensure_ascii=False)

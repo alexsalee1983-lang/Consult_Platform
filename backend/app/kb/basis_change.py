@@ -226,6 +226,7 @@ def check(db: Session, user: User, data: bytes, *, apply: bool = False) -> Repor
     if apply:
         by_line = {r.line: r for r in rows}
         done: set[str] = set()                     # 同一条目被清单多行对上时只登记第一行
+        off: list[dict] = []
         for fd in report.findings:
             if fd.kind != KIND_STATUS:
                 continue
@@ -236,6 +237,10 @@ def check(db: Session, user: User, data: bytes, *, apply: bool = False) -> Repor
                 item = db.scalar(select(KbItem).where(KbItem.doc_id == doc_id))
                 v = _apply_status(db, user, by_line[fd.line], item)
                 fd.applied.append(f"{doc_id} v{v.version}")
+                off.append({"doc_id": doc_id, "status": v.ref_status, "replaced_by": v.ref_replaced_by})
+        if off:                                    # 六期 B59：已废止 / 已被替代的当天降级引用条目并自动复审
+            from . import basis_downgrade
+            basis_downgrade.enqueue(db, off, date.today(), actor=user.username)
     c = report.counts()
     audit.record(db, actor=user.username, action="kb.basis_change", result="allowed", rows=report.rows,
                  applied=apply, counts=c, rule="basis-check",

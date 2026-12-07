@@ -26,11 +26,13 @@ V33 = "__v33__"
 
 
 def take(db: Session, day: date | None = None, *, actor: str = "platform",
-         v33: dict[str, Any] | None = None, ontology: str | None = None) -> tuple[KbHealthSnapshot, bool]:
-    """存当天快照；已有则原样返回。返回（快照，是否新建）。v33 缺省时现算 reconcile.snapshot_data（B70 唯一口径）。"""
+         v33: dict[str, Any] | None = None, ontology: str | None = None,
+         refresh: bool = False) -> tuple[KbHealthSnapshot, bool]:
+    """存当天快照；已有则原样返回。返回（快照，是否新建）。v33 缺省时现算 reconcile.snapshot_data（B70 唯一口径）。
+    refresh=True（六期 B59 依据换版 / 废止当天降级后）：已有当天快照时按现状重算覆盖。"""
     day = day or utcnow().date()
     old = db.scalar(select(KbHealthSnapshot).where(KbHealthSnapshot.snap_date == day))
-    if old is not None:
+    if old is not None and not refresh:
         return old, False
     if v33 is None:
         from . import reconcile
@@ -39,6 +41,13 @@ def take(db: Session, day: date | None = None, *, actor: str = "platform",
         from .expert_signoff import ontology_version
         ontology = ontology_version(db)
     prods = v33.get("products") or {}
+    if old is not None:
+        old.rules_version, old.recent_days = str(v33.get("rules_version") or ""), int(v33.get("recent_days") or 0)
+        old.writable = [{"product": p, "basis": r.get("basis"), "rate": r.get("rate")} for p, r in sorted(prods.items())]
+        old.cells, old.created_by, old.created_at = {V33: v33}, actor, utcnow()
+        old.ontology_version = ontology[:32]
+        db.commit()
+        return old, False
     snap = KbHealthSnapshot(
         snap_date=day, rules_version=str(v33.get("rules_version") or ""), ontology_version=ontology[:32],
         recent_days=int(v33.get("recent_days") or 0), domains=[],

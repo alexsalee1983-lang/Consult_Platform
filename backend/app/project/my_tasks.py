@@ -379,6 +379,16 @@ def pick(ref_id: int, authors: set[str], pool: list[str]) -> str:
     return cands[ref_id % len(cands)] if cands else ""
 
 
+def recheck_assignee(v: KbVersion, pool: list[str]) -> str:
+    """六期 B59（5.5“只通知受影响条目的负责人”）：复审卡派给条目负责人（在合格的知识专家里且不是作者时），否则照旧轮转。
+
+    作者不能复查自己写的版本（单人发布补复审要另一位专家），所以负责人兼作者时仍按轮转派给别人。
+    """
+    authors = rv._authors(v)
+    owner = v.item.owner if v.item is not None else ""
+    return owner if owner and owner in pool and owner not in authors else pick(v.id, authors, pool)
+
+
 def cap_knowledge(ranked: list[Task], cap: int, minutes: int | None = None) -> tuple[list[Task], int]:
     """每人知识任务卡（5 类）按排序值只显示前 cap 张，其余只计数“已排队，由平台按序派发”；项目卡、例外卡不限。
 
@@ -526,7 +536,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                                           "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
             for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed"))
                                               | KbVersion.single_review.is_(True))):
-                if not routed or pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]) == me:
+                if not routed or recheck_assignee(v, pools[KNOWLEDGE_EXPERT]) == me:
                     tasks.append(_kb_task("recheck", v, usage,
                                           "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
                                           v.recheck_at or v.published_at))
@@ -664,7 +674,7 @@ def group(db: Session) -> list[dict]:
                                                                                pools[KNOWLEDGE_EXPERT]), 0))
     for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed")))):
         rows.append((_kb_task("recheck", v, usage, "", v.recheck_at or v.published_at),
-                     pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]), 0))
+                     recheck_assignee(v, pools[KNOWLEDGE_EXPERT]), 0))
     for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(gap_plan.ASSIGNED))):
         at = gap_plan.gap_pool._aware(g.routed_at) or gap_plan.gap_pool._aware(g.opened_at)
         rows.append((Task(kind="kb_gap", ref_id=g.id, title=f"{gap_plan.ROUTES[g.route]}：{g.gap_key}",
@@ -701,7 +711,7 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
         out.append(Task(kind="run_delay", ref_id=run.id, title=f"交付链第 {step['number']} 步 {step['name']} 延迟",
                         link=f"/project/{code}", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
                         situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{eta:%m-%d %H:%M}（UTC）",
-                        impact_text="下游交付件会顺延；可在“查看 Agent 运行情况”里暂停或重跑"))
+                        impact_text="下游交付件会顺延；可在项目“输出”页暂停或重跑"))
     return out
 
 

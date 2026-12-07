@@ -1,7 +1,7 @@
 """六期 B72 防刷绿·认可类抽检（docs/知识中心开发计划v3.3.md 第四节：“认可类任务按比例抽检，扩展现有‘修改率接近 0’提醒”）。
 
 - 每天随知识健康快照跑一次（worker._health_snapshot）。
-- 按人看近 WINDOW_DAYS 天的内容审核“采纳”：采纳数 >= readiness.EDIT_MIN_REVIEWS 且改过稿的占比 <= readiness.EDIT_LOW_RATE
+- 按人看近 WINDOW_DAYS 天的内容审核“采纳”：采纳数 >= EDIT_MIN_REVIEWS 且改过稿的占比 <= EDIT_LOW_RATE
   （长期几乎不改、可能在顺手点采纳），就从此人采纳且没改过、仍是现行版本的条目里按 SAMPLE_RATE 抽（至少 1 条），
   标 sample_state=pending 进抽检队列（与自动发布共用，知识专家抽检；采纳人本人不能抽检，见 autopublish.sample_check）。
 - 可重复执行：已抽过的（pending / passed / failed）计入目标数，不重复抽；抽哪几条按版本号哈希定序，结果稳定。
@@ -21,7 +21,9 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.db import utcnow
 from ..models import KbItem, KbReview, KbVersion
-from .readiness import EDIT_LOW_RATE, EDIT_MIN_REVIEWS
+
+EDIT_MIN_REVIEWS = 20       # 有修改记录的采纳至少这么多条才判断，免得样本太少误报
+EDIT_LOW_RATE = 0.05        # 修改率不高于 5% 算“接近 0”
 
 WINDOW_DAYS = 30
 SAMPLE_RATE = 0.1          # 被判“几乎不改”的人，近期采纳按 10% 抽检

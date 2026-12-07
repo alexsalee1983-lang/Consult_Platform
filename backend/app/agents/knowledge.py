@@ -68,6 +68,8 @@ def retrieve(db: Session, user: User, agent_code: str, project: Project, message
             head += f"\n  引用格式：{h['citation']}"
             if h.get("needs_update_check"):
                 head += "（复审日期已过，引用时提示“请确认是否有更新”）"
+        if h.get("basis_changed"):              # 六期 B59
+            head += "（依据已变：所引依据已换版或废止，本条待复审，引用时提示“依据已变，请按新版核对”）"
         lines.append(f"- {head}\n  摘录：{h['snippet'][:SNIPPET_CHARS]}")
     refs = [{"doc_id": h["doc_id"], "title": h["title"], "heading": h.get("heading", ""), "layer": h["layer"],
              "citation": h.get("citation", "")} for h in unique]
