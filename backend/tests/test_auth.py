@@ -119,6 +119,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/questions"),
     ("GET", "/api/projects/BANK-A/survey/packs"),
     ("POST", "/api/projects/BANK-A/survey/packs/P-01/results"),
+    ("GET", "/api/projects/BANK-A/survey/packs/P-01/client.xlsx"),   # 六期 A107
+    ("GET", "/api/projects/BANK-A/survey/materials/client.xlsx"),
     ("GET", "/api/projects/BANK-A/survey/facts"),
     ("POST", "/api/projects/BANK-A/survey/facts/1/confirm"),
     ("GET", "/api/projects/BANK-A/survey/pool"),
@@ -202,6 +204,17 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/analysis-desk/findings/F-01"),
     ("GET", "/api/projects/BANK-A/gap-judgement"),   # 六期 A112 差距判定清单
     ("POST", "/api/projects/BANK-A/gap-judgement/F-01"),
+    ("GET", "/api/projects/BANK-A/policy-pack"),   # 六期 A116 D6 制度包清单页
+    ("POST", "/api/projects/BANK-A/policy-pack/add"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/remove"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/rename"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/mark"),
+    ("POST", "/api/projects/BANK-A/policy-pack/comments"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/comments/W0-1/decide"),
+    ("GET", "/api/projects/BANK-A/tradeoffs"),   # 六期 A114 方案取舍
+    ("POST", "/api/projects/BANK-A/tradeoffs/generate"),
+    ("GET", "/api/projects/BANK-A/tradeoffs/1/preview?choice=A"),
+    ("POST", "/api/projects/BANK-A/tradeoffs/1"),
     ("GET", "/api/projects/BANK-A/post-interview"),   # 六期 A110 访谈后补充
     ("POST", "/api/projects/BANK-A/post-interview/p:1"),
     ("POST", "/api/projects/BANK-A/gap-judgement/reasons"),   # #818 Agent 补理由
@@ -233,6 +246,10 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
     ("GET", "/api/projects/BANK-A/change-orders"),             # 五期 A73 需求页：变更单、决定记录、修订指令
     ("POST", "/api/projects/BANK-A/change-orders/1/decide"),
+    ("GET", "/api/projects/BANK-A/d3/client-confirm"),          # 六期 A111 D3 事实清单客户确认
+    ("GET", "/api/projects/BANK-A/d3/client-confirm/export.xlsx"),
+    ("POST", "/api/projects/BANK-A/d3/client-confirm/import"),
+    ("POST", "/api/projects/BANK-A/d3/client-confirm/items/1"),
     ("GET", "/api/projects/BANK-A/meetings"),                   # 六期 A103 客户会议回流
     ("POST", "/api/projects/BANK-A/meetings"),
     ("GET", "/api/projects/BANK-A/meetings/1"),
@@ -244,6 +261,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
     ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
+    ("GET", "/api/projects/BANK-A/pm"),                          # 六期 A122 项目管理横线
+    ("GET", "/api/projects/BANK-A/pm/weekly-report"),
+    ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
     ("GET", "/api/projects/BANK-A/meeting-events"),
     ("GET", "/api/projects/BANK-A/decisions"),
     ("GET", "/api/projects/BANK-A/revision-instructions"),
@@ -280,6 +300,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/retro/submit"),
     ("POST", "/api/projects/BANK-A/retro/skip"),
     ("POST", "/api/projects/BANK-A/closeout/acceptance"),
+    ("GET", "/api/projects/BANK-A/acceptance-check"),          # 六期 A119
+    ("GET", "/api/projects/BANK-A/acceptance-check/export"),
     ("GET", "/api/projects/BANK-A/disposal"),                  # 六期 A120
     ("POST", "/api/projects/BANK-A/disposal/confirm"),
     ("GET", "/api/projects/BANK-A/disposal/export"),
@@ -317,6 +339,7 @@ PROTECTED = [
     ("GET", "/api/kb/sources/alarms"),
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),
+    ("GET", "/api/kb/intake/wanted"),
     ("GET", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1/deid"),
     ("POST", "/api/kb/intake/1/deid/rerun"),
@@ -359,6 +382,8 @@ PROTECTED = [
     ("POST", "/api/kb/health/link-pool/cards/1"),
     ("GET", "/api/kb/health/calibration"),     # 六期 B73
     ("POST", "/api/kb/health/calibration/1"),
+    ("GET", "/api/kb/health/golden"),           # 六期 B61
+    ("POST", "/api/kb/health/golden/1"),
     ("GET", "/api/projects/BANK-A/kb-feedback"),
     ("POST", "/api/projects/BANK-A/kb-feedback"),
     ("GET", "/api/kb-usage"),

@@ -29,7 +29,7 @@ from ..models import KbDeidReport, KbUpload, KbVersion, Project, User
 from ..services import gateway, guard, jobs, storage
 from . import drafting, meta, parse, poison
 from .files import Entry
-from .intake import AREA
+from .intake import AREA, EXTERNAL_PREFIX
 from .items import create_item
 
 ACTOR = "system:kb-intake-draft"
@@ -138,6 +138,8 @@ def fill(db: Session, user: User, up: KbUpload, industry: str, reuse: str) -> di
 
 
 def _source(up: KbUpload) -> tuple[str, str]:
+    if up.source_project.startswith(EXTERNAL_PREFIX):              # 六期 A96：平台外项目带客户代号
+        return "project", f"投料 #{up.id}（项目沉淀 · 平台外项目 {up.source_project.removeprefix(EXTERNAL_PREFIX)}）"
     if up.source_project:
         return "project", f"投料 #{up.id}（项目沉淀）"
     return "expert", f"投料 #{up.id}（专家萃取）"

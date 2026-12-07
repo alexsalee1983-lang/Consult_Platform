@@ -71,13 +71,19 @@ def acceptance_items(db: Session, p: Project) -> list[dict]:
     texts = [t for x in re.split(r"[\n；;]", value) if (t := _ACCEPT_NO.sub("", x).strip())]
     if not texts:
         return []
+    ticks = acceptance_ticks(db, p)
+    return [{"key": k, "text": t, "checked": ticks.get(k, False)} for t in texts for k in [_accept_key(t)]]
+
+
+def acceptance_ticks(db: Session, p: Project) -> dict[str, bool]:
+    """条目哈希 → 最后一次勾选（A79 验收标准、六期 A119 项目管理任务共用）。"""
     ticks: dict[str, bool] = {}
     for detail in db.scalars(select(AuditLog.detail).where(AuditLog.project_code == p.code,
                                                            AuditLog.action == ACCEPT_ACTION,
                                                            AuditLog.result == "allowed").order_by(AuditLog.id)):
         d = json.loads(detail or "{}")
         ticks[str(d.get("item"))] = bool(d.get("checked"))
-    return [{"key": k, "text": t, "checked": ticks.get(k, False)} for t in texts for k in [_accept_key(t)]]
+    return ticks
 
 
 def tick_acceptance(db: Session, user: User, p: Project, key: str, checked: bool) -> list[dict]:
@@ -89,7 +95,8 @@ def tick_acceptance(db: Session, user: User, p: Project, key: str, checked: bool
         raise CloseoutError(403, "只有本项目的项目经理能对照验收标准")
     if p.deleted_at is not None or p.accepted_on is not None:
         raise CloseoutError(409, "项目已验收或资料已删除")
-    if key not in {i["key"] for i in acceptance_items(db, p)}:
+    from . import acceptance_check                   # 六期 A119：交付件清单里的项目管理任务也在这里登记
+    if key not in {i["key"] for i in acceptance_items(db, p)} | acceptance_check.task_keys(db, p):
         raise CloseoutError(422, "要点卡验收标准里没有这一条（可能已改过，请刷新）")
     audit.record(db, actor=user.username, action=ACCEPT_ACTION, result="allowed", project_code=p.code,
                  item=key, checked=checked)

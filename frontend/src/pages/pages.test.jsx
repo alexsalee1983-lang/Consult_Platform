@@ -971,3 +971,35 @@ test("需求页分层竖排：澄清题带结果；待你确认可一键确认�
   await act(async () => { ok.click(); await new Promise((r) => setTimeout(r, 0)); });
   expect(calls).toEqual([[9, { choice: "A" }]]);
 });
+
+// ---- 六期 A100：新建项目四步、交付件逐条、存疑进 A 类、初版主计划 ----
+const { srcText, ContractOutputs } = await import("../components/Intake.jsx");
+const { Steps } = await import("../components/NewProject.jsx");
+
+test("六期 A100 字段来源显示“已带入，来源合同第 n 条，可改”", () => {
+  expect(srcText("合同第 3 条")).toBe("已带入，来源合同第 3 条，可改");
+  expect(srcText("项目经理填写")).toBe("项目经理填写");
+  expect(srcText("")).toBe("");
+});
+
+test("六期 A100 新建项目四步条", async () => {
+  const c = await render(<Steps at={2} />);
+  expect([...c.querySelectorAll("li")].map((x) => x.textContent)).toEqual(["✓ 上传合同", "2 核对合同要点", "3 定项目经理与成员", "4 创建"]);
+  expect(c.querySelector('[aria-current="step"]').textContent).toContain("核对合同要点");
+});
+
+test("六期 A100 交付件逐条、培训标项目管理任务、存疑与初版主计划", async () => {
+  const st = { card: { status: "draft" },
+    items: [{ name: "现状评估与差距分析报告", acceptance: "经甲方确认", codes: ["D4"], titles: ["D4 现状评估报告"], pm_task: false, mapped_to: "D4", source: "合同第 4 条" },
+      { name: "培训 1 次", acceptance: "", codes: [], titles: [], pm_task: true, mapped_to: "项目管理任务", source: "合同第 4 条" }],
+    kickoff_confirm: [{ category: "A", item: "交付件“培训 1 次”的验收标准", suggestion: "合同未写验收标准，建议启动会确认", source: "合同第 4 条" }],
+    plan: { weeks: 12, weeks_source: "合同第 5 条", start: "2027-01-04", rows: [{ code: "D4", title: "现状评估报告", stage: "分析", weeks: "第 5–7 周", draft_on: "2027-02-01", due_on: "2027-02-21" }] } };
+  const c = await render(<ContractOutputs st={st} />);
+  const rows = c.querySelectorAll('[aria-label="合同交付件"] tbody tr');
+  expect(rows.length).toBe(2);
+  expect(rows[1].textContent).toContain("平台无对应，标为项目管理任务");
+  expect(rows[1].textContent).toContain("未写");
+  expect(c.querySelector('[aria-label="存疑"]').textContent).toContain("存疑 1 处");
+  expect(c.textContent).toContain("初版主计划已按 12 周");
+  expect(c.querySelector('[aria-label="初版主计划"]').textContent).toContain("2027-02-01");
+});

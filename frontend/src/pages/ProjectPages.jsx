@@ -14,11 +14,13 @@ import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
+import PmLine from "../components/PmLine.jsx";
 import PostInterview from "../components/PostInterview.jsx";
 import Retention from "../components/Retention.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
+import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
 
@@ -45,6 +47,7 @@ export function ProjectLayout() {
     return () => { live = false; };
   }, [code, user?.username]);
   const onSettings = pathname.endsWith("/settings");
+  const onPm = pathname.endsWith("/pm");
   return (
     <div className="content">
       {alone && !onSettings && (
@@ -52,6 +55,9 @@ export function ProjectLayout() {
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
         </div>
       )}
+      {!onPm && <div className="row" style={{ justifyContent: "flex-end" }}>
+        <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">项目管理</Link>
+      </div>}
       {dcode && <div className="sub">{code} / <Link to={`${base(code)}/output`}>输出</Link> / {decodeURIComponent(dcode)}</div>}
       <Outlet />
     </div>
@@ -132,7 +138,7 @@ function Stage({ s, last, aside, children }) {
 export function InputPage({ code }) {
   const { p, error, load } = useProject(code);
   const [params] = useSearchParams();
-  const step = params.get("new") ? 2 : 0;          // 新建项目三步：第 1 步在立项弹窗，第 2、3 步在这里
+  const step = params.get("new") ? 2 : 0;          // 新建项目四步（六期 A100）：第 1 步在立项弹窗，第 2～4 步在这里
   const [evs, setEvs] = useState(null);
   const [intake, setIntake] = useState(null);
   const [packs, setPacks] = useState(null);
@@ -243,7 +249,7 @@ export function InputPage({ code }) {
   );
 }
 
-// 分析页 = 访谈后补充（六期 A110，有题才显示）+ 专家判断台（五期 A74）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
+// 分析页 = 访谈后补充（六期 A110，有题才显示）+ 专家判断台（五期 A74）+ 方案取舍（六期 A114）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
 export function AnalysisPage({ code }) {
   const { p, error } = useProject(code);
   if (!p) return <Loading error={error} />;
@@ -253,6 +259,7 @@ export function AnalysisPage({ code }) {
       <PostInterview code={p.code} />
       <AnalysisDesk code={p.code} />
       <GapJudgement code={p.code} />
+      <Tradeoffs code={p.code} />
     </>
   );
 }
@@ -623,4 +630,11 @@ export function SurveyFull({ code }) {
       <Survey code={p.code} tier={p.tier} />
     </div>
   );
+}
+
+// 六期 A122：项目管理横线（页头“项目管理”进入）
+export function PmPage({ code }) {
+  const { p, error } = useProject(code);
+  if (!p) return <Loading error={error} />;
+  return <>{head(p, "项目管理")}<PmLine code={p.code} /></>;
 }

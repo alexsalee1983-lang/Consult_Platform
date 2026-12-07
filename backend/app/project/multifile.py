@@ -566,7 +566,7 @@ def _draft(db: Session, user: User, project: Project, f: DeliverableFile, run: A
                           "note": f"逐份起草：{f.title}"[:200]}, project.code)
         except tools.ToolError as e:
             raise _Failed(f"写入被拒绝（{e.status}）") from e
-    f.meta = {"forms": forms, "gaps": gaps}
+    f.meta = {**(f.meta or {}), "forms": forms, "gaps": gaps}   # 六期 A116：保留客户批注等
     f.status = "drafted"
 
 
