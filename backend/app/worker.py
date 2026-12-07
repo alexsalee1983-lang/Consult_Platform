@@ -26,7 +26,7 @@ from pathlib import Path
 from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
-from .kb import agent_review, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, intake, reconfirm_agent, search  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
+from .kb import agent_review, basis_downgrade, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, intake, reconfirm_agent, search  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
 from .project import autoflow, contract_checks, deletion, evidence, form_import, materials, my_tasks, quality, revise, rework, runs, selfeval, stages  # noqa: F401  注册 project.parse、project.delete 等
 from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
 

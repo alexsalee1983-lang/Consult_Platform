@@ -36,7 +36,7 @@ from ..core.config import get_settings
 from ..core.db import KB_BIND
 from ..models import KbChunk, KbItem, KbItemLabel, KbVersion, User
 from ..services import gateway, guard, jobs, usage
-from . import authority, review
+from . import authority, basis_downgrade, review
 
 RRF_K = 60
 # 向量化时片段文本的组织方式；改了组织方式就升版本号，kb-reembed 会把旧向量全部重算。
@@ -73,6 +73,7 @@ class Hit:
     ref_version: str = ""
     ref_status: str = ""
     needs_update_check: bool = False
+    basis_changed: bool = False       # 六期 B59：所引依据已换版或废止，条目待按新版复审（检索结果标“依据已变”）
     citation: str = ""
     similarity: float | None = None   # 向量余弦相似度（没走向量检索时为空），评测校准门槛用
     rerank_score: float | None = None  # 重排分数 0～1（没重排时为空）；重排时 score 等于它，否则是 RRF 分数
@@ -447,6 +448,7 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
                 rank_before_rerank=rank_before.get(cid),
                 scope="general" if item.product == "GEN" else "product", boosted=weight.get(cid, 1.0) > 1.0,
                 authority_level=levels.get(cid), authority_label=authority.label(levels.get(cid)))
+        h.basis_changed = basis_downgrade.flagged(v)
         if item.layer == "L4":
             h.ref_document, h.ref_version, h.ref_status = v.ref_document, v.ref_version, v.ref_status
             h.needs_update_check = bool(v.review_date and v.review_date < today)

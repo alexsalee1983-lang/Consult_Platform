@@ -368,6 +368,12 @@ def pick(ref_id: int, authors: set[str], pool: list[str]) -> str:
     return cands[ref_id % len(cands)] if cands else ""
 
 
+def recheck_assignee(v: KbVersion, pool: list[str]) -> str:
+    """六期 B59（5.5“只通知受影响条目的负责人”）：复审卡派给条目负责人（在合格的知识专家里时），否则照旧轮转。"""
+    owner = v.item.owner if v.item is not None else ""
+    return owner if owner and owner in pool else pick(v.id, rv._authors(v), pool)
+
+
 def cap_knowledge(ranked: list[Task], cap: int, minutes: int | None = None) -> tuple[list[Task], int]:
     """每人知识任务卡（5 类）按排序值只显示前 cap 张，其余只计数“已排队，由平台按序派发”；项目卡、例外卡不限。
 
@@ -515,7 +521,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                                           "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
             for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed"))
                                               | KbVersion.single_review.is_(True))):
-                if not routed or pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]) == me:
+                if not routed or recheck_assignee(v, pools[KNOWLEDGE_EXPERT]) == me:
                     tasks.append(_kb_task("recheck", v, usage,
                                           "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
                                           v.recheck_at or v.published_at))
@@ -636,7 +642,7 @@ def group(db: Session) -> list[dict]:
                                                                                pools[KNOWLEDGE_EXPERT]), 0))
     for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed")))):
         rows.append((_kb_task("recheck", v, usage, "", v.recheck_at or v.published_at),
-                     pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]), 0))
+                     recheck_assignee(v, pools[KNOWLEDGE_EXPERT]), 0))
     for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(gap_plan.ASSIGNED))):
         at = gap_plan.gap_pool._aware(g.routed_at) or gap_plan.gap_pool._aware(g.opened_at)
         rows.append((Task(kind="kb_gap", ref_id=g.id, title=f"{gap_plan.ROUTES[g.route]}：{g.gap_key}",
