@@ -23,7 +23,7 @@ test("知识批次、知识地图、投料箱、角色说明不再提审批队�
   }
 });
 
-test("#913：旧跳转路由（工作台、知识检索、知识地图、就绪度、使用情况）已删，旧地址落到兜底首页", () => {
+test("去老代码③：旧跳转路由（工作台、知识检索、知识地图、就绪度、使用情况）已删，旧地址落到兜底首页", () => {
   const s = readFileSync(here("./App.jsx"), "utf8");
   for (const p of ["/workbench", "/kb/search", "/kb/map", "/kb/readiness", "/kb/usage"]) {
     expect(s, p).not.toContain(`path="${p}"`);
