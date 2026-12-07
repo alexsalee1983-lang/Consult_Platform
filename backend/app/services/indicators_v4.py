@@ -9,7 +9,7 @@
   - 自动发布率：窗内发布的知识版本，条目产品是该格产品或 GEN、行业含该格行业或“通用”（或未填）就算进该格；
     通用条目会同时算进多格，所以四格的发布数相加可以大于总数。
 - 四格可写率（v3.3 第 4 波起，旧章节就绪度已下线）：每格按 B70 对账（app/kb/reconcile.py，产品 × 行业 × 中国大陆）的
-  章节可写率；产品没有槽位需求的格显示“需求未定义”。目标读 KB_READINESS_TARGETS（如 "SOC·银行=0.7,IRE·电力=0.6"，格名也可写 SOC-银行），认所有已配置格子，没配的格显示“未校准”。
+  章节可写率；产品没有槽位需求的格显示“需求未定义”。目标读 KB_WRITABLE_TARGETS（如 "SOC·银行=0.7,IRE·电力=0.6"，格名也可写 SOC-银行），认所有已配置格子，没配的格显示“未校准”。
 """
 from __future__ import annotations
 
@@ -128,7 +128,7 @@ def skip_status(counts: dict) -> dict[str, Any]:
 def targets() -> dict[str, float]:
     out: dict[str, float] = {}
     keys = grid_keys()
-    for part in (get_settings().kb_readiness_targets or "").split(","):
+    for part in (get_settings().kb_writable_targets or "").split(","):
         key, _, val = part.strip().partition("=")
         prod, _, ind = key.strip().replace("-", "·").partition("·")
         key = f"{prod.strip().upper()}·{ind.strip()}"

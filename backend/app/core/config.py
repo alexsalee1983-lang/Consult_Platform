@@ -166,11 +166,11 @@ class Settings(BaseSettings):
     regression_gate_kb: str = ""
     # 知识批次页（三期 B18）发起 kb-import、kb-eval 时，资料目录和题目文件只能在这个目录下（后端容器里的只读挂载）
     kb_batch_dir: str = "/srv/knowledge/downloads"
-    # 就绪度看板（三期 F2②）读哪些章节级装配评测集（A24 格式，逗号分隔的文件或目录，目录取其中 *.yaml）；
+    # 章节级装配评测集（A24 格式，逗号分隔的文件或目录，目录取其中 *.yaml），B45 缺口分流按它倒推需要日期；
     # 留空用平台回归样例 knowledge/eval/assembly_samples.yaml。真实评测集在私有资料仓，部署机指到 /srv/knowledge/downloads 下
-    kb_readiness_evalsets: str = ""
-    # 四格关键章节就绪度目标（四期 F2③，按三期实测校准后填）：如 "SOC·银行=0.7,IRE·电力=0.6"；没配的格看板显示“未校准”
-    kb_readiness_targets: str = ""
+    kb_assembly_evalsets: str = ""
+    # 四格可写率目标（B70 对账口径，六期 #914 由原就绪度目标改名）：如 "SOC·银行=0.7,IRE·电力=0.6"；没配的格看板显示“未校准”
+    kb_writable_targets: str = ""
     # 官方来源白名单之外再认哪些网站（逗号分隔的域名，例如 tc260.org.cn）；内置 gov.cn、nist.gov
     kb_source_hosts: str = ""
     # 四期 B41 缺口闭环：一批回传导入后正文率（正文页 ÷ 非栏目页文件）低于此值或入库数为 0 推入库报警卡给知识管理员
