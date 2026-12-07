@@ -241,6 +241,7 @@ def run(db: Session, today: date, *, apply: bool = True, actor: str = "platform"
         review = {k: x for k, x in review.items() if by_id[k][0].doc_id in only}
     report = Report(day=today, applied=apply)
     refs: list[tuple[int, str, dict]] | None = None
+    off: list[dict] = []                   # 六期 B59：当天切成已废止 / 已被替代的，排降级与自动复审
     for iid in sorted(plan, key=lambda k: by_id[k][0].doc_id):
         item, v = by_id[iid]
         ns, replaced_by, why = plan[iid]
@@ -254,6 +255,7 @@ def run(db: Session, today: date, *, apply: bool = True, actor: str = "platform"
             nv = bc.publish_status(db, PLATFORM_REVIEWER, item, status=ns, replaced_by=replaced_by,
                                    effective=eff, note=note, reviewer=PLATFORM_REVIEWER)
             c.applied, c.version = True, nv.version
+            off.append({"doc_id": item.doc_id, "status": ns, "replaced_by": replaced_by})
     for iid in sorted(set(plan) | amended | set(review), key=lambda k: by_id[k][0].doc_id):
         item, v = by_id[iid]
         if refs is None:
@@ -262,6 +264,9 @@ def run(db: Session, today: date, *, apply: bool = True, actor: str = "platform"
         report.affected.append(Affected(doc_id=item.doc_id, kind=kind,
                                         items=_citing_items(db, v, iid),
                                         deliverables=deliverable_counts(refs, item.doc_id)))
+    if off:
+        from . import basis_downgrade
+        basis_downgrade.enqueue(db, off, today, actor=actor)
     if report.changes or report.affected:
         audit.record(db, actor=actor, action="kb.reg_lifecycle", result="allowed", day=today.isoformat(),
                      applied=apply, counts=report.counts(), rule="reg-lifecycle",

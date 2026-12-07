@@ -11,9 +11,10 @@ import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
 import D2Pack from "../components/D2Pack.jsx";   // 五期 A58
 import D3Facts from "../components/D3Facts.jsx";   // 五期 A60
+import PlanRoadmap from "../components/PlanRoadmap.jsx";   // 六期 A115
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
-import { sectionMark } from "../kbWritable.js";
+import { sectionMark, tocDot } from "../kbWritable.js";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import StrictBasis from "../components/StrictBasis.jsx";   // 五期 A70
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
@@ -50,7 +51,7 @@ function fmt(t) {
   return t ? new Date(t).toLocaleString("zh-CN", { hour12: false }).replace(/:\d{2}$/, "") : "";
 }
 
-export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, onContract, docClass = true }) {
+export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, onContract, docClass = true, kbw = null }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -92,17 +93,22 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
         </>
       ) : (
         <ul className="toc">
-          {d.sections.map((s) => (
+          {d.sections.map((s) => {
+            const dot = tocDot(kbw, s.seq);   // 六期 B48①：每章一个知识小点（可写 / 勉强 / 不能写 / 灰 = 需求未定义）
+            return (
             <li key={s.seq}>
               <button className={s.seq === seq ? "on" : undefined} onClick={() => onPick(s.seq)}>
                 <span className="mono sub">{s.seq}</span>
+                {dot && <i role="img" aria-label={dot.title} title={dot.title}
+                  style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", flex: "none", background: dot.bg }} />}
                 <span className="t">{s.title}</span>
                 {s.current_version === 0 ? <span className="chip c-n">无正文</span>
                   : s.stale ? <span className="chip c-a">需更新</span>
                   : s.human_final && docClass ? <span className="chip c-n">人工定稿</span> : null}
               </button>
             </li>
-          ))}
+            );
+          })}
           {d.sections.length === 0 && <li className="sub">还没有大纲</li>}
         </ul>
       )}
@@ -295,7 +301,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
           </div>
           </div>
         ) : s.version ? (
-          <DocBody body={s.body} unresolved={unresolved} refs={false} />
+          <DocBody body={s.body} unresolved={unresolved} refs={false} paper />
         ) : (
           <div className="sub">本章还没有正文。</div>
         )}
@@ -507,6 +513,9 @@ export default function Deliverable({ code, dcode }) {
   const [tab, setTab] = useState(0);                 // A55 预览页签（按产品配置组件）
   const [intentTick, setIntentTick] = useState(0);  // A35 保存后识别改动意图
   const wrInput = useRef(null);
+  const [kbw, setKbw] = useState(null);             // B48① 目录每章知识小点（A90 kb-writable）
+  const rev = d?.revision;
+  useEffect(() => { api.kbWritable(code, dcode).then(setKbw).catch(() => setKbw(null)); }, [code, dcode, rev]);
 
   const loadForm = useCallback(() => {
     api.deliverableForm(code, dcode).then(setForm).catch(() => setForm(null));
@@ -637,9 +646,10 @@ export default function Deliverable({ code, dcode }) {
           <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
           {dcode === "D2" && <D2Pack code={code} tick={`${so.status}-${d.revision}`} onChanged={load} />}
           {dcode === "D3" && <D3Facts code={code} tick={`${so.status}-${d.revision}`} />}
+          {(dcode === "D5" || dcode === "D7") && <PlanRoadmap code={code} tick={`${so.status}-${d.revision}`} />}
           <DocFiles code={code} dcode={dcode} editable={editable} onChanged={load} />
           {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
-          <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass}
+          <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass} kbw={kbw}
             form={formOpen ? null : form} onForm={() => { setContractFile(null); setFormOpen(true); }}
             onContract={strict ? null : (f) => { setContractFile(f); setFormOpen(true); }}
             onOutline={async (titles) => { await api.putOutline(code, dcode, titles); await load(); }} />

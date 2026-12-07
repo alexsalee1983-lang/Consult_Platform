@@ -8,6 +8,9 @@
   --cyan: #22d3ee; --cyan-d: rgba(34,211,238,.10);
   --ok: #3dd68c; --ok-d: rgba(61,214,140,.12);
   --vio: #b49cff; --vio-d: rgba(180,156,255,.12);
+  /* 六期 A126 浅色纸面 / 投屏：只给 .paper 容器用（交付件预览、汇报投屏、打印），取值见示意 39 */
+  --paper: #f5f3ee; --paper-tx: #1d2127; --paper-tx2: #5a6270;
+  --paper-ln: #dcd7cd; --paper-th: #ebe7df; --paper-ac: #0e7490;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -444,3 +447,23 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .lst.big > li.todo b { font-size: 14px; }
 .home .more { margin-top: 10px; }
 @media (max-width: 1100px) { .home { grid-template-columns: 1fr; } }
+
+/* ---- 六期 A126：浅色纸面 / 投屏（交付件预览、PPT 汇报当前页、打印）；暗色主界面不变 ---- */
+.paper { background: var(--paper); color: var(--paper-tx); border-radius: 4px; padding: 40px 48px; color-scheme: light; }
+.paper.doc { font-size: 15px; line-height: 1.75; }
+.paper strong, .paper .doc-h, .paper .doc-h3 { color: var(--paper-tx); }
+.paper .doc-tbl td, .paper td { color: var(--paper-tx); border-color: var(--paper-ln); }
+.paper th { background: var(--paper-th); color: var(--paper-tx); border-color: var(--paper-ln); }
+.paper .sub, .paper .doc-refs { color: var(--paper-tx2); border-color: var(--paper-ln); }
+.paper a, .paper .src-kb { color: var(--paper-ac); }
+.paper.slide { padding: 24px 28px; aspect-ratio: 16 / 9; overflow-y: auto; }
+.paper .btn { background: transparent; color: var(--paper-tx); border-color: transparent; }
+.paper .btn:hover { background: var(--paper-th); }
+.paper .btn.on { border-color: var(--paper-ac); background: var(--paper-th); }
+.paper .chip { background: var(--paper-th); color: var(--paper-tx2); border-color: var(--paper-ln); }
+@media print {
+  body { background: var(--paper); }
+  body * { visibility: hidden; }
+  .paper, .paper * { visibility: visible; }
+  .paper { position: absolute; left: 0; top: 0; width: 100%; border-radius: 0; box-shadow: none; aspect-ratio: auto; overflow: visible; }
+}

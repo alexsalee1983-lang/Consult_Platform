@@ -121,7 +121,7 @@ export default function KbBatches() {
     return (
       <section className="pnl pad" aria-label="无权限">
         <h1 className="h1">只有知识管理员能使用知识批次</h1>
-        <div className="sub" style={{ fontSize: 13 }}>知识专家可以在“审批队列”处理导入后待审的条目。</div>
+        <div className="sub" style={{ fontSize: 13 }}>导入后需要知识专家认可的条目会出现在他们的“我的任务”里。</div>
       </section>
     );
   }

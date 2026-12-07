@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from dataclasses import dataclass
 
@@ -24,7 +25,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.db import SessionLocal, utcnow
 from ..core.permissions import project_for_member
-from ..models import KbUpload, User
+from ..models import KbGap, KbUpload, User
 from ..services import guard, jobs, storage
 from . import parse
 
@@ -48,6 +49,51 @@ def _ext(filename: str) -> str:
     return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
 
+EXTERNAL_PREFIX = "外:"                               # 平台外项目：source_project 记 外:<客户代号>
+CLIENT_CODE = re.compile(r"[A-Z0-9][A-Z0-9-]{0,23}")
+WANTED_NEEDS = ("方法", "实践", "样例")               # 投料能补的缺口；法规标准走自动采集，不在投料箱求
+WANTED_MAX = 3
+
+
+def wanted_gap(db: Session, gap_id: int) -> KbGap | None:
+    g = db.get(KbGap, gap_id)
+    return g if g is not None and g.status == "open" and g.need in WANTED_NEEDS else None
+
+
+def wanted(db: Session) -> list[dict]:
+    """“现在最缺”：仍开着、投料能补的缺口按统一紧迫度取前 3（B70 对账缺口，gap_loop 落表）；只给缺口键，不含项目信息。"""
+    rows = db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.need.in_(WANTED_NEEDS))
+                      .order_by(KbGap.score.desc(), KbGap.demand.desc(), KbGap.id).limit(WANTED_MAX))
+    return [{"id": g.id, "label": gap_label(g.gap_key), "key": gap_internal(g.gap_key), "need": g.need,
+             "demand": g.demand} for g in rows]
+
+
+CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
+
+
+def gap_internal(key: str) -> str:
+    """内部键（只放悬停提示）：产品.槽位编号。"""
+    parts = key.split(":", 2)
+    return f"{parts[1]}.{parts[2]}" if key.startswith("slot:") and len(parts) == 3 else key
+
+
+def gap_label(key: str) -> str:
+    """#906：顾问看得懂的名称——产品 · 交付链第几步 步骤名 第 N 章（N 取槽位 chapter 的 chN）；不出内部编号。"""
+    parts = key.split(":", 2)
+    if not (key.startswith("slot:") and len(parts) == 3):
+        return key
+    from ..products import config
+
+    prod = config.catalog().products.get(parts[1])
+    for step in prod.chain if prod else ():
+        for s in step.slots:
+            if str(s.get("id", "")) == parts[2]:
+                num = CIRCLED[step.number - 1] + " " if 1 <= step.number <= len(CIRCLED) else ""
+                ch = re.search(r"\.ch(\d+)$", str(s.get("chapter", "")))
+                return f"{parts[1]} · {num}{step.name}" + (f" 第 {ch.group(1)} 章" if ch else "")
+    return f"{parts[1]} · 未登记章节"
+
+
 def clean_filename(name: str) -> str:
     """只保留文件名本身（去掉路径），限制长度，去掉控制字符。"""
     name = name.replace("\\", "/").rsplit("/", 1)[-1]
@@ -56,12 +102,22 @@ def clean_filename(name: str) -> str:
 
 
 def submit(db: Session, user: User, filename: str, data: bytes, content_type: str = "",
-           project: str = "") -> IntakeResult:
-    """project：来源项目代号（选填，二期 P16），只能是自己所在的项目，否则同项目不存在一样 404。"""
+           project: str = "", *, client: str = "", gap: int = 0) -> IntakeResult:
+    """project：来源项目代号（选填，二期 P16），只能是自己所在的项目，否则同项目不存在一样 404。
+    六期 A96 投料箱极简：client 为平台外项目的客户代号（只收代号，不收名称），记为 外:<代号>，与平台项目代号不会撞；
+    gap 为“现在最缺”点“补这个”的缺口编号，须是仍开着、可投料补的缺口，否则 404；只进审计计数，挂到哪由平台核对。"""
     filename = clean_filename(filename)
-    project = project.strip()
+    project, client = project.strip(), client.strip().upper()
+    if project and client:
+        raise IntakeError(422, "平台上的项目不用投，结项时平台自动带走；平台外项目只填客户代号")
     if project:
         project_for_member(db, project, user)
+    if client:
+        if not CLIENT_CODE.fullmatch(client):
+            raise IntakeError(422, "客户代号只填字母、数字和短横线（如 MFG-C），不要填客户名称")
+        project = EXTERNAL_PREFIX + client
+    if gap and wanted_gap(db, gap) is None:
+        raise IntakeError(404, "这个缺口已补上或不存在")
     needs_ocr = False
     try:
         doc = parse.parse(filename, data, allow_ocr=False)
@@ -105,7 +161,7 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
     up.job_id = job_id
     db.commit()
     audit.record(db, actor=user.username, action="kb.intake", result="allowed", project_code=project,
-                 upload_id=up.id, ext=_ext(filename),
+                 upload_id=up.id, **({"gap_id": gap} if gap else {}), ext=_ext(filename),
                  size=len(data), sha256=sha[:16], job_id=job_id, hidden=doc.hidden, ocr=needs_ocr)
     return IntakeResult(up, job_id)
 
@@ -162,3 +218,47 @@ def _ocr_screen(db: Session, up: KbUpload, doc: parse.ParsedDoc) -> bool:
     audit.record(db, actor=up.uploaded_by, action="kb.ocr", result="blocked", reason=reason, categories=kinds,
                  upload_id=up.id, **stats)
     return False
+
+
+def withdraw(db: Session, up: KbUpload, actor: str, reason: str = "uploader") -> None:
+    """#906 撤回投料（冒烟测试收尾、上传人撤回）：删原件、解析结果、去标识结果和报告，再删记录。
+    已起草条目草稿的不能撤回（409，草稿在知识条目里处理）。审计只记编号、状态和删除对象数。"""
+    from ..models import KbDeidReport, KbVersion
+
+    if db.scalar(select(KbVersion.id).where(KbVersion.upload_id == up.id).limit(1)):
+        raise IntakeError(409, "这份投料已自动起草条目草稿，不能撤回；请在知识条目草稿里处理")
+    reports = list(db.scalars(select(KbDeidReport).where(KbDeidReport.upload_id == up.id)))
+    keys = [k for k in [up.object_key, up.parsed_key, *(r.deid_key for r in reports)] if k]
+    for k in keys:
+        storage.delete(AREA, k)
+    uid, status = up.id, up.status
+    for r in reports:
+        db.delete(r)
+    db.flush()
+    db.delete(up)
+    db.commit()
+    audit.record(db, actor=actor, action="kb.intake_withdraw", result="allowed", upload_id=uid, status=status,
+                 deleted_objects=len(keys), reason=reason)
+
+
+def purge(db: Session, filename: str, uploader: str, actor: str, dry_run: bool = False) -> tuple[list[int], list[int]]:
+    """#906 运维一次性清理（试用机冒烟残留）：按文件名 + 上传人逐份撤回；返回（已清理, 已起草跳过）。"""
+    rows = list(db.scalars(select(KbUpload).where(KbUpload.filename == filename, KbUpload.uploaded_by == uploader)
+                           .order_by(KbUpload.id)))
+    done, kept = [], []
+    for up in rows:
+        if dry_run:
+            from ..models import KbVersion
+
+            drafted = db.scalar(select(KbVersion.id).where(KbVersion.upload_id == up.id).limit(1))
+            (kept if drafted else done).append(up.id)
+            continue
+        try:
+            uid = up.id
+            withdraw(db, up, actor, reason="purge")
+            done.append(uid)
+        except IntakeError:
+            db.rollback()
+            kept.append(up.id)
+    return done, kept
+

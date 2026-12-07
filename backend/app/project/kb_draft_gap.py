@@ -1,12 +1,13 @@
 """六期 B48①：写稿时提示知识缺口（docs/平台整体设计总成.md P1“写稿时提示知识缺口”；docs/知识健康口径v3.3.md 第七节第 10 行）。
 
-- 编辑器知识侧栏按本章槽位显示四态，状态只读 B70 对账结果（kb_writable._run，唯一口径），不另算：
-  够写 = 槽位可用；有短板 = 可选槽位缺（本章最多到“把握不大”）；把握不大 = 槽位勉强（即将生效、未达可信、冲突未决）；
-  ⛔不能写 = 必填或依据层槽位缺（同 reconcile.chapter_status 判章不能写的条件）。
+- 编辑器知识侧栏按本章槽位显示三态 + 原因（v4 定稿，全平台同一口径），状态只读 B70 对账结果（kb_writable._run），不另算：
+  可写 = 槽位可用；勉强 = 槽位勉强（即将生效、未达可信、冲突未决）或可选槽位缺（能写，要核对）；
+  不能写 = 必填或依据层槽位缺（同 reconcile.chapter_status 判章不能写的条件）。原因：没有 / 过时 / 不可信 / 找不到（缺映射）。
+  需求未定义的章（灰）不列槽位、不计缺口。
 - 缺槽一键转成知识任务：本槽位的对账缺口（reconcile.collect_gaps，口径同 B41 feed、A101 预检）按“写稿缺槽”触发源记进缺口池
   kb_gaps，由 B45 每周分流；事件编号是 项目 id + 槽位 的哈希——同一项目同一槽位只记一次，知识侧看不到项目代号。
   缺映射的依据槽位不出缺口（线 2 补映射），侧栏只提示。交付侧只写缺口池，不写知识库。
-纯程序、不调模型；只出编号、计数与状态；审计只记计数与层。资质边界：只说知识够不够支撑差距分析与整改建议。
+纯程序、不调模型；只出编号、计数与状态；审计只记计数与层。资质边界：只说知识能否支撑差距分析与整改建议。
 """
 from __future__ import annotations
 
@@ -23,8 +24,9 @@ from ..models import Deliverable, KbGap, Project, User
 from . import deliverables, kb_precheck, kb_writable
 
 KIND = "draft"
-LABEL = {"ok": "够写", "short": "有短板", "weak": "把握不大", "blocked": "⛔不能写"}
-ORDER = ("blocked", "weak", "short", "ok")                 # 差 → 好
+LABEL = {"ok": "可写", "weak": "勉强", "blocked": "不能写"}
+ORDER = ("blocked", "weak", "ok")                          # 差 → 好
+NOT_FOUND = "找不到"
 NO_MAPPING = "依据缺映射，由知识侧补映射后自动出缺口"
 
 
@@ -38,7 +40,7 @@ def slot_state(s: dict[str, Any]) -> str:
     if s["state"] == "ok":
         return "ok"
     if s["state"] == "missing":
-        return "blocked" if s.get("required") or s["layer"] == "依据" else "short"
+        return "blocked" if s.get("required") or s["layer"] == "依据" else "weak"
     return "weak"
 
 
@@ -64,7 +66,7 @@ def _slot_gaps(product: str, result: dict, ch: dict, s: dict, eng: Any) -> list[
 
 def _view(db: Session, p: Project, product: str, result: dict | None, ch: dict | None, eng: Any) -> dict[str, Any]:
     if ch is None or ch["status"] == "grey" or result is None:
-        return {"product": product, "chapter": "", "status": "grey", "label": kb_writable.STATUS_LABEL["grey"],
+        return {"product": product, "chapter": "", "status": "grey", "label": reconcile.LABEL["grey"],
                 "slots": [], "counts": {k: 0 for k in LABEL}}
     rows = []
     for s in ch["slots"]:
@@ -74,6 +76,8 @@ def _view(db: Session, p: Project, product: str, result: dict | None, ch: dict |
                      "required": bool(s.get("required")), "state": st, "label": LABEL[st],
                      "reasons": [reconcile.REASONS[r] for r in s.get("reasons", [])], "keys": keys,
                      "note": NO_MAPPING if st != "ok" and not keys and s.get("no_mapping") else ""})
+        if rows[-1]["note"]:
+            rows[-1]["reasons"].append(NOT_FOUND)
     gaps = {g.gap_key: g for g in db.scalars(select(KbGap).where(
         KbGap.gap_key.in_({k for r in rows for k in r["keys"]})))} if any(r["keys"] for r in rows) else {}
     for r in rows:
@@ -84,7 +88,7 @@ def _view(db: Session, p: Project, product: str, result: dict | None, ch: dict |
         r["task"], r["task_label"] = task, kb_precheck.GAP_STATE[task]
     rows.sort(key=lambda r: ORDER.index(r["state"]))
     return {"product": product, "chapter": ch["chapter"], "status": ch["status"],
-            "label": kb_writable.STATUS_LABEL[ch["status"]], "slots": rows[:100],
+            "label": reconcile.LABEL[ch["status"]], "slots": rows[:100],
             "counts": {k: sum(1 for r in rows if r["state"] == k) for k in LABEL}}
 
 
@@ -101,7 +105,7 @@ def push(db: Session, p: Project, d: Deliverable, seq: int, slot: str, user: Use
     if s is None or result is None or ch is None:
         raise DraftGapError(404, "本章没有这个槽位")
     if slot_state(s) == "ok":
-        raise DraftGapError(409, "这一格够写，不用转成知识任务")
+        raise DraftGapError(409, "这一格可写，不用转成知识任务")
     gaps = _slot_gaps(product, result, ch, s, eng)
     if not gaps:
         raise DraftGapError(409, NO_MAPPING)

@@ -4,19 +4,29 @@
   加现场议程（agenda.build）里出现的角色；题目分段直接取现场议程：议程段 → 主问题，快速确认段 → 追问，补问段 → 现场要看，
   关键控制项和跨角色矛盾 → 重点深挖。启动会新增的角色（A103 回流的受访名单）按最相近的模板角色派生（标 derived_from）。
 - 日程：受访名单 × 现场窗口 × 不可用时段 × 先管理后执行，纯程序贪心排：工作日上午 / 下午两段，每场时长取角色模板 minutes
-  （缺省 60）加 15 分钟间隔；排不下的列 unscheduled 并写原因。顾问可改，改动作为 B73 候选另行记录（A103 合并后接入）。
-不调模型；不落库；审计只记人数、场数，不记姓名和题面。
+  （缺省 60）加 15 分钟间隔；排不下的列 unscheduled 并写原因。
+- 入参从 A103 启动会回流取（inputs_from_meeting）：现场窗口、客户不可用时段、受访角色与人员，解析不了的原样列 unparsed 给顾问补。
+- 保存（interview_schedules，迁移 0084）：顾问拖动后保存，与自动排基线对比的挪动 / 新增 / 删除计数作为 B73 候选记审计；
+  一键发客户接口人确认（status sent），客户确认后回填主计划（plan_entries 给 A100 主计划 / A122 消费）；确认后再改回到草稿重新发。
+- 导出访谈计划与提纲 Word（利旧 export 的模板与版式）：一、访谈日程；二、访谈提纲按角色分节。
+不调模型；审计只记人数、场数、改动计数，不记姓名和题面。
 """
 from __future__ import annotations
 
 import difflib
+import io
+import re
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import yaml
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
 
 from ..agents.knowledge import product_code
-from ..models import Project
+from ..core import audit
+from ..core.db import utcnow
+from ..models import InterviewSchedule, Meeting, MeetingItem, Project, User
 from ..products.config import catalog_dir
 
 DEFAULT_MINUTES = 60
@@ -155,3 +165,243 @@ def schedule_for(project: Project, body: dict) -> dict:
             mins[role] = rows.get(base or "", DEFAULT_MINUTES)
     return schedule(body.get("people") or [], body.get("window") or {}, body.get("blackout"),
                     body.get("unavailable"), mins)
+
+
+# ---- 入参从 A103 启动会回流取 ----
+_DATE = re.compile(r"(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})")
+_LINES = re.compile(r"[;；\n]+")
+_ITEMS = re.compile(r"[、，,]+")
+_PAIR = re.compile(r"^(.+?)\s*[（(]\s*(.+?)\s*[)）]$")
+_ROLE_NAMES = re.compile(r"^(.+?)\s*[:：]\s*(.+)$")
+
+
+def parse_dates(text: str) -> list[str]:
+    out: list[str] = []
+    for y, m, d in _DATE.findall(text or ""):
+        try:
+            out.append(date(int(y), int(m), int(d)).isoformat())
+        except ValueError:
+            continue
+    return out
+
+
+def parse_ranges(text: str) -> list[dict]:
+    """一段一个时段：段内一个日期为单日，两个以上取首尾。"""
+    out = []
+    for seg in _LINES.split(text or ""):
+        for part in _ITEMS.split(seg):
+            ds = parse_dates(part)
+            if ds:
+                out.append({"start": ds[0], "end": ds[-1]})
+    return out
+
+
+def parse_people(text: str) -> tuple[list[dict], list[str]]:
+    """“姓名（角色）、姓名（角色）”或“角色：姓名 姓名”；都不是的原样列 unparsed。"""
+    people: list[dict] = []
+    unparsed: list[str] = []
+    for line in (x.strip() for x in _LINES.split(text or "")):
+        if not line:
+            continue
+        rn = _ROLE_NAMES.match(line)
+        if rn and not _PAIR.match(line):
+            role = rn.group(1).strip()
+            people += [{"name": n, "role": role} for n in re.split(r"[、，,\s]+", rn.group(2)) if n.strip()]
+            continue
+        for part in (x.strip() for x in _ITEMS.split(line)):
+            m = _PAIR.match(part) if part else None
+            if m:
+                people.append({"name": m.group(1).strip()[:40], "role": m.group(2).strip()[:40]})
+            elif part:
+                unparsed.append(part)
+    return people, unparsed
+
+
+def inputs_from_meeting(db: Session, project: Project) -> dict:
+    """最近一次已确认的启动会回流 → 排日程入参。没有回流时各项为空。"""
+    from .meetings import _final
+
+    m = db.scalar(select(Meeting).where(Meeting.project_id == project.id, Meeting.kind == "kickoff",
+                                        Meeting.status == "confirmed").order_by(Meeting.id.desc()))
+    out: dict = {"meeting_id": None, "window": None, "blackout": [], "people": [], "unparsed": []}
+    if m is None:
+        return out
+    vals = {i.key: _final(i) for i in db.scalars(select(MeetingItem).where(MeetingItem.meeting_id == m.id))
+            if i.result in ("confirm", "change")}
+    ds = parse_dates(vals.get("onsite_window", ""))
+    people, unparsed = parse_people(vals.get("interviewees", ""))
+    out.update(meeting_id=m.id, window={"start": ds[0], "end": ds[-1]} if ds else None,
+               blackout=parse_ranges(vals.get("blackout", "")), people=people, unparsed=unparsed)
+    return out
+
+
+# ---- 保存、发客户确认、确认回填 ----
+STATUSES = {"draft": "草稿", "sent": "已发客户接口人确认", "confirmed": "客户已确认，已回填主计划"}
+_HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+MAX_SESSIONS = 300
+
+
+def _clean(sessions: list[dict]) -> list[dict]:
+    if len(sessions) > MAX_SESSIONS:
+        raise PlanError(f"日程超过 {MAX_SESSIONS} 场")
+    out = []
+    for s in sessions:
+        name, role = str(s.get("name", "")).strip()[:40], str(s.get("role", "")).strip()[:40]
+        d, a, b = _d(s.get("date", "")), str(s.get("start", "")), str(s.get("end", ""))
+        if not name or not role:
+            raise PlanError("每场都要有受访人和角色")
+        if not _HM.match(a) or not _HM.match(b) or b <= a:
+            raise PlanError(f"{d.isoformat()} 的时间不对：{a}～{b}")
+        out.append({"name": name, "role": role, "date": d.isoformat(), "start": a, "end": b})
+    out.sort(key=lambda x: (x["date"], x["start"]))
+    return out
+
+
+def diff_counts(auto: list[dict], sessions: list[dict]) -> dict[str, int]:
+    """与自动排基线对比（按受访人 + 角色）：挪动、新增、删除场数。B73 候选只用计数。"""
+    def key(s: dict) -> tuple[str, str]:
+        return str(s.get("name", "")), str(s.get("role", ""))
+
+    def slot(s: dict) -> tuple[str, str, str]:
+        return str(s.get("date", "")), str(s.get("start", "")), str(s.get("end", ""))
+
+    a, b = {key(s): slot(s) for s in auto}, {key(s): slot(s) for s in sessions}
+    return {"moved": sum(1 for k in a.keys() & b.keys() if a[k] != b[k]),
+            "added": len(b.keys() - a.keys()), "removed": len(a.keys() - b.keys())}
+
+
+def get_saved(db: Session, project: Project) -> InterviewSchedule | None:
+    return db.scalar(select(InterviewSchedule).where(InterviewSchedule.project_id == project.id))
+
+
+def saved_out(row: InterviewSchedule | None) -> dict | None:
+    if row is None:
+        return None
+    return {"status": row.status, "status_name": STATUSES.get(row.status, row.status), "sessions": row.sessions,
+            "auto": row.auto, "changes": diff_counts(row.auto or [], row.sessions or []),
+            "updated_by": row.updated_by, "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            "sent_by": row.sent_by, "sent_at": row.sent_at.isoformat() if row.sent_at else None,
+            "confirmed_by": row.confirmed_by,
+            "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None}
+
+
+class FlowError(Exception):
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status, self.detail = status, detail
+
+
+def save(db: Session, user: User, project: Project, sessions: list[dict], auto: list[dict] | None = None) -> dict:
+    """保存顾问拖动后的日程。带 auto 表示刚重新自动排过，替换基线；已发 / 已确认后有改动回到草稿，要重新发。"""
+    cleaned = _clean(sessions)
+    row = get_saved(db, project)
+    if row is None:
+        row = InterviewSchedule(project_id=project.id, auto=[], sessions=[], status="draft")
+        db.add(row)
+    if auto is not None:
+        row.auto = _clean(auto)
+    if cleaned != (row.sessions or []) and row.status != "draft":
+        row.status, row.sent_by, row.sent_at, row.confirmed_by, row.confirmed_at = "draft", "", None, "", None
+    row.sessions, row.updated_by, row.updated_at = cleaned, user.username, utcnow()
+    changes = diff_counts(row.auto or [], cleaned)
+    audit.record(db, actor=user.username, action="survey.interview_save", result="ok", project_code=project.code,
+                 sessions=len(cleaned), b73_candidate=any(changes.values()), **changes)   # B73 候选：只记计数
+    db.commit()
+    db.refresh(row)
+    return saved_out(row) or {}
+
+
+def send(db: Session, user: User, project: Project) -> dict:
+    row = get_saved(db, project)
+    if row is None or not row.sessions:
+        raise FlowError(409, "先保存日程再发客户接口人确认")
+    if row.status == "confirmed":
+        raise FlowError(409, "客户已确认这版日程；要改先改日程再重新发")
+    row.status, row.sent_by, row.sent_at = "sent", user.username, utcnow()
+    audit.record(db, actor=user.username, action="survey.interview_send", result="ok", project_code=project.code,
+                 sessions=len(row.sessions))
+    db.commit()
+    db.refresh(row)
+    return saved_out(row) or {}
+
+
+def confirm(db: Session, user: User, project: Project, sessions: list[dict] | None = None) -> dict:
+    """登记客户接口人已确认（客户回复里有调整的随 sessions 一并带上），确认后回填主计划。"""
+    row = get_saved(db, project)
+    if row is None or row.status != "sent":
+        raise FlowError(409, "日程还没发客户接口人确认")
+    changes = {"moved": 0, "added": 0, "removed": 0}
+    if sessions is not None:
+        cleaned = _clean(sessions)
+        changes = diff_counts(row.sessions or [], cleaned)
+        row.sessions = cleaned
+    row.status, row.confirmed_by, row.confirmed_at = "confirmed", user.username, utcnow()
+    audit.record(db, actor=user.username, action="survey.interview_confirm", result="ok", project_code=project.code,
+                 sessions=len(row.sessions), client_changes=sum(changes.values()))
+    db.commit()
+    db.refresh(row)
+    return saved_out(row) or {}
+
+
+def plan_entries(db: Session, project: Project) -> list[dict]:
+    """回填主计划：客户确认后的日程按场给 A100 主计划 / A122 读；未确认返回空。"""
+    row = get_saved(db, project)
+    if row is None or row.status != "confirmed":
+        return []
+    return [{"kind": "interview", "date": s["date"], "start": s["start"], "end": s["end"],
+             "title": f"访谈：{s['role']}", "who": s["name"]} for s in row.sessions]
+
+
+def delete_for_project(db: Session, project_id: int) -> int:
+    return db.execute(delete(InterviewSchedule).where(InterviewSchedule.project_id == project_id)).rowcount or 0
+
+
+# ---- 导出访谈计划与提纲 Word（利旧 export 的模板、封面、页眉页脚） ----
+_SECTIONS = (("main", "主问题"), ("followup", "追问"), ("observe", "现场要看"), ("deep_dive", "重点深挖"))
+
+
+def export_docx(db: Session, user: User, project: Project) -> tuple[bytes, str]:
+    from . import export
+
+    row = get_saved(db, project)
+    sessions = (row.sessions if row else []) or []
+    cards = outline(db, project, [s["role"] for s in sessions])["cards"]
+    used = {s["role"] for s in sessions}
+    if used:
+        cards = [c for c in cards if c["role"] in used] or cards
+    doc, kind = export._load_template()
+    status = STATUSES.get(row.status, "") if row else "未保存日程"
+    if kind == "builtin":
+        export._cover(doc, "访谈计划与提纲", [project.code, status])
+    safe = export._xml_safe
+    doc.add_paragraph("一、访谈日程", style="Heading 1")
+    if sessions:
+        t = doc.add_table(rows=1, cols=4)
+        for c, h in zip(t.rows[0].cells, ("日期", "时间", "受访人", "角色"), strict=True):
+            c.text = h
+        for s in sessions:
+            cells = t.add_row().cells
+            for c, v in zip(cells, (s["date"], f"{s['start']}～{s['end']}", s["name"], s["role"]), strict=True):
+                c.text = safe(v)
+    else:
+        doc.add_paragraph("尚未保存访谈日程。")
+    doc.add_paragraph("二、访谈提纲（按角色）", style="Heading 1")
+    for n, c in enumerate(cards, 1):
+        doc.add_paragraph(safe(f"{n}. {c['role']}"), style="Heading 2")
+        if c.get("derived_from"):
+            doc.add_paragraph(safe(f"本角色提纲参照“{c['derived_from']}”派生，现场按实际职责增删。"))
+        doc.add_paragraph(safe(f"时长：约 {c['minutes']} 分钟。目的：{c['purpose']}。"))
+        for key, title in _SECTIONS:
+            if not c[key]:
+                continue
+            doc.add_paragraph(title, style="Heading 3")
+            for q in c[key]:
+                doc.add_paragraph(safe(q["text"] + ("（关键控制项）" if q["key_control"] else "")),
+                                  style="List Number")
+    export._mark_pages(doc, row is None or row.status != "confirmed", f"{project.code} · 访谈计划与提纲")
+    buf = io.BytesIO()
+    doc.save(buf)
+    audit.record(db, actor=user.username, action="survey.interview_export", result="ok", project_code=project.code,
+                 roles=len(cards), sessions=len(sessions))
+    db.commit()
+    return buf.getvalue(), f"{project.code}-访谈计划与提纲.docx"

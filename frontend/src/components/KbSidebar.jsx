@@ -1,5 +1,5 @@
 // 四期 A32③：编辑器知识侧栏。按当前章节推荐相关条款（L4 依据）、公司做法和黄金样例（复用知识检索，规则见 app/project/kb_suggest.py），
-// 六期 B48①：顶部按本章槽位显示知识格子四态（B70 对账），缺槽一键“转成知识任务”（写缺口池，不需另外投料）。
+// 六期 B48①：顶部按本章槽位显示三态 + 原因（可写 / 勉强 / 不能写，B70 对账，v4 定稿），缺槽一键“缺口转知识任务”（写缺口池，不需另外投料）。
 // “插入”把摘录连同出处（【依据：…｜编号】或 [编号]）放到光标处；保存仍走交付件写入，平台核对来源。侧栏只读，不写知识库。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
@@ -59,10 +59,10 @@ export default function KbSidebar({ code, dcode, seq, onInsert }) {
 function Sq({ state }) {
   const m = SLOT_MARK[state];
   return <i aria-hidden="true" style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, flex: "none",
-    background: m.bg, border: `1px solid ${m.border || m.bg}` }} />;
+    background: m.bg }} />;
 }
 
-// 本章知识格子：一排小方块看全貌，下面只列非够写的格；取不到不影响写稿
+// 本章知识格子：一排小方块看全貌，下面只列非可写的格（带原因）；取不到不影响写稿
 function SlotGrid({ code, dcode, seq }) {
   const [v, setV] = useState(null);
   const [busy, setBusy] = useState("");
@@ -94,10 +94,10 @@ function SlotGrid({ code, dcode, seq }) {
         <div key={r.slot} className="sb" style={{ gap: 8 }}>
           <span className="row" style={{ gap: 6, minWidth: 0 }} title={`${r.label}：${r.why}`}>
             <Sq state={r.state} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</span>
-            <span className="sub">{r.layer}</span>
+            <span className="sub">{r.layer} · {(r.reasons || []).join("、")}</span>
           </span>
           {r.action === "push" ? (
-            <button className="btn sm" disabled={!!busy} onClick={() => push(r.slot)}>{busy === r.slot ? "转交中…" : "转成知识任务"}</button>
+            <button className="btn sm" disabled={!!busy} onClick={() => push(r.slot)}>{busy === r.slot ? "转交中…" : "缺口转知识任务"}</button>
           ) : r.action === "note" ? (
             <span className="sub" title={r.note}>待补映射</span>
           ) : (

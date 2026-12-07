@@ -1,7 +1,7 @@
 """立项与合同要点卡、授权台账、先行启动（四期 A32）。规则见 app/project/intake.py。
 
 GET  /api/projects/{code}/intake                       要点卡（当前版本与历史版本）、授权台账、关口 1 还差什么、先行启动状态
-POST /api/projects/{code}/intake/basis                 上传立项依据（multipart：file、basis_kind），后台 Agent 抽要点卡（202）
+POST /api/projects/{code}/intake/basis                 上传立项依据（multipart：file、basis_kind、选填 presales 售前材料），后台 Agent 抽要点卡（202）
 PUT  /api/projects/{code}/intake/card                  保存要点卡（fields: {键: {value, state}}，checked=true 为核对完成）
 POST /api/projects/{code}/intake/authorizations        登记授权（kind、status、version、signed_on），追加式留历史
 GET  /api/projects/{code}/intake/authorizations        六期 A104 授权台账只读（成员可看）：必签项、是否签回、历史、承诺签回日期
@@ -46,13 +46,16 @@ def get_intake(code: str, db: Session = Depends(get_db), user: User = Depends(cu
 
 @router.post("/projects/{code}/intake/basis", status_code=202)
 def upload_basis(code: str, file: UploadFile | None = File(default=None), basis_kind: str = Form(default="contract"),
+                 presales: UploadFile | None = File(default=None),
                  db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)          # 先判成员（非成员 404），再看文件
     if file is None:
         raise HTTPException(422, "请选择依据文件")
     data = file.file.read(svc.evidence.NOTE_FILE_MAX + 1)
+    extra = ((presales.filename or "", presales.file.read(svc.evidence.NOTE_FILE_MAX + 1))
+             if presales is not None and presales.filename else None)      # 六期 A100：售前材料选填
     try:
-        card = svc.upload_basis(db, user, p, basis_kind, file.filename or "", data)
+        card = svc.upload_basis(db, user, p, basis_kind, file.filename or "", data, presales=extra)
     except svc.IntakeError as e:
         _raise(e)
     return svc.card_out(card)

@@ -20,7 +20,7 @@
    回传批次里的网页按链接占比判为栏目页，栏目页不入库；从中解析出白名单内的正文链接，登记为外部变化缺口并直接排进
    下一轮下发包（plan=direct, source_via=listing）。已登记过的网址不重复登记。
 ⑤ 获取失败计次在 gap_pool.note_failure（满 3 次标“暂无可用来源”）；retry_unavailable 每月把它们放回计划再试一次；
-   知识健康格里缺槽对应的缺口暂无可用来源时，readiness 标 reason=unavailable（readiness 第 4 波下线）。
+   知识健康格里缺槽对应的缺口暂无可用来源时，slot_states 标 reason=unavailable。
 ⑥ check_intake：一批回传导入后，非栏目页文件里正文率低于 KB_BODY_RATE_MIN、或入库数为 0，推入库报警卡（kb_alarms）
    给知识管理员（我的任务“入库报警”）；同类未处理的并成一张；下一批正常入库时平台自动关闭。
 
@@ -43,7 +43,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.config import get_settings
 from ..core.db import utcnow
-from ..models import KbAlarm, KbGap, KbSource
+from ..models import KbAlarm, KbGap, KbItem, KbSource, KbVersion
 from . import acquisition as acq
 from . import gap_pool, parse, refs, sources
 
@@ -154,13 +154,57 @@ def _basis_signals(db: Session, today: date) -> tuple[list[acq.Signal], dict[str
     return sigs, need, due_ids
 
 
-def _ready_keys(db: Session, keys: list[str]) -> set[str]:
-    """哪些键已经有可用的现行条目：按条目 key（import_key）或知识编号（doc_id / 别名）。"""
-    from . import readiness
+RECHECK = ("pending", "failed")     # 待复查的复查状态（对账也按它判过时）
+
+
+def slot_states(db: Session, keys: set[str]) -> dict[str, dict[str, str]]:
+    """按知识 key 查条目状态：ready 已发布未停用且不在待复查 / candidate 有草稿或待审 / recheck 待复查
+    （reason=feedback：顾问标“过时 / 不对”）/ retired 已下线 / missing 库里没有（reason=unavailable：缺口获取失败满 3 次）；
+    wait 为缺格在等什么（gap_route）。六期 #914 由原 readiness.py 并入。"""
+    from . import feedback, gap_route
 
     if not keys:
+        return {}
+    items = {i.import_key: i for i in db.scalars(select(KbItem).where(KbItem.import_key.in_(keys)))}
+    pending = set(db.scalars(select(KbVersion.item_id).where(
+        KbVersion.item_id.in_([i.id for i in items.values()]), KbVersion.status.in_(("draft", "in_review")))))
+    current = {v.id: v for v in db.scalars(select(KbVersion).where(
+        KbVersion.id.in_([i.current_version_id for i in items.values() if i.current_version_id])))}
+    out: dict[str, dict[str, str]] = {}
+    for key in keys:
+        item = items.get(key)
+        if item is None:
+            out[key] = {"state": "missing", "doc_type": "", "layer": "", "reason": "", "grade": ""}
+            continue
+        v = current.get(item.current_version_id or 0)
+        if item.retired:
+            state = "retired"
+        elif v is None:
+            state = "candidate" if item.id in pending else "missing"
+        elif v.recheck_state in RECHECK:
+            state = "recheck"
+        else:
+            state = "ready"
+        reason = "feedback" if state == "recheck" and feedback.is_feedback_recheck(v) else ""
+        out[key] = {"state": state, "doc_type": item.doc_type, "layer": item.layer, "reason": reason,
+                    "grade": item.grade or "candidate"}
+    # 四期 B41⑤：缺槽对应的缺口获取失败满 3 次，注明“暂无可用来源”
+    for key in unavailable_keys(db, {k for k, s in out.items() if s["state"] in ("missing", "retired")}):
+        out[key]["reason"] = "unavailable"
+    # 五期 A64：缺格状态（自动获取中 / 等专家 / 等成稿 / 等项目沉淀）；库里没有的条目按缺口写明的 need 分流
+    gaps = {k: n for k, n in db.execute(select(KbGap.gap_key, KbGap.need).where(
+        KbGap.gap_key.in_([k for k, s in out.items() if s["state"] in ("missing", "retired")]), KbGap.status == "open"))}
+    for key, s in out.items():
+        s["wait"] = gap_route.wait_of(s["state"], s["reason"], doc_type=s["doc_type"], layer=s["layer"],
+                                      need=gaps.get(key, ""))
+    return out
+
+
+def _ready_keys(db: Session, keys: list[str]) -> set[str]:
+    """哪些键已经有可用的现行条目：按条目 key（import_key）或知识编号（doc_id / 别名）。"""
+    if not keys:
         return set()
-    states = readiness._slot_states(db, set(keys))
+    states = slot_states(db, set(keys))
     ok = {k for k, s in states.items() if s["state"] == "ready"}
     ids = [k for k in keys if refs.is_ref(k)]
     if ids:

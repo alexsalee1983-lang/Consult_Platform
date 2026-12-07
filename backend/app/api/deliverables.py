@@ -253,7 +253,7 @@ def deliverable_kb_writable(code: str, dcode: str, db: Session = Depends(get_db)
 @router.get("/{code}/deliverables/{dcode}/sections/{seq}/kb-slots")
 def section_kb_slots(code: str, dcode: str, seq: int, db: Session = Depends(get_db),
                      user: User = Depends(current_user)) -> dict:
-    """六期 B48①：本章槽位四态（够写 / 有短板 / 把握不大 / ⛔不能写，读 B70 对账）与是否已转知识任务（项目成员）。"""
+    """六期 B48①：本章槽位三态（可写 / 勉强 / 不能写 + 原因，读 B70 对账）与是否已转知识任务（项目成员）。"""
     p, d = _load(db, code, dcode, user)
     try:
         return kb_draft_gap.view(db, p, d, seq)

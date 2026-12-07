@@ -39,16 +39,17 @@ export function precheckText(pre) {
 
 export const precheckPending = (pre) => !!pre?.gaps?.some((g) => !g.pushed);
 
-// 六期 B48①：编辑器知识侧栏的本章槽位四态（后端 app/project/kb_draft_gap.py，只读 B70 对账）。
-// 一色一义：绿 = 够写，琥珀 = 有短板（可选槽位缺），浅红 = 把握不大（勉强），猩红 = ⛔不能写（必填或依据缺）。
+// 六期 B48①：编辑器的本章槽位三态 + 原因（后端 app/project/kb_draft_gap.py，只读 B70 对账；v4 定稿口径）。
+// 一色一义，全页同此：绿 = 可写，琥珀 = 勉强（能写，要核对），猩红 = 不能写（必填或依据缺），灰 = 需求未定义（不计缺口）。
 export const SLOT_MARK = {
-  ok: { bg: "var(--ok)", label: "够写" },
-  short: { bg: "var(--amber)", label: "有短板" },
-  weak: { bg: "var(--crim-d)", border: "var(--crim)", label: "把握不大" },
-  blocked: { bg: "var(--crim)", label: "⛔不能写" },
+  ok: { bg: "var(--ok)", label: "可写" },
+  weak: { bg: "var(--amber)", label: "勉强" },
+  blocked: { bg: "var(--crim)", label: "不能写" },
 };
+const GREY = { bg: "var(--tx3)", label: "需求未定义" };
+const CH_STATE = { writable: "ok", weak: "weak", blocked: "blocked" };
 
-// 列表只列非够写的格；action：push 可转知识任务 / note 不能转（缺映射等）/ open 补齐中 / closed 已补齐
+// 列表只列非可写的格；action：push 可转知识任务 / note 不能转（缺映射等）/ open 补齐中 / closed 已补齐
 export function slotRows(v) {
   return (v?.slots || []).filter((s) => s.state !== "ok").map((s) => ({
     ...s,
@@ -58,6 +59,27 @@ export function slotRows(v) {
 }
 
 export function slotSummary(v) {
-  if (!v || v.status === "grey" || !v.slots?.length) return "本章需求未定义";
+  if (!v || v.status === "grey" || !v.slots?.length) return "本章需求未定义，不计缺口";
   return Object.entries(SLOT_MARK).map(([k, m]) => `${m.label} ${v.counts?.[k] || 0}`).join(" · ");
+}
+
+// 工作台目录每章一个小点（读 A90 kb-writable）；没有对账结果时不画
+export function tocDot(view, seq) {
+  const s = view?.sections?.find((x) => x.seq === seq);
+  if (!s) return null;
+  const m = SLOT_MARK[CH_STATE[s.status]] || GREY;
+  const why = [...new Set((s.slots || []).flatMap((x) => x.reasons || []))].join("、");
+  return { bg: m.bg, title: `知识：${m.label}${why && m !== GREY ? `（${why}）` : ""}` };
+}
+
+// 六期 B48② ⛔ 取舍卡：有不能写的章时给负责人“是否等补齐”（不拦立项；预计日期取缺口池已排的需要日期）
+export function tradeoffText(pre) {
+  const t = pre?.tradeoff;
+  if (!t) return "";
+  const rate = pre.writable_rate == null ? "" : `可写率 ${pre.writable_rate}% · `;
+  const eta = t.expected_by
+    ? `预计 ${t.expected_by} 补齐${t.late ? `（晚于需要日期 ${pre.need_by}）` : ""}`
+    : "补齐日期未排";
+  const und = t.expected_by && t.undated ? `，另 ${t.undated} 项未排期` : "";
+  return `${rate}⛔ ${t.blocked} 章不能写 · ${eta}${und}`;
 }

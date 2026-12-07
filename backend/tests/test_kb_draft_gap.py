@@ -1,4 +1,4 @@
-"""六期 B48①：写稿时提示知识缺口——编辑器侧栏按本章槽位显示四态（够写 / 有短板 / 把握不大 / ⛔不能写，只读 B70 对账），
+"""六期 B48①：写稿时提示知识缺口——编辑器侧栏按本章槽位显示三态（可写 / 勉强 / 不能写 + 原因，只读 B70 对账；v4 定稿），
 缺槽一键转成知识任务（写进缺口池，触发源“写稿缺槽”，同一项目同一槽位去重）。只用虚拟客户与打桩的对账结果。"""
 import json
 import secrets
@@ -51,8 +51,8 @@ def test_slot_state_four_way():
     assert kb_draft_gap.slot_state({"state": "weak", "layer": "实践", "required": True}) == "weak"
     assert kb_draft_gap.slot_state({"state": "missing", "layer": "实践", "required": True}) == "blocked"
     assert kb_draft_gap.slot_state({"state": "missing", "layer": "依据"}) == "blocked"       # 依据缺一律不能写
-    assert kb_draft_gap.slot_state({"state": "missing", "layer": "方法", "required": False}) == "short"
-    assert kb_draft_gap.LABEL == {"ok": "够写", "short": "有短板", "weak": "把握不大", "blocked": "⛔不能写"}
+    assert kb_draft_gap.slot_state({"state": "missing", "layer": "方法", "required": False}) == "weak"                # 可选缺只算勉强
+    assert kb_draft_gap.LABEL == {"ok": "可写", "weak": "勉强", "blocked": "不能写"}
     assert "draft" in acq.KINDS and acq.KIND_LABELS["draft"] == "写稿缺槽"
 
 
@@ -70,19 +70,20 @@ def test_view_lists_chapter_slots(stub):
         r = c.get(f"{_base(code)}/sections/1/kb-slots")
         assert r.status_code == 200
         j = r.json()
-        assert (j["chapter"], j["status"], j["label"]) == ("SOC.D4.ch1", "blocked", "⛔不能写")
+        assert (j["chapter"], j["status"], j["label"]) == ("SOC.D4.ch1", "blocked", "不能写")
         s = {x["slot"]: x for x in j["slots"]}
         assert [s[f"{stub}-{k}"]["state"] for k in ("basis", "pit", "opt", "weak", "ok", "nomap")] == [
-            "blocked", "blocked", "short", "weak", "ok", "blocked"]
-        assert s[f"{stub}-basis"]["label"] == "⛔不能写" and s[f"{stub}-basis"]["title"] == "日志依据"
+            "blocked", "blocked", "weak", "weak", "ok", "blocked"]
+        assert s[f"{stub}-basis"]["label"] == "不能写" and s[f"{stub}-basis"]["title"] == "日志依据"
         assert s[f"{stub}-basis"]["reasons"] == ["没有"] and s[f"{stub}-weak"]["reasons"] == ["不可信"]
-        assert j["counts"] == {"ok": 1, "short": 1, "weak": 1, "blocked": 3}
+        assert s[f"{stub}-nomap"]["reasons"] == ["没有", "找不到"]                          # 缺映射：知识侧找不到
+        assert j["counts"] == {"ok": 1, "weak": 2, "blocked": 3}
         assert all(x["task"] == "pending" for x in j["slots"] if x["can_push"])
-        assert not s[f"{stub}-ok"]["can_push"] and not s[f"{stub}-nomap"]["can_push"]       # 够写、缺映射不转
+        assert not s[f"{stub}-ok"]["can_push"] and not s[f"{stub}-nomap"]["can_push"]       # 可写、缺映射不转
         assert "映射" in s[f"{stub}-nomap"]["note"]
         assert [x["state"] for x in j["slots"]][:3] == ["blocked", "blocked", "blocked"]     # 差的排前面
         two = c.get(f"{_base(code)}/sections/2/kb-slots").json()
-        assert two["status"] == "writable" and two["counts"]["ok"] == 1
+        assert (two["status"], two["label"], two["counts"]["ok"]) == ("writable", "可写", 1)
         assert c.get(f"{_base(code)}/sections/9/kb-slots").status_code == 404               # 没有这一章
         assert other.get(f"{_base(code)}/sections/1/kb-slots").status_code == 404           # 非成员看不到项目
 
@@ -99,7 +100,7 @@ def test_push_records_draft_gap_dedup_per_project_slot(stub):
         assert s[f"{stub}-pit"]["task"] == "pending"                                         # 只转点的这一格
         assert c.post(url).status_code == 200                                                # 重复点不重复记
         assert c.post(f"{_base(code)}/sections/1/kb-slots/{stub}-pit/gap").status_code == 200
-        assert c.post(f"{_base(code)}/sections/1/kb-slots/{stub}-ok/gap").status_code == 409     # 够写不用转
+        assert c.post(f"{_base(code)}/sections/1/kb-slots/{stub}-ok/gap").status_code == 409     # 可写不用转
         assert c.post(f"{_base(code)}/sections/1/kb-slots/{stub}-nomap/gap").status_code == 409  # 缺映射
         assert c.post(f"{_base(code)}/sections/1/kb-slots/nope/gap").status_code == 404
     with logged_in_client(app, member2) as c2:                                               # 另一项目同槽位另记一次
