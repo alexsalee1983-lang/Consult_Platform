@@ -47,7 +47,7 @@ function navGroups(user, todo) {
       { to: "/portfolio", icon: "map", label: "项目总览" },
       { to: "/deletions", icon: "trash", label: "资料删除" }] },
     // 六期 A95（总成决定 3、8 与 2.1 角色表）：知识中心左栏只留健康总览、投料箱；审批队列、专家工作台、认可卡等
-    // 全部经“我的任务”的卡进入（路由与后端权限不变，旧地址仍可从任务卡打开）。健康总览只给负责人、知识管理员、项目负责人
+    // 全部经“我的任务”的卡进入（路由与后端权限不变，旧地址仍可从任务卡打开）。健康总览只给负责人、知识管理员、咨询业务负责人
     business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
       ...(lead || hasRole(user, "knowledge_admin") ? [{ to: "/kb/health", icon: "map", label: "健康总览" }] : []),
       { to: "/kb/intake", icon: "inbox", label: "投料箱" },

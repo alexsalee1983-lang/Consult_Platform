@@ -1,7 +1,7 @@
 """知识健康接口。v3.3 第 4 波起旧就绪度（GET /api/kb/readiness）与三维健康度（/api/kb/health-dims、/trend）已下线，
 只剩一个口径。
 六期 B70（知识健康口径 v3.3 唯一口径，app/kb/reconcile.py）：GET /api/kb/health/overview、/api/kb/health/cell，
-只给知识管理员、知识专家（产品专家）、项目负责人（docs/知识中心开发计划v3.3.md 第四节）；只返回编号、计数与状态。
+只给知识管理员、知识专家（产品专家）、咨询业务负责人（docs/知识中心开发计划v3.3.md 第四节）；只返回编号、计数与状态。
 """
 from collections.abc import Callable
 
