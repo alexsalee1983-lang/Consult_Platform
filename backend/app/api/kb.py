@@ -5,6 +5,7 @@ POST /api/kb/intake          上传一个文件（multipart，字段名 file；�
                              返回投料记录（不含来源项目）；机密级命中 422、重复 409
 GET  /api/kb/intake/wanted   A96“现在最缺”：投料能补的缺口最多 3 条
 GET  /api/kb/intake          投料列表：知识专家、知识管理员看全部，其他人只看自己上传的
+DELETE /api/kb/intake/{id}   撤回投料（#906，只限上传人；冒烟测试收尾）：删原件、解析和去标识结果；已起草草稿 409
 GET  /api/kb/intake/{id}     投料详情，附前 20 个片段预览（去标识通过后为去标识后的内容）；看不到的一律 404
 GET  /api/kb/intake/{id}/deid           去标识报告（不含原文）+ 去标识后预览
 POST /api/kb/intake/{id}/deid/rerun     带补充词重跑去标识（知识专家、知识管理员；补充词不保存）
@@ -49,6 +50,7 @@ class UploadOut(BaseModel):
     uploaded_by: str
     created_at: datetime
     parsed_at: datetime | None
+    pending_reason: str = ""    # #906：去标识待确认的原因（为什么没自动通过），不含原文
 
 
 class UploadDetail(UploadOut):
@@ -60,16 +62,20 @@ def _sees_all(db: Session, user: User) -> bool:
     return bool(roles_of(db, user.id) & {KNOWLEDGE_EXPERT, KNOWLEDGE_ADMIN})
 
 
-def _out(up: KbUpload) -> UploadOut:
-    return UploadOut.model_validate(up, from_attributes=True)
+def _out(up: KbUpload, db: Session | None = None) -> UploadOut:
+    out = UploadOut.model_validate(up, from_attributes=True)
+    if db is not None and up.status == "deid_pending":
+        out.pending_reason = deid_flow.pending_reason(up, deid_flow.latest_report(db, up.id))
+    return out
 
 
 @router.post("/intake", response_model=UploadOut, status_code=201)
 def submit(file: UploadFile = File(...), project: str = Form("", max_length=32), client: str = Form("", max_length=24),
            gap: int = Form(0, ge=0), db: Session = Depends(get_db), user: User = Depends(current_user)):
-    data = file.file.read(parse.MAX_BYTES + 1)   # 同步端点在线程池执行，不阻塞事件循环
-    if len(data) > parse.MAX_BYTES:
-        raise HTTPException(413, f"文件超过 {parse.MAX_BYTES // 1024 // 1024}MB")
+    limit = parse.max_bytes()
+    data = file.file.read(limit + 1)   # 同步端点在线程池执行，不阻塞事件循环
+    if len(data) > limit:
+        raise HTTPException(413, f"文件超过 {limit // 1024 // 1024}MB")
     try:
         r = intake.submit(db, user, file.filename or "", data, file.content_type or "", project, client=client, gap=gap)
     except intake.IntakeError as e:
@@ -79,7 +85,8 @@ def submit(file: UploadFile = File(...), project: str = Form("", max_length=32),
 
 class WantedOut(BaseModel):
     id: int
-    label: str              # 产品 · 槽位编号
+    label: str              # #906：产品 · 交付链步骤 第 N 章（中文，不含内部编号）
+    key: str = ""           # 内部键 产品.槽位编号，只放悬停提示
     need: str               # 方法 / 实践 / 样例
     demand: int             # 需要它的在做 / 即将开工项目数
 
@@ -97,7 +104,7 @@ def list_uploads(db: Session = Depends(get_db), user: User = Depends(current_use
         mine = KbUpload.uploaded_by == user.username
         lead = _owner_queue(db, user)                     # B62：负责人另看待自己批准的去标识件
         q = q.where(or_(mine, KbUpload.id.in_(lead)) if lead else mine)
-    return [_out(u) for u in db.scalars(q)]
+    return [_out(u, db) for u in db.scalars(q)]
 
 
 @router.get("/intake/{upload_id}", response_model=UploadDetail)
@@ -110,8 +117,20 @@ def get_upload(upload_id: int, db: Session = Depends(get_db), user: User = Depen
         preview = (intake.parsed_result(up) or {}).get("chunks", [])[:PREVIEW_CHUNKS]
     else:
         preview = []
-    return UploadDetail(**_out(up).model_dump(), preview=preview,
+    return UploadDetail(**_out(up, db).model_dump(), preview=preview,
                         pending_fields=intake_draft.pending_fields(db, up.id))
+
+
+@router.delete("/intake/{upload_id}", status_code=204)
+def withdraw_upload(upload_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> None:
+    """#906 撤回投料：只限上传人（别人一律 404）；已起草条目草稿的 409。"""
+    up = db.get(KbUpload, upload_id)
+    if up is None or up.uploaded_by != user.username:
+        raise HTTPException(404, NOT_FOUND)
+    try:
+        intake.withdraw(db, up, user.username)
+    except intake.IntakeError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 # ---- 去标识 ----

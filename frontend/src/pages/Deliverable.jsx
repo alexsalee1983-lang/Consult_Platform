@@ -11,6 +11,7 @@ import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
 import D2Pack from "../components/D2Pack.jsx";   // 五期 A58
 import D3Facts from "../components/D3Facts.jsx";   // 五期 A60
+import PlanRoadmap from "../components/PlanRoadmap.jsx";   // 六期 A115
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
 import { sectionMark } from "../kbWritable.js";
@@ -295,7 +296,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
           </div>
           </div>
         ) : s.version ? (
-          <DocBody body={s.body} unresolved={unresolved} refs={false} />
+          <DocBody body={s.body} unresolved={unresolved} refs={false} paper />
         ) : (
           <div className="sub">本章还没有正文。</div>
         )}
@@ -637,6 +638,7 @@ export default function Deliverable({ code, dcode }) {
           <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
           {dcode === "D2" && <D2Pack code={code} tick={`${so.status}-${d.revision}`} onChanged={load} />}
           {dcode === "D3" && <D3Facts code={code} tick={`${so.status}-${d.revision}`} />}
+          {(dcode === "D5" || dcode === "D7") && <PlanRoadmap code={code} tick={`${so.status}-${d.revision}`} />}
           <DocFiles code={code} dcode={dcode} editable={editable} onChanged={load} />
           {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
           <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass}

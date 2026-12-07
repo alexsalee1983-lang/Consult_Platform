@@ -56,7 +56,7 @@ function Wanted({ rows, selected, onPick }) {
       <ul className="lst">
         {shown.map((w) => (
           <li key={w.id} className="sb">
-            <span>{w.label}<span className="sub"> · 缺{w.need}{w.demand ? ` · ${w.demand} 个项目要用` : ""}</span></span>
+            <span title={w.key || undefined}>{w.label}<span className="sub"> · 缺{w.need}{w.demand ? ` · ${w.demand} 个项目要用` : ""}</span></span>
             <span className="row">
               <button type="button" className="btn sm" disabled={selected === w.id} onClick={() => onPick(w)}>
                 {selected === w.id ? "已选，去投" : "补这个"}</button>
@@ -254,7 +254,7 @@ function CreateItem({ upload }) {
   return (
     <section className="pnl pad" aria-label="建知识条目">
       <h2 className="h2">建知识条目</h2>
-      <div className="sub">正文取去标识后的内容，建好后是草稿，在“审批队列”里修改、提交，经两人审核后发布。</div>
+      <div className="sub">正文取去标识后的内容，建好后是草稿；提交后由平台自动审核发布，需要专家认可的会进“我的任务”。</div>
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <label className="field"><span>标题 *（简明，不含客户信息）</span><input value={c.title} maxLength={200} onChange={set("title")} required /></label>
         <MetaForm value={m} onChange={setM} />
@@ -328,6 +328,7 @@ export default function KbIntake() {
                   <button type="button" className={selected === u.id ? "on" : undefined} onClick={() => setSelected(u.id)}>
                     <span className="sb"><span className="t">{u.filename}</span><Chip map={UPLOAD_STATUS} value={u.status} /></span>
                     <span className="sub">#{u.id} · {u.uploaded_by} · {fmtDate(u.created_at)} · {fmtSize(u.size)}</span>
+                    {u.pending_reason && <span className="sub" aria-label="待确认原因">{u.pending_reason}</span>}
                   </button>
                 </li>
               ))}
@@ -346,6 +347,7 @@ export default function KbIntake() {
               </div>
               {BUSY.has(detail.status) && <div className="sub">后台正在解析和去标识，页面会自动刷新……</div>}
               {detail.status === "failed" && <div className="err">{detail.error}</div>}
+              {detail.pending_reason && <div className="sub">为什么待确认：{detail.pending_reason}</div>}
               {detail.status === "deid_rejected" && <div className="sub">已退回，原件和解析结果已删除。</div>}
             </section>
           )}

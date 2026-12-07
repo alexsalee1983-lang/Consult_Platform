@@ -67,10 +67,11 @@ function blocks(body) {
   return out;
 }
 
-export default function DocBody({ body, unresolved = [], refs = true }) {
+// paper：六期 A126 浅色纸面（交付件预览 / 打印），默认暗色。
+export default function DocBody({ body, unresolved = [], refs = true, paper = false }) {
   const bad = new Set(unresolved);
   return (
-    <div className="doc">
+    <div className={paper ? "doc paper" : "doc"}>
       {blocks(body).map((b, i) => {
         if (b.t === "h") return <h3 key={i} className={b.level <= 2 ? "doc-h" : "doc-h3"}><Inline text={b.text} unresolved={bad} hide={!refs} /></h3>;
         if (b.t === "ul") return <ul key={i}>{b.items.map((x, j) => <li key={j}><Inline text={x} unresolved={bad} hide={!refs} /></li>)}</ul>;

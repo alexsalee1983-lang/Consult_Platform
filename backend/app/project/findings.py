@@ -10,6 +10,8 @@
 """
 from __future__ import annotations
 
+import re
+
 from collections.abc import Callable
 from typing import Any
 
@@ -49,6 +51,20 @@ def _text(v: str, n: int) -> str:
     return "" if v in EMPTY else v[:n]
 
 
+# “依据”列 = 版本 + 条款：GB/T 22239-2019 第 8.1.7.1 条、银保监办发〔2021〕141号 第 23 条（#901）
+_CLAUSE_NO = r"(?:第\s*)?\d+(?:\.\d+)*(?:\s*[条款])?"
+_BASIS = re.compile(rf"^(?P<v>.+?)(?<!第)\s+(?P<c>{_CLAUSE_NO}(?:\s*(?:[、，,；;]|和|及)\s*{_CLAUSE_NO})*(?:\s+\S.*)?)$")
+
+
+def split_basis(cell: str) -> tuple[str, str]:
+    """依据单元格拆成（条款, 版本）；拆不出或版本超长时整格当条款、版本留空。"""
+    text = _text(cell, 200).strip()
+    m = _BASIS.match(text)
+    if m is None or len(m["v"]) > TEXT_FIELDS["basis_version"]:
+        return text[:TEXT_FIELDS["basis_clause"]], ""
+    return m["c"][:TEXT_FIELDS["basis_clause"]], m["v"]
+
+
 def parse_gap(text: str) -> list[dict[str, Any]]:
     """差距分析表 → 发现字段（表头见 agents/roles/compliance-basis.md 输出规范）。"""
     scores = {s["domain"]: s for s in assessment.parse(text)["scores"]}
@@ -77,7 +93,7 @@ def parse_gap(text: str) -> list[dict[str, Any]]:
             out.append({"control_code": _text(cell["control_code"], 64), "domain": domain,
                         "item": _text(cell["item"], 200), "current": _text(cell["current"], 500),
                         "evidence_refs": [x.strip()[:32] for x in ev if x.strip() not in EMPTY],
-                        "basis_clause": _text(cell["basis"], 120), "conclusion": c, "agent_conclusion": c,
+                        **dict(zip(("basis_clause", "basis_version"), split_basis(cell["basis"]))), "conclusion": c, "agent_conclusion": c,
                         "risk": _text(cell["risk"], 500),
                         "impact": cell["impact"] if cell["impact"] in assessment.LEVELS else "",
                         "likelihood": cell["likelihood"] if cell["likelihood"] in assessment.LEVELS else "",

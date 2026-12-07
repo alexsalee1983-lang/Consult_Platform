@@ -64,12 +64,34 @@ def wanted(db: Session) -> list[dict]:
     """“现在最缺”：仍开着、投料能补的缺口按统一紧迫度取前 3（B70 对账缺口，gap_loop 落表）；只给缺口键，不含项目信息。"""
     rows = db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.need.in_(WANTED_NEEDS))
                       .order_by(KbGap.score.desc(), KbGap.demand.desc(), KbGap.id).limit(WANTED_MAX))
-    return [{"id": g.id, "label": gap_label(g.gap_key), "need": g.need, "demand": g.demand} for g in rows]
+    return [{"id": g.id, "label": gap_label(g.gap_key), "key": gap_internal(g.gap_key), "need": g.need,
+             "demand": g.demand} for g in rows]
+
+
+CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
+
+
+def gap_internal(key: str) -> str:
+    """内部键（只放悬停提示）：产品.槽位编号。"""
+    parts = key.split(":", 2)
+    return f"{parts[1]}.{parts[2]}" if key.startswith("slot:") and len(parts) == 3 else key
 
 
 def gap_label(key: str) -> str:
+    """#906：顾问看得懂的名称——产品 · 交付链第几步 步骤名 第 N 章（N 取槽位 chapter 的 chN）；不出内部编号。"""
     parts = key.split(":", 2)
-    return f"{parts[1]} · {parts[2]}" if key.startswith("slot:") and len(parts) == 3 else key
+    if not (key.startswith("slot:") and len(parts) == 3):
+        return key
+    from ..products import config
+
+    prod = config.catalog().products.get(parts[1])
+    for step in prod.chain if prod else ():
+        for s in step.slots:
+            if str(s.get("id", "")) == parts[2]:
+                num = CIRCLED[step.number - 1] + " " if 1 <= step.number <= len(CIRCLED) else ""
+                ch = re.search(r"\.ch(\d+)$", str(s.get("chapter", "")))
+                return f"{parts[1]} · {num}{step.name}" + (f" 第 {ch.group(1)} 章" if ch else "")
+    return f"{parts[1]} · 未登记章节"
 
 
 def clean_filename(name: str) -> str:
@@ -196,3 +218,47 @@ def _ocr_screen(db: Session, up: KbUpload, doc: parse.ParsedDoc) -> bool:
     audit.record(db, actor=up.uploaded_by, action="kb.ocr", result="blocked", reason=reason, categories=kinds,
                  upload_id=up.id, **stats)
     return False
+
+
+def withdraw(db: Session, up: KbUpload, actor: str, reason: str = "uploader") -> None:
+    """#906 撤回投料（冒烟测试收尾、上传人撤回）：删原件、解析结果、去标识结果和报告，再删记录。
+    已起草条目草稿的不能撤回（409，草稿在知识条目里处理）。审计只记编号、状态和删除对象数。"""
+    from ..models import KbDeidReport, KbVersion
+
+    if db.scalar(select(KbVersion.id).where(KbVersion.upload_id == up.id).limit(1)):
+        raise IntakeError(409, "这份投料已自动起草条目草稿，不能撤回；请在知识条目草稿里处理")
+    reports = list(db.scalars(select(KbDeidReport).where(KbDeidReport.upload_id == up.id)))
+    keys = [k for k in [up.object_key, up.parsed_key, *(r.deid_key for r in reports)] if k]
+    for k in keys:
+        storage.delete(AREA, k)
+    uid, status = up.id, up.status
+    for r in reports:
+        db.delete(r)
+    db.flush()
+    db.delete(up)
+    db.commit()
+    audit.record(db, actor=actor, action="kb.intake_withdraw", result="allowed", upload_id=uid, status=status,
+                 deleted_objects=len(keys), reason=reason)
+
+
+def purge(db: Session, filename: str, uploader: str, actor: str, dry_run: bool = False) -> tuple[list[int], list[int]]:
+    """#906 运维一次性清理（试用机冒烟残留）：按文件名 + 上传人逐份撤回；返回（已清理, 已起草跳过）。"""
+    rows = list(db.scalars(select(KbUpload).where(KbUpload.filename == filename, KbUpload.uploaded_by == uploader)
+                           .order_by(KbUpload.id)))
+    done, kept = [], []
+    for up in rows:
+        if dry_run:
+            from ..models import KbVersion
+
+            drafted = db.scalar(select(KbVersion.id).where(KbVersion.upload_id == up.id).limit(1))
+            (kept if drafted else done).append(up.id)
+            continue
+        try:
+            uid = up.id
+            withdraw(db, up, actor, reason="purge")
+            done.append(uid)
+        except IntakeError:
+            db.rollback()
+            kept.append(up.id)
+    return done, kept
+

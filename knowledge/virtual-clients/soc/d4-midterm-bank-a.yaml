@@ -1,0 +1,106 @@
+# 六期 A113 配套（#853）：虚拟客户 BANK-A × SOC 的 D4 文稿型骨架、中期汇报抽页与 ⑬ 回流素材。全部虚构，只写受访角色，
+# 不含口令、密钥、IP、拓扑、漏洞细节、业务数据或个人信息样本。用于 tests/test_d4_midterm_bank_a.py，也可在测试环境照着录入走查。
+# 与 A112 素材（gap-judgement-bank-a.yaml，PR #846）同一套发现编号 F-01～F-20；这里只收进附录发现表的 12 张发现卡（不符合 / 部分符合）。
+# chapters：D4 章节。kb 取 kb_writable.STATUS_LABEL 的键（writable 可写 / weak 把握不大 / blocked 不能写 / grey 需求未定义）；
+#   writable 章给“知识可写点”（可引的依据或公司做法，条款号写成“第 x 条”）；weak / blocked 章只出骨架（小标题 + 待补），不硬写正文；
+#   pending 是该章“待你处理”（只放人要做的事）。
+# appendix：附录发现表；风险等级 = 影响 × 可能性（analysis_desk.rule_priority）；heatmap 为期望的影响 × 可能性计数。
+# midterm：中期汇报 PPT 由 D4 抽页——结论、热力图、前 5 项高风险（排序：风险等级高者先，同级不符合先于部分符合，再按发现编号）、请您确认。
+# feedback：⑬ 回流，四类各至少 2 条：accept 接受 / reject 不接受补证 / reword 改措辞（口径进定制项，口径类）/ new_chapter 新章转变更单。
+# expected：回流确认后 D4 客户确认版的变化与下游需更新标记。
+# 资质边界：这是差距分析、符合性初判与整改建议素材，不是任何测评或认证的判定。
+client: BANK-A
+product: SOC
+tier: standard
+industry: 银行
+service: SOC 运营体系设计
+deliverable: D4
+
+chapters:
+- seq: 1
+  title: 执行摘要
+  kb: writable
+  points: [差距分析范围与方法（访谈、资料、现场观察三类证据）, 总体符合性初判分布, 前 5 项高风险发现与整改方向]
+  pending: [核对执行摘要里的高风险条数与附录发现表一致]
+- seq: 2
+  title: 评估范围与方法
+  kb: writable
+  points: [评估维度取 SOC 控制项清单 v0 的四个能力域, 证据编号规则（D 资料、I 访谈、O 观察）, 符合性初判四档与证据不足的处理]
+  pending: []
+- seq: 3
+  title: 组织与人员现状与差距
+  kb: writable
+  points: [GB/T 22239-2019 第 8.1.7.1 条（岗位设置）, 银保监办发〔2021〕141号 第 23 条（外包持续监督）, 公司做法：分析岗 AB 角]
+  findings: [F-01, F-03, F-04, F-05]
+  pending: [F-04 依据未挂，补依据或标知识勉强]
+- seq: 4
+  title: 运营流程现状与差距
+  kb: writable
+  points: [GB/T 22239-2019 第 8.1.10.12 条（事件处置）, 中国人民银行业务领域网络安全事件报告管理办法（2025）第 15 条（报送时限）]
+  findings: [F-07, F-08, F-10, F-11]
+  pending: [F-10 依据未挂，补依据或标知识勉强]
+- seq: 5
+  title: 技术平台与数据源现状与差距
+  kb: writable
+  points: [GB/T 22239-2019 第 8.1.5.2 条（集中管控）, 商业银行业务连续性监管指引（2011）第 61 条（渠道监测）]
+  findings: [F-12, F-17]
+  pending: []
+- seq: 6
+  title: 度量与改进现状与差距
+  kb: weak
+  skeleton: [指标体系现状, 指标口径一致性, 向管理层汇报机制, 待补：度量指标的公司做法与行业对标]
+  findings: [F-18, F-20]
+  pending: [本章知识把握不大，只出骨架：补公司度量做法或标“待专家复核”]
+- seq: 7
+  title: 同业对标
+  kb: blocked
+  skeleton: [对标维度, 待补：同业 SOC 运营对标资料（知识库暂无可用条目）]
+  pending: [知识库没有可写内容，本章不写正文：提知识缺口或删去本章]
+
+appendix:
+- {fid: F-01, control: SOC.ORG.01, domain: 组织与人员, item: 值班、分析、处置岗位职责书面明确且与在岗一致, label: 部分符合, impact: 中, likelihood: 中, risk_level: 中, recommendation: 补齐分析岗编制并明确 AB 角}
+- {fid: F-03, control: SOC.ORG.03, domain: 组织与人员, item: 排班覆盖约定时段且非工作时间有升级责任人, label: 不符合, impact: 高, likelihood: 高, risk_level: 高, recommendation: 建立夜间值守或外包远程值守并设升级责任人}
+- {fid: F-04, control: SOC.ORG.04, domain: 组织与人员, item: 内外部团队分工与交接界面书面约定, label: 部分符合, impact: 中, likelihood: 中, risk_level: 中, recommendation: 补签交接界面说明并纳入合同附件}
+- {fid: F-05, control: SOC.BNK.04, domain: 组织与人员, item: 外包运营服务过程持续监督, label: 部分符合, impact: 高, likelihood: 中, risk_level: 高, recommendation: 建立外包服务抽查与考核}
+- {fid: F-07, control: SOC.PRC.02, domain: 流程, item: 事件处置与升级时限, label: 不符合, impact: 中, likelihood: 中, risk_level: 中, recommendation: 按事件级别量化升级时限并纳入考核}
+- {fid: F-08, control: SOC.PRC.03, domain: 流程, item: 威胁情报接入并用于研判, label: 部分符合, impact: 中, likelihood: 低, risk_level: 低, recommendation: 建立情报转检测用例的流程}
+- {fid: F-10, control: SOC.PRC.05, domain: 流程, item: 重大事件复盘与年度演练, label: 部分符合, impact: 中, likelihood: 中, risk_level: 中, recommendation: 重大事件一律复盘并跟踪改进项}
+- {fid: F-11, control: SOC.BNK.03, domain: 流程, item: 安全事件按监管时限报送, label: 不符合, impact: 高, likelihood: 中, risk_level: 高, recommendation: 编制报送时限清单并纳入处置流程}
+- {fid: F-12, control: SOC.TEC.01, domain: 技术平台与数据源, item: 关键数据源接入覆盖, label: 部分符合, impact: 中, likelihood: 中, risk_level: 中, recommendation: 分批接入办公终端日志}
+- {fid: F-17, control: SOC.BNK.02, domain: 技术平台与数据源, item: 交易与渠道异常监测, label: 不符合, impact: 高, likelihood: 高, risk_level: 高, recommendation: 建立交易与渠道异常的自动化监测}
+- {fid: F-18, control: SOC.MET.01, domain: 度量与改进, item: 运营指标体系, label: 部分符合, impact: 低, likelihood: 低, risk_level: 低, recommendation: 增加平均研判与处置时长指标}
+- {fid: F-20, control: SOC.BNK.05, domain: 度量与改进, item: 重要业务连续性监测指标, label: 部分符合, impact: 中, likelihood: 中, risk_level: 中, recommendation: 统一重要业务中断预警指标口径}
+
+heatmap:   # 影响 → 可能性 → 条数
+  高: {高: 2, 中: 2, 低: 0}
+  中: {高: 0, 中: 6, 低: 1}
+  低: {高: 0, 中: 0, 低: 1}
+
+midterm:
+  conclusion: 本次差距分析覆盖 20 个评估项，符合性初判为部分符合及不符合的共 12 项，其中高风险 4 项，集中在夜间值守、监管报送和渠道异常监测。
+  top5: [F-03, F-11, F-17, F-05, F-07]
+  please_confirm:
+  - {key: M1, ask: 发现口径：12 项差距的现状描述是否与贵行实际一致, suggested: 一致, source: D4 附录发现表}
+  - {key: M2, ask: 风险等级：4 项高风险的排序是否认可, suggested: 认可, source: 影响 × 可能性规则}
+  - {key: M3, ask: 证据不足项（特权账号异常行为监测）是否补充资料, suggested: 两周内补充, source: A112 判定清单}
+  - {key: M4, ask: 方案阶段优先处理的领域, suggested: 夜间值守与监管报送, source: 前 5 项高风险}
+  - {key: M5, ask: D4 客户确认版的确认人与确认方式, suggested: 安全负责人邮件确认, source: A69 客户确认记录}
+
+feedback:
+- {key: R1, kind: accept, target: F-03, client_said: 夜间值守问题属实，同意按高风险处理, d4_change: 无, stale: []}
+- {key: R2, kind: accept, target: F-11, client_said: 报送时限清单确实缺失，同意整改方向, d4_change: 无, stale: []}
+- {key: R3, kind: reject, target: F-17, client_said: 渠道异常已有业务侧监测报表，不认可不符合, d4_change: 该项暂挂待补证，补证前不改判定, evidence_ask: 请提供近三个月渠道异常监测报表的样式与处理记录（去标识）, stale: []}
+- {key: R4, kind: reject, target: F-05, client_said: 外包月报行内有专人复核，不认可只靠服务商自报, d4_change: 该项暂挂待补证，补证前不改判定, evidence_ask: 请提供行内复核外包月报的记录或考核表样式（去标识）, stale: []}
+- {key: R5, kind: reword, target: F-07, client_said: 不要写“升级时限未量化”，改为“升级时限尚待细化”, d4_change: 现状描述按新口径改写, customization: 口径类, stale: [D5, D7, D8]}
+- {key: R6, kind: reword, target: 全文, client_said: 报告里“外包服务商”统一称“运营服务合作方”, d4_change: 全文用语替换, customization: 口径类, stale: [D5, D7, D8]}
+- {key: R7, kind: new_chapter, target: 新章, client_said: 希望增加一章云上业务的安全运营现状, d4_change: 不在本次范围，不加章, change_order: 云上安全运营现状评估, stale: []}
+- {key: R8, kind: new_chapter, target: 新章, client_said: 希望增加数据安全监测专章, d4_change: 不在本次范围，不加章, change_order: 数据安全监测现状评估, stale: []}
+- {key: R9, kind: accept, target: F-12, client_said: 同意分批接入，但第一批先接入营业网点终端, d4_change: 整改方向补“先接入营业网点终端”, stale: [D5, D7, D8]}
+
+expected:
+  confirmed_version: D4 客户确认版
+  accepted: [F-03, F-11, F-12]
+  awaiting_evidence: [F-17, F-05]
+  customizations: 2
+  change_orders: 2
+  stale: [D5, D7, D8]

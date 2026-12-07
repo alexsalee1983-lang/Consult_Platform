@@ -63,7 +63,7 @@ export function hasRole(user, role) {
   return (user?.roles || []).includes(role);
 }
 
-// 知识专家、知识管理员：能看审批队列、知识地图，能编辑和审核知识条目
+// 知识专家、知识管理员：能进知识中心（健康总览、投料箱），能编辑和认可知识条目
 export function isKnowledge(user) {
   return hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
 }

@@ -6,7 +6,8 @@ import secrets
 from sqlalchemy import select
 
 from app.core.db import SessionLocal
-from app.kb import control_link, importer
+from app.kb import control_link, importer, link_pool
+from app.kb.items import CONTROL_IDS_MAX
 from app.kb.files import parse_entry
 from app.models import KbItem, KbItemLabel, User
 
@@ -246,3 +247,19 @@ def test_job_handler_runs_a_batch(model):  # noqa: F811
             break
     with SessionLocal() as db:
         assert key not in {i.import_key for i, _ in control_link.pending(db)}
+
+
+def test_cap_keeps_every_product_by_strength():
+    """#948：映射超过上限时不能按字母序截（22239 8.1.10.12 映射 25 个，IRE 排前把 SOC 全挤掉）。"""
+    got = control_link.suggest("GB/T 22239-2019 8.1.10.12 安全事件处置", "## GB/T 22239-2019 8.1.10.12 安全事件处置",
+                               ref_document="信息安全技术 网络安全等级保护基本要求", ref_code="GB/T 22239-2019")
+    assert len(got) == CONTROL_IDS_MAX and got == sorted(got)
+    assert "SOC.PRC.02" in got
+    assert {c.split(".", 1)[0] for c in got} >= {"SOC", "IRE"}
+
+
+def test_relink_fingerprint_tracks_link_rule(monkeypatch):
+    """挂法规则改了（RULE 换号）指纹要变，relink 才会给已被截过的条目重挂。"""
+    before = link_pool.fingerprint()
+    monkeypatch.setattr(control_link, "RULE", control_link.RULE + "-x")
+    assert link_pool.fingerprint() != before
