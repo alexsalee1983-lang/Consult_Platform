@@ -22,10 +22,21 @@ export function kbLineText(line) {
   return `${kb} · 客户资料：${line.client_missing} 项未到`;
 }
 
+// 点开到健康总览：带本项目产品、行业、地域，cell=产品:控制域 直接打开 ⛔ 最多的格子（后端 focus_cell）
 export function kbLineLink(line) {
   const q = new URLSearchParams({ product: line.product });
   if (line.industry) q.set("industry", line.industry);
+  if (line.region) q.set("region", line.region);
+  if (line.cell) q.set("cell", line.cell);
   return `/kb/health?${q}`;
+}
+
+// A91：本项目近期可写率（项目实际行业 × 地域，B70 对账）；需求未定义或算不出时不显示
+const RATE_COLOR = { ok: "var(--ok)", amber: "var(--amber)", crim: "var(--crim)" };
+export function kbLineRate(line) {
+  if (!line?.defined || line.rate === null || line.rate === undefined) return null;
+  const tone = line.rate >= 80 ? "ok" : line.rate >= 50 ? "amber" : "crim";   // 同 kbHealth.rateTone
+  return { pct: line.rate, color: RATE_COLOR[tone], text: `近期可写率 ${line.rate}%` };
 }
 
 // 六期 A101 知识预检：缺口推入导入计划的回显（后端 app/project/kb_precheck.py）
