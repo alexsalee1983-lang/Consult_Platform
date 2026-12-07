@@ -54,9 +54,10 @@ def intake(code: str, files: list[UploadFile] | None = File(default=None), db: S
         raise HTTPException(413, f"一次最多拖入 {MAX_FILES} 份")
     batch: list[tuple[str, bytes, str]] = []
     for f in files or []:
-        data = f.file.read(parse.MAX_BYTES + 1)
-        if len(data) > parse.MAX_BYTES:
-            raise HTTPException(413, f"文件超过 {parse.MAX_BYTES // 1024 // 1024}MB")
+        limit = parse.max_bytes()
+        data = f.file.read(limit + 1)
+        if len(data) > limit:
+            raise HTTPException(413, f"文件超过 {limit // 1024 // 1024}MB")
         batch.append((f.filename or "", data, f.content_type or ""))
     try:
         return svc.intake_files(db, user, p, batch)
