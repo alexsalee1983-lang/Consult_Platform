@@ -153,7 +153,7 @@ export default function InterviewPlan({ code }) {
 
       {tab === "outline" && (
         <>
-          {!outline?.cards?.length && <EmptyState title="还没有提纲">产品角色模板和 D2 议程就绪后自动生成，不需要手写。</EmptyState>}
+          {!outline?.cards?.length && <EmptyState title="还没有提纲">产品角色模板和调研包议程就绪后自动生成，不需要手写。</EmptyState>}
           {(outline?.cards || []).map((c) => (
             <div key={c.role} className="pnl pad" aria-label={`提纲 ${c.role}`} style={{ gap: 4 }}>
               <div className="sb">

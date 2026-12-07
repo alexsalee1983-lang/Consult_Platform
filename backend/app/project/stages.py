@@ -46,6 +46,7 @@ from . import deliverables as dsvc
 from . import export as export_svc
 from . import export_pptx
 from .export import STATUS_NAMES, TZ, ExportError, _xml_safe
+from .node_names import file_label
 
 LAST = PHASES.index("验收")
 STAGE_ALIAS = {"落地辅导": "汇报"}
@@ -351,7 +352,7 @@ def stage_pack(db: Session, user: User, p: Project, phase: str) -> Pack:
                 continue
             z.writestr(r.filename, r.data)
             words += 1
-            manifest.append(f"{d.code}：{r.filename}（{STATUS_NAMES.get(d.status, d.status)}）")
+            manifest.append(f"{file_label(d.code, d.title)}：{r.filename}（{STATUS_NAMES.get(d.status, d.status)}）")
         if not items:
             manifest.append("本段没有交付件")
         z.writestr("清单.txt", "\n".join(manifest) + "\n")

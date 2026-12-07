@@ -4,9 +4,9 @@ import { notifyTodos } from "../cockpit/view.js";
 import { EmptyState } from "./kit.jsx";
 
 // 六期 A114 方案取舍（问答型，示意 36 ⑭）：先列已知约束（会议回流、定制项、决定记录），
-// 逐题 Agent 给 2～3 个选项与利弊并标推荐；点选项先看对 D5 测算 / D6 制度清单 / D7 项目包的影响预览（不落库），
+// 逐题 Agent 给 2～3 个选项与利弊并标推荐；点选项先看对目标方案测算 / 制度清单 / 路线图项目包的影响预览（不落库），
 // 可写一句理由再选定。规则与出题见 backend/app/project/tradeoffs.py。
-const TARGETS = [["D5", "D5 测算"], ["D6", "D6 制度清单"], ["D7", "D7 项目包"]];
+const TARGETS = [["D5", "目标方案测算"], ["D6", "制度清单"], ["D7", "路线图项目包"]];
 
 function Question({ code, q, onDone }) {
   const [pick, setPick] = useState("");

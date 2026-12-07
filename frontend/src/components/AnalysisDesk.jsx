@@ -5,6 +5,7 @@ import { deskCounts, notifyTodos } from "../cockpit/view.js";
 import CockpitDesk from "./CockpitDesk.jsx";
 import ConfirmCard from "./ConfirmCard.jsx";
 import { EmptyState } from "./kit.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 分析页专家判断台（五期 A74，负责人 12-02）：只放专家要做的判断，Agent 与后台工作不上页面。
 // 版式按 A75 统一：状态一行 → 待你做（六类判断 + 签 D3/D4 入口）→ 判断记录默认折叠。
@@ -132,7 +133,7 @@ export default function AnalysisDesk({ code }) {
         {v.sign.filter((s) => s.exists).map((s) => (
           <Link key={s.code} className={s.blocking || s.status === "signed" ? "btn" : "btnp"} to={dpage(code, s.code)}
             style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
-            {s.status === "signed" ? `查看已签 ${s.code}` : `签 ${s.code}`}{s.blocking && s.status !== "signed" ? `（还有 ${s.blocking} 项判断）` : ""}
+            {s.status === "signed" ? `查看已签的${delivName(s.code, s.title)}` : `签${delivName(s.code, s.title)}`}{s.blocking && s.status !== "signed" ? `（还有 ${s.blocking} 项判断）` : ""}
           </Link>
         ))}
       </div>

@@ -198,6 +198,7 @@ def test_export_all_zip(proj, model, monkeypatch):  # noqa: F811
     assert f"project:{code}/exports/D6-files-{jid}.zip" in objs
     r = c.get(f"/api/projects/{code}/deliverables/D6/files/export/{jid}/download")
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert "%E2%91%AF" in r.headers["content-disposition"] and "-D6-" not in r.headers["content-disposition"]  # ⑯，#920
     names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
     assert len([n for n in names if n.endswith(".docx")]) == 12 and "清单.txt" in names
     assert any("安全运营管理办法" in n and n.endswith("-草稿.docx") for n in names)

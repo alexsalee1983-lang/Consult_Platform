@@ -347,7 +347,7 @@ test("D3 批量签：只能勾选门禁 0 问题的，签后逐份回报", async
   const c = await render(<Deliverable code="BANK-A" dcode="D3" />);
   expect(c.textContent).toContain("对内交付件，不要求写签分离");
   expect([...c.querySelectorAll('[aria-label="现在要你做"] button')].some((b) => b.textContent === "核对并签署")).toBe(true);
-  const boxes = c.querySelectorAll('section[aria-label="D3 批量签"] input[type=checkbox]');
+  const boxes = c.querySelectorAll('section[aria-label="调研事实清单批量签"] input[type=checkbox]');
   expect(boxes[1].disabled).toBe(true);
   await act(async () => { boxes[0].click(); });
   const btn = [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith("签署选中的"));
@@ -730,7 +730,7 @@ test("交付件页 A35③：切到 PPT 选页选元素改要点，切到 Excel �
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(why, "客户已有夜班外包合同"); why.dispatchEvent(new Event("input", { bubbles: true })); });
   await act(async () => { btn.click(); });
   expect(sent[1]).toEqual(["row", "F-01", { action: "priority", priority: "中", reason: "客户已有夜班外包合同" }]);
-  expect(xl.textContent).toContain("同步到 D4 第 1 章");
+  expect(xl.textContent).toContain("同步到 差距分析报告 第 1 章");
 });
 
 // ---- 四期 A35② 选中一段给 2～3 种改法 ----
@@ -895,7 +895,7 @@ test("输入分层状态：合同核对且授权签齐为已完成；D2 未发�
   const none = inputStages({ intake: INTAKE, evs: [], packs: [], d2: { error: "D2 未发布" }, selfevals: [] });
   expect(none.gate.st).toBe("todo");
   expect(none.stages.map((x) => x.st)).toEqual(["doing", "todo", "todo"]);
-  expect(none.stages[2].tip).toBe("待 D2 发布");
+  expect(none.stages[2].tip).toBe("待调研包发布");
   expect(inputStages({ intake: { ...checked, gate1: { missing: ["附件三"] } } }).stages[0].st).toBe("doing");
 });
 
@@ -912,12 +912,12 @@ test("输入页分层竖排：流程条含 D2 关口；合同已完成收起可�
   const c = await render(<InputPage code="BANK-A" />);
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const flow = c.querySelector('nav[aria-label="输入分层"]');
-  expect([...flow.querySelectorAll("b")].map((b) => b.textContent)).toEqual(["合同", "D2 调研包", "场前回收", "现场访谈"]);
+  expect([...flow.querySelectorAll("b")].map((b) => b.textContent)).toEqual(["合同", "调研包", "场前回收", "现场访谈"]);
   expect(flow.querySelector('a[href="/project/BANK-A/deliverables/D2"]')).toBeTruthy();
   const st = [...c.querySelectorAll("section.in-stage")];
   expect(st.map((x) => x.getAttribute("aria-label"))).toEqual(["第 1 层 · 合同", "第 2 层 · 场前回收", "第 3 层 · 现场访谈"]);
   expect(st[1].textContent).toContain("先完成第 1 层");
-  expect(st[1].textContent).toContain("先发布 D2 调研包：D2 调研包还没有发布");
+  expect(st[1].textContent).toContain("先发布调研包：D2 调研包还没有发布");
   expect(st[1].textContent).toContain("管理办法");
   expect(st[1].textContent).not.toContain("值守访谈");
   expect(st[2].textContent).toContain("值守访谈");

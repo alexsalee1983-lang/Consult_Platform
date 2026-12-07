@@ -477,6 +477,19 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
     return out
 
 
+def _review_routes(db: Session, opts: tuple, assigned: dict[int, str], pools: dict[str, list[str]]
+                   ) -> list[tuple[KbVersion, set[str], bool, list[tuple[str, str, str]]]]:
+    """#982：待审版本逐条的作者、是否允许自审、还差哪些角色审及轮转到谁；与看的人无关，shared_reads 里多人共用一次。"""
+    out = []
+    for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
+        done = {r.review_role for r in v.reviews if r.decision == "approve"}
+        authors = rv._authors(v)
+        todo = [(role, need, (assigned.get(v.id) if role == "content" else "") or pick(v.id, authors, pools[need]))
+                for role, need in rv.ROLE_OF.items() if role in rv.required_roles(v) and role not in done]
+        out.append((v, authors, rv.self_review_allowed(v), todo))
+    return out
+
+
 def collect(db: Session, user: User, routed: bool = False) -> list[Task]:
     """我的任务清单：知识待办按批次聚合后的卡片（清单、角标用）；routed 见 collect_items。"""
     out = _group_kb(collect_items(db, user, routed))
@@ -549,15 +562,13 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
 
         assigned = _once(db, "assigned", lambda: assignee_map(db)) if KNOWLEDGE_EXPERT in roles else {}
         pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
-        for v in _once(db, "in_review", lambda: list(db.scalars(select(KbVersion).where(KbVersion.status == "in_review")
-                                                                   .options(*opts)))):
-            done = {r.review_role for r in v.reviews if r.decision == "approve"}
-            mine = me in rv._authors(v) and not rv.self_review_allowed(v)
-            for role, need in rv.ROLE_OF.items():
-                if role in rv.required_roles(v) and need in roles and role not in done:
+        for v, authors, self_ok, todo in _once(db, ("in_review_routes", bool(assigned)), lambda: _review_routes(
+                db, opts, assigned, pools)):        # #982：每条待审的作者、待办角色、轮转人与人无关，只算一次
+            mine = me in authors and not self_ok
+            for role, need, who in todo:
+                if need in roles:
                     if role == "content" and assigned.get(v.id, me) != me:
                         continue                    # 四期 B44④：按专长派给别人的照旧不进本人待办
-                    who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
                     if routed and who != me:        # A84：按人分派，不全员广播
                         continue
                     other = "知识专家" if need == KNOWLEDGE_EXPERT else "知识管理员"
@@ -566,16 +577,16 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         if KNOWLEDGE_EXPERT in roles:
             current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
                        .where(KbItem.retired.is_(False)).options(*opts))
-            for v in _once(db, "sample", lambda: list(db.scalars(
-                    current.where(KbVersion.sample_state.in_(("pending", "failed")))))):
-                if not routed or pick(v.id, rv._authors(v) | approval_sample.approvers(v),   # B72：不派回采纳人
-                                      pools[KNOWLEDGE_EXPERT]) == me:
+            for v, who in _once(db, "sample", lambda: [   # #982：轮转人与人无关，只算一次
+                    (v, pick(v.id, rv._authors(v) | approval_sample.approvers(v), pools[KNOWLEDGE_EXPERT]))  # B72：不派回采纳人
+                    for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed"))))]):
+                if not routed or who == me:
                     tasks.append(_kb_task("sample", v, usage,
                                           "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
-            for v in _once(db, "recheck", lambda: list(db.scalars(
+            for v, who in _once(db, "recheck", lambda: [(v, recheck_assignee(v, pools[KNOWLEDGE_EXPERT])) for v in db.scalars(
                     current.where(KbVersion.recheck_state.in_(("pending", "failed"))
-                                  | KbVersion.single_review.is_(True))))):
-                if not routed or recheck_assignee(v, pools[KNOWLEDGE_EXPERT]) == me:
+                                  | KbVersion.single_review.is_(True)))]):
+                if not routed or who == me:
                     tasks.append(_kb_task("recheck", v, usage,
                                           "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
                                           v.recheck_at or v.published_at))

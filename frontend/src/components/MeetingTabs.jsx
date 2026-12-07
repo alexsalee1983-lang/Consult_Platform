@@ -24,7 +24,7 @@ export function tally(items = []) {
 }
 
 function Meter({ t }) {
-  const seg = [["已定", t.done, "var(--ok)"], ["待定", t.pending, "var(--vio)"]];
+  const seg = [["已定", t.done, "var(--ok)"], ["待定", t.pending, "var(--amber)"]];
   return (
     <div aria-label="会上进度" style={{ minWidth: 220 }}>
       <div className="bar" style={{ display: "flex", height: 6 }}>

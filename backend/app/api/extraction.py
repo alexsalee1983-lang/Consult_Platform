@@ -5,7 +5,6 @@ POST /api/extraction/questions/{id}/answer   回答：过机密级检测后投�
 POST /api/extraction/questions/{id}/skip     跳过
 POST /api/extraction/questions/{id}/endorse  五期 B46：静默萃取候选做法一键认可（原样投料进 B17）；开关 SILENT_MINING 关 404，
                                              不是静默萃取的题 409
-GET  /api/extraction/stats                   各状态计数与跳过率
 开关 F4_REVISION_MINING 关（默认）或生产环境一律 404。别人的题、不存在的题 404；已收尾 409。
 """
 from fastapi import APIRouter, Depends, HTTPException
@@ -66,8 +65,3 @@ def endorse(qid: int, db: Session = Depends(get_db), user: User = Depends(curren
     except svc.ExtractionError as e:
         raise HTTPException(e.status, str(e)) from e
 
-
-@router.get("/stats")
-def stats(db: Session = Depends(get_db)) -> dict:
-    _on()
-    return svc.stats(db)
