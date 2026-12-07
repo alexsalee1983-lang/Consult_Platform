@@ -100,7 +100,7 @@ export default function SelfEval({ code, packs }) {
         平台不对外发信，只记发出时间；到期前一天、当天提醒你，逾期 2 天升级项目经理。答卷在本机解密，口令不上传。
       </div>
       {error && <div className="err sub">{error}</div>}
-      {ok && <div className="sub" style={{ color: "var(--ok)" }}>{ok}</div>}
+      {ok && <div className="sub ok-msg">{ok}</div>}
       {extras.length > 0 && (
         <div className="sub">
           <span className="cap">备注与表外内容（未入答案池，请判断是否在调研助手代录或现场追问）</span>

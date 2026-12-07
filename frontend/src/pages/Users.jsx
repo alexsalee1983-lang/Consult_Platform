@@ -111,7 +111,7 @@ function CreateForm({ onCreated, onCancel }) {
           <label className="field" style={{ minWidth: 220 }}>
             <span>用户名（字母开头，可含数字 . _ -）</span>
             <input value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value.trim() }))} autoFocus required />
-            {form.username && !validName && <span className="sub" style={{ color: "var(--crim)" }}>用户名格式不对</span>}
+            {form.username && !validName && <span className="sub err">用户名格式不对</span>}
           </label>
           <label className="field" style={{ minWidth: 220 }}>
             <span>姓名</span>

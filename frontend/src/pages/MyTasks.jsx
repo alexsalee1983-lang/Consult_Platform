@@ -253,7 +253,7 @@ export default function MyTasks() {
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
-        <span>本周 AI 已自动办完 <b className="mono" style={{ color: "var(--ok)" }}>{d.auto_done}</b> 项</span>
+        <span>本周 AI 已自动办完 <b className="mono ok-msg">{d.auto_done}</b> 项</span>
       </div>
       <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
         <div className="row" role="group" aria-label="项目 / 知识" style={{ gap: 6 }}>

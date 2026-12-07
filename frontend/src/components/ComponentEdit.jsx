@@ -6,7 +6,7 @@ import PptReturn from "./PptReturn.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 export const COMPONENTS = [["word", "Word 报告"], ["pptx", "PPT 汇报"], ["xlsx", "Excel 发现表"]];
-const STATUS_CLS = { 需更新: "c-a", 人工定稿: "c-ok" };
+const STATUS_CLS = { 需更新: "c-a", 人工定稿: "c-g" };
 const KIND_NAME = { title: "标题", point: "要点", chart: "图表", footnote: "脚注", notes: "讲稿" };
 
 export function ComponentSwitch({ value, onChange }) {

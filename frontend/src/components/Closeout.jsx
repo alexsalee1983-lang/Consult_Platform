@@ -221,7 +221,7 @@ export default function Closeout({ p, onChange }) {
               onChange={(e) => setReason(e.target.value)} />
           </label>
           {step === 2 && (
-            <div className="sub" style={{ color: "var(--crim)" }}>
+            <div className="sub err">
               确认{KIND_NAME[kind]}？将停止自动推进、关闭全部待办确认卡，保留期从今天起算并生成删除计划，随后进入结项复盘（可选“本项目无可沉淀”），此操作不能撤销。
             </div>
           )}

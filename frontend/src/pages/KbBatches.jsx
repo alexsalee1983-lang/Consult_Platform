@@ -146,7 +146,7 @@ export default function KbBatches() {
                       <td>{b.name}{b.source === "cli" && <span className="chip c-n" style={{ marginLeft: 6 }}>命令行</span>}
                         {b.job_id && <span className="mono sub" style={{ marginLeft: 6 }}>#{b.job_id}</span>}</td>
                       <td><span className={`chip ${cls}`}>{label}</span>
-                        {b.error && <div className="sub" style={{ color: "var(--crim)" }}>{b.error}</div>}</td>
+                        {b.error && <div className="sub err">{b.error}</div>}</td>
                       <td className="mono sub">{b.path || "—"}</td>
                       <td><Counts b={b} /></td>
                       <td>{b.created_by}</td>
