@@ -1,9 +1,9 @@
 """六期 A106：访谈日程保存、发客户接口人确认、确认后回填主计划。
 
-迁移号 0084 已在 issue #821 占号（链头 0083_meetings，#812）。
+迁移号原占 0084（issue #821），合 main 时改为 0088 接 #822 的 0087_survey_prep。
 
-Revision ID: 0084_interview_schedules
-Revises: 0083_meetings
+Revision ID: 0088_interview_schedules
+Revises: 0087_survey_prep
 Create Date: 2026-12-06
 """
 from collections.abc import Sequence
@@ -11,8 +11,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0084_interview_schedules"
-down_revision: str | None = "0083_meetings"
+revision: str = "0088_interview_schedules"
+down_revision: str | None = "0087_survey_prep"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
