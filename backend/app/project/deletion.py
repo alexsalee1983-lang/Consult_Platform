@@ -295,6 +295,8 @@ def purge(db: Session, p: Project) -> dict:
     counts["deliverable_files"] = multifile.delete_for_project(db, pid)   # 五期 A61 文件清单，引用定制项，先删
     counts["project_terms"] = consistency.delete_for_project(db, pid)   # 五期 A62 术语表与关键数字表
     from . import meetings, requirements
+    from . import interview_plan
+    counts["interview_schedules"] = interview_plan.delete_for_project(db, pid)   # 六期 A106 访谈日程
     counts["meetings"] = meetings.delete_for_project(db, pid)   # 六期 A103 会议回流（确认项、刷新事件）
     from . import materials
     counts["material_receipts"] = materials.delete_for_project(db, pid)   # 六期 A108 资料清单台账

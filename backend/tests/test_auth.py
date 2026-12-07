@@ -137,6 +137,13 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/agenda"),
     ("GET", "/api/projects/BANK-A/survey/interview-plan"),               # 六期 A106
     ("POST", "/api/projects/BANK-A/survey/interview-plan/schedule"),
+    ("GET", "/api/projects/BANK-A/survey/interview-plan/inputs"),
+    ("GET", "/api/projects/BANK-A/survey/interview-plan/saved"),
+    ("PUT", "/api/projects/BANK-A/survey/interview-plan/saved"),
+    ("POST", "/api/projects/BANK-A/survey/interview-plan/saved/send"),
+    ("POST", "/api/projects/BANK-A/survey/interview-plan/saved/confirm"),
+    ("GET", "/api/projects/BANK-A/survey/interview-plan/plan-entries"),
+    ("GET", "/api/projects/BANK-A/survey/interview-plan/export"),
     ("GET", "/api/projects/BANK-A/survey/onsite?role=x"),               # 六期 A109
     ("POST", "/api/projects/BANK-A/survey/onsite/today"),
     ("POST", "/api/projects/BANK-A/survey/onsite/mask"),
@@ -266,6 +273,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
     ("POST", "/api/projects/BANK-A/meetings/1/confirm"),
+    ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
+    ("POST", "/api/projects/BANK-A/closing-report/draft"),
+    ("POST", "/api/projects/BANK-A/closing-report/write"),
     ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
     ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
@@ -388,6 +398,9 @@ PROTECTED = [
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
     ("GET", "/api/kb/health/link-pool"),       # 六期 B64
     ("POST", "/api/kb/health/link-pool/cards/1"),
+    ("GET", "/api/kb/signoff"),                # #857 槽位认可、统一域复核
+    ("POST", "/api/kb/signoff/cards/1"),
+    ("POST", "/api/kb/signoff/domains"),
     ("GET", "/api/kb/health/calibration"),     # 六期 B73
     ("POST", "/api/kb/health/calibration/1"),
     ("GET", "/api/kb/health/trial"),           # 六期 B57
