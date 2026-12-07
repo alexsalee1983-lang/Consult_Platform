@@ -234,3 +234,9 @@ var _st54v4=st54;st54=function(){var E=[],NA=0,NM={},A=function(ok,name){NA++;NM
   as("ld","A");go("tasks");}
  var k=0;(function run(){if(k<S.length){var f=S[k++];try{f(run);}catch(e){E.push("v4 步骤异常 "+k+" "+e.message);run();}}
   else{E.forEach(function(e){ERR54.push("v4 "+e);});window.V4N54=E.length;var pr=document.createElement("pre");pr.id="st54v4";pr.textContent="V4 断言 "+NA+" 条 · 失败 "+E.length+" · 覆盖 "+Object.keys(NM).sort().join(",")+String.fromCharCode(10)+E.join(String.fromCharCode(10));document.body.appendChild(pr);UR="ld";K_ROLE="ld";PROJ="A";go("tasks");_st54v4();}})();};
+
+/* ---------- 负责人 12-08“项目管理还是挤在一起”：项目栏项目管理五项各占一行 ---------- */
+var _railProj54v4=railProj;railProj=function(){var h=_railProj54v4();
+ var items=PMT54.map(function(x){var on=cur==x[0]||(x[0]=="docs"&&/^(docs|deliv)/.test(cur));
+  return '<div class="ri'+(on?" on":"")+'" data-go="'+x[0]+'">'+x[1]+'<span class="sp"></span>'+(x[0]=="change"&&PROJ=="A"?'<span class="rn">1</span>':'')+'</div>';}).join("");
+ return h.replace(/<div class="rcap">项目管理<\/div>[\s\S]*$/,'<div class="rcap">项目管理</div>'+items);};
