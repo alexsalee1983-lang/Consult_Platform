@@ -35,7 +35,6 @@ export function LocateLink({ code, node }) {
 export function ProjectLayout() {
   const { code } = useParams();
   const { pathname } = useLocation();
-  const dcode = pathname.match(/\/deliverables\/([^/]+)/)?.[1];
   // 负责人 11-28：立项后第一件事是配人。项目经理进项目时若项目里只有他一人，各页顶部都提示（谁立的项都一样）
   const { user } = useAuth();
   const [alone, setAlone] = useState(false);
@@ -59,7 +58,6 @@ export function ProjectLayout() {
       {!onPm && <div className="row" style={{ justifyContent: "flex-end" }}>
         <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">项目管理</Link>
       </div>}
-      {dcode && <div className="sub">{code} / <Link to={`${base(code)}/output`}>输出</Link> / {decodeURIComponent(dcode)}</div>}
       <Outlet />
     </div>
   );

@@ -30,6 +30,8 @@ export default function ProjectRail({ code }) {
   let i = 0;
   return (
     <nav className="rail" aria-label="项目导航">
+      {/* 六期 A139：项目栏顶部固定“← 我的项目”，一点回列表 */}
+      <Link className="rail-back" to="/projects" style={{ "--i": i++ }}><span className="lbl">← 我的项目</span></Link>
       <div className="pcard" style={{ "--i": i++ }}>
         <span className="ring" style={{ "--v": ring.pct }} role="img" aria-label={`已签署 ${ring.signed} / ${ring.all}`}>
           <i>{ring.signed}/{ring.all}</i>

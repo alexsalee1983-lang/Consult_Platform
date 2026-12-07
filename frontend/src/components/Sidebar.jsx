@@ -1,12 +1,13 @@
-// 左栏（五期 A51，示意 13）：全局导航与项目栏合成一栏。项目外是全局导航；进项目后全局导航收成顶部图标条
+// 左栏（五期 A51，示意 13；六期 A139 左栏 v3 五块，示意 52，分组见 nav.js）：全局导航与项目栏合成一栏。项目外是全局导航；进项目后全局导航收成顶部图标条
 // （悬停或点图标弹出该组菜单），同一栏换成项目栏。选中块在条目间滑动；系统状态收成一行，点开看明细。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
-import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
-import { systemPagesFor } from "../pages/SystemHub.jsx";
+import { navGroups } from "../nav.js";
 import { actionableCount } from "../tasks/view.js";
+import AccountMenu from "./AccountMenu.jsx";
 import Icon from "./Icon.jsx";
 import ProjectRail from "./ProjectRail.jsx";
 
@@ -32,30 +33,6 @@ const CHECKS = { database: "数据库", redis: "缓存", object_storage: "对象
 export function projectCode(pathname) {
   const m = pathname.match(/^\/(?:project|chat)\/([^/]+)/);
   return m ? decodeURIComponent(m[1]) : "";
-}
-
-// 全局导航按角色分组：业务角色看交付与知识，安全审计员只看审计日志；项目内页面由项目栏提供，这里不重复
-function navGroups(user, todo) {
-  const business = hasBusinessRole(user);
-  const lead = hasRole(user, "project_lead");
-  const delivery = lead || hasRole(user, "consultant");
-  return [
-    business && { key: "task", name: "任务", icon: "inbox", items: [{ to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo }] },
-    // 六期 A95（总成 2.1 角色表）：知识专家、知识管理员没有项目交付组；兼顾问或负责人时照常显示
-    delivery && { key: "proj", name: "项目交付", cap: true, icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
-    business && lead && { key: "lead", name: "咨询业务负责人", cap: true, icon: "map", items: [
-      { to: "/portfolio", icon: "map", label: "项目总览" },
-      { to: "/deletions", icon: "trash", label: "资料删除" }] },
-    // 六期 A95（总成决定 3、8 与 2.1 角色表）：知识中心左栏只留健康总览、投料箱；审批队列、专家工作台、认可卡等
-    // 全部经“我的任务”的卡进入（路由与后端权限不变，旧地址仍可从任务卡打开）。健康总览只给负责人、知识管理员、项目负责人
-    business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
-      ...(lead || hasRole(user, "knowledge_admin") ? [{ to: "/kb/health", icon: "map", label: "健康总览" }] : []),
-      { to: "/kb/intake", icon: "inbox", label: "投料箱" },
-    ] },
-    systemPagesFor(user).length > 0 && { key: "sys", name: "系统", icon: "audit", items: [{ to: "/system", icon: "audit", label: "运行与审计" }] },
-    // 六期 A88：修改口令、规划与规则收进设置（路由不变），设置放左栏底部，所有角色都有
-    { key: "set", name: "设置", icon: "gear", items: [{ to: "/settings", icon: "gear", label: "设置" }] },
-  ].filter(Boolean);
 }
 
 const navCls = ({ isActive }) => (isActive ? "on" : undefined);
@@ -109,7 +86,7 @@ function Strip({ groups }) {
 }
 
 export default function Sidebar() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const code = projectCode(pathname);
   const [health, setHealth] = useState(null);
@@ -157,7 +134,6 @@ export default function Sidebar() {
   }, [place]);
 
   const groups = navGroups(user, todo);
-  const name = user?.displayName || user?.username || "";
   const ok = health?.status === "ok";
   let n = 0;
 
@@ -205,14 +181,7 @@ export default function Sidebar() {
         ))}
       </section>
 
-      <div className="row me">
-        <div aria-hidden="true" className="avatar">{name.slice(0, 1)}</div>
-        <div className="who" style={{ lineHeight: 1.3, minWidth: 0, flex: 1 }}>
-          <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
-          <div className="sub">{(user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、") || user?.username}</div>
-        </div>
-        <button type="button" className="btn" style={{ height: 28, padding: "0 10px" }} onClick={logout}>退出</button>
-      </div>
+      <AccountMenu />
     </aside>
   );
 }

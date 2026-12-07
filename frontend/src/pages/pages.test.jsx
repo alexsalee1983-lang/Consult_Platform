@@ -196,7 +196,7 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   expect(d1.querySelector(".sd-cur")).toBeTruthy();
   expect(rail.querySelector('a[href="/project/BANK-A/survey"]').textContent).toContain("调研助手");
   expect(rail.querySelector('a[href="/project/BANK-A/settings"]')).toBeTruthy();
-  expect(c.textContent).toContain("BANK-A / 输出 / D1");
+  // 六期 A139：“项目 / 输出 / D1”改由顶部一行的面包屑显示（每段可点），见 components/Sidebar.test.jsx
   expect(c.textContent).toContain("交付件页");
   expect(c.querySelector("nav.tabs")).toBeNull();
 });

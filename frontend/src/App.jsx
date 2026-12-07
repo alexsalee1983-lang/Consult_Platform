@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
 import { Loading } from "./components/common.jsx";
 import Sidebar from "./components/Sidebar.jsx";
+import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
 import Audit from "./pages/Audit.jsx";
 import Chat from "./pages/Chat.jsx";
@@ -41,7 +42,8 @@ function Shell() {
     <RequireAuth>
       <div className="layout">
         <Sidebar />
-        <main className="content"><Outlet /></main>
+        {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边固定顾问对话入口 */}
+        <main className="content"><div className="topline"><Breadcrumb /></div><Outlet /></main>
       </div>
     </RequireAuth>
   );
@@ -137,6 +139,9 @@ export default function App() {
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
+          {/* 六期 A139 占位：知识全景（A141）、缺口与补齐（A138）做好前先转到最接近的现有页 */}
+          <Route path="/kb/panorama" element={<Navigate to="/kb/health?tab=stock" replace />} />
+          <Route path="/kb/gaps" element={<Navigate to="/kb/health" replace />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
           <Route path="/kb/map" element={<Navigate to="/kb/health?tab=stock" replace />} />
           <Route path="/kb/batches" element={<KbBatches />} />
