@@ -111,3 +111,52 @@ class D2Basis(Base):
     interviewees: Mapped[dict] = mapped_column(JSON, default=dict)    # 受访角色 → 受访人称呼
     updated_by: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SurveyPrepItem(Base):
+    """六期 A105：⑥ 调研准备工作清单（问卷题与资料清单项），迁移 0083。
+
+    按项目范围从题库和产品资料清单选出（origin standard），std_text 存标准版题面便于“只看改动”和恢复；
+    Agent 改写的题面 rewritten=True 显示“待核对”，顾问核对或改过即清。删除只置 status=deleted 并写一句理由。
+    规则见 app/project/survey_prep.py；项目删除时随调研数据一并删除。
+    """
+    __tablename__ = "survey_prep_items"
+    __table_args__ = (UniqueConstraint("project_id", "kind", "code", name="uq_survey_prep_items_code"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))                     # question / material
+    code: Mapped[str] = mapped_column(String(32))                     # 题号或资料编号（与 A107 隐藏编号一致）
+    origin: Mapped[str] = mapped_column(String(16))                   # standard / bank / custom
+    status: Mapped[str] = mapped_column(String(16), server_default="active")   # active / deleted
+    control: Mapped[str] = mapped_column(String(64), server_default="")        # 关联评估项（控制项）
+    domain: Mapped[str] = mapped_column(String(64), server_default="")
+    channel: Mapped[str] = mapped_column(String(16), server_default="")        # 题库获取渠道，定答案去向
+    std_text: Mapped[str] = mapped_column(Text, server_default="")             # 标准版题面（自建项为空）
+    text: Mapped[str] = mapped_column(Text)
+    rewritten: Mapped[bool] = mapped_column(Boolean, server_default=sql_false())   # Agent 改写，待核对
+    prefill: Mapped[str] = mapped_column(Text, server_default="")              # 预填值（答案池已有的）
+    prefill_source: Mapped[str] = mapped_column(String(64), server_default="")
+    delete_reason: Mapped[str] = mapped_column(String(200), server_default="")
+    updated_by: Mapped[str] = mapped_column(String(64), server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SurveyPrepChange(Base):
+    """六期 A105：调研准备的人工改动记录 = 回知识中心的候选（B73 消费，candidate pending → 由 B73 处理）。
+
+    只记动作、理由（已过机密级检测）、改后文字长度与哈希，正文以工作清单为准，不另存。
+    """
+    __tablename__ = "survey_prep_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("survey_prep_items.id"), index=True)
+    action: Mapped[str] = mapped_column(String(16))                   # edit / check / add / delete / restore
+    reason: Mapped[str] = mapped_column(String(200), server_default="")
+    text_length: Mapped[int] = mapped_column(Integer, server_default="0")
+    text_hash: Mapped[str] = mapped_column(String(64), server_default="")
+    candidate: Mapped[str] = mapped_column(String(16), server_default="pending")   # pending / taken（B73）
+    actor: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

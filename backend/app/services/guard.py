@@ -96,6 +96,10 @@ _IPV4 = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(/\d{1,2})?(?![\d.])")
 # 或紧跟在标准号后面（标准号与条款号之间只隔年份、空格、“第”）。带 /掩码 的网段写法照常拦截。测试 #38。
 _CLAUSE_BEFORE = re.compile(r"第\s*$")
 _CLAUSE_AFTER = re.compile(r"^\s*(?:条(?!目)|款)")   # 不收“节项章”：10.1.20.1 节点、项目网 仍算 IP
+# #901：紧挨“条款 / 条款号 / 控制点 / MLPS / 等保（2.0）”的四段数字也是条款号；只认紧挨，不收“依据”（“依据 10.1.20.1”照拦）。
+_CLAUSE_KEYWORD = re.compile(r"(?:条款号?|控制点|MLPS|等保)\s*(?:2\.0)?\s*[:：]?\s*$")
+# 条款号列表“8.1.7.1、8.1.7.2 和 8.1.10.6”：前一个是条款号、首段相同才算，真 IP 不能借列表放行。
+_CLAUSE_LIST_PREV = re.compile(r"(?<![\d.])(\d{1,3})((?:\.\d{1,3}){1,4})\s*(?:[、,，]|和|及)\s*$")
 _STANDARD_REF = re.compile(r"(?:GB(?:/[TZ])?|[A-Z]{2}/T|ISO(?:/IEC)?|IEC)\s*\d+(?:[.\-]\d+)*(?:[-—:：]\d{4})?\s*(?:第\s*)?$")
 _CN_ID = re.compile(r"(?<!\d)(\d{17}[\dXx])(?!\d)")
 _BANK_CARD = re.compile(r"(?<!\d)(\d{16,19})(?!\d)")
@@ -179,9 +183,27 @@ def _add(out: list[Finding], kind: str, label: str, m: re.Match, group: int = 0)
     out.append(Finding(kind, label, mask(m.group(group)), m.start(group), m.end(group)))
 
 
-def _is_clause_number(text: str, m: re.Match) -> bool:
+def _is_clause_number(text: str, m: re.Match, depth: int = 0) -> bool:
     before, after = text[max(0, m.start() - 30):m.start()], text[m.end():m.end() + 3]
-    return bool(_CLAUSE_BEFORE.search(before) or _CLAUSE_AFTER.match(after) or _STANDARD_REF.search(before))
+    if _CLAUSE_BEFORE.search(before) or _CLAUSE_AFTER.match(after) or _STANDARD_REF.search(before):
+        return True
+    if _CLAUSE_KEYWORD.search(before):
+        return True
+    prev = _CLAUSE_LIST_PREV.search(before)
+    if prev is None or depth >= 8 or prev.group(1) != m.group(1).split(".", 1)[0]:
+        return False
+    start = m.start() - len(before) + prev.start()
+    pm = _IPV4.match(text, start)
+    if pm is None:                     # 前一个是 8.1.7 这种不足四段的条款号：按它自己的前文判
+        pm = re.match(r"\d{1,3}(?:\.\d{1,3}){1,4}", text[start:])
+        return bool(pm) and _is_clause_number_span(text, start, start + pm.end(), depth + 1)
+    return _is_clause_number(text, pm, depth + 1)
+
+
+def _is_clause_number_span(text: str, start: int, end: int, depth: int) -> bool:
+    before, after = text[max(0, start - 30):start], text[end:end + 3]
+    return bool(_CLAUSE_BEFORE.search(before) or _CLAUSE_AFTER.match(after) or _STANDARD_REF.search(before)
+                or _CLAUSE_KEYWORD.search(before))
 
 
 def _normalize(text: str) -> tuple[str, list[int]]:

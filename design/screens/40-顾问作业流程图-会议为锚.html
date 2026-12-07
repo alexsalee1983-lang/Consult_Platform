@@ -1,0 +1,101 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>顾问作业流程图 · 会议为锚 v0.5（2026-12-06）</title>
+<style>
+:root{
+ --obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;
+ --tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+ --amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);
+ --cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);
+ --vio:#b49cff;--vio-d:rgba(180,156,255,.12);
+ /* 新增场景表面（Q8 待负责人确认，只用于交付件阅读与会议投屏） */
+ --paper:#f5f3ee;--paper-tx:#1d2127;--paper-tx2:#5a6270;--paper-ln:#dcd7cd;--paper-ac:#0e7490;
+ --pj:#fbfaf7;--pj-tx:#14171c;--pj-tx2:#4d5562;--pj-ln:#d9d5cc;--pj-ac:#0e7490;--pj-ok:#15803d;--pj-am:#b45309;
+  /* 派生文字色（由上方令牌调亮/调暗） */
+ --on-cy:#062a33;--n-a:#f3cf8f;--n-c:#a6e9f4;--n-r:#f6a7ac;--n-k:#a5ebc6;--on-ok:#062a1a;--paper-th:#ebe7df;--sk1:#e6e2da;--sk2:#efece6;
+ color-scheme:dark}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.wrap{padding:28px 32px 32px;width:max-content;position:relative}
+h1{font-size:22px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--tx3);font-size:13px}
+.lg{display:flex;gap:20px;margin:14px 0 18px;font-size:12px;color:var(--tx2);align-items:center;flex-wrap:wrap}
+.lg i{display:inline-block;width:26px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.lg b{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;border:1px solid}
+.g{display:grid;grid-template-columns:132px repeat(6,300px);column-gap:64px;row-gap:22px;position:relative;margin-top:58px}
+.hd{padding:10px 12px;border-radius:8px;background:var(--s2);border:1px solid var(--ln2);position:relative}
+.hd .t{font-size:16px;font-weight:600}.hd .d{font-size:12px;color:var(--tx3)}
+.hd .no{font-size:12px;color:var(--cyan);font-weight:600;margin-right:6px}
+.gate{position:absolute;left:-64px;top:50%;transform:translate(-50%,-50%);z-index:3;width:56px;text-align:center}
+.gate .k{display:inline-block;transform:rotate(45deg);width:20px;height:20px;border:1.5px solid var(--amber);background:var(--obs)}
+.lane{display:flex;flex-direction:column;justify-content:center;padding-right:8px;border-right:2px solid var(--ln2)}
+.lane .t{font-size:14px;font-weight:600}.lane .d{font-size:11px;color:var(--tx3)}
+.cell{display:flex;align-items:stretch}
+.n{flex:1;border-radius:8px;padding:9px 12px;border:1px solid var(--ln2);background:var(--s1);position:relative;z-index:2}
+.n .t{font-weight:600;font-size:13px;margin-bottom:2px}.n .d{font-size:12px;color:var(--tx2);line-height:1.55}
+.n.cli{border-color:var(--amber);background:var(--amber-d)} .n.cli .t{color:var(--n-a)}
+.n.pre,.n.mtg,.n.post{border-color:var(--cyan);background:var(--cyan-d)} .n.pre .t,.n.mtg .t,.n.post .t{color:var(--n-c)}
+.n.mtg{border-style:dashed}
+.n.out{border-color:var(--ok);background:var(--ok-d)} .n.out .t{color:var(--n-k)}
+.n.plt{border-color:var(--vio);background:var(--vio-d)} .n.plt .t{color:var(--vio)}
+.n.kb{border-color:var(--ln2);background:var(--s2)} .n.kb .t{color:var(--tx)}
+.empty{flex:1;border:1px dashed var(--ln);border-radius:8px;display:grid;place-items:center;color:var(--tx3);font-size:12px}
+svg#ar{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
+.lb{font-size:11px;fill:var(--tx2)}
+.cross{margin-top:26px;border:1px solid var(--ln2);border-radius:10px;padding:14px 16px;background:var(--s1)}
+.cross .h{font-weight:600;margin-bottom:10px}
+.cross .r{display:grid;grid-template-columns:repeat(7,1fr);gap:12px}
+.cross .r div{border-left:2px solid var(--cyan);padding:2px 10px}
+.cross .r b{display:block;font-size:13px}.cross .r span{font-size:12px;color:var(--tx2)}
+.foot{margin-top:14px;font-size:12px;color:var(--tx3)}
+.gl{position:absolute;font-size:11px;color:var(--amber);width:280px;text-align:center;line-height:1.4;z-index:3}
+</style></head><body><div class="wrap" id="wrap">
+<h1>顾问作业流程图 · 以客户会议为锚 · v0.5</h1>
+<div class="sub">一个项目 = 立项 + 5 场客户会；每场会都是“会前准备 → 会上确认 → 会后回流”，回流的结果就是下一场会的输入。虚拟客户 BANK-A · 数据安全管理体系建设（标准档）为例 · 2026-12-06 · v0.5 按负责人走查 28 条刷新：全部工作在平台内完成（不再有“发送包”，导出自动外发登记）；咨询档位 轻量 / 标准 / 深度 决定问卷颗粒度、访谈场次与报价估算</div>
+<div class="lg">
+<span><b style="border-color:var(--amber);background:var(--amber-d)"></b>客户输入 / 客户动作</span>
+<span><b style="border-color:var(--cyan);background:var(--cyan-d)"></b>顾问作业</span>
+<span><b style="border-color:var(--ok);background:var(--ok-d)"></b>交付件（输出）</span>
+<span><b style="border-color:var(--vio);background:var(--vio-d)"></b>平台与 Agent 自动</span>
+<span><b style="border-color:var(--ln2);background:var(--s2)"></b>知识中心</span>
+<span><i style="border-color:var(--cyan)"></i>主线</span>
+<span><i style="border-color:var(--amber)"></i>客户输入</span>
+<span><i style="border-color:var(--vio);border-top-style:dashed"></i>自动支持</span>
+<span><i style="border-color:var(--tx3);border-top-style:dashed"></i>知识供给 / 沉淀</span>
+<span><i style="border-color:var(--crim);border-top-style:dashed"></i>回退</span>
+<span><span class="gate" style="position:static;transform:none;display:inline-block;width:auto;margin-right:6px"><span class="k" style="width:10px;height:10px"></span></span>关口（不卡后续工作，未满足只标记 + 催办）</span>
+</div>
+<div class="g" id="g">
+<div></div>
+<div class="hd" id="h0"><div class="t"><span class="no">0</span>立项</div><div class="d">1～2 周 · 无客户会</div></div><div class="hd" id="h1"><div class="t"><span class="no">1</span>启动会</div><div class="d">第 1 周</div></div><div class="hd" id="h2"><div class="t"><span class="no">2</span>现场访谈</div><div class="d">驻场 1～2 周</div></div><div class="hd" id="h3"><div class="t"><span class="no">3</span>中期汇报</div><div class="d">第 5～6 周</div></div><div class="hd" id="h4"><div class="t"><span class="no">4</span>方案评审</div><div class="d">第 8～9 周</div></div><div class="hd" id="h5"><div class="t"><span class="no">5</span>结项汇报</div><div class="d">第 11～12 周</div></div><div class="lane"><div class="t">客户</div><div class="d">输入与客户动作</div></div><div class="cell"><div class="n cli" id="c0"><div class="t">合同包</div><div class="d">合同 + 技术方案（应答书）+ 售前纪要</div></div></div><div class="cell"><div class="n cli" id="c1"><div class="t">确认与签字</div><div class="d">确认范围、周期、接口人、调研安排；签授权书 + 范围与计划确认单</div></div></div><div class="cell"><div class="n cli" id="c2"><div class="t">资料与问卷</div><div class="d">U 盘 / 邮件 / 共享盘资料；各部门分别回填问卷；受访人</div></div></div><div class="cell"><div class="n cli" id="c3"><div class="t">确认与异议</div><div class="d">确认事实清单与差距分析报告；提出异议</div></div></div><div class="cell"><div class="n cli" id="c4"><div class="t">拍板与批注</div><div class="d">方案取舍拍板；各部门返回带修订和批注的 Word</div></div></div><div class="cell"><div class="n cli" id="c5"><div class="t">验收</div><div class="d">听取结项汇报；验收签字盖章；确认数据处置方式</div></div></div><div class="lane"><div class="t">会前</div><div class="d">顾问准备</div></div><div class="cell"><div class="n pre" id="a0"><div class="t">立项</div><div class="d">导入合同包，核对合同要点卡（不一致处由项目经理定）；选咨询档位（轻量 / 标准 / 深度，带报价估算）与数据档（标准 / 严格）；组队；约启动会</div></div></div><div class="cell"><div class="n pre" id="a1"><div class="t">启动包</div><div class="d">启动会材料工作台（黄金样例模板）+ “请您确认”逐项标“会上 / 会后” + 资料清单 → 内部评审 → 导出预读（自动外发登记）</div></div></div><div class="cell"><div class="n pre" id="a2"><div class="t">调研准备</div><div class="d">问卷全景审核（颗粒度随档位）；访谈提纲审核；访谈日程与主问 / 记录分工；访谈前对齐 15 分钟；导出离线包</div></div></div><div class="cell"><div class="n pre" id="a3"><div class="t">分析与汇报材料</div><div class="d">事实清单（可改事实，引用 [F-xx]）→ 差距判定（只看低置信例外）→ 差距分析报告 → 专家审阅包 → 汇报 PPT 选版本 → 导出</div></div></div><div class="cell"><div class="n pre" id="a4"><div class="t">方案与制度</div><div class="d">方案取舍卡（2～3 选项 + 客户自定义）→ 目标方案（分域）→ 实施路线图（近 3 月按周、之后按月，可拖改）→ 制度包（在线或导出两种审法）→ 导出</div></div></div><div class="cell"><div class="n pre" id="a5"><div class="t">结项材料</div><div class="d">定汇报对象与时长；结项 PPT + 预判问答 → 导出</div></div></div><div class="lane"><div class="t">会上</div><div class="d">会议模式 / 离线确认表</div></div><div class="cell"><div class="empty">立项阶段没有客户会</div></div><div class="cell"><div class="n mtg" id="m1"><div class="t">逐项确认</div><div class="d">投屏“请您确认”只过会上项，改动弹框记、投屏同步；会上排定访谈日程；会后项不占会上时间</div></div></div><div class="cell"><div class="n mtg" id="m2"><div class="t">现场访谈</div><div class="d">可多场并行，每场有主问与记录人；按提纲逐题记，新手有提示；离线自动保存；结束后受访人确认才入库（智能语音纪要后续开发）</div></div></div><div class="cell"><div class="n mtg" id="m3"><div class="t">中期汇报</div><div class="d">讲结论与热力图；逐项确认（事实、口径）</div></div></div><div class="cell"><div class="n mtg" id="m4"><div class="t">方案评审</div><div class="d">投屏取舍卡，客户当场选；评审意见当场记</div></div></div><div class="cell"><div class="n mtg" id="m5"><div class="t">结项汇报</div><div class="d">讲成果、路线图与下一步</div></div></div><div class="lane"><div class="t">会后回流</div><div class="d">顾问逐项核对</div></div><div class="cell"><div class="empty">立项阶段没有客户会</div></div><div class="cell"><div class="n post" id="b1"><div class="t">会后回流</div><div class="d">会后确认表（离线）回收 → 资料回流基线（缺项冒泡到我的任务）→ 两版纪要（Agent 起草、人核）→ 刷新主计划、访谈日程</div></div></div><div class="cell"><div class="n post" id="b2"><div class="t">回流导入</div><div class="d">资料按回流基线归入清单项；问卷多部门合并、冲突定案；访谈交叉印证、互补；未问 → 待补证；驻场日报</div></div></div><div class="cell"><div class="n post" id="b3"><div class="t">异议处理</div><div class="d">接受 / 修改 / 补证；补证进资料回流基线并催办；改事实先改事实清单，报告随之重生成</div></div></div><div class="cell"><div class="n post" id="b4"><div class="t">批注合并</div><div class="d">多份 Word 自动按段合并，冲突并列，逐条采纳 → 评审意见处理表（会上记 / 导入客户意见，逐条指派责任人）→ 定稿</div></div></div><div class="cell"><div class="n post" id="b5"><div class="t">收尾</div><div class="d">验收对照 → 归档包 → 数据处置（约定期限内删除 / 返还）→ 复盘一两句</div></div></div><div class="lane"><div class="t">交付件</div><div class="d">输出</div></div><div class="cell"><div class="n out" id="o0"><div class="t">合同要点卡 · 团队 · 主计划</div><div class="d">主计划按 5 场会倒排：内部评审截止、发客户预读、会后回流截止</div></div></div><div class="cell"><div class="n out" id="o1"><div class="t">两版纪要 · 签回件</div><div class="d">客户版纪要（外发）+ 内部记录（不外发）；授权书、确认单扫描件</div></div></div><div class="cell"><div class="n out" id="o2"><div class="t">事实清单 · 资料台账</div><div class="d">访谈纪要、资料台账、调研事实清单（并入中期汇报确认）</div></div></div><div class="cell"><div class="n out" id="o3"><div class="t">差距分析报告 · 发现表</div><div class="d">客户确认版差距分析报告、发现表、中期汇报 PPT</div></div></div><div class="cell"><div class="n out" id="o4"><div class="t">方案 · 路线图 · 制度包</div><div class="d">目标方案与实施路线图、制度包（≥ 12 份）、评审意见处理表</div></div></div><div class="cell"><div class="n out" id="o5"><div class="t">验收单 · 归档包</div><div class="d">终版交付件 + 签字页 + 外发登记 + 验收对照；数据处置确认书</div></div></div><div class="lane"><div class="t">平台与 Agent</div><div class="d">自动完成，人只看例外</div></div><div class="cell"><div class="n plt" id="p0"><div class="t">知识预检</div><div class="d">产品 × 行业 × 地域逐章可写状态；缺的按“哪天要用”倒排补齐</div></div></div><div class="cell"><div class="n plt" id="p1"><div class="t">补抽与催办</div><div class="d">Agent 起草纪要并补抽确认项；待定项、未签件、缺资料自动进我的任务；超合同 → 变更登记册</div></div></div><div class="cell"><div class="n plt" id="p2"><div class="t">整理与拦截</div><div class="d">Agent 整理纪要、标冲突；机密级检测拦截 IP、拓扑，原文不入库</div></div></div><div class="cell"><div class="n plt" id="p3"><div class="t">初判与审阅包</div><div class="d">程序初判 + Agent 复核；专家只看 30 分钟内的审阅包</div></div></div><div class="cell"><div class="n plt" id="p4"><div class="t">起草与合并</div><div class="d">Agent 起草制度、合并批注、解析离线稿差异；超合同 → 变更登记册</div></div></div><div class="cell"><div class="n plt" id="p5"><div class="t">复盘数据</div><div class="d">程序出回流项、异议、返工轮次、延期天数 → 指标看板</div></div></div><div class="lane"><div class="t">知识中心</div><div class="d">供给与沉淀</div></div><div class="cell"><div class="n kb" id="k0"><div class="t">供给</div><div class="d">产品模板、问卷库、依据条款清单</div></div></div><div class="cell"><div class="n kb" id="k1"><div class="t">供给</div><div class="d">行业客户背景、访谈提纲样例</div></div></div><div class="cell"><div class="n kb" id="k2"><div class="t">供给</div><div class="d">控制项与检查点、判定依据</div></div></div><div class="cell"><div class="n kb" id="k3"><div class="t">供给</div><div class="d">依据层 + 方法层：判定口径、黄金样例</div></div></div><div class="cell"><div class="n kb" id="k4"><div class="t">供给</div><div class="d">制度模板、实践层（案例、做法）</div></div></div><div class="cell"><div class="n kb" id="k5"><div class="t">沉淀</div><div class="d">改过的问卷、写法、做法 → 标准版候选，专家认可后入库</div></div></div></div><div class="cross"><div class="h">贯穿全程（不属于某一场会）</div><div class="r"><div><b>我的任务</b><span>全平台唯一待办入口：今天必须 / 本周 / 可以等</span></div><div><b>导出与外发登记</b><span>平台不发邮件；所有交付件导出即自动登记版本、哈希、操作人、时间</span></div><div><b>资料回流基线</b><span>每场会定基线：应回流什么、谁给、哪天；缺项冒泡到我的任务</span></div><div><b>周报 · 驻场日报</b><span>自动汇总，顾问一遍过</span></div><div><b>顾问对话</b><span>每页右侧抽屉，带本页上下文：查依据、改写、解释判定、生成追问</span></div><div><b>变更登记册</b><span>任何页面“记为变更”统一进登记册，项目经理审批；超合同出变更单给客户签</span></div><div><b>转交 · 暂停平移</b><span>换人一键交接；暂停时整条时间线平移</span></div></div></div><div class="foot">关口只决定能不能进入下一阶段的定稿，不挡顾问继续干活；严格档项目：资料不出客户现场，平台只收客户同意后的去标识摘要卡，交付件一律用占位符。本图为差距分析与整改建议类咨询的默认模板（DSM、NSG），SOC、IRE、ISO 在此基础上加减环节。不构成测评或认证结论。</div><svg id="ar"><defs><marker id="m-main" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--cyan)"/></marker><marker id="m-cli" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--amber)"/></marker><marker id="m-plt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--vio)"/></marker><marker id="m-kb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--tx3)"/></marker><marker id="m-back" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--crim)"/></marker></defs></svg></div><script>var E=[["c0", "a0", "cli", ""], ["a0", "o0", "main", ""], ["k0", "p0", "kb", ""], ["p0", "a0", "plt", ""], ["o0", "a1", "main", "主计划、范围"], ["a1", "m1", "main", ""], ["c1", "m1", "cli", ""], ["m1", "b1", "main", ""], ["b1", "o1", "main", ""], ["p1", "b1", "plt", ""], ["k1", "a1", "kb", ""], ["o1", "a2", "main", "确认的范围、日程"], ["a2", "m2", "main", ""], ["c2", "b2", "cli", ""], ["m2", "b2", "main", ""], ["b2", "o2", "main", ""], ["p2", "b2", "plt", ""], ["k2", "a2", "kb", ""], ["o2", "a3", "main", "事实、资料"], ["a3", "m3", "main", ""], ["c3", "m3", "cli", ""], ["m3", "b3", "main", ""], ["b3", "o3", "main", ""], ["p3", "a3", "plt", ""], ["k3", "a3", "kb", ""], ["b3", "b2", "back", "补证"], ["o3", "a4", "main", "确认的差距"], ["a4", "m4", "main", ""], ["c4", "b4", "cli", ""], ["m4", "b4", "main", ""], ["b4", "o4", "main", ""], ["p4", "a4", "plt", ""], ["k4", "a4", "kb", ""], ["o4", "a5", "main", "定稿成果"], ["a5", "m5", "main", ""], ["c5", "b5", "cli", ""], ["m5", "b5", "main", ""], ["b5", "o5", "main", ""], ["p5", "b5", "plt", ""], ["o5", "k5", "kb", "沉淀"]];var G=[[2, "关口①", "授权书签回 → 开放客户资料导入"], [4, "关口②", "事实清单 + 差距报告客户确认 → 进入设计"], [5, "关口③", "方案与制度定稿 → 进入验收"]];var LN=["cli", "pre", "mtg", "post", "out", "plt", "kb"];
+var COL={main:"--cyan",cli:"--amber",plt:"--vio",kb:"--tx3",back:"--crim"};
+function draw(){
+ var wr=document.getElementById("wrap"),W=wr.getBoundingClientRect(),svg=document.getElementById("ar");
+ svg.setAttribute("width",wr.scrollWidth);svg.setAttribute("height",wr.scrollHeight);
+ var h='';function R(id){var r=document.getElementById(id).getBoundingClientRect();return {l:r.left-W.left,r:r.right-W.left,t:r.top-W.top,b:r.bottom-W.top,cx:(r.left+r.right)/2-W.left,cy:(r.top+r.bottom)/2-W.top};}
+ function lane(id){return LN.indexOf(document.getElementById(id).className.split(" ")[1]);}
+ var sideUse={};
+ E.forEach(function(e){var a=R(e[0]),b=R(e[1]),k=e[2],d,lx,ly,col="var("+COL[k]+")",dash=(k=="plt"||k=="kb"||k=="back")?' stroke-dasharray="5 4"':'';
+  var la=lane(e[0]),lb=lane(e[1]);
+  if(Math.abs(a.cx-b.cx)<5){ // 同一列
+   if(lb==la+1){d="M"+a.cx+","+a.b+" L"+b.cx+","+(b.t-1);}
+   else if(lb>la){ // 向下跨行：走右侧
+    var x=a.r+14+(sideUse[e[0]+"r"]||0);d="M"+a.r+","+a.cy+" H"+x+" V"+b.cy+" H"+(b.r+1);lx=x+4;ly=(a.cy+b.cy)/2;}
+   else{ // 向上：走左侧
+    var x2=a.l-14;d="M"+a.l+","+a.cy+" H"+x2+" V"+b.cy+" H"+(b.l-1);lx=x2-4;ly=(a.cy+b.cy)/2;}
+  }else if(b.cx>a.cx){ // 跨列向右
+   var sx=a.r,sy=a.cy,ex=b.l-1,ey=b.cy,mx=(sx+ex)/2;
+   d="M"+sx+","+sy+" C"+(mx)+","+sy+" "+(mx)+","+ey+" "+ex+","+ey;lx=mx;ly=(sy+ey)/2;
+  }else{ // 回退向左
+   var sx2=a.l,sy2=a.cy,ex2=b.r+1,ey2=b.cy,mx2=(sx2+ex2)/2;
+   d="M"+sx2+","+sy2+" C"+mx2+","+sy2+" "+mx2+","+ey2+" "+ex2+","+ey2;lx=mx2;ly=(sy2+ey2)/2-8;}
+  h+='<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="1.6"'+dash+' marker-end="url(#m-'+k+')"/>';
+  if(e[3]){var tw=e[3].length*11+10;h+='<rect x="'+(lx-tw/2)+'" y="'+(ly-9)+'" width="'+tw+'" height="18" rx="4" fill="var(--obs)" stroke="'+col+'" stroke-width=".8"/><text class="lb" x="'+lx+'" y="'+(ly+4)+'" text-anchor="middle">'+e[3]+'</text>';}
+ });
+ // 关口：画在两列表头之间
+ G.forEach(function(g){var a=R("h"+(g[0]-1)),b=R("h"+g[0]),x=(a.r+b.l)/2,y=a.cy;
+  h+='<rect x="'+(x-9)+'" y="'+(y-9)+'" width="18" height="18" transform="rotate(45 '+x+' '+y+')" fill="var(--obs)" stroke="var(--amber)" stroke-width="1.6"/>';
+  var gl=document.createElement("div");gl.className="gl";gl.innerHTML="<b>"+g[1]+"</b><br>"+g[2];gl.style.left=(x-140)+"px";gl.style.top=(a.t-50)+"px";wr.appendChild(gl);});
+ svg.insertAdjacentHTML("beforeend",h);}
+window.addEventListener("load",draw);
+</script></body></html>

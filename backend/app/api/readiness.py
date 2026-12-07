@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
-from ..kb import demand_discovery, link_pool, reconcile, sign_calibration
+from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, reconcile, sign_calibration
 from ..models import User
 from ..services import guard
 
@@ -108,3 +108,70 @@ def get_calibration(db: Session = Depends(get_db)) -> dict:
 def decide_calibration(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
                        user: User = Depends(current_user)) -> dict:
     return _run(lambda: sign_calibration.decide(db, user, ref_id, body.decision))
+
+
+# ---- #857：槽位认可、12 统一域复核（app/kb/expert_signoff.py）：知识管理员、知识专家看；只有知识专家能下结论 ----
+class SlotItemIn(BaseModel):
+    id: str = Field(max_length=64)
+    decision: str = Field(max_length=16)
+    need: int | None = None
+    required: bool | None = None
+    query: str | None = Field(None, max_length=400)
+    note: str | None = Field(None, max_length=1000)
+
+
+class SlotSignIn(BaseModel):
+    items: list[SlotItemIn] = Field(max_length=200)
+
+
+class DomainItemIn(BaseModel):
+    key: str = Field(max_length=16)
+    decision: str = Field(max_length=16)
+    name: str | None = Field(None, max_length=64)
+    note: str | None = Field(None, max_length=1000)
+
+
+class DomainReviewIn(BaseModel):
+    items: list[DomainItemIn] = Field(max_length=50)
+
+
+def _signoff(fn: Callable[[], dict]) -> dict:
+    try:
+        return fn()
+    except expert_signoff.SignoffError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+def _experts(db: Session) -> list[str]:
+    from ..project.my_tasks import holders
+
+    return holders(db, KNOWLEDGE_EXPERT)
+
+
+@router.get("/signoff", dependencies=_KB)
+def get_signoff(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return expert_signoff.listing(db, user, _experts(db))
+
+
+@router.post("/signoff/cards/{ref_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
+def sign_slots(ref_id: int, body: SlotSignIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    items = [x.model_dump(exclude_none=True) for x in body.items]
+    return _signoff(lambda: expert_signoff.sign_slots(db, user, ref_id, items))
+
+
+@router.post("/signoff/domains", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
+def review_domains(body: DomainReviewIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    items = [x.model_dump(exclude_none=True) for x in body.items]
+    return _signoff(lambda: expert_signoff.review_domains(db, user, items))
+
+
+# ---- 六期 B61：黄金样例自动提名（app/kb/golden_nominate.py）：知识管理员、知识专家看；只有知识专家能认可 ----
+@router.get("/health/golden", dependencies=_KB)
+def get_golden(db: Session = Depends(get_db)) -> dict:
+    return golden_nominate.listing(db)
+
+
+@router.post("/health/golden/{ref_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
+def decide_golden(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)) -> dict:
+    return _run(lambda: golden_nominate.decide(db, user, ref_id, body.decision))

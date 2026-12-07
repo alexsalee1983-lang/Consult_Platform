@@ -286,8 +286,8 @@ def open_return(db: Session, user: User, project: Project) -> Meeting:
         db.add(MeetingItem(meeting_id=m.id, category="K", key=f.fid, label=f"{f.fid} {f.item}"[:64],
                            suggested=f"现状：{f.current}；符合性初判：{gap_judgement.LABELS.get(f.conclusion, '')}；"
                                      f"风险等级：{_risk(f)}", source=FINDING_SOURCE))
-    db.add(MeetingItem(meeting_id=m.id, category="I", key=NEW_KEY, label="新增章节需求（合同外转变更单）"))
-    db.add(MeetingItem(meeting_id=m.id, category="J", key=WORDING_KEY, label="口径与措辞要求（进项目定制项）"))
+    db.add(MeetingItem(meeting_id=m.id, category="L", key=NEW_KEY, label="新增章节需求（合同外转变更单）"))
+    db.add(MeetingItem(meeting_id=m.id, category="M", key=WORDING_KEY, label="口径与措辞要求（进项目定制项）"))
     audit.record(db, actor=user.username, action="d4.midterm_open", result="allowed", project_code=project.code,
                  meeting=m.id, items=len(rows) + 2)
     db.commit()
@@ -366,7 +366,7 @@ def _customize(db: Session, user: User, project: Project, text: str) -> int:
             p = replace(p, kind="wording")                 # 本项就是口径与措辞
         if not p.deliverable and DCODE in codes:
             p = replace(p, deliverable=DCODE)
-        item = customizations._new(db, user, project, p, "meeting")
+        item = customizations._new(db, user, project, p, "midterm")
         if item.status == "proposed":                      # 项目经理确认回流即确认，直接生效
             customizations._activate(item, user.username)
             customizations._upstream(db, project, item)

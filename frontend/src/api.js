@@ -151,10 +151,11 @@ export const api = {
   createProject: (body) => request("/api/projects", { method: "POST", body: JSON.stringify(body) }),
   // 立项与合同要点卡、授权台账、先行启动（四期 A32）
   intake: (code) => request(`/api/projects/${encodeURIComponent(code)}/intake`),
-  uploadBasis: (code, file, basisKind) => {
+  uploadBasis: (code, file, basisKind, presales) => {
     const fd = new FormData();
     fd.append("file", file);
     fd.append("basis_kind", basisKind);
+    if (presales) fd.append("presales", presales);   // 六期 A100：售前材料选填，只用于背景与目标
     return request(`/api/projects/${encodeURIComponent(code)}/intake/basis`, { method: "POST", body: fd });
   },
   saveContractCard: (code, fields, checked) => request(`/api/projects/${encodeURIComponent(code)}/intake/card`,
@@ -274,6 +275,20 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/results`, { method: "POST", body: JSON.stringify(body) }),
   surveyFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/facts`),
   surveyAgenda: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/agenda`),   // 四期 E3③ 现场议程
+  // 六期 A106：访谈提纲与日程（自动排 → 保存 → 发客户接口人确认 → 登记确认回填主计划 → Word）
+  interviewOutline: (code, extra = []) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan${extra.length ? "?" + extra.map((e) => `extra=${encodeURIComponent(e)}`).join("&") : ""}`),
+  interviewInputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/inputs`),
+  interviewSchedule: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/schedule`, { method: "POST", body: JSON.stringify(body) }),
+  interviewSaved: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved`),
+  interviewSave: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved`, { method: "PUT", body: JSON.stringify(body) }),
+  interviewSend: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved/send`, { method: "POST" }),
+  interviewConfirm: (code, sessions) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved/confirm`, { method: "POST", body: JSON.stringify({ sessions }) }),
+  interviewPlanEntries: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/plan-entries`),
+  interviewExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/export`),
   d2State: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2`),   // 五期 A58 D2 调研包页
   d2Pack: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2/pack`),   // 五期 A59 调研助手只用已发布 D2
   putD2Basis: (code, body) =>
@@ -403,20 +418,29 @@ export const api = {
   kbDecideProposal: (id, decision) => request(`/api/kb/health/discovery/proposals/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbApproveSlotChange: (id, reason) => request(`/api/kb/health/discovery/changes/${id}/approve`, { method: "POST", body: JSON.stringify({ reason }) }),
   kbLinkPool: () => request("/api/kb/health/link-pool"),
+  // #857：槽位认可、12 统一域复核（知识专家）
+  kbSignoff: () => request("/api/kb/signoff"),
+  kbSignSlots: (id, items) => request(`/api/kb/signoff/cards/${id}`, { method: "POST", body: JSON.stringify({ items }) }),
+  kbReviewDomains: (items) => request("/api/kb/signoff/domains", { method: "POST", body: JSON.stringify({ items }) }),
   kbDecideOntologyChange: (id, decision, objective = "") => request(`/api/kb/health/link-pool/cards/${id}`, { method: "POST", body: JSON.stringify({ decision, objective }) }),
   kbCalibration: () => request("/api/kb/health/calibration"),
   kbDecideCalibration: (id, decision) => request(`/api/kb/health/calibration/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
+  kbGolden: () => request("/api/kb/health/golden"),                       // 六期 B61：黄金样例自动提名
+  kbDecideGolden: (id, decision) => request(`/api/kb/health/golden/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   // 知识使用反馈（三期 B29）：target 为 {message_id} 或 {deliverable, seq, version}
   kbFeedback: (code, target) => request(`/api/projects/${encodeURIComponent(code)}/kb-feedback?${new URLSearchParams(target)}`),
   sendKbFeedback: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/kb-feedback`, { method: "POST", body: JSON.stringify(body) }),
   kbUsage: (days = 90) => request(`/api/kb-usage?days=${days}`),
-  kbUpload: (file, project = "", onProgress) => {
+  // 六期 A96：opts.client 平台外项目客户代号，opts.gap “补这个”的缺口编号
+  kbUpload: (file, opts = {}, onProgress) => {
     const fd = new FormData();
     fd.append("file", file);
-    if (project) fd.append("project", project);
+    if (opts.client) fd.append("client", opts.client);
+    if (opts.gap) fd.append("gap", String(opts.gap));
     return uploadForm("/api/kb/intake", fd, onProgress);
   },
+  kbWanted: () => request("/api/kb/intake/wanted"),
   kbUploads: () => request("/api/kb/intake"),
   kbUpload1: (id) => request(`/api/kb/intake/${id}`),
   kbDeid: (id) => request(`/api/kb/intake/${id}/deid`),
@@ -556,6 +580,13 @@ export const api = {
   postInterviewAnswer: (code, qid, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/post-interview/${encodeURIComponent(qid)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A114 方案取舍：已知约束 + 取舍题（选项含利弊与 D5/D6/D7 影响）；Agent 出题走后台任务；body: {choice, reason}
+  tradeoffs: (code) => request(`/api/projects/${encodeURIComponent(code)}/tradeoffs`),
+  tradeoffsGenerate: (code) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/generate`, { method: "POST" }),
+  tradeoffChoose: (code, id, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}`,
+      { method: "POST", body: JSON.stringify(body) }),
   // 六期 A112 / #818 差距判定清单：默认只看“需你看”；人点选判定（judge）或再补证（evidence）；后台补理由
   gapJudgement: (code, all = false) =>
     request(`/api/projects/${encodeURIComponent(code)}/gap-judgement${all ? "?all=true" : ""}`),
@@ -594,6 +625,10 @@ export const api = {
   downloadDeliverableFiles: (code, dcode, jid) => download(`${dpath(code, dcode)}/files/export/${jid}/download`),
   // 四期 A33：输出页（按阶段的输出包组件清单）与阶段包一键导出（zip）
   outputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/outputs`),
+  // 六期 A122 项目管理横线
+  pm: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm`),
+  pmWeekly: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm/weekly-report`),
+  pmWeeklyExport: (code, text) => download(`/api/projects/${encodeURIComponent(code)}/pm/weekly-report/export`, { method: "POST", body: JSON.stringify({ text }) }),
   exportStage: (code, stage) => download(`/api/projects/${encodeURIComponent(code)}/outputs/export?stage=${encodeURIComponent(stage)}`),
   // 四期 A32：Word 回传、编辑器知识侧栏、确认卡证据并排
   clientComments: (code, dcode, file) => {   // 四期 A42：导入客户批注过的 Word，每条批注一张客户意见卡

@@ -24,12 +24,13 @@ import PlatformSettings from "./pages/Settings.jsx";
 import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
+import KbSignoff from "./pages/KbSignoff.jsx";
 import KbExtraction from "./pages/KbExtraction.jsx";
 import Login from "./pages/Login.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
-import { AnalysisPage, InputPage, OutputPage, ProjectLayout, RequirementsPage, SettingsPage, SurveyFull } from "./pages/ProjectPages.jsx";
+import { AnalysisPage, InputPage, OutputPage, PmPage, ProjectLayout, RequirementsPage, SettingsPage, SurveyFull } from "./pages/ProjectPages.jsx";
 import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
@@ -71,7 +72,7 @@ function withCode(Page) {
   };
 }
 const Input = withCode(InputPage), Requirements = withCode(RequirementsPage), Analysis = withCode(AnalysisPage), Output = withCode(OutputPage),
-  Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull), Kickoff = withCode(KickoffPack);
+  Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull), Pm = withCode(PmPage), Kickoff = withCode(KickoffPack);
 
 function DeliverablePage() {
   const { code, dcode } = useParams();
@@ -124,6 +125,7 @@ export default function App() {
             <Route path="analysis" element={<Analysis />} />
             <Route path="output" element={<Output />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="pm" element={<Pm />} />
             <Route path="deliverables" element={<DeliverableHome />} />
             <Route path="deliverables/:dcode" element={<DeliverablePage />} />
           </Route>
@@ -145,6 +147,7 @@ export default function App() {
           <Route path="/kb/usage" element={<Navigate to="/kb/health?tab=usage" replace />} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
           <Route path="/kb/poison" element={<KbPoison />} />
+          <Route path="/kb/signoff" element={<RequireKnowledge><KbSignoff /></RequireKnowledge>} />
           <Route path="/kb/extraction" element={<RequireKnowledge><KbExtraction /></RequireKnowledge>} />
         </Route>
         <Route path="/system" element={<SystemHub />} />
