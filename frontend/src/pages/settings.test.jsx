@@ -58,7 +58,7 @@ test("A88 设置页：项目负责人看到规则与阈值和保留期（链到�
   roles = ["consultant", "project_lead"];
   const c = await render(<Settings />, "/settings");
   const hrefs = [...c.querySelector('[aria-label="平台设置"]').querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toEqual(["/kb/rules", "/deletions"]);
+  expect(hrefs).toEqual(["/settings/rules", "/deletions"]);
 });
 
 test("A88 运行与审计不再列用户、模型、运行层", () => {

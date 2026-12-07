@@ -8,6 +8,7 @@ from sqlalchemy.exc import DataError
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
                   tasks, workbench, kb, kb_batches, kb_feedback, kb_items, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
 from .api import panorama   # 四期 A25①
+from .api import settings_rules   # 六期 C2
 from .api import survey_prep as survey_prep_api   # 六期 A105
 from .api import agent_activity   # 四期 A29
 from .api import revision_mining as revision_mining_api   # 三期 F4
@@ -129,6 +130,7 @@ app.include_router(quality_incidents.router)
 app.include_router(agent_md_api.router)
 app.include_router(kb_sources.router)
 app.include_router(tasks.router)
+app.include_router(settings_rules.router)
 app.include_router(expert_bench.router)
 app.include_router(survey.router)
 app.include_router(survey_prep_api.router)

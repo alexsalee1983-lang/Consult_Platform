@@ -18,7 +18,7 @@ import Deliverable from "./pages/Deliverable.jsx";
 import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
-import KbRules from "./pages/KbRules.jsx";
+import SettingsRules from "./pages/SettingsRules.jsx";   // 六期 C2
 import SystemHub from "./pages/SystemHub.jsx";
 import PlatformSettings from "./pages/Settings.jsx";
 import KbReview from "./pages/KbReview.jsx";
@@ -140,7 +140,7 @@ export default function App() {
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
-          <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
+          <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
           <Route path="/kb/map" element={<Navigate to="/kb/health?tab=stock" replace />} />
           <Route path="/kb/batches" element={<KbBatches />} />
           <Route path="/kb/readiness" element={<Navigate to="/kb/health" replace />} />
@@ -152,6 +152,7 @@ export default function App() {
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
+        <Route path="/settings/rules" element={<SettingsRules />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
         <Route path="/admin/users" element={<RequireSysAdmin><Users /></RequireSysAdmin>} />
         <Route path="/admin/models" element={<RequireSysAdmin><Models /></RequireSysAdmin>} />

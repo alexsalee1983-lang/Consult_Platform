@@ -373,6 +373,15 @@ export const api = {
   cancelDeletion: (id, reason) =>
     request(`/api/deletions/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
   lookupUsers: (q) => request(`/api/users/lookup?q=${encodeURIComponent(q)}`),
+  // 六期 C2 设置 · 规则与阈值、负责人审批卡（规则改动与运行层敏感项同一种卡）
+  settingsRules: () => request("/api/settings/rules"),
+  proposeRules: (reason, values) =>
+    request("/api/settings/rules", { method: "POST", body: JSON.stringify({ reason, values }) }),
+  rollbackRules: (reason, to_version) =>
+    request("/api/settings/rules/rollback", { method: "POST", body: JSON.stringify({ reason, to_version }) }),
+  approvals: () => request("/api/settings/approvals"),
+  decideApproval: (id, approve) =>
+    request(`/api/settings/approvals/${id}/${approve ? "approve" : "reject"}`, { method: "POST" }),
   // 系统管理员：账号与角色
   adminUsers: () => request("/api/admin/users"),
   adminModels: () => request("/api/admin/models"),
@@ -382,8 +391,6 @@ export const api = {
     request("/api/admin/config-registry/runtime", { method: "POST", body: JSON.stringify({ reason, values }) }),
   runtimeRollback: (reason, to_version) =>
     request("/api/admin/config-registry/runtime/rollback", { method: "POST", body: JSON.stringify({ reason, to_version }) }),
-  runtimeDecide: (id, approve) =>
-    request(`/api/admin/config-registry/runtime/versions/${id}/${approve ? "confirm" : "reject"}`, { method: "POST" }),
   createUser: (username, display_name, roles) =>
     request("/api/admin/users", { method: "POST", body: JSON.stringify({ username, display_name, roles }) }),
   setRoles: (username, roles) =>

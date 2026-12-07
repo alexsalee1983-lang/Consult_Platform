@@ -118,7 +118,10 @@ def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
 def load_rules(base: Path | None = None) -> Rules:
     from ..products.config import catalog_dir
 
+    from ..services import rule_set
+
     raw = yaml.safe_load(((base or catalog_dir()) / RULES_FILE).read_text(encoding="utf-8")) or {}
+    raw = rule_set.overlay(raw)                    # 六期 C2：页面改过、负责人批准过的规则值与 r#
     return parse_rules(raw, int(raw.get("recent_days", 90)))
 
 
