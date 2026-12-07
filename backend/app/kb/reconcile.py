@@ -325,7 +325,7 @@ def supply_rows(db: Session, today: date, rules: Rules) -> list[Supply]:
 
 def supply_of(i: Any, v: Any, today: date, rules: Rules) -> Supply:
     """一条条目（KbItem + 现行 KbVersion）的对账要素：时效、可信、冲突、适用范围。"""
-    from .readiness import RECHECK
+    from .gap_loop import RECHECK
 
     void = v.ref_status in VOID or (v.repeal_date is not None and v.repeal_date <= today)
     if void or v.recheck_state in RECHECK or (v.review_date is not None and v.review_date < today):
