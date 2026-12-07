@@ -151,7 +151,7 @@ export function ReportForm({ onDone }) {
   );
 }
 
-export default function KbPoison() {
+export default function KbPoison({ embedded = false }) {   // 六期 A143：embedded = 质量事件页的“投毒处置”页签，不重复页头
   const { user } = useAuth();
   const [status, setStatus] = useState("");
   const [list, setList] = useState(null);
@@ -178,7 +178,7 @@ export default function KbPoison() {
 
   return (
     <>
-      <PageHeader cap="知识 · 投毒防护" title="投毒事件处置" desc="知识管理员核实并提处置意见，另一位咨询业务负责人批准后执行" />
+      {!embedded && <PageHeader cap="知识 · 投毒防护" title="投毒事件处置" desc="知识管理员核实并提处置意见，另一位咨询业务负责人批准后执行" />}
       <div className="grid-main">
         <section className="pnl pad" aria-label="事件列表" style={{ gap: 10 }}>
           <div className="tabs" role="tablist">

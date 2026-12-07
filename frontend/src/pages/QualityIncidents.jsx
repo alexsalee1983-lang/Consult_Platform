@@ -1,14 +1,60 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { TopBar } from "../components/common.jsx";
+import { Legend, Ring } from "../components/charts.jsx";
+import { levelBoxes, rootCauses, stepProgress } from "../indicatorsBoard.js";
+import KbPoison from "./KbPoison.jsx";
 import {
   ACTIONS, CATEGORIES, LEVELS, LEVEL_CLS, NOTE_MAX, REF_KINDS, ROOT_CAUSES, STEPS, STEP_LABEL,
   dueText, eventPayload, nextStep, rollbackVersions, statusLabel, validateEvent, versionLabel,
 } from "../qualityIncidents.js";
 
 // AI 质量事件台账与处置（四期 F3②）：只给咨询业务负责人。描述与处置说明只记长度和摘要哈希，页面不回显原文。
+// 六期 A143（示意 54）：投毒处置并入为页签（/kb/poison 路由保留）；P1～P3 未关闭计数带遏制倒计时、近 90 天根因环形、
+// 每行八步进度条；遏制超时进“我的任务”（后端 incident_contain 卡）。八步、回滚、只追加都不变。
 const STATUS_FILTER = [["", "全部"], ["open", "未关闭"], ["closed", "已关闭"]];
+const RC_COLORS = ["var(--cyan)", "var(--vio)", "var(--amber)", "var(--tx2)", "var(--tx3)"];   // 根因待定恒为最后一色
+const STEP_BG = { d: "var(--ok)", c: "var(--cyan)", late: "var(--crim)", "": "var(--s3)" };
+
+function Steps({ inc }) {
+  return (
+    <span style={{ display: "inline-flex", gap: 3, verticalAlign: "middle" }} aria-label="八步进度">
+      {stepProgress(inc).map((k, i) => (
+        <i key={STEPS[i].key} title={STEPS[i].label} data-step={k || "todo"}
+          style={{ width: 16, height: 6, borderRadius: 3, background: STEP_BG[k] }} />
+      ))}
+    </span>
+  );
+}
+
+function Board({ items }) {
+  const boxes = levelBoxes(items);
+  const rc = rootCauses(items);
+  const parts = rc.parts.map((p, i) => ({ ...p, color: p.label === "根因待定" ? RC_COLORS[4] : RC_COLORS[i] }));
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr)) minmax(0, 2.2fr)", gap: 12 }}>
+      {boxes.map((b) => (
+        <div key={b.level} className="pnl pad" data-level={b.level}
+          style={b.hot && b.level === "P1" ? { borderColor: "var(--crim)", background: "var(--crim-d)" } : undefined}>
+          <b className="mono" style={{ fontSize: 34, lineHeight: 1.1, display: "block",
+            color: b.hot ? "var(--crim)" : "var(--tx)" }}>{b.n}</b>
+          <span style={{ color: "var(--tx2)" }}>{b.level} 未关闭</span>
+          <div className="sub" style={{ color: b.hot ? "var(--crim)" : undefined }}>{b.hint}</div>
+        </div>
+      ))}
+      <div className="pnl pad" aria-label="近 90 天根因">
+        <b>近 90 天根因</b> <span className="sub">— {rc.total} 起</span>
+        {rc.total ? (
+          <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 6 }}>
+            <Ring parts={parts} size={96} center={rc.total} label="近 90 天根因分布" />
+            <Legend parts={parts} />
+          </div>
+        ) : <div className="sub">近 90 天没有登记事件</div>}
+      </div>
+    </div>
+  );
+}
 
 function fmt(t) {
   return t ? new Date(t).toLocaleString("zh-CN", { hour12: false }) : "—";
@@ -206,21 +252,23 @@ function Detail({ id, onChanged }) {
   );
 }
 
-export default function QualityIncidents() {
+function Incidents({ initialId }) {
   const [status, setStatus] = useState("open");
   const [level, setLevel] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [sel, setSel] = useState(null);
-  const load = useCallback(() => {
+  const [sel, setSel] = useState(initialId);
+  const load = useCallback(() => {      // 一次取全部，计数与环形不受筛选影响；筛选在页面上做
     setError(null);
-    api.qualityIncidents(status, level).then(setData).catch((e) => setError(e.message));
-  }, [status, level]);
-  useEffect(() => { setData(null); load(); }, [load]);
+    api.qualityIncidents("", "").then(setData).catch((e) => setError(e.message));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const items = (data?.items || []).filter((i) => (!status || (i.status === "closed") === (status === "closed"))
+    && (!level || i.level === level));
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="咨询业务负责人" title="AI 质量事件" />
-      <div className="sub">按八步处置：登记 → 分级 → 遏制 → 影响评估 → 纠正 → 根因 → 预防 → 复盘关闭。P1 4 小时内遏制，P2 1 个工作日。处置记录只追加。</div>
+    <>
+      <div className="sub">按八步处置：登记 → 分级 → 遏制 → 影响评估 → 纠正 → 根因 → 预防 → 复盘关闭。P1 4 小时内遏制，P2 1 个工作日；遏制超时标红并进“我的任务”。处置记录只追加。</div>
+      {data && <Board items={data.items} />}
       <Summary s={data?.summary} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {STATUS_FILTER.map(([v, label]) => (
@@ -235,19 +283,20 @@ export default function QualityIncidents() {
       {!data && !error && <section className="pnl pad sub">加载中…</section>}
       {data && (
         <section className="pnl pad">
-          {data.items.length === 0 ? <div className="sub">没有符合条件的事件</div> : (
+          {items.length === 0 ? <div className="sub">没有符合条件的事件</div> : (
             <table className="tbl">
-              <thead><tr><th>编号</th><th>类别</th><th>挂在</th><th>项目</th><th>分级</th><th>进度</th><th>遏制时限</th><th>登记</th></tr></thead>
+              <thead><tr><th>编号</th><th>分级</th><th>类别</th><th>挂在</th><th>项目</th><th>遏制时限</th><th>进度</th><th>卡在</th><th>登记</th></tr></thead>
               <tbody>
-                {data.items.map((i) => (
+                {items.map((i) => (
                   <tr key={i.id} onClick={() => setSel(i.id)} style={{ cursor: "pointer" }} aria-selected={sel === i.id}>
                     <td className="mono">#{i.id}</td>
+                    <td>{i.level ? <span className={`chip ${LEVEL_CLS[i.level]}`}>{i.level}</span> : <span className="sub">未分级</span>}</td>
                     <td>{i.category_label || CATEGORIES[i.category] || i.category}</td>
                     <td>{REF_KINDS[i.ref_kind] || i.ref_kind} <span className="mono">{i.ref_id}</span></td>
                     <td className="mono">{i.project || "—"}</td>
-                    <td>{i.level ? <span className={`chip ${LEVEL_CLS[i.level]}`}>{i.level}</span> : <span className="sub">未分级</span>}</td>
-                    <td>{statusLabel(i.status)}</td>
                     <td><span className={i.overdue ? "err" : "sub"}>{dueText(i)}</span></td>
+                    <td><Steps inc={i} /></td>
+                    <td>{statusLabel(i.status)}</td>
                     <td className="sub">{i.reported_by} · {fmt(i.created_at)}</td>
                   </tr>
                 ))}
@@ -257,6 +306,29 @@ export default function QualityIncidents() {
         </section>
       )}
       {sel && <Detail id={sel} onChanged={load} />}
+    </>
+  );
+}
+
+export default function QualityIncidents() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "poison" ? "poison" : "incidents";
+  const [poisonOpen, setPoisonOpen] = useState(0);
+  useEffect(() => {
+    api.kbPoisonList("").then((xs) => setPoisonOpen((xs || []).filter((x) => x.status !== "closed").length))
+      .catch(() => setPoisonOpen(0));
+  }, []);
+  const go = (t) => setParams(t === "poison" ? { tab: "poison" } : {});
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <TopBar cap="咨询业务负责人" title="AI 质量事件" />
+      <div className="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === "incidents"} className={tab === "incidents" ? "on" : undefined}
+          onClick={() => go("incidents")}>质量事件</button>
+        <button type="button" role="tab" aria-selected={tab === "poison"} className={tab === "poison" ? "on" : undefined}
+          onClick={() => go("poison")}>投毒处置{poisonOpen > 0 && <span className="chip c-a" style={{ marginLeft: 6 }}>{poisonOpen}</span>}</button>
+      </div>
+      {tab === "poison" ? <KbPoison embedded /> : <Incidents initialId={Number(params.get("id")) || null} />}
     </div>
   );
 }

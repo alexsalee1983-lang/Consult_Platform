@@ -252,6 +252,12 @@ def summary(db: Session, now: datetime | None = None) -> dict:
     return {"open": len(open_), "by_level": by_level, "overdue": sum(v.overdue(now) for v in open_)}
 
 
+def contain_overdue(db: Session, now: datetime | None = None) -> list[View]:
+    """六期 A143：未关闭、过了遏制时限还没遏制的事件（进咨询业务负责人的“我的任务”）。"""
+    now = now or datetime.now(timezone.utc)
+    return [v for v in all_views(db) if v.status != "closed" and v.contained_at is None and v.overdue(now)]
+
+
 def export_frozen(db: Session, project_code: str, deliverable_code: str) -> int | None:
     """遏制联动：挂这个交付件、未关闭、已执行“冻结导出”的事件编号（取最早一条）；没有返回 None。"""
     incs = db.scalars(select(QualityIncident).where(QualityIncident.project_code == project_code,

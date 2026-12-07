@@ -92,6 +92,10 @@ def test_deliverable_metrics(library):  # noqa: F811
     assert m["advice_edit_magnitude"]["value"] == 0.4                # 只算建议类章节
     assert m["advice_edit_magnitude"]["detail"]["all_sections"] == 0.25
     assert m["draft_hours"]["value"] == 10.0                         # 最后一份证据到初稿齐
+    sr = rep["series"]                                               # 六期 A143：经营盘的分段趋势，同一份数据现算
+    assert len(sr["buckets"]) == len(sr["qualified_cum"]) == len(sr["first_pass"]) == len(sr["draft_hours"]) >= 2
+    assert sr["qualified_cum"][-1] == 1 and sr["qualified_cum"] == sorted(sr["qualified_cum"])
+    assert sr["first_pass"][-1] == round(2 / 3, 4) and sr["draft_hours"][-1] == 10.0
     for k in ("client_review_rounds", "fact_sheet_edit_rate", "expert_on_time"):
         assert m[k]["status"] == "na" and m[k]["value"] is None and m[k]["note"]
     text = json.dumps(rep, ensure_ascii=False)
@@ -136,6 +140,8 @@ def test_api_only_for_project_lead():
         assert r.status_code == 200
         body = r.json()
         assert set(_by_key(body)) == KEYS and body["days"] == 30
+        assert isinstance(body["prev_qualified"], int)                         # 六期 A143：北极星与上一窗口比
+        assert set(body["ledger"]) == {"auto", "manual", "spot_checks", "spot_errors"}   # 只要计数，不出条目
         assert c.get("/api/indicators?days=0").status_code == 422
     with logged_in_client(app, mgr) as c:
         assert c.get("/api/indicators").status_code == 403
@@ -161,3 +167,17 @@ def test_agent_runs_count_only() -> None:
     assert m["category"] == "运行" and m["value"] == 3 and m["status"] == "trend"
     assert m["detail"] == {"jobs": 3, "jobs_failed": 2, "kb_failed": 1, "runs": 2, "runs_failed": 1}
     assert p.code not in json.dumps(rep, ensure_ascii=False)
+
+
+def test_series_buckets() -> None:
+    """六期 A143：时间窗切成至多 12 段；累计线单调，比例与中位数按段算，空段给 None。"""
+    t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    sr = indicators.series(t0, t0 + timedelta(days=90),
+                           [(t0 + timedelta(days=1), True, True), (t0 + timedelta(days=2), False, False),
+                            (t0 + timedelta(days=80), True, True)],
+                           [(t0 + timedelta(days=85), 4.0), (t0 + timedelta(days=86), 6.0)])
+    assert len(sr["buckets"]) == 12
+    assert sr["qualified_cum"][0] == 1 and sr["qualified_cum"][-1] == 2
+    assert sr["first_pass"][0] == 0.5 and sr["first_pass"][5] is None
+    assert sr["draft_hours"][-1] == 5.0 and sr["draft_hours"][0] is None
+    assert len(indicators.series(t0, t0 + timedelta(days=7), [], [])["buckets"]) == 7
