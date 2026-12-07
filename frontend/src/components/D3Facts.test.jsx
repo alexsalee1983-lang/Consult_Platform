@@ -33,7 +33,7 @@ test("待你定：标待补证；待补证提示不影响签署；抽检", async
   const c = await render(<D3Facts code="BANK-A" tick="x" />);
   expect(c.textContent).toContain("待你定 1 · 待补证 1");
   expect(c.textContent).toContain("跨角色矛盾");
-  expect(c.textContent).toContain("待补证不影响 D3 签署");
+  expect(c.textContent).toContain("待补证不影响调研事实清单签署");
   await click(c, "向客户要补证");
   expect(stub.needEvidence).toHaveBeenCalledWith("BANK-A", 1);
   await click(c, "没问题");
