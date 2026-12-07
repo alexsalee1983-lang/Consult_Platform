@@ -27,7 +27,7 @@ tool_doc_types:
   基准数据: [BMK]
 # ---- 六期 B70 对账（docs/知识健康口径v3.3.md，唯一口径；参数全部试行，SOC × 银行试算后调一次，改值把 reconcile.version 加一）----
 reconcile:
-  version: r1
+  version: r2
   # 无近期项目时按这些行业 × 地域算（v5.0 范围：银行、电力 × 中国大陆）
   contexts:
   - {industry: 银行, jurisdiction: CN}
@@ -53,6 +53,9 @@ reconcile:
   discovery:
     window_days: 90
     zero_hit_min: 3
+    # r2（#905）：每产品每周最多出几张提议（其余排队）；不算零命中的账号（评测、冒烟测试账号）
+    weekly_max: 3
+    exclude_actors: [tester]
   # B73 签字交付件校准：签字前改动（Agent 初稿 → 签署稿，按行）回挂章节，对照签署时的可写状态算一致率
   #   可写但改动率 > heavy、或不能写但改动率 < light 算背离；同章样本 >= min_samples 且背离占比 >= diverge_rate 出“规则校准”卡
   calibration:
