@@ -100,7 +100,7 @@ def test_pass_to_someone_else_and_isolation(tmp_path, monkeypatch):
         db.add(KbGap(gap_key=key, need="条目", status="open"))
         db.commit()
         paths = _evalset(tmp_path, [f"x-{tag}-1", f"x-{tag}-2", key, f"x-{tag}-3", f"x-{tag}-4", f"x-{tag}-5"])
-        monkeypatch.setattr(gap_plan.readiness, "evalset_paths", lambda: paths)
+        monkeypatch.setattr(gap_plan.assembly_eval, "evalset_paths", lambda: paths)
         gap_plan.route(db, TODAY, paths=paths)
         first = _gap(db, key)
         gid, owner = first.id, first.assignee

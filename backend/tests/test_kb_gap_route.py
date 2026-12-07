@@ -2,11 +2,10 @@
 from sqlalchemy import select
 
 from app.core.db import SessionLocal
-from app.kb import gap_pool, gap_route
-from app.kb import readiness as rd
+from app.kb import gap_loop, gap_pool, gap_route
 from app.models import KbGap
 
-from .test_kb_readiness import PREFIX, _item
+from .test_kb_slot_states import PREFIX, _item
 
 
 def test_kind_and_wait_rules():
@@ -32,5 +31,5 @@ def test_slot_states_carry_wait():
             if db.scalar(select(KbGap).where(KbGap.gap_key == keys[k])) is None:
                 db.add(KbGap(gap_key=keys[k], need=need, plan=plan, status="open"))
         db.commit()
-        st = rd._slot_states(db, set(keys.values()))
+        st = gap_loop.slot_states(db, set(keys.values()))
     assert [st[v]["wait"] for v in keys.values()] == ["", "expert", "auto", "draft", "expert", "draft", "project"]

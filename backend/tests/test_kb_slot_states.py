@@ -1,4 +1,8 @@
-"""条目状态与专家指标（三期 F2② 残留；v3.3 第 4 波起章节就绪度已下线，只有 B70 对账一个口径）。"""
+"""条目状态（gap_loop.slot_states）与装配评测集路径（assembly_eval.evalset_paths）。
+
+六期 #914：原 app/kb/readiness.py 的残留并入 B70 对账口径后删除，就绪度配置与专家指标一并去掉。"""
+import importlib
+
 from collections.abc import Iterator
 from datetime import timedelta
 
@@ -6,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.db import SessionLocal, utcnow
-from app.kb import readiness as rd
+from app.kb import assembly_eval, gap_loop
 from app.models import KbItem, KbReview, KbVersion
 
 
@@ -51,7 +55,7 @@ def keys() -> Iterator[dict[str, str]]:
 
 def test_slot_states(keys):
     with SessionLocal() as db:
-        st = rd._slot_states(db, set(keys.values()))
+        st = gap_loop.slot_states(db, set(keys.values()))
     assert {k: st[v]["state"] for k, v in keys.items()} == {
         "ok-1": "ready", "cand": "candidate", "recheck": "recheck", "gone": "retired", "nothing": "missing"}
     assert st[keys["ok-1"]]["doc_type"] == "MTD" and st[keys["nothing"]]["doc_type"] == ""
@@ -59,52 +63,24 @@ def test_slot_states(keys):
     assert "tier" not in st[keys["ok-1"]] and "weight" not in st[keys["ok-1"]]     # 旧就绪度加权已下线
 
 
-def test_old_matrix_retired():
-    assert not hasattr(rd, "matrix") and not hasattr(rd, "GRADE_WEIGHT")
+def test_readiness_module_and_settings_retired():
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("app.kb.readiness")
+    from app.core.config import get_settings
+    s = get_settings()
+    assert not hasattr(s, "kb_readiness_evalsets") and not hasattr(s, "kb_readiness_targets")
 
 
 def test_paths_from_dir_and_default(tmp_path, monkeypatch):
     (tmp_path / "a.yaml").write_text("x: 1", encoding="utf-8")
     (tmp_path / "b.txt").write_text("x", encoding="utf-8")
-    monkeypatch.setenv("KB_READINESS_EVALSETS", str(tmp_path))
+    monkeypatch.setenv("KB_ASSEMBLY_EVALSETS", str(tmp_path))
     from app.core.config import get_settings
     get_settings.cache_clear()
     try:
-        assert rd.evalset_paths() == [tmp_path / "a.yaml"]
-        monkeypatch.setenv("KB_READINESS_EVALSETS", "")
+        assert assembly_eval.evalset_paths() == [tmp_path / "a.yaml"]
+        monkeypatch.setenv("KB_ASSEMBLY_EVALSETS", "")
         get_settings.cache_clear()
-        assert [p.name for p in rd.evalset_paths()] == ["assembly_samples.yaml"]     # 默认用平台回归样例
+        assert [p.name for p in assembly_eval.evalset_paths()] == ["assembly_samples.yaml"]     # 默认用平台回归样例
     finally:
         get_settings.cache_clear()
-
-
-def _expert_rows(db, doc_type: str, n: int, edited: int, minutes: float | None, rejects: int = 0,
-                 days_ago: int = 1) -> None:
-    for i in range(n + rejects):
-        approve = i < n
-        f = {}
-        if approve and minutes is not None:
-            f = {"minutes": minutes, "edited": i < edited}
-        _item(db, f"{doc_type}-{days_ago}-{i}", doc_type=doc_type, status="published" if approve else "rejected",
-              reviews=[{"decision": "approve" if approve else "reject", "findings": f,
-                        "at": utcnow() - timedelta(days=days_ago)},
-                       {"role": "agent", "decision": "flag", "at": utcnow() - timedelta(days=days_ago)}])
-
-
-def test_expert_metrics_by_type_and_low_edit_alert():
-    with SessionLocal() as db:
-        _expert_rows(db, "ZZA", 20, 0, 3.0, rejects=5)      # 20 条采纳全没改：修改率 0，触发提醒
-        _expert_rows(db, "ZZB", 4, 2, 6.0)                 # 条数不够，不提醒
-        _expert_rows(db, "ZZC", 3, 0, None)                # 没有耗时与修改记录（B17 前）
-        _expert_rows(db, "ZZD", 5, 0, 1.0, days_ago=200)   # 窗外
-        end = utcnow()
-        rows = {r["doc_type"]: r for r in rd.expert_metrics(db, end - timedelta(days=90), end)["by_type"]}
-        alerts = rd.expert_metrics(db, end - timedelta(days=90), end)["alerts"]
-    zza = rows["ZZA"]
-    assert (zza["reviews"], zza["approved"], zza["adopt_rate"]) == (25, 20, 0.8)
-    assert zza["minutes_per_item"] == 3.0 and zza["edit_rate"] == 0.0 and zza["low_edit"] is True
-    assert rows["ZZB"]["edit_rate"] == 0.5 and rows["ZZB"]["low_edit"] is False
-    assert rows["ZZC"]["minutes_per_item"] is None and rows["ZZC"]["edit_rate"] is None
-    assert "ZZD" not in rows
-    mine = [a for a in alerts if "ZZ" in a]
-    assert len(mine) == 1 and "ZZA" in mine[0] and "抽查" in mine[0]

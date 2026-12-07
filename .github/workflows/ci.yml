@@ -11,14 +11,15 @@ on:
 permissions:
   contents: read
 
-# 同一 PR / 分支有新提交时取消旧的运行；main 与标签不取消（负责人 2026-12-06）
+# 同一 PR / 分支有新提交时取消旧的运行；main 也只验证最新提交（负责人 2026-12-08，取代 12-06“main 不取消”）；标签与定时扫描不取消
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 300
     defaults:
       run:
         working-directory: backend
@@ -59,7 +60,7 @@ jobs:
           docker run -d --name tests3 -e MINIO_ROOT_USER=ci-storage -e MINIO_ROOT_PASSWORD="$sk"             -e MINIO_KMS_SECRET_KEY="$kms" -e MINIO_KMS_AUTO_ENCRYPTION=on -e MINIO_BROWSER=off -e MINIO_UPDATE=off             -p 127.0.0.1:9000:9000 consult-platform-minio:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9000/minio/health/live && exit 0; sleep 2; done
           docker logs tests3; exit 1
-      - run: pytest -q --cov=app --cov-report=xml --cov-report=html
+      - run: pytest -q --durations=40 --cov=app --cov-report=xml --cov-report=html
         env:
           TEST_DATABASE_URL: postgresql+psycopg://consult:consult@127.0.0.1:5432/consult_test
           TEST_KB_DATABASE_URL: postgresql+psycopg://consult:consult@127.0.0.1:5432/consult_kb_test   # 知识区表在单独的库
@@ -78,12 +79,30 @@ jobs:
             backend/coverage.xml
             backend/htmlcov/
           if-no-files-found: ignore
-      - name: 本地快速测试（SQLite）也要能通过
-        run: pytest -q -x
-      - name: SQLite 分库（知识区表在第二个文件）也要能通过
-        run: pytest -q -x
+
+  # 六期：两遍 SQLite 从 backend 拆出来并行跑（原来串在 PG 后面，单 job 约 3～4 小时）
+  backend-sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        kb_split: ["0", "1"]   # 0 = 本地快速测试（SQLite）；1 = SQLite 分库（知识区表在第二个文件）
+    name: backend-sqlite (kb_split=${{ matrix.kb_split }})
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim poppler-utils
+      - name: SQLite 测试也要能通过
+        run: pytest -q -x --durations=20
         env:
-          TEST_KB_SPLIT: "1"
+          TEST_KB_SPLIT: ${{ matrix.kb_split == '1' && '1' || '' }}
 
   frontend:
     runs-on: ubuntu-latest
@@ -106,7 +125,7 @@ jobs:
 
   compose:
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
+    needs: [backend, backend-sqlite, frontend]
     permissions:
       contents: read
       issues: write   # 仅每日定时扫描开、更新、关闭镜像漏洞 issue 用
