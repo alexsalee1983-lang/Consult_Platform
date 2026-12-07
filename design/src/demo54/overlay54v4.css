@@ -14,3 +14,5 @@
 .ri.pm54ri{padding:7px 8px;margin-bottom:2px}
 .ri.pm54ri .si{width:14px;height:14px;color:var(--tx3);flex:none}
 .ri.pm54ri.on .si{color:var(--tx)}
+.nd.pm54set.on{background:var(--s3);color:var(--tx);box-shadow:inset 2px 0 0 var(--tx2)}
+.nd.pm54set:hover,.nd.pm54nd:hover{background:var(--s2)}

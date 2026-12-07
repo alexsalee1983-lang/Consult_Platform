@@ -244,3 +244,14 @@ var _railProj54v4=railProj;railProj=function(){var h=_railProj54v4();
 var _railProj54v4b=railProj;railProj=function(){var h=_railProj54v4b(),IC={docs:"ed",plan:"cal",change:"flg",exc:"al",settings:"set"};
  h=h.replace('<div class="rcap">项目管理</div>','<div class="rsep pm54sep"></div><div class="rcap pm54cap">项目管理</div>');
  return h.replace(/<div class="ri(?: on)?" data-go="(docs|plan|change|exc|settings)">/g,function(m,k){return m.replace('class="ri','class="ri pm54ri')+SI(IC[k]);});};
+/* ---------- 负责人 12-08：父子关系重排——“交付管理”（交付件/计划/变更/异常，可折叠）+“交付设置”（单项） ---------- */
+var DM54=true;
+var _railProj54v4c=railProj;railProj=function(){var h=_railProj54v4c(),KID=[["docs","交付件","ed"],["plan","计划与人日","cal"],["change","变更","flg"],["exc","异常处理","al"]];
+ var isOn=function(k){return cur==k||(k=="docs"&&/^(docs|deliv|data)/.test(cur))||(k=="plan"&&cur=="weekly");};
+ var inKid=KID.some(function(x){return isOn(x[0]);}),open=DM54||inKid;
+ var kids=KID.map(function(x){return '<div class="ri pm54ri'+(isOn(x[0])?" on":"")+'" data-go="'+x[0]+'">'+SI(x[2])+x[1]+'<span class="sp"></span>'+(x[0]=="change"&&PROJ=="A"?'<span class="rn">1</span>':'')+'</div>';}).join("");
+ var son=cur=="settings"||cur=="handover";
+ var blk='<div class="rsep pm54sep"></div><div class="nd pm54nd'+(open?" open":"")+'" onclick="DM54=!DM54;rail()"><span class="car">'+SI("car")+'</span>交付管理'+(!open&&PROJ=="A"?'<span class="rn" style="margin-left:auto">1</span>':'')+'</div><div class="kids">'+kids+'</div>'+
+  '<div class="nd pm54set'+(son?" on":"")+'" data-go="settings"><span class="car"></span>交付设置</div>';
+ return h.replace(/<div class="rsep pm54sep"><\/div>[\s\S]*$/,blk);};
+PMT54=PMT54.filter(function(x){return x[0]!="settings";}); /* 交付设置独立：页顶横条只留交付管理四项 */
