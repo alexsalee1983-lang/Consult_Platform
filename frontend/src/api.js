@@ -275,6 +275,20 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/results`, { method: "POST", body: JSON.stringify(body) }),
   surveyFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/facts`),
   surveyAgenda: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/agenda`),   // 四期 E3③ 现场议程
+  // 六期 A106：访谈提纲与日程（自动排 → 保存 → 发客户接口人确认 → 登记确认回填主计划 → Word）
+  interviewOutline: (code, extra = []) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan${extra.length ? "?" + extra.map((e) => `extra=${encodeURIComponent(e)}`).join("&") : ""}`),
+  interviewInputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/inputs`),
+  interviewSchedule: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/schedule`, { method: "POST", body: JSON.stringify(body) }),
+  interviewSaved: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved`),
+  interviewSave: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved`, { method: "PUT", body: JSON.stringify(body) }),
+  interviewSend: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved/send`, { method: "POST" }),
+  interviewConfirm: (code, sessions) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved/confirm`, { method: "POST", body: JSON.stringify({ sessions }) }),
+  interviewPlanEntries: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/plan-entries`),
+  interviewExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/export`),
   d2State: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2`),   // 五期 A58 D2 调研包页
   d2Pack: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2/pack`),   // 五期 A59 调研助手只用已发布 D2
   putD2Basis: (code, body) =>
@@ -404,6 +418,10 @@ export const api = {
   kbDecideProposal: (id, decision) => request(`/api/kb/health/discovery/proposals/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbApproveSlotChange: (id, reason) => request(`/api/kb/health/discovery/changes/${id}/approve`, { method: "POST", body: JSON.stringify({ reason }) }),
   kbLinkPool: () => request("/api/kb/health/link-pool"),
+  // #857：槽位认可、12 统一域复核（知识专家）
+  kbSignoff: () => request("/api/kb/signoff"),
+  kbSignSlots: (id, items) => request(`/api/kb/signoff/cards/${id}`, { method: "POST", body: JSON.stringify({ items }) }),
+  kbReviewDomains: (items) => request("/api/kb/signoff/domains", { method: "POST", body: JSON.stringify({ items }) }),
   kbDecideOntologyChange: (id, decision, objective = "") => request(`/api/kb/health/link-pool/cards/${id}`, { method: "POST", body: JSON.stringify({ decision, objective }) }),
   kbCalibration: () => request("/api/kb/health/calibration"),
   kbDecideCalibration: (id, decision) => request(`/api/kb/health/calibration/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
