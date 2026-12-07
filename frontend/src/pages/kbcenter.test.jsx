@@ -54,13 +54,13 @@ test("知识专家看知识健康：健康总览、库存统计（不判红绿�
 });
 
 
-test("运行与审计按角色列页面", () => {
+test("A142 系统块按角色列页面（取消运行与审计中转）", () => {
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(labels(["consultant"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["质量事件", "指标看板", "投毒处置"]);   // A92 负责人看到的是处置工作页
+  expect(labels(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件"]);
   expect(labels(["security_auditor"])).toEqual(["审计日志"]);
-  expect(labels(["knowledge_admin"])).toEqual(["入库批次", "投毒处置", "来源与采集"]);   // #696 投毒上报并入处置页
-  expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源与采集"]);
+  expect(labels(["knowledge_admin"])).toEqual(["知识运营"]);   // 来源与采集 · 入库批次 · 投毒处置 · 运营指标 四页签
+  expect(labels(["knowledge_expert"])).toEqual([]);   // 疑似投毒在条目上报告
 });
 
 test("A95 侧栏按总成 2.1 角色表：知识中心只留健康总览、投料箱；审批队列、专家工作台不再单列", async () => {

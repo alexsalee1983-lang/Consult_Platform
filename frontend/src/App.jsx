@@ -19,6 +19,10 @@ import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
 import KbRules from "./pages/KbRules.jsx";
 import SystemHub from "./pages/SystemHub.jsx";
+import SysTabs from "./components/SysTabs.jsx";
+import KbOpsMetrics from "./pages/KbOpsMetrics.jsx";
+import AdminStatus from "./pages/AdminStatus.jsx";
+import { ADMIN_TABS, KB_OPS_TABS } from "./systemTabs.js";
 import PlatformSettings from "./pages/Settings.jsx";
 import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
@@ -34,6 +38,10 @@ import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
 import Users from "./pages/Users.jsx";
+
+// 六期 A142：知识运营、平台管理四页签（原地址照旧可开，外面多一排页签）
+const Ops = ({ children }) => <SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs>;
+const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 
 // 左栏一栏到底：进项目后全局导航收成图标条，同一栏换成项目栏（五期 A51，取代四期 A37 的窄栏 + 第二栏）
 function Shell() {
@@ -136,18 +144,22 @@ export default function App() {
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
-          <Route path="/kb/batches" element={<KbBatches />} />
-          <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
-          <Route path="/kb/poison" element={<KbPoison />} />
+          <Route path="/kb/batches" element={<Ops><KbBatches /></Ops>} />
+          <Route path="/kb/sources" element={<RequireKnowledge><Ops><KbSources /></Ops></RequireKnowledge>} />
+          <Route path="/kb/poison" element={<Ops><KbPoison /></Ops>} />
+          <Route path="/kb/ops" element={<Navigate to="/kb/sources" replace />} />
+          <Route path="/kb/ops/metrics" element={<RequireKnowledge><Ops><KbOpsMetrics /></Ops></RequireKnowledge>} />
           <Route path="/kb/signoff" element={<RequireKnowledge><KbSignoff /></RequireKnowledge>} />
           <Route path="/kb/extraction" element={<RequireKnowledge><KbExtraction /></RequireKnowledge>} />
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
-        <Route path="/admin/users" element={<RequireSysAdmin><Users /></RequireSysAdmin>} />
-        <Route path="/admin/models" element={<RequireSysAdmin><Models /></RequireSysAdmin>} />
-        <Route path="/admin/runtime-config" element={<RequireSysAdmin><RuntimeConfig /></RequireSysAdmin>} />
+        <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
+        <Route path="/admin/users" element={<RequireSysAdmin><Admin><Users /></Admin></RequireSysAdmin>} />
+        <Route path="/admin/models" element={<RequireSysAdmin><Admin><Models /></Admin></RequireSysAdmin>} />
+        <Route path="/admin/runtime-config" element={<RequireSysAdmin><Admin><RuntimeConfig /></Admin></RequireSysAdmin>} />
+        <Route path="/admin/status" element={<RequireSysAdmin><Admin><AdminStatus /></Admin></RequireSysAdmin>} />
         <Route path={PASSWORD_PATH} element={<Password />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
