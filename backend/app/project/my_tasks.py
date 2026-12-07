@@ -34,7 +34,11 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
+from typing import TypeVar
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import delete, select
@@ -363,8 +367,40 @@ def member_projects(db: Session, user: User) -> int:
     return len(_memberships(db, user))
 
 
+T = TypeVar("T")
+_SHARED: ContextVar[dict | None] = ContextVar("my_tasks_shared", default=None)
+
+
+@contextmanager
+def shared_reads() -> Iterator[None]:
+    """#950：一次请求里给多人收集待办（负责人的取舍卡要逐位专家算一遍）时，与人无关的读取只做一次。
+    只在只读的聚合路径里用；退出即丢弃，不跨请求缓存。已在作用域里时沿用外层。"""
+    if _SHARED.get() is not None:
+        yield
+        return
+    token = _SHARED.set({})
+    try:
+        yield
+    finally:
+        _SHARED.reset(token)
+
+
+def _once(db: Session, key: object, fn: Callable[[], T]) -> T:
+    memo = _SHARED.get()
+    if memo is None:
+        return fn()
+    k = (id(db), key)
+    if k not in memo:
+        memo[k] = fn()
+    return memo[k]
+
+
 def holders(db: Session, role: str) -> list[str]:
     """持有某系统角色的在用账号（排好序，轮转派卡用）。"""
+    return _once(db, ("holders", role), lambda: _holders(db, role))
+
+
+def _holders(db: Session, role: str) -> list[str]:
     from ..models import UserRole
 
     return sorted(set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id)
@@ -506,14 +542,15 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               fields=[_field("due", "承诺签回日期", due.isoformat())]))
 
     if roles & rv.KNOWLEDGE_ROLES:
-        usage = _live_usage(db)
+        usage = _once(db, "usage", lambda: _live_usage(db))
         opts = (selectinload(KbVersion.item), selectinload(KbVersion.reviews))
         from ..kb import approval_sample
         from ..kb.expert_ux import assignee_map    # 四期 B44④：按专长派给别人的内容审核卡不进本人待办
 
-        assigned = assignee_map(db) if KNOWLEDGE_EXPERT in roles else {}
+        assigned = _once(db, "assigned", lambda: assignee_map(db)) if KNOWLEDGE_EXPERT in roles else {}
         pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
-        for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
+        for v in _once(db, "in_review", lambda: list(db.scalars(select(KbVersion).where(KbVersion.status == "in_review")
+                                                                   .options(*opts)))):
             done = {r.review_role for r in v.reviews if r.decision == "approve"}
             mine = me in rv._authors(v) and not rv.self_review_allowed(v)
             for role, need in rv.ROLE_OF.items():
@@ -529,13 +566,15 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         if KNOWLEDGE_EXPERT in roles:
             current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
                        .where(KbItem.retired.is_(False)).options(*opts))
-            for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed")))):
+            for v in _once(db, "sample", lambda: list(db.scalars(
+                    current.where(KbVersion.sample_state.in_(("pending", "failed")))))):
                 if not routed or pick(v.id, rv._authors(v) | approval_sample.approvers(v),   # B72：不派回采纳人
                                       pools[KNOWLEDGE_EXPERT]) == me:
                     tasks.append(_kb_task("sample", v, usage,
                                           "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
-            for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed"))
-                                              | KbVersion.single_review.is_(True))):
+            for v in _once(db, "recheck", lambda: list(db.scalars(
+                    current.where(KbVersion.recheck_state.in_(("pending", "failed"))
+                                  | KbVersion.single_review.is_(True))))):
                 if not routed or recheck_assignee(v, pools[KNOWLEDGE_EXPERT]) == me:
                     tasks.append(_kb_task("recheck", v, usage,
                                           "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
@@ -560,8 +599,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
 
         from ..kb import link_pool
 
-        for d in [*demand_discovery.tasks(db), *sign_calibration.tasks(db), *link_pool.tasks(db),
-                  *golden_nominate.tasks(db)]:
+        for d in _once(db, "kb_cards", lambda: [*demand_discovery.tasks(db), *sign_calibration.tasks(db),
+                                                *link_pool.tasks(db), *golden_nominate.tasks(db)]):
             if routed and pick(d["ref_id"], set(), experts) != me:
                 continue
             tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
@@ -573,13 +612,13 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     if PROJECT_LEAD in roles:                           # 六期 B57：试写校准的规则变更待审卡（12.4 提议 → 负责人批）
         from ..kb import trial_calibration
 
-        for d in trial_calibration.tasks(db):
+        for d in _once(db, "trial", lambda: trial_calibration.tasks(db)):
             tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
                               impact=1.0 + min(d["hits"], 6) * 0.25, why=f"试写偏差 {d['hits']} 格" if d["hits"] else ""))
     if KNOWLEDGE_EXPERT in roles:                       # #857：槽位认可、12 统一域复核，按产品派给配置的专家
         from ..kb import expert_signoff
 
-        for d in expert_signoff.tasks(db, holders(db, KNOWLEDGE_EXPERT)):
+        for d in _once(db, "signoff", lambda: expert_signoff.tasks(db, holders(db, KNOWLEDGE_EXPERT))):
             if routed and d["assignee"] != me:
                 continue
             tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"], count=d["count"],
@@ -607,7 +646,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                           created_ts=_ts(at)))
     from ..kb import deid_flow                         # 六期 B62：涉及客户/机构的例外，管理员通过后转负责人批准
 
-    owner_q = deid_flow.owner_pending_ids(db) if roles & {KNOWLEDGE_ADMIN, PROJECT_LEAD} else set()
+    owner_q = _once(db, "owner_q", lambda: deid_flow.owner_pending_ids(db)) if roles & {KNOWLEDGE_ADMIN, PROJECT_LEAD} else set()
     if PROJECT_LEAD in roles and owner_q:
         for u in db.scalars(select(KbUpload).where(KbUpload.id.in_(owner_q), KbUpload.status == "deid_pending")):
             rep = deid_flow.latest_report(db, u.id)
@@ -625,7 +664,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
 
         from ..kb import link_pool                     # 六期 B64：待挂载池只出一张汇总卡，派给一位知识管理员
 
-        lp = link_pool.summary(db)
+        lp = _once(db, "link_pool", lambda: link_pool.summary(db))
         if lp["count"] and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
             tasks.append(Task(kind="link_pool", ref_id=0, title=f"待挂载池 {lp['count']} 条待确认挂哪些控制项",
                               link=link_pool.LINK, impact=1.0 + min(lp["count"], 20) * 0.05,
@@ -639,7 +678,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             tasks.append(Task(kind="deletion", ref_id=d.id, title=f"删除申请 #{d.id}", project_code=d.project.code,
                               link="/deletions", impact=1.0, created_ts=_ts(d.requested_at),
                               blocked="你是发起人，需另一位咨询业务负责人确认" if d.requested_by == me else ""))
-    gone = _returned(db)
+    gone = _once(db, "returned", lambda: _returned(db))
     out = [t for t in tasks if (_norm(t.kind), t.ref_id) not in gone and not t.blocked]   # A29：别人的卡隐藏
     for t in out:
         t.fill()
@@ -722,7 +761,8 @@ def summary(db: Session, user: User) -> dict:
     week_cap = st.tasks_expert_week_minutes if expert else None
     from . import capacity_trade                        # #791：专家工时排满 → 给负责人的取舍卡
 
-    items = collect(db, user, routed=True) + capacity_trade.tasks(db, user)
+    with shared_reads():                               # #950：取舍卡逐位专家收集，共用一次读取
+        items = collect(db, user, routed=True) + capacity_trade.tasks(db, user)
     ranked, queued = cap_knowledge(rank(items, w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
     counts = {k: sum(t.kind == k for t in ranked) for k in KINDS}
