@@ -5,6 +5,7 @@
 // 只放人要做的事；Agent 的预填只以“待核对”标记出现，不展示后台过程。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { can } from "../allowed.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
 
 const TABS = [["live", "会议模式"], ["min", "纪要"], ["back", "回收"], ["op", "意见"]];
@@ -133,7 +134,9 @@ function Back({ m, t, pv, locked, onConfirm }) {
         <span style={{ flex: 1 }} />
         {locked
           ? <StatusChip tone="ok">已确认{m.confirmed_by && ` · ${m.confirmed_by}`}</StatusChip>
-          : <button type="button" className="btnp" disabled={blocked} onClick={onConfirm}>确认并刷新下游</button>}
+          : can(m, "confirm")
+            ? <button type="button" className="btnp" disabled={blocked} onClick={onConfirm}>确认并刷新下游</button>
+            : <StatusChip tone="info">{blocked ? "只有项目经理能确认" : "已点完，等项目经理确认"}</StatusChip>}
       </div>
       {!locked && pv && (pv.unmarked > 0 || pv.drafts > 0) && (
         <div className="note-amber">还有 {pv.unmarked} 项未点{pv.drafts > 0 && `、${pv.drafts} 项 ◆ 待核对`}，处理完才能确认。</div>

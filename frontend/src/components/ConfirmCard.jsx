@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, KIND_CLS } from "../api.js";
 import EvidencePair from "./CardEvidence.jsx";
+import { blockedReason, can } from "../allowed.js";
 
 // 一张确认卡：Agent 给出的选项、推荐和理由、影响；顾问选一个选项或写意见（规则见 app/project/confirmations.py）。
 // 处理过的卡不能再处理；交付链在等这张卡时，卡都处理完会自动继续。
@@ -52,7 +53,9 @@ export default function ConfirmCard({ c, onDone, showProject = false, evidence =
       {c.impact && <div className="sub">影响：{c.impact}</div>}
       <EvidencePair items={evidence} />
       {error && <div className="err" role="alert">{error}</div>}
-      {writing || overriding ? (
+      {!can(c, "resolve") ? (
+        <div className="sub" role="note">{blockedReason(c, "resolve", "等项目经理处理")}</div>
+      ) : writing || overriding ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <textarea className="inp" rows={3} maxLength={2000} value={text} aria-label={overriding ? "推翻推荐的理由" : "意见"}
             placeholder={overriding ? `没有选推荐的 ${c.recommendation}，写下选 ${overriding} 的理由` : "写下你的意见或改写后的做法"} onChange={(e) => setText(e.target.value)} />

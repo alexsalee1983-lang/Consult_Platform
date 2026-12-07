@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, DELETION_STATUS, RETENTION, TIER } from "../api.js";
 import { TopBar } from "../components/common.jsx";
+import { blockedReason, can } from "../allowed.js";
 
 const DSTAT = [["signed", "已签署"], ["review", "待签署"], ["drafting", "编写中"], ["not_started", "未开始"]];
 
@@ -33,7 +34,8 @@ export default function Portfolio() {
                 <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · 第 {x.days} 天
                   {x.overdue && <span className="chip c-r" style={{ marginLeft: 6 }}>已满 {x.escalate_days} 天未签合同</span>}</span>
                 {x.approved ? <span className="chip c-g">已确认</span>
-                  : <button className="btn sm" onClick={() => approve(x.code)}>确认先行启动</button>}
+                  : can(x, "approve") ? <button className="btn sm" onClick={() => approve(x.code)}>确认先行启动</button>
+                    : <span className="sub" role="note">{blockedReason(x, "approve")}</span>}
               </li>
             ))}
           </ul>

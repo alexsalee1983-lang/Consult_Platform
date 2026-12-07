@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK } from "../api.js";
 import { TopBar } from "../components/common.jsx";
+import { blockedReason, can } from "../allowed.js";
 import { fmtDate } from "../components/kb.jsx";
 
 const FILTERS = [["open", "待处理"], ["done", "已删除"], ["cancelled", "已撤销"], ["all", "全部"]];
@@ -88,11 +89,12 @@ function Detail({ id, onChange }) {
             </label>
           )}
           <div className="row">
-            <button className="btnp" disabled={busy || !flowback || !refsOk}
+            <button className="btnp" disabled={busy || !flowback || !refsOk || !can(d, "confirm")} title={blockedReason(d, "confirm")}
               onClick={() => act(() => api.confirmDeletion(d.id, flowback, flowback === "done" ? refList : []))}>
               确认删除
             </button>
           </div>
+          {!can(d, "confirm") && <div className="sub" role="note">{blockedReason(d, "confirm")}</div>}
           {d.kind === "early" && (
             <div className="row">
               <input className="inp" style={{ flex: 1 }} maxLength={200} value={reason}

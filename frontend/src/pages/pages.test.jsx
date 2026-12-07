@@ -175,7 +175,7 @@ test("⌖ 全景定位：focus 为交付件时高亮“下一个关口”里对�
   expect(c.querySelector('section[aria-label="下一个关口"] li.flash')?.getAttribute("data-node")).toBe("deliv:D1");
 });
 
-test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析→输出竖向交付链 + D1～D8 + 调研助手 + 设置；交付件页算在“输出”下", async () => {
+test("项目栏：项目卡 + 全景（顾问不显示新建项目，六期 F1） + 输入→需求→分析→输出竖向交付链 + D1～D8 + 调研助手 + 设置；交付件页算在“输出”下", async () => {
   stub.project = async () => PROJECT;
   stub.panorama = async () => PANO;
   stub.customizations = async () => ({ items: [{ id: 1, status: "pending_pm" }], needs_update: {} });
@@ -185,7 +185,7 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const rail = c.querySelector('nav[aria-label="项目导航"]');
   expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
-  expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
+  expect(rail.querySelector('a[href="/projects?new=1"]')).toBeNull();                   // 六期 F1：立项只有业务负责人能做
   expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("全景4");   // A75：全景 = 四环节待办之和（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   const chain = [...rail.querySelectorAll('[aria-label="交付链"] a')];

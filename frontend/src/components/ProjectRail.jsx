@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { TIER } from "../api.js";
+import { hasRole, useAuth } from "../auth.jsx";
 import { chainSteps, delivDot, HL_EVENT, progress } from "../cockpit/view.js";
 import { useCockpit } from "../cockpit/useCockpit.js";
 import Icon from "./Icon.jsx";
@@ -12,6 +13,7 @@ const cls = ({ isActive }) => (isActive ? "on" : undefined);
 
 export default function ProjectRail({ code }) {
   const { pathname } = useLocation();
+  const { user } = useAuth() || {};
   const [hl, setHl] = useState([]);
   useEffect(() => {
     const onHl = (e) => setHl(Array.isArray(e.detail) ? e.detail : []);
@@ -40,7 +42,8 @@ export default function ProjectRail({ code }) {
           {p && <span className={`chip ${p.tier === "strict" ? "c-r" : "c-c"}`}>{tier.label}</span>}
         </div>
       </div>
-      <Link className="it" to="/projects?new=1" style={{ "--i": i++ }}><Icon name="proj" /><span className="lbl">＋ 新建项目</span></Link>
+      {hasRole(user, "project_lead") && (   /* 六期 F1：立项只有业务负责人能做，其他角色不显示 */
+        <Link className="it" to="/projects?new=1" style={{ "--i": i++ }}><Icon name="proj" /><span className="lbl">＋ 新建项目</span></Link>)}
       <NavLink className={cls} to={base} end style={{ "--i": i++ }}>
         <Icon name="dash" /><span className="lbl">全景</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
       </NavLink>

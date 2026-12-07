@@ -658,6 +658,16 @@ def test_non_member_cannot_resolve_confirmation(clients):
     assert r.status_code == 404
 
 
+def test_allowed_actions_only_after_visibility(clients):
+    """六期 F1：项目经理在详情里拿到 manage；非成员仍 404，看不到 allowed_actions，不泄露对象是否存在。"""
+    d = clients["member"].get("/api/projects/BANK-A").json()
+    assert d["allowed_actions"] == ["manage"]
+    assert all("allowed_actions" in c for c in d["confirmations"])
+    r = clients["outsider"].get("/api/projects/BANK-A")
+    assert r.status_code == 404 and "allowed_actions" not in r.text
+    assert all(c["project_code"] != "BANK-A" for c in clients["outsider"].get("/api/confirmations").json())
+
+
 # ---- 三权分立 ----
 
 @pytest.fixture()
