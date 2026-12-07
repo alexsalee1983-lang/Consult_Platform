@@ -6,6 +6,9 @@ domain: GOV
 status: ready
 expert_review: pending   # 公开方法版 v0，待专家复核
 modules: [DJBH, HYJG]
+# 覆盖的统一域（#903，#905 第 6 项）：knowledge/controls/domains_v1.yaml 的 key，等于本产品控制项的统一主域；
+# 健康热力格里不在此列的域标“不适用”（不计分母），在此列而没有新格式槽位的才是“需求未定义”。
+unified_domains: [GOV, PPL, RSK, AST, NET, HST, IAM, MON, IRR, SUP]
 deliverables:
 - code: D1
   title: 启动包
@@ -110,6 +113,11 @@ chain:
   output: D3
   query: '{product_name} 现状 事实 调研'
   instruction: 任务：交付链第 {number} 步。根据下面的本项目证据，整理 D3 事实清单：按 {product_name} 的评估域（{domains}）分章列出已确认的事实，每条带证据编号；体系范围（组织单元、场所、业务和系统边界）单列一章；另起一章列“待补证据与矛盾点”。只写证据里有的事实，不推测现状。
+  slots:
+  - {id: d3-ch1-ldr, chapter: ISO.D3.ch1, type: MTD, query: ISMS 现状调研 体系范围 相关方 访谈, need: 2, required: false, expert_review: pending, checkpoint: ISO.LDR.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch1-ctl, chapter: ISO.D3.ch1, type: MTD, query: 附录A 控制 现状调研 抽样 证据, need: 2, required: false, expert_review: pending, checkpoint: ISO.ORG.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch1-tpl, chapter: ISO.D3.ch1, type: TPL, query: 事实清单 模板 证据编号 条款, need: 1, required: false, expert_review: pending, checkpoint: ISO.LDR.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch2-pit, chapter: ISO.D3.ch2, type: PIT, query: 只看文件 没有运行记录 证据缺口, need: 1, required: false, expert_review: pending, checkpoint: ISO.LDR.03, layer: 实践, scope: {industries: [通用]}}
 - key: gap
   number: 4
   name: 差距分析
@@ -129,6 +137,19 @@ chain:
   output: D4
   query: ISO 27001 差距分析报告 整改建议
   instruction: 任务：交付链第 {number} 步。差距分析之后、发现表经顾问确认后起草，此时还没有方案设计。根据下面的差距分析和 D3 事实清单，起草 D4 差距分析报告初稿：评估范围与方法、体系要求（第 4～10 章）现状与差距、附录 A 控制现状与差距、主要差距与业务影响、整改建议方向。结论必须来自差距分析，并标注证据编号和依据；这是初稿，供顾问审核署名，不写最终结论口吻。D4 是交给客户的报告：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样）；不写能否通过认证的判断，只写认证准备的差距和整改建议。
+  slots:
+  - {id: d4-ch1-method, chapter: ISO.D4.ch1, type: MTD, query: ISO 27001 差距分析 方法 范围 抽样, need: 2, required: false, expert_review: pending, checkpoint: ISO.PER.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch2-method, chapter: ISO.D4.ch2, type: MTD, query: 体系条款 第4至10章 差距 领导作用 方针 目标, need: 2, required: false, expert_review: pending, checkpoint: ISO.LDR.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch2-src, chapter: ISO.D4.ch2, type: SRC, query: 等级保护 安全策略 安全管理制度 条款, need: 1, required: false, expert_review: pending, checkpoint: ISO.LDR.02, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch3-org, chapter: ISO.D4.ch3, type: MTD, query: 附录A 组织控制 资产管理 信息分类 差距, need: 1, required: false, expert_review: pending, checkpoint: ISO.ORG.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch3-ppl, chapter: ISO.D4.ch3, type: MTD, query: 附录A 人员控制 背景审查 培训 离职 差距, need: 1, required: false, expert_review: pending, checkpoint: ISO.PPL.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch3-dev, chapter: ISO.D4.ch3, type: MTD, query: 安全开发 变更管理 差距, need: 1, required: false, expert_review: pending, checkpoint: ISO.TEC.05, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch3-inc, chapter: ISO.D4.ch3, type: MTD, query: 附录A 事件管理 业务连续性 差距, need: 1, required: false, expert_review: pending, checkpoint: ISO.ORG.05, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch3-src, chapter: ISO.D4.ch3, type: SRC, query: 等级保护 安全审计 集中管控 条款, need: 2, required: false, expert_review: pending, checkpoint: ISO.TEC.03, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch3-iam, chapter: ISO.D4.ch3, type: SRC, query: 等级保护 身份鉴别 访问控制 条款, need: 1, required: false, expert_review: pending, checkpoint: ISO.ORG.03, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch3-net, chapter: ISO.D4.ch3, type: SRC, query: 等级保护 区域边界 访问控制 密码管理 条款, need: 1, required: false, expert_review: pending, checkpoint: ISO.TEC.04, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch4-method, chapter: ISO.D4.ch4, type: MTD, query: 差距 风险 整改建议方向 优先级, need: 1, required: false, expert_review: pending, checkpoint: ISO.RSK.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch4-obj, chapter: ISO.D4.ch4, type: OBJ, query: 差距分析不是认证结论 已过等保 异议应答, need: 2, required: false, expert_review: pending, checkpoint: ISO.LDR.02, layer: 实践, scope: {industries: [通用]}}
 - key: risk
   number: 5
   name: 风险评估与控制选择
@@ -149,6 +170,16 @@ chain:
   output: D6
   query: ISO 27001 信息安全方针 程序文件 记录
   instruction: 任务：交付链第 {number} 步。根据下面的风险评估与控制选择，起草 D6 ISMS 文件包：信息安全方针、体系范围说明、风险评估与处置程序、适用控制对应的管理制度和程序（文件控制、内部审核、管理评审、纠正措施等标准要求的成文信息），配套记录表单，最后一章写落地风险提示。条款要可执行（谁、何时、做什么、留什么记录）；部门名称只用事实清单里出现过的，客户实际部门或已有制度不清楚时发“范围确认”确认卡，不编造部门；引用依据只用知识库检索结果，不照抄标准原文。
+  slots:
+  - {id: d6-ch1-pol, chapter: ISO.D6.ch1, type: POL, query: 信息安全方针 模板, need: 1, required: false, expert_review: pending, checkpoint: ISO.LDR.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch2-method, chapter: ISO.D6.ch2, type: MTD, query: ISMS 体系范围 边界 接口 相关方 说明, need: 1, required: false, expert_review: pending, checkpoint: ISO.LDR.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch3-pol, chapter: ISO.D6.ch3, type: POL, query: 风险评估与处置程序 模板, need: 1, required: false, expert_review: pending, checkpoint: ISO.RSK.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch4-method, chapter: ISO.D6.ch4, type: MTD, query: 适用性声明 编写 控制选择 理由, need: 1, required: false, expert_review: pending, checkpoint: ISO.RSK.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch5-pol, chapter: ISO.D6.ch5, type: POL, query: 文件化信息控制程序 模板, need: 1, required: false, expert_review: pending, checkpoint: ISO.LDR.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch6-pol, chapter: ISO.D6.ch6, type: POL, query: 内部审核程序 审核方案 模板, need: 1, required: false, expert_review: pending, checkpoint: ISO.PER.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch7-pol, chapter: ISO.D6.ch7, type: POL, query: 管理评审程序 输入 输出 模板, need: 1, required: false, expert_review: pending, checkpoint: ISO.PER.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch8-pol, chapter: ISO.D6.ch8, type: POL, query: 不符合与纠正措施程序 模板, need: 1, required: false, expert_review: pending, checkpoint: ISO.PER.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch8-pit, chapter: ISO.D6.ch8, type: PIT, query: ISMS 文件照抄 模板化 无运行记录, need: 1, required: false, expert_review: pending, checkpoint: ISO.LDR.03, layer: 实践, scope: {industries: [通用]}}
 - key: risk_doc
   number: 7
   name: 风险评估与处置计划成稿
@@ -159,6 +190,14 @@ chain:
   output: D5
   query: ISO 27001 风险处置计划 适用性声明 SoA
   instruction: 任务：交付链第 {number} 步。根据下面的风险评估与控制选择和差距分析，起草 D5 风险评估与处置计划，按大纲分四章：风险评估方法与准则、资产与风险清单、风险处置计划、适用性声明（SoA）。SoA 必须逐项列出附录 A 全部 93 项控制（5.1～5.37、6.1～6.8、7.1～7.14、8.1～8.34），每项写控制号、是否适用、理由、现状或计划措施，不写标准原文；处置方式以顾问已确认事项为准。保留证据编号和依据标注。D5 是交给客户的文件：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样）。
+  slots:
+  - {id: d5-ch1-method, chapter: ISO.D5.ch1, type: MTD, query: 信息安全风险评估 方法 准则 可能性 影响 接受准则, need: 2, required: false, expert_review: pending, checkpoint: ISO.RSK.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch1-src, chapter: ISO.D5.ch1, type: SRC, query: 等级保护 漏洞和风险管理 风险评估 条款, need: 1, required: false, expert_review: pending, checkpoint: ISO.RSK.01, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d5-ch2-tpl, chapter: ISO.D5.ch2, type: TPL, query: 资产清单 风险清单 模板, need: 1, required: false, expert_review: pending, checkpoint: ISO.ORG.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch2-pit, chapter: ISO.D5.ch2, type: PIT, query: 风险评估 资产颗粒度过细 照搬威胁库, need: 1, required: false, expert_review: pending, checkpoint: ISO.RSK.01, layer: 实践, scope: {industries: [通用]}}
+  - {id: d5-ch3-method, chapter: ISO.D5.ch3, type: MTD, query: 风险处置计划 处置选项 残余风险 负责人, need: 2, required: false, expert_review: pending, checkpoint: ISO.RSK.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch3-sup, chapter: ISO.D5.ch3, type: MTD, query: 供应商 云服务 安全 风险处置 控制, need: 1, required: false, expert_review: pending, checkpoint: ISO.ORG.04, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch4-tpl, chapter: ISO.D5.ch4, type: TPL, query: 适用性声明 SoA 模板 排除理由, need: 1, required: false, expert_review: pending, checkpoint: ISO.RSK.02, layer: 方法, scope: {industries: [通用]}}
 - key: roadmap
   number: 7
   name: 实施与认证准备路线图成稿
@@ -169,6 +208,12 @@ chain:
   output: D7
   query: ISO 27001 体系建设 认证准备 路线图 内部审核 管理评审
   instruction: 任务：交付链第 {number} 步。根据下面的风险评估与控制选择和差距分析，起草 D7 实施与认证准备路线图：分体系建立、试运行、内部审核与管理评审、认证准备四个阶段写阶段目标、主要任务、责任方、前置条件和里程碑，优先安排业务影响大的差距；资源和时间按客户约束写，不清楚的写成待确认事项。认证审核由客户选定的认证机构实施，路线图只写准备工作，不承诺认证结果。D7 是交给客户的文件：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样）。
+  slots:
+  - {id: d7-ch1-method, chapter: ISO.D7.ch1, type: MTD, query: ISMS 建设 阶段 路线图, need: 2, required: false, expert_review: pending, checkpoint: ISO.LDR.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch2-method, chapter: ISO.D7.ch2, type: MTD, query: ISMS 试运行 运行记录 周期, need: 1, required: false, expert_review: pending, checkpoint: ISO.PER.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch3-method, chapter: ISO.D7.ch3, type: MTD, query: 内部审核 管理评审 实施 计划, need: 1, required: false, expert_review: pending, checkpoint: ISO.PER.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch4-method, chapter: ISO.D7.ch4, type: MTD, query: 认证准备 审核阶段 不符合项 关闭, need: 1, required: false, expert_review: pending, checkpoint: ISO.PER.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch5-pit, chapter: ISO.D7.ch5, type: PIT, query: 赶工期 试运行不足 常见坑, need: 1, required: false, expert_review: pending, checkpoint: ISO.LDR.02, layer: 实践, scope: {industries: [通用]}}
 - key: briefing
   number: 7
   name: 高层汇报起草
@@ -180,6 +225,11 @@ chain:
   output: D8
   query: ISO 27001 高层汇报 管理层 决策
   instruction: 任务：交付链第 {number} 步。根据下面的 D4 差距分析报告、D5 风险评估与处置计划和 D7 实施与认证准备路线图，起草 D8 高层汇报：面向客户管理层，每章是一页汇报的要点（现状结论、主要风险与业务影响、风险处置与控制选择概要、路线图与资源需求、需要管理层决策的事项，如体系范围、风险可接受准则、资源投入），结论先行、语言简洁。只用这三份文件里已有的结论并标注来源，不新增结论；用“差距分析、认证准备、整改建议”的说法，不出具认证结论。
+  slots:
+  - {id: d8-ch1-method, chapter: ISO.D8.ch1, type: MTD, query: 高层汇报 ISMS 现状 差距 结论先行, need: 2, required: false, expert_review: pending, checkpoint: ISO.PER.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d8-ch2-method, chapter: ISO.D8.ch2, type: MTD, query: 风险处置重点 管理层 风险接受, need: 1, required: false, expert_review: pending, checkpoint: ISO.RSK.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d8-ch3-method, chapter: ISO.D8.ch3, type: MTD, query: 认证准备 路线图 概览 汇报, need: 1, required: false, expert_review: pending, checkpoint: ISO.LDR.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d8-ch4-obj, chapter: ISO.D8.ch4, type: OBJ, query: 管理层 资源投入 方针签批 异议应答, need: 1, required: false, expert_review: pending, checkpoint: ISO.LDR.02, layer: 实践, scope: {industries: [通用]}}
 gates:
 - id: soa-annex-a
   kind: coverage

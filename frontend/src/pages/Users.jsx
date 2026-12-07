@@ -226,7 +226,7 @@ export default function Users() {
                     <td>{u.display_name}</td>
                     <td>
                       <span className="row" style={{ gap: 4, flexWrap: "wrap" }}>
-                        {u.roles.map((r) => <span key={r} className={`chip ${r === AUDITOR || r === SYS_ADMIN ? "c-v" : "c-c"}`}>{ROLE_NAMES[r] || r}</span>)}
+                        {u.roles.map((r) => <span key={r} className={`chip ${r === AUDITOR || r === SYS_ADMIN ? "c-n" : "c-c"}`}>{ROLE_NAMES[r] || r}</span>)}
                         {u.roles.length === 0 && <span className="sub">未分配</span>}
                       </span>
                     </td>

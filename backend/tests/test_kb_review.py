@@ -191,6 +191,18 @@ def test_reject_is_final_and_revision_supersedes(people):
     assert len(people["expert2"].get(f"/api/kb/items/{doc_id}").json()["versions"]) == 3
 
 
+def test_reject_requires_reason(people):
+    """六期 A97 续（54-v4 F19）：退回必须写理由，空理由 422，版本仍在待审。"""
+    a = people["author"]
+    vid = a.post("/api/kb/items", json=_payload(title="退回须写理由")).json()["id"]
+    a.post(f"/api/kb/versions/{vid}/submit")
+    for comment in ("", "   "):
+        r = people["admin"].post(f"/api/kb/versions/{vid}/review",
+                                 json={"role": "compliance", "decision": "reject", "comment": comment})
+        assert r.status_code == 422 and "理由" in r.json()["detail"]
+    assert people["expert2"].get(f"/api/kb/versions/{vid}").json()["status"] == "in_review"
+
+
 def test_retire_reconfirm_and_review_due(people):
     v = _publish(people, _payload(title="值班交接记录模板", doc_type="TPL"))
     doc_id = v["doc_id"]

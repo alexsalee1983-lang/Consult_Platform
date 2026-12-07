@@ -97,7 +97,7 @@ export function groupSign(todos, gates) {
 }
 
 // 状态一行（五期 A75）：四类计数 待确认 / 已确认 / 需更新 / 已冻结；各页把自己的对象归到这四类
-export const STATES = [["pend", "待确认", "c-a"], ["ok", "已确认", "c-g"], ["upd", "需更新", "c-r"], ["fz", "已冻结", "c-v"]];
+export const STATES = [["pend", "待确认", "c-a"], ["ok", "已确认", "c-g"], ["upd", "需更新", "c-r"], ["fz", "已冻结", "c-g"]];
 
 export function inputCounts(stages, gate) {
   const all = [...stages, ...(gate ? [gate] : [])];
