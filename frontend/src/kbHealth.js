@@ -6,7 +6,7 @@
 export const CELL_STATES = {
   writable: { label: "可写", cls: "hc-g", short: "可写" },
   weak: { label: "勉强能写", cls: "hc-o", short: "勉强" },
-  blocked: { label: "⛔ 不能写", cls: "hc-r hc-x", short: "不能写" },
+  blocked: { label: "不能写", cls: "hc-r hc-x", short: "不能写" },
   undefined: { label: "需求未定义", cls: "hc-n", short: "" },
 };
 
@@ -17,8 +17,8 @@ export function cellFraction(counts) {
   return { ok, all: ok + (c.weak || 0) + (c.blocked || 0) };
 }
 
-// 角标 = 原因，只有三种；取计数最多的一种，并列按 没有 > 过时 > 不可信
-export const CELL_REASONS = { missing: "没有", stale: "过时", untrusted: "不可信" };
+// 角标 = 原因，四种（54-v4 图例；X22 找不到 = 库里有但槽位检索词前 5 条命中不到）；取计数最多的一种，并列按 没有 > 过时 > 不可信 > 找不到
+export const CELL_REASONS = { missing: "没有", stale: "过时", untrusted: "不可信", unfound: "找不到" };
 export function cellReason(counts) {
   const r = counts?.reasons || {};
   const keys = Object.keys(CELL_REASONS).filter((k) => r[k] > 0);
@@ -41,7 +41,7 @@ export function cellTitle(product, domain, counts) {
 }
 
 // 原因只有三种（没有 / 过时 / 不可信），“即将生效”算勉强、单列
-export const REASONS = { missing: "没有", stale: "过时", untrusted: "不可信", upcoming: "即将生效" };
+export const REASONS = { missing: "没有", stale: "过时", untrusted: "不可信", unfound: "找不到", upcoming: "即将生效" };
 
 export function reasonText(reasons) {
   const r = reasons || {};
@@ -99,6 +99,14 @@ export const FILL_LINKS = {
 };
 
 // 红线横幅的去处理入口（B70 只给 kind 与 text）：依据层缺口走采集，编造条款号进我的任务（规则校准卡）
+// 54-v4 F08：知识管理员、咨询业务负责人、知识专家点格跳“缺口与补齐”并只显示该格（带当前筛选与 cell）
+export const GAP_PATH = "/kb/gaps";
+export function gapCellPath(params, key) {
+  const q = new URLSearchParams(params);
+  q.set("cell", key);
+  return `${GAP_PATH}?${q}`;
+}
+
 export const BANNER_LINKS = { basis_rate: "/kb/sources", fabricated: "/my-tasks" };
 
 // ---- 示意数据（只给演示模式 ?demo=1；产品与数字均为示意，客户只用虚拟代号） ----

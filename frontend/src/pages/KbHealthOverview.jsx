@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, mockCell, mockOverview,
+import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath, mockCell, mockOverview,
   parseCellKey, rateTone, reasonText, trendText, versionMarks } from "../kbHealth.js";
 
 // 六期 A64（含 A98）健康总览（docs/知识健康口径v3.3.md 第四节，示意 design/screens/32 A～C）：
 // 首屏一个数（近期可写率，旁附需求已定义率）+ 趋势（口径变更标记、预计日区间）+ 产品 × 12 域热力图 + 行业 / 地域 / 产品筛选；
 // 红线指标异常才出横幅；点格子开右侧抽屉看卡在哪、要人做的、依据条款清单 n/m 与槽位明细、去补。
 // 数据只取 B70 对账（/api/kb/health/overview、/cell），接口报错照实显示错误；示意数据只在演示模式（?demo=1）用并标明。
-// 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识够不够支撑差距分析与整改建议。
+// 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识能否支撑差距分析与整改建议。
 const FILTER_KEYS = ["industry", "region", "product"];
 
 
@@ -51,6 +52,18 @@ function Trend({ trend }) {
         </span>
       ))}
     </div>
+  );
+}
+
+// 54-v4 F11/F12：项目经理、顾问点格只看状态与受影响章节——不出批次、要人做的、条款与槽位明细，也没有任何去补或缺口链接
+function CellBrief({ title, c, onClose }) {
+  if (!c) return <Drawer title={title} onClose={onClose}><Loading /></Drawer>;
+  const st = CELL_STATES[c.state] || CELL_STATES.undefined;
+  return (
+    <Drawer title={title} onClose={onClose}>
+      <div><span className={`legend ${st.cls}`}>{st.label}</span> <span className="sub">（{c.scope}）</span></div>
+      <div className="sub">受影响章节：{c.chapters?.length ? c.chapters.join("、") : "无"}</div>
+    </Drawer>
   );
 }
 
@@ -142,6 +155,10 @@ export function TrialLine({ t }) {
 
 export default function KbHealthOverview() {
   const [params, setParams] = useSearchParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  // 知识管理员、咨询业务负责人、知识专家（km/ld/ex）点格跳缺口与补齐；其余（项目经理、顾问）只看简要抽屉
+  const fullView = isKnowledge(user) || hasRole(user, "project_lead");
   const q = Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)]));
   const qKey = JSON.stringify(q);
   const [d, setD] = useState(null);
@@ -219,7 +236,8 @@ export default function KbHealthOverview() {
                         <button type="button" className={`hc ${cs.cls}${why ? " hc-w" : ""}${on ? " sel" : ""}`} aria-pressed={on}
                           aria-label={`${r.product} × ${x.name} ${cs.label}`}
                           title={`${cellTitle(r.product, x.name, counts)}${why ? ` · 主要原因：${why}` : ""}`}
-                          onClick={() => update("cell", cellKey(r.product, x.key))}>
+                          onClick={() => (fullView ? navigate(gapCellPath(params, cellKey(r.product, x.key)))
+                            : update("cell", cellKey(r.product, x.key)))}>
                           <b>{f.ok}/{f.all}</b><span className="hc-s">{cs.short}</span>{why && <span className="hc-rs">{why}</span>}
                         </button>
                       </td>
@@ -233,16 +251,17 @@ export default function KbHealthOverview() {
         <div className="row sub" style={{ gap: 10, flexWrap: "wrap" }} aria-label="图例">
           <span className="legend hc-g">可写</span>
           <span className="legend hc-o">勉强能写</span>
-          <span className="legend hc-r hc-x">⛔ 不能写</span>
+          <span className="legend hc-r hc-x">不能写</span>
           <span className="legend hc-n">需求未定义 {undefinedCells} 格</span>
-          <span>· 大字 = 可写章节 / 影响章节，角标 = 原因（没有 / 过时 / 不可信）；格内不打分，百分比只在行头与顶部汇总</span>
+          <span>· 大字 = 可写章节 / 影响章节，角标 = 原因（没有 / 过时 / 不可信 / 找不到）；格内不打分，百分比只在行头与顶部汇总</span>
           <span>· 当前筛选：{a.industry || "近期涉及"} · {a.region || "近期涉及"} · {a.product || "全部"}</span>
         </div>
         <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
-          可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识够不够支撑差距分析与整改建议。</div>
+          可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>
         <TrialLine t={trial} />
       </section>
-      {sel && <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />}
+      {sel && (fullView ? <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />
+        : <CellBrief title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />)}
     </>
   );
 }
