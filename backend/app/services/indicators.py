@@ -17,11 +17,11 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import (AuditLog, Deliverable, DeliverableSection, Evidence, JudgmentEvent, KbItem, KbReview, KbVersion,
-                      Project, SectionVersion, SignOff)
+from ..models import (AgentRun, AuditLog, Deliverable, DeliverableSection, Evidence, Job, JudgmentEvent, KbItem, KbReview,
+                      KbVersion, Project, SectionVersion, SignOff)
 
 EVAL_ACTION = "kb.eval_compare"
 EVAL_FLOOR = 0.9
@@ -177,6 +177,19 @@ def _kb(db: Session, start: datetime, end: datetime) -> tuple[int, int, int]:
     return len(rows), auto, human
 
 
+def _runs(db: Session, start: datetime, end: datetime) -> dict[str, int]:
+    """六期 #934：Agent 与后台运行只出计数（原右上“查看 Agent 运行情况”去掉），按创建时间落在窗内算；已删项目的交付链运行不计。"""
+    def n(q) -> int:  # noqa: ANN001
+        return int(db.scalar(q) or 0)
+    jobs = select(func.count(Job.id)).where(Job.created_at >= start, Job.created_at < end)
+    runs = (select(func.count(AgentRun.id)).join(Project, Project.id == AgentRun.project_id)
+            .where(Project.deleted_at.is_(None), AgentRun.created_at >= start, AgentRun.created_at < end))
+    failed = Job.status == "failed"
+    return {"jobs": n(jobs), "jobs_failed": n(jobs.where(failed)),
+            "kb_failed": n(jobs.where(failed, Job.kind.startswith("kb."), Job.project_code == "")),
+            "runs": n(runs), "runs_failed": n(runs.where(AgentRun.status == "failed"))}
+
+
 def compute(db: Session, start: datetime, end: datetime, project_ids: list[int] | None = None) -> dict:
     """project_ids 只给测试用（限定项目）；知识区指标不按项目分。"""
     signed = _signed(db, start, end, project_ids)
@@ -189,6 +202,7 @@ def compute(db: Session, start: datetime, end: datetime, project_ids: list[int] 
     hours = _draft_hours(db, start, end, project_ids)
     published, auto, human = _kb(db, start, end)
     acc = ev.get("with_kb_accuracy")
+    runs = _runs(db, start, end)
     out = [
         Indicator("qualified_deliverables", "北极星", "合格交付件数",
                   "窗内签署，且门禁一次通过、来源标注全部核对得上、没有编造条款号", "趋势", qualified, "份",
@@ -236,5 +250,8 @@ def compute(db: Session, start: datetime, end: datetime, project_ids: list[int] 
                   note="审核不计时长，B22 实测出每审分钟数后折算；先给人工审核次数 / 百条",
                   detail={"human_reviews_per_100": round(human * 100 / published, 1) if published else 0,
                           "human_reviews": human}),
+        Indicator("agent_runs", "运行", "Agent 与后台运行失败数",
+                  "窗内发起的后台任务（含知识侧 kb.*）与交付链运行中失败的个数；只出计数，不出项目代号和任务明细",
+                  "趋势", runs["jobs_failed"] + runs["runs_failed"], "次", detail=runs),
     ]
     return {"start": _aware(start).isoformat(), "end": _aware(end).isoformat(), "metrics": [asdict(m) for m in out]}

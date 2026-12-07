@@ -99,7 +99,8 @@ def pending_slots(db: Session, base: Path | None = None) -> dict[tuple[str, str]
 
     done = _decided(db)
     out: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    for prod in config.load(base).products.values():
+    cat = config.catalog() if base is None else config.load(base)   # #950：默认目录走带缓存的读取，不每次重解析 yaml
+    for prod in cat.products.values():
         if prod.status != "ready":
             continue
         for step in prod.chain:

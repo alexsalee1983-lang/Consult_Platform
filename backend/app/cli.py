@@ -357,6 +357,16 @@ def retention_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_intake_purge(args: argparse.Namespace) -> int:
+    """#906 一次性清理投料残留（如试用机上冒烟测试留下的 smoke.md）：按文件名 + 上传人逐份撤回，记审计。"""
+    from .kb import intake
+    with SessionLocal() as db:
+        done, kept = intake.purge(db, args.filename, args.uploader, actor="cli", dry_run=args.dry_run)
+    verb = "将清理" if args.dry_run else "清理"
+    print(f"{verb} {len(done)} 份" + (f"；已起草条目草稿、未清理 {len(kept)} 份：{kept}" if kept else ""))
+    return 0
+
+
 def kb_recheck_scan(args: argparse.Namespace) -> int:
     """立即执行一次使用反馈扫描（worker 每天自动执行）：顾问常删掉 Agent 引用的知识条目标为待复查（二期 B13）。"""
     from .kb import recheck
@@ -399,6 +409,14 @@ def kb_health_snapshot(args: argparse.Namespace) -> int:
         snap, made = health_snapshot.take(db, actor="cli")
         print(f"{'已存' if made else '当天已有'}快照 {snap.id}（{snap.snap_date}，规则 {snap.rules_version}，"
               f"产品 {len(snap.cells)} 个）")
+    return 0
+
+
+def kb_discovery_clean(args: argparse.Namespace) -> int:
+    """#905 一次性：旧口径下的新增槽位提议（Agent、评测、冒烟检索聚出来的）标“系统噪声已清理”，记审计、不删原记录。"""
+    from .kb import demand_discovery
+    with SessionLocal() as db:
+        print(f"已标系统噪声已清理 {demand_discovery.clean_noise(db, 'cli')} 张")
     return 0
 
 
@@ -1311,6 +1329,13 @@ def kb_acquire_import(args: argparse.Namespace) -> int:
                                               report=args.report, counts=counts))
     if rc == 0:
         intake(counts["stored"] if "stored" in counts else None)
+        from datetime import date
+
+        from .kb import basis_downgrade
+        from .services import jobs
+        with SessionLocal() as db:            # 六期 B59：回传入库当天再跑法规生命周期，作废类变化随即降级并复审
+            jobs.enqueue(db, basis_downgrade.SWEEP_KIND, {"day": date.today().isoformat()}, created_by="cli",
+                         max_attempts=2)
     return rc
 
 
@@ -1641,6 +1666,11 @@ def main(argv: list[str] | None = None) -> int:
     rr = sub.add_parser("retention-report", help="已验收项目的保留期与到期状态（--all 含未验收）")
     rr.add_argument("--all", action="store_true")
     rr.set_defaults(func=retention_report)
+    ip = sub.add_parser("kb-intake-purge", help="一次性清理投料残留（如冒烟测试的 smoke.md）：按文件名 + 上传人撤回，记审计")
+    ip.add_argument("--filename", required=True)
+    ip.add_argument("--uploader", required=True)
+    ip.add_argument("--dry-run", action="store_true", help="只列出将清理的份数，不删除")
+    ip.set_defaults(func=kb_intake_purge)
     sub.add_parser("kb-recheck-scan", help="立即扫描交付件里的知识引用，标记使用反馈待复查（worker 每天自动执行）")         .set_defaults(func=kb_recheck_scan)
     sub.add_parser("deletion-scan", help="立即扫描到期项目并发起删除申请（worker 每小时自动执行）")         .set_defaults(func=deletion_scan)
     dr = sub.add_parser("deletion-report", help="未完成的删除申请（--all 含已删除、已撤销）")
@@ -1820,6 +1850,7 @@ def main(argv: list[str] | None = None) -> int:
     kgs.set_defaults(func=kb_grade_scan)
     khs = sub.add_parser("kb-health-snapshot", help="知识健康每日快照（六期 B56）：存当天一份，已有不重复存（worker 每天自动执行）")
     khs.set_defaults(func=kb_health_snapshot)
+    sub.add_parser("kb-discovery-clean", help="新增槽位提议（#905）：旧口径提议一次性标“系统噪声已清理”（记审计，不删原记录）")        .set_defaults(func=kb_discovery_clean)
     ksc = sub.add_parser("kb-slot-check", help="槽位新格式校验（六期 C10/B65）：检查点 × 层 × 适用范围对照控制项清单")
     ksc.add_argument("--strict", action="append", metavar="PRODUCT", help="该产品还有旧格式槽位也算不通过（可多次，例 SOC）")
     ksc.set_defaults(func=kb_slot_check)
@@ -1871,7 +1902,7 @@ def main(argv: list[str] | None = None) -> int:
     ks.add_argument("--drop-source", action="store_true", help="核对一致后删掉主库里的知识区表（删数据，先经负责人同意）")
     ks.set_defaults(func=kb_split)
     sub.add_parser("storage-provision", help="对象存储最小权限：用根账号建桶、建应用账号、挂只限两个桶的策略（可重复执行）")         .set_defaults(func=storage_provision)
-    ind = sub.add_parser("indicators", help="指标看板（只有数字）；--v4 出 v4.0 验收口径汇总（萃取跳过率、四格分列、四格就绪度）")
+    ind = sub.add_parser("indicators", help="指标看板（只有数字）；--v4 出 v4.0 验收口径汇总（萃取跳过率、四格分列、四格可写率）")
     ind.add_argument("--days", type=int, default=30)
     ind.add_argument("--v4", action="store_true")
     ind.set_defaults(func=indicators_cmd)

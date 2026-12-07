@@ -435,6 +435,13 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/d4/midterm-return/items/1", {"result": "accept"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/d4/midterm-return/preview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/d4/midterm-return/confirm", None), (404, 404, 403, 403, 403)),
+    # 目标方案与实施路线图（六期 A115）：成员可看可下载，非成员 404
+    (("GET", "/api/projects/BANK-A/plan/workpage", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/workpage", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/plan/roadmap", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/sections/D5/1/writable", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/export.docx", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/review.pptx", None), (404, 404, 403, 403, 403)),
     # 启动包会前版（六期 A102）：成员可看可下载，非成员 404
     (("GET", "/api/projects/BANK-A/kickoff-pack", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/kickoff-pack", None), (404, 404, 403, 403, 403)),
@@ -526,6 +533,8 @@ MATRIX = [
     (("POST", "/api/kb/signoff/domains", {"items": []}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/calibration", None),       (403, 403, 403, 403, 403)),   # 六期 B73：知识管理员、知识专家
     (("POST", "/api/kb/health/calibration/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
+    (("GET", "/api/kb/health/trial", None),             (403, 403, 403, 403, 403)),   # 六期 B57：同健康总览
+    (("POST", "/api/kb/health/trial/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限咨询业务负责人
     (("GET", "/api/kb/health/golden", None),            (403, 403, 403, 403, 403)),   # 六期 B61：知识管理员、知识专家
     (("POST", "/api/kb/health/golden/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员

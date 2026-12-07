@@ -6,7 +6,10 @@
 - **防刷绿**：槽位删减或降级（need 变少、required 由是变否）须知识专家认可并进审计（kb.slot_change）。
   基线 = 最近一份健康快照里的槽位指纹；未认可的删减、降级在下一份快照里原样保留（不会因为快照滚动而“自动转正”），
   认可后下一份快照才按新配置记。
-- 参数在 knowledge/controls/health_rules_v1.yaml 的 reconcile.discovery 段（试行 r1）。
+- 参数在 knowledge/controls/health_rules_v1.yaml 的 reconcile.discovery 段（r2）。
+- #905：只算顾问本人在界面上的检索（审计 source = "user"，接口 /api/kb/search、/api/kb/basis 才写），Agent、评测、
+  扫描、冒烟与旧记录都不算；exclude_actors 与评测账号（regression_gate_as）排除；未限定产品的不出提议；
+  每产品每周最多 weekly_max 张，其余排队；我的任务里同产品聚合成一张卡。旧提议用 kb-discovery-clean 标“系统噪声已清理”。
 资质边界：只判断知识需求是否被定义，不涉及测评或认证结论。
 """
 from __future__ import annotations
@@ -32,6 +35,8 @@ CHANGE_ACTION = "kb.slot_change"
 DECISIONS = {"accept": "采纳", "dismiss": "不采纳"}
 SLOTS_KEY = "slots"                                   # 快照 v33 段里的槽位指纹
 LINK = "/kb/health?discovery=1"
+USER_SOURCE = "user"                                  # 顾问本人在界面上检索（app/api/kb_items.py 写）
+NOISE = "noise"                                       # kb-discovery-clean：系统噪声已清理
 
 
 class DiscoveryError(Exception):
@@ -47,27 +52,37 @@ def _ref(*parts: str) -> int:
 
 def _details(db: Session, actions: Iterable[str], since: datetime | None = None,
              result: str | None = None) -> Iterable[tuple[datetime, dict[str, Any]]]:
-    q = select(AuditLog.at, AuditLog.detail).where(AuditLog.action.in_(tuple(actions)))
+    """审计明细；操作人放进 _actor（只在内存里用来排除账号）。"""
+    q = select(AuditLog.at, AuditLog.actor, AuditLog.detail).where(AuditLog.action.in_(tuple(actions)))
     if since is not None:
         q = q.where(AuditLog.at >= since)
     if result is not None:
         q = q.where(AuditLog.result == result)
-    for at, d in db.execute(q):
+    for at, actor, d in db.execute(q):
         try:
-            yield at, json.loads(d or "{}")
+            x = json.loads(d or "{}")
         except ValueError:
             continue
+        if isinstance(x, dict):
+            x["_actor"] = actor
+            yield at, x
 
 
 # ---- 需求发现：零命中聚类 ----
 
-def cluster(rows: Iterable[tuple[datetime, Mapping[str, Any]]], min_hits: int) -> list[dict[str, Any]]:
-    """零命中检索 → 聚类（检索词摘要哈希 × 产品）；同类 ≥ min_hits 次的出提议。没有摘要哈希的不聚类。"""
+def cluster(rows: Iterable[tuple[datetime, Mapping[str, Any]]], min_hits: int,
+            exclude: frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+    """零命中检索 → 聚类（检索词摘要哈希 × 产品）；同类 ≥ min_hits 次的出提议。没有摘要哈希的不聚类；
+    只算顾问本人在界面上的检索（source = user），排除 exclude 里的账号，未限定产品的不出提议（#905）。"""
     groups: dict[tuple[str, str], dict[str, Any]] = {}
     for at, x in rows:
-        if x.get("results") != 0 or not x.get("query_sha"):
+        if x.get("results") != 0 or not x.get("query_sha") or x.get("source") != USER_SOURCE:
+            continue
+        if x.get("_actor") in exclude:
             continue
         f = x.get("filters") or {}
+        if not f.get("product"):
+            continue
         key = (str(x["query_sha"]), str(f.get("product") or ""))
         g = groups.setdefault(key, {"query_sha": key[0], "product": key[1], "hits": 0, "stages": set(),
                                     "first_at": at, "last_at": at})
@@ -83,15 +98,65 @@ def cluster(rows: Iterable[tuple[datetime, Mapping[str, Any]]], min_hits: int) -
     return out
 
 
+def cap(pending: list[dict[str, Any]], decided: Mapping[str, int], limit: int) -> list[dict[str, Any]]:
+    """每产品每周最多 limit 张（本周已处理的占名额），按次数多的先出，其余排队。"""
+    used = dict(decided)
+    out = []
+    for p in pending:                                 # cluster 已按次数降序
+        if used.get(p["product"], 0) < limit:
+            used[p["product"]] = used.get(p["product"], 0) + 1
+            out.append(p)
+    return out
+
+
+def _excluded(rules: Any) -> frozenset[str]:
+    from ..core.config import get_settings
+
+    gate = get_settings().regression_gate_as
+    return frozenset({*rules.discovery_exclude, *([gate] if gate else [])})
+
+
 def proposals(db: Session, base: Path | None = None, now: datetime | None = None) -> list[dict[str, Any]]:
-    """待处理的新增槽位提议（处理过的聚类不再出现）。"""
+    """待处理的新增槽位提议（处理过的聚类不再出现；每产品每周有上限）。"""
     from .reconcile import load_rules
 
     rules = load_rules(base)
-    since = (now or utcnow()) - timedelta(days=rules.discovery_days)
-    done = {int(x.get("ref_id", -1)) for _, x in _details(db, (PROPOSAL_ACTION,))}
+    now = now or utcnow()
+    since = now - timedelta(days=rules.discovery_days)
+    week = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    done, decided = set(), {}
+    for at, x in _details(db, (PROPOSAL_ACTION,)):
+        done.add(int(x.get("ref_id", -1)))
+        if at is not None and (at if at.tzinfo else at.replace(tzinfo=week.tzinfo)) >= week and "note" not in x:
+            decided[str(x.get("product") or "")] = decided.get(str(x.get("product") or ""), 0) + 1
     rows = _details(db, SEARCH_ACTIONS, since, "allowed")
-    return [p for p in cluster(rows, rules.zero_hit_min) if p["ref_id"] not in done]
+    pending = [p for p in cluster(rows, rules.zero_hit_min, _excluded(rules)) if p["ref_id"] not in done]
+    return cap(pending, decided, rules.discovery_weekly_max)
+
+
+def clean_noise(db: Session, actor: str, base: Path | None = None) -> int:
+    """一次性：按旧口径（不分来源、账号、产品）还没处理的零命中聚类，记一条“系统噪声已清理”（不删原记录）。"""
+    from .reconcile import load_rules
+
+    rules = load_rules(base)
+    since = utcnow() - timedelta(days=rules.discovery_days)
+    done = {int(x.get("ref_id", -1)) for _, x in _details(db, (PROPOSAL_ACTION,))}
+    real = {p["ref_id"] for p in cluster(_details(db, SEARCH_ACTIONS, since, "allowed"), rules.zero_hit_min,
+                                         _excluded(rules))}
+    legacy = [{**x, "source": USER_SOURCE, "filters": {**(x.get("filters") or {}),
+                                                        "product": (x.get("filters") or {}).get("product") or "-"}}
+              for _, x in _details(db, SEARCH_ACTIONS, since, "allowed")]
+    n = 0
+    for p in cluster(((since, x) for x in legacy), rules.zero_hit_min):
+        prod = "" if p["product"] == "-" else p["product"]
+        ref = _ref("zero", p["query_sha"], prod)
+        if ref in done or ref in real:
+            continue
+        audit.record(db, actor=actor, action=PROPOSAL_ACTION, result=NOISE, ref_id=ref, product=prod,
+                     hits=p["hits"], query_sha=p["query_sha"], note="系统噪声已清理")
+        done.add(ref)
+        n += 1
+    return n
 
 
 def _title(p: Mapping[str, Any]) -> str:
@@ -197,11 +262,15 @@ def approve_change(db: Session, user: User, ref_id: int, reason: str, base: Path
 # ---- 我的任务卡 ----
 
 def tasks(db: Session, base: Path | None = None) -> list[dict[str, Any]]:
-    """给知识专家的卡：新增槽位提议、槽位删减 / 降级待认可。"""
+    """给知识专家的卡：新增槽位提议（同产品聚合成一张，#905）、槽位删减 / 降级待认可。"""
     out = []
+    by_prod: dict[str, list[dict[str, Any]]] = {}
     for p in proposals(db, base):
-        out.append({"kind": "slot_proposal", "ref_id": p["ref_id"], "title": _title(p), "link": LINK,
-                    "hits": p["hits"], "created_at": p["first_at"]})
+        by_prod.setdefault(p["product"], []).append(p)
+    for prod, ps in sorted(by_prod.items()):
+        out.append({"kind": "slot_proposal", "ref_id": _ref("proposals", prod), "link": LINK, "count": len(ps),
+                    "title": f"新增槽位提议 · {prod} {len(ps)} 张待认可", "hits": max(p["hits"] for p in ps),
+                    "created_at": min(p["first_at"] for p in ps)})
     for c in pending_changes(db, base):
         out.append({"kind": "slot_change", "ref_id": c["ref_id"], "link": LINK, "hits": 0, "created_at": None,
                     "title": f"槽位{c['label']}待认可：{c['key']}"})

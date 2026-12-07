@@ -100,6 +100,21 @@ def test_glyph_code_pdf_treated_as_scanned(fake_engine):
     assert doc.ocr and fake_engine["calls"] == 2
 
 
+def test_dot_leader_fullwidth_digits_and_placeholder_glyphs_not_readable():
+    """#949：点线、全角数字与标点、方正替身字（U+7280–U+72FF）不算真文字；真汉字、拉丁字母算。"""
+    junk = "…" * 200 + "６．１　７．２（）、。，" + "犌犅犜犻狉狋" * 30 + "/G43/G44/G4F" * 10 + "1.2.3 ...."
+    assert parse.readable_chars(junk) == 0
+    assert parse.readable_chars("网络安全等级保护 Scope 6.1") == 13
+
+
+def test_toc_only_text_layer_treated_as_scanned(fake_engine):
+    """#949：文字层只剩目录点线和条款号（GB/T 39204 那样）也按扫描件走文字识别。"""
+    data = text_pdf_bytes(["6.1 ........................ 12 7.2 ........................ 15 /G43/G44" * 3,
+                           "9.2 ........................ 20 11.3 ...................... 31" * 3])
+    doc = parse.parse("gbt39204.pdf", data)
+    assert doc.ocr and fake_engine["calls"] == 2
+
+
 def test_text_pdf_with_few_glyph_codes_kept(fake_engine):
     data = text_pdf_bytes(["Section 1 Scope of this standard covers security controls /G21 here"])
     doc = parse.parse("ok.pdf", data)

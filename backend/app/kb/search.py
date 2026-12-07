@@ -36,7 +36,7 @@ from ..core.config import get_settings
 from ..core.db import KB_BIND
 from ..models import KbChunk, KbItem, KbItemLabel, KbVersion, User
 from ..services import gateway, guard, jobs, usage
-from . import authority, review
+from . import authority, basis_downgrade, review
 
 RRF_K = 60
 # 向量化时片段文本的组织方式；改了组织方式就升版本号，kb-reembed 会把旧向量全部重算。
@@ -73,6 +73,7 @@ class Hit:
     ref_version: str = ""
     ref_status: str = ""
     needs_update_check: bool = False
+    basis_changed: bool = False       # 六期 B59：所引依据已换版或废止，条目待按新版复审（检索结果标“依据已变”）
     citation: str = ""
     similarity: float | None = None   # 向量余弦相似度（没走向量检索时为空），评测校准门槛用
     rerank_score: float | None = None  # 重排分数 0～1（没重排时为空）；重排时 score 等于它，否则是 RRF 分数
@@ -299,7 +300,7 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
            doc_type: str = "", limit: int = 8, include_general: bool = True, purpose: str = "kb.search",
            min_similarity: float | None = None, strict: bool = False, min_rerank: float | None = None,
            boost_tags: tuple[str, ...] | list[str] = (), boost_refs: tuple[str, ...] | list[str] = (),
-           trace: dict | None = None, include_candidates: bool = False) -> dict:
+           trace: dict | None = None, include_candidates: bool = False, source: str = "") -> dict:
     """trace：评测诊断用（kb-eval），传入空 dict 时填入两路检索和融合后的切片编号顺序，只含编号。
     include_candidates：评测、影子检索带上候选版本（三期 B24①）；交付侧（工具、对话、导出）不传，只取已发布。"""
     query = query.strip()
@@ -447,6 +448,7 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
                 rank_before_rerank=rank_before.get(cid),
                 scope="general" if item.product == "GEN" else "product", boosted=weight.get(cid, 1.0) > 1.0,
                 authority_level=levels.get(cid), authority_label=authority.label(levels.get(cid)))
+        h.basis_changed = basis_downgrade.flagged(v)
         if item.layer == "L4":
             h.ref_document, h.ref_version, h.ref_status = v.ref_document, v.ref_version, v.ref_status
             h.needs_update_check = bool(v.review_date and v.review_date < today)
@@ -457,6 +459,7 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
 
     audit.record(db, actor=user.username, action=purpose, result="allowed", length=len(query),
                  query_sha=audit.digest(query), results=len(hits), vector=vector_status.split(":")[0],
+                 **({"source": source} if source else {}),
                  rerank=rerank_status.split(":")[0],
                  filters={k: val for k, val in (("layer", layer), ("product", product), ("stage", stage),
                                                 ("doc_type", doc_type)) if val},
@@ -467,12 +470,12 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
 
 def basis(db: Session, user: User, query: str, *, ref_document: str = "", limit: int = 5,
           min_rerank: float | None = None, product: str = "", boost_refs: tuple[str, ...] | list[str] = (),
-          trace: dict | None = None, include_candidates: bool = False) -> dict:
+          trace: dict | None = None, include_candidates: bool = False, source: str = "") -> dict:
     """依据查询：只查 L4 依据库。查不到时提示按公共规范第 3 节标注【依据待核实】。
     product、boost_refs 由工具层按项目配置快照填（本产品优先、快照 basis 列出的标准加权）。"""
     q = f"{ref_document} {query}".strip() if ref_document else query
     out = search(db, user, q, layer="L4", product=product, limit=limit, include_general=True, purpose="kb.basis",
-                 min_similarity=get_settings().kb_basis_min_similarity, strict=True, min_rerank=min_rerank,
+                 source=source, min_similarity=get_settings().kb_basis_min_similarity, strict=True, min_rerank=min_rerank,
                  boost_refs=boost_refs, trace=trace, include_candidates=include_candidates)
     if ref_document:
         out["items"] = [h for h in out["items"] if ref_document in h["ref_document"]] or out["items"]
