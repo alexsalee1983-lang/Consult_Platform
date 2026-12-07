@@ -211,6 +211,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/survey/agenda", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/interview-plan", None), (200, 404, 403, 403, 403)),   # 六期 A106
     (("GET", "/api/projects/GRID-B/survey/interview-plan", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/interview-plan/saved", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/interview-plan/saved", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/interview-plan/export", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/survey/onsite?role=x", None), (404, 404, 403, 403, 403)),   # 六期 A109
     (("POST", "/api/projects/GRID-B/survey/onsite/mask", {"text": "x"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/onsite/finish",
