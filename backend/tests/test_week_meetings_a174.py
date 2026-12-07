@@ -56,7 +56,8 @@ def test_week_lists_member_projects_meetings_only():
 
 def test_week_count_matches_project_meeting_nodes():
     """v4 自检：本周会议数 = 各项目主计划里落在本周的会议节点数。"""
-    a, b = _setup(), _setup("启动：第 1～2 周 启动会\n调研：第 3 周 现场调研 2027-01-15 中期汇报")
+    # 会议节点日 = 该行周次的末日（产出里写的日期不算）；b 的中期汇报第 2 周末 = 01-17，进主计划
+    a, b = _setup(), _setup("启动：第 1～2 周 资料清单\n调研：第 2 周 中期汇报")
     me = create_user(("consultant",), {a: "member", b: "manager"})[0]
     for today in (WED, date(2027, 1, 20), date(2027, 2, 24), date(2027, 3, 17)):
         w = _week(me, today)
