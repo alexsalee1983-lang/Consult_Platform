@@ -1,0 +1,24 @@
+// 六期 去老代码①（#912，对应 #910 第 4 项）：无人调用的前端封装、死组件和“审批队列 / 两人审核”旧文案不得回来。
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "vitest";
+import { api } from "./api.js";
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+
+test("api.js 不再保留没人调用的封装（后端接口保留给 CLI、Agent）", () => {
+  for (const k of ["runs", "chain", "startRun", "cancelRun", "cards", "projectLandings", "handoff", "kbItems", "kbItem", "kbBasis", "reviews"]) {
+    expect(api[k], k).toBeUndefined();
+  }
+});
+
+test("四期 A30 半成品 Customizations 组件已删", () => {
+  expect(existsSync(here("./components/Customizations.jsx"))).toBe(false);
+});
+
+test("知识批次、知识地图、投料箱、角色说明不再提审批队列和两人审核", () => {
+  for (const f of ["./pages/KbBatches.jsx", "./pages/KbMap.jsx", "./pages/KbIntake.jsx", "./auth.jsx"]) {
+    const s = readFileSync(here(f), "utf8");
+    expect(s, f).not.toMatch(/审批队列|两人审核/);
+  }
+});
