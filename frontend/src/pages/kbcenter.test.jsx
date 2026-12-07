@@ -225,3 +225,18 @@ test("六期 B57 尚未校准、无待审建议时只显示状态，不给入口
   expect(line.textContent).toBe("上次校准：尚未校准 · 无待审建议");
   expect(line.querySelector("a")).toBeNull();
 });
+
+test("六期 A91（F11/F12）：顾问、项目经理从项目行点开只到格子状态抽屉，不出采集、投料箱等去补链接", async () => {
+  for (const [r, links] of [[["consultant"], 0], [["knowledge_admin"], 1]]) {
+    roles = r;
+    const c = await render(<KbHealth />, "/kb/health?demo=1&cell=SOC:GOV");
+    await tick(); await tick();
+    const dr = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
+    expect(dr.textContent).toContain("依据条款清单");
+    expect(dr.querySelectorAll('a[href="/kb/sources"], a[href="/kb/intake"]').length > 0).toBe(links > 0);
+    expect(!!dr.querySelector('[aria-label="去补"]')).toBe(links > 0);
+    act(() => root.unmount()); el.remove();
+  }
+  roles = ["consultant"];
+  await render(<KbHealth />, "/kb/health");
+});

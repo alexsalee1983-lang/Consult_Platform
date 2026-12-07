@@ -147,7 +147,7 @@ export function mockCell({ product, domain, industry = "", region = "" }) {
   }
   return {
     mock: true, product, domain, scope, state,
-    chapters: ["D4 第 3 章", "D5 第 2 章"],
+    chapters: ["差距分析报告 第 3 章", "目标方案 第 2 章"],
     needed_by: state === "blocked" ? "BANK-A 12-15 立项要用" : "",
     reasons: state === "writable" ? {} : state === "weak" ? { upcoming: 1 } : { missing: 2, untrusted: 1, upcoming: 1 },
     other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 商机" }],

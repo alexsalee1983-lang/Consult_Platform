@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { MODES, reviseNote } from "../delivModes.js";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 export function ModeBar({ mode }) {
   return (
@@ -99,7 +100,7 @@ export function ClientFeedback({ code, dcode, sections, onChanged, strict = fals
     <section className="pnl pad" aria-label="客户意见">
       <span className="cap">录入客户意见</span>
       <div className="sub">每条意见生成一张确认卡；全部处理完后，采纳的意见自动进入修订稿，评审修订后重签，已签版本留存。</div>
-      {strict ? <div className="note-amber">严格档：客户批注过的 Word 留在现场，在现场整理成去标识摘要后逐条录入，只写占位符（【客户】【系统A】【人员1】），不写真名、IP、产品名和原话。</div> : (
+      {strict ? <div className="note-vio">严格档：客户批注过的 Word 留在现场，在现场整理成去标识摘要后逐条录入，只写占位符（【客户】【系统A】【人员1】），不写真名、IP、产品名和原话。</div> : (
         <label className="sub">导入客户批注过的 Word（按批注自动拆条、对到章节；文件不保存）
           <input type="file" accept=".docx" aria-label="导入客户批注 Word" disabled={busy}
             onChange={(e) => { importWord(e.target.files?.[0]); e.target.value = ""; }} />
@@ -153,14 +154,14 @@ export function BatchSign({ onChanged }) {
   }
 
   return (
-    <section className="pnl pad" aria-label="D3 批量签">
-      <span className="cap">D3 批量签（门禁 0 问题）</span>
+    <section className="pnl pad" aria-label="调研事实清单批量签">
+      <span className="cap">调研事实清单批量签（门禁 0 问题）</span>
       <ul className="lst">
         {rows.map((r) => (
           <li key={`${r.project}-${r.deliverable}`}>
             <label className="row">
               <input type="checkbox" disabled={!r.ready} checked={!!picked[r.project]} onChange={(e) => setPicked((p) => ({ ...p, [r.project]: e.target.checked }))} />
-              <span>{r.project} · {r.deliverable} {r.title}</span>
+              <span>{r.project} · {delivName(r.deliverable, r.title)}</span>
             </label>
             {!r.ready && <div className="sub">{r.reasons.join("；")}</div>}
           </li>

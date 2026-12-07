@@ -26,7 +26,7 @@ export default function D2Pack({ code, tick, onChanged }) {
     try {
       const x = await api.putD2Basis(code, form);
       setSt(x);
-      setOk("已保存；D1 已签署时已按新依据重新生成");
+      setOk("已保存；启动包已签署时已按新依据重新生成");
       await onChanged?.();
     } catch (e) {
       setError(typeof e.message === "string" ? e.message : "保存失败");
