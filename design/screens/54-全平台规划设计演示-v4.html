@@ -831,6 +831,7 @@ iframe.f54{display:block;width:100%;border:0;min-height:480px;background:transpa
 .nd.pm54set.on{background:var(--s3);color:var(--tx);box-shadow:inset 2px 0 0 var(--tx2)}
 .nd.pm54set:hover,.nd.pm54nd:hover{background:var(--s2)}
 .ri.pm54top{font-weight:600;font-size:13.5px;padding:8px 8px}
+.ri.pm54top.pm54kid{font-weight:400;font-size:13.5px;padding:7px 8px 7px 22px}
 
 </style>
 </head>
@@ -4665,6 +4666,9 @@ var _railProj54v4d=railProj;railProj=function(){var h=_railProj54v4d();
   '<div class="ri pm54ri pm54top'+(dm?" on":"")+'" data-go="docs">'+SI("ed")+'交付管理<span class="sp"></span>'+(PROJ=="A"?'<span class="rn">1</span>':'')+'</div>'+
   '<div class="ri pm54ri pm54top'+(son?" on":"")+'" data-go="settings">'+SI("set")+'交付设置<span class="sp"></span></div>';
  return h.replace(/<div class="rsep pm54sep"><\/div>[\s\S]*$/,blk);};
+/* ---------- 负责人 12-08：交付管理、交付设置作为“项目管理”的子项展示（与“工序”同级的组标题） ---------- */
+var _railProj54v4e=railProj;railProj=function(){var h=_railProj54v4e();
+ return h.replace('<div class="rsep pm54sep"></div>','<div class="rsep pm54sep"></div><div class="rcap">项目管理</div>').replace(/ pm54top/g,' pm54top pm54kid');};
 
 /* ---------- 启动：底稿 boot 已跑过，这里补上 54 的角色、新页面与自检 ---------- */
 (function boot54(){var q={},nav=(performance.getEntriesByType("navigation")[0]||{}).name||location.href,qs=(nav.split("#")[0].split("?")[1]||"");qs.replace(/^\?/,"").split("&").forEach(function(s){var a=s.split("=");if(a[0])q[a[0]]=decodeURIComponent(a[1]||"");});

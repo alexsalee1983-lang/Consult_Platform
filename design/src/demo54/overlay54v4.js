@@ -262,3 +262,6 @@ var _railProj54v4d=railProj;railProj=function(){var h=_railProj54v4d();
   '<div class="ri pm54ri pm54top'+(dm?" on":"")+'" data-go="docs">'+SI("ed")+'交付管理<span class="sp"></span>'+(PROJ=="A"?'<span class="rn">1</span>':'')+'</div>'+
   '<div class="ri pm54ri pm54top'+(son?" on":"")+'" data-go="settings">'+SI("set")+'交付设置<span class="sp"></span></div>';
  return h.replace(/<div class="rsep pm54sep"><\/div>[\s\S]*$/,blk);};
+/* ---------- 负责人 12-08：交付管理、交付设置作为“项目管理”的子项展示（与“工序”同级的组标题） ---------- */
+var _railProj54v4e=railProj;railProj=function(){var h=_railProj54v4e();
+ return h.replace('<div class="rsep pm54sep"></div>','<div class="rsep pm54sep"></div><div class="rcap">项目管理</div>').replace(/ pm54top/g,' pm54top pm54kid');};
