@@ -1,0 +1,721 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>项目交付实际页面（v0.4 讨论稿 2026-12-05）</title><style>
+/* 令牌复制自 frontend/src/theme.css（暗色版）；正文只用 var(--令牌) */
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);
+--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--obs);color:var(--tx);font:13px/1.6 "Inter","PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;min-width:1440px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+a{color:var(--cyan);text-decoration:none}
+h2{font-size:17px;margin:0}h3{font-size:13.5px;margin:0 0 8px}
+.t2{color:var(--tx2)}.t3{color:var(--tx3)}.sm{font-size:12px}.xs{font-size:11px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}.col{display:flex;flex-direction:column;gap:8px}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+/* 页头 */
+.hdr{display:flex;align-items:center;gap:14px;padding:10px 20px;background:var(--s1);border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:5}
+.brand{font-weight:700;color:var(--tx2);font-size:12px;border-right:1px solid var(--ln2);padding-right:14px}
+.pj{font-size:15px;font-weight:700}
+.st{font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid;white-space:nowrap;display:inline-block}
+.s-ok{color:var(--ok);background:var(--ok-d)}.s-am{color:var(--amber);background:var(--amber-d)}.s-cy{color:var(--cyan);background:var(--cyan-d)}
+.s-gr{color:var(--tx2);background:var(--s3);border-color:var(--ln2)}.s-vi{color:var(--vio);background:var(--vio-d)}.s-cr{color:var(--crim);background:var(--crim-d)}
+.hdr .rt{margin-left:auto;display:flex;gap:14px;font-size:12px}
+.hdr .rt a{color:var(--tx2)}.hdr .rt a:hover{color:var(--cyan)}
+/* 工序条 */
+.bar{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:10px 20px;border-bottom:1px solid var(--ln);background:var(--obs)}
+.bs{border:1px solid var(--ln);border-radius:8px;padding:6px 9px;background:var(--s1);cursor:pointer}
+.bs .nm{font-size:12px;font-weight:700}.bs .ds{display:flex;gap:4px;margin-top:4px}
+.bs.cur{border-color:var(--amber)}
+.d{width:16px;height:16px;border-radius:50%;font-size:9.5px;line-height:14px;text-align:center;border:1px solid;flex:none}
+.d.k{color:var(--ok);background:var(--ok-d);border-color:var(--ok)}.d.a{color:var(--amber);background:var(--amber-d);border-color:var(--amber)}
+.d.r{color:var(--crim);background:var(--crim-d);border-color:var(--crim)}.d.n{color:var(--tx3);background:var(--s3);border-color:var(--ln2)}
+/* 主体 */
+.shell{display:flex;min-height:calc(100vh - 130px)}
+.rail{width:236px;flex:none;border-right:1px solid var(--ln);background:var(--s1);padding:10px 8px;overflow:auto}
+.rail .cap{font-size:11px;color:var(--tx3);margin:10px 8px 4px}
+.rn{display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:7px;font-size:12.5px;cursor:pointer;color:var(--tx2)}
+.rn:hover{background:var(--s2)}.rn.on{background:var(--cyan-d);color:var(--cyan)}
+.rn .m{margin-left:auto;font-size:10.5px;color:var(--vio)}
+.main{flex:1;min-width:0;display:flex}
+.wk{flex:1;min-width:0;padding:16px 22px 40px}
+.pv{width:340px;flex:none;border-left:1px solid var(--ln);background:var(--s1);padding:14px}
+.pv .cap{font-size:12px;color:var(--tx2);font-weight:700;margin:0 0 8px}
+.pg{display:none}.pg.on{display:flex;flex:1;min-width:0}
+.ttl{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.lead{color:var(--tx2);font-size:12.5px;margin-bottom:12px}
+/* 控件 */
+.box{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:12px;margin-bottom:12px}
+.box h3 .st{margin-left:6px;font-weight:400}
+.btn{border:1px solid var(--cyan);color:var(--cyan);background:none;border-radius:6px;padding:4px 12px;font-size:12px;white-space:nowrap;cursor:pointer;display:inline-block}
+.btn.p{background:var(--cyan);color:var(--obs);font-weight:700}.btn.g{border-color:var(--ln2);color:var(--tx2)}.btn.w{border-color:var(--amber);color:var(--amber)}
+.btn[disabled]{border-color:var(--ln2);color:var(--tx3);background:var(--s3);cursor:not-allowed}
+table.df{border-collapse:collapse;width:100%;font-size:12px}
+.df td,.df th{border-bottom:1px solid var(--ln);padding:6px 7px;text-align:left;vertical-align:top}.df th{color:var(--tx3);font-weight:400}
+.df tr.hl td{background:var(--amber-d)}.df tr.dl td{color:var(--tx3);text-decoration:line-through}
+.fl{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 14px}
+.f .lb{font-size:11px;color:var(--tx3);margin-bottom:2px}
+.f .v{border:1px solid var(--ln2);border-radius:6px;padding:5px 9px;background:var(--s1);font-size:12.5px}
+.f .src{font-size:10.5px;color:var(--tx3);margin-top:2px}.f .src b{color:var(--ok);font-weight:400}
+.f.w{grid-column:1/-1}
+.opt{border:1px solid var(--ln2);border-radius:6px;padding:3px 10px;font-size:12px;display:inline-block;cursor:pointer;color:var(--tx2)}
+.opt.on{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-d)}
+.card{background:var(--s2);border:1px solid var(--ln);border-left:3px solid var(--ln2);border-radius:7px;padding:9px 11px;margin-bottom:8px;font-size:12.5px}
+.card.a{border-left-color:var(--amber)}.card.r{border-left-color:var(--crim)}.card.c{border-left-color:var(--cyan)}.card.k{border-left-color:var(--ok)}.card.v{border-left-color:var(--vio)}
+.tag{font-size:10.5px;padding:0 6px;border-radius:4px;background:var(--s3);color:var(--tx2)}
+.gate{background:var(--crim-d);border:1px solid var(--crim);color:var(--crim);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:12.5px;display:flex;gap:10px;align-items:center}
+.fut{background:var(--s1);border:1px dashed var(--ln2);color:var(--tx3);border-radius:8px;padding:6px 12px;margin-bottom:12px;font-size:12px}
+.off{opacity:.42;pointer-events:none;filter:grayscale(.6)}
+.res{font-size:12px;color:var(--tx2);border:1px solid var(--ln);border-radius:7px;padding:6px 10px;background:var(--s1);margin-bottom:10px}
+.res b{color:var(--ok);font-weight:400}
+.slides{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sl{background:var(--s1);border:1px solid var(--ln2);border-radius:6px;aspect-ratio:16/9;padding:7px;font-size:11px;position:relative;color:var(--tx2)}
+.sl b{display:block;color:var(--tx);font-size:11.5px;margin-bottom:3px}.sl .n{position:absolute;right:6px;bottom:3px;color:var(--tx3);font-size:10px}
+.sl.q{border-color:var(--vio);background:var(--vio-d)}
+.meet{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.meet>div{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:12px}
+.meet .mh{font-size:12px;font-weight:700;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.drop{border:1px dashed var(--ln2);border-radius:8px;padding:18px;text-align:center;color:var(--tx3);font-size:12.5px;background:var(--s1)}
+textarea{width:100%;background:var(--s1);border:1px solid var(--ln2);border-radius:6px;color:var(--tx);font:12.5px/1.6 inherit;padding:7px 9px;resize:none}
+.xl{border:1px solid var(--ln2);border-radius:6px;overflow:hidden;font-size:11.5px}
+.xl .tabs{display:flex;background:var(--s3)}.xl .tabs span{padding:3px 10px;border-right:1px solid var(--ln2);color:var(--tx2)}.xl .tabs span.on{background:var(--s1);color:var(--cyan)}
+.xl table{border-collapse:collapse;width:100%}.xl td,.xl th{border:1px solid var(--ln);padding:3px 6px}.xl th{background:var(--s3);color:var(--tx2);font-weight:400}
+.req{background:var(--amber-d)}
+.cal{display:grid;grid-template-columns:54px repeat(5,1fr);gap:3px;font-size:11px}
+.cal div{background:var(--s1);border:1px solid var(--ln);border-radius:4px;padding:3px 5px;min-height:24px}
+.cal .hd{background:none;border:none;color:var(--tx3)}.cal .ev{background:var(--cyan-d);border-color:var(--cyan);color:var(--cyan)}.cal .bk{background:var(--crim-d);border-color:var(--crim);color:var(--crim)}
+.gantt .gr{display:grid;grid-template-columns:150px 1fr;gap:6px;align-items:center;margin-bottom:4px;font-size:11.5px}
+.gantt .tr{position:relative;height:13px;background:var(--s1);border-radius:3px}
+.gantt .b{position:absolute;top:0;height:13px;border-radius:3px;background:var(--cyan-d);border:1px solid var(--cyan)}
+.gantt .b.k{background:var(--ok-d);border-color:var(--ok)}.gantt .b.a{background:var(--amber-d);border-color:var(--amber)}
+.kpi{font-size:22px;font-weight:700}.kpi small{font-size:12px;color:var(--tx3);font-weight:400}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.dg{background:var(--ok)}.da{background:var(--amber)}.dr{background:var(--crim)}.dn{background:var(--ln2)}
+.ev-ok{color:var(--ok)}.ev-cy{color:var(--cyan)}.ev-vi{color:var(--vio)}
+sup{font-size:9.5px;color:var(--ok)}
+.doc{background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:16px 20px;max-width:860px}
+.doc h4{margin:12px 0 6px;font-size:13.5px}.doc p{margin:0 0 8px;color:var(--tx2)}
+.draft{font-size:11px;color:var(--amber);border:1px solid var(--amber);border-radius:4px;padding:0 6px}
+.rec{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--ln2);border-radius:7px;overflow:hidden;margin:8px 0}
+.rec div{padding:6px 9px;border-right:1px solid var(--ln);font-size:11.5px}.rec div:last-child{border-right:none}.rec span{display:block;color:var(--tx3);font-size:10.5px}
+.toc div{display:flex;gap:6px;align-items:center;padding:3px 0;font-size:12px;color:var(--tx2)}
+.foot{margin-top:18px;border-top:1px solid var(--ln);padding-top:8px;font-size:11px;color:var(--tx3)}
+.chk{display:inline-block;width:13px;height:13px;border:1px solid var(--ln2);border-radius:3px;vertical-align:-2px;margin-right:6px;background:var(--s1)}
+.chk.on{background:var(--cyan);border-color:var(--cyan)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--s3);border:1px solid var(--cyan);color:var(--tx);padding:7px 16px;border-radius:8px;font-size:12.5px;display:none;z-index:9}
+</style></head><body>
+
+<div class="hdr">
+  <span class="brand">安全咨询平台 · 项目交付</span>
+  <span class="pj">BANK-A 安全运营体系咨询</span>
+  <span class="st s-cy">SOC × 银行 × 中国内地</span>
+  <span class="st s-cy">标准档</span>
+  <span class="t3 sm">项目经理 顾问甲 · 成员 3 人 · 12-01 开工 · 计划 02-26 结项</span>
+  <div class="rt"><a href="#zl">项目资料</a><a href="#pm">项目管理</a><a href="#home">项目首页</a></div>
+</div>
+
+<div class="bar" id="bar"></div>
+
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main" id="pages">
+
+<!-- ================= 首页 ================= -->
+<section class="pg" data-k="home">
+ <div class="wk">
+  <div class="ttl"><h2>项目首页</h2><span class="st s-am">2 调研 · 进行中</span></div>
+  <div class="lead">现在在“调研”阶段：授权书还没签回，客户资料入口暂时关着；调研准备可以先做。</div>
+  <div class="box">
+   <h3>现在要你做 <span class="st s-am">3 件</span></h3>
+   <div class="card r"><div class="row sp"><span><b>⑤ 授权书签回</b> · 上传客户签字页。未签回前不能收客户资料，影响 ⑦ 资料与自评回收。</span><a class="btn p" data-go="n05">去上传</a></div></div>
+   <div class="card a"><div class="row sp"><span><b>⑥ 调研准备</b> · 自评问卷与本行差异 12 处待你过目，过完一键发客户确认。</span><a class="btn" data-go="n06">去处理</a></div></div>
+   <div class="card a"><div class="row sp"><span><b>④ 启动会回流</b> · 还有 2 项“待定”：现场窗口、夜班值守人员是否受访。</span><a class="btn" data-go="n04">去补齐</a></div></div>
+  </div>
+  <div class="grid g3">
+   <div class="box"><h3>下一个客户会议</h3><div class="kpi">12-15 <small>周一 起 4 天</small></div><div class="t2 sm">⑧ 现场访谈与观察 · 受访 9 人 · 地点 BANK-A 总行 6 楼</div><div class="t3 xs" style="margin-top:4px">日程已按启动会回流排好；12-18 下午为封网窗口已避开</div></div>
+   <div class="box"><h3>下一个关口</h3><div class="kpi">授权书签回</div><div class="t2 sm">客户签署人：信息科技部负责人（会上已定）</div><div class="t3 xs" style="margin-top:4px">预计 12-10；已自动提醒客户接口人 1 次</div></div>
+   <div class="box"><h3>知识与资料</h3><div class="sm"><span class="dot dg"></span>知识可写 18 / 22 章 · 补齐计划 4 章在途</div><div class="sm"><span class="dot dr"></span>客户资料 0 / 46 项 · 等授权书</div><div class="sm"><span class="dot da"></span>自评问卷 未发出</div></div>
+  </div>
+  <div class="box">
+   <h3>本项目输出件</h3>
+   <table class="df"><tr><th>节点</th><th>输出件</th><th>给谁</th><th>状态</th></tr>
+    <tr><td>③④</td><td>启动会 PPT、范围与计划确认单、资料清单</td><td>客户</td><td><span class="st s-ok">已签字</span></td></tr>
+    <tr><td>⑥</td><td>调研包（自评问卷 Excel、访谈计划与提纲）</td><td>客户</td><td><span class="st s-am">准备中</span></td></tr>
+    <tr><td>⑩</td><td>调研事实清单</td><td>客户确认</td><td><span class="st s-gr">未到</span></td></tr>
+    <tr><td>⑫</td><td>差距分析报告</td><td>客户确认</td><td><span class="st s-gr">未到</span></td></tr>
+    <tr><td>⑮</td><td>目标方案与实施路线图</td><td>客户</td><td><span class="st s-gr">未到</span></td></tr>
+    <tr><td>⑯</td><td>制度包</td><td>客户</td><td><span class="st s-gr">未到</span></td></tr>
+    <tr><td>⑱</td><td>结项汇报 PPT</td><td>客户高层</td><td><span class="st s-gr">未到</span></td></tr>
+   </table>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">本周动态（只列结果）</div>
+  <div class="card k sm">启动会纪要已回流：主计划顺延 1 周（年终决算期），访谈日程已重排</div>
+  <div class="card k sm">范围与计划确认单 双方已签字</div>
+  <div class="card c sm">知识补齐计划 4 章已排入知识中心，最早 12-20 要用</div>
+  <div class="card v sm">变更单候选 1 张：客户新增“外包人员安全管理”专题</div>
+  <div class="cap" style="margin-top:14px">本周周报</div>
+  <div class="res">平台已按节点状态起草 · <a data-go="pm">审一下一键发</a></div>
+ </aside>
+</section>
+
+<!-- ================= ① ================= -->
+<section class="pg" data-k="n01">
+ <div class="wk">
+  <div class="ttl"><h2>① 新建项目与合同导入</h2><span class="st s-ok">已完成</span></div>
+  <div class="lead">上传合同后平台抽成合同要点卡，你只核对、改错，再定项目经理与成员。</div>
+  <div class="res">合同 <span class="mono">BANK-A 合同（盖章版）.pdf</span> 已抽取 · <b>14 个要点已带入</b> · 2 处把握不大已标黄</div>
+  <div class="box"><h3>合同要点卡</h3>
+   <div class="fl">
+    <div class="f"><div class="lb">客户</div><div class="v">BANK-A（城市商业银行）</div><div class="src">已带入，来源 合同第 1 页，可改</div></div>
+    <div class="f"><div class="lb">服务产品</div><div class="v">安全运营体系咨询（SOC）</div><div class="src">已带入，来源 合同第 2 页，可改</div></div>
+    <div class="f"><div class="lb">合同周期</div><div class="v">2026-12-01 ～ 2027-02-26</div><div class="src">已带入，来源 第 3 条，可改</div></div>
+    <div class="f"><div class="lb">付款节点</div><div class="v">签约 30% · 差距分析报告确认 40% · 验收 30%</div><div class="src">已带入，来源 第 6 条，可改</div></div>
+    <div class="f w"><div class="lb">交付物与验收标准</div><div class="v" style="background:var(--amber-d)">启动包；调研事实清单；差距分析报告；目标方案与实施路线图；制度包（不少于 8 份）；结项汇报 · 验收：客户书面确认各交付物</div><div class="src">已带入，来源 附件一 · <span style="color:var(--amber)">“制度包份数”把握不大，请核对</span></div></div>
+    <div class="f w"><div class="lb">不包含</div><div class="v">技术检测、渗透测试、产品采购与实施</div><div class="src">已带入，来源 第 2.3 条，可改</div></div>
+   </div>
+  </div>
+  <div class="box"><h3>项目团队（只有你能定）</h3>
+   <div class="row"><span class="t3 sm">项目经理</span><span class="opt on">顾问甲</span><span class="t3 sm" style="margin-left:14px">成员</span><span class="opt on">顾问乙</span><span class="opt on">顾问丙</span><span class="opt">+ 添加</span></div>
+  </div>
+  <div class="row"><a class="btn p" data-t="要点卡已确认，初版主计划已生成">确认要点卡</a><a class="btn g" data-t="已打开原文对照">对照原文</a></div>
+ </div>
+ <aside class="pv"><div class="cap">初版主计划（平台按合同排）</div>
+  <div class="gantt">
+   <div class="gr"><span>0 立项</span><div class="tr"><div class="b k" style="left:0;width:6%"></div></div></div>
+   <div class="gr"><span>1 启动</span><div class="tr"><div class="b k" style="left:5%;width:12%"></div></div></div>
+   <div class="gr"><span>2 调研</span><div class="tr"><div class="b a" style="left:15%;width:25%"></div></div></div>
+   <div class="gr"><span>3 分析</span><div class="tr"><div class="b" style="left:38%;width:20%"></div></div></div>
+   <div class="gr"><span>4 设计</span><div class="tr"><div class="b" style="left:56%;width:28%"></div></div></div>
+   <div class="gr"><span>5 验收结项</span><div class="tr"><div class="b" style="left:84%;width:16%"></div></div></div>
+  </div>
+  <div class="t3 xs">启动会后按客户不可用时段自动重排</div>
+ </aside>
+</section>
+
+<!-- ================= ② ================= -->
+<section class="pg" data-k="n02">
+ <div class="wk">
+  <div class="ttl"><h2>② 知识预检</h2><span class="st s-ok">已完成</span></div>
+  <div class="lead">平台按 SOC × 银行 × 中国内地逐章判断知识够不够写。你只看短板，点“生成补齐计划”；有经验可以补一句。</div>
+  <div class="grid g3">
+   <div class="box"><div class="t3 sm">可直接写</div><div class="kpi ev-ok">18 <small>章</small></div></div>
+   <div class="box"><div class="t3 sm">把握不大</div><div class="kpi" style="color:var(--amber)">3 <small>章</small></div></div>
+   <div class="box"><div class="t3 sm">缺知识（只出骨架）</div><div class="kpi" style="color:var(--crim)">1 <small>章</small></div></div>
+  </div>
+  <div class="box"><h3>短板章节</h3>
+   <table class="df"><tr><th>输出件 · 章节</th><th>状态</th><th>缺什么</th><th>哪天要用</th></tr>
+    <tr><td>差距分析报告 · 4.3 安全运营指标</td><td><span class="st s-cr">缺知识</span></td><td>银行业运营指标基准</td><td>01-05</td></tr>
+    <tr><td>目标方案 · 3.2 运营团队编制</td><td><span class="st s-am">把握不大</span></td><td>城商行编制做法仅 1 例</td><td>01-20</td></tr>
+    <tr><td>制度包 · 外包人员安全管理</td><td><span class="st s-am">把握不大</span></td><td>监管依据需复核时效</td><td>01-25</td></tr>
+    <tr><td>调研包 · 威胁情报题组</td><td><span class="st s-am">把握不大</span></td><td>题目只有通用版</td><td>12-12</td></tr>
+   </table>
+   <div class="row" style="margin-top:8px"><a class="btn p" data-t="补齐计划已生成并进知识中心">生成补齐计划</a></div>
+  </div>
+  <div class="box"><h3>补一句经验（可选）</h3><textarea rows="3" placeholder="例如：城商行运营团队一般 5～8 人，夜班多外包……"></textarea></div>
+ </div>
+ <aside class="pv"><div class="cap">本项目知识补齐计划</div>
+  <div class="card c sm">4.3 运营指标 · 12-28 前 · 知识中心在补（公开资料 + 历史项目）</div>
+  <div class="card c sm">3.2 团队编制 · 01-15 前 · 待专家访谈 1 次</div>
+  <div class="card c sm">外包人员安全管理 · 01-20 前 · 依据层自动复核</div>
+  <div class="card k sm">威胁情报题组 · 已补 · 12-04</div>
+  <div class="t3 xs">同一份数据在“知识健康”里也能看到</div>
+ </aside>
+</section>
+
+<!-- ================= ③ ================= -->
+<section class="pg" data-k="n03">
+ <div class="wk">
+  <div class="ttl"><h2>③ 启动包（会前）</h2><span class="st s-ok">已完成</span></div>
+  <div class="lead">平台已出启动会 PPT、范围与计划确认单、资料清单和授权与告知书。你改“请您确认”的建议值，内部评审签字。</div>
+  <div class="box"><h3>启动会 PPT <span class="st s-gr">12 页</span></h3>
+   <div class="slides">
+    <div class="sl"><b>项目背景与目标</b>城商行运营能力建设、监管要求对齐<span class="n">2</span></div>
+    <div class="sl"><b>范围与不包含</b>总行 + 2 家分行；不含技术检测<span class="n">3</span></div>
+    <div class="sl"><b>工作计划</b>6 阶段、5 次客户会议<span class="n">4</span></div>
+    <div class="sl"><b>交付物与验收</b>6 项输出件<span class="n">5</span></div>
+    <div class="sl"><b>组织与沟通</b>双方接口人、例会、周报<span class="n">6</span></div>
+    <div class="sl"><b>调研安排</b>受访角色、资料清单、自评问卷<span class="n">7</span></div>
+    <div class="sl"><b>客户数据授权与告知</b>签署安排、资料传递方式<span class="n">8</span></div>
+    <div class="sl q"><b>请您确认（A～G）</b>建议值 / 确认 / 修改 三栏<span class="n">9</span></div>
+   </div>
+  </div>
+  <div class="box"><h3>“请您确认”建议值 <span class="st s-vi">平台预填，可改</span></h3>
+   <table class="df"><tr><th style="width:110px">类别</th><th>建议值</th><th style="width:90px"></th></tr>
+    <tr><td>A 范围</td><td>总行信息科技部、安全运营相关岗位；分行 2 家抽样</td><td><span class="btn g">改</span></td></tr>
+    <tr><td>B 周期</td><td>12-01 开工；现场 12 月中旬一周；避开年终决算</td><td><span class="btn g">改</span></td></tr>
+    <tr><td>C 接口人</td><td>客户项目负责人、日常接口人、运营/网络/应用条线各 1 人</td><td><span class="btn g">改</span></td></tr>
+    <tr><td>D 调研</td><td>受访 9 个角色；资料 46 项；自评由各条线接口人填</td><td><span class="btn g">改</span></td></tr>
+    <tr><td>E 数据与授权</td><td>标准档；授权书启动会后 5 个工作日内签回</td><td><span class="btn g">改</span></td></tr>
+    <tr><td>F 期望与约束</td><td>请客户会上说明关注重点与口径敏感点</td><td><span class="btn g">改</span></td></tr>
+    <tr><td>G 沟通机制</td><td>周例会 + 周五周报；问题 2 个工作日内升级</td><td><span class="btn g">改</span></td></tr>
+   </table>
+  </div>
+  <div class="row"><a class="btn p" data-t="内部评审已签字">内部评审签字</a><a class="btn g" data-t="已导出启动包">导出启动包</a></div>
+ </div>
+ <aside class="pv"><div class="cap">启动包内容</div>
+  <div class="card k sm">启动会 PPT · 12 页</div>
+  <div class="card k sm">范围与计划确认单（Word，签字件）</div>
+  <div class="card k sm">资料清单（Excel，46 项，按产品基线）</div>
+  <div class="card k sm">客户数据授权与告知书（Word）<div class="t3 xs">模板须法务审核后启用</div></div>
+  <div class="cap" style="margin-top:12px">内部评审</div>
+  <div class="res"><b>已签字</b> · 顾问甲 11-30</div>
+ </aside>
+</section>
+
+<!-- ================= ④ ================= -->
+<section class="pg" data-k="n04">
+ <div class="wk">
+  <div class="ttl"><h2>④ 启动会回流与刷新</h2><span class="st s-am">待你补 2 项</span><span class="st s-vi">客户会议</span></div>
+  <div class="lead">会上逐项点“确认 / 改为… / 待定”，或导入纪要由平台抽取后你核对。确认结果自动刷新到下游。</div>
+  <div class="meet">
+   <div><div class="mh"><span class="st s-gr">会前</span>议程与确认清单</div>
+    <div class="sm t2">12-03 14:00 · BANK-A 总行 3 楼会议室 · 客户 6 人</div>
+    <div class="card k sm">1 项目背景与目标 · 2 范围与计划 · 3 调研安排 · 4 授权书说明与签署安排 · 5 请您确认</div>
+    <div class="card k sm">启动会 PPT 第 9 页 “请您确认” 已发参会人</div>
+    <div class="row"><a class="btn g">打开 PPT</a></div>
+   </div>
+   <div><div class="mh"><span class="st s-am">会后回流</span>逐项点选 <a class="btn g" style="margin-left:auto" data-t="纪要已导入，平台抽出 7 类 23 项">导入纪要</a></div>
+    <table class="df">
+     <tr><td>A 范围</td><td>分行抽样 2 家</td><td><span class="opt on">确认</span></td></tr>
+     <tr><td>B 周期</td><td>年终决算 12-28～01-05 不可用</td><td><span class="opt on">改为…</span></td></tr>
+     <tr class="hl"><td>B 现场窗口</td><td>12-15 起一周？</td><td><span class="opt">确认</span> <span class="opt">改为…</span> <span class="opt on">待定</span></td></tr>
+     <tr><td>C 接口人</td><td>日常接口人：科技部 张某（虚拟）</td><td><span class="opt on">确认</span></td></tr>
+     <tr class="hl"><td>D 受访</td><td>夜班值守人员是否受访</td><td><span class="opt">是</span> <span class="opt">否</span> <span class="opt on">待定</span></td></tr>
+     <tr><td>E 授权</td><td>签署人：信息科技部负责人</td><td><span class="opt on">确认</span></td></tr>
+     <tr><td>F 约束</td><td>新增“外包人员安全管理”</td><td><span class="opt on">改为…</span></td></tr>
+    </table>
+   </div>
+  </div>
+  <div class="row" style="margin-top:12px"><a class="btn p" data-t="已提交，下游已刷新">提交回流</a><span class="t3 sm">范围与计划确认单 双方已签字</span></div>
+ </div>
+ <aside class="pv"><div class="cap">回流会刷新到</div>
+  <div class="card c sm">主计划：调研顺延 1 周，避开年终决算</div>
+  <div class="card c sm">访谈日程：9 人排入 12-15～12-18</div>
+  <div class="card c sm">催收计划：46 项资料按提供人分组</div>
+  <div class="card c sm">通讯录：新增 4 位条线接口人</div>
+  <div class="card v sm">变更单候选：外包人员安全管理专题（合同外）<div class="row" style="margin-top:4px"><a class="btn g" data-go="pm">去项目管理</a></div></div>
+ </aside>
+</section>
+
+<!-- ================= ⑤ ================= -->
+<section class="pg" data-k="n05">
+ <div class="wk">
+  <div class="ttl"><h2>⑤ 授权书签回</h2><span class="st s-cr">关口 · 未签回</span></div>
+  <div class="gate">授权书未签回：客户资料入口暂时关闭（⑦ 资料与自评回收、⑧ 访谈纪要录入）。可以先做 ⑥ 调研准备、发空白问卷和资料清单。</div>
+  <div class="box"><h3>上传签字页</h3>
+   <div class="drop">把客户签字盖章的《客户数据授权与告知书》拖到这里，或 <a>选择文件</a><div class="t3 xs" style="margin-top:4px">平台自动核验签字人、档位、日期，核验通过即开启客户资料入口</div></div>
+  </div>
+  <div class="box"><h3>签回进度</h3>
+   <table class="df"><tr><th>事项</th><th>状态</th></tr>
+    <tr><td>签署人（启动会确认）</td><td>信息科技部负责人</td></tr>
+    <tr><td>档位</td><td><span class="st s-cy">标准档</span></td></tr>
+    <tr><td>发出日期</td><td>12-03 会后由日常接口人带回</td></tr>
+    <tr><td>自动提醒</td><td>12-06 已提醒 1 次 · 下次 12-09</td></tr>
+    <tr><td>预计签回</td><td>12-10</td></tr>
+   </table>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">授权台账</div>
+  <div class="card r sm">本项目授权书 · 未签回</div>
+  <div class="cap" style="margin-top:12px">签回后自动核验</div>
+  <div class="t2 sm">签字人与启动会确认的一致 · 档位与项目一致 · 日期有效 · 严格档条款是否勾选</div>
+  <div class="t3 xs" style="margin-top:6px">核验不过会退回给你，并说明哪一项不对</div>
+ </aside>
+</section>
+
+<!-- ================= ⑥ ================= -->
+<section class="pg" data-k="n06">
+ <div class="wk">
+  <div class="ttl"><h2>⑥ 调研准备</h2><span class="st s-am">进行中</span></div>
+  <div class="lead">平台已按范围选好题、预填好提纲和日程。你只看本项目和标准版的差异，增删改，再一键发客户确认。</div>
+  <div class="row" style="margin-bottom:10px"><span class="opt">资料清单 46</span><span class="opt on">自评问卷 · 差异 12</span><span class="opt">访谈提纲 9 个角色</span><span class="opt">访谈日程</span></div>
+  <div class="box"><h3>自评问卷：和标准版不同的 12 处</h3>
+   <table class="df"><tr><th>题</th><th>改动</th><th>为什么</th><th></th></tr>
+    <tr><td>运营-07 夜间值守安排</td><td><span class="tag">新增</span></td><td>启动会回流：夜班多为外包</td><td><a class="btn g">改</a></td></tr>
+    <tr><td>外包-01～03 外包人员管理</td><td><span class="tag">新增</span></td><td>客户新增关注点</td><td><a class="btn g">改</a></td></tr>
+    <tr class="dl"><td>云-04 公有云日志接入</td><td><span class="tag">删除</span></td><td>客户无公有云业务（删除理由已记）</td><td><a class="btn g">恢复标准版</a></td></tr>
+    <tr><td>情报-02 威胁情报来源</td><td><span class="tag">改写</span></td><td>改用城商行常见情报渠道表述</td><td><a class="btn g">改</a></td></tr>
+    <tr><td colspan="4" class="t3">其余 8 处改写题面，平台已按银行用语改好 · <a>展开</a></td></tr>
+   </table>
+   <div class="row" style="margin-top:8px"><a class="btn g">从题库添加</a><span class="t3 xs">你的增删改会作为候选回知识中心</span></div>
+  </div>
+  <div class="box"><h3>访谈日程</h3>
+   <div class="cal">
+    <div class="hd"></div><div class="hd">12-15 周一</div><div class="hd">12-16 周二</div><div class="hd">12-17 周三</div><div class="hd">12-18 周四</div><div class="hd">12-19 周五</div>
+    <div class="hd">上午</div><div class="ev">科技部负责人</div><div class="ev">运营主管</div><div class="ev">网络条线</div><div class="ev">应用条线</div><div class="ev">现场观察 · 监控室</div>
+    <div class="hd">下午</div><div class="ev">安全管理岗</div><div class="ev">值班员</div><div class="ev">外包管理</div><div class="bk">封网窗口</div><div>补访</div>
+   </div>
+   <div class="row" style="margin-top:8px"><span class="t3 xs">可拖动微调；冲突自动提示</span><a class="btn p" style="margin-left:auto" data-t="问卷、提纲与日程已发客户接口人确认">一键发客户确认</a></div>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">客户收到的问卷（Excel）</div>
+  <div class="xl"><div class="tabs"><span>封面</span><span>填写说明</span><span class="on">运营</span><span>外包</span><span>进度</span></div>
+   <table><tr><th>题</th><th>回答</th><th>证明材料</th></tr>
+    <tr><td>7×24 监控如何安排？</td><td class="req">（必填）下拉</td><td>值班表</td></tr>
+    <tr><td>夜间值守是否外包？</td><td class="req">（必填）是 / 否</td><td>外包合同</td></tr>
+    <tr><td>告警分级标准？</td><td>文本</td><td>制度文件</td></tr>
+   </table></div>
+  <div class="t3 xs" style="margin-top:6px">每题带隐藏编号，回填后自动回流到答案池</div>
+  <div class="cap" style="margin-top:12px">调研包</div>
+  <div class="card a sm">自评问卷（Excel）· 待你过目差异</div>
+  <div class="card k sm">访谈计划与提纲（Word，按角色分节）· 已生成</div>
+ </aside>
+</section>
+
+<!-- ================= ⑦ ================= -->
+<section class="pg" data-k="n07">
+ <div class="wk">
+  <div class="ttl"><h2>⑦ 资料与自评回收</h2><span class="st s-cr">被关口挡住</span></div>
+  <div class="gate">授权书未签回，客户资料入口暂不可用。<a class="btn w" data-go="n05">去 ⑤ 上传签字页</a></div>
+  <div class="off">
+   <div class="box"><h3>导入客户回填</h3><div class="drop">拖入客户回填的问卷 Excel 和资料文件 · 平台按隐藏编号回流，先过机密级检测再挂到资料清单项</div></div>
+   <div class="grid g3">
+    <div class="box"><div class="t3 sm">资料已收</div><div class="kpi">0 <small>/ 46</small></div></div>
+    <div class="box"><div class="t3 sm">自评已回</div><div class="kpi">0 <small>/ 5 份</small></div></div>
+    <div class="box"><div class="t3 sm">机密级拦下</div><div class="kpi">0</div></div>
+   </div>
+   <div class="box"><h3>资料台账</h3>
+    <table class="df"><tr><th>资料项</th><th>提供人</th><th>约定日期</th><th>状态</th></tr>
+     <tr><td>安全运营管理制度</td><td>安全管理岗</td><td>12-12</td><td>未收</td></tr>
+     <tr><td>监控值班表（近 3 个月）</td><td>运营主管</td><td>12-12</td><td>未收</td></tr>
+     <tr><td>外包服务合同（摘要页）</td><td>外包管理</td><td>12-13</td><td>未收</td></tr>
+    </table></div>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">签回后平台自动做</div>
+  <div class="t2 sm">到期前 1 天自动催收提供人 · 每份文件过机密级检测（口令、密钥、可利用漏洞细节、完整拓扑与 IP 规划、业务数据和个人信息样本一律退回） · 挂到资料清单项</div>
+ </aside>
+</section>
+
+<!-- ================= ⑧ ================= -->
+<section class="pg" data-k="n08">
+ <div class="wk">
+  <div class="ttl"><h2>⑧ 现场访谈与观察</h2><span class="st s-gr">未到 · 12-15</span><span class="st s-vi">客户会议</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="meet">
+   <div><div class="mh"><span class="st s-gr">会前 / 现场</span>今天：运营主管 · 09:30</div>
+    <div class="card c sm"><b>提纲（运营主管）</b>1 监控覆盖与值守 · 2 告警分级与处置时限 · 3 夜间外包衔接 · 4 指标与考核</div>
+    <div class="card a sm"><b>与自评冲突</b>自评写“7×24 自有人员值守”，值班表显示夜间为外包人员 → 现场问清</div>
+    <textarea rows="4" placeholder="一键记录要点：直接打字或语音转写"></textarea>
+    <div class="row" style="margin-top:6px"><a class="btn g">+ 观察</a><a class="btn g">+ 待补证</a><span class="t3 xs">机密级内容实时拦下，不入平台</span></div>
+   </div>
+   <div><div class="mh"><span class="st s-am">会后回流</span>纪要与待补证</div>
+    <div class="res">平台已整理纪要 · <b>要点 14 条</b> · 待补证 3 项 · 与自评冲突 2 处（转 ⑨）</div>
+    <table class="df">
+     <tr><td>夜间值守由外包驻场，交接无书面记录</td><td><span class="opt on">确认</span> <span class="opt">改</span></td></tr>
+     <tr><td>告警分级沿用 2023 版，未覆盖云上</td><td><span class="opt on">确认</span> <span class="opt">改</span></td></tr>
+     <tr class="hl"><td>待补证：外包人员背景审查记录</td><td><span class="opt">催客户</span></td></tr>
+    </table>
+   </div>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">访谈进度</div>
+  <div class="sm"><span class="dot dn"></span>9 人待访 · 现场观察 1 处</div>
+  <div class="t3 xs" style="margin-top:6px">访谈纪要只在内部使用，不交客户</div>
+ </aside>
+</section>
+
+<!-- ================= ⑨ ================= -->
+<section class="pg" data-k="n09">
+ <div class="wk">
+  <div class="ttl"><h2>⑨ 访谈后补充</h2><span class="st s-gr">未到</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="lead">平台列出需要你定的问题和选项，逐条点选或说一句话。</div>
+  <div class="card a"><div class="t3 xs">矛盾定案</div><b>夜间值守是谁？</b><div class="t2 sm">自评：自有人员 · 值班表与访谈：外包驻场</div>
+   <div class="row" style="margin-top:6px"><span class="opt on">以值班表与访谈为准</span><span class="opt">以自评为准</span><span class="opt">再问客户</span></div></div>
+  <div class="card a"><div class="t3 xs">口径敏感点</div><b>“外包管理薄弱”在报告里怎么说？</b><div class="t2 sm">科技部负责人希望不点名具体外包商</div>
+   <div class="row" style="margin-top:6px"><span class="opt on">不点名，按类别描述</span><span class="opt">照实写</span></div></div>
+  <div class="card v"><div class="t3 xs">低置信确认</div><b>告警平均响应时间约 40 分钟？</b><div class="t2 sm">来自一位受访者口述，无系统数据</div>
+   <div class="row" style="margin-top:6px"><span class="opt">确认</span><span class="opt on">标为“受访者口述”</span><span class="opt">删除</span></div></div>
+  <textarea rows="2" placeholder="或者说一句：例如“夜班外包，交接无记录，以值班表为准”"></textarea>
+ </div>
+ <aside class="pv"><div class="cap">定下来的会记到</div>
+  <div class="card c sm">决定记录（3 条）</div><div class="card c sm">定制项：报告口径“不点名外包商”</div>
+ </aside>
+</section>
+
+<!-- ================= ⑩ ================= -->
+<section class="pg" data-k="n10">
+ <div class="wk">
+  <div class="ttl"><h2>⑩ 调研事实清单与客户确认</h2><span class="st s-gr">未到</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="res">平台已合并去重 · <b>事实 63 条</b> · 区分事实与判断 · 客户异议 2 条待你处理</div>
+  <div class="box"><h3>事实清单（节选）</h3>
+   <table class="df"><tr><th>编号</th><th>事实</th><th>来源</th><th>客户</th></tr>
+    <tr><td class="mono">F-012</td><td>监控室 7×24 运行，夜间由外包驻场值守</td><td class="ev-ok">值班表、访谈</td><td><span class="st s-ok">确认</span></td></tr>
+    <tr><td class="mono">F-021</td><td>告警分级制度最近修订为 2023 年</td><td class="ev-ok">制度文件</td><td><span class="st s-ok">确认</span></td></tr>
+    <tr class="hl"><td class="mono">F-033</td><td>外包人员入场前无背景审查记录</td><td class="ev-ok">访谈</td><td><span class="st s-am">客户有异议</span></td></tr>
+    <tr class="hl"><td class="mono">F-047</td><td>告警平均响应约 40 分钟（受访者口述）</td><td class="ev-vi">口述</td><td><span class="st s-am">客户有异议</span></td></tr>
+   </table></div>
+  <div class="card a sm"><b>F-033 客户异议</b>：客户称有审查，但记录在人力部 <div class="row" style="margin-top:6px"><span class="opt">接受修改</span><span class="opt on">请补证</span><span class="opt">维持</span></div></div>
+  <div class="row"><a class="btn p">签字</a><a class="btn g">导出客户确认版</a></div>
+ </div>
+ <aside class="pv"><div class="cap">关口</div><div class="t2 sm">调研 → 分析：调研事实清单客户确认</div>
+  <div class="cap" style="margin-top:12px">来源颜色</div><div class="sm"><span class="ev-ok">绿 客户证据</span> · <span class="ev-cy">青 公司实践 / 业界框架</span> · <span class="ev-vi">紫 推断或口述</span></div>
+ </aside>
+</section>
+
+<!-- ================= ⑪ ================= -->
+<section class="pg" data-k="n11">
+ <div class="wk">
+  <div class="ttl"><h2>⑪ 差距判定</h2><span class="st s-gr">未到</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="grid g3">
+   <div class="box"><div class="t3 sm">评估项</div><div class="kpi">86</div></div>
+   <div class="box"><div class="t3 sm">程序初判、无需你看</div><div class="kpi ev-ok">77</div></div>
+   <div class="box"><div class="t3 sm">要你校准</div><div class="kpi" style="color:var(--amber)">9 <small>低置信 4 · 冲突 3 · 高风险 2</small></div></div>
+  </div>
+  <div class="card a"><div class="row sp"><b>运营-07 夜间值守与交接</b><span class="tag">冲突</span></div><div class="t2 sm">初判：部分符合 · 理由：有值守安排<sup>F-012</sup>，无书面交接记录<sup>F-012</sup></div>
+   <div class="row" style="margin-top:6px"><span class="opt on">维持 部分符合</span><span class="opt">改为 不符合</span><span class="opt">改为 符合</span></div></div>
+  <div class="card r"><div class="row sp"><b>外包-02 外包人员背景审查</b><span class="tag">高风险</span></div><div class="t2 sm">初判：不符合 · 理由：无审查记录<sup>F-033</sup>（客户补证中）</div>
+   <div class="row" style="margin-top:6px"><span class="opt on">维持</span><span class="opt">等补证再定</span></div></div>
+ </div>
+ <aside class="pv"><div class="cap">说明</div><div class="t2 sm">这里给的是符合性初判，供差距分析使用，不作测评判定。</div></aside>
+</section>
+
+<!-- ================= ⑫ ================= -->
+<section class="pg" data-k="n12">
+ <div class="wk">
+  <div class="ttl"><h2>⑫ 差距分析报告</h2><span class="st s-gr">未到</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="row" style="gap:16px;align-items:flex-start">
+   <div class="toc" style="width:190px"><div class="t3 xs">目录 · 知识可写</div>
+    <div><span class="dot dg"></span>1 概述</div><div><span class="dot dg"></span>2 现状</div><div><span class="dot dg"></span>3 差距发现</div><div><span class="dot da"></span>4 影响与风险</div><div><span class="dot dr"></span>4.3 运营指标（骨架）</div><div><span class="dot dg"></span>5 整改方向</div><div><span class="dot dg"></span>附录 发现表</div></div>
+   <div class="doc" style="flex:1">
+    <div class="row sp"><b>3.2 夜间值守与交接</b><span class="draft">草稿 · 待顾问审核</span></div>
+    <p>BANK-A 监控室实行 7×24 运行，夜间由外包驻场人员值守<sup>F-012</sup>；交班未形成书面记录<sup>F-012</sup>，夜间告警的处置过程难以追溯。</p>
+    <div class="rec"><div><span>优先级</span>高</div><div><span>责任部门</span>信息科技部</div><div><span>周期</span>1 个月</div><div><span>验收标准</span>交接记录模板上线并连续使用 4 周</div></div>
+    <div class="foot">来源：F-012 值班表（客户证据）、F-012 访谈记录</div>
+   </div>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">要你看的（只列存疑处）</div>
+  <div class="card a sm">3.4 一句无来源，已标“推断”</div><div class="card a sm">4.3 知识不足，只出骨架，需你补</div><div class="card v sm">口径：外包商不点名（定制项）已应用</div>
+  <div class="cap" style="margin-top:12px">签字流程</div><div class="t2 sm">项目经理审稿 → 质量门 → 签字 → 导出客户版（Word，发现表作附录）</div>
+ </aside>
+</section>
+
+<!-- ================= ⑬ ================= -->
+<section class="pg" data-k="n13">
+ <div class="wk">
+  <div class="ttl"><h2>⑬ 中期汇报与回流</h2><span class="st s-gr">未到</span><span class="st s-vi">客户会议</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="meet">
+   <div><div class="mh"><span class="st s-gr">会前</span>中期汇报 PPT（从差距分析报告抽页）</div>
+    <div class="slides" style="grid-template-columns:repeat(2,1fr)"><div class="sl"><b>总体情况</b>86 项 · 热力图<span class="n">2</span></div><div class="sl"><b>主要差距</b>TOP 5<span class="n">3</span></div><div class="sl"><b>风险等级</b>高 6 · 中 14<span class="n">4</span></div><div class="sl q"><b>请您确认</b>发现与口径<span class="n">5</span></div></div>
+    <div class="row" style="margin-top:8px"><span class="t3 sm">汇报对象</span><span class="opt on">科技部负责人</span><span class="opt">分管行领导</span></div>
+   </div>
+   <div><div class="mh"><span class="st s-am">会后回流</span>客户异议逐条处理</div>
+    <table class="df">
+     <tr><td>外包审查“不符合”偏重，记录在人力部</td><td><span class="opt">接受</span> <span class="opt">修改</span> <span class="opt on">补证</span></td></tr>
+     <tr><td>指标章节希望增加同业参考</td><td><span class="opt on">接受</span> <span class="opt">修改</span></td></tr>
+    </table>
+   </div>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">回流会刷新到</div><div class="card c sm">差距分析报告 3.5、4.3 标“需更新”</div><div class="card c sm">⑭ 方案取舍 输入同步</div></aside>
+</section>
+
+<!-- ================= ⑭ ================= -->
+<section class="pg" data-k="n14">
+ <div class="wk">
+  <div class="ttl"><h2>⑭ 方案取舍</h2><span class="st s-gr">未到</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="box"><h3>客户约束</h3><div class="fl">
+   <div class="f"><div class="lb">预算</div><div class="v">年度 200 万以内</div><div class="src">已带入，来源 中期汇报纪要，可改</div></div>
+   <div class="f"><div class="lb">人力</div><div class="v">新增编制 ≤ 2 人</div><div class="src">已带入，来源 访谈，可改</div></div>
+   <div class="f"><div class="lb">时间</div><div class="v">2027 年内见效</div><div class="src">已带入，可改</div></div>
+   <div class="f"><div class="lb">技术偏好</div><div class="v">优先利用现有监控平台</div><div class="src">已带入，可改</div></div></div></div>
+  <div class="grid g3">
+   <div class="card c"><b>选项一 自建为主</b><div class="t2 sm">新增 2 人 + 外包夜班转为白班支持</div><div class="xs t3">利：可控 · 弊：招聘周期长</div><div class="row" style="margin-top:6px"><span class="opt">选这个</span></div></div>
+   <div class="card c" style="border-color:var(--cyan)"><b>选项二 混合运营</b><div class="t2 sm">核心岗自有，夜间外包加交接与考核</div><div class="xs t3">利：成本适中 · 弊：依赖外包管理</div><div class="row" style="margin-top:6px"><span class="opt on">已选</span></div></div>
+   <div class="card c"><b>选项三 托管</b><div class="t2 sm">整体托管给服务商</div><div class="xs t3">利：见效快 · 弊：与客户偏好不符</div><div class="row" style="margin-top:6px"><span class="opt">选这个</span></div></div>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">取舍记录</div><div class="t2 sm">选项与理由自动记入决定记录，⑮ 起草按此展开</div></aside>
+</section>
+
+<!-- ================= ⑮ ================= -->
+<section class="pg" data-k="n15">
+ <div class="wk">
+  <div class="ttl"><h2>⑮ 目标方案与实施路线图</h2><span class="st s-gr">未到</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="res">平台已起草 · 测算校验 <b>通过</b> · 整改建议四要素齐全 <b>42 / 42</b> · 一份文档导出</div>
+  <div class="box"><h3>实施路线图</h3><div class="gantt">
+   <div class="gr"><span>交接记录与考核</span><div class="tr"><div class="b" style="left:0;width:15%"></div></div></div>
+   <div class="gr"><span>外包人员管理制度</span><div class="tr"><div class="b" style="left:5%;width:20%"></div></div></div>
+   <div class="gr"><span>告警分级修订</span><div class="tr"><div class="b" style="left:15%;width:25%"></div></div></div>
+   <div class="gr"><span>运营指标体系</span><div class="tr"><div class="b" style="left:35%;width:35%"></div></div></div>
+   <div class="gr"><span>核心岗位补充</span><div class="tr"><div class="b" style="left:40%;width:50%"></div></div></div></div></div>
+  <div class="row"><a class="btn g">审稿</a><a class="btn p">签字</a></div>
+ </div>
+ <aside class="pv"><div class="cap">要你看的</div><div class="card a sm">预算测算 186 万，接近上限，请核</div><div class="card a sm">2.4 团队编制章节“把握不大”</div></aside>
+</section>
+
+<!-- ================= ⑯ ================= -->
+<section class="pg" data-k="n16">
+ <div class="wk">
+  <div class="ttl"><h2>⑯ 制度包</h2><span class="st s-gr">未到</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="box"><h3>制度清单（你确认）</h3>
+   <table class="df"><tr><th></th><th>制度</th><th>状态</th><th></th></tr>
+    <tr><td><span class="chk on"></span></td><td>安全运营管理办法</td><td><span class="st s-ok">已起草</span></td><td><a class="btn g">打开</a></td></tr>
+    <tr><td><span class="chk on"></span></td><td>监控值守与交接规程</td><td><span class="st s-ok">已起草</span></td><td><a class="btn g">打开</a></td></tr>
+    <tr><td><span class="chk on"></span></td><td>外包人员安全管理办法</td><td><span class="st s-am">客户批注 6 条待回改</span></td><td><a class="btn g">打开</a></td></tr>
+    <tr><td><span class="chk on"></span></td><td>安全事件分级与处置规程</td><td><span class="st s-ok">已起草</span></td><td><a class="btn g">打开</a></td></tr>
+    <tr class="dl"><td><span class="chk"></span></td><td>云安全运营规程</td><td>已删除：无公有云业务</td><td><a class="btn g">恢复</a></td></tr>
+   </table>
+   <div class="row" style="margin-top:8px"><a class="btn g">从制度库添加</a><a class="btn">导入客户批注</a></div></div>
+ </div>
+ <aside class="pv"><div class="cap">四件套校验</div><div class="t2 sm">目的范围 · 职责 · 流程 · 记录表单：8 / 8 份齐全</div></aside>
+</section>
+
+<!-- ================= ⑰ ================= -->
+<section class="pg" data-k="n17">
+ <div class="wk">
+  <div class="ttl"><h2>⑰ 方案评审与回流</h2><span class="st s-gr">未到</span><span class="st s-vi">客户会议</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="meet">
+   <div><div class="mh"><span class="st s-gr">会前</span>评审 PPT（从方案抽页）</div>
+    <div class="slides" style="grid-template-columns:repeat(2,1fr)"><div class="sl"><b>目标蓝图</b><span class="n">2</span></div><div class="sl"><b>路线图</b><span class="n">3</span></div><div class="sl"><b>制度包一览</b><span class="n">4</span></div><div class="sl q"><b>请您评审</b><span class="n">5</span></div></div></div>
+   <div><div class="mh"><span class="st s-am">会后回流</span>评审意见处理表</div>
+    <table class="df"><tr><td>路线图第二阶段希望提前</td><td><span class="opt on">接受</span> <span class="opt">说明不改</span></td></tr>
+     <tr><td>外包办法增加退场条款</td><td><span class="opt on">接受</span> <span class="opt">说明不改</span></td></tr></table></div>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">回流会刷新到</div><div class="card c sm">路线图重排</div><div class="card c sm">外包人员安全管理办法 回改</div></aside>
+</section>
+
+<!-- ================= ⑱ ================= -->
+<section class="pg" data-k="n18">
+ <div class="wk">
+  <div class="ttl"><h2>⑱ 结项汇报</h2><span class="st s-gr">未到</span><span class="st s-vi">客户会议</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="meet">
+   <div><div class="mh"><span class="st s-gr">会前</span>结项汇报 PPT</div>
+    <div class="fl"><div class="f"><div class="lb">汇报对象</div><div class="v">分管行领导、科技部负责人</div></div><div class="f"><div class="lb">回避话题</div><div class="v">不点名外包商</div><div class="src">已带入，来源 定制项</div></div></div>
+    <div class="card v sm" style="margin-top:8px"><b>预判问答</b> 3 条：投入多少、多久见效、同业怎么做</div></div>
+   <div><div class="mh"><span class="st s-am">会后回流</span>高层意见</div><textarea rows="4" placeholder="一两句高层反馈，平台记入复盘"></textarea><div class="row" style="margin-top:6px"><a class="btn p">签字</a></div></div>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">说明</div><div class="t2 sm">结论只用“差距分析、符合性初判、整改建议”的说法。</div></aside>
+</section>
+
+<!-- ================= ⑲ ================= -->
+<section class="pg" data-k="n19">
+ <div class="wk">
+  <div class="ttl"><h2>⑲ 验收</h2><span class="st s-gr">未到</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="box"><h3>合同验收标准逐条对照</h3>
+   <table class="df"><tr><th>合同要求</th><th>对应输出件</th><th>签字记录</th><th>状态</th></tr>
+    <tr><td>启动包</td><td>范围与计划确认单</td><td>12-03 双方</td><td><span class="st s-ok">满足</span></td></tr>
+    <tr><td>调研事实清单</td><td>⑩ 客户确认版</td><td>12-24 客户</td><td><span class="st s-ok">满足</span></td></tr>
+    <tr><td>差距分析报告</td><td>⑫ 客户确认版</td><td>01-12 客户</td><td><span class="st s-ok">满足</span></td></tr>
+    <tr class="hl"><td>制度包不少于 8 份</td><td>⑯ 8 份</td><td>7 份已确认</td><td><span class="st s-am">差 1 份</span></td></tr>
+   </table></div>
+  <div class="drop">上传客户签字的验收单</div>
+ </div>
+ <aside class="pv"><div class="cap">关口</div><div class="t2 sm">结项 = 验收单 + 数据处置确认书</div></aside>
+</section>
+
+<!-- ================= ⑳ ================= -->
+<section class="pg" data-k="n20">
+ <div class="wk">
+  <div class="ttl"><h2>⑳ 数据处置与归档</h2><span class="st s-gr">未到</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="lead">按授权与告知书的承诺处置全部客户资料。你确认处置方式，客户签收。</div>
+  <div class="box"><h3>客户资料与处置</h3>
+   <table class="df"><tr><th>类别</th><th>份数</th><th>处置方式</th><th>状态</th></tr>
+    <tr><td>客户提供文件</td><td>41</td><td><span class="opt on">删除</span> <span class="opt">返还</span></td><td>待执行</td></tr>
+    <tr><td>自评回填</td><td>5</td><td><span class="opt on">删除</span> <span class="opt">返还</span></td><td>待执行</td></tr>
+    <tr><td>访谈纪要（内部）</td><td>9</td><td><span class="opt on">删除</span></td><td>待执行</td></tr>
+    <tr><td>已签字输出件</td><td>6</td><td><span class="opt on">按合同留存</span></td><td>—</td></tr>
+   </table>
+   <div class="row" style="margin-top:8px"><a class="btn p">确认处置</a><a class="btn g">导出数据处置确认书</a></div></div>
+ </div>
+ <aside class="pv"><div class="cap">说明</div><div class="t2 sm">删除走平台删除流程并留审计；审计只记数量和摘要，不记原文。</div></aside>
+</section>
+
+<!-- ================= ㉑ ================= -->
+<section class="pg" data-k="n21">
+ <div class="wk">
+  <div class="ttl"><h2>㉑ 复盘与沉淀</h2><span class="st s-gr">未到</span></div>
+  <div class="fut">未到：下面是到达后的样子（示例数据）。</div>
+  <div class="box"><h3>一两句心得</h3><textarea rows="3" placeholder="例如：城商行夜班外包普遍，交接记录是高频差距"></textarea></div>
+  <div class="box"><h3>沉淀候选（平台推荐，你勾选）</h3>
+   <div class="sm"><span class="chk on"></span>判断规则：夜间外包值守的交接记录要求</div>
+   <div class="sm"><span class="chk on"></span>题目：外包人员管理 3 题</div>
+   <div class="sm"><span class="chk"></span>基准数据：城商行运营团队规模</div>
+  </div>
+  <div class="card c sm"><b>黄金样例</b>：差距分析报告 3.2 节已签署终版且客户验收，平台自动提名，与同章已有样例比较后送专家认可。</div>
+ </div>
+ <aside class="pv"><div class="cap">回知识中心</div><div class="t2 sm">签字前改动已回挂槽位，供规则校准；勾选的候选去标识后进知识中心</div></aside>
+</section>
+
+<!-- ================= 项目管理 ================= -->
+<section class="pg" data-k="pm">
+ <div class="wk">
+  <div class="ttl"><h2>项目管理</h2></div>
+  <div class="grid g2">
+   <div class="box"><h3>本周周报 <span class="st s-vi">平台起草</span></h3>
+    <div class="t2 sm">本周完成：启动会与回流；范围与计划确认单签字。下周：授权书签回、发自评问卷。风险：授权书延迟将影响现场访谈。</div>
+    <div class="row" style="margin-top:8px"><a class="btn p" data-t="周报已发送">一键发</a><a class="btn g">改</a></div></div>
+   <div class="box"><h3>问题与风险</h3>
+    <div class="card r sm">授权书未签回 · 影响 12-15 现场访谈 · 关口预测：延迟 3 天</div>
+    <div class="card a sm">年终决算期客户不可用 · 已排开</div></div>
+  </div>
+  <div class="box"><h3>变更单候选（你批）</h3>
+   <div class="card v"><div class="row sp"><b>新增“外包人员安全管理”专题</b><span class="tag">来自 ④ 启动会回流</span></div><div class="t2 sm">影响：调研 +3 题、制度包 +1 份、工期 +3 天</div>
+    <div class="row" style="margin-top:6px"><a class="btn p">批准并发客户</a><a class="btn g">合同内消化</a><a class="btn g">不做</a></div></div>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">主计划</div><div class="t2 sm">按节点状态自动更新，关口预测随回流刷新</div></aside>
+</section>
+
+<!-- ================= 项目资料 ================= -->
+<section class="pg" data-k="zl">
+ <div class="wk">
+  <div class="ttl"><h2>项目资料</h2><span class="t3 sm">只查不干活</span></div>
+  <div class="grid g3">
+   <div class="box"><h3>合同要点卡</h3><div class="t2 sm">14 项 · 已确认</div><a class="btn g" data-go="n01">查看</a></div>
+   <div class="box"><h3>授权台账</h3><div class="t2 sm">授权书 未签回</div><a class="btn g" data-go="n05">查看</a></div>
+   <div class="box"><h3>客户文件</h3><div class="t2 sm">0 份（等授权书）</div></div>
+   <div class="box"><h3>通讯录</h3><div class="t2 sm">客户 8 人 · 我方 3 人</div></div>
+   <div class="box"><h3>定制项与决定</h3><div class="t2 sm">定制项 2 · 决定记录 5</div></div>
+  </div>
+ </div>
+ <aside class="pv"><div class="cap">说明</div><div class="t2 sm">资料都在这里查；要处理的事只出现在对应节点和首页“现在要你做”。</div></aside>
+</section>
+
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+var ST=[
+ ["0 立项",[["n01","① 新建项目与合同导入","k"],["n02","② 知识预检","k"]]],
+ ["1 启动",[["n03","③ 启动包（会前）","k"],["n04","④ 启动会回流与刷新","a",1],["n05","⑤ 授权书签回","r"]]],
+ ["2 调研",[["n06","⑥ 调研准备","a"],["n07","⑦ 资料与自评回收","r"],["n08","⑧ 现场访谈与观察","n",1],["n09","⑨ 访谈后补充","n"],["n10","⑩ 调研事实清单与客户确认","n"]]],
+ ["3 分析",[["n11","⑪ 差距判定","n"],["n12","⑫ 差距分析报告","n"],["n13","⑬ 中期汇报与回流","n",1]]],
+ ["4 设计",[["n14","⑭ 方案取舍","n"],["n15","⑮ 目标方案与实施路线图","n"],["n16","⑯ 制度包","n"],["n17","⑰ 方案评审与回流","n",1]]],
+ ["5 验收结项",[["n18","⑱ 结项汇报","n",1],["n19","⑲ 验收","n"],["n20","⑳ 数据处置与归档","n"],["n21","㉑ 复盘与沉淀","n"]]]];
+var rail=document.getElementById("rail"),bar=document.getElementById("bar"),h="";
+h+='<div class="rn" data-go="home">项目首页</div>';
+ST.forEach(function(s){h+='<div class="cap">'+s[0]+'</div>';s[1].forEach(function(n){
+ h+='<div class="rn" data-go="'+n[0]+'"><span class="d '+n[2]+'">'+n[1].charAt(0)+'</span>'+n[1].slice(2)+(n[3]?'<span class="m">会</span>':'')+'</div>';});});
+h+='<div class="cap">横线</div><div class="rn" data-go="pm">项目管理</div><div class="rn" data-go="zl">项目资料</div>';
+rail.innerHTML=h;h="";
+ST.forEach(function(s,i){h+='<div class="bs'+(i==2?' cur':'')+'" data-go="'+s[1][0][0]+'"><div class="nm">'+s[0]+'</div><div class="ds">';
+ s[1].forEach(function(n){h+='<span class="d '+n[2]+'" title="'+n[1]+'">'+n[1].charAt(0)+'</span>';});h+='</div></div>';});
+bar.innerHTML=h;
+function show(k){var ok=document.querySelector('.pg[data-k="'+k+'"]');if(!ok)k="home";
+ document.querySelectorAll(".pg").forEach(function(p){p.classList.toggle("on",p.getAttribute("data-k")==k);});
+ document.querySelectorAll(".rn").forEach(function(r){r.classList.toggle("on",r.getAttribute("data-go")==k);});window.scrollTo(0,0);}
+function toast(t){var e=document.getElementById("toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(function(){e.style.display="none";},1800);}
+document.addEventListener("click",function(e){var g=e.target.closest("[data-go]");if(g){e.preventDefault();location.hash=g.getAttribute("data-go");return;}
+ var t=e.target.closest("[data-t]");if(t){toast(t.getAttribute("data-t")+"（示意）");return;}
+ var o=e.target.closest(".opt");if(o){o.parentNode.querySelectorAll(".opt").forEach(function(x){x.classList.remove("on");});o.classList.add("on");return;}
+ if(e.target.classList.contains("btn")&&!e.target.hasAttribute("disabled")){toast("示意页，按钮只弹提示");}});
+window.addEventListener("hashchange",function(){show(location.hash.slice(1));});
+show(location.hash.slice(1)||"home");
+</script>
+</body></html>

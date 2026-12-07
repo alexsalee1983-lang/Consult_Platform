@@ -78,14 +78,16 @@ def test_wanted_top3_only_supplyable_open_gaps(consultant):
         for g in db.scalars(select(KbGap)):
             db.delete(g)
         db.commit()
-    _gap("slot:SOC:SOC.MET.05-b", "方法", 9)
-    _gap("slot:IRE:IRE.RSK.02-a", "实践", 8)
+    _gap("slot:SOC:d4-ch3-method", "方法", 9)
+    _gap("slot:IRE:d4-ch3-obj", "实践", 8)
     _gap("GB/T 99999", "标准", 99)                 # 法规标准走自动采集，不在投料箱求
     _gap("slot:DSM:DSM.DAT.01-c", "样例", 7)
     _gap("slot:SOC:SOC.ORG.03", "方法", 6)
     _gap("slot:SOC:SOC.OLD.01", "方法", 50, status="published")
     rows = consultant.get("/api/kb/intake/wanted").json()
-    assert [w["label"] for w in rows] == ["SOC · SOC.MET.05-b", "IRE · IRE.RSK.02-a", "DSM · DSM.DAT.01-c"]
+    assert [w["key"] for w in rows] == ["SOC.d4-ch3-method", "IRE.d4-ch3-obj", "DSM.DSM.DAT.01-c"]
+    assert [w["label"] for w in rows] == [intake.gap_label("slot:SOC:d4-ch3-method"),
+                                          intake.gap_label("slot:IRE:d4-ch3-obj"), "DSM · 未登记章节"]
     assert rows[0]["need"] == "方法" and rows[0]["demand"] == 2
 
 

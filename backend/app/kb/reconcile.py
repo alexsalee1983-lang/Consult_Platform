@@ -62,6 +62,8 @@ class Rules:
     discovery_days: int = 90                             # B72：零命中聚类看近多少天
     zero_hit_min: int = 3                                # B72：同类零命中几次出“新增槽位提议”
     calibration: dict[str, float] = field(default_factory=lambda: dict(CALIBRATION))   # B73：签字交付件校准
+    discovery_weekly_max: int = 3                        # #905：每产品每周最多出几张提议
+    discovery_exclude: tuple[str, ...] = ()              # #905：不算零命中的账号（评测、冒烟）
 
 
 def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
@@ -100,8 +102,11 @@ def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
         problems.append("reconcile.urgency.fallback_demand 应在 0～1 之间")
     disc = r.get("discovery") or {}
     days, hits = disc.get("window_days", 90), disc.get("zero_hit_min", 3)
-    if not all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in (days, hits)):
-        problems.append("reconcile.discovery.window_days、zero_hit_min 应为正整数")
+    weekly, excl = disc.get("weekly_max", 3), disc.get("exclude_actors") or []
+    if not all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in (days, hits, weekly)):
+        problems.append("reconcile.discovery.window_days、zero_hit_min、weekly_max 应为正整数")
+    if not (isinstance(excl, list) and all(isinstance(a, str) for a in excl)):
+        problems.append("reconcile.discovery.exclude_actors 应为账号名列表")
     cal = {**CALIBRATION, **(r.get("calibration") or {})}
     if set(cal) != set(CALIBRATION) or not all(isinstance(v, int | float) and not isinstance(v, bool) and v > 0
                                                for v in cal.values()):
@@ -112,7 +117,7 @@ def parse_rules(raw: Mapping[str, Any], recent_days: int) -> Rules:
         raise ValueError("；".join(problems))
     return Rules(version, recent_days, ctx, tg, tuple(sw), rate, str(r.get("conflict_tag") or "冲突未决"),
                  {k: float(v) for k, v in sev.items()}, float(fb), {k: float(v) for k, v in hours.items()},
-                 int(days), int(hits), {k: float(v) for k, v in cal.items()})
+                 int(days), int(hits), {k: float(v) for k, v in cal.items()}, int(weekly), tuple(excl))
 
 
 def load_rules(base: Path | None = None) -> Rules:
@@ -325,7 +330,7 @@ def supply_rows(db: Session, today: date, rules: Rules) -> list[Supply]:
 
 def supply_of(i: Any, v: Any, today: date, rules: Rules) -> Supply:
     """一条条目（KbItem + 现行 KbVersion）的对账要素：时效、可信、冲突、适用范围。"""
-    from .readiness import RECHECK
+    from .gap_loop import RECHECK
 
     void = v.ref_status in VOID or (v.repeal_date is not None and v.repeal_date <= today)
     if void or v.recheck_state in RECHECK or (v.review_date is not None and v.review_date < today):
@@ -470,7 +475,9 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
             "trend": _page_trend(trend), "trend_v33": trend,
             # ---- 以下为 A64 健康总览页面字段（frontend/src/kbHealth.js 的接口约定），与上面同一份对账结果 ----
             "recent_writable_rate": pct(agg["w_ok"], agg["w_def"]), "writable_rate": pct(agg["ok"], agg["def"]),
-            "defined_rate": pct(agg["defined_ch"], agg["chapters"]),
+            # #905：按格子算（已定义格 ÷ 全部格），与图例“需求未定义 N 格”同一口径；没有新格式槽位的产品计 0
+            "defined_rate": pct(sum(c["status"] != "grey" for r in heat.values() for c in r.values()),
+                                sum(len(r) for r in heat.values())),
             "recent": {"projects": len(mine), "opportunities": 0},
             "filters": _filters(eng, recent),
             "applied": {"industry": industry or "近期涉及", "region": region_name(region) if region else "近期涉及",

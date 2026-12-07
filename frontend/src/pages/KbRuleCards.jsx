@@ -24,7 +24,7 @@ function ChangeRow({ c, can, onDone }) {
   );
 }
 
-export default function KbRuleCards() {
+export default function KbRuleCards({ summary = false }) {
   const { user } = useAuth();
   const can = hasRole(user, "knowledge_expert");
   const [d, setD] = useState(null);
@@ -48,6 +48,15 @@ export default function KbRuleCards() {
   if (!d) return err ? <div className="pnl pad err">{err}</div> : null;
   const { proposals = [], changes = [], cards = [], metrics = {}, golden = [] } = d;
   if (!proposals.length && !changes.length && !cards.length && !golden.length) return null;
+  if (summary) {
+    const n = proposals.length + changes.length + cards.length + golden.length;
+    return (
+      <div className="pnl pad sb" aria-label="需求与规则校准">
+        <span className="sub">需求与规则校准：{n} 张待认可</span>
+        <a className="btn sm" href="/my-tasks">去我的任务</a>
+      </div>
+    );
+  }
   const pair = (id, fn, yes = "采纳", no = "不采纳") => can && <span className="row">
     <button type="button" className="btn sm" onClick={() => act(() => fn(id, "accept"))}>{yes}</button>
     <button type="button" className="btn sm" onClick={() => act(() => fn(id, "dismiss"))}>{no}</button>

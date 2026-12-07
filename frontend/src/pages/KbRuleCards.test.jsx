@@ -90,3 +90,13 @@ test("B61：只有黄金样例认可卡时也显示，专家可认可或不认�
   await act(async () => btn(c, "不认可").click());
   expect(stub.kbDecideGolden).toHaveBeenCalledWith(44, "dismiss");
 });
+
+test("问题 905：健康首屏只显示计数小块，不铺开长列表", async () => {
+  stub.kbDiscovery = vi.fn(async () => DISC);
+  stub.kbCalibration = vi.fn(async () => CAL);
+  stub.kbGolden = vi.fn(async () => ({ cards: [] }));
+  const c = await render(<KbRuleCards summary />);
+  expect(c.textContent).toContain("3 张待认可");
+  expect(c.querySelector('a[href="/my-tasks"]')).not.toBeNull();
+  expect(btn(c, "采纳")).toBeUndefined();
+});

@@ -56,33 +56,54 @@ def _part(clause: str, code: bool) -> str:
     return re.sub(r"[^a-z0-9]+", "-", clause.lower()) if code else clause.strip()
 
 
+RULE = "r2"   # 挂法规则版本，改了 link_pool 指纹随之变，relink 给已挂的自动条目重算（#948 起 r2）
+
+
 @lru_cache(maxsize=4)
-def index(base: Path | None = None) -> dict[tuple[str, str], frozenset[str]]:
-    """(文件标识, 条号) → 控制项编号集合。"""
+def index(base: Path | None = None) -> dict[tuple[str, str], dict[str, int]]:
+    """(文件标识, 条号) → {控制项编号: 映射强度}（同一控制项多行取最大强度）。"""
     from ..products.config import catalog_dir
 
     doc = yaml.safe_load(((base or catalog_dir()) / MAPPINGS_FILE).read_text(encoding="utf-8")) or {}
     fws = {k: doc_key(str(v["name"])) for k, v in (doc.get("frameworks") or {}).items()}
-    out: dict[tuple[str, str], set[str]] = {}
+    out: dict[tuple[str, str], dict[str, int]] = {}
     for code, rows in (doc.get("mappings") or {}).items():
         for r in rows or []:
             key = fws.get(r["fw"])
             if key:
-                out.setdefault((key, _part(str(r["clause"]), key.startswith("code:"))), set()).add(str(code).upper())
-    return {k: frozenset(v) for k, v in out.items()}
+                hit = out.setdefault((key, _part(str(r["clause"]), key.startswith("code:"))), {})
+                c = str(code).upper()
+                hit[c] = max(hit.get(c, 0), int(r.get("strength") or 0))
+    return out
+
+
+def _cap(found: dict[str, int]) -> list[str]:
+    """超过 CONTROL_IDS_MAX 时按产品轮流取、产品内按强度从高到低（#948：不能按字母序截，否则 IRE 挤掉 SOC）。"""
+    if len(found) <= CONTROL_IDS_MAX:
+        return sorted(found)
+    queues: dict[str, list[str]] = {}
+    for c in sorted(found, key=lambda c: (-found[c], c)):
+        queues.setdefault(c.split(".", 1)[0], []).append(c)
+    picked: list[str] = []
+    while len(picked) < CONTROL_IDS_MAX:
+        for q in queues.values():
+            if q and len(picked) < CONTROL_IDS_MAX:
+                picked.append(q.pop(0))
+    return sorted(picked)
 
 
 def suggest(title: str, body: str, *, ref_document: str = "", ref_code: str = "", product: str = "GEN",
             base: Path | None = None) -> list[str]:
-    """按引到的条款给出控制项编号（排序、至多 CONTROL_IDS_MAX 个）；引不到映射表里的条款返回空。"""
+    """按引到的条款给出控制项编号（排序、至多 CONTROL_IDS_MAX 个，超了见 _cap）；引不到映射表里的条款返回空。"""
     idx = index(base)
-    found: set[str] = set()
+    found: dict[str, int] = {}
     for text in (title, body):
         for doc, _, part in citations.find(text or "", ref_document, ref_code):
-            found |= idx.get((doc_key(doc), part), frozenset())
+            for c, w in idx.get((doc_key(doc), part), {}).items():
+                found[c] = max(found.get(c, 0), w)
     if product and product != "GEN":
-        found = {c for c in found if c.split(".", 1)[0] == product}
-    return sorted(found)[:CONTROL_IDS_MAX]
+        found = {c: w for c, w in found.items() if c.split(".", 1)[0] == product}
+    return _cap(found)
 
 
 def backfill(db: Session, *, base: Path | None = None, actor: str = "system") -> dict[str, int]:

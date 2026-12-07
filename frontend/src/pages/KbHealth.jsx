@@ -33,7 +33,8 @@ export default function KbHealth() {
         ))}
       </div>}
       {tab === "stock" && <KbMap embed knowledge={knowledge} />}
-      {tab === "ready" && knowledge && <KbRuleCards />}{/* 六期 B72、B73：三类卡的处理入口 */}
+      {/* 六期 B72、B73：四类卡的处理入口只在从我的任务点进来（?discovery=1）时展开；平时首屏只放一个计数小块（#905） */}
+      {tab === "ready" && knowledge && <KbRuleCards summary={!params.get("discovery")} />}
       {tab === "ready" && <KbHealthOverview />}
       {tab === "usage" && <KbUsage />}
     </>
