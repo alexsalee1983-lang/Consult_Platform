@@ -151,10 +151,11 @@ export const api = {
   createProject: (body) => request("/api/projects", { method: "POST", body: JSON.stringify(body) }),
   // 立项与合同要点卡、授权台账、先行启动（四期 A32）
   intake: (code) => request(`/api/projects/${encodeURIComponent(code)}/intake`),
-  uploadBasis: (code, file, basisKind) => {
+  uploadBasis: (code, file, basisKind, presales) => {
     const fd = new FormData();
     fd.append("file", file);
     fd.append("basis_kind", basisKind);
+    if (presales) fd.append("presales", presales);   // 六期 A100：售前材料选填，只用于背景与目标
     return request(`/api/projects/${encodeURIComponent(code)}/intake/basis`, { method: "POST", body: fd });
   },
   saveContractCard: (code, fields, checked) => request(`/api/projects/${encodeURIComponent(code)}/intake/card`,
@@ -414,12 +415,15 @@ export const api = {
   sendKbFeedback: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/kb-feedback`, { method: "POST", body: JSON.stringify(body) }),
   kbUsage: (days = 90) => request(`/api/kb-usage?days=${days}`),
-  kbUpload: (file, project = "", onProgress) => {
+  // 六期 A96：opts.client 平台外项目客户代号，opts.gap “补这个”的缺口编号
+  kbUpload: (file, opts = {}, onProgress) => {
     const fd = new FormData();
     fd.append("file", file);
-    if (project) fd.append("project", project);
+    if (opts.client) fd.append("client", opts.client);
+    if (opts.gap) fd.append("gap", String(opts.gap));
     return uploadForm("/api/kb/intake", fd, onProgress);
   },
+  kbWanted: () => request("/api/kb/intake/wanted"),
   kbUploads: () => request("/api/kb/intake"),
   kbUpload1: (id) => request(`/api/kb/intake/${id}`),
   kbDeid: (id) => request(`/api/kb/intake/${id}/deid`),

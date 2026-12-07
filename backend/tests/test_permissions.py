@@ -131,6 +131,9 @@ MATRIX = [
     # 五期 A79：结项逐条对照合同验收标准（项目经理勾选；BANK-A 没有要点卡，任何条目都是 422）
     (("POST", "/api/projects/BANK-A/closeout/acceptance", {"item": "x", "checked": True}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/closeout/acceptance", {"item": "x", "checked": True}), (404, 404, 403, 403, 403)),
+    # 六期 A119：验收对照与验收单导出，成员可用，非成员 404
+    (("GET", "/api/projects/BANK-A/acceptance-check", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/acceptance-check/export", None), (404, 404, 403, 403, 403)),
     # 六期 A120：数据处置清单成员可看、确认只给项目经理（代号不对 422），未确认不导出 409；非成员 404
     (("GET", "/api/projects/BANK-A/disposal", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/disposal/confirm", {"delete_confirmed": True, "project_code": "X"}), (422, 404, 403, 403, 403)),
@@ -192,6 +195,7 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/survey/questions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/packs", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/facts", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/packs/P-99/client.xlsx", None), (404, 404, 403, 403, 403)),   # 六期 A107
     (("POST", "/api/projects/BANK-A/survey/packs/P-99/results", {"pack_hash": "0", "responses": []}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/confirm", {"confirmed_role": "负责人"}),
@@ -220,6 +224,18 @@ MATRIX = [
     (("PUT", "/api/projects/BANK-A/survey/d2/basis", {"interviewees": {"运营值班": "长" * 21}}), (422, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/survey/d2/basis", {"focus": "夜间值守"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/survey/d2/pack", None), (404, 404, 403, 403, 403)),   # 五期 A59（成员侧 409/200 见 test_survey_d2）
+    # 六期 A105 调研准备：成员看清单与题库候选 200，不存在的条目 404；GRID-B 非成员一律 404
+    (("GET", "/api/projects/BANK-A/survey/prep", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/prep/bank", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/prep/items/999999", None), (404, 404, 403, 403, 403)),
+    (("PATCH", "/api/projects/BANK-A/survey/prep/items/999999", {"checked": True}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/survey/prep/items/999999/delete", {"reason": "不适用"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/survey/prep/items/999999/restore", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/survey/prep/items", {"kind": "question", "qid": "SOC-NONE-001"}),
+     (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/prep", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/prep", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/prep/bank", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/facts/999999/spot-check", {"passed": False}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/packs", None), (405, 405, 405, 405, 405)),   # 五期 A59 不再对外生成调研包
@@ -273,6 +289,14 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/gap-judgement", None), (200, 404, 403, 403, 403)),   # 六期 A112 差距判定清单
     (("GET", "/api/projects/GRID-B/gap-judgement", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gap-judgement/F-01", {"action": "evidence"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/policy-pack", None), (200, 404, 403, 403, 403)),   # 六期 A116 制度包清单页
+    (("GET", "/api/projects/GRID-B/policy-pack", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/policy-pack/add", {"file_key": "SOC-F04"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/policy-pack/files/1/remove", {"reason": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/policy-pack/files/1/rename", {"title": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/policy-pack/files/1/mark", {"state": "reviewed"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/policy-pack/files/1/comments/W0-1/decide", {"choice": "keep"}),
+     (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/tradeoffs", None), (200, 404, 403, 403, 403)),   # 六期 A114 方案取舍
     (("GET", "/api/projects/GRID-B/tradeoffs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/tradeoffs/generate", None), (404, 404, 403, 403, 403)),
@@ -384,6 +408,12 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/decisions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/revision-instructions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/revision-instructions", None), (404, 404, 403, 403, 403)),
+    # D3 事实清单客户确认（六期 A111）：成员可看可导入可处理，非成员 404；导出、导入、处理规则在 test_d3_client_confirm_a111 里测
+    (("GET", "/api/projects/BANK-A/d3/client-confirm", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/d3/client-confirm", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/d3/client-confirm/export.xlsx", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/d3/client-confirm/items/999999", {"action": "accept"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/d3/client-confirm/items/999999", {"action": "accept"}), (404, 404, 403, 403, 403)),
     # 客户会议回流（六期 A103）：成员可看可点选，非成员 404；确认只给项目经理（普通成员 403 在 test_meetings_a103 里测）
     (("GET", "/api/projects/BANK-A/meetings", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/meetings", None), (404, 404, 403, 403, 403)),

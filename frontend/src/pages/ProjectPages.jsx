@@ -138,7 +138,7 @@ function Stage({ s, last, aside, children }) {
 export function InputPage({ code }) {
   const { p, error, load } = useProject(code);
   const [params] = useSearchParams();
-  const step = params.get("new") ? 2 : 0;          // 新建项目三步：第 1 步在立项弹窗，第 2、3 步在这里
+  const step = params.get("new") ? 2 : 0;          // 新建项目四步（六期 A100）：第 1 步在立项弹窗，第 2～4 步在这里
   const [evs, setEvs] = useState(null);
   const [intake, setIntake] = useState(null);
   const [packs, setPacks] = useState(null);

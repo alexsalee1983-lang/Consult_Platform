@@ -13,13 +13,27 @@ const ORG_TYPES = [["central_soe", "央企"], ["local_soe", "地方国企"], ["p
 const BASIS_EARLY = [["award", "中标通知书"], ["letter", "委托函"], ["proposal", "建议书"], ["presales", "售前沟通纪要"],
   ["email", "客户确认范围的邮件"], ["contract", "合同"]];
 
+// 新建项目四步（六期 A100，示意 36 ①）；第 2～4 步在“输入”页合同要点卡里
+export const STEPS = ["上传合同", "核对合同要点", "定项目经理与成员", "创建"];
+export function Steps({ at }) {
+  return (
+    <ol className="row sub" aria-label="新建项目步骤" style={{ listStyle: "none", padding: 0, margin: 0, gap: 12, flexWrap: "wrap" }}>
+      {STEPS.map((s, i) => (
+        <li key={s} aria-current={i + 1 === at ? "step" : undefined}>
+          <span className={`chip ${i + 1 < at ? "c-g" : i + 1 === at ? "c-c" : "c-n"}`}>{i + 1 < at ? "✓" : i + 1}</span> {s}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 // 网页立项（二期 A3）：咨询业务负责人选产品、勾模块、定档、指定首位项目经理（默认本人）。规则见 app/project/configs.py
 export default function NewProject({ onClose }) {
   const { user } = useAuth();
   const nav = useNavigate();
   const [products, setProducts] = useState(null);
   const [f, setF] = useState({ code: "", product: "", modules: [], tier: "", manager: "", industry: "", org_type: "", weeks: 12, early_start: false });
-  const [basis, setBasis] = useState({ kind: "contract", file: null });   // 四期 A32 第 1 步：上传依据
+  const [basis, setBasis] = useState({ kind: "contract", file: null, presales: null });   // 第 1 步：上传合同（售前材料选填）
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -42,9 +56,9 @@ export default function NewProject({ onClose }) {
       const p = await api.createProject({ ...f, code: f.code.trim().toUpperCase(), weeks: Number(f.weeks),
         manager: f.manager.trim() || user?.username, intake: true });
       const self = !f.manager.trim() || f.manager.trim() === user?.username;
-      // 新建项目三步（四期 A32）：上传依据 → 核对要点卡 → 授权与成员；后两步在“输入”页的合同要点卡里做
+      // 新建项目四步（六期 A100）：上传合同 → 核对要点 → 定项目经理与成员 → 创建；后三步在“输入”页的合同要点卡里做
       if (self && basis.file && f.tier === "standard") {
-        try { await api.uploadBasis(p.code, basis.file, basis.kind); } catch { /* 上传失败在输入页重传或手填 */ }
+        try { await api.uploadBasis(p.code, basis.file, basis.kind, basis.presales); } catch { /* 上传失败在输入页重传或手填 */ }
       }
       onClose?.();
       if (self) nav(`/project/${encodeURIComponent(p.code)}/input?new=1`);
@@ -58,6 +72,7 @@ export default function NewProject({ onClose }) {
   return (
     <section className="pnl pad" aria-label="新建项目" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div className="sb"><h2 className="h2">新建项目</h2><button className="btn sm" onClick={onClose}>取消</button></div>
+      <Steps at={1} />
       {products && !products.some((p) => p.ready) && <div className="sub err">没有可立项的服务产品（配置有问题时不能立项，请联系系统管理员）。</div>}
       <label className="sub">项目代号（只用客户代号，如 BANK-D，不写客户真实名称）
         <input className="inp mono" maxLength={15} value={f.code} onChange={set("code")} placeholder="BANK-D" />
@@ -83,7 +98,7 @@ export default function NewProject({ onClose }) {
         <label className="row"><input type="radio" name="tier" checked={f.tier === "strict"} onChange={() => setF({ ...f, tier: "strict" })} />严格档：资料不出客户现场，只收客户书面同意后的去标识摘要卡</label>
       </div>
       <div className="sub" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <span>立项依据（第 1 步，共 3 步）</span>
+        <span>上传合同（第 1 步，共 4 步；合同是立项唯一必需输入）</span>
         <label className="row"><input type="checkbox" checked={f.early_start}
           onChange={(e) => { setF({ ...f, early_start: e.target.checked }); setBasis({ ...basis, kind: e.target.checked ? "award" : "contract" }); }} />
           合同未签，先行启动（须部门负责人确认；授权签署前不收客户资料）</label>
@@ -94,6 +109,11 @@ export default function NewProject({ onClose }) {
             </select>
             <input type="file" aria-label="依据文件" accept=".docx,.pdf,.md,.txt" onChange={(e) => setBasis({ ...basis, file: e.target.files[0] || null })} />
           </div>
+        )}
+        {f.tier !== "strict" && (
+          <label className="row">售前材料（选填，用于背景与目标）
+            <input type="file" aria-label="售前材料" accept=".docx,.pdf,.md,.txt" onChange={(e) => setBasis({ ...basis, presales: e.target.files[0] || null })} />
+          </label>
         )}
         <span>合同原文抽成要点卡后即删除，要点卡全程保留；没有文件可立项后手填。</span>
       </div>

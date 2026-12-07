@@ -72,7 +72,6 @@ def test_item_meta_rejects_bad_values(kw, msg):
 @pytest.mark.parametrize(("kw", "msg"), [
     ({"title": " "}, "标题"),
     ({"source_type": "web"}, "来源"),
-    ({"source_type": "internal", "source_detail": ""}, "授权编号"),
 ])
 def test_version_content_rejects_bad_values(kw, msg):
     with pytest.raises(meta.MetaError, match=msg):

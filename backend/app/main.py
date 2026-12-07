@@ -8,6 +8,7 @@ from sqlalchemy.exc import DataError
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
                   tasks, workbench, kb, kb_batches, kb_feedback, kb_items, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
 from .api import panorama   # 四期 A25①
+from .api import survey_prep as survey_prep_api   # 六期 A105
 from .api import agent_activity   # 四期 A29
 from .api import revision_mining as revision_mining_api   # 三期 F4
 from .api import revision_features as revision_features_api   # 四期 F4②
@@ -24,11 +25,13 @@ from .api import kickoff_pack as kickoff_pack_api   # 六期 A102 启动包会�
 from .api import pm_line as pm_line_api   # 六期 A122 项目管理横线
 from .api import profile as profile_api   # 五期 A56
 from .api import deliverable_files as deliverable_files_api   # 五期 A61
+from .api import policy_pack as policy_pack_api   # 六期 A116 D6 制度包清单页
 from .api import rework as rework_api   # 四期 A35
 from .api import intake as intake_api   # 四期 A32
 from .api import component_return   # 四期 A43
 from .api import consultant_aids   # 四期 A32
 from .api import contract_checks as contract_checks_api   # 四期 A40
+from .api import acceptance_check as acceptance_check_api   # 六期 A119
 from .api import client_docs as client_docs_api   # 四期 A42
 from .api import comments as comments_api   # 五期 A22
 from .api import disposal as disposal_api   # 六期 A120
@@ -127,6 +130,7 @@ app.include_router(kb_sources.router)
 app.include_router(tasks.router)
 app.include_router(expert_bench.router)
 app.include_router(survey.router)
+app.include_router(survey_prep_api.router)
 app.include_router(stages_api.router)
 app.include_router(customizations_api.router)
 app.include_router(requirements_api.router)
@@ -136,11 +140,13 @@ app.include_router(kickoff_pack_api.router)
 app.include_router(pm_line_api.router)
 app.include_router(profile_api.router)
 app.include_router(deliverable_files_api.router)
+app.include_router(policy_pack_api.router)
 app.include_router(rework_api.router)
 app.include_router(intake_api.router)
 app.include_router(consultant_aids.router)
 app.include_router(component_return.router)
 app.include_router(contract_checks_api.router)
+app.include_router(acceptance_check_api.router)
 app.include_router(client_docs_api.router)
 app.include_router(comments_api.router)
 app.include_router(disposal_api.router)
