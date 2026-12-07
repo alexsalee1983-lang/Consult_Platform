@@ -114,7 +114,8 @@ def test_judge_and_more_evidence(proj):
         assert f3.conclusion == "unmet" and f3.status == "confirmed"
         card = db.scalar(select(Confirmation).where(Confirmation.project_id == p.id, Confirmation.kind == "证据不足"))
         assert card is not None and card.title.startswith("F-05") and card.status == "open"
-        logs = list(db.scalars(select(AuditLog).where(AuditLog.action == "gap.judgement")))
+        logs = list(db.scalars(select(AuditLog).where(AuditLog.action == "gap.judgement",
+                                                AuditLog.project_code == code)))
         assert len(logs) == 2 and "夜间" not in str([(x.detail) for x in logs])
 
 
