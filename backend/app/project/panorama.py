@@ -12,7 +12,7 @@
   预计用时 = 该步骤最近完成记录的平均用时，没有记录按 DEFAULT_STEP_MINUTES。
 - 连线：交付件 → 下游交付件（按交付链输入，run:步骤 的间接引用解析到交付件），交付件 → 签署 → 客户接收。
 - 已签署的交付件、签署、接收节点点开是只读面板（drawer:deliv:{code}）。
-- runs=True（页面右上角“查看 Agent 运行情况”打开时）多出一行“Agent 运行”，只给每一步的状态。
+- runs=True 时多出一行“Agent 运行”（四期 A29；六期 #934 起前端不再传），只给每一步的状态。
 - 节点状态：ok 已完成 / ai AI 在做 / cur 进行中 / blk 卡住 / todo 未开始。
 
 只用配置里的标题和确认卡标题（项目成员本来就能看到），不读证据、章节正文；不写审计（只读接口，同项目详情）。
@@ -244,7 +244,7 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
     m = membership(db, project.id, user.id)
     is_pm = m is not None and m.project_role == PROJECT_MANAGER
     lanes = list(LANES)
-    if runs:   # “查看 Agent 运行情况”打开：多出一行，只给每一步的状态
+    if runs:   # 多出一行，只给每一步的状态
         lanes.append(AGENT_LANE)
         done_steps = set(db.scalars(select(AgentRunStep.step).join(AgentRun, AgentRun.id == AgentRunStep.run_id)
                                     .where(AgentRun.project_id == project.id, AgentRunStep.status == "done")))
