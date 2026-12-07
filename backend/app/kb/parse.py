@@ -23,7 +23,6 @@ from xml.etree import ElementTree as ET
 from html.parser import HTMLParser
 from dataclasses import asdict, dataclass, field, replace
 
-MAX_BYTES = 20 * 1024 * 1024          # 单个文件上限（nginx 上限 50MB，这里更严）
 MAX_CHARS = 2_000_000                  # 解析后正文上限
 MAX_PDF_PAGES = 500
 SCANNED_CHARS_PER_PAGE = 30            # 平均每页少于这么多字，视为扫描件
@@ -38,6 +37,12 @@ IMAGE_MAGIC = (bytes.fromhex("89504e470d0a1a0a"), bytes.fromhex("ffd8ff"))   # P
 ZIP_PART = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml", "pptx": "ppt/presentation.xml"}
 KINDS_MSG = ("Word（.docx）、PDF、Excel（.xlsx）、PowerPoint（.pptx）、OSCAL 控制框架（.json）、"
              "Markdown（.md）、网页（.html）、纯文本（.txt）和图片（.png、.jpg，文字识别）")
+
+
+def max_bytes() -> int:
+    """单个文件上限（#921 读 KB_PARSE_MAX_MB，默认 20，最多 50 即 nginx 上限）。"""
+    from ..core.config import get_settings
+    return get_settings().kb_parse_max_mb * 1024 * 1024
 
 
 class ParseError(ValueError):
@@ -99,8 +104,8 @@ def detect_kind(filename: str, data: bytes) -> str:
 def parse(filename: str, data: bytes, allow_ocr: bool = True) -> ParsedDoc:
     if not data:
         raise ParseError("文件是空的")
-    if len(data) > MAX_BYTES:
-        raise ParseError(f"文件超过 {MAX_BYTES // 1024 // 1024}MB")
+    if len(data) > (limit := max_bytes()):
+        raise ParseError(f"文件超过 {limit // 1024 // 1024}MB")
     kind = detect_kind(filename, data)
     if kind in ("pdf", "image") and allow_ocr and (seen := _recalled(data)) is not None:
         return seen
@@ -370,7 +375,7 @@ def _open_zip(kind: str, data: bytes) -> zipfile.ZipFile:
         raise ParseError(f"文件内容不是 .{kind} 格式")
     if any(n.lower().endswith("vbaproject.bin") for n in names):
         raise ParseError("带宏的 Office 文件不收，请另存为不含宏的格式")
-    if sum(i.file_size for i in z.infolist()) > 20 * MAX_BYTES:
+    if sum(i.file_size for i in z.infolist()) > 20 * max_bytes():
         raise ParseError("文件解压后过大")
     return z
 
