@@ -224,6 +224,18 @@ MATRIX = [
     (("PUT", "/api/projects/BANK-A/survey/d2/basis", {"interviewees": {"运营值班": "长" * 21}}), (422, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/survey/d2/basis", {"focus": "夜间值守"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/survey/d2/pack", None), (404, 404, 403, 403, 403)),   # 五期 A59（成员侧 409/200 见 test_survey_d2）
+    # 六期 A105 调研准备：成员看清单与题库候选 200，不存在的条目 404；GRID-B 非成员一律 404
+    (("GET", "/api/projects/BANK-A/survey/prep", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/prep/bank", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/prep/items/999999", None), (404, 404, 403, 403, 403)),
+    (("PATCH", "/api/projects/BANK-A/survey/prep/items/999999", {"checked": True}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/survey/prep/items/999999/delete", {"reason": "不适用"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/survey/prep/items/999999/restore", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/survey/prep/items", {"kind": "question", "qid": "SOC-NONE-001"}),
+     (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/prep", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/prep", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/prep/bank", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/facts/999999/spot-check", {"passed": False}),
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/packs", None), (405, 405, 405, 405, 405)),   # 五期 A59 不再对外生成调研包
