@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -58,6 +59,7 @@ class Settings(BaseSettings):
     llm_tool_max_rounds: int = 4
     llm_tool_max_calls: int = 8       # 每次提问最多执行几次工具调用，超过的回错误说明并要求直接答复
     llm_model_tools: str = ""
+    kb_signoff_owners: str = "SOC:zj1,IRE:zj2"  # #857：槽位认可、12 统一域复核派给谁（产品:用户名，逗号分隔）
     # 我的任务（三期 B17②）：分数 = (1 + 影响权重 × 影响) × (1 + 不确定度权重 × 不确定度)；超出每日额度的折叠。
     tasks_impact_weight: float = 1.0
     tasks_uncertainty_weight: float = 2.0
@@ -83,6 +85,7 @@ class Settings(BaseSettings):
     # （须同时持有知识专家、知识管理员角色），发布后标记“单人发布”，等其他知识专家补复审。项目回流等其他来源不适用。
     kb_single_reviewer_public: bool = False
     kb_poison_uploads_per_hour: int = 20      # 四期 B42 第⑤层：每人每小时投料上限，超过拒收并推卡给负责人
+    kb_parse_max_mb: int = Field(20, ge=1, le=50)   # #921：投料单文件上限（MB），不超过 nginx 的 50MB，超过启动报错
     kb_ocr_enabled: bool = True               # 四期 A50：扫描件、图片本地离线文字识别（Tesseract）；引擎缺失时退回拒收
     kb_ocr_langs: str = "chi_sim+chi_tra+eng+fra+por+tha+vie+ind+msa"
     kb_ocr_primary_langs: str = "chi_sim+eng"  # 五期 #701：先用主语种，置信度不够再回退全语种
@@ -165,11 +168,11 @@ class Settings(BaseSettings):
     regression_gate_kb: str = ""
     # 知识批次页（三期 B18）发起 kb-import、kb-eval 时，资料目录和题目文件只能在这个目录下（后端容器里的只读挂载）
     kb_batch_dir: str = "/srv/knowledge/downloads"
-    # 就绪度看板（三期 F2②）读哪些章节级装配评测集（A24 格式，逗号分隔的文件或目录，目录取其中 *.yaml）；
+    # 章节级装配评测集（A24 格式，逗号分隔的文件或目录，目录取其中 *.yaml），B45 缺口分流按它倒推需要日期；
     # 留空用平台回归样例 knowledge/eval/assembly_samples.yaml。真实评测集在私有资料仓，部署机指到 /srv/knowledge/downloads 下
-    kb_readiness_evalsets: str = ""
-    # 四格关键章节就绪度目标（四期 F2③，按三期实测校准后填）：如 "SOC·银行=0.7,IRE·电力=0.6"；没配的格看板显示“未校准”
-    kb_readiness_targets: str = ""
+    kb_assembly_evalsets: str = ""
+    # 四格可写率目标（B70 对账口径，六期 #914 由原就绪度目标改名）：如 "SOC·银行=0.7,IRE·电力=0.6"；没配的格看板显示“未校准”
+    kb_writable_targets: str = ""
     # 官方来源白名单之外再认哪些网站（逗号分隔的域名，例如 tc260.org.cn）；内置 gov.cn、nist.gov
     kb_source_hosts: str = ""
     # 四期 B41 缺口闭环：一批回传导入后正文率（正文页 ÷ 非栏目页文件）低于此值或入库数为 0 推入库报警卡给知识管理员

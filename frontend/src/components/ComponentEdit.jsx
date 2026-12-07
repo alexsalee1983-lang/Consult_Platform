@@ -64,7 +64,7 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
           ))}
         </ul>
         <div style={{ minWidth: 0 }}>
-          <div aria-label="当前页" style={{ border: "1px solid var(--ln2)", borderRadius: 6, padding: 10, background: "var(--s2)" }}>
+          <div aria-label="当前页" className="paper slide">
             {page.elements.map((e) => (
               <button key={`${e.kind}-${e.index}`} type="button" className={`btn sm${el && el.kind === e.kind && el.index === e.index ? " on" : ""}`}
                 style={{ display: "block", textAlign: "left", width: "100%", marginBottom: 4 }}

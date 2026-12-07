@@ -1,6 +1,7 @@
 """六期 B49②：当下一问（docs/交付链人机分工与页面.md 第九节 6 ②）。
 
-签署、结项、处理确认卡时选择与推荐不同（没按推荐、我来定、方案取舍）就地问一句（模板选项，末项“跳过”），不阻塞原操作；
+签署、结项、处理确认卡时选择与推荐不同（没按推荐、我来定、方案取舍）落一道一句话题（模板选项，末项“跳过”），
+作为“补经验”任务卡进本人“我的任务”（≤ 15 分钟，负责人 12-08：不弹窗），不阻塞原操作；题面不显示交付件编号；
 每人每周封顶（规则配置 ASK_NOW_WEEKLY_CAP，默认 3），同主题 30 天不重问，严格档与未同意回流不问；
 答案按“触发:主题”汇进萃取候选（signal=ask_now），证据只有项目数、产品、章节，专家一键认可 / 改 / 不认。
 开关跟 SILENT_MINING。虚拟客户，模型打桩。"""
@@ -96,7 +97,8 @@ def test_answer_merges_into_candidate_and_endorse(on, monkeypatch):
     monkeypatch.setattr(et, "_experts", lambda db: [eid])
     a1, a2 = _offer(uid1, _project()), _offer(uid2, _project())
     with logged_in_client(app, u1) as c:
-        assert c.get("/api/ask-now/pending").json()["question"] is None   # 题是 NOW 落的，已超 24 小时
+        assert c.get(f"/api/ask-now/{a2['id']}").status_code == 404     # 别人的
+        assert c.get(f"/api/ask-now/{a1['id']}").json()["options"][-1] == "跳过"
         assert c.post(f"/api/ask-now/{a2['id']}/answer", json={"choice": 0}).status_code == 404   # 别人的
         assert c.post(f"/api/ask-now/{a1['id']}/answer", json={"choice": 7}).status_code == 422
         r = c.post(f"/api/ask-now/{a1['id']}/answer", json={"choice": 1})
@@ -113,7 +115,7 @@ def test_answer_merges_into_candidate_and_endorse(on, monkeypatch):
         assert logs and all("范围确认" not in str(x.detail) for x in logs)
     with logged_in_client(app, expert) as c:
         task = next(t for t in c.get("/api/my-tasks").json()["tasks"] if t["kind"] == "extraction")
-        assert task["action"] == "去认可" and task["title"].startswith("当下一问")
+        assert task["action"] == "去认可" and task["title"].startswith("顾问补经验")
         q = c.get("/api/extraction/questions").json()["questions"][0]
         assert "公司惯例做法不同" in q["candidate"] and "2 个项目" in q["candidate"] and "SOC" in q["candidate"]
         assert "D4.2" in q["candidate"]
@@ -127,10 +129,12 @@ def test_skip_option_does_not_create_candidate(on):
     u, uid = _user()
     a = _offer(uid, _project(), now=datetime.now(timezone.utc))
     with logged_in_client(app, u) as c:
-        assert c.get("/api/ask-now/pending").json()["question"]["id"] == a["id"]
+        card = [t for t in c.get("/api/my-tasks").json()["tasks"] if t["kind"] == "ask_now"]
+        assert [t["ref_id"] for t in card] == [a["id"]]
+        assert card[0]["title"] == a["question"] and card[0]["action"] == "去回答" and card[0]["minutes"] <= 15
         r = c.post(f"/api/ask-now/{a['id']}/answer", json={"choice": len(a["options"]) - 1})
         assert r.json()["status"] == "skipped"
-        assert c.get("/api/ask-now/pending").json()["question"] is None
+        assert not [t for t in c.get("/api/my-tasks").json()["tasks"] if t["kind"] == "ask_now"]
     with SessionLocal() as db:
         assert not db.scalar(select(ExtractionQuestion.id).where(ExtractionQuestion.signal == "ask_now"))
 
@@ -165,8 +169,9 @@ def test_hooks_on_card_sign_and_never_block(on, team, model):  # noqa: F811
     assert member.post(f"/api/confirmations/{self_}/resolve", json={"resolution": "现场再定"}).status_code == 200
     assert member.post(f"/api/confirmations/{trade}/resolve", json={"choice": "A"}).status_code == 200
     assert _triggers(names[0]) == ["override", "self", "tradeoff"]
-    pend = member.get("/api/ask-now/pending").json()["question"]
-    assert pend["trigger"] == "tradeoff" and "D4" in pend["question"]
+    cards = [t for t in member.get("/api/my-tasks").json()["tasks"] if t["kind"] == "ask_now"]
+    assert len(cards) == 3 and all("D4" not in t["title"] for t in cards)      # 顾问界面不显示交付件编号
+    assert any("现状评估报告" in t["title"] for t in cards)
     _draft(member, code)
     _review(member, code)
     assert member.post(_url(code, "D4", "signoff/submit"), json={}).status_code == 200

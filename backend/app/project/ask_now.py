@@ -1,10 +1,11 @@
 """六期 B49②：当下一问（docs/交付链人机分工与页面.md 第九节 6 ②；萃取四档第二档）。
 
-顾问在三个时刻就地被问一句话（2～4 个模板选项，末项“跳过”），不阻塞原操作：
+顾问在三个时刻落一道一句话问题（2～4 个模板选项，末项“跳过”），作为“补经验”任务卡进本人“我的任务”（≤ 15 分钟，
+负责人 12-08 定：不在签署 / 结项后弹窗），不阻塞原操作：
 - sign      签署交付件后；
 - closeout  结项复盘提交后；
 - override / self / tradeoff  处理确认卡时选了与 Agent 推荐不同的项、“我来定”（不选选项写意见）、方案取舍卡作出选择。
-题面和选项全是模板，主题只是卡片类别、交付件代号或产品，不含客户名、项目代号和原文；只给选项、不收自由文字。
+题面和选项全是模板，主题只是卡片类别、交付件名称或产品（不显示交付件编号），不含客户名、项目代号和原文；只给选项、不收自由文字。
 答案按“触发 + 主题”汇进萃取问题（signal=ask_now，复用 F4 派题与 B46 一键认可），证据只写项目数、产品、章节，
 由知识专家一键认可 / 改 / 不认。
 封顶：每人每周（周一起，UTC）最多 settings.ask_now_weekly_cap 题（规则配置，默认 3），同一人同触发同主题
@@ -14,7 +15,7 @@ RECENT_DAYS 天内不重问；严格档、未同意回流的项目不问。开�
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
@@ -28,11 +29,11 @@ from . import extraction_trigger as et
 from . import silent_mining
 
 SIGNAL = "ask_now"
-NAME = "当下一问"
+NAME = "补经验"
 SKIP = "跳过"
 TRADEOFF = "方案取舍"
 RECENT_DAYS = 30
-PENDING_HOURS = 24
+DUE_DAYS = 7                     # 任务卡截止：落题后 7 天，过了 RECENT_DAYS 不再列
 TRIGGER_NAMES = {"sign": "签署", "closeout": "结项", "override": "没按推荐选", "self": "我来定", "tradeoff": "方案取舍"}
 _TEMPLATES: dict[str, tuple[str, tuple[str, ...]]] = {
     "override": ("“{t}”类确认卡你没按 Agent 推荐选，主要原因是？",
@@ -70,7 +71,11 @@ def _product(db: Session, p: Project) -> str:
 def view(a: AskNowQuestion) -> dict:
     return {"id": a.id, "trigger": a.trigger, "trigger_name": TRIGGER_NAMES.get(a.trigger, a.trigger),
             "question": a.question, "options": list(a.options or []), "status": a.status, "choice": a.choice,
-            "created_at": a.created_at}
+            "created_at": a.created_at, "due": _due(a.created_at)}
+
+
+def _due(at: datetime | None) -> date | None:
+    return (et._aware(at) + timedelta(days=DUE_DAYS)).date() if at else None
 
 
 def offer(db: Session, user: User, p: Project, trigger: str, topic: str, section: str = "",
@@ -101,13 +106,19 @@ def offer(db: Session, user: User, p: Project, trigger: str, topic: str, section
     return view(a)
 
 
+def _title(db: Session, p: Project, code: str) -> str:
+    """顾问界面不显示交付件编号：题面用交付件名称。"""
+    return db.scalar(select(Deliverable.title).where(Deliverable.project_id == p.id, Deliverable.code == code)) or ""
+
+
 def on_card(db: Session, user: User, c: Confirmation) -> dict | None:
     """确认卡处理后：方案取舍作出选择 / 没按推荐选 / 我来定。"""
     section = f"{c.deliverable_code}.{c.section_seq}" if c.deliverable_code and c.section_seq is not None else ""
     if (c.kind or "") == TRADEOFF:
         if not c.choice:
             return None
-        return offer(db, user, c.project, "tradeoff", c.deliverable_code or TRADEOFF, section)
+        topic = _title(db, c.project, c.deliverable_code) if c.deliverable_code else ""
+        return offer(db, user, c.project, "tradeoff", topic or TRADEOFF, section)
     if c.choice and c.recommendation and c.choice != c.recommendation:
         return offer(db, user, c.project, "override", c.kind or "", section)
     if not c.choice and c.options:
@@ -116,25 +127,28 @@ def on_card(db: Session, user: User, c: Confirmation) -> dict | None:
 
 
 def on_sign(db: Session, user: User, p: Project, d: Deliverable) -> dict | None:
-    return offer(db, user, p, "sign", d.code, d.code)
+    return offer(db, user, p, "sign", d.title or TRIGGER_NAMES["sign"], d.code)
 
 
 def on_closeout(db: Session, user: User, p: Project) -> dict | None:
     return offer(db, user, p, "closeout", _product(db, p))
 
 
-def pending(db: Session, user: User, now: datetime | None = None) -> dict | None:
-    """本人最近一道待答题（PENDING_HOURS 内），前端在签署、结项、处理确认卡后取一次。"""
+def mine(db: Session, user: User, now: datetime | None = None) -> list[dict]:
+    """本人待答题（RECENT_DAYS 内），进“我的任务”成补经验卡；开关关时为空。"""
     if not enabled():
-        return None
-    since = (now or utcnow()) - timedelta(hours=PENDING_HOURS)
-    for a in db.scalars(select(AskNowQuestion).where(AskNowQuestion.user_id == user.id,
-                                                     AskNowQuestion.status == "asked")
-                        .order_by(AskNowQuestion.id.desc())):
-        if et._aware(a.created_at) >= since:
-            return view(a)
-        break
-    return None
+        return []
+    since = (now or utcnow()) - timedelta(days=RECENT_DAYS)
+    rows = db.scalars(select(AskNowQuestion).where(AskNowQuestion.user_id == user.id, AskNowQuestion.status == "asked")
+                      .order_by(AskNowQuestion.id.desc()))
+    return [view(a) for a in rows if et._aware(a.created_at) >= since]
+
+
+def get(db: Session, user: User, qid: int) -> dict:
+    a = db.get(AskNowQuestion, qid)
+    if a is None or a.user_id != user.id:
+        raise et.ExtractionError(404, "问题不存在")
+    return view(a)
 
 
 def answer(db: Session, user: User, qid: int, choice: int, now: datetime | None = None) -> dict:
@@ -207,4 +221,4 @@ def candidate(q: ExtractionQuestion) -> str:
 
 def question_text(q: ExtractionQuestion) -> str:
     head, ev = _summary(q)
-    return f"当下一问汇总出一条候选做法：{head}（{ev}）。认可就一键提交；要改就写出修改后的做法；不认就跳过。"
+    return f"顾问补经验汇总出一条候选做法：{head}（{ev}）。认可就一键提交；要改就写出修改后的做法；不认就跳过。"

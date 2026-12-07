@@ -128,6 +128,18 @@ function CellDrawer({ title, c, onClose }) {
   );
 }
 
+// 六期 B57：月度试写校准只给一行入口（上次校准日期 · 偏差格数 · 待审建议），待审卡在“我的任务”给咨询业务负责人
+export function TrialLine({ t }) {
+  if (!t) return null;
+  const last = t.last;
+  return (
+    <div className="sub" aria-label="试写校准">
+      上次校准：{last ? `${last.date} · 偏差 ${last.deviated}/${last.judged} 格` : "尚未校准"}
+      {t.pending > 0 ? <> · <Link to="/my-tasks">待审建议 {t.pending} 项 →</Link></> : " · 无待审建议"}
+    </div>
+  );
+}
+
 export default function KbHealthOverview() {
   const [params, setParams] = useSearchParams();
   const q = Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)]));
@@ -135,6 +147,7 @@ export default function KbHealthOverview() {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [cell, setCell] = useState(null);
+  const [trial, setTrial] = useState(null);
   const sel = parseCellKey(params.get("cell"));
   const selKey = sel ? cellKey(...sel) : "";
   const demo = params.get("demo") === "1";
@@ -143,6 +156,9 @@ export default function KbHealthOverview() {
     const f = JSON.parse(qKey);
     (demo ? Promise.resolve(mockOverview(f)) : api.kbHealthOverview(f)).then(setD).catch(setError);
   }, [qKey, demo]);
+  useEffect(() => {
+    if (!demo) api.kbTrialCalibration().then(setTrial).catch(() => setTrial(null));
+  }, [demo]);
   useEffect(() => {
     setCell(null);
     if (!selKey) return;
@@ -218,6 +234,7 @@ export default function KbHealthOverview() {
         </div>
         <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
           可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识够不够支撑差距分析与整改建议。</div>
+        <TrialLine t={trial} />
       </section>
       {sel && <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />}
     </>

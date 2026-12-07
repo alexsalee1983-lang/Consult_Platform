@@ -1,4 +1,6 @@
-"""Agent 运行情况（四期 A29，《平台规划刷新设计》2.2）：页面右上角“查看 Agent 运行情况”按键背后的只读接口。
+"""Agent 运行情况（四期 A29）：原页面右上角“查看 Agent 运行情况”按键背后的只读接口。
+
+六期 #934 去掉了前端按键（总成原则：界面只放人要做的事），接口保留；汇总计数在指标看板“运行”一行（services/indicators.py）。
 
 GET  /api/agent-activity/knowledge                知识侧运行记录（kb.* 后台任务）：知识管理员（可重跑）、咨询业务负责人（只读）
 POST /api/agent-activity/knowledge/jobs/{id}/retry 重跑一条失败的知识侧任务：只给知识管理员；非知识侧任务 404，未失败 409

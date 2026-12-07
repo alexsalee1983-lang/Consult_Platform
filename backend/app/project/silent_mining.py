@@ -65,7 +65,7 @@ def is_candidate_signal(signal: str) -> bool:
 
 
 def name(signal: str) -> str:
-    return "当下一问" if signal == ASK_NOW else NAMES.get(signal, signal)
+    return "顾问补经验" if signal == ASK_NOW else NAMES.get(signal, signal)
 
 
 def candidate(q: ExtractionQuestion) -> str:

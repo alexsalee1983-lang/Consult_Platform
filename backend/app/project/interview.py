@@ -93,7 +93,7 @@ def _expert(db: Session, exclude: str) -> str:
 
 
 def _outline(db: Session, product: str, topic: str, actor: str) -> tuple[str, str]:
-    msg = (f"请为一次 30 分钟的萃取访谈备提纲。产品：{product}；主题：公司做法缺口“{topic}”。"
+    msg = (f"请为一次约 15 分钟的萃取访谈备提纲。产品：{product}；主题：公司做法缺口“{topic}”。"
            "列 5～8 个问题，按做法步骤、经验数值与阈值、常见坑、适用条件、可沉淀的模板排列；"
            "只问公司做法和经验，不要求受访人提供客户名称、项目代号或客户原文。只输出问题列表。")
     if guard.check(msg).blocked:

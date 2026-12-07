@@ -1,4 +1,4 @@
-"""六期 B49：当下一问与萃取访谈（萃取四档 ②④，迁移 0086）。规则在 app/project/ask_now.py、app/project/interview.py。
+"""六期 B49：当下一问与萃取访谈（萃取四档 ②④，迁移 0089）。规则在 app/project/ask_now.py、app/project/interview.py。
 
 ask_now_questions：顾问签署、结项复盘、或选择与 Agent 推荐不同时就地问的一句话问题。只存模板题面和模板选项，
 不存项目代号、客户名和原文（主题是卡片类别、交付件代号或产品）；答案按“主题”汇进萃取问题（extraction_id），

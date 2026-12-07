@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
-import { AgentBar, AgentViewProvider } from "./components/AgentActivity.jsx";
 import { Loading } from "./components/common.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
@@ -24,6 +23,7 @@ import PlatformSettings from "./pages/Settings.jsx";
 import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
+import KbSignoff from "./pages/KbSignoff.jsx";
 import KbExtraction from "./pages/KbExtraction.jsx";
 import Login from "./pages/Login.jsx";
 import Overview from "./pages/Overview.jsx";
@@ -34,19 +34,15 @@ import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
 import Users from "./pages/Users.jsx";
-import AskNow from "./components/AskNow.jsx";   // 六期 B49 当下一问
 
 // 左栏一栏到底：进项目后全局导航收成图标条，同一栏换成项目栏（五期 A51，取代四期 A37 的窄栏 + 第二栏）
 function Shell() {
   return (
     <RequireAuth>
-      <AgentViewProvider>
-        <div className="layout">
-          <Sidebar />
-          <main className="content"><AgentBar /><Outlet /></main>
-        </div>
-        <AskNow />
-      </AgentViewProvider>
+      <div className="layout">
+        <Sidebar />
+        <main className="content"><Outlet /></main>
+      </div>
     </RequireAuth>
   );
 }
@@ -148,6 +144,7 @@ export default function App() {
           <Route path="/kb/usage" element={<Navigate to="/kb/health?tab=usage" replace />} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
           <Route path="/kb/poison" element={<KbPoison />} />
+          <Route path="/kb/signoff" element={<RequireKnowledge><KbSignoff /></RequireKnowledge>} />
           <Route path="/kb/extraction" element={<RequireKnowledge><KbExtraction /></RequireKnowledge>} />
         </Route>
         <Route path="/system" element={<SystemHub />} />

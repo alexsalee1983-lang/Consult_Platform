@@ -1,12 +1,12 @@
 """六期 B49：当下一问与萃取访谈（规则见 app/project/ask_now.py、app/project/interview.py）。业务角色可用（三权分立，管理员与审计 403），只看本人的。
 
-GET  /api/ask-now/pending                 本人最近一道待答的“当下一问”（签署、结项、处理确认卡后前端取一次）
+GET  /api/ask-now/{id}                    本人一道补经验题（“我的任务”里打开；负责人 12-08：改任务卡，不弹窗）
 POST /api/ask-now/{id}/answer             选一个选项（末项“跳过”）；答案汇进萃取候选，派知识专家一键认可
 GET  /api/interviews/{id}                 访谈详情（受访人、知识专家）：提纲、待确认的转写稿、本人贡献条目数
 POST /api/interviews/{id}/transcript      上传转写稿（过机密级检测）
 POST /api/interviews/{id}/confirm         受访人确认：投料，拆候选条目进审核
 POST /api/interviews/{id}/return          受访人退回转写稿
-开关 SILENT_MINING 关（默认）或生产环境：pending 返回空、其余 404。别人的、不存在的 404；状态不对 409。
+开关 SILENT_MINING 关（默认）或生产环境：一律 404。别人的、不存在的 404；状态不对 409。
 """
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -33,12 +33,16 @@ class TranscriptIn(BaseModel):
 
 def _on() -> None:
     if not svc.enabled():
-        raise HTTPException(404, "当下一问与萃取访谈未开启（只在测试机、试用机上开）")
+        raise HTTPException(404, "补经验问题与萃取访谈未开启（只在测试机、试用机上开）")
 
 
-@router.get("/api/ask-now/pending")
-def pending(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    return {"question": svc.pending(db, user), "weekly_cap": svc.weekly_cap()}
+@router.get("/api/ask-now/{qid}")
+def question(qid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    _on()
+    try:
+        return {**svc.get(db, user, qid), "weekly_cap": svc.weekly_cap()}
+    except et.ExtractionError as e:
+        raise HTTPException(e.status, str(e)) from e
 
 
 @router.post("/api/ask-now/{qid}/answer")

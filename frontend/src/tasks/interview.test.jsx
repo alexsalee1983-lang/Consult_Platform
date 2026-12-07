@@ -35,10 +35,10 @@ const type = (input, value) => {
 
 const TASK = (action) => ({ kind: "interview", ref_id: 7, title: "萃取访谈（SOC）：slot:SOC:practice.x", link: "/my-tasks?interview=7",
   project_code: "", impact: 2, uncertainty: 0, score: 2, blocked: "", folded: false, returnable: false, fields: [],
-  situation: "预约 2026-12-10", supplement: "", action, impact_text: "", minutes: 30, layer: "week", group: "material",
+  situation: "预约 2026-12-10", supplement: "", action, impact_text: "", minutes: 15, layer: "week", group: "material",
   domain: "knowledge", priority: 4, know_type: "补经验", card: [] });
 const MINE = (tasks) => ({ tasks, kinds: { interview: { name: "萃取访谈", count: tasks.length } }, quota: 10,
-  pending: tasks.length, minutes: 30, auto_done: 0, member_projects: 1, week: null });
+  pending: tasks.length, minutes: 15, auto_done: 0, member_projects: 1, week: null });
 const IV = (status, role) => ({ id: 7, product: "SOC", topic: "slot:SOC:practice.x", status, role, interviewee: "vet",
   expert: "kexp", outline: "1. 公司通常怎么做？", outline_by: "agent", scheduled_on: "2026-12-10",
   transcript: status === "transcribed" ? "先做资产梳理" : "", contributed: { items: 2, interviews: 1, answers: 1 } });

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TopBar } from "../components/common.jsx";
+import AskNowDrawer from "../components/AskNowDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { countBy, DOMAINS, filterTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
 
@@ -132,7 +133,7 @@ function InterviewDrawer({ id, onClose, onDone }) {
   );
 }
 
-function TaskRow({ t, kindName, onReturned, onTrade, onInterview }) {
+function TaskRow({ t, kindName, onReturned, onTrade, onInterview, onAsk }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -175,6 +176,8 @@ function TaskRow({ t, kindName, onReturned, onTrade, onInterview }) {
             ? <button className="btnp sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
             : t.kind === "interview"
               ? <button className="btnp sm" onClick={() => onInterview(t)}>{t.action || "去处理"}</button>
+              : t.kind === "ask_now"
+                ? <button className="btnp sm" onClick={() => onAsk(t)}>{t.action || "去回答"}</button>
               : <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link>}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
@@ -248,6 +251,7 @@ export default function MyTasks() {
   const [params] = useSearchParams();
   const [tradeId, setTradeId] = useState(() => Number(params.get("trade")) || 0);
   const [interviewId, setInterviewId] = useState(() => Number(params.get("interview")) || 0);
+  const [askId, setAskId] = useState(() => Number(params.get("ask")) || 0);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
@@ -264,7 +268,7 @@ export default function MyTasks() {
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
     <ul className="lst">{rows.map((t) => <TaskRow key={`${t.kind}-${t.ref_id}`} t={t} kindName={name(t.kind)} onReturned={load}
-      onTrade={(x) => setTradeId(x.ref_id)} onInterview={(x) => setInterviewId(x.ref_id)} />)}</ul>
+      onTrade={(x) => setTradeId(x.ref_id)} onInterview={(x) => setInterviewId(x.ref_id)} onAsk={(x) => setAskId(x.ref_id)} />)}</ul>
   );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -335,6 +339,7 @@ export default function MyTasks() {
       {d.week && <WeekHours week={d.week} />}
       </div>}
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
+      {askId > 0 && <AskNowDrawer id={askId} onClose={() => setAskId(0)} onDone={load} />}
       {interviewId > 0 && <InterviewDrawer id={interviewId} onClose={() => setInterviewId(0)} onDone={load} />}
     </div>
   );

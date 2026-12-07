@@ -104,6 +104,27 @@ class AssemblyReport:
                 "chapters": [{**asdict(c), "missing": c.missing} for c in self.chapters]}
 
 
+DEFAULT_EVALSET = Path("knowledge") / "eval" / "assembly_samples.yaml"
+
+
+def evalset_paths() -> list[Path]:
+    """章节级装配评测集路径（KB_ASSEMBLY_EVALSETS，逗号分隔的文件或目录；留空用平台回归样例）。gap_plan 读它倒推需要日期。"""
+    from ..core.config import get_settings
+
+    raw = get_settings().kb_assembly_evalsets.strip()
+    if not raw:
+        from ..products.config import catalog_dir
+
+        return [catalog_dir() / DEFAULT_EVALSET]
+    out: list[Path] = []
+    for part in (p.strip() for p in raw.split(",")):
+        if not part:
+            continue
+        path = Path(part)
+        out.extend(sorted(path.glob("*.yaml")) if path.is_dir() else [path])
+    return out
+
+
 def load(path: Path) -> dict[str, Any]:
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))

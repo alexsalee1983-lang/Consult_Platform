@@ -165,7 +165,7 @@ def tradeoffs_choose(code: str, cid: int, body: TradeoffIn, db: Session = Depend
         c = tradeoffs.choose(db, user, p, cid, body.choice, body.reason)
     except tradeoffs.TradeoffError as e:
         raise HTTPException(e.status, e.detail) from e
-    ask_now.on_card(db, user, c)               # 六期 B49：方案取舍作出选择后就地问一句（不阻塞）
+    ask_now.on_card(db, user, c)               # 六期 B49：方案取舍作出选择后落补经验卡进“我的任务”（不阻塞）
     return tradeoffs.question_out(c)
 
 

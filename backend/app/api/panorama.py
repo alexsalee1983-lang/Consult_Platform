@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api", tags=["panorama"], dependencies=[Depends(requi
 @router.get("/projects/{code}/panorama")
 def get_panorama(code: str, runs: bool = Query(False), db: Session = Depends(get_db),
                  user: User = Depends(current_user)) -> dict[str, Any]:
-    """runs=1：页面右上角“查看 Agent 运行情况”打开时多出“Agent 运行”一行（四期 A29，成员只读）。"""
+    """runs=1：多出“Agent 运行”一行（四期 A29，成员只读；六期 #934 起前端不再传）。"""
     p = project_for_member(db, code, user)
     try:
         return panorama.build(db, p, user, runs=runs)

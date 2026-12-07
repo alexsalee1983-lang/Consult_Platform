@@ -263,7 +263,7 @@ def signoff_sign(code: str, dcode: str, body: CommentIn, db: Session = Depends(g
                  user: User = Depends(current_user)):
     out = _act(svc.sign, code, dcode, body, db, user)
     p, d = _load(db, code, dcode, user)
-    ask_now.on_sign(db, user, p, d)            # 六期 B49：签署后就地问一句（不阻塞）
+    ask_now.on_sign(db, user, p, d)            # 六期 B49：签署后落补经验卡进“我的任务”（不阻塞）
     return out
 
 
