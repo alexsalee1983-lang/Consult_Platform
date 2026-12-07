@@ -75,3 +75,25 @@ def test_ire_interview_opening_is_fixed_and_meets_ire_r03():
 def test_ire_r03_accepts_synonyms(text):
     """#628：同义口径（不问责、不作责任认定）也应命中，与 report-writer、ire.yaml 的说法一致。"""
     assert all(re.search(m, text) for m in _case("ire.yaml", "IRE-R03")["must"])
+
+
+def test_research_interview_questionnaire_and_interview_complement_and_cross_check():
+    """#794（#769 D9）：问卷与访谈互补（问卷已答清的不再问）、互相校验（矛盾进事实清单的待核事实）。"""
+    text = (ROLES / "research-interview.md").read_text(encoding="utf-8")
+    assert "问卷已答清" in text and "互相校验" in text
+    assert "主责角色" in text and "印证来源" in text
+    d = _section(text, "## 模式 D：")
+    assert "问卷" in d and "待核" in d and "kind=判断" in d
+
+
+@pytest.mark.parametrize("name", ["solution-designer", "solution-policy-designer"])
+def test_roadmap_granularity_is_week_or_month(name):
+    """#794（#769 D9）：路线图颗粒度到周或月，近 3 个月按周、之后按月；不再只写阶段。"""
+    b = _section((ROLES / f"{name}.md").read_text(encoding="utf-8"), "## 模式 B：")
+    assert "近 3 个月按周" in b and "之后按月" in b and "第 N 周" in b
+
+
+@pytest.mark.parametrize("name", ["consultant-lead", "report-writer"])
+def test_roadmap_granularity_aligned_where_referenced(name):
+    text = (ROLES / f"{name}.md").read_text(encoding="utf-8")
+    assert "近 3 个月按周" in text and "之后按月" in text
