@@ -1,7 +1,7 @@
 // 六期 A64（含 A98）：健康总览显示口径（B70 对账结果的换算，docs/知识健康口径v3.3.md）
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellState, cellTitle, reasonText, rateTone, trendText, versionMarks, cellKey, parseCellKey, mockOverview, mockCell } from "./kbHealth.js";
+import { cellState, cellTitle, cellFraction, cellReason, reasonText, rateTone, trendText, versionMarks, cellKey, parseCellKey, mockOverview, mockCell } from "./kbHealth.js";
 
 test("格子颜色取格内章节最差一档：不能写 > 勉强 > 可写 > 需求未定义", () => {
   assert.equal(cellState({ writable: 3, weak: 1, blocked: 1 }), "blocked");
@@ -50,4 +50,15 @@ test("示意数据：按接口约定的形状，产品筛选生效；灰格抽�
   assert.equal(c.state, "blocked");
   assert.equal(c.basis.have, 5);
   assert.equal(mockCell({ product: "SOC", domain: "IAM" }).state, "undefined");
+});
+
+test("A137 格子：大字 = 可写章节 / 影响章节，角标取最多的原因（没有 / 过时 / 不可信），不打分", () => {
+  assert.deepEqual(cellFraction({ writable: 2, weak: 1, blocked: 1 }), { ok: 2, all: 4 });
+  assert.deepEqual(cellFraction(null), { ok: 0, all: 0 });
+  assert.equal(cellReason({ blocked: 1, reasons: { missing: 1, untrusted: 3 } }), "不可信");
+  assert.equal(cellReason({ weak: 1, reasons: { stale: 1, untrusted: 1 } }), "过时");   // 并列按 没有 > 过时 > 不可信
+  assert.equal(cellReason({ weak: 1, reasons: { upcoming: 2 } }), "");                  // 角标只有三种原因
+  assert.equal(cellReason({ writable: 3 }), "");
+  const o = mockOverview();
+  assert.ok(o.cells.every((r) => r.rate === null || (r.rate >= 0 && r.rate <= 100)));
 });

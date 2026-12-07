@@ -105,8 +105,8 @@ const OVERVIEW = { rules_version: "r2", updated_at: "每日 06:00",
   trend: { points: [{ date: "2026-11-05", rate: 53, rules_version: "r1" }, { date: "2026-11-28", rate: 58, rules_version: "r2" },
     { date: "2026-12-05", rate: 62, rules_version: "r2" }], eta: "1 月中下旬", target: 70 },
   domains: DOMAINS,
-  cells: [{ product: "SOC", domains: { GOV: { writable: 1, blocked: 1 }, IAM: { undefined: 2 }, MON: { writable: 3 } } },
-    { product: "IRE", domains: { GOV: { writable: 1, weak: 1 }, IAM: { undefined: 1 }, MON: { writable: 2 } } }] };
+  cells: [{ product: "SOC", rate: 75, domains: { GOV: { writable: 1, blocked: 1, reasons: { missing: 2 } }, IAM: { undefined: 2 }, MON: { writable: 3 } } },
+    { product: "IRE", rate: 50, domains: { GOV: { writable: 1, weak: 1, reasons: { stale: 1 } }, IAM: { undefined: 1 }, MON: { writable: 2 } } }] };
 const CELL = { product: "SOC", domain: "GOV", scope: "银行 · 中国大陆", state: "blocked", chapters: ["D4 第 3 章", "D5 第 2 章"],
   needed_by: "BANK-A 12-15 立项要用", reasons: { missing: 2, untrusted: 1, upcoming: 1 },
   other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 商机" }],
@@ -135,8 +135,12 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   expect(c.querySelector('[aria-label="趋势"]').textContent).toBe("11-28 口径 r1→r2");
   const hm = c.querySelector('[aria-label="知识健康热力图"]');
   expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "身份与访问", "安全监测与运营"]);
-  expect(hm.querySelector('button[aria-label="SOC × 治理与战略 ⛔ 不能写"]').textContent).toBe("⛔");
-  expect(hm.querySelector('button[aria-label="IRE × 治理与战略 勉强能写"]')).not.toBeNull();
+  // A137（X18）：颜色 = 三态，大字 = 可写章节 / 影响章节，角标 = 原因；格内不打分，百分比只在行头与顶部汇总
+  expect(hm.querySelector('button[aria-label="SOC × 治理与战略 ⛔ 不能写"]').textContent).toBe("1/2不能写没有");
+  expect(hm.querySelector('button[aria-label="IRE × 治理与战略 勉强能写"]').textContent).toBe("1/2勉强过时");
+  expect(hm.querySelector('button[aria-label="SOC × 安全监测与运营 可写"]').textContent).toBe("3/3可写");
+  expect(texts(hm, "th.hm-p")).toEqual(["SOC可写率 75%", "IRE可写率 50%"]);
+  expect(hm.querySelector("tbody td").textContent).not.toContain("%");
   expect(hm.querySelector('button[aria-label^="SOC × 身份与访问"]')).toBeNull();   // 需求未定义的灰格不可点
   expect(c.querySelector('[aria-label="图例"]').textContent).toContain("需求未定义 2 格");
   expect(c.querySelector('[role=alert]')).toBeNull();   // 平时没有横幅

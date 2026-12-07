@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellKey, cellState, cellTitle, mockCell, mockOverview,
+import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, mockCell, mockOverview,
   parseCellKey, rateTone, reasonText, trendText, versionMarks } from "../kbHealth.js";
 
 // 六期 A64（含 A98）健康总览（docs/知识健康口径v3.3.md 第四节，示意 design/screens/32 A～C）：
@@ -205,18 +205,23 @@ export default function KbHealthOverview() {
             <tbody>
               {d.cells.map((r) => (
                 <tr key={r.product}>
-                  <th className="hm-p">{r.product}</th>
+                  <th className="hm-p">{r.product}{r.rate != null && <div className="sub">可写率 {r.rate}%</div>}</th>
                   {d.domains.map((x) => {
                     const counts = r.domains[x.key];
                     const s = cellState(counts);
                     const cs = CELL_STATES[s];
                     if (s === "undefined") return <td key={x.key}><div className="hc hc-n" title={`${r.product} × ${x.name}：需求未定义`} /></td>;
                     const on = selKey === cellKey(r.product, x.key);
+                    const f = cellFraction(counts);
+                    const why = s === "writable" ? "" : cellReason(counts);
                     return (
                       <td key={x.key}>
-                        <button type="button" className={`hc ${cs.cls}${on ? " sel" : ""}`} aria-pressed={on}
-                          aria-label={`${r.product} × ${x.name} ${cs.label}`} title={cellTitle(r.product, x.name, counts)}
-                          onClick={() => update("cell", cellKey(r.product, x.key))}>{cs.mark}</button>
+                        <button type="button" className={`hc ${cs.cls}${why ? " hc-w" : ""}${on ? " sel" : ""}`} aria-pressed={on}
+                          aria-label={`${r.product} × ${x.name} ${cs.label}`}
+                          title={`${cellTitle(r.product, x.name, counts)}${why ? ` · 主要原因：${why}` : ""}`}
+                          onClick={() => update("cell", cellKey(r.product, x.key))}>
+                          <b>{f.ok}/{f.all}</b><span className="hc-s">{cs.short}</span>{why && <span className="hc-rs">{why}</span>}
+                        </button>
                       </td>
                     );
                   })}
@@ -230,6 +235,7 @@ export default function KbHealthOverview() {
           <span className="legend hc-o">勉强能写</span>
           <span className="legend hc-r hc-x">⛔ 不能写</span>
           <span className="legend hc-n">需求未定义 {undefinedCells} 格</span>
+          <span>· 大字 = 可写章节 / 影响章节，角标 = 原因（没有 / 过时 / 不可信）；格内不打分，百分比只在行头与顶部汇总</span>
           <span>· 当前筛选：{a.industry || "近期涉及"} · {a.region || "近期涉及"} · {a.product || "全部"}</span>
         </div>
         <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
