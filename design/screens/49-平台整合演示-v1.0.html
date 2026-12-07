@@ -503,6 +503,47 @@ table.frm{width:100%;border-collapse:collapse}table.frm td{padding:7px 6px;verti
 .kmeta b{color:var(--tx2);font-weight:500}
 .chs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;margin-top:8px;font-size:12.5px}
 .kc{font-size:14px;line-height:1.6;color:var(--tx)}
+/* ===== 缺口与补齐（收敛页） ===== */
+.kc .gk{cursor:pointer;transition:border-color .15s}
+.kc .gk:hover{border-color:var(--ln2)}
+.kc .gk.on{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
+.kc .gtree>div{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;font-size:12.5px;cursor:pointer}
+.kc .gtree>div:hover{background:var(--s2)}
+.kc .gtree>div.on{background:var(--cyan-d);color:var(--cyan)}
+.kc .gtree>div b{margin-left:auto;color:var(--amber);font-size:11.5px}
+.kc .gtree>div span{display:inline-flex;gap:2px}
+.kc .gtree>div.cap,.kc .gtree>div.xs{cursor:default;display:block;padding:0}
+.kc .gtree>div.cap:hover,.kc .gtree>div.xs:hover{background:none}
+.kc tr.gdh td{background:var(--s2);color:var(--tx2);font-size:12px;font-weight:600;padding:5px 10px}
+.kc tr.gdn td{opacity:.55}
+.kc .gp{display:flex;gap:3px}
+.kc .gp i{width:14px;height:6px;border-radius:3px;background:var(--s3)}
+.kc .gp i.ok{background:var(--ok)}
+.kc .gp i.h{background:var(--amber)}
+.kc .gp i.a{background:var(--cyan)}
+.kc .who{display:inline-block;font-size:10.5px;padding:0 5px;border-radius:3px;margin-right:4px;font-weight:600}
+.kc .who.h{background:var(--amber-d);color:var(--amber)}
+.kc .who.a{background:var(--cyan-d);color:var(--cyan)}
+.kc .gsteps>div{display:grid;grid-template-columns:16px 1fr;gap:8px;padding:5px 0;position:relative}
+.kc .gsteps>div>i{width:10px;height:10px;border-radius:50%;border:2px solid var(--ln2);margin-top:5px}
+.kc .gsteps>div.ok>i{background:var(--ok);border-color:var(--ok)}
+.kc .gsteps>div.on>i{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-d)}
+.kc .gsteps>div:not(:last-child)::after{content:"";position:absolute;left:5px;top:20px;bottom:-6px;width:2px;background:var(--ln)}
+.kc .gg{margin-top:8px}
+.kc .ggh,.kc .ggr{display:grid;grid-template-columns:210px minmax(0,1fr);gap:8px;align-items:center}
+.kc .ggh>div{position:relative;height:16px}
+.kc .ggh>div span{position:absolute;transform:translateX(-50%);font-size:10.5px;color:var(--tx3);font-family:"JetBrains Mono",ui-monospace,monospace}
+.kc .ggr{padding:3px 0;border-top:1px solid var(--ln);cursor:pointer}
+.kc .ggr:hover{background:var(--s2)}
+.kc .ggr>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx2)}
+.kc .ggr>div{position:relative;height:18px}
+.kc .ggr b{position:absolute;top:4px;height:10px;border-radius:5px}
+.kc .ggr b.h{background:var(--amber)}
+.kc .ggr b.a{background:var(--cyan)}
+.kc .ggr b.bk{box-shadow:0 0 0 1.5px var(--crim)}
+.kc .ggr em{position:absolute;top:1px;font-style:normal;font-size:10.5px;color:var(--tx3);white-space:nowrap;font-family:"JetBrains Mono",ui-monospace,monospace}
+.kc .ggr .tl{position:absolute;top:0;bottom:0;width:1px;background:var(--tx3);opacity:.5}
+.kc .ggr .tl.v{background:var(--vio);opacity:.6}
 
 /* ===== 知识中心页面样式（来自 48，限定在 .kc 内） ===== */
 .kc{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;
@@ -3214,7 +3255,7 @@ function selfTest(){
    - 我的任务：全平台唯一待办，项目卡与知识卡一张清单
    ===================================================================== */
 var UR="pm";
-var KCFULL=[["health","健康总览"],["order","缺口与补齐"],["intake","投料箱"],["onto","本体与槽位",1],["pool","待挂载池",1],["review","知识审批（例外）",1]];
+var KCFULL=[["health","健康总览"],["order","缺口与补齐"],["intake","投料箱"]];
 var USR={
  pm:{who:"林舟",n:"项目经理",org:"咨询二部",i:"林",home:"tasks",proj:1,ro:1,kc:[["health","健康总览"],["intake","投料箱"]]},
  gw:{who:"许晴",n:"顾问",org:"咨询二部",i:"许",home:"tasks",proj:1,ro:1,kc:[["intake","投料箱"]]},
@@ -3362,12 +3403,199 @@ var _st49=selfTest;selfTest=function(){_st49();var bad=[],n=0,e0=ERR.length;
  Object.keys(K_MD).forEach(function(k){try{K_om(k);K_cm();n++;}catch(x){bad.push("知识弹框 "+k+": "+x.message);}});
  UR="km";go("health");["SOC","IRE"].forEach(function(p){for(var d=0;d<12;d++){if(K_cst(p,d)!="n"){try{K_openCell(p,d);n++;}catch(x){bad.push("格子 "+p+d+": "+x.message);}}}});
  T49.forEach(function(c,i){try{UR=c.who[0];K_ROLE=UR;go("tasks");if(!c.sub)tgo(i);if(c.sub)c.sub.forEach(function(s,j){go("tasks");tgo(i,j);});n++;K_cm();cm();PROJ="A";}catch(x){bad.push("任务卡 "+i+": "+x.message);}});
+ ["km","ld"].forEach(function(r){UR=r;K_ROLE=r;[0,1,2,3].forEach(function(st){K_ST=st;["fix","plan","who"].forEach(function(v){try{GV=v;go("order");if(!Q("#galign")||!Q("#gkinds"))bad.push("缺口页缺对齐条 "+v);n++;}catch(x){bad.push("缺口页 "+r+st+v+": "+x.message);}});
+  GV="fix";["def","sup","mnt","exc"].forEach(function(k){GK=k;go("order");n++;});GK="all";["h","a","blk","done"].forEach(function(o){GO=o;go("order");n++;});GO="all";
+  GAP.forEach(function(g){try{gdrw(g.id);n++;}catch(x){bad.push("缺口抽屉 "+g.id+": "+x.message);}});K_closeDrw();
+  try{go("health");if(!Q("#gapflow"))bad.push("总览缺口去向未接入");n++;}catch(x){bad.push("总览 "+x.message);}
+  ["onto","pool","review"].forEach(function(id){go(id);if(cur!="order")bad.push("下钻未收敛 "+id);n++;});});});K_ST=0;GK="all";GV="fix";
  try{UR="pm";go("n3-report");ai();n++;go("health");n++;ai();}catch(x){bad.push("抽屉 "+x.message);}
  ERR.slice(e0).forEach(function(x){bad.push("JS 错误 "+x);});
  UR="pm";K_ROLE="pm";K_ST=0;PROJ="A";go("tasks");
  var m=/SELFTEST (?:OK|FAIL (\d+)) · 检查 (\d+)/.exec(document.title)||[0,0,0],b0=+(m[1]||0),tot=b0+bad.length;
  document.title="SELFTEST "+(tot?"FAIL "+tot:"OK")+" · 检查 "+(+m[2]+n)+" 页次";
  var p=Q("#stt");if(p)p.textContent=document.title+"\n"+p.textContent.split("\n").slice(1).concat(bad.slice(0,60)).join("\n");};
+
+/* =====================================================================
+   缺口与补齐（49 收敛页）：原 缺口与补齐 + 本体与槽位 + 待挂载池 + 知识审批（例外）合成一页
+   架构：健康度（总览同一快照）→ 缺口（本体上的槽位：检查点 × 知识层 × 适用范围）→ 补齐方案（路径每一步落到人或 Agent）
+        → 计划与进展（达标预测、排期、漏斗、收敛）→ 人与 Agent（谁在做、负载、卡点）
+   一份数据 GAP：健康总览“缺口去向”、本页各视图、格子抽屉都从这里算，口径一致
+   ===================================================================== */
+var GV="fix",GK="all",GO="all",GP="all",GD=-1;
+var GKN={def:"需求未定义",sup:"槽位缺料",mnt:"有料挂不上",exc:"审核例外"};
+var GKD={def:"本体有检查点，但还没定义要什么知识",sup:"槽位已定义，库里没有、过时或不可信",mnt:"条目进来了，挂不到现有检查点（原 待挂载池）",exc:"审核中出了例外：分歧、低置信、去标识（原 知识审批）"};
+var GKR={def:"Agent 起草槽位 → 产品专家认可",sup:"采集 / 投料 / Agent 起草 → 两家模型审 → 公司经验须专家认可",mnt:"Agent 聚类 → 专家批本体变更 → 自动挂上",exc:"程序判定 → 出卡给对应的人一步处理"};
+var GKM={def:"需求已定义率",sup:"可写率 · 依据层可用率",mnt:"两率都受益",exc:"可信度（不可信 → 可用）"};
+/* 每条缺口：p 产品 d 统一控制域 ctl 控制项 cp 检查点 ly 知识层 sc 适用范围 k 类别 why 原因 have 要/有 ch 受益章节 s 排序值
+   path 补齐路径 [步骤, a=Agent/平台 | h=人, 执行者]；at() 当前步（= 路径长度即已补）；st 开始 eta 预计 wt 已等(天) blk 卡点 eff 补齐后效果 go 人的动作 */
+function gA(a,b){return function(){return a;};}
+var GAP=[
+ {id:"g1",p:"SOC",d:9,ctl:"SOC.IR.03 事件分级",cp:"分级标准与上报时限",ly:"依据",sc:"银行 · 中国大陆",k:"sup",why:"没有",have:function(){return (K_ST?7:4)+"/7 条";},ch:"BANK-A ⑫ 第 6 章 · ⑮ 4.3 · ⑥ 事件处置组",s:24.0,
+  path:[["下发采集","a","采集机 · 批次 B-0108"],["采集回传、核哈希","a","采集机"],["两家模型审","a","审核 Agent"],["自动发布、格子重算","a","平台"]],at:function(){return K_ST?4:1;},st:"01-06",eta:"01-10",wt:1,blk:"",eff:"依据层 91% → 94%"},
+ {id:"g2",p:"SOC",d:9,ctl:"SOC.IR.03 事件分级",cp:"分级标准与上报时限",ly:"依据",sc:"通用",k:"sup",why:"没有",have:gA("GB/T 20986 原件 0/1"),ch:"BANK-A ⑫ 第 6 章",s:24.0,
+  path:[["决定采购","h","负责人"],["入库核对","a","平台"],["两家模型审","a","审核 Agent"]],at:function(){return K_DONE.buy?1:0;},st:"01-03",eta:"待定",wt:5,blk:"付费标准拿不到原件",eff:"依据层 94% → 95%（达门槛）",go:"m:buy",gr:["ld"]},
+ {id:"g3",p:"SOC",d:9,ctl:"SOC.IR.03 事件分级",cp:"分级标准与上报时限",ly:"实践",sc:"银行",k:"sup",why:"没有",have:function(){return K_ST>=2?"公司做法 1/1（待认可）":"公司做法 0/1";},ch:"BANK-A ⑫ 第 6 章 · ⑮ 4.3",s:6.0,
+  path:[["顾问投料","h","许晴 / 林舟"],["Agent 起草","a","起草 Agent"],["两家模型审","a","审核 Agent"],["专家认可","h","陈岩"]],at:function(){return [0,0,3,4][K_ST];},st:"01-05",eta:"01-12",wt:3,blk:"",eff:"格子 不能写 → 可写 · 可写率 +2%",go:function(){return K_ST<2?"intake":"m:ack";},gr:function(){return K_ST<2?["gw","pm"]:["ex"];}},
+ {id:"g4",p:"IRE",d:9,ctl:"IRE.RS.01 事件分级与报告",cp:"电力行业报告时限",ly:"依据",sc:"电力 · 中国大陆",k:"sup",why:"没有",have:gA("3/5 条"),ch:"GRID-B ⑫ 第 6 章（02-21 商机）",s:4.0,
+  path:[["下发采集","a","采集机 · 批次 B-0108"],["采集回传、核哈希","a","采集机"],["两家模型审","a","审核 Agent"],["自动发布","a","平台"]],at:gA(1),st:"01-06",eta:"01-11",wt:2,blk:"站点限流，已自动重试 1 次",eff:"IRE 事件响应 依据补齐"},
+ {id:"g5",p:"IRE",d:9,ctl:"IRE.RS.01 事件分级与报告",cp:"分级方法",ly:"实践",sc:"电力",k:"exc",why:"分歧",have:gA("两种做法并存"),ch:"GRID-B ⑫ 第 6 章",s:2.1,
+  path:[["比对并推荐","a","审核 Agent"],["专家裁决","h","陈岩"]],at:function(){return K_DONE.conf?2:1;},st:"01-02",eta:"01-21",wt:6,blk:"",eff:"不可信 → 可用（A 降为参考）",go:"m:conflict",gr:["ex"]},
+ {id:"g6",p:"SOC",d:4,ctl:"SOC.NB.02 边界监测",cp:"边界告警接入",ly:"方法",sc:"电力",k:"sup",why:"过时",have:gA("1/1（已过时）"),ch:"GRID-B ⑫ 第 5 章",s:1.0,
+  path:[["Agent 起草新版","a","起草 Agent"],["两家模型审","a","审核 Agent"],["发布","a","平台"]],at:gA(1),st:"01-04",eta:"01-11",wt:4,blk:"超预计 2 天，已转裁决卡",eff:"勉强 → 可写"},
+ {id:"g7",p:"IRE",d:2,ctl:"统一控制域 3 风险与合规",cp:"域内映射复核",ly:"槽位",sc:"通用",k:"sup",why:"不可信",have:gA("v0 · 待专家复核"),ch:"GRID-B ⑫ 第 3 章 · ⑮",s:0.5,
+  path:[["专家复核映射","h","陈岩"],["格子重算","a","平台"]],at:function(){return K_DONE.trade?0:0;},st:"—",eta:"未排",wt:9,blk:"专家工时排不上",eff:"影响 3 个域的槽位定稿（Q38）",go:"m:trade",gr:["ld"]},
+ {id:"g8",p:"SOC",d:2,ctl:"SOC.RC.01 合规义务",cp:"即将生效条款",ly:"依据",sc:"银行 · 中国大陆",k:"sup",why:"过时",have:gA("2/3 条现行"),ch:"BANK-A ⑫ 第 3 章",s:3.0,
+  path:[["保鲜复审","a","审核 Agent"],["格子重算","a","平台"]],at:gA(1),st:"01-08",eta:"01-09",wt:0,blk:"",eff:"规则校准背离 2 章的源头"},
+ {id:"g9",p:"SOC",d:8,ctl:"SOC.MO.04 告警处置",cp:"告警分级与降噪",ly:"槽位",sc:"银行 · 中国大陆",k:"def",why:"未定义",have:gA("顾问零命中 3 次"),ch:"BANK-A ⑫ 第 9 章 · ⑮ 4.2",s:4.8,
+  path:[["Agent 起草槽位","a","起草 Agent"],["专家认可槽位","h","陈岩"],["进补齐（基准数据 1 条）","a","平台"]],at:function(){return K_DONE.slot?2:1;},st:"01-05",eta:"01-15",wt:3,blk:"",eff:"需求已定义率 +0.2%",go:"m:slot",gr:["ex"]},
+ {id:"g10",p:"IRE",d:11,ctl:"统一控制域 12 供应链与外包",cp:"（待起草）",ly:"槽位",sc:"通用",k:"def",why:"未定义",have:gA("—"),ch:"GRID-B ⑮（方案阶段）",s:0.3,
+  path:[["Agent 起草槽位","a","起草 Agent"],["产品专家认可","h","陈岩"]],at:gA(0),st:"01-12",eta:"01-20",wt:12,blk:"",eff:"需求已定义率 +0.5%"},
+ {id:"g11",p:"SOC",d:7,ctl:"统一控制域 8 数据安全与个人信息",cp:"（DSM 范围）",ly:"槽位",sc:"银行",k:"def",why:"未定义",have:gA("—"),ch:"v5.0 外，框架占位",s:0.1,
+  path:[["Agent 起草槽位","a","起草 Agent"],["产品专家认可","h","陈岩"]],at:gA(0),st:"02-15",eta:"v5.0 后",wt:0,blk:"",eff:"有 DSM 项目时再定义"},
+ {id:"g12",p:"SOC",d:9,ctl:"SOC.IR.03 事件分级",cp:"新检查点“事件报告时限”",ly:"本体",sc:"SOC、IRE",k:"mnt",why:"挂不上",have:function(){return K_ST>=2?"聚类 3 条":"聚类 2 条";},ch:"SOC、IRE 事件响应两格",s:6.2,
+  path:[["Agent 聚类提议","a","聚类 Agent"],["专家批本体变更","h","陈岩"],["自动挂上、重算","a","平台"]],at:function(){return K_DONE.onto?3:1;},st:"01-07",eta:"01-14",wt:1,blk:"",eff:"3 条入槽 · 本体 catalog 升版",go:"m:onto",gr:["ex","km"]},
+ {id:"g13",p:"通用",d:3,ctl:"—",cp:"机房巡检记录模板",ly:"本体",sc:"通用",k:"mnt",why:"挂不上",have:gA("在池 52 天"),ch:"暂无",s:0.1,
+  path:[["等匹配缺口","a","聚类 Agent"],["60 天到期处理","h","负责人拍板"]],at:gA(0),st:"11-17",eta:"01-16",wt:52,blk:"60 天后处理两处说法不一（X5）",eff:"—",go:"m:x5",gr:["ld"]},
+ {id:"g14",p:"SOC",d:8,ctl:"SOC.MO.02 值班与交接",cp:"交接要求",ly:"方法",sc:"银行?",k:"exc",why:"低置信",have:gA("行业标签 0.62"),ch:"BANK-A ⑫ 第 9 章",s:8.0,
+  path:[["提交人确认标签","h","许晴"],["挂本体","a","平台"]],at:function(){return K_DONE.low?2:0;},st:"01-08",eta:"今天",wt:0,blk:"",eff:"1 条入槽",go:"m:low",gr:["gw"]},
+ {id:"g15",p:"SOC",d:9,ctl:"SOC.IR.03 事件分级",cp:"分级标准与上报时限",ly:"实践",sc:"银行",k:"exc",why:"去标识",have:gA("疑似客户简称 1 处"),ch:"BANK-A ⑫ 第 6 章",s:8.8,
+  path:[["管理员一步处置","h","沈越"],["继续审核","a","平台"]],at:function(){return K_DONE.deid?2:0;},st:"01-08",eta:"今天",wt:0,blk:"",eff:"投料可继续走认可",go:"m:deid",gr:["km"]},
+ {id:"g16",p:"SOC",d:10,ctl:"SOC.BC.01 恢复演练",cp:"演练频度",ly:"实践",sc:"银行",k:"sup",why:"不可信",have:gA("AI 基线 1 条"),ch:"BANK-A ⑫ 第 7 章",s:1.2,
+  path:[["Agent 起草","a","起草 Agent"],["两家模型审","a","审核 Agent"],["专家认可","h","陈岩"]],at:gA(2),st:"01-20",eta:"01-27",wt:0,blk:"专家本周工时已满，排在下周",eff:"勉强 → 可写 · 可写率 +2%"}];
+function gv(x,f){return typeof x[f]=="function"?x[f]():x[f];}
+function gdone(g){return g.at()>=g.path.length;}
+function gstep(g){return g.path[Math.min(g.at(),g.path.length-1)];}
+function gown(g){return gdone(g)?"done":g.k=="def"&&gstep(g)[1]=="a"?"def":gstep(g)[1];}
+function gopen(){return GAP.filter(function(g){return !gdone(g);});}
+
+/* 健康总览“缺口去向”改由同一份数据算 */
+K_gapFlow=function(){var o=gopen(),h=o.filter(function(g){return gown(g)=="h";}),a=o.filter(function(g){return gown(g)=="a";}),u=o.filter(function(g){return gown(g)=="def";}),t=o.length||1;
+ var by=function(L){var m={};L.forEach(function(g){var w=gstep(g)[2].split(" · ")[0];m[w]=(m[w]||0)+1;});return Object.keys(m).map(function(k){return k+" "+m[k];}).join(" · ");};
+ var B=o.filter(function(g){return g.blk;}).sort(function(x,y){return y.wt-x.wt;}).slice(0,3);
+ return '<div class="pnl" id="gapflow" style="margin-bottom:12px"><div class="row"><b class="h2">缺口去向</b><span class="xs t3">未关闭 '+o.length+' 项 · 与“缺口与补齐”同一份数据</span><span class="sp"></span><a data-go="order">看补齐方案 →</a></div><div class="g2" style="margin-top:8px"><div>'+
+  K_stack([[h.length*100/t,"amber"],[a.length*100/t,"cyan"],[u.length*100/t,"s3"]])+
+  '<div class="leg" style="margin-top:8px"><span><i class="l l-y"></i>等人做 '+h.length+'（'+by(h)+'）</span><span><i class="l l-c"></i>平台在补 '+a.length+'（'+by(a)+'）</span><span><i class="l l-g"></i>需求未定义、Agent 起草槽位中 '+u.length+'</span></div></div>'+
+  '<div><div class="cap">卡点（点开看方案）</div>'+B.map(function(g,i){return '<div class="row sm" style="margin-top:6px;cursor:pointer" id="blk-'+i+'" onclick="GV=\'fix\';GO=\'blk\';go(\'order\')"><b class="mono" style="color:var(--amber)">'+g.wt+' 天</b><span>'+g.blk+'</span><span class="xs t3">'+g.p+' × '+K_DSH[g.d]+'</span></div>';}).join("")+'</div></div></div>';};
+
+/* ---------- 页面 ---------- */
+function gchip(g){var c={没有:"r",过时:"y",不可信:"y",未定义:"n",挂不上:"v",分歧:"y",低置信:"y",去标识:"r"}[g.why]||"n";return K_ch(g.why,c);}
+function gwho(s){return '<span class="who '+(s[1]=="h"?"h":"a")+'">'+(s[1]=="h"?"人":"Agent")+'</span>'+s[2];}
+function gpath(g){var k=g.at();return '<div class="gp">'+g.path.map(function(s,i){return '<i class="'+(i<k?"ok":i==k?(s[1]=="h"?"h":"a"):"")+'" title="'+s[0]+' · '+s[2]+'"></i>';}).join("")+'</div>';}
+function gfilter(){return GAP.filter(function(g){
+ if(GP!="all"&&g.p!=GP)return false;if(GD>=0&&g.d!=GD)return false;if(GK!="all"&&g.k!=GK)return false;
+ var o=gown(g);if(GO=="h"&&o!="h")return false;if(GO=="a"&&o!="a"&&o!="def")return false;if(GO=="blk"&&!(g.blk&&o!="done"))return false;if(GO=="done"&&o!="done")return false;return true;});}
+function gset(k,v){window[k]=v;go("order");}
+function fbtn(k,v,t,n){return '<button class="fc'+(window[k]===v?" on":"")+'" onclick="gset(\''+k+'\','+(typeof v=="number"?v:"\'"+v+"\'")+')">'+t+(n!=null?' <span class="t3">'+n+'</span>':'')+'</button>';}
+
+function galign(){var o=gopen(),bs=K_IND=="银行"?K_M.basis[K_ST]:88,nv=K_nearV();
+ var m=[["近期可写率",nv+"%","70%","2 月中下旬",nv>=70?"k":"y","剩余缺口全部按计划补齐后"],["依据层可用率",bs+"%","95%",bs>=95?"已达":"原件采购后",bs>=95?"k":"r","采集批次回传 → 94%，GB/T 20986 原件 → 95%"],["需求已定义率","88%","90%","01-20","n","告警降噪、供应链 2 个槽位定义后"]];
+ return '<div class="g4" id="galign" style="margin-bottom:12px">'+m.map(function(x){return '<div class="pnl"><div class="xs t3">'+x[0]+' · 与健康总览同一快照</div><div class="row" style="margin-top:4px;align-items:baseline"><b style="font-size:24px">'+x[1]+'</b><span class="t3">→</span><b style="font-size:18px;color:var(--'+(x[4]=="k"?"ok":"tx2")+')">'+x[2]+'</b><span class="sp"></span>'+K_ch(x[3],x[4])+'</div><div class="xs t3" style="margin-top:4px">'+x[5]+'</div></div>';}).join("")+
+  '<div class="pnl"><div class="xs t3">缺口 · 本月</div><div class="row" style="margin-top:4px;align-items:baseline"><b style="font-size:24px">'+o.length+'</b><span class="xs t3">未关闭</span><span class="sp"></span><b class="mono" style="color:var(--ok)">'+(GAP.length-o.length+5)+'</b><span class="xs t3">本月已补</span></div><div class="xs t3" style="margin-top:4px">已补 = 格子重算确实变好（此前已关 5 项不列出）；卡点 '+o.filter(function(g){return g.blk;}).length+' 项</div></div></div>';}
+
+function gkinds(){return '<div class="g4" id="gkinds" style="margin-bottom:12px">'+["def","sup","mnt","exc"].map(function(k){var a=GAP.filter(function(g){return g.k==k;}),o=a.filter(function(g){return !gdone(g);});
+ var sub={};o.forEach(function(g){sub[g.why]=(sub[g.why]||0)+1;});
+ return '<div class="pnl gk'+(GK==k?" on":"")+'" onclick="gset(\'GK\',GK==\''+k+'\'?\'all\':\''+k+'\')"><div class="row"><b class="h2">'+GKN[k]+'</b><span class="sp"></span><b style="font-size:22px">'+o.length+'</b></div><div class="xs t3" style="margin-top:2px">'+GKD[k]+'</div>'+
+  '<div class="sm" style="margin-top:6px">'+(Object.keys(sub).map(function(w){return w+' '+sub[w];}).join(" · ")||"无")+'</div><div class="xs" style="margin-top:6px;color:var(--tx2)">补法：'+GKR[k]+'</div><div class="xs t3">影响：'+GKM[k]+'</div></div>';}).join("")+'</div>';}
+
+function gtree(){var h='<div class="pnl gtree"><div class="cap" style="margin-bottom:6px">本体 · 12 统一控制域</div><div class="xs t3" style="margin-bottom:6px">点开按域筛；点数 = 未关闭缺口</div>';
+ h+='<div class="'+(GD<0?"on":"")+'" onclick="gset(\'GD\',-1)">全部域</div>';
+ K_DOM.forEach(function(d,i){var n=GAP.filter(function(g){return g.d==i&&!gdone(g)&&(GP=="all"||g.p==GP);}).length;
+  var dots=["SOC","IRE"].map(function(p){var s=K_cst(p,i);return '<i class="l l-'+({k:"k",y:"y",r:"r"}[s]||"g")+'" title="'+p+'：'+K_STN[s]+'"></i>';}).join("");
+  h+='<div class="'+(GD==i?"on":"")+(n?"":" t3")+'" onclick="gset(\'GD\','+i+')"><span>'+dots+'</span>'+(i+1)+' '+d+(n?'<b class="mono">'+n+'</b>':'')+'</div>';});
+ return h+'<div class="xs t3" style="margin-top:8px">两点 = SOC / IRE 格子状态，与热力图一致</div></div>';}
+
+function gfix(){var L=gfilter(),o=gopen();
+ var h='<div class="pnl" style="margin-bottom:12px"><div class="flt"><span class="cap">产品</span>'+fbtn("GP","all","全部")+fbtn("GP","SOC","SOC")+fbtn("GP","IRE","IRE")+
+  '<span class="cap" style="margin-left:12px">现在轮到</span>'+fbtn("GO","all","全部")+fbtn("GO","h","人",o.filter(function(g){return gown(g)=="h";}).length)+fbtn("GO","a","Agent / 平台",o.filter(function(g){var w=gown(g);return w=="a"||w=="def";}).length)+fbtn("GO","blk","有卡点",o.filter(function(g){return g.blk;}).length)+fbtn("GO","done","已补",GAP.length-o.length)+
+  (GK!="all"?'<span class="sp"></span>'+K_ch("类别："+GKN[GK],"c")+'<button class="btnt" onclick="gset(\'GK\',\'all\')">清除</button>':"")+'</div></div>';
+ h+='<div class="g2" style="grid-template-columns:230px minmax(0,1fr)">'+gtree()+'<div class="pnl flat"><table id="gtbl"><tr><th>缺口在本体上的位置（检查点 · 知识层 · 适用范围）</th><th>原因</th><th>受益章节</th><th>排序值</th><th>补齐路径 · 现在轮到</th><th>预计</th><th>卡点</th></tr>';
+ var DM={};L.forEach(function(g){DM[g.d]=Math.max(DM[g.d]||0,gdone(g)?-1:g.s);});var last=-1;L.sort(function(x,y){return DM[y.d]-DM[x.d]||x.d-y.d||y.s-x.s;}).forEach(function(g){var s=gstep(g),dn=gdone(g);
+  if(g.d!=last){last=g.d;h+='<tr class="gdh"><td colspan="7">'+(g.d+1)+' '+K_DOM[g.d]+'</td></tr>';}
+  h+='<tr id="gap-'+g.id+'" class="'+(dn?"gdn":"")+'" onclick="gdrw(\''+g.id+'\')" style="cursor:pointer"><td><div class="sm"><b>'+g.cp+'</b> · '+g.ly+' · '+g.sc+'</div><div class="xs t3">'+g.p+' · '+g.ctl+' · 要/有 '+gv(g,"have")+'</div></td><td>'+gchip(g)+'<div class="xs t3" style="margin-top:2px">'+GKN[g.k]+'</div></td><td class="xs">'+g.ch+'</td><td class="mono">'+g.s.toFixed(1)+'</td>'+
+   '<td>'+gpath(g)+'<div class="xs" style="margin-top:3px">'+(dn?K_ch("已补 · 格子变好","k"):s[0]+' · '+gwho(s))+'</div></td><td class="mono xs">'+(dn?"—":g.eta)+'</td><td class="xs" style="color:var(--'+(g.blk&&!dn?"amber":"tx3")+')">'+(g.blk&&!dn?g.blk:"—")+'</td></tr>';});
+ if(!L.length)h+='<tr><td colspan="7" class="t3">没有符合条件的缺口</td></tr>';
+ h+='</table></div></div>';
+ h+='<div style="margin-top:12px">'+K_dn("域按最紧迫缺口排在前面，域内按排序值。排序值 = 紧迫度 ÷ 预估工时（紧迫度 = 受益章节严重度 × 近期需求 3/2/1，商机减半）。人要做的那一步已作为卡片进 TA 的“我的任务”，本页不另派活；卡点由程序判定（超预计、工时排不上、拿不到原件、规则冲突），出现即生成例外卡给知识管理员或负责人。")+'</div>';
+ return h;}
+
+/* 计划与进展：达标预测 + 排期 + 漏斗 + 收敛 + 采集批次 */
+function gday(s){var m=/^(\d\d)-(\d\d)$/.exec(s);if(!m)return null;var mo=+m[1],d=+m[2];return mo==12?d-31:mo==1?d:mo==2?31+d:mo==11?d-61:null;}
+function gforecast(){var w=900,hh=210,x0=36,x1=w-12,y=function(v){return hh-24-(v-40)*(hh-40)/35;},X=function(day){return x0+(day+30)*(x1-x0)/(57+30);};
+ var nv=K_nearV(),pts=[];for(var i=0;i<=30;i++){var v=i<21?40+i*0.55+(i%4==0?-1:0):51+(i-21)*0.8;if(i==30)v=nv;pts.push(X(i-22).toFixed(1)+","+y(v).toFixed(1));}
+ var M=[[12,nv+2,"实践认可 · 事件响应可写"],[14,nv+3,"本体变更"],[21,nv+5,"IRE 裁决"],[27,nv+7,"连续性认可"],[36,nv+10,"IRE 电力依据 + 域复核"],[50,70,"槽位定义 + 原件"]];
+ var pl=[X(8).toFixed(1)+","+y(nv).toFixed(1)].concat(M.map(function(m){return X(m[0]).toFixed(1)+","+y(m[1]).toFixed(1);}));
+ var s='<svg viewBox="0 0 '+w+' '+hh+'" style="width:100%;height:auto;display:block"><line x1="'+x0+'" x2="'+x1+'" y1="'+y(70)+'" y2="'+y(70)+'" stroke="var(--ok)" stroke-dasharray="3 4"/><text x="'+(x0+2)+'" y="'+(y(70)-4)+'" fill="var(--ok)" font-size="10">70% 验收线</text>'+
+  '<line x1="'+X(8)+'" x2="'+X(8)+'" y1="10" y2="'+(hh-20)+'" stroke="var(--tx3)" stroke-dasharray="2 3"/><text x="'+(X(8)+3)+'" y="18" fill="var(--tx3)" font-size="10">今天 01-08</text>'+
+  [[16,"BANK-A 开工"],[36,"⑫ 第 6 章起草"],[52,"GRID-B 商机"]].map(function(p){return '<line x1="'+X(p[0])+'" x2="'+X(p[0])+'" y1="24" y2="'+(hh-20)+'" stroke="var(--vio)" stroke-dasharray="2 3" opacity=".7"/><text x="'+(X(p[0])+3)+'" y="'+(hh-24)+'" fill="var(--vio)" font-size="10">'+p[1]+'</text>';}).join("")+
+  '<polyline points="'+pts.join(" ")+'" fill="none" stroke="var(--amber)" stroke-width="2"/><polyline points="'+pl.join(" ")+'" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-dasharray="6 4"/>'+
+  M.map(function(m,i){return '<circle cx="'+X(m[0])+'" cy="'+y(m[1])+'" r="8" fill="var(--s1)" stroke="var(--cyan)"/><text x="'+X(m[0])+'" y="'+(y(m[1])+3.5)+'" fill="var(--cyan)" font-size="10" text-anchor="middle">'+(i+1)+'</text>';}).join("")+
+  ["12-10","12-24","01-08","01-22","02-05","02-19"].map(function(t){return '<text x="'+X(gday(t))+'" y="'+(hh-6)+'" fill="var(--tx3)" font-size="10" text-anchor="middle">'+t+'</text>';}).join("")+'</svg>';
+ return '<div class="pnl" id="gfc"><div class="row"><b class="h2">达标预测 · 近期可写率</b><span class="xs t3">实线 实际（与总览走势同一条）· 虚线 按补齐计划 · 紫线 项目节点</span><span class="sp"></span>'+K_ch("预计 2 月中下旬达 70%","y")+'</div>'+s+'<div class="row xs" style="gap:4px 14px;margin:2px 0 4px">'+M.map(function(m,i){return '<span><b class="mono" style="color:var(--cyan)">'+(i+1)+'</b> '+(["01-12","01-14","01-21","01-27","02-05","02-19"][i])+' '+m[2]+'</span>';}).join("")+'</div><div class="xs t3">每个计划点 = 一组缺口补齐、格子重算；计划点延误，预测线自动后移，区间在数据满 4 周后给出</div></div>';}
+function ggantt(){var L=gopen().filter(function(g){return gday(g.eta)!=null;}).sort(function(x,y){return gday(x.eta)-gday(y.eta);}),D0=-3,D1=52,X=function(d){return Math.max(0,Math.min(100,(d-D0)*100/(D1-D0)));};
+ var h='<div class="pnl" id="ggantt" style="margin-top:12px"><div class="row"><b class="h2">补齐排期</b><span class="xs t3">一行一个缺口 · 橙 = 现在轮到人 · 青 = Agent / 平台 · 竖线 = 今天和项目节点</span></div><div class="gg">';
+ h+='<div class="ggh"><span></span><div>'+["01-05","01-12","01-19","01-26","02-02","02-09","02-16"].map(function(t){return '<span style="left:'+X(gday(t))+'%">'+t+'</span>';}).join("")+'</div></div>';
+ L.forEach(function(g){var a=gday(g.st);a=a==null?gday("01-08"):a;var b=gday(g.eta),o=gown(g);
+  h+='<div class="ggr" onclick="gdrw(\''+g.id+'\')"><span class="xs">'+g.p+' · '+g.cp+' · '+g.ly+'</span><div><i class="tl" style="left:'+X(8)+'%"></i><i class="tl v" style="left:'+X(16)+'%"></i><i class="tl v" style="left:'+X(36)+'%"></i><b class="'+(o=="h"?"h":"a")+(g.blk?" bk":"")+'" style="left:'+X(a)+'%;width:'+Math.max(1.5,X(b)-X(a))+'%"></b><em style="left:'+(X(b)+0.8)+'%">'+g.eta+(g.blk?" ⚠":"")+'</em></div></div>';});
+ var U=gopen().filter(function(g){return gday(g.eta)==null;});
+ if(U.length)h+='<div class="xs t3" style="margin-top:8px">未排期：'+U.map(function(g){return g.p+' · '+g.cp+'（'+g.eta+(g.blk?"，"+g.blk:"")+'）';}).join("；")+'</div>';
+ return h+'</div></div>';}
+function gplan(){var o=gopen(),FN=[["发现",GAP.length+5],["已排期",GAP.length+5-o.filter(function(g){return gday(g.eta)==null;}).length],["在补",o.filter(function(g){return g.at()>0;}).length],["等人",o.filter(function(g){return gown(g)=="h";}).length],["已补（格子变好）",GAP.length-o.length+5]];
+ var h='<div class="g2"><div>'+gforecast()+ggantt()+'</div><div class="col">';
+ h+='<div class="pnl" id="funnel"><b class="h2">补齐漏斗</b><div class="xs t3" style="margin:2px 0 8px">本月 · 格子确实变好才算“已补”</div>'+FN.map(function(f){return '<div class="row xs" style="margin-top:4px"><span style="width:96px">'+f[0]+'</span><div class="bar" style="flex:1;height:10px"><i style="width:'+(f[1]*100/FN[0][1])+'%;background:var(--cyan)"></i></div><b class="mono" style="width:24px;text-align:right">'+f[1]+'</b></div>';}).join("")+'</div>';
+ h+='<div class="pnl" id="cum"><b class="h2">收敛还是变多</b><div class="xs t3">近 8 周累计 · 实线新增 · 虚线关闭</div>'+K_cum()+'</div>';
+ h+='<div class="pnl"><b class="h2">本周节奏</b><table style="margin-top:6px"><tr><th></th><th>计划</th><th>实际</th></tr><tr><td class="xs">关闭缺口</td><td class="mono">5</td><td class="mono">'+(GAP.length-o.length)+'</td></tr><tr><td class="xs">专家工时</td><td class="mono">16 h</td><td class="mono">16 h</td></tr><tr><td class="xs">采集回传</td><td class="mono">9 条</td><td class="mono">'+(K_ST?9:6)+' 条</td></tr></table></div>';
+ h+='<details class="pnl"><summary class="h2" style="cursor:pointer">采集批次（3）</summary><table style="margin-top:6px"><tr><th>批次</th><th>条数</th><th>回传</th><th>发布</th></tr><tr><td class="mono xs">B-0105</td><td class="mono">14</td><td class="mono">14</td><td class="mono">11</td></tr><tr><td class="mono xs">B-0107</td><td class="mono">9</td><td class="mono">8</td><td class="mono">7</td></tr><tr><td class="mono xs">B-0108</td><td class="mono">6</td><td class="mono">'+(K_ST?6:0)+'</td><td class="mono">'+(K_ST?5:0)+'</td></tr></table><div class="xs t3" style="margin-top:6px">过程明细（核哈希、拒收原因）在 运行与审计</div></details>';
+ return h+'</div></div>';}
+
+/* 人与 Agent：每一步落到谁；人的事以卡片进“我的任务”，Agent 只给结果 */
+var GPPL=[["陈岩","知识专家","ex","每周上限 16 小时（12-06）",function(){return K_ST==3?44:100;}],["许晴 / 林舟","顾问 / 项目经理","gw","投料、确认标签",null],["沈越","知识管理员","km","例外处置、本体变更会签",null],["负责人","业务负责人","ld","采购、取舍、规则冲突",null]];
+var GAGT=[["采集机","下载白名单内公开资料，回传核哈希"],["起草 Agent","起草槽位、条目、新版"],["审核 Agent","两家模型审、保鲜复审、比对推荐"],["聚类 Agent","挂不上的条目聚类、提议检查点"],["平台","发布、挂载、格子重算"]];
+function gwhoview(){var o=gopen();
+ var h='<div class="g2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div class="col"><div class="row"><b class="h2">人</b><span class="xs t3">只做 Agent 做不了的：认可公司经验、裁决、拍板、投料；每件都已是 TA 的任务卡</span></div>';
+ GPPL.forEach(function(p){var L=o.filter(function(g){var s=gstep(g);return s[1]=="h"&&s[2].indexOf(p[0].split(" ")[0])>=0;});
+  var W=o.filter(function(g){return g.path.some(function(s,i){return i>g.at()&&s[1]=="h"&&s[2].indexOf(p[0].split(" ")[0])>=0;});});
+  h+='<div class="pnl"><div class="row">'+(p[4]?K_ring(p[4](),p[4]()>=100?"amber":"tx2",56,p[4]()>=100?"满":"7/16"):'')+'<div><b>'+p[0]+'</b> <span class="xs t3">'+p[1]+' · '+p[3]+'</span><div class="xs t3">现在轮到 TA '+L.length+' 件 · 后续还要 TA '+W.length+' 件</div></div><span class="sp"></span><button class="btn" onclick="setUR(\''+p[2]+'\')">看 TA 的我的任务</button></div>'+
+   (L.length?'<div class="sm" style="margin-top:8px;line-height:1.9">'+L.map(function(g){return '<div class="row" style="cursor:pointer" onclick="gdrw(\''+g.id+'\')"><span class="l l-y"></span>'+gstep(g)[0]+'：'+g.p+' · '+g.cp+'<span class="sp"></span><span class="mono xs t3">'+g.eta+'</span></div>';}).join("")+'</div>':'')+'</div>';});
+ h+='</div><div class="col"><div class="row"><b class="h2">Agent 与平台</b><span class="xs t3">只看结果：在补几件、最晚何时、有无超期；过程在 运行与审计</span></div><div class="pnl flat"><table><tr><th>执行者</th><th>做什么</th><th>在补</th><th>最晚</th><th>异常</th></tr>';
+ GAGT.forEach(function(a){var L=o.filter(function(g){return gstep(g)[1]=="a"&&gstep(g)[2].indexOf(a[0])==0;}),B=L.filter(function(g){return g.blk;});
+  var e=L.map(function(g){return g.eta;}).filter(function(x){return gday(x)!=null;}).sort(function(x,y){return gday(y)-gday(x);})[0]||"—";
+  h+='<tr><td><b class="sm">'+a[0]+'</b></td><td class="xs t3">'+a[1]+'</td><td class="mono">'+L.length+'</td><td class="mono xs">'+e+'</td><td class="xs" style="color:var(--'+(B.length?"amber":"tx3")+')">'+(B.length?B.map(function(g){return g.blk;}).join("；"):"—")+'</td></tr>';});
+ h+='</table></div><div class="pnl"><b class="h2">例外怎么流转</b><table style="margin-top:6px"><tr><th>例外</th><th>谁判定</th><th>给谁</th></tr><tr><td class="xs">两家模型意见不一 / 做法冲突</td><td class="xs">审核 Agent</td><td class="xs">裁决卡 → 知识专家</td></tr><tr><td class="xs">标签置信 &lt; 0.8</td><td class="xs">程序</td><td class="xs">确认卡 → 提交人</td></tr><tr><td class="xs">疑似客户信息</td><td class="xs">脱敏 Agent</td><td class="xs">一步处置 → 知识管理员</td></tr><tr><td class="xs">超预计 2 天 / 工时排不上</td><td class="xs">程序</td><td class="xs">取舍卡 → 负责人</td></tr><tr><td class="xs">营销占比 &gt; 40% 等</td><td class="xs">程序</td><td class="xs">直接不收，只进周汇总</td></tr></table><div class="xs t3" style="margin-top:6px">本周入库 186 条：自动发布 84% · 认可卡 12% · 退回 4% · 抽检不通过 2%（门槛 5%）</div></div></div></div>';
+ return h;}
+
+K_P.order=function(){var h=K_head({crumb:"知识中心 › 健康总览 › 缺口与补齐",t:"缺口与补齐",s:"健康总览说哪里不健康；这里说缺什么、怎么补、谁在补、什么时候好。一个缺口 = 本体上一个槽位（检查点 × 知识层 × 适用范围）差的那一块",
+  a:'<div class="t3 xs" style="text-align:right">规则 <b class="mono t2">r1</b> · 快照 <span class="mono">S-20270108</span><br>范围：银行、电力 · SOC、IRE · 中国大陆</div>'});
+ h+=galign()+gkinds();
+ h+='<div class="tabs" id="gtabs">'+[["fix","补齐方案"],["plan","计划与进展"],["who","人与 Agent"]].map(function(t){return '<div class="tab'+(GV==t[0]?" on":"")+'" onclick="gset(\'GV\',\''+t[0]+'\')">'+t[1]+'</div>';}).join("")+'</div>';
+ h+=GV=="plan"?gplan():GV=="who"?gwhoview():gfix();
+ return h;};
+/* 原三个下钻页收进本页：本体与槽位 → 需求未定义 + 抽屉；待挂载池 → 有料挂不上；知识审批 → 审核例外 */
+var GREDIR={onto:"def",pool:"mnt",review:"exc"};
+var _go49g=go;go=function(id,tab,f){if(GREDIR[id]){GK=GREDIR[id];GV="fix";id="order";}_go49g(id,tab,f);};
+
+/* 缺口抽屉：本体位置、槽位明细、补齐方案（每一步落到人或 Agent） */
+function gdrw(id){var g=GAP.filter(function(x){return x.id==id;})[0],k=g.at(),dn=gdone(g);document.body.classList.remove("ai");
+ var h='<div class="row"><b class="h2">'+g.p+' × '+K_DOM[g.d]+'</b><span class="sp"></span><button class="btnt" onclick="K_closeDrw()">关闭</button></div>';
+ h+='<div class="xs t3">本体位置：统一控制域 '+(g.d+1)+' '+K_DOM[g.d]+' › '+g.ctl+' › '+g.cp+'</div>';
+ h+='<div class="row">'+gchip(g)+K_ch(GKN[g.k],"n")+'<span class="xs t3">'+g.ly+' · '+g.sc+' · 要/有 '+gv(g,"have")+'</span></div>';
+ if(g.d==9&&g.p=="SOC"&&(g.id=="g1"||g.id=="g2"||g.id=="g3"||g.id=="g15"))h+='<div><div class="cap" style="margin-bottom:4px">本检查点的槽位（检查点 × 知识层 × 适用范围）</div><table><tr><th>层</th><th>要什么</th><th>范围</th><th>挂载</th><th>状态</th></tr>'+
+  '<tr><td>依据</td><td class="xs">条款清单</td><td class="xs">银行</td><td class="mono xs">'+(K_ST?7:4)+'/7</td><td>'+K_ch(K_ST?"可用":"缺 · 没有",K_ST?"k":"r")+'</td></tr>'+
+  '<tr><td>依据</td><td class="xs">GB/T 20986 原件</td><td class="xs">通用</td><td class="mono xs">'+(K_DONE.buy?1:0)+'/1</td><td>'+K_ch(K_DONE.buy?"可用":"缺 · 等采购",K_DONE.buy?"k":"r")+'</td></tr>'+
+  '<tr><td>方法</td><td class="xs">分级模板、映射</td><td class="xs">通用</td><td class="mono xs">2/2</td><td>'+K_ch("可用","k")+'</td></tr>'+
+  '<tr><td>实践</td><td class="xs">公司做法（必填）</td><td class="xs">银行</td><td class="mono xs">'+(K_ST>=2?"1/1":"0/1")+'</td><td>'+K_ch(K_ST==3?"可用":K_ST==2?"待认可":K_ST?"AI 基线":"缺 · 没有",K_ST==3?"k":K_ST?"y":"r")+'</td></tr></table></div>';
+ if(g.k=="mnt")h+='<div><div class="cap" style="margin-bottom:4px">池里的条目</div><div class="xs" style="line-height:1.9">'+(g.id=="g12"?"事件报告时限对照表（投料）· 最接近 SOC.IR.03 · 0.61<br>监管通报时限摘要（采集）· SOC.IR.05 · 0.58"+(K_ST>=2?"<br>值班升级时限（投料）· IRE.RS.02 · 0.55":""):"机房巡检记录模板 · 无接近挂点 · 在池 52 天")+'</div></div>';
+ h+='<div><div class="cap" style="margin-bottom:6px">补齐方案</div><div class="gsteps">'+g.path.map(function(s,i){var st=i<k?"ok":i==k?"on":"";return '<div class="'+st+'"><i></i><div><b class="sm">'+s[0]+'</b><div class="xs">'+gwho(s)+(i==k&&!dn?' · <span style="color:var(--amber)">现在轮到</span>':'')+(i<k?' · 已完成':'')+'</div></div></div>';}).join("")+'</div></div>';
+ h+='<table><tr><td class="xs t3">受益章节</td><td class="xs">'+g.ch+'</td></tr><tr><td class="xs t3">排序值</td><td class="mono xs">'+g.s.toFixed(1)+'</td></tr><tr><td class="xs t3">开始 · 预计</td><td class="mono xs">'+g.st+' → '+(dn?"已补":g.eta)+'</td></tr><tr><td class="xs t3">已等</td><td class="mono xs">'+g.wt+' 天</td></tr><tr><td class="xs t3">补齐后</td><td class="xs">'+g.eff+'</td></tr>'+(g.blk&&!dn?'<tr><td class="xs t3">卡点</td><td class="xs" style="color:var(--amber)">'+g.blk+'</td></tr>':'')+'</table>';
+ var s=gstep(g),goT=gv(g,"go"),gr=gv(g,"gr")||[];
+ if(!dn&&s[1]=="h"&&goT)h+='<div class="tk" style="grid-template-columns:1fr auto;margin:0"><div><b class="sm">'+s[0]+'</b><div class="xs t3">已在 '+s[2]+' 的“我的任务”</div></div>'+(gr.indexOf(UR)>=0||UR=="ld"?'<button class="btnp" onclick="K_closeDrw();'+(goT.indexOf("m:")==0?"K_om(\'"+goT.slice(2)+"\')":"go(\'"+goT+"\')")+'">去处理</button>':'<button class="btn" onclick="toast(\'已提醒 '+s[2]+'\')">提醒</button>')+'</div>';
+ else if(!dn)h+='<div class="tip sm">现在轮到 Agent / 平台，不需要人做；超预计会自动出卡。</div>';
+ h+=K_dn("对齐：本缺口的状态同时出现在健康总览格子、项目 ② 知识预检和交付件工作台目录的小点，同一份对账（B70 快照）。");
+ Q("#kdrw").innerHTML=h;Q("#kdrw").classList.add("on");}
+/* 健康总览格子抽屉底部加“看补齐方案” */
+var _koc49=K_openCell;K_openCell=function(p,d){_koc49(p,d);var n=GAP.filter(function(g){return g.p==p&&g.d==d&&!gdone(g);}).length;
+ if(n)Q("#kdrw").insertAdjacentHTML("beforeend",'<button class="btn" onclick="K_closeDrw();GP=\''+p+'\';GD='+d+';GK=\'all\';GO=\'all\';GV=\'fix\';go(\'order\')">看本格 '+n+' 个缺口的补齐方案 →</button>');};
+K_MD.buy=function(){return ["决定采购 · GB/T 20986 原件",'<div class="sm t2">付费标准，采集机拿不到原件。不买：依据层停在 94%，低于 95% 门槛，横幅不消；该条款只能引用摘录。买：入库后自动审核发布。</div>','同意采购','K_DONE.buy=1;toast("已记录：采购后入库，依据层预计 95%");go(cur)'];};
+K_MD.x5=function(){return ["待挂载池 60 天到期怎么处理（冲突 X5）",'<div class="sm t2">v3.2 写“降为普通参考”，总成 3.1 写“60 天内遇到匹配缺口自动挂上”。建议：60 天内自动挂上，到期降为普通参考，两条合并。</div>','按建议合并','K_DONE.x5=1;toast("已记录决定，进对齐基线变更单");go(cur)'];};
 
 (function boot(){
  var q={};location.search.replace(/^\?/,"").split("&").forEach(function(s){var a=s.split("=");if(a[0])q[a[0]]=decodeURIComponent(a[1]||"");});
