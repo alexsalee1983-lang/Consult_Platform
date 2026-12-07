@@ -268,3 +268,38 @@ def test_pool_entries_and_admin_links_item_from_candidates():
         assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": [y]}).status_code == 403
     finally:
         c.__exit__(None, None, None)
+
+
+def test_expert_pool_only_own_products():
+    """#911 / v4 F15：知识专家可进待挂载池，但只列、只能挂本专业（专家档案里的产品）；没填档案不限；管理员看全部。"""
+    from app.models import KbExpertProfile
+    x = _codes()[-7]
+    soc = _flagged([(x, "中")])
+    ire = _published(product="IRE")
+    with SessionLocal() as db:
+        item = db.scalar(select(KbItem).where(KbItem.import_key == ire))
+        db.add(KbReview(version_id=item.current_version_id, reviewer=control_link.REVIEWER,
+                        review_role=control_link.ROLE, decision="flag", comment="测试",
+                        findings={"linked": [], "candidates": [{"id": x, "confidence": "中"}]}))
+        db.commit()
+    expert = create_user(("knowledge_expert",))
+    with SessionLocal() as db:
+        db.add(KbExpertProfile(username=expert[0], products=["IRE"], industries=[]))
+        db.commit()
+    c = logged_in_client(app, expert)
+    try:
+        es = c.get("/api/kb/health/link-pool").json()["entries"]
+        docs = {e["doc_id"] for e in es}
+        assert _doc(ire) in docs and _doc(soc) not in docs and {e["product"] for e in es} == {"IRE"}
+        with SessionLocal() as db:
+            vid = db.scalar(select(KbItem.current_version_id).where(KbItem.import_key == soc))
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": [x]}).status_code == 404
+    finally:
+        c.__exit__(None, None, None)
+    free = create_user(("knowledge_expert",))
+    c = logged_in_client(app, free)
+    try:
+        docs = {e["doc_id"] for e in c.get("/api/kb/health/link-pool").json()["entries"]}
+        assert {_doc(ire), _doc(soc)} <= docs
+    finally:
+        c.__exit__(None, None, None)

@@ -423,7 +423,6 @@ export const api = {
   kbDecideProposal: (id, decision) => request(`/api/kb/health/discovery/proposals/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbApproveSlotChange: (id, reason) => request(`/api/kb/health/discovery/changes/${id}/approve`, { method: "POST", body: JSON.stringify({ reason }) }),
   kbLinkPool: () => request("/api/kb/health/link-pool"),
-  kbLinkPoolItem: (vid, control_ids) => request(`/api/kb/health/link-pool/items/${vid}`, { method: "POST", body: JSON.stringify({ control_ids }) }),   // #911
   // #857：槽位认可、12 统一域复核（知识专家）
   kbSignoff: () => request("/api/kb/signoff"),
   kbSignSlots: (id, items) => request(`/api/kb/signoff/cards/${id}`, { method: "POST", body: JSON.stringify({ items }) }),

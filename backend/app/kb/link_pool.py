@@ -30,7 +30,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..models import AuditLog, KbControl, KbControlCheckpoint, KbItem, KbItemLabel, KbReview, KbVersion, User
+from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
+from ..models import (AuditLog, KbControl, KbControlCheckpoint, KbExpertProfile, KbItem, KbItemLabel, KbReview, KbVersion,
+                      User)
 from . import control_link, controls, labels
 
 CLUSTER_MIN = 3
@@ -124,12 +126,22 @@ def summary(db: Session) -> dict[str, Any]:
             "oldest": min((e["since"] for e in rows), default=None)}
 
 
-def listing(db: Session) -> dict[str, Any]:
+def scope(db: Session, user: User | None) -> set[str] | None:
+    """v4 F15：知识专家只看、只挂本专业（专家档案的产品）；知识管理员、没填档案的专家不限（None）。"""
+    if user is None or KNOWLEDGE_ADMIN in roles_of(db, user.id):
+        return None
+    p = db.scalar(select(KbExpertProfile).where(KbExpertProfile.username == user.username))
+    return set(p.products) if p and p.products else None
+
+
+def listing(db: Session, user: User | None = None) -> dict[str, Any]:
     s = summary(db)
+    mine = scope(db, user)
     cards = [{k: c[k] for k in ("ref_id", "product", "control", "control_name", "kind", "size", "reason", "mapping",
-                                "examples", "titles")} | {"title": _title(c)} for c in clusters(db)]
+                                "examples", "titles")} | {"title": _title(c)} for c in clusters(db)
+             if mine is None or c["product"] in mine]
     entries = [{k: e[k] for k in ("version_id", "doc_id", "product", "title", "candidates")}
-               for e in pool(db)[:ENTRY_LIMIT]]
+               for e in pool(db) if mine is None or e["product"] in mine][:ENTRY_LIMIT]
     return {"pool": s | {"oldest": s["oldest"].isoformat() if s["oldest"] else None}, "cards": cards,
             "entries": entries}
 
@@ -137,7 +149,8 @@ def listing(db: Session) -> dict[str, Any]:
 def link(db: Session, user: User, version_id: int, control_ids: list[str]) -> dict[str, Any]:
     """#911：待挂载池逐条确认（按人工写的算，换版重挂不动）；挂上后条目自然出池。"""
     r = next((x for x in control_link.exceptions(db, POOL_LIMIT) if x.version_id == version_id), None)
-    if r is None:
+    mine = scope(db, user)
+    if r is None or (mine is not None and r.version.item.product not in mine):
         raise PoolError(404, "这条不在待挂载池里或已处理")
     ids = list(dict.fromkeys(str(c).strip().upper() for c in control_ids if str(c).strip()))
     if not ids:

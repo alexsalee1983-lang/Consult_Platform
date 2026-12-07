@@ -83,8 +83,8 @@ class OntologyIn(BaseModel):
 
 
 @router.get("/health/link-pool", dependencies=_KB)
-def get_link_pool(db: Session = Depends(get_db)) -> dict:
-    return link_pool.listing(db)
+def get_link_pool(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return link_pool.listing(db, user)
 
 
 class PoolLinkIn(BaseModel):
