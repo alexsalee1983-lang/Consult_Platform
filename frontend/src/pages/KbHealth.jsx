@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router";
 import { isKnowledge, useAuth } from "../auth.jsx";
 import { TopBar } from "../components/common.jsx";
 import KbHealthOverview from "./KbHealthOverview.jsx";
+import KbLinkPool from "./KbLinkPool.jsx";
 import KbMap from "./KbMap.jsx";
 import KbRuleCards from "./KbRuleCards.jsx";
 import KbUsage from "./KbUsage.jsx";
@@ -36,6 +37,8 @@ export default function KbHealth() {
       {/* 六期 B72、B73：四类卡的处理入口只在从我的任务点进来（?discovery=1）时展开；平时首屏只放一个计数小块（#905） */}
       {tab === "ready" && knowledge && <KbRuleCards summary={!params.get("discovery")} />}
       {tab === "ready" && <KbHealthOverview />}
+      {/* #911：待挂载池、本体变更卡从我的任务点进来（?pool=1）时以抽屉打开，就地处理 */}
+      {knowledge && params.get("pool") && <KbLinkPool onClose={() => { params.delete("pool"); setParams(params); }} />}
       {tab === "usage" && <KbUsage />}
     </>
   );

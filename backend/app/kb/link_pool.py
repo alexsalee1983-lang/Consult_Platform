@@ -39,6 +39,8 @@ EXAMPLES = 5
 STALE = control_link.STALE
 DECIDE_ACTION = "kb.ontology_change"
 RELINK_ACTION = "kb.control_relink"
+LINK_ACTION = "kb.pool_link"          # #911：知识管理员 / 知识专家在待挂载池逐条确认挂哪个控制项
+ENTRY_LIMIT = 50
 DECISIONS = {"accept": "认可", "dismiss": "不采纳"}
 LINK = "/kb/health?pool=1"
 _RANK = {"中": 0, "低": 1}
@@ -126,7 +128,31 @@ def listing(db: Session) -> dict[str, Any]:
     s = summary(db)
     cards = [{k: c[k] for k in ("ref_id", "product", "control", "control_name", "kind", "size", "reason", "mapping",
                                 "examples", "titles")} | {"title": _title(c)} for c in clusters(db)]
-    return {"pool": s | {"oldest": s["oldest"].isoformat() if s["oldest"] else None}, "cards": cards}
+    entries = [{k: e[k] for k in ("version_id", "doc_id", "product", "title", "candidates")}
+               for e in pool(db)[:ENTRY_LIMIT]]
+    return {"pool": s | {"oldest": s["oldest"].isoformat() if s["oldest"] else None}, "cards": cards,
+            "entries": entries}
+
+
+def link(db: Session, user: User, version_id: int, control_ids: list[str]) -> dict[str, Any]:
+    """#911：待挂载池逐条确认（按人工写的算，换版重挂不动）；挂上后条目自然出池。"""
+    r = next((x for x in control_link.exceptions(db, POOL_LIMIT) if x.version_id == version_id), None)
+    if r is None:
+        raise PoolError(404, "这条不在待挂载池里或已处理")
+    ids = list(dict.fromkeys(str(c).strip().upper() for c in control_ids if str(c).strip()))
+    if not ids:
+        raise PoolError(422, "至少选一个控制项")
+    codes = {c for c, _, _, _ in control_link._catalog()}
+    if any(c not in codes for c in ids):
+        raise PoolError(422, "控制项不在当前目录里")
+    item = r.version.item
+    item.control_ids = ids
+    labels.sync(db, item, source="manual")
+    db.commit()
+    audit.record(db, actor=user.username, action=LINK_ACTION, result="allowed", version=version_id,
+                 doc_id=item.doc_id, product=item.product, controls=ids,
+                 from_candidates=all(c in _cands(r) for c in ids))
+    return {"version_id": version_id, "doc_id": item.doc_id, "control_ids": ids}
 
 
 def decide(db: Session, user: User, ref_id: int, decision: str, objective: str = "") -> dict[str, Any]:

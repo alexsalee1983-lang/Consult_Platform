@@ -87,6 +87,20 @@ def get_link_pool(db: Session = Depends(get_db)) -> dict:
     return link_pool.listing(db)
 
 
+class PoolLinkIn(BaseModel):
+    control_ids: list[str] = Field(default_factory=list, max_length=10)
+
+
+@router.post("/health/link-pool/items/{version_id}", dependencies=_KB)
+def link_pool_item(version_id: int, body: PoolLinkIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    """#911：待挂载池逐条确认挂哪个控制项（知识管理员、知识专家）。"""
+    try:
+        return link_pool.link(db, user, version_id, body.control_ids)
+    except link_pool.PoolError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
 @router.post("/health/link-pool/cards/{ref_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
 def decide_ontology_change(ref_id: int, body: OntologyIn, db: Session = Depends(get_db),
                            user: User = Depends(current_user)) -> dict:
