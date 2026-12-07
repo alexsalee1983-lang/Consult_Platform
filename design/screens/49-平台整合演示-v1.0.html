@@ -504,6 +504,18 @@ table.frm{width:100%;border-collapse:collapse}table.frm td{padding:7px 6px;verti
 .chs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;margin-top:8px;font-size:12.5px}
 .kc{font-size:14px;line-height:1.6;color:var(--tx)}
 
+.gq{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--ln)}
+.gq span{display:flex;align-items:center;justify-content:center;gap:3px;height:28px;border-radius:6px;background:var(--s2);color:var(--tx2);font-size:12px;cursor:pointer}
+.gq span:hover{color:var(--tx);background:var(--s3)}
+.gq i,.pmg i{font-style:normal;font-size:10.5px;color:var(--amber);font-family:ui-monospace,Consolas,monospace}
+.pjs{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--ln2);border-radius:7px;cursor:pointer}
+.pjs b{font-size:14px}
+.pjmn{margin:4px 0;border:1px solid var(--ln2);border-radius:7px;background:var(--s2);padding:4px 0}
+.pjt{padding:4px 8px 6px}
+.pmg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 4px}
+.pmg span{display:flex;align-items:center;justify-content:center;gap:3px;height:26px;border-radius:6px;background:var(--s2);color:var(--tx2);font-size:12px;cursor:pointer}
+.pmg span.on{background:var(--s3);color:var(--tx);box-shadow:inset 0 0 0 1px var(--ln2)}
+
 /* ===== 知识中心页面样式（来自 48，限定在 .kc 内） ===== */
 .kc{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;
  --tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
@@ -3545,19 +3557,36 @@ P.tasks=function(){K_ROLE=UR;K_CUR="tasks";var u=USR[UR],A=mine(),cnt=[0,0,0,0];
 
 /* ---------- 左栏：一级模块按角色，只展开当前模块 ---------- */
 function inKC(id){return !!KCID[id]&&id!="kops"&&id!="psettings";}
-function rail(){var u=USR[UR],inP=inProj(cur),h='<div class="ph"><b>'+u.who+'</b><span class="xs t3">'+u.n+' · '+u.org+'</span></div>',n=topen();
- h+='<div class="ri m1'+(cur=="tasks"?" on":"")+'" data-go="tasks">我的任务<span class="sp"></span>'+(n?'<span class="rn">'+n+'</span>':'')+'</div>';
- h+='<div class="ri m1" onclick="ai()">顾问对话<span class="sp"></span><span class="rk">右侧抽屉</span></div>';
- if(u.proj){var op=inP||cur=="projects";
-  h+='<div class="ri m1'+(cur=="projects"?" on":"")+'" data-go="projects">'+(op?"▾ ":"▸ ")+'我的项目<span class="sp"></span><span class="rk">'+PJL.length+'</span></div>';
-  if(op)PJL.forEach(function(x){if(inP&&PROJ==x[0])h+='<div class="pjw">'+railProj()+'</div>';
-   else h+='<div class="ri m2" onclick="pjGo(\''+x[0]+'\',\'home\')">'+x[1]+'<span class="sp"></span><span class="rk">'+x[2]+'</span></div>';});}
- var kon=inKC(cur);
- h+='<div class="ri m1" data-go="'+u.kc[0][0]+'">'+(kon?"▾ ":"▸ ")+'知识中心</div>';
- if(kon){var cap=0;u.kc.forEach(function(x){if(x[2]&&!cap){cap=1;h+='<div class="rcap m2">从健康总览下钻</div>';}h+='<div class="ri '+(x[2]?"m3":"m2")+(cur==x[0]?" on":"")+'" data-go="'+x[0]+'">'+x[1]+'</div>';});}
- if(u.ops)h+='<div class="ri m1'+(cur=="kops"?" on":"")+'" data-go="kops">运行与审计</div>';
- Q("#rail").innerHTML=h;
+function rail(){var u=USR[UR],inP=inProj(cur),n=topen(),h='';
+ /* 项目内：上下文切换——全局模块收成一行紧凑入口，下面只放本项目导航 */
+ if(inP&&u.proj){
+  h+='<div class="gq"><span data-go="tasks" title="我的任务">任务'+(n?'<i>'+n+'</i>':'')+'</span><span onclick="ai()" title="顾问对话（右侧抽屉）">对话</span><span data-go="projects" title="我的项目">项目</span><span data-go="'+u.kc[0][0]+'" title="知识中心">知识</span></div>';
+  h+='<div class="pjs" onclick="pjMenu(event)"><span class="t3 xs">项目</span><b>'+proj().code+'</b><span class="sp"></span><span class="t3">▾</span></div><div id="pjm"></div>';
+  h+=railProj();Q("#rail").innerHTML=h;
+ }else{
+  h+='<div class="ri m1'+(cur=="tasks"?" on":"")+'" data-go="tasks">我的任务<span class="sp"></span>'+(n?'<span class="rn">'+n+'</span>':'')+'</div>';
+  h+='<div class="ri m1" onclick="ai()">顾问对话<span class="sp"></span><span class="rk">右侧抽屉</span></div>';
+  if(u.proj){var op=cur=="projects";
+   h+='<div class="ri m1'+(op?" on":"")+'" data-go="projects">我的项目<span class="sp"></span><span class="rk">'+PJL.length+'</span></div>';}
+  var kon=inKC(cur);
+  h+='<div class="ri m1" data-go="'+u.kc[0][0]+'">'+(kon?"▾ ":"▸ ")+'知识中心</div>';
+  if(kon)u.kc.forEach(function(x){h+='<div class="ri m2'+(cur==x[0]?" on":"")+'" data-go="'+x[0]+'">'+x[1]+'</div>';});
+  if(u.ops)h+='<div class="ri m1'+(cur=="kops"?" on":"")+'" data-go="kops">运行与审计</div>';
+  Q("#rail").innerHTML=h;}
  Q("#avb").textContent=u.i;Q("#avh").innerHTML='<b>'+u.who+'</b><div class="xs t3">'+u.n+' · '+u.org+'</div>';Q("#avro").textContent=u.ro?"只读":"";}
+function pjMenu(e){e.stopPropagation();var m=Q("#pjm");if(m.innerHTML){m.innerHTML="";return;}
+ m.innerHTML='<div class="pjmn">'+PJL.map(function(x){return '<div class="ri m2'+(PROJ==x[0]?" on":"")+'" onclick="pjGo(\''+x[0]+'\',\'home\')">'+x[1]+'<span class="sp"></span><span class="rk">'+x[2]+'</span></div>';}).join("")+'<div class="ri m2" data-go="projects">全部项目 →</div></div>';}
+/* 项目导航：去掉项目信息块与图例；项目管理收成一行小格 */
+railProj=function(){var p=proj();
+ var h='<div class="pjt xs t3">'+({lite:"轻量档",std:"标准档",deep:"深度档"})[TIER]+' · '+p.tier+'</div>';
+ h+='<div class="ri'+(cur=="home"?" on":"")+'" data-go="home">项目主页</div><div class="rcap">工序</div>';
+ NODES[TIER].forEach(function(n){var w=worst(n[3]);
+  h+='<div class="nd'+(openNode==n[0]?" open":"")+'" data-node="'+n[0]+'"><span class="car"><svg class=si><use href=#car></use></svg></span><span class="l '+LIGHT[w]+'" title="'+({ok:"完成",b:"进行",y:"等我",r:"逾期",g:"未就绪"}[w]||"")+'"></span>'+n[1]+'<span class="w">'+n[2]+'</span></div><div class="kids">';
+  n[3].forEach(function(x){h+='<div class="ri'+(cur==x[0]?" on":"")+'" data-go="'+x[0]+'"><span class="l '+LIGHT[ltOf(x[0])]+'"></span>'+x[1]+(OV[x[0]]=="reopen"||(SV=="reopen"&&!OV[x[0]])?'<span class="sp"></span><span class="xs" style="color:var(--vio)">v+1</span>':'')+'</div>';});
+  h+='</div>';});
+ h+='<div class="rcap">项目管理</div><div class="pmg">';
+ BOTTOM.slice(1).forEach(function(b){h+='<span class="'+(cur==b[0]?"on":"")+'" data-go="'+b[0]+'">'+b[1]+(b[0]=="change"&&PROJ=="A"?'<i>1</i>':'')+'</span>';});
+ return h+'</div>';};
 
 /* ---------- 路由：角色可见性；顾问对话只开抽屉 ---------- */
 var _go49=go;
