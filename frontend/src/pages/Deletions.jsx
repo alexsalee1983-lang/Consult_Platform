@@ -112,7 +112,7 @@ function Detail({ id, onChange }) {
 }
 
 // 咨询业务负责人：项目资料删除确认队列（M4 ②）
-export default function Deletions() {
+export default function Deletions({ embedded = false }) {
   const [filter, setFilter] = useState("open");
   const [rows, setRows] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -121,12 +121,15 @@ export default function Deletions() {
   const load = useCallback(() => api.deletions(filter).then(setRows).catch((e) => setError(e.message)), [filter]);
   useEffect(() => { load(); }, [load]);
 
+  const filterBtns = FILTERS.map(([k, v]) => (
+    <button key={k} className={k === filter ? "btnp sm" : "btn sm"} onClick={() => setFilter(k)}>{v}</button>));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="咨询业务负责人" title="项目资料删除">
-        {FILTERS.map(([k, v]) => (
-          <button key={k} className={k === filter ? "btnp sm" : "btn sm"} onClick={() => setFilter(k)}>{v}</button>))}
-      </TopBar>
+      {embedded ? (
+        <div className="row">{filterBtns}</div>
+      ) : (
+        <TopBar cap="咨询业务负责人" title="项目资料删除">{filterBtns}</TopBar>
+      )}
       <div className="sub">保留期到期由平台自动发起；客户书面要求提前删除由项目经理发起，10 个工作日内完成。发起人不能自己确认。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {rows && !rows.length && <section className="pnl pad sub">没有删除申请。</section>}

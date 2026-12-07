@@ -4,6 +4,8 @@ import { api, KIND_CLS, RETENTION, TIER } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { Loading, PhaseBar, TopBar } from "../components/common.jsx";
 import NewProject from "../components/NewProject.jsx";
+import Deletions from "./Deletions.jsx";
+import Portfolio from "./Portfolio.jsx";
 
 function ProjectCard({ p }) {
   const tier = TIER[p.tier] || TIER.standard;
@@ -40,7 +42,7 @@ function ProjectCard({ p }) {
   );
 }
 
-export default function Projects() {
+function ProjectList() {
   const { user } = useAuth();
   const [params] = useSearchParams();   // 项目栏“＋ 新建项目”带 ?new=1 进来直接打开立项（A37）
   const [creating, setCreating] = useState(params.get("new") === "1" && hasRole(user, "project_lead"));
@@ -58,8 +60,6 @@ export default function Projects() {
   return (
     <>
       <TopBar cap={`交付 · ${projects.length} 个进行中项目`} title="我的项目">
-        {/* 六期 A139：左栏不再单列项目总览；A140 改成页内“项目列表 / 项目总览”页签前，负责人先从这里进 */}
-        {hasRole(user, "project_lead") && <Link className="btn" to="/portfolio">项目总览</Link>}
         {hasRole(user, "project_lead")
           ? <button className="btnp" disabled={creating} onClick={() => setCreating(true)}>＋ 新建项目</button>
           : <button className="btnp" disabled title="立项需要“咨询业务负责人”角色">＋ 新建项目</button>}
@@ -84,6 +84,36 @@ export default function Projects() {
           </ul>
         </section>
       </div>
+    </>
+  );
+}
+
+// 六期 A140：我的项目两页签。项目总览只给咨询业务负责人，资料删除记录是项目总览里的子页签；
+// 旧地址 /portfolio、/deletions 由 App.jsx 转到 ?tab=overview、?tab=deletions
+export default function Projects() {
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const lead = hasRole(user, "project_lead");
+  const q = params.get("tab");
+  const tab = lead && (q === "overview" || q === "deletions") ? "overview" : "list";
+  const sub = lead && q === "deletions" ? "deletions" : "overview";
+  const go = (t) => setParams(t === "list" ? {} : { tab: t });
+  return (
+    <>
+      <div className="tabs" role="tablist" style={{ marginBottom: 12 }}>
+        {[["list", "项目列表"], lead && ["overview", "项目总览"]].filter(Boolean).map(([k, v]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => go(k)}>{v}</button>))}
+      </div>
+      {tab === "list" && <ProjectList />}
+      {tab === "overview" && (
+        <>
+          <div className="tabs" role="tablist" aria-label="项目总览子页签" style={{ marginBottom: 12 }}>
+            {[["overview", "项目总览"], ["deletions", "资料删除记录"]].map(([k, v]) => (
+              <button key={k} type="button" role="tab" aria-selected={sub === k} className={sub === k ? "on" : ""} onClick={() => go(k)}>{v}</button>))}
+          </div>
+          {sub === "overview" ? <Portfolio embedded /> : <Deletions embedded />}
+        </>
+      )}
     </>
   );
 }
