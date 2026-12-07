@@ -26,6 +26,7 @@ import KbPoison from "./pages/KbPoison.jsx";
 import KbSignoff from "./pages/KbSignoff.jsx";
 import KbExtraction from "./pages/KbExtraction.jsx";
 import Login from "./pages/Login.jsx";
+import TaskBack from "./components/TaskBack.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
@@ -41,7 +42,7 @@ function Shell() {
     <RequireAuth>
       <div className="layout">
         <Sidebar />
-        <main className="content"><Outlet /></main>
+        <main className="content"><TaskBack /><Outlet /></main>
       </div>
     </RequireAuth>
   );

@@ -3,11 +3,14 @@
 GET  /api/my-tasks          各类待办合一（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
                             排序值 = 紧迫度 ÷ 预估工时（项目、知识同一口径），超出每日额度的折叠
 GET  /api/my-tasks/meetings  六期 A174：本周客户会（本人所在项目、主计划会议节点预计日落在本周），点项进对应会议节点
+GET  /api/my-tasks/locate   六期 F2（F10）：不在本人清单里的卡在谁那里（只答知识侧派给谁的显示名，项目卡不外露）
 GET  /api/my-tasks/group    五期 A64③“全组”：知识侧待办的全组表（派给谁、等了几天），只给知识专家 / 知识管理员
 POST /api/my-tasks/return   退回一项（记退回事件、排队由 Agent 重写）；不在本人待办里的 404
 POST /api/my-tasks/trade    #791：负责人对“排不上，需取舍”卡做决定（加人 / 延期 / 放弃该章）；只给咨询业务负责人
 """
-from fastapi import APIRouter, Depends, HTTPException
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -68,6 +71,8 @@ class TaskOut(BaseModel):
     card: list[CardItem] = []  # 知识任务卡固定 5 项
     count: int = 1             # 五期 A93：同批次知识待办聚合，一张卡代表几条
     batch: str = ""
+    overdue: bool = False      # 六期 F2：已超时提醒或过了截止日（驾驶舱“本项目待办 · 逾期”）
+    part: int = 0              # 六期 F2（F31）：超 15 分钟的聚合卡拆份，第几份
 
 
 class KindOut(BaseModel):
@@ -106,6 +111,7 @@ class GroupRow(BaseModel):
     link: str
     assignee: str              # 派给谁；空 = 待派或该角色任一人可办
     impact: float
+    priority: float = 0.0      # 六期 F2（F03）：与“我的”同一排序值
     overdue: str               # 已提醒 / 已升级 / 空
     days: int                  # 已等天数
 
@@ -130,13 +136,15 @@ class ReturnOut(BaseModel):
 @router.get("", response_model=MyTasksOut)
 def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) -> MyTasksOut:
     s = mt.summary(db, user)
+    today = date.today()
     tasks = [TaskOut(kind=t.kind, ref_id=t.ref_id, title=t.title, link=t.link, project_code=t.project_code,
                      impact=t.impact, uncertainty=t.uncertainty, score=t.score, blocked=t.blocked, folded=t.folded,
-                     returnable=t.kind in mt.RETURNABLE and not t.blocked and t.count == 1,
+                     returnable=t.kind in mt.RETURNABLE and not t.blocked and t.count == 1 and not t.part,
                      fields=[FieldOut(**f) for f in t.fields], situation=t.situation, supplement=t.supplement,
                      action=t.action, impact_text=t.impact_text, minutes=t.minutes, layer=t.layer, group=t.group,
                      domain=t.domain, priority=t.priority, know_type=t.know_type,
-                     card=[CardItem(**x) for x in t.card()], count=t.count, batch=t.batch) for t in s["tasks"]]
+                     card=[CardItem(**x) for x in t.card()], count=t.count, batch=t.batch,
+                     overdue=t.overdue_on(today), part=t.part) for t in s["tasks"]]
     return MyTasksOut(quota=s["quota"], folded=s["folded"], weights=s["weights"],
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
@@ -153,6 +161,17 @@ def group_tasks(db: Session = Depends(get_db)) -> GroupOut:
     for r in rows:
         kinds[r.kind] = kinds.get(r.kind, 0) + 1
     return GroupOut(rows=rows, kinds=kinds)
+
+
+class LocateOut(BaseModel):
+    state: str                 # other 在别人那里 / none 已处理或不在你的待办里
+    who: str
+    title: str
+
+
+@router.get("/locate", response_model=LocateOut)
+def locate(kind: str = Query(max_length=32), ref_id: int = Query(ge=0), db: Session = Depends(get_db)) -> LocateOut:
+    return LocateOut(**mt.locate(db, kind, ref_id))
 
 
 @router.post("/return", response_model=ReturnOut, status_code=202)

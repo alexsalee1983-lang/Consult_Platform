@@ -52,6 +52,7 @@ PROTECTED = [
     ("POST", "/api/agent-md/BANK-A/unpin"),
     ("GET", "/api/my-tasks"),
     ("GET", "/api/my-tasks/group"),
+    ("GET", "/api/my-tasks/locate?kind=kb_gap&ref_id=1"),
     ("GET", "/api/my-tasks/meetings"),
     ("POST", "/api/my-tasks/return"),
     ("POST", "/api/my-tasks/trade"),

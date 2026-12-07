@@ -37,7 +37,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TypeVar
 from datetime import date, datetime, timedelta
 
@@ -200,6 +200,12 @@ class Task:
     tab: str = ""                                      # 审批队列页签，聚合卡的链接用
     projects: tuple[int, ...] = ()                     # #791：引用到该条目的在办项目（只用于计数，不外露代号）
     demand: int = 0                                    # #791：知识缺口有几个在做或即将开工的项目要用
+    late: bool = False                                 # 六期 F2：已超时提醒（确认卡、自评包、知识缺口），算逾期
+    part: int = 0                                      # 六期 F2（F31）：超 15 分钟的聚合卡拆成几份，第几份（0 = 未拆）
+
+    def overdue_on(self, today: date) -> bool:
+        """逾期：已超时提醒，或截止日已过。驾驶舱“本项目待办 · 逾期”按它数。"""
+        return self.late or (self.due is not None and self.due < today)
 
     @property
     def action(self) -> str:
@@ -264,6 +270,23 @@ def score(t: Task, w: Weights) -> float:
 
 
 LAYER_ORDER = {k: i for i, k in enumerate(LAYERS)}
+CARD_MAX_MINUTES = 15                                  # 六期 F2（F31）：一张卡的预计时长上限
+
+
+def split_long(tasks: list[Task]) -> list[Task]:
+    """F31：一张卡 ≤15 分钟。同批聚合卡（count > 1）超时长的按条数拆成几份，每份仍链到同一处，标“第 i/n 份”。
+    单条本身就超 15 分钟的（如统一域复核）不再拆，一份一条。"""
+    out: list[Task] = []
+    for t in tasks:
+        if t.count <= 1 or t.minutes <= CARD_MAX_MINUTES:
+            out.append(t)
+            continue
+        size = max(1, CARD_MAX_MINUTES // MINUTES.get(t.kind, 3))
+        sizes = [min(size, t.count - i) for i in range(0, t.count, size)]
+        for i, n in enumerate(sizes, 1):
+            out.append(replace(t, count=n, part=i, title=f"{t.title}（第 {i}/{len(sizes)} 份，{n} 条）",
+                               fields=list(t.fields)))
+    return out
 
 
 def rank(tasks: list[Task], w: Weights, today: date | None = None) -> list[Task]:
@@ -515,8 +538,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             code = codes[c.project_id]
             unsure = not c.recommendation                   # Agent 没给推荐 = 存疑
             tasks.append(Task(kind="confirmation", ref_id=c.id, title=c.title + REMIND_TEXT.get(c.remind_stage, ""),
-                              project_code=code, link=f"/project/{code}",
-                              impact=1 + bool(c.deliverable_code) + c.remind_stage,   # 四期 A31⑤：提醒、升级只提前排序
+                              project_code=code, link=f"/project/{code}?focus=card:{c.id}",   # 六期 F2：深链直达这张卡
+                              impact=1 + bool(c.deliverable_code) + c.remind_stage, late=c.remind_stage > 0,   # 四期 A31⑤：提醒、升级只提前排序
                               urgent=bool(c.deliverable_code) or c.remind_stage > 0,  # A84：卡着交付件或已超时
                               uncertainty=1.0 if unsure else 0.0, created_ts=_ts(c.created_at),
                               situation=f"{c.kind}：{c.reason}"[:80] if c.reason else c.kind,
@@ -531,10 +554,10 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             if sp.created_by != me and not (sp.remind_stage == 3 and sp.project_id in managed):
                 continue
             code = codes[sp.project_id]
-            tasks.append(Task(kind="selfeval", ref_id=sp.id, project_code=code, link=f"/project/{code}",
+            tasks.append(Task(kind="selfeval", ref_id=sp.id, project_code=code, link=f"/project/{code}/input#stage-prep",
                               title=f"客户自评包 {sp.code}（{sp.respondent_role}）{STAGE_TEXT[sp.remind_stage]}",
                               impact=2.0 if sp.remind_stage == 3 else 1.0, created_ts=_ts(sp.created_at),
-                              due=sp.due_date, urgent=sp.remind_stage == 3,
+                              due=sp.due_date, urgent=sp.remind_stage == 3, late=sp.remind_stage == 3,
                               fields=[_field("due_date", "截止日", sp.due_date.isoformat())]))
     if managed:
         for d in db.scalars(select(Deliverable).where(Deliverable.status == "review",
@@ -548,7 +571,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         today = date.today()
         for p, due in signback_reminders(db, managed, today):
             code = codes[p.id]
-            tasks.append(Task(kind="auth_signback", ref_id=p.id, project_code=code, link=f"/project/{code}",
+            tasks.append(Task(kind="auth_signback", ref_id=p.id, project_code=code,
+                              link=f"/project/{code}/input#stage-contract",
                               title=f"授权书承诺 {due.isoformat()} 签回，尚未签回", due=due, urgent=due < today,
                               impact=1.0, situation="客户资料入口在授权书签回前关闭",
                               impact_text="签回前不能导入客户资料、回收自评、录入访谈纪要",
@@ -600,7 +624,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     for g in gap_plan.tasks(db, user, roles):
         tasks.append(Task(kind="kb_gap", ref_id=g["ref_id"], title=g["title"], link=g["link"],
                           impact=1.0 + g["stage"] + min(g["demand"], 3) * 0.5, situation=g["situation"],
-                          created_ts=_ts(g["created_at"]), due=g["need_by"], urgent=g["stage"] > 0, demand=g["demand"],
+                          created_ts=_ts(g["created_at"]), due=g["need_by"], urgent=g["stage"] > 0, late=g["stage"] > 0,
+                          demand=g["demand"],
                           why=f"{g['demand']} 个在做或即将开工的项目要用" if g["demand"] else ""))
     if KNOWLEDGE_EXPERT in roles:                       # 六期 B72：新增槽位提议、槽位删减 / 降级待认可
         from ..kb import demand_discovery
@@ -701,7 +726,7 @@ GROUP_STAGE = {1: "已提醒", 2: "已升级"}
 
 def group(db: Session) -> list[dict]:
     """五期 A64③“全组”：知识侧同一批待办的全组表（25 号示意“知识工作队列 · 全组”），供知识专家 / 管理员看派给谁、
-    卡在哪；只读，不含正文。待审（内容 / 合规）、抽检、复审、派出的萃取题和征集卡；按影响排，同影响先来的在前。"""
+    卡在哪；只读，不含正文。待审（内容 / 合规）、抽检、复审、派出的萃取题和征集卡；按排序值（紧迫度 ÷ 预估工时）排，同值先来的在前。"""
     from ..kb import gap_plan
     from ..kb.expert_ux import assignee_map
     from ..models import KbGap
@@ -731,10 +756,23 @@ def group(db: Session) -> list[dict]:
                           link=f"/kb/intake?gap={g.id}", impact=1.0 + g.remind_stage + min(g.demand or 0, 3) * 0.5,
                           created_ts=_ts(at)), g.assignee, g.remind_stage))
     now = datetime.now().timestamp()
-    rows.sort(key=lambda r: (-r[0].impact, r[0].created_ts))
+    rank([t for t, _, _ in rows], weights())             # 六期 F2（F03）：全组与“我的”同一排序口径，紧迫度 ÷ 预估工时
+    rows.sort(key=lambda r: (-r[0].priority, r[0].created_ts))
     return [{"kind": t.kind, "kind_name": KINDS.get(t.kind, t.kind), "ref_id": t.ref_id, "title": t.title,
-             "link": t.link, "assignee": who, "impact": t.impact, "overdue": GROUP_STAGE.get(stage, ""),
+             "link": t.link, "assignee": who, "impact": t.impact, "priority": t.priority, "overdue": GROUP_STAGE.get(stage, ""),
              "days": int((now - t.created_ts) // 86400) if t.created_ts else 0} for t, who, stage in rows]
+
+
+def locate(db: Session, kind: str, ref_id: int) -> dict:
+    """六期 F2（F10）：一张卡不在本人清单里时，告诉他在谁那里。只查知识侧全组队列（派给谁），给显示名，不给内容；
+    项目卡不外露（非成员看不到项目），一律答“已处理或不在你的待办里”。"""
+    if kind in KNOWLEDGE_KINDS:
+        for r in group(db):
+            if r["kind"] == kind and r["ref_id"] == ref_id:
+                u = db.scalar(select(User).where(User.username == r["assignee"])) if r["assignee"] else None
+                who = (u.display_name or u.username) if u else ""
+                return {"state": "other", "who": who or "知识专家 / 知识管理员（任一人可办）", "title": r["title"]}
+    return {"state": "none", "who": "", "title": ""}
 
 
 def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]:
@@ -759,7 +797,7 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
             continue
         code = codes[pid]
         out.append(Task(kind="run_delay", ref_id=run.id, title=f"交付链第 {step['number']} 步 {step['name']} 延迟",
-                        link=f"/project/{code}", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
+                        link=f"/project/{code}/output", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
                         situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{eta:%m-%d %H:%M}（UTC）",
                         impact_text="下游交付件会顺延；可在项目“输出”页暂停或重跑"))
     return out
@@ -773,7 +811,7 @@ def summary(db: Session, user: User) -> dict:
     from . import capacity_trade                        # #791：专家工时排满 → 给负责人的取舍卡
 
     with shared_reads():                               # #950：取舍卡逐位专家收集，共用一次读取
-        items = collect(db, user, routed=True) + capacity_trade.tasks(db, user)
+        items = split_long(collect(db, user, routed=True) + capacity_trade.tasks(db, user))
     ranked, queued = cap_knowledge(rank(items, w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
     counts = {k: sum(t.kind == k for t in ranked) for k in KINDS}

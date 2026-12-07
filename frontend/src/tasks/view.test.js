@@ -39,3 +39,34 @@ test("A84：三层固定顺序，层内按四类分组、保持后端顺序，�
   assert.equal(s[2].count, 0);
   assert.deepEqual(s[2].groups, []);
 });
+
+test("F2：驾驶舱本项目待办与我的任务?project= 同一口径，逾期另数", async () => {
+  const { byProject, projectTally } = await import("./view.js");
+  const xs = [
+    { kind: "confirmation", ref_id: 1, project_code: "BANK-A", overdue: true },
+    { kind: "selfeval", ref_id: 2, project_code: "BANK-A", overdue: false },
+    { kind: "confirmation", ref_id: 3, project_code: "GRID-B", overdue: true },
+    { kind: "deliverable_review", ref_id: 4, project_code: "BANK-A", blocked: "别人", overdue: true },
+  ];
+  assert.deepEqual(byProject(xs, "BANK-A").map((t) => t.ref_id), [1, 2]);
+  assert.deepEqual(projectTally(xs, "BANK-A"), { n: 2, overdue: 1 });
+  assert.equal(byProject(xs, "").length, 3);
+});
+
+test("F2：focus 定位卡，拆份卡取第一份；去处理记下卡键，办完判断是否还在", async () => {
+  const { clearTaskBack, findFocus, startTask, stillOpen, taskBack, taskKey } = await import("./view.js");
+  const xs = [{ kind: "kb_content", ref_id: 7, part: 1 }, { kind: "kb_content", ref_id: 7, part: 2 }, { kind: "kb_gap", ref_id: 9 }];
+  assert.equal(taskKey(xs[1]), "kb_content:7#2");
+  assert.equal(findFocus(xs, "kb_content:7").part, 1);
+  assert.equal(findFocus(xs, "kb_gap:9").ref_id, 9);
+  assert.equal(findFocus(xs, "kb_gap:8"), null);
+  const m = new Map();
+  const store = { setItem: (k, v) => m.set(k, v), getItem: (k) => m.get(k) ?? null, removeItem: (k) => m.delete(k) };
+  startTask(xs[2], store);
+  const b = taskBack(store);
+  assert.equal(b.key, "kb_gap:9");
+  assert.equal(stillOpen(xs, b), true);
+  assert.equal(stillOpen(xs.slice(0, 2), b), false);
+  clearTaskBack(store);
+  assert.equal(taskBack(store), null);
+});
