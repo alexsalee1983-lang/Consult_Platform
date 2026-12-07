@@ -1,7 +1,8 @@
 """三期 B19 第二步、五期 B33：控制项映射 v0 的格式自检（knowledge/controls/mappings_v0.yaml）。
 
 B33（控制项中枢 v1）只补 SOC、IRE 四格用到的框架：第七批国家层面依据（法、条例、办法、预案、三项国标），
-国标只写条款号与自写理由（决策记录 2026-11-28）；DSM、ISO、NSG 的控制项不在本表映射。
+国标只写条款号与自写理由（决策记录 2026-11-28）；第九批（六期 #903）DSM、ISO、NSG 只挂国家层面依据（含数据安全法 DSL）与等保，
+不要求 ISO 27001、CSF 逐项映射，暂缺的列在 PR 里。
 
 只校验结构和条款号是否存在于对应框架版本，不校验映射对错（内容待产品专家复核）。
 关系类型与强度取值参照 NIST IR 8477、SCF STRM，与 C12 用同一套取值（三期计划第八节第 1 条）。
@@ -59,7 +60,7 @@ BNK_FW = {"BNK_ITRM": 76, "BNK_BCM": 99, "BNK_OUTS": 46, "PBOC_IR": 33}
 PWR_FW = {"PWR_SCADA": 37, "PWR_NSM": 35}
 INDUSTRY_FW = BNK_FW | PWR_FW
 # 第七批（B33）国家层面依据：条数上限（条款号为“第 N 条”的 N）或章节号集合（来源原文 / 标准目次，不收正文）
-NATIONAL_ART = {"CSL": 81, "CII_REG": 51, "CAC_IR": 14}
+NATIONAL_ART = {"CSL": 81, "CII_REG": 51, "CAC_IR": 14, "DSL": 55}
 NIRP_SECTIONS = {"1", "1.4", "2", "3", "3.1", "3.2", "3.3", "3.4", "4", "4.1", "4.2", "4.3", "5",
                  "6", "6.1", "6.2", "6.3", "6.4", "6.5", "7", "7.1", "7.2"}
 GBT_SECTIONS = {
@@ -71,6 +72,7 @@ GBT_SECTIONS = {
 NATIONAL_FW = set(NATIONAL_ART) | {"NIRP"} | set(GBT_SECTIONS)
 OPTIONAL_FW = {"MLPS_ICS", "SP80061", "MLPS_CLOUD"} | set(INDUSTRY_FW) | NATIONAL_FW
 MAPPED_PRODUCTS = {"SOC", "IRE"}  # B33 只补 SOC、IRE 四格
+BASIS_ONLY_PRODUCTS = {"DSM", "ISO", "NSG"}  # 第九批：只挂国家依据与等保，不要求全框架
 # SP 800-61r3 只用于事件响应：IRE 全部映射，SOC 只映射处置、复盘、手册
 SP61_SOC = {"SOC.PRC.02", "SOC.PRC.05", "SOC.PRC.08"}
 MLPS_RE = re.compile(r"^8\.1\.(\d{1,2})\.(\d{1,2})$")
@@ -125,8 +127,13 @@ def test_header(data: tuple[dict, dict]) -> None:
 def test_every_control_mapped_to_each_framework(data: tuple[dict, dict]) -> None:
     catalog, m = data
     ids = {c["id"] for c in catalog["controls"] if c["product"] in MAPPED_PRODUCTS}
-    assert set(m["mappings"]) == ids, "映射表与清单编号不一致"
+    basis_only = {c["id"] for c in catalog["controls"] if c["product"] in BASIS_ONLY_PRODUCTS}
+    assert set(m["mappings"]) - basis_only == ids, "映射表与清单编号不一致"
+    assert set(m["mappings"]) & basis_only, "第九批 DSM、ISO、NSG 映射缺失"
     for cid, rows in m["mappings"].items():
+        if cid in basis_only:
+            assert all(r["fw"] in NATIONAL_FW | {"MLPS"} for r in rows), cid
+            continue
         for fw in set(m["frameworks"]) - OPTIONAL_FW:
             assert any(r["fw"] == fw for r in rows), f"{cid} 缺 {fw} 映射"
 
@@ -272,8 +279,9 @@ NATIONAL_REQUIRED = {
 def test_national_basis_coverage(data: tuple[dict, dict]) -> None:
     """第七批：SOC、IRE 控制项至少 95% 挂了国家层面依据（验收第 2 条依据类槽位 ≥95% 的支撑），指定项挂指定依据。"""
     _, m = data
-    covered = [cid for cid, rows in m["mappings"].items() if any(r["fw"] in NATIONAL_FW for r in rows)]
-    assert len(covered) / len(m["mappings"]) >= 0.95, sorted(set(m["mappings"]) - set(covered))
+    soc_ire = {cid: rows for cid, rows in m["mappings"].items() if cid.split(".")[0] in MAPPED_PRODUCTS}
+    covered = [cid for cid, rows in soc_ire.items() if any(r["fw"] in NATIONAL_FW for r in rows)]
+    assert len(covered) / len(soc_ire) >= 0.95, sorted(set(soc_ire) - set(covered))
     for cid, need in NATIONAL_REQUIRED.items():
         have = {r["fw"] for r in m["mappings"][cid]}
         assert need <= have, f"{cid} 缺 {sorted(need - have)}"
@@ -286,6 +294,7 @@ def test_national_clause_validator() -> None:
     assert not _valid_clause("CII_REG", "第十八条")
     assert _valid_clause("CSL", "81")
     assert not _valid_clause("CSL", "82")
+    assert _valid_clause("DSL", "21") and not _valid_clause("DSL", "56")
     assert _valid_clause("NIRP", "6.2")
     assert not _valid_clause("NIRP", "6.6")
     assert _valid_clause("GBT39204", "11.4")

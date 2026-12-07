@@ -6,6 +6,9 @@ domain: RES
 status: ready
 expert_review: pending   # 公开方法版 v0，待专家复核
 modules: [GFYL, HYJG]
+# 覆盖的统一域（#903，#905 第 6 项）：knowledge/controls/domains_v1.yaml 的 key，等于本产品控制项的统一主域；
+# 健康热力格里不在此列的域标“不适用”（不计分母），在此列而没有新格式槽位的才是“需求未定义”。
+unified_domains: [GOV, AST, NET, IAM, DAT, MON, IRR, BCR, SUP]
 deliverables:
 - code: D1
   title: 启动包
