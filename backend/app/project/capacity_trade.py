@@ -33,8 +33,8 @@ def _week_minutes() -> int:
     return get_settings().tasks_expert_week_minutes
 
 
-def _expert_tasks(db: Session, user: User) -> list[mt.Task]:
-    return mt.collect(db, user, routed=True)
+def _expert_tasks(db: Session, user: User, shared: mt.Shared | None = None) -> list[mt.Task]:
+    return mt.collect(db, user, routed=True, shared=shared)
 
 
 def affects(t: mt.Task) -> bool:
@@ -65,15 +65,16 @@ def _decided(db: Session) -> set[int]:
                                                           TaskReturn.created_at >= _week_start())))
 
 
-def pending(db: Session) -> list[dict]:
-    """本周还没取舍、且有影响在办项目的卡排不上的专家。"""
+def pending(db: Session, shared: mt.Shared | None = None) -> list[dict]:
+    """本周还没取舍、且有影响在办项目的卡排不上的专家。shared：同一请求内共用的只读数据（#902）。"""
+    sh = shared or mt.Shared(db)
     cap, w, done = _week_minutes(), mt.weights(), _decided(db)
-    experts = db.scalars(select(User).where(User.username.in_(mt.holders(db, KNOWLEDGE_EXPERT))).order_by(User.id))
+    experts = db.scalars(select(User).where(User.username.in_(sh.holders(KNOWLEDGE_EXPERT))).order_by(User.id))
     out = []
     for u in experts:
         if u.id in done:
             continue
-        over = [t for t in overflow(mt.rank(_expert_tasks(db, u), w), cap) if affects(t)]
+        over = [t for t in overflow(mt.rank(_expert_tasks(db, u, sh), w), cap) if affects(t)]
         if not over:
             continue
         projects = {p for t in over for p in t.projects}
@@ -88,11 +89,11 @@ def _hours(m: int) -> str:
     return f"{m / 60:g} 小时" if m % 30 == 0 else f"{m} 分钟"
 
 
-def tasks(db: Session, user: User) -> list[mt.Task]:
-    if PROJECT_LEAD not in roles_of(db, user.id):
+def tasks(db: Session, user: User, shared: mt.Shared | None = None) -> list[mt.Task]:
+    if PROJECT_LEAD not in (shared.roles(user.id) if shared else roles_of(db, user.id)):
         return []
     out = []
-    for p in pending(db):
+    for p in pending(db, shared):
         u: User = p["expert"]
         name = u.display_name or u.username
         due: date | None = p["due"]

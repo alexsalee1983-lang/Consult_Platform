@@ -35,6 +35,7 @@ SCAN_SECONDS = 3600        # 到期删除扫描间隔（平台规则自动发起
 DAILY_SECONDS = 86400      # 每日自检、长期未登录停用（二期 C5 O5、O7）
 RECHECK_SECONDS = 86400    # 使用反馈待复查扫描间隔（二期 B13，app/kb/recheck.py）
 WEEKLY_SECONDS = 7 * 86400  # 知识缺口池每周计划（三期 B25②）
+ASSIGN_SECONDS = 300        # 知识待审按专长派卡落库（#902）
 HEARTBEAT_TTL = 30
 HEARTBEAT_PREFIX = "worker:heartbeat:"
 ALIVE_FILE = Path(os.environ.get("WORKER_ALIVE_FILE", "/tmp/worker.alive"))  # nosec B108  容器内存活标记，不含数据
@@ -165,6 +166,17 @@ def _scan_recheck() -> None:
             log.info("标记待复查的知识条目 %d 条", len(made))
     except Exception as e:  # noqa: BLE001
         log.warning("待复查扫描出错：%s", type(e).__name__)
+
+
+def _scan_assign() -> None:
+    """四期 B44④ 按专长派卡落库（#902：从“我的任务”等读路径移到这里与档案变更时；读路径按同一规则现算，不写库）。"""
+    from .kb import expert_ux
+
+    try:
+        with SessionLocal() as db:
+            expert_ux.assign_pending(db)
+    except Exception as e:  # noqa: BLE001
+        log.warning("按专长派卡出错：%s", type(e).__name__)
 
 
 def _verify_audit() -> None:
@@ -359,7 +371,7 @@ def main() -> None:
     r = _redis()
     log.info("worker %s 启动，任务种类：%s", wid, ", ".join(jobs.registered()))
     metrics.start_server(get_settings().metrics_port)
-    last_scan = last_daily = last_recheck = last_weekly = None
+    last_scan = last_daily = last_recheck = last_weekly = last_assign = None
     while not _stop:
         heartbeat(r, wid)
         if last_scan is None or time.monotonic() - last_scan >= SCAN_SECONDS:
@@ -371,6 +383,9 @@ def main() -> None:
             _scan_reconfirm()
             _auto_flow()
             _verify_audit()
+        if last_assign is None or time.monotonic() - last_assign >= ASSIGN_SECONDS:
+            last_assign = time.monotonic()
+            _scan_assign()
         if last_daily is None or time.monotonic() - last_daily >= DAILY_SECONDS:
             last_daily = time.monotonic()
             _daily()

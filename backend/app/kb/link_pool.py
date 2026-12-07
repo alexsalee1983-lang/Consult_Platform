@@ -87,11 +87,13 @@ def clusters(db: Session, min_size: int = CLUSTER_MIN) -> list[dict[str, Any]]:
     for e in pool(db):
         if e["candidates"] and e["version_id"] not in done:
             groups.setdefault((e["product"], e["candidates"][0]), []).append(e)
-    names = {c: n for c, _, _, n in control_link._catalog()}
+    names: dict[str, str] | None = None
     out = []
     for (product, control), rows in sorted(groups.items()):
         if len(rows) < min_size:
             continue
+        if names is None:                              # #902：没有成类的不读控制项目录
+            names = {c: n for c, _, _, n in control_link._catalog()}
         rows.sort(key=lambda e: e["version_id"])
         mapping = Counter(c for e in rows for c in e["candidates"])
         out.append({
