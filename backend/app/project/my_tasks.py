@@ -580,8 +580,9 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               if me in (u.uploaded_by, rep.reviewed_by if rep else "") else ""))
     if KNOWLEDGE_ADMIN in roles:
         for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending", KbUpload.id.not_in(owner_q))):
-            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link="/kb/intake", impact=1.0,
-                              created_ts=_ts(u.created_at),
+            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link=f"/kb/intake?id={u.id}",
+                              impact=1.0, created_ts=_ts(u.created_at),     # #906：卡上写明为什么没自动通过
+                              situation=deid_flow.pending_reason(u, deid_flow.latest_report(db, u.id)),
                               blocked="你是上传者，需另一位知识管理员确认" if u.uploaded_by == me else ""))
         from ..models import KbAlarm
 

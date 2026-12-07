@@ -56,3 +56,16 @@ test("现在最缺点补这个预填；?gap 从我的任务进来换成可读名
   await act(async () => { ignore[1].click(); });
   expect(panel.textContent).not.toContain("IRE · IRE.RSK.02-a");
 });
+
+test("#906 现在最缺显示中文章节名、内部键只放悬停；待确认写明原因", async () => {
+  const rows = [{ id: 5, label: "SOC · ④ 现状评估报告初稿 第 3 章", key: "SOC.d4-ch3-method", need: "方法", demand: 6 }];
+  const ups = [{ id: 9, filename: "复盘.md", status: "deid_pending", uploaded_by: "u1", size: 10,
+    created_at: "2026-12-07T00:00:00Z", pending_reason: "未自动通过：审查结论“有条件通过”、风险低" }];
+  Object.assign(stub, { kbUploads: () => Promise.resolve(ups), kbWanted: () => Promise.resolve(rows) });
+  await render();
+  const panel = el.querySelector('[aria-label="现在最缺"]');
+  expect(panel.textContent).toContain("SOC · ④ 现状评估报告初稿 第 3 章 · 缺方法 · 6 个项目要用");
+  expect(panel.textContent).not.toContain("d4-ch3-method");
+  expect(panel.querySelector('[title="SOC.d4-ch3-method"]')).not.toBeNull();
+  expect(el.querySelector('[aria-label="待确认原因"]').textContent).toContain("有条件通过");
+});
