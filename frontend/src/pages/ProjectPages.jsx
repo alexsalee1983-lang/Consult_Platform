@@ -474,7 +474,7 @@ export function RequirementsPage({ code }) {
               {cust && !live.length && <div className="sub">还没有定制项。客户要求可在 D1 客户要求栏、顾问对话或改稿时提出。</div>}
             </section>
             <section aria-label="变更单">
-              <h3 className="rq-h">变更单 <span className="chip c-v">{chg.length}</span></h3>
+              <h3 className="rq-h">变更单 <span className="chip c-n">{chg.length}</span></h3>
               {chg.map((o, k) => (
                 <div key={o.id ?? k} className="rq-item"><span><span className="mono sub">{o.code}</span> {o.request}</span>
                   <span className="sub">影响 {(o.affects || []).join("、") || "待定"}{o.schedule ? ` · ${o.schedule}` : ""} · <span className={`chip ${o.status === "effective" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span></span>
@@ -555,7 +555,7 @@ export function OutputPage({ code }) {
         onSigned={() => { loadGates(); load(); api.outputs(code).then(setOut).catch(() => {}); notifyTodos(); }}
         records={{ title: "签署记录", n: signed.length, body: (
           <ul className="lst">
-            {signed.map((d) => <li key={d.code} className="sb"><span><span className="mono sub">{d.code}</span> {d.title}</span><span className="chip c-v">已冻结</span></li>)}
+            {signed.map((d) => <li key={d.code} className="sb"><span><span className="mono sub">{d.code}</span> {d.title}</span><span className="chip c-g">已冻结</span></li>)}
             {signed.length === 0 && <li className="sub">还没有已签署的交付件</li>}
           </ul>
         ) }}>

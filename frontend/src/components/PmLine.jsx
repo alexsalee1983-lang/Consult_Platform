@@ -128,7 +128,7 @@ export default function PmLine({ code }) {
           </Panel>
           <Panel title="变更单" n={<Link to={`/project/${encodeURIComponent(code)}/requirements`}>去需求页确认</Link>}>
             {co.items.length ? <ul className="lst">{co.items.map((x) => (
-              <li key={x.id}><span className="chip" style={{ background: "var(--vio-d)", color: "var(--vio)" }}>{x.status_name}</span> {x.request}
+              <li key={x.id}><span className="chip" className="chip c-c">{x.status_name}</span> {x.request}
                 <span className="sub"> · {x.source}{x.weeks ? ` · +${x.weeks} 周` : ""}</span></li>))}</ul> : <div className="sub">暂无变更单候选</div>}
             <div className="sub">{co.note}</div>
           </Panel>

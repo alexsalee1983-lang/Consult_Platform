@@ -37,7 +37,7 @@ export default function ProjectRail({ code }) {
         <div style={{ minWidth: 0 }}>
           <div className="mono" style={{ fontWeight: 700, color: "var(--tx)" }}>{code}</div>
           <div className="sub" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p?.service || ""}</div>
-          {p && <span className={`chip ${p.tier === "strict" ? "c-r" : "c-c"}`}>{tier.label}</span>}
+          {p && <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{tier.label}</span>}
         </div>
       </div>
       <Link className="it" to="/projects?new=1" style={{ "--i": i++ }}><Icon name="proj" /><span className="lbl">＋ 新建项目</span></Link>
