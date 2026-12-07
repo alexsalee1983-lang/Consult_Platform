@@ -53,6 +53,18 @@ tr:last-child td{border-bottom:0}
 .lm{width:26px;height:26px;border-radius:6px;background:var(--s3);border:1px solid var(--ln2);display:inline-flex;align-items:center;justify-content:center;font-size:13px}
 .ai-btn{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--cyan);color:var(--cyan);background:var(--cyan-d)}
 .av{height:30px;border-radius:15px;background:var(--s3);display:flex;align-items:center;gap:6px;padding:0 10px 0 4px;font-size:12.5px;margin-left:8px;border:1px solid var(--ln2);color:var(--tx)}
+.gsrch{height:30px;width:260px;border-radius:15px;border:1px solid var(--ln2);background:var(--s2);color:var(--tx);padding:0 12px;font-size:12.5px;margin-right:4px}
+.avw{position:relative}
+.avm{display:none;position:absolute;right:0;top:38px;min-width:200px;background:var(--s1);border:1px solid var(--ln2);border-radius:8px;padding:6px;z-index:30}
+.avm.on{display:block}
+.avm div{padding:7px 10px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--tx2)}
+.avm div:hover{background:var(--s2);color:var(--tx)}
+.avm .xs{cursor:default;padding:2px 10px 6px}
+.ri.sub2{padding-left:32px;font-size:12.5px}
+.rcap.sub{padding-left:20px}
+.cell{position:relative}
+.cell .rs{position:absolute;top:2px;right:4px;font-size:9.5px;line-height:1;opacity:.9}
+.cell.hr{padding-top:9px;min-height:50px}
 .av b{width:22px;height:22px;border-radius:50%;background:var(--s2);display:inline-flex;align-items:center;justify-content:center;font-size:12px}
 /* 演示控件（沿用 47） */
 .demo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 16px 0;border:1px dashed var(--vio);background:var(--vio-d);color:var(--vio);border-radius:8px;padding:6px 12px;font-size:12.5px}
@@ -163,11 +175,10 @@ tr:last-child td{border-bottom:0}
 <body>
 <div class="top">
  <div class="logo"><span class="lm">◆</span>安全咨询专家平台</div>
- <span class="t3 sm">知识中心</span>
+ <span class="t3 sm" id="crumbTop">知识中心</span>
  <div class="sp"></div>
- <a class="sm" href="47-项目交付演示-v1.2.html#tasks" title="项目交付演示 v1.2">项目交付演示 47 ↗</a>
- <button class="ai-btn" onclick="go('chat')">◎ 顾问对话</button>
- <button class="av" id="av" onclick="cycleRole()"><b id="avi">周</b><span id="avn">沈越 · 知识管理员</span></button>
+ <input class="gsrch" placeholder="全局搜索：项目、知识、交付件" title="顶栏只放品牌、面包屑、全局搜索和头像（对齐基线 X15）">
+ <div class="avw"><button class="av" id="av" onclick="avMenu(event)"><b id="avi">沈</b><span id="avn">沈越 · 知识管理员</span><span class="t3">▾</span></button><div class="avm" id="avm"></div></div>
 </div>
 <div class="demo" id="demo"></div>
 <div class="wrap">
@@ -183,21 +194,21 @@ tr:last-child td{border-bottom:0}
 var Q=function(s,r){return (r||document).querySelector(s);},QA=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
 var L47="47-项目交付演示-v1.2.html";
 /* ===== 状态 ===== */
-var ROLE="km",CUR="health",ST=0,IND="银行",PRODF="all",DONE={},OPSTAB="run",ONTO="c1";
+var ROLE="km",CUR="health",SETTAB="kb",OWNF="all",ORDTAB="gap",ST=0,IND="银行",PRODF="all",DONE={},OPSTAB="run",ONTO="c1";
 var ROLES={
  gw:{n:"顾问",who:"许晴",i:"许",home:"tasks"},
  km:{n:"知识管理员",who:"沈越",i:"沈",home:"health"},
  ex:{n:"知识专家",who:"陈岩",i:"陈",home:"tasks"},
  ld:{n:"负责人",who:"业务负责人",i:"负",home:"health"}};
-/* 左栏按《平台整体设计总成》2.1 角色表；顾问对话进“任务”组（交付框架 14.5 D1 已定） */
-var DRILL=[["onto","本体与槽位"],["pool","待挂载池"],["order","补齐顺序"],["review","知识审批（例外）"]];
+/* 左栏统一外框（对齐基线 X15，47 同此）：一级 = 按角色的模块；进入模块后原位展开二级页面；设置不进左栏，在头像菜单（X16、X17） */
+var KC=[["health","健康总览"],["intake","投料箱"],["onto","本体与槽位",1],["pool","待挂载池",1],["order","缺口与补齐",1],["review","知识审批（例外）",1]];
 var NAV={
- gw:[["任务",[["tasks","我的任务"],["chat","顾问对话"]]],["项目交付",[["@projects","我的项目"]]],["知识中心",[["intake","投料箱"]]],["设置",[["@set","个人"]]]],
- km:[["任务",[["tasks","我的任务"],["chat","顾问对话"]]],["知识中心",[["health","健康总览"],["intake","投料箱"]]],["从健康总览下钻",DRILL],["系统",[["ops","运行与审计"]]],["设置",[["rules","规则与阈值（提议）"]]]],
- ex:[["任务",[["tasks","我的任务"],["chat","顾问对话"]]],["知识中心",[["intake","投料箱"]]],["设置",[["@set","个人"]]]],
- ld:[["任务",[["tasks","我的任务"],["chat","顾问对话"]]],["项目交付",[["@projects","我的项目"],["@portfolio","项目总览"]]],["知识中心",[["health","健康总览"],["intake","投料箱"]]],["从健康总览下钻",DRILL],["系统",[["ops","运行与审计"]]],["设置",[["rules","规则与阈值（审批）"]]]]};
-var VIS={health:["km","ld"],onto:["km","ld"],pool:["km","ld"],order:["km","ld"],review:["km","ld"],rules:["km","ld"],ops:["km","ld"]};
-var EXT={"@projects":L47+"#projects","@portfolio":L47+"#projects","@set":null};
+ gw:[["tasks","我的任务"],["chat","顾问对话"],["@projects","我的项目"],["kc","知识中心",[["intake","投料箱"]]]],
+ km:[["tasks","我的任务"],["chat","顾问对话"],["kc","知识中心",KC],["ops","运行与审计"]],
+ ex:[["tasks","我的任务"],["chat","顾问对话"],["kc","知识中心",[["intake","投料箱"]]]],
+ ld:[["tasks","我的任务"],["chat","顾问对话"],["@projects","我的项目"],["kc","知识中心",KC],["ops","运行与审计"]]};
+var VIS={health:["km","ld"],onto:["km","ld"],pool:["km","ld"],order:["km","ld"],review:["km","ld"],ops:["km","ld"]};
+var EXT={"@projects":L47+"#projects"};
 
 /* ===== 数据（全部示意；客户只用虚拟代号） ===== */
 var DOM=["治理与战略","人员与组织","风险与合规","资产与配置","网络与边界","主机与应用","身份与访问","数据安全与个人信息","安全监测与运营","事件响应与报告","业务连续性与恢复","供应链与外包"];
@@ -211,6 +222,14 @@ var STN={k:"可写",y:"勉强",r:"不能写",g:"未定义",n:"不涉及"};
 var STC={k:"k",y:"y",r:"r",g:"n",n:"n"};
 var M={near:[58,60,60,62],def:88,basis:[91,94,94,94],soc:[61,63,63,65],ire:[52,54,54,54],fake:0};
 function nearV(){return IND=="银行"?M.near[ST]:47;}
+var GF=[[4,9,3],[4,6,3],[3,6,3],[2,6,3]];
+var BLK=[["工时","专家工时排不上",3,"超出部分已转“排不上，需取舍”卡给负责人"],["原件","付费标准拿不到原件",2,"GB/T 20986 等，等负责人定采购"],["复核","12 统一控制域专家复核未落地",3,"影响 3 个域的槽位定稿（Q38）"]];
+function gapFlow(){var g=GF[ST],t=g[0]+g[1]+g[2];
+ return '<div class="pnl" id="gapflow" style="margin-bottom:12px"><div class="row"><b class="h2">缺口去向</b><span class="xs t3">总缺口 '+t+' 项 · 只给知识管理员和负责人看 · 程序按分路与卡点自动归类</span></div><div class="g2" style="margin-top:8px"><div>'+
+  stack([[g[0]*100/t,"amber"],[g[1]*100/t,"cyan"],[g[2]*100/t,"s3"]])+
+  '<div class="leg" style="margin-top:8px"><span><i class="l l-y"></i>等人做 '+g[0]+'（专家认可 '+(g[0]-2)+' · 顾问投料 1 · 负责人 1）</span><span><i class="l l-c"></i>平台在补 '+g[1]+'（采集机 '+(g[1]-4)+' · Agent 起草 3 · 两家模型审 1）</span><span><i class="l l-g"></i>需求未定义 '+g[2]+'</span></div></div>'+
+  '<div><div class="cap">卡点前 3 名（点开按此筛选）</div>'+BLK.map(function(b,i){return '<div class="row sm" style="margin-top:6px;cursor:pointer" id="blk-'+i+'" onclick="OWNF=\'blk\';ORDTAB=\'gap\';go(\'order\')"><b class="mono" style="color:var(--amber)">'+b[2]+'</b><span>'+b[1]+'</span><span class="xs t3">'+b[3]+'</span></div>';}).join("")+'</div></div></div>';}
+function rsn(s,p,d){if(s=="r")return (p=="SOC"&&d==9)||d%3!=1?"没有":"过时";if(s=="y")return (p.length+d)%2?"不可信":"过时";return "";}
 function chap(s,p,d){var t=3+((p.length+d)%3);return s=="k"?t+"/"+t:s=="y"?(t-1)+"/"+t:s=="r"?(t-2)+"/"+t:"—";}
 var PROJ=[["BANK-A","SOC 建设评估","银行 · 中国大陆","12-15 开工","3","近期项目"],["GRID-B","IRE 应急响应能力评估","电力 · 中国大陆","01-20 商机","1 × 0.5","商机减半"],["BANK-A","数据安全管理（47 演示项目）","银行 · 中国大陆","进行中","—","产品 DSM：v5.0 外，只留框架"],["MFG-C","—","制造 · 中国大陆","收尾","—","行业不在 v5.0 范围"]];
 
@@ -270,14 +289,15 @@ P.health=function(){
   '<div class="row" style="gap:12px">'+ring(M.def,"tx2",76)+'<div class="kv"><span class="cap">需求已定义率</span><span class="xs t3">永远并列，防少定义刷高</span></div></div>'+
   '<div class="row" style="gap:12px">'+ring(bs,bs>=95?"ok":"crim",76)+'<div class="kv"><span class="cap">依据层可用率</span><span class="xs t3">门槛 95%</span></div></div>'+
   '<div class="col" style="gap:6px"><div class="sm t2">走势（30 天）· 预计达标：<b style="color:var(--tx)">1 月中下旬</b> <span class="t3 xs">（数据满 4 周给区间，不给单日）</span></div>'+trend()+'</div></div></div>';
+ h+=gapFlow();
  h+='<div class="pnl" id="flt" style="margin-bottom:12px"><div class="row"><div class="flt"><span class="cap">行业</span>'+["银行","电力"].map(function(x){return '<button class="fc'+(IND==x?" on":"")+'" onclick="IND=\''+x+'\';go(\'health\')">'+x+'</button>';}).join("")+'<button class="fc off" title="框架占位">通用</button></div>'+
   '<div class="flt"><span class="cap">地域</span><button class="fc on">中国大陆</button><button class="fc off" title="v5.0 外，框架占位">香港</button><button class="fc off">东南亚</button><button class="fc off">非洲</button></div>'+
   '<div class="flt"><span class="cap">产品</span><button class="fc on">SOC</button><button class="fc on">IRE</button><button class="fc off">DSM</button><button class="fc off">ISO</button><button class="fc off">NSG</button></div><span class="sp"></span><span class="xs t3">默认：近期项目涉及的（BANK-A 银行、GRID-B 电力）</span></div></div>';
- h+='<div class="g2"><div class="pnl"><div class="row" style="margin-bottom:10px"><b class="h2">热力图 · 产品 × 12 统一控制域</b><span class="xs t3">格内为该格影响章节的可写数；点格子看缺什么、谁来补</span></div>';
+ h+='<div class="g2"><div class="pnl"><div class="row" style="margin-bottom:10px"><b class="h2">热力图 · 产品 × 12 统一控制域</b><span class="xs t3">颜色 = 三态；大字 = 可写章节 / 影响章节；角标 = 原因（没有 / 过时 / 不可信）。格内不打 0～100 分，百分比只在汇总</span></div>';
  h+='<div class="hm" id="hm"><div></div>'+DSH.map(function(d){return '<div class="hh">'+d+'</div>';}).join("");
  ["SOC","IRE"].forEach(function(p){var rate=p=="SOC"?(IND=="银行"?M.soc[ST]:48):(IND=="银行"?M.ire[ST]:44);
   h+='<div class="rh"><b>'+p+'</b><span class="xs t3">可写率 '+rate+'%</span></div>';
-  for(var d=0;d<12;d++){var s=cst(p,d);h+='<div class="cell '+s+'" id="c-'+p+'-'+d+'" '+(s=="n"?"":'onclick="openCell(\''+p+'\','+d+')"')+' title="'+p+' × '+DOM[d]+'：'+STN[s]+'">'+(s=="n"?"—":'<b>'+STN[s]+'</b><span>'+chap(s,p,d)+'</span>')+'</div>';}});
+  for(var d=0;d<12;d++){var s=cst(p,d);var rn=rsn(s,p,d);h+='<div class="cell '+s+(rn?" hr":"")+'" id="c-'+p+'-'+d+'" '+(s=="n"?"":'onclick="openCell(\''+p+'\','+d+')"')+' title="'+p+' × '+DOM[d]+'：'+STN[s]+(rn?"（"+rn+"）":"")+' · 可写章节 / 影响章节">'+(s=="n"?"—":'<b>'+chap(s,p,d)+'</b><span>'+STN[s]+'</span>'+(rn?'<span class="rs">'+rn+'</span>':''))+'</div>';}});
  ["DSM","ISO","NSG"].forEach(function(p){h+='<div class="rh"><b class="t3">'+p+'</b><span class="xs t3">框架占位</span></div><div class="cell g" style="grid-column:span 12;cursor:default">需求未定义 · v5.0 只落 SOC、IRE；有项目再由 Agent 起草槽位、专家认可</div>';});
  h+='</div><div style="margin-top:12px">'+legend()+'</div></div>';
  h+='<div class="col"><div class="pnl"><b class="h2">各域可写率</b><div class="xs t3">实线 SOC · 虚线 IRE · 点线 70% 验收线</div><div style="display:flex;justify-content:center">'+radar(IND=="银行"?[90,85,60,88,65,-1,92,0,80,ST==3?72:ST?55:30,62,85]:[85,55,58,82,25,-1,60,0,78,50,58,0],IND=="银行"?[85,60,82,0,0,0,0,58,78,ST?52:28,60,0]:[80,55,30,0,0,0,0,50,62,35,52,0])+'</div></div>'+
@@ -288,19 +308,21 @@ P.health=function(){
 function cellInfo(p,d){var s=cst(p,d),focus=(d==9&&IND=="银行"&&p=="SOC");
  var basis=focus?[[1,"人行·网络安全事件报告管理（示意条款 第 6 条 报告时限）"],[1,"金融行业网络安全事件分级指引（示意）"],[ST>0?1:0,"GB/T 20986 信息安全事件分类分级（相关条款）"],[ST>0?1:0,"银行业重要信息系统突发事件应急（示意 第 12 条）"],[1,"GB/T 22239 安全运维管理 · 安全事件处置"],[ST>0?1:0,"关基保护条例 · 事件报告条款"],[1,"SP 800-61r3 事件分级（映射列，非主轴）"]]:null;
  return {s:s,focus:focus,basis:basis};}
+function fixList(L){if(!L.length)return '<div class="tip"><b>平台在补 0 项</b> · 已回传、核哈希、自动发布</div>';
+ return '<div><div class="cap" style="margin-bottom:4px">平台在补 '+L.length+' 项</div><table id="fixlist"><tr><th>项</th><th>负责方</th><th>状态</th><th>预计</th><th>卡点</th></tr>'+L.map(function(r){return '<tr><td class="xs">'+r[0]+'</td><td class="xs">'+r[1]+'</td><td>'+ch(r[2],"c")+'</td><td class="mono xs">'+r[3]+'</td><td class="xs'+(r[4]=="—"?" t3":"")+'" style="'+(r[4]=="—"?"":"color:var(--amber)")+'">'+r[4]+'</td></tr>';}).join("")+'</table></div>';}
 function openCell(p,d){var c=cellInfo(p,d),s=c.s;
  var h='<div class="row"><b class="h2">'+p+' × '+DOM[d]+'</b><span class="sp"></span><button class="btnt" onclick="closeDrw()">关闭</button></div>';
  h+='<div class="row">'+ch(STN[s],STC[s]=="n"?"n":STC[s])+'<span class="xs t3">'+IND+' · 中国大陆 · 规则 r1</span></div>';
  if(c.focus){
   var rs=[["依据","条款清单 "+(ST?7:4)+"/7",ST?"k":"r",ST?"可用":"缺 · 没有 3 条"],["方法","2/2 条（模板、映射）","k","可用 · 两家模型审过"],["实践","必填 1 条：事件分级公司做法",ST==3?"k":ST?"y":"r",ST==3?"可用 · 专家认可":ST==2?"勉强 · 投料已挂，待专家认可":ST?"勉强 · AI 基线，只算勉强":"缺 · 没有"]];
   h+='<div><div class="cap" style="margin-bottom:4px">要人做的事</div>'+(ST==3?'<div class="sm t2">无。卡已自动收（格子确实变好才算完成）。</div>':ST==2?'<div class="tk" style="grid-template-columns:1fr auto;margin:0"><div><b class="sm">认可 SOC 事件分级与上报公司做法（3 条）</b><div class="xs t3">知识专家 陈岩 · 15 分钟 · 12-11 前</div></div><button class="btn" onclick="setRole(\'ex\');go(\'tasks\')">去任务</button></div>':'<div class="tk" style="grid-template-columns:1fr auto;margin:0"><div><b class="sm">投料：事件分级公司做法</b><div class="xs t3">已进投料箱“现在最缺”第 1 条 · 顾问可补</div></div><button class="btn" onclick="setRole(\'gw\');go(\'intake\')">看投料箱</button></div>')+'</div>';
-  h+='<div class="tip"><b>平台在补 '+(ST?0:3)+' 项</b> · 依据层按条款清单下发采集机，预计 12-09 回传；'+(ST?"已回传、核哈希、自动发布":"无需人操作")+'</div>';
+  h+=fixList(ST?[]:[["依据 · 人行事件报告（示意条款）","采集机 · 批次 B-1207","已下发","12-09","—"],["依据 · 关基保护条例 · 事件报告","采集机 · 批次 B-1207","已下发","12-09","站点限流，已自动重试 1 次"],["依据 · 银行业突发事件应急（示意）","采集机 · 批次 B-1207","已下发","12-09","—"]]);
   h+='<div><div class="cap">影响章节（近期）</div><div class="sm" style="line-height:1.9">⑫ 差距分析报告 · 第 6 章 事件响应与报告<br>⑮ 目标方案与实施路线图 · 4.3 事件分级与上报<br>⑥ 访谈提纲 · 事件处置组 '+lk(L47+"?tab=wb#n3-report","在 47 看 ⑫")+'</div></div>';
   h+='<table><tr><th>知识层</th><th>要多少 / 有</th><th>状态与原因</th></tr>'+rs.map(function(r){return '<tr><td>'+r[0]+'</td><td class="xs">'+r[1]+'</td><td>'+ch(r[3],r[2])+'</td></tr>';}).join("")+'</table>';
   h+='<details><summary class="sm">依据条款清单（'+(ST?7:4)+'/7）</summary><div class="xs" style="line-height:1.9;margin-top:6px">'+c.basis.map(function(b){return '<div><i class="l l-'+(b[0]?"k":"r")+'"></i> '+b[1]+'</div>';}).join("")+'</div></details>';
  }else{
-  h+='<div class="sm t2">'+(s=="k"?"必填槽位全部可用。":s=="y"?"无缺；有 1 项勉强：实践层为 AI 基线，待专家认可。":s=="r"?"必填缺 1 项：依据条款清单未齐。平台已排进补齐顺序。":"本格需求未定义：槽位待 Agent 起草、产品专家认可。")+'</div>';
-  if(s=="y"||s=="r")h+='<div class="tip">平台在补 1 项（自动）</div>';
+  h+='<div class="sm t2">'+(s=="k"?"必填槽位全部可用。":s=="y"?"无缺；有 1 项勉强：实践层为 AI 基线，待专家认可。":s=="r"?"必填缺 1 项：依据条款清单未齐。平台已排进“缺口与补齐”。":"本格需求未定义：槽位待 Agent 起草、产品专家认可。")+'</div>';
+  if(s=="y"||s=="r")h+=fixList([[s=="r"?"依据 · 条款清单缺 1 条":"实践 · AI 基线待认可",s=="r"?"采集机 · 批次 B-1207":"Agent 起草 + 两家模型审","在补","12-1"+(d%9),d%4==0?"超预计 2 天":"—"]]);
   h+='<div class="xs t3">槽位明细与依据条款清单折叠在此（示意只展开 SOC × 事件响应与报告）。</div>';}
  h+=dn("接口：本格状态同时出现在 47 ② 知识预检、交付件工作台目录的小点和项目页一行，同一份对账（B70 最新快照）。");
  Q("#drw").innerHTML=h;Q("#drw").classList.add("on");}
@@ -362,17 +384,29 @@ P.pool=function(){
  return h;};
 
 P.order=function(){
- var h=head({crumb:"知识中心 › 健康总览 › 下钻",t:"补齐顺序",s:"排序值 = 紧迫度 ÷ 预估工时；紧迫度 = 受益章节严重度 × 近期需求（开工远近 3/2/1，商机减半）。按层分路，人只接 Agent 做不了的"});
- var R=[["SOC × 事件响应 · 依据 3 条","BANK-A ⑫⑮⑥","2 × 3","0.25 h","24.0","依据 → 采集机按条款清单",ST?"k":"c",ST?"已补":"平台在补"],
-  ["SOC × 事件响应 · 实践 1 条","BANK-A ⑫⑮","2 × 3","1 h","6.0","实践 → 投料“现在最缺” / 专家认可卡",ST==3?"k":ST==2?"y":"c",ST==3?"已补":ST==2?"等专家认可":"等投料"],
-  ["IRE × 事件响应 · 电力依据 2 条","GRID-B ⑫","2 × 0.5","0.25 h","4.0","依据 → 采集机","c","平台在补"],
-  ["SOC × 网络边界 · 方法 1 条（电力）","GRID-B ⑫","1 × 0.5","0.5 h","1.0","方法 → Agent 起草 + 两家模型审","c","平台在补"],
-  ["IRE × 供应链 · 槽位未定义","—","—","—","—","需求 → 槽位起草、专家认可","n","需求未定义"]];
- h+='<div class="g2"><div class="pnl flat"><table id="ord"><tr><th>#</th><th>缺口</th><th>受益</th><th>紧迫度</th><th>工时</th><th>排序值</th><th>分路</th><th>状态</th></tr>'+R.map(function(r,i){var w=r[4]=="—"?0:Math.min(100,parseFloat(r[4])*4);return '<tr id="ord-'+i+'"><td class="mono">'+(i+1)+'</td><td>'+r[0]+'</td><td class="xs">'+r[1]+'</td><td class="mono xs">'+r[2]+'</td><td class="mono xs">'+r[3]+'</td><td style="min-width:90px"><b class="mono">'+r[4]+'</b><div class="bar"><i style="width:'+w+'%;background:var(--tx2)"></i></div></td><td class="xs">'+r[5]+'</td><td>'+ch(r[7],r[6])+'</td></tr>';}).join("")+'</table></div>';
- h+='<div class="col"><div class="pnl"><b class="h2">本月计划（按层）</b><div class="xs t3" style="margin:2px 0 8px">缺口池 × 专家工时排月计划（B50 在做）</div>'+
-  [["依据",[[70,"cyan"],[20,"ok"],[10,"s3"]]],["方法",[[40,"cyan"],[35,"ok"],[25,"s3"]]],["实践",[[20,"amber"],[25,"ok"],[55,"s3"]]]].map(function(r){return '<div class="sm" style="margin-top:6px">'+r[0]+'</div>'+stack(r[1]);}).join("")+'<div class="leg" style="margin-top:8px"><span><i class="l l-c"></i>平台在补</span><span><i class="l l-y"></i>等人</span><span><i class="l l-k"></i>已补</span></div></div>'+
+ var h=head({crumb:"知识中心 › 健康总览 › 下钻",t:"缺口与补齐",s:"排序值 = 紧迫度 ÷ 预估工时（紧迫度 = 受益章节严重度 × 近期需求 3/2/1，商机减半）。每项写清负责方、预计完成、已等待、卡点；卡点由程序判定，出现即生成例外卡进知识管理员“我的任务”"});
+ h+='<div class="tabs" id="ord-tabs">'+[["gap","缺口清单"],["batch","采集批次"]].map(function(t){return '<div class="tab'+(ORDTAB==t[0]?" on":"")+'" onclick="ORDTAB=\''+t[0]+'\';go(\'order\')">'+t[1]+'</div>';}).join("")+'</div>';
+ if(ORDTAB=="batch"){var B=[["B-1203","12-03",14,14,14,13,11,1],["B-1205","12-05",9,8,8,8,7,0],["B-1207","12-07",6,ST?6:0,ST?6:0,ST?6:0,ST?5:0,0]];
+  h+='<div class="g2"><div class="pnl flat" id="batch"><table><tr><th>批次</th><th>下发</th><th>条数</th><th>回传</th><th>核哈希</th><th>进审核</th><th>自动发布</th><th>拒收</th></tr>'+B.map(function(r){return '<tr><td class="mono">'+r[0]+'</td><td class="mono xs">'+r[1]+'</td>'+r.slice(2).map(function(v,i){return '<td class="mono'+(i==5&&v?'" style="color:var(--crim)':'')+'">'+v+'</td>';}).join("")+'</tr>';}).join("")+'</table></div>'+
+   '<div class="pnl"><b class="h2">失败原因</b><div class="sm" style="line-height:2;margin-top:6px">白名单外网址：0（有即整包拒收并审计）<br>哈希不符：1（B-1203，重下后通过）<br>站点限流：2（已自动重试）<br>付费标准拿不到原件：2（转负责人取舍卡）</div>'+dn("采集机只下载下发包内且在本地白名单里的公开网址；回传后核批次哈希，再走知识审核。")+'</div></div>';
+  return h;}
+ var R=[["SOC × 事件响应 · 依据 3 条","BANK-A ⑫⑮⑥","2 × 3 ÷ 0.25","24.0","p","采集机 · 批次 B-1207","12-09",ST?"—":"1","—",ST?"k":"c",ST?"已补":"平台在补"],
+  ["SOC × 事件响应 · GB/T 20986 原件","BANK-A ⑫","2 × 3 ÷ 0.25","24.0","h","负责人 · 定采购","—","5","付费标准拿不到原件","y","等人"],
+  ["SOC × 事件响应 · 实践 1 条","BANK-A ⑫⑮","2 × 3 ÷ 1","6.0","h",ST>=2?"知识专家 陈岩":"顾问投料（现在最缺）","12-11",ST==3?"—":"3","—",ST==3?"k":ST==2?"y":"c",ST==3?"已补":ST==2?"等专家认可":"等投料"],
+  ["IRE × 事件响应 · 电力依据 2 条","GRID-B ⑫","2 × 0.5 ÷ 0.25","4.0","p","采集机 · 批次 B-1207","12-10","2","站点限流，已重试","c","平台在补"],
+  ["SOC × 网络边界 · 方法 1 条（电力）","GRID-B ⑫","1 × 0.5 ÷ 0.5","1.0","p","Agent 起草 + 两家模型审","12-12","4","超预计 2 天，转裁决卡","c","平台在补"],
+  ["IRE × 风险合规 · 统一域复核","GRID-B ⑫⑮","1 × 0.5 ÷ 1","0.5","h","知识专家 陈岩","未排","9","专家工时排不上","y","等人"],
+  ["IRE × 供应链 · 槽位未定义","—","—","—","u","Agent 起草槽位 → 产品专家认可","—","12","需求未定义","n","需求未定义"]];
+ var F=R.filter(function(r){return OWNF=="all"||(OWNF=="h"&&r[4]=="h")||(OWNF=="p"&&r[4]=="p")||(OWNF=="blk"&&r[8]!="—");});
+ h+='<div class="pnl" style="margin-bottom:12px"><div class="flt"><span class="cap">负责方</span>'+[["all","全部"],["h","等人做"],["p","平台在补"],["blk","有卡点"]].map(function(x){return '<button class="fc'+(OWNF==x[0]?" on":"")+'" onclick="OWNF=\''+x[0]+'\';go(\'order\')">'+x[1]+'</button>';}).join("")+'</div></div>';
+ h+='<div class="g2"><div class="pnl flat"><table id="ord"><tr><th>#</th><th>缺口</th><th>受益</th><th>排序值</th><th>负责方</th><th>预计完成</th><th>已等(天)</th><th>卡点</th><th>状态</th></tr>'+F.map(function(r,i){var w=r[3]=="—"?0:Math.min(100,parseFloat(r[3])*4);return '<tr id="ord-'+i+'"><td class="mono">'+(i+1)+'</td><td>'+r[0]+'</td><td class="xs">'+r[1]+'</td><td style="min-width:80px" title="'+r[2]+'"><b class="mono">'+r[3]+'</b><div class="bar"><i style="width:'+w+'%;background:var(--tx2)"></i></div></td><td class="xs">'+r[5]+'</td><td class="mono xs">'+r[6]+'</td><td class="mono xs">'+r[7]+'</td><td class="xs" style="'+(r[8]=="—"?"color:var(--tx3)":"color:var(--amber)")+'">'+r[8]+'</td><td>'+ch(r[10],r[9])+'</td></tr>';}).join("")+'</table></div>';
+ var FN=[["发现",16],["排期",13],["在补",9+(ST?-3:0)],["待认可",ST==2?4:3],["已补（格子变好）",[2,5,5,6][ST]]];
+ h+='<div class="col"><div class="pnl" id="funnel"><b class="h2">补齐漏斗</b><div class="xs t3" style="margin:2px 0 8px">格子确实变好才算“已补”</div>'+FN.map(function(f){return '<div class="row xs" style="margin-top:4px"><span style="width:96px">'+f[0]+'</span><div class="bar" style="flex:1;height:10px"><i style="width:'+(f[1]*100/16)+'%;background:var(--cyan)"></i></div><b class="mono" style="width:24px;text-align:right">'+f[1]+'</b></div>';}).join("")+'</div>'+
+  '<div class="pnl" id="cum"><b class="h2">收敛还是变多</b><div class="xs t3">近 8 周累计 · 实线新增 · 虚线关闭</div>'+cum()+'</div>'+
   '<div class="pnl"><b class="h2">专家工时</b><div class="row" style="margin-top:6px">'+ring(100,"amber",70,"16/16")+'<div class="xs t3">本周已排满 · 超出 3 张已转“排不上，需取舍”卡给负责人</div></div></div></div></div>';
  return h;};
+function cum(){var a=[3,7,12,18,22,25,28,30],b=[0,2,5,9,13,17,22,ST?27:25],w=320,hh=110,mx=32,f=function(v){return v.map(function(x,i){return (10+i*(w-20)/7).toFixed(1)+","+(hh-10-x*(hh-20)/mx).toFixed(1);}).join(" ");};
+ return '<svg viewBox="0 0 '+w+' '+hh+'" style="display:block;margin-top:6px;width:100%;height:auto"><polyline points="'+f(a)+'" fill="none" stroke="var(--amber)" stroke-width="2"/><polyline points="'+f(b)+'" fill="none" stroke="var(--ok)" stroke-width="2" stroke-dasharray="5 3"/></svg><div class="xs t3">未关闭缺口从 4 周前的 9 收窄到 '+(a[7]-b[7])+'：在收敛</div>';}
 
 P.review=function(){
  var h=head({crumb:"知识中心 › 健康总览 › 下钻",t:"知识审批（只看例外）",s:"审核由程序加两家模型自动完成；只有公司做法、黄金样例、基准数据要专家认可。这里只列例外，正常的都在任务卡里一张张处理"});
@@ -383,11 +417,17 @@ P.review=function(){
  return h;};
 
 var RULES=[["recent_days","近期窗口","90 天"],["start_weights","开工远近权重","30 天内 3 · 60 天内 2 · 其余 1"],["商机","商机需求","减半（待商机数据接入）"],["basis_banner_rate","依据层横幅门槛","95%"],["trusted_grades","可信等级","依据 / 方法 / 实践：可用、推荐"],["urgency.severity","严重度","不能写 2 · 勉强 1"],["fallback_demand","无近期项目兜底","0.5"],["hours","预估工时","依据 0.25 h · 方法 0.5 h · 实践 1 h"],["discovery","零命中提议","90 天内同类 ≥ 3 次"],["calibration","签字校准","180 天；改动 &gt; 30% 算大改、&lt; 10% 算没改；同章 ≥ 3 份、背离 ≥ 50% 出卡"],["低置信标签","标签置信阈值","0.8"],["专家工时","每周上限","16 小时（12-06）"]];
-P.rules=function(){
- var h=head({crumb:"设置 › 平台",t:"规则与阈值 · 知识健康",s:"文件 knowledge/controls/health_rules_v1.yaml · 改值须写理由、升版本、负责人审批；批准前旧值继续生效",a:ROLE=="km"?'<button class="btnp" onclick="act(\'m:prop\')">提议修改</button>':""});
+var SETTABS=[["acct","账户与权限"],["prod","产品与模块配置"],["kb","知识规则与阈值"],["dlv","交付规则"],["gw","模型与网关"]];
+P.settings=function(){var ro=ROLE=="gw"||ROLE=="ex";
+ var tabs='<div class="tabs" id="set-tabs">'+SETTABS.map(function(t){return '<div class="tab'+(SETTAB==t[0]?" on":"")+'" onclick="SETTAB=\''+t[0]+'\';go(\'settings\')">'+t[1]+'</div>';}).join("")+'</div>';
+ var note=dn("平台设置统一在头像菜单 › 平台设置（对齐基线 X17）。按角色显示，不能改的显示只读；改规则须写理由、升版本、负责人审批，审批卡进“我的任务”。运行与审计不是设置，留在管理员左栏。"+(ro?" 当前角色：只读。":""));
+ if(SETTAB!="kb"){var T={acct:[["账户","统一登录 · 角色：顾问 / 知识管理员 / 知识专家 / 负责人 / 管理员"],["项目成员","非成员看不到项目（404）"]],prod:[["产品","SOC、IRE 已上线；DSM、ISO、NSG 框架占位"],["模块配置","按产品配置交付件与工序，改动走审批"]],dlv:[["质量门","签署前必过；不出具测评、认证结论"],["保留期","按合同告知模板；到期删除走确认卡"]],gw:[["模型","公司私有化部署白名单模型"],["网关","全部调用经网关；机密级检测；严格档拒外部"]]}[SETTAB];
+  return head({crumb:"平台设置",t:"平台设置"})+tabs+'<div class="pnl flat"><table><tr><th>项</th><th>当前</th></tr>'+T.map(function(r){return '<tr><td>'+r[0]+'</td><td class="sm">'+r[1]+'</td></tr>';}).join("")+'</table></div><div style="margin-top:12px">'+note+'</div>';}
+ var h=head({crumb:"平台设置 › 知识规则与阈值",t:"知识规则与阈值",s:"文件 knowledge/controls/health_rules_v1.yaml · 改值须写理由、升版本、负责人审批；批准前旧值继续生效",a:ROLE=="km"||ROLE=="ld"?'<button class="btnp" onclick="act(\'m:prop\')">'+(ROLE=="ld"?"审批 r2":"提议修改")+'</button>':""});
  h+='<div class="g2"><div class="pnl flat" id="rules-tbl"><table><tr><th>参数</th><th>说明</th><th>当前值（自 r1 起）</th></tr>'+RULES.map(function(r){return '<tr><td class="mono xs">'+r[0]+'</td><td>'+r[1]+'</td><td class="sm">'+r[2]+'</td></tr>';}).join("")+'</table></div>';
  h+='<div class="col"><div class="pnl"><b class="h2">版本</b><div class="sm" style="line-height:2;margin-top:6px"><i class="l l-k"></i> <b class="mono">r1</b> 12-05 生效 · v3.3 定稿<br><i class="l l-y"></i> <b class="mono">r2</b> 提议中 · SOC × 银行试算调参，等负责人审批<br><span class="xs t3">趋势线在生效当天打“口径变更”标记</span></div></div>'+
   '<div class="warn sm">现状差距：规则与阈值页的提议 → 审批卡 → r# 生效链路未做（issue #917，编号写成 C2，与旧编号冲突）</div></div></div>';
+  h=h.replace('<div class="g2">',tabs+'<div class="g2">');h+='<div style="margin-top:12px">'+note+'</div>';
  return h;};
 
 P.ops=function(){
@@ -474,11 +514,17 @@ function go(p){if(!P[p])p="health";CUR=p;closeDrw();
  var h=canSee(p)?P[p]():head({t:"这个角色看不到本页",s:"《平台整体设计总成》2.1：健康总览及其下钻只给负责人、知识管理员、项目负责人。"+ROLES[ROLE].n+"要做的事经任务卡、投料箱“现在最缺”和写稿提示送达"})+'<button class="btn" onclick="setRole(\'km\');go(\''+p+'\')">切到知识管理员看</button>';
  Q("#main").innerHTML=h;rail();demo();window.scrollTo(0,0);
  try{history.replaceState(null,"",location.pathname+location.search+"#"+p);}catch(e){}}
-function rail(){var r=ROLES[ROLE],h='<div class="ph"><b>'+r.who+'</b><span class="xs t3">'+r.n+' · 左栏按角色（总成 2.1）</span></div>';
- NAV[ROLE].forEach(function(g){h+='<div class="rcap">'+g[0]+'</div>';g[1].forEach(function(x){var ext=x[0].charAt(0)=="@",sub=g[0]=="从健康总览下钻";var n=x[0]=="tasks"?TK.filter(function(t){return t.who.indexOf(ROLE)>=0&&!DONE[t.id]&&!(t.need&&ST>t.need);}).length:0;
-  h+='<div class="ri'+(sub?" sub":"")+(ext?" ext":"")+(CUR==x[0]?" on":"")+'" onclick="'+(ext?(EXT[x[0]]?"window.open('"+EXT[x[0]]+"','_blank')":"toast('个人设置：口令、通知、默认首页')"):"go('"+x[0]+"')")+'">'+x[1]+(n?'<span class="n">'+n+'</span>':"")+'</div>';});});
- h+='<div class="rsep"></div><div class="rcap" style="color:var(--vio)">演示说明（不是产品页面）</div><div class="ri meta'+(CUR=="align"?" on":"")+'" onclick="go(\'align\')">与交付对齐 · 接口</div><div class="ri meta'+(CUR=="doc"?" on":"")+'" onclick="go(\'doc\')">写稿时的知识提示</div><div class="ri meta'+(CUR=="base"?" on":"")+'" onclick="go(\'base\')">对齐基线 v1.0</div>';
- Q("#rail").innerHTML=h;Q("#avi").textContent=r.i;Q("#avn").textContent=r.who+" · "+r.n;}
+function rail(){var r=ROLES[ROLE],h='<div class="ph"><b>'+r.who+'</b><span class="xs t3">'+r.n+' · 一级模块按角色，二级原位展开</span></div>';
+ NAV[ROLE].forEach(function(m){var ext=m[0].charAt(0)=="@",subs=m[2],act=subs?subs.some(function(x){return x[0]==CUR;}):CUR==m[0];
+  var n=m[0]=="tasks"?TK.filter(function(t){return t.who.indexOf(ROLE)>=0&&!DONE[t.id]&&!(t.need&&ST>t.need);}).length:0;
+  h+='<div class="ri'+(ext?" ext":"")+(act&&!subs?" on":"")+'" onclick="'+(ext?"window.open('"+EXT[m[0]]+"','_blank')":"go('"+(subs?subs[0][0]:m[0])+"')")+'">'+(subs?(act?"▾ ":"▸ "):"")+m[1]+(n?'<span class="n">'+n+'</span>':"")+'</div>';
+  if(subs&&act){var cap=0;subs.forEach(function(x){if(x[2]&&!cap){cap=1;h+='<div class="rcap sub">从健康总览下钻</div>';}h+='<div class="ri '+(x[2]?"sub2":"sub")+(CUR==x[0]?" on":"")+'" onclick="go(\''+x[0]+'\')">'+x[1]+'</div>';});}});
+ h+='<div class="rsep"></div><div class="rcap" style="color:var(--vio)">演示说明（不是产品页面）</div><div class="ri meta'+(CUR=="align"?" on":"")+'" onclick="go(\'align\')">与交付对齐 · 接口</div><div class="ri meta'+(CUR=="doc"?" on":"")+'" onclick="go(\'doc\')">写稿时的知识提示</div><div class="ri meta'+(CUR=="base"?" on":"")+'" onclick="go(\'base\')">对齐基线 v1.0</div><div class="ri meta ext" onclick="window.open(L47+\'#tasks\',\'_blank\')">项目交付演示 47</div>';
+ Q("#rail").innerHTML=h;Q("#avi").textContent=r.i;Q("#avn").textContent=r.who+" · "+r.n;
+ var top={tasks:"我的任务",chat:"顾问对话",ops:"运行与审计",settings:"平台设置",align:"演示说明",doc:"演示说明",base:"演示说明"};Q("#crumbTop").textContent=top[CUR]||"知识中心";}
+function avMenu(e){e.stopPropagation();var m=Q("#avm");if(m.classList.contains("on")){m.classList.remove("on");return;}
+ m.innerHTML='<div onclick="toast(\'个人设置：口令、通知（只推今天必须与超时，其余每日汇总）、默认首页\')">个人设置</div><div onclick="go(\'settings\')">平台设置'+(ROLE=="gw"||ROLE=="ex"?' <span class="xs t3">只读</span>':'')+'</div><div onclick="toast(\'演示不退出\')">退出</div><div class="xs t3">切换角色只在演示条，不是正式界面</div>';m.classList.add("on");}
+document.addEventListener("click",function(){var m=Q("#avm");if(m)m.classList.remove("on");});
 function setRole(r){ROLE=r;rail();demo();}
 function cycleRole(){var k=Object.keys(ROLES),i=(k.indexOf(ROLE)+1)%k.length;setRole(k[i]);go(canSee(CUR)?CUR:ROLES[ROLE].home);}
 function demo(){var h='<b>演示</b><span>角色</span>'+Object.keys(ROLES).map(function(k){return '<button class="'+(ROLE==k?"on":"")+'" onclick="setRole(\''+k+'\');go(canSee(CUR)?CUR:ROLES[\''+k+'\'].home)">'+ROLES[k].n+'</button>';}).join("");
@@ -519,7 +565,7 @@ var SC={
   {r:"km",p:"order",s:"#ord",st:0,t:"补齐顺序",d:"排序值 = 紧迫度 ÷ 工时；按层分路。"},
   {r:"km",p:"review",s:"#rev-donut",st:1,t:"只看例外",d:"84% 自动发布，抽检 20%；例外才进任务。"},
   {r:"km",p:"pool",s:"#pool-tbl",st:2,t:"待挂载池",d:"聚类 ≥ 3 条出本体变更卡。"},
-  {r:"km",p:"rules",s:"#rules-tbl",st:2,t:"规则与参数",d:"health_rules r1；改值写理由、升版本、负责人审批。"},
+  {r:"km",p:"settings",s:"#rules-tbl",st:2,t:"规则与参数",d:"health_rules r1；改值写理由、升版本、负责人审批。"},
   {r:"km",p:"ops",s:"#kpi",st:3,t:"指标看板",d:"v3.3 八项运营指标只在这里看。"}],
  ex:[
   {r:"ex",p:"tasks",s:"#wk-hours",st:2,t:"专家 · 本周工时",d:"每周 16 小时上限，排满转“排不上”卡。"},
@@ -535,7 +581,7 @@ var SC={
   {r:"ld",p:"health",s:"#hero",st:3,t:"看结果",d:"近期可写率走势，口径变更另标。"}]};
 var W=null;
 function play(k){W={k:k,i:0};show();}
-function show(){if(!W)return;var s=SC[W.k][W.i];cm();closeDrw();QA(".hl").forEach(function(e){e.classList.remove("hl");});
+function show(){if(!W)return;var s=SC[W.k][W.i];SETTAB="kb";ORDTAB="gap";OWNF="all";cm();closeDrw();QA(".hl").forEach(function(e){e.classList.remove("hl");});
  ST=s.st;ROLE=s.r;go(s.p);if(s.a)s.a();
  setTimeout(function(){var e=Q(s.s);if(e){e.classList.add("hl");try{e.scrollIntoView({block:"center",behavior:"smooth"});}catch(x){}}},60);
  var n=SC[W.k].length;Q("#wk").innerHTML='<div class="row"><span class="chip c-c">'+ROLES[s.r].n+'</span><b>'+s.t+'</b><span class="sp"></span><span class="xs t3 mono">'+(W.i+1)+' / '+n+'</span></div><div class="sm t2" style="margin-top:6px">'+s.d+'</div><div class="dots">'+SC[W.k].map(function(x,i){return '<i class="'+(i<=W.i?"on":"")+'"></i>';}).join("")+'</div><div class="row" style="margin-top:10px"><button class="btn" onclick="stopW()">退出</button><span class="sp"></span><button class="btn" '+(W.i?"":"disabled")+' onclick="W.i--;show()">上一步</button><button class="btnp" onclick="'+(W.i<n-1?"W.i++;show()":"stopW()")+'">'+(W.i<n-1?"下一步":"完成")+'</button></div>';
