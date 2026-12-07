@@ -83,8 +83,10 @@ def test_shared_routes_same_cards_as_each_alone(monkeypatch):
     monkeypatch.setattr(ct, "_week_minutes", lambda: 0)          # 一张都装不下：派到被引用条目的人都要取舍
     with SessionLocal() as db:
         got = [(p["expert"].id, p["cards"], p["minutes"], p["projects"]) for p in ct.pending(db)]
-        alone = []
+        alone, done = [], ct._decided(db)                 # 共用库里别的测试本周已取舍的专家，pending 照规则跳过
         for u in db.scalars(select(User).where(User.username.in_(mt.holders(db, KNOWLEDGE_EXPERT))).order_by(User.id)):
+            if u.id in done:
+                continue
             over = [t for t in ct.overflow(mt.rank(mt.collect(db, u, routed=True), mt.weights()), 0) if ct.affects(t)]
             if over:
                 alone.append((u.id, sum(t.count for t in over), sum(t.minutes for t in over),
