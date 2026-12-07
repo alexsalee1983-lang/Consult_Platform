@@ -1,4 +1,4 @@
-// 六期 B72、B73：知识健康页上处理新增槽位提议、槽位删减认可、规则校准三类卡。接口打桩，只用虚拟数据。
+// 六期 B72、B73、B61：知识健康页上处理新增槽位提议、槽位删减认可、规则校准、黄金样例认可四类卡。接口打桩，只用虚拟数据。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
@@ -36,6 +36,7 @@ test("知识专家：三类卡都能处理，处理后重新拉取", async () =>
   stub.kbDecideProposal = vi.fn(async () => ({}));
   stub.kbApproveSlotChange = vi.fn(async () => ({}));
   stub.kbDecideCalibration = vi.fn(async () => ({}));
+  stub.kbGolden = vi.fn(async () => ({ cards: [] }));
   const c = await render(<KbRuleCards />);
   expect(c.textContent).toContain("零命中 4 次");
   expect(c.textContent).toContain("need 2 · 必需 → 已删除");
@@ -60,12 +61,32 @@ test("知识管理员只看不处理；没有卡时不显示", async () => {
   roles = ["knowledge_admin"];
   stub.kbDiscovery = vi.fn(async () => DISC);
   stub.kbCalibration = vi.fn(async () => CAL);
+  stub.kbGolden = vi.fn(async () => GOLD);
   const c = await render(<KbRuleCards />);
   expect(c.textContent).toContain("规则校准");
+  expect(c.textContent).toContain("黄金样例认可");
   expect(c.querySelectorAll("button").length).toBe(0);
   act(() => root.unmount()); el.remove();
   stub.kbDiscovery = vi.fn(async () => ({ proposals: [], changes: [] }));
   stub.kbCalibration = vi.fn(async () => ({ cards: [], metrics: {} }));
+  stub.kbGolden = vi.fn(async () => ({ cards: [] }));
   const d = await render(<KbRuleCards />);
   expect(d.textContent).toBe("");
+});
+
+const GOLD = { cards: [{ ref_id: 44, slot: "SOC.D4.ch3", score: 0.9, why: "本章已有样例 1 份，不足 3 份",
+  title: "黄金样例认可：SOC.D4.ch3" }], keep_max: 3 };
+
+test("B61：只有黄金样例认可卡时也显示，专家可认可或不认可", async () => {
+  stub.kbDiscovery = vi.fn(async () => ({ proposals: [], changes: [] }));
+  stub.kbCalibration = vi.fn(async () => ({ cards: [], metrics: {} }));
+  stub.kbGolden = vi.fn(async () => GOLD);
+  stub.kbDecideGolden = vi.fn(async () => ({}));
+  const c = await render(<KbRuleCards />);
+  expect(c.textContent).toContain("SOC.D4.ch3");
+  expect(c.textContent).toContain("不足 3 份");
+  await act(async () => btn(c, "认可").click());
+  expect(stub.kbDecideGolden).toHaveBeenCalledWith(44, "accept");
+  await act(async () => btn(c, "不认可").click());
+  expect(stub.kbDecideGolden).toHaveBeenCalledWith(44, "dismiss");
 });

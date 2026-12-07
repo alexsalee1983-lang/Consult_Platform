@@ -29,7 +29,8 @@ import Login from "./pages/Login.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
-import { AnalysisPage, InputPage, OutputPage, ProjectLayout, RequirementsPage, SettingsPage, SurveyFull } from "./pages/ProjectPages.jsx";
+import { AnalysisPage, InputPage, OutputPage, PmPage, ProjectLayout, RequirementsPage, SettingsPage, SurveyFull } from "./pages/ProjectPages.jsx";
+import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
 import Users from "./pages/Users.jsx";
@@ -70,7 +71,7 @@ function withCode(Page) {
   };
 }
 const Input = withCode(InputPage), Requirements = withCode(RequirementsPage), Analysis = withCode(AnalysisPage), Output = withCode(OutputPage),
-  Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull);
+  Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull), Pm = withCode(PmPage), Kickoff = withCode(KickoffPack);
 
 function DeliverablePage() {
   const { code, dcode } = useParams();
@@ -117,11 +118,13 @@ export default function App() {
           <Route path="/projects" element={<Projects />} />
           <Route path="/project/:code" element={<WithAdvisor />}>
             <Route index element={<OverviewPage />} />
+            <Route path="kickoff" element={<Kickoff />} />
             <Route path="input" element={<Input />} />
             <Route path="requirements" element={<Requirements />} />
             <Route path="analysis" element={<Analysis />} />
             <Route path="output" element={<Output />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="pm" element={<Pm />} />
             <Route path="deliverables" element={<DeliverableHome />} />
             <Route path="deliverables/:dcode" element={<DeliverablePage />} />
           </Route>

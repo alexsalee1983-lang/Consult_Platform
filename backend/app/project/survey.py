@@ -51,7 +51,7 @@ PACK_VERSION = 1
 # 答案池：渠道 → 允许的可信度来源（第一个是默认）；可信度数值越大越可信
 CHANNELS = {"prefill": ("document",), "self_assess": ("self",), "onsite": ("oral", "evidence"),
             "discussion": ("oral",)}
-CREDIBILITY = {"evidence": 4, "document": 3, "oral": 2, "self": 1}
+CREDIBILITY = {"evidence": 4, "document": 3, "oral": 2, "self": 1, "extract": 1}   # extract：A108 Agent 资料抽取，待核对
 HIGH_SOURCES = {"evidence", "document"}
 META = "_meta"                    # variants 里的保留键：题的议程信息（E3③），行业名不会是它
 BANK_CHANNELS = ("prefill", "self", "onsite", "discussion")   # C21 题库 channel 取值
@@ -557,6 +557,8 @@ def spot_verdict(db: Session, user: User, project: Project, fact: SurveyAnswer, 
 
 
 def delete_for_project(db: Session, project_id: int) -> int:
+    from . import survey_prep
+    survey_prep.delete_for_project(db, project_id)                                  # 六期 A105 调研准备工作清单与改动候选
     n = db.execute(delete(SurveyAnswer).where(SurveyAnswer.project_id == project_id)).rowcount or 0
     db.execute(delete(SelfEvalPack).where(SelfEvalPack.project_id == project_id))   # 四期 E3② 客户自评包
     db.execute(delete(SurveyPack).where(SurveyPack.project_id == project_id))

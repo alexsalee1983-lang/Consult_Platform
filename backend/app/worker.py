@@ -27,7 +27,7 @@ from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
 from .kb import agent_review, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, intake, reconfirm_agent, search  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
-from .project import autoflow, contract_checks, deletion, evidence, form_import, my_tasks, quality, revise, rework, runs, selfeval, stages  # noqa: F401  注册 project.parse、project.delete 等
+from .project import autoflow, contract_checks, deletion, evidence, form_import, materials, my_tasks, quality, revise, rework, runs, selfeval, stages, survey_prep  # noqa: F401  注册 project.parse、project.delete 等
 from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
 
 POLL_SECONDS = 5
@@ -200,11 +200,23 @@ def _daily() -> None:
     except Exception as e:  # noqa: BLE001
         log.warning("每日运维任务出错：%s", type(e).__name__)
     _reg_lifecycle()
+    _scan_chases()
     _grade_scan()
     _control_link()
     _health_snapshot()
     _eval_gate_scan()
     _deid_sample_expire()
+
+
+def _scan_chases() -> None:
+    """六期 A108：资料承诺日期已到仍未提供的，排催收函起草（Agent 拟稿，人审后标待发；可重复执行）。"""
+    try:
+        with SessionLocal() as db:
+            made = materials.scan_chases(db)
+        if made:
+            log.info("资料催收函起草 %d 个项目", len(made))
+    except Exception as e:  # noqa: BLE001
+        log.warning("资料催收扫描出错：%s", type(e).__name__)
 
 
 def _deid_sample_expire() -> None:

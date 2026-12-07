@@ -8,5 +8,8 @@
 | dsm/ | DSM 数据安全管理体系 | BANK-A | 标准档 | 银行 |
 | iso/ | ISO ISO 27001 认证咨询 | GRID-B | 标准档 | 电力 |
 | nsg/ | NSG 网络安全治理规划 | MFG-C | 标准档 | 制造 |
+| soc/ | SOC 差距判定（六期 A112）| BANK-A | 标准档 | 银行 |
 
 每套：`notes-*.md` 是访谈纪要（录成 I-xx，只写受访者角色），`doc-*.txt` 是客户资料（上传成 D-xx），`obs-*.md` 是现场观察（录成 O-xx）。
+
+`soc/gap-judgement-bank-a.yaml` 是差距判定清单的素材与评测期望（20 个控制项的发现草稿、调研事实、需你看清单与发现卡），由 `tests/test_gap_judgement_bank_a.py` 读取。
