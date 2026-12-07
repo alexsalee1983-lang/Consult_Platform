@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
-import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
+import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
 import { Loading } from "./components/common.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
@@ -136,7 +136,7 @@ export default function App() {
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
-          <Route path="/kb/batches" element={<KbBatches />} />
+          <Route path="/kb/batches" element={<RequireKbAdmin><KbBatches /></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
           <Route path="/kb/poison" element={<KbPoison />} />
           <Route path="/kb/signoff" element={<RequireKnowledge><KbSignoff /></RequireKnowledge>} />

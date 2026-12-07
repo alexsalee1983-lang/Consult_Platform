@@ -363,6 +363,7 @@ PROTECTED = [
     ("POST", "/api/kb/sources/confirm-queue/decide"),
     ("GET", "/api/kb/sources/manual-queue"),
     ("POST", "/api/kb/sources/manual-queue/1/upload"),
+    ("GET", "/api/kb/sources/returns"),
     ("GET", "/api/kb/sources/alarms"),
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),

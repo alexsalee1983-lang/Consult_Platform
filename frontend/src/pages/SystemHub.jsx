@@ -10,7 +10,7 @@ export const SYSTEM_PAGES = [
   { tab: "audit", to: "/audit", label: "审计日志", desc: "只记长度、摘要哈希和命中类别，不记原文", show: isAuditor },
   { tab: "audit", to: "/quality-incidents", label: "质量事件", desc: "泄漏应急、投毒事件、质量问题台账", show: (u) => hasRole(u, "project_lead") },
   { tab: "run", to: "/indicators", label: "指标看板", desc: "交付与知识运营指标、自动化账本", show: (u) => hasRole(u, "project_lead") },
-  { tab: "run", to: "/kb/batches", label: "入库批次", desc: "知识批次与按批次清除", show: (u) => hasRole(u, "knowledge_admin") },
+  { tab: "run", to: "/kb/batches", label: "入库批次", desc: "资料仓同步后的入库结果与重跑", show: (u) => hasRole(u, "knowledge_admin") },
   // 六期 A92：知识管理员、咨询业务负责人看到的是处置工作页（核实、审批、也可报告）；知识专家只报告
   { tab: "run", to: "/kb/poison", label: "投毒处置", desc: "疑似投毒事件核实与处置意见审批；负责人从任务卡直达该事件", show: poisonViewer },
   { tab: "run", to: "/kb/poison", label: "报告疑似投毒", desc: "条目疑似被故意写错时报告并冻结",
