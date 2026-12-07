@@ -556,6 +556,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                 continue
             tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
                               impact=1.0 + min(d["hits"], 6) * 0.25, created_ts=_ts(d["created_at"]),
+                              count=d.get("count", 1),
                               why=(f"近期背离 {d['hits']} 次" if d["kind"] == "rule_calibration"
                                    else f"同类 {d['hits']} 条挂不上" if d["kind"] == "ontology_change"
                                    else f"近期同类检索零命中 {d['hits']} 次") if d["hits"] else ""))
