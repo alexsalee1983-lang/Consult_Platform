@@ -82,3 +82,13 @@ def test_broken_catalog_blocks_runs(tmp_path, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(get_settings(), "catalog_dir", str(tmp_path))
     with pytest.raises(config.CatalogError):
         config.compose_codes("SOC")
+
+
+def test_soc_bank_basis_slots_program_verifiable() -> None:
+    """#855：SOC × 银行 × CN 依据层槽位只收 SRC（平台原文核验即可变绿）；REF 要专家认可，不放进依据层槽位。"""
+    import yaml
+
+    doc = yaml.safe_load((config.catalog_dir() / "products" / "soc.yaml").read_text(encoding="utf-8"))
+    slots = [s for step in doc["chain"] for s in step.get("slots") or ()
+             if s.get("layer") == "依据" and "银行" in (s.get("scope") or {}).get("industries", ())]
+    assert len(slots) == 3 and all(s["type"] == "SRC" for s in slots), [(s["id"], s["type"]) for s in slots]

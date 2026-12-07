@@ -1,0 +1,128 @@
+# 六期 A112 配套（#819）：虚拟客户 BANK-A × SOC 差距判定素材与评测期望。全部虚构，只写受访角色，不含口令、密钥、IP、拓扑、
+# 漏洞细节、业务数据或个人信息样本。用于 tests/test_gap_judgement_bank_a.py，也可在测试环境照着录入做端到端走查。
+# findings：D4 差距分析同步来的发现草稿（20 个控制项，控制项编号取 knowledge/controls/v0.yaml，依据条款取 mappings_v0.yaml）；
+#   basis_version 为空即“知识勉强”（依据没挂全）。条款号写成“第 8.1.7.1 条”：裸写四段号会被机密级检测当成 IP 拦下。risk_level 由 影响 × 可能性 按规则算（analysis_desk.rule_priority）。
+# facts：调研回传的封闭题事实（survey_answers），覆盖多角色互证、单一来源、相互矛盾。
+# expected：程序初判后“需你看”清单与理由类别、发现卡（= D4 发现表里不符合 / 部分符合的条数）；actions 后再核一次。
+# 资质边界：这是差距分析与符合性初判素材，不是任何测评或认证的判定。
+client: BANK-A
+product: SOC
+tier: standard
+industry: 银行
+service: SOC 运营体系设计
+
+findings:
+- {fid: F-01, control: SOC.ORG.01, domain: 组织与人员, item: 值班、分析、处置岗位职责书面明确且与在岗一致,
+   current: 岗位说明书已发布，分析岗实际在岗比编制少一人, evidence: [D-01, I-01], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "第 8.1.7.1 条", basis_version: GB/T 22239-2019, risk: 分析岗缺员时研判积压，响应变慢, recommendation: 补齐分析岗编制并明确 AB 角}
+- {fid: F-02, control: SOC.ORG.02, domain: 组织与人员, item: 年度培训计划制订并执行, current: 年度培训计划与签到记录齐全,
+   evidence: [D-02], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 8.1.8.3 条", basis_version: GB/T 22239-2019}
+- {fid: F-03, control: SOC.ORG.03, domain: 组织与人员, item: 排班覆盖约定时段且非工作时间有升级责任人,
+   current: 排班表写明全天值守，值班记录显示夜间多日无人签到, evidence: [D-03, O-01], conclusion: unmet, impact: 高, likelihood: 高,
+   basis_clause: "第 8.1.10.6 条", basis_version: GB/T 22239-2019, risk: 夜间告警无人研判，核心系统异常发现滞后,
+   recommendation: 建立夜间值守或外包远程值守并设升级责任人}
+- {fid: F-04, control: SOC.ORG.04, domain: 组织与人员, item: 内外部团队分工与交接界面书面约定,
+   current: 外包合同有服务范围，未约定与行内团队的交接界面, evidence: [D-04], conclusion: partial, impact: 中, likelihood: 中,
+   basis_clause: "", basis_version: "", risk: 内外部交接缝隙导致告警漏处理, recommendation: 补签交接界面说明并纳入合同附件}
+- {fid: F-05, control: SOC.BNK.04, domain: 组织与人员, item: 外包运营服务过程持续监督,
+   current: 外包服务月报由服务商自报，行内未做抽查, evidence: [I-04], conclusion: partial, impact: 高, likelihood: 中,
+   basis_clause: "第 23 条", basis_version: 银保监办发〔2021〕141号, risk: 外包服务质量下滑不能及时发现, recommendation: 建立外包服务抽查与考核}
+- {fid: F-06, control: SOC.PRC.01, domain: 流程, item: 告警分级标准与研判记录, current: 分级标准已发布，研判记录可查,
+   evidence: [D-05, O-02], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 8.1.10.12 条", basis_version: GB/T 22239-2019}
+- {fid: F-07, control: SOC.PRC.02, domain: 流程, item: 事件处置与升级时限, current: 有处置流程，升级时限未量化,
+   evidence: [D-06, I-01], conclusion: unmet, impact: 中, likelihood: 中, basis_clause: "第 8.1.10.12 条", basis_version: GB/T 22239-2019,
+   risk: 重大事件升级不及时, recommendation: 按事件级别量化升级时限并纳入考核}
+- {fid: F-08, control: SOC.PRC.03, domain: 流程, item: 威胁情报接入并用于研判, current: 订阅了行业情报通报，未见用于研判的记录,
+   evidence: [I-02], conclusion: partial, impact: 中, likelihood: 低, basis_clause: "第 8.1.10.5 条", basis_version: GB/T 22239-2019,
+   risk: 已知威胁不能提前布防, recommendation: 建立情报转检测用例的流程}
+- {fid: F-09, control: SOC.PRC.04, domain: 流程, item: 检测规则变更走审批并留记录, current: 运营负责人称变更均走工单,
+   evidence: [I-01], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 8.1.10.10 条", basis_version: GB/T 22239-2019}
+- {fid: F-10, control: SOC.PRC.05, domain: 流程, item: 重大事件复盘与年度演练, current: 去年做过一次桌面推演，未见复盘报告,
+   evidence: [I-03], conclusion: partial, impact: 中, likelihood: 中, basis_clause: "", basis_version: "",
+   risk: 同类事件重复发生, recommendation: 重大事件一律复盘并跟踪改进项}
+- {fid: F-11, control: SOC.BNK.03, domain: 流程, item: 安全事件按监管时限报送, current: 报送由办公室临时对接，无报送时限清单,
+   evidence: [D-07, I-05], conclusion: unmet, impact: 高, likelihood: 中, basis_clause: "第 15 条", basis_version: 中国人民银行业务领域网络安全事件报告管理办法（2025）,
+   risk: 迟报漏报面临监管问责, recommendation: 编制报送时限清单并纳入处置流程}
+- {fid: F-12, control: SOC.TEC.01, domain: 技术平台与数据源, item: 关键数据源接入覆盖, current: 主要边界与核心主机已接入，办公终端未接入,
+   evidence: [D-08, O-02], conclusion: partial, impact: 中, likelihood: 中, basis_clause: "第 8.1.5.2 条", basis_version: GB/T 22239-2019,
+   risk: 终端侧攻击难以发现, recommendation: 分批接入办公终端日志}
+- {fid: F-13, control: SOC.TEC.02, domain: 技术平台与数据源, item: 检测用例覆盖主要攻击手法, current: 用例清单按攻击阶段维护,
+   evidence: [D-09], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 8.1.3.3 条", basis_version: GB/T 22239-2019}
+- {fid: F-14, control: SOC.TEC.05, domain: 技术平台与数据源, item: 日志集中留存满足期限, current: 集中留存超过六个月,
+   evidence: [D-08], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 8.1.5.4 条", basis_version: ""}
+- {fid: F-15, control: SOC.TEC.07, domain: 技术平台与数据源, item: 特权账号异常行为监测, current: 未取得相关资料,
+   evidence: [], conclusion: insufficient, impact: 中, likelihood: 中, basis_clause: "第 8.1.4.1 条", basis_version: GB/T 22239-2019}
+- {fid: F-16, control: SOC.BNK.01, domain: 技术平台与数据源, item: 核心业务系统运行监测, current: 运维称核心系统已纳入集中监测,
+   evidence: [I-02], conclusion: met, impact: 中, likelihood: 低, basis_clause: "第 8.1.5.4 条", basis_version: GB/T 22239-2019}
+- {fid: F-17, control: SOC.BNK.02, domain: 技术平台与数据源, item: 交易与渠道异常监测, current: 渠道异常只靠业务部门人工发现,
+   evidence: [I-03, I-05], conclusion: unmet, impact: 高, likelihood: 高, basis_clause: "第 61 条", basis_version: 商业银行业务连续性监管指引（2011）,
+   risk: 渠道异常发现滞后影响客户服务, recommendation: 建立交易与渠道异常的自动化监测}
+- {fid: F-18, control: SOC.MET.01, domain: 度量与改进, item: 运营指标体系, current: 有月度告警量统计，无处置时效指标,
+   evidence: [D-10], conclusion: partial, impact: 低, likelihood: 低, basis_clause: "", basis_version: "", status: confirmed,
+   risk: 运营成效难以衡量, recommendation: 增加平均研判与处置时长指标}
+- {fid: F-19, control: SOC.MET.02, domain: 度量与改进, item: 运营情况定期向管理层汇报, current: 每季度向科技委员会汇报,
+   evidence: [D-11], conclusion: met, impact: 低, likelihood: 低, basis_clause: "第 8.1.7.5 条", basis_version: GB/T 22239-2019}
+- {fid: F-20, control: SOC.BNK.05, domain: 度量与改进, item: 重要业务连续性监测指标, current: 指标口径各部门说法不一,
+   evidence: [I-01, I-03], conclusion: partial, impact: 中, likelihood: 中, basis_clause: "第 60 条", basis_version: 商业银行业务连续性监管指引（2011）,
+   risk: 中断预警阈值不统一, recommendation: 统一重要业务中断预警指标口径}
+
+facts:   # control 对发现的 control；status：pending 待确认 / auto 自动确认 / confirmed 人工确认
+- {qid: SOC-ORG-001, control: SOC.ORG.01, role: 安全运营负责人, value: C, status: auto}
+- {qid: SOC-ORG-001, control: SOC.ORG.01, role: 信息科技部负责人, value: C, status: confirmed}
+- {qid: SOC-ORG-002, control: SOC.ORG.02, role: 安全运营负责人, value: D, status: confirmed}
+- {qid: SOC-ORG-003, control: SOC.ORG.03, role: 安全运营负责人, value: D, status: pending, conflict: true}
+- {qid: SOC-ORG-003, control: SOC.ORG.03, role: 值班分析员, value: B, status: pending, conflict: true}
+- {qid: SOC-ORG-004, control: SOC.ORG.04, role: 外包服务经理, value: B, status: confirmed}
+- {qid: SOC-BNK-004, control: SOC.BNK.04, role: 外包服务经理, value: B, status: pending}
+- {qid: SOC-PRC-001, control: SOC.PRC.01, role: 安全运营负责人, value: C, status: auto}
+- {qid: SOC-PRC-001, control: SOC.PRC.01, role: 值班分析员, value: C, status: auto}
+- {qid: SOC-PRC-002, control: SOC.PRC.02, role: 安全运营负责人, value: B, status: confirmed}
+- {qid: SOC-PRC-002, control: SOC.PRC.02, role: 信息科技部负责人, value: B, status: confirmed}
+- {qid: SOC-PRC-003, control: SOC.PRC.03, role: 值班分析员, value: B, status: pending}
+- {qid: SOC-PRC-004, control: SOC.PRC.04, role: 安全运营负责人, value: D, status: pending, conflict: true}
+- {qid: SOC-PRC-004, control: SOC.PRC.04, role: 值班分析员, value: A, status: pending, conflict: true}
+- {qid: SOC-PRC-005, control: SOC.PRC.05, role: 安全运营负责人, value: B, status: pending}
+- {qid: SOC-PRC-006, control: SOC.PRC.05, role: 安全运营负责人, value: B, status: pending}   # 两题同一角色，仍算单一来源
+- {qid: SOC-BNK-003, control: SOC.BNK.03, role: 风险管理部, value: A, status: confirmed}
+- {qid: SOC-TEC-001, control: SOC.TEC.01, role: 运维主管, value: C, status: auto}
+- {qid: SOC-TEC-001, control: SOC.TEC.01, role: 安全运营负责人, value: C, status: auto}
+- {qid: SOC-TEC-002, control: SOC.TEC.02, role: 安全运营负责人, value: C, status: confirmed}
+- {qid: SOC-TEC-005, control: SOC.TEC.05, role: 运维主管, value: D, status: confirmed}
+- {qid: SOC-BNK-001, control: SOC.BNK.01, role: 运维主管, value: D, status: pending}
+- {qid: SOC-BNK-002, control: SOC.BNK.02, role: 渠道业务部, value: A, status: confirmed}
+- {qid: SOC-BNK-002, control: SOC.BNK.02, role: 安全运营负责人, value: A, status: confirmed}
+- {qid: SOC-MET-001, control: SOC.MET.01, role: 安全运营负责人, value: B, status: pending}
+- {qid: SOC-MET-002, control: SOC.MET.02, role: 信息科技部负责人, value: D, status: confirmed}
+- {qid: SOC-BNK-005, control: SOC.BNK.05, role: 运维主管, value: C, status: pending, conflict: true}
+- {qid: SOC-BNK-005, control: SOC.BNK.05, role: 渠道业务部, value: B, status: pending, conflict: true}
+
+expected:
+  total: 20          # 全部可编辑发现（draft + confirmed）
+  judged: 1          # F-18 顾问已确认
+  # 需你看：fid → 理由类别（顺序同 gap_judgement.REASONS）；F-18 有知识勉强但已人判，离开默认视图
+  needs_review:
+    F-03: [high_risk, conflict]
+    F-04: [weak_basis]
+    F-05: [high_risk, single_source]
+    F-08: [single_source]
+    F-09: [conflict]
+    F-10: [single_source, weak_basis]
+    F-11: [high_risk]
+    F-14: [weak_basis]
+    F-16: [single_source]
+    F-17: [high_risk]
+    F-20: [conflict]
+  scores: {F-01: 0.5, F-02: 1.0, F-03: 0.0, F-15: null, F-19: 1.0}
+  # 发现卡：每个不符合 / 部分符合一张，与 D4 发现表条数一致（fid → 风险等级）
+  cards: {F-01: 中, F-03: 高, F-04: 中, F-05: 高, F-07: 中, F-08: 低, F-10: 中, F-11: 高, F-12: 中, F-17: 高, F-18: 低, F-20: 中}
+
+# 顾问在清单上的操作与之后的期望
+actions:
+- {fid: F-03, action: judge, conclusion: partial}   # 现场核实：夜间有电话值守但无人研判
+- {fid: F-08, action: judge, conclusion: met}       # 补看到情报研判记录
+- {fid: F-16, action: evidence}                     # 单一来源，再补证 → 证据不足卡（D3）
+after_actions:
+  needs_review: [F-04, F-05, F-09, F-10, F-11, F-14, F-16, F-17, F-20]
+  conclusions: {F-03: partial, F-08: met, F-16: insufficient}
+  cards: [F-01, F-03, F-04, F-05, F-07, F-10, F-11, F-12, F-17, F-18, F-20]
+  evidence_confirmations: [F-16]

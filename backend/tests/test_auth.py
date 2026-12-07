@@ -144,6 +144,14 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
     ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
     ("GET", "/api/projects/BANK-A/survey/d2/pack"),         # 五期 A59
+    ("POST", "/api/projects/BANK-A/survey/prep"),           # 六期 A105
+    ("GET", "/api/projects/BANK-A/survey/prep"),
+    ("GET", "/api/projects/BANK-A/survey/prep/bank"),
+    ("POST", "/api/projects/BANK-A/survey/prep/items"),
+    ("GET", "/api/projects/BANK-A/survey/prep/items/1"),
+    ("PATCH", "/api/projects/BANK-A/survey/prep/items/1"),
+    ("POST", "/api/projects/BANK-A/survey/prep/items/1/delete"),
+    ("POST", "/api/projects/BANK-A/survey/prep/items/1/restore"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
     ("GET", "/api/projects/BANK-A/deliverables/D4/basis"),        # 五期 A21
@@ -204,6 +212,13 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/analysis-desk/findings/F-01"),
     ("GET", "/api/projects/BANK-A/gap-judgement"),   # 六期 A112 差距判定清单
     ("POST", "/api/projects/BANK-A/gap-judgement/F-01"),
+    ("GET", "/api/projects/BANK-A/policy-pack"),   # 六期 A116 D6 制度包清单页
+    ("POST", "/api/projects/BANK-A/policy-pack/add"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/remove"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/rename"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/mark"),
+    ("POST", "/api/projects/BANK-A/policy-pack/comments"),
+    ("POST", "/api/projects/BANK-A/policy-pack/files/1/comments/W0-1/decide"),
     ("GET", "/api/projects/BANK-A/tradeoffs"),   # 六期 A114 方案取舍
     ("POST", "/api/projects/BANK-A/tradeoffs/generate"),
     ("GET", "/api/projects/BANK-A/tradeoffs/1/preview?choice=A"),
@@ -258,6 +273,9 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/d4/midterm-return/items/1"),
     ("GET", "/api/projects/BANK-A/d4/midterm-return/preview"),
     ("POST", "/api/projects/BANK-A/d4/midterm-return/confirm"),
+    ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
+    ("POST", "/api/projects/BANK-A/closing-report/draft"),
+    ("POST", "/api/projects/BANK-A/closing-report/write"),
     ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
     ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
