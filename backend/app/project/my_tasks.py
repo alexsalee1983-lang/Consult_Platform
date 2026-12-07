@@ -610,8 +610,9 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               if me in (u.uploaded_by, rep.reviewed_by if rep else "") else ""))
     if KNOWLEDGE_ADMIN in roles:
         for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending", KbUpload.id.not_in(owner_q))):
-            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link="/kb/intake", impact=1.0,
-                              created_ts=_ts(u.created_at),
+            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link=f"/kb/intake?id={u.id}",
+                              impact=1.0, created_ts=_ts(u.created_at),     # #906：卡上写明为什么没自动通过
+                              situation=deid_flow.pending_reason(u, deid_flow.latest_report(db, u.id)),
                               blocked="你是上传者，需另一位知识管理员确认" if u.uploaded_by == me else ""))
         from ..models import KbAlarm
 
@@ -709,7 +710,7 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
         out.append(Task(kind="run_delay", ref_id=run.id, title=f"交付链第 {step['number']} 步 {step['name']} 延迟",
                         link=f"/project/{code}", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
                         situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{eta:%m-%d %H:%M}（UTC）",
-                        impact_text="下游交付件会顺延；可在“查看 Agent 运行情况”里暂停或重跑"))
+                        impact_text="下游交付件会顺延；可在项目“输出”页暂停或重跑"))
     return out
 
 

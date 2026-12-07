@@ -374,6 +374,7 @@ PROTECTED = [
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),
     ("GET", "/api/kb/intake/wanted"),
+    ("DELETE", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1/deid"),
     ("POST", "/api/kb/intake/1/deid/rerun"),
