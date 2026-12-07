@@ -8,6 +8,9 @@ const label = (seg) => (seg === "" ? "项目主页" : seg === "deliverables" ? "
 const MAX = 40;
 const clean = (s) => (s || "").replace(/[^\p{L}\p{N}_ /·～-]/gu, "").replace(/\s+/g, " ").trim();
 
+// 项目左栏“对话”入口打开本页右侧顾问对话抽屉（X15）
+export const ADVISOR_OPEN = "advisor:open";
+
 export function pageContext(pathname, title = "") {
   const [, , , seg = "", sub = ""] = pathname.split("/");
   const page = label(seg);

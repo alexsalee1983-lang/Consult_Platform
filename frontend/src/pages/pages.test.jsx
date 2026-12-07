@@ -175,7 +175,7 @@ test("⌖ 全景定位：focus 为交付件时高亮“下一个关口”里对�
   expect(c.querySelector('section[aria-label="下一个关口"] li.flash')?.getAttribute("data-node")).toBe("deliv:D1");
 });
 
-test("项目栏（六期 A127，示意 47）：项目卡 + 新建项目 + 项目主页 + 会议节点工序树（带灯、点节点展开收拢）+ 项目管理组 + 灯例；交付件页算在“项目管理 › 交付件”", async () => {
+test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位一行 + 项目主页 + 会议节点工序树（带灯、悬停看状态、点节点展开收拢）+ 项目管理三列小格；无项目卡、新建项目、灯例；交付件页算在“项目管理 › 交付件”", async () => {
   stub.project = async () => PROJECT;
   stub.panorama = async () => PANO;
   stub.customizations = async () => ({ items: [{ id: 1, status: "pending_pm" }], needs_update: {} });
@@ -184,8 +184,9 @@ test("项目栏（六期 A127，示意 47）：项目卡 + 新建项目 + 项目
     "/project/BANK-A/deliverables/D1");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const rail = c.querySelector('nav[aria-label="项目导航"]');
-  expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
-  expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
+  expect(rail.querySelector(".pcard")).toBeNull();                          // X15：去掉项目信息胶囊
+  expect(rail.querySelector('a[href="/projects?new=1"]')).toBeNull();       // 新建项目进项目下拉
+  expect(rail.querySelector(".pjt").textContent).toContain("标准");
   expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("项目主页4");   // A75：待办总数（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   expect(rail.querySelector('[aria-label="交付链"]')).toBeNull();
@@ -195,16 +196,18 @@ test("项目栏（六期 A127，示意 47）：项目卡 + 新建项目 + 项目
   expect(kids).toHaveLength(18);
   expect(kids.every((a) => [...a.textContent].length <= 4)).toBe(true);
   expect(kids.every((a) => a.querySelector(".l"))).toBe(true);              // 每个子项都带状态灯
+  expect(kids.every((a) => a.querySelector(".l").title)).toBe(true);        // 状态说明改悬停提示
   const lamp = (seg) => rail.querySelector(`a[href="/project/BANK-A/${seg}"]`).dataset.light;
   expect([lamp("p0-contract"), lamp("n1-meet"), lamp("n2-run"), lamp("n3-facts"), lamp("n5-close")]).toEqual(["ok", "y", "b", "y", "g"]);
   expect(nodes.every((b) => b.getAttribute("aria-expanded") === "false")).toBe(true);   // 交付件页不在工序里：节点都收着
   await act(async () => nodes[2].click());
   expect(nodes[2].getAttribute("aria-expanded")).toBe("true");
   expect(nodes[2].nextElementSibling.hidden).toBe(false);
+  expect(rail.querySelector('[aria-label="项目管理"]').classList.contains("pmg")).toBe(true);   // 三列小格
   const manage = [...rail.querySelectorAll('[aria-label="项目管理"] a')];
   expect(manage.map((a) => a.textContent)).toEqual(["交付件", "计划", "变更", "异常处理", "设置"]);
   expect(manage[0].classList.contains("on")).toBe(true);                    // 交付件工作台算在“项目管理 › 交付件”
-  expect(rail.querySelector('[aria-label="灯例"]').textContent).toContain("未就绪");
+  expect(rail.querySelector('[aria-label="灯例"]')).toBeNull();
   expect(c.textContent).toContain("BANK-A / 项目管理 › 交付件 / D1");
   expect(c.textContent).toContain("交付件页");
   await act(async () => rail.querySelector('a[href="/project/BANK-A/n2-run"]').click());
@@ -814,51 +817,54 @@ test("五期 B30 写稿助手插入内容随保存带上：去空、截断、最
 // 五期 A51：左栏统一（全局导航与项目栏合成一栏）+ 驾驶舱联动
 const HEALTH = async () => ({ status: "ok", checks: { database: "ok", redis: "ok" } });
 
-test("左栏统一：项目外是全局导航，不再重复项目驾驶舱、交付件、顾问对话；系统状态收成一行，点开看明细", async () => {
+test("统一外框 X15：项目外左栏一级模块平铺（我的任务、顾问对话、我的项目、知识中心），当前模块原位展开二级；无用户块和设置组；系统状态收成一行", async () => {
   stub.myTasks = async () => ({ tasks: [] });
   stub.health = HEALTH;
-  const c = await render(<Sidebar />, "/my-tasks");
-  const aside = c.querySelector("aside.side");
-  expect(aside.querySelector('nav[aria-label="交付导航"] a[href="/projects"]')).toBeTruthy();
-  expect(aside.textContent).not.toContain("项目驾驶舱");
+  let c = await render(<Sidebar />, "/my-tasks");
+  let aside = c.querySelector("aside.side");
+  const top = [...aside.querySelectorAll('nav[aria-label="模块导航"] > a:not(.m2)')].map((a) => [a.textContent, a.getAttribute("href")]);
+  expect(top).toEqual([["我的任务", "/my-tasks"], ["顾问对话", "/advisor"], ["我的项目", "/projects"], ["知识中心", "/kb/intake"]]);
+  expect(aside.querySelector('a[href="/kb/intake"].m2')).toBeNull();       // 不在知识中心：不展开
   expect(aside.querySelector('nav[aria-label="项目导航"]')).toBeNull();
+  expect(aside.querySelector(".me, a.logo, a[href='/settings']")).toBeNull();   // 用户块、标志、设置移到顶栏
   const sys = aside.querySelector('[aria-label="系统状态"]');
   expect(sys.textContent).toContain("系统正常");
   expect(sys.textContent).not.toContain("数据库");
   await act(async () => sys.querySelector("button").click());
   expect(sys.textContent).toContain("数据库");
+  act(() => root.unmount()); el.remove();
+  c = await render(<Sidebar />, "/kb/intake");
+  aside = c.querySelector("aside.side");
+  expect(aside.querySelector('a.m2[href="/kb/intake"]').classList.contains("on")).toBe(true);   // 原位展开二级
 });
 
-test("左栏统一：进项目后同一栏换成项目栏，全局导航收成图标条，点图标弹出该组菜单", async () => {
+test("统一外框 X15 修订：进项目后左栏切项目上下文——一行紧凑全局入口 + 项目下拉（切换、全部项目、新建项目）+ 项目导航；“对话”开右侧抽屉", async () => {
   stub.myTasks = async () => ({ tasks: [] });
   stub.health = HEALTH;
   stub.project = async () => PROJECT;
   stub.panorama = async () => PANO;
   stub.customizations = async () => ({ items: [] });
+  stub.projects = async () => [PROJECT, { ...PROJECT, code: "GRID-B" }];
   const c = await render(<Sidebar />, "/project/BANK-A");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const aside = c.querySelector("aside.side");
-  expect(aside.querySelector('nav[aria-label="项目导航"] .pcard').textContent).toContain("BANK-A");
-  expect(aside.querySelector('nav[aria-label="交付导航"]')).toBeNull();
-  const kb = aside.querySelector('[aria-label="全局导航"] button[aria-label="知识中心"]');
-  expect(c.querySelector('[role="menu"]')).toBeNull();
-  await act(async () => kb.click());
-  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/intake"]')).toBeTruthy();
-  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/health"]')).toBeNull();   // 六期 A95：顾问不见健康总览
-  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/search"]')).toBeNull();   // 五期 A64
-});
-
-test("左上角标志：项目里点它回到首页（整体桌面）", async () => {
-  stub.myTasks = async () => ({ tasks: [] });
-  stub.health = HEALTH;
-  stub.project = async () => PROJECT;
-  stub.panorama = async () => PANO;
-  stub.customizations = async () => ({ items: [] });
-  const c = await render(<Sidebar />, "/project/BANK-A");
+  expect(aside.querySelector('nav[aria-label="模块导航"]')).toBeNull();
+  const quick = aside.querySelector('[aria-label="全局导航"]');
+  expect([...quick.children].map((x) => x.textContent)).toEqual(["任务", "对话", "项目", "知识"]);
+  const opened = vi.fn();
+  window.addEventListener("advisor:open", opened);
+  await act(async () => quick.querySelector("button").click());
+  window.removeEventListener("advisor:open", opened);
+  expect(opened).toHaveBeenCalledTimes(1);
+  const sw = aside.querySelector('button[aria-label="切换项目"]');
+  expect(sw.textContent).toContain("BANK-A");
+  await act(async () => sw.click());
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  const logo = c.querySelector('aside.side a.logo[href="/"]');
-  expect(logo).toBeTruthy();
-  expect(logo.getAttribute("aria-label")).toBe("回到首页");
+  const menu = aside.querySelector('[role="menu"][aria-label="切换项目"]');
+  expect(menu.querySelector('a[href="/project/GRID-B"]')).toBeTruthy();
+  expect(menu.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
+  expect(menu.querySelector('a[href="/projects"]')).toBeTruthy();
+  expect(aside.querySelector('nav[aria-label="项目导航"]')).toBeTruthy();
 });
 
 // ---- A71：输入页分层（合同 → [D2 调研包已发布] → 场前回收 → 现场访谈） ----

@@ -88,13 +88,12 @@ test("A88 运行与审计：审计员只有审计页签，知识专家只有运�
   expect(texts(c, "ul a")).toEqual(["报告疑似投毒", "来源与采集"]);
 });
 
-test("A88 左栏：所有角色有设置入口，账户分组和规划与规则移走", async () => {
+test("A88 → X16：设置入口在顶栏头像菜单（FrameBar 测试），左栏不再有设置组、修改口令、规划与规则", async () => {
   for (const r of [["consultant"], ["consultant", "project_lead"], ["sys_admin"], ["security_auditor"]]) {
     roles = r;
     const c = await render(<Sidebar />);
     const ls = [...c.querySelectorAll("nav a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(ls.some(([t, h]) => t.includes("设置") && h === "/settings")).toBe(true);
-    expect(ls.some(([t]) => /修改口令|规划与规则/.test(t))).toBe(false);
+    expect(ls.some(([t, h]) => /设置|修改口令|规划与规则/.test(t) || h === "/settings")).toBe(false);
     act(() => root.unmount()); el.remove(); root = el = null;
   }
 });

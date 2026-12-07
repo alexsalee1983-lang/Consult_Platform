@@ -64,9 +64,14 @@ test("运行与审计按角色列页面", () => {
 });
 
 test("A95 侧栏按总成 2.1 角色表：知识中心只留健康总览、投料箱；审批队列、专家工作台不再单列", async () => {
+  // X15：模块原位展开二级，分别在我的项目、知识中心两个模块里各取一次
   const links = async (r) => {
     roles = r;
-    const c = await render(<Sidebar />);
+    const out = [...await linksAt("/projects"), ...await linksAt("/kb/intake")];
+    return out;
+  };
+  const linksAt = async (path) => {
+    const c = await render(<Sidebar />, path);
     const out = [...c.querySelectorAll("nav a")].map((a) => [a.textContent, a.getAttribute("href")]);
     act(() => root.unmount()); el.remove();
     el = document.body.appendChild(document.createElement("div")); root = createRoot(el);

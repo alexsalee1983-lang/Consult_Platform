@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api.js";
-import { advisorFullPath, pageContext, pickConversation, projectTodos } from "../cockpitDrawer.js";
+import { ADVISOR_OPEN, advisorFullPath, pageContext, pickConversation, projectTodos } from "../cockpitDrawer.js";
 import AdvisorChat, { KbAsk } from "./AdvisorChat.jsx";
 import Drawer from "./Drawer.jsx";
 
@@ -50,6 +50,12 @@ export default function AdvisorDrawer({ code = null }) {
       .catch(() => alive && setConvId(null));
     return () => { alive = false; };
   }, [code, open]);
+
+  useEffect(() => {      // 左栏“对话”入口（X15）
+    const f = () => setOpen(true);
+    window.addEventListener(ADVISOR_OPEN, f);
+    return () => window.removeEventListener(ADVISOR_OPEN, f);
+  }, []);
 
   const close = useCallback(() => setOpen(false), []);
   const onConv = useCallback((c) => setConvId(c.id), []);

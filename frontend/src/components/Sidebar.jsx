@@ -1,9 +1,11 @@
-// 左栏（五期 A51，示意 13）：全局导航与项目栏合成一栏。项目外是全局导航；进项目后全局导航收成顶部图标条
-// （悬停或点图标弹出该组菜单），同一栏换成项目栏。选中块在条目间滑动；系统状态收成一行，点开看明细。
+// 左栏（五期 A51 → 六期 A127 补 X15 统一外框，示意 49）：项目外是一级模块平铺、当前模块原位展开二级；
+// 进项目后切为项目上下文——顶部一行紧凑全局入口（任务 · 对话 · 项目 · 知识）+ 项目切换下拉 + 项目导航。
+// 品牌、面包屑、全局搜索、头像在顶栏（FrameBar）。选中块在条目间滑动；系统状态收成一行，点开看明细。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
-import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, hasRole, useAuth } from "../auth.jsx";
+import { ADVISOR_OPEN } from "../cockpitDrawer.js";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { systemPagesFor } from "../pages/SystemHub.jsx";
 import { actionableCount } from "../tasks/view.js";
@@ -34,82 +36,103 @@ export function projectCode(pathname) {
   return m ? decodeURIComponent(m[1]) : "";
 }
 
-// 全局导航按角色分组：业务角色看交付与知识，安全审计员只看审计日志；项目内页面由项目栏提供，这里不重复
-function navGroups(user, todo) {
+// 统一外框（X15）：左栏一级按角色显示模块，进入模块后原位展开二级。
+// 我的任务、顾问对话给业务角色；我的项目给顾问与负责人（负责人二级另有项目总览、资料删除）；知识中心二级 = 健康总览
+// （负责人、知识管理员）· 投料箱，下钻各页从健康总览进；运行与审计给有系统页面的角色。设置在顶栏头像菜单（X16）。
+export function navModules(user, todo = 0) {
   const business = hasBusinessRole(user);
   const lead = hasRole(user, "project_lead");
   const delivery = lead || hasRole(user, "consultant");
+  const kb = [
+    ...(lead || hasRole(user, "knowledge_admin") ? [{ to: "/kb/health", label: "健康总览" }] : []),
+    { to: "/kb/intake", label: "投料箱" },
+  ];
   return [
-    business && { key: "task", name: "任务", icon: "inbox", items: [{ to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo }] },
-    // 六期 A95（总成 2.1 角色表）：知识专家、知识管理员没有项目交付组；兼顾问或负责人时照常显示
-    delivery && { key: "proj", name: "项目交付", cap: true, icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
-    business && lead && { key: "lead", name: "咨询业务负责人", cap: true, icon: "map", items: [
-      { to: "/portfolio", icon: "map", label: "项目总览" },
-      { to: "/deletions", icon: "trash", label: "资料删除" }] },
-    // 六期 A95（总成决定 3、8 与 2.1 角色表）：知识中心左栏只留健康总览、投料箱；审批队列、专家工作台、认可卡等
-    // 全部经“我的任务”的卡进入（路由与后端权限不变，旧地址仍可从任务卡打开）。健康总览只给负责人、知识管理员、项目负责人
-    business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
-      ...(lead || hasRole(user, "knowledge_admin") ? [{ to: "/kb/health", icon: "map", label: "健康总览" }] : []),
-      { to: "/kb/intake", icon: "inbox", label: "投料箱" },
-    ] },
-    systemPagesFor(user).length > 0 && { key: "sys", name: "系统", icon: "audit", items: [{ to: "/system", icon: "audit", label: "运行与审计" }] },
-    // 六期 A88：修改口令、规划与规则收进设置（路由不变），设置放左栏底部，所有角色都有
-    { key: "set", name: "设置", icon: "gear", items: [{ to: "/settings", icon: "gear", label: "设置" }] },
+    business && { key: "task", label: "我的任务", to: "/my-tasks", icon: "inbox", badge: todo, at: /^\/my-tasks/ },
+    business && { key: "chat", label: "顾问对话", to: "/advisor", icon: "chat", at: /^\/advisor/ },
+    delivery && { key: "proj", label: "我的项目", to: "/projects", icon: "proj", at: /^\/(projects|portfolio|deletions)(\/|$)/,
+      kids: lead ? [{ to: "/portfolio", label: "项目总览" }, { to: "/deletions", label: "资料删除" }] : [] },
+    business && { key: "kb", label: "知识中心", to: kb[0].to, icon: "search", at: /^\/kb\//, kids: kb },
+    systemPagesFor(user).length > 0 && { key: "sys", label: "运行与审计", to: "/system", icon: "audit", at: /^\/(system|audit)(\/|$)/ },
   ].filter(Boolean);
+}
+
+// 本人可进的模块页（顶栏全局搜索用）
+export function modulePages(user) {
+  return navModules(user).flatMap((m) => [{ to: m.to, label: m.label }, ...(m.kids || []).filter((k) => k.to !== m.to)]);
 }
 
 const navCls = ({ isActive }) => (isActive ? "on" : undefined);
 
-function Item({ it, i = 0 }) {
+// 项目外：一级模块平铺，当前模块原位展开二级
+function Modules({ mods, pathname }) {
+  let i = 0;
   return (
-    <NavLink to={it.to} end={it.end} title={it.label} className={navCls} style={{ "--i": i }}>
-      <Icon name={it.icon} />
-      <span className="lbl">{it.label}</span>
-      {it.badge > 0 && <span key={it.badge} className="n pop">{it.badge}</span>}
-    </NavLink>
+    <nav className="nav" aria-label="模块导航" key="g">
+      {mods.map((m) => {
+        const here = m.at.test(pathname);
+        return [
+          <NavLink key={m.key} to={m.to} end className={({ isActive }) => (isActive && !m.kids?.some((k) => k.to === m.to) ? "on" : undefined)}
+            aria-expanded={m.kids?.length ? here : undefined} style={{ "--i": i++ }}>
+            <Icon name={m.icon} /><span className="lbl">{m.label}</span>
+            {m.badge > 0 && <span key={m.badge} className="n pop">{m.badge}</span>}
+          </NavLink>,
+          ...(here ? m.kids || [] : []).map((k) => (
+            <NavLink key={k.to} to={k.to} className={(a) => `m2${navCls(a) ? " on" : ""}`} style={{ "--i": i++ }}>
+              <span className="lbl">{k.label}</span>
+            </NavLink>
+          )),
+        ];
+      })}
+    </nav>
   );
 }
 
-// 项目内：全局导航收成一行图标，悬停或点击弹出该组菜单（菜单用 fixed 定位，不被左栏滚动区裁掉）
-function Strip({ groups }) {
-  const [open, setOpen] = useState(null);   // { key, top, left }
-  const timer = useRef(0);
-  const { pathname } = useLocation();
-  useEffect(() => setOpen(null), [pathname]);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const show = (g, el) => {
-    clearTimeout(timer.current);
-    const r = el.getBoundingClientRect();
-    setOpen({ key: g.key, top: r.top - 6, left: el.closest("aside").getBoundingClientRect().right + 8 });
-  };
-  const hide = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(null), 220); };
-  const g = groups.find((x) => x.key === open?.key);
+// 项目内（X15 修订）：全局模块收成一行紧凑入口（任务 · 对话 · 项目 · 知识），顾问对话开本页右侧抽屉
+function Quick({ mods }) {
+  const by = Object.fromEntries(mods.map((m) => [m.key, m]));
+  const short = { task: "任务", proj: "项目", kb: "知识" };
   return (
-    <>
-      <div className="strip" role="toolbar" aria-label="全局导航" onKeyDown={(e) => e.key === "Escape" && setOpen(null)}>
-        {groups.map((x, i) => (
-          <button key={x.key} type="button" className={`gi${open?.key === x.key ? " hot" : ""}`} aria-label={x.name} title={x.name}
-            aria-haspopup="menu" aria-expanded={open?.key === x.key} style={{ "--i": i }}
-            onMouseEnter={(e) => show(x, e.currentTarget)} onMouseLeave={hide}
-            onClick={(e) => (open?.key === x.key ? setOpen(null) : show(x, e.currentTarget))}>
-            <Icon name={x.icon} />
-            {x.items.some((it) => it.badge > 0) && <i className="dot" aria-hidden="true" />}
-          </button>
-        ))}
-      </div>
-      {g && (
-        <div className="fly nav" role="menu" aria-label={g.name} style={{ top: open.top, left: open.left }}
-          onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={hide}>
-          <div className="cap nav-group">{g.name}</div>
-          {g.items.map((it) => <Item key={it.label} it={it} />)}
+    <div className="gq" role="toolbar" aria-label="全局导航">
+      {["task", "chat", "proj", "kb"].filter((k) => by[k]).map((k) => (k === "chat"
+        ? <button key={k} type="button" title="顾问对话（右侧抽屉）" onClick={() => window.dispatchEvent(new Event(ADVISOR_OPEN))}>对话</button>
+        : <Link key={k} to={by[k].to} title={by[k].label}>{short[k]}{by[k].badge > 0 && <i>{by[k].badge}</i>}</Link>))}
+    </div>
+  );
+}
+
+// 项目切换：下拉列出本人项目、全部项目、新建项目
+function Switch({ code }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState(null);
+  const { pathname } = useLocation();
+  useEffect(() => setOpen(false), [pathname]);
+  const toggle = () => {
+    if (!open && list === null) api.projects().then(setList).catch(() => setList([]));
+    setOpen((v) => !v);
+  };
+  return (
+    <div className="pjs-w" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <button type="button" className="pjs" aria-label="切换项目" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+        <span className="sub">项目</span><b className="mono">{code}</b><span className="sub" aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="pjm" role="menu" aria-label="切换项目">
+          {(list || []).map((p) => (
+            <Link key={p.code} role="menuitem" to={`/project/${encodeURIComponent(p.code)}`} className={p.code === code ? "on" : undefined}>
+              <span className="mono">{p.code}</span><span className="sub">{p.service}</span>
+            </Link>
+          ))}
+          <Link role="menuitem" to="/projects">全部项目 →</Link>
+          <Link role="menuitem" to="/projects?new=1">＋ 新建项目</Link>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
 export default function Sidebar() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const code = projectCode(pathname);
   const [health, setHealth] = useState(null);
@@ -156,40 +179,19 @@ export default function Sidebar() {
     return () => { mo.disconnect(); window.removeEventListener("resize", later); cancelAnimationFrame(raf); };
   }, [place]);
 
-  const groups = navGroups(user, todo);
-  const name = user?.displayName || user?.username || "";
+  const mods = navModules(user, todo);
   const ok = health?.status === "ok";
-  let n = 0;
 
   return (
     <aside ref={aside} className="pnl side" aria-label="导航">
       <i ref={ind} className="nav-ind" aria-hidden="true" />
-      <Link className="logo" to="/" aria-label="回到首页" title="回到首页">
-        <div className="logo-mark">
-          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" style={{ stroke: "var(--obs)" }} strokeWidth="2.4" strokeLinejoin="round">
-            <path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" />
-            <path d="M8.5 12l2.5 2.5 4.5-5" strokeLinecap="round" />
-          </svg>
-        </div>
-        <div className="logo-t" style={{ lineHeight: 1.2 }}>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>安全咨询专家平台</div>
-          <div style={{ fontSize: 10, letterSpacing: ".16em", color: "var(--tx3)" }}>ADVISORY · 内部</div>
-        </div>
-      </Link>
-
       {code && business ? (
         <div className="side-proj" key={`p:${code}`}>
-          <Strip groups={groups} />
+          <Quick mods={mods} />
+          <Switch code={code} />
           <ProjectRail code={code} />
         </div>
-      ) : (
-        <nav className="nav" aria-label="交付导航" key="g">
-          {groups.map((g) => [
-            g.cap && <div key={`c:${g.key}`} className="cap nav-group" style={{ "--i": n++ }}>{g.name}</div>,
-            ...g.items.map((it) => <Item key={it.label} it={it} i={n++} />),
-          ])}
-        </nav>
-      )}
+      ) : <Modules mods={mods} pathname={pathname} />}
 
       <section className="sys" aria-label="系统状态">
         <button type="button" className="sys-hd" aria-expanded={sysOpen} onClick={() => setSysOpen((v) => !v)}>
@@ -205,14 +207,6 @@ export default function Sidebar() {
         ))}
       </section>
 
-      <div className="row me">
-        <div aria-hidden="true" className="avatar">{name.slice(0, 1)}</div>
-        <div className="who" style={{ lineHeight: 1.3, minWidth: 0, flex: 1 }}>
-          <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
-          <div className="sub">{(user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、") || user?.username}</div>
-        </div>
-        <button type="button" className="btn" style={{ height: 28, padding: "0 10px" }} onClick={logout}>退出</button>
-      </div>
     </aside>
   );
 }

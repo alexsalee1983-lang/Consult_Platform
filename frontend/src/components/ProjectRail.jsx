@@ -1,18 +1,18 @@
-// 项目左栏（六期 A127，示意 47 v1.2“导航三层”第 2 层）：项目卡、新建项目、项目主页、按会议节点的工序树
-// （n0 立项 … n5 结项，点节点展开收拢，子项 ≤4 字，彩灯带形状 = 状态）、“项目管理”组（跨节点汇总）、灯例。
+// 项目左栏（六期 A127，示意 47 v1.2“导航三层”第 2 层；X15 修订按示意 49 减挤）：档位一行、项目主页、按会议节点的工序树
+// （n0 立项 … n5 结项，点节点展开收拢，子项 ≤4 字，彩灯带形状 = 状态，状态说明在悬停提示）、“项目管理”三列小格。
+// 项目卡、灯例去掉；新建项目与项目切换在上方的项目下拉（Sidebar）。
 // 取代四期 A37 / 五期 A51 的“输入 → 需求 → 分析 → 输出”交付链与 D1～D8 列表（交付件进“项目管理 › 交付件”）。
 // 顾问对话只在每页右侧一个入口（五期 A63）。灯由 navTree.stepLights 用已有数据算；驾驶舱里办完待办后重新取数。
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { TIER } from "../api.js";
-import { progress } from "../cockpit/view.js";
 import { LIGHTS, locate, MANAGE, nodesOf, stepLights, worst } from "../cockpit/navTree.js";
 import { useCockpit } from "../cockpit/useCockpit.js";
 import Icon from "./Icon.jsx";
 
 const cls = ({ isActive }) => (isActive ? "on" : undefined);
 const LNAME = Object.fromEntries(LIGHTS);
-const Lamp = ({ l }) => <i className={`l l-${l}`} role="img" aria-label={LNAME[l]} />;
+const Lamp = ({ l }) => <i className={`l l-${l}`} role="img" aria-label={LNAME[l]} title={LNAME[l]} />;
 
 export default function ProjectRail({ code }) {
   const { pathname } = useLocation();
@@ -24,24 +24,13 @@ export default function ProjectRail({ code }) {
   const toggle = (id) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const base = `/project/${encodeURIComponent(code)}`;
-  const ring = progress(p);
   const tier = TIER[p?.tier] || TIER.standard;
   const lights = stepLights(p, pano, items, depth);
   const todo = items.length;
   let i = 0;
   return (
     <nav className="rail" aria-label="项目导航">
-      <div className="pcard" style={{ "--i": i++ }}>
-        <span className="ring" style={{ "--v": ring.pct }} role="img" aria-label={`已签署 ${ring.signed} / ${ring.all}`}>
-          <i>{ring.signed}/{ring.all}</i>
-        </span>
-        <div style={{ minWidth: 0 }}>
-          <div className="mono" style={{ fontWeight: 700, color: "var(--tx)" }}>{code}</div>
-          <div className="sub" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p?.service || ""}</div>
-          {p && <span className={`chip ${p.tier === "strict" ? "c-r" : "c-c"}`}>{tier.label}</span>}
-        </div>
-      </div>
-      <Link className="it" to="/projects?new=1" style={{ "--i": i++ }}><Icon name="proj" /><span className="lbl">＋ 新建项目</span></Link>
+      {p && <div className="pjt sub" style={{ "--i": i++ }}>{p.service ? `${p.service} · ` : ""}{tier.label}</div>}
       <NavLink className={cls} to={base} end style={{ "--i": i++ }}>
         <Icon name="dash" /><span className="lbl">项目主页</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
       </NavLink>
@@ -66,14 +55,13 @@ export default function ProjectRail({ code }) {
         })}
       </div>
       <div className="cap nav-group" style={{ "--i": i++ }}>项目管理</div>
-      <div aria-label="项目管理" className="manage">
+      <div aria-label="项目管理" className="pmg">
         {MANAGE.map(([seg, label]) => (
           <NavLink key={seg} to={`${base}/${seg}`} className={() => (here.seg === seg ? "on" : undefined)} style={{ "--i": i++ }}>
             <span className="lbl">{label}</span>
           </NavLink>
         ))}
       </div>
-      <div className="rlegend" aria-label="灯例">{LIGHTS.map(([l, t]) => <span key={l}><Lamp l={l} /> {t}</span>)}</div>
     </nav>
   );
 }

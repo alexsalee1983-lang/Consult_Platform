@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
 import { AgentBar, AgentViewProvider } from "./components/AgentActivity.jsx";
 import { Loading } from "./components/common.jsx";
+import FrameBar from "./components/FrameBar.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
 import Audit from "./pages/Audit.jsx";
@@ -37,11 +38,12 @@ import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
 import Users from "./pages/Users.jsx";
 
-// 左栏一栏到底：进项目后全局导航收成图标条，同一栏换成项目栏（五期 A51，取代四期 A37 的窄栏 + 第二栏）
+// 统一外框（六期 A127 补 X15）：顶栏（品牌、面包屑、全局搜索、头像）+ 左栏一栏到底（项目外一级模块，进项目切项目上下文）
 function Shell() {
   return (
     <RequireAuth>
       <AgentViewProvider>
+        <FrameBar />
         <div className="layout">
           <Sidebar />
           <main className="content"><AgentBar /><Outlet /></main>
