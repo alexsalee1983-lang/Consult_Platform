@@ -4,7 +4,7 @@ import { api, TIER } from "../api.js";
 import { Loading, TopBar } from "../components/common.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { kbLineLink, kbLineText, precheckPending, precheckText } from "../kbWritable.js";
+import { kbLineLink, kbLineText, precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
 import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 
 // 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
@@ -43,6 +43,7 @@ export default function Overview({ code, focus }) {
   const [kbLine, setKbLine] = useState(null);
   const [pre, setPre] = useState(null);           // 六期 A101 知识预检
   const [preMsg, setPreMsg] = useState("");
+  const [preGo, setPreGo] = useState(false);      // 六期 B48② 取舍卡选“先开工”后收起（只给取舍，不拦立项）
   const [onlyMine, setOnlyMine] = useState(false);
   const [drawer, setDrawer] = useState(focus?.startsWith("card:") ? `drawer:${focus}` : null);   // "drawer:card:{id}"
   const navigate = useNavigate();
@@ -113,6 +114,21 @@ export default function Overview({ code, focus }) {
               )}
               {pre?.defined && <> · <Link to={pre.intake_link} title="有一句经验或资料，去投料箱（勿写客户原文）">去投料箱</Link></>}
               {preMsg && <span style={{ color: "var(--crim)" }}> {preMsg}</span>}
+            </div>
+          )}
+          {pre?.tradeoff && !preGo && (
+            <div className="sub" role="group" aria-label="知识取舍" title={pre.tradeoff.note}>
+              <span style={{ color: pre.tradeoff.late ? "var(--crim)" : "var(--amber)" }}>{tradeoffText(pre)}</span>
+              {" · "}{pre.tradeoff.question}
+              {pre.tradeoff.options.map((o) => (
+                <button key={o.key} type="button" className="btn sm" title={o.hint} style={{ marginLeft: 6 }}
+                  onClick={() => {
+                    setPreMsg("");
+                    if (o.key === "go") { setPreGo(true); return; }
+                    if (precheckPending(pre)) api.kbPrecheckFill(code).then(setPre).catch((e) => setPreMsg(e.message || "生成补齐失败"));
+                    else setPreGo(true);
+                  }}>{o.label}</button>
+              ))}
             </div>
           )}
         </div>

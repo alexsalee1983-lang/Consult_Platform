@@ -40,7 +40,7 @@ def _slot(layer: str = "依据", cp: str = "X.A.01.a", typ: str = "SRC", **kw) -
 
 
 def test_repo_rules(rules):
-    assert rules.version == "r1" and rules.recent_days == 90
+    assert rules.version == "r2" and rules.recent_days == 90
     assert rules.contexts == (("银行", "CN"), ("电力", "CN"))
     assert rules.start_weights == ((30, 3), (60, 2), (None, 1)) and rules.basis_banner_rate == 95
     with pytest.raises(ValueError, match="trusted_grades"):
@@ -217,7 +217,12 @@ def test_repo_config_runs_and_overview_shape():
         r = eng.run("SOC", "银行", "CN")
         assert r["chapters"] == len(eng.demands["SOC"].all_chapters)
         ov = rc.overview(db, product="SOC", industry="银行", region="CN")
-    assert ov["rules_version"] == "r1" and len(ov["domains"]) == 12
+        whole = rc.overview(db)
+    allc = [c for row in whole["heat"].values() for c in row.values()]
+    assert whole["defined_rate"] == round(100 * sum(c["status"] != "grey" for c in allc) / len(allc))
+    assert ov["rules_version"] == "r2" and len(ov["domains"]) == 12
+    cells = [c for row in ov["heat"].values() for c in row.values()]
+    assert ov["defined_rate"] == round(100 * sum(c["status"] != "grey" for c in cells) / len(cells))   # #905：按格子算
     assert set(ov["heat"]["SOC"]) == {d["key"] for d in ov["domains"]}
     assert ov["products"][0]["basis"] == "filter" and "trend" in ov and isinstance(ov["banners"], list)
     # A64 页面字段（frontend/src/kbHealth.js 接口约定）

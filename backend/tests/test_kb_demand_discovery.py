@@ -25,12 +25,12 @@ SNAP_DAY = date(2040, 1, 1)
 
 def _row(sha: str, product: str = "SOC", results: int = 0, stage: str = "", days: int = 0) -> tuple:
     f = {"product": product, **({"stage": stage} if stage else {})}
-    return T0 + timedelta(days=days), {"query_sha": sha, "filters": f, "results": results}
+    return T0 + timedelta(days=days), {"query_sha": sha, "filters": f, "results": results, "source": "user"}
 
 
 def test_rules_discovery_params():
     r = rc.load_rules()
-    assert (r.discovery_days, r.zero_hit_min) == (90, 3)
+    assert (r.discovery_days, r.zero_hit_min, r.discovery_weekly_max) == (90, 3, 3)
     with pytest.raises(ValueError, match="discovery"):
         rc.parse_rules({"reconcile": {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
                                       "trusted_grades": {"依据": [], "方法": [], "实践": []},
@@ -53,7 +53,7 @@ def _search(sha: str, n: int, product: str = "SOC") -> None:
     with SessionLocal() as db:
         for _ in range(n):
             audit.record(db, actor="b72-test", action="kb.search", result="allowed", query_sha=sha,
-                         filters={"product": product, "stage": "D2"}, results=0, query_len=12)
+                         filters={"product": product, "stage": "D2"}, results=0, query_len=12, source="user")
 
 
 def _expert() -> tuple:
@@ -67,11 +67,11 @@ def test_proposal_card_and_decision():
     ex = _expert()
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.username == ex[0]))
-        cards = [t for t in mt.collect(db, user) if t.kind == "slot_proposal" and t.ref_id == ref]
-    assert len(cards) == 1
+        cards = [t for t in mt.collect(db, user) if t.kind == "slot_proposal" and "SOC" in t.title]
+    assert len(cards) == 1                                       # #905：同产品的提议聚合成一张卡
     c = cards[0]
-    assert c.title == "新增槽位提议：SOC（D2）同类检索零命中 3 次" and c.link == dd.LINK
-    assert c.group == "approve" and c.action == "去处理" and "3 次" in c.why
+    assert c.title.startswith("新增槽位提议 · SOC") and c.count >= 1 and c.link == dd.LINK
+    assert c.group == "approve" and c.action == "去处理"
 
     admin = logged_in_client(app, create_user(roles=("knowledge_admin",)))
     expert = logged_in_client(app, ex)
@@ -135,3 +135,37 @@ def test_slot_removal_needs_expert_approval(_snap):
         row = db.scalars(select(AuditLog).where(AuditLog.action == dd.CHANGE_ACTION)
                          .order_by(AuditLog.id.desc())).first()
         assert row.result == "approved" and "并入" not in row.detail and '"reason_len": 6' in row.detail
+
+
+# ---- #905：只算顾问本人的检索、未限定产品不出提议、每产品每周上限 ----
+
+def test_cluster_only_counts_consultant_searches():
+    def row(src, actor="zj-user", product="SOC"):
+        at, x = _row("n1", product=product)
+        return at, {**x, "source": src, "_actor": actor}
+    rows = [row("") for _ in range(9)]                       # 没有来源（Agent、评测、冒烟、旧记录）不算
+    rows += [row("user", actor="evalbot") for _ in range(9)]   # 排除的账号不算
+    rows += [row("user", product="") for _ in range(9)]        # 未限定产品不出提议
+    assert dd.cluster(rows, 3, exclude=frozenset({"evalbot"})) == []
+    assert len(dd.cluster(rows + [row("user")] * 3, 3, exclude=frozenset({"evalbot"}))) == 1
+
+
+def test_weekly_cap_per_product():
+    rows = [p for i in range(5) for p in [_row(f"cap{i}")] * (3 + i)]
+    out = dd.cap(dd.cluster(rows, 3), decided={}, limit=3)
+    assert [p["hits"] for p in out] == [7, 6, 5]              # 每产品最多 3 张，按次数取，其余排队
+    assert len(dd.cap(dd.cluster(rows, 3), decided={"SOC": 2}, limit=3)) == 1   # 本周已处理 2 张，只剩 1 个名额
+
+
+def test_clean_noise_marks_legacy_proposals():
+    sha = uuid.uuid4().hex
+    with SessionLocal() as db:
+        for _ in range(4):                                     # 旧记录：没有来源
+            audit.record(db, actor="b72-legacy", action="kb.search", result="allowed", query_sha=sha,
+                         filters={"product": "SOC"}, results=0)
+        n = dd.clean_noise(db, "ops")
+        assert n >= 1
+        assert dd.clean_noise(db, "ops") == 0                 # 再跑一次不重复记
+        row = db.scalars(select(AuditLog).where(AuditLog.action == dd.PROPOSAL_ACTION, AuditLog.result == "noise")
+                         .order_by(AuditLog.id.desc())).first()
+        assert row is not None and "query\"" not in row.detail

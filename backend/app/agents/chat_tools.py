@@ -6,6 +6,7 @@
 - 参数不是 JSON 对象、函数名不认识、工具报错，都把错误说明作为工具结果交回模型，不中断对话。
 - 工具结果过机密级检测、截断、假名化在网关里做（gateway.stream 的 run_tool）。
 - 检索类工具（kb.search、basis.lookup）的命中记为回复的引用：只有 doc_id、标题、章节、层级、引用格式。
+- 六期 B48②：项目里 kb.search、basis.lookup 检索落空或 help.gaps 命中 ⛔ 槽位，按槽记缺口进缺口池（app/kb/chat_gaps.py）。
 - 开关 LLM_TOOL_CALLING（默认开）：公司模型工具调用效果不好时关掉，退回提问前检索注入。
 """
 from __future__ import annotations
@@ -18,7 +19,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.db import SessionLocal
-from ..models import Tool, User
+from ..kb import chat_gaps
+from ..models import Project, Tool, User
 from . import tools
 from .registry import TOOL_NAMES
 
@@ -96,6 +98,15 @@ def schemas(codes: list[str]) -> list[dict[str, Any]]:
             for c in codes]
 
 
+def _note_gap(db: Session, user: User, project_code: str, code: str, args: dict, result: dict) -> None:
+    """六期 B48②：检索落空 / 命中 ⛔ 槽位记缺口进缺口池；出任何错都只回滚，不影响对话。"""
+    try:
+        p = db.scalar(select(Project).where(Project.code == project_code))
+        chat_gaps.note(db, p, code, args, result, actor=user.username)
+    except Exception:  # noqa: BLE001  记缺口是旁路，不能打断回答
+        db.rollback()
+
+
 def runner(user_id: int, agent_code: str, project_code: str, refs: list[dict],
            used: list[str], conversation_id: int | None = None) -> Callable[[str, str], dict]:
     """返回给网关的 run_tool(函数名, 参数 JSON) → 结果 dict。每次调用新开会话（流式输出时请求的会话可能已关）。
@@ -121,6 +132,8 @@ def runner(user_id: int, agent_code: str, project_code: str, refs: list[dict],
                 if e.retryable:
                     return {"error": e.detail, "retryable": True, "hint": RETRY_HINT}
                 return {"error": e.detail}
+            if project_code and code in chat_gaps.TOOLS:
+                _note_gap(db, user, project_code, code, args, result)
         if code in REF_TOOLS:
             for h in result.get("items", []):
                 if h.get("doc_id") and h["doc_id"] not in seen:

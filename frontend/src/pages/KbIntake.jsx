@@ -254,7 +254,7 @@ function CreateItem({ upload }) {
   return (
     <section className="pnl pad" aria-label="建知识条目">
       <h2 className="h2">建知识条目</h2>
-      <div className="sub">正文取去标识后的内容，建好后是草稿，在“审批队列”里修改、提交，经两人审核后发布。</div>
+      <div className="sub">正文取去标识后的内容，建好后是草稿；提交后由平台自动审核发布，需要专家认可的会进“我的任务”。</div>
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <label className="field"><span>标题 *（简明，不含客户信息）</span><input value={c.title} maxLength={200} onChange={set("title")} required /></label>
         <MetaForm value={m} onChange={setM} />

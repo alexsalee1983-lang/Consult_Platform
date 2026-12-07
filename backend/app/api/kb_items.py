@@ -502,7 +502,7 @@ def search(q: str = Query("", max_length=500), layer: str = "", product: str = "
            user: User = Depends(current_user)) -> dict:
     try:
         return kb_search.search(db, user, q, layer=layer, product=product, stage=stage, doc_type=doc_type,
-                                limit=limit)
+                                limit=limit, source="user")     # #905：顾问本人检索才进需求发现
     except kb_search.SearchError as e:
         raise _search_error(e) from e
 
@@ -525,7 +525,7 @@ def ask(body: AskIn, db: Session = Depends(get_db), user: User = Depends(current
 def basis(q: str = Query("", max_length=500), ref_document: str = Query("", max_length=200),
           limit: int = Query(5, ge=1, le=20), db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     try:
-        return kb_search.basis(db, user, q, ref_document=ref_document, limit=limit)
+        return kb_search.basis(db, user, q, ref_document=ref_document, limit=limit, source="user")
     except kb_search.SearchError as e:
         raise _search_error(e) from e
 
