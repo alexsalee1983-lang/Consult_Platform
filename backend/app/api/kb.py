@@ -67,9 +67,10 @@ def _out(up: KbUpload) -> UploadOut:
 @router.post("/intake", response_model=UploadOut, status_code=201)
 def submit(file: UploadFile = File(...), project: str = Form("", max_length=32), client: str = Form("", max_length=24),
            gap: int = Form(0, ge=0), db: Session = Depends(get_db), user: User = Depends(current_user)):
-    data = file.file.read(parse.MAX_BYTES + 1)   # 同步端点在线程池执行，不阻塞事件循环
-    if len(data) > parse.MAX_BYTES:
-        raise HTTPException(413, f"文件超过 {parse.MAX_BYTES // 1024 // 1024}MB")
+    limit = parse.max_bytes()
+    data = file.file.read(limit + 1)   # 同步端点在线程池执行，不阻塞事件循环
+    if len(data) > limit:
+        raise HTTPException(413, f"文件超过 {limit // 1024 // 1024}MB")
     try:
         r = intake.submit(db, user, file.filename or "", data, file.content_type or "", project, client=client, gap=gap)
     except intake.IntakeError as e:
