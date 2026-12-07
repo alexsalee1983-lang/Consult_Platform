@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>知识中心框架全景 v1.0</title>
+<style>
+/* 令牌取自 frontend/src/theme.css 暗色版 */
+:root{--obs:#0a0d12;--s1:#10151c;--s2:#161d27;--s3:#1d2633;--ln:#232d3b;--ln2:#2e3a4b;--tx:#e6ebf2;--tx2:#a3aebe;--tx3:#6b7789;
+--amber:#f5a524;--amber-d:rgba(245,165,36,.12);--crim:#f0454f;--crim-d:rgba(240,69,79,.13);--cyan:#22d3ee;--cyan-d:rgba(34,211,238,.10);
+--ok:#3dd68c;--ok-d:rgba(61,214,140,.12);--vio:#b49cff;--vio-d:rgba(180,156,255,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--obs);color:var(--tx);font:13px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;padding:28px 32px 40px;min-width:1280px}
+h1{font-size:22px;font-weight:600;letter-spacing:.5px}
+.sub{color:var(--tx2);margin-top:4px}
+.t3{color:var(--tx3)}.t2{color:var(--tx2)}
+.xs{font-size:11.5px}.mono{font-family:ui-monospace,Consolas,monospace}
+.top{display:flex;align-items:flex-end;gap:24px;margin-bottom:18px}
+.sp{flex:1}
+.leg{display:flex;gap:14px;flex-wrap:wrap}
+.leg span{display:inline-flex;align-items:center;gap:6px;color:var(--tx2);font-size:12px}
+.leg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+/* 主网格 */
+.main{display:grid;grid-template-columns:300px minmax(0,1fr) 300px;gap:16px}
+.col{display:flex;flex-direction:column;gap:12px}
+.box{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:12px 14px;position:relative}
+.box.vio{border-color:rgba(180,156,255,.35)}.box.cyan{border-color:rgba(34,211,238,.32)}.box.amber{border-color:rgba(245,165,36,.35)}.box.crim{border-color:rgba(240,69,79,.4)}.box.ok{border-color:rgba(61,214,140,.35)}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.no{width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:var(--obs)}
+.hd b{font-size:14px}
+.tag{font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--ln2);color:var(--tx2);white-space:nowrap}
+.tag.draft{border-style:dashed;color:var(--amber);border-color:var(--amber)}
+.chip{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--s2);border:1px solid var(--ln);margin:2px 3px 2px 0;font-size:12px}
+.chip.c{background:var(--cyan-d);border-color:rgba(34,211,238,.3)}
+.chip.a{background:var(--amber-d);border-color:rgba(245,165,36,.35)}
+.chip.v{background:var(--vio-d);border-color:rgba(180,156,255,.3)}
+.chip.k{background:var(--ok-d);border-color:rgba(61,214,140,.3)}
+.chip.r{background:var(--crim-d);border-color:rgba(240,69,79,.35)}
+.flow{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.flow .ar{color:var(--tx3);font-size:12px}
+.down{text-align:center;color:var(--tx3);font-size:12px;line-height:1;margin:-4px 0}
+.down::before{content:"▼";display:block;font-size:10px}
+.cap{font-size:11.5px;color:var(--tx3);margin:6px 0 3px}
+/* 需求链 */
+.chain{display:flex;flex-direction:column;gap:0}
+.chain .n{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:7px 10px}
+.chain .n b{font-size:13px}
+.chain .j{height:14px;border-left:2px solid var(--vio);margin-left:16px;opacity:.6}
+/* 12 域 */
+.dom{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.dom div{background:var(--vio-d);border:1px solid rgba(180,156,255,.25);border-radius:7px;padding:6px 6px 5px;font-size:12px;min-height:44px}
+.dom div i{font-style:normal;color:var(--vio);font-weight:700;font-size:11px;display:block}
+/* 知识层 */
+.tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tier{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:8px 10px}
+.tier b{display:block;font-size:13px;margin-bottom:2px}
+.tier .use{margin-top:6px;font-size:11.5px}
+/* 健康引擎 */
+.eng{display:grid;grid-template-columns:1.05fr 1fr 1.2fr;gap:10px;align-items:stretch}
+.st{display:flex;gap:6px;margin-top:4px}
+.st span{flex:1;text-align:center;border-radius:6px;padding:5px 0;font-size:12px;font-weight:600}
+.big{display:flex;align-items:baseline;gap:8px}
+.big b{font-size:34px;line-height:1;color:var(--ok)}
+.hm{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin-top:6px}
+.hm i{height:12px;border-radius:2px;display:block}
+.gk{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.gk div{background:var(--s2);border:1px solid var(--ln);border-radius:7px;padding:6px 8px;font-size:12px}
+.gk div b{display:block;font-size:12.5px}
+/* 获取 */
+.acq{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.iso{border:1px dashed var(--crim);border-radius:8px;padding:6px 8px;margin-top:6px;background:var(--crim-d)}
+/* 右栏 */
+.role{border-left:3px solid var(--amber);padding:2px 0 2px 9px;margin:7px 0}
+.role b{font-size:12.5px}
+.ag{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.ag span{background:var(--cyan-d);border:1px solid rgba(34,211,238,.25);border-radius:6px;padding:4px 7px;font-size:12px}
+/* 接口 */
+.if{display:grid;grid-template-columns:30px 1fr;gap:2px 6px;font-size:12px}
+.if i{font-style:normal;color:var(--cyan);font-family:ui-monospace,Consolas,monospace;font-weight:600}
+/* 底部 */
+.bot{display:grid;grid-template-columns:420px minmax(0,1fr);gap:16px;margin-top:16px}
+.loop text{font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+.pages{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.pg{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:8px 10px}
+.pg b{display:block;font-size:13px}
+.red{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:10px}
+.red div{background:var(--crim-d);border:1px solid rgba(240,69,79,.35);border-radius:8px;padding:7px 9px;font-size:12px}
+.red div b{display:block;color:var(--crim);font-size:12.5px}
+.foot{margin-top:14px;color:var(--tx3);font-size:11.5px}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div>
+    <h1>知识中心框架全景</h1>
+    <div class="sub">知识健康只回答一个问题：<b style="color:var(--tx)">交付件现在能不能写对、写好。</b>先定“要什么”（需求），再到库里对账（供给），差的才是缺口；缺口由 Agent 自动补，人只做 Agent 做不了的事。</div>
+  </div>
+  <div class="sp"></div>
+  <div class="leg">
+    <span><i style="background:var(--vio)"></i>本体与规则（人批）</span>
+    <span><i style="background:var(--cyan)"></i>Agent / 平台自动</span>
+    <span><i style="background:var(--amber)"></i>人做的事</span>
+    <span><i style="background:var(--ok)"></i>可写 / 可用</span>
+    <span><i style="background:var(--crim)"></i>红线 / 不能写</span>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- ========== 左栏：需求 + 与交付接口 ========== -->
+<div class="col">
+  <div class="box vio">
+    <div class="hd"><span class="no" style="background:var(--vio)">①</span><b>需求层</b><span class="tag">从产品方案自动推出</span></div>
+    <div class="chain">
+      <div class="n"><b>产品</b><div class="xs t2">SOC · IRE · DSM · ISO · NSG<span class="t3">（先落地 SOC、IRE）</span></div></div>
+      <div class="j"></div>
+      <div class="n"><b>交付件 D1～D8</b><div class="xs t2">启动包 → 调研 → 事实清单 → 现状评估 → 设计 / 制度 / 路线图 → 高层汇报</div></div>
+      <div class="j"></div>
+      <div class="n"><b>章节</b><div class="xs t2">可写 = 必填槽位全部可用</div></div>
+      <div class="j"></div>
+      <div class="n" style="border-color:rgba(180,156,255,.45)"><b>槽位 = 检查点 × 知识层</b><div class="xs t2">标必填 / 可选；带适用范围（行业、地域）</div>
+        <div style="margin-top:4px"><span class="chip c">Agent 起草</span><span class="chip a">产品专家一次认可</span></div></div>
+    </div>
+    <div class="cap">需求发现</div>
+    <div class="xs t2">检索零命中按摘要哈希聚类，同类 ≥ 3 次 → “新增槽位提议”卡给产品专家（不记检索原文）</div>
+  </div>
+
+  <div class="box cyan">
+    <div class="hd"><b>与项目交付的 9 个接口</b><span class="tag">只读同一份健康快照</span></div>
+    <div class="if">
+      <i>I1</i><span>立项按健康度判断能否接 · 出取舍卡</span>
+      <i>I2</i><span>章节可写提示与依据引用</span>
+      <i>I3</i><span>标准换版 → 在办章节“需更新”/ 已签勘误卡</span>
+      <i>I4</i><span>客户会议回流 → 知识候选（去标识）</span>
+      <i>I5</i><span>签字前改动按章回挂槽位 → 校准</span>
+      <i>I6</i><span>问卷、提纲改动 → 标准版候选</span>
+      <i>I7</i><span>我的任务统一（项目卡 + 知识卡）</span>
+      <i>I8</i><span>左栏按角色统一</span>
+      <i>I9</i><span>项目页一行：知识 N 章不能写 · 客户资料 N 项未到</span>
+    </div>
+    <div class="xs t3" style="margin-top:6px">严格档项目 I4～I6 关闭，不回流知识</div>
+  </div>
+</div>
+
+<!-- ========== 中栏：本体 / 知识 / 健康 / 获取 / 治理 ========== -->
+<div class="col">
+  <div class="box vio">
+    <div class="hd"><span class="no" style="background:var(--vio)">②</span><b>本体层</b><span class="tag">全平台只建一套 · 人批</span><span class="tag draft">12 域草案待专家复核</span><span class="sp"></span><span class="xs t3">等保 2.0 + 行业监管为主轴</span></div>
+    <div class="dom">
+      <div><i>01</i>治理与战略</div><div><i>02</i>人员与组织</div><div><i>03</i>风险与合规</div><div><i>04</i>资产与配置</div><div><i>05</i>网络与边界</div><div><i>06</i>主机与应用</div>
+      <div><i>07</i>身份与访问</div><div><i>08</i>数据安全与个人信息</div><div><i>09</i>安全监测与运营</div><div><i>10</i>事件响应与报告</div><div><i>11</i>业务连续性与恢复</div><div><i>12</i>供应链与外包</div>
+    </div>
+    <div class="flow" style="margin-top:8px">
+      <span class="chip v">统一控制域 12</span><span class="ar">→</span><span class="chip v">控制项 129（只增不改）</span><span class="ar">→</span><span class="chip v">检查点（查阅 / 访谈 / 测试）</span>
+      <span class="sp"></span>
+      <span class="xs t3">映射：</span><span class="chip">ISO 27001 附录 A</span><span class="chip">NIST CSF 2.0</span><span class="chip">SP 800-61</span>
+    </div>
+    <div class="xs t2" style="margin-top:4px">产品视图 = 从同一套本体按“选哪些、要多深、权重”投影；变更由知识专家批，批后自动重算挂载与健康度</div>
+  </div>
+  <div class="down">条目挂到 检查点 × 层</div>
+
+  <div class="box">
+    <div class="hd"><span class="no" style="background:var(--tx2)">③</span><b>知识层</b><span class="tag">条目 KB-000123</span><span class="sp"></span><span class="xs t3">每条带：时效 · 可信度 · 顾问口碑 · 适用范围</span></div>
+    <div class="tiers">
+      <div class="tier" style="border-color:rgba(61,214,140,.35)"><b>依据 · 外部公共</b><span class="xs t2">法规标准原文、解读、映射、执法案例</span><div class="use"><span class="chip k">能作依据</span><span class="xs t3">原文核对过才算可用</span></div></div>
+      <div class="tier"><b>方法 · 公司方法</b><span class="xs t2">题库、评分锚定、模板、制度母版、参考架构</span><div class="use"><span class="chip c">双模型审过即可用</span></div></div>
+      <div class="tier" style="border-color:rgba(245,165,36,.35)"><b>实践 · 公司实践</b><span class="xs t2">做法、踩坑、基准数据、案例、黄金样例</span><div class="use"><span class="chip a">须专家认可</span><span class="xs t3">AI 基线只算勉强</span></div></div>
+      <div class="tier" style="border-style:dashed"><b>行业参考</b><span class="xs t2">友商、行业机构公开白皮书要点</span><div class="use"><span class="chip r">不能作依据</span><span class="xs t3">只提示</span></div></div>
+    </div>
+  </div>
+  <div class="down">对账（纯程序，不调模型）</div>
+
+  <div class="box ok">
+    <div class="hd"><span class="no" style="background:var(--ok)">♥</span><b>健康口径 v3.3</b><span class="tag">需求 → 供给 → 对账 → 汇总 → 补齐 → 校准</span></div>
+    <div class="eng">
+      <div>
+        <div class="cap" style="margin-top:0">首屏一个数</div>
+        <div class="big"><b>64%</b><span class="t2">可写率</span></div>
+        <div class="xs t2" style="margin-top:2px">旁边永远并列 <b style="color:var(--tx)">需求已定义率 88%</b>（护栏，防少定义刷高）</div>
+        <div class="xs" style="margin-top:4px"><span class="tag draft">X21 拟</span> <span class="t3">去掉近期项目与商机加权，按所选 产品 × 行业 × 地域 算</span></div>
+        <div class="cap">异常才出现的横幅</div>
+        <span class="chip r">编造条款号 &gt; 0</span><span class="chip r">依据层可用率 &lt; 95%</span>
+      </div>
+      <div>
+        <div class="cap" style="margin-top:0">槽位三态 · 三种原因</div>
+        <div class="st"><span style="background:var(--ok-d);color:var(--ok)">可用</span><span style="background:var(--amber-d);color:var(--amber)">勉强</span><span style="background:var(--crim-d);color:var(--crim)">缺</span></div>
+        <div class="xs t2" style="margin-top:4px">原因：<b>没有</b> · <b>过时</b> · <b>不可信</b></div>
+        <div class="cap">热力图 产品 × 12 域（格子三态，大字 = 可写章节 / 影响章节）</div>
+        <div class="hm" id="hm"></div>
+        <div class="xs t3" style="margin-top:4px">依据层缺 = 不能写；必填实践缺 = 不能写，其余勉强</div>
+      </div>
+      <div>
+        <div class="cap" style="margin-top:0">缺口四类 → 各自的补齐路</div>
+        <div class="gk">
+          <div><b style="color:var(--vio)">定义</b><span class="xs t2">需求未定义：Agent 起草槽位 → 产品专家认可</span></div>
+          <div><b style="color:var(--cyan)">补充</b><span class="xs t2">没有 / 过时：采集、投料、起草 → 双模型审</span></div>
+          <div><b style="color:var(--vio)">维护</b><span class="xs t2">挂不上：Agent 聚类 → 专家批本体变更</span></div>
+          <div><b style="color:var(--amber)">例外</b><span class="xs t2">分歧、低置信、去标识：出卡给对应的人</span></div>
+        </div>
+        <div class="xs t2" style="margin-top:6px">排序 = 受益章节严重度 ÷ 预估工时 <span class="tag draft">X21 拟去近期系数</span></div>
+        <div class="xs t2">卡点由程序判定（超预计 2 天、工时排不上、拿不到原件、规则冲突）→ 例外卡</div>
+      </div>
+    </div>
+  </div>
+  <div class="down">缺口池驱动获取</div>
+
+  <div class="box cyan">
+    <div class="hd"><span class="no" style="background:var(--cyan)">④</span><b>获取层</b><span class="tag">两条链路，共用一套选优去重与挂载规则</span></div>
+    <div class="acq">
+      <div>
+        <b>链路 A · Agent 自动获取</b>
+        <div class="flow" style="margin-top:5px">
+          <span class="chip c">缺口</span><span class="ar">→</span><span class="chip c">来源推荐（经网关）</span><span class="ar">→</span><span class="chip c">核官方域名与许可</span><span class="ar">→</span><span class="chip c">白名单下发包</span>
+        </div>
+        <div class="iso"><b class="xs" style="color:var(--crim)">平台外 · 独立采集机</b><span class="xs t2">　只下载白名单公开网址，不存密钥、不碰客户数据、不调模型</span></div>
+        <div class="flow" style="margin-top:5px"><span class="chip c">回传核批次哈希</span><span class="ar">→</span><span class="chip c">进审核</span></div>
+        <div class="xs t3" style="margin-top:5px">来源四级：S1 法规监管 · S2 标准（能作依据）· S3 权威指南（参考）· S4 行业参考（不能作依据）；S3、S4 与白名单外须人批</div>
+      </div>
+      <div>
+        <b>链路 B · 投料箱 + 工作中留存</b>
+        <div class="flow" style="margin-top:5px">
+          <span class="chip a">上传</span><span class="ar">→</span><span class="chip c">入口闸</span><span class="ar">→</span><span class="chip c">去标识</span><span class="ar">→</span><span class="chip c">自动打标签</span><span class="ar">→</span><span class="chip c">选优去重</span><span class="ar">→</span><span class="chip c">挂槽位</span><span class="ar">→</span><span class="chip c">双模型审</span><span class="ar">→</span><span class="chip k">发布</span>
+        </div>
+        <div class="xs t3" style="margin-top:6px">营销占比 &gt; 40% 等直接不收；标签置信 &lt; 0.8 才给提交人确认；疑似客户信息 → 知识管理员一步处置</div>
+        <div class="xs t3">另一路：会议回流、签字前改动、结项复盘静默留存为候选（I4～I6）</div>
+      </div>
+    </div>
+  </div>
+  <div class="down">入库前统一把关</div>
+
+  <div class="box vio">
+    <div class="hd"><span class="no" style="background:var(--vio)">⑤</span><b>治理层</b><span class="sp"></span><span class="xs t3">本周入库 186：自动发布 84% · 认可卡 12% · 退回 4% · 抽检不通过 2%（门槛 5%）</span></div>
+    <div class="flow">
+      <span class="chip c">选优 · 去重 · 挂载</span><span class="ar">→</span><span class="chip c">审核：程序 + 两家模型</span><span class="ar">→</span><span class="chip k">发布</span><span class="ar">/</span><span class="chip a">例外卡</span><span class="ar">→</span><span class="chip c">保鲜：换版 / 废止 / 生效日当天重算</span><span class="ar">→</span><span class="chip c">分级升降（AI 基线 → 专家认可 → 多项目验证）</span>
+    </div>
+    <div class="xs t2" style="margin-top:5px">防刷绿：删减或降级槽位须专家认可并进审计；认可类任务按比例抽检；规则版本变更当天在趋势线打标记</div>
+  </div>
+</div>
+
+<!-- ========== 右栏：人 / Agent ========== -->
+<div class="col">
+  <div class="box amber">
+    <div class="hd"><b>人只做的事</b><span class="tag">全部以卡片进“我的任务”</span></div>
+    <div class="role"><b>知识专家 / 产品专家</b><div class="xs t2">批本体变更 · 认可公司做法与黄金样例 · 裁决真冲突 · 认可槽位定义</div></div>
+    <div class="role"><b>知识管理员</b><div class="xs t2">批新来源（S3、S4、白名单外）· 去标识例外与疑似投毒处置 · 收卡点例外卡</div></div>
+    <div class="role"><b>负责人</b><div class="xs t2">定目标、门槛与规则（r1 → r2）· 季度评审 · 删除确认 · 工时取舍卡</div></div>
+    <div class="role"><b>项目经理</b><div class="xs t2">记录客户经验积累授权与撤回</div></div>
+    <div class="role"><b>顾问 / 提交人</b><div class="xs t2">投料 · 低置信标签一点确认 · 标“不对 / 过时” · 萃取访谈与案例</div></div>
+    <div class="xs t3" style="margin-top:6px">任务卡只有 5 类，按“紧迫度 ÷ 工时”一张清单排序；只推今天必须与超时，其余每日汇总</div>
+  </div>
+
+  <div class="box cyan">
+    <div class="hd"><b>Agent 与平台自动做的事</b></div>
+    <div class="ag">
+      <span>槽位起草</span><span>来源推荐</span><span>解析与打标签</span><span>脱敏 / 去标识</span>
+      <span>选优去重</span><span>自动挂载</span><span>两家模型审核</span><span>保鲜重算</span>
+      <span>零命中聚类</span><span>本体变更提议</span><span>对账与热力图</span><span>卡点判定出卡</span>
+    </div>
+    <div class="xs t3" style="margin-top:6px">界面不展示 Agent 过程，只在健康总览看结果；模型调用一律经网关</div>
+  </div>
+
+  <div class="box ok">
+    <div class="hd"><b>校准：可写率准不准</b></div>
+    <div class="xs t2">可写率是领先指标，用滞后指标检验：</div>
+    <div style="margin-top:5px"><span class="chip k">签字前专家改动（主，按章回挂）</span><span class="chip">每月试写 绿红格各 2</span><span class="chip">顾问“不对 / 过时”</span></div>
+    <div class="xs t2" style="margin-top:4px">“可写却被大改”“勉强却没改”计入一致率；背离 → 规则校准卡 → 规则变更审批</div>
+  </div>
+</div>
+</div>
+
+<!-- ========== 底部：闭环 + 页面 + 红线 ========== -->
+<div class="bot">
+  <div class="box">
+    <div class="hd"><b>闭环</b><span class="xs t3">用得越多，库越准</span></div>
+    <svg class="loop" viewBox="0 0 400 230" width="100%" height="230">
+      <defs><marker id="m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#6b7789"/></marker></defs>
+      <ellipse cx="200" cy="115" rx="150" ry="82" fill="none" stroke="#2e3a4b" stroke-width="2" stroke-dasharray="4 5"/>
+      <g id="ln"></g><g id="nd"></g>
+      <text x="200" y="110" text-anchor="middle" fill="#a3aebe" font-size="12">一份健康快照</text>
+      <text x="200" y="127" text-anchor="middle" fill="#6b7789" font-size="11">每天重算 · 换版当天重算</text>
+    </svg>
+  </div>
+  <div class="col">
+    <div class="box">
+      <div class="hd"><b>页面落点</b><span class="xs t3">左栏知识中心只留健康总览、投料箱；平台设置在右上角头像菜单</span></div>
+      <div class="pages">
+        <div class="pg"><b>健康总览</b><span class="xs t2">一个数 + 热力图 + 缺口去向；点格子出抽屉</span></div>
+        <div class="pg"><b>缺口与补齐</b><span class="xs t2">四类缺口、补齐方案 / 进展 / 人与 Agent</span></div>
+        <div class="pg"><b>我的任务</b><span class="xs t2">项目卡 + 知识卡同一清单</span></div>
+        <div class="pg"><b>投料箱</b><span class="xs t2">拖进来就走，八步自动</span></div>
+        <div class="pg"><b>平台设置 › 知识规则</b><span class="xs t2">阈值 r1 → r2 审批</span></div>
+        <div class="pg"><b>运行与审计</b><span class="xs t2">指标看板、保鲜、采集批次</span></div>
+      </div>
+    </div>
+    <div class="red">
+      <div><b>平台不联网</b>公开资料只经平台外采集机</div>
+      <div><b>模型只经网关</b>先过机密级检测</div>
+      <div><b>客户信息不入库</b>去标识；审计不记原文</div>
+      <div><b>严格档不回流</b>I4～I6 关闭</div>
+      <div><b>行业参考不作依据</b>依据层须原文核对</div>
+      <div><b>资质边界</b>只做差距分析、符合性初判</div>
+    </div>
+  </div>
+</div>
+
+<div class="foot">依据：知识中心整体架构 v3.2、知识健康口径 v3.3、知识中心与项目交付对齐基线 v1.0（含 X15～X21）。数字为示意，客户只用虚拟代号。标“拟”的为已纳入修改方案、待负责人确认。</div>
+
+<script>
+// 热力图示意：5 产品 × 12 域
+(function(){var hm=document.getElementById("hm"),p="kkykkrkykkgk kkkykkryykkg gkggkgkgggkg kykkkyykkkkg ggkggkgkgggg".replace(/ /g,""),c={k:"var(--ok)",y:"var(--amber)",r:"var(--crim)",g:"var(--ln2)"};
+for(var i=0;i<p.length;i++){var e=document.createElement("i");e.style.background=c[p[i]];e.style.opacity=p[i]=="g"?1:.8;hm.appendChild(e);}})();
+// 闭环节点
+(function(){var N=[["使用","写稿 · 对话引用","#22d3ee"],["反馈与校准","签字前改动 · 不对","#3dd68c"],["健康重算","三态 · 热力图","#3dd68c"],["缺口池","四类 · 排序","#f5a524"],["获取","链路 A / B","#22d3ee"],["审核入库","双模型 · 例外卡","#b49cff"]];
+var nd=document.getElementById("nd"),ln=document.getElementById("ln"),ns="http://www.w3.org/2000/svg",pt=[];
+N.forEach(function(n,i){var a=-Math.PI/2+i*2*Math.PI/N.length;pt.push([200+150*Math.cos(a),115+82*Math.sin(a)]);});
+pt.forEach(function(p,i){var q=pt[(i+1)%pt.length],dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),k=44/L,
+ l=document.createElementNS(ns,"line");l.setAttribute("x1",p[0]+dx*k);l.setAttribute("y1",p[1]+dy*k);l.setAttribute("x2",q[0]-dx*k);l.setAttribute("y2",q[1]-dy*k);
+ l.setAttribute("stroke","#6b7789");l.setAttribute("stroke-width","1.5");l.setAttribute("marker-end","url(#m)");ln.appendChild(l);});
+N.forEach(function(n,i){var p=pt[i],g=document.createElementNS(ns,"g"),r=document.createElementNS(ns,"rect");
+ r.setAttribute("x",p[0]-46);r.setAttribute("y",p[1]-19);r.setAttribute("width",92);r.setAttribute("height",38);r.setAttribute("rx",8);
+ r.setAttribute("fill","#161d27");r.setAttribute("stroke",n[2]);g.appendChild(r);
+ [[n[0],p[1]-2,12.5,"#e6ebf2"],[n[1],p[1]+13,10.5,"#a3aebe"]].forEach(function(t){var x=document.createElementNS(ns,"text");x.setAttribute("x",p[0]);x.setAttribute("y",t[1]);x.setAttribute("text-anchor","middle");x.setAttribute("font-size",t[2]);x.setAttribute("fill",t[3]);x.textContent=t[0];g.appendChild(x);});
+ nd.appendChild(g);});})();
+</script>
+</body>
+</html>
