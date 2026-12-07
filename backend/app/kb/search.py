@@ -300,7 +300,7 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
            doc_type: str = "", limit: int = 8, include_general: bool = True, purpose: str = "kb.search",
            min_similarity: float | None = None, strict: bool = False, min_rerank: float | None = None,
            boost_tags: tuple[str, ...] | list[str] = (), boost_refs: tuple[str, ...] | list[str] = (),
-           trace: dict | None = None, include_candidates: bool = False) -> dict:
+           trace: dict | None = None, include_candidates: bool = False, source: str = "") -> dict:
     """trace：评测诊断用（kb-eval），传入空 dict 时填入两路检索和融合后的切片编号顺序，只含编号。
     include_candidates：评测、影子检索带上候选版本（三期 B24①）；交付侧（工具、对话、导出）不传，只取已发布。"""
     query = query.strip()
@@ -459,6 +459,7 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
 
     audit.record(db, actor=user.username, action=purpose, result="allowed", length=len(query),
                  query_sha=audit.digest(query), results=len(hits), vector=vector_status.split(":")[0],
+                 **({"source": source} if source else {}),
                  rerank=rerank_status.split(":")[0],
                  filters={k: val for k, val in (("layer", layer), ("product", product), ("stage", stage),
                                                 ("doc_type", doc_type)) if val},
@@ -469,12 +470,12 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
 
 def basis(db: Session, user: User, query: str, *, ref_document: str = "", limit: int = 5,
           min_rerank: float | None = None, product: str = "", boost_refs: tuple[str, ...] | list[str] = (),
-          trace: dict | None = None, include_candidates: bool = False) -> dict:
+          trace: dict | None = None, include_candidates: bool = False, source: str = "") -> dict:
     """依据查询：只查 L4 依据库。查不到时提示按公共规范第 3 节标注【依据待核实】。
     product、boost_refs 由工具层按项目配置快照填（本产品优先、快照 basis 列出的标准加权）。"""
     q = f"{ref_document} {query}".strip() if ref_document else query
     out = search(db, user, q, layer="L4", product=product, limit=limit, include_general=True, purpose="kb.basis",
-                 min_similarity=get_settings().kb_basis_min_similarity, strict=True, min_rerank=min_rerank,
+                 source=source, min_similarity=get_settings().kb_basis_min_similarity, strict=True, min_rerank=min_rerank,
                  boost_refs=boost_refs, trace=trace, include_candidates=include_candidates)
     if ref_document:
         out["items"] = [h for h in out["items"] if ref_document in h["ref_document"]] or out["items"]

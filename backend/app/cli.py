@@ -402,6 +402,14 @@ def kb_health_snapshot(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_discovery_clean(args: argparse.Namespace) -> int:
+    """#905 一次性：旧口径下的新增槽位提议（Agent、评测、冒烟检索聚出来的）标“系统噪声已清理”，记审计、不删原记录。"""
+    from .kb import demand_discovery
+    with SessionLocal() as db:
+        print(f"已标系统噪声已清理 {demand_discovery.clean_noise(db, 'cli')} 张")
+    return 0
+
+
 def kb_slot_check(args: argparse.Namespace) -> int:
     """槽位新格式校验（六期 C10/B65）：格式错误、检查点不存在、适用范围越界都列出；--strict 时列出的产品还有旧格式槽位也算不通过。"""
     from .kb import slot_spec
@@ -1827,6 +1835,7 @@ def main(argv: list[str] | None = None) -> int:
     kgs.set_defaults(func=kb_grade_scan)
     khs = sub.add_parser("kb-health-snapshot", help="知识健康每日快照（六期 B56）：存当天一份，已有不重复存（worker 每天自动执行）")
     khs.set_defaults(func=kb_health_snapshot)
+    sub.add_parser("kb-discovery-clean", help="新增槽位提议（#905）：旧口径提议一次性标“系统噪声已清理”（记审计，不删原记录）")        .set_defaults(func=kb_discovery_clean)
     ksc = sub.add_parser("kb-slot-check", help="槽位新格式校验（六期 C10/B65）：检查点 × 层 × 适用范围对照控制项清单")
     ksc.add_argument("--strict", action="append", metavar="PRODUCT", help="该产品还有旧格式槽位也算不通过（可多次，例 SOC）")
     ksc.set_defaults(func=kb_slot_check)
