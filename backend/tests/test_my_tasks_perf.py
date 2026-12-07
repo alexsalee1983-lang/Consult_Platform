@@ -12,6 +12,7 @@ from sqlalchemy import delete, event, select
 
 from app.core import audit
 from app.core.db import SessionLocal, utcnow
+from app.core.permissions import KNOWLEDGE_EXPERT
 from app.kb import control_link
 from app.models import (AuditLog, Deliverable, KbExpertProfile, KbItem, KbReview, KbReviewAssignment, KbVersion,
                         Project, User)
@@ -146,6 +147,35 @@ def test_summary_fast_and_sql_bounded_with_2000_pending(big):
     assert not writes, "读路径不写库"
     assert len(stmts) <= MAX_SQL, f"SQL {len(stmts)} 次"
     assert took < MAX_SECONDS, f"summary {took:.2f}s"
+
+
+def test_capacity_trade_reuses_routing(big, monkeypatch):
+    """试用机 zj2 一次 summary 102 秒里 capacity_trade.tasks 占 86 秒（逐位专家全量重扫待审）：
+    同一请求里先出本人清单后，逐位专家算“排不上”只按名取已派好的行，不再随待审条数线性增长。"""
+    from app.project import capacity_trade
+
+    with SessionLocal() as db:
+        user = db.merge(big)
+        sh = mt.Shared(db)
+        mt.collect(db, user, routed=True, shared=sh)
+        from app.kb import review as rv
+
+        scans, orig = [], rv.required_roles
+        monkeypatch.setattr(rv, "required_roles", lambda v: scans.append(v.id) or orig(v))
+        with _count_sql(db) as stmts:
+            t0 = time.perf_counter()
+            capacity_trade.tasks(db, user, sh)
+            took = time.perf_counter() - t0
+        monkeypatch.setattr(rv, "required_roles", orig)
+        per = {u: {(t.kind, t.ref_id) for t in mt.collect_items(db, db.scalar(select(User).where(User.username == u)),
+                                                                   routed=True, shared=sh) if t.know_type}
+               for u in sh.holders(KNOWLEDGE_EXPERT)}
+    print(f"\n#902 capacity_trade.tasks: {took:.3f}s, {len(stmts)} SQL, {len(scans)} 次逐条重扫")
+    assert not scans, "逐位专家不再重扫全部待审"
+    assert took < 0.5 and len(stmts) <= 40
+    owners = [u for u, keys in per.items() for _ in keys]
+    assert len(owners) == sum(len(k) for k in per.values()) and len(set().union(*per.values())) == len(owners), \
+        "按人分派：每张知识卡只派给一位专家"
 
 
 def test_group_queue_fast_and_read_only(big):

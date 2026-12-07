@@ -468,6 +468,44 @@ class Shared:
     def recheck(self) -> list[KbVersion]:
         return self._current(KbVersion.recheck_state.in_(("pending", "failed")) | KbVersion.single_review.is_(True))
 
+    def kb_rows(self, me: str, expert: bool) -> list[tuple[str, str, str, KbVersion]]:
+        """不按人分派时（退回、专家工作台）的知识待办行：(来源, 审核角色, 所需平台角色, 版本)，由调用方按本人角色筛。
+        expert：本人是知识专家时，按专长派给别人的内容审核不算本人的（四期 B44④）。"""
+        out = []
+        for v in self.in_review:
+            done = {r.review_role for r in v.reviews if r.decision == "approve"}
+            for role, need in rv.ROLE_OF.items():
+                if role in rv.required_roles(v) and role not in done:
+                    if expert and role == "content" and self.assigned.get(v.id, me) != me:
+                        continue
+                    out.append(("review", role, need, v))
+        out += [("sample", "", KNOWLEDGE_EXPERT, v) for v in self.sample]
+        out += [("recheck", "", KNOWLEDGE_EXPERT, v) for v in self.recheck]
+        return out
+
+    @cached_property
+    def routed_kb(self) -> dict[str, list[tuple[str, str, str, KbVersion]]]:
+        """#902：按人分派时每条知识待办派给谁只算一次（试用机 capacity_trade 逐位专家全量重扫 2400 条占 86 秒），
+        各人按用户名取自己那份；口径与逐人现算相同（内容审核先看按专长派单，其余 pick）。"""
+        from ..kb import approval_sample
+
+        experts, admins = self.holders(KNOWLEDGE_EXPERT), self.holders(KNOWLEDGE_ADMIN)
+        pools = {KNOWLEDGE_EXPERT: experts, KNOWLEDGE_ADMIN: admins}
+        out: dict[str, list[tuple[str, str, str, KbVersion]]] = {}
+        for v in self.in_review:
+            done = {r.review_role for r in v.reviews if r.decision == "approve"}
+            for role, need in rv.ROLE_OF.items():
+                if role in rv.required_roles(v) and role not in done:
+                    who = (self.assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v),
+                                                                                          pools[need])
+                    out.setdefault(who, []).append(("review", role, need, v))
+        for v in self.sample:                               # B72：不派回采纳人
+            who = pick(v.id, rv._authors(v) | approval_sample.approvers(v), experts)
+            out.setdefault(who, []).append(("sample", "", KNOWLEDGE_EXPERT, v))
+        for v in self.recheck:
+            out.setdefault(pick(v.id, rv._authors(v), experts), []).append(("recheck", "", KNOWLEDGE_EXPERT, v))
+        return out
+
     @cached_property
     def expert_cards(self) -> list[dict]:
         """六期 B72 等给知识专家的卡（与用户无关）：槽位提议 / 删减、规则校准、待挂载、黄金样例提名。"""
@@ -563,35 +601,10 @@ def collect_items(db: Session, user: User, routed: bool = False, shared: Shared 
                               fields=[_field("due", "承诺签回日期", due.isoformat())]))
 
     if roles & rv.KNOWLEDGE_ROLES:
-        usage = sh.usage
-        from ..kb import approval_sample
-
-        assigned = sh.assigned if KNOWLEDGE_EXPERT in roles else {}   # 四期 B44④：按专长派给别人的内容审核卡不进本人待办
-        pools = {KNOWLEDGE_EXPERT: sh.holders(KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: sh.holders(KNOWLEDGE_ADMIN)}
-        for v in sh.in_review:
-            done = {r.review_role for r in v.reviews if r.decision == "approve"}
-            mine = me in rv._authors(v) and not rv.self_review_allowed(v)
-            for role, need in rv.ROLE_OF.items():
-                if role in rv.required_roles(v) and need in roles and role not in done:
-                    if role == "content" and assigned.get(v.id, me) != me:
-                        continue                    # 四期 B44④：按专长派给别人的照旧不进本人待办
-                    who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
-                    if routed and who != me:        # A84：按人分派，不全员广播
-                        continue
-                    other = "知识专家" if need == KNOWLEDGE_EXPERT else "知识管理员"
-                    tasks.append(_kb_task(REVIEW_KIND[role], v, usage,
-                                          f"你是作者，需另一位{other}处理" if mine else "", v.submitted_at))
-        if KNOWLEDGE_EXPERT in roles:
-            for v in sh.sample:
-                if not routed or pick(v.id, rv._authors(v) | approval_sample.approvers(v),   # B72：不派回采纳人
-                                      pools[KNOWLEDGE_EXPERT]) == me:
-                    tasks.append(_kb_task("sample", v, usage,
-                                          "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
-            for v in sh.recheck:
-                if not routed or pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]) == me:
-                    tasks.append(_kb_task("recheck", v, usage,
-                                          "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
-                                          v.recheck_at or v.published_at))
+        rows = sh.routed_kb.get(me, []) if routed else sh.kb_rows(me, KNOWLEDGE_EXPERT in roles)
+        for src, role, need, v in rows:                 # routed（A84）：每条只派给一人，Shared 里一次算好按名取
+            if need in roles:
+                tasks.append(_kb_row(src, role, need, v, me, sh.usage))
     from ..kb import poison                             # 四期 B42：投毒处置卡，影响最高，置顶
 
     for p in poison.tasks(db, user):
@@ -672,6 +685,17 @@ def collect_items(db: Session, user: User, routed: bool = False, shared: Shared 
     for t in out:
         t.fill()
     return out
+
+
+def _kb_row(src: str, role: str, need: str, v: KbVersion, me: str, usage: dict) -> Task:
+    """知识审核 / 抽检 / 复查的一张卡；作者本人需另一位处理时带说明。"""
+    if src == "review":
+        mine = me in rv._authors(v) and not rv.self_review_allowed(v)
+        other = "知识专家" if need == KNOWLEDGE_EXPERT else "知识管理员"
+        return _kb_task(REVIEW_KIND[role], v, usage, f"你是作者，需另一位{other}处理" if mine else "", v.submitted_at)
+    word = "抽检" if src == "sample" else "复查"
+    return _kb_task(src, v, usage, f"你是作者，需另一位知识专家{word}" if me in rv._authors(v) else "",
+                    v.published_at if src == "sample" else v.recheck_at or v.published_at)
 
 
 GROUP_STAGE = {1: "已提醒", 2: "已升级"}

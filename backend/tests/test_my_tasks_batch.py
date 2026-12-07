@@ -15,7 +15,7 @@ from .conftest import create_user, logged_in_client
 def _no_routing(monkeypatch):
     """本文件只核 A93 批次聚合口径；A84 的按人分派与每人上限另有 test_my_tasks_layers.py 覆盖，这里关掉。"""
     orig = mt.collect
-    monkeypatch.setattr(mt, "collect", lambda db, user, routed=False: orig(db, user, False))
+    monkeypatch.setattr(mt, "collect", lambda db, user, routed=False, shared=None: orig(db, user, False, shared))
     monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap, minutes=None: (ranked, 0))
 
 

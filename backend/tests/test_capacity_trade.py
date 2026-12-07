@@ -42,7 +42,7 @@ def test_only_cards_that_affect_live_projects_need_a_trade():
 def _fake_expert_tasks(monkeypatch, n: int = 3):
     per = mt.MINUTES["kb_content"]
 
-    def tasks(db, user):
+    def tasks(db, user, shared=None):
         return [_t("kb_content", f"{user.username}-k{i}", impact=1, projects=(i % 2 + 1,)) for i in range(n)] + \
                [_t("kb_content", f"{user.username}-idle")]
     monkeypatch.setattr(ct, "_expert_tasks", tasks)
