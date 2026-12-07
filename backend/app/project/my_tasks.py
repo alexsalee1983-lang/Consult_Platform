@@ -701,7 +701,7 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
         out.append(Task(kind="run_delay", ref_id=run.id, title=f"交付链第 {step['number']} 步 {step['name']} 延迟",
                         link=f"/project/{code}", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
                         situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{eta:%m-%d %H:%M}（UTC）",
-                        impact_text="下游交付件会顺延；可在“查看 Agent 运行情况”里暂停或重跑"))
+                        impact_text="下游交付件会顺延；可在项目“输出”页暂停或重跑"))
     return out
 
 
