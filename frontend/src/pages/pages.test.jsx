@@ -100,7 +100,7 @@ test("五期 A79：里程碑周次超期时顶部显示“预警”，悬停看�
   expect(chip.getAttribute("title")).toContain("第 2 周结束");
 });
 
-test("六期 项目首页（示意 35）：顶部一行 → 工序条（关口 + 交付件节点点）→ 左“现在要你做”前三件大卡 + 其余折叠，右“下一个关口 / 最近完成”", async () => {
+test("六期 A99 项目首页：顶部一行 → 工序条（6 阶段 21 节点、会议节点、图例）→ 左“现在要你做”前三件大卡 + 其余折叠，右“下一个客户会议 / 下一个关口 / 最近完成”", async () => {
   stubOverview();
   const c = await render(<Overview code="BANK-A" />);
   expect(c.querySelector("h1").textContent).toBe("项目首页 · 安全运营中心建设");
@@ -110,10 +110,21 @@ test("六期 项目首页（示意 35）：顶部一行 → 工序条（关口 +
   expect(hero.textContent).toContain("按期");
   expect(hero.querySelector(".ring")).toBeNull();
   expect(hero.nextElementSibling.getAttribute("aria-label")).toBe("工序条");
-  const segs = [...c.querySelectorAll(".proc .seg")];
-  expect(segs.map((s) => s.querySelector("b").textContent)).toEqual(["启动", "调研", "分析"]);
-  expect(segs.map((s) => s.dataset.state)).toEqual(["ok", "cur", "todo"]);
-  expect([...segs[2].querySelectorAll(".pd")].map((d) => [d.getAttribute("title"), d.dataset.st])).toEqual([["D3 事实清单", "todo"], ["D4 差距分析", "cur"]]);
+  const segs = [...c.querySelectorAll(".flow .stg")];
+  expect(segs.map((s) => s.querySelector("b").textContent)).toEqual(["立项", "启动", "调研", "分析", "设计", "验收结项"]);
+  expect(segs.map((s) => s.dataset.state)).toEqual(["done", "done", "cur", "todo", "todo", "todo"]);
+  const nds = [...c.querySelectorAll(".flow .nd")];
+  expect(nds.length).toBe(21);
+  expect(nds.filter((n) => n.dataset.meeting).map((n) => n.textContent)).toEqual(
+    ["④ 启动会回流与刷新", "⑧ 现场访谈与观察", "⑬ 中期汇报与回流", "⑰ 方案评审与回流", "⑱ 结项汇报"]);
+  expect(nds[2].dataset.st).toBe("cur");          // ③ 启动包：启动关口已过但还没签
+  expect(c.querySelector(".flow").textContent).not.toMatch(/D\d/);
+  expect(c.querySelector('[aria-label="图例"]').textContent).toContain("客户会议");
+  const meet = c.querySelector('section[aria-label="下一个客户会议"]');
+  expect(meet.textContent).toContain("启动会");
+  expect(meet.querySelector("a").getAttribute("href")).toBe("/project/BANK-A/requirements#stage-classify");
+  expect([...c.querySelectorAll('ul[aria-label="项目资料"] a')].map((a) => a.textContent)).toContain("合同要点卡与授权台账");
+  expect([...c.querySelectorAll('ul[aria-label="项目管理"] a')].map((a) => a.getAttribute("href"))).toContain("/project/BANK-A/pm");
   const now = c.querySelector('section[aria-label="现在要你做"]');
   expect([...now.querySelectorAll(".big li.todo b")].map((b) => b.textContent)).toEqual(["组织与人员矛盾", "证据缺口 · 机房", "签署 D1"]);
   expect(now.querySelector(".big li.todo .sub").textContent).toContain("调研");
@@ -126,6 +137,17 @@ test("六期 项目首页（示意 35）：顶部一行 → 工序条（关口 +
   expect(done.textContent).toContain("启动关口已过");
   expect(c.querySelector('section[aria-label="行动条"]')).toBeNull();
   expect(c.textContent).not.toContain("自动完成");
+});
+
+test("六期 A99 项目首页：上游定制项变更在下游节点标“需更新”，右栏列变化摘要（不写内部编号）", async () => {
+  stubOverview();
+  stub.customizations = async () => ({ items: [], needs_update: { D1: [3, 2] } });
+  const c = await render(<Overview code="BANK-A" />);
+  const n3 = [...c.querySelectorAll(".flow .nd")][2];
+  expect(n3.querySelector(".chip").textContent).toBe("需更新");
+  const box = c.querySelector('section[aria-label="需更新"]');
+  expect(box.textContent).toContain("③ 启动包（会前）：上游定制项有变更，第 2、3 章需更新");
+  expect(box.textContent).not.toMatch(/D\d/);
 });
 
 test("项目首页：现在要你做超过 3 件时，其余收进“其余 N 件”折叠", async () => {
@@ -175,7 +197,7 @@ test("⌖ 全景定位：focus 为交付件时高亮“下一个关口”里对�
   expect(c.querySelector('section[aria-label="下一个关口"] li.flash')?.getAttribute("data-node")).toBe("deliv:D1");
 });
 
-test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析→输出竖向交付链 + D1～D8 + 调研助手 + 设置；交付件页算在“输出”下", async () => {
+test("六期 A99 项目栏：项目卡 + 新建项目 + 项目主页 + 客户会议（只展开当前会，会前 / 会上 / 会后挂 21 节点）+ 项目资料（原四页）+ 调研助手 + 计划 + 设置", async () => {
   stub.project = async () => PROJECT;
   stub.panorama = async () => PANO;
   stub.customizations = async () => ({ items: [{ id: 1, status: "pending_pm" }], needs_update: {} });
@@ -186,15 +208,21 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   const rail = c.querySelector('nav[aria-label="项目导航"]');
   expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
   expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
-  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("全景4");   // A75：全景 = 四环节待办之和（定制项 1 + 确认卡 2 + 待签署 1）
+  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("项目主页4");   // A75：待办 = 四页待办之和（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
-  const chain = [...rail.querySelectorAll('[aria-label="交付链"] a')];
-  expect(chain.map((a) => a.textContent)).toEqual(["输入", "需求1", "分析2", "输出1"]);
-  expect(chain.map((a) => a.dataset.state)).toEqual(["cur", "todo", "todo", "todo"]);
-  expect(chain.find((a) => a.classList.contains("on"))?.textContent).toBe("输出1");
-  const d1 = rail.querySelector('[aria-label="交付件"] a[href="/project/BANK-A/deliverables/D1"]');
-  expect(d1.querySelector(".sd-cur")).toBeTruthy();
-  expect(rail.querySelector('a[href="/project/BANK-A/survey"]').textContent).toContain("调研助手");
+  const meets = [...rail.querySelectorAll('[aria-label="客户会议"] details')];
+  expect(meets.map((m) => m.querySelector("summary .lbl").textContent)).toEqual(["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
+  expect(meets.map((m) => m.open)).toEqual([false, true, false, false, false, false]);   // 启动包还没签，当前会是启动会
+  expect(meets[1].querySelector('[aria-label="启动会 · 会前"] a').textContent).toBe("③ 启动包（会前）");
+  const n3 = rail.querySelector('a[href="/project/BANK-A/kickoff"]');
+  expect(n3.dataset.st).toBe("cur");
+  expect(rail.querySelector('a[href="/project/BANK-A/requirements#stage-classify"]').dataset.meeting).toBe("true");   // ④ 会议节点
+  expect(rail.querySelector('[aria-label="客户会议"]').textContent).not.toMatch(/D\d/);   // 界面不出现内部编号
+  const mat = [...rail.querySelectorAll('[aria-label="项目资料"] a')];
+  expect(mat.map((a) => a.textContent)).toEqual(["合同与客户资料", "定制项与决定1", "判断台2", "交付件1"]);
+  expect(mat.find((a) => a.classList.contains("on"))?.textContent).toBe("交付件1");
+  expect(rail.querySelector('a[href="/project/BANK-A/pm"]').textContent).toContain("计划与周报");
+  expect([...rail.querySelectorAll('a[href="/project/BANK-A/survey"]')].map((a) => a.textContent)).toEqual(["⑧ 现场访谈与观察", "调研助手 ⤢"]);
   expect(rail.querySelector('a[href="/project/BANK-A/settings"]')).toBeTruthy();
   expect(c.textContent).toContain("BANK-A / 输出 / D1");
   expect(c.textContent).toContain("交付件页");
@@ -849,14 +877,14 @@ test("左上角标志：项目里点它回到首页（整体桌面）", async ()
   expect(logo.getAttribute("aria-label")).toBe("回到首页");
 });
 
-test("驾驶舱悬停关口：项目栏里该关口的交付件同步高亮，移开取消", async () => {
+test("首页悬停工序节点：项目栏里同一节点同步高亮，移开取消", async () => {
   stubOverview();
   stub.panorama = async () => ({ ...PANO, columns: PANO.columns.map((col) => (col.id === "c1" ? { ...col, outputs: ["D1"] } : col)) });
   stub.customizations = async () => ({ items: [] });
   const c = await render(<><ProjectRail code="BANK-A" /><Overview code="BANK-A" /></>, "/project/BANK-A");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  const d1 = () => c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A/deliverables/D1"]');
-  const stn = [...c.querySelectorAll(".proc .seg")].find((s) => s.textContent.includes("调研"));
+  const d1 = () => c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A/kickoff"]');
+  const stn = [...c.querySelectorAll(".flow .nd")].find((s) => s.textContent.includes("③"));
   expect(d1().classList.contains("hl")).toBe(false);
   await act(async () => stn.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
   expect(d1().classList.contains("hl")).toBe(true);

@@ -89,9 +89,9 @@ test.each(PAGES)("%s 页用同一个 CockpitDesk：状态一行（关口 + 四�
 test("待你做件数与左栏待办数、全景总数同源", async () => {
   stubAll();
   const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/requirements");
-  const chain = [...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent);
-  expect(chain).toEqual(["输入", "需求1", "分析2", "输出1"]);
-  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("全景4");
+  const chain = [...c.querySelectorAll('[aria-label="项目资料"] a')].map((a) => a.textContent);
+  expect(chain).toEqual(["合同与客户资料", "定制项与决定1", "判断台2", "交付件1"]);
+  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("项目主页4");
   const q = c.querySelector('[data-desk="requirements"] [aria-label="待你做"]');
   expect(q.textContent).toContain("C-4 报告加英文摘要");
   expect(q.querySelector('a[href="/project/BANK-A/requirements"]').textContent).toBe("去处理");
@@ -122,7 +122,7 @@ test("需求页接 A73：待确认变更单与未关闭修订指令进待你做�
   expect(q.querySelector("[data-n]").textContent).toBe("3");
   expect(q.textContent).toContain("CO-7 加做一次复测");
   expect(q.querySelector('a[href="/project/BANK-A/deliverables/D4"]')).toBeTruthy();
-  expect([...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent)[1]).toBe("需求3");
+  expect([...c.querySelectorAll('[aria-label="项目资料"] a')].map((a) => a.textContent)[1]).toBe("定制项与决定3");
   const counts = Object.fromEntries([...c.querySelectorAll("[data-count]")].map((x) => [x.dataset.count, x.textContent.match(/\d+$/)[0]]));
   expect(counts).toEqual({ pend: "2", ok: "1", upd: "2", fz: "0" });
   expect(c.querySelector('section[aria-label="修订指令"]').textContent).toContain("D4 第 2 章");
@@ -172,5 +172,5 @@ test("六期 A75：输入页待你做读任务箱本项目条目（自评包催�
   expect(q.textContent).toContain("客户自评包 SE-1");
   expect(q.textContent).not.toContain("延迟");
   expect(q.querySelector('a[href="/project/BANK-A/input#stage-prep"]').textContent).toBe("去处理");
-  expect([...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent)[0]).toBe("输入1");
+  expect([...c.querySelectorAll('[aria-label="项目资料"] a')].map((a) => a.textContent)[0]).toBe("合同与客户资料1");
 });

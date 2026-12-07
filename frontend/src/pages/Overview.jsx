@@ -6,6 +6,7 @@ import ConfirmCard from "../components/ConfirmCard.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { kbLineLink, kbLineText, precheckPending, precheckText } from "../kbWritable.js";
 import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
+import { flowNodes, label, MANAGEMENT, MATERIALS, MEETINGS, nextMeetingNode, nodeHref, STAGES, stageStates, STATE } from "../delivery/flow.js";
 
 // 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
 // ① 顶部一行（进度环只留左栏项目卡，五期 A51）：第 N 周 · 阶段、过关口还差几件、按期 / 预警；② 关口进度线（按产品配置，点关口跳对应页）；
@@ -14,17 +15,21 @@ import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT 
 
 const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-v"], cust: ["定制项", "c-a"], judge: ["判断", "c-a"], change: ["变更单", "c-a"], revision: ["修订指令", "c-a"] };
 
-// 点关口跳哪一页：有交付件的跳该关口第一份交付件，否则回输入页
-const gateTo = (base, g) => (g.outputs[0] ? `${base}/deliverables/${g.outputs[0]}` : `${base}/input`);
+// 六期项目首页（示意 35）→ 六期 A99 交付工序骨架（docs/项目交付整体框架.md 第六节第一级，示意 36、39）：
+// 工序条 6 阶段 21 节点（节点编号 + 中文名、状态点 + 文字，会议节点紫色描边，上游改动标“需更新”，悬停看变化摘要），
+// 左“现在要你做”前三件大卡、其余折叠，右“下一个客户会议 / 下一个关口 / 最近完成”，顶部一行带知识与资料。
+// 页头右上“项目资料”“项目管理”两个菜单：原输入 / 需求 / 分析 / 输出四页降到这里。数据只用已有接口，不新增接口。
 
-
-// 六期项目首页（docs/项目交付整体框架.md 第三节，示意 design/screens/35 ①）：工序条每个关口下挂本关口交付件的节点点，
-// 左“现在要你做”前三件大卡、其余折叠，右“下一个关口 / 最近完成”。数据仍只用项目、全景与驾驶舱待办，不新增接口。
-const nodesOf = (pano, col) => (pano?.nodes || []).filter((n) => n.col === col && n.type === "deliverable" && n.status !== "skip");
-function dotState(g, n) {
-  if (g.state === "ok" || n.status === "ok") return "ok";
-  if (n.status === "blk") return "blk";
-  return n.status === "cur" || n.status === "ai" ? "cur" : "todo";
+// 页头菜单：一组链接，收在 details 里
+function HeadMenu({ name, base, links }) {
+  return (
+    <details className="pmenu">
+      <summary className="btn sm">{name} ▾</summary>
+      <ul aria-label={name}>
+        {links.map(([to, t]) => <li key={t}><Link to={`${base}/${to}`}>{t}</Link></li>)}
+      </ul>
+    </details>
+  );
 }
 // 待办在哪：全景节点带所在关口；其余（定制项、变更单等）记在当前关口
 function whereOf(gl, t, cur) {
@@ -44,6 +49,7 @@ export default function Overview({ code, focus }) {
   const [pre, setPre] = useState(null);           // 六期 A101 知识预检
   const [preMsg, setPreMsg] = useState("");
   const [onlyMine, setOnlyMine] = useState(false);
+  const [needs, setNeeds] = useState({});         // 六期 A99：定制项 needs_update → 节点“需更新”
   const [drawer, setDrawer] = useState(focus?.startsWith("card:") ? `drawer:${focus}` : null);   // "drawer:card:{id}"
   const navigate = useNavigate();
   const load = useCallback(() => {
@@ -65,7 +71,7 @@ export default function Overview({ code, focus }) {
   }, []);
   useEffect(() => {
     let live = true;
-    api.customizations(code).then((r) => live && setExtra((o) => ({ ...o, cust: r.items }))).catch(() => {});
+    api.customizations(code).then((r) => { if (live) { setExtra((o) => ({ ...o, cust: r.items })); setNeeds(r.needs_update || {}); } }).catch(() => {});
     api.analysisDesk(code).then((d) => live && setExtra((o) => ({ ...o, desk: d }))).catch(() => {});
     api.changeOrders(code).then((r) => live && setExtra((o) => ({ ...o, orders: r.items }))).catch(() => {});   // A73
     api.revisionInstructions(code).then((r) => live && setExtra((o) => ({ ...o, revs: r }))).catch(() => {});
@@ -86,12 +92,18 @@ export default function Overview({ code, focus }) {
   const late = left.some((r) => r.blocked) || sched.length > 0;
   const alone = members?.length === 1;
   const card = drawer?.startsWith("drawer:card:") ? p.confirmations.find((c) => `drawer:card:${c.id}` === drawer) : null;
+  const flow = flowNodes({ p, pano, needs, precheckPending: precheckPending(pre) });
+  const ss = stageStates(pano);
+  const meetNode = nextMeetingNode(flow);
+  const stale = flow.filter((n) => n.stale);
   const doTodo = (t) => (t.target.startsWith("drawer:") ? setDrawer(t.target) : navigate(t.target));
 
   return (
     <>
       <TopBar cap={`${p.code} · ${p.industry} · ${tier.label}`} title={`项目首页 · ${p.service}`}>
         <span className={`chip ${p.tier === "strict" ? "c-r" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
+        <HeadMenu name="项目资料" base={base} links={MATERIALS} />
+        <HeadMenu name="项目管理" base={base} links={MANAGEMENT} />
       </TopBar>
       {error && <div className="err">{error.message}</div>}
 
@@ -120,16 +132,27 @@ export default function Overview({ code, focus }) {
       </section>
 
       <section className="pnl pad" aria-label="工序条">
-        <div className="proc" style={{ "--n": gl.length }}>
-          {gl.map((g) => (
-            <Link key={g.id} to={gateTo(base, g)} className="seg" data-state={g.state || "todo"} aria-current={g.state === "cur" ? "step" : undefined}
-              onMouseEnter={() => emitHl(g.outputs)} onMouseLeave={() => emitHl([])} onFocus={() => emitHl(g.outputs)} onBlur={() => emitHl([])}>
-              <b>{g.name}</b>
-              <span className="pds">
-                {nodesOf(pano, g.id).map((n) => <i key={n.id} className="pd" title={n.title} data-st={dotState(g, n)} />)}
-              </span>
-            </Link>
+        <div className="flow">
+          {STAGES.map((st) => (
+            <div key={st.id} className="stg" data-state={ss[st.id]} aria-current={ss[st.id] === "cur" ? "step" : undefined}>
+              <b>{st.name}</b>
+              <ul className="nds">
+                {flow.filter((n) => n.stage === st.id).map((n) => (
+                  <li key={n.no} className="nd" data-st={n.state} data-meeting={n.meeting || undefined}
+                    onMouseEnter={() => emitHl(n.d || [])} onMouseLeave={() => emitHl([])}>
+                    <Link to={nodeHref(base, n)} title={[n.label, STATE[n.state][0], n.stale].filter(Boolean).join(" · ")}>
+                      <i className="sd" aria-hidden="true" /><span className="lbl">{n.label}</span>
+                      {n.stale && <span className="chip c-a" title={n.stale}>需更新</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
+        </div>
+        <div className="flow-legend" aria-label="图例">
+          {["ok", "warn", "blk", "cur", "todo"].map((k) => <span key={k} className="nd" data-st={k}><i className="sd" aria-hidden="true" />{STATE[k][0]}</span>)}
+          <span className="nd" data-meeting><i className="sd" aria-hidden="true" />客户会议</span>
         </div>
       </section>
 
@@ -173,6 +196,21 @@ export default function Overview({ code, focus }) {
         </section>
 
         <aside className="home-side">
+          {meetNode && (
+            <section className="pnl pad" aria-label="下一个客户会议">
+              <div className="cap">下一个客户会议</div>
+              <div className="hero-t" style={{ fontSize: 15 }}>{MEETINGS.find((m) => m.id === meetNode.meet)?.name}</div>
+              <div className="sub"><Link to={nodeHref(base, meetNode)}>{label(meetNode)}</Link> · {STATE[meetNode.state][0]}</div>
+            </section>
+          )}
+          {stale.length > 0 && (
+            <section className="pnl pad" aria-label="需更新">
+              <div className="cap">需更新</div>
+              <ul className="lst" style={{ gap: 4, marginTop: 6 }}>
+                {stale.map((n) => <li key={n.no} className="sub"><Link to={nodeHref(base, n)}>{n.label}</Link>：{n.stale}</li>)}
+              </ul>
+            </section>
+          )}
           {curGate && (
             <section className="pnl pad" aria-label="下一个关口">
               <div className="cap">下一个关口</div>

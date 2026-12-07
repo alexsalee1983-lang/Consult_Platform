@@ -467,3 +467,40 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
   .paper, .paper * { visibility: visible; }
   .paper { position: absolute; left: 0; top: 0; width: 100%; border-radius: 0; box-shadow: none; aspect-ratio: auto; overflow: visible; }
 }
+
+/* 六期 A99 交付工序骨架（docs/项目交付整体框架.md 14.2、18 视觉规范）：左栏客户会议树 + 首页 6 阶段 21 节点工序条。
+   状态：绿已完成、琥珀待你处理、红阻断、青进行中、灰未到；会议节点紫色描边。只用令牌。 */
+.meets { display: flex; flex-direction: column; gap: 1px; }
+.meet > summary { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 6px; color: var(--tx2); font-size: 14px; cursor: pointer; list-style: none; }
+.meet > summary::-webkit-details-marker { display: none; }
+.meet > summary:hover, .meet[data-cur] > summary { color: var(--tx); }
+.meet .ph { display: block; padding: 4px 10px 0; font-size: 11px; }
+.meets .sub2 a .chip { flex: none; font-size: 11px; padding: 0 5px; }
+.meets a .sd, .flow .nd .sd { background: var(--ln2); }
+.meets a[data-st="ok"] .sd, .flow .nd[data-st="ok"] .sd { background: var(--ok); }
+.meets a[data-st="warn"] .sd, .flow .nd[data-st="warn"] .sd { background: var(--amber); animation: breathe 2s ease-in-out infinite; }
+.meets a[data-st="blk"] .sd, .flow .nd[data-st="blk"] .sd { background: var(--crim); }
+.meets a[data-st="cur"] .sd, .flow .nd[data-st="cur"] .sd { background: var(--cyan); }
+.meets a[data-meeting] .sd, .flow .nd[data-meeting] .sd { box-shadow: 0 0 0 2px var(--vio); }
+.flow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.flow .stg { background: var(--s1); border: 1px solid var(--ln); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.flow .stg[data-state="cur"] { border-color: var(--cyan); background: var(--cyan-d); }
+.flow .stg > b { font-size: 13px; color: var(--tx3); }
+.flow .stg[data-state="done"] > b { color: var(--ok); }
+.flow .stg[data-state="done"] > b::before { content: "✓ "; }
+.flow .stg[data-state="cur"] > b { color: var(--cyan); }
+.flow .nds { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.flow .nd a { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx2); text-decoration: none; min-width: 0; }
+.flow .nd a:hover { color: var(--tx); }
+.flow .nd .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow .nd[data-st="skip"] { opacity: .45; }
+.flow .nd .chip { flex: none; font-size: 11px; padding: 0 5px; }
+.flow-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--tx3); }
+.flow-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.pmenu { position: relative; }
+.pmenu > summary { list-style: none; cursor: pointer; }
+.pmenu > summary::-webkit-details-marker { display: none; }
+.pmenu[open] > ul { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 200px; margin: 0; padding: 6px; list-style: none; border-radius: 10px; background: var(--s1); border: 1px solid var(--ln2); }
+.pmenu li a { display: block; padding: 6px 8px; border-radius: 6px; color: var(--tx2); text-decoration: none; font-size: 13px; }
+.pmenu li a:hover { background: var(--s3); color: var(--tx); }
+@media (max-width: 1200px) { .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

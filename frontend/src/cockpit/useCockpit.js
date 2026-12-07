@@ -18,7 +18,7 @@ export function useCockpit(code, dep, own = {}) {
     const put = (k) => (v) => live && setD((o) => ({ ...o, [k]: v }));
     api.project(code).then(put("p")).catch(() => {});
     api.panorama(code).then(put("pano")).catch(() => {});
-    api.customizations(code).then((r) => put("cust")(r.items)).catch(() => {});
+    api.customizations(code).then((r) => { put("cust")(r.items); put("needs")(r.needs_update || {}); }).catch(() => {});   // 六期 A99：needs_update 标节点“需更新”
     api.myTasks().then((r) => put("tasks")(r.tasks)).catch(() => {});   // 六期 A75：任务箱按项目筛选
     if (!own.desk) api.analysisDesk(code).then(put("desk")).catch(() => {});
     // A73（#668）变更单与修订指令；接口未上线时取不到就不算
