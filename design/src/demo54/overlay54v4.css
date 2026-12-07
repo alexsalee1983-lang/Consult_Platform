@@ -16,3 +16,4 @@
 .ri.pm54ri.on .si{color:var(--tx)}
 .nd.pm54set.on{background:var(--s3);color:var(--tx);box-shadow:inset 2px 0 0 var(--tx2)}
 .nd.pm54set:hover,.nd.pm54nd:hover{background:var(--s2)}
+.ri.pm54top{font-weight:600;font-size:13.5px;padding:8px 8px}

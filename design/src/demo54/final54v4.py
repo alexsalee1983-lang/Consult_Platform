@@ -40,3 +40,8 @@ for a, b in [
 ]:
     assert a in s, a
     s = s.replace(a, b)
+
+# 负责人 12-08：交付管理一页四页签——页签放在面包屑下面、标题上面
+_a = 'sec.insertAdjacentHTML("afterbegin",\'<div class="tabs pmt54">\''
+assert s.count(_a) == 1, _a
+s = s.replace(_a, '(Q("#main .crumb")||sec).insertAdjacentHTML(Q("#main .crumb")?"afterend":"afterbegin",\'<div class="tabs pmt54">\'')

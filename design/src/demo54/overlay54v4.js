@@ -255,3 +255,10 @@ var _railProj54v4c=railProj;railProj=function(){var h=_railProj54v4c(),KID=[["do
   '<div class="nd pm54set'+(son?" on":"")+'" data-go="settings"><span class="car"></span>交付设置</div>';
  return h.replace(/<div class="rsep pm54sep"><\/div>[\s\S]*$/,blk);};
 PMT54=PMT54.filter(function(x){return x[0]!="settings";}); /* 交付设置独立：页顶横条只留交付管理四项 */
+/* ---------- 负责人 12-08 定：左栏只两项——“交付管理”（一页四页签：交付件/计划与人日/变更/异常处理）+“交付设置”（另一页） ---------- */
+var _railProj54v4d=railProj;railProj=function(){var h=_railProj54v4d();
+ var dm=/^(docs|deliv|data|plan|weekly|change|exc)/.test(cur),son=cur=="settings"||cur=="handover";
+ var blk='<div class="rsep pm54sep"></div>'+
+  '<div class="ri pm54ri pm54top'+(dm?" on":"")+'" data-go="docs">'+SI("ed")+'交付管理<span class="sp"></span>'+(PROJ=="A"?'<span class="rn">1</span>':'')+'</div>'+
+  '<div class="ri pm54ri pm54top'+(son?" on":"")+'" data-go="settings">'+SI("set")+'交付设置<span class="sp"></span></div>';
+ return h.replace(/<div class="rsep pm54sep"><\/div>[\s\S]*$/,blk);};

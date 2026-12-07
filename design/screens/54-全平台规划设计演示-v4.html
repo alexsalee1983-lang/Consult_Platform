@@ -830,6 +830,7 @@ iframe.f54{display:block;width:100%;border:0;min-height:480px;background:transpa
 .ri.pm54ri.on .si{color:var(--tx)}
 .nd.pm54set.on{background:var(--s3);color:var(--tx);box-shadow:inset 2px 0 0 var(--tx2)}
 .nd.pm54set:hover,.nd.pm54nd:hover{background:var(--s2)}
+.ri.pm54top{font-weight:600;font-size:13.5px;padding:8px 8px}
 
 </style>
 </head>
@@ -4360,7 +4361,7 @@ var _post54v3=post54;post54=function(){var f=Q("#f54");
   if(cr&&!Q("#main .bc54")){var code=proj().code;
    cr.innerHTML='<span class="bc54">'+(FROMTASK54?'<a data-go="tasks">我的任务</a> › ':'<a data-go="projects">我的项目</a> › ')+'<b>'+code+'</b> <span class="sw54" title="切换项目" onclick="var m=Q(\'#pjm54\');m.style.display=m.style.display==\'block\'?\'none\':\'block\'">⇅</span> › </span>'+cr.innerHTML.replace(code+" › ","").replace(/^项目管理$/,"项目管理")+
     '<div id="pjm54" class="pjm54">'+PJL.map(function(x){return '<div onclick="pjGo(\''+x[0]+'\',\'home\')">'+x[1]+'</div>';}).join("")+'</div>'+(FROMTASK54?' <a class="sm back54b" data-go="tasks">← 回到我的任务</a>':'');}
-  if(PMT54.some(function(x){return x[0]==cur;})&&!Q("#main .pmt54"))sec.insertAdjacentHTML("afterbegin",'<div class="tabs pmt54">'+PMT54.map(function(x){return '<div class="tab'+(cur==x[0]?" on":"")+'" data-go="'+x[0]+'">'+x[1]+(x[0]=="change"&&PROJ=="A"?' <span class="rn">1</span>':'')+'</div>';}).join("")+'</div>');
+  if(PMT54.some(function(x){return x[0]==cur;})&&!Q("#main .pmt54"))(Q("#main .crumb")||sec).insertAdjacentHTML(Q("#main .crumb")?"afterend":"afterbegin",'<div class="tabs pmt54">'+PMT54.map(function(x){return '<div class="tab'+(cur==x[0]?" on":"")+'" data-go="'+x[0]+'">'+x[1]+(x[0]=="change"&&PROJ=="A"?' <span class="rn">1</span>':'')+'</div>';}).join("")+'</div>');
   if(PG[cur]&&stOf(cur)!="todo"&&!Q("#main .fb54")){var hd=Q("#main .hd");if(hd)hd.insertAdjacentHTML("afterend",fbar54());}
   if(/^p0-/.test(cur)&&!Q("#main details.w54")){var hd2=Q("#main .fb54")||Q("#main .hd");if(hd2)hd2.insertAdjacentHTML("afterend",WHAT54().replace('class="exp"','class="exp w54"'));}
   if(cur=="p0-team"&&!Q("#main .lk54")){var hd3=Q("#main details.w54");if(hd3)hd3.insertAdjacentHTML("afterend",'<div class="pnl sm lk54" style="margin-bottom:12px">'+lk54()+' 本页是立项时的录入记录（只读）。之后团队与客户关键人只在一处维护：<a data-go="settings" data-gt="team">设置 › 团队与转交 →</a></div>');}
@@ -4657,6 +4658,13 @@ var _railProj54v4c=railProj;railProj=function(){var h=_railProj54v4c(),KID=[["do
   '<div class="nd pm54set'+(son?" on":"")+'" data-go="settings"><span class="car"></span>交付设置</div>';
  return h.replace(/<div class="rsep pm54sep"><\/div>[\s\S]*$/,blk);};
 PMT54=PMT54.filter(function(x){return x[0]!="settings";}); /* 交付设置独立：页顶横条只留交付管理四项 */
+/* ---------- 负责人 12-08 定：左栏只两项——“交付管理”（一页四页签：交付件/计划与人日/变更/异常处理）+“交付设置”（另一页） ---------- */
+var _railProj54v4d=railProj;railProj=function(){var h=_railProj54v4d();
+ var dm=/^(docs|deliv|data|plan|weekly|change|exc)/.test(cur),son=cur=="settings"||cur=="handover";
+ var blk='<div class="rsep pm54sep"></div>'+
+  '<div class="ri pm54ri pm54top'+(dm?" on":"")+'" data-go="docs">'+SI("ed")+'交付管理<span class="sp"></span>'+(PROJ=="A"?'<span class="rn">1</span>':'')+'</div>'+
+  '<div class="ri pm54ri pm54top'+(son?" on":"")+'" data-go="settings">'+SI("set")+'交付设置<span class="sp"></span></div>';
+ return h.replace(/<div class="rsep pm54sep"><\/div>[\s\S]*$/,blk);};
 
 /* ---------- 启动：底稿 boot 已跑过，这里补上 54 的角色、新页面与自检 ---------- */
 (function boot54(){var q={},nav=(performance.getEntriesByType("navigation")[0]||{}).name||location.href,qs=(nav.split("#")[0].split("?")[1]||"");qs.replace(/^\?/,"").split("&").forEach(function(s){var a=s.split("=");if(a[0])q[a[0]]=decodeURIComponent(a[1]||"");});
