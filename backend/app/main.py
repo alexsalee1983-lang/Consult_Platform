@@ -8,6 +8,7 @@ from sqlalchemy.exc import DataError
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
                   tasks, workbench, kb, kb_batches, kb_feedback, kb_items, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
 from .api import panorama   # 四期 A25①
+from .api import survey_prep as survey_prep_api   # 六期 A105
 from .api import agent_activity   # 四期 A29
 from .api import revision_mining as revision_mining_api   # 三期 F4
 from .api import revision_features as revision_features_api   # 四期 F4②
@@ -20,8 +21,10 @@ from .api import customizations as customizations_api   # 四期 A30
 from .api import requirements as requirements_api   # 五期 A73 需求页后端
 from .api import materials as materials_api   # 六期 A108 资料与自评回收
 from .api import meetings as meetings_api   # 六期 A103 客户会议回流
+from .api import closing_report as closing_report_api   # 六期 A118 D8 结项汇报
 from .api import kickoff_pack as kickoff_pack_api   # 六期 A102 启动包会前版
 from .api import pm_line as pm_line_api   # 六期 A122 项目管理横线
+from .api import d4_midterm as d4_midterm_api   # 六期 A113 D4 工作页与中期汇报
 from .api import profile as profile_api   # 五期 A56
 from .api import deliverable_files as deliverable_files_api   # 五期 A61
 from .api import policy_pack as policy_pack_api   # 六期 A116 D6 制度包清单页
@@ -129,13 +132,16 @@ app.include_router(kb_sources.router)
 app.include_router(tasks.router)
 app.include_router(expert_bench.router)
 app.include_router(survey.router)
+app.include_router(survey_prep_api.router)
 app.include_router(stages_api.router)
 app.include_router(customizations_api.router)
 app.include_router(requirements_api.router)
 app.include_router(meetings_api.router)
+app.include_router(closing_report_api.router)
 app.include_router(materials_api.router)
 app.include_router(kickoff_pack_api.router)
 app.include_router(pm_line_api.router)
+app.include_router(d4_midterm_api.router)
 app.include_router(profile_api.router)
 app.include_router(deliverable_files_api.router)
 app.include_router(policy_pack_api.router)
