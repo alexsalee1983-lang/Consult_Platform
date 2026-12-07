@@ -24,7 +24,7 @@ def _result(product: str = "SOC") -> dict:
     miss = {"slot": "d4-basis", "layer": "依据", "state": "missing", "reasons": ["none"]}
     weak = {"slot": "d4-pit", "layer": "实践", "state": "weak", "reasons": ["untrusted"]}
     ok = {"slot": "d4-mtd", "layer": "方法", "state": "ok", "reasons": []}
-    cells = {"NET": {"chapters": {"writable": 1, "weak": 1, "blocked": 1}},     # 控制域格子：⛔ 章最多的是 OPS
+    cells = {"NET": {"chapters": {"writable": 1, "weak": 1, "blocked": 1}},     # 控制域格子：不能写的章最多的是 OPS
              "OPS": {"chapters": {"writable": 0, "weak": 0, "blocked": 2}}}
     return {"industry": "银行", "jurisdiction": "CN", "rate": 33, "cells": cells, "chapter_list": [
         ch("D4.ch1", "blocked", [miss, ok]), ch("D4.ch2", "weak", [weak]), ch("D4.ch3", "writable", [ok]),
@@ -153,5 +153,5 @@ def test_project_line_cell_pure():
     r = _result()
     assert kb_writable.focus_cell(r, "SOC") == "SOC:OPS"
     r["cells"]["OPS"]["chapters"]["blocked"] = 0
-    assert kb_writable.focus_cell(r, "SOC") == "SOC:NET"                  # 没有 ⛔ 时取勉强最多的格
+    assert kb_writable.focus_cell(r, "SOC") == "SOC:NET"                  # 没有不能写的章时取勉强可写最多的格
     assert kb_writable.focus_cell({"cells": {}}, "SOC") == "" and kb_writable.focus_cell(None, "SOC") == ""

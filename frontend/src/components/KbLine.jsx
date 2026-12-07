@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router";
 import { kbLineLink, kbLineRate } from "../kbWritable.js";
 
-// 六期 A91：项目页一行（我的项目卡片、项目首页共用）——近期可写率小条 + ⛔ 章数 · 客户资料未到，知识与客户资料分开显示。
+// 六期 A91：项目页一行（我的项目卡片、驾驶舱共用，54-v4）——知识可写率小条 + n 章不能写 · 客户资料 n 项未到，分开显示。
 // 只用本项目一行（GET /api/projects/{code}/kb-line），不显示其他项目与知识侧槽位明细。
 // inCard：卡片本身是链接，里面不能再套 <a>，改用 role=link 的元素跳转。
 export default function KbLine({ line, inCard = false }) {
@@ -13,14 +13,14 @@ export default function KbLine({ line, inCard = false }) {
   const body = (
     <>
       {rate ? rate.text : "知识：需求未定义"}
-      {line.defined && line.knowledge_blocked > 0 && <> <span className="chip c-r">⛔ {line.knowledge_blocked} 章不能写</span></>}
+      {line.defined && line.knowledge_blocked > 0 && <> <span className="chip c-r">{line.knowledge_blocked} 章不能写</span></>}
     </>
   );
   const go = (e) => { e.preventDefault(); e.stopPropagation(); nav(to); };
   return (
     <span aria-label="知识可写" className="row" style={{ gap: 8, flexWrap: "wrap", display: "inline-flex", alignItems: "center" }}>
       {rate && (
-        <span className="bar" role="meter" aria-label="近期可写率" aria-valuemin={0} aria-valuemax={100} aria-valuenow={rate.pct}
+        <span className="bar" role="meter" aria-label="知识可写率" aria-valuemin={0} aria-valuemax={100} aria-valuenow={rate.pct}
           style={{ width: 64, display: "inline-block" }}>
           <i style={{ width: `${rate.pct}%`, background: rate.color }} />
         </span>

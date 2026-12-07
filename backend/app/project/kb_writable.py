@@ -6,8 +6,8 @@
   下线、废止仍由质量门禁 kb_ref_states 判阻断，这里不重复。
 - 质量门禁：把握不大的章与引用只出“建议”提示（不阻断）；⛔不能写的章出可驳回阻断（rule=kb_blocked），
   由项目经理写理由驳回（复用评审驳回，理由进 ReviewWaiver 与审计），或补齐知识后重新评审。
-- A91 项目页一行：知识 N 章不能写（本产品已定义需求的章节里 ⛔ 的数）· 客户资料 N 项未到（待客户补证的事实卡），分开显示；
-  另给本项目近期可写率（项目实际行业 × 地域）与点开定位的健康总览格子，只出计数与编号，不带槽位明细。
+- A91 项目页一行：知识 N 章不能写（本产品已定义需求的章节里不能写的章数）· 客户资料 N 项未到（待客户补证的事实卡），分开显示；
+  另给本项目可写率（项目实际行业 × 地域）与点开定位的健康总览格子，只出计数与编号，不带槽位明细。
 纯程序、只读、不调模型；只出编号、计数与状态，不含正文与客户原文。资质边界：只说知识够不够支撑差距分析与整改建议。
 """
 from __future__ import annotations
@@ -175,7 +175,7 @@ def project_line(db: Session, p: Project) -> dict[str, Any]:
 
 
 def focus_cell(result: dict[str, Any] | None, product: str) -> str:
-    """A91 点开要定位的健康总览格子（“产品:控制域”）：⛔ 章最多的域，没有 ⛔ 取勉强最多的；都没有给空。"""
+    """A91 点开要定位的健康总览格子（“产品:控制域”）：不能写的章最多的域，没有就取勉强可写最多的；都没有给空。"""
     cells = (result or {}).get("cells") or {}
     score = {d: (c.get("chapters", {}).get("blocked", 0), c.get("chapters", {}).get("weak", 0)) for d, c in cells.items()}
     best = max(sorted(score), key=lambda d: score[d], default="")

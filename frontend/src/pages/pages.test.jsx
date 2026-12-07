@@ -58,15 +58,16 @@ test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () =>
   expect(c.textContent).toContain("没有待确认事项");
 });
 
-test("我的项目 A91：卡片一行近期可写率与 ⛔ 章数，点开到健康总览对应格子", async () => {
+test("我的项目 A91：卡片一行知识可写率与不能写章数，点开到健康总览对应格子", async () => {
   stub.projects = async () => [PROJECT];
   stub.confirmations = async () => [];
   stub.kbLine = async () => ({ product: "SOC", defined: true, rate: 40, knowledge_blocked: 2, client_missing: 1,
     industry: "银行", region: "中国大陆", cell: "SOC:OPS" });
   const c = await render(<Projects />);
   const row = c.querySelector('[aria-label="知识可写"]');
-  expect(row?.textContent).toContain("近期可写率 40%");
-  expect(row?.textContent).toContain("⛔ 2 章");
+  expect(row?.textContent).toContain("知识可写率 40%");
+  expect(row?.textContent).toContain("2 章不能写");
+  expect(row?.textContent).not.toContain(String.fromCodePoint(0x26d4));
   expect(row?.querySelector('[role="meter"]')?.getAttribute("aria-valuenow")).toBe("40");
   expect(c.querySelectorAll("a a").length).toBe(0);                 // 卡片本身是链接，里面不再套链接
   expect(row?.querySelector('[role="link"]')?.dataset.to).toContain("cell=SOC%3AOPS");

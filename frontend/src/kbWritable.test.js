@@ -29,9 +29,9 @@ test("项目页一行：知识与客户资料分开", () => {
   assert.equal(kbLineLink(line), "/kb/health?product=SOC&industry=%E9%93%B6%E8%A1%8C");
 });
 
-test("A91：近期可写率按三档着色，点开带地域并定位到格子", () => {
+test("A91：知识可写率按三档着色，点开带地域并定位到格子", () => {
   const line = { product: "SOC", defined: true, rate: 33, knowledge_blocked: 2, industry: "银行", region: "中国大陆", cell: "SOC:OPS" };
-  assert.deepEqual(kbLineRate(line), { pct: 33, color: "var(--crim)", text: "近期可写率 33%" });
+  assert.deepEqual(kbLineRate(line), { pct: 33, color: "var(--crim)", text: "知识可写率 33%" });
   assert.equal(kbLineRate({ ...line, rate: 85 }).color, "var(--ok)");
   assert.equal(kbLineRate({ ...line, rate: 60 }).color, "var(--amber)");
   assert.equal(kbLineRate({ ...line, defined: false }), null);
