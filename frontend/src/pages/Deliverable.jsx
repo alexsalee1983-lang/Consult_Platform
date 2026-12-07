@@ -295,7 +295,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
           </div>
           </div>
         ) : s.version ? (
-          <DocBody body={s.body} unresolved={unresolved} refs={false} />
+          <DocBody body={s.body} unresolved={unresolved} refs={false} paper />
         ) : (
           <div className="sub">本章还没有正文。</div>
         )}

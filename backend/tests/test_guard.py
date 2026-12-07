@@ -58,6 +58,31 @@ def test_standard_clause_number_is_not_ip():
         assert "ip" in kinds(text), text
 
 
+def test_clause_number_with_keyword_is_not_ip():
+    """#901：条款号前写了“条款 / 控制点 / MLPS / 等保”或跟在条款号列表里，不当 IP；真 IP 照拦。"""
+    for text in (
+        "条款 8.1.7.1",
+        "条款号：8.1.7.1",
+        "控制点 8.1.10.6 集中管控",
+        "MLPS 8.1.7.1",
+        "MLPS2.0 8.1.10.6",
+        "等保 2.0 8.1.7.1",
+        "GB/T 22239-2019 8.1.7.1、8.1.7.2 和 8.1.10.6",
+        "条款 8.1.7.1，8.1.7.2",
+    ):
+        assert not check(text).blocked, text
+    for text in (
+        "条款 8.1.7.1 对应核心交换机 10.1.20.1",
+        "MLPS 8.1.7.1、管理口 192.168.1.10",
+        "控制点 8.1.7.1，网关 10.0.0.1",
+        "条款 10.0.0.0/8",
+        "8.1.7.1 安全管理中心",
+        "等保系统 10.1.20.1",
+        "依据 10.1.20.1",
+    ):
+        assert "ip" in kinds(text), text
+
+
 def test_cn_id_checksum():
     assert "cn_id" in kinds("身份证 11010519491231002X")
     assert "cn_id" not in kinds("编号 110105194912310021")  # 校验位不对

@@ -211,6 +211,9 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/survey/agenda", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/interview-plan", None), (200, 404, 403, 403, 403)),   # 六期 A106
     (("GET", "/api/projects/GRID-B/survey/interview-plan", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/survey/interview-plan/saved", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/interview-plan/saved", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/survey/interview-plan/export", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/survey/onsite?role=x", None), (404, 404, 403, 403, 403)),   # 六期 A109
     (("POST", "/api/projects/GRID-B/survey/onsite/mask", {"text": "x"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/onsite/finish",
@@ -423,6 +426,15 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/meetings/999999/items/1", {"result": "confirm"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meetings/999999/preview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/confirm", None), (404, 404, 403, 403, 403)),
+    # D4 工作页与中期汇报（六期 A113）：成员可看，非成员 404；回流确认只给项目经理（普通成员 403 在 test_d4_midterm_a113 里测）
+    (("GET", "/api/projects/BANK-A/d4/workpage", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/d4/workpage", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/d4/midterm.pptx", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/d4/midterm-return", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/d4/midterm-return", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/d4/midterm-return/items/1", {"result": "accept"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/d4/midterm-return/preview", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/d4/midterm-return/confirm", None), (404, 404, 403, 403, 403)),
     # 启动包会前版（六期 A102）：成员可看可下载，非成员 404
     (("GET", "/api/projects/BANK-A/kickoff-pack", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/kickoff-pack", None), (404, 404, 403, 403, 403)),
@@ -509,6 +521,9 @@ MATRIX = [
     (("POST", "/api/kb/health/discovery/changes/1/approve", {"reason": "合并到上一槽位"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/link-pool", None),         (403, 403, 403, 403, 403)),   # 六期 B64：知识管理员、知识专家
     (("POST", "/api/kb/health/link-pool/cards/1", {"decision": "dismiss"}), (403, 403, 403, 403, 403)),   # 只限知识专家
+    (("GET", "/api/kb/signoff", None),                  (403, 403, 403, 403, 403)),   # #857：知识管理员、知识专家
+    (("POST", "/api/kb/signoff/cards/1", {"items": [{"id": "x", "decision": "accept"}]}), (403, 403, 403, 403, 403)),   # 只限知识专家
+    (("POST", "/api/kb/signoff/domains", {"items": []}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/calibration", None),       (403, 403, 403, 403, 403)),   # 六期 B73：知识管理员、知识专家
     (("POST", "/api/kb/health/calibration/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("GET", "/api/kb/health/golden", None),            (403, 403, 403, 403, 403)),   # 六期 B61：知识管理员、知识专家
