@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
-from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, reconcile, sign_calibration
+from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, reconcile, sign_calibration, trial_calibration
 from ..models import User
 from ..services import guard
 
@@ -108,6 +108,18 @@ def get_calibration(db: Session = Depends(get_db)) -> dict:
 def decide_calibration(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
                        user: User = Depends(current_user)) -> dict:
     return _run(lambda: sign_calibration.decide(db, user, ref_id, body.decision))
+
+
+# ---- 六期 B57：月度试写校准（app/kb/trial_calibration.py）：看同健康总览；规则变更待审卡只有咨询业务负责人能批 ----
+@router.get("/health/trial", dependencies=_V33)
+def get_trial_calibration(db: Session = Depends(get_db)) -> dict:
+    return trial_calibration.listing(db)
+
+
+@router.post("/health/trial/{ref_id}", dependencies=[Depends(require_any(PROJECT_LEAD))])
+def decide_trial_calibration(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
+                             user: User = Depends(current_user)) -> dict:
+    return _run(lambda: trial_calibration.decide(db, user, ref_id, body.decision))
 
 
 # ---- #857：槽位认可、12 统一域复核（app/kb/expert_signoff.py）：知识管理员、知识专家看；只有知识专家能下结论 ----

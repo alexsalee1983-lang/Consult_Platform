@@ -61,3 +61,15 @@ reconcile:
     light: 0.1
     min_samples: 3
     diverge_rate: 0.5
+  # B57 月度试写校准（辅，主校准为 B73）：每 interval_days 天从最近一份每日快照抽绿格 green 个、红格 red 个，
+  #   用虚拟客户经 agent 试写 D4 对应章节、按 points 要点评分（0～100，资质边界或编造条款号记 0）；
+  #   绿格得分 < poor 或红格得分 >= good 算偏差，同色偏差占比 >= calibration.diverge_rate 出可信门槛调整建议，
+  #   生成规则变更待审卡给咨询业务负责人；批准后仍须改本文件、升 version、经 PR 合并才生效（不自动改阈值）
+  trial:
+    interval_days: 30
+    green: 3
+    red: 3
+    agent: compliance-basis
+    good: 80
+    poor: 50
+    points: ["差距", "整改|建议", "依据|条款|标准|规范", "现状|现有|当前"]
