@@ -273,6 +273,13 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
     ("POST", "/api/projects/BANK-A/meetings/1/confirm"),
+    ("GET", "/api/projects/BANK-A/d4/workpage"),               # 六期 A113 D4 工作页与中期汇报
+    ("GET", "/api/projects/BANK-A/d4/midterm.pptx"),
+    ("GET", "/api/projects/BANK-A/d4/midterm-return"),
+    ("POST", "/api/projects/BANK-A/d4/midterm-return"),
+    ("POST", "/api/projects/BANK-A/d4/midterm-return/items/1"),
+    ("GET", "/api/projects/BANK-A/d4/midterm-return/preview"),
+    ("POST", "/api/projects/BANK-A/d4/midterm-return/confirm"),
     ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
     ("POST", "/api/projects/BANK-A/closing-report/draft"),
     ("POST", "/api/projects/BANK-A/closing-report/write"),

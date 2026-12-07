@@ -140,8 +140,6 @@ def test_d4_table_sync_gives_same_cards(proj):
     assert {k["fid"]: k["risk_level"] for k in v["cards"]} == DATA["expected"]["cards"]
 
 
-@pytest.mark.xfail(strict=True, reason="sync_from_gap 只把“依据”列写进 basis_clause、不写 basis_version，"
-                   "Agent 同步来的发现一律判“知识勉强”；待开发线 1 拆出版本后转正")
 def test_d4_sync_keeps_basis_version(proj):
     code, c = proj
     with SessionLocal() as db:
@@ -151,3 +149,13 @@ def test_d4_sync_keeps_basis_version(proj):
     items = c.get(f"/api/projects/{code}/gap-judgement?all=true").json()["items"]
     weak = sorted(x["fid"] for x in items if "weak_basis" in x["reasons"])
     assert weak == sorted(f["fid"] for f in DATA["findings"] if not (f["basis_clause"] and f["basis_version"]))
+
+
+def test_split_basis_forms():
+    """#901：依据列拆成条款与版本；只有条款或空白时版本留空。"""
+    assert findings.split_basis("GB/T 22239-2019 第 8.1.7.1 条") == ("第 8.1.7.1 条", "GB/T 22239-2019")
+    assert findings.split_basis("银保监办发〔2021〕141号 第 23 条") == ("第 23 条", "银保监办发〔2021〕141号")
+    assert findings.split_basis("GB/T 22239-2019 8.1.4.1 身份鉴别") == ("8.1.4.1 身份鉴别", "GB/T 22239-2019")
+    assert findings.split_basis("JR/T 0071-2020 6.2.3.1、6.2.3.2") == ("6.2.3.1、6.2.3.2", "JR/T 0071-2020")
+    assert findings.split_basis("第 8.1.7.1 条") == ("第 8.1.7.1 条", "")
+    assert findings.split_basis("—") == ("", "")
