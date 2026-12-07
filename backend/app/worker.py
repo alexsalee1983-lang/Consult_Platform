@@ -8,7 +8,7 @@
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
 - 每 DAILY_SECONDS 秒（启动时先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）、
   排候选影子期晋级任务 kb.candidate_promote（app/kb/candidate.py，三期 B24①）；
-  按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56），存前导入控制项目录、按条款补挂控制项（app/kb/controls.py、control_link.py，#744），
+  按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56）并按需排每月知识建设计划（app/kb/month_plan.py，六期 B50），存前导入控制项目录、按条款补挂控制项（app/kb/controls.py、control_link.py，#744），
   KB_CONTROL_LINK_AGENT 打开时再排 Agent 按清单判断挂接的分批任务 kb.control_link_agent。
 - 每 RECHECK_SECONDS 秒扫描一次交付件里的知识引用，标记使用反馈待复查（app/kb/recheck.py，二期 B13）。
 - 每 WEEKLY_SECONDS 秒（启动时先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
@@ -26,7 +26,7 @@ from pathlib import Path
 from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
-from .kb import agent_review, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, intake, reconfirm_agent, search  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
+from .kb import agent_review, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, intake, month_plan, reconfirm_agent, search  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
 from .project import autoflow, contract_checks, deletion, evidence, form_import, materials, my_tasks, quality, revise, rework, runs, selfeval, stages  # noqa: F401  注册 project.parse、project.delete 等
 from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
 
@@ -277,6 +277,11 @@ def _health_snapshot() -> None:
             health_snapshot.take(db)
     except Exception as e:  # noqa: BLE001
         log.warning("知识健康快照出错：%s", type(e).__name__)
+    try:                                # 六期 B50：每月 1 日排本月知识建设计划；缺口池或专家工时变了就重排
+        with SessionLocal() as db:
+            month_plan.ensure(db)
+    except Exception as e:  # noqa: BLE001
+        log.warning("每月知识建设计划出错：%s", type(e).__name__)
     from .kb import approval_sample
 
     try:                                # 六期 B72 防刷绿：几乎不改稿的采纳按比例进抽检队列
