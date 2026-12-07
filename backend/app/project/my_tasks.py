@@ -380,9 +380,13 @@ def pick(ref_id: int, authors: set[str], pool: list[str]) -> str:
 
 
 def recheck_assignee(v: KbVersion, pool: list[str]) -> str:
-    """六期 B59（5.5“只通知受影响条目的负责人”）：复审卡派给条目负责人（在合格的知识专家里时），否则照旧轮转。"""
+    """六期 B59（5.5“只通知受影响条目的负责人”）：复审卡派给条目负责人（在合格的知识专家里且不是作者时），否则照旧轮转。
+
+    作者不能复查自己写的版本（单人发布补复审要另一位专家），所以负责人兼作者时仍按轮转派给别人。
+    """
+    authors = rv._authors(v)
     owner = v.item.owner if v.item is not None else ""
-    return owner if owner and owner in pool else pick(v.id, rv._authors(v), pool)
+    return owner if owner and owner in pool and owner not in authors else pick(v.id, authors, pool)
 
 
 def cap_knowledge(ranked: list[Task], cap: int, minutes: int | None = None) -> tuple[list[Task], int]:
