@@ -513,15 +513,16 @@ def _chapter_counts(h: Mapping[str, Any]) -> dict[str, int]:
 
 
 def _page_trend(trend: Mapping[str, Any]) -> dict[str, Any]:
-    """trend_v33 → 页面趋势：每点取各产品可写率平均；口径变更看 rules_version；预计达标取合并序列的旬区间。"""
+    """trend_v33 → 页面趋势：每点取各产品可写率平均；口径变更看 rules_version 与本体版本（B76）；预计达标取合并序列的旬区间。"""
     from . import health_snapshot
 
     pts = []
     for p in trend.get("points") or []:
         rates = [v["rate"] for v in p["products"].values() if v.get("rate") is not None]
         if rates:
+            note = "、".join(t for t, on in (("规则变更", p.get("rules_changed")), ("本体升版", p.get("ontology_changed"))) if on)
             pts.append({"date": p["date"], "rate": round(sum(rates) / len(rates)), "rules_version": p["rules_version"],
-                        "note": "规则变更" if p.get("rules_changed") else ""})
+                        "ontology_version": p.get("ontology_version", ""), "note": note})
     ol = health_snapshot.outlook([{"date": p["date"], "products": {"ALL": {"rate": p["rate"]}}} for p in pts]).get("ALL", {})
     return {"points": pts, "eta": ol.get("eta"), "target": health_snapshot.TARGET_RATE,
             "slowing": ol.get("trend") == "放缓"}

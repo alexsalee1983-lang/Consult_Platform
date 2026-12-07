@@ -6,6 +6,9 @@
   认可按槽位内容指纹记：配置改了（开发线 2 按导出改 yaml 升版本）指纹变，仍是 pending 的会重新出卡。
 - **12 统一域复核**：knowledge/controls/domains_v1.yaml 仍是 `expert_review: pending` 时，给每位配置的专家各一张卡
   （两位各 0.5 人天）；逐域 采纳 / 改名 / 驳回，进审计 kb.domain_review，按文件内容指纹记。
+- **B76 复核关闭与升本体版本**：驳回须写理由（理由只记长度与摘要哈希）；当前版本的复核人全部提交后，自动把本体版本 +1
+  （起点取统一域文件 version，之后取上一次升版），审计 kb.ontology_version 记前后版本、复核人、结论计数、改名与驳回的域
+  和一句变更摘要；每个文件指纹只升一次。知识健康快照记本体版本，趋势线在升版点标“口径变更”（health_snapshot.trend_v33）。
 - 卡片预计分钟按条数估（槽位 8 分钟、域 20 分钟），进 A97 每周工时上限自动排，装不下的排队到下周。
 - 平台不写仓库：`kb-signoff-export` 导出结论，由开发线 2 改 yaml、`expert_review: done`、升版本走 PR。
 - 审计只记编号、指纹、结论与改后的配置值（槽位检索词、域名称是产品配置，不是客户内容），说明只记长度。
@@ -15,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -29,6 +33,7 @@ from ..models import AuditLog, User
 
 SLOT_ACTION = "kb.slot_signoff"
 DOMAIN_ACTION = "kb.domain_review"
+ONTOLOGY_ACTION = "kb.ontology_version"
 SLOT_KIND, DOMAIN_KIND = "slot_signoff", "domain_review"
 SLOT_DECISIONS = {"accept": "采纳", "modify": "修改", "reject": "驳回"}
 DOMAIN_DECISIONS = {"accept": "采纳", "rename": "改名", "reject": "驳回"}
@@ -223,8 +228,9 @@ def domain_reviewers(db: Session, experts: list[str], base: Path | None = None) 
     return [w for w in want if w not in done]
 
 
-def review_domains(db: Session, user: User, items: list[dict[str, Any]], base: Path | None = None) -> dict[str, Any]:
-    """逐域给结论，必须覆盖全部域（一次复核一份文件版本）。"""
+def review_domains(db: Session, user: User, items: list[dict[str, Any]], base: Path | None = None,
+                   experts: list[str] | None = None) -> dict[str, Any]:
+    """逐域给结论，必须覆盖全部域（一次复核一份文件版本）；驳回须写理由。给了 experts 时，最后一位复核人提交后自动升本体版本。"""
     from ..services import guard
 
     sig, domains = domains_pending(base)
@@ -243,7 +249,13 @@ def review_domains(db: Session, user: User, items: list[dict[str, Any]], base: P
         note = str(raw.get("note") or "")
         if len(note) > MAX_NOTE:
             raise SignoffError(422, f"说明不超过 {MAX_NOTE} 字")
+        if decision == "reject" and not note.strip():
+            raise SignoffError(422, f"驳回统一域 {key} 须写理由")
+        if note and guard.check(note).blocked:
+            raise SignoffError(422, "理由含机密级内容，请改写")
         item: dict[str, Any] = {"key": key, "decision": decision, "note_len": len(note)}
+        if note:
+            item["note_sha"] = hashlib.sha256(note.encode()).hexdigest()[:16]
         if decision == "rename":
             name = " ".join(str(raw.get("name") or "").split())
             if not name or len(name) > MAX_NAME or name == names[key]:
@@ -257,7 +269,64 @@ def review_domains(db: Session, user: User, items: list[dict[str, Any]], base: P
         raise SignoffError(422, f"还有 {len(missing)} 个统一域没给结论：{'、'.join(missing)}")
     audit.record(db, actor=user.username, action=DOMAIN_ACTION, result="ok", sig=sig,
                  version=str(_domains_doc(base).get("version", "")), items=[got[k] for k in names])
-    return {"sig": sig, "reviewed": len(got)}
+    out: dict[str, Any] = {"sig": sig, "reviewed": len(got)}
+    if experts is not None and not domain_reviewers(db, experts, base):
+        bumped = _close_review(db, sig, base)
+        if bumped:
+            out["ontology_version"] = bumped
+    return out
+
+
+# ---- B76 本体版本 ----
+
+def bump_version(v: str) -> str:
+    """末尾数字 +1：v1 → v2，v1.9 → v1.10；没有数字的接 .2；空的从 v1 起。"""
+    if not v:
+        return "v1"
+    m = re.search(r"(\d+)$", v)
+    return f"{v[:m.start()]}{int(m.group(1)) + 1}" if m else f"{v}.2"
+
+
+def ontology_version(db: Session, base: Path | None = None) -> str:
+    """当前本体版本：最近一次自动升版的版本；还没升过取统一域文件 version。"""
+    last = db.scalar(select(AuditLog.detail).where(AuditLog.action == ONTOLOGY_ACTION, AuditLog.result == "ok")
+                     .order_by(AuditLog.id.desc()).limit(1))
+    if last:
+        try:
+            v = str(json.loads(last).get("version") or "")
+        except ValueError:
+            v = ""
+        if v:
+            return v
+    return str(_domains_doc(base).get("version") or "")
+
+
+def _close_review(db: Session, sig: str, base: Path | None) -> str:
+    """当前指纹的复核全部关闭：汇总结论、升本体版本、进审计；已升过返回空串。"""
+    if any(d.get("sig") == sig for _, d in _details(db, ONTOLOGY_ACTION)):
+        return ""
+    reviews = [(actor, d) for actor, d in _details(db, DOMAIN_ACTION) if d.get("sig") == sig]
+    counts = {k: 0 for k in DOMAIN_DECISIONS}
+    renamed: dict[str, str] = {}
+    rejected: set[str] = set()
+    for _, d in reviews:
+        for x in d.get("items") or []:
+            dec = str(x.get("decision"))
+            if dec in counts:
+                counts[dec] += 1
+            if dec == "rename":
+                renamed[str(x.get("key"))] = str(x.get("name"))
+            elif dec == "reject":
+                rejected.add(str(x.get("key")))
+    before = ontology_version(db, base)
+    after = bump_version(before)
+    summary = (f"12 统一域复核关闭：{len(reviews)} 人复核，采纳 {counts['accept']}、改名 {counts['rename']}、"
+               f"驳回 {counts['reject']}；本体 {before or '—'} → {after}")
+    audit.record(db, actor="platform", action=ONTOLOGY_ACTION, result="ok", sig=sig, version=after,
+                 reviewers=sorted(a for a, _ in reviews), counts=counts, summary=summary,
+                 **{"from": before},
+                 renamed=[{"key": k, "name": v} for k, v in sorted(renamed.items())], rejected=sorted(rejected))
+    return after
 
 
 # ---- 我的任务卡、页面、导出 ----
