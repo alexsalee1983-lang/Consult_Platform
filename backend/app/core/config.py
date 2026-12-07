@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -84,6 +85,7 @@ class Settings(BaseSettings):
     # （须同时持有知识专家、知识管理员角色），发布后标记“单人发布”，等其他知识专家补复审。项目回流等其他来源不适用。
     kb_single_reviewer_public: bool = False
     kb_poison_uploads_per_hour: int = 20      # 四期 B42 第⑤层：每人每小时投料上限，超过拒收并推卡给负责人
+    kb_parse_max_mb: int = Field(20, ge=1, le=50)   # #921：投料单文件上限（MB），不超过 nginx 的 50MB，超过启动报错
     kb_ocr_enabled: bool = True               # 四期 A50：扫描件、图片本地离线文字识别（Tesseract）；引擎缺失时退回拒收
     kb_ocr_langs: str = "chi_sim+chi_tra+eng+fra+por+tha+vie+ind+msa"
     kb_ocr_primary_langs: str = "chi_sim+eng"  # 五期 #701：先用主语种，置信度不够再回退全语种
