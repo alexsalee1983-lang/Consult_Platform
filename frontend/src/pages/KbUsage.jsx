@@ -22,7 +22,7 @@ export default function KbUsage() {
         </select>
       </div>
       <div className="sub">引用次数 = Agent 写入章节里核对得上的引用 + 对话回复附的参考知识；采纳率 = Agent 引用它的章节里顾问没删掉的比例。
-        被标“过时 / 不对”的条目进待复查，复查通过前不计入就绪度。</div>
+        被标“过时 / 不对”的条目进待复查，复查通过前不计入可写率。</div>
       {error && <div className="err">{error}</div>}
       {d && (
         <>
