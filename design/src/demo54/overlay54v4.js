@@ -240,3 +240,7 @@ var _railProj54v4=railProj;railProj=function(){var h=_railProj54v4();
  var items=PMT54.map(function(x){var on=cur==x[0]||(x[0]=="docs"&&/^(docs|deliv)/.test(cur));
   return '<div class="ri'+(on?" on":"")+'" data-go="'+x[0]+'">'+x[1]+'<span class="sp"></span>'+(x[0]=="change"&&PROJ=="A"?'<span class="rn">1</span>':'')+'</div>';}).join("");
  return h.replace(/<div class="rcap">项目管理<\/div>[\s\S]*$/,'<div class="rcap">项目管理</div>'+items);};
+/* ---------- 负责人 12-08 第二次“项目管理还是挤在一起”：与工序树分开成独立一组（分隔线 + 间距 + 图标 + 行高） ---------- */
+var _railProj54v4b=railProj;railProj=function(){var h=_railProj54v4b(),IC={docs:"ed",plan:"cal",change:"flg",exc:"al",settings:"set"};
+ h=h.replace('<div class="rcap">项目管理</div>','<div class="rsep pm54sep"></div><div class="rcap pm54cap">项目管理</div>');
+ return h.replace(/<div class="ri(?: on)?" data-go="(docs|plan|change|exc|settings)">/g,function(m,k){return m.replace('class="ri','class="ri pm54ri')+SI(IC[k]);});};
