@@ -5,6 +5,7 @@ import { Loading, TopBar } from "../components/common.jsx";
 import {
   AUTHORITY_KINDS, AUTHORITY_LEVEL_LABEL, SOURCE_STATUS, sourceActions, validateSource,
 } from "../sourceRegistry.js";
+import { EmptyState } from "../components/kit.jsx";
 
 // 三期 B16②：来源登记表页面。候选 → 试用 → 正式 → 降级 → 停用；转正式在页面上由知识管理员批准。
 const FILTERS = [["", "全部"], ...Object.entries(SOURCE_STATUS).map(([k, v]) => [k, v.label])];
@@ -127,7 +128,7 @@ function Detail({ src, user, onChanged }) {
       {err && <div className="err" role="alert">{err}</div>}
 
       <h2 className="h2" style={{ marginTop: 6 }}>事件记录</h2>
-      {events === null ? <div className="sub">加载中……</div> : (
+      {events === null ? <Loading inline /> : (
         <ul className="lst">
           {events.map((e, i) => (
             <li key={i} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -139,7 +140,7 @@ function Detail({ src, user, onChanged }) {
               <span className="sub">{e.actor}{e.reason ? `：${e.reason}` : ""}</span>
             </li>
           ))}
-          {events.length === 0 && <li className="sub">暂无记录</li>}
+          {events.length === 0 && <li><EmptyState title="暂无记录">发布、停用或改版本后会自动记一条。</EmptyState></li>}
         </ul>
       )}
     </section>

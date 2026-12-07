@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { byDay, moveTo, patchAt, same, scheduleBody, sorted } from "../survey/interview.js";
+import { EmptyState } from "./kit.jsx";
 
 // 六期 A106：输入页“访谈”页签。受访名单、现场窗口、不可用时段取自已确认的启动会回流（A103），
 // 平台自动排日程，顾问拖动或改时间后保存（与自动排的差异计数记 B73 候选），一键发客户接口人确认，
@@ -133,7 +134,7 @@ export default function InterviewPlan({ code }) {
               ))}
             </div>
           ))}
-          {work.length === 0 && <div className="sub">还没有日程：点“自动排”。</div>}
+          {work.length === 0 && <EmptyState title="还没有日程">点“自动排”按受访名单和现场窗口排出日程。</EmptyState>}
           {dirty && <div className="sub">有未保存的改动{st && st !== "draft" ? "：保存后回到草稿，需要重新发客户接口人确认" : ""}</div>}
 
           <div className="row" style={{ flexWrap: "wrap" }}>
@@ -152,7 +153,7 @@ export default function InterviewPlan({ code }) {
 
       {tab === "outline" && (
         <>
-          {!outline?.cards?.length && <div className="sub">还没有提纲：产品角色模板和 D2 议程就绪后自动生成。</div>}
+          {!outline?.cards?.length && <EmptyState title="还没有提纲">产品角色模板和 D2 议程就绪后自动生成，不需要手写。</EmptyState>}
           {(outline?.cards || []).map((c) => (
             <div key={c.role} className="pnl pad" aria-label={`提纲 ${c.role}`} style={{ gap: 4 }}>
               <div className="sb">

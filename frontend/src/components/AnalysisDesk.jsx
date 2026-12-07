@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { deskCounts, notifyTodos } from "../cockpit/view.js";
 import CockpitDesk from "./CockpitDesk.jsx";
 import ConfirmCard from "./ConfirmCard.jsx";
+import { EmptyState } from "./kit.jsx";
 
 // 分析页专家判断台（五期 A74，负责人 12-02）：只放专家要做的判断，Agent 与后台工作不上页面。
 // 版式按 A75 统一：状态一行 → 待你做（六类判断 + 签 D3/D4 入口）→ 判断记录默认折叠。
@@ -143,7 +144,7 @@ export default function AnalysisDesk({ code }) {
         <li key={h.id} className="sb"><span><span className="chip c-n">{h.kind}</span> {h.title}</span>
           <span className="sub">{h.choice_text || h.choice || "已写意见"}{h.auto ? " · 平台按推荐处理" : ""}</span></li>
       ))}
-      {v.history.length === 0 && <li className="sub">还没有判断记录</li>}
+      {v.history.length === 0 && <li><EmptyState title="还没有判断记录">在上方逐题给出判断，记录会列在这里。</EmptyState></li>}
     </ul>
   );
   return (

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import PptReturn from "./PptReturn.jsx";
+import { Loading } from "./common.jsx";
+import { EmptyState } from "./kit.jsx";
 
 export const COMPONENTS = [["word", "Word 报告"], ["pptx", "PPT 汇报"], ["xlsx", "Excel 发现表"]];
 const STATUS_CLS = { 需更新: "c-a", 人工定稿: "c-ok" };
@@ -37,8 +39,8 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
   const [el, setEl] = useState(null);
   const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
-  if (!data) return <div className="pnl pad sub">{err || "加载中…"}</div>;
-  if (!data.pages.length) return <div className="pnl pad sub">这份交付件还没有正文，生成后再按页改。</div>;
+  if (!data) return <Loading error={err} />;
+  if (!data.pages.length) return <EmptyState title="这份交付件还没有正文">先在交付件页生成正文，再回来按页改。</EmptyState>;
   const page = data.pages.find((p) => p.no === no) || data.pages[0];
   const act = async (body) => {
     try {
@@ -109,7 +111,7 @@ export function FindingTable({ code, editable, onChanged }) {
   const [cur, setCur] = useState("");
   const [into, setInto] = useState("");
   const [msg, setMsg] = useState("");
-  if (!data) return <div className="pnl pad sub">{err || "加载中…"}</div>;
+  if (!data) return <Loading error={err} />;
   const sel = data.rows.find((r) => r.fid === fid);
   const pick = (r) => { setFid(r.fid); setPr(r.priority); setCur(r.current); setReason(""); setInto(""); setMsg(""); setErr(""); };
   const act = async (body) => {
@@ -135,7 +137,7 @@ export function FindingTable({ code, editable, onChanged }) {
               <td className="sub">{r.places.map((p) => `${p.deliverable} 第 ${p.seq} 章 · PPT 第 ${p.pages.join("、")} 页`).join("；") || "—"}</td>
             </tr>
           ))}
-          {data.rows.length === 0 && <tr><td colSpan={5} className="sub">还没有发现。</td></tr>}
+          {data.rows.length === 0 && <tr><td colSpan={5}><EmptyState title="还没有发现">差距分析或访谈确认的发现会自动列在这里。</EmptyState></td></tr>}
         </tbody>
       </table>
       {sel && !sel.editable && <div className="sub" style={{ marginTop: 8 }}>{sel.fid} 已签署，不能再改；整改进展用状态推进。</div>}

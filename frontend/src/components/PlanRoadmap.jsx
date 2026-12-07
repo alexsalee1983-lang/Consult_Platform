@@ -3,11 +3,12 @@
 // 短期 青、中期 琥珀、长期 紫；红只表示要你处理。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { EmptyState } from "./kit.jsx";
 
 const PHASE_COLOR = { 短期: "var(--cyan)", 中期: "var(--amber)", 长期: "var(--vio)" };
 
 function Gantt({ rm }) {
-  if (!rm.bars.length) return <span className="sub">D7 路线图还没有结构化措施，起草 D7 后自动出图。</span>;
+  if (!rm.bars.length) return <EmptyState title="路线图还没有结构化措施">起草整改路线图后自动出图。</EmptyState>;
   const total = Math.max(rm.horizon, 6);
   const pct = (m) => `${((m - 1) / total) * 100}%`;
   return (

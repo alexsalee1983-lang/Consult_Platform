@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
+import { EmptyState } from "../components/kit.jsx";
 
 // 知识批次（三期 B18①）：列出切条、导入、起草、评测、依据核对等批次；页面只能发起导入（kb-import --submit）和评测（kb-eval），
 // 都排后台任务由 worker 执行。列表有排队中、运行中的批次时每 15 秒刷新一次。
@@ -155,7 +156,7 @@ export default function KbBatches() {
                     </tr>
                   );
                 })}
-                {list.length === 0 && <tr><td colSpan={7} className="sub">还没有批次记录</td></tr>}
+                {list.length === 0 && <tr><td colSpan={7}><EmptyState title="还没有批次记录">在上方选资料目录发起一个批次。</EmptyState></td></tr>}
               </tbody>
             </table>
           </div>

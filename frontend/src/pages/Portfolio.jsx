@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, DELETION_STATUS, RETENTION, TIER } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
+import { EmptyState } from "../components/kit.jsx";
 
 const DSTAT = [["signed", "已签署"], ["review", "待签署"], ["drafting", "编写中"], ["not_started", "未开始"]];
 
@@ -39,8 +40,8 @@ export default function Portfolio() {
           </ul>
         </section>
       )}
-      {!rows && !error && <section className="pnl pad sub">加载中…</section>}
-      {rows && !rows.length && <section className="pnl pad sub">还没有项目。</section>}
+      {!rows && !error && <Loading />}
+      {rows && !rows.length && <EmptyState title="还没有项目">到“我的项目”立项后，这里会列出全部项目的进度。</EmptyState>}
       {rows && rows.length > 0 && (
         <section className="pnl pad">
           <table className="tbl">
