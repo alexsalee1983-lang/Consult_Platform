@@ -144,6 +144,14 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
     ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
     ("GET", "/api/projects/BANK-A/survey/d2/pack"),         # 五期 A59
+    ("POST", "/api/projects/BANK-A/survey/prep"),           # 六期 A105
+    ("GET", "/api/projects/BANK-A/survey/prep"),
+    ("GET", "/api/projects/BANK-A/survey/prep/bank"),
+    ("POST", "/api/projects/BANK-A/survey/prep/items"),
+    ("GET", "/api/projects/BANK-A/survey/prep/items/1"),
+    ("PATCH", "/api/projects/BANK-A/survey/prep/items/1"),
+    ("POST", "/api/projects/BANK-A/survey/prep/items/1/delete"),
+    ("POST", "/api/projects/BANK-A/survey/prep/items/1/restore"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
     ("GET", "/api/projects/BANK-A/deliverables/D4/basis"),        # 五期 A21
@@ -258,6 +266,9 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
     ("POST", "/api/projects/BANK-A/meetings/1/confirm"),
+    ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
+    ("POST", "/api/projects/BANK-A/closing-report/draft"),
+    ("POST", "/api/projects/BANK-A/closing-report/write"),
     ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
     ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
