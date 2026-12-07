@@ -367,6 +367,7 @@ export const api = {
   agentMdUnpin: (code, reason) =>
     request(`/api/agent-md/${encodeURIComponent(code)}/unpin`, { method: "POST", body: JSON.stringify({ reason }) }),
   myTasks: () => request("/api/my-tasks"),
+  myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
   benchCards: () => request("/api/expert-bench/cards"),
   benchAnswer: (versionId, body) =>
