@@ -91,7 +91,7 @@ test("B61：只有黄金样例认可卡时也显示，专家可认可或不认�
   expect(stub.kbDecideGolden).toHaveBeenCalledWith(44, "dismiss");
 });
 
-test("#905 健康首屏只显示计数小块，不铺开长列表", async () => {
+test("问题 905：健康首屏只显示计数小块，不铺开长列表", async () => {
   stub.kbDiscovery = vi.fn(async () => DISC);
   stub.kbCalibration = vi.fn(async () => CAL);
   stub.kbGolden = vi.fn(async () => ({ cards: [] }));
