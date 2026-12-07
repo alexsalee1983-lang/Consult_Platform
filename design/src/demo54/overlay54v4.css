@@ -1,0 +1,11 @@
+/* v4 */
+.tb54{display:flex;gap:4px;align-items:center;margin-right:10px}
+.tb54 .g{position:relative;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:12px;color:var(--tx2)}
+.tb54 .g:hover{background:var(--s3);color:var(--tx1)}
+.tb54 .mn{display:none;position:absolute;top:100%;left:0;min-width:150px;background:var(--s1);border:1px solid var(--ln2);border-radius:8px;padding:4px;z-index:50}
+.tb54 .g:hover .mn{display:block}
+.tb54 .mn div{padding:6px 10px;border-radius:5px;white-space:nowrap}
+.tb54 .mn div:hover{background:var(--s3)}
+#rail .gq{display:none}
+.hl54{outline:2px solid var(--amber);outline-offset:2px}
+.btnp[disabled]{opacity:.45;pointer-events:none}
