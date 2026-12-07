@@ -11,10 +11,10 @@ on:
 permissions:
   contents: read
 
-# 同一 PR / 分支有新提交时取消旧的运行；main 与标签不取消（负责人 2026-12-06）
+# 同一 PR / 分支有新提交时取消旧的运行；main 也只验证最新提交（负责人 2026-12-08，取代 12-06“main 不取消”）；标签与定时扫描不取消
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
   backend:
