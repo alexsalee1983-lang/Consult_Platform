@@ -14,10 +14,10 @@ from app.core.db import SessionLocal
 from app.kb import practice_queue as pq
 from app.kb import review as rv
 from app.kb.items import ItemMeta, VersionContent, create_item
-from app.main import app
+
 from app.models import AuditLog, KbPracticeDecision, KbReview, KbVersion, User
 
-from .conftest import create_user, logged_in_client
+from .conftest import create_user
 
 BODY = "## 做法\n\n按示范步骤开展值班交接。\n\n## 适用\n\n中型 SOC。"
 
@@ -115,33 +115,13 @@ def test_author_cannot_confirm_own_and_modify_needs_body():
         assert db.scalar(select(KbPracticeDecision).where(KbPracticeDecision.version_id == vid)) is None
 
 
-def test_api_batch_and_permissions():
+def test_only_knowledge_expert_can_decide():
+    """#913：确认队列的 HTTP 接口已下线（前端改走专家工作台），拍板权限仍由模块把关。"""
     author, _ = _user("knowledge_expert")
-    _, expert_creds = _user("knowledge_expert")
-    _, admin_creds = _user("knowledge_admin")
-    _, consultant_creds = _user("consultant")
-    ids = [_candidate(author) for _ in range(2)]
-    ex = logged_in_client(app, expert_creds)
-    adm = logged_in_client(app, admin_creds)
-    con = logged_in_client(app, consultant_creds)
-    try:
-        q = ex.get("/api/kb/practice-queue")
-        assert q.status_code == 200 and set(ids) <= {x["version_id"] for x in q.json()}
-        assert adm.get("/api/kb/practice-queue").status_code == 200
-        assert con.get("/api/kb/practice-queue").status_code == 403
-        items = [{"version_id": ids[0], "decision": "adopt", "elapsed_ms": 3000},
-                 {"version_id": ids[1], "decision": "reject", "comment": "不适用"},
-                 {"version_id": 999999, "decision": "adopt"}]
-        r = adm.post("/api/kb/practice-queue/decide", json={"items": items[:1]})   # 知识管理员不能拍板
-        assert r.status_code == 200 and r.json()["results"][0]["ok"] is False
-        r = ex.post("/api/kb/practice-queue/decide", json={"items": items})
-        assert r.status_code == 200
-        res = r.json()["results"]
-        assert [x["ok"] for x in res] == [True, True, False] and res[2]["status"] == 404
-        assert [x["version_status"] for x in res[:2]] == ["published", "rejected"]
-        assert ex.get("/api/kb/practice-queue/stats").status_code == 200
-        assert con.get("/api/kb/practice-queue/stats").status_code == 403
-        assert ex.post("/api/kb/practice-queue/decide", json={"items": []}).status_code == 422
-    finally:
-        for c in (ex, adm, con):
-            c.__exit__(None, None, None)
+    admin, _ = _user("knowledge_admin")
+    vid = _candidate(author)
+    with SessionLocal() as db:
+        with pytest.raises(rv.ReviewError) as e:
+            pq.decide(db, db.merge(admin), vid, "adopt")
+        assert e.value.status == 403
+        assert db.get(KbVersion, vid).status == "in_review"

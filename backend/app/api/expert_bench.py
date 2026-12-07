@@ -1,8 +1,6 @@
 """四期 B23① 专家工作台接口（规则见 app/kb/expert_bench.py）。只给知识专家，其他角色 403。
 
 GET  /api/expert-bench/cards                      问答卡（按影响 × 不确定度排，带每日额度）与大白话词表
-GET  /api/expert-bench/templates                  按类型填空卡的格子
-POST /api/expert-bench/fill                       填空拼成正文（过机密级检测），只预览不保存
 POST /api/expert-bench/cards/{version_id}/answer  回答换成审核决定；不在本人卡片里的 404；
                                                   自己写的文字有可识别信息且没确认（deid_ack）409
 POST /api/expert-bench/deid-preview               四期 B23②：自己写的文字先去标识给专家看，不保存
@@ -65,11 +63,6 @@ class PreviewIn(BaseModel):
     texts: dict[str, str]
 
 
-class FillIn(BaseModel):
-    template: str = Field(max_length=16)
-    fill: dict[str, str]
-
-
 def _expert(db: Session, user: User) -> None:
     try:
         eb.require_expert(db, user)
@@ -87,22 +80,6 @@ def _fill_ok(fill: dict[str, str] | None) -> dict[str, str] | None:
 def cards(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     _expert(db, user)
     return eb.cards(db, user)
-
-
-@router.get("/templates")
-def templates(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
-    _expert(db, user)
-    return [{"key": k, "name": n, "slots": [{"key": s, "label": label, "hint": h, "required": r}
-                                            for s, label, h, r in slots]} for k, (n, slots) in eb.TEMPLATES.items()]
-
-
-@router.post("/fill")
-def fill(body: FillIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    _expert(db, user)
-    try:
-        return {"body": eb.compose(body.template, _fill_ok(body.fill) or {})}
-    except rv.ReviewError as e:
-        raise HTTPException(e.status, str(e)) from e
 
 
 @router.post("/cards/{version_id}/answer")
