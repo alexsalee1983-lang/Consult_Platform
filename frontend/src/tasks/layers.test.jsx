@@ -77,3 +77,11 @@ test("A84 补充：超出每人上限的知识卡只给一行“另有 X 条已�
   expect(c.querySelector('[aria-label="已排队"]').textContent).toContain("另有 4756 条知识任务已排队，由平台按序派发");
   expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(3);
 });
+
+test("六期 #919：签署卡“去处理”进交付件时带上从任务进入的标记，别的卡链接不变", async () => {
+  stub.myTasks = () => Promise.resolve({ ...MINE, tasks: [
+    { ...TASKS[0], link: "/project/BANK-A/deliverables/D4" }, { ...TASKS[1], link: "/kb/poison?id=2" }] });
+  const c = await render("/my-tasks");
+  expect(c.querySelector('a[href="/project/BANK-A/deliverables/D4?from=tasks"]')).toBeTruthy();
+  expect(c.querySelector('a[href="/kb/poison?id=2"]')).toBeTruthy();
+});

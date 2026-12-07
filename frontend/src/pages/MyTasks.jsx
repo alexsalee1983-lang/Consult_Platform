@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TopBar } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { countBy, DOMAINS, filterTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
+import { countBy, DOMAINS, filterTasks, fromTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
 // 各类待办合一，按影响 × 不确定度排好；超出每日额度的折叠；拿不准的字段标黄；可退回由 Agent 重写；
@@ -118,7 +118,7 @@ function TaskRow({ t, kindName, onReturned, onTrade }) {
         <span className="row" style={{ gap: 6 }}>
           {t.kind === "capacity_trade"
             ? <button className="btnp sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
-            : <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link>}
+            : <Link className="btnp sm" to={fromTasks(t.link)}>{t.action || "去处理"}</Link>}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>

@@ -37,3 +37,6 @@ export function layerSections(rows) {
     };
   });
 }
+
+// 六期 #919（#910 A8）：从任务卡进交付件时带上标记，交付件页据此加“我的任务 / 签署与确认”面包屑，签完回我的任务
+export const fromTasks = (link) => (/\/deliverables\/[^/?#]+$/.test(link || "") ? `${link}?from=tasks` : link);

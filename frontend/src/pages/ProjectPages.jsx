@@ -31,6 +31,19 @@ export function LocateLink({ code, node }) {
   return <Link className="locate" to={`${base(code)}?focus=${encodeURIComponent(node)}`} title="回全景并高亮这个节点">⌖ 全景</Link>;
 }
 
+// 六期 #919（#910 A8、v4 P06）：交付件面包屑逐段可点；从任务卡进来（?from=tasks）前面加“我的任务 / 签署与确认”
+function DelivCrumb({ code, dcode }) {
+  const [params] = useSearchParams();
+  const fromTasks = params.get("from") === "tasks";
+  const here = `${base(code)}/deliverables/${dcode}${fromTasks ? "?from=tasks" : ""}`;
+  return (
+    <nav className="sub" aria-label="面包屑">
+      {fromTasks && <><Link to="/my-tasks">我的任务</Link> / <Link to="/my-tasks">签署与确认</Link> / </>}
+      <Link to={base(code)}>{code}</Link> / <Link to={`${base(code)}/output`}>输出</Link> / <Link to={here}>{decodeURIComponent(dcode)}</Link>
+    </nav>
+  );
+}
+
 // 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 输出 / Dx
 export function ProjectLayout() {
   const { code } = useParams();
@@ -59,7 +72,7 @@ export function ProjectLayout() {
       {!onPm && <div className="row" style={{ justifyContent: "flex-end" }}>
         <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">项目管理</Link>
       </div>}
-      {dcode && <div className="sub">{code} / <Link to={`${base(code)}/output`}>输出</Link> / {decodeURIComponent(dcode)}</div>}
+      {dcode && <DelivCrumb code={code} dcode={dcode} />}
       <Outlet />
     </div>
   );
