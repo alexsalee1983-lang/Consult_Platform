@@ -76,18 +76,13 @@ function gapCnt54(){var o=K_gopen(),c=function(k){return o.filter(function(g){re
 function gapRow54(g){var st=K_gstep(g),own=K_gown(g),oth=K_gopen().filter(function(x){return x.p==g.p&&x.d==g.d&&x.id!=g.id;}).length,n=(g.ch.match(/第 \d+ 章|⑮ [\d.]+/g)||[]).length||1;
  return '<tr><td><b>'+g.p+' × '+(K_DOM[g.d]||"—")+'</b></td><td>'+g.cp+' · '+g.ly+'（'+g.why+'）</td><td><span class="ty">'+st[0]+'</span></td><td>'+st[2]+'</td><td class="'+(g.wt>=7?"late":"")+'">'+g.wt+' 天'+(g.wt>=7?" 逾期":"")+'</td><td class="sub">'+g.ch.split(" · ")[0]+'</td><td class="up">'+(oth?'离解锁还差 '+oth+' 项':'补完解锁 '+n+' 章（'+g.eff+'）')+'</td><td>'+(own=="h"?'<span class="go" data-v4="task:'+g.id+'">去处理</span>':'<span class="sub">'+(own=="def"?"待定义":"平台在补")+'</span>')+'</td></tr>';}
 function gapTitle54(n){return GAPC54?GAPC54.p+' × '+K_DOM[GAPC54.d]+' 未关闭的 '+n+' 个':GK54?{fix:"补齐",pool:"待挂载池",onto:"本体变更",rev:"知识审批"}[GK54]+' '+n+' 个':(UR=="ex"&&GSC54=="mine"?"与我相关、卡在人身上的 ":"卡在人身上的 ")+n+' 个';}
-function gapDoc54(){var c=gapCnt54(),L=gapSel54(),nv=K_nearV(),t=c.o||1,x=0,W=500;
- var kpi='<div><b>'+c.o+'</b>未关闭缺口</div><div><b class="a">'+c.h+'</b>卡在人身上</div><div><b>'+c.a+'</b>平台在补</div><div><b class="g">'+c.d+'</b>已补齐</div><div class="filt">产品 全部 ▾　行业 全部 ▾　地区 全部 ▾</div>';
- var fl='<svg viewBox="0 0 520 80" width="100%" height="80">'+[["平台在补",c.a,"var(--cyan)"],["卡在人身上",c.h,"var(--amber)"],["未定义",c.u,"var(--tx3)"]].map(function(s){var w=s[1]/t*W,r='<rect x="'+(10+x)+'" y="14" width="'+Math.max(w-2,1)+'" height="24" rx="3" fill="'+s[2]+'"></rect><text x="'+(12+x)+'" y="58" font-size="12" fill="var(--tx2)">'+s[0]+' '+s[1]+'</text>';x+=w;return r;}).join("")+'</svg>';
- var Y=function(v){return (150-(v-40)*4).toFixed(0);},H=[[20,50],[75,53],[130,55],[180,nv]];
- var tr='<svg viewBox="0 0 520 170" width="100%" height="170"><line x1="10" x2="510" y1="'+Y(70)+'" y2="'+Y(70)+'" stroke="var(--tx3)" stroke-dasharray="3 4"></line><text x="440" y="'+(Y(70)-6)+'" font-size="11" fill="var(--tx3)">验收线 70%</text>'+
-  '<polyline fill="none" stroke="var(--cyan)" stroke-width="2" points="'+H.map(function(p){return p[0]+","+Y(p[1]);}).join(" ")+'"></polyline><polyline fill="none" stroke="var(--cyan)" stroke-width="2" stroke-dasharray="5 4" points="180,'+Y(nv)+' 400,'+Y(70)+'"></polyline>'+
-  '<text x="150" y="'+(Y(nv)+18)+'" font-size="11" fill="var(--tx2)">今天 01-08 · '+nv+'%</text><text x="330" y="'+(Y(70)+18)+'" font-size="11" fill="var(--tx2)">预计 2 月中下旬达标</text>'+
-  [["12-01",20],["01-01",160],["02-01",300],["03-01",440]].map(function(m){return '<text x="'+m[1]+'" y="166" font-size="10" fill="var(--tx3)">'+m[0]+'</text>';}).join("")+'</svg>';
- var R={"@@KPI@@":kpi,"@@FLOW@@":fl,"@@TREND@@":tr,"@@TT@@":'可写率（全部产品） <span class="sub">— 实线已发生，虚线按当前补齐速度预计；验收线 70%，预计 2 月中下旬达标</span>',
+function gapDoc54(){var c=gapCnt54(),L=gapSel54(),nv=K_nearV();
+ var kpi='<div><b>'+c.o+'</b>未关闭缺口</div><div><b class="a">'+c.h+'</b>卡在人身上</div><div><b>'+(c.a+c.u)+'</b>平台在补</div><div><b class="g">'+c.d+'</b>已补齐</div><div class="filt">产品 全部 ▾　行业 全部 ▾　地区 全部 ▾</div>';
+ var op=K_gopen(),ag=op.filter(function(g){return K_gown(g)!="h";}),rv=op.filter(function(g){return /审核|发布/.test(K_gstep(g)[0]);}).length,cj=ag.filter(function(g){return /采集/.test(K_gstep(g)[0]);}).length;
+ var R={"@@KPI@@":kpi,"@@FO@@":c.o,"@@FA@@":ag.length,"@@FAS@@":"采集 "+cj+" · 核对 "+(ag.length-cj),"@@FH@@":c.h,"@@FR@@":rv,"@@FD@@":c.d,"@@NEAR@@":nv,"@@TT@@":'可写率（全部产品） <span class="sub">— 实线已发生，虚线按当前补齐速度预计；验收线 70%，预计 2 月中下旬达标</span>',
   "@@HT@@":gapTitle54(L.length)+' <span class="sub">— 按 紧迫度 ÷ 预估工时 排序；每行写明补完解锁几章或离解锁还差几项</span>',
   "@@ROWS@@":L.length?L.map(gapRow54).join(""):'<tr><td colspan="8" class="sub">当前筛选下没有缺口</td></tr>',
-  "@@NOTE@@":"健康总览点热力格 → 跳到本页并只显示该格；“去处理”打开对应任务卡。平台在补的 "+c.a+" 个只给数字，选类别“全部”才看明细（界面只放人要做的事）。"},d=D54.gap;
+  "@@NOTE@@":"健康总览点热力格 → 跳到本页并只显示该格；“去处理”打开对应任务卡。平台在补的 "+(c.a+c.u)+" 个只给数字，选类别“全部”才看明细（界面只放人要做的事）。"},d=D54.gap;
  Object.keys(R).forEach(function(k){d=d.split(k).join(R[k]);});return d;}
 P.gap=function(){if(V54.gap.indexOf(UR)<0)return deny("缺口与补齐");
  var K=[["","默认"],["fix","补齐"],["pool","待挂载池"],["onto","本体变更"],["rev","知识审批"]];
