@@ -203,7 +203,7 @@ def fingerprint(base: Path | None = None) -> str:
     root = base or catalog_dir()
     files = [root / control_link.MAPPINGS_FILE, root / control_link.CATALOG_FILE,
              *sorted((root / "products").glob("*.yaml"))]
-    h = hashlib.sha256()
+    h = hashlib.sha256(control_link.RULE.encode() + b"|")
     for f in files:
         if f.is_file():
             h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")

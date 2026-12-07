@@ -280,6 +280,11 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/d4/midterm-return/items/1"),
     ("GET", "/api/projects/BANK-A/d4/midterm-return/preview"),
     ("POST", "/api/projects/BANK-A/d4/midterm-return/confirm"),
+    ("GET", "/api/projects/BANK-A/plan/workpage"),              # 六期 A115 目标方案与实施路线图
+    ("GET", "/api/projects/BANK-A/plan/sections/D5/1/writable"),
+    ("GET", "/api/projects/BANK-A/plan/roadmap"),
+    ("GET", "/api/projects/BANK-A/plan/export.docx"),
+    ("GET", "/api/projects/BANK-A/plan/review.pptx"),
     ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
     ("POST", "/api/projects/BANK-A/closing-report/draft"),
     ("POST", "/api/projects/BANK-A/closing-report/write"),
@@ -365,6 +370,7 @@ PROTECTED = [
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),
     ("GET", "/api/kb/intake/wanted"),
+    ("DELETE", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1/deid"),
     ("POST", "/api/kb/intake/1/deid/rerun"),

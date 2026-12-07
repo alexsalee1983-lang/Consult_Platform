@@ -10,7 +10,7 @@ import secrets
 from sqlalchemy import select
 
 from app.core.db import SessionLocal
-from app.kb import readiness
+from app.kb import gap_loop
 from app.kb import review as rv
 from app.kb.items import ItemMeta, VersionContent
 from app.main import app
@@ -92,7 +92,7 @@ def test_readiness_slot_marks_feedback_recheck(people):  # noqa: F811
         item = db.scalar(select(KbItem).where(KbItem.doc_id == x))
         item.import_key = key
         db.commit()
-        assert readiness._slot_states(db, {key})[key]["reason"] == ""
+        assert gap_loop.slot_states(db, {key})[key]["reason"] == ""
     code, member = _project()
     _write(code, member, 1, f"现状 [{x}]。", agent="report-writer")
     c = logged_in_client(app, member)
@@ -101,5 +101,5 @@ def test_readiness_slot_marks_feedback_recheck(people):  # noqa: F811
     finally:
         c.close()
     with SessionLocal() as db:
-        s = readiness._slot_states(db, {key})[key]
+        s = gap_loop.slot_states(db, {key})[key]
     assert s["state"] == "recheck" and s["reason"] == "feedback"
