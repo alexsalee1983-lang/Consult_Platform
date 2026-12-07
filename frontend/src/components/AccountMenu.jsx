@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { ROLE_NAMES, useAuth } from "../auth.jsx";
-import { accountItems } from "../nav.js";
+import { ACCOUNT_ICON, accountItems } from "../nav.js";
+import Icon from "./Icon.jsx";
 
 export default function AccountMenu() {
   const { user, logout } = useAuth();
@@ -37,7 +38,7 @@ export default function AccountMenu() {
           <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
           <span className="sub" style={{ display: "block" }}>{roles}</span>
         </span>
-        <span className="sub" aria-hidden="true">⚙</span>
+        <span className="sub" aria-hidden="true"><Icon name={ACCOUNT_ICON} /></span>
       </button>
     </div>
   );

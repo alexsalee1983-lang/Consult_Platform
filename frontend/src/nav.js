@@ -10,24 +10,29 @@ export function navGroups(user, todo) {
   const lead = has(user, "project_lead"), admin = has(user, "knowledge_admin"), expert = has(user, "knowledge_expert");
   const kb = [
     { to: "/kb/panorama", icon: "map", label: "知识全景" },
-    (lead || admin) && { to: "/kb/health", icon: "dash", label: "健康总览" },
-    (lead || admin || expert) && { to: "/kb/gaps", icon: "search", label: "缺口与补齐" },
+    (lead || admin) && { to: "/kb/health", icon: "pulse", label: "健康总览" },
+    (lead || admin || expert) && { to: "/kb/gaps", icon: "gap", label: "缺口与补齐" },
     { to: "/kb/intake", icon: "inbox", label: "投料箱" },
   ].filter(Boolean);
   const sys = [
-    lead && { to: "/indicators", icon: "dash", label: "指标看板" },
-    lead && { to: "/quality-incidents", icon: "audit", label: "质量事件" },
-    admin && { to: "/system", icon: "doc", label: "知识运营" },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
+    lead && { to: "/indicators", icon: "chart", label: "指标看板" },
+    lead && { to: "/quality-incidents", icon: "flag", label: "质量事件" },
+    admin && { to: "/system", icon: "layers", label: "知识运营" },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
     has(user, "security_auditor") && { to: "/audit", icon: "audit", label: "审计日志" },
-    has(user, "sys_admin") && { to: "/admin/users", icon: "users", label: "平台管理" },   // A142 改成用户 · 模型 · 运行配置页签
+    has(user, "sys_admin") && { to: "/admin/users", icon: "console", label: "平台管理" },   // A142 改成用户 · 模型 · 运行配置页签
   ].filter(Boolean);
   return [
-    business && { key: "task", name: "我的任务", icon: "inbox", items: [{ to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo }] },
+    business && { key: "task", name: "我的任务", icon: "task", items: [{ to: "/my-tasks", icon: "task", label: "我的任务", badge: todo }] },
     (lead || has(user, "consultant")) && { key: "proj", name: "我的项目", icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
-    business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: kb },
-    sys.length > 0 && { key: "sys", name: "系统", cap: true, icon: "audit", items: sys },
+    business && { key: "kb", name: "知识中心", cap: true, icon: "book", items: kb },
+    sys.length > 0 && { key: "sys", name: "系统", cap: true, icon: "server", items: sys },
   ].filter(Boolean);
 }
+
+// 六期 A124（示意 54-v4）一图一义：项目栏与账户区的图标也在这里登记，nav.test.js 查全部入口两两不重复
+// 交付管理、交付设置是 v4 项目栏下方两项（交付设置即现在的项目“设置”）；交付管理页面上线时用 deliv
+export const RAIL_ICONS = { newProject: "plus", cockpit: "dash", kickoff: "doc", survey: "field", manage: "deliv", settings: "sliders" };
+export const ACCOUNT_ICON = "gear";
 
 // 底部账户区菜单（与头像菜单同一实现）：按角色显示，最后固定“退出登录”（组件里加）
 export function accountItems(user) {

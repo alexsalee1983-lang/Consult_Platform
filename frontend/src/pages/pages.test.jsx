@@ -185,7 +185,7 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const rail = c.querySelector('nav[aria-label="项目导航"]');
   expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
-  expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
+  expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("新建项目");
   expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("全景4");   // A75：全景 = 四环节待办之和（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   const chain = [...rail.querySelectorAll('[aria-label="交付链"] a')];
