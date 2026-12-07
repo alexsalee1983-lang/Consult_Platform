@@ -3,10 +3,13 @@ import { Link, useSearchParams } from "react-router";
 import { api, KIND_CLS, RETENTION, TIER } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { Loading, PhaseBar, TopBar } from "../components/common.jsx";
+import KbLine from "../components/KbLine.jsx";
 import NewProject from "../components/NewProject.jsx";
 
 function ProjectCard({ p }) {
   const tier = TIER[p.tier] || TIER.standard;
+  const [kbLine, setKbLine] = useState(null);   // 六期 A91：本项目一行，只取本项目
+  useEffect(() => { api.kbLine(p.code).then(setKbLine).catch(() => setKbLine(null)); }, [p.code]);
   const scoreColor = p.posture_score == null ? "var(--tx3)" : p.posture_score < 60 ? "var(--crim)" : "var(--amber)";
   return (
     <Link to={`/project/${encodeURIComponent(p.code)}`} className="pnl" style={{ padding: "14px 16px", display: "grid", gridTemplateColumns: "minmax(0,1fr) 220px 120px", gap: 18, alignItems: "center", color: "inherit", textDecoration: "none" }}>
@@ -22,6 +25,7 @@ function ProjectCard({ p }) {
         <div className="row sub" style={{ flexWrap: "wrap" }}>
           <span>{p.industry}</span>·<span>第 {p.week} / {p.total_weeks} 周</span>·<span>下一步：{p.next_milestone}</span>
         </div>
+        {kbLine && <div className="sub"><KbLine line={kbLine} inCard /></div>}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <PhaseBar phase={p.phase} />

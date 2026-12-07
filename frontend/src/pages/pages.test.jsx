@@ -58,6 +58,21 @@ test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () =>
   expect(c.textContent).toContain("没有待确认事项");
 });
 
+test("我的项目 A91：卡片一行知识可写率与不能写章数，点开到健康总览对应格子", async () => {
+  stub.projects = async () => [PROJECT];
+  stub.confirmations = async () => [];
+  stub.kbLine = async () => ({ product: "SOC", defined: true, rate: 40, knowledge_blocked: 2, client_missing: 1,
+    industry: "银行", region: "中国大陆", cell: "SOC:OPS" });
+  const c = await render(<Projects />);
+  const row = c.querySelector('[aria-label="知识可写"]');
+  expect(row?.textContent).toContain("知识可写率 40%");
+  expect(row?.textContent).toContain("2 章不能写");
+  expect(row?.textContent).not.toContain(String.fromCodePoint(0x26d4));
+  expect(row?.querySelector('[role="meter"]')?.getAttribute("aria-valuenow")).toBe("40");
+  expect(c.querySelectorAll("a a").length).toBe(0);                 // 卡片本身是链接，里面不再套链接
+  expect(row?.querySelector('[role="link"]')?.dataset.to).toContain("cell=SOC%3AOPS");
+});
+
 // 全景数据（A29：没有 AI·平台 泳道，连线交付件 → 交付件）：确认卡 card:7 卡住 D3 → D4 → 签署 D4（影响 3）；
 // card:8 只连 D4 → 签署 D4（影响 2）；D1 待签署（影响 0）；D0 已签署，点开是只读面板；D4 AI 在写
 const PANO = {

@@ -4,7 +4,8 @@ import { api, TIER } from "../api.js";
 import { Loading, TopBar } from "../components/common.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { kbLineLink, kbLineText, precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
+import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
+import KbLine from "../components/KbLine.jsx";
 import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 
 // 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
@@ -106,7 +107,7 @@ export default function Overview({ code, focus }) {
               : "关口已全部通过"}</div>}
           {kbLine && (
             <div className="sub" aria-label="知识与客户资料">
-              <Link to={kbLineLink(kbLine)} title="知识按本项目产品、行业对账；客户资料是待客户补证的事实">{kbLineText(kbLine)}</Link>
+              <KbLine line={kbLine} />
               {precheckText(pre) && <> · <span title={pre.need_by_note}>{precheckText(pre)}</span></>}
               {precheckPending(pre) && (
                 <> <button type="button" className="btn sm" title="把本项目的知识缺口按需要日期推入知识健康导入计划（项目经理）"
