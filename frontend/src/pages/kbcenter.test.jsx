@@ -109,7 +109,7 @@ const OVERVIEW = { rules_version: "r2", updated_at: "每日 06:00",
     { product: "IRE", domains: { GOV: { writable: 1, weak: 1 }, IAM: { undefined: 1 }, MON: { writable: 2 } } }] };
 const CELL = { product: "SOC", domain: "GOV", scope: "银行 · 中国大陆", state: "blocked", chapters: ["D4 第 3 章", "D5 第 2 章"],
   needed_by: "BANK-A 12-15 立项要用", reasons: { missing: 2, untrusted: 1, upcoming: 1 },
-  other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 商机" }],
+  other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 业务机会" }],
   todo: [{ action: "认可", what: "公司做法", who: "SOC 专家", minutes: 15, fill: "expert" }, { action: "访谈", what: "常见异议", who: "项目顾问", minutes: 15 }],
   platform_filling: { count: 3, eta: "12-09" },
   basis: { have: 5, need: 7, items: [{ clause: "条款甲", state: "ok" }, { clause: "条款乙", state: "missing", reason: "missing" },
@@ -127,15 +127,15 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   await tick();
   expect(c.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("健康总览");
   expect(texts(c, "[role=tab]")).not.toContain("覆盖与缺口");
-  const big = c.querySelector('[aria-label="近期可写率"]').textContent;
+  const big = c.querySelector('[aria-label="可写率"]').textContent;
   expect(big).toContain("62%");
   expect(big).toContain("30 天 ↑ 9 · 趋势向好，预计 1 月中下旬到 70%");
   expect(big).toContain("需求已定义 74%");
-  expect(c.textContent).toContain("按近期 3 个项目、2 个商机");
+  expect(c.textContent).toContain("按近期 3 个项目、2 个业务机会");
   expect(c.querySelector('[aria-label="趋势"]').textContent).toBe("11-28 口径 r1→r2");
   const hm = c.querySelector('[aria-label="知识健康热力图"]');
   expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "身份与访问", "安全监测与运营"]);
-  expect(hm.querySelector('button[aria-label="SOC × 治理与战略 ⛔ 不能写"]').textContent).toBe("⛔");
+  expect(hm.querySelector('button[aria-label="SOC × 治理与战略 不能写"]').textContent).toBe("✕");
   expect(hm.querySelector('button[aria-label="IRE × 治理与战略 勉强能写"]')).not.toBeNull();
   expect(hm.querySelector('button[aria-label^="SOC × 身份与访问"]')).toBeNull();   // 需求未定义的灰格不可点
   expect(c.querySelector('[aria-label="图例"]').textContent).toContain("需求未定义 2 格");
@@ -174,9 +174,9 @@ test("六期 A64 点格子开右侧抽屉：三态与原因、要人做的、平
   await tick();
   expect(cell).toHaveBeenLastCalledWith({ industry: "银行", product: "SOC", domain: "GOV" });
   const d = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
-  expect(d.textContent).toContain("⛔ 不能写 （银行 · 中国大陆） · 影响 D4 第 3 章、D5 第 2 章");
+  expect(d.textContent).toContain("不能写 （银行 · 中国大陆） · 影响 D4 第 3 章、D5 第 2 章");
   expect(d.textContent).toContain("BANK-A 12-15 立项要用 · 原因：没有 2 处、不可信 1 处、即将生效 1 处");
-  expect(d.textContent).toContain("电力 · 中国大陆：勉强能写（GRID-B 商机）");
+  expect(d.textContent).toContain("电力 · 中国大陆：勉强能写（GRID-B 业务机会）");
   expect(d.querySelector('[aria-label="要人做的"] .cap').textContent).toBe("要人做的（2 件，约 30 分钟）");
   expect(d.textContent).toContain("平台在补 3 项，预计 12-09 前完成，不用管");
   expect(texts(d, "summary")).toEqual(["依据条款清单 5/7（缺 2 条，1 条 2027-03-01 生效）", "槽位明细（方法 1/2 · 实践 0/1）"]);

@@ -10,7 +10,7 @@ import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, ce
 // 首屏一个数（近期可写率，旁附需求已定义率）+ 趋势（口径变更标记、预计日区间）+ 产品 × 12 域热力图 + 行业 / 地域 / 产品筛选；
 // 红线指标异常才出横幅；点格子开右侧抽屉看卡在哪、要人做的、依据条款清单 n/m 与槽位明细、去补。
 // 数据只取 B70 对账（/api/kb/health/overview、/cell），接口报错照实显示错误；示意数据只在演示模式（?demo=1）用并标明。
-// 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识够不够支撑差距分析与整改建议。
+// 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识能否支撑差距分析与整改建议。
 const FILTER_KEYS = ["industry", "region", "product"];
 
 
@@ -191,8 +191,8 @@ export default function KbHealthOverview() {
           <Filters d={d} q={q} set={update} />
           {d.mock && <span className="chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
         </div>
-        <div className="sub">近期可写率（按近期 {d.recent?.projects ?? 0} 个项目、{d.recent?.opportunities ?? 0} 个商机各自的行业与地域计算）</div>
-        <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="近期可写率">
+        <div className="sub">可写率（按近期 {d.recent?.projects ?? 0} 个项目、{d.recent?.opportunities ?? 0} 个业务机会各自的行业与地域计算）</div>
+        <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="可写率">
           <span className="kpi-v" style={{ fontSize: 40, color: tone ? `var(--${tone})` : undefined }}>
             {d.recent_writable_rate == null ? "—" : `${d.recent_writable_rate}%`}</span>
           <span style={{ color: "var(--tx2)" }}>{trendText(d.trend)}</span>
@@ -228,12 +228,12 @@ export default function KbHealthOverview() {
         <div className="row sub" style={{ gap: 10, flexWrap: "wrap" }} aria-label="图例">
           <span className="legend hc-g">可写</span>
           <span className="legend hc-o">勉强能写</span>
-          <span className="legend hc-r hc-x">⛔ 不能写</span>
+          <span className="legend hc-r hc-x">不能写</span>
           <span className="legend hc-n">需求未定义 {undefinedCells} 格</span>
           <span>· 当前筛选：{a.industry || "近期涉及"} · {a.region || "近期涉及"} · {a.product || "全部"}</span>
         </div>
         <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
-          可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识够不够支撑差距分析与整改建议。</div>
+          可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>
         <TrialLine t={trial} />
       </section>
       {sel && <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />}

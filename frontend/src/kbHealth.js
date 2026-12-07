@@ -5,7 +5,7 @@
 export const CELL_STATES = {
   writable: { label: "可写", cls: "hc-g", mark: "" },
   weak: { label: "勉强能写", cls: "hc-o", mark: "" },
-  blocked: { label: "⛔ 不能写", cls: "hc-r hc-x", mark: "⛔" },
+  blocked: { label: "不能写", cls: "hc-r hc-x", mark: "✕" },
   undefined: { label: "需求未定义", cls: "hc-n", mark: "" },
 };
 
@@ -147,7 +147,7 @@ export function mockCell({ product, domain, industry = "", region = "" }) {
     chapters: ["D4 第 3 章", "D5 第 2 章"],
     needed_by: state === "blocked" ? "BANK-A 12-15 立项要用" : "",
     reasons: state === "writable" ? {} : state === "weak" ? { upcoming: 1 } : { missing: 2, untrusted: 1, upcoming: 1 },
-    other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 商机" }],
+    other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 业务机会" }],
     todo: state === "writable" ? [] : [
       { action: "认可", what: "“安全管理机构设置”公司做法", who: "SOC 专家", minutes: 15, fill: "expert" },
       { action: "访谈", what: "银行制度体系常见异议", who: "项目顾问", minutes: 15, fill: "expert" },

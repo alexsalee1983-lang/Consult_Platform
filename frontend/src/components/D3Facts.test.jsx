@@ -1,4 +1,4 @@
-// 五期 A60 D3 页事实确认：待你定的事实可确认或标待补证；待补证不影响签署并提示 D4 自动标“把握不大”；抽检。接口打桩，只用虚拟数据。
+// 五期 A60 D3 页事实确认：待你定的事实可确认或标待补证；待补证不影响签署并提示 D4 自动标“勉强”；抽检。接口打桩，只用虚拟数据。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
