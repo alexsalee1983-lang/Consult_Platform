@@ -180,6 +180,34 @@ function GroupQueue() {
   );
 }
 
+// 六期 A174（拍板 10，54-v4 我的任务右栏）：本周客户会——本人所在项目主计划里落在本周的会议节点，点项进对应会议节点。
+// 只列会名与项目代号，不显示节点编号与交付件编号；接口失败不挡任务列表。
+const WEEKDAY = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const md = (iso) => iso.slice(5);
+function WeekMeetings() {
+  const [w, setW] = useState(null);
+  useEffect(() => { api.myMeetings().then(setW).catch(() => setW(null)); }, []);
+  if (!w) return null;
+  return (
+    <aside className="pnl pad" aria-label="本周客户会" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <h2 className="h2">本周客户会 <span className="sub mono">{md(w.from)}～{md(w.to)}</span></h2>
+      {w.items.length ? (
+        <ul className="lst">
+          {w.items.map((m) => (
+            <li key={`${m.project_code}-${m.stage}-${m.date}`}>
+              <div className="sub mono">{md(m.date)} {WEEKDAY[new Date(`${m.date}T00:00:00`).getDay()]}</div>
+              <Link to={m.link}><b>{m.project_code} {m.name}</b></Link>
+              {(m.strict || m.slip_days > 0) && (
+                <div className="sub">{[m.strict && "严格档", m.slip_days > 0 && `顺延 ${m.slip_days} 天`].filter(Boolean).join(" · ")}</div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : <span className="sub">本周没有客户会。</span>}
+    </aside>
+  );
+}
+
 export default function MyTasks() {
   const { user } = useAuth();
   const [d, setD] = useState(null);
@@ -203,6 +231,7 @@ export default function MyTasks() {
   const domainCount = countBy(all, "domain");
   const groupCount = countBy(inDomain, "group");
   const roles = (user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、");
+  const side = d.member_projects > 0;     // A174：项目成员右栏放本周客户会
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
     <ul className="lst">{rows.map((t) => <TaskRow key={`${t.kind}-${t.ref_id}`} t={t} kindName={name(t.kind)} onReturned={load}
@@ -219,7 +248,7 @@ export default function MyTasks() {
           ))}
         </div>
       )}
-      {scope === "group" ? <GroupQueue /> : <div style={d.week ? { display: "grid", gridTemplateColumns: "1fr 240px", gap: 12, alignItems: "start" } : undefined}>
+      {scope === "group" ? <GroupQueue /> : <div style={d.week || side ? { display: "grid", gridTemplateColumns: "1fr 240px", gap: 12, alignItems: "start" } : undefined}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
@@ -274,7 +303,10 @@ export default function MyTasks() {
         </div>
       )}
       </div>
-      {d.week && <WeekHours week={d.week} />}
+      {(d.week || side) && <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {side && <WeekMeetings />}
+        {d.week && <WeekHours week={d.week} />}
+      </div>}
       </div>}
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
     </div>

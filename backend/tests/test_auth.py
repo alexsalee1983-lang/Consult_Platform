@@ -53,6 +53,7 @@ PROTECTED = [
     ("GET", "/api/workbench"),
     ("GET", "/api/my-tasks"),
     ("GET", "/api/my-tasks/group"),
+    ("GET", "/api/my-tasks/meetings"),
     ("POST", "/api/my-tasks/return"),
     ("POST", "/api/my-tasks/trade"),
     ("GET", "/api/expert-bench/cards"),
