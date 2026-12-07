@@ -3,22 +3,24 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advisorFullPath, pageContext, pickConversation, projectTodos } from "./cockpitDrawer.js";
 
-test("当前页：各页与交付件页", () => {
-  assert.equal(pageContext("/project/BANK-A"), "全景");
-  assert.equal(pageContext("/project/BANK-A/"), "全景");
-  assert.equal(pageContext("/project/BANK-A/input"), "输入");
-  assert.equal(pageContext("/project/BANK-A/requirements"), "需求");
-  assert.equal(pageContext("/project/BANK-A/analysis"), "分析");
-  assert.equal(pageContext("/project/BANK-A/output"), "输出");
-  assert.equal(pageContext("/project/BANK-A/settings"), "设置");
-  assert.equal(pageContext("/project/BANK-A/deliverables"), "输出");
-  assert.equal(pageContext("/project/BANK-A/deliverables/D4"), "输出 / D4");
-  assert.equal(pageContext("/project/BANK-A/deliverables/D4", "差距分析"), "输出 / D4 差距分析");
-  assert.equal(pageContext("/project/BANK-A/deliverables/%E3%80%90x"), "输出");   // 不合规的段不带
-  assert.equal(pageContext("/project/BANK-A/weird"), "全景");
+test("当前页：工序树各页、项目管理页、旧路由与交付件页（六期 A127）", () => {
+  assert.equal(pageContext("/project/BANK-A"), "项目主页");
+  assert.equal(pageContext("/project/BANK-A/"), "项目主页");
+  assert.equal(pageContext("/project/BANK-A/n2-run"), "现场访谈 · 现场");
+  assert.equal(pageContext("/project/BANK-A/input"), "现场访谈 · 准备");
+  assert.equal(pageContext("/project/BANK-A/requirements"), "启动会 · 会议");
+  assert.equal(pageContext("/project/BANK-A/analysis"), "中期汇报 · 事实");
+  assert.equal(pageContext("/project/BANK-A/output"), "项目管理 · 交付件");
+  assert.equal(pageContext("/project/BANK-A/settings"), "项目管理 · 设置");
+  assert.equal(pageContext("/project/BANK-A/deliverables"), "项目管理 · 交付件");
+  assert.equal(pageContext("/project/BANK-A/deliverables/D4"), "项目管理 · 交付件 / D4");
+  assert.equal(pageContext("/project/BANK-A/deliverables/D4", "差距分析"), "项目管理 · 交付件 / D4 差距分析");
+  assert.equal(pageContext("/project/BANK-A/deliverables/%E3%80%90x"), "项目管理 · 交付件");   // 不合规的段不带
+  assert.equal(pageContext("/project/BANK-A/weird"), "项目主页");
   const long = pageContext("/project/BANK-A/deliverables/D4", "很".repeat(60));
-  assert.ok(long.length <= 40 && long.startsWith("输出 / D4 "));
-  assert.equal(pageContext("/project/BANK-A/deliverables/D4", "差距【分析】\n"), "输出 / D4 差距分析");
+  assert.ok(long.length <= 40 && long.startsWith("项目管理 · 交付件 / D4 "));
+  assert.equal(pageContext("/project/BANK-A/deliverables/D4", "差距【分析】\n"), "项目管理 · 交付件 / D4 差距分析");
+  assert.match(pageContext("/project/BANK-A/n3-facts"), /^[\p{L}\p{N}_ /·～-]+$/u);   // 后端只收这些字符
 });
 
 test("同一项目同一会话：取最近一次对话，不按 Agent 挑（A63 不选 Agent）", () => {

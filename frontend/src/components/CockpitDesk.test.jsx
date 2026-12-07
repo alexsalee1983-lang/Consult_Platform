@@ -88,13 +88,13 @@ test.each(PAGES)("%s 页用同一个 CockpitDesk：状态一行（关口 + 四�
 
 test("待你做件数与左栏待办数、全景总数同源", async () => {
   stubAll();
-  const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/requirements");
-  const chain = [...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent);
-  expect(chain).toEqual(["输入", "需求1", "分析2", "输出1"]);
-  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("全景4");
+  const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/n1-meet");
+  const lamps = Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]));   // 六期 A127：工序树子项有待办亮“等我”
+  expect([lamps["n1-meet"], lamps["n2-prep"], lamps["n3-facts"], lamps["n3-report"]]).toEqual(["y", "b", "y", "y"]);
+  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("项目主页4");
   const q = c.querySelector('[data-desk="requirements"] [aria-label="待你做"]');
   expect(q.textContent).toContain("C-4 报告加英文摘要");
-  expect(q.querySelector('a[href="/project/BANK-A/requirements"]').textContent).toBe("去处理");
+  expect(q.querySelector('a[href="/project/BANK-A/n1-meet"]').textContent).toBe("去处理");
   const counts = Object.fromEntries([...c.querySelectorAll("[data-count]")].map((x) => [x.dataset.count, x.textContent.match(/\d+$/)[0]]));
   expect(counts).toEqual({ pend: "1", ok: "1", upd: "1", fz: "0" });
 });
@@ -117,12 +117,12 @@ test("需求页接 A73：待确认变更单与未关闭修订指令进待你做�
   stub.decisions = async () => ({ items: [{ source: "sign", ref: "sign:1", title: "签署 D1（v1）", result: "范围固定（D1 范围确认单已签）", by_manager: true }] });
   const calls = [];
   stub.decideChangeOrder = async (...a) => { calls.push(a); return {}; };
-  const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/requirements");
+  const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/n1-meet");
   const q = c.querySelector('[data-desk="requirements"] [aria-label="待你做"]');
   expect(q.querySelector("[data-n]").textContent).toBe("3");
   expect(q.textContent).toContain("CO-7 加做一次复测");
   expect(q.querySelector('a[href="/project/BANK-A/deliverables/D4"]')).toBeTruthy();
-  expect([...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent)[1]).toBe("需求3");
+  expect(Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]))["n1-meet"]).toBe("y");
   const counts = Object.fromEntries([...c.querySelectorAll("[data-count]")].map((x) => [x.dataset.count, x.textContent.match(/\d+$/)[0]]));
   expect(counts).toEqual({ pend: "2", ok: "1", upd: "2", fz: "0" });
   expect(c.querySelector('section[aria-label="修订指令"]').textContent).toContain("D4 第 2 章");
@@ -166,11 +166,11 @@ test("六期 A75：输入页待你做读任务箱本项目条目（自评包催�
     { kind: "selfeval", ref_id: 2, project_code: "BANK-A", title: "客户自评包 SE-1（运维）已超时", link: "/project/BANK-A" },
     { kind: "run_delay", ref_id: 1, project_code: "BANK-A", title: "交付链第 2 步 起草 延迟", link: "/project/BANK-A" },
     { kind: "selfeval", ref_id: 3, project_code: "GRID-B", title: "别的项目自评包", link: "/project/GRID-B" }] });
-  const c = await render(<><ProjectRail code="BANK-A" /><InputPage code="BANK-A" /></>, "/project/BANK-A/input");
+  const c = await render(<><ProjectRail code="BANK-A" /><InputPage code="BANK-A" /></>, "/project/BANK-A/n2-prep");
   const q = c.querySelector('[data-desk="input"] [aria-label="待你做"]');
   expect(q.querySelector("[data-n]").textContent).toBe("1");
   expect(q.textContent).toContain("客户自评包 SE-1");
   expect(q.textContent).not.toContain("延迟");
-  expect(q.querySelector('a[href="/project/BANK-A/input#stage-prep"]').textContent).toBe("去处理");
-  expect([...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent)[0]).toBe("输入1");
+  expect(q.querySelector('a[href="/project/BANK-A/n2-prep#stage-prep"]').textContent).toBe("去处理");
+  expect(Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]))["n2-prep"]).toBe("y");
 });

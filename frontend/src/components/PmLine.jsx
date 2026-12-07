@@ -126,7 +126,7 @@ export default function PmLine({ code }) {
               <li key={i}><span className="chip" style={{ background: x.kind === "risk" ? "var(--crim-d)" : "var(--amber-d)", color: x.kind === "risk" ? "var(--crim)" : "var(--amber)" }}>
                 {x.kind === "risk" ? "风险" : "问题"}</span> {x.text}</li>))}</ul> : <div className="sub">暂无</div>}
           </Panel>
-          <Panel title="变更单" n={<Link to={`/project/${encodeURIComponent(code)}/requirements`}>去需求页确认</Link>}>
+          <Panel title="变更单" n={<Link to={`/project/${encodeURIComponent(code)}/n1-meet`}>去确认（启动会 › 会议）</Link>}>
             {co.items.length ? <ul className="lst">{co.items.map((x) => (
               <li key={x.id}><span className="chip" style={{ background: "var(--vio-d)", color: "var(--vio)" }}>{x.status_name}</span> {x.request}
                 <span className="sub"> · {x.source}{x.weeks ? ` · +${x.weeks} 周` : ""}</span></li>))}</ul> : <div className="sub">暂无变更单候选</div>}

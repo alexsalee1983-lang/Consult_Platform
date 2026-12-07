@@ -15,7 +15,7 @@ import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT 
 const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-v"], cust: ["定制项", "c-a"], judge: ["判断", "c-a"], change: ["变更单", "c-a"], revision: ["修订指令", "c-a"] };
 
 // 点关口跳哪一页：有交付件的跳该关口第一份交付件，否则回输入页
-const gateTo = (base, g) => (g.outputs[0] ? `${base}/deliverables/${g.outputs[0]}` : `${base}/input`);
+const gateTo = (base, g) => (g.outputs[0] ? `${base}/deliverables/${g.outputs[0]}` : `${base}/n2-prep`);
 
 
 // 六期项目首页（docs/项目交付整体框架.md 第三节，示意 design/screens/35 ①）：工序条每个关口下挂本关口交付件的节点点，
@@ -200,7 +200,7 @@ export default function Overview({ code, focus }) {
       </div>
 
       {card && (
-        <Drawer title="确认卡" onClose={close} more={{ to: `${base}/analysis`, label: "查看全部待确认" }}>
+        <Drawer title="确认卡" onClose={close} more={{ to: `${base}/n3-facts`, label: "查看全部待确认" }}>
           <ul className="lst"><ConfirmCard c={card} onDone={() => { close(); load(); notifyTodos(); }} /></ul>
         </Drawer>
       )}

@@ -30,7 +30,8 @@ import Login from "./pages/Login.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
-import { AnalysisPage, InputPage, OutputPage, PmPage, ProjectLayout, RequirementsPage, SettingsPage, SurveyFull } from "./pages/ProjectPages.jsx";
+import { AnalysisPage, InputPage, OutputPage, PmPage, ProjectLayout, RequirementsPage, SettingsPage, StepPending, SurveyFull } from "./pages/ProjectPages.jsx";
+import { LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
@@ -73,6 +74,18 @@ function withCode(Page) {
 }
 const Input = withCode(InputPage), Requirements = withCode(RequirementsPage), Analysis = withCode(AnalysisPage), Output = withCode(OutputPage),
   Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull), Pm = withCode(PmPage), Kickoff = withCode(KickoffPack);
+
+// 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
+const STEP_PAGES = { "n1-mat": Kickoff, "n1-meet": Requirements, "n2-prep": Input, "n3-facts": Analysis, docs: Output, plan: Pm, settings: Settings };
+const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0])])];
+const Pending = withCode(StepPending);
+
+// 四期交付链的旧路由（任务箱、通知里存的链接）转到新路由，保留 ?筛选 与 #锚点
+function Legacy({ to }) {
+  const { code } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate to={`/project/${encodeURIComponent(code)}/${to}${search}${hash}`} replace />;
+}
 
 function DeliverablePage() {
   const { code, dcode } = useParams();
@@ -119,13 +132,8 @@ export default function App() {
           <Route path="/projects" element={<Projects />} />
           <Route path="/project/:code" element={<WithAdvisor />}>
             <Route index element={<OverviewPage />} />
-            <Route path="kickoff" element={<Kickoff />} />
-            <Route path="input" element={<Input />} />
-            <Route path="requirements" element={<Requirements />} />
-            <Route path="analysis" element={<Analysis />} />
-            <Route path="output" element={<Output />} />
-            <Route path="settings" element={<Settings />} />
-            <Route path="pm" element={<Pm />} />
+            {STEP_SEGS.map((seg) => { const Page = STEP_PAGES[seg] || Pending; return <Route key={seg} path={seg} element={<Page />} />; })}
+            {Object.entries(LEGACY).map(([from, to]) => <Route key={from} path={from} element={<Legacy to={to} />} />)}
             <Route path="deliverables" element={<DeliverableHome />} />
             <Route path="deliverables/:dcode" element={<DeliverablePage />} />
           </Route>

@@ -23,6 +23,7 @@ import Survey from "../components/Survey.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
+import { stepName } from "../cockpit/navTree.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -30,7 +31,7 @@ export function LocateLink({ code, node }) {
   return <Link className="locate" to={`${base(code)}?focus=${encodeURIComponent(node)}`} title="回全景并高亮这个节点">⌖ 全景</Link>;
 }
 
-// 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 输出 / Dx
+// 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 项目管理 › 交付件 / Dx（六期 A127）
 export function ProjectLayout() {
   const { code } = useParams();
   const { pathname } = useLocation();
@@ -47,7 +48,6 @@ export function ProjectLayout() {
     return () => { live = false; };
   }, [code, user?.username]);
   const onSettings = pathname.endsWith("/settings");
-  const onPm = pathname.endsWith("/pm");
   return (
     <div className="content">
       {alone && !onSettings && (
@@ -55,10 +55,7 @@ export function ProjectLayout() {
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
         </div>
       )}
-      {!onPm && <div className="row" style={{ justifyContent: "flex-end" }}>
-        <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">项目管理</Link>
-      </div>}
-      {dcode && <div className="sub">{code} / <Link to={`${base(code)}/output`}>输出</Link> / {decodeURIComponent(dcode)}</div>}
+      {dcode && <div className="sub">{code} / <Link to={`${base(code)}/docs`}>项目管理 › 交付件</Link> / {decodeURIComponent(dcode)}</div>}
       <Outlet />
     </div>
   );
@@ -199,7 +196,7 @@ export function InputPage({ code }) {
       </nav>
 
       <Stage s={c} aside={<>
-        {clarify > 0 && <div className="row"><Link className="rq-src" to={`${base(p.code)}/requirements#stage-clarify`}>需求 · 待澄清 {clarify} 项 ⤵</Link></div>}
+        {clarify > 0 && <div className="row"><Link className="rq-src" to={`${base(p.code)}/n1-meet#stage-clarify`}>需求 · 待澄清 {clarify} 项 ⤵</Link></div>}
         {folded && (
         <div className="in-stage-sum pnl">
           {!showContract && (
@@ -341,7 +338,7 @@ export function RequirementsPage({ code }) {
   const d1 = p.deliverables.find((d) => d.code === "D1");
   const [s1, s2, s3] = reqStages({ intake, questions, minutes, cust, d1 });
   const r = minutes?.result;
-  const inputLink = `${base(p.code)}/input`;
+  const inputLink = `${base(p.code)}/n2-prep`;
   const run = (fn, ok) => {
     setBusy(true);
     setMsg("");
@@ -626,15 +623,33 @@ export function SurveyFull({ code }) {
   if (!p) return <div className="full"><Loading error={error} /></div>;
   return (
     <div className="full">
-      <div className="sb"><Link className="sub" to={`${base(p.code)}/input`}>← 返回 {p.code} · 输入</Link><span className="cap">{p.service}</span></div>
+      <div className="sb"><Link className="sub" to={`${base(p.code)}/n2-run`}>← 返回 {p.code} · 现场访谈 › 现场</Link><span className="cap">{p.service}</span></div>
       <Survey code={p.code} tier={p.tier} />
     </div>
   );
 }
 
-// 六期 A122：项目管理横线（页头“项目管理”进入）
+// 六期 A122：项目管理横线（六期 A127 起为左栏“项目管理 › 计划”）
 export function PmPage({ code }) {
   const { p, error } = useProject(code);
   if (!p) return <Loading error={error} />;
-  return <>{head(p, "项目管理")}<PmLine code={p.code} /></>;
+  return <>{head(p, "计划")}<PmLine code={p.code} /></>;
+}
+
+// 六期 A127：工序树里页面还没上线的子项（A128 起陆续替换）。现场子项给调研助手入口（全屏，现场用）
+export function StepPending({ code }) {
+  const { p, error } = useProject(code);
+  const { pathname } = useLocation();
+  if (!p) return <Loading error={error} />;
+  const seg = pathname.split("/")[3] || "";
+  const name = stepName(seg, p.depth) || seg;
+  return (
+    <>
+      {head(p, name)}
+      <div className="pnl pad" role="status" aria-label="待上线">
+        本页随六期后续工作项上线。
+        {seg === "n2-run" && <> 现场访谈先用 <Link to={`${base(p.code)}/survey`}>调研助手 ⤢</Link>。</>}
+      </div>
+    </>
+  );
 }
