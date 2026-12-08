@@ -286,12 +286,13 @@ export default function KbIntake() {
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
   const [wanted, setWanted] = useState([]);
+  const [wantedError, setWantedError] = useState("");
   const [gap, setGap] = useState(() => (Number(params.get("gap")) ? { id: Number(params.get("gap")), label: `缺口 #${params.get("gap")}` } : null));
 
   useEffect(() => { api.kbWanted().then((rows) => {
     setWanted(rows);
     setGap((g) => (g ? rows.find((w) => w.id === g.id) || g : g));   // 我的任务带 ?gap=编号 进来时换成可读名称
-  }).catch(() => setWanted([])); }, []);
+  }).catch((e) => setWantedError(e.message)); }, []);   // A158：失败不当成“现在不缺”
 
   const loadList = useCallback(() => api.kbUploads().then(setList).catch((e) => setError(e.message)), []);
   const loadDetail = useCallback(async (id) => {
@@ -318,6 +319,7 @@ export default function KbIntake() {
       <div className="kb2">
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           <Uploader gap={gap} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />
+          {wantedError && <div className="err" role="alert">“现在最缺”加载失败：{wantedError}</div>}
           <Wanted rows={wanted} selected={gap?.id} onPick={setGap} />
           <section className="pnl pad" aria-label="投料列表">
             <div className="sb"><h2 className="h2">{isKnowledge(user) ? "全部投料" : "我投的"}</h2><span className="mono sub">{list.length}</span></div>
