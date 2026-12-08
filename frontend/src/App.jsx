@@ -17,6 +17,7 @@ import Deliverable from "./pages/Deliverable.jsx";
 import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
+import KbPanorama from "./pages/KbPanorama.jsx";
 import KbRules from "./pages/KbRules.jsx";
 import SystemHub from "./pages/SystemHub.jsx";
 import PlatformSettings from "./pages/Settings.jsx";
@@ -135,6 +136,8 @@ export default function App() {
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
+          {/* 六期 A141 知识全景替代知识地图（KbMap）、使用统计（KbUsage） */}
+          <Route path="/kb/panorama" element={<KbPanorama />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
           <Route path="/kb/batches" element={<KbBatches />} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />

@@ -1,0 +1,245 @@
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { api } from "../api.js";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
+import { healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
+
+// 六期 A141 知识全景（docs/知识中心整体架构.md 第三屏，示意 design/screens/53）：回答“库里有什么”。
+// 12 统一控制域 × 4 知识层单色深浅（只表数量不表好坏，不标红绿）；页头 现状 / 对照某日（不做基线对照）；
+// 统一本体 / 各产品视图；行业、地区筛选；按控制项、条目编号、标准条款号反查；右侧映射覆盖、类型构成、90 天累计。
+// 下钻 控制域 → 控制项 → 检查点与条目，到条目标题为止。替代原知识地图（KbMap）与使用统计（KbUsage），旧地址跳到这里。
+// 未挂载数只有负责人、专家、管理员拿得到（后端不给顾问该字段）；每行“看缺口 →”所有角色都有，A138 缺口与补齐做好前先到健康总览。
+const REF = "行业参考";
+const mix = (pct) => (pct ? `color-mix(in srgb, var(--cyan) ${pct}%, transparent)` : "transparent");
+const STEP = { 0: "全部", 1: "控制域", 2: "控制项" };
+
+function Cell({ n, max, industry }) {
+  return (
+    <td style={{ background: mix(shade(n, max)), textAlign: "right", ...(industry ? { borderLeft: "1px dashed var(--ln2)", borderRight: "1px dashed var(--ln2)", width: 72 } : {}) }}>
+      <b>{n}</b>
+    </td>
+  );
+}
+
+function Ring({ label, rate, sub }) {
+  const [len, circ] = ringDash(rate, 16);
+  return (
+    <div className="row" style={{ gap: 8 }}>
+      <svg width="40" height="40" viewBox="0 0 40 40" role="img" aria-label={`${label} ${rate}%`}>
+        <circle cx="20" cy="20" r="16" fill="none" stroke="var(--ln)" strokeWidth="5" />
+        <circle cx="20" cy="20" r="16" fill="none" stroke="var(--cyan)" strokeWidth="5" strokeDasharray={`${len} ${circ}`} transform="rotate(-90 20 20)" />
+      </svg>
+      <div><b>{rate}%</b> {label}<div className="sub">{sub}</div></div>
+    </div>
+  );
+}
+
+function Side({ data }) {
+  const maxType = Math.max(1, ...data.types.map((t) => t.n));
+  const last = data.growth.at(-1);
+  return (
+    <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
+      <section className="pnl pad" aria-label="标准映射覆盖">
+        <div className="cap">标准映射覆盖 — 视图内控制项已对应到条款的比例</div>
+        {data.coverage.map((c) => <Ring key={c.key} label={c.label} rate={c.rate} sub={`${c.controls} 个控制项 · ${c.clauses} 条条款`} />)}
+        <div className="sub">映射只用于差距分析定位依据。</div>
+      </section>
+      <section className="pnl pad" aria-label="按类型构成">
+        <div className="cap">按类型构成</div>
+        {data.types.map((t) => (
+          <div key={t.label} className="sb" style={{ gap: 8 }}>
+            <span style={{ minWidth: 96 }}>{t.label}</span>
+            <span style={{ flex: 1, height: 6, background: "var(--s3)" }}><span style={{ display: "block", height: 6, width: `${(t.n * 100) / maxType}%`, background: "var(--cyan)" }} /></span>
+            <span className="mono">{t.n}</span>
+          </div>
+        ))}
+      </section>
+      <section className="pnl pad" aria-label="90 天增长">
+        <div className="cap">90 天增长 — 条目累计</div>
+        <svg width="100%" height="60" viewBox="0 0 200 50" preserveAspectRatio="none" role="img" aria-label="条目累计线">
+          <polyline points={linePoints(data.growth, 200, 46)} fill="none" stroke="var(--cyan)" strokeWidth="2" />
+        </svg>
+        <div className="sb sub"><span>{data.growth[0]?.date.slice(5)}</span><span>{last?.date.slice(5)} · {last?.n} 条</span></div>
+      </section>
+    </div>
+  );
+}
+
+function Matrix({ data, onDomain }) {
+  const max = Math.max(1, ...data.domains.flatMap((d) => data.layers.filter((l) => l !== REF).map((l) => d.cells[l])));
+  const maxRef = Math.max(1, ...data.domains.map((d) => d.cells[REF]));
+  return (
+    <section className="pnl pad">
+      <div className="cap">12 个统一控制域 × 4 个知识层 · 条数 — 格子颜色深浅 = 条数，只表数量不表好坏；能不能写：每行“看缺口 →”</div>
+      <table className="tbl" aria-label="知识全景矩阵">
+        <thead>
+          <tr>
+            <th>控制域</th><th>控制项 · 检查点</th>
+            {data.layers.map((l) => <th key={l} style={l === REF ? { borderLeft: "1px dashed var(--ln2)", borderRight: "1px dashed var(--ln2)" } : undefined}>{l}{l === REF && <div className="sub">{NO_BASIS}</div>}</th>)}
+            <th>30 天</th><th />
+          </tr>
+        </thead>
+        <tbody>
+          {data.domains.map((d, i) => (
+            <tr key={d.key} onClick={() => onDomain(d.key)} style={{ cursor: "pointer", opacity: d.in_view === 0 ? 0.4 : 1 }}>
+              <td><span className="mono">{String(i + 1).padStart(2, "0")}</span> {d.name}</td>
+              <td className="mono">{d.controls} · {d.checkpoints}</td>
+              {data.layers.map((l) => <Cell key={l} n={d.cells[l]} max={l === REF ? maxRef : max} industry={l === REF} />)}
+              <td className="mono">+{d.new_30d}</td>
+              <td><Link to={healthLink(data.view, data.product, d.key)} onClick={(e) => e.stopPropagation()}>看缺口 →</Link></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="sub">{data.view === "product" ? "产品视图只算该产品用到的控制项，没用到的域灰显。" : "点行进入该域。"}行业参考列虚线框：{NO_BASIS}。</div>
+    </section>
+  );
+}
+
+function DomainView({ d, onControl }) {
+  return (
+    <section className="pnl pad" aria-label="控制项">
+      <div className="cap">{d.controls.length} · {d.checkpoints} 控制项 · 检查点 · {d.items} 条目 · 用到的产品 {d.products.join(" · ") || "—"}</div>
+      <table className="tbl">
+        <thead><tr><th>编号</th><th>控制项</th><th>产品</th><th>等保 · ISO · CSF</th><th>外部</th><th>方法</th><th>实践</th><th>参考</th><th>近 90 天引用</th></tr></thead>
+        <tbody>
+          {d.controls.map((c) => (
+            <tr key={c.id} onClick={() => onControl(c.id)} style={{ cursor: "pointer" }}>
+              <td className="mono">{c.id}</td><td>{c.name}</td><td>{c.products.join(" ")}</td>
+              <td className="mono">{["MLPS", "ISO", "CSF"].map((k) => c.clauses[k]?.[0] || "—").join(" · ")}</td>
+              <td>{c.cells["外部公共"]}</td><td>{c.cells["公司方法"]}</td><td>{c.cells["公司实践"]}</td><td>{c.cells[REF]}</td>
+              <td className="mono">{c.citations}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function ControlView({ c }) {
+  return (
+    <section className="pnl pad" aria-label="检查点与条目">
+      <div className="cap">{c.id} {c.name} › 检查点 {c.checkpoints.length} · 条目 {c.total}（到条目标题为止，正文进条目详情）</div>
+      <ul className="lst">{c.checkpoints.map((p) => <li key={p.id}><span className="mono">{p.id}</span> {p.objective}</li>)}</ul>
+      <table className="tbl">
+        <thead><tr><th>条目</th><th>标题</th><th>层</th><th>来源级别</th><th>版本</th><th>复审日</th><th>引用</th></tr></thead>
+        <tbody>
+          {c.items.map((x) => (
+            <tr key={x.doc_id}><td className="mono">{x.doc_id}</td><td>{x.title}</td><td>{x.layer}</td><td>{x.level}</td><td>v{x.version}</td><td>{x.review_date || "—"}</td><td className="mono">{x.citations}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      {!c.items.length && <div className="sub">该控制项还没有挂条目。</div>}
+    </section>
+  );
+}
+
+export default function KbPanorama() {
+  const [params, setParams] = useSearchParams();
+  const [mode, setMode] = useState("now");
+  const [asOf, setAsOf] = useState("");
+  const [view, setView] = useState("ontology");
+  const [product, setProduct] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [region, setRegion] = useState("");
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [domain, setDomain] = useState(null);
+  const [control, setControl] = useState(null);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState(null);
+  const dkey = params.get("domain"), cid = params.get("control");
+  const query = { view, product, industry, region, asOf: mode === "asof" ? asOf : "" };
+  const qs = panoramaQuery(query);
+
+  useEffect(() => { api.kbPanorama(qs).then(setData).catch(setError); }, [qs]);
+  useEffect(() => {
+    setDomain(null);
+    if (dkey) api.kbPanoramaDomain(dkey, qs).then(setDomain).catch(setError);
+  }, [dkey, qs]);
+  useEffect(() => {
+    setControl(null);
+    if (cid) api.kbPanoramaControl(cid).then(setControl).catch(setError);
+  }, [cid]);
+
+  if (!data) return <Loading error={error} />;
+  const go = (next) => setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
+  const level = cid ? 2 : dkey ? 1 : 0;
+  const t = data.totals;
+  const find = (e) => {
+    e.preventDefault();
+    if (q.trim()) api.kbPanoramaFind(q.trim()).then((r) => setHits(r.hits)).catch(setError);
+  };
+
+  return (
+    <>
+      <PageHeader cap="知识中心 · 有什么" title="知识全景" desc="库里有什么、按什么组织、覆盖到哪些标准；能不能写看健康总览。">
+        <div className="tabs" role="tablist" aria-label="现状或对照某日">
+          {[["now", "现状"], ["asof", "对照某日"]].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={mode === k} className={mode === k ? "on" : undefined} onClick={() => setMode(k)}>{label}</button>
+          ))}
+        </div>
+        {mode === "asof" && <input className="inp" type="date" aria-label="对照日期" value={asOf} onChange={(e) => setAsOf(e.target.value)} />}
+      </PageHeader>
+
+      <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+        <div className="tabs" role="tablist" aria-label="视图">
+          <button type="button" role="tab" aria-selected={view === "ontology"} className={view === "ontology" ? "on" : undefined} onClick={() => setView("ontology")}>统一本体</button>
+          {data.options.products.map((p) => (
+            <button key={p.code} type="button" role="tab" title={p.name} aria-selected={view === "product" && product === p.code}
+              className={view === "product" && product === p.code ? "on" : undefined} onClick={() => { setView("product"); setProduct(p.code); }}>{p.code}</button>
+          ))}
+        </div>
+        <form onSubmit={find} className="row" style={{ gap: 4 }}>
+          <input className="inp" type="search" aria-label="反查" placeholder="找控制项、条目编号或标准条款（如 8.1.4.1）" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button type="submit" className="btn">反查</button>
+        </form>
+        <select className="inp" aria-label="行业" value={industry} onChange={(e) => setIndustry(e.target.value)}>
+          <option value="">行业 全部</option>{data.options.industries.map((x) => <option key={x}>{x}</option>)}
+        </select>
+        <select className="inp" aria-label="地区" value={region} onChange={(e) => setRegion(e.target.value)}>
+          <option value="">地区 全部</option>{Object.entries(data.options.regions).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+
+      {hits && (
+        <section className="pnl pad" aria-label="反查结果">
+          <div className="cap">反查“{q}”：{hits.length} 处</div>
+          <ul className="lst">
+            {hits.map((h) => (
+              <li key={`${h.kind}-${h.control}`}><button type="button" className="btn" onClick={() => go({ domain: h.domain, control: h.control })}>{h.control} {h.name}</button> <span className="sub">{h.label}</span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="kpis">
+        <div className="pnl pad"><div className="kpi-v">{t.items}</div><div className="sub">条目{data.as_of ? `（截至 ${data.as_of}）` : ""}</div></div>
+        <div className="pnl pad"><div className="kpi-v">{t.controls} · {t.checkpoints}</div><div className="sub">控制项 · 检查点</div></div>
+        <div className="pnl pad"><div className="kpi-v">{t.mounted_rate}%</div><div className="sub">已挂到本体{t.unmounted != null && ` · 未挂 ${t.unmounted}`}</div></div>
+        <div className="pnl pad"><div className="kpi-v">+{t.new_30d}</div><div className="sub">近 30 天新增</div></div>
+        <div className="pnl pad"><div className="sub">{Object.entries(t.levels).map(([k, v]) => `${k} ${v}%`).join(" · ")}</div><div className="sub">来源级别</div></div>
+      </div>
+
+      {level > 0 && (
+        <nav className="row sub" aria-label="下钻路径">
+          <button type="button" className="btn" onClick={() => go({})}>知识全景</button>
+          {dkey && <> › <button type="button" className="btn" onClick={() => go({ domain: dkey })}>{domain?.name || dkey}</button></>}
+          {cid && <> › <span className="mono">{cid}</span></>}
+          <span>（{STEP[level]}）</span>
+        </nav>
+      )}
+
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 300px", gap: 12 }}>
+        <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
+          {level === 0 && <Matrix data={data} onDomain={(k) => go({ domain: k })} />}
+          {level === 1 && domain && <DomainView d={domain} onControl={(c) => go({ domain: dkey, control: c })} />}
+          {level === 2 && control && <ControlView c={control} />}
+        </div>
+        <Side data={data} />
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,87 @@
+"""知识全景接口（六期 A141，app/kb/panorama.py；docs/知识中心整体架构.md 第三屏）。全部业务角色只读：
+
+- GET /api/kb/panorama?view=ontology|product&product=&industry=&region=&as_of=：12 域 × 4 层、控制项·检查点、近 30 天新增、
+  映射覆盖、类型构成、90 天累计；totals.unmounted（未挂载数）只给咨询业务负责人、知识专家、知识管理员，顾问不返回；
+- GET /api/kb/panorama/domains/{key}：域下控制项（各层条数、对应条款、用到的产品、近 90 天引用数）；
+- GET /api/kb/panorama/controls/{id}：检查点与条目（编号、标题、层、来源级别、版本、复审日、引用数；不含正文）；
+- GET /api/kb/panorama/find?q=：按控制项、条目编号、标准条款号反查。
+引用数只有计数、不含项目；受限条目对顾问不列标题（同 review.can_view）。
+"""
+from datetime import date
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from ..core.auth import current_user
+from ..core.db import get_db, utcnow
+from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_business, roles_of
+from ..kb import feedback, ontology, reconcile
+from ..kb import panorama as pn
+from ..kb import review as rv
+from ..models import User
+
+router = APIRouter(prefix="/api/kb/panorama", tags=["kb"], dependencies=[Depends(require_business)])
+UNMOUNTED_ROLES = {PROJECT_LEAD, KNOWLEDGE_EXPERT, KNOWLEDGE_ADMIN}
+
+
+def _scope(db: Session, view: str, product: str | None, industry: str | None, region: str | None,
+           as_of: date | None) -> tuple[ontology.Ontology, list[pn.Row], set[str] | None]:
+    onto = ontology.load()
+    in_view = None
+    if view == "product":
+        try:
+            in_view = pn.view_controls(product or "", onto)
+        except (KeyError, ValueError):
+            raise HTTPException(404, "没有这个产品") from None
+    return onto, pn.filter_rows(pn.load_rows(db), industry=industry, region=region, as_of=as_of), in_view
+
+
+def _citations(db: Session) -> dict[str, int]:
+    return {x["doc_id"]: x["citations"] for x in feedback.stats(db, pn.CITE_DAYS)["items"]}
+
+
+@router.get("")
+def get_panorama(view: str = Query("ontology", pattern="^(ontology|product)$"), product: str | None = Query(None, max_length=16),
+                 industry: str | None = Query(None, max_length=32), region: str | None = Query(None, max_length=16),
+                 as_of: date | None = None, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)) -> dict[str, Any]:
+    from ..products import config
+
+    onto, rows, in_view = _scope(db, view, product, industry, region, None)
+    out = pn.aggregate(rows, onto, pn.mappings_doc(), today=utcnow().date(), as_of=as_of, in_view=in_view)
+    if not roles_of(db, user.id) & UNMOUNTED_ROLES:
+        out["totals"].pop("unmounted")
+    cat = config.load()
+    return {**out, "view": view, "product": product if view == "product" else None,
+            "filters": {"industry": industry, "region": region},
+            "options": {"products": [{"code": p.code, "name": p.name} for p in cat.products.values()],
+                        "industries": sorted(cat.industries), "regions": reconcile.REGION_NAMES}}
+
+
+@router.get("/domains/{key}")
+def get_domain(key: str, view: str = Query("ontology", pattern="^(ontology|product)$"),
+               product: str | None = Query(None, max_length=16), industry: str | None = Query(None, max_length=32),
+               region: str | None = Query(None, max_length=16), as_of: date | None = None,
+               db: Session = Depends(get_db)) -> dict[str, Any]:
+    onto, rows, in_view = _scope(db, view, product, industry, region, as_of)
+    out = pn.domain_detail(rows, onto, pn.mappings_doc(), key.upper(), citations=_citations(db), in_view=in_view)
+    if out is None:
+        raise HTTPException(404, "没有这个控制域")
+    return out
+
+
+@router.get("/controls/{cid}")
+def get_control(cid: str, industry: str | None = Query(None, max_length=32), region: str | None = Query(None, max_length=16),
+                as_of: date | None = None, db: Session = Depends(get_db),
+                user: User = Depends(current_user)) -> dict[str, Any]:
+    onto, rows, _ = _scope(db, "ontology", None, industry, region, as_of)
+    out = pn.control_detail(rows, onto, cid.upper(), citations=_citations(db), knowledge=rv.is_knowledge_user(db, user))
+    if out is None:
+        raise HTTPException(404, "没有这个控制项")
+    return out
+
+
+@router.get("/find")
+def find(q: str = Query(..., min_length=1, max_length=64), db: Session = Depends(get_db)) -> dict[str, Any]:
+    return {"q": q, "hits": pn.find(pn.load_rows(db), ontology.load(), pn.mappings_doc(), q)}

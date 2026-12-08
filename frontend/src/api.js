@@ -412,7 +412,11 @@ export const api = {
     request(`/api/admin/users/${encodeURIComponent(username)}/${action}`, { method: "POST" }),
   // ---- 知识服务 ----
   kbMeta: () => request("/api/kb/meta"),
-  kbStats: () => request("/api/kb/stats"),
+  // 六期 A141 知识全景（替代 kbStats 库存统计、kbUsage 使用统计）：qs 由 kbPanorama.js panoramaQuery 生成
+  kbPanorama: (qs = "") => request(`/api/kb/panorama?${qs}`),
+  kbPanoramaDomain: (key, qs = "") => request(`/api/kb/panorama/domains/${encodeURIComponent(key)}?${qs}`),
+  kbPanoramaControl: (cid) => request(`/api/kb/panorama/controls/${encodeURIComponent(cid)}`),
+  kbPanoramaFind: (q) => request(`/api/kb/panorama/find?${new URLSearchParams({ q })}`),
   kbBatches: () => request("/api/kb/batches"),
   kbBatchSources: () => request("/api/kb/batches/sources"),
   kbBatchStart: (body) => request("/api/kb/batches", { method: "POST", body: JSON.stringify(body) }),
@@ -438,7 +442,6 @@ export const api = {
   kbFeedback: (code, target) => request(`/api/projects/${encodeURIComponent(code)}/kb-feedback?${new URLSearchParams(target)}`),
   sendKbFeedback: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/kb-feedback`, { method: "POST", body: JSON.stringify(body) }),
-  kbUsage: (days = 90) => request(`/api/kb-usage?days=${days}`),
   // 六期 A96：opts.client 平台外项目客户代号，opts.gap “补这个”的缺口编号
   kbUpload: (file, opts = {}, onProgress) => {
     const fd = new FormData();
@@ -484,7 +487,6 @@ export const api = {
     return request(`/api/kb/sources/manual-queue/${encodeURIComponent(gapId)}/upload`, { method: "POST", body: fd });
   },
   kbSample: (versionId, decision, comment = "") => request(`/api/kb/versions/${versionId}/sample`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
-  kbDue: (days = 30) => request(`/api/kb/review-due?days=${days}`),
   kbSearch: (params) => request(`/api/kb/search?${new URLSearchParams(Object.entries(params).filter(([, v]) => v))}`),
   // 来源登记表（三期 B16）：列表、登记、状态流转、事件记录
   kbSources: (status = "") => request(`/api/kb/sources${status ? `?status=${encodeURIComponent(status)}` : ""}`),
