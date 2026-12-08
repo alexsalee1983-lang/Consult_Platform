@@ -8,7 +8,7 @@ import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, ce
   parseCellKey, rateTone, reasonText, trendText, versionMarks } from "../kbHealth.js";
 
 // 六期 A64（含 A98）健康总览（docs/知识健康口径v3.3.md 第四节，示意 design/screens/32 A～C）：
-// 首屏一个数（近期可写率，旁附需求已定义率）+ 趋势（口径变更标记、预计日区间）+ 产品 × 12 域热力图 + 行业 / 地域 / 产品筛选；
+// 首屏一个数（可写率，按所选 产品 × 行业 × 地域，没选取默认组合，B78 口径 v3.4；旁附需求已定义率）+ 趋势（口径变更标记、预计日区间）+ 产品 × 12 域热力图 + 行业 / 地域 / 产品筛选；
 // 红线指标异常才出横幅；点格子开右侧抽屉看卡在哪、要人做的、依据条款清单 n/m 与槽位明细、去补。
 // 数据只取 B70 对账（/api/kb/health/overview、/cell），接口报错照实显示错误；示意数据只在演示模式（?demo=1）用并标明。
 // 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识能否支撑差距分析与整改建议。
@@ -19,8 +19,7 @@ const mmdd = (d) => (d || "").slice(5);
 
 function Filters({ d, q, set }) {
   const f = d.filters || {};
-  const recentInd = (f.recent_industries || []).join("、");
-  const recentReg = (f.recent_regions || []).join("、");
+  const def = f.default || {};
   const sel = (key, label, first, opts) => (
     <label className="sub">{label}{" "}
       <select className="sm" aria-label={label} value={q[key] || ""} onChange={(e) => set(key, e.target.value)}>
@@ -31,8 +30,8 @@ function Filters({ d, q, set }) {
   );
   return (
     <div className="row" style={{ gap: 10, flexWrap: "wrap" }} aria-label="筛选">
-      {sel("industry", "行业", recentInd ? `近期涉及 · ${recentInd}` : "近期涉及", f.industries)}
-      {sel("region", "地域", recentReg ? `近期涉及 · ${recentReg}` : "近期涉及", f.regions)}
+      {sel("industry", "行业", def.industry ? `默认 · ${def.industry}` : "默认", f.industries)}
+      {sel("region", "地域", def.region ? `默认 · ${def.region}` : "默认", f.regions)}
       {sel("product", "产品", "全部", f.products)}
     </div>
   );
@@ -197,7 +196,8 @@ export default function KbHealthOverview({ fill = false }) {
   const domName = Object.fromEntries(d.domains.map((x) => [x.key, x.name]));
   const undefinedCells = d.cells.reduce((n, r) => n + d.domains.filter((x) => cellState(r.domains[x.key]) === "undefined").length, 0);
   const a = d.applied || {};
-  const tone = rateTone(d.recent_writable_rate);
+  const tone = rateTone(d.writable_rate);
+  const combo = d.combo || {};
 
   return (
     <>
@@ -211,10 +211,10 @@ export default function KbHealthOverview({ fill = false }) {
           <Filters d={d} q={q} set={update} />
           {d.mock && <span className="chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
         </div>
-        <div className="sub">可写率（按近期 {d.recent?.projects ?? 0} 个项目、{d.recent?.opportunities ?? 0} 个业务机会各自的行业与地域计算）</div>
+        <div className="sub">可写率（{[combo.product, combo.industry, combo.region].filter(Boolean).join(" × ")}{combo.is_default ? "，默认组合" : ""}）</div>
         <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="可写率">
           <span className="kpi-v" style={{ fontSize: 40, color: tone ? `var(--${tone})` : undefined }}>
-            {d.recent_writable_rate == null ? "—" : `${d.recent_writable_rate}%`}</span>
+            {d.writable_rate == null ? "—" : `${d.writable_rate}%`}</span>
           <span style={{ color: "var(--tx2)" }}>{trendText(d.trend)}</span>
           <span className="sub" style={{ borderLeft: "1px solid var(--ln2)", paddingLeft: 10 }}>需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>
         </div>
@@ -257,7 +257,7 @@ export default function KbHealthOverview({ fill = false }) {
           <span className="legend hc-r hc-x">不能写</span>
           <span className="legend hc-n">需求未定义 {undefinedCells} 格</span>
           <span>· 大字 = 可写章节 / 影响章节，角标 = 原因（没有 / 过时 / 不可信 / 找不到）；格内不打分，百分比只在行头与顶部汇总</span>
-          <span>· 当前筛选：{a.industry || "近期涉及"} · {a.region || "近期涉及"} · {a.product || "全部"}</span>
+          <span>· 当前筛选：{a.industry || "默认"} · {a.region || "默认"} · {a.product || "全部"}</span>
         </div>
         <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
           可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>

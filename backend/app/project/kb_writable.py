@@ -25,13 +25,13 @@ from ..models import Deliverable, KbItem, KbVersion, Project, ProjectConfig
 RULE = "kb_blocked"
 WEAK_RULE = "kb_weak"
 DIMENSION = "知识可写"
-JURISDICTION = "CN"                    # 项目暂无辖区字段，同 reconcile.recent_contexts
+JURISDICTION = "CN"                    # 项目暂无辖区字段，按中国大陆
 STATUS_LABEL = {"writable": "可写", "weak": "把握不大", "blocked": "⛔不能写", "grey": "需求未定义"}
 LAYER_OF = {t: layer for layer, types in meta.KNOWLEDGE_LAYERS.items() for t in types}
 
 
 def context(db: Session, p: Project) -> tuple[str, str, str]:
-    """项目的 产品、行业（别名归一）、地域；口径同 reconcile.recent_contexts。"""
+    """项目的 产品、行业（别名归一）、地域（立项预检按本项目组合当场对账，口径 v3.4 X21）。"""
     from ..services.indicators_v4 import _industry_of
 
     prod = db.scalar(select(ProjectConfig.product).where(ProjectConfig.project_id == p.id))

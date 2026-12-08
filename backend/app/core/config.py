@@ -237,6 +237,9 @@ class Settings(BaseSettings):
     # ---- 备份（scripts/backup.sh 读同一个 .env 值）----
     # 备份保留天数：超过的备份自动删除；删除记录据此写明“备份中的副本最迟清除日”（完成日 + 天数）。
     backup_keep_days: int = 30
+    # 六期 B78（X21）：知识健康总览默认组合“产品 × 行业 × 地域”，业务负责人在平台设置（规则与阈值）里改；
+    # 留空取 knowledge/controls/health_rules_v1.yaml 的 reconcile.default_combo（r1：SOC × 银行 × 中国大陆）
+    kb_health_default_combo: str = ""
 
     # ---- 登录与会话 ----
     session_backend: str = "redis"          # redis；memory 只用于单元测试，生产环境拒绝启动
