@@ -68,6 +68,7 @@ def test_pptx_builtin_slides_notes_sources_and_audit(proj):
     r = c.get(_url(code))
     prs = _pptx(r)
     assert "%E8%8D%89%E7%A8%BF" in r.headers["content-disposition"] and ".pptx" in r.headers["content-disposition"]
+    assert "%E2%91%AB" in r.headers["content-disposition"] and "-D4-" not in r.headers["content-disposition"]  # ⑫，#920
     slides = list(prs.slides)
     texts = [_slide_text(s) for s in slides]
     assert code in texts[0] and "D4" in texts[0]                                   # 封面

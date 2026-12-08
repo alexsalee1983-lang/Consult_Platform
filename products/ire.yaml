@@ -6,6 +6,9 @@ domain: RES
 status: ready
 expert_review: pending   # 公开方法版 v0，待专家复核
 modules: [GFYL, HYJG]
+# 覆盖的统一域（#903，#905 第 6 项）：knowledge/controls/domains_v1.yaml 的 key，等于本产品控制项的统一主域；
+# 健康热力格里不在此列的域标“不适用”（不计分母），在此列而没有新格式槽位的才是“需求未定义”。
+unified_domains: [GOV, AST, NET, IAM, DAT, MON, IRR, BCR, SUP]
 deliverables:
 - code: D1
   title: 启动包
@@ -158,7 +161,7 @@ chain:
   - {id: d4-ch3-gld, chapter: IRE.D4.ch3, type: GLD, query: 黄金样例 IRE D4 根本原因分析, need: 1, required: false, expert_review: pending, checkpoint: IRE.INC.03, layer: 实践, scope: {industries: [通用]}}
   - {id: d4-ch4-method, chapter: IRE.D4.ch4, type: MTD, query: 检测差距 响应差距 恢复 治理 差距优先级, need: 3, required: false, expert_review: pending, checkpoint: IRE.GOV.01, layer: 方法, scope: {industries: [通用]}}
   - {id: d4-ch4-src, chapter: IRE.D4.ch4, type: SRC, query: 网络安全法 网络安全事件 报告 时限 分级 条款, need: 2, required: false, expert_review: pending, checkpoint: IRE.RPT.02, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
-  - {id: d4-ch4-ref, chapter: IRE.D4.ch4, type: REF, query: 网络安全事件报告 分级 时限 行业监管 依据解读, need: 3, required: false, expert_review: pending, checkpoint: IRE.GOV.03, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch4-ref, chapter: IRE.D4.ch4, type: SRC, query: 网络安全事件报告 分级 时限 行业监管 条款, need: 3, required: false, expert_review: pending, checkpoint: IRE.GOV.03, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
   - {id: d4-ch5-method, chapter: IRE.D4.ch5, type: MTD, query: 整改建议方向 措施分层 优先级, need: 1, required: false, expert_review: pending, checkpoint: IRE.GOV.04, layer: 方法, scope: {industries: [通用]}}
   - {id: d4-ch5-gld, chapter: IRE.D4.ch5, type: GLD, query: 黄金样例 IRE D4 整改建议方向, need: 1, required: false, expert_review: pending, checkpoint: IRE.GOV.04, layer: 实践, scope: {industries: [通用]}}
 - key: design
@@ -183,13 +186,13 @@ chain:
   instruction: 任务：交付链第 {number} 步。根据下面的整改设计，起草 D6 应急预案与处置剧本包：网络安全事件应急预案（组织与职责、事件分级、报告与通报流程和时限、响应程序、恢复与总结），针对本次事件类型和整改设计列出的处置剧本（触发条件、研判、遏制、根除、恢复、通报各步谁做什么、留什么记录），演练计划和记录表单，最后一章写落地风险提示。部门名称只用整改设计和事实清单里出现过的，客户实际部门或已有预案不清楚时发“范围确认”确认卡，不编造部门；引用依据只用知识库检索结果；不写具体利用方法。
   # 五期 C25 槽位规格 v0（公开方法版，开发线 2 起草，与 SOC 同口径，逐条待 zj2 勾选）；章号同本交付件 outline，全部 required: false。
   slots:
-  - {id: d6-ch1-ref, chapter: IRE.D6.ch1, type: REF, query: 网络安全事件分级 事件报告 法定义务, need: 2, required: false, expert_review: pending, checkpoint: IRE.GOV.03, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d6-ch1-ref, chapter: IRE.D6.ch1, type: SRC, query: 网络安全事件分级 事件报告 法定义务 条款, need: 2, required: false, expert_review: pending, checkpoint: IRE.GOV.03, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
   - {id: d6-ch1-src, chapter: IRE.D6.ch1, type: SRC, query: 网络安全法 网络安全事件应急预案 条款, need: 2, required: false, expert_review: pending, checkpoint: IRE.RSP.01, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
   - {id: d6-ch1-gld, chapter: IRE.D6.ch1, type: GLD, query: 黄金样例 IRE D6 网络安全事件应急预案, need: 1, required: false, expert_review: pending, checkpoint: IRE.RSP.01, layer: 实践, scope: {industries: [通用]}}
   - {id: d6-ch1-bnk, chapter: IRE.D6.ch1, type: MTD, query: 银行 金融监管 事件报告 时限 报送 流程, need: 1, required: false, expert_review: pending, checkpoint: IRE.BNK.03, layer: 方法, scope: {industries: [银行]}}
   - {id: d6-ch1-pwr, chapter: IRE.D6.ch1, type: MTD, query: 电力 安全事件 分级 报告 调度 流程, need: 1, required: false, expert_review: pending, checkpoint: IRE.PWR.03, layer: 方法, scope: {industries: [电力]}}
   - {id: d6-ch2-method, chapter: IRE.D6.ch2, type: MTD, query: 处置剧本设计 触发条件 遏制 根除 恢复, need: 2, required: false, expert_review: pending, checkpoint: IRE.RSP.02, layer: 方法, scope: {industries: [通用]}}
-  - {id: d6-ch2-ref, chapter: IRE.D6.ch2, type: REF, query: NIST 事件响应生命周期 证据留存, need: 1, required: false, expert_review: pending, checkpoint: IRE.RSP.04, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d6-ch2-ref, chapter: IRE.D6.ch2, type: SRC, query: 等级保护 事件处置 证据留存 事件报告 条款, need: 1, required: false, expert_review: pending, checkpoint: IRE.RSP.04, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
   - {id: d6-ch2-gld, chapter: IRE.D6.ch2, type: GLD, query: 黄金样例 处置剧本 勒索软件 数据泄露, need: 1, required: false, expert_review: pending, checkpoint: IRE.RSP.02, layer: 实践, scope: {industries: [通用]}}
   - {id: d6-ch3-method, chapter: IRE.D6.ch3, type: MTD, query: 桌面推演 演练计划 记录表单, need: 2, required: false, expert_review: pending, checkpoint: IRE.GOV.02, layer: 方法, scope: {industries: [通用]}}
   - {id: d6-ch3-obj, chapter: IRE.D6.ch3, type: OBJ, query: 不想演练 跳过演练, need: 1, required: false, expert_review: pending, checkpoint: IRE.GOV.02, layer: 实践, scope: {industries: [通用]}}

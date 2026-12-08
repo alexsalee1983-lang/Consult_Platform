@@ -100,7 +100,7 @@ export default function SelfEval({ code, packs }) {
         平台不对外发信，只记发出时间；到期前一天、当天提醒你，逾期 2 天升级项目经理。答卷在本机解密，口令不上传。
       </div>
       {error && <div className="err sub">{error}</div>}
-      {ok && <div className="sub" style={{ color: "var(--ok)" }}>{ok}</div>}
+      {ok && <div className="sub ok-msg">{ok}</div>}
       {extras.length > 0 && (
         <div className="sub">
           <span className="cap">备注与表外内容（未入答案池，请判断是否在调研助手代录或现场追问）</span>
@@ -108,7 +108,7 @@ export default function SelfEval({ code, packs }) {
         </div>
       )}
 
-      {packs.length === 0 ? <span className="sub">先发布 D2 调研包，再从调研包拆出客户自评包。</span> : (
+      {packs.length === 0 ? <span className="sub">先发布调研包，再从调研包拆出客户自评包。</span> : (
         <div className="row" style={{ flexWrap: "wrap" }}>
           <label className="sub">调研包
             <select className="inp" value={packCode} onChange={(e) => setForm({ ...form, pack: e.target.value })}>

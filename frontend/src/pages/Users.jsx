@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TopBar } from "../components/common.jsx";
+import { EmptyState } from "../components/kit.jsx";
 
 // 网页上能授予的角色：安全审计员由单独任命，只能在服务器命令行授予（三权分立）
 const BUSINESS = ["consultant", "project_lead", "knowledge_expert", "knowledge_admin"];
@@ -111,7 +112,7 @@ function CreateForm({ onCreated, onCancel }) {
           <label className="field" style={{ minWidth: 220 }}>
             <span>用户名（字母开头，可含数字 . _ -）</span>
             <input value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value.trim() }))} autoFocus required />
-            {form.username && !validName && <span className="sub" style={{ color: "var(--crim)" }}>用户名格式不对</span>}
+            {form.username && !validName && <span className="sub err">用户名格式不对</span>}
           </label>
           <label className="field" style={{ minWidth: 220 }}>
             <span>姓名</span>
@@ -142,6 +143,21 @@ function Status({ u }) {
   );
 }
 
+// 六期 A158：按状态筛选
+const STATUS_FILTER = [
+  ["", "全部状态"], ["active", "启用"], ["disabled", "已停用"], ["locked", "已锁定"], ["inactive", "长期未登录"],
+];
+const STATUS_TEST = {
+  active: (u) => u.is_active, disabled: (u) => !u.is_active, locked: (u) => u.locked, inactive: (u) => u.inactive,
+};
+
+function matches(u, { q, role, status }) {
+  const kw = q.trim().toLowerCase();
+  if (kw && !`${u.username} ${u.display_name || ""}`.toLowerCase().includes(kw)) return false;
+  if (role && !u.roles.includes(role)) return false;
+  return !status || STATUS_TEST[status](u);
+}
+
 const CONFIRM = {
   disable: (u) => `停用 ${u.display_name}（${u.username}）？该账号会立即退出登录，之后无法登录。`,
   "reset-password": (u) => `为 ${u.display_name}（${u.username}）生成新的初始口令？原口令立即失效，账号会退出登录。`,
@@ -150,14 +166,20 @@ const CONFIRM = {
 
 export default function Users() {
   const { user: me } = useAuth();
-  const [users, setUsers] = useState([]);
+  const [users, setUsers] = useState(null);   // null = 加载中；[] = 真没有（A158）
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState({ q: "", role: "", status: "" });
   const [creating, setCreating] = useState(false);
   const [cred, setCred] = useState(null);
   const [editing, setEditing] = useState(null);   // { username, roles }
   const [busy, setBusy] = useState("");
 
-  const load = useCallback(() => api.adminUsers().then(setUsers).catch((e) => setError(e.message)), []);
+  const load = useCallback(() => api.adminUsers()
+    .then((rows) => { setUsers(rows); setLoadError(""); })
+    .catch((e) => setLoadError(e.message)), []);
+  const retry = () => { setLoadError(""); setUsers(null); load(); };
+  const shown = (users || []).filter((u) => matches(u, filter));
   useEffect(() => { load(); }, [load]);
 
   async function act(u, action) {
@@ -207,13 +229,36 @@ export default function Users() {
           你不能修改自己的角色或停用自己。所有操作都写入审计日志。
         </div>
         {error && <div className="err" role="alert">{error}</div>}
-        <div style={{ overflowX: "auto" }}>
+        {users?.length > 0 && (
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            <input aria-label="按姓名或用户名筛选" placeholder="按姓名或用户名筛选" value={filter.q}
+              onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))} />
+            <select aria-label="按角色筛选" value={filter.role} onChange={(e) => setFilter((f) => ({ ...f, role: e.target.value }))}>
+              <option value="">全部角色</option>
+              {[...BUSINESS, SYS_ADMIN, AUDITOR].map((r) => <option key={r} value={r}>{ROLE_NAMES[r]}</option>)}
+            </select>
+            <select aria-label="按状态筛选" value={filter.status} onChange={(e) => setFilter((f) => ({ ...f, status: e.target.value }))}>
+              {STATUS_FILTER.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+            </select>
+            <span className="sub">共 {users.length} 人{shown.length !== users.length && `，筛出 ${shown.length} 人`}</span>
+          </div>
+        )}
+        {loadError && (
+          <div className="err row" role="alert">
+            用户列表加载失败：{loadError}
+            <button type="button" className="btn sm" onClick={retry}>重试</button>
+          </div>
+        )}
+        {!users && !loadError && <div className="sub">加载中……</div>}
+        {users?.length === 0 && <EmptyState title="还没有用户">点右上角“＋ 新建用户”建第一个账号。</EmptyState>}
+        {users?.length > 0 && shown.length === 0 && <EmptyState title="没有符合筛选条件的用户">换个姓名、角色或状态再试。</EmptyState>}
+        {shown.length > 0 && <div style={{ overflowX: "auto" }}>
           <table className="tbl">
             <thead>
               <tr><th>用户名</th><th>姓名</th><th>系统角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr>
             </thead>
             <tbody>
-              {users.map((u) => {
+              {shown.map((u) => {
                 const self = u.username === me?.username;
                 const auditor = u.roles.includes(AUDITOR);
                 const locked = self || auditor;
@@ -226,7 +271,7 @@ export default function Users() {
                     <td>{u.display_name}</td>
                     <td>
                       <span className="row" style={{ gap: 4, flexWrap: "wrap" }}>
-                        {u.roles.map((r) => <span key={r} className={`chip ${r === AUDITOR || r === SYS_ADMIN ? "c-v" : "c-c"}`}>{ROLE_NAMES[r] || r}</span>)}
+                        {u.roles.map((r) => <span key={r} className={`chip ${r === AUDITOR || r === SYS_ADMIN ? "c-n" : "c-c"}`}>{ROLE_NAMES[r] || r}</span>)}
                         {u.roles.length === 0 && <span className="sub">未分配</span>}
                       </span>
                     </td>
@@ -261,10 +306,9 @@ export default function Users() {
                   ),
                 ];
               })}
-              {users.length === 0 && !error && <tr><td colSpan={6} className="sub">加载中……</td></tr>}
             </tbody>
           </table>
-        </div>
+        </div>}
       </section>
     </>
   );

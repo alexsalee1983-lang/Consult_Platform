@@ -73,14 +73,17 @@ export function trendText(trend) {
   return `${head} · ${dir}，预计 ${trend.eta}到 ${trend.target}%`;
 }
 
-// 口径变更标记：相邻两点规则版本不同，在后一点打标记，不与真实进步混淆
+// 口径变更标记：相邻两点规则版本或本体版本（B76，前一点有记录才算）不同，在后一点打标记，不与真实进步混淆
 export function versionMarks(points) {
   const out = [];
   (points || []).forEach((p, i) => {
     const prev = points[i - 1];
-    if (prev && prev.rules_version !== p.rules_version) {
-      out.push({ date: p.date, from: prev.rules_version, to: p.rules_version, at: points.length > 1 ? i / (points.length - 1) : 0, note: p.note || "" });
-    }
+    if (!prev) return;
+    const rc = prev.rules_version !== p.rules_version;
+    const oc = !!(prev.ontology_version && p.ontology_version && prev.ontology_version !== p.ontology_version);
+    if (!rc && !oc) return;
+    const lab = (x) => [rc && x.rules_version, oc && `本体 ${x.ontology_version}`].filter(Boolean).join(" ");
+    out.push({ date: p.date, from: lab(prev), to: lab(p), at: points.length > 1 ? i / (points.length - 1) : 0, note: p.note || "" });
   });
   return out;
 }
@@ -175,7 +178,7 @@ export function mockCell({ product, domain, industry = "", region = "" }) {
   }
   return {
     mock: true, product, domain, scope, state,
-    chapters: ["D4 第 3 章", "D5 第 2 章"],
+    chapters: ["差距分析报告 第 3 章", "目标方案 第 2 章"],
     needed_by: state === "blocked" ? "BANK-A 12-15 立项要用" : "",
     reasons: state === "writable" ? {} : state === "weak" ? { upcoming: 1 } : { missing: 2, untrusted: 1, upcoming: 1 },
     other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 商机" }],

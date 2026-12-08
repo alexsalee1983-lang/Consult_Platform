@@ -58,7 +58,7 @@ test("运行与审计按角色列页面", () => {
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(labels(["consultant"])).toEqual([]);
   expect(labels(["consultant", "project_lead"])).toEqual(["质量事件", "指标看板", "投毒处置"]);   // A92 负责人看到的是处置工作页
-  expect(labels(["security_auditor"])).toEqual(["审计日志"]);
+  expect(labels(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）"]);   // A166 审计员只读
   expect(labels(["knowledge_admin"])).toEqual(["入库批次", "投毒处置", "来源与采集"]);   // #696 投毒上报并入处置页
   expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源与采集"]);
 });
@@ -263,4 +263,21 @@ test("六期 B57 尚未校准、无待审建议时只显示状态，不给入口
   const line = c.querySelector('[aria-label="试写校准"]');
   expect(line.textContent).toBe("上次校准：尚未校准 · 无待审建议");
   expect(line.querySelector("a")).toBeNull();
+});
+
+test("六期 A91（F11/F12）：顾问、项目经理从项目行点开只到格子状态抽屉，不出采集、投料箱等去补链接", async () => {
+  for (const [r, links] of [[["consultant"], 0], [["knowledge_admin"], 1]]) {
+    roles = r;
+    const c = await render(<KbHealth />, "/kb/health?demo=1&cell=SOC:GOV");
+    await tick(); await tick();
+    const dr = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
+    // 54-v4 F11/F12：顾问、项目经理只看状态与受影响章节，不出条款与槽位明细
+    if (links) expect(dr.textContent).toContain("依据条款清单");
+    else { expect(dr.textContent).toContain("受影响章节"); expect(dr.textContent).not.toContain("依据条款清单"); }
+    expect(dr.querySelectorAll('a[href="/kb/sources"], a[href="/kb/intake"]').length > 0).toBe(links > 0);
+    expect(!!dr.querySelector('[aria-label="去补"]')).toBe(links > 0);
+    act(() => root.unmount()); el.remove();
+  }
+  roles = ["consultant"];
+  await render(<KbHealth />, "/kb/health");
 });
