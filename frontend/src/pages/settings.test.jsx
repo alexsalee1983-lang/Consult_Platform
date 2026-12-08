@@ -29,7 +29,6 @@ async function render(node, path = "/") {
   return el;
 }
 afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); });
-const texts = (c, sel) => [...c.querySelectorAll(sel)].map((x) => x.textContent);
 const labels = (r) => platformSettingsFor({ roles: r }).map((p) => p.label);
 
 test("A88 平台设置按角色显示", () => {
