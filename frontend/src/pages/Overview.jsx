@@ -7,6 +7,7 @@ import Drawer from "../components/Drawer.jsx";
 import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
 import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
+import { EmptyState } from "../components/kit.jsx";
 
 // 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
 // ① 顶部一行（进度环只留左栏项目卡，五期 A51）：第 N 周 · 阶段、过关口还差几件、按期 / 预警；② 关口进度线（按产品配置，点关口跳对应页）；
@@ -210,7 +211,7 @@ export default function Overview({ code, focus }) {
             <ul className="lst" style={{ gap: 4, marginTop: 6 }}>
               {gl.filter((g) => g.state === "ok").map((g) => <li key={g.id} className="sub">✓ {g.name}关口已过</li>)}
               {(p.deliverables || []).filter((d) => d.status === "signed").map((d) => <li key={d.code} className="sub">✓ {d.code} {d.title} 已签署</li>)}
-              {!gl.some((g) => g.state === "ok") && !(p.deliverables || []).some((d) => d.status === "signed") && <li className="sub">还没有完成的关口或交付件</li>}
+              {!gl.some((g) => g.state === "ok") && !(p.deliverables || []).some((d) => d.status === "signed") && <li><EmptyState title="还没有完成的关口或交付件">去“我的任务”处理当前关口的待办。</EmptyState></li>}
             </ul>
           </section>
         </aside>
