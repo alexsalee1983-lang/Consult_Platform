@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import DataError
 
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
-                  tasks, workbench, kb, kb_batches, kb_feedback, kb_items, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
+                  tasks, kb, kb_batches, kb_feedback, kb_items, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
 from .api import panorama   # 四期 A25①
 from .api import survey_prep as survey_prep_api   # 六期 A105
 from .api import agent_activity   # 四期 A29
@@ -25,6 +25,7 @@ from .api import closing_report as closing_report_api   # 六期 A118 D8 结项�
 from .api import kickoff_pack as kickoff_pack_api   # 六期 A102 启动包会前版
 from .api import pm_line as pm_line_api   # 六期 A122 项目管理横线
 from .api import d4_midterm as d4_midterm_api   # 六期 A113 D4 工作页与中期汇报
+from .api import plan_d5d7 as plan_d5d7_api   # 六期 A115 目标方案与实施路线图
 from .api import profile as profile_api   # 五期 A56
 from .api import deliverable_files as deliverable_files_api   # 五期 A61
 from .api import policy_pack as policy_pack_api   # 六期 A116 D6 制度包清单页
@@ -99,7 +100,6 @@ app.include_router(auth.router)
 app.include_router(projects.router)
 app.include_router(portfolio.router)
 app.include_router(indicators.router)
-app.include_router(workbench.router)
 app.include_router(panorama.router)
 app.include_router(agent_activity.router)
 app.include_router(deletions.router)
@@ -142,6 +142,7 @@ app.include_router(materials_api.router)
 app.include_router(kickoff_pack_api.router)
 app.include_router(pm_line_api.router)
 app.include_router(d4_midterm_api.router)
+app.include_router(plan_d5d7_api.router)
 app.include_router(profile_api.router)
 app.include_router(deliverable_files_api.router)
 app.include_router(policy_pack_api.router)

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Navigate, useLocation } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { api, setCsrfToken, setUnauthorizedHandler } from "./api.js";
 
 const AuthContext = createContext(null);
@@ -63,7 +63,7 @@ export function hasRole(user, role) {
   return (user?.roles || []).includes(role);
 }
 
-// 知识专家、知识管理员：能看审批队列、知识地图，能编辑和审核知识条目
+// 知识专家、知识管理员：能进知识中心（健康总览、投料箱），能编辑和认可知识条目
 export function isKnowledge(user) {
   return hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
 }
@@ -132,7 +132,18 @@ export function RequireAuditor({ children }) {
 // 业务页面：系统管理员、安全审计员、未分配角色的账号看到说明，而不是报错
 export function RequireBusiness({ children }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   if (hasBusinessRole(user)) return children;
+  // 54-v4 P21（#962）：审计员没有“我的任务”，给按页名的无权限页并指回审计日志
+  if (isAuditor(user) && pathname === "/my-tasks") return (
+    <section className="pnl pad" aria-label="无权限">
+      <h1 className="h1">我的任务</h1>
+      <div className="sub" style={{ fontSize: 13 }}>
+        这个角色看不到本页（《平台整体设计总成》2.1 左栏按角色）。安全审计员不承接业务任务，审计事项在“审计日志”里查看。
+        {" "}<Link to="/audit">去审计日志</Link>
+      </div>
+    </section>
+  );
   const roles = (user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、");
   return (
     <section className="pnl pad" aria-label="无业务权限">

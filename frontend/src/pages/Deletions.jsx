@@ -138,7 +138,7 @@ export default function Deletions() {
               <div className="row" style={{ flexWrap: "wrap" }}>
                 <span className="mono">{d.project_code}</span>
                 <span className={`chip ${st.cls}`}>{st.label}</span>
-                <span className="chip c-n">{d.tier === "strict" ? "严格档" : "标准档"}</span>
+                <span className={`chip ${d.tier === "strict" ? "c-v" : "c-n"}`}>{d.tier === "strict" ? "严格档" : "标准档"}</span>
                 <span className="sub">{DELETION_KIND[d.kind]} · 发起 {d.requested_by === "platform" ? "平台" : d.requested_by}
                   · 应完成 {d.due_by}</span>
                 {d.overdue && <span className="chip c-r">已逾期</span>}

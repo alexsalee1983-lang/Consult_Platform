@@ -189,15 +189,51 @@ def _sampled(up: KbUpload, rate: float) -> bool:
     return rate >= 1 or (rate > 0 and int((up.sha256 or "0")[:8].ljust(8, "0"), 16) / 0xFFFFFFFF < rate)
 
 
+def _holds(up: KbUpload, report: KbDeidReport) -> list[str]:
+    """不能自动通过的原因（规则 + 脱敏 Agent + 工具，不看抽检和开关）；空 = 干净。只出类别和已去原文的事项。"""
+    out: list[str] = []
+    if report.agent_status != "ok":
+        out.append(f"脱敏审查 Agent {'未复查' if report.agent_status == 'skipped' else '复查失败'}"
+                   + (f"（{report.agent_note}）" if report.agent_note else ""))
+    if report.conclusion != "通过" or report.risk_level != "低":
+        out.append(f"审查结论“{report.conclusion or '无'}”、风险{report.risk_level or '未定'}")
+    if report.combination_risks:
+        out.append(f"组合识别风险 {len(report.combination_risks)} 项")
+    if report.manual_items:
+        items = "；".join(str(x)[:80] for x in report.manual_items[:2])
+        out.append(f"需人工确认 {len(report.manual_items)} 项：{items}")
+    if not out:
+        conf = json.loads(storage.get(AREA, up.parsed_key)).get("ocr_confidence")
+        if conf is not None and conf < get_settings().kb_ocr_min_confidence:
+            out.append("文字识别置信度低")
+    return out
+
+
 def _clean(up: KbUpload, report: KbDeidReport) -> bool:
     """规则 + 脱敏 Agent + 工具都干净（不看抽检）。"""
+    if not get_settings().kb_deid_auto_pass or report.status != PENDING:
+        return False
+    return not _holds(up, report)
+
+
+def pending_reason(up: KbUpload, report: KbDeidReport | None) -> str:
+    """#906：去标识为什么停在待确认（投料列表、例外卡写明），不含原文。"""
+    if up.status != "deid_pending" or report is None:
+        return ""
     s = get_settings()
-    if not s.kb_deid_auto_pass or report.status != PENDING or report.conclusion != "通过" or report.risk_level != "低":
-        return False
-    if report.agent_status != "ok" or report.combination_risks or report.manual_items:
-        return False
-    conf = json.loads(storage.get(AREA, up.parsed_key)).get("ocr_confidence")
-    return conf is None or conf >= s.kb_ocr_min_confidence
+    if report.status == OWNER_PENDING:
+        return "知识管理员已通过；例外涉及客户或机构，待咨询业务负责人批准"
+    if not s.kb_deid_auto_pass:
+        return "已关闭自动通过（KB_DEID_AUTO_PASS=false），逐份人工确认"
+    holds = _holds(up, report)
+    if holds:
+        return "未自动通过：" + "；".join(holds)
+    if report.created_by != up.uploaded_by:
+        return "补充替换词重跑后的报告不自动通过，需知识管理员确认"
+    if _sampled(up, s.kb_deid_sample_rate):
+        return (f"机器结论干净，被随机抽检（比例 {s.kb_deid_sample_rate:.0%}）；"
+                f"确认无误即通过，{s.kb_deid_sample_keep_days} 天内未检按机器结论通过")
+    return "等待后台处理"
 
 
 def auto_pass_ok(up: KbUpload, report: KbDeidReport) -> bool:

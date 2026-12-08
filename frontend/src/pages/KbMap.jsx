@@ -25,11 +25,12 @@ export default function KbMap({ embed = false, knowledge = true }) {
   const meta = useKbMeta();
   const [s, setS] = useState(null);
   const [due, setDue] = useState([]);
+  const [dueError, setDueError] = useState("");
   const [error, setError] = useState(null);
 
   useEffect(() => {
     api.kbStats().then(setS).catch(setError);
-    if (knowledge) api.kbDue(30).then(setDue).catch(() => setDue([]));
+    if (knowledge) api.kbDue(30).then(setDue).catch((e) => setDueError(e.message));   // A158：失败不当成“没有到期”
   }, [knowledge]);
 
   if (!s || !meta) return <Loading error={error} />;
@@ -42,7 +43,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
       {!embed && <TopBar cap="知识 · 按服务产品" title="知识地图与健康" />}
       <div className="kpis">
         <Kpi cap="已发布条目" value={s.published} sub={sources} />
-        <Kpi cap="待审 / 草稿" value={`${s.in_review} / ${s.drafts}`} sub="在审批队列处理" color="var(--amber)" />
+        <Kpi cap="待审 / 草稿" value={`${s.in_review} / ${s.drafts}`} sub="需要认可的进我的任务" color="var(--amber)" />
         <Kpi cap="待复审" value={s.review_due_30d} sub={`已到期 ${s.review_due} 条 · 30 天内到期`} color={s.review_due ? "var(--crim)" : "var(--tx)"} />
         <Kpi cap="30 天零命中检索" value={s.zero_hit_searches_30d} sub={`共 ${s.searches_30d} 次检索 · 知识库答不上的问题`} />
       </div>
@@ -106,7 +107,8 @@ export default function KbMap({ embed = false, knowledge = true }) {
                   <span className={`chip ${v.review_date < new Date().toISOString().slice(0, 10) ? "c-r" : "c-a"}`}>{v.review_date}</span>
                 </li>
               ))}
-              {due.length === 0 && <li className="sub">30 天内没有到期的条目</li>}
+              {dueError && <li className="err" role="alert">待复审清单加载失败：{dueError}</li>}
+              {!dueError && due.length === 0 && <li className="sub">30 天内没有到期的条目</li>}
             </ul>
           </section>}
           <FeedbackHealth f={s.feedback} />

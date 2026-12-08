@@ -47,8 +47,9 @@ def test_slot_spec_validation():
 
 
 def test_snapshot_without_slots_is_unchanged():
-    snap = config.compose_codes("DSM")   # DSM 未写槽位（SOC 自 C10、IRE 自五期 C25 起有槽位）
-    assert all("slots" not in s for s in snap["chain"])
+    snap = config.compose_codes("DSM")   # 五个产品六期 #903 起都写了槽位：去掉槽位模拟旧快照
+    for s in snap["chain"]:
+        s.pop("slots", None)
     assert all(s.slots == () for s in runs.chain_of(snap))
 
 

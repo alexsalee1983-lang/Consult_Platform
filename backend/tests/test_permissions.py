@@ -71,8 +71,6 @@ MATRIX = [
     (("GET", "/api/agent-md/report-writer/versions", None), (403, 403, 200, 403, 403)),
     (("GET", "/api/agent-md/report-writer/versions/000000000000", None), (403, 403, 404, 403, 403)),
     (("POST", "/api/agent-md/report-writer/unpin", {"reason": "权限矩阵"}), (403, 403, 404, 403, 403)),
-    # 工作台：业务角色可用，只汇总本人能看到的待办
-    (("GET", "/api/workbench", None),                   (200, 200, 403, 403, 403)),
     # 我的任务（三期 B17②）：业务角色可用；退回不在本人待办里的对象 404，无业务角色 403
     (("GET", "/api/my-tasks", None),                    (200, 200, 403, 403, 403)),
     # 我的任务“全组”（五期 A64③）：只给知识专家 / 知识管理员（200 在 test_my_tasks_group 里测）
@@ -84,9 +82,6 @@ MATRIX = [
                                                         (403, 403, 403, 403, 403)),
     # 专家工作台（四期 B23①②）：只给知识专家（200 在 test_expert_bench 里测），矩阵里的角色全部 403
     (("GET", "/api/expert-bench/cards", None),          (403, 403, 403, 403, 403)),
-    (("GET", "/api/expert-bench/templates", None),      (403, 403, 403, 403, 403)),
-    (("POST", "/api/expert-bench/fill", {"template": "practice", "fill": {"how": "示范"}}),
-                                                        (403, 403, 403, 403, 403)),
     (("POST", "/api/expert-bench/cards/999999/answer", {"answers": [{"id": "keep", "choice": "yes"}]}),
                                                         (403, 403, 403, 403, 403)),
     (("POST", "/api/expert-bench/deid-preview", {"texts": {"how": "示范"}}),
@@ -336,7 +331,6 @@ MATRIX = [
     (("POST", "/api/extraction/questions/1/answer", {"body": "x"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/extraction/questions/1/skip", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/extraction/questions/1/endorse", None), (403, 403, 403, 403, 403)),   # 五期 B46
-    (("GET", "/api/extraction/stats", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/export?format=pptx", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/deliverables/D2/outline", OUTLINE), (404, 404, 403, 403, 403)),
     # 四期 A14 D1/D2 表单：成员可看；空表提交 422（必填未填，不写入）；非成员 404
@@ -435,6 +429,13 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/d4/midterm-return/items/1", {"result": "accept"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/d4/midterm-return/preview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/d4/midterm-return/confirm", None), (404, 404, 403, 403, 403)),
+    # 目标方案与实施路线图（六期 A115）：成员可看可下载，非成员 404
+    (("GET", "/api/projects/BANK-A/plan/workpage", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/workpage", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/plan/roadmap", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/sections/D5/1/writable", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/export.docx", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/review.pptx", None), (404, 404, 403, 403, 403)),
     # 启动包会前版（六期 A102）：成员可看可下载，非成员 404
     (("GET", "/api/projects/BANK-A/kickoff-pack", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/kickoff-pack", None), (404, 404, 403, 403, 403)),
@@ -532,9 +533,6 @@ MATRIX = [
     (("POST", "/api/kb/health/golden/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/recheck-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
-    (("GET", "/api/kb/practice-queue", None),           (403, 403, 403, 403, 403)),   # 公司做法确认队列（三期 B17），同上
-    (("GET", "/api/kb/practice-queue/stats", None),     (403, 403, 403, 403, 403)),
-    (("POST", "/api/kb/practice-queue/decide", {"items": [{"version_id": 999999, "decision": "adopt"}]}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/samples", None),                  (403, 403, 403, 403, 403)),   # 抽检队列（二期 B10），同上
     (("GET", "/api/kb/batches", None),                  (403, 403, 403, 403, 403)),   # 知识批次（三期 B18），只限知识管理员
     (("GET", "/api/kb/batches/sources", None),          (403, 403, 403, 403, 403)),

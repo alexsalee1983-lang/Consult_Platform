@@ -33,7 +33,7 @@ def test_grids_follow_catalog(monkeypatch):
     """B53：格子 = 产品目录 ready 产品 × 已配置 ready 行业（行业限定了产品的只配那些产品）；配置读不出来退回四格。"""
     monkeypatch.setattr(indicators_v4, "_catalog", _fake_catalog)
     assert [g["key"] for g in indicators_v4.grid_rows()] == ["ABC·银行", "ABC·政务", "SOC·银行"]
-    monkeypatch.setattr(get_settings(), "kb_readiness_targets", "ABC·政务=0.5,IRE·电力=0.6")
+    monkeypatch.setattr(get_settings(), "kb_writable_targets", "ABC·政务=0.5,IRE·电力=0.6")
     assert indicators_v4.targets() == {"ABC·政务": 0.5}                    # 目标认所有已配置格子，没配置的格不认
     with SessionLocal() as db:
         assert indicators_v4.grid_of(db, _p(db, "政府", "ABC 新产品")) == "ABC·政务"   # 行业别名取行业配置
@@ -101,13 +101,13 @@ def test_skip_rate_threshold():
 
 def test_writable_grids_uncalibrated_and_target(monkeypatch):
     rates = {"SOC·银行": (0.6, 5), "SOC·电力": (0.6, 5), "IRE·电力": (0.2, 2), "IRE·银行": (None, 0)}
-    monkeypatch.setattr(get_settings(), "kb_readiness_targets", "")
+    monkeypatch.setattr(get_settings(), "kb_writable_targets", "")
     rows = {r["key"]: r for r in indicators_v4.writable_grids(rates)}
     assert rows["SOC·银行"]["rate"] == 0.6 and rows["SOC·银行"]["chapters"] == 5
     assert rows["SOC·银行"]["target"] is None and rows["SOC·银行"]["status"] == "uncalibrated"
     assert rows["SOC·银行"]["label"] == "未校准"
     assert rows["IRE·银行"]["rate"] is None and rows["IRE·银行"]["status"] == "na"
-    monkeypatch.setattr(get_settings(), "kb_readiness_targets", "SOC·银行=0.7, IRE-电力=0.1,坏=x")
+    monkeypatch.setattr(get_settings(), "kb_writable_targets", "SOC·银行=0.7, IRE-电力=0.1,坏=x")
     rows = {r["key"]: r for r in indicators_v4.writable_grids(rates)}
     assert rows["SOC·银行"]["target"] == 0.7 and rows["SOC·银行"]["gap"] == -0.1
     assert rows["SOC·银行"]["status"] == "below"
