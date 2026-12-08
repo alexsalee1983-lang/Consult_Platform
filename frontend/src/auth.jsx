@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Navigate, useLocation } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { api, setCsrfToken, setUnauthorizedHandler } from "./api.js";
 
 const AuthContext = createContext(null);
@@ -14,6 +14,7 @@ export function AuthProvider({ children }) {
       username: me.username, displayName: me.display_name, roles: me.roles || [],
       mustChangePassword: Boolean(me.must_change_password),
       passwordExpired: Boolean(me.password_expired),
+      prefs: me.prefs || null,
     } });
   }, []);
 
@@ -32,6 +33,7 @@ export function AuthProvider({ children }) {
     login: async (username, password, totp) => signedIn(await api.login(username, password, totp)),
     // 改口令后服务端换了新会话，用返回的 me 刷新 CSRF 令牌和“须改口令”状态
     changePassword: async (oldPassword, newPassword) => signedIn(await api.changePassword(oldPassword, newPassword)),
+    savePrefs: async (prefs) => signedIn(await api.savePrefs(prefs)),   // 六期 C3
     logout: async () => {
       try { await api.logout(); } finally { signedOut(); }
     },
@@ -73,9 +75,14 @@ export function isSysAdmin(user) {
 }
 
 // 登录后的首页：审计员去审计日志，系统管理员去用户与角色，其他人去我的任务（原工作台已并入）
+// 六期 C3：业务角色可在个人设置里选默认首页（只列本人能进的页，后端校验）
+export const HOME_PATHS = { "my-tasks": "/my-tasks", projects: "/projects", "kb-health": "/kb/health", "kb-intake": "/kb/intake" };
+
 export function homePath(user) {
   if (isAuditor(user)) return "/audit";
   if (isSysAdmin(user)) return "/admin/users";
+  const p = user?.prefs;
+  if (p && p.home_options?.some((o) => o.key === p.home_page)) return HOME_PATHS[p.home_page] || "/my-tasks";
   return "/my-tasks";
 }
 
@@ -84,14 +91,34 @@ export function HomeRedirect() {
   return <Navigate to={homePath(user)} replace />;
 }
 
+// 统一的无权限面板（#978 CX21：路由守卫共用，页面不再自写）
+export function NoPermission({ title, children }) {
+  return (
+    <section className="pnl pad" aria-label="无权限">
+      <h1 className="h1">{title}</h1>
+      {children && <div className="sub" style={{ fontSize: 13 }}>{children}</div>}
+    </section>
+  );
+}
+
 export function RequireKnowledge({ children }) {
   const { user } = useAuth();
   if (isKnowledge(user)) return children;
   return (
-    <section className="pnl pad" aria-label="无权限">
-      <h1 className="h1">只有知识专家、知识管理员能使用这个页面</h1>
-      <div className="sub" style={{ fontSize: 13 }}>顾问可以在“投料箱”提交资料，在“顾问对话”里问公司知识（答案带依据原文卡）。</div>
-    </section>
+    <NoPermission title="只有知识专家、知识管理员能使用这个页面">
+      顾问可以在“投料箱”提交资料，在“顾问对话”里问公司知识（答案带依据原文卡）。
+    </NoPermission>
+  );
+}
+
+// 入库批次只限知识管理员（与后端 /api/kb/batches 一致）
+export function RequireKbAdmin({ children }) {
+  const { user } = useAuth();
+  if (hasRole(user, "knowledge_admin")) return children;
+  return (
+    <NoPermission title="只有知识管理员能使用入库批次">
+      导入后需要知识专家认可的条目会出现在他们的“我的任务”里。
+    </NoPermission>
   );
 }
 
@@ -132,7 +159,18 @@ export function RequireAuditor({ children }) {
 // 业务页面：系统管理员、安全审计员、未分配角色的账号看到说明，而不是报错
 export function RequireBusiness({ children }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   if (hasBusinessRole(user)) return children;
+  // 54-v4 P21（#962）：审计员没有“我的任务”，给按页名的无权限页并指回审计日志
+  if (isAuditor(user) && pathname === "/my-tasks") return (
+    <section className="pnl pad" aria-label="无权限">
+      <h1 className="h1">我的任务</h1>
+      <div className="sub" style={{ fontSize: 13 }}>
+        这个角色看不到本页（《平台整体设计总成》2.1 左栏按角色）。安全审计员不承接业务任务，审计事项在“审计日志”里查看。
+        {" "}<Link to="/audit">去审计日志</Link>
+      </div>
+    </section>
+  );
   const roles = (user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、");
   return (
     <section className="pnl pad" aria-label="无业务权限">

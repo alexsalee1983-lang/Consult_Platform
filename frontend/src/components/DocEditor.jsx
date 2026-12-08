@@ -25,12 +25,12 @@ const theme = EditorView.theme({
   ".src-tag": { borderRadius: "4px", padding: "0 2px" },
   ".src-ev": { background: "var(--ok-d)" },
   ".src-kb": { background: "var(--cyan-d)" },
-  ".src-inf": { background: "var(--vio-d)" },
+  ".src-inf": { background: "var(--amber-d)" },
   ".src-bad": { background: "var(--crim-d)" },
 }, { dark: true });
 
 const highlight = HighlightStyle.define([
-  { tag: tags.heading, color: "var(--amber)", fontWeight: "700" },
+  { tag: tags.heading, color: "var(--tx)", fontWeight: "700" },
   { tag: tags.strong, fontWeight: "700" },
   { tag: tags.emphasis, fontStyle: "italic" },
   { tag: [tags.link, tags.url], color: "var(--cyan)" },

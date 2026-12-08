@@ -182,6 +182,7 @@ def test_b25_five_steps_end_to_end(tmp_path):
         g = db.get(KbGap, gid)
         assert g.status == "closed" and g.close_reason == "collected"
         ret = json.loads(_last(db, "kb.gap.return").detail)
+        assert ret.pop("batch").isalnum()   # #978：只记批次哈希前缀，不记原文
         assert ret == {"files": 1, "closed": 1}
         blocked = db.scalar(select(AuditLog).where(AuditLog.action == "kb.gap.return",
                                                    AuditLog.result == "blocked").order_by(AuditLog.id.desc()))

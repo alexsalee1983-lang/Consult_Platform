@@ -75,7 +75,7 @@ export default function Retention({ p, onChange }) {
           <span>到期日 <span className="mono">{p.deletion_due_on}</span>
             {left > 0 ? ` · 还有 ${left} 天` : left === 0 ? " · 今天到期" : ` · 已过期 ${-left} 天`}</span>
           {p.retention_state === "due_soon" && <span style={{ color: "var(--amber)" }}>30 天内到期：{prepare}到期后由咨询业务负责人确认删除项目资料。</span>}
-          {p.retention_state === "due" && <span style={{ color: "var(--crim)" }}>已到期：待咨询业务负责人确认删除项目资料并形成删除记录。</span>}
+          {p.retention_state === "due" && <span className="err">已到期：待咨询业务负责人确认删除项目资料并形成删除记录。</span>}
         </div>
       ) : (
         <div className="sub">项目验收后登记验收日，平台按保留期（默认 6 个月）计算到期日，到期前 30 天提醒。</div>

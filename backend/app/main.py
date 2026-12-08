@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import DataError
 
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
-                  tasks, workbench, kb, kb_batches, kb_feedback, kb_items, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
+                  tasks, kb, kb_batches, kb_feedback, kb_items, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
 from .api import panorama   # 四期 A25①
 from .api import settings_rules   # 六期 C2
 from .api import survey_prep as survey_prep_api   # 六期 A105
@@ -101,7 +101,6 @@ app.include_router(auth.router)
 app.include_router(projects.router)
 app.include_router(portfolio.router)
 app.include_router(indicators.router)
-app.include_router(workbench.router)
 app.include_router(panorama.router)
 app.include_router(agent_activity.router)
 app.include_router(deletions.router)
