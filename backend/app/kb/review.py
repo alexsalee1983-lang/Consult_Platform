@@ -367,7 +367,7 @@ def publish(db: Session, v: KbVersion) -> None:
             old.status = "superseded"
     supersede_candidates(db, v)
     v.effective_date = v.effective_date or date.today()
-    v.review_date = v.review_date or meta.default_review_date(item.layer, v.effective_date, item.doc_type)
+    v.review_date = v.review_date or meta.default_review_date(item.layer, meta.review_start(v.effective_date), item.doc_type)
     v.status, v.published_at = "published", utcnow()
     item.current_version_id, item.updated_at = v.id, utcnow()
     db.commit()
@@ -433,6 +433,27 @@ def review_due(db: Session, within_days: int = 30) -> list[KbVersion]:
                            .where(KbVersion.status == "published", KbItem.retired.is_(False),
                                   or_(KbVersion.review_date <= limit, KbVersion.single_review.is_(True)))
                            .order_by(KbVersion.review_date)))
+
+
+def rebase_review_dates(db: Session) -> list[int]:
+    """已入库条目重算复审日（#870）：现行版本的复审日若正是按旧口径“生效日 + 周期”自动算的，
+    改为从发布日起算（生效日在后的从生效日起算）；人工填的、复审确认顺延过的不动。可重复执行，改过的不再命中。"""
+    rows = db.scalars(select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
+                      .where(KbVersion.status == "published", KbVersion.effective_date.is_not(None),
+                             KbVersion.review_date.is_not(None), KbVersion.published_at.is_not(None)))
+    fixed = []
+    for v in rows:
+        layer, doc_type = v.item.layer, v.item.doc_type
+        if v.review_date != meta.default_review_date(layer, v.effective_date, doc_type):
+            continue
+        new = meta.default_review_date(layer, meta.review_start(v.effective_date, v.published_at.date()), doc_type)
+        if new > v.review_date:
+            v.review_date = new
+            fixed.append(v.id)
+    if fixed:
+        db.commit()
+        audit.record(db, actor="platform", action="kb.review_date_rebase", result="allowed", count=len(fixed))
+    return fixed
 
 
 # ---- 审核辅助：版本差异、相似条目 ----

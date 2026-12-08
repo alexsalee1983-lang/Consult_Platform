@@ -4,6 +4,8 @@ import { api } from "../api.js";
 import { deskCounts, notifyTodos } from "../cockpit/view.js";
 import CockpitDesk from "./CockpitDesk.jsx";
 import ConfirmCard from "./ConfirmCard.jsx";
+import { EmptyState } from "./kit.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 分析页专家判断台（五期 A74，负责人 12-02）：只放专家要做的判断，Agent 与后台工作不上页面。
 // 版式按 A75 统一：状态一行 → 待你做（六类判断 + 签 D3/D4 入口）→ 判断记录默认折叠。
@@ -40,7 +42,7 @@ function FindingJudge({ code, x, group, onDone }) {
         <span className="row" style={{ gap: 6 }}>
           <span className="chip c-n">{CONCL[x.conclusion] || x.conclusion || "—"}</span>
           {x.priority && <span className="chip c-a">优先级{x.priority}</span>}
-          {x.doubt && <span className="chip c-r">把握不大</span>}
+          {x.doubt && <span className="chip c-a">勉强</span>}
         </span>
       </div>
       <div className="sub">现状：{x.current || "—"}</div>
@@ -77,7 +79,7 @@ function FindingJudge({ code, x, group, onDone }) {
             onClick={() => send({ action: "wording", fields: { current: cur, recommendation: rec } })}>保存口径</button></div>
         </div>
       )}
-      {error && <div className="sub" role="alert" style={{ color: "var(--crim)" }}>{error}</div>}
+      {error && <div className="sub err" role="alert">{error}</div>}
     </li>
   );
 }
@@ -131,7 +133,7 @@ export default function AnalysisDesk({ code }) {
         {v.sign.filter((s) => s.exists).map((s) => (
           <Link key={s.code} className={s.blocking || s.status === "signed" ? "btn" : "btnp"} to={dpage(code, s.code)}
             style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
-            {s.status === "signed" ? `查看已签 ${s.code}` : `签 ${s.code}`}{s.blocking && s.status !== "signed" ? `（还有 ${s.blocking} 项判断）` : ""}
+            {s.status === "signed" ? `查看已签的${delivName(s.code, s.title)}` : `签${delivName(s.code, s.title)}`}{s.blocking && s.status !== "signed" ? `（还有 ${s.blocking} 项判断）` : ""}
           </Link>
         ))}
       </div>
@@ -143,7 +145,7 @@ export default function AnalysisDesk({ code }) {
         <li key={h.id} className="sb"><span><span className="chip c-n">{h.kind}</span> {h.title}</span>
           <span className="sub">{h.choice_text || h.choice || "已写意见"}{h.auto ? " · 平台按推荐处理" : ""}</span></li>
       ))}
-      {v.history.length === 0 && <li className="sub">还没有判断记录</li>}
+      {v.history.length === 0 && <li><EmptyState title="还没有判断记录">在上方逐题给出判断，记录会列在这里。</EmptyState></li>}
     </ul>
   );
   return (

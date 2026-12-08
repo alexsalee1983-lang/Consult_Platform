@@ -65,3 +65,32 @@ def test_worker_daily_takes_snapshot(monkeypatch):
     monkeypatch.setattr(hs, "take", lambda db, **kw: called.append(kw) or (None, True))
     worker._health_snapshot()
     assert called == [{}]
+
+
+def test_b76_trend_marks_ontology_version_change():
+    """B76：本体升版处趋势线标口径变更；早先没记本体版本的快照（空）不算变更。"""
+    from datetime import timedelta
+
+    from app.kb import reconcile as rc
+
+    with SessionLocal() as db:
+        hs.take(db, day=DAY, v33=_v33(), ontology="")
+        hs.take(db, day=DAY + timedelta(days=1), v33=_v33(), ontology="v1")
+        hs.take(db, day=DAY + timedelta(days=2), v33=_v33(), ontology="v2")
+        hs.take(db, day=DAY + timedelta(days=3), v33=_v33(), ontology="v2")
+        t = hs.trend_v33(db, days=10, end=DAY + timedelta(days=3))
+    assert [p["ontology_version"] for p in t["points"]] == ["", "v1", "v2", "v2"]
+    assert [p["ontology_changed"] for p in t["points"]] == [False, False, True, False]
+    assert [p["rules_changed"] for p in t["points"]] == [False] * 4
+    page = rc._page_trend(t)
+    assert [p["note"] for p in page["points"]] == ["", "", "本体升版", ""]
+    assert page["points"][2]["ontology_version"] == "v2"
+
+
+def test_b76_take_records_current_ontology_version(monkeypatch):
+    from app.kb import expert_signoff as es
+
+    monkeypatch.setattr(es, "ontology_version", lambda db, base=None: "v7")
+    with SessionLocal() as db:
+        snap, _ = hs.take(db, day=DAY, v33=_v33())
+        assert snap.ontology_version == "v7"

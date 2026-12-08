@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
@@ -25,6 +25,8 @@ import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
 import { modeOf, nowTodos, statusLabel } from "../delivModes.js";
 import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
+import { EmptyState } from "../components/kit.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // A15：新编辑器按需加载；新旧并存一个关口，新编辑器默认开启（决策记录 2026-11-21 ⑦），可一键切回文本框
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
@@ -104,7 +106,7 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
               </button>
             </li>
           ))}
-          {d.sections.length === 0 && <li className="sub">还没有大纲</li>}
+          {d.sections.length === 0 && <li><EmptyState title="还没有大纲">点上方“写大纲”，或按表单、按合同生成。</EmptyState></li>}
         </ul>
       )}
     </section>
@@ -238,8 +240,8 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
     <section className="pnl doc-pnl" aria-label="章节正文">
       <div className="vhead">
         <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
-          <span className="mono sub">{dcode} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
-          {s.version > 0 && !s.agent_code && docClass && <span className="chip c-a">人工定稿</span>}
+          <span className="mono sub">{delivName(dcode)} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
+          {s.version > 0 && !s.agent_code && docClass && <span className="chip c-g">人工定稿</span>}
           {mark?.chip && <span className={`chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
           <div className="row">
             {s.versions.length > 1 && (
@@ -256,7 +258,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
         </div>
         <h2 className="h1" style={{ fontSize: 24 }}>{s.title}</h2>
         {mark?.weakRefs.length > 0 && (
-          <div className="sub" aria-label="把握不大的引用">把握不大的引用：{mark.weakRefs.map((x) => (
+          <div className="sub" aria-label="勉强的引用">勉强的引用：{mark.weakRefs.map((x) => (
             <span key={x.ref} className="chip c-a mono" style={{ marginRight: 6 }} title={x.why}>{x.ref} · {x.why}</span>
           ))}</div>
         )}
@@ -271,7 +273,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
               <button className="btn sm" onClick={toggleEditor}>{newEditor ? "切回文本框" : "用新编辑器"}</button>
             </div>
             {newEditor ? (
-              <Suspense fallback={<div className="sub">编辑器加载中…</div>}>
+              <Suspense fallback={<Loading inline what="编辑器" />}>
                 <DocEditor ref={editorRef} onAsk={(r) => setAskReq({ ...r, at: Date.now() })} value={edit.body} onChange={(body) => setEdit((e) => ({ ...e, body }))} unresolved={new Set(unresolved)}
                   refs={mentionRefs} onMentionQuery={onMentionQuery}
                   placeholder="Markdown；来源标注写成 [I-01] [D-12] [O-05] [S-02] [L4-…] [推断]，显示为标签，退格整体删除；输入 @ 引用证据、知识、章节，输入 [ 补全编号" />
@@ -298,7 +300,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
         ) : s.version ? (
           <DocBody body={s.body} unresolved={unresolved} refs={false} paper />
         ) : (
-          <div className="sub">本章还没有正文。</div>
+          <EmptyState title="本章还没有正文">点“编辑”自己写，或请写稿助手起草。</EmptyState>
         )}
       </div>
     </section>
@@ -346,7 +348,7 @@ function BlockingIssues({ code, dcode, r, isManager, onChanged }) {
     api.review(code, dcode, r.id).then(setDetail).catch((e) => setError(e.message));
   }, [code, dcode, r.id]);
   if (error) return <div className="err" role="alert">{error}</div>;
-  if (!detail) return <div className="sub">加载中…</div>;
+  if (!detail) return <Loading />;
   const open = detail.issues.map((x, i) => [x, i]).filter(([x, i]) => x.severity === "阻断" && x.status !== "已驳回"
     && !detail.waivers.some((v) => v.issue === i));
   return (
@@ -422,7 +424,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
       else await api.signoffAction(code, dcode, a, text);
       setComment("");
       setReturning(false);
-      await onChanged();
+      await onChanged(a);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -489,6 +491,7 @@ function TableNote({ tab }) {
 export default function Deliverable({ code, dcode }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const fromTasks = useSearchParams()[0].get("from") === "tasks";   // 六期 #919：从任务卡进来，签完或退回后回我的任务
   const [p, setP] = useState(null);
   const [d, setD] = useState(null);
   const [so, setSo] = useState(null);
@@ -595,8 +598,9 @@ export default function Deliverable({ code, dcode }) {
 
   return (
     <>
-      <TopBar cap={`${p.code} · ${d.code}`} title={d.title}>
+      <TopBar cap={p.code} title={d.title}>
         <span className={`chip ${dropped ? "c-n" : signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{dropped ? "已去掉" : statusLabel(d, so)}</span>
+        {fromTasks && <Link className="btn sm" to="/my-tasks">回到我的任务</Link>}
         <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(`/project/${encodeURIComponent(code)}/deliverables/${e.target.value}`)}>
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}
         </select>
@@ -624,11 +628,12 @@ export default function Deliverable({ code, dcode }) {
         </section>
       )}
       {error && <div className="err">{error.message}</div>}
-      {strict && <div className="note-amber">严格档项目：这里只写占位符版本（【客户】【系统A】【人员1】），来源标 [S-xx]，不写真名、IP、产品名和原话，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。</div>}
+      {strict && <div className="note-vio">严格档项目：这里只写占位符版本（【客户】【系统A】【人员1】），来源标 [S-xx]，不写真名、IP、产品名和原话，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。</div>}
       {dropped && <div className="pnl pad sub" role="note" aria-label="已去掉">按定制项 C-{d.dropped} 整份去掉，项目经理已确认：全景不再等它，下游交付件不引用。撤回该定制项即恢复。</div>}
       <div className="kb3" style={dropped ? { opacity: 0.5 } : undefined}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-          {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager} onChanged={load} />}
+          {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager}
+            onChanged={(a) => (fromTasks && ["sign", "merged", "return"].includes(a) ? navigate("/my-tasks") : load())} />}
           {!signed && !dropped && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} strict={strict} />}

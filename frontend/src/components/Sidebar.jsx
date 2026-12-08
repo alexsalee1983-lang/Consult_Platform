@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { systemPagesFor } from "../pages/SystemHub.jsx";
-import { actionableCount } from "../tasks/view.js";
+import { notifySplit } from "../tasks/view.js";
 import Icon from "./Icon.jsx";
 import ProjectRail from "./ProjectRail.jsx";
 
@@ -40,14 +40,15 @@ function navGroups(user, todo) {
   const lead = hasRole(user, "project_lead");
   const delivery = lead || hasRole(user, "consultant");
   return [
-    business && { key: "task", name: "任务", icon: "inbox", items: [{ to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo }] },
+    business && { key: "task", name: "任务", icon: "inbox", items: [{ to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo?.push || 0,
+      hint: todo?.digest ? `其余 ${todo.digest} 件进每日汇总（08:30）` : "" }] },
     // 六期 A95（总成 2.1 角色表）：知识专家、知识管理员没有项目交付组；兼顾问或负责人时照常显示
     delivery && { key: "proj", name: "项目交付", cap: true, icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
     business && lead && { key: "lead", name: "咨询业务负责人", cap: true, icon: "map", items: [
       { to: "/portfolio", icon: "map", label: "项目总览" },
       { to: "/deletions", icon: "trash", label: "资料删除" }] },
     // 六期 A95（总成决定 3、8 与 2.1 角色表）：知识中心左栏只留健康总览、投料箱；审批队列、专家工作台、认可卡等
-    // 全部经“我的任务”的卡进入（路由与后端权限不变，旧地址仍可从任务卡打开）。健康总览只给负责人、知识管理员、项目负责人
+    // 全部经“我的任务”的卡进入（路由与后端权限不变，旧地址仍可从任务卡打开）。健康总览只给负责人、知识管理员、咨询业务负责人
     business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
       ...(lead || hasRole(user, "knowledge_admin") ? [{ to: "/kb/health", icon: "map", label: "健康总览" }] : []),
       { to: "/kb/intake", icon: "inbox", label: "投料箱" },
@@ -62,7 +63,7 @@ const navCls = ({ isActive }) => (isActive ? "on" : undefined);
 
 function Item({ it, i = 0 }) {
   return (
-    <NavLink to={it.to} end={it.end} title={it.label} className={navCls} style={{ "--i": i }}>
+    <NavLink to={it.to} end={it.end} title={it.hint ? `${it.label} · ${it.hint}` : it.label} className={navCls} style={{ "--i": i }}>
       <Icon name={it.icon} />
       <span className="lbl">{it.label}</span>
       {it.badge > 0 && <span key={it.badge} className="n pop">{it.badge}</span>}
@@ -115,7 +116,7 @@ export default function Sidebar() {
   const [health, setHealth] = useState(null);
   const [sysOpen, setSysOpen] = useState(false);
   const business = hasBusinessRole(user);
-  const [todo, setTodo] = useState(0);
+  const [todo, setTodo] = useState(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {      // 驾驶舱里办完事后重新取数
     const f = () => setTick((t) => t + 1);
@@ -124,8 +125,9 @@ export default function Sidebar() {
   }, []);
   useEffect(() => {      // 我的任务角标：本人能处理的待办数（与“我的任务”同一口径），换页时刷新
     if (!business) return;
-    api.myTasks().then((d) => setTodo(actionableCount(d.tasks))).catch(() => setTodo(0));
-  }, [business, pathname, tick]);
+    // 六期 C3：角标只算推送给本人的卡（默认今天必须与超时），其余进每日汇总
+    api.myTasks().then((d) => setTodo(notifySplit(d.tasks, user?.prefs))).catch(() => setTodo(null));
+  }, [business, pathname, tick, user?.prefs]);
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ status: "down", checks: {} }));
   }, []);
