@@ -14,6 +14,7 @@ export function AuthProvider({ children }) {
       username: me.username, displayName: me.display_name, roles: me.roles || [],
       mustChangePassword: Boolean(me.must_change_password),
       passwordExpired: Boolean(me.password_expired),
+      prefs: me.prefs || null,
     } });
   }, []);
 
@@ -32,6 +33,7 @@ export function AuthProvider({ children }) {
     login: async (username, password, totp) => signedIn(await api.login(username, password, totp)),
     // 改口令后服务端换了新会话，用返回的 me 刷新 CSRF 令牌和“须改口令”状态
     changePassword: async (oldPassword, newPassword) => signedIn(await api.changePassword(oldPassword, newPassword)),
+    savePrefs: async (prefs) => signedIn(await api.savePrefs(prefs)),   // 六期 C3
     logout: async () => {
       try { await api.logout(); } finally { signedOut(); }
     },
@@ -73,9 +75,14 @@ export function isSysAdmin(user) {
 }
 
 // 登录后的首页：审计员去审计日志，系统管理员去用户与角色，其他人去我的任务（原工作台已并入）
+// 六期 C3：业务角色可在个人设置里选默认首页（只列本人能进的页，后端校验）
+export const HOME_PATHS = { "my-tasks": "/my-tasks", projects: "/projects", "kb-health": "/kb/health", "kb-intake": "/kb/intake" };
+
 export function homePath(user) {
   if (isAuditor(user)) return "/audit";
   if (isSysAdmin(user)) return "/admin/users";
+  const p = user?.prefs;
+  if (p && p.home_options?.some((o) => o.key === p.home_page)) return HOME_PATHS[p.home_page] || "/my-tasks";
   return "/my-tasks";
 }
 

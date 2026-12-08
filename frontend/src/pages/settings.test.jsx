@@ -5,13 +5,15 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 let roles = ["consultant"];
+let prefs = null;
+const savePrefs = vi.fn(async () => {});
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: () => () => new Promise(() => {}) }),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
-  useAuth: () => ({ status: "ok", user: { username: "u1", roles } }),
+  useAuth: () => ({ status: "ok", user: { username: "u1", roles, prefs }, savePrefs }),
 }));
 
 const { default: Settings, platformSettingsFor } = await import("./Settings.jsx");
@@ -26,7 +28,7 @@ async function render(node, path = "/") {
   await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>); });
   return el;
 }
-afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; });
+afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); });
 const texts = (c, sel) => [...c.querySelectorAll(sel)].map((x) => x.textContent);
 const labels = (r) => platformSettingsFor({ roles: r }).map((p) => p.label);
 
@@ -76,4 +78,42 @@ test("A88 左栏：所有角色有设置入口，账户分组和规划与规则�
     expect(ls.some(([t]) => /修改口令|规划与规则/.test(t))).toBe(false);
     act(() => root.unmount()); el.remove(); root = el = null;
   }
+});
+
+const PREFS = { notify_mode: "urgent", notify_digest: true, home_page: "my-tasks",
+  home_options: [{ key: "my-tasks", label: "我的任务" }, { key: "projects", label: "我的项目" }, { key: "kb-intake", label: "投料箱" }] };
+
+test("C3 个人设置：通知方式、每日汇总、默认首页，改动即保存；不设健康总览开关", async () => {
+  prefs = PREFS;
+  const c = await render(<Settings />, "/settings");
+  const personal = c.querySelector('[aria-label="个人设置"]');
+  const radios = [...personal.querySelectorAll("input[name=notify_mode]")];
+  expect(radios.map((r) => r.checked)).toEqual([true, false]);
+  expect(personal.textContent).toContain("只推“今天必须”和超时升级");
+  expect(personal.textContent).toContain("其余每天一封汇总（08:30）");
+  expect(personal.textContent).not.toContain("健康总览");
+  await act(async () => radios[1].click());
+  expect(savePrefs).toHaveBeenLastCalledWith({ notify_mode: "all" });
+  await act(async () => personal.querySelector("input[name=notify_digest]").click());
+  expect(savePrefs).toHaveBeenLastCalledWith({ notify_digest: false });
+  const sel = personal.querySelector("select");
+  expect([...sel.options].map((o) => o.textContent)).toEqual(["我的任务", "我的项目", "投料箱"]);
+  await act(async () => { sel.value = "projects"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(savePrefs).toHaveBeenLastCalledWith({ home_page: "projects" });
+});
+
+test("C3 个人设置：系统管理员没有默认首页可选", async () => {
+  roles = ["sys_admin"];
+  prefs = { ...PREFS, home_options: [] };
+  const c = await render(<Settings />, "/settings");
+  expect(c.querySelector('[aria-label="默认首页"]')).toBeNull();
+  expect(c.querySelector('[aria-label="通知"]')).not.toBeNull();
+});
+
+test("C3 默认首页：按个人设置跳转，选项外的值和系统角色不受影响", async () => {
+  const { homePath } = await import("../auth.jsx");
+  expect(homePath({ roles: ["consultant"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/projects");
+  expect(homePath({ roles: ["consultant"], prefs: { ...PREFS, home_page: "kb-health" } })).toBe("/my-tasks");
+  expect(homePath({ roles: ["consultant"] })).toBe("/my-tasks");
+  expect(homePath({ roles: ["sys_admin"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/admin/users");
 });
