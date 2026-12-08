@@ -1,7 +1,8 @@
 """六期 B70：知识健康对账（docs/知识健康口径v3.3.md 第三节第 3、4 层，docs/知识中心开发计划v3.3.md 第三、四节）。
 
 知识健康唯一口径：需求（产品配置里新格式槽位 = 检查点 × 层 × 适用范围）到库里对账（供给 = 挂了控制项的条目），
-每个槽位在每个“行业 × 地域”上三态——可用 ok / 勉强 weak / 缺 missing；原因只有三种：没有 none / 过时 stale / 不可信 untrusted。
+每个槽位在每个“行业 × 地域”上三态——可用 ok / 勉强 weak / 缺 missing；原因四种：没有 none / 过时 stale / 不可信 untrusted / 找不到 notfound（B79 X22：有挂载条目但槽位检索词前 5 条
+  检索不到，降为勉强；每天随快照检测一次，见 slot_findable）。
 - 依据层逐条核对条款清单（B71 slot_spec.clauses_for）：每条有现行、可信条目才算齐；即将生效算勉强（写明生效日）；
   一条条款都没有的检查点为缺（缺映射）。条目对条款：条目挂该检查点（或其控制项），条目类型属依据层，文号或文件名含该框架的标识。
 - 方法、实践层按条数（槽位 need）：可用条数够 = 可用；加上勉强条目才够 = 勉强；否则缺。
@@ -36,8 +37,8 @@ from . import demand_discovery, meta
 
 RULES_FILE = Path("knowledge") / "controls" / "health_rules_v1.yaml"
 STATES = ("ok", "weak", "missing")                       # 好 → 差
-REASONS = {"none": "没有", "stale": "过时", "untrusted": "不可信"}
-PAGE_REASON = {"none": "missing", "stale": "stale", "untrusted": "untrusted"}   # 页面键（frontend/src/kbHealth.js REASONS）
+REASONS = {"none": "没有", "stale": "过时", "untrusted": "不可信", "notfound": "找不到"}
+PAGE_REASON = {"none": "missing", "stale": "stale", "untrusted": "untrusted", "notfound": "unfound"}   # 页面键（frontend/src/kbHealth.js REASONS）
 CHAPTER = ("writable", "weak", "blocked", "grey")
 LABEL = {"ok": "可用", "weak": "勉强", "missing": "缺", "writable": "可写", "blocked": "不能写", "grey": "未定义"}
 FILL = {"依据": "采集", "方法": "Agent 起草", "实践": "专家 / 投料箱"}
@@ -294,14 +295,19 @@ def demands(base: Path | None = None) -> dict[str, Demand]:
 
 
 def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction: str, clauses: ClauseFn,
-              frameworks: Mapping[str, Any], rules: Rules, domain_of: Callable[[str], str]) -> dict[str, Any]:
-    """一个产品在一个行业 × 地域上的对账：章节、可写率、需求已定义率、依据层可用率、各域格子。"""
+              frameworks: Mapping[str, Any], rules: Rules, domain_of: Callable[[str], str],
+              notfound: frozenset[str] = frozenset()) -> dict[str, Any]:
+    """一个产品在一个行业 × 地域上的对账：章节、可写率、需求已定义率、依据层可用率、各域格子。
+    notfound：B79 找不到的槽位键（slot_key），对应槽位可用降勉强、原因加“找不到”。"""
+    from . import slot_findable
+
     chapters: dict[str, dict[str, Any]] = {}
     by_domain: dict[str, list[dict[str, Any]]] = {}
     ch_by_domain: dict[str, dict[str, int]] = {}         # 域 → 章节状态计数（章节只看落在该域的槽位）
     for ch in sorted(demand.all_chapters):
         rows = [judge_slot(s, supply, industry, jurisdiction, clauses, frameworks, rules)
                 for s in demand.chapters.get(ch, []) if _applies(s, industry, jurisdiction)]
+        rows = [slot_findable.mark(r) if slot_key(demand.product, r["slot"]) in notfound else r for r in rows]
         mine: dict[str, list[dict[str, Any]]] = {}
         for r in rows:
             r["chapter"] = ch
@@ -380,8 +386,8 @@ def _fabricated(db: Session, days: int) -> int:
 class Engine:
     """一次对账的共享输入（规则、需求、供给、映射、本体），供 overview / cell / 快照共用。"""
 
-    def __init__(self, db: Session, base: Path | None = None) -> None:
-        from . import ontology, slot_spec
+    def __init__(self, db: Session, base: Path | None = None, notfound: Iterable[str] | None = None) -> None:
+        from . import ontology, slot_findable, slot_spec
 
         self.db, self.base = db, base
         self.rules = load_rules(base)
@@ -392,6 +398,8 @@ class Engine:
         self.frameworks = mappings.get("frameworks") or {}
         self._clauses = lambda ref, ind, jur: slot_spec.clauses_for(ref, ind, jur, base=base)
         self._cache: dict[tuple[str, str, str], dict[str, Any]] = {}
+        # B79：找不到的槽位键；缺省读最近一份快照（检测每天随快照跑一次，页面不现查检索）
+        self.notfound = slot_findable.latest(db) if notfound is None else frozenset(notfound)
 
     def domain_of(self, ref: str) -> str:
         c = self.onto.controls.get(".".join(ref.split(".")[:3]))
@@ -401,7 +409,7 @@ class Engine:
         key = (product, industry, jurisdiction)
         if key not in self._cache:
             self._cache[key] = reconcile(self.demands[product], self.supply, industry, jurisdiction, self._clauses,
-                                         self.frameworks, self.rules, self.domain_of)
+                                         self.frameworks, self.rules, self.domain_of, self.notfound)
         return self._cache[key]
 
     def combo(self, industry: str | None = None, region: str | None = None) -> tuple[str, str]:
@@ -416,12 +424,12 @@ class Engine:
 
 
 def overview(db: Session, product: str | None = None, industry: str | None = None, region: str | None = None,
-             base: Path | None = None) -> dict[str, Any]:
+             base: Path | None = None, notfound: Iterable[str] | None = None) -> dict[str, Any]:
     """GET /api/kb/health/overview 的数据（口径 v3.4 X21）：所选 行业 × 地域（没选取默认组合）下每产品可写率、
     需求已定义率、依据层可用率，热力图格，横幅，趋势。首屏大数 writable_rate = 所选产品（没选取默认组合的产品）。"""
     from . import health_snapshot
 
-    eng = Engine(db, base)
+    eng = Engine(db, base, notfound)
     combo = default_combo(eng.rules)
     ind, jur = eng.combo(industry, region)
     head = product.upper() if product else combo[0]
@@ -556,7 +564,7 @@ def _page_reason(s: Mapping[str, Any]) -> str:
     if s.get("effective") and s["state"] == "weak":
         return "upcoming"
     rs = s.get("reasons") or []
-    return "missing" if "none" in rs or not rs else rs[0]
+    return "missing" if "none" in rs or not rs else PAGE_REASON[rs[0]]
 
 
 def _page_cell(ctxs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -614,12 +622,16 @@ def _explain(s: Mapping[str, Any]) -> dict[str, Any]:
 
 def snapshot_data(db: Session, base: Path | None = None) -> dict[str, Any]:
     """存进每日快照的精简版（只存数值、编号与状态）：默认组合的 行业 × 地域 下每产品三个率与热力图格。"""
-    ov = overview(db, base=base)
+    from . import slot_findable
+
+    notfound = slot_findable.run(db, Engine(db, base, ()))     # B79：每天一次，先测找不到再对账
+    ov = overview(db, base=base, notfound=notfound)
     return {"rules_version": ov["rules_version"], "basis_rate": ov["basis_rate"], "fabricated": ov["fabricated"],
             "combo": ov["combo"],
             "products": {r["product"]: {k: r[k] for k in ("rate", "defined_rate", "basis_rate")}
                          for r in ov["products"]},
-            "heat": ov["heat"], "slots": demand_discovery.carry(db, base)}   # B72：槽位指纹，防刷绿基线
+            "heat": ov["heat"], "slots": demand_discovery.carry(db, base),   # B72：槽位指纹，防刷绿基线
+            slot_findable.KEY: notfound}
 
 
 # ---- 补齐：对账缺口与统一紧迫度（第 3 波：B45 排序、B41 缺口来源改接） ----

@@ -12,8 +12,9 @@ test("格子颜色取格内章节最差一档：不能写 > 勉强 > 可写 > �
   assert.equal(cellTitle("SOC", "治理与战略", { writable: 1, blocked: 1 }), "SOC × 治理与战略：可写 1 章 · 勉强 0 章 · 不能写 1 章 · 未定义 0 章");
 });
 
-test("原因只有没有 / 过时 / 不可信，即将生效单列", () => {
+test("原因四种：没有 / 过时 / 不可信 / 找不到（B79），即将生效单列", () => {
   assert.equal(reasonText({ missing: 2, untrusted: 1, upcoming: 1, stale: 0 }), "没有 2 处、不可信 1 处、即将生效 1 处");
+  assert.equal(reasonText({ unfound: 1, missing: 1 }), "没有 1 处、找不到 1 处");
   assert.equal(reasonText({}), "");
 });
 
