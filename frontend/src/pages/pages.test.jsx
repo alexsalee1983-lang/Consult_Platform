@@ -1057,6 +1057,8 @@ test("六期 我的项目去确认块：从任务卡进入交付件有“回到�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('a[href="/my-tasks"]')?.textContent).toBe("回到我的任务");
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(acts).toEqual(["sign"]);
   expect(c.textContent).toContain("我的任务页");
@@ -1070,6 +1072,8 @@ test("六期 我的项目去确认块：不是从任务卡进来的，签署后�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('a[href="/my-tasks"]')).toBeNull();
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.textContent).not.toContain("我的任务页");
 });

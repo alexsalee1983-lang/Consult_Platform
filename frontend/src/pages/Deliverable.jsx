@@ -23,7 +23,8 @@ import { BatchSign, ClientFeedback, RevisePanel } from "../components/Deliverabl
 import { ClientAck } from "../components/ClientAck.jsx";
 import { RefreshPanel, ReviewList, useReviewList } from "../components/Rework.jsx";
 import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
-import { modeOf, nowTodos, statusLabel } from "../delivModes.js";
+import { modeOf, nowTodos, signConfirm, statusLabel } from "../delivModes.js";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
 import { EmptyState } from "../components/kit.jsx";
@@ -416,6 +417,8 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
   async function act(a, text = "", row = null) {
     if (a === "blocking") { setShowBlocking((x) => !x); return; }
     if (a === "section-review") { setReviewing((x) => (x === row.seq ? null : row.seq)); return; }
+    const ask = signConfirm(a, delivName(dcode), row?.n || 0);
+    if (ask && !(await askConfirm(ask))) return;
     setBusy(true);
     setError("");
     try {
