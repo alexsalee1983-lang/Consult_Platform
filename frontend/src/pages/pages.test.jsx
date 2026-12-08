@@ -341,7 +341,7 @@ test("交付件页 ④ 客户确认：录入客户意见生成确认卡", async 
   expect(c.textContent).toContain("已录入 1 条客户意见");
 });
 
-test("提交送签后提示等项目经理签署，并给下一份未起草的交付件和回驾驶舱（#965 CS21）", async () => {
+test("提交送签后提示等项目经理签署，并给下一份未起草的交付件和回驾驶舱（issue 965 CS21）", async () => {
   const sent = [];
   stubDeliverable({ ...DELIV, status: "drafting", sections: [{ seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] },
     { ...SO, status: "drafting", sign_block: "" });
