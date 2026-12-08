@@ -42,7 +42,7 @@ function FindingJudge({ code, x, group, onDone }) {
         <span className="row" style={{ gap: 6 }}>
           <span className="chip c-n">{CONCL[x.conclusion] || x.conclusion || "—"}</span>
           {x.priority && <span className="chip c-a">优先级{x.priority}</span>}
-          {x.doubt && <span className="chip c-a">把握不大</span>}
+          {x.doubt && <span className="chip c-a">勉强</span>}
         </span>
       </div>
       <div className="sub">现状：{x.current || "—"}</div>
