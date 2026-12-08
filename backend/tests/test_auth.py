@@ -99,6 +99,8 @@ PROTECTED = [
     ("GET", "/api/auth/me"),
     ("POST", "/api/auth/logout"),
     ("GET", "/api/projects/BANK-A/members"),
+    ("GET", "/api/projects/BANK-A/field-matrix"),
+    ("PATCH", "/api/projects/BANK-A"),
     ("GET", "/api/projects/BANK-A/evidences"),
     ("GET", "/api/projects/BANK-A/evidences/I-01"),
     ("POST", "/api/projects/BANK-A/documents"),
@@ -266,6 +268,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/meetings"),
     ("GET", "/api/projects/BANK-A/meetings/1"),
     ("POST", "/api/projects/BANK-A/meetings/1/items/1"),
+    ("POST", "/api/projects/BANK-A/meetings/1/corrections"),     # 六期 A167 已开的会追加更正
     ("POST", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
