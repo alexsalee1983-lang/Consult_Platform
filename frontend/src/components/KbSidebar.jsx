@@ -58,8 +58,7 @@ export default function KbSidebar({ code, dcode, seq, onInsert }) {
 
 function Sq({ state }) {
   const m = SLOT_MARK[state];
-  return <i aria-hidden="true" style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, flex: "none",
-    background: m.bg }} />;
+  return <i aria-hidden="true" className="slot-sq" style={{ background: m.bg }} />;
 }
 
 // 本章知识格子：一排小方块看全貌，下面只列非可写的格（带原因）；取不到不影响写稿
@@ -88,12 +87,12 @@ function SlotGrid({ code, dcode, seq }) {
   return (
     <div className="kb-side" aria-label="本章知识格子">
       <div className="sb"><span className="cap">本章知识格子</span>
-        <span className="row" style={{ gap: 3 }} title={slotSummary(v)}>{v.slots.map((s) => <Sq key={s.slot} state={s.state} />)}</span></div>
+        <span className="row g4" title={slotSummary(v)}>{v.slots.map((s) => <Sq key={s.slot} state={s.state} />)}</span></div>
       <div className="sub">{slotSummary(v)}</div>
       {rows.map((r) => (
-        <div key={r.slot} className="sb" style={{ gap: 8 }}>
-          <span className="row" style={{ gap: 6, minWidth: 0 }} title={`${r.label}：${r.why}`}>
-            <Sq state={r.state} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</span>
+        <div key={r.slot} className="sb g8">
+          <span className="row g6 mw0" title={`${r.label}：${r.why}`}>
+            <Sq state={r.state} /><span className="ell">{r.title}</span>
             <span className="sub">{r.layer} · {(r.reasons || []).join("、")}</span>
           </span>
           {r.action === "push" ? (
