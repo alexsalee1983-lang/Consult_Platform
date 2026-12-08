@@ -86,7 +86,7 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
       </div>
       {editing ? (
         <>
-          <textarea className="inp" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="每行一个章节标题" />
+          <textarea className="inp" rows={8} aria-label="章节标题" value={text} onChange={(e) => setText(e.target.value)} placeholder="每行一个章节标题" />
           <div className="sub">按位置对应：改了标题的章节，正文留在原位置。</div>
           {error && <div className="err" role="alert">{error}</div>}
           <div className="row">
@@ -257,7 +257,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
             {editable && isCurrent && !edit && <button className="btn sm" onClick={() => setEdit({ body: s.body, note: "" })}>{s.version ? "修改本章" : "写正文"}</button>}
           </div>
         </div>
-        <h2 className="h1" style={{ fontSize: 24 }}>{s.title}</h2>
+        <h2 className="h1" style={{ fontSize: "var(--fs-2)" }}>{s.title}</h2>
         {mark?.weakRefs.length > 0 && (
           <div className="sub" aria-label="勉强的引用">勉强的引用：{mark.weakRefs.map((x) => (
             <span key={x.ref} className="chip c-a mono" style={{ marginRight: 6 }} title={x.why}>{x.ref} · {x.why}</span>
@@ -277,13 +277,17 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
               <Suspense fallback={<Loading inline what="编辑器" />}>
                 <DocEditor ref={editorRef} onAsk={(r) => setAskReq({ ...r, at: Date.now() })} value={edit.body} onChange={(body) => setEdit((e) => ({ ...e, body }))} unresolved={new Set(unresolved)}
                   refs={mentionRefs} onMentionQuery={onMentionQuery}
-                  placeholder="Markdown；来源标注写成 [I-01] [D-12] [O-05] [S-02] [L4-…] [推断]，显示为标签，退格整体删除；输入 @ 引用证据、知识、章节，输入 [ 补全编号" />
+                  placeholder="Markdown；@ 引用证据、知识、章节，[ 补全来源编号" />
               </Suspense>
             ) : (
-              <textarea ref={areaRef} className="inp mono" rows={22} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })}
-                placeholder="Markdown；来源标注写成 [I-01] [D-12] [O-05] [S-02] [L4-…] [推断]" />
+              <textarea ref={areaRef} className="inp mono" rows={22} aria-label="章节正文" value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })}
+                placeholder="Markdown；来源标注如 [I-01] [推断]" />
             )}
-            <input className="inp" maxLength={500} value={edit.note} placeholder="修改说明（可选）" onChange={(e) => setEdit({ ...edit, note: e.target.value })} />
+            <details className="sub">
+              <summary>来源标注写法</summary>
+              写成 [I-01] [D-12] [O-05] [S-02] [L4-…] [推断]；新编辑器里显示为标签，退格整体删除。
+            </details>
+            <input className="inp" maxLength={500} aria-label="修改说明" value={edit.note} placeholder="修改说明（可选）" onChange={(e) => setEdit({ ...edit, note: e.target.value })} />
             <div className="sub">保存会新建一个版本，旧版本保留。正文先过机密级检测，命中不保存。{signed ? "" : "待签署时修改会退回起草中。"}</div>
             {saveError && <div className="err" role="alert">{saveError}</div>}
             <div className="row">
@@ -330,7 +334,7 @@ function Waive({ code, dcode, rid, issue, onDone }) {
   if (!open) return <button className="btn sm" onClick={() => setOpen(true)}>驳回</button>;
   return (
     <div className="col g6">
-      <textarea className="inp" rows={2} maxLength={2000} value={reason} placeholder={`驳回理由（必填，至少 ${MIN_WAIVE_REASON} 个字，写明为什么可以不改；记入签署记录）`}
+      <textarea className="inp" rows={2} maxLength={2000} aria-label="驳回理由" value={reason} placeholder={`驳回理由（必填，至少 ${MIN_WAIVE_REASON} 字，记入签署记录）`}
         onChange={(e) => setReason(e.target.value)} />
       {error && <div className="err" role="alert">{error}</div>}
       <div className="row">
@@ -457,7 +461,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
               )}
               {t.act === "sign" && returning && (
                 <div className="col g6">
-                  <textarea className="inp" rows={3} maxLength={2000} value={comment} placeholder="退回理由（必填）" onChange={(e) => setComment(e.target.value)} />
+                  <textarea className="inp" rows={3} maxLength={2000} aria-label="退回理由" value={comment} placeholder="退回理由（必填）" onChange={(e) => setComment(e.target.value)} />
                   <div className="row">
                     <button className="btnp" disabled={busy || !comment.trim()} onClick={() => act("return", comment.trim())}>确认退回</button>
                     <button className="btn" disabled={busy} onClick={() => setReturning(false)}>取消</button>
@@ -596,6 +600,7 @@ export default function Deliverable({ code, dcode }) {
     recommended: cards.filter((c) => c.recommendation && c.kind !== "客户意见" && c.kind !== "意见处理").length });
   const hasPpt = tabs.some((x) => x.format === "pptx");
   const docTab = Math.max(0, tabs.findIndex((x) => x.view === "doc"));
+  const profile = !signed && !dropped ? <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} /> : null;
 
   return (
     <>
@@ -629,28 +634,43 @@ export default function Deliverable({ code, dcode }) {
         </section>
       )}
       {error && <div className="err">{error.message}</div>}
-      {strict && <div className="note-vio">严格档项目：这里只写占位符版本（【客户】【系统A】【人员1】），来源标 [S-xx]，不写真名、IP、产品名和原话，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。</div>}
+      {strict && (
+        <div className="note-vio" role="note" aria-label="严格档">
+          严格档项目：只写占位符版本，不写真名、IP、产品名和原话。
+          <details className="mt6">
+            <summary>详情</summary>
+            占位符如【客户】【系统A】【人员1】，来源标 [S-xx]，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。
+          </details>
+        </div>
+      )}
       {dropped && <div className="pnl pad sub" role="note" aria-label="已去掉">按定制项 C-{d.dropped} 整份去掉，项目经理已确认：全景不再等它，下游交付件不引用。撤回该定制项即恢复。</div>}
       <div className="kb3" style={dropped ? { opacity: 0.5 } : undefined}>
         <div className="col g14 mw0">
           {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager}
             onChanged={(a) => (fromTasks && ["sign", "merged", "return"].includes(a) ? navigate("/my-tasks") : load())} />}
-          {!signed && !dropped && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} strict={strict} />}
-          {(dcode === "D4" || dcode === "D5") && <ClientAck code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
-          {strict && <StrictBasis code={code} tick={`${so.status}-${d.revision}`} />}
-          <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
-          {dcode === "D2" && <D2Pack code={code} tick={`${so.status}-${d.revision}`} onChanged={load} />}
-          {dcode === "D3" && <D3Facts code={code} tick={`${so.status}-${d.revision}`} />}
-          {(dcode === "D5" || dcode === "D7") && <PlanRoadmap code={code} tick={`${so.status}-${d.revision}`} />}
-          <DocFiles code={code} dcode={dcode} editable={editable} onChanged={load} />
-          {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
+          {ask > 0 && profile}
           <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass}
             form={formOpen ? null : form} onForm={() => { setContractFile(null); setFormOpen(true); }}
             onContract={strict ? null : (f) => { setContractFile(f); setFormOpen(true); }}
             onOutline={async (titles) => { await api.putOutline(code, dcode, titles); await load(); }} />
+          {/* 六期 A163 CS15：“现在要你做”与目录常驻，档案、依据、文件、评审等次要面板默认收起 */}
+          <details className="pnl pad" aria-label="更多资料">
+            <summary>更多资料（档案、依据、文件、评审）</summary>
+            <div className="col g14 mt10">
+              {!(ask > 0) && profile}
+              {(dcode === "D4" || dcode === "D5") && <ClientAck code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />}
+              {strict && <StrictBasis code={code} tick={`${so.status}-${d.revision}`} />}
+              <BasisPanel code={code} dcode={dcode} tick={`${so.status}-${d.revision}`} onChanged={load} />
+              {dcode === "D2" && <D2Pack code={code} tick={`${so.status}-${d.revision}`} onChanged={load} />}
+              {dcode === "D3" && <D3Facts code={code} tick={`${so.status}-${d.revision}`} />}
+              {(dcode === "D5" || dcode === "D7") && <PlanRoadmap code={code} tick={`${so.status}-${d.revision}`} />}
+              <DocFiles code={code} dcode={dcode} editable={editable} onChanged={load} />
+              {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
+            </div>
+          </details>
         </div>
         <div className="mw0">
           {d.sections.length > 0 && !formOpen && (

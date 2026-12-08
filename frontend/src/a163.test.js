@@ -109,7 +109,7 @@ test("theme.css 的字号只用 --fs-* 令牌、圆角只用 --r-* 令牌（0 �
 
 test("JSX 内联样式不写字号数值和圆角数值，只引用令牌", () => {
   const bad = [];
-  for (const { p, s } of FILES.filter(({ p }) => !p.endsWith("Deliverable.jsx"))) {   // 交付件页随 A150 后一并处理
+  for (const { p, s } of FILES) {
     for (const m of s.matchAll(/\b(fontSize|borderRadius):\s*([^,}\n]+)/g)) {
       if (!/var\(--(fs-[1-6]|r-[12])\)/.test(m[2]) && !/^"?(50%|0)"?\s*$/.test(m[2].trim())) bad.push(`${p}：${m[0]}`);
     }
@@ -119,8 +119,7 @@ test("JSX 内联样式不写字号数值和圆角数值，只引用令牌", () =
 
 test("输入框、文本框、下拉框都有 aria-label 或包在 <label> 里", () => {
   const bad = [];
-  // 交付件页待 A150 合并后随 CS15/CS28 一并处理，避免与在途 PR 冲突
-  for (const { p, s } of FILES.filter(({ p }) => !p.endsWith("Deliverable.jsx"))) {
+  for (const { p, s } of FILES) {
     for (const m of s.matchAll(/<(input|textarea|select)\b/g)) {
       const tag = s.slice(m.index, m.index + 600).split(/(?<!=)\/?>/)[0];   // 跳过箭头函数里的 =>
       if (/type="(hidden|file|checkbox|radio)"/.test(tag) || /aria-label|aria-labelledby|\bid=/.test(tag)) continue;
@@ -207,4 +206,31 @@ test("工具类齐全，内联样式只降不升，内联不写颜色字面量",
   }
   assert.deepEqual(bad, []);
   assert.ok(n <= 300, `内联样式 ${n} 处，超过上限 300（只降不升，新代码用工具类）`);
+});
+
+// CS15：交付件页左栏只常驻“现在要你做”和目录，其余次要面板收进默认收起的“更多资料”。
+test("交付件页左栏：NowTodo 与目录常驻，次要面板默认收起", () => {
+  const s = readFileSync(join(SRC, "pages", "Deliverable.jsx"), "utf8");
+  const i = s.indexOf('<details className="pnl pad" aria-label="更多资料"');
+  assert.ok(i > 0, "缺“更多资料”折叠区");
+  const j = s.indexOf("</details>", i);
+  const fold = s.slice(i, j);
+  assert.ok(!/\sopen[\s>]/.test(fold.split(">")[0]), "更多资料须默认收起");
+  for (const x of ["{!(ask > 0) && profile}", "<StrictBasis", "<BasisPanel", "<D2Pack", "<D3Facts", "<PlanRoadmap", "<DocFiles", "<ClientAck"]) {
+    assert.ok(fold.includes(x), `${x} 应收进更多资料`);
+  }
+  for (const x of ["<NowTodo", "<Toc "]) assert.ok(s.includes(x) && !fold.includes(x), `${x} 应常驻`);
+});
+
+// CS28：文字墙改“一行 + 详情折叠”。
+test("交付件页文字墙：严格档横幅、编辑器占位符、写签分离、客户确认说明都是一行", async () => {
+  const s = readFileSync(join(SRC, "pages", "Deliverable.jsx"), "utf8");
+  const strict = s.slice(s.indexOf('className="note-vio"'), s.indexOf('className="note-vio"') + 600);
+  assert.match(strict, /<details/, "严格档横幅应一行 + 详情");
+  for (const m of s.matchAll(/placeholder="([^"]*)"/g)) assert.ok(m[1].length <= 40, `占位符过长：${m[1]}`);
+  const { separationNote } = await import("./delivModes.js");
+  const n = separationNote({ drafters: ["u2"], last_modifiers: ["u3"] });
+  assert.ok(n.length <= 40, `写签分离提示过长：${n}`);
+  const ack = readFileSync(join(SRC, "components", "ClientAck.jsx"), "utf8");
+  assert.match(ack, /<details[^>]*>\s*<summary[^>]*>详情<\/summary>/, "客户确认说明应一行 + 详情");
 });
