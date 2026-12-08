@@ -275,7 +275,8 @@ def demands(base: Path | None = None) -> dict[str, Demand]:
     from ..products import config
 
     out: dict[str, Demand] = {}
-    for prod in config.load(base).products.values():
+    cat = config.catalog() if base is None else config.load(base)   # #902：默认目录走按文件指纹缓存的 catalog()
+    for prod in cat.products.values():
         if prod.status != "ready":
             continue
         d = out.setdefault(prod.code, Demand(prod.code))
