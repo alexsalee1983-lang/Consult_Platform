@@ -1,7 +1,7 @@
 """知识健康接口。v3.3 第 4 波起旧就绪度（GET /api/kb/readiness）与三维健康度（/api/kb/health-dims、/trend）已下线，
 只剩一个口径。
 六期 B70（知识健康口径 v3.3 唯一口径，app/kb/reconcile.py）：GET /api/kb/health/overview、/api/kb/health/cell，
-只给知识管理员、知识专家（产品专家）、项目负责人（docs/知识中心开发计划v3.3.md 第四节）；只返回编号、计数与状态。
+只给知识管理员、知识专家（产品专家）、咨询业务负责人（docs/知识中心开发计划v3.3.md 第四节）；只返回编号、计数与状态。
 """
 from collections.abc import Callable
 
@@ -89,8 +89,22 @@ class OntologyIn(BaseModel):
 
 
 @router.get("/health/link-pool", dependencies=_KB)
-def get_link_pool(db: Session = Depends(get_db)) -> dict:
-    return link_pool.listing(db)
+def get_link_pool(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return link_pool.listing(db, user)
+
+
+class PoolLinkIn(BaseModel):
+    control_ids: list[str] = Field(default_factory=list, max_length=10)
+
+
+@router.post("/health/link-pool/items/{version_id}", dependencies=_KB)
+def link_pool_item(version_id: int, body: PoolLinkIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    """#911：待挂载池逐条确认挂哪个控制项（知识管理员、知识专家）。"""
+    try:
+        return link_pool.link(db, user, version_id, body.control_ids)
+    except link_pool.PoolError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 @router.post("/health/link-pool/cards/{ref_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])

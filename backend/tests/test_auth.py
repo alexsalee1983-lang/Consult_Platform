@@ -96,6 +96,11 @@ PROTECTED = [
     ("POST", "/api/gateway/check"),
     ("GET", "/api/audit"),
     ("GET", "/api/audit/verify"),
+    ("GET", "/api/audit/meta"),
+    ("GET", "/api/audit/export"),
+    ("GET", "/api/audit/status"),
+    ("GET", "/api/audit/heads"),
+    ("GET", "/api/audit/deletions"),
     ("GET", "/api/auth/me"),
     ("POST", "/api/auth/logout"),
     ("GET", "/api/projects/BANK-A/members"),
@@ -336,6 +341,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/disposal/confirm"),
     ("GET", "/api/projects/BANK-A/disposal/export"),
     ("GET", "/api/deletions"),
+    ("GET", "/api/deletions/export"),
     ("GET", "/api/deletions/1"),
     ("POST", "/api/deletions/1/confirm"),
     ("POST", "/api/deletions/1/cancel"),
@@ -402,6 +408,10 @@ PROTECTED = [
     ("GET", "/api/kb/meta"),
     ("GET", "/api/kb/versions"),
     ("GET", "/api/kb/stats"),
+    ("GET", "/api/kb/archive/candidates"),       # 六期 B80
+    ("GET", "/api/kb/archive"),
+    ("POST", "/api/kb/archive"),
+    ("POST", "/api/kb/archive/KB-000001/restore"),
     ("GET", "/api/kb/batches"),
     ("GET", "/api/kb/batches/sources"),
     ("POST", "/api/kb/batches"),
@@ -412,6 +422,7 @@ PROTECTED = [
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
     ("GET", "/api/kb/health/link-pool"),       # 六期 B64
     ("POST", "/api/kb/health/link-pool/cards/1"),
+    ("POST", "/api/kb/health/link-pool/items/1"),   # #911
     ("GET", "/api/kb/signoff"),                # #857 槽位认可、统一域复核
     ("POST", "/api/kb/signoff/cards/1"),
     ("POST", "/api/kb/signoff/domains"),
