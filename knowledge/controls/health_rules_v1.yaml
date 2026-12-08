@@ -1,9 +1,8 @@
 # 知识健康三维打分规则（五期 B55，docs/知识中心整体架构.md 4.1、11 第 4/5 条、12.4 第 1 条）。
 # 阈值为建议值，先上线再按每月试写校准（12.3）；改本文件任何值都要把 version 加一（r1 → r2），
-# 经负责人批准合并后生效（规则变更审批；设置页“规则与阈值”的提议审批入口是 A88，六期）。热力图页脚显示 version。
+# 经负责人批准合并后生效。页面改动（六期 C2，设置 · 规则与阈值）叠加在本文件值上，负责人审批后规则集升 r#。热力图页脚显示 version。
 # 资质边界：分数只回答“知识够不够支撑差距分析与整改建议”，不是测评或认证结论。
 version: r1
-recent_days: 90                 # 近期项目：90 天内立项或仍在办
 # 三维 0～100 整数分：>= green 绿，>= orange 橙，其余红
 thresholds:
   enough: {green: 85, orange: 65}     # 够不够
@@ -27,8 +26,12 @@ tool_doc_types:
   基准数据: [BMK]
 # ---- 六期 B70 对账（docs/知识健康口径v3.3.md，唯一口径；参数全部试行，SOC × 银行试算后调一次，改值把 reconcile.version 加一）----
 reconcile:
-  version: r2
-  # 无近期项目时按这些行业 × 地域算（v5.0 范围：银行、电力 × 中国大陆）
+  # r3（六期 B78，口径 v3.4 X21）：去掉项目加权（近期天数、开工远近权重、未立项线索折半作废），可写率按所选 产品 × 行业 × 地域 算；
+  #   补齐排序 = 受益章节严重度 ÷ 预估工时；上线当天趋势线打口径标记
+  version: r3
+  # 健康总览默认组合（X21）：业务负责人可在平台设置“知识健康默认组合”覆盖（运行层配置 KB_HEALTH_DEFAULT_COMBO）
+  default_combo: {product: SOC, industry: 银行, jurisdiction: CN}
+  # 补齐排序、筛选项覆盖的行业 × 地域（v5.0 范围：银行、电力 × 中国大陆）
   contexts:
   - {industry: 银行, jurisdiction: CN}
   - {industry: 电力, jurisdiction: CN}
@@ -37,17 +40,13 @@ reconcile:
     依据: [usable, recommended]
     方法: [usable, recommended]
     实践: [usable, recommended]
-  # 近期可写率按开工远近加权 3/2/1（开工或立项距今天数）；商机减半待商机数据接入
-  start_weights:
-  - {within_days: 30, weight: 3}
-  - {within_days: 60, weight: 2}
-  - {weight: 1}
   basis_banner_rate: 95          # 依据层可用率低于此值出横幅
+  fabricated_days: 90            # 编造条款号横幅看近多少天的签署交付件
   conflict_tag: 冲突未决          # 条目 tags 含此标签（B69 选优未决）算不可信
-  # 补齐排序（docs/知识中心整体架构.md 4.3，负责人 12-05 合一）：紧迫度 = 缺口 × 近期需求，排序值 = 紧迫度 ÷ 预估工时
+  # 补齐排序（口径 v3.4 X21）：排序值 = 受益章节严重度合计 ÷ 预估工时，不再乘项目需求
   urgency:
-    severity: {blocked: 2, weak: 1}   # 缺口 = 受益章节按严重度求和：不能写 2、勉强 1
-    fallback_demand: 0.5              # 无近期项目、按默认行业 × 地域算时的需求折扣（兜底 0.5）
+    # 受益章节严重度：必填槽位（依据层同必填）2、可选 1；默认组合以外的 行业 × 地域 乘兜底 0.5（长期缺口也能排上）
+    severity: {required: 2, optional: 1, fallback: 0.5}
     hours: {依据: 0.25, 方法: 0.5, 实践: 1}   # 预估工时（小时）：依据自动采集、方法 Agent 起草 + 认可、实践专家补
   # B72 需求发现：顾问检索零命中按摘要哈希 × 产品聚类，近 window_days 天同类 >= zero_hit_min 次出“新增槽位提议”卡
   discovery:

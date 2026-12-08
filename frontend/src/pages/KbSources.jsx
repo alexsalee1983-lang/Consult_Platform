@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader, onEnter } from "../components/kit.jsx";
 import {
   AUTHORITY_KINDS, AUTHORITY_LEVEL_LABEL, SOURCE_STATUS, sourceActions, validateSource,
 } from "../sourceRegistry.js";
@@ -37,7 +38,7 @@ function RegisterForm({ onDone }) {
   }
 
   return (
-    <form aria-label="登记来源" onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
+    <form aria-label="登记来源" onSubmit={submit} className="col g10 mt10">
       <h2 className="h2">登记候选来源</h2>
       <label className="field"><span>来源名称 *</span>
         <input value={f.name} maxLength={200} onChange={set("name")} /></label>
@@ -95,7 +96,7 @@ function Detail({ src, user, onChanged }) {
   const st = SOURCE_STATUS[src.status] || { label: src.status, cls: "c-n" };
   const acts = sourceActions(src, user);
   return (
-    <section className="pnl pad" aria-label="来源详情" style={{ gap: 10 }}>
+    <section className="pnl pad g10" aria-label="来源详情">
       <div className="sb"><h2 className="h2">{src.name}</h2><span className={`chip ${st.cls}`}>{st.label}</span></div>
       <div className="sub mono">{src.code} · {src.host}</div>
       <div className="sb"><span className="sub">地址</span><span className="mono" style={{ wordBreak: "break-all" }}>{src.url}</span></div>
@@ -106,8 +107,8 @@ function Detail({ src, user, onChanged }) {
       <div className="sb"><span className="sub">登记人</span><span>{src.created_by} · {fmt(src.created_at)}</span></div>
       {src.approved_by && <div className="sb"><span className="sub">批准为正式</span><span>{src.approved_by} · {fmt(src.approved_at)}</span></div>}
 
-      <h2 className="h2" style={{ marginTop: 6 }}>状态流转</h2>
-      <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+      <h2 className="h2 mt6">状态流转</h2>
+      <div className="row wrap g6">
         {acts.map((a) => (
           <button key={a.to} type="button" className={a.to === "active" ? "btnp" : "btn"}
             disabled={busy || a.disabled} title={a.hint || undefined}
@@ -116,10 +117,10 @@ function Detail({ src, user, onChanged }) {
       </div>
       {acts.filter((a) => a.hint).map((a) => <div key={a.to} className="sub">{a.label}：{a.hint}</div>)}
       {pending && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <label className="field"><span>{pending.label}理由 *</span>
             <input value={reason} maxLength={300} autoFocus onChange={(e) => setReason(e.target.value)} /></label>
-          <div className="row" style={{ gap: 6 }}>
+          <div className="row g6">
             <button type="button" className="btnp" disabled={busy || !reason.trim()}
               onClick={() => go(pending.to, reason.trim())}>确认{pending.label}</button>
             <button type="button" className="btn" disabled={busy} onClick={() => setPending(null)}>取消</button>
@@ -128,7 +129,7 @@ function Detail({ src, user, onChanged }) {
       )}
       {err && <div className="err" role="alert">{err}</div>}
 
-      <h2 className="h2" style={{ marginTop: 6 }}>事件记录</h2>
+      <h2 className="h2 mt6">事件记录</h2>
       {events === null ? <Loading inline /> : (
         <ul className="lst">
           {events.map((e, i) => (
@@ -168,7 +169,7 @@ export function AlarmPanel() {
 
   if (!err && (!list || list.length === 0)) return null;
   return (
-    <section className="pnl pad" aria-label="入库报警" style={{ gap: 8 }}>
+    <section className="pnl pad g8" aria-label="入库报警">
       <h2 className="h2">入库报警</h2>
       <ul className="lst">
         {(list || []).map((a) => (
@@ -191,10 +192,10 @@ function ReturnsPanel() {
   const [err, setErr] = useState(null);
   useEffect(() => { api.kbReturns().then(setRows).catch(setErr); }, []);
   return (
-    <section className="pnl pad" aria-label="最近采集批次" style={{ gap: 8 }}>
+    <section className="pnl pad g8" aria-label="最近采集批次">
       <div className="sb"><h2 className="h2">最近采集批次</h2><span className="sub">资料仓同步时自动核对入库</span></div>
       {!rows ? <Loading error={err} /> : rows.length === 0 ? <div className="sub">还没有采集回传批次</div> : (
-        <div style={{ overflowX: "auto" }}>
+        <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>回传时间</th><th>批次</th><th>文件</th><th>补上缺口</th><th>核对结果</th></tr></thead>
             <tbody>
@@ -240,11 +241,11 @@ export default function KbSources() {
   const current = (list || []).find((x) => x.code === sel);
   return (
     <>
-      <TopBar cap="知识运营 · 采集白名单与回传批次" title="来源与采集" />
+      <PageHeader cap="知识中心 · 知识专家、知识管理员" title="来源与采集" desc="采集白名单与回传批次" />
       <AlarmPanel />
       <ReturnsPanel />
       <div className="grid-main">
-        <section className="pnl pad" aria-label="来源列表" style={{ gap: 10 }}>
+        <section className="pnl pad g10" aria-label="来源列表">
           <div className="tabs" role="tablist">
             {FILTERS.map(([k, l]) => (
               <button key={k || "all"} type="button" role="tab" aria-selected={status === k}
@@ -252,14 +253,14 @@ export default function KbSources() {
             ))}
           </div>
           {!list ? <Loading error={error} /> : (
-            <div style={{ overflowX: "auto" }}>
+            <div className="tbl-wrap">
               <table className="tbl">
                 <thead><tr><th>编号</th><th>来源</th><th>权威类别</th><th>等级</th><th>许可</th><th>状态</th></tr></thead>
                 <tbody>
                   {list.map((s) => {
                     const st = SOURCE_STATUS[s.status] || { label: s.status, cls: "c-n" };
                     return (
-                      <tr key={s.code} onClick={() => setSel(s.code)} aria-selected={s.code === sel}
+                      <tr key={s.code} onClick={() => setSel(s.code)} aria-selected={s.code === sel} tabIndex={0} onKeyDown={onEnter(() => setSel(s.code))}
                         style={{ cursor: "pointer", background: s.code === sel ? "var(--s2)" : undefined }}>
                         <td className="mono">{s.code}</td>
                         <td>{s.name}<div className="sub mono">{s.host}</div></td>
@@ -277,7 +278,7 @@ export default function KbSources() {
           )}
           <div className="sub">按权威等级排序（一级法律法规与监管文件、二级标准、三级参考资料）。正式来源属已批准来源，修订后直接下发采集机，入库审核把关。</div>
         </section>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <div className="col g14 mw0">
           {current && <Detail src={current} user={user} onChanged={changed} />}
           <details className="pnl pad">
             <summary className="sub">手动登记候选来源（兜底：平常在来源确认里勾“确认时登记为候选来源”即可）</summary>

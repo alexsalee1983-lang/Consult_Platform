@@ -22,7 +22,8 @@ export default function AdminStatus() {
   if (!h) return <Loading error={error} />;
   return (
     <>
-      <PageHeader cap="系统管理" title="运行状况" desc={h.status === "ok" ? "全部组件正常" : "有组件异常，请按运维手册排查"} />
+      <PageHeader cap="平台管理 · 系统管理员" title="运行状况" desc={h.status === "ok" ? "全部组件正常" : "有组件异常，请按运维手册排查"} />
+      <div className="tbl-wrap">
       <table className="tbl" aria-label="组件状况">
         <thead><tr><th>组件</th><th>状态</th></tr></thead>
         <tbody>
@@ -32,6 +33,7 @@ export default function AdminStatus() {
           })}
         </tbody>
       </table>
+      </div>
     </>
   );
 }

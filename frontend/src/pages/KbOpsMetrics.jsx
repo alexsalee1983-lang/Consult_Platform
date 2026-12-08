@@ -9,7 +9,7 @@ const SOURCE_LABEL = { public: "公开资料", expert: "专家萃取", project: 
 
 function Tile({ cap, value, sub }) {
   return (
-    <div className="pnl pad" style={{ gap: 4 }}>
+    <div className="pnl pad g4">
       <div className="cap">{cap}</div>
       <div className="kpi-v">{value}</div>
       <div className="sub">{sub}</div>
@@ -46,12 +46,12 @@ export default function KbOpsMetrics() {
       <section className="pnl pad" aria-label="来源构成">
         <h2 className="h2">来源构成</h2>
         {total === 0 ? <div className="sub">暂无已发布条目</div> : Object.entries(s.by_source).map(([k, n]) => (
-          <div key={k} style={{ marginTop: 6 }}>
+          <div key={k} className="mt6">
             <div className="sb"><span>{SOURCE_LABEL[k] || k}</span><span className="mono">{n}</span></div>
             <div className="hbar"><i style={{ width: `${(n / total) * 100}%`, background: "var(--cyan)" }} /></div>
           </div>
         ))}
-        <div className="sub" style={{ marginTop: 6 }}>退役 {s.retired} 条</div>
+        <div className="sub mt6">退役 {s.retired} 条</div>
       </section>
     </>
   );

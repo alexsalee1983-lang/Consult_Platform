@@ -30,6 +30,8 @@ export const SYSTEM_PAGES = [
   { to: "/audit", label: "审计日志", show: (u) => has(u, "security_auditor") },
   // 六期 A166：安全审计员只读资料删除（份数、确认人、确认书编号），不能确认
   { to: "/audit/deletions", label: "资料删除（只读）", show: (u) => has(u, "security_auditor") },
+  // 六期 A151：删除记录只读（合同承诺甲方要求时提供删除记录；审计员核对按期与双人）
+  { to: "/audit/deletion-records", label: "删除记录", show: (u) => has(u, "security_auditor") },
   { to: "/admin/users", label: "平台管理", show: (u) => has(u, "sys_admin") },
 ];
 

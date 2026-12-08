@@ -206,7 +206,7 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const rail = c.querySelector('nav[aria-label="项目导航"]');
   expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
-  expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
+  expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("新建项目");
   expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("全景4");   // A75：全景 = 四环节待办之和（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   const chain = [...rail.querySelectorAll('[aria-label="交付链"] a')];
@@ -217,7 +217,7 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   expect(d1.querySelector(".sd-cur")).toBeTruthy();
   expect(rail.querySelector('a[href="/project/BANK-A/survey"]').textContent).toContain("调研助手");
   expect(rail.querySelector('a[href="/project/BANK-A/settings"]')).toBeTruthy();
-  expect(c.textContent).toContain("BANK-A / 输出 / D1");
+  // 六期 A139：“项目 / 输出 / D1”改由顶部一行的面包屑显示（每段可点），见 components/Sidebar.test.jsx
   expect(c.textContent).toContain("交付件页");
   expect(c.querySelector("nav.tabs")).toBeNull();
 });
@@ -253,7 +253,7 @@ test("抽屉：✕ 关闭，“查看全部”跳子页面", async () => {
   const onClose = vi.fn();
   const c = await render(<Drawer title="证据缺口" onClose={onClose} more={{ to: "/project/BANK-A/input", label: "查看全部" }}><p>BANK-A 机房</p></Drawer>);
   expect(c.querySelector("dialog[open]")?.getAttribute("aria-label")).toBe("证据缺口");
-  expect(c.querySelector('a[href="/project/BANK-A/input"]').textContent).toBe("查看全部 →");
+  expect(c.querySelector('a[href="/project/BANK-A/input"]').textContent).toBe("→ 查看全部");
   await act(async () => c.querySelector('button[aria-label="关闭"]').click());
   expect(onClose).toHaveBeenCalledTimes(1);
 });
@@ -853,7 +853,8 @@ test("左栏统一：进项目后同一栏换成项目栏，全局导航收成�
   expect(c.querySelector('[role="menu"]')).toBeNull();
   await act(async () => kb.click());
   expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/intake"]')).toBeTruthy();
-  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/health"]')).toBeNull();   // 六期 A95：顾问不见健康总览
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/health"]')).toBeTruthy();   // 六期 A170：健康总览全体业务角色只读
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/gaps"]')).toBeNull();      // 顾问不看缺口与补齐
   expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/search"]')).toBeNull();   // 五期 A64
 });
 

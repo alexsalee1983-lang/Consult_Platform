@@ -49,7 +49,7 @@ test("系统块按角色直达，不再有运行与审计中转", () => {
   const sys = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(sys(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件"]);
   expect(sys(["knowledge_admin"])).toEqual(["知识运营"]);
-  expect(sys(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）"]);   // A166 审计员只读
+  expect(sys(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 + A151 审计员只读
   expect(sys(["sys_admin"])).toEqual(["平台管理"]);
   expect(sys(["consultant"])).toEqual([]);
   expect(systemHome({ roles: ["knowledge_admin"] })).toBe("/kb/sources");

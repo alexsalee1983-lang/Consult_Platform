@@ -35,7 +35,7 @@ test("A88 平台设置按角色显示", () => {
   expect(labels(["consultant"])).toEqual([]);
   expect(labels(["knowledge_expert"])).toEqual([]);
   expect(labels(["security_auditor"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["规则与阈值", "保留期"]);
+  expect(labels(["consultant", "project_lead"])).toEqual(["保留期", "资料删除"]);   // 规则与阈值移到账户区（#917）
   expect(labels(["sys_admin"])).toEqual(["用户与角色", "模型配置", "运行层门槛与开关", "保留期"]);
 });
 
@@ -55,11 +55,13 @@ test("A88 设置页：系统管理员看到用户、模型、运行层，保留�
   expect(pf.textContent).toContain("只读");
 });
 
-test("A88 设置页：项目负责人看到规则与阈值和保留期（链到资料删除）", async () => {
+test("A88 设置页：咨询业务负责人看到保留期只读说明，资料删除单独链接（六期 A151）", async () => {
   roles = ["consultant", "project_lead"];
   const c = await render(<Settings />, "/settings");
-  const hrefs = [...c.querySelector('[aria-label="平台设置"]').querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toEqual(["/kb/rules", "/deletions"]);
+  const pf = c.querySelector('[aria-label="平台设置"]');
+  const links = [...pf.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+  expect(links).toEqual([["资料删除", "/deletions"]]);   // 保留期不再落到删除队列
+  expect(pf.textContent).toContain("保留期只读");
 });
 
 test("A142 系统块不再列用户、模型、运行层，系统管理员只有平台管理一项", () => {
@@ -68,13 +70,16 @@ test("A142 系统块不再列用户、模型、运行层，系统管理员只有
   expect(systemPagesFor({ roles: ["sys_admin"] }).map((p) => p.label)).toEqual(["平台管理"]);
 });
 
-test("A88 左栏：所有角色有设置入口，账户分组和规划与规则移走", async () => {
+test("A88/A139 左栏：所有角色从底部账户区进个人设置，左栏导航里不再单列设置、修改口令、规划与规则", async () => {
   for (const r of [["consultant"], ["consultant", "project_lead"], ["sys_admin"], ["security_auditor"]]) {
     roles = r;
     const c = await render(<Sidebar />);
     const ls = [...c.querySelectorAll("nav a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(ls.some(([t, h]) => t.includes("设置") && h === "/settings")).toBe(true);
+    expect(ls.some(([t, h]) => t.includes("设置") || h === "/settings")).toBe(false);
     expect(ls.some(([t]) => /修改口令|规划与规则/.test(t))).toBe(false);
+    await act(async () => c.querySelector('[aria-label="账户"] button[aria-haspopup]').click());
+    const menu = [...c.querySelectorAll('[role="menu"][aria-label="账户菜单"] a')].map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(menu.some(([t, h]) => t.includes("个人设置") && h === "/settings")).toBe(true);
     act(() => root.unmount()); el.remove(); root = el = null;
   }
 });
