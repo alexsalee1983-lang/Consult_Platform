@@ -36,7 +36,7 @@ test("A88 平台设置按角色显示", () => {
   expect(labels(["consultant"])).toEqual([]);
   expect(labels(["knowledge_expert"])).toEqual([]);
   expect(labels(["security_auditor"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["规则与阈值", "保留期"]);
+  expect(labels(["consultant", "project_lead"])).toEqual(["保留期", "资料删除"]);   // 规则与阈值移到账户区（#917）
   expect(labels(["sys_admin"])).toEqual(["用户与角色", "模型配置", "运行层门槛与开关", "保留期"]);
 });
 
@@ -56,11 +56,13 @@ test("A88 设置页：系统管理员看到用户、模型、运行层，保留�
   expect(pf.textContent).toContain("只读");
 });
 
-test("A88 设置页：项目负责人看到规则与阈值和保留期（链到资料删除）", async () => {
+test("A88 设置页：咨询业务负责人看到保留期只读说明，资料删除单独链接（六期 A151）", async () => {
   roles = ["consultant", "project_lead"];
   const c = await render(<Settings />, "/settings");
-  const hrefs = [...c.querySelector('[aria-label="平台设置"]').querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toEqual(["/kb/rules", "/deletions"]);
+  const pf = c.querySelector('[aria-label="平台设置"]');
+  const links = [...pf.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+  expect(links).toEqual([["资料删除", "/deletions"]]);   // 保留期不再落到删除队列
+  expect(pf.textContent).toContain("保留期只读");
 });
 
 test("A88 运行与审计不再列用户、模型、运行层", () => {
@@ -73,7 +75,7 @@ test("A88 运行与审计分审计 / 运行两个页签", async () => {
   roles = ["consultant", "project_lead", "knowledge_admin", "security_auditor"];
   let c = await render(<SystemHub />, "/system");
   expect(texts(c, "[role=tab]")).toEqual(["审计", "运行"]);
-  expect(texts(c, "ul a")).toEqual(["审计日志", "资料删除（只读）", "质量事件"]);
+  expect(texts(c, "ul a")).toEqual(["审计日志", "资料删除（只读）", "删除记录", "质量事件"]);
   await act(async () => c.querySelectorAll("[role=tab]")[1].click());
   expect(texts(c, "ul a")).toEqual(["指标看板", "入库批次", "投毒处置", "来源与采集"]);
 });
@@ -82,7 +84,7 @@ test("A88 运行与审计：审计员只有审计页签，知识专家只有运�
   roles = ["security_auditor"];
   let c = await render(<SystemHub />, "/system");
   expect(texts(c, "[role=tab]")).toEqual(["审计"]);
-  expect(texts(c, "ul a")).toEqual(["审计日志", "资料删除（只读）"]);   // A166 审计员只读资料删除
+  expect(texts(c, "ul a")).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 审计员只读资料删除
   act(() => root.unmount()); el.remove();
   roles = ["knowledge_expert"];
   c = await render(<SystemHub />, "/system");

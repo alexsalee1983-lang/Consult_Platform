@@ -80,8 +80,13 @@ PROTECTED = [
     ("GET", "/api/admin/config-registry/eval-gate"),
     ("POST", "/api/admin/config-registry/runtime"),
     ("POST", "/api/admin/config-registry/runtime/rollback"),
-    ("POST", "/api/admin/config-registry/runtime/versions/1/confirm"),
-    ("POST", "/api/admin/config-registry/runtime/versions/1/reject"),
+    ("GET", "/api/settings/rules"),
+    ("POST", "/api/settings/rules"),
+    ("POST", "/api/settings/rules/rollback"),
+    ("POST", "/api/settings/rules/writable-default"),
+    ("GET", "/api/settings/approvals"),
+    ("POST", "/api/settings/approvals/1/approve"),
+    ("POST", "/api/settings/approvals/1/reject"),
     ("GET", "/api/admin/agent-grants"),
     ("GET", "/api/agents"),
     ("POST", "/api/agents/x/tools/y"),
@@ -96,6 +101,11 @@ PROTECTED = [
     ("POST", "/api/gateway/check"),
     ("GET", "/api/audit"),
     ("GET", "/api/audit/verify"),
+    ("GET", "/api/audit/meta"),
+    ("GET", "/api/audit/export"),
+    ("GET", "/api/audit/status"),
+    ("GET", "/api/audit/heads"),
+    ("GET", "/api/audit/deletions"),
     ("GET", "/api/auth/me"),
     ("POST", "/api/auth/logout"),
     ("GET", "/api/projects/BANK-A/members"),
@@ -326,6 +336,15 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/comments/C1"),
     ("GET", "/api/projects/BANK-A/sign-proofs"),
     ("POST", "/api/projects/BANK-A/sign-proofs"),
+    ("GET", "/api/settings/templates"),                             # 六期 A168 公司模板审批
+    ("POST", "/api/settings/templates"),
+    ("GET", "/api/settings/templates/1/trial"),
+    ("GET", "/api/settings/templates/1/compare"),
+    ("POST", "/api/settings/templates/1/approve"),
+    ("POST", "/api/settings/templates/1/reject"),
+    ("GET", "/api/projects/BANK-A/client-template"),               # 六期 A168 客户模板（对外格式）
+    ("POST", "/api/projects/BANK-A/client-template"),
+    ("DELETE", "/api/projects/BANK-A/client-template"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/retro/preview"),
@@ -338,6 +357,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/disposal/confirm"),
     ("GET", "/api/projects/BANK-A/disposal/export"),
     ("GET", "/api/deletions"),
+    ("GET", "/api/deletions/export"),
     ("GET", "/api/deletions/1"),
     ("POST", "/api/deletions/1/confirm"),
     ("POST", "/api/deletions/1/cancel"),
@@ -404,6 +424,10 @@ PROTECTED = [
     ("GET", "/api/kb/meta"),
     ("GET", "/api/kb/versions"),
     ("GET", "/api/kb/stats"),
+    ("GET", "/api/kb/archive/candidates"),       # 六期 B80
+    ("GET", "/api/kb/archive"),
+    ("POST", "/api/kb/archive"),
+    ("POST", "/api/kb/archive/KB-000001/restore"),
     ("GET", "/api/kb/batches"),
     ("GET", "/api/kb/batches/sources"),
     ("POST", "/api/kb/batches"),
@@ -414,6 +438,7 @@ PROTECTED = [
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
     ("GET", "/api/kb/health/link-pool"),       # 六期 B64
     ("POST", "/api/kb/health/link-pool/cards/1"),
+    ("POST", "/api/kb/health/link-pool/items/1"),   # #911
     ("GET", "/api/kb/signoff"),                # #857 槽位认可、统一域复核
     ("POST", "/api/kb/signoff/cards/1"),
     ("POST", "/api/kb/signoff/domains"),
@@ -423,6 +448,7 @@ PROTECTED = [
     ("POST", "/api/kb/health/trial/1"),
     ("GET", "/api/kb/health/golden"),           # 六期 B61
     ("POST", "/api/kb/health/golden/1"),
+    ("GET", "/api/kb/health/revision-monthly"),  # 六期 B51
     ("GET", "/api/kb/health/month-plan"),       # 六期 B50
     ("POST", "/api/kb/health/month-plan/priority"),
     ("GET", "/api/kb/health/month-plan/outcome"),

@@ -10,10 +10,10 @@ const view = { product: "SOC", sections: [
   { seq: 4, status: "grey", slots: [], weak_refs: [] },
 ] };
 
-test("章节：⛔ 与把握不大出标，可写和需求未定义不出", () => {
-  assert.deepEqual(sectionMark(view, 1).chip, ["c-r", "知识⛔不能写"]);
+test("章节：不能写与勉强出标，可写和需求未定义不出", () => {
+  assert.deepEqual(sectionMark(view, 1).chip, ["c-r", "知识不能写"]);
   assert.match(sectionMark(view, 1).title, /写理由驳回：d4-basis（依据 · 没有）/);
-  assert.deepEqual(sectionMark(view, 2).chip, ["c-a", "知识把握不大"]);
+  assert.deepEqual(sectionMark(view, 2).chip, ["c-a", "知识勉强"]);
   assert.equal(sectionMark(view, 2).weakRefs[0].why, "即将生效（2027-01-01）");
   assert.equal(sectionMark(view, 3).chip, undefined);
   assert.equal(sectionMark(view, 4).chip, undefined);
@@ -87,11 +87,11 @@ test("目录每章一个小点：三态同色，灰章需求未定义不带原�
   assert.equal(tocDot(null, 1), null);
 });
 
-test("B48② 取舍卡：可写率、⛔ 章数、预计补齐日期与是否晚于需要日期", () => {
+test("B48② 取舍卡：可写率、不能写章数、预计补齐日期与是否晚于需要日期", () => {
   const pre = { writable_rate: 33, need_by: "2027-02-01",
     tradeoff: { blocked: 1, expected_by: "2027-03-01", undated: 1, late: true } };
-  assert.equal(tradeoffText(pre), "可写率 33% · ⛔ 1 章不能写 · 预计 2027-03-01 补齐（晚于需要日期 2027-02-01），另 1 项未排期");
+  assert.equal(tradeoffText(pre), "可写率 33% · 1 章不能写 · 预计 2027-03-01 补齐（晚于需要日期 2027-02-01），另 1 项未排期");
   assert.equal(tradeoffText({ ...pre, tradeoff: { blocked: 2, expected_by: null, undated: 3, late: false } }),
-    "可写率 33% · ⛔ 2 章不能写 · 补齐日期未排");
+    "可写率 33% · 2 章不能写 · 补齐日期未排");
   assert.equal(tradeoffText({ tradeoff: null }), "");
 });

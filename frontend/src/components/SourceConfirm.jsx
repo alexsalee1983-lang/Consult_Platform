@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { fmtDate } from "./kb.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
 
 const KIND_LABELS = { schedule: "定时巡检", external: "外部变化", usage: "使用信号", business: "业务需求", lifecycle: "生命周期", chat: "顾问对话", draft: "写稿缺槽" };
 // 与后端 app/kb/source_registry.py 的 AUTHORITY_LEVELS 一致
@@ -64,7 +65,7 @@ function Group({ g, canDecide, onDone }) {
   }
 
   async function decide(decision) {
-    if (decision === "reject" && !window.confirm(`所选 ${ids.length} 个缺口将关闭为“不做”。确认？`)) return;
+    if (decision === "reject" && !(await askConfirm(`所选 ${ids.length} 个缺口将关闭为“不做”。确认？`))) return;
     setBusy(true);
     setError("");
     try {

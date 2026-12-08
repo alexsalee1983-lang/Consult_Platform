@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
+import { EmptyState } from "./kit.jsx";
 
 // 六期 A114 方案取舍（问答型，示意 36 ⑭）：先列已知约束（会议回流、定制项、决定记录），
 // 逐题 Agent 给 2～3 个选项与利弊并标推荐；点选项先看对目标方案测算 / 制度清单 / 路线图项目包的影响预览（不落库），
@@ -82,7 +83,7 @@ export default function Tradeoffs({ code }) {
         <button className="btn sm" disabled={running} onClick={generate}>{running ? "Agent 出题中…" : "请 Agent 出题"}</button></div>
       <section aria-label="已知约束" style={{ marginTop: 10 }}>
         <div className="cap">已知约束</div>
-        {v.constraints.length === 0 && <div className="sub">还没有约束（启动会、中期汇报回流和访谈定下的会列在这里）</div>}
+        {v.constraints.length === 0 && <EmptyState title="还没有约束">启动会、中期汇报回流和访谈定下的约束会自动列在这里。</EmptyState>}
         <ul className="lst">
           {v.constraints.map((c, i) => (
             <li key={i} className="sb"><span><span className="chip c-n">{c.source}</span> {c.label}</span>

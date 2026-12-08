@@ -61,7 +61,7 @@ def _slot_gaps(product: str, result: dict, ch: dict, s: dict, eng: Any) -> list[
     """只含这一格的对账结果 → 缺口（依据层按条款同框架合一，方法、实践层按槽位）。"""
     one = {"industry": result.get("industry", ""), "jurisdiction": result.get("jurisdiction", ""),
            "chapter_list": [{**ch, "slots": [s]}]}
-    return reconcile.collect_gaps([(product, one, 1.0, True)], eng.frameworks, eng.rules)[0]
+    return reconcile.collect_gaps([(product, one, True)], eng.frameworks, eng.rules)[0]
 
 
 def _view(db: Session, p: Project, product: str, result: dict | None, ch: dict | None, eng: Any) -> dict[str, Any]:
