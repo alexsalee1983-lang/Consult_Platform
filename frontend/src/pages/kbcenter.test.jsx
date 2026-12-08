@@ -58,7 +58,7 @@ test("运行与审计按角色列页面", () => {
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(labels(["consultant"])).toEqual([]);
   expect(labels(["consultant", "project_lead"])).toEqual(["质量事件", "指标看板", "投毒处置"]);   // A92 负责人看到的是处置工作页
-  expect(labels(["security_auditor"])).toEqual(["审计日志"]);
+  expect(labels(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 + A151
   expect(labels(["knowledge_admin"])).toEqual(["入库批次", "投毒处置", "来源与采集"]);   // #696 投毒上报并入处置页
   expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源与采集"]);
 });

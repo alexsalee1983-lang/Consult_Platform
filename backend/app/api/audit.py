@@ -1,6 +1,10 @@
-"""审计日志查询与哈希链校验：只有安全审计员能调用。审计员只读，没有任何修改接口。"""
+"""审计日志查询与哈希链校验：只有安全审计员能调用。审计员只读，没有任何修改接口。
+
+六期 A151：GET /api/audit/deletions 删除记录只读列表（编号、项目代号、类型、日期、发起人/确认人、是否逾期、
+备份清除期限；不含文号、计数和资料内容），规则见 app/project/deletion_records.py。
+"""
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -12,6 +16,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import require_auditor
 from ..models import AuditLog, User
+from ..project import deletion_records
 from ..schemas import AuditOut
 
 router = APIRouter(prefix="/api", tags=["audit"], dependencies=[Depends(require_auditor)])
@@ -65,3 +70,25 @@ def verify(expect_head: str | None = Query(None, min_length=64, max_length=64, p
     audit.record(db, actor=user.username, action="audit.verify", result="allowed" if r.ok else "error",
                  checked=r.checked, head_id=r.head_id, error_id=r.error_id)
     return VerifyOut(**asdict(r))
+
+
+class DeletionRecordOut(BaseModel):
+    id: int
+    project_code: str
+    kind: str
+    kind_name: str
+    status: str
+    status_name: str
+    requested_on: date | None
+    due_by: date
+    completed_on: date | None
+    requested_by: str
+    confirmed_by: str
+    same_person: bool
+    overdue: bool
+    backups_purged_by: date | None
+
+
+@router.get("/audit/deletions", response_model=list[DeletionRecordOut])
+def deletion_records_list(db: Session = Depends(get_db)):
+    return deletion_records.audit_rows(db)

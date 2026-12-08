@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { Loading } from "./common.jsx";
+import ClosingDeletion from "./ClosingDeletion.jsx";
 import { useAuth } from "../auth.jsx";
 import Retro from "./Retro.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
@@ -147,7 +149,9 @@ export default function Closeout({ p, onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const load = () => api.closeout(p.code).then(setList).catch(() => setList(null));
+  const [loadErr, setLoadErr] = useState("");   // 六期 A151（走查 LD28）：加载失败不再静默
+  const load = () => api.closeout(p.code).then((x) => { setList(x); setLoadErr(""); })
+    .catch((e) => setLoadErr(e.message || "加载失败"));
   useEffect(() => { load(); }, [p.code]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     api.members(p.code)
@@ -171,7 +175,15 @@ export default function Closeout({ p, onChange }) {
     }
   }
 
-  if (!list) return null;
+  if (!list) {
+    if (!loadErr) return <Loading inline what="结项清单" />;
+    return (
+      <section className="pnl pad" aria-label="结项清单">
+        <div className="err" role="alert">结项清单加载失败：{loadErr}</div>
+        <div className="row"><button className="btn sm" onClick={load}>重试</button></div>
+      </section>
+    );
+  }
   const rows = [
     ["未签署的交付件", list.unsigned.map((d) => delivName(d.code, d.title))],
     ["未关闭的确认卡", list.open_cards.map((c) => c.title)],
@@ -202,6 +214,7 @@ export default function Closeout({ p, onChange }) {
       )}
       {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
       {list.retro && <Retro code={p.code} retro={list.retro} summary={list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />}
+      <ClosingDeletion code={p.code} isManager={isManager} />
       {isManager && !list.terminated_on && step === 0 && <Pause p={p} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && (
         <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>
@@ -221,7 +234,7 @@ export default function Closeout({ p, onChange }) {
               onChange={(e) => setReason(e.target.value)} />
           </label>
           {step === 2 && (
-            <div className="sub" style={{ color: "var(--crim)" }}>
+            <div className="sub err">
               确认{KIND_NAME[kind]}？将停止自动推进、关闭全部待办确认卡，保留期从今天起算并生成删除计划，随后进入结项复盘（可选“本项目无可沉淀”），此操作不能撤销。
             </div>
           )}

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { countBy, DOMAINS, filterTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
+import { countBy, DOMAINS, filterTasks, fromTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
 // 各类待办合一，按影响 × 不确定度排好；超出每日额度的折叠；拿不准的字段标黄；可退回由 Agent 重写；
@@ -118,7 +118,7 @@ function TaskRow({ t, kindName, onReturned, onTrade }) {
         <span className="row" style={{ gap: 6 }}>
           {t.kind === "capacity_trade"
             ? <button className="btnp sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
-            : <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link>}
+            : <Link className="btnp sm" to={fromTasks(t.link)}>{t.action || "去处理"}</Link>}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>
@@ -180,7 +180,7 @@ function GroupQueue() {
   const [error, setError] = useState(null);
   useEffect(() => { api.myTasksGroup().then(setG).catch((e) => setError(e.message)); }, []);
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
-  if (!g) return <section className="pnl pad sub">加载中…</section>;
+  if (!g) return <Loading />;
   return (
     <section className="pnl pad" aria-label="知识工作队列 · 全组">
       <div className="sb"><h2 className="h2">知识工作队列 · 全组 <span className="sub mono">{g.rows.length}</span></h2>
@@ -247,7 +247,7 @@ export default function MyTasks() {
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
-  if (!d) return <section className="pnl pad sub">加载中…</section>;
+  if (!d) return <Loading />;
   const name = (k) => d.kinds[k]?.name || k;
   const all = filterTasks(d.tasks);
   const inDomain = filterTasks(d.tasks, domain);
@@ -278,7 +278,7 @@ export default function MyTasks() {
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
-        <span>本周 AI 已自动办完 <b className="mono" style={{ color: "var(--ok)" }}>{d.auto_done}</b> 项</span>
+        <span>本周 AI 已自动办完 <b className="mono ok-msg">{d.auto_done}</b> 项</span>
       </div>
       {hasRole(user, "project_lead") && <DeidWeekly />}
       <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>

@@ -82,8 +82,7 @@ def _feedback(rows: list[list[str]], opinions: dict[str, tuple[str, str]], extra
 def _export(c, code: str) -> bytes:
     r = c.get(f"/api/projects/{code}/d3/client-confirm/export.xlsx")
     assert r.status_code == 200, r.text
-    cd = r.headers["content-disposition"].replace(code, "")  # 随机项目代号可能含 D3，先去掉
-    assert "%E2%91%A9" in cd and "D3" not in cd  # ⑩，#920
+    assert "%E2%91%A9" in r.headers["content-disposition"] and "D3" not in r.headers["content-disposition"].replace(code, "")  # ⑩，#920；项目编号随机，可能含 D3
     return r.content
 
 
