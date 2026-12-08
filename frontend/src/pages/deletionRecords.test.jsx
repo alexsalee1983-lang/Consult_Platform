@@ -23,7 +23,6 @@ async function render(node) {
   return el;
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; roles = ["consultant", "project_lead"]; });
-const btn = (c, text) => [...c.querySelectorAll("button")].find((b) => b.textContent === text);
 
 const ROW = { id: 7, project_code: "BANK-A", tier: "strict", kind: "early", status: "done", requested_by: "pm1",
   due_by: "2026-12-01", overdue: false, flowback_allowed: true };
