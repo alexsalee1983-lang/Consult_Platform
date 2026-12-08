@@ -56,6 +56,12 @@ function Business() {
   return <RequireBusiness><Outlet />{outside && <AdvisorDrawer />}</RequireBusiness>;
 }
 
+// 54-v4 F08：健康总览点格跳“缺口与补齐”（只显示该格）。#990 缺口与补齐页落地前先回健康总览开该格抽屉，地址参数原样带上
+function KbGapsFallback() {
+  const { search } = useLocation();
+  return <Navigate to={`/kb/health${search}`} replace />;
+}
+
 function OverviewPage() {
   const { code } = useParams();
   const [q] = useSearchParams();
@@ -136,6 +142,7 @@ export default function App() {
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
+          <Route path="/kb/gaps" element={<KbGapsFallback />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
           <Route path="/kb/batches" element={<RequireKbAdmin><KbBatches /></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
