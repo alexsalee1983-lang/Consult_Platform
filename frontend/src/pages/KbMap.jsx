@@ -25,11 +25,12 @@ export default function KbMap({ embed = false, knowledge = true }) {
   const meta = useKbMeta();
   const [s, setS] = useState(null);
   const [due, setDue] = useState([]);
+  const [dueError, setDueError] = useState("");
   const [error, setError] = useState(null);
 
   useEffect(() => {
     api.kbStats().then(setS).catch(setError);
-    if (knowledge) api.kbDue(30).then(setDue).catch(() => setDue([]));
+    if (knowledge) api.kbDue(30).then(setDue).catch((e) => setDueError(e.message));   // A158：失败不当成“没有到期”
   }, [knowledge]);
 
   if (!s || !meta) return <Loading error={error} />;
@@ -106,7 +107,8 @@ export default function KbMap({ embed = false, knowledge = true }) {
                   <span className={`chip ${v.review_date < new Date().toISOString().slice(0, 10) ? "c-r" : "c-a"}`}>{v.review_date}</span>
                 </li>
               ))}
-              {due.length === 0 && <li className="sub">30 天内没有到期的条目</li>}
+              {dueError && <li className="err" role="alert">待复审清单加载失败：{dueError}</li>}
+              {!dueError && due.length === 0 && <li className="sub">30 天内没有到期的条目</li>}
             </ul>
           </section>}
           <FeedbackHealth f={s.feedback} />
