@@ -188,3 +188,11 @@ def test_writable_default_set_by_lead(people):
         assert rule_set.writable_default(db)["product"] == "SOC"
     assert c["lead"].post(url, json=body).status_code == 409                       # 与现值相同
     assert not [x for x in c["lead"].get(APPROVALS).json()["cards"] if x["kind"] == "rules"]
+
+
+def test_single_urgency_key_change_parses_with_defaults(people):
+    """C2 × B78：只改一项缺口权重或预估工时，其余取缺省，改后规则仍成立。"""
+    c, _ = people
+    for key in ("reconcile.urgency.severity.required", "reconcile.urgency.hours.方法"):
+        r = c["kadmin"].post(RULES, json={"reason": "调权重", "values": {key: 3}})
+        assert r.status_code in (200, 201), r.text

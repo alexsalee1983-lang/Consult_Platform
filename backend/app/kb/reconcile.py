@@ -95,8 +95,8 @@ def parse_rules(raw: Mapping[str, Any]) -> Rules:
     if not version:
         problems.append("reconcile.version 必填")
     u = r.get("urgency") or {}
-    sev = {str(k): v for k, v in (u.get("severity") or SEVERITY).items()}
-    hours = {str(k): v for k, v in (u.get("hours") or {"依据": 0.25, "方法": 0.5, "实践": 1}).items()}
+    sev = {str(k): v for k, v in {**SEVERITY, **(u.get("severity") or {})}.items()}      # C2：页面只改一项时其余取缺省
+    hours = {str(k): v for k, v in {"依据": 0.25, "方法": 0.5, "实践": 1, **(u.get("hours") or {})}.items()}
     if set(sev) != set(SEVERITY) or not all(isinstance(v, int | float) and v > 0 for v in sev.values()):
         problems.append("reconcile.urgency.severity 应恰为 required、optional、fallback 三项正数")
     elif not (sev["fallback"] <= 1 and sev["optional"] <= sev["required"]):

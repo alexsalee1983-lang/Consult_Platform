@@ -25,9 +25,9 @@ APPLIED, PENDING = "applied", "pending"
 # 键（yaml 里的点路径）→ (名称, 类型, 下限, 上限)
 KEYS: dict[str, tuple[str, type, float, float]] = {
     "reconcile.basis_banner_rate": ("依据层可用率横幅线（%）", int, 0, 100),
-    "reconcile.urgency.severity.blocked": ("缺口权重 · 不能写", float, 0, 100),
-    "reconcile.urgency.severity.weak": ("缺口权重 · 勉强", float, 0, 100),
-    "reconcile.urgency.fallback_demand": ("无近期项目时的需求折扣", float, 0, 1),
+    "reconcile.urgency.severity.required": ("缺口权重 · 必需槽位", float, 0.01, 100),
+    "reconcile.urgency.severity.optional": ("缺口权重 · 可选槽位", float, 0.01, 100),
+    "reconcile.urgency.severity.fallback": ("缺口权重 · 兜底", float, 0.01, 1),
     "reconcile.urgency.hours.依据": ("预估工时 · 依据（小时）", float, 0.01, 100),
     "reconcile.urgency.hours.方法": ("预估工时 · 方法（小时）", float, 0.01, 100),
     "reconcile.urgency.hours.实践": ("预估工时 · 实践（小时）", float, 0.01, 100),
