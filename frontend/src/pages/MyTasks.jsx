@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { countBy, DOMAINS, filterTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
+import { countBy, DOMAINS, filterTasks, fromTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
 // 各类待办合一，按影响 × 不确定度排好；超出每日额度的折叠；拿不准的字段标黄；可退回由 Agent 重写；
@@ -77,7 +77,80 @@ function TradeDrawer({ t, onClose, onDone }) {
   );
 }
 
-function TaskRow({ t, kindName, onReturned, onTrade }) {
+// 六期 A173（54-v4 我的任务›专家抽检卡）：知识运营按规则抽样派给专家，抽检卡就地弹框逐条通过 / 不通过；
+// 不通过必填理由（后端同口径至少 5 个字），退回起草并计入抽检不通过率。对照原件仍可去审批队列“抽检”页签。
+const REASON_MIN = 5;
+function SpotDrawer({ t, onClose, onDone }) {
+  const [rows, setRows] = useState(null);
+  const [pick, setPick] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    const refs = new Set(t.refs?.length ? t.refs : [t.ref_id]);
+    api.kbSamples(t.batch ? { batch: t.batch } : {})
+      .then((d) => setRows(d.items.filter((v) => refs.has(v.id))))
+      .catch((e) => setErr(e.message));
+  }, [t]);
+  const at = (id) => pick[id] || { decision: "pass", comment: "" };
+  const set = (id, k, v) => setPick((p) => ({ ...p, [id]: { ...at(id), [k]: v } }));
+  const submit = async () => {
+    const bad = rows.filter((v) => at(v.id).decision === "fail" && at(v.id).comment.trim().length < REASON_MIN);
+    if (bad.length) { setErr(`不通过须写理由（至少 ${REASON_MIN} 个字）`); return; }
+    setBusy(true);
+    setErr("");
+    const left = [];
+    const errs = [];
+    for (const v of rows) {
+      const p = at(v.id);
+      try {
+        await api.kbSample(v.id, p.decision, p.decision === "fail" ? p.comment.trim() : "");
+      } catch (e) {
+        left.push(v);
+        errs.push(`${v.title}：${e.message}`);
+      }
+    }
+    setBusy(false);
+    if (!left.length) { onClose(); onDone(); return; }
+    setRows(left);
+    setErr(errs.join("；"));
+  };
+  return (
+    <Drawer title="抽检" onClose={onClose} more={{ to: t.link, label: "到审批队列对照原件" }}>
+      <div>{t.title}</div>
+      <div className="sub">逐条核对：通过，或不通过并写明问题；不通过的退回起草，计入抽检不通过率。</div>
+      {rows === null && !err && <Loading inline />}
+      {rows && (
+        <table className="tbl" style={{ marginTop: 8 }}>
+          <thead><tr><th>条目</th><th>结论</th><th>理由</th></tr></thead>
+          <tbody>
+            {rows.map((v) => (
+              <tr key={v.id}>
+                <td><div>{v.title}</div><div className="sub mono">{v.doc_id}</div></td>
+                <td>
+                  <select className="inp" aria-label="结论" value={at(v.id).decision}
+                    onChange={(e) => set(v.id, "decision", e.target.value)}>
+                    <option value="pass">通过</option>
+                    <option value="fail">不通过</option>
+                  </select>
+                </td>
+                <td>
+                  <input className="inp" aria-label="理由" maxLength={1000} disabled={at(v.id).decision !== "fail"}
+                    placeholder={at(v.id).decision === "fail" ? "写明问题（必填，勿写客户原文）" : "通过无需理由"}
+                    value={at(v.id).comment} onChange={(e) => set(v.id, "comment", e.target.value)} />
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={3} className="sub">这些条目已抽检完。</td></tr>}
+          </tbody>
+        </table>
+      )}
+      <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy || !rows?.length} onClick={submit}>提交</button></div>
+      {err && <div className="err" role="alert">{err}</div>}
+    </Drawer>
+  );
+}
+
+function TaskRow({ t, kindName, onReturned, onTrade, onSpot }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -118,7 +191,8 @@ function TaskRow({ t, kindName, onReturned, onTrade }) {
         <span className="row" style={{ gap: 6 }}>
           {t.kind === "capacity_trade"
             ? <button className="btnp sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
-            : <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link>}
+            : t.kind === "sample" ? <button className="btnp sm" onClick={() => onSpot(t)}>{t.action || "去抽检"}</button>
+            : t.link ? <Link className="btnp sm" to={fromTasks(t.link)}>{t.action || "去处理"}</Link> : null}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>
@@ -180,7 +254,7 @@ function GroupQueue() {
   const [error, setError] = useState(null);
   useEffect(() => { api.myTasksGroup().then(setG).catch((e) => setError(e.message)); }, []);
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
-  if (!g) return <section className="pnl pad sub">加载中…</section>;
+  if (!g) return <Loading />;
   return (
     <section className="pnl pad" aria-label="知识工作队列 · 全组">
       <div className="sb"><h2 className="h2">知识工作队列 · 全组 <span className="sub mono">{g.rows.length}</span></h2>
@@ -243,11 +317,12 @@ export default function MyTasks() {
   const [scope, setScope] = useState("mine");
   const [params] = useSearchParams();
   const [tradeId, setTradeId] = useState(() => Number(params.get("trade")) || 0);
+  const [spot, setSpot] = useState(null);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
-  if (!d) return <section className="pnl pad sub">加载中…</section>;
+  if (!d) return <Loading />;
   const name = (k) => d.kinds[k]?.name || k;
   const all = filterTasks(d.tasks);
   const inDomain = filterTasks(d.tasks, domain);
@@ -260,7 +335,7 @@ export default function MyTasks() {
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
     <ul className="lst">{rows.map((t) => <TaskRow key={`${t.kind}-${t.ref_id}`} t={t} kindName={name(t.kind)} onReturned={load}
-      onTrade={(x) => setTradeId(x.ref_id)} />)}</ul>
+      onTrade={(x) => setTradeId(x.ref_id)} onSpot={setSpot} />)}</ul>
   );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -335,6 +410,7 @@ export default function MyTasks() {
       </div>}
       </div>}
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
+      {spot && <SpotDrawer t={spot} onClose={() => setSpot(null)} onDone={load} />}
     </div>
   );
 }

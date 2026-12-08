@@ -49,7 +49,7 @@ describe("F34 禁用词（清单 v4Terms.js，由线 2 维护）", () => {
   });
   test("热力图三态与章节标识用 v4 口径：可写 / 勉强 / 不能写", () => {
     expect(CELL_STATES.blocked.label).toBe("不能写");
-    expect(CELL_STATES.blocked.mark).not.toMatch(BANNED_TERMS);
+    for (const s of Object.values(CELL_STATES)) expect(s.short + s.label).not.toMatch(BANNED_TERMS);
     const t = tradeoffText({ writable_rate: 33, need_by: "2027-02-01", tradeoff: { blocked: 1, expected_by: null } });
     expect(t).toBe("可写率 33% · 1 章不能写 · 补齐日期未排");
   });

@@ -1,7 +1,7 @@
 // 五期 A52 知识中心页面重组：侧栏只留人要用的页面，知识健康按角色给明细，运行与审计按角色列卡片。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const stub = {};
@@ -58,7 +58,7 @@ test("运行与审计按角色列页面", () => {
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(labels(["consultant"])).toEqual([]);
   expect(labels(["consultant", "project_lead"])).toEqual(["质量事件", "指标看板", "投毒处置"]);   // A92 负责人看到的是处置工作页
-  expect(labels(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）"]);   // A166 审计员只读
+  expect(labels(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 + A151
   expect(labels(["knowledge_admin"])).toEqual(["入库批次", "投毒处置", "来源与采集"]);   // #696 投毒上报并入处置页
   expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源与采集"]);
 });
@@ -105,8 +105,8 @@ const OVERVIEW = { rules_version: "r2", updated_at: "每日 06:00",
   trend: { points: [{ date: "2026-11-05", rate: 53, rules_version: "r1" }, { date: "2026-11-28", rate: 58, rules_version: "r2" },
     { date: "2026-12-05", rate: 62, rules_version: "r2" }], eta: "1 月中下旬", target: 70 },
   domains: DOMAINS,
-  cells: [{ product: "SOC", domains: { GOV: { writable: 1, blocked: 1 }, IAM: { undefined: 2 }, MON: { writable: 3 } } },
-    { product: "IRE", domains: { GOV: { writable: 1, weak: 1 }, IAM: { undefined: 1 }, MON: { writable: 2 } } }] };
+  cells: [{ product: "SOC", rate: 75, domains: { GOV: { writable: 1, blocked: 1, reasons: { missing: 2 } }, IAM: { undefined: 2 }, MON: { writable: 3 } } },
+    { product: "IRE", rate: 50, domains: { GOV: { writable: 1, weak: 1, reasons: { stale: 1 } }, IAM: { undefined: 1 }, MON: { writable: 2 } } }] };
 const CELL = { product: "SOC", domain: "GOV", scope: "银行 · 中国大陆", state: "blocked", chapters: ["D4 第 3 章", "D5 第 2 章"],
   needed_by: "BANK-A 12-15 立项要用", reasons: { missing: 2, untrusted: 1, upcoming: 1 },
   other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 业务机会" }],
@@ -135,10 +135,16 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   expect(c.querySelector('[aria-label="趋势"]').textContent).toBe("11-28 口径 r1→r2");
   const hm = c.querySelector('[aria-label="知识健康热力图"]');
   expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "身份与访问", "安全监测与运营"]);
-  expect(hm.querySelector('button[aria-label="SOC × 治理与战略 不能写"]').textContent).toBe("✕");
-  expect(hm.querySelector('button[aria-label="IRE × 治理与战略 勉强能写"]')).not.toBeNull();
+  // A137（X18）：颜色 = 三态，大字 = 可写章节 / 影响章节，角标 = 原因；格内不打分，百分比只在行头与顶部汇总
+  expect(hm.querySelector('button[aria-label="SOC × 治理与战略 不能写"]').textContent).toBe("1/2不能写没有");
+  expect(hm.querySelector('button[aria-label="IRE × 治理与战略 勉强能写"]').textContent).toBe("1/2勉强过时");
+  expect(hm.querySelector('button[aria-label="SOC × 安全监测与运营 可写"]').textContent).toBe("3/3可写");
+  expect(texts(hm, "th.hm-p")).toEqual(["SOC可写率 75%", "IRE可写率 50%"]);
+  expect(hm.querySelector("tbody td").textContent).not.toContain("%");
   expect(hm.querySelector('button[aria-label^="SOC × 身份与访问"]')).toBeNull();   // 需求未定义的灰格不可点
   expect(c.querySelector('[aria-label="图例"]').textContent).toContain("需求未定义 2 格");
+  expect(c.querySelector('[aria-label="图例"]').textContent).toContain("角标 = 原因（没有 / 过时 / 不可信 / 找不到）");
+  expect(c.textContent).not.toMatch(/⛔|够不够/);   // 54-v4 禁用词
   expect(c.querySelector('[role=alert]')).toBeNull();   // 平时没有横幅
   expect(c.textContent).not.toContain("示意数据");
   await act(async () => {
@@ -163,14 +169,47 @@ test("六期 A64 红线指标异常才出横幅（编造条款号 > 0、依据�
   expect([...c.querySelectorAll("[role=alert] a")].map((a) => a.getAttribute("href"))).toEqual(["/kb/sources", "/my-tasks"]);
 });
 
-test("六期 A64 点格子开右侧抽屉：三态与原因、要人做的、平台在补、依据条款清单 n/m、槽位明细、去补；✕ 关闭", async () => {
+function Where() {
+  const { pathname, search } = useLocation();
+  return <div aria-label="当前地址">{decodeURIComponent(pathname + search)}</div>;
+}
+
+test("54-v4 F08：知识管理员、咨询业务负责人、知识专家点格跳缺口与补齐，带筛选只显示该格", async () => {
+  for (const r of [["knowledge_admin"], ["project_lead"], ["knowledge_expert"]]) {
+    roles = r;
+    Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW) });
+    const c = await render(<Routes><Route path="/kb/health" element={<KbHealth />} /><Route path="/kb/gaps" element={<Where />} /></Routes>,
+      "/kb/health?industry=银行");
+    await tick();
+    await act(async () => { c.querySelector('button[aria-label^="SOC × 治理与战略"]').click(); });
+    expect(c.querySelector('[aria-label="当前地址"]').textContent).toBe("/kb/gaps?industry=银行&cell=SOC:GOV");
+    act(() => root.unmount()); el.remove();
+  }
+  roles = ["knowledge_admin"];
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); });
+});
+
+test("54-v4 F11/F12：项目经理、顾问点格只看状态与受影响章节，没有批次、要人做的、明细和任何链接", async () => {
+  roles = ["consultant"];
+  const cell = vi.fn(() => Promise.resolve(CELL));
+  Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW), kbHealthCell: cell });
+  const c = await render(<KbHealth />, "/kb/health");
+  await tick();
+  await act(async () => { c.querySelector('button[aria-label^="SOC × 治理与战略"]').click(); });
+  await tick();
+  const d = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
+  expect(d.textContent).toContain("不能写 （银行 · 中国大陆）");
+  expect(d.textContent).toContain("受影响章节：D4 第 3 章、D5 第 2 章");
+  expect(d.querySelectorAll("a, summary, [aria-label=\"要人做的\"], [aria-label=\"去补\"]").length).toBe(0);
+  expect(d.textContent).not.toMatch(/平台在补|BANK-A|原因|GRID-B/);
+});
+
+test("六期 A64 抽屉（地址带 cell 开）：三态与原因、要人做的、平台在补、依据条款清单 n/m、槽位明细、去补；✕ 关闭", async () => {
   roles = ["knowledge_admin"];
   const cell = vi.fn(() => Promise.resolve(CELL));
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW), kbHealthCell: cell });
-  const c = await render(<KbHealth />, "/kb/health?industry=银行");
-  await tick();
-  expect(c.querySelector("dialog")).toBeNull();
-  await act(async () => { c.querySelector('button[aria-label^="SOC × 治理与战略"]').click(); });
+  const c = await render(<KbHealth />, "/kb/health?industry=银行&cell=SOC:GOV");
   await tick();
   expect(cell).toHaveBeenLastCalledWith({ industry: "银行", product: "SOC", domain: "GOV" });
   const d = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
@@ -232,7 +271,9 @@ test("六期 A91（F11/F12）：顾问、项目经理从项目行点开只到格
     const c = await render(<KbHealth />, "/kb/health?demo=1&cell=SOC:GOV");
     await tick(); await tick();
     const dr = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
-    expect(dr.textContent).toContain("依据条款清单");
+    // 54-v4 F11/F12：顾问、项目经理只看状态与受影响章节，不出条款与槽位明细
+    if (links) expect(dr.textContent).toContain("依据条款清单");
+    else { expect(dr.textContent).toContain("受影响章节"); expect(dr.textContent).not.toContain("依据条款清单"); }
     expect(dr.querySelectorAll('a[href="/kb/sources"], a[href="/kb/intake"]').length > 0).toBe(links > 0);
     expect(!!dr.querySelector('[aria-label="去补"]')).toBe(links > 0);
     act(() => root.unmount()); el.remove();

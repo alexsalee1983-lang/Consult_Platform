@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { Loading } from "./common.jsx";
 import ClosingDeletion from "./ClosingDeletion.jsx";
 import { useAuth } from "../auth.jsx";
 import Retro from "./Retro.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 项目驾驶舱的“结项清单”与“终止项目”（四期 A31 ⑦⑧）：成员可看清单；终止仅项目经理可见，需填原因并二次确认
-// 四期 A38：清单加未处理修订指令与结项复盘；复盘提交或跳过后才能在上面“验收与保留期”登记结项
+// 四期 A38：清单加未处理修订指令与结项复盘；六期 A169 起收尾顺序为 验收 → 复盘 → 归档 → 处置，验收不再等复盘
 // 四期 A42：客户签字凭证（只记状态、日期、页数与哈希，文件不保存）、暂停 / 恢复、终止或提前结项（之后进结项复盘）
 const KIND_NAME = { terminate: "终止", early_close: "提前结项" };
 
@@ -148,7 +149,9 @@ export default function Closeout({ p, onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const load = () => api.closeout(p.code).then(setList).catch(() => setList(null));
+  const [loadErr, setLoadErr] = useState("");   // 六期 A151（走查 LD28）：加载失败不再静默
+  const load = () => api.closeout(p.code).then((x) => { setList(x); setLoadErr(""); })
+    .catch((e) => setLoadErr(e.message || "加载失败"));
   useEffect(() => { load(); }, [p.code]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     api.members(p.code)
@@ -172,7 +175,15 @@ export default function Closeout({ p, onChange }) {
     }
   }
 
-  if (!list) return null;
+  if (!list) {
+    if (!loadErr) return <Loading inline what="结项清单" />;
+    return (
+      <section className="pnl pad" aria-label="结项清单">
+        <div className="err" role="alert">结项清单加载失败：{loadErr}</div>
+        <div className="row"><button className="btn sm" onClick={load}>重试</button></div>
+      </section>
+    );
+  }
   const rows = [
     ["未签署的交付件", list.unsigned.map((d) => delivName(d.code, d.title))],
     ["未关闭的确认卡", list.open_cards.map((c) => c.title)],

@@ -126,6 +126,14 @@ def default_review_date(layer: str, effective: date, doc_type: str = "") -> date
     return add_months(effective, review_months(layer, doc_type))
 
 
+def review_start(effective: date | None, ingested: date | None = None) -> date:
+    """复审周期起算日（#870）：入库（或最近核对）日起算，生效日只作展示；尚未生效的从生效日起算。
+
+    生效多年的现行法规按生效日算，入库当天就“过了复审日”被判过时，故不按生效日。"""
+    start = ingested or date.today()
+    return max(start, effective) if effective else start
+
+
 def format_doc_id(seq: int) -> str:
     return f"KB-{seq:06d}"
 

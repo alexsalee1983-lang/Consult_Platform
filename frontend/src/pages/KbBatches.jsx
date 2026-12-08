@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { hasRole, useAuth } from "../auth.jsx";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
 
-// 知识批次（三期 B18①）：列出切条、导入、起草、评测、依据核对等批次；页面只能发起导入（kb-import --submit）和评测（kb-eval），
-// 都排后台任务由 worker 执行。列表有排队中、运行中的批次时每 15 秒刷新一次。
+// 入库批次（三期 B18①；#978 改为只看结果与重跑）：资料仓同步后由定时任务自动导入（scripts/kb_acquire_sync.sh），
+// 这里列出切条、导入、起草、评测、依据核对等批次的结果；失败的页面批次可重跑，手动发起降为兜底。
+// 路由上由 RequireKbAdmin 守卫（只限知识管理员）。列表有排队中、运行中的批次时每 15 秒刷新一次。
 const STATUS = {
   queued: ["排队中", "c-n"],
   running: ["运行中", "c-c"],
@@ -17,6 +18,7 @@ const COUNT_LABEL = {
   published: "自动发布", manual: "转人工", sampled: "抽检", status: "时效变更", new: "库内没有", review: "待复核",
 };
 const REFRESH_MS = 15000;
+const STARTED = "已开始处理，完成后在列表里看结果";
 
 function pct(x) {
   return typeof x === "number" ? `${Math.round(x * 100)}%` : "—";
@@ -57,8 +59,8 @@ function StartForm({ sources, onStarted }) {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await api.kbBatchStart({ kind, path, submit, compare });
-      setMsg({ ok: true, text: `已排后台任务 #${r.job_id}，由 worker 执行` });
+      await api.kbBatchStart({ kind, path, submit, compare });
+      setMsg({ ok: true, text: STARTED });
       onStarted();
     } catch (err) {
       setMsg({ ok: false, text: err.message });
@@ -68,12 +70,13 @@ function StartForm({ sources, onStarted }) {
   }
 
   return (
-    <form className="pnl pad" aria-label="发起批次" onSubmit={start} style={{ gap: 10 }}>
-      <h2 className="h2">发起批次</h2>
+    <details className="pnl pad">
+    <summary className="sub">手动发起（兜底：资料仓同步没有自动导入时用）</summary>
+    <form aria-label="发起批次" onSubmit={start} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
       <label className="field">种类
         <select value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="import">导入条目文件（kb-import）</option>
-          <option value="eval">依据查询评测（kb-eval）</option>
+          <option value="import">导入条目文件</option>
+          <option value="eval">依据查询评测</option>
         </select>
       </label>
       <label className="field">{kind === "import" ? "资料目录" : "题目文件"}
@@ -84,20 +87,19 @@ function StartForm({ sources, onStarted }) {
       </label>
       {options.length === 0 && <div className="sub">资料目录里没有可选的{kind === "import" ? "目录" : " .yaml 题目文件"}；先在部署机把私有资料仓拉到 KB_DOWNLOADS_DIR。</div>}
       {kind === "import"
-        ? <label className="row sub" style={{ gap: 6 }}><input type="checkbox" checked={submit} onChange={(e) => setSubmit(e.target.checked)} />导入后一并提交审核（--submit）</label>
-        : <label className="row sub" style={{ gap: 6 }}><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />有无知识库对比评测（--compare，经网关调模型）</label>}
+        ? <label className="row sub" style={{ gap: 6 }}><input type="checkbox" checked={submit} onChange={(e) => setSubmit(e.target.checked)} />导入后一并提交审核</label>
+        : <label className="row sub" style={{ gap: 6 }}><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />有无知识库对比评测（经网关调模型）</label>}
       <div className="row" style={{ gap: 8 }}>
-        <button className="btnp" type="submit" disabled={busy || !path}>{busy ? "提交中…" : "排入后台"}</button>
+        <button className="btnp" type="submit" disabled={busy || !path}>{busy ? "提交中…" : "开始处理"}</button>
         {msg && <span className="sub" style={{ color: msg.ok ? "var(--ok)" : "var(--crim)" }}>{msg.text}</span>}
       </div>
       <div className="sub">只收公开资料；导入的条目仍经审核流程发布。评测结果只记题数、准确率和是否达标，不记题目和答案。</div>
     </form>
+    </details>
   );
 }
 
 export default function KbBatches() {
-  const { user } = useAuth();
-  const admin = hasRole(user, "knowledge_admin");
   const [list, setList] = useState(null);
   const [sources, setSources] = useState({ dirs: [], questions: [] });
   const [sourcesError, setSourcesError] = useState("");
@@ -105,11 +107,23 @@ export default function KbBatches() {
 
   const load = useCallback(() => api.kbBatches().then(setList).catch(setError), []);
 
+  const [rerunMsg, setRerunMsg] = useState(null);
+
   useEffect(() => {
-    if (!admin) return;
     load();
     api.kbBatchSources().then(setSources).catch((e) => setSourcesError(e.message));   // A158：失败不当成“没有可选目录”
-  }, [admin, load]);
+  }, [load]);
+
+  async function rerun(b) {
+    setRerunMsg(null);
+    try {
+      await api.kbBatchStart({ kind: b.kind, path: b.path, submit: true, compare: false });
+      setRerunMsg({ ok: true, text: STARTED });
+      load();
+    } catch (err) {
+      setRerunMsg({ ok: false, text: err.message });
+    }
+  }
 
   const active = (list || []).some((b) => b.status === "queued" || b.status === "running");
   useEffect(() => {
@@ -118,35 +132,28 @@ export default function KbBatches() {
     return () => clearInterval(t);
   }, [active, load]);
 
-  if (!admin) {
-    return (
-      <section className="pnl pad" aria-label="无权限">
-        <h1 className="h1">只有知识管理员能使用知识批次</h1>
-        <div className="sub" style={{ fontSize: 13 }}>导入后需要知识专家认可的条目会出现在他们的“我的任务”里。</div>
-      </section>
-    );
-  }
   if (!list) return <Loading error={error} />;
 
   return (
     <>
-      <TopBar cap="知识 · 后台批次" title="知识批次">
+      <PageHeader cap="知识运营 · 入库结果" title="入库批次" desc="资料仓同步后自动导入，这里看结果；失败的可以重跑。">
         <button className="btn sm" type="button" onClick={load}>刷新</button>
-      </TopBar>
+      </PageHeader>
       {sourcesError && <div className="err" role="alert">可选资料目录与评测题集加载失败：{sourcesError}</div>}
       <div className="grid-main">
         <section className="pnl pad" aria-label="批次列表">
           <div className="sb"><h2 className="h2">最近批次</h2><span className="sub">{active ? "有批次在跑，每 15 秒自动刷新" : `共 ${list.length} 个`}</span></div>
+          {rerunMsg && <div className={rerunMsg.ok ? "sub" : "err"} role="status">{rerunMsg.text}</div>}
           <div style={{ overflowX: "auto" }}>
             <table className="tbl">
-              <thead><tr><th>种类</th><th>状态</th><th>资料</th><th>计数</th><th>发起人</th><th>发起</th><th>完成</th></tr></thead>
+              <thead><tr><th>种类</th><th>状态</th><th>资料</th><th>计数</th><th>发起人</th><th>发起</th><th>完成</th><th /></tr></thead>
               <tbody>
                 {list.map((b, i) => {
                   const [label, cls] = STATUS[b.status] || [b.status, "c-n"];
                   return (
                     <tr key={b.job_id ? `job-${b.job_id}` : `cli-${i}`}>
                       <td>{b.name}{b.source === "cli" && <span className="chip c-n" style={{ marginLeft: 6 }}>命令行</span>}
-                        {b.job_id && <span className="mono sub" style={{ marginLeft: 6 }}>#{b.job_id}</span>}</td>
+</td>
                       <td><span className={`chip ${cls}`}>{label}</span>
                         {b.error && <div className="sub err">{b.error}</div>}</td>
                       <td className="mono sub">{b.path || "—"}</td>
@@ -154,14 +161,16 @@ export default function KbBatches() {
                       <td>{b.created_by}</td>
                       <td className="mono sub">{when(b.created_at)}</td>
                       <td className="mono sub">{when(b.finished_at)}</td>
+                      <td>{b.status === "failed" && b.source === "page" && b.path && b.kind === "import"
+                        && <button className="btn sm" type="button" onClick={() => rerun(b)}>重跑</button>}</td>
                     </tr>
                   );
                 })}
-                {list.length === 0 && <tr><td colSpan={7} className="sub">还没有批次记录</td></tr>}
+                {list.length === 0 && <tr><td colSpan={8}><EmptyState title="还没有批次记录">资料仓同步后会自动导入；急用时在下方手动发起一个批次。</EmptyState></td></tr>}
               </tbody>
             </table>
           </div>
-          <div className="sub">页面发起的批次看后台任务状态；命令行跑的切条、导入、起草、评测、依据核对、自动核验发布跑完后也列在这里。</div>
+          <div className="sub">资料仓同步自动导入的、命令行跑的切条、导入、起草、评测、依据核对、自动核验发布跑完后都列在这里。</div>
         </section>
         <StartForm sources={sources} onStarted={load} />
       </div>
