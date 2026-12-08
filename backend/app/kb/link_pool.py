@@ -30,7 +30,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..models import AuditLog, KbControl, KbControlCheckpoint, KbItem, KbItemLabel, KbReview, KbVersion, User
+from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
+from ..models import (AuditLog, KbControl, KbControlCheckpoint, KbExpertProfile, KbItem, KbItemLabel, KbReview, KbVersion,
+                      User)
 from . import control_link, controls, labels
 
 CLUSTER_MIN = 3
@@ -39,6 +41,8 @@ EXAMPLES = 5
 STALE = control_link.STALE
 DECIDE_ACTION = "kb.ontology_change"
 RELINK_ACTION = "kb.control_relink"
+LINK_ACTION = "kb.pool_link"          # #911：知识管理员 / 知识专家在待挂载池逐条确认挂哪个控制项
+ENTRY_LIMIT = 50
 DECISIONS = {"accept": "认可", "dismiss": "不采纳"}
 LINK = "/kb/health?pool=1"
 _RANK = {"中": 0, "低": 1}
@@ -122,11 +126,46 @@ def summary(db: Session) -> dict[str, Any]:
             "oldest": min((e["since"] for e in rows), default=None)}
 
 
-def listing(db: Session) -> dict[str, Any]:
+def scope(db: Session, user: User | None) -> set[str] | None:
+    """v4 F15：知识专家只看、只挂本专业（专家档案的产品）；知识管理员、没填档案的专家不限（None）。"""
+    if user is None or KNOWLEDGE_ADMIN in roles_of(db, user.id):
+        return None
+    p = db.scalar(select(KbExpertProfile).where(KbExpertProfile.username == user.username))
+    return set(p.products) if p and p.products else None
+
+
+def listing(db: Session, user: User | None = None) -> dict[str, Any]:
     s = summary(db)
+    mine = scope(db, user)
     cards = [{k: c[k] for k in ("ref_id", "product", "control", "control_name", "kind", "size", "reason", "mapping",
-                                "examples", "titles")} | {"title": _title(c)} for c in clusters(db)]
-    return {"pool": s | {"oldest": s["oldest"].isoformat() if s["oldest"] else None}, "cards": cards}
+                                "examples", "titles")} | {"title": _title(c)} for c in clusters(db)
+             if mine is None or c["product"] in mine]
+    entries = [{k: e[k] for k in ("version_id", "doc_id", "product", "title", "candidates")}
+               for e in pool(db) if mine is None or e["product"] in mine][:ENTRY_LIMIT]
+    return {"pool": s | {"oldest": s["oldest"].isoformat() if s["oldest"] else None}, "cards": cards,
+            "entries": entries}
+
+
+def link(db: Session, user: User, version_id: int, control_ids: list[str]) -> dict[str, Any]:
+    """#911：待挂载池逐条确认（按人工写的算，换版重挂不动）；挂上后条目自然出池。"""
+    r = next((x for x in control_link.exceptions(db, POOL_LIMIT) if x.version_id == version_id), None)
+    mine = scope(db, user)
+    if r is None or (mine is not None and r.version.item.product not in mine):
+        raise PoolError(404, "这条不在待挂载池里或已处理")
+    ids = list(dict.fromkeys(str(c).strip().upper() for c in control_ids if str(c).strip()))
+    if not ids:
+        raise PoolError(422, "至少选一个控制项")
+    codes = {c for c, _, _, _ in control_link._catalog()}
+    if any(c not in codes for c in ids):
+        raise PoolError(422, "控制项不在当前目录里")
+    item = r.version.item
+    item.control_ids = ids
+    labels.sync(db, item, source="manual")
+    db.commit()
+    audit.record(db, actor=user.username, action=LINK_ACTION, result="allowed", version=version_id,
+                 doc_id=item.doc_id, product=item.product, controls=ids,
+                 from_candidates=all(c in _cands(r) for c in ids))
+    return {"version_id": version_id, "doc_id": item.doc_id, "control_ids": ids}
 
 
 def decide(db: Session, user: User, ref_id: int, decision: str, objective: str = "") -> dict[str, Any]:
