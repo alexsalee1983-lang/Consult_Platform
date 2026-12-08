@@ -1,7 +1,7 @@
 // 六期 A139 左栏 v3（总成 2.1，示意 52）：五块按角色、账户区菜单、面包屑
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountItems, crumbs, navGroups } from "./nav.js";
+import { ACCOUNT_ICON, accountItems, crumbs, navGroups, RAIL_ICONS } from "./nav.js";
 
 const u = (...roles) => ({ username: "u1", roles });
 const flat = (user) => navGroups(user, 0).map((g) => [g.name, g.items.map((it) => it.label)]);
@@ -52,4 +52,23 @@ test("A139 面包屑：我的项目 / 项目 / 当前页，每段可点", () => 
     { label: "输出", to: "/project/BANK-A/output" }, { label: "D4", to: "/project/BANK-A/deliverables/D4" }]);
   assert.deepEqual(crumbs("/chat/GRID-B").at(-1), { label: "顾问对话", to: "/chat/GRID-B" });
   assert.deepEqual(crumbs("/my-tasks"), []);
+});
+
+// 六期 A124（示意 54-v4）：图标一图一义——全局导航、项目栏、账户区的图标两两不重复；
+// 只有一项的分组（我的任务、我的项目）分组图标与该项共用
+test("A124 图标一图一义：全部角色合起来，入口图标两两不重复", () => {
+  const all = u("consultant", "project_lead", "knowledge_expert", "knowledge_admin", "security_auditor", "sys_admin");
+  const seen = new Map();
+  const put = (icon, what) => {
+    assert.ok(icon, `${what} 没有图标`);
+    assert.ok(!seen.has(icon) || seen.get(icon) === what, `图标 ${icon} 同时表示 ${seen.get(icon)} 和 ${what}`);
+    seen.set(icon, what);
+  };
+  for (const g of navGroups(all, 0)) {
+    for (const it of g.items) put(it.icon, it.label);
+    if (g.items.length === 1 && g.items[0].icon === g.icon) continue;
+    put(g.icon, `分组 ${g.name}`);
+  }
+  for (const [k, icon] of Object.entries(RAIL_ICONS)) put(icon, `项目栏 ${k}`);
+  put(ACCOUNT_ICON, "账户区");
 });

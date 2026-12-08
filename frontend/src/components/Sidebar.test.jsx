@@ -82,3 +82,13 @@ test("A139 不在项目里不显示面包屑", async () => {
   const c = await render(<Breadcrumb />, "/my-tasks");
   expect(c.querySelector('nav[aria-label="面包屑"]')).toBeNull();
 });
+
+test("A124 项目内图标条：当前页所在的“我的项目”组常亮，其他组不亮；Logo 副标题中文", async () => {
+  stub.myTasks = async () => ({ tasks: [] });
+  stub.project = async () => ({ code: "BANK-A", deliverables: [] });
+  const c = await render(<Sidebar />, "/project/BANK-A");
+  const cur = [...c.querySelectorAll('.strip .gi[aria-current="true"]')].map((b) => b.getAttribute("aria-label"));
+  expect(cur).toEqual(["我的项目"]);
+  expect(c.querySelector(".logo").textContent).toContain("内部 · 安全咨询");
+  expect(c.querySelector(".logo").textContent).not.toContain("ADVISORY");
+});

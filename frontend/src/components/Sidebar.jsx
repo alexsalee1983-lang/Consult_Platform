@@ -8,7 +8,7 @@ import { TODOS_EVENT } from "../cockpit/view.js";
 import { navGroups } from "../nav.js";
 import { notifySplit } from "../tasks/view.js";
 import AccountMenu from "./AccountMenu.jsx";
-import Icon from "./Icon.jsx";
+import Icon, { BrandMark } from "./Icon.jsx";
 import ProjectRail from "./ProjectRail.jsx";
 
 function statusText(v) {
@@ -47,7 +47,8 @@ function Item({ it, i = 0 }) {
   );
 }
 
-// 项目内：全局导航收成一行图标，悬停或点击弹出该组菜单（菜单用 fixed 定位，不被左栏滚动区裁掉）
+// 项目内：全局导航收成一行图标，悬停或点击弹出该组菜单（菜单用 fixed 定位，不被左栏滚动区裁掉）；
+// 当前页所在的组常亮（六期 A124）：项目页属于“我的项目”
 function Strip({ groups }) {
   const [open, setOpen] = useState(null);   // { key, top, left }
   const timer = useRef(0);
@@ -65,7 +66,7 @@ function Strip({ groups }) {
     <>
       <div className="strip" role="toolbar" aria-label="全局导航" onKeyDown={(e) => e.key === "Escape" && setOpen(null)}>
         {groups.map((x, i) => (
-          <button key={x.key} type="button" className={`gi${open?.key === x.key ? " hot" : ""}`} aria-label={x.name} title={x.name}
+          <button key={x.key} type="button" className={`gi${open?.key === x.key ? " hot" : ""}${x.key === "proj" ? " cur" : ""}`} aria-current={x.key === "proj" ? "true" : undefined} aria-label={x.name} title={x.name}
             aria-haspopup="menu" aria-expanded={open?.key === x.key} style={{ "--i": i }}
             onMouseEnter={(e) => show(x, e.currentTarget)} onMouseLeave={hide}
             onClick={(e) => (open?.key === x.key ? setOpen(null) : show(x, e.currentTarget))}>
@@ -142,15 +143,10 @@ export default function Sidebar() {
     <aside ref={aside} className="pnl side" aria-label="导航">
       <i ref={ind} className="nav-ind" aria-hidden="true" />
       <Link className="logo" to="/" aria-label="回到首页" title="回到首页">
-        <div className="logo-mark">
-          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" style={{ stroke: "var(--obs)" }} strokeWidth="2.4" strokeLinejoin="round">
-            <path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" />
-            <path d="M8.5 12l2.5 2.5 4.5-5" strokeLinecap="round" />
-          </svg>
-        </div>
+        <BrandMark />
         <div className="logo-t" style={{ lineHeight: 1.2 }}>
           <div style={{ fontWeight: 700, fontSize: 14 }}>安全咨询专家平台</div>
-          <div style={{ fontSize: 10, letterSpacing: ".16em", color: "var(--tx3)" }}>ADVISORY · 内部</div>
+          <div style={{ fontSize: 10, letterSpacing: ".16em", color: "var(--tx3)" }}>内部 · 安全咨询</div>
         </div>
       </Link>
 

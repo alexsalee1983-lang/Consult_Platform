@@ -8,26 +8,31 @@ const has = (user, role) => (user?.roles || []).includes(role);
 export function navGroups(user, todo) {
   const kb = [
     canSee(user, "panorama") && { to: "/kb/panorama", icon: "map", label: "知识全景" },
-    canSee(user, "health") && { to: "/kb/health", icon: "dash", label: "健康总览" },
-    canSee(user, "gaps") && { to: "/kb/gaps", icon: "search", label: "缺口与补齐" },
+    canSee(user, "health") && { to: "/kb/health", icon: "pulse", label: "健康总览" },
+    canSee(user, "gaps") && { to: "/kb/gaps", icon: "gap", label: "缺口与补齐" },
     canSee(user, "intake") && { to: "/kb/intake", icon: "inbox", label: "投料箱" },
   ].filter(Boolean);
   const sys = [
-    canSee(user, "indicators") && { to: "/indicators", icon: "dash", label: "指标看板" },
-    canSee(user, "quality") && { to: "/quality-incidents", icon: "audit", label: "质量事件" },
-    canSee(user, "kbOps") && { to: "/system", icon: "doc", label: "知识运营" },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
+    canSee(user, "indicators") && { to: "/indicators", icon: "chart", label: "指标看板" },
+    canSee(user, "quality") && { to: "/quality-incidents", icon: "flag", label: "质量事件" },
+    canSee(user, "kbOps") && { to: "/system", icon: "layers", label: "知识运营" },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
     canSee(user, "audit") && { to: "/audit", icon: "audit", label: "审计日志" },
     has(user, "security_auditor") && canSee(user, "deletions") && { to: "/audit/deletions", icon: "trash", label: "资料删除（只读）" },
-    canSee(user, "platform") && { to: "/admin/users", icon: "users", label: "平台管理" },   // A142 改成用户 · 模型 · 运行配置页签
+    canSee(user, "platform") && { to: "/admin/users", icon: "console", label: "平台管理" },   // A142 改成用户 · 模型 · 运行配置页签
   ].filter(Boolean);
   return [
-    canSee(user, "tasks") && { key: "task", name: "我的任务", icon: "inbox", items: [{ to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo?.push || 0,
+    canSee(user, "tasks") && { key: "task", name: "我的任务", icon: "task", items: [{ to: "/my-tasks", icon: "task", label: "我的任务", badge: todo?.push || 0,
       hint: todo?.digest ? `其余 ${todo.digest} 件进每日汇总（08:30）` : "" }] },
     canSee(user, "projects") && { key: "proj", name: "我的项目", icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
-    kb.length > 0 && { key: "kb", name: "知识中心", cap: true, icon: "search", items: kb },
-    sys.length > 0 && { key: "sys", name: "系统", cap: true, icon: "audit", items: sys },
+    kb.length > 0 && { key: "kb", name: "知识中心", cap: true, icon: "book", items: kb },
+    sys.length > 0 && { key: "sys", name: "系统", cap: true, icon: "server", items: sys },
   ].filter(Boolean);
 }
+
+// 六期 A124（示意 54-v4）一图一义：项目栏与账户区的图标也在这里登记，nav.test.js 查全部入口两两不重复
+// 交付管理、交付设置是 v4 项目栏下方两项（交付设置即现在的项目“设置”）；交付管理页面上线时用 deliv
+export const RAIL_ICONS = { newProject: "plus", cockpit: "dash", kickoff: "doc", survey: "field", manage: "deliv", settings: "sliders" };
+export const ACCOUNT_ICON = "gear";
 
 // 底部账户区菜单（设置入口只在这里）：按角色显示，最后固定“退出登录”（组件里加）
 const RULE_DESC = { approve: "负责人审批", propose: "管理员提议", read: "只读" };
