@@ -76,7 +76,7 @@ function VerifyPanel({ status, onDone }) {
       <div className="sub" aria-label="最近自动校验">
         最近自动校验（每小时）：{auto
           ? <>{fmt(auto.at)}　<StatusChip tone={auto.ok ? "ok" : "danger"}>{auto.ok ? "完整" : "发现问题"}</StatusChip>
-            {auto.checked != null && `　链上 ${auto.checked} 条`}</>
+            {auto.checked != null && `\u3000链上 ${auto.checked} 条`}</>
           : "近 7 天没有记录（请确认后台任务在运行）"}
       </div>
       <div className="row" style={{ flexWrap: "wrap" }}>
@@ -236,7 +236,7 @@ export default function Audit() {
         )}
         <div className="row">
           {more && <button type="button" className="btn" disabled={loading} onClick={() => load(rows[rows.length - 1]?.id)}>加载更早的记录</button>}
-          {loading && rows !== null && <span className="sub">加载中……</span>}
+          {loading && rows !== null && <Loading inline />}
         </div>
       </section>
     </>

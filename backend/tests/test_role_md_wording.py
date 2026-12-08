@@ -77,23 +77,42 @@ def test_ire_r03_accepts_synonyms(text):
     assert all(re.search(m, text) for m in _case("ire.yaml", "IRE-R03")["must"])
 
 
-def test_research_interview_questionnaire_and_interview_complement_and_cross_check():
-    """#794（#769 D9）：问卷与访谈互补（问卷已答清的不再问）、互相校验（矛盾进事实清单的待核事实）。"""
+def test_research_interview_complements_and_cross_checks_materials():
+    """六期 D9（负责人 12-06“按照建议”）：访谈与资料互补、交叉印证，不问无关问题。"""
     text = (ROLES / "research-interview.md").read_text(encoding="utf-8")
-    assert "问卷已答清" in text and "互相校验" in text
-    assert "主责角色" in text and "印证来源" in text
+    principles = _section(text, "# 原则")
+    assert "互补" in principles and "交叉印证" in principles and "不问" in principles
+    outline = _section(text, "## 模式 C：访谈提纲")
+    assert "| 与资料 / 问卷关系（对内） |" in outline and "只填两种：**互补**" in outline and "**印证**" in outline
+    assert "与资料 / 问卷关系" in outline[outline.index("客户版提纲"):]   # 客户版去掉该内部列
+    assert "控制项分配表" in outline and "主责角色" in outline and "印证来源" in outline
+    minutes = _section(text, "## 模式 D：访谈纪要整理（标准档）")
+    assert all(k in minutes for k in ("已印证", "仅访谈", "与资料不一致"))
+    assert "- [ ] 每个问题都标了与资料 / 问卷的关系" in text
+
+
+def test_research_interview_questionnaire_and_interview_complement_and_cross_check():
+    """#865 并入 #797（#769 D9）：问卷与访谈互补（问卷已答清的不再问）、互相校验（矛盾进事实清单的待核事实）。"""
+    text = (ROLES / "research-interview.md").read_text(encoding="utf-8")
+    principles = _section(text, "# 原则")
+    assert "问卷已答清" in principles and "互相校验" in principles
+    assert "主责角色" in principles and "印证来源" in principles
     d = _section(text, "## 模式 D：")
     assert "问卷" in d and "待核" in d and "kind=判断" in d
+    items = re.findall(r"^(\d)\. \*\*", d, re.M)
+    assert items == sorted(items), items                                  # 纪要输出编号有序
 
 
-@pytest.mark.parametrize("name", ["solution-designer", "solution-policy-designer"])
-def test_roadmap_granularity_is_week_or_month(name):
-    """#794（#769 D9）：路线图颗粒度到周或月，近 3 个月按周、之后按月；不再只写阶段。"""
-    b = _section((ROLES / f"{name}.md").read_text(encoding="utf-8"), "## 模式 B：")
-    assert "近 3 个月按周" in b and "之后按月" in b and "第 N 周" in b
-
-
-@pytest.mark.parametrize("name", ["consultant-lead", "report-writer"])
-def test_roadmap_granularity_aligned_where_referenced(name):
+@pytest.mark.parametrize("name, head", [
+    ("solution-designer", "## 模式 B：实施路线图"),
+    ("solution-policy-designer", "## 模式 B："),
+    ("report-writer", "# 模式 A：报告与汇报"),
+    ("consultant-lead", "# "),
+])
+def test_roadmap_granularity_week_month_quarter(name, head):
+    """六期 D6/D9：路线图近 3 个月按周、3～12 个月按月、超过 12 个月的部分按季度。"""
     text = (ROLES / f"{name}.md").read_text(encoding="utf-8")
-    assert "近 3 个月按周" in text and "之后按月" in text
+    body = _section(text, head) if head.startswith("## ") else text[text.index(head):]
+    assert re.search(r"近 3 个月.{0,20}按周", body)
+    assert re.search(r"3～12 个月.{0,10}按月", body)
+    assert re.search(r"超过 12 个月.{0,10}按季度", body)
