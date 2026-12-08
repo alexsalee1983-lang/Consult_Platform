@@ -140,7 +140,7 @@ export default function Survey({ code, tier }) {
           : "严格档本机留存方式待负责人决定，现阶段草稿只在本页内存，刷新或关闭即丢失，请当场填完回传；回传须有有效的客户书面同意，开放题按摘要卡规则检查。"}
       </div>
       {error && <div className="err sub">{error}</div>}
-      {ok && <div className="sub" style={{ color: "var(--ok)" }}>{ok}</div>}
+      {ok && <div className="sub ok-msg">{ok}</div>}
 
       <div className="row" style={{ flexWrap: "wrap" }}>
         {pub && !pub.error && (
