@@ -57,7 +57,7 @@ def test_three_buckets_same_as_knowledge_health(fake_run):
     know = [x for x in out["consultant"]["items"] if "wait" in x]
     assert [(x["item"], x["kind"], x["wait"], x["state"]) for x in know] == [
         ("值班表模板", "模板与基线", "Agent 起草", "勉强"), ("勒索处置做法", "公司实践", "专家 / 投料箱", "缺")]
-    assert know[0]["chapter"] == "SOC.D5.org 组织与人员" and know[0]["link"] == "/kb/health"
+    assert know[0]["chapter"] == "SOC.D5.org 组织与人员" and know[0]["link"].startswith("/kb/intake?topic=")
     assert out["agent"]["count"] == 2 and "2 项" in out["agent"]["note"]               # 依据层只给条数
     q = out["interview"]["questions"]
     assert [x["topic"] for x in q] == ["勒索处置做法"]                                  # 只有公司做法才访谈
