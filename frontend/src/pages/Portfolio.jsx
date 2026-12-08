@@ -12,9 +12,11 @@ export default function Portfolio() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => { api.portfolio().then(setRows).catch((e) => setError(e.message)); }, []);
-  const [early, setEarly] = useState([]);       // 四期 A32：先行启动待确认 / 合同超期未签
+  const [early, setEarly] = useState([]);
   const [earlyLoaded, setEarlyLoaded] = useState(false);
-  const loadEarly = () => api.earlyStarts().then(setEarly).catch(() => setEarly([])).finally(() => setEarlyLoaded(true));
+  const [earlyError, setEarlyError] = useState("");       // 四期 A32：先行启动待确认 / 合同超期未签
+  const loadEarly = () => api.earlyStarts().then((r) => { setEarly(r); setEarlyError(""); setEarlyLoaded(true); })
+    .catch((e) => setEarlyError(e.message));   // A158：失败不当成“没有先行启动”
   useEffect(() => { loadEarly(); }, []);
   const [params] = useSearchParams();
   const focus = (params.get("focus") || "").replace(/^early:/, "");   // 六期 F2（LD5）：任务卡 ?focus=early:项目代号 高亮那一行
@@ -32,6 +34,7 @@ export default function Portfolio() {
       {error && <div className="err" role="alert">{error}</div>}
       {focus && earlyLoaded && !early.some((x) => x.code === focus && !x.approved) && (
         <section className="pnl pad sub" role="status">{focus} 的先行启动已确认，或已签合同。</section>)}
+      {earlyError && <div className="err" role="alert">先行启动清单加载失败：{earlyError}</div>}
       {early.length > 0 && (
         <section className="pnl pad" aria-label="先行启动">
           <h2 className="h2">先行启动（合同未签）</h2>

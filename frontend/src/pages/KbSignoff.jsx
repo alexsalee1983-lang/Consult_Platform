@@ -89,12 +89,14 @@ function DomainReview({ domains, onDone }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const set = (k, patch) => setRows((r) => ({ ...r, [k]: { ...r[k], ...patch } }));
+  const needNote = Object.values(rows).some((v) => v.decision === "reject" && !v.note?.trim());   // B76：驳回须写理由
 
   async function submit() {
     setBusy(true);
     setErr("");
     try {
-      await api.kbReviewDomains(Object.entries(rows).map(([key, v]) => ({ key, decision: v.decision, ...(v.decision === "rename" ? { name: v.name || "" } : {}) })));
+      await api.kbReviewDomains(Object.entries(rows).map(([key, v]) => ({ key, decision: v.decision, ...(v.decision === "rename" ? { name: v.name || "" } : {}),
+        ...(v.decision !== "accept" && v.note?.trim() ? { note: v.note.trim() } : {}) })));
       onDone();
     } catch (ex) {
       setErr(ex.message);
@@ -108,7 +110,7 @@ function DomainReview({ domains, onDone }) {
       <div className="sb"><h2 className="h2">12 统一域复核</h2>
         <span className="sub">待复核：{domains.reviewers.join("、") || "—"}</span></div>
       <table className="tbl">
-        <thead><tr><th>代号</th><th>名称</th><th>结论</th></tr></thead>
+        <thead><tr><th>代号</th><th>名称</th><th>结论</th><th>理由</th></tr></thead>
         <tbody>
           {domains.items.map((d) => (
             <tr key={d.key}>
@@ -121,13 +123,17 @@ function DomainReview({ domains, onDone }) {
                   {DOMAIN_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </td>
+              <td>{rows[d.key]?.decision !== "accept" && domains.mine
+                ? <input aria-label={`${d.key} 理由`} maxLength={500} placeholder={rows[d.key]?.decision === "reject" ? "驳回须写理由" : "选填"}
+                    onChange={(e) => set(d.key, { note: e.target.value })} />
+                : <span className="sub">—</span>}</td>
             </tr>
           ))}
         </tbody>
       </table>
       {err && <div className="err" role="alert">{err}</div>}
-      {domains.mine && <div className="sb"><span className="sub">每个域都要给结论，一次提交</span>
-        <button className="btnp" disabled={busy} onClick={submit}>提交复核</button></div>}
+      {domains.mine && <div className="sb"><span className="sub">每个域都要给结论，一次提交；驳回须写理由，全部复核人提交后本体自动升版本</span>
+        <button className="btnp" disabled={busy || needNote} onClick={submit}>提交复核</button></div>}
     </section>
   );
 }

@@ -10,6 +10,14 @@ export function actionableCount(tasks) {
   return (tasks || []).filter((t) => !t.blocked).length;
 }
 
+// 六期 C3 通知：默认只推“今天必须”（含超时升级）的卡，其余进每日汇总；选“每张卡都推送”时全推
+export function notifySplit(tasks, prefs) {
+  const open = (tasks || []).filter((t) => !t.blocked);
+  const all = prefs?.notify_mode === "all";
+  const push = all ? open : open.filter((t) => t.layer === "today");
+  return { push: push.length, digest: prefs?.notify_digest === false ? 0 : open.length - push.length };
+}
+
 // 点选一项只看该项，再点同一项取消
 export function toggleFilter(current, key) {
   return current === key ? "" : key;

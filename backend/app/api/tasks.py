@@ -1,6 +1,6 @@
 """三期 B17②“我的任务”接口（规则见 app/project/my_tasks.py）。业务角色可用。
 
-GET  /api/my-tasks          各类待办合一（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
+GET  /api/my-tasks          各类待办合一（业务角色；六期 #922 起系统管理员也可，只有“网关排队”卡）（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
                             排序值 = 紧迫度 ÷ 预估工时（项目、知识同一口径），超出每日额度的折叠
 GET  /api/my-tasks/meetings  六期 A174：本周客户会（本人所在项目、主计划会议节点预计日落在本周），点项进对应会议节点
 GET  /api/my-tasks/locate   六期 F2（F10）：不在本人清单里的卡在谁那里（只答知识侧派给谁的显示名，项目卡不外露）
@@ -17,14 +17,15 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
+from ..core.permissions import (BUSINESS_ROLES, KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, SYS_ADMIN, require_any,
+                                require_business)
 from ..models import User
 from ..project import capacity_trade as ct
 from ..project import my_tasks as mt
 from ..project import pm_line
 from ..services import guard
 
-router = APIRouter(prefix="/api/my-tasks", tags=["my-tasks"], dependencies=[Depends(require_business)])
+router = APIRouter(prefix="/api/my-tasks", tags=["my-tasks"])
 
 
 class FieldOut(BaseModel):
@@ -133,7 +134,7 @@ class ReturnOut(BaseModel):
     job_id: int | None
 
 
-@router.get("", response_model=MyTasksOut)
+@router.get("", response_model=MyTasksOut, dependencies=[Depends(require_any(*BUSINESS_ROLES, SYS_ADMIN))])
 def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) -> MyTasksOut:
     s = mt.summary(db, user)
     today = date.today()
@@ -169,12 +170,12 @@ class LocateOut(BaseModel):
     title: str
 
 
-@router.get("/locate", response_model=LocateOut)
+@router.get("/locate", response_model=LocateOut, dependencies=[Depends(require_any(*BUSINESS_ROLES, SYS_ADMIN))])
 def locate(kind: str = Query(max_length=32), ref_id: int = Query(ge=0), db: Session = Depends(get_db)) -> LocateOut:
     return LocateOut(**mt.locate(db, kind, ref_id))
 
 
-@router.post("/return", response_model=ReturnOut, status_code=202)
+@router.post("/return", response_model=ReturnOut, status_code=202, dependencies=[Depends(require_business)])
 def return_task(body: ReturnIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> ReturnOut:
     if guard.check(body.reason).blocked:
         audit.record(db, actor=user.username, action="tasks.return", result="blocked", kind=body.kind,
