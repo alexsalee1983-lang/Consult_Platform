@@ -38,6 +38,9 @@ class VerifyOut(BaseModel):
     error: str
 
 
+_RESULT_PATTERN = "^(" + "|".join(v for v, _, _ in audit_names.RESULTS) + ")$"
+
+
 class Filters(BaseModel):
     actor: str | None = None
     action: str | None = None
@@ -50,7 +53,7 @@ class Filters(BaseModel):
 def filters(
     actor: str | None = Query(None, max_length=64),
     action: str | None = Query(None, max_length=32, description="前缀匹配，如 auth. 或 user."),
-    result: str | None = Query(None, pattern="^[a-z_]{1,16}$", description="结果取值，见 /api/audit/meta"),
+    result: str | None = Query(None, pattern=_RESULT_PATTERN, description="结果取值，见 /api/audit/meta"),
     project_code: str | None = Query(None, max_length=32),
     since: datetime | None = None,
     until: datetime | None = None,
