@@ -315,7 +315,7 @@ export default function MyTasks() {
         <div className="row" role="status" aria-label="定位" style={{ gap: 8, flexWrap: "wrap" }}>
           {project && <><span className="chip c-a">只看 {project}</span><button type="button" className="btn sm" onClick={() => drop("project")}>清除</button></>}
           {tradeId > 0 && !trade && <span className="sub">这张取舍卡已处理</span>}
-          {done && <span className="sub" style={{ color: "var(--ok)" }}>刚办完的那一项已收卡</span>}
+          {done && <span className="sub ok-msg">刚办完的那一项已收卡</span>}
           {focus && !hit && where && (
             <span className="sub">{where.state === "other"
               ? `这张卡在 ${where.who} 的“我的任务”里${where.title ? `：${where.title}` : ""}`
