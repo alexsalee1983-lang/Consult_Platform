@@ -1,11 +1,13 @@
 """五期 B46：工作痕迹静默萃取（docs/交付链人机分工与页面.md 第九节 5；复用四期 F4③ 萃取问题表与派题）。
 
-每月归纳五类工作痕迹，跨项目成簇的生成带证据的候选做法，派给知识专家一键认可 / 改 / 不认，顾问不额外做事：
+每月归纳五类工作痕迹（六期 B51 加母版推翻），跨项目成簇的生成带证据的候选做法，派给知识专家一键认可 / 改 / 不认，顾问不额外做事：
 - silent_card    卡片选择：确认卡选了但没按 Agent 推荐（judgment_events kind=card），主题 = 卡片类别；
 - silent_self    “我来定”理由：确认卡没选给出的选项、写了自己的意见，主题 = 卡片类别；
 - silent_tradeoff 方案取舍：方案取舍卡上作出选择，主题 = 交付件代号；
 - silent_edit    人工定稿改动：顾问中改、大改 Agent 稿（judgment_events kind=edit），主题 = 章节键；
-- silent_comment 客户批注处理：客户批注的采纳 / 解释（revision_features source=comment），主题 = 章节键。
+- silent_comment 客户批注处理：客户批注的采纳 / 解释（revision_features source=comment），主题 = 章节键；
+- silent_master  母版推翻（六期 B51）：同一项目同一交付件 ≥ MASTER_MIN_SECTIONS 章被大改，算推翻一次母版，主题 = 交付件代号，
+  次数 = 被大改的章数。B51 月度汇总（app/kb/revision_monthly.py）复用本模块的收集与派题。
 只用计数和类别，不读正文、选项文字和意见；问题表不存项目代号；证据只写项目数和次数（去标识）。
 范围与 F4 一致：非严格档、客户同意回流、近 MONTH_DAYS 天；涉及项目 < MIN_PROJECTS 不成簇；
 同主题 30 天内问过（含 F4 同类信号 card_override、revision_cluster）不再出；低于 MIN_SCORE 记 filtered。
@@ -28,13 +30,14 @@ from ..services import jobs
 from . import extraction_trigger as et
 from . import revision_mining
 
-SIGNALS = ("silent_card", "silent_self", "silent_tradeoff", "silent_edit", "silent_comment")
+SIGNALS = ("silent_card", "silent_self", "silent_tradeoff", "silent_edit", "silent_comment", "silent_master")
 NAMES = {"silent_card": "卡片选择", "silent_self": "我来定理由", "silent_tradeoff": "方案取舍",
-         "silent_edit": "定稿改动", "silent_comment": "客户批注处理"}
+         "silent_edit": "定稿改动", "silent_comment": "客户批注处理", "silent_master": "母版推翻"}
 ASK_NOW = "ask_now"                                    # 六期 B49 当下一问汇总的候选（app/project/ask_now.py）
 SAME_AS = {"silent_card": "card_override", "silent_edit": "revision_cluster"}   # F4 已问过同主题的不再出
 TRADEOFF = "方案取舍"
 EDIT_BUCKETS = ("moderate", "heavy")
+MASTER_MIN_SECTIONS = 2     # 六期 B51：同一交付件一个项目里至少几章被大改才算推翻母版
 MONTH_DAYS = 31
 JOB_KIND = "b46.silent_mining_month"
 _TEXT = {
@@ -48,6 +51,8 @@ _TEXT = {
                    "作为起草这一章的依据。",
     "silent_comment": "章节 {t} 常收到客户批注并据此处理。建议把客户常提的关注点和公司的处理口径写成公司做法，"
                       "起草这一章时提前覆盖。",
+    "silent_master": "交付件 {t} 的 Agent 初稿在多个项目里多章被顾问大改，说明这份交付件的公司母版（章节结构与写法）"
+                     "可能不合适。建议对照顾问定稿修订这份母版或模板，作为后续起草的依据。",
 }
 
 
@@ -95,10 +100,12 @@ def collect(db: Session, now: datetime) -> list[et.Signal]:
     since = now - timedelta(days=MONTH_DAYS)
     acc: dict[tuple[str, str], tuple[set[int], int]] = defaultdict(lambda: (set(), 0))
 
-    def add(signal: str, topic: str, pid: int) -> None:
+    def add(signal: str, topic: str, pid: int, n: int = 1) -> None:
         ps, c = acc[(signal, topic[:64])]
         ps.add(pid)
-        acc[(signal, topic[:64])] = (ps, c + 1)
+        acc[(signal, topic[:64])] = (ps, c + n)
+
+    heavy: dict[tuple[int, str], set[int]] = defaultdict(set)
 
     q = select(JudgmentEvent.project_id, JudgmentEvent.kind, JudgmentEvent.category, JudgmentEvent.deliverable_code,
                JudgmentEvent.section_seq, JudgmentEvent.attrs, JudgmentEvent.created_at).where(
@@ -110,6 +117,8 @@ def collect(db: Session, now: datetime) -> list[et.Signal]:
         if kind == "edit":
             if cat in EDIT_BUCKETS and dcode and seq is not None:
                 add("silent_edit", f"{dcode}.{seq}", pid)
+                if cat == "heavy":
+                    heavy[(pid, dcode)].add(seq)
         elif cat == TRADEOFF:
             if a.get("chose"):
                 add("silent_tradeoff", dcode or TRADEOFF, pid)
@@ -117,6 +126,9 @@ def collect(db: Session, now: datetime) -> list[et.Signal]:
             add("silent_card", cat, pid)
         elif cat and not a.get("chose") and a.get("commented"):
             add("silent_self", cat, pid)
+    for (pid, dcode), seqs in heavy.items():
+        if len(seqs) >= MASTER_MIN_SECTIONS:
+            add("silent_master", dcode, pid, len(seqs))
     for pid, key, at in db.execute(select(RevisionFeature.project_id, RevisionFeature.section_key,
                                           RevisionFeature.created_at)
                                    .where(RevisionFeature.project_id.in_(ids), RevisionFeature.source == "comment")):

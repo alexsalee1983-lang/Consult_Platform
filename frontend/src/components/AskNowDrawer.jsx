@@ -3,6 +3,7 @@
 // 题面与选项是模板，不含客户信息与交付件编号；每人每周封顶由后端规则配置控制。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { Loading } from "./common.jsx";
 import Drawer from "./Drawer.jsx";
 
 export default function AskNowDrawer({ id, onClose, onDone }) {
@@ -24,7 +25,7 @@ export default function AskNowDrawer({ id, onClose, onDone }) {
   };
   return (
     <Drawer title="补经验" onClose={onClose}>
-      {!q ? <div className="sub">{err || "加载中…"}</div> : <>
+      {!q ? <div className="sub">{err || <Loading inline />}</div> : <>
         <div className="cap">{q.trigger_name}后 · 一句话，约 2 分钟</div>
         <div style={{ margin: "8px 0 12px" }}>{q.question}</div>
         {q.status === "asked" ? (

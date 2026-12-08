@@ -693,14 +693,21 @@ def indicators_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def _head_hash(v: str) -> str:
+    if v and not re.fullmatch(r"[0-9a-f]{64}", v):
+        raise argparse.ArgumentTypeError("--head-hash 须为 64 位十六进制")
+    return v
+
+
 def backup_record(args: argparse.Namespace) -> int:
     """备份、恢复脚本（scripts/backup.sh、restore.sh）完成后记一条审计：只有时间戳、链头编号和字节数。"""
     if not re.fullmatch(r"\d{8}T\d{6}Z", args.stamp):
         print("--stamp 格式为 20270110T020000Z", file=sys.stderr)
         return 1
     with SessionLocal() as db:
+        extra = {"head_hash": args.head_hash} if args.head_hash else {}     # 审计页“备份链头”下拉用（六期 A152）
         audit.record(db, actor="cli", action=f"backup.{args.op}", result="allowed", stamp=args.stamp,
-                     head_id=args.head_id, bytes=args.bytes)
+                     head_id=args.head_id, bytes=args.bytes, **extra)
     print(f"已记录 backup.{args.op} {args.stamp}")
     return 0
 
@@ -708,7 +715,7 @@ def backup_record(args: argparse.Namespace) -> int:
 def verify_audit(args: argparse.Namespace) -> int:
     with SessionLocal() as db:
         r = audit.verify_chain(db, args.expect_head)
-        audit.record(db, actor="cli", action="audit.verify", result="allowed" if r.ok else "error",
+        audit.record(db, actor="cli", action=audit.VERIFY_ACTION, result="allowed" if r.ok else "error",
                      checked=r.checked, head_id=r.head_id, error_id=r.error_id)
     print(f"结果：{'完整' if r.ok else '发现问题'}")
     print(f"链上记录：{r.checked} 条；链前旧记录：{r.legacy} 条")
@@ -1922,6 +1929,7 @@ def main(argv: list[str] | None = None) -> int:
     br.add_argument("--stamp", required=True)
     br.add_argument("--head-id", type=int, default=0)
     br.add_argument("--bytes", type=int, default=0)
+    br.add_argument("--head-hash", default="", type=_head_hash)
     br.set_defaults(func=backup_record)
     args = p.parse_args(argv)
     if args.func in (catalog_check, kb_source_split, agent_eval_lint, agent_eval_majority):      # 只读配置文件，不连数据库（开发线 2 本地校验用）

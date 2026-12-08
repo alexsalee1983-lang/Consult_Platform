@@ -98,9 +98,15 @@ _PRODUCT_LABEL_WITH_GEN = ("EXISTS (SELECT 1 FROM kb_item_labels pl WHERE pl.ite
                            "AND pl.value IN (:product, 'GEN'))")
 
 
+_NOT_ARCHIVED = ("NOT EXISTS (SELECT 1 FROM kb_item_labels al WHERE al.item_id = i.id AND al.kind = 'status' "
+                 "AND al.value = 'archived')")     # 六期 B80：已归档的条目退出检索默认结果（不删除）
+
+
 def _filters(layer: str, product: str, stage: str, doc_type: str, include_general: bool,
-             include_candidates: bool = False) -> tuple[str, dict]:
+             include_candidates: bool = False, include_archived: bool = False) -> tuple[str, dict]:
     sql, params = [_SHADOW if include_candidates else _LIVE], {}
+    if not include_archived:
+        sql.append(_NOT_ARCHIVED)
     if layer:
         sql.append("i.layer = :layer")
         params["layer"] = layer
@@ -300,7 +306,8 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
            doc_type: str = "", limit: int = 8, include_general: bool = True, purpose: str = "kb.search",
            min_similarity: float | None = None, strict: bool = False, min_rerank: float | None = None,
            boost_tags: tuple[str, ...] | list[str] = (), boost_refs: tuple[str, ...] | list[str] = (),
-           trace: dict | None = None, include_candidates: bool = False, source: str = "") -> dict:
+           trace: dict | None = None, include_candidates: bool = False, source: str = "",
+           include_archived: bool = False) -> dict:
     """trace：评测诊断用（kb-eval），传入空 dict 时填入两路检索和融合后的切片编号顺序，只含编号。
     include_candidates：评测、影子检索带上候选版本（三期 B24①）；交付侧（工具、对话、导出）不传，只取已发布。"""
     query = query.strip()
@@ -315,7 +322,7 @@ def search(db: Session, user: User, query: str, *, layer: str = "", product: str
                                              for f in result.findings[:10]]})
     s = get_settings()
     limit = max(1, min(limit, MAX_LIMIT))
-    where, params = _filters(layer, product, stage, doc_type, include_general, include_candidates)
+    where, params = _filters(layer, product, stage, doc_type, include_general, include_candidates, include_archived)
     postgres = db.get_bind(KbChunk).dialect.name == "postgresql"
     ranked_full = (_fulltext_pg if postgres else _fulltext_simple)(db, query, where, params)
     levels = _levels(db, {cid for cid, _ in ranked_full})

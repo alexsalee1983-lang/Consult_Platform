@@ -72,7 +72,8 @@ def test_tradeoff_card_when_blocked_with_expected_date(stub):
     assert t["undated"] == 1                             # 依据缺口还没排期
     assert t["late"] is True                             # 预计补齐晚于本项目需要日期
     assert [o["key"] for o in t["options"]] == ["wait", "go"]
-    assert "不拦立项" in t["note"]
+    assert "不拦立项" in t["note"] and (t["to"], t["cc"]) == ("业务负责人", "项目经理")   # B78：抄送项目经理
+    assert "⛔" not in json.dumps(t, ensure_ascii=False)
     assert not any(w in json.dumps(t, ensure_ascii=False) for w in ("测评结论", "认证结论", "密评结论"))
 
 

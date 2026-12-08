@@ -66,3 +66,19 @@ def test_admin_endpoint():
         admin.__exit__(None, None, None)
     assert r.status_code == 200
     assert r.json()["sha"] == config_registry.build()["sha"]
+
+
+def test_runtime_items_have_chinese_label_desc_range():
+    """#969 AD20：运行层每项都有中文名、说明、取值范围；新增运行层键漏登记时这里失败。"""
+    assert set(config_registry.RUNTIME_META) == set(config_registry.RUNTIME)
+    for item in _layer(config_registry.build(), "runtime")["items"]:
+        assert item["label"] and item["desc"] and item["range"], item["key"]
+        assert any("一" <= ch <= "鿿" for ch in item["label"]), item["key"]
+        assert item["key"] not in item["label"]
+
+
+def test_labels_not_in_hash(monkeypatch):
+    """说明文字改动不影响生效配置哈希（回放比对只看值）。"""
+    before = config_registry.build()["sha"]
+    monkeypatch.setitem(config_registry.RUNTIME_META, "revise_max_rounds", ("改过的名字", "改过的说明", "x"))
+    assert config_registry.build()["sha"] == before
