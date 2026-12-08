@@ -19,6 +19,9 @@
 - 同一项目同时只能有一个未结束的申请（pending / confirmed）。
 - 删除记录（record）可交给客户：项目代号、档位、删除范围、计数、发起和确认人、日期、回流情况（只记编号）。
 - 审计只记编号、日期、计数和回流情况，不记文号以外的任何客户内容（文号也不进审计）。
+- 六期 A166 两步确认（54-v4 收尾“处置”节点）：验收 → 复盘 → 归档三步完成后，项目经理在处置节点发起（输项目代号 + 勾声明，
+  kind=closing）→ 咨询业务负责人在“资料删除”页终确认（再输代号 + 勾声明，所有种类都要）→ 生成删除确认书编号
+  DC-月日-编号（certificate_no，按确认时间与申请编号推出，不另存）待客户签收。输入的代号与声明不进审计；安全审计员只读队列与详情。
 """
 from __future__ import annotations
 
@@ -30,7 +33,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.config import get_settings
 from ..core.db import utcnow
-from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_of
+from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, SECURITY_AUDITOR, membership, roles_of
 from ..models import (
     AgentRun,
     AgentRunStep,
@@ -65,11 +68,15 @@ PLATFORM = "platform"
 EARLY_WORKING_DAYS = 10
 MAX_FLOWBACK_REFS = 20
 
-EXPIRY, EARLY = "expiry", "early"
+EXPIRY, EARLY, CLOSING = "expiry", "early", "closing"
 PENDING, CONFIRMED, DONE, CANCELLED = "pending", "confirmed", "done", "cancelled"
 OPEN = (PENDING, CONFIRMED)
 FLOWBACK = {"done": "已回流", "none": "无可回流内容", "client_refused": "客户不同意回流"}
-KIND_NAMES = {EXPIRY: "保留期到期", EARLY: "客户书面要求提前删除"}
+KIND_NAMES = {EXPIRY: "保留期到期", EARLY: "客户书面要求提前删除", CLOSING: "结项处置"}
+CLOSING_STEPS = ("验收", "复盘", "归档")
+# 处置分工链（54-v4）：只有发起和终确认由人做，清单与引用核对由平台完成
+CHAIN = (("发起", "项目经理", "输项目代号并勾确认声明"), ("整理清单", "平台", "按处置清单列出将删除的份数"),
+         ("核对引用", "平台", "核对知识区回流投料编号并预填"), ("终确认", "咨询业务负责人", "再输代号并勾确认声明，生成删除确认书"))
 
 SCOPE = ("对象存储中的客户资料原件与解析结果", "证据（资料、访谈纪要、现场观察）", "严格档摘要卡与客户同意记录", "交付件（含已签署的最终版本）及全部章节版本",
          "质量评审、签署与驳回记录", "确认卡", "交付链运行记录", "顾问与 Agent 的对话", "项目成员关系")
@@ -104,6 +111,67 @@ def _lock_project(db: Session, p: Project) -> None:
 
 def _is_lead(db: Session, user: User) -> bool:
     return PROJECT_LEAD in roles_of(db, user.id)
+
+
+def _can_view(db: Session, user: User) -> bool:
+    return bool({PROJECT_LEAD, SECURITY_AUDITOR} & roles_of(db, user.id))
+
+
+def certificate_no(d) -> str:
+    """删除确认书编号：DC-确认月日-申请编号（终确认后才有）。"""
+    return f"DC-{d.confirmed_at:%m%d}-{d.id:02d}" if d.confirmed_at else ""
+
+
+def _check_declared(project_code: str, declared: bool, p: Project, what: str) -> None:
+    if not declared:
+        raise DeletionError(422, f"请勾选确认声明后再{what}")
+    if project_code.strip() != p.code:
+        raise DeletionError(422, "项目代号不符：请输入本项目代号")
+
+
+# ---- 六期 A166：收尾“处置”节点 ----
+
+def closing_state(db: Session, p: Project) -> dict:
+    """收尾顺序：验收 → 复盘 → 归档 → 处置。前三步都完成才可发起删除。"""
+    from . import disposal                     # disposal 引用本模块，函数内导入避免循环
+    done = (p.accepted_on is not None, bool(p.retro_state), disposal.gate(db, p)["done"] >= len(disposal.GATE_KINDS))
+    steps = [{"name": n, "done": x} for n, x in zip(CLOSING_STEPS, done)]
+    todo = [n for n, x in zip(CLOSING_STEPS, done) if not x]
+    dels = list_for_project(db, p)
+    last = dels[0] if dels else None
+    return {"steps": steps, "ready": not todo and p.deleted_at is None,
+            "blocked_reason": (f"验收、复盘、归档完成后才能发起（还差：{'、'.join(todo)}）" if todo else ""),
+            "chain": [{"step": a, "by": b, "what": c} for a, b, c in CHAIN],
+            "request": ({"id": last.id, "kind": last.kind, "status": last.status,
+                         "certificate_no": certificate_no(last)} if last and last.status != CANCELLED else None)}
+
+
+def request_closing(db: Session, user: User, p: Project, project_code: str, declared: bool,
+                    today: date | None = None) -> ProjectDeletion:
+    """项目经理在处置节点发起删除（第一步）；由咨询业务负责人终确认（第二步）。"""
+    action = "project.deletion.request"
+    m = membership(db, p.id, user.id)
+    if m is None or m.project_role != PROJECT_MANAGER:
+        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
+                     reason="not_manager")
+        raise DeletionError(403, "只有本项目的项目经理能发起处置")
+    st = closing_state(db, p)
+    if not st["ready"]:
+        raise DeletionError(409, st["blocked_reason"] or "项目资料已删除")
+    _check_declared(project_code, declared, p, "发起")
+    _lock_project(db, p)
+    if open_request(db, p.id) is not None:
+        db.commit()
+        raise DeletionError(409, "这个项目已有未完成的删除申请")
+    today = today or date.today()
+    d = ProjectDeletion(project_id=p.id, kind=CLOSING, status=PENDING, requested_by=user.username,
+                        due_by=p.deletion_due_on or add_working_days(today, EARLY_WORKING_DAYS),
+                        flowback_refs=[], counts={})
+    db.add(d)
+    db.commit()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
+                 deletion_id=d.id, kind=CLOSING, due_by=d.due_by.isoformat())
+    return d
 
 
 # ---- 发起 ----
@@ -178,8 +246,8 @@ def cancel_if_not_due(db: Session, actor: str, p: Project) -> None:
 
 # ---- 咨询业务负责人：确认、撤销 ----
 
-def get_for_lead(db: Session, user: User, deletion_id: int, action: str) -> ProjectDeletion:
-    if not _is_lead(db, user):
+def get_for_lead(db: Session, user: User, deletion_id: int, action: str, read_only: bool = False) -> ProjectDeletion:
+    if not (_can_view(db, user) if read_only else _is_lead(db, user)):
         audit.record(db, actor=user.username, action=action, result="denied", reason="not_project_lead",
                      deletion_id=deletion_id)
         raise DeletionError(403, "只有咨询业务负责人能确认或撤销删除")
@@ -189,10 +257,12 @@ def get_for_lead(db: Session, user: User, deletion_id: int, action: str) -> Proj
     return d
 
 
-def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_refs: list[int]) -> ProjectDeletion:
+def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_refs: list[int],
+            project_code: str = "", declared: bool = False) -> ProjectDeletion:
     action = "project.deletion.confirm"
     d = get_for_lead(db, user, deletion_id, action)
     p = d.project
+    _check_declared(project_code, declared, p, "终确认")
     if flowback not in FLOWBACK:
         raise DeletionError(422, "请选择经验回流情况：已回流 / 无可回流内容 / 客户不同意回流")
     refs = sorted({int(x) for x in flowback_refs})
@@ -222,7 +292,7 @@ def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_r
     d.flowback, d.flowback_refs = flowback, refs
     db.commit()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, deletion_id=d.id,
-                 kind=d.kind, flowback=flowback, flowback_refs=refs)
+                 kind=d.kind, flowback=flowback, flowback_refs=refs, certificate_no=certificate_no(d))
     d.job_id = jobs.enqueue(db, JOB_KIND, {"deletion_id": d.id}, created_by=user.username, project_code=p.code)
     db.commit()
     return d
@@ -231,7 +301,7 @@ def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_r
 def cancel(db: Session, user: User, deletion_id: int, reason: str) -> ProjectDeletion:
     action = "project.deletion.cancel"
     d = get_for_lead(db, user, deletion_id, action)
-    if d.kind != EARLY:
+    if d.kind == EXPIRY:
         raise DeletionError(409, "到期删除不能撤销；保留期另有约定的，请项目经理更正保留期")
     if len("".join(reason.split())) < 4:
         raise DeletionError(422, "请写明撤销理由（例如客户书面撤回）")
@@ -376,7 +446,7 @@ def set_flowback_allowed(db: Session, user: User, p: Project, allowed: bool) -> 
 
 
 def list_for_lead(db: Session, user: User, status: str = "open") -> list[ProjectDeletion]:
-    if not _is_lead(db, user):
+    if not _can_view(db, user):
         raise DeletionError(403, "只有咨询业务负责人能查看删除确认队列")
     stmt = select(ProjectDeletion).order_by(ProjectDeletion.due_by, ProjectDeletion.id)
     if status == "open":
@@ -421,6 +491,7 @@ def record(d: ProjectDeletion) -> dict:
             "on_time": d.completed_at is not None and d.completed_at.date() <= d.due_by,
             "backups_purged_by": (d.completed_at.date() + timedelta(days=get_settings().backup_keep_days)
                                   if d.completed_at else None),
-            "status": d.status, "flowback": d.flowback, "flowback_name": FLOWBACK.get(d.flowback, ""),
+            "status": d.status, "certificate_no": certificate_no(d), "certificate_status": "待客户签收" if d.confirmed_at else "",
+            "flowback": d.flowback, "flowback_name": FLOWBACK.get(d.flowback, ""),
             "flowback_refs": d.flowback_refs, "counts": d.counts, "scope": list(SCOPE), "kept": list(KEPT)}
 

@@ -12,7 +12,7 @@
   处理过的不再出。批准**不自动改阈值**：仍须改 health_rules_v1.yaml、升 reconcile.version、经 PR 合并才生效。
 - **只存数值**：审计 kb.trial_calibration 与快照 cells 的 __trial__ 键只存格子编号、颜色、得分、规则版本、快照编号，
   不存题目与试写原文（红线 4）。
-参数在 knowledge/controls/health_rules_v1.yaml 的 reconcile.trial 段。
+参数在 knowledge/controls/health_rules_v1.yaml 的 reconcile.trial 段；按统一主域的要点在 domain_points（#892），没配的域用通用 points。
 """
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ def sample(snap: KbHealthSnapshot, cfg: dict[str, Any]) -> list[tuple[str, str, 
 def _case(cell: tuple[str, str, str], cfg: dict[str, Any], names: dict[str, str]) -> dict[str, Any]:
     p, d, _ = cell
     return {"id": f"TRIAL-{p}-{d}", "agent": str(cfg["agent"]), "product": p, "domain": d, "kind": "golden",
-            "points": list(cfg["points"]), "min_points": float(cfg["good"]) / 100,
+            "points": list((cfg.get("domain_points") or {}).get(d) or cfg["points"]), "min_points": float(cfg["good"]) / 100,
             "prompt": f"虚拟客户 {CLIENT}（银行，中国大陆）的 {p} 项目。请只依据平台知识库里已发布的公开资料，"
                       f"试写 D4 现状评估与差距分析报告中“{names.get(d, d)}”控制域一节：现状要点、主要差距、对应依据、"
                       f"整改建议。只做差距分析与整改建议，不出具测评或认证结论；依据查不到的写“依据待核实”。"}

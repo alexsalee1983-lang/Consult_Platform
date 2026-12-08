@@ -222,7 +222,7 @@ export default function StrictCards({ code, onChange }) {
       )}
 
       {error && <div className="err" role="alert">{error}{pending && problems.length > 0 && "；问题已在上面逐张标出"}</div>}
-      {ok && <div className="sub" style={{ color: "var(--ok)" }} role="status">{ok}</div>}
+      {ok && <div className="sub ok-msg" role="status">{ok}</div>}
 
       <div className="sb">
         <span className="cap">摘要卡 {live.length} 张</span>

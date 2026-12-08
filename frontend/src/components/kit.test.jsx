@@ -25,7 +25,7 @@ test("PageHeader：眉题、标题、说明、操作区；TopBar 即 PageHeader"
 });
 
 test("StatusChip：语义色只映射到令牌类，未知语义按中性", async () => {
-  expect(TONES).toEqual({ ok: "c-g", warn: "c-a", danger: "c-r", info: "c-c", meeting: "c-v", muted: "c-n" });
+  expect(TONES).toEqual({ ok: "c-g", warn: "c-a", danger: "c-r", info: "c-c", meeting: "c-c", muted: "c-n" });
   const c = await render(<><StatusChip tone="danger">已冻结</StatusChip><StatusChip tone="乱写">其他</StatusChip><StatusChip>默认</StatusChip></>);
   const chips = [...c.querySelectorAll(".chip")];
   expect(chips.map((x) => x.className)).toEqual(["chip c-r", "chip c-n", "chip c-n"]);

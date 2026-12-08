@@ -57,3 +57,18 @@ test("统一域复核：改名带新名称，全部域一次提交", async () =>
   await act(async () => btn(c, "提交复核").click());
   expect(stub.kbReviewDomains).toHaveBeenCalledWith([{ key: "GOV", decision: "accept" }, { key: "NET", decision: "rename", name: "网络与通信" }]);
 });
+
+test("B76 统一域复核：驳回要写理由，理由随结论提交", async () => {
+  stub.kbSignoff = vi.fn(async () => DATA);
+  stub.kbReviewDomains = vi.fn(async () => ({ reviewed: 2 }));
+  const c = await render(<MemoryRouter initialEntries={["/kb/signoff?domains=1"]}><KbSignoff /></MemoryRouter>);
+  await pick(c.querySelector('select[aria-label="NET 结论"]'), "reject");
+  expect(btn(c, "提交复核").disabled).toBe(true);
+  const input = c.querySelector('input[aria-label="NET 理由"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "与边界防护重叠");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => btn(c, "提交复核").click());
+  expect(stub.kbReviewDomains).toHaveBeenCalledWith([{ key: "GOV", decision: "accept" }, { key: "NET", decision: "reject", note: "与边界防护重叠" }]);
+});

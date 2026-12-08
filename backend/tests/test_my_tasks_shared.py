@@ -28,6 +28,6 @@ def test_shared_reads_once_per_request_regardless_of_expert_count(monkeypatch):
     with logged_in_client(app, lead) as c:
         assert c.get("/api/my-tasks").status_code == 200
         assert calls == {"signoff": 1, "usage": 1, "load": 0}, calls
-        assert c.get("/api/workbench").status_code == 200
+        assert c.get("/api/my-tasks").status_code == 200
     assert calls == {"signoff": 2, "usage": 2, "load": 0}, calls
     assert mt._SHARED.get() is None                        # 请求结束即丢弃，不跨请求缓存
