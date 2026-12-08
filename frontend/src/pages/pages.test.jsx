@@ -488,7 +488,7 @@ test("按表单成稿：带着合同文件打开时，一打开就开始抽取�
 const LAYOUT = (path) => render(<Routes><Route path="/project/:code" element={<ProjectLayout />}>
   <Route index element={<p>驾驶舱</p>} /><Route path="settings" element={<p>设置</p>} /></Route></Routes>, path);
 
-test("#976（54-v4 定稿）：项目页头入口统一叫“交付管理”，不再叫“项目管理”", async () => {
+test("issue 976（54-v4 定稿）：项目页头入口统一叫“交付管理”，不再叫“项目管理”", async () => {
   stub.members = async () => [];
   const c = await LAYOUT("/project/BANK-A");
   expect(c.querySelector('a[href="/project/BANK-A/pm"]')?.textContent).toBe("交付管理");
