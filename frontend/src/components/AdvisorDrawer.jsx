@@ -59,7 +59,7 @@ export default function AdvisorDrawer({ code = null }) {
     <>
       <button type="button" className="btnp" aria-label="打开顾问对话" onClick={() => setOpen(true)}
         style={{ position: "fixed", right: 20, bottom: 20, zIndex: 15 }}>
-        顾问对话{n > 0 && <span className="chip c-a" style={{ marginLeft: 6 }}>待我处理 {n}</span>}
+        顾问对话{n > 0 && <span className="chip c-a ml6">待我处理 {n}</span>}
       </button>
       {open && (
         <Drawer title="顾问对话" onClose={close} more={{ to: advisorFullPath(code, convId), label: "展开全屏" }}>

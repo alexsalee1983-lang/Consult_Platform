@@ -15,7 +15,7 @@ export function StatusChip({ tone = "muted", title, children }) {
 // 页头：眉题 + 标题（+ 一行说明），右侧放操作；全站唯一页头（A163 删了旧别名）
 export function PageHeader({ cap, title, desc, children }) {
   return (
-    <div className="sb" style={{ flexWrap: "wrap" }}>
+    <div className="sb wrap">
       <div style={{ lineHeight: 1.3, minWidth: 0 }}>
         {cap && <div className="cap">{cap}</div>}
         <h1 className="h1">{title}</h1>
@@ -41,7 +41,7 @@ export function TaskCard({ title, status, tone = "warn", meta, to, action = "去
   return (
     <li className="task-card" aria-label="任务卡">
       <div className="sb">
-        <span className="row" style={{ gap: 6, minWidth: 0, flexWrap: "wrap" }}>
+        <span className="row g6 mw0 wrap">
           {status && <StatusChip tone={tone}>{status}</StatusChip>}
           <span>{title}</span>
         </span>

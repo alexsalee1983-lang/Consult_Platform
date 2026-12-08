@@ -127,8 +127,8 @@ export default function Indicators() {
     api.indicators(days).then(setData).catch((e) => setError(e.message));
   }, [days]);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <PageHeader cap="咨询业务负责人" title="指标看板" />
+    <div className="col g12">
+      <PageHeader cap="咨询业务负责人 · 仅负责人" title="指标看板" />
       <div className="sub">按时间窗现算的精简版指标（只有数字和口径，不含项目和交付件内容）。红线指标越线标红；暂无数据的写明何时有数。</div>
       <div style={{ display: "flex", gap: 8 }}>
         {WINDOWS.map(([d, label]) => (

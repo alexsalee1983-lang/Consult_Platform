@@ -181,7 +181,7 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
                 </label>
               );
             })}
-            {s.fixed && <div className="note-amber" style={{ marginTop: 8 }}>平台固定写入：{s.fixed}</div>}
+            {s.fixed && <div className="note-amber mt8">平台固定写入：{s.fixed}</div>}
           </>
         );
         // A28①：没有必填项的章节已按产品配置和公司标准写法预填，默认收起；有未通过检查的字段时展开

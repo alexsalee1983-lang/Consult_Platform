@@ -42,8 +42,8 @@ export function Forecast({ plan }) {
           </g>
         ))}
       </svg>
-      <figcaption className="row sub" style={{ flexWrap: "wrap", gap: 12 }}>
-        {LEGEND.map(([c, n]) => <span key={n} className="row" style={{ gap: 4 }}><i style={{ width: 8, height: 8, borderRadius: "var(--r-1)", background: c, display: "inline-block" }} />{n}</span>)}
+      <figcaption className="row sub wrap g12">
+        {LEGEND.map(([c, n]) => <span key={n} className="row g4"><i style={{ width: 8, height: 8, borderRadius: "var(--r-1)", background: c, display: "inline-block" }} />{n}</span>)}
         {plan.blackouts?.length > 0 && <span>已避开客户不可用时段 {plan.blackouts.map((b) => `${b.from}～${b.to}`).join("、")}</span>}
       </figcaption>
     </figure>

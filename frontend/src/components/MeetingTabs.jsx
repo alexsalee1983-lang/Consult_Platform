@@ -25,7 +25,7 @@ export function tally(items = []) {
 function Meter({ t }) {
   const seg = [["已定", t.done, "var(--ok)"], ["待定", t.pending, "var(--amber)"]];
   return (
-    <div aria-label="会上进度" style={{ minWidth: 220 }}>
+    <div aria-label="会上进度" className="mw-m">
       <div className="bar" style={{ display: "flex", height: 6 }}>
         {seg.map(([k, v, c]) => v > 0 && <i key={k} title={`${k} ${v}`} style={{ width: `${(v / (t.total || 1)) * 100}%`, background: c }} />)}
       </div>
@@ -47,7 +47,7 @@ function ItemRow({ it, big, locked, onMark }) {
         <div className="sub">{it.source ? `来源：${it.source}` : "待补来源"}{it.result && ` · ${it.result_name}`}</div>
         {edit && (
           <div style={{ marginTop: 6, display: "flex", gap: 6, alignItems: "flex-start" }}>
-            <textarea className="inp" rows={2} style={{ flex: 1 }} value={val} placeholder="会上改为…" aria-label={`改为：${it.label}`}
+            <textarea className="inp f1" rows={2} value={val} placeholder="会上改为…" aria-label={`改为：${it.label}`}
               onChange={(e) => setVal(e.target.value)} />
             <button type="button" className="btn sm" disabled={!val.trim()}
               onClick={async () => { if (await onMark(it, "change", val.trim())) setEdit(false); }}>保存</button>
@@ -73,13 +73,13 @@ function Live({ m, t, locked, onMark }) {
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
         <Meter t={t} />
         <span className="sub">投屏逐项确认；改过的标“改为…”自动进纪要，待定的会后进回收。</span>
-        <span style={{ flex: 1 }} />
+        <span className="f1" />
         <button type="button" className="btn sm" onClick={() => setBig(!big)}>{big ? "字号 A−" : "字号 A+"}</button>
       </div>
       <ul className="lst" aria-label="请您确认">
         {m.items.map((it) => <ItemRow key={`${it.id}-${it.result}-${it.draft}`} it={it} big={big} locked={locked} onMark={onMark} />)}
       </ul>
-      <div className="sub" style={{ marginTop: 8 }}>本页内容为差距分析咨询的工作安排，不构成测评或认证结论。</div>
+      <div className="sub mt8">本页内容为差距分析咨询的工作安排，不构成测评或认证结论。</div>
     </>
   );
 }
@@ -99,7 +99,7 @@ function Minutes({ code, m, t, locked, setErr }) {
     <>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
         <span className="sub">会上已定的自动成纪要骨架；有手记或客户纪要可导入，Agent 预填的项标 ◆ 待核对。</span>
-        <span style={{ flex: 1 }} />
+        <span className="f1" />
         {!locked && (
           <label className="btn sm">导入会议纪要
             <input type="file" hidden accept=".docx,.txt,.md,.pdf" aria-label="导入会议纪要" onChange={(e) => upload(e.target.files?.[0])} />
@@ -130,7 +130,7 @@ function Back({ m, t, pv, locked, onConfirm }) {
     <>
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
         <Meter t={t} />
-        <span style={{ flex: 1 }} />
+        <span className="f1" />
         {locked
           ? <StatusChip tone="ok">已确认{m.confirmed_by && ` · ${m.confirmed_by}`}</StatusChip>
           : <button type="button" className="btnp" disabled={blocked} onClick={onConfirm}>确认并刷新下游</button>}
@@ -140,7 +140,7 @@ function Back({ m, t, pv, locked, onConfirm }) {
       )}
       <div className="sub" style={{ margin: "8px 0" }}>{locked ? "已刷新的下游：" : "确认后将刷新（预览，不落库）："}只有项目经理能确认。</div>
       {Object.entries(groups).map(([k, list]) => (
-        <div key={k} style={{ marginTop: 6 }}>
+        <div key={k} className="mt6">
           <StatusChip tone={k === "下游刷新" ? "info" : "warn"}>{k} {list.length}</StatusChip>
           <ul className="lst">{list.map((e, n) => <li key={n}>{e.text}</li>)}</ul>
         </div>

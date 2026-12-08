@@ -79,7 +79,7 @@ export default function InterviewPlan({ code }) {
   const st = saved?.status;
 
   return (
-    <section className="pnl pad" aria-label="访谈" style={{ gap: 8 }}>
+    <section className="pnl pad g8" aria-label="访谈">
       <div className="sb">
         <h2 className="h2">访谈</h2>
         {saved && <span className={`chip ${st === "confirmed" ? "c-g" : st === "sent" ? "c-c" : ""}`}>{saved.status_name}</span>}
@@ -97,7 +97,7 @@ export default function InterviewPlan({ code }) {
           {inputs && !inputs.meeting_id && (
             <div className="note-amber" role="status">还没有已确认的启动会回流：受访名单、现场窗口和不可用时段在启动会上确认后自动带入。</div>
           )}
-          <div className="row" style={{ flexWrap: "wrap" }}>
+          <div className="row wrap">
             <span className="sub">受访名单 {people.length} 人{(inputs?.blackout || []).length ? ` · 不可用时段 ${inputs.blackout.length} 段` : ""}</span>
             <label className="sub">现场窗口
               <input className="inp" type="date" aria-label="现场窗口开始" value={win.start || ""} onChange={(e) => setWin({ ...win, start: e.target.value })} />
@@ -114,7 +114,7 @@ export default function InterviewPlan({ code }) {
           )}
 
           {byDay(work).map(([day, xs]) => (
-            <div key={day} className="pnl pad" aria-label={`访谈日 ${day}`} style={{ gap: 4 }}
+            <div key={day} className="pnl pad g4" aria-label={`访谈日 ${day}`}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); if (drag !== null) setWork(moveTo(work, drag, day)); setDrag(null); }}>
               <span className="cap mono">{day}</span>
@@ -136,7 +136,7 @@ export default function InterviewPlan({ code }) {
           {work.length === 0 && <div className="sub">还没有日程：点“自动排”。</div>}
           {dirty && <div className="sub">有未保存的改动{st && st !== "draft" ? "：保存后回到草稿，需要重新发客户接口人确认" : ""}</div>}
 
-          <div className="row" style={{ flexWrap: "wrap" }}>
+          <div className="row wrap">
             <button className="btnp sm" disabled={busy || !dirty} onClick={save}>保存</button>
             <button className="btn sm" disabled={busy || dirty || !saved?.sessions?.length || st === "confirmed"} onClick={send}>
               {st === "sent" ? "重新" : ""}发客户接口人确认
@@ -154,7 +154,7 @@ export default function InterviewPlan({ code }) {
         <>
           {!outline?.cards?.length && <div className="sub">还没有提纲：产品角色模板和调研包议程就绪后自动生成。</div>}
           {(outline?.cards || []).map((c) => (
-            <div key={c.role} className="pnl pad" aria-label={`提纲 ${c.role}`} style={{ gap: 4 }}>
+            <div key={c.role} className="pnl pad g4" aria-label={`提纲 ${c.role}`}>
               <div className="sb">
                 <b>{c.role}</b>
                 <span className="sub">{c.manager ? "管理" : "执行"} · {c.minutes} 分钟{c.derived_from ? ` · 按“${c.derived_from}”派生` : ""}</span>

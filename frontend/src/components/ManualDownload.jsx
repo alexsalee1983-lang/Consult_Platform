@@ -32,9 +32,9 @@ function Item({ x, onDone }) {
   }
 
   return (
-    <li style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <li className="col g6">
       <span className="mono" style={{ overflowWrap: "anywhere" }}>{x.gap_key}</span>
-      <span className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+      <span className="row wrap g6">
         <span className="chip c-a">{x.reason_label || "原因未记"}</span>
         {uploading ? <span className="chip c-c">已上传，处理中</span>
           : x.is_url && !x.in_whitelist && <span className="chip c-a">网址不在正式来源里，先登记来源</span>}
@@ -43,9 +43,9 @@ function Item({ x, onDone }) {
         <span className="sub">登记于 {fmtDate(x.opened_at)}</span>
       </span>
       {!uploading && (
-        <form className="row" style={{ flexWrap: "wrap", gap: 8 }} onSubmit={submit} aria-label={`上传原件 ${x.gap_key}`}>
+        <form className="row wrap g8" onSubmit={submit} aria-label={`上传原件 ${x.gap_key}`}>
           <input aria-label="文件名称" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="文件名称（如：个人数据保护法 2012）" required />
-          <input aria-label="官方下载网址" value={url} maxLength={500} onChange={(e) => setUrl(e.target.value)} placeholder="官方下载网址" required style={{ minWidth: 280 }} />
+          <input aria-label="官方下载网址" value={url} maxLength={500} onChange={(e) => setUrl(e.target.value)} placeholder="官方下载网址" required className="w-l" />
           <input ref={input} type="file" accept={ACCEPT} aria-label="原件" />
           <button type="submit" className="btnp" disabled={busy}>{busy ? "上传中…" : "上传原件"}</button>
         </form>
@@ -69,7 +69,7 @@ export default function ManualDownload() {
   useEffect(() => { load(); }, [load]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+    <div className="col g12 mw0">
       <div className="sub">
         采集机自动取不到的资料。请用浏览器从官方网站下载原件后在这里上传：平台核对哈希与来源白名单，
         再按依据原文规则自动切条核验，通过才入库并关闭缺口；核对不通过会退回本清单。

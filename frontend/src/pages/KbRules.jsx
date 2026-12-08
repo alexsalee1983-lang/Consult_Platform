@@ -28,7 +28,7 @@ export default function KbRules() {
                 <td>{p.name}</td>
                 <td className="mono">{p.version}</td>
                 <td><span className={`chip ${p.ready ? "c-g" : "c-a"}`}>{p.ready ? "可立项" : "筹备中"}</span>
-                  {p.expert_review && <span className="chip c-a" style={{ marginLeft: 6 }}>待专家复核</span>}</td>
+                  {p.expert_review && <span className="chip c-a ml6">待专家复核</span>}</td>
                 <td className="mono">{p.modules.length}</td>
                 <td className="mono">{p.deliverables.length}</td>
               </tr>
@@ -40,7 +40,7 @@ export default function KbRules() {
       </section>
       <section className="pnl pad" aria-label="行业">
         <h2 className="h2">行业</h2>
-        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        <div className="row g6 wrap">
           {(meta.industries || []).map((i) => <span key={i} className="chip">{i}</span>)}
         </div>
       </section>

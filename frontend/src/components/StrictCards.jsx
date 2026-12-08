@@ -154,7 +154,7 @@ export default function StrictCards({ code, onChange }) {
         </div>
       )}
       {form && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           {form.mode === "revoke" && (
             <div className="err sub">撤回后立即清空：全部摘要卡内容、据摘要卡写成的未签署交付件正文、评审意见和交付链产出，未结束的运行取消。已签署的交付件保留。不能恢复。</div>
           )}
@@ -174,17 +174,17 @@ export default function StrictCards({ code, onChange }) {
         </div>
       )}
 
-      <div className="row" style={{ flexWrap: "wrap" }}>
+      <div className="row wrap">
         <button className="btn sm" onClick={template}>下载空白模板（离场前，供现场工具导入）</button>
       </div>
 
       {active && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <span className="cap">上传摘要卡</span>
           {canDecrypt() ? (
-            <div className="row" style={{ flexWrap: "wrap" }}>
-              <input aria-label="上传包口令" className="inp" type="password" autoComplete="off" placeholder="上传包口令" value={pass}
-                onChange={(e) => setPass(e.target.value)} style={{ width: 200 }} />
+            <div className="row wrap">
+              <input aria-label="上传包口令" className="inp w-m" type="password" autoComplete="off" placeholder="上传包口令" value={pass}
+                onChange={(e) => setPass(e.target.value)} />
               <button className="btn sm" disabled={busy || !pass} onClick={() => fileRef.current?.click()}>{busy ? "解密中…" : "选择上传包（.cpcard）"}</button>
               <input ref={fileRef} type="file" hidden accept=".cpcard,application/json" onChange={openFile} />
             </div>
@@ -200,7 +200,7 @@ export default function StrictCards({ code, onChange }) {
       )}
 
       {pending && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <span className="cap">待上传 {pending.length} 张（核对后上传；平台整批检查，任何一张不过整批不保存）</span>
           <ul className="lst">
             {pending.map((c, i) => (

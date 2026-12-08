@@ -57,7 +57,7 @@ export default function Chat({ code = null }) {
               <button type="button" className="btn" onClick={() => pick(null)}>＋ 新对话</button>
             </>
           )}
-          <div className="cap" style={{ marginTop: 8 }}>不在项目里</div>
+          <div className="cap mt8">不在项目里</div>
           <ul className="conv-list">
             <li>
               <button type="button" className={kbMode ? "on" : undefined} onClick={() => code && setQ({ kb: "1" })}>

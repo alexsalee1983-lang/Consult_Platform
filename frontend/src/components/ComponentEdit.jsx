@@ -65,7 +65,7 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
             </li>
           ))}
         </ul>
-        <div style={{ minWidth: 0 }}>
+        <div className="mw0">
           <div aria-label="当前页" className="paper slide">
             {page.elements.map((e) => (
               <button key={`${e.kind}-${e.index}`} type="button" className={`btn sm${el && el.kind === e.kind && el.index === e.index ? " on" : ""}`}
@@ -77,12 +77,12 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
           </div>
           {editable && textEl && (
             <div style={row}>
-              <input aria-label="改后的文字" value={text} onChange={(e) => setText(e.target.value)} style={{ flex: 1, minWidth: 160 }} />
+              <input aria-label="改后的文字" value={text} onChange={(e) => setText(e.target.value)} className="w-fill" />
               <button type="button" className="btn sm" onClick={() => act({ action: "edit", element: el.kind, index: el.index, text })}>改这一处</button>
             </div>
           )}
-          {el && el.kind === "chart" && <div className="sub" style={{ marginTop: 8 }}>{el.hint}；切到“Excel 发现表”改对应的发现。</div>}
-          {el && (el.kind === "footnote" || el.kind === "notes") && <div className="sub" style={{ marginTop: 8 }}>脚注和讲稿随正文生成，在 Word 报告里改或补来源。</div>}
+          {el && el.kind === "chart" && <div className="sub mt8">{el.hint}；切到“Excel 发现表”改对应的发现。</div>}
+          {el && (el.kind === "footnote" || el.kind === "notes") && <div className="sub mt8">脚注和讲稿随正文生成，在 Word 报告里改或补来源。</div>}
           {editable && (
             <div style={row} aria-label="整页动作">
               <button type="button" className="btn sm" onClick={() => act({ action: "move", dir: -1 })}>上移</button>
@@ -93,8 +93,8 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
               <span className="sub">整页重写：切回 Word 报告，选中这一页的文字用“几种改法”。</span>
             </div>
           )}
-          {msg && <div className="sub" style={{ marginTop: 6 }}>{msg}</div>}
-          {err && <div className="note-amber" style={{ marginTop: 6 }}>{err}</div>}
+          {msg && <div className="sub mt6">{msg}</div>}
+          {err && <div className="note-amber mt6">{err}</div>}
         </div>
       </div>
       {editable && <PptReturn code={code} dcode={dcode} onChanged={() => { load(); onChanged?.(); }} />}
@@ -128,7 +128,7 @@ export function FindingTable({ code, editable, onChanged }) {
     <section className="pnl pad" aria-label="Excel 发现表">
       <div className="sub">改 Excel：点一行选中这条发现；改优先级、现状或合并、驳回会同步 Word 报告和 PPT 对应位置。</div>
       <div className="tbl-wrap">
-      <table className="tbl" style={{ marginTop: 8 }}>
+      <table className="tbl mt8">
         <thead><tr><th>编号</th><th>能力域</th><th>发现</th><th>优先级</th><th>在哪</th></tr></thead>
         <tbody>
           {data.rows.map((r) => (
@@ -142,19 +142,19 @@ export function FindingTable({ code, editable, onChanged }) {
         </tbody>
       </table>
       </div>
-      {sel && !sel.editable && <div className="sub" style={{ marginTop: 8 }}>{sel.fid} 已签署，不能再改；整改进展用状态推进。</div>}
+      {sel && !sel.editable && <div className="sub mt8">{sel.fid} 已签署，不能再改；整改进展用状态推进。</div>}
       {sel && sel.editable && editable && (
         <div aria-label="行上改法">
           <div style={row}>
             <select aria-label="优先级" value={pr} onChange={(e) => setPr(e.target.value)}>
               {data.priorities.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
-            <input aria-label="改优先级的理由" placeholder="改优先级须写理由" value={reason} onChange={(e) => setReason(e.target.value)} style={{ flex: 1, minWidth: 160 }} />
+            <input aria-label="改优先级的理由" placeholder="改优先级须写理由" value={reason} onChange={(e) => setReason(e.target.value)} className="w-fill" />
             <button type="button" className="btn sm" disabled={!pr || reason.trim().length < 4}
               onClick={() => act({ action: "priority", priority: pr, reason })}>改优先级</button>
           </div>
           <div style={row}>
-            <input aria-label="现状" value={cur} onChange={(e) => setCur(e.target.value)} style={{ flex: 1, minWidth: 160 }} />
+            <input aria-label="现状" value={cur} onChange={(e) => setCur(e.target.value)} className="w-fill" />
             <button type="button" className="btn sm" onClick={() => act({ action: "edit", fields: { current: cur } })}>保存现状</button>
           </div>
           <div style={row}>
@@ -167,8 +167,8 @@ export function FindingTable({ code, editable, onChanged }) {
           </div>
         </div>
       )}
-      {msg && <div className="sub" style={{ marginTop: 6 }}>{msg}</div>}
-      {err && <div className="note-amber" style={{ marginTop: 6 }}>{err}</div>}
+      {msg && <div className="sub mt6">{msg}</div>}
+      {err && <div className="note-amber mt6">{err}</div>}
     </section>
   );
 }

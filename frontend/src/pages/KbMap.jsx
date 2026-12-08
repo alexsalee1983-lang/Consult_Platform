@@ -11,7 +11,7 @@ const SOURCE_LABEL = { public: "公开资料", expert: "专家萃取", project: 
 
 function Kpi({ cap, value, sub, color }) {
   return (
-    <div className="pnl pad" style={{ gap: 4 }}>
+    <div className="pnl pad g4">
       <div className="cap">{cap}</div>
       <div className="kpi-v" style={{ color: color || "var(--tx)" }}>{value}</div>
       <div className="sub">{sub}</div>
@@ -41,7 +41,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
 
   return (
     <>
-      {!embed && <PageHeader cap="知识 · 按服务产品" title="知识地图与健康" />}
+      {!embed && <PageHeader cap="知识中心 · 所有人只读" title="知识地图与健康" desc="按服务产品看" />}
       <div className="kpis">
         <Kpi cap="已发布条目" value={s.published} sub={sources} />
         <Kpi cap="待审 / 草稿" value={`${s.in_review} / ${s.drafts}`} sub="需要认可的进我的任务" color="var(--amber)" />
@@ -60,7 +60,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
                     <td>
                       {(i === 0 || matrix[i - 1].kind !== r.kind) && r.kind !== "product" && <div className="cap">{KIND_LABEL[r.kind]}</div>}
                       {r.name} <span className="mono sub">{r.code}</span>
-                      {ROW_STATUS[r.status] && <span className="chip c-a" style={{ marginLeft: 6 }}>{ROW_STATUS[r.status]}</span>}
+                      {ROW_STATUS[r.status] && <span className="chip c-a ml6">{ROW_STATUS[r.status]}</span>}
                     </td>
                     {stages.map((st) => {
                       const n = r.cells[st] || 0;
@@ -98,7 +98,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
           </div>
           </>}
         </section>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <div className="col g14 mw0">
           {knowledge && <section className="pnl pad" aria-label="待复审">
             <div className="sb"><h2 className="h2">待复审</h2><span className="mono" style={{ color: "var(--amber)" }}>{due.length}</span></div>
             <ul className="lst">

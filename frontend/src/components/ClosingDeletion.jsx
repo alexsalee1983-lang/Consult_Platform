@@ -38,29 +38,29 @@ export default function ClosingDeletion({ code, isManager }) {
   const chips = [...st.steps, { name: "处置", done: !!req?.certificate_no }];
   return (
     <div className="pnl pad" aria-label="收尾顺序">
-      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+      <div className="row g6 wrap">
         <b>收尾顺序</b>
         {chips.map((s, i) => (
-          <span key={s.name} className="row" style={{ gap: 6 }}>
+          <span key={s.name} className="row g6">
             {i > 0 && <span className="sub">→</span>}
             <span className={`chip ${s.done ? "c-g" : "c-n"}`}>{s.name}{s.done ? " ✓" : ""}</span>
           </span>
         ))}
         {req && !req.certificate_no && <span className={`chip ${DELETION_STATUS[req.status]?.cls || "c-n"}`}>{DELETION_STATUS[req.status]?.label}</span>}
       </div>
-      <div className="row" style={{ marginTop: 8, gap: 8 }}>
+      <div className="row mt8 g8">
         <span className="sub">{msg}</span>
-        <span style={{ flex: 1 }} />
+        <span className="f1" />
         {isManager && !pending && !req?.certificate_no
           ? <button className="btnp" disabled={!st.ready} title={st.ready ? undefined : "验收、复盘、归档完成后才能发起"}
             onClick={() => setOpen(true)}>发起资料删除</button>
           : <span className="sub">项目经理发起，咨询业务负责人终确认</span>}
       </div>
-      <ol className="lst sub" aria-label="处置分工" style={{ marginTop: 8 }}>
+      <ol className="lst sub mt8" aria-label="处置分工">
         {st.chain.map((c) => <li key={c.step}><b>{c.step}</b> · {c.by}：{c.what}</li>)}
       </ol>
       {open && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
+        <div className="col g6 mt8">
           <div className="sub">保留期到期后删除本项目客户资料；发起后由咨询业务负责人终确认。客户签回的验收单、删除确认书不在删除范围。</div>
           <DeclareInputs code={code} value={typed} setValue={setTyped} declared={declared} setDeclared={setDeclared}
             text="本人确认验收、复盘、归档已完成，可以进入处置" />

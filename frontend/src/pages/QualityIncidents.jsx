@@ -116,7 +116,7 @@ function EventForm({ inc, onDone }) {
     }
   };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="col g8">
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <select className="inp" aria-label="处置步骤" value={f.step} onChange={set("step")}>
           {STEPS.slice(1).map((s) => (
@@ -166,7 +166,7 @@ function Detail({ id, onChanged }) {
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
   if (!d) return <section className="pnl pad sub">加载中…</section>;
   return (
-    <section className="pnl pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <section className="pnl pad col g10">
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <b>事件 #{d.id}</b>
         <span className="chip c-n">{d.category_label || CATEGORIES[d.category] || d.category}</span>
@@ -221,8 +221,8 @@ export default function QualityIncidents() {
   }, [status, level]);
   useEffect(() => { setData(null); load(); }, [load]);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <PageHeader cap="咨询业务负责人" title="AI 质量事件" />
+    <div className="col g12">
+      <PageHeader cap="咨询业务负责人 · 仅负责人" title="AI 质量事件" />
       <div className="sub">按八步处置：登记 → 分级 → 遏制 → 影响评估 → 纠正 → 根因 → 预防 → 复盘关闭。P1 4 小时内遏制，P2 1 个工作日。处置记录只追加。</div>
       <Summary s={data?.summary} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

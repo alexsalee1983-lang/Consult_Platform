@@ -168,7 +168,7 @@ textarea.inp { height: auto; padding: 8px 10px; line-height: 1.6; resize: vertic
 .cov-weak { color: var(--amber); background: var(--amber-d); }
 .cov-gap { color: var(--crim); background: var(--crim-d); }
 .legend { padding: 1px 6px; border-radius: var(--r-1); }
-@media (max-width: 1200px) { .kb3 { grid-template-columns: 260px minmax(0, 1fr); } .kb3 > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 1280px) { .kb3 { grid-template-columns: 260px minmax(0, 1fr); } .kb3 > :last-child { grid-column: 1 / -1; } }
 @media (max-width: 900px) { .kb2, .kb3 { grid-template-columns: minmax(0, 1fr); } }
 
 /* 对话区固定高度：只在消息列表内部滚动，输入框始终在底部，输出时页面不跟着变长 */
@@ -475,3 +475,23 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
   .paper, .paper * { visibility: visible; }
   .paper { position: absolute; left: 0; top: 0; width: 100%; border-radius: 0; box-shadow: none; aspect-ratio: auto; overflow: visible; }
 }
+/* 六期 A163 CX16：切换按钮的选中态（不占用琥珀主按钮） */
+.btn.on, .btn[aria-pressed="true"] { background: var(--s3); border-color: var(--cyan); color: var(--tx); }
+/* 六期 A163 CX34：固定宽度类，窄屏下撑满一行 */
+.w-fill { flex: 1; min-width: 160px; }
+.w-s { width: 140px; }
+.w-m { width: 220px; }
+.mw-m { min-width: 220px; }
+.w-l { flex: 1; min-width: 260px; }
+.w-page { max-width: 520px; }
+@media (max-width: 760px) { .w-fill, .w-s, .w-m, .mw-m, .w-l { width: 100%; min-width: 0; flex: 1 1 100%; } }
+/* 六期 A163 CX14：常用间距、排版工具类（新代码先用这些，不写内联样式） */
+.col { display: flex; flex-direction: column; }
+.wrap { flex-wrap: wrap; }
+.mw0 { min-width: 0; }
+.f1 { flex: 1; }
+.pre { white-space: pre-wrap; }
+.g4 { gap: 4px; } .g6 { gap: 6px; } .g8 { gap: 8px; } .g10 { gap: 10px; } .g12 { gap: 12px; } .g14 { gap: 14px; }
+.mt6 { margin-top: 6px; } .mt8 { margin-top: 8px; } .mt10 { margin-top: 10px; } .ml6 { margin-left: 6px; }
+.fs1 { font-size: var(--fs-1); } .fs2 { font-size: var(--fs-2); } .fs3 { font-size: var(--fs-3); }
+.fs4 { font-size: var(--fs-4); } .fs5 { font-size: var(--fs-5); } .fs6 { font-size: var(--fs-6); }

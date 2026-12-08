@@ -39,8 +39,8 @@ function VerifyPanel() {
         {result && <span className={`chip ${result.ok ? "c-g" : "c-r"}`}>{result.ok ? "完整" : "发现问题"}</span>}</div>
       <div className="sub">每条审计记录都含上一条的哈希，任何一条被改、被删或被插入都会在这里报出。
         只删末尾的记录链本身仍自洽，所以请记下每次的链头哈希，下次填在下面一起核对。</div>
-      <div className="row" style={{ flexWrap: "wrap" }}>
-        <label className="field" style={{ flex: 1, minWidth: 260 }}>
+      <div className="row wrap">
+        <label className="field w-l">
           <span>上次记下的链头哈希（可选）</span>
           <input className="mono" style={{ letterSpacing: 0 }} value={expect} placeholder="64 位十六进制"
             onChange={(e) => setExpect(e.target.value.trim().toLowerCase())} />
@@ -50,7 +50,7 @@ function VerifyPanel() {
       </div>
       {error && <div className="err" role="alert">{error}</div>}
       {result && (
-        <div role="status" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div role="status" className="col g4">
           {!result.ok && <div className="err">{result.error}{result.error_id ? `（记录 #${result.error_id}）` : ""}</div>}
           <div className="sub">链上记录 {result.checked} 条 · 链启用前的旧记录 {result.legacy} 条</div>
           {result.head_hash && (
@@ -96,7 +96,7 @@ export default function Audit() {
 
   return (
     <>
-      <PageHeader cap="安全审计 · 只读" title="审计日志" />
+      <PageHeader cap="系统 · 审计员只读" title="审计日志" />
       <VerifyPanel />
       <section className="pnl pad" aria-label="审计记录">
         <form className="row" style={{ flexWrap: "wrap", alignItems: "flex-end" }} onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); }}>

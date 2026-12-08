@@ -51,7 +51,7 @@ function SampleActions({ v, onDone }) {
     }
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="col g8">
       <div className="sub">对照原件核对条号、条文是否逐字一致，以及文号、现行状态是否与原件相符。</div>
       <textarea aria-label="核对意见" rows={2} placeholder="不通过时写明问题：哪一条、哪里与原件不一致" value={comment}
         onChange={(e) => setComment(e.target.value)} />
@@ -150,7 +150,7 @@ function ReviewActions({ v, onDone }) {
 
   if (mine) return <div className="sub">这是你创建或提交的版本，需由其他人审核。</div>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="col g8">
       <label className="field"><span>审核意见（退回必填理由）</span>
         <input value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} />
       </label>
@@ -159,7 +159,7 @@ function ReviewActions({ v, onDone }) {
           <span className="sub" style={{ width: 64 }}>{label}</span>
           {done.has(role) ? <span className="chip c-g">已有人通过</span> : (
             <>
-              <button type="button" className="btnp" disabled={busy} onClick={() => act(role, "approve")}>采纳</button>
+              <button type="button" className="btn" disabled={busy} onClick={() => act(role, "approve")}>采纳</button>
               <button type="button" className="btn" disabled={busy} onClick={() => act(role, "reject")}>退回</button>
             </>
           )}
@@ -188,7 +188,7 @@ function PublishedActions({ v, onDone }) {
     }
   }
   return (
-    <div className="row" style={{ flexWrap: "wrap" }}>
+    <div className="row wrap">
       <button type="button" className="btn" disabled={busy}
         onClick={() => act(() => api.kbRevise(v.doc_id, { content: { title: v.title, source_type: v.source_type, source_detail: v.source_detail } }))}>修订（建新版本）</button>
       {hasRole(user, "knowledge_expert") && (
@@ -230,7 +230,7 @@ function NewPublicItem({ onCreated, onCancel }) {
     <section className="pnl pad" aria-label="新建公开资料条目">
       <h2 className="h2">新建公开资料条目</h2>
       <div className="sub">只适用于公开标准、法规、行业资料的整理。项目沉淀、专家萃取、内部制度改造请先在投料箱投料、通过去标识。</div>
-      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <form onSubmit={submit} className="col g10">
         <label className="field"><span>标题 *</span><input value={c.title} maxLength={200} onChange={set("title")} required /></label>
         <MetaForm value={m} onChange={setM} />
         <label className="field"><span>来源说明（标准编号、文件名）</span><input value={c.source_detail} maxLength={300} onChange={set("source_detail")} /></label>
@@ -345,7 +345,7 @@ export default function KbReview() {
       <div className="vhead">
         <div className="row"><span className="mono sub">{v.doc_id} · v{v.version}</span><Chip map={VERSION_STATUS} value={v.status} /></div>
         <h2 style={{ margin: 0, fontSize: "var(--fs-2)", fontWeight: 700 }}>{v.title}</h2>
-        <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+        <div className="row wrap g6">
           <span className="chip c-c">来源：{{ public: "公开资料", expert: "专家萃取", project: "项目沉淀", internal: "内部制度改造" }[v.source_type] || v.source_type}</span>
           <span className="chip c-n">去标识：{{ passed: "已通过", not_needed: "无需", virtual: "虚拟基线免去标识", pending: "未完成" }[v.deid_status] || v.deid_status}</span>
           {v.applicability && <span className="chip c-n">适用：{v.applicability}</span>}
@@ -360,13 +360,13 @@ export default function KbReview() {
           canCorroborate={hasRole(user, "knowledge_expert")} onChanged={refresh} />
         {v.recheck_reason && <div className="sub">{v.recheck_reason}。请按七项清单复查：通过清除标记；不通过写明问题，改出新版本或下线后移出队列。</div>}
       </div>
-      <div className="pad" style={{ gap: 14 }}>
+      <div className="pad g14">
         {v.summary && <p style={{ margin: 0, color: "var(--tx2)", lineHeight: 1.75 }}>{v.summary}</p>}
         {v.change_note && <div className="sub">修订说明：{v.change_note}</div>}
         {v.diff.length > 0 && <Diff lines={v.diff} />}
         <details open={v.diff.length === 0}>
           <summary className="cap" style={{ cursor: "pointer" }}>正文</summary>
-          <div className="preview" style={{ whiteSpace: "pre-wrap" }}>{v.body}</div>
+          <div className="preview pre">{v.body}</div>
         </details>
       </div>
     </section>
@@ -397,7 +397,7 @@ export default function KbReview() {
             <span className="sub">待核 {v.citations.filter((c) => !c.found).length} / {v.citations.length}</span></div>
           <ul className="lst">
             {v.citations.map((c, i) => (
-              <li key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <li key={i} className="col g4">
                 <div className="sb">
                   <span>{c.document} <span className="mono">{c.clause}</span></span>
                   {!c.found ? <span className="chip c-a">待核</span>
@@ -425,17 +425,17 @@ export default function KbReview() {
 
   if (single) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="col g12">
         <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 知识审批</>} title={v ? v.title : "知识审批"} />
         {error && <section className="pnl pad err" role="alert">{error}<Link className="btn sm" to="/my-tasks">回我的任务</Link></section>}
         {!v && !error && <section className="pnl pad sub">加载中…</section>}
         {v && (
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 320px", gap: 14, alignItems: "start" }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+            <div className="col g14 mw0">
               {detail}
               {v.status === "draft" && <EditDraft key={v.id} v={v} onSaved={refresh} onSubmitted={backToTasks} />}
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>{side(backToTasks)}</div>
+            <div className="col g12 mw0">{side(backToTasks)}</div>
           </div>
         )}
       </div>
@@ -443,11 +443,11 @@ export default function KbReview() {
   }
   return (
     <>
-      <PageHeader cap="知识 · 双人审核（知识专家审内容，知识管理员审合规）" title="审批队列">
+      <PageHeader cap="知识中心 · 知识专家、知识管理员" title="审批队列" desc="双人审核：知识专家审内容，知识管理员审合规">
         <button type="button" className="btnp" onClick={() => { setCreating(true); setSelected(null); }}>＋ 新建公开资料条目</button>
       </PageHeader>
       {(tab === "confirm" || tab === "manual") && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="col g12">
           <section className="pnl pad" aria-label="版本列表">{tabBar}</section>
           {tab === "confirm" ? <SourceConfirm /> : <ManualDownload />}
         </div>
@@ -490,14 +490,14 @@ export default function KbReview() {
           </ul>
         </section>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <div className="col g14 mw0">
           {creating && <NewPublicItem onCancel={() => setCreating(false)} onCreated={(nv) => { setTab("draft"); select(nv.id); loadList(); }} />}
           {!creating && !v && <section className="pnl pad sub">选择左边的一个版本查看详情。</section>}
           {!creating && v && detail}
           {!creating && v?.status === "draft" && <EditDraft key={v.id} v={v} onSaved={refresh} />}
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+        <div className="col g12 mw0">
           {v && !creating && side(refresh)}
           {!v && !creating && hasRole(user, "knowledge_admin") && <section className="pnl pad sub">知识管理员审合规；知识专家审内容。两人都采纳后自动发布。</section>}
         </div>

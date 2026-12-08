@@ -36,7 +36,7 @@ function Uploader({ onDone, gap, onClearGap }) {
         <div className="row sub" aria-label="补缺口">补：{gap.label}，投完平台自动核对挂到哪
           <button type="button" className="btn sm" onClick={onClearGap}>不补了</button>
         </div>)}
-      <label className="row sub" style={{ gap: 6 }}>
+      <label className="row sub g6">
         <input type="checkbox" checked={golden} onChange={(e) => setGolden(e.target.checked)} />
         我觉得可以推荐为黄金样例（选填，平台会核对签章页和是否终版）
       </label>
@@ -80,11 +80,11 @@ function TermsEditor({ onRun, busy }) {
   const set = (i, k) => (e) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)));
   const ready = rows.some((r) => r.term.trim());
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div className="col g6">
       <div className="sub">规则漏掉的客户简称、系统名、人名，在这里补充后重跑。补充的词只用于这一次替换，不保存、不进审计。</div>
       {rows.map((r, i) => (
         <div key={i} className="row">
-          <input aria-label="要替换的词" className="inp" style={{ flex: 1 }} value={r.term} maxLength={100} placeholder="要替换的词" onChange={set(i, "term")} />
+          <input aria-label="要替换的词" className="inp f1" value={r.term} maxLength={100} placeholder="要替换的词" onChange={set(i, "term")} />
           <select aria-label="类别" className="inp" value={r.category} onChange={set(i, "category")}>
             {DEID_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -132,7 +132,7 @@ function DeidReport({ upload, report, reload }) {
     <section className="pnl pad" aria-label="去标识报告">
       <div className="sb">
         <h2 className="h2">去标识报告</h2>
-        <span className="row" style={{ gap: 4 }}>
+        <span className="row g4">
           <span className={`chip ${agentCls}`}>脱敏审查 Agent：{agentLabel}</span>
           {report.conclusion && <span className={`chip ${report.conclusion === "退回" ? "c-r" : report.conclusion === "通过" ? "c-g" : "c-a"}`}>结论：{report.conclusion}</span>}
           {report.risk_level && <span className="chip c-n">残余风险：{report.risk_level}</span>}
@@ -173,7 +173,7 @@ function DeidReport({ upload, report, reload }) {
       </div>
       {pending && isKnowledge(user) && <TermsEditor busy={busy} onRun={(terms) => act(() => api.kbDeidRerun(upload.id, terms))} />}
       {canDecide && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <label className="field"><span>确认意见</span>
             <input value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} placeholder={canOwner ? "例如：同意，客户相关内容已泛化" : "例如：已逐段核对，无残留客户信息"} />
           </label>
@@ -263,7 +263,7 @@ function CreateItem({ upload }) {
       <h2 className="h2">建知识条目</h2>
       <div className="sub" role="note">平台没有自动起草出草稿（可能还在排队、模型暂不可用、保密协议不允许复用或内容被机密级检测拦下），可在这里手工建条目兜底。</div>
       <div className="sub">正文取去标识后的内容，建好后是草稿；提交后由平台自动审核发布，需要专家认可的会进“我的任务”。</div>
-      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <form onSubmit={submit} className="col g10">
         <label className="field"><span>标题 *（简明，不含客户信息）</span><input value={c.title} maxLength={200} onChange={set("title")} required /></label>
         <MetaForm value={m} onChange={setM} />
         <div className="form-grid">
@@ -323,9 +323,9 @@ export default function KbIntake() {
 
   return (
     <>
-      <PageHeader cap="手上有好资料就投进来；项目里的经验结项时平台自动带走" title="投料箱" />
+      <PageHeader cap="知识中心 · 所有人" title="投料箱" desc="手上有好资料就投进来；项目里的经验结项时平台自动带走" />
       <div className="kb2">
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <div className="col g14 mw0">
           <Uploader gap={gap} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />
           {wantedError && <div className="err" role="alert">“现在最缺”加载失败：{wantedError}</div>}
           <Wanted rows={wanted} selected={gap?.id} onPick={setGap} />
@@ -346,7 +346,7 @@ export default function KbIntake() {
             </ul>
           </section>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <div className="col g14 mw0">
           {!detail && <section className="pnl pad sub">选择左边的一条投料，查看解析和去标识结果。</section>}
           {detail && (
             <section className="pnl pad" aria-label="投料详情">

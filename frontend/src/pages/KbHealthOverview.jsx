@@ -30,7 +30,7 @@ function Filters({ d, q, set }) {
     </label>
   );
   return (
-    <div className="row" style={{ gap: 10, flexWrap: "wrap" }} aria-label="筛选">
+    <div className="row g10 wrap" aria-label="筛选">
       {sel("industry", "行业", recentInd ? `近期涉及 · ${recentInd}` : "近期涉及", f.industries)}
       {sel("region", "地域", recentReg ? `近期涉及 · ${recentReg}` : "近期涉及", f.regions)}
       {sel("product", "产品", "全部", f.products)}
@@ -120,7 +120,7 @@ function CellDrawer({ title, c, onClose, fill }) {
         </details>
       )}
       {fill && (c.fill || []).length > 0 && (
-        <div className="row" style={{ gap: 6 }} aria-label="去补">
+        <div className="row g6" aria-label="去补">
           <span className="sub">去补：</span>
           {c.fill.map((k) => FILL_LINKS[k] && <Link key={k} className="btn sm" to={FILL_LINKS[k].to}>{FILL_LINKS[k].label}</Link>)}
         </div>
@@ -190,7 +190,7 @@ export default function KbHealthOverview({ fill = false }) {
         </div>
       ))}
       <section className="pnl pad" aria-label="健康总览">
-        <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
+        <div className="sb wrap g8">
           <Filters d={d} q={q} set={update} />
           {d.mock && <span className="chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
         </div>
@@ -228,7 +228,7 @@ export default function KbHealthOverview({ fill = false }) {
             </tbody>
           </table>
         </div>
-        <div className="row sub" style={{ gap: 10, flexWrap: "wrap" }} aria-label="图例">
+        <div className="row sub g10 wrap" aria-label="图例">
           <span className="legend hc-g">可写</span>
           <span className="legend hc-o">勉强能写</span>
           <span className="legend hc-r hc-x">⛔ 不能写</span>

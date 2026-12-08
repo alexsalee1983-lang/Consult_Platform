@@ -141,3 +141,70 @@ test("跨页链接用 RelLink 胶囊，不再手写“文字 →”链接", () =
     assert.match(FILES.find(({ p }) => p.split(/[\\/]/).pop() === f).s, /<RelLink\b/, `${f} 未用 RelLink`);
   }
 });
+
+// CX16：每屏一个琥珀主按钮——选中态切换按钮用 .btn.on，列表每行的操作用 .btn。
+test("选中态切换按钮不用 btnp，用 btn + on", () => {
+  const bad = [];
+  for (const { p, s } of FILES) {
+    const re = /className=\{[^}]*\?\s*"btnp[^"]*"\s*:\s*"btn[^"]*"\s*\}/g;
+    let m;
+    while ((m = re.exec(s))) {
+      const tail = s.slice(m.index, m.index + 260).split(/<\/button>|\/>/)[0];
+      if (/aria-pressed|aria-selected|role="tab"|onClick=\{\(\) => set[A-Z]/.test(tail)) bad.push(`${p}：${m[0]}`);
+    }
+  }
+  assert.deepEqual(bad, [], `切换按钮选中态用了主按钮：${bad.join("；")}`);
+  assert.match(THEME, /\.btn\.on\s*,\s*\.btn\[aria-pressed="true"\]\s*\{/, "theme.css 缺全站 .btn.on 选中态");
+});
+
+test("待办列表每行的操作按钮不用 btnp（MyTasks 任务行、KbReview 角色行）", () => {
+  const my = FILES.find((f) => f.p.endsWith("MyTasks.jsx")).s;
+  assert.doesNotMatch(my, /className="btnp sm" (?:onClick=\{\(\) => onTrade|to=\{t\.link\})/);
+  const kr = FILES.find((f) => f.p.endsWith("KbReview.jsx")).s;
+  assert.doesNotMatch(kr, /className="btnp"[^>]*act\(role, "approve"\)/);
+});
+
+// CX34：固定宽度改 CSS 类并加断点。
+test("JSX 内联样式不写 ≥100px 的固定宽度（width/minWidth），改用 CSS 类", () => {
+  const bad = [];
+  for (const { p, s } of FILES) {
+    for (const m of s.matchAll(/\b(?:minWidth|width|maxWidth):\s*(\d+)\b/g)) {
+      if (Number(m[1]) >= 100) bad.push(`${p}：${m[0]}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.match(THEME, /\.w-fill\s*\{/, "theme.css 缺 .w-fill");
+  assert.match(THEME, /@media \(max-width: 760px\)[^}]*\.w-(?:fill|s|m)/, "固定宽度类缺窄屏断点");
+});
+
+test("kb3 三栏在 1280 宽以下就收成两栏，中间栏不被挤窄", () => {
+  assert.match(THEME, /@media \(max-width: 1280px\) \{ \.kb3 \{/);
+});
+
+// CX12：页头 cap 只写“所在区 · 可见角色”，说明文字放 desc。
+test("页头 cap 只写“所在区 · 可见角色”，不写说明句", () => {
+  const bad = [];
+  for (const { p, s } of FILES) {
+    for (const m of s.matchAll(/<PageHeader\s+cap="([^"]*)"/g)) {
+      if (!/^[\p{Script=Han}A-Za-z0-9 ①-⑳]+ · [\p{Script=Han}A-Za-z0-9、①-⑳]+$/u.test(m[1])) bad.push(`${p}：${m[1]}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+  const my = FILES.find((f) => f.p.endsWith("MyTasks.jsx")).s;
+  assert.doesNotMatch(my, /cap=\{[^}]*紧迫度/, "我的任务的排序说明不进 cap");
+});
+
+// CX14：内联样式沉淀成工具类；新代码不在内联样式里写颜色字面量和字号，内联样式总数只降不升。
+test("工具类齐全，内联样式只降不升，内联不写颜色字面量", () => {
+  for (const c of ["col", "wrap", "mw0", "f1", "pre", "g4", "g6", "g8", "g10", "g12", "g14", "mt6", "mt8", "mt10", "ml6", "fs3", "fs5"]) {
+    assert.match(THEME, new RegExp(`\\.${c} \\{`), `theme.css 缺 .${c}`);
+  }
+  let n = 0;
+  const bad = [];
+  for (const { p, s } of FILES) {
+    n += (s.match(/style=\{\{/g) || []).length;
+    for (const m of s.matchAll(/style=\{\{[^}]*\b(?:color|background|borderColor):\s*"(?:#|rgb)[^"]*"/g)) bad.push(`${p}：${m[0]}`);
+  }
+  assert.deepEqual(bad, []);
+  assert.ok(n <= 300, `内联样式 ${n} 处，超过上限 300（只降不升，新代码用工具类）`);
+});

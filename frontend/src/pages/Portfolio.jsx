@@ -21,8 +21,8 @@ export default function Portfolio() {
     loadEarly();
   };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <PageHeader cap="咨询业务负责人" title="项目总览" />
+    <div className="col g12">
+      <PageHeader cap="咨询业务负责人 · 仅负责人" title="项目总览" />
       <div className="sub">全部项目的进度、交付件状态、保留期和删除情况（只有元数据）。项目内容只对项目成员开放；需要查看时请项目经理把你加入项目。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {earlyError && <div className="err" role="alert">先行启动清单加载失败：{earlyError}</div>}
@@ -34,7 +34,7 @@ export default function Portfolio() {
             {early.map((x) => (
               <li key={x.code} className="sb">
                 <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · 第 {x.days} 天
-                  {x.overdue && <span className="chip c-r" style={{ marginLeft: 6 }}>已满 {x.escalate_days} 天未签合同</span>}</span>
+                  {x.overdue && <span className="chip c-r ml6">已满 {x.escalate_days} 天未签合同</span>}</span>
                 {x.approved ? <span className="chip c-g">已确认</span>
                   : <button className="btn sm" onClick={() => approve(x.code)}>确认先行启动</button>}
               </li>

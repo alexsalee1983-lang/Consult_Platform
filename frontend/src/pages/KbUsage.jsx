@@ -16,7 +16,7 @@ export default function KbUsage() {
   }, [days]);
   return (
     <section className="pnl" aria-label="知识使用统计">
-      <PageHeader cap="知识中心 · 使用与反馈" title="知识使用统计">
+      <PageHeader cap="知识中心 · 所有人只读" title="知识使用统计">
         <select className="sm" aria-label="统计区间" value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {[30, 90, 180, 365].map((n) => <option key={n} value={n}>近 {n} 天</option>)}
         </select>

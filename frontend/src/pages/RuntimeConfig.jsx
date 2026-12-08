@@ -79,7 +79,7 @@ export default function RuntimeConfig() {
 
   return (
     <>
-      <PageHeader cap="系统管理 · 四期 G3" title="运行层配置">
+      <PageHeader cap="系统 · 系统管理员" title="运行层配置">
         <button type="button" className="btn" disabled={busy} onClick={load}>刷新</button>
       </PageHeader>
       <div className="sub">
@@ -107,7 +107,7 @@ export default function RuntimeConfig() {
                     <td><Items items={v.items} /></td>
                     <td>{v.reason}</td>
                     <td>{v.requested_by}</td>
-                    <td className="row" style={{ gap: 6 }}>
+                    <td className="row g6">
                       <button type="button" className="btn sm" disabled={busy || !ok} title={tip}
                         onClick={() => act(() => api.runtimeDecide(v.id, true), `版本 ${v.id} 已确认生效`)}>确认</button>
                       <button type="button" className="btn sm" disabled={busy || !ok} title={tip}
@@ -149,7 +149,7 @@ export default function RuntimeConfig() {
             <textarea className="inp" rows={2} maxLength={REASON_MAX} value={reason}
               onChange={(e) => setReason(e.target.value)} />
           </label>
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row g8">
             <button type="button" className="btnp" disabled={busy || !!changeErr || Object.keys(errors).length > 0}
               title={changeErr || ""} onClick={() => act(() => api.runtimeChange(reason.trim(), values), "改动已提交")}>
               提交改动{Object.keys(values).length ? `（${Object.keys(values).length} 项）` : ""}
@@ -163,7 +163,7 @@ export default function RuntimeConfig() {
       <section className="pnl pad" aria-label="版本历史">
         <div className="sb">
           <h2 className="h2">版本历史</h2>
-          <div className="row" style={{ gap: 6 }}>
+          <div className="row g6">
             <select className="inp" value={rollbackTo} onChange={(e) => setRollbackTo(e.target.value)} aria-label="回滚到">
               <option value="">回滚到……</option>
               {targets.map((t) => <option key={t} value={t}>{t === 0 ? "全部恢复 .env" : `版本 ${t} 之后的状态`}</option>)}

@@ -27,7 +27,7 @@ export function platformSettingsFor(user) {
 function Item({ p }) {
   return (
     <li className="sb">
-      {p.to ? <Link to={p.to} style={{ color: "var(--tx)" }}>{p.label}</Link> : <span className="row" style={{ gap: 6 }}>{p.label}<StatusChip>只读</StatusChip></span>}
+      {p.to ? <Link to={p.to} style={{ color: "var(--tx)" }}>{p.label}</Link> : <span className="row g6">{p.label}<StatusChip>只读</StatusChip></span>}
       <span className="sub">{p.desc}</span>
     </li>
   );
@@ -52,12 +52,12 @@ function Prefs() {
       <fieldset aria-label="通知" style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         <legend style={{ color: "var(--tx)" }}>通知</legend>
         {NOTIFY_MODES.map((m) => (
-          <label key={m.key} className="row" style={{ gap: 6 }}>
+          <label key={m.key} className="row g6">
             <input type="radio" name="notify_mode" value={m.key} checked={p.notify_mode === m.key}
               onChange={() => save({ notify_mode: m.key })} />{m.label}
           </label>
         ))}
-        <label className="row" style={{ gap: 6 }}>
+        <label className="row g6">
           <input type="checkbox" name="notify_digest" checked={p.notify_digest}
             onChange={(e) => save({ notify_digest: e.target.checked })} />其余每天一封汇总（08:30）
         </label>
@@ -83,7 +83,7 @@ export default function Settings() {
   const platform = platformSettingsFor(user);
   return (
     <>
-      <PageHeader cap="账户与平台" title="设置" desc="个人设置人人可改，只影响自己；平台设置按角色显示" />
+      <PageHeader cap="设置 · 所有人" title="设置" desc="账户与平台：个人设置人人可改，只影响自己；平台设置按角色显示" />
       <section className="pnl pad" aria-label="个人设置">
         <h2 className="h2">个人设置</h2>
         <ul className="lst">{PERSONAL_SETTINGS.map((p) => <Item key={p.label} p={p} />)}</ul>

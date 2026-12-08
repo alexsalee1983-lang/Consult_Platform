@@ -35,7 +35,7 @@ export default function ProjectRail({ code }) {
         <span className="ring" style={{ "--v": ring.pct }} role="img" aria-label={`已签署 ${ring.signed} / ${ring.all}`}>
           <i>{ring.signed}/{ring.all}</i>
         </span>
-        <div style={{ minWidth: 0 }}>
+        <div className="mw0">
           <div className="mono" style={{ fontWeight: 700, color: "var(--tx)" }}>{code}</div>
           <div className="sub" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p?.service || ""}</div>
           {p && <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{tier.label}</span>}

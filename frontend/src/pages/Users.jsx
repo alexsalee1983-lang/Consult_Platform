@@ -106,14 +106,14 @@ function CreateForm({ onCreated, onCancel }) {
   return (
     <section className="pnl pad" aria-label="新建用户">
       <h2 className="h2">新建用户</h2>
-      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <form onSubmit={submit} className="col g10">
         <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-start" }}>
-          <label className="field" style={{ minWidth: 220 }}>
+          <label className="field mw-m">
             <span>用户名（字母开头，可含数字 . _ -）</span>
             <input value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value.trim() }))} autoFocus required />
             {form.username && !validName && <span className="sub err">用户名格式不对</span>}
           </label>
-          <label className="field" style={{ minWidth: 220 }}>
+          <label className="field mw-m">
             <span>姓名</span>
             <input value={form.display_name} maxLength={64} onChange={(e) => setForm((f) => ({ ...f, display_name: e.target.value }))} />
           </label>
@@ -132,7 +132,7 @@ function CreateForm({ onCreated, onCancel }) {
 
 function Status({ u }) {
   return (
-    <span className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+    <span className="row g4 wrap">
       <span className={`chip ${u.is_active ? "c-g" : "c-n"}`}>{u.is_active ? "启用" : "已停用"}</span>
       {u.locked && <span className="chip c-r">已锁定</span>}
       {u.must_change_password && <span className="chip c-a">待改初始口令</span>}
@@ -214,7 +214,7 @@ export default function Users() {
 
   return (
     <>
-      <PageHeader cap="账号管理 · 三权分立" title="用户与角色">
+      <PageHeader cap="系统 · 系统管理员" title="用户与角色" desc="账号管理，三权分立">
         {!creating && <button type="button" className="btnp" onClick={() => { setCreating(true); setCred(null); }}>＋ 新建用户</button>}
       </PageHeader>
       {cred && <Credentials cred={cred} onClose={() => setCred(null)} />}
@@ -229,7 +229,7 @@ export default function Users() {
         </div>
         {error && <div className="err" role="alert">{error}</div>}
         {users?.length > 0 && (
-          <div className="row" style={{ flexWrap: "wrap" }}>
+          <div className="row wrap">
             <input aria-label="按姓名或用户名筛选" placeholder="按姓名或用户名筛选" value={filter.q}
               onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))} />
             <select aria-label="按角色筛选" value={filter.role} onChange={(e) => setFilter((f) => ({ ...f, role: e.target.value }))}>
@@ -269,7 +269,7 @@ export default function Users() {
                     <td className="mono">{u.username}{self && <span className="sub">（我）</span>}</td>
                     <td>{u.display_name}</td>
                     <td>
-                      <span className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+                      <span className="row g4 wrap">
                         {u.roles.map((r) => <span key={r} className={`chip ${r === AUDITOR || r === SYS_ADMIN ? "c-n" : "c-c"}`}>{ROLE_NAMES[r] || r}</span>)}
                         {u.roles.length === 0 && <span className="sub">未分配</span>}
                       </span>
@@ -277,7 +277,7 @@ export default function Users() {
                     <td><Status u={u} /></td>
                     <td style={{ whiteSpace: "nowrap" }}>{fmt(u.last_login_at)}</td>
                     <td>
-                      <span className="row" style={{ gap: 4, flexWrap: "wrap" }} title={why}>
+                      <span className="row g4 wrap" title={why}>
                         <button type="button" className="btn sm" disabled={locked || isBusy}
                           onClick={() => setEditing(isEditing ? null : { username: u.username, roles: u.roles })}>角色</button>
                         {u.is_active

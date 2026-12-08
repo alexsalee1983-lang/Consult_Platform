@@ -7,7 +7,7 @@ function Status({ value }) {
   if (!value) return <span className="sub">—</span>;
   const cls = value === "ok" ? "c-g" : value.startsWith("down") ? "c-r" : "c-a";
   const label = value === "ok" ? "正常" : value === "not enabled" ? "未启用" : value.startsWith("demo") ? "演示模式" : "异常";
-  return <span className="row" style={{ gap: 6 }}><span className={`chip ${cls}`}>{label}</span>{value !== "ok" && <span className="sub">{value}</span>}</span>;
+  return <span className="row g6"><span className={`chip ${cls}`}>{label}</span>{value !== "ok" && <span className="sub">{value}</span>}</span>;
 }
 
 function yes(v) {
@@ -51,7 +51,7 @@ export default function Models() {
 
   return (
     <>
-      <PageHeader cap="系统管理 · 只读" title="模型配置状态">
+      <PageHeader cap="系统 · 系统管理员只读" title="模型配置状态">
         <button type="button" className="btn" disabled={busy} onClick={load}>刷新</button>
       </PageHeader>
       <div className="sub">配置在部署机的 .env 里修改，重启后端生效；页面不显示密钥。连通状态有约 30 秒缓存；重排最近一次调用失败时直接显示异常。</div>

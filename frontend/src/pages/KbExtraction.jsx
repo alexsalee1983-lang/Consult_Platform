@@ -28,11 +28,11 @@ function Question({ q, focus, onDone }) {
         <h2 className="h2">{q.signal_name}：{q.topic}</h2>
         <span className="sub mono">{q.projects} 个项目 · {q.count} 次{q.due_at ? ` · 到期 ${String(q.due_at).slice(0, 10)}` : ""}</span>
       </div>
-      <div style={{ whiteSpace: "pre-wrap" }}>{q.question}</div>
+      <div className="pre">{q.question}</div>
       {q.candidate && <pre className="pnl pad" style={{ whiteSpace: "pre-wrap", margin: 0 }} aria-label="候选做法">{q.candidate}</pre>}
       <textarea aria-label="经验做法" className="inp" rows={3} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)}
         placeholder={q.candidate ? "要改就写改后的做法（勿写客户原文）" : "写一句你的经验（勿写客户原文）"} />
-      <div className="row" style={{ gap: 6 }}>
+      <div className="row g6">
         {q.candidate && (
           <button type="button" className="btnp sm" disabled={busy} onClick={() => run(() => api.extractionEndorse(q.id), "已认可")}>一键认可</button>
         )}
@@ -61,9 +61,9 @@ export default function KbExtraction() {
   };
   const qs = [...d.questions.filter((x) => x.id === focus), ...d.questions.filter((x) => x.id !== focus)];
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <PageHeader cap="认可后进公司做法确认，写稿时优先用" title="萃取题与候选做法" />
-      <div className="row" style={{ gap: 6 }}><Link className="btn sm" to="/my-tasks">回我的任务</Link>
+    <div className="col g12">
+      <PageHeader cap="知识中心 · 知识专家、知识管理员" title="萃取题与候选做法" desc="认可后进公司做法确认，写稿时优先用" />
+      <div className="row g6"><Link className="btn sm" to="/my-tasks">回我的任务</Link>
         <span className="sub">每人每周最多 {d.weekly_cap} 题。</span>
         {focus > 0 && !qs.some((x) => x.id === focus) && <span className="sub">这道题已处理或不是派给你的。</span>}</div>
       {done.length > 0 && <div className="sub">刚处理的：{done.join("，")}</div>}

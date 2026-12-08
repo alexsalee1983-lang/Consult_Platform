@@ -38,7 +38,7 @@ function FindingJudge({ code, x, group, onDone }) {
     <li className="card" aria-label={`发现 ${x.fid}`}>
       <div className="sb">
         <span><span className="mono">{x.fid}</span> {x.domain} · {x.item}</span>
-        <span className="row" style={{ gap: 6 }}>
+        <span className="row g6">
           <span className="chip c-n">{CONCL[x.conclusion] || x.conclusion || "—"}</span>
           {x.priority && <span className="chip c-a">优先级{x.priority}</span>}
           {x.doubt && <span className="chip c-a">把握不大</span>}
@@ -47,7 +47,7 @@ function FindingJudge({ code, x, group, onDone }) {
       <div className="sub">现状：{x.current || "—"}</div>
       {group === "priority" && <div className="sub">规则优先级（影响 × 可能性）：{x.rule_priority}，当前标为 {x.priority}</div>}
       {group === "unsure" && <div className="sub">{x.doubt ? "所依事实还在等客户补证" : "没有证据编号"}</div>}
-      <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+      <div className="row g6 mt6 wrap">
         {group === "evidence" && <Link className="btn sm" to={dpage(code, "D3")}>补证</Link>}
         {(group === "unsure" || (group === "evidence" && draft)) && (
           <button className="btn sm" disabled={busy || !draft} onClick={() => send({ action: "confirm" })}>认可</button>
@@ -117,13 +117,13 @@ export default function AnalysisDesk({ code }) {
     <>
       {groups.length === 0 && v.other.length === 0 && <div className="sub">六类判断都处理完了</div>}
       {groups.map((g) => (
-        <section key={g.key} aria-label={g.name} style={{ marginTop: 10 }}>
+        <section key={g.key} aria-label={g.name} className="mt10">
           <div className="sb"><span className="cap">{g.name} · <span className="mono">{g.items.length}</span></span><span className="sub">动作：{g.action}</span></div>
           <ul className="lst">{g.items.map((x) => <Item key={x.key} code={code} x={x} group={g.key} evidence={ev} onDone={done} />)}</ul>
         </section>
       ))}
       {v.other.length > 0 && (
-        <section aria-label="其他待确认" style={{ marginTop: 10 }}>
+        <section aria-label="其他待确认" className="mt10">
           <div className="sb"><span className="cap">其他待确认 · <span className="mono">{v.other.length}</span></span></div>
           <ul className="lst">{v.other.map((x) => <ConfirmCard key={x.key} c={x} evidence={ev[String(x.id)]} onDone={done} />)}</ul>
         </section>

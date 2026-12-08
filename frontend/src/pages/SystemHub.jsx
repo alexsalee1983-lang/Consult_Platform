@@ -33,7 +33,7 @@ export default function SystemHub() {
   const tab = tabs.find((t) => t.id === params.get("tab"))?.id || tabs[0]?.id;
   return (
     <>
-      <PageHeader cap="排查与对账" title="系统 · 运行与审计" desc="日常不用来这里：卡住、超时、异常会自动变成“我的任务”里的卡片。" />
+      <PageHeader cap="系统 · 按角色显示" title="系统 · 运行与审计" desc="排查与对账。日常不用来这里：卡住、超时、异常会自动变成“我的任务”里的卡片。" />
       {tabs.length > 0 && (
         <div className="tabs" role="tablist" aria-label="运行与审计分页">
           {tabs.map((t) => (

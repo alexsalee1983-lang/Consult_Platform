@@ -11,8 +11,8 @@ function Gantt({ rm }) {
   const total = Math.max(rm.horizon, 6);
   const pct = (m) => `${((m - 1) / total) * 100}%`;
   return (
-    <div role="img" aria-label="实施路线图甘特图" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <div className="row" style={{ gap: 12 }}>
+    <div role="img" aria-label="实施路线图甘特图" className="col g4">
+      <div className="row g12">
         {rm.phases.map((p) => (
           <span key={p.name} className="sub">
             <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "var(--r-1)", background: PHASE_COLOR[p.name], marginRight: 4 }} />
@@ -70,10 +70,10 @@ export default function PlanRoadmap({ code, tick }) {
       </div>
       {notice && <div className="sub" role="status">{notice}</div>}
       {w.todo.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div className="col g4">
           <span className="sub">待你处理</span>
           {w.todo.map((t) => (
-            <div key={t.kind} className="row" style={{ flexWrap: "wrap" }}>
+            <div key={t.kind} className="row wrap">
               <span className="chip c-r">{t.count}</span>
               <span className="sub">{t.text}：{t.refs.slice(0, 12).join("、")}{t.refs.length > 12 ? " 等" : ""}</span>
             </div>
@@ -82,7 +82,7 @@ export default function PlanRoadmap({ code, tick }) {
       )}
       <Gantt rm={w.roadmap} />
       {bad.map((b) => (
-        <div key={b.id} className="row" style={{ flexWrap: "wrap" }}>
+        <div key={b.id} className="row wrap">
           <span className="mono sub">{b.id}</span>
           {b.missing.map((m) => <span key={m} className="chip c-r">缺{m}</span>)}
           {b.untraced.length > 0 && <span className="chip c-a">追溯不到差距分析发现：{b.untraced.join("、")}</span>}

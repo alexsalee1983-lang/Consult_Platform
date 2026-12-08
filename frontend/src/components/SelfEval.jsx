@@ -90,7 +90,7 @@ export default function SelfEval({ code, packs }) {
   });
 
   return (
-    <div className="pnl pad" style={{ gap: 8 }} aria-label="客户自评">
+    <div className="pnl pad g8" aria-label="客户自评">
       <div className="sb">
         <span className="h2">客户自评</span>
         <span className="sub">封闭事实题 · 加密离线网页 + Excel 兜底</span>
@@ -109,7 +109,7 @@ export default function SelfEval({ code, packs }) {
       )}
 
       {packs.length === 0 ? <span className="sub">先发布调研包，再从调研包拆出客户自评包。</span> : (
-        <div className="row" style={{ flexWrap: "wrap" }}>
+        <div className="row wrap">
           <label className="sub">调研包
             <select className="inp" value={packCode} onChange={(e) => setForm({ ...form, pack: e.target.value })}>
               {packs.map((k) => <option key={k.code} value={k.code}>{k.code}</option>)}
@@ -127,14 +127,14 @@ export default function SelfEval({ code, packs }) {
       )}
 
       {made && (
-        <div className="pnl pad" style={{ gap: 6 }}>
+        <div className="pnl pad g6">
           <div className="sb">
             <span className="h2">{made.code} 第 {made.version} 版已生成</span>
             <button className="btn sm" onClick={() => setMade(null)}>我已记下口令，收起</button>
           </div>
           <div className="sub">打开口令（只显示这一次，平台不保存；收起后无法再看，丢了只能重新生成新版本）：</div>
-          <div className="mono" style={{ fontSize: "var(--fs-3)" }}>{made.password}</div>
-          <div className="row" style={{ flexWrap: "wrap" }}>
+          <div className="mono fs3">{made.password}</div>
+          <div className="row wrap">
             <button className="btn sm" onClick={() => saveText(made.filename, made.html)}>再次下载离线网页</button>
             <button className="btn sm" onClick={() => run(() => api.selfevalTemplate(code, made.code))}>下载 Excel 模板</button>
           </div>
@@ -149,7 +149,7 @@ export default function SelfEval({ code, packs }) {
         const open = sp.status === "issued" || sp.status === "sent";
         return (
           <div key={sp.code} style={{ display: "grid", gap: 4 }}>
-            <div className="row" style={{ flexWrap: "wrap" }}>
+            <div className="row wrap">
               <span className="mono sub">{sp.code} v{sp.version}</span>
               <span className="sub">{sp.pack} · {sp.respondent_role} · {sp.questions} 题 · 截止 {sp.due_date}</span>
               <span className={`chip ${cls}`}>{label}</span>
@@ -165,14 +165,14 @@ export default function SelfEval({ code, packs }) {
               {sp.status === "imported" && <button className="btn sm" disabled={busy} onClick={() => undo(sp)}>撤销本次导入</button>}
             </div>
             {imp?.code === sp.code && (
-              <div className="row" style={{ flexWrap: "wrap" }}>
+              <div className="row wrap">
                 <label className="sub">
                   <input type="checkbox" checked={imp.xlsx} onChange={(e) => setImp({ ...imp, xlsx: e.target.checked, file: null })} /> Excel 答卷
                 </label>
                 <input className="inp" type="file" accept={imp.xlsx ? ".xlsx" : ".cpself"}
                   onChange={(e) => setImp({ ...imp, file: e.target.files?.[0] || null })} />
                 {!imp.xlsx && (
-                  <input aria-label="答卷口令" className="inp" type="password" autoComplete="off" style={{ width: 220 }} placeholder="答卷口令（只在本机解密）"
+                  <input aria-label="答卷口令" className="inp w-m" type="password" autoComplete="off" placeholder="答卷口令（只在本机解密）"
                     value={imp.pass} onChange={(e) => setImp({ ...imp, pass: e.target.value })} />
                 )}
                 <button className="btnp sm" disabled={busy || !imp.file || (!imp.xlsx && (!imp.pass || !canDecrypt()))}
@@ -182,7 +182,7 @@ export default function SelfEval({ code, packs }) {
               </div>
             )}
             {pending?.code === sp.code && (
-              <div className="row" style={{ flexWrap: "wrap" }}>
+              <div className="row wrap">
                 <span className="chip c-a">{pending.text}</span>
                 <button className="btnp sm" disabled={busy} onClick={pending.retry}>已核对，确认导入</button>
               </div>

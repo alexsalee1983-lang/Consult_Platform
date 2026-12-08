@@ -82,7 +82,7 @@ function Group({ g, canDecide, onDone }) {
   }
 
   return (
-    <section className="pnl pad" aria-label={`来源确认 ${g.group}`} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <section className="pnl pad col g10" aria-label={`来源确认 ${g.group}`}>
       <div className="sb">
         <span className="t mono">{isUrl ? g.group : "编号类（标准号、文号）"}</span>
         <span className="sub">{g.items.length} 个缺口</span>
@@ -94,9 +94,9 @@ function Group({ g, canDecide, onDone }) {
         {g.items.map((x) => (
           <li key={x.id} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
             {canDecide && <input type="checkbox" checked={picked.has(x.id)} onChange={() => toggle(x.id)} aria-label={`选择 ${x.gap_key}`} />}
-            <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+            <div className="col g4 mw0">
               <span className="mono" style={{ overflowWrap: "anywhere" }}>{x.gap_key}</span>
-              <span className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+              <span className="row wrap g6">
                 {Object.entries(x.kinds || {}).map(([k, n]) => <span key={k} className="chip c-c">{KIND_LABELS[k] || k} ×{n}</span>)}
                 <span className="chip c-n">得分 {Number(x.score).toFixed(2)}</span>
                 <span className="chip c-n">影响 {x.impact}</span>
@@ -139,7 +139,7 @@ export default function SourceConfirm() {
   useEffect(() => { load(); }, [load]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+    <div className="col g12 mw0">
       <div className="sub">
         本周采集计划中不在来源白名单内的知识缺口，按网址主机分组。确认后缺口转为“已确认”，登记的来源仍是候选，
         须由另一位知识管理员转正式进白名单后才排进采集下发包；“不做”关闭缺口。

@@ -15,8 +15,8 @@ function ProjectCard({ p }) {
   const scoreColor = scoreTone(p.posture_score);
   return (
     <Link to={`/project/${encodeURIComponent(p.code)}`} className="pnl" style={{ padding: "14px 16px", display: "grid", gridTemplateColumns: "minmax(0,1fr) 220px 120px", gap: 18, alignItems: "center", color: "inherit", textDecoration: "none" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-        <div className="row" style={{ flexWrap: "wrap" }}>
+      <div className="col g6 mw0">
+        <div className="row wrap">
           <span className="mono" style={{ fontWeight: 700, color: "var(--tx)" }}>{p.code}</span>
           <span style={{ fontSize: "var(--fs-3)", fontWeight: 700 }}>{p.service}</span>
           <span className={`chip ${tier.cls}`}>{tier.label}</span>
@@ -24,12 +24,12 @@ function ProjectCard({ p }) {
             <span className="chip c-c" title={`公开方法版，待专家复核：${p.expert_pending.join("、")}`}>待专家复核</span>
           )}
         </div>
-        <div className="row sub" style={{ flexWrap: "wrap" }}>
+        <div className="row sub wrap">
           <span>{p.industry}</span>·<span>第 {p.week} / {p.total_weeks} 周</span>·<span>下一步：{p.next_milestone}</span>
         </div>
         {kbLine && <div className="sub"><KbLine line={kbLine} inCard /></div>}
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div className="col g6">
         <PhaseBar phase={p.phase} />
         <div className="sb sub"><span>{p.phase_name}阶段</span><span>验收</span></div>
       </div>
@@ -70,7 +70,7 @@ export default function Projects() {
           : <button className="btnp" disabled title="立项需要“咨询业务负责人”角色">＋ 新建项目</button>}
       </PageHeader>
       <div className="grid-main">
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+        <div className="col g12 mw0">
           {creating && <NewProject onClose={() => { setCreating(false); load(); }} />}
           {projects.length > 0
             ? <div className="sb sub" style={{ padding: "0 4px" }}><span>项目 · 阶段 · 态势评分</span><span>点击进入项目驾驶舱</span></div>
