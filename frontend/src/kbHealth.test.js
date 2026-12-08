@@ -51,3 +51,13 @@ test("示意数据：按接口约定的形状，产品筛选生效；灰格抽�
   assert.equal(c.basis.have, 5);
   assert.equal(mockCell({ product: "SOC", domain: "IAM" }).state, "undefined");
 });
+
+test("B76 口径变更标记：本体升版处也打标记，早先没记本体版本的点不算", () => {
+  const pts = [{ date: "2026-12-01", rules_version: "r1", ontology_version: "" },
+    { date: "2026-12-02", rules_version: "r1", ontology_version: "v1" },
+    { date: "2026-12-03", rules_version: "r1", ontology_version: "v2", note: "本体升版" },
+    { date: "2026-12-04", rules_version: "r2", ontology_version: "v3", note: "规则变更、本体升版" }];
+  assert.deepEqual(versionMarks(pts), [
+    { date: "2026-12-03", from: "本体 v1", to: "本体 v2", at: 2 / 3, note: "本体升版" },
+    { date: "2026-12-04", from: "r1 本体 v2", to: "r2 本体 v3", at: 1, note: "规则变更、本体升版" }]);
+});

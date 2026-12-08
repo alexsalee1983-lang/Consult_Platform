@@ -5,6 +5,7 @@ import { hasRole, useAuth } from "../auth.jsx";
 import { scoreTone } from "../colors.js";
 import { Loading, PhaseBar, TopBar } from "../components/common.jsx";
 import KbLine from "../components/KbLine.jsx";
+import { EmptyState } from "../components/kit.jsx";
 import NewProject from "../components/NewProject.jsx";
 
 function ProjectCard({ p }) {
@@ -59,18 +60,25 @@ export default function Projects() {
   useEffect(() => { load(); }, []);
 
   if (!projects) return <Loading error={error} />;
+  const lead = hasRole(user, "project_lead");
 
   return (
     <>
       <TopBar cap={`交付 · ${projects.length} 个进行中项目`} title="我的项目">
-        {hasRole(user, "project_lead")
+        {lead
           ? <button className="btnp" disabled={creating} onClick={() => setCreating(true)}>＋ 新建项目</button>
           : <button className="btnp" disabled title="立项需要“咨询业务负责人”角色">＋ 新建项目</button>}
       </TopBar>
       <div className="grid-main">
         <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           {creating && <NewProject onClose={() => { setCreating(false); load(); }} />}
-          <div className="sb sub" style={{ padding: "0 4px" }}><span>项目 · 阶段 · 态势评分</span><span>点击进入项目驾驶舱</span></div>
+          {projects.length > 0
+            ? <div className="sb sub" style={{ padding: "0 4px" }}><span>项目 · 阶段 · 态势评分</span><span>点击进入项目驾驶舱</span></div>
+            : lead
+              ? <EmptyState title="还没有项目" action={!creating && <button className="btnp" onClick={() => setCreating(true)}>＋ 新建项目</button>}>
+                  你是咨询业务负责人，可以立项；立项后把项目经理和顾问加入项目。
+                </EmptyState>
+              : <EmptyState title="你还不是任何项目的成员，请项目经理把你加入">加入后项目会出现在这里，点进去就是项目驾驶舱。</EmptyState>}
           {projects.map((p) => <ProjectCard key={p.code} p={p} />)}
           <div className="sub" style={{ padding: "4px" }}>严格档项目的资料不出客户现场，平台只接收客户书面同意后的去标识摘要卡。</div>
         </div>
