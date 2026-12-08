@@ -10,6 +10,8 @@ export const SYSTEM_PAGES = [
   { tab: "audit", to: "/audit", label: "审计日志", desc: "只记长度、摘要哈希和命中类别，不记原文", show: isAuditor },
   // 六期 A166：安全审计员只读资料删除（份数、确认人、确认书编号），不能确认
   { tab: "audit", to: "/audit/deletions", label: "资料删除（只读）", desc: "删除申请、终确认人与删除确认书编号", show: isAuditor },
+  // 六期 A151：删除记录只读（合同承诺甲方要求时提供删除记录；审计员核对按期与双人）
+  { tab: "audit", to: "/audit/deletion-records", label: "删除记录", desc: "删除是否按期、发起人与确认人是否不同，不含资料内容", show: isAuditor },
   { tab: "audit", to: "/quality-incidents", label: "质量事件", desc: "泄漏应急、投毒事件、质量问题台账", show: (u) => hasRole(u, "project_lead") },
   { tab: "run", to: "/indicators", label: "指标看板", desc: "交付与知识运营指标、自动化账本", show: (u) => hasRole(u, "project_lead") },
   { tab: "run", to: "/kb/batches", label: "入库批次", desc: "资料仓同步后的入库结果与重跑", show: (u) => hasRole(u, "knowledge_admin") },
@@ -33,7 +35,7 @@ export default function SystemHub() {
   const tab = tabs.find((t) => t.id === params.get("tab"))?.id || tabs[0]?.id;
   return (
     <>
-      <PageHeader cap="排查与对账" title="系统 · 运行与审计" desc="日常不用来这里：卡住、超时、异常会自动变成“我的任务”里的卡片。" />
+      <PageHeader cap="系统 · 按角色显示" title="系统 · 运行与审计" desc="排查与对账。日常不用来这里：卡住、超时、异常会自动变成“我的任务”里的卡片。" />
       {tabs.length > 0 && (
         <div className="tabs" role="tablist" aria-label="运行与审计分页">
           {tabs.map((t) => (

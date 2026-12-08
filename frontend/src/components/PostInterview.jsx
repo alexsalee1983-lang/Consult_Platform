@@ -31,7 +31,7 @@ function Question({ code, q, onDone }) {
       <div className="row" style={{ gap: 6, marginTop: 4, flexWrap: "wrap" }}>
         {q.evidence.map((e) => <span key={e} className="chip c-n mono">{e}</span>)}
       </div>
-      <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+      <div className="row g6 mt6 wrap">
         {q.options.map((o) => (
           <button key={o.key} className="btn sm" disabled={busy} aria-pressed={pick === o.key}
             onClick={() => (NEEDS_TEXT.has(o.key) ? setPick(pick === o.key ? "" : o.key) : send(o.key))}>{o.text}</button>
@@ -66,13 +66,13 @@ export default function PostInterview({ code }) {
       <div className="sb"><span className="cap">访谈后补充 · <span className="mono">{v.open}</span></span>
         <span className="sub">只问访谈后才知道的，逐题点选</span></div>
       {kinds.map(([k, name]) => (
-        <section key={k} aria-label={name} style={{ marginTop: 10 }}>
+        <section key={k} aria-label={name} className="mt10">
           <div className="cap">{name}</div>
           <ul className="lst">{v.questions.filter((q) => q.kind === k).map((q) => <Question key={q.id} code={code} q={q} onDone={done} />)}</ul>
         </section>
       ))}
       {v.questions.length === 0 && <div className="sub">访谈后补充都定完了</div>}
-      <details style={{ marginTop: 10 }}>
+      <details className="mt10">
         <summary className="sub">决定记录 · {v.history.length}</summary>
         <ul className="lst">
           {v.history.map((h) => (

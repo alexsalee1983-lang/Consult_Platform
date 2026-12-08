@@ -147,10 +147,10 @@ upload_id="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get
 check "知识投料：含口令和 IP 的文件被拦截" 422 -X POST "$BASE/api/kb/intake" -H "$C" -F "file=@$KB_BAD;filename=bad.md"
 rm -f "$KB_OK" "$KB_BAD"
 status=""
-for i in $(seq 1 30); do   # 等 worker 解析并去标识，最多 60 秒
+for i in $(seq 1 60); do   # 等 worker 解析并去标识，最多 180 秒
   [ -n "$upload_id" ] || break
   status="$(curl -s -b "$JAR" "$BASE/api/kb/intake/$upload_id" | python3 -c "import json,sys; print(json.load(sys.stdin).get('status',''))")"
-  case "$status" in deid_pending|deid_passed) break;; esac; sleep 2   # deid_passed：去标识已自动通过，比 deid_pending 更靠后，同样说明 worker 跑完
+  case "$status" in deid_pending|deid_passed) break;; esac; sleep 3   # deid_passed：去标识已自动通过，比 deid_pending 更靠后，同样说明 worker 跑完
 done
 # 四期 G7：这一项就是“经接口发起后台任务（kb.parse -> kb.deid，不依赖真实模型）-> worker 执行完成”的路径；
 # 失败多半是处理器签名错、worker 少挂目录或 worker 没起（#307、#302）

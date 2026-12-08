@@ -62,7 +62,7 @@ export default function KbRuleCards({ summary = false }) {
     <button type="button" className="btn sm" onClick={() => act(() => fn(id, "dismiss"))}>{no}</button>
   </span>;
   return (
-    <section className="pnl pad" aria-label="需求与规则校准" style={{ gap: 8 }}>
+    <section className="pnl pad g8" aria-label="需求与规则校准">
       <div className="sb"><h2 className="h2">需求与规则校准</h2>
         {metrics.rate != null && <span className="sub">签字校准一致率 {metrics.rate}%（{metrics.consistent}/{metrics.judged}）</span>}</div>
       {err && <div className="err">{err}</div>}

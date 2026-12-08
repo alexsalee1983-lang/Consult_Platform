@@ -13,7 +13,7 @@ def test_me_returns_default_prefs(make_user):
         assert prefs["notify_mode"] == "urgent"
         assert prefs["notify_digest"] is True
         assert prefs["home_page"] == "my-tasks"
-        assert {o["key"] for o in prefs["home_options"]} == {"my-tasks", "projects", "kb-intake"}
+        assert {o["key"] for o in prefs["home_options"]} == {"my-tasks", "projects", "kb-health", "kb-intake"}
     finally:
         c.close()
 
@@ -38,9 +38,9 @@ def test_home_page_limited_to_role_pages(make_user):
     expert = logged_in_client(app, make_user(("knowledge_expert",)))
     admin = logged_in_client(app, make_user(("knowledge_admin",)))
     try:
-        # 知识专家没有“我的项目”和健康总览
+        # 知识专家没有“我的项目”；健康总览全体业务角色只读（六期 A170）
         assert expert.put("/api/auth/prefs", json={"home_page": "projects"}).status_code == 422
-        assert expert.put("/api/auth/prefs", json={"home_page": "kb-health"}).status_code == 422
+        assert expert.put("/api/auth/prefs", json={"home_page": "kb-health"}).status_code == 200
         assert expert.put("/api/auth/prefs", json={"home_page": "kb-intake"}).status_code == 200
         assert admin.put("/api/auth/prefs", json={"home_page": "kb-health"}).status_code == 200
         assert admin.put("/api/auth/prefs", json={"notify_mode": "sometimes"}).status_code == 422
