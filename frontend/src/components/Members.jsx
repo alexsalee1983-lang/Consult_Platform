@@ -51,7 +51,12 @@ export default function Members({ code }) {
     setPicked(new Set()); setQ("");
     return r;
   });
-  const change = (m, r) => run(() => api.putMember(code, m.username, r));
+  // 六期 A150（#965 LD22）：项目经理把自己降为成员要先确认（后端另拦最后一名项目经理）
+  const change = async (m, r) => {
+    if (m.username === user?.username && m.project_role === "manager" && r !== "manager"
+      && !(await askConfirm({ title: "把自己改为项目成员？", risk: "改后你将失去成员管理和签署权限，需由其他项目经理改回。", okText: "确认改身份" }))) return;
+    run(() => api.putMember(code, m.username, r));
+  };
   const remove = async (m) => {
     const self = m.username === user?.username;
     if (!(await askConfirm(self ? { title: "把自己移出本项目？", risk: "移出后你将看不到这个项目。" } : `把 ${m.display_name} 移出本项目？`))) return;
