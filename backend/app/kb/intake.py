@@ -102,10 +102,11 @@ def clean_filename(name: str) -> str:
 
 
 def submit(db: Session, user: User, filename: str, data: bytes, content_type: str = "",
-           project: str = "", *, client: str = "", gap: int = 0) -> IntakeResult:
+           project: str = "", *, client: str = "", gap: int = 0, golden: bool = False) -> IntakeResult:
     """project：来源项目代号（选填，二期 P16），只能是自己所在的项目，否则同项目不存在一样 404。
     六期 A96 投料箱极简：client 为平台外项目的客户代号（只收代号，不收名称），记为 外:<代号>，与平台项目代号不会撞；
-    gap 为“现在最缺”点“补这个”的缺口编号，须是仍开着、可投料补的缺口，否则 404；只进审计计数，挂到哪由平台核对。"""
+    gap 为“现在最缺”点“补这个”的缺口编号，须是仍开着、可投料补的缺口，否则 404；只进审计计数，挂到哪由平台核对。
+    golden：投料人勾“我觉得可以推荐为黄金样例”（#922，决定 10），记在投料上只作参考，不改审核流程。"""
     filename = clean_filename(filename)
     project, client = project.strip(), client.strip().upper()
     if project and client:
@@ -154,14 +155,15 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
     key = f"intake/{uuid.uuid4().hex}/original.{_ext(filename)}"
     storage.put(AREA, key, data, content_type or "application/octet-stream")
     up = KbUpload(object_key=key, filename=filename, content_type=content_type[:128], size=len(data), sha256=sha,
-                  status="received", kind=doc.kind, uploaded_by=user.username, source_project=project)
+                  status="received", kind=doc.kind, uploaded_by=user.username, source_project=project,
+                  golden_hint=golden)
     db.add(up)
     db.commit()
     job_id = jobs.enqueue(db, "kb.parse", {"upload_id": up.id}, created_by=user.username, max_attempts=3)
     up.job_id = job_id
     db.commit()
     audit.record(db, actor=user.username, action="kb.intake", result="allowed", project_code=project,
-                 upload_id=up.id, **({"gap_id": gap} if gap else {}), ext=_ext(filename),
+                 upload_id=up.id, **({"gap_id": gap} if gap else {}), **({"golden": True} if golden else {}), ext=_ext(filename),
                  size=len(data), sha256=sha[:16], job_id=job_id, hidden=doc.hidden, ocr=needs_ocr)
     return IntakeResult(up, job_id)
 
