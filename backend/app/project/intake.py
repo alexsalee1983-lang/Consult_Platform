@@ -24,7 +24,7 @@ agents/call.py 请咨询协调 Agent 只回答签字、日期、档位、项目�
 承诺签回日期（set_promise）：授权台账追加一行 kind=sign_promise（signed_on 存承诺日期，不算授权种类）；
 未签回且承诺日期在一天内或已过的，“我的任务”给项目经理出提醒卡（auth_signback，过期为今天必须），签回即收卡。
 
-先行启动：立项时勾选，部门负责人（项目负责人角色，且不是本项目的项目经理）一键确认；全程提示“先行启动第 N 天 · 合同未签”，
+先行启动：立项时勾选，部门负责人（咨询业务负责人角色，且不是本项目的项目经理）一键确认；全程提示“先行启动第 N 天 · 合同未签”，
 满 EARLY_START_ESCALATE_DAYS 天未签标 overdue（待我处理升级提醒部门负责人）。合同到达：上传合同抽出正式卡后逐字段与临时卡比对，
 一致的自动转为已核对；不一致的标“待与客户澄清”，范围、交付件、验收标准有变化的发确认卡，D1 已写的章标“需更新”。
 合同未签不能签署 D8、不能登记验收（结项）。
@@ -773,7 +773,7 @@ def signback_reminders(db: Session, project_ids: set[int], today: date | None = 
 
 # ---- 先行启动 ----
 
-NOT_LEAD = "先行启动须由部门负责人（项目负责人角色）确认"
+NOT_LEAD = "先行启动须由部门负责人（咨询业务负责人角色）确认"
 SELF_APPROVE = "你是本项目项目经理，需另一位负责人确认"
 
 
@@ -788,7 +788,7 @@ def early_start_blocked(db: Session, user: User, p: Project) -> str | None:
 
 
 def approve_early_start(db: Session, user: User, p: Project) -> Project:
-    """部门负责人一键确认先行启动：须持项目负责人角色，且不是本项目的项目经理（不签合同就投入人力，须由人担责）。"""
+    """部门负责人一键确认先行启动：须持咨询业务负责人角色，且不是本项目的项目经理（不签合同就投入人力，须由人担责）。"""
     action = "project.early_start.approve"
     if why := early_start_blocked(db, user, p):
         audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
@@ -806,7 +806,7 @@ def approve_early_start(db: Session, user: User, p: Project) -> Project:
 
 
 def pending_early_starts(db: Session, user: User) -> list[dict]:
-    """待部门负责人确认或合同超期未签的先行启动项目（只给项目负责人看，只含元数据）。"""
+    """待部门负责人确认或合同超期未签的先行启动项目（只给咨询业务负责人看，只含元数据）。"""
     rows = db.scalars(select(Project).where(Project.early_start_on.is_not(None), Project.deleted_at.is_(None))
                       .order_by(Project.early_start_on))
     out = []

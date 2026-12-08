@@ -18,7 +18,7 @@ import json
 import threading
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -29,6 +29,9 @@ from .db import utcnow
 
 GENESIS_ACTION = "audit.genesis"
 GENESIS_PREV = "0" * 64
+VERIFY_ACTION = "audit.verify"
+AUTO_ACTOR = "platform"        # worker 每小时自动校验记审计用的操作人（六期 A152）
+ALERT_DAYS = 7                 # 只看最近这么多天的校验记录（at 有索引，不扫全表）
 _LOCK_ID = 774_201_002  # 审计链专用的 advisory lock 编号（迁移用 774_201_001）
 _thread_lock = threading.Lock()
 
@@ -161,3 +164,12 @@ def verify_chain(db: Session, expect_head: str | None = None) -> VerifyResult:
         return VerifyResult(False, checked, legacy, head_id, head_hash, None,
                             "之前记下的链头不在当前链上（末尾的记录可能被删除）")
     return VerifyResult(True, checked, legacy, head_id, head_hash)
+
+
+def chain_alert(db: Session) -> AuditLog | None:
+    """六期 A152：最近一次哈希链校验（自动或人工）失败则返回那条记录——审计页红条、业务负责人任务卡都看它；
+    之后又有一次校验通过（例如从备份恢复后）即解除。"""
+    last = db.scalar(select(AuditLog).where(AuditLog.action == VERIFY_ACTION,
+                                            AuditLog.at >= utcnow() - timedelta(days=ALERT_DAYS))
+                     .order_by(AuditLog.id.desc()).limit(1))
+    return last if last is not None and last.result == "error" else None

@@ -112,8 +112,7 @@ def accept(db: Session, user: User, p: Project, accepted_on: date, months: int |
         raise RetentionError(422, f"与合同要点卡约定的保留期（{agreed} 个月）不一致，请写明理由（例如客户书面要求缩短）")
     if not 0 <= months <= MAX_MONTHS:
         raise RetentionError(422, f"保留期取 0～{MAX_MONTHS} 个月")
-    if p.accepted_on is None and not p.retro_state:     # 四期 A38：复盘提交或跳过后才能结项；更正验收日不拦
-        raise RetentionError(409, "结项前先完成结项复盘：提交知识中心，或选“本项目无可沉淀”并写理由")
+    # 六期 A169：收尾顺序改为 验收 → 复盘 → 归档 → 处置（负责人 12-08），验收不再等复盘；复盘改由处置节点把关
     before = (p.accepted_on, p.retention_months)
     p.accepted_on = accepted_on
     p.retention_months = months

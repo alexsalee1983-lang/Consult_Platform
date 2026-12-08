@@ -9,7 +9,8 @@
 - 每 DAILY_SECONDS 秒（启动时先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）、
   排候选影子期晋级任务 kb.candidate_promote（app/kb/candidate.py，三期 B24①）；
   按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56）并按需排每月知识建设计划（app/kb/month_plan.py，六期 B50），存前导入控制项目录、按条款补挂控制项（app/kb/controls.py、control_link.py，#744），
-  KB_CONTROL_LINK_AGENT 打开时再排 Agent 按清单判断挂接的分批任务 kb.control_link_agent。
+  KB_CONTROL_LINK_AGENT 打开时再排 Agent 按清单判断挂接的分批任务 kb.control_link_agent；
+  本月还没做人改动回流月度汇总就排 b51.revision_monthly（app/kb/revision_monthly.py，六期 B51）。
 - 每 RECHECK_SECONDS 秒扫描一次交付件里的知识引用，标记使用反馈待复查（app/kb/recheck.py，二期 B13）。
 - 每 WEEKLY_SECONDS 秒（启动时先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
 - 不做数据库迁移（由 backend 启动时完成），compose 里 worker 在 backend 健康后才启动。
@@ -26,7 +27,7 @@ from pathlib import Path
 from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
-from .kb import agent_review, basis_downgrade, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, intake, month_plan, reconfirm_agent, search, trial_calibration  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
+from .kb import agent_review, basis_downgrade, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, intake, month_plan, reconfirm_agent, revision_monthly, search, trial_calibration  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
 from .project import autoflow, contract_checks, deletion, evidence, form_import, materials, my_tasks, quality, revise, rework, runs, selfeval, stages, survey_prep  # noqa: F401  注册 project.parse、project.delete 等
 from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
 
@@ -168,10 +169,15 @@ def _scan_recheck() -> None:
 
 
 def _verify_audit() -> None:
-    """每小时校验一次审计哈希链，结果只进指标（cp_audit_chain_ok），失败时告警（docs/监控.md）；不写审计，免得每小时一条。"""
+    """每小时校验一次审计哈希链，结果进指标（cp_audit_chain_ok），失败时告警（docs/监控.md）。
+    六期 A152：结果也记一条 audit.verify（操作人 platform），审计页显示“最近自动校验”；
+    失败时审计页出红条、业务负责人“我的任务”出卡（app/project/my_tasks.py），下一次校验通过即解除。"""
     try:
         with SessionLocal() as db:
-            ok = audit.verify_chain(db).ok
+            r = audit.verify_chain(db)
+            ok = r.ok
+            audit.record(db, actor=audit.AUTO_ACTOR, action=audit.VERIFY_ACTION, result="allowed" if ok else "error",
+                         checked=r.checked, head_id=r.head_id, error_id=r.error_id)
     except Exception as e:  # noqa: BLE001
         log.warning("审计链校验出错：%s", type(e).__name__)
         return
@@ -195,6 +201,7 @@ def _daily() -> None:
                 jobs.enqueue(db, "system.selfcheck", created_by="platform", max_attempts=1)
             made = ops.disable_inactive(db)
             candidate.enqueue(db)          # 候选影子期晋级（三期 B24①），已有没做完的不重复排
+            revision_monthly.enqueue_due(db)   # 六期 B51：本月还没汇总就排一次人改动回流月度汇总
         if made:
             log.info("停用长期未登录的账号 %d 个", len(made))
     except Exception as e:  # noqa: BLE001

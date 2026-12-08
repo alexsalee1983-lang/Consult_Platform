@@ -2,8 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
-
-const today = () => new Date().toISOString().slice(0, 10);
+import { localDay as today } from "../localDate.js";   // 六期 A151：本地日期，与保留期同口径
 
 export function ClientAck({ code, dcode, tick, onChanged }) {
   const [st, setSt] = useState(null);

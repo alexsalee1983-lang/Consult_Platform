@@ -80,10 +80,11 @@ def test_different_batches_are_separate_cards_and_small_batches_stay_individual(
 def test_sample_batch_groups_and_links_to_sample_tab():
     tag = secrets.token_hex(4).upper()
     batch = f"U{tag}"
-    _seed(batch, 8, tag, status="published", sample="pending")
+    ids = _seed(batch, 8, tag, status="published", sample="pending")
     with logged_in_client(app, create_user(("knowledge_expert",))) as c:
         cards = _cards(c, batch, "sample")
     assert len(cards) == 1 and cards[0]["count"] == 8 and "8 条待抽检" in cards[0]["title"]
+    assert cards[0]["refs"] == sorted(ids)              # 六期 A173：抽检卡弹框逐条判，卡上带这批的版本号
     assert "tab=sample" in cards[0]["link"] and f"batch={batch}" in cards[0]["link"]
 
 
@@ -110,3 +111,14 @@ def test_return_still_works_for_single_card_and_rejects_grouped_ref():
         big = c.post("/api/my-tasks/return", json={"kind": "kb_content", "ref_id": ids_big[0], "reason": "补依据"})
     assert ok.status_code == 202
     assert big.status_code == 202            # 单条版本仍可经 ref_id 退回（接口不变），聚合只影响清单展示
+
+
+def test_single_sample_card_refs_itself():
+    """六期 A173：不到聚合门槛的单条抽检卡，refs 就是它自己。"""
+    tag = secrets.token_hex(4).upper()
+    batch = f"V{tag}"
+    ids = _seed(batch, 2, tag, status="published", sample="pending")
+    with logged_in_client(app, create_user(("knowledge_expert",))) as c:
+        cards = _cards(c, tag, "sample")
+    assert sorted(t["refs"][0] for t in cards) == sorted(ids)
+    assert all(t["refs"] == [t["ref_id"]] for t in cards)
