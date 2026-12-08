@@ -57,6 +57,7 @@ class UploadOut(BaseModel):
 class UploadDetail(UploadOut):
     preview: list[dict]     # [{heading, text}]，前 20 个片段
     pending_fields: list[str] = []   # #746：自动起草的草稿待补的来源字段（上传人补齐）
+    draft_count: int = 0             # #978：自动起草出的草稿数；为 0 时页面才给手填“建知识条目”兜底
 
 
 def _sees_all(db: Session, user: User) -> bool:
@@ -120,7 +121,8 @@ def get_upload(upload_id: int, db: Session = Depends(get_db), user: User = Depen
     else:
         preview = []
     return UploadDetail(**_out(up, db).model_dump(), preview=preview,
-                        pending_fields=intake_draft.pending_fields(db, up.id))
+                        pending_fields=intake_draft.pending_fields(db, up.id),
+                        draft_count=intake_draft.draft_count(db, up.id))
 
 
 @router.delete("/intake/{upload_id}", status_code=204)

@@ -186,6 +186,10 @@ export const api = {
   },
   meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
   meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
+  // 六期 A167：已开的会只读，纪要只能追加更正（可挂在某一确认项上）
+  correctMeeting: (code, mid, text, itemId = null) => request(
+    `/api/projects/${encodeURIComponent(code)}/meetings/${mid}/corrections`,
+    { method: "POST", body: JSON.stringify({ text, item_id: itemId }) }),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
   // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）
@@ -260,6 +264,10 @@ export const api = {
   savePrefs: (prefs) => request("/api/auth/prefs", { method: "PUT", body: JSON.stringify(prefs) }),
   changePassword: (old_password, new_password) =>
     request("/api/auth/password", { method: "POST", body: JSON.stringify({ old_password, new_password }) }),
+  // 六期 A167：项目主数据按字段可改矩阵；立项后只读的字段后端 409，只能经变更登记改
+  fieldMatrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/field-matrix`),
+  patchProject: (code, changes) =>
+    request(`/api/projects/${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(changes) }),
   // 项目成员（项目经理可调整）与用户目录
   members: (code) => request(`/api/projects/${encodeURIComponent(code)}/members`),
   putMember: (code, username, project_role) =>
@@ -508,6 +516,7 @@ export const api = {
     request(`/api/kb/sources/${encodeURIComponent(code)}/status`, { method: "POST", body: JSON.stringify({ to, reason }) }),
   kbSourceEvents: (code) => request(`/api/kb/sources/${encodeURIComponent(code)}/events`),
   kbAlarms: () => request("/api/kb/sources/alarms"),
+  kbReturns: () => request("/api/kb/sources/returns"),   // #978 最近采集批次
   kbAlarmResolve: (id) => request(`/api/kb/sources/alarms/${id}/resolve`, { method: "POST" }),
   // 投毒事件处置（四期 B42 接口，五期 #632 页面）
   kbPoisonList: (status = "") => request(`/api/kb/poison${status ? `?status=${encodeURIComponent(status)}` : ""}`),
