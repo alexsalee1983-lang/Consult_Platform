@@ -6,6 +6,7 @@ import { Loading } from "./components/common.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
 import Audit from "./pages/Audit.jsx";
+import AuditDeletions from "./pages/AuditDeletions.jsx";
 import Chat from "./pages/Chat.jsx";
 import Deletions from "./pages/Deletions.jsx";
 import Portfolio from "./pages/Portfolio.jsx";
@@ -145,6 +146,7 @@ export default function App() {
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
+        <Route path="/audit/deletions" element={<RequireAuditor><AuditDeletions /></RequireAuditor>} />
         <Route path="/admin/users" element={<RequireSysAdmin><Users /></RequireSysAdmin>} />
         <Route path="/admin/models" element={<RequireSysAdmin><Models /></RequireSysAdmin>} />
         <Route path="/admin/runtime-config" element={<RequireSysAdmin><RuntimeConfig /></RequireSysAdmin>} />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK } from "../api.js";
+import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK, TIER } from "../api.js";
 import { TopBar } from "../components/common.jsx";
 import { fmtDate } from "../components/kb.jsx";
 
@@ -111,6 +111,31 @@ function Detail({ id, onChange }) {
   );
 }
 
+// 六期 A151：导出删除记录 Word（只含编号、日期、计数、确认人、备份清除日期），按项目导出，交给该项目的客户
+// #1029 合并后按钮可见性改走 allowed_actions；现在按页面本身的负责人角色（RequireLead）显示
+function ExportButton({ code }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  async function run() {
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await api.exportDeletions(code);
+      setMsg(`已导出 ${r.name}`);
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button className="btn sm" disabled={busy} onClick={run}>{busy ? "导出中…" : "导出删除记录"}</button>
+      {msg && <span className="sub" role="status">{msg}</span>}
+    </>
+  );
+}
+
 // 咨询业务负责人：项目资料删除确认队列（M4 ②）
 export default function Deletions() {
   const [filter, setFilter] = useState("open");
@@ -119,7 +144,7 @@ export default function Deletions() {
   const [error, setError] = useState("");
 
   const load = useCallback(() => api.deletions(filter).then(setRows).catch((e) => setError(e.message)), [filter]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setRows(null); setError(""); load(); }, [load]);   // 切换筛选时显示“加载中…”
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -129,24 +154,29 @@ export default function Deletions() {
       </TopBar>
       <div className="sub">保留期到期由平台自动发起；客户书面要求提前删除由项目经理发起，10 个工作日内完成。发起人不能自己确认。</div>
       {error && <div className="err" role="alert">{error}</div>}
+      {!rows && !error && <div className="sub">加载中…</div>}
       {rows && !rows.length && <section className="pnl pad sub">没有删除申请。</section>}
       {rows?.map((d) => {
         const st = DELETION_STATUS[d.status] || DELETION_STATUS.pending;
+        const tier = TIER[d.tier] || TIER.standard;
         return (
           <section key={d.id} className="pnl pad" aria-label={`删除申请 ${d.id}`}>
             <div className="sb">
               <div className="row" style={{ flexWrap: "wrap" }}>
                 <span className="mono">{d.project_code}</span>
                 <span className={`chip ${st.cls}`}>{st.label}</span>
-                <span className={`chip ${d.tier === "strict" ? "c-v" : "c-n"}`}>{d.tier === "strict" ? "严格档" : "标准档"}</span>
+                <span className={`chip ${tier.cls}`}>{tier.label}</span>
                 <span className="sub">{DELETION_KIND[d.kind]} · 发起 {d.requested_by === "platform" ? "平台" : d.requested_by}
                   · 应完成 {d.due_by}</span>
                 {d.overdue && <span className="chip c-r">已逾期</span>}
                 {!d.flowback_allowed && <span className="chip c-n">客户不同意回流</span>}
               </div>
-              <button className="btn sm" onClick={() => setOpenId(openId === d.id ? null : d.id)}>
-                {openId === d.id ? "收起" : "查看"}
-              </button>
+              <div className="row">
+                {d.status === "done" && <ExportButton code={d.project_code} />}
+                <button className="btn sm" onClick={() => setOpenId(openId === d.id ? null : d.id)}>
+                  {openId === d.id ? "收起" : "查看"}
+                </button>
+              </div>
             </div>
             {openId === d.id && <Detail id={d.id} onChange={load} />}
           </section>

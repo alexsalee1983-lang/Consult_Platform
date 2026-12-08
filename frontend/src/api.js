@@ -390,6 +390,8 @@ export const api = {
   tradeTask: (expert_id, choice) =>       // #791 排不上需取舍：add 加人 / delay 延期 / drop 放弃该章
     request("/api/my-tasks/trade", { method: "POST", body: JSON.stringify({ expert_id, choice }) }),
   deletion: (id) => request(`/api/deletions/${id}`),
+  exportDeletions: (project = "") => download(`/api/deletions/export${project ? `?project=${encodeURIComponent(project)}` : ""}`),   // 六期 A151
+  auditDeletions: () => request("/api/audit/deletions"),   // 六期 A151 审计员只读
   confirmDeletion: (id, flowback, flowback_refs) =>
     request(`/api/deletions/${id}/confirm`, { method: "POST", body: JSON.stringify({ flowback, flowback_refs }) }),
   cancelDeletion: (id, reason) =>

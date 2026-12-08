@@ -147,7 +147,9 @@ export default function Closeout({ p, onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const load = () => api.closeout(p.code).then(setList).catch(() => setList(null));
+  const [loadErr, setLoadErr] = useState("");   // 六期 A151（走查 LD28）：加载失败不再静默
+  const load = () => api.closeout(p.code).then((x) => { setList(x); setLoadErr(""); })
+    .catch((e) => setLoadErr(e.message || "加载失败"));
   useEffect(() => { load(); }, [p.code]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     api.members(p.code)
@@ -171,7 +173,15 @@ export default function Closeout({ p, onChange }) {
     }
   }
 
-  if (!list) return null;
+  if (!list) {
+    if (!loadErr) return <div className="sub">结项清单加载中…</div>;
+    return (
+      <section className="pnl pad" aria-label="结项清单">
+        <div className="err" role="alert">结项清单加载失败：{loadErr}</div>
+        <div className="row"><button className="btn sm" onClick={load}>重试</button></div>
+      </section>
+    );
+  }
   const rows = [
     ["未签署的交付件", list.unsigned.map((d) => delivName(d.code, d.title))],
     ["未关闭的确认卡", list.open_cards.map((c) => c.title)],

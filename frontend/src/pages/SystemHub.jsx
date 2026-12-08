@@ -8,6 +8,8 @@ import { EmptyState, PageHeader } from "../components/kit.jsx";
 const poisonViewer = (u) => hasRole(u, "knowledge_admin") || hasRole(u, "project_lead");
 export const SYSTEM_PAGES = [
   { tab: "audit", to: "/audit", label: "审计日志", desc: "只记长度、摘要哈希和命中类别，不记原文", show: isAuditor },
+  // 六期 A151：删除记录只读（合同承诺甲方要求时提供删除记录；审计员核对按期与双人）
+  { tab: "audit", to: "/audit/deletions", label: "删除记录", desc: "删除是否按期、发起人与确认人是否不同，不含资料内容", show: isAuditor },
   { tab: "audit", to: "/quality-incidents", label: "质量事件", desc: "泄漏应急、投毒事件、质量问题台账", show: (u) => hasRole(u, "project_lead") },
   { tab: "run", to: "/indicators", label: "指标看板", desc: "交付与知识运营指标、自动化账本", show: (u) => hasRole(u, "project_lead") },
   { tab: "run", to: "/kb/batches", label: "入库批次", desc: "知识批次与按批次清除", show: (u) => hasRole(u, "knowledge_admin") },

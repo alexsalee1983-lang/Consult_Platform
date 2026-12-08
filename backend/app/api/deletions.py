@@ -2,6 +2,7 @@
 
 咨询业务负责人（project_lead 角色，不必是项目成员）：
 GET  /api/deletions?status=open|done|cancelled|all   删除确认队列（只有代号、档位、日期和计数）
+GET  /api/deletions/export?project=               导出已完成的删除记录 Word（六期 A151，只含编号、日期、计数、确认人、备份清除日期）
 GET  /api/deletions/{id}                             申请详情；待确认时附将删除的计数，完成后附删除记录
 POST /api/deletions/{id}/confirm                     确认删除：必须选经验回流情况（已回流填投料编号）
 POST /api/deletions/{id}/cancel                      撤销提前删除申请（写理由）；到期申请不能撤销
@@ -11,16 +12,19 @@ POST /api/projects/{code}/deletions                  客户书面要求提前删
 PUT  /api/projects/{code}/flowback                   “客户不同意回流”标记（项目经理）
 """
 from datetime import date, datetime
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, object_session
 
+from ..core import audit
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import ProjectDeletion, User
 from ..project import deletion as svc
+from ..project import deletion_records as records
 
 router = APIRouter(prefix="/api", tags=["deletions"], dependencies=[Depends(require_business)])
 
@@ -95,6 +99,22 @@ def queue(status: str = Query("open", pattern="^(open|pending|confirmed|done|can
         return [_out(d) for d in svc.list_for_lead(db, user, status)]
     except svc.DeletionError as e:
         raise _err(e) from None
+
+
+@router.get("/deletions/export")
+def export_records(project: str | None = Query(None, max_length=32), db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> Response:
+    try:
+        rows = records.export_records(db, user, project)
+    except records.RecordsError as e:
+        raise HTTPException(e.status, e.detail) from None
+    data = records.export_docx(rows)
+    audit.record(db, actor=user.username, action=records.EXPORT_ACTION, result="allowed", project_code=project or "",
+                 rows=len(rows), ids=[d.id for d in rows], size=len(data), sha256=records.digest(data)[:16])
+    name = f"删除记录-{project or '全部'}.docx"
+    return Response(data, media_type=records.DOCX,
+                    headers={"Content-Disposition": f"attachment; filename=\"deletion-records.docx\"; "
+                             f"filename*=UTF-8''{quote(name)}", "Cache-Control": "no-store"})
 
 
 @router.get("/deletions/{deletion_id}", response_model=DeletionDetail)
