@@ -119,11 +119,16 @@ def test_reconcile_rates_and_cells(rules):
     # 银行：ch1 可写；ch2 槽位只适用电力 → 灰；ch3 只有旧格式 → 灰
     assert (r["chapters"], r["defined"], r["writable"], r["rate"], r["defined_rate"]) == (3, 1, 1, 100, 67)
     assert r["basis_rate"] == 100 and r["cells"] == {"GOV": {"status": "writable", "ok": 2, "weak": 0, "missing": 0,
-                                                       "chapters": {"writable": 1, "weak": 0, "blocked": 0}}}
+                                                       "chapters": {"writable": 1, "weak": 0, "blocked": 0},
+                                                       "reasons": {}}}
     r = rc.reconcile(d, sup, "电力", "CN", _clauses, FWS, rules, lambda ref: dom[ref[:3]])
     assert (r["defined"], r["writable"], r["rate"]) == (2, 1, 50)
     assert r["cells"]["MON"] == {"status": "blocked", "ok": 0, "weak": 0, "missing": 1,
-                                "chapters": {"writable": 0, "weak": 0, "blocked": 1}}
+                                "chapters": {"writable": 0, "weak": 0, "blocked": 1}, "reasons": {"none": 1}}
+    # A137：格子角标原因换页面键（没有 / 过时 / 不可信），灰格不带
+    assert rc._chapter_counts({**r["cells"]["MON"], "chapters": {"blocked": 1}}) == {
+        "writable": 0, "weak": 0, "blocked": 1, "reasons": {"missing": 1}}
+    assert rc._chapter_counts({"status": "grey"}) == {"undefined": 1}
     # A64 抽屉字段：由同一份对账结果换算（依据条款清单 n/m、槽位层名、去补入口、原因计数）
     ctx = {"industry": "电力", "jurisdiction": "CN", "chapters": [
         {"chapter": c["chapter"], "title": c["title"], "status": c["status"], "slots": [rc._explain(x) for x in c["slots"]]}
@@ -235,7 +240,7 @@ def test_repo_config_runs_and_overview_shape():
 def test_page_helpers():
     assert rc.region_code("中国大陆") == "CN" and rc.region_code("CN") == "CN" and rc.region_code(None) is None
     assert rc._chapter_counts({"status": "grey"}) == {"undefined": 1}
-    assert rc._chapter_counts({"status": "weak", "chapters": {"weak": 2, "writable": 1}}) ==         {"writable": 1, "weak": 2, "blocked": 0}
+    assert rc._chapter_counts({"status": "weak", "chapters": {"weak": 2, "writable": 1}}) ==         {"writable": 1, "weak": 2, "blocked": 0, "reasons": {}}
     t = rc._page_trend({"points": [
         {"date": "2031-06-01", "rules_version": "r1", "rules_changed": False, "products": {"A": {"rate": 40}, "B": {"rate": 60}}},
         {"date": "2031-07-01", "rules_version": "r2", "rules_changed": True, "products": {"A": {"rate": 60}, "B": {"rate": 70}}},
@@ -325,7 +330,9 @@ def test_page_contract_real_slots(product: str, industry: str):
     assert [r["product"] for r in ov["cells"]] == [product] and len(ov["domains"]) == 12
     counts = ov["cells"][0]["domains"]
     assert set(counts) == {d["key"] for d in ov["domains"]}
-    assert all(set(c) <= {"writable", "weak", "blocked", "undefined"} for c in counts.values())
+    assert all(set(c) <= {"writable", "weak", "blocked", "undefined", "reasons"} for c in counts.values())
+    assert all(set(c.get("reasons", {})) <= {"missing", "stale", "untrusted"} for c in counts.values())   # A137 角标
+    assert ov["cells"][0]["rate"] is None or 0 <= ov["cells"][0]["rate"] <= 100                         # A137 行头可写率
     assert any("undefined" not in c for c in counts.values())                 # 新格式槽位已定义，不是整行灰
     for k in ("recent_writable_rate", "writable_rate", "defined_rate"):
         assert ov[k] is None or 0 <= ov[k] <= 100

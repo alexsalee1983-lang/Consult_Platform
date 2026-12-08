@@ -232,3 +232,74 @@ def test_stale_record_rejudged_in_place(model):  # noqa: F811
         recs = db.scalars(select(KbReview).where(KbReview.version_id == v.id,
                                                  KbReview.review_role == control_link.ROLE)).all()
         assert len(recs) == 1 and recs[0].decision == "approve" and item.control_ids == [soc]
+
+
+def test_pool_entries_and_admin_links_item_from_candidates():
+    """#911：待挂载池卡点开要能逐条确认挂哪个控制项（知识管理员、知识专家），挂上后出池，审计不记标题。"""
+    x, y = _codes()[-5], _codes()[-6]
+    key = _flagged([(x, "中"), (y, "低")])
+    admin = create_user(("knowledge_admin",))
+    c = logged_in_client(app, admin)
+    try:
+        body = c.get("/api/kb/health/link-pool").json()
+        e = next(e for e in body["entries"] if e["doc_id"] == _doc(key))
+        assert e["candidates"] == [x, y] and e["title"] and "version_id" in e
+        vid = e["version_id"]
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": []}).status_code == 422
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": ["SOC.GONE.99"]}).status_code == 422
+        assert c.post("/api/kb/health/link-pool/items/999999", json={"control_ids": [x]}).status_code == 404
+        r = c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": [y]})
+        assert r.status_code == 200 and r.json()["control_ids"] == [y]
+        assert all(e["doc_id"] != _doc(key) for e in c.get("/api/kb/health/link-pool").json()["entries"])
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": [y]}).status_code == 404
+    finally:
+        c.__exit__(None, None, None)
+    with SessionLocal() as db:
+        it = db.scalar(select(KbItem).where(KbItem.import_key == key))
+        assert it.control_ids == [y]
+        assert db.scalar(select(KbItemLabel.source).where(KbItemLabel.item_id == it.id,
+                                                          KbItemLabel.kind == "control")) == "manual"
+        a = db.scalars(select(AuditLog).where(AuditLog.action == link_pool.LINK_ACTION)
+                       .order_by(AuditLog.id.desc())).first()
+        assert a.result == "allowed" and it.versions[-1].title not in a.detail
+    other = create_user(("consultant",))
+    c = logged_in_client(app, other)
+    try:
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": [y]}).status_code == 403
+    finally:
+        c.__exit__(None, None, None)
+
+
+def test_expert_pool_only_own_products():
+    """#911 / v4 F15：知识专家可进待挂载池，但只列、只能挂本专业（专家档案里的产品）；没填档案不限；管理员看全部。"""
+    from app.models import KbExpertProfile
+    x = _codes()[-7]
+    soc = _flagged([(x, "中")])
+    ire = _published(product="IRE")
+    with SessionLocal() as db:
+        item = db.scalar(select(KbItem).where(KbItem.import_key == ire))
+        db.add(KbReview(version_id=item.current_version_id, reviewer=control_link.REVIEWER,
+                        review_role=control_link.ROLE, decision="flag", comment="测试",
+                        findings={"linked": [], "candidates": [{"id": x, "confidence": "中"}]}))
+        db.commit()
+    expert = create_user(("knowledge_expert",))
+    with SessionLocal() as db:
+        db.add(KbExpertProfile(username=expert[0], products=["IRE"], industries=[]))
+        db.commit()
+    c = logged_in_client(app, expert)
+    try:
+        es = c.get("/api/kb/health/link-pool").json()["entries"]
+        docs = {e["doc_id"] for e in es}
+        assert _doc(ire) in docs and _doc(soc) not in docs and {e["product"] for e in es} == {"IRE"}
+        with SessionLocal() as db:
+            vid = db.scalar(select(KbItem.current_version_id).where(KbItem.import_key == soc))
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": [x]}).status_code == 404
+    finally:
+        c.__exit__(None, None, None)
+    free = create_user(("knowledge_expert",))
+    c = logged_in_client(app, free)
+    try:
+        docs = {e["doc_id"] for e in c.get("/api/kb/health/link-pool").json()["entries"]}
+        assert {_doc(ire), _doc(soc)} <= docs
+    finally:
+        c.__exit__(None, None, None)
