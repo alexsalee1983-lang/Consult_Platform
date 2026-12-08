@@ -9,6 +9,7 @@ import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
 import Closeout from "../components/Closeout.jsx";
+import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
@@ -633,6 +634,7 @@ export function SettingsPage({ code }) {
       )}
       <Members code={p.code} />
       <FieldMatrix code={p.code} />
+      <ClientTemplate code={p.code} />
       <Retention p={p} onChange={load} />
       <Closeout p={p} onChange={load} />
     </>

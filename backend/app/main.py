@@ -36,6 +36,7 @@ from .api import consultant_aids   # 四期 A32
 from .api import contract_checks as contract_checks_api   # 四期 A40
 from .api import acceptance_check as acceptance_check_api   # 六期 A119
 from .api import client_docs as client_docs_api   # 四期 A42
+from .api import doc_templates as doc_templates_api   # 六期 A168 公司模板审批与客户模板
 from .api import comments as comments_api   # 五期 A22
 from .api import disposal as disposal_api   # 六期 A120
 from .core import audit as core_audit
@@ -153,5 +154,6 @@ app.include_router(component_return.router)
 app.include_router(contract_checks_api.router)
 app.include_router(acceptance_check_api.router)
 app.include_router(client_docs_api.router)
+app.include_router(doc_templates_api.router)
 app.include_router(comments_api.router)
 app.include_router(disposal_api.router)
