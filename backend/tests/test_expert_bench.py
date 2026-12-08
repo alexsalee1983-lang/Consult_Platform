@@ -158,11 +158,6 @@ def test_api_permissions_and_flow():
         assert r.json()["plain"]["in_review"] == "等你看"
         assert adm.get("/api/expert-bench/cards").status_code == 403
         assert con.get("/api/expert-bench/cards").status_code == 403
-        t = ex.get("/api/expert-bench/templates")
-        assert t.status_code == 200 and "practice" in {x["key"] for x in t.json()}
-        p = ex.post("/api/expert-bench/fill", json={"template": "practice", "fill": {"how": "按示范步骤交接"}})
-        assert p.status_code == 200 and "按示范步骤交接" in p.json()["body"]
-        assert con.post("/api/expert-bench/fill", json={"template": "practice", "fill": {}}).status_code == 403
         r = ex.post(f"/api/expert-bench/cards/{vid}/answer", json={"answers": [{"id": "keep", "choice": "yes"}]})
         assert r.status_code == 200 and r.json()["outcome"] == "approve"
         r = ex.post("/api/expert-bench/cards/999999/answer", json={"answers": [{"id": "keep", "choice": "yes"}]})

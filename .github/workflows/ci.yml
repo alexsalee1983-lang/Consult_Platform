@@ -132,23 +132,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: 生成 .env（测试账号每次随机生成，不写死口令）
-        run: |
-          cp .env.example .env
-          sed -i '/^MINIO_SECRET_KEY=$/d; /^MINIO_KMS_SECRET_KEY=$/d; /^TOTP_KEYS=$/d; /^KB_POSTGRES_PASSWORD=/d; /^APP_POSTGRES_PASSWORD=/d' .env   # 下面随机生成
-          python3 - >> .env <<'PY'
-          import base64, secrets
-          print("TEST_ACCOUNT_USERNAME=ci-smoke")
-          print("TEST_ACCOUNT_PASSWORD=Ci1!" + secrets.token_urlsafe(18))
-          print("TEST_ACCOUNT_TOTP_SECRET=" + base64.b32encode(secrets.token_bytes(20)).decode())
-          print("MINIO_SECRET_KEY=" + secrets.token_urlsafe(30))
-          print("MINIO_KMS_SECRET_KEY=ci-key:" + base64.b64encode(secrets.token_bytes(32)).decode())
-          print("TOTP_KEYS=ci1:" + base64.b64encode(secrets.token_bytes(32)).decode())
-          print("GRAFANA_ADMIN_PASSWORD=" + secrets.token_urlsafe(18))
-          print("KB_POSTGRES_PASSWORD=" + secrets.token_hex(16))
-          print("APP_POSTGRES_PASSWORD=" + secrets.token_hex(16))
-          PY
-          # 接模拟模型（OpenAI 兼容），走网关的真实 HTTP 路径：重试、流式、可用性检查、用量计量
-          sed -i 's|^LLM_BASE_URL=.*|LLM_BASE_URL=http://mock-llm:8000/v1|' .env
+        run: bash scripts/ci_env.sh
       - run: docker compose --profile mock-llm up -d --build
       - name: 等待服务就绪
         run: |
@@ -411,6 +395,28 @@ jobs:
         run: docker compose --profile mock-llm --profile monitoring logs --no-color | tail -200
       - if: always()
         run: docker compose --profile mock-llm --profile monitoring down -v
+
+  # 六期 G9：旧库升级迁移检查。与 compose 并行、不等其他 job，不拉长关键路径；只在 PR 上跑。
+  # base 版本起整套灌虚拟数据 → 切 PR 版本升级两条迁移链 → 新增迁移降回再升回 → 数据保留 → 冒烟（scripts/ci_upgrade_check.sh）
+  upgrade:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 要检出 PR 的 base 提交
+      - name: 生成 .env（测试账号每次随机生成，不写死口令）
+        run: bash scripts/ci_env.sh
+      - name: 旧库升级迁移检查（base 版本灌数据 → PR 版本升级、新增迁移往返 → 冒烟）
+        run: bash scripts/ci_upgrade_check.sh "${{ github.event.pull_request.base.sha }}" /tmp/upgrade-check
+      - name: 上传旧库升级检查日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-check-logs
+          path: /tmp/upgrade-check/
+          if-no-files-found: ignore
 
   # 安全扫描：发现任何已知漏洞或疑似密钥即失败。误报的处理办法见 docs/安全扫描.md。
   security:

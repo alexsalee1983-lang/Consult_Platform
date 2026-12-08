@@ -89,7 +89,7 @@ export default function InterviewPlan({ code }) {
         <button className={tab === "outline" ? "on" : ""} onClick={() => setTab("outline")}>提纲 {outline?.counts?.roles ?? ""}</button>
       </div>
       {msg.err && <div className="err sub">{msg.err}</div>}
-      {msg.ok && <div className="sub" style={{ color: "var(--ok)" }}>{msg.ok}</div>}
+      {msg.ok && <div className="sub ok-msg">{msg.ok}</div>}
 
       {tab === "schedule" && (
         <>
@@ -152,7 +152,7 @@ export default function InterviewPlan({ code }) {
 
       {tab === "outline" && (
         <>
-          {!outline?.cards?.length && <div className="sub">还没有提纲：产品角色模板和 D2 议程就绪后自动生成。</div>}
+          {!outline?.cards?.length && <div className="sub">还没有提纲：产品角色模板和调研包议程就绪后自动生成。</div>}
           {(outline?.cards || []).map((c) => (
             <div key={c.role} className="pnl pad" aria-label={`提纲 ${c.role}`} style={{ gap: 4 }}>
               <div className="sb">

@@ -39,6 +39,7 @@ from .conflict_rules import _CODE_YEAR, _PAREN
 
 MAPPINGS_FILE = Path("knowledge") / "controls" / "mappings_v0.yaml"
 CATALOG_FILE = Path("knowledge") / "controls" / "v0.yaml"
+_OWN_SECTION = re.compile(r"\A\s*#{1,6}[^\n]*?(?<![\d./-])(\d{1,2}(?:\.\d{1,2}){0,4})[ \t]+\S")
 _CODE_HEAD = re.compile(r"^((?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d+(?:\.\d+)?)")
 
 
@@ -100,6 +101,13 @@ def suggest(title: str, body: str, *, ref_document: str = "", ref_code: str = ""
     for text in (title, body):
         for doc, _, part in citations.find(text or "", ref_document, ref_code):
             for c, w in idx.get((doc_key(doc), part), {}).items():
+                found[c] = max(found.get(c, 0), w)
+    # #855：非国标文件按章节切（应急预案等），按正文首个标题的章节号挂，子节也挂上级章节（4.2.1 → 4.2、4）
+    m = _OWN_SECTION.search(body or "")
+    if m and ref_document and not citations._is_code(ref_code or ref_document):
+        nums = m.group(1).split(".")
+        for i in range(len(nums), 0, -1):
+            for c, w in idx.get((doc_key(ref_document), ".".join(nums[:i])), {}).items():
                 found[c] = max(found.get(c, 0), w)
     if product and product != "GEN":
         found = {c: w for c, w in found.items() if c.split(".", 1)[0] == product}

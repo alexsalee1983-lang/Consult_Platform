@@ -78,7 +78,7 @@ test("A84 补充：超出每人上限的知识卡只给一行“另有 X 条已�
   expect(c.querySelectorAll('li[aria-label="任务卡"]')).toHaveLength(3);
 });
 
-test("六期 #919：签署卡“去处理”进交付件时带上从任务进入的标记，别的卡链接不变", async () => {
+test("六期 我的项目去确认块：签署卡“去处理”进交付件时带上从任务进入的标记，别的卡链接不变", async () => {
   stub.myTasks = () => Promise.resolve({ ...MINE, tasks: [
     { ...TASKS[0], link: "/project/BANK-A/deliverables/D4" }, { ...TASKS[1], link: "/kb/poison?id=2" }] });
   const c = await render("/my-tasks");

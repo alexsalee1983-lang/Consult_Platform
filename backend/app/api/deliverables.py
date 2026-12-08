@@ -396,7 +396,7 @@ def export_deliverable(code: str, dcode: str, format: str = Query(default="docx"
     r = _export_file(db, user, p, d, format)
     mod = export_pptx if format == "pptx" else export_svc
     return Response(r.data, media_type=mod.MIME, headers={
-        "Content-Disposition": f"attachment; filename=\"{p.code}-{d.code}.{format}\"; filename*=UTF-8''{quote(r.filename)}",
+        "Content-Disposition": f"attachment; filename=\"{p.code}-deliverable.{format}\"; filename*=UTF-8''{quote(r.filename)}",
         "X-Export-Id": r.export_id, "Cache-Control": "no-store"})
 
 
