@@ -197,6 +197,7 @@ class Task:
     priority: float = 0.0
     count: int = 1                                     # 五期 A93：一张卡代表几条（同批次知识待办聚合）
     batch: str = ""                                    # 知识待办所属入库批次（KbVersion.batch_key）
+    refs: tuple[int, ...] = ()                         # 六期 A173：聚合卡代表的各条 ref_id（抽检卡弹框逐条判）
     tab: str = ""                                      # 审批队列页签，聚合卡的链接用
     projects: tuple[int, ...] = ()                     # #791：引用到该条目的在办项目（只用于计数，不外露代号）
     demand: int = 0                                    # #791：知识缺口有几个在做或即将开工的项目要用
@@ -462,7 +463,7 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
             kind=kind, ref_id=rows[0].ref_id, title=f"批次 {batch} · {len(rows)} 条{GROUP_KINDS[kind]}",
             link=f"/kb/review?tab={tab}&batch={batch}", impact=max(t.impact for t in rows),
             uncertainty=max(t.uncertainty for t in rows), created_ts=min(t.created_ts for t in rows),
-            count=len(rows), batch=batch, tab=tab, projects=tuple(sorted({p for t in rows for p in t.projects})),
+            count=len(rows), batch=batch, tab=tab, refs=tuple(t.ref_id for t in rows), projects=tuple(sorted({p for t in rows for p in t.projects})),
             situation=f"同一入库批次的 {len(rows)} 条知识条目{GROUP_KINDS[kind]}",
             impact_text=f"涉及 {len(rows)} 条知识条目")
         for t in rows[1:]:
