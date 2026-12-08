@@ -531,3 +531,40 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .confirm-dlg .col { display: flex; flex-direction: column; gap: 4px; }
 .confirm-ok:not(:disabled) { border-color: var(--crim); color: var(--crim); }
 .confirm-ok:disabled { opacity: .5; }
+
+/* 六期 A143 指标看板与质量事件（示意 54）：小图、红线灯、四格、等级计数、八步进度条 */
+.spark { display: block; height: auto; }
+.f-none { flex: none; }
+.spark-na { height: 30px; }
+.chart-legend { display: flex; flex-direction: column; gap: 2px; }
+.chart-legend .sub { color: var(--tx2); }
+.chart-legend i { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-1); margin-right: 6px; }
+.ind-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ind-top { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 12px; }
+.ind-quad { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.ind-north { min-width: 110px; }
+.ind-big { font-size: var(--fs-1); line-height: 1; display: block; }
+.ind-mid { font-size: var(--fs-2); }
+.ind-minis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ind-mini { background: var(--s2); border-radius: var(--r-1); padding: 6px 8px; }
+.ind-mini b { display: block; font-size: var(--fs-3); }
+.ind-sep { border-top: 1px solid var(--ln); padding-top: 6px; }
+.ind-na { border: 1px dashed var(--ln2); border-radius: var(--r-2); padding: 8px 12px; }
+.ind-sum { cursor: pointer; color: var(--tx2); }
+.tx2 { color: var(--tx2); }
+.light { display: flex; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--ln); text-decoration: none; }
+.light i { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--tx3); }
+.light[data-light="ok"] i { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.light[data-light="bad"] i { background: var(--crim); box-shadow: 0 0 8px var(--crim); }
+.light b { display: block; color: var(--tx); }
+.light[data-light="bad"] b { color: var(--crim); }
+.qi-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.2fr); gap: 12px; }
+.qi-n { font-size: var(--fs-1); line-height: 1.1; display: block; color: var(--tx); }
+.qi-box.hot .qi-n, .qi-box.hot .sub { color: var(--crim); }
+.qi-box.hot[data-level="P1"] { border-color: var(--crim); background: var(--crim-d); }
+.steps { display: inline-flex; gap: 3px; vertical-align: middle; }
+.steps i { width: 16px; height: 6px; border-radius: var(--r-1); background: var(--s3); }
+.steps i[data-step="d"] { background: var(--ok); }
+.steps i[data-step="c"] { background: var(--cyan); }
+.steps i[data-step="late"] { background: var(--crim); }
+@media (max-width: 1000px) { .ind-top, .qi-board { grid-template-columns: minmax(0, 1fr); } }
