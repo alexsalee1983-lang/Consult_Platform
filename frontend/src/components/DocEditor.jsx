@@ -30,7 +30,7 @@ const theme = EditorView.theme({
 }, { dark: true });
 
 const highlight = HighlightStyle.define([
-  { tag: tags.heading, color: "var(--amber)", fontWeight: "700" },
+  { tag: tags.heading, color: "var(--tx)", fontWeight: "700" },
   { tag: tags.strong, fontWeight: "700" },
   { tag: tags.emphasis, fontStyle: "italic" },
   { tag: [tags.link, tags.url], color: "var(--cyan)" },

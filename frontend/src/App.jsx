@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
-import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
+import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
 import { Loading } from "./components/common.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
@@ -144,7 +144,7 @@ export default function App() {
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
-          <Route path="/kb/batches" element={<Ops><KbBatches /></Ops>} />
+          <Route path="/kb/batches" element={<RequireKbAdmin><Ops><KbBatches /></Ops></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><Ops><KbSources /></Ops></RequireKnowledge>} />
           <Route path="/kb/poison" element={<Ops><KbPoison /></Ops>} />
           <Route path="/kb/ops" element={<Navigate to="/kb/sources" replace />} />
@@ -155,6 +155,7 @@ export default function App() {
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
+        <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />
         <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
         <Route path="/admin/users" element={<RequireSysAdmin><Admin><Users /></Admin></RequireSysAdmin>} />
         <Route path="/admin/models" element={<RequireSysAdmin><Admin><Models /></Admin></RequireSysAdmin>} />

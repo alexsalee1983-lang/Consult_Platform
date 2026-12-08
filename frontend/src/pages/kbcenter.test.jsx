@@ -58,7 +58,7 @@ test("A142 系统块按角色列页面（取消运行与审计中转）", () => 
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(labels(["consultant"])).toEqual([]);
   expect(labels(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件"]);
-  expect(labels(["security_auditor"])).toEqual(["审计日志"]);
+  expect(labels(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）"]);   // A166 审计员只读
   expect(labels(["knowledge_admin"])).toEqual(["知识运营"]);   // 来源与采集 · 入库批次 · 投毒处置 · 运营指标 四页签
   expect(labels(["knowledge_expert"])).toEqual([]);   // 疑似投毒在条目上报告
 });

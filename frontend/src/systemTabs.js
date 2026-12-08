@@ -28,6 +28,8 @@ export const SYSTEM_PAGES = [
   { to: "/quality-incidents", label: "质量事件", show: (u) => has(u, "project_lead") },
   { to: "/kb/sources", label: "知识运营", show: (u) => has(u, "knowledge_admin") },
   { to: "/audit", label: "审计日志", show: (u) => has(u, "security_auditor") },
+  // 六期 A166：安全审计员只读资料删除（份数、确认人、确认书编号），不能确认
+  { to: "/audit/deletions", label: "资料删除（只读）", show: (u) => has(u, "security_auditor") },
   { to: "/admin/users", label: "平台管理", show: (u) => has(u, "sys_admin") },
 ];
 
