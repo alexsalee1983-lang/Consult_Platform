@@ -37,6 +37,7 @@ from ..core.db import get_db
 from ..core.permissions import require_business
 from ..kb import ask as kb_ask
 from ..kb import autopublish, citations, labels
+from ..kb import cite_archive
 from ..kb import meta as kb_meta
 from ..kb import refs as kb_refs
 from ..kb import review as rv
@@ -407,6 +408,43 @@ def _knowledge_only(db: Session, user: User) -> None:
         raise HTTPException(403, "只有知识专家、知识管理员能查看")
 
 
+class ArchiveIn(BaseModel):
+    doc_ids: list[str] = Field(min_length=1, max_length=500)
+
+
+def _archive_err(e: cite_archive.ArchiveError) -> HTTPException:
+    return HTTPException(e.status, str(e))
+
+
+@router.get("/archive/candidates")
+def archive_candidates(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 B80：180 天零引用的归档候选（知识专家、知识管理员可看，知识管理员按批确认）。"""
+    _knowledge_only(db, user)
+    return {"days": cite_archive.ARCHIVE_DAYS, "items": cite_archive.candidates(db)}
+
+
+@router.get("/archive")
+def archive_list(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    _knowledge_only(db, user)
+    return {"items": cite_archive.archived(db)}
+
+
+@router.post("/archive")
+def archive_confirm(body: ArchiveIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    try:
+        return cite_archive.confirm(db, user, body.doc_ids)
+    except cite_archive.ArchiveError as e:
+        raise _archive_err(e) from e
+
+
+@router.post("/archive/{doc_id}/restore")
+def archive_restore(doc_id: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    try:
+        return cite_archive.restore(db, user, doc_id)
+    except cite_archive.ArchiveError as e:
+        raise _archive_err(e) from e
+
+
 @router.get("/review-queue", response_model=VersionPage)
 def review_queue(limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0),
                  batch: str = Query("", max_length=64),
@@ -459,11 +497,12 @@ def _search_error(e: kb_search.SearchError):
 
 @router.get("/search")
 def search(q: str = Query("", max_length=500), layer: str = "", product: str = "", stage: str = "",
-           doc_type: str = "", limit: int = Query(8, ge=1, le=20), db: Session = Depends(get_db),
-           user: User = Depends(current_user)) -> dict:
+           doc_type: str = "", limit: int = Query(8, ge=1, le=20), archived: bool = False,
+           db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     try:
         return kb_search.search(db, user, q, layer=layer, product=product, stage=stage, doc_type=doc_type,
-                                limit=limit, source="user")     # #905：顾问本人检索才进需求发现
+                                limit=limit, source="user",      # #905：顾问本人检索才进需求发现
+                                include_archived=archived)       # 六期 B80：默认不含已归档条目
     except kb_search.SearchError as e:
         raise _search_error(e) from e
 
@@ -554,6 +593,7 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)) -> 
     out = {
         **kbmap.overview(db, [(item, v) for item, v in rows], month_ago),
         "feedback": kb_feedback.health(db),        # 四期 A17：顾问反馈进知识健康
+        "archive": cite_archive.summary(db),       # 六期 B80：180 天零引用归档候选与已归档数（不判红绿）
         "calibration": calibration.summary(db),    # 五期 B32：专家与 Agent 一致率
         "published": len(rows),
         "by_source": by_source,

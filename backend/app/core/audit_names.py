@@ -18,7 +18,7 @@ PREFIXES: list[tuple[str, str]] = [
     ("plan.", "计划"), ("gap.", "差距判断"), ("analysis.", "分析"), ("tradeoff.", "取舍建议"),
     ("acceptance.", "验收"), ("kickoff_pack.", "启动包"), ("outputs.", "阶段产出"), ("post_interview.", "访谈后补问"),
     ("conversation.", "顾问对话"), ("chat.", "顾问对话"), ("profile.", "个人设置"), ("storage.", "对象存储"),
-    ("agent_activity.", "Agent 运行"), ("b46.", "静默萃取"), ("loadtest.", "压测"), ("system.", "系统自检"),
+    ("agent_activity.", "Agent 运行"), ("b46.", "静默萃取"), ("b51.", "知识修订"), ("loadtest.", "压测"), ("system.", "系统自检"),
 ]
 
 # 结果取值：(值, 中文, 色调)。色调一色一义：ok=已完成/已通过（绿）、danger=阻断/越权（红）、warn=出错（琥珀）、muted=过程状态。
@@ -114,6 +114,8 @@ NAMES: dict[str, str] = {
     "kb.poison_corroborate": "投毒佐证", "kb.poison_decide": "投毒处置决定", "kb.poison_notice": "投毒通报",
     "kb.poison_open": "立投毒事件", "kb.poison_propose": "投毒处置提议", "kb.practice_decide": "公司做法认可",
     "kb.prereview": "预审", "kb.publish": "发布条目", "kb.recheck_mark": "标记待复查", "kb.reconfirm": "复核条目",
+    "kb.archive": "归档条目", "kb.archive_restore": "恢复归档条目", "kb.pool_link": "待挂载池挂载",
+    "kb.review_date_rebase": "复审日期重排", "b51.revision_monthly": "知识修订月报",
     "kb.ref_check": "依据核对", "kb.reg_lifecycle": "法规生命周期", "kb.retire": "下线条目", "kb.review": "审核条目",
     "kb.review_backfill": "补记审核", "kb.rule_calibration": "规则校准", "kb.rule_change": "规则变更审批",
     "kb.sample": "抽检", "kb.search": "知识检索", "kb.sign_calibration": "签字校准", "kb.slot_change": "槽位变更",
@@ -139,6 +141,7 @@ NAMES: dict[str, str] = {
     "project.consent.revoke": "撤回客户同意", "project.contract_card": "合同卡", "project.contract_card.extract": "合同卡抽取",
     "project.contract_card.save": "保存合同卡", "project.contract_card.upload": "上传合同", "project.contract_minutes": "合同会议纪要",
     "project.create": "立项", "project.field_edit": "编辑项目字段", "project.delete": "删除项目", "project.deletion.cancel": "撤销删除申请",
+    "project.deletion.view": "查看删除记录", "project.deletion.export": "导出删除记录",
     "project.deletion.confirm": "确认资料删除", "project.deletion.done": "资料删除完成", "project.deletion.request": "申请资料删除",
     "project.document": "项目资料", "project.document.local_only": "资料仅存本地", "project.early_start.approve": "批准提前开工",
     "project.evidence": "项目证据", "project.evidence.delete": "删除证据", "project.evidence.rename": "重命名证据",
