@@ -1,18 +1,20 @@
 """后台任务 worker：python -m app.worker（docker compose 的 worker 服务）。
 
 循环：领取到期任务 → 执行 → 没有任务时在 Redis 上等唤醒信号（最多 POLL_SECONDS 秒，Redis 不可用就睡眠后轮询）。
-- 心跳：每轮写 Redis 键 worker:heartbeat:<编号>（30 秒过期，/api/health 据此显示 worker 是否在线），
-  并更新本地文件 /tmp/worker.alive 的时间（容器健康检查用，不依赖 Redis）。
+- 心跳：独立线程每 HEARTBEAT_INTERVAL 秒写 Redis 键 worker:heartbeat:<编号>（30 秒过期，/api/health 据此显示 worker 是否在线），
+  并更新本地文件 /tmp/worker.alive 的时间（容器健康检查用，不依赖 Redis）；长任务执行期间心跳照常续（#1031）。
+- 启动后先等 STARTUP_GRACE_SECONDS 秒（环境变量 WORKER_STARTUP_GRACE，默认 120）再做每日、每周、复查扫描，
+  它们排的长任务（如 kb.trial_calibration）不占启动后第一个任务窗口，用户任务先领（#1031）。
 - 收到 SIGTERM / SIGINT 时做完当前任务再退出。
 - 每 SCAN_SECONDS 秒扫描一次到期项目，自动发起删除申请（app/project/deletion.py）；
   推进客户自评包的到期提醒与逾期升级（app/project/selfeval.py，四期 E3②）。
-- 每 DAILY_SECONDS 秒（启动时先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）、
+- 每 DAILY_SECONDS 秒（启动宽限期后先做一次）排每日自检、停用长期未登录的账号（app/services/ops.py，二期 C5）、
   排候选影子期晋级任务 kb.candidate_promote（app/kb/candidate.py，三期 B24①）；
   按日期切换依据现行状态（app/kb/reg_lifecycle.py，三期 B26）；存当天知识健康快照（app/kb/health_snapshot.py，六期 B56）并按需排每月知识建设计划（app/kb/month_plan.py，六期 B50），存前导入控制项目录、按条款补挂控制项（app/kb/controls.py、control_link.py，#744），
   KB_CONTROL_LINK_AGENT 打开时再排 Agent 按清单判断挂接的分批任务 kb.control_link_agent；
   本月还没做人改动回流月度汇总就排 b51.revision_monthly（app/kb/revision_monthly.py，六期 B51）。
 - 每 RECHECK_SECONDS 秒扫描一次交付件里的知识引用，标记使用反馈待复查（app/kb/recheck.py，二期 B13）。
-- 每 WEEKLY_SECONDS 秒（启动时先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
+- 每 WEEKLY_SECONDS 秒（启动宽限期后先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
 - 不做数据库迁移（由 backend 启动时完成），compose 里 worker 在 backend 健康后才启动。
 """
 from __future__ import annotations
@@ -21,6 +23,7 @@ import logging
 import os
 import signal
 import socket
+import threading
 import time
 from pathlib import Path
 
@@ -37,6 +40,8 @@ DAILY_SECONDS = 86400      # 每日自检、长期未登录停用（二期 C5 O5
 RECHECK_SECONDS = 86400    # 使用反馈待复查扫描间隔（二期 B13，app/kb/recheck.py）
 WEEKLY_SECONDS = 7 * 86400  # 知识缺口池每周计划（三期 B25②）
 HEARTBEAT_TTL = 30
+HEARTBEAT_INTERVAL = 10    # 心跳线程间隔，小于 TTL 的一半
+STARTUP_GRACE_SECONDS = int(os.environ.get("WORKER_STARTUP_GRACE", "120"))  # 启动后多久再做每日/每周/复查扫描
 HEARTBEAT_PREFIX = "worker:heartbeat:"
 ALIVE_FILE = Path(os.environ.get("WORKER_ALIVE_FILE", "/tmp/worker.alive"))  # nosec B108  容器内存活标记，不含数据
 
@@ -67,6 +72,19 @@ def heartbeat(r, wid: str) -> None:
             r.set(HEARTBEAT_PREFIX + wid, int(time.time()), ex=HEARTBEAT_TTL)
         except Exception:  # noqa: BLE001  Redis 暂时不可用：任务照常执行，健康检查会显示 worker 状态未知
             pass
+
+
+def start_heartbeat(r, wid: str, interval: float = HEARTBEAT_INTERVAL) -> threading.Event:
+    """起心跳线程（守护线程），返回停止信号；主循环在跑长任务时心跳照常续（#1031）。"""
+    stop = threading.Event()
+
+    def _loop() -> None:
+        while not stop.is_set():
+            heartbeat(r, wid)
+            stop.wait(interval)
+
+    threading.Thread(target=_loop, name="worker-heartbeat", daemon=True).start()
+    return stop
 
 
 def online_workers() -> int:
@@ -377,9 +395,14 @@ def main() -> None:
     r = _redis()
     log.info("worker %s 启动，任务种类：%s", wid, ", ".join(jobs.registered()))
     metrics.start_server(get_settings().metrics_port)
-    last_scan = last_daily = last_recheck = last_weekly = None
+    hb_stop = start_heartbeat(r, wid)
+    last_scan = None
+    # 每日、每周、复查扫描延后到启动宽限期之后（#1031）：把“上次做的时间”往前推到宽限期结束时正好到期
+    start = time.monotonic()
+    last_daily = start - DAILY_SECONDS + STARTUP_GRACE_SECONDS
+    last_weekly = start - WEEKLY_SECONDS + STARTUP_GRACE_SECONDS
+    last_recheck = start - RECHECK_SECONDS + STARTUP_GRACE_SECONDS
     while not _stop:
-        heartbeat(r, wid)
         if last_scan is None or time.monotonic() - last_scan >= SCAN_SECONDS:
             last_scan = time.monotonic()
             _sync_runtime_config()
@@ -389,13 +412,13 @@ def main() -> None:
             _scan_reconfirm()
             _auto_flow()
             _verify_audit()
-        if last_daily is None or time.monotonic() - last_daily >= DAILY_SECONDS:
+        if time.monotonic() - last_daily >= DAILY_SECONDS:
             last_daily = time.monotonic()
             _daily()
-        if last_weekly is None or time.monotonic() - last_weekly >= WEEKLY_SECONDS:
+        if time.monotonic() - last_weekly >= WEEKLY_SECONDS:
             last_weekly = time.monotonic()
             _weekly()
-        if last_recheck is None or time.monotonic() - last_recheck >= RECHECK_SECONDS:
+        if time.monotonic() - last_recheck >= RECHECK_SECONDS:
             last_recheck = time.monotonic()
             _scan_recheck()
         try:
@@ -409,6 +432,7 @@ def main() -> None:
             _wait(r)
         else:
             log.info("任务完成，状态 %s", status)
+    hb_stop.set()
     if r is not None:
         try:
             r.delete(HEARTBEAT_PREFIX + wid)
