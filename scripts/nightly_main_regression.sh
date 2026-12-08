@@ -11,7 +11,8 @@
 #   NIGHTLY_ENV_FILE    .env 来源（默认 $NIGHTLY_REPO/.env；需含 TEST_ACCOUNT_*，按 .env.example 注释配置）
 #   NIGHTLY_WEB_PORT / NIGHTLY_TLS_PORT / NIGHTLY_BACKEND_PORT   端口（默认 8580 / 8582 / 8581，避开环境 A～D）
 #   NIGHTLY_HEALTH_TIMEOUT  等待整套健康的秒数（默认 450）
-#   COMPOSE_PROFILES    compose 原生配置，例如 .env 接模拟模型时设 mock-llm
+#   NIGHTLY_WORKER_TIMEOUT  整套健康后再等 worker 心跳就绪的秒数（默认 120，#1031）
+#   COMPOSE_PROFILES    compose 原生配置；含 mock-llm 时脚本把 .env 的模型地址强制改为模拟模型（#1031）
 # 退出码：0 通过，1 不通过，3 环境问题未测，4 上一轮还在跑（本轮跳过）。
 set -u
 REPO="${NIGHTLY_REPO:-$HOME/cp-nightly}"
@@ -34,6 +35,7 @@ finish() {  # finish <退出码> <结论>
     docker compose logs --no-color > "$LOGDIR/compose.log" 2>&1
     docker compose down -v --remove-orphans >> "$LOGDIR/down.log" 2>&1
   fi
+  [ -f "$REPO/.env.real" ] && mv -f "$REPO/.env.real" "$REPO/.env"   # 还原 mock_llm_env 改之前的 .env
   echo "每晚回归 $DAY $2；main $RANGE；日志 $LOGDIR"
   exit "$1"
 }
@@ -53,6 +55,22 @@ cd "$REPO" || env_fail "进不了 $REPO"
 ENV_FILE="${NIGHTLY_ENV_FILE:-$REPO/.env}"
 [ -f "$ENV_FILE" ] || env_fail ".env 不存在：$ENV_FILE"
 [ "$ENV_FILE" = "$REPO/.env" ] || cp "$ENV_FILE" "$REPO/.env"
+# >>> mock_llm_env
+# mock_llm_env <.env 路径>（#1031）：COMPOSE_PROFILES 含 mock-llm 时，模型地址强制指向模拟模型，
+# 清掉真实模型的密钥、目录和外部模型开关，不读 .env 里的真实模型配置；不含 mock-llm 时不动。
+# 原文件先留一份 <.env>.real（同目录，不进日志），收尾时 finish 还原。
+mock_llm_env() {
+  case ",${COMPOSE_PROFILES:-}," in *,mock-llm,*) ;; *) return 0 ;; esac
+  local f="$1" k v
+  [ -f "$f.real" ] || cp -p "$f" "$f.real"
+  for kv in "LLM_BASE_URL=http://mock-llm:8000/v1" "LLM_API_KEY=" "LLM_MODEL_CATALOG=" "LLM_EXTERNAL=false"; do
+    k="${kv%%=*}"; v="${kv#*=}"
+    sed -i "/^$k=/d" "$f"
+    printf '%s=%s\n' "$k" "$v" >> "$f"
+  done
+}
+# <<< mock_llm_env
+mock_llm_env "$REPO/.env"
 
 # 1. 拉 origin/main（仓库只用来跑回归，有未提交改动视为环境问题）
 [ -z "$(git status --porcelain --untracked-files=no)" ] || env_fail "$REPO 有未提交改动"
@@ -75,6 +93,7 @@ docker compose up -d --build > "$LOGDIR/up.log" 2>&1 || env_fail "docker compose
 # shellcheck disable=SC1090
 source <(sed -n '/^# >>> wait_healthy/,/^# <<< wait_healthy/p' scripts/pr_test.sh)
 wait_healthy "$BASE" "${NIGHTLY_HEALTH_TIMEOUT:-450}" "$LOGDIR" || env_fail "服务未全部健康（health.log、failed.txt）"
+wait_worker "$BASE" "${NIGHTLY_WORKER_TIMEOUT:-120}" "$LOGDIR" || env_fail "worker 心跳未就绪（worker.log）"
 log "整套健康：项目 $COMPOSE_PROJECT_NAME，端口 $WEB_PORT"
 
 # 3. 冒烟

@@ -121,7 +121,7 @@ export function GroupView({ onChanged }) {
   };
   return (
     <div className="col g8">
-      <div className="sub">按产品与章节分组，补缺口更急的在前（认可后能补上的知识健康缺口，按紧迫度 ÷ 工时）。近期可写率 {d.writable_rate == null ? "暂无" : `${d.writable_rate}%`}。有存疑的不能成批认可，请在“逐条看”里处理。</div>
+      <div className="sub">按产品与章节分组，补缺口更急的在前（认可后能补上的知识健康缺口，按紧迫度 ÷ 工时）。可写率 {d.writable_rate == null ? "暂无" : `${d.writable_rate}%`}。有存疑的不能成批认可，请在“逐条看”里处理。</div>
       {msg && <div className="sub" role="status">{msg}</div>}
       {!d.groups.length && <section className="pnl pad sub">没有要你认可的。</section>}
       {d.groups.map((g) => {
