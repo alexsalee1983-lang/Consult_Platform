@@ -500,8 +500,15 @@ MATRIX = [
     (("GET", "/api/admin/config-registry", None),       (403, 403, 200, 403, 403)),   # G3①：只给系统管理员
     (("GET", "/api/admin/config-registry/runtime/versions", None), (403, 403, 200, 403, 403)),   # G3②
     (("GET", "/api/admin/config-registry/eval-gate", None), (403, 403, 200, 403, 403)),   # 五期 F7
-    (("POST", "/api/admin/config-registry/runtime/versions/999999/confirm", None), (403, 403, 404, 403, 403)),
-    (("POST", "/api/admin/config-registry/runtime/versions/999999/reject", None), (403, 403, 404, 403, 403)),
+    # 六期 C2：运行层二次确认并入负责人审批卡，只给咨询业务负责人；规则与阈值页给知识管理员（提议）和负责人（审批）
+    # （负责人、知识管理员的 200 / 403 在 test_rule_set 里测）
+    (("GET", "/api/settings/rules", None),              (200, 403, 403, 403, 403)),   # 54-v4：项目经理只读可进
+    (("POST", "/api/settings/rules", {"reason": "x", "values": {"reconcile.discovery.window_days": 60}}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/rules/rollback", {"reason": "x", "to_version": 0}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/rules/writable-default", {"reason": "x", "product": "SOC"}), (403, 403, 403, 403, 403)),
+    (("GET", "/api/settings/approvals", None),          (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/approvals/999999/approve", None), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/approvals/999999/reject", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/admin/agent-grants", None),          (403, 403, 200, 403, 403)),
     (("POST", "/api/admin/users", {"username": "matrix_new"}), (403, 403, 201, 403, 403)),
     (("POST", "/api/admin/users/matrix_target/reset-password", None), (403, 403, 200, 403, 403)),

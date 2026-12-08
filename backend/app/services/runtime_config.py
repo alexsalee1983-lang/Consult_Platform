@@ -2,8 +2,9 @@
 
 - 只能改 config_registry.RUNTIME 里登记的键；值按 Settings 字段类型校验。
 - 每次改动是一个版本，必须填理由；审计只记键名和新旧值的哈希，不记值本身。
-- 含 confirm=True 键（切模型、开自动发布、调高自主度）的版本先进 pending，须另一位系统管理员确认后生效，
-  发起人不能确认自己发起的改动（同删除确认的双人规则）；其余版本提交即生效。
+- 含 confirm=True 键（切模型、开自动发布、调高自主度）的版本先进 pending，生成“负责人审批卡”（六期 C2，
+  与规则变更同一种卡，app/services/rule_set.py），咨询业务负责人批准后生效，发起人不能批自己的；其余版本提交即生效。
+- 规则与阈值的改动（键名前缀 rule:）也存在这两张表里，本模块的叠加、回滚、历史都排除它们。
 - 回滚到版本 N：把生效状态恢复成“版本 N 生效后”的样子（N=0 即全部恢复 .env），生成一个新版本，规则同上。
 - 五期 F7：模型、检索参数改动在开了 REGRESSION_GATE 时先跑回归评测（app/services/eval_gate.py），通过才生效或才允许确认。
 - 生效：本进程内把覆盖值写到 get_settings() 上；其他进程（另一台后端、worker）在启动、发起运行、
@@ -23,7 +24,7 @@ from ..core import audit
 from ..core.config import Settings, get_settings
 from ..core.db import utcnow
 from ..models.runtime_config import RuntimeConfigItem, RuntimeConfigVersion
-from . import config_registry, eval_gate
+from . import config_registry, eval_gate, rule_set
 
 PENDING, APPLIED, REJECTED = "pending", "applied", "rejected"
 
@@ -62,7 +63,7 @@ def _overrides(db: Session, upto: int | None = None) -> dict[str, Any]:
     """按版本号叠加 applied 版本（upto 为止），得到 键 → 覆盖值；值为 None 的键表示已恢复默认，不出现在结果里。"""
     q = (select(RuntimeConfigItem.key, RuntimeConfigItem.value)
          .join(RuntimeConfigVersion, RuntimeConfigVersion.id == RuntimeConfigItem.version_id)
-         .where(RuntimeConfigVersion.status == APPLIED)
+         .where(RuntimeConfigVersion.status == APPLIED, ~RuntimeConfigItem.key.like(rule_set.PREFIX + "%"))
          .order_by(RuntimeConfigVersion.id, RuntimeConfigItem.id))
     if upto is not None:
         q = q.where(RuntimeConfigVersion.id <= upto)
@@ -97,6 +98,7 @@ def sync(db: Session) -> None:
     if latest == _synced_version:
         return
     _apply(_overrides(db))
+    rule_set.refresh(db)
     _synced_version = latest
 
 
@@ -105,6 +107,7 @@ def reset_process_state() -> None:
     global _synced_version
     _apply({})
     _defaults.clear()
+    rule_set.reset_process_state()
     _synced_version = -1
 
 
@@ -173,7 +176,7 @@ def decide(db: Session, actor: str, version_id: int, approve: bool) -> RuntimeCo
     if v.status != PENDING:
         raise ConfigError(409, "该改动已处理")
     if v.requested_by == actor:
-        raise ConfigError(403, "发起人不能确认自己发起的改动，请由另一位系统管理员确认")
+        raise ConfigError(403, "发起人不能审批自己发起的改动，请由咨询业务负责人审批")
     items = list(db.scalars(select(RuntimeConfigItem).where(RuntimeConfigItem.version_id == v.id)
                             .order_by(RuntimeConfigItem.id)))
     if approve and eval_gate.gated({i.key for i in items}, v.rollback_to)             and eval_gate.passed_for(db, v.id) not in (eval_gate.PASSED, eval_gate.SKIPPED):
@@ -186,7 +189,9 @@ def decide(db: Session, actor: str, version_id: int, approve: bool) -> RuntimeCo
 
 
 def history(db: Session, limit: int = 100) -> list[dict]:
-    versions = list(db.scalars(select(RuntimeConfigVersion).order_by(RuntimeConfigVersion.id.desc()).limit(limit)))
+    rules = select(RuntimeConfigItem.version_id).where(RuntimeConfigItem.key.like(rule_set.PREFIX + "%"))
+    versions = list(db.scalars(select(RuntimeConfigVersion).where(RuntimeConfigVersion.id.not_in(rules))
+                               .order_by(RuntimeConfigVersion.id.desc()).limit(limit)))
     ids = [v.id for v in versions]
     items: dict[int, list[dict]] = {}
     if ids:

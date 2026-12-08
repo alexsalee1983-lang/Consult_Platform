@@ -95,8 +95,8 @@ def parse_rules(raw: Mapping[str, Any]) -> Rules:
     if not version:
         problems.append("reconcile.version 必填")
     u = r.get("urgency") or {}
-    sev = {str(k): v for k, v in (u.get("severity") or SEVERITY).items()}
-    hours = {str(k): v for k, v in (u.get("hours") or {"依据": 0.25, "方法": 0.5, "实践": 1}).items()}
+    sev = {str(k): v for k, v in {**SEVERITY, **(u.get("severity") or {})}.items()}      # C2：页面只改一项时其余取缺省
+    hours = {str(k): v for k, v in {"依据": 0.25, "方法": 0.5, "实践": 1, **(u.get("hours") or {})}.items()}
     if set(sev) != set(SEVERITY) or not all(isinstance(v, int | float) and v > 0 for v in sev.values()):
         problems.append("reconcile.urgency.severity 应恰为 required、optional、fallback 三项正数")
     elif not (sev["fallback"] <= 1 and sev["optional"] <= sev["required"]):
@@ -127,7 +127,10 @@ def parse_rules(raw: Mapping[str, Any]) -> Rules:
 def load_rules(base: Path | None = None) -> Rules:
     from ..products.config import catalog_dir
 
+    from ..services import rule_set
+
     raw = yaml.safe_load(((base or catalog_dir()) / RULES_FILE).read_text(encoding="utf-8")) or {}
+    raw = rule_set.overlay(raw)                    # 六期 C2：页面改过、负责人批准过的规则值与 r#
     return parse_rules(raw)
 
 
