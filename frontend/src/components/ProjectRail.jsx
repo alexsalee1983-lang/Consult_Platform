@@ -6,6 +6,7 @@ import { Link, NavLink, useLocation } from "react-router";
 import { TIER } from "../api.js";
 import { chainSteps, delivDot, HL_EVENT, progress } from "../cockpit/view.js";
 import { useCockpit } from "../cockpit/useCockpit.js";
+import { RAIL_ICONS } from "../nav.js";
 import Icon from "./Icon.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
@@ -31,22 +32,24 @@ export default function ProjectRail({ code }) {
   let i = 0;
   return (
     <nav className="rail" aria-label="项目导航">
+      {/* 六期 A139：项目栏顶部固定“← 我的项目”，一点回列表 */}
+      <Link className="rail-back" to="/projects" style={{ "--i": i++ }}><span className="lbl">← 我的项目</span></Link>
       <div className="pcard" style={{ "--i": i++ }}>
         <span className="ring" style={{ "--v": ring.pct }} role="img" aria-label={`已签署 ${ring.signed} / ${ring.all}`}>
           <i>{ring.signed}/{ring.all}</i>
         </span>
-        <div style={{ minWidth: 0 }}>
+        <div className="mw0">
           <div className="mono" style={{ fontWeight: 700, color: "var(--tx)" }}>{code}</div>
           <div className="sub" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p?.service || ""}</div>
           {p && <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{tier.label}</span>}
         </div>
       </div>
-      <Link className="it" to="/projects?new=1" style={{ "--i": i++ }}><Icon name="proj" /><span className="lbl">＋ 新建项目</span></Link>
+      <Link className="it" to="/projects?new=1" style={{ "--i": i++ }}><Icon name={RAIL_ICONS.newProject} /><span className="lbl">新建项目</span></Link>
       <NavLink className={cls} to={base} end style={{ "--i": i++ }}>
-        <Icon name="dash" /><span className="lbl">全景</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
+        <Icon name={RAIL_ICONS.cockpit} /><span className="lbl">全景</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
       </NavLink>
       <NavLink className={cls} to={`${base}/kickoff`} style={{ "--i": i++ }} title="启动会前的四件材料与“请您确认”清单">
-        <Icon name="doc" /><span className="lbl">启动包（会前）</span>
+        <Icon name={RAIL_ICONS.kickoff} /><span className="lbl">启动包（会前）</span>
       </NavLink>
       <div className="cap nav-group" style={{ "--i": i++ }}>交付链</div>
       <div className="chain" aria-label="交付链" style={{ "--at": at }}>
@@ -68,8 +71,8 @@ export default function ProjectRail({ code }) {
         ))}
       </div>
       <div className="cap nav-group" style={{ "--i": i++ }}>现场</div>
-      <Link to={`${base}/survey`} title="现场用，全屏打开" style={{ "--i": i++ }}><Icon name="field" /><span className="lbl">调研助手 ⤢</span></Link>
-      <NavLink className={cls} to={`${base}/settings`} style={{ "--i": i++ }}><Icon name="gear" /><span className="lbl">设置</span></NavLink>
+      <Link to={`${base}/survey`} title="现场用，全屏打开" style={{ "--i": i++ }}><Icon name={RAIL_ICONS.survey} /><span className="lbl">调研助手 ⤢</span></Link>
+      <NavLink className={cls} to={`${base}/settings`} style={{ "--i": i++ }}><Icon name={RAIL_ICONS.settings} /><span className="lbl">设置</span></NavLink>
     </nav>
   );
 }

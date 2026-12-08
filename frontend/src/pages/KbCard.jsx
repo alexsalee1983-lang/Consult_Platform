@@ -86,13 +86,13 @@ function Decide({ spec, card, can, onDone }) {
   }
   if (!can) return <span className="sub">只读：这张卡由{spec.who === "project_lead" ? "咨询业务负责人" : "知识专家"}处理。</span>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div className="col g6">
       {spec.text && (
         <textarea className="inp" rows={2} maxLength={500} aria-label={spec.text.label} value={text}
           placeholder={`${spec.text.label}${spec.text.required ? "（必填，勿写客户原文）" : "（勿写客户原文）"}`}
           onChange={(e) => setText(e.target.value)} />
       )}
-      <div className="row" style={{ gap: 6 }}>
+      <div className="row g6">
         <button type="button" className="btnp sm" disabled={busy || short} onClick={() => run("accept")}>{spec.yes}</button>
         {spec.no && <button type="button" className="btn sm" disabled={busy || short} onClick={() => run("dismiss")}>{spec.no}</button>}
       </div>
@@ -103,7 +103,7 @@ function Decide({ spec, card, can, onDone }) {
 
 function CardItem({ spec, card, can, onDone }) {
   return (
-    <section className="pnl pad" aria-label={card.title} style={{ gap: 8 }}>
+    <section className="pnl pad g8" aria-label={card.title}>
       <h2 className="h2">{card.title}</h2>
       {spec.body(card)}
       <Decide spec={spec} card={card} can={can} onDone={onDone} />
@@ -137,14 +137,14 @@ export default function KbCard() {
   if (!spec) return <>{header}<EmptyState title="没有这类任务卡" action={toTasks} /></>;
   if (error) {
     return <>{header}<Loading error={error} />
-      <div className="row" style={{ gap: 6 }}><button type="button" className="btn sm" onClick={load}>重试</button>{toTasks}</div></>;
+      <div className="row g6"><button type="button" className="btn sm" onClick={load}>重试</button>{toTasks}</div></>;
   }
   if (!items) return <>{header}<Loading /></>;
   const can = hasRole(user, spec.who);
   if (!items.length) return <>{header}<EmptyState title="这张卡已处理或已不在待办里" action={toTasks} /></>;
   const list = items.map((c) => <CardItem key={c.ref_id} spec={spec} card={c} can={can} onDone={finished} />);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div className="col g12">
       {header}
       {spec.drawer ? <Drawer title={spec.title} onClose={() => navigate("/my-tasks")}>{list}</Drawer> : list}
     </div>

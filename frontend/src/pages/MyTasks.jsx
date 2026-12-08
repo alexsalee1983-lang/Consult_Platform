@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { countBy, DOMAINS, filterTasks, fromTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
 
@@ -43,7 +44,7 @@ function KnowCard({ card }) {
 
 // #791（总成 2.3、知识中心 v3.2 4.3、示意 27 d:trade）：专家本周工时排满，负责人就地取舍，办完重算收卡
 const TRADE = [["add", "加人：临时借调其他专家"], ["delay", "延期：在办项目推迟用到这些知识"],
-  ["drop", "放弃该章：写稿处标“把握不大”"]];
+  ["drop", "放弃该章：写稿处标“勉强”"]];
 function TradeDrawer({ t, onClose, onDone }) {
   const [choice, setChoice] = useState("delay");
   const [busy, setBusy] = useState(false);
@@ -70,14 +71,89 @@ function TradeDrawer({ t, onClose, onDone }) {
           <input type="radio" name="trade" value={k} checked={choice === k} onChange={() => setChoice(k)} /> {label}
         </label>
       ))}
-      <div className="sub">选项的落实（借调、改计划、标“把握不大”）在对应页面办；这里只记下决定，本周不再提醒。</div>
+      <div className="sub">选项的落实（借调、改计划、标“勉强”）在对应页面办；这里只记下决定，本周不再提醒。</div>
       <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy} onClick={submit}>确定</button></div>
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );
 }
 
-function TaskRow({ t, kindName, onReturned, onTrade }) {
+// 六期 A173（54-v4 我的任务›专家抽检卡）：知识运营按规则抽样派给专家，抽检卡就地弹框逐条通过 / 不通过；
+// 不通过必填理由（后端同口径至少 5 个字），退回起草并计入抽检不通过率。对照原件仍可去审批队列“抽检”页签。
+const REASON_MIN = 5;
+function SpotDrawer({ t, onClose, onDone }) {
+  const [rows, setRows] = useState(null);
+  const [pick, setPick] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    const refs = new Set(t.refs?.length ? t.refs : [t.ref_id]);
+    api.kbSamples(t.batch ? { batch: t.batch } : {})
+      .then((d) => setRows(d.items.filter((v) => refs.has(v.id))))
+      .catch((e) => setErr(e.message));
+  }, [t]);
+  const at = (id) => pick[id] || { decision: "pass", comment: "" };
+  const set = (id, k, v) => setPick((p) => ({ ...p, [id]: { ...at(id), [k]: v } }));
+  const submit = async () => {
+    const bad = rows.filter((v) => at(v.id).decision === "fail" && at(v.id).comment.trim().length < REASON_MIN);
+    if (bad.length) { setErr(`不通过须写理由（至少 ${REASON_MIN} 个字）`); return; }
+    setBusy(true);
+    setErr("");
+    const left = [];
+    const errs = [];
+    for (const v of rows) {
+      const p = at(v.id);
+      try {
+        await api.kbSample(v.id, p.decision, p.decision === "fail" ? p.comment.trim() : "");
+      } catch (e) {
+        left.push(v);
+        errs.push(`${v.title}：${e.message}`);
+      }
+    }
+    setBusy(false);
+    if (!left.length) { onClose(); onDone(); return; }
+    setRows(left);
+    setErr(errs.join("；"));
+  };
+  return (
+    <Drawer title="抽检" onClose={onClose} more={{ to: t.link, label: "到审批队列对照原件" }}>
+      <div>{t.title}</div>
+      <div className="sub">逐条核对：通过，或不通过并写明问题；不通过的退回起草，计入抽检不通过率。</div>
+      {rows === null && !err && <Loading inline />}
+      {rows && (
+        <div className="tbl-wrap" style={{ marginTop: 8 }}>
+          <table className="tbl">
+            <thead><tr><th>条目</th><th>结论</th><th>理由</th></tr></thead>
+            <tbody>
+              {rows.map((v) => (
+                <tr key={v.id}>
+                  <td><div>{v.title}</div><div className="sub mono">{v.doc_id}</div></td>
+                  <td>
+                    <select className="inp" aria-label="结论" value={at(v.id).decision}
+                      onChange={(e) => set(v.id, "decision", e.target.value)}>
+                      <option value="pass">通过</option>
+                      <option value="fail">不通过</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input className="inp" aria-label="理由" maxLength={1000} disabled={at(v.id).decision !== "fail"}
+                      placeholder={at(v.id).decision === "fail" ? "写明问题（必填，勿写客户原文）" : "通过无需理由"}
+                      value={at(v.id).comment} onChange={(e) => set(v.id, "comment", e.target.value)} />
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 && <tr><td colSpan={3} className="sub">这些条目已抽检完。</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy || !rows?.length} onClick={submit}>提交</button></div>
+      {err && <div className="err" role="alert">{err}</div>}
+    </Drawer>
+  );
+}
+
+function TaskRow({ t, kindName, onReturned, onTrade, onSpot }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -113,18 +189,19 @@ function TaskRow({ t, kindName, onReturned, onTrade }) {
         </div>
       )}
       <Fields fields={t.fields} />
-      <div className="sb" style={{ marginTop: 6 }}>
+      <div className="sb mt6">
         <span className="sub">{t.impact_text}</span>
-        <span className="row" style={{ gap: 6 }}>
+        <span className="row g6">
           {t.kind === "capacity_trade"
-            ? <button className="btnp sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
-            : <Link className="btnp sm" to={fromTasks(t.link)}>{t.action || "去处理"}</Link>}
+            ? <button className="btn sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
+            : t.kind === "sample" ? <button className="btn sm" onClick={() => onSpot(t)}>{t.action || "去抽检"}</button>
+            : t.link ? <Link className="btn sm" to={fromTasks(t.link)}>{t.action || "去处理"}</Link> : null}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>
       {open && (
-        <div className="row" style={{ gap: 6, marginTop: 6 }}>
-          <input className="inp" style={{ flex: 1 }} maxLength={200} placeholder="退回意见（交 Agent 重写，勿写客户原文）"
+        <div className="row g6 mt6">
+          <input aria-label="退回意见" className="inp f1" maxLength={200} placeholder="退回意见（交 Agent 重写，勿写客户原文）"
             value={reason} onChange={(e) => setReason(e.target.value)} />
           <button className="btnp sm" disabled={busy || !reason.trim()} onClick={submit}>确认退回</button>
         </div>
@@ -139,7 +216,7 @@ const hours = (m) => `${Number((m / 60).toFixed(1))} 小时`;
 function WeekHours({ week }) {
   const full = week.planned_minutes >= week.cap_minutes;
   return (
-    <aside className="pnl pad" aria-label="本周工时" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <aside className="pnl pad col g4" aria-label="本周工时">
       <h2 className="h2">本周工时</h2>
       <div className="sb"><span className="sub">可用（负责人设定）</span><b className="mono">{hours(week.cap_minutes)}</b></div>
       <div className="sb"><span className="sub">已排</span>
@@ -159,13 +236,13 @@ function DeidWeekly() {
   if (!w?.total) return null;
   const cats = Object.entries(w.categories || {}).filter(([k, n]) => k && n > 0).sort((a, b) => b[1] - a[1]);
   return (
-    <section className="pnl pad" aria-label="去标识周汇总" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <section className="pnl pad col g6" aria-label="去标识周汇总">
       <div className="sb"><h2 className="h2">去标识周汇总</h2>
         <span className="sub">近 {w.days} 天处置 <b className="mono">{w.total}</b> 件</span></div>
-      <div className="row" role="img" aria-label="处置方式占比" style={{ gap: 0, height: 8, borderRadius: 4, overflow: "hidden" }}>
+      <div className="row" role="img" aria-label="处置方式占比" style={{ gap: 0, height: 8, borderRadius: "var(--r-1)", overflow: "hidden" }}>
         {DEID_PARTS.map(([k, , color]) => w[k] > 0 && <span key={k} style={{ flex: w[k], background: color, height: "100%" }} />)}
       </div>
-      <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+      <div className="row g12 wrap">
         {DEID_PARTS.map(([k, label, color]) => (
           <span key={k} className="sub"><span style={{ color }}>●</span> {label} <b className="mono">{w[k] || 0}</b></span>))}
       </div>
@@ -185,6 +262,7 @@ function GroupQueue() {
     <section className="pnl pad" aria-label="知识工作队列 · 全组">
       <div className="sb"><h2 className="h2">知识工作队列 · 全组 <span className="sub mono">{g.rows.length}</span></h2>
         <span className="sub">按影响排；超时 3 个工作日提醒，7 天升级</span></div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>类型</th><th>事项</th><th>派给</th><th>已等</th><th>超时</th><th></th></tr></thead>
         <tbody>
@@ -201,6 +279,7 @@ function GroupQueue() {
           {g.rows.length === 0 && <tr><td colSpan={6} className="sub">全组没有等人处理的知识事项。</td></tr>}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
@@ -214,7 +293,7 @@ function WeekMeetings() {
   useEffect(() => { api.myMeetings().then(setW).catch(() => setW(null)); }, []);
   if (!w) return null;
   return (
-    <aside className="pnl pad" aria-label="本周客户会" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <aside className="pnl pad col g4" aria-label="本周客户会">
       <h2 className="h2">本周客户会 <span className="sub mono">{md(w.from)}～{md(w.to)}</span></h2>
       {w.items.length ? (
         <ul className="lst">
@@ -244,6 +323,7 @@ export default function MyTasks() {
   const [params] = useSearchParams();
   const notice = useLocation().state?.notice;      // 六期 A156：单卡页办完回来提示“已收 1 张”
   const [tradeId, setTradeId] = useState(() => Number(params.get("trade")) || 0);
+  const [spot, setSpot] = useState(null);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
@@ -261,46 +341,46 @@ export default function MyTasks() {
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
     <ul className="lst">{rows.map((t) => <TaskRow key={`${t.kind}-${t.ref_id}`} t={t} kindName={name(t.kind)} onReturned={load}
-      onTrade={(x) => setTradeId(x.ref_id)} />)}</ul>
+      onTrade={(x) => setTradeId(x.ref_id)} onSpot={setSpot} />)}</ul>
   );
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap={`${roles ? `${roles} · ` : ""}先按急缓分层，层内按“紧迫度 ÷ 预估工时”排序`} title="我的任务" />
+    <div className="col g12">
+      <PageHeader cap={`任务 · ${roles || "本人"}`} title="我的任务" desc="先按急缓分层，层内越急、越省事的越靠前" />
       {notice && <div className="pnl pad sub" role="status">{notice}</div>}
       {hasRole(user, "knowledge_expert") && (
-        <div className="row" style={{ gap: 6 }}>
+        <div className="row g6">
           {d.tasks.some((t) => t.kind === "kb_content") && <Link className="btn sm" to="/kb/bench?view=groups">知识内容按组成批认可</Link>}
           <Link className="btn sm" to="/kb/bench?view=profile">我的专长</Link>
         </div>
       )}
       {canGroup && (
-        <div className="row" role="tablist" aria-label="我的 / 全组" style={{ gap: 6 }}>
+        <div className="row g6" role="tablist" aria-label="我的 / 全组">
           {[["mine", "我的"], ["group", "全组"]].map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={scope === k} className={scope === k ? "btnp sm" : "btn sm"}
+            <button key={k} type="button" role="tab" aria-selected={scope === k} className={`btn sm${scope === k ? " on" : ""}`}
               onClick={() => setScope(k)}>{label}</button>
           ))}
         </div>
       )}
       {scope === "group" ? <GroupQueue /> : <div style={d.week || side ? { display: "grid", gridTemplateColumns: "1fr 240px", gap: 12, alignItems: "start" } : undefined}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="col g12">
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
         <span>本周 AI 已自动办完 <b className="mono ok-msg">{d.auto_done}</b> 项</span>
       </div>
       {hasRole(user, "project_lead") && <DeidWeekly />}
-      <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-        <div className="row" role="group" aria-label="项目 / 知识" style={{ gap: 6 }}>
+      <div className="row g12 wrap">
+        <div className="row g6" role="group" aria-label="项目 / 知识">
           {DOMAINS.map(([k, label]) => (
-            <button key={k || "all"} type="button" className={domain === k ? "btnp sm" : "btn sm"} aria-pressed={domain === k}
+            <button key={k || "all"} type="button" className={`btn sm${domain === k ? " on" : ""}`} aria-pressed={domain === k}
               onClick={() => { setDomain(k); setGroup(""); }}>
               {label} <span className="mono">{k ? domainCount[k] || 0 : all.length}</span>
             </button>
           ))}
         </div>
-        <div className="row" role="group" aria-label="按类型筛选" style={{ gap: 6, flexWrap: "wrap" }}>
+        <div className="row g6 wrap" role="group" aria-label="按类型筛选">
           {GROUPS.map(([k, label]) => (
-            <button key={k} type="button" className={group === k ? "btnp sm" : "btn sm"} aria-pressed={group === k}
+            <button key={k} type="button" className={`btn sm${group === k ? " on" : ""}`} aria-pressed={group === k}
               onClick={() => setGroup((g) => toggleFilter(g, k))}>
               {label} <span className="mono">{groupCount[k] || 0}</span>
             </button>
@@ -320,7 +400,7 @@ export default function MyTasks() {
           <div className="sb"><h2 className="h2" style={{ color: L.color }}>{L.name} <span className="sub mono">{L.count}</span></h2>
             {L.count > 0 && <span className="sub">约 {L.minutes} 分钟</span>}</div>
           {L.groups.length ? L.groups.map((g) => (
-            <div key={g.key} style={{ marginTop: 8 }}>
+            <div key={g.key} className="mt8">
               <h3 className="cap">{g.name} <span className="mono">{g.rows.length}</span></h3>
               {list(g.rows)}
             </div>
@@ -331,18 +411,19 @@ export default function MyTasks() {
         <div className="sub" aria-label="已排队">另有 <b className="mono">{d.queued}</b> 条知识任务已排队，由平台按序派发</div>
       )}
       {(hidden > 0 || showFolded) && (
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row g8">
           <span className="sub">每日额度 {d.quota} 项{hidden > 0 ? `，另有 ${hidden} 项超出今日额度已折叠` : ""}</span>
           <button className="btn sm" onClick={() => setShowFolded((v) => !v)}>{showFolded ? "收起" : "展开"}</button>
         </div>
       )}
       </div>
-      {(d.week || side) && <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {(d.week || side) && <div className="col g12">
         {side && <WeekMeetings />}
         {d.week && <WeekHours week={d.week} />}
       </div>}
       </div>}
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
+      {spot && <SpotDrawer t={spot} onClose={() => setSpot(null)} onDone={load} />}
     </div>
   );
 }

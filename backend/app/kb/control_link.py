@@ -27,7 +27,7 @@ from pathlib import Path
 
 import yaml
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, contains_eager
 
 from ..agents import call
 from ..core import audit
@@ -115,12 +115,16 @@ def suggest(title: str, body: str, *, ref_document: str = "", ref_code: str = ""
 
 
 def backfill(db: Session, *, base: Path | None = None, actor: str = "system") -> dict[str, int]:
-    """给 control_ids 为空、有现行版本的条目补挂控制项；返回 {"scanned", "linked"}。会提交。"""
+    """给 control_ids 为空、有现行版本的条目补挂控制项；返回 {"scanned", "linked"}。会提交。
+    B83：待挂载池里满 60 天、已降为普通参考的不再自动挂。"""
+    from . import link_pool
+
+    old = link_pool.expired_versions(db)
     rows = db.execute(select(KbItem, KbVersion).join(KbVersion, KbVersion.id == KbItem.current_version_id)
                       .where(KbItem.retired.is_(False))).all()
     scanned = linked = 0
     for item, v in rows:
-        if item.control_ids:
+        if item.control_ids or v.id in old:
             continue
         scanned += 1
         ids = suggest(v.title, v.body, ref_document=v.ref_document, ref_code=v.ref_code, product=item.product,
@@ -259,12 +263,17 @@ def judge(db: Session, item: KbItem, v: KbVersion, *, base: Path | None = None, 
 
 def exceptions(db: Session, limit: int = 200) -> list[KbReview]:
     """低置信例外（decision=flag），条目仍没挂控制项的；知识管理员处理（改 control_ids 后自然出队）。"""
-    rows = db.scalars(select(KbReview).where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE,
-                                             KbReview.decision == "flag").order_by(KbReview.id))
+    # #902：原先逐条懒加载版本和条目（试用机两万条判断记录、每次 4 秒）；改为一次联表，只取当前版本、未下线的
+    rows = db.scalars(select(KbReview).join(KbVersion, KbVersion.id == KbReview.version_id)
+                      .join(KbItem, (KbItem.id == KbVersion.item_id) & (KbItem.current_version_id == KbVersion.id))
+                      .where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE,
+                             KbReview.decision == "flag", KbItem.retired.is_(False))
+                      .options(contains_eager(KbReview.version).contains_eager(KbVersion.item))
+                      .order_by(KbReview.id))
     out = []
     for r in rows:
         item = r.version.item
-        if item.current_version_id == r.version_id and not item.control_ids and not item.retired:
+        if not item.control_ids:
             out.append(r)
             if len(out) >= limit:
                 break

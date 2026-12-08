@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, TIER } from "../api.js";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader, RelLink } from "../components/kit.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
@@ -93,16 +94,16 @@ export default function Overview({ code, focus }) {
 
   return (
     <>
-      <TopBar cap={`${p.code} · ${p.industry} · ${tier.label}`} title={`项目首页 · ${p.service}`}>
+      <PageHeader cap={`${p.code} · ${p.industry} · ${tier.label}`} title={`项目首页 · ${p.service}`}>
         <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
-      </TopBar>
+      </PageHeader>
       {error && <div className="err">{error.message}</div>}
 
       <section className="pnl hero" aria-label="项目进度">
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="f1 mw0">
           <div className="hero-t">第 {p.week} 周 · {p.phase_name}阶段</div>
           {alone   // 新项目只有项目经理一人时先提示加成员（负责人 2026-11-26）
-            ? <Link to={`${base}/settings`}>先添加项目成员 → 去设置页勾选同事</Link>
+            ? <div><RelLink to={`${base}/settings`}>先添加项目成员，去设置页勾选同事</RelLink></div>
             : <div className="sub">{curGate
               ? <>过关口 {curGate.n}「{curGate.name}」还差 <b style={{ color: "var(--amber)" }}>{left.length} 件事</b> · 下一个里程碑：{p.next_milestone}</>
               : "关口已全部通过"}</div>}
@@ -123,7 +124,7 @@ export default function Overview({ code, focus }) {
               <span style={{ color: pre.tradeoff.late ? "var(--crim)" : "var(--amber)" }}>{tradeoffText(pre)}</span>
               {" · "}{pre.tradeoff.question}
               {pre.tradeoff.options.map((o) => (
-                <button key={o.key} type="button" className="btn sm" title={o.hint} style={{ marginLeft: 6 }}
+                <button key={o.key} type="button" className="btn sm ml6" title={o.hint}
                   onClick={() => {
                     setPreMsg("");
                     if (o.key === "go") { setPreGo(true); return; }
@@ -155,7 +156,7 @@ export default function Overview({ code, focus }) {
         <section aria-label="现在要你做">
           <div className="sb">
             <h2 className="h2">现在要你做 <span className="mono">{rows.length}</span></h2>
-            <span className="row" style={{ gap: 4 }}>
+            <span className="row g4">
               {[[false, "全部"], [true, "只看我的"]].map(([v, t]) => (
                 <button key={t} type="button" className="btn sm" aria-pressed={onlyMine === v} onClick={() => setOnlyMine(v)}
                   style={onlyMine === v ? { background: "var(--s3)", color: "var(--tx)" } : undefined}>{t}</button>
@@ -165,7 +166,7 @@ export default function Overview({ code, focus }) {
           <ol className="lst big">
             {rows.slice(0, 3).map((t, i) => (
               <li key={t.id} className="todo" style={{ "--i": i }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="f1 mw0">
                   <span className={`chip ${KIND[t.type]?.[1] || "c-n"}`}>{t.card_type || KIND[t.type]?.[0] || "待办"}</span> <b>{t.title}</b>
                   <div className="sub">{whereOf(gl, t, curGate)}{t.impact > 0 ? ` · 卡住下游 ${t.impact} 项` : ""}</div>
                 </div>
@@ -177,7 +178,7 @@ export default function Overview({ code, focus }) {
           {rows.length > 3 && (
             <details className="more">
               <summary className="sub">其余 {rows.length - 3} 件</summary>
-              <ol className="lst" style={{ gap: 6 }}>
+              <ol className="lst g6">
                 {rows.slice(3).map((t, i) => (
                   <li key={t.id} className="todo" style={{ "--i": i }}>
                     <span className={`chip ${KIND[t.type]?.[1] || "c-n"}`}>{t.card_type || KIND[t.type]?.[0] || "待办"}</span>
@@ -194,9 +195,9 @@ export default function Overview({ code, focus }) {
           {curGate && (
             <section className="pnl pad" aria-label="下一个关口">
               <div className="cap">下一个关口</div>
-              <div className="hero-t" style={{ fontSize: 15 }}>关口 {curGate.n} · {curGate.name}</div>
+              <div className="hero-t fs3">关口 {curGate.n} · {curGate.name}</div>
               <div className="sub">{left.length ? `还差 ${left.length} 件` : "要人做的事都已办完，等待过关"} · 下一个里程碑：{p.next_milestone}</div>
-              <ul className="lst" style={{ gap: 4, marginTop: 8 }}>
+              <ul className="lst g4 mt8">
                 {left.map((r) => (
                   <li key={r.id} className={focus === r.id ? "flash" : undefined} data-node={r.id}>
                     <Link to={r.target}>{r.title}</Link> <span className={`chip ${r.blocked ? "c-r" : "c-n"}`}>{r.note}</span>
@@ -208,7 +209,7 @@ export default function Overview({ code, focus }) {
           )}
           <section className="pnl pad" aria-label="最近完成">
             <div className="cap">最近完成</div>
-            <ul className="lst" style={{ gap: 4, marginTop: 6 }}>
+            <ul className="lst g4 mt6">
               {gl.filter((g) => g.state === "ok").map((g) => <li key={g.id} className="sub">✓ {g.name}关口已过</li>)}
               {(p.deliverables || []).filter((d) => d.status === "signed").map((d) => <li key={d.code} className="sub">✓ {d.code} {d.title} 已签署</li>)}
               {!gl.some((g) => g.state === "ok") && !(p.deliverables || []).some((d) => d.status === "signed") && <li><EmptyState title="还没有完成的关口或交付件">去“我的任务”处理当前关口的待办。</EmptyState></li>}

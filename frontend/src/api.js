@@ -253,6 +253,12 @@ export const api = {
   conversation: (id) => request(`/api/conversations/${id}`),
   audit: (params) => request(`/api/audit?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
+  // 六期 A152：类别 / 结果 / 中文名、按筛选导出 CSV、最近自动校验与失败红条、备份链头
+  auditMeta: () => request("/api/audit/meta"),
+  auditExport: (params) => download(`/api/audit/export?${new URLSearchParams(
+    Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
+  auditStatus: () => request("/api/audit/status"),
+  auditHeads: () => request("/api/audit/heads"),
   // 六期 C3 个人设置：通知方式、每日汇总、默认首页（只影响自己），返回新的 me
   savePrefs: (prefs) => request("/api/auth/prefs", { method: "PUT", body: JSON.stringify(prefs) }),
   changePassword: (old_password, new_password) =>
@@ -344,6 +350,26 @@ export const api = {
   pauseProject: (code, reason) =>
     request(`/api/projects/${encodeURIComponent(code)}/pause`, { method: "POST", body: JSON.stringify({ reason }) }),
   resumeProject: (code) => request(`/api/projects/${encodeURIComponent(code)}/resume`, { method: "POST" }),
+  // 六期 A168：公司模板审批（规则与阈值 › 公司模板）与客户模板（设置 › 对外格式）
+  companyTemplates: () => request("/api/settings/templates"),
+  uploadCompanyTemplate: (file, note) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("note", note);
+    return request("/api/settings/templates", { method: "POST", body: fd });
+  },
+  companyTemplateTrial: (id) => download(`/api/settings/templates/${id}/trial`),
+  companyTemplateCompare: (id) => request(`/api/settings/templates/${id}/compare`),
+  approveCompanyTemplate: (id) => request(`/api/settings/templates/${id}/approve`, { method: "POST" }),
+  rejectCompanyTemplate: (id, reason) =>
+    request(`/api/settings/templates/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
+  clientTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-template`),
+  uploadClientTemplate: (code, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "POST", body: fd });
+  },
+  deleteClientTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "DELETE" }),
   addSignProof: (code, kind, signedOn, pages, file) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -401,12 +427,25 @@ export const api = {
   tradeTask: (expert_id, choice) =>       // #791 排不上需取舍：add 加人 / delay 延期 / drop 放弃该章
     request("/api/my-tasks/trade", { method: "POST", body: JSON.stringify({ expert_id, choice }) }),
   deletion: (id) => request(`/api/deletions/${id}`),
+  exportDeletions: (project = "") => download(`/api/deletions/export${project ? `?project=${encodeURIComponent(project)}` : ""}`),   // 六期 A151
+  auditDeletions: () => request("/api/audit/deletions"),   // 六期 A151 审计员只读
   confirmDeletion: (id, flowback, flowback_refs, project_code = "", declared = false) =>   // A166 终确认再输代号 + 勾声明
     request(`/api/deletions/${id}/confirm`,
       { method: "POST", body: JSON.stringify({ flowback, flowback_refs, project_code, declared }) }),
   cancelDeletion: (id, reason) =>
     request(`/api/deletions/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
   lookupUsers: (q) => request(`/api/users/lookup?q=${encodeURIComponent(q)}`),
+  // 六期 C2 设置 · 规则与阈值、负责人审批卡（规则改动与运行层敏感项同一种卡）
+  settingsRules: () => request("/api/settings/rules"),
+  proposeRules: (reason, values) =>
+    request("/api/settings/rules", { method: "POST", body: JSON.stringify({ reason, values }) }),
+  rollbackRules: (reason, to_version) =>
+    request("/api/settings/rules/rollback", { method: "POST", body: JSON.stringify({ reason, to_version }) }),
+  setWritableDefault: (reason, combo) =>
+    request("/api/settings/rules/writable-default", { method: "POST", body: JSON.stringify({ reason, ...combo }) }),
+  approvals: () => request("/api/settings/approvals"),
+  decideApproval: (id, approve) =>
+    request(`/api/settings/approvals/${id}/${approve ? "approve" : "reject"}`, { method: "POST" }),
   // 系统管理员：账号与角色
   adminUsers: () => request("/api/admin/users"),
   adminModels: () => request("/api/admin/models"),
@@ -416,8 +455,6 @@ export const api = {
     request("/api/admin/config-registry/runtime", { method: "POST", body: JSON.stringify({ reason, values }) }),
   runtimeRollback: (reason, to_version) =>
     request("/api/admin/config-registry/runtime/rollback", { method: "POST", body: JSON.stringify({ reason, to_version }) }),
-  runtimeDecide: (id, approve) =>
-    request(`/api/admin/config-registry/runtime/versions/${id}/${approve ? "confirm" : "reject"}`, { method: "POST" }),
   createUser: (username, display_name, roles) =>
     request("/api/admin/users", { method: "POST", body: JSON.stringify({ username, display_name, roles }) }),
   setRoles: (username, roles) =>

@@ -16,7 +16,7 @@ export default function KbUsage() {
   }, [days]);
   return (
     <section className="pnl" aria-label="知识使用统计">
-      <PageHeader cap="知识中心 · 使用与反馈" title="知识使用统计">
+      <PageHeader cap="知识中心 · 所有人只读" title="知识使用统计">
         <select className="sm" aria-label="统计区间" value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {[30, 90, 180, 365].map((n) => <option key={n} value={n}>近 {n} 天</option>)}
         </select>
@@ -32,6 +32,7 @@ export default function KbUsage() {
             <span>有用 / 过时 / 不对 <b className="mono">{d.totals.feedback.useful} / {d.totals.feedback.outdated} / {d.totals.feedback.wrong}</b></span>
           </div>
           {d.items.length === 0 ? <div className="sub">区间内没有引用和反馈。</div> : (
+            <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>编号</th><th>标题</th><th>引用（章节 / 对话）</th><th>采纳率</th><th>有用</th><th>过时</th><th>不对</th><th>状态</th></tr></thead>
               <tbody>
@@ -49,6 +50,7 @@ export default function KbUsage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </>
       )}

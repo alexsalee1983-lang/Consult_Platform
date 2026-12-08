@@ -1,7 +1,7 @@
 """知识健康接口。v3.3 第 4 波起旧就绪度（GET /api/kb/readiness）与三维健康度（/api/kb/health-dims、/trend）已下线，
 只剩一个口径。
 六期 B70（知识健康口径 v3.3 唯一口径，app/kb/reconcile.py）：GET /api/kb/health/overview、/api/kb/health/cell，
-只给知识管理员、知识专家（产品专家）、项目负责人（docs/知识中心开发计划v3.3.md 第四节）；只返回编号、计数与状态。
+只返回编号、计数与状态。六期 A170（54-v4 可见性）：健康总览对全体业务角色只读，系统管理员、安全审计员仍 403（路由级 require_business）。
 """
 from collections.abc import Callable
 
@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business, user_roles
-from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, month_plan, reconcile, sign_calibration, trial_calibration
+from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, month_plan, reconcile, revision_monthly, sign_calibration, trial_calibration
 from ..models import User
 from ..services import guard
 
@@ -22,13 +22,13 @@ router = APIRouter(prefix="/api/kb", tags=["kb"], dependencies=[Depends(require_
 _V33 = [Depends(require_any(KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD))]
 
 
-@router.get("/health/overview", dependencies=_V33)
+@router.get("/health/overview")
 def get_health_overview(product: str | None = Query(None, max_length=16), industry: str | None = Query(None, max_length=32),
                         region: str | None = Query(None, max_length=16), db: Session = Depends(get_db)) -> dict:
     return reconcile.overview(db, product=product, industry=industry, region=region)
 
 
-@router.get("/health/cell", dependencies=_V33)
+@router.get("/health/cell")
 def get_health_cell(product: str = Query(..., max_length=16), domain: str = Query(..., max_length=32),
                     industry: str | None = Query(None, max_length=32), region: str | None = Query(None, max_length=16),
                     db: Session = Depends(get_db)) -> dict:
@@ -36,6 +36,12 @@ def get_health_cell(product: str = Query(..., max_length=16), domain: str = Quer
     if out is None:
         raise HTTPException(404, "没有这个产品")
     return out
+
+
+@router.get("/health/revision-monthly")
+def get_revision_monthly(db: Session = Depends(get_db)) -> dict:
+    """六期 B51：人改动回流学习月度汇总，只出主题键与计数；候选在“我的任务”里由知识专家认可。"""
+    return revision_monthly.listing(db)
 
 
 # ---- 六期 B72：需求发现与防刷绿（app/kb/demand_discovery.py）：知识管理员、知识专家看；只有知识专家能处理 ----
@@ -89,8 +95,22 @@ class OntologyIn(BaseModel):
 
 
 @router.get("/health/link-pool", dependencies=_KB)
-def get_link_pool(db: Session = Depends(get_db)) -> dict:
-    return link_pool.listing(db)
+def get_link_pool(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return link_pool.listing(db, user)
+
+
+class PoolLinkIn(BaseModel):
+    control_ids: list[str] = Field(default_factory=list, max_length=10)
+
+
+@router.post("/health/link-pool/items/{version_id}", dependencies=_KB)
+def link_pool_item(version_id: int, body: PoolLinkIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    """#911：待挂载池逐条确认挂哪个控制项（知识管理员、知识专家）。"""
+    try:
+        return link_pool.link(db, user, version_id, body.control_ids)
+    except link_pool.PoolError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 @router.post("/health/link-pool/cards/{ref_id}", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])

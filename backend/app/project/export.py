@@ -16,7 +16,7 @@
    正文按常用 Markdown 写法排版：# 标题、- / * 列表、1. 编号列表、> 引用、| 表格 |、**加粗**；其余按普通段落。
 5. 严格档项目导出的是占位符版本（M4 ④b，写入时已查占位符）；没有大纲的交付件不能导出（409）。
 
-审计只记项目、交付件编号、修订号、各章版本号、文件大小和摘要哈希、模板类别（内置 / 配置）、是否草稿和导出编号，
+审计只记项目、交付件编号、修订号、各章版本号、文件大小和摘要哈希、模板类别（内置 / 配置 / 客户 / 公司模板版本号）、是否草稿和导出编号，
 不记正文、章节标题和模板路径。
 
 四期 A32①（Word 回传）：文档属性“标识”写 EXPORT_MARK + 导出编号；套模板且 {{正文}} 后还有模板内容时，
@@ -54,6 +54,7 @@ from ..kb import refs as kb_refs_svc
 from ..kb.meta import LAYERS
 from ..models import Deliverable, Evidence, KbVersion, Project, SummaryCard, User
 from . import deliverables as dsvc
+from . import doc_templates
 from .node_names import file_label
 
 TZ = ZoneInfo("Asia/Shanghai")
@@ -90,7 +91,17 @@ class ExportResult:
 
 # ---- 模板 ----
 
-def _load_template() -> tuple[DocxDocument, str]:
+def _load_template(project: Project | None = None) -> tuple[DocxDocument, str]:
+    """六期 A168：客户模板（项目 对外格式）→ 生效的公司模板 → EXPORT_TEMPLATE → 内置模板。"""
+    try:
+        data = doc_templates.client_bytes(project) if project is not None else None
+        if data is not None:
+            return Document(io.BytesIO(data)), "client"
+        active = doc_templates.active_company()
+        if active is not None:
+            return Document(io.BytesIO(active[1])), f"company-v{active[0]}"
+    except Exception as e:                                   # 存储读不到或文件坏了：拒绝导出，不悄悄换模板
+        raise ExportError(503, "导出模板读取失败，请系统管理员检查对象存储") from e
     path = (get_settings().export_template or "").strip()
     if not path:
         doc = Document()
@@ -173,19 +184,21 @@ def _replace_in_paragraph(p: Paragraph, values: dict[str, str]) -> None:
         r.text = ""
 
 
+def _walk(container):
+    yield from container.paragraphs
+    for t in container.tables:
+        for row in t.rows:
+            for cell in row.cells:
+                yield from _walk(cell)
+
+
 def _paragraphs_everywhere(doc: DocxDocument):
-    def walk(container):
-        yield from container.paragraphs
-        for t in container.tables:
-            for row in t.rows:
-                for cell in row.cells:
-                    yield from walk(cell)
-    yield from walk(doc)
+    yield from _walk(doc)
     for s in doc.sections:
         for hf in (s.header, s.footer, s.first_page_header, s.first_page_footer, s.even_page_header,
                    s.even_page_footer):
             if not hf.is_linked_to_previous:
-                yield from walk(hf)
+                yield from _walk(hf)
 
 
 # ---- 脚注 ----
@@ -427,20 +440,56 @@ def _mark_pages(doc: DocxDocument, draft: bool, footer_text: str) -> None:
 
 # ---- 导出 ----
 
+def level_text(project: Project) -> str:
+    """密级标识（程序锁定区，模板不能改写）：按项目档位。"""
+    if project.tier == "strict":
+        return f"密级：敏感 · 严格档 · 仅限 {project.code} 项目使用"
+    return f"密级：敏感 · 仅限 {project.code} 项目使用"
+
+
+SAMPLE_BODY = ("## 现状\n\n虚拟客户 BANK-A 的值班交接记录为纸质，**未见**交接核对要求。\n\n"
+               "- 交接记录：纸质登记\n- 复核：无\n\n| 控制点 | 现状 | 差距 |\n| --- | --- | --- |\n"
+               "| 值班交接 | 纸质登记 | 缺复核 |\n\n## 整改建议\n\n1. 建立交接核对清单\n2. 每周抽查交接记录\n")
+
+
+def render_sample(doc: DocxDocument) -> bytes:
+    """试导出（六期 A168）：虚拟样张套模板，锁定区照导出时的写法填，页脚注明“试导出样张”。"""
+    values = {"{{项目代号}}": "BANK-A", "{{服务}}": "差距分析", "{{行业}}": "银行", "{{交付件编号}}": "样张",
+              "{{交付件名称}}": "差距分析报告（试导出样张）", "{{修订}}": "v1", "{{导出日期}}": f"{utcnow():%Y-%m-%d}",
+              "{{状态}}": "起草中", **doc_templates.lock_values("密级：敏感 · 仅限 BANK-A 项目使用", "v1 · 起草中 · 试导出")}
+    anchor = None
+    for p in list(_paragraphs_everywhere(doc)):
+        if p.text.strip() == BODY_MARK and anchor is None and p._parent is doc._body:
+            anchor = p
+            continue
+        _replace_in_paragraph(p, values)
+    w = _Writer(doc, anchor, _Footnotes(doc), {})
+    w.heading("1　差距分析（样张）", 1)
+    w.body(SAMPLE_BODY)
+    if anchor is not None:
+        anchor._p.getparent().remove(anchor._p)
+    _mark_pages(doc, True, "试导出样张 · 虚拟数据 · 不对外")
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
 def export_deliverable(db: Session, user: User, project: Project, d: Deliverable, *, only: list[int] | None = None,
                        title: str = "") -> ExportResult:
     """only/title：五期 A61 导出全部时只导出其中几章（一份文件一个 Word），封面标题用 title。"""
     action = "deliverable.export"
     if not d.sections:
         raise ExportError(409, f"{d.code} 还没有大纲，不能导出")
-    doc, template_kind = _load_template()
+    doc, template_kind = _load_template(project)
 
     now = utcnow().astimezone(TZ)
     export_id = secrets.token_hex(4).upper()
     draft = d.status != "signed"
     values = {"{{项目代号}}": project.code, "{{服务}}": project.service, "{{行业}}": project.industry,
               "{{交付件编号}}": d.code, "{{交付件名称}}": d.title, "{{修订}}": f"v{d.revision}",
-              "{{导出日期}}": now.strftime("%Y-%m-%d"), "{{状态}}": STATUS_NAMES.get(d.status, d.status)}
+              "{{导出日期}}": now.strftime("%Y-%m-%d"), "{{状态}}": STATUS_NAMES.get(d.status, d.status),
+              **doc_templates.lock_values(level_text(project),
+                                          f"v{d.revision} · {STATUS_NAMES.get(d.status, d.status)} · 导出编号 {export_id}")}
     values = {k: _xml_safe(v) if isinstance(v, str) else v for k, v in values.items()}
     anchor = None
     for p in list(_paragraphs_everywhere(doc)):

@@ -1,6 +1,6 @@
 import { useSearchParams } from "react-router";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import KbHealthOverview from "./KbHealthOverview.jsx";
 import KbMap from "./KbMap.jsx";
 import KbRuleCards from "./KbRuleCards.jsx";
@@ -25,7 +25,7 @@ export default function KbHealth() {
   const tab = tabs.find((t) => t.id === params.get("tab"))?.id || "ready";
   return (
     <>
-      <TopBar cap="知识中心 · 只看计数，要办的事从我的任务进" title="知识健康" />
+      <PageHeader cap="知识中心 · 所有人只读" title="知识健康" />
       {tabs.length > 1 && <div className="tabs" role="tablist" aria-label="知识健康分页">
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : undefined}

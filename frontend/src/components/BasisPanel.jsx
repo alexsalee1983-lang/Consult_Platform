@@ -67,9 +67,9 @@ export default function BasisPanel({ code, dcode, tick, onChanged }) {
       {b.pending && b.increment.length > 0 && (
         <ul className="lst" aria-label="增量">
           {b.increment.map((x) => (
-            <li key={x.section} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <li key={x.section} className="col g4">
               <span>第 {x.section} 章 {x.title} <span className="sub mono">{ver(x.from_version)} → {ver(x.to_version)}</span></span>
-              {x.changed.map((p) => <div key={p.i} className="sub" style={{ whiteSpace: "pre-wrap" }}>{p.text}</div>)}
+              {x.changed.map((p) => <div key={p.i} className="sub pre">{p.text}</div>)}
               {x.removed > 0 && <span className="sub">删去 {x.removed} 段</span>}
             </li>
           ))}

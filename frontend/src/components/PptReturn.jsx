@@ -43,14 +43,14 @@ export default function PptReturn({ code, dcode, onChanged }) {
         {busy && <span className="sub">比对中…</span>}
       </div>
       {res && (
-        <ul className="lst" aria-label="传回改动" style={{ marginTop: 6 }}>
+        <ul className="lst mt6" aria-label="传回改动">
           {res.items.map((i) => (
             <li key={i.id}>
               <span className={`chip ${CAT_CLS[i.category] || ""}`}>{i.category}{i.kind ? ` · ${i.kind}` : ""}</span>{" "}
               第 {i.no} 页：{i.old && <s>{i.old}</s>} {i.new}
               {i.hint && <span className="sub"> {i.hint}</span>}
               {i.options.length > 0 && res.needs_decision && (
-                <span style={{ marginLeft: 6 }}>
+                <span className="ml6">
                   {i.options.map((o) => (
                     <button key={o} type="button" className={`btn sm${pick[i.id] === o ? " on" : ""}`}
                       onClick={() => setPick({ ...pick, [i.id]: o })}>{OPTION_NAME[o]}</button>
@@ -65,14 +65,14 @@ export default function PptReturn({ code, dcode, onChanged }) {
         <button type="button" className="btn sm" disabled={!ready || busy} onClick={() => send(file, pick)}>按所选处理并保存</button>
       )}
       {res && !res.needs_decision && (
-        <div className="sub" style={{ marginTop: 6 }}>
+        <div className="sub mt6">
           已保存：{res.changed.length ? res.changed.map((c) => `第 ${c.seq} 章 v${c.version}`).join("、") : "正文没有变化"}
           {res.marked > 0 && `；引用同一事实的 ${res.marked} 章已标“需更新”`}
           {res.project_wide.length > 0 && "；口径改动请到定制项写成全项目规则"}
           {res.review_note && `；${res.review_note}`}
         </div>
       )}
-      {err && <div className="note-amber" style={{ marginTop: 6 }}>{err}</div>}
+      {err && <div className="note-amber mt6">{err}</div>}
     </div>
   );
 }
