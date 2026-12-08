@@ -657,8 +657,9 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], float, bool]], fra
     def add(key: str, layer: str, product: str, ch: Mapping[str, Any], ctx: tuple[str, str, str], w: float,
             recent: bool, what: str) -> None:
         g = acc.setdefault(key, {"key": key, "layer": layer, "products": set(), "chapters": {}, "contexts": {},
-                                 "projects": 0, "what": set()})
+                                 "projects": 0, "what": set(), "red": False})
         g["products"].add(product)
+        g["red"] = g["red"] or ch["status"] == "blocked"      # 六期 B50：有不能写的章节（红格）
         sev = rules.severity["blocked" if ch["status"] == "blocked" else "weak"]
         cid = f"{product}:{ch['chapter']}"
         g["chapters"][cid] = max(g["chapters"].get(cid, 0.0), sev)
@@ -691,7 +692,7 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], float, bool]], fra
         out.append({"key": g["key"], "layer": g["layer"], "products": sorted(g["products"]),
                     "chapters": sorted(g["chapters"])[:MAX_LIST], "what": sorted(g["what"])[:MAX_LIST],
                     "gap": gap, "demand": round(demand, 2), "projects": g["projects"], "urgency": round(urgency, 2),
-                    "hours": hours, "sort": round(urgency / hours, 2)})
+                    "hours": hours, "sort": round(urgency / hours, 2), "red": g["red"]})
     out.sort(key=lambda g: (-g["sort"], g["key"]))
     return out, seen
 

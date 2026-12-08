@@ -50,7 +50,7 @@ function Uploader({ onDone, gap, onClearGap }) {
   );
 }
 
-// “现在最缺”：健康总览里投料能补的缺口，最多 3 条；点“补这个”预填，忽略只在本页隐藏
+// “现在最缺”：健康总览里投料能补的缺口，最多 3 条；点“补这个”预填，“本次隐藏”只在本页隐藏（刷新后还会出现）
 function Wanted({ rows, selected, onPick }) {
   const [hidden, setHidden] = useState([]);
   const shown = rows.filter((w) => !hidden.includes(w.id));
@@ -65,7 +65,7 @@ function Wanted({ rows, selected, onPick }) {
             <span className="row">
               <button type="button" className="btn sm" disabled={selected === w.id} onClick={() => onPick(w)}>
                 {selected === w.id ? "已选，去投" : "补这个"}</button>
-              <button type="button" className="btn sm" onClick={() => setHidden((h) => [...h, w.id])}>忽略</button>
+              <button type="button" className="btn sm" title="只在本次打开的页面隐藏，刷新后还会出现" onClick={() => setHidden((h) => [...h, w.id])}>本次隐藏</button>
             </span>
           </li>
         ))}
@@ -259,6 +259,7 @@ function CreateItem({ upload }) {
   return (
     <section className="pnl pad" aria-label="建知识条目">
       <h2 className="h2">建知识条目</h2>
+      <div className="sub" role="note">平台没有自动起草出草稿（可能还在排队、模型暂不可用、保密协议不允许复用或内容被机密级检测拦下），可在这里手工建条目兜底。</div>
       <div className="sub">正文取去标识后的内容，建好后是草稿；提交后由平台自动审核发布，需要专家认可的会进“我的任务”。</div>
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <label className="field"><span>标题 *（简明，不含客户信息）</span><input value={c.title} maxLength={200} onChange={set("title")} required /></label>
@@ -350,7 +351,7 @@ export default function KbIntake() {
             <section className="pnl pad" aria-label="投料详情">
               <div className="sb"><h2 className="h2">{detail.filename}</h2><Chip map={UPLOAD_STATUS} value={detail.status} /></div>
               <div className="sub">
-                {detail.kind} · {fmtSize(detail.size)} · {detail.section_count} 节 · {detail.chunk_count} 段 · {detail.char_count} 字
+                {String(detail.kind).toUpperCase()} 文件 · {fmtSize(detail.size)} · {detail.section_count} 节 · {detail.char_count} 字
                 {detail.page_count ? ` · ${detail.page_count} 页` : ""} · 上传人 {detail.uploaded_by}
               </div>
               {BUSY.has(detail.status) && <div className="sub">后台正在解析和去标识，页面会自动刷新……</div>}
@@ -362,7 +363,12 @@ export default function KbIntake() {
           {detail?.pending_fields?.length > 0 && detail.uploaded_by === user?.username
             && <SourceFields upload={detail} reload={reload} />}
           {detail && report && <DeidReport upload={detail} report={report} reload={reload} />}
-          {detail?.status === "deid_passed" && isKnowledge(user) && <CreateItem upload={detail} />}
+          {detail?.status === "deid_passed" && detail.draft_count > 0 && (
+            <section className="pnl pad sub" aria-label="自动起草">
+              平台已按这份投料自动起草 {detail.draft_count} 条草稿，按审核流程处理即可，不需要再手填条目。
+            </section>
+          )}
+          {detail?.status === "deid_passed" && !detail.draft_count && isKnowledge(user) && <CreateItem upload={detail} />}
         </div>
       </div>
     </>

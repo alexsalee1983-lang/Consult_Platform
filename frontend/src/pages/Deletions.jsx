@@ -22,6 +22,7 @@ function Record({ rec }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }} className="sub">
       <span>删除记录 #{rec.deletion_id} · 项目 <span className="mono">{rec.project_code}</span> · {rec.kind_name}</span>
+      {rec.certificate_no && <span>删除确认书 <span className="mono">{rec.certificate_no}</span> · {rec.certificate_status}</span>}
       {rec.request_ref && <span>客户书面要求 {rec.request_ref} · 收到日 {rec.received_on}</span>}
       {rec.accepted_on && <span>验收日 {rec.accepted_on} · 保留 {rec.retention_months} 个月 · 到期日 {rec.deletion_due_on}</span>}
       <span>应完成 {rec.due_by} · 完成 {fmtDate(rec.completed_at)} · {rec.on_time ? "按期完成" : "逾期完成"}</span>
@@ -35,11 +36,27 @@ function Record({ rec }) {
   );
 }
 
-function Detail({ id, onChange }) {
+// 六期 A166：发起与终确认都要输入项目代号并勾确认声明
+export function DeclareInputs({ code, value, setValue, declared, setDeclared, text }) {
+  return (
+    <>
+      <label className="sub">请输入项目代号 <span className="mono">{code}</span> 以确认
+        <input className="inp" aria-label="项目代号" value={value} onChange={(e) => setValue(e.target.value)} />
+      </label>
+      <label className="sub">
+        <input type="checkbox" aria-label="确认声明" checked={declared} onChange={(e) => setDeclared(e.target.checked)} /> {text}
+      </label>
+    </>
+  );
+}
+
+function Detail({ id, onChange, readOnly }) {
   const [d, setD] = useState(null);
   const [flowback, setFlowback] = useState("");
   const [refs, setRefs] = useState("");
   const [reason, setReason] = useState("");
+  const [typed, setTyped] = useState("");
+  const [declared, setDeclared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -70,7 +87,13 @@ function Detail({ id, onChange }) {
   if (!d) return error ? <div className="err" role="alert">{error}</div> : null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8 }}>
-      {d.status === "pending" && (
+      {d.status === "pending" && readOnly && (
+        <>
+          <div className="sub">待咨询业务负责人终确认。将删除：</div>
+          <Counts counts={d.pending_counts} />
+        </>
+      )}
+      {d.status === "pending" && !readOnly && (
         <>
           <div className="sub">确认后平台删除以下内容（不可恢复）。已签署的交付件也会删除，客户需要的版本请提前导出。</div>
           <Counts counts={d.pending_counts} />
@@ -89,13 +112,15 @@ function Detail({ id, onChange }) {
               <input className="inp" value={refs} onChange={(e) => setRefs(e.target.value)} placeholder="如 12, 15" />
             </label>
           )}
+          <DeclareInputs code={d.project_code} value={typed} setValue={setTyped} declared={declared} setDeclared={setDeclared}
+            text="本人已核对删除清单，确认按告知书承诺删除并对此负责" />
           <div className="row">
-            <button className="btnp" disabled={busy || !flowback || !refsOk}
-              onClick={() => act(() => api.confirmDeletion(d.id, flowback, flowback === "done" ? refList : []))}>
-              确认删除
+            <button className="btnp" disabled={busy || !flowback || !refsOk || !declared || typed.trim() !== d.project_code}
+              onClick={() => act(() => api.confirmDeletion(d.id, flowback, flowback === "done" ? refList : [], typed.trim(), declared))}>
+              终确认删除
             </button>
           </div>
-          {d.kind === "early" && (
+          {d.kind !== "expiry" && (
             <div className="row">
               <input className="inp" style={{ flex: 1 }} maxLength={200} value={reason}
                 placeholder="撤销理由（如客户书面撤回），不写客户名称" onChange={(e) => setReason(e.target.value)} />
@@ -105,7 +130,7 @@ function Detail({ id, onChange }) {
           )}
         </>
       )}
-      {d.status === "confirmed" && <div className="sub">已确认（{d.confirmed_by}），删除正在后台执行。</div>}
+      {d.status === "confirmed" && <div className="sub">已终确认（{d.confirmed_by}），删除正在后台执行；删除确认书 <span className="mono">{d.certificate_no}</span> 待客户签收。</div>}
       {d.status === "cancelled" && <div className="sub">已撤销（{d.cancelled_by}）：{d.cancel_reason || "保留期已更正"}</div>}
       {d.record && <Record rec={d.record} />}
       {error && <div className="err" role="alert">{error}</div>}
@@ -113,8 +138,8 @@ function Detail({ id, onChange }) {
   );
 }
 
-// 咨询业务负责人：项目资料删除确认队列（M4 ②）
-export default function Deletions() {
+// 咨询业务负责人：项目资料删除确认队列（M4 ②）；六期 A166 安全审计员只读（readOnly）
+export default function Deletions({ readOnly = false }) {
   const [filter, setFilter] = useState("open");
   const [rows, setRows] = useState(null);
   const [params] = useSearchParams();
@@ -127,11 +152,11 @@ export default function Deletions() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="咨询业务负责人" title="项目资料删除">
+      <TopBar cap={readOnly ? "系统 · 只读" : "咨询业务负责人"} title="资料删除">
         {FILTERS.map(([k, v]) => (
           <button key={k} className={k === filter ? "btnp sm" : "btn sm"} onClick={() => setFilter(k)}>{v}</button>))}
       </TopBar>
-      <div className="sub">保留期到期由平台自动发起；客户书面要求提前删除由项目经理发起，10 个工作日内完成。发起人不能自己确认。</div>
+      <div className="sub">兑现告知书承诺：项目经理在收尾“处置”节点发起（输项目代号）→ 咨询业务负责人在这里终确认（再输代号 + 确认声明）→ 生成删除确认书交客户签收{readOnly ? "；审计员只读" : ""}。保留期到期由平台自动发起，客户书面要求提前删除 10 个工作日内完成；发起人不能自己确认。审计只记份数与哈希，不记原文。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {want && rows && filter === "open" && !rows.some((d) => d.id === want) && (
         <section className="pnl pad sub" role="status">删除申请 #{want} 已处理，不在待处理里。</section>)}
@@ -147,6 +172,7 @@ export default function Deletions() {
                 <span className={`chip ${d.tier === "strict" ? "c-v" : "c-n"}`}>{d.tier === "strict" ? "严格档" : "标准档"}</span>
                 <span className="sub">{DELETION_KIND[d.kind]} · 发起 {d.requested_by === "platform" ? "平台" : d.requested_by}
                   · 应完成 {d.due_by}</span>
+                {d.certificate_no && <span className="chip c-g">确认书 {d.certificate_no}</span>}
                 {d.overdue && <span className="chip c-r">已逾期</span>}
                 {!d.flowback_allowed && <span className="chip c-n">客户不同意回流</span>}
               </div>
@@ -154,7 +180,7 @@ export default function Deletions() {
                 {openId === d.id ? "收起" : "查看"}
               </button>
             </div>
-            {openId === d.id && <Detail id={d.id} onChange={() => { load(); notifyTodos(); }} />}
+            {openId === d.id && <Detail id={d.id} onChange={() => { load(); notifyTodos(); }} readOnly={readOnly} />}
           </section>
         );
       })}

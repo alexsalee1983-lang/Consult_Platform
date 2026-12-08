@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
@@ -76,6 +76,11 @@ def _detail(up: KbUpload, industry: str, reuse_note: str, missing: list[str]) ->
     head = _source(up)[1]
     out = f"{head}；来源行业：{industry or '待补'}；保密协议：{reuse_note or '待补'}"
     return f"{out}；{PENDING}{'、'.join(missing)}" if missing else out
+
+
+def draft_count(db: Session, upload_id: int) -> int:
+    """这份投料自动起草出的条目版本数（任何状态都算，提交审核后也不再需要手填）。"""
+    return db.scalar(select(func.count(KbVersion.id)).where(KbVersion.upload_id == upload_id)) or 0
 
 
 def pending_fields(db: Session, upload_id: int) -> list[str]:

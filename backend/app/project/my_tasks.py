@@ -748,7 +748,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     if PROJECT_LEAD in roles:
         for d in db.scalars(select(ProjectDeletion).where(ProjectDeletion.status == "pending")
                             .options(selectinload(ProjectDeletion.project))):
-            tasks.append(Task(kind="deletion", ref_id=d.id, title=f"删除申请 #{d.id}", project_code=d.project.code,
+            tasks.append(Task(kind="deletion", ref_id=d.id, title=f"删除终确认：{d.project.code}", project_code=d.project.code,
                               link=f"/deletions?id={d.id}", impact=1.0, created_ts=_ts(d.requested_at),   # F2（LD9）
                               blocked="你是发起人，需另一位咨询业务负责人确认" if d.requested_by == me else ""))
     if PROJECT_LEAD in roles:                          # 六期 F2（LD5）：先行启动待部门负责人确认，开工阻断项出卡
