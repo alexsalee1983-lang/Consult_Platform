@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api.js";
 import { crumbs } from "../nav.js";
+import { Loading } from "./common.jsx";
 
 function Switch({ code }) {
   const [list, setList] = useState(null);
@@ -27,7 +28,7 @@ function Switch({ code }) {
       <button type="button" className="crumb-btn" aria-label="切换项目" title="切换项目" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>⇅</button>
       {open && (
         <div className="crumb-menu" role="menu" aria-label="切换项目">
-          {list === null && <span className="sub">加载中…</span>}
+          {list === null && <Loading inline />}
           {list !== null && others.length === 0 && <span className="sub">没有其他项目</span>}
           {others.map((p) => (
             <Link key={p.code} role="menuitem" to={`/project/${encodeURIComponent(p.code)}`}>
