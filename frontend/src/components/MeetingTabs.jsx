@@ -8,10 +8,12 @@ import { api } from "../api.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
 
 const TABS = [["live", "会议模式"], ["min", "纪要"], ["back", "回收"], ["op", "意见"]];
+const FIX = "Z";                // 六期 A167：已开的会追加的更正（不计入会上进度）
 const JOB = { queued: "排队中", running: "Agent 预填中", done: "已预填，回会议模式核对 ◆ 项", failed: "预填失败" };
 
 // 会上已定（确认 / 改为…）、会后（待定）、未点、Agent 预填待核对
-export function tally(items = []) {
+export function tally(all = []) {
+  const items = all.filter((i) => i.category !== FIX);
   const n = (f) => items.filter(f).length;
   return {
     total: items.length,
@@ -23,7 +25,7 @@ export function tally(items = []) {
 }
 
 function Meter({ t }) {
-  const seg = [["已定", t.done, "var(--ok)"], ["待定", t.pending, "var(--vio)"]];
+  const seg = [["已定", t.done, "var(--ok)"], ["待定", t.pending, "var(--amber)"]];
   return (
     <div aria-label="会上进度" style={{ minWidth: 220 }}>
       <div className="bar" style={{ display: "flex", height: 6 }}>
@@ -84,7 +86,34 @@ function Live({ m, t, locked, onMark }) {
   );
 }
 
-function Minutes({ code, m, t, locked, setErr }) {
+// 六期 A167：已开的会只读，纪要只能追加更正；原确认项不动，更正单列留痕
+function Corrections({ m, fixes, onCorrect }) {
+  const [text, setText] = useState("");
+  const [target, setTarget] = useState("");
+  const add = async () => {
+    if (await onCorrect(text.trim(), target ? Number(target) : null)) { setText(""); setTarget(""); }
+  };
+  return (
+    <>
+      <h4 style={{ margin: "10px 0 4px" }}>三、追加更正（{fixes.length}）</h4>
+      <ul className="lst" aria-label="更正记录">
+        {fixes.map((i) => <li key={i.id}><b>{i.label}</b>：{i.value}<span className="sub"> · {i.decided_by}</span></li>)}
+        {!fixes.length && <li className="sub">没有更正</li>}
+      </ul>
+      <div aria-label="追加更正" style={{ display: "flex", gap: 6, alignItems: "flex-start", marginTop: 6, flexWrap: "wrap" }}>
+        <select className="inp" value={target} aria-label="更正哪一项" onChange={(e) => setTarget(e.target.value)}>
+          <option value="">纪要整体</option>
+          {m.items.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
+        </select>
+        <textarea className="inp" rows={2} style={{ flex: 1, minWidth: 220 }} value={text} placeholder="会已开完，确认项只读；有出入在这里追加更正"
+          aria-label="更正内容" onChange={(e) => setText(e.target.value)} />
+        <button type="button" className="btn sm" disabled={!text.trim()} onClick={add}>追加更正</button>
+      </div>
+    </>
+  );
+}
+
+function Minutes({ code, m, t, locked, setErr, fixes, onCorrect }) {
   const [job, setJob] = useState(null);
   const refresh = useCallback(() => api.meetingMinutesState(code, m.id).then(setJob).catch(() => {}), [code, m.id]);
   useEffect(() => { refresh(); }, [refresh]);
@@ -118,6 +147,7 @@ function Minutes({ code, m, t, locked, setErr }) {
         {after.map((i) => <li key={i.id}><b>{i.label}</b><span className="sub"> · 会后由客户书面确认，进回收</span></li>)}
         {!after.length && <li className="sub">没有待定项</li>}
       </ul>
+      {locked && <Corrections m={m} fixes={fixes} onCorrect={onCorrect} />}
     </>
   );
 }
@@ -203,6 +233,14 @@ export default function MeetingTabs({ code, kind, title, onChanged }) {
       return true;
     } catch (e) { setErr(e.message || "保存失败"); return false; }
   };
+  const onCorrect = async (text, itemId) => {
+    setErr("");
+    try {
+      const r = await api.correctMeeting(code, m.id, text, itemId);
+      setM((cur) => ({ ...cur, items: [...cur.items, r] }));
+      return true;
+    } catch (e) { setErr(e.message || "更正失败"); return false; }
+  };
   const onConfirm = async () => {
     setErr("");
     try { await api.confirmMeeting(code, m.id); setM({ ...(await api.meeting(code, m.id)) }); onChanged?.(); }
@@ -220,7 +258,9 @@ export default function MeetingTabs({ code, kind, title, onChanged }) {
   }
   const t = tally(m.items);
   const locked = m.status !== "open";
-  const count = { live: `${t.done + t.pending}/${t.total}`, min: t.done, back: t.pending, op: m.items.filter((i) => i.result === "change").length };
+  const fixes = m.items.filter((i) => i.category === FIX);
+  const base = { ...m, items: m.items.filter((i) => i.category !== FIX) };
+  const count = { live: `${t.done + t.pending}/${t.total}`, min: t.done, back: t.pending, op: base.items.filter((i) => i.result === "change").length };
   return (
     <section aria-label={`${name} · 会议`}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
@@ -235,10 +275,10 @@ export default function MeetingTabs({ code, kind, title, onChanged }) {
         ))}
       </div>
       {err && <div className="note-amber" style={{ marginBottom: 8 }}>{err}</div>}
-      {tab === "live" && <Live m={m} t={t} locked={locked} onMark={onMark} />}
-      {tab === "min" && <Minutes code={code} m={m} t={t} locked={locked} setErr={setErr} />}
-      {tab === "back" && <Back m={m} t={t} pv={pv} locked={locked} onConfirm={onConfirm} />}
-      {tab === "op" && <Opinions m={m} pv={pv} />}
+      {tab === "live" && <Live m={base} t={t} locked={locked} onMark={onMark} />}
+      {tab === "min" && <Minutes code={code} m={base} t={t} locked={locked} setErr={setErr} fixes={fixes} onCorrect={onCorrect} />}
+      {tab === "back" && <Back m={base} t={t} pv={pv} locked={locked} onConfirm={onConfirm} />}
+      {tab === "op" && <Opinions m={base} pv={pv} />}
     </section>
   );
 }

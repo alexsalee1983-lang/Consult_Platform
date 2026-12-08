@@ -25,6 +25,7 @@ import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
 import { modeOf, nowTodos, statusLabel } from "../delivModes.js";
 import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // A15：新编辑器按需加载；新旧并存一个关口，新编辑器默认开启（决策记录 2026-11-21 ⑦），可一键切回文本框
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
@@ -243,8 +244,8 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
     <section className="pnl doc-pnl" aria-label="章节正文">
       <div className="vhead">
         <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
-          <span className="mono sub">{dcode} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
-          {s.version > 0 && !s.agent_code && docClass && <span className="chip c-a">人工定稿</span>}
+          <span className="mono sub">{delivName(dcode)} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
+          {s.version > 0 && !s.agent_code && docClass && <span className="chip c-g">人工定稿</span>}
           {mark?.chip && <span className={`chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
           <div className="row">
             {s.versions.length > 1 && (
@@ -603,7 +604,7 @@ export default function Deliverable({ code, dcode }) {
 
   return (
     <>
-      <TopBar cap={`${p.code} · ${d.code}`} title={d.title}>
+      <TopBar cap={p.code} title={d.title}>
         <span className={`chip ${dropped ? "c-n" : signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{dropped ? "已去掉" : statusLabel(d, so)}</span>
         <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(`/project/${encodeURIComponent(code)}/deliverables/${e.target.value}`)}>
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}
@@ -632,7 +633,7 @@ export default function Deliverable({ code, dcode }) {
         </section>
       )}
       {error && <div className="err">{error.message}</div>}
-      {strict && <div className="note-amber">严格档项目：这里只写占位符版本（【客户】【系统A】【人员1】），来源标 [S-xx]，不写真名、IP、产品名和原话，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。</div>}
+      {strict && <div className="note-vio">严格档项目：这里只写占位符版本（【客户】【系统A】【人员1】），来源标 [S-xx]，不写真名、IP、产品名和原话，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。</div>}
       {dropped && <div className="pnl pad sub" role="note" aria-label="已去掉">按定制项 C-{d.dropped} 整份去掉，项目经理已确认：全景不再等它，下游交付件不引用。撤回该定制项即恢复。</div>}
       <div className="kb3" style={dropped ? { opacity: 0.5 } : undefined}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>

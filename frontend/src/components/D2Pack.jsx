@@ -26,7 +26,7 @@ export default function D2Pack({ code, tick, onChanged }) {
     try {
       const x = await api.putD2Basis(code, form);
       setSt(x);
-      setOk("已保存；D1 已签署时已按新依据重新生成");
+      setOk("已保存；启动包已签署时已按新依据重新生成");
       await onChanged?.();
     } catch (e) {
       setError(typeof e.message === "string" ? e.message : "保存失败");
@@ -39,7 +39,7 @@ export default function D2Pack({ code, tick, onChanged }) {
   return (
     <>
       <section className="pnl pad" aria-label="现在要你做">
-        <div className="sb"><span className="cap">现在要你做</span><span className="tag">{st.status}</span></div>
+        <div className="sb"><span className="cap">现在要你做</span><span className="chip c-n">{st.status}</span></div>
         <ul className="lst">
           {st.todo.map((t) => <li key={t}>{t}</li>)}
           {st.todo.length === 0 && <li className="sub">暂时没有要你做的事</li>}
