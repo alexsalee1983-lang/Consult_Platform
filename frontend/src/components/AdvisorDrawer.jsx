@@ -8,9 +8,10 @@ import { api } from "../api.js";
 import { advisorFullPath, pageContext, pickConversation, projectTodos } from "../cockpitDrawer.js";
 import AdvisorChat, { KbAsk } from "./AdvisorChat.jsx";
 import Drawer from "./Drawer.jsx";
+import { Loading } from "./common.jsx";
 
 function Todos({ items, onGo }) {
-  if (items === null) return <div className="sub">加载中……</div>;
+  if (items === null) return <Loading inline />;
   if (items.length === 0) return <div className="sub">本项目暂时没有要你处理的事。</div>;
   return (
     <ul className="conv-list" aria-label="待我处理">
@@ -72,7 +73,7 @@ export default function AdvisorDrawer({ code = null }) {
               {tab === "todo" ? <Todos items={todos} onGo={close} /> : (
                 <>
                   <div className="sub" role="status">当前页：{page} · 提问会带上这一页，回复均为草稿</div>
-                  {convId === undefined ? <div className="sub">加载中……</div>
+                  {convId === undefined ? <Loading inline />
                     : <AdvisorChat code={code} page={page} convId={convId} onConv={onConv} />}
                 </>
               )}

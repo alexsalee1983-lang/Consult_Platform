@@ -9,11 +9,13 @@ import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
 import Closeout from "../components/Closeout.jsx";
+import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
+import FieldMatrix from "../components/FieldMatrix.jsx";
 import PmLine from "../components/PmLine.jsx";
 import PostInterview from "../components/PostInterview.jsx";
 import Retention from "../components/Retention.jsx";
@@ -24,6 +26,8 @@ import InterviewPlan from "../components/InterviewPlan.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
+import { EmptyState } from "../components/kit.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
@@ -31,10 +35,24 @@ export function LocateLink({ code, node }) {
   return <Link className="locate" to={`${base(code)}?focus=${encodeURIComponent(node)}`} title="回全景并高亮这个节点">⌖ 全景</Link>;
 }
 
+// 六期 #919（#910 A8、v4 P06）：交付件面包屑逐段可点；从任务卡进来（?from=tasks）前面加“我的任务 / 签署与确认”
+function DelivCrumb({ code, dcode }) {
+  const [params] = useSearchParams();
+  const fromTasks = params.get("from") === "tasks";
+  const here = `${base(code)}/deliverables/${dcode}${fromTasks ? "?from=tasks" : ""}`;
+  return (
+    <nav className="sub" aria-label="面包屑">
+      {fromTasks && <><Link to="/my-tasks">我的任务</Link> / <Link to="/my-tasks">签署与确认</Link> / </>}
+      <Link to={base(code)}>{code}</Link> / <Link to={`${base(code)}/output`}>输出</Link> / <Link to={here}>{decodeURIComponent(dcode)}</Link>
+    </nav>
+  );
+}
+
 // 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 输出 / Dx
 export function ProjectLayout() {
   const { code } = useParams();
   const { pathname } = useLocation();
+  const dcode = pathname.match(/\/deliverables\/([^/]+)/)?.[1];
   // 负责人 11-28：立项后第一件事是配人。项目经理进项目时若项目里只有他一人，各页顶部都提示（谁立的项都一样）
   const { user } = useAuth();
   const [alone, setAlone] = useState(false);
@@ -58,6 +76,7 @@ export function ProjectLayout() {
       {!onPm && <div className="row" style={{ justifyContent: "flex-end" }}>
         <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">项目管理</Link>
       </div>}
+      {dcode && <DelivCrumb code={code} dcode={dcode} />}
       <Outlet />
     </div>
   );
@@ -80,7 +99,7 @@ export function inputStages({ intake, evs, packs, d2, selfevals, strict }) {
   const card = intake?.card;
   const miss = intake?.gate1?.missing || [];
   let c;
-  if (intake && !intake.intake) c = { st: "done", tip: "旧流程项目 · 要点在 D1 表单" };
+  if (intake && !intake.intake) c = { st: "done", tip: "旧流程项目 · 要点在启动包表单" };
   else if (!intake) c = { st: "todo", tip: "读取中" };
   else if (card?.status === "checked") c = miss.length ? { st: "doing", tip: `已核对 · 关口 1 还差 ${miss.length} 项` } : { st: "done", tip: `v${card.version} 已核对 · 授权已签` };
   else if (card?.status === "extracting") c = { st: "doing", tip: "正在抽取要点" };
@@ -100,13 +119,13 @@ export function inputStages({ intake, evs, packs, d2, selfevals, strict }) {
   else v = { st: "todo", tip: "待交资料、发自评包" };
   const back = (packs || []).reduce((n, k) => n + (k.returned || 0), 0);
   const s = back || notes ? { st: "doing", tip: `现场答卷回传 ${back} 次 · 纪要 ${notes}` }
-    : { st: "todo", tip: pub ? "待现场访谈" : "待 D2 发布" };
+    : { st: "todo", tip: pub ? "待现场访谈" : "待调研包发布" };
   return {
-    gate: { key: "d2", name: "D2 调研包", ...g },
+    gate: { key: "d2", name: "调研包", ...g },
     stages: [
-      { key: "contract", n: 1, name: "合同", title: "合同要点卡与授权", out: "范围、不包含项、档位 → D1 与立项设置", ...c },
+      { key: "contract", n: 1, name: "合同", title: "合同要点卡与授权", out: "范围、不包含项、档位 → 启动包与立项设置", ...c },
       { key: "prep", n: 2, name: "场前回收", title: strict ? "去标识摘要卡" : "客户资料与自评答卷", out: "资料预填与自评答案 → 答案池，自评收回后生成现场议程", ...v },
-      { key: "onsite", n: 3, name: "现场访谈", title: "调研助手与纪要补录", out: "现场答卷与纪要 → 答案池 → D3 事实清单", ...s },
+      { key: "onsite", n: 3, name: "现场访谈", title: "调研助手与纪要补录", out: "现场答卷与纪要 → 答案池 → 调研事实清单", ...s },
     ],
   };
 }
@@ -163,7 +182,7 @@ export function InputPage({ code }) {
   const showContract = open ?? (step > 0 || !folded);
   const d2Link = `${base(p.code)}/deliverables/D2`;
   const needD2 = gate.st !== "done" && (
-    <div className="note-amber" role="status">先发布 D2 调研包{d2?.error ? `：${d2.error}` : ""}。<Link to={d2Link}>去 D2</Link></div>
+    <div className="note-amber" role="status">先发布调研包{d2?.error ? `：${d2.error}` : ""}。<Link to={d2Link}>去调研包</Link></div>
   );
   const items = (kinds) => (evs || []).filter((e) => kinds.includes(e.kind));
   const reload = () => { load(); loadEvs(); };
@@ -174,7 +193,7 @@ export function InputPage({ code }) {
         records={{ title: "回收记录", n: (evs || []).length, body: (
           <ul className="lst">
             {(evs || []).map((e) => <li key={e.id} className="sb"><span>{e.title || e.filename || `资料 ${e.id}`}</span><span className="sub">{EV_KIND[e.kind] || e.kind}</span></li>)}
-            {(evs || []).length === 0 && <li className="sub">还没有收到资料或纪要</li>}
+            {(evs || []).length === 0 && <li><EmptyState title="还没有收到资料或纪要">在上方上传资料，或在会议页确认纪要。</EmptyState></li>}
           </ul>
         ) }}>
       <nav className="in-flow pnl" aria-label="输入分层">
@@ -183,7 +202,7 @@ export function InputPage({ code }) {
             {i === 1 && (
               <>
                 <span className="in-flow-arrow" aria-hidden="true">→</span>
-                <Link className={`in-flow-gate in-${gate.st}`} to={d2Link} title="D2 调研包在交付件 D2 生成，项目经理签署后发布">
+                <Link className={`in-flow-gate in-${gate.st}`} to={d2Link} title="调研包在交付件里生成，项目经理签署后发布">
                   <span className="mono">{gate.st === "done" ? "✓" : "!"}</span><span><b>{gate.name}</b><span className="sub">{gate.tip}</span></span>
                 </Link>
               </>
@@ -277,7 +296,7 @@ export function reqStages({ intake, questions, minutes, cust, d1 }) {
   const answered = r ? r.filled.length + r.confirm.length : 0;
   const deflt = r ? r.defaulted.length : 0;
   let a;
-  if (intake && !intake.intake) a = { st: "done", tip: "旧流程项目 · 要点在 D1 表单" };
+  if (intake && !intake.intake) a = { st: "done", tip: "旧流程项目 · 要点在启动包表单" };
   else if (card?.status !== "checked") a = { st: "todo", tip: "待输入页核对合同要点卡" };
   else if (!questions) a = { st: "todo", tip: "读取中" };
   else if (!questions.length) a = { st: "done", tip: "合同要点无待澄清项" };
@@ -289,13 +308,13 @@ export function reqStages({ intake, questions, minutes, cust, d1 }) {
   const orders = r ? r.change_orders.length : 0;
   const tip = `待你确认 ${wait} · 定制项 ${live} · 变更单 ${orders}`;
   const b = wait || orders ? { st: "doing", tip } : live || r ? { st: "done", tip } : { st: "todo", tip: "待澄清答案或客户要求" };
-  const c = !d1 ? { st: "todo", tip: "本项目没有 D1" }
-    : d1.status === "signed" ? { st: "done", tip: "D1 已签署 · 范围已固定" }
-      : { st: ["drafting", "review"].includes(d1.status) ? "doing" : "todo", tip: `D1 范围确认单 · ${DELIV_STATUS[d1.status]?.label || "未开始"}` };
+  const c = !d1 ? { st: "todo", tip: "本项目没有启动包" }
+    : d1.status === "signed" ? { st: "done", tip: "启动包已签署 · 范围已固定" }
+      : { st: ["drafting", "review"].includes(d1.status) ? "doing" : "todo", tip: `范围确认单 · ${DELIV_STATUS[d1.status]?.label || "未开始"}` };
   return [
     { key: "clarify", n: 1, name: "澄清", title: "合同缺口澄清", out: "答案回填 → 第 2 层", ...a },
     { key: "classify", n: 2, name: "确认与归类", title: "定制项、决定与变更单", out: "合同内 → 定制项 / 决定记录；合同外 → 变更单 → 交付件按 基线 ± 定制项 生成", ...b },
-    { key: "fix", n: 3, name: "固定", title: "D1 范围确认单", out: "客户签字后范围固定，之后的新要求走变更单 → 关口 1", ...c },
+    { key: "fix", n: 3, name: "固定", title: "范围确认单", out: "客户签字后范围固定，之后的新要求走变更单 → 关口 1", ...c },
   ];
 }
 
@@ -442,7 +461,7 @@ export function RequirementsPage({ code }) {
               {waiting.map((i) => (
                 <div key={i.id} className="rq-item rq-ask">
                   <span><span className="mono sub">{i.code}</span> {i.text}</span>
-                  <span className="sub">{i.status_name} · 来自 {i.source_name}{i.deliverable ? ` · ${i.deliverable}` : ""}</span>
+                  <span className="sub">{i.status_name} · 来自 {i.source_name}{i.deliverable ? ` · ${delivName(i.deliverable)}` : ""}</span>
                   {i.card_id && <div className="row">
                     <button className="btnp" disabled={busy} onClick={() => run(() => api.resolve(i.card_id, { choice: "A" }))}>确认</button>
                     <button className="btn sm" disabled={busy} onClick={() => run(() => api.resolve(i.card_id, { choice: "B" }))}>不采纳</button>
@@ -464,15 +483,15 @@ export function RequirementsPage({ code }) {
                 <div key={i.id} className="rq-item">
                   <span><span className="mono sub">{i.code}</span> {i.text}</span>
                   {i.reason && <span className="sub">{i.reason}</span>}
-                  <span className="sub">{i.deliverable ? `${i.deliverable}${i.section ? ` 第 ${i.section} 章` : ""}` : "全部"} · 来自 {i.source_name}{" "}
+                  <span className="sub">{i.deliverable ? `${delivName(i.deliverable)}${i.section ? ` 第 ${i.section} 章` : ""}` : "全部"} · 来自 {i.source_name}{" "}
                     <span className={`chip ${CUST_CLS[i.status] || "c-n"}`}>{i.superseded ? "已被覆盖" : i.status_name}</span></span>
                 </div>
               ))}
               {live.length > 4 && <button className="btn sm" onClick={() => setMore(!more)}>{more ? "收起" : `还有 ${live.length - 4} 条 · 展开`}</button>}
-              {cust && !live.length && <div className="sub">还没有定制项。客户要求可在 D1 客户要求栏、顾问对话或改稿时提出。</div>}
+              {cust && !live.length && <div className="sub">还没有定制项。客户要求可在启动包客户要求栏、顾问对话或改稿时提出。</div>}
             </section>
             <section aria-label="变更单">
-              <h3 className="rq-h">变更单 <span className="chip c-v">{chg.length}</span></h3>
+              <h3 className="rq-h">变更单 <span className="chip c-n">{chg.length}</span></h3>
               {chg.map((o, k) => (
                 <div key={o.id ?? k} className="rq-item"><span><span className="mono sub">{o.code}</span> {o.request}</span>
                   <span className="sub">影响 {(o.affects || []).join("、") || "待定"}{o.schedule ? ` · ${o.schedule}` : ""} · <span className={`chip ${o.status === "effective" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span></span>
@@ -493,8 +512,8 @@ export function RequirementsPage({ code }) {
 
       <Stage s={s3} last>
         <section className="pnl pad" aria-label="范围确认"><div className="sb">
-          <span>{d1 ? `D1 ${d1.title} · ${DELIV_STATUS[d1.status]?.label || d1.status}；生效定制项 ${items.filter((i) => i.status === "active").length} 条、决定 ${decisions.length} 条` : "本项目没有 D1"}</span>
-          {d1 && <Link className="btn sm" to={`${base(p.code)}/deliverables/D1`}>去 D1</Link>}
+          <span>{d1 ? `${d1.title} · ${DELIV_STATUS[d1.status]?.label || d1.status}；生效定制项 ${items.filter((i) => i.status === "active").length} 条、决定 ${decisions.length} 条` : "本项目没有启动包"}</span>
+          {d1 && <Link className="btn sm" to={`${base(p.code)}/deliverables/D1`}>去启动包</Link>}
         </div></section>
       </Stage>
 
@@ -503,7 +522,7 @@ export function RequirementsPage({ code }) {
         <h2 className="h2 in-stage-ttl">修订指令（一次性） <span className="chip c-a">{openRevs.length}</span></h2>
         {openRevs.map((x) => (
           <div key={x.ref} className="rq-item">
-            <span>{x.deliverable && <span className="mono sub">{x.deliverable}{x.section ? ` 第 ${x.section} 章` : ""}</span>} {x.text}</span>
+            <span>{x.deliverable && <span className="mono sub">{delivName(x.deliverable)}{x.section ? ` 第 ${x.section} 章` : ""}</span>} {x.text}</span>
             <span className="sub">{x.route_name}{x.deliverable && <> · <Link to={`${base(p.code)}/deliverables/${x.deliverable}`}>去改</Link></>}</span>
           </div>
         ))}
@@ -553,8 +572,8 @@ export function OutputPage({ code }) {
         onSigned={() => { loadGates(); load(); api.outputs(code).then(setOut).catch(() => {}); notifyTodos(); }}
         records={{ title: "签署记录", n: signed.length, body: (
           <ul className="lst">
-            {signed.map((d) => <li key={d.code} className="sb"><span><span className="mono sub">{d.code}</span> {d.title}</span><span className="chip c-v">已冻结</span></li>)}
-            {signed.length === 0 && <li className="sub">还没有已签署的交付件</li>}
+            {signed.map((d) => <li key={d.code} className="sb"><span><span className="mono sub">{d.code}</span> {d.title}</span><span className="chip c-g">已冻结</span></li>)}
+            {signed.length === 0 && <li><EmptyState title="还没有已签署的交付件">交付件过了质量门禁后，在上方签署。</EmptyState></li>}
           </ul>
         ) }}>
       <div className="grid-main">
@@ -576,7 +595,7 @@ export function OutputPage({ code }) {
                     <li key={d.code}>
                       <div className="sb">
                         <Link to={`${base(p.code)}/deliverables/${d.code}`} style={{ color: "var(--tx)", textDecoration: "none" }}>
-                          <span className="mono sub" style={{ marginRight: 8 }}>{d.code}</span>{d.title}
+                          {delivName(d.code, d.title)}
                           {d.signed && <span className="sub" style={{ marginLeft: 8 }}>只读查看</span>}
                         </Link>
                         <span className="row"><span className={`chip ${s.cls}`}>{s.label}</span><LocateLink code={p.code} node={`deliv:${d.code}`} /></span>
@@ -607,13 +626,15 @@ export function SettingsPage({ code }) {
   if (!p) return <Loading error={error} />;
   return (
     <>
-      {head(p, "设置")}
+      {head(p, "交付设置")}
       {params.get("new") === "1" && (
         <div className="pnl pad" role="status" aria-label="立项后下一步">
-          立项完成。下一步：在下面勾选项目成员并添加，然后<Link to={base(p.code)}>回驾驶舱</Link>开始启动包。
+          立项完成。下一步：在下面勾选项目成员并添加（立项后团队只在“交付设置 › 团队与转交”维护），然后<Link to={base(p.code)}>回驾驶舱</Link>开始启动包。
         </div>
       )}
       <Members code={p.code} />
+      <FieldMatrix code={p.code} />
+      <ClientTemplate code={p.code} />
       <Retention p={p} onChange={load} />
       <Closeout p={p} onChange={load} />
     </>

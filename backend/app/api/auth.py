@@ -9,7 +9,13 @@ from ..core import audit, metrics, sessions
 from ..core.auth import current_user, password_change_required, password_expired
 from ..core.config import get_settings
 from ..core.db import get_db, utcnow
-from ..core.permissions import roles_of
+from ..core.permissions import (
+    BUSINESS_ROLES,
+    CONSULTANT,
+    PROJECT_LEAD,
+    PROJECT_MANAGER,
+    roles_of,
+)
 from ..core.security import (
     PasswordPolicyError,
     check_password_policy,
@@ -17,7 +23,7 @@ from ..core.security import (
     match_totp_step,
     verify_password,
 )
-from ..models import User
+from ..models import ProjectMember, User
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -31,13 +37,43 @@ class LoginIn(BaseModel):
     totp: str = Field(default="", max_length=6)   # 只有 LOGIN_TOTP_DISABLED（试用机）时可空
 
 
+# 六期 C3 个人设置（#918）：默认首页只能选本人角色能进的页（与左栏同一口径）；系统管理员、安全审计员按角色固定首页
+HOME_PAGES: dict[str, tuple[str, frozenset[str]]] = {
+    "my-tasks": ("我的任务", BUSINESS_ROLES),
+    "projects": ("我的项目", frozenset({CONSULTANT, PROJECT_LEAD})),
+    "kb-health": ("健康总览", BUSINESS_ROLES),   # 六期 A170：全体业务角色只读
+    "kb-intake": ("投料箱", BUSINESS_ROLES),
+}
+NOTIFY_MODES = {"urgent": "只推“今天必须”和超时升级", "all": "每张卡都推送"}
+
+
+class HomeOption(BaseModel):
+    key: str
+    label: str
+
+
+class PrefsOut(BaseModel):
+    notify_mode: str
+    notify_digest: bool
+    home_page: str
+    home_options: list[HomeOption]
+
+
+class PrefsIn(BaseModel):
+    notify_mode: str | None = Field(default=None, max_length=16)
+    notify_digest: bool | None = None
+    home_page: str | None = Field(default=None, max_length=32)
+
+
 class MeOut(BaseModel):
     username: str
     display_name: str
     roles: list[str]
+    prefs: PrefsOut | None = None
     csrf_token: str
     must_change_password: bool = False   # 初始口令未改或口令已过有效期：前端转到改口令页
     password_expired: bool = False
+    manages_projects: bool = False       # 六期 A170：是任一项目的项目经理（规则与阈值对项目经理只读）
 
 
 class PasswordIn(BaseModel):
@@ -53,11 +89,27 @@ def _set_cookie(response: Response, token: str) -> None:
     )
 
 
+def _home_options(roles: set[str]) -> list[HomeOption]:
+    return [HomeOption(key=k, label=label) for k, (label, allowed) in HOME_PAGES.items() if roles & allowed]
+
+
+def _prefs(user: User, roles: set[str]) -> PrefsOut:
+    return PrefsOut(notify_mode=user.notify_mode or "urgent", notify_digest=user.notify_digest is not False,
+                    home_page=user.home_page or "my-tasks", home_options=_home_options(roles))
+
+
 def _me(db: Session, user: User, csrf: str) -> MeOut:
+    roles = roles_of(db, user.id)
     return MeOut(username=user.username, display_name=user.display_name or user.username,
-                 roles=sorted(roles_of(db, user.id)), csrf_token=csrf,
+                 roles=sorted(roles), csrf_token=csrf, prefs=_prefs(user, roles),
                  must_change_password=password_change_required(user),
-                 password_expired=password_expired(user) and not user.must_change_password)
+                 password_expired=password_expired(user) and not user.must_change_password,
+                 manages_projects=_manages_projects(db, user.id))
+
+
+def _manages_projects(db: Session, user_id: int) -> bool:
+    return db.scalar(select(ProjectMember.project_id).where(
+        ProjectMember.user_id == user_id, ProjectMember.project_role == PROJECT_MANAGER).limit(1)) is not None
 
 
 def _as_aware(dt):
@@ -133,6 +185,25 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db),
 
 @router.get("/me", response_model=MeOut)
 def me(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return _me(db, user, request.state.session.csrf)
+
+
+@router.put("/prefs", response_model=MeOut)
+def update_prefs(body: PrefsIn, request: Request, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)):
+    """六期 C3 个人设置：通知方式、每日汇总、默认首页。人人可改，只影响自己。"""
+    if body.notify_mode is not None:
+        if body.notify_mode not in NOTIFY_MODES:
+            raise HTTPException(422, "通知方式不在可选项里")
+        user.notify_mode = body.notify_mode
+    if body.notify_digest is not None:
+        user.notify_digest = body.notify_digest
+    if body.home_page is not None:
+        if body.home_page not in {o.key for o in _home_options(roles_of(db, user.id))}:
+            raise HTTPException(422, "默认首页只能选你能进的页面")
+        user.home_page = body.home_page
+    db.commit()
+    audit.record(db, actor=user.username, action="auth.prefs_update", result="allowed")
     return _me(db, user, request.state.session.csrf)
 
 

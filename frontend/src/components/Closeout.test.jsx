@@ -78,8 +78,8 @@ test("结项清单列出未处理的变更单和未落实的修订指令（勘�
   stub.members = vi.fn(async () => []);
   const c = await render(<Closeout p={{ code: "BANK-A", paused_on: null }} onChange={() => {}} />);
   expect(c.textContent).toContain("CO-3 D6 加一份值班手册（待项目经理确认）");
-  expect(c.textContent).toContain("上游变更 · D4（来源卡 #9）");
-  expect(c.textContent).toContain("客户意见 · D4 第 1 章");
+  expect(c.textContent).toContain("上游变更 · 差距分析报告（来源卡 #9）");
+  expect(c.textContent).toContain("客户意见 · 差距分析报告 第 1 章");
 });
 
 test("五期 A79：合同验收标准逐条勾选，未勾的列为待办；只有项目经理能勾", async () => {
@@ -94,4 +94,21 @@ test("五期 A79：合同验收标准逐条勾选，未勾的列为待办；只�
   expect(boxes.map((b) => b.checked)).toEqual([true, false]);
   await act(async () => boxes[1].click());
   expect(stub.tickAcceptance).toHaveBeenCalledWith("BANK-A", "k2", true);
+});
+
+test("六期 A155：结项清单按收尾四步排，顺序为 验收 → 复盘 → 归档 → 处置", async () => {
+  const c = await setup();
+  const hs = [...c.querySelectorAll("h3")].map((h) => h.textContent);
+  expect(hs).toEqual(["① 验收对照", "② 复盘与沉淀", "③ 归档", "④ 数据处置"]);
+  for (const w of ["近期可写率", "商机", "⛔", "够写", "D1", "全景", "运行与审计"]) expect(c.textContent).not.toContain(w);
+});
+
+test("六期 A151：结项清单加载失败显示原因和重试，不再静默空白", async () => {
+  stub.closeout = vi.fn(async () => { throw new Error("网络错误"); });
+  stub.members = vi.fn(async () => []);
+  const c = await render(<Closeout p={{ code: "BANK-A", paused_on: null }} onChange={() => {}} />);
+  expect(c.querySelector('[role="alert"]').textContent).toContain("结项清单加载失败：网络错误");
+  stub.closeout = vi.fn(async () => LIST);
+  await act(async () => btn(c, "重试").click());
+  expect(c.textContent).toContain("缺验收单签字凭证");
 });

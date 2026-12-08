@@ -13,6 +13,8 @@
 6. 六期 B62 例外分级：只涉及人名、规模、区间的低风险例外由知识管理员一步处置；涉及客户/机构名称、残余风险高
    或 Agent 未完成复查的（needs_owner），管理员通过后进 owner_pending，由咨询业务负责人第二步批准才生效
    （负责人≠管理员≠上传者）；退回一步生效。负责人另看一步处置的周汇总（weekly）。
+7. 六期 #969 AD33：上传者之外没有在用的知识管理员时（单管理员部署），待确认件自动转咨询业务负责人审批卡，
+   由负责人（≠上传者）一步确认，不再卡死。
 报告、审计、日志都不记原文和“原文 → 占位符”对照（sanitizer.md“边界与禁止”）。
 """
 from __future__ import annotations
@@ -27,7 +29,7 @@ from ..core import audit
 from ..core.config import get_settings
 from ..core.db import SessionLocal, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, PROJECT_LEAD, roles_of
-from ..models import KbDeidReport, KbUpload, User
+from ..models import KbDeidReport, KbUpload, User, UserRole
 from ..services import jobs, storage
 from . import deid, deid_agent, deid_check, intake_draft, parse  # noqa: F401  intake_draft 注册 kb.intake_draft
 from .intake import AREA
@@ -118,10 +120,32 @@ def needs_owner(report: KbDeidReport) -> bool:
     return any(w in t for t in texts for w in OWNER_WORDS)
 
 
+def knowledge_admins(db: Session) -> set[str]:
+    """在用的知识管理员账号。"""
+    return set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id)
+                          .where(UserRole.role_code == KNOWLEDGE_ADMIN, User.is_active.is_(True))))
+
+
+def to_lead(db: Session, up: KbUpload, admins: set[str] | None = None) -> bool:
+    """AD33：待确认件的上传者之外没有在用的知识管理员 → 转咨询业务负责人审批。"""
+    return up.status == "deid_pending" and not ((knowledge_admins(db) if admins is None else admins) - {up.uploaded_by})
+
+
+def to_lead_ids(db: Session) -> set[int]:
+    """AD33：转负责人审批的待确认件（不含已在 owner_pending 的两步件）。"""
+    admins = knowledge_admins(db)
+    owner = owner_pending_ids(db)
+    return {u.id for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending"))
+            if u.id not in owner and to_lead(db, u, admins)}
+
+
 def decide(db: Session, up: KbUpload, reviewer: User, decision: str, comment: str) -> KbDeidReport:
     report = latest_report(db, up.id)
     if report is not None and report.status == OWNER_PENDING and up.status == "deid_pending":
         return _owner_decide(db, up, report, reviewer, decision, comment)
+    if (report is not None and report.status == PENDING and to_lead(db, up)
+            and KNOWLEDGE_ADMIN not in roles_of(db, reviewer.id)):
+        return _lead_decide(db, up, report, reviewer, decision, comment)
     if KNOWLEDGE_ADMIN not in roles_of(db, reviewer.id):
         raise DeidFlowError(403, "只有知识管理员能确认去标识结果")
     if reviewer.username == up.uploaded_by:
@@ -156,6 +180,23 @@ def _owner_decide(db: Session, up: KbUpload, report: KbDeidReport, reviewer: Use
         raise DeidFlowError(422, "decision 只能是 pass 或 reject")
     admin = report.reviewed_by
     note = f"知识管理员 {admin} 已确认；负责人：{comment}" if comment else f"知识管理员 {admin} 已确认"
+    return _apply(db, up, report, decision, reviewer.username, note)
+
+
+def _lead_decide(db: Session, up: KbUpload, report: KbDeidReport, reviewer: User, decision: str,
+                 comment: str) -> KbDeidReport:
+    """AD33：无第二位知识管理员时由咨询业务负责人一步确认（负责人≠上传者；Agent 结论退回仍不能直接通过）。"""
+    if PROJECT_LEAD not in roles_of(db, reviewer.id):
+        raise DeidFlowError(403, "只有知识管理员能确认去标识结果")
+    if reviewer.username == up.uploaded_by:
+        audit.record(db, actor=reviewer.username, action="kb.deid_decision", result="blocked", upload_id=up.id,
+                     reason="self_review")
+        raise DeidFlowError(403, "不能确认自己上传的资料，请由另一位咨询业务负责人确认")
+    if decision not in ("pass", "reject"):
+        raise DeidFlowError(422, "decision 只能是 pass 或 reject")
+    if decision == "pass" and report.conclusion == "退回":
+        raise DeidFlowError(409, "脱敏审查 Agent 结论为退回，不能直接通过；请补充替换词重跑，或退回")
+    note = f"无其他知识管理员，转负责人确认：{comment}" if comment else "无其他知识管理员，转负责人确认"
     return _apply(db, up, report, decision, reviewer.username, note)
 
 

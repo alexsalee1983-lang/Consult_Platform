@@ -3,6 +3,7 @@
 import io
 import json
 import zipfile
+from urllib.parse import unquote
 
 import pytest
 from docx import Document
@@ -66,6 +67,8 @@ def test_export_builtin_template_with_footnotes_and_markdown(proj):
     r = c.get(f"{_base(code)}/export")
     doc, z = _docx(r)
     assert "%E8%8D%89%E7%A8%BF" in r.headers["content-disposition"]          # 文件名带“草稿”（UTF-8 编码）
+    star = unquote(r.headers["content-disposition"].split("filename*=UTF-8''")[1])
+    assert star.startswith(f"{code}-⑫") and "-D4-" not in star                 # 六期 #920：节点编号 + 中文名
     text = _text(doc)
     assert "1　现状梳理" in text and "2　差距分析" in text and "3　整改建议" in text
     assert "（本章还没有正文）" in text                                       # 第 3 章没写

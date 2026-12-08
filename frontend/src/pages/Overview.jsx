@@ -4,15 +4,17 @@ import { api, TIER } from "../api.js";
 import { Loading, TopBar } from "../components/common.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { kbLineLink, kbLineText, precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
+import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
+import KbLine from "../components/KbLine.jsx";
 import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
+import { EmptyState } from "../components/kit.jsx";
 
 // 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
 // ① 顶部一行（进度环只留左栏项目卡，五期 A51）：第 N 周 · 阶段、过关口还差几件、按期 / 预警；② 关口进度线（按产品配置，点关口跳对应页）；
 // ③ “过关口还差”卡片 + “待我处理”（一行一件事，带“只看我的”）。后台自动完成的事不上全景，只进健康看板（负责人 11-27）。
 // 取代 A25 的行动条与泳道全景；结项移到设置页（8.3）。确认卡在右侧抽屉就地办。
 
-const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-v"], cust: ["定制项", "c-a"], judge: ["判断", "c-a"], change: ["变更单", "c-a"], revision: ["修订指令", "c-a"] };
+const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-a"], cust: ["定制项", "c-a"], judge: ["判断", "c-a"], change: ["变更单", "c-a"], revision: ["修订指令", "c-a"] };
 
 // 点关口跳哪一页：有交付件的跳该关口第一份交付件，否则回输入页
 const gateTo = (base, g) => (g.outputs[0] ? `${base}/deliverables/${g.outputs[0]}` : `${base}/input`);
@@ -92,7 +94,7 @@ export default function Overview({ code, focus }) {
   return (
     <>
       <TopBar cap={`${p.code} · ${p.industry} · ${tier.label}`} title={`项目首页 · ${p.service}`}>
-        <span className={`chip ${p.tier === "strict" ? "c-r" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
+        <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
       </TopBar>
       {error && <div className="err">{error.message}</div>}
 
@@ -106,14 +108,14 @@ export default function Overview({ code, focus }) {
               : "关口已全部通过"}</div>}
           {kbLine && (
             <div className="sub" aria-label="知识与客户资料">
-              <Link to={kbLineLink(kbLine)} title="知识按本项目产品、行业对账；客户资料是待客户补证的事实">{kbLineText(kbLine)}</Link>
+              <KbLine line={kbLine} />
               {precheckText(pre) && <> · <span title={pre.need_by_note}>{precheckText(pre)}</span></>}
               {precheckPending(pre) && (
                 <> <button type="button" className="btn sm" title="把本项目的知识缺口按需要日期推入知识健康导入计划（项目经理）"
                   onClick={() => { setPreMsg(""); api.kbPrecheckFill(code).then(setPre).catch((e) => setPreMsg(e.message || "生成补齐失败")); }}>生成补齐</button></>
               )}
               {pre?.defined && <> · <Link to={pre.intake_link} title="有一句经验或资料，去投料箱（勿写客户原文）">去投料箱</Link></>}
-              {preMsg && <span style={{ color: "var(--crim)" }}> {preMsg}</span>}
+              {preMsg && <span className="err"> {preMsg}</span>}
             </div>
           )}
           {pre?.tradeoff && !preGo && (
@@ -156,7 +158,7 @@ export default function Overview({ code, focus }) {
             <span className="row" style={{ gap: 4 }}>
               {[[false, "全部"], [true, "只看我的"]].map(([v, t]) => (
                 <button key={t} type="button" className="btn sm" aria-pressed={onlyMine === v} onClick={() => setOnlyMine(v)}
-                  style={onlyMine === v ? { borderColor: "var(--amber)", color: "var(--amber)" } : undefined}>{t}</button>
+                  style={onlyMine === v ? { background: "var(--s3)", color: "var(--tx)" } : undefined}>{t}</button>
               ))}
             </span>
           </div>
@@ -209,7 +211,7 @@ export default function Overview({ code, focus }) {
             <ul className="lst" style={{ gap: 4, marginTop: 6 }}>
               {gl.filter((g) => g.state === "ok").map((g) => <li key={g.id} className="sub">✓ {g.name}关口已过</li>)}
               {(p.deliverables || []).filter((d) => d.status === "signed").map((d) => <li key={d.code} className="sub">✓ {d.code} {d.title} 已签署</li>)}
-              {!gl.some((g) => g.state === "ok") && !(p.deliverables || []).some((d) => d.status === "signed") && <li className="sub">还没有完成的关口或交付件</li>}
+              {!gl.some((g) => g.state === "ok") && !(p.deliverables || []).some((d) => d.status === "signed") && <li><EmptyState title="还没有完成的关口或交付件">去“我的任务”处理当前关口的待办。</EmptyState></li>}
             </ul>
           </section>
         </aside>

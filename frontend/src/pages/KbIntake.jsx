@@ -4,9 +4,11 @@ import { api } from "../api.js";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import BatchUpload from "../components/BatchUpload.jsx";
 import { TopBar } from "../components/common.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
 import {
   Chip, DEID_CATEGORIES, EMPTY_META, fmtDate, fmtSize, MetaForm, UPLOAD_STATUS, useKbMeta,
 } from "../components/kb.jsx";
+import { EmptyState } from "../components/kit.jsx";
 
 const ACCEPT = ".docx,.pdf,.xlsx,.pptx,.json,.md,.markdown,.html,.htm,.txt";
 const MAX_BYTES = 20 * 1024 * 1024;   // 与后端 parse.MAX_BYTES 一致
@@ -16,6 +18,7 @@ const BUSY = new Set(["received", "parsed"]);   // 后台还在处理，定时�
 function Uploader({ onDone, gap, onClearGap }) {
   const [src, setSrc] = useState("none");
   const [code, setCode] = useState("");
+  const [golden, setGolden] = useState(false);   // #922 决定 10：可选，只作参考，由平台核对签章页和是否终版
   const needCode = src === "other" && !code.trim();
   return (
     <section className="pnl pad" aria-label="上传资料">
@@ -35,8 +38,12 @@ function Uploader({ onDone, gap, onClearGap }) {
         <div className="row sub" aria-label="补缺口">补：{gap.label}，投完平台自动核对挂到哪
           <button type="button" className="btn sm" onClick={onClearGap}>不补了</button>
         </div>)}
+      <label className="row sub" style={{ gap: 6 }}>
+        <input type="checkbox" checked={golden} onChange={(e) => setGolden(e.target.checked)} />
+        我觉得可以推荐为黄金样例（选填，平台会核对签章页和是否终版）
+      </label>
       <BatchUpload accept={ACCEPT} maxBytes={MAX_BYTES} disabled={needCode}
-        send={(file, onProgress) => api.kbUpload(file, { client: src === "other" ? code.trim() : "", gap: gap?.id }, onProgress)}
+        send={(file, onProgress) => api.kbUpload(file, { client: src === "other" ? code.trim() : "", gap: gap?.id, golden }, onProgress)}
         onDone={onDone} doneText={(u) => `编号 #${u.id}，平台正在处理`}>
         <span className="sub">拖进来就行，类型、标签、去标识都由平台自动处理。单个 20MB 以内，可一次多个；扫描件请提供文字版。</span>
       </BatchUpload>
@@ -45,7 +52,7 @@ function Uploader({ onDone, gap, onClearGap }) {
   );
 }
 
-// “现在最缺”：健康总览里投料能补的缺口，最多 3 条；点“补这个”预填，忽略只在本页隐藏
+// “现在最缺”：健康总览里投料能补的缺口，最多 3 条；点“补这个”预填，“本次隐藏”只在本页隐藏（刷新后还会出现）
 function Wanted({ rows, selected, onPick }) {
   const [hidden, setHidden] = useState([]);
   const shown = rows.filter((w) => !hidden.includes(w.id));
@@ -60,7 +67,7 @@ function Wanted({ rows, selected, onPick }) {
             <span className="row">
               <button type="button" className="btn sm" disabled={selected === w.id} onClick={() => onPick(w)}>
                 {selected === w.id ? "已选，去投" : "补这个"}</button>
-              <button type="button" className="btn sm" onClick={() => setHidden((h) => [...h, w.id])}>忽略</button>
+              <button type="button" className="btn sm" title="只在本次打开的页面隐藏，刷新后还会出现" onClick={() => setHidden((h) => [...h, w.id])}>本次隐藏</button>
             </span>
           </li>
         ))}
@@ -106,7 +113,10 @@ function DeidReport({ upload, report, reload }) {
   const ownerPending = report.status === "owner_pending" && upload.status === "deid_pending";
   const canOwner = ownerPending && hasRole(user, "project_lead")
     && ![upload.uploaded_by, report.reviewed_by].includes(user?.username);
-  const canDecide = (pending && hasRole(user, "knowledge_admin") && upload.uploaded_by !== user?.username) || canOwner;
+  // #969 AD33：没有第二位知识管理员时转咨询业务负责人确认（负责人≠上传者）
+  const canLead = pending && report.to_lead && hasRole(user, "project_lead") && upload.uploaded_by !== user?.username;
+  const canDecide = (pending && hasRole(user, "knowledge_admin") && upload.uploaded_by !== user?.username)
+    || canOwner || canLead;
 
   async function act(fn) {
     setBusy(true);
@@ -172,19 +182,21 @@ function DeidReport({ upload, report, reload }) {
           </label>
           <div className="row">
             <button type="button" className="btnp" disabled={busy || report.conclusion === "退回"}
-              onClick={() => window.confirm("确认去标识通过？通过后原件和未去标识的解析结果会被删除，不能恢复。")
+              onClick={async () => (await askConfirm({ title: "确认去标识通过？", risk: "通过后原件和未去标识的解析结果会被删除，不能恢复。" }))
                 && act(() => api.kbDeidDecide(upload.id, "pass", comment))}>{canOwner ? "批准通过" : "去标识通过"}</button>
             <button type="button" className="btn" disabled={busy}
-              onClick={() => window.confirm("退回这份资料？原件和全部解析结果都会被删除。")
+              onClick={async () => (await askConfirm({ title: "退回这份资料？", risk: "原件和全部解析结果都会被删除，不能恢复。" }))
                 && act(() => api.kbDeidDecide(upload.id, "reject", comment))}>退回</button>
           </div>
           {report.conclusion === "退回" && <div className="sub">Agent 结论为退回：请补充替换词重跑，或直接退回。</div>}
         </div>
       )}
       {pending && hasRole(user, "knowledge_admin") && upload.uploaded_by === user?.username && (
-        <div className="sub">这是你上传的资料，需由另一位知识管理员确认。</div>
+        <div className="sub">{report.to_lead ? "这是你上传的资料，没有其他知识管理员，已转咨询业务负责人确认。"
+          : "这是你上传的资料，需由另一位知识管理员确认。"}</div>
       )}
-      {pending && !hasRole(user, "knowledge_admin") && <div className="sub">等待知识管理员确认去标识结果。</div>}
+      {pending && !hasRole(user, "knowledge_admin") && <div className="sub">{report.to_lead
+        ? "没有其他知识管理员，已转咨询业务负责人确认。" : "等待知识管理员确认去标识结果。"}</div>}
       {ownerPending && (
         <div className="note-amber">知识管理员 {report.reviewed_by} 已确认 · 例外涉及客户或机构，待咨询业务负责人批准{report.comment ? ` · ${report.comment}` : ""}</div>
       )}
@@ -221,7 +233,7 @@ function SourceFields({ upload, reload }) {
         <button type="button" className="btnp" disabled={busy || (needIndustry && !industry.trim())}
           onClick={() => send("allowed")}>我已核对：保密协议允许脱敏复用</button>
         <button type="button" className="btn" disabled={busy}
-          onClick={() => window.confirm("保密协议不允许复用：这份投料起草的草稿将全部退回。") && send("denied")}>不允许复用，退回草稿</button>
+          onClick={async () => (await askConfirm({ title: "保密协议不允许复用？", risk: "这份投料起草的草稿将全部退回。" })) && send("denied")}>不允许复用，退回草稿</button>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
     </section>
@@ -254,6 +266,7 @@ function CreateItem({ upload }) {
   return (
     <section className="pnl pad" aria-label="建知识条目">
       <h2 className="h2">建知识条目</h2>
+      <div className="sub" role="note">平台没有自动起草出草稿（可能还在排队、模型暂不可用、保密协议不允许复用或内容被机密级检测拦下），可在这里手工建条目兜底。</div>
       <div className="sub">正文取去标识后的内容，建好后是草稿；提交后由平台自动审核发布，需要专家认可的会进“我的任务”。</div>
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <label className="field"><span>标题 *（简明，不含客户信息）</span><input value={c.title} maxLength={200} onChange={set("title")} required /></label>
@@ -286,12 +299,13 @@ export default function KbIntake() {
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
   const [wanted, setWanted] = useState([]);
+  const [wantedError, setWantedError] = useState("");
   const [gap, setGap] = useState(() => (Number(params.get("gap")) ? { id: Number(params.get("gap")), label: `缺口 #${params.get("gap")}` } : null));
 
   useEffect(() => { api.kbWanted().then((rows) => {
     setWanted(rows);
     setGap((g) => (g ? rows.find((w) => w.id === g.id) || g : g));   // 我的任务带 ?gap=编号 进来时换成可读名称
-  }).catch(() => setWanted([])); }, []);
+  }).catch((e) => setWantedError(e.message)); }, []);   // A158：失败不当成“现在不缺”
 
   const loadList = useCallback(() => api.kbUploads().then(setList).catch((e) => setError(e.message)), []);
   const loadDetail = useCallback(async (id) => {
@@ -318,6 +332,7 @@ export default function KbIntake() {
       <div className="kb2">
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           <Uploader gap={gap} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />
+          {wantedError && <div className="err" role="alert">“现在最缺”加载失败：{wantedError}</div>}
           <Wanted rows={wanted} selected={gap?.id} onPick={setGap} />
           <section className="pnl pad" aria-label="投料列表">
             <div className="sb"><h2 className="h2">{isKnowledge(user) ? "全部投料" : "我投的"}</h2><span className="mono sub">{list.length}</span></div>
@@ -332,7 +347,7 @@ export default function KbIntake() {
                   </button>
                 </li>
               ))}
-              {list.length === 0 && <li className="sub">还没有投料</li>}
+              {list.length === 0 && <li><EmptyState title="还没有投料">把脱敏后的资料拖进上方投料箱。</EmptyState></li>}
             </ul>
           </section>
         </div>
@@ -342,7 +357,7 @@ export default function KbIntake() {
             <section className="pnl pad" aria-label="投料详情">
               <div className="sb"><h2 className="h2">{detail.filename}</h2><Chip map={UPLOAD_STATUS} value={detail.status} /></div>
               <div className="sub">
-                {detail.kind} · {fmtSize(detail.size)} · {detail.section_count} 节 · {detail.chunk_count} 段 · {detail.char_count} 字
+                {String(detail.kind).toUpperCase()} 文件 · {fmtSize(detail.size)} · {detail.section_count} 节 · {detail.char_count} 字
                 {detail.page_count ? ` · ${detail.page_count} 页` : ""} · 上传人 {detail.uploaded_by}
               </div>
               {BUSY.has(detail.status) && <div className="sub">后台正在解析和去标识，页面会自动刷新……</div>}
@@ -354,7 +369,12 @@ export default function KbIntake() {
           {detail?.pending_fields?.length > 0 && detail.uploaded_by === user?.username
             && <SourceFields upload={detail} reload={reload} />}
           {detail && report && <DeidReport upload={detail} report={report} reload={reload} />}
-          {detail?.status === "deid_passed" && isKnowledge(user) && <CreateItem upload={detail} />}
+          {detail?.status === "deid_passed" && detail.draft_count > 0 && (
+            <section className="pnl pad sub" aria-label="自动起草">
+              平台已按这份投料自动起草 {detail.draft_count} 条草稿，按审核流程处理即可，不需要再手填条目。
+            </section>
+          )}
+          {detail?.status === "deid_passed" && !detail.draft_count && isKnowledge(user) && <CreateItem upload={detail} />}
         </div>
       </div>
     </>

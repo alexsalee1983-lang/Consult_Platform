@@ -17,21 +17,21 @@ test("A139 左栏五块：业务负责人有我的任务、我的项目（不展
 
 test("A139 顾问：知识全景、投料箱；没有系统块，看不到指标看板、质量事件", () => {
   const g = flat(u("consultant"));
-  assert.deepEqual(g, [["我的任务", ["我的任务"]], ["我的项目", ["我的项目"]], ["知识中心", ["知识全景", "投料箱"]]]);
+  assert.deepEqual(g, [["我的任务", ["我的任务"]], ["我的项目", ["我的项目"]], ["知识中心", ["知识全景", "健康总览", "投料箱"]]]);
   assert.ok(!JSON.stringify(g).includes("指标看板") && !JSON.stringify(g).includes("质量事件"));
 });
 
 test("A139 知识专家、知识管理员、审计员、系统管理员按角色表", () => {
-  assert.deepEqual(flat(u("knowledge_expert")), [["我的任务", ["我的任务"]], ["知识中心", ["知识全景", "缺口与补齐", "投料箱"]]]);
+  assert.deepEqual(flat(u("knowledge_expert")), [["我的任务", ["我的任务"]], ["知识中心", ["知识全景", "健康总览", "缺口与补齐", "投料箱"]]]);
   assert.deepEqual(flat(u("knowledge_admin")), [["我的任务", ["我的任务"]], ["知识中心", ["知识全景", "健康总览", "缺口与补齐", "投料箱"]], ["系统", ["知识运营"]]]);
-  assert.deepEqual(flat(u("security_auditor")), [["系统", ["审计日志"]]]);
-  assert.deepEqual(flat(u("sys_admin")), [["系统", ["平台管理"]]]);
+  assert.deepEqual(flat(u("security_auditor")), [["系统", ["审计日志", "资料删除（只读）"]]]);
+  assert.deepEqual(flat(u("sys_admin")), [["我的任务", ["我的任务"]], ["系统", ["平台管理"]]]);
 });
 
 test("A139 左栏不再有运行与审计中转、设置、项目总览、资料删除子项", () => {
   for (const r of [["consultant", "project_lead"], ["knowledge_admin"], ["sys_admin"]]) {
     const s = JSON.stringify(flat(u(...r)));
-    assert.ok(!/运行与审计|"设置"|项目总览|资料删除/.test(s), s);
+    assert.ok(!/运行与审计|"设置"|项目总览|"资料删除"/.test(s), s);
   }
 });
 
@@ -40,6 +40,7 @@ test("A139 账户区菜单按角色：人人个人设置；负责人加规则与
   assert.deepEqual(labels(u("consultant")), ["个人设置"]);
   assert.deepEqual(labels(u("consultant", "project_lead")), ["个人设置", "规则与阈值", "保留期"]);
   assert.deepEqual(labels(u("security_auditor")), ["个人设置"]);
+  assert.deepEqual(labels(u("knowledge_admin")), ["个人设置", "规则与阈值"]);
   assert.equal(accountItems(u("consultant")).at(0).to, "/settings");
 });
 

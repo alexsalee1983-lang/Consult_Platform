@@ -130,13 +130,14 @@ def test_stage_pack_zip_with_report_and_word(team):
     z = zipfile.ZipFile(io.BytesIO(r.content))
     names = z.namelist()
     ppt = next(n for n in names if n.endswith(".pptx"))
-    assert "分析" in ppt and any("D4" in n and n.endswith(".docx") for n in names)
+    assert "分析" in ppt and any("⑫" in n and n.endswith(".docx") for n in names)
     prs = Presentation(io.BytesIO(z.read(ppt)))
     texts = ["\n".join(sh.text_frame.text for sh in s.shapes if sh.has_text_frame) for s in prs.slides]
     assert code in texts[0] and "分析" in texts[0]
     assert all("草稿" in t for t in texts)                                # 汇报 PPT 一律草稿，人审
     assert any("夜间无人值守" in t for t in texts)
-    assert "D4" in z.read("清单.txt").decode("utf-8")
+    listing = z.read("清单.txt").decode("utf-8")
+    assert "⑫" in listing and "D4" not in listing.replace(code, "")                      # 六期 #920：节点编号 + 中文名
 
     with SessionLocal() as db:
         a = db.scalars(select(AuditLog).where(AuditLog.project_code == code,

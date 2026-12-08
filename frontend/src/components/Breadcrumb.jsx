@@ -43,7 +43,8 @@ function Switch({ code }) {
 export default function Breadcrumb() {
   const { pathname } = useLocation();
   const cs = crumbs(pathname);
-  if (!cs.length) return null;
+  // 交付件页由页内的交付件面包屑显示（带“我的任务 / 签署与确认”前缀，六期 #919），顶部一行不重复
+  if (!cs.length || /\/deliverables\//.test(pathname)) return null;
   return (
     <nav className="crumbs" aria-label="面包屑">
       {cs.map((c, i) => {

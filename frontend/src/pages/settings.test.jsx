@@ -5,13 +5,15 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 let roles = ["consultant"];
+let prefs = null;
+const savePrefs = vi.fn(async () => {});
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: () => () => new Promise(() => {}) }),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
-  useAuth: () => ({ status: "ok", user: { username: "u1", roles } }),
+  useAuth: () => ({ status: "ok", user: { username: "u1", roles, prefs }, savePrefs }),
 }));
 
 const { default: Settings, platformSettingsFor } = await import("./Settings.jsx");
@@ -26,7 +28,7 @@ async function render(node, path = "/") {
   await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>); });
   return el;
 }
-afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; });
+afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); });
 const texts = (c, sel) => [...c.querySelectorAll(sel)].map((x) => x.textContent);
 const labels = (r) => platformSettingsFor({ roles: r }).map((p) => p.label);
 
@@ -34,7 +36,7 @@ test("A88 平台设置按角色显示", () => {
   expect(labels(["consultant"])).toEqual([]);
   expect(labels(["knowledge_expert"])).toEqual([]);
   expect(labels(["security_auditor"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["规则与阈值", "保留期"]);
+  expect(labels(["consultant", "project_lead"])).toEqual(["规则与阈值", "保留期", "资料删除"]);
   expect(labels(["sys_admin"])).toEqual(["用户与角色", "模型配置", "运行层门槛与开关", "保留期"]);
 });
 
@@ -54,11 +56,13 @@ test("A88 设置页：系统管理员看到用户、模型、运行层，保留�
   expect(pf.textContent).toContain("只读");
 });
 
-test("A88 设置页：项目负责人看到规则与阈值和保留期（链到资料删除）", async () => {
+test("A88 设置页：咨询业务负责人看到规则与阈值、保留期只读说明，资料删除单独链接（六期 A151）", async () => {
   roles = ["consultant", "project_lead"];
   const c = await render(<Settings />, "/settings");
-  const hrefs = [...c.querySelector('[aria-label="平台设置"]').querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toEqual(["/kb/rules", "/deletions"]);
+  const pf = c.querySelector('[aria-label="平台设置"]');
+  const links = [...pf.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+  expect(links).toEqual([["规则与阈值", "/kb/rules"], ["资料删除", "/deletions"]]);   // 保留期不再落到删除队列
+  expect(pf.textContent).toContain("保留期只读");
 });
 
 test("A88 运行与审计不再列用户、模型、运行层", () => {
@@ -71,7 +75,7 @@ test("A88 运行与审计分审计 / 运行两个页签", async () => {
   roles = ["consultant", "project_lead", "knowledge_admin", "security_auditor"];
   let c = await render(<SystemHub />, "/system");
   expect(texts(c, "[role=tab]")).toEqual(["审计", "运行"]);
-  expect(texts(c, "ul a")).toEqual(["审计日志", "质量事件"]);
+  expect(texts(c, "ul a")).toEqual(["审计日志", "资料删除（只读）", "删除记录", "质量事件"]);
   await act(async () => c.querySelectorAll("[role=tab]")[1].click());
   expect(texts(c, "ul a")).toEqual(["指标看板", "入库批次", "投毒处置", "来源与采集"]);
 });
@@ -80,7 +84,7 @@ test("A88 运行与审计：审计员只有审计页签，知识专家只有运�
   roles = ["security_auditor"];
   let c = await render(<SystemHub />, "/system");
   expect(texts(c, "[role=tab]")).toEqual(["审计"]);
-  expect(texts(c, "ul a")).toEqual(["审计日志"]);
+  expect(texts(c, "ul a")).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 审计员只读资料删除
   act(() => root.unmount()); el.remove();
   roles = ["knowledge_expert"];
   c = await render(<SystemHub />, "/system");
@@ -100,4 +104,42 @@ test("A88/A139 左栏：所有角色从底部账户区进个人设置，左栏�
     expect(menu.some(([t, h]) => t.includes("个人设置") && h === "/settings")).toBe(true);
     act(() => root.unmount()); el.remove(); root = el = null;
   }
+});
+
+const PREFS = { notify_mode: "urgent", notify_digest: true, home_page: "my-tasks",
+  home_options: [{ key: "my-tasks", label: "我的任务" }, { key: "projects", label: "我的项目" }, { key: "kb-intake", label: "投料箱" }] };
+
+test("C3 个人设置：通知方式、每日汇总、默认首页，改动即保存；不设健康总览开关", async () => {
+  prefs = PREFS;
+  const c = await render(<Settings />, "/settings");
+  const personal = c.querySelector('[aria-label="个人设置"]');
+  const radios = [...personal.querySelectorAll("input[name=notify_mode]")];
+  expect(radios.map((r) => r.checked)).toEqual([true, false]);
+  expect(personal.textContent).toContain("只推“今天必须”和超时升级");
+  expect(personal.textContent).toContain("其余每天一封汇总（08:30）");
+  expect(personal.textContent).not.toContain("健康总览");
+  await act(async () => radios[1].click());
+  expect(savePrefs).toHaveBeenLastCalledWith({ notify_mode: "all" });
+  await act(async () => personal.querySelector("input[name=notify_digest]").click());
+  expect(savePrefs).toHaveBeenLastCalledWith({ notify_digest: false });
+  const sel = personal.querySelector("select");
+  expect([...sel.options].map((o) => o.textContent)).toEqual(["我的任务", "我的项目", "投料箱"]);
+  await act(async () => { sel.value = "projects"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(savePrefs).toHaveBeenLastCalledWith({ home_page: "projects" });
+});
+
+test("C3 个人设置：系统管理员没有默认首页可选", async () => {
+  roles = ["sys_admin"];
+  prefs = { ...PREFS, home_options: [] };
+  const c = await render(<Settings />, "/settings");
+  expect(c.querySelector('[aria-label="默认首页"]')).toBeNull();
+  expect(c.querySelector('[aria-label="通知"]')).not.toBeNull();
+});
+
+test("C3 默认首页：按个人设置跳转，选项外的值和系统角色不受影响", async () => {
+  const { homePath } = await import("../auth.jsx");
+  expect(homePath({ roles: ["consultant"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/projects");
+  expect(homePath({ roles: ["consultant"], prefs: { ...PREFS, home_page: "kb-health" } })).toBe("/my-tasks");
+  expect(homePath({ roles: ["consultant"] })).toBe("/my-tasks");
+  expect(homePath({ roles: ["sys_admin"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/admin/users");
 });

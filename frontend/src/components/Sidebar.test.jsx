@@ -68,10 +68,10 @@ test("A139 项目栏顶部固定“← 我的项目”，一点回列表", async
 
 test("A139 面包屑每段可点，项目名旁 ⇅ 切换到另一个项目", async () => {
   stub.projects = async () => [{ code: "BANK-A", name: "SOC 差距分析" }, { code: "GRID-B", name: "IRE 应急能力评估" }];
-  const c = await render(<Breadcrumb />, "/project/BANK-A/deliverables/D4");
+  const c = await render(<Breadcrumb />, "/project/BANK-A/analysis");  // 交付件页由页内面包屑显示，顶部一行不重复
   const nav = c.querySelector('nav[aria-label="面包屑"]');
-  expect(links(nav, "a")).toEqual([["我的项目", "/projects"], ["BANK-A", "/project/BANK-A"], ["输出", "/project/BANK-A/output"]]);
-  expect(nav.textContent).toContain("D4");   // 当前页不做链接
+  expect(links(nav, "a")).toEqual([["我的项目", "/projects"], ["BANK-A", "/project/BANK-A"]]);
+  expect(nav.textContent).toContain("分析");   // 当前页不做链接
   await act(async () => nav.querySelector('button[aria-label="切换项目"]').click());
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const menu = c.querySelector('[role="menu"][aria-label="切换项目"]');

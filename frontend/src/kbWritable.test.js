@@ -1,7 +1,7 @@
 // 六期 A90、A91：知识可写标识的显示口径
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { kbLineLink, kbLineText, precheckPending, precheckText, sectionMark, tradeoffText } from "./kbWritable.js";
+import { kbLineLink, kbLineRate, kbLineText, precheckPending, precheckText, sectionMark, tradeoffText } from "./kbWritable.js";
 
 const view = { product: "SOC", sections: [
   { seq: 1, status: "blocked", slots: [{ slot: "d4-basis", layer: "依据", state: "missing", reasons: ["没有"] }], weak_refs: [] },
@@ -10,10 +10,10 @@ const view = { product: "SOC", sections: [
   { seq: 4, status: "grey", slots: [], weak_refs: [] },
 ] };
 
-test("章节：⛔ 与把握不大出标，可写和需求未定义不出", () => {
-  assert.deepEqual(sectionMark(view, 1).chip, ["c-r", "知识⛔不能写"]);
+test("章节：不能写与勉强出标，可写和需求未定义不出", () => {
+  assert.deepEqual(sectionMark(view, 1).chip, ["c-r", "知识不能写"]);
   assert.match(sectionMark(view, 1).title, /写理由驳回：d4-basis（依据 · 没有）/);
-  assert.deepEqual(sectionMark(view, 2).chip, ["c-a", "知识把握不大"]);
+  assert.deepEqual(sectionMark(view, 2).chip, ["c-a", "知识勉强"]);
   assert.equal(sectionMark(view, 2).weakRefs[0].why, "即将生效（2027-01-01）");
   assert.equal(sectionMark(view, 3).chip, undefined);
   assert.equal(sectionMark(view, 4).chip, undefined);
@@ -29,6 +29,17 @@ test("项目页一行：知识与客户资料分开", () => {
   assert.equal(kbLineLink(line), "/kb/health?product=SOC&industry=%E9%93%B6%E8%A1%8C");
 });
 
+test("A91：知识可写率按三档着色，点开带地域并定位到格子", () => {
+  const line = { product: "SOC", defined: true, rate: 33, knowledge_blocked: 2, industry: "银行", region: "中国大陆", cell: "SOC:OPS" };
+  assert.deepEqual(kbLineRate(line), { pct: 33, color: "var(--crim)", text: "知识可写率 33%" });
+  assert.equal(kbLineRate({ ...line, rate: 85 }).color, "var(--ok)");
+  assert.equal(kbLineRate({ ...line, rate: 60 }).color, "var(--amber)");
+  assert.equal(kbLineRate({ ...line, defined: false }), null);
+  assert.equal(kbLineRate({ ...line, rate: null }), null);
+  const q = new URLSearchParams(kbLineLink(line).split("?")[1]);
+  assert.deepEqual(Object.fromEntries(q), { product: "SOC", industry: "银行", region: "中国大陆", cell: "SOC:OPS" });
+});
+
 test("A101 知识预检回显：未推入、已推入、已补齐", () => {
   const gaps = [{ key: "a", pushed: false, state: "pending" }, { key: "b", pushed: false, state: "pending" }];
   const pre = { defined: true, need_by: "2027-03-01", pushed: 0, gaps };
@@ -40,11 +51,11 @@ test("A101 知识预检回显：未推入、已推入、已补齐", () => {
   assert.equal(precheckText({ defined: false, gaps: [] }), "");
 });
 
-test("B48② 取舍卡：可写率、⛔ 章数、预计补齐日期与是否晚于需要日期", () => {
+test("B48② 取舍卡：可写率、不能写章数、预计补齐日期与是否晚于需要日期", () => {
   const pre = { writable_rate: 33, need_by: "2027-02-01",
     tradeoff: { blocked: 1, expected_by: "2027-03-01", undated: 1, late: true } };
-  assert.equal(tradeoffText(pre), "可写率 33% · ⛔ 1 章不能写 · 预计 2027-03-01 补齐（晚于需要日期 2027-02-01），另 1 项未排期");
+  assert.equal(tradeoffText(pre), "可写率 33% · 1 章不能写 · 预计 2027-03-01 补齐（晚于需要日期 2027-02-01），另 1 项未排期");
   assert.equal(tradeoffText({ ...pre, tradeoff: { blocked: 2, expected_by: null, undated: 3, late: false } }),
-    "可写率 33% · ⛔ 2 章不能写 · 补齐日期未排");
+    "可写率 33% · 2 章不能写 · 补齐日期未排");
   assert.equal(tradeoffText({ tradeoff: null }), "");
 });

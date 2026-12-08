@@ -1,41 +1,41 @@
 // 六期 A139 左栏 v3（docs/平台整体设计总成.md 2.1，示意 52）的纯逻辑：五块按角色、账户区菜单、项目面包屑。
 // 左栏只是按角色把入口藏起来，路由与后端权限不变。这里不引 auth.jsx，便于 node --test 直接跑。
+import { access, canSee } from "./visibility.js";
 const has = (user, role) => (user?.roles || []).includes(role);
-const BUSINESS = ["consultant", "project_lead", "knowledge_expert", "knowledge_admin"];
 
 // 五块：我的任务 / 我的项目（只有一项，不展开）/ 知识中心 4 项 / 系统（按角色）；第五块账户区见 accountItems
-// 知识全景（A141）、缺口与补齐（A138）尚未做，先走占位路由 /kb/panorama、/kb/gaps（App.jsx 转到现有最接近的页）
+// 谁能看到哪一项统一查 visibility.js（六期 A170，54-v4）；知识全景（A141）尚未做，先走占位路由 /kb/panorama（App.jsx 转到现有最接近的页）
 export function navGroups(user, todo) {
-  const business = (user?.roles || []).some((r) => BUSINESS.includes(r));
-  const lead = has(user, "project_lead"), admin = has(user, "knowledge_admin"), expert = has(user, "knowledge_expert");
   const kb = [
-    { to: "/kb/panorama", icon: "map", label: "知识全景" },
-    (lead || admin) && { to: "/kb/health", icon: "dash", label: "健康总览" },
-    (lead || admin || expert) && { to: "/kb/gaps", icon: "search", label: "缺口与补齐" },
-    { to: "/kb/intake", icon: "inbox", label: "投料箱" },
+    canSee(user, "panorama") && { to: "/kb/panorama", icon: "map", label: "知识全景" },
+    canSee(user, "health") && { to: "/kb/health", icon: "dash", label: "健康总览" },
+    canSee(user, "gaps") && { to: "/kb/gaps", icon: "search", label: "缺口与补齐" },
+    canSee(user, "intake") && { to: "/kb/intake", icon: "inbox", label: "投料箱" },
   ].filter(Boolean);
   const sys = [
-    lead && { to: "/indicators", icon: "dash", label: "指标看板" },
-    lead && { to: "/quality-incidents", icon: "audit", label: "质量事件" },
-    admin && { to: "/system", icon: "doc", label: "知识运营" },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
-    has(user, "security_auditor") && { to: "/audit", icon: "audit", label: "审计日志" },
-    has(user, "sys_admin") && { to: "/admin/users", icon: "users", label: "平台管理" },   // A142 改成用户 · 模型 · 运行配置页签
+    canSee(user, "indicators") && { to: "/indicators", icon: "dash", label: "指标看板" },
+    canSee(user, "quality") && { to: "/quality-incidents", icon: "audit", label: "质量事件" },
+    canSee(user, "kbOps") && { to: "/system", icon: "doc", label: "知识运营" },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
+    canSee(user, "audit") && { to: "/audit", icon: "audit", label: "审计日志" },
+    has(user, "security_auditor") && canSee(user, "deletions") && { to: "/audit/deletions", icon: "trash", label: "资料删除（只读）" },
+    canSee(user, "platform") && { to: "/admin/users", icon: "users", label: "平台管理" },   // A142 改成用户 · 模型 · 运行配置页签
   ].filter(Boolean);
   return [
-    business && { key: "task", name: "我的任务", icon: "inbox", items: [{ to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo }] },
-    (lead || has(user, "consultant")) && { key: "proj", name: "我的项目", icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
-    business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: kb },
+    canSee(user, "tasks") && { key: "task", name: "我的任务", icon: "inbox", items: [{ to: "/my-tasks", icon: "inbox", label: "我的任务", badge: todo?.push || 0,
+      hint: todo?.digest ? `其余 ${todo.digest} 件进每日汇总（08:30）` : "" }] },
+    canSee(user, "projects") && { key: "proj", name: "我的项目", icon: "proj", items: [{ to: "/projects", icon: "proj", label: "我的项目" }] },
+    kb.length > 0 && { key: "kb", name: "知识中心", cap: true, icon: "search", items: kb },
     sys.length > 0 && { key: "sys", name: "系统", cap: true, icon: "audit", items: sys },
   ].filter(Boolean);
 }
 
-// 底部账户区菜单（与头像菜单同一实现）：按角色显示，最后固定“退出登录”（组件里加）
+// 底部账户区菜单（设置入口只在这里）：按角色显示，最后固定“退出登录”（组件里加）
+const RULE_DESC = { approve: "负责人审批", propose: "管理员提议", read: "只读" };
 export function accountItems(user) {
-  const lead = has(user, "project_lead");
   return [
     { to: "/settings", label: "个人设置", desc: "口令 · 通知 · 默认首页" },
-    lead && { to: "/kb/rules", label: "规则与阈值", desc: "负责人审批" },
-    lead && { to: "/deletions", label: "保留期", desc: "到期删除计划与记录" },
+    canSee(user, "rules") && { to: "/kb/rules", label: "规则与阈值", desc: RULE_DESC[access(user, "rules")] },
+    has(user, "project_lead") && { to: "/deletions", label: "保留期", desc: "到期删除计划与记录" },
   ].filter(Boolean);
 }
 

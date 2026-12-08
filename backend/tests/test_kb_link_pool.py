@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import secrets
 import shutil
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
@@ -34,14 +35,15 @@ def _published(body: str = BODY, **extra) -> str:
     return key
 
 
-def _flagged(cands: list[tuple[str, str]]) -> str:
-    """一条进待挂载池的条目：Agent 只给了中低置信候选（与 control_link.judge 记的同一格式）。"""
-    key = _published()
+def _flagged(cands: list[tuple[str, str]], body: str = BODY, days: int = 0) -> str:
+    """一条进待挂载池的条目：Agent 只给了中低置信候选（与 control_link.judge 记的同一格式）；days=入池几天前。"""
+    key = _published(body)
     with SessionLocal() as db:
         item = db.scalar(select(KbItem).where(KbItem.import_key == key))
         db.add(KbReview(version_id=item.current_version_id, reviewer=control_link.REVIEWER,
                         review_role=control_link.ROLE, decision="flag", comment="测试",
-                        findings={"linked": [], "candidates": [{"id": c, "confidence": f} for c, f in cands]}))
+                        findings={"linked": [], "candidates": [{"id": c, "confidence": f} for c, f in cands]},
+                        **({"created_at": datetime.now(timezone.utc) - timedelta(days=days)} if days else {})))
         db.commit()
     return key
 
@@ -232,3 +234,122 @@ def test_stale_record_rejudged_in_place(model):  # noqa: F811
         recs = db.scalars(select(KbReview).where(KbReview.version_id == v.id,
                                                  KbReview.review_role == control_link.ROLE)).all()
         assert len(recs) == 1 and recs[0].decision == "approve" and item.control_ids == [soc]
+
+
+def test_pool_entries_and_admin_links_item_from_candidates():
+    """#911：待挂载池卡点开要能逐条确认挂哪个控制项（知识管理员、知识专家），挂上后出池，审计不记标题。"""
+    x, y = _codes()[-5], _codes()[-6]
+    key = _flagged([(x, "中"), (y, "低")])
+    admin = create_user(("knowledge_admin",))
+    c = logged_in_client(app, admin)
+    try:
+        body = c.get("/api/kb/health/link-pool").json()
+        e = next(e for e in body["entries"] if e["doc_id"] == _doc(key))
+        assert e["candidates"] == [x, y] and e["title"] and "version_id" in e
+        vid = e["version_id"]
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": []}).status_code == 422
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": ["SOC.GONE.99"]}).status_code == 422
+        assert c.post("/api/kb/health/link-pool/items/999999", json={"control_ids": [x]}).status_code == 404
+        r = c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": [y]})
+        assert r.status_code == 200 and r.json()["control_ids"] == [y]
+        assert all(e["doc_id"] != _doc(key) for e in c.get("/api/kb/health/link-pool").json()["entries"])
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": [y]}).status_code == 404
+    finally:
+        c.__exit__(None, None, None)
+    with SessionLocal() as db:
+        it = db.scalar(select(KbItem).where(KbItem.import_key == key))
+        assert it.control_ids == [y]
+        assert db.scalar(select(KbItemLabel.source).where(KbItemLabel.item_id == it.id,
+                                                          KbItemLabel.kind == "control")) == "manual"
+        a = db.scalars(select(AuditLog).where(AuditLog.action == link_pool.LINK_ACTION)
+                       .order_by(AuditLog.id.desc())).first()
+        assert a.result == "allowed" and it.versions[-1].title not in a.detail
+    other = create_user(("consultant",))
+    c = logged_in_client(app, other)
+    try:
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": [y]}).status_code == 403
+    finally:
+        c.__exit__(None, None, None)
+
+
+def test_expert_pool_only_own_products():
+    """#911 / v4 F15：知识专家可进待挂载池，但只列、只能挂本专业（专家档案里的产品）；没填档案不限；管理员看全部。"""
+    from app.models import KbExpertProfile
+    x = _codes()[-7]
+    soc = _flagged([(x, "中")])
+    ire = _published(product="IRE")
+    with SessionLocal() as db:
+        item = db.scalar(select(KbItem).where(KbItem.import_key == ire))
+        db.add(KbReview(version_id=item.current_version_id, reviewer=control_link.REVIEWER,
+                        review_role=control_link.ROLE, decision="flag", comment="测试",
+                        findings={"linked": [], "candidates": [{"id": x, "confidence": "中"}]}))
+        db.commit()
+    expert = create_user(("knowledge_expert",))
+    with SessionLocal() as db:
+        db.add(KbExpertProfile(username=expert[0], products=["IRE"], industries=[]))
+        db.commit()
+    c = logged_in_client(app, expert)
+    try:
+        es = c.get("/api/kb/health/link-pool").json()["entries"]
+        docs = {e["doc_id"] for e in es}
+        assert _doc(ire) in docs and _doc(soc) not in docs and {e["product"] for e in es} == {"IRE"}
+        with SessionLocal() as db:
+            vid = db.scalar(select(KbItem.current_version_id).where(KbItem.import_key == soc))
+        assert c.post(f"/api/kb/health/link-pool/items/{vid}", json={"control_ids": [x]}).status_code == 404
+    finally:
+        c.__exit__(None, None, None)
+    free = create_user(("knowledge_expert",))
+    c = logged_in_client(app, free)
+    try:
+        docs = {e["doc_id"] for e in c.get("/api/kb/health/link-pool").json()["entries"]}
+        assert {_doc(ire), _doc(soc)} <= docs
+    finally:
+        c.__exit__(None, None, None)
+
+
+# ---- 六期 B83（X5）：入池 60 天内遇匹配挂点自动挂；满 60 天降为普通参考，不计健康度，进审计 ----
+RULE_BODY = "## 做法\n\n依据 GB/T 22239-2019 8.1.7.1 设置安全管理岗位。"
+
+
+def test_pool_within_60_days_auto_links_on_relink():
+    x = _codes()[-1]
+    key = _flagged([(x, "低")], body=RULE_BODY, days=59)
+    with SessionLocal() as db:
+        assert _doc(key) in {e["doc_id"] for e in link_pool.pool(db)}
+        r = link_pool.relink(db, force=True)
+        assert r["pool_linked"] >= 1
+        it = db.scalar(select(KbItem).where(KbItem.import_key == key))
+        assert it.control_ids == ["SOC.ORG.01"]
+        assert db.scalar(select(KbItemLabel.source).where(KbItemLabel.item_id == it.id,
+                                                          KbItemLabel.kind == "control")) == "auto"
+        assert _doc(key) not in {e["doc_id"] for e in link_pool.pool(db)}       # 挂上即出池
+
+
+def test_pool_after_60_days_becomes_reference_not_counted_and_audited():
+    x = _codes()[-6]
+    old = [_flagged([(x, "中")], body=RULE_BODY, days=61) for _ in range(3)]
+    with SessionLocal() as db:
+        docs = {_doc(k) for k in old}
+        before = link_pool.summary(db)["count"]
+        assert not docs & {e["doc_id"] for e in link_pool.pool(db)}            # 不计入池与健康度
+        assert docs <= {e["doc_id"] for e in link_pool.expired(db)}
+        assert link_pool.summary(db)["reference"] >= 3
+        assert _card(x) is None                                               # 不出本体变更卡
+        r = link_pool.relink(db, force=True)
+        control_link.backfill(db)
+        for k in old:                                                         # 满 60 天不再自动挂
+            assert db.scalar(select(KbItem.control_ids).where(KbItem.import_key == k)) == []
+        n = link_pool.expire(db)
+        assert n >= 3 and link_pool.expire(db) == 0                           # 每条只记一次
+        a = db.scalars(select(AuditLog).where(AuditLog.action == link_pool.EXPIRE_ACTION)
+                       .order_by(AuditLog.id.desc())).first()
+        assert a is not None and "交接班" not in a.detail and "安全管理岗位" not in a.detail
+        assert link_pool.summary(db)["count"] == before and r is not None
+        hit = db.scalar(select(KbItem).where(KbItem.import_key == old[0]))
+        assert not hit.retired                                                # 检索可见：条目照常在库
+
+
+def test_expire_name_registered():
+    from app.core.audit_names import NAMES
+
+    assert link_pool.EXPIRE_ACTION in NAMES

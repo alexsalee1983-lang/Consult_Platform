@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { hasBusinessRole, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { navGroups } from "../nav.js";
-import { actionableCount } from "../tasks/view.js";
+import { notifySplit } from "../tasks/view.js";
 import AccountMenu from "./AccountMenu.jsx";
 import Icon from "./Icon.jsx";
 import ProjectRail from "./ProjectRail.jsx";
@@ -39,7 +39,7 @@ const navCls = ({ isActive }) => (isActive ? "on" : undefined);
 
 function Item({ it, i = 0 }) {
   return (
-    <NavLink to={it.to} end={it.end} title={it.label} className={navCls} style={{ "--i": i }}>
+    <NavLink to={it.to} end={it.end} title={it.hint ? `${it.label} · ${it.hint}` : it.label} className={navCls} style={{ "--i": i }}>
       <Icon name={it.icon} />
       <span className="lbl">{it.label}</span>
       {it.badge > 0 && <span key={it.badge} className="n pop">{it.badge}</span>}
@@ -92,7 +92,7 @@ export default function Sidebar() {
   const [health, setHealth] = useState(null);
   const [sysOpen, setSysOpen] = useState(false);
   const business = hasBusinessRole(user);
-  const [todo, setTodo] = useState(0);
+  const [todo, setTodo] = useState(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {      // 驾驶舱里办完事后重新取数
     const f = () => setTick((t) => t + 1);
@@ -101,8 +101,9 @@ export default function Sidebar() {
   }, []);
   useEffect(() => {      // 我的任务角标：本人能处理的待办数（与“我的任务”同一口径），换页时刷新
     if (!business) return;
-    api.myTasks().then((d) => setTodo(actionableCount(d.tasks))).catch(() => setTodo(0));
-  }, [business, pathname, tick]);
+    // 六期 C3：角标只算推送给本人的卡（默认今天必须与超时），其余进每日汇总
+    api.myTasks().then((d) => setTodo(notifySplit(d.tasks, user?.prefs))).catch(() => setTodo(null));
+  }, [business, pathname, tick, user?.prefs]);
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ status: "down", checks: {} }));
   }, []);
