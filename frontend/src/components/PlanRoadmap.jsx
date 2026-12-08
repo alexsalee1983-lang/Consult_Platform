@@ -4,10 +4,10 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 
-const PHASE_COLOR = { 短期: "var(--cyan)", 中期: "var(--amber)", 长期: "var(--vio)" };
+const PHASE_COLOR = { 短期: "var(--cyan)", 中期: "var(--tx2)", 长期: "var(--tx3)" };
 
 function Gantt({ rm }) {
-  if (!rm.bars.length) return <span className="sub">D7 路线图还没有结构化措施，起草 D7 后自动出图。</span>;
+  if (!rm.bars.length) return <span className="sub">实施路线图还没有结构化措施，起草实施路线图后自动出图。</span>;
   const total = Math.max(rm.horizon, 6);
   const pct = (m) => `${((m - 1) / total) * 100}%`;
   return (
@@ -63,7 +63,7 @@ export default function PlanRoadmap({ code, tick }) {
   return (
     <section className="pnl pad" aria-label="目标方案与实施路线图">
       <div className="sb">
-        <span className="cap">目标方案与实施路线图（D5 + D7）</span>
+        <span className="cap">目标方案与实施路线图</span>
         <span className="sub">措施 {w.roadmap.measures} 项</span>
         <button className="btn sm" disabled={busy} onClick={() => exportFile(api.exportPlanWord)}>导出合成 Word</button>
         <button className="btn sm" disabled={busy} onClick={() => exportFile(api.exportPlanReview)}>生成评审 PPT</button>
@@ -85,7 +85,7 @@ export default function PlanRoadmap({ code, tick }) {
         <div key={b.id} className="row" style={{ flexWrap: "wrap" }}>
           <span className="mono sub">{b.id}</span>
           {b.missing.map((m) => <span key={m} className="chip c-r">缺{m}</span>)}
-          {b.untraced.length > 0 && <span className="chip c-a">追溯不到 D4 发现：{b.untraced.join("、")}</span>}
+          {b.untraced.length > 0 && <span className="chip c-a">追溯不到差距分析发现：{b.untraced.join("、")}</span>}
         </div>
       ))}
     </section>

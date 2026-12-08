@@ -51,7 +51,7 @@ test("分析页判断台：状态一行 + 六类判断 + 签 D3/D4 入口，记�
   expect(queue.querySelector('[aria-label="矛盾定案"]').textContent).toContain("值班制度两份资料说法不一");
   expect(queue.querySelector('[aria-label="矛盾定案"] a[href="/project/BANK-A/deliverables/D3"]').textContent).toBe("定案");
   const signs = [...c.querySelectorAll('[aria-label="签署"] a')].map((a) => [a.getAttribute("href"), a.textContent]);
-  expect(signs).toEqual([["/project/BANK-A/deliverables/D3", "签 D3（还有 2 项判断）"], ["/project/BANK-A/deliverables/D4", "签 D4（还有 3 项判断）"]]);
+  expect(signs).toEqual([["/project/BANK-A/deliverables/D3", "签调研事实清单（还有 2 项判断）"], ["/project/BANK-A/deliverables/D4", "签差距分析报告（还有 3 项判断）"]]);
   const hist = c.querySelector('[aria-label="判断记录"]');
   expect(hist.tagName).toBe("DETAILS");
   expect(hist.open).toBe(false);

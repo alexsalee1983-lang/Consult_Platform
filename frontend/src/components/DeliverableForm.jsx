@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { checkForm, emptyValues, joinRows, listCount, MAX_LIST_ITEMS, splitRows } from "../editor/form.js";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 负责人 2026-11-26：每个输入框下方常驻填写示例（虚拟客户），预填后输入框不空也看得到
 function Example({ text }) {
@@ -128,7 +129,7 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
   return (
     <section className="pnl pad dform" aria-label="按表单成稿">
       <div className="sb">
-        <span className="cap">按表单成稿 · {form.code} {form.title}</span>
+        <span className="cap">按表单成稿 · {delivName(form.code, form.title)}</span>
         <button className="btn sm" onClick={onCancel} disabled={busy}>收起</button>
       </div>
       {form.code === "D1" && form.card && (   // A77：要点卡驱动预填，每项来源见输入框下方说明

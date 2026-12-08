@@ -367,6 +367,7 @@ export const api = {
   agentMdUnpin: (code, reason) =>
     request(`/api/agent-md/${encodeURIComponent(code)}/unpin`, { method: "POST", body: JSON.stringify({ reason }) }),
   myTasks: () => request("/api/my-tasks"),
+  myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
   benchCards: () => request("/api/expert-bench/cards"),
   benchAnswer: (versionId, body) =>
@@ -671,7 +672,7 @@ export const api = {
 export const PHASES = ["启动", "调研", "分析", "设计", "汇报", "验收"];
 export const TIER = {
   standard: { label: "标准档", cls: "c-c" },
-  strict: { label: "严格档", cls: "c-r" },
+  strict: { label: "严格档", cls: "c-v" },
 };
 export const DELIV_STATUS = {
   signed: { label: "已签署", cls: "c-g" },
@@ -679,7 +680,7 @@ export const DELIV_STATUS = {
   drafting: { label: "起草中", cls: "c-c" },
   not_started: { label: "未开始", cls: "c-n" },
 };
-export const KIND_CLS = { 方案取舍: "c-a", 来源冲突: "c-v", 证据不足: "c-r", 入库确认: "c-g", 范围确认: "c-c", 知识不足: "c-r" };
+export const KIND_CLS = { 方案取舍: "c-a", 来源冲突: "c-a", 证据不足: "c-r", 入库确认: "c-g", 范围确认: "c-c", 知识不足: "c-r" };
 export const CONCLUSION_CLS = { pass: "c-g", revise: "c-a", fail: "c-r" };
 export const SEVERITY_CLS = { 阻断: "c-r", 重要: "c-a", 建议: "c-n" };
 export const EVIDENCE_STATUS = {

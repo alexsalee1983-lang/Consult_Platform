@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, sendMessage } from "../api.js";
 import { FeedbackKeys, useKbFeedback } from "./KbFeedback.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 const fromServer = (m) => (m.role === "user" ? { role: "user", content: m.content }
   : { role: "ai", id: m.id, content: m.content, interrupted: m.status && m.status !== "ok", references: m.references || [] });
@@ -35,7 +36,7 @@ export function LandingCard({ x, onDecide, busy }) {
   if (x.kind === "progress") {
     return <div className="land"><Link to={x.link} className="btn sm">{x.label}</Link></div>;
   }
-  const where = x.deliverable ? `${x.deliverable}${x.section ? ` 第 ${x.section} 章` : ""} · ` : "";
+  const where = x.deliverable ? `${delivName(x.deliverable)}${x.section ? ` 第 ${x.section} 章` : ""} · ` : "";
   return (
     <div className="land pnl pad" aria-label="落地卡" style={{ marginTop: 6 }}>
       <div className="sub" style={{ color: x.status === "pending" ? "var(--amber)" : "var(--tx3)" }}>

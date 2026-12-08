@@ -37,6 +37,7 @@ from ..models import AgentRun, Confirmation, Customization, Deliverable, Deliver
 from ..products import config as product_config
 from ..services import gateway, guard, injection, jobs, storage
 from . import configs, consistency, customizations, deliverables
+from .node_names import file_label
 
 JOB_DRAFT = "multifile.draft"
 JOB_EXPORT = "multifile.export"
@@ -822,7 +823,7 @@ def build_zip(db: Session, user: User, project: Project, d: Deliverable) -> tupl
     rs = [r for r in rows(db, project, d.code) if r.included and r.section_seq and r.status in ("drafted", "manual")]
     base = baseline(db, project, d.code)
     table_seqs = [s.seq for s in d.sections if base and s.title in base.tables.values() and s.current_version]
-    buf, lines, n = io.BytesIO(), [f"{project.code} · {d.code} {d.title} · 导出全部", ""], 0
+    buf, lines, n = io.BytesIO(), [f"{project.code} · {file_label(d.code, d.title)} · 导出全部", ""], 0
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for i, r in enumerate(rs, 1):
             x = export.export_deliverable(db, user, project, d, only=[r.section_seq], title=r.title)
