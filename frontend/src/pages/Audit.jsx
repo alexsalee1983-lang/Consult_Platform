@@ -1,31 +1,65 @@
+// 审计日志（安全审计员只读）。六期 A152（#967）：类别、结果、操作中文名从 /api/audit/meta 取；起止日期（默认近 7 天）；
+// 按当前筛选导出 CSV；最近自动校验与备份链头下拉；校验失败红条（同时给业务负责人推任务卡）；加载态与空态。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { EmptyState, StatusChip } from "../components/kit.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
 
-const ACTIONS = [
-  ["", "全部操作"], ["auth.", "登录与退出"], ["user.", "账号与角色"], ["llm.", "模型调用"],
-  ["guard.", "机密级检查"], ["project.", "项目成员"], ["confirmation.", "待确认事项"], ["audit.", "审计操作"],
-];
-const RESULTS = [["", "全部结果"], ["allowed", "通过"], ["blocked", "拒绝 / 拦截"], ["error", "错误"]];
-const RESULT_CLS = { allowed: "c-g", blocked: "c-r", error: "c-a" };
-const RESULT_LABEL = { allowed: "通过", blocked: "拒绝", error: "错误" };
 const PAGE = 50;
+const DAY = 86400000;
 
 function fmt(at) {
   return new Date(at).toLocaleString("zh-CN", { hour12: false });
 }
 
-function VerifyPanel() {
+function ymd(d) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// 日期框（本地日期）→ 接口时间：起取当天 0 点，止取次日 0 点
+export function range(from, to) {
+  return {
+    since: from ? new Date(`${from}T00:00:00`).toISOString() : "",
+    until: to ? new Date(new Date(`${to}T00:00:00`).getTime() + DAY).toISOString() : "",
+  };
+}
+
+// 详情（JSON 元数据）按键名翻译成“中文：值”，解析不了就原样
+export function detailText(detail, keys) {
+  try {
+    const d = JSON.parse(detail || "{}");
+    return Object.entries(d).map(([k, v]) => `${keys[k] || k}：${typeof v === "object" ? JSON.stringify(v) : v}`).join("；");
+  } catch {
+    return detail;
+  }
+}
+
+function ChainAlert({ alert }) {
+  if (!alert) return null;
+  return (
+    <div className="blocked" role="alert">
+      <b className="err">哈希链校验失败：{alert.error_id ? `第 ${alert.error_id} 条记录起对不上` : "链头或创世记录对不上"}（{fmt(alert.at)}）</b>
+      <div className="sub">审计记录可能被改动、删除或插入；业务负责人已收到任务卡。审计员只读，不能修改记录。下一次校验通过后红条自动解除。</div>
+    </div>
+  );
+}
+
+function VerifyPanel({ status, onDone }) {
+  const [heads, setHeads] = useState([]);
   const [expect, setExpect] = useState("");
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => { api.auditHeads().then(setHeads, () => setHeads([])); }, []);
 
   async function run() {
     setBusy(true);
     setError("");
     try {
       setResult(await api.verifyAudit(expect.trim()));
+      onDone();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -33,21 +67,37 @@ function VerifyPanel() {
     }
   }
 
+  const auto = status?.auto;
+  const fromBackup = heads.some((h) => h.head_hash === expect);
   return (
     <section className="pnl pad" aria-label="哈希链校验">
       <div className="sb"><h2 className="h2">哈希链校验</h2>
-        {result && <span className={`chip ${result.ok ? "c-g" : "c-r"}`}>{result.ok ? "完整" : "发现问题"}</span>}</div>
-      <div className="sub">每条审计记录都含上一条的哈希，任何一条被改、被删或被插入都会在这里报出。
-        只删末尾的记录链本身仍自洽，所以请记下每次的链头哈希，下次填在下面一起核对。</div>
+        {result && <StatusChip tone={result.ok ? "ok" : "danger"}>{result.ok ? "完整" : "发现问题"}</StatusChip>}</div>
+      <div className="sub" aria-label="最近自动校验">
+        最近自动校验（每小时）：{auto
+          ? <>{fmt(auto.at)}　<StatusChip tone={auto.ok ? "ok" : "danger"}>{auto.ok ? "完整" : "发现问题"}</StatusChip>
+            {auto.checked != null && `\u3000链上 ${auto.checked} 条`}</>
+          : "近 7 天没有记录（请确认后台任务在运行）"}
+      </div>
       <div className="row" style={{ flexWrap: "wrap" }}>
         <label className="field" style={{ flex: 1, minWidth: 260 }}>
-          <span>上次记下的链头哈希（可选）</span>
-          <input className="mono" style={{ letterSpacing: 0 }} value={expect} placeholder="64 位十六进制"
-            onChange={(e) => setExpect(e.target.value.trim().toLowerCase())} />
+          <span>与备份记下的链头比对（可选）</span>
+          <select value={fromBackup ? expect : ""} onChange={(e) => setExpect(e.target.value)}>
+            <option value="">不比对，只校验链本身</option>
+            {heads.map((h) => <option key={h.head_hash} value={h.head_hash}>备份 {h.stamp} · 链头 #{h.head_id ?? "—"}</option>)}
+          </select>
         </label>
         <button className="btnp" type="button" onClick={run} disabled={busy || (expect && !/^[0-9a-f]{64}$/.test(expect))}
           style={{ alignSelf: "flex-end", height: 36 }}>{busy ? "校验中……" : "校验"}</button>
       </div>
+      <details>
+        <summary className="sub">高级：手填链头哈希</summary>
+        <label className="field">
+          <span>链头哈希（64 位十六进制）</span>
+          <input className="mono" style={{ letterSpacing: 0 }} value={expect} placeholder="64 位十六进制"
+            onChange={(e) => setExpect(e.target.value.trim().toLowerCase())} />
+        </label>
+      </details>
       {error && <div className="err" role="alert">{error}</div>}
       {result && (
         <div role="status" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -63,29 +113,57 @@ function VerifyPanel() {
 }
 
 export default function Audit() {
-  // draft 是输入框里的值；filters 是生效的查询条件（文本框回车生效，下拉框选择即生效）
-  const [draft, setDraft] = useState({ actor: "", action: "", result: "", project_code: "" });
-  const [filters, setFilters] = useState(draft);
-  const [rows, setRows] = useState([]);
+  const today = new Date();
+  const init = { actor: "", action: "", result: "", project_code: "", from: ymd(new Date(today.getTime() - 6 * DAY)), to: ymd(today) };
+  // draft 是输入框里的值；filters 是生效的查询条件（文本框回车生效，下拉框、日期选择即生效）
+  const [draft, setDraft] = useState(init);
+  const [filters, setFilters] = useState(init);
+  const [meta, setMeta] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [rows, setRows] = useState(null);
   const [more, setMore] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const params = useCallback(() => {
+    const { from, to, ...rest } = filters;
+    return { ...rest, ...range(from, to) };
+  }, [filters]);
+
+  const loadStatus = useCallback(() => { api.auditStatus().then(setStatus, () => setStatus(null)); }, []);
+  useEffect(() => {
+    api.auditMeta().then(setMeta, (e) => setError(e.message));
+    loadStatus();
+  }, [loadStatus]);
 
   const load = useCallback(async (beforeId) => {
     setLoading(true);
     setError("");
     try {
-      const page = await api.audit({ ...filters, limit: PAGE, before_id: beforeId });
-      setRows((r) => (beforeId ? [...r, ...page] : page));
+      const page = await api.audit({ ...params(), limit: PAGE, before_id: beforeId });
+      setRows((r) => (beforeId ? [...(r || []), ...page] : page));
       setMore(page.length === PAGE);
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+  }, [params]);
 
   useEffect(() => { load(); }, [load]);
+
+  async function exportCsv() {
+    setExporting(true);
+    setError("");
+    try {
+      await api.auditExport(params());
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const set = (k) => (e) => setDraft((f) => ({ ...f, [k]: e.target.value }));
   const pick = (k) => (e) => {
@@ -94,48 +172,71 @@ export default function Audit() {
     setFilters(next);
   };
 
+  if (!meta && !error) return <><TopBar cap="安全审计 · 只读" title="审计日志" /><Loading /></>;
+  const names = meta?.names || {};
+  const keys = meta?.detail_keys || {};
+  const results = Object.fromEntries((meta?.results || []).map((r) => [r.value, r]));
+
   return (
     <>
-      <TopBar cap="安全审计 · 只读" title="审计日志" />
-      <VerifyPanel />
+      <TopBar cap="安全审计 · 只读" title="审计日志" desc="只记长度、摘要哈希、命中类别，不记客户原文" />
+      <ChainAlert alert={status?.alert} />
+      <VerifyPanel status={status} onDone={loadStatus} />
       <section className="pnl pad" aria-label="审计记录">
         <form className="row" style={{ flexWrap: "wrap", alignItems: "flex-end" }} onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); }}>
+          <label className="field"><span>起</span><input type="date" value={draft.from} max={draft.to || undefined} onChange={pick("from")} /></label>
+          <label className="field"><span>止</span><input type="date" value={draft.to} min={draft.from || undefined} onChange={pick("to")} /></label>
           <label className="field"><span>操作人</span><input value={draft.actor} onChange={set("actor")} /></label>
-          <label className="field"><span>操作</span>
-            <select value={draft.action} onChange={pick("action")}>{ACTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          <label className="field"><span>操作类别</span>
+            <select value={draft.action} onChange={pick("action")}>
+              <option value="">全部操作</option>
+              {(meta?.prefixes || []).map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </select>
           </label>
           <label className="field"><span>结果</span>
-            <select value={draft.result} onChange={pick("result")}>{RESULTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            <select value={draft.result} onChange={pick("result")}>
+              <option value="">全部结果</option>
+              {(meta?.results || []).map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
           </label>
           <label className="field"><span>项目代号</span><input value={draft.project_code} onChange={set("project_code")} /></label>
           <button className="btn" type="submit" style={{ height: 36 }}>查询</button>
+          <button className="btn" type="button" style={{ height: 36 }} disabled={exporting} onClick={exportCsv}
+            title="按当前筛选导出，字段同列表，不含原文；导出本身记审计">{exporting ? "导出中……" : "导出 CSV"}</button>
         </form>
         {error && <div className="err" role="alert">{error}</div>}
-        <div style={{ overflowX: "auto" }}>
-          <table className="tbl">
-            <thead>
-              <tr><th>#</th><th>时间</th><th>操作人</th><th>操作</th><th>结果</th><th>项目</th><th>详情（不含原文）</th><th>哈希</th></tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="mono">{r.id}</td>
-                  <td style={{ whiteSpace: "nowrap" }}>{fmt(r.at)}</td>
-                  <td>{r.actor}</td>
-                  <td className="mono">{r.action}</td>
-                  <td><span className={`chip ${RESULT_CLS[r.result] || "c-n"}`}>{RESULT_LABEL[r.result] || r.result}</span></td>
-                  <td className="mono">{r.project_code}</td>
-                  <td className="mono detail">{r.detail}</td>
-                  <td className="mono" title={r.hash || "哈希链启用前的旧记录"}>{r.hash ? r.hash.slice(0, 10) : "链前"}</td>
-                </tr>
-              ))}
-              {!loading && rows.length === 0 && <tr><td colSpan={8} className="sub">没有符合条件的记录</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        {rows === null ? <Loading /> : rows.length === 0 && !loading ? (
+          <EmptyState title="没有符合条件的记录">换个时间范围或筛选条件再试</EmptyState>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table className="tbl">
+              <thead>
+                <tr><th>#</th><th>时间</th><th>操作人</th><th>操作</th><th>结果</th><th>项目</th><th>详情（不含原文）</th><th>哈希</th></tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const res = results[r.result];
+                  return (
+                    <tr key={r.id}>
+                      <td className="mono">{r.id}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>{fmt(r.at)}</td>
+                      <td>{r.actor}</td>
+                      <td title={r.action}>{names[r.action] || r.action}</td>
+                      <td><StatusChip tone={res?.tone} title={r.result}>
+                        {r.result === "denied" ? <b>{res.label}</b> : (res?.label || r.result)}</StatusChip></td>
+                      <td className="mono">{r.project_code}</td>
+                      <td className="detail" title={r.detail}>{detailText(r.detail, keys)}</td>
+                      <td className="mono" title={r.hash || "哈希链启用前的旧记录"}>{r.hash ? r.hash.slice(0, 10) : "链前"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
         <div className="row">
           {more && <button type="button" className="btn" disabled={loading} onClick={() => load(rows[rows.length - 1]?.id)}>加载更早的记录</button>}
-          {loading && <Loading inline />}
+          {loading && rows !== null && <Loading inline />}
         </div>
       </section>
     </>

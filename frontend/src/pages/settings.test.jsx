@@ -56,7 +56,7 @@ test("A88 设置页：系统管理员看到用户、模型、运行层，保留�
   expect(pf.textContent).toContain("只读");
 });
 
-test("A88 设置页：项目负责人看到规则与阈值、保留期只读说明，资料删除单独链接（六期 A151）", async () => {
+test("A88 设置页：咨询业务负责人看到规则与阈值、保留期只读说明，资料删除单独链接（六期 A151）", async () => {
   roles = ["consultant", "project_lead"];
   const c = await render(<Settings />, "/settings");
   const pf = c.querySelector('[aria-label="平台设置"]');

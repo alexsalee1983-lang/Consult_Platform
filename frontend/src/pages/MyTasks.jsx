@@ -192,7 +192,7 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot }) {
           {t.kind === "capacity_trade"
             ? <button className="btnp sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
             : t.kind === "sample" ? <button className="btnp sm" onClick={() => onSpot(t)}>{t.action || "去抽检"}</button>
-            : <Link className="btnp sm" to={fromTasks(t.link)}>{t.action || "去处理"}</Link>}
+            : t.link ? <Link className="btnp sm" to={fromTasks(t.link)}>{t.action || "去处理"}</Link> : null}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>
