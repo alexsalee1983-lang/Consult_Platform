@@ -19,7 +19,7 @@ const { default: KbIntake } = await import("./KbIntake.jsx");
 const { default: KbBatches } = await import("./KbBatches.jsx");
 const { default: KbSources } = await import("./KbSources.jsx");
 const { default: KbUsage } = await import("./KbUsage.jsx");
-const { SYSTEM_PAGES } = await import("./SystemHub.jsx");
+const { SYSTEM_PAGES, KB_OPS_TABS } = await import("../systemTabs.js");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -111,5 +111,5 @@ test("知识使用统计用页头组件；系统入口不再承诺按批次清�
   Object.assign(stub, { kbUsage: () => new Promise(() => {}) });
   await show(<KbUsage />);
   expect(el.querySelector(".cap")).not.toBeNull();
-  expect(SYSTEM_PAGES.find((p) => p.to === "/kb/batches").desc).not.toContain("清除");
+  expect(JSON.stringify([...SYSTEM_PAGES, ...KB_OPS_TABS].map((p) => [p.label, p.desc]))).not.toContain("清除");   // A142 入库批次在知识运营页签里
 });
