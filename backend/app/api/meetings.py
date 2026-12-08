@@ -36,6 +36,11 @@ class MarkIn(BaseModel):
     value: str = Field(default="", max_length=svc.MAX_VALUE * 2)
 
 
+class CorrectionIn(BaseModel):
+    text: str = Field(max_length=svc.MAX_VALUE * 2)
+    item_id: int | None = None
+
+
 def _out(db: Session, p: Project, user: User, m: Meeting, with_items: bool = True) -> dict:
     """六期 F1：会议带 allowed_actions（confirm），非项目经理附原因。"""
     return {**svc.meeting_out(db, m, with_items), **svc.meeting_actions(m, svc.confirm_blocked(db, p, user))}
@@ -80,6 +85,17 @@ def mark(code: str, mid: int, iid: int, body: MarkIn, db: Session = Depends(get_
     p, m = _meeting(db, code, mid, user)
     try:
         return svc.item_out(svc.mark(db, user, p, m, iid, body.result, body.value))
+    except svc.MeetingError as e:
+        _raise(e)
+
+
+@router.post("/{code}/meetings/{mid}/corrections", status_code=201)
+def correct(code: str, mid: int, body: CorrectionIn, db: Session = Depends(get_db),
+            user: User = Depends(current_user)) -> dict:
+    """六期 A167：已开的会只读，纪要只能追加更正（项目成员）。"""
+    p, m = _meeting(db, code, mid, user)
+    try:
+        return svc.item_out(svc.correct(db, user, p, m, body.text, body.item_id))
     except svc.MeetingError as e:
         _raise(e)
 

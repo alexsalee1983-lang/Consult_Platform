@@ -186,6 +186,10 @@ export const api = {
   },
   meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
   meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
+  // 六期 A167：已开的会只读，纪要只能追加更正（可挂在某一确认项上）
+  correctMeeting: (code, mid, text, itemId = null) => request(
+    `/api/projects/${encodeURIComponent(code)}/meetings/${mid}/corrections`,
+    { method: "POST", body: JSON.stringify({ text, item_id: itemId }) }),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
   // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）
@@ -250,8 +254,14 @@ export const api = {
   conversation: (id) => request(`/api/conversations/${id}`),
   audit: (params) => request(`/api/audit?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
+  // 六期 C3 个人设置：通知方式、每日汇总、默认首页（只影响自己），返回新的 me
+  savePrefs: (prefs) => request("/api/auth/prefs", { method: "PUT", body: JSON.stringify(prefs) }),
   changePassword: (old_password, new_password) =>
     request("/api/auth/password", { method: "POST", body: JSON.stringify({ old_password, new_password }) }),
+  // 六期 A167：项目主数据按字段可改矩阵；立项后只读的字段后端 409，只能经变更登记改
+  fieldMatrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/field-matrix`),
+  patchProject: (code, changes) =>
+    request(`/api/projects/${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(changes) }),
   // 项目成员（项目经理可调整）与用户目录
   members: (code) => request(`/api/projects/${encodeURIComponent(code)}/members`),
   putMember: (code, username, project_role) =>
@@ -353,6 +363,10 @@ export const api = {
   requestEarlyDeletion: (code, request_ref, received_on) =>
     request(`/api/projects/${encodeURIComponent(code)}/deletions`,
       { method: "POST", body: JSON.stringify({ request_ref, received_on }) }),
+  closingDeletion: (code) => request(`/api/projects/${encodeURIComponent(code)}/deletions/closing`),
+  startClosingDeletion: (code, project_code, declared) =>       // 六期 A166 处置节点发起（输代号 + 勾声明）
+    request(`/api/projects/${encodeURIComponent(code)}/deletions/closing`,
+      { method: "POST", body: JSON.stringify({ project_code, declared }) }),
   setFlowback: (code, allowed) =>
     request(`/api/projects/${encodeURIComponent(code)}/flowback`, { method: "PUT", body: JSON.stringify({ allowed }) }),
   deletions: (status = "open") => request(`/api/deletions?status=${encodeURIComponent(status)}`),
@@ -388,8 +402,9 @@ export const api = {
   tradeTask: (expert_id, choice) =>       // #791 排不上需取舍：add 加人 / delay 延期 / drop 放弃该章
     request("/api/my-tasks/trade", { method: "POST", body: JSON.stringify({ expert_id, choice }) }),
   deletion: (id) => request(`/api/deletions/${id}`),
-  confirmDeletion: (id, flowback, flowback_refs) =>
-    request(`/api/deletions/${id}/confirm`, { method: "POST", body: JSON.stringify({ flowback, flowback_refs }) }),
+  confirmDeletion: (id, flowback, flowback_refs, project_code = "", declared = false) =>   // A166 终确认再输代号 + 勾声明
+    request(`/api/deletions/${id}/confirm`,
+      { method: "POST", body: JSON.stringify({ flowback, flowback_refs, project_code, declared }) }),
   cancelDeletion: (id, reason) =>
     request(`/api/deletions/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
   lookupUsers: (q) => request(`/api/users/lookup?q=${encodeURIComponent(q)}`),
@@ -445,11 +460,13 @@ export const api = {
     fd.append("file", file);
     if (opts.client) fd.append("client", opts.client);
     if (opts.gap) fd.append("gap", String(opts.gap));
+    if (opts.golden) fd.append("golden", "true");   // #922：投料人推荐为黄金样例（只作参考）
     return uploadForm("/api/kb/intake", fd, onProgress);
   },
   kbWanted: () => request("/api/kb/intake/wanted"),
   kbUploads: () => request("/api/kb/intake"),
   kbUpload1: (id) => request(`/api/kb/intake/${id}`),
+  kbDeidWeekly: () => request("/api/kb/deid/weekly"),   // #922：去标识周汇总（负责人、知识管理员；只有计数）
   kbDeid: (id) => request(`/api/kb/intake/${id}/deid`),
   kbDeidRerun: (id, extra_terms) =>
     request(`/api/kb/intake/${id}/deid/rerun`, { method: "POST", body: JSON.stringify({ extra_terms }) }),
@@ -493,6 +510,7 @@ export const api = {
     request(`/api/kb/sources/${encodeURIComponent(code)}/status`, { method: "POST", body: JSON.stringify({ to, reason }) }),
   kbSourceEvents: (code) => request(`/api/kb/sources/${encodeURIComponent(code)}/events`),
   kbAlarms: () => request("/api/kb/sources/alarms"),
+  kbReturns: () => request("/api/kb/sources/returns"),   // #978 最近采集批次
   kbAlarmResolve: (id) => request(`/api/kb/sources/alarms/${id}/resolve`, { method: "POST" }),
   // 投毒事件处置（四期 B42 接口，五期 #632 页面）
   kbPoisonList: (status = "") => request(`/api/kb/poison${status ? `?status=${encodeURIComponent(status)}` : ""}`),
@@ -680,7 +698,7 @@ export const DELIV_STATUS = {
   drafting: { label: "起草中", cls: "c-c" },
   not_started: { label: "未开始", cls: "c-n" },
 };
-export const KIND_CLS = { 方案取舍: "c-a", 来源冲突: "c-a", 证据不足: "c-r", 入库确认: "c-g", 范围确认: "c-c", 知识不足: "c-r" };
+export const KIND_CLS = { 方案取舍: "c-a", 来源冲突: "c-a", 证据不足: "c-a", 入库确认: "c-a", 范围确认: "c-a", 知识不足: "c-a" };   // A161：确认卡都是“等你确认”，一律琥珀;
 export const CONCLUSION_CLS = { pass: "c-g", revise: "c-a", fail: "c-r" };
 export const SEVERITY_CLS = { 阻断: "c-r", 重要: "c-a", 建议: "c-n" };
 export const EVIDENCE_STATUS = {
@@ -705,12 +723,12 @@ export const RETENTION = {
 
 // 删除申请（M4 ②）
 export const DELETION_STATUS = {
-  pending: { label: "待确认", cls: "c-a" },
+  pending: { label: "待终确认", cls: "c-a" },
   confirmed: { label: "删除中", cls: "c-c" },
   done: { label: "已删除", cls: "c-n" },
   cancelled: { label: "已撤销", cls: "c-n" },
 };
-export const DELETION_KIND = { expiry: "保留期到期", early: "客户书面要求提前删除" };
+export const DELETION_KIND = { expiry: "保留期到期", early: "客户书面要求提前删除", closing: "结项处置" };
 export const FLOWBACK = { done: "已回流", none: "无可回流内容", client_refused: "客户不同意回流" };
 export const DELETION_COUNTS = {
   files: "对象存储文件", evidences: "证据", summary_cards: "摘要卡", consents: "客户同意记录", documents: "资料", deliverables: "交付件",

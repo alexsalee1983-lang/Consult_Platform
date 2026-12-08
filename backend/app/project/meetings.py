@@ -47,7 +47,8 @@ class Spec:
 KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审会", "onsite": "现场访谈"}   # onsite：A109 结束本场时直接建成已确认
 CATEGORIES = {"A": "范围", "B": "周期", "C": "接口人", "D": "调研", "E": "数据与授权", "F": "期望与约束",
               "G": "沟通机制", "H": "现场访谈",
-              "K": "发现", "L": "新增章节", "M": "口径"}     # K～M：⑬ 中期汇报回流（A113，app/project/d4_midterm.py）；H 已给 A109 现场访谈
+              "K": "发现", "L": "新增章节", "M": "口径",     # K～M：⑬ 中期汇报回流（A113，app/project/d4_midterm.py）；H 已给 A109 现场访谈
+              "Z": "追加更正"}                                # Z：A167 已开的会只读，纪要只能追加更正（correct()）
 CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("A", "scope_org", "组织范围（部门、分支、子公司）", ("in_scope",)),
     Spec("A", "scope_system", "系统与业务范围"),
@@ -83,6 +84,8 @@ CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
 )}
 D3_KIND = "d3_client"                    # 六期 A111 D3 客户确认轮次借用本表，不进会议回流（app/project/d3_confirm.py）
 RESULTS = {"confirm": "确认", "change": "改为…", "pending": "待定"}
+CORRECTION, CORRECTION_KEY = "Z", "correction"
+RESULT_NAMES = {**RESULTS, "correction": "追加更正"}
 MISSING, CARD_SOURCE, PROJECT_SOURCE = "待补", "合同要点卡", "立项"
 TIER_NAMES = {"standard": "标准档", "strict": "严格档"}
 # 确认（或改）后写刷新事件给谁；A 范围走“需更新”，F 合同外需求走变更单候选，待定项一律进问题清单
@@ -156,7 +159,7 @@ def items(db: Session, m: Meeting) -> list[MeetingItem]:
 def item_out(i: MeetingItem) -> dict:
     return {"id": i.id, "category": i.category, "category_name": CATEGORIES[i.category], "key": i.key,
             "label": i.label, "suggested": i.suggested, "source": i.source, "result": i.result,
-            "result_name": RESULTS.get(i.result, ""), "value": i.value, "draft": i.draft,
+            "result_name": RESULT_NAMES.get(i.result, ""), "value": i.value, "draft": i.draft,
             "decided_by": i.decided_by, "decided_at": i.decided_at.isoformat() if i.decided_at else None}
 
 
@@ -203,6 +206,40 @@ def mark(db: Session, user: User, project: Project, m: Meeting, iid: int, result
     db.commit()
     db.refresh(item)
     return item
+
+
+# ---- 已开的会：只能追加更正（六期 A167） ----
+
+def correct(db: Session, user: User, project: Project, m: Meeting, text: str, iid: int | None = None) -> MeetingItem:
+    """已确认的会议只读：原确认项不改，追加一条“追加更正”（可挂在某一项上）。更正原文是项目区内容，不进审计。"""
+    if m.status == "open":
+        raise MeetingError(409, "会议回流还没确认，直接改确认项即可，不用追加更正")
+    text = (text or "").strip()
+    if not text:
+        raise MeetingError(422, "更正内容不能为空")
+    if len(text) > MAX_VALUE:
+        raise MeetingError(422, f"更正内容不超过 {MAX_VALUE} 字")
+    target = None
+    if iid is not None:
+        target = db.get(MeetingItem, iid)
+        if target is None or target.meeting_id != m.id or target.category == CORRECTION:
+            raise MeetingError(404, "确认项不存在")
+    if guard.check(text).blocked:
+        audit.record(db, actor=user.username, action="meeting.correction", result="blocked", project_code=project.code,
+                     meeting=m.id, reason="guard")
+        db.commit()
+        raise MeetingError(422, "更正内容命中机密级检测，没有保存（勿填口令、密钥、IP 规划、个人信息样本）")
+    label = f"更正：{target.label}" if target is not None else "更正：纪要整体"
+    row = MeetingItem(meeting_id=m.id, category=CORRECTION, key=CORRECTION_KEY, label=label[:64],
+                      source=str(target.id) if target is not None else "", result="correction", value=text,
+                      decided_by=user.username, decided_at=utcnow())
+    db.add(row)
+    db.flush()
+    audit.record(db, actor=user.username, action="meeting.correction", result="allowed", project_code=project.code,
+                 meeting=m.id, item=row.id, target=target.id if target is not None else None, length=len(text))
+    db.commit()
+    db.refresh(row)
+    return row
 
 
 # ---- 影响预览与确认 ----

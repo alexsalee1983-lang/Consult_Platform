@@ -114,7 +114,7 @@ export default function Overview({ code, focus }) {
                   onClick={() => { setPreMsg(""); api.kbPrecheckFill(code).then(setPre).catch((e) => setPreMsg(e.message || "生成补齐失败")); }}>生成补齐</button></>
               )}
               {pre?.defined && <> · <Link to={pre.intake_link} title="有一句经验或资料，去投料箱（勿写客户原文）">去投料箱</Link></>}
-              {preMsg && <span style={{ color: "var(--crim)" }}> {preMsg}</span>}
+              {preMsg && <span className="err"> {preMsg}</span>}
             </div>
           )}
           {pre?.tradeoff && !preGo && (
@@ -157,7 +157,7 @@ export default function Overview({ code, focus }) {
             <span className="row" style={{ gap: 4 }}>
               {[[false, "全部"], [true, "只看我的"]].map(([v, t]) => (
                 <button key={t} type="button" className="btn sm" aria-pressed={onlyMine === v} onClick={() => setOnlyMine(v)}
-                  style={onlyMine === v ? { borderColor: "var(--amber)", color: "var(--amber)" } : undefined}>{t}</button>
+                  style={onlyMine === v ? { background: "var(--s3)", color: "var(--tx)" } : undefined}>{t}</button>
               ))}
             </span>
           </div>
