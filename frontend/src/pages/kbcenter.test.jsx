@@ -100,9 +100,10 @@ test("A95 侧栏按总成 2.1 角色表：知识中心只留健康总览、投�
 // 六期 A64（含 A98）：健康总览只取 B70 对账（GET /api/kb/health/overview、/cell），按示意 32 A～C
 const DOMAINS = [{ key: "GOV", name: "治理与战略" }, { key: "IAM", name: "身份与访问" }, { key: "MON", name: "安全监测与运营" }];
 const OVERVIEW = { rules_version: "r2", updated_at: "每日 06:00",
-  filters: { industries: ["银行", "电力"], regions: ["中国大陆"], products: ["SOC", "IRE"], recent_industries: ["银行", "电力"], recent_regions: ["中国大陆"] },
-  applied: { industry: "近期涉及", region: "近期涉及", product: "全部" },
-  recent: { projects: 3, opportunities: 2 }, recent_writable_rate: 62, writable_rate: 54, defined_rate: 74, banners: [],
+  filters: { industries: ["银行", "电力"], regions: ["中国大陆"], products: ["SOC", "IRE"], default: { product: "SOC", industry: "银行", region: "中国大陆" } },
+  applied: { industry: "银行", region: "中国大陆", product: "全部" },
+  combo: { product: "SOC", industry: "银行", region: "中国大陆", is_default: true },
+  writable_rate: 62, writable_rate_all: 54, defined_rate: 74, banners: [],
   trend: { points: [{ date: "2026-11-05", rate: 53, rules_version: "r1" }, { date: "2026-11-28", rate: 58, rules_version: "r2" },
     { date: "2026-12-05", rate: 62, rules_version: "r2" }], eta: "1 月中下旬", target: 70 },
   domains: DOMAINS,
@@ -132,7 +133,9 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   expect(big).toContain("62%");
   expect(big).toContain("30 天 ↑ 9 · 趋势向好，预计 1 月中下旬到 70%");
   expect(big).toContain("需求已定义 74%");
-  expect(c.textContent).toContain("按近期 3 个项目、2 个业务机会");
+  expect(c.textContent).toContain("可写率（SOC × 银行 × 中国大陆，默认组合）");   // B78：按所选组合，不按近期项目加权
+  expect(c.textContent).not.toMatch(/近期可写率|商机|近期涉及/);
+  expect(texts(c, 'select[aria-label="行业"] option')[0]).toBe("默认 · 银行");
   expect(c.querySelector('[aria-label="趋势"]').textContent).toBe("11-28 口径 r1→r2");
   const hm = c.querySelector('[aria-label="知识健康热力图"]');
   expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "身份与访问", "安全监测与运营"]);

@@ -503,7 +503,7 @@ MATRIX = [
     # 六期 C2：运行层二次确认并入负责人审批卡，只给咨询业务负责人；规则与阈值页给知识管理员（提议）和负责人（审批）
     # （负责人、知识管理员的 200 / 403 在 test_rule_set 里测）
     (("GET", "/api/settings/rules", None),              (200, 403, 403, 403, 403)),   # 54-v4：项目经理只读可进
-    (("POST", "/api/settings/rules", {"reason": "x", "values": {"recent_days": 60}}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/rules", {"reason": "x", "values": {"reconcile.discovery.window_days": 60}}), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/rules/rollback", {"reason": "x", "to_version": 0}), (403, 403, 403, 403, 403)),
     (("POST", "/api/settings/rules/writable-default", {"reason": "x", "product": "SOC"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/settings/approvals", None),          (403, 403, 403, 403, 403)),

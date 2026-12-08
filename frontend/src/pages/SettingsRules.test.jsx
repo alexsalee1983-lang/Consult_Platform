@@ -32,7 +32,7 @@ const VIEW = {
   version: "r2", file_version: "r1", mode: "propose", can_propose: true, can_approve: false, can_set_default: false,
   writable_default: { product: "SOC", industry: "", region: "" },
   items: [
-    { key: "recent_days", label: "近期项目天数", value: 90, default: 90, since: "" },
+    { key: "reconcile.discovery.window_days", label: "零命中聚类看近几天", value: 90, default: 90, since: "" },
     { key: "reconcile.basis_banner_rate", label: "依据层可用率横幅线（%）", value: 90, default: 95, since: "r2" },
   ],
   pending: [],
@@ -41,9 +41,9 @@ const VIEW = {
 };
 
 test("changedValues 只收改过的数值项", () => {
-  const { values, errors } = changedValues(VIEW.items, { recent_days: "60", "reconcile.basis_banner_rate": "90" });
-  expect(values).toEqual({ recent_days: 60 });
-  expect(changedValues(VIEW.items, { recent_days: "abc" }).errors[0]).toContain("须为数值");
+  const { values, errors } = changedValues(VIEW.items, { "reconcile.discovery.window_days": "60", "reconcile.basis_banner_rate": "90" });
+  expect(values).toEqual({ "reconcile.discovery.window_days": 60 });
+  expect(changedValues(VIEW.items, { "reconcile.discovery.window_days": "abc" }).errors[0]).toContain("须为数值");
   expect(errors).toEqual([]);
 });
 
@@ -56,12 +56,12 @@ test("知识管理员：看到规则集版本和“自 r# 起”，不填理由�
   expect(c.textContent).toContain("自 r2 起");
   expect(c.querySelector('[aria-label="负责人审批"]')).toBeNull();
   expect(stub.approvals).not.toHaveBeenCalled();
-  await act(async () => type(c.querySelector('input[aria-label="近期项目天数"]'), "60"));
+  await act(async () => type(c.querySelector('input[aria-label="零命中聚类看近几天"]'), "60"));
   expect(btn(c, "提交审批").disabled).toBe(true);
-  await act(async () => type(c.querySelector("#rules-reason"), "近期项目改两个月"));
+  await act(async () => type(c.querySelector("#rules-reason"), "零命中改看两个月"));
   expect(btn(c, "提交审批").disabled).toBe(false);
   await act(async () => btn(c, "提交审批").click());
-  expect(stub.proposeRules).toHaveBeenCalledWith("近期项目改两个月", { recent_days: 60 });
+  expect(stub.proposeRules).toHaveBeenCalledWith("零命中改看两个月", { "reconcile.discovery.window_days": 60 });
   expect(c.textContent).toContain("负责人审批卡");
 });
 
@@ -70,7 +70,7 @@ test("咨询业务负责人：审批卡含规则和运行层，发起人不能�
   stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "approve", can_propose: false, can_approve: true, can_set_default: true }));
   stub.approvals = vi.fn(async () => ({ cards: [
     { id: 9, kind: "rules", title: "规则与阈值改动", reason: "调", requested_by: "kadmin", created_at: "2026-12-07T00:00:00Z",
-      eval_gate: "", items: [{ key: "recent_days", label: "近期项目天数", value: 60, old_value: 90 }] },
+      eval_gate: "", items: [{ key: "reconcile.discovery.window_days", label: "零命中聚类看近几天", value: 60, old_value: 90 }] },
     { id: 10, kind: "runtime", title: "运行层敏感项改动", reason: "切模型", requested_by: "admin1", created_at: "2026-12-07T00:00:00Z",
       eval_gate: "passed", items: [{ key: "llm_model_reasoning", label: "llm_model_reasoning", value: "model-x", old_value: "m" }] },
     { id: 11, kind: "rules", title: "规则与阈值改动", reason: "自己提", requested_by: "lead1", created_at: "2026-12-07T00:00:00Z",
@@ -105,7 +105,7 @@ test("54-v4：五个页签，默认知识规则；项目经理只读，没有输
   expect(tabs).toEqual(["产品与模块配置", "交付规则", "知识规则", "公司模板", "版本与审批"]);
   expect(c.querySelector('[role="tab"][aria-selected="true"]').textContent).toBe("知识规则");
   expect(c.textContent).toContain("只读");
-  expect(c.querySelector('input[aria-label="近期项目天数"]')).toBeNull();
+  expect(c.querySelector('input[aria-label="零命中聚类看近几天"]')).toBeNull();
   expect(btn(c, "提交审批")).toBeUndefined();
   expect(c.textContent).toContain("SOC × 近期涉及的行业 × 近期涉及的地域");
   expect(btn(c, "设定默认组合")).toBeUndefined();

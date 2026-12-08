@@ -24,7 +24,6 @@ PREFIX = "rule:"
 APPLIED, PENDING = "applied", "pending"
 # 键（yaml 里的点路径）→ (名称, 类型, 下限, 上限)
 KEYS: dict[str, tuple[str, type, float, float]] = {
-    "recent_days": ("近期项目天数", int, 1, 3650),
     "reconcile.basis_banner_rate": ("依据层可用率横幅线（%）", int, 0, 100),
     "reconcile.urgency.severity.blocked": ("缺口权重 · 不能写", float, 0, 100),
     "reconcile.urgency.severity.weak": ("缺口权重 · 勉强", float, 0, 100),
@@ -170,7 +169,7 @@ def _check_parses(raw: Mapping[str, Any]) -> None:
     from ..kb.reconcile import parse_rules
 
     try:
-        parse_rules(raw, int(raw.get("recent_days", 90)))
+        parse_rules(raw)
     except ValueError as e:
         raise RuleError(422, f"改后规则不成立：{e}") from None
 
