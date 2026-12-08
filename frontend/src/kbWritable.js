@@ -59,5 +59,5 @@ export function tradeoffText(pre) {
     ? `预计 ${t.expected_by} 补齐${t.late ? `（晚于需要日期 ${pre.need_by}）` : ""}`
     : "补齐日期未排";
   const und = t.expected_by && t.undated ? `，另 ${t.undated} 项未排期` : "";
-  return `${rate}⛔ ${t.blocked} 章不能写 · ${eta}${und}`;
+  return `${rate}${t.blocked} 章不能写 · ${eta}${und}`;
 }

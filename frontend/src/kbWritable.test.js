@@ -51,11 +51,11 @@ test("A101 知识预检回显：未推入、已推入、已补齐", () => {
   assert.equal(precheckText({ defined: false, gaps: [] }), "");
 });
 
-test("B48② 取舍卡：可写率、⛔ 章数、预计补齐日期与是否晚于需要日期", () => {
+test("B48② 取舍卡：可写率、不能写章数、预计补齐日期与是否晚于需要日期", () => {
   const pre = { writable_rate: 33, need_by: "2027-02-01",
     tradeoff: { blocked: 1, expected_by: "2027-03-01", undated: 1, late: true } };
-  assert.equal(tradeoffText(pre), "可写率 33% · ⛔ 1 章不能写 · 预计 2027-03-01 补齐（晚于需要日期 2027-02-01），另 1 项未排期");
+  assert.equal(tradeoffText(pre), "可写率 33% · 1 章不能写 · 预计 2027-03-01 补齐（晚于需要日期 2027-02-01），另 1 项未排期");
   assert.equal(tradeoffText({ ...pre, tradeoff: { blocked: 2, expected_by: null, undated: 3, late: false } }),
-    "可写率 33% · ⛔ 2 章不能写 · 补齐日期未排");
+    "可写率 33% · 2 章不能写 · 补齐日期未排");
   assert.equal(tradeoffText({ tradeoff: null }), "");
 });

@@ -40,12 +40,14 @@ def _slot(layer: str = "依据", cp: str = "X.A.01.a", typ: str = "SRC", **kw) -
 
 
 def test_repo_rules(rules):
-    assert rules.version == "r2" and rules.recent_days == 90
-    assert rules.contexts == (("银行", "CN"), ("电力", "CN"))
-    assert rules.start_weights == ((30, 3), (60, 2), (None, 1)) and rules.basis_banner_rate == 95
+    """B78（口径 v3.4 X21）：r3 去掉项目加权（近期天数、开工远近权重），默认组合 SOC × 银行 × 中国大陆，严重度 2 / 1 / 兜底 0.5。"""
+    assert rules.version == "r3" and not hasattr(rules, "recent_days") and not hasattr(rules, "start_weights")
+    assert rules.contexts == (("银行", "CN"), ("电力", "CN")) and rules.basis_banner_rate == 95
+    assert rules.default_combo == ("SOC", "银行", "CN") and rules.fabricated_days == 90
+    assert rules.severity == {"required": 2, "optional": 1, "fallback": 0.5}
     with pytest.raises(ValueError, match="trusted_grades"):
         rc.parse_rules({"reconcile": {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
-                                      "trusted_grades": {"依据": []}, "start_weights": [{"weight": 1}]}}, 90)
+                                      "trusted_grades": {"依据": []}}})
 
 
 def test_fw_keys():
@@ -142,9 +144,9 @@ def test_reconcile_rates_and_cells(rules):
     assert rc._page_cell([])["state"] == "undefined"
 
 
-def test_collect_gaps_unified_urgency(rules):
-    """第 3 波（B45、B41 改接）：缺口 = 受益章节按严重度求和，紧迫度 = 缺口 × 近期需求，排序值 = 紧迫度 ÷ 工时；
-    依据按条款清单、同框架合一；缺映射不出缺口；可用的只记在看过的键里。"""
+def test_collect_gaps_severity_over_hours(rules):
+    """B78（口径 v3.4 X21）：排序值 = 受益章节严重度合计 ÷ 工时，严重度按槽位必填 2（依据层同必填）、可选 1，
+    默认组合以外的范围乘兜底 0.5；不再乘项目需求。依据按条款清单、同框架合一；缺映射不出缺口；可用的只记在看过的键里。"""
     d = rc.Demand("X", chapters={
         "X.D1.ch1": [_slot(required=True), _slot("实践", "X.M.01", "PIT", required=True)],
         "X.D1.ch2": [_slot(cp="X.A.01.b"), _slot("方法", "X.A.01", "MTD")],
@@ -154,26 +156,26 @@ def test_collect_gaps_unified_urgency(rules):
     dom = lambda ref: "GOV"  # noqa: E731
     bank = rc.reconcile(d, sup, "银行", "CN", _clauses, FWS, rules, dom)
     power = rc.reconcile(d, sup, "电力", "CN", _clauses, FWS, rules, dom)
-    gaps, seen = rc.collect_gaps([("X", bank, 3, True), ("X", power, 1, True)], FWS, rules)
+    gaps, seen = rc.collect_gaps([("X", bank, True), ("X", power, False)], FWS, rules)   # 银行为默认组合，电力兜底
     by = {g["key"]: g for g in gaps}
     bnk, mlps = "商业银行信息科技风险管理指引", rc.basis_key("MLPS", FWS)
     assert mlps == "GB/T 22239 网络安全等级保护基本要求" and mlps in seen and mlps not in by
     assert set(by) == {bnk, "slot:X:实践-X.M.01", "slot:X:方法-X.A.01"}
-    # BNK 只在银行缺：ch1、ch2 都不能写（依据缺）→ 缺口 2+2；近期需求 3
-    assert (by[bnk]["gap"], by[bnk]["demand"], by[bnk]["urgency"], by[bnk]["sort"]) == (4, 3, 12, 48)
-    assert by[bnk]["what"] == ["BNK 14"] and by[bnk]["projects"] == 1
-    # 实践槽位两个范围都缺：银行 ch1 不能写 2，电力 ch1 不能写 2（同章取一次）；需求 3+1
+    # BNK 只在银行缺：依据层同必填，ch1、ch2 各 2 → 4；工时 0.25
+    assert (by[bnk]["gap"], by[bnk]["hours"], by[bnk]["sort"]) == (4, 0.25, 16)
+    assert by[bnk]["what"] == ["BNK 14"] and not {"demand", "projects"} & set(by[bnk])     # 不再有项目需求
+    # 实践必填槽位两个范围都缺：银行 ch1 必填 2 + 电力 ch1 必填 2 × 兜底 0.5 = 3；工时 1
     p = by["slot:X:实践-X.M.01"]
-    assert (p["gap"], p["demand"], p["urgency"], p["hours"], p["sort"]) == (2, 4, 8, 1, 8)
-    assert p["products"] == ["X"] and p["projects"] == 2
-    # 方法勉强：银行 ch2 不能写（BNK 缺）2，电力 ch2 勉强 1 → 同章取最重 2；工时 0.5
+    assert (p["gap"], p["urgency"], p["hours"], p["sort"]) == (3, 3, 1, 3)
+    assert p["products"] == ["X"] and p["chapters"] == ["X:X.D1.ch1"]
+    # 方法可选槽位勉强：银行 ch2 可选 1 + 电力 ch2 可选 1 × 0.5 = 1.5；工时 0.5
     m = by["slot:X:方法-X.A.01"]
-    assert (m["gap"], m["urgency"], m["sort"]) == (2, 8, 16)
-    assert [g["key"] for g in gaps] == [bnk, "slot:X:方法-X.A.01", "slot:X:实践-X.M.01"]   # 排序值从高到低
+    assert (m["gap"], m["sort"]) == (1.5, 3)
+    assert [g["key"] for g in gaps] == [bnk, "slot:X:实践-X.M.01", "slot:X:方法-X.A.01"]   # 排序值从高到低，同分按键
     assert rc.slot_product("slot:X:实践-X.M.01") == "X" and rc.slot_product("GB/T 22239") == ""
-    # 默认范围（无近期项目）需求打折，不计项目数
-    gaps, _ = rc.collect_gaps([("X", bank, 1 * rules.fallback_demand, False)], FWS, rules)
-    assert {g["key"]: (g["demand"], g["projects"]) for g in gaps}[bnk] == (0.5, 0)
+    # 只在默认组合以外的范围出现的缺口按兜底 0.5 计
+    gaps, _ = rc.collect_gaps([("X", bank, False)], FWS, rules)
+    assert {g["key"]: g["gap"] for g in gaps}[bnk] == 2
 
 
 def test_approval_gains_same_gaps_as_fill_order(rules, monkeypatch):
@@ -191,13 +193,12 @@ def test_approval_gains_same_gaps_as_fill_order(rules, monkeypatch):
             self.rules, self.frameworks = rules, FWS
 
     monkeypatch.setattr(rc, "Engine", Eng)
-    monkeypatch.setattr(rc, "recent_contexts", lambda db, r: [])
-    monkeypatch.setattr(rc, "_gap_runs", lambda eng, recent: [("X", bank, 3, True)])
+    monkeypatch.setattr(rc, "_gap_runs", lambda eng: [("X", bank, True)])
     cand = {10: _s(10, "X.M.01", "PIT"), 11: _s(11, "X.A.01", "MTD"), 12: _s(12, "X.Z.09", "PIT"),
             13: _s(13, "X.A.01", "SRC", ref="|商业银行信息科技风险管理指引|"), 14: _s(14, "X.M.01", "MTD")}
     monkeypatch.setattr(rc, "supply_of", lambda i, v, today, r: cand[v.id])
     gains, rate = rc.approval_gains(None, [NS(id=k, item=None) for k in cand])
-    by = {g["key"]: g["sort"] for g in rc.collect_gaps([("X", bank, 3, True)], FWS, rules)[0]}
+    by = {g["key"]: g["sort"] for g in rc.collect_gaps([("X", bank, True)], FWS, rules)[0]}
     assert gains[10] == by["slot:X:实践-X.M.01"] and gains[11] == by["slot:X:方法-X.A.01"]
     assert gains[13] == by["商业银行信息科技风险管理指引"] > 0            # 依据层按框架名对文号 / 文件名
     assert gains[12] == 0 and gains[14] == 0                               # 检查点不对、类型不属该层都不算
@@ -206,12 +207,67 @@ def test_approval_gains_same_gaps_as_fill_order(rules, monkeypatch):
 
 def test_urgency_rules_validated():
     raw = {"reconcile": {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
-                         "trusted_grades": {"依据": [], "方法": [], "实践": []}, "start_weights": [{"weight": 1}]}}
-    r = rc.parse_rules(raw, 90)
-    assert r.severity == {"blocked": 2, "weak": 1} and r.fallback_demand == 0.5 and r.hours["依据"] == 0.25
-    raw["reconcile"]["urgency"] = {"severity": {"blocked": 2}, "hours": {"依据": 0}, "fallback_demand": 2}
-    with pytest.raises(ValueError, match="severity.*hours.*fallback_demand"):
-        rc.parse_rules(raw, 90)
+                         "trusted_grades": {"依据": [], "方法": [], "实践": []}}}
+    r = rc.parse_rules(raw)
+    assert r.severity == {"required": 2, "optional": 1, "fallback": 0.5} and r.hours["依据"] == 0.25
+    assert r.default_combo == ("SOC", "银行", "CN")
+    raw["reconcile"]["urgency"] = {"severity": {"blocked": 2}, "hours": {"依据": 0}}
+    raw["reconcile"]["default_combo"] = {"product": "SOC", "industry": ""}
+    with pytest.raises(ValueError, match="default_combo.*severity.*hours"):
+        rc.parse_rules(raw)
+    raw["reconcile"].pop("default_combo")
+    raw["reconcile"]["urgency"] = {"severity": {"required": 1, "optional": 2, "fallback": 0.5}}
+    with pytest.raises(ValueError, match="optional <= required"):
+        rc.parse_rules(raw)
+
+
+def test_default_combo_from_platform_setting(rules, monkeypatch):
+    """B78：默认组合读平台设置（运行层配置 KB_HEALTH_DEFAULT_COMBO），留空或格式不对取规则文件。"""
+    from app.core.config import get_settings
+    from app.services import config_registry
+
+    assert "kb_health_default_combo" in config_registry.RUNTIME
+    monkeypatch.setattr(get_settings(), "kb_health_default_combo", "")
+    assert rc.default_combo(rules) == ("SOC", "银行", "CN")
+    monkeypatch.setattr(get_settings(), "kb_health_default_combo", "ire × 电力 × 中国大陆")
+    assert rc.default_combo(rules) == ("IRE", "电力", "CN")
+    monkeypatch.setattr(get_settings(), "kb_health_default_combo", "IRE × 电力")
+    assert rc.default_combo(rules) == ("SOC", "银行", "CN")
+
+
+def test_overview_uses_selected_combo(monkeypatch):
+    """B78：可写率按所选 产品 × 行业 × 地域 算，没选的取默认组合；不再有近期项目加权字段。"""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "kb_health_default_combo", "")
+    with SessionLocal() as db:
+        eng = rc.Engine(db)
+        soc_bank = eng.run("SOC", "银行", "CN")["rate"]
+        ire_power = eng.run("IRE", "电力", "CN")["rate"]
+        ov = rc.overview(db)
+        sel = rc.overview(db, product="IRE", industry="电力")
+        monkeypatch.setattr(get_settings(), "kb_health_default_combo", "IRE × 电力 × 中国大陆")
+        ov2 = rc.overview(db)
+    assert not {"recent_writable_rate", "recent", "recent_days"} & set(ov)
+    assert ov["combo"] == {"product": "SOC", "industry": "银行", "region": "中国大陆", "is_default": True}
+    assert ov["writable_rate"] == soc_bank and ov["applied"] == {"industry": "银行", "region": "中国大陆", "product": "全部"}
+    assert all((r["industry"], r["jurisdiction"]) == ("银行", "CN") for r in ov["products"])
+    assert ov["filters"]["default"] == {"product": "SOC", "industry": "银行", "region": "中国大陆"}
+    assert "recent_industries" not in ov["filters"]
+    assert sel["writable_rate"] == ire_power and sel["combo"]["is_default"] is False
+    assert ov2["combo"]["product"] == "IRE" and ov2["writable_rate"] == ire_power and ov2["applied"]["industry"] == "电力"
+
+
+def test_gap_runs_default_combo_main(rules, monkeypatch):
+    """B78：全局补齐每产品在 v5.0 范围对账，只有默认组合为主（其余乘兜底）。"""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "kb_health_default_combo", "")
+    with SessionLocal() as db:
+        runs = rc._gap_runs(rc.Engine(db))
+    main = [(p, r["industry"], r["jurisdiction"]) for p, r, m in runs if m]
+    assert main == [("SOC", "银行", "CN")]
+    assert {(r["industry"], r["jurisdiction"]) for _, r, _ in runs} == {("银行", "CN"), ("电力", "CN")}
 
 
 def test_repo_config_runs_and_overview_shape():
@@ -225,13 +281,13 @@ def test_repo_config_runs_and_overview_shape():
         whole = rc.overview(db)
     allc = [c for row in whole["heat"].values() for c in row.values()]
     assert whole["defined_rate"] == round(100 * sum(c["status"] != "grey" for c in allc) / len(allc))
-    assert ov["rules_version"] == "r2" and len(ov["domains"]) == 12
+    assert ov["rules_version"] == "r3" and len(ov["domains"]) == 12
     cells = [c for row in ov["heat"].values() for c in row.values()]
     assert ov["defined_rate"] == round(100 * sum(c["status"] != "grey" for c in cells) / len(cells))   # #905：按格子算
     assert set(ov["heat"]["SOC"]) == {d["key"] for d in ov["domains"]}
-    assert ov["products"][0]["basis"] == "filter" and "trend" in ov and isinstance(ov["banners"], list)
+    assert ov["products"][0]["industry"] == "银行" and "trend" in ov and isinstance(ov["banners"], list)
     # A64 页面字段（frontend/src/kbHealth.js 接口约定）
-    assert {"recent_writable_rate", "writable_rate", "defined_rate", "filters", "applied", "recent", "cells"} <= set(ov)
+    assert {"writable_rate", "writable_rate_all", "defined_rate", "combo", "filters", "applied", "cells"} <= set(ov)
     assert ov["cells"][0]["product"] == "SOC" and set(ov["cells"][0]["domains"]) == set(ov["heat"]["SOC"])
     assert "中国大陆" in ov["filters"]["regions"] and ov["applied"]["region"] == "中国大陆"
     assert set(ov["trend"]) == {"points", "eta", "target", "slowing"} and "outlook" in ov["trend_v33"]
@@ -244,8 +300,10 @@ def test_page_helpers():
     t = rc._page_trend({"points": [
         {"date": "2031-06-01", "rules_version": "r1", "rules_changed": False, "products": {"A": {"rate": 40}, "B": {"rate": 60}}},
         {"date": "2031-07-01", "rules_version": "r2", "rules_changed": True, "products": {"A": {"rate": 60}, "B": {"rate": 70}}},
+        {"date": "2031-08-01", "rules_version": "r3", "rules_changed": True, "products": {"A": {"rate": 50}, "B": {"rate": 70}}},
     ]})
-    assert [(p["rate"], p["rules_version"], p["note"]) for p in t["points"]] == [(50, "r1", ""), (65, "r2", "规则变更")]
+    assert [(p["rate"], p["rules_version"], p["note"]) for p in t["points"]][:2] == [(50, "r1", ""), (65, "r2", "规则变更")]
+    assert t["points"][2]["note"].startswith("规则变更：口径 v3.4")              # B78：v3.4 口径标记
     assert t["eta"] and t["target"] == hs.TARGET_RATE and t["slowing"] is False
 
 
@@ -334,7 +392,7 @@ def test_page_contract_real_slots(product: str, industry: str):
     assert all(set(c.get("reasons", {})) <= {"missing", "stale", "untrusted"} for c in counts.values())   # A137 角标
     assert ov["cells"][0]["rate"] is None or 0 <= ov["cells"][0]["rate"] <= 100                         # A137 行头可写率
     assert any("undefined" not in c for c in counts.values())                 # 新格式槽位已定义，不是整行灰
-    for k in ("recent_writable_rate", "writable_rate", "defined_rate"):
+    for k in ("writable_rate", "writable_rate_all", "defined_rate"):
         assert ov[k] is None or 0 <= ov[k] <= 100
     assert all({"kind", "text"} <= set(b) and b["kind"] in ("fabricated", "basis_rate") for b in ov["banners"])
     assert (ov["basis_rate"] is not None and ov["basis_rate"] < 95) == any(b["kind"] == "basis_rate" for b in ov["banners"])

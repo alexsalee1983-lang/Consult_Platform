@@ -141,12 +141,13 @@ export function mockOverview({ product = "", industry = "", region = "" } = {}) 
     updated_at: "每日 06:00",
     filters: {
       industries: ["银行", "电力", "通用"], regions: ["中国大陆", "香港", "东南亚", "非洲"],
-      products: Object.keys(MOCK_ROWS), recent_industries: ["银行", "电力"], recent_regions: ["中国大陆"],
+      products: Object.keys(MOCK_ROWS), default: { product: "SOC", industry: "银行", region: "中国大陆" },
     },
-    applied: { industry: industry || "近期涉及", region: region || "近期涉及", product: product || "全部" },
-    recent: { projects: 3, opportunities: 2 },
-    recent_writable_rate: 62,
-    writable_rate: 54,
+    applied: { industry: industry || "银行", region: region || "中国大陆", product: product || "全部" },
+    combo: { product: product || "SOC", industry: industry || "银行", region: region || "中国大陆",
+      is_default: !product && !industry && !region },
+    writable_rate: 62,
+    writable_rate_all: 54,
     defined_rate: 74,
     banners: [],
     trend: {
@@ -181,7 +182,7 @@ export function mockCell({ product, domain, industry = "", region = "" }) {
     chapters: ["差距分析报告 第 3 章", "目标方案 第 2 章"],
     needed_by: state === "blocked" ? "BANK-A 12-15 立项要用" : "",
     reasons: state === "writable" ? {} : state === "weak" ? { upcoming: 1 } : { missing: 2, untrusted: 1, upcoming: 1 },
-    other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 商机" }],
+    other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 项目" }],
     todo: state === "writable" ? [] : [
       { action: "认可", what: "“安全管理机构设置”公司做法", who: "SOC 专家", minutes: 15, fill: "expert" },
       { action: "访谈", what: "银行制度体系常见异议", who: "项目顾问", minutes: 15, fill: "expert" },
