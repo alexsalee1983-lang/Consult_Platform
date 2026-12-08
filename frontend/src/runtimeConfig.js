@@ -1,6 +1,6 @@
 // 运行层配置编辑（四期 G3③）：页面规则，与后端 app/services/runtime_config.py 保持一致。
 // 理由只在后端存表，审计只记长度；页面不显示密钥（运行层本来就不含密钥）。
-export const STATUS = { pending: "待二次确认", applied: "已生效", rejected: "已驳回" };
+export const STATUS = { pending: "待负责人审批", applied: "已生效", rejected: "已驳回" };
 export const STATUS_CLS = { pending: "c-a", applied: "c-g", rejected: "c-n" };
 export const REASON_MAX = 500;
 export const MAX_KEYS = 40;
@@ -41,7 +41,7 @@ export function validateChange(reason, values) {
   return null;
 }
 
-// 发起人本人不能确认或驳回（后端同样拒绝，这里先把按钮置灰）
+// 发起人本人不能审批或驳回（后端同样拒绝，这里先把按钮置灰）；六期 C2 设置 · 规则与阈值的审批卡也用它
 export function canDecide(version, me) {
   return version.status === "pending" && version.requested_by !== me;
 }
