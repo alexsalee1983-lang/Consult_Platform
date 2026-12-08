@@ -10,6 +10,10 @@
 2. 确认 confirm()：只有项目经理；删除项须二次确认（勾选“确认删除” + 输入项目代号）；审计 disposal.confirm 记清单哈希与计数，
    清单（计数）变了旧确认自动失效，须重新确认。
 3. 《数据处置确认书》Word export_docx()：确认有效后才导出，只读库内数据、不调模型；审计 disposal.export 只记行数与哈希。
+5. 资料删除两步（六期 #965，54-v4 定稿）：收尾顺序 验收 → 复盘 → 归档 → 处置；steps() 给前三步完成情况
+   （验收＝验收标准逐条勾完且验收单签回，终止 / 提前结项的不要求；复盘＝已提交或已跳过；归档＝处置清单已确认且未变），
+   三步都完成后项目经理才能 request_delete() 发起（再输项目代号 + 勾声明），删除申请仍只经 deletion.py 建，
+   由咨询业务负责人在“资料删除”终确认（再输代号 + 勾声明）。
 4. 客户签收：复用 sign-proofs（kind=disposal，文件不保存，只记状态与哈希），处置清单确认有效后才收（client_docs.add_proof 调 require_confirmed）；
    验收单（A119，kind=acceptance）与数据处置确认书都登记后结项关口 2 / 2 → 项目归档（审计 project.archive，只记一次）。
 """
@@ -103,9 +107,25 @@ def _ledger(db: Session, p: Project) -> list[dict]:
             for k, r in sorted(intake.auth_state(db, p).items())]
 
 
+STEP_NAMES = {"accept": "验收", "retro": "复盘", "archive": "归档"}
+
+
+def steps(db: Session, p: Project, list_hash: str | None = None) -> list[dict]:
+    from . import closeout
+    if p.terminated_on is not None:
+        accepted = True                                  # 终止 / 提前结项没有验收单
+    else:
+        kinds = {x.kind for x in client_docs.list_proofs(db, p)}
+        accepted = "acceptance" in kinds and not any(not i["checked"] for i in closeout.acceptance_items(db, p))
+    c = _confirmed(db, p, list_hash or _hash(_items(db, p)))
+    done = {"accept": accepted, "retro": bool(p.retro_state), "archive": bool(c and c["valid"])}
+    return [{"key": k, "name": n, "done": done[k]} for k, n in STEP_NAMES.items()]
+
+
 def inventory(db: Session, p: Project) -> dict:
     items = _items(db, p)
     h = _hash(items)
+    st = steps(db, p, h)
     dels = deletion.list_for_project(db, p)
     arch = _last(db, p, ARCHIVE_ACTION)
     g = gate(db, p)
@@ -115,6 +135,8 @@ def inventory(db: Session, p: Project) -> dict:
                           "deletion_due_on": p.deletion_due_on.isoformat() if p.deletion_due_on else None},
             "deletion": ({"id": dels[0].id, "status": dels[0].status, "kind_name": deletion.KIND_NAMES[dels[0].kind]}
                          if dels else None),
+            "steps": st, "can_request_delete": (p.deleted_at is None and all(x["done"] for x in st)
+                                                 and deletion.open_request(db, p.id) is None),
             "tier": p.tier, "gate": g, "archived": g["done"] == g["total"],
             "archived_at": arch.at.isoformat() if arch and arch.at else None,
             "proof_kind": "disposal"}
@@ -139,6 +161,31 @@ def confirm(db: Session, user: User, p: Project, delete_confirmed: bool, project
                  list_hash=h, counts={r["key"]: r["count"] for r in items if r["key"] != "audit"})
     db.commit()
     return inventory(db, p)
+
+
+def request_delete(db: Session, user: User, p: Project, project_code: str, declared: bool) -> dict:
+    """两步删除第一步：项目经理发起（输项目代号 + 勾声明；验收、复盘、归档未完成不能发起）。"""
+    action = "project.deletion.request"
+    m = membership(db, p.id, user.id)
+    if m is None or m.project_role != PROJECT_MANAGER:
+        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
+                     reason="not_manager")
+        db.commit()
+        raise DisposalError(403, "只有本项目的项目经理能发起资料删除")
+    if p.deleted_at is not None:
+        raise DisposalError(409, "项目资料已删除")
+    if not declared:
+        raise DisposalError(422, "请勾选确认声明：本人确认验收、复盘、归档已完成，可以进入处置")
+    if project_code.strip() != p.code:
+        raise DisposalError(422, "请输入本项目代号")
+    if todo := [x["name"] for x in steps(db, p) if not x["done"]]:
+        raise DisposalError(409, f"{'、'.join(todo)}完成后才能发起资料删除")
+    try:
+        d = deletion.request_closeout(db, user, p)
+    except deletion.DeletionError as e:
+        raise DisposalError(e.status, e.detail) from e
+    return {"id": d.id, "kind": d.kind, "status": d.status, "requested_by": d.requested_by,
+            "due_by": d.due_by.isoformat()}
 
 
 def require_confirmed(db: Session, p: Project) -> None:

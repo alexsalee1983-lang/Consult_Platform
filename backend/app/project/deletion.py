@@ -65,11 +65,12 @@ PLATFORM = "platform"
 EARLY_WORKING_DAYS = 10
 MAX_FLOWBACK_REFS = 20
 
-EXPIRY, EARLY = "expiry", "early"
+EXPIRY, EARLY, CLOSEOUT = "expiry", "early", "closeout"
 PENDING, CONFIRMED, DONE, CANCELLED = "pending", "confirmed", "done", "cancelled"
 OPEN = (PENDING, CONFIRMED)
 FLOWBACK = {"done": "已回流", "none": "无可回流内容", "client_refused": "客户不同意回流"}
-KIND_NAMES = {EXPIRY: "保留期到期", EARLY: "客户书面要求提前删除"}
+KIND_NAMES = {EXPIRY: "保留期到期", EARLY: "客户书面要求提前删除", CLOSEOUT: "结项处置（项目经理发起）"}
+CLOSEOUT_DAYS = 30                   # 六期 #965：结项处置发起后的完成期限（没有保留期到期日时用；告知书承诺结项后 30 日内）
 
 SCOPE = ("对象存储中的客户资料原件与解析结果", "证据（资料、访谈纪要、现场观察）", "严格档摘要卡与客户同意记录", "交付件（含已签署的最终版本）及全部章节版本",
          "质量评审、签署与驳回记录", "确认卡", "交付链运行记录", "顾问与 Agent 的对话", "项目成员关系")
@@ -163,6 +164,23 @@ def request_early(db: Session, user: User, p: Project, request_ref: str, receive
     return d
 
 
+def request_closeout(db: Session, user: User, p: Project, today: date | None = None) -> ProjectDeletion:
+    """六期 #965 两步删除第一步：项目经理在收尾“处置”发起（权限、代号、声明、前三步由 disposal.request_delete 核对）。"""
+    _lock_project(db, p)
+    if open_request(db, p.id) is not None:
+        db.commit()
+        raise DeletionError(409, "这个项目已有未完成的删除申请")
+    today = today or date.today()
+    due = p.deletion_due_on if p.deletion_due_on and p.deletion_due_on > today else today + timedelta(days=CLOSEOUT_DAYS)
+    d = ProjectDeletion(project_id=p.id, kind=CLOSEOUT, status=PENDING, requested_by=user.username,
+                        due_by=due, flowback_refs=[], counts={})
+    db.add(d)
+    db.commit()
+    audit.record(db, actor=user.username, action="project.deletion.request", result="allowed", project_code=p.code,
+                 deletion_id=d.id, kind=CLOSEOUT, due_by=due.isoformat(), declared=True)
+    return d
+
+
 def cancel_if_not_due(db: Session, actor: str, p: Project) -> None:
     """保留期更正后不再到期：撤销待确认的到期申请（已确认、执行中的不撤销）。"""
     if retention.status(p).state == retention.DUE:
@@ -189,10 +207,16 @@ def get_for_lead(db: Session, user: User, deletion_id: int, action: str) -> Proj
     return d
 
 
-def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_refs: list[int]) -> ProjectDeletion:
+def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_refs: list[int],
+            project_code: str = "", declared: bool = False) -> ProjectDeletion:
+    """终确认（六期 #965）：再输项目代号 + 勾确认声明。"""
     action = "project.deletion.confirm"
     d = get_for_lead(db, user, deletion_id, action)
     p = d.project
+    if not declared:
+        raise DeletionError(422, "请勾选确认声明：本人已核对删除清单，确认按告知书承诺删除并对此负责")
+    if project_code.strip() != p.code:
+        raise DeletionError(422, "终确认：请输入本项目代号")
     if flowback not in FLOWBACK:
         raise DeletionError(422, "请选择经验回流情况：已回流 / 无可回流内容 / 客户不同意回流")
     refs = sorted({int(x) for x in flowback_refs})
@@ -222,7 +246,7 @@ def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_r
     d.flowback, d.flowback_refs = flowback, refs
     db.commit()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, deletion_id=d.id,
-                 kind=d.kind, flowback=flowback, flowback_refs=refs)
+                 kind=d.kind, flowback=flowback, flowback_refs=refs, declared=True)
     d.job_id = jobs.enqueue(db, JOB_KIND, {"deletion_id": d.id}, created_by=user.username, project_code=p.code)
     db.commit()
     return d
@@ -231,7 +255,7 @@ def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_r
 def cancel(db: Session, user: User, deletion_id: int, reason: str) -> ProjectDeletion:
     action = "project.deletion.cancel"
     d = get_for_lead(db, user, deletion_id, action)
-    if d.kind != EARLY:
+    if d.kind == EXPIRY:
         raise DeletionError(409, "到期删除不能撤销；保留期另有约定的，请项目经理更正保留期")
     if len("".join(reason.split())) < 4:
         raise DeletionError(422, "请写明撤销理由（例如客户书面撤回）")

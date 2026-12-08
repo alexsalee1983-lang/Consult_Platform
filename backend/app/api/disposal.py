@@ -2,6 +2,8 @@
 
 GET  /api/projects/{code}/disposal          处置清单（类别、数量、处置方式）、授权台账、保留承诺、确认状态、结项关口 n / 2、是否归档
 POST /api/projects/{code}/disposal/confirm  项目经理确认处置清单（删除二次确认：delete_confirmed + project_code）
+POST /api/projects/{code}/disposal/delete-request  项目经理发起资料删除（project_code + declared；验收、复盘、归档完成后），
+                                            咨询业务负责人在 /api/deletions 终确认（六期 #965）
 GET  /api/projects/{code}/disposal/export   《数据处置确认书》Word（清单确认有效后）
 客户签收上传复用 POST /api/projects/{code}/sign-proofs（kind=disposal，文件不保存）。规则见 app/project/disposal.py。
 """
@@ -36,6 +38,21 @@ def confirm(code: str, body: ConfirmIn, db: Session = Depends(get_db), user: Use
     p = project_for_member(db, code, user)
     try:
         return svc.confirm(db, user, p, body.delete_confirmed, body.project_code)
+    except svc.DisposalError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+class DeleteRequestIn(BaseModel):
+    project_code: str = ""
+    declared: bool = False
+
+
+@router.post("/{code}/disposal/delete-request", status_code=201)
+def delete_request(code: str, body: DeleteRequestIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return svc.request_delete(db, user, p, body.project_code, body.declared)
     except svc.DisposalError as e:
         raise HTTPException(e.status, e.detail) from e
 

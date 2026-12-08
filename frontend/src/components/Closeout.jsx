@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import Retro from "./Retro.jsx";
+import DisposalDelete from "./DisposalDelete.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 项目驾驶舱的“结项清单”与“终止项目”（四期 A31 ⑦⑧）：成员可看清单；终止仅项目经理可见，需填原因并二次确认
@@ -202,6 +203,7 @@ export default function Closeout({ p, onChange }) {
       )}
       {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
       {list.retro && <Retro code={p.code} retro={list.retro} summary={list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />}
+      <DisposalDelete code={p.code} isManager={isManager} />
       {isManager && !list.terminated_on && step === 0 && <Pause p={p} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && (
         <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>

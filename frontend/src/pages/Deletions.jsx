@@ -38,6 +38,8 @@ function Detail({ id, onChange }) {
   const [flowback, setFlowback] = useState("");
   const [refs, setRefs] = useState("");
   const [reason, setReason] = useState("");
+  const [typed, setTyped] = useState("");          // 六期 #965 终确认：再输项目代号 + 勾声明
+  const [declared, setDeclared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -87,16 +89,24 @@ function Detail({ id, onChange }) {
               <input className="inp" value={refs} onChange={(e) => setRefs(e.target.value)} placeholder="如 12, 15" />
             </label>
           )}
+          <label className="sub">输入项目代号 <span className="mono">{d.project_code}</span> 以确认
+            <input className="inp" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={d.project_code} />
+          </label>
+          <label className="sub">
+            <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} />
+            {" "}本人已核对删除清单，确认按告知书承诺删除并对此负责
+          </label>
           <div className="row">
-            <button className="btnp" disabled={busy || !flowback || !refsOk}
-              onClick={() => act(() => api.confirmDeletion(d.id, flowback, flowback === "done" ? refList : []))}>
+            <button className="btnp" disabled={busy || !flowback || !refsOk || !declared || typed.trim() !== d.project_code}
+              onClick={() => act(() => api.confirmDeletion(d.id, flowback, flowback === "done" ? refList : [],
+                typed.trim(), declared))}>
               确认删除
             </button>
           </div>
-          {d.kind === "early" && (
+          {d.kind !== "expiry" && (
             <div className="row">
               <input className="inp" style={{ flex: 1 }} maxLength={200} value={reason}
-                placeholder="撤销理由（如客户书面撤回），不写客户名称" onChange={(e) => setReason(e.target.value)} />
+                placeholder={d.kind === "early" ? "撤销理由（如客户书面撤回），不写客户名称" : "退回理由（如归档未齐），不写客户名称"} onChange={(e) => setReason(e.target.value)} />
               <button className="btn" disabled={busy || reason.trim().length < 4}
                 onClick={() => act(() => api.cancelDeletion(d.id, reason.trim()))}>撤销申请</button>
             </div>
@@ -127,7 +137,8 @@ export default function Deletions() {
         {FILTERS.map(([k, v]) => (
           <button key={k} className={k === filter ? "btnp sm" : "btn sm"} onClick={() => setFilter(k)}>{v}</button>))}
       </TopBar>
-      <div className="sub">保留期到期由平台自动发起；客户书面要求提前删除由项目经理发起，10 个工作日内完成。发起人不能自己确认。</div>
+      <div className="sub">项目经理在收尾“处置”发起（验收、复盘、归档完成后，输项目代号 + 勾声明），业务负责人在这里终确认（再输代号 + 勾声明）；
+        保留期到期由平台自动发起；客户书面要求提前删除由项目经理发起，10 个工作日内完成。发起人不能自己确认。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {rows && !rows.length && <section className="pnl pad sub">没有删除申请。</section>}
       {rows?.map((d) => {

@@ -91,7 +91,7 @@ def test_deletion_detail_prefills_flowback_refs(monkeypatch):
         assert c.put(f"/api/projects/{code}/flowback", json={"allowed": False}).status_code == 200
         assert ld.get(f"/api/deletions/{d['id']}").json()["flowback_suggested"] == []
         assert c.put(f"/api/projects/{code}/flowback", json={"allowed": True}).status_code == 200
-        r = ld.post(f"/api/deletions/{d['id']}/confirm", json={"flowback": "done", "flowback_refs": passed})
+        r = ld.post(f"/api/deletions/{d['id']}/confirm", json={"project_code": code, "declared": True, "flowback": "done", "flowback_refs": passed})
         assert r.status_code == 200 and r.json()["flowback_refs"] == sorted(passed)
     finally:
         for x in (c, ld):

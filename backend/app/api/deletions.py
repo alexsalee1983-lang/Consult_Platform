@@ -3,7 +3,7 @@
 咨询业务负责人（project_lead 角色，不必是项目成员）：
 GET  /api/deletions?status=open|done|cancelled|all   删除确认队列（只有代号、档位、日期和计数）
 GET  /api/deletions/{id}                             申请详情；待确认时附将删除的计数，完成后附删除记录
-POST /api/deletions/{id}/confirm                     确认删除：必须选经验回流情况（已回流填投料编号）
+POST /api/deletions/{id}/confirm                     终确认删除：必须选经验回流情况（已回流填投料编号），再输项目代号 + 勾声明
 POST /api/deletions/{id}/cancel                      撤销提前删除申请（写理由）；到期申请不能撤销
 项目成员：
 GET  /api/projects/{code}/deletions                  本项目的删除申请
@@ -62,6 +62,8 @@ class EarlyIn(BaseModel):
 class ConfirmIn(BaseModel):
     flowback: str = Field(pattern="^(done|none|client_refused)$")
     flowback_refs: list[int] = Field(default_factory=list, max_length=svc.MAX_FLOWBACK_REFS)
+    project_code: str = Field(default="", max_length=64)   # 六期 #965 终确认：再输项目代号 + 勾声明
+    declared: bool = False
 
 
 class CancelIn(BaseModel):
@@ -114,7 +116,8 @@ def detail(deletion_id: int, db: Session = Depends(get_db), user: User = Depends
 @router.post("/deletions/{deletion_id}/confirm", response_model=DeletionOut)
 def confirm(deletion_id: int, body: ConfirmIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
     try:
-        return _out(svc.confirm(db, user, deletion_id, body.flowback, body.flowback_refs))
+        return _out(svc.confirm(db, user, deletion_id, body.flowback, body.flowback_refs,
+                                body.project_code, body.declared))
     except svc.DeletionError as e:
         raise _err(e) from None
 

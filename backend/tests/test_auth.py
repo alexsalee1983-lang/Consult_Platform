@@ -331,6 +331,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/acceptance-check/export"),
     ("GET", "/api/projects/BANK-A/disposal"),                  # 六期 A120
     ("POST", "/api/projects/BANK-A/disposal/confirm"),
+    ("POST", "/api/projects/BANK-A/disposal/delete-request"),   # 六期 #965 两步删除
     ("GET", "/api/projects/BANK-A/disposal/export"),
     ("GET", "/api/deletions"),
     ("GET", "/api/deletions/1"),

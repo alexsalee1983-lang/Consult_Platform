@@ -134,6 +134,10 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/disposal/confirm", {"delete_confirmed": True, "project_code": "X"}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/disposal/confirm", {"delete_confirmed": True, "project_code": "GRID-B"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/disposal/export", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/disposal/delete-request", {"project_code": "X", "declared": True}),
+     (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/disposal/delete-request", {"project_code": "GRID-B", "declared": True}),
+     (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/acceptance", {"accepted_on": "2026-01-01"}), (404, 404, 403, 403, 403)),
     # 删除（M4 ②）：确认队列只给咨询业务负责人（矩阵里没有这个角色，负责人的 200 在 test_deletion 里测）；
     # member 是 BANK-A 项目经理：收到日期写在将来 → 422（不在 BANK-A 留下申请）；非成员 404
