@@ -409,6 +409,8 @@ jobs:
       - name: 生成 .env（测试账号每次随机生成，不写死口令）
         run: bash scripts/ci_env.sh
       - name: 旧库升级迁移检查（base 版本灌数据 → PR 版本升级、新增迁移往返 → 冒烟）
+        env:
+          UPG_FORCE_ROUNDTRIP: "1"   # 临时：本 PR 无新增迁移，强制往返验证脚本，验证后删
         run: bash scripts/ci_upgrade_check.sh "${{ github.event.pull_request.base.sha }}" /tmp/upgrade-check
       - name: 上传旧库升级检查日志
         if: failure()
