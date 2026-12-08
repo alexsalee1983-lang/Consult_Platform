@@ -3,9 +3,9 @@ import { Link, useSearchParams } from "react-router";
 import { api, KIND_CLS, RETENTION, TIER } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { scoreTone } from "../colors.js";
-import { Loading, PhaseBar, TopBar } from "../components/common.jsx";
+import { Loading, PhaseBar } from "../components/common.jsx";
 import KbLine from "../components/KbLine.jsx";
-import { EmptyState } from "../components/kit.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
 import NewProject from "../components/NewProject.jsx";
 
 function ProjectCard({ p }) {
@@ -64,11 +64,11 @@ export default function Projects() {
 
   return (
     <>
-      <TopBar cap={`交付 · ${projects.length} 个进行中项目`} title="我的项目">
+      <PageHeader cap={`交付 · ${projects.length} 个进行中项目`} title="我的项目">
         {lead
           ? <button className="btnp" disabled={creating} onClick={() => setCreating(true)}>＋ 新建项目</button>
           : <button className="btnp" disabled title="立项需要“咨询业务负责人”角色">＋ 新建项目</button>}
-      </TopBar>
+      </PageHeader>
       <div className="grid-main">
         <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           {creating && <NewProject onClose={() => { setCreating(false); load(); }} />}

@@ -155,6 +155,7 @@ function Opinions({ m, pv }) {
   const fx = (key) => (pv?.effects || []).filter((e) => e.item === key || (e.items || []).includes(key));
   if (!rows.length) return <EmptyState title="客户没有提出修改或待定意见" />;
   return (
+    <div className="tbl-wrap">
     <table aria-label="意见去向" style={{ width: "100%", borderCollapse: "collapse" }}>
       <thead><tr><th align="left">意见</th><th align="left">内容</th><th align="left">去向</th></tr></thead>
       <tbody>
@@ -168,6 +169,7 @@ function Opinions({ m, pv }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 

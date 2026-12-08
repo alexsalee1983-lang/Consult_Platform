@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { onEnter, PageHeader } from "../components/kit.jsx";
 import {
   AUTHORITY_KINDS, AUTHORITY_LEVEL_LABEL, SOURCE_STATUS, sourceActions, validateSource,
 } from "../sourceRegistry.js";
@@ -207,7 +208,7 @@ export default function KbSources() {
   const current = (list || []).find((x) => x.code === sel);
   return (
     <>
-      <TopBar cap="知识 · 采集白名单" title="来源登记表" />
+      <PageHeader cap="知识 · 采集白名单" title="来源登记表" />
       <AlarmPanel />
       <div className="grid-main">
         <section className="pnl pad" aria-label="来源列表" style={{ gap: 10 }}>
@@ -218,14 +219,14 @@ export default function KbSources() {
             ))}
           </div>
           {!list ? <Loading error={error} /> : (
-            <div style={{ overflowX: "auto" }}>
+            <div className="tbl-wrap">
               <table className="tbl">
                 <thead><tr><th>编号</th><th>来源</th><th>权威类别</th><th>等级</th><th>许可</th><th>状态</th></tr></thead>
                 <tbody>
                   {list.map((s) => {
                     const st = SOURCE_STATUS[s.status] || { label: s.status, cls: "c-n" };
                     return (
-                      <tr key={s.code} onClick={() => setSel(s.code)} aria-selected={s.code === sel}
+                      <tr key={s.code} onClick={() => setSel(s.code)} aria-selected={s.code === sel} tabIndex={0} onKeyDown={onEnter(() => setSel(s.code))}
                         style={{ cursor: "pointer", background: s.code === sel ? "var(--s2)" : undefined }}>
                         <td className="mono">{s.code}</td>
                         <td>{s.name}<div className="sub mono">{s.host}</div></td>

@@ -61,6 +61,7 @@ export default function KickoffPack({ code }) {
           <section className="pnl pad" aria-label="请您确认清单">
             <h2 className="h2">请您确认（A～G）</h2>
             <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。</div>
+            <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>类别</th><th>确认项</th><th>建议值</th><th>来源</th></tr></thead>
               <tbody>
@@ -74,6 +75,7 @@ export default function KickoffPack({ code }) {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
         </div>
 

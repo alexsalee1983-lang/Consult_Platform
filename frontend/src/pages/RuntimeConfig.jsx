@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import { STATUS, STATUS_CLS, REASON_MAX, buildChanges, validateChange, canDecide, rollbackTargets, versionTitle,
   valueText } from "../runtimeConfig.js";
 
@@ -79,9 +79,9 @@ export default function RuntimeConfig() {
 
   return (
     <>
-      <TopBar cap="系统管理 · 四期 G3" title="运行层配置">
+      <PageHeader cap="系统管理 · 四期 G3" title="运行层配置">
         <button type="button" className="btn" disabled={busy} onClick={load}>刷新</button>
-      </TopBar>
+      </PageHeader>
       <div className="sub">
         只能改运行层配置；锁定层（数据保护开关、密钥、模型地址）仍只在部署机 .env 里改。每次改动、回滚都要填理由并记审计（只记长度和哈希）。
         标“须确认”的项（切模型、开自动发布等）提交后进待确认，须另一位系统管理员确认才生效。
@@ -94,6 +94,7 @@ export default function RuntimeConfig() {
       {pending.length > 0 && (
         <section className="pnl pad" aria-label="待二次确认">
           <h2 className="h2">待二次确认（{pending.length}）</h2>
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>版本</th><th>改动</th><th>理由</th><th>发起人</th><th>操作</th></tr></thead>
             <tbody>
@@ -117,12 +118,14 @@ export default function RuntimeConfig() {
               })}
             </tbody>
           </table>
+          </div>
         </section>
       )}
 
       {items && (
         <section className="pnl pad" aria-label="运行层配置">
           <h2 className="h2">运行层配置</h2>
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>配置项</th><th>当前值</th><th>来源</th><th>新值</th></tr></thead>
             <tbody>
@@ -140,6 +143,7 @@ export default function RuntimeConfig() {
               ))}
             </tbody>
           </table>
+          </div>
           <label className="field">
             <span>改动或回滚理由（必填，不超过 {REASON_MAX} 字）</span>
             <textarea className="inp" rows={2} maxLength={REASON_MAX} value={reason}
@@ -174,6 +178,7 @@ export default function RuntimeConfig() {
           </div>
         </div>
         {versions.length === 0 ? <div className="sub">还没有改动，全部取 .env。</div> : (
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>版本</th><th>状态</th><th>改动</th><th>理由</th><th>发起 / 决定</th><th>时间</th></tr></thead>
             <tbody>
@@ -189,6 +194,7 @@ export default function RuntimeConfig() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </>

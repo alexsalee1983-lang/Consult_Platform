@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import { Chip, EMPTY_META, fmtDate, MetaForm, useKbMeta, VERSION_STATUS } from "../components/kb.jsx";
 import ManualDownload from "../components/ManualDownload.jsx";
 import SourceConfirm from "../components/SourceConfirm.jsx";
@@ -426,7 +426,7 @@ export default function KbReview() {
   if (single) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <TopBar cap={<><Link to="/my-tasks">我的任务</Link> / 知识审批</>} title={v ? v.title : "知识审批"} />
+        <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 知识审批</>} title={v ? v.title : "知识审批"} />
         {error && <section className="pnl pad err" role="alert">{error}<Link className="btn sm" to="/my-tasks">回我的任务</Link></section>}
         {!v && !error && <section className="pnl pad sub">加载中…</section>}
         {v && (
@@ -443,9 +443,9 @@ export default function KbReview() {
   }
   return (
     <>
-      <TopBar cap="知识 · 双人审核（知识专家审内容，知识管理员审合规）" title="审批队列">
+      <PageHeader cap="知识 · 双人审核（知识专家审内容，知识管理员审合规）" title="审批队列">
         <button type="button" className="btnp" onClick={() => { setCreating(true); setSelected(null); }}>＋ 新建公开资料条目</button>
-      </TopBar>
+      </PageHeader>
       {(tab === "confirm" || tab === "manual") && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <section className="pnl pad" aria-label="版本列表">{tabBar}</section>

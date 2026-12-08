@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { ROLE_NAMES, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
-import { EmptyState } from "../components/kit.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
 
 // 网页上能授予的角色：安全审计员由单独任命，只能在服务器命令行授予（三权分立）
 const BUSINESS = ["consultant", "project_lead", "knowledge_expert", "knowledge_admin"];
@@ -215,9 +214,9 @@ export default function Users() {
 
   return (
     <>
-      <TopBar cap="账号管理 · 三权分立" title="用户与角色">
+      <PageHeader cap="账号管理 · 三权分立" title="用户与角色">
         {!creating && <button type="button" className="btnp" onClick={() => { setCreating(true); setCred(null); }}>＋ 新建用户</button>}
-      </TopBar>
+      </PageHeader>
       {cred && <Credentials cred={cred} onClose={() => setCred(null)} />}
       {creating && (
         <CreateForm onCancel={() => setCreating(false)}
@@ -252,7 +251,7 @@ export default function Users() {
         {!users && !loadError && <div className="sub">加载中……</div>}
         {users?.length === 0 && <EmptyState title="还没有用户">点右上角“＋ 新建用户”建第一个账号。</EmptyState>}
         {users?.length > 0 && shown.length === 0 && <EmptyState title="没有符合筛选条件的用户">换个姓名、角色或状态再试。</EmptyState>}
-        {shown.length > 0 && <div style={{ overflowX: "auto" }}>
+        {shown.length > 0 && <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr><th>用户名</th><th>姓名</th><th>系统角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr>

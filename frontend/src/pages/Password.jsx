@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { homePath, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 
 // 与后端 app/core/security.py 的口令策略一致（最短长度以服务端配置为准，默认 12）
 const MIN_LENGTH = 12;
@@ -49,7 +49,7 @@ export default function Password() {
 
   return (
     <>
-      <TopBar cap="我的账号" title="修改口令" />
+      <PageHeader cap="我的账号" title="修改口令" />
       <section className="pnl pad" style={{ maxWidth: 520 }} aria-label="修改口令">
         {forced && (
           <div className="blocked" role="note">

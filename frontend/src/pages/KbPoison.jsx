@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
-import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
+import { EmptyState, onEnter, PageHeader, StatusChip } from "../components/kit.jsx";
 
 // 五期 #632：投毒事件处置页（四期 B42 接口）。我的任务里的投毒卡点进来。
 // 知识管理员核实并提处置意见；咨询业务负责人批准或驳回、处理提交过快提醒。权限与写签分离由后端判，界面只按角色出按钮、原样显示后端提示。
@@ -190,12 +190,12 @@ export default function KbPoison() {
           {!list ? <Loading error={error} /> : list.length === 0 && !status ? (
             <EmptyState title="没有事件">疑似投毒的报告、提交过快的提醒会出现在这里，并变成“我的任务”里的卡</EmptyState>
           ) : (
-            <div style={{ overflowX: "auto" }}>
+            <div className="tbl-wrap">
               <table className="tbl">
                 <thead><tr><th>编号</th><th>触发</th><th>范围</th><th>条目</th><th>状态</th><th>时间</th></tr></thead>
                 <tbody>
                   {list.map((i) => (
-                    <tr key={i.id} onClick={() => setSel(i.id)} aria-selected={i.id === sel}
+                    <tr key={i.id} onClick={() => setSel(i.id)} aria-selected={i.id === sel} tabIndex={0} onKeyDown={onEnter(() => setSel(i.id))}
                       style={{ cursor: "pointer", background: i.id === sel ? "var(--s2)" : undefined }}>
                       <td className="mono">#{i.id}</td>
                       <td>{i.trigger_label}</td>

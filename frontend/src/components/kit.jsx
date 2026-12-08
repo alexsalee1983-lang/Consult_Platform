@@ -11,7 +11,7 @@ export function StatusChip({ tone = "muted", title, children }) {
   return <span className={`chip ${TONES[tone] || TONES.muted}`} title={title}>{children}</span>;
 }
 
-// 页头：眉题 + 标题（+ 一行说明），右侧放操作；原 TopBar 即本组件
+// 页头：眉题 + 标题（+ 一行说明），右侧放操作；全站唯一页头（A163 删了旧别名）
 export function PageHeader({ cap, title, desc, children }) {
   return (
     <div className="sb" style={{ flexWrap: "wrap" }}>
@@ -56,4 +56,11 @@ export function TaskCard({ title, status, tone = "warn", meta, to, action = "去
       )}
     </li>
   );
+}
+
+// 六期 A163：可点击表格行的键盘处理（配 tabIndex={0}）：Enter 或空格等同点击
+export function onEnter(fn) {
+  return (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); }
+  };
 }

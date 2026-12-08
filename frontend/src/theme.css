@@ -2,7 +2,7 @@
 :root {
   --obs: #0a0d12; --s1: #10151c; --s2: #161d27; --s3: #1d2633;
   --ln: #232d3b; --ln2: #2e3a4b;
-  --tx: #e6ebf2; --tx2: #a3aebe; --tx3: #6b7789;
+  --tx: #e6ebf2; --tx2: #a3aebe; --tx3: #838fa2;
   --amber: #f5a524; --amber-d: rgba(245,165,36,.12); --amber-l: rgba(245,165,36,.4); --amber-2: #c9781a;
   --crim: #f0454f; --crim-d: rgba(240,69,79,.13);
   --cyan: #22d3ee; --cyan-d: rgba(34,211,238,.10);
@@ -54,7 +54,7 @@ button { font: inherit; cursor: pointer; }
 .nav a.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--amber); }
 .nav .n { margin-left: auto; font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--amber); }
 
-.content { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.content, .proj-in { display: flex; flex-direction: column; gap: 14px; min-width: 0; }   /* A163：项目页内层用 .proj-in，不再套第二层 .content */
 .desk { display: flex; flex-direction: column; gap: 14px; min-width: 0; }   /* 五期 A75 驾驶舱四页统一版式 */
 .grid-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -92,6 +92,7 @@ button { font: inherit; cursor: pointer; }
 @media (max-width: 1100px) { .chat-layout { grid-template-columns: minmax(0, 1fr); } .chat-side { position: static; } }
 
 .tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tbl-wrap { overflow-x: auto; max-width: 100%; }   /* A163：表格窄屏横向滚动，全站 <table> 都套一层 */
 .tbl th { text-align: left; font-weight: 600; color: var(--tx3); font-size: 12px; letter-spacing: .06em; padding: 6px 8px; border-bottom: 1px solid var(--ln2); white-space: nowrap; }
 .tbl td { padding: 7px 8px; border-bottom: 1px solid var(--ln); vertical-align: top; color: var(--tx2); }
 .tbl td.detail { max-width: 420px; word-break: break-all; font-size: 12.5px; }

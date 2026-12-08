@@ -99,6 +99,7 @@ export default function Intake({ code, step, onChange }) {
       {vals && isManager && (
         <>
           <div className="sub">第 2 步 · 核对要点卡：逐项标状态；“待与客户澄清”的要点之后生成澄清清单。</div>
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>要点</th><th>内容</th><th>状态</th><th>出处</th></tr></thead>
             <tbody>
@@ -118,6 +119,7 @@ export default function Intake({ code, step, onChange }) {
               ))}
             </tbody>
           </table>
+          </div>
           <div className="row">
             <button className="btnp" disabled={busy} onClick={() => save(true)}>核对完成</button>
             <button className="btn sm" disabled={busy} onClick={() => save(false)}>先存草稿</button>
@@ -151,6 +153,7 @@ export default function Intake({ code, step, onChange }) {
 
       <h3 className="h2" style={{ fontSize: 15 }}>授权与同意（授权台账）</h3>
       {st.data_refusal && <div className="chip c-a" role="status">{st.data_refusal}</div>}
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>授权</th><th>状态</th><th>版本</th><th>签署日期</th><th>记录人</th></tr></thead>
         <tbody>
@@ -170,6 +173,7 @@ export default function Intake({ code, step, onChange }) {
           )}
         </tbody>
       </table>
+      </div>
       {isManager && (
         <div className="row" style={{ flexWrap: "wrap" }}>
           <span className="sub">登记授权</span>
@@ -201,6 +205,7 @@ export function ContractOutputs({ st }) {
       {items.length > 0 && (
         <>
           <h3 className="h2" style={{ fontSize: 15 }}>交付件与验收标准<span className="sub"> 逐条抽取，验收时逐条对照</span></h3>
+          <div className="tbl-wrap">
           <table className="tbl" aria-label="合同交付件">
             <thead><tr><th>合同交付件</th><th>验收标准</th><th>对应平台交付件</th></tr></thead>
             <tbody>
@@ -213,6 +218,7 @@ export function ContractOutputs({ st }) {
               ))}
             </tbody>
           </table>
+          </div>
           {items[0]?.source && <div className="sub">已带入，来源{items[0].source}，可在要点卡里改。</div>}
         </>
       )}
@@ -224,6 +230,7 @@ export function ContractOutputs({ st }) {
       {plan && plan.rows.length > 0 && (
         <details>
           <summary className="sub">初版主计划已按 {plan.weeks} 周（{plan.weeks_source}）和产品基线排好，自 {plan.start} 起，启动会后会重排</summary>
+          <div className="tbl-wrap">
           <table className="tbl" aria-label="初版主计划">
             <thead><tr><th>交付件</th><th>阶段</th><th>周次</th><th>起草日</th><th>完成日</th></tr></thead>
             <tbody>
@@ -232,6 +239,7 @@ export function ContractOutputs({ st }) {
               ))}
             </tbody>
           </table>
+          </div>
         </details>
       )}
     </>

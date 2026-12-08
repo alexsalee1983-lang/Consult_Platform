@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import PptReturn from "./PptReturn.jsx";
+import { onEnter } from "./kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 export const COMPONENTS = [["word", "Word 报告"], ["pptx", "PPT 汇报"], ["xlsx", "Excel 发现表"]];
@@ -126,11 +127,12 @@ export function FindingTable({ code, editable, onChanged }) {
   return (
     <section className="pnl pad" aria-label="Excel 发现表">
       <div className="sub">改 Excel：点一行选中这条发现；改优先级、现状或合并、驳回会同步 Word 报告和 PPT 对应位置。</div>
+      <div className="tbl-wrap">
       <table className="tbl" style={{ marginTop: 8 }}>
         <thead><tr><th>编号</th><th>能力域</th><th>发现</th><th>优先级</th><th>在哪</th></tr></thead>
         <tbody>
           {data.rows.map((r) => (
-            <tr key={r.fid} aria-selected={r.fid === fid} onClick={() => pick(r)}
+            <tr key={r.fid} aria-selected={r.fid === fid} onClick={() => pick(r)} tabIndex={0} onKeyDown={onEnter(() => pick(r))}
               style={{ cursor: "pointer", background: r.fid === fid ? "var(--cyan-d)" : undefined }}>
               <td className="mono">{r.fid}</td><td>{r.domain}</td><td>{r.current || r.item}</td><td>{r.priority}</td>
               <td className="sub">{r.places.map((p) => `${delivName(p.deliverable)} 第 ${p.seq} 章 · PPT 第 ${p.pages.join("、")} 页`).join("；") || "—"}</td>
@@ -139,6 +141,7 @@ export function FindingTable({ code, editable, onChanged }) {
           {data.rows.length === 0 && <tr><td colSpan={5} className="sub">还没有发现。</td></tr>}
         </tbody>
       </table>
+      </div>
       {sel && !sel.editable && <div className="sub" style={{ marginTop: 8 }}>{sel.fid} 已签署，不能再改；整改进展用状态推进。</div>}
       {sel && sel.editable && editable && (
         <div aria-label="行上改法">

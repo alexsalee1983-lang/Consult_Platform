@@ -16,5 +16,3 @@ export function Loading({ error }) {
   return <div className="pnl pad sub">加载中……</div>;
 }
 
-// 六期 A89：页头统一为公共组件 PageHeader，旧名 TopBar 保留给已有页面
-export { PageHeader as TopBar } from "./kit.jsx";

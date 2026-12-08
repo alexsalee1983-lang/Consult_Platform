@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import BatchUpload from "../components/BatchUpload.jsx";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import {
   Chip, DEID_CATEGORIES, EMPTY_META, fmtDate, fmtSize, MetaForm, UPLOAD_STATUS, useKbMeta,
 } from "../components/kb.jsx";
@@ -139,6 +139,7 @@ function DeidReport({ upload, report, reload }) {
         </span>
       </div>
       <div className="sub">共替换 {report.total} 处 · 去标识后文件名：<span className="mono">{report.safe_filename}</span>{report.agent_note ? ` · ${report.agent_note}` : ""}</div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>类别</th><th>替换为</th><th>次数</th><th>章节</th></tr></thead>
         <tbody>
@@ -149,6 +150,7 @@ function DeidReport({ upload, report, reload }) {
           {report.replacements.length === 0 && <tr><td colSpan={4} className="sub">规则没有发现需要替换的内容</td></tr>}
         </tbody>
       </table>
+      </div>
       {report.combination_risks.length > 0 && (
         <div>
           <div className="cap">组合推断风险</div>
@@ -320,7 +322,7 @@ export default function KbIntake() {
 
   return (
     <>
-      <TopBar cap="手上有好资料就投进来；项目里的经验结项时平台自动带走" title="投料箱" />
+      <PageHeader cap="手上有好资料就投进来；项目里的经验结项时平台自动带走" title="投料箱" />
       <div className="kb2">
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           <Uploader gap={gap} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />

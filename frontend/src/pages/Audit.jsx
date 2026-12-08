@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 
 const ACTIONS = [
   ["", "全部操作"], ["auth.", "登录与退出"], ["user.", "账号与角色"], ["llm.", "模型调用"],
@@ -96,7 +96,7 @@ export default function Audit() {
 
   return (
     <>
-      <TopBar cap="安全审计 · 只读" title="审计日志" />
+      <PageHeader cap="安全审计 · 只读" title="审计日志" />
       <VerifyPanel />
       <section className="pnl pad" aria-label="审计记录">
         <form className="row" style={{ flexWrap: "wrap", alignItems: "flex-end" }} onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); }}>
@@ -111,7 +111,7 @@ export default function Audit() {
           <button className="btn" type="submit" style={{ height: 36 }}>查询</button>
         </form>
         {error && <div className="err" role="alert">{error}</div>}
-        <div style={{ overflowX: "auto" }}>
+        <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr><th>#</th><th>时间</th><th>操作人</th><th>操作</th><th>结果</th><th>项目</th><th>详情（不含原文）</th><th>哈希</th></tr>

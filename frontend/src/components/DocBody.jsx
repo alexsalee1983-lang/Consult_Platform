@@ -78,10 +78,12 @@ export default function DocBody({ body, unresolved = [], refs = true, paper = fa
         if (b.t === "ol") return <ol key={i}>{b.items.map((x, j) => <li key={j}><Inline text={x} unresolved={bad} hide={!refs} /></li>)}</ol>;
         if (b.t === "table") {
           return (
-            <table key={i} className="tbl doc-tbl">
+            <div className="tbl-wrap" key={i}>
+            <table className="tbl doc-tbl">
               {b.head && <thead><tr>{b.head.map((c, j) => <th key={j}><Inline text={c} unresolved={bad} hide={!refs} /></th>)}</tr></thead>}
               <tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}><Inline text={c} unresolved={bad} hide={!refs} /></td>)}</tr>)}</tbody>
             </table>
+            </div>
           );
         }
         return <p key={i}><Inline text={b.text} unresolved={bad} hide={!refs} /></p>;

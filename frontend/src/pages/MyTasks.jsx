@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { countBy, DOMAINS, filterTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
 
@@ -185,6 +185,7 @@ function GroupQueue() {
     <section className="pnl pad" aria-label="知识工作队列 · 全组">
       <div className="sb"><h2 className="h2">知识工作队列 · 全组 <span className="sub mono">{g.rows.length}</span></h2>
         <span className="sub">按影响排；超时 3 个工作日提醒，7 天升级</span></div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>类型</th><th>事项</th><th>派给</th><th>已等</th><th>超时</th><th></th></tr></thead>
         <tbody>
@@ -201,6 +202,7 @@ function GroupQueue() {
           {g.rows.length === 0 && <tr><td colSpan={6} className="sub">全组没有等人处理的知识事项。</td></tr>}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
@@ -264,7 +266,7 @@ export default function MyTasks() {
   );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap={`${roles ? `${roles} · ` : ""}先按急缓分层，层内按“紧迫度 ÷ 预估工时”排序`} title="我的任务" />
+      <PageHeader cap={`${roles ? `${roles} · ` : ""}先按急缓分层，层内按“紧迫度 ÷ 预估工时”排序`} title="我的任务" />
       {canGroup && (
         <div className="row" role="tablist" aria-label="我的 / 全组" style={{ gap: 6 }}>
           {[["mine", "我的"], ["group", "全组"]].map(([k, label]) => (

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 
 // 知识批次（三期 B18①）：列出切条、导入、起草、评测、依据核对等批次；页面只能发起导入（kb-import --submit）和评测（kb-eval），
 // 都排后台任务由 worker 执行。列表有排队中、运行中的批次时每 15 秒刷新一次。
@@ -130,14 +131,14 @@ export default function KbBatches() {
 
   return (
     <>
-      <TopBar cap="知识 · 后台批次" title="知识批次">
+      <PageHeader cap="知识 · 后台批次" title="知识批次">
         <button className="btn sm" type="button" onClick={load}>刷新</button>
-      </TopBar>
+      </PageHeader>
       {sourcesError && <div className="err" role="alert">可选资料目录与评测题集加载失败：{sourcesError}</div>}
       <div className="grid-main">
         <section className="pnl pad" aria-label="批次列表">
           <div className="sb"><h2 className="h2">最近批次</h2><span className="sub">{active ? "有批次在跑，每 15 秒自动刷新" : `共 ${list.length} 个`}</span></div>
-          <div style={{ overflowX: "auto" }}>
+          <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>种类</th><th>状态</th><th>资料</th><th>计数</th><th>发起人</th><th>发起</th><th>完成</th></tr></thead>
               <tbody>

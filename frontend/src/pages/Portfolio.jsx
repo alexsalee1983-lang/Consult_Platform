@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, DELETION_STATUS, RETENTION, TIER } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 
 const DSTAT = [["signed", "已签署"], ["review", "待签署"], ["drafting", "编写中"], ["not_started", "未开始"]];
 
@@ -22,7 +22,7 @@ export default function Portfolio() {
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="咨询业务负责人" title="项目总览" />
+      <PageHeader cap="咨询业务负责人" title="项目总览" />
       <div className="sub">全部项目的进度、交付件状态、保留期和删除情况（只有元数据）。项目内容只对项目成员开放；需要查看时请项目经理把你加入项目。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {earlyError && <div className="err" role="alert">先行启动清单加载失败：{earlyError}</div>}
@@ -46,6 +46,7 @@ export default function Portfolio() {
       {rows && !rows.length && <section className="pnl pad sub">还没有项目。</section>}
       {rows && rows.length > 0 && (
         <section className="pnl pad">
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr><th>项目</th><th>产品</th><th>档位</th><th>阶段</th><th>项目经理</th><th>成员</th><th>交付件</th><th>保留期</th><th>删除</th><th /></tr>
@@ -66,12 +67,13 @@ export default function Portfolio() {
                     <td className="sub">{DSTAT.filter(([k]) => p.deliverables[k]).map(([k, n]) => `${n} ${p.deliverables[k]}`).join(" · ") || "—"}</td>
                     <td><span className={`chip ${r.cls}`}>{r.label}</span>{p.deletion_due_on && <span className="sub mono"> {p.deletion_due_on}</span>}</td>
                     <td>{d ? <span className={`chip ${d.cls}`}>{d.label}</span> : <span className="sub">—</span>}</td>
-                    <td>{p.is_member && !p.deleted ? <Link className="btn sm" to={`/project/${p.code}`}>进入</Link> : <span className="sub">非成员</span>}</td>
+                    <td>{p.is_member && !p.deleted ? <Link className="btn sm" to={`/project/${encodeURIComponent(p.code)}`}>进入</Link> : <span className="sub">非成员</span>}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          </div>
         </section>
       )}
     </div>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import { applyPreview, buildAnswer, CHOICE_LABELS, previewTexts, problems } from "../bench/answers.js";
 import { ComparePanel, GroupView, ProfilePanel, ReviseBox } from "../bench/ExpertUx.jsx";
 import KbFlags from "../components/KbFlags.jsx";
@@ -193,7 +193,7 @@ export default function ExpertBench() {
   if (focus > 0) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <TopBar cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title="认可 / 改稿" />
+        <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title="认可 / 改稿" />
         {picked.length
           ? picked.map((c) => <BenchCard key={c.version_id} card={c} plain={d.plain} onDone={() => navigate("/my-tasks")} />)
           : <section className="pnl pad sub">这条已处理或已不在你的待审里。<Link className="btn sm" to="/my-tasks">回我的任务</Link></section>}
@@ -202,7 +202,7 @@ export default function ExpertBench() {
   }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="一题一答，Agent 已经起好草稿，你只做判断" title="专家工作台" />
+      <PageHeader cap="一题一答，Agent 已经起好草稿，你只做判断" title="专家工作台" />
       <div className="row" style={{ gap: 6 }}><Link className="btn sm" to="/my-tasks">回我的任务</Link>
         <button className={view === "cards" ? "btnp sm" : "btn sm"} aria-pressed={view === "cards"} onClick={() => setView("cards")}>逐条看</button>
         <button className={view === "groups" ? "btnp sm" : "btn sm"} aria-pressed={view === "groups"} onClick={() => setView("groups")}>按组成批认可</button>

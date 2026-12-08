@@ -45,6 +45,7 @@ function SlotCard({ card, canAct, onDone }) {
     <section className="pnl pad" aria-label={`${card.product} ${card.deliverable} 槽位认可`} style={{ gap: 8 }}>
       <div className="sb"><h2 className="h2">{card.product} {card.deliverable} · {card.slots.length} 个待认可</h2>
         <span className="sub">派给 {card.assignee || "—"}</span></div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>章节</th><th>槽位</th><th>类型</th><th>检索词</th><th>需要</th><th>必需</th><th>结论</th></tr></thead>
         <tbody>
@@ -75,6 +76,7 @@ function SlotCard({ card, canAct, onDone }) {
           })}
         </tbody>
       </table>
+      </div>
       {err && <div className="err" role="alert">{err}</div>}
       {canAct && (
         <div className="sb"><span className="sub">已下结论 {picked.length} 条，可分几次提交</span>
@@ -109,6 +111,7 @@ function DomainReview({ domains, onDone }) {
     <section className="pnl pad" aria-label="12 统一域复核" style={{ gap: 8 }}>
       <div className="sb"><h2 className="h2">12 统一域复核</h2>
         <span className="sub">待复核：{domains.reviewers.join("、") || "—"}</span></div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>代号</th><th>名称</th><th>结论</th><th>理由</th></tr></thead>
         <tbody>
@@ -131,6 +134,7 @@ function DomainReview({ domains, onDone }) {
           ))}
         </tbody>
       </table>
+      </div>
       {err && <div className="err" role="alert">{err}</div>}
       {domains.mine && <div className="sb"><span className="sub">每个域都要给结论，一次提交；驳回须写理由，全部复核人提交后本体自动升版本</span>
         <button className="btnp" disabled={busy || needNote} onClick={submit}>提交复核</button></div>}

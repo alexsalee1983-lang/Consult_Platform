@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 
 // #696：萃取题与候选做法（四期 F4 萃取问题、五期 B46 静默萃取）。“我的任务”里的萃取题卡点进来，?q= 定位到那道题。
 // 候选做法一键认可（原样投料进公司做法确认）；要改就写进回答再交；不认就跳过。回答过机密级检测，规则以后端为准。
@@ -61,7 +62,7 @@ export default function KbExtraction() {
   const qs = [...d.questions.filter((x) => x.id === focus), ...d.questions.filter((x) => x.id !== focus)];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="认可后进公司做法确认，写稿时优先用" title="萃取题与候选做法" />
+      <PageHeader cap="认可后进公司做法确认，写稿时优先用" title="萃取题与候选做法" />
       <div className="row" style={{ gap: 6 }}><Link className="btn sm" to="/my-tasks">回我的任务</Link>
         <span className="sub">每人每周最多 {d.weekly_cap} 题。</span>
         {focus > 0 && !qs.some((x) => x.id === focus) && <span className="sub">这道题已处理或不是派给你的。</span>}</div>

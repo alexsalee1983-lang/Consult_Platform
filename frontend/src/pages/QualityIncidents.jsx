@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { onEnter, PageHeader } from "../components/kit.jsx";
 import {
   ACTIONS, CATEGORIES, LEVELS, LEVEL_CLS, NOTE_MAX, REF_KINDS, ROOT_CAUSES, STEPS, STEP_LABEL,
   dueText, eventPayload, nextStep, rollbackVersions, statusLabel, validateEvent, versionLabel,
@@ -188,6 +188,7 @@ function Detail({ id, onChanged }) {
           </Link>
         )) : <span className="sub">没有查到受影响的交付件</span>}
       </div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>步骤</th><th>内容</th><th>说明</th><th>处置人</th><th>时间</th></tr></thead>
         <tbody>
@@ -202,6 +203,7 @@ function Detail({ id, onChanged }) {
           ))}
         </tbody>
       </table>
+      </div>
       <EventForm inc={d} onDone={() => { load(); onChanged(); }} />
     </section>
   );
@@ -220,7 +222,7 @@ export default function QualityIncidents() {
   useEffect(() => { setData(null); load(); }, [load]);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="咨询业务负责人" title="AI 质量事件" />
+      <PageHeader cap="咨询业务负责人" title="AI 质量事件" />
       <div className="sub">按八步处置：登记 → 分级 → 遏制 → 影响评估 → 纠正 → 根因 → 预防 → 复盘关闭。P1 4 小时内遏制，P2 1 个工作日。处置记录只追加。</div>
       <Summary s={data?.summary} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -237,11 +239,12 @@ export default function QualityIncidents() {
       {data && (
         <section className="pnl pad">
           {data.items.length === 0 ? <div className="sub">没有符合条件的事件</div> : (
+            <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>编号</th><th>类别</th><th>挂在</th><th>项目</th><th>分级</th><th>进度</th><th>遏制时限</th><th>登记</th></tr></thead>
               <tbody>
                 {data.items.map((i) => (
-                  <tr key={i.id} onClick={() => setSel(i.id)} style={{ cursor: "pointer" }} aria-selected={sel === i.id}>
+                  <tr key={i.id} onClick={() => setSel(i.id)} style={{ cursor: "pointer" }} aria-selected={sel === i.id} tabIndex={0} onKeyDown={onEnter(() => setSel(i.id))}>
                     <td className="mono">#{i.id}</td>
                     <td>{i.category_label || CATEGORIES[i.category] || i.category}</td>
                     <td>{REF_KINDS[i.ref_kind] || i.ref_kind} <span className="mono">{i.ref_id}</span></td>
@@ -254,6 +257,7 @@ export default function QualityIncidents() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
       )}

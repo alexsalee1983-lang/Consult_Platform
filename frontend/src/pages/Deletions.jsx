@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import { fmtDate } from "../components/kb.jsx";
 
 const FILTERS = [["open", "待处理"], ["done", "已删除"], ["cancelled", "已撤销"], ["all", "全部"]];
@@ -148,10 +148,10 @@ export default function Deletions({ readOnly = false }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap={readOnly ? "系统 · 只读" : "咨询业务负责人"} title="资料删除">
+      <PageHeader cap={readOnly ? "系统 · 只读" : "咨询业务负责人"} title="资料删除">
         {FILTERS.map(([k, v]) => (
           <button key={k} className={k === filter ? "btnp sm" : "btn sm"} onClick={() => setFilter(k)}>{v}</button>))}
-      </TopBar>
+      </PageHeader>
       <div className="sub">兑现告知书承诺：项目经理在收尾“处置”节点发起（输项目代号）→ 咨询业务负责人在这里终确认（再输代号 + 确认声明）→ 生成删除确认书交客户签收{readOnly ? "；审计员只读" : ""}。保留期到期由平台自动发起，客户书面要求提前删除 10 个工作日内完成；发起人不能自己确认。审计只记份数与哈希，不记原文。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {rows && !rows.length && <section className="pnl pad sub">没有删除申请。</section>}

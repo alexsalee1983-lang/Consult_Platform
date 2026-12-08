@@ -22,6 +22,7 @@ function TableField({ f, value, onChange }) {
     onChange(joinRows(next));
   };
   return (
+    <div className="tbl-wrap">
     <table className="tbl" aria-label={f.label}>
       <thead><tr>{f.columns.map((c) => <th key={c}>{c}</th>)}<th aria-label="操作" /></tr></thead>
       <tbody>
@@ -41,6 +42,7 @@ function TableField({ f, value, onChange }) {
         <button type="button" className="btn sm" onClick={() => update([...rows, Array(n).fill("")])}>加一行</button>
       </td></tr></tfoot>
     </table>
+    </div>
   );
 }
 

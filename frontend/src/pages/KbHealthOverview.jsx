@@ -201,7 +201,7 @@ export default function KbHealthOverview({ fill = false }) {
           <span className="sub" style={{ borderLeft: "1px solid var(--ln2)", paddingLeft: 10 }}>需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>
         </div>
         <Trend trend={d.trend} />
-        <div style={{ overflowX: "auto" }}>
+        <div className="tbl-wrap">
           <table className="hm" aria-label="知识健康热力图">
             <thead><tr><th />{d.domains.map((x) => <th key={x.key}>{x.name}</th>)}</tr></thead>
             <tbody>
