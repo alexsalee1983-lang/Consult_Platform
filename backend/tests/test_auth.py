@@ -404,6 +404,10 @@ PROTECTED = [
     ("GET", "/api/kb/meta"),
     ("GET", "/api/kb/versions"),
     ("GET", "/api/kb/stats"),
+    ("GET", "/api/kb/archive/candidates"),       # 六期 B80
+    ("GET", "/api/kb/archive"),
+    ("POST", "/api/kb/archive"),
+    ("POST", "/api/kb/archive/KB-000001/restore"),
     ("GET", "/api/kb/batches"),
     ("GET", "/api/kb/batches/sources"),
     ("POST", "/api/kb/batches"),
