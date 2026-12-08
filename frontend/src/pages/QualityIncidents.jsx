@@ -16,7 +16,7 @@ import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中
 // 六期 A143（示意 54）：投毒处置并入为页签（/kb/poison 路由保留）；P1～P3 未关闭计数带遏制倒计时、近 90 天根因环形、
 // 每行八步进度条；遏制超时进“我的任务”（后端 incident_contain 卡）。八步、回滚、只追加都不变。
 const STATUS_FILTER = [["", "全部"], ["open", "未关闭"], ["closed", "已关闭"]];
-const RC_COLORS = ["var(--cyan)", "var(--vio)", "var(--amber)", "var(--tx2)", "var(--tx3)"];   // 根因待定恒为最后一色
+const RC_COLORS = ["var(--cyan)", "var(--amber)", "var(--crim)", "var(--tx2)", "var(--tx3)"];   // 根因待定恒为最后一色
 const STEP_BG = { d: "var(--ok)", c: "var(--cyan)", late: "var(--crim)", "": "var(--s3)" };
 
 function Steps({ inc }) {

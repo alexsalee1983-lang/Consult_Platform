@@ -75,7 +75,7 @@ export function naList(metrics = []) {
 export function autoShares(ledger) {
   if (!ledger) return [];
   const rows = [["自动", ledger.auto || 0, "var(--cyan)"], ["人工", ledger.manual || 0, "var(--amber)"],
-    ["抽检", ledger.spot_checks || 0, "var(--vio)"]];
+    ["抽检", ledger.spot_checks || 0, "var(--tx2)"]];
   const total = rows.reduce((s, r) => s + r[1], 0);
   if (!total) return [];
   return rows.map(([label, value, color]) => ({ label, value, color, pct: Math.round((value * 100) / total) }));
