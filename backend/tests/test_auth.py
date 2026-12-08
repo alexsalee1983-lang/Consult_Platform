@@ -350,6 +350,7 @@ PROTECTED = [
     ("POST", "/api/admin/users/x/reset-password"),
     ("POST", "/api/admin/users/x/reset-totp"),
     ("POST", "/api/auth/password"),
+    ("PUT", "/api/auth/prefs"),                                     # 六期 C3 个人设置
     ("GET", "/api/users/lookup"),
     ("GET", "/api/admin/jobs"),
     ("POST", "/api/admin/jobs/selfcheck"),

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, false
+from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core import secretbox
@@ -33,6 +33,11 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # 系统管理员最近一次启用账号的时间：长期未登录自动停用（二期 C5 O7）从这里重新计时
     enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 六期 C3 个人设置（#918）：通知方式 urgent 只推“今天必须”和超时 / all 每张卡都推送；
+    # notify_digest 其余进每日汇总；home_page 默认首页（键见 app/api/auth.py HOME_PAGES）
+    notify_mode: Mapped[str] = mapped_column(String(16), default="urgent", server_default="urgent")
+    notify_digest: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    home_page: Mapped[str] = mapped_column(String(32), default="my-tasks", server_default="my-tasks")
 
     @property
     def totp_secret(self) -> str:
