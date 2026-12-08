@@ -43,7 +43,7 @@ function Question({ code, q, onDone }) {
           <div><button className="btnp" disabled={busy || !value.trim()} onClick={() => send(pick, value.trim())}>提交</button></div>
         </div>
       )}
-      {error && <div className="sub" role="alert" style={{ color: "var(--crim)" }}>{error}</div>}
+      {error && <div className="sub err" role="alert">{error}</div>}
     </li>
   );
 }

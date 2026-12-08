@@ -134,7 +134,7 @@ export default function RuntimeConfig() {
                   <td>
                     <ValueInput item={it} draft={drafts[it.key]}
                       onChange={(t) => setDrafts((d) => ({ ...d, [it.key]: t }))} />
-                    {errors[it.key] && <span className="sub" style={{ color: "var(--crim)" }}>{errors[it.key]}</span>}
+                    {errors[it.key] && <span className="sub err">{errors[it.key]}</span>}
                   </td>
                 </tr>
               ))}

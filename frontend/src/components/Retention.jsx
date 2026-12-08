@@ -76,7 +76,7 @@ export default function Retention({ p, onChange }) {
             {left > 0 ? ` · 还有 ${left} 天` : left === 0 ? " · 今天到期" : ` · 已过期 ${-left} 天`}</span>
           {p.retention_state === "due_soon" && <span style={{ color: "var(--amber)" }}>30 天内到期：{prepare}到期后由咨询业务负责人确认删除项目资料。
             {" "}<Link to={`/project/${encodeURIComponent(p.code)}/output`}>去输出页导出交付件 →</Link></span>}
-          {p.retention_state === "due" && <span style={{ color: "var(--crim)" }}>已到期：待咨询业务负责人确认删除项目资料并形成删除记录。
+          {p.retention_state === "due" && <span className="err">已到期：待咨询业务负责人确认删除项目资料并形成删除记录。
             {hasRole(user, "project_lead") && <>{" "}<Link to="/deletions">去确认删除 →</Link></>}</span>}
         </div>
       ) : (

@@ -355,6 +355,10 @@ export const api = {
   requestEarlyDeletion: (code, request_ref, received_on) =>
     request(`/api/projects/${encodeURIComponent(code)}/deletions`,
       { method: "POST", body: JSON.stringify({ request_ref, received_on }) }),
+  closingDeletion: (code) => request(`/api/projects/${encodeURIComponent(code)}/deletions/closing`),
+  startClosingDeletion: (code, project_code, declared) =>       // 六期 A166 处置节点发起（输代号 + 勾声明）
+    request(`/api/projects/${encodeURIComponent(code)}/deletions/closing`,
+      { method: "POST", body: JSON.stringify({ project_code, declared }) }),
   setFlowback: (code, allowed) =>
     request(`/api/projects/${encodeURIComponent(code)}/flowback`, { method: "PUT", body: JSON.stringify({ allowed }) }),
   deletions: (status = "open") => request(`/api/deletions?status=${encodeURIComponent(status)}`),
@@ -392,8 +396,9 @@ export const api = {
   deletion: (id) => request(`/api/deletions/${id}`),
   exportDeletions: (project = "") => download(`/api/deletions/export${project ? `?project=${encodeURIComponent(project)}` : ""}`),   // 六期 A151
   auditDeletions: () => request("/api/audit/deletions"),   // 六期 A151 审计员只读
-  confirmDeletion: (id, flowback, flowback_refs) =>
-    request(`/api/deletions/${id}/confirm`, { method: "POST", body: JSON.stringify({ flowback, flowback_refs }) }),
+  confirmDeletion: (id, flowback, flowback_refs, project_code = "", declared = false) =>   // A166 终确认再输代号 + 勾声明
+    request(`/api/deletions/${id}/confirm`,
+      { method: "POST", body: JSON.stringify({ flowback, flowback_refs, project_code, declared }) }),
   cancelDeletion: (id, reason) =>
     request(`/api/deletions/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
   lookupUsers: (q) => request(`/api/users/lookup?q=${encodeURIComponent(q)}`),
@@ -499,6 +504,7 @@ export const api = {
     request(`/api/kb/sources/${encodeURIComponent(code)}/status`, { method: "POST", body: JSON.stringify({ to, reason }) }),
   kbSourceEvents: (code) => request(`/api/kb/sources/${encodeURIComponent(code)}/events`),
   kbAlarms: () => request("/api/kb/sources/alarms"),
+  kbReturns: () => request("/api/kb/sources/returns"),   // #978 最近采集批次
   kbAlarmResolve: (id) => request(`/api/kb/sources/alarms/${id}/resolve`, { method: "POST" }),
   // 投毒事件处置（四期 B42 接口，五期 #632 页面）
   kbPoisonList: (status = "") => request(`/api/kb/poison${status ? `?status=${encodeURIComponent(status)}` : ""}`),
@@ -686,7 +692,7 @@ export const DELIV_STATUS = {
   drafting: { label: "起草中", cls: "c-c" },
   not_started: { label: "未开始", cls: "c-n" },
 };
-export const KIND_CLS = { 方案取舍: "c-a", 来源冲突: "c-a", 证据不足: "c-r", 入库确认: "c-g", 范围确认: "c-c", 知识不足: "c-r" };
+export const KIND_CLS = { 方案取舍: "c-a", 来源冲突: "c-a", 证据不足: "c-a", 入库确认: "c-a", 范围确认: "c-a", 知识不足: "c-a" };   // A161：确认卡都是“等你确认”，一律琥珀;
 export const CONCLUSION_CLS = { pass: "c-g", revise: "c-a", fail: "c-r" };
 export const SEVERITY_CLS = { 阻断: "c-r", 重要: "c-a", 建议: "c-n" };
 export const EVIDENCE_STATUS = {
@@ -711,12 +717,12 @@ export const RETENTION = {
 
 // 删除申请（M4 ②）
 export const DELETION_STATUS = {
-  pending: { label: "待确认", cls: "c-a" },
+  pending: { label: "待终确认", cls: "c-a" },
   confirmed: { label: "删除中", cls: "c-c" },
   done: { label: "已删除", cls: "c-n" },
   cancelled: { label: "已撤销", cls: "c-n" },
 };
-export const DELETION_KIND = { expiry: "保留期到期", early: "客户书面要求提前删除" };
+export const DELETION_KIND = { expiry: "保留期到期", early: "客户书面要求提前删除", closing: "结项处置" };
 export const FLOWBACK = { done: "已回流", none: "无可回流内容", client_refused: "客户不同意回流" };
 export const DELETION_COUNTS = {
   files: "对象存储文件", evidences: "证据", summary_cards: "摘要卡", consents: "客户同意记录", documents: "资料", deliverables: "交付件",
