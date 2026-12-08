@@ -156,7 +156,8 @@ def test_trial_export_and_modes(mem):
     assert _c(("sys_admin",)).get("/api/settings/templates").status_code == 403         # 系统管理员只管存储备份
 
 
-def test_storage_disabled():
+def test_storage_disabled(monkeypatch):
+    monkeypatch.setattr(storage, "enabled", lambda: False)   # 别的测试或环境可能已开对象存储
     km = _c(("knowledge_admin",))
     assert km.get("/api/settings/templates").json()["storage"] is False
     assert _upload(km, _tpl()).status_code == 503

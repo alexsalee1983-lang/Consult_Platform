@@ -19,6 +19,7 @@ PREFIXES: list[tuple[str, str]] = [
     ("acceptance.", "验收"), ("kickoff_pack.", "启动包"), ("outputs.", "阶段产出"), ("post_interview.", "访谈后补问"),
     ("conversation.", "顾问对话"), ("chat.", "顾问对话"), ("profile.", "个人设置"), ("storage.", "对象存储"),
     ("agent_activity.", "Agent 运行"), ("b46.", "静默萃取"), ("b51.", "知识修订"), ("loadtest.", "压测"), ("system.", "系统自检"),
+    ("template.", "交付件模板"),
 ]
 
 # 结果取值：(值, 中文, 色调)。色调一色一义：ok=已完成/已通过（绿）、danger=阻断/越权（红）、warn=出错（琥珀）、muted=过程状态。
@@ -171,6 +172,9 @@ NAMES: dict[str, str] = {
     "survey.selfeval_sent": "自评包已发出", "survey.selfeval_undo": "撤回自评包", "survey.spot_check": "调研抽检",
     "system.selfcheck": "系统自检",
     "tasks.return": "退回任务", "tasks.trade": "工时取舍",
+    "template.client.delete": "删除客户模板", "template.client.upload": "上传客户模板",
+    "template.company.approve": "批准公司模板", "template.company.reject": "退回公司模板",
+    "template.company.trial": "试用公司模板", "template.company.upload": "上传公司模板",
     "tool.call": "Agent 工具调用",
     "tradeoff.generate": "生成取舍建议",
     "user.bootstrap": "初始化管理员", "user.create": "创建账号", "user.disable": "停用账号", "user.enable": "启用账号",
