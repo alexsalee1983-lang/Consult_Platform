@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { canDecrypt, decryptPackage, uploadCards } from "../fieldPackage.js";
+import { localDay as today } from "../localDate.js";   // YYYY-MM-DD（本地日期，六期 A151 统一口径）
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { EmptyState } from "./kit.jsx";
 
-const today = () => new Date().toLocaleDateString("sv-SE");   // YYYY-MM-DD（本地日期）
 const FIELD = { item: "评估项", finding: "现状", magnitude: "数量级", onsite_refs: "现场证据编号", client_reviewed_on: "审阅日期" };
 
 function download(name, text) {

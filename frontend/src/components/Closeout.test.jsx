@@ -95,3 +95,13 @@ test("五期 A79：合同验收标准逐条勾选，未勾的列为待办；只�
   await act(async () => boxes[1].click());
   expect(stub.tickAcceptance).toHaveBeenCalledWith("BANK-A", "k2", true);
 });
+
+test("六期 A151：结项清单加载失败显示原因和重试，不再静默空白", async () => {
+  stub.closeout = vi.fn(async () => { throw new Error("网络错误"); });
+  stub.members = vi.fn(async () => []);
+  const c = await render(<Closeout p={{ code: "BANK-A", paused_on: null }} onChange={() => {}} />);
+  expect(c.querySelector('[role="alert"]').textContent).toContain("结项清单加载失败：网络错误");
+  stub.closeout = vi.fn(async () => LIST);
+  await act(async () => btn(c, "重试").click());
+  expect(c.textContent).toContain("缺验收单签字凭证");
+});

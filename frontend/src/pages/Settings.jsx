@@ -16,8 +16,10 @@ export const PLATFORM_SETTINGS = [
   { to: "/admin/models", label: "模型配置", desc: "模型绑定与网关状态", show: isSysAdmin },
   { to: "/admin/runtime-config", label: "运行层门槛与开关", desc: "门槛、开关、阈值；改动须填理由，敏感项二次确认", show: isSysAdmin },
   { to: "/kb/rules", label: "规则与阈值", desc: "知识建设目标与规则", show: lead },
-  { label: "保留期", desc: "项目资料验收后默认保留 6 个月（0～24 个月），在项目“设置 · 验收与保留期”登记；到期删除计划见资料删除",
-    show: (u) => lead(u) || isSysAdmin(u), link: (u) => (lead(u) ? "/deletions" : "") },
+  // 六期 A151（走查 LD24）：保留期只读说明，不再落到删除队列；删除队列单独一项
+  { label: "保留期", desc: "项目资料验收后默认保留 6 个月（0～24 个月），在项目“设置 · 验收与保留期”登记；到期前 30 天提醒，到期由平台发起删除申请",
+    show: (u) => lead(u) || isSysAdmin(u) },
+  { to: "/deletions", label: "资料删除", desc: "删除确认队列与删除记录导出", show: lead },
 ];
 
 export function platformSettingsFor(user) {

@@ -1942,7 +1942,7 @@ var K_IFX=[
  ["2","交付件章节可写提示与依据引用","章节三态 → 目录小点、引用标签、门禁提示","⑫ 差距分析报告（⑥⑮⑯ 同）","?tab=wb#n3-report","B70 · A90 · B48①","A90 #761 已合并；B48① #883 在做"],
  ["3","标准换版传到在办项目","依据换版 → 控制项 → 在办章节“需更新”；已签的走勘误","⑫ 工作台“需更新”标记（47 无专页）","?tab=wb#n3-report","B59 · B67","B67 #779 已合并；B59 #908 在做"],
  ["4","客户会议回流进知识候选","会上确认、会后回流里的口径与新题 → 候选","启动会 会后回流","?tab=back#n1-meet","A103 · A105 · B72","回流已合并；候选进知识未核实"],
- ["5","顾问经验、复盘与签字前改动回流","静默留存 + 复盘候选 + 签字前改动 → B73 校准","㉑ 复盘与沉淀","?tab=retro#n5-close","B46 · A121 · B73","均已合并"],
+ ["5","顾问经验、复盘与签字前改动回流","静默留存 + 复盘候选 + 签字前改动 → B73 校准","⑳ 复盘与沉淀","?tab=retro#n5-close","B46 · A121 · B73","均已合并"],
  ["6","问卷、提纲改动作为标准版候选","行内改、删题理由 → 知识审核","⑥ 问卷与提纲","?tab=survey#n2-prep","A105 · A106","已合并（#826 前端下一轮）"],
  ["7","我的任务统一","项目卡与知识卡同一清单、同一排序值","我的任务","#tasks","A84 · A93 · A97","已合并"],
  ["8","左栏统一","按总成 2.1 角色显示；知识中心只留健康总览、投料箱","全局导航 / 项目左栏","#projects","A95 · A124 · A127","A95 已合并；A127 #927 在做"],
@@ -4279,7 +4279,7 @@ var _omd54v3=omd;omd=function(k,a){var m=Q("#mdl");if(m)m.classList.remove("w54"
 /* ---------- 追加第 7 问 + 缺口：缺口与补齐顶部说明、热力格跳转、专家“与我相关” ---------- */
 var _Pgap54=P.gap;P.gap=function(){if(V54.gap.indexOf(UR)<0)return deny("缺口与补齐");
  return '<div class="pnl" style="margin-bottom:12px"><div class="row"><b>缺口怎么来的</b><span class="sp"></span>'+(UR=="ex"?'<span class="chip c-c">与我相关 ✓（默认）</span><a class="xs" onclick="toast(\'演示：切到“全部”\')">看全部</a>':'')+(GAPF54?'<span class="chip c-a">只看 '+GAPF54+'</span><a class="xs" onclick="GAPF54=\'\';go(\'gap\')">清除</a>':'')+'</div>'+
-  '<div class="sm t2" style="margin-top:6px;line-height:1.9">① <b>按产品定义识别</b>：产品视图里选中的控制项 × 三问（有没有、新不新、靠不靠谱），任一不过就是缺口，不等项目来触发。<br>② <b>项目决定先补哪个</b>：按近期开工的项目和业务机会加权，排序值 = 紧迫度 ÷ 预估工时。<br>③ <b>立项预检</b>只列与本项目章节相关的缺口。</div></div>'+_Pgap54();};
+  '<div class="sm t2" style="margin-top:6px;line-height:1.9">① <b>按产品定义识别</b>：产品视图里选中的控制项 × 三问（有没有、新不新、靠不靠谱），任一不过就是缺口，不等项目来触发。<br>② <b>项目决定先补哪个</b>：不按项目或业务机会加权，排序值 = 紧迫度 ÷ 预估工时。<br>③ <b>立项预检</b>只列与本项目章节相关的缺口。</div></div>'+_Pgap54();};
 var _koc54=K_openCell;K_openCell=function(p,d){if(V54.gap.indexOf(UR)<0||NOORD54){_koc54(p,d);return;}
  var n="";try{n=(K_DOM||[])[d]||"";}catch(e){}GAPF54=p+" × "+(typeof n=="string"&&n?n:"控制域 "+(d+1));go("gap");toast("已跳到缺口与补齐，只显示该格");};
 /* 第 6 条：引用·复用、集中度并入知识全景 */
@@ -4493,7 +4493,7 @@ P.gap=function(){if(V54.gap.indexOf(UR)<0)return deny("缺口与补齐");
  var bar='<div class="row gf54" style="gap:6px;margin-top:8px;flex-wrap:wrap"><span class="xs t3">类别</span>'+K.map(function(k){return '<span class="chip '+(GK54==k[0]?"c-c":"c-n")+'" data-gk="'+k[0]+'" onclick="GK54=\''+k[0]+'\';go(\'gap\')">'+k[1]+'</span>';}).join("")+
   (UR=="ex"?'<span class="xs t3" style="margin-left:10px">范围</span><span class="chip '+(GSC54=="mine"?"c-c":"c-n")+'" onclick="GSC54=\'mine\';go(\'gap\')">与我相关</span><span class="chip '+(GSC54=="all"?"c-c":"c-n")+'" onclick="GSC54=\'all\';go(\'gap\')">全部</span>'+(GK54=="pool"?'<span class="xs t3">待挂载池只列本专业（SOC、IRE）</span>':''):'')+
   (GAPF54?'<span class="chip c-a cf54">只看 '+GAPF54+'</span><a class="xs" onclick="GAPF54=\'\';GAPC54=null;go(\'gap\')">清除</a>':'')+'</div>';
- return '<div class="pnl" style="margin-bottom:12px"><b>缺口怎么来的</b><div class="sm t2" style="margin-top:6px;line-height:1.9">① <b>按产品定义识别</b>：产品视图里选中的控制项 × 三问（有没有、新不新、靠不靠谱），任一不过就是缺口，不等项目来触发。<br>② <b>项目决定先补哪个</b>：按近期开工的项目加权，排序值 = 紧迫度 ÷ 预估工时。<br>③ <b>立项预检</b>只列与本项目章节相关的缺口。待挂载池、本体变更、知识审批不另设页面，在这里按类别筛。</div>'+bar+'</div>'+_Pgap54();};
+ return '<div class="pnl" style="margin-bottom:12px"><b>缺口怎么来的</b><div class="sm t2" style="margin-top:6px;line-height:1.9">① <b>按产品定义识别</b>：产品视图里选中的控制项 × 三问（有没有、新不新、靠不靠谱），任一不过就是缺口，不等项目来触发。<br>② <b>项目决定先补哪个</b>：不按项目加权，排序值 = 紧迫度 ÷ 预估工时。<br>③ <b>立项预检</b>只列与本项目章节相关的缺口。待挂载池、本体变更、知识审批不另设页面，在这里按类别筛。</div>'+bar+'</div>'+_Pgap54();};
 var _koc54v4=K_openCell;K_openCell=function(p,d){
  if(V54.gap.indexOf(UR)>=0){GAPC54={p:p,d:d};GAPF54=p+" × "+K_DOM[d];GK54="";go("gap");return;}
  if(UR=="pm"||UR=="gw"){var o=K_gopen().filter(function(g){return g.p==p&&g.d==d;}),chs=[];o.forEach(function(g){g.ch.split(" · ").forEach(function(c){if(chs.indexOf(c)<0)chs.push(c);});});
