@@ -49,7 +49,7 @@ function Question({ code, q, onDone }) {
           <div><button className="btnp" disabled={busy} onClick={choose}>选定</button></div>
         </div>
       )}
-      {error && <div className="sub" role="alert" style={{ color: "var(--crim)" }}>{error}</div>}
+      {error && <div className="sub err" role="alert">{error}</div>}
     </li>
   );
 }
@@ -96,8 +96,8 @@ export default function Tradeoffs({ code }) {
           {v.questions.map((q) => <Question key={q.id} code={code} q={q} onDone={done} />)}
         </ul>
       )}
-      {v.job.error && <div className="sub" role="alert" style={{ color: "var(--crim)" }}>出题失败：{v.job.error}</div>}
-      {error && <div className="sub" role="alert" style={{ color: "var(--crim)" }}>{error}</div>}
+      {v.job.error && <div className="sub err" role="alert">出题失败：{v.job.error}</div>}
+      {error && <div className="sub err" role="alert">{error}</div>}
       <details style={{ marginTop: 10 }}>
         <summary className="sub">已定 · {v.decided.length}</summary>
         <ul className="lst">

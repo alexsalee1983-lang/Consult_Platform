@@ -402,7 +402,7 @@ export default function KbReview() {
               <li key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <div className="sb">
                   <span>{c.document} <span className="mono">{c.clause}</span></span>
-                  {!c.found ? <span className="chip c-r">待核</span>
+                  {!c.found ? <span className="chip c-a">待核</span>
                     : c.ref_status === "current" ? <span className="chip c-g">原文已核对</span>
                       : <span className="chip c-a">{{ upcoming: "即将实施", repealed: "已废止", superseded: "已被替代" }[c.ref_status] || c.ref_status}</span>}
                 </div>

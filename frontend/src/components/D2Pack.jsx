@@ -39,7 +39,7 @@ export default function D2Pack({ code, tick, onChanged }) {
   return (
     <>
       <section className="pnl pad" aria-label="现在要你做">
-        <div className="sb"><span className="cap">现在要你做</span><span className="tag">{st.status}</span></div>
+        <div className="sb"><span className="cap">现在要你做</span><span className="chip c-n">{st.status}</span></div>
         <ul className="lst">
           {st.todo.map((t) => <li key={t}>{t}</li>)}
           {st.todo.length === 0 && <li className="sub">暂时没有要你做的事</li>}

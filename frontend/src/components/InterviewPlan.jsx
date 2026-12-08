@@ -90,7 +90,7 @@ export default function InterviewPlan({ code }) {
         <button className={tab === "outline" ? "on" : ""} onClick={() => setTab("outline")}>提纲 {outline?.counts?.roles ?? ""}</button>
       </div>
       {msg.err && <div className="err sub">{msg.err}</div>}
-      {msg.ok && <div className="sub" style={{ color: "var(--ok)" }}>{msg.ok}</div>}
+      {msg.ok && <div className="sub ok-msg">{msg.ok}</div>}
 
       {tab === "schedule" && (
         <>

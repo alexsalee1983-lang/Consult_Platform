@@ -91,14 +91,34 @@ export function HomeRedirect() {
   return <Navigate to={homePath(user)} replace />;
 }
 
+// 统一的无权限面板（#978 CX21：路由守卫共用，页面不再自写）
+export function NoPermission({ title, children }) {
+  return (
+    <section className="pnl pad" aria-label="无权限">
+      <h1 className="h1">{title}</h1>
+      {children && <div className="sub" style={{ fontSize: 13 }}>{children}</div>}
+    </section>
+  );
+}
+
 export function RequireKnowledge({ children }) {
   const { user } = useAuth();
   if (isKnowledge(user)) return children;
   return (
-    <section className="pnl pad" aria-label="无权限">
-      <h1 className="h1">只有知识专家、知识管理员能使用这个页面</h1>
-      <div className="sub" style={{ fontSize: 13 }}>顾问可以在“投料箱”提交资料，在“顾问对话”里问公司知识（答案带依据原文卡）。</div>
-    </section>
+    <NoPermission title="只有知识专家、知识管理员能使用这个页面">
+      顾问可以在“投料箱”提交资料，在“顾问对话”里问公司知识（答案带依据原文卡）。
+    </NoPermission>
+  );
+}
+
+// 入库批次只限知识管理员（与后端 /api/kb/batches 一致）
+export function RequireKbAdmin({ children }) {
+  const { user } = useAuth();
+  if (hasRole(user, "knowledge_admin")) return children;
+  return (
+    <NoPermission title="只有知识管理员能使用入库批次">
+      导入后需要知识专家认可的条目会出现在他们的“我的任务”里。
+    </NoPermission>
   );
 }
 

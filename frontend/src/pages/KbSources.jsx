@@ -7,7 +7,8 @@ import {
 } from "../sourceRegistry.js";
 import { EmptyState } from "../components/kit.jsx";
 
-// 三期 B16②：来源登记表页面。候选 → 试用 → 正式 → 降级 → 停用；转正式在页面上由知识管理员批准。
+// 三期 B16②：来源与采集页面（#978 起页名统一为“来源与采集”，补最近采集批次只读块；登记表单降为兜底，
+// 主路径是缺口与补齐里来源确认时勾“确认时登记为候选来源”）。候选 → 试用 → 正式 → 降级 → 停用；转正式在页面上由知识管理员批准。
 const FILTERS = [["", "全部"], ...Object.entries(SOURCE_STATUS).map(([k, v]) => [k, v.label])];
 const EMPTY = { name: "", url: "", license: "", authority_kind: "", publisher: "", note: "" };
 const fmt = (t) => (t ? String(t).slice(0, 16).replace("T", " ") : "—");
@@ -36,7 +37,7 @@ function RegisterForm({ onDone }) {
   }
 
   return (
-    <form className="pnl pad" aria-label="登记来源" onSubmit={submit} style={{ gap: 10 }}>
+    <form aria-label="登记来源" onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
       <h2 className="h2">登记候选来源</h2>
       <label className="field"><span>来源名称 *</span>
         <input value={f.name} maxLength={200} onChange={set("name")} /></label>
@@ -184,6 +185,37 @@ export function AlarmPanel() {
   );
 }
 
+// #978 AD18：最近采集批次（采集机回传经批次哈希核对的结果），只有哈希前缀与计数，不含文件名、网址
+function ReturnsPanel() {
+  const [rows, setRows] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => { api.kbReturns().then(setRows).catch(setErr); }, []);
+  return (
+    <section className="pnl pad" aria-label="最近采集批次" style={{ gap: 8 }}>
+      <div className="sb"><h2 className="h2">最近采集批次</h2><span className="sub">资料仓同步时自动核对入库</span></div>
+      {!rows ? <Loading error={err} /> : rows.length === 0 ? <div className="sub">还没有采集回传批次</div> : (
+        <div style={{ overflowX: "auto" }}>
+          <table className="tbl">
+            <thead><tr><th>回传时间</th><th>批次</th><th>文件</th><th>补上缺口</th><th>核对结果</th></tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={`${r.batch}-${i}`}>
+                  <td className="mono sub">{fmt(r.at)}</td>
+                  <td className="mono">{r.batch || "—"}</td>
+                  <td className="mono">{r.files}</td>
+                  <td className="mono">{r.closed}{r.manual ? ` · 转人工 ${r.manual}` : ""}</td>
+                  <td>{r.ok ? <span className="chip c-g">核对通过</span>
+                    : <span className="chip c-r">整批拒收 · {r.problems} 处问题</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function KbSources() {
   const { user } = useAuth();
   const [status, setStatus] = useState("");
@@ -208,8 +240,9 @@ export default function KbSources() {
   const current = (list || []).find((x) => x.code === sel);
   return (
     <>
-      <TopBar cap="知识 · 采集白名单" title="来源登记表" />
+      <TopBar cap="知识运营 · 采集白名单与回传批次" title="来源与采集" />
       <AlarmPanel />
+      <ReturnsPanel />
       <div className="grid-main">
         <section className="pnl pad" aria-label="来源列表" style={{ gap: 10 }}>
           <div className="tabs" role="tablist">
@@ -246,7 +279,10 @@ export default function KbSources() {
         </section>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           {current && <Detail src={current} user={user} onChanged={changed} />}
-          <RegisterForm onDone={changed} />
+          <details className="pnl pad">
+            <summary className="sub">手动登记候选来源（兜底：平常在来源确认里勾“确认时登记为候选来源”即可）</summary>
+            <RegisterForm onDone={changed} />
+          </details>
         </div>
       </div>
     </>

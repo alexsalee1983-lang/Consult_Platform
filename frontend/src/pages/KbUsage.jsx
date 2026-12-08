@@ -1,6 +1,7 @@
 // 知识使用统计（三期 B29 最小版）：每条知识的引用次数、采纳率和“有用 / 过时 / 不对”计数。只给知识专家、知识管理员。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { PageHeader } from "../components/kit.jsx";
 
 const pct = (x) => (x === null || x === undefined ? "—" : `${Math.round(x * 100)}%`);
 const RECHECK = { pending: "待复查", failed: "复查不通过", passed: "复查通过" };
@@ -15,12 +16,11 @@ export default function KbUsage() {
   }, [days]);
   return (
     <section className="pnl" aria-label="知识使用统计">
-      <div className="sb">
-        <h1 className="h1">知识使用统计</h1>
+      <PageHeader cap="知识中心 · 使用与反馈" title="知识使用统计">
         <select className="sm" aria-label="统计区间" value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {[30, 90, 180, 365].map((n) => <option key={n} value={n}>近 {n} 天</option>)}
         </select>
-      </div>
+      </PageHeader>
       <div className="sub">引用次数 = Agent 写入章节里核对得上的引用 + 对话回复附的参考知识；采纳率 = Agent 引用它的章节里顾问没删掉的比例。
         被标“过时 / 不对”的条目进待复查，复查通过前不计入可写率。</div>
       {error && <div className="err">{error}</div>}
