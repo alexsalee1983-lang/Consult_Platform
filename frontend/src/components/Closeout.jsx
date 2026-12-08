@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import ClosingDeletion from "./ClosingDeletion.jsx";
 import { useAuth } from "../auth.jsx";
 import Retro from "./Retro.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
@@ -202,6 +203,7 @@ export default function Closeout({ p, onChange }) {
       )}
       {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
       {list.retro && <Retro code={p.code} retro={list.retro} summary={list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />}
+      <ClosingDeletion code={p.code} isManager={isManager} />
       {isManager && !list.terminated_on && step === 0 && <Pause p={p} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && (
         <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>

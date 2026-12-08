@@ -71,7 +71,7 @@ test("A88 运行与审计分审计 / 运行两个页签", async () => {
   roles = ["consultant", "project_lead", "knowledge_admin", "security_auditor"];
   let c = await render(<SystemHub />, "/system");
   expect(texts(c, "[role=tab]")).toEqual(["审计", "运行"]);
-  expect(texts(c, "ul a")).toEqual(["审计日志", "质量事件"]);
+  expect(texts(c, "ul a")).toEqual(["审计日志", "资料删除（只读）", "质量事件"]);
   await act(async () => c.querySelectorAll("[role=tab]")[1].click());
   expect(texts(c, "ul a")).toEqual(["指标看板", "入库批次", "投毒处置", "来源与采集"]);
 });
@@ -80,7 +80,7 @@ test("A88 运行与审计：审计员只有审计页签，知识专家只有运�
   roles = ["security_auditor"];
   let c = await render(<SystemHub />, "/system");
   expect(texts(c, "[role=tab]")).toEqual(["审计"]);
-  expect(texts(c, "ul a")).toEqual(["审计日志"]);
+  expect(texts(c, "ul a")).toEqual(["审计日志", "资料删除（只读）"]);   // A166 审计员只读资料删除
   act(() => root.unmount()); el.remove();
   roles = ["knowledge_expert"];
   c = await render(<SystemHub />, "/system");

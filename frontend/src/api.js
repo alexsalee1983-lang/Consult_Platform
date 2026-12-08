@@ -353,6 +353,10 @@ export const api = {
   requestEarlyDeletion: (code, request_ref, received_on) =>
     request(`/api/projects/${encodeURIComponent(code)}/deletions`,
       { method: "POST", body: JSON.stringify({ request_ref, received_on }) }),
+  closingDeletion: (code) => request(`/api/projects/${encodeURIComponent(code)}/deletions/closing`),
+  startClosingDeletion: (code, project_code, declared) =>       // 六期 A166 处置节点发起（输代号 + 勾声明）
+    request(`/api/projects/${encodeURIComponent(code)}/deletions/closing`,
+      { method: "POST", body: JSON.stringify({ project_code, declared }) }),
   setFlowback: (code, allowed) =>
     request(`/api/projects/${encodeURIComponent(code)}/flowback`, { method: "PUT", body: JSON.stringify({ allowed }) }),
   deletions: (status = "open") => request(`/api/deletions?status=${encodeURIComponent(status)}`),
@@ -388,8 +392,9 @@ export const api = {
   tradeTask: (expert_id, choice) =>       // #791 排不上需取舍：add 加人 / delay 延期 / drop 放弃该章
     request("/api/my-tasks/trade", { method: "POST", body: JSON.stringify({ expert_id, choice }) }),
   deletion: (id) => request(`/api/deletions/${id}`),
-  confirmDeletion: (id, flowback, flowback_refs) =>
-    request(`/api/deletions/${id}/confirm`, { method: "POST", body: JSON.stringify({ flowback, flowback_refs }) }),
+  confirmDeletion: (id, flowback, flowback_refs, project_code = "", declared = false) =>   // A166 终确认再输代号 + 勾声明
+    request(`/api/deletions/${id}/confirm`,
+      { method: "POST", body: JSON.stringify({ flowback, flowback_refs, project_code, declared }) }),
   cancelDeletion: (id, reason) =>
     request(`/api/deletions/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
   lookupUsers: (q) => request(`/api/users/lookup?q=${encodeURIComponent(q)}`),
@@ -705,12 +710,12 @@ export const RETENTION = {
 
 // 删除申请（M4 ②）
 export const DELETION_STATUS = {
-  pending: { label: "待确认", cls: "c-a" },
+  pending: { label: "待终确认", cls: "c-a" },
   confirmed: { label: "删除中", cls: "c-c" },
   done: { label: "已删除", cls: "c-n" },
   cancelled: { label: "已撤销", cls: "c-n" },
 };
-export const DELETION_KIND = { expiry: "保留期到期", early: "客户书面要求提前删除" };
+export const DELETION_KIND = { expiry: "保留期到期", early: "客户书面要求提前删除", closing: "结项处置" };
 export const FLOWBACK = { done: "已回流", none: "无可回流内容", client_refused: "客户不同意回流" };
 export const DELETION_COUNTS = {
   files: "对象存储文件", evidences: "证据", summary_cards: "摘要卡", consents: "客户同意记录", documents: "资料", deliverables: "交付件",

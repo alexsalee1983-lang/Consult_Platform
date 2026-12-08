@@ -137,11 +137,16 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/acceptance", {"accepted_on": "2026-01-01"}), (404, 404, 403, 403, 403)),
     # 删除（M4 ②）：确认队列只给咨询业务负责人（矩阵里没有这个角色，负责人的 200 在 test_deletion 里测）；
     # member 是 BANK-A 项目经理：收到日期写在将来 → 422（不在 BANK-A 留下申请）；非成员 404
-    (("GET", "/api/deletions", None),                   (403, 403, 403, 403, 403)),
-    (("GET", "/api/deletions/999999", None),            (403, 403, 403, 403, 403)),
+    # 六期 A166：安全审计员只读队列与详情（不存在的申请 404），确认、撤销仍 403
+    (("GET", "/api/deletions", None),                   (403, 403, 403, 200, 403)),
+    (("GET", "/api/deletions/999999", None),            (403, 403, 403, 404, 403)),
     (("POST", "/api/deletions/999999/confirm", {"flowback": "none"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/deletions/999999/cancel", {"reason": "客户书面撤回"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deletions", None),   (200, 404, 403, 403, 403)),
+    # 六期 A166：处置节点收尾顺序成员可看；发起只给项目经理，前三步未完成 409
+    (("GET", "/api/projects/BANK-A/deletions/closing", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deletions/closing", {"project_code": "BANK-A", "declared": True}),
+     (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deletions", {"request_ref": "函-1", "received_on": "2999-01-01"}),
      (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deletions", {"request_ref": "函-1", "received_on": "2026-01-01"}),
