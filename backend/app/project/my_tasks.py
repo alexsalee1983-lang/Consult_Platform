@@ -668,6 +668,13 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               link=f"/kb/intake?id={u.id}", impact=1.0, created_ts=_ts(u.created_at),
                               blocked="你是上传者或已确认的知识管理员，需另一位咨询业务负责人批准"
                               if me in (u.uploaded_by, rep.reviewed_by if rep else "") else ""))
+    lead_q = _once(db, "deid_to_lead", lambda: deid_flow.to_lead_ids(db)) if PROJECT_LEAD in roles else set()
+    if lead_q:                                          # #969 AD33：无第二位知识管理员，转负责人确认
+        for u in db.scalars(select(KbUpload).where(KbUpload.id.in_(lead_q))):
+            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id} 去标识待确认（无其他知识管理员）",
+                              link=f"/kb/intake?id={u.id}", impact=1.0, created_ts=_ts(u.created_at),
+                              situation=deid_flow.pending_reason(u, deid_flow.latest_report(db, u.id)),
+                              blocked="你是上传者，需另一位咨询业务负责人确认" if u.uploaded_by == me else ""))
     if KNOWLEDGE_ADMIN in roles:
         for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending", KbUpload.id.not_in(owner_q))):
             tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link=f"/kb/intake?id={u.id}",
