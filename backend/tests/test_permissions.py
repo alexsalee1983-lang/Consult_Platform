@@ -547,6 +547,7 @@ MATRIX = [
     (("POST", "/api/kb/health/trial/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限咨询业务负责人
     (("GET", "/api/kb/health/golden", None),            (403, 403, 403, 403, 403)),   # 六期 B61：知识管理员、知识专家
     (("POST", "/api/kb/health/golden/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
+    (("GET", "/api/kb/health/revision-monthly", None),  (403, 403, 403, 403, 403)),   # 六期 B51：知识管理员、知识专家、项目负责人
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/recheck-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/samples", None),                  (403, 403, 403, 403, 403)),   # 抽检队列（二期 B10），同上

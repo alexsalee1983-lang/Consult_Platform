@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business, user_roles
-from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, month_plan, reconcile, sign_calibration, trial_calibration
+from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, month_plan, reconcile, revision_monthly, sign_calibration, trial_calibration
 from ..models import User
 from ..services import guard
 
@@ -36,6 +36,12 @@ def get_health_cell(product: str = Query(..., max_length=16), domain: str = Quer
     if out is None:
         raise HTTPException(404, "没有这个产品")
     return out
+
+
+@router.get("/health/revision-monthly", dependencies=_V33)
+def get_revision_monthly(db: Session = Depends(get_db)) -> dict:
+    """六期 B51：人改动回流学习月度汇总，只出主题键与计数；候选在“我的任务”里由知识专家认可。"""
+    return revision_monthly.listing(db)
 
 
 # ---- 六期 B72：需求发现与防刷绿（app/kb/demand_discovery.py）：知识管理员、知识专家看；只有知识专家能处理 ----
