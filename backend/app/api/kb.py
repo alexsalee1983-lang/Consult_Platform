@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_business, roles_of
-from ..kb import deid, deid_flow, intake, intake_draft, parse
+from ..kb import cite_archive, deid, deid_flow, intake, intake_draft, parse
 from ..models import KbUpload, User
 
 router = APIRouter(prefix="/api/kb", tags=["kb"], dependencies=[Depends(require_business)])
@@ -52,6 +52,7 @@ class UploadOut(BaseModel):
     parsed_at: datetime | None
     golden_hint: bool = False   # #922：投料人勾了“我觉得可以推荐为黄金样例”（只作参考）
     pending_reason: str = ""    # #906：去标识待确认的原因（为什么没自动通过），不含原文
+    cited: int = 0              # 六期 B80：这份投料产生的条目累计被引用次数（投料箱“被引用 N 次”）
 
 
 class UploadDetail(UploadOut):
@@ -107,7 +108,9 @@ def list_uploads(db: Session = Depends(get_db), user: User = Depends(current_use
         mine = KbUpload.uploaded_by == user.username
         lead = _owner_queue(db, user)                     # B62：负责人另看待自己批准的去标识件
         q = q.where(or_(mine, KbUpload.id.in_(lead)) if lead else mine)
-    return [_out(u, db) for u in db.scalars(q)]
+    ups = list(db.scalars(q))
+    cited = cite_archive.cited_by_upload(db, [u.id for u in ups])
+    return [_out(u, db).model_copy(update={"cited": cited.get(u.id, 0)}) for u in ups]
 
 
 @router.get("/intake/{upload_id}", response_model=UploadDetail)

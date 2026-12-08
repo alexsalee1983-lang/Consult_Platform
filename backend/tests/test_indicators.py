@@ -22,7 +22,8 @@ from .test_kb_citations import library  # noqa: F401  （依据原文：示范�
 NOW = datetime.now(timezone.utc)
 KEYS = {"qualified_deliverables", "fabricated_clauses", "gb_citations", "eval_accuracy", "gate_first_pass",
         "advice_edit_magnitude", "client_review_rounds", "draft_hours", "fact_sheet_edit_rate",
-        "effective_citations", "expert_on_time", "auto_publish_rate", "human_minutes_per_100", "agent_runs"}
+        "effective_citations", "expert_on_time", "auto_publish_rate", "human_minutes_per_100", "agent_runs",
+        "archive_candidates"}   # 六期 B80
 
 
 def _sign(db, p: Project, code: str, titles_bodies: list[tuple[str, str]], flow: list[str]) -> Deliverable:
