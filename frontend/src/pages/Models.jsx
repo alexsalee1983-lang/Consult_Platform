@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 
 // 模型配置状态（系统管理员，只读）：配置在部署机 .env 里改、重启后端生效；页面不显示密钥。
@@ -56,7 +57,7 @@ export default function Models() {
       </PageHeader>
       <div className="sub">配置在部署机的 .env 里修改，重启后端生效；页面不显示密钥。连通状态有约 30 秒缓存；重排最近一次调用失败时直接显示异常。</div>
       {error && <div className="err" role="alert">{error}</div>}
-      {!data && !error && <div className="sub">加载中……</div>}
+      {!data && !error && <Loading />}
       {data?.llm.external && (
         <div className="note-amber" role="note">当前接的是外部测试模型：只允许处理虚拟数据，严格档项目会被拒绝。</div>
       )}

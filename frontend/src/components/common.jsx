@@ -11,8 +11,11 @@ export function PhaseBar({ phase }) {
   );
 }
 
-export function Loading({ error }) {
+// 六期 A159：全站加载态只用这里；inline 用在行内、表格格子、抽屉里，what 写“编辑器”“对照”等前缀
+export const LOADING_TEXT = "加载中……";
+export function Loading({ error, inline, what = "" }) {
   if (error) return <div className="pnl pad err">加载失败：{error.message || String(error)}</div>;
-  return <div className="pnl pad sub">加载中……</div>;
+  if (inline) return <span className="sub">{what}{LOADING_TEXT}</span>;
+  return <div className="pnl pad sub">{what}{LOADING_TEXT}</div>;
 }
 

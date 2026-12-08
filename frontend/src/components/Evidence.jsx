@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, EVIDENCE_STATUS } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import BatchUpload from "./BatchUpload.jsx";
+import { Loading } from "./common.jsx";
+import { EmptyState } from "./kit.jsx";
 
 const DOC_ACCEPT = ".docx,.pdf,.xlsx,.pptx,.txt,.md,.csv";
 const DOC_MAX_BYTES = 20 * 1024 * 1024;   // 与后端 parse.MAX_BYTES 一致
@@ -38,7 +40,7 @@ function Detail({ code, ev, onChange }) {
       .catch((e) => setMarkErr(e.message)).finally(() => setBusy(false));
   };
   if (error) return <div className="err sub">{error.message}</div>;
-  if (!d) return <div className="sub">加载中…</div>;
+  if (!d) return <Loading inline />;
   const deleted = d.status === "deleted";
   const canChange = !deleted && !d.local_only && (isManager || d.created_by === user?.username);
   const meta = deleted ? `已删除（${d.deleted_by} · ${d.deleted_at?.slice(0, 10)}）：编号保留不复用，平台已清空内容和文件；Agent 读不到，交付件不能引用。` : [d.kind_name, d.interviewee_role && `受访者：${d.interviewee_role}`, d.occurred_on, d.filename,
@@ -209,8 +211,8 @@ export default function Evidence({ code, strict, items, onChange, only }) {
             </li>
           );
         })}
-        {items && shown.length === 0 && <li className="sub">还没有证据</li>}
-        {!items && <li className="sub">加载中…</li>}
+        {items && shown.length === 0 && <li><EmptyState title="还没有证据">在上方上传资料或纪要，平台会自动归到对应控制项。</EmptyState></li>}
+        {!items && <li><Loading inline /></li>}
       </ul>
     </section>
   );

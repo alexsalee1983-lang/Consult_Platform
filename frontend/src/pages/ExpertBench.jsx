@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import { applyPreview, buildAnswer, CHOICE_LABELS, previewTexts, problems } from "../bench/answers.js";
 import { ComparePanel, GroupView, ProfilePanel, ReviseBox } from "../bench/ExpertUx.jsx";
@@ -183,7 +184,7 @@ export default function ExpertBench() {
   const load = useCallback(() => { api.benchCards().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
-  if (!d) return <section className="pnl pad sub">加载中…</section>;
+  if (!d) return <Loading />;
   const finished = (id, outcome) => { setDone([...done, { id, outcome }]); setD({ ...d, cards: d.cards.filter((c) => c.version_id !== id) }); };
   const picked = d.cards.filter((c) => c.version_id === focus);      // 从我的任务点进来的那张卡排最前，不受额度折叠
   const today = [...picked, ...d.cards.filter((c) => !c.folded && c.version_id !== focus)];

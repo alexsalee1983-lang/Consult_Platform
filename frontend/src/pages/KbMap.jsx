@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import { useKbMeta } from "../components/kb.jsx";
+import { EmptyState } from "../components/kit.jsx";
 
 const ROW_STATUS = { draft: "配置草稿", unconfigured: "未配置" };
 const KIND_LABEL = { product: "服务产品", general: "通用知识", module: "模块（按标签）" };
@@ -92,7 +93,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
                   <td className="sub">{Object.entries(c.by_source).map(([k, n]) => `${SOURCE_LABEL[k] || k} ${n}`).join(" · ") || "—"}</td>
                 </tr>
               ))}
-              {(s.contributors || []).length === 0 && <tr><td colSpan={5} className="sub">还没有发布或审核记录</td></tr>}
+              {(s.contributors || []).length === 0 && <tr><td colSpan={5}><EmptyState title="还没有发布或审核记录">知识条目发布、审核后，贡献会自动记到这里。</EmptyState></td></tr>}
             </tbody>
           </table>
           </div>

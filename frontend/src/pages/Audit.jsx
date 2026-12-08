@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 
 const ACTIONS = [
@@ -135,7 +136,7 @@ export default function Audit() {
         </div>
         <div className="row">
           {more && <button type="button" className="btn" disabled={loading} onClick={() => load(rows[rows.length - 1]?.id)}>加载更早的记录</button>}
-          {loading && <span className="sub">加载中……</span>}
+          {loading && <Loading inline />}
         </div>
       </section>
     </>

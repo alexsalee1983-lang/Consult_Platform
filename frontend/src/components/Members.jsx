@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
 
 const PROJECT_ROLES = { manager: "项目经理", member: "项目成员" };
 
@@ -51,9 +52,9 @@ export default function Members({ code }) {
     return r;
   });
   const change = (m, r) => run(() => api.putMember(code, m.username, r));
-  const remove = (m) => {
+  const remove = async (m) => {
     const self = m.username === user?.username;
-    if (!window.confirm(self ? "把自己移出本项目？移出后你将看不到这个项目。" : `把 ${m.display_name} 移出本项目？`)) return;
+    if (!(await askConfirm(self ? { title: "把自己移出本项目？", risk: "移出后你将看不到这个项目。" } : `把 ${m.display_name} 移出本项目？`))) return;
     run(() => api.removeMember(code, m.username));
   };
 

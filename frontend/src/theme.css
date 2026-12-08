@@ -495,3 +495,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .mt6 { margin-top: 6px; } .mt8 { margin-top: 8px; } .mt10 { margin-top: 10px; } .ml6 { margin-left: 6px; }
 .fs1 { font-size: var(--fs-1); } .fs2 { font-size: var(--fs-2); } .fs3 { font-size: var(--fs-3); }
 .fs4 { font-size: var(--fs-4); } .fs5 { font-size: var(--fs-5); } .fs6 { font-size: var(--fs-6); }
+/* 六期 A159：确认弹窗（替换原生 confirm/prompt） */
+.confirm-dlg { width: min(440px, 92vw); color: var(--tx); display: flex; flex-direction: column; gap: 10px; z-index: 30; }
+.confirm-dlg::backdrop { background: var(--obs); opacity: .7; }
+.confirm-dlg .col { display: flex; flex-direction: column; gap: 4px; }
+.confirm-ok:not(:disabled) { border-color: var(--crim); color: var(--crim); }
+.confirm-ok:disabled { opacity: .5; }

@@ -159,7 +159,7 @@ test("选中态切换按钮不用 btnp，用 btn + on", () => {
 
 test("待办列表每行的操作按钮不用 btnp（MyTasks 任务行、KbReview 角色行）", () => {
   const my = FILES.find((f) => f.p.endsWith("MyTasks.jsx")).s;
-  assert.doesNotMatch(my, /className="btnp sm" (?:onClick=\{\(\) => onTrade|to=\{t\.link\})/);
+  assert.doesNotMatch(my, /className="btnp sm" (?:onClick=\{\(\) => onTrade|to=\{(?:fromTasks\()?t\.link\)?\})/);
   const kr = FILES.find((f) => f.p.endsWith("KbReview.jsx")).s;
   assert.doesNotMatch(kr, /className="btnp"[^>]*act\(role, "approve"\)/);
 });

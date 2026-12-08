@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import { chaseGroups, timeline } from "../pmLine.js";
+import { EmptyState } from "./kit.jsx";
 
 const W = 640, H = 92;
 const LEGEND = [["var(--tx3)", "计划"], ["var(--cyan)", "按期"], ["var(--amber)", "顺延"], ["var(--crim)", "落后"], ["var(--ok)", "已完成"]];
@@ -21,7 +22,7 @@ function Kpi({ label, value, tone }) {
 // 关口预测：横向时间线，空心灰点 = 计划，实心点 = 预测（颜色见图例），两点间连线即顺延量；竖虚线 = 今天
 export function Forecast({ plan }) {
   const t = timeline(plan, W);
-  if (!t.points.length) return <div className="sub">还没有带日期的里程碑：启动包或合同要点卡写明周期与里程碑后自动出预测。</div>;
+  if (!t.points.length) return <EmptyState title="还没有带日期的里程碑">在启动包或合同要点卡写明周期与里程碑后自动出预测。</EmptyState>;
   return (
     <figure style={{ margin: 0 }} aria-label="关口预测时间线">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img">
@@ -124,12 +125,12 @@ export default function PmLine({ code }) {
           <Panel title="问题与风险" n={issues.items.length}>
             {issues.items.length ? <ul className="lst">{issues.items.map((x, i) => (
               <li key={i}><span className="chip" style={{ background: x.kind === "risk" ? "var(--crim-d)" : "var(--amber-d)", color: x.kind === "risk" ? "var(--crim)" : "var(--amber)" }}>
-                {x.kind === "risk" ? "风险" : "问题"}</span> {x.text}</li>))}</ul> : <div className="sub">暂无</div>}
+                {x.kind === "risk" ? "风险" : "问题"}</span> {x.text}</li>))}</ul> : <EmptyState title="没有问题与风险">访谈、会议里提出的问题和风险会自动记到这里。</EmptyState>}
           </Panel>
           <Panel title="变更单" n={<Link to={`/project/${encodeURIComponent(code)}/requirements`}>去需求页确认</Link>}>
             {co.items.length ? <ul className="lst">{co.items.map((x) => (
-              <li key={x.id}><span className="chip" className="chip c-c">{x.status_name}</span> {x.request}
-                <span className="sub"> · {x.source}{x.weeks ? ` · +${x.weeks} 周` : ""}</span></li>))}</ul> : <div className="sub">暂无变更单候选</div>}
+              <li key={x.id}><span className="chip c-c">{x.status_name}</span> {x.request}
+                <span className="sub"> · {x.source}{x.weeks ? ` · +${x.weeks} 周` : ""}</span></li>))}</ul> : <EmptyState title="没有变更单候选">客户提出超出合同范围的要求时，平台会生成候选，去需求页确认。</EmptyState>}
             <div className="sub">{co.note}</div>
           </Panel>
         </div>

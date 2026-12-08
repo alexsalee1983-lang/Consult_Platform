@@ -4,9 +4,11 @@ import { api } from "../api.js";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import BatchUpload from "../components/BatchUpload.jsx";
 import { PageHeader } from "../components/kit.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
 import {
   Chip, DEID_CATEGORIES, EMPTY_META, fmtDate, fmtSize, MetaForm, UPLOAD_STATUS, useKbMeta,
 } from "../components/kb.jsx";
+import { EmptyState } from "../components/kit.jsx";
 
 const ACCEPT = ".docx,.pdf,.xlsx,.pptx,.json,.md,.markdown,.html,.htm,.txt";
 const MAX_BYTES = 20 * 1024 * 1024;   // 与后端 parse.MAX_BYTES 一致
@@ -179,10 +181,10 @@ function DeidReport({ upload, report, reload }) {
           </label>
           <div className="row">
             <button type="button" className="btnp" disabled={busy || report.conclusion === "退回"}
-              onClick={() => window.confirm("确认去标识通过？通过后原件和未去标识的解析结果会被删除，不能恢复。")
+              onClick={async () => (await askConfirm({ title: "确认去标识通过？", risk: "通过后原件和未去标识的解析结果会被删除，不能恢复。" }))
                 && act(() => api.kbDeidDecide(upload.id, "pass", comment))}>{canOwner ? "批准通过" : "去标识通过"}</button>
             <button type="button" className="btn" disabled={busy}
-              onClick={() => window.confirm("退回这份资料？原件和全部解析结果都会被删除。")
+              onClick={async () => (await askConfirm({ title: "退回这份资料？", risk: "原件和全部解析结果都会被删除，不能恢复。" }))
                 && act(() => api.kbDeidDecide(upload.id, "reject", comment))}>退回</button>
           </div>
           {report.conclusion === "退回" && <div className="sub">Agent 结论为退回：请补充替换词重跑，或直接退回。</div>}
@@ -228,7 +230,7 @@ function SourceFields({ upload, reload }) {
         <button type="button" className="btnp" disabled={busy || (needIndustry && !industry.trim())}
           onClick={() => send("allowed")}>我已核对：保密协议允许脱敏复用</button>
         <button type="button" className="btn" disabled={busy}
-          onClick={() => window.confirm("保密协议不允许复用：这份投料起草的草稿将全部退回。") && send("denied")}>不允许复用，退回草稿</button>
+          onClick={async () => (await askConfirm({ title: "保密协议不允许复用？", risk: "这份投料起草的草稿将全部退回。" })) && send("denied")}>不允许复用，退回草稿</button>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
     </section>
@@ -342,7 +344,7 @@ export default function KbIntake() {
                   </button>
                 </li>
               ))}
-              {list.length === 0 && <li className="sub">还没有投料</li>}
+              {list.length === 0 && <li><EmptyState title="还没有投料">把脱敏后的资料拖进上方投料箱。</EmptyState></li>}
             </ul>
           </section>
         </div>

@@ -15,6 +15,7 @@ import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
+import FieldMatrix from "../components/FieldMatrix.jsx";
 import PmLine from "../components/PmLine.jsx";
 import PostInterview from "../components/PostInterview.jsx";
 import Retention from "../components/Retention.jsx";
@@ -25,12 +26,26 @@ import InterviewPlan from "../components/InterviewPlan.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
+import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
 export function LocateLink({ code, node }) {
   return <Link className="locate" to={`${base(code)}?focus=${encodeURIComponent(node)}`} title="回全景并高亮这个节点">⌖ 全景</Link>;
+}
+
+// 六期 #919（#910 A8、v4 P06）：交付件面包屑逐段可点；从任务卡进来（?from=tasks）前面加“我的任务 / 签署与确认”
+function DelivCrumb({ code, dcode }) {
+  const [params] = useSearchParams();
+  const fromTasks = params.get("from") === "tasks";
+  const here = `${base(code)}/deliverables/${dcode}${fromTasks ? "?from=tasks" : ""}`;
+  return (
+    <nav className="sub" aria-label="面包屑">
+      {fromTasks && <><Link to="/my-tasks">我的任务</Link> / <Link to="/my-tasks">签署与确认</Link> / </>}
+      <Link to={base(code)}>{code}</Link> / <Link to={`${base(code)}/output`}>输出</Link> / <Link to={here}>{decodeURIComponent(dcode)}</Link>
+    </nav>
+  );
 }
 
 // 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 输出 / Dx
@@ -61,7 +76,7 @@ export function ProjectLayout() {
       {!onPm && <div className="row" style={{ justifyContent: "flex-end" }}>
         <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">项目管理</Link>
       </div>}
-      {dcode && <div className="sub">{code} / <Link to={`${base(code)}/output`}>输出</Link> / {decodeURIComponent(dcode)}</div>}
+      {dcode && <DelivCrumb code={code} dcode={dcode} />}
       <Outlet />
     </div>
   );
@@ -178,7 +193,7 @@ export function InputPage({ code }) {
         records={{ title: "回收记录", n: (evs || []).length, body: (
           <ul className="lst">
             {(evs || []).map((e) => <li key={e.id} className="sb"><span>{e.title || e.filename || `资料 ${e.id}`}</span><span className="sub">{EV_KIND[e.kind] || e.kind}</span></li>)}
-            {(evs || []).length === 0 && <li className="sub">还没有收到资料或纪要</li>}
+            {(evs || []).length === 0 && <li><EmptyState title="还没有收到资料或纪要">在上方上传资料，或在会议页确认纪要。</EmptyState></li>}
           </ul>
         ) }}>
       <nav className="in-flow pnl" aria-label="输入分层">
@@ -560,7 +575,7 @@ export function OutputPage({ code }) {
         records={{ title: "签署记录", n: signed.length, body: (
           <ul className="lst">
             {signed.map((d) => <li key={d.code} className="sb"><span><span className="mono sub">{d.code}</span> {d.title}</span><span className="chip c-g">已冻结</span></li>)}
-            {signed.length === 0 && <li className="sub">还没有已签署的交付件</li>}
+            {signed.length === 0 && <li><EmptyState title="还没有已签署的交付件">交付件过了质量门禁后，在上方签署。</EmptyState></li>}
           </ul>
         ) }}>
       <div className="grid-main">
@@ -620,6 +635,7 @@ export function SettingsPage({ code }) {
         </div>
       )}
       <Members code={p.code} />
+      <FieldMatrix code={p.code} />
       <Retention p={p} onChange={load} />
       <Closeout p={p} onChange={load} />
     </>

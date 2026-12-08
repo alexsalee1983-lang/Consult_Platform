@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
-from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, reconcile, sign_calibration, trial_calibration
+from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business, user_roles
+from ..kb import demand_discovery, expert_signoff, golden_nominate, link_pool, month_plan, reconcile, sign_calibration, trial_calibration
 from ..models import User
 from ..services import guard
 
@@ -187,3 +187,31 @@ def get_golden(db: Session = Depends(get_db)) -> dict:
 def decide_golden(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
                   user: User = Depends(current_user)) -> dict:
     return _run(lambda: golden_nominate.decide(db, user, ref_id, body.decision))
+
+
+# ---- 六期 B50：每月知识建设计划（app/kb/month_plan.py）：业务角色只读；只有知识管理员能调优先级，须写一句理由 ----
+class PriorityIn(BaseModel):
+    gap_id: int
+    rank: int = Field(ge=1, le=10000)
+    reason: str = Field(min_length=2, max_length=500)
+
+
+@router.get("/health/month-plan")
+def get_month_plan(db: Session = Depends(get_db), roles: set[str] = Depends(user_roles)) -> dict:
+    return month_plan.view(db, can_adjust=KNOWLEDGE_ADMIN in roles)
+
+
+@router.get("/health/month-plan/outcome")
+def get_month_plan_outcome(month: str | None = Query(None, pattern=r"^\d{4}-\d{2}$"), db: Session = Depends(get_db)) -> dict:
+    """给 B73：某月计划完成情况（只给数值与编号）。"""
+    return month_plan.outcome(db, month or month_plan.today().strftime("%Y-%m"))
+
+
+@router.post("/health/month-plan/priority", dependencies=[Depends(require_any(KNOWLEDGE_ADMIN))])
+def adjust_month_plan(body: PriorityIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    if guard.check(body.reason).blocked:              # 理由只记长度，但仍不收机密级内容
+        raise HTTPException(422, "理由含机密级内容，请改写")
+    try:
+        return month_plan.priority(db, user, body.gap_id, body.rank, body.reason)
+    except month_plan.MonthPlanError as e:
+        raise HTTPException(e.status, e.detail) from e

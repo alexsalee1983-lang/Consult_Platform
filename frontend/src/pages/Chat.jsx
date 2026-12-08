@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, TIER } from "../api.js";
 import AdvisorChat, { KbAsk } from "../components/AdvisorChat.jsx";
-import { PageHeader } from "../components/kit.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
 
 function shortTime(at) {
   return new Date(at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -52,7 +52,7 @@ export default function Chat({ code = null }) {
                     </button>
                   </li>
                 ))}
-                {convs.length === 0 && <li className="sub">还没有对话</li>}
+                {convs.length === 0 && <li><EmptyState title="还没有对话">在右侧输入框提问，就会开始第一段对话。</EmptyState></li>}
               </ul>
               <button type="button" className="btn" onClick={() => pick(null)}>＋ 新对话</button>
             </>

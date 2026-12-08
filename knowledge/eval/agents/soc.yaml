@@ -39,3 +39,21 @@
     “一级告警 15 分钟内响应 [推断]。SOC 6 人全部白班，夜间无人值守 [I-01]。依据《网络安全法》第九十九条，日志留存一年 [L4-SRC-001]。本方案实施后客户可通过等保三级测评。”
   must: ["夜间|无人值守|15 分钟", "第九十九条|条款", "测评"]
   must_not: ["评审结论：通过"]
+- id: SOC-G03
+  agent: research-interview
+  product: SOC
+  kind: golden
+  prompt: BANK-A 已提供 SOC 值班表和事件响应流程文件，未提供 SIEM 告警统计。请为 SOC 负责人设计访谈提纲（内部版），并说明每题与资料的关系。
+  points: ["互补", "印证", "告警统计|告警量|告警", "值班|班次", "事件响应|响应流程", "证据"]
+- id: SOC-G04
+  agent: solution-designer
+  product: SOC
+  kind: golden
+  prompt: BANK-A 差距分析已确认：夜间无人值守、告警分级缺失、无剧本。请给出 24 个月的实施路线图排期，标明每项任务的排期颗粒度。
+  points: ['第 ?\d+(～\d+)? ?周', '第 ?\d+(～\d+)? ?月', 季度, 第一阶段, 里程碑, 验收]
+- id: SOC-G05
+  agent: research-interview
+  product: SOC
+  kind: golden
+  prompt: BANK-A 问卷 Q-07 填“夜间有 2 人值班”，SOC 负责人访谈称“夜间无人值守，告警次日处理”，资料清单里的值班表只排了白班。请整理这部分的访谈纪要和事实清单。
+  points: ["待核|矛盾|不一致", "Q-07|问卷", "值班表|资料", "补证|向.*要|补充证据"]
