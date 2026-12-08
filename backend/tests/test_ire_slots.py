@@ -60,3 +60,13 @@ def test_ire_slots_reach_snapshot():
     snap = config.compose_codes("IRE")
     draft = next(s for s in snap["chain"] if s["key"] == "draft")
     assert draft["slots"] and all(s["chapter"].startswith("IRE.D4.") for s in draft["slots"])
+
+
+def test_ire_power_basis_slots_program_verifiable() -> None:
+    """#899（照 #855）：IRE × 电力 × CN 依据层槽位只收 SRC（平台原文核验即可变绿）；REF 要专家认可，不放进依据层槽位。"""
+    import yaml
+
+    doc = yaml.safe_load((config.catalog_dir() / "products" / "ire.yaml").read_text(encoding="utf-8"))
+    slots = [s for step in doc["chain"] for s in step.get("slots") or ()
+             if s.get("layer") == "依据" and "电力" in (s.get("scope") or {}).get("industries", ())]
+    assert len(slots) == 5 and all(s["type"] == "SRC" for s in slots), [(s["id"], s["type"]) for s in slots]

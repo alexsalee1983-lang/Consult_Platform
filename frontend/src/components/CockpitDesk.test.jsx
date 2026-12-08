@@ -125,7 +125,7 @@ test("需求页接 A73：待确认变更单与未关闭修订指令进待你做�
   expect([...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent)[1]).toBe("需求3");
   const counts = Object.fromEntries([...c.querySelectorAll("[data-count]")].map((x) => [x.dataset.count, x.textContent.match(/\d+$/)[0]]));
   expect(counts).toEqual({ pend: "2", ok: "1", upd: "2", fz: "0" });
-  expect(c.querySelector('section[aria-label="修订指令"]').textContent).toContain("D4 第 2 章");
+  expect(c.querySelector('section[aria-label="修订指令"]').textContent).toContain("差距分析报告 第 2 章");
   expect(c.querySelector('details[aria-label="决定记录"]').textContent).toContain("范围固定");
   const ok = [...c.querySelectorAll('section[aria-label="变更单"] button')].find((b) => b.textContent === "确认");
   await act(async () => { ok.click(); await new Promise((r) => setTimeout(r, 0)); });

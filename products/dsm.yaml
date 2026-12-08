@@ -7,6 +7,9 @@ domain: DAT
 status: ready
 expert_review: pending   # 公开方法版 v0，待专家复核
 modules: [DJBH, HYJG]
+# 覆盖的统一域（#903，#905 第 6 项）：knowledge/controls/domains_v1.yaml 的 key，等于本产品控制项的统一主域；
+# 健康热力格里不在此列的域标“不适用”（不计分母），在此列而没有新格式槽位的才是“需求未定义”。
+unified_domains: [PPL, RSK, DAT, MON, IRR]
 deliverables:
 - code: D1
   title: 启动包
@@ -111,6 +114,13 @@ chain:
   output: D3
   query: '{product_name} 现状 事实 调研'
   instruction: 任务：交付链第 {number} 步。根据下面的本项目证据，整理 D3 事实清单：按 {product_name} 的评估域（{domains}）分章列出已确认的事实，每条带证据编号；数据资产和数据处理活动（收集、存储、使用、加工、传输、提供、公开、删除）单列一章，只写类别和数量级，不写数据样本；另起一章列“待补证据与矛盾点”。只写证据里有的事实，不推测现状。
+  slots:
+  - {id: d3-ch1-org, chapter: DSM.D3.ch1, type: MTD, query: 数据安全 组织职责 现状调研 访谈 数据安全负责人 管理机构, need: 2, required: false, expert_review: pending, checkpoint: DSM.ORG.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch1-asset, chapter: DSM.D3.ch1, type: MTD, query: 数据资产 盘点 数据清单 类别 数量级 现状调研, need: 2, required: false, expert_review: pending, checkpoint: DSM.CLS.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch1-flow, chapter: DSM.D3.ch1, type: MTD, query: 数据处理活动 数据流转 收集 存储 使用 传输 调研, need: 2, required: false, expert_review: pending, checkpoint: DSM.LCY.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch1-xfr, chapter: DSM.D3.ch1, type: MTD, query: 数据共享 委托处理 出境 情况 调研 统计, need: 1, required: false, expert_review: pending, checkpoint: DSM.XFR.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch1-tpl, chapter: DSM.D3.ch1, type: TPL, query: 数据资产登记表 模板, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch2-pit, chapter: DSM.D3.ch2, type: PIT, query: 资产清单照抄 系统清单当数据清单 证据缺口, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.01, layer: 实践, scope: {industries: [通用]}}
 - key: gap
   number: 4
   name: 差距分析
@@ -130,6 +140,19 @@ chain:
   output: D4
   query: 数据安全现状评估报告 差距 整改建议
   instruction: 任务：交付链第 {number} 步。差距分析之后、发现表经顾问确认后起草，此时还没有方案设计。根据下面的差距分析和 D3 事实清单，起草 D4 数据安全现状评估报告初稿：评估范围与方法、现状概述、主要差距与业务影响、依据说明、整改建议方向。结论必须来自差距分析，并标注证据编号和依据；这是初稿，供顾问审核署名，不写最终结论口吻。D4 是交给客户的报告：不写内部工作内容（差距编号 G-xx、差距分析表原样照搬、确认卡、“测试”“内部”等字样）；这是咨询差距分析，不是数据安全风险评估报告或合规审计报告，不写成主管部门要求报送的评估结论。
+  slots:
+  - {id: d4-ch1-method, chapter: DSM.D4.ch1, type: MTD, query: 数据安全 差距分析 方法 评估范围 证据规则, need: 2, required: false, expert_review: pending, checkpoint: DSM.MON.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch2-src, chapter: DSM.D4.ch2, type: SRC, query: 数据安全法 数据安全负责人 管理机构 安全管理岗位 条款, need: 2, required: false, expert_review: pending, checkpoint: DSM.ORG.01, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch2-method, chapter: DSM.D4.ch2, type: MTD, query: 数据安全 制度体系 职责 差距 写法, need: 1, required: false, expert_review: pending, checkpoint: DSM.ORG.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch3-src, chapter: DSM.D4.ch3, type: SRC, query: 数据安全法 数据分类分级保护制度 重要数据 条款, need: 2, required: false, expert_review: pending, checkpoint: DSM.CLS.02, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch4-src, chapter: DSM.D4.ch4, type: SRC, query: 等级保护 访问控制 数据保密性 数据完整性 条款, need: 2, required: false, expert_review: pending, checkpoint: DSM.LCY.02, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch4-pit, chapter: DSM.D4.ch4, type: PIT, query: 数据销毁 无记录 测试环境用真实数据 常见坑, need: 1, required: false, expert_review: pending, checkpoint: DSM.LCY.03, layer: 实践, scope: {industries: [通用]}}
+  - {id: d4-ch5-src, chapter: DSM.D4.ch5, type: SRC, query: 数据安全法 重要数据出境 安全管理 条款, need: 1, required: false, expert_review: pending, checkpoint: DSM.XFR.02, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch5-method, chapter: DSM.D4.ch5, type: MTD, query: 数据共享 委托处理 协议 安全要求 差距, need: 1, required: false, expert_review: pending, checkpoint: DSM.XFR.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch6-src, chapter: DSM.D4.ch6, type: SRC, query: 数据安全法 风险监测 补救措施 数据安全事件 报告 条款, need: 2, required: false, expert_review: pending, checkpoint: DSM.MON.02, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch6-method, chapter: DSM.D4.ch6, type: MTD, query: 数据安全监测 数据防泄漏 异常访问 告警 现状, need: 1, required: false, expert_review: pending, checkpoint: DSM.MON.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch7-method, chapter: DSM.D4.ch7, type: MTD, query: 数据安全风险矩阵 影响 可能性 整改建议方向, need: 2, required: false, expert_review: pending, checkpoint: DSM.MON.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch7-obj, chapter: DSM.D4.ch7, type: OBJ, query: 我们没有重要数据 差距不是违规 异议应答, need: 2, required: false, expert_review: pending, checkpoint: DSM.CLS.03, layer: 实践, scope: {industries: [通用]}}
 - key: design
   number: 5
   name: 分类分级与保护设计
@@ -150,6 +173,15 @@ chain:
   output: D6
   query: 数据安全管理制度 分类分级 制度
   instruction: 任务：交付链第 {number} 步。根据下面的数据安全管理体系设计，起草 D6 数据安全制度文件包：数据安全管理办法，配套的分类分级管理规范、数据处理活动安全规范、数据出境与对外提供审批流程、数据安全事件应急预案、记录表单，最后一章写落地风险提示。条款要可执行（谁、何时、做什么、留什么记录）；部门名称只用设计和事实清单里出现过的，客户实际部门或已有制度不清楚时发“范围确认”确认卡，不编造部门；引用依据只用知识库检索结果。
+  slots:
+  - {id: d6-ch1-method, chapter: DSM.D6.ch1, type: MTD, query: 数据安全 制度体系框架 分层 办法 细则 规程, need: 2, required: false, expert_review: pending, checkpoint: DSM.ORG.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch1-src, chapter: DSM.D6.ch1, type: SRC, query: 数据安全法 全流程数据安全管理制度 安全管理制度 条款, need: 2, required: false, expert_review: pending, checkpoint: DSM.ORG.02, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d6-ch2-pol, chapter: DSM.D6.ch2, type: POL, query: 数据安全管理办法 制度母版 职责 授权, need: 1, required: false, expert_review: pending, checkpoint: DSM.ORG.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch2-train, chapter: DSM.D6.ch2, type: MTD, query: 数据安全 教育培训 意识 岗位 考核, need: 1, required: false, expert_review: pending, checkpoint: DSM.ORG.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch3-pol, chapter: DSM.D6.ch3, type: POL, query: 数据分类分级管理细则 制度 模板, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch4-method, chapter: DSM.D6.ch4, type: MTD, query: 数据安全事件 应急预案 分级 处置流程 报告, need: 2, required: false, expert_review: pending, checkpoint: DSM.MON.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch4-tpl, chapter: DSM.D6.ch4, type: TPL, query: 数据安全事件 处置记录卡 模板, need: 1, required: false, expert_review: pending, checkpoint: DSM.MON.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch5-pit, chapter: DSM.D6.ch5, type: PIT, query: 制度照抄 制度落地 培训走过场, need: 2, required: false, expert_review: pending, checkpoint: DSM.ORG.02, layer: 实践, scope: {industries: [通用]}}
 - key: design_doc
   number: 7
   name: 分类分级与保护方案成稿
@@ -160,6 +192,19 @@ chain:
   output: D5
   query: 数据分类分级方案 分级保护要求
   instruction: 任务：交付链第 {number} 步。根据下面的数据安全管理体系设计和差距分析，起草 D5 数据分类分级与保护方案，按大纲分章：数据资产梳理、分类分级规则、重要数据识别、分级保护要求、数据处理活动安全措施。方案取舍以顾问已确认事项为准；重要数据只写识别方法和候选类别，注明以主管部门认定为准。保留证据编号和依据标注。D5 是交给客户的文件：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样），不写数据样本。
+  slots:
+  - {id: d5-ch1-method, chapter: DSM.D5.ch1, type: MTD, query: 数据资产梳理 方法 数据资产目录 类别级, need: 2, required: false, expert_review: pending, checkpoint: DSM.CLS.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch1-tpl, chapter: DSM.D5.ch1, type: TPL, query: 数据资产目录 模板, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch2-method, chapter: DSM.D5.ch2, type: MTD, query: 数据分类分级 规则 分类维度 级别定义 定级方法, need: 2, required: false, expert_review: pending, checkpoint: DSM.CLS.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch2-bnk, chapter: DSM.D5.ch2, type: MTD, query: 银行 金融数据 安全分级 行业规则 定级, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.02, layer: 方法, scope: {industries: [银行]}}
+  - {id: d5-ch2-pwr, chapter: DSM.D5.ch2, type: MTD, query: 电力 数据分类分级 行业规则 定级, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.02, layer: 方法, scope: {industries: [电力]}}
+  - {id: d5-ch2-pit, chapter: DSM.D5.ch2, type: PIT, query: 分类分级 过细 级别过多 无法落地, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.02, layer: 实践, scope: {industries: [通用]}}
+  - {id: d5-ch3-method, chapter: DSM.D5.ch3, type: MTD, query: 重要数据识别 方法 候选类别 以主管部门认定为准, need: 2, required: false, expert_review: pending, checkpoint: DSM.CLS.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch3-obj, chapter: DSM.D5.ch3, type: OBJ, query: 没有重要数据 重要数据认定 异议应答, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.03, layer: 实践, scope: {industries: [通用]}}
+  - {id: d5-ch4-method, chapter: DSM.D5.ch4, type: MTD, query: 分级保护要求 矩阵 级别 安全措施, need: 2, required: false, expert_review: pending, checkpoint: DSM.CLS.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch5-method, chapter: DSM.D5.ch5, type: MTD, query: 数据处理活动 安全措施 访问控制 脱敏 加密 销毁, need: 2, required: false, expert_review: pending, checkpoint: DSM.LCY.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch5-rar, chapter: DSM.D5.ch5, type: RAR, query: 数据安全 参考架构 技术体系, need: 1, required: false, expert_review: pending, checkpoint: DSM.LCY.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch5-xfr, chapter: DSM.D5.ch5, type: MTD, query: 数据出境 自评估 准备清单 路径初判, need: 1, required: false, expert_review: pending, checkpoint: DSM.XFR.02, layer: 方法, scope: {industries: [通用]}}
 - key: roadmap
   number: 7
   name: 实施路线图成稿
@@ -170,6 +215,11 @@ chain:
   output: D7
   query: 数据安全 体系建设 实施路线图 分阶段
   instruction: 任务：交付链第 {number} 步。根据下面数据安全管理体系设计里的路线图草案和差距分析，起草 D7 实施路线图：分近期、中期、远期写阶段目标、主要任务、责任方、前置条件和里程碑，优先安排法定义务和业务影响大的差距；资源和时间按客户约束写，不清楚的写成待确认事项。D7 是交给客户的文件：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样）。
+  slots:
+  - {id: d7-ch1-method, chapter: DSM.D7.ch1, type: MTD, query: 数据安全 体系建设 路线图 分阶段 近期 中期 远期, need: 2, required: false, expert_review: pending, checkpoint: DSM.MON.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch2-method, chapter: DSM.D7.ch2, type: MTD, query: 数据安全 主要任务 分类分级 试点 推广, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch3-pit, chapter: DSM.D7.ch3, type: PIT, query: 范围膨胀 无试点 一次铺开 常见坑, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.01, layer: 实践, scope: {industries: [通用]}}
+  - {id: d7-ch4-obj, chapter: DSM.D7.ch4, type: OBJ, query: 预算不足 业务部门抵触 路线图 异议应答, need: 1, required: false, expert_review: pending, checkpoint: DSM.ORG.01, layer: 实践, scope: {industries: [通用]}}
 - key: briefing
   number: 7
   name: 高层汇报起草
@@ -181,6 +231,11 @@ chain:
   output: D8
   query: 数据安全 高层汇报 管理层 决策
   instruction: 任务：交付链第 {number} 步。根据下面的 D4 数据安全现状评估报告、D5 数据分类分级与保护方案和 D7 实施路线图，起草 D8 高层汇报：面向客户管理层，每章是一页汇报的要点（现状结论、主要风险与法律责任、体系设计概要、路线图与资源需求、需要管理层决策的事项，如数据安全负责人、分类分级规则发布、资源投入），结论先行、语言简洁。只用这三份文件里已有的结论并标注来源，不新增结论；用“差距分析、整改建议”的说法，不出具评估、认证或等级结论。
+  slots:
+  - {id: d8-ch1-method, chapter: DSM.D8.ch1, type: MTD, query: 数据安全 高层汇报 管理层 结论先行 主要风险, need: 2, required: false, expert_review: pending, checkpoint: DSM.MON.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d8-ch2-obj, chapter: DSM.D8.ch2, type: OBJ, query: 差距不等于违规 合规结论 异议应答, need: 1, required: false, expert_review: pending, checkpoint: DSM.MON.03, layer: 实践, scope: {industries: [通用]}}
+  - {id: d8-ch3-method, chapter: DSM.D8.ch3, type: MTD, query: 数据安全 建设重点 路线图 概览 汇报, need: 1, required: false, expert_review: pending, checkpoint: DSM.CLS.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d8-ch4-method, chapter: DSM.D8.ch4, type: MTD, query: 数据安全负责人 任命 管理层决策事项 资源投入, need: 1, required: false, expert_review: pending, checkpoint: DSM.ORG.01, layer: 方法, scope: {industries: [通用]}}
 gates:
 - id: dsm-sections
   kind: required_sections

@@ -81,7 +81,7 @@ test("复盘数字：实际周期对计划、签字前改动率、变更单数",
   expect(box.textContent).toContain("计划 28 天");
   expect(box.textContent).toContain("超 7 天");
   expect(box.textContent).toContain("签字前改动率 40%");
-  expect(box.textContent).toContain("D4 30%");
+  expect(box.textContent).toContain("差距分析报告 30%");
   expect(box.textContent).toContain("变更单 2 份（生效 1）");
 });
 
