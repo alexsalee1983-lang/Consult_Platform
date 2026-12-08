@@ -35,7 +35,11 @@ export default function ClosingDeletion({ code, isManager }) {
   const msg = req?.certificate_no ? `已删除 · 删除确认书 ${req.certificate_no} 待客户签收`
     : req?.status === "pending" ? "已发起，等咨询业务负责人终确认"
       : st.ready ? "可以发起资料删除" : st.blocked_reason;
-  const chips = [...st.steps, { name: "处置", done: !!req?.certificate_no }];
+  // 六期 A169：节点状态由后端统一推导（与工序树同源）；处置节点按保留期倒计时
+  const chips = st.nodes || [...st.steps, { name: "处置", done: !!req?.certificate_no }];
+  const dispose = st.nodes?.[st.nodes.length - 1];
+  const countdown = dispose?.due_on && !dispose.done
+    ? (dispose.days_left > 0 ? `保留期还剩 ${dispose.days_left} 天（${dispose.due_on} 到期）` : `保留期已到期（${dispose.due_on}）`) : "";
   return (
     <div className="pnl pad" aria-label="收尾顺序">
       <div className="row g6 wrap">
@@ -43,10 +47,11 @@ export default function ClosingDeletion({ code, isManager }) {
         {chips.map((s, i) => (
           <span key={s.name} className="row g6">
             {i > 0 && <span className="sub">→</span>}
-            <span className={`chip ${s.done ? "c-g" : "c-n"}`}>{s.name}{s.done ? " ✓" : ""}</span>
+            <span className={`chip ${s.done ? "c-g" : s.state === "cur" ? "c-a" : "c-n"}`}>{s.name}{s.done ? " ✓" : ""}</span>
           </span>
         ))}
         {req && !req.certificate_no && <span className={`chip ${DELETION_STATUS[req.status]?.cls || "c-n"}`}>{DELETION_STATUS[req.status]?.label}</span>}
+        {countdown && <span className="sub" aria-label="保留期倒计时">{countdown}</span>}
       </div>
       <div className="row mt8 g8">
         <span className="sub">{msg}</span>

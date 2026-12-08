@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import AgentRun, AgentRunStep, Confirmation, Deliverable, Evidence, Project, User
-from . import card_model, configs, customizations
+from . import card_model, configs, customizations, deletion
 
 LANES = [
     {"id": "client", "name": "客户"},
@@ -261,7 +261,8 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
             "current": col_id[cur_stage] if cur < len(order) else "", "columns": columns, "lanes": lanes,
             "nodes": nodes, "edges": edges, "my_lanes": ["consultant", "manager"] if is_pm else ["consultant"],
             "auto_done": auto_done(db, {project.id}), "can_manage_runs": is_pm,
-            "schedule": _schedule(db, project)}
+            "schedule": _schedule(db, project),
+            "closing": deletion.closing_state(db, project)["nodes"]}   # 六期 A169：工序树收尾组与驾驶舱同源
 
 
 def _schedule(db: Session, project: Project) -> dict:
