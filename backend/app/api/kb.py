@@ -161,6 +161,7 @@ class DeidReportOut(BaseModel):
     reviewed_at: datetime | None
     comment: str
     preview: list[dict] = []
+    to_lead: bool = False           # AD33：无第二位知识管理员，已转咨询业务负责人确认
 
 
 class TermIn(BaseModel):
@@ -178,7 +179,9 @@ class DecisionIn(BaseModel):
 
 
 def _owner_queue(db: Session, user: User) -> set[int]:
-    return deid_flow.owner_pending_ids(db) if PROJECT_LEAD in roles_of(db, user.id) else set()
+    if PROJECT_LEAD not in roles_of(db, user.id):
+        return set()
+    return deid_flow.owner_pending_ids(db) | deid_flow.to_lead_ids(db)      # AD33：无第二位知识管理员的待确认件
 
 
 def _visible_upload(db: Session, upload_id: int, user: User) -> KbUpload:
@@ -189,9 +192,11 @@ def _visible_upload(db: Session, upload_id: int, user: User) -> KbUpload:
     return up
 
 
-def _report_out(report) -> DeidReportOut:
+def _report_out(report, db: Session | None = None, up: KbUpload | None = None) -> DeidReportOut:
     out = DeidReportOut.model_validate(report, from_attributes=True)
     out.preview = deid_flow.preview(report, PREVIEW_CHUNKS)
+    out.to_lead = bool(db is not None and up is not None and report.status == deid_flow.PENDING
+                       and deid_flow.to_lead(db, up))
     return out
 
 
@@ -201,7 +206,7 @@ def get_deid(upload_id: int, db: Session = Depends(get_db), user: User = Depends
     report = deid_flow.latest_report(db, up.id)
     if report is None:
         raise HTTPException(404, "还没有去标识报告（解析或去标识仍在进行）")
-    return _report_out(report)
+    return _report_out(report, db, up)
 
 
 @router.post("/intake/{upload_id}/deid/rerun", response_model=DeidReportOut)

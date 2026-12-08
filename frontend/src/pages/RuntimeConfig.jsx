@@ -8,18 +8,18 @@ import { STATUS, STATUS_CLS, REASON_MAX, buildChanges, validateChange, canDecide
   valueText } from "../runtimeConfig.js";
 import { EmptyState } from "../components/kit.jsx";
 
-// 运行层配置编辑（四期 G3③，系统管理员）：改值须填理由；切模型、开自动发布等敏感项进待确认，须另一位系统管理员确认。
+// 运行层配置编辑（系统管理员；#969 AD20 主显中文名，键名放悬停）：改值须填理由；切模型、开自动发布等敏感项进待确认，须另一位系统管理员确认。
 function ValueInput({ item, draft, onChange }) {
   const text = draft ?? (typeof item.value === "boolean" ? String(item.value) : String(item.value ?? ""));
   if (typeof item.value === "boolean") {
     return (
-      <select className="inp" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.key}>
+      <select className="inp" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.label || item.key}>
         <option value="true">是</option>
         <option value="false">否</option>
       </select>
     );
   }
-  return <input className="inp mono" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.key} />;
+  return <input className="inp mono" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.label || item.key} />;
 }
 
 function Items({ items }) {
@@ -82,7 +82,7 @@ export default function RuntimeConfig() {
 
   return (
     <>
-      <PageHeader cap="系统 · 系统管理员" title="运行层配置">
+      <PageHeader cap="系统 · 系统管理员" title="运行层配置" desc="改动须填理由">
         <button type="button" className="btn" disabled={busy} onClick={load}>刷新</button>
       </PageHeader>
       <div className="sub">
@@ -130,11 +130,12 @@ export default function RuntimeConfig() {
           <h2 className="h2">运行层配置</h2>
           <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>配置项</th><th>当前值</th><th>来源</th><th>新值</th></tr></thead>
+            <thead><tr><th>配置项</th><th>说明</th><th>当前值</th><th>来源</th><th>新值</th></tr></thead>
             <tbody>
               {items.map((it) => (
                 <tr key={it.key}>
-                  <td className="mono">{it.key} {it.confirm && <span className="chip c-a">须确认</span>}</td>
+                  <td title={it.key}>{it.label || it.key} {it.confirm && <span className="chip c-a">须确认</span>}</td>
+                  <td className="sub">{it.desc}{it.range ? `（${it.range}）` : ""}</td>
                   <td className="mono">{valueText(it.value)}</td>
                   <td>{it.source}</td>
                   <td>

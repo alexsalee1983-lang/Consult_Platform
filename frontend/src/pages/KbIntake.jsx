@@ -113,7 +113,10 @@ function DeidReport({ upload, report, reload }) {
   const ownerPending = report.status === "owner_pending" && upload.status === "deid_pending";
   const canOwner = ownerPending && hasRole(user, "project_lead")
     && ![upload.uploaded_by, report.reviewed_by].includes(user?.username);
-  const canDecide = (pending && hasRole(user, "knowledge_admin") && upload.uploaded_by !== user?.username) || canOwner;
+  // #969 AD33：没有第二位知识管理员时转咨询业务负责人确认（负责人≠上传者）
+  const canLead = pending && report.to_lead && hasRole(user, "project_lead") && upload.uploaded_by !== user?.username;
+  const canDecide = (pending && hasRole(user, "knowledge_admin") && upload.uploaded_by !== user?.username)
+    || canOwner || canLead;
 
   async function act(fn) {
     setBusy(true);
@@ -191,9 +194,11 @@ function DeidReport({ upload, report, reload }) {
         </div>
       )}
       {pending && hasRole(user, "knowledge_admin") && upload.uploaded_by === user?.username && (
-        <div className="sub">这是你上传的资料，需由另一位知识管理员确认。</div>
+        <div className="sub">{report.to_lead ? "这是你上传的资料，没有其他知识管理员，已转咨询业务负责人确认。"
+          : "这是你上传的资料，需由另一位知识管理员确认。"}</div>
       )}
-      {pending && !hasRole(user, "knowledge_admin") && <div className="sub">等待知识管理员确认去标识结果。</div>}
+      {pending && !hasRole(user, "knowledge_admin") && <div className="sub">{report.to_lead
+        ? "没有其他知识管理员，已转咨询业务负责人确认。" : "等待知识管理员确认去标识结果。"}</div>}
       {ownerPending && (
         <div className="note-amber">知识管理员 {report.reviewed_by} 已确认 · 例外涉及客户或机构，待咨询业务负责人批准{report.comment ? ` · ${report.comment}` : ""}</div>
       )}
