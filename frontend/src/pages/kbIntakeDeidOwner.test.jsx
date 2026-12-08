@@ -39,11 +39,11 @@ test("负责人看到“待咨询业务负责人批准”并能批准通过", as
   const decide = vi.fn(() => Promise.resolve({ ...REP, status: "passed" }));
   Object.assign(stub, { projects: () => Promise.resolve([]), kbUploads: () => Promise.resolve([UP]),
     kbUpload1: () => Promise.resolve(UP), kbDeid: () => Promise.resolve(REP), kbDeidDecide: decide });
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   const panel = await open();
   expect(panel.textContent).toContain("待咨询业务负责人批准");
   const btn = [...panel.querySelectorAll("button")].find((b) => b.textContent === "批准通过");
   await act(async () => btn.click());
+  await act(async () => [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认").click());   // A159：确认弹窗
   expect(decide).toHaveBeenCalledWith(7, "pass", "");
 });
 

@@ -98,7 +98,7 @@ def test_create_item_allocates_sequential_doc_ids_and_draft_v1():
         assert i1.doc_id == before
         assert i2.seq == i1.seq + 1 and i2.doc_id == meta.format_doc_id(i2.seq)
         assert v1.version == 1 and v1.status == "draft" and i1.current_version_id is None
-        assert v1.review_date == date(2027, 11, 9)
+        assert v1.review_date == meta.default_review_date("L5", date.today(), "PIT")   # 入库日起算（#870）
 
 
 def test_l4_reference_gets_six_month_review():
@@ -106,7 +106,7 @@ def test_l4_reference_gets_six_month_review():
         v = create_item(db, _meta(layer="L4", product="GEN", doc_type="REF", stage="通用", capabilities=["管理"]),
                         _content(title="安全管理中心要求解读", source_type="public", ref_document="GB/T 22239",
                                  ref_version="2019", ref_status="current"), created_by="expert1")
-        assert v.review_date == date(2027, 5, 9)
+        assert v.review_date == meta.default_review_date("L4", date.today(), "REF")    # 依据 6 个月，入库日起算
 
 
 def test_revision_creates_next_version_and_retired_item_cannot_be_revised():

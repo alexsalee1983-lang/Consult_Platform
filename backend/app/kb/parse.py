@@ -27,6 +27,13 @@ MAX_CHARS = 2_000_000                  # 解析后正文上限
 MAX_PDF_PAGES = 500
 SCANNED_CHARS_PER_PAGE = 30            # 平均每页少于这么多字，视为扫描件
 _UNREADABLE = re.compile(r"\s|/G[0-9A-Fa-f]{2,4}|�")   # #871 字形码、替换符不算可读字
+
+
+def readable_chars(text: str) -> int:
+    """真文字数（#949）：只数字母和汉字；数字、标点、目录点线不算，方正字库替身字（U+7280–U+72FF，实为拉丁字母）不算。"""
+    return sum(c.isalpha() and not 0x7280 <= ord(c) <= 0x72FF for c in _UNREADABLE.sub("", text))
+
+
 CHUNK_CHARS = 800                      # 检索片段目标长度
 CHUNK_OVERLAP = 100
 
@@ -456,7 +463,7 @@ def _pdf(data: bytes, allow_ocr: bool = True) -> ParsedDoc:
         raise
     except Exception as e:  # noqa: BLE001
         raise ParseError("PDF 无法打开（可能已损坏）") from e
-    total = sum(len(_UNREADABLE.sub("", p)) for p in pages)   # 字形码文字层（/G21…）按扫描件
+    total = sum(readable_chars(p) for p in pages)   # 字形码、点线、替身字文字层（#871、#949）按扫描件
     if n and total / n < SCANNED_CHARS_PER_PAGE:
         if not ocr.available(pdf=True):
             raise ParseError(SCANNED_MSG)

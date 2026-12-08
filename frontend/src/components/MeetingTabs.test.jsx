@@ -31,6 +31,13 @@ vi.mock("../api.js", async (orig) => ({
     meetingMinutes: async (code, mid, file) => { calls.push(["minutes", file.name]); return { job_id: 1, status: "queued" }; },
     meetingMinutesState: async () => ({ status: "", error: "" }),
     meetingPreview: async () => state.preview,
+    correctMeeting: async (code, mid, text, itemId) => {
+      calls.push(["correct", text, itemId]);
+      const row = { id: 99, category: "Z", category_name: "追加更正", key: "correction", label: "更正：组织范围",
+        source: String(itemId ?? ""), result: "correction", result_name: "追加更正", value: text, draft: false };
+      state.meeting.items.push(row);
+      return row;
+    },
     confirmMeeting: async () => { calls.push(["confirm"]); state.meeting.status = "confirmed"; return state.meeting; },
   },
 }));
@@ -143,4 +150,29 @@ test("接口报错（如该会回流在对应工作页处理）原样提示", as
   await act(async () => { btn("确认", el.querySelector('[data-item="1"]')).click(); });
   expect(el.textContent).toContain("中期汇报回流在对应工作页处理");
   api.markMeetingItem = orig;
+});
+
+test("已开的会只读：确认项不能再点，纪要只能追加更正；更正不计入会上进度", async () => {
+  state = fresh();
+  state.meeting.status = "confirmed";
+  state.meeting.items.forEach((i) => { i.result = "confirm"; i.draft = false; });
+  await render();
+  expect(btn("确认", el.querySelector('[data-item="1"]'))).toBeUndefined();
+  await tab("纪要");
+  expect(el.querySelector('input[type="file"]')).toBeNull();
+  const box = el.querySelector('[aria-label="追加更正"]');
+  const sel = box.querySelector("select");
+  const ta = box.querySelector("textarea");
+  expect(btn("追加更正", box).disabled).toBe(true);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(sel, "1");
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "组织范围补一家分行（虚拟）");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { btn("追加更正", box).click(); });
+  expect(calls).toContainEqual(["correct", "组织范围补一家分行（虚拟）", 1]);
+  expect(el.querySelector('[aria-label="更正记录"]').textContent).toContain("组织范围补一家分行");
+  expect(el.querySelector('[aria-label="纪要骨架"]').textContent).not.toContain("更正：");
+  expect(tally(state.meeting.items).total).toBe(3);
 });

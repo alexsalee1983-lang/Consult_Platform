@@ -15,6 +15,9 @@
   只对自动挂的条目（控制项标签全是 source=auto）重跑挂载：规则能挂按规则，否则保留目录里仍有的编号；都不剩就清空，
   并把该版本的 Agent 判断记录标为 stale，让 Agent 按新清单重判。人工写的 control_ids 不动。池里候选已不在目录的也标 stale
   重判。幂等：指纹没变不跑；同一指纹跑两次结果一样。B70 对账是现算的，清掉挂载缓存后当天快照即按新挂载算。
+- **60 天时限**（B83，X5，`docs/知识中心规划定稿.md` 第十一节）：入池 60 天内，换版重挂时池里条目规则能挂就自动挂（source=auto）；
+  满 60 天仍没挂上的降为“普通参考”：条目照常发布、检索可见，但不再计入待挂载池、本体变更卡和健康度，也不再自动挂；
+  worker 每天把新降级的版本编号记一次审计（kb.pool_expire）。入池时间按 Agent 判断记录的 created_at。
 - 审计只记编号和计数，不记条目正文、标题和专家写的目标原文（只记长度）。
 资质边界：检查点是差距分析的评估维度，不是测评或认证判定项。
 """
@@ -23,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +34,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..models import AuditLog, KbControl, KbControlCheckpoint, KbItem, KbItemLabel, KbReview, KbVersion, User
+from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
+from ..models import (AuditLog, KbControl, KbControlCheckpoint, KbExpertProfile, KbItem, KbItemLabel, KbReview, KbVersion,
+                      User)
 from . import control_link, controls, labels
 
 CLUSTER_MIN = 3
@@ -39,6 +45,10 @@ EXAMPLES = 5
 STALE = control_link.STALE
 DECIDE_ACTION = "kb.ontology_change"
 RELINK_ACTION = "kb.control_relink"
+EXPIRE_ACTION = "kb.pool_expire"    # B83：满 60 天降为普通参考
+POOL_DAYS = 60
+LINK_ACTION = "kb.pool_link"          # #911：知识管理员 / 知识专家在待挂载池逐条确认挂哪个控制项
+ENTRY_LIMIT = 50
 DECISIONS = {"accept": "认可", "dismiss": "不采纳"}
 LINK = "/kb/health?pool=1"
 _RANK = {"中": 0, "低": 1}
@@ -60,14 +70,53 @@ def _cands(r: KbReview) -> list[str]:
     return [str(x["id"]) for x in rows]
 
 
-def pool(db: Session) -> list[dict[str, Any]]:
-    """待挂载池：(条目, 版本, 候选控制项)；只编号与候选，不含正文。"""
-    out = []
+def _aware(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+
+
+def _split(db: Session, now: datetime | None = None) -> tuple[list[KbReview], list[KbReview]]:
+    """(60 天内的池条目, 满 60 天降为普通参考的)。"""
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=POOL_DAYS)
+    live: list[KbReview] = []
+    old: list[KbReview] = []
     for r in control_link.exceptions(db, POOL_LIMIT):
-        item = r.version.item
-        out.append({"version_id": r.version_id, "doc_id": item.doc_id, "product": item.product,
-                    "title": r.version.title, "candidates": _cands(r), "since": r.created_at})
-    return out
+        (old if _aware(r.created_at) <= cutoff else live).append(r)
+    return live, old
+
+
+def _entry(r: KbReview) -> dict[str, Any]:
+    item = r.version.item
+    return {"version_id": r.version_id, "doc_id": item.doc_id, "product": item.product,
+            "title": r.version.title, "candidates": _cands(r), "since": r.created_at}
+
+
+def pool(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
+    """待挂载池（入池 60 天内）：(条目, 版本, 候选控制项)；只编号与候选，不含正文。"""
+    return [_entry(r) for r in _split(db, now)[0]]
+
+
+def expired(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
+    """B83：满 60 天仍没挂上、已降为普通参考的条目（检索可见，不计健康度）。"""
+    return [_entry(r) for r in _split(db, now)[1]]
+
+
+def expired_versions(db: Session, now: datetime | None = None) -> set[int]:
+    return {r.version_id for r in _split(db, now)[1]}
+
+
+def expire(db: Session, now: datetime | None = None, actor: str = "system") -> int:
+    """把新满 60 天的版本记一次审计（只记编号和计数）；返回本次新降级条数。"""
+    done: set[int] = set()
+    for (d,) in db.execute(select(AuditLog.detail).where(AuditLog.action == EXPIRE_ACTION)):
+        try:
+            done |= {int(x) for x in json.loads(d or "{}").get("versions") or []}
+        except (ValueError, TypeError):
+            continue
+    new = sorted(expired_versions(db, now) - done)
+    if new:
+        audit.record(db, actor=actor, action=EXPIRE_ACTION, result="allowed", count=len(new), versions=new,
+                     days=POOL_DAYS)
+    return len(new)
 
 
 def _decided(db: Session) -> set[int]:
@@ -87,11 +136,13 @@ def clusters(db: Session, min_size: int = CLUSTER_MIN) -> list[dict[str, Any]]:
     for e in pool(db):
         if e["candidates"] and e["version_id"] not in done:
             groups.setdefault((e["product"], e["candidates"][0]), []).append(e)
-    names = {c: n for c, _, _, n in control_link._catalog()}
+    names: dict[str, str] | None = None
     out = []
     for (product, control), rows in sorted(groups.items()):
         if len(rows) < min_size:
             continue
+        if names is None:                              # #902：没有成类的不读控制项目录
+            names = {c: n for c, _, _, n in control_link._catalog()}
         rows.sort(key=lambda e: e["version_id"])
         mapping = Counter(c for e in rows for c in e["candidates"])
         out.append({
@@ -117,16 +168,52 @@ def tasks(db: Session) -> list[dict[str, Any]]:
 
 
 def summary(db: Session) -> dict[str, Any]:
-    rows = pool(db)
+    live, old = _split(db)
+    rows = [_entry(r) for r in live]
     return {"count": len(rows), "by_product": dict(sorted(Counter(e["product"] for e in rows).items())),
-            "oldest": min((e["since"] for e in rows), default=None)}
+            "oldest": min((e["since"] for e in rows), default=None), "reference": len(old)}
 
 
-def listing(db: Session) -> dict[str, Any]:
+def scope(db: Session, user: User | None) -> set[str] | None:
+    """v4 F15：知识专家只看、只挂本专业（专家档案的产品）；知识管理员、没填档案的专家不限（None）。"""
+    if user is None or KNOWLEDGE_ADMIN in roles_of(db, user.id):
+        return None
+    p = db.scalar(select(KbExpertProfile).where(KbExpertProfile.username == user.username))
+    return set(p.products) if p and p.products else None
+
+
+def listing(db: Session, user: User | None = None) -> dict[str, Any]:
     s = summary(db)
+    mine = scope(db, user)
     cards = [{k: c[k] for k in ("ref_id", "product", "control", "control_name", "kind", "size", "reason", "mapping",
-                                "examples", "titles")} | {"title": _title(c)} for c in clusters(db)]
-    return {"pool": s | {"oldest": s["oldest"].isoformat() if s["oldest"] else None}, "cards": cards}
+                                "examples", "titles")} | {"title": _title(c)} for c in clusters(db)
+             if mine is None or c["product"] in mine]
+    entries = [{k: e[k] for k in ("version_id", "doc_id", "product", "title", "candidates")}
+               for e in pool(db) if mine is None or e["product"] in mine][:ENTRY_LIMIT]
+    return {"pool": s | {"oldest": s["oldest"].isoformat() if s["oldest"] else None}, "cards": cards,
+            "entries": entries}
+
+
+def link(db: Session, user: User, version_id: int, control_ids: list[str]) -> dict[str, Any]:
+    """#911：待挂载池逐条确认（按人工写的算，换版重挂不动）；挂上后条目自然出池。"""
+    r = next((x for x in _split(db)[0] if x.version_id == version_id), None)
+    mine = scope(db, user)
+    if r is None or (mine is not None and r.version.item.product not in mine):
+        raise PoolError(404, "这条不在待挂载池里或已处理")
+    ids = list(dict.fromkeys(str(c).strip().upper() for c in control_ids if str(c).strip()))
+    if not ids:
+        raise PoolError(422, "至少选一个控制项")
+    codes = {c for c, _, _, _ in control_link._catalog()}
+    if any(c not in codes for c in ids):
+        raise PoolError(422, "控制项不在当前目录里")
+    item = r.version.item
+    item.control_ids = ids
+    labels.sync(db, item, source="manual")
+    db.commit()
+    audit.record(db, actor=user.username, action=LINK_ACTION, result="allowed", version=version_id,
+                 doc_id=item.doc_id, product=item.product, controls=ids,
+                 from_candidates=all(c in _cands(r) for c in ids))
+    return {"version_id": version_id, "doc_id": item.doc_id, "control_ids": ids}
 
 
 def decide(db: Session, user: User, ref_id: int, decision: str, objective: str = "") -> dict[str, Any]:
@@ -177,7 +264,7 @@ def fingerprint(base: Path | None = None) -> str:
     root = base or catalog_dir()
     files = [root / control_link.MAPPINGS_FILE, root / control_link.CATALOG_FILE,
              *sorted((root / "products").glob("*.yaml"))]
-    h = hashlib.sha256()
+    h = hashlib.sha256(control_link.RULE.encode() + b"|")
     for f in files:
         if f.is_file():
             h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
@@ -228,12 +315,21 @@ def relink(db: Session, *, base: Path | None = None, actor: str = "system", forc
         if not new:
             cleared += 1
             _stale(db, v.id)                            # 让 Agent 按新清单重判
-    reset = 0
-    for r in control_link.exceptions(db, POOL_LIMIT):
-        if any(c not in codes for c in _cands(r)):
+    reset = pool_linked = 0
+    live, _old = _split(db)
+    for r in live:                                      # B83：入池 60 天内遇匹配挂点自动挂
+        v, item = r.version, r.version.item
+        new = control_link.suggest(v.title, v.body, ref_document=v.ref_document, ref_code=v.ref_code,
+                                   product=item.product, base=base)
+        if new:
+            item.control_ids = new
+            labels.sync(db, item, source="auto")
+            pool_linked += 1
+        elif any(c not in codes for c in _cands(r)):
             r.decision = STALE
             reset += 1
     db.commit()
     audit.record(db, actor=actor, action=RELINK_ACTION, result="allowed", fp=fp, scanned=scanned, changed=changed,
-                 cleared=cleared, pool_reset=reset)
-    return {"fp": fp, "scanned": scanned, "changed": changed, "cleared": cleared, "pool_reset": reset}
+                 cleared=cleared, pool_reset=reset, pool_linked=pool_linked)
+    return {"fp": fp, "scanned": scanned, "changed": changed, "cleared": cleared, "pool_reset": reset,
+            "pool_linked": pool_linked}

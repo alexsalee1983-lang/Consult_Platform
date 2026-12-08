@@ -298,6 +298,7 @@ class PriorityGate:
     def __init__(self, limit: int) -> None:
         self.limit, self.busy, self._seq = limit, 0, 0
         self._waiting: list[tuple[int, int]] = []
+        self._since: dict[tuple[int, int], float] = {}   # 六期 #922：每个等待者开始排队的时刻，算最久等了多久
         self._cv = threading.Condition()
 
     def acquire(self, lane: str) -> None:
@@ -307,9 +308,11 @@ class PriorityGate:
             self._seq += 1
             me = (LANES.get(lane, 1), self._seq)
             self._waiting.append(me)
+            self._since[me] = time.monotonic()
             while self.busy >= self.limit or min(self._waiting) != me:
                 self._cv.wait()
             self._waiting.remove(me)
+            self._since.pop(me, None)
             self.busy += 1
             self._cv.notify_all()
 
@@ -319,6 +322,13 @@ class PriorityGate:
                 return
             self.busy -= 1
             self._cv.notify_all()
+
+    def stats(self) -> tuple[int, float]:
+        """(排队中的调用数, 最久的已等秒数)；不限并发时恒为 (0, 0)。"""
+        with self._cv:
+            if not self._since:
+                return 0, 0.0
+            return len(self._since), time.monotonic() - min(self._since.values())
 
 
 _gate: PriorityGate | None = None
@@ -332,6 +342,11 @@ def _the_gate() -> PriorityGate:
         if _gate is None or _gate.limit != limit:
             _gate = PriorityGate(limit)
         return _gate
+
+
+def queue_state() -> tuple[int, float]:
+    """六期 #922：本进程网关排队状况 (排队数, 最久已等秒数)，给系统管理员的“网关排队超过阈值”卡用。"""
+    return _the_gate().stats()
 
 
 def current_lane() -> str:

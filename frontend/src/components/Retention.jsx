@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, DELETION_KIND, DELETION_STATUS, FLOWBACK, RETENTION } from "../api.js";
-import { useAuth } from "../auth.jsx";
-
-const today = () => new Date().toLocaleDateString("sv-SE");   // YYYY-MM-DD（本地日期）
+import { Link } from "react-router";
+import { hasRole, useAuth } from "../auth.jsx";
+import { localDay as today } from "../localDate.js";   // YYYY-MM-DD（本地日期，六期 A151 与客户确认同口径）
 
 // 项目驾驶舱里的“验收与保留期”：成员都能看；项目经理登记或更正验收日和保留期
 export default function Retention({ p, onChange }) {
@@ -74,8 +74,10 @@ export default function Retention({ p, onChange }) {
           <span>验收日 {p.accepted_on} · 保留 {p.retention_months} 个月</span>
           <span>到期日 <span className="mono">{p.deletion_due_on}</span>
             {left > 0 ? ` · 还有 ${left} 天` : left === 0 ? " · 今天到期" : ` · 已过期 ${-left} 天`}</span>
-          {p.retention_state === "due_soon" && <span style={{ color: "var(--amber)" }}>30 天内到期：{prepare}到期后由咨询业务负责人确认删除项目资料。</span>}
-          {p.retention_state === "due" && <span style={{ color: "var(--crim)" }}>已到期：待咨询业务负责人确认删除项目资料并形成删除记录。</span>}
+          {p.retention_state === "due_soon" && <span style={{ color: "var(--amber)" }}>30 天内到期：{prepare}到期后由咨询业务负责人确认删除项目资料。
+            {" "}<Link to={`/project/${encodeURIComponent(p.code)}/output`}>去输出页导出交付件 →</Link></span>}
+          {p.retention_state === "due" && <span className="err">已到期：待咨询业务负责人确认删除项目资料并形成删除记录。
+            {hasRole(user, "project_lead") && <>{" "}<Link to="/deletions">去确认删除 →</Link></>}</span>}
         </div>
       ) : (
         <div className="sub">项目验收后登记验收日，平台按保留期（默认 6 个月）计算到期日，到期前 30 天提醒。</div>

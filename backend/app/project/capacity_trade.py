@@ -70,17 +70,19 @@ def pending(db: Session) -> list[dict]:
     cap, w, done = _week_minutes(), mt.weights(), _decided(db)
     experts = db.scalars(select(User).where(User.username.in_(mt.holders(db, KNOWLEDGE_EXPERT))).order_by(User.id))
     out = []
-    for u in experts:
-        if u.id in done:
-            continue
-        over = [t for t in overflow(mt.rank(_expert_tasks(db, u), w), cap) if affects(t)]
-        if not over:
-            continue
-        projects = {p for t in over for p in t.projects}
-        dues = [t.due for t in over if t.due]
-        out.append({"expert": u, "cap": cap, "cards": sum(t.count for t in over), "minutes": sum(t.minutes for t in over),
-                    "projects": len(projects) + sum(t.demand for t in over if not t.projects),
-                    "due": min(dues) if dues else None})
+    with mt.shared_reads():                             # #950：逐位专家收集待办，与人无关的读取只做一次
+        for u in experts:
+            if u.id in done:
+                continue
+            over = [t for t in overflow(mt.rank(_expert_tasks(db, u), w), cap) if affects(t)]
+            if not over:
+                continue
+            projects = {p for t in over for p in t.projects}
+            dues = [t.due for t in over if t.due]
+            out.append({"expert": u, "cap": cap, "cards": sum(t.count for t in over),
+                        "minutes": sum(t.minutes for t in over),
+                        "projects": len(projects) + sum(t.demand for t in over if not t.projects),
+                        "due": min(dues) if dues else None})
     return out
 
 

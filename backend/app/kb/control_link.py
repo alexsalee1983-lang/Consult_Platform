@@ -27,7 +27,7 @@ from pathlib import Path
 
 import yaml
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, contains_eager
 
 from ..agents import call
 from ..core import audit
@@ -39,6 +39,7 @@ from .conflict_rules import _CODE_YEAR, _PAREN
 
 MAPPINGS_FILE = Path("knowledge") / "controls" / "mappings_v0.yaml"
 CATALOG_FILE = Path("knowledge") / "controls" / "v0.yaml"
+_OWN_SECTION = re.compile(r"\A\s*#{1,6}[^\n]*?(?<![\d./-])(\d{1,2}(?:\.\d{1,2}){0,4})[ \t]+\S")
 _CODE_HEAD = re.compile(r"^((?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d+(?:\.\d+)?)")
 
 
@@ -56,42 +57,74 @@ def _part(clause: str, code: bool) -> str:
     return re.sub(r"[^a-z0-9]+", "-", clause.lower()) if code else clause.strip()
 
 
+RULE = "r2"   # 挂法规则版本，改了 link_pool 指纹随之变，relink 给已挂的自动条目重算（#948 起 r2）
+
+
 @lru_cache(maxsize=4)
-def index(base: Path | None = None) -> dict[tuple[str, str], frozenset[str]]:
-    """(文件标识, 条号) → 控制项编号集合。"""
+def index(base: Path | None = None) -> dict[tuple[str, str], dict[str, int]]:
+    """(文件标识, 条号) → {控制项编号: 映射强度}（同一控制项多行取最大强度）。"""
     from ..products.config import catalog_dir
 
     doc = yaml.safe_load(((base or catalog_dir()) / MAPPINGS_FILE).read_text(encoding="utf-8")) or {}
     fws = {k: doc_key(str(v["name"])) for k, v in (doc.get("frameworks") or {}).items()}
-    out: dict[tuple[str, str], set[str]] = {}
+    out: dict[tuple[str, str], dict[str, int]] = {}
     for code, rows in (doc.get("mappings") or {}).items():
         for r in rows or []:
             key = fws.get(r["fw"])
             if key:
-                out.setdefault((key, _part(str(r["clause"]), key.startswith("code:"))), set()).add(str(code).upper())
-    return {k: frozenset(v) for k, v in out.items()}
+                hit = out.setdefault((key, _part(str(r["clause"]), key.startswith("code:"))), {})
+                c = str(code).upper()
+                hit[c] = max(hit.get(c, 0), int(r.get("strength") or 0))
+    return out
+
+
+def _cap(found: dict[str, int]) -> list[str]:
+    """超过 CONTROL_IDS_MAX 时按产品轮流取、产品内按强度从高到低（#948：不能按字母序截，否则 IRE 挤掉 SOC）。"""
+    if len(found) <= CONTROL_IDS_MAX:
+        return sorted(found)
+    queues: dict[str, list[str]] = {}
+    for c in sorted(found, key=lambda c: (-found[c], c)):
+        queues.setdefault(c.split(".", 1)[0], []).append(c)
+    picked: list[str] = []
+    while len(picked) < CONTROL_IDS_MAX:
+        for q in queues.values():
+            if q and len(picked) < CONTROL_IDS_MAX:
+                picked.append(q.pop(0))
+    return sorted(picked)
 
 
 def suggest(title: str, body: str, *, ref_document: str = "", ref_code: str = "", product: str = "GEN",
             base: Path | None = None) -> list[str]:
-    """按引到的条款给出控制项编号（排序、至多 CONTROL_IDS_MAX 个）；引不到映射表里的条款返回空。"""
+    """按引到的条款给出控制项编号（排序、至多 CONTROL_IDS_MAX 个，超了见 _cap）；引不到映射表里的条款返回空。"""
     idx = index(base)
-    found: set[str] = set()
+    found: dict[str, int] = {}
     for text in (title, body):
         for doc, _, part in citations.find(text or "", ref_document, ref_code):
-            found |= idx.get((doc_key(doc), part), frozenset())
+            for c, w in idx.get((doc_key(doc), part), {}).items():
+                found[c] = max(found.get(c, 0), w)
+    # #855：非国标文件按章节切（应急预案等），按正文首个标题的章节号挂，子节也挂上级章节（4.2.1 → 4.2、4）
+    m = _OWN_SECTION.search(body or "")
+    if m and ref_document and not citations._is_code(ref_code or ref_document):
+        nums = m.group(1).split(".")
+        for i in range(len(nums), 0, -1):
+            for c, w in idx.get((doc_key(ref_document), ".".join(nums[:i])), {}).items():
+                found[c] = max(found.get(c, 0), w)
     if product and product != "GEN":
-        found = {c for c in found if c.split(".", 1)[0] == product}
-    return sorted(found)[:CONTROL_IDS_MAX]
+        found = {c: w for c, w in found.items() if c.split(".", 1)[0] == product}
+    return _cap(found)
 
 
 def backfill(db: Session, *, base: Path | None = None, actor: str = "system") -> dict[str, int]:
-    """给 control_ids 为空、有现行版本的条目补挂控制项；返回 {"scanned", "linked"}。会提交。"""
+    """给 control_ids 为空、有现行版本的条目补挂控制项；返回 {"scanned", "linked"}。会提交。
+    B83：待挂载池里满 60 天、已降为普通参考的不再自动挂。"""
+    from . import link_pool
+
+    old = link_pool.expired_versions(db)
     rows = db.execute(select(KbItem, KbVersion).join(KbVersion, KbVersion.id == KbItem.current_version_id)
                       .where(KbItem.retired.is_(False))).all()
     scanned = linked = 0
     for item, v in rows:
-        if item.control_ids:
+        if item.control_ids or v.id in old:
             continue
         scanned += 1
         ids = suggest(v.title, v.body, ref_document=v.ref_document, ref_code=v.ref_code, product=item.product,
@@ -230,12 +263,17 @@ def judge(db: Session, item: KbItem, v: KbVersion, *, base: Path | None = None, 
 
 def exceptions(db: Session, limit: int = 200) -> list[KbReview]:
     """低置信例外（decision=flag），条目仍没挂控制项的；知识管理员处理（改 control_ids 后自然出队）。"""
-    rows = db.scalars(select(KbReview).where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE,
-                                             KbReview.decision == "flag").order_by(KbReview.id))
+    # #902：原先逐条懒加载版本和条目（试用机两万条判断记录、每次 4 秒）；改为一次联表，只取当前版本、未下线的
+    rows = db.scalars(select(KbReview).join(KbVersion, KbVersion.id == KbReview.version_id)
+                      .join(KbItem, (KbItem.id == KbVersion.item_id) & (KbItem.current_version_id == KbVersion.id))
+                      .where(KbReview.reviewer == REVIEWER, KbReview.review_role == ROLE,
+                             KbReview.decision == "flag", KbItem.retired.is_(False))
+                      .options(contains_eager(KbReview.version).contains_eager(KbVersion.item))
+                      .order_by(KbReview.id))
     out = []
     for r in rows:
         item = r.version.item
-        if item.current_version_id == r.version_id and not item.control_ids and not item.retired:
+        if not item.control_ids:
             out.append(r)
             if len(out) >= limit:
                 break

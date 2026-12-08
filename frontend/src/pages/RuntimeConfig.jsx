@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
-import { STATUS, STATUS_CLS, REASON_MAX, buildChanges, validateChange, canDecide, rollbackTargets, versionTitle,
+import { Loading, TopBar } from "../components/common.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
+import { STATUS, STATUS_CLS, REASON_MAX, buildChanges, validateChange, rollbackTargets, versionTitle,
   valueText } from "../runtimeConfig.js";
+import { EmptyState } from "../components/kit.jsx";
 
-// 运行层配置编辑（四期 G3③，系统管理员）：改值须填理由；切模型、开自动发布等敏感项进待确认，须另一位系统管理员确认。
+// 运行层配置编辑（系统管理员；#969 AD20 主显中文名，键名放悬停）：改值须填理由；切模型、开自动发布等敏感项进待审批，生成负责人审批卡（六期 C2，设置 · 规则与阈值），咨询业务负责人批准后生效，旧值在批准前保持。
 function ValueInput({ item, draft, onChange }) {
   const text = draft ?? (typeof item.value === "boolean" ? String(item.value) : String(item.value ?? ""));
   if (typeof item.value === "boolean") {
     return (
-      <select className="inp" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.key}>
+      <select className="inp" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.label || item.key}>
         <option value="true">是</option>
         <option value="false">否</option>
       </select>
     );
   }
-  return <input className="inp mono" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.key} />;
+  return <input className="inp mono" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.label || item.key} />;
 }
 
 function Items({ items }) {
@@ -27,8 +28,6 @@ function Items({ items }) {
 }
 
 export default function RuntimeConfig() {
-  const { user } = useAuth();
-  const me = user?.username || "";
   const [items, setItems] = useState(null);
   const [versions, setVersions] = useState([]);
   const [sha, setSha] = useState("");
@@ -63,7 +62,7 @@ export default function RuntimeConfig() {
     setNotice("");
     try {
       const r = await fn();
-      setNotice(r?.needs_confirm && r.status === "pending" ? `${ok}，含敏感项，待另一位系统管理员确认` : ok);
+      setNotice(r?.needs_confirm && r.status === "pending" ? `${ok}，含敏感项，已生成负责人审批卡，批准前旧值继续生效` : ok);
       setDrafts({});
       setReason("");
       setRollbackTo("");
@@ -79,42 +78,33 @@ export default function RuntimeConfig() {
 
   return (
     <>
-      <TopBar cap="系统管理 · 四期 G3" title="运行层配置">
+      <TopBar cap="系统管理 · 改动须填理由" title="运行层配置">
         <button type="button" className="btn" disabled={busy} onClick={load}>刷新</button>
       </TopBar>
       <div className="sub">
         只能改运行层配置；锁定层（数据保护开关、密钥、模型地址）仍只在部署机 .env 里改。每次改动、回滚都要填理由并记审计（只记长度和哈希）。
-        标“须确认”的项（切模型、开自动发布等）提交后进待确认，须另一位系统管理员确认才生效。
+        标“须确认”的项（切模型、开自动发布等）提交后生成负责人审批卡，咨询业务负责人批准后才生效，批准前旧值继续生效。
       </div>
       {sha && <div className="sub">当前生效配置哈希：<span className="mono">{sha}</span></div>}
       {error && <div className="err" role="alert">{error}</div>}
       {notice && <div className="note-amber" role="status">{notice}</div>}
-      {!items && !error && <div className="sub">加载中……</div>}
+      {!items && !error && <Loading />}
 
       {pending.length > 0 && (
-        <section className="pnl pad" aria-label="待二次确认">
-          <h2 className="h2">待二次确认（{pending.length}）</h2>
+        <section className="pnl pad" aria-label="待负责人审批">
+          <h2 className="h2">待负责人审批（{pending.length}）</h2>
+          <div className="sub">敏感项改动已生成负责人审批卡，进咨询业务负责人的“我的任务”；批准前旧值继续生效。</div>
           <table className="tbl">
-            <thead><tr><th>版本</th><th>改动</th><th>理由</th><th>发起人</th><th>操作</th></tr></thead>
+            <thead><tr><th>版本</th><th>改动</th><th>理由</th><th>发起人</th></tr></thead>
             <tbody>
-              {pending.map((v) => {
-                const ok = canDecide(v, me);
-                const tip = ok ? "" : "发起人本人不能确认或驳回";
-                return (
-                  <tr key={v.id}>
-                    <td>{versionTitle(v)}</td>
-                    <td><Items items={v.items} /></td>
-                    <td>{v.reason}</td>
-                    <td>{v.requested_by}</td>
-                    <td className="row" style={{ gap: 6 }}>
-                      <button type="button" className="btn sm" disabled={busy || !ok} title={tip}
-                        onClick={() => act(() => api.runtimeDecide(v.id, true), `版本 ${v.id} 已确认生效`)}>确认</button>
-                      <button type="button" className="btn sm" disabled={busy || !ok} title={tip}
-                        onClick={() => act(() => api.runtimeDecide(v.id, false), `版本 ${v.id} 已驳回`)}>驳回</button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {pending.map((v) => (
+                <tr key={v.id}>
+                  <td>{versionTitle(v)}</td>
+                  <td><Items items={v.items} /></td>
+                  <td>{v.reason}</td>
+                  <td>{v.requested_by}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </section>
@@ -124,17 +114,18 @@ export default function RuntimeConfig() {
         <section className="pnl pad" aria-label="运行层配置">
           <h2 className="h2">运行层配置</h2>
           <table className="tbl">
-            <thead><tr><th>配置项</th><th>当前值</th><th>来源</th><th>新值</th></tr></thead>
+            <thead><tr><th>配置项</th><th>说明</th><th>当前值</th><th>来源</th><th>新值</th></tr></thead>
             <tbody>
               {items.map((it) => (
                 <tr key={it.key}>
-                  <td className="mono">{it.key} {it.confirm && <span className="chip c-a">须确认</span>}</td>
+                  <td title={it.key}>{it.label || it.key} {it.confirm && <span className="chip c-a">须确认</span>}</td>
+                  <td className="sub">{it.desc}{it.range ? `（${it.range}）` : ""}</td>
                   <td className="mono">{valueText(it.value)}</td>
                   <td>{it.source}</td>
                   <td>
                     <ValueInput item={it} draft={drafts[it.key]}
                       onChange={(t) => setDrafts((d) => ({ ...d, [it.key]: t }))} />
-                    {errors[it.key] && <span className="sub" style={{ color: "var(--crim)" }}>{errors[it.key]}</span>}
+                    {errors[it.key] && <span className="sub err">{errors[it.key]}</span>}
                   </td>
                 </tr>
               ))}
@@ -166,14 +157,14 @@ export default function RuntimeConfig() {
             </select>
             <button type="button" className="btn" disabled={busy || rollbackTo === "" || !reason.trim()}
               title={reason.trim() ? "" : "先在上方填写理由"}
-              onClick={() => {
+              onClick={async () => {
                 const to = Number(rollbackTo);
                 const what = to === 0 ? "全部恢复 .env" : `回滚到版本 ${to}`;
-                if (window.confirm(`确定${what}？`)) act(() => api.runtimeRollback(reason.trim(), to), "回滚已提交");
+                if (await askConfirm(`确定${what}？`)) act(() => api.runtimeRollback(reason.trim(), to), "回滚已提交");
               }}>回滚</button>
           </div>
         </div>
-        {versions.length === 0 ? <div className="sub">还没有改动，全部取 .env。</div> : (
+        {versions.length === 0 ? <EmptyState title="还没有改动，全部取 .env">在上方改值、写理由并提交审批。</EmptyState> : (
           <table className="tbl">
             <thead><tr><th>版本</th><th>状态</th><th>改动</th><th>理由</th><th>发起 / 决定</th><th>时间</th></tr></thead>
             <tbody>

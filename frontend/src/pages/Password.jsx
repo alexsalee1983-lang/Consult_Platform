@@ -77,9 +77,9 @@ export default function Password() {
             <span>再输入一次新口令</span>
             <input type="password" autoComplete="new-password" value={form.again} onChange={set("again")} required />
           </label>
-          {mismatch && <div className="sub" style={{ color: "var(--crim)" }}>两次输入的新口令不一致</div>}
+          {mismatch && <div className="sub err">两次输入的新口令不一致</div>}
           {error && <div className="err" role="alert">{error}</div>}
-          {done && <div role="status" style={{ color: "var(--ok)" }}>口令已修改。其他设备上的登录已失效，需要重新登录。</div>}
+          {done && <div role="status" className="ok-msg">口令已修改。其他设备上的登录已失效，需要重新登录。</div>}
           <div className="row">
             <button className="btnp" type="submit" disabled={!ready || busy} style={{ height: 36 }}>
               {busy ? "正在修改……" : "修改口令"}

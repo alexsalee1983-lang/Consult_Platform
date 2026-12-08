@@ -1,7 +1,8 @@
 """三期 B17②“我的任务”接口（规则见 app/project/my_tasks.py）。业务角色可用。
 
-GET  /api/my-tasks          各类待办合一（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
+GET  /api/my-tasks          各类待办合一（业务角色；六期 #922 起系统管理员也可，只有“网关排队”卡）（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
                             排序值 = 紧迫度 ÷ 预估工时（项目、知识同一口径），超出每日额度的折叠
+GET  /api/my-tasks/meetings  六期 A174：本周客户会（本人所在项目、主计划会议节点预计日落在本周），点项进对应会议节点
 GET  /api/my-tasks/group    五期 A64③“全组”：知识侧待办的全组表（派给谁、等了几天），只给知识专家 / 知识管理员
 POST /api/my-tasks/return   退回一项（记退回事件、排队由 Agent 重写）；不在本人待办里的 404
 POST /api/my-tasks/trade    #791：负责人对“排不上，需取舍”卡做决定（加人 / 延期 / 放弃该章）；只给咨询业务负责人
@@ -13,13 +14,15 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
+from ..core.permissions import (BUSINESS_ROLES, KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, SYS_ADMIN, require_any,
+                                require_business)
 from ..models import User
 from ..project import capacity_trade as ct
 from ..project import my_tasks as mt
+from ..project import pm_line
 from ..services import guard
 
-router = APIRouter(prefix="/api/my-tasks", tags=["my-tasks"], dependencies=[Depends(require_business)])
+router = APIRouter(prefix="/api/my-tasks", tags=["my-tasks"])
 
 
 class FieldOut(BaseModel):
@@ -66,6 +69,7 @@ class TaskOut(BaseModel):
     card: list[CardItem] = []  # 知识任务卡固定 5 项
     count: int = 1             # 五期 A93：同批次知识待办聚合，一张卡代表几条
     batch: str = ""
+    refs: list[int] = []       # 六期 A173：这张卡代表的各条 ref_id（单条卡即自身）
 
 
 class KindOut(BaseModel):
@@ -125,7 +129,7 @@ class ReturnOut(BaseModel):
     job_id: int | None
 
 
-@router.get("", response_model=MyTasksOut)
+@router.get("", response_model=MyTasksOut, dependencies=[Depends(require_any(*BUSINESS_ROLES, SYS_ADMIN))])
 def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) -> MyTasksOut:
     s = mt.summary(db, user)
     tasks = [TaskOut(kind=t.kind, ref_id=t.ref_id, title=t.title, link=t.link, project_code=t.project_code,
@@ -134,7 +138,8 @@ def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) 
                      fields=[FieldOut(**f) for f in t.fields], situation=t.situation, supplement=t.supplement,
                      action=t.action, impact_text=t.impact_text, minutes=t.minutes, layer=t.layer, group=t.group,
                      domain=t.domain, priority=t.priority, know_type=t.know_type,
-                     card=[CardItem(**x) for x in t.card()], count=t.count, batch=t.batch) for t in s["tasks"]]
+                     card=[CardItem(**x) for x in t.card()], count=t.count, batch=t.batch,
+                     refs=list(t.refs) or [t.ref_id]) for t in s["tasks"]]
     return MyTasksOut(quota=s["quota"], folded=s["folded"], weights=s["weights"],
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
@@ -153,7 +158,7 @@ def group_tasks(db: Session = Depends(get_db)) -> GroupOut:
     return GroupOut(rows=rows, kinds=kinds)
 
 
-@router.post("/return", response_model=ReturnOut, status_code=202)
+@router.post("/return", response_model=ReturnOut, status_code=202, dependencies=[Depends(require_business)])
 def return_task(body: ReturnIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> ReturnOut:
     if guard.check(body.reason).blocked:
         audit.record(db, actor=user.username, action="tasks.return", result="blocked", kind=body.kind,
@@ -187,3 +192,9 @@ def trade(body: TradeIn, db: Session = Depends(get_db), user: User = Depends(cur
     audit.record(db, actor=user.username, action="tasks.trade", result="ok", kind=ct.KIND, ref_id=body.expert_id,
                  choice=body.choice)
     return TradeOut(id=row.id, choice=ct.CHOICES[body.choice])
+
+
+@router.get("/meetings")
+def week_meetings(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A174：本周客户会（跨项目，只列本人所在项目；规则见 app/project/pm_line.week_meetings）。"""
+    return pm_line.week_meetings(db, user)

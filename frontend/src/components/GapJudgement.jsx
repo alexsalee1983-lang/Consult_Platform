@@ -29,7 +29,7 @@ function Item({ code, x, onDone }) {
         <span className="row" style={{ gap: 6 }}>
           <span className="chip c-n">初判：{x.conclusion_label}{x.score != null ? `（${x.score}）` : ""}</span>
           {x.reason_labels.map((r) => <span key={r} className="chip c-a">{r}</span>)}
-          {x.pending_check && <span className="chip c-r">待核对</span>}
+          {x.pending_check && <span className="chip c-a">待核对</span>}
         </span>
       </div>
       <div className="sub">{x.reason_text}</div>
@@ -39,7 +39,7 @@ function Item({ code, x, onDone }) {
         ))}
         <button className="btn sm" disabled={busy} onClick={() => send({ action: "evidence" })}>再补证</button>
       </div>
-      {error && <div className="sub" role="alert" style={{ color: "var(--crim)" }}>{error}</div>}
+      {error && <div className="sub err" role="alert">{error}</div>}
     </li>
   );
 }
@@ -79,7 +79,7 @@ export default function GapJudgement({ code }) {
         ? <div className="sub">{all ? "没有评估项" : "没有需要你看的评估项，其余已按程序初判"}</div>
         : <ul className="list">{v.items.map((x) => <Item key={x.fid} code={code} x={x} onDone={load} />)}</ul>}
       <details>
-        <summary>发现卡 {v.cards.length} 张（不符合 / 部分符合，与 D4 发现表一致）</summary>
+        <summary>发现卡 {v.cards.length} 张（不符合 / 部分符合，与差距分析报告发现表一致）</summary>
         <ul className="list">
           {v.cards.map((k) => (
             <li key={k.fid} className="card" aria-label={`发现卡 ${k.fid}`}>
@@ -95,7 +95,7 @@ export default function GapJudgement({ code }) {
             </li>
           ))}
         </ul>
-        <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/deliverables/D4`}>去 D4 发现表</Link>
+        <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/deliverables/D4`}>去差距分析报告发现表</Link>
       </details>
     </section>
   );

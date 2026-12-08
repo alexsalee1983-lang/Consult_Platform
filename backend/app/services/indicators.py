@@ -200,6 +200,16 @@ def _runs(db: Session, start: datetime, end: datetime) -> dict[str, int]:
             "runs": n(runs), "runs_failed": n(runs.where(AgentRun.status == "failed"))}
 
 
+def _archive_indicator(db: Session, end: datetime) -> Indicator:
+    """六期 B80（X23）：180 天零引用的归档候选数，不判红绿，知识管理员按批确认。"""
+    from ..kb import cite_archive
+
+    s = cite_archive.summary(db, end)
+    return Indicator("archive_candidates", "知识", "归档候选数",
+                     f"已发布、建条满 {s['days']} 天且近 {s['days']} 天零引用、尚未归档的条目数；归档只退出检索默认结果",
+                     "不判红绿", s["candidates"], "条", detail={"archived": s["archived"]})
+
+
 def compute(db: Session, start: datetime, end: datetime, project_ids: list[int] | None = None) -> dict:
     """project_ids 只给测试用（限定项目）；知识区指标不按项目分。"""
     signed = _signed(db, start, end, project_ids)
@@ -251,6 +261,7 @@ def compute(db: Session, start: datetime, end: datetime, project_ids: list[int] 
         Indicator("effective_citations", "知识", "有效引用数",
                   "签署交付件引用、仍在用且现行版本没有复查不通过的知识条目数（去重）", "趋势",
                   _effective(db, set().union(*(s.kb_refs for s in signed)) if signed else set()), "条"),
+        _archive_indicator(db, end),
         Indicator("expert_on_time", "专家", "派单按时完成率", "专家派单按时完成占比", "趋势",
                   status="na", note="专家派单功能上线后出数"),
         Indicator("auto_publish_rate", "知识", "自动发布率", "窗内发布的知识版本中，平台核验或知识审核 Agent 自动发布的占比",

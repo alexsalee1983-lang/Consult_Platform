@@ -20,6 +20,7 @@ from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import deliverables as dsvc
 from ..project import multifile as svc
+from ..project.node_names import file_label
 from ..services import storage
 
 router = APIRouter(prefix="/api/projects", tags=["deliverable-files"], dependencies=[Depends(require_business)])
@@ -93,7 +94,7 @@ def export_download(code: str, dcode: str, job_id: int, db: Session = Depends(ge
         data = storage.get("project", svc.export_key(p, d.code, j.id))
     except storage.StorageError as e:
         raise HTTPException(404, "导出文件已不存在") from e
-    name = f"{p.code}-{d.code}-全部文件.zip"
+    name = f"{p.code}-{file_label(d.code, d.title)}-全部文件.zip"
     return Response(data, media_type="application/zip", headers={
-        "Content-Disposition": f"attachment; filename=\"{p.code}-{d.code}-files.zip\"; filename*=UTF-8''{quote(name)}",
+        "Content-Disposition": f"attachment; filename=\"{p.code}-files.zip\"; filename*=UTF-8''{quote(name)}",
         "Cache-Control": "no-store"})

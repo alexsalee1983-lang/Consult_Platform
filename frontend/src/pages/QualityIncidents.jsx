@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { LOADING_TEXT, Loading, TopBar } from "../components/common.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { Legend, Ring } from "../components/charts.jsx";
 import { levelBoxes, rootCauses, stepProgress } from "../indicatorsBoard.js";
 import KbPoison from "./KbPoison.jsx";
@@ -9,6 +10,7 @@ import {
   ACTIONS, CATEGORIES, LEVELS, LEVEL_CLS, NOTE_MAX, REF_KINDS, ROOT_CAUSES, STEPS, STEP_LABEL,
   dueText, eventPayload, nextStep, rollbackVersions, statusLabel, validateEvent, versionLabel,
 } from "../qualityIncidents.js";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // AI 质量事件台账与处置（四期 F3②）：只给咨询业务负责人。描述与处置说明只记长度和摘要哈希，页面不回显原文。
 // 六期 A143（示意 54）：投毒处置并入为页签（/kb/poison 路由保留）；P1～P3 未关闭计数带遏制倒计时、近 90 天根因环形、
@@ -86,7 +88,7 @@ function AgentRollback({ agent, version, onChange }) {
   }, [agent]);
   useEffect(() => { loadH(); }, [loadH]);
   const unpin = async () => {
-    if (!window.confirm(`确定撤销 ${agent} 的回滚、恢复仓库当前版本？`)) return;
+    if (!(await askConfirm(`确定撤销 ${agent} 的回滚、恢复仓库当前版本？`))) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -111,7 +113,7 @@ function AgentRollback({ agent, version, onChange }) {
         </select>
         {agent && (
           <select className="inp" aria-label="回滚到版本" value={version} onChange={(e) => onChange({ agent, version: e.target.value })}>
-            <option value="">{h ? (targets.length ? "选目标版本" : "版本库里没有可回滚的旧版本") : "加载中…"}</option>
+            <option value="">{h ? (targets.length ? "选目标版本" : "版本库里没有可回滚的旧版本") : LOADING_TEXT}</option>
             {targets.map((x) => <option key={x.version} value={x.version}>{versionLabel(x, h)}</option>)}
           </select>
         )}
@@ -147,7 +149,7 @@ function EventForm({ inc, onDone }) {
   const submit = async () => {
     const msg = validateEvent(f);
     if (msg) return setError(msg);
-    if (f.step === "review" && !window.confirm("复盘关闭后不能再追加处置，确定关闭？")) return;
+    if (f.step === "review" && !(await askConfirm({ title: "确定复盘关闭？", risk: "复盘关闭后不能再追加处置。" }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -209,12 +211,12 @@ function Detail({ id, onChanged }) {
   }, [id]);
   useEffect(() => { setD(null); load(); }, [load]);
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
-  if (!d) return <section className="pnl pad sub">加载中…</section>;
+  if (!d) return <Loading />;
   return (
     <section className="pnl pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <b>事件 {d.no || `#${d.id}`}</b>
-        <span className="chip c-v">{d.category_label || CATEGORIES[d.category] || d.category}</span>
+        <span className="chip c-n">{d.category_label || CATEGORIES[d.category] || d.category}</span>
         {d.level ? <span className={`chip ${LEVEL_CLS[d.level]}`}>{d.level}</span> : <span className="chip c-n">未分级</span>}
         <span className={`chip ${d.status === "closed" ? "c-g" : "c-a"}`}>{statusLabel(d.status)}</span>
         <span className={`chip ${d.overdue ? "c-r" : "c-n"}`}>{dueText(d)}</span>
@@ -229,7 +231,7 @@ function Detail({ id, onChanged }) {
         {d.impact?.length ? d.impact.map((x) => (
           <Link key={`${x.project}/${x.deliverable}`} className="mono" style={{ marginRight: 12 }}
             to={`/project/${encodeURIComponent(x.project)}/deliverables/${encodeURIComponent(x.deliverable)}`}>
-            {x.project}/{x.deliverable}
+            {x.project} · {delivName(x.deliverable)}
           </Link>
         )) : <span className="sub">没有查到受影响的交付件</span>}
       </div>
@@ -280,7 +282,7 @@ function Incidents({ initialId }) {
         </select>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
-      {!data && !error && <section className="pnl pad sub">加载中…</section>}
+      {!data && !error && <Loading />}
       {data && (
         <section className="pnl pad">
           {items.length === 0 ? <div className="sub">没有符合条件的事件</div> : (

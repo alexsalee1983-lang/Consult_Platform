@@ -185,6 +185,7 @@ def test_export_all_zip(proj, model, monkeypatch):  # noqa: F811
     monkeypatch.setattr(storage, "enabled", lambda: True)
     monkeypatch.setattr(storage, "put", lambda area, key, data, ct="": objs.__setitem__(f"{area}:{key}", data))
     monkeypatch.setattr(storage, "get", lambda area, key: objs[f"{area}:{key}"])
+    monkeypatch.setattr(storage, "stat", lambda area, key: True if f"{area}:{key}" in objs else None)  # A168 查客户/公司模板
     assert c.post(f"/api/projects/{code}/deliverables/D6/files/export").status_code == 409   # 还没起草
     model.replies["交付链第 6 步"] = D6_REPLY
     _start(code, user[0])
@@ -198,6 +199,7 @@ def test_export_all_zip(proj, model, monkeypatch):  # noqa: F811
     assert f"project:{code}/exports/D6-files-{jid}.zip" in objs
     r = c.get(f"/api/projects/{code}/deliverables/D6/files/export/{jid}/download")
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert "%E2%91%AF" in r.headers["content-disposition"] and "-D6-" not in r.headers["content-disposition"]  # ⑯，#920
     names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
     assert len([n for n in names if n.endswith(".docx")]) == 12 and "清单.txt" in names
     assert any("安全运营管理办法" in n and n.endswith("-草稿.docx") for n in names)

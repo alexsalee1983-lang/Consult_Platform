@@ -1,7 +1,7 @@
 // 六期 A90、A91：交付件章节与项目页的知识可写标识（后端 app/project/kb_writable.py，B70 对账三态）。
 // 章节：可写不标；把握不大 = 琥珀提示；⛔不能写 = 猩红，质量门禁要求项目经理写理由驳回；需求未定义（灰）不标。
 
-export const SECTION_CHIP = { weak: ["c-a", "知识把握不大"], blocked: ["c-r", "知识⛔不能写"] };
+export const SECTION_CHIP = { weak: ["c-a", "知识勉强"], blocked: ["c-r", "知识不能写"] };
 
 export function sectionMark(view, seq) {
   const s = view?.sections?.find((x) => x.seq === seq);
@@ -22,10 +22,21 @@ export function kbLineText(line) {
   return `${kb} · 客户资料：${line.client_missing} 项未到`;
 }
 
+// 点开到健康总览：带本项目产品、行业、地域，cell=产品:控制域 直接打开不能写的章最多的格子状态抽屉（后端 focus_cell）
 export function kbLineLink(line) {
   const q = new URLSearchParams({ product: line.product });
   if (line.industry) q.set("industry", line.industry);
+  if (line.region) q.set("region", line.region);
+  if (line.cell) q.set("cell", line.cell);
   return `/kb/health?${q}`;
+}
+
+// A91：本项目知识可写率（项目实际行业 × 地域，B70 对账）；需求未定义或算不出时不显示
+const RATE_COLOR = { ok: "var(--ok)", amber: "var(--amber)", crim: "var(--crim)" };
+export function kbLineRate(line) {
+  if (!line?.defined || line.rate === null || line.rate === undefined) return null;
+  const tone = line.rate >= 80 ? "ok" : line.rate >= 50 ? "amber" : "crim";   // 同 kbHealth.rateTone
+  return { pct: line.rate, color: RATE_COLOR[tone], text: `知识可写率 ${line.rate}%` };
 }
 
 // 六期 A101 知识预检：缺口推入导入计划的回显（后端 app/project/kb_precheck.py）
@@ -48,5 +59,5 @@ export function tradeoffText(pre) {
     ? `预计 ${t.expected_by} 补齐${t.late ? `（晚于需要日期 ${pre.need_by}）` : ""}`
     : "补齐日期未排";
   const und = t.expected_by && t.undated ? `，另 ${t.undated} 项未排期` : "";
-  return `${rate}⛔ ${t.blocked} 章不能写 · ${eta}${und}`;
+  return `${rate}${t.blocked} 章不能写 · ${eta}${und}`;
 }

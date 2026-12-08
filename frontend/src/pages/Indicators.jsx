@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
 import { Legend, Ring, Spark } from "../components/charts.jsx";
 import { autoShares, byKey, naList, northConclusion, redLights } from "../indicatorsBoard.js";
 
@@ -280,7 +280,7 @@ export default function Indicators() {
         <span className="sub">按时间窗现算，只有数字和口径，不含项目代号和内容</span>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
-      {!data && !error && <section className="pnl pad sub">加载中…</section>}
+      {!data && !error && <Loading />}
       {data && (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.7fr) minmax(0, 1fr)", gap: 12 }}>

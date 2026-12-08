@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
 import { Steps } from "./NewProject.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 四期 A32：合同要点卡（含授权台账），放在“输入”页最上面；新建项目第二、三步也在这里做。
 // 规则见 app/project/intake.py：字段状态四选一；已核对的卡不改（补充协议或合同到达上传出新版本）；
 // 附件一、附件三（严格档附件二）签署前客户资料一律拒收。只放人要做的事（负责人 11-27），后台抽取不展示过程。
-const STATE_CLS = { verified: "c-g", unstated: "c-n", clarify: "c-a", extra: "c-v" };
+const STATE_CLS = { verified: "c-g", unstated: "c-n", clarify: "c-a", extra: "c-c" };
 const UPLOAD_KINDS = ["contract", "supplement", "award", "letter", "proposal", "presales", "email"];
 
 // 六期 A100：抽取带入的字段显示“已带入，来源合同第 n 条，可改”
@@ -227,7 +228,7 @@ export function ContractOutputs({ st }) {
             <thead><tr><th>交付件</th><th>阶段</th><th>周次</th><th>起草日</th><th>完成日</th></tr></thead>
             <tbody>
               {plan.rows.map((r) => (
-                <tr key={r.code}><td>{r.code} {r.title}</td><td>{r.stage}</td><td>{r.weeks}</td><td className="mono">{r.draft_on}</td><td className="mono">{r.due_on}</td></tr>
+                <tr key={r.code}><td>{delivName(r.code, r.title)}</td><td>{r.stage}</td><td>{r.weeks}</td><td className="mono">{r.draft_on}</td><td className="mono">{r.due_on}</td></tr>
               ))}
             </tbody>
           </table>

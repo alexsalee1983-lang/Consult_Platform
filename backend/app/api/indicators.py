@@ -45,7 +45,7 @@ def get_drift(weeks: int = Query(8, ge=1, le=52), db: Session = Depends(get_db),
               user: User = Depends(current_user)) -> dict:
     """四期 A31 ⑩：判断数据埋点关闭时的按周漂移指标（确认卡推荐率、评审阻断数、改稿幅度分桶），无正文。"""
     if PROJECT_LEAD not in roles_of(db, user.id):
-        raise HTTPException(403, "指标看板只给项目负责人")
+        raise HTTPException(403, "指标看板只给咨询业务负责人")
     end = datetime.now(timezone.utc)
     return {"weeks_n": weeks, **indicators_drift.weekly(db, end - timedelta(days=7 * weeks), end)}
 

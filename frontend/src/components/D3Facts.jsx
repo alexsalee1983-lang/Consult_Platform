@@ -1,6 +1,6 @@
 // 五期 A60：D3 事实清单页的事实确认（从调研助手移来）。只放人要做的事：待你定的事实（确认或标待补证）、
 // 补证回来的事实确认、自动确认事实的抽检。合并、自动确认在后台，不展示。
-// 待补证不影响 D3 签署；D4 引用到待补证事实的发现自动标“把握不大”。
+// 待补证不影响 D3 签署；D4 引用到待补证事实的发现自动标“勉强”。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 
@@ -53,14 +53,14 @@ export default function D3Facts({ code, tick }) {
         <div key={f.id} className="row" style={{ flexWrap: "wrap" }}>
           <span className="mono sub">{f.qid}</span>
           <span className="sub">{f.respondent_role}：{f.label}</span>
-          {f.conflict && <span className="chip c-r">跨角色矛盾</span>}
+          {f.conflict && <span className="chip c-a">跨角色矛盾</span>}
           {confirmRow(f)}
           <button className="btn sm" disabled={busy} onClick={() => run(() => api.needEvidence(code, f.id))}>向客户要补证</button>
         </div>
       ))}
       {waiting.length > 0 && (
         <>
-          <span className="sub">待补证不影响 D3 签署；D4 引用到的发现自动标“把握不大”，补证回来后在这里确认。</span>
+          <span className="sub">待补证不影响调研事实清单签署；差距分析报告引用到的发现自动标“勉强”，补证回来后在这里确认。</span>
           {waiting.map((f) => (
             <div key={f.id} className="row" style={{ flexWrap: "wrap" }}>
               <span className="mono sub">{f.qid}</span>

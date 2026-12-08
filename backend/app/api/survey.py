@@ -56,6 +56,7 @@ from ..project import agenda as agenda_svc
 from ..project import d2pack
 from ..project import d3_confirm as d3c
 from ..project import interview_plan as iplan
+from ..project.node_names import file_label
 from ..project import onsite
 from ..project import survey as svc
 
@@ -654,9 +655,9 @@ def d3_confirm_export(code: str, db: Session = Depends(get_db), user: User = Dep
         m, data = d3c.export_xlsx(db, user, p)
     except svc.SurveyError as e:
         _raise(e)
-    name = f"{p.code}-D3事实清单-客户确认版-第{m.id}轮.xlsx"
+    name = f"{p.code}-{file_label('D3', '调研事实清单')}-客户确认版-第{m.id}轮.xlsx"
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f"attachment; filename=\"{p.code}-D3-confirm.xlsx\"; "
+                    headers={"Content-Disposition": f"attachment; filename=\"{p.code}-confirm.xlsx\"; "
                                                     f"filename*=UTF-8''{quote(name)}"})
 
 
