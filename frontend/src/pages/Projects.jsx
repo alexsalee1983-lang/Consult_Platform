@@ -62,6 +62,8 @@ export default function Projects() {
   return (
     <>
       <PageHeader cap={`交付 · ${projects.length} 个进行中项目`} title="我的项目">
+        {/* 六期 A139：左栏不再单列项目总览；A140 改成页内“项目列表 / 项目总览”页签前，负责人先从这里进 */}
+        {lead && <Link className="btn" to="/portfolio">项目总览</Link>}
         {lead
           ? <button className="btnp" disabled={creating} onClick={() => setCreating(true)}>＋ 新建项目</button>
           : <button className="btnp" disabled title="立项需要“咨询业务负责人”角色">＋ 新建项目</button>}

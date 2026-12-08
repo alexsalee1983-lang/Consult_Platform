@@ -63,7 +63,7 @@ test("运行与审计按角色列页面", () => {
   expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源与采集"]);
 });
 
-test("A95 侧栏按总成 2.1 角色表：知识中心只留健康总览、投料箱；审批队列、专家工作台不再单列", async () => {
+test("A95/A139 侧栏按总成 2.1 角色表：审批队列、专家工作台不再单列；左栏 v3 知识中心 4 项按角色", async () => {
   const links = async (r) => {
     roles = r;
     const c = await render(<Sidebar />);
@@ -74,18 +74,19 @@ test("A95 侧栏按总成 2.1 角色表：知识中心只留健康总览、投�
   };
   const has = (ls, label, href) => ls.some(([t, h]) => t.includes(label) && h === href);
   const gone = (ls) => !ls.some(([t, h]) => /审批队列|专家工作台|知识地图|就绪度看板|规划与规则|知识检索/.test(t) || h === "/kb/review" || h === "/kb/bench");
-  // 顾问：我的任务、我的项目、健康总览（只读，六期 A170）、投料箱；不见缺口与补齐、运行与审计
+  // 顾问：我的任务、我的项目、知识全景、健康总览（只读，六期 A170）、投料箱；不见缺口与补齐、系统块（A139 取消“运行与审计”中转）
   let ls = await links(["consultant"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "我的任务", "/my-tasks") && has(ls, "我的项目", "/projects") && has(ls, "投料箱", "/kb/intake")).toBe(true);
-  expect(has(ls, "健康总览", "/kb/health")).toBe(true);
+  expect(has(ls, "知识全景", "/kb/panorama") && has(ls, "健康总览", "/kb/health")).toBe(true);
   expect(has(ls, "缺口与补齐", "/kb/gaps") || ls.some(([t]) => t.includes("运行与审计"))).toBe(false);
-  // 项目负责人：多项目总览、资料删除、健康总览、运行与审计
+  // 项目负责人：健康总览、缺口与补齐、指标看板、质量事件；项目总览不再进左栏（A139，A140 做成页内页签）
   ls = await links(["consultant", "project_lead"]);
   expect(gone(ls)).toBe(true);
-  expect(has(ls, "项目总览", "/portfolio") && has(ls, "健康总览", "/kb/health")).toBe(true);
-  expect(ls.some(([t]) => t.includes("运行与审计"))).toBe(true);
-  // 知识专家：我的任务、健康总览（只读）、缺口与补齐、投料箱；无项目交付
+  expect(has(ls, "健康总览", "/kb/health") && has(ls, "缺口与补齐", "/kb/gaps")).toBe(true);
+  expect(has(ls, "指标看板", "/indicators") && has(ls, "质量事件", "/quality-incidents")).toBe(true);
+  expect(ls.some(([t]) => /运行与审计|项目总览/.test(t))).toBe(false);
+  // 知识专家：我的任务、知识全景、健康总览（只读）、缺口与补齐、投料箱；无项目交付
   ls = await links(["knowledge_expert"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "投料箱", "/kb/intake") && has(ls, "健康总览", "/kb/health") && has(ls, "缺口与补齐", "/kb/gaps")).toBe(true);
