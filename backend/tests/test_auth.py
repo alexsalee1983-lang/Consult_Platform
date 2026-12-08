@@ -418,6 +418,9 @@ PROTECTED = [
     ("POST", "/api/kb/health/trial/1"),
     ("GET", "/api/kb/health/golden"),           # 六期 B61
     ("POST", "/api/kb/health/golden/1"),
+    ("GET", "/api/kb/health/month-plan"),       # 六期 B50
+    ("POST", "/api/kb/health/month-plan/priority"),
+    ("GET", "/api/kb/health/month-plan/outcome"),
     ("GET", "/api/projects/BANK-A/kb-feedback"),
     ("POST", "/api/projects/BANK-A/kb-feedback"),
     ("GET", "/api/kb-usage"),

@@ -534,6 +534,10 @@ MATRIX = [
     (("POST", "/api/kb/signoff/domains", {"items": []}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/calibration", None),       (403, 403, 403, 403, 403)),   # 六期 B73：知识管理员、知识专家
     (("POST", "/api/kb/health/calibration/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
+    (("GET", "/api/kb/health/month-plan", None),        (200, 200, 403, 403, 403)),   # 六期 B50：业务角色只读
+    (("GET", "/api/kb/health/month-plan/outcome", None), (200, 200, 403, 403, 403)),
+    (("POST", "/api/kb/health/month-plan/priority", {"gap_id": 1, "rank": 1, "reason": "先补这条"}),
+     (403, 403, 403, 403, 403)),   # 调优先级只限知识管理员，须写理由
     (("GET", "/api/kb/health/trial", None),             (403, 403, 403, 403, 403)),   # 六期 B57：同健康总览
     (("POST", "/api/kb/health/trial/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限咨询业务负责人
     (("GET", "/api/kb/health/golden", None),            (403, 403, 403, 403, 403)),   # 六期 B61：知识管理员、知识专家
