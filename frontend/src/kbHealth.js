@@ -24,7 +24,7 @@ export function cellTitle(product, domain, counts) {
 }
 
 // 原因只有三种（没有 / 过时 / 不可信），“即将生效”算勉强、单列
-export const REASONS = { missing: "没有", stale: "过时", untrusted: "不可信", upcoming: "即将生效" };
+export const REASONS = { missing: "没有", stale: "过时", untrusted: "不可信", notfound: "找不到", upcoming: "即将生效" };
 
 export function reasonText(reasons) {
   const r = reasons || {};
