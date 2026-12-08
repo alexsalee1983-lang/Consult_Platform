@@ -18,14 +18,12 @@ import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中
 // 每行八步进度条；遏制超时进“我的任务”（后端 incident_contain 卡）。八步、回滚、只追加都不变。
 const STATUS_FILTER = [["", "全部"], ["open", "未关闭"], ["closed", "已关闭"]];
 const RC_COLORS = ["var(--cyan)", "var(--amber)", "var(--crim)", "var(--tx2)", "var(--tx3)"];   // 根因待定恒为最后一色
-const STEP_BG = { d: "var(--ok)", c: "var(--cyan)", late: "var(--crim)", "": "var(--s3)" };
 
 function Steps({ inc }) {
   return (
-    <span style={{ display: "inline-flex", gap: 3, verticalAlign: "middle" }} aria-label="八步进度">
+    <span className="steps" aria-label="八步进度">
       {stepProgress(inc).map((k, i) => (
-        <i key={STEPS[i].key} title={STEPS[i].label} data-step={k || "todo"}
-          style={{ width: 16, height: 6, borderRadius: 3, background: STEP_BG[k] }} />
+        <i key={STEPS[i].key} title={STEPS[i].label} data-step={k || "todo"} />
       ))}
     </span>
   );
@@ -36,20 +34,18 @@ function Board({ items }) {
   const rc = rootCauses(items);
   const parts = rc.parts.map((p, i) => ({ ...p, color: p.label === "根因待定" ? RC_COLORS[4] : RC_COLORS[i] }));
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr)) minmax(0, 2.2fr)", gap: 12 }}>
+    <div className="qi-board">
       {boxes.map((b) => (
-        <div key={b.level} className="pnl pad" data-level={b.level}
-          style={b.hot && b.level === "P1" ? { borderColor: "var(--crim)", background: "var(--crim-d)" } : undefined}>
-          <b className="mono" style={{ fontSize: 34, lineHeight: 1.1, display: "block",
-            color: b.hot ? "var(--crim)" : "var(--tx)" }}>{b.n}</b>
-          <span style={{ color: "var(--tx2)" }}>{b.level} 未关闭</span>
-          <div className="sub" style={{ color: b.hot ? "var(--crim)" : undefined }}>{b.hint}</div>
+        <div key={b.level} className={`pnl pad qi-box${b.hot ? " hot" : ""}`} data-level={b.level}>
+          <b className="mono qi-n">{b.n}</b>
+          <span className="tx2">{b.level} 未关闭</span>
+          <div className="sub">{b.hint}</div>
         </div>
       ))}
       <div className="pnl pad" aria-label="近 90 天根因">
         <b>近 90 天根因</b> <span className="sub">— {rc.total} 起</span>
         {rc.total ? (
-          <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 6 }}>
+          <div className="row g12 mt6">
             <Ring parts={parts} size={96} center={rc.total} label="近 90 天根因分布" />
             <Legend parts={parts} />
           </div>
@@ -333,7 +329,7 @@ export default function QualityIncidents() {
         <button type="button" role="tab" aria-selected={tab === "incidents"} className={tab === "incidents" ? "on" : undefined}
           onClick={() => go("incidents")}>质量事件</button>
         <button type="button" role="tab" aria-selected={tab === "poison"} className={tab === "poison" ? "on" : undefined}
-          onClick={() => go("poison")}>投毒处置{poisonOpen > 0 && <span className="chip c-a" style={{ marginLeft: 6 }}>{poisonOpen}</span>}</button>
+          onClick={() => go("poison")}>投毒处置{poisonOpen > 0 && <span className="chip c-a ml6">{poisonOpen}</span>}</button>
       </div>
       {tab === "poison" ? <KbPoison embedded /> : <Incidents initialId={Number(params.get("id")) || null} />}
     </div>

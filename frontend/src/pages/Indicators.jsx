@@ -5,6 +5,7 @@ import { Loading } from "../components/common.jsx";
 import { Legend, Ring, Spark } from "../components/charts.jsx";
 import { autoShares, byKey, naList, northConclusion, redLights } from "../indicatorsBoard.js";
 import { PageHeader } from "../components/kit.jsx";
+import RelLink from "../components/RelLink.jsx";
 
 // 指标看板（三期 F2① 起；六期 A143 改成一屏经营盘，示意 54）：北极星累计线、三条红线灯、质量 / 效率 / 知识 / 自动化四格，
 // v4.0 验收口径、自动化验收、卡片统计、每项口径收进默认收起的“验收与口径”。
@@ -127,6 +128,7 @@ function Basis({ metrics }) {
   return (
     <section className="pnl pad" aria-label="每项指标口径">
       <h2 className="h2">每项指标口径</h2>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead>
           <tr><th>类</th><th>指标</th><th>数值</th><th>目标</th><th>状态</th><th>口径与说明</th></tr>
@@ -148,48 +150,45 @@ function Basis({ metrics }) {
           })}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
 
-const card = { display: "flex", flexDirection: "column", gap: 6, minWidth: 0 };
-const LIGHT = { ok: "var(--ok)", bad: "var(--crim)", na: "var(--tx3)" };
 
 function North({ m, prev, days, series }) {
   return (
-    <section className="pnl pad" style={card} aria-label="北极星">
+    <section className="pnl pad ind-card" aria-label="北极星">
       <div><b>北极星 · 合格交付件数</b> <span className="sub">— 签署、门禁一次通过、来源全部核对得上、无编造条款号</span></div>
-      <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-        <div style={{ minWidth: 110 }}>
-          <b className="mono" style={{ fontSize: 40, lineHeight: 1, display: "block" }}>{m?.value ?? 0}</b>
+      <div className="row g14">
+        <div className="ind-north">
+          <b className="mono ind-big">{m?.value ?? 0}</b>
           <span className="sub">近 {days} 天累计 · 上一窗口 {prev}</span>
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}><Spark values={series?.qualified_cum || []} w={560} h={90} label="合格交付件累计线" /></div>
+        <div className="f1 mw0"><Spark values={series?.qualified_cum || []} w={560} h={90} label="合格交付件累计线" /></div>
       </div>
-      <div className="sub" style={{ color: "var(--tx2)" }}>{northConclusion(m?.value ?? 0, prev, days)}</div>
+      <div className="sub tx2">{northConclusion(m?.value ?? 0, prev, days)}</div>
     </section>
   );
 }
 
 function Lights({ lights }) {
   return (
-    <section className="pnl pad" style={card} aria-label="三条红线">
+    <section className="pnl pad ind-card" aria-label="三条红线">
       <b>三条红线</b>
       {lights.map((l) => {
         const body = (
           <>
-            <i style={{ width: 12, height: 12, borderRadius: "50%", flex: "none", background: LIGHT[l.tone],
-              boxShadow: l.tone === "na" ? "none" : `0 0 8px ${LIGHT[l.tone]}` }} />
+            <i />
             <div>
-              <b style={{ display: "block", color: l.tone === "bad" ? "var(--crim)" : "var(--tx)" }}>{l.title}</b>
+              <b>{l.title}</b>
               <span className="sub">{l.sub}</span>
             </div>
           </>
         );
-        const st = { display: "flex", gap: 10, alignItems: "center", padding: "8px 4px", borderBottom: "1px solid var(--ln)" };
         return l.to
-          ? <Link key={l.key} to={l.to} data-light={l.tone} style={{ ...st, textDecoration: "none" }}>{body}</Link>
-          : <div key={l.key} data-light={l.tone} style={st}>{body}</div>;
+          ? <Link key={l.key} to={l.to} data-light={l.tone} className="light">{body}</Link>
+          : <div key={l.key} data-light={l.tone} className="light">{body}</div>;
       })}
     </section>
   );
@@ -197,8 +196,8 @@ function Lights({ lights }) {
 
 function Big({ children, extra }) {
   return (
-    <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-      <b className="mono" style={{ fontSize: 26 }}>{children}</b>{extra}
+    <div className="row g10">
+      <b className="mono ind-mid">{children}</b>{extra}
     </div>
   );
 }
@@ -208,42 +207,42 @@ function Quad({ m, series, ledger, spot, health }) {
   const runs = m.agent_runs;
   const human = m.human_minutes_per_100?.detail?.human_reviews_per_100;
   const mini = (label, v) => (
-    <div style={{ background: "var(--s2)", borderRadius: 6, padding: "6px 8px" }}>
-      <b className="mono" style={{ display: "block", fontSize: 16 }}>{v}</b><span className="sub">{label}</span>
+    <div className="ind-mini">
+      <b className="mono">{v}</b><span className="sub">{label}</span>
     </div>
   );
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
-      <section className="pnl pad" style={card} aria-label="质量">
+    <div className="ind-quad">
+      <section className="pnl pad ind-card" aria-label="质量">
         <b>质量 · 门禁一次通过率</b>
         <Big>{show(m.gate_first_pass || {})}</Big>
         <Spark values={series?.first_pass || []} h={70} label="门禁一次通过率分段" />
-        <div className="sub" style={{ borderTop: "1px solid var(--ln)", paddingTop: 6 }}>
+        <div className="sub ind-sep">
           建议类章节改稿幅度 <b className="mono">{show(m.advice_edit_magnitude || {})}</b>
         </div>
       </section>
-      <section className="pnl pad" style={card} aria-label="效率">
+      <section className="pnl pad ind-card" aria-label="效率">
         <b>效率 · 初稿时长（中位数）</b>
         <Big>{show(m.draft_hours || {})}</Big>
         <Spark values={series?.draft_hours || []} h={70} label="初稿时长分段" />
         <div className="sub">证据齐到初稿齐的日历小时，含 Agent 自动起草</div>
       </section>
-      <section className="pnl pad" style={card} aria-label="知识">
+      <section className="pnl pad ind-card" aria-label="知识">
         <b>知识 · 可写率</b>
-        <Big extra={<Link className="sub" to="/kb/health" style={{ color: "var(--cyan)" }}>看健康总览 →</Link>}>
+        <Big extra={<RelLink to="/kb/health">看健康总览</RelLink>}>
           {health?.recent_writable_rate == null ? "—" : `${health.recent_writable_rate}%`}
         </Big>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+        <div className="ind-minis">
           {mini("有效引用", show(m.effective_citations || {}))}
           {mini("自动发布率", show(m.auto_publish_rate || {}))}
           {mini("人工审核 / 百条", human ?? "—")}
         </div>
         <div className="sub">只放一个数，红绿与分格看健康总览。</div>
       </section>
-      <section className="pnl pad" style={card} aria-label="自动化">
+      <section className="pnl pad ind-card" aria-label="自动化">
         <b>自动化 · 谁在做</b>
         {shares.length ? (
-          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+          <div className="row g12">
             <Ring parts={shares} label="自动、人工、抽检占比" />
             <Legend parts={shares} />
           </div>
@@ -277,7 +276,7 @@ export default function Indicators() {
   return (
     <div className="col g12">
       <PageHeader cap="咨询业务负责人 · 仅负责人" title="指标看板" />
-      <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+      <div className="row g14 wrap">
         <div className="tabs" role="tablist" aria-label="时间窗">
           {WINDOWS.map(([d, label]) => (
             <button key={d} type="button" role="tab" aria-selected={d === days} className={d === days ? "on" : undefined}
@@ -290,21 +289,21 @@ export default function Indicators() {
       {!data && !error && <Loading />}
       {data && (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.7fr) minmax(0, 1fr)", gap: 12 }}>
+          <div className="ind-top">
             <North m={m.qualified_deliverables} prev={data.prev_qualified ?? 0} days={days} series={data.series} />
             <Lights lights={redLights(data.metrics, incidents)} />
           </div>
           <Quad m={m} series={data.series} ledger={data.ledger} spot={data.automation?.spot} health={health} />
           {na.length > 0 && (
-            <div className="sub" style={{ border: "1px dashed var(--ln2)", borderRadius: 8, padding: "8px 12px" }}>
+            <div className="sub ind-na">
               暂无数据 {na.length} 项：{na.join(" · ")}
             </div>
           )}
           <details className="pnl pad">
-            <summary style={{ cursor: "pointer", color: "var(--tx2)" }}>
+            <summary className="ind-sum">
               验收与口径：v4.0 验收口径 · 自动化验收与自适应抽检 · 卡片统计 · 每项指标口径说明
             </summary>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
+            <div className="col g12 mt12">
               {data.v4 && <V4 v4={data.v4} />}
               {data.automation && <Automation a={data.automation} />}
               {data.cards && <CardStats rows={data.cards} />}
