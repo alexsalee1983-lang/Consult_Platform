@@ -482,6 +482,10 @@ MATRIX = [
     (("POST", "/api/gateway/check", {"text": "问题"}),  (200, 200, 403, 403, 403)),
     (("GET", "/api/audit", None),                       (403, 403, 403, 200, 403)),
     (("GET", "/api/audit/verify", None),                (403, 403, 403, 200, 403)),
+    (("GET", "/api/audit/meta", None),                  (403, 403, 403, 200, 403)),
+    (("GET", "/api/audit/export", None),                (403, 403, 403, 200, 403)),
+    (("GET", "/api/audit/status", None),                (403, 403, 403, 200, 403)),
+    (("GET", "/api/audit/heads", None),                 (403, 403, 403, 200, 403)),
     # 六期 A151：删除记录只读列表只给安全审计员（不含资料内容）
     (("GET", "/api/audit/deletions", None),             (403, 403, 403, 200, 403)),
     (("GET", "/api/admin/users", None),                 (403, 403, 200, 403, 403)),
