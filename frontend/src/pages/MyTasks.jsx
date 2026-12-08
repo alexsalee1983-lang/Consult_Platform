@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
@@ -387,7 +387,7 @@ export default function MyTasks() {
           ))}
         </div>
       </div>
-      {!d.member_projects && (
+      {!d.member_projects && hasBusinessRole(user) && (
         <section className="pnl pad">
           {hasRole(user, "project_lead")
             ? <div className="row"><span className="sub">你还不是任何项目的成员。立项时把自己指定为项目经理，或请项目经理把你加入项目。</span>

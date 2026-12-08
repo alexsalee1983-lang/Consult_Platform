@@ -36,7 +36,7 @@ test("A88 平台设置按角色显示", () => {
   expect(labels(["knowledge_expert"])).toEqual([]);
   expect(labels(["security_auditor"])).toEqual([]);
   expect(labels(["consultant", "project_lead"])).toEqual(["保留期", "资料删除"]);   // 规则与阈值移到账户区（#917）
-  expect(labels(["sys_admin"])).toEqual(["用户与角色", "模型配置", "运行层门槛与开关", "保留期"]);
+  expect(labels(["sys_admin"])).toEqual(["保留期"]);   // 其余在“平台管理”页签
 });
 
 test("A88 设置页：个人设置人人有修改口令；顾问没有平台设置", async () => {
@@ -46,12 +46,11 @@ test("A88 设置页：个人设置人人有修改口令；顾问没有平台设�
   expect(c.querySelector('[aria-label="平台设置"]')).toBeNull();
 });
 
-test("A88 设置页：系统管理员看到用户、模型、运行层，保留期只读", async () => {
+test("P20 设置页：系统管理员只剩保留期只读，用户、模型、运行配置在平台管理", async () => {
   roles = ["sys_admin"];
   const c = await render(<Settings />, "/settings");
   const pf = c.querySelector('[aria-label="平台设置"]');
-  const hrefs = [...pf.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toEqual(["/admin/users", "/admin/models", "/admin/runtime-config"]);
+  expect(pf.querySelectorAll("a").length).toBe(0);
   expect(pf.textContent).toContain("只读");
 });
 
@@ -119,5 +118,5 @@ test("C3 默认首页：按个人设置跳转，选项外的值和系统角色�
   expect(homePath({ roles: ["consultant"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/projects");
   expect(homePath({ roles: ["consultant"], prefs: { ...PREFS, home_page: "kb-health" } })).toBe("/my-tasks");
   expect(homePath({ roles: ["consultant"] })).toBe("/my-tasks");
-  expect(homePath({ roles: ["sys_admin"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/admin/users");
+  expect(homePath({ roles: ["sys_admin"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/my-tasks");
 });
