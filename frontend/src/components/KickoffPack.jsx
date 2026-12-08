@@ -32,7 +32,7 @@ export default function KickoffPack({ code }) {
 
   return (
     <div className="desk">
-      <PageHeader cap="1 启动" title="启动包（会前版）" desc="四件会前材料与“请您确认”清单；内部评审签字后导出发客户">
+      <PageHeader cap="1 启动 · 项目经理" title="启动包（会前版）" desc="四件会前材料与“请您确认”清单；内部评审签字后导出发客户">
         <button type="button" className="btnp" disabled={!d.export?.ready || busy}
           onClick={() => run(() => api.kickoffPackExport(code))}>导出全部（PPT + Word + Excel）</button>
       </PageHeader>
@@ -61,6 +61,7 @@ export default function KickoffPack({ code }) {
           <section className="pnl pad" aria-label="请您确认清单">
             <h2 className="h2">请您确认（A～G）</h2>
             <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。</div>
+            <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>类别</th><th>确认项</th><th>建议值</th><th>来源</th></tr></thead>
               <tbody>
@@ -74,6 +75,7 @@ export default function KickoffPack({ code }) {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
         </div>
 

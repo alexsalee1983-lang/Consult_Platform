@@ -82,7 +82,7 @@ export function RefreshPanel({ code, dcode, seq, rl, editable, intentTick, onCha
       {intent?.ask_project_wide && (
         <div className="note-amber" role="status">
           这处改的是口径，全项目都这样改？
-          <div className="row" style={{ gap: 6, marginTop: 6 }}>
+          <div className="row g6 mt6">
             <button className="btn sm" disabled={busy} onClick={projectWide}>全项目都改</button>
             <button className="btn sm" onClick={() => setIntent(null)}>只改这一处</button>
           </div>
@@ -90,14 +90,14 @@ export function RefreshPanel({ code, dcode, seq, rl, editable, intentTick, onCha
       )}
       {rl.refresh.status === "failed" && <div className="err">上次刷新没有完成：{rl.refresh.error}</div>}
       {!open ? (
-        <div className="row" style={{ gap: 6 }}>
+        <div className="row g6">
           <button className="btn" disabled={busy || running} onClick={() => { setOpen(true); setMsg(""); }}>不满意，刷新</button>
           {cur?.refresh_rounds > 0 && cur.version > 1 && (
             <button className="btn sm" disabled={busy || running} onClick={() => act(() => api.rollbackSection(code, dcode, seq, cur.version - 1), (r) => `已回退，第 ${seq} 章现为 v${r.version}（人工定稿）`)}>回退到上一版</button>
           )}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <div className="sub">先说哪里不满意：</div>
           {rl.reasons.map((r) => (
             <button key={r.reason} className="btn sm" disabled={busy} title={r.hint} onClick={() => refresh(r.reason, false)}>{r.reason}{r.action === "redraft" ? `（第 ${seq} 章）` : ""}</button>

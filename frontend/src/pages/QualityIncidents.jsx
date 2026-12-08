@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { LOADING_TEXT, Loading, TopBar } from "../components/common.jsx";
+import { LOADING_TEXT, Loading } from "../components/common.jsx";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { Legend, Ring } from "../components/charts.jsx";
 import { levelBoxes, rootCauses, stepProgress } from "../indicatorsBoard.js";
 import KbPoison from "./KbPoison.jsx";
+import { onEnter, PageHeader } from "../components/kit.jsx";
 import {
   ACTIONS, CATEGORIES, LEVELS, LEVEL_CLS, NOTE_MAX, REF_KINDS, ROOT_CAUSES, STEPS, STEP_LABEL,
   dueText, eventPayload, nextStep, rollbackVersions, statusLabel, validateEvent, versionLabel,
@@ -163,7 +164,7 @@ function EventForm({ inc, onDone }) {
     }
   };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="col g8">
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <select className="inp" aria-label="处置步骤" value={f.step} onChange={set("step")}>
           {STEPS.slice(1).map((s) => (
@@ -192,7 +193,7 @@ function EventForm({ inc, onDone }) {
           </select>
         )}
       </div>
-      <textarea className="inp" style={{ height: 72, padding: 8 }} maxLength={NOTE_MAX} value={f.note}
+      <textarea aria-label="处置说明" className="inp" style={{ height: 72, padding: 8 }} maxLength={NOTE_MAX} value={f.note}
         onChange={set("note")} placeholder="处置说明（只存长度与摘要哈希，不存原文；不要写客户原文和机密级内容）" />
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <button className="btnp" disabled={busy} onClick={submit}>追加处置</button>
@@ -213,7 +214,7 @@ function Detail({ id, onChanged }) {
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
   if (!d) return <Loading />;
   return (
-    <section className="pnl pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <section className="pnl pad col g10">
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <b>事件 {d.no || `#${d.id}`}</b>
         <span className="chip c-n">{d.category_label || CATEGORIES[d.category] || d.category}</span>
@@ -235,6 +236,7 @@ function Detail({ id, onChanged }) {
           </Link>
         )) : <span className="sub">没有查到受影响的交付件</span>}
       </div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>步骤</th><th>内容</th><th>说明</th><th>处置人</th><th>时间</th></tr></thead>
         <tbody>
@@ -249,6 +251,7 @@ function Detail({ id, onChanged }) {
           ))}
         </tbody>
       </table>
+      </div>
       <EventForm inc={d} onDone={() => { load(); onChanged(); }} />
     </section>
   );
@@ -286,11 +289,12 @@ function Incidents({ initialId }) {
       {data && (
         <section className="pnl pad">
           {items.length === 0 ? <div className="sub">没有符合条件的事件</div> : (
+            <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>编号</th><th>分级</th><th>类别</th><th>挂在</th><th>项目</th><th>遏制时限</th><th>进度</th><th>卡在</th><th>登记</th></tr></thead>
               <tbody>
                 {items.map((i) => (
-                  <tr key={i.id} onClick={() => setSel(i.id)} style={{ cursor: "pointer" }} aria-selected={sel === i.id}>
+                  <tr key={i.id} onClick={() => setSel(i.id)} style={{ cursor: "pointer" }} aria-selected={sel === i.id} tabIndex={0} onKeyDown={onEnter(() => setSel(i.id))}>
                     <td className="mono">{i.no || `#${i.id}`}</td>
                     <td>{i.level ? <span className={`chip ${LEVEL_CLS[i.level]}`}>{i.level}</span> : <span className="sub">未分级</span>}</td>
                     <td>{i.category_label || CATEGORIES[i.category] || i.category}</td>
@@ -304,6 +308,7 @@ function Incidents({ initialId }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
       )}
@@ -322,8 +327,8 @@ export default function QualityIncidents() {
   }, []);
   const go = (t) => setParams(t === "poison" ? { tab: "poison" } : {});
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="咨询业务负责人" title="AI 质量事件" />
+    <div className="col g12">
+      <PageHeader cap="咨询业务负责人 · 仅负责人" title="AI 质量事件" />
       <div className="tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "incidents"} className={tab === "incidents" ? "on" : undefined}
           onClick={() => go("incidents")}>质量事件</button>

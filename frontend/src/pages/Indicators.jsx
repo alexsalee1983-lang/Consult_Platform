@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
 import { Legend, Ring, Spark } from "../components/charts.jsx";
 import { autoShares, byKey, naList, northConclusion, redLights } from "../indicatorsBoard.js";
+import { PageHeader } from "../components/kit.jsx";
 
 // 指标看板（三期 F2① 起；六期 A143 改成一屏经营盘，示意 54）：北极星累计线、三条红线灯、质量 / 效率 / 知识 / 自动化四格，
 // v4.0 验收口径、自动化验收、卡片统计、每项口径收进默认收起的“验收与口径”。
@@ -34,6 +35,7 @@ function V4({ v4 }) {
         经验萃取跳过率 <span className="mono">{pct(s.value)}</span>（已答 {s.answered}、跳过 {s.skipped}，阈值 30%）{" "}
         <span className={`chip ${st.cls}`}>{s.status === "breach" ? "超阈值" : st.label}</span>
       </div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>产品·行业</th><th>签署</th><th>编造条款号</th><th>发布</th><th>自动发布率</th></tr></thead>
         <tbody>
@@ -48,6 +50,7 @@ function V4({ v4 }) {
           ))}
         </tbody>
       </table>
+      </div>
       <div className="sub">编造条款号只算签署交付件，对比评测的编造条号在上表总数里；通用条目会同时算进多个格子。各格可写率见知识健康（B70 对账）。</div>
     </section>
   );
@@ -65,6 +68,7 @@ function Automation({ a }) {
   return (
     <section className="pnl pad" aria-label="自动化验收">
       <h2 className="h2">自动化验收</h2>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>指标</th><th>当前</th><th>目标</th><th>状态</th></tr></thead>
         <tbody>
@@ -81,6 +85,7 @@ function Automation({ a }) {
           })}
         </tbody>
       </table>
+      </div>
       <div className="sub">
         事实抽检比例 <span className="mono">{pct(a.spot.rate)}</span>：{SPOT[a.spot.state] || a.spot.state}（连续通过 {a.spot.streak} 条）。
         发现差错即每条都抽，连续通过 20 条恢复常规，连续 100 条无差错减半。
@@ -94,6 +99,7 @@ export function CardStats({ rows }) {
   return (
     <section className="pnl pad" aria-label="卡片统计">
       <h2 className="h2">卡片统计</h2>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>类型</th><th>待处理</th><th>其中卡门禁</th><th>已处理</th><th>推翻推荐</th><th>自动确认</th><th>抽检</th><th>抽检不通过</th></tr></thead>
         <tbody>
@@ -105,6 +111,7 @@ export function CardStats({ rows }) {
           ))}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
@@ -268,8 +275,8 @@ export default function Indicators() {
   const m = byKey(data?.metrics);
   const na = data ? naList(data.metrics) : [];
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="咨询业务负责人" title="指标看板" />
+    <div className="col g12">
+      <PageHeader cap="咨询业务负责人 · 仅负责人" title="指标看板" />
       <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
         <div className="tabs" role="tablist" aria-label="时间窗">
           {WINDOWS.map(([d, label]) => (
