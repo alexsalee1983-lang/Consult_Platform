@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
-import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin } from "./auth.jsx";
+import { hasBusinessRole, HomeRedirect, isSysAdmin, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin, useAuth } from "./auth.jsx";
 import { Loading } from "./components/common.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import Breadcrumb from "./components/Breadcrumb.jsx";
@@ -63,6 +63,9 @@ function Shell() {
 // 其余页为公司知识问答（全屏对话页本身不再挂入口）
 function Business() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
+  // #968（54-v4 P20）：系统管理员只看“我的任务”里的系统例外卡（网关排队超阈值等），不开顾问抽屉、不进其他业务页
+  if (pathname === "/my-tasks" && isSysAdmin(user) && !hasBusinessRole(user)) return <Outlet />;
   const outside = !/^\/(project|chat|advisor)(\/|$)/.test(pathname);
   return <RequireBusiness><Outlet />{outside && <AdvisorDrawer />}</RequireBusiness>;
 }

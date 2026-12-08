@@ -449,6 +449,7 @@ export const api = {
   // 系统管理员：账号与角色
   adminUsers: () => request("/api/admin/users"),
   adminModels: () => request("/api/admin/models"),
+  adminJobs: () => request("/api/admin/jobs"),   // #968 平台管理 · 运行状况
   configRegistry: () => request("/api/admin/config-registry"),   // 四期 G3
   runtimeVersions: () => request("/api/admin/config-registry/runtime/versions"),
   runtimeChange: (reason, values) =>
