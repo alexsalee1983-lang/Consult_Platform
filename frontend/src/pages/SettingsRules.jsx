@@ -1,0 +1,366 @@
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import { api } from "../api.js";
+import { useAuth } from "../auth.jsx";
+import { PageHeader, StatusChip } from "../components/kit.jsx";
+import { useKbMeta } from "../components/kb.jsx";
+import { REASON_MAX, canDecide } from "../runtimeConfig.js";
+
+// 六期 C2（#917，平台整体设计总成 3.3、建议 1、2；54-v4 定稿）：账户区 › 规则与阈值，五个页签：
+// 产品与模块配置 / 交付规则 / 知识规则 / 公司模板 / 版本与审批。项目经理只读、知识管理员提议、咨询业务负责人审批。
+// 规则集只有 r# 版本，单项只显示“自 r# 起”；改动须写理由，一次提议一张负责人审批卡，批准前旧值继续生效；
+// 回退走同一套审批。运行层敏感项（原“二次确认”）也在审批卡上批。可写率默认组合由负责人设定（X21）。
+
+const GATE = { passed: "通过", regressed: "未通过", skipped: "不需要", error: "出错" };
+const show = (v) => (v === null || v === undefined || v === "" ? "—" : String(v));
+
+// 只收改过的项；非数值返回错误
+export function changedValues(items, drafts) {
+  const values = {};
+  const errors = [];
+  for (const it of items) {
+    const t = String(drafts[it.key] ?? "").trim();
+    if (!t) continue;
+    const n = Number(t);
+    if (!Number.isFinite(n)) errors.push(`“${it.label}”须为数值`);
+    else if (n !== it.value) values[it.key] = n;
+  }
+  return { values, errors };
+}
+
+function Changes({ items }) {
+  return items.map((i) => (
+    <div key={i.key}>{i.label}：<span className="mono">{show(i.old_value)} → {i.value === null ? "恢复文件值" : show(i.value)}</span></div>
+  ));
+}
+
+function ApprovalCards({ me, focus, onDone }) {
+  const [cards, setCards] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const load = useCallback(() => api.approvals().then((r) => setCards(r.cards)).catch((e) => setMsg(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+  async function decide(id, approve) {
+    setBusy(true);
+    setMsg("");
+    try {
+      await api.decideApproval(id, approve);
+      setMsg(`审批卡 #${id} ${approve ? "已批准，新版本生效" : "已驳回，旧值继续生效"}`);
+      await load();
+      onDone();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!cards) return msg ? <div className="err" role="alert">{msg}</div> : null;
+  return (
+    <section className="pnl pad" aria-label="负责人审批">
+      <h2 className="h2">负责人审批（{cards.length}）</h2>
+      {msg && <div className="note-amber" role="status">{msg}</div>}
+      {cards.length === 0 && <div className="sub">没有待审批的改动</div>}
+      <ul className="lst">
+        {cards.map((c) => {
+          const ok = canDecide({ status: "pending", requested_by: c.requested_by }, me);
+          return (
+            <li key={c.id} className="sb" aria-current={String(c.id) === focus ? "true" : undefined}
+              style={String(c.id) === focus ? { borderLeft: "3px solid var(--amber)" } : undefined}>
+              <div className="row" style={{ gap: 6 }}>
+                <b>{c.title} #{c.id}</b>
+                <StatusChip tone={c.kind === "rules" ? "info" : "warn"}>{c.kind === "rules" ? "规则与阈值" : "运行层"}</StatusChip>
+                {c.eval_gate && <StatusChip tone={c.eval_gate === "passed" ? "ok" : "warn"}>回归评测{GATE[c.eval_gate] || c.eval_gate}</StatusChip>}
+              </div>
+              <Changes items={c.items} />
+              <div className="sub">理由：{c.reason}　发起人：{c.requested_by}</div>
+              <div className="row" style={{ gap: 6 }}>
+                <button type="button" className="btn sm" disabled={busy || !ok} title={ok ? "" : "发起人不能审批自己提的改动"}
+                  onClick={() => decide(c.id, true)}>批准</button>
+                <button type="button" className="btn sm" disabled={busy || !ok} title={ok ? "" : "发起人不能审批自己提的改动"}
+                  onClick={() => decide(c.id, false)}>驳回</button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+// 产品与模块配置（只读）：产品目录 + 产品级流程模板随产品配置文件版本
+function Products() {
+  const meta = useKbMeta();
+  const [products, setProducts] = useState(null);
+  useEffect(() => { api.catalogProducts().then(setProducts).catch(() => setProducts([])); }, []);
+  if (!products) return null;
+  return (
+    <section className="pnl pad" aria-label="产品与模块配置">
+      <table className="tbl">
+        <thead><tr><th>编号</th><th>名称</th><th>版本</th><th>状态</th><th>模块</th><th>交付件</th></tr></thead>
+        <tbody>
+          {products.map((p) => (
+            <tr key={p.code}>
+              <td className="mono">{p.code}</td><td>{p.name}</td><td className="mono">{p.version}</td>
+              <td><StatusChip tone={p.ready ? "ok" : "warn"}>{p.ready ? "已上线" : "框架占位"}</StatusChip></td>
+              <td className="mono">{p.modules.length}</td><td className="mono">{p.deliverables.length}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="sub" style={{ marginTop: 8 }}>产品级流程模板（工序、会议、章节、内部评审链）随产品配置版本，立项时按产品带入，项目里只改与默认不同的项。</div>
+      {meta && <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+        {(meta.industries || []).map((i) => <span key={i} className="chip">{i}</span>)}</div>}
+    </section>
+  );
+}
+
+// 交付规则（只读）：平台固定规则，改动走红线流程，不在页面改
+const DELIVERY = [
+  ["质量门", "签署前必过；勉强的段落只提示，不能写的段落要写理由", false],
+  ["资质边界", "只出差距分析、符合性初判、整改建议", true],
+  ["保留期", "结项后按告知模板删除或返还客户资料", true],
+  ["严格档", "资料不出客户现场，只收客户书面同意后的去标识摘要卡", true],
+  ["节点编号", "顾问界面不显示；导出件、审计、依据清单保留", false],
+];
+
+function Delivery() {
+  return (
+    <section className="pnl pad" aria-label="交付规则">
+      <table className="tbl">
+        <thead><tr><th>规则</th><th>当前</th><th></th></tr></thead>
+        <tbody>
+          {DELIVERY.map(([k, v, sens]) => (
+            <tr key={k}><td>{k}</td><td>{v}</td><td>{sens && <StatusChip tone="warn">敏感 · 负责人审批卡</StatusChip>}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+// X21：可写率默认组合（产品 × 行业 × 地域），业务负责人设定；其他角色只看
+function WritableDefault({ view, onDone }) {
+  const meta = useKbMeta();
+  const [products, setProducts] = useState([]);
+  const cur = view.writable_default || {};
+  const [combo, setCombo] = useState({ product: cur.product || "", industry: cur.industry || "", region: cur.region || "" });
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const edit = !!view.can_set_default;
+  useEffect(() => { if (edit) api.catalogProducts().then(setProducts).catch(() => setProducts([])); }, [edit]);
+  const text = `${cur.product || "全部产品"} × ${cur.industry || "近期涉及的行业"} × ${cur.region || "近期涉及的地域"}`;
+  async function save() {
+    setBusy(true);
+    setMsg("");
+    try {
+      await api.setWritableDefault(reason.trim(), combo);
+      setMsg("默认组合已生效，规则集升版本");
+      setReason("");
+      await onDone();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="pnl pad" aria-label="可写率默认组合">
+      <h2 className="h2">可写率默认组合</h2>
+      <div className="sub">健康总览首屏的可写率按这个组合计算；由咨询业务负责人设定。当前：<b>{text}</b></div>
+      {edit && (
+        <>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+            <select className="inp" aria-label="默认产品" value={combo.product} onChange={(e) => setCombo({ ...combo, product: e.target.value })}>
+              <option value="">全部产品</option>
+              {products.map((p) => <option key={p.code} value={p.code}>{p.code} {p.name}</option>)}
+            </select>
+            <select className="inp" aria-label="默认行业" value={combo.industry} onChange={(e) => setCombo({ ...combo, industry: e.target.value })}>
+              <option value="">近期涉及的行业</option>
+              {(meta?.industries || []).map((i) => <option key={i} value={i}>{i}</option>)}
+            </select>
+            <input className="inp" aria-label="默认地域" placeholder="近期涉及的地域" maxLength={32} value={combo.region}
+              onChange={(e) => setCombo({ ...combo, region: e.target.value })} />
+          </div>
+          <input className="inp" aria-label="默认组合理由" placeholder="理由（必填）" maxLength={REASON_MAX} value={reason}
+            onChange={(e) => setReason(e.target.value)} style={{ marginTop: 6, width: "100%" }} />
+          <button type="button" className="btn sm" style={{ marginTop: 6 }} disabled={busy || !reason.trim()}
+            title={reason.trim() ? "" : "必须填写理由"} onClick={save}>设定默认组合</button>
+        </>
+      )}
+      {msg && <div className="note-amber" role="status">{msg}</div>}
+    </section>
+  );
+}
+
+function Template() {
+  return (
+    <section className="pnl pad" aria-label="公司模板">
+      <div>Word 报告母版等公司模板由知识管理员维护，咨询业务负责人审批后生效；项目经理只读。</div>
+      <div className="sub" style={{ marginTop: 6 }}>模板上传与审批即将在这里上线；导出时显示“本次用模板”。</div>
+    </section>
+  );
+}
+
+const TABS = [["prod", "产品与模块配置"], ["dlv", "交付规则"], ["kb", "知识规则"], ["tpl", "公司模板"], ["ver", "版本与审批"]];
+const MODE = { approve: ["审批", "info"], propose: ["提议", "info"], readonly: ["只读", "muted"] };
+
+export default function SettingsRules() {
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const focus = params.get("approval") || "";
+  const tab = TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : focus ? "ver" : "kb";
+  const [view, setView] = useState(null);
+  const [denied, setDenied] = useState(false);
+  const [drafts, setDrafts] = useState({});
+  const [reason, setReason] = useState("");
+  const [rbReason, setRbReason] = useState("");
+  const [rollbackTo, setRollbackTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const load = useCallback(() => api.settingsRules().then(setView).catch((e) => {
+    if (e.status === 403) setDenied(true);
+    else setError(e.message);
+  }), []);
+  useEffect(() => { load(); }, [load]);
+
+  if (denied) {
+    return (
+      <section className="pnl pad" aria-label="无权限">
+        <h1 className="h1">只有项目经理（只读）、知识管理员、咨询业务负责人能使用这个页面</h1>
+      </section>
+    );
+  }
+  const items = view?.items || [];
+  const propose = !!view?.can_propose;
+  const { values, errors } = changedValues(items, drafts);
+  const n = Object.keys(values).length;
+  const why = reason.trim();
+  const blocker = errors[0] || (!n ? "没有改动" : !why ? "必须填写理由" : "");
+
+  async function submit(fn, ok) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await fn();
+      setNotice(`${ok}，已生成一张负责人审批卡，批准前旧值继续生效`);
+      setDrafts({});
+      setReason("");
+      setRbReason("");
+      setRollbackTo("");
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const applied = (view?.history || []).filter((h) => h.status === "applied");
+  const mode = MODE[view?.mode];
+
+  const kb = view && (
+    <>
+      <section className="pnl pad" aria-label="规则项">
+        <div className="sub">文件 knowledge/controls/health_rules_v1.yaml；改值须写理由、升版本、负责人审批，批准前旧值继续生效</div>
+        <table className="tbl">
+          <thead><tr><th>名称</th><th>现值</th><th>文件值</th><th>版本</th>{propose && <th>改为</th>}</tr></thead>
+          <tbody>
+            {items.map((it) => (
+              <tr key={it.key}>
+                <td>{it.label}</td>
+                <td className="mono">{show(it.value)}</td>
+                <td className="mono">{show(it.default)}</td>
+                <td className="sub">{it.since ? `自 ${it.since} 起` : `文件 ${view.file_version}`}</td>
+                {propose && <td><input className="inp mono" style={{ width: 90 }} aria-label={it.label} value={drafts[it.key] ?? ""}
+                  onChange={(e) => setDrafts({ ...drafts, [it.key]: e.target.value })} /></td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {propose && (
+          <>
+            <label className="sub" htmlFor="rules-reason">改动理由（必填，进审计只记长度和哈希）</label>
+            <textarea id="rules-reason" className="inp" rows={2} maxLength={REASON_MAX} value={reason}
+              onChange={(e) => setReason(e.target.value)} />
+            <div className="row" style={{ gap: 6 }}>
+              <button type="button" className="btn" disabled={busy || !!blocker} title={blocker}
+                onClick={() => submit(() => api.proposeRules(why, values), `已提交 ${n} 项改动`)}>提交审批</button>
+              {blocker && n > 0 && <span className="sub">{blocker}</span>}
+            </div>
+          </>
+        )}
+      </section>
+      <WritableDefault key={JSON.stringify(view.writable_default)} view={view} onDone={load} />
+    </>
+  );
+
+  const ver = view && (
+    <>
+      {view.can_approve && <ApprovalCards me={user?.username || ""} focus={focus} onDone={load} />}
+      {view.pending.length > 0 && (
+        <section className="pnl pad" aria-label="待审批的提议">
+          <h2 className="h2">提议中（{view.pending.length}）</h2>
+          <ul className="lst">
+            {view.pending.map((p) => (
+              <li key={p.id} className="sb"><Changes items={p.items} />
+                <span className="sub">#{p.id} · {p.requested_by} · 理由：{p.reason}</span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="pnl pad" aria-label="版本历史">
+        <h2 className="h2">版本历史</h2>
+        {view.history.length === 0 && <div className="sub">还没有页面改动，规则取文件值（{view.file_version}）</div>}
+        <ul className="lst">
+          {view.history.map((h) => (
+            <li key={h.id} className="sb">
+              <div className="row" style={{ gap: 6 }}>
+                <StatusChip tone={h.status === "applied" ? "ok" : "muted"}>{h.status === "applied" ? h.ruleset : "已驳回"}</StatusChip>
+                {h.rollback_to !== null && <span className="sub">回退</span>}
+              </div>
+              <Changes items={h.items} />
+              <span className="sub">{h.requested_by} 提 · {h.decided_by} 批 · 理由：{h.reason}</span>
+            </li>
+          ))}
+        </ul>
+        {propose && applied.length > 0 && (
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <select className="inp" aria-label="回退到" value={rollbackTo} onChange={(e) => setRollbackTo(e.target.value)}>
+              <option value="">回退到……</option>
+              {applied.map((h) => <option key={h.id} value={h.id}>{h.ruleset} 生效后</option>)}
+              <option value="0">文件值（{view.file_version}）</option>
+            </select>
+            <input className="inp" aria-label="回退理由" placeholder="回退理由（必填）" maxLength={REASON_MAX} value={rbReason}
+              onChange={(e) => setRbReason(e.target.value)} />
+            <button type="button" className="btn sm" disabled={busy || rollbackTo === "" || !rbReason.trim()}
+              title={!rbReason.trim() ? "回退须填写理由" : ""}
+              onClick={() => submit(() => api.rollbackRules(rbReason.trim(), Number(rollbackTo)), "已提交回退")}>提交回退审批</button>
+          </div>
+        )}
+        <div className="sub" style={{ marginTop: 6 }}>改动写理由、升版本；一次提议只出一张负责人审批卡，批准前旧值继续生效；趋势线在生效当天打“口径变更”标记。</div>
+      </section>
+    </>
+  );
+
+  const body = { prod: <Products />, dlv: <Delivery />, kb, tpl: <Template />, ver }[tab];
+  return (
+    <>
+      <PageHeader cap="账户区" title="规则与阈值"
+        desc="产品与模块配置、交付规则、知识规则、公司模板合在一页 · 知识管理员提议 → 业务负责人审批 · 项目经理只读">
+        {view && <StatusChip tone="info">规则集 {view.version}</StatusChip>}
+        {mode && <StatusChip tone={mode[1]}>{mode[0]}</StatusChip>}
+      </PageHeader>
+      {error && <div className="err" role="alert">{error}</div>}
+      {notice && <div className="note-amber" role="status">{notice}</div>}
+      <div className="tabs" role="tablist" aria-label="规则与阈值" style={{ marginBottom: 12 }}>
+        {TABS.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined}
+            onClick={() => { const q = new URLSearchParams(params); q.set("tab", k); setParams(q, { replace: true }); }}>{label}</button>
+        ))}
+      </div>
+      {body}
+    </>
+  );
+}

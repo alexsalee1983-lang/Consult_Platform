@@ -51,11 +51,32 @@ test("登录页：三项都填了才能点登录", async () => {
 
 test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () => {
   stub.projects = async () => [PROJECT];
-  stub.confirmations = async () => [];
+  let asked = 0;
+  stub.confirmations = async () => { asked += 1; return [{ id: 7, title: "组织与人员矛盾", kind: "conflict", agent: "fact", project_code: "BANK-A" }]; };
   const c = await render(<Projects />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const link = c.querySelector('a[href="/project/BANK-A"]');
   expect(link?.textContent).toContain("安全运营中心建设");
-  expect(c.textContent).toContain("没有待确认事项");
+  // 六期 #919（#910 A7）：人要做的事只在“我的任务”出现一次——这里不再有“待我确认”块，也不显示 Agent 代号
+  expect(c.querySelector('[aria-label="待我确认"]')).toBeNull();
+  expect(c.textContent).not.toContain("待我确认");
+  expect(c.textContent).not.toContain("fact");
+  expect(asked).toBe(0);
+});
+
+test("我的项目 A91：卡片一行知识可写率与不能写章数，点开到健康总览对应格子", async () => {
+  stub.projects = async () => [PROJECT];
+  stub.confirmations = async () => [];
+  stub.kbLine = async () => ({ product: "SOC", defined: true, rate: 40, knowledge_blocked: 2, client_missing: 1,
+    industry: "银行", region: "中国大陆", cell: "SOC:OPS" });
+  const c = await render(<Projects />);
+  const row = c.querySelector('[aria-label="知识可写"]');
+  expect(row?.textContent).toContain("知识可写率 40%");
+  expect(row?.textContent).toContain("2 章不能写");
+  expect(row?.textContent).not.toContain(String.fromCodePoint(0x26d4));
+  expect(row?.querySelector('[role="meter"]')?.getAttribute("aria-valuenow")).toBe("40");
+  expect(c.querySelectorAll("a a").length).toBe(0);                 // 卡片本身是链接，里面不再套链接
+  expect(row?.querySelector('[role="link"]')?.dataset.to).toContain("cell=SOC%3AOPS");
 });
 
 // 全景数据（A29：没有 AI·平台 泳道，连线交付件 → 交付件）：确认卡 card:7 卡住 D3 → D4 → 签署 D4（影响 3）；
@@ -185,7 +206,8 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const rail = c.querySelector('nav[aria-label="项目导航"]');
   expect(rail.querySelector(".pcard")).toBeNull();                          // X15：去掉项目信息胶囊
-  expect(rail.querySelector('a[href="/projects?new=1"]')).toBeNull();       // 新建项目进项目下拉
+  expect(rail.querySelector('a[href="/projects?new=1"]')).toBeNull();       // 新建项目在“我的项目”页
+  expect(rail.querySelector('a.rail-back[href="/projects"]')).toBeTruthy();  // 六期 A139：顶部固定“← 我的项目”
   expect(rail.querySelector(".pjt").textContent).toContain("标准");
   expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");   // A75：待办总数（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
@@ -348,7 +370,7 @@ test("D3 批量签：只能勾选门禁 0 问题的，签后逐份回报", async
   const c = await render(<Deliverable code="BANK-A" dcode="D3" />);
   expect(c.textContent).toContain("对内交付件，不要求写签分离");
   expect([...c.querySelectorAll('[aria-label="现在要你做"] button')].some((b) => b.textContent === "核对并签署")).toBe(true);
-  const boxes = c.querySelectorAll('section[aria-label="D3 批量签"] input[type=checkbox]');
+  const boxes = c.querySelectorAll('section[aria-label="调研事实清单批量签"] input[type=checkbox]');
   expect(boxes[1].disabled).toBe(true);
   await act(async () => { boxes[0].click(); });
   const btn = [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith("签署选中的"));
@@ -731,7 +753,7 @@ test("交付件页 A35③：切到 PPT 选页选元素改要点，切到 Excel �
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(why, "客户已有夜班外包合同"); why.dispatchEvent(new Event("input", { bubbles: true })); });
   await act(async () => { btn.click(); });
   expect(sent[1]).toEqual(["row", "F-01", { action: "priority", priority: "中", reason: "客户已有夜班外包合同" }]);
-  expect(xl.textContent).toContain("同步到 D4 第 1 章");
+  expect(xl.textContent).toContain("同步到 差距分析报告 第 1 章");
 });
 
 // ---- 四期 A35② 选中一段给 2～3 种改法 ----
@@ -818,54 +840,52 @@ test("五期 B30 写稿助手插入内容随保存带上：去空、截断、最
 // 五期 A51：左栏统一（全局导航与项目栏合成一栏）+ 驾驶舱联动
 const HEALTH = async () => ({ status: "ok", checks: { database: "ok", redis: "ok" } });
 
-test("统一外框 X15：项目外左栏一级模块平铺（我的任务、顾问对话、我的项目、知识中心），当前模块原位展开二级；无用户块和设置组；系统状态收成一行", async () => {
+test("左栏统一：项目外是全局导航，不再重复项目驾驶舱、交付件、顾问对话；系统状态收成一行，点开看明细", async () => {
   stub.myTasks = async () => ({ tasks: [] });
   stub.health = HEALTH;
-  let c = await render(<Sidebar />, "/my-tasks");
-  let aside = c.querySelector("aside.side");
-  const top = [...aside.querySelectorAll('nav[aria-label="模块导航"] > a:not(.m2)')].map((a) => [a.textContent, a.getAttribute("href")]);
-  expect(top).toEqual([["我的任务", "/my-tasks"], ["顾问对话", "/advisor"], ["我的项目", "/projects"], ["知识中心", "/kb/intake"]]);
-  expect(aside.querySelector('a[href="/kb/intake"].m2')).toBeNull();       // 不在知识中心：不展开
+  const c = await render(<Sidebar />, "/my-tasks");
+  const aside = c.querySelector("aside.side");
+  expect(aside.querySelector('nav[aria-label="交付导航"] a[href="/projects"]')).toBeTruthy();
+  expect(aside.textContent).not.toContain("项目驾驶舱");
   expect(aside.querySelector('nav[aria-label="项目导航"]')).toBeNull();
-  expect(aside.querySelector(".me, a.logo, a[href='/settings']")).toBeNull();   // 用户块、标志、设置移到顶栏
   const sys = aside.querySelector('[aria-label="系统状态"]');
   expect(sys.textContent).toContain("系统正常");
   expect(sys.textContent).not.toContain("数据库");
   await act(async () => sys.querySelector("button").click());
   expect(sys.textContent).toContain("数据库");
-  act(() => root.unmount()); el.remove();
-  c = await render(<Sidebar />, "/kb/intake");
-  aside = c.querySelector("aside.side");
-  expect(aside.querySelector('a.m2[href="/kb/intake"]').classList.contains("on")).toBe(true);   // 原位展开二级
 });
 
-test("统一外框 X15 修订：进项目后左栏切项目上下文——一行紧凑全局入口 + 项目下拉（切换、全部项目、新建项目）+ 项目导航；“对话”开右侧抽屉", async () => {
+test("左栏统一：进项目后同一栏换成项目栏，全局导航收成图标条，点图标弹出该组菜单", async () => {
   stub.myTasks = async () => ({ tasks: [] });
   stub.health = HEALTH;
   stub.project = async () => PROJECT;
   stub.panorama = async () => PANO;
   stub.customizations = async () => ({ items: [] });
-  stub.projects = async () => [PROJECT, { ...PROJECT, code: "GRID-B" }];
   const c = await render(<Sidebar />, "/project/BANK-A");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const aside = c.querySelector("aside.side");
-  expect(aside.querySelector('nav[aria-label="模块导航"]')).toBeNull();
-  const quick = aside.querySelector('[aria-label="全局导航"]');
-  expect([...quick.children].map((x) => x.textContent)).toEqual(["任务", "对话", "项目", "知识"]);
-  const opened = vi.fn();
-  window.addEventListener("advisor:open", opened);
-  await act(async () => quick.querySelector("button").click());
-  window.removeEventListener("advisor:open", opened);
-  expect(opened).toHaveBeenCalledTimes(1);
-  const sw = aside.querySelector('button[aria-label="切换项目"]');
-  expect(sw.textContent).toContain("BANK-A");
-  await act(async () => sw.click());
+  expect(aside.querySelector('nav[aria-label="项目导航"] a.rail-back[href="/projects"]').textContent).toBe("← 我的项目");
+  expect(aside.querySelector('nav[aria-label="交付导航"]')).toBeNull();
+  const kb = aside.querySelector('[aria-label="全局导航"] button[aria-label="知识中心"]');
+  expect(c.querySelector('[role="menu"]')).toBeNull();
+  await act(async () => kb.click());
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/intake"]')).toBeTruthy();
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/health"]')).toBeTruthy();   // 六期 A170：健康总览全体业务角色只读
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/gaps"]')).toBeNull();      // 顾问不看缺口与补齐
+  expect(c.querySelector('[role="menu"][aria-label="知识中心"] a[href="/kb/search"]')).toBeNull();   // 五期 A64
+});
+
+test("左上角标志：项目里点它回到首页（整体桌面）", async () => {
+  stub.myTasks = async () => ({ tasks: [] });
+  stub.health = HEALTH;
+  stub.project = async () => PROJECT;
+  stub.panorama = async () => PANO;
+  stub.customizations = async () => ({ items: [] });
+  const c = await render(<Sidebar />, "/project/BANK-A");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  const menu = aside.querySelector('[role="menu"][aria-label="切换项目"]');
-  expect(menu.querySelector('a[href="/project/GRID-B"]')).toBeTruthy();
-  expect(menu.querySelector('a[href="/projects?new=1"]').textContent).toBe("＋ 新建项目");
-  expect(menu.querySelector('a[href="/projects"]')).toBeTruthy();
-  expect(aside.querySelector('nav[aria-label="项目导航"]')).toBeTruthy();
+  const logo = c.querySelector('aside.side a.logo[href="/"]');
+  expect(logo).toBeTruthy();
+  expect(logo.getAttribute("aria-label")).toBe("回到首页");
 });
 
 // ---- A71：输入页分层（合同 → [D2 调研包已发布] → 场前回收 → 现场访谈） ----
@@ -884,7 +904,7 @@ test("输入分层状态：合同核对且授权签齐为已完成；D2 未发�
   const none = inputStages({ intake: INTAKE, evs: [], packs: [], d2: { error: "D2 未发布" }, selfevals: [] });
   expect(none.gate.st).toBe("todo");
   expect(none.stages.map((x) => x.st)).toEqual(["doing", "todo", "todo"]);
-  expect(none.stages[2].tip).toBe("待 D2 发布");
+  expect(none.stages[2].tip).toBe("待调研包发布");
   expect(inputStages({ intake: { ...checked, gate1: { missing: ["附件三"] } } }).stages[0].st).toBe("doing");
 });
 
@@ -901,12 +921,12 @@ test("输入页分层竖排：流程条含 D2 关口；合同已完成收起可�
   const c = await render(<InputPage code="BANK-A" />);
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const flow = c.querySelector('nav[aria-label="输入分层"]');
-  expect([...flow.querySelectorAll("b")].map((b) => b.textContent)).toEqual(["合同", "D2 调研包", "场前回收", "现场访谈"]);
+  expect([...flow.querySelectorAll("b")].map((b) => b.textContent)).toEqual(["合同", "调研包", "场前回收", "现场访谈"]);
   expect(flow.querySelector('a[href="/project/BANK-A/deliverables/D2"]')).toBeTruthy();
   const st = [...c.querySelectorAll("section.in-stage")];
   expect(st.map((x) => x.getAttribute("aria-label"))).toEqual(["第 1 层 · 合同", "第 2 层 · 场前回收", "第 3 层 · 现场访谈"]);
   expect(st[1].textContent).toContain("先完成第 1 层");
-  expect(st[1].textContent).toContain("先发布 D2 调研包：D2 调研包还没有发布");
+  expect(st[1].textContent).toContain("先发布调研包：D2 调研包还没有发布");
   expect(st[1].textContent).toContain("管理办法");
   expect(st[1].textContent).not.toContain("值守访谈");
   expect(st[2].textContent).toContain("值守访谈");
@@ -1006,4 +1026,52 @@ test("六期 A100 交付件逐条、培训标项目管理任务、存疑与初�
   expect(c.querySelector('[aria-label="存疑"]').textContent).toContain("存疑 1 处");
   expect(c.textContent).toContain("初版主计划已按 12 周");
   expect(c.querySelector('[aria-label="初版主计划"]').textContent).toContain("2027-02-01");
+});
+
+// 六期 #919（#910 A8、v4 P06）：交付件面包屑逐段可点；从任务卡进入时加“我的任务 / 签署与确认”前缀和“回到我的任务”，签完回任务
+const CRUMB = (path) => render(<Routes><Route path="/project/:code" element={<ProjectLayout />}>
+  <Route path="deliverables/:dcode" element={<p>交付件页</p>} /></Route></Routes>, path);
+
+test("六期 我的项目去确认块：交付件面包屑每段都能点", async () => {
+  stub.members = async () => [];
+  const c = await CRUMB("/project/BANK-A/deliverables/D1");
+  const bc = c.querySelector('nav[aria-label="面包屑"]');
+  expect([...bc.querySelectorAll("a")].map((a) => a.getAttribute("href")))
+    .toEqual(["/project/BANK-A", "/project/BANK-A/docs", "/project/BANK-A/deliverables/D1"]);
+  expect(bc.textContent).toBe("BANK-A / 交付管理 › 交付件 / 启动包");   // 六期 A127：交付件算交付管理，不显示 D1
+});
+
+test("六期 我的项目去确认块：从任务卡进入交付件，面包屑带“我的任务 / 签署与确认”", async () => {
+  stub.members = async () => [];
+  const c = await CRUMB("/project/BANK-A/deliverables/D1?from=tasks");
+  const bc = c.querySelector('nav[aria-label="面包屑"]');
+  expect(bc.textContent).toBe("我的任务 / 签署与确认 / BANK-A / 交付管理 › 交付件 / 启动包");
+  expect([...bc.querySelectorAll("a")].map((a) => a.getAttribute("href")))
+    .toEqual(["/my-tasks", "/my-tasks", "/project/BANK-A", "/project/BANK-A/docs", "/project/BANK-A/deliverables/D1?from=tasks"]);
+});
+
+test("六期 我的项目去确认块：从任务卡进入交付件有“回到我的任务”，签署后回到我的任务", async () => {
+  stubDeliverable(DELIV, { ...SO, sign_block: "" });
+  const acts = [];
+  stub.signoffAction = async (code, dcode, a) => { acts.push(a); return {}; };
+  const c = await render(<Routes><Route path="/project/:code/deliverables/:dcode" element={<Deliverable code="BANK-A" dcode="D4" />} />
+    <Route path="/my-tasks" element={<p>我的任务页</p>} /></Routes>, "/project/BANK-A/deliverables/D4?from=tasks");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('a[href="/my-tasks"]')?.textContent).toBe("回到我的任务");
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(acts).toEqual(["sign"]);
+  expect(c.textContent).toContain("我的任务页");
+});
+
+test("六期 我的项目去确认块：不是从任务卡进来的，签署后留在交付件页、没有“回到我的任务”", async () => {
+  stubDeliverable(DELIV, { ...SO, sign_block: "" });
+  stub.signoffAction = async () => ({});
+  const c = await render(<Routes><Route path="/project/:code/deliverables/:dcode" element={<Deliverable code="BANK-A" dcode="D4" />} />
+    <Route path="/my-tasks" element={<p>我的任务页</p>} /></Routes>, "/project/BANK-A/deliverables/D4");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('a[href="/my-tasks"]')).toBeNull();
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.textContent).not.toContain("我的任务页");
 });

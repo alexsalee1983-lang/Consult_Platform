@@ -6,8 +6,8 @@
 - 公司做法 → extract 萃取题：派给做过同类项目（同产品、已验收或在做）的人，在投料箱里回答；
 - 案例与样例 → solicit 征集卡：同样派给做过同类项目的人，把定稿交付件里可沉淀的部分去标识后投料；
 - 暂无可用来源（获取失败满 3 次）→ project 等项目沉淀：不派人，等项目做出来（结项复盘、B46 静默萃取）。
-优先级（六期 v3.3 第 3 波改接）：统一紧迫度——B70 对账缺口（app/kb/reconcile.gap_list）的排序值 = 缺口 × 近期需求 ÷ 预估工时
-写进 score，涉及近期项目数写进 demand；派题与“我的任务”按排序值从高到低，同分再按需要日期。需要日期 need_by 仍按评测集
+优先级（六期 B78 口径 v3.4）：B70 对账缺口（app/kb/reconcile.gap_list）的排序值 = 受益章节严重度 ÷ 预估工时
+写进 score；demand 只记评测集倒推的在做项目数（提示用，不进排序值）；派题与“我的任务”按排序值从高到低，同分再按需要日期。需要日期 need_by 仍按评测集
 每章交付步骤大致所在周（STEP_WEEK）减项目当前周倒推（只作同分时的次序与提示）；每人同时最多 MAX_OPEN 张。
 超时沿用交付侧确认卡口径（app/project/loops.py）：3 个工作日未处理标已提醒，7 天未处理升级知识管理员；
 只提高待办排序、不阻塞交付，不代人决定。槽位补齐后缺口由 gap_loop 自动关闭，卡片随之消失。
@@ -109,8 +109,8 @@ def route(db: Session, today: date, *, paths: list[Path] | None = None, now: dat
         g.need_by, g.demand = (d["need_by"], len(d["projects"])) if d else (None, 0)
         if g.due and (g.need_by is None or g.due < g.need_by):   # 六期 A101：项目预检倒排的期限（due）不被冲掉
             g.need_by = g.due
-        if g.gap_key in rec:                           # 统一紧迫度（对账缺口）
-            g.score, g.demand = rec[g.gap_key]["sort"], rec[g.gap_key]["projects"]
+        if g.gap_key in rec:                           # 排序值（对账缺口，口径 v3.4：严重度 ÷ 工时，不乘项目需求）
+            g.score = rec[g.gap_key]["sort"]
         if r != g.route:
             g.route, g.routed_at, g.assignee, g.remind_stage = r, now, "", 0
             routed += 1

@@ -1,0 +1,76 @@
+// 六期 A139 左栏 v3（总成 2.1，示意 52）：五块按角色、账户区菜单、面包屑
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ACCOUNT_ICON, accountItems, crumbs, navGroups, RAIL_ICONS } from "./nav.js";
+
+const u = (...roles) => ({ username: "u1", roles });
+const flat = (user) => navGroups(user, 0).map((g) => [g.name, g.items.map((it) => it.label)]);
+
+test("A139 左栏五块：业务负责人有我的任务、我的项目（不展开）、知识中心 4 项、系统两项", () => {
+  assert.deepEqual(flat(u("consultant", "project_lead")), [
+    ["我的任务", ["我的任务"]],
+    ["我的项目", ["我的项目"]],
+    ["知识中心", ["知识全景", "健康总览", "缺口与补齐", "投料箱"]],
+    ["系统", ["指标看板", "质量事件"]],
+  ]);
+});
+
+test("A139 顾问：知识全景、投料箱；没有系统块，看不到指标看板、质量事件", () => {
+  const g = flat(u("consultant"));
+  assert.deepEqual(g, [["我的任务", ["我的任务"]], ["我的项目", ["我的项目"]], ["知识中心", ["知识全景", "健康总览", "投料箱"]]]);
+  assert.ok(!JSON.stringify(g).includes("指标看板") && !JSON.stringify(g).includes("质量事件"));
+});
+
+test("A139 知识专家、知识管理员、审计员、系统管理员按角色表", () => {
+  assert.deepEqual(flat(u("knowledge_expert")), [["我的任务", ["我的任务"]], ["知识中心", ["知识全景", "健康总览", "缺口与补齐", "投料箱"]]]);
+  assert.deepEqual(flat(u("knowledge_admin")), [["我的任务", ["我的任务"]], ["知识中心", ["知识全景", "健康总览", "缺口与补齐", "投料箱"]], ["系统", ["知识运营"]]]);
+  assert.deepEqual(flat(u("security_auditor")), [["系统", ["审计日志", "资料删除（只读）"]]]);
+  assert.deepEqual(flat(u("sys_admin")), [["我的任务", ["我的任务"]], ["系统", ["平台管理"]]]);
+});
+
+test("A139 左栏不再有运行与审计中转、设置、项目总览、资料删除子项", () => {
+  for (const r of [["consultant", "project_lead"], ["knowledge_admin"], ["sys_admin"]]) {
+    const s = JSON.stringify(flat(u(...r)));
+    assert.ok(!/运行与审计|"设置"|项目总览|"资料删除"/.test(s), s);
+  }
+});
+
+test("A139 账户区菜单按角色：人人个人设置；负责人加规则与阈值、保留期", () => {
+  const labels = (user) => accountItems(user).map((x) => x.label);
+  assert.deepEqual(labels(u("consultant")), ["个人设置"]);
+  assert.deepEqual(labels(u("consultant", "project_lead")), ["个人设置", "规则与阈值", "保留期"]);
+  assert.deepEqual(labels(u("security_auditor")), ["个人设置"]);
+  assert.deepEqual(labels(u("knowledge_admin")), ["个人设置", "规则与阈值"]);
+  assert.equal(accountItems(u("consultant")).at(0).to, "/settings");
+});
+
+test("A139/A127 面包屑：我的项目 / 项目 / 当前页（驾驶舱、节点 › 子项、交付管理），每段可点，不显示内部编号", () => {
+  assert.deepEqual(crumbs("/project/BANK-A"), [
+    { label: "我的项目", to: "/projects" }, { label: "BANK-A", to: "/project/BANK-A", project: true }, { label: "驾驶舱", to: "/project/BANK-A" }]);
+  assert.deepEqual(crumbs("/project/BANK-A/n2-run").at(-1), { label: "现场访谈 › 现场", to: "/project/BANK-A/n2-run" });
+  assert.equal(crumbs("/project/BANK-A/settings").at(-1).label, "交付设置");
+  assert.deepEqual(crumbs("/project/BANK-A/analysis").at(-1), { label: "分析", to: "/project/BANK-A/analysis" });
+  assert.deepEqual(crumbs("/project/BANK-A/deliverables/D4").slice(2), [
+    { label: "交付管理 › 交付件", to: "/project/BANK-A/docs" }, { label: "差距分析报告", to: "/project/BANK-A/deliverables/D4" }]);
+  assert.deepEqual(crumbs("/chat/GRID-B").at(-1), { label: "顾问对话", to: "/chat/GRID-B" });
+  assert.deepEqual(crumbs("/my-tasks"), []);
+});
+
+// 六期 A124（示意 54-v4）：图标一图一义——全局导航、项目栏、账户区的图标两两不重复；
+// 只有一项的分组（我的任务、我的项目）分组图标与该项共用
+test("A124 图标一图一义：全部角色合起来，入口图标两两不重复", () => {
+  const all = u("consultant", "project_lead", "knowledge_expert", "knowledge_admin", "security_auditor", "sys_admin");
+  const seen = new Map();
+  const put = (icon, what) => {
+    assert.ok(icon, `${what} 没有图标`);
+    assert.ok(!seen.has(icon) || seen.get(icon) === what, `图标 ${icon} 同时表示 ${seen.get(icon)} 和 ${what}`);
+    seen.set(icon, what);
+  };
+  for (const g of navGroups(all, 0)) {
+    for (const it of g.items) put(it.icon, it.label);
+    if (g.items.length === 1 && g.items[0].icon === g.icon) continue;
+    put(g.icon, `分组 ${g.name}`);
+  }
+  for (const [k, icon] of Object.entries(RAIL_ICONS)) put(icon, `项目栏 ${k}`);
+  put(ACCOUNT_ICON, "账户区");
+});

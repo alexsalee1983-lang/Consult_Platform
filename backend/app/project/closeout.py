@@ -129,7 +129,7 @@ def checklist(db: Session, p: Project) -> dict:
     return {"acceptance_items": accept, "acceptance_unchecked": unticked, "sign_proofs": proofs, "acceptance_proof_missing": no_acceptance, "unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
             "contract": contract, "retro": retro_info(p), "retro_summary": retro_summary(db, p), **req,
             "ready": not (unsigned or cards or stale or pending or contract or no_acceptance or unticked
-                          or req["open_change_orders"] or req["open_revisions"]) and bool(p.retro_state),
+                          or req["open_change_orders"] or req["open_revisions"]),   # 六期 A169：验收不等复盘
             "terminated_on": p.terminated_on.isoformat() if p.terminated_on else None,
             "terminate_kind": p.terminate_kind, "paused_on": p.paused_on.isoformat() if p.paused_on else None}
 

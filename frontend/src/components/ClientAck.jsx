@@ -1,8 +1,8 @@
 // 五期 A69：D4、D5 客户确认记录（轻量关口证据，不加签字流程）。签署后登记；下游签署前须有晚于最近签署的记录。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-
-const today = () => new Date().toISOString().slice(0, 10);
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
+import { localDay as today } from "../localDate.js";   // 六期 A151：本地日期，与保留期同口径
 
 export function ClientAck({ code, dcode, tick, onChanged }) {
   const [st, setSt] = useState(null);
@@ -40,7 +40,7 @@ export function ClientAck({ code, dcode, tick, onChanged }) {
     <section className="pnl pad" aria-label="客户确认记录">
       <span className="cap">客户确认记录</span>
       <div className="sub">
-        {st.confirmed ? "客户已确认本版，下游可以签署。" : `${dcode} 签署后登记客户确认，下游交付件才能签署；重签后需重新登记。`}
+        {st.confirmed ? "客户已确认本版，下游可以签署。" : `${delivName(dcode)}签署后登记客户确认，下游交付件才能签署；重签后需重新登记。`}
         {st.strict ? "严格档资料不出现场：只填客户审阅过的去标识摘要卡编号（S-xx）。" : "上传客户确认邮件或会议纪要（过机密级检测后存入项目区）。"}
       </div>
       {st.acks.length > 0 && (

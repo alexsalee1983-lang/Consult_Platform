@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>左栏与框架 v3</title><style>/* 暗色版设计规范：见决策记录 2026-11-07 */
+:root {
+  --obs: #0a0d12; --s1: #10151c; --s2: #161d27; --s3: #1d2633;
+  --ln: #232d3b; --ln2: #2e3a4b;
+  --tx: #e6ebf2; --tx2: #a3aebe; --tx3: #6b7789;
+  --amber: #f5a524; --amber-d: rgba(245,165,36,.12);
+  --crim: #f0454f; --crim-d: rgba(240,69,79,.13);
+  --cyan: #22d3ee; --cyan-d: rgba(34,211,238,.10);
+  --ok: #3dd68c; --ok-d: rgba(61,214,140,.12);
+  --vio: #b49cff; --vio-d: rgba(180,156,255,.12);
+  /* 六期 A126 浅色纸面 / 投屏：只给 .paper 容器用（交付件预览、汇报投屏、打印），取值见示意 39 */
+  --paper: #f5f3ee; --paper-tx: #1d2127; --paper-tx2: #5a6270;
+  --paper-ln: #dcd7cd; --paper-th: #ebe7df; --paper-ac: #0e7490;
+  color-scheme: dark;
+}
+body{margin:0;background:var(--obs);color:var(--tx);font:13px/1.5 "Microsoft YaHei",system-ui;padding:22px 26px}
+h1{font-size:20px;margin:0 0 4px}.lead{color:var(--tx2);margin:0 0 14px}
+.frame{margin-bottom:22px}.lbl{color:var(--cyan);font-weight:700;margin-bottom:6px}
+.app{display:flex;border:1px solid var(--ln);border-radius:12px;overflow:hidden;background:var(--obs);min-height:520px}
+.sb{width:220px;flex:none;background:var(--s1);border-right:1px solid var(--ln);padding:12px 10px;display:flex;flex-direction:column;box-sizing:border-box;position:relative}
+.brand{padding:2px 8px 12px;border-bottom:1px solid var(--ln);margin-bottom:8px;position:relative}.brand b{display:block}.brand span{color:var(--tx3);font-size:11px}.col{position:absolute;right:6px;top:6px;color:var(--tx3);font-style:normal}
+.cap{color:var(--tx3);font-size:11px;letter-spacing:.1em;padding:14px 10px 4px}
+.it{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:7px;color:var(--tx2);margin:1px 0}.it .ic{font-style:normal;display:inline-block;width:18px;color:var(--tx3)}
+.it.sub{padding-left:14px}.it.on{background:var(--cyan-d);color:var(--tx);box-shadow:inset 2px 0 0 var(--cyan)}.it.on .ic{color:var(--cyan)}
+.n{font-style:normal;background:var(--amber);color:var(--obs);border-radius:9px;padding:0 6px;font-size:11px;font-weight:700}
+.grow{flex:1}.acct{position:relative;border-top:1px solid var(--ln);padding-top:8px}
+.st{color:var(--tx3);font-size:11px;padding:2px 8px 6px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px}
+.me{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:var(--s2)}.who{flex:1;line-height:1.25}.who span{display:block;color:var(--tx3);font-size:11px}.gear{color:var(--tx3)}
+.av{width:28px;height:28px;border-radius:50%;background:var(--vio-d);color:var(--vio);display:grid;place-items:center;font-weight:700}.av.lg{width:36px;height:36px}
+.pop{position:absolute;left:8px;bottom:58px;width:250px;background:var(--s2);border:1px solid var(--ln2);border-radius:10px;padding:8px;box-shadow:0 12px 30px rgba(0,0,0,.5);z-index:3}
+.ph{display:flex;gap:10px;align-items:center;padding:6px 6px 10px;border-bottom:1px solid var(--ln);margin-bottom:4px}.pi{padding:6px 8px;border-radius:6px;display:flex;justify-content:space-between;color:var(--tx)}.pi span{color:var(--tx3);font-size:11px}.pi.dim{color:var(--tx2)}.sep{border-top:1px solid var(--ln);margin:4px 0}
+.strip{display:flex;gap:6px;padding:2px 4px 10px}.strip i{font-style:normal;width:36px;height:30px;display:grid;place-items:center;border-radius:7px;background:var(--s2);color:var(--tx2);position:relative}.strip i.hot{color:var(--cyan);background:var(--cyan-d)}.strip i b{position:absolute;right:4px;top:4px;width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.back{color:var(--cyan);padding:6px 10px;font-size:12px}.pj{display:flex;flex-direction:column;background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin:2px 0 8px;position:relative}.pj i{position:absolute;right:10px;top:12px;font-style:normal;color:var(--tx3)}.pn{color:var(--tx2);font-size:12px}
+.code{font-family:Consolas,monospace;color:var(--cyan)}
+.main{flex:1;min-width:0;padding:0 20px 16px}.top{display:flex;justify-content:space-between;align-items:center;height:50px;border-bottom:1px solid var(--ln);margin-bottom:14px}.crumb{font-weight:700}.lk{color:var(--cyan);font-weight:400}
+.tr{display:flex;gap:10px;align-items:center}.kbd{color:var(--tx3);font-size:12px;border:1px solid var(--ln2);border-radius:6px;padding:3px 8px}.ask{border:1px solid var(--cyan);color:var(--cyan);border-radius:16px;padding:4px 14px;font-weight:700}
+.tabs{display:flex;gap:18px;align-items:baseline;border-bottom:1px solid var(--ln);margin-bottom:10px}.tabs span{padding:6px 2px;color:var(--tx2)}.tabs span.on{color:var(--tx);box-shadow:inset 0 -2px 0 var(--cyan)}.tabs em{font-style:normal}
+.tbl{width:100%;border-collapse:collapse}.tbl th,.tbl td{padding:8px;border-bottom:1px solid var(--ln);text-align:left}.tbl th{color:var(--tx3);font-weight:400;font-size:12px}.tbl tr.dim td{color:var(--tx3)}
+.bar{width:120px;height:6px;background:var(--s3);border-radius:3px}.bar i{display:block;height:100%;border-radius:3px}
+.sub{color:var(--tx3);font-size:12px;font-weight:400}.note{color:var(--tx3);font-size:12px;margin:10px 0 0}
+.ways{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ways div{background:var(--s2);border:1px solid var(--ln);border-radius:8px;padding:10px 12px;color:var(--tx2);font-size:12px}.ways b{display:block;color:var(--cyan);margin-bottom:2px;font-size:13px}
+.ph2{margin-top:14px;height:300px;border:1px dashed var(--ln2);border-radius:10px;display:grid;place-items:center;color:var(--tx3)}
+.kpis{display:flex;gap:10px;margin-bottom:12px;align-items:stretch}.kpis div{background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:8px 14px;color:var(--tx2);font-size:12px}.kpis b{display:block;font-size:22px;color:var(--tx)}.kpis .filt{flex:1;display:flex;align-items:center;justify-content:flex-end;color:var(--tx2)}
+b.a,.a{color:var(--amber)!important;fill:var(--amber)}b.g,.g{color:var(--ok)!important;fill:var(--ok)}.c{fill:var(--cyan)}
+.two{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-bottom:12px}.card{background:var(--s1);border:1px solid var(--ln);border-radius:10px;padding:12px 14px}.ch{font-weight:700;margin-bottom:6px}
+svg text{font-family:"Microsoft YaHei"}.t1{fill:var(--tx);font-size:13px;font-weight:700}.t2{fill:var(--tx2);font-size:12px}.t3{fill:var(--tx3);font-size:11px}.big{fill:var(--tx);font-size:26px;font-weight:700}
+.flow,.line{width:100%;height:auto}
+.ty{background:var(--amber-d);color:var(--amber);border-radius:4px;padding:1px 6px;font-size:12px}.stop{font-style:normal;color:var(--crim);font-size:11px;margin-left:6px}.late{color:var(--crim)}.up{color:var(--ok);font-weight:700}.go{background:var(--amber);color:var(--obs);border-radius:6px;padding:3px 10px;font-weight:700;font-size:12px}
+.roles{width:100%;border-collapse:collapse;background:var(--s1);border:1px solid var(--ln)}.roles td,.roles th{padding:6px 10px;border-bottom:1px solid var(--ln);text-align:left;font-size:12px}.roles th{color:var(--tx3);font-weight:400;background:var(--s2)}
+</style><body>
+<h1>左侧栏与整体框架 v3（整合 12-07 讨论）</h1>
+<p class="lead">左栏 5 块：我的任务 · 我的项目 · 知识中心（健康总览、缺口与补齐、投料箱） · 系统 · 底部账户区（设置与角色）。顾问对话固定在右上角，所有页面都在。审核、认可、投毒等待办只经“我的任务”进入（知识中心定稿 v3.2：知识中心两屏 = 健康总览 + 我的任务）。</p>
+<section class="frame"><div class="lbl">① 首页：我的项目（子项不进左栏，页内两个页签）</div><div class="app"><aside class="sb"><div class="brand"><b>安全咨询</b><span>Agent 平台</span><i class="col">«</i></div><div class="it"><span><i class="ic">▣</i>我的任务</span><em class="n">12</em></div><div class="it on"><span><i class="ic">◧</i>我的项目</span></div><div class="cap">知识中心</div><div class="it sub"><span><i class="ic">◎</i>健康总览</span></div><div class="it sub"><span><i class="ic">◔</i>缺口与补齐</span><em class="n">5</em></div><div class="it sub"><span><i class="ic">⇣</i>投料箱</span></div><div class="cap">系统</div><div class="it sub"><span><i class="ic">▤</i>指标看板</span></div><div class="it sub"><span><i class="ic">△</i>质量事件</span></div><div class="grow"></div><div class="acct"><div class="pop"><div class="ph"><div class="av lg">李</div><div><b>李工</b><div class="sub">咨询业务负责人 · 项目负责人</div></div></div>
+<div class="pi">个人设置<span>口令 · 通知 · 默认首页</span></div><div class="pi">规则与阈值<span>负责人审批</span></div><div class="pi">保留期</div>
+<div class="sep"></div><div class="pi">帮助与快捷键</div><div class="pi dim">退出登录</div></div><div class="st"><i class="dot"></i>系统正常</div><div class="me"><div class="av">李</div><div class="who"><b>李工</b><span>业务负责人</span></div><span class="gear">⚙</span></div></div></aside><div class="main"><div class="top"><div class="crumb">我的项目</div><div class="tr"><span class="kbd">⌘K 跳转</span><span class="ask">✦ 顾问对话</span></div></div>
+<div class="tabs"><span class="on">项目列表</span><span>项目总览</span><em class="sub">“项目总览”只给业务负责人：全部项目元数据，非成员灰显不可进</em></div>
+<table class="tbl"><tr><th>代号</th><th>项目</th><th>阶段</th><th>进度</th><th>下一个节点</th><th></th></tr><tr class=""><td><span class="code">BANK-A</span></td><td>SOC 差距分析</td><td>分析</td><td><div class="bar"><i style="width:62%;background:var(--cyan)"></i></div></td><td class="sub">12-15 D4 初稿</td><td>进入 →</td></tr><tr class=""><td><span class="code">GRID-B</span></td><td>IRE 应急能力评估</td><td>需求</td><td><div class="bar"><i style="width:30%;background:var(--cyan)"></i></div></td><td class="sub">12-20 访谈完成</td><td>进入 →</td></tr><tr class=""><td><span class="code">MFG-C</span></td><td>ISO 27001 差距分析</td><td>输出</td><td><div class="bar"><i style="width:88%;background:var(--ok)"></i></div></td><td class="sub">12-11 终稿签署</td><td>进入 →</td></tr><tr class="dim"><td><span class="code">BANK-D</span></td><td>DSM 数据安全评估</td><td>启动</td><td><div class="bar"><i style="width:8%;background:var(--tx3)"></i></div></td><td class="sub">—</td><td><span class=sub>非成员</span></td></tr></table>
+<p class="note">点任一行进入驾驶舱；左栏同时换成项目栏（见②）。右下账户区已展开，演示设置与角色入口。</p></div></div></section><section class="frame"><div class="lbl">② 进入项目后：左栏换成项目栏，三条路回首页</div><div class="app"><aside class="sb"><div class="brand"><b>安全咨询</b><span>Agent 平台</span><i class="col">«</i></div><div class="strip"><i title="我的任务">▣<b></b></i><i class="hot" title="我的项目">◧</i><i title="知识中心">◎</i><i title="系统">▤</i></div><div class="back">← 我的项目</div><div class="pj"><span class="code">BANK-A</span><span class="pn">SOC 差距分析 · 分析阶段</span><i>⇅</i></div><div class="it on"><span><i class="ic">⌂</i>项目首页</span></div><div class="it"><span><i class="ic">①</i>启动</span></div><div class="it"><span><i class="ic">②</i>需求</span></div><div class="it"><span><i class="ic">③</i>输入</span></div><div class="it"><span><i class="ic">④</i>分析</span></div><div class="it"><span><i class="ic">⑤</i>输出</span></div><div class="it"><span><i class="ic">▦</i>交付件</span><em class="n">2</em></div><div class="it"><span><i class="ic">☰</i>项目管理</span></div><div class="it"><span><i class="ic">⚙</i>项目设置</span></div><div class="grow"></div><div class="acct"><div class="st"><i class="dot"></i>系统正常</div><div class="me"><div class="av">李</div><div class="who"><b>李工</b><span>业务负责人</span></div><span class="gear">⚙</span></div></div></aside><div class="main"><div class="top"><div class="crumb"><span class="lk">我的项目</span> / BANK-A / 项目首页</div><div class="tr"><span class="kbd">⌘K 跳转</span><span class="ask">✦ 顾问对话</span></div></div>
+<div class="ways"><div><b>1 · “← 我的项目”</b>项目栏顶部固定一行，一点回列表</div><div><b>2 · 顶部图标条</b>任务 / 项目 / 知识 / 系统四个图标，悬停弹出该组菜单，不必先退出项目</div><div><b>3 · 面包屑</b>页头“我的项目 / BANK-A / …”每一段可点；⇅ 直接切换到另一个项目</div></div>
+<div class="ph2">（驾驶舱内容，略）</div></div></div></section><section class="frame"><div class="lbl">③ 知识中心 · 缺口与补齐（方案草稿，待讨论）</div><div class="app"><aside class="sb"><div class="brand"><b>安全咨询</b><span>Agent 平台</span><i class="col">«</i></div><div class="it"><span><i class="ic">▣</i>我的任务</span><em class="n">12</em></div><div class="it"><span><i class="ic">◧</i>我的项目</span></div><div class="cap">知识中心</div><div class="it sub"><span><i class="ic">◎</i>健康总览</span></div><div class="it on sub"><span><i class="ic">◔</i>缺口与补齐</span><em class="n">5</em></div><div class="it sub"><span><i class="ic">⇣</i>投料箱</span></div><div class="cap">系统</div><div class="it sub"><span><i class="ic">▤</i>指标看板</span></div><div class="it sub"><span><i class="ic">△</i>质量事件</span></div><div class="grow"></div><div class="acct"><div class="st"><i class="dot"></i>系统正常</div><div class="me"><div class="av">李</div><div class="who"><b>李工</b><span>业务负责人</span></div><span class="gear">⚙</span></div></div></aside><div class="main"><div class="top"><div class="crumb">知识中心 / 缺口与补齐</div><div class="tr"><span class="kbd">⌘K 跳转</span><span class="ask">✦ 顾问对话</span></div></div>
+<div class="kpis"><div><b>42</b>未补缺口</div><div><b class="a">12</b>卡在人身上</div><div><b class="g">9</b>本周补齐</div><div><b>4.2 天</b>平均补齐时长</div><div class="filt">产品 SOC ▾　行业 全部 ▾　地区 全部 ▾</div></div>
+<div class="two"><div class="card"><div class="ch">缺口去哪了 <span class="sub">— 一张流向图看清：多数自动补，琥珀色才要人</span></div><svg viewBox="0 0 760 200" class="flow">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--tx3)"/></marker></defs>
+<path d="M150,70 C200,70 200,60 250,60" stroke="var(--cyan)" stroke-opacity=".35" stroke-width="34" fill="none"/>
+<path d="M150,100 C200,100 200,150 250,150" stroke="var(--amber)" stroke-opacity=".35" stroke-width="20" fill="none"/>
+<path d="M420,60 L480,60" stroke="var(--cyan)" stroke-opacity=".35" stroke-width="16" fill="none"/>
+<path d="M420,150 C450,150 450,80 480,80" stroke="var(--amber)" stroke-opacity=".25" stroke-width="8" fill="none"/>
+<path d="M630,70 L660,70" stroke="var(--ok)" stroke-opacity=".4" stroke-width="18" fill="none"/>
+<rect x="10" y="40" width="140" height="90" rx="8" fill="var(--s3)" stroke="var(--ln2)"/><text x="22" y="66" class="t2">缺口池</text><text x="22" y="104" class="big">42</text><text x="80" y="104" class="t3">个格子</text>
+<rect x="250" y="30" width="170" height="64" rx="8" fill="var(--cyan-d)" stroke="var(--cyan)"/><text x="262" y="54" class="t2">Agent 自动补</text><text x="262" y="82" class="big c">24</text><text x="306" y="82" class="t3">采集 15 · 核对 9</text>
+<rect x="250" y="118" width="170" height="64" rx="8" fill="var(--amber-d)" stroke="var(--amber)"/><text x="262" y="142" class="t2">卡在人身上</text><text x="262" y="170" class="big a">12</text><text x="304" y="170" class="t3">↓ 见下方清单</text>
+<rect x="480" y="40" width="150" height="64" rx="8" fill="var(--s3)" stroke="var(--ln2)"/><text x="492" y="64" class="t2">审核发布中</text><text x="492" y="92" class="big">6</text><text x="520" y="92" class="t3">程序 + 双模型</text>
+<rect x="660" y="40" width="92" height="64" rx="8" fill="var(--ok-d)" stroke="var(--ok)"/><text x="672" y="64" class="t2">本周补齐</text><text x="672" y="92" class="big g">9</text>
+</svg></div>
+<div class="card"><div class="ch">SOC 近期可写率 <span class="sub">— 实线已发生，虚线按当前补齐速度预计</span></div><svg viewBox="0 0 440 170" class="line"><line x1="20" y1="46.0" x2="430" y2="46.0" stroke="var(--ok)" stroke-dasharray="3 4"/><text x="300" y="40.0" class="t3">目标 80%</text>
+<polyline points="20,118.8 60,116.19999999999999 100,111.0 140,103.19999999999999 180,103.19999999999999 220,95.4 260,90.19999999999999" fill="none" stroke="var(--cyan)" stroke-width="2.5"/><polyline points="260,90.19999999999999 420,46.0" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-dasharray="5 4" opacity=".6"/>
+<circle cx="260" cy="90.19999999999999" r="4" fill="var(--cyan)"/><text x="246" y="80.19999999999999" class="t1">63%</text>
+<rect x="374" y="42.0" width="52" height="20" fill="var(--cyan-d)"/><text x="280" y="90.0" class="t3">预计 01-06～01-12 达标</text>
+<text x="20" y="166" class="t3">10-26</text><text x="246" y="166" class="t3">今天</text></svg></div></div>
+<div class="card"><div class="ch">卡在人身上的 12 个 <span class="sub">— 按 紧迫度 ÷ 预估工时 排序；每行写明补完可写率涨多少</span></div>
+<table class="tbl"><tr><th>格子（产品 × 控制域）</th><th>缺什么</th><th>补法</th><th>谁</th><th>卡了</th><th>为谁急</th><th>补完 ↑</th><th></th></tr><tr><td><b>SOC × 安全监测与运营</b> <em class=stop>⛔不能写</em></td><td>认可评分锚定 3 条</td><td><span class="ty">认可</span></td><td>王专家</td><td class="">2 天</td><td class="sub">BANK-A 12-15 D4</td><td class="up">+4.1%</td><td><span class="go">去处理</span></td></tr><tr><td><b>IRE × 应急响应</b></td><td>补 2 个演练踩坑案例</td><td><span class="ty">补经验</span></td><td>GRID-B 项目组</td><td class="">5 天</td><td class="sub">GRID-B 12-20 D5</td><td class="up">+3.2%</td><td><span class="go">去处理</span></td></tr><tr><td><b>SOC × 日志与审计</b></td><td>批新来源：行业监管通知页</td><td><span class="ty">批新来源</span></td><td>知识管理员</td><td class="">1 天</td><td class="sub">BANK-A 12-15 D3</td><td class="up">+2.4%</td><td><span class="go">去处理</span></td></tr><tr><td><b>ISO × 供应链</b></td><td>裁决两条做法冲突</td><td><span class="ty">裁决冲突</span></td><td>李专家</td><td class="late">8 天 逾期</td><td class="sub">MFG-C 12-11 D7</td><td class="up">+1.6%</td><td><span class="go">去处理</span></td></tr></table>
+<p class="note">健康总览点热力格 → 跳到本页并只显示该格；“去处理”打开对应任务卡。Agent 自动补的 24 个只给数字，点开才看明细（界面只放人要做的事）。</p></div>
+</div></div></section>
+<div class="lbl">④ 各角色左栏</div>
+<table class="roles"><tr><th>角色</th><th>我的任务</th><th>我的项目</th><th>知识中心</th><th>系统</th><th>账户区菜单</th></tr>
+<tr><td>顾问</td><td>●</td><td>项目列表</td><td>投料箱</td><td>—</td><td>个人设置</td></tr>
+<tr><td>知识专家</td><td>●</td><td>—</td><td>缺口与补齐 · 投料箱</td><td>—</td><td>个人设置</td></tr>
+<tr><td>知识管理员</td><td>●</td><td>—</td><td>健康总览 · 缺口与补齐 · 投料箱</td><td>知识运营（来源 · 批次 · 库存 · 投毒）</td><td>个人设置 · 规则与阈值（提议）</td></tr>
+<tr><td>业务负责人</td><td>●</td><td>项目列表 · 项目总览</td><td>健康总览 · 缺口与补齐 · 投料箱</td><td>指标看板 · 质量事件</td><td>个人设置 · 规则与阈值（审批）· 保留期</td></tr>
+<tr><td>安全审计员 / 系统管理员</td><td>—</td><td>—</td><td>—</td><td>审计日志 / 平台管理</td><td>个人设置</td></tr></table>
+</body></html>
