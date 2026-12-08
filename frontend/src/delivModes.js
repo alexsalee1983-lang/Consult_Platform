@@ -15,7 +15,7 @@ export function separationNote(so) {
   if (!so) return "";
   if (so.separation_exempt) return "对内交付件，不要求写签分离";
   const who = [...new Set([...(so.drafters || []), ...(so.last_modifiers || [])])].join("、");
-  return who ? `写签分离：起草人 / 最后修改人 ${who} 写的章须另一位项目经理复核后才能签，或由另一位项目经理签` : "";
+  return who ? `写签分离：${who} 写的章须另一位项目经理复核或签` : "";
 }
 
 export function reviseNote(rv) {
