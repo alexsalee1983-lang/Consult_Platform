@@ -10,10 +10,10 @@ const view = { product: "SOC", sections: [
   { seq: 4, status: "grey", slots: [], weak_refs: [] },
 ] };
 
-test("章节：⛔ 与把握不大出标，可写和需求未定义不出", () => {
-  assert.deepEqual(sectionMark(view, 1).chip, ["c-r", "知识⛔不能写"]);
+test("章节：不能写与勉强出标，可写和需求未定义不出", () => {
+  assert.deepEqual(sectionMark(view, 1).chip, ["c-r", "知识不能写"]);
   assert.match(sectionMark(view, 1).title, /写理由驳回：d4-basis（依据 · 没有）/);
-  assert.deepEqual(sectionMark(view, 2).chip, ["c-a", "知识把握不大"]);
+  assert.deepEqual(sectionMark(view, 2).chip, ["c-a", "知识勉强"]);
   assert.equal(sectionMark(view, 2).weakRefs[0].why, "即将生效（2027-01-01）");
   assert.equal(sectionMark(view, 3).chip, undefined);
   assert.equal(sectionMark(view, 4).chip, undefined);

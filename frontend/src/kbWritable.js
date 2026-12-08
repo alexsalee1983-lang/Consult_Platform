@@ -1,7 +1,7 @@
 // 六期 A90、A91：交付件章节与项目页的知识可写标识（后端 app/project/kb_writable.py，B70 对账三态）。
 // 章节：可写不标；把握不大 = 琥珀提示；⛔不能写 = 猩红，质量门禁要求项目经理写理由驳回；需求未定义（灰）不标。
 
-export const SECTION_CHIP = { weak: ["c-a", "知识把握不大"], blocked: ["c-r", "知识⛔不能写"] };
+export const SECTION_CHIP = { weak: ["c-a", "知识勉强"], blocked: ["c-r", "知识不能写"] };
 
 export function sectionMark(view, seq) {
   const s = view?.sections?.find((x) => x.seq === seq);

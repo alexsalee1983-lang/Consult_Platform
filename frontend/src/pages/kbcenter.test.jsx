@@ -110,7 +110,7 @@ const OVERVIEW = { rules_version: "r2", updated_at: "每日 06:00",
     { product: "IRE", rate: 50, domains: { GOV: { writable: 1, weak: 1, reasons: { stale: 1 } }, IAM: { undefined: 1 }, MON: { writable: 2 } } }] };
 const CELL = { product: "SOC", domain: "GOV", scope: "银行 · 中国大陆", state: "blocked", chapters: ["D4 第 3 章", "D5 第 2 章"],
   needed_by: "BANK-A 12-15 立项要用", reasons: { missing: 2, untrusted: 1, upcoming: 1 },
-  other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 商机" }],
+  other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 业务机会" }],
   todo: [{ action: "认可", what: "公司做法", who: "SOC 专家", minutes: 15, fill: "expert" }, { action: "访谈", what: "常见异议", who: "项目顾问", minutes: 15 }],
   platform_filling: { count: 3, eta: "12-09" },
   basis: { have: 5, need: 7, items: [{ clause: "条款甲", state: "ok" }, { clause: "条款乙", state: "missing", reason: "missing" },
@@ -218,7 +218,7 @@ test("六期 A64 抽屉（地址带 cell 开）：三态与原因、要人做的
   const d = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
   expect(d.textContent).toContain("不能写 （银行 · 中国大陆） · 影响 D4 第 3 章、D5 第 2 章");
   expect(d.textContent).toContain("BANK-A 12-15 立项要用 · 原因：没有 2 处、不可信 1 处、即将生效 1 处");
-  expect(d.textContent).toContain("电力 · 中国大陆：勉强能写（GRID-B 商机）");
+  expect(d.textContent).toContain("电力 · 中国大陆：勉强能写（GRID-B 业务机会）");
   expect(d.querySelector('[aria-label="要人做的"] .cap').textContent).toBe("要人做的（2 件，约 30 分钟）");
   expect(d.textContent).toContain("平台在补 3 项，预计 12-09 前完成，不用管");
   expect(texts(d, "summary")).toEqual(["依据条款清单 5/7（缺 2 条，1 条 2027-03-01 生效）", "槽位明细（方法 1/2 · 实践 0/1）"]);
