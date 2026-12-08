@@ -132,11 +132,11 @@ export default function Survey({ code, tier }) {
     <section className="pnl pad" aria-label="调研助手">
       <div className="sb">
         <h2 className="h2">调研助手</h2>
-        <span className={`chip ${persist ? "c-g" : "c-r"}`}>{persist ? "草稿存本机浏览器 · 断网可填" : "严格档 · 草稿不落盘"}</span>
+        <span className={`chip ${persist ? "c-g" : "c-v"}`}>{persist ? "草稿存本机浏览器 · 断网可填" : "严格档 · 草稿不落盘"}</span>
       </div>
       <div className="sub">
         {persist
-          ? "D2 调研包发布后在现场按受访角色逐份填答，草稿自动存在本机浏览器，联网后回传；回传成功即清本机草稿。封闭题回传后成为待确认事实，“不清楚”只计数。"
+          ? "调研包发布后在现场按受访角色逐份填答，草稿自动存在本机浏览器，联网后回传；回传成功即清本机草稿。封闭题回传后成为待确认事实，“不清楚”只计数。"
           : "严格档本机留存方式待负责人决定，现阶段草稿只在本页内存，刷新或关闭即丢失，请当场填完回传；回传须有有效的客户书面同意，开放题按摘要卡规则检查。"}
       </div>
       {error && <div className="err sub">{error}</div>}
@@ -146,7 +146,7 @@ export default function Survey({ code, tier }) {
         {pub && !pub.error && (
           <>
             <button className="btn sm" disabled={busy || !!open} onClick={start}>开始现场填答</button>
-            <span className="sub mono">D2 调研包 {pub.code} · {pub.questions.length} 题
+            <span className="sub mono">调研包 {pub.code} · {pub.questions.length} 题
               {(packs || []).filter((k) => k.code === pub.code).map((k) => ` · 已回传 ${k.returned} 次`)}</span>
           </>
         )}

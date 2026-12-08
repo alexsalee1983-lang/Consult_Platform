@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../api.js";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 const STATE = { submitted: ["已提交知识中心", "c-g"], skipped: ["本项目无可沉淀", "c-g"], "": ["待复盘", "c-a"] };
 
@@ -21,7 +22,7 @@ function Summary({ s }) {
       </li>
       <li>
         签字前改动率 {er.rate == null ? "暂无" : pct(er.rate)}
-        {er.deliverables.length > 0 && `（${er.deliverables.map((d) => `${d.code} ${pct(d.rate)}`).join("，")}；共 ${er.chapters} 章，进 B73 校准）`}
+        {er.deliverables.length > 0 && `（${er.deliverables.map((d) => `${delivName(d.code, d.title)} ${pct(d.rate)}`).join("，")}；共 ${er.chapters} 章，进 B73 校准）`}
       </li>
       <li>变更单 {co.total} 份（生效 {co.effective}）</li>
     </ul>

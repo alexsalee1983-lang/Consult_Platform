@@ -54,6 +54,7 @@ from ..kb import refs as kb_refs_svc
 from ..kb.meta import LAYERS
 from ..models import Deliverable, Evidence, KbVersion, Project, SummaryCard, User
 from . import deliverables as dsvc
+from .node_names import file_label
 
 TZ = ZoneInfo("Asia/Shanghai")
 MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -490,6 +491,6 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
                  footnotes=notes.count, export_id=export_id)
     db.commit()
     suffix = "-草稿" if draft else ""
-    return ExportResult(data=data, filename=f"{project.code}-{d.code}-v{d.revision}{suffix}.docx",
+    return ExportResult(data=data, filename=f"{project.code}-{file_label(d.code, d.title)}-v{d.revision}{suffix}.docx",
                         export_id=export_id, draft=draft)
 

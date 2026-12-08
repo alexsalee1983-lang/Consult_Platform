@@ -50,14 +50,12 @@ PROTECTED = [
     ("GET", "/api/agent-md/BANK-A/versions"),
     ("GET", "/api/agent-md/BANK-A/versions/abc"),
     ("POST", "/api/agent-md/BANK-A/unpin"),
-    ("GET", "/api/workbench"),
     ("GET", "/api/my-tasks"),
     ("GET", "/api/my-tasks/group"),
+    ("GET", "/api/my-tasks/meetings"),
     ("POST", "/api/my-tasks/return"),
     ("POST", "/api/my-tasks/trade"),
     ("GET", "/api/expert-bench/cards"),
-    ("GET", "/api/expert-bench/templates"),
-    ("POST", "/api/expert-bench/fill"),
     ("POST", "/api/expert-bench/cards/1/answer"),
     ("POST", "/api/expert-bench/deid-preview"),
     ("GET", "/api/expert-bench/compare/1"),
@@ -137,6 +135,13 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/agenda"),
     ("GET", "/api/projects/BANK-A/survey/interview-plan"),               # 六期 A106
     ("POST", "/api/projects/BANK-A/survey/interview-plan/schedule"),
+    ("GET", "/api/projects/BANK-A/survey/interview-plan/inputs"),
+    ("GET", "/api/projects/BANK-A/survey/interview-plan/saved"),
+    ("PUT", "/api/projects/BANK-A/survey/interview-plan/saved"),
+    ("POST", "/api/projects/BANK-A/survey/interview-plan/saved/send"),
+    ("POST", "/api/projects/BANK-A/survey/interview-plan/saved/confirm"),
+    ("GET", "/api/projects/BANK-A/survey/interview-plan/plan-entries"),
+    ("GET", "/api/projects/BANK-A/survey/interview-plan/export"),
     ("GET", "/api/projects/BANK-A/survey/onsite?role=x"),               # 六期 A109
     ("POST", "/api/projects/BANK-A/survey/onsite/today"),
     ("POST", "/api/projects/BANK-A/survey/onsite/mask"),
@@ -144,6 +149,14 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
     ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
     ("GET", "/api/projects/BANK-A/survey/d2/pack"),         # 五期 A59
+    ("POST", "/api/projects/BANK-A/survey/prep"),           # 六期 A105
+    ("GET", "/api/projects/BANK-A/survey/prep"),
+    ("GET", "/api/projects/BANK-A/survey/prep/bank"),
+    ("POST", "/api/projects/BANK-A/survey/prep/items"),
+    ("GET", "/api/projects/BANK-A/survey/prep/items/1"),
+    ("PATCH", "/api/projects/BANK-A/survey/prep/items/1"),
+    ("POST", "/api/projects/BANK-A/survey/prep/items/1/delete"),
+    ("POST", "/api/projects/BANK-A/survey/prep/items/1/restore"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
     ("GET", "/api/projects/BANK-A/deliverables/D4/basis"),        # 五期 A21
@@ -188,7 +201,6 @@ PROTECTED = [
     ("POST", "/api/extraction/questions/1/answer"),
     ("POST", "/api/extraction/questions/1/skip"),
     ("POST", "/api/extraction/questions/1/endorse"),   # 五期 B46
-    ("GET", "/api/extraction/stats"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("PUT", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/assist"),   # 三期 A15 写稿助手
@@ -258,6 +270,21 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
     ("POST", "/api/projects/BANK-A/meetings/1/confirm"),
+    ("GET", "/api/projects/BANK-A/d4/workpage"),               # 六期 A113 D4 工作页与中期汇报
+    ("GET", "/api/projects/BANK-A/d4/midterm.pptx"),
+    ("GET", "/api/projects/BANK-A/d4/midterm-return"),
+    ("POST", "/api/projects/BANK-A/d4/midterm-return"),
+    ("POST", "/api/projects/BANK-A/d4/midterm-return/items/1"),
+    ("GET", "/api/projects/BANK-A/d4/midterm-return/preview"),
+    ("POST", "/api/projects/BANK-A/d4/midterm-return/confirm"),
+    ("GET", "/api/projects/BANK-A/plan/workpage"),              # 六期 A115 目标方案与实施路线图
+    ("GET", "/api/projects/BANK-A/plan/sections/D5/1/writable"),
+    ("GET", "/api/projects/BANK-A/plan/roadmap"),
+    ("GET", "/api/projects/BANK-A/plan/export.docx"),
+    ("GET", "/api/projects/BANK-A/plan/review.pptx"),
+    ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
+    ("POST", "/api/projects/BANK-A/closing-report/draft"),
+    ("POST", "/api/projects/BANK-A/closing-report/write"),
     ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
     ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
@@ -322,6 +349,7 @@ PROTECTED = [
     ("POST", "/api/admin/users/x/reset-password"),
     ("POST", "/api/admin/users/x/reset-totp"),
     ("POST", "/api/auth/password"),
+    ("PUT", "/api/auth/prefs"),                                     # 六期 C3 个人设置
     ("GET", "/api/users/lookup"),
     ("GET", "/api/admin/jobs"),
     ("POST", "/api/admin/jobs/selfcheck"),
@@ -340,6 +368,7 @@ PROTECTED = [
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),
     ("GET", "/api/kb/intake/wanted"),
+    ("DELETE", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1"),
     ("GET", "/api/kb/intake/1/deid"),
     ("POST", "/api/kb/intake/1/deid/rerun"),
@@ -359,9 +388,6 @@ PROTECTED = [
     ("POST", "/api/kb/versions/1/review"),
     ("GET", "/api/kb/review-queue"),
     ("GET", "/api/kb/recheck-queue"),
-    ("GET", "/api/kb/practice-queue"),
-    ("POST", "/api/kb/practice-queue/decide"),
-    ("GET", "/api/kb/practice-queue/stats"),
     ("GET", "/api/kb/review-due"),
     ("GET", "/api/kb/samples"),
     ("POST", "/api/kb/versions/1/sample"),
@@ -380,8 +406,13 @@ PROTECTED = [
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
     ("GET", "/api/kb/health/link-pool"),       # 六期 B64
     ("POST", "/api/kb/health/link-pool/cards/1"),
+    ("GET", "/api/kb/signoff"),                # #857 槽位认可、统一域复核
+    ("POST", "/api/kb/signoff/cards/1"),
+    ("POST", "/api/kb/signoff/domains"),
     ("GET", "/api/kb/health/calibration"),     # 六期 B73
     ("POST", "/api/kb/health/calibration/1"),
+    ("GET", "/api/kb/health/trial"),           # 六期 B57
+    ("POST", "/api/kb/health/trial/1"),
     ("GET", "/api/kb/health/golden"),           # 六期 B61
     ("POST", "/api/kb/health/golden/1"),
     ("GET", "/api/kb/health/month-plan"),       # 六期 B50

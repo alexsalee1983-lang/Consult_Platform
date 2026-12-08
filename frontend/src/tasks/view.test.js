@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionableCount, countBy, filterTasks, layerSections, toggleFilter } from "./view.js";
+import { actionableCount, countBy, notifySplit, filterTasks, layerSections, toggleFilter } from "./view.js";
 
 const tasks = [
   { kind: "confirmation", ref_id: 1, blocked: "", folded: false, layer: "today", group: "sign", domain: "project", minutes: 2 },
@@ -38,4 +38,12 @@ test("A84：三层固定顺序，层内按四类分组、保持后端顺序，�
   assert.equal(s[0].minutes, 22);
   assert.equal(s[2].count, 0);
   assert.deepEqual(s[2].groups, []);
+});
+
+test("C3 通知：默认只推今天必须，其余进每日汇总；可改为全推、可关汇总", () => {
+  const ts = [{ layer: "today" }, { layer: "today", blocked: "等上游" }, { layer: "week" }, { layer: "wait" }];
+  assert.deepEqual(notifySplit(ts, null), { push: 1, digest: 2 });
+  assert.deepEqual(notifySplit(ts, { notify_mode: "urgent", notify_digest: true }), { push: 1, digest: 2 });
+  assert.deepEqual(notifySplit(ts, { notify_mode: "all", notify_digest: true }), { push: 3, digest: 0 });
+  assert.deepEqual(notifySplit(ts, { notify_mode: "urgent", notify_digest: false }), { push: 1, digest: 0 });
 });

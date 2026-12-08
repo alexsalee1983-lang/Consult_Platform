@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import Retro from "./Retro.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 项目驾驶舱的“结项清单”与“终止项目”（四期 A31 ⑦⑧）：成员可看清单；终止仅项目经理可见，需填原因并二次确认
 // 四期 A38：清单加未处理修订指令与结项复盘；复盘提交或跳过后才能在上面“验收与保留期”登记结项
@@ -172,13 +173,13 @@ export default function Closeout({ p, onChange }) {
 
   if (!list) return null;
   const rows = [
-    ["未签署的交付件", list.unsigned.map((d) => `${d.code} ${d.title}`)],
+    ["未签署的交付件", list.unsigned.map((d) => delivName(d.code, d.title))],
     ["未关闭的确认卡", list.open_cards.map((c) => c.title)],
     ["需更新的章", list.stale_sections.map((s) => `${s.deliverable_code} 第 ${s.seq} 章 ${s.title}`)],
     ["未生效的定制项", (list.open_customizations || []).map((c) => c.text)],
     ["未处理的变更单", (list.open_change_orders || []).map((o) => `${o.code} ${o.request}（${o.status_name}）`)],
     ["未落实的修订指令", (list.open_revisions || []).map((r) =>
-      `${r.route_name} · ${r.deliverable}${r.section ? ` 第 ${r.section} 章` : ""}${r.source_card ? `（来源卡 #${r.source_card}）` : ""}`)],
+      `${r.route_name} · ${delivName(r.deliverable)}${r.section ? ` 第 ${r.section} 章` : ""}${r.source_card ? `（来源卡 #${r.source_card}）` : ""}`)],
     ["缺验收单签字凭证", list.acceptance_proof_missing ? ["请在下面登记验收单签字页"] : []],
   ];
   return (

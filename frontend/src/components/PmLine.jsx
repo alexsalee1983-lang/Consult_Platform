@@ -21,7 +21,7 @@ function Kpi({ label, value, tone }) {
 // 关口预测：横向时间线，空心灰点 = 计划，实心点 = 预测（颜色见图例），两点间连线即顺延量；竖虚线 = 今天
 export function Forecast({ plan }) {
   const t = timeline(plan, W);
-  if (!t.points.length) return <div className="sub">还没有带日期的里程碑：D1 或合同要点卡写明周期与里程碑后自动出预测。</div>;
+  if (!t.points.length) return <div className="sub">还没有带日期的里程碑：启动包或合同要点卡写明周期与里程碑后自动出预测。</div>;
   return (
     <figure style={{ margin: 0 }} aria-label="关口预测时间线">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img">
@@ -128,7 +128,7 @@ export default function PmLine({ code }) {
           </Panel>
           <Panel title="变更单" n={<Link to={`/project/${encodeURIComponent(code)}/requirements`}>去需求页确认</Link>}>
             {co.items.length ? <ul className="lst">{co.items.map((x) => (
-              <li key={x.id}><span className="chip" style={{ background: "var(--vio-d)", color: "var(--vio)" }}>{x.status_name}</span> {x.request}
+              <li key={x.id}><span className="chip" className="chip c-c">{x.status_name}</span> {x.request}
                 <span className="sub"> · {x.source}{x.weeks ? ` · +${x.weeks} 周` : ""}</span></li>))}</ul> : <div className="sub">暂无变更单候选</div>}
             <div className="sub">{co.note}</div>
           </Panel>

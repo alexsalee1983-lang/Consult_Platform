@@ -26,7 +26,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import KbGap, KbItem, Project, ProjectConfig, ProjectMember, User
 from ..products.config import DEFAULT_PRODUCT
-from . import assembly_eval, gap_pool, gap_route, readiness, reconcile
+from . import assembly_eval, gap_pool, gap_route, reconcile
 
 ROUTES = {"collect": "自动获取", "draft": "认可卡", "extract": "萃取题", "solicit": "征集卡", "project": "等项目沉淀"}
 _KIND_ROUTE = {"basis": "collect", "template": "draft", "practice": "extract", "case": "solicit"}
@@ -54,7 +54,7 @@ def _products(db: Session) -> dict[int, str]:
 
 def _evalsets(paths: list[Path] | None) -> list[dict]:
     out = []
-    for path in paths if paths is not None else readiness.evalset_paths():
+    for path in paths if paths is not None else assembly_eval.evalset_paths():
         try:
             out.append(assembly_eval.load(path))
         except assembly_eval.AssemblyEvalError:

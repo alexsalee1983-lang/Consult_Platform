@@ -1,0 +1,83 @@
+# 六期 A114 配套（#853）：虚拟客户 BANK-A × SOC 的 ⑭ 方案取舍（问答型）素材。全部虚构，不含口令、密钥、IP、拓扑、漏洞细节、
+# 业务数据或个人信息样本。用于 tests/test_d4_midterm_bank_a.py，也可在测试环境照着录入走查。
+# constraints：已知约束，来源只取 ④ 启动会回流（A103）、⑬ 中期汇报（A113）、访谈决定记录与定制项（A109/A110）。
+# questions：逐题“约束 → 2～3 个选项与利弊 → 推荐”；每个选项写利、弊和对 D5 测算 / D6 制度清单 / D7 项目包的影响预览（不落库）；
+#   recommend 是 Agent 标的推荐，由顾问选定并可写一句理由（chosen / reason 是走查用的期望人选）。
+#   推荐须能用 uses 里的约束解释：违反任一硬约束（hard: true）的选项不得推荐。
+# 资质边界：这是方案设计取舍，不是任何测评或认证的判定。
+client: BANK-A
+product: SOC
+tier: standard
+service: SOC 运营体系设计
+
+constraints:
+- {key: K1, source: ④ 启动会回流, text: 本年度 SOC 建设预算上限已定，不追加, hard: true}
+- {key: K2, source: ④ 启动会回流, text: 本年度不新增行内编制，可用外包或现有人员转岗, hard: true}
+- {key: K3, source: ⑬ 中期汇报, text: 夜间值守与监管报送是客户确认的优先领域, hard: false}
+- {key: K4, source: 访谈决定记录, text: 现有日志平台三年内不替换, hard: true}
+- {key: K5, source: 定制项, text: 报告用语“外包服务商”统一称“运营服务合作方”, hard: false}
+- {key: K6, source: ⑬ 中期汇报, text: 云上业务与数据安全监测已转变更单，不在本次方案范围, hard: true}
+
+questions:
+- key: Q1
+  topic: 夜间值守方式
+  findings: [F-03]
+  uses: [K1, K2, K3]
+  options:
+  - {key: A, name: 行内自建夜间值守班, pros: 响应快、知识留在行内, cons: 需新增编制, impact: {D5: 人力测算加 5 人, D6: 值班管理规程加夜班条款, D7: 短期加招聘与培训}, violates: [K2]}
+  - {key: B, name: 运营服务合作方远程值守加行内升级责任人, pros: 不新增编制、可按月计费, cons: 依赖合作方研判质量, impact: {D5: 外包费用列入测算, D6: 值班管理规程加交接与升级条款, D7: 短期签补充协议}, violates: []}
+  - {key: C, name: 夜间只做自动告警通知不研判, pros: 成本最低, cons: 高风险告警仍可能无人研判, impact: {D5: 无新增人力, D6: 告警处置规程加夜间通知条款, D7: 无}, violates: []}
+  recommend: B
+  chosen: B
+  reason: 不新增编制且能覆盖夜间研判
+- key: Q2
+  topic: 监管报送时限的落地方式
+  findings: [F-11]
+  uses: [K3]
+  options:
+  - {key: A, name: 编制报送时限清单并嵌入事件处置流程, pros: 改动小、可立即执行, cons: 依赖人工对照清单, impact: {D5: 无新增人力, D6: 事件分级与响应管理办法加报送时限附表, D7: 短期完成}, violates: []}
+  - {key: B, name: 在工单系统里做报送倒计时提醒, pros: 不易漏报, cons: 需系统改造, impact: {D5: 改造费用列入测算, D6: 同 A, D7: 中期排入系统改造}, violates: []}
+  recommend: A
+  chosen: A
+  reason: 先用清单兜住时限，系统提醒放中期
+- key: Q3
+  topic: 渠道异常监测的建设路径
+  findings: [F-17]
+  uses: [K1, K4]
+  options:
+  - {key: A, name: 更换为新的安全分析平台, pros: 功能完整, cons: 超出本年度预算且与现有平台重复, impact: {D5: 平台费用大幅增加, D6: 无, D7: 长期大项目}, violates: [K1, K4]}
+  - {key: B, name: 在现有日志平台上增加渠道异常检测用例, pros: 利用现有平台、投入可控, cons: 需业务部门提供异常口径, impact: {D5: 用例开发人天列入测算, D6: 安全监测与告警处置规程加渠道异常处置, D7: 中期分两批上线}, violates: []}
+  - {key: C, name: 维持业务部门人工发现并加月度复核, pros: 无投入, cons: 发现滞后的问题仍在, impact: {D5: 无, D6: 加月度复核表, D7: 无}, violates: []}
+  recommend: B
+  chosen: B
+  reason: 不换平台，在现有平台上补用例
+- key: Q4
+  topic: 外包服务监督方式
+  findings: [F-05]
+  uses: [K2, K5]
+  options:
+  - {key: A, name: 行内每月抽查运营服务合作方工单并季度考核, pros: 监督闭环、无需新增编制, cons: 占用现有人员时间, impact: {D5: 现有人员工作量加 0.5 人, D6: 加合作方考核办法, D7: 短期建立}, violates: []}
+  - {key: B, name: 另聘第三方监理, pros: 独立性强, cons: 增加费用与协调成本, impact: {D5: 监理费用列入测算, D6: 加监理管理条款, D7: 中期招标}, violates: []}
+  recommend: A
+  chosen: A
+  reason: 成本低且与现有人员转岗安排一致
+- key: Q5
+  topic: 度量指标起步范围
+  findings: [F-18, F-20]
+  uses: [K3]
+  options:
+  - {key: A, name: 先上 5 个核心指标（平均研判时长、平均处置时长、夜间响应时长、报送及时率、数据源覆盖率）, pros: 聚焦优先领域、易落地, cons: 覆盖面有限, impact: {D5: 指标体系按 5 项写, D6: 加运营指标月报模板, D7: 短期上线}, violates: []}
+  - {key: B, name: 一次建成完整指标体系, pros: 覆盖全面, cons: 口径统一耗时长、易流于形式, impact: {D5: 指标体系按全量写, D6: 加指标管理办法, D7: 中长期分批}, violates: []}
+  recommend: A
+  chosen: A
+  reason: 先让优先领域可度量
+- key: Q6
+  topic: 云上业务安全运营是否纳入本次方案
+  findings: []
+  uses: [K6]
+  options:
+  - {key: A, name: 纳入本次方案, pros: 一次规划完整, cons: 已转变更单，未获确认前不应写入, impact: {D5: 加云上章节, D6: 无, D7: 加云上路线}, violates: [K6]}
+  - {key: B, name: 本次方案不纳入，在路线图标注待变更单确认后另行规划, pros: 守住范围, cons: 云上部分暂时空缺, impact: {D5: 无, D6: 无, D7: 只加一行待定事项}, violates: []}
+  recommend: B
+  chosen: B
+  reason: 变更单未确认前不扩范围

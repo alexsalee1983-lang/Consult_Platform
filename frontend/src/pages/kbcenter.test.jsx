@@ -203,3 +203,40 @@ test("六期 A64/A98 联调：接口报错不再回落示意数据；只有 ?dem
   expect(c.querySelectorAll('[aria-label="知识健康热力图"] tbody tr').length).toBe(5);
   expect(c.querySelector('dialog[aria-label="SOC × 治理与战略"]').textContent).toContain("依据条款清单 5/7");
 });
+
+test("六期 B57 健康总览只加一行试写校准入口：上次校准日期 · 偏差 n 格 · 待审建议（去我的任务）", async () => {
+  roles = ["knowledge_admin"];
+  Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW),
+    kbTrialCalibration: () => Promise.resolve({ last: { date: "2026-12-01", deviated: 2, judged: 6, rules_version: "r1" }, pending: 1, cards: [] }) });
+  const c = await render(<KbHealth />, "/kb/health");
+  await tick();
+  const line = c.querySelector('[aria-label="试写校准"]');
+  expect(line.textContent).toBe("上次校准：2026-12-01 · 偏差 2/6 格 · 待审建议 1 项 →");
+  expect(line.querySelector("a").getAttribute("href")).toBe("/my-tasks");
+});
+
+test("六期 B57 尚未校准、无待审建议时只显示状态，不给入口", async () => {
+  roles = ["knowledge_admin"];
+  Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW),
+    kbTrialCalibration: () => Promise.resolve({ last: null, pending: 0, cards: [] }) });
+  const c = await render(<KbHealth />, "/kb/health");
+  await tick();
+  const line = c.querySelector('[aria-label="试写校准"]');
+  expect(line.textContent).toBe("上次校准：尚未校准 · 无待审建议");
+  expect(line.querySelector("a")).toBeNull();
+});
+
+test("六期 A91（F11/F12）：顾问、项目经理从项目行点开只到格子状态抽屉，不出采集、投料箱等去补链接", async () => {
+  for (const [r, links] of [[["consultant"], 0], [["knowledge_admin"], 1]]) {
+    roles = r;
+    const c = await render(<KbHealth />, "/kb/health?demo=1&cell=SOC:GOV");
+    await tick(); await tick();
+    const dr = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
+    expect(dr.textContent).toContain("依据条款清单");
+    expect(dr.querySelectorAll('a[href="/kb/sources"], a[href="/kb/intake"]').length > 0).toBe(links > 0);
+    expect(!!dr.querySelector('[aria-label="去补"]')).toBe(links > 0);
+    act(() => root.unmount()); el.remove();
+  }
+  roles = ["consultant"];
+  await render(<KbHealth />, "/kb/health");
+});

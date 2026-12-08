@@ -1,0 +1,110 @@
+"""六期 A106 续：访谈日程接 A103 启动会回流、保存拖动记 B73 候选、发客户接口人确认、确认后回填主计划、Word 导出。
+
+虚拟客户数据；项目用 test_deliverables._new_project 现建，启动会回流按 test_meetings_a103 的点选方式确认。"""
+import io
+
+from docx import Document
+from sqlalchemy import select
+
+from app.core.db import SessionLocal
+from app.main import app
+from app.models import AuditLog, InterviewSchedule, Project
+from app.project import interview_plan as ip
+
+from .conftest import create_user, logged_in_client
+from .test_deliverables import _new_project
+from .test_meetings_a103 import _mark, _mark_rest, _open
+
+
+def test_parse_meeting_values():
+    assert ip.parse_dates("2027-03-08 至 2027/3/19") == ["2027-03-08", "2027-03-19"]
+    assert ip.parse_dates("2027年3月5日") == ["2027-03-05"]
+    assert ip.parse_ranges("2027-03-10～2027-03-11；2027-03-15") == [
+        {"start": "2027-03-10", "end": "2027-03-11"}, {"start": "2027-03-15", "end": "2027-03-15"}]
+    people, unparsed = ip.parse_people("李总（安全负责人）、张工(IT运维)\n运营值班：王工 赵工\n待定的人")
+    assert people == [{"name": "李总", "role": "安全负责人"}, {"name": "张工", "role": "IT运维"},
+                      {"name": "王工", "role": "运营值班"}, {"name": "赵工", "role": "运营值班"}]
+    assert unparsed == ["待定的人"]
+
+
+def test_diff_counts_for_b73():
+    auto = [{"name": "甲", "role": "r", "date": "2027-03-08", "start": "09:00", "end": "10:00"},
+            {"name": "乙", "role": "r", "date": "2027-03-08", "start": "10:15", "end": "11:15"}]
+    edited = [{**auto[0], "start": "14:00", "end": "15:00"},
+              {"name": "丙", "role": "r", "date": "2027-03-09", "start": "09:00", "end": "10:00"}]
+    assert ip.diff_counts(auto, edited) == {"moved": 1, "added": 1, "removed": 1}
+    assert ip.diff_counts(auto, auto) == {"moved": 0, "added": 0, "removed": 0}
+
+
+def _kickoff(code: str, member, pm) -> None:
+    m = _open(member, code)
+    _mark(member, code, m, "onsite_window", "change", "2027-03-08 至 2027-03-12")
+    _mark(member, code, m, "blackout", "change", "2027-03-09")
+    _mark(member, code, m, "interviewees", "change", "虚拟甲（安全负责人）、虚拟乙（IT运维）")
+    _mark_rest(member, code, m)
+    r = pm.post(f"/api/projects/{code}/meetings/{m['id']}/confirm")
+    assert r.status_code == 200, r.text
+
+
+def test_full_flow_inputs_save_send_confirm_export():
+    code = _new_project()
+    member = logged_in_client(app, create_user(("consultant",), {code: "member"}))
+    pm = logged_in_client(app, create_user(("consultant",), {code: "manager"}))
+    base = f"/api/projects/{code}/survey/interview-plan"
+    assert member.get(f"{base}/inputs").json()["meeting_id"] is None     # 还没有启动会回流
+    _kickoff(code, member, pm)
+
+    inp = member.get(f"{base}/inputs").json()
+    assert inp["window"] == {"start": "2027-03-08", "end": "2027-03-12"}
+    assert inp["blackout"] == [{"start": "2027-03-09", "end": "2027-03-09"}]
+    assert [p["name"] for p in inp["people"]] == ["虚拟甲", "虚拟乙"]
+    auto = member.post(f"{base}/schedule", json={k: inp[k] for k in ("people", "window", "blackout")}).json()
+    assert all(s["date"] != "2027-03-09" for s in auto["sessions"])     # 避开回流的不可用时段
+
+    assert member.get(f"{base}/saved").json() is None
+    assert member.post(f"{base}/saved/send").status_code == 409            # 没保存不能发
+    moved = [dict(auto["sessions"][0], date="2027-03-10")] + auto["sessions"][1:]
+    r = member.put(f"{base}/saved", json={"sessions": moved, "auto": auto["sessions"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "draft" and r.json()["changes"] == {"moved": 1, "added": 0, "removed": 0}
+    bad = member.put(f"{base}/saved", json={"sessions": [dict(moved[0], start="11:00", end="10:00")]})
+    assert bad.status_code == 422
+
+    assert member.post(f"{base}/saved/confirm", json={}).status_code == 409   # 没发不能确认
+    assert member.post(f"{base}/saved/send").json()["status"] == "sent"
+    assert member.get(f"{base}/plan-entries").json()["entries"] == []        # 未确认不回填
+    r = member.post(f"{base}/saved/confirm", json={})
+    assert r.status_code == 200 and r.json()["status"] == "confirmed"
+    entries = member.get(f"{base}/plan-entries").json()["entries"]
+    assert len(entries) == 2 and entries[0]["title"].startswith("访谈：")
+
+    # 确认后再改：回到草稿，要重新发客户确认
+    again = member.put(f"{base}/saved", json={"sessions": moved[:1]}).json()
+    assert again["status"] == "draft" and again["changes"]["removed"] == 1   # 仍对比自动排基线
+
+    doc = member.get(f"{base}/export")
+    assert doc.status_code == 200, doc.text
+    text = "\n".join(p.text for p in Document(io.BytesIO(doc.content)).paragraphs)
+    assert "访谈日程" in text and "访谈提纲" in text and "安全负责人" in text
+
+    with SessionLocal() as db:
+        logs = db.scalars(select(AuditLog).where(AuditLog.project_code == code,
+                                                 AuditLog.action.like("survey.interview_%"))).all()
+        assert {"survey.interview_save", "survey.interview_send", "survey.interview_confirm",
+                "survey.interview_export"} <= {lg.action for lg in logs}
+        assert all("虚拟甲" not in str(lg.detail) for lg in logs)              # 审计不记姓名
+        save = next(lg for lg in logs if lg.action == "survey.interview_save")
+        assert '"b73_candidate": true' in save.detail
+        pid = db.scalar(select(Project.id).where(Project.code == code))
+        assert db.scalar(select(InterviewSchedule).where(InterviewSchedule.project_id == pid))
+        assert ip.delete_for_project(db, pid) == 1
+
+
+def test_non_member_404():
+    other = logged_in_client(app, create_user(("consultant",), {}))
+    base = "/api/projects/BANK-A/survey/interview-plan"
+    for m, u in (("get", "inputs"), ("get", "saved"), ("post", "saved/send"), ("get", "plan-entries"),
+                 ("get", "export")):
+        assert getattr(other, m)(f"{base}/{u}").status_code == 404
+    assert other.put(f"{base}/saved", json={"sessions": []}).status_code == 404
+    assert other.post(f"{base}/saved/confirm", json={}).status_code == 404

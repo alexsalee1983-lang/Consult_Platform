@@ -90,7 +90,7 @@ def test_html_without_markup_rejected():
 
 def test_oversize_rejected():
     with pytest.raises(parse.ParseError, match="超过"):
-        parse.parse("big.txt", b"x" * (parse.MAX_BYTES + 1))
+        parse.parse("big.txt", b"x" * (parse.max_bytes() + 1))
 
 
 def test_chunk_splits_long_sections_with_overlap():
@@ -193,3 +193,29 @@ def test_docx_intake_parsed_by_worker(consultant):
             pass
     d = consultant.get(f"/api/kb/intake/{up['id']}").json()
     assert d["status"] == "parsed" and any("一级 | 15 分钟" in c["text"] for c in d["preview"])
+
+
+def test_parse_max_mb_configurable(monkeypatch):
+    """#921：单文件上限读 KB_PARSE_MAX_MB；超过 20MB、不超过配置上限的可以收，超过配置上限拒收。"""
+    from app.core.config import get_settings
+    monkeypatch.setenv("KB_PARSE_MAX_MB", "21")
+    get_settings.cache_clear()
+    try:
+        assert parse.max_bytes() == 21 * 1024 * 1024
+        with pytest.raises(parse.ParseError) as e:   # 过了大小检查，才轮到正文字数上限
+            parse.parse("big.txt", b"x" * (20 * 1024 * 1024 + 1))
+        assert "万字" in str(e.value)
+        with pytest.raises(parse.ParseError, match="超过 21MB"):
+            parse.parse("big.txt", b"x" * (21 * 1024 * 1024 + 1))
+    finally:
+        monkeypatch.delenv("KB_PARSE_MAX_MB")
+        get_settings.cache_clear()
+
+
+def test_parse_max_mb_over_nginx_limit_rejected(monkeypatch):
+    """#921：上限不得超过 50（nginx 上限 50MB），超过启动即报错。"""
+    from pydantic import ValidationError
+    from app.core.config import Settings
+    monkeypatch.setenv("KB_PARSE_MAX_MB", "51")
+    with pytest.raises(ValidationError):
+        Settings()

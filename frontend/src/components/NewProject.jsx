@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 立项行业下拉（负责人 11-16）；产品配置 industry_basis 的键对上任一部分即加权（app/agents/tools.py），新增行业在这里加
 const INDUSTRIES = ["银行/金融", "电力", "制造", "政府", "其他"];
@@ -91,7 +92,7 @@ export default function NewProject({ onClose }) {
           ))}
         </div>
       )}
-      {prod && <div className="sub">交付件：{prod.deliverables.map((d) => `${d.code} ${d.title}`).join("、")}</div>}
+      {prod && <div className="sub">交付件：{prod.deliverables.map((d) => delivName(d.code, d.title)).join("、")}</div>}
       <div className="sub" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <span>档位（必须选；拿不准时按严格档）</span>
         <label className="row"><input type="radio" name="tier" checked={f.tier === "standard"} onChange={() => setF({ ...f, tier: "standard" })} />标准档：客户资料可进入平台</label>

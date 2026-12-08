@@ -23,11 +23,17 @@ from xml.etree import ElementTree as ET
 from html.parser import HTMLParser
 from dataclasses import asdict, dataclass, field, replace
 
-MAX_BYTES = 20 * 1024 * 1024          # 单个文件上限（nginx 上限 50MB，这里更严）
 MAX_CHARS = 2_000_000                  # 解析后正文上限
 MAX_PDF_PAGES = 500
 SCANNED_CHARS_PER_PAGE = 30            # 平均每页少于这么多字，视为扫描件
 _UNREADABLE = re.compile(r"\s|/G[0-9A-Fa-f]{2,4}|�")   # #871 字形码、替换符不算可读字
+
+
+def readable_chars(text: str) -> int:
+    """真文字数（#949）：只数字母和汉字；数字、标点、目录点线不算，方正字库替身字（U+7280–U+72FF，实为拉丁字母）不算。"""
+    return sum(c.isalpha() and not 0x7280 <= ord(c) <= 0x72FF for c in _UNREADABLE.sub("", text))
+
+
 CHUNK_CHARS = 800                      # 检索片段目标长度
 CHUNK_OVERLAP = 100
 
@@ -38,6 +44,12 @@ IMAGE_MAGIC = (bytes.fromhex("89504e470d0a1a0a"), bytes.fromhex("ffd8ff"))   # P
 ZIP_PART = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml", "pptx": "ppt/presentation.xml"}
 KINDS_MSG = ("Word（.docx）、PDF、Excel（.xlsx）、PowerPoint（.pptx）、OSCAL 控制框架（.json）、"
              "Markdown（.md）、网页（.html）、纯文本（.txt）和图片（.png、.jpg，文字识别）")
+
+
+def max_bytes() -> int:
+    """单个文件上限（#921 读 KB_PARSE_MAX_MB，默认 20，最多 50 即 nginx 上限）。"""
+    from ..core.config import get_settings
+    return get_settings().kb_parse_max_mb * 1024 * 1024
 
 
 class ParseError(ValueError):
@@ -99,8 +111,8 @@ def detect_kind(filename: str, data: bytes) -> str:
 def parse(filename: str, data: bytes, allow_ocr: bool = True) -> ParsedDoc:
     if not data:
         raise ParseError("文件是空的")
-    if len(data) > MAX_BYTES:
-        raise ParseError(f"文件超过 {MAX_BYTES // 1024 // 1024}MB")
+    if len(data) > (limit := max_bytes()):
+        raise ParseError(f"文件超过 {limit // 1024 // 1024}MB")
     kind = detect_kind(filename, data)
     if kind in ("pdf", "image") and allow_ocr and (seen := _recalled(data)) is not None:
         return seen
@@ -370,7 +382,7 @@ def _open_zip(kind: str, data: bytes) -> zipfile.ZipFile:
         raise ParseError(f"文件内容不是 .{kind} 格式")
     if any(n.lower().endswith("vbaproject.bin") for n in names):
         raise ParseError("带宏的 Office 文件不收，请另存为不含宏的格式")
-    if sum(i.file_size for i in z.infolist()) > 20 * MAX_BYTES:
+    if sum(i.file_size for i in z.infolist()) > 20 * max_bytes():
         raise ParseError("文件解压后过大")
     return z
 
@@ -451,7 +463,7 @@ def _pdf(data: bytes, allow_ocr: bool = True) -> ParsedDoc:
         raise
     except Exception as e:  # noqa: BLE001
         raise ParseError("PDF 无法打开（可能已损坏）") from e
-    total = sum(len(_UNREADABLE.sub("", p)) for p in pages)   # 字形码文字层（/G21…）按扫描件
+    total = sum(readable_chars(p) for p in pages)   # 字形码、点线、替身字文字层（#871、#949）按扫描件
     if n and total / n < SCANNED_CHARS_PER_PAGE:
         if not ocr.available(pdf=True):
             raise ParseError(SCANNED_MSG)
