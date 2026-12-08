@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
 import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { canSee } from "../visibility.js";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { systemPagesFor } from "../pages/SystemHub.jsx";
 import { notifySplit } from "../tasks/view.js";
@@ -48,9 +49,11 @@ function navGroups(user, todo) {
       { to: "/portfolio", icon: "map", label: "项目总览" },
       { to: "/deletions", icon: "trash", label: "资料删除" }] },
     // 六期 A95（总成决定 3、8 与 2.1 角色表）：知识中心左栏只留健康总览、投料箱；审批队列、专家工作台、认可卡等
-    // 全部经“我的任务”的卡进入（路由与后端权限不变，旧地址仍可从任务卡打开）。健康总览只给负责人、知识管理员、咨询业务负责人
+    // 全部经“我的任务”的卡进入（路由与后端权限不变，旧地址仍可从任务卡打开）。
+    // 六期 A170（54-v4）：健康总览全体业务角色只读；缺口与补齐给业务负责人、知识管理员、知识专家（见 visibility.js）
     business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
-      ...(lead || hasRole(user, "knowledge_admin") ? [{ to: "/kb/health", icon: "map", label: "健康总览" }] : []),
+      ...(canSee(user, "health") ? [{ to: "/kb/health", icon: "map", label: "健康总览" }] : []),
+      ...(canSee(user, "gaps") ? [{ to: "/kb/gaps", icon: "search", label: "缺口与补齐" }] : []),
       { to: "/kb/intake", icon: "inbox", label: "投料箱" },
     ] },
     systemPagesFor(user).length > 0 && { key: "sys", name: "系统", icon: "audit", items: [{ to: "/system", icon: "audit", label: "运行与审计" }] },

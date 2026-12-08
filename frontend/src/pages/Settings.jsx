@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { hasRole, isSysAdmin, PASSWORD_PATH, useAuth } from "../auth.jsx";
+import { canSee } from "../visibility.js";
 import { PageHeader, StatusChip } from "../components/kit.jsx";
 
 // 六期 A88 设置（平台整体设计总成决定 5）：个人设置人人可改；平台设置按角色显示，复用原有页面，路由与后端权限不变。
@@ -15,7 +16,8 @@ export const PLATFORM_SETTINGS = [
   { to: "/admin/users", label: "用户与角色", desc: "账号、角色分配", show: isSysAdmin },
   { to: "/admin/models", label: "模型配置", desc: "模型绑定与网关状态", show: isSysAdmin },
   { to: "/admin/runtime-config", label: "运行层门槛与开关", desc: "门槛、开关、阈值；改动须填理由，敏感项二次确认", show: isSysAdmin },
-  { to: "/kb/rules", label: "规则与阈值", desc: "知识建设目标与规则", show: lead },
+  // 六期 A170（54-v4）：项目经理只读、知识管理员提议、业务负责人审批（visibility.js）
+  { to: "/kb/rules", label: "规则与阈值", desc: "知识建设目标与规则", show: (u) => canSee(u, "rules") },
   // 六期 A151（走查 LD24）：保留期只读说明，不再落到删除队列；删除队列单独一项
   { label: "保留期", desc: "项目资料验收后默认保留 6 个月（0～24 个月），在项目“设置 · 验收与保留期”登记；到期前 30 天提醒，到期由平台发起删除申请",
     show: (u) => lead(u) || isSysAdmin(u) },

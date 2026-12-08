@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { api, setCsrfToken, setUnauthorizedHandler } from "./api.js";
+import { canSee } from "./visibility.js";
 
 const AuthContext = createContext(null);
 
@@ -15,6 +16,7 @@ export function AuthProvider({ children }) {
       mustChangePassword: Boolean(me.must_change_password),
       passwordExpired: Boolean(me.password_expired),
       prefs: me.prefs || null,
+      managesProjects: Boolean(me.manages_projects),   // 六期 A170：任一项目的项目经理（规则与阈值只读）
     } });
   }, []);
 
@@ -99,6 +101,19 @@ export function NoPermission({ title, children }) {
       {children && <div className="sub">{children}</div>}
     </section>
   );
+}
+
+// 六期 A170（54-v4 可见性）：按 visibility.js 的页面键守路由；看不到的给统一无权限页（后端照样 403/404）
+const PAGE_DENY = {
+  gaps: ["只有知识专家、知识管理员、业务负责人能看缺口与补齐", "顾问在立项预检里看本项目相关的缺口；健康总览所有业务角色都能只读。"],
+  rules: ["只有业务负责人、知识管理员和项目经理能看规则与阈值", "项目经理只读；知识管理员提议、业务负责人审批。"],
+};
+
+export function RequirePage({ page, children }) {
+  const { user } = useAuth();
+  if (canSee(user, page)) return children;
+  const [title, hint] = PAGE_DENY[page] || ["这个角色看不到本页", ""];
+  return <NoPermission title={title}>{hint}</NoPermission>;
 }
 
 export function RequireKnowledge({ children }) {

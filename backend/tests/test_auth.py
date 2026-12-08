@@ -329,6 +329,15 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/comments/C1"),
     ("GET", "/api/projects/BANK-A/sign-proofs"),
     ("POST", "/api/projects/BANK-A/sign-proofs"),
+    ("GET", "/api/settings/templates"),                             # 六期 A168 公司模板审批
+    ("POST", "/api/settings/templates"),
+    ("GET", "/api/settings/templates/1/trial"),
+    ("GET", "/api/settings/templates/1/compare"),
+    ("POST", "/api/settings/templates/1/approve"),
+    ("POST", "/api/settings/templates/1/reject"),
+    ("GET", "/api/projects/BANK-A/client-template"),               # 六期 A168 客户模板（对外格式）
+    ("POST", "/api/projects/BANK-A/client-template"),
+    ("DELETE", "/api/projects/BANK-A/client-template"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/retro/preview"),

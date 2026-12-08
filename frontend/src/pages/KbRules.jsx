@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { useAuth } from "../auth.jsx";
+import { access } from "../visibility.js";
 import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import { useKbMeta } from "../components/kb.jsx";
@@ -7,7 +9,10 @@ import { useKbMeta } from "../components/kb.jsx";
 // 五期 A52 规划与规则（知识中心改版方案 v3.1 第三节，咨询业务负责人）：v1 先只读列出现行的服务产品与行业；
 // 新建 / 停用产品、行业、地区，新增来源，自动发布门槛与交付件自主度的页面编辑在后续工作项实现，
 // 现阶段改动仍走仓库产品配置与运行层配置（系统管理员，须填理由）。
+const RULES_CAP = { approve: "业务负责人审批", propose: "知识管理员提议", read: "项目经理只读" };
+
 export default function KbRules() {
+  const { user } = useAuth();
   const meta = useKbMeta();
   const [products, setProducts] = useState(null);
   const [error, setError] = useState(null);
@@ -15,7 +20,7 @@ export default function KbRules() {
   if (!products || !meta) return <Loading error={error} />;
   return (
     <>
-      <PageHeader cap="知识中心 · 咨询业务负责人" title="规划与规则" />
+      <PageHeader cap={`知识中心 · ${RULES_CAP[access(user, "rules")] || "只读"}`} title="规划与规则" />
       <section className="pnl pad" aria-label="服务产品">
         <h2 className="h2">服务产品</h2>
         <div className="tbl-wrap">

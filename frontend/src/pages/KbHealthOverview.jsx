@@ -177,8 +177,9 @@ export default function KbHealthOverview({ fill = false }) {
     (demo ? Promise.resolve(mockOverview(f)) : api.kbHealthOverview(f)).then(setD).catch(setError);
   }, [qKey, demo]);
   useEffect(() => {
-    if (!demo) api.kbTrialCalibration().then(setTrial).catch(() => setTrial(null));
-  }, [demo]);
+    // 六期 A170：健康总览对全体业务角色只读；试写校准只给能去处理的人取，顾问不再白吃一次 403
+    if (!demo && fill) api.kbTrialCalibration().then(setTrial).catch(() => setTrial(null));
+  }, [demo, fill]);
   useEffect(() => {
     setCell(null);
     if (!selKey) return;
