@@ -116,6 +116,11 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/sign-proofs", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/sign-proofs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/client-comments", None), (404, 404, 403, 403, 403)),
+    # 六期 A168：公司模板只给知识管理员、咨询业务负责人，项目经理只读；客户模板非成员 404、成员可看
+    (("GET", "/api/settings/templates", None), (200, 403, 403, 403, 403)),
+    (("POST", "/api/settings/templates/1/approve", None), (403, 403, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/client-template", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/client-template", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D4/client-acks", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D4/client-acks", None), (404, 404, 403, 403, 403)),
     # 五期 A22：意见挂原文，成员可看；处理时键不存在 404（不改 BANK-A）；非成员 404
