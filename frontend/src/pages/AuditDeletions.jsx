@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
 
 // 六期 A151：安全审计员只读核对删除记录（是否按期、是否双人：发起人≠确认人）。
 // 只有编号、项目代号、类型、日期、发起人/确认人、是否逾期、备份清除期限；不含文号、计数和资料内容。
@@ -15,7 +15,7 @@ export default function AuditDeletions() {
       <TopBar cap="安全审计 · 只读" title="删除记录" />
       <div className="sub">核对项目资料删除是否按期完成、发起人与确认人是否为不同的人。逾期指未完成且已过应完成日，或晚于应完成日完成。</div>
       {error && <div className="err" role="alert">{error}</div>}
-      {!rows && !error && <div className="sub">加载中…</div>}
+      {!rows && !error && <Loading inline />}
       {rows && !rows.length && <section className="pnl pad sub">没有删除记录。</section>}
       {rows?.length > 0 && (
         <section className="pnl pad" aria-label="删除记录列表">

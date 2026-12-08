@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { Loading } from "./common.jsx";
 import ClosingDeletion from "./ClosingDeletion.jsx";
 import { useAuth } from "../auth.jsx";
 import Retro from "./Retro.jsx";
@@ -175,7 +176,7 @@ export default function Closeout({ p, onChange }) {
   }
 
   if (!list) {
-    if (!loadErr) return <div className="sub">结项清单加载中…</div>;
+    if (!loadErr) return <Loading inline what="结项清单" />;
     return (
       <section className="pnl pad" aria-label="结项清单">
         <div className="err" role="alert">结项清单加载失败：{loadErr}</div>
