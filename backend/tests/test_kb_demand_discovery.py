@@ -70,7 +70,7 @@ def test_proposal_card_and_decision():
         cards = [t for t in mt.collect(db, user) if t.kind == "slot_proposal" and "SOC" in t.title]
     assert len(cards) == 1                                       # #905：同产品的提议聚合成一张卡
     c = cards[0]
-    assert c.title.startswith("新增槽位提议 · SOC") and c.count >= 1 and c.link == dd.LINK
+    assert c.title.startswith("新增槽位提议 · SOC") and c.count >= 1 and c.link == dd.LINK.format(product="SOC")
     assert c.group == "approve" and c.action == "去处理"
 
     admin = logged_in_client(app, create_user(roles=("knowledge_admin",)))
@@ -120,7 +120,7 @@ def test_slot_removal_needs_expert_approval(_snap):
         assert gone in dd.carry(db)                                          # 未认可：下一份快照仍记原槽位
         ex = _expert()
         user = db.scalar(select(User).where(User.username == ex[0]))
-        assert any(t.kind == "slot_change" and t.ref_id == pend[0]["ref_id"] for t in mt.collect(db, user))
+        assert any(t.kind == "slot_change" and t.ref_id == pend[0]["ref_id"] and t.link == f"/kb/card/change?ref={pend[0]['ref_id']}" for t in mt.collect(db, user))
     ref = pend[0]["ref_id"]
     expert = logged_in_client(app, ex)
     admin = logged_in_client(app, create_user(roles=("knowledge_admin",)))

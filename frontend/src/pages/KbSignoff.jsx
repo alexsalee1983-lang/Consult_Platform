@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
@@ -145,8 +145,16 @@ export default function KbSignoff() {
   const [error, setError] = useState(null);
   const canAct = (user?.roles || []).includes("knowledge_expert");
   const only = params.get("card");
+  const navigate = useNavigate();
   const load = useCallback(() => api.kbSignoff().then(setD).catch(setError), []);
   useEffect(() => { load(); }, [load]);
+  // 六期 A156（走查 EX3）：从任务卡单卡进来的，这张卡办完（槽位全部有结论 / 统一域已提交）回我的任务并提示已收
+  const back = () => navigate("/my-tasks", { state: { notice: "已收 1 张" } });
+  const slotDone = () => api.kbSignoff().then((nd) => {
+    if (only && !nd.cards.some((c) => String(c.ref_id) === only)) back();
+    else setD(nd);
+  }).catch(setError);
+  const domainDone = () => (params.get("domains") ? back() : load());
 
   if (!d) return <Loading error={error} />;
   const cards = only ? d.cards.filter((c) => String(c.ref_id) === only) : d.cards;
@@ -156,9 +164,9 @@ export default function KbSignoff() {
         desc="Agent 起草的槽位规格 v0 与 12 统一域草案，逐条采纳、修改或驳回；认可后才计入知识健康口径。">
         <StatusChip tone={cards.length ? "warn" : "muted"}>{d.cards.length} 张认可卡</StatusChip>
       </PageHeader>
-      {d.domains.pending && <DomainReview key={d.domains.reviewers.join()} domains={d.domains} onDone={load} />}
+      {d.domains.pending && <DomainReview key={d.domains.reviewers.join()} domains={d.domains} onDone={domainDone} />}
       {cards.length
-        ? cards.map((c) => <SlotCard key={`${c.ref_id}-${c.slots.length}`} card={c} canAct={canAct} onDone={load} />)
+        ? cards.map((c) => <SlotCard key={`${c.ref_id}-${c.slots.length}`} card={c} canAct={canAct} onDone={slotDone} />)
         : <EmptyState title="没有待认可的槽位">{only ? "这张卡已认可完。" : "全部槽位已认可。"}</EmptyState>}
     </div>
   );

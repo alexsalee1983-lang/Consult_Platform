@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
@@ -242,6 +242,7 @@ export default function MyTasks() {
   const [group, setGroup] = useState("");
   const [scope, setScope] = useState("mine");
   const [params] = useSearchParams();
+  const notice = useLocation().state?.notice;      // 六期 A156：单卡页办完回来提示“已收 1 张”
   const [tradeId, setTradeId] = useState(() => Number(params.get("trade")) || 0);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
@@ -265,6 +266,13 @@ export default function MyTasks() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <TopBar cap={`${roles ? `${roles} · ` : ""}先按急缓分层，层内按“紧迫度 ÷ 预估工时”排序`} title="我的任务" />
+      {notice && <div className="pnl pad sub" role="status">{notice}</div>}
+      {hasRole(user, "knowledge_expert") && (
+        <div className="row" style={{ gap: 6 }}>
+          {d.tasks.some((t) => t.kind === "kb_content") && <Link className="btn sm" to="/kb/bench?view=groups">知识内容按组成批认可</Link>}
+          <Link className="btn sm" to="/kb/bench?view=profile">我的专长</Link>
+        </div>
+      )}
       {canGroup && (
         <div className="row" role="tablist" aria-label="我的 / 全组" style={{ gap: 6 }}>
           {[["mine", "我的"], ["group", "全组"]].map(([k, label]) => (

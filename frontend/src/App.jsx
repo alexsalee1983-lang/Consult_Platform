@@ -13,6 +13,7 @@ import Indicators from "./pages/Indicators.jsx";
 import QualityIncidents from "./pages/QualityIncidents.jsx";
 import MyTasks from "./pages/MyTasks.jsx";
 import ExpertBench from "./pages/ExpertBench.jsx";
+import KbCard from "./pages/KbCard.jsx";
 import Deliverable from "./pages/Deliverable.jsx";
 import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
@@ -135,6 +136,7 @@ export default function App() {
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
+          <Route path="/kb/card/:kind" element={<KbCard />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
           <Route path="/kb/batches" element={<RequireKbAdmin><KbBatches /></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { Loading, TopBar } from "../components/common.jsx";
 
@@ -51,10 +51,13 @@ export default function KbExtraction() {
   const [done, setDone] = useState([]);
   const [params] = useSearchParams();
   const focus = Number(params.get("q")) || 0;
+  const navigate = useNavigate();
   const load = useCallback(() => { api.extractionQuestions().then(setD).catch(setError); }, []);
   useEffect(load, [load]);
   if (!d) return <Loading error={error} />;
   const finished = (id, outcome) => {
+    // 六期 A156（走查 EX3）：从任务卡单题进来的，这道题办完回我的任务并提示已收
+    if (focus && id === focus) return navigate("/my-tasks", { state: { notice: "已收 1 张" } });
     setDone([...done, `#${id} ${outcome}`]);
     setD({ ...d, questions: d.questions.filter((x) => x.id !== id) });
   };

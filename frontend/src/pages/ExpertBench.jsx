@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { Loading, TopBar } from "../components/common.jsx";
 import { applyPreview, buildAnswer, CHOICE_LABELS, previewTexts, problems } from "../bench/answers.js";
 import { ComparePanel, GroupView, ProfilePanel, ReviseBox } from "../bench/ExpertUx.jsx";
 import KbFlags from "../components/KbFlags.jsx";
 
-// 专家工作台（四期 B23①②；左栏“知识中心”有入口（#695，负责人 12-03），也可从“我的任务”的知识内容审核项一键进入，?v= 定位到对应卡）：审核问答化 + 按类型填空卡 + 大白话 + 冲突处理卡 + 去标识预览。只给知识专家；回答换成审核决定，规则以后端为准
+// 专家工作台（四期 B23①②）：审核问答化 + 按类型填空卡 + 大白话 + 冲突处理卡 + 去标识预览。只给知识专家；回答换成审核决定，规则以后端为准。
+// 六期 A156（走查 EX5）：只经“我的任务”进入——?v= 是这一张卡的认可页，办完回我的任务；?view=groups 是我的任务里的“按组成批认可”批量操作；
+// ?view=profile 是“我的专长”；不带参数直接打开时回我的任务（不再另起一套逐条看 / 明天再看的待办列表）。
 function Question({ q, a, onChange }) {
   const choice = a?.choice || "";
   const needValue = q.kind === "field" && (choice === "no" || (q.empty && choice === "yes"));
@@ -163,7 +165,7 @@ function BenchCard({ card, plain, onDone }) {
       {preview && <DeidPreview preview={preview} ack={ack} setAck={setAck} onApply={applyIt} />}
       <div className="row" style={{ gap: 6, marginTop: 6 }}>
         <button className="btn sm" disabled={!Object.keys(texts).length} onClick={runPreview}>去标识预览</button>
-        <button className="btnp sm" disabled={busy || todo.length > 0} onClick={submit}>交上去</button>
+        <button className="btnp sm" disabled={busy || todo.length > 0} onClick={submit}>提交</button>
       </div>
       {err && <div className="err" role="alert">{err}</div>}
     </section>
@@ -173,52 +175,41 @@ function BenchCard({ card, plain, onDone }) {
 export default function ExpertBench() {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
-  const [done, setDone] = useState([]);
-  const [showFolded, setShowFolded] = useState(false);
-  const [view, setView] = useState("cards");
-  const [showProfile, setShowProfile] = useState(false);
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const focus = Number(params.get("v")) || 0;
-  const load = useCallback(() => { api.benchCards().then(setD).catch((e) => setError(e.message)); }, []);
+  const view = params.get("view");
+  const load = useCallback(() => {
+    setError(null);
+    if (focus > 0) api.benchCards().then(setD).catch(setError);
+  }, [focus]);
   useEffect(load, [load]);
-  if (error) return <section className="pnl pad err" role="alert">{error}</section>;
-  if (!d) return <Loading />;
-  const finished = (id, outcome) => { setDone([...done, { id, outcome }]); setD({ ...d, cards: d.cards.filter((c) => c.version_id !== id) }); };
-  const picked = d.cards.filter((c) => c.version_id === focus);      // 从我的任务点进来的那张卡排最前，不受额度折叠
-  const today = [...picked, ...d.cards.filter((c) => !c.folded && c.version_id !== focus)];
-  const later = d.cards.filter((c) => c.folded && c.version_id !== focus);
-  const list = (rows) => rows.map((c) => <BenchCard key={c.version_id} card={c} plain={d.plain} onDone={finished} />);
-  // 六期 A97（总成 2.3）：从任务卡进来就是这一张卡的认可页，办完回我的任务（重算收卡）
-  if (focus > 0) {
+  const cap = <><Link to="/my-tasks">我的任务</Link> / 审批与认可</>;
+  const toTasks = <Link className="btn sm" to="/my-tasks">回我的任务</Link>;
+  if (view === "groups" || view === "profile") {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <TopBar cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title="认可 / 改稿" />
-        {picked.length
-          ? picked.map((c) => <BenchCard key={c.version_id} card={c} plain={d.plain} onDone={() => navigate("/my-tasks")} />)
-          : <section className="pnl pad sub">这条已处理或已不在你的待审里。<Link className="btn sm" to="/my-tasks">回我的任务</Link></section>}
+        <TopBar cap={cap} title={view === "groups" ? "按组成批认可" : "我的专长"} />
+        <div className="row">{toTasks}</div>
+        {view === "groups" ? <GroupView onChanged={() => {}} /> : <ProfilePanel />}
       </div>
     );
   }
+  if (!focus) return <Navigate to="/my-tasks" replace />;
+  if (error) {
+    return <><TopBar cap={cap} title="认可 / 改稿" /><Loading error={error} />
+      <div className="row" style={{ gap: 6 }}><button type="button" className="btn sm" onClick={load}>重试</button>{toTasks}</div></>;
+  }
+  if (!d) return <Loading />;
+  // 六期 A97（总成 2.3）：从任务卡进来就是这一张卡的认可页，办完回我的任务（重算收卡）
+  const picked = d.cards.filter((c) => c.version_id === focus);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="一题一答，Agent 已经起好草稿，你只做判断" title="专家工作台" />
-      <div className="row" style={{ gap: 6 }}><Link className="btn sm" to="/my-tasks">回我的任务</Link>
-        <button className={view === "cards" ? "btnp sm" : "btn sm"} aria-pressed={view === "cards"} onClick={() => setView("cards")}>逐条看</button>
-        <button className={view === "groups" ? "btnp sm" : "btn sm"} aria-pressed={view === "groups"} onClick={() => setView("groups")}>按组成批认可</button>
-        <button className="btn sm" onClick={() => setShowProfile((v) => !v)}>{showProfile ? "收起我的专长" : "我的专长"}</button></div>
-      {showProfile && <ProfilePanel />}
-      {view === "groups" && <GroupView onChanged={load} />}
-      <div className="sub">今天先看这 {today.length} 条（每日 {d.quota} 条）。不确定的就选“不确定”，这条会留着不定。</div>
-      {view === "cards" && done.length > 0 && <div className="sub">刚交的：{done.map((x) => `#${x.id} ${x.outcome}`).join("，")}</div>}
-      {view === "cards" && (today.length ? list(today) : <section className="pnl pad sub">今天没有要你看的。</section>)}
-      {view === "cards" && later.length > 0 && (
-        <section className="pnl pad" aria-label="超出额度">
-          <div className="sb"><h2 className="h2">明天再看 <span className="sub mono">{later.length}</span></h2>
-            <button className="btn sm" onClick={() => setShowFolded((v) => !v)}>{showFolded ? "收起" : "展开"}</button></div>
-        </section>
-      )}
-      {view === "cards" && showFolded && list(later)}
+      <TopBar cap={cap} title="认可 / 改稿" />
+      {picked.length
+        ? picked.map((c) => <BenchCard key={c.version_id} card={c} plain={d.plain}
+          onDone={() => navigate("/my-tasks", { state: { notice: "已收 1 张" } })} />)
+        : <section className="pnl pad sub">这条已处理或已不在你的待审里。{toTasks}</section>}
     </div>
   );
 }

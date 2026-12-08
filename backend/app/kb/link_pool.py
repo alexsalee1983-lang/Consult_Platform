@@ -40,7 +40,7 @@ STALE = control_link.STALE
 DECIDE_ACTION = "kb.ontology_change"
 RELINK_ACTION = "kb.control_relink"
 DECISIONS = {"accept": "认可", "dismiss": "不采纳"}
-LINK = "/kb/health?pool=1"
+LINK = "/kb/card/pool?ref={ref}"             # 六期 A156：单卡处理页
 _RANK = {"中": 0, "低": 1}
 
 
@@ -112,7 +112,7 @@ def _title(c: dict[str, Any]) -> str:
 
 def tasks(db: Session) -> list[dict[str, Any]]:
     """给知识专家的本体变更卡。"""
-    return [{"kind": "ontology_change", "ref_id": c["ref_id"], "title": _title(c), "link": LINK, "hits": c["size"],
+    return [{"kind": "ontology_change", "ref_id": c["ref_id"], "title": _title(c), "link": LINK.format(ref=c["ref_id"]), "hits": c["size"],
              "created_at": c["created_at"]} for c in clusters(db)]
 
 

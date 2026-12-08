@@ -46,6 +46,12 @@ class ProposalIn(BaseModel):
     decision: str = Field(max_length=16)
 
 
+class TrialIn(BaseModel):
+    """六期 A156：负责人审批抽屉，批准 / 驳回都写一句理由；理由只记长度。"""
+    decision: str = Field(max_length=16)
+    reason: str = Field(min_length=2, max_length=500)
+
+
 class ChangeIn(BaseModel):
     reason: str = Field(min_length=2, max_length=500)
 
@@ -117,9 +123,11 @@ def get_trial_calibration(db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/health/trial/{ref_id}", dependencies=[Depends(require_any(PROJECT_LEAD))])
-def decide_trial_calibration(ref_id: int, body: ProposalIn, db: Session = Depends(get_db),
+def decide_trial_calibration(ref_id: int, body: TrialIn, db: Session = Depends(get_db),
                              user: User = Depends(current_user)) -> dict:
-    return _run(lambda: trial_calibration.decide(db, user, ref_id, body.decision))
+    if guard.check(body.reason).blocked:
+        raise HTTPException(422, "理由含机密级内容，请改写")
+    return _run(lambda: trial_calibration.decide(db, user, ref_id, body.decision, body.reason))
 
 
 # ---- #857：槽位认可、12 统一域复核（app/kb/expert_signoff.py）：知识管理员、知识专家看；只有知识专家能下结论 ----
