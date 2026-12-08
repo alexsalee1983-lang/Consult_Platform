@@ -157,3 +157,52 @@ def test_cli_export(tmp_path):
     assert cli.main(["kb-signoff-export", "--out", str(out)]) == 0
     data = json.loads(out.read_text(encoding="utf-8"))
     assert set(data) == {"slots", "domains"}
+
+
+def test_b76_domain_review_reason_required_and_stored_as_hash(base, monkeypatch):
+    """B76：改名、驳回须写理由；理由不落原文，只记长度与摘要哈希。"""
+    a = create_user(roles=("knowledge_expert",))
+    _owners(monkeypatch, f"SOC:{a[0]}")
+    ua = _user(a[0])
+    with SessionLocal() as db:
+        with pytest.raises(es.SignoffError, match="理由"):
+            es.review_domains(db, ua, [{"key": "GOV", "decision": "accept"},
+                                       {"key": "NET", "decision": "reject"}], base, experts=[a[0]])
+        es.review_domains(db, ua, [{"key": "GOV", "decision": "accept"},
+                                   {"key": "NET", "decision": "reject", "note": "与边界防护重叠，建议并入"}],
+                          base, experts=[a[0]])
+        row = db.scalars(select(AuditLog).where(AuditLog.action == es.DOMAIN_ACTION, AuditLog.actor == a[0])).one()
+    assert "并入" not in row.detail
+    net = [x for x in json.loads(row.detail)["items"] if x["key"] == "NET"][0]
+    assert net["decision"] == "reject" and net["note_len"] == 12 and len(net["note_sha"]) == 16
+
+
+def test_b76_all_reviews_closed_bumps_ontology_version(base, monkeypatch):
+    """B76：全部复核人提交后自动升本体版本（+1，记变更摘要，进审计），只升一次。"""
+    a, b = create_user(roles=("knowledge_expert",)), create_user(roles=("knowledge_expert",))
+    _owners(monkeypatch, f"SOC:{a[0]},IRE:{b[0]}")
+    experts = sorted({a[0], b[0]})
+    with SessionLocal() as db:
+        before = es.ontology_version(db, base)
+        r1 = es.review_domains(db, _user(a[0]), [{"key": "GOV", "decision": "accept"},
+                                                 {"key": "NET", "decision": "rename", "name": "网络与通信", "note": "对齐 22239"}],
+                               base, experts=experts)
+        assert "ontology_version" not in r1 and es.ontology_version(db, base) == before   # 还有人没复核，不升
+        r2 = es.review_domains(db, _user(b[0]), [{"key": "GOV", "decision": "accept"}, {"key": "NET", "decision": "accept"}],
+                               base, experts=experts)
+        assert r2["ontology_version"] == es.bump_version(before) != before
+        assert es.ontology_version(db, base) == r2["ontology_version"]
+        rows = db.scalars(select(AuditLog).where(AuditLog.action == es.ONTOLOGY_ACTION)).all()
+        mine = [json.loads(r.detail) for r in rows if json.loads(r.detail).get("sig") == r1["sig"]]
+    assert len(mine) == 1
+    d = mine[0]
+    assert d["from"] == before and d["version"] == r2["ontology_version"] and sorted(d["reviewers"]) == experts
+    assert d["counts"] == {"accept": 3, "rename": 1, "reject": 0}
+    assert d["renamed"] == [{"key": "NET", "name": "网络与通信"}] and "采纳 3" in d["summary"]
+
+
+def test_b76_bump_version():
+    assert es.bump_version("v1") == "v2"
+    assert es.bump_version("v1.9") == "v1.10"
+    assert es.bump_version("draft") == "draft.2"
+    assert es.bump_version("") == "v1"
