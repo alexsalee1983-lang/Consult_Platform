@@ -59,7 +59,7 @@ function StartForm({ sources, onStarted }) {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await api.kbBatchStart({ kind, path, submit, compare });
+      await api.kbBatchStart({ kind, path, submit, compare });
       setMsg({ ok: true, text: STARTED });
       onStarted();
     } catch (err) {
@@ -102,6 +102,7 @@ function StartForm({ sources, onStarted }) {
 export default function KbBatches() {
   const [list, setList] = useState(null);
   const [sources, setSources] = useState({ dirs: [], questions: [] });
+  const [sourcesError, setSourcesError] = useState("");
   const [error, setError] = useState(null);
 
   const load = useCallback(() => api.kbBatches().then(setList).catch(setError), []);
@@ -110,7 +111,7 @@ export default function KbBatches() {
 
   useEffect(() => {
     load();
-    api.kbBatchSources().then(setSources).catch(() => setSources({ dirs: [], questions: [] }));
+    api.kbBatchSources().then(setSources).catch((e) => setSourcesError(e.message));   // A158：失败不当成“没有可选目录”
   }, [load]);
 
   async function rerun(b) {
@@ -138,6 +139,7 @@ export default function KbBatches() {
       <PageHeader cap="知识运营 · 入库结果" title="入库批次" desc="资料仓同步后自动导入，这里看结果；失败的可以重跑。">
         <button className="btn sm" type="button" onClick={load}>刷新</button>
       </PageHeader>
+      {sourcesError && <div className="err" role="alert">可选资料目录与评测题集加载失败：{sourcesError}</div>}
       <div className="grid-main">
         <section className="pnl pad" aria-label="批次列表">
           <div className="sb"><h2 className="h2">最近批次</h2><span className="sub">{active ? "有批次在跑，每 15 秒自动刷新" : `共 ${list.length} 个`}</span></div>

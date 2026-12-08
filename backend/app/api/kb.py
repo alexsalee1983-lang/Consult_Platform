@@ -50,6 +50,7 @@ class UploadOut(BaseModel):
     uploaded_by: str
     created_at: datetime
     parsed_at: datetime | None
+    golden_hint: bool = False   # #922：投料人勾了“我觉得可以推荐为黄金样例”（只作参考）
     pending_reason: str = ""    # #906：去标识待确认的原因（为什么没自动通过），不含原文
 
 
@@ -72,13 +73,14 @@ def _out(up: KbUpload, db: Session | None = None) -> UploadOut:
 
 @router.post("/intake", response_model=UploadOut, status_code=201)
 def submit(file: UploadFile = File(...), project: str = Form("", max_length=32), client: str = Form("", max_length=24),
-           gap: int = Form(0, ge=0), db: Session = Depends(get_db), user: User = Depends(current_user)):
+           gap: int = Form(0, ge=0), golden: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(current_user)):
     limit = parse.max_bytes()
     data = file.file.read(limit + 1)   # 同步端点在线程池执行，不阻塞事件循环
     if len(data) > limit:
         raise HTTPException(413, f"文件超过 {limit // 1024 // 1024}MB")
     try:
-        r = intake.submit(db, user, file.filename or "", data, file.content_type or "", project, client=client, gap=gap)
+        r = intake.submit(db, user, file.filename or "", data, file.content_type or "", project, client=client, gap=gap,
+                          golden=golden)
     except intake.IntakeError as e:
         raise HTTPException(e.status, e.detail) from e
     return _out(r.upload)
