@@ -250,6 +250,8 @@ export const api = {
   conversation: (id) => request(`/api/conversations/${id}`),
   audit: (params) => request(`/api/audit?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
+  // 六期 C3 个人设置：通知方式、每日汇总、默认首页（只影响自己），返回新的 me
+  savePrefs: (prefs) => request("/api/auth/prefs", { method: "PUT", body: JSON.stringify(prefs) }),
   changePassword: (old_password, new_password) =>
     request("/api/auth/password", { method: "POST", body: JSON.stringify({ old_password, new_password }) }),
   // 项目成员（项目经理可调整）与用户目录
