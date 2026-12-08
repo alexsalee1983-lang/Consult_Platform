@@ -268,6 +268,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/meetings"),
     ("GET", "/api/projects/BANK-A/meetings/1"),
     ("POST", "/api/projects/BANK-A/meetings/1/items/1"),
+    ("POST", "/api/projects/BANK-A/meetings/1/corrections"),     # 六期 A167 已开的会追加更正
     ("POST", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),

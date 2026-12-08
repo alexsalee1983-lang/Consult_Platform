@@ -186,6 +186,10 @@ export const api = {
   },
   meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
   meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
+  // 六期 A167：已开的会只读，纪要只能追加更正（可挂在某一确认项上）
+  correctMeeting: (code, mid, text, itemId = null) => request(
+    `/api/projects/${encodeURIComponent(code)}/meetings/${mid}/corrections`,
+    { method: "POST", body: JSON.stringify({ text, item_id: itemId }) }),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
   // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）

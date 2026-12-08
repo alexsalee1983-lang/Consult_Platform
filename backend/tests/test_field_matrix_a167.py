@@ -100,3 +100,55 @@ def test_non_member_404(proj):
     outsider = logged_in_client(app, create_user(("consultant",), {}))
     assert outsider.get(f"/api/projects/{code}/field-matrix").status_code == 404
     assert outsider.patch(f"/api/projects/{code}", json={"next_milestone": "x"}).status_code == 404
+
+
+# ---- 已开的会只读，纪要只能追加更正（不改原确认项，追加一条“追加更正”记录） ----
+
+def _confirmed_kickoff(code: str, member, pm) -> dict:
+    m = member.post(f"/api/projects/{code}/meetings", json={"kind": "kickoff"}).json()
+    for i in m["items"]:
+        assert member.post(f"/api/projects/{code}/meetings/{m['id']}/items/{i['id']}",
+                           json={"result": "confirm"}).status_code == 200
+    assert pm.post(f"/api/projects/{code}/meetings/{m['id']}/confirm").status_code == 200
+    return member.get(f"/api/projects/{code}/meetings/{m['id']}").json()
+
+
+def test_confirmed_meeting_only_accepts_appended_correction(proj):
+    code, member, pm = proj
+    m = _confirmed_kickoff(code, member, pm)
+    first = m["items"][0]
+    before = {i["id"]: (i["result"], i["value"]) for i in m["items"]}
+    # 已开的会：原确认项不能改
+    r = member.post(f"/api/projects/{code}/meetings/{m['id']}/items/{first['id']}", json={"result": "pending"})
+    assert r.status_code == 409
+    # 只能追加更正
+    r = member.post(f"/api/projects/{code}/meetings/{m['id']}/corrections",
+                    json={"item_id": first["id"], "text": "开工日更正为下周一（虚拟）"})
+    assert r.status_code == 201, r.text
+    c = r.json()
+    assert c["category_name"] == "追加更正" and c["result"] == "correction" and first["label"] in c["label"]
+    after = member.get(f"/api/projects/{code}/meetings/{m['id']}").json()
+    assert {i["id"]: (i["result"], i["value"]) for i in after["items"] if i["id"] in before} == before
+    assert sum(1 for i in after["items"] if i["category_name"] == "追加更正") == 1
+    with SessionLocal() as db:
+        log = db.scalars(select(AuditLog).where(AuditLog.action == "meeting.correction")).all()[-1]
+        assert "开工日" not in str(log.detail)
+
+
+def test_correction_rules(proj):
+    code, member, pm = proj
+    open_m = member.post(f"/api/projects/{code}/meetings", json={"kind": "kickoff"}).json()
+    # 未开完的会直接改确认项，不追加更正
+    r = member.post(f"/api/projects/{code}/meetings/{open_m['id']}/corrections", json={"text": "x"})
+    assert r.status_code == 409
+    for i in open_m["items"]:
+        member.post(f"/api/projects/{code}/meetings/{open_m['id']}/items/{i['id']}", json={"result": "confirm"})
+    pm.post(f"/api/projects/{code}/meetings/{open_m['id']}/confirm")
+    url = f"/api/projects/{code}/meetings/{open_m['id']}/corrections"
+    assert member.post(url, json={"text": "  "}).status_code == 422
+    assert member.post(url, json={"text": "补充", "item_id": 999999}).status_code == 404
+    assert member.post(url, json={"text": "管理口令 password=Abc12345!"}).status_code == 422
+    # 不挂在某一项上的整体更正也可以
+    assert member.post(url, json={"text": "纪要补一句：下次例会改周三（虚拟）"}).status_code == 201
+    outsider = logged_in_client(app, create_user(("consultant",), {}))
+    assert outsider.post(url, json={"text": "x"}).status_code == 404

@@ -424,6 +424,8 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/meetings/999999/items/1", {"result": "confirm"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meetings/999999/preview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/confirm", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/meetings/999999/corrections", {"text": "x"}), (404, 404, 403, 403, 403)),   # 六期 A167
+    (("POST", "/api/projects/GRID-B/meetings/999999/corrections", {"text": "x"}), (404, 404, 403, 403, 403)),
     # D4 工作页与中期汇报（六期 A113）：成员可看，非成员 404；回流确认只给项目经理（普通成员 403 在 test_d4_midterm_a113 里测）
     (("GET", "/api/projects/BANK-A/d4/workpage", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/d4/workpage", None), (404, 404, 403, 403, 403)),

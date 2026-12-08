@@ -6,7 +6,8 @@
 - locked  只读，只能追加更正（签回、已外发、原件、已开的会）。
 
 后端按字段校验：PATCH /api/projects/{code} 只收 edit 字段；change / locked 字段一律 409 并指向变更登记册，
-审计只记字段名，不记取值。客户关键人与已开会议的追加更正需要新表，等迁移号预分配后另做（见 issue #984）。
+审计只记字段名，不记取值。已开会议的追加更正在 meetings.correct()（POST .../meetings/{mid}/corrections）；
+客户关键人需要新表，等迁移号预分配后另做（见 issue #984）。
 """
 from dataclasses import dataclass
 
