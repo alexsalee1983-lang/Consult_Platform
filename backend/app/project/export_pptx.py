@@ -40,6 +40,7 @@ from ..models import Deliverable, Project, User
 from . import deliverables as dsvc
 from .export import (EXPORT_MARK, _BOLD, _BULLET, _HEADING, _NUMBERED, _REF, _TABLE_SEP, STATUS_NAMES, TZ, ExportError,
                      ExportResult, _source_labels, _xml_safe)
+from .node_names import file_label
 
 MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 DRAFT_MARK = "草稿 · 未经签署"
@@ -318,5 +319,5 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
                  format="pptx", slides=len(prs.slides), sources=len(refs), export_id=export_id)
     db.commit()
     suffix = "-草稿" if draft else ""
-    return ExportResult(data=data, filename=f"{project.code}-{d.code}-v{d.revision}{suffix}.pptx",
+    return ExportResult(data=data, filename=f"{project.code}-{file_label(d.code, d.title)}-v{d.revision}{suffix}.pptx",
                         export_id=export_id, draft=draft)

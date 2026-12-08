@@ -8,6 +8,8 @@ import { EmptyState, PageHeader } from "../components/kit.jsx";
 const poisonViewer = (u) => hasRole(u, "knowledge_admin") || hasRole(u, "project_lead");
 export const SYSTEM_PAGES = [
   { tab: "audit", to: "/audit", label: "审计日志", desc: "只记长度、摘要哈希和命中类别，不记原文", show: isAuditor },
+  // 六期 A166：安全审计员只读资料删除（份数、确认人、确认书编号），不能确认
+  { tab: "audit", to: "/audit/deletions", label: "资料删除（只读）", desc: "删除申请、终确认人与删除确认书编号", show: isAuditor },
   { tab: "audit", to: "/quality-incidents", label: "质量事件", desc: "泄漏应急、投毒事件、质量问题台账", show: (u) => hasRole(u, "project_lead") },
   { tab: "run", to: "/indicators", label: "指标看板", desc: "交付与知识运营指标、自动化账本", show: (u) => hasRole(u, "project_lead") },
   { tab: "run", to: "/kb/batches", label: "入库批次", desc: "知识批次与按批次清除", show: (u) => hasRole(u, "knowledge_admin") },

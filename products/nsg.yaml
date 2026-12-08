@@ -6,6 +6,9 @@ domain: GOV
 status: ready
 expert_review: pending   # 公开方法版 v0，待专家复核
 modules: [DJBH, HYJG]
+# 覆盖的统一域（#903，#905 第 6 项）：knowledge/controls/domains_v1.yaml 的 key，等于本产品控制项的统一主域；
+# 健康热力格里不在此列的域标“不适用”（不计分母），在此列而没有新格式槽位的才是“需求未定义”。
+unified_domains: [GOV, PPL, RSK, NET, HST, IAM, DAT, MON, SUP]
 deliverables:
 - code: D1
   title: 启动包
@@ -117,6 +120,11 @@ chain:
   output: D3
   query: '{product_name} 现状 事实 调研'
   instruction: 任务：交付链第 {number} 步。根据下面的本项目证据，整理 D3 事实清单：先列业务战略、数字化规划和监管要求中与网络安全相关的事实，再按评估域（{domains}）分章列出已确认的事实，每条带证据编号；另起一章列“待补证据与矛盾点”。只写证据里有的事实，不推测现状。
+  slots:
+  - {id: d3-ch1-gov, chapter: NSG.D3.ch1, type: MTD, query: 网络安全 治理架构 决策机制 现状调研 访谈, need: 2, required: false, expert_review: pending, checkpoint: NSG.GOV.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch1-tec, chapter: NSG.D3.ch1, type: MTD, query: 安全技术体系 架构 防护 现状调研, need: 1, required: false, expert_review: pending, checkpoint: NSG.TEC.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch1-tpl, chapter: NSG.D3.ch1, type: TPL, query: 事实清单 模板 证据编号, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d3-ch2-pit, chapter: NSG.D3.ch2, type: PIT, query: 只听管理层 战略口号 无证据, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 实践, scope: {industries: [通用]}}
 - key: gap
   number: 4
   name: 差距分析
@@ -136,6 +144,19 @@ chain:
   output: D4
   query: 网络安全 现状评估报告 差距 建议
   instruction: 任务：交付链第 {number} 步。差距分析之后、发现表经顾问确认后起草，此时还没有方案设计。根据下面的差距分析和 D3 事实清单，起草 D4 现状评估报告初稿：评估范围与方法、现状概述、主要差距与业务影响、合规义务初判、依据说明、规划建议方向。结论必须来自差距分析，并标注证据编号和依据；这是初稿，供顾问审核署名，不写最终结论口吻。D4 是交给客户的报告：不写内部工作内容（差距编号 G-xx、差距分析表原样照搬、确认卡、“测试”“内部”等字样）。
+  slots:
+  - {id: d4-ch1-method, chapter: NSG.D4.ch1, type: MTD, query: 网络安全 现状评估 方法 范围 证据规则, need: 2, required: false, expert_review: pending, checkpoint: NSG.CMP.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch2-src, chapter: NSG.D4.ch2, type: SRC, query: 网络安全法 内部安全管理制度 关基条例 责任制 条款, need: 2, required: false, expert_review: pending, checkpoint: NSG.GOV.03, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch3-src, chapter: NSG.D4.ch3, type: SRC, query: 等级保护 岗位设置 人员配备 安全管理机构 条款, need: 1, required: false, expert_review: pending, checkpoint: NSG.ORG.01, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch4-src, chapter: NSG.D4.ch4, type: SRC, query: 关键信息基础设施安全保护条例 检测评估 条款, need: 2, required: false, expert_review: pending, checkpoint: NSG.CMP.03, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch5-src, chapter: NSG.D4.ch5, type: SRC, query: 等级保护 网络架构 区域边界 计算环境 条款, need: 2, required: false, expert_review: pending, checkpoint: NSG.TEC.01, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch5-iam, chapter: NSG.D4.ch5, type: MTD, query: 身份与访问管理 现状 差距, need: 1, required: false, expert_review: pending, checkpoint: NSG.TEC.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch5-sdl, chapter: NSG.D4.ch5, type: MTD, query: 同步规划 同步建设 同步使用 差距, need: 1, required: false, expert_review: pending, checkpoint: NSG.TEC.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch6-src, chapter: NSG.D4.ch6, type: SRC, query: 网络安全法 安全事件处置 等级保护 应急预案 条款, need: 2, required: false, expert_review: pending, checkpoint: NSG.OPS.01, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch7-src, chapter: NSG.D4.ch7, type: SRC, query: 数据安全法 数据安全管理制度 关基 数据安全防护 条款, need: 1, required: false, expert_review: pending, checkpoint: NSG.DAT.01, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch8-src, chapter: NSG.D4.ch8, type: SRC, query: 等级保护 服务供应商 外包运维 安全保密义务 条款, need: 1, required: false, expert_review: pending, checkpoint: NSG.SCM.01, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch9-method, chapter: NSG.D4.ch9, type: MTD, query: 网络安全 投入 预算 现状, need: 1, required: false, expert_review: pending, checkpoint: NSG.INV.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d4-ch10-obj, chapter: NSG.D4.ch10, type: OBJ, query: 差距分析不是测评结论 已过等保 异议应答, need: 1, required: false, expert_review: pending, checkpoint: NSG.CMP.02, layer: 实践, scope: {industries: [通用]}}
 - key: design
   number: 5
   name: 规划设计
@@ -156,6 +177,13 @@ chain:
   output: D6
   query: 网络安全 管理办法 责任制 考核 制度体系
   instruction: 任务：交付链第 {number} 步。根据下面的网络安全规划设计，起草 D6 治理制度文件包：网络安全制度体系框架（总纲、管理办法、规范、操作规程四层清单），网络安全工作责任制、网络安全管理总纲（或管理办法）、考核与问责办法、第三方安全管理办法，最后一章写落地风险提示。条款要可执行（谁、何时、做什么、留什么记录）；部门名称只用规划设计和事实清单里出现过的，客户实际部门或已有制度不清楚时发“范围确认”确认卡，不编造部门；引用依据只用知识库检索结果。
+  slots:
+  - {id: d6-ch1-method, chapter: NSG.D6.ch1, type: MTD, query: 网络安全 制度体系框架 分层, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch2-pol, chapter: NSG.D6.ch2, type: POL, query: 网络安全工作责任制 制度 模板, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch2-src, chapter: NSG.D6.ch2, type: SRC, query: 关基条例 专门安全管理机构 网络安全工作责任制 条款, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.02, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d6-ch3-pol, chapter: NSG.D6.ch3, type: POL, query: 网络安全管理办法 制度母版, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.03, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch4-pol, chapter: NSG.D6.ch4, type: POL, query: 网络安全 考核与问责 制度 模板, need: 1, required: false, expert_review: pending, checkpoint: NSG.INV.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d6-ch5-pit, chapter: NSG.D6.ch5, type: PIT, query: 制度照抄 落地 无考核, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.03, layer: 实践, scope: {industries: [通用]}}
 - key: design_doc
   number: 7
   name: 网络安全规划成稿
@@ -166,6 +194,14 @@ chain:
   output: D5
   query: 网络安全规划 愿景 目标 重点任务 保障措施
   instruction: 任务：交付链第 {number} 步。根据下面的网络安全规划设计和差距分析，起草 D5 网络安全规划，按大纲分章：规划背景与原则、愿景与目标、安全治理架构、重点任务、保障措施。规划取舍以顾问已确认事项为准；目标要可度量。保留证据编号和依据标注。D5 是交给客户的文件：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样），改写成规划语言。
+  slots:
+  - {id: d5-ch1-method, chapter: NSG.D5.ch1, type: MTD, query: 网络安全规划 编制 背景 原则 方法, need: 2, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch1-rar, chapter: NSG.D5.ch1, type: RAR, query: 网络安全 参考架构 体系框架, need: 1, required: false, expert_review: pending, checkpoint: NSG.TEC.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch2-method, chapter: NSG.D5.ch2, type: MTD, query: 网络安全 愿景 目标 指标, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch3-method, chapter: NSG.D5.ch3, type: MTD, query: 网络安全 治理架构 委员会 三道防线 决策机制, need: 2, required: false, expert_review: pending, checkpoint: NSG.GOV.02, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch4-method, chapter: NSG.D5.ch4, type: MTD, query: 重点任务 安全技术体系 规划, need: 2, required: false, expert_review: pending, checkpoint: NSG.TEC.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch4-ops, chapter: NSG.D5.ch4, type: MTD, query: 安全运营 监测 应急 规划任务, need: 1, required: false, expert_review: pending, checkpoint: NSG.OPS.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d5-ch5-method, chapter: NSG.D5.ch5, type: MTD, query: 保障措施 考核 问责 经费 人才, need: 1, required: false, expert_review: pending, checkpoint: NSG.INV.02, layer: 方法, scope: {industries: [通用]}}
 - key: roadmap
   number: 7
   name: 实施路线图成稿
@@ -176,6 +212,11 @@ chain:
   output: D7
   query: 网络安全规划 实施路线图 建设项目 分年度
   instruction: 任务：交付链第 {number} 步。根据下面网络安全规划设计里的路线图草案和差距分析，起草 D7 实施路线图与项目清单：按规划期分年度写阶段目标和里程碑，列出建设项目（名称、目标、主要内容、责任方、前置条件、投入量级、优先级），优先安排合规义务和业务影响大的差距；资源和时间按客户约束写，不清楚的写成待确认事项。D7 是交给客户的文件：不写内部工作内容（差距编号 G-xx、确认卡、“测试”“内部”等字样）。
+  slots:
+  - {id: d7-ch1-method, chapter: NSG.D7.ch1, type: MTD, query: 实施路线图 分阶段 近期 中期 远期, need: 2, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch2-method, chapter: NSG.D7.ch2, type: MTD, query: 建设项目清单 项目包 优先级, need: 1, required: false, expert_review: pending, checkpoint: NSG.TEC.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch3-bmk, chapter: NSG.D7.ch3, type: BMK, query: 网络安全 项目 投入量级 估算 经验, need: 1, required: false, expert_review: pending, checkpoint: NSG.INV.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d7-ch4-pit, chapter: NSG.D7.ch4, type: PIT, query: 路线图 愿望清单 依赖缺失, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 实践, scope: {industries: [通用]}}
 - key: briefing
   number: 7
   name: 高层汇报起草
@@ -187,6 +228,12 @@ chain:
   output: D8
   query: 网络安全规划 高层汇报 管理层 决策
   instruction: 任务：交付链第 {number} 步。根据下面的 D4 现状评估报告、D5 网络安全规划和 D7 实施路线图与项目清单，起草 D8 高层汇报：面向客户管理层，每章是一页汇报的要点（现状结论、主要风险与合规压力、规划目标与治理架构、重点任务与投入、需要管理层决策的事项），结论先行、语言简洁。只用这三份文件里已有的结论并标注来源，不新增结论；用“差距分析、规划建议”的说法，不出具测评或认证结论。
+  slots:
+  - {id: d8-ch1-method, chapter: NSG.D8.ch1, type: MTD, query: 高层汇报 网络安全 现状 差距 结论先行, need: 2, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d8-ch2-method, chapter: NSG.D8.ch2, type: MTD, query: 网络安全 愿景 目标 汇报, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d8-ch3-method, chapter: NSG.D8.ch3, type: MTD, query: 重点任务 路线图 概览 汇报, need: 1, required: false, expert_review: pending, checkpoint: NSG.TEC.01, layer: 方法, scope: {industries: [通用]}}
+  - {id: d8-ch4-obj, chapter: NSG.D8.ch4, type: OBJ, query: 安全投入 看不到价值 预算 异议应答, need: 1, required: false, expert_review: pending, checkpoint: NSG.INV.01, layer: 实践, scope: {industries: [通用]}}
+  - {id: d8-ch5-method, chapter: NSG.D8.ch5, type: MTD, query: 管理层决策事项 责任制 投入 批准, need: 1, required: false, expert_review: pending, checkpoint: NSG.GOV.02, layer: 方法, scope: {industries: [通用]}}
 gates:
 - id: nsg-sections
   kind: required_sections

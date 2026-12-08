@@ -212,12 +212,12 @@ def test_api_answer_skip_and_isolation(on, monkeypatch):
         up_id = r.json()["upload_id"]
         assert c.post(f"/api/extraction/questions/{q1}/answer", json={"body": "再答一次"}).status_code == 409
         assert c.post(f"/api/extraction/questions/{q2}/skip").json()["status"] == "skipped"
-        assert c.get("/api/extraction/stats").json()["answered"] >= 1
     with SessionLocal() as db:
         up = db.get(KbUpload, up_id)
         assert up.source_project == "" and up.filename.startswith("经验萃取-")
         q = db.get(ExtractionQuestion, q1)
         assert q.status == "answered" and q.upload_id == up_id
+        assert et.stats(db)["answered"] >= 1
         logs = [a.detail for a in db.scalars(select(AuditLog).where(AuditLog.action == "f4.extraction.answer"))]
         assert logs and not any("交接班" in d or "P@ss" in d for d in logs)
     with logged_in_client(app, create_user(("consultant",))) as c:
@@ -228,7 +228,6 @@ def test_api_404_when_off(monkeypatch):
     monkeypatch.setattr(get_settings(), "f4_revision_mining", False)
     with logged_in_client(app, create_user(("knowledge_expert",))) as c:
         assert c.get("/api/extraction/questions").status_code == 404
-        assert c.get("/api/extraction/stats").status_code == 404
 
 
 def test_cli_extraction_week(on, capsys):

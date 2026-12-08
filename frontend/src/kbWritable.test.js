@@ -1,7 +1,7 @@
 // 六期 A90、A91：知识可写标识的显示口径
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { kbLineLink, kbLineText, precheckPending, precheckText, sectionMark, tradeoffText } from "./kbWritable.js";
+import { kbLineLink, kbLineRate, kbLineText, precheckPending, precheckText, sectionMark, tradeoffText } from "./kbWritable.js";
 
 const view = { product: "SOC", sections: [
   { seq: 1, status: "blocked", slots: [{ slot: "d4-basis", layer: "依据", state: "missing", reasons: ["没有"] }], weak_refs: [] },
@@ -27,6 +27,17 @@ test("项目页一行：知识与客户资料分开", () => {
   assert.equal(kbLineText({ ...line, defined: false }), "知识：需求未定义 · 客户资料：3 项未到");
   assert.equal(kbLineText(null), "");
   assert.equal(kbLineLink(line), "/kb/health?product=SOC&industry=%E9%93%B6%E8%A1%8C");
+});
+
+test("A91：知识可写率按三档着色，点开带地域并定位到格子", () => {
+  const line = { product: "SOC", defined: true, rate: 33, knowledge_blocked: 2, industry: "银行", region: "中国大陆", cell: "SOC:OPS" };
+  assert.deepEqual(kbLineRate(line), { pct: 33, color: "var(--crim)", text: "知识可写率 33%" });
+  assert.equal(kbLineRate({ ...line, rate: 85 }).color, "var(--ok)");
+  assert.equal(kbLineRate({ ...line, rate: 60 }).color, "var(--amber)");
+  assert.equal(kbLineRate({ ...line, defined: false }), null);
+  assert.equal(kbLineRate({ ...line, rate: null }), null);
+  const q = new URLSearchParams(kbLineLink(line).split("?")[1]);
+  assert.deepEqual(Object.fromEntries(q), { product: "SOC", industry: "银行", region: "中国大陆", cell: "SOC:OPS" });
 });
 
 test("A101 知识预检回显：未推入、已推入、已补齐", () => {

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import PptReturn from "./PptReturn.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 export const COMPONENTS = [["word", "Word 报告"], ["pptx", "PPT 汇报"], ["xlsx", "Excel 发现表"]];
-const STATUS_CLS = { 需更新: "c-a", 人工定稿: "c-ok" };
+const STATUS_CLS = { 需更新: "c-a", 人工定稿: "c-g" };
 const KIND_NAME = { title: "标题", point: "要点", chart: "图表", footnote: "脚注", notes: "讲稿" };
 
 export function ComponentSwitch({ value, onChange }) {
@@ -115,7 +116,7 @@ export function FindingTable({ code, editable, onChanged }) {
   const act = async (body) => {
     try {
       const r = await api.findingAction(code, fid, body);
-      const where = r.synced.map((s) => `${s.deliverable} 第 ${s.seq} 章`).join("、");
+      const where = r.synced.map((s) => `${delivName(s.deliverable)} 第 ${s.seq} 章`).join("、");
       setMsg(where ? `已改，同步到 ${where}（Word 与 PPT 同源）` : "已改（Word / PPT 里没有对应的行）");
       setErr("");
       if (body.action === "merge" || body.action === "reject") setFid("");
@@ -132,7 +133,7 @@ export function FindingTable({ code, editable, onChanged }) {
             <tr key={r.fid} aria-selected={r.fid === fid} onClick={() => pick(r)}
               style={{ cursor: "pointer", background: r.fid === fid ? "var(--cyan-d)" : undefined }}>
               <td className="mono">{r.fid}</td><td>{r.domain}</td><td>{r.current || r.item}</td><td>{r.priority}</td>
-              <td className="sub">{r.places.map((p) => `${p.deliverable} 第 ${p.seq} 章 · PPT 第 ${p.pages.join("、")} 页`).join("；") || "—"}</td>
+              <td className="sub">{r.places.map((p) => `${delivName(p.deliverable)} 第 ${p.seq} 章 · PPT 第 ${p.pages.join("、")} 页`).join("；") || "—"}</td>
             </tr>
           ))}
           {data.rows.length === 0 && <tr><td colSpan={5} className="sub">还没有发现。</td></tr>}

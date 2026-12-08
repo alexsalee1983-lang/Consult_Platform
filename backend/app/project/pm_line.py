@@ -12,6 +12,8 @@
    项目经理在需求页确认后提交客户；制度清单超份数（A116）合并后同样经 requirements.save_change_orders 进来。
 5. 催收（chase）：资料（自评包到期、回流 D 类资料承诺日期）、确认（D4、D5 已签署未登记客户确认）、
    签字（授权书承诺签回日、关口 1 范围确认单签字凭证）三类；催收对象取回流 C 类日常接口人。
+6. 本周客户会（A174，拍板 10）：我的任务右栏跨项目列本人所在项目本周的客户会——即上面主计划里程碑中“产出”
+   是一场会（启动会、中期汇报、方案评审会……）且预计日落在本周一～周日的节点；数目与各项目主计划会议节点一致。
 只给项目成员（非成员 404）；返回的是项目区内容，只给本项目成员看，不进审计。
 """
 from __future__ import annotations
@@ -29,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.db import utcnow
-from ..models import ChangeOrder, ClientAck, Project, SelfEvalPack, User
+from ..models import ChangeOrder, ClientAck, Project, ProjectMember, SelfEvalPack, User
 from ..schemas import PHASES
 from ..services import guard
 from . import intake, meetings, selfeval, stages
@@ -218,6 +220,41 @@ def overview(db: Session, p: Project, today: date | None = None) -> dict:
             "summary": {"late": pl["late"], "finish": pl["finish"], "issues": iss["counts"]["issue"],
                         "risks": iss["counts"]["risk"], "change_candidates": co["counts"]["candidate"],
                         "chase_overdue": ch["counts"]["overdue"], "chase_total": ch["counts"]["total"]}}
+
+
+# ---- 6. 本周客户会（A174） ----
+
+_MEETING = re.compile(r"[一-鿿]{1,6}?(?:会议|评审会|汇报会|会|汇报|评审)")
+MEETING_PAGE = {0: "kickoff"}       # 启动会进启动页（会议模式在那里）；其余会议节点进主计划
+
+
+def meeting_name(what: str) -> str:
+    """里程碑“产出”里的会议名（启动会、中期汇报、方案评审会……）；不是会返回空。只取会名，不带交付件编号。"""
+    m = _MEETING.search(what or "")
+    return m.group(0) if m else ""
+
+
+def week_meetings(db: Session, user: User, today: date | None = None) -> dict:
+    """本人所在的未删除项目里，预计日落在本周（周一～周日）的会议节点，按日期排。"""
+    today = today or date.today()
+    mon = today - timedelta(days=today.weekday())
+    sun = mon + timedelta(days=6)
+    projects = db.scalars(select(Project).join(ProjectMember, ProjectMember.project_id == Project.id)
+                          .where(ProjectMember.user_id == user.id, Project.deleted_at.is_(None))
+                          .order_by(Project.code)).all()
+    items = []
+    for p in projects:
+        for m in plan(db, p, today)["milestones"]:
+            name = meeting_name(m["what"])
+            d = _d(m["predicted"] or "")
+            if not name or d is None or not mon <= d <= sun:
+                continue
+            i = stages.phase_index(m["stage"])
+            items.append({"project_code": p.code, "strict": p.tier == "strict", "name": name, "stage": m["stage"],
+                          "date": d.isoformat(), "status": m["status"], "slip_days": m["slip_days"],
+                          "link": f"/project/{p.code}/{MEETING_PAGE.get(i, 'pm') if i is not None else 'pm'}"})
+    items.sort(key=lambda x: (x["date"], x["project_code"]))
+    return {"from": mon.isoformat(), "to": sun.isoformat(), "items": items}
 
 
 # ---- 2. 周报 ----

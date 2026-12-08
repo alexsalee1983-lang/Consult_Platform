@@ -25,11 +25,12 @@ export default function KbMap({ embed = false, knowledge = true }) {
   const meta = useKbMeta();
   const [s, setS] = useState(null);
   const [due, setDue] = useState([]);
+  const [dueError, setDueError] = useState("");
   const [error, setError] = useState(null);
 
   useEffect(() => {
     api.kbStats().then(setS).catch(setError);
-    if (knowledge) api.kbDue(30).then(setDue).catch(() => setDue([]));
+    if (knowledge) api.kbDue(30).then(setDue).catch((e) => setDueError(e.message));   // A158：失败不当成“没有到期”
   }, [knowledge]);
 
   if (!s || !meta) return <Loading error={error} />;
@@ -106,7 +107,8 @@ export default function KbMap({ embed = false, knowledge = true }) {
                   <span className={`chip ${v.review_date < new Date().toISOString().slice(0, 10) ? "c-r" : "c-a"}`}>{v.review_date}</span>
                 </li>
               ))}
-              {due.length === 0 && <li className="sub">30 天内没有到期的条目</li>}
+              {dueError && <li className="err" role="alert">待复审清单加载失败：{dueError}</li>}
+              {!dueError && due.length === 0 && <li className="sub">30 天内没有到期的条目</li>}
             </ul>
           </section>}
           <FeedbackHealth f={s.feedback} />
@@ -163,9 +165,9 @@ function FeedbackHealth({ f }) {
     <section className="pnl pad" aria-label="顾问反馈">
       <div className="sb"><h2 className="h2">顾问反馈 · 近 {f.days} 天</h2>
         <span className="sub">因反馈待复查 <span className="mono" style={{ color: f.flagged_recheck ? "var(--amber)" : "var(--ok)" }}>{f.flagged_recheck}</span></span></div>
-      <div className="sb"><span className="sub">有用</span><span className="mono" style={{ color: "var(--ok)" }}>{c.useful || 0}</span></div>
+      <div className="sb"><span className="sub">有用</span><span className="mono ok-msg">{c.useful || 0}</span></div>
       <div className="sb"><span className="sub">过时</span><span className="mono" style={{ color: "var(--amber)" }}>{c.outdated || 0}</span></div>
-      <div className="sb"><span className="sub">不对</span><span className="mono" style={{ color: "var(--crim)" }}>{c.wrong || 0}</span></div>
+      <div className="sb"><span className="sub">不对</span><span className="mono err">{c.wrong || 0}</span></div>
       <ul className="lst">
         {(f.top_flagged || []).map((t) => (
           <li key={t.doc_id} className="sb">

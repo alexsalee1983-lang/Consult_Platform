@@ -36,7 +36,7 @@ export default function KickoffPack({ code }) {
         <button type="button" className="btnp" disabled={!d.export?.ready || busy}
           onClick={() => run(() => api.kickoffPackExport(code))}>导出全部（PPT + Word + Excel）</button>
       </PageHeader>
-      {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去 D1 签字</Link>）</div>}
+      {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去启动包签字</Link>）</div>}
       {msg && <div className="note-amber" role="alert">{msg}</div>}
 
       <div className="grid-main">
@@ -48,7 +48,7 @@ export default function KickoffPack({ code }) {
                 <div key={it.key} className="pnl pad" aria-label={it.name}>
                   <div className="sb"><b>{it.name}</b><StatusChip tone="info">{FORMAT[it.format] || it.format}</StatusChip></div>
                   <div className="sub">{it.note}</div>
-                  {it.key === "ppt" && <Link className="sub" to={d1}>在 D1 预览 ›</Link>}
+                  {it.key === "ppt" && <Link className="sub" to={d1}>在启动包预览 ›</Link>}
                   {SINGLE.has(it.key) && (
                     <button type="button" className="btn sm" disabled={busy}
                       onClick={() => run(() => api.kickoffPackFile(code, it.key))}>下载</button>

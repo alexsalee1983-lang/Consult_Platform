@@ -108,10 +108,11 @@ describe("各角色可见页 / 无权限页", () => {
     });
 });
 
+// #913 已下线旧跳转路由：旧入口不再逐个改道，统一落回首页（仍不留死链）。
 describe("旧路由改道（F01/F02 旧入口不留死链）", () => {
   test.each([
-    ["/workbench", "/my-tasks"], ["/kb/search", "/advisor"], ["/kb/map", "/kb/health?tab=stock"],
-    ["/kb/readiness", "/kb/health"], ["/kb/usage", "/kb/health?tab=usage"], ["/no-such-page", "/my-tasks"],
+    ["/workbench", "/my-tasks"], ["/kb/search", "/my-tasks"], ["/kb/map", "/my-tasks"],
+    ["/kb/readiness", "/my-tasks"], ["/kb/usage", "/my-tasks"], ["/no-such-page", "/my-tasks"],
   ])("%s → %s", async (from, to) => {
     await open("ld", from);
     expect(where).toBe(to);

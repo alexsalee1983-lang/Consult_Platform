@@ -11,14 +11,15 @@ on:
 permissions:
   contents: read
 
-# 同一 PR / 分支有新提交时取消旧的运行；main 与标签不取消（负责人 2026-12-06）
+# 同一 PR / 分支有新提交时取消旧的运行；main 也只验证最新提交（负责人 2026-12-08，取代 12-06“main 不取消”）；标签与定时扫描不取消
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 300
     defaults:
       run:
         working-directory: backend
@@ -78,12 +79,30 @@ jobs:
             backend/coverage.xml
             backend/htmlcov/
           if-no-files-found: ignore
-      - name: 本地快速测试（SQLite）也要能通过
-        run: pytest -q -x --durations=20
-      - name: SQLite 分库（知识区表在第二个文件）也要能通过
+
+  # 六期：两遍 SQLite 从 backend 拆出来并行跑（原来串在 PG 后面，单 job 约 3～4 小时）
+  backend-sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        kb_split: ["0", "1"]   # 0 = 本地快速测试（SQLite）；1 = SQLite 分库（知识区表在第二个文件）
+    name: backend-sqlite (kb_split=${{ matrix.kb_split }})
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim poppler-utils
+      - name: SQLite 测试也要能通过
         run: pytest -q -x --durations=20
         env:
-          TEST_KB_SPLIT: "1"
+          TEST_KB_SPLIT: ${{ matrix.kb_split == '1' && '1' || '' }}
 
   frontend:
     runs-on: ubuntu-latest
@@ -106,30 +125,14 @@ jobs:
 
   compose:
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
+    needs: [backend, backend-sqlite, frontend]
     permissions:
       contents: read
       issues: write   # 仅每日定时扫描开、更新、关闭镜像漏洞 issue 用
     steps:
       - uses: actions/checkout@v4
       - name: 生成 .env（测试账号每次随机生成，不写死口令）
-        run: |
-          cp .env.example .env
-          sed -i '/^MINIO_SECRET_KEY=$/d; /^MINIO_KMS_SECRET_KEY=$/d; /^TOTP_KEYS=$/d; /^KB_POSTGRES_PASSWORD=/d; /^APP_POSTGRES_PASSWORD=/d' .env   # 下面随机生成
-          python3 - >> .env <<'PY'
-          import base64, secrets
-          print("TEST_ACCOUNT_USERNAME=ci-smoke")
-          print("TEST_ACCOUNT_PASSWORD=Ci1!" + secrets.token_urlsafe(18))
-          print("TEST_ACCOUNT_TOTP_SECRET=" + base64.b32encode(secrets.token_bytes(20)).decode())
-          print("MINIO_SECRET_KEY=" + secrets.token_urlsafe(30))
-          print("MINIO_KMS_SECRET_KEY=ci-key:" + base64.b64encode(secrets.token_bytes(32)).decode())
-          print("TOTP_KEYS=ci1:" + base64.b64encode(secrets.token_bytes(32)).decode())
-          print("GRAFANA_ADMIN_PASSWORD=" + secrets.token_urlsafe(18))
-          print("KB_POSTGRES_PASSWORD=" + secrets.token_hex(16))
-          print("APP_POSTGRES_PASSWORD=" + secrets.token_hex(16))
-          PY
-          # 接模拟模型（OpenAI 兼容），走网关的真实 HTTP 路径：重试、流式、可用性检查、用量计量
-          sed -i 's|^LLM_BASE_URL=.*|LLM_BASE_URL=http://mock-llm:8000/v1|' .env
+        run: bash scripts/ci_env.sh
       - run: docker compose --profile mock-llm up -d --build
       - name: 等待服务就绪
         run: |
@@ -392,6 +395,28 @@ jobs:
         run: docker compose --profile mock-llm --profile monitoring logs --no-color | tail -200
       - if: always()
         run: docker compose --profile mock-llm --profile monitoring down -v
+
+  # 六期 G9：旧库升级迁移检查。与 compose 并行、不等其他 job，不拉长关键路径；只在 PR 上跑。
+  # base 版本起整套灌虚拟数据 → 切 PR 版本升级两条迁移链 → 新增迁移降回再升回 → 数据保留 → 冒烟（scripts/ci_upgrade_check.sh）
+  upgrade:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 要检出 PR 的 base 提交
+      - name: 生成 .env（测试账号每次随机生成，不写死口令）
+        run: bash scripts/ci_env.sh
+      - name: 旧库升级迁移检查（base 版本灌数据 → PR 版本升级、新增迁移往返 → 冒烟）
+        run: bash scripts/ci_upgrade_check.sh "${{ github.event.pull_request.base.sha }}" /tmp/upgrade-check
+      - name: 上传旧库升级检查日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-check-logs
+          path: /tmp/upgrade-check/
+          if-no-files-found: ignore
 
   # 安全扫描：发现任何已知漏洞或疑似密钥即失败。误报的处理办法见 docs/安全扫描.md。
   security:

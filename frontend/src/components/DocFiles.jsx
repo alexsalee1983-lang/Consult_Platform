@@ -109,7 +109,7 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
           <span className="sub"> 每份文件一个 Word，配套表单与对照一个 Word，打成一个 zip</span>
         </div>
       )}
-      {error && <div className="sub" style={{ color: "var(--crim)" }}>{error}</div>}
+      {error && <div className="sub err">{error}</div>}
     </section>
   );
 }

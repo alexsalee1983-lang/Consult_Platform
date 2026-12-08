@@ -45,8 +45,8 @@ function Trend({ trend }) {
       borderBottom: "1.5px solid var(--cyan)", background: "linear-gradient(90deg, transparent, var(--cyan-d))" }}>
       {marks.map((m) => (
         <span key={m.date} title={m.note || undefined}>
-          <span style={{ position: "absolute", left: `${m.at * 100}%`, top: -4, bottom: -4, borderLeft: "1.5px dashed var(--vio)" }} />
-          <span className="sub" style={{ position: "absolute", left: `calc(${m.at * 100}% + 4px)`, top: 2, color: "var(--vio)", whiteSpace: "nowrap" }}>
+          <span style={{ position: "absolute", left: `${m.at * 100}%`, top: -4, bottom: -4, borderLeft: "1.5px dashed var(--tx3)" }} />
+          <span className="sub" style={{ position: "absolute", left: `calc(${m.at * 100}% + 4px)`, top: 2, color: "var(--tx3)", whiteSpace: "nowrap" }}>
             {mmdd(m.date)} 口径 {m.from}→{m.to}</span>
         </span>
       ))}
@@ -54,7 +54,7 @@ function Trend({ trend }) {
   );
 }
 
-function CellDrawer({ title, c, onClose }) {
+function CellDrawer({ title, c, onClose, fill }) {
   if (!c) return <Drawer title={title} onClose={onClose}><Loading /></Drawer>;
   const st = CELL_STATES[c.state] || CELL_STATES.undefined;
   const reasons = reasonText(c.reasons);
@@ -86,7 +86,7 @@ function CellDrawer({ title, c, onClose }) {
             {todo.map((t) => (
               <li key={`${t.action}-${t.what}`} className="sb">
                 <span><b>{t.action}</b> {t.what}</span>
-                <span className="sub">{t.who} · {t.minutes} 分{t.fill && FILL_LINKS[t.fill] && <> · <Link to={FILL_LINKS[t.fill].to}>去做</Link></>}</span>
+                <span className="sub">{t.who} · {t.minutes} 分{fill && t.fill && FILL_LINKS[t.fill] && <> · <Link to={FILL_LINKS[t.fill].to}>去做</Link></>}</span>
               </li>
             ))}
           </ul>
@@ -118,7 +118,7 @@ function CellDrawer({ title, c, onClose }) {
           </ul>
         </details>
       )}
-      {(c.fill || []).length > 0 && (
+      {fill && (c.fill || []).length > 0 && (
         <div className="row" style={{ gap: 6 }} aria-label="去补">
           <span className="sub">去补：</span>
           {c.fill.map((k) => FILL_LINKS[k] && <Link key={k} className="btn sm" to={FILL_LINKS[k].to}>{FILL_LINKS[k].label}</Link>)}
@@ -140,7 +140,9 @@ export function TrialLine({ t }) {
   );
 }
 
-export default function KbHealthOverview() {
+// 六期 A91（54-v4 F11/F12）：去补、去处理链接（采集、投料箱、找专家）只给知识专家、知识管理员与咨询业务负责人；
+// 顾问、项目经理从项目行点开只看格子状态抽屉，不出缺口处理入口。
+export default function KbHealthOverview({ fill = false }) {
   const [params, setParams] = useSearchParams();
   const q = Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)]));
   const qKey = JSON.stringify(q);
@@ -183,7 +185,7 @@ export default function KbHealthOverview() {
     <>
       {(d.banners || []).map((b) => (
         <div key={b.kind} role="alert" className="pnl pad row" style={{ borderColor: "var(--crim)", background: "var(--crim-d)", color: "var(--crim)", justifyContent: "space-between" }}>
-          <span>⚠ {b.text}</span>{(b.to || BANNER_LINKS[b.kind]) && <Link to={b.to || BANNER_LINKS[b.kind]}>去处理 →</Link>}
+          <span>⚠ {b.text}</span>{fill && (b.to || BANNER_LINKS[b.kind]) && <Link to={b.to || BANNER_LINKS[b.kind]}>去处理 →</Link>}
         </div>
       ))}
       <section className="pnl pad" aria-label="健康总览">
@@ -236,7 +238,7 @@ export default function KbHealthOverview() {
           可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>
         <TrialLine t={trial} />
       </section>
-      {sel && <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />}
+      {sel && <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} fill={fill} onClose={() => update("cell", "")} />}
     </>
   );
 }

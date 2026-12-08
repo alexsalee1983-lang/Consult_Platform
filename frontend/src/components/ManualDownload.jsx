@@ -37,7 +37,7 @@ function Item({ x, onDone }) {
       <span className="row" style={{ flexWrap: "wrap", gap: 6 }}>
         <span className="chip c-a">{x.reason_label || "原因未记"}</span>
         {uploading ? <span className="chip c-c">已上传，处理中</span>
-          : x.is_url && !x.in_whitelist && <span className="chip c-r">网址不在正式来源里，先登记来源</span>}
+          : x.is_url && !x.in_whitelist && <span className="chip c-a">网址不在正式来源里，先登记来源</span>}
         <span className="chip c-n">得分 {Number(x.score).toFixed(2)}</span>
         <span className="chip c-n">权威等级 {x.authority}</span>
         <span className="sub">登记于 {fmtDate(x.opened_at)}</span>
