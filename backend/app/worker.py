@@ -272,8 +272,11 @@ def _control_link() -> None:
 
         with SessionLocal() as db:
             rl = link_pool.relink(db)         # 六期 B64：产品配置、映射或目录换版时自动重挂（指纹没变不跑）
+            ex = link_pool.expire(db)         # 六期 B83：待挂载池满 60 天降为普通参考，记审计
         if rl:
             log.info("换版重挂：%s", rl)
+        if ex:
+            log.info("待挂载池满 60 天降为普通参考 %d 条", ex)
     except Exception as e:  # noqa: BLE001
         log.warning("换版重挂出错：%s", type(e).__name__)
     try:

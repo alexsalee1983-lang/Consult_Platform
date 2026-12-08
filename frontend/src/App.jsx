@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
-import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
+import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin } from "./auth.jsx";
 import { Loading } from "./components/common.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
@@ -21,6 +21,7 @@ import KbHealth from "./pages/KbHealth.jsx";
 import SettingsRules from "./pages/SettingsRules.jsx";   // 六期 C2
 import SystemHub from "./pages/SystemHub.jsx";
 import PlatformSettings from "./pages/Settings.jsx";
+import CompanyTemplates from "./components/CompanyTemplates.jsx";   // 六期 A168
 import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
@@ -142,7 +143,7 @@ export default function App() {
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
-          <Route path="/kb/gaps" element={<KbGapsFallback />} />
+          <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGapsFallback /></RequirePage>} />
           <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
           <Route path="/kb/batches" element={<RequireKbAdmin><KbBatches /></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
@@ -152,7 +153,8 @@ export default function App() {
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
-        <Route path="/settings/rules" element={<SettingsRules />} />
+        <Route path="/settings/rules" element={<RequirePage page="rules"><SettingsRules /></RequirePage>} />
+        <Route path="/settings/templates" element={<CompanyTemplates />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
         <Route path="/audit/deletion-records" element={<RequireAuditor><AuditDeletions /></RequireAuditor>} />
         <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />

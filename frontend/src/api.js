@@ -350,6 +350,26 @@ export const api = {
   pauseProject: (code, reason) =>
     request(`/api/projects/${encodeURIComponent(code)}/pause`, { method: "POST", body: JSON.stringify({ reason }) }),
   resumeProject: (code) => request(`/api/projects/${encodeURIComponent(code)}/resume`, { method: "POST" }),
+  // 六期 A168：公司模板审批（规则与阈值 › 公司模板）与客户模板（设置 › 对外格式）
+  companyTemplates: () => request("/api/settings/templates"),
+  uploadCompanyTemplate: (file, note) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("note", note);
+    return request("/api/settings/templates", { method: "POST", body: fd });
+  },
+  companyTemplateTrial: (id) => download(`/api/settings/templates/${id}/trial`),
+  companyTemplateCompare: (id) => request(`/api/settings/templates/${id}/compare`),
+  approveCompanyTemplate: (id) => request(`/api/settings/templates/${id}/approve`, { method: "POST" }),
+  rejectCompanyTemplate: (id, reason) =>
+    request(`/api/settings/templates/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
+  clientTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-template`),
+  uploadClientTemplate: (code, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "POST", body: fd });
+  },
+  deleteClientTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "DELETE" }),
   addSignProof: (code, kind, signedOn, pages, file) => {
     const fd = new FormData();
     fd.append("file", file);

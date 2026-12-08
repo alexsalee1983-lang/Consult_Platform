@@ -9,6 +9,7 @@ import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
 import Closeout from "../components/Closeout.jsx";
+import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
@@ -625,14 +626,15 @@ export function SettingsPage({ code }) {
   if (!p) return <Loading error={error} />;
   return (
     <>
-      {head(p, "设置")}
+      {head(p, "交付设置")}
       {params.get("new") === "1" && (
         <div className="pnl pad" role="status" aria-label="立项后下一步">
-          立项完成。下一步：在下面勾选项目成员并添加，然后<Link to={base(p.code)}>回驾驶舱</Link>开始启动包。
+          立项完成。下一步：在下面勾选项目成员并添加（立项后团队只在“交付设置 › 团队与转交”维护），然后<Link to={base(p.code)}>回驾驶舱</Link>开始启动包。
         </div>
       )}
       <Members code={p.code} />
       <FieldMatrix code={p.code} />
+      <ClientTemplate code={p.code} />
       <Retention p={p} onChange={load} />
       <Closeout p={p} onChange={load} />
     </>

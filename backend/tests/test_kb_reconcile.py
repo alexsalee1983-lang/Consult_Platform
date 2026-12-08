@@ -291,7 +291,7 @@ def test_api_roles():
     assert admin.get("/api/kb/health/cell?product=NOPE&domain=GOV").status_code == 404
     r = admin.get("/api/kb/health/overview?region=中国大陆")                               # 页面传显示名
     assert r.status_code == 200 and r.json()["applied"]["region"] == "中国大陆"
-    assert cons.get("/api/kb/health/overview").status_code == 403
+    assert cons.get("/api/kb/health/overview").status_code == 200                       # 六期 A170：业务角色只读
 
 
 def test_agent_md_take_b70_shape():

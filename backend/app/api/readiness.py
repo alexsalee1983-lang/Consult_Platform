@@ -1,7 +1,7 @@
 """知识健康接口。v3.3 第 4 波起旧就绪度（GET /api/kb/readiness）与三维健康度（/api/kb/health-dims、/trend）已下线，
 只剩一个口径。
 六期 B70（知识健康口径 v3.3 唯一口径，app/kb/reconcile.py）：GET /api/kb/health/overview、/api/kb/health/cell，
-只给知识管理员、知识专家（产品专家）、咨询业务负责人（docs/知识中心开发计划v3.3.md 第四节）；只返回编号、计数与状态。
+只返回编号、计数与状态。六期 A170（54-v4 可见性）：健康总览对全体业务角色只读，系统管理员、安全审计员仍 403（路由级 require_business）。
 """
 from collections.abc import Callable
 
@@ -22,13 +22,13 @@ router = APIRouter(prefix="/api/kb", tags=["kb"], dependencies=[Depends(require_
 _V33 = [Depends(require_any(KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD))]
 
 
-@router.get("/health/overview", dependencies=_V33)
+@router.get("/health/overview")
 def get_health_overview(product: str | None = Query(None, max_length=16), industry: str | None = Query(None, max_length=32),
                         region: str | None = Query(None, max_length=16), db: Session = Depends(get_db)) -> dict:
     return reconcile.overview(db, product=product, industry=industry, region=region)
 
 
-@router.get("/health/cell", dependencies=_V33)
+@router.get("/health/cell")
 def get_health_cell(product: str = Query(..., max_length=16), domain: str = Query(..., max_length=32),
                     industry: str | None = Query(None, max_length=32), region: str | None = Query(None, max_length=16),
                     db: Session = Depends(get_db)) -> dict:
@@ -38,7 +38,7 @@ def get_health_cell(product: str = Query(..., max_length=16), domain: str = Quer
     return out
 
 
-@router.get("/health/revision-monthly", dependencies=_V33)
+@router.get("/health/revision-monthly")
 def get_revision_monthly(db: Session = Depends(get_db)) -> dict:
     """六期 B51：人改动回流学习月度汇总，只出主题键与计数；候选在“我的任务”里由知识专家认可。"""
     return revision_monthly.listing(db)

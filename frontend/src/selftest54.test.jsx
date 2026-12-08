@@ -87,7 +87,7 @@ const denied = (c) => !!c.querySelector('main [aria-label="无权限"], main [ar
 const MATRIX = [
   ["gw", "/my-tasks", true], ["gw", "/projects", true], ["gw", "/kb/health", true], ["gw", "/kb/intake", true],
   ["gw", "/portfolio", false], ["gw", "/deletions", false], ["gw", "/indicators", false], ["gw", "/quality-incidents", false],
-  ["gw", "/settings/rules", true], ["gw", "/kb/review", false], ["gw", "/audit", false], ["gw", "/admin/users", false],
+  ["gw", "/settings/rules", false], ["gw", "/kb/review", false], ["gw", "/audit", false], ["gw", "/admin/users", false],
   ["ld", "/portfolio", true], ["ld", "/deletions", true], ["ld", "/indicators", true], ["ld", "/quality-incidents", true],
   ["ld", "/settings/rules", true], ["ld", "/kb/health", true], ["ld", "/audit", false], ["ld", "/admin/users", false],
   ["ex", "/kb/review", true], ["ex", "/kb/sources", true], ["ex", "/kb/health", true], ["ex", "/portfolio", false],
