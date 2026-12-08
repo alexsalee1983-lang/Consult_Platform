@@ -1,9 +1,9 @@
 """六期 B49：当下一问（ask_now_questions）与萃取访谈（extraction_interviews）。
 
-迁移号原占 0086（issue #884），合 main 时改为 0089 接 A106 的 0088_interview_schedules。
+迁移号原占 0086（issue #884），合 main 时改为 0089；0090_user_prefs 先合入 main，故接 0090（链 0088→0090→0089）。
 
 Revision ID: 0089_ask_now_interview
-Revises: 0088_interview_schedules
+Revises: 0090_user_prefs
 Create Date: 2026-12-06
 """
 from collections.abc import Sequence
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0089_ask_now_interview"
-down_revision: str | None = "0088_interview_schedules"
+down_revision: str | None = "0090_user_prefs"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

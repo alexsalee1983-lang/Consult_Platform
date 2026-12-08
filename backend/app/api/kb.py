@@ -50,12 +50,14 @@ class UploadOut(BaseModel):
     uploaded_by: str
     created_at: datetime
     parsed_at: datetime | None
+    golden_hint: bool = False   # #922：投料人勾了“我觉得可以推荐为黄金样例”（只作参考）
     pending_reason: str = ""    # #906：去标识待确认的原因（为什么没自动通过），不含原文
 
 
 class UploadDetail(UploadOut):
     preview: list[dict]     # [{heading, text}]，前 20 个片段
     pending_fields: list[str] = []   # #746：自动起草的草稿待补的来源字段（上传人补齐）
+    draft_count: int = 0             # #978：自动起草出的草稿数；为 0 时页面才给手填“建知识条目”兜底
 
 
 def _sees_all(db: Session, user: User) -> bool:
@@ -71,13 +73,14 @@ def _out(up: KbUpload, db: Session | None = None) -> UploadOut:
 
 @router.post("/intake", response_model=UploadOut, status_code=201)
 def submit(file: UploadFile = File(...), project: str = Form("", max_length=32), client: str = Form("", max_length=24),
-           gap: int = Form(0, ge=0), db: Session = Depends(get_db), user: User = Depends(current_user)):
+           gap: int = Form(0, ge=0), golden: bool = Form(False), db: Session = Depends(get_db), user: User = Depends(current_user)):
     limit = parse.max_bytes()
     data = file.file.read(limit + 1)   # 同步端点在线程池执行，不阻塞事件循环
     if len(data) > limit:
         raise HTTPException(413, f"文件超过 {limit // 1024 // 1024}MB")
     try:
-        r = intake.submit(db, user, file.filename or "", data, file.content_type or "", project, client=client, gap=gap)
+        r = intake.submit(db, user, file.filename or "", data, file.content_type or "", project, client=client, gap=gap,
+                          golden=golden)
     except intake.IntakeError as e:
         raise HTTPException(e.status, e.detail) from e
     return _out(r.upload)
@@ -118,7 +121,8 @@ def get_upload(upload_id: int, db: Session = Depends(get_db), user: User = Depen
     else:
         preview = []
     return UploadDetail(**_out(up, db).model_dump(), preview=preview,
-                        pending_fields=intake_draft.pending_fields(db, up.id))
+                        pending_fields=intake_draft.pending_fields(db, up.id),
+                        draft_count=intake_draft.draft_count(db, up.id))
 
 
 @router.delete("/intake/{upload_id}", status_code=204)

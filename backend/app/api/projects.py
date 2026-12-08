@@ -31,7 +31,7 @@ from ..core.permissions import (
     roles_of,
 )
 from ..models import Confirmation, Project, ProjectMember, User
-from ..project import ask_now, closeout, configs, freeze, loops, multifile
+from ..project import ask_now, closeout, configs, field_matrix, freeze, loops, multifile
 from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import customizations as cust_svc
@@ -365,6 +365,27 @@ def _require_manager(db: Session, p: Project, user: User) -> None:
 def _managers(db: Session, p: Project) -> int:
     return db.scalar(select(func.count()).select_from(ProjectMember)
                      .where(ProjectMember.project_id == p.id, ProjectMember.project_role == PROJECT_MANAGER))
+
+
+@router.get("/projects/{code}/field-matrix")
+def get_field_matrix(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A167：项目主数据按字段可改矩阵，成员可看，非成员 404。"""
+    p = project_for_member(db, code, user, selectinload(Project.deliverables))
+    return field_matrix.matrix(db, p, user)
+
+
+@router.patch("/projects/{code}", response_model=ProjectOut)
+def patch_project(code: str, body: dict[str, object], db: Session = Depends(get_db),
+                  user: User = Depends(current_user)):
+    """六期 A167：按字段校验；立项后只读的字段 409，只能经变更登记改。"""
+    p = project_for_member(db, code, user)
+    if not body:
+        raise HTTPException(422, "没有要改的字段")
+    try:
+        field_matrix.update(db, p, user, body)
+    except field_matrix.FieldError as e:
+        raise HTTPException(e.status, e.detail) from e
+    return _out(db, p)
 
 
 @router.get("/projects/{code}/members", response_model=list[MemberOut])

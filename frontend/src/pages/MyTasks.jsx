@@ -120,7 +120,7 @@ function InterviewDrawer({ id, onClose, onDone }) {
           <div className="cap" style={{ marginTop: 12 }}>待你确认的转写稿</div>
           <pre className="sub" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{iv.transcript}</pre>
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
-            <button className="btnp sm" disabled={busy} onClick={() => run(() => api.interviewConfirm(id))}>确认，拆条目进审核</button>
+            <button className="btnp sm" disabled={busy} onClick={() => run(() => api.extractionInterviewConfirm(id))}>确认，拆条目进审核</button>
             <button className="btn sm" disabled={busy} onClick={() => run(() => api.interviewReturn(id))}>退回重传</button>
           </div>
         </>}
@@ -154,7 +154,7 @@ function TaskRow({ t, kindName, onReturned, onTrade, onInterview, onAsk }) {
     <li aria-label="任务卡">
       <div className="sb">
         <span>
-          <span className={`chip ${t.domain === "knowledge" ? "c-v" : "c-c"}`}>{t.domain === "knowledge" ? "知识" : "项目"}</span>{" "}
+          <span className={`chip ${t.domain === "knowledge" ? "c-n" : "c-c"}`}>{t.domain === "knowledge" ? "知识" : "项目"}</span>{" "}
           <span className="chip c-n">{t.know_type || kindName}</span>{" "}
           {t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title}
           {t.uncertainty > 0 && <> <span className="chip c-a">存疑</span></>}
@@ -209,6 +209,31 @@ function WeekHours({ week }) {
   );
 }
 
+// 六期 #922（建议 4 / B62）：去标识周汇总，只给负责人看计数（低风险例外由管理员一步处置，负责人按周看）
+const DEID_PARTS = [["auto", "自动通过", "var(--ok)"], ["one_step", "管理员一步", "var(--cyan)"],
+  ["two_step", "转负责人批准", "var(--amber)"], ["rejected", "退回", "var(--crim)"]];
+
+function DeidWeekly() {
+  const [w, setW] = useState(null);
+  useEffect(() => { api.kbDeidWeekly().then(setW).catch(() => setW(null)); }, []);
+  if (!w?.total) return null;
+  const cats = Object.entries(w.categories || {}).filter(([k, n]) => k && n > 0).sort((a, b) => b[1] - a[1]);
+  return (
+    <section className="pnl pad" aria-label="去标识周汇总" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div className="sb"><h2 className="h2">去标识周汇总</h2>
+        <span className="sub">近 {w.days} 天处置 <b className="mono">{w.total}</b> 件</span></div>
+      <div className="row" role="img" aria-label="处置方式占比" style={{ gap: 0, height: 8, borderRadius: 4, overflow: "hidden" }}>
+        {DEID_PARTS.map(([k, , color]) => w[k] > 0 && <span key={k} style={{ flex: w[k], background: color, height: "100%" }} />)}
+      </div>
+      <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+        {DEID_PARTS.map(([k, label, color]) => (
+          <span key={k} className="sub"><span style={{ color }}>●</span> {label} <b className="mono">{w[k] || 0}</b></span>))}
+      </div>
+      {cats.length > 0 && <div className="sub">替换类别：{cats.map(([k, n]) => `${k} ${n}`).join("、")}</div>}
+    </section>
+  );
+}
+
 // 五期 A64③（25 号示意）：“全组”是同一批知识待办的全组表，供知识专家 / 管理员看派给谁、卡在哪；只读
 function GroupQueue() {
   const [g, setG] = useState(null);
@@ -240,6 +265,34 @@ function GroupQueue() {
   );
 }
 
+// 六期 A174（拍板 10，54-v4 我的任务右栏）：本周客户会——本人所在项目主计划里落在本周的会议节点，点项进对应会议节点。
+// 只列会名与项目代号，不显示节点编号与交付件编号；接口失败不挡任务列表。
+const WEEKDAY = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const md = (iso) => iso.slice(5);
+function WeekMeetings() {
+  const [w, setW] = useState(null);
+  useEffect(() => { api.myMeetings().then(setW).catch(() => setW(null)); }, []);
+  if (!w) return null;
+  return (
+    <aside className="pnl pad" aria-label="本周客户会" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <h2 className="h2">本周客户会 <span className="sub mono">{md(w.from)}～{md(w.to)}</span></h2>
+      {w.items.length ? (
+        <ul className="lst">
+          {w.items.map((m) => (
+            <li key={`${m.project_code}-${m.stage}-${m.date}`}>
+              <div className="sub mono">{md(m.date)} {WEEKDAY[new Date(`${m.date}T00:00:00`).getDay()]}</div>
+              <Link to={m.link}><b>{m.project_code} {m.name}</b></Link>
+              {(m.strict || m.slip_days > 0) && (
+                <div className="sub">{[m.strict && "严格档", m.slip_days > 0 && `顺延 ${m.slip_days} 天`].filter(Boolean).join(" · ")}</div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : <span className="sub">本周没有客户会。</span>}
+    </aside>
+  );
+}
+
 export default function MyTasks() {
   const { user } = useAuth();
   const [d, setD] = useState(null);
@@ -265,6 +318,7 @@ export default function MyTasks() {
   const domainCount = countBy(all, "domain");
   const groupCount = countBy(inDomain, "group");
   const roles = (user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、");
+  const side = d.member_projects > 0;     // A174：项目成员右栏放本周客户会
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
     <ul className="lst">{rows.map((t) => <TaskRow key={`${t.kind}-${t.ref_id}`} t={t} kindName={name(t.kind)} onReturned={load}
@@ -281,13 +335,14 @@ export default function MyTasks() {
           ))}
         </div>
       )}
-      {scope === "group" ? <GroupQueue /> : <div style={d.week ? { display: "grid", gridTemplateColumns: "1fr 240px", gap: 12, alignItems: "start" } : undefined}>
+      {scope === "group" ? <GroupQueue /> : <div style={d.week || side ? { display: "grid", gridTemplateColumns: "1fr 240px", gap: 12, alignItems: "start" } : undefined}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
-        <span>本周 AI 已自动办完 <b className="mono" style={{ color: "var(--ok)" }}>{d.auto_done}</b> 项</span>
+        <span>本周 AI 已自动办完 <b className="mono ok-msg">{d.auto_done}</b> 项</span>
       </div>
+      {hasRole(user, "project_lead") && <DeidWeekly />}
       <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
         <div className="row" role="group" aria-label="项目 / 知识" style={{ gap: 6 }}>
           {DOMAINS.map(([k, label]) => (
@@ -336,7 +391,10 @@ export default function MyTasks() {
         </div>
       )}
       </div>
-      {d.week && <WeekHours week={d.week} />}
+      {(d.week || side) && <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {side && <WeekMeetings />}
+        {d.week && <WeekHours week={d.week} />}
+      </div>}
       </div>}
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
       {askId > 0 && <AskNowDrawer id={askId} onClose={() => setAskId(0)} onDone={load} />}

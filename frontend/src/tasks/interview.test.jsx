@@ -70,7 +70,7 @@ test("受访人：从链接直接打开，确认转写稿或退回", async () =>
   stub.myTasks = () => Promise.resolve(MINE([TASK("确认转写稿")]));
   stub.interview = () => Promise.resolve(IV("transcribed", "interviewee"));
   const calls = [];
-  stub.interviewConfirm = (id) => { calls.push(["confirm", id]); return Promise.resolve({}); };
+  stub.extractionInterviewConfirm = (id) => { calls.push(["confirm", id]); return Promise.resolve({}); };
   stub.interviewReturn = (id) => { calls.push(["return", id]); return Promise.resolve({}); };
   const c = await render("/my-tasks?interview=7");
   const dlg = c.querySelector('dialog[aria-label="萃取访谈"]');
