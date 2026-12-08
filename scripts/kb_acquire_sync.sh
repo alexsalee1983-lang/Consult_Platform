@@ -2,7 +2,8 @@
 # 四期 B25：试用机 / 部署机上的采集闭环定时同步（平台侧）。平台从不访问采集机，只经私有资料仓 Consult_Knowledge 交换。
 #   1) 拉资料仓；2) kb-acquire-dispatch 出本周下发包，有任务就写 dispatch/<日期>-<主机>.json 提交推送（采集机每小时取）；
 #   3) 资料仓 sources/returns/ 下新出现的回传批次（含 manifest.json）逐个 kb-acquire-import --auto-manifest 入库；
-#   4) 资料仓 question_bank/*.yaml 有变化就 survey-import 导入调研题库（按题号增改，内容不变不重跑）。
+#   4) 资料仓 question_bank/*.yaml 有变化就 survey-import 导入调研题库（按题号增改，内容不变不重跑）；
+#   5) #978：KB_IMPORT_DIRS 列的条目目录内容有变化就 kb-import --submit 自动导入（结果在“入库批次”页看，失败可重跑）。
 # 配置（环境变量或 scripts/kb_acquire_sync.env）：
 #   COMPOSE_DIR   平台 compose 目录（默认本仓库根）
 #   KB_REPO       资料仓在宿主机的路径（须就是 .env 里 KB_DOWNLOADS_DIR，或其上级 / 下级按 KB_CONTAINER_ROOT 对应）
@@ -10,6 +11,7 @@
 #   KB_IMPORT_AS  入库发起人（知识管理员账号，必填）
 #   KB_SYNC_STATE 已导入批次记录（默认 $HOME/.kb_acquire_sync.done；题库指纹记在同名 .qbank 文件）
 #   KB_SYNC_HOST  下发包文件名里的主机标识（默认 hostname -s）
+#   KB_IMPORT_DIRS  资料仓里要自动导入的条目目录（相对 KB_REPO，空格分隔；默认空 = 不自动导入），指纹记在 $STATE.items
 # 建议 cron：17 * * * * bash <仓库>/scripts/kb_acquire_sync.sh >> $HOME/kb_acquire_sync.log 2>&1
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -70,4 +72,16 @@ if [ "${#QB[@]}" -gt 0 ]; then
     fi
   fi
 fi
+# 条目目录：目录在资料仓里的树哈希变了才导入（重导入同一内容为“无变化”，指纹只为省一次调用）；失败不记指纹，下轮重试
+for d in ${KB_IMPORT_DIRS:-}; do
+  [ -d "$KB_REPO/$d" ] || { echo "条目目录 $d 不存在，跳过"; continue; }
+  TREE="$(git -C "$KB_REPO" rev-parse "HEAD:$d" 2>/dev/null || true)"
+  grep -qxF "$d $TREE" "$STATE.items" 2>/dev/null && continue
+  if cli kb-import "$KB_CONTAINER_ROOT/$d" --submit --as "$KB_IMPORT_AS"; then
+    { grep -v "^$d " "$STATE.items" 2>/dev/null || true; echo "$d $TREE"; } > "$STATE.items.tmp" && mv "$STATE.items.tmp" "$STATE.items"
+    echo "条目目录 $d 已导入"
+  else
+    echo "条目目录 $d 导入失败，下轮重试"
+  fi
+done
 echo "$(date -Is) 同步结束"
