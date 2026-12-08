@@ -118,7 +118,7 @@ function SpotDrawer({ t, onClose, onDone }) {
     <Drawer title="抽检" onClose={onClose} more={{ to: t.link, label: "到审批队列对照原件" }}>
       <div>{t.title}</div>
       <div className="sub">逐条核对：通过，或不通过并写明问题；不通过的退回起草，计入抽检不通过率。</div>
-      {rows === null && !err && <div className="sub">加载中…</div>}
+      {rows === null && !err && <Loading inline />}
       {rows && (
         <table className="tbl" style={{ marginTop: 8 }}>
           <thead><tr><th>条目</th><th>结论</th><th>理由</th></tr></thead>
