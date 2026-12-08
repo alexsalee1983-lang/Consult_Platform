@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Loading, TopBar } from "../components/common.jsx";
@@ -424,7 +424,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
       else await api.signoffAction(code, dcode, a, text);
       setComment("");
       setReturning(false);
-      await onChanged();
+      await onChanged(a);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -491,6 +491,7 @@ function TableNote({ tab }) {
 export default function Deliverable({ code, dcode }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const fromTasks = useSearchParams()[0].get("from") === "tasks";   // 六期 #919：从任务卡进来，签完或退回后回我的任务
   const [p, setP] = useState(null);
   const [d, setD] = useState(null);
   const [so, setSo] = useState(null);
@@ -599,6 +600,7 @@ export default function Deliverable({ code, dcode }) {
     <>
       <TopBar cap={p.code} title={d.title}>
         <span className={`chip ${dropped ? "c-n" : signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{dropped ? "已去掉" : statusLabel(d, so)}</span>
+        {fromTasks && <Link className="btn sm" to="/my-tasks">回到我的任务</Link>}
         <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(`/project/${encodeURIComponent(code)}/deliverables/${e.target.value}`)}>
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}
         </select>
@@ -630,7 +632,8 @@ export default function Deliverable({ code, dcode }) {
       {dropped && <div className="pnl pad sub" role="note" aria-label="已去掉">按定制项 C-{d.dropped} 整份去掉，项目经理已确认：全景不再等它，下游交付件不引用。撤回该定制项即恢复。</div>}
       <div className="kb3" style={dropped ? { opacity: 0.5 } : undefined}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-          {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager} onChanged={load} />}
+          {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager}
+            onChanged={(a) => (fromTasks && ["sign", "merged", "return"].includes(a) ? navigate("/my-tasks") : load())} />}
           {!signed && !dropped && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} strict={strict} />}
