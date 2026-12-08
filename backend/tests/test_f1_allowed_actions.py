@@ -18,7 +18,7 @@ from .conftest import create_user, logged_in_client
 from .test_a26_deliv import model, team  # noqa: F401  fixture
 from .test_a76_gate_sign import G, _d5_acked, _ready
 from .test_client_ack import store  # noqa: F401  fixture
-from .test_deletion import REF, _project
+from .test_deletion import REF, _ok, _project
 from .test_deliverables import _new_project
 from .test_meetings_a103 import _mark_rest, _open
 from .test_requirements_a73 import REQ_MONEY, REQ_PLAIN, _draft
@@ -145,10 +145,10 @@ def test_deletion_requester_sees_blocked(monkeypatch):
         mine = c.get(f"/api/deletions/{d['id']}").json()
         assert mine["allowed_actions"] == [] and "发起人" in mine["blocked_reason"]
         assert next(x for x in c.get("/api/deletions").json() if x["id"] == d["id"])["allowed_actions"] == []
-        _check(mine, "confirm", c.post(f"/api/deletions/{d['id']}/confirm", json={"flowback": "none"}))
+        _check(mine, "confirm", c.post(f"/api/deletions/{d['id']}/confirm", json={"flowback": "none", **_ok(code)}))
         other = ld.get(f"/api/deletions/{d['id']}").json()
         assert other["allowed_actions"] == ["confirm"]
-        _check(other, "confirm", ld.post(f"/api/deletions/{d['id']}/confirm", json={"flowback": "none"}))
+        _check(other, "confirm", ld.post(f"/api/deletions/{d['id']}/confirm", json={"flowback": "none", **_ok(code)}))
     finally:
         c.__exit__(None, None, None)
         ld.__exit__(None, None, None)
