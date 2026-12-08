@@ -10,7 +10,6 @@ import Audit from "./pages/Audit.jsx";
 import AuditDeletions from "./pages/AuditDeletions.jsx";
 import Chat from "./pages/Chat.jsx";
 import Deletions from "./pages/Deletions.jsx";
-import Portfolio from "./pages/Portfolio.jsx";
 import Indicators from "./pages/Indicators.jsx";
 import QualityIncidents from "./pages/QualityIncidents.jsx";
 import MyTasks from "./pages/MyTasks.jsx";
@@ -138,8 +137,8 @@ export default function App() {
           </Route>
           <Route path="/chat/:code" element={<ChatPage />} />
           <Route path="/advisor" element={<Chat />} />
-          <Route path="/deletions" element={<RequireLead><Deletions /></RequireLead>} />
-          <Route path="/portfolio" element={<RequireLead><Portfolio /></RequireLead>} />
+          <Route path="/deletions" element={<Navigate to="/projects?tab=deletions" replace />} />
+          <Route path="/portfolio" element={<Navigate to="/projects?tab=overview" replace />} />
           <Route path="/indicators" element={<RequireLead><Indicators /></RequireLead>} />
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
           <Route path="/kb/intake" element={<KbIntake />} />

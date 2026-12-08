@@ -37,7 +37,7 @@ export default function D3Facts({ code, tick }) {
   const role = (f) => (roles[f.id] || "").trim();
   const confirmRow = (f) => (
     <>
-      <input className="inp" style={{ width: 150 }} maxLength={32} placeholder="确认人角色" value={roles[f.id] || ""}
+      <input aria-label="确认人角色" className="inp w-s" maxLength={32} placeholder="确认人角色" value={roles[f.id] || ""}
         onChange={(e) => setRoles({ ...roles, [f.id]: e.target.value })} />
       <button className="btn sm" disabled={busy || !role(f)} onClick={() => run(() => api.confirmSurveyFact(code, f.id, role(f)))}>确认</button>
     </>
@@ -50,7 +50,7 @@ export default function D3Facts({ code, tick }) {
       </div>
       {error && <div className="err" role="alert">{error}</div>}
       {todo.map((f) => (
-        <div key={f.id} className="row" style={{ flexWrap: "wrap" }}>
+        <div key={f.id} className="row wrap">
           <span className="mono sub">{f.qid}</span>
           <span className="sub">{f.respondent_role}：{f.label}</span>
           {f.conflict && <span className="chip c-a">跨角色矛盾</span>}
@@ -62,7 +62,7 @@ export default function D3Facts({ code, tick }) {
         <>
           <span className="sub">待补证不影响调研事实清单签署；差距分析报告引用到的发现自动标“勉强”，补证回来后在这里确认。</span>
           {waiting.map((f) => (
-            <div key={f.id} className="row" style={{ flexWrap: "wrap" }}>
+            <div key={f.id} className="row wrap">
               <span className="mono sub">{f.qid}</span>
               <span className="sub">{f.respondent_role}：{f.label}</span>
               <span className="chip c-a">待补证</span>
@@ -72,7 +72,7 @@ export default function D3Facts({ code, tick }) {
         </>
       )}
       {spots.map((f) => (
-        <div key={`s${f.id}`} className="row" style={{ flexWrap: "wrap" }}>
+        <div key={`s${f.id}`} className="row wrap">
           <span className="chip">抽检</span>
           <span className="sub">{f.respondent_role}：{f.label}</span>
           <button className="btn sm" disabled={busy} onClick={() => run(() => api.spotCheck(code, f.id, true))}>没问题</button>

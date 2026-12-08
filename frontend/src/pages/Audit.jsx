@@ -2,8 +2,8 @@
 // 按当前筛选导出 CSV；最近自动校验与备份链头下拉；校验失败红条（同时给业务负责人推任务卡）；加载态与空态。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { EmptyState, StatusChip } from "../components/kit.jsx";
-import { Loading, TopBar } from "../components/common.jsx";
+import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
+import { Loading } from "../components/common.jsx";
 
 const PAGE = 50;
 const DAY = 86400000;
@@ -79,8 +79,8 @@ function VerifyPanel({ status, onDone }) {
             {auto.checked != null && `\u3000链上 ${auto.checked} 条`}</>
           : "近 7 天没有记录（请确认后台任务在运行）"}
       </div>
-      <div className="row" style={{ flexWrap: "wrap" }}>
-        <label className="field" style={{ flex: 1, minWidth: 260 }}>
+      <div className="row wrap">
+        <label className="field w-l">
           <span>与备份记下的链头比对（可选）</span>
           <select value={fromBackup ? expect : ""} onChange={(e) => setExpect(e.target.value)}>
             <option value="">不比对，只校验链本身</option>
@@ -100,7 +100,7 @@ function VerifyPanel({ status, onDone }) {
       </details>
       {error && <div className="err" role="alert">{error}</div>}
       {result && (
-        <div role="status" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div role="status" className="col g4">
           {!result.ok && <div className="err">{result.error}{result.error_id ? `（记录 #${result.error_id}）` : ""}</div>}
           <div className="sub">链上记录 {result.checked} 条 · 链启用前的旧记录 {result.legacy} 条</div>
           {result.head_hash && (
@@ -172,14 +172,14 @@ export default function Audit() {
     setFilters(next);
   };
 
-  if (!meta && !error) return <><TopBar cap="安全审计 · 只读" title="审计日志" /><Loading /></>;
+  if (!meta && !error) return <><PageHeader cap="系统 · 审计员只读" title="审计日志" /><Loading /></>;
   const names = meta?.names || {};
   const keys = meta?.detail_keys || {};
   const results = Object.fromEntries((meta?.results || []).map((r) => [r.value, r]));
 
   return (
     <>
-      <TopBar cap="安全审计 · 只读" title="审计日志" desc="只记长度、摘要哈希、命中类别，不记客户原文" />
+      <PageHeader cap="系统 · 审计员只读" title="审计日志" desc="只记长度、摘要哈希、命中类别，不记客户原文" />
       <ChainAlert alert={status?.alert} />
       <VerifyPanel status={status} onDone={loadStatus} />
       <section className="pnl pad" aria-label="审计记录">
@@ -208,7 +208,7 @@ export default function Audit() {
         {rows === null ? <Loading /> : rows.length === 0 && !loading ? (
           <EmptyState title="没有符合条件的记录">换个时间范围或筛选条件再试</EmptyState>
         ) : (
-          <div style={{ overflowX: "auto" }}>
+          <div className="tbl-wrap">
             <table className="tbl">
               <thead>
                 <tr><th>#</th><th>时间</th><th>操作人</th><th>操作</th><th>结果</th><th>项目</th><th>详情（不含原文）</th><th>哈希</th></tr>

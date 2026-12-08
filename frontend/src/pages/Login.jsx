@@ -54,8 +54,8 @@ export default function Login() {
         <div className="logo" style={{ padding: 0 }}>
           <BrandMark />
           <div style={{ lineHeight: 1.2 }}>
-            <div id="login-title" style={{ fontWeight: 700, fontSize: 16 }}>安全咨询专家平台</div>
-            <div style={{ fontSize: 12, letterSpacing: ".16em", color: "var(--tx3)" }}>内部 · 安全咨询</div>
+            <div id="login-title" style={{ fontWeight: 700, fontSize: "var(--fs-3)" }}>安全咨询专家平台</div>
+            <div style={{ fontSize: "var(--fs-6)", letterSpacing: ".16em", color: "var(--tx3)" }}>内部 · 安全咨询</div>
           </div>
         </div>
 

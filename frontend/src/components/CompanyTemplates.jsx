@@ -48,7 +48,7 @@ export default function CompanyTemplates() {
   const { mode, versions, locks } = data;
   return (
     <section className="pnl pad" aria-label="公司模板">
-      <div className="row" style={{ marginBottom: 8 }}>
+      <div className="row mb8">
         <b className="sm">公司模板（Word 报告母版）</b>
         <span className="sp" />
         {mode === "readonly" && <StatusChip>只读</StatusChip>}
@@ -57,6 +57,7 @@ export default function CompanyTemplates() {
       {versions.length === 0
         ? <EmptyState title="还没有公司模板">导出使用内置模板。</EmptyState>
         : (
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>版本</th><th>状态</th><th>修订说明</th><th>上传</th><th /></tr></thead>
             <tbody>
@@ -66,7 +67,7 @@ export default function CompanyTemplates() {
                   <td><StatusChip tone={TONE[v.status] || "muted"}>{v.status_name}</StatusChip></td>
                   <td>{v.note}{v.reject_reason ? `（退回理由：${v.reject_reason}）` : ""}</td>
                   <td className="t3">{v.uploaded_by}</td>
-                  <td className="row" style={{ gap: 6 }}>
+                  <td className="row g6">
                     {mode !== "readonly" && <button className="btn sm" onClick={() => api.companyTemplateTrial(v.id).catch((e) => setMsg(errText(e)))}>试导出</button>}
                     <button className="btn sm" onClick={() => api.companyTemplateCompare(v.id).then(setCmp).catch((e) => setMsg(errText(e)))}>对比</button>
                     {mode === "approve" && v.status === "pending" && (
@@ -80,9 +81,10 @@ export default function CompanyTemplates() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       {rejecting && (
-        <div className="row" style={{ marginTop: 8, gap: 6 }}>
+        <div className="row mt8 g6">
           <input aria-label="退回理由" placeholder="退回理由（必填）" value={reason} onChange={(e) => setReason(e.target.value)} />
           <button className="btnp sm" disabled={busy || !reason.trim()}
             onClick={() => run(() => api.rejectCompanyTemplate(rejecting, reason.trim()), "已退回").then(() => setRejecting(null))}>确认退回</button>
@@ -90,8 +92,9 @@ export default function CompanyTemplates() {
         </div>
       )}
       {cmp && (
-        <div className="pnl flat" style={{ marginTop: 8 }} aria-label="版本对比">
+        <div className="pnl flat mt8" aria-label="版本对比">
           <div className="row"><b className="sm">对比 · {cmp.version} 与 {cmp.base}</b><span className="sp" /><button className="btn sm" onClick={() => setCmp(null)}>关闭</button></div>
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>部位</th><th /></tr></thead>
             <tbody>
@@ -101,17 +104,18 @@ export default function CompanyTemplates() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
       {mode === "maintain" && data.storage && (
-        <div className="row" style={{ marginTop: 12, gap: 6, flexWrap: "wrap" }}>
+        <div className="row mt12 g6 wrap">
           <input type="file" accept=".docx" aria-label="模板文件" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           <input aria-label="修订说明" placeholder="修订说明：这一版改了什么" value={note} onChange={(e) => setNote(e.target.value)} />
           <button className="btnp sm" disabled={busy || !file || !note.trim()}
             onClick={() => run(() => api.uploadCompanyTemplate(file, note.trim()), "已上传，锁定区检查通过，等业务负责人审批").then(() => setNote(""))}>上传新版本</button>
         </div>
       )}
-      {msg && <div className="sub" role="status" style={{ marginTop: 8 }}>{msg}</div>}
+      {msg && <div className="sub mt8" role="status">{msg}</div>}
       <div className="sub t2" style={{ marginTop: 12, lineHeight: 1.9 }}>
         程序锁定区：{(locks || []).join("、")}——上传时自动检查，缺了就拒收；导出时由平台填写，模板不能改写。<br />
         知识管理员上传并维护版本，可“试导出”看效果并与上一版对比 → 业务负责人批准后生效（批准前旧版继续用）。<br />
@@ -154,7 +158,7 @@ export function ClientTemplate({ code }) {
       </div>
       {st.strict && <div className="sub" role="status">严格档项目资料不出客户现场，不接收客户模板。</div>}
       {isManager && st.storage && !st.strict && (
-        <div className="row" style={{ marginTop: 8, gap: 6 }}>
+        <div className="row mt8 g6">
           <input type="file" accept=".docx" aria-label="客户模板文件" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           <button className="btnp sm" disabled={busy || !file} onClick={() => run(() => api.uploadClientTemplate(code, file), "已上传，新导出起用客户模板")}>上传客户模板</button>
           {t && <button className="btn sm" disabled={busy} onClick={() => run(() => api.deleteClientTemplate(code), "已删除，导出改用公司模板")}>删除</button>}
