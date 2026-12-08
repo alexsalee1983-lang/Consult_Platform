@@ -67,7 +67,7 @@ export default function Retro({ code, retro, summary, isManager, onDone }) {
   const chosen = items ? items.filter((i) => i.on).length : 0;
 
   return (
-    <div className="sub" aria-label="结项复盘" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div className="sub col g6" aria-label="结项复盘">
       <div className="sb">
         <b>结项复盘</b>
         <span className={`chip ${cls}`}>{label}</span>
@@ -84,7 +84,7 @@ export default function Retro({ code, retro, summary, isManager, onDone }) {
             <ul className="lst" aria-label="去标识候选">
               {items.length === 0 && <li>没有从签署稿和调研题改动里找到可沉淀的候选，可只写心得，或选“本项目无可沉淀”。</li>}
               {items.map((i) => (
-                <li key={i.id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <li key={i.id} className="col g4">
                   <label>
                     <input type="checkbox" checked={i.on} onChange={(e) => edit(i.id, { on: e.target.checked })} />
                     {" "}{i.kind_name}

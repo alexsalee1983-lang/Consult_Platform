@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import AssistPanel from "../components/AssistPanel.jsx";
 import KbSidebar from "../components/KbSidebar.jsx";
 import CommentsPanel from "../components/CommentsPanel.jsx";
@@ -239,7 +240,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   return (
     <section className="pnl doc-pnl" aria-label="章节正文">
       <div className="vhead">
-        <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
+        <div className="sb wrap g8">
           <span className="mono sub">{delivName(dcode)} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
           {s.version > 0 && !s.agent_code && docClass && <span className="chip c-g">人工定稿</span>}
           {mark?.chip && <span className={`chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
@@ -258,7 +259,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
         </div>
         <h2 className="h1" style={{ fontSize: 24 }}>{s.title}</h2>
         {mark?.weakRefs.length > 0 && (
-          <div className="sub" aria-label="把握不大的引用">把握不大的引用：{mark.weakRefs.map((x) => (
+          <div className="sub" aria-label="勉强的引用">勉强的引用：{mark.weakRefs.map((x) => (
             <span key={x.ref} className="chip c-a mono" style={{ marginRight: 6 }} title={x.why}>{x.ref} · {x.why}</span>
           ))}</div>
         )}
@@ -268,7 +269,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
         {diff && <Diff lines={diff} />}
         {edit ? (
           <div className="assist-grid">
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+          <div className="col g8 mw0">
             <div className="row" style={{ justifyContent: "flex-end" }}>
               <button className="btn sm" onClick={toggleEditor}>{newEditor ? "切回文本框" : "用新编辑器"}</button>
             </div>
@@ -290,7 +291,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
               <button className="btn" disabled={busy} onClick={() => setEdit(null)}>取消</button>
             </div>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+          <div className="col g14 mw0">
             <AssistPanel code={code} dcode={dcode} seq={seq} getContext={() => bodyRef.current}
               getRange={selectionRange} onInsert={insertReply} onReplace={replaceReply} request={askReq} />
             <CommentsPanel code={code} dcode={dcode} seq={seq} />
@@ -328,7 +329,7 @@ function Waive({ code, dcode, rid, issue, onDone }) {
   const short = reason.replace(/\s/g, "").length < MIN_WAIVE_REASON;
   if (!open) return <button className="btn sm" onClick={() => setOpen(true)}>驳回</button>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div className="col g6">
       <textarea className="inp" rows={2} maxLength={2000} value={reason} placeholder={`驳回理由（必填，至少 ${MIN_WAIVE_REASON} 个字，写明为什么可以不改；记入签署记录）`}
         onChange={(e) => setReason(e.target.value)} />
       {error && <div className="err" role="alert">{error}</div>}
@@ -394,7 +395,7 @@ function SectionReview({ code, dcode, seq, version, onChanged }) {
     }
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }} aria-label={`复核第 ${seq} 章`}>
+    <div className="col g6" aria-label={`复核第 ${seq} 章`}>
       {lines && <Diff lines={lines} />}
       {body !== null && <div className="mono diff-b"><div className="ctx">{body}</div></div>}
       <div className="row"><button className="btnp" disabled={busy || (lines === null && body === null)} onClick={pass}>复核通过</button></div>
@@ -444,18 +445,18 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
         {rows.map((t, i) => (
           <li key={t.key} className="todo" style={{ "--i": i, alignItems: "flex-start" }}>
             <span className={`chip ${t.wait ? "c-n" : "c-a"}`} aria-hidden="true">{t.wait ? "·" : i + 1}</span>
-            <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+            <div className="col f1 mw0 g4">
               <span>{t.text}</span>
               {t.hint && <span className="sub">{t.hint}</span>}
               {t.act && (
-                <div className="row" style={{ flexWrap: "wrap" }}>
+                <div className="row wrap">
                   <button className={["blocking", "section-review", "accept-all"].includes(t.act) ? "btn sm" : "btnp"} disabled={disabled(t.act)} onClick={() => act(t.act, "", t)}>
                     {(t.act === "blocking" && showBlocking) || (t.act === "section-review" && reviewing === t.seq) ? "收起" : ACT_LABEL[t.act]}</button>
                   {t.act === "sign" && isManager && !returning && <button className="btn sm" disabled={busy} onClick={() => setReturning(true)}>退回修改</button>}
                 </div>
               )}
               {t.act === "sign" && returning && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div className="col g6">
                   <textarea className="inp" rows={3} maxLength={2000} value={comment} placeholder="退回理由（必填）" onChange={(e) => setComment(e.target.value)} />
                   <div className="row">
                     <button className="btnp" disabled={busy || !comment.trim()} onClick={() => act("return", comment.trim())}>确认退回</button>
@@ -598,7 +599,7 @@ export default function Deliverable({ code, dcode }) {
 
   return (
     <>
-      <TopBar cap={p.code} title={d.title}>
+      <PageHeader cap={p.code} title={d.title}>
         <span className={`chip ${dropped ? "c-n" : signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{dropped ? "已去掉" : statusLabel(d, so)}</span>
         {fromTasks && <Link className="btn sm" to="/my-tasks">回到我的任务</Link>}
         <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(`/project/${encodeURIComponent(code)}/deliverables/${e.target.value}`)}>
@@ -613,14 +614,14 @@ export default function Deliverable({ code, dcode }) {
               aria-label="回传 Word 文件" onChange={(e) => returnWord(e.target.files?.[0])} />
           </>
         )}
-      </TopBar>
+      </PageHeader>
       {notice && <div className={/^(导出|传回)失败/.test(notice) ? "err" : "sub"} role="status">{notice}</div>}
       {wr && (
         <section className="pnl pad" aria-label="Word 回传修订痕迹">
           <div className="sb"><span className="cap">改完传回 · 修订痕迹</span><button className="btn sm" onClick={() => setWr(null)}>收起</button></div>
           {wr.missing.length > 0 && <div className="sub">Word 里没找到第 {wr.missing.join("、")} 章，未改动。</div>}
           {wr.changed.map((x) => (
-            <div key={x.seq} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div key={x.seq} className="col g6">
               <div className="mono sub">第 {x.seq} 章 {x.title}：v{x.from_version} → v{x.version}</div>
               <Diff lines={x.diff} />
             </div>
@@ -631,7 +632,7 @@ export default function Deliverable({ code, dcode }) {
       {strict && <div className="note-vio">严格档项目：这里只写占位符版本（【客户】【系统A】【人员1】），来源标 [S-xx]，不写真名、IP、产品名和原话，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。</div>}
       {dropped && <div className="pnl pad sub" role="note" aria-label="已去掉">按定制项 C-{d.dropped} 整份去掉，项目经理已确认：全景不再等它，下游交付件不引用。撤回该定制项即恢复。</div>}
       <div className="kb3" style={dropped ? { opacity: 0.5 } : undefined}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <div className="col g14 mw0">
           {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager}
             onChanged={(a) => (fromTasks && ["sign", "merged", "return"].includes(a) ? navigate("/my-tasks") : load())} />}
           {!signed && !dropped && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
@@ -651,7 +652,7 @@ export default function Deliverable({ code, dcode }) {
             onContract={strict ? null : (f) => { setContractFile(f); setFormOpen(true); }}
             onOutline={async (titles) => { await api.putOutline(code, dcode, titles); await load(); }} />
         </div>
-        <div style={{ minWidth: 0 }}>
+        <div className="mw0">
           {d.sections.length > 0 && !formOpen && (
             <div role="tablist" aria-label="组件切换" style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
               {tabs.map((x, i) => (
@@ -677,7 +678,7 @@ export default function Deliverable({ code, dcode }) {
             ) : null}
           {dcode === "D4" && !formOpen && <Assessment code={code} />}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <div className="col g14 mw0">
           <section className="pnl pad" aria-label="待你确认">
             <div className="sb"><span className="cap">待你定</span><span className="mono" style={{ color: "var(--amber)" }}>{cards.length}</span></div>
             <ul className="lst">

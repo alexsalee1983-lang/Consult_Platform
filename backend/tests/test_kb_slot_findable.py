@@ -57,7 +57,7 @@ def test_reconcile_marks_notfound_weak(rules):
     s = ch["slots"][0]
     assert (ch["status"], s["state"], s["reasons"], r["writable"]) == ("weak", "weak", ["notfound"], 0)
     assert r["cells"]["GOV"]["weak"] == 1
-    assert rc._explain(s)["reason_text"] == "找不到" and rc._page_reason(s) == "notfound"
+    assert rc._explain(s)["reason_text"] == "找不到" and rc._page_reason(s) == "unfound"
 
 
 def test_mark_keeps_missing_and_merges_reasons():

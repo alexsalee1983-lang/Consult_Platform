@@ -20,6 +20,8 @@ from ..models import KbItem, KbItemLabel, KbVersion, User
 from . import meta
 
 KINDS = ("product", "industry", "control", "capability", "domain", "tag")
+# 条目状态标签（六期 B80）：kind=status，不随旧列重写（sync 只管 KINDS）；archived = 已归档，退出检索默认结果
+STATUS, ARCHIVED = "status", "archived"
 GENERAL_PRODUCT, GENERAL_INDUSTRY = "GEN", "通用"
 
 
@@ -82,7 +84,8 @@ def sync(db: Session, item: KbItem, products: list[str] | None = None, *, source
     products 为 None 时沿用已有的产品标签（没有就取主产品列）。产品或行业有变化、且传了 actor 时记审计。
     调用方负责提交；本函数会 flush。"""
     db.flush()
-    have = {(r.kind, r.value): r for r in db.scalars(select(KbItemLabel).where(KbItemLabel.item_id == item.id))}
+    have = {(r.kind, r.value): r for r in db.scalars(select(KbItemLabel).where(KbItemLabel.item_id == item.id,
+                                                                               KbItemLabel.kind.in_(KINDS)))}
     if products is None:
         products = products_of(db, [item.id]).get(item.id) or [item.product]
     products = check_products(products[0], products)
@@ -184,3 +187,20 @@ def coverage(db: Session, *, products: list[str] | tuple[str, ...] = (),
                                  .group_by(KbItemLabel.value)).all())
         out.update({f"{kind}:{v}": int(counts.get(v, 0)) for v in vals})
     return out
+
+
+def set_archived(db: Session, item_id: int, archived: bool) -> bool:
+    """六期 B80：挂上 / 摘掉归档状态，返回是否有变化。调用方负责提交和审计。"""
+    row = db.get(KbItemLabel, (item_id, STATUS, ARCHIVED))
+    if archived and row is None:
+        db.add(KbItemLabel(item_id=item_id, kind=STATUS, value=ARCHIVED, source="manual"))
+    elif not archived and row is not None:
+        db.delete(row)
+    else:
+        return False
+    db.flush()
+    return True
+
+
+def archived_ids(db: Session) -> set[int]:
+    return set(db.scalars(select(KbItemLabel.item_id).where(KbItemLabel.kind == STATUS, KbItemLabel.value == ARCHIVED)))
