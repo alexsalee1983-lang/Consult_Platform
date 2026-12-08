@@ -6,13 +6,14 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const stub = {};
+const me = { username: "u1", roles: ["consultant"] };
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
-  useAuth: () => ({ status: "ok", user: { username: "u1", roles: ["consultant"] } }),
+  useAuth: () => ({ status: "ok", user: me }),
 }));
 const { default: MyTasks } = await import("../pages/MyTasks.jsx");
 const { default: TaskBack } = await import("../components/TaskBack.jsx");
@@ -35,7 +36,7 @@ async function render(path) {
   await tick();
   return el;
 }
-afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; sessionStorage.clear(); });
+afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; sessionStorage.clear(); me.roles = ["consultant"]; });
 const t = (kind, ref_id, project_code, extra = {}) => ({ kind, ref_id, project_code, title: `${project_code || "知识"} ${kind} ${ref_id}`,
   link: `/project/${project_code}?focus=card:${ref_id}`, blocked: "", folded: false, layer: "today", group: "sign",
   domain: project_code ? "project" : "knowledge", minutes: 2, priority: 1, fields: [], ...extra });
@@ -84,4 +85,49 @@ test("去处理出去后页顶可回我的任务；办完这张卡不在了就�
   expect(c.querySelector('[data-testid="where"]').textContent).toBe("/my-tasks?done=1");
   expect(c.textContent).toContain("刚办完的那一项已收卡");
   expect(c.querySelector('[aria-label="回到我的任务"]')).toBeNull();
+});
+
+test("卡上不显示排序值和“AI 已自动办完”，排序值收进 title", async () => {
+  stub.myTasks = () => Promise.resolve({ ...MINE([t("confirmation", 1, "BANK-A", { priority: 1.83, score: 3 })]), auto_done: 7 });
+  const c = await render("/my-tasks");
+  expect(c.textContent).not.toContain("排序值");
+  expect(c.textContent).not.toContain("自动办完");
+  expect(c.querySelector('[title^="排序值 1.83"]')).not.toBeNull();
+});
+
+test("纯知识专家不提示“不是任何项目的成员”，顾问照旧提示", async () => {
+  me.roles = ["knowledge_expert"];
+  stub.myTasks = () => Promise.resolve({ ...MINE([]), member_projects: 0 });
+  let c = await render("/my-tasks");
+  expect(c.textContent).not.toContain("不是任何项目的成员");
+  act(() => root.unmount()); el.remove();
+  me.roles = ["consultant"];
+  c = await render("/my-tasks");
+  expect(c.textContent).toContain("不是任何项目的成员");
+});
+
+test("取舍卡不预选；选定记下后给落实入口；?trade= 找不到卡提示已处理", async () => {
+  me.roles = ["project_lead"];
+  const trade = t("capacity_trade", 4, "", { title: "陈专家本周排满", link: "/my-tasks?trade=4", group: "exception" });
+  const decided = [];
+  stub.myTasks = () => Promise.resolve(MINE([trade]));
+  stub.tradeTask = (id, choice) => { decided.push([id, choice]); return Promise.resolve({}); };
+  const c = await render("/my-tasks?trade=4");
+  await tick();
+  const radios = [...document.querySelectorAll('input[name="trade"]')];
+  expect(radios.length).toBe(3);
+  expect(radios.some((r) => r.checked)).toBe(false);
+  const ok = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "确定");
+  expect(ok().disabled).toBe(true);
+  await act(async () => { radios[0].click(); });
+  await act(async () => { ok().click(); });
+  await tick();
+  expect(decided).toEqual([[4, "add"]]);
+  const go = [...document.querySelectorAll("a")].find((a) => a.textContent === "去组合看板借调专家");
+  expect(go.getAttribute("href")).toBe("/portfolio");
+  act(() => root.unmount()); el.remove();
+  stub.myTasks = () => Promise.resolve(MINE([]));
+  const c2 = await render("/my-tasks?trade=4");
+  expect(c2.textContent).toContain("这张取舍卡已处理");
+  expect(c).toBeTruthy();
 });

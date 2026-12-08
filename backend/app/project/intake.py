@@ -808,7 +808,7 @@ def pending_early_starts(db: Session) -> list[dict]:
         mgr = db.scalar(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id)
                         .where(ProjectMember.project_id == p.id, ProjectMember.project_role == PROJECT_MANAGER)
                         .limit(1))
-        out.append({"code": p.code, "service": p.service, "manager": mgr or "", **st})
+        out.append({"id": p.id, "code": p.code, "service": p.service, "manager": mgr or "", **st})
     return out
 
 

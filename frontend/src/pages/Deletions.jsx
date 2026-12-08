@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import { notifyTodos } from "../cockpit/view.js";
 import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK } from "../api.js";
 import { TopBar } from "../components/common.jsx";
 import { fmtDate } from "../components/kb.jsx";
@@ -115,7 +117,9 @@ function Detail({ id, onChange }) {
 export default function Deletions() {
   const [filter, setFilter] = useState("open");
   const [rows, setRows] = useState(null);
-  const [openId, setOpenId] = useState(null);
+  const [params] = useSearchParams();
+  const want = Number(params.get("id")) || null;  // 六期 F2（LD9）：任务卡带 ?id= 直接展开该申请
+  const [openId, setOpenId] = useState(want);
   const [error, setError] = useState("");
 
   const load = useCallback(() => api.deletions(filter).then(setRows).catch((e) => setError(e.message)), [filter]);
@@ -129,6 +133,8 @@ export default function Deletions() {
       </TopBar>
       <div className="sub">保留期到期由平台自动发起；客户书面要求提前删除由项目经理发起，10 个工作日内完成。发起人不能自己确认。</div>
       {error && <div className="err" role="alert">{error}</div>}
+      {want && rows && filter === "open" && !rows.some((d) => d.id === want) && (
+        <section className="pnl pad sub" role="status">删除申请 #{want} 已处理，不在待处理里。</section>)}
       {rows && !rows.length && <section className="pnl pad sub">没有删除申请。</section>}
       {rows?.map((d) => {
         const st = DELETION_STATUS[d.status] || DELETION_STATUS.pending;
@@ -148,7 +154,7 @@ export default function Deletions() {
                 {openId === d.id ? "收起" : "查看"}
               </button>
             </div>
-            {openId === d.id && <Detail id={d.id} onChange={load} />}
+            {openId === d.id && <Detail id={d.id} onChange={() => { load(); notifyTodos(); }} />}
           </section>
         );
       })}

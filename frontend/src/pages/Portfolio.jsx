@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { notifyTodos } from "../cockpit/view.js";
 import { api, DELETION_STATUS, RETENTION, TIER } from "../api.js";
 import { TopBar } from "../components/common.jsx";
 
@@ -12,10 +13,16 @@ export default function Portfolio() {
   const [error, setError] = useState(null);
   useEffect(() => { api.portfolio().then(setRows).catch((e) => setError(e.message)); }, []);
   const [early, setEarly] = useState([]);       // 四期 A32：先行启动待确认 / 合同超期未签
-  const loadEarly = () => api.earlyStarts().then(setEarly).catch(() => setEarly([]));
+  const [earlyLoaded, setEarlyLoaded] = useState(false);
+  const loadEarly = () => api.earlyStarts().then(setEarly).catch(() => setEarly([])).finally(() => setEarlyLoaded(true));
   useEffect(() => { loadEarly(); }, []);
+  const [params] = useSearchParams();
+  const focus = (params.get("focus") || "").replace(/^early:/, "");   // 六期 F2（LD5）：任务卡 ?focus=early:项目代号 高亮那一行
   const approve = async (code) => {
-    try { await api.approveEarlyStart(code); } catch (e) { setError(e.message); }
+    // F2（LD5）：开工担责决定，二次确认并写明商务风险
+    if (!window.confirm(`确认 ${code} 先行启动？
+合同未签就投入人力，若最终不签约，已投入工时无法收回（商务风险由部门负责人承担）。`)) return;
+    try { await api.approveEarlyStart(code); notifyTodos(); } catch (e) { setError(e.message); }
     loadEarly();
   };
   return (
@@ -23,13 +30,16 @@ export default function Portfolio() {
       <TopBar cap="咨询业务负责人" title="项目总览" />
       <div className="sub">全部项目的进度、交付件状态、保留期和删除情况（只有元数据）。项目内容只对项目成员开放；需要查看时请项目经理把你加入项目。</div>
       {error && <div className="err" role="alert">{error}</div>}
+      {focus && earlyLoaded && !early.some((x) => x.code === focus && !x.approved) && (
+        <section className="pnl pad sub" role="status">{focus} 的先行启动已确认，或已签合同。</section>)}
       {early.length > 0 && (
         <section className="pnl pad" aria-label="先行启动">
           <h2 className="h2">先行启动（合同未签）</h2>
           <div className="sub">不签合同就投入人力是商务风险，须由部门负责人确认；授权签署前项目不收客户资料。</div>
           <ul className="lst">
             {early.map((x) => (
-              <li key={x.code} className="sb">
+              <li key={x.code} className="sb" data-focus={focus === x.code || undefined}
+                style={focus === x.code ? { outline: "2px solid var(--amber)", outlineOffset: 2 } : undefined}>
                 <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · 第 {x.days} 天
                   {x.overdue && <span className="chip c-r" style={{ marginLeft: 6 }}>已满 {x.escalate_days} 天未签合同</span>}</span>
                 {x.approved ? <span className="chip c-g">已确认</span>

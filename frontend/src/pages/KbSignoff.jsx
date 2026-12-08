@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
@@ -146,7 +146,7 @@ export default function KbSignoff() {
   const cards = only ? d.cards.filter((c) => String(c.ref_id) === only) : d.cards;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <PageHeader cap="知识中心" title="槽位认可与统一域复核"
+      <PageHeader cap={<><Link to="/my-tasks">← 我的任务</Link> / 审批与认可</>} title="认可：槽位与统一域"
         desc="Agent 起草的槽位规格 v0 与 12 统一域草案，逐条采纳、修改或驳回；认可后才计入知识健康口径。">
         <StatusChip tone={cards.length ? "warn" : "muted"}>{d.cards.length} 张认可卡</StatusChip>
       </PageHeader>

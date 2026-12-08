@@ -4,14 +4,14 @@ import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TopBar } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { byProject, clearTaskBack, countBy, DOMAINS, filterTasks, findFocus, GROUPS, layerSections, startTask, taskKey,
+import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, filterTasks, findFocus, GROUPS, layerSections, startTask, taskKey,
   toggleFilter } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
 // 各类待办合一，按影响 × 不确定度排好；超出每日额度的折叠；拿不准的字段标黄；可退回由 Agent 重写；
 // 顶部按类型筛选。
 // 四期 A29（《平台规划刷新设计》3.2）：知识侧待办也在这里；别人的卡直接隐藏，不置灰；卡片统一格式：
-// 标题、情况 / 补充两栏、推荐按键在前、影响说明、预计分钟；顶部写待处理数、预计分钟与每日额度、本周 AI 已自动办完
+// 标题、情况 / 补充两栏、推荐按键在前、影响说明、预计分钟；顶部写待处理数、预计分钟与每日额度（F2：自动办完数不在这里显示）
 // 五期 A84（负责人 12-04，27 号示意 #mytasks）：全平台一个“我的任务”（项目 + 知识）。第一层急缓（今天必须 / 本周 / 可以等），
 // 第二层事情类型（签署与确认 / 审批与认可 / 例外与处置 / 补资料）；卡片标“项目 / 知识”可一键筛选；
 // 项目卡与知识卡同一个排序值（紧迫度 ÷ 预估工时），显示在卡上；知识卡固定 5 项（做什么、为什么、初稿、预计耗时、截止）。
@@ -48,7 +48,8 @@ function KnowCard({ card }) {
 const TRADE = [["add", "加人：临时借调其他专家"], ["delay", "延期：在办项目推迟用到这些知识"],
   ["drop", "放弃该章：写稿处标“把握不大”"]];
 function TradeDrawer({ t, onClose, onDone }) {
-  const [choice, setChoice] = useState("delay");
+  const [choice, setChoice] = useState("");      // F2（LD16）：担责决定不预选
+  const [done, setDone] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const submit = async () => {
@@ -56,15 +57,15 @@ function TradeDrawer({ t, onClose, onDone }) {
     setErr("");
     try {
       await api.tradeTask(t.ref_id, choice);
-      onClose();
-      onDone();
+      setDone(choice);                              // 关抽屉时再重算收卡，免得落实入口随卡一起消失
+      setBusy(false);
     } catch (e) {
       setErr(e.message);
       setBusy(false);
     }
   };
   return (
-    <Drawer title="排不上，需取舍" onClose={onClose}>
+    <Drawer title="排不上，需取舍" onClose={() => { onClose(); if (done) onDone(); }}>
       <div>{t.title}</div>
       <div className="sub">{t.impact_text}</div>
       <div className="cap" style={{ marginTop: 12 }}>选一项（Agent 已列选项）</div>
@@ -73,8 +74,13 @@ function TradeDrawer({ t, onClose, onDone }) {
           <input type="radio" name="trade" value={k} checked={choice === k} onChange={() => setChoice(k)} /> {label}
         </label>
       ))}
-      <div className="sub">选项的落实（借调、改计划、标“把握不大”）在对应页面办；这里只记下决定，本周不再提醒。</div>
-      <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy} onClick={submit}>确定</button></div>
+      <div className="sub">这里记下决定，本周不再提醒；选定后按下面的入口去落实。</div>
+      {done ? (
+        <div className="row" role="status" style={{ gap: 8, marginTop: 12 }}>
+          <span className="sub">已记下决定。</span>
+          <Link className="btnp sm" to={tradeFollowup(done)}>{TRADE_GO[done]}</Link>
+        </div>
+      ) : <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy || !choice} onClick={submit}>确定</button></div>}
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );
@@ -108,8 +114,8 @@ function TaskRow({ t, kindName, onReturned, onTrade, hl }) {
           {t.uncertainty > 0 && <> <span className="chip c-a">存疑</span></>}
           {t.overdue && <> <span className="chip c-r">逾期</span></>}
         </span>
-        <span className="sub mono" title={`排序值 = 紧迫度 ${t.score} ÷ 预估工时 ${(t.minutes / 60).toFixed(2)} 小时`}>
-          约 {t.minutes} 分钟 · 排序值 {t.priority}</span>
+        <span className="sub mono" title={`排序值 ${t.priority} = 紧迫度 ${t.score} ÷ 预估工时 ${(t.minutes / 60).toFixed(2)} 小时`}>
+          约 {t.minutes} 分钟</span>
       </div>
       {t.card?.length ? <KnowCard card={t.card} /> : (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 4 }}>
@@ -279,11 +285,11 @@ export default function MyTasks() {
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
-        <span>本周 AI 已自动办完 <b className="mono" style={{ color: "var(--ok)" }}>{d.auto_done}</b> 项</span>
       </div>
-      {(project || focus || done) && (
+      {(project || focus || done || (tradeId > 0 && !trade)) && (
         <div className="row" role="status" aria-label="定位" style={{ gap: 8, flexWrap: "wrap" }}>
           {project && <><span className="chip c-a">只看 {project}</span><button type="button" className="btn sm" onClick={() => drop("project")}>清除</button></>}
+          {tradeId > 0 && !trade && <span className="sub">这张取舍卡已处理</span>}
           {done && <span className="sub" style={{ color: "var(--ok)" }}>刚办完的那一项已收卡</span>}
           {focus && !hit && where && (
             <span className="sub">{where.state === "other"
@@ -310,7 +316,7 @@ export default function MyTasks() {
           ))}
         </div>
       </div>
-      {!d.member_projects && (
+      {!d.member_projects && (hasRole(user, "consultant") || hasRole(user, "project_lead")) && (   // F2（EX6）：纯知识专家不提示
         <section className="pnl pad">
           {hasRole(user, "project_lead")
             ? <div className="row"><span className="sub">你还不是任何项目的成员。立项时把自己指定为项目经理，或请项目经理把你加入项目。</span>

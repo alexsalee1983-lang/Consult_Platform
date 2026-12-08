@@ -68,3 +68,9 @@ export function clearTaskBack(store = globalThis.sessionStorage) {
   try { store?.removeItem(BACK); } catch { /* 忽略 */ }
 }
 export const stillOpen = (tasks, back) => (tasks || []).some((t) => t.kind === back.kind && t.ref_id === back.ref_id);
+
+// F2（LD16）：选定后的落实入口（借调与改计划在组合看板，放弃该章到项目里标注）
+export const TRADE_GO = { add: "去组合看板借调专家", delay: "去组合看板改项目计划", drop: "去我的项目标注该章" };
+export function tradeFollowup(choice) {
+  return choice === "drop" ? "/projects" : "/portfolio";
+}

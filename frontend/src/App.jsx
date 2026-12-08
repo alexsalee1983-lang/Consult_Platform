@@ -134,6 +134,7 @@ export default function App() {
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
           <Route path="/kb/intake" element={<KbIntake />} />
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
+          {/* 六期 F2（CX19）：/kb/bench、/kb/signoff、/kb/extraction 只经“我的任务”进入，页头带“← 我的任务” */}
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />

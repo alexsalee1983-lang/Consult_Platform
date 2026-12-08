@@ -90,3 +90,89 @@ def test_locate_tells_who_holds_a_knowledge_card_but_not_project_cards():
     r = consultant.get(f"/api/my-tasks/locate?kind=confirmation&ref_id={cid}")
     assert r.json() == {"state": "none", "who": "", "title": ""}      # 非成员不外露项目卡
     assert consultant.get("/api/my-tasks/locate?kind=kb_gap&ref_id=999999").json()["state"] == "none"
+
+
+def _user(name: str) -> User:
+    with SessionLocal() as db:
+        u = db.query(User).filter(User.username == name).one()
+        db.expunge(u)
+        return u
+
+
+def test_confirmation_cards_go_to_owner_not_every_member():
+    """CS6：发起对话的顾问是处理人；无发起人的平台卡归项目经理；升级后同时进项目经理清单。"""
+    code, pid = _project()
+    a = create_user(("consultant",), {code: "member"})[0]
+    b = create_user(("consultant",), {code: "member"})[0]
+    pm = create_user(("consultant",), {code: "manager"})[0]
+    with SessionLocal() as db:
+        cards = {"mine": Confirmation(project_id=pid, kind="scope", title="A 的卡", agent="x", created_by=a),
+                 "up": Confirmation(project_id=pid, kind="scope", title="A 的卡已升级", agent="x", created_by=a,
+                                    remind_stage=2),
+                 "plat": Confirmation(project_id=pid, kind="scope", title="平台卡", agent="x"),
+                 "gone": Confirmation(project_id=pid, kind="scope", title="离组人的卡", agent="x", created_by="nobody")}
+        db.add_all(cards.values())
+        db.commit()
+        ids = {k: c.id for k, c in cards.items()}
+
+    def seen(name: str) -> set[str]:
+        with SessionLocal() as db:
+            got = {t.ref_id for t in mt.collect(db, _user(name), routed=True) if t.kind == "confirmation"}
+        return {k for k, i in ids.items() if i in got}
+
+    assert seen(a) == {"mine", "up"}
+    assert seen(b) == set()
+    assert seen(pm) == {"up", "plat", "gone"}
+    with SessionLocal() as db:                 # 处理入口（routed=False）不收紧：成员照旧能办
+        assert ids["mine"] in {t.ref_id for t in mt.collect(db, _user(b)) if t.kind == "confirmation"}
+
+
+def test_deletion_card_links_to_the_request_and_early_start_card_for_lead():
+    from app.models import ProjectDeletion
+    code, pid = _project()
+    with SessionLocal() as db:
+        p = db.get(Project, pid)
+        p.early_start_on = date.today() - timedelta(days=3)
+        d = ProjectDeletion(project_id=pid, kind="client_request", status="pending", requested_by="someone_else",
+                            due_by=date.today() + timedelta(days=10))
+        db.add(d)
+        db.commit()
+        did = d.id
+    lead = create_user(("project_lead",))[0]
+    with SessionLocal() as db:
+        tasks = mt.collect(db, _user(lead), routed=True)
+    dl = next(t for t in tasks if t.kind == "deletion" and t.ref_id == did)
+    assert dl.link == f"/deletions?id={did}"
+    es = next(t for t in tasks if t.kind == "early_start" and t.ref_id == pid)
+    assert es.link == f"/portfolio?focus=early:{code}" and mt.GROUP_OF[es.kind] == "sign"
+    assert es.minutes <= mt.CARD_MAX_MINUTES and es.action == "去确认"
+
+
+def test_times_shown_in_beijing_time():
+    from datetime import datetime, timezone
+    assert f"{mt.beijing(datetime(2026, 12, 7, 16, 30)):%m-%d %H:%M}" == "12-08 00:30"
+    assert f"{mt.beijing(datetime(2026, 12, 7, 1, 0, tzinfo=timezone.utc)):%H:%M}" == "09:00"
+
+
+def test_every_task_link_is_a_frontend_route_with_contract_params():
+    """契约：任务卡 link 的路径都在 App.jsx 路由内，查询参数只用落点页会读的那几个（不留死参数）。"""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    app_jsx = (root / "frontend/src/App.jsx").read_text(encoding="utf-8")
+    routes = set(re.findall(r'path="(/[^"]*)"', app_jsx))
+    nested = re.findall(r'<Route path="([a-z][^"]*)"', app_jsx)
+    routes |= {f"/project/:code/{n}" for n in nested}
+    pats = [re.compile("^" + re.sub(r":\w+", r"[^/]+", r) + "$") for r in routes]
+    allowed = {"focus", "id", "trade", "tab", "batch", "gap", "fill", "q", "topic",
+               "trial", "pool", "golden", "discovery", "calibration", "domains", "card"}
+    src = "".join((root / "backend/app" / f).read_text(encoding="utf-8") for f in
+                  ("project/my_tasks.py", "project/capacity_trade.py", "agents/chat_help.py"))
+    links = re.findall(r'link=f?"(/[^"]*)"', src) + re.findall(r'"link": f?"(/[^"]*)"', src)
+    assert len(links) >= 10
+    for raw in links:
+        path, _, query = re.sub(r"\{[^}]*\}", "X", raw).partition("?")
+        path = path.split("#")[0]
+        assert any(p.match(path) for p in pats), raw
+        for kv in filter(None, query.split("&")):
+            assert kv.split("=")[0] in allowed, raw

@@ -61,7 +61,7 @@ export default function KbExtraction() {
   const qs = [...d.questions.filter((x) => x.id === focus), ...d.questions.filter((x) => x.id !== focus)];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="认可后进公司做法确认，写稿时优先用" title="萃取题与候选做法" />
+      <TopBar cap={<><Link to="/my-tasks">← 我的任务</Link> / 认可后进公司做法确认，写稿时优先用</>} title="补经验：回答与认可" />
       <div className="row" style={{ gap: 6 }}><Link className="btn sm" to="/my-tasks">回我的任务</Link>
         <span className="sub">每人每周最多 {d.weekly_cap} 题。</span>
         {focus > 0 && !qs.some((x) => x.id === focus) && <span className="sub">这道题已处理或不是派给你的。</span>}</div>

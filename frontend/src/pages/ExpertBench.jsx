@@ -193,7 +193,7 @@ export default function ExpertBench() {
   if (focus > 0) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <TopBar cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title="认可 / 改稿" />
+        <TopBar cap={<><Link to="/my-tasks">← 我的任务</Link> / 审批与认可</>} title="认可 / 改稿" />
         {picked.length
           ? picked.map((c) => <BenchCard key={c.version_id} card={c} plain={d.plain} onDone={() => navigate("/my-tasks")} />)
           : <section className="pnl pad sub">这条已处理或已不在你的待审里。<Link className="btn sm" to="/my-tasks">回我的任务</Link></section>}
