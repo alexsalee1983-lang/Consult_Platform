@@ -1,13 +1,24 @@
-"""审计日志查询与哈希链校验：只有安全审计员能调用。审计员只读，没有任何修改接口。"""
-from dataclasses import asdict
-from datetime import datetime
+"""审计日志查询与哈希链校验：只有安全审计员能调用。审计员只读，没有任何修改接口。
 
-from fastapi import APIRouter, Depends, Query
+六期 A152（#967）：
+GET /api/audit/meta    操作类别前缀、结果取值、操作中文名、详情键名（app/core/audit_names.py），页面下拉与中文化用
+GET /api/audit/export  按当前筛选导出 CSV（字段同列表，详情只有元数据、不含原文），导出本身记 audit.export
+GET /api/audit/status  最近一次自动校验（worker 每小时）与未解除的校验失败（红条；同时给业务负责人推任务卡）
+GET /api/audit/heads   最近几次备份记下的链头，页面下拉选一个自动比对
+"""
+import csv
+import io
+import json
+from dataclasses import asdict
+from datetime import datetime, timedelta
+
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
-from ..core import audit
+from ..core import audit, audit_names
+from ..core.db import utcnow
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import require_auditor
@@ -27,19 +38,28 @@ class VerifyOut(BaseModel):
     error: str
 
 
-@router.get("/audit", response_model=list[AuditOut])
-def query_audit(
-    db: Session = Depends(get_db),
+class Filters(BaseModel):
+    actor: str | None = None
+    action: str | None = None
+    result: str | None = None
+    project_code: str | None = None
+    since: datetime | None = None
+    until: datetime | None = None
+
+
+def filters(
     actor: str | None = Query(None, max_length=64),
     action: str | None = Query(None, max_length=32, description="前缀匹配，如 auth. 或 user."),
-    result: str | None = Query(None, pattern="^(allowed|blocked|error)$"),
+    result: str | None = Query(None, pattern="^[a-z_]{1,16}$", description="结果取值，见 /api/audit/meta"),
     project_code: str | None = Query(None, max_length=32),
     since: datetime | None = None,
     until: datetime | None = None,
-    before_id: int | None = Query(None, description="翻页：只返回 id 小于它的记录"),
-    limit: int = Query(50, ge=1, le=500),
-):
-    stmt = select(AuditLog)
+) -> Filters:
+    return Filters(actor=actor, action=action, result=result, project_code=project_code, since=since, until=until)
+
+
+def _where(stmt: Select, f: Filters) -> Select:
+    actor, action, result, project_code, since, until = f.actor, f.action, f.result, f.project_code, f.since, f.until
     if actor:
         stmt = stmt.where(AuditLog.actor == actor)
     if action:
@@ -52,9 +72,101 @@ def query_audit(
         stmt = stmt.where(AuditLog.at >= since)
     if until:
         stmt = stmt.where(AuditLog.at < until)
+    return stmt
+
+
+@router.get("/audit", response_model=list[AuditOut])
+def query_audit(
+    db: Session = Depends(get_db),
+    f: Filters = Depends(filters),
+    before_id: int | None = Query(None, description="翻页：只返回 id 小于它的记录"),
+    limit: int = Query(50, ge=1, le=500),
+):
+    stmt = _where(select(AuditLog), f)
     if before_id:
         stmt = stmt.where(AuditLog.id < before_id)
     return db.scalars(stmt.order_by(AuditLog.id.desc()).limit(limit)).all()
+
+
+@router.get("/audit/meta")
+def meta() -> dict:
+    return {"prefixes": [{"value": v, "label": label} for v, label in audit_names.PREFIXES],
+            "results": [{"value": v, "label": label, "tone": tone} for v, label, tone in audit_names.RESULTS],
+            "names": audit_names.NAMES, "detail_keys": audit_names.DETAIL_KEYS}
+
+
+EXPORT_MAX = 50_000
+CSV_HEAD = ["编号", "时间", "操作人", "操作", "操作代码", "结果", "项目", "详情（不含原文）", "哈希"]
+
+
+@router.get("/audit/export")
+def export(db: Session = Depends(get_db), f: Filters = Depends(filters), user: User = Depends(current_user)) -> Response:
+    """按当前筛选导出 CSV（最多 EXPORT_MAX 行，新的在前）；字段同列表，详情本来就只有长度、哈希、类别等元数据。"""
+    rows = db.scalars(_where(select(AuditLog), f).order_by(AuditLog.id.desc()).limit(EXPORT_MAX)).all()
+    label = {v: lab for v, lab, _ in audit_names.RESULTS}
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(CSV_HEAD)
+    for r in rows:
+        w.writerow([r.id, r.at.isoformat(), r.actor, audit_names.name(r.action), r.action, label.get(r.result, r.result),
+                    r.project_code, r.detail, r.hash or "链前"])
+    audit.record(db, actor=user.username, action="audit.export", result="allowed", rows=len(rows),
+                 filters={k: (v.isoformat() if isinstance(v, datetime) else v)
+                          for k, v in f.model_dump(exclude_none=True).items()})
+    stamp = utcnow().strftime("%Y%m%dT%H%M%SZ")
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''audit-{stamp}.csv",
+                             "Cache-Control": "no-store"})
+
+
+class VerifyBrief(BaseModel):
+    at: datetime
+    ok: bool
+    actor: str
+    checked: int | None = None
+    head_id: int | None = None
+    error_id: int | None = None
+
+
+class StatusOut(BaseModel):
+    auto: VerifyBrief | None          # 最近一次自动校验（worker）
+    alert: VerifyBrief | None         # 最近一次校验（自动或人工）失败且之后没有通过的校验：页面红条
+
+
+def _brief(row: AuditLog | None) -> VerifyBrief | None:
+    if row is None:
+        return None
+    d = json.loads(row.detail or "{}")
+    return VerifyBrief(at=row.at, ok=row.result != "error", actor=row.actor, checked=d.get("checked"),
+                       head_id=d.get("head_id"), error_id=d.get("error_id"))
+
+
+@router.get("/audit/status", response_model=StatusOut)
+def status(db: Session = Depends(get_db)) -> StatusOut:
+    auto = db.scalar(select(AuditLog).where(AuditLog.action == audit.VERIFY_ACTION, AuditLog.actor == audit.AUTO_ACTOR,
+                                            AuditLog.at >= utcnow() - timedelta(days=audit.ALERT_DAYS))
+                     .order_by(AuditLog.id.desc()).limit(1))
+    return StatusOut(auto=_brief(auto), alert=_brief(audit.chain_alert(db)))
+
+
+class HeadOut(BaseModel):
+    at: datetime
+    stamp: str
+    head_id: int | None
+    head_hash: str
+
+
+@router.get("/audit/heads", response_model=list[HeadOut])
+def heads(db: Session = Depends(get_db)) -> list[HeadOut]:
+    """最近几次备份记下的链头（scripts/backup.sh 经 backup-record --head-hash 写入）；没记哈希的旧备份不列。"""
+    out: list[HeadOut] = []
+    for r in db.scalars(select(AuditLog).where(AuditLog.action == "backup.create").order_by(AuditLog.id.desc()).limit(20)):
+        d = json.loads(r.detail or "{}")
+        if isinstance(d.get("head_hash"), str) and len(d["head_hash"]) == 64:
+            out.append(HeadOut(at=r.at, stamp=d.get("stamp", ""), head_id=d.get("head_id"), head_hash=d["head_hash"]))
+        if len(out) >= 5:
+            break
+    return out
 
 
 @router.get("/audit/verify", response_model=VerifyOut)
@@ -62,6 +174,6 @@ def verify(expect_head: str | None = Query(None, min_length=64, max_length=64, p
                                            description="之前记下的链头哈希，校验它仍在链上"),
            db: Session = Depends(get_db), user: User = Depends(current_user)):
     r = audit.verify_chain(db, expect_head)
-    audit.record(db, actor=user.username, action="audit.verify", result="allowed" if r.ok else "error",
+    audit.record(db, actor=user.username, action=audit.VERIFY_ACTION, result="allowed" if r.ok else "error",
                  checked=r.checked, head_id=r.head_id, error_id=r.error_id)
     return VerifyOut(**asdict(r))

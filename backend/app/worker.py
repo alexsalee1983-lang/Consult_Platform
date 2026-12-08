@@ -168,10 +168,15 @@ def _scan_recheck() -> None:
 
 
 def _verify_audit() -> None:
-    """每小时校验一次审计哈希链，结果只进指标（cp_audit_chain_ok），失败时告警（docs/监控.md）；不写审计，免得每小时一条。"""
+    """每小时校验一次审计哈希链，结果进指标（cp_audit_chain_ok），失败时告警（docs/监控.md）。
+    六期 A152：结果也记一条 audit.verify（操作人 platform），审计页显示“最近自动校验”；
+    失败时审计页出红条、业务负责人“我的任务”出卡（app/project/my_tasks.py），下一次校验通过即解除。"""
     try:
         with SessionLocal() as db:
-            ok = audit.verify_chain(db).ok
+            r = audit.verify_chain(db)
+            ok = r.ok
+            audit.record(db, actor=audit.AUTO_ACTOR, action=audit.VERIFY_ACTION, result="allowed" if ok else "error",
+                         checked=r.checked, head_id=r.head_id, error_id=r.error_id)
     except Exception as e:  # noqa: BLE001
         log.warning("审计链校验出错：%s", type(e).__name__)
         return

@@ -118,7 +118,7 @@ function TaskRow({ t, kindName, onReturned, onTrade }) {
         <span className="row" style={{ gap: 6 }}>
           {t.kind === "capacity_trade"
             ? <button className="btnp sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
-            : <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link>}
+            : t.link ? <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link> : null}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>
