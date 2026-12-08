@@ -58,7 +58,7 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
     if (kbs.length) out.push({ key: "kb", text: `引用的知识有变化，复核第 ${kbs.join("、")} 章`, hint: "见下方“签署依据”，可一键生成更正版" });
     return out;
   }
-  if (cards > 0) out.push({ key: "cards", text: `处理 ${cards} 张待确认卡`, act: recommended > 0 ? "accept-all" : undefined,
+  if (cards > 0) out.push({ key: "cards", text: `处理 ${cards} 张待确认卡`, act: recommended > 0 ? "accept-all" : undefined, n: recommended,
     hint: recommended > 0 ? `在右边；其中 ${recommended} 张有推荐，可全部按推荐处理（正文按默认写法，签署时项目经理会看到处数）` : "在右边" });
   if (ask > 0) out.push(askRow);
   const kbs = sections.filter((x) => x.knowledge_updates?.length).map((x) => x.seq);
@@ -96,4 +96,16 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
   else out.push({ key: "submit", act: "submit", wait: !so?.gate, text: so?.gate ? "提交项目经理签署" : `提交签署（还差 ${reasons.length} 项）`,
     hint: separationNote(so) || "写签分离：另一位项目经理签" });
   return out;
+}
+
+// 六期 A150（#965 LD4）：签署、核对并签署、全部按推荐处理是人担责的事，提交前先确认；其余动作返回 null 不弹
+export const SIGN_PLEDGE = "我已核对，确认以项目经理身份签署，对签署内容负责。";
+export function signConfirm(a, name, n = 0) {
+  if (a === "sign" || a === "merged") {
+    return { title: `签署「${name}」？`, risk: `阻断问题 0。${SIGN_PLEDGE}`, okText: "确认签署" };
+  }
+  if (a === "accept-all") {
+    return { title: `「${name}」的 ${n} 条待确认卡全部按推荐处理？`, risk: "正文按推荐写法写入，签署时项目经理会看到处数。", okText: "确认" };
+  }
+  return null;
 }

@@ -341,6 +341,24 @@ test("交付件页 ④ 客户确认：录入客户意见生成确认卡", async 
   expect(c.textContent).toContain("已录入 1 条客户意见");
 });
 
+test("提交送签后提示等项目经理签署，并给下一份未起草的交付件和回驾驶舱（issue 965 CS21）", async () => {
+  const sent = [];
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [{ seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] },
+    { ...SO, status: "drafting", sign_block: "" });
+  stub.project = async () => ({ ...PROJECT, deliverables: [{ code: "D3", title: "访谈纪要", status: "signed" },
+    { code: "D4", title: "差距分析报告", status: "drafting" }, { code: "D5", title: "整改建议", status: "not_started" }] });
+  stub.signoffAction = async (...a) => { sent.push(a[2]); stub.signoff = async () => ({ ...SO, status: "review", sign_block: "" }); return {}; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  expect(c.textContent).not.toContain("已提交，等项目经理签署");
+  const btn = [...c.querySelectorAll('[aria-label="现在要你做"] button')].find((b) => b.textContent === "提交签署");
+  await act(async () => { btn.click(); });
+  expect(sent).toEqual(["submit"]);
+  const box = c.querySelector('[aria-label="提交后下一步"]');
+  expect(box.textContent).toContain("已提交，等项目经理签署");
+  const links = [...box.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+  expect(links).toEqual([["接着写 D5 整改建议", "/project/BANK-A/deliverables/D5"], ["回驾驶舱", "/project/BANK-A"]]);
+});
+
 test("D3 批量签：只能勾选门禁 0 问题的，签后逐份回报", async () => {
   const signed = [];
   stubDeliverable({ ...DELIV, code: "D3", title: "访谈纪要", status: "drafting" },
@@ -1057,6 +1075,8 @@ test("六期 我的项目去确认块：从任务卡进入交付件有“回到�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('a[href="/my-tasks"]')?.textContent).toBe("回到我的任务");
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(acts).toEqual(["sign"]);
   expect(c.textContent).toContain("我的任务页");
@@ -1070,6 +1090,8 @@ test("六期 我的项目去确认块：不是从任务卡进来的，签署后�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('a[href="/my-tasks"]')).toBeNull();
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.textContent).not.toContain("我的任务页");
 });

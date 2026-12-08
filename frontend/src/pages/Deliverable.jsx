@@ -23,7 +23,8 @@ import { BatchSign, ClientFeedback, RevisePanel } from "../components/Deliverabl
 import { ClientAck } from "../components/ClientAck.jsx";
 import { RefreshPanel, ReviewList, useReviewList } from "../components/Rework.jsx";
 import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
-import { modeOf, nowTodos, statusLabel } from "../delivModes.js";
+import { modeOf, nowTodos, signConfirm, statusLabel } from "../delivModes.js";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
 import { EmptyState } from "../components/kit.jsx";
@@ -416,6 +417,8 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
   async function act(a, text = "", row = null) {
     if (a === "blocking") { setShowBlocking((x) => !x); return; }
     if (a === "section-review") { setReviewing((x) => (x === row.seq ? null : row.seq)); return; }
+    const ask = signConfirm(a, delivName(dcode), row?.n || 0);
+    if (ask && !(await askConfirm(ask))) return;
     setBusy(true);
     setError("");
     try {
@@ -504,6 +507,8 @@ export default function Deliverable({ code, dcode }) {
   const [error, setError] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState("");
+  const [submitted, setSubmitted] = useState(false);   // 六期 #965 CS21：提交送签后给下一步
+  useEffect(() => setSubmitted(false), [code, dcode]);
   const [contractFile, setContractFile] = useState(null);
   const [form, setForm] = useState(null);        // A14②：D1、D2 表单定义，没有表单为 null
   const [formOpen, setFormOpen] = useState(false);
@@ -616,6 +621,16 @@ export default function Deliverable({ code, dcode }) {
         )}
       </PageHeader>
       {notice && <div className={/^(导出|传回)失败/.test(notice) ? "err" : "sub"} role="status">{notice}</div>}
+      {submitted && so.status === "review" && (() => {
+        const next = p.deliverables.find((x) => x.code !== dcode && x.status === "not_started");
+        return (
+          <div className="pnl pad row" role="status" aria-label="提交后下一步">
+            <span>已提交，等项目经理签署。</span>
+            {next && <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/deliverables/${next.code}`}>接着写 {next.code} {next.title}</Link>}
+            <Link className="btn sm" to={`/project/${encodeURIComponent(code)}`}>回驾驶舱</Link>
+          </div>
+        );
+      })()}
       {wr && (
         <section className="pnl pad" aria-label="Word 回传修订痕迹">
           <div className="sb"><span className="cap">改完传回 · 修订痕迹</span><button className="btn sm" onClick={() => setWr(null)}>收起</button></div>
@@ -634,7 +649,7 @@ export default function Deliverable({ code, dcode }) {
       <div className="kb3" style={dropped ? { opacity: 0.5 } : undefined}>
         <div className="col g14 mw0">
           {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager}
-            onChanged={(a) => (fromTasks && ["sign", "merged", "return"].includes(a) ? navigate("/my-tasks") : load())} />}
+            onChanged={(a) => { if (a === "submit") setSubmitted(true); return fromTasks && ["sign", "merged", "return"].includes(a) ? navigate("/my-tasks") : load(); }} />}
           {!signed && !dropped && <ProjectProfile code={code} dcode={dcode} onMissing={setAsk} onSaved={load} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} strict={strict} />}
