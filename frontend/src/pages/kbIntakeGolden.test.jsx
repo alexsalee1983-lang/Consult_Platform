@@ -1,0 +1,47 @@
+// 六期 #922（决定 10、A96、B61）：投料箱可选勾“我觉得可以推荐为黄金样例”，随上传带给后端
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+const stub = {};
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+}));
+vi.mock("../auth.jsx", async (orig) => ({
+  ...(await orig()),
+  useAuth: () => ({ status: "ok", user: { username: "u1", roles: ["consultant"] } }),
+}));
+const { default: KbIntake } = await import("./KbIntake.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
+async function render() {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => {
+    root = createRoot(el);
+    root.render(<MemoryRouter initialEntries={["/kb/intake"]}><KbIntake /></MemoryRouter>);
+  });
+}
+
+test("勾选推荐为黄金样例后上传带 golden；默认不勾", async () => {
+  const kbUpload = vi.fn(() => Promise.resolve({ id: 9, filename: "a.md", status: "received" }));
+  Object.assign(stub, { kbUploads: () => Promise.resolve([]), kbWanted: () => Promise.resolve([]), kbUpload });
+  await render();
+  const up = el.querySelector('[aria-label="上传资料"]');
+  const box = [...up.querySelectorAll('input[type="checkbox"]')].find((i) => i.closest("label")?.textContent.includes("我觉得可以推荐为黄金样例"));
+  expect(box).toBeTruthy();
+  expect(box.checked).toBe(false);
+  await act(async () => { box.click(); });
+  const file = new File(["# 样例"], "a.md", { type: "text/markdown" });
+  const input = up.querySelector('input[type="file"]');
+  await act(async () => {
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(kbUpload).toHaveBeenCalled();
+  expect(kbUpload.mock.calls[0][1]).toMatchObject({ golden: true });
+});

@@ -16,6 +16,7 @@ const BUSY = new Set(["received", "parsed"]);   // 后台还在处理，定时�
 function Uploader({ onDone, gap, onClearGap }) {
   const [src, setSrc] = useState("none");
   const [code, setCode] = useState("");
+  const [golden, setGolden] = useState(false);   // #922 决定 10：可选，只作参考，由平台核对签章页和是否终版
   const needCode = src === "other" && !code.trim();
   return (
     <section className="pnl pad" aria-label="上传资料">
@@ -35,8 +36,12 @@ function Uploader({ onDone, gap, onClearGap }) {
         <div className="row sub" aria-label="补缺口">补：{gap.label}，投完平台自动核对挂到哪
           <button type="button" className="btn sm" onClick={onClearGap}>不补了</button>
         </div>)}
+      <label className="row sub" style={{ gap: 6 }}>
+        <input type="checkbox" checked={golden} onChange={(e) => setGolden(e.target.checked)} />
+        我觉得可以推荐为黄金样例（选填，平台会核对签章页和是否终版）
+      </label>
       <BatchUpload accept={ACCEPT} maxBytes={MAX_BYTES} disabled={needCode}
-        send={(file, onProgress) => api.kbUpload(file, { client: src === "other" ? code.trim() : "", gap: gap?.id }, onProgress)}
+        send={(file, onProgress) => api.kbUpload(file, { client: src === "other" ? code.trim() : "", gap: gap?.id, golden }, onProgress)}
         onDone={onDone} doneText={(u) => `编号 #${u.id}，平台正在处理`}>
         <span className="sub">拖进来就行，类型、标签、去标识都由平台自动处理。单个 20MB 以内，可一次多个；扫描件请提供文字版。</span>
       </BatchUpload>
