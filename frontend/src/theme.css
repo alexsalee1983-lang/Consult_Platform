@@ -496,7 +496,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .f1 { flex: 1; }
 .pre { white-space: pre-wrap; }
 .g4 { gap: 4px; } .g6 { gap: 6px; } .g8 { gap: 8px; } .g10 { gap: 10px; } .g12 { gap: 12px; } .g14 { gap: 14px; }
-.mt6 { margin-top: 6px; } .mt8 { margin-top: 8px; } .mt10 { margin-top: 10px; } .mt12 { margin-top: 12px; } .mb8 { margin-bottom: 8px; } .ml6 { margin-left: 6px; }
+.mt6 { margin-top: 6px; } .mt8 { margin-top: 8px; } .mt10 { margin-top: 10px; } .mt12 { margin-top: 12px; } .mb8 { margin-bottom: 8px; } .mb12 { margin-bottom: 12px; } .ml6 { margin-left: 6px; }
 .fs1 { font-size: var(--fs-1); } .fs2 { font-size: var(--fs-2); } .fs3 { font-size: var(--fs-3); }
 .fs4 { font-size: var(--fs-4); } .fs5 { font-size: var(--fs-5); } .fs6 { font-size: var(--fs-6); }
 /* 六期 A159：确认弹窗（替换原生 confirm/prompt） */
