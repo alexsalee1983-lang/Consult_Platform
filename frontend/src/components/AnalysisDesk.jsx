@@ -41,7 +41,7 @@ function FindingJudge({ code, x, group, onDone }) {
         <span className="row" style={{ gap: 6 }}>
           <span className="chip c-n">{CONCL[x.conclusion] || x.conclusion || "—"}</span>
           {x.priority && <span className="chip c-a">优先级{x.priority}</span>}
-          {x.doubt && <span className="chip c-r">把握不大</span>}
+          {x.doubt && <span className="chip c-a">把握不大</span>}
         </span>
       </div>
       <div className="sub">现状：{x.current || "—"}</div>
@@ -78,7 +78,7 @@ function FindingJudge({ code, x, group, onDone }) {
             onClick={() => send({ action: "wording", fields: { current: cur, recommendation: rec } })}>保存口径</button></div>
         </div>
       )}
-      {error && <div className="sub" role="alert" style={{ color: "var(--crim)" }}>{error}</div>}
+      {error && <div className="sub err" role="alert">{error}</div>}
     </li>
   );
 }

@@ -29,7 +29,7 @@ function Item({ code, x, onDone }) {
         <span className="row" style={{ gap: 6 }}>
           <span className="chip c-n">初判：{x.conclusion_label}{x.score != null ? `（${x.score}）` : ""}</span>
           {x.reason_labels.map((r) => <span key={r} className="chip c-a">{r}</span>)}
-          {x.pending_check && <span className="chip c-r">待核对</span>}
+          {x.pending_check && <span className="chip c-a">待核对</span>}
         </span>
       </div>
       <div className="sub">{x.reason_text}</div>
@@ -39,7 +39,7 @@ function Item({ code, x, onDone }) {
         ))}
         <button className="btn sm" disabled={busy} onClick={() => send({ action: "evidence" })}>再补证</button>
       </div>
-      {error && <div className="sub" role="alert" style={{ color: "var(--crim)" }}>{error}</div>}
+      {error && <div className="sub err" role="alert">{error}</div>}
     </li>
   );
 }

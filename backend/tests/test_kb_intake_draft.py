@@ -260,3 +260,21 @@ def test_fill_denied_rejects_drafts(fake):
     with SessionLocal() as db:
         assert db.scalars(select(KbVersion).where(KbVersion.upload_id == up.id)).one().status == "rejected"
     c.close()
+
+
+def test_detail_reports_draft_count(fake):
+    """#978 AD14：投料详情带自动起草的草稿数，前端据此决定是否给手填“建知识条目”兜底表单。"""
+    from app.core.permissions import KNOWLEDGE_ADMIN
+    from app.main import app
+
+    from .conftest import logged_in_client
+
+    uploader = create_user((KNOWLEDGE_ADMIN,))
+    with SessionLocal() as db:
+        up = _upload(db, uploader[0])
+    c = logged_in_client(app, uploader)
+    assert c.get(f"/api/kb/intake/{up.id}").json()["draft_count"] == 0
+    fake["entries"] = [_entry(1), _entry(2)]
+    with SessionLocal() as db:
+        intake_draft.run(db, db.get(KbUpload, up.id))
+    assert c.get(f"/api/kb/intake/{up.id}").json()["draft_count"] == 2

@@ -137,7 +137,7 @@ def test_stage_pack_zip_with_report_and_word(team):
     assert all("草稿" in t for t in texts)                                # 汇报 PPT 一律草稿，人审
     assert any("夜间无人值守" in t for t in texts)
     listing = z.read("清单.txt").decode("utf-8")
-    assert "⑫" in listing and "D4" not in listing                       # 六期 #920：节点编号 + 中文名
+    assert "⑫" in listing and "D4" not in listing.replace(code, "")                      # 六期 #920：节点编号 + 中文名
 
     with SessionLocal() as db:
         a = db.scalars(select(AuditLog).where(AuditLog.project_code == code,

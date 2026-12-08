@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, KIND_CLS, RETENTION, TIER } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
+import { scoreTone } from "../colors.js";
 import { Loading, PhaseBar, TopBar } from "../components/common.jsx";
 import KbLine from "../components/KbLine.jsx";
 import { EmptyState } from "../components/kit.jsx";
@@ -11,12 +12,12 @@ function ProjectCard({ p }) {
   const tier = TIER[p.tier] || TIER.standard;
   const [kbLine, setKbLine] = useState(null);   // 六期 A91：本项目一行，只取本项目
   useEffect(() => { api.kbLine(p.code).then(setKbLine).catch(() => setKbLine(null)); }, [p.code]);
-  const scoreColor = p.posture_score == null ? "var(--tx3)" : p.posture_score < 60 ? "var(--crim)" : "var(--amber)";
+  const scoreColor = scoreTone(p.posture_score);
   return (
     <Link to={`/project/${encodeURIComponent(p.code)}`} className="pnl" style={{ padding: "14px 16px", display: "grid", gridTemplateColumns: "minmax(0,1fr) 220px 120px", gap: 18, alignItems: "center", color: "inherit", textDecoration: "none" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
         <div className="row" style={{ flexWrap: "wrap" }}>
-          <span className="mono" style={{ fontWeight: 700, color: "var(--amber)" }}>{p.code}</span>
+          <span className="mono" style={{ fontWeight: 700, color: "var(--tx)" }}>{p.code}</span>
           <span style={{ fontSize: 16, fontWeight: 700 }}>{p.service}</span>
           <span className={`chip ${tier.cls}`}>{tier.label}</span>
           {p.expert_pending?.length > 0 && (
