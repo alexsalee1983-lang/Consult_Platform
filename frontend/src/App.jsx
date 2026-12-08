@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
-import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
+import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin } from "./auth.jsx";
 import { Loading } from "./components/common.jsx";
 import Sidebar from "./components/Sidebar.jsx";
+import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
 import Audit from "./pages/Audit.jsx";
+import AuditDeletions from "./pages/AuditDeletions.jsx";
 import Chat from "./pages/Chat.jsx";
 import Deletions from "./pages/Deletions.jsx";
 import Portfolio from "./pages/Portfolio.jsx";
@@ -18,9 +20,10 @@ import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
 import KbPanorama from "./pages/KbPanorama.jsx";
-import KbRules from "./pages/KbRules.jsx";
+import SettingsRules from "./pages/SettingsRules.jsx";   // 六期 C2
 import SystemHub from "./pages/SystemHub.jsx";
 import PlatformSettings from "./pages/Settings.jsx";
+import CompanyTemplates from "./components/CompanyTemplates.jsx";   // 六期 A168
 import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
@@ -42,7 +45,8 @@ function Shell() {
     <RequireAuth>
       <div className="layout">
         <Sidebar />
-        <main className="content"><Outlet /></main>
+        {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边固定顾问对话入口 */}
+        <main className="content"><div className="topline"><Breadcrumb /></div><Outlet /></main>
       </div>
     </RequireAuth>
   );
@@ -54,6 +58,12 @@ function Business() {
   const { pathname } = useLocation();
   const outside = !/^\/(project|chat|advisor)(\/|$)/.test(pathname);
   return <RequireBusiness><Outlet />{outside && <AdvisorDrawer />}</RequireBusiness>;
+}
+
+// 54-v4 F08：健康总览点格跳“缺口与补齐”（只显示该格）。#990 缺口与补齐页落地前先回健康总览开该格抽屉，地址参数原样带上
+function KbGapsFallback() {
+  const { search } = useLocation();
+  return <Navigate to={`/kb/health${search}`} replace />;
 }
 
 function OverviewPage() {
@@ -137,8 +147,9 @@ export default function App() {
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           {/* 六期 A141 知识全景替代知识地图（KbMap）、使用统计（KbUsage） */}
-          <Route path="/kb/panorama" element={<KbPanorama />} />
-          <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
+          <Route path="/kb/panorama" element={<RequirePage page="panorama"><KbPanorama /></RequirePage>} />
+          <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGapsFallback /></RequirePage>} />
+          <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
           <Route path="/kb/batches" element={<RequireKbAdmin><KbBatches /></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
           <Route path="/kb/poison" element={<KbPoison />} />
@@ -147,7 +158,10 @@ export default function App() {
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
+        <Route path="/settings/rules" element={<RequirePage page="rules"><SettingsRules /></RequirePage>} />
+        <Route path="/settings/templates" element={<CompanyTemplates />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
+        <Route path="/audit/deletion-records" element={<RequireAuditor><AuditDeletions /></RequireAuditor>} />
         <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />
         <Route path="/admin/users" element={<RequireSysAdmin><Users /></RequireSysAdmin>} />
         <Route path="/admin/models" element={<RequireSysAdmin><Models /></RequireSysAdmin>} />

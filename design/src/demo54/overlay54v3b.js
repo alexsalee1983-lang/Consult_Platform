@@ -137,7 +137,7 @@ var _omd54v3=omd;omd=function(k,a){var m=Q("#mdl");if(m)m.classList.remove("w54"
 /* ---------- 追加第 7 问 + 缺口：缺口与补齐顶部说明、热力格跳转、专家“与我相关” ---------- */
 var _Pgap54=P.gap;P.gap=function(){if(V54.gap.indexOf(UR)<0)return deny("缺口与补齐");
  return '<div class="pnl" style="margin-bottom:12px"><div class="row"><b>缺口怎么来的</b><span class="sp"></span>'+(UR=="ex"?'<span class="chip c-c">与我相关 ✓（默认）</span><a class="xs" onclick="toast(\'演示：切到“全部”\')">看全部</a>':'')+(GAPF54?'<span class="chip c-a">只看 '+GAPF54+'</span><a class="xs" onclick="GAPF54=\'\';go(\'gap\')">清除</a>':'')+'</div>'+
-  '<div class="sm t2" style="margin-top:6px;line-height:1.9">① <b>按产品定义识别</b>：产品视图里选中的控制项 × 三问（有没有、新不新、靠不靠谱），任一不过就是缺口，不等项目来触发。<br>② <b>项目决定先补哪个</b>：按近期开工的项目和业务机会加权，排序值 = 紧迫度 ÷ 预估工时。<br>③ <b>立项预检</b>只列与本项目章节相关的缺口。</div></div>'+_Pgap54();};
+  '<div class="sm t2" style="margin-top:6px;line-height:1.9">① <b>按产品定义识别</b>：产品视图里选中的控制项 × 三问（有没有、新不新、靠不靠谱），任一不过就是缺口，不等项目来触发。<br>② <b>项目决定先补哪个</b>：不按项目或业务机会加权，排序值 = 紧迫度 ÷ 预估工时。<br>③ <b>立项预检</b>只列与本项目章节相关的缺口。</div></div>'+_Pgap54();};
 var _koc54=K_openCell;K_openCell=function(p,d){if(V54.gap.indexOf(UR)<0||NOORD54){_koc54(p,d);return;}
  var n="";try{n=(K_DOM||[])[d]||"";}catch(e){}GAPF54=p+" × "+(typeof n=="string"&&n?n:"控制域 "+(d+1));go("gap");toast("已跳到缺口与补齐，只显示该格");};
 /* 第 6 条：引用·复用、集中度并入知识全景 */

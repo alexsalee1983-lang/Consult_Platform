@@ -12,8 +12,8 @@ from ..core.db import get_db, utcnow
 from ..core.permissions import (
     BUSINESS_ROLES,
     CONSULTANT,
-    KNOWLEDGE_ADMIN,
     PROJECT_LEAD,
+    PROJECT_MANAGER,
     roles_of,
 )
 from ..core.security import (
@@ -23,7 +23,7 @@ from ..core.security import (
     match_totp_step,
     verify_password,
 )
-from ..models import User
+from ..models import ProjectMember, User
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -41,7 +41,7 @@ class LoginIn(BaseModel):
 HOME_PAGES: dict[str, tuple[str, frozenset[str]]] = {
     "my-tasks": ("我的任务", BUSINESS_ROLES),
     "projects": ("我的项目", frozenset({CONSULTANT, PROJECT_LEAD})),
-    "kb-health": ("健康总览", frozenset({PROJECT_LEAD, KNOWLEDGE_ADMIN})),
+    "kb-health": ("健康总览", BUSINESS_ROLES),   # 六期 A170：全体业务角色只读
     "kb-intake": ("投料箱", BUSINESS_ROLES),
 }
 NOTIFY_MODES = {"urgent": "只推“今天必须”和超时升级", "all": "每张卡都推送"}
@@ -73,6 +73,7 @@ class MeOut(BaseModel):
     csrf_token: str
     must_change_password: bool = False   # 初始口令未改或口令已过有效期：前端转到改口令页
     password_expired: bool = False
+    manages_projects: bool = False       # 六期 A170：是任一项目的项目经理（规则与阈值对项目经理只读）
 
 
 class PasswordIn(BaseModel):
@@ -102,7 +103,13 @@ def _me(db: Session, user: User, csrf: str) -> MeOut:
     return MeOut(username=user.username, display_name=user.display_name or user.username,
                  roles=sorted(roles), csrf_token=csrf, prefs=_prefs(user, roles),
                  must_change_password=password_change_required(user),
-                 password_expired=password_expired(user) and not user.must_change_password)
+                 password_expired=password_expired(user) and not user.must_change_password,
+                 manages_projects=_manages_projects(db, user.id))
+
+
+def _manages_projects(db: Session, user_id: int) -> bool:
+    return db.scalar(select(ProjectMember.project_id).where(
+        ProjectMember.user_id == user_id, ProjectMember.project_role == PROJECT_MANAGER).limit(1)) is not None
 
 
 def _as_aware(dt):

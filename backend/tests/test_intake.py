@@ -305,3 +305,19 @@ def test_deletion_purges_cards(lead):
         db.commit()
         assert counts["contract_cards"] == 1
         assert db.scalar(select(ContractCard).where(ContractCard.project_id == p.id)) is None
+
+
+def test_approve_early_start_rejects_non_lead_with_role_name(lead):
+    """非咨询业务负责人直接调用也被拒，提示用界面角色名，审计记 not_lead（接口层先拦，这里测服务层兜底）。"""
+    from app.models import User
+
+    code = _new(lead, early=True)
+    name = create_user(("consultant",))[0]
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.username == name))
+        p = db.scalar(select(Project).where(Project.code == code))
+        with pytest.raises(intake.IntakeError) as e:
+            intake.approve_early_start(db, user, p)
+        assert e.value.status == 403 and "咨询业务负责人" in str(e.value.detail)
+        assert db.scalar(select(AuditLog).where(AuditLog.action == "project.early_start.approve",
+                                                AuditLog.actor == name, AuditLog.result == "denied")) is not None

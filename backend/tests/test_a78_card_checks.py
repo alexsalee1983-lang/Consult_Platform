@@ -68,7 +68,7 @@ def test_clarify_state_raises_question_and_body_card_ignored(lead):
     _sign_auths(lead, code, ("annex3", "annex1", "deid_consent"))
     _save(lead, code, scope=("总部安全运营中心，分行待定", "clarify"))
     r = lead.post(f"/api/projects/{code}/contract/check", json={"card": {"goal": {"value": "", "status": "合同未写明"}}})
-    if r.status_code == 403:          # 项目负责人不是业务角色时，直接调服务
+    if r.status_code == 403:          # 咨询业务负责人不是业务角色时，直接调服务
         with SessionLocal() as db:
             body = cc.evaluate(db, _db_project(db, code))
     else:

@@ -39,10 +39,12 @@ test("顾问只有“我的”，不拉全组", async () => {
 
 test("知识专家切到全组：表格列出派给谁、等了几天、超时状态", async () => {
   roles = ["knowledge_expert"];
-  Object.assign(stub, { myTasks: () => Promise.resolve(MINE), myTasksGroup: () => Promise.resolve(GROUP) });
+  const g = vi.fn(() => Promise.resolve(GROUP));
+  Object.assign(stub, { myTasks: () => Promise.resolve(MINE), myTasksGroup: g });
   const c = await render();
   const tabs = [...c.querySelectorAll("[role=tab]")];
   expect(tabs.map((t) => t.textContent)).toEqual(["我的", "全组"]);
+  expect(g).not.toHaveBeenCalled();                       // #902：首屏只拉“我的”，点“全组”才拉
   await act(async () => { tabs[1].click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const t = c.querySelector('[aria-label="知识工作队列 · 全组"]');
