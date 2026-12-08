@@ -7,7 +7,7 @@
 - 方法、实践层按条数（槽位 need）：可用条数够 = 可用；加上勉强条目才够 = 勉强；否则缺。
 - 可信（负责人 12-05 第 3 条）：依据须原文核对过（平台核验发布 auto_review=platform，或等级达 trusted_grades）；方法、实践按等级；
   条目 tags 含冲突标签（B69 选优未决）算不可信。时效：现行 / 即将生效（ref_status=upcoming 或生效日在后）/ 过时（废止、被替代、
-  待复查、过了复审日）。条目须有现行版本、未下线、未冻结、已切块进检索。
+  待复查；六期 B81 起过了复审日先由 auto_renew 比对，有异常才标待复查）。条目须有现行版本、未下线、未冻结、已切块进检索。
 - 章节：适用的槽位里，缺且（必填或依据层）→ 不能写 blocked；其余有非可用 → 勉强 weak；全可用 → 可写 writable；
   没有适用的新格式槽位 → 灰 grey（需求未定义）。可写率 = 可写 ÷ 已定义；需求已定义率 = 有新格式槽位的章节 ÷ 全部有槽位的章节。
 - 近期可写率：近期项目（recent_days 内立项或在办）按项目实际行业、地域算，按开工远近加权（start_weights）；
@@ -333,7 +333,7 @@ def supply_of(i: Any, v: Any, today: date, rules: Rules) -> Supply:
     from .gap_loop import RECHECK
 
     void = v.ref_status in VOID or (v.repeal_date is not None and v.repeal_date <= today)
-    if void or v.recheck_state in RECHECK or (v.review_date is not None and v.review_date < today):
+    if void or v.recheck_state in RECHECK:           # 六期 B81：过了复审日不再直接算过时，到期复核出异常才标待复查
         state = "stale"
     elif v.ref_status == "upcoming" or (v.effective_date is not None and v.effective_date > today):
         state = "upcoming"

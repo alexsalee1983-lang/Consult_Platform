@@ -1,0 +1,149 @@
+"""六期 B81：有效期到期自动续期（X24）——到期先比对签字改动与顾问反馈，无异常自动续期并记审计，有异常降为过时出复核卡。"""
+import json
+import secrets
+from datetime import UTC, date, datetime, timedelta
+
+from sqlalchemy import select
+
+from app.core.db import SessionLocal
+from app.kb import agent_review, auto_renew, meta, reconcile, recheck
+from app.models import AuditLog, KbItem, KbReview, KbVersion, KnowledgeFeedback, Project, User
+
+from .conftest import create_user
+from .test_kb_agent_review import model  # noqa: F401  复用模型夹具
+
+YESTERDAY = date.today() - timedelta(days=1)
+BODY = "## 做法\n\n每季度核对一次日志留存策略。"
+
+
+def _item(review_date: date | None = YESTERDAY, layer: str = "L3") -> tuple[str, int]:
+    with SessionLocal() as db:
+        item = KbItem(doc_id=f"KB-B81{secrets.token_hex(4)}", layer=layer, domain="OPS", product="SOC",
+                      doc_type="MTD", stage="通用", knowledge_kind="practice")
+        db.add(item)
+        db.flush()
+        v = KbVersion(item_id=item.id, version=1, status="published", title="日志留存做法", body=BODY,
+                      source_type="expert", review_date=review_date,
+                      published_at=datetime.now(UTC) - timedelta(days=800))
+        db.add(v)
+        db.flush()
+        item.current_version_id = v.id
+        db.commit()
+        return item.doc_id, v.id
+
+
+def _feedback(doc_id: str, rating: str = "outdated", days_ago: int = 3) -> None:
+    name, _, _ = create_user()
+    with SessionLocal() as db:
+        p = Project(code=f"B81-{secrets.token_hex(3).upper()}", service="SOC 运营体系设计", industry="银行")
+        db.add(p)
+        db.flush()
+        at = datetime.now(UTC) - timedelta(days=days_ago)
+        db.add(KnowledgeFeedback(project_id=p.id, user_id=db.scalar(select(User.id).where(User.username == name)),
+                                 doc_id=doc_id, surface="review", ref_id=secrets.randbelow(10**9), rating=rating,
+                                 note="", created_at=at, updated_at=at))
+        db.commit()
+
+
+def _run(vid: int) -> tuple[str, KbVersion]:
+    with SessionLocal() as db:
+        v = db.get(KbVersion, vid)
+        out = auto_renew.run(db, v)
+        db.refresh(v)
+        db.expunge_all()
+        return out, v
+
+
+def _audit(doc_id: str) -> dict:
+    with SessionLocal() as db:
+        rows = db.scalars(select(AuditLog).where(AuditLog.action == auto_renew.ACTION).order_by(AuditLog.id.desc()))
+        log = next(r for r in rows if json.loads(r.detail).get("doc_id") == doc_id)
+        assert "日志留存" not in log.detail                                   # 审计不记正文、标题
+        return json.loads(log.detail)
+
+
+def _stale(vid: int) -> bool:
+    with SessionLocal() as db:
+        v = db.get(KbVersion, vid)
+        return reconcile.supply_of(v.item, v, date.today(), reconcile.load_rules()).state == "stale"
+
+
+def test_expired_not_stale_before_check():
+    _, vid = _item()
+    assert not _stale(vid)                                                   # 不再“到期直接判过时”
+
+
+def test_no_signal_renews_by_rule():
+    doc_id, vid = _item()
+    _feedback(doc_id, "useful")                                              # “有用”不算异常
+    _feedback(doc_id, "outdated", days_ago=500)                              # 上一周期的反馈不算
+    with SessionLocal() as db:
+        assert doc_id in {v.item.doc_id for v in auto_renew.due(db)}
+    out, v = _run(vid)
+    assert out == "renewed" and v.review_date == meta.default_review_date("L3", date.today(), "MTD")
+    assert v.recheck_state == ""
+    a = _audit(doc_id)
+    assert (a["outcome"], a["by"], a["feedback"], a["old_review_date"]) == ("renewed", "rule", 0, YESTERDAY.isoformat())
+    with SessionLocal() as db:
+        assert doc_id not in {v.item.doc_id for v in auto_renew.due(db)}      # 续期后不再到期
+
+
+def test_signal_agent_flags_to_review_card(model):  # noqa: F811
+    doc_id, vid = _item()
+    _feedback(doc_id)
+    m = model({"renew": False, "reason": "顾问多次反馈过时"})
+    out, v = _run(vid)
+    assert out == "flagged" and v.review_date == YESTERDAY
+    assert v.recheck_state == "pending" and v.recheck_reason.startswith(auto_renew.REASON)
+    assert "反馈“过时 / 不对” 1 条" in v.recheck_reason
+    assert _stale(vid)                                                       # 有异常才算过时
+    sent = json.dumps(m.requests[-1], ensure_ascii=False)
+    assert "签字改动 0 处" in sent and "B81" in sent                            # 只给计数，不给项目信息
+    a = _audit(doc_id)
+    assert (a["outcome"], a["by"], a["feedback"]) == ("flagged", "agent", 1) and a["prompt_version"]
+    with SessionLocal() as db:
+        assert doc_id not in {x.item.doc_id for x in auto_renew.due(db)}      # 已进复核队列，不重复处理
+
+
+def test_signal_agent_renews(model):  # noqa: F811
+    doc_id, vid = _item()
+    _feedback(doc_id, "wrong")
+    model({"renew": True, "reason": "反馈针对的是旧口径，正文已涵盖"})
+    out, v = _run(vid)
+    assert out == "renewed" and v.review_date > date.today() and v.recheck_state == ""
+    assert _audit(doc_id)["by"] == "agent"
+
+
+def test_signal_without_model_is_conservative():
+    doc_id, vid = _item()
+    _feedback(doc_id)
+    out, v = _run(vid)                                                       # 未接模型：判不了就转人工复核
+    assert out == "flagged" and v.recheck_state == "pending"
+
+
+def test_signed_edits_count(monkeypatch, model):  # noqa: F811
+    doc_id, vid = _item()
+    u = recheck.Usage(removed={1, 2}, rewritten={3})
+    monkeypatch.setattr(recheck, "usage", lambda db, since, cutoffs=None: {doc_id: u})
+    m = model({"renew": False, "reason": "签字前改得多"})
+    out, v = _run(vid)
+    assert out == "flagged" and "签字改动 3 处" in v.recheck_reason
+    assert "签字改动 3 处" in json.dumps(m.requests[-1], ensure_ascii=False)
+    assert (_audit(doc_id)["removed"], _audit(doc_id)["rewritten"]) == (2, 1)
+
+
+def test_k7_scope_waits_for_reconfirm(monkeypatch):
+    doc_id, vid = _item()
+    monkeypatch.setattr(agent_review, "eligible", lambda v: True)
+    assert _run(vid)[0] == "waiting"                                         # 本周期 Agent 复查还没出结论
+    with SessionLocal() as db:
+        db.add(KbReview(version_id=vid, reviewer=agent_review.REVIEWER, review_role="reconfirm", decision="flag",
+                        comment="存疑", findings={}))
+        db.commit()
+    out, v = _run(vid)
+    assert out == "flagged" and v.recheck_state == "pending" and _audit(doc_id)["by"] == "reconfirm"
+
+
+def test_not_due_skipped():
+    _, vid = _item(review_date=date.today() + timedelta(days=10))
+    assert _run(vid)[0] == "skipped"
