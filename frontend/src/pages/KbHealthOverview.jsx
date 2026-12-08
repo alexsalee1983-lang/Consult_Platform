@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
+import RelLink from "../components/RelLink.jsx";
 import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellKey, cellState, cellTitle, mockCell, mockOverview,
   parseCellKey, rateTone, reasonText, trendText, versionMarks } from "../kbHealth.js";
 
@@ -135,7 +136,7 @@ export function TrialLine({ t }) {
   return (
     <div className="sub" aria-label="试写校准">
       上次校准：{last ? `${last.date} · 偏差 ${last.deviated}/${last.judged} 格` : "尚未校准"}
-      {t.pending > 0 ? <> · <Link to="/my-tasks">待审建议 {t.pending} 项 →</Link></> : " · 无待审建议"}
+      {t.pending > 0 ? <> · <RelLink to="/my-tasks">待审建议 {t.pending} 项</RelLink></> : " · 无待审建议"}
     </div>
   );
 }
@@ -185,7 +186,7 @@ export default function KbHealthOverview({ fill = false }) {
     <>
       {(d.banners || []).map((b) => (
         <div key={b.kind} role="alert" className="pnl pad row" style={{ borderColor: "var(--crim)", background: "var(--crim-d)", color: "var(--crim)", justifyContent: "space-between" }}>
-          <span>⚠ {b.text}</span>{fill && (b.to || BANNER_LINKS[b.kind]) && <Link to={b.to || BANNER_LINKS[b.kind]}>去处理 →</Link>}
+          <span>⚠ {b.text}</span>{fill && (b.to || BANNER_LINKS[b.kind]) && <RelLink to={b.to || BANNER_LINKS[b.kind]}>去处理</RelLink>}
         </div>
       ))}
       <section className="pnl pad" aria-label="健康总览">
@@ -195,7 +196,7 @@ export default function KbHealthOverview({ fill = false }) {
         </div>
         <div className="sub">近期可写率（按近期 {d.recent?.projects ?? 0} 个项目、{d.recent?.opportunities ?? 0} 个商机各自的行业与地域计算）</div>
         <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="近期可写率">
-          <span className="kpi-v" style={{ fontSize: 40, color: tone ? `var(--${tone})` : undefined }}>
+          <span className="kpi-v" style={{ fontSize: "var(--fs-1)", color: tone ? `var(--${tone})` : undefined }}>
             {d.recent_writable_rate == null ? "—" : `${d.recent_writable_rate}%`}</span>
           <span style={{ color: "var(--tx2)" }}>{trendText(d.trend)}</span>
           <span className="sub" style={{ borderLeft: "1px solid var(--ln2)", paddingLeft: 10 }}>需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>

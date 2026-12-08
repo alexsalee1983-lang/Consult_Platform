@@ -132,7 +132,7 @@ export default function AssistPanel({ code, dcode, seq, getContext, getRange, on
         <Seg items={MODES} value={mode} onChange={setMode} label="问或改" disabled={running} />
         <Seg items={SPEEDS} value={speed} onChange={setSpeed} label="快慢档" disabled={running} />
       </div>
-      <textarea ref={promptRef} className="inp" rows={4} maxLength={2000} value={prompt} disabled={running}
+      <textarea aria-label="给写稿助手的要求" ref={promptRef} className="inp" rows={4} maxLength={2000} value={prompt} disabled={running}
         placeholder={mode === "ask" ? "例如：夜间值守的差距怎么写更有依据？" : mode === "options" ? "例如：说得更直接一些" : "例如：改得更简洁，保留来源标注"}
         onChange={(e) => setPrompt(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && prompt.trim() && !running) send(); }} />

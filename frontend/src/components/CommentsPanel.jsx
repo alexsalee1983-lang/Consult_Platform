@@ -56,7 +56,7 @@ function Item({ it, onDispose }) {
       )}
       {it.status === "open" && declining && (
         <div className="row">
-          <input className="inp" maxLength={500} value={reason} placeholder="不采纳的理由（必填）" onChange={(e) => setReason(e.target.value)} />
+          <input aria-label="不采纳的理由" className="inp" maxLength={500} value={reason} placeholder="不采纳的理由（必填）" onChange={(e) => setReason(e.target.value)} />
           <button className="btn sm" disabled={busy || !reason.trim()} onClick={() => go("decline")}>确认不采纳</button>
           <button className="btn sm" disabled={busy} onClick={() => setDeclining(false)}>取消</button>
         </div>
@@ -87,7 +87,7 @@ export default function CommentsPanel({ code, dcode, seq }) {
   const open = gs.reduce((n, g) => n + g.items.filter((x) => x.status === "open").length, 0);
   return (
     <section className="pnl pad kb-side" aria-label="评审意见">
-      <div className="sb"><h3 className="h2" style={{ fontSize: 15 }}>评审意见</h3>
+      <div className="sb"><h3 className="h2" style={{ fontSize: "var(--fs-3)" }}>评审意见</h3>
         {data && <span className="sub">{open ? `本章待处理 ${open} 条` : "本章没有待处理意见"}</span>}</div>
       {error && <div className="err" role="alert">{error}</div>}
       {data && gs.length === 0 && <div className="sub">本章没有评审意见、专家驳回或客户批注</div>}

@@ -46,7 +46,7 @@ export function FeedbackKeys({ docId, fb }) {
       {chosen && note === null && <button type="button" className="btn sm" onClick={() => setNote("")}>加一句</button>}
       {note !== null && (
         <>
-          <input className="inp" style={{ height: 26, width: 220 }} maxLength={200} value={note}
+          <input aria-label="一句话说明" className="inp" style={{ height: 26, width: 220 }} maxLength={200} value={note}
             placeholder="一句话说明（不写客户信息）" onChange={(e) => setNote(e.target.value)} />
           <button type="button" className="btn sm" disabled={!note.trim()}
             onClick={async () => { if (await fb.pick(docId, chosen, note.trim())) setNote(null); }}>提交</button>

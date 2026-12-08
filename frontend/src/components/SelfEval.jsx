@@ -133,7 +133,7 @@ export default function SelfEval({ code, packs }) {
             <button className="btn sm" onClick={() => setMade(null)}>我已记下口令，收起</button>
           </div>
           <div className="sub">打开口令（只显示这一次，平台不保存；收起后无法再看，丢了只能重新生成新版本）：</div>
-          <div className="mono" style={{ fontSize: 16 }}>{made.password}</div>
+          <div className="mono" style={{ fontSize: "var(--fs-3)" }}>{made.password}</div>
           <div className="row" style={{ flexWrap: "wrap" }}>
             <button className="btn sm" onClick={() => saveText(made.filename, made.html)}>再次下载离线网页</button>
             <button className="btn sm" onClick={() => run(() => api.selfevalTemplate(code, made.code))}>下载 Excel 模板</button>
@@ -172,7 +172,7 @@ export default function SelfEval({ code, packs }) {
                 <input className="inp" type="file" accept={imp.xlsx ? ".xlsx" : ".cpself"}
                   onChange={(e) => setImp({ ...imp, file: e.target.files?.[0] || null })} />
                 {!imp.xlsx && (
-                  <input className="inp" type="password" autoComplete="off" style={{ width: 220 }} placeholder="答卷口令（只在本机解密）"
+                  <input aria-label="答卷口令" className="inp" type="password" autoComplete="off" style={{ width: 220 }} placeholder="答卷口令（只在本机解密）"
                     value={imp.pass} onChange={(e) => setImp({ ...imp, pass: e.target.value })} />
                 )}
                 <button className="btnp sm" disabled={busy || !imp.file || (!imp.xlsx && (!imp.pass || !canDecrypt()))}

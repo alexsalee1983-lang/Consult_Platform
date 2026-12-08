@@ -151,7 +151,7 @@ export default function Intake({ code, step, onChange }) {
         </div>
       )}
 
-      <h3 className="h2" style={{ fontSize: 15 }}>授权与同意（授权台账）</h3>
+      <h3 className="h2" style={{ fontSize: "var(--fs-3)" }}>授权与同意（授权台账）</h3>
       {st.data_refusal && <div className="chip c-a" role="status">{st.data_refusal}</div>}
       <div className="tbl-wrap">
       <table className="tbl">
@@ -204,7 +204,7 @@ export function ContractOutputs({ st }) {
     <>
       {items.length > 0 && (
         <>
-          <h3 className="h2" style={{ fontSize: 15 }}>交付件与验收标准<span className="sub"> 逐条抽取，验收时逐条对照</span></h3>
+          <h3 className="h2" style={{ fontSize: "var(--fs-3)" }}>交付件与验收标准<span className="sub"> 逐条抽取，验收时逐条对照</span></h3>
           <div className="tbl-wrap">
           <table className="tbl" aria-label="合同交付件">
             <thead><tr><th>合同交付件</th><th>验收标准</th><th>对应平台交付件</th></tr></thead>

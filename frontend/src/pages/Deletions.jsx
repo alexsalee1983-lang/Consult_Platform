@@ -120,7 +120,7 @@ function Detail({ id, onChange, readOnly }) {
           </div>
           {d.kind !== "expiry" && (
             <div className="row">
-              <input className="inp" style={{ flex: 1 }} maxLength={200} value={reason}
+              <input aria-label="撤销理由" className="inp" style={{ flex: 1 }} maxLength={200} value={reason}
                 placeholder="撤销理由（如客户书面撤回），不写客户名称" onChange={(e) => setReason(e.target.value)} />
               <button className="btn" disabled={busy || reason.trim().length < 4}
                 onClick={() => act(() => api.cancelDeletion(d.id, reason.trim()))}>撤销申请</button>

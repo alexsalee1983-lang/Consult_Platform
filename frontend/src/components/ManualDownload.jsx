@@ -44,8 +44,8 @@ function Item({ x, onDone }) {
       </span>
       {!uploading && (
         <form className="row" style={{ flexWrap: "wrap", gap: 8 }} onSubmit={submit} aria-label={`上传原件 ${x.gap_key}`}>
-          <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="文件名称（如：个人数据保护法 2012）" required />
-          <input value={url} maxLength={500} onChange={(e) => setUrl(e.target.value)} placeholder="官方下载网址" required style={{ minWidth: 280 }} />
+          <input aria-label="文件名称" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="文件名称（如：个人数据保护法 2012）" required />
+          <input aria-label="官方下载网址" value={url} maxLength={500} onChange={(e) => setUrl(e.target.value)} placeholder="官方下载网址" required style={{ minWidth: 280 }} />
           <input ref={input} type="file" accept={ACCEPT} aria-label="原件" />
           <button type="submit" className="btnp" disabled={busy}>{busy ? "上传中…" : "上传原件"}</button>
         </form>

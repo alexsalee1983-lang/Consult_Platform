@@ -84,8 +84,8 @@ function TermsEditor({ onRun, busy }) {
       <div className="sub">规则漏掉的客户简称、系统名、人名，在这里补充后重跑。补充的词只用于这一次替换，不保存、不进审计。</div>
       {rows.map((r, i) => (
         <div key={i} className="row">
-          <input className="inp" style={{ flex: 1 }} value={r.term} maxLength={100} placeholder="要替换的词" onChange={set(i, "term")} />
-          <select className="inp" value={r.category} onChange={set(i, "category")}>
+          <input aria-label="要替换的词" className="inp" style={{ flex: 1 }} value={r.term} maxLength={100} placeholder="要替换的词" onChange={set(i, "term")} />
+          <select aria-label="类别" className="inp" value={r.category} onChange={set(i, "category")}>
             {DEID_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>

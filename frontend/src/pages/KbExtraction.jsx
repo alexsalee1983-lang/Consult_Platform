@@ -30,7 +30,7 @@ function Question({ q, focus, onDone }) {
       </div>
       <div style={{ whiteSpace: "pre-wrap" }}>{q.question}</div>
       {q.candidate && <pre className="pnl pad" style={{ whiteSpace: "pre-wrap", margin: 0 }} aria-label="候选做法">{q.candidate}</pre>}
-      <textarea className="inp" rows={3} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)}
+      <textarea aria-label="经验做法" className="inp" rows={3} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)}
         placeholder={q.candidate ? "要改就写改后的做法（勿写客户原文）" : "写一句你的经验（勿写客户原文）"} />
       <div className="row" style={{ gap: 6 }}>
         {q.candidate && (

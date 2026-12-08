@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 
 // 四期 B44：知识专家便利性——对照审核、改完即认可、分组成批认可、我的专长。规则以后端 app/kb/expert_ux.py 为准
-const DIFF = { background: "var(--amber-d)", color: "var(--amber)", borderRadius: 2 };
+const DIFF = { background: "var(--amber-d)", color: "var(--amber)", borderRadius: "var(--r-1)" };
 const FLAG = { borderLeft: "3px solid var(--amber)", paddingLeft: 8 };
 
 function Segs({ segs }) {
@@ -80,7 +80,7 @@ export function ReviseBox({ card, onDone }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }} aria-label="改完即认可">
       <span className="sub">直接改正文，交上去即以你的名字认可；原稿留作历史版本。</span>
-      <textarea className="inp" rows={12} value={body} onChange={(e) => setBody(e.target.value)} />
+      <textarea aria-label="正文" className="inp" rows={12} value={body} onChange={(e) => setBody(e.target.value)} />
       {need && (
         <label className="row" style={{ gap: 4 }}>
           <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />

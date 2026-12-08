@@ -145,7 +145,7 @@ function EventForm({ inc, onDone }) {
           </select>
         )}
       </div>
-      <textarea className="inp" style={{ height: 72, padding: 8 }} maxLength={NOTE_MAX} value={f.note}
+      <textarea aria-label="处置说明" className="inp" style={{ height: 72, padding: 8 }} maxLength={NOTE_MAX} value={f.note}
         onChange={set("note")} placeholder="处置说明（只存长度与摘要哈希，不存原文；不要写客户原文和机密级内容）" />
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <button className="btnp" disabled={busy} onClick={submit}>追加处置</button>

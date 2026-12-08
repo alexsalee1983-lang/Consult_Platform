@@ -89,3 +89,55 @@ test("跳转项目的链接对项目代号做 encodeURIComponent", () => {
   }
   assert.deepEqual(bad, [], bad.join("，"));
 });
+
+// —— 第二批：CX15 字号 6 令牌、圆角 2 令牌；CX36 输入框标签；CX22 RelLink；CX12 页头 cap ——
+const FS = { "--fs-1": "28px", "--fs-2": "21px", "--fs-3": "16px", "--fs-4": "14px", "--fs-5": "13px", "--fs-6": "12px" };
+const RADIUS = { "--r-1": "6px", "--r-2": "10px" };
+
+test("theme.css 定义字号 6 个令牌、圆角 2 个令牌，取值按 v1.2 规范", () => {
+  for (const [k, v] of Object.entries({ ...FS, ...RADIUS })) assert.match(THEME, new RegExp(`${k}: *${v}`), `${k} 应为 ${v}`);
+});
+
+test("theme.css 的字号只用 --fs-* 令牌、圆角只用 --r-* 令牌（0 和 50% 除外）", () => {
+  const body = THEME.replace(/:root\s*\{[\s\S]*?\}/g, "");
+  const fs = [...body.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => !/^var\(--fs-[1-6]\)$/.test(v) && v !== "inherit");
+  assert.deepEqual(fs, [], `字号未用令牌：${fs.join("，")}`);
+  const rs = [...body.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim())
+    .filter((v) => !v.split(/\s+/).every((x) => x === "0" || x === "50%" || x === "999px" || /^var\(--r-[12]\)$/.test(x)));
+  assert.deepEqual(rs, [], `圆角未用令牌：${rs.join("，")}`);
+});
+
+test("JSX 内联样式不写字号数值和圆角数值，只引用令牌", () => {
+  const bad = [];
+  for (const { p, s } of FILES.filter(({ p }) => !p.endsWith("Deliverable.jsx"))) {   // 交付件页随 A150 后一并处理
+    for (const m of s.matchAll(/\b(fontSize|borderRadius):\s*([^,}\n]+)/g)) {
+      if (!/var\(--(fs-[1-6]|r-[12])\)/.test(m[2]) && !/^"?(50%|0)"?\s*$/.test(m[2].trim())) bad.push(`${p}：${m[0]}`);
+    }
+  }
+  assert.deepEqual(bad, [], bad.join("，"));
+});
+
+test("输入框、文本框、下拉框都有 aria-label 或包在 <label> 里", () => {
+  const bad = [];
+  // 交付件页待 A150 合并后随 CS15/CS28 一并处理，避免与在途 PR 冲突
+  for (const { p, s } of FILES.filter(({ p }) => !p.endsWith("Deliverable.jsx"))) {
+    for (const m of s.matchAll(/<(input|textarea|select)\b/g)) {
+      const tag = s.slice(m.index, m.index + 600).split(/(?<!=)\/?>/)[0];   // 跳过箭头函数里的 =>
+      if (/type="(hidden|file|checkbox|radio)"/.test(tag) || /aria-label|aria-labelledby|\bid=/.test(tag)) continue;
+      const before = s.slice(Math.max(0, m.index - 300), m.index);
+      const open = before.lastIndexOf("<label"), close = before.lastIndexOf("</label>");
+      if (open > close) continue;
+      bad.push(`${p}:${s.slice(0, m.index).split("\n").length}`);
+    }
+  }
+  assert.deepEqual(bad, [], `缺标签的输入控件：${bad.join("，")}`);
+});
+
+test("跨页链接用 RelLink 胶囊，不再手写“文字 →”链接", () => {
+  assert.match(THEME, /\.rel\s*\{[^}]*border-radius/);
+  const bad = FILES.filter(({ s }) => /<Link\b[^>]*>[^<]*→\s*<\/Link>/.test(s)).map(({ p }) => p);
+  assert.deepEqual(bad, [], `手写箭头链接：${bad.join("，")}`);
+  for (const f of ["Drawer.jsx", "KbHealthOverview.jsx", "Overview.jsx"]) {
+    assert.match(FILES.find(({ p }) => p.split(/[\\/]/).pop() === f).s, /<RelLink\b/, `${f} 未用 RelLink`);
+  }
+});

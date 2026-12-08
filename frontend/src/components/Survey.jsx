@@ -231,7 +231,7 @@ export default function Survey({ code, tier }) {
                     {a.value && <button className="btn sm" onClick={() => setAnswer(q.qid, { value: "" })}>清除</button>}
                   </div>
                 ) : (
-                  <textarea className="inp" rows={3} maxLength={4000} value={a.text || ""} onChange={(e) => setAnswer(q.qid, { text: e.target.value })}
+                  <textarea aria-label="回答" className="inp" rows={3} maxLength={4000} value={a.text || ""} onChange={(e) => setAnswer(q.qid, { text: e.target.value })}
                     placeholder="不写口令、IP、拓扑、个人信息和业务数据样本" />
                 )}
               </div>

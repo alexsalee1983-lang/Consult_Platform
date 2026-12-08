@@ -3,6 +3,7 @@
 import { Link } from "react-router";
 
 export { default as Drawer } from "./Drawer.jsx";
+export { default as RelLink } from "./RelLink.jsx";
 
 // 语义 → 令牌类：绿完成、黄待办、红阻塞或出事、青提示、紫会议节点、灰未开始或已关闭
 export const TONES = { ok: "c-g", warn: "c-a", danger: "c-r", info: "c-c", meeting: "c-c", muted: "c-n" };

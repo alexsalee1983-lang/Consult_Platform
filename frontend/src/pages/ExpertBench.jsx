@@ -26,7 +26,7 @@ function Question({ q, a, onChange }) {
         </span>
       </div>
       {(needValue || (q.kind === "keep" && choice === "no")) && (
-        <input className="inp" style={{ width: "100%", marginTop: 4 }} maxLength={500}
+        <input aria-label="补充说明" className="inp" style={{ width: "100%", marginTop: 4 }} maxLength={500}
           placeholder={q.kind === "keep" ? "为什么不收（选填，勿写客户原文）" : "写上对的（可直接贴）"}
           value={a?.value || ""} onChange={(e) => onChange({ ...a, value: e.target.value })} />
       )}

@@ -37,7 +37,7 @@ export default function D3Facts({ code, tick }) {
   const role = (f) => (roles[f.id] || "").trim();
   const confirmRow = (f) => (
     <>
-      <input className="inp" style={{ width: 150 }} maxLength={32} placeholder="确认人角色" value={roles[f.id] || ""}
+      <input aria-label="确认人角色" className="inp" style={{ width: 150 }} maxLength={32} placeholder="确认人角色" value={roles[f.id] || ""}
         onChange={(e) => setRoles({ ...roles, [f.id]: e.target.value })} />
       <button className="btn sm" disabled={busy || !role(f)} onClick={() => run(() => api.confirmSurveyFact(code, f.id, role(f)))}>确认</button>
     </>

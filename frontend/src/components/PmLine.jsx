@@ -43,7 +43,7 @@ export function Forecast({ plan }) {
         ))}
       </svg>
       <figcaption className="row sub" style={{ flexWrap: "wrap", gap: 12 }}>
-        {LEGEND.map(([c, n]) => <span key={n} className="row" style={{ gap: 4 }}><i style={{ width: 8, height: 8, borderRadius: 4, background: c, display: "inline-block" }} />{n}</span>)}
+        {LEGEND.map(([c, n]) => <span key={n} className="row" style={{ gap: 4 }}><i style={{ width: 8, height: 8, borderRadius: "var(--r-1)", background: c, display: "inline-block" }} />{n}</span>)}
         {plan.blackouts?.length > 0 && <span>已避开客户不可用时段 {plan.blackouts.map((b) => `${b.from}～${b.to}`).join("、")}</span>}
       </figcaption>
     </figure>
@@ -66,7 +66,7 @@ function Weekly({ code }) {
   return (
     <div className="pad" style={{ padding: 0 }}>
       <textarea aria-label="周报正文" value={text} onChange={(e) => setText(e.target.value)} rows={14}
-        style={{ width: "100%", background: "var(--s2)", color: "var(--tx)", border: "1px solid var(--ln2)", borderRadius: 6, padding: 10, font: "inherit", fontSize: 13 }} />
+        style={{ width: "100%", background: "var(--s2)", color: "var(--tx)", border: "1px solid var(--ln2)", borderRadius: "var(--r-1)", padding: 10, font: "inherit", fontSize: "var(--fs-5)" }} />
       <div className="row">
         <button className="btn" type="button" onClick={send}>审好了，导出 Word</button>
         <button className="btn sm" type="button" onClick={() => setText(draft.text)}>恢复平台草稿</button>

@@ -174,8 +174,8 @@ export default function Sidebar() {
           </svg>
         </div>
         <div className="logo-t" style={{ lineHeight: 1.2 }}>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>安全咨询专家平台</div>
-          <div style={{ fontSize: 10, letterSpacing: ".16em", color: "var(--tx3)" }}>ADVISORY · 内部</div>
+          <div style={{ fontWeight: 700, fontSize: "var(--fs-4)" }}>安全咨询专家平台</div>
+          <div style={{ fontSize: "var(--fs-6)", letterSpacing: ".16em", color: "var(--tx3)" }}>ADVISORY · 内部</div>
         </div>
       </Link>
 

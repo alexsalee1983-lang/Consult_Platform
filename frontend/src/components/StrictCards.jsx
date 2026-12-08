@@ -183,7 +183,7 @@ export default function StrictCards({ code, onChange }) {
           <span className="cap">上传摘要卡</span>
           {canDecrypt() ? (
             <div className="row" style={{ flexWrap: "wrap" }}>
-              <input className="inp" type="password" autoComplete="off" placeholder="上传包口令" value={pass}
+              <input aria-label="上传包口令" className="inp" type="password" autoComplete="off" placeholder="上传包口令" value={pass}
                 onChange={(e) => setPass(e.target.value)} style={{ width: 200 }} />
               <button className="btn sm" disabled={busy || !pass} onClick={() => fileRef.current?.click()}>{busy ? "解密中…" : "选择上传包（.cpcard）"}</button>
               <input ref={fileRef} type="file" hidden accept=".cpcard,application/json" onChange={openFile} />
@@ -191,7 +191,7 @@ export default function StrictCards({ code, onChange }) {
           ) : (
             <>
               <div className="sub">当前页面不是 HTTPS，浏览器不能解密上传包。请在现场工具“查看加密包”解密，把显示的内容粘贴到下面。</div>
-              <textarea className="inp" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{"project_code": "...", "cards": [...]}' />
+              <textarea aria-label="解密后的内容" className="inp" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{"project_code": "...", "cards": [...]}' />
               <div className="row"><button className="btn sm" disabled={!pasted.trim()} onClick={readPasted}>读取</button></div>
             </>
           )}

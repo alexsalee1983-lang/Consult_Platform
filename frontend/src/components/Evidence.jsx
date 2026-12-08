@@ -136,14 +136,14 @@ function NoteForm({ code, onSaved, onCancel }) {
         <select className="inp" value={f.kind} onChange={set("kind")} aria-label="类别">
           <option value="interview">访谈纪要</option><option value="observation">现场观察</option>
         </select>
-        <input className="inp" style={{ flex: 1 }} placeholder="标题" value={f.title} onChange={set("title")} maxLength={200} />
+        <input aria-label="标题" className="inp" style={{ flex: 1 }} placeholder="标题" value={f.title} onChange={set("title")} maxLength={200} />
         <input className="inp" type="date" value={f.occurred_on} onChange={set("occurred_on")} aria-label="日期" />
       </div>
       {f.kind === "interview" && (
-        <input className="inp" placeholder="受访者角色（只写角色，如“SOC 负责人”，不写姓名）" value={f.interviewee_role}
+        <input aria-label="受访者角色" className="inp" placeholder="受访者角色（只写角色，如“SOC 负责人”，不写姓名）" value={f.interviewee_role}
           onChange={set("interviewee_role")} maxLength={100} />
       )}
-      <textarea className="inp" rows={6} placeholder="正文。不要写口令、密钥、可利用的漏洞细节、完整 IP 规划和个人信息样本。"
+      <textarea aria-label="正文" className="inp" rows={6} placeholder="正文。不要写口令、密钥、可利用的漏洞细节、完整 IP 规划和个人信息样本。"
         value={f.content} onChange={set("content")} />
       {note && <div className="sub">{note}</div>}
       {error && <div className="err sub">{error.message}</div>}

@@ -124,7 +124,7 @@ function TaskRow({ t, kindName, onReturned, onTrade }) {
       </div>
       {open && (
         <div className="row" style={{ gap: 6, marginTop: 6 }}>
-          <input className="inp" style={{ flex: 1 }} maxLength={200} placeholder="退回意见（交 Agent 重写，勿写客户原文）"
+          <input aria-label="退回意见" className="inp" style={{ flex: 1 }} maxLength={200} placeholder="退回意见（交 Agent 重写，勿写客户原文）"
             value={reason} onChange={(e) => setReason(e.target.value)} />
           <button className="btnp sm" disabled={busy || !reason.trim()} onClick={submit}>确认退回</button>
         </div>
@@ -162,7 +162,7 @@ function DeidWeekly() {
     <section className="pnl pad" aria-label="去标识周汇总" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <div className="sb"><h2 className="h2">去标识周汇总</h2>
         <span className="sub">近 {w.days} 天处置 <b className="mono">{w.total}</b> 件</span></div>
-      <div className="row" role="img" aria-label="处置方式占比" style={{ gap: 0, height: 8, borderRadius: 4, overflow: "hidden" }}>
+      <div className="row" role="img" aria-label="处置方式占比" style={{ gap: 0, height: 8, borderRadius: "var(--r-1)", overflow: "hidden" }}>
         {DEID_PARTS.map(([k, , color]) => w[k] > 0 && <span key={k} style={{ flex: w[k], background: color, height: "100%" }} />)}
       </div>
       <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>

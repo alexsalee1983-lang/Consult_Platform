@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, TIER } from "../api.js";
 import { Loading } from "../components/common.jsx";
-import { PageHeader } from "../components/kit.jsx";
+import { PageHeader, RelLink } from "../components/kit.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
@@ -102,7 +102,7 @@ export default function Overview({ code, focus }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="hero-t">第 {p.week} 周 · {p.phase_name}阶段</div>
           {alone   // 新项目只有项目经理一人时先提示加成员（负责人 2026-11-26）
-            ? <Link to={`${base}/settings`}>先添加项目成员 → 去设置页勾选同事</Link>
+            ? <div><RelLink to={`${base}/settings`}>先添加项目成员，去设置页勾选同事</RelLink></div>
             : <div className="sub">{curGate
               ? <>过关口 {curGate.n}「{curGate.name}」还差 <b style={{ color: "var(--amber)" }}>{left.length} 件事</b> · 下一个里程碑：{p.next_milestone}</>
               : "关口已全部通过"}</div>}
@@ -194,7 +194,7 @@ export default function Overview({ code, focus }) {
           {curGate && (
             <section className="pnl pad" aria-label="下一个关口">
               <div className="cap">下一个关口</div>
-              <div className="hero-t" style={{ fontSize: 15 }}>关口 {curGate.n} · {curGate.name}</div>
+              <div className="hero-t" style={{ fontSize: "var(--fs-3)" }}>关口 {curGate.n} · {curGate.name}</div>
               <div className="sub">{left.length ? `还差 ${left.length} 件` : "要人做的事都已办完，等待过关"} · 下一个里程碑：{p.next_milestone}</div>
               <ul className="lst" style={{ gap: 4, marginTop: 8 }}>
                 {left.map((r) => (

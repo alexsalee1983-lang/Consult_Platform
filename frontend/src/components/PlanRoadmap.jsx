@@ -15,7 +15,7 @@ function Gantt({ rm }) {
       <div className="row" style={{ gap: 12 }}>
         {rm.phases.map((p) => (
           <span key={p.name} className="sub">
-            <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: PHASE_COLOR[p.name], marginRight: 4 }} />
+            <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "var(--r-1)", background: PHASE_COLOR[p.name], marginRight: 4 }} />
             {p.name}（第 {p.start}～{p.end} 月）{p.count} 项
           </span>
         ))}
@@ -27,10 +27,10 @@ function Gantt({ rm }) {
             <span className="sub" title={b.title} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: bad ? "var(--crim)" : undefined }}>
               <span className="mono">{b.id}</span> {b.title}
             </span>
-            <div style={{ position: "relative", height: 14, background: "var(--s2)", borderRadius: 3 }}>
+            <div style={{ position: "relative", height: 14, background: "var(--s2)", borderRadius: "var(--r-1)" }}>
               <div title={`第 ${b.start}～${b.end} 月 · 追溯 ${b.trace.join("、") || "—"}`}
                 style={{ position: "absolute", left: pct(b.start), width: `${((b.end - b.start + 1) / total) * 100}%`, top: 0, bottom: 0,
-                  background: PHASE_COLOR[b.phase], borderRadius: 3, outline: bad ? "2px solid var(--crim)" : "none" }} />
+                  background: PHASE_COLOR[b.phase], borderRadius: "var(--r-1)", outline: bad ? "2px solid var(--crim)" : "none" }} />
             </div>
           </div>
         );

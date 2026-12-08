@@ -97,7 +97,7 @@ export function RequireKnowledge({ children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">只有知识专家、知识管理员能使用这个页面</h1>
-      <div className="sub" style={{ fontSize: 13 }}>顾问可以在“投料箱”提交资料，在“顾问对话”里问公司知识（答案带依据原文卡）。</div>
+      <div className="sub" style={{ fontSize: "var(--fs-5)" }}>顾问可以在“投料箱”提交资料，在“顾问对话”里问公司知识（答案带依据原文卡）。</div>
     </section>
   );
 }
@@ -109,7 +109,7 @@ export function RequireLead({ children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">只有咨询业务负责人能使用这个页面</h1>
-      <div className="sub" style={{ fontSize: 13 }}>客户要求的提前删除由项目经理在项目的“设置”页（验收与保留期）发起，设置页只有项目经理能看到。</div>
+      <div className="sub" style={{ fontSize: "var(--fs-5)" }}>客户要求的提前删除由项目经理在项目的“设置”页（验收与保留期）发起，设置页只有项目经理能看到。</div>
     </section>
   );
 }
@@ -120,7 +120,7 @@ export function RequireSysAdmin({ children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">只有系统管理员能管理账号和角色</h1>
-      <div className="sub" style={{ fontSize: 13 }}>需要开通账号、调整角色或重置口令，请联系系统管理员。</div>
+      <div className="sub" style={{ fontSize: "var(--fs-5)" }}>需要开通账号、调整角色或重置口令，请联系系统管理员。</div>
     </section>
   );
 }
@@ -131,7 +131,7 @@ export function RequireAuditor({ children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">只有安全审计员能查看审计日志</h1>
-      <div className="sub" style={{ fontSize: 13 }}>审计员由单独任命，在服务器上授予。</div>
+      <div className="sub" style={{ fontSize: "var(--fs-5)" }}>审计员由单独任命，在服务器上授予。</div>
     </section>
   );
 }
@@ -145,7 +145,7 @@ export function RequireBusiness({ children }) {
   if (isAuditor(user) && pathname === "/my-tasks") return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">我的任务</h1>
-      <div className="sub" style={{ fontSize: 13 }}>
+      <div className="sub" style={{ fontSize: "var(--fs-5)" }}>
         这个角色看不到本页（《平台整体设计总成》2.1 左栏按角色）。安全审计员不承接业务任务，审计事项在“审计日志”里查看。
         {" "}<Link to="/audit">去审计日志</Link>
       </div>
@@ -155,7 +155,7 @@ export function RequireBusiness({ children }) {
   return (
     <section className="pnl pad" aria-label="无业务权限">
       <h1 className="h1">没有业务数据访问权限</h1>
-      <div className="sub" style={{ fontSize: 13 }}>
+      <div className="sub" style={{ fontSize: "var(--fs-5)" }}>
         {roles
           ? `你的账号是${roles}。按三权分立要求，系统管理员和安全审计员看不到项目、对话等业务数据。`
           : "你的账号还没有分配角色，请联系系统管理员。"}

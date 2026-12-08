@@ -39,7 +39,7 @@ function ItemRow({ it, big, locked, onMark }) {
   const [val, setVal] = useState(it.value || "");
   const shown = it.result === "change" ? it.value : it.suggested;
   return (
-    <li data-item={it.id} style={{ display: "grid", gridTemplateColumns: "90px 1fr auto", gap: 10, alignItems: "start", fontSize: big ? 17 : undefined }}>
+    <li data-item={it.id} style={{ display: "grid", gridTemplateColumns: "90px 1fr auto", gap: 10, alignItems: "start", fontSize: big ? "var(--fs-3)" : undefined }}>
       <span className="chip c-n">{it.category} {it.category_name}</span>
       <div>
         <b>{it.label}</b>{it.draft && <> <StatusChip tone="meeting" title="Agent 从纪要预填，点一次即核对">◆ 待核对</StatusChip></>}
