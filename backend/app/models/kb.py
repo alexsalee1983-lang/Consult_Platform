@@ -280,6 +280,8 @@ class KbUpload(KbBase):
     # 来源项目代号（知识区迁移 k0009，二期 P16）：项目沉淀投料时由项目成员选填，删除确认页据此预填经验回流投料编号；
     # 主库与知识区分库，不建外键；投料列表、详情不返回
     source_project: Mapped[str] = mapped_column(String(32), default="", index=True)
+    # 六期 #922（知识区迁移 k0030，决定 10）：投料人勾了“我觉得可以推荐为黄金样例”；只作参考，B61 自动提名时由 Agent 核对
+    golden_hint: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class KbDeidReport(KbBase):

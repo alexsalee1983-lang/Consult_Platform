@@ -174,7 +174,7 @@ def sign_slots(ref_id: int, body: SlotSignIn, db: Session = Depends(get_db), use
 @router.post("/signoff/domains", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT))])
 def review_domains(body: DomainReviewIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     items = [x.model_dump(exclude_none=True) for x in body.items]
-    return _signoff(lambda: expert_signoff.review_domains(db, user, items))
+    return _signoff(lambda: expert_signoff.review_domains(db, user, items, experts=_experts(db)))
 
 
 # ---- 六期 B61：黄金样例自动提名（app/kb/golden_nominate.py）：知识管理员、知识专家看；只有知识专家能认可 ----
