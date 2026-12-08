@@ -92,13 +92,16 @@ test("A88 运行与审计：审计员只有审计页签，知识专家只有运�
   expect(texts(c, "ul a")).toEqual(["报告疑似投毒", "来源与采集"]);
 });
 
-test("A88 左栏：所有角色有设置入口，账户分组和规划与规则移走", async () => {
+test("A88/A139 左栏：所有角色从底部账户区进个人设置，左栏导航里不再单列设置、修改口令、规划与规则", async () => {
   for (const r of [["consultant"], ["consultant", "project_lead"], ["sys_admin"], ["security_auditor"]]) {
     roles = r;
     const c = await render(<Sidebar />);
     const ls = [...c.querySelectorAll("nav a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(ls.some(([t, h]) => t.includes("设置") && h === "/settings")).toBe(true);
+    expect(ls.some(([t, h]) => t.includes("设置") || h === "/settings")).toBe(false);
     expect(ls.some(([t]) => /修改口令|规划与规则/.test(t))).toBe(false);
+    await act(async () => c.querySelector('[aria-label="账户"] button[aria-haspopup]').click());
+    const menu = [...c.querySelectorAll('[role="menu"][aria-label="账户菜单"] a')].map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(menu.some(([t, h]) => t.includes("个人设置") && h === "/settings")).toBe(true);
     act(() => root.unmount()); el.remove(); root = el = null;
   }
 });
