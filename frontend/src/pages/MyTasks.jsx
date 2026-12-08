@@ -43,7 +43,7 @@ function KnowCard({ card }) {
 
 // #791（总成 2.3、知识中心 v3.2 4.3、示意 27 d:trade）：专家本周工时排满，负责人就地取舍，办完重算收卡
 const TRADE = [["add", "加人：临时借调其他专家"], ["delay", "延期：在办项目推迟用到这些知识"],
-  ["drop", "放弃该章：写稿处标“把握不大”"]];
+  ["drop", "放弃该章：写稿处标“勉强”"]];
 function TradeDrawer({ t, onClose, onDone }) {
   const [choice, setChoice] = useState("delay");
   const [busy, setBusy] = useState(false);
@@ -70,7 +70,7 @@ function TradeDrawer({ t, onClose, onDone }) {
           <input type="radio" name="trade" value={k} checked={choice === k} onChange={() => setChoice(k)} /> {label}
         </label>
       ))}
-      <div className="sub">选项的落实（借调、改计划、标“把握不大”）在对应页面办；这里只记下决定，本周不再提醒。</div>
+      <div className="sub">选项的落实（借调、改计划、标“勉强”）在对应页面办；这里只记下决定，本周不再提醒。</div>
       <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy} onClick={submit}>确定</button></div>
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>

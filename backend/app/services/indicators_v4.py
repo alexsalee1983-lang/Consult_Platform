@@ -162,7 +162,7 @@ def writable_grids(rates: Mapping[str, tuple[float | None, int]]) -> list[dict[s
         value, chapters = rates.get(g["key"], (None, 0))
         target = goal.get(g["key"])
         if value is None:
-            status, label = "na", "需求未定义"
+            status, label = "na", "未定义"
         elif target is None:
             status, label = "uncalibrated", "未校准"
         else:

@@ -258,7 +258,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
         </div>
         <h2 className="h1" style={{ fontSize: 24 }}>{s.title}</h2>
         {mark?.weakRefs.length > 0 && (
-          <div className="sub" aria-label="把握不大的引用">把握不大的引用：{mark.weakRefs.map((x) => (
+          <div className="sub" aria-label="勉强的引用">勉强的引用：{mark.weakRefs.map((x) => (
             <span key={x.ref} className="chip c-a mono" style={{ marginRight: 6 }} title={x.why}>{x.ref} · {x.why}</span>
           ))}</div>
         )}

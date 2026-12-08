@@ -95,7 +95,7 @@ def _kb_chapters(db: Session, project: Project, dcode: str = DCODE) -> dict[int,
 
 
 def _skeleton(title: str, slots: list[dict]) -> str:
-    lines = [f"## {title}（骨架：本章知识把握不大，按要点由顾问补写）"]
+    lines = [f"## {title}（骨架：本章知识勉强，按要点由顾问补写）"]
     for s in slots:
         mark = "可写，按知识起草" if s["state"] == "ok" else "待顾问补写（知识勉强，核对后再写结论）"
         lines.append(f"### {s['slot']}（{s.get('layer', '')}）\n\n- {mark}")
@@ -158,7 +158,7 @@ def workpage(db: Session, project: Project) -> dict[str, Any]:
         Confirmation.kind == gap_judgement.EVIDENCE_KIND)) or 0
     add("evidence_cards", "证据不足卡待处理", cards)
     add("stale", "D4 需更新的章", sum(s["stale"] for s in sections), seqs=[s["seq"] for s in sections if s["stale"]])
-    add("kb_blocked", "知识⛔不能写的章（补齐知识或由项目经理写理由驳回）", sum(s["mode"] == "blocked" for s in sections),
+    add("kb_blocked", "知识不能写的章（补齐知识或由项目经理写理由驳回）", sum(s["mode"] == "blocked" for s in sections),
         seqs=[s["seq"] for s in sections if s["mode"] == "blocked"])
     add("kb_weak", "知识勉强的章只出骨架，待你补写", sum(s["mode"] == "skeleton" for s in sections),
         seqs=[s["seq"] for s in sections if s["mode"] == "skeleton"])

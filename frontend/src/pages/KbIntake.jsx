@@ -59,7 +59,7 @@ function Wanted({ rows, selected, onPick }) {
   return (
     <section className="pnl pad" aria-label="现在最缺">
       <h2 className="h2">现在最缺</h2>
-      <div className="sub">来自健康总览里写不了的格子，最多 3 条。</div>
+      <div className="sub">来自健康总览里不能写的格子，最多 3 条。</div>
       <ul className="lst">
         {shown.map((w) => (
           <li key={w.id} className="sb">

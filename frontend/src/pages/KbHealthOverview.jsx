@@ -210,8 +210,8 @@ export default function KbHealthOverview({ fill = false }) {
           <Filters d={d} q={q} set={update} />
           {d.mock && <span className="chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
         </div>
-        <div className="sub">近期可写率（按近期 {d.recent?.projects ?? 0} 个项目、{d.recent?.opportunities ?? 0} 个商机各自的行业与地域计算）</div>
-        <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="近期可写率">
+        <div className="sub">可写率（按近期 {d.recent?.projects ?? 0} 个项目、{d.recent?.opportunities ?? 0} 个业务机会各自的行业与地域计算）</div>
+        <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="可写率">
           <span className="kpi-v" style={{ fontSize: 40, color: tone ? `var(--${tone})` : undefined }}>
             {d.recent_writable_rate == null ? "—" : `${d.recent_writable_rate}%`}</span>
           <span style={{ color: "var(--tx2)" }}>{trendText(d.trend)}</span>
@@ -252,9 +252,9 @@ export default function KbHealthOverview({ fill = false }) {
         </div>
         <div className="row sub" style={{ gap: 10, flexWrap: "wrap" }} aria-label="图例">
           <span className="legend hc-g">可写</span>
-          <span className="legend hc-o">勉强能写</span>
+          <span className="legend hc-o">勉强</span>
           <span className="legend hc-r hc-x">不能写</span>
-          <span className="legend hc-n">需求未定义 {undefinedCells} 格</span>
+          <span className="legend hc-n">未定义 {undefinedCells} 格</span>
           <span>· 大字 = 可写章节 / 影响章节，角标 = 原因（没有 / 过时 / 不可信 / 找不到）；格内不打分，百分比只在行头与顶部汇总</span>
           <span>· 当前筛选：{a.industry || "近期涉及"} · {a.region || "近期涉及"} · {a.product || "全部"}</span>
         </div>
