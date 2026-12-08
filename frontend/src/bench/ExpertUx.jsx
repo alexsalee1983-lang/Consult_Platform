@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { Loading } from "../components/common.jsx";
 
 // 四期 B44：知识专家便利性——对照审核、改完即认可、分组成批认可、我的专长。规则以后端 app/kb/expert_ux.py 为准
 const DIFF = { background: "var(--amber-d)", color: "var(--amber)", borderRadius: 2 };
@@ -16,7 +17,7 @@ export function ComparePanel({ versionId }) {
   const [err, setErr] = useState("");
   useEffect(() => { api.benchCompare(versionId).then(setD).catch((e) => setErr(e.message)); }, [versionId]);
   if (err) return <div className="err" role="alert">{err}</div>;
-  if (!d) return <div className="sub">对照加载中…</div>;
+  if (!d) return <Loading inline what="对照" />;
   const a = d.agent;
   return (
     <div className="pnl pad" style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 8 }} aria-label="对照审核">
@@ -105,7 +106,7 @@ export function GroupView({ onChanged }) {
   }).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   if (err) return <section className="pnl pad err" role="alert">{err}</section>;
-  if (!d) return <section className="pnl pad sub">加载中…</section>;
+  if (!d) return <Loading />;
   const approve = async (g) => {
     const ids = g.items.filter((i) => picked[i.version_id]).map((i) => i.version_id);
     setMsg("");
@@ -120,7 +121,7 @@ export function GroupView({ onChanged }) {
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div className="sub">按产品与章节分组，补缺口更急的在前（认可后能补上的知识健康缺口，按紧迫度 ÷ 工时）。近期可写率 {d.writable_rate == null ? "暂无" : `${d.writable_rate}%`}。有存疑的不能成批认可，请在“逐条看”里处理。</div>
+      <div className="sub">按产品与章节分组，补缺口更急的在前（认可后能补上的知识健康缺口，按紧迫度 ÷ 工时）。可写率 {d.writable_rate == null ? "暂无" : `${d.writable_rate}%`}。有存疑的不能成批认可，请在“逐条看”里处理。</div>
       {msg && <div className="sub" role="status">{msg}</div>}
       {!d.groups.length && <section className="pnl pad sub">没有要你认可的。</section>}
       {d.groups.map((g) => {

@@ -35,6 +35,7 @@ from . import demand_discovery, meta
 RULES_FILE = Path("knowledge") / "controls" / "health_rules_v1.yaml"
 STATES = ("ok", "weak", "missing")                       # 好 → 差
 REASONS = {"none": "没有", "stale": "过时", "untrusted": "不可信"}
+PAGE_REASON = {"none": "missing", "stale": "stale", "untrusted": "untrusted"}   # 页面键（frontend/src/kbHealth.js REASONS）
 CHAPTER = ("writable", "weak", "blocked", "grey")
 LABEL = {"ok": "可用", "weak": "勉强", "missing": "缺", "writable": "可写", "blocked": "不能写", "grey": "需求未定义"}
 FILL = {"依据": "采集", "方法": "Agent 起草", "实践": "专家 / 投料箱"}
@@ -301,7 +302,11 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
     cells = {}
     for dom, rows in by_domain.items():
         n = {s: sum(r["state"] == s for r in rows) for s in STATES}
-        cells[dom] = {"status": chapter_status(rows), **n, "chapters": ch_by_domain.get(dom, {})}
+        why: dict[str, int] = {}                          # A137 角标：未可用槽位的原因计数（none / stale / untrusted）
+        for r in rows:
+            for x in r["reasons"] if r["state"] != "ok" else ():
+                why[x] = why.get(x, 0) + 1
+        cells[dom] = {"status": chapter_status(rows), **n, "chapters": ch_by_domain.get(dom, {}), "reasons": why}
     return {"product": demand.product, "industry": industry, "jurisdiction": jurisdiction,
             "chapters": len(chapters), "defined": len(defined), "writable": ok,
             "rate": round(100 * ok / len(defined)) if defined else None,
@@ -457,7 +462,9 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
                 continue
             heat[p][d.key] = {"status": max((c["status"] for c in cs), key=CHAPTER[:3].index),
                               **{s: sum(c[s] for c in cs) for s in STATES},
-                              "chapters": {k: max(c["chapters"].get(k, 0) for c in cs) for k in CHAPTER[:3]}}
+                              "chapters": {k: max(c["chapters"].get(k, 0) for c in cs) for k in CHAPTER[:3]},
+                              "reasons": {k: max(c["reasons"].get(k, 0) for c in cs)
+                                          for k in REASONS if any(c["reasons"].get(k) for c in cs)}}
     fab = _fabricated(db, eng.rules.recent_days)
     basis_rate = round(100 * basis_ok / basis_all) if basis_all else None
     banners = []
@@ -485,7 +492,8 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
             "filters": _filters(eng, recent),
             "applied": {"industry": industry or "近期涉及", "region": region_name(region) if region else "近期涉及",
                         "product": product.upper() if product else "全部"},
-            "cells": [{"product": p, "domains": {k: _chapter_counts(v) for k, v in heat[p].items()}} for p in prods]}
+            "cells": [{"product": p, "rate": r["rate"], "domains": {k: _chapter_counts(v) for k, v in heat[p].items()}}
+                      for p, r in zip(prods, rows, strict=True)]}
 
 
 def region_code(region: str | None) -> str | None:
@@ -512,7 +520,9 @@ def _chapter_counts(h: Mapping[str, Any]) -> dict[str, int]:
     if h.get("status") == "grey":
         return {"undefined": 1}
     ch = h.get("chapters") or {}
-    return {"writable": ch.get("writable", 0), "weak": ch.get("weak", 0), "blocked": ch.get("blocked", 0)}
+    why = h.get("reasons") or {}
+    return {"writable": ch.get("writable", 0), "weak": ch.get("weak", 0), "blocked": ch.get("blocked", 0),
+            "reasons": {PAGE_REASON[k]: why[k] for k in REASONS if why.get(k)}}
 
 
 def _page_trend(trend: Mapping[str, Any]) -> dict[str, Any]:
@@ -660,8 +670,9 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], float, bool]], fra
     def add(key: str, layer: str, product: str, ch: Mapping[str, Any], ctx: tuple[str, str, str], w: float,
             recent: bool, what: str) -> None:
         g = acc.setdefault(key, {"key": key, "layer": layer, "products": set(), "chapters": {}, "contexts": {},
-                                 "projects": 0, "what": set()})
+                                 "projects": 0, "what": set(), "red": False})
         g["products"].add(product)
+        g["red"] = g["red"] or ch["status"] == "blocked"      # 六期 B50：有不能写的章节（红格）
         sev = rules.severity["blocked" if ch["status"] == "blocked" else "weak"]
         cid = f"{product}:{ch['chapter']}"
         g["chapters"][cid] = max(g["chapters"].get(cid, 0.0), sev)
@@ -694,7 +705,7 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], float, bool]], fra
         out.append({"key": g["key"], "layer": g["layer"], "products": sorted(g["products"]),
                     "chapters": sorted(g["chapters"])[:MAX_LIST], "what": sorted(g["what"])[:MAX_LIST],
                     "gap": gap, "demand": round(demand, 2), "projects": g["projects"], "urgency": round(urgency, 2),
-                    "hours": hours, "sort": round(urgency / hours, 2)})
+                    "hours": hours, "sort": round(urgency / hours, 2), "red": g["red"]})
     out.sort(key=lambda g: (-g["sort"], g["key"]))
     return out, seen
 

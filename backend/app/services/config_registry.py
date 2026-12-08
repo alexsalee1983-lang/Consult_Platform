@@ -48,6 +48,60 @@ RUNTIME: dict[str, bool] = {
     "agent_history_chars": False, "backup_keep_days": False, "inactive_account_days": False,
 }
 
+# 运行层配置项的中文名、说明、取值范围（#969 AD20：页面主显中文名，键名放悬停；新增运行层键必须在这里登记）
+_M = "模型名，须在网关可用模型里"
+_B = "是 / 否"
+_P = "0～1，比例"
+_H = "小时，≥0"
+_D = "交付件代号，逗号分隔"
+RUNTIME_META: dict[str, tuple[str, str, str]] = {
+    "llm_model_reasoning": ("推理档模型", "评审、仲裁等需要深推理的调用", _M),
+    "llm_model_standard": ("标准档模型", "起草、对话等日常调用", _M),
+    "llm_model_light": ("轻量档模型", "分类、摘要等轻量调用", _M),
+    "llm_model_tools": ("工具调用模型", "对话里自主调用工具时用；留空同标准档", _M),
+    "embed_model": ("向量模型", "知识检索的向量化；更换后须重建索引并重新校准门槛", _M),
+    "rerank_model": ("重排模型", "检索结果重排；更换后须重新校准重排门槛", _M),
+    "llm_model_catalog": ("模型目录", "按目录选首选和备选模型；留空按上面三档单模型调用", "文件路径或 JSON；可留空"),
+    "kb_src_auto_publish": ("依据原文自动发布", "核验通过的法规标准原文由平台自动发布并按比例抽检", _B),
+    "kb_agent_auto_publish": ("知识条目自动发布", "程序规则和知识审核 Agent 全部通过的条目自动发布并抽检", _B),
+    "kb_prereview_auto_publish": ("初审类条目自动发布", "四类只出初审意见的条目按第二级自动发布；须负责人同意后打开", _B),
+    "auto_flow": ("交付流程自动推进", "自动发起交付链、自动评审、门禁通过自动提交签署", _B),
+    "auto_submit_deliverables": ("门禁通过自动提交签署的交付件", "不在其中的由顾问看过问题后提交", _D),
+    "sign_separation_exempt": ("写签分离豁免的交付件", "对内件，起草人也能签；其余对客户交付件阻断", _D),
+    "merged_sign_deliverables": ("核对与签署合并的交付件", "门禁零问题时项目经理可批量签", _D),
+    "revise_max_rounds": ("一键修订最多轮数", "机械问题自动修订的轮数上限，超出转人工", "整数，≥0，轮"),
+    "kb_vector_min_similarity": ("检索向量相似度下限", "只有向量命中的结果低于此值丢弃", _P),
+    "kb_basis_min_similarity": ("依据查询相似度下限", "未启用重排时的依据查询门槛", _P),
+    "kb_basis_min_rerank": ("依据查询重排分下限", "启用重排时的依据查询门槛", _P),
+    "kb_search_min_rerank": ("普通检索重排分下限", "只挡掉趋近 0 分的无关结果", _P),
+    "kb_rerank_candidates": ("重排候选数", "送去重排的候选片段个数，越大越慢", "整数，≥1，个"),
+    "kb_citation_gate": ("引用校验拦截提交", "引用的文件和条款在库里找不到依据原文时不能提交审核；关掉只标待核", _B),
+    "kb_single_reviewer_public": ("公开资料单人发布", "公开资料版本可由同时持有专家和管理员角色的作者本人完成两项审核", _B),
+    "kb_sample_rate_src": ("依据原文抽检比例", "自动发布的依据原文按此比例抽检", _P),
+    "kb_sample_rate_src_partial": ("部分条款被退回的原文抽检比例", "有条款被机密级检测退回的原文按此比例抽检", _P),
+    "kb_sample_fail_max": ("抽检不通过率上限", "最近 20 次抽检不通过率超过时暂停自动发布", _P),
+    "kb_sample_rate_agent": ("知识条目抽检比例", "自动发布的知识条目按此比例抽检", _P),
+    "calibration_kappa_ok": ("专家校准一致性达标线", "一致性系数达到此值的类别放宽抽检", "0～1"),
+    "calibration_kappa_low": ("专家校准一致性下限", "一致性系数低于此值的类别加严抽检", "0～1"),
+    "calibration_min_pairs": ("专家校准最少配对数", "配对数够了才按一致性调整抽检比例", "整数，≥1，对"),
+    "calibration_relax": ("抽检放宽倍数", "达标类别的抽检比例乘以此值", "0～1，倍"),
+    "calibration_tighten": ("抽检加严倍数", "低于下限类别的抽检比例乘以此值（封顶 100%）", "≥1，倍"),
+    "kb_candidate_shadow": ("候选条目影子运行", "候选条目先只记录不生效，观察期后再转正", _B),
+    "kb_candidate_days": ("候选条目观察天数", "影子运行的观察期", "整数，≥0，天"),
+    "kb_eval_min_accuracy": ("知识库对比评测达标线", "用知识库后的准确率低于此值视为未达标", _P),
+    "kb_eval_gate": ("评测未达标暂停自动发布", "最近一次对比评测未达标时暂停两级自动发布", _B),
+    "auto_run_quiet_hours": ("自动发起交付链静默时长", "最近一条证据之后这么久没有新证据才自动发起", _H),
+    "auto_review_idle_hours": ("自动评审静默时长", "顾问最后一次修改之后这么久没再改才自动评审", _H),
+    "judgment_capture": ("判断数据埋点", "记录顾问改稿幅度和确认卡选择（只记计数和类别）", _B),
+    "llm_tool_calling": ("对话自主调用工具", "关掉时退回提问前检索注入", _B),
+    "llm_tool_max_rounds": ("工具调用最多轮数", "每次提问最多几轮工具调用", "整数，≥0，轮"),
+    "llm_tool_max_calls": ("工具调用最多次数", "每次提问最多执行几次工具调用", "整数，≥0，次"),
+    "agent_history_chars": ("对话历史字数上限", "多轮对话随请求带上的历史消息总字数", "整数，≥0，字"),
+    "backup_keep_days": ("备份保留天数", "超过的备份自动删除；删除记录据此写明副本最迟清除日", "整数，≥1，天"),
+    "inactive_account_days": ("长期未登录停用天数", "超过这么多天没登录的账号每天自动停用；0 为关闭", "整数，≥0，天"),
+}
+
+META_FIELDS = ("label", "desc", "range")
 METHOD_DIRS = ("products", "modules", "industries")
 
 
@@ -121,7 +175,8 @@ def _runtime(db: Session | None = None) -> list[dict]:
 
     s = get_settings()
     over = runtime_config.overridden_keys()
-    return [{"key": k, "value": getattr(s, k), "source": PAGE if k in over else ENV, "confirm": c}
+    return [{"key": k, "value": getattr(s, k), "source": PAGE if k in over else ENV, "confirm": c,
+             "label": RUNTIME_META[k][0], "desc": RUNTIME_META[k][1], "range": RUNTIME_META[k][2]}
             for k, c in RUNTIME.items()]
 
 
@@ -134,7 +189,8 @@ def build(db: Session | None = None) -> dict:
     layers = []
     for key, name, fn in LAYERS:
         items = fn(db)
-        layers.append({"key": key, "name": name, "sha": _sha(items), "items": items})
+        bare = [{k: v for k, v in i.items() if k not in META_FIELDS} for i in items]   # 说明文字不进哈希
+        layers.append({"key": key, "name": name, "sha": _sha(bare), "items": items})
     return {"sha": _sha({x["key"]: x["sha"] for x in layers}), "layers": layers}
 
 

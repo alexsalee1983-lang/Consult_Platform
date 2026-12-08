@@ -1,0 +1,152 @@
+// 六期 A172（#989）：54-v4 示意稿自检（overlay54v4.js st54 的 122 条断言）里适用于真实页面的部分转成前端测试。
+// 只转真实页面已有的：禁用词扫描、顾问界面不显示节点编号、各角色可见页 / 无权限页、一数一源、旧路由改道。
+// 示意稿独有的演示数据断言（批次号、卡片时长、演示项目 MFG-C 等）不转。接口一律打桩，只用虚拟客户。
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter, useLocation } from "react-router";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { BANNED_TERMS } from "./v4Terms.js";
+
+const stub = {};   // 未填的接口一直挂起（页面停在加载中，不影响断言）
+vi.mock("./api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+}));
+
+const { default: App } = await import("./App.jsx");
+const { AuthProvider } = await import("./auth.jsx");
+const { chainSteps, cockpitTodos, boxTodos } = await import("./cockpit/view.js");
+const { actionableCount, filterTasks } = await import("./tasks/view.js");
+const { kbLineText, tradeoffText } = await import("./kbWritable.js");
+const { CELL_STATES } = await import("./kbHealth.js");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);
+
+const SRC = dirname(fileURLToPath(import.meta.url));
+function sources(dir = SRC) {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    if (statSync(p).isDirectory()) return sources(p);
+    return /\.jsx?$/.test(f) && !/\.test\./.test(f) && f !== "v4Terms.js" ? [p] : [];
+  });
+}
+// 去掉注释（块注释、JSX 注释、行注释；“http://”这类前面是冒号的不算），只留界面会显示的字符串与 JSX 文本
+const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+const FILES = sources().map((p) => [relative(SRC, p).replace(/\\/g, "/"), code(readFileSync(p, "utf8"))]);
+
+describe("F34 禁用词（清单 v4Terms.js，由线 2 维护）", () => {
+  test("界面源码（注释除外）不出现 v4 禁用词", () => {
+    const hits = FILES.flatMap(([f, s]) => s.split("\n").map((l, i) => [f, i + 1, l.match(BANNED_TERMS)?.[0]]).filter((x) => x[2]));
+    expect(hits.map((x) => x.join(":"))).toEqual([]);
+  });
+  test("清单与示意稿 BAN54 一致", () => {
+    for (const w of ["近期可写率", "商机", "⛔", "够写", "有短板", "把握不大", "够不够"]) expect(BANNED_TERMS.test(w), w).toBe(true);
+    expect(BANNED_TERMS.test("可写率 62%")).toBe(false);
+  });
+  test("热力图三态与章节标识用 v4 口径：可写 / 勉强 / 不能写", () => {
+    expect(CELL_STATES.blocked.label).toBe("不能写");
+    for (const s of Object.values(CELL_STATES)) expect(s.short + s.label).not.toMatch(BANNED_TERMS);
+    const t = tradeoffText({ writable_rate: 33, need_by: "2027-02-01", tradeoff: { blocked: 1, expected_by: null } });
+    expect(t).toBe("可写率 33% · 1 章不能写 · 补齐日期未排");
+  });
+});
+
+describe("顾问界面不显示节点编号", () => {
+  test("页头小标题（cap）不带 ①～㉑ 节点编号", () => {
+    const hits = FILES.flatMap(([f, s]) => [...s.matchAll(/\bcap=["{`]([^"}`]*)/g)].filter((m) => /[①-⑳㉑-㉟]/.test(m[1])).map((m) => `${f}: ${m[1]}`));
+    expect(hits).toEqual([]);
+  });
+});
+
+// ---------- 各角色可见页 / 无权限页（F32、P16、P20、P21、P23） ----------
+const ROLES = {
+  gw: ["consultant"], ld: ["project_lead"], ex: ["knowledge_expert"], km: ["knowledge_admin"],
+  sa: ["sys_admin"], au: ["security_auditor"],
+};
+let where = "";
+function Probe() { where = useLocation().pathname + useLocation().search; return null; }
+let root, el;
+async function open(role, path) {
+  stub.me = async () => ({ username: `u-${role}`, display_name: "虚拟用户", roles: ROLES[role], csrf_token: "t" });
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => {
+    root = createRoot(el);
+    root.render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /><Probe /></AuthProvider></MemoryRouter>);
+  });
+  await act(async () => {});
+  return el;
+}
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = null; for (const k in stub) delete stub[k]; });
+const denied = (c) => !!c.querySelector('main [aria-label="无权限"], main [aria-label="无业务权限"]');
+
+// [角色, 地址, 能否看]：业务页只给业务角色；负责人页只给业务负责人；知识审核只给知识专家、知识管理员
+const MATRIX = [
+  ["gw", "/my-tasks", true], ["gw", "/projects", true], ["gw", "/kb/health", true], ["gw", "/kb/intake", true],
+  ["gw", "/portfolio", false], ["gw", "/deletions", false], ["gw", "/indicators", false], ["gw", "/quality-incidents", false],
+  ["gw", "/settings/rules", true], ["gw", "/kb/review", false], ["gw", "/audit", false], ["gw", "/admin/users", false],
+  ["ld", "/portfolio", true], ["ld", "/deletions", true], ["ld", "/indicators", true], ["ld", "/quality-incidents", true],
+  ["ld", "/settings/rules", true], ["ld", "/kb/health", true], ["ld", "/audit", false], ["ld", "/admin/users", false],
+  ["ex", "/kb/review", true], ["ex", "/kb/sources", true], ["ex", "/kb/health", true], ["ex", "/portfolio", false],
+  ["km", "/kb/review", true], ["km", "/kb/signoff", true], ["km", "/deletions", false],
+  ["sa", "/my-tasks", false], ["sa", "/kb/health", false], ["sa", "/projects", false], ["sa", "/admin/users", true], ["sa", "/audit", false],
+  ["au", "/my-tasks", false], ["au", "/kb/health", false], ["au", "/projects", false], ["au", "/audit", true], ["au", "/admin/users", false],
+];
+describe("各角色可见页 / 无权限页", () => {
+  test.each(MATRIX)("%s 打开 %s：能看 %s", async (role, path, ok) => {
+    const c = await open(role, path);
+    expect(where).toBe(path);
+    expect(denied(c)).toBe(!ok);
+  });
+  test.each([["gw", "/my-tasks"], ["ld", "/my-tasks"], ["ex", "/my-tasks"], ["sa", "/admin/users"], ["au", "/audit"]])(
+    "%s 登录首页去 %s", async (role, home) => {
+      await open(role, "/");
+      expect(where).toBe(home);
+    });
+});
+
+// #913 已下线旧跳转路由：旧入口不再逐个改道，统一落回首页（仍不留死链）。
+describe("旧路由改道（F01/F02 旧入口不留死链）", () => {
+  test.each([
+    ["/workbench", "/my-tasks"], ["/kb/search", "/my-tasks"], ["/kb/map", "/my-tasks"],
+    ["/kb/readiness", "/my-tasks"], ["/kb/usage", "/my-tasks"], ["/no-such-page", "/my-tasks"],
+  ])("%s → %s", async (from, to) => {
+    await open("ld", from);
+    expect(where).toBe(to);
+  });
+});
+
+// ---------- 一数一源（P09、P13、P18） ----------
+describe("一数一源", () => {
+  const tasks = [
+    { id: 1, kind: "confirmation", ref_id: 7, project_code: "BANK-A", title: "确认卡 访谈纪要" },
+    { id: 2, kind: "selfeval", ref_id: 3, project_code: "BANK-A", title: "自评包催办" },
+    { id: 3, kind: "deliverable_review", project_code: "BANK-A", title: "D4 待签署", link: "/project/BANK-A/deliverables/D4" },
+    { id: 4, kind: "confirmation", ref_id: 9, project_code: "GRID-B", title: "确认卡 其他项目" },
+    { id: 5, kind: "kb_review", project_code: null, title: "知识认可", blocked: true },
+  ];
+  const pano = { columns: [{ id: "g1" }, { id: "g2" }], current: "g2", my_lanes: ["consultant", "manager"], nodes: [] };
+  const cust = [{ id: 1, code: "C1", text: "加一章", status: "proposed" }, { id: 2, code: "C2", text: "已定", status: "accepted" }];
+
+  test("P09 驾驶舱左栏各环节待办数之和 = 驾驶舱待办条数，且含任务箱里本项目的全部可办条目", () => {
+    const items = cockpitTodos({ pano: null, cust, tasks, code: "BANK-A", base: "/project/BANK-A" });
+    const steps = chainSteps({}, pano, items);
+    expect(steps.reduce((a, s) => a + s.n, 0)).toBe(items.length);
+    const box = boxTodos(tasks, "BANK-A");
+    expect(box).toHaveLength(3);
+    for (const b of box) expect(items.some((t) => t.id === b.id)).toBe(true);
+    expect(items.some((t) => /其他项目/.test(t.title))).toBe(false);   // P10 只按本项目
+  });
+  test("侧栏我的任务角标 = 我的任务“全部”筛选下的条数", () => {
+    expect(actionableCount(tasks)).toBe(filterTasks(tasks).length);
+  });
+  test("P18 可写率只显示后端同一个数，前端不另算", () => {
+    expect(tradeoffText({ writable_rate: 54, tradeoff: { blocked: 2, expected_by: null } })).toMatch(/^可写率 54% · /);
+    expect(kbLineText({ defined: true, knowledge_blocked: 2, client_missing: 3 })).toBe("知识：2 章不能写 · 客户资料：3 项未到");
+    const rateCalc = FILES.filter(([, s]) => /writable_rate\s*=(?!=)|writable_rate:\s*Math\./.test(s)).map(([f]) => f);
+    expect(rateCalc.filter((f) => f !== "kbHealth.js")).toEqual([]);   // kbHealth.js 只有 ?demo=1 的示意数据
+  });
+});

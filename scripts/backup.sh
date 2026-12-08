@@ -74,7 +74,7 @@ EOF
 echo "$stamp id=$head_id hash=$head_hash" >> "$DEST_ROOT/audit-heads.log"
 total="$(du -sb "$dir" | cut -f1)"
 docker compose exec -T backend python -m app.cli backup-record --op create --stamp "$stamp" \
-  --head-id "${head_id:-0}" --bytes "$total" >/dev/null
+  --head-id "${head_id:-0}" --head-hash "$head_hash" --bytes "$total" >/dev/null
 
 # 5. 清理过期备份
 find "$DEST_ROOT" -mindepth 1 -maxdepth 1 -type d -name '20*Z' -mtime "+$((KEEP_DAYS - 1))" -print -exec rm -rf {} + \

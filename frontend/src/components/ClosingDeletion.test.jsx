@@ -109,3 +109,15 @@ test("审计员只读：没有终确认与撤销按钮", async () => {
   expect(btn(c, "撤销申请")).toBeUndefined();
   expect(c.textContent).toContain("待咨询业务负责人终确认");
 });
+
+test("A169 收尾四节点按后端顺序显示，处置节点带保留期倒计时", async () => {
+  const nodes = [{ id: "accept", name: "验收", done: true, state: "ok" }, { id: "retro", name: "复盘", done: false, state: "cur" },
+    { id: "archive", name: "归档", done: false, state: "todo" },
+    { id: "dispose", name: "处置", done: false, state: "todo", due_on: "2027-07-15", days_left: 180 }];
+  stub.closingDeletion = vi.fn(async () => ({ ...state(false), nodes }));
+  const c = await render(<ClosingDeletion code="BANK-A" isManager />);
+  const chips = [...c.querySelectorAll('[aria-label="收尾顺序"] .chip')].map((x) => x.textContent);
+  expect(chips).toEqual(["验收 ✓", "复盘", "归档", "处置"]);
+  expect(c.querySelector('[aria-label="保留期倒计时"]').textContent).toBe("保留期还剩 180 天（2027-07-15 到期）");
+  expect(c.textContent).not.toMatch(BANNED);
+});

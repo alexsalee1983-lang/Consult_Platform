@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { STATUS, STATUS_CLS, REASON_MAX, buildChanges, validateChange, rollbackTargets, versionTitle,
   valueText } from "../runtimeConfig.js";
+import { EmptyState } from "../components/kit.jsx";
 
-// 运行层配置编辑（四期 G3③，系统管理员）：改值须填理由；切模型、开自动发布等敏感项进待审批，生成负责人审批卡（六期 C2，设置 · 规则与阈值），咨询业务负责人批准后生效。
+// 运行层配置编辑（系统管理员；#969 AD20 主显中文名，键名放悬停）：改值须填理由；切模型、开自动发布等敏感项进待审批，生成负责人审批卡（六期 C2，设置 · 规则与阈值），咨询业务负责人批准后生效，旧值在批准前保持。
 function ValueInput({ item, draft, onChange }) {
   const text = draft ?? (typeof item.value === "boolean" ? String(item.value) : String(item.value ?? ""));
   if (typeof item.value === "boolean") {
     return (
-      <select className="inp" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.key}>
+      <select className="inp" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.label || item.key}>
         <option value="true">是</option>
         <option value="false">否</option>
       </select>
     );
   }
-  return <input className="inp mono" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.key} />;
+  return <input className="inp mono" value={text} onChange={(e) => onChange(e.target.value)} aria-label={item.label || item.key} />;
 }
 
 function Items({ items }) {
@@ -76,7 +78,7 @@ export default function RuntimeConfig() {
 
   return (
     <>
-      <TopBar cap="系统管理 · 四期 G3" title="运行层配置">
+      <TopBar cap="系统管理 · 改动须填理由" title="运行层配置">
         <button type="button" className="btn" disabled={busy} onClick={load}>刷新</button>
       </TopBar>
       <div className="sub">
@@ -86,7 +88,7 @@ export default function RuntimeConfig() {
       {sha && <div className="sub">当前生效配置哈希：<span className="mono">{sha}</span></div>}
       {error && <div className="err" role="alert">{error}</div>}
       {notice && <div className="note-amber" role="status">{notice}</div>}
-      {!items && !error && <div className="sub">加载中……</div>}
+      {!items && !error && <Loading />}
 
       {pending.length > 0 && (
         <section className="pnl pad" aria-label="待负责人审批">
@@ -112,11 +114,12 @@ export default function RuntimeConfig() {
         <section className="pnl pad" aria-label="运行层配置">
           <h2 className="h2">运行层配置</h2>
           <table className="tbl">
-            <thead><tr><th>配置项</th><th>当前值</th><th>来源</th><th>新值</th></tr></thead>
+            <thead><tr><th>配置项</th><th>说明</th><th>当前值</th><th>来源</th><th>新值</th></tr></thead>
             <tbody>
               {items.map((it) => (
                 <tr key={it.key}>
-                  <td className="mono">{it.key} {it.confirm && <span className="chip c-a">须确认</span>}</td>
+                  <td title={it.key}>{it.label || it.key} {it.confirm && <span className="chip c-a">须确认</span>}</td>
+                  <td className="sub">{it.desc}{it.range ? `（${it.range}）` : ""}</td>
                   <td className="mono">{valueText(it.value)}</td>
                   <td>{it.source}</td>
                   <td>
@@ -154,14 +157,14 @@ export default function RuntimeConfig() {
             </select>
             <button type="button" className="btn" disabled={busy || rollbackTo === "" || !reason.trim()}
               title={reason.trim() ? "" : "先在上方填写理由"}
-              onClick={() => {
+              onClick={async () => {
                 const to = Number(rollbackTo);
                 const what = to === 0 ? "全部恢复 .env" : `回滚到版本 ${to}`;
-                if (window.confirm(`确定${what}？`)) act(() => api.runtimeRollback(reason.trim(), to), "回滚已提交");
+                if (await askConfirm(`确定${what}？`)) act(() => api.runtimeRollback(reason.trim(), to), "回滚已提交");
               }}>回滚</button>
           </div>
         </div>
-        {versions.length === 0 ? <div className="sub">还没有改动，全部取 .env。</div> : (
+        {versions.length === 0 ? <EmptyState title="还没有改动，全部取 .env">在上方改值、写理由并提交审批。</EmptyState> : (
           <table className="tbl">
             <thead><tr><th>版本</th><th>状态</th><th>改动</th><th>理由</th><th>发起 / 决定</th><th>时间</th></tr></thead>
             <tbody>

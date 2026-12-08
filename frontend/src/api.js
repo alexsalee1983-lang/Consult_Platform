@@ -186,6 +186,10 @@ export const api = {
   },
   meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
   meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
+  // 六期 A167：已开的会只读，纪要只能追加更正（可挂在某一确认项上）
+  correctMeeting: (code, mid, text, itemId = null) => request(
+    `/api/projects/${encodeURIComponent(code)}/meetings/${mid}/corrections`,
+    { method: "POST", body: JSON.stringify({ text, item_id: itemId }) }),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
   // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）
@@ -205,7 +209,6 @@ export const api = {
   assessment: (code) => request(`/api/projects/${encodeURIComponent(code)}/assessment`),
   panorama: (code, runs = false) =>   // 四期 A25① 全景；A29 runs = 多出“Agent 运行”一行
     request(`/api/projects/${encodeURIComponent(code)}/panorama${runs ? "?runs=1" : ""}`),
-  confirmations: () => request("/api/confirmations"),
   // 处理确认卡：选一个选项（choice）或写意见（resolution），或两者都有
   resolve: (id, { choice = "", resolution = "" }) =>
     request(`/api/confirmations/${id}/resolve`, { method: "POST", body: JSON.stringify({ choice, resolution }) }),
@@ -250,10 +253,20 @@ export const api = {
   conversation: (id) => request(`/api/conversations/${id}`),
   audit: (params) => request(`/api/audit?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
+  // 六期 A152：类别 / 结果 / 中文名、按筛选导出 CSV、最近自动校验与失败红条、备份链头
+  auditMeta: () => request("/api/audit/meta"),
+  auditExport: (params) => download(`/api/audit/export?${new URLSearchParams(
+    Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
+  auditStatus: () => request("/api/audit/status"),
+  auditHeads: () => request("/api/audit/heads"),
   // 六期 C3 个人设置：通知方式、每日汇总、默认首页（只影响自己），返回新的 me
   savePrefs: (prefs) => request("/api/auth/prefs", { method: "PUT", body: JSON.stringify(prefs) }),
   changePassword: (old_password, new_password) =>
     request("/api/auth/password", { method: "POST", body: JSON.stringify({ old_password, new_password }) }),
+  // 六期 A167：项目主数据按字段可改矩阵；立项后只读的字段后端 409，只能经变更登记改
+  fieldMatrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/field-matrix`),
+  patchProject: (code, changes) =>
+    request(`/api/projects/${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(changes) }),
   // 项目成员（项目经理可调整）与用户目录
   members: (code) => request(`/api/projects/${encodeURIComponent(code)}/members`),
   putMember: (code, username, project_role) =>
@@ -394,6 +407,8 @@ export const api = {
   tradeTask: (expert_id, choice) =>       // #791 排不上需取舍：add 加人 / delay 延期 / drop 放弃该章
     request("/api/my-tasks/trade", { method: "POST", body: JSON.stringify({ expert_id, choice }) }),
   deletion: (id) => request(`/api/deletions/${id}`),
+  exportDeletions: (project = "") => download(`/api/deletions/export${project ? `?project=${encodeURIComponent(project)}` : ""}`),   // 六期 A151
+  auditDeletions: () => request("/api/audit/deletions"),   // 六期 A151 审计员只读
   confirmDeletion: (id, flowback, flowback_refs, project_code = "", declared = false) =>   // A166 终确认再输代号 + 勾声明
     request(`/api/deletions/${id}/confirm`,
       { method: "POST", body: JSON.stringify({ flowback, flowback_refs, project_code, declared }) }),

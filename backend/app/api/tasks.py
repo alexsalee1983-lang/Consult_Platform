@@ -69,6 +69,7 @@ class TaskOut(BaseModel):
     card: list[CardItem] = []  # 知识任务卡固定 5 项
     count: int = 1             # 五期 A93：同批次知识待办聚合，一张卡代表几条
     batch: str = ""
+    refs: list[int] = []       # 六期 A173：这张卡代表的各条 ref_id（单条卡即自身）
 
 
 class KindOut(BaseModel):
@@ -137,7 +138,8 @@ def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) 
                      fields=[FieldOut(**f) for f in t.fields], situation=t.situation, supplement=t.supplement,
                      action=t.action, impact_text=t.impact_text, minutes=t.minutes, layer=t.layer, group=t.group,
                      domain=t.domain, priority=t.priority, know_type=t.know_type,
-                     card=[CardItem(**x) for x in t.card()], count=t.count, batch=t.batch) for t in s["tasks"]]
+                     card=[CardItem(**x) for x in t.card()], count=t.count, batch=t.batch,
+                     refs=list(t.refs) or [t.ref_id]) for t in s["tasks"]]
     return MyTasksOut(quota=s["quota"], folded=s["folded"], weights=s["weights"],
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
