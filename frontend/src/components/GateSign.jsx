@@ -20,7 +20,7 @@ export default function GateSign({ code, g, i = 0, onSigned }) {
   return (
     <li className="todo" style={{ "--i": i, flexWrap: "wrap" }} data-gate={g.phase}>
       <span className="chip c-n">关口合签</span>
-      <span style={{ flex: 1 }}>关口 {g.phase + 1} · {g.name}：{g.items.map((x) => x.deliverable).join("、")} 一次签完</span>
+      <span className="f1">关口 {g.phase + 1} · {g.name}：{g.items.map((x) => x.deliverable).join("、")} 一次签完</span>
       {g.is_manager
         ? <button type="button" className="btn sm" disabled={!ready || busy} onClick={sign}>{busy ? "签署中…" : `签 ${g.items.length} 份`}</button>
         : <span className="sub">待项目经理签署</span>}

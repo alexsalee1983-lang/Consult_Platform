@@ -4,6 +4,7 @@ import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
+import RelLink from "../components/RelLink.jsx";
 import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath, mockCell, mockOverview,
   parseCellKey, rateTone, reasonText, trendText, versionMarks } from "../kbHealth.js";
 
@@ -29,7 +30,7 @@ function Filters({ d, q, set }) {
     </label>
   );
   return (
-    <div className="row" style={{ gap: 10, flexWrap: "wrap" }} aria-label="筛选">
+    <div className="row g10 wrap" aria-label="筛选">
       {sel("industry", "行业", def.industry ? `默认 · ${def.industry}` : "默认", f.industries)}
       {sel("region", "地域", def.region ? `默认 · ${def.region}` : "默认", f.regions)}
       {sel("product", "产品", "全部", f.products)}
@@ -131,7 +132,7 @@ function CellDrawer({ title, c, onClose, fill }) {
         </details>
       )}
       {fill && (c.fill || []).length > 0 && (
-        <div className="row" style={{ gap: 6 }} aria-label="去补">
+        <div className="row g6" aria-label="去补">
           <span className="sub">去补：</span>
           {c.fill.map((k) => FILL_LINKS[k] && <Link key={k} className="btn sm" to={FILL_LINKS[k].to}>{FILL_LINKS[k].label}</Link>)}
         </div>
@@ -147,7 +148,7 @@ export function TrialLine({ t }) {
   return (
     <div className="sub" aria-label="试写校准">
       上次校准：{last ? `${last.date} · 偏差 ${last.deviated}/${last.judged} 格` : "尚未校准"}
-      {t.pending > 0 ? <> · <Link to="/my-tasks">待审建议 {t.pending} 项 →</Link></> : " · 无待审建议"}
+      {t.pending > 0 ? <> · <RelLink to="/my-tasks">待审建议 {t.pending} 项</RelLink></> : " · 无待审建议"}
     </div>
   );
 }
@@ -203,23 +204,23 @@ export default function KbHealthOverview({ fill = false }) {
     <>
       {(d.banners || []).map((b) => (
         <div key={b.kind} role="alert" className="pnl pad row" style={{ borderColor: "var(--crim)", background: "var(--crim-d)", color: "var(--crim)", justifyContent: "space-between" }}>
-          <span>⚠ {b.text}</span>{fill && (b.to || BANNER_LINKS[b.kind]) && <Link to={b.to || BANNER_LINKS[b.kind]}>去处理 →</Link>}
+          <span>⚠ {b.text}</span>{fill && (b.to || BANNER_LINKS[b.kind]) && <RelLink to={b.to || BANNER_LINKS[b.kind]}>去处理</RelLink>}
         </div>
       ))}
       <section className="pnl pad" aria-label="健康总览">
-        <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
+        <div className="sb wrap g8">
           <Filters d={d} q={q} set={update} />
           {d.mock && <span className="chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
         </div>
         <div className="sub">可写率（{[combo.product, combo.industry, combo.region].filter(Boolean).join(" × ")}{combo.is_default ? "，默认组合" : ""}）</div>
         <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="可写率">
-          <span className="kpi-v" style={{ fontSize: 40, color: tone ? `var(--${tone})` : undefined }}>
+          <span className="kpi-v" style={{ fontSize: "var(--fs-1)", color: tone ? `var(--${tone})` : undefined }}>
             {d.writable_rate == null ? "—" : `${d.writable_rate}%`}</span>
           <span style={{ color: "var(--tx2)" }}>{trendText(d.trend)}</span>
           <span className="sub" style={{ borderLeft: "1px solid var(--ln2)", paddingLeft: 10 }}>需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>
         </div>
         <Trend trend={d.trend} />
-        <div style={{ overflowX: "auto" }}>
+        <div className="tbl-wrap">
           <table className="hm" aria-label="知识健康热力图">
             <thead><tr><th />{d.domains.map((x) => <th key={x.key}>{x.name}</th>)}</tr></thead>
             <tbody>
@@ -251,7 +252,7 @@ export default function KbHealthOverview({ fill = false }) {
             </tbody>
           </table>
         </div>
-        <div className="row sub" style={{ gap: 10, flexWrap: "wrap" }} aria-label="图例">
+        <div className="row sub g10 wrap" aria-label="图例">
           <span className="legend hc-g">可写</span>
           <span className="legend hc-o">勉强能写</span>
           <span className="legend hc-r hc-x">不能写</span>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import RelLink from "./RelLink.jsx";
 import { api } from "../api.js";
 
 // 六期 A167：项目主数据 · 按字段可改（54-v4 设置 › 团队与转交）。
@@ -28,7 +28,7 @@ export default function FieldMatrix({ code }) {
     }
   }
 
-  const changeLink = <Link className="sm" to={`/project/${encodeURIComponent(code)}/requirements`}>去变更登记册 →</Link>;
+  const changeLink = <RelLink to={`/project/${encodeURIComponent(code)}/requirements`}>去变更登记册</RelLink>;
   return (
     <section className="pnl pad" aria-label="项目主数据按字段可改">
       <div className="sb">
@@ -36,6 +36,7 @@ export default function FieldMatrix({ code }) {
         <span className="sub">可改的直接改并留痕；立项后只读的只能经变更登记改</span>
       </div>
       {m && (
+        <div className="tbl-wrap">
         <table className="tbl">
           <thead><tr><th>字段</th><th>当前</th><th>能怎么改</th></tr></thead>
           <tbody>
@@ -57,13 +58,14 @@ export default function FieldMatrix({ code }) {
                 </td>
                 <td>
                   <span className={`chip ${CHIP[f.mode] || "c-n"}`}>{f.mode_name}</span>
-                  <span className="sub" style={{ marginLeft: 6 }}>{f.rule}</span>
-                  {f.mode === "change" && <span style={{ marginLeft: 6 }}>{changeLink}</span>}
+                  <span className="sub ml6">{f.rule}</span>
+                  {f.mode === "change" && <span className="ml6">{changeLink}</span>}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {m && !m.manager && <div className="sub">项目主数据由本项目的项目经理维护。</div>}
       {error && <div className="err" role="alert">{error}</div>}

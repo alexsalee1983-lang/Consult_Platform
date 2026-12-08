@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK, TIER } from "../api.js";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import { fmtDate } from "../components/kb.jsx";
 
 const FILTERS = [["open", "待处理"], ["done", "已删除"], ["cancelled", "已撤销"], ["all", "全部"]];
@@ -9,7 +10,7 @@ function Counts({ counts }) {
   const rows = Object.entries(DELETION_COUNTS).filter(([k]) => counts?.[k]);
   if (!rows.length) return <div className="sub">没有要删除的内容。</div>;
   return (
-    <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+    <div className="row wrap g6">
       {rows.map(([k, name]) => <span key={k} className="chip c-n">{name} {counts[k]}</span>)}
     </div>
   );
@@ -120,7 +121,7 @@ function Detail({ id, onChange, readOnly }) {
           </div>
           {d.kind !== "expiry" && (
             <div className="row">
-              <input className="inp" style={{ flex: 1 }} maxLength={200} value={reason}
+              <input aria-label="撤销理由" className="inp f1" maxLength={200} value={reason}
                 placeholder="撤销理由（如客户书面撤回），不写客户名称" onChange={(e) => setReason(e.target.value)} />
               <button className="btn" disabled={busy || reason.trim().length < 4}
                 onClick={() => act(() => api.cancelDeletion(d.id, reason.trim()))}>撤销申请</button>
@@ -172,13 +173,13 @@ export default function Deletions({ embedded = false, readOnly = false }) {
   useEffect(() => { setRows(null); setError(""); load(); }, [load]);   // 切换筛选时显示加载态
 
   const filterBtns = FILTERS.map(([k, v]) => (
-    <button key={k} className={k === filter ? "btnp sm" : "btn sm"} onClick={() => setFilter(k)}>{v}</button>));
+    <button key={k} className={`btn sm${k === filter ? " on" : ""}`} onClick={() => setFilter(k)}>{v}</button>));
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div className="col g12">
       {embedded ? (
         <div className="row">{filterBtns}</div>
       ) : (
-        <TopBar cap={readOnly ? "系统 · 只读" : "咨询业务负责人"} title="资料删除">{filterBtns}</TopBar>
+        <PageHeader cap={readOnly ? "系统 · 只读" : "咨询业务负责人"} title="资料删除">{filterBtns}</PageHeader>
       )}
       <div className="sub">兑现告知书承诺：项目经理在收尾“处置”节点发起（输项目代号）→ 咨询业务负责人在这里终确认（再输代号 + 确认声明）→ 生成删除确认书交客户签收{readOnly ? "；审计员只读" : ""}。保留期到期由平台自动发起，客户书面要求提前删除 10 个工作日内完成；发起人不能自己确认。审计只记份数与哈希，不记原文。</div>
       {error && <div className="err" role="alert">{error}</div>}
@@ -190,7 +191,7 @@ export default function Deletions({ embedded = false, readOnly = false }) {
         return (
           <section key={d.id} className="pnl pad" aria-label={`删除申请 ${d.id}`}>
             <div className="sb">
-              <div className="row" style={{ flexWrap: "wrap" }}>
+              <div className="row wrap">
                 <span className="mono">{d.project_code}</span>
                 <span className={`chip ${st.cls}`}>{st.label}</span>
                 <span className={`chip ${tier.cls}`}>{tier.label}</span>

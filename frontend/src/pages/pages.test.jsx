@@ -253,7 +253,7 @@ test("抽屉：✕ 关闭，“查看全部”跳子页面", async () => {
   const onClose = vi.fn();
   const c = await render(<Drawer title="证据缺口" onClose={onClose} more={{ to: "/project/BANK-A/input", label: "查看全部" }}><p>BANK-A 机房</p></Drawer>);
   expect(c.querySelector("dialog[open]")?.getAttribute("aria-label")).toBe("证据缺口");
-  expect(c.querySelector('a[href="/project/BANK-A/input"]').textContent).toBe("查看全部 →");
+  expect(c.querySelector('a[href="/project/BANK-A/input"]').textContent).toBe("→ 查看全部");
   await act(async () => c.querySelector('button[aria-label="关闭"]').click());
   expect(onClose).toHaveBeenCalledTimes(1);
 });

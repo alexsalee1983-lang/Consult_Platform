@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { STATUS, STATUS_CLS, REASON_MAX, buildChanges, validateChange, rollbackTargets, versionTitle,
   valueText } from "../runtimeConfig.js";
-import { EmptyState } from "../components/kit.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
 
 // 运行层配置编辑（系统管理员；#969 AD20 主显中文名，键名放悬停）：改值须填理由；切模型、开自动发布等敏感项进待审批，生成负责人审批卡（六期 C2，设置 · 规则与阈值），咨询业务负责人批准后生效，旧值在批准前保持。
 function ValueInput({ item, draft, onChange }) {
@@ -78,9 +78,9 @@ export default function RuntimeConfig() {
 
   return (
     <>
-      <TopBar cap="系统管理 · 改动须填理由" title="运行层配置">
+      <PageHeader cap="系统 · 系统管理员" title="运行层配置" desc="改动须填理由">
         <button type="button" className="btn" disabled={busy} onClick={load}>刷新</button>
-      </TopBar>
+      </PageHeader>
       <div className="sub">
         只能改运行层配置；锁定层（数据保护开关、密钥、模型地址）仍只在部署机 .env 里改。每次改动、回滚都要填理由并记审计（只记长度和哈希）。
         标“须确认”的项（切模型、开自动发布等）提交后生成负责人审批卡，咨询业务负责人批准后才生效，批准前旧值继续生效。
@@ -94,6 +94,7 @@ export default function RuntimeConfig() {
         <section className="pnl pad" aria-label="待负责人审批">
           <h2 className="h2">待负责人审批（{pending.length}）</h2>
           <div className="sub">敏感项改动已生成负责人审批卡，进咨询业务负责人的“我的任务”；批准前旧值继续生效。</div>
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>版本</th><th>改动</th><th>理由</th><th>发起人</th></tr></thead>
             <tbody>
@@ -107,12 +108,14 @@ export default function RuntimeConfig() {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       )}
 
       {items && (
         <section className="pnl pad" aria-label="运行层配置">
           <h2 className="h2">运行层配置</h2>
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>配置项</th><th>说明</th><th>当前值</th><th>来源</th><th>新值</th></tr></thead>
             <tbody>
@@ -131,6 +134,7 @@ export default function RuntimeConfig() {
               ))}
             </tbody>
           </table>
+          </div>
           <label className="field">
             <span>改动或回滚理由（必填，不超过 {REASON_MAX} 字）</span>
             <textarea className="inp" rows={2} maxLength={REASON_MAX} value={reason}
@@ -165,6 +169,7 @@ export default function RuntimeConfig() {
           </div>
         </div>
         {versions.length === 0 ? <EmptyState title="还没有改动，全部取 .env">在上方改值、写理由并提交审批。</EmptyState> : (
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>版本</th><th>状态</th><th>改动</th><th>理由</th><th>发起 / 决定</th><th>时间</th></tr></thead>
             <tbody>
@@ -180,6 +185,7 @@ export default function RuntimeConfig() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </>

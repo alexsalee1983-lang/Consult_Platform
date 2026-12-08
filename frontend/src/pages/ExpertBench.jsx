@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import { applyPreview, buildAnswer, CHOICE_LABELS, previewTexts, problems } from "../bench/answers.js";
 import { ComparePanel, GroupView, ProfilePanel, ReviseBox } from "../bench/ExpertUx.jsx";
 import KbFlags from "../components/KbFlags.jsx";
@@ -13,20 +14,20 @@ function Question({ q, a, onChange }) {
   const labels = q.kind === "conflict" ? q.options : CHOICE_LABELS;
   return (
     <li>
-      <div className="sb" style={{ gap: 8 }}>
+      <div className="sb g8">
         <span>
           {q.text}
           {q.uncertain && !q.empty && <> <span className="chip c-a" title="Agent 拿不准">请核对</span></>}
         </span>
-        <span className="row" style={{ gap: 4 }}>
+        <span className="row g4">
           {Object.entries(labels).map(([k, label]) => (
-            <button key={k} className={choice === k ? "btnp sm" : "btn sm"} aria-pressed={choice === k}
+            <button key={k} className={`btn sm${choice === k ? " on" : ""}`} aria-pressed={choice === k}
               onClick={() => onChange({ ...a, choice: k })}>{label}</button>
           ))}
         </span>
       </div>
       {(needValue || (q.kind === "keep" && choice === "no")) && (
-        <input className="inp" style={{ width: "100%", marginTop: 4 }} maxLength={500}
+        <input aria-label="补充说明" className="inp" style={{ width: "100%", marginTop: 4 }} maxLength={500}
           placeholder={q.kind === "keep" ? "为什么不收（选填，勿写客户原文）" : "写上对的（可直接贴）"}
           value={a?.value || ""} onChange={(e) => onChange({ ...a, value: e.target.value })} />
       )}
@@ -36,7 +37,7 @@ function Question({ q, a, onChange }) {
 
 function FillCard({ template, fill, setFill }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+    <div className="col g6 mt6">
       <span className="sub">按“{template.name}”填空改正文：不用写成文章，零散文字直接贴</span>
       {template.slots.map((s) => (
         <label key={s.key} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -51,7 +52,7 @@ function FillCard({ template, fill, setFill }) {
 
 function ConflictCard({ conflict }) {
   return (
-    <div className="pnl pad" style={{ marginTop: 6 }} aria-label="冲突处理卡">
+    <div className="pnl pad mt6" aria-label="冲突处理卡">
       <div className="sub">Agent 的理由：{conflict.reason || "没写"}</div>
       {conflict.items.length ? (
         <ul className="lst">
@@ -73,14 +74,14 @@ function DeidPreview({ preview, ack, setAck, onApply }) {
   }
   if (!preview.total) return <div className="sub">没发现能认出客户的词，可以直接交。</div>;
   return (
-    <div className="pnl pad" style={{ marginTop: 6 }} aria-label="去标识预览">
+    <div className="pnl pad mt6" aria-label="去标识预览">
       <div className="sub">你写的文字里这些可能认出客户，交之前会换成占位符：</div>
       <ul className="lst">
         {preview.hits.map((h) => <li key={h.placeholder}>{h.category} → <span className="mono">{h.placeholder}</span> ×{h.count}</li>)}
       </ul>
-      <div className="row" style={{ gap: 6 }}>
+      <div className="row g6">
         <button className="btnp sm" onClick={onApply}>换成占位符</button>
-        <label className="row" style={{ gap: 4 }}>
+        <label className="row g4">
           <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
           <span className="sub">这些不是客户信息，照原样交</span>
         </label>
@@ -135,7 +136,7 @@ function BenchCard({ card, plain, onDone }) {
     <section className="pnl pad" aria-label={card.title}>
       <div className="sb">
         <h2 className="h2">{card.title} <span className="sub mono">{card.doc_id} v{card.version}</span></h2>
-        <span className="row" style={{ gap: 6 }}>
+        <span className="row g6">
           <span className="chip c-n">{card.kind_plain}</span>
           <span className="chip c-n">{card.status_plain}</span>
         </span>
@@ -143,25 +144,25 @@ function BenchCard({ card, plain, onDone }) {
       <div className="sub">{plain.source_detail}：{card.source_detail || "没写"} · {card.confidence_plain}</div>
       {card.basis && <div className="sub">Agent 的看法：{card.basis}</div>}
       <KbFlags docId={card.doc_id} versionId={card.version_id} singleSource={card.single_source} canCorroborate />
-      <div className="row" style={{ gap: 6, marginTop: 6 }}>
+      <div className="row g6 mt6">
         <button className="btn sm" onClick={() => setShowBody((v) => !v)}>{showBody ? "收起正文" : "看正文"}</button>
         <button className="btn sm" onClick={() => setShowCompare((v) => !v)}>{showCompare ? "收起对照" : "对照原文与 Agent 意见"}</button>
         <button className="btn sm" onClick={() => setShowRevise((v) => !v)}>{showRevise ? "不改了" : "直接改正文并认可"}</button>
       </div>
       {showCompare && <ComparePanel versionId={card.version_id} />}
       {showRevise && <ReviseBox card={card} onDone={onDone} />}
-      {showBody && <pre className="pnl pad" style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>{card.body}</pre>}
+      {showBody && <pre className="pnl pad pre mt6">{card.body}</pre>}
       {card.conflict && <ConflictCard conflict={card.conflict} />}
-      <ul className="lst" style={{ marginTop: 6 }}>
+      <ul className="lst mt6">
         {card.questions.map((q) => (
           <Question key={q.id} q={q} a={state[q.id]} onChange={(a) => setState({ ...state, [q.id]: a })} />
         ))}
       </ul>
       <button className="btn sm" onClick={() => setShowFill((v) => !v)}>{showFill ? "不用填空卡" : "用填空卡改正文"}</button>
       {showFill && <FillCard template={card.template} fill={fill} setFill={setFill} />}
-      {todo.length > 0 && <ul className="sub" style={{ marginTop: 6 }}>{todo.map((t) => <li key={t}>{t}</li>)}</ul>}
+      {todo.length > 0 && <ul className="sub mt6">{todo.map((t) => <li key={t}>{t}</li>)}</ul>}
       {preview && <DeidPreview preview={preview} ack={ack} setAck={setAck} onApply={applyIt} />}
-      <div className="row" style={{ gap: 6, marginTop: 6 }}>
+      <div className="row g6 mt6">
         <button className="btn sm" disabled={!Object.keys(texts).length} onClick={runPreview}>去标识预览</button>
         <button className="btnp sm" disabled={busy || todo.length > 0} onClick={submit}>交上去</button>
       </div>
@@ -192,8 +193,8 @@ export default function ExpertBench() {
   // 六期 A97（总成 2.3）：从任务卡进来就是这一张卡的认可页，办完回我的任务（重算收卡）
   if (focus > 0) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <TopBar cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title="认可 / 改稿" />
+      <div className="col g12">
+        <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title="认可 / 改稿" />
         {picked.length
           ? picked.map((c) => <BenchCard key={c.version_id} card={c} plain={d.plain} onDone={() => navigate("/my-tasks")} />)
           : <section className="pnl pad sub">这条已处理或已不在你的待审里。<Link className="btn sm" to="/my-tasks">回我的任务</Link></section>}
@@ -201,11 +202,11 @@ export default function ExpertBench() {
     );
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="一题一答，Agent 已经起好草稿，你只做判断" title="专家工作台" />
-      <div className="row" style={{ gap: 6 }}><Link className="btn sm" to="/my-tasks">回我的任务</Link>
-        <button className={view === "cards" ? "btnp sm" : "btn sm"} aria-pressed={view === "cards"} onClick={() => setView("cards")}>逐条看</button>
-        <button className={view === "groups" ? "btnp sm" : "btn sm"} aria-pressed={view === "groups"} onClick={() => setView("groups")}>按组成批认可</button>
+    <div className="col g12">
+      <PageHeader cap="知识中心 · 知识专家、知识管理员" title="专家工作台" desc="一题一答，Agent 已经起好草稿，你只做判断" />
+      <div className="row g6"><Link className="btn sm" to="/my-tasks">回我的任务</Link>
+        <button className={`btn sm${view === "cards" ? " on" : ""}`} aria-pressed={view === "cards"} onClick={() => setView("cards")}>逐条看</button>
+        <button className={`btn sm${view === "groups" ? " on" : ""}`} aria-pressed={view === "groups"} onClick={() => setView("groups")}>按组成批认可</button>
         <button className="btn sm" onClick={() => setShowProfile((v) => !v)}>{showProfile ? "收起我的专长" : "我的专长"}</button></div>
       {showProfile && <ProfilePanel />}
       {view === "groups" && <GroupView onChanged={load} />}

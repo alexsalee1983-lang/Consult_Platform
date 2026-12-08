@@ -255,7 +255,7 @@ test("六期 B57 健康总览只加一行试写校准入口：上次校准日期
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
   const line = c.querySelector('[aria-label="试写校准"]');
-  expect(line.textContent).toBe("上次校准：2026-12-01 · 偏差 2/6 格 · 待审建议 1 项 →");
+  expect(line.textContent).toBe("上次校准：2026-12-01 · 偏差 2/6 格 · → 待审建议 1 项");
   expect(line.querySelector("a").getAttribute("href")).toBe("/my-tasks");
 });
 

@@ -42,9 +42,10 @@ function SlotCard({ card, canAct, onDone }) {
   }
 
   return (
-    <section className="pnl pad" aria-label={`${card.product} ${card.deliverable} 槽位认可`} style={{ gap: 8 }}>
+    <section className="pnl pad g8" aria-label={`${card.product} ${card.deliverable} 槽位认可`}>
       <div className="sb"><h2 className="h2">{card.product} {card.deliverable} · {card.slots.length} 个待认可</h2>
         <span className="sub">派给 {card.assignee || "—"}</span></div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>章节</th><th>槽位</th><th>类型</th><th>检索词</th><th>需要</th><th>必需</th><th>结论</th></tr></thead>
         <tbody>
@@ -75,6 +76,7 @@ function SlotCard({ card, canAct, onDone }) {
           })}
         </tbody>
       </table>
+      </div>
       {err && <div className="err" role="alert">{err}</div>}
       {canAct && (
         <div className="sb"><span className="sub">已下结论 {picked.length} 条，可分几次提交</span>
@@ -106,9 +108,10 @@ function DomainReview({ domains, onDone }) {
   }
 
   return (
-    <section className="pnl pad" aria-label="12 统一域复核" style={{ gap: 8 }}>
+    <section className="pnl pad g8" aria-label="12 统一域复核">
       <div className="sb"><h2 className="h2">12 统一域复核</h2>
         <span className="sub">待复核：{domains.reviewers.join("、") || "—"}</span></div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>代号</th><th>名称</th><th>结论</th><th>理由</th></tr></thead>
         <tbody>
@@ -131,6 +134,7 @@ function DomainReview({ domains, onDone }) {
           ))}
         </tbody>
       </table>
+      </div>
       {err && <div className="err" role="alert">{err}</div>}
       {domains.mine && <div className="sb"><span className="sub">每个域都要给结论，一次提交；驳回须写理由，全部复核人提交后本体自动升版本</span>
         <button className="btnp" disabled={busy || needNote} onClick={submit}>提交复核</button></div>}
@@ -151,8 +155,8 @@ export default function KbSignoff() {
   if (!d) return <Loading error={error} />;
   const cards = only ? d.cards.filter((c) => String(c.ref_id) === only) : d.cards;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <PageHeader cap="知识中心" title="槽位认可与统一域复核"
+    <div className="col g12">
+      <PageHeader cap="知识中心 · 知识专家、知识管理员" title="槽位认可与统一域复核"
         desc="Agent 起草的槽位规格 v0 与 12 统一域草案，逐条采纳、修改或驳回；认可后才计入知识健康口径。">
         <StatusChip tone={cards.length ? "warn" : "muted"}>{d.cards.length} 张认可卡</StatusChip>
       </PageHeader>
