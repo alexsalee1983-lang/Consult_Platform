@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 
 // 六期 A151：安全审计员只读核对删除记录（是否按期、是否双人：发起人≠确认人）。
 // 只有编号、项目代号、类型、日期、发起人/确认人、是否逾期、备份清除期限；不含文号、计数和资料内容。
@@ -11,15 +12,16 @@ export default function AuditDeletions() {
   const who = (u) => (u === "platform" ? "平台" : u || "—");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="安全审计 · 只读" title="删除记录" />
+    <div className="col g12">
+      <PageHeader cap="安全审计 · 只读" title="删除记录" />
       <div className="sub">核对项目资料删除是否按期完成、发起人与确认人是否为不同的人。逾期指未完成且已过应完成日，或晚于应完成日完成。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {!rows && !error && <Loading inline />}
       {rows && !rows.length && <section className="pnl pad sub">没有删除记录。</section>}
       {rows?.length > 0 && (
         <section className="pnl pad" aria-label="删除记录列表">
-          <table className="tbl">
+          <div className="tbl-wrap">
+            <table className="tbl">
             <thead>
               <tr><th>编号</th><th>项目代号</th><th>类型</th><th>状态</th><th>发起日</th><th>应完成</th><th>实际完成</th>
                 <th>发起人</th><th>确认人</th><th>备份清除期限</th></tr>
@@ -40,7 +42,7 @@ export default function AuditDeletions() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
       )}
     </div>

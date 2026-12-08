@@ -67,11 +67,11 @@ test("审计员删除记录：逾期标红、发起人=确认人标注、不显�
 const P = { code: "BANK-A", accepted_on: "2026-05-01", retention_months: 6, deletion_due_on: "2026-11-01",
   days_to_deletion: -7, flowback_allowed: true };
 
-test("保留期已到期：负责人看到“去确认删除 →”，顾问看不到", async () => {
+test("保留期已到期：负责人看到“→ 去确认删除”，顾问看不到", async () => {
   stub.projectDeletions = vi.fn(async () => []);
   stub.members = vi.fn(async () => []);
   const c = await render(<Retention p={{ ...P, retention_state: "due" }} />);
-  const a = [...c.querySelectorAll("a")].find((x) => x.textContent === "去确认删除 →");
+  const a = [...c.querySelectorAll("a")].find((x) => x.textContent === "→ 去确认删除");
   expect(a.getAttribute("href")).toBe("/deletions");
   act(() => root.unmount()); el.remove();
   roles = ["consultant"];
