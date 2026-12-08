@@ -82,7 +82,7 @@ def test_cluster_needs_three_and_card_has_reason_mapping_examples():
     assert len(c["examples"]) == min(c["size"], link_pool.EXAMPLES) and len(c["versions"]) == c["size"]
     assert c["mapping"][0] == {"id": x, "count": c["size"]} and any(m["id"] == y for m in c["mapping"])
     with SessionLocal() as db:
-        assert any(t["kind"] == "ontology_change" and t["ref_id"] == c["ref_id"] for t in link_pool.tasks(db))
+        assert any(t["kind"] == "ontology_change" and t["ref_id"] == c["ref_id"] and t["link"] == f"/kb/card/pool?ref={c['ref_id']}" for t in link_pool.tasks(db))
 
 
 def test_accept_writes_catalog_only_after_approval_and_links_items():

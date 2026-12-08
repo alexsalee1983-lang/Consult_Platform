@@ -34,7 +34,8 @@ PROPOSAL_ACTION = "kb.slot_proposal"
 CHANGE_ACTION = "kb.slot_change"
 DECISIONS = {"accept": "采纳", "dismiss": "不采纳"}
 SLOTS_KEY = "slots"                                   # 快照 v33 段里的槽位指纹
-LINK = "/kb/health?discovery=1"
+LINK = "/kb/card/proposal?product={product}"   # 六期 A156：单卡处理页（同产品提议一张卡）
+CHANGE_LINK = "/kb/card/change?ref={ref}"
 USER_SOURCE = "user"                                  # 顾问本人在界面上检索（app/api/kb_items.py 写）
 NOISE = "noise"                                       # kb-discovery-clean：系统噪声已清理
 
@@ -268,11 +269,11 @@ def tasks(db: Session, base: Path | None = None) -> list[dict[str, Any]]:
     for p in proposals(db, base):
         by_prod.setdefault(p["product"], []).append(p)
     for prod, ps in sorted(by_prod.items()):
-        out.append({"kind": "slot_proposal", "ref_id": _ref("proposals", prod), "link": LINK, "count": len(ps),
+        out.append({"kind": "slot_proposal", "ref_id": _ref("proposals", prod), "link": LINK.format(product=prod), "count": len(ps),
                     "title": f"新增槽位提议 · {prod} {len(ps)} 张待认可", "hits": max(p["hits"] for p in ps),
                     "created_at": min(p["first_at"] for p in ps)})
     for c in pending_changes(db, base):
-        out.append({"kind": "slot_change", "ref_id": c["ref_id"], "link": LINK, "hits": 0, "created_at": None,
+        out.append({"kind": "slot_change", "ref_id": c["ref_id"], "link": CHANGE_LINK.format(ref=c["ref_id"]), "hits": 0, "created_at": None,
                     "title": f"槽位{c['label']}待认可：{c['key']}"})
     return out
 
