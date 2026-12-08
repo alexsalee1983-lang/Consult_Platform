@@ -5,9 +5,9 @@
 // short 是格内小字（A137 三态：可写 / 勉强 / 不能写），label 给抽屉与读屏
 export const CELL_STATES = {
   writable: { label: "可写", cls: "hc-g", short: "可写" },
-  weak: { label: "勉强能写", cls: "hc-o", short: "勉强" },
+  weak: { label: "勉强", cls: "hc-o", short: "勉强" },
   blocked: { label: "不能写", cls: "hc-r hc-x", short: "不能写" },
-  undefined: { label: "需求未定义", cls: "hc-n", short: "" },
+  undefined: { label: "未定义", cls: "hc-n", short: "" },
 };
 
 // A137（X18）：格内大字 = 可写章节 / 影响章节（本格涉及的已定义章节），不打 0～100 分

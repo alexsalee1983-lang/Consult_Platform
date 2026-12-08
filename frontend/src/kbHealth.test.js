@@ -80,3 +80,7 @@ test("B76 口径变更标记：本体升版处也打标记，早先没记本体�
     { date: "2026-12-03", from: "本体 v1", to: "本体 v2", at: 2 / 3, note: "本体升版" },
     { date: "2026-12-04", from: "r1 本体 v2", to: "r2 本体 v3", at: 1, note: "规则变更、本体升版" }]);
 });
+
+test("A178（X8）：知识四态统一为 可写 / 勉强 / 不能写 / 未定义", () => {
+  assert.deepEqual(Object.values(CELL_STATES).map((s) => s.label), ["可写", "勉强", "不能写", "未定义"]);
+});

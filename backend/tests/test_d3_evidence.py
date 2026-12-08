@@ -67,7 +67,7 @@ def test_d4_finding_marked_doubtful():
         rows = {x["fid"]: x for x in data["findings"]}
         assert rows["F-01"]["doubt"] is True and rows["F-02"]["doubt"] is False
         body = "\n".join(b for _, b in structured.render("D4", structured.SCHEMAS["D4"].model_validate(data)))
-        assert "部分符合（把握不大）" in body and "符合（把握不大）" not in body.replace("部分符合（把握不大）", "")
+        assert "部分符合（勉强）" in body and "符合（勉强）" not in body.replace("部分符合（勉强）", "")
 
 
 def test_need_evidence_non_member_404():
