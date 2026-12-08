@@ -124,7 +124,7 @@ test("五期 A79：里程碑周次超期时顶部显示“预警”，悬停看�
 test("六期 项目首页（示意 35）：顶部一行 → 工序条（关口 + 交付件节点点）→ 左“现在要你做”前三件大卡 + 其余折叠，右“下一个关口 / 最近完成”", async () => {
   stubOverview();
   const c = await render(<Overview code="BANK-A" />);
-  expect(c.querySelector("h1").textContent).toBe("项目首页 · 安全运营中心建设");
+  expect(c.querySelector("h1").textContent).toBe("驾驶舱 · 安全运营中心建设");
   expect(c.textContent).toContain("当前为外部测试模型");
   const hero = c.querySelector('section[aria-label="项目进度"]');
   expect(hero.textContent).toContain("第 3 周 · 调研阶段");
@@ -207,7 +207,7 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   const rail = c.querySelector('nav[aria-label="项目导航"]');
   expect(rail.querySelector(".pcard").textContent).toContain("BANK-A");
   expect(rail.querySelector('a[href="/projects?new=1"]').textContent).toBe("新建项目");
-  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("全景4");   // A75：全景 = 四环节待办之和（定制项 1 + 确认卡 2 + 待签署 1）
+  expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");   // A75：全景 = 四环节待办之和（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   const chain = [...rail.querySelectorAll('[aria-label="交付链"] a')];
   expect(chain.map((a) => a.textContent)).toEqual(["输入", "需求1", "分析2", "输出1"]);
@@ -222,11 +222,11 @@ test("项目栏：项目卡 + 新建项目 + 全景 + 输入→需求→分析�
   expect(c.querySelector("nav.tabs")).toBeNull();
 });
 
-test("输出页：列出交付件，每条有“⌖ 全景”回到对应节点", async () => {
+test("输出页：列出交付件，每条有“⌖ 驾驶舱”回到对应节点", async () => {
   stub.project = async () => PROJECT;
   const c = await render(<OutputPage code="BANK-A" />);
   expect(c.querySelector('a[href="/project/BANK-A/deliverables/D1"]')?.textContent).toContain("现状差距分析");
-  expect(c.querySelector('a[href="/project/BANK-A?focus=deliv%3AD1"]')?.textContent).toBe("⌖ 全景");
+  expect(c.querySelector('a[href="/project/BANK-A?focus=deliv%3AD1"]')?.textContent).toBe("⌖ 驾驶舱");
 });
 
 test("输出页（A33）：按阶段列输出包组件，已签署给只读查看，阶段包一键导出", async () => {
@@ -511,6 +511,12 @@ test("按表单成稿：带着合同文件打开时，一打开就开始抽取�
 
 const LAYOUT = (path) => render(<Routes><Route path="/project/:code" element={<ProjectLayout />}>
   <Route index element={<p>驾驶舱</p>} /><Route path="settings" element={<p>设置</p>} /></Route></Routes>, path);
+
+test("issue 976（54-v4 定稿）：项目页头入口统一叫“交付管理”，不再叫“项目管理”", async () => {
+  stub.members = async () => [];
+  const c = await LAYOUT("/project/BANK-A");
+  expect(c.querySelector('a[href="/project/BANK-A/pm"]')?.textContent).toBe("交付管理");
+});
 
 test("配人提示：项目经理进项目时项目里只有他一人，顶部提示去设置加成员（项目经理是别人立的项也一样）", async () => {
   stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];

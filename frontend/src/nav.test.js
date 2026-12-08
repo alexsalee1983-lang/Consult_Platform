@@ -46,7 +46,7 @@ test("A139 账户区菜单按角色：人人个人设置；负责人加规则与
 
 test("A139 面包屑：我的项目 / 项目 / 当前页，每段可点", () => {
   assert.deepEqual(crumbs("/project/BANK-A"), [
-    { label: "我的项目", to: "/projects" }, { label: "BANK-A", to: "/project/BANK-A", project: true }, { label: "项目首页", to: "/project/BANK-A" }]);
+    { label: "我的项目", to: "/projects" }, { label: "BANK-A", to: "/project/BANK-A", project: true }, { label: "驾驶舱", to: "/project/BANK-A" }]);
   assert.deepEqual(crumbs("/project/BANK-A/analysis").at(-1), { label: "分析", to: "/project/BANK-A/analysis" });
   assert.deepEqual(crumbs("/project/BANK-A/deliverables/D4").slice(2), [
     { label: "输出", to: "/project/BANK-A/output" }, { label: "D4", to: "/project/BANK-A/deliverables/D4" }]);

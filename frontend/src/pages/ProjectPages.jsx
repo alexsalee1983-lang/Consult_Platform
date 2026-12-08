@@ -33,7 +33,7 @@ import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
 export function LocateLink({ code, node }) {
-  return <Link className="locate" to={`${base(code)}?focus=${encodeURIComponent(node)}`} title="回全景并高亮这个节点">⌖ 全景</Link>;
+  return <Link className="locate" to={`${base(code)}?focus=${encodeURIComponent(node)}`} title="回驾驶舱并高亮这个节点">⌖ 驾驶舱</Link>;
 }
 
 // 六期 #919（#910 A8、v4 P06）：交付件面包屑逐段可点；从任务卡进来（?from=tasks）前面加“我的任务 / 签署与确认”
@@ -75,7 +75,7 @@ export function ProjectLayout() {
         </div>
       )}
       {!onPm && <div className="row" style={{ justifyContent: "flex-end" }}>
-        <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">项目管理</Link>
+        <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">交付管理</Link>
       </div>}
       {dcode && <DelivCrumb code={code} dcode={dcode} />}
       <Outlet />
@@ -660,5 +660,5 @@ export function SurveyFull({ code }) {
 export function PmPage({ code }) {
   const { p, error } = useProject(code);
   if (!p) return <Loading error={error} />;
-  return <>{head(p, "项目管理")}<PmLine code={p.code} /></>;
+  return <>{head(p, "交付管理")}<PmLine code={p.code} /></>;
 }
