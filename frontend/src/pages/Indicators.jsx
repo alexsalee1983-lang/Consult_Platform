@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
 
 // 指标看板 v1（三期 F2①）：10 项精简版指标 + 自动发布率、人工分钟 / 百条，国标内容引用单列。
 // 只有数字和口径，不含项目代号和内容；只给咨询业务负责人。
@@ -175,7 +175,7 @@ export default function Indicators() {
         ))}
       </div>
       {error && <div className="err" role="alert">{error}</div>}
-      {!data && !error && <section className="pnl pad sub">加载中…</section>}
+      {!data && !error && <Loading />}
       {data && (
         <section className="pnl pad">
           <table className="tbl">

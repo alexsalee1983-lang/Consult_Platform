@@ -262,3 +262,30 @@ def test_first_collect_only_never_seen_sources():
         assert gap_pool.first_collect(db, TODAY, cap=2000)["new"] == 0      # 再跑不重复登记
     from app import cli
     assert cli.main(["kb-acquire-now", "--cap", "5"]) == 0
+
+
+def test_recent_returns_lists_batch_ref_counts_and_result(tmp_path):
+    """#978 AD18：来源与采集页“最近采集批次”只给批次哈希前缀、条数、核对结果，不给文件名与网址。"""
+    from app.core.permissions import KNOWLEDGE_ADMIN
+    from app.kb import gap_loop
+    from app.main import app
+
+    from .conftest import create_user, logged_in_client
+
+    with SessionLocal() as db:
+        url = _planned_direct(db)
+    (tmp_path / "ok").mkdir()
+    (tmp_path / "bad").mkdir()
+    ok = _batch(tmp_path / "ok", url)
+    bad = _batch(tmp_path / "bad", url, tamper=True, extra=True)
+    assert cli.main(["kb-acquire-import", str(ok)]) == 0
+    assert cli.main(["kb-acquire-import", str(bad)]) == 2
+    with SessionLocal() as db:
+        rows = gap_pool.recent_returns(db)
+    assert rows[0]["batch"] == gap_loop.batch_ref(bad) and rows[0]["ok"] is False and rows[0]["problems"] == 2
+    assert rows[1]["batch"] == gap_loop.batch_ref(ok) and rows[1]["ok"] is True
+    assert rows[1]["files"] == 1 and rows[1]["closed"] == 1
+    c = logged_in_client(app, create_user((KNOWLEDGE_ADMIN,)))
+    r = c.get("/api/kb/sources/returns")
+    assert r.status_code == 200, r.text
+    assert r.json()[0]["batch"] == rows[0]["batch"] and "a.html" not in r.text and url not in r.text

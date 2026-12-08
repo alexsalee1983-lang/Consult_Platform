@@ -79,7 +79,7 @@ export default function BatchUpload({ accept, maxBytes, send, onDone, doneText, 
                   {x.status === "done" && x.note && <div className="sub">{x.note}</div>}
                   {x.status === "failed" && x.fail && (
                     <div className="sub" role="alert">
-                      <span style={{ color: "var(--crim)" }}>{x.fail.reason}</span>{x.fail.hint ? `。${x.fail.hint}` : ""}
+                      <span className="err">{x.fail.reason}</span>{x.fail.hint ? `。${x.fail.hint}` : ""}
                     </div>
                   )}
                 </li>

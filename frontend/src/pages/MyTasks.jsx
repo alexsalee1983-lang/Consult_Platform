@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { countBy, DOMAINS, filterTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
+import { countBy, DOMAINS, filterTasks, fromTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
 // 各类待办合一，按影响 × 不确定度排好；超出每日额度的折叠；拿不准的字段标黄；可退回由 Agent 重写；
@@ -118,7 +118,7 @@ function TaskRow({ t, kindName, onReturned, onTrade }) {
         <span className="row" style={{ gap: 6 }}>
           {t.kind === "capacity_trade"
             ? <button className="btnp sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
-            : <Link className="btnp sm" to={t.link}>{t.action || "去处理"}</Link>}
+            : <Link className="btnp sm" to={fromTasks(t.link)}>{t.action || "去处理"}</Link>}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>
@@ -149,13 +149,38 @@ function WeekHours({ week }) {
   );
 }
 
+// 六期 #922（建议 4 / B62）：去标识周汇总，只给负责人看计数（低风险例外由管理员一步处置，负责人按周看）
+const DEID_PARTS = [["auto", "自动通过", "var(--ok)"], ["one_step", "管理员一步", "var(--cyan)"],
+  ["two_step", "转负责人批准", "var(--amber)"], ["rejected", "退回", "var(--crim)"]];
+
+function DeidWeekly() {
+  const [w, setW] = useState(null);
+  useEffect(() => { api.kbDeidWeekly().then(setW).catch(() => setW(null)); }, []);
+  if (!w?.total) return null;
+  const cats = Object.entries(w.categories || {}).filter(([k, n]) => k && n > 0).sort((a, b) => b[1] - a[1]);
+  return (
+    <section className="pnl pad" aria-label="去标识周汇总" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div className="sb"><h2 className="h2">去标识周汇总</h2>
+        <span className="sub">近 {w.days} 天处置 <b className="mono">{w.total}</b> 件</span></div>
+      <div className="row" role="img" aria-label="处置方式占比" style={{ gap: 0, height: 8, borderRadius: 4, overflow: "hidden" }}>
+        {DEID_PARTS.map(([k, , color]) => w[k] > 0 && <span key={k} style={{ flex: w[k], background: color, height: "100%" }} />)}
+      </div>
+      <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+        {DEID_PARTS.map(([k, label, color]) => (
+          <span key={k} className="sub"><span style={{ color }}>●</span> {label} <b className="mono">{w[k] || 0}</b></span>))}
+      </div>
+      {cats.length > 0 && <div className="sub">替换类别：{cats.map(([k, n]) => `${k} ${n}`).join("、")}</div>}
+    </section>
+  );
+}
+
 // 五期 A64③（25 号示意）：“全组”是同一批知识待办的全组表，供知识专家 / 管理员看派给谁、卡在哪；只读
 function GroupQueue() {
   const [g, setG] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => { api.myTasksGroup().then(setG).catch((e) => setError(e.message)); }, []);
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
-  if (!g) return <section className="pnl pad sub">加载中…</section>;
+  if (!g) return <Loading />;
   return (
     <section className="pnl pad" aria-label="知识工作队列 · 全组">
       <div className="sb"><h2 className="h2">知识工作队列 · 全组 <span className="sub mono">{g.rows.length}</span></h2>
@@ -222,7 +247,7 @@ export default function MyTasks() {
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
-  if (!d) return <section className="pnl pad sub">加载中…</section>;
+  if (!d) return <Loading />;
   const name = (k) => d.kinds[k]?.name || k;
   const all = filterTasks(d.tasks);
   const inDomain = filterTasks(d.tasks, domain);
@@ -253,8 +278,9 @@ export default function MyTasks() {
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
-        <span>本周 AI 已自动办完 <b className="mono" style={{ color: "var(--ok)" }}>{d.auto_done}</b> 项</span>
+        <span>本周 AI 已自动办完 <b className="mono ok-msg">{d.auto_done}</b> 项</span>
       </div>
+      {hasRole(user, "project_lead") && <DeidWeekly />}
       <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
         <div className="row" role="group" aria-label="项目 / 知识" style={{ gap: 6 }}>
           {DOMAINS.map(([k, label]) => (

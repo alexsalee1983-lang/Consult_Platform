@@ -101,6 +101,8 @@ PROTECTED = [
     ("GET", "/api/auth/me"),
     ("POST", "/api/auth/logout"),
     ("GET", "/api/projects/BANK-A/members"),
+    ("GET", "/api/projects/BANK-A/field-matrix"),
+    ("PATCH", "/api/projects/BANK-A"),
     ("GET", "/api/projects/BANK-A/evidences"),
     ("GET", "/api/projects/BANK-A/evidences/I-01"),
     ("POST", "/api/projects/BANK-A/documents"),
@@ -268,6 +270,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/meetings"),
     ("GET", "/api/projects/BANK-A/meetings/1"),
     ("POST", "/api/projects/BANK-A/meetings/1/items/1"),
+    ("POST", "/api/projects/BANK-A/meetings/1/corrections"),     # 六期 A167 已开的会追加更正
     ("POST", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
@@ -340,6 +343,8 @@ PROTECTED = [
     ("POST", "/api/deletions/1/cancel"),
     ("GET", "/api/projects/BANK-A/deletions"),
     ("POST", "/api/projects/BANK-A/deletions"),
+    ("GET", "/api/projects/BANK-A/deletions/closing"),
+    ("POST", "/api/projects/BANK-A/deletions/closing"),
     ("PUT", "/api/projects/BANK-A/flowback"),
     ("GET", "/api/admin/roles"),
     ("GET", "/api/admin/users"),
@@ -351,6 +356,7 @@ PROTECTED = [
     ("POST", "/api/admin/users/x/reset-password"),
     ("POST", "/api/admin/users/x/reset-totp"),
     ("POST", "/api/auth/password"),
+    ("PUT", "/api/auth/prefs"),                                     # 六期 C3 个人设置
     ("GET", "/api/users/lookup"),
     ("GET", "/api/admin/jobs"),
     ("POST", "/api/admin/jobs/selfcheck"),
@@ -365,6 +371,7 @@ PROTECTED = [
     ("POST", "/api/kb/sources/confirm-queue/decide"),
     ("GET", "/api/kb/sources/manual-queue"),
     ("POST", "/api/kb/sources/manual-queue/1/upload"),
+    ("GET", "/api/kb/sources/returns"),
     ("GET", "/api/kb/sources/alarms"),
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),
@@ -416,6 +423,10 @@ PROTECTED = [
     ("POST", "/api/kb/health/trial/1"),
     ("GET", "/api/kb/health/golden"),           # 六期 B61
     ("POST", "/api/kb/health/golden/1"),
+    ("GET", "/api/kb/health/revision-monthly"),  # 六期 B51
+    ("GET", "/api/kb/health/month-plan"),       # 六期 B50
+    ("POST", "/api/kb/health/month-plan/priority"),
+    ("GET", "/api/kb/health/month-plan/outcome"),
     ("GET", "/api/projects/BANK-A/kb-feedback"),
     ("POST", "/api/projects/BANK-A/kb-feedback"),
     ("GET", "/api/kb-usage"),
