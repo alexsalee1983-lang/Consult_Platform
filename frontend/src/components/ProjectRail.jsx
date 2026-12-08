@@ -6,6 +6,7 @@ import { Link, NavLink, useLocation } from "react-router";
 import { TIER } from "../api.js";
 import { chainSteps, delivDot, HL_EVENT, progress } from "../cockpit/view.js";
 import { useCockpit } from "../cockpit/useCockpit.js";
+import { RAIL_ICONS } from "../nav.js";
 import Icon from "./Icon.jsx";
 
 const cls = ({ isActive }) => (isActive ? "on" : undefined);
@@ -42,12 +43,12 @@ export default function ProjectRail({ code }) {
           {p && <span className={`chip ${p.tier === "strict" ? "c-r" : "c-c"}`}>{tier.label}</span>}
         </div>
       </div>
-      <Link className="it" to="/projects?new=1" style={{ "--i": i++ }}><Icon name="proj" /><span className="lbl">＋ 新建项目</span></Link>
+      <Link className="it" to="/projects?new=1" style={{ "--i": i++ }}><Icon name={RAIL_ICONS.newProject} /><span className="lbl">新建项目</span></Link>
       <NavLink className={cls} to={base} end style={{ "--i": i++ }}>
-        <Icon name="dash" /><span className="lbl">全景</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
+        <Icon name={RAIL_ICONS.cockpit} /><span className="lbl">全景</span>{todo > 0 && <span key={todo} className="n pop">{todo}</span>}
       </NavLink>
       <NavLink className={cls} to={`${base}/kickoff`} style={{ "--i": i++ }} title="启动会前的四件材料与“请您确认”清单">
-        <Icon name="doc" /><span className="lbl">启动包（会前）</span>
+        <Icon name={RAIL_ICONS.kickoff} /><span className="lbl">启动包（会前）</span>
       </NavLink>
       <div className="cap nav-group" style={{ "--i": i++ }}>交付链</div>
       <div className="chain" aria-label="交付链" style={{ "--at": at }}>
@@ -69,8 +70,8 @@ export default function ProjectRail({ code }) {
         ))}
       </div>
       <div className="cap nav-group" style={{ "--i": i++ }}>现场</div>
-      <Link to={`${base}/survey`} title="现场用，全屏打开" style={{ "--i": i++ }}><Icon name="field" /><span className="lbl">调研助手 ⤢</span></Link>
-      <NavLink className={cls} to={`${base}/settings`} style={{ "--i": i++ }}><Icon name="gear" /><span className="lbl">设置</span></NavLink>
+      <Link to={`${base}/survey`} title="现场用，全屏打开" style={{ "--i": i++ }}><Icon name={RAIL_ICONS.survey} /><span className="lbl">调研助手 ⤢</span></Link>
+      <NavLink className={cls} to={`${base}/settings`} style={{ "--i": i++ }}><Icon name={RAIL_ICONS.settings} /><span className="lbl">设置</span></NavLink>
     </nav>
   );
 }
