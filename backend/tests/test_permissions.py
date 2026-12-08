@@ -535,8 +535,8 @@ MATRIX = [
     (("POST", "/api/kb/sources/alarms/999999/resolve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/meta", None),                     (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/stats", None),                    (200, 200, 403, 403, 403)),   # A52 知识健康：业务角色只读，明细只给知识专家、知识管理员
-    (("GET", "/api/kb/health/overview", None),          (403, 403, 403, 403, 403)),   # 六期 B70：知识管理员、知识专家、咨询业务负责人
-    (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (403, 403, 403, 403, 403)),
+    (("GET", "/api/kb/health/overview", None),          (200, 200, 403, 403, 403)),   # 六期 A170（54-v4）：全体业务角色只读
+    (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/discovery", None),         (403, 403, 403, 403, 403)),   # 六期 B72：知识管理员、知识专家
     (("POST", "/api/kb/health/discovery/proposals/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/discovery/changes/1/approve", {"reason": "合并到上一槽位"}), (403, 403, 403, 403, 403)),
@@ -556,7 +556,7 @@ MATRIX = [
     (("POST", "/api/kb/health/trial/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限咨询业务负责人
     (("GET", "/api/kb/health/golden", None),            (403, 403, 403, 403, 403)),   # 六期 B61：知识管理员、知识专家
     (("POST", "/api/kb/health/golden/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
-    (("GET", "/api/kb/health/revision-monthly", None),  (403, 403, 403, 403, 403)),   # 六期 B51：知识管理员、知识专家、项目负责人
+    (("GET", "/api/kb/health/revision-monthly", None),  (200, 200, 403, 403, 403)),   # 六期 B51 / A170：业务角色只读
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/recheck-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/samples", None),                  (403, 403, 403, 403, 403)),   # 抽检队列（二期 B10），同上
