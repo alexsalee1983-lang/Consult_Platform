@@ -115,6 +115,7 @@ NAMES: dict[str, str] = {
     "kb.poison_open": "立投毒事件", "kb.poison_propose": "投毒处置提议", "kb.practice_decide": "公司做法认可",
     "kb.prereview": "预审", "kb.publish": "发布条目", "kb.recheck_mark": "标记待复查", "kb.reconfirm": "复核条目",
     "kb.archive": "归档条目", "kb.archive_restore": "恢复归档条目", "kb.pool_link": "待挂载池挂载",
+    "kb.pool_expire": "待挂载池满 60 天降为普通参考",
     "kb.review_date_rebase": "复审日期重排", "b51.revision_monthly": "知识修订月报",
     "kb.ref_check": "依据核对", "kb.reg_lifecycle": "法规生命周期", "kb.retire": "下线条目", "kb.review": "审核条目",
     "kb.review_backfill": "补记审核", "kb.rule_calibration": "规则校准", "kb.rule_change": "规则变更审批",
