@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import { useKbMeta } from "../components/kb.jsx";
+import { EmptyState } from "../components/kit.jsx";
 
 const ROW_STATUS = { draft: "配置草稿", unconfigured: "未配置" };
 const KIND_LABEL = { product: "服务产品", general: "通用知识", module: "模块（按标签）" };
@@ -10,7 +12,7 @@ const SOURCE_LABEL = { public: "公开资料", expert: "专家萃取", project: 
 
 function Kpi({ cap, value, sub, color }) {
   return (
-    <div className="pnl pad" style={{ gap: 4 }}>
+    <div className="pnl pad g4">
       <div className="cap">{cap}</div>
       <div className="kpi-v" style={{ color: color || "var(--tx)" }}>{value}</div>
       <div className="sub">{sub}</div>
@@ -40,7 +42,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
 
   return (
     <>
-      {!embed && <TopBar cap="知识 · 按服务产品" title="知识地图与健康" />}
+      {!embed && <PageHeader cap="知识中心 · 所有人只读" title="知识地图与健康" desc="按服务产品看" />}
       <div className="kpis">
         <Kpi cap="已发布条目" value={s.published} sub={sources} />
         <Kpi cap="待审 / 草稿" value={`${s.in_review} / ${s.drafts}`} sub="需要认可的进我的任务" color="var(--amber)" />
@@ -50,7 +52,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
       <div className="grid-main">
         <section className="pnl pad" aria-label="库存矩阵">
           <div className="sb"><h2 className="h2">库存 · 服务产品 × 交付阶段（条数）</h2></div>
-          <div style={{ overflowX: "auto" }}>
+          <div className="tbl-wrap">
             <table className="tbl cov">
               <thead><tr><th>服务产品</th>{stages.map((st) => <th key={st}>{st}</th>)}</tr></thead>
               <tbody>
@@ -59,7 +61,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
                     <td>
                       {(i === 0 || matrix[i - 1].kind !== r.kind) && r.kind !== "product" && <div className="cap">{KIND_LABEL[r.kind]}</div>}
                       {r.name} <span className="mono sub">{r.code}</span>
-                      {ROW_STATUS[r.status] && <span className="chip c-a" style={{ marginLeft: 6 }}>{ROW_STATUS[r.status]}</span>}
+                      {ROW_STATUS[r.status] && <span className="chip c-a ml6">{ROW_STATUS[r.status]}</span>}
                     </td>
                     {stages.map((st) => {
                       const n = r.cells[st] || 0;
@@ -78,6 +80,7 @@ export default function KbMap({ embed = false, knowledge = true }) {
           <div className="sub">按已发布、未下线的现行版本统计；格内“待审 N”是已导入、等专家审的条目，审过发布后计入，条数只作运营统计，能不能写看健康总览。“通用”阶段和通用知识（GEN）检索时会自动带上。服务产品按产品配置列出，新产品加了配置就出现；模块行统计带模块检索标签的条目，不分产品。</div>
           {knowledge && <>
           <h2 className="h2" style={{ marginTop: 14 }}>贡献统计</h2>
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>作者 / 审核人</th><th>现行条目</th><th>30 天新发布</th><th>30 天审核</th><th>来源构成</th></tr></thead>
             <tbody>
@@ -90,12 +93,13 @@ export default function KbMap({ embed = false, knowledge = true }) {
                   <td className="sub">{Object.entries(c.by_source).map(([k, n]) => `${SOURCE_LABEL[k] || k} ${n}`).join(" · ") || "—"}</td>
                 </tr>
               ))}
-              {(s.contributors || []).length === 0 && <tr><td colSpan={5} className="sub">还没有发布或审核记录</td></tr>}
+              {(s.contributors || []).length === 0 && <tr><td colSpan={5}><EmptyState title="还没有发布或审核记录">知识条目发布、审核后，贡献会自动记到这里。</EmptyState></td></tr>}
             </tbody>
           </table>
+          </div>
           </>}
         </section>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <div className="col g14 mw0">
           {knowledge && <section className="pnl pad" aria-label="待复审">
             <div className="sb"><h2 className="h2">待复审</h2><span className="mono" style={{ color: "var(--amber)" }}>{due.length}</span></div>
             <ul className="lst">
@@ -165,9 +169,9 @@ function FeedbackHealth({ f }) {
     <section className="pnl pad" aria-label="顾问反馈">
       <div className="sb"><h2 className="h2">顾问反馈 · 近 {f.days} 天</h2>
         <span className="sub">因反馈待复查 <span className="mono" style={{ color: f.flagged_recheck ? "var(--amber)" : "var(--ok)" }}>{f.flagged_recheck}</span></span></div>
-      <div className="sb"><span className="sub">有用</span><span className="mono" style={{ color: "var(--ok)" }}>{c.useful || 0}</span></div>
+      <div className="sb"><span className="sub">有用</span><span className="mono ok-msg">{c.useful || 0}</span></div>
       <div className="sb"><span className="sub">过时</span><span className="mono" style={{ color: "var(--amber)" }}>{c.outdated || 0}</span></div>
-      <div className="sb"><span className="sub">不对</span><span className="mono" style={{ color: "var(--crim)" }}>{c.wrong || 0}</span></div>
+      <div className="sb"><span className="sub">不对</span><span className="mono err">{c.wrong || 0}</span></div>
       <ul className="lst">
         {(f.top_flagged || []).map((t) => (
           <li key={t.doc_id} className="sb">

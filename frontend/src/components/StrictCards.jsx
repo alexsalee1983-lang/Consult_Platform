@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { canDecrypt, decryptPackage, uploadCards } from "../fieldPackage.js";
+import { localDay as today } from "../localDate.js";   // YYYY-MM-DD（本地日期，六期 A151 统一口径）
+import { askConfirm } from "./ConfirmDialog.jsx";
+import { EmptyState } from "./kit.jsx";
 
-const today = () => new Date().toLocaleDateString("sv-SE");   // YYYY-MM-DD（本地日期）
 const FIELD = { item: "评估项", finding: "现状", magnitude: "数量级", onsite_refs: "现场证据编号", client_reviewed_on: "审阅日期" };
 
 function download(name, text) {
@@ -154,7 +156,7 @@ export default function StrictCards({ code, onChange }) {
         </div>
       )}
       {form && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           {form.mode === "revoke" && (
             <div className="err sub">撤回后立即清空：全部摘要卡内容、据摘要卡写成的未签署交付件正文、评审意见和交付链产出，未结束的运行取消。已签署的交付件保留。不能恢复。</div>
           )}
@@ -166,7 +168,7 @@ export default function StrictCards({ code, onChange }) {
           </label>
           <div className="row">
             <button className="btnp" disabled={busy || !form.ref.trim() || !form.date}
-              onClick={() => (form.mode === "consent" || window.confirm("确认登记撤回？清空的内容不能恢复。")) && submitForm()}>
+              onClick={async () => (form.mode === "consent" || await askConfirm({ title: "确认登记撤回？", risk: "清空的内容不能恢复。" })) && submitForm()}>
               {form.mode === "consent" ? "登记" : "确认撤回"}
             </button>
             <button className="btn" disabled={busy} onClick={() => setForm(null)}>取消</button>
@@ -174,24 +176,24 @@ export default function StrictCards({ code, onChange }) {
         </div>
       )}
 
-      <div className="row" style={{ flexWrap: "wrap" }}>
+      <div className="row wrap">
         <button className="btn sm" onClick={template}>下载空白模板（离场前，供现场工具导入）</button>
       </div>
 
       {active && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <span className="cap">上传摘要卡</span>
           {canDecrypt() ? (
-            <div className="row" style={{ flexWrap: "wrap" }}>
-              <input className="inp" type="password" autoComplete="off" placeholder="上传包口令" value={pass}
-                onChange={(e) => setPass(e.target.value)} style={{ width: 200 }} />
+            <div className="row wrap">
+              <input aria-label="上传包口令" className="inp w-m" type="password" autoComplete="off" placeholder="上传包口令" value={pass}
+                onChange={(e) => setPass(e.target.value)} />
               <button className="btn sm" disabled={busy || !pass} onClick={() => fileRef.current?.click()}>{busy ? "解密中…" : "选择上传包（.cpcard）"}</button>
               <input ref={fileRef} type="file" hidden accept=".cpcard,application/json" onChange={openFile} />
             </div>
           ) : (
             <>
               <div className="sub">当前页面不是 HTTPS，浏览器不能解密上传包。请在现场工具“查看加密包”解密，把显示的内容粘贴到下面。</div>
-              <textarea className="inp" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{"project_code": "...", "cards": [...]}' />
+              <textarea aria-label="解密后的内容" className="inp" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{"project_code": "...", "cards": [...]}' />
               <div className="row"><button className="btn sm" disabled={!pasted.trim()} onClick={readPasted}>读取</button></div>
             </>
           )}
@@ -200,7 +202,7 @@ export default function StrictCards({ code, onChange }) {
       )}
 
       {pending && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <span className="cap">待上传 {pending.length} 张（核对后上传；平台整批检查，任何一张不过整批不保存）</span>
           <ul className="lst">
             {pending.map((c, i) => (
@@ -222,7 +224,7 @@ export default function StrictCards({ code, onChange }) {
       )}
 
       {error && <div className="err" role="alert">{error}{pending && problems.length > 0 && "；问题已在上面逐张标出"}</div>}
-      {ok && <div className="sub" style={{ color: "var(--ok)" }} role="status">{ok}</div>}
+      {ok && <div className="sub ok-msg" role="status">{ok}</div>}
 
       <div className="sb">
         <span className="cap">摘要卡 {live.length} 张</span>
@@ -237,7 +239,7 @@ export default function StrictCards({ code, onChange }) {
               <span><span className="mono" style={{ marginRight: 8 }}>{c.code}</span>{c.withdrawn ? <span className="sub">（已撤下）</span> : c.item}</span>
               {!c.withdrawn && (isManager || c.uploaded_by === user?.username) && (
                 <button className="btn sm" disabled={busy}
-                  onClick={() => window.confirm(`撤下 ${c.code}？内容立即清空，交付件里引用 [${c.code}] 的地方会核对不上。`)
+                  onClick={async () => (await askConfirm({ title: `撤下 ${c.code}？`, risk: `内容立即清空，不能恢复；交付件里引用 [${c.code}] 的地方会核对不上。` }))
                     && run(() => api.withdrawCard(code, c.code), `已撤下 ${c.code}`)}>撤下</button>
               )}
             </div>
@@ -252,7 +254,7 @@ export default function StrictCards({ code, onChange }) {
             {c.withdrawn && <div className="sub">{c.withdrawn_by} 撤下</div>}
           </li>
         ))}
-        {cards && shown.length === 0 && <li className="sub">还没有摘要卡</li>}
+        {cards && shown.length === 0 && <li><EmptyState title="还没有摘要卡">在现场用现场工具填写、自检、加密导出，再在上方上传。</EmptyState></li>}
       </ul>
     </section>
   );

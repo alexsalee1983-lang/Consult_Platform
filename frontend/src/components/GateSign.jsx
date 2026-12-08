@@ -19,14 +19,14 @@ export default function GateSign({ code, g, i = 0, onSigned }) {
   };
   return (
     <li className="todo" style={{ "--i": i, flexWrap: "wrap" }} data-gate={g.phase}>
-      <span className="chip c-a">关口合签</span>
-      <span style={{ flex: 1 }}>关口 {g.phase + 1} · {g.name}：{g.items.map((x) => x.deliverable).join("、")} 一次签完</span>
+      <span className="chip c-n">关口合签</span>
+      <span className="f1">关口 {g.phase + 1} · {g.name}：{g.items.map((x) => x.deliverable).join("、")} 一次签完</span>
       {g.is_manager
         ? <button type="button" className="btn sm" disabled={!ready || busy} onClick={sign}>{busy ? "签署中…" : `签 ${g.items.length} 份`}</button>
         : <span className="sub">待项目经理签署</span>}
       {(bad.length > 0 || error) && (
         <ul className="lst" style={{ flexBasis: "100%" }} aria-label="不能签的原因">
-          {error && <li className="sub" role="alert" style={{ color: "var(--crim)" }}>{error.msg}</li>}
+          {error && <li className="sub err" role="alert">{error.msg}</li>}
           {bad.map((x) => <li key={x.deliverable} className="sub"><span className="mono">{x.deliverable}</span> {x.reasons.join("；")}</li>)}
         </ul>
       )}

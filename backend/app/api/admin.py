@@ -177,14 +177,14 @@ def eval_gate_view(db: Session = Depends(get_db)) -> dict:
 
 @router.get("/config-registry/runtime/versions")
 def runtime_versions(db: Session = Depends(get_db)) -> dict:
-    """运行层改动历史（四期 G3②），新的在前；含待二次确认的改动。"""
+    """运行层改动历史（四期 G3②），新的在前；含待负责人审批的改动。"""
     runtime_config.sync(db)
     return {"versions": runtime_config.history(db)}
 
 
 @router.post("/config-registry/runtime", status_code=201)
 def runtime_change(body: RuntimeChangeIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    """改运行层配置（G3②）：必须填理由；含切模型、开自动发布等敏感项时进待确认，须另一位系统管理员确认。"""
+    """改运行层配置（G3②）：必须填理由；含切模型、开自动发布等敏感项时进待审批，生成负责人审批卡（六期 C2，/api/settings/approvals）。"""
     return _runtime_call(runtime_config.propose, db, user.username, body.reason, body.values)
 
 
@@ -193,18 +193,6 @@ def runtime_rollback(body: RuntimeRollbackIn, user: User = Depends(current_user)
                      db: Session = Depends(get_db)) -> dict:
     """回滚到某个已生效版本之后的状态（0 = 全部恢复 .env）；规则同改动。"""
     return _runtime_call(runtime_config.rollback, db, user.username, body.reason, body.to_version)
-
-
-@router.post("/config-registry/runtime/versions/{version_id}/confirm")
-def runtime_confirm(version_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    """二次确认待确认的改动（发起人本人不能确认）。"""
-    return _runtime_call(runtime_config.decide, db, user.username, version_id, True)
-
-
-@router.post("/config-registry/runtime/versions/{version_id}/reject")
-def runtime_reject(version_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    """驳回待确认的改动（发起人本人不能驳回，可另提一次改动覆盖）。"""
-    return _runtime_call(runtime_config.decide, db, user.username, version_id, False)
 
 
 @router.get("/models")

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 
 // 模型配置状态（系统管理员，只读）：配置在部署机 .env 里改、重启后端生效；页面不显示密钥。
 function Status({ value }) {
   if (!value) return <span className="sub">—</span>;
   const cls = value === "ok" ? "c-g" : value.startsWith("down") ? "c-r" : "c-a";
   const label = value === "ok" ? "正常" : value === "not enabled" ? "未启用" : value.startsWith("demo") ? "演示模式" : "异常";
-  return <span className="row" style={{ gap: 6 }}><span className={`chip ${cls}`}>{label}</span>{value !== "ok" && <span className="sub">{value}</span>}</span>;
+  return <span className="row g6"><span className={`chip ${cls}`}>{label}</span>{value !== "ok" && <span className="sub">{value}</span>}</span>;
 }
 
 function yes(v) {
@@ -18,6 +19,7 @@ function Service({ title, data, rows }) {
   return (
     <section className="pnl pad" aria-label={title}>
       <div className="sb"><h2 className="h2">{title}</h2><Status value={data.status} /></div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <tbody>
           <tr><th>服务地址</th><td className="mono">{data.endpoint || <span className="sub">未配置</span>}</td></tr>
@@ -25,6 +27,7 @@ function Service({ title, data, rows }) {
           {rows.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
@@ -49,12 +52,12 @@ export default function Models() {
 
   return (
     <>
-      <TopBar cap="系统管理 · 只读" title="模型配置状态">
+      <PageHeader cap="系统 · 系统管理员只读" title="模型配置状态">
         <button type="button" className="btn" disabled={busy} onClick={load}>刷新</button>
-      </TopBar>
+      </PageHeader>
       <div className="sub">配置在部署机的 .env 里修改，重启后端生效；页面不显示密钥。连通状态有约 30 秒缓存；重排最近一次调用失败时直接显示异常。</div>
       {error && <div className="err" role="alert">{error}</div>}
-      {!data && !error && <div className="sub">加载中……</div>}
+      {!data && !error && <Loading />}
       {data?.llm.external && (
         <div className="note-amber" role="note">当前接的是外部测试模型：只允许处理虚拟数据，严格档项目会被拒绝。</div>
       )}

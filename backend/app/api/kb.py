@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_business, roles_of
-from ..kb import deid, deid_flow, intake, intake_draft, parse
+from ..kb import cite_archive, deid, deid_flow, intake, intake_draft, parse
 from ..models import KbUpload, User
 
 router = APIRouter(prefix="/api/kb", tags=["kb"], dependencies=[Depends(require_business)])
@@ -52,11 +52,13 @@ class UploadOut(BaseModel):
     parsed_at: datetime | None
     golden_hint: bool = False   # #922：投料人勾了“我觉得可以推荐为黄金样例”（只作参考）
     pending_reason: str = ""    # #906：去标识待确认的原因（为什么没自动通过），不含原文
+    cited: int = 0              # 六期 B80：这份投料产生的条目累计被引用次数（投料箱“被引用 N 次”）
 
 
 class UploadDetail(UploadOut):
     preview: list[dict]     # [{heading, text}]，前 20 个片段
     pending_fields: list[str] = []   # #746：自动起草的草稿待补的来源字段（上传人补齐）
+    draft_count: int = 0             # #978：自动起草出的草稿数；为 0 时页面才给手填“建知识条目”兜底
 
 
 def _sees_all(db: Session, user: User) -> bool:
@@ -106,7 +108,9 @@ def list_uploads(db: Session = Depends(get_db), user: User = Depends(current_use
         mine = KbUpload.uploaded_by == user.username
         lead = _owner_queue(db, user)                     # B62：负责人另看待自己批准的去标识件
         q = q.where(or_(mine, KbUpload.id.in_(lead)) if lead else mine)
-    return [_out(u, db) for u in db.scalars(q)]
+    ups = list(db.scalars(q))
+    cited = cite_archive.cited_by_upload(db, [u.id for u in ups])
+    return [_out(u, db).model_copy(update={"cited": cited.get(u.id, 0)}) for u in ups]
 
 
 @router.get("/intake/{upload_id}", response_model=UploadDetail)
@@ -120,7 +124,8 @@ def get_upload(upload_id: int, db: Session = Depends(get_db), user: User = Depen
     else:
         preview = []
     return UploadDetail(**_out(up, db).model_dump(), preview=preview,
-                        pending_fields=intake_draft.pending_fields(db, up.id))
+                        pending_fields=intake_draft.pending_fields(db, up.id),
+                        draft_count=intake_draft.draft_count(db, up.id))
 
 
 @router.delete("/intake/{upload_id}", status_code=204)
@@ -156,6 +161,7 @@ class DeidReportOut(BaseModel):
     reviewed_at: datetime | None
     comment: str
     preview: list[dict] = []
+    to_lead: bool = False           # AD33：无第二位知识管理员，已转咨询业务负责人确认
 
 
 class TermIn(BaseModel):
@@ -173,7 +179,9 @@ class DecisionIn(BaseModel):
 
 
 def _owner_queue(db: Session, user: User) -> set[int]:
-    return deid_flow.owner_pending_ids(db) if PROJECT_LEAD in roles_of(db, user.id) else set()
+    if PROJECT_LEAD not in roles_of(db, user.id):
+        return set()
+    return deid_flow.owner_pending_ids(db) | deid_flow.to_lead_ids(db)      # AD33：无第二位知识管理员的待确认件
 
 
 def _visible_upload(db: Session, upload_id: int, user: User) -> KbUpload:
@@ -184,9 +192,11 @@ def _visible_upload(db: Session, upload_id: int, user: User) -> KbUpload:
     return up
 
 
-def _report_out(report) -> DeidReportOut:
+def _report_out(report, db: Session | None = None, up: KbUpload | None = None) -> DeidReportOut:
     out = DeidReportOut.model_validate(report, from_attributes=True)
     out.preview = deid_flow.preview(report, PREVIEW_CHUNKS)
+    out.to_lead = bool(db is not None and up is not None and report.status == deid_flow.PENDING
+                       and deid_flow.to_lead(db, up))
     return out
 
 
@@ -196,7 +206,7 @@ def get_deid(upload_id: int, db: Session = Depends(get_db), user: User = Depends
     report = deid_flow.latest_report(db, up.id)
     if report is None:
         raise HTTPException(404, "还没有去标识报告（解析或去标识仍在进行）")
-    return _report_out(report)
+    return _report_out(report, db, up)
 
 
 @router.post("/intake/{upload_id}/deid/rerun", response_model=DeidReportOut)

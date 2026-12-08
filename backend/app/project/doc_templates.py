@@ -1,0 +1,319 @@
+"""六期 A168（#985，平台整体设计总成 v2 第 290 行、54-v4 规则与阈值 › 公司模板）：公司模板审批与客户模板。
+
+公司模板（Word 报告母版）：
+- 知识管理员上传新版本并写修订说明，可“试导出”看样张、与当前生效版对比；咨询业务负责人审批后生效
+  （批准前旧版继续用；不需要专家认可，负责人 12-08 定）。上传人不能审批自己上传的版本；退回必须写理由。
+- 程序锁定区：模板里必须留 {{资质边界}}（页脚）、{{密级}}、{{修订说明}} 三个位置，导出时由程序填写固定内容，
+  模板不能改写；缺任何一个即拒收。文件里的文字还要过机密级检测。
+- 存储只经 storage.py（知识区 company-templates/），版本清单是同前缀下的 index.json，不新增表、无迁移；
+  系统管理员只负责存储与备份，不进审批。
+客户模板（项目 交付设置 › 对外格式）：
+- 本项目项目经理上传，存项目区 {项目代号}/templates/，项目资料删除时按前缀一并删除；同样做锁定区检查和机密级检测；
+  严格档项目资料不出客户现场，不收客户模板。
+导出链（app/project/export.py）：客户模板 → 生效的公司模板 → EXPORT_TEMPLATE → 内置模板。
+审计只记版本号、大小、摘要哈希、说明长度，不记文件名和文字。
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+from typing import Any
+
+from docx import Document
+from docx.document import Document as DocxDocument
+from sqlalchemy.orm import Session
+
+from ..core import audit
+from ..core.db import utcnow
+from ..core.permissions import PROJECT_MANAGER, membership
+from ..models import Project, User
+from ..services import guard, storage
+
+COMPANY_AREA = "knowledge"
+COMPANY_PREFIX = "company-templates/"
+INDEX_KEY = COMPANY_PREFIX + "index.json"
+CLIENT_DIR = "templates/"
+MAX_BYTES = 10 * 1024 * 1024
+MAX_NOTE = 500
+
+QUAL_MARK, LEVEL_MARK, REVISION_MARK = "{{资质边界}}", "{{密级}}", "{{修订说明}}"
+LOCKS = {QUAL_MARK: "资质边界页脚", LEVEL_MARK: "密级标识", REVISION_MARK: "修订说明位"}
+QUAL_TEXT = "本文件为差距分析、符合性初判与整改建议，不构成等级保护测评、商用密码应用安全性评估或认证结论。"
+PENDING, ACTIVE, REJECTED, SUPERSEDED = "pending", "active", "rejected", "superseded"
+STATUS_NAMES = {PENDING: "待业务负责人审批", ACTIVE: "生效中", REJECTED: "已退回", SUPERSEDED: "已被新版替代"}
+
+
+class TemplateError(Exception):
+    def __init__(self, status: int, detail: object) -> None:
+        super().__init__(str(detail))
+        self.status, self.detail = status, detail
+
+
+def _require_storage() -> None:
+    if not storage.enabled():
+        raise TemplateError(503, "对象存储未启用，模板无法保存，请系统管理员检查存储配置")
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+# ---- 锁定区检查 ----
+
+def _footer_paragraphs(doc: DocxDocument):
+    from .export import _walk
+    for s in doc.sections:
+        for f in (s.footer, s.first_page_footer, s.even_page_footer):
+            if not f.is_linked_to_previous:
+                yield from _walk(f)
+
+
+def open_checked(data: bytes) -> DocxDocument:
+    """打开并检查模板：能打开、有页面设置、三个锁定位置齐全、文字无机密级内容。不合格抛 TemplateError(422)。"""
+    from .export import _paragraphs_everywhere
+
+    if not data:
+        raise TemplateError(422, "请选择模板文件（.docx）")
+    if len(data) > MAX_BYTES:
+        raise TemplateError(413, f"模板文件超过 {MAX_BYTES // 1024 // 1024} MB")
+    try:
+        doc = Document(io.BytesIO(data))
+    except Exception:
+        raise TemplateError(422, "模板无法打开，需要 Word（.docx）文件") from None
+    if not doc.sections:
+        raise TemplateError(422, "模板缺少页面设置（用 Word 另存一次可修复）")
+    texts = [p.text for p in _paragraphs_everywhere(doc)]
+    footer = "\n".join(p.text for p in _footer_paragraphs(doc))
+    whole = "\n".join(texts)
+    missing = [name for mark, name in LOCKS.items() if mark not in (footer if mark == QUAL_MARK else whole)]
+    if missing:
+        raise TemplateError(422, {"summary": "缺少程序锁定区：" + "、".join(missing) + "，拒收",
+                                  "missing": missing,
+                                  "hint": f"在页脚写 {QUAL_MARK}，在版本页或页眉写 {LEVEL_MARK} 和 {REVISION_MARK}，"
+                                          "导出时由平台填写，模板不能改写这三处"})
+    g = guard.check(whole)
+    if g.blocked:
+        raise TemplateError(422, {"summary": g.summary() + "，拒收", "missing": [],
+                                  "findings": [{"kind": f.kind, "label": f.label} for f in g.findings]})
+    return doc
+
+
+def lock_values(level: str, revision_note: str) -> dict[str, str]:
+    return {QUAL_MARK: QUAL_TEXT, LEVEL_MARK: level, REVISION_MARK: revision_note}
+
+
+# ---- 公司模板 ----
+
+def _index() -> list[dict[str, Any]]:
+    if storage.stat(COMPANY_AREA, INDEX_KEY) is None:
+        return []
+    return list(json.loads(storage.get(COMPANY_AREA, INDEX_KEY).decode("utf-8")))
+
+
+def _save_index(items: list[dict[str, Any]]) -> None:
+    storage.put(COMPANY_AREA, INDEX_KEY, json.dumps(items, ensure_ascii=False).encode("utf-8"), "application/json")
+
+
+def _out(v: dict[str, Any]) -> dict[str, Any]:
+    return {**v, "status_name": STATUS_NAMES.get(v["status"], v["status"])}
+
+
+def list_company() -> dict[str, Any]:
+    if not storage.enabled():
+        return {"storage": False, "versions": [], "active": None}
+    items = _index()
+    active = next((v["id"] for v in items if v["status"] == ACTIVE), None)
+    return {"storage": True, "versions": [_out(v) for v in reversed(items)], "active": active}
+
+
+def _find(items: list[dict[str, Any]], vid: int) -> dict[str, Any]:
+    v = next((x for x in items if x["id"] == vid), None)
+    if v is None:
+        raise TemplateError(404, "模板版本不存在")
+    return v
+
+
+def upload_company(db: Session, user: User, data: bytes, note: str) -> dict[str, Any]:
+    action = "template.company.upload"
+    _require_storage()
+    note = (note or "").strip()
+    if not note:
+        raise TemplateError(422, "请写修订说明（这一版改了什么）")
+    if len(note) > MAX_NOTE:
+        raise TemplateError(422, f"修订说明不超过 {MAX_NOTE} 字")
+    try:
+        open_checked(data)
+        if guard.check(note).blocked:
+            raise TemplateError(422, "修订说明含机密级内容，拒收")
+    except TemplateError as e:
+        missing = e.detail.get("missing", []) if isinstance(e.detail, dict) else []
+        audit.record(db, actor=user.username, action=action, result="blocked", size=len(data), missing=missing)
+        db.commit()
+        raise
+    items = _index()
+    now = utcnow()
+    vid = max((v["id"] for v in items), default=0) + 1
+    n = sum(1 for v in items if v["label"].startswith(f"v{now.year}.")) + 1
+    v = {"id": vid, "label": f"v{now.year}.{n}", "kind": "word", "status": PENDING, "note": note,
+         "size": len(data), "sha": _sha(data), "uploaded_by": user.username, "uploaded_at": now.isoformat(),
+         "decided_by": "", "decided_at": None, "reject_reason": ""}
+    storage.put(COMPANY_AREA, f"{COMPANY_PREFIX}{vid}.docx", data,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    items.append(v)
+    _save_index(items)
+    audit.record(db, actor=user.username, action=action, result="allowed", version=vid, size=len(data),
+                 sha=v["sha"], note_len=len(note))
+    db.commit()
+    return _out(v)
+
+
+def decide(db: Session, user: User, vid: int, approve: bool, reason: str = "") -> dict[str, Any]:
+    action = "template.company.approve" if approve else "template.company.reject"
+    _require_storage()
+    items = _index()
+    v = _find(items, vid)
+    if v["status"] != PENDING:
+        raise TemplateError(409, "该版本已处理")
+    if v["uploaded_by"] == user.username:
+        audit.record(db, actor=user.username, action=action, result="denied", version=vid, reason="self")
+        db.commit()
+        raise TemplateError(403, "上传人不能审批自己上传的模板，请由另一位咨询业务负责人审批")
+    reason = (reason or "").strip()
+    if not approve and not reason:
+        raise TemplateError(422, "退回请写理由")
+    if guard.check(reason).blocked:
+        raise TemplateError(422, "理由含机密级内容")
+    now = utcnow().isoformat()
+    if approve:
+        for x in items:
+            if x["status"] == ACTIVE:
+                x["status"] = SUPERSEDED
+    v.update(status=ACTIVE if approve else REJECTED, decided_by=user.username, decided_at=now,
+             reject_reason=reason[:MAX_NOTE])
+    _save_index(items)
+    audit.record(db, actor=user.username, action=action, result="allowed", version=vid, reason_len=len(reason))
+    db.commit()
+    return _out(v)
+
+
+def company_bytes(vid: int) -> bytes:
+    _require_storage()
+    _find(_index(), vid)
+    return storage.get(COMPANY_AREA, f"{COMPANY_PREFIX}{vid}.docx")
+
+
+def active_company() -> tuple[int, bytes] | None:
+    """生效中的公司模板（版本号, 文件）；没有或存储未启用时 None。"""
+    if not storage.enabled():
+        return None
+    v = next((x for x in _index() if x["status"] == ACTIVE), None)
+    if v is None:
+        return None
+    return v["id"], storage.get(COMPANY_AREA, f"{COMPANY_PREFIX}{v['id']}.docx")
+
+
+def trial_export(db: Session, user: User, vid: int) -> bytes:
+    """试导出：用虚拟样张（BANK-A 差距分析报告）套这一版模板，看版式。"""
+    from .export import render_sample
+
+    data = render_sample(Document(io.BytesIO(company_bytes(vid))))
+    audit.record(db, actor=user.username, action="template.company.trial", result="allowed", version=vid,
+                 size=len(data))
+    db.commit()
+    return data
+
+
+def _parts(doc: DocxDocument | None) -> dict[str, str]:
+    """各部位的指纹（文字与页面设置），用于版本对比。"""
+    if doc is None:
+        return {}
+    from .export import _walk
+
+    def text(container) -> str:
+        return "\n".join(p.text for p in _walk(container))
+
+    s = doc.sections[0]
+    return {
+        "页面设置": f"{s.page_width}x{s.page_height} {s.top_margin},{s.bottom_margin},{s.left_margin},{s.right_margin}",
+        "页眉": "\n".join(text(x.header) for x in doc.sections),
+        "页脚": "\n".join(text(x.footer) for x in doc.sections),
+        "样式": ",".join(sorted(st.name or "" for st in doc.styles)),
+        "封面与正文": text(doc),
+    }
+
+
+def compare(vid: int) -> dict[str, Any]:
+    """与当前生效版逐部位对比；没有生效版时与内置模板（全部算改动）对比。锁定区只说明“锁定”。"""
+    items = _index()
+    v = _find(items, vid)
+    new = _parts(Document(io.BytesIO(company_bytes(vid))))
+    base = next((x for x in items if x["status"] == ACTIVE and x["id"] != vid), None)
+    old = _parts(Document(io.BytesIO(company_bytes(base["id"])))) if base else {}
+    rows = [{"part": k, "changed": old.get(k) != val} for k, val in new.items()]
+    rows.append({"part": "程序锁定区（资质边界页脚、密级、修订说明位）", "changed": False, "locked": True})
+    return {"version": v["label"], "base": base["label"] if base else "内置模板", "rows": rows}
+
+
+# ---- 客户模板（项目 交付设置 › 对外格式） ----
+
+def _client_keys(p: Project) -> tuple[str, str]:
+    return f"{p.code}/{CLIENT_DIR}client-word.docx", f"{p.code}/{CLIENT_DIR}client-word.json"
+
+
+def client_state(p: Project) -> dict[str, Any]:
+    if not storage.enabled():
+        return {"storage": False, "template": None, "strict": p.tier == "strict"}
+    _, meta_key = _client_keys(p)
+    meta = json.loads(storage.get("project", meta_key)) if storage.stat("project", meta_key) else None
+    return {"storage": True, "template": meta, "strict": p.tier == "strict"}
+
+
+def _require_manager(db: Session, user: User, p: Project, action: str) -> None:
+    m = membership(db, p.id, user.id)
+    if m is None or m.project_role != PROJECT_MANAGER:
+        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
+                     reason="not_manager")
+        db.commit()
+        raise TemplateError(403, "只有本项目的项目经理能维护客户模板")
+
+
+def upload_client(db: Session, user: User, p: Project, data: bytes) -> dict[str, Any]:
+    action = "template.client.upload"
+    _require_manager(db, user, p, action)
+    _require_storage()
+    if p.tier == "strict":
+        raise TemplateError(409, "严格档项目资料不出客户现场，不接收客户模板；导出使用公司模板")
+    try:
+        open_checked(data)
+    except TemplateError as e:
+        missing = e.detail.get("missing", []) if isinstance(e.detail, dict) else []
+        audit.record(db, actor=user.username, action=action, result="blocked", project_code=p.code,
+                     size=len(data), missing=missing)
+        db.commit()
+        raise
+    doc_key, meta_key = _client_keys(p)
+    meta = {"size": len(data), "sha": _sha(data), "uploaded_by": user.username, "uploaded_at": utcnow().isoformat()}
+    storage.put("project", doc_key, data, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    storage.put("project", meta_key, json.dumps(meta, ensure_ascii=False).encode("utf-8"), "application/json")
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, size=len(data),
+                 sha=meta["sha"])
+    db.commit()
+    return client_state(p)
+
+
+def delete_client(db: Session, user: User, p: Project) -> None:
+    action = "template.client.delete"
+    _require_manager(db, user, p, action)
+    _require_storage()
+    for k in _client_keys(p):
+        storage.delete("project", k)
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code)
+    db.commit()
+
+
+def client_bytes(p: Project) -> bytes | None:
+    if not storage.enabled() or p.tier == "strict":
+        return None
+    doc_key, _ = _client_keys(p)
+    return storage.get("project", doc_key) if storage.stat("project", doc_key) else None

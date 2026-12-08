@@ -8,9 +8,10 @@ import { api } from "../api.js";
 import { advisorFullPath, pageContext, pickConversation, projectTodos } from "../cockpitDrawer.js";
 import AdvisorChat, { KbAsk } from "./AdvisorChat.jsx";
 import Drawer from "./Drawer.jsx";
+import { Loading } from "./common.jsx";
 
 function Todos({ items, onGo }) {
-  if (items === null) return <div className="sub">加载中……</div>;
+  if (items === null) return <Loading inline />;
   if (items.length === 0) return <div className="sub">本项目暂时没有要你处理的事。</div>;
   return (
     <ul className="conv-list" aria-label="待我处理">
@@ -57,9 +58,9 @@ export default function AdvisorDrawer({ code = null }) {
   const n = todos?.length || 0;
   return (
     <>
-      <button type="button" className="btnp" aria-label="打开顾问对话" onClick={() => setOpen(true)}
-        style={{ position: "fixed", right: 20, bottom: 20, zIndex: 15 }}>
-        顾问对话{n > 0 && <span className="chip c-a" style={{ marginLeft: 6 }}>待我处理 {n}</span>}
+      {/* 六期 A139：右上角固定，所有页面都有 */}
+      <button type="button" className="btnp adv-fab" aria-label="打开顾问对话" onClick={() => setOpen(true)}>
+        顾问对话{n > 0 && <span className="chip c-a ml6">待我处理 {n}</span>}
       </button>
       {open && (
         <Drawer title="顾问对话" onClose={close} more={{ to: advisorFullPath(code, convId), label: "展开全屏" }}>
@@ -72,7 +73,7 @@ export default function AdvisorDrawer({ code = null }) {
               {tab === "todo" ? <Todos items={todos} onGo={close} /> : (
                 <>
                   <div className="sub" role="status">当前页：{page} · 提问会带上这一页，回复均为草稿</div>
-                  {convId === undefined ? <div className="sub">加载中……</div>
+                  {convId === undefined ? <Loading inline />
                     : <AdvisorChat code={code} page={page} convId={convId} onConv={onConv} />}
                 </>
               )}

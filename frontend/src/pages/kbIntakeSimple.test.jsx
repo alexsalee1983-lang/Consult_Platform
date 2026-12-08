@@ -52,7 +52,7 @@ test("现在最缺点补这个预填；?gap 从我的任务进来换成可读名
   const pick = [...panel.querySelectorAll("button")].find((b) => b.textContent === "补这个");
   await act(async () => { pick.click(); });
   expect(el.querySelector('[aria-label="补缺口"]').textContent).toContain("SOC · SOC.MET.05-b");
-  const ignore = [...panel.querySelectorAll("button")].filter((b) => b.textContent === "忽略");
+  const ignore = [...panel.querySelectorAll("button")].filter((b) => b.textContent === "本次隐藏");
   await act(async () => { ignore[1].click(); });
   expect(panel.textContent).not.toContain("IRE · IRE.RSK.02-a");
 });
