@@ -1,0 +1,145 @@
+"""六期 A138：缺口与补齐页（54-v4 知识中心 › 缺口与补齐，#990）的唯一取数——不加表、不加迁移、不调模型。
+
+- 缺口：缺口池（kb_gaps，app/kb/gap_pool.py）未关闭的条目；与 B70 对账缺口（reconcile.gap_list 同一算法）按缺口键对上，
+  拿到产品、行业 × 地域、产品 × 控制域格子、受益章节和排序值（紧迫度 ÷ 预估工时）。
+- 去向（流向图）：卡在人身上 = 来源确认、需人工下载、派给人的萃取题 / 征集卡；审核发布中 = 原件已上传核对中；
+  其余都是 Agent / 平台在补（只给数字，界面只放人要做的事）。
+- 顶部四数（负责人 12-08 定）：未补缺口 · 卡在人身上 · 本周补齐（近 7 天因入库 / 采集关闭）· 平均补齐时长（近 30 天补齐的）。
+- 清单只列卡在人身上的，按排序值从高到低；补完解锁几章 = 受益章节数，同章节还有别的未补缺口时写“离解锁还差 N 项”。
+- 筛选：产品 / 行业 / 地区 / 格子（产品:控制域），有筛选时只留能对上对账缺口的条目。
+只返回编号、计数与状态；缺口键是公开法规标准名、网址或槽位编号，不含客户原文。
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..core.db import utcnow
+from ..models import KbGap
+from . import gap_pool, health_snapshot, reconcile
+
+HUMAN_PLANS = {"confirm": "来源确认", gap_pool.MANUAL: "手动下载"}
+HUMAN_ROUTES = {"extract": "萃取题", "solicit": "征集"}
+FIX = {"collect": "采集", "draft": "Agent 起草", "extract": "萃取题", "solicit": "征集", "project": "项目沉淀"}
+WHO = {"confirm": "知识管理员", gap_pool.MANUAL: "知识管理员"}
+DONE = ("published", "collected")
+ROW_LIMIT = 200
+
+
+def _recon(db: Session) -> dict[str, dict[str, Any]]:
+    """缺口键 → 对账信息（产品、范围、格子、章节、排序值），与 reconcile.gap_list 同一份对账。"""
+    eng = reconcile.Engine(db)
+    runs = reconcile._gap_runs(eng, reconcile.recent_contexts(db, eng.rules))
+    gaps, _ = reconcile.collect_gaps(runs, eng.frameworks, eng.rules)
+    cells: dict[str, set[str]] = {}
+    scopes: dict[str, set[tuple[str, str, str]]] = {}
+    for product, r, _, _ in runs:
+        for ch in r["chapter_list"]:
+            for s in ch["slots"]:
+                cell = f"{product}:{eng.domain_of(s['checkpoint'])}"
+                keys = ([reconcile.basis_key(c["fw"], eng.frameworks) for c in s.get("clauses", []) if c["state"] != "ok"]
+                        if s["layer"] == "依据" else [reconcile.slot_key(product, s["slot"])] if s["state"] != "ok" else [])
+                for k in keys:
+                    cells.setdefault(k, set()).add(cell)
+                    scopes.setdefault(k, set()).add((product, str(r["industry"]), str(r["jurisdiction"])))
+    return {g["key"]: {"products": g["products"], "chapters": g["chapters"], "what": g["what"], "sort": g["sort"],
+                       "layer": g["layer"], "cells": sorted(cells.get(g["key"], ())),
+                       "scopes": sorted(scopes.get(g["key"], ()))} for g in gaps}
+
+
+def owner(g: KbGap) -> str:
+    """human 卡在人身上 / review 审核发布中 / agent 平台在补。"""
+    if g.plan in HUMAN_PLANS or (g.route in HUMAN_ROUTES and g.assignee):
+        return "human"
+    if g.plan == gap_pool.UPLOADED:
+        return "review"
+    return "agent"
+
+
+def _match(info: Mapping[str, Any] | None, product: str | None, industry: str | None, region: str | None,
+           cell: str | None) -> bool:
+    if not (product or industry or region or cell):
+        return True
+    if info is None:
+        return False
+    if cell and cell not in info["cells"]:
+        return False
+    return any((not product or p == product) and (not industry or i == industry) and (not region or j == region)
+               for p, i, j in info["scopes"])
+
+
+def _aware(dt: datetime | None) -> datetime | None:
+    return gap_pool._aware(dt)
+
+
+def _row(g: KbGap, info: Mapping[str, Any] | None, others: int, now: datetime) -> dict[str, Any]:
+    since = _aware(g.routed_at) or _aware(g.opened_at) or now
+    chapters = len(info["chapters"]) if info else 0
+    fix = HUMAN_PLANS.get(g.plan) or HUMAN_ROUTES.get(g.route) or FIX.get(g.route, "采集")
+    return {"id": g.id, "key": g.gap_key[:200], "need": g.need, "layer": info["layer"] if info else "",
+            "what": list(info["what"][:3]) if info else [], "cell": info["cells"][0] if info and info["cells"] else "",
+            "fix": fix, "who": g.assignee or WHO.get(g.plan, "知识管理员"), "waited_days": max(0, (now - since).days),
+            "demand": g.demand, "need_by": g.need_by.isoformat() if g.need_by else None,
+            "chapters": chapters, "remaining": others, "sort": info["sort"] if info else round(g.score, 2)}
+
+
+def board(db: Session, *, product: str | None = None, industry: str | None = None, region: str | None = None,
+          cell: str | None = None, now: datetime | None = None,
+          mine: tuple[str, set[str] | None] | None = None,
+          recon: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
+    """mine=(用户名, 本专业产品或 None)：知识专家“与我相关”——清单只留派给本人或本专业格子的，四数与流向不变。"""
+    now = now or utcnow()
+    product = product.upper() if product else None
+    region = reconcile.region_code(region)
+    if cell:
+        p, _, d = cell.partition(":")
+        cell = f"{p.upper()}:{d}"
+    info = recon if recon is not None else _recon(db)
+    rows = [g for g in db.scalars(select(KbGap).where(KbGap.status == "open").order_by(KbGap.id))
+            if _match(info.get(g.gap_key), product, industry, region, cell)]
+    kind = {g.id: owner(g) for g in rows}
+    human = [g for g in rows if kind[g.id] == "human"]
+    agent = [g for g in rows if kind[g.id] == "agent"]
+    collecting = sum(1 for g in agent if g.route == "collect" or g.plan == "direct")
+
+    chapter_open: dict[str, int] = {}
+    for g in rows:
+        for c in (info.get(g.gap_key) or {}).get("chapters", []):
+            chapter_open[c] = chapter_open.get(c, 0) + 1
+
+    def others(g: KbGap) -> int:
+        chs = (info.get(g.gap_key) or {}).get("chapters", [])
+        return max((chapter_open[c] - 1 for c in chs), default=0)
+
+    out = [_row(g, info.get(g.gap_key), others(g), now) for g in human]
+    out.sort(key=lambda r: (-r["sort"], -r["waited_days"], r["id"]))
+    if mine is not None:
+        me, prods = mine
+        out = [r for r in out if r["who"] == me or (prods is not None and r["cell"].split(":")[0] in prods)]
+
+    closed = [g for g in db.scalars(select(KbGap).where(KbGap.status == "closed", KbGap.close_reason.in_(DONE),
+                                                        KbGap.closed_at.is_not(None)))
+              if _match(info.get(g.gap_key), product, industry, region, cell)]
+    week = [g for g in closed if _aware(g.closed_at) >= now - timedelta(days=7)]  # type: ignore[operator]
+    month = [g for g in closed if _aware(g.closed_at) >= now - timedelta(days=30)]  # type: ignore[operator]
+    spans = [(_aware(g.closed_at) - _aware(g.opened_at)).total_seconds() / 86400 for g in month]  # type: ignore[operator]
+
+    trend = reconcile._page_trend(health_snapshot.trend_v33(db, 90, end=now.date(), product=product))
+    return {"filter": {"product": product or "", "industry": industry or "", "region": region or "", "cell": cell or "",
+                       "mine": mine is not None},
+            "kpis": {"open": len(rows), "human": len(human), "done_week": len(week),
+                     "avg_days": round(sum(spans) / len(spans), 1) if spans else None},
+            "flow": {"pool": len(rows), "agent": len(agent), "collecting": collecting, "other": len(agent) - collecting,
+                     "human": len(human), "review": sum(1 for g in rows if kind[g.id] == "review"), "done_week": len(week)},
+            "rows": out[:ROW_LIMIT], "trend": trend, "options": _options(info)}
+
+
+def _options(info: Mapping[str, Mapping[str, Any]]) -> dict[str, list[str]]:
+    """筛选下拉：对账缺口涉及的产品、行业、地区（地区给显示名，接口两种都认）。"""
+    sc = [s for v in info.values() for s in v["scopes"]]
+    return {"products": sorted({p for p, _, _ in sc}), "industries": sorted({i for _, i, _ in sc}),
+            "regions": sorted({reconcile.region_name(j) for _, _, j in sc})}

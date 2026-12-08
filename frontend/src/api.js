@@ -440,6 +440,9 @@ export const api = {
   kbDecideProposal: (id, decision) => request(`/api/kb/health/discovery/proposals/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbApproveSlotChange: (id, reason) => request(`/api/kb/health/discovery/changes/${id}/approve`, { method: "POST", body: JSON.stringify({ reason }) }),
   kbLinkPool: () => request("/api/kb/health/link-pool"),
+  kbLinkPoolItem: (versionId, controlIds) => request(`/api/kb/health/link-pool/items/${versionId}`, { method: "POST", body: JSON.stringify({ control_ids: controlIds }) }),
+  // 六期 A138：缺口与补齐页（顶部四数、流向、卡在人身上清单、可写率趋势）
+  kbGapBoard: (q = {}) => request(`/api/kb/gaps/board?${new URLSearchParams(q)}`),
   // #857：槽位认可、12 统一域复核（知识专家）
   kbSignoff: () => request("/api/kb/signoff"),
   kbSignSlots: (id, items) => request(`/api/kb/signoff/cards/${id}`, { method: "POST", body: JSON.stringify({ items }) }),

@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { TopBar } from "../components/common.jsx";
 import KbHealthOverview from "./KbHealthOverview.jsx";
@@ -23,6 +23,8 @@ export default function KbHealth() {
   const [params, setParams] = useSearchParams();
   const tabs = HEALTH_TABS.filter((t) => knowledge || !t.knowledgeOnly);
   const tab = tabs.find((t) => t.id === params.get("tab"))?.id || "ready";
+  // 六期 A138（54-v4 F01/F02）：旧待挂载池入口 ?pool=1 改道到缺口与补齐的“待挂载池”类别
+  if (params.get("pool")) return <Navigate to="/kb/gaps?kind=pool" replace />;
   return (
     <>
       <TopBar cap="知识中心 · 所有人只读" title="知识健康" />

@@ -44,7 +44,8 @@ RELINK_ACTION = "kb.control_relink"
 LINK_ACTION = "kb.pool_link"          # #911：知识管理员 / 知识专家在待挂载池逐条确认挂哪个控制项
 ENTRY_LIMIT = 50
 DECISIONS = {"accept": "认可", "dismiss": "不采纳"}
-LINK = "/kb/health?pool=1"
+LINK = "/kb/gaps?kind=pool"            # 六期 A138（54-v4 F01/F02）：待挂载池、本体变更改作缺口与补齐页的类别筛选
+LINK_ONTO = "/kb/gaps?kind=onto"
 _RANK = {"中": 0, "低": 1}
 
 
@@ -116,7 +117,7 @@ def _title(c: dict[str, Any]) -> str:
 
 def tasks(db: Session) -> list[dict[str, Any]]:
     """给知识专家的本体变更卡。"""
-    return [{"kind": "ontology_change", "ref_id": c["ref_id"], "title": _title(c), "link": LINK, "hits": c["size"],
+    return [{"kind": "ontology_change", "ref_id": c["ref_id"], "title": _title(c), "link": LINK_ONTO, "hits": c["size"],
              "created_at": c["created_at"]} for c in clusters(db)]
 
 

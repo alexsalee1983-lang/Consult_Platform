@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
-import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, hasRole, isKnowledge, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { systemPagesFor } from "../pages/SystemHub.jsx";
 import { notifySplit } from "../tasks/view.js";
@@ -51,6 +51,8 @@ function navGroups(user, todo) {
     // 全部经“我的任务”的卡进入（路由与后端权限不变，旧地址仍可从任务卡打开）。健康总览只给负责人、知识管理员、项目负责人
     business && { key: "kb", name: "知识中心", cap: true, icon: "search", items: [
       ...(lead || hasRole(user, "knowledge_admin") ? [{ to: "/kb/health", icon: "map", label: "健康总览" }] : []),
+      // 六期 A138：缺口与补齐给业务负责人、知识管理员、知识专家
+      ...(lead || isKnowledge(user) ? [{ to: "/kb/gaps", icon: "search", label: "缺口与补齐" }] : []),
       { to: "/kb/intake", icon: "inbox", label: "投料箱" },
     ] },
     systemPagesFor(user).length > 0 && { key: "sys", name: "系统", icon: "audit", items: [{ to: "/system", icon: "audit", label: "运行与审计" }] },
