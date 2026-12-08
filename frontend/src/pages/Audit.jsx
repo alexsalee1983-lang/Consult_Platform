@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
 
 const ACTIONS = [
   ["", "全部操作"], ["auth.", "登录与退出"], ["user.", "账号与角色"], ["llm.", "模型调用"],
@@ -135,7 +135,7 @@ export default function Audit() {
         </div>
         <div className="row">
           {more && <button type="button" className="btn" disabled={loading} onClick={() => load(rows[rows.length - 1]?.id)}>加载更早的记录</button>}
-          {loading && <span className="sub">加载中……</span>}
+          {loading && <Loading inline />}
         </div>
       </section>
     </>

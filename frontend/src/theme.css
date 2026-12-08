@@ -470,3 +470,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
   .paper, .paper * { visibility: visible; }
   .paper { position: absolute; left: 0; top: 0; width: 100%; border-radius: 0; box-shadow: none; aspect-ratio: auto; overflow: visible; }
 }
+/* 六期 A159：确认弹窗（替换原生 confirm/prompt） */
+.confirm-dlg { width: min(440px, 92vw); color: var(--tx); display: flex; flex-direction: column; gap: 10px; z-index: 30; }
+.confirm-dlg::backdrop { background: var(--obs); opacity: .7; }
+.confirm-dlg .col { display: flex; flex-direction: column; gap: 4px; }
+.confirm-ok:not(:disabled) { border-color: var(--crim); color: var(--crim); }
+.confirm-ok:disabled { opacity: .5; }

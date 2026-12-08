@@ -25,6 +25,7 @@ import InterviewPlan from "../components/InterviewPlan.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
+import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
@@ -178,7 +179,7 @@ export function InputPage({ code }) {
         records={{ title: "回收记录", n: (evs || []).length, body: (
           <ul className="lst">
             {(evs || []).map((e) => <li key={e.id} className="sb"><span>{e.title || e.filename || `资料 ${e.id}`}</span><span className="sub">{EV_KIND[e.kind] || e.kind}</span></li>)}
-            {(evs || []).length === 0 && <li className="sub">还没有收到资料或纪要</li>}
+            {(evs || []).length === 0 && <li><EmptyState title="还没有收到资料或纪要">在上方上传资料，或在会议页确认纪要。</EmptyState></li>}
           </ul>
         ) }}>
       <nav className="in-flow pnl" aria-label="输入分层">
@@ -558,7 +559,7 @@ export function OutputPage({ code }) {
         records={{ title: "签署记录", n: signed.length, body: (
           <ul className="lst">
             {signed.map((d) => <li key={d.code} className="sb"><span><span className="mono sub">{d.code}</span> {d.title}</span><span className="chip c-g">已冻结</span></li>)}
-            {signed.length === 0 && <li className="sub">还没有已签署的交付件</li>}
+            {signed.length === 0 && <li><EmptyState title="还没有已签署的交付件">交付件过了质量门禁后，在上方签署。</EmptyState></li>}
           </ul>
         ) }}>
       <div className="grid-main">
