@@ -7,6 +7,7 @@ import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中
 
 // 项目驾驶舱的“结项清单”与“终止项目”（四期 A31 ⑦⑧）：成员可看清单；终止仅项目经理可见，需填原因并二次确认
 // 四期 A38：清单加未处理修订指令与结项复盘；复盘提交或跳过后才能在上面“验收与保留期”登记结项
+// 六期 A155：清单按收尾四步排：验收对照 → 复盘与沉淀 → 归档 → 数据处置（负责人 12-08 定顺序）
 // 四期 A42：客户签字凭证（只记状态、日期、页数与哈希，文件不保存）、暂停 / 恢复、终止或提前结项（之后进结项复盘）
 const KIND_NAME = { terminate: "终止", early_close: "提前结项" };
 
@@ -191,6 +192,7 @@ export default function Closeout({ p, onChange }) {
           ? <span className="chip c-r">已于 {list.terminated_on} {KIND_NAME[list.terminate_kind] || "终止"}</span>
           : <span className={`chip ${list.ready ? "c-g" : "c-a"}`}>{list.ready ? "可以结项" : "尚有未完成项"}</span>}
       </div>
+      <h3 className="doc-h3">① 验收对照</h3>
       {rows.map(([label, items]) => (
         <div key={label} className="sub">
           <b style={{ color: items.length ? "var(--amber)" : "var(--ok)" }}>{label} {items.length}</b>
@@ -201,8 +203,14 @@ export default function Closeout({ p, onChange }) {
         <Acceptance code={p.code} items={list.acceptance_items} unchecked={list.acceptance_unchecked || 0}
           canTick={isManager} onDone={load} />
       )}
+      <h3 className="doc-h3">② 复盘与沉淀</h3>
+      {list.retro
+        ? <Retro code={p.code} retro={list.retro} summary={list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />
+        : <div className="sub">验收后进入复盘；复盘排在归档、数据处置之前（去标识候选要先从项目资料里取）。</div>}
+      <h3 className="doc-h3">③ 归档</h3>
+      <div className="sub">验收单与数据处置确认书的客户签收件都登记后，项目自动归档。</div>
       {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
-      {list.retro && <Retro code={p.code} retro={list.retro} summary={list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />}
+      <h3 className="doc-h3">④ 数据处置</h3>
       <ClosingDeletion code={p.code} isManager={isManager} />
       {isManager && !list.terminated_on && step === 0 && <Pause p={p} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && (
