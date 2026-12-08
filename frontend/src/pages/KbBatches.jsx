@@ -100,6 +100,7 @@ export default function KbBatches() {
   const admin = hasRole(user, "knowledge_admin");
   const [list, setList] = useState(null);
   const [sources, setSources] = useState({ dirs: [], questions: [] });
+  const [sourcesError, setSourcesError] = useState("");
   const [error, setError] = useState(null);
 
   const load = useCallback(() => api.kbBatches().then(setList).catch(setError), []);
@@ -107,7 +108,7 @@ export default function KbBatches() {
   useEffect(() => {
     if (!admin) return;
     load();
-    api.kbBatchSources().then(setSources).catch(() => setSources({ dirs: [], questions: [] }));
+    api.kbBatchSources().then(setSources).catch((e) => setSourcesError(e.message));   // A158：失败不当成“没有可选目录”
   }, [admin, load]);
 
   const active = (list || []).some((b) => b.status === "queued" || b.status === "running");
@@ -121,7 +122,7 @@ export default function KbBatches() {
     return (
       <section className="pnl pad" aria-label="无权限">
         <h1 className="h1">只有知识管理员能使用知识批次</h1>
-        <div className="sub" style={{ fontSize: 13 }}>知识专家可以在“审批队列”处理导入后待审的条目。</div>
+        <div className="sub" style={{ fontSize: 13 }}>导入后需要知识专家认可的条目会出现在他们的“我的任务”里。</div>
       </section>
     );
   }
@@ -132,6 +133,7 @@ export default function KbBatches() {
       <TopBar cap="知识 · 后台批次" title="知识批次">
         <button className="btn sm" type="button" onClick={load}>刷新</button>
       </TopBar>
+      {sourcesError && <div className="err" role="alert">可选资料目录与评测题集加载失败：{sourcesError}</div>}
       <div className="grid-main">
         <section className="pnl pad" aria-label="批次列表">
           <div className="sb"><h2 className="h2">最近批次</h2><span className="sub">{active ? "有批次在跑，每 15 秒自动刷新" : `共 ${list.length} 个`}</span></div>

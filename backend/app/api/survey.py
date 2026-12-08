@@ -20,6 +20,13 @@ DELETE /api/projects/{code}/survey/selfeval/{s}/import       撤销本次导入
 GET  /api/projects/{code}/survey/agenda                    现场议程：按受访角色分快速确认 / 议程 / 补问，补资料请求，转人工（四期 E3③）
 GET  /api/projects/{code}/survey/interview-plan          访谈提纲：一角色一卡，?extra=启动会新增角色（按相近模板派生）（六期 A106）
 POST /api/projects/{code}/survey/interview-plan/schedule 访谈日程自动排：受访名单 × 现场窗口 × 不可用时段 × 先管理后执行（不落库，六期 A106）
+GET  /api/projects/{code}/survey/interview-plan/inputs   排日程入参：取自最近一次已确认的启动会回流（A103）
+GET  /api/projects/{code}/survey/interview-plan/saved    已保存的日程（未保存为 null）
+PUT  /api/projects/{code}/survey/interview-plan/saved    保存拖动后的日程，与自动排基线的改动计数记 B73 候选
+POST /api/projects/{code}/survey/interview-plan/saved/send     一键发客户接口人确认
+POST /api/projects/{code}/survey/interview-plan/saved/confirm  登记客户已确认（可带客户调整后的日程），回填主计划
+GET  /api/projects/{code}/survey/interview-plan/plan-entries   回填主计划的访谈场次（客户确认后才有）
+GET  /api/projects/{code}/survey/interview-plan/export   导出访谈计划与提纲 Word（按角色分节）
 GET  /api/projects/{code}/survey/d2                      D2 调研包页：状态、现在要你做、生成依据、发布后收窄的现场访谈（五期 A58）
 PUT  /api/projects/{code}/survey/d2/basis                D2 生成依据（重点深挖、不访谈范围、受访人）；D2 未签署时立即重新生成
 GET  /api/projects/{code}/survey/d2/pack                 已发布 D2 的调研包（现场填答用；D2 未签署 409；生成调研包只由平台内部调用，不对外，五期 A59）
@@ -49,6 +56,7 @@ from ..project import agenda as agenda_svc
 from ..project import d2pack
 from ..project import d3_confirm as d3c
 from ..project import interview_plan as iplan
+from ..project.node_names import file_label
 from ..project import onsite
 from ..project import survey as svc
 
@@ -451,6 +459,80 @@ def interview_schedule(code: str, body: ScheduleIn, db: Session = Depends(get_db
                  **out["counts"])      # 只记人数、场数，不记姓名
     return out
 
+class SessionIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    role: str = Field(min_length=1, max_length=40)
+    date: date
+    start: str = Field(max_length=5)
+    end: str = Field(max_length=5)
+
+
+class SaveIn(BaseModel):
+    sessions: list[SessionIn] = Field(max_length=iplan.MAX_SESSIONS)
+    auto: list[SessionIn] | None = Field(default=None, max_length=iplan.MAX_SESSIONS)
+
+
+class ConfirmIn(BaseModel):
+    sessions: list[SessionIn] | None = Field(default=None, max_length=iplan.MAX_SESSIONS)
+
+
+def _flow(fn, *args) -> dict:
+    try:
+        return fn(*args)
+    except iplan.PlanError as e:
+        raise HTTPException(422, str(e)) from e
+    except iplan.FlowError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/{code}/survey/interview-plan/inputs")
+def interview_inputs(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return iplan.inputs_from_meeting(db, project_for_member(db, code, user))
+
+
+@router.get("/{code}/survey/interview-plan/saved")
+def interview_saved(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict | None:
+    return iplan.saved_out(iplan.get_saved(db, project_for_member(db, code, user)))
+
+
+@router.put("/{code}/survey/interview-plan/saved")
+def interview_save(code: str, body: SaveIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    data = body.model_dump(mode="json")
+    return _flow(iplan.save, db, user, p, data["sessions"], data["auto"])
+
+
+@router.post("/{code}/survey/interview-plan/saved/send")
+def interview_send(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return _flow(iplan.send, db, user, project_for_member(db, code, user))
+
+
+@router.post("/{code}/survey/interview-plan/saved/confirm")
+def interview_confirm(code: str, body: ConfirmIn, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _flow(iplan.confirm, db, user, p, body.model_dump(mode="json")["sessions"])
+
+
+@router.get("/{code}/survey/interview-plan/plan-entries")
+def interview_plan_entries(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return {"entries": iplan.plan_entries(db, project_for_member(db, code, user))}
+
+
+@router.get("/{code}/survey/interview-plan/export")
+def interview_export(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> Response:
+    from ..project.export import ExportError
+
+    p = project_for_member(db, code, user)
+    try:
+        data, name = iplan.export_docx(db, user, p)
+    except ExportError as e:
+        raise HTTPException(e.status, e.detail) from e
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
+
+
 # ---------- 六期 A109：现场访谈与观察（规则见 app/project/onsite.py）----------
 
 class OnsiteTodayIn(ScheduleIn):
@@ -573,9 +655,9 @@ def d3_confirm_export(code: str, db: Session = Depends(get_db), user: User = Dep
         m, data = d3c.export_xlsx(db, user, p)
     except svc.SurveyError as e:
         _raise(e)
-    name = f"{p.code}-D3事实清单-客户确认版-第{m.id}轮.xlsx"
+    name = f"{p.code}-{file_label('D3', '调研事实清单')}-客户确认版-第{m.id}轮.xlsx"
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f"attachment; filename=\"{p.code}-D3-confirm.xlsx\"; "
+                    headers={"Content-Disposition": f"attachment; filename=\"{p.code}-confirm.xlsx\"; "
                                                     f"filename*=UTF-8''{quote(name)}"})
 
 

@@ -8,6 +8,9 @@
   --cyan: #22d3ee; --cyan-d: rgba(34,211,238,.10);
   --ok: #3dd68c; --ok-d: rgba(61,214,140,.12);
   --vio: #b49cff; --vio-d: rgba(180,156,255,.12);
+  /* 六期 A126 浅色纸面 / 投屏：只给 .paper 容器用（交付件预览、汇报投屏、打印），取值见示意 39 */
+  --paper: #f5f3ee; --paper-tx: #1d2127; --paper-tx2: #5a6270;
+  --paper-ln: #dcd7cd; --paper-th: #ebe7df; --paper-ac: #0e7490;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -144,6 +147,8 @@ textarea.inp { height: auto; padding: 8px 10px; line-height: 1.6; resize: vertic
 .tabs button { border: 0; background: transparent; color: var(--tx3); padding: 6px 8px; font-size: 13.5px; border-bottom: 2px solid transparent; }
 .tabs button.on { color: var(--tx); border-bottom-color: var(--amber); }
 .preview { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; padding: 10px 12px; border: 1px solid var(--ln); border-radius: 8px; background: var(--s2); color: var(--tx2); line-height: 1.7; }
+.note-vio { padding: 9px 12px; border-radius: 6px; background: var(--vio-d); border-left: 2px solid var(--vio); font-size: 13.5px; color: var(--tx2); }
+.strict-tx { color: var(--vio); }
 .note-amber { padding: 9px 12px; border-radius: 6px; background: var(--amber-d); border-left: 2px solid var(--amber); font-size: 13.5px; color: var(--tx2); }
 .vhead { padding: 14px 20px; border-bottom: 1px solid var(--ln); display: flex; flex-direction: column; gap: 8px; }
 .diff { border: 1px solid var(--ln); border-radius: 8px; overflow: hidden; }
@@ -181,7 +186,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .doc-h3 { margin: 4px 0 0; font-size: 15px; color: var(--tx); }
 .doc-tbl td { color: var(--tx2); }
 .src { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; margin: 0 1px; }
-.src-ev { color: var(--ok); } .src-kb { color: var(--cyan); } .src-inf { color: var(--vio); }
+.src-ev { color: var(--ok); } .src-kb { color: var(--cyan); } .src-inf { color: var(--amber); }
 .src-bad { color: var(--crim); text-decoration: underline wavy; }
 .doc-refs { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--ln); font-size: 13px; }
 .card { display: flex; flex-direction: column; gap: 7px; }
@@ -229,7 +234,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .mention-kind { font-size: 12px; border-radius: 4px; padding: 0 4px; }
 .mention-kind.k-ev { background: var(--ok-d); }
 .mention-kind.k-kb { background: var(--cyan-d); }
-.mention-kind.k-sec { background: var(--vio-d); }
+.mention-kind.k-sec { background: var(--ln2); }
 .assist-diff { white-space: pre-wrap; font-size: 13px; line-height: 1.7; max-height: 40vh; overflow: auto; color: var(--tx2); }
 .assist-diff del { color: var(--crim); background: var(--crim-d); }
 .assist-diff ins { color: var(--ok); background: var(--ok-d); text-decoration: none; }
@@ -444,3 +449,23 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .lst.big > li.todo b { font-size: 14px; }
 .home .more { margin-top: 10px; }
 @media (max-width: 1100px) { .home { grid-template-columns: 1fr; } }
+
+/* ---- 六期 A126：浅色纸面 / 投屏（交付件预览、PPT 汇报当前页、打印）；暗色主界面不变 ---- */
+.paper { background: var(--paper); color: var(--paper-tx); border-radius: 4px; padding: 40px 48px; color-scheme: light; }
+.paper.doc { font-size: 15px; line-height: 1.75; }
+.paper strong, .paper .doc-h, .paper .doc-h3 { color: var(--paper-tx); }
+.paper .doc-tbl td, .paper td { color: var(--paper-tx); border-color: var(--paper-ln); }
+.paper th { background: var(--paper-th); color: var(--paper-tx); border-color: var(--paper-ln); }
+.paper .sub, .paper .doc-refs { color: var(--paper-tx2); border-color: var(--paper-ln); }
+.paper a, .paper .src-kb { color: var(--paper-ac); }
+.paper.slide { padding: 24px 28px; aspect-ratio: 16 / 9; overflow-y: auto; }
+.paper .btn { background: transparent; color: var(--paper-tx); border-color: transparent; }
+.paper .btn:hover { background: var(--paper-th); }
+.paper .btn.on { border-color: var(--paper-ac); background: var(--paper-th); }
+.paper .chip { background: var(--paper-th); color: var(--paper-tx2); border-color: var(--paper-ln); }
+@media print {
+  body { background: var(--paper); }
+  body * { visibility: hidden; }
+  .paper, .paper * { visibility: visible; }
+  .paper { position: absolute; left: 0; top: 0; width: 100%; border-radius: 0; box-shadow: none; aspect-ratio: auto; overflow: visible; }
+}

@@ -6,6 +6,9 @@ name: SOC 运营体系设计
 domain: OPS
 status: ready
 modules: [DJBH, GFYL, HYJG]
+# 覆盖的统一域（#903，#905 第 6 项）：knowledge/controls/domains_v1.yaml 的 key，等于本产品控制项的统一主域；
+# 健康热力格里不在此列的域标“不适用”（不计分母），在此列而没有新格式槽位的才是“需求未定义”。
+unified_domains: [GOV, PPL, AST, MON, IRR, BCR, SUP]
 deliverables:
 - code: D1
   title: 启动包
@@ -165,7 +168,7 @@ chain:
   - {id: d4-ch2-method, chapter: SOC.D4.ch2, type: MTD, query: 差距 业务影响 可能性 排序 根因 写法, need: 2, required: false, expert_review: pending, checkpoint: SOC.MET.03, layer: 方法, scope: {industries: [通用]}}
   - {id: d4-ch2-pit, chapter: SOC.D4.ch2, type: PIT, query: SOC 差距分析 常见坑 基线 资产清单, need: 1, required: false, expert_review: pending, checkpoint: SOC.TEC.04, layer: 实践, scope: {industries: [通用]}}
   - {id: d4-ch3-src, chapter: SOC.D4.ch3, type: SRC, query: 网络安全法 等级保护 安全监测 事件报告 条款, need: 3, required: false, expert_review: pending, checkpoint: SOC.PRC.02, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
-  - {id: d4-ch3-ref, chapter: SOC.D4.ch3, type: REF, query: 等保 2.0 安全监测 集中管控 行业监管 依据解读, need: 2, required: false, expert_review: pending, checkpoint: SOC.TEC.01, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
+  - {id: d4-ch3-ref, chapter: SOC.D4.ch3, type: SRC, query: 等保 2.0 安全监测 集中管控 行业监管 条款, need: 2, required: false, expert_review: pending, checkpoint: SOC.TEC.01, layer: 依据, scope: {industries: [银行, 电力], jurisdictions: [CN]}}
   - {id: d4-ch3-method, chapter: SOC.D4.ch3, type: MTD, query: 依据引用 条款号 核对 依据待核实 写法, need: 1, required: false, expert_review: pending, checkpoint: SOC.MET.02, layer: 方法, scope: {industries: [通用]}}
   - {id: d4-ch4-method, chapter: SOC.D4.ch4, type: MTD, query: SOC 成熟度初判 评分锚定 抽样 目标分, need: 2, required: false, expert_review: pending, checkpoint: SOC.MET.03, layer: 方法, scope: {industries: [通用]}}
   - {id: d4-ch4-pit, chapter: SOC.D4.ch4, type: PIT, query: 成熟度 打分虚高 平均值陷阱, need: 1, required: false, expert_review: pending, checkpoint: SOC.MET.03, layer: 实践, scope: {industries: [通用]}}

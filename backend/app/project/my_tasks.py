@@ -23,6 +23,7 @@
 - 只显示自己能处理的卡：按规则须由别人处理的（blocked 非空）直接隐藏，不再灰显列出（blocked 字段保留，恒为空）。
 - 卡片统一格式：标题、情况（situation）与补充（supplement）两栏、推荐处理按钮（action，放第一个）、
   影响说明（impact_text）、预计分钟数（minutes，按类别估）。顶部：待处理数、预计分钟数合计、本周 AI 已自动办完多少件。
+- 网关排队（gateway_queue，六期 #922）：本进程网关排队数或最久等待超过阈值，推卡给系统管理员，恢复正常自动消失。
 - 交付链延迟（run_delay）：AI 在写的一步超过预计用时 2 倍（app/project/panorama.py 的 run_eta），推卡给项目经理。
 
 五期 A84（负责人 12-04；《平台整体设计总成》3.2，《知识中心整体架构》8.1、4.3）：
@@ -34,14 +35,18 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
+from typing import TypeVar
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.config import get_settings
-from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, roles_of
+from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, SYS_ADMIN, roles_of
 from ..kb import review as rv
 from ..models import (Confirmation, Deliverable, DeliverableSection, Project, ProjectDeletion, ProjectMember,
                       SectionVersion, TaskReturn, User)
@@ -70,24 +75,30 @@ KINDS: dict[str, str] = {
     "slot_proposal": "新增槽位提议",                    # 六期 B72：零命中聚类（app/kb/demand_discovery.py）
     "slot_change": "槽位删减待认可",                    # 六期 B72：防刷绿，删减或降级须知识专家认可
     "rule_calibration": "规则校准",                     # 六期 B73：签字交付件校准背离（app/kb/sign_calibration.py）
+    "rule_change": "规则变更待审",                      # 六期 B57：月度试写校准的阈值调整建议，给咨询业务负责人（app/kb/trial_calibration.py）
     "golden_nominate": "黄金样例认可",                  # 六期 B61：签署终版且客户验收后自动提名（app/kb/golden_nominate.py）
     "capacity_trade": "排不上，需取舍",                 # #791：专家本周工时排满，给负责人（app/project/capacity_trade.py）
     "link_pool": "待挂载池",                            # 六期 B64：只出一张汇总卡给知识管理员（app/kb/link_pool.py）
     "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
     "auth_signback": "授权书签回提醒",                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
+    "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
+    "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
+    "gateway_queue": "网关排队",                        # 六期 #922：网关排队超过阈值，给系统管理员（总成 2.3）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置",
-          "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准",
+          "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签", "golden_nominate": "去认可"}
+          "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
+          "gateway_queue": "去查看"}
 MINUTES = {"confirmation": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5,
-           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "link_pool": 10, "ontology_change": 10,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3}
+           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3, "gateway_queue": 5,
+           "slot_signoff": 8, "domain_review": 20}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可",
@@ -95,8 +106,11 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_cont
              "slot_proposal": "顾问同类检索反复零命中，可能缺一个槽位",
              "slot_change": "产品配置删减或降级了槽位，认可前仍按原槽位计",
              "rule_calibration": "签字交付件的实际改动与知识可写判断多次不符",
+             "rule_change": "月度试写校准发现健康度颜色与试写得分不符，批准后改规则配置升版本才生效",
              "link_pool": "这些条目规则挂不上、Agent 只给了中低置信候选，请确认挂哪些控制项",
              "ontology_change": "同类条目都挂不上现有检查点，提议在控制项下新增检查点",
+             "slot_signoff": "槽位规格 v0 待专家认可，认可前不发“知识不足”卡",
+             "domain_review": "12 统一控制域仍是草案，复核后升版本",
              "capacity_trade": "知识专家本周可用工时已排满",
              "golden_nominate": "签署终版且客户验收的章节入选本章黄金样例候选"}
 UNAVAILABLE = {"practice", "source_confirm"}           # 接口未合并（#283、#297），先留空位
@@ -115,28 +129,32 @@ GROUPS = {"sign": "签署与确认", "approve": "审批与认可", "exception": 
 GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "sign",
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "source_confirm": "approve", "extraction": "approve",
-            "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve",
-            "ontology_change": "approve", "link_pool": "exception", "golden_nominate": "approve",
+            "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
+            "ontology_change": "approve", "link_pool": "exception", "slot_signoff": "approve", "domain_review": "approve",
+            "golden_nominate": "approve",
             "poison": "exception", "run_delay": "exception", "deid": "exception", "kb_alarm": "exception",
-            "capacity_trade": "exception",
+            "capacity_trade": "exception", "gateway_queue": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "source_confirm", "extraction",
-                   "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration",
-                   "link_pool", "ontology_change", "intake_fields", "capacity_trade", "golden_nominate"}
+                   "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
+                   "link_pool", "ontology_change", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
+                   "golden_nominate"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "extraction": "认可",
              "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验",
-             "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "ontology_change": "认可",
-             "intake_fields": "补经验", "golden_nominate": "认可"}
-TODAY_KINDS = {"deliverable_review", "poison", "run_delay", "deid"}     # 阻塞下游或已出事，恒为今天必须
+             "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "rule_change": "认可", "ontology_change": "认可",
+             "intake_fields": "补经验", "slot_signoff": "认可", "domain_review": "认可", "golden_nominate": "认可"}
+TODAY_KINDS = {"deliverable_review", "poison", "run_delay", "deid", "gateway_queue"}     # 阻塞下游或已出事，恒为今天必须
 DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
          "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
          "practice": "Agent 已起草，改稿后认可", "source_confirm": "Agent 已核对域名与许可",
          "extraction": "Agent 已起草候选做法", "kb_gap": "Agent 已列出待补问题",
          "slot_proposal": "已按检索词摘要聚类（审计不记原文）", "slot_change": "已列出改动前后的槽位",
          "rule_calibration": "已按章节汇总签字前改动率与可写判断",
+         "rule_change": "已试写打分并给出建议值与理由（不自动改阈值）",
          "link_pool": "Agent 已给出候选控制项", "ontology_change": "已按候选控制项聚类，附候选映射和例子条目",
          "intake_fields": "Agent 已起草，补齐来源字段后才能提交审核",
+         "slot_signoff": "Agent 已起草槽位规格 v0，逐条采纳、修改或驳回", "domain_review": "已有 12 域草案与默认主域",
          "golden_nominate": "已与本章现有样例比较（每章保留 1～3 份）"}
 WEEK_DAYS = 7
 
@@ -352,8 +370,40 @@ def member_projects(db: Session, user: User) -> int:
     return len(_memberships(db, user))
 
 
+T = TypeVar("T")
+_SHARED: ContextVar[dict | None] = ContextVar("my_tasks_shared", default=None)
+
+
+@contextmanager
+def shared_reads() -> Iterator[None]:
+    """#950：一次请求里给多人收集待办（负责人的取舍卡要逐位专家算一遍）时，与人无关的读取只做一次。
+    只在只读的聚合路径里用；退出即丢弃，不跨请求缓存。已在作用域里时沿用外层。"""
+    if _SHARED.get() is not None:
+        yield
+        return
+    token = _SHARED.set({})
+    try:
+        yield
+    finally:
+        _SHARED.reset(token)
+
+
+def _once(db: Session, key: object, fn: Callable[[], T]) -> T:
+    memo = _SHARED.get()
+    if memo is None:
+        return fn()
+    k = (id(db), key)
+    if k not in memo:
+        memo[k] = fn()
+    return memo[k]
+
+
 def holders(db: Session, role: str) -> list[str]:
     """持有某系统角色的在用账号（排好序，轮转派卡用）。"""
+    return _once(db, ("holders", role), lambda: _holders(db, role))
+
+
+def _holders(db: Session, role: str) -> list[str]:
     from ..models import UserRole
 
     return sorted(set(db.scalars(select(User.username).join(UserRole, UserRole.user_id == User.id)
@@ -366,6 +416,16 @@ def pick(ref_id: int, authors: set[str], pool: list[str]) -> str:
     人员不变时结果稳定，不落库、无迁移；只有作者一人时仍派给他（同 review.self_review_allowed 的单人团队）。"""
     cands = [u for u in pool if u not in authors] or pool
     return cands[ref_id % len(cands)] if cands else ""
+
+
+def recheck_assignee(v: KbVersion, pool: list[str]) -> str:
+    """六期 B59（5.5“只通知受影响条目的负责人”）：复审卡派给条目负责人（在合格的知识专家里且不是作者时），否则照旧轮转。
+
+    作者不能复查自己写的版本（单人发布补复审要另一位专家），所以负责人兼作者时仍按轮转派给别人。
+    """
+    authors = rv._authors(v)
+    owner = v.item.owner if v.item is not None else ""
+    return owner if owner and owner in pool and owner not in authors else pick(v.id, authors, pool)
 
 
 def cap_knowledge(ranked: list[Task], cap: int, minutes: int | None = None) -> tuple[list[Task], int]:
@@ -417,6 +477,19 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
                 out.append(merged[id(t)])
         else:
             out.append(t)
+    return out
+
+
+def _review_routes(db: Session, opts: tuple, assigned: dict[int, str], pools: dict[str, list[str]]
+                   ) -> list[tuple[KbVersion, set[str], bool, list[tuple[str, str, str]]]]:
+    """#982：待审版本逐条的作者、是否允许自审、还差哪些角色审及轮转到谁；与看的人无关，shared_reads 里多人共用一次。"""
+    out = []
+    for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
+        done = {r.review_role for r in v.reviews if r.decision == "approve"}
+        authors = rv._authors(v)
+        todo = [(role, need, (assigned.get(v.id) if role == "content" else "") or pick(v.id, authors, pools[need]))
+                for role, need in rv.ROLE_OF.items() if role in rv.required_roles(v) and role not in done]
+        out.append((v, authors, rv.self_review_allowed(v), todo))
     return out
 
 
@@ -485,21 +558,20 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               fields=[_field("due", "承诺签回日期", due.isoformat())]))
 
     if roles & rv.KNOWLEDGE_ROLES:
-        usage = _live_usage(db)
+        usage = _once(db, "usage", lambda: _live_usage(db))
         opts = (selectinload(KbVersion.item), selectinload(KbVersion.reviews))
         from ..kb import approval_sample
         from ..kb.expert_ux import assignee_map    # 四期 B44④：按专长派给别人的内容审核卡不进本人待办
 
-        assigned = assignee_map(db) if KNOWLEDGE_EXPERT in roles else {}
+        assigned = _once(db, "assigned", lambda: assignee_map(db)) if KNOWLEDGE_EXPERT in roles else {}
         pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
-        for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
-            done = {r.review_role for r in v.reviews if r.decision == "approve"}
-            mine = me in rv._authors(v) and not rv.self_review_allowed(v)
-            for role, need in rv.ROLE_OF.items():
-                if role in rv.required_roles(v) and need in roles and role not in done:
+        for v, authors, self_ok, todo in _once(db, ("in_review_routes", bool(assigned)), lambda: _review_routes(
+                db, opts, assigned, pools)):        # #982：每条待审的作者、待办角色、轮转人与人无关，只算一次
+            mine = me in authors and not self_ok
+            for role, need, who in todo:
+                if need in roles:
                     if role == "content" and assigned.get(v.id, me) != me:
                         continue                    # 四期 B44④：按专长派给别人的照旧不进本人待办
-                    who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
                     if routed and who != me:        # A84：按人分派，不全员广播
                         continue
                     other = "知识专家" if need == KNOWLEDGE_EXPERT else "知识管理员"
@@ -508,14 +580,16 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         if KNOWLEDGE_EXPERT in roles:
             current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
                        .where(KbItem.retired.is_(False)).options(*opts))
-            for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed")))):
-                if not routed or pick(v.id, rv._authors(v) | approval_sample.approvers(v),   # B72：不派回采纳人
-                                      pools[KNOWLEDGE_EXPERT]) == me:
+            for v, who in _once(db, "sample", lambda: [   # #982：轮转人与人无关，只算一次
+                    (v, pick(v.id, rv._authors(v) | approval_sample.approvers(v), pools[KNOWLEDGE_EXPERT]))  # B72：不派回采纳人
+                    for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed"))))]):
+                if not routed or who == me:
                     tasks.append(_kb_task("sample", v, usage,
                                           "你是作者，需另一位知识专家抽检" if me in rv._authors(v) else "", v.published_at))
-            for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed"))
-                                              | KbVersion.single_review.is_(True))):
-                if not routed or pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]) == me:
+            for v, who in _once(db, "recheck", lambda: [(v, recheck_assignee(v, pools[KNOWLEDGE_EXPERT])) for v in db.scalars(
+                    current.where(KbVersion.recheck_state.in_(("pending", "failed"))
+                                  | KbVersion.single_review.is_(True)))]):
+                if not routed or who == me:
                     tasks.append(_kb_task("recheck", v, usage,
                                           "你是作者，需另一位知识专家复查" if me in rv._authors(v) else "",
                                           v.recheck_at or v.published_at))
@@ -539,15 +613,31 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
 
         from ..kb import link_pool
 
-        for d in [*demand_discovery.tasks(db), *sign_calibration.tasks(db), *link_pool.tasks(db),
-                  *golden_nominate.tasks(db)]:
+        for d in _once(db, "kb_cards", lambda: [*demand_discovery.tasks(db), *sign_calibration.tasks(db),
+                                                *link_pool.tasks(db), *golden_nominate.tasks(db)]):
             if routed and pick(d["ref_id"], set(), experts) != me:
                 continue
             tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
                               impact=1.0 + min(d["hits"], 6) * 0.25, created_ts=_ts(d["created_at"]),
+                              count=d.get("count", 1),
                               why=(f"近期背离 {d['hits']} 次" if d["kind"] == "rule_calibration"
                                    else f"同类 {d['hits']} 条挂不上" if d["kind"] == "ontology_change"
                                    else f"近期同类检索零命中 {d['hits']} 次") if d["hits"] else ""))
+    if PROJECT_LEAD in roles:                           # 六期 B57：试写校准的规则变更待审卡（12.4 提议 → 负责人批）
+        from ..kb import trial_calibration
+
+        for d in _once(db, "trial", lambda: trial_calibration.tasks(db)):
+            tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
+                              impact=1.0 + min(d["hits"], 6) * 0.25, why=f"试写偏差 {d['hits']} 格" if d["hits"] else ""))
+    if KNOWLEDGE_EXPERT in roles:                       # #857：槽位认可、12 统一域复核，按产品派给配置的专家
+        from ..kb import expert_signoff
+
+        for d in _once(db, "signoff", lambda: expert_signoff.tasks(db, holders(db, KNOWLEDGE_EXPERT))):
+            if routed and d["assignee"] != me:
+                continue
+            tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"], count=d["count"],
+                              impact=1.0, why="认可后槽位才计入知识健康口径" if d["kind"] == "slot_signoff"
+                              else "统一域是知识健康热力图的行"))
     if KNOWLEDGE_EXPERT in roles:                       # #696：派给本人的萃取题；静默萃取的带候选做法，一键认可
         from . import extraction_trigger, revision_mining, silent_mining
 
@@ -570,7 +660,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                           created_ts=_ts(at)))
     from ..kb import deid_flow                         # 六期 B62：涉及客户/机构的例外，管理员通过后转负责人批准
 
-    owner_q = deid_flow.owner_pending_ids(db) if roles & {KNOWLEDGE_ADMIN, PROJECT_LEAD} else set()
+    owner_q = _once(db, "owner_q", lambda: deid_flow.owner_pending_ids(db)) if roles & {KNOWLEDGE_ADMIN, PROJECT_LEAD} else set()
     if PROJECT_LEAD in roles and owner_q:
         for u in db.scalars(select(KbUpload).where(KbUpload.id.in_(owner_q), KbUpload.status == "deid_pending")):
             rep = deid_flow.latest_report(db, u.id)
@@ -580,14 +670,15 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               if me in (u.uploaded_by, rep.reviewed_by if rep else "") else ""))
     if KNOWLEDGE_ADMIN in roles:
         for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending", KbUpload.id.not_in(owner_q))):
-            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link="/kb/intake", impact=1.0,
-                              created_ts=_ts(u.created_at),
+            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link=f"/kb/intake?id={u.id}",
+                              impact=1.0, created_ts=_ts(u.created_at),     # #906：卡上写明为什么没自动通过
+                              situation=deid_flow.pending_reason(u, deid_flow.latest_report(db, u.id)),
                               blocked="你是上传者，需另一位知识管理员确认" if u.uploaded_by == me else ""))
         from ..models import KbAlarm
 
         from ..kb import link_pool                     # 六期 B64：待挂载池只出一张汇总卡，派给一位知识管理员
 
-        lp = link_pool.summary(db)
+        lp = _once(db, "link_pool", lambda: link_pool.summary(db))
         if lp["count"] and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
             tasks.append(Task(kind="link_pool", ref_id=0, title=f"待挂载池 {lp['count']} 条待确认挂哪些控制项",
                               link=link_pool.LINK, impact=1.0 + min(lp["count"], 20) * 0.05,
@@ -595,17 +686,35 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         for a in db.scalars(select(KbAlarm).where(KbAlarm.status == "open")):
             tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",
                               link="/kb/sources", impact=1.0, created_ts=_ts(a.created_at)))
+    if SYS_ADMIN in roles:                              # 六期 #922：网关排队超过阈值，恢复正常后卡自动消失
+        tasks.extend(_gateway_queue())
     if PROJECT_LEAD in roles:
         for d in db.scalars(select(ProjectDeletion).where(ProjectDeletion.status == "pending")
                             .options(selectinload(ProjectDeletion.project))):
             tasks.append(Task(kind="deletion", ref_id=d.id, title=f"删除申请 #{d.id}", project_code=d.project.code,
                               link="/deletions", impact=1.0, created_ts=_ts(d.requested_at),
                               blocked="你是发起人，需另一位咨询业务负责人确认" if d.requested_by == me else ""))
-    gone = _returned(db)
+    gone = _once(db, "returned", lambda: _returned(db))
     out = [t for t in tasks if (_norm(t.kind), t.ref_id) not in gone and not t.blocked]   # A29：别人的卡隐藏
     for t in out:
         t.fill()
     return out
+
+
+def _gateway_queue() -> list[Task]:
+    """总成 2.3“网关排队超过阈值”：本进程网关排队数达到 LLM_QUEUE_ALERT，或最久的已等 LLM_QUEUE_ALERT_SECONDS 秒。"""
+    from ..services import gateway
+
+    st = get_settings()
+    waiting, oldest = gateway.queue_state()
+    if not waiting or (waiting < st.llm_queue_alert and oldest < st.llm_queue_alert_seconds):
+        return []
+    wait = f"{int(oldest // 60)} 分钟" if oldest >= 60 else f"{int(oldest)} 秒"
+    return [Task(kind="gateway_queue", ref_id=0, title=f"网关排队 {waiting} 个模型调用，最久已等 {wait}",
+                 link="/admin/models", impact=1.0 + min(waiting, 50) * 0.02, urgent=True,
+                 situation=f"排队 {waiting} 个（阈值 {st.llm_queue_alert}），最久已等 {wait}"
+                           f"（阈值 {st.llm_queue_alert_seconds} 秒）；对话优先，交付链和知识后台在等",
+                 supplement="看模型可用性和并发上限 LLM_MAX_CONCURRENCY；排队恢复正常后这张卡自动消失")]
 
 
 GROUP_STAGE = {1: "已提醒", 2: "已升级"}
@@ -636,7 +745,7 @@ def group(db: Session) -> list[dict]:
                                                                                pools[KNOWLEDGE_EXPERT]), 0))
     for v in db.scalars(current.where(KbVersion.recheck_state.in_(("pending", "failed")))):
         rows.append((_kb_task("recheck", v, usage, "", v.recheck_at or v.published_at),
-                     pick(v.id, rv._authors(v), pools[KNOWLEDGE_EXPERT]), 0))
+                     recheck_assignee(v, pools[KNOWLEDGE_EXPERT]), 0))
     for g in db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(gap_plan.ASSIGNED))):
         at = gap_plan.gap_pool._aware(g.routed_at) or gap_plan.gap_pool._aware(g.opened_at)
         rows.append((Task(kind="kb_gap", ref_id=g.id, title=f"{gap_plan.ROUTES[g.route]}：{g.gap_key}",
@@ -673,7 +782,7 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
         out.append(Task(kind="run_delay", ref_id=run.id, title=f"交付链第 {step['number']} 步 {step['name']} 延迟",
                         link=f"/project/{code}", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
                         situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{eta:%m-%d %H:%M}（UTC）",
-                        impact_text="下游交付件会顺延；可在“查看 Agent 运行情况”里暂停或重跑"))
+                        impact_text="下游交付件会顺延；可在项目“输出”页暂停或重跑"))
     return out
 
 
@@ -684,7 +793,8 @@ def summary(db: Session, user: User) -> dict:
     week_cap = st.tasks_expert_week_minutes if expert else None
     from . import capacity_trade                        # #791：专家工时排满 → 给负责人的取舍卡
 
-    items = collect(db, user, routed=True) + capacity_trade.tasks(db, user)
+    with shared_reads():                               # #950：取舍卡逐位专家收集，共用一次读取
+        items = collect(db, user, routed=True) + capacity_trade.tasks(db, user)
     ranked, queued = cap_knowledge(rank(items, w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
     counts = {k: sum(t.kind == k for t in ranked) for k in KINDS}

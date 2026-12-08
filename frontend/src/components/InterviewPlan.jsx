@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../api.js";
+import { byDay, moveTo, patchAt, same, scheduleBody, sorted } from "../survey/interview.js";
+
+// 六期 A106：输入页“访谈”页签。受访名单、现场窗口、不可用时段取自已确认的启动会回流（A103），
+// 平台自动排日程，顾问拖动或改时间后保存（与自动排的差异计数记 B73 候选），一键发客户接口人确认，
+// 登记确认后回填主计划；访谈计划与提纲（一角色一卡）可下载 Word。
+const STEPS = ["自动排", "拖动调整", "保存", "发客户接口人确认", "登记确认 · 回填主计划"];
+
+export default function InterviewPlan({ code }) {
+  const [tab, setTab] = useState("schedule");
+  const [inputs, setInputs] = useState(null);
+  const [win, setWin] = useState({ start: "", end: "" });
+  const [saved, setSaved] = useState(null);
+  const [work, setWork] = useState([]);
+  const [auto, setAuto] = useState(null);         // 刚自动排的基线，保存时一并带上
+  const [unscheduled, setUnscheduled] = useState([]);
+  const [entries, setEntries] = useState(null);
+  const [outline, setOutline] = useState(null);
+  const [drag, setDrag] = useState(null);
+  const [msg, setMsg] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  const adopt = useCallback((s) => {
+    setSaved(s);
+    setWork(s?.sessions || []);
+    if (s?.status === "confirmed") api.interviewPlanEntries(code).then((r) => setEntries(r?.entries || [])).catch(() => setEntries(null));
+    else setEntries(null);
+  }, [code]);
+
+  useEffect(() => {
+    api.interviewInputs(code).then((r) => {
+      setInputs(r);
+      if (r?.window) setWin(r.window);
+      api.interviewOutline(code, (r?.people || []).map((p) => p.role)).then(setOutline).catch(() => setOutline(null));
+    }).catch((e) => setMsg({ err: e.message }));
+    api.interviewSaved(code).then(adopt).catch(() => adopt(null));
+  }, [code, adopt]);
+
+  async function run(fn) {
+    setBusy(true);
+    setMsg({});
+    try {
+      await fn();
+    } catch (e) {
+      setMsg({ err: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const autoPlan = () => {
+    const body = scheduleBody(inputs, win);
+    if (body.error) return setMsg({ err: body.error });
+    return run(async () => {
+      const r = await api.interviewSchedule(code, body);
+      setWork(r.sessions);
+      setAuto(r.sessions);
+      setUnscheduled(r.unscheduled || []);
+      setMsg({ ok: `已自动排 ${r.counts.sessions} 场、${r.counts.days} 天${r.counts.unscheduled ? `，${r.counts.unscheduled} 人没排上` : ""}；拖动或改时间后保存` });
+    });
+  };
+  const save = () => run(async () => {
+    const r = await api.interviewSave(code, { sessions: sorted(work), auto });
+    setAuto(null);
+    adopt(r);
+    const c = r.changes || {};
+    setMsg({ ok: `已保存 ${r.sessions.length} 场；相对自动排：挪动 ${c.moved || 0}、新增 ${c.added || 0}、删除 ${c.removed || 0}` });
+  });
+  const send = () => run(async () => { adopt(await api.interviewSend(code)); setMsg({ ok: "已发客户接口人确认；对方回复后在这里登记" }); });
+  const confirm = () => run(async () => {
+    adopt(await api.interviewConfirm(code, dirty ? sorted(work) : null));
+    setMsg({ ok: dirty ? "已按客户调整后的日程登记确认" : "已登记客户确认" });
+  });
+  const exportWord = () => run(async () => { const r = await api.interviewExport(code); setMsg({ ok: `已下载 ${r?.name || "访谈计划与提纲"}` }); });
+
+  const dirty = work.length > 0 && !same(work, saved?.sessions);
+  const people = inputs?.people || [];
+  const st = saved?.status;
+
+  return (
+    <section className="pnl pad" aria-label="访谈" style={{ gap: 8 }}>
+      <div className="sb">
+        <h2 className="h2">访谈</h2>
+        {saved && <span className={`chip ${st === "confirmed" ? "c-g" : st === "sent" ? "c-c" : ""}`}>{saved.status_name}</span>}
+      </div>
+      <div className="tabs">
+        <button className={tab === "schedule" ? "on" : ""} onClick={() => setTab("schedule")}>日程</button>
+        <button className={tab === "outline" ? "on" : ""} onClick={() => setTab("outline")}>提纲 {outline?.counts?.roles ?? ""}</button>
+      </div>
+      {msg.err && <div className="err sub">{msg.err}</div>}
+      {msg.ok && <div className="sub" style={{ color: "var(--ok)" }}>{msg.ok}</div>}
+
+      {tab === "schedule" && (
+        <>
+          <ol className="in-steps">{STEPS.map((s) => <li key={s}><b>{s}</b></li>)}</ol>
+          {inputs && !inputs.meeting_id && (
+            <div className="note-amber" role="status">还没有已确认的启动会回流：受访名单、现场窗口和不可用时段在启动会上确认后自动带入。</div>
+          )}
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            <span className="sub">受访名单 {people.length} 人{(inputs?.blackout || []).length ? ` · 不可用时段 ${inputs.blackout.length} 段` : ""}</span>
+            <label className="sub">现场窗口
+              <input className="inp" type="date" aria-label="现场窗口开始" value={win.start || ""} onChange={(e) => setWin({ ...win, start: e.target.value })} />
+              ～
+              <input className="inp" type="date" aria-label="现场窗口结束" value={win.end || ""} onChange={(e) => setWin({ ...win, end: e.target.value })} />
+            </label>
+            <button className="btn sm" disabled={busy} onClick={autoPlan}>自动排{work.length ? "（覆盖当前）" : ""}</button>
+          </div>
+          {(inputs?.unparsed || []).length > 0 && (
+            <div className="sub">启动会名单里这些行认不出“姓名 · 角色”，没有排：{inputs.unparsed.join("、")}</div>
+          )}
+          {unscheduled.length > 0 && (
+            <ul className="lst">{unscheduled.map((u) => <li key={u.name + u.role} className="sb"><span>{u.name} · {u.role}</span><span className="sub">{u.reason}</span></li>)}</ul>
+          )}
+
+          {byDay(work).map(([day, xs]) => (
+            <div key={day} className="pnl pad" aria-label={`访谈日 ${day}`} style={{ gap: 4 }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); if (drag !== null) setWork(moveTo(work, drag, day)); setDrag(null); }}>
+              <span className="cap mono">{day}</span>
+              {xs.map(({ s, i }) => (
+                <div key={i} className="row" draggable onDragStart={() => setDrag(i)} onDragEnd={() => setDrag(null)}
+                  style={{ flexWrap: "wrap", cursor: "grab" }} title="拖到另一天，或直接改日期与时间">
+                  <span className="mono" aria-hidden="true">⋮⋮</span>
+                  <b>{s.name}</b><span className="sub">{s.role}</span>
+                  <input className="inp" type="date" aria-label={`${s.name} 日期`} value={s.date}
+                    onChange={(e) => e.target.value && setWork(moveTo(work, i, e.target.value))} />
+                  <input className="inp" type="time" aria-label={`${s.name} 开始`} value={s.start}
+                    onChange={(e) => setWork(patchAt(work, i, { start: e.target.value }))} />
+                  <input className="inp" type="time" aria-label={`${s.name} 结束`} value={s.end}
+                    onChange={(e) => setWork(patchAt(work, i, { end: e.target.value }))} />
+                </div>
+              ))}
+            </div>
+          ))}
+          {work.length === 0 && <div className="sub">还没有日程：点“自动排”。</div>}
+          {dirty && <div className="sub">有未保存的改动{st && st !== "draft" ? "：保存后回到草稿，需要重新发客户接口人确认" : ""}</div>}
+
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            <button className="btnp sm" disabled={busy || !dirty} onClick={save}>保存</button>
+            <button className="btn sm" disabled={busy || dirty || !saved?.sessions?.length || st === "confirmed"} onClick={send}>
+              {st === "sent" ? "重新" : ""}发客户接口人确认
+            </button>
+            {st === "sent" && (
+              <button className="btn sm" disabled={busy} onClick={confirm}>登记客户已确认{dirty ? "（按客户调整后的日程）" : ""}</button>
+            )}
+            <button className="btn sm" disabled={busy || !saved} onClick={exportWord}>下载访谈计划与提纲 Word</button>
+          </div>
+          {entries && <div className="sub">已回填主计划 {entries.length} 场访谈</div>}
+        </>
+      )}
+
+      {tab === "outline" && (
+        <>
+          {!outline?.cards?.length && <div className="sub">还没有提纲：产品角色模板和调研包议程就绪后自动生成。</div>}
+          {(outline?.cards || []).map((c) => (
+            <div key={c.role} className="pnl pad" aria-label={`提纲 ${c.role}`} style={{ gap: 4 }}>
+              <div className="sb">
+                <b>{c.role}</b>
+                <span className="sub">{c.manager ? "管理" : "执行"} · {c.minutes} 分钟{c.derived_from ? ` · 按“${c.derived_from}”派生` : ""}</span>
+              </div>
+              <div className="sub">{c.purpose}</div>
+              {[["main", "主问题"], ["followup", "快速确认"], ["observe", "补问"], ["deep_dive", "深挖"]].map(([k, n]) => (c[k] || []).length > 0 && (
+                <div key={k}>
+                  <span className="cap">{n}</span>
+                  <ul className="lst">{c[k].map((q) => <li key={q.qid}><span className="mono">{q.qid}</span> {q.text}{q.key_control ? " ★" : ""}</li>)}</ul>
+                </div>
+              ))}
+            </div>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}

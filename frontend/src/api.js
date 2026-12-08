@@ -171,6 +171,23 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`, { method: "POST", body: fd });
   },
+  // 六期 A128：会议四页签（会议模式 / 纪要 / 回收 / 意见），用 A103 客户会议回流接口
+  meetings: (code) => request(`/api/projects/${encodeURIComponent(code)}/meetings`),
+  openMeeting: (code, kind) => request(`/api/projects/${encodeURIComponent(code)}/meetings`,
+    { method: "POST", body: JSON.stringify({ kind }) }),
+  meeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}`),
+  markMeetingItem: (code, mid, iid, result, value = "") => request(
+    `/api/projects/${encodeURIComponent(code)}/meetings/${mid}/items/${iid}`,
+    { method: "POST", body: JSON.stringify({ result, value }) }),
+  meetingMinutes: (code, mid, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`, { method: "POST", body: fd });
+  },
+  meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
+  meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
+  confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
+    { method: "POST", body: "{}" }),
   // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）
   kickoffPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/kickoff-pack`),
   kickoffPackExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/export`),
@@ -186,17 +203,12 @@ export const api = {
   earlyStarts: () => request("/api/early-starts"),
   project: (code) => request(`/api/projects/${encodeURIComponent(code)}`),
   assessment: (code) => request(`/api/projects/${encodeURIComponent(code)}/assessment`),
-  panorama: (code, runs = false) =>   // 四期 A25① 全景；A29 runs = 打开“查看 Agent 运行情况”，多出“Agent 运行”一行
+  panorama: (code, runs = false) =>   // 四期 A25① 全景；A29 runs = 多出“Agent 运行”一行
     request(`/api/projects/${encodeURIComponent(code)}/panorama${runs ? "?runs=1" : ""}`),
-  agentKnowledge: () => request("/api/agent-activity/knowledge"),   // A29 知识侧运行记录
-  agentRetry: (id) => request(`/api/agent-activity/knowledge/jobs/${id}/retry`, { method: "POST" }),
-  agentProjects: () => request("/api/agent-activity/projects"),     // A29 跨项目运行状态（咨询业务负责人）
   confirmations: () => request("/api/confirmations"),
   // 处理确认卡：选一个选项（choice）或写意见（resolution），或两者都有
   resolve: (id, { choice = "", resolution = "" }) =>
     request(`/api/confirmations/${id}/resolve`, { method: "POST", body: JSON.stringify({ choice, resolution }) }),
-  // 五期 A65 统一卡片：确认卡 + 事实确认，带类型、是否卡门禁、推翻须写理由、卡在谁（status：open / resolved / all）
-  cards: (code, status = "open") => request(`/api/projects/${encodeURIComponent(code)}/cards?status=${status}`),
   projectConfirmations: (code, status = "open") =>
     request(`/api/projects/${encodeURIComponent(code)}/confirmations?status=${status}`),
   // 项目证据（D 资料 / I 访谈 / O 现场观察）
@@ -225,12 +237,8 @@ export const api = {
   },
   addNote: (code, note) =>
     request(`/api/projects/${encodeURIComponent(code)}/notes`, { method: "POST", body: JSON.stringify(note) }),
-  // 交付链运行（标准档 3→4→7）
-  runs: (code) => request(`/api/projects/${encodeURIComponent(code)}/runs`),
-  chain: (code) => request(`/api/projects/${encodeURIComponent(code)}/chain`),   // 二期 A5：步骤按项目配置快照
+  // 交付链单次运行详情
   run: (code, id) => request(`/api/projects/${encodeURIComponent(code)}/runs/${id}`),
-  startRun: (code) => request(`/api/projects/${encodeURIComponent(code)}/runs`, { method: "POST" }),
-  cancelRun: (code, id) => request(`/api/projects/${encodeURIComponent(code)}/runs/${id}/cancel`, { method: "POST" }),
   agents: () => request("/api/agents"),
   conversations: (code) => request(`/api/projects/${encodeURIComponent(code)}/conversations`),
   // 五期 A63：不选 Agent，只带当前页，平台路由
@@ -238,13 +246,12 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/conversations`, { method: "POST", body: JSON.stringify(page ? { page } : {}) }),
   decideLanding: (id, lid, decision, summary) =>
     request(`/api/conversations/${id}/landings/${lid}`, { method: "POST", body: JSON.stringify(summary ? { decision, summary } : { decision }) }),
-  projectLandings: (code, kind = "") => request(`/api/projects/${encodeURIComponent(code)}/landings${kind ? `?kind=${kind}` : ""}`),
   kbAsk: (question, history = []) => request("/api/kb/ask", { method: "POST", body: JSON.stringify({ question, history }) }),
   conversation: (id) => request(`/api/conversations/${id}`),
-  handoff: (id, message_id, agent_code) =>
-    request(`/api/conversations/${id}/handoff`, { method: "POST", body: JSON.stringify({ message_id, agent_code }) }),
   audit: (params) => request(`/api/audit?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
+  // 六期 C3 个人设置：通知方式、每日汇总、默认首页（只影响自己），返回新的 me
+  savePrefs: (prefs) => request("/api/auth/prefs", { method: "PUT", body: JSON.stringify(prefs) }),
   changePassword: (old_password, new_password) =>
     request("/api/auth/password", { method: "POST", body: JSON.stringify({ old_password, new_password }) }),
   // 项目成员（项目经理可调整）与用户目录
@@ -275,6 +282,20 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/results`, { method: "POST", body: JSON.stringify(body) }),
   surveyFacts: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/facts`),
   surveyAgenda: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/agenda`),   // 四期 E3③ 现场议程
+  // 六期 A106：访谈提纲与日程（自动排 → 保存 → 发客户接口人确认 → 登记确认回填主计划 → Word）
+  interviewOutline: (code, extra = []) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan${extra.length ? "?" + extra.map((e) => `extra=${encodeURIComponent(e)}`).join("&") : ""}`),
+  interviewInputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/inputs`),
+  interviewSchedule: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/schedule`, { method: "POST", body: JSON.stringify(body) }),
+  interviewSaved: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved`),
+  interviewSave: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved`, { method: "PUT", body: JSON.stringify(body) }),
+  interviewSend: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved/send`, { method: "POST" }),
+  interviewConfirm: (code, sessions) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved/confirm`, { method: "POST", body: JSON.stringify({ sessions }) }),
+  interviewPlanEntries: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/plan-entries`),
+  interviewExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/export`),
   d2State: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2`),   // 五期 A58 D2 调研包页
   d2Pack: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2/pack`),   // 五期 A59 调研助手只用已发布 D2
   putD2Basis: (code, body) =>
@@ -348,6 +369,7 @@ export const api = {
   agentMdUnpin: (code, reason) =>
     request(`/api/agent-md/${encodeURIComponent(code)}/unpin`, { method: "POST", body: JSON.stringify({ reason }) }),
   myTasks: () => request("/api/my-tasks"),
+  myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
   benchCards: () => request("/api/expert-bench/cards"),
   benchAnswer: (versionId, body) =>
@@ -404,9 +426,14 @@ export const api = {
   kbDecideProposal: (id, decision) => request(`/api/kb/health/discovery/proposals/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbApproveSlotChange: (id, reason) => request(`/api/kb/health/discovery/changes/${id}/approve`, { method: "POST", body: JSON.stringify({ reason }) }),
   kbLinkPool: () => request("/api/kb/health/link-pool"),
+  // #857：槽位认可、12 统一域复核（知识专家）
+  kbSignoff: () => request("/api/kb/signoff"),
+  kbSignSlots: (id, items) => request(`/api/kb/signoff/cards/${id}`, { method: "POST", body: JSON.stringify({ items }) }),
+  kbReviewDomains: (items) => request("/api/kb/signoff/domains", { method: "POST", body: JSON.stringify({ items }) }),
   kbDecideOntologyChange: (id, decision, objective = "") => request(`/api/kb/health/link-pool/cards/${id}`, { method: "POST", body: JSON.stringify({ decision, objective }) }),
   kbCalibration: () => request("/api/kb/health/calibration"),
   kbDecideCalibration: (id, decision) => request(`/api/kb/health/calibration/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
+  kbTrialCalibration: () => request("/api/kb/health/trial"),                       // 六期 B57 月度试写校准
   kbGolden: () => request("/api/kb/health/golden"),                       // 六期 B61：黄金样例自动提名
   kbDecideGolden: (id, decision) => request(`/api/kb/health/golden/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   // 知识使用反馈（三期 B29）：target 为 {message_id} 或 {deliverable, seq, version}
@@ -420,11 +447,13 @@ export const api = {
     fd.append("file", file);
     if (opts.client) fd.append("client", opts.client);
     if (opts.gap) fd.append("gap", String(opts.gap));
+    if (opts.golden) fd.append("golden", "true");   // #922：投料人推荐为黄金样例（只作参考）
     return uploadForm("/api/kb/intake", fd, onProgress);
   },
   kbWanted: () => request("/api/kb/intake/wanted"),
   kbUploads: () => request("/api/kb/intake"),
   kbUpload1: (id) => request(`/api/kb/intake/${id}`),
+  kbDeidWeekly: () => request("/api/kb/deid/weekly"),   // #922：去标识周汇总（负责人、知识管理员；只有计数）
   kbDeid: (id) => request(`/api/kb/intake/${id}/deid`),
   kbDeidRerun: (id, extra_terms) =>
     request(`/api/kb/intake/${id}/deid/rerun`, { method: "POST", body: JSON.stringify({ extra_terms }) }),
@@ -432,8 +461,6 @@ export const api = {
     request(`/api/kb/intake/${id}/source-fields`, { method: "POST", body: JSON.stringify({ industry, reuse }) }),
   kbDeidDecide: (id, decision, comment) =>
     request(`/api/kb/intake/${id}/deid/decision`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
-  kbItems: (params = {}) => request(`/api/kb/items?${new URLSearchParams(Object.entries(params).filter(([, v]) => v))}`),
-  kbItem: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}`),
   kbItemUsage: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}/usage`),   // #697 发布影响
   kbCreateItem: (body) => request("/api/kb/items", { method: "POST", body: JSON.stringify(body) }),
   kbRevise: (docId, body) =>
@@ -463,7 +490,6 @@ export const api = {
   kbSample: (versionId, decision, comment = "") => request(`/api/kb/versions/${versionId}/sample`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
   kbDue: (days = 30) => request(`/api/kb/review-due?days=${days}`),
   kbSearch: (params) => request(`/api/kb/search?${new URLSearchParams(Object.entries(params).filter(([, v]) => v))}`),
-  kbBasis: (q) => request(`/api/kb/basis?q=${encodeURIComponent(q)}`),
   // 来源登记表（三期 B16）：列表、登记、状态流转、事件记录
   kbSources: (status = "") => request(`/api/kb/sources${status ? `?status=${encodeURIComponent(status)}` : ""}`),
   kbSourceCreate: (body) => request("/api/kb/sources", { method: "POST", body: JSON.stringify(body) }),
@@ -512,7 +538,6 @@ export const api = {
   kbPrecheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck`),   // 六期 A101
   kbPrecheckFill: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/fill`, { method: "POST" }),
   sectionDiff: (code, dcode, seq, a, b) => request(`${dpath(code, dcode)}/sections/${seq}/diff?a=${a}&b=${b}`),
-  reviews: (code, dcode) => request(`${dpath(code, dcode)}/reviews`),
   review: (code, dcode, id) => request(`${dpath(code, dcode)}/reviews/${id}`),
   startReview: (code, dcode) => request(`${dpath(code, dcode)}/reviews`, { method: "POST" }),
   waive: (code, dcode, id, issue, reason) =>   // 项目经理驳回评审 Agent 的一条阻断
@@ -594,6 +619,10 @@ export const api = {
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   exportWord: (code, dcode) => download(`${dpath(code, dcode)}/export`),
   exportPpt: (code, dcode) => download(`${dpath(code, dcode)}/export?format=pptx`),   // 二期 A9
+  // 六期 A115：D5 + D7 一个工作页、合成 Word、评审 PPT
+  planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
+  exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),
+  exportPlanReview: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/review.pptx`),
   // 五期 A61：多文件交付件的本次文件清单、增减（记定制项）、导出全部（后台 zip）
   deliverableFiles: (code, dcode) => request(`${dpath(code, dcode)}/files`),
   changeDeliverableFiles: (code, dcode, body) =>
@@ -647,7 +676,7 @@ export const api = {
 export const PHASES = ["启动", "调研", "分析", "设计", "汇报", "验收"];
 export const TIER = {
   standard: { label: "标准档", cls: "c-c" },
-  strict: { label: "严格档", cls: "c-r" },
+  strict: { label: "严格档", cls: "c-v" },
 };
 export const DELIV_STATUS = {
   signed: { label: "已签署", cls: "c-g" },
@@ -655,7 +684,7 @@ export const DELIV_STATUS = {
   drafting: { label: "起草中", cls: "c-c" },
   not_started: { label: "未开始", cls: "c-n" },
 };
-export const KIND_CLS = { 方案取舍: "c-a", 来源冲突: "c-v", 证据不足: "c-r", 入库确认: "c-g", 范围确认: "c-c", 知识不足: "c-r" };
+export const KIND_CLS = { 方案取舍: "c-a", 来源冲突: "c-a", 证据不足: "c-r", 入库确认: "c-g", 范围确认: "c-c", 知识不足: "c-r" };
 export const CONCLUSION_CLS = { pass: "c-g", revise: "c-a", fail: "c-r" };
 export const SEVERITY_CLS = { 阻断: "c-r", 重要: "c-a", 建议: "c-n" };
 export const EVIDENCE_STATUS = {

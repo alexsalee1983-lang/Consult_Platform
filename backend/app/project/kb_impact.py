@@ -39,18 +39,22 @@ def cited_doc_ids(v: SectionVersion | None) -> list[str]:
     return list(dict.fromkeys(x["ref"] for x in refs if isinstance(x, dict) and x.get("found") and x.get("ref")))
 
 
-def _kb_state(db: Session, doc_ids: set[str]) -> dict[str, tuple[str, bool, int | None, datetime | None]]:
-    """引用编号（现行编号或别名，B15）→ (现行编号, 已下线, 现行版本号, 现行版本发布时间)。"""
+def _kb_state(db: Session, doc_ids: set[str]
+              ) -> dict[str, tuple[str, bool, int | None, datetime | None, datetime | None]]:
+    """引用编号（现行编号或别名，B15）→ (现行编号, 已下线, 现行版本号, 现行版本发布时间, 依据已变降级时间)。
+    最后一项（六期 B59）：现行版本因依据换版 / 废止标了待复查时为标记时间，否则为空。"""
     if not doc_ids:
         return {}
     resolved = kb_refs.resolve(db, doc_ids)
     vids = {r.current_version_id for r in resolved.values() if r.current_version_id is not None}
-    vers = {i: (n, p) for i, n, p in db.execute(select(KbVersion.id, KbVersion.version, KbVersion.published_at)
-                                                 .where(KbVersion.id.in_(vids))).all()} if vids else {}
+    from ..kb import basis_downgrade
+
+    vers = {v.id: (v.version, v.published_at, v.recheck_at if basis_downgrade.flagged(v) else None)
+            for v in db.scalars(select(KbVersion).where(KbVersion.id.in_(vids)))} if vids else {}
     out = {}
     for ref, r in resolved.items():
-        n, p = vers.get(r.current_version_id, (None, None))
-        out[ref] = (r.doc_id, r.retired, n, _utc(p))
+        n, p, f = vers.get(r.current_version_id, (None, None, None))
+        out[ref] = (r.doc_id, r.retired, n, _utc(p), _utc(f))
     return out
 
 
@@ -60,11 +64,14 @@ def _changes(v: SectionVersion, state: dict) -> list[dict]:
     for ref in cited_doc_ids(v):
         if ref not in state:
             continue
-        doc_id, retired, version, published = state[ref]       # doc_id 是现行编号，ref 是正文里写的
+        doc_id, retired, version, published, flagged = state[ref]   # doc_id 是现行编号，ref 是正文里写的
         if retired:
             out.append({"doc_id": doc_id, "ref": ref, "change": RETIRED, "current_version": version})
         elif published is not None and written is not None and published > written:
             out.append({"doc_id": doc_id, "ref": ref, "change": UPDATED, "current_version": version})
+        elif flagged is not None and written is not None and flagged > written:   # 六期 B59：所引条目的依据已变
+            out.append({"doc_id": doc_id, "ref": ref, "change": BASIS, "current_version": version,
+                        "control_ids": [], "basis_changed": True})
     return out
 
 

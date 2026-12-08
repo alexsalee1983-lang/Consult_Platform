@@ -26,8 +26,8 @@ from pathlib import Path
 from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
-from .kb import agent_review, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, intake, reconfirm_agent, search  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
-from .project import autoflow, contract_checks, deletion, evidence, form_import, materials, my_tasks, quality, revise, rework, runs, selfeval, stages  # noqa: F401  注册 project.parse、project.delete 等
+from .kb import agent_review, basis_downgrade, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, intake, reconfirm_agent, search, trial_calibration  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
+from .project import autoflow, contract_checks, deletion, evidence, form_import, materials, my_tasks, quality, revise, rework, runs, selfeval, stages, survey_prep  # noqa: F401  注册 project.parse、project.delete 等
 from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
 
 POLL_SECONDS = 5
@@ -284,6 +284,12 @@ def _health_snapshot() -> None:
             approval_sample.run(db)
     except Exception as e:  # noqa: BLE001
         log.warning("认可类抽检出错：%s", type(e).__name__)
+    try:                                # 六期 B57：距上次试写校准满一个月排一次（kb.trial_calibration）
+        with SessionLocal() as db:
+            if trial_calibration.enqueue_due(db) is not None:
+                log.info("已排月度试写校准任务")
+    except Exception as e:  # noqa: BLE001
+        log.warning("排试写校准任务出错：%s", type(e).__name__)
 
 
 def _eval_gate_scan() -> None:

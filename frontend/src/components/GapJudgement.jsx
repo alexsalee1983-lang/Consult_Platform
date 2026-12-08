@@ -79,7 +79,7 @@ export default function GapJudgement({ code }) {
         ? <div className="sub">{all ? "没有评估项" : "没有需要你看的评估项，其余已按程序初判"}</div>
         : <ul className="list">{v.items.map((x) => <Item key={x.fid} code={code} x={x} onDone={load} />)}</ul>}
       <details>
-        <summary>发现卡 {v.cards.length} 张（不符合 / 部分符合，与 D4 发现表一致）</summary>
+        <summary>发现卡 {v.cards.length} 张（不符合 / 部分符合，与差距分析报告发现表一致）</summary>
         <ul className="list">
           {v.cards.map((k) => (
             <li key={k.fid} className="card" aria-label={`发现卡 ${k.fid}`}>
@@ -95,7 +95,7 @@ export default function GapJudgement({ code }) {
             </li>
           ))}
         </ul>
-        <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/deliverables/D4`}>去 D4 发现表</Link>
+        <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/deliverables/D4`}>去差距分析报告发现表</Link>
       </details>
     </section>
   );
