@@ -46,6 +46,7 @@ RUNTIME: dict[str, bool] = {
     "auto_run_quiet_hours": False, "auto_review_idle_hours": False, "judgment_capture": False,
     "llm_tool_calling": False, "llm_tool_max_rounds": False, "llm_tool_max_calls": False,
     "agent_history_chars": False, "backup_keep_days": False, "inactive_account_days": False,
+    "kb_health_default_combo": False,
 }
 
 # 运行层配置项的中文名、说明、取值范围（#969 AD20：页面主显中文名，键名放悬停；新增运行层键必须在这里登记）
@@ -98,6 +99,8 @@ RUNTIME_META: dict[str, tuple[str, str, str]] = {
     "llm_tool_max_calls": ("工具调用最多次数", "每次提问最多执行几次工具调用", "整数，≥0，次"),
     "agent_history_chars": ("对话历史字数上限", "多轮对话随请求带上的历史消息总字数", "整数，≥0，字"),
     "backup_keep_days": ("备份保留天数", "超过的备份自动删除；删除记录据此写明副本最迟清除日", "整数，≥1，天"),
+    "kb_health_default_combo": ("知识健康默认组合", "健康总览默认筛选的 产品 × 行业 × 地域，如“SOC × 银行 × 中国大陆”；留空按规则文件",
+                                "产品 × 行业 × 地域；可留空"),
     "inactive_account_days": ("长期未登录停用天数", "超过这么多天没登录的账号每天自动停用；0 为关闭", "整数，≥0，天"),
 }
 

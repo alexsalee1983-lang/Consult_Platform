@@ -1,26 +1,28 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
-import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
+import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin } from "./auth.jsx";
 import { Loading } from "./components/common.jsx";
 import Sidebar from "./components/Sidebar.jsx";
+import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
 import Audit from "./pages/Audit.jsx";
 import AuditDeletions from "./pages/AuditDeletions.jsx";
 import Chat from "./pages/Chat.jsx";
 import Deletions from "./pages/Deletions.jsx";
-import Portfolio from "./pages/Portfolio.jsx";
 import Indicators from "./pages/Indicators.jsx";
 import QualityIncidents from "./pages/QualityIncidents.jsx";
 import MyTasks from "./pages/MyTasks.jsx";
 import ExpertBench from "./pages/ExpertBench.jsx";
+import KbCard from "./pages/KbCard.jsx";
 import Deliverable from "./pages/Deliverable.jsx";
 import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
-import KbRules from "./pages/KbRules.jsx";
+import SettingsRules from "./pages/SettingsRules.jsx";   // 六期 C2
 import SystemHub from "./pages/SystemHub.jsx";
 import PlatformSettings from "./pages/Settings.jsx";
+import CompanyTemplates from "./components/CompanyTemplates.jsx";   // 六期 A168
 import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
@@ -42,7 +44,8 @@ function Shell() {
     <RequireAuth>
       <div className="layout">
         <Sidebar />
-        <main className="content"><Outlet /></main>
+        {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边固定顾问对话入口 */}
+        <main className="content"><div className="topline"><Breadcrumb /></div><Outlet /></main>
       </div>
     </RequireAuth>
   );
@@ -134,16 +137,19 @@ export default function App() {
           </Route>
           <Route path="/chat/:code" element={<ChatPage />} />
           <Route path="/advisor" element={<Chat />} />
-          <Route path="/deletions" element={<RequireLead><Deletions /></RequireLead>} />
-          <Route path="/portfolio" element={<RequireLead><Portfolio /></RequireLead>} />
+          <Route path="/deletions" element={<Navigate to="/projects?tab=deletions" replace />} />
+          <Route path="/portfolio" element={<Navigate to="/projects?tab=overview" replace />} />
           <Route path="/indicators" element={<RequireLead><Indicators /></RequireLead>} />
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
           <Route path="/kb/intake" element={<KbIntake />} />
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
-          <Route path="/kb/gaps" element={<KbGapsFallback />} />
-          <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
+          <Route path="/kb/card/:kind" element={<KbCard />} />
+          {/* 六期 A139 占位：知识全景（A141）做好前先转到最接近的现有页 */}
+          <Route path="/kb/panorama" element={<RequirePage page="panorama"><Navigate to="/kb/health?tab=stock" replace /></RequirePage>} />
+          <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGapsFallback /></RequirePage>} />
+          <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
           <Route path="/kb/batches" element={<RequireKbAdmin><KbBatches /></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
           <Route path="/kb/poison" element={<KbPoison />} />
@@ -152,6 +158,8 @@ export default function App() {
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
+        <Route path="/settings/rules" element={<RequirePage page="rules"><SettingsRules /></RequirePage>} />
+        <Route path="/settings/templates" element={<CompanyTemplates />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
         <Route path="/audit/deletion-records" element={<RequireAuditor><AuditDeletions /></RequireAuditor>} />
         <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />

@@ -141,12 +141,13 @@ export function mockOverview({ product = "", industry = "", region = "" } = {}) 
     updated_at: "每日 06:00",
     filters: {
       industries: ["银行", "电力", "通用"], regions: ["中国大陆", "香港", "东南亚", "非洲"],
-      products: Object.keys(MOCK_ROWS), recent_industries: ["银行", "电力"], recent_regions: ["中国大陆"],
+      products: Object.keys(MOCK_ROWS), default: { product: "SOC", industry: "银行", region: "中国大陆" },
     },
-    applied: { industry: industry || "近期涉及", region: region || "近期涉及", product: product || "全部" },
-    recent: { projects: 3, opportunities: 2 },
-    recent_writable_rate: 62,
-    writable_rate: 54,
+    applied: { industry: industry || "银行", region: region || "中国大陆", product: product || "全部" },
+    combo: { product: product || "SOC", industry: industry || "银行", region: region || "中国大陆",
+      is_default: !product && !industry && !region },
+    writable_rate: 62,
+    writable_rate_all: 54,
     defined_rate: 74,
     banners: [],
     trend: {

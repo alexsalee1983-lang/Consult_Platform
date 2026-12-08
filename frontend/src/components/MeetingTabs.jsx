@@ -28,7 +28,7 @@ export function tally(all = []) {
 function Meter({ t }) {
   const seg = [["已定", t.done, "var(--ok)"], ["待定", t.pending, "var(--amber)"]];
   return (
-    <div aria-label="会上进度" style={{ minWidth: 220 }}>
+    <div aria-label="会上进度" className="mw-m">
       <div className="bar" style={{ display: "flex", height: 6 }}>
         {seg.map(([k, v, c]) => v > 0 && <i key={k} title={`${k} ${v}`} style={{ width: `${(v / (t.total || 1)) * 100}%`, background: c }} />)}
       </div>
@@ -42,7 +42,7 @@ function ItemRow({ it, big, locked, onMark }) {
   const [val, setVal] = useState(it.value || "");
   const shown = it.result === "change" ? it.value : it.suggested;
   return (
-    <li data-item={it.id} style={{ display: "grid", gridTemplateColumns: "90px 1fr auto", gap: 10, alignItems: "start", fontSize: big ? 17 : undefined }}>
+    <li data-item={it.id} style={{ display: "grid", gridTemplateColumns: "90px 1fr auto", gap: 10, alignItems: "start", fontSize: big ? "var(--fs-3)" : undefined }}>
       <span className="chip c-n">{it.category} {it.category_name}</span>
       <div>
         <b>{it.label}</b>{it.draft && <> <StatusChip tone="meeting" title="Agent 从纪要预填，点一次即核对">◆ 待核对</StatusChip></>}
@@ -50,7 +50,7 @@ function ItemRow({ it, big, locked, onMark }) {
         <div className="sub">{it.source ? `来源：${it.source}` : "待补来源"}{it.result && ` · ${it.result_name}`}</div>
         {edit && (
           <div style={{ marginTop: 6, display: "flex", gap: 6, alignItems: "flex-start" }}>
-            <textarea className="inp" rows={2} style={{ flex: 1 }} value={val} placeholder="会上改为…" aria-label={`改为：${it.label}`}
+            <textarea className="inp f1" rows={2} value={val} placeholder="会上改为…" aria-label={`改为：${it.label}`}
               onChange={(e) => setVal(e.target.value)} />
             <button type="button" className="btn sm" disabled={!val.trim()}
               onClick={async () => { if (await onMark(it, "change", val.trim())) setEdit(false); }}>保存</button>
@@ -76,13 +76,13 @@ function Live({ m, t, locked, onMark }) {
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
         <Meter t={t} />
         <span className="sub">投屏逐项确认；改过的标“改为…”自动进纪要，待定的会后进回收。</span>
-        <span style={{ flex: 1 }} />
+        <span className="f1" />
         <button type="button" className="btn sm" onClick={() => setBig(!big)}>{big ? "字号 A−" : "字号 A+"}</button>
       </div>
       <ul className="lst" aria-label="请您确认">
         {m.items.map((it) => <ItemRow key={`${it.id}-${it.result}-${it.draft}`} it={it} big={big} locked={locked} onMark={onMark} />)}
       </ul>
-      <div className="sub" style={{ marginTop: 8 }}>本页内容为差距分析咨询的工作安排，不构成测评或认证结论。</div>
+      <div className="sub mt8">本页内容为差距分析咨询的工作安排，不构成测评或认证结论。</div>
     </>
   );
 }
@@ -106,7 +106,7 @@ function Corrections({ m, fixes, onCorrect }) {
           <option value="">纪要整体</option>
           {m.items.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
         </select>
-        <textarea className="inp" rows={2} style={{ flex: 1, minWidth: 220 }} value={text} placeholder="会已开完，确认项只读；有出入在这里追加更正"
+        <textarea className="inp w-l" rows={2} value={text} placeholder="会已开完，确认项只读；有出入在这里追加更正"
           aria-label="更正内容" onChange={(e) => setText(e.target.value)} />
         <button type="button" className="btn sm" disabled={!text.trim()} onClick={add}>追加更正</button>
       </div>
@@ -129,7 +129,7 @@ function Minutes({ code, m, t, locked, setErr, fixes, onCorrect }) {
     <>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
         <span className="sub">会上已定的自动成纪要骨架；有手记或客户纪要可导入，Agent 预填的项标 ◆ 待核对。</span>
-        <span style={{ flex: 1 }} />
+        <span className="f1" />
         {!locked && (
           <label className="btn sm">导入会议纪要
             <input type="file" hidden accept=".docx,.txt,.md,.pdf" aria-label="导入会议纪要" onChange={(e) => upload(e.target.files?.[0])} />
@@ -161,7 +161,7 @@ function Back({ m, t, pv, locked, onConfirm }) {
     <>
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
         <Meter t={t} />
-        <span style={{ flex: 1 }} />
+        <span className="f1" />
         {locked
           ? <StatusChip tone="ok">已确认{m.confirmed_by && ` · ${m.confirmed_by}`}</StatusChip>
           : <button type="button" className="btnp" disabled={blocked} onClick={onConfirm}>确认并刷新下游</button>}
@@ -171,7 +171,7 @@ function Back({ m, t, pv, locked, onConfirm }) {
       )}
       <div className="sub" style={{ margin: "8px 0" }}>{locked ? "已刷新的下游：" : "确认后将刷新（预览，不落库）："}只有项目经理能确认。</div>
       {Object.entries(groups).map(([k, list]) => (
-        <div key={k} style={{ marginTop: 6 }}>
+        <div key={k} className="mt6">
           <StatusChip tone={k === "下游刷新" ? "info" : "warn"}>{k} {list.length}</StatusChip>
           <ul className="lst">{list.map((e, n) => <li key={n}>{e.text}</li>)}</ul>
         </div>
@@ -186,6 +186,7 @@ function Opinions({ m, pv }) {
   const fx = (key) => (pv?.effects || []).filter((e) => e.item === key || (e.items || []).includes(key));
   if (!rows.length) return <EmptyState title="客户没有提出修改或待定意见">逐项都已认可，回“回收”页签确认即可。</EmptyState>;
   return (
+    <div className="tbl-wrap">
     <table aria-label="意见去向" style={{ width: "100%", borderCollapse: "collapse" }}>
       <thead><tr><th align="left">意见</th><th align="left">内容</th><th align="left">去向</th></tr></thead>
       <tbody>
@@ -199,6 +200,7 @@ function Opinions({ m, pv }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 

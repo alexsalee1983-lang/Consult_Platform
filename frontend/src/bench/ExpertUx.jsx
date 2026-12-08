@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 
 // 四期 B44：知识专家便利性——对照审核、改完即认可、分组成批认可、我的专长。规则以后端 app/kb/expert_ux.py 为准
-const DIFF = { background: "var(--amber-d)", color: "var(--amber)", borderRadius: 2 };
+const DIFF = { background: "var(--amber-d)", color: "var(--amber)", borderRadius: "var(--r-1)" };
 const FLAG = { borderLeft: "3px solid var(--amber)", paddingLeft: 8 };
 
 function Segs({ segs }) {
@@ -20,7 +20,7 @@ export function ComparePanel({ versionId }) {
   if (!d) return <Loading inline what="对照" />;
   const a = d.agent;
   return (
-    <div className="pnl pad" style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 8 }} aria-label="对照审核">
+    <div className="pnl pad col mt6 g8" aria-label="对照审核">
       {d.flags.length ? (
         <div>
           <div className="sub">只看这 {d.flags.length} 处标出的地方：</div>
@@ -33,11 +33,11 @@ export function ComparePanel({ versionId }) {
           {d.citations.map((c, i) => [
             <div key={`e${i}`} style={c.flag ? FLAG : undefined}>
               <div className="mono sub">{c.document} {c.clause}{c.flag && <> <span className="chip c-a">{c.flag}</span></>}</div>
-              <div style={{ whiteSpace: "pre-wrap" }}><Segs segs={c.entry_segments} /></div>
+              <div className="pre"><Segs segs={c.entry_segments} /></div>
             </div>,
             <div key={`s${i}`}>
               <div className="mono sub">{c.found ? `${c.src_doc_id} ${c.ref_version}` : "库里没有"}</div>
-              <div style={{ whiteSpace: "pre-wrap" }}>
+              <div className="pre">
                 {c.catalog ? <span className="sub">标准只收条款号和标题，没有正文</span> : <Segs segs={c.source_segments} />}
               </div>
             </div>,
@@ -79,11 +79,11 @@ export function ReviseBox({ card, onDone }) {
     }
   };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }} aria-label="改完即认可">
+    <div className="col g6 mt6" aria-label="改完即认可">
       <span className="sub">直接改正文，交上去即以你的名字认可；原稿留作历史版本。</span>
-      <textarea className="inp" rows={12} value={body} onChange={(e) => setBody(e.target.value)} />
+      <textarea aria-label="正文" className="inp" rows={12} value={body} onChange={(e) => setBody(e.target.value)} />
       {need && (
-        <label className="row" style={{ gap: 4 }}>
+        <label className="row g4">
           <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
           <span className="sub">我改的文字不是客户信息，照原样交</span>
         </label>
@@ -120,8 +120,8 @@ export function GroupView({ onChanged }) {
     }
   };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div className="sub">按产品与章节分组，补缺口更急的在前（认可后能补上的知识健康缺口，按紧迫度 ÷ 工时）。可写率 {d.writable_rate == null ? "暂无" : `${d.writable_rate}%`}。有存疑的不能成批认可，请在“逐条看”里处理。</div>
+    <div className="col g8">
+      <div className="sub">按产品与章节分组，补缺口更急的在前（认可后能补上的知识健康缺口，按紧迫度 ÷ 工时）。默认组合可写率 {d.writable_rate == null ? "暂无" : `${d.writable_rate}%`}。有存疑的不能成批认可，请在“逐条看”里处理。</div>
       {msg && <div className="sub" role="status">{msg}</div>}
       {!d.groups.length && <section className="pnl pad sub">没有要你认可的。</section>}
       {d.groups.map((g) => {
@@ -130,14 +130,14 @@ export function GroupView({ onChanged }) {
           <section key={`${g.product}/${g.slot}`} className="pnl pad" aria-label={g.label}>
             <div className="sb">
               <h2 className="h2">{g.label} <span className="sub mono">{g.count} 条 · 可成批 {g.clean}</span></h2>
-              <span className="row" style={{ gap: 6 }}>
+              <span className="row g6">
                 {g.gain > 0 && <span className="chip c-n">补缺口紧迫度 {g.gain}</span>}
                 <button className="btnp sm" disabled={!n || n > d.batch_max} onClick={() => approve(g)}>认可选中的 {n} 条</button>
               </span>
             </div>
             <ul className="lst">
               {g.items.map((i) => (
-                <li key={i.version_id} className="row" style={{ gap: 6 }}>
+                <li key={i.version_id} className="row g6">
                   <input type="checkbox" disabled={i.flagged} checked={!!picked[i.version_id]}
                     onChange={(e) => setPicked({ ...picked, [i.version_id]: e.target.checked })} aria-label={i.title} />
                   <span className="mono sub">{i.doc_id} v{i.version}</span> {i.title}
@@ -172,24 +172,24 @@ export function ProfilePanel() {
     }
   };
   return (
-    <section className="pnl pad" aria-label="我的专长" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <section className="pnl pad col g6" aria-label="我的专长">
       <div className="sub">擅长的产品</div>
-      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+      <div className="row g8 wrap">
         {Object.entries(d.options.products).map(([k, name]) => (
-          <label key={k} className="row" style={{ gap: 4 }}>
+          <label key={k} className="row g4">
             <input type="checkbox" checked={mine.products.includes(k)} onChange={() => toggle("products", k)} />{name}
           </label>
         ))}
       </div>
       <div className="sub">熟悉的行业（不选 = 不限）</div>
-      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+      <div className="row g8 wrap">
         {d.options.industries.map((k) => (
-          <label key={k} className="row" style={{ gap: 4 }}>
+          <label key={k} className="row g4">
             <input type="checkbox" checked={mine.industries.includes(k)} onChange={() => toggle("industries", k)} />{k}
           </label>
         ))}
       </div>
-      <div className="row" style={{ gap: 6 }}><button className="btnp sm" onClick={save}>保存</button>
+      <div className="row g6"><button className="btnp sm" onClick={save}>保存</button>
         {msg && <span className="sub" role="status">{msg}</span>}</div>
       <div className="sub">
         各位专家手上的待审：{d.experts.map((x) => `${x.username} ${x.load}`).join("，") || "暂无"}；

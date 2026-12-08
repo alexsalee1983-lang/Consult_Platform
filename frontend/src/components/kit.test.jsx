@@ -3,7 +3,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { TopBar } from "./common.jsx";
 import { Drawer, EmptyState, PageHeader, StatusChip, TaskCard, TONES } from "./kit.jsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -15,8 +14,7 @@ async function render(node) {
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); });
 
-test("PageHeader：眉题、标题、说明、操作区；TopBar 即 PageHeader", async () => {
-  expect(TopBar).toBe(PageHeader);
+test("PageHeader：眉题、标题、说明、操作区", async () => {
   const c = await render(<PageHeader cap="知识中心" title="投毒事件处置" desc="条目当场冻结"><button>刷新</button></PageHeader>);
   expect(c.querySelector(".cap").textContent).toBe("知识中心");
   expect(c.querySelector("h1").textContent).toBe("投毒事件处置");

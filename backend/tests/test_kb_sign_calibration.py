@@ -30,10 +30,10 @@ def test_rules_calibration_params():
     assert rc.load_rules().calibration == {"window_days": 180, "heavy": 0.3, "light": 0.1, "min_samples": 3,
                                            "diverge_rate": 0.5}
     base = {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
-            "trusted_grades": {"依据": [], "方法": [], "实践": []}, "start_weights": [{"weight": 1}]}
+            "trusted_grades": {"依据": [], "方法": [], "实践": []}}
     for bad in ({"heavy": 0.05}, {"extra": 1}, {"min_samples": 0}, {"diverge_rate": 2}):
         with pytest.raises(ValueError, match="calibration"):
-            rc.parse_rules({"reconcile": {**base, "calibration": bad}}, 90)
+            rc.parse_rules({"reconcile": {**base, "calibration": bad}})
 
 
 def test_judge_aggregate_latest():
@@ -151,6 +151,7 @@ def test_card_metrics_and_decision():
         user = db.scalar(select(User).where(User.username == ex[0]))
         tasks = [t for t in mt.collect(db, user) if t.kind == "rule_calibration" and t.ref_id == mine[key]["ref_id"]]
         assert len(tasks) == 1 and tasks[0].group == "approve" and tasks[0].action == "去校准"
+        assert tasks[0].link == f"/kb/card/calibration?ref={tasks[0].ref_id}"     # 六期 A156：直达单卡处理页
         assert "规则偏松" in tasks[0].title and "2/3" in tasks[0].title
         m = sc.metrics(db)
         assert m["judged"] >= 6 and m["lenient"] >= 2 and m["strict"] >= 3 and 0 <= m["rate"] <= 100

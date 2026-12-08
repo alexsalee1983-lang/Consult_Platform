@@ -350,6 +350,26 @@ export const api = {
   pauseProject: (code, reason) =>
     request(`/api/projects/${encodeURIComponent(code)}/pause`, { method: "POST", body: JSON.stringify({ reason }) }),
   resumeProject: (code) => request(`/api/projects/${encodeURIComponent(code)}/resume`, { method: "POST" }),
+  // 六期 A168：公司模板审批（规则与阈值 › 公司模板）与客户模板（设置 › 对外格式）
+  companyTemplates: () => request("/api/settings/templates"),
+  uploadCompanyTemplate: (file, note) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("note", note);
+    return request("/api/settings/templates", { method: "POST", body: fd });
+  },
+  companyTemplateTrial: (id) => download(`/api/settings/templates/${id}/trial`),
+  companyTemplateCompare: (id) => request(`/api/settings/templates/${id}/compare`),
+  approveCompanyTemplate: (id) => request(`/api/settings/templates/${id}/approve`, { method: "POST" }),
+  rejectCompanyTemplate: (id, reason) =>
+    request(`/api/settings/templates/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
+  clientTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-template`),
+  uploadClientTemplate: (code, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "POST", body: fd });
+  },
+  deleteClientTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "DELETE" }),
   addSignProof: (code, kind, signedOn, pages, file) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -415,6 +435,17 @@ export const api = {
   cancelDeletion: (id, reason) =>
     request(`/api/deletions/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
   lookupUsers: (q) => request(`/api/users/lookup?q=${encodeURIComponent(q)}`),
+  // 六期 C2 设置 · 规则与阈值、负责人审批卡（规则改动与运行层敏感项同一种卡）
+  settingsRules: () => request("/api/settings/rules"),
+  proposeRules: (reason, values) =>
+    request("/api/settings/rules", { method: "POST", body: JSON.stringify({ reason, values }) }),
+  rollbackRules: (reason, to_version) =>
+    request("/api/settings/rules/rollback", { method: "POST", body: JSON.stringify({ reason, to_version }) }),
+  setWritableDefault: (reason, combo) =>
+    request("/api/settings/rules/writable-default", { method: "POST", body: JSON.stringify({ reason, ...combo }) }),
+  approvals: () => request("/api/settings/approvals"),
+  decideApproval: (id, approve) =>
+    request(`/api/settings/approvals/${id}/${approve ? "approve" : "reject"}`, { method: "POST" }),
   // 系统管理员：账号与角色
   adminUsers: () => request("/api/admin/users"),
   adminModels: () => request("/api/admin/models"),
@@ -424,8 +455,6 @@ export const api = {
     request("/api/admin/config-registry/runtime", { method: "POST", body: JSON.stringify({ reason, values }) }),
   runtimeRollback: (reason, to_version) =>
     request("/api/admin/config-registry/runtime/rollback", { method: "POST", body: JSON.stringify({ reason, to_version }) }),
-  runtimeDecide: (id, approve) =>
-    request(`/api/admin/config-registry/runtime/versions/${id}/${approve ? "confirm" : "reject"}`, { method: "POST" }),
   createUser: (username, display_name, roles) =>
     request("/api/admin/users", { method: "POST", body: JSON.stringify({ username, display_name, roles }) }),
   setRoles: (username, roles) =>
@@ -454,6 +483,8 @@ export const api = {
   kbCalibration: () => request("/api/kb/health/calibration"),
   kbDecideCalibration: (id, decision) => request(`/api/kb/health/calibration/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbTrialCalibration: () => request("/api/kb/health/trial"),                       // 六期 B57 月度试写校准
+  // 六期 A156：负责人审批抽屉，批准 / 驳回都写理由（只许咨询业务负责人）
+  kbDecideTrial: (id, decision, reason) => request(`/api/kb/health/trial/${id}`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
   kbGolden: () => request("/api/kb/health/golden"),                       // 六期 B61：黄金样例自动提名
   kbDecideGolden: (id, decision) => request(`/api/kb/health/golden/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   // 知识使用反馈（三期 B29）：target 为 {message_id} 或 {deliverable, seq, version}

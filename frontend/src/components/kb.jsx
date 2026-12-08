@@ -84,7 +84,7 @@ export function MetaForm({ value, onChange }) {
   const set = (k) => (v) => onChange({ ...value, [k]: v });
   const opts = (o) => Object.entries(o).map(([k, v]) => [k, `${k} ${v}`]);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div className="col g10">
       <div className="form-grid">
         <Select label="层级" value={value.layer} onChange={set("layer")} options={opts(meta.layers)} required />
         <Select label="一级目录" value={value.domain} onChange={set("domain")} options={opts(meta.domains)} required />

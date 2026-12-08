@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, DELETION_STATUS, RETENTION, TIER } from "../api.js";
-import { Loading, TopBar } from "../components/common.jsx";
-import { EmptyState } from "../components/kit.jsx";
+import { Loading } from "../components/common.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
 
 const DSTAT = [["signed", "已签署"], ["review", "待签署"], ["drafting", "编写中"], ["not_started", "未开始"]];
 
 // 咨询业务负责人项目总览（决策记录 2026-11-15 方案 A）：只看全部项目的元数据，不看证据、交付件正文和对话；
 // 只有本人是成员的项目可以进入驾驶舱
-export default function Portfolio() {
+export default function Portfolio({ embedded = false }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => { api.portfolio().then(setRows).catch((e) => setError(e.message)); }, []);
@@ -17,13 +18,18 @@ export default function Portfolio() {
   const loadEarly = () => api.earlyStarts().then((r) => { setEarly(r); setEarlyError(""); })
     .catch((e) => setEarlyError(e.message));   // A158：失败不当成“没有先行启动”
   useEffect(() => { loadEarly(); }, []);
-  const approve = async (code) => {
+  const approve = async (x) => {
+    // 六期 A150（#965 LD5）：担责操作先确认，写明商务风险
+    if (!(await askConfirm({ title: `确认 ${x.code} 先行启动？`,
+      risk: `合同未签就投入人力是商务风险，由你担责；授权签署前项目不收客户资料。${x.code} · ${x.service} · 第 ${x.days} 天`,
+      okText: "确认先行启动" }))) return;
+    const code = x.code;
     try { await api.approveEarlyStart(code); } catch (e) { setError(e.message); }
     loadEarly();
   };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="咨询业务负责人" title="项目总览" />
+    <div className="col g12">
+      {!embedded && <PageHeader cap="咨询业务负责人 · 仅负责人" title="项目总览" />}
       <div className="sub">全部项目的进度、交付件状态、保留期和删除情况（只有元数据）。项目内容只对项目成员开放；需要查看时请项目经理把你加入项目。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {earlyError && <div className="err" role="alert">先行启动清单加载失败：{earlyError}</div>}
@@ -35,9 +41,9 @@ export default function Portfolio() {
             {early.map((x) => (
               <li key={x.code} className="sb">
                 <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · 第 {x.days} 天
-                  {x.overdue && <span className="chip c-r" style={{ marginLeft: 6 }}>已满 {x.escalate_days} 天未签合同</span>}</span>
+                  {x.overdue && <span className="chip c-r ml6">已满 {x.escalate_days} 天未签合同</span>}</span>
                 {x.approved ? <span className="chip c-g">已确认</span>
-                  : <button className="btn sm" onClick={() => approve(x.code)}>确认先行启动</button>}
+                  : <button className="btn sm" onClick={() => approve(x)}>确认先行启动</button>}
               </li>
             ))}
           </ul>
@@ -47,6 +53,7 @@ export default function Portfolio() {
       {rows && !rows.length && <EmptyState title="还没有项目">到“我的项目”立项后，这里会列出全部项目的进度。</EmptyState>}
       {rows && rows.length > 0 && (
         <section className="pnl pad">
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr><th>项目</th><th>产品</th><th>档位</th><th>阶段</th><th>项目经理</th><th>成员</th><th>交付件</th><th>保留期</th><th>删除</th><th /></tr>
@@ -57,7 +64,7 @@ export default function Portfolio() {
                 const r = RETENTION[p.retention_state] || RETENTION.active;
                 const d = p.deletion_status && DELETION_STATUS[p.deletion_status];
                 return (
-                  <tr key={p.code}>
+                  <tr key={p.code} aria-disabled={!p.is_member || undefined} style={p.is_member ? undefined : { opacity: 0.5 }}>
                     <td className="mono">{p.code}{p.industry && <span className="sub"> · {p.industry}</span>}</td>
                     <td>{p.product_name}</td>
                     <td><span className={`chip ${t.cls}`}>{t.label}</span></td>
@@ -67,12 +74,13 @@ export default function Portfolio() {
                     <td className="sub">{DSTAT.filter(([k]) => p.deliverables[k]).map(([k, n]) => `${n} ${p.deliverables[k]}`).join(" · ") || "—"}</td>
                     <td><span className={`chip ${r.cls}`}>{r.label}</span>{p.deletion_due_on && <span className="sub mono"> {p.deletion_due_on}</span>}</td>
                     <td>{d ? <span className={`chip ${d.cls}`}>{d.label}</span> : <span className="sub">—</span>}</td>
-                    <td>{p.is_member && !p.deleted ? <Link className="btn sm" to={`/project/${p.code}`}>进入</Link> : <span className="sub">非成员</span>}</td>
+                    <td>{p.is_member && !p.deleted ? <Link className="btn sm" to={`/project/${encodeURIComponent(p.code)}`}>进入</Link> : <span className="sub">非成员</span>}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          </div>
         </section>
       )}
     </div>
