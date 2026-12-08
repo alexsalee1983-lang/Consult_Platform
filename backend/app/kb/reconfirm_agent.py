@@ -54,6 +54,8 @@ def due(db: Session, today: date | None = None) -> list[KbVersion]:
 
 def scan_due(db: Session) -> list[int]:
     """为到期的版本排复查任务；先写一条 queued 记录占位，重复扫描不会重复排。"""
+    from .review import rebase_review_dates
+    rebase_review_dates(db)            # #870：旧口径按生效日算的复审日先重算，老法规不再一入库就到期
     made = []
     for v in due(db):
         r = _record(db, v)

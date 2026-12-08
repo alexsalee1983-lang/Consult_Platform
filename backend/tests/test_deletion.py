@@ -21,6 +21,11 @@ SECTION = {"body": "删除测试正文：交接班记录为纸质 [O-01]。"}
 REF = "删函-2026-07"
 
 
+def _ok(code: str) -> dict:
+    """六期 A166：终确认再输项目代号并勾声明。"""
+    return {"project_code": code, "declared": True}
+
+
 def _work() -> None:
     with SessionLocal() as db:
         while jobs.run_once(db, "test-worker", kinds=[deletion.JOB_KIND]):
@@ -96,19 +101,19 @@ def test_early_deletion_flow(monkeypatch):
         assert detail["record"] is None
 
         confirm = f"/api/deletions/{d['id']}/confirm"
-        assert c.post(confirm, json={"flowback": "none"}).status_code == 403              # 项目经理不能确认
-        assert ld.post(confirm, json={"flowback": "maybe"}).status_code == 422
-        assert ld.post(confirm, json={"flowback": "done", "flowback_refs": []}).status_code == 422
-        assert ld.post(confirm, json={"flowback": "done", "flowback_refs": [99999999]}).status_code == 422
+        assert c.post(confirm, json={"flowback": "none", **_ok(code)}).status_code == 403              # 项目经理不能确认
+        assert ld.post(confirm, json={"flowback": "maybe", **_ok(code)}).status_code == 422
+        assert ld.post(confirm, json={"flowback": "done", "flowback_refs": [], **_ok(code)}).status_code == 422
+        assert ld.post(confirm, json={"flowback": "done", "flowback_refs": [99999999], **_ok(code)}).status_code == 422
         with SessionLocal() as db:
             up = KbUpload(object_key=f"deltest/{secrets.token_hex(4)}", filename="x.md", sha256="0" * 64,
                           uploaded_by=pm[0], guard_categories=[])
             db.add(up)
             db.commit()
             up_id = up.id
-        r = ld.post(confirm, json={"flowback": "done", "flowback_refs": [up_id]})
+        r = ld.post(confirm, json={"flowback": "done", "flowback_refs": [up_id], **_ok(code)})
         assert r.status_code == 200 and r.json()["status"] == "confirmed", r.text
-        assert ld.post(confirm, json={"flowback": "none"}).status_code == 409             # 不能再确认
+        assert ld.post(confirm, json={"flowback": "none", **_ok(code)}).status_code == 409             # 不能再确认
         assert ld.post(f"/api/deletions/{d['id']}/cancel", json={"reason": "客户已书面撤回"}).status_code == 409
 
         _work()
@@ -150,7 +155,7 @@ def test_requester_cannot_confirm_and_lead_can_cancel(monkeypatch):
     try:
         d = c.post(f"/api/projects/{code}/deletions",
                    json={"request_ref": REF, "received_on": date.today().isoformat()}).json()
-        assert c.post(f"/api/deletions/{d['id']}/confirm", json={"flowback": "none"}).status_code == 403  # 同一人
+        assert c.post(f"/api/deletions/{d['id']}/confirm", json={"flowback": "none", **_ok(code)}).status_code == 403  # 同一人
         cancel = f"/api/deletions/{d['id']}/cancel"
         assert ld.post(cancel, json={"reason": "撤"}).status_code == 422                 # 理由太短
         r = ld.post(cancel, json={"reason": "客户已书面撤回删除要求"})
@@ -203,8 +208,8 @@ def test_expiry_scan_flowback_flag_and_storage(monkeypatch):
         assert c.put(f"/api/projects/{code}/flowback", json={"allowed": False}).json() == {"flowback_allowed": False}
         assert c.get(f"/api/projects/{code}").json()["flowback_allowed"] is False
         confirm = f"/api/deletions/{pending[0]['id']}/confirm"
-        assert ld.post(confirm, json={"flowback": "none"}).status_code == 422
-        assert ld.post(confirm, json={"flowback": "client_refused"}).status_code == 200
+        assert ld.post(confirm, json={"flowback": "none", **_ok(code)}).status_code == 422
+        assert ld.post(confirm, json={"flowback": "client_refused", **_ok(code)}).status_code == 200
         _work()
         rec = ld.get(f"/api/deletions/{pending[0]['id']}").json()["record"]
         assert rec["flowback"] == "client_refused" and rec["kind"] == "expiry" and rec["counts"]["files"] == 1

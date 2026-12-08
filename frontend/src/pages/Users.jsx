@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { ROLE_NAMES, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { EmptyState } from "../components/kit.jsx";
 
 // 网页上能授予的角色：安全审计员由单独任命，只能在服务器命令行授予（三权分立）
@@ -112,7 +113,7 @@ function CreateForm({ onCreated, onCancel }) {
           <label className="field" style={{ minWidth: 220 }}>
             <span>用户名（字母开头，可含数字 . _ -）</span>
             <input value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value.trim() }))} autoFocus required />
-            {form.username && !validName && <span className="sub" style={{ color: "var(--crim)" }}>用户名格式不对</span>}
+            {form.username && !validName && <span className="sub err">用户名格式不对</span>}
           </label>
           <label className="field" style={{ minWidth: 220 }}>
             <span>姓名</span>
@@ -183,7 +184,7 @@ export default function Users() {
   useEffect(() => { load(); }, [load]);
 
   async function act(u, action) {
-    if (CONFIRM[action] && !window.confirm(CONFIRM[action](u))) return;
+    if (CONFIRM[action] && !(await askConfirm(CONFIRM[action](u)))) return;
     setBusy(`${u.username}:${action}`);
     setError("");
     try {
@@ -199,7 +200,7 @@ export default function Users() {
   }
 
   async function saveRoles() {
-    if (editing.roles.includes(SYS_ADMIN) && !window.confirm("设为系统管理员后，该账号会退出所有项目，并且看不到任何业务数据。继续？")) return;
+    if (editing.roles.includes(SYS_ADMIN) && !(await askConfirm({ title: "设为系统管理员？", risk: "该账号会退出所有项目，并且看不到任何业务数据。" }))) return;
     setBusy(`${editing.username}:roles`);
     setError("");
     try {
@@ -249,7 +250,7 @@ export default function Users() {
             <button type="button" className="btn sm" onClick={retry}>重试</button>
           </div>
         )}
-        {!users && !loadError && <div className="sub">加载中……</div>}
+        {!users && !loadError && <Loading />}
         {users?.length === 0 && <EmptyState title="还没有用户">点右上角“＋ 新建用户”建第一个账号。</EmptyState>}
         {users?.length > 0 && shown.length === 0 && <EmptyState title="没有符合筛选条件的用户">换个姓名、角色或状态再试。</EmptyState>}
         {shown.length > 0 && <div style={{ overflowX: "auto" }}>

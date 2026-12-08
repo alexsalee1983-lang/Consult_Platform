@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
 import { Chip, EMPTY_META, fmtDate, MetaForm, useKbMeta, VERSION_STATUS } from "../components/kb.jsx";
 import ManualDownload from "../components/ManualDownload.jsx";
 import SourceConfirm from "../components/SourceConfirm.jsx";
 import KbFlags from "../components/KbFlags.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
+import { EmptyState } from "../components/kit.jsx";
 
 const PAGE = 100;
 const TABS = [
@@ -135,7 +137,7 @@ function ReviewActions({ v, onDone }) {
 
   async function act(role, decision) {
     if (decision === "reject" && !comment.trim()) { setError("退回须写理由：哪里不对、要怎么改"); return; }
-    if (decision === "reject" && !window.confirm("退回后这个版本不能再改，需要建新版本重新提交。确认退回？")) return;
+    if (decision === "reject" && !(await askConfirm({ title: "确认退回？", risk: "退回后这个版本不能再改，需要建新版本重新提交。" }))) return;
     setBusy(true);
     setError("");
     try {
@@ -196,7 +198,7 @@ function PublishedActions({ v, onDone }) {
       )}
       {hasRole(user, "knowledge_admin") && (
         <button type="button" className="btn" disabled={busy}
-          onClick={() => { const r = window.prompt("下线原因"); if (r !== null) act(() => api.kbRetire(v.doc_id, r)); }}>下线</button>
+          onClick={async () => { const r = await askConfirm({ title: "下线这份知识？", risk: "下线后检索不再命中，Agent 不再引用。", reason: "下线原因" }); if (r) act(() => api.kbRetire(v.doc_id, r)); }}>下线</button>
       )}
       {error && <div className="err" role="alert">{error}</div>}
     </div>
@@ -384,7 +386,7 @@ export default function KbReview() {
               <span className={`chip ${(DECISION[r.decision] || DECISION.reject)[0]}`}>{(DECISION[r.decision] || DECISION.reject)[1]}</span>
             </li>
           ))}
-          {v.reviews.length === 0 && <li className="sub">还没有审核记录</li>}
+          {v.reviews.length === 0 && <li><EmptyState title="还没有审核记录">在下方写意见，选“通过”或“退回”。</EmptyState></li>}
         </ul>
         {v.auto_review === "platform" ? <div className="sub">依据原文：平台核验官方来源、原件哈希、文号和切分后自动发布，按比例抽检</div> : v.auto_review === "agent" ? <div className="sub">程序规则和知识审核 Agent 逐项检查通过后自动发布，按比例抽检</div> : v.required_roles?.length === 1 ? <div className="sub">项目沉淀、专家经验、内部制度改造：合规已在去标识确认时完成；知识审核 Agent 先审、只出意见，一位知识专家（不能是作者）拍板发布</div> : <div className="sub">内容、合规两项审核 · 已通过 {new Set(v.reviews.filter((r) => r.decision === "approve" && ["content", "compliance"].includes(r.review_role)).map((r) => r.review_role)).size} / 2 项{v.self_review_allowed && v.status === "in_review" ? " · 公开资料可单人发布（发布后待补复审）" : ""}</div>}
         {v.status === "published" && ((AUTO_LABEL[v.auto_review] && !["passed", "failed"].includes(v.sample_state)) || v.recheck_state === "pending") && hasRole(user, "knowledge_expert") && <SampleActions v={v} onDone={done} />}
@@ -400,7 +402,7 @@ export default function KbReview() {
               <li key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <div className="sb">
                   <span>{c.document} <span className="mono">{c.clause}</span></span>
-                  {!c.found ? <span className="chip c-r">待核</span>
+                  {!c.found ? <span className="chip c-a">待核</span>
                     : c.ref_status === "current" ? <span className="chip c-g">原文已核对</span>
                       : <span className="chip c-a">{{ upcoming: "即将实施", repealed: "已废止", superseded: "已被替代" }[c.ref_status] || c.ref_status}</span>}
                 </div>
@@ -428,7 +430,7 @@ export default function KbReview() {
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <TopBar cap={<><Link to="/my-tasks">我的任务</Link> / 知识审批</>} title={v ? v.title : "知识审批"} />
         {error && <section className="pnl pad err" role="alert">{error}<Link className="btn sm" to="/my-tasks">回我的任务</Link></section>}
-        {!v && !error && <section className="pnl pad sub">加载中…</section>}
+        {!v && !error && <Loading />}
         {v && (
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 320px", gap: 14, alignItems: "start" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
