@@ -162,7 +162,7 @@ function ExportButton({ code }) {
 }
 
 // 咨询业务负责人：项目资料删除确认队列（M4 ②）；六期 A166 安全审计员只读（readOnly）
-export default function Deletions({ readOnly = false }) {
+export default function Deletions({ embedded = false, readOnly = false }) {
   const [filter, setFilter] = useState("open");
   const [rows, setRows] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -171,12 +171,15 @@ export default function Deletions({ readOnly = false }) {
   const load = useCallback(() => api.deletions(filter).then(setRows).catch((e) => setError(e.message)), [filter]);
   useEffect(() => { setRows(null); setError(""); load(); }, [load]);   // 切换筛选时显示加载态
 
+  const filterBtns = FILTERS.map(([k, v]) => (
+    <button key={k} className={k === filter ? "btnp sm" : "btn sm"} onClick={() => setFilter(k)}>{v}</button>));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap={readOnly ? "系统 · 只读" : "咨询业务负责人"} title="资料删除">
-        {FILTERS.map(([k, v]) => (
-          <button key={k} className={k === filter ? "btnp sm" : "btn sm"} onClick={() => setFilter(k)}>{v}</button>))}
-      </TopBar>
+      {embedded ? (
+        <div className="row">{filterBtns}</div>
+      ) : (
+        <TopBar cap={readOnly ? "系统 · 只读" : "咨询业务负责人"} title="资料删除">{filterBtns}</TopBar>
+      )}
       <div className="sub">兑现告知书承诺：项目经理在收尾“处置”节点发起（输项目代号）→ 咨询业务负责人在这里终确认（再输代号 + 确认声明）→ 生成删除确认书交客户签收{readOnly ? "；审计员只读" : ""}。保留期到期由平台自动发起，客户书面要求提前删除 10 个工作日内完成；发起人不能自己确认。审计只记份数与哈希，不记原文。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {!rows && !error && <Loading inline />}
