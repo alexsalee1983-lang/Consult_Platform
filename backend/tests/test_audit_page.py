@@ -67,7 +67,8 @@ def test_every_backend_action_has_chinese_name():
 def test_every_backend_result_has_label():
     used = set()
     for p in APP.rglob("*.py"):
-        used |= set(re.findall(r'result="([a-z_]+)"', p.read_text(encoding="utf-8")))
+        # 只看审计调用里的 result，别的模型字段（如会议确认项 result="correction"）不算
+        used |= set(re.findall(r'record\((?:[^()]|\([^()]*\))*?result="([a-z_]+)"', p.read_text(encoding="utf-8")))
     labels = {v for v, _, _ in audit_names.RESULTS}
     assert used - labels == set()
 
