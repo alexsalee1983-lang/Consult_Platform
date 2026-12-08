@@ -134,7 +134,7 @@ def test_route_orders_by_unified_urgency(tmp_path, monkeypatch):
     keys = [reconcile.slot_key(prod, f"{tag}-{i}") for i in range(5)]
     sorts = [2.0, 9.0, 4.0, 16.0, 30.0]
     layers = ["实践", "实践", "实践", "实践", "方法"]
-    rec = [{"key": k, "layer": la, "products": [prod], "sort": s, "projects": 2}
+    rec = [{"key": k, "layer": la, "products": [prod], "sort": s}
            for k, la, s in zip(keys, layers, sorts, strict=True)]
     monkeypatch.setattr(reconcile, "gap_list", lambda db, base=None: (rec, set(keys)))
     with SessionLocal() as db:
@@ -146,7 +146,7 @@ def test_route_orders_by_unified_urgency(tmp_path, monkeypatch):
         assert got[keys[4]].route == "draft" and got[keys[4]].assignee == ""
         assert {k: g.route for k, g in got.items() if k != keys[4]} == {k: "extract" for k in keys[:4]}
         assert [got[k].assignee == vet for k in keys[:4]] == [False, True, True, True]   # 排序值 2 的留到下次
-        assert got[keys[3]].score == 16.0 and got[keys[3]].demand == 2
+        assert got[keys[3]].score == 16.0 and got[keys[3]].demand == 0   # B78：排序值不带项目需求
         from app.models import User
         u = db.scalar(select(User).where(User.username == vet))
         mine = [r["title"] for r in gap_plan.tasks(db, u, set())]

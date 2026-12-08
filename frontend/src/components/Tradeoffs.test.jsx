@@ -59,9 +59,9 @@ test("点选项先看 D5/D6/D7 影响预览，写理由后选定", async () => {
   await act(async () => opt.click());
   expect(sent).toEqual([]);
   const pv = c.querySelector('[aria-label="影响预览"]').textContent;
-  expect(pv).toContain("D5 测算：D5 自建");
-  expect(pv).toContain("D6 制度清单：D6 自建");
-  expect(pv).not.toContain("D7 项目包");
+  expect(pv).toContain("目标方案测算：D5 自建");
+  expect(pv).toContain("制度清单：D6 自建");
+  expect(pv).not.toContain("路线图项目包");
   const ta = c.querySelector('textarea[aria-label="一句理由"]');
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "已有运维团队");

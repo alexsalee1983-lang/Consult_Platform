@@ -18,6 +18,7 @@ vi.mock("../api.js", async (orig) => ({
     portfolio: async () => [row("BANK-A", true), row("GRID-B", false)],
     earlyStarts: async () => [],
     deletions: async () => [],
+    kbLine: () => new Promise(() => {}),
   },
 }));
 const { default: Projects } = await import("./Projects.jsx");

@@ -71,10 +71,9 @@ MATRIX = [
     (("GET", "/api/agent-md/report-writer/versions", None), (403, 403, 200, 403, 403)),
     (("GET", "/api/agent-md/report-writer/versions/000000000000", None), (403, 403, 404, 403, 403)),
     (("POST", "/api/agent-md/report-writer/unpin", {"reason": "权限矩阵"}), (403, 403, 404, 403, 403)),
-    # 工作台：业务角色可用，只汇总本人能看到的待办
-    (("GET", "/api/workbench", None),                   (200, 200, 403, 403, 403)),
     # 我的任务（三期 B17②）：业务角色可用；退回不在本人待办里的对象 404，无业务角色 403
-    (("GET", "/api/my-tasks", None),                    (200, 200, 403, 403, 403)),
+    # 六期 #922：系统管理员也能看我的任务（只有“网关排队”卡），退回、全组、取舍仍 403
+    (("GET", "/api/my-tasks", None),                    (200, 200, 200, 403, 403)),
     # 我的任务“全组”（五期 A64③）：只给知识专家 / 知识管理员（200 在 test_my_tasks_group 里测）
     (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
     (("POST", "/api/my-tasks/return", {"kind": "confirmation", "ref_id": 999999, "reason": "依据不对"}),
@@ -84,9 +83,6 @@ MATRIX = [
                                                         (403, 403, 403, 403, 403)),
     # 专家工作台（四期 B23①②）：只给知识专家（200 在 test_expert_bench 里测），矩阵里的角色全部 403
     (("GET", "/api/expert-bench/cards", None),          (403, 403, 403, 403, 403)),
-    (("GET", "/api/expert-bench/templates", None),      (403, 403, 403, 403, 403)),
-    (("POST", "/api/expert-bench/fill", {"template": "practice", "fill": {"how": "示范"}}),
-                                                        (403, 403, 403, 403, 403)),
     (("POST", "/api/expert-bench/cards/999999/answer", {"answers": [{"id": "keep", "choice": "yes"}]}),
                                                         (403, 403, 403, 403, 403)),
     (("POST", "/api/expert-bench/deid-preview", {"texts": {"how": "示范"}}),
@@ -102,6 +98,9 @@ MATRIX = [
     (("PUT", "/api/expert-bench/profile", {"products": ["SOC"], "industries": []}),
                                                         (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/members", None),     (200, 404, 403, 403, 403)),
+    # 六期 A167：按字段可改矩阵，成员可看、非成员 404；立项后只读的字段项目经理改也 409（经变更登记）
+    (("GET", "/api/projects/BANK-A/field-matrix", None), (200, 404, 403, 403, 403)),
+    (("PATCH", "/api/projects/BANK-A", {"tier": "strict"}), (409, 404, 403, 403, 403)),
     # 网页立项（二期 A3）：要咨询业务负责人角色，顾问（含项目经理）403
     (("GET", "/api/catalog/products", None),            (200, 200, 403, 403, 403)),
     (("POST", "/api/projects", {"code": "QA-MTX", "tier": "standard", "product": "SOC", "industry": "其他"}),
@@ -117,6 +116,11 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/sign-proofs", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/sign-proofs", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/client-comments", None), (404, 404, 403, 403, 403)),
+    # 六期 A168：公司模板只给知识管理员、咨询业务负责人，项目经理只读；客户模板非成员 404、成员可看
+    (("GET", "/api/settings/templates", None), (200, 403, 403, 403, 403)),
+    (("POST", "/api/settings/templates/1/approve", None), (403, 403, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/client-template", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/client-template", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D4/client-acks", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D4/client-acks", None), (404, 404, 403, 403, 403)),
     # 五期 A22：意见挂原文，成员可看；处理时键不存在 404（不改 BANK-A）；非成员 404
@@ -142,11 +146,18 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/acceptance", {"accepted_on": "2026-01-01"}), (404, 404, 403, 403, 403)),
     # 删除（M4 ②）：确认队列只给咨询业务负责人（矩阵里没有这个角色，负责人的 200 在 test_deletion 里测）；
     # member 是 BANK-A 项目经理：收到日期写在将来 → 422（不在 BANK-A 留下申请）；非成员 404
-    (("GET", "/api/deletions", None),                   (403, 403, 403, 403, 403)),
-    (("GET", "/api/deletions/999999", None),            (403, 403, 403, 403, 403)),
+    # 六期 A166：安全审计员只读队列与详情（不存在的申请 404），确认、撤销仍 403
+    (("GET", "/api/deletions", None),                   (403, 403, 403, 200, 403)),
+    (("GET", "/api/deletions/999999", None),            (403, 403, 403, 404, 403)),
+    # 六期 A151：导出删除记录只给咨询业务负责人（审计员只读列表 /api/audit/deletions，不导出）
+    (("GET", "/api/deletions/export", None),            (403, 403, 403, 403, 403)),
     (("POST", "/api/deletions/999999/confirm", {"flowback": "none"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/deletions/999999/cancel", {"reason": "客户书面撤回"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deletions", None),   (200, 404, 403, 403, 403)),
+    # 六期 A166：处置节点收尾顺序成员可看；发起只给项目经理，前三步未完成 409
+    (("GET", "/api/projects/BANK-A/deletions/closing", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/deletions/closing", {"project_code": "BANK-A", "declared": True}),
+     (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deletions", {"request_ref": "函-1", "received_on": "2999-01-01"}),
      (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deletions", {"request_ref": "函-1", "received_on": "2026-01-01"}),
@@ -336,7 +347,6 @@ MATRIX = [
     (("POST", "/api/extraction/questions/1/answer", {"body": "x"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/extraction/questions/1/skip", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/extraction/questions/1/endorse", None), (403, 403, 403, 403, 403)),   # 五期 B46
-    (("GET", "/api/extraction/stats", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/export?format=pptx", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/deliverables/D2/outline", OUTLINE), (404, 404, 403, 403, 403)),
     # 四期 A14 D1/D2 表单：成员可看；空表提交 422（必填未填，不写入）；非成员 404
@@ -386,7 +396,7 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/gates/sign", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/gates/3/sign", {}), (404, 404, 403, 403, 403)),
     # 立项与合同要点卡（四期 A32）：成员可看，非成员 404；写只给项目经理（403 在 test_intake 里测）；
-    # 先行启动确认与待确认清单只给项目负责人（顾问一律 403，不暴露项目是否存在）
+    # 先行启动确认与待确认清单只给咨询业务负责人（顾问一律 403，不暴露项目是否存在）
     (("GET", "/api/projects/BANK-A/intake", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/intake/card", {"fields": {}}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/intake/authorizations", {"kind": "x", "signed_on": "2026-11-01"}),
@@ -426,6 +436,8 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/meetings/999999/items/1", {"result": "confirm"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meetings/999999/preview", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/confirm", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/meetings/999999/corrections", {"text": "x"}), (404, 404, 403, 403, 403)),   # 六期 A167
+    (("POST", "/api/projects/GRID-B/meetings/999999/corrections", {"text": "x"}), (404, 404, 403, 403, 403)),
     # D4 工作页与中期汇报（六期 A113）：成员可看，非成员 404；回流确认只给项目经理（普通成员 403 在 test_d4_midterm_a113 里测）
     (("GET", "/api/projects/BANK-A/d4/workpage", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/d4/workpage", None), (404, 404, 403, 403, 403)),
@@ -475,6 +487,12 @@ MATRIX = [
     (("POST", "/api/gateway/check", {"text": "问题"}),  (200, 200, 403, 403, 403)),
     (("GET", "/api/audit", None),                       (403, 403, 403, 200, 403)),
     (("GET", "/api/audit/verify", None),                (403, 403, 403, 200, 403)),
+    (("GET", "/api/audit/meta", None),                  (403, 403, 403, 200, 403)),
+    (("GET", "/api/audit/export", None),                (403, 403, 403, 200, 403)),
+    (("GET", "/api/audit/status", None),                (403, 403, 403, 200, 403)),
+    (("GET", "/api/audit/heads", None),                 (403, 403, 403, 200, 403)),
+    # 六期 A151：删除记录只读列表只给安全审计员（不含资料内容）
+    (("GET", "/api/audit/deletions", None),             (403, 403, 403, 200, 403)),
     (("GET", "/api/admin/users", None),                 (403, 403, 200, 403, 403)),
     (("GET", "/api/admin/roles", None),                 (403, 403, 200, 403, 403)),
     (("GET", "/api/admin/usage", None),                 (403, 403, 200, 403, 403)),
@@ -482,8 +500,15 @@ MATRIX = [
     (("GET", "/api/admin/config-registry", None),       (403, 403, 200, 403, 403)),   # G3①：只给系统管理员
     (("GET", "/api/admin/config-registry/runtime/versions", None), (403, 403, 200, 403, 403)),   # G3②
     (("GET", "/api/admin/config-registry/eval-gate", None), (403, 403, 200, 403, 403)),   # 五期 F7
-    (("POST", "/api/admin/config-registry/runtime/versions/999999/confirm", None), (403, 403, 404, 403, 403)),
-    (("POST", "/api/admin/config-registry/runtime/versions/999999/reject", None), (403, 403, 404, 403, 403)),
+    # 六期 C2：运行层二次确认并入负责人审批卡，只给咨询业务负责人；规则与阈值页给知识管理员（提议）和负责人（审批）
+    # （负责人、知识管理员的 200 / 403 在 test_rule_set 里测）
+    (("GET", "/api/settings/rules", None),              (200, 403, 403, 403, 403)),   # 54-v4：项目经理只读可进
+    (("POST", "/api/settings/rules", {"reason": "x", "values": {"reconcile.discovery.window_days": 60}}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/rules/rollback", {"reason": "x", "to_version": 0}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/rules/writable-default", {"reason": "x", "product": "SOC"}), (403, 403, 403, 403, 403)),
+    (("GET", "/api/settings/approvals", None),          (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/approvals/999999/approve", None), (403, 403, 403, 403, 403)),
+    (("POST", "/api/settings/approvals/999999/reject", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/admin/agent-grants", None),          (403, 403, 200, 403, 403)),
     (("POST", "/api/admin/users", {"username": "matrix_new"}), (403, 403, 201, 403, 403)),
     (("POST", "/api/admin/users/matrix_target/reset-password", None), (403, 403, 200, 403, 403)),
@@ -517,31 +542,35 @@ MATRIX = [
     (("POST", "/api/kb/sources/confirm-queue/decide", {"gap_ids": [999999], "decision": "reject"}),
      (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/sources/manual-queue", None),     (403, 403, 403, 403, 403)),   # 需人工下载（四期 B25），同上
+    (("GET", "/api/kb/sources/returns", None),          (403, 403, 403, 403, 403)),   # 最近采集批次（#978），同上
     (("GET", "/api/kb/sources/alarms", None),           (403, 403, 403, 403, 403)),   # 入库报警卡（四期 B41），同上
     (("POST", "/api/kb/sources/alarms/999999/resolve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/meta", None),                     (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/stats", None),                    (200, 200, 403, 403, 403)),   # A52 知识健康：业务角色只读，明细只给知识专家、知识管理员
-    (("GET", "/api/kb/health/overview", None),          (403, 403, 403, 403, 403)),   # 六期 B70：知识管理员、知识专家、项目负责人
-    (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (403, 403, 403, 403, 403)),
+    (("GET", "/api/kb/health/overview", None),          (200, 200, 403, 403, 403)),   # 六期 A170（54-v4）：全体业务角色只读
+    (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/discovery", None),         (403, 403, 403, 403, 403)),   # 六期 B72：知识管理员、知识专家
     (("POST", "/api/kb/health/discovery/proposals/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/discovery/changes/1/approve", {"reason": "合并到上一槽位"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/link-pool", None),         (403, 403, 403, 403, 403)),   # 六期 B64：知识管理员、知识专家
     (("POST", "/api/kb/health/link-pool/cards/1", {"decision": "dismiss"}), (403, 403, 403, 403, 403)),   # 只限知识专家
+    (("POST", "/api/kb/health/link-pool/items/1", {"control_ids": ["X"]}), (403, 403, 403, 403, 403)),   # #911：知识管理员、知识专家
     (("GET", "/api/kb/signoff", None),                  (403, 403, 403, 403, 403)),   # #857：知识管理员、知识专家
     (("POST", "/api/kb/signoff/cards/1", {"items": [{"id": "x", "decision": "accept"}]}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/signoff/domains", {"items": []}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/calibration", None),       (403, 403, 403, 403, 403)),   # 六期 B73：知识管理员、知识专家
     (("POST", "/api/kb/health/calibration/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
+    (("GET", "/api/kb/health/month-plan", None),        (200, 200, 403, 403, 403)),   # 六期 B50：业务角色只读
+    (("GET", "/api/kb/health/month-plan/outcome", None), (200, 200, 403, 403, 403)),
+    (("POST", "/api/kb/health/month-plan/priority", {"gap_id": 1, "rank": 1, "reason": "先补这条"}),
+     (403, 403, 403, 403, 403)),   # 调优先级只限知识管理员，须写理由
     (("GET", "/api/kb/health/trial", None),             (403, 403, 403, 403, 403)),   # 六期 B57：同健康总览
     (("POST", "/api/kb/health/trial/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限咨询业务负责人
     (("GET", "/api/kb/health/golden", None),            (403, 403, 403, 403, 403)),   # 六期 B61：知识管理员、知识专家
     (("POST", "/api/kb/health/golden/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
+    (("GET", "/api/kb/health/revision-monthly", None),  (200, 200, 403, 403, 403)),   # 六期 B51 / A170：业务角色只读
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/recheck-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
-    (("GET", "/api/kb/practice-queue", None),           (403, 403, 403, 403, 403)),   # 公司做法确认队列（三期 B17），同上
-    (("GET", "/api/kb/practice-queue/stats", None),     (403, 403, 403, 403, 403)),
-    (("POST", "/api/kb/practice-queue/decide", {"items": [{"version_id": 999999, "decision": "adopt"}]}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/samples", None),                  (403, 403, 403, 403, 403)),   # 抽检队列（二期 B10），同上
     (("GET", "/api/kb/batches", None),                  (403, 403, 403, 403, 403)),   # 知识批次（三期 B18），只限知识管理员
     (("GET", "/api/kb/batches/sources", None),          (403, 403, 403, 403, 403)),

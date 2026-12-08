@@ -1,4 +1,4 @@
-// 五期 A60 D3 页事实确认：待你定的事实可确认或标待补证；待补证不影响签署并提示 D4 自动标“把握不大”；抽检。接口打桩，只用虚拟数据。
+// 五期 A60 D3 页事实确认：待你定的事实可确认或标待补证；待补证不影响签署并提示 D4 自动标“勉强”；抽检。接口打桩，只用虚拟数据。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
@@ -33,7 +33,7 @@ test("待你定：标待补证；待补证提示不影响签署；抽检", async
   const c = await render(<D3Facts code="BANK-A" tick="x" />);
   expect(c.textContent).toContain("待你定 1 · 待补证 1");
   expect(c.textContent).toContain("跨角色矛盾");
-  expect(c.textContent).toContain("待补证不影响 D3 签署");
+  expect(c.textContent).toContain("待补证不影响调研事实清单签署");
   await click(c, "向客户要补证");
   expect(stub.needEvidence).toHaveBeenCalledWith("BANK-A", 1);
   await click(c, "没问题");

@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
-import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKnowledge, RequireLead, RequireSysAdmin } from "./auth.jsx";
+import { HomeRedirect, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin } from "./auth.jsx";
 import { Loading } from "./components/common.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
 import Audit from "./pages/Audit.jsx";
+import AuditDeletions from "./pages/AuditDeletions.jsx";
 import Chat from "./pages/Chat.jsx";
+import Deletions from "./pages/Deletions.jsx";
 import Indicators from "./pages/Indicators.jsx";
 import QualityIncidents from "./pages/QualityIncidents.jsx";
 import MyTasks from "./pages/MyTasks.jsx";
@@ -16,9 +18,10 @@ import Deliverable from "./pages/Deliverable.jsx";
 import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
-import KbRules from "./pages/KbRules.jsx";
+import SettingsRules from "./pages/SettingsRules.jsx";   // 六期 C2
 import SystemHub from "./pages/SystemHub.jsx";
 import PlatformSettings from "./pages/Settings.jsx";
+import CompanyTemplates from "./components/CompanyTemplates.jsx";   // 六期 A168
 import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
@@ -53,6 +56,12 @@ function Business() {
   const { pathname } = useLocation();
   const outside = !/^\/(project|chat|advisor)(\/|$)/.test(pathname);
   return <RequireBusiness><Outlet />{outside && <AdvisorDrawer />}</RequireBusiness>;
+}
+
+// 54-v4 F08：健康总览点格跳“缺口与补齐”（只显示该格）。#990 缺口与补齐页落地前先回健康总览开该格抽屉，地址参数原样带上
+function KbGapsFallback() {
+  const { search } = useLocation();
+  return <Navigate to={`/kb/health${search}`} replace />;
 }
 
 function OverviewPage() {
@@ -111,7 +120,6 @@ export default function App() {
       <Route element={<Shell />}>
         <Route index element={<HomeRedirect />} />
         <Route element={<Business />}>
-          <Route path="/workbench" element={<Navigate to="/my-tasks" replace />} />
           <Route path="/my-tasks" element={<MyTasks />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/project/:code" element={<WithAdvisor />}>
@@ -132,19 +140,15 @@ export default function App() {
           <Route path="/portfolio" element={<Navigate to="/projects?tab=overview" replace />} />
           <Route path="/indicators" element={<RequireLead><Indicators /></RequireLead>} />
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
-          <Route path="/kb/search" element={<Navigate to="/advisor" replace />} />{/* 五期 A64：知识检索页去掉，依据原文卡进顾问对话 */}
           <Route path="/kb/intake" element={<KbIntake />} />
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
-          {/* 六期 A139 占位：知识全景（A141）、缺口与补齐（A138）做好前先转到最接近的现有页 */}
-          <Route path="/kb/panorama" element={<Navigate to="/kb/health?tab=stock" replace />} />
-          <Route path="/kb/gaps" element={<Navigate to="/kb/health" replace />} />
-          <Route path="/kb/rules" element={<RequireLead><KbRules /></RequireLead>} />
-          <Route path="/kb/map" element={<Navigate to="/kb/health?tab=stock" replace />} />
-          <Route path="/kb/batches" element={<KbBatches />} />
-          <Route path="/kb/readiness" element={<Navigate to="/kb/health" replace />} />
-          <Route path="/kb/usage" element={<Navigate to="/kb/health?tab=usage" replace />} />
+          {/* 六期 A139 占位：知识全景（A141）做好前先转到最接近的现有页 */}
+          <Route path="/kb/panorama" element={<RequirePage page="panorama"><Navigate to="/kb/health?tab=stock" replace /></RequirePage>} />
+          <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGapsFallback /></RequirePage>} />
+          <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
+          <Route path="/kb/batches" element={<RequireKbAdmin><KbBatches /></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><KbSources /></RequireKnowledge>} />
           <Route path="/kb/poison" element={<KbPoison />} />
           <Route path="/kb/signoff" element={<RequireKnowledge><KbSignoff /></RequireKnowledge>} />
@@ -152,7 +156,11 @@ export default function App() {
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
+        <Route path="/settings/rules" element={<RequirePage page="rules"><SettingsRules /></RequirePage>} />
+        <Route path="/settings/templates" element={<CompanyTemplates />} />
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
+        <Route path="/audit/deletion-records" element={<RequireAuditor><AuditDeletions /></RequireAuditor>} />
+        <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />
         <Route path="/admin/users" element={<RequireSysAdmin><Users /></RequireSysAdmin>} />
         <Route path="/admin/models" element={<RequireSysAdmin><Models /></RequireSysAdmin>} />
         <Route path="/admin/runtime-config" element={<RequireSysAdmin><RuntimeConfig /></RequireSysAdmin>} />

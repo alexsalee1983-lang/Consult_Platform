@@ -34,7 +34,7 @@ def test_rules_discovery_params():
     with pytest.raises(ValueError, match="discovery"):
         rc.parse_rules({"reconcile": {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
                                       "trusted_grades": {"依据": [], "方法": [], "实践": []},
-                                      "start_weights": [{"weight": 1}], "discovery": {"zero_hit_min": 0}}}, 90)
+                                      "discovery": {"zero_hit_min": 0}}})
 
 
 def test_cluster_threshold_and_keys():

@@ -6,7 +6,8 @@ import secrets
 from sqlalchemy import select
 
 from app.core.db import SessionLocal
-from app.kb import control_link, importer
+from app.kb import control_link, importer, link_pool
+from app.kb.items import CONTROL_IDS_MAX
 from app.kb.files import parse_entry
 from app.models import KbItem, KbItemLabel, User
 
@@ -30,6 +31,24 @@ def test_law_article_maps_and_filters_by_product():
 def test_own_document_heading_clause():
     body = "## 8.1.7.1 岗位设置\n\n应成立安全管理工作的职能部门。"
     assert control_link.suggest("", body, ref_code="GB/T 22239-2019", product="SOC") == ["SOC.ORG.01"]
+
+
+NIRP = "国家网络安全事件应急预案"
+
+
+def _nirp(head: str) -> list[str]:
+    """kb-source-split 按章节切非国标文件（#855 应急预案）：正文首行“## 文号 章节号 标题”。"""
+    return control_link.suggest(f"{NIRP} 中网办发文〔2017〕4号 {head}", f"## 中网办发文〔2017〕4号 {head}\n\n……",
+                                ref_document=NIRP, ref_code="中网办发文〔2017〕4号", product="GEN")
+
+
+def test_own_document_section_heading_non_standard():
+    """#855：非国标文件按章节切的条目按自己的章节号挂，子节也挂到上级章节的映射；文号里的数字不当章节号。"""
+    assert _nirp("4.2 应急响应") == ["IRE.RSP.05", "SOC.PRC.02"]
+    assert _nirp("4.2.1 Ⅰ级响应") == ["IRE.RSP.05", "SOC.PRC.02"]
+    assert _nirp("5 调查与评估") == ["IRE.GOV.01", "IRE.INC.01", "IRE.INC.03"]
+    assert _nirp("2.3 各部门职责") == ["IRE.RSP.01"]
+    assert _nirp("8.3 预案实施时间") == []
 
 
 def test_no_clause_no_link():
@@ -228,3 +247,19 @@ def test_job_handler_runs_a_batch(model):  # noqa: F811
             break
     with SessionLocal() as db:
         assert key not in {i.import_key for i, _ in control_link.pending(db)}
+
+
+def test_cap_keeps_every_product_by_strength():
+    """#948：映射超过上限时不能按字母序截（22239 8.1.10.12 映射 25 个，IRE 排前把 SOC 全挤掉）。"""
+    got = control_link.suggest("GB/T 22239-2019 8.1.10.12 安全事件处置", "## GB/T 22239-2019 8.1.10.12 安全事件处置",
+                               ref_document="信息安全技术 网络安全等级保护基本要求", ref_code="GB/T 22239-2019")
+    assert len(got) == CONTROL_IDS_MAX and got == sorted(got)
+    assert "SOC.PRC.02" in got
+    assert {c.split(".", 1)[0] for c in got} >= {"SOC", "IRE"}
+
+
+def test_relink_fingerprint_tracks_link_rule(monkeypatch):
+    """挂法规则改了（RULE 换号）指纹要变，relink 才会给已被截过的条目重挂。"""
+    before = link_pool.fingerprint()
+    monkeypatch.setattr(control_link, "RULE", control_link.RULE + "-x")
+    assert link_pool.fingerprint() != before

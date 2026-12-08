@@ -1,4 +1,4 @@
-"""四期试用反馈：工作台并入“我的任务”。一个待办入口、一套计数口径；/api/workbench 保留兼容，口径同“我的任务”。"""
+"""四期试用反馈：工作台并入“我的任务”。一个待办入口、一套计数口径。"""
 import secrets
 from datetime import date
 
@@ -61,7 +61,6 @@ def test_my_tasks_covers_all_former_workbench_kinds_with_one_count(monkeypatch):
         upload_id, dele_id = upload.id, dele.id
     with logged_in_client(app, multi) as c:
         body = c.get("/api/my-tasks").json()
-        wb = c.get("/api/workbench").json()
     assert set(FILTER_KINDS) <= set(body["kinds"])                       # 筛选条七类都有位置
     assert body["member_projects"] >= 1
     tasks = body["tasks"]
@@ -76,10 +75,6 @@ def test_my_tasks_covers_all_former_workbench_kinds_with_one_count(monkeypatch):
     assert "y.docx" not in str(body)                                    # 不给上传文件名
     for k in FILTER_KINDS:                                               # 计数口径：kinds 计数 = 本类任务数
         assert body["kinds"][k]["count"] == sum(t["kind"] == k for t in tasks)
-    # 兼容接口与“我的任务”同一口径：本人可处理数一致（侧栏角标只用一种算法）
-    assert sum(not t["blocked"] for t in wb["todos"]) == sum(not t["blocked"] for t in tasks)
-    assert len(wb["todos"]) == len(tasks) and wb["member_projects"] == body["member_projects"]
-    assert ("signoff", code) in {(t["kind"], t["project_code"]) for t in wb["todos"]}  # 旧类名照旧
 
 
 def test_return_kb_content_hides_both_review_roles_of_that_version():

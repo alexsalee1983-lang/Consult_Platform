@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, DELETION_STATUS, RETENTION, TIER } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
+import { EmptyState } from "../components/kit.jsx";
 
 const DSTAT = [["signed", "已签署"], ["review", "待签署"], ["drafting", "编写中"], ["not_started", "未开始"]];
 
@@ -11,8 +12,10 @@ export default function Portfolio({ embedded = false }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => { api.portfolio().then(setRows).catch((e) => setError(e.message)); }, []);
-  const [early, setEarly] = useState([]);       // 四期 A32：先行启动待确认 / 合同超期未签
-  const loadEarly = () => api.earlyStarts().then(setEarly).catch(() => setEarly([]));
+  const [early, setEarly] = useState([]);
+  const [earlyError, setEarlyError] = useState("");       // 四期 A32：先行启动待确认 / 合同超期未签
+  const loadEarly = () => api.earlyStarts().then((r) => { setEarly(r); setEarlyError(""); })
+    .catch((e) => setEarlyError(e.message));   // A158：失败不当成“没有先行启动”
   useEffect(() => { loadEarly(); }, []);
   const approve = async (code) => {
     try { await api.approveEarlyStart(code); } catch (e) { setError(e.message); }
@@ -23,6 +26,7 @@ export default function Portfolio({ embedded = false }) {
       {!embedded && <TopBar cap="咨询业务负责人" title="项目总览" />}
       <div className="sub">全部项目的进度、交付件状态、保留期和删除情况（只有元数据）。项目内容只对项目成员开放；需要查看时请项目经理把你加入项目。</div>
       {error && <div className="err" role="alert">{error}</div>}
+      {earlyError && <div className="err" role="alert">先行启动清单加载失败：{earlyError}</div>}
       {early.length > 0 && (
         <section className="pnl pad" aria-label="先行启动">
           <h2 className="h2">先行启动（合同未签）</h2>
@@ -39,8 +43,8 @@ export default function Portfolio({ embedded = false }) {
           </ul>
         </section>
       )}
-      {!rows && !error && <section className="pnl pad sub">加载中…</section>}
-      {rows && !rows.length && <section className="pnl pad sub">还没有项目。</section>}
+      {!rows && !error && <Loading />}
+      {rows && !rows.length && <EmptyState title="还没有项目">到“我的项目”立项后，这里会列出全部项目的进度。</EmptyState>}
       {rows && rows.length > 0 && (
         <section className="pnl pad">
           <table className="tbl">

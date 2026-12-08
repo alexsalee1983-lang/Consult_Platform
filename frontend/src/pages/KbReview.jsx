@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { Loading, TopBar } from "../components/common.jsx";
 import { Chip, EMPTY_META, fmtDate, MetaForm, useKbMeta, VERSION_STATUS } from "../components/kb.jsx";
 import ManualDownload from "../components/ManualDownload.jsx";
 import SourceConfirm from "../components/SourceConfirm.jsx";
 import KbFlags from "../components/KbFlags.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
+import { EmptyState } from "../components/kit.jsx";
 
 const PAGE = 100;
 const TABS = [
@@ -82,19 +84,19 @@ function Diff({ lines }) {
   );
 }
 
-function EditDraft({ v, onSaved }) {
+function EditDraft({ v, onSaved, onSubmitted }) {
   const [f, setF] = useState({ title: v.title, summary: v.summary, applicability: v.applicability,
     change_note: v.change_note, body: v.body });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
-  async function run(fn) {
+  async function run(fn, after = onSaved) {
     setBusy(true);
     setError("");
     try {
       await fn();
-      await onSaved();
+      await after();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -116,7 +118,7 @@ function EditDraft({ v, onSaved }) {
       <div className="row">
         <button type="button" className="btn" disabled={busy} onClick={() => run(() => api.kbEditVersion(v.id, f))}>保存</button>
         <button type="button" className="btnp" disabled={busy}
-          onClick={() => run(async () => { await api.kbEditVersion(v.id, f); await api.kbSubmit(v.id); })}>保存并提交审核</button>
+          onClick={() => run(async () => { await api.kbEditVersion(v.id, f); await api.kbSubmit(v.id); }, onSubmitted || onSaved)}>保存并提交审核</button>
       </div>
     </section>
   );
@@ -134,7 +136,8 @@ function ReviewActions({ v, onDone }) {
   const done = new Set(v.reviews.filter((r) => r.decision === "approve").map((r) => r.review_role));
 
   async function act(role, decision) {
-    if (decision === "reject" && !window.confirm("退回后这个版本不能再改，需要建新版本重新提交。确认退回？")) return;
+    if (decision === "reject" && !comment.trim()) { setError("退回须写理由：哪里不对、要怎么改"); return; }
+    if (decision === "reject" && !(await askConfirm({ title: "确认退回？", risk: "退回后这个版本不能再改，需要建新版本重新提交。" }))) return;
     setBusy(true);
     setError("");
     try {
@@ -150,7 +153,7 @@ function ReviewActions({ v, onDone }) {
   if (mine) return <div className="sub">这是你创建或提交的版本，需由其他人审核。</div>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <label className="field"><span>审核意见</span>
+      <label className="field"><span>审核意见（退回必填理由）</span>
         <input value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} />
       </label>
       {roles.map(([role, , label]) => (
@@ -195,7 +198,7 @@ function PublishedActions({ v, onDone }) {
       )}
       {hasRole(user, "knowledge_admin") && (
         <button type="button" className="btn" disabled={busy}
-          onClick={() => { const r = window.prompt("下线原因"); if (r !== null) act(() => api.kbRetire(v.doc_id, r)); }}>下线</button>
+          onClick={async () => { const r = await askConfirm({ title: "下线这份知识？", risk: "下线后检索不再命中，Agent 不再引用。", reason: "下线原因" }); if (r) act(() => api.kbRetire(v.doc_id, r)); }}>下线</button>
       )}
       {error && <div className="err" role="alert">{error}</div>}
     </div>
@@ -279,7 +282,11 @@ export function ImpactPanel({ docId }) {
 
 export default function KbReview() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  // 六期 A97 续（#916，总成 2.2 / 54-v4）：从任务卡带 version 进来就是这一张卡的工作页，办完回我的任务（重算收卡）
+  const [single] = useState(() => Boolean(params.get("version")));
+  const backToTasks = () => navigate("/my-tasks");
   const urlTab = params.get("tab");
   const [tab, setTab] = useState(TABS.some(([k]) => k === urlTab) ? urlTab : params.get("version") ? "draft" : "queue");
   const [total, setTotal] = useState(null);
@@ -294,7 +301,7 @@ export default function KbReview() {
   const [more, setMore] = useState(false);
   const loadList = useCallback(async (append = false) => {
     setError("");
-    if (tab === "confirm" || tab === "manual") return;
+    if (single || tab === "confirm" || tab === "manual") return;
     const offset = append ? list.length : 0;
     const page = { limit: PAGE, offset, ...(batch ? { batch } : {}) };
     const merge = (rows) => { setList(append ? [...list, ...rows] : rows); return rows.length === PAGE; };
@@ -335,6 +342,107 @@ export default function KbReview() {
   const select = (id) => { setSelected(id); setCreating(false); setParams(id ? { version: String(id) } : {}); };
   const refresh = async () => { await loadList(); await loadV(selected); };
 
+  const detail = v && (
+    <section className="pnl" aria-label="版本详情">
+      <div className="vhead">
+        <div className="row"><span className="mono sub">{v.doc_id} · v{v.version}</span><Chip map={VERSION_STATUS} value={v.status} /></div>
+        <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>{v.title}</h2>
+        <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+          <span className="chip c-c">来源：{{ public: "公开资料", expert: "专家萃取", project: "项目沉淀", internal: "内部制度改造" }[v.source_type] || v.source_type}</span>
+          <span className="chip c-n">去标识：{{ passed: "已通过", not_needed: "无需", virtual: "虚拟基线免去标识", pending: "未完成" }[v.deid_status] || v.deid_status}</span>
+          {v.applicability && <span className="chip c-n">适用：{v.applicability}</span>}
+          {v.ref_document && <span className="chip c-c">依据：{v.ref_document} {v.ref_version}</span>}
+          {v.review_date && <span className="chip c-n">复审 {v.review_date}</span>}
+          {v.single_review && <span className="chip c-a">单人发布 · 待补复审</span>}
+          {AUTO_LABEL[v.auto_review] && <span className="chip c-c">{AUTO_LABEL[v.auto_review]}</span>}
+          {SAMPLE_STATE[v.sample_state] && <span className={`chip ${SAMPLE_STATE[v.sample_state][0]}`}>{SAMPLE_STATE[v.sample_state][1]}</span>}
+          {RECHECK_STATE[v.recheck_state] && <span className={`chip ${RECHECK_STATE[v.recheck_state][0]}`}>{RECHECK_STATE[v.recheck_state][1]}</span>}
+        </div>
+        <KbFlags key={v.id} docId={v.doc_id} versionId={v.id} singleSource={v.single_source}
+          canCorroborate={hasRole(user, "knowledge_expert")} onChanged={refresh} />
+        {v.recheck_reason && <div className="sub">{v.recheck_reason}。请按七项清单复查：通过清除标记；不通过写明问题，改出新版本或下线后移出队列。</div>}
+      </div>
+      <div className="pad" style={{ gap: 14 }}>
+        {v.summary && <p style={{ margin: 0, color: "var(--tx2)", lineHeight: 1.75 }}>{v.summary}</p>}
+        {v.change_note && <div className="sub">修订说明：{v.change_note}</div>}
+        {v.diff.length > 0 && <Diff lines={v.diff} />}
+        <details open={v.diff.length === 0}>
+          <summary className="cap" style={{ cursor: "pointer" }}>正文</summary>
+          <div className="preview" style={{ whiteSpace: "pre-wrap" }}>{v.body}</div>
+        </details>
+      </div>
+    </section>
+  );
+  const side = (done) => (
+    <>
+      <section className="pnl pad" aria-label="审核">
+        <h2 className="h2">审核</h2>
+        <ul className="lst">
+          {v.reviews.map((r, i) => (
+            <li key={i} className="sb">
+              <span>{r.reviewer}<span className="sub">（{ROLE_LABEL[r.review_role] || r.review_role}）</span>
+                {r.comment && <div className="sub">{r.comment}</div>}
+                {r.review_role === "agent" && r.findings && <Findings f={r.findings} />}</span>
+              <span className={`chip ${(DECISION[r.decision] || DECISION.reject)[0]}`}>{(DECISION[r.decision] || DECISION.reject)[1]}</span>
+            </li>
+          ))}
+          {v.reviews.length === 0 && <li><EmptyState title="还没有审核记录">在下方写意见，选“通过”或“退回”。</EmptyState></li>}
+        </ul>
+        {v.auto_review === "platform" ? <div className="sub">依据原文：平台核验官方来源、原件哈希、文号和切分后自动发布，按比例抽检</div> : v.auto_review === "agent" ? <div className="sub">程序规则和知识审核 Agent 逐项检查通过后自动发布，按比例抽检</div> : v.required_roles?.length === 1 ? <div className="sub">项目沉淀、专家经验、内部制度改造：合规已在去标识确认时完成；知识审核 Agent 先审、只出意见，一位知识专家（不能是作者）拍板发布</div> : <div className="sub">内容、合规两项审核 · 已通过 {new Set(v.reviews.filter((r) => r.decision === "approve" && ["content", "compliance"].includes(r.review_role)).map((r) => r.review_role)).size} / 2 项{v.self_review_allowed && v.status === "in_review" ? " · 公开资料可单人发布（发布后待补复审）" : ""}</div>}
+        {v.status === "published" && ((AUTO_LABEL[v.auto_review] && !["passed", "failed"].includes(v.sample_state)) || v.recheck_state === "pending") && hasRole(user, "knowledge_expert") && <SampleActions v={v} onDone={done} />}
+        {v.status === "in_review" && <ReviewActions v={v} onDone={done} />}
+        {v.status === "published" && <PublishedActions v={v} onDone={refresh} />}
+      </section>
+      {(v.citations || []).length > 0 && (
+        <section className="pnl pad" aria-label="引用核对">
+          <div className="sb"><span className="cap">引用核对（对照依据原文）</span>
+            <span className="sub">待核 {v.citations.filter((c) => !c.found).length} / {v.citations.length}</span></div>
+          <ul className="lst">
+            {v.citations.map((c, i) => (
+              <li key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div className="sb">
+                  <span>{c.document} <span className="mono">{c.clause}</span></span>
+                  {!c.found ? <span className="chip c-a">待核</span>
+                    : c.ref_status === "current" ? <span className="chip c-g">原文已核对</span>
+                      : <span className="chip c-a">{{ upcoming: "即将实施", repealed: "已废止", superseded: "已被替代" }[c.ref_status] || c.ref_status}</span>}
+                </div>
+                {c.found && !c.catalog && <div className="preview" style={{ maxHeight: 140 }}>{c.excerpt}</div>}
+                {c.found && c.catalog && <div className="sub">条款目录（标准原文不入库，请查阅原件）· {c.src_doc_id}</div>}
+                {!c.found && <div className="sub">库里没有对应的依据原文或条款目录：先切条入库原文，或改正引用</div>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="pnl pad" aria-label="相似条目">
+        <div className="cap">相似的已发布条目（可能重复或冲突）</div>
+        <ul className="lst">
+          {v.similar.map((s) => <li key={s.doc_id}><span className="mono sub">{s.doc_id}</span> {s.title}</li>)}
+          {v.similar.length === 0 && <li className="sub">没有发现</li>}
+        </ul>
+      </section>
+      <ImpactPanel docId={v.doc_id} />
+    </>
+  );
+
+  if (single) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <TopBar cap={<><Link to="/my-tasks">我的任务</Link> / 知识审批</>} title={v ? v.title : "知识审批"} />
+        {error && <section className="pnl pad err" role="alert">{error}<Link className="btn sm" to="/my-tasks">回我的任务</Link></section>}
+        {!v && !error && <Loading />}
+        {v && (
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 320px", gap: 14, alignItems: "start" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+              {detail}
+              {v.status === "draft" && <EditDraft key={v.id} v={v} onSaved={refresh} onSubmitted={backToTasks} />}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>{side(backToTasks)}</div>
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <>
       <TopBar cap="知识 · 双人审核（知识专家审内容，知识管理员审合规）" title="审批队列">
@@ -387,92 +495,12 @@ export default function KbReview() {
         <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
           {creating && <NewPublicItem onCancel={() => setCreating(false)} onCreated={(nv) => { setTab("draft"); select(nv.id); loadList(); }} />}
           {!creating && !v && <section className="pnl pad sub">选择左边的一个版本查看详情。</section>}
-          {!creating && v && (
-            <section className="pnl" aria-label="版本详情">
-              <div className="vhead">
-                <div className="row"><span className="mono sub">{v.doc_id} · v{v.version}</span><Chip map={VERSION_STATUS} value={v.status} /></div>
-                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>{v.title}</h2>
-                <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-                  <span className="chip c-c">来源：{{ public: "公开资料", expert: "专家萃取", project: "项目沉淀", internal: "内部制度改造" }[v.source_type] || v.source_type}</span>
-                  <span className="chip c-n">去标识：{{ passed: "已通过", not_needed: "无需", virtual: "虚拟基线免去标识", pending: "未完成" }[v.deid_status] || v.deid_status}</span>
-                  {v.applicability && <span className="chip c-n">适用：{v.applicability}</span>}
-                  {v.ref_document && <span className="chip c-v">依据：{v.ref_document} {v.ref_version}</span>}
-                  {v.review_date && <span className="chip c-n">复审 {v.review_date}</span>}
-                  {v.single_review && <span className="chip c-a">单人发布 · 待补复审</span>}
-                  {AUTO_LABEL[v.auto_review] && <span className="chip c-c">{AUTO_LABEL[v.auto_review]}</span>}
-                  {SAMPLE_STATE[v.sample_state] && <span className={`chip ${SAMPLE_STATE[v.sample_state][0]}`}>{SAMPLE_STATE[v.sample_state][1]}</span>}
-                  {RECHECK_STATE[v.recheck_state] && <span className={`chip ${RECHECK_STATE[v.recheck_state][0]}`}>{RECHECK_STATE[v.recheck_state][1]}</span>}
-                </div>
-                <KbFlags key={v.id} docId={v.doc_id} versionId={v.id} singleSource={v.single_source}
-                  canCorroborate={hasRole(user, "knowledge_expert")} onChanged={refresh} />
-                {v.recheck_reason && <div className="sub">{v.recheck_reason}。请按七项清单复查：通过清除标记；不通过写明问题，改出新版本或下线后移出队列。</div>}
-              </div>
-              <div className="pad" style={{ gap: 14 }}>
-                {v.summary && <p style={{ margin: 0, color: "var(--tx2)", lineHeight: 1.75 }}>{v.summary}</p>}
-                {v.change_note && <div className="sub">修订说明：{v.change_note}</div>}
-                {v.diff.length > 0 && <Diff lines={v.diff} />}
-                <details open={v.diff.length === 0}>
-                  <summary className="cap" style={{ cursor: "pointer" }}>正文</summary>
-                  <div className="preview" style={{ whiteSpace: "pre-wrap" }}>{v.body}</div>
-                </details>
-              </div>
-            </section>
-          )}
+          {!creating && v && detail}
           {!creating && v?.status === "draft" && <EditDraft key={v.id} v={v} onSaved={refresh} />}
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-          {v && !creating && (
-            <>
-              <section className="pnl pad" aria-label="审核">
-                <h2 className="h2">审核</h2>
-                <ul className="lst">
-                  {v.reviews.map((r, i) => (
-                    <li key={i} className="sb">
-                      <span>{r.reviewer}<span className="sub">（{ROLE_LABEL[r.review_role] || r.review_role}）</span>
-                        {r.comment && <div className="sub">{r.comment}</div>}
-                        {r.review_role === "agent" && r.findings && <Findings f={r.findings} />}</span>
-                      <span className={`chip ${(DECISION[r.decision] || DECISION.reject)[0]}`}>{(DECISION[r.decision] || DECISION.reject)[1]}</span>
-                    </li>
-                  ))}
-                  {v.reviews.length === 0 && <li className="sub">还没有审核记录</li>}
-                </ul>
-                {v.auto_review === "platform" ? <div className="sub">依据原文：平台核验官方来源、原件哈希、文号和切分后自动发布，按比例抽检</div> : v.auto_review === "agent" ? <div className="sub">程序规则和知识审核 Agent 逐项检查通过后自动发布，按比例抽检</div> : v.required_roles?.length === 1 ? <div className="sub">项目沉淀、专家经验、内部制度改造：合规已在去标识确认时完成；知识审核 Agent 先审、只出意见，一位知识专家（不能是作者）拍板发布</div> : <div className="sub">内容、合规两项审核 · 已通过 {new Set(v.reviews.filter((r) => r.decision === "approve" && ["content", "compliance"].includes(r.review_role)).map((r) => r.review_role)).size} / 2 项{v.self_review_allowed && v.status === "in_review" ? " · 公开资料可单人发布（发布后待补复审）" : ""}</div>}
-                {v.status === "published" && ((AUTO_LABEL[v.auto_review] && !["passed", "failed"].includes(v.sample_state)) || v.recheck_state === "pending") && hasRole(user, "knowledge_expert") && <SampleActions v={v} onDone={refresh} />}
-                {v.status === "in_review" && <ReviewActions v={v} onDone={refresh} />}
-                {v.status === "published" && <PublishedActions v={v} onDone={refresh} />}
-              </section>
-              {(v.citations || []).length > 0 && (
-                <section className="pnl pad" aria-label="引用核对">
-                  <div className="sb"><span className="cap">引用核对（对照依据原文）</span>
-                    <span className="sub">待核 {v.citations.filter((c) => !c.found).length} / {v.citations.length}</span></div>
-                  <ul className="lst">
-                    {v.citations.map((c, i) => (
-                      <li key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        <div className="sb">
-                          <span>{c.document} <span className="mono">{c.clause}</span></span>
-                          {!c.found ? <span className="chip c-r">待核</span>
-                            : c.ref_status === "current" ? <span className="chip c-g">原文已核对</span>
-                              : <span className="chip c-a">{{ upcoming: "即将实施", repealed: "已废止", superseded: "已被替代" }[c.ref_status] || c.ref_status}</span>}
-                        </div>
-                        {c.found && !c.catalog && <div className="preview" style={{ maxHeight: 140 }}>{c.excerpt}</div>}
-                        {c.found && c.catalog && <div className="sub">条款目录（标准原文不入库，请查阅原件）· {c.src_doc_id}</div>}
-                        {!c.found && <div className="sub">库里没有对应的依据原文或条款目录：先切条入库原文，或改正引用</div>}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              <section className="pnl pad" aria-label="相似条目">
-                <div className="cap">相似的已发布条目（可能重复或冲突）</div>
-                <ul className="lst">
-                  {v.similar.map((s) => <li key={s.doc_id}><span className="mono sub">{s.doc_id}</span> {s.title}</li>)}
-                  {v.similar.length === 0 && <li className="sub">没有发现</li>}
-                </ul>
-              </section>
-              <ImpactPanel docId={v.doc_id} />
-            </>
-          )}
+          {v && !creating && side(refresh)}
           {!v && !creating && hasRole(user, "knowledge_admin") && <section className="pnl pad sub">知识管理员审合规；知识专家审内容。两人都采纳后自动发布。</section>}
         </div>
       </div>}
