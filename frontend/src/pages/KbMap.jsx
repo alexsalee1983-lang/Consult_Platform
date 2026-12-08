@@ -165,9 +165,9 @@ function FeedbackHealth({ f }) {
     <section className="pnl pad" aria-label="顾问反馈">
       <div className="sb"><h2 className="h2">顾问反馈 · 近 {f.days} 天</h2>
         <span className="sub">因反馈待复查 <span className="mono" style={{ color: f.flagged_recheck ? "var(--amber)" : "var(--ok)" }}>{f.flagged_recheck}</span></span></div>
-      <div className="sb"><span className="sub">有用</span><span className="mono" style={{ color: "var(--ok)" }}>{c.useful || 0}</span></div>
+      <div className="sb"><span className="sub">有用</span><span className="mono ok-msg">{c.useful || 0}</span></div>
       <div className="sb"><span className="sub">过时</span><span className="mono" style={{ color: "var(--amber)" }}>{c.outdated || 0}</span></div>
-      <div className="sb"><span className="sub">不对</span><span className="mono" style={{ color: "var(--crim)" }}>{c.wrong || 0}</span></div>
+      <div className="sb"><span className="sub">不对</span><span className="mono err">{c.wrong || 0}</span></div>
       <ul className="lst">
         {(f.top_flagged || []).map((t) => (
           <li key={t.doc_id} className="sb">

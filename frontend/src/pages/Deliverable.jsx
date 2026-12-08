@@ -240,7 +240,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
       <div className="vhead">
         <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
           <span className="mono sub">{delivName(dcode)} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
-          {s.version > 0 && !s.agent_code && docClass && <span className="chip c-a">人工定稿</span>}
+          {s.version > 0 && !s.agent_code && docClass && <span className="chip c-g">人工定稿</span>}
           {mark?.chip && <span className={`chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
           <div className="row">
             {s.versions.length > 1 && (
