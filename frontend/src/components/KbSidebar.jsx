@@ -29,10 +29,10 @@ export default function KbSidebar({ code, dcode, seq, onInsert }) {
   const empty = data && GROUPS.every(([k]) => !data[k]?.length);
   return (
     <section className="pnl pad kb-side" aria-label="知识侧栏">
-      <div className="sb"><h3 className="h2" style={{ fontSize: 15 }}>知识侧栏</h3><span className="sub">按本章推荐</span></div>
+      <div className="sb"><h3 className="h2 fs3">知识侧栏</h3><span className="sub">按本章推荐</span></div>
       <SlotGrid code={code} dcode={dcode} seq={seq} />
       <div className="row">
-        <input className="inp" maxLength={100} value={q} placeholder="补充检索词（可空）" onChange={(e) => setQ(e.target.value)}
+        <input aria-label="补充检索词" className="inp" maxLength={100} value={q} placeholder="补充检索词（可空）" onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") load(q.trim()); }} />
         <button className="btn sm" disabled={busy} onClick={() => load(q.trim())}>{busy ? "检索中…" : "检索"}</button>
       </div>

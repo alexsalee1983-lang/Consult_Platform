@@ -24,7 +24,7 @@ from .conftest import create_user
 N_VERSIONS = 2000
 N_SEARCH = 3000
 MAX_SECONDS = 5.0   # 耗时只防退化（CI 负载会抖）；不随条目线性增长靠 MAX_SQL 卡
-MAX_SQL = 120
+MAX_SQL = 130   # 常数预算：A143 质量事件遏制超时卡加 4 条（SQLite 87→91，CI PG 120→124），不随条目数增长
 
 
 def _audit_rows(n: int) -> None:

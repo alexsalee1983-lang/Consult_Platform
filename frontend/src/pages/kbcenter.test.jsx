@@ -54,16 +54,16 @@ test("知识专家看知识健康：健康总览、库存统计（不判红绿�
 });
 
 
-test("运行与审计按角色列页面", () => {
+test("A142 系统块按角色列页面（取消运行与审计中转）", () => {
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(labels(["consultant"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["质量事件", "指标看板", "投毒处置"]);   // A92 负责人看到的是处置工作页
-  expect(labels(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 + A151
-  expect(labels(["knowledge_admin"])).toEqual(["入库批次", "投毒处置", "来源与采集"]);   // #696 投毒上报并入处置页
-  expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源与采集"]);
+  expect(labels(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件"]);
+  expect(labels(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 + A151 审计员只读
+  expect(labels(["knowledge_admin"])).toEqual(["知识运营"]);   // 来源与采集 · 入库批次 · 投毒处置 · 运营指标 四页签
+  expect(labels(["knowledge_expert"])).toEqual([]);   // 疑似投毒在条目上报告
 });
 
-test("A95 侧栏按总成 2.1 角色表：知识中心只留健康总览、投料箱；审批队列、专家工作台不再单列", async () => {
+test("A95/A139 侧栏按总成 2.1 角色表：审批队列、专家工作台不再单列；左栏 v3 知识中心 4 项按角色", async () => {
   const links = async (r) => {
     roles = r;
     const c = await render(<Sidebar />);
@@ -74,18 +74,19 @@ test("A95 侧栏按总成 2.1 角色表：知识中心只留健康总览、投�
   };
   const has = (ls, label, href) => ls.some(([t, h]) => t.includes(label) && h === href);
   const gone = (ls) => !ls.some(([t, h]) => /审批队列|专家工作台|知识地图|就绪度看板|规划与规则|知识检索/.test(t) || h === "/kb/review" || h === "/kb/bench");
-  // 顾问：我的任务、我的项目、健康总览（只读，六期 A170）、投料箱；不见缺口与补齐、运行与审计
+  // 顾问：我的任务、我的项目、知识全景、健康总览（只读，六期 A170）、投料箱；不见缺口与补齐、系统块（A139 取消“运行与审计”中转）
   let ls = await links(["consultant"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "我的任务", "/my-tasks") && has(ls, "我的项目", "/projects") && has(ls, "投料箱", "/kb/intake")).toBe(true);
-  expect(has(ls, "健康总览", "/kb/health")).toBe(true);
+  expect(has(ls, "知识全景", "/kb/panorama") && has(ls, "健康总览", "/kb/health")).toBe(true);
   expect(has(ls, "缺口与补齐", "/kb/gaps") || ls.some(([t]) => t.includes("运行与审计"))).toBe(false);
-  // 项目负责人：多项目总览、资料删除、健康总览、运行与审计
+  // 项目负责人：健康总览、缺口与补齐、指标看板、质量事件；项目总览不再进左栏（A139，A140 做成页内页签）
   ls = await links(["consultant", "project_lead"]);
   expect(gone(ls)).toBe(true);
-  expect(has(ls, "项目总览", "/portfolio") && has(ls, "健康总览", "/kb/health")).toBe(true);
-  expect(ls.some(([t]) => t.includes("运行与审计"))).toBe(true);
-  // 知识专家：我的任务、健康总览（只读）、缺口与补齐、投料箱；无项目交付
+  expect(has(ls, "健康总览", "/kb/health") && has(ls, "缺口与补齐", "/kb/gaps")).toBe(true);
+  expect(has(ls, "指标看板", "/indicators") && has(ls, "质量事件", "/quality-incidents")).toBe(true);
+  expect(ls.some(([t]) => /运行与审计|项目总览/.test(t))).toBe(false);
+  // 知识专家：我的任务、知识全景、健康总览（只读）、缺口与补齐、投料箱；无项目交付
   ls = await links(["knowledge_expert"]);
   expect(gone(ls)).toBe(true);
   expect(has(ls, "投料箱", "/kb/intake") && has(ls, "健康总览", "/kb/health") && has(ls, "缺口与补齐", "/kb/gaps")).toBe(true);
@@ -141,12 +142,12 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "身份与访问", "安全监测与运营"]);
   // A137（X18）：颜色 = 三态，大字 = 可写章节 / 影响章节，角标 = 原因；格内不打分，百分比只在行头与顶部汇总
   expect(hm.querySelector('button[aria-label="SOC × 治理与战略 不能写"]').textContent).toBe("1/2不能写没有");
-  expect(hm.querySelector('button[aria-label="IRE × 治理与战略 勉强能写"]').textContent).toBe("1/2勉强过时");
+  expect(hm.querySelector('button[aria-label="IRE × 治理与战略 勉强"]').textContent).toBe("1/2勉强过时");
   expect(hm.querySelector('button[aria-label="SOC × 安全监测与运营 可写"]').textContent).toBe("3/3可写");
   expect(texts(hm, "th.hm-p")).toEqual(["SOC可写率 75%", "IRE可写率 50%"]);
   expect(hm.querySelector("tbody td").textContent).not.toContain("%");
   expect(hm.querySelector('button[aria-label^="SOC × 身份与访问"]')).toBeNull();   // 需求未定义的灰格不可点
-  expect(c.querySelector('[aria-label="图例"]').textContent).toContain("需求未定义 2 格");
+  expect(c.querySelector('[aria-label="图例"]').textContent).toContain("未定义 2 格");
   expect(c.querySelector('[aria-label="图例"]').textContent).toContain("角标 = 原因（没有 / 过时 / 不可信 / 找不到）");
   expect(c.textContent).not.toMatch(/⛔|够不够/);   // 54-v4 禁用词
   expect(c.querySelector('[role=alert]')).toBeNull();   // 平时没有横幅
@@ -219,7 +220,7 @@ test("六期 A64 抽屉（地址带 cell 开）：三态与原因、要人做的
   const d = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
   expect(d.textContent).toContain("不能写 （银行 · 中国大陆） · 影响 D4 第 3 章、D5 第 2 章");
   expect(d.textContent).toContain("BANK-A 12-15 立项要用 · 原因：没有 2 处、不可信 1 处、即将生效 1 处");
-  expect(d.textContent).toContain("电力 · 中国大陆：勉强能写（GRID-B 业务机会）");
+  expect(d.textContent).toContain("电力 · 中国大陆：勉强（GRID-B 业务机会）");
   expect(d.querySelector('[aria-label="要人做的"] .cap').textContent).toBe("要人做的（2 件，约 30 分钟）");
   expect(d.textContent).toContain("平台在补 3 项，预计 12-09 前完成，不用管");
   expect(texts(d, "summary")).toEqual(["依据条款清单 5/7（缺 2 条，1 条 2027-03-01 生效）", "槽位明细（方法 1/2 · 实践 0/1）"]);
@@ -254,7 +255,7 @@ test("六期 B57 健康总览只加一行试写校准入口：上次校准日期
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
   const line = c.querySelector('[aria-label="试写校准"]');
-  expect(line.textContent).toBe("上次校准：2026-12-01 · 偏差 2/6 格 · 待审建议 1 项 →");
+  expect(line.textContent).toBe("上次校准：2026-12-01 · 偏差 2/6 格 · → 待审建议 1 项");
   expect(line.querySelector("a").getAttribute("href")).toBe("/my-tasks");
 });
 

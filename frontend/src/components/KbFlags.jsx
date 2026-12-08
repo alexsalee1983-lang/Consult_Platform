@@ -22,7 +22,7 @@ export default function KbFlags({ docId, versionId, singleSource, canCorroborate
     }
   };
   return (
-    <div className="row" style={{ flexWrap: "wrap", gap: 6 }} aria-label="来源与投毒">
+    <div className="row wrap g6" aria-label="来源与投毒">
       {single && <span className="chip c-a" title="只有一个人提供的说法，检索时降权">单一来源 · 检索降权</span>}
       {single && canCorroborate && (
         <button type="button" className="btn sm" disabled={busy} onClick={corroborate}>确认已有第二来源</button>

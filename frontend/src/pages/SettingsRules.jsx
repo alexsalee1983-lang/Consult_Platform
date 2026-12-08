@@ -66,14 +66,14 @@ function ApprovalCards({ me, focus, onDone }) {
           return (
             <li key={c.id} className="sb" aria-current={String(c.id) === focus ? "true" : undefined}
               style={String(c.id) === focus ? { borderLeft: "3px solid var(--amber)" } : undefined}>
-              <div className="row" style={{ gap: 6 }}>
+              <div className="row g6">
                 <b>{c.title} #{c.id}</b>
                 <StatusChip tone={c.kind === "rules" ? "info" : "warn"}>{c.kind === "rules" ? "规则与阈值" : "运行层"}</StatusChip>
                 {c.eval_gate && <StatusChip tone={c.eval_gate === "passed" ? "ok" : "warn"}>回归评测{GATE[c.eval_gate] || c.eval_gate}</StatusChip>}
               </div>
               <Changes items={c.items} />
               <div className="sub">理由：{c.reason}　发起人：{c.requested_by}</div>
-              <div className="row" style={{ gap: 6 }}>
+              <div className="row g6">
                 <button type="button" className="btn sm" disabled={busy || !ok} title={ok ? "" : "发起人不能审批自己提的改动"}
                   onClick={() => decide(c.id, true)}>批准</button>
                 <button type="button" className="btn sm" disabled={busy || !ok} title={ok ? "" : "发起人不能审批自己提的改动"}
@@ -95,6 +95,7 @@ function Products() {
   if (!products) return null;
   return (
     <section className="pnl pad" aria-label="产品与模块配置">
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>编号</th><th>名称</th><th>版本</th><th>状态</th><th>模块</th><th>交付件</th></tr></thead>
         <tbody>
@@ -107,8 +108,9 @@ function Products() {
           ))}
         </tbody>
       </table>
-      <div className="sub" style={{ marginTop: 8 }}>产品级流程模板（工序、会议、章节、内部评审链）随产品配置版本，立项时按产品带入，项目里只改与默认不同的项。</div>
-      {meta && <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+      </div>
+      <div className="sub mt8">产品级流程模板（工序、会议、章节、内部评审链）随产品配置版本，立项时按产品带入，项目里只改与默认不同的项。</div>
+      {meta && <div className="row g6 wrap mt8">
         {(meta.industries || []).map((i) => <span key={i} className="chip">{i}</span>)}</div>}
     </section>
   );
@@ -126,6 +128,7 @@ const DELIVERY = [
 function Delivery() {
   return (
     <section className="pnl pad" aria-label="交付规则">
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>规则</th><th>当前</th><th></th></tr></thead>
         <tbody>
@@ -134,6 +137,7 @@ function Delivery() {
           ))}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
@@ -170,7 +174,7 @@ function WritableDefault({ view, onDone }) {
       <div className="sub">健康总览首屏的可写率按这个组合计算；由咨询业务负责人设定。当前：<b>{text}</b></div>
       {edit && (
         <>
-          <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+          <div className="row g6 wrap mt8">
             <select className="inp" aria-label="默认产品" value={combo.product} onChange={(e) => setCombo({ ...combo, product: e.target.value })}>
               <option value="">全部产品</option>
               {products.map((p) => <option key={p.code} value={p.code}>{p.code} {p.name}</option>)}
@@ -184,7 +188,7 @@ function WritableDefault({ view, onDone }) {
           </div>
           <input className="inp" aria-label="默认组合理由" placeholder="理由（必填）" maxLength={REASON_MAX} value={reason}
             onChange={(e) => setReason(e.target.value)} style={{ marginTop: 6, width: "100%" }} />
-          <button type="button" className="btn sm" style={{ marginTop: 6 }} disabled={busy || !reason.trim()}
+          <button type="button" className="btn sm mt6" disabled={busy || !reason.trim()}
             title={reason.trim() ? "" : "必须填写理由"} onClick={save}>设定默认组合</button>
         </>
       )}
@@ -197,7 +201,7 @@ function Template() {
   return (
     <section className="pnl pad" aria-label="公司模板">
       <div>Word 报告母版等公司模板由知识管理员维护，咨询业务负责人审批后生效；项目经理只读。</div>
-      <div className="sub" style={{ marginTop: 6 }}>模板上传与审批即将在这里上线；导出时显示“本次用模板”。</div>
+      <div className="sub mt6">模板上传与审批即将在这里上线；导出时显示“本次用模板”。</div>
     </section>
   );
 }
@@ -264,6 +268,7 @@ export default function SettingsRules() {
     <>
       <section className="pnl pad" aria-label="规则项">
         <div className="sub">文件 knowledge/controls/health_rules_v1.yaml；改值须写理由、升版本、负责人审批，批准前旧值继续生效</div>
+        <div className="tbl-wrap">
         <table className="tbl">
           <thead><tr><th>名称</th><th>现值</th><th>文件值</th><th>版本</th>{propose && <th>改为</th>}</tr></thead>
           <tbody>
@@ -279,12 +284,13 @@ export default function SettingsRules() {
             ))}
           </tbody>
         </table>
+        </div>
         {propose && (
           <>
             <label className="sub" htmlFor="rules-reason">改动理由（必填，进审计只记长度和哈希）</label>
             <textarea id="rules-reason" className="inp" rows={2} maxLength={REASON_MAX} value={reason}
               onChange={(e) => setReason(e.target.value)} />
-            <div className="row" style={{ gap: 6 }}>
+            <div className="row g6">
               <button type="button" className="btn" disabled={busy || !!blocker} title={blocker}
                 onClick={() => submit(() => api.proposeRules(why, values), `已提交 ${n} 项改动`)}>提交审批</button>
               {blocker && n > 0 && <span className="sub">{blocker}</span>}
@@ -316,7 +322,7 @@ export default function SettingsRules() {
         <ul className="lst">
           {view.history.map((h) => (
             <li key={h.id} className="sb">
-              <div className="row" style={{ gap: 6 }}>
+              <div className="row g6">
                 <StatusChip tone={h.status === "applied" ? "ok" : "muted"}>{h.status === "applied" ? h.ruleset : "已驳回"}</StatusChip>
                 {h.rollback_to !== null && <span className="sub">回退</span>}
               </div>
@@ -326,7 +332,7 @@ export default function SettingsRules() {
           ))}
         </ul>
         {propose && applied.length > 0 && (
-          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <div className="row g6 wrap">
             <select className="inp" aria-label="回退到" value={rollbackTo} onChange={(e) => setRollbackTo(e.target.value)}>
               <option value="">回退到……</option>
               {applied.map((h) => <option key={h.id} value={h.id}>{h.ruleset} 生效后</option>)}
@@ -339,7 +345,7 @@ export default function SettingsRules() {
               onClick={() => submit(() => api.rollbackRules(rbReason.trim(), Number(rollbackTo)), "已提交回退")}>提交回退审批</button>
           </div>
         )}
-        <div className="sub" style={{ marginTop: 6 }}>改动写理由、升版本；一次提议只出一张负责人审批卡，批准前旧值继续生效；趋势线在生效当天打“口径变更”标记。</div>
+        <div className="sub mt6">改动写理由、升版本；一次提议只出一张负责人审批卡，批准前旧值继续生效；趋势线在生效当天打“口径变更”标记。</div>
       </section>
     </>
   );
@@ -347,14 +353,14 @@ export default function SettingsRules() {
   const body = { prod: <Products />, dlv: <Delivery />, kb, tpl: <Template />, ver }[tab];
   return (
     <>
-      <PageHeader cap="账户区" title="规则与阈值"
+      <PageHeader cap="账户区 · 知识管理员、业务负责人、项目经理" title="规则与阈值"
         desc="产品与模块配置、交付规则、知识规则、公司模板合在一页 · 知识管理员提议 → 业务负责人审批 · 项目经理只读">
         {view && <StatusChip tone="info">规则集 {view.version}</StatusChip>}
         {mode && <StatusChip tone={mode[1]}>{mode[0]}</StatusChip>}
       </PageHeader>
       {error && <div className="err" role="alert">{error}</div>}
       {notice && <div className="note-amber" role="status">{notice}</div>}
-      <div className="tabs" role="tablist" aria-label="规则与阈值" style={{ marginBottom: 12 }}>
+      <div className="tabs mb12" role="tablist" aria-label="规则与阈值">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined}
             onClick={() => { const q = new URLSearchParams(params); q.set("tab", k); setParams(q, { replace: true }); }}>{label}</button>

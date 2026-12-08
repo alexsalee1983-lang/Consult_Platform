@@ -26,7 +26,7 @@ RULE = "kb_blocked"
 WEAK_RULE = "kb_weak"
 DIMENSION = "知识可写"
 JURISDICTION = "CN"                    # 项目暂无辖区字段，按中国大陆
-STATUS_LABEL = {"writable": "可写", "weak": "把握不大", "blocked": "⛔不能写", "grey": "需求未定义"}
+STATUS_LABEL = {"writable": "可写", "weak": "勉强", "blocked": "不能写", "grey": "未定义"}
 LAYER_OF = {t: layer for layer, types in meta.KNOWLEDGE_LAYERS.items() for t in types}
 
 
@@ -146,14 +146,14 @@ def review_issues(db: Session, p: Project, d: Deliverable, versions: dict) -> li
         st = states.get(chapter_key(product, d.code, s.seq))
         if st and st["status"] == "blocked":
             slots = "、".join(x["slot"] for x in st["slots"] if x["state"] == "missing")[:200]
-            out.append(_issue("阻断", loc, f"本章知识⛔不能写：必填或依据槽位缺（{slots}）",
+            out.append(_issue("阻断", loc, f"本章知识不能写：必填或依据槽位缺（{slots}）",
                               "等平台补齐知识后重新评审；确需先交付，由项目经理写理由驳回", RULE))
         elif st and st["status"] == "weak":
-            out.append(_issue("建议", loc, "本章知识把握不大：有槽位只达勉强",
+            out.append(_issue("建议", loc, "本章知识勉强：有槽位只达勉强",
                               "核对本章结论与依据，必要时请产品专家复核", WEAK_RULE))
         weak = sorted(x for x in cited.get(s.seq, set()) if x in marks)
         if weak:
-            out.append(_issue("建议", loc, f"引用的知识把握不大：{'、'.join(f'{x}（{marks[x]}）' for x in weak[:10])}",
+            out.append(_issue("建议", loc, f"引用的知识勉强：{'、'.join(f'{x}（{marks[x]}）' for x in weak[:10])}",
                               "核对这些引用，或改引已认可的现行条目", WEAK_RULE))
     return out
 

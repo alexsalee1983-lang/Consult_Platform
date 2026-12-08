@@ -483,6 +483,8 @@ export const api = {
   kbCalibration: () => request("/api/kb/health/calibration"),
   kbDecideCalibration: (id, decision) => request(`/api/kb/health/calibration/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbTrialCalibration: () => request("/api/kb/health/trial"),                       // 六期 B57 月度试写校准
+  // 六期 A156：负责人审批抽屉，批准 / 驳回都写理由（只许咨询业务负责人）
+  kbDecideTrial: (id, decision, reason) => request(`/api/kb/health/trial/${id}`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
   kbGolden: () => request("/api/kb/health/golden"),                       // 六期 B61：黄金样例自动提名
   kbDecideGolden: (id, decision) => request(`/api/kb/health/golden/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   // 知识使用反馈（三期 B29）：target 为 {message_id} 或 {deliverable, seq, version}

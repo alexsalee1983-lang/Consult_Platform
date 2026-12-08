@@ -128,11 +128,11 @@ export default function AssistPanel({ code, dcode, seq, getContext, getRange, on
         <span className="sub">{mode === "ask" ? "问本章、问做法" : mode === "options" ? "选中一段，给 2～3 种改法一键选用" : "按要求改写选中文字或本章"}</span>
       </div>
       {target && !done && <div className="sub">将改写选中的 {[...target.text].length} 字（在正文里选中文字可点“让助手改”）</div>}
-      <div className="row" style={{ gap: 12 }}>
+      <div className="row g12">
         <Seg items={MODES} value={mode} onChange={setMode} label="问或改" disabled={running} />
         <Seg items={SPEEDS} value={speed} onChange={setSpeed} label="快慢档" disabled={running} />
       </div>
-      <textarea ref={promptRef} className="inp" rows={4} maxLength={2000} value={prompt} disabled={running}
+      <textarea aria-label="给写稿助手的要求" ref={promptRef} className="inp" rows={4} maxLength={2000} value={prompt} disabled={running}
         placeholder={mode === "ask" ? "例如：夜间值守的差距怎么写更有依据？" : mode === "options" ? "例如：说得更直接一些" : "例如：改得更简洁，保留来源标注"}
         onChange={(e) => setPrompt(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && prompt.trim() && !running) send(); }} />

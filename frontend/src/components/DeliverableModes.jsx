@@ -107,7 +107,7 @@ export function ClientFeedback({ code, dcode, sections, onChanged, strict = fals
         </label>
       )}
       {items.map((x, i) => (
-        <div key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div key={i} className="col g4">
           <select className="sm" aria-label={`第 ${i + 1} 条意见对应章节`} value={x.section} onChange={(e) => set(i, "section", e.target.value)}>
             <option value="">全文</option>
             {sections.map((s) => <option key={s.seq} value={s.seq}>第 {s.seq} 章 {s.title}</option>)}

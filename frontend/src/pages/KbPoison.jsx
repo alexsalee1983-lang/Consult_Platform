@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
-import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
+import { EmptyState, onEnter, PageHeader, StatusChip } from "../components/kit.jsx";
 
 // 五期 #632：投毒事件处置页（四期 B42 接口）。我的任务里的投毒卡点进来。
 // 知识管理员核实并提处置意见；咨询业务负责人批准或驳回、处理提交过快提醒。权限与写签分离由后端判，界面只按角色出按钮、原样显示后端提示。
@@ -47,7 +47,7 @@ function Detail({ id, user, onChanged }) {
   if (!d) return <Loading error={error} />;
   const toggle = (doc) => setPicked((xs) => (xs.includes(doc) ? xs.filter((x) => x !== doc) : [...xs, doc]));
   return (
-    <section className="pnl pad" aria-label="事件详情" style={{ gap: 10 }}>
+    <section className="pnl pad g10" aria-label="事件详情">
       <div className="sb"><h2 className="h2">投毒事件 #{d.id}</h2><StatusChip tone={tone(d.status)}>{d.status_label}</StatusChip></div>
       <div className="sb"><span className="sub">触发</span><span>{d.trigger_label}</span></div>
       <div className="sb"><span className="sub">范围</span><span className="mono">{d.scope_label} · {d.scope_value}</span></div>
@@ -62,7 +62,7 @@ function Detail({ id, user, onChanged }) {
         <span>{d.proposal_label}（{d.proposed_by} · {fmt(d.proposed_at)}）</span></div>}
       {d.decided_by && <div className="sb"><span className="sub">处理</span><span>{d.decided_by} · {fmt(d.decided_at)}</span></div>}
 
-      <h2 className="h2" style={{ marginTop: 6 }}>受影响条目</h2>
+      <h2 className="h2 mt6">受影响条目</h2>
       <ul className="lst">
         {(d.affected || []).map((a) => (
           <li key={a.doc_id} className="sb">
@@ -81,7 +81,7 @@ function Detail({ id, user, onChanged }) {
           <label className="field"><span>说明（只记长度和摘要，不存原文）</span>
             <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></label>
           <div className="sub">部分清除只清勾选的条目；不勾选时清除、恢复对全部受影响条目生效。</div>
-          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <div className="row g6 wrap">
             {PROPOSALS.map(([k, l]) => (
               <button key={k} type="button" className={k === "clear" ? "btnp" : "btn"}
                 disabled={busy || (k === "partial" && picked.length === 0)}
@@ -94,14 +94,14 @@ function Detail({ id, user, onChanged }) {
         <>
           <label className="field"><span>批注</span>
             <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></label>
-          <div className="row" style={{ gap: 6 }}>
+          <div className="row g6">
             <button type="button" className="btnp" disabled={busy} onClick={() => act(() => api.kbPoisonDecide(d.id, true, note.trim()))}>批准</button>
             <button type="button" className="btn" disabled={busy} onClick={() => act(() => api.kbPoisonDecide(d.id, false, note.trim()))}>驳回</button>
           </div>
         </>
       )}
       {d.status === "notice" && isLead && (
-        <div className="row" style={{ gap: 6 }}>
+        <div className="row g6">
           <button type="button" className="btn" disabled={busy} onClick={() => act(() => api.kbPoisonNotice(d.id, "dismiss"))}>关闭提醒</button>
           <button type="button" className="btnp" disabled={busy} onClick={() => act(() => api.kbPoisonNotice(d.id, "freeze"))}>转为冻结</button>
         </div>
@@ -134,7 +134,7 @@ export function ReportForm({ onDone }) {
     }
   };
   return (
-    <section className="pnl pad" aria-label="报告疑似投毒" style={{ gap: 8 }}>
+    <section className="pnl pad g8" aria-label="报告疑似投毒">
       <h2 className="h2">报告疑似投毒</h2>
       <div className="sub">发现条目被人故意写错或夹带写给 AI 的指令时报告；条目当场冻结、不进检索，等知识管理员核实。顾问请用条目“有误”反馈。</div>
       <label className="field"><span>条目编号 *</span>
@@ -142,7 +142,7 @@ export function ReportForm({ onDone }) {
       <label className="field"><span>发现的疑点 *</span>
         <textarea className="inp" rows={3} value={note} maxLength={500} placeholder="写疑点，勿贴客户原文"
           onChange={(e) => setNote(e.target.value)} /></label>
-      <div className="row" style={{ gap: 6 }}>
+      <div className="row g6">
         <button type="button" className="btnp sm" disabled={busy || !docId.trim() || !note.trim()} onClick={submit}>报告并冻结</button>
         {msg && <span className="sub" role="status">{msg}</span>}
       </div>
@@ -151,7 +151,7 @@ export function ReportForm({ onDone }) {
   );
 }
 
-export default function KbPoison() {
+export default function KbPoison({ embedded = false }) {   // 六期 A143：embedded = 质量事件页的“投毒处置”页签，不重复页头
   const { user } = useAuth();
   const [status, setStatus] = useState("");
   const [list, setList] = useState(null);
@@ -170,7 +170,7 @@ export default function KbPoison() {
   if (!canView) {
     return (
       <>
-        <PageHeader cap="知识 · 投毒防护" title="报告疑似投毒" />
+        <PageHeader cap="知识中心 · 所有人" title="报告疑似投毒" />
         <ReportForm />
       </>
     );
@@ -178,9 +178,9 @@ export default function KbPoison() {
 
   return (
     <>
-      <PageHeader cap="知识 · 投毒防护" title="投毒事件处置" desc="知识管理员核实并提处置意见，另一位咨询业务负责人批准后执行" />
+      {!embedded && <PageHeader cap="知识中心 · 知识管理员、负责人" title="投毒事件处置" desc="知识管理员核实并提处置意见，另一位咨询业务负责人批准后执行" />}
       <div className="grid-main">
-        <section className="pnl pad" aria-label="事件列表" style={{ gap: 10 }}>
+        <section className="pnl pad g10" aria-label="事件列表">
           <div className="tabs" role="tablist">
             {FILTERS.map(([k, l]) => (
               <button key={k || "all"} type="button" role="tab" aria-selected={status === k}
@@ -190,12 +190,12 @@ export default function KbPoison() {
           {!list ? <Loading error={error} /> : list.length === 0 && !status ? (
             <EmptyState title="没有事件">疑似投毒的报告、提交过快的提醒会出现在这里，并变成“我的任务”里的卡</EmptyState>
           ) : (
-            <div style={{ overflowX: "auto" }}>
+            <div className="tbl-wrap">
               <table className="tbl">
                 <thead><tr><th>编号</th><th>触发</th><th>范围</th><th>条目</th><th>状态</th><th>时间</th></tr></thead>
                 <tbody>
                   {list.map((i) => (
-                    <tr key={i.id} onClick={() => setSel(i.id)} aria-selected={i.id === sel}
+                    <tr key={i.id} onClick={() => setSel(i.id)} aria-selected={i.id === sel} tabIndex={0} onKeyDown={onEnter(() => setSel(i.id))}
                       style={{ cursor: "pointer", background: i.id === sel ? "var(--s2)" : undefined }}>
                       <td className="mono">#{i.id}</td>
                       <td>{i.trigger_label}</td>
@@ -212,7 +212,7 @@ export default function KbPoison() {
           )}
           <div className="sub">疑似投毒的条目当场冻结、不进检索；知识管理员核实后提处置意见，另一位咨询业务负责人批准后执行。</div>
         </section>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <div className="col g14 mw0">
           {sel != null && <Detail id={sel} user={user} onChanged={load} />}
           <ReportForm onDone={load} />
         </div>

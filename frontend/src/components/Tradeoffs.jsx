@@ -81,7 +81,7 @@ export default function Tradeoffs({ code }) {
     <section className="pnl pad" aria-label="方案取舍" style={{ marginBottom: 12 }}>
       <div className="sb"><span className="cap">方案取舍 · <span className="mono">{v.questions.length}</span></span>
         <button className="btn sm" disabled={running} onClick={generate}>{running ? "Agent 出题中…" : "请 Agent 出题"}</button></div>
-      <section aria-label="已知约束" style={{ marginTop: 10 }}>
+      <section aria-label="已知约束" className="mt10">
         <div className="cap">已知约束</div>
         {v.constraints.length === 0 && <EmptyState title="还没有约束">启动会、中期汇报回流和访谈定下的约束会自动列在这里。</EmptyState>}
         <ul className="lst">
@@ -92,13 +92,13 @@ export default function Tradeoffs({ code }) {
         </ul>
       </section>
       {v.questions.length > 0 && (
-        <ul className="lst" style={{ marginTop: 10 }}>
+        <ul className="lst mt10">
           {v.questions.map((q) => <Question key={q.id} code={code} q={q} onDone={done} />)}
         </ul>
       )}
       {v.job.error && <div className="sub err" role="alert">出题失败：{v.job.error}</div>}
       {error && <div className="sub err" role="alert">{error}</div>}
-      <details style={{ marginTop: 10 }}>
+      <details className="mt10">
         <summary className="sub">已定 · {v.decided.length}</summary>
         <ul className="lst">
           {v.decided.map((d) => (
