@@ -24,9 +24,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-KINDS = ("schedule", "external", "usage", "business", "lifecycle", "chat")
+KINDS = ("schedule", "external", "usage", "business", "lifecycle", "chat", "draft")   # draft：六期 B48① 写稿缺槽
 KIND_LABELS = {"schedule": "定时巡检", "external": "外部变化", "usage": "使用信号",
-               "business": "业务需求", "lifecycle": "生命周期", "chat": "顾问对话"}   # chat：六期 B48② app/kb/chat_gaps.py
+               "business": "业务需求", "lifecycle": "生命周期", "chat": "顾问对话",   # chat：六期 B48② app/kb/chat_gaps.py
+               "draft": "写稿缺槽"}
 EVENT_REF = re.compile(r"[A-Za-z0-9._:#/-]{1,64}")  # 事件编号：只许编号字符，防止夹带原文
 DISPATCH_FORMAT = "kb-acquire/1"
 RETURN_MANIFEST = "manifest.json"

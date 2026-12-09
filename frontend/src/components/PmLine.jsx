@@ -119,7 +119,7 @@ export default function PmLine({ code, part = "all" }) {
     </Panel>
   );
   const changePanel = (
-    <Panel title="变更单" n={<Link to={`/project/${encodeURIComponent(code)}/requirements`}>去需求页确认</Link>}>
+    <Panel title="变更单" n={<Link to={`/project/${encodeURIComponent(code)}/n1-meet`}>去确认（启动会 › 会议）</Link>}>
       {co.items.length ? <ul className="lst">{co.items.map((x) => (
         <li key={x.id}><span className="chip c-c">{x.status_name}</span> {x.request}
           <span className="sub"> · {x.source}{x.weeks ? ` · +${x.weeks} 周` : ""}</span></li>))}</ul> : <EmptyState title="没有变更单候选">客户提出超出合同范围的要求时，平台会生成候选，去需求页确认。</EmptyState>}

@@ -43,14 +43,11 @@ test("顾问看知识健康：只有健康总览一页，没有覆盖与缺口�
   expect(c.textContent).not.toContain("贡献统计");
 });
 
-test("知识专家看知识健康：健康总览、库存统计（不判红绿、无缺口 TOP）、使用与反馈", async () => {
+test("A141：知识专家看知识健康只剩健康总览；旧库存统计、使用与反馈页签跳到知识全景", async () => {
   roles = ["knowledge_expert"];
-  Object.assign(stub, { kbStats: () => Promise.resolve(STATS), kbMeta: () => Promise.resolve(META), kbDue: () => Promise.resolve([]) });
-  const c = await render(<KbHealth />, "/kb/health?tab=stock");
-  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "库存统计", "使用与反馈"]);
-  expect(c.textContent).toContain("贡献统计");
-  expect(c.querySelector('[aria-label="缺口 TOP"]')).toBeNull();
-  expect(c.querySelector(".cov-gap, .cov-ok, .cov-weak")).toBeNull();
+  const c = await render(<KbHealth />, "/kb/health");
+  expect(texts(c, "[role=tab]")).toEqual([]);
+  expect(c.textContent).not.toContain("贡献统计");
 });
 
 
@@ -96,6 +93,10 @@ test("A95/A139 侧栏按总成 2.1 角色表：审批队列、专家工作台不
   expect(gone(ls)).toBe(true);
   expect(has(ls, "健康总览", "/kb/health") && has(ls, "投料箱", "/kb/intake")).toBe(true);
   expect(has(ls, "我的项目", "/projects")).toBe(false);
+  // 六期 A141：知识全景全体业务角色可见
+  for (const r of [["consultant"], ["project_lead"], ["knowledge_expert"], ["knowledge_admin"]]) {
+    expect(has(await links(r), "知识全景", "/kb/panorama"), r[0]).toBe(true);
+  }
 });
 
 // 六期 A64（含 A98）：健康总览只取 B70 对账（GET /api/kb/health/overview、/cell），按示意 32 A～C
@@ -128,8 +129,7 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   Object.assign(stub, { kbHealthOverview: ov });
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
-  expect(c.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("健康总览");
-  expect(texts(c, "[role=tab]")).not.toContain("覆盖与缺口");
+  expect(texts(c, "[role=tab]")).toEqual([]);   // A141 后只剩健康总览一页，不出页签条
   const big = c.querySelector('[aria-label="可写率"]').textContent;
   expect(big).toContain("62%");
   expect(big).toContain("30 天 ↑ 9 · 趋势向好，预计 1 月中下旬到 70%");

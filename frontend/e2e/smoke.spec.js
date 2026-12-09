@@ -1,4 +1,4 @@
-// 登录测试账号 → 我的项目 → 虚拟项目 BANK-A 的驾驶舱（示意 35），全程浏览器无 console error、无未捕获异常。
+// 登录测试账号 → 我的项目 → 虚拟项目 BANK-A 的驾驶舱（示意 35；54 v4 统一叫驾驶舱），全程浏览器无 console error、无未捕获异常。
 // 账号来自 CI 随机生成的 .env（E2E_USER / E2E_PASS），动态码由 CI 在新的 30 秒窗口里算好传入（E2E_TOTP）。
 import { expect, test } from "@playwright/test";
 

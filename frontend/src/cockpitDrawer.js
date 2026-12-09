@@ -1,17 +1,25 @@
 // 四期 A41（docs/交付链输入输出方案.md 8.1“顾问入口收敛”）：驾驶舱右侧抽屉的纯逻辑。
 // 当前页标签随消息发给后端（POST .../messages 的 page，只拼进本轮发给模型的内容，不存）；
 // 后端只收单行短标签（字母数字汉字、空格、/ · ～ -，≤40 字），这里先按同一规则清洗。
-const PAGES = { "": "驾驶舱", input: "输入", requirements: "需求", analysis: "分析", output: "输出", settings: "设置", deliverables: "输出" };
+// 六期 A127：页标签随左栏工序树（节点 · 子项 / 交付管理 · 页签 / 交付设置）；旧交付链路由按转到的新段取名。
+// 示意 54 v4：顾问界面不显示交付件内部编号，交付件页带标题不带编号
+import { LEGACY, stepName } from "./cockpit/navTree.js";
+
+const label = (seg) => (seg === "" ? "驾驶舱" : seg === "deliverables" ? "交付管理 · 交付件" : stepName(LEGACY[seg] || seg, undefined, " · ") || "驾驶舱");
 const MAX = 40;
 const clean = (s) => (s || "").replace(/[^\p{L}\p{N}_ /·～-]/gu, "").replace(/\s+/g, " ").trim();
 
+// 项目左栏“对话”入口打开本页右侧顾问对话抽屉（X15）
+export const ADVISOR_OPEN = "advisor:open";
+
 export function pageContext(pathname, title = "") {
   const [, , , seg = "", sub = ""] = pathname.split("/");
-  const page = PAGES[seg] ?? "驾驶舱";
+  const page = label(seg);
   let dcode = "";
   try { dcode = decodeURIComponent(sub); } catch { /* 非法编码不带 */ }
   if (seg !== "deliverables" || !/^[A-Za-z0-9_-]{1,12}$/.test(dcode)) return page;
-  return `${page} / ${dcode} ${clean(title)}`.trim().slice(0, MAX).trim();
+  const t = clean(title);
+  return t ? `${page} / ${t}`.slice(0, MAX).trim() : page;
 }
 
 // 同一项目同一会话：沿用我在本项目最近一次对话（列表已按更新时间倒序），没有就发第一条时新建。

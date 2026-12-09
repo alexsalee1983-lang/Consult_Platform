@@ -33,7 +33,9 @@ def _raise(e: svc.RequirementError) -> NoReturn:
 @router.get("/{code}/change-orders")
 def change_orders(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
-    return {"items": [svc.change_order_out(o) for o in svc.list_change_orders(db, p)]}
+    blocked = svc.decide_blocked(db, p, user)
+    return {"items": [{**svc.change_order_out(o), **svc.change_order_actions(o, blocked)}
+                      for o in svc.list_change_orders(db, p)]}
 
 
 @router.post("/{code}/change-orders/{oid}/decide")
@@ -44,7 +46,8 @@ def decide(code: str, oid: int, body: DecideIn, db: Session = Depends(get_db),
     if o is None:
         raise HTTPException(404, "变更单不存在")
     try:
-        return svc.change_order_out(svc.decide(db, user, p, o, body.decision, body.comment))
+        o = svc.decide(db, user, p, o, body.decision, body.comment)
+        return {**svc.change_order_out(o), **svc.change_order_actions(o, svc.decide_blocked(db, p, user))}
     except svc.RequirementError as e:
         _raise(e)
 

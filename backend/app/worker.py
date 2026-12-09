@@ -14,6 +14,7 @@
   KB_CONTROL_LINK_AGENT 打开时再排 Agent 按清单判断挂接的分批任务 kb.control_link_agent；
   本月还没做人改动回流月度汇总就排 b51.revision_monthly（app/kb/revision_monthly.py，六期 B51）。
 - 每 RECHECK_SECONDS 秒扫描一次交付件里的知识引用，标记使用反馈待复查（app/kb/recheck.py，二期 B13）。
+- 同一节奏扫描有效期到期的知识条目，无异常自动续期、有异常转复核（app/kb/auto_renew.py，六期 B81）。
 - 每 WEEKLY_SECONDS 秒（启动宽限期后先做一次）排知识缺口池每周计划 kb.gap_week（app/kb/gap_pool.py，三期 B25②）。
 - 不做数据库迁移（由 backend 启动时完成），compose 里 worker 在 backend 健康后才启动。
 """
@@ -185,6 +186,19 @@ def _scan_recheck() -> None:
             log.info("标记待复查的知识条目 %d 条", len(made))
     except Exception as e:  # noqa: BLE001
         log.warning("待复查扫描出错：%s", type(e).__name__)
+
+
+def _scan_auto_renew() -> None:
+    """六期 B81：有效期到期的知识条目先比对签字改动与顾问反馈，无异常自动续期，有异常标待复查（app/kb/auto_renew.py）。"""
+    from .kb import auto_renew
+
+    try:
+        with SessionLocal() as db:
+            out = auto_renew.scan(db)
+        if out["renewed"] or out["flagged"]:
+            log.info("到期续期 %d 条、转复核 %d 条", len(out["renewed"]), len(out["flagged"]))
+    except Exception as e:  # noqa: BLE001
+        log.warning("到期续期扫描出错：%s", type(e).__name__)
 
 
 def _scan_assign() -> None:
@@ -440,6 +454,7 @@ def main() -> None:
         if time.monotonic() - last_recheck >= RECHECK_SECONDS:
             last_recheck = time.monotonic()
             _scan_recheck()
+            _scan_auto_renew()
         try:
             with SessionLocal() as db:
                 status = jobs.run_once(db, wid)

@@ -13,6 +13,8 @@ import CockpitDesk from "../components/CockpitDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
+import Closeout from "../components/Closeout.jsx";
+import Retention from "../components/Retention.jsx";
 import PostInterview from "../components/PostInterview.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
@@ -20,7 +22,9 @@ import Survey from "../components/Survey.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
+import { blockedReason, can } from "../allowed.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
+import { CLOSE_STEPS, stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
@@ -38,12 +42,12 @@ function DelivCrumb({ code, dcode }) {
   return (
     <nav className="sub" aria-label="面包屑">
       {fromTasks && <><Link to="/my-tasks">我的任务</Link> / <Link to="/my-tasks">签署与确认</Link> / </>}
-      <Link to={base(code)}>{code}</Link> / <Link to={`${base(code)}/output`}>输出</Link> / <Link to={here}>{decodeURIComponent(dcode)}</Link>
+      <Link to={base(code)}>{code}</Link> / <Link to={`${base(code)}/docs`}>交付管理 › 交付件</Link> / <Link to={here}>{delivName(decodeURIComponent(dcode))}</Link>
     </nav>
   );
 }
 
-// 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 输出 / Dx
+// 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 交付管理 › 交付件 / 中文名（六期 A127；示意 54 v4 不显示内部编号）
 export function ProjectLayout() {
   const { code } = useParams();
   const { pathname } = useLocation();
@@ -208,7 +212,7 @@ export function InputPage({ code }) {
       </nav>
 
       <Stage s={c} aside={<>
-        {clarify > 0 && <div className="row"><Link className="rq-src" to={`${base(p.code)}/requirements#stage-clarify`}>需求 · 待澄清 {clarify} 项 ⤵</Link></div>}
+        {clarify > 0 && <div className="row"><Link className="rq-src" to={`${base(p.code)}/n1-meet#stage-clarify`}>需求 · 待澄清 {clarify} 项 ⤵</Link></div>}
         {folded && (
         <div className="in-stage-sum pnl">
           {!showContract && (
@@ -351,7 +355,7 @@ export function RequirementsPage({ code }) {
   const d1 = p.deliverables.find((d) => d.code === "D1");
   const [s1, s2, s3] = reqStages({ intake, questions, minutes, cust, d1 });
   const r = minutes?.result;
-  const inputLink = `${base(p.code)}/input`;
+  const inputLink = `${base(p.code)}/n2-prep`;
   const run = (fn, ok) => {
     setBusy(true);
     setMsg("");
@@ -488,13 +492,13 @@ export function RequirementsPage({ code }) {
               {chg.map((o, k) => (
                 <div key={o.id ?? k} className="rq-item"><span><span className="mono sub">{o.code}</span> {o.request}</span>
                   <span className="sub">影响 {(o.affects || []).join("、") || "待定"}{o.schedule ? ` · ${o.schedule}` : ""} · <span className={`chip ${o.status === "effective" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span></span>
-                  {o.id != null && o.status === "draft" && <div className="row">
-                    <button className="btnp" disabled={busy} onClick={() => decide(o, "confirm")}>确认</button>
-                    <button className="btn sm" disabled={busy} onClick={() => decide(o, "reject")}>驳回</button>
-                  </div>}
-                  {o.id != null && o.status === "agreement" && <div className="row">
-                    <button className="btn sm" disabled={busy} onClick={() => decide(o, "agreement_signed")}>补充协议已签</button>
-                  </div>}
+                  {o.id != null && (o.status === "draft" || o.status === "agreement") && (can(o, o.status === "draft" ? "confirm" : "agreement_signed")
+                    ? <div className="row">
+                      {o.status === "draft" && <button className="btnp" disabled={busy} onClick={() => decide(o, "confirm")}>确认</button>}
+                      {o.status === "draft" && <button className="btn sm" disabled={busy} onClick={() => decide(o, "reject")}>驳回</button>}
+                      {o.status === "agreement" && <button className="btn sm" disabled={busy} onClick={() => decide(o, "agreement_signed")}>补充协议已签</button>}
+                    </div>
+                    : <span className="sub" role="note">待项目经理确认 · {blockedReason(o, o.status === "draft" ? "confirm" : "agreement_signed")}</span>)}
                 </div>
               ))}
               {!chg.length && <div className="sub">超出合同范围的需求会起草变更单，由项目经理确认。</div>}
@@ -613,14 +617,55 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
   );
 }
 
+// 结项汇报 › 收尾（示意 54 v4）：一个对象四步，验收 → 复盘 → 归档 → 处置（处置最后做：去标识候选要先从资料里取）。
+// 验收对照、签字凭证、复盘在结项清单里，归档与处置在保留期里（原挂在设置页，挪到这里）
+export function ClosePage({ code }) {
+  const { p, error, load } = useProject(code);
+  if (!p) return <Loading error={error} />;
+  return (
+    <>
+      {head(p, stepName("n5-close", p.depth))}
+      <ol className="row sm" aria-label="收尾顺序" style={{ listStyle: "none", padding: 0, gap: 6 }}>
+        {CLOSE_STEPS.map(([k, label], i) => <li key={k} className="chip">{i > 0 && "→ "}{label}</li>)}
+      </ol>
+      <Closeout p={p} onChange={load} />
+      {can(p, "manage") ? <Retention p={p} onChange={load} /> : (
+        <details className="pnl pad" aria-label="项目经理专属设置">
+          <summary>保留期与删除（项目经理处理）</summary>
+          <div className="sub" role="note">{blockedReason(p, "manage")}</div>
+          <Retention p={p} onChange={load} />
+        </details>
+      )}
+    </>
+  );
+}
+
 // 调研助手全屏：不带侧栏和项目导航，现场用
 export function SurveyFull({ code }) {
   const { p, error } = useProject(code);
   if (!p) return <div className="full"><Loading error={error} /></div>;
   return (
     <div className="full">
-      <div className="sb"><Link className="sub" to={`${base(p.code)}/input`}>← 返回 {p.code} · 输入</Link><span className="cap">{p.service}</span></div>
+      <div className="sb"><Link className="sub" to={`${base(p.code)}/n2-run`}>← 返回 {p.code} · 现场访谈 › 现场</Link><span className="cap">{p.service}</span></div>
       <Survey code={p.code} tier={p.tier} />
     </div>
+  );
+}
+
+// 六期 A127：工序树里页面还没上线的子项（A128 起陆续替换）。现场子项给调研助手入口（全屏，现场用）
+export function StepPending({ code }) {
+  const { p, error } = useProject(code);
+  const { pathname } = useLocation();
+  if (!p) return <Loading error={error} />;
+  const seg = pathname.split("/")[3] || "";
+  const name = stepName(seg, p.depth) || seg;
+  return (
+    <>
+      {head(p, name)}
+      <div className="pnl pad" role="status" aria-label="待上线">
+        本页随六期后续工作项上线。
+        {seg === "n2-run" && <> 现场访谈先用 <Link to={`${base(p.code)}/survey`}>调研助手 ⤢</Link>。</>}
+      </div>
+    </>
   );
 }

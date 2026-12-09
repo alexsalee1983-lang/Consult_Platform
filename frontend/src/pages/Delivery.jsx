@@ -1,7 +1,7 @@
 // 六期 A171 项目栏“项目管理”两页（设计基线 design/screens/54-全平台规划设计演示-v4.html，负责人 12-08 定）：
 // 交付管理 = 一页四页签（交付件 / 计划与人日 / 变更 / 异常处理），页签在面包屑下，路径末段定页签（docs / plan / change / exc）；
 // 交付设置 = 团队与转交（主数据唯一维护处）/ 定制（只显示与默认不同的项）/ 对外格式，?tab= 定页签。
-// 各页签复用已有面板：交付件 = 输出包总表，计划与变更 = 项目管理横线（PmLine 分两半），异常处理 = 暂停 / 中止 / 提前结项与验收保留期。
+// 各页签复用已有面板：交付件 = 输出包总表，计划与变更 = 项目管理横线（PmLine 分两半），异常处理 = 暂停 / 中止 / 提前结项（验收保留期在 结项汇报 › 收尾，A127）。
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
@@ -10,9 +10,9 @@ import Closeout from "../components/Closeout.jsx";
 import Members from "../components/Members.jsx";
 import RelLink from "../components/RelLink.jsx";
 import FieldMatrix from "../components/FieldMatrix.jsx";
+import KeyPersons from "../components/KeyPersons.jsx";
 import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import PmLine from "../components/PmLine.jsx";
-import Retention from "../components/Retention.jsx";
 import { custDiff, custPending, MANAGE_TABS, manageTab, SETTING_TABS, settingTab } from "../delivery.js";
 import { head, OutputPage, useProject } from "./ProjectPages.jsx";
 
@@ -50,7 +50,7 @@ export function DeliveryManagePage({ code }) {
             <>
               <div className="sub">不按计划走时在这里处置：暂停 / 恢复、终止或提前结项，每一步留痕。</div>
               <Closeout p={p} onChange={load} />
-              <Retention p={p} onChange={load} />
+              <div className="sub">验收保留期、归档与处置在 <Link to={`${base(code)}/n5-close`}>结项汇报 › 收尾</Link>。</div>
             </>
           )}
         </>
@@ -134,6 +134,7 @@ export function DeliverySettingsPage({ code }) {
             <>
               <div className="sub">团队成员在这里增减与转交，这里是项目主数据唯一维护处；驾驶舱只读并链到这里。有未完成任务的人先转交再移除。</div>
               <Members code={p.code} />
+              <KeyPersons code={p.code} />
               <FieldMatrix code={p.code} />
             </>
           )}

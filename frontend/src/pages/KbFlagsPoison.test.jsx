@@ -1,4 +1,4 @@
-// #696：候选做法认可、投毒上报、第二来源确认要有界面入口。接口一律打桩，只用虚拟数据。
+// #696：投毒上报、第二来源确认要有界面入口。接口一律打桩，只用虚拟数据。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
@@ -11,7 +11,6 @@ vi.mock("../api.js", async (orig) => ({
 }));
 const auth = { user: { username: "kexp", roles: ["knowledge_expert"] } };
 vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => auth }));
-const { default: KbExtraction } = await import("./KbExtraction.jsx");
 const { default: KbPoison } = await import("./KbPoison.jsx");
 const { default: KbFlags } = await import("../components/KbFlags.jsx");
 
@@ -31,40 +30,6 @@ const type = (input, value) => {
   Object.getOwnPropertyDescriptor(proto, "value").set.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));
 };
-
-const Q = (id, candidate) => ({ id, signal: candidate ? "silent_card" : "card_override", signal_name: candidate ? "卡片选择" : "确认卡改选",
-  topic: `虚拟主题${id}`, projects: 3, count: 4, question: `问题${id}`, due_at: "2026-12-10T00:00:00Z", candidate });
-
-test("候选做法：点进来的题排最前，一键认可后回我的任务并提示已收 1 张（A156）", async () => {
-  stub.extractionQuestions = vi.fn(async () => ({ weekly_cap: 3, questions: [Q(1, ""), Q(2, "候选做法：先补日志源再上行为分析")] }));
-  stub.extractionEndorse = vi.fn(async () => ({}));
-  const c = await render(<KbExtraction />, "/kb/extraction?q=2");
-  expect(c.querySelector("section h2").textContent).toContain("虚拟主题2");
-  expect(c.textContent).toContain("先补日志源再上行为分析");
-  await act(async () => btn(c, "一键认可").click());
-  expect(stub.extractionEndorse).toHaveBeenCalledWith(2);
-  expect(c.textContent).toContain("我的任务页 已收 1 张");
-});
-
-test("不是从任务卡单题进来的：办完留在本页、从列表消失", async () => {
-  stub.extractionQuestions = vi.fn(async () => ({ weekly_cap: 3, questions: [Q(1, ""), Q(2, "候选做法甲")] }));
-  stub.extractionEndorse = vi.fn(async () => ({}));
-  const c = await render(<KbExtraction />, "/kb/extraction");
-  await act(async () => btn(c, "一键认可").click());
-  expect(c.textContent).not.toContain("虚拟主题2");
-  expect(c.textContent).toContain("#2 已认可");
-});
-
-test("萃取题：没有候选做法只能写回答或跳过", async () => {
-  stub.extractionQuestions = vi.fn(async () => ({ weekly_cap: 3, questions: [Q(1, "")] }));
-  stub.extractionAnswer = vi.fn(async () => ({}));
-  const c = await render(<KbExtraction />, "/kb/extraction");
-  expect(btn(c, "一键认可")).toBeUndefined();
-  expect(btn(c, "交上去").disabled).toBe(true);
-  await act(async () => type(c.querySelector("textarea"), "驻场且值班的计入编制"));
-  await act(async () => btn(c, "交上去").click());
-  expect(stub.extractionAnswer).toHaveBeenCalledWith(1, "驻场且值班的计入编制");
-});
 
 test("投毒上报：知识专家只看到报告表，不拉事件列表", async () => {
   stub.kbPoisonList = vi.fn(async () => []);

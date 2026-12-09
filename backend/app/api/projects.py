@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..core import audit
+from ..core import allowed, audit
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import (
@@ -31,7 +31,7 @@ from ..core.permissions import (
     roles_of,
 )
 from ..models import Confirmation, Project, ProjectMember, User
-from ..project import closeout, configs, field_matrix, freeze, loops, multifile
+from ..project import ask_now, closeout, configs, field_matrix, freeze, key_persons, loops, multifile
 from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import customizations as cust_svc
@@ -70,9 +70,12 @@ def _out(db: Session, p: Project, cls=ProjectOut):
     return data
 
 
-def _conf_out(c: Confirmation) -> ConfirmationOut:
+def _conf_out(c: Confirmation, db: Session | None = None, user: User | None = None) -> ConfirmationOut:
     o = ConfirmationOut.model_validate(c, from_attributes=True)
     o.project_code = c.project.code
+    if db is not None and user is not None and c.status == "open":   # 六期 F1：卡的 owner 与当前用户
+        acts = allowed.pack({"resolve": cust_svc.resolve_blocked(db, user, c)})
+        o.allowed_actions, o.blocked_reason = acts["allowed_actions"], acts["blocked_reason"]
     return o
 
 
@@ -93,7 +96,9 @@ def get_project(code: str, db: Session = Depends(get_db), user: User = Depends(c
     detail = ProjectDetail.model_validate(p, from_attributes=True)
     detail.phase_name = PHASES[p.phase] if 0 <= p.phase < len(PHASES) else ""
     detail.open_confirmations = sum(1 for c in p.confirmations if c.status == "open")
-    detail.confirmations = [_conf_out(c) for c in p.confirmations if c.status == "open"]
+    detail.confirmations = [_conf_out(c, db, user) for c in p.confirmations if c.status == "open"]
+    acts = allowed.pack({"manage": allowed.not_manager(db, p, user, "设置里的保留期、暂停与结项由本项目项目经理处理")})
+    detail.allowed_actions, detail.blocked_reason = acts["allowed_actions"], acts["blocked_reason"]   # 六期 F1
     detail.deliverables = sorted(detail.deliverables, key=lambda d: _dnum(d.code))    # D10 排在 D9 后面
     drops = cust_svc.dropped(db, p)                                              # 五期 A57
     for d in detail.deliverables:
@@ -252,9 +257,11 @@ def retro_submit(code: str, body: RetroSubmitIn, db: Session = Depends(get_db),
     """四期 A38 结项复盘第 2 步：预览后提交知识中心，经投料箱以项目沉淀投料（项目经理确认去标识）。"""
     p = project_for_member(db, code, user)
     try:
-        return closeout.submit(db, user, p, [i.model_dump() for i in body.items], body.note)
+        out = closeout.submit(db, user, p, [i.model_dump() for i in body.items], body.note)
     except closeout.CloseoutError as e:
         raise HTTPException(e.status, e.detail) from None
+    ask_now.on_closeout(db, user, p)           # 六期 B49：结项后落补经验卡进“我的任务”（不阻塞）
+    return out
 
 
 @router.post("/projects/{code}/retro/skip")
@@ -273,7 +280,7 @@ def list_confirmations(db: Session = Depends(get_db), user: User = Depends(curre
     rows = db.scalars(select(Confirmation).join(ProjectMember, ProjectMember.project_id == Confirmation.project_id)
                       .where(Confirmation.status == "open", ProjectMember.user_id == user.id)
                       .options(selectinload(Confirmation.project)).order_by(Confirmation.id)).all()
-    return [_conf_out(c) for c in rows]
+    return [_conf_out(c, db, user) for c in rows]
 
 
 @router.get("/projects/{code}/confirmations", response_model=list[ConfirmationOut])
@@ -283,7 +290,7 @@ def project_confirmations(code: str, status: str = Query(default="all", pattern=
     q = select(Confirmation).where(Confirmation.project_id == p.id)
     if status != "all":
         q = q.where(Confirmation.status == status)
-    return [_conf_out(c) for c in db.scalars(q.options(selectinload(Confirmation.project))
+    return [_conf_out(c, db, user) for c in db.scalars(q.options(selectinload(Confirmation.project))
                                              .order_by(Confirmation.id.desc()))]
 
 
@@ -308,6 +315,7 @@ def _after_resolve(db: Session, user: User, c: Confirmation) -> None:
     revise_svc.on_card_resolved(db, user, c)   # 四期 A26：客户意见都处理完、有采纳的，自动生成修订稿
     loops.on_card_resolved(db, user, c)        # 四期 A31：系统卡选重新运行、修订冲突选手工合并
     consistency.on_card_resolved(db, user, c)  # 五期 A62：一致性核对选 A，该章标需更新
+    ask_now.on_card(db, user, c)               # 六期 B49：没按推荐选、我来定、方案取舍，落补经验卡进“我的任务”（不阻塞）
     freeze.on_card_resolved(db, user, c)       # 五期 A66：影响卡选刷新，受影响章标“需更新”
     rework.on_card_resolved(db, user, c)       # 五期 A80：事实更正卡选 A，平台改 D3 结构化真源
 
@@ -383,6 +391,49 @@ def patch_project(code: str, body: dict[str, object], db: Session = Depends(get_
     except field_matrix.FieldError as e:
         raise HTTPException(e.status, e.detail) from e
     return _out(db, p)
+
+
+def _kp(fn, *a):
+    try:
+        return fn(*a)
+    except key_persons.KeyPersonError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/projects/{code}/key-persons")
+def list_key_persons(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A167：客户关键人，成员可看，非成员 404。"""
+    p = project_for_member(db, code, user)
+    return key_persons.listing(db, p, user)
+
+
+@router.post("/projects/{code}/key-persons", status_code=201)
+def add_key_person(code: str, body: dict[str, object], db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return key_persons.out(_kp(key_persons.add, db, p, user, body))
+
+
+@router.patch("/projects/{code}/key-persons/{kid}")
+def edit_key_person(code: str, kid: int, body: dict[str, object], db: Session = Depends(get_db),
+                    user: User = Depends(current_user)) -> dict:
+    """联系方式、角色可改；签回过的人不能改名（只能标离任 / 换人），授权书签字人姓名只能经变更登记改。"""
+    p = project_for_member(db, code, user)
+    return key_persons.out(_kp(key_persons.edit, db, p, user, kid, body))
+
+
+@router.delete("/projects/{code}/key-persons/{kid}", status_code=204)
+def delete_key_person(code: str, kid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> None:
+    p = project_for_member(db, code, user)
+    _kp(key_persons.remove, db, p, user, kid)
+
+
+@router.post("/projects/{code}/key-persons/{kid}/leave")
+def leave_key_person(code: str, kid: int, body: dict[str, object], db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    """标离任；body.replacement 给出接任的人时同时新增（换人）。"""
+    p = project_for_member(db, code, user)
+    return key_persons.out(_kp(key_persons.leave, db, p, user, kid, body))
 
 
 @router.get("/projects/{code}/members", response_model=list[MemberOut])
