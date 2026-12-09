@@ -490,6 +490,10 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .slot-sq { display: inline-block; width: 10px; height: 10px; border-radius: var(--r-1); flex: none; }   /* 六期 B48①：本章知识格子小方块 */
 .toc-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; }   /* 六期 B48①：目录每章知识小点 */
 .kbm-ok { background: var(--ok); } .kbm-weak { background: var(--amber); } .kbm-blocked { background: var(--crim); } .kbm-grey { background: var(--tx3); }
+/* 六期 A129 关键方向条（54-v4 n4-plan）：一方向一格，点开抽屉；已选候选描绿边 */
+.dirs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.dir { text-align: left; cursor: pointer; font: inherit; color: var(--tx); }
+.picked { border-color: var(--ok); }
 
 /* 六期 A139 左栏 v3（示意 52）：底部账户区与菜单、项目栏“← 我的项目”、顶部一行（面包屑 + 右上角顾问对话） */
 .side .sys { margin-top: auto; }

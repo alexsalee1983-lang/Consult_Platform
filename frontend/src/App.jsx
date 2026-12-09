@@ -41,6 +41,7 @@ import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
 import { AnalysisPage, ClosePage, InputPage, ProjectLayout, RequirementsPage, StepPending, SurveyFull } from "./pages/ProjectPages.jsx";
 import { DeliveryManagePage, DeliverySettingsPage } from "./pages/Delivery.jsx";
+import { PlanPolicyPage } from "./pages/PlanPolicy.jsx";
 import { DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
@@ -89,10 +90,11 @@ function withCode(Page) {
   };
 }
 const Input = withCode(InputPage), Requirements = withCode(RequirementsPage), Analysis = withCode(AnalysisPage),
-  Settings = withCode(DeliverySettingsPage), SurveyPage = withCode(SurveyFull), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage);
+  Settings = withCode(DeliverySettingsPage), SurveyPage = withCode(SurveyFull), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage),
+  PlanPolicy = withCode(PlanPolicyPage);   // 六期 A129 方案与制度（关键方向条）
 
 // 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
-const STEP_PAGES = { "n1-mat": Kickoff, "n1-meet": Requirements, "n2-prep": Input, "n3-facts": Analysis, "n5-close": Close, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
+const STEP_PAGES = { "n1-mat": Kickoff, "n1-meet": Requirements, "n2-prep": Input, "n3-facts": Analysis, "n4-plan": PlanPolicy, "n5-close": Close, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
 const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0])])];
 const Pending = withCode(StepPending);
 // 交付管理四页签（docs / plan / change / exc）同一页 DeliveryManagePage，页签由它按路径末段定（六期 A171）
