@@ -24,6 +24,7 @@ FULL = {
     "exclusions": "测评、渗透测试、设备采购", "deliverables": "D1、D2、D3、D4、D5、D6、D7、D8",
     "acceptance": "按 D1 清单逐项提交，客户书面签收即验收", "period": "2027-01-04 至 2027-03-29",
     "milestones": "启动、调研、分析、设计、验收", "payments": "首付 30%；D4 签收后 40%；终验后 30%",
+    "amount": "40 万元", "consult_tier": "标准", "scale": "1 个机构、8 个系统、5 个受访部门",  # #1090 C10
     "tier": "标准档", "retention": "按告知模板默认保留期", "experience": "同意",
     "requirements": "无", "confidentiality": "已签保密协议", "roles": "信息科技部负责人对接",
 }
