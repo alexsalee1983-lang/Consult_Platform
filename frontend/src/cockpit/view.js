@@ -1,28 +1,9 @@
-// 驾驶舱视图计算（四期 A37，docs/交付链输入输出方案.md 8.1）：项目左栏交付链、全景三块。
+// 驾驶舱视图计算（四期 A37，docs/交付链输入输出方案.md 8.1）：驾驶舱待办、关口与各页计数。
+// 六期 去老代码⑥（issue 924）：四期交付链左栏（环节、状态点、进度环、全景高亮）已由 A127 工序树取代，相应计算已删。
 // 只用 GET /api/projects/{code} 与 .../panorama 已有字段，纯函数，便于 node --test。
-
-// 交付链四个环节（竖排，先后流程）；设置、调研助手不在链上
-export const CHAIN = [["input", "输入"], ["requirements", "需求"], ["analysis", "分析"], ["output", "输出"]];
-
-// 当前关口落在哪个环节：启动、调研两个关口在收输入；分析关口在分析；设计、验收（及其后的落地辅导）在输出。
-// 需求（定制项）横贯全程，只在走过它之后标已完成。
-export function chainIndex(gateIdx) {
-  if (gateIdx <= 1) return 0;
-  return gateIdx === 2 ? 2 : 3;
-}
 
 const pendingCust = (c) => c.status === "proposed" || c.status === "pending_pm";
 const pendingOrder = (o) => o.status === "draft" || o.status === "agreement";   // A73 变更单：待项目经理确认 / 待补充协议
-
-// 左栏交付链：每个环节的状态（ok 已过 / cur 当前 / "" 未到）与待办数。
-// 五期 A75：待办数 = cockpitTodos 里该环节的件数，与各页“待你做”、全景“待我处理”同一来源
-export function chainSteps(p, pano, items) {
-  const cols = pano?.columns || [];
-  const allDone = cols.length > 0 && !pano.current;
-  const gi = cols.findIndex((c) => c.id === pano?.current);
-  const at = allDone ? CHAIN.length : gi < 0 ? -1 : chainIndex(gi);
-  return CHAIN.map(([seg, label], i) => ({ seg, label, n: segTodos(items, seg).length, state: i < at ? "ok" : i === at ? "cur" : "" }));
-}
 
 // 驾驶舱待办（五期 A75）：只放专家要做的事，每件标所在环节。左栏待办数、全景“待我处理”、四页“待你做”都由它算。
 // 需求 = 待定的定制项；分析 = 判断台六类判断 + 其他待确认（判断台没取到时退回全景里的确认卡）；输出 = 待签署。
@@ -126,17 +107,6 @@ export function outputCounts(p) {
     fz: ds.filter((d) => d.status === "signed").length };
 }
 
-// D1～D8 状态点：已签绿、在做琥珀、未开始灰
-export const delivDot = (status) => (status === "signed" ? "ok" : status === "review" || status === "drafting" ? "cur" : "");
-
-// 进度环：已签署 / 全部交付件（五期 A57：定制项整份去掉的不计）
-export function progress(p) {
-  const ds = (p?.deliverables || []).filter((d) => !d.dropped);
-  const all = ds.length;
-  const signed = ds.filter((d) => d.status === "signed").length;
-  return { signed, all, pct: all ? Math.round((100 * signed) / all) : 0 };
-}
-
 // 关口进度线：按产品配置的阶段，已过 / 进行中 / 未到
 export function gates(pano) {
   return (pano?.columns || []).map((c, i) => ({ id: c.id, n: i + 1, name: c.name, outputs: c.outputs || [],
@@ -197,8 +167,6 @@ export function todos(data) {
 // 只看我的：落在本人泳道（顾问；项目经理另含签署）的待办
 export const mine = (data, rows) => rows.filter((r) => data.my_lanes.includes(r.lane));
 
-// 左栏与驾驶舱联动（五期 A51）：悬停关口时项目栏高亮该关口的交付件；办完待办后左栏角标重新取数
-export const HL_EVENT = "cockpit:hl";
+// 左栏与驾驶舱联动（五期 A51）：办完待办后左栏角标重新取数
 export const TODOS_EVENT = "cockpit:todos";
-export const emitHl = (codes) => window.dispatchEvent(new CustomEvent(HL_EVENT, { detail: codes }));
 export const notifyTodos = () => window.dispatchEvent(new Event(TODOS_EVENT));

@@ -8,7 +8,7 @@ import DeliveryBrief from "../components/DeliveryBrief.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
-import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
+import { cockpitTodos, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 import { EmptyState } from "../components/kit.jsx";
 
 // 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
@@ -84,7 +84,6 @@ export default function Overview({ code, focus }) {
     return () => { live = false; };
   }, [code, tick, track]);
   const close = useCallback(() => setDrawer(null), []);
-  useEffect(() => () => emitHl([]), []);   // 离开全景时撤掉左栏高亮
 
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const tier = TIER[p.tier] || TIER.standard;
@@ -152,8 +151,7 @@ export default function Overview({ code, focus }) {
       <section className="pnl pad" aria-label="工序条">
         <div className="proc" style={{ "--n": gl.length }}>
           {gl.map((g) => (
-            <Link key={g.id} to={gateTo(base, g)} className="seg" data-state={g.state || "todo"} aria-current={g.state === "cur" ? "step" : undefined}
-              onMouseEnter={() => emitHl(g.outputs)} onMouseLeave={() => emitHl([])} onFocus={() => emitHl(g.outputs)} onBlur={() => emitHl([])}>
+            <Link key={g.id} to={gateTo(base, g)} className="seg" data-state={g.state || "todo"} aria-current={g.state === "cur" ? "step" : undefined}>
               <b>{g.name}</b>
               <span className="pds">
                 {nodesOf(pano, g.id).map((n) => <i key={n.id} className="pd" title={n.title} data-st={dotState(g, n)} />)}
