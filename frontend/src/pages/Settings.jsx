@@ -12,12 +12,12 @@ export const PERSONAL_SETTINGS = [
 const lead = (u) => hasRole(u, "project_lead");
 // to 为空表示只读说明（该角色没有对应页面的权限）
 export const PLATFORM_SETTINGS = [
-  { to: "/admin/users", label: "用户与角色", desc: "账号、角色分配", show: isSysAdmin },
-  { to: "/admin/models", label: "模型配置", desc: "模型绑定与网关状态", show: isSysAdmin },
-  { to: "/admin/runtime-config", label: "运行层门槛与开关", desc: "门槛、开关、阈值；改动须填理由，敏感项二次确认", show: isSysAdmin },
-  { to: "/kb/rules", label: "规则与阈值", desc: "知识建设目标与规则", show: lead },
-  { label: "保留期", desc: "项目资料验收后默认保留 6 个月（0～24 个月），在项目“设置 · 验收与保留期”登记；到期删除计划见资料删除",
-    show: (u) => lead(u) || isSysAdmin(u), link: (u) => (lead(u) ? "/deletions" : "") },
+  // #968（54-v4 第 4 条）：系统管理员的用户、模型、运行配置在左栏“系统 › 平台管理”四页签，设置里不再重复
+  // 规则与阈值移到账户区（54-v4 定稿，#917），不在设置页列
+  // 六期 A151（走查 LD24）：保留期只读说明，不再落到删除队列；删除队列单独一项
+  { label: "保留期", desc: "项目资料验收后默认保留 6 个月（0～24 个月），在项目“设置 · 验收与保留期”登记；到期前 30 天提醒，到期由平台发起删除申请",
+    show: (u) => lead(u) || isSysAdmin(u) },
+  { to: "/deletions", label: "资料删除", desc: "删除确认队列与删除记录导出", show: lead },
 ];
 
 export function platformSettingsFor(user) {
@@ -27,7 +27,7 @@ export function platformSettingsFor(user) {
 function Item({ p }) {
   return (
     <li className="sb">
-      {p.to ? <Link to={p.to} style={{ color: "var(--tx)" }}>{p.label}</Link> : <span className="row" style={{ gap: 6 }}>{p.label}<StatusChip>只读</StatusChip></span>}
+      {p.to ? <Link to={p.to} style={{ color: "var(--tx)" }}>{p.label}</Link> : <span className="row g6">{p.label}<StatusChip>只读</StatusChip></span>}
       <span className="sub">{p.desc}</span>
     </li>
   );
@@ -52,12 +52,12 @@ function Prefs() {
       <fieldset aria-label="通知" style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         <legend style={{ color: "var(--tx)" }}>通知</legend>
         {NOTIFY_MODES.map((m) => (
-          <label key={m.key} className="row" style={{ gap: 6 }}>
+          <label key={m.key} className="row g6">
             <input type="radio" name="notify_mode" value={m.key} checked={p.notify_mode === m.key}
               onChange={() => save({ notify_mode: m.key })} />{m.label}
           </label>
         ))}
-        <label className="row" style={{ gap: 6 }}>
+        <label className="row g6">
           <input type="checkbox" name="notify_digest" checked={p.notify_digest}
             onChange={(e) => save({ notify_digest: e.target.checked })} />其余每天一封汇总（08:30）
         </label>
@@ -83,7 +83,7 @@ export default function Settings() {
   const platform = platformSettingsFor(user);
   return (
     <>
-      <PageHeader cap="账户与平台" title="设置" desc="个人设置人人可改，只影响自己；平台设置按角色显示" />
+      <PageHeader cap="设置 · 所有人" title="设置" desc="账户与平台：个人设置人人可改，只影响自己；平台设置按角色显示" />
       <section className="pnl pad" aria-label="个人设置">
         <h2 className="h2">个人设置</h2>
         <ul className="lst">{PERSONAL_SETTINGS.map((p) => <Item key={p.label} p={p} />)}</ul>

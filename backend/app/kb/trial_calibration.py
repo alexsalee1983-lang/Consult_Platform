@@ -37,7 +37,7 @@ DECIDE_ACTION = "kb.rule_change"
 JOB_KIND = "kb.trial_calibration"
 KIND = "rule_change"
 SNAP_KEY = "__trial__"
-LINK = "/kb/health?trial=1"
+LINK = "/kb/card/trial?ref={ref}"            # 六期 A156：负责人审批抽屉，单卡直达
 DECISIONS = {"accept": "批准", "dismiss": "不批准"}
 COLORS = {"writable": "绿", "blocked": "红"}
 LAYERS = ("方法", "实践")                       # 依据层须原文核对过（负责人 12-05 第 3 条），不给放宽或收紧建议
@@ -207,7 +207,7 @@ def cards(db: Session) -> list[dict[str, Any]]:
             for x in _runs(db) if x.get("suggestions") and int(x["ref_id"]) not in done]
 
 
-def decide(db: Session, user: User, ref_id: int, decision: str) -> dict[str, Any]:
+def decide(db: Session, user: User, ref_id: int, decision: str, reason: str = "") -> dict[str, Any]:
     if decision not in DECISIONS:
         raise DiscoveryError(422, "decision 只能是 accept 或 dismiss")
     c = next((x for x in cards(db) if x["ref_id"] == ref_id), None)
@@ -215,14 +215,14 @@ def decide(db: Session, user: User, ref_id: int, decision: str) -> dict[str, Any
         raise DiscoveryError(404, "待审卡不存在或已处理")
     audit.record(db, actor=user.username, action=DECIDE_ACTION, result=decision, ref_id=ref_id, source="B57",
                  snapshot_id=c["snapshot_id"], rules_version=c["rules_version"],
-                 keys=[s["key"] for s in c["suggestions"]])
+                 keys=[s["key"] for s in c["suggestions"]], reason_len=len(reason))
     note = "已批准：请按建议改 health_rules_v1.yaml 并升 reconcile.version，经 PR 合并后生效" if decision == "accept" \
         else "已不批准，规则不变"
     return {"ref_id": ref_id, "decision": decision, "note": note}
 
 
 def tasks(db: Session) -> list[dict[str, Any]]:
-    return [{"kind": KIND, "ref_id": c["ref_id"], "title": c["title"], "link": LINK, "hits": c["deviated"],
+    return [{"kind": KIND, "ref_id": c["ref_id"], "title": c["title"], "link": LINK.format(ref=c["ref_id"]), "hits": c["deviated"],
              "created_at": None} for c in cards(db)]
 
 

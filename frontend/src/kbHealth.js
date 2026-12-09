@@ -2,12 +2,29 @@
 // 接口：GET /api/kb/health/overview、/api/kb/health/cell（docs/知识中心开发计划v3.3.md 第四节）。
 // 页面只做显示换算，不再自己算分；本文件的示意数据只给演示模式（地址带 ?demo=1）用，页面标“演示数据”。
 
+// short 是格内小字（A137 三态：可写 / 勉强 / 不能写），label 给抽屉与读屏
 export const CELL_STATES = {
-  writable: { label: "可写", cls: "hc-g", mark: "" },
-  weak: { label: "勉强能写", cls: "hc-o", mark: "" },
-  blocked: { label: "⛔ 不能写", cls: "hc-r hc-x", mark: "⛔" },
-  undefined: { label: "需求未定义", cls: "hc-n", mark: "" },
+  writable: { label: "可写", cls: "hc-g", short: "可写" },
+  weak: { label: "勉强", cls: "hc-o", short: "勉强" },
+  blocked: { label: "不能写", cls: "hc-r hc-x", short: "不能写" },
+  undefined: { label: "未定义", cls: "hc-n", short: "" },
 };
+
+// A137（X18）：格内大字 = 可写章节 / 影响章节（本格涉及的已定义章节），不打 0～100 分
+export function cellFraction(counts) {
+  const c = counts || {};
+  const ok = c.writable || 0;
+  return { ok, all: ok + (c.weak || 0) + (c.blocked || 0) };
+}
+
+// 角标 = 原因，四种（54-v4 图例；X22 找不到 = 库里有但槽位检索词前 5 条命中不到）；取计数最多的一种，并列按 没有 > 过时 > 不可信 > 找不到
+export const CELL_REASONS = { missing: "没有", stale: "过时", untrusted: "不可信", unfound: "找不到" };
+export function cellReason(counts) {
+  const r = counts?.reasons || {};
+  const keys = Object.keys(CELL_REASONS).filter((k) => r[k] > 0);
+  const top = keys.reduce((a, k) => (a && r[a] >= r[k] ? a : k), "");
+  return top ? CELL_REASONS[top] : "";
+}
 
 // 格子颜色 = 格内章节最差一档：有不能写 → 不能写；否则有勉强 → 勉强；有可写 → 可写；全灰 → 需求未定义
 export function cellState(counts) {
@@ -24,7 +41,7 @@ export function cellTitle(product, domain, counts) {
 }
 
 // 原因只有三种（没有 / 过时 / 不可信），“即将生效”算勉强、单列
-export const REASONS = { missing: "没有", stale: "过时", untrusted: "不可信", upcoming: "即将生效" };
+export const REASONS = { missing: "没有", stale: "过时", untrusted: "不可信", unfound: "找不到", upcoming: "即将生效" };
 
 export function reasonText(reasons) {
   const r = reasons || {};
@@ -85,6 +102,14 @@ export const FILL_LINKS = {
 };
 
 // 红线横幅的去处理入口（B70 只给 kind 与 text）：依据层缺口走采集，编造条款号进我的任务（规则校准卡）
+// 54-v4 F08：知识管理员、咨询业务负责人、知识专家点格跳“缺口与补齐”并只显示该格（带当前筛选与 cell）
+export const GAP_PATH = "/kb/gaps";
+export function gapCellPath(params, key) {
+  const q = new URLSearchParams(params);
+  q.set("cell", key);
+  return `${GAP_PATH}?${q}`;
+}
+
 export const BANNER_LINKS = { basis_rate: "/kb/sources", fabricated: "/my-tasks" };
 
 // ---- 示意数据（只给演示模式 ?demo=1；产品与数字均为示意，客户只用虚拟代号） ----
@@ -94,7 +119,12 @@ const DOMAINS = [
   ["MON", "安全监测与运营"], ["IR", "事件响应与报告"], ["BCM", "业务连续性与恢复"], ["SUP", "供应链与外包"],
 ].map(([key, name]) => ({ key, name }));
 
-const G = { writable: 3 }, O = { writable: 1, weak: 2 }, R = { writable: 1, weak: 1, blocked: 1 }, N = { undefined: 2 };
+const G = { writable: 3 }, O = { writable: 1, weak: 2, reasons: { untrusted: 2 } };
+const R = { writable: 1, weak: 1, blocked: 1, reasons: { missing: 2, stale: 1 } }, N = { undefined: 2 };
+const rowRate = (row) => {
+  const f = row.map(cellFraction).reduce((a, x) => ({ ok: a.ok + x.ok, all: a.all + x.all }), { ok: 0, all: 0 });
+  return f.all ? Math.round((100 * f.ok) / f.all) : null;
+};
 const MOCK_ROWS = {
   SOC: [R, O, O, G, G, O, N, G, G, R, R, O],
   IRE: [R, O, O, N, N, N, N, O, R, G, O, O],
@@ -111,12 +141,13 @@ export function mockOverview({ product = "", industry = "", region = "" } = {}) 
     updated_at: "每日 06:00",
     filters: {
       industries: ["银行", "电力", "通用"], regions: ["中国大陆", "香港", "东南亚", "非洲"],
-      products: Object.keys(MOCK_ROWS), recent_industries: ["银行", "电力"], recent_regions: ["中国大陆"],
+      products: Object.keys(MOCK_ROWS), default: { product: "SOC", industry: "银行", region: "中国大陆" },
     },
-    applied: { industry: industry || "近期涉及", region: region || "近期涉及", product: product || "全部" },
-    recent: { projects: 3, opportunities: 2 },
-    recent_writable_rate: 62,
-    writable_rate: 54,
+    applied: { industry: industry || "银行", region: region || "中国大陆", product: product || "全部" },
+    combo: { product: product || "SOC", industry: industry || "银行", region: region || "中国大陆",
+      is_default: !product && !industry && !region },
+    writable_rate: 62,
+    writable_rate_all: 54,
     defined_rate: 74,
     banners: [],
     trend: {
@@ -131,6 +162,7 @@ export function mockOverview({ product = "", industry = "", region = "" } = {}) 
     domains: DOMAINS,
     cells: products.filter((p) => MOCK_ROWS[p]).map((p) => ({
       product: p,
+      rate: rowRate(MOCK_ROWS[p]),
       domains: Object.fromEntries(DOMAINS.map((d, i) => [d.key, MOCK_ROWS[p][i]])),
     })),
   };
@@ -150,7 +182,7 @@ export function mockCell({ product, domain, industry = "", region = "" }) {
     chapters: ["差距分析报告 第 3 章", "目标方案 第 2 章"],
     needed_by: state === "blocked" ? "BANK-A 12-15 立项要用" : "",
     reasons: state === "writable" ? {} : state === "weak" ? { upcoming: 1 } : { missing: 2, untrusted: 1, upcoming: 1 },
-    other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 商机" }],
+    other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 业务机会" }],
     todo: state === "writable" ? [] : [
       { action: "认可", what: "“安全管理机构设置”公司做法", who: "SOC 专家", minutes: 15, fill: "expert" },
       { action: "访谈", what: "银行制度体系常见异议", who: "项目顾问", minutes: 15, fill: "expert" },

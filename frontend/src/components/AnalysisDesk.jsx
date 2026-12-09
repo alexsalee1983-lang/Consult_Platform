@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { deskCounts, notifyTodos } from "../cockpit/view.js";
 import CockpitDesk from "./CockpitDesk.jsx";
 import ConfirmCard from "./ConfirmCard.jsx";
+import { EmptyState } from "./kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 分析页专家判断台（五期 A74，负责人 12-02）：只放专家要做的判断，Agent 与后台工作不上页面。
@@ -38,16 +39,16 @@ function FindingJudge({ code, x, group, onDone }) {
     <li className="card" aria-label={`发现 ${x.fid}`}>
       <div className="sb">
         <span><span className="mono">{x.fid}</span> {x.domain} · {x.item}</span>
-        <span className="row" style={{ gap: 6 }}>
+        <span className="row g6">
           <span className="chip c-n">{CONCL[x.conclusion] || x.conclusion || "—"}</span>
           {x.priority && <span className="chip c-a">优先级{x.priority}</span>}
-          {x.doubt && <span className="chip c-a">把握不大</span>}
+          {x.doubt && <span className="chip c-a">勉强</span>}
         </span>
       </div>
       <div className="sub">现状：{x.current || "—"}</div>
       {group === "priority" && <div className="sub">规则优先级（影响 × 可能性）：{x.rule_priority}，当前标为 {x.priority}</div>}
       {group === "unsure" && <div className="sub">{x.doubt ? "所依事实还在等客户补证" : "没有证据编号"}</div>}
-      <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+      <div className="row g6 mt6 wrap">
         {group === "evidence" && <Link className="btn sm" to={dpage(code, "D3")}>补证</Link>}
         {(group === "unsure" || (group === "evidence" && draft)) && (
           <button className="btn sm" disabled={busy || !draft} onClick={() => send({ action: "confirm" })}>认可</button>
@@ -117,13 +118,13 @@ export default function AnalysisDesk({ code }) {
     <>
       {groups.length === 0 && v.other.length === 0 && <div className="sub">六类判断都处理完了</div>}
       {groups.map((g) => (
-        <section key={g.key} aria-label={g.name} style={{ marginTop: 10 }}>
+        <section key={g.key} aria-label={g.name} className="mt10">
           <div className="sb"><span className="cap">{g.name} · <span className="mono">{g.items.length}</span></span><span className="sub">动作：{g.action}</span></div>
           <ul className="lst">{g.items.map((x) => <Item key={x.key} code={code} x={x} group={g.key} evidence={ev} onDone={done} />)}</ul>
         </section>
       ))}
       {v.other.length > 0 && (
-        <section aria-label="其他待确认" style={{ marginTop: 10 }}>
+        <section aria-label="其他待确认" className="mt10">
           <div className="sb"><span className="cap">其他待确认 · <span className="mono">{v.other.length}</span></span></div>
           <ul className="lst">{v.other.map((x) => <ConfirmCard key={x.key} c={x} evidence={ev[String(x.id)]} onDone={done} />)}</ul>
         </section>
@@ -144,7 +145,7 @@ export default function AnalysisDesk({ code }) {
         <li key={h.id} className="sb"><span><span className="chip c-n">{h.kind}</span> {h.title}</span>
           <span className="sub">{h.choice_text || h.choice || "已写意见"}{h.auto ? " · 平台按推荐处理" : ""}</span></li>
       ))}
-      {v.history.length === 0 && <li className="sub">还没有判断记录</li>}
+      {v.history.length === 0 && <li><EmptyState title="还没有判断记录">在上方逐题给出判断，记录会列在这里。</EmptyState></li>}
     </ul>
   );
   return (

@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { api } from "../api.js";
+import { hasRole, useAuth } from "../auth.jsx";
+import { Loading } from "../components/common.jsx";
+import Drawer from "../components/Drawer.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
+
+// 六期 A156（总成 2.3“从任务卡进来就是这张卡的处理页”；走查 EX1、EX2、EX3、LD1）：知识侧单卡处理页。
+// 我的任务里的新增槽位提议、槽位删减 / 降级、规则校准、黄金样例认可、本体变更、试写校准规则变更待审卡直达这里，
+// 办完回我的任务并提示“已收 1 张”；健康总览只留计数，不再承担处理。只显示编号、计数与状态，不含检索原文和交付件正文。
+// 试写校准规则变更只给咨询业务负责人批（审批抽屉：批准 / 驳回 + 理由）；其余只给知识专家，别人只读。
+export const DONE_NOTICE = "已收 1 张";
+const slotText = (s) => (s ? `need ${s.need}${s.required ? " · 必需" : ""}` : "已删除");
+const sameRef = (ref) => (c) => String(c.ref_id) === ref;
+
+// title 页标题；load 取数据并挑出这张卡涉及的条目；who 能处理的角色；
+// text 需要写的一句话（required 为必填）；yes/no 两个按钮；body 条目明细
+export const CARD_KINDS = {
+  proposal: {
+    title: "新增槽位提议", who: "knowledge_expert", yes: "采纳", no: "不采纳",
+    load: (ref, product) => api.kbDiscovery().then((d) => (d.proposals || []).filter((p) => p.product === product)),
+    decide: (c, decision) => api.kbDecideProposal(c.ref_id, decision),
+    body: (c) => <span className="sub">{(c.stages || []).join("、")} · 同类检索零命中 {c.hits} 次</span>,
+  },
+  change: {
+    title: "槽位删减 / 降级认可", who: "knowledge_expert", yes: "认可",
+    text: { label: "认可理由", required: true },
+    load: (ref) => api.kbDiscovery().then((d) => (d.changes || []).filter(sameRef(ref))
+      .map((c) => ({ ...c, title: `槽位${c.label}：${c.key}` }))),
+    decide: (c, _decision, reason) => api.kbApproveSlotChange(c.ref_id, reason),
+    body: (c) => <span className="sub">{slotText(c.old)} → {slotText(c.new)}（认可前仍按原槽位计）</span>,
+  },
+  calibration: {
+    title: "规则校准", who: "knowledge_expert", yes: "采纳", no: "不采纳",
+    load: (ref) => api.kbCalibration().then((d) => (d.cards || []).filter(sameRef(ref))),
+    decide: (c, decision) => api.kbDecideCalibration(c.ref_id, decision),
+    body: (c) => <span className="sub">签字前改动与可写判断不符 {c.diverged}/{c.n} 份</span>,
+  },
+  golden: {
+    title: "黄金样例认可", who: "knowledge_expert", yes: "认可", no: "不认可",
+    load: (ref) => api.kbGolden().then((d) => (d.cards || []).filter(sameRef(ref))),
+    decide: (c, decision) => api.kbDecideGolden(c.ref_id, decision),
+    body: (c) => <span className="sub"><span className="mono">{c.slot}</span> · 分数 {c.score} · {c.why}（每章保留 1～3 份）</span>,
+  },
+  pool: {
+    title: "本体变更认可", who: "knowledge_expert", yes: "认可", no: "不采纳",
+    text: { label: "检查点目标（选填）" },
+    load: (ref) => api.kbLinkPool().then((d) => (d.cards || []).filter(sameRef(ref))),
+    decide: (c, decision, objective) => api.kbDecideOntologyChange(c.ref_id, decision, objective),
+    body: (c) => <span className="sub">{c.product} · {c.control} {c.control_name} · 待挂载 {c.size} 条{c.reason ? ` · ${c.reason}` : ""}</span>,
+  },
+  trial: {
+    title: "试写校准规则变更审批", who: "project_lead", yes: "批准", no: "驳回", drawer: true,
+    text: { label: "理由", required: true },
+    load: (ref) => api.kbTrialCalibration().then((d) => (d.cards || []).filter(sameRef(ref))),
+    decide: (c, decision, reason) => api.kbDecideTrial(c.ref_id, decision, reason),
+    body: (c) => (
+      <ul className="lst" aria-label="建议调整">
+        {(c.suggestions || []).map((s) => (
+          <li key={s.key}><span className="mono">{s.key}</span>
+            <span className="sub"> {(s.current || []).join("、")} → {(s.proposed || []).join("、")}</span>
+            <div className="sub">{s.reason}</div></li>
+        ))}
+      </ul>
+    ),
+  },
+};
+
+function Decide({ spec, card, can, onDone }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const short = spec.text?.required && text.trim().length < 2;
+  async function run(decision) {
+    setBusy(true);
+    setErr("");
+    try {
+      await spec.decide(card, decision, text.trim());
+      onDone(card);
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!can) return <span className="sub">只读：这张卡由{spec.who === "project_lead" ? "咨询业务负责人" : "知识专家"}处理。</span>;
+  return (
+    <div className="col g6">
+      {spec.text && (
+        <textarea className="inp" rows={2} maxLength={500} aria-label={spec.text.label} value={text}
+          placeholder={`${spec.text.label}${spec.text.required ? "（必填，勿写客户原文）" : "（勿写客户原文）"}`}
+          onChange={(e) => setText(e.target.value)} />
+      )}
+      <div className="row g6">
+        <button type="button" className="btnp sm" disabled={busy || short} onClick={() => run("accept")}>{spec.yes}</button>
+        {spec.no && <button type="button" className="btn sm" disabled={busy || short} onClick={() => run("dismiss")}>{spec.no}</button>}
+      </div>
+      {err && <div className="err" role="alert">{err}</div>}
+    </div>
+  );
+}
+
+function CardItem({ spec, card, can, onDone }) {
+  return (
+    <section className="pnl pad g8" aria-label={card.title}>
+      <h2 className="h2">{card.title}</h2>
+      {spec.body(card)}
+      <Decide spec={spec} card={card} can={can} onDone={onDone} />
+    </section>
+  );
+}
+
+export default function KbCard() {
+  const { kind } = useParams();
+  const [params] = useSearchParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const spec = CARD_KINDS[kind];
+  const ref = params.get("ref") || "";
+  const product = params.get("product") || "";
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState(null);
+  const load = useCallback(() => {
+    setError(null);
+    if (spec) spec.load(ref, product).then(setItems).catch(setError);
+  }, [spec, ref, product]);
+  useEffect(load, [load]);
+  const back = () => navigate("/my-tasks", { state: { notice: DONE_NOTICE } });
+  const finished = (card) => {
+    const rest = items.filter((x) => x.ref_id !== card.ref_id);
+    if (rest.length) setItems(rest);          // 一张卡含多条提议时逐条办，全部办完才回
+    else back();
+  };
+  const toTasks = <Link className="btn sm" to="/my-tasks">回我的任务</Link>;
+  const header = <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title={spec?.title || "处理任务卡"} />;
+  if (!spec) return <>{header}<EmptyState title="没有这类任务卡" action={toTasks} /></>;
+  if (error) {
+    return <>{header}<Loading error={error} />
+      <div className="row g6"><button type="button" className="btn sm" onClick={load}>重试</button>{toTasks}</div></>;
+  }
+  if (!items) return <>{header}<Loading /></>;
+  const can = hasRole(user, spec.who);
+  if (!items.length) return <>{header}<EmptyState title="这张卡已处理或已不在待办里" action={toTasks} /></>;
+  const list = items.map((c) => <CardItem key={c.ref_id} spec={spec} card={c} can={can} onDone={finished} />);
+  return (
+    <div className="col g12">
+      {header}
+      {spec.drawer ? <Drawer title={spec.title} onClose={() => navigate("/my-tasks")}>{list}</Drawer> : list}
+    </div>
+  );
+}

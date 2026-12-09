@@ -127,6 +127,19 @@ wait_healthy() {
   } > "$logdir/failed.txt"
   return 1
 }
+# wait_worker <网址> <超时秒> <日志目录>（#1031）：/api/health 的 checks.worker 为 ok（worker 心跳已写入）即成功；
+# 刚起的 worker 心跳可能还没写入，冒烟太早起跑会把投料、去标识误报失败。每轮写 worker.log，超时返回 1。
+wait_worker() {
+  local base="$1" timeout="$2" logdir="$3" step="${HEALTH_STEP:-5}" t=0 state
+  : > "$logdir/worker.log"
+  while :; do
+    state="$(curl -s --max-time 5 "$base/api/health" | sed -n 's/.*"worker": *"\([^"]*\)".*/\1/p')"
+    echo "$(date +%T) worker=${state:-无}" >> "$logdir/worker.log"
+    [ "$state" = ok ] && return 0
+    t=$((t + step)); [ "$t" -ge "$timeout" ] && return 1
+    sleep "$step"
+  done
+}
 # <<< wait_healthy
 BASE="http://localhost:$PORT"
 HEALTH_TIMEOUT="${PR_TEST_HEALTH_TIMEOUT:-450}"   # 本机配置项（#787），默认 7.5 分钟
@@ -137,6 +150,8 @@ if [ "$ok" = 0 ]; then
 else
   env_fail "服务 $HEALTH_TIMEOUT 秒内未全部健康（health.log、failed.txt）"
 fi
+WORKER_TIMEOUT="${PR_TEST_WORKER_TIMEOUT:-120}"   # 本机配置项（#1031）
+wait_worker "$BASE" "$WORKER_TIMEOUT" "$LOGDIR" || env_fail "worker 心跳 $WORKER_TIMEOUT 秒内未就绪（worker.log）"
 
 # 3. 冒烟
 bash scripts/smoke_test.sh "$BASE" > "$LOGDIR/smoke.log" 2>&1

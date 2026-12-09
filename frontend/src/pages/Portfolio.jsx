@@ -2,39 +2,43 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { notifyTodos } from "../cockpit/view.js";
 import { api, DELETION_STATUS, RETENTION, TIER } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
 
 const DSTAT = [["signed", "已签署"], ["review", "待签署"], ["drafting", "编写中"], ["not_started", "未开始"]];
 
 // 咨询业务负责人项目总览（决策记录 2026-11-15 方案 A）：只看全部项目的元数据，不看证据、交付件正文和对话；
 // 只有本人是成员的项目可以进入驾驶舱
-export default function Portfolio() {
+export default function Portfolio({ embedded = false }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => { api.portfolio().then(setRows).catch((e) => setError(e.message)); }, []);
   const [early, setEarly] = useState([]);
-  const [earlyLoaded, setEarlyLoaded] = useState(false);
   const [earlyError, setEarlyError] = useState("");       // 四期 A32：先行启动待确认 / 合同超期未签
-  const loadEarly = () => api.earlyStarts().then((r) => { setEarly(r); setEarlyError(""); setEarlyLoaded(true); })
-    .catch((e) => setEarlyError(e.message));   // A158：失败不当成“没有先行启动”
+  const [earlyLoaded, setEarlyLoaded] = useState(false);
+  const loadEarly = () => api.earlyStarts().then((r) => { setEarly(r); setEarlyError(""); })
+    .catch((e) => setEarlyError(e.message)).finally(() => setEarlyLoaded(true));   // A158：失败不当成“没有先行启动”
   useEffect(() => { loadEarly(); }, []);
   const [params] = useSearchParams();
   const focus = (params.get("focus") || "").replace(/^early:/, "");   // 六期 F2（LD5）：任务卡 ?focus=early:项目代号 高亮那一行
-  const approve = async (code) => {
-    // F2（LD5）：开工担责决定，二次确认并写明商务风险
-    if (!window.confirm(`确认 ${code} 先行启动？
-合同未签就投入人力，若最终不签约，已投入工时无法收回（商务风险由部门负责人承担）。`)) return;
+  const approve = async (x) => {
+    // 六期 A150（#965 LD5）：担责操作先确认，写明商务风险
+    if (!(await askConfirm({ title: `确认 ${x.code} 先行启动？`,
+      risk: `合同未签就投入人力是商务风险，由你担责；授权签署前项目不收客户资料。${x.code} · ${x.service} · 第 ${x.days} 天`,
+      okText: "确认先行启动" }))) return;
+    const code = x.code;
     try { await api.approveEarlyStart(code); notifyTodos(); } catch (e) { setError(e.message); }
     loadEarly();
   };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="咨询业务负责人" title="项目总览" />
+    <div className="col g12">
+      {!embedded && <PageHeader cap="咨询业务负责人 · 仅负责人" title="项目总览" />}
       <div className="sub">全部项目的进度、交付件状态、保留期和删除情况（只有元数据）。项目内容只对项目成员开放；需要查看时请项目经理把你加入项目。</div>
       {error && <div className="err" role="alert">{error}</div>}
+      {earlyError && <div className="err" role="alert">先行启动清单加载失败：{earlyError}</div>}
       {focus && earlyLoaded && !early.some((x) => x.code === focus && !x.approved) && (
         <section className="pnl pad sub" role="status">{focus} 的先行启动已确认，或已签合同。</section>)}
-      {earlyError && <div className="err" role="alert">先行启动清单加载失败：{earlyError}</div>}
       {early.length > 0 && (
         <section className="pnl pad" aria-label="先行启动">
           <h2 className="h2">先行启动（合同未签）</h2>
@@ -44,18 +48,19 @@ export default function Portfolio() {
               <li key={x.code} className="sb" data-focus={focus === x.code || undefined}
                 style={focus === x.code ? { outline: "2px solid var(--amber)", outlineOffset: 2 } : undefined}>
                 <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · 第 {x.days} 天
-                  {x.overdue && <span className="chip c-r" style={{ marginLeft: 6 }}>已满 {x.escalate_days} 天未签合同</span>}</span>
+                  {x.overdue && <span className="chip c-r ml6">已满 {x.escalate_days} 天未签合同</span>}</span>
                 {x.approved ? <span className="chip c-g">已确认</span>
-                  : <button className="btn sm" onClick={() => approve(x.code)}>确认先行启动</button>}
+                  : <button className="btn sm" onClick={() => approve(x)}>确认先行启动</button>}
               </li>
             ))}
           </ul>
         </section>
       )}
-      {!rows && !error && <section className="pnl pad sub">加载中…</section>}
-      {rows && !rows.length && <section className="pnl pad sub">还没有项目。</section>}
+      {!rows && !error && <Loading />}
+      {rows && !rows.length && <EmptyState title="还没有项目">到“我的项目”立项后，这里会列出全部项目的进度。</EmptyState>}
       {rows && rows.length > 0 && (
         <section className="pnl pad">
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead>
               <tr><th>项目</th><th>产品</th><th>档位</th><th>阶段</th><th>项目经理</th><th>成员</th><th>交付件</th><th>保留期</th><th>删除</th><th /></tr>
@@ -66,7 +71,7 @@ export default function Portfolio() {
                 const r = RETENTION[p.retention_state] || RETENTION.active;
                 const d = p.deletion_status && DELETION_STATUS[p.deletion_status];
                 return (
-                  <tr key={p.code}>
+                  <tr key={p.code} aria-disabled={!p.is_member || undefined} style={p.is_member ? undefined : { opacity: 0.5 }}>
                     <td className="mono">{p.code}{p.industry && <span className="sub"> · {p.industry}</span>}</td>
                     <td>{p.product_name}</td>
                     <td><span className={`chip ${t.cls}`}>{t.label}</span></td>
@@ -76,12 +81,13 @@ export default function Portfolio() {
                     <td className="sub">{DSTAT.filter(([k]) => p.deliverables[k]).map(([k, n]) => `${n} ${p.deliverables[k]}`).join(" · ") || "—"}</td>
                     <td><span className={`chip ${r.cls}`}>{r.label}</span>{p.deletion_due_on && <span className="sub mono"> {p.deletion_due_on}</span>}</td>
                     <td>{d ? <span className={`chip ${d.cls}`}>{d.label}</span> : <span className="sub">—</span>}</td>
-                    <td>{p.is_member && !p.deleted ? <Link className="btn sm" to={`/project/${p.code}`}>进入</Link> : <span className="sub">非成员</span>}</td>
+                    <td>{p.is_member && !p.deleted ? <Link className="btn sm" to={`/project/${encodeURIComponent(p.code)}`}>进入</Link> : <span className="sub">非成员</span>}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          </div>
         </section>
       )}
     </div>

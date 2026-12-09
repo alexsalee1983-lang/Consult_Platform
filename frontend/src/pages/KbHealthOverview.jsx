@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellKey, cellState, cellTitle, mockCell, mockOverview,
+import RelLink from "../components/RelLink.jsx";
+import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath, mockCell, mockOverview,
   parseCellKey, rateTone, reasonText, trendText, versionMarks } from "../kbHealth.js";
 
 // 六期 A64（含 A98）健康总览（docs/知识健康口径v3.3.md 第四节，示意 design/screens/32 A～C）：
-// 首屏一个数（近期可写率，旁附需求已定义率）+ 趋势（口径变更标记、预计日区间）+ 产品 × 12 域热力图 + 行业 / 地域 / 产品筛选；
+// 首屏一个数（可写率，按所选 产品 × 行业 × 地域，没选取默认组合，B78 口径 v3.4；旁附需求已定义率）+ 趋势（口径变更标记、预计日区间）+ 产品 × 12 域热力图 + 行业 / 地域 / 产品筛选；
 // 红线指标异常才出横幅；点格子开右侧抽屉看卡在哪、要人做的、依据条款清单 n/m 与槽位明细、去补。
 // 数据只取 B70 对账（/api/kb/health/overview、/cell），接口报错照实显示错误；示意数据只在演示模式（?demo=1）用并标明。
-// 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识够不够支撑差距分析与整改建议。
+// 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识能否支撑差距分析与整改建议。
 const FILTER_KEYS = ["industry", "region", "product"];
 
 
@@ -18,8 +20,7 @@ const mmdd = (d) => (d || "").slice(5);
 
 function Filters({ d, q, set }) {
   const f = d.filters || {};
-  const recentInd = (f.recent_industries || []).join("、");
-  const recentReg = (f.recent_regions || []).join("、");
+  const def = f.default || {};
   const sel = (key, label, first, opts) => (
     <label className="sub">{label}{" "}
       <select className="sm" aria-label={label} value={q[key] || ""} onChange={(e) => set(key, e.target.value)}>
@@ -29,9 +30,9 @@ function Filters({ d, q, set }) {
     </label>
   );
   return (
-    <div className="row" style={{ gap: 10, flexWrap: "wrap" }} aria-label="筛选">
-      {sel("industry", "行业", recentInd ? `近期涉及 · ${recentInd}` : "近期涉及", f.industries)}
-      {sel("region", "地域", recentReg ? `近期涉及 · ${recentReg}` : "近期涉及", f.regions)}
+    <div className="row g10 wrap" aria-label="筛选">
+      {sel("industry", "行业", def.industry ? `默认 · ${def.industry}` : "默认", f.industries)}
+      {sel("region", "地域", def.region ? `默认 · ${def.region}` : "默认", f.regions)}
       {sel("product", "产品", "全部", f.products)}
     </div>
   );
@@ -51,6 +52,18 @@ function Trend({ trend }) {
         </span>
       ))}
     </div>
+  );
+}
+
+// 54-v4 F11/F12：项目经理、顾问点格只看状态与受影响章节——不出批次、要人做的、条款与槽位明细，也没有任何去补或缺口链接
+function CellBrief({ title, c, onClose }) {
+  if (!c) return <Drawer title={title} onClose={onClose}><Loading /></Drawer>;
+  const st = CELL_STATES[c.state] || CELL_STATES.undefined;
+  return (
+    <Drawer title={title} onClose={onClose}>
+      <div><span className={`legend ${st.cls}`}>{st.label}</span> <span className="sub">（{c.scope}）</span></div>
+      <div className="sub">受影响章节：{c.chapters?.length ? c.chapters.join("、") : "无"}</div>
+    </Drawer>
   );
 }
 
@@ -119,7 +132,7 @@ function CellDrawer({ title, c, onClose, fill }) {
         </details>
       )}
       {fill && (c.fill || []).length > 0 && (
-        <div className="row" style={{ gap: 6 }} aria-label="去补">
+        <div className="row g6" aria-label="去补">
           <span className="sub">去补：</span>
           {c.fill.map((k) => FILL_LINKS[k] && <Link key={k} className="btn sm" to={FILL_LINKS[k].to}>{FILL_LINKS[k].label}</Link>)}
         </div>
@@ -135,7 +148,7 @@ export function TrialLine({ t }) {
   return (
     <div className="sub" aria-label="试写校准">
       上次校准：{last ? `${last.date} · 偏差 ${last.deviated}/${last.judged} 格` : "尚未校准"}
-      {t.pending > 0 ? <> · <Link to="/my-tasks">待审建议 {t.pending} 项 →</Link></> : " · 无待审建议"}
+      {t.pending > 0 ? <> · <RelLink to="/my-tasks">待审建议 {t.pending} 项</RelLink></> : " · 无待审建议"}
     </div>
   );
 }
@@ -144,6 +157,10 @@ export function TrialLine({ t }) {
 // 顾问、项目经理从项目行点开只看格子状态抽屉，不出缺口处理入口。
 export default function KbHealthOverview({ fill = false }) {
   const [params, setParams] = useSearchParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  // 知识管理员、咨询业务负责人、知识专家（km/ld/ex）点格跳缺口与补齐；其余（项目经理、顾问）只看简要抽屉
+  const fullView = isKnowledge(user) || hasRole(user, "project_lead");
   const q = Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)]));
   const qKey = JSON.stringify(q);
   const [d, setD] = useState(null);
@@ -159,8 +176,9 @@ export default function KbHealthOverview({ fill = false }) {
     (demo ? Promise.resolve(mockOverview(f)) : api.kbHealthOverview(f)).then(setD).catch(setError);
   }, [qKey, demo]);
   useEffect(() => {
-    if (!demo) api.kbTrialCalibration().then(setTrial).catch(() => setTrial(null));
-  }, [demo]);
+    // 六期 A170：健康总览对全体业务角色只读；试写校准只给能去处理的人取，顾问不再白吃一次 403
+    if (!demo && fill) api.kbTrialCalibration().then(setTrial).catch(() => setTrial(null));
+  }, [demo, fill]);
   useEffect(() => {
     setCell(null);
     if (!selKey) return;
@@ -179,46 +197,53 @@ export default function KbHealthOverview({ fill = false }) {
   const domName = Object.fromEntries(d.domains.map((x) => [x.key, x.name]));
   const undefinedCells = d.cells.reduce((n, r) => n + d.domains.filter((x) => cellState(r.domains[x.key]) === "undefined").length, 0);
   const a = d.applied || {};
-  const tone = rateTone(d.recent_writable_rate);
+  const tone = rateTone(d.writable_rate);
+  const combo = d.combo || {};
 
   return (
     <>
       {(d.banners || []).map((b) => (
         <div key={b.kind} role="alert" className="pnl pad row" style={{ borderColor: "var(--crim)", background: "var(--crim-d)", color: "var(--crim)", justifyContent: "space-between" }}>
-          <span>⚠ {b.text}</span>{fill && (b.to || BANNER_LINKS[b.kind]) && <Link to={b.to || BANNER_LINKS[b.kind]}>去处理 →</Link>}
+          <span>⚠ {b.text}</span>{fill && (b.to || BANNER_LINKS[b.kind]) && <RelLink to={b.to || BANNER_LINKS[b.kind]}>去处理</RelLink>}
         </div>
       ))}
       <section className="pnl pad" aria-label="健康总览">
-        <div className="sb" style={{ flexWrap: "wrap", gap: 8 }}>
+        <div className="sb wrap g8">
           <Filters d={d} q={q} set={update} />
           {d.mock && <span className="chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
         </div>
-        <div className="sub">近期可写率（按近期 {d.recent?.projects ?? 0} 个项目、{d.recent?.opportunities ?? 0} 个商机各自的行业与地域计算）</div>
-        <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="近期可写率">
-          <span className="kpi-v" style={{ fontSize: 40, color: tone ? `var(--${tone})` : undefined }}>
-            {d.recent_writable_rate == null ? "—" : `${d.recent_writable_rate}%`}</span>
+        <div className="sub">可写率（{[combo.product, combo.industry, combo.region].filter(Boolean).join(" × ")}{combo.is_default ? "，默认组合" : ""}）</div>
+        <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="可写率">
+          <span className="kpi-v" style={{ fontSize: "var(--fs-1)", color: tone ? `var(--${tone})` : undefined }}>
+            {d.writable_rate == null ? "—" : `${d.writable_rate}%`}</span>
           <span style={{ color: "var(--tx2)" }}>{trendText(d.trend)}</span>
           <span className="sub" style={{ borderLeft: "1px solid var(--ln2)", paddingLeft: 10 }}>需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>
         </div>
         <Trend trend={d.trend} />
-        <div style={{ overflowX: "auto" }}>
+        <div className="tbl-wrap">
           <table className="hm" aria-label="知识健康热力图">
             <thead><tr><th />{d.domains.map((x) => <th key={x.key}>{x.name}</th>)}</tr></thead>
             <tbody>
               {d.cells.map((r) => (
                 <tr key={r.product}>
-                  <th className="hm-p">{r.product}</th>
+                  <th className="hm-p">{r.product}{r.rate != null && <div className="sub">可写率 {r.rate}%</div>}</th>
                   {d.domains.map((x) => {
                     const counts = r.domains[x.key];
                     const s = cellState(counts);
                     const cs = CELL_STATES[s];
                     if (s === "undefined") return <td key={x.key}><div className="hc hc-n" title={`${r.product} × ${x.name}：需求未定义`} /></td>;
                     const on = selKey === cellKey(r.product, x.key);
+                    const f = cellFraction(counts);
+                    const why = s === "writable" ? "" : cellReason(counts);
                     return (
                       <td key={x.key}>
-                        <button type="button" className={`hc ${cs.cls}${on ? " sel" : ""}`} aria-pressed={on}
-                          aria-label={`${r.product} × ${x.name} ${cs.label}`} title={cellTitle(r.product, x.name, counts)}
-                          onClick={() => update("cell", cellKey(r.product, x.key))}>{cs.mark}</button>
+                        <button type="button" className={`hc ${cs.cls}${why ? " hc-w" : ""}${on ? " sel" : ""}`} aria-pressed={on}
+                          aria-label={`${r.product} × ${x.name} ${cs.label}`}
+                          title={`${cellTitle(r.product, x.name, counts)}${why ? ` · 主要原因：${why}` : ""}`}
+                          onClick={() => (fullView ? navigate(gapCellPath(params, cellKey(r.product, x.key)))
+                            : update("cell", cellKey(r.product, x.key)))}>
+                          <b>{f.ok}/{f.all}</b><span className="hc-s">{cs.short}</span>{why && <span className="hc-rs">{why}</span>}
+                        </button>
                       </td>
                     );
                   })}
@@ -227,18 +252,20 @@ export default function KbHealthOverview({ fill = false }) {
             </tbody>
           </table>
         </div>
-        <div className="row sub" style={{ gap: 10, flexWrap: "wrap" }} aria-label="图例">
+        <div className="row sub g10 wrap" aria-label="图例">
           <span className="legend hc-g">可写</span>
-          <span className="legend hc-o">勉强能写</span>
-          <span className="legend hc-r hc-x">⛔ 不能写</span>
-          <span className="legend hc-n">需求未定义 {undefinedCells} 格</span>
-          <span>· 当前筛选：{a.industry || "近期涉及"} · {a.region || "近期涉及"} · {a.product || "全部"}</span>
+          <span className="legend hc-o">勉强</span>
+          <span className="legend hc-r hc-x">不能写</span>
+          <span className="legend hc-n">未定义 {undefinedCells} 格</span>
+          <span>· 大字 = 可写章节 / 影响章节，角标 = 原因（没有 / 过时 / 不可信 / 找不到）；格内不打分，百分比只在行头与顶部汇总</span>
+          <span>· 当前筛选：{a.industry || "默认"} · {a.region || "默认"} · {a.product || "全部"}</span>
         </div>
         <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
-          可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识够不够支撑差距分析与整改建议。</div>
+          可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>
         <TrialLine t={trial} />
       </section>
-      {sel && <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} fill={fill} onClose={() => update("cell", "")} />}
+      {sel && (fullView ? <CellDrawer title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} fill={fill} onClose={() => update("cell", "")} />
+        : <CellBrief title={`${sel[0]} × ${domName[sel[1]] || sel[1]}`} c={cell} onClose={() => update("cell", "")} />)}
     </>
   );
 }

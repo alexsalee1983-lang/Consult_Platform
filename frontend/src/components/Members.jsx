@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { askConfirm } from "./ConfirmDialog.jsx";
 
 const PROJECT_ROLES = { manager: "项目经理", member: "项目成员" };
 
@@ -50,10 +51,15 @@ export default function Members({ code }) {
     setPicked(new Set()); setQ("");
     return r;
   });
-  const change = (m, r) => run(() => api.putMember(code, m.username, r));
-  const remove = (m) => {
+  // 六期 A150（#965 LD22）：项目经理把自己降为成员要先确认（后端另拦最后一名项目经理）
+  const change = async (m, r) => {
+    if (m.username === user?.username && m.project_role === "manager" && r !== "manager"
+      && !(await askConfirm({ title: "把自己改为项目成员？", risk: "改后你将失去成员管理和签署权限，需由其他项目经理改回。", okText: "确认改身份" }))) return;
+    run(() => api.putMember(code, m.username, r));
+  };
+  const remove = async (m) => {
     const self = m.username === user?.username;
-    if (!window.confirm(self ? "把自己移出本项目？移出后你将看不到这个项目。" : `把 ${m.display_name} 移出本项目？`)) return;
+    if (!(await askConfirm(self ? { title: "把自己移出本项目？", risk: "移出后你将看不到这个项目。" } : `把 ${m.display_name} 移出本项目？`))) return;
     run(() => api.removeMember(code, m.username));
   };
 
@@ -62,9 +68,9 @@ export default function Members({ code }) {
       <div className="sb"><h2 className="h2">项目成员</h2><span className="mono sub">{members.length}</span></div>
       <ul className="lst">
         {members.map((m) => (
-          <li key={m.username} className="sb" style={{ gap: 6 }}>
+          <li key={m.username} className="sb g6">
             <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
-              {m.display_name}<span className="sub mono" style={{ marginLeft: 6 }}>{m.username}</span>
+              {m.display_name}<span className="sub mono ml6">{m.username}</span>
             </span>
             {isManager ? (
               <span className="row" style={{ gap: 4, flex: "none" }}>
@@ -83,8 +89,8 @@ export default function Members({ code }) {
         ))}
       </ul>
       {isManager && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <div className="sb" style={{ marginTop: 6 }}><span className="cap">添加成员</span><span className="sub">勾选同事，选好项目身份后添加</span></div>
+        <div className="col g6">
+          <div className="sb mt6"><span className="cap">添加成员</span><span className="sub">勾选同事，选好项目身份后添加</span></div>
           <label className="field">
             <span className="sr">筛选同事（按用户名或姓名）</span>
             <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={64} placeholder="输入姓名或用户名筛选（可不填）" />
@@ -94,13 +100,13 @@ export default function Members({ code }) {
               <li key={u.username}>
                 <label className="row" style={{ gap: 8, cursor: "pointer" }}>
                   <input type="checkbox" checked={picked.has(u.username)} onChange={() => toggle(u.username)} />
-                  <span>{u.display_name}<span className="sub mono" style={{ marginLeft: 6 }}>{u.username}</span></span>
+                  <span>{u.display_name}<span className="sub mono ml6">{u.username}</span></span>
                 </label>
               </li>
             ))}
           </ul>
           {found.length === 0 && <div className="sub">{q.trim() ? "没有找到可添加的同事" : "没有可添加的同事"}（只能添加持业务角色、已启用的账号）</div>}
-          <div className="row" style={{ gap: 6 }}>
+          <div className="row g6">
             <label className="field">
               <span className="sr">新成员的项目身份</span>
               <select value={role} onChange={(e) => setRole(e.target.value)}>

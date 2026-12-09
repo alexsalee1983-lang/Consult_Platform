@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { notifyTodos } from "../cockpit/view.js";
-import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK, TIER } from "../api.js";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import { fmtDate } from "../components/kb.jsx";
 
 const FILTERS = [["open", "待处理"], ["done", "已删除"], ["cancelled", "已撤销"], ["all", "全部"]];
@@ -11,7 +12,7 @@ function Counts({ counts }) {
   const rows = Object.entries(DELETION_COUNTS).filter(([k]) => counts?.[k]);
   if (!rows.length) return <div className="sub">没有要删除的内容。</div>;
   return (
-    <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
+    <div className="row wrap g6">
       {rows.map(([k, name]) => <span key={k} className="chip c-n">{name} {counts[k]}</span>)}
     </div>
   );
@@ -122,7 +123,7 @@ function Detail({ id, onChange, readOnly }) {
           </div>
           {d.kind !== "expiry" && (
             <div className="row">
-              <input className="inp" style={{ flex: 1 }} maxLength={200} value={reason}
+              <input aria-label="撤销理由" className="inp f1" maxLength={200} value={reason}
                 placeholder="撤销理由（如客户书面撤回），不写客户名称" onChange={(e) => setReason(e.target.value)} />
               <button className="btn" disabled={busy || reason.trim().length < 4}
                 onClick={() => act(() => api.cancelDeletion(d.id, reason.trim()))}>撤销申请</button>
@@ -138,8 +139,33 @@ function Detail({ id, onChange, readOnly }) {
   );
 }
 
+// 六期 A151：导出删除记录 Word（只含编号、日期、计数、确认人、备份清除日期），按项目导出，交给该项目的客户
+// #1029 合并后按钮可见性改走 allowed_actions；现在按页面本身的负责人角色（RequireLead）显示
+function ExportButton({ code }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  async function run() {
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await api.exportDeletions(code);
+      setMsg(`已导出 ${r.name}`);
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button className="btn sm" disabled={busy} onClick={run}>{busy ? "导出中…" : "导出删除记录"}</button>
+      {msg && <span className="sub" role="status">{msg}</span>}
+    </>
+  );
+}
+
 // 咨询业务负责人：项目资料删除确认队列（M4 ②）；六期 A166 安全审计员只读（readOnly）
-export default function Deletions({ readOnly = false }) {
+export default function Deletions({ embedded = false, readOnly = false }) {
   const [filter, setFilter] = useState("open");
   const [rows, setRows] = useState(null);
   const [params] = useSearchParams();
@@ -148,37 +174,45 @@ export default function Deletions({ readOnly = false }) {
   const [error, setError] = useState("");
 
   const load = useCallback(() => api.deletions(filter).then(setRows).catch((e) => setError(e.message)), [filter]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setRows(null); setError(""); load(); }, [load]);   // 切换筛选时显示加载态
 
+  const filterBtns = FILTERS.map(([k, v]) => (
+    <button key={k} className={`btn sm${k === filter ? " on" : ""}`} onClick={() => setFilter(k)}>{v}</button>));
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap={readOnly ? "系统 · 只读" : "咨询业务负责人"} title="资料删除">
-        {FILTERS.map(([k, v]) => (
-          <button key={k} className={k === filter ? "btnp sm" : "btn sm"} onClick={() => setFilter(k)}>{v}</button>))}
-      </TopBar>
+    <div className="col g12">
+      {embedded ? (
+        <div className="row">{filterBtns}</div>
+      ) : (
+        <PageHeader cap={readOnly ? "系统 · 只读" : "咨询业务负责人"} title="资料删除">{filterBtns}</PageHeader>
+      )}
       <div className="sub">兑现告知书承诺：项目经理在收尾“处置”节点发起（输项目代号）→ 咨询业务负责人在这里终确认（再输代号 + 确认声明）→ 生成删除确认书交客户签收{readOnly ? "；审计员只读" : ""}。保留期到期由平台自动发起，客户书面要求提前删除 10 个工作日内完成；发起人不能自己确认。审计只记份数与哈希，不记原文。</div>
       {error && <div className="err" role="alert">{error}</div>}
+      {!rows && !error && <Loading inline />}
       {want && rows && filter === "open" && !rows.some((d) => d.id === want) && (
         <section className="pnl pad sub" role="status">删除申请 #{want} 已处理，不在待处理里。</section>)}
       {rows && !rows.length && <section className="pnl pad sub">没有删除申请。</section>}
       {rows?.map((d) => {
         const st = DELETION_STATUS[d.status] || DELETION_STATUS.pending;
+        const tier = TIER[d.tier] || TIER.standard;
         return (
           <section key={d.id} className="pnl pad" aria-label={`删除申请 ${d.id}`}>
             <div className="sb">
-              <div className="row" style={{ flexWrap: "wrap" }}>
+              <div className="row wrap">
                 <span className="mono">{d.project_code}</span>
                 <span className={`chip ${st.cls}`}>{st.label}</span>
-                <span className={`chip ${d.tier === "strict" ? "c-v" : "c-n"}`}>{d.tier === "strict" ? "严格档" : "标准档"}</span>
+                <span className={`chip ${tier.cls}`}>{tier.label}</span>
                 <span className="sub">{DELETION_KIND[d.kind]} · 发起 {d.requested_by === "platform" ? "平台" : d.requested_by}
                   · 应完成 {d.due_by}</span>
                 {d.certificate_no && <span className="chip c-g">确认书 {d.certificate_no}</span>}
                 {d.overdue && <span className="chip c-r">已逾期</span>}
                 {!d.flowback_allowed && <span className="chip c-n">客户不同意回流</span>}
               </div>
-              <button className="btn sm" onClick={() => setOpenId(openId === d.id ? null : d.id)}>
-                {openId === d.id ? "收起" : "查看"}
-              </button>
+              <div className="row">
+                {d.status === "done" && !readOnly && <ExportButton code={d.project_code} />}
+                <button className="btn sm" onClick={() => setOpenId(openId === d.id ? null : d.id)}>
+                  {openId === d.id ? "收起" : "查看"}
+                </button>
+              </div>
             </div>
             {openId === d.id && <Detail id={d.id} onChange={() => { load(); notifyTodos(); }} readOnly={readOnly} />}
           </section>

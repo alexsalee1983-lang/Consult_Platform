@@ -91,7 +91,7 @@ def test_weekly_job_registered_and_runs():
     assert gap_pool.JOB_KIND in jobs.registered()
     with SessionLocal() as db:
         gap_pool.record(db, [Signal("K-J", "usage", "E1")])   # 业务需求缺口只认对账（六期 B70），这里用使用信号
-    gap_pool._job({"today": TODAY.isoformat()}, None)
+    gap_pool._job({"today": TODAY.isoformat(), "cap": 10_000}, None)   # 共享库里别的测试留下的缺口不挤占名额
     with SessionLocal() as db:
         assert db.scalar(select(KbGap).where(KbGap.gap_key == "K-J")).plan == "confirm"
 

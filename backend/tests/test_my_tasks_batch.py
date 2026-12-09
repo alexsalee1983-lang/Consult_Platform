@@ -52,15 +52,13 @@ def test_same_batch_in_review_becomes_one_card_per_kind_with_count_and_batch_lin
         content = _cards(c, batch, "kb_content")
         comp = _cards(c, batch, "kb_compliance")
         data = c.get("/api/my-tasks").json()
-    # F31：一张卡 ≤15 分钟，整批按条数拆成几份，每份同一批次链接；合起来仍是整批
-    assert len(content) > 1 and len({t["batch"] for t in content}) == 1
-    assert sum(t["count"] for t in content) == 12 and all("12 条待内容审核" in t["title"] for t in content)
-    assert [t["part"] for t in content] == list(range(1, len(content) + 1))
-    for t in content:
-        assert "tab=queue" in t["link"] and f"batch={batch}" in t["link"]
-        assert t["returnable"] is False                  # 一张卡代表一份批次，不能整批退回
-        assert t["minutes"] == mt.MINUTES["kb_content"] * t["count"] <= mt.CARD_MAX_MINUTES
-    assert sum(t["count"] for t in comp) == 12 and "12 条待合规审核" in comp[0]["title"]
+    assert len(content) == 1 and len(comp) == 1
+    t = content[0]
+    assert t["count"] == 12 and "12 条待内容审核" in t["title"]
+    assert "tab=queue" in t["link"] and f"batch={batch}" in t["link"]
+    assert t["returnable"] is False                      # 一张卡代表整批，不能整批退回
+    assert t["minutes"] == mt.MINUTES["kb_content"] * 12
+    assert comp[0]["count"] == 12 and "12 条待合规审核" in comp[0]["title"]
     assert data["kinds"]["kb_content"]["count"] >= 1
 
 
@@ -73,23 +71,21 @@ def test_different_batches_are_separate_cards_and_small_batches_stay_individual(
     with logged_in_client(app, create_user(("knowledge_expert",))) as c:
         tasks = c.get("/api/my-tasks").json()["tasks"]
     cards = {t["title"]: t for t in tasks if t["kind"] == "kb_content" and tag in t["title"]}
-    grouped = [t for t in cards.values() if t["count"] > 1 or t.get("part")]
-    per_batch: dict[str, int] = {}
-    for t in grouped:                                    # F31：超 15 分钟的批次拆份，按批次合计
-        per_batch[t["batch"]] = per_batch.get(t["batch"], 0) + t["count"]
-    assert sorted(per_batch.values()) == [6, 7]
-    singles = [t for t in cards.values() if t["count"] == 1 and not t.get("part")]
+    grouped = [t for t in cards.values() if t["count"] > 1]
+    assert sorted(t["count"] for t in grouped) == [6, 7]
+    singles = [t for t in cards.values() if t["count"] == 1]
     assert len(singles) == 2 and all(t["returnable"] for t in singles)   # 小批次仍一条一卡，可单条退回
 
 
 def test_sample_batch_groups_and_links_to_sample_tab():
     tag = secrets.token_hex(4).upper()
     batch = f"U{tag}"
-    _seed(batch, 8, tag, status="published", sample="pending")
+    ids = _seed(batch, 8, tag, status="published", sample="pending")
     with logged_in_client(app, create_user(("knowledge_expert",))) as c:
         cards = _cards(c, batch, "sample")
-    assert sum(t["count"] for t in cards) == 8 and all("8 条待抽检" in t["title"] for t in cards)
-    assert all("tab=sample" in t["link"] and f"batch={batch}" in t["link"] for t in cards)
+    assert len(cards) == 1 and cards[0]["count"] == 8 and "8 条待抽检" in cards[0]["title"]
+    assert cards[0]["refs"] == sorted(ids)              # 六期 A173：抽检卡弹框逐条判，卡上带这批的版本号
+    assert "tab=sample" in cards[0]["link"] and f"batch={batch}" in cards[0]["link"]
 
 
 def test_queue_endpoints_filter_by_batch():
@@ -115,3 +111,14 @@ def test_return_still_works_for_single_card_and_rejects_grouped_ref():
         big = c.post("/api/my-tasks/return", json={"kind": "kb_content", "ref_id": ids_big[0], "reason": "补依据"})
     assert ok.status_code == 202
     assert big.status_code == 202            # 单条版本仍可经 ref_id 退回（接口不变），聚合只影响清单展示
+
+
+def test_single_sample_card_refs_itself():
+    """六期 A173：不到聚合门槛的单条抽检卡，refs 就是它自己。"""
+    tag = secrets.token_hex(4).upper()
+    batch = f"V{tag}"
+    ids = _seed(batch, 2, tag, status="published", sample="pending")
+    with logged_in_client(app, create_user(("knowledge_expert",))) as c:
+        cards = _cards(c, tag, "sample")
+    assert sorted(t["refs"][0] for t in cards) == sorted(ids)
+    assert all(t["refs"] == [t["ref_id"]] for t in cards)

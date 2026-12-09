@@ -97,15 +97,23 @@ def test_run_records_numbers_only_and_card_does_not_change_rules(monkeypatch):
         user = db.scalar(select(User).where(User.username == lead[0]))
         cards = [t for t in mt.collect(db, user) if t.kind == tc.KIND and t.ref_id == ref]
         assert len(cards) == 1 and cards[0].group == "approve" and "规则变更" in cards[0].title
+        assert cards[0].link == f"/kb/card/trial?ref={ref}"                        # 六期 A156：负责人审批抽屉直达
 
     expert = logged_in_client(app, create_user(roles=("knowledge_expert",)))
     body = expert.get("/api/kb/health/trial").json()
     assert body["last"]["deviated"] >= 0 and any(c["ref_id"] == ref for c in body["cards"])
-    assert expert.post(f"/api/kb/health/trial/{ref}", json={"decision": "accept"}).status_code == 403
+    ok = {"decision": "accept", "reason": "偏差可信，按建议收紧"}
+    assert expert.post(f"/api/kb/health/trial/{ref}", json=ok).status_code == 403
     c = logged_in_client(app, lead)
-    assert c.post(f"/api/kb/health/trial/{ref}", json={"decision": "maybe"}).status_code == 422
-    assert c.post(f"/api/kb/health/trial/{ref}", json={"decision": "accept"}).status_code == 200
-    assert c.post(f"/api/kb/health/trial/{ref}", json={"decision": "dismiss"}).status_code == 404
+    assert c.post(f"/api/kb/health/trial/{ref}", json={"decision": "maybe", "reason": "理由"}).status_code == 422
+    assert c.post(f"/api/kb/health/trial/{ref}", json={"decision": "accept"}).status_code == 422   # A156：批准/驳回都要写理由
+    assert c.post(f"/api/kb/health/trial/{ref}", json={"decision": "accept", "reason": "口令 Abc@12345"}).status_code == 422
+    assert c.post(f"/api/kb/health/trial/{ref}", json=ok).status_code == 200
+    with SessionLocal() as db:
+        row = db.scalar(select(AuditLog).where(AuditLog.action == tc.DECIDE_ACTION).order_by(AuditLog.id.desc()).limit(1))
+        d = json.loads(row.detail)
+        assert d["reason_len"] == len(ok["reason"]) and ok["reason"] not in row.detail   # 红线 4：只记长度
+    assert c.post(f"/api/kb/health/trial/{ref}", json={**ok, "decision": "dismiss"}).status_code == 404
     assert all(x["ref_id"] != ref for x in c.get("/api/kb/health/trial").json()["cards"])
     assert rc.load_rules() == before                                         # 批准也不自动改阈值
 

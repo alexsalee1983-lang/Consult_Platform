@@ -72,6 +72,7 @@ class TaskOut(BaseModel):
     card: list[CardItem] = []  # 知识任务卡固定 5 项
     count: int = 1             # 五期 A93：同批次知识待办聚合，一张卡代表几条
     batch: str = ""
+    refs: list[int] = []       # 六期 A173：这张卡代表的各条 ref_id（单条卡即自身）
     overdue: bool = False      # 六期 F2：已超时提醒或过了截止日（驾驶舱“本项目待办 · 逾期”）
     part: int = 0              # 六期 F2（F31）：超 15 分钟的聚合卡拆份，第几份
 
@@ -145,6 +146,7 @@ def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) 
                      action=t.action, impact_text=t.impact_text, minutes=t.minutes, layer=t.layer, group=t.group,
                      domain=t.domain, priority=t.priority, know_type=t.know_type,
                      card=[CardItem(**x) for x in t.card()], count=t.count, batch=t.batch,
+                     refs=list(t.refs) or [t.ref_id],
                      overdue=t.overdue_on(today), part=t.part) for t in s["tasks"]]
     return MyTasksOut(quota=s["quota"], folded=s["folded"], weights=s["weights"],
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
@@ -170,7 +172,7 @@ class LocateOut(BaseModel):
     title: str
 
 
-@router.get("/locate", response_model=LocateOut, dependencies=[Depends(require_any(*BUSINESS_ROLES, SYS_ADMIN))])
+@router.get("/locate", response_model=LocateOut)
 def locate(kind: str = Query(max_length=32), ref_id: int = Query(ge=0), db: Session = Depends(get_db)) -> LocateOut:
     return LocateOut(**mt.locate(db, kind, ref_id))
 

@@ -8,6 +8,7 @@ from sqlalchemy.exc import DataError
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
                   tasks, kb, kb_batches, kb_feedback, kb_items, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
 from .api import panorama   # 四期 A25①
+from .api import settings_rules   # 六期 C2
 from .api import survey_prep as survey_prep_api   # 六期 A105
 from .api import agent_activity   # 四期 A29
 from .api import revision_mining as revision_mining_api   # 三期 F4
@@ -36,6 +37,7 @@ from .api import consultant_aids   # 四期 A32
 from .api import contract_checks as contract_checks_api   # 四期 A40
 from .api import acceptance_check as acceptance_check_api   # 六期 A119
 from .api import client_docs as client_docs_api   # 四期 A42
+from .api import doc_templates as doc_templates_api   # 六期 A168 公司模板审批与客户模板
 from .api import comments as comments_api   # 五期 A22
 from .api import disposal as disposal_api   # 六期 A120
 from .core import audit as core_audit
@@ -130,6 +132,7 @@ app.include_router(quality_incidents.router)
 app.include_router(agent_md_api.router)
 app.include_router(kb_sources.router)
 app.include_router(tasks.router)
+app.include_router(settings_rules.router)
 app.include_router(expert_bench.router)
 app.include_router(survey.router)
 app.include_router(survey_prep_api.router)
@@ -153,5 +156,6 @@ app.include_router(component_return.router)
 app.include_router(contract_checks_api.router)
 app.include_router(acceptance_check_api.router)
 app.include_router(client_docs_api.router)
+app.include_router(doc_templates_api.router)
 app.include_router(comments_api.router)
 app.include_router(disposal_api.router)

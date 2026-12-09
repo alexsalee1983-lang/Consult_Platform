@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, DELETION_KIND, DELETION_STATUS, FLOWBACK, RETENTION } from "../api.js";
-import { useAuth } from "../auth.jsx";
-
-const today = () => new Date().toLocaleDateString("sv-SE");   // YYYY-MM-DD（本地日期）
+import RelLink from "./RelLink.jsx";
+import { hasRole, useAuth } from "../auth.jsx";
+import { localDay as today } from "../localDate.js";   // YYYY-MM-DD（本地日期，六期 A151 与客户确认同口径）
 
 // 项目驾驶舱里的“验收与保留期”：成员都能看；项目经理登记或更正验收日和保留期
 export default function Retention({ p, onChange }) {
@@ -70,12 +70,14 @@ export default function Retention({ p, onChange }) {
     <section className="pnl pad" aria-label="验收与保留期">
       <div className="sb"><h2 className="h2">验收与保留期</h2><span className={`chip ${st.cls}`}>{st.label}</span></div>
       {p.accepted_on ? (
-        <div className="sub" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div className="sub col g4">
           <span>验收日 {p.accepted_on} · 保留 {p.retention_months} 个月</span>
           <span>到期日 <span className="mono">{p.deletion_due_on}</span>
             {left > 0 ? ` · 还有 ${left} 天` : left === 0 ? " · 今天到期" : ` · 已过期 ${-left} 天`}</span>
-          {p.retention_state === "due_soon" && <span style={{ color: "var(--amber)" }}>30 天内到期：{prepare}到期后由咨询业务负责人确认删除项目资料。</span>}
-          {p.retention_state === "due" && <span className="err">已到期：待咨询业务负责人确认删除项目资料并形成删除记录。</span>}
+          {p.retention_state === "due_soon" && <span style={{ color: "var(--amber)" }}>30 天内到期：{prepare}到期后由咨询业务负责人确认删除项目资料。
+            {" "}<RelLink to={`/project/${encodeURIComponent(p.code)}/output`}>去输出页导出交付件</RelLink></span>}
+          {p.retention_state === "due" && <span className="err">已到期：待咨询业务负责人确认删除项目资料并形成删除记录。
+            {hasRole(user, "project_lead") && <>{" "}<RelLink to="/deletions">去确认删除</RelLink></>}</span>}
         </div>
       ) : (
         <div className="sub">项目验收后登记验收日，平台按保留期（默认 6 个月）计算到期日，到期前 30 天提醒。</div>
@@ -87,7 +89,7 @@ export default function Retention({ p, onChange }) {
       {dels.map((d) => {
         const st = DELETION_STATUS[d.status] || DELETION_STATUS.pending;
         return (
-          <div key={d.id} className="sub row" style={{ flexWrap: "wrap" }}>
+          <div key={d.id} className="sub row wrap">
             <span className={`chip ${st.cls}`}>删除 · {st.label}</span>
             <span>{DELETION_KIND[d.kind]}{d.request_ref ? `（${d.request_ref}）` : ""} · 应完成 {d.due_by}</span>
             {d.overdue && <span className="chip c-r">已逾期</span>}
@@ -105,7 +107,7 @@ export default function Retention({ p, onChange }) {
         </div>
       )}
       {isManager && early && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <div className="sub">收到客户书面要求后登记，咨询业务负责人确认后删除，10 个工作日内完成。已签署的交付件也会删除。</div>
           <label className="sub">书面要求文号（不写客户名称）
             <input className="inp" maxLength={64} value={ref} onChange={(e) => setRef(e.target.value)} />
@@ -122,7 +124,7 @@ export default function Retention({ p, onChange }) {
       )}
       {error && !open && <div className="err" role="alert">{error}</div>}
       {isManager && open && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <label className="sub">验收日
             <input className="inp" type="date" max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
