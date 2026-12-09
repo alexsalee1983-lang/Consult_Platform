@@ -267,6 +267,16 @@ export const api = {
   fieldMatrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/field-matrix`),
   patchProject: (code, changes) =>
     request(`/api/projects/${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  // 六期 A167：客户关键人；签回过的人不删不改名只标离任 / 换人，授权书签字人姓名只经变更登记改
+  keyPersons: (code) => request(`/api/projects/${encodeURIComponent(code)}/key-persons`),
+  addKeyPerson: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/key-persons`, { method: "POST", body: JSON.stringify(body) }),
+  editKeyPerson: (code, id, changes) =>
+    request(`/api/projects/${encodeURIComponent(code)}/key-persons/${id}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  deleteKeyPerson: (code, id) =>
+    request(`/api/projects/${encodeURIComponent(code)}/key-persons/${id}`, { method: "DELETE" }),
+  leaveKeyPerson: (code, id, replacement = null) => request(`/api/projects/${encodeURIComponent(code)}/key-persons/${id}/leave`,
+    { method: "POST", body: JSON.stringify(replacement ? { replacement } : {}) }),
   // 项目成员（项目经理可调整）与用户目录
   members: (code) => request(`/api/projects/${encodeURIComponent(code)}/members`),
   putMember: (code, username, project_role) =>
@@ -464,7 +474,11 @@ export const api = {
     request(`/api/admin/users/${encodeURIComponent(username)}/${action}`, { method: "POST" }),
   // ---- 知识服务 ----
   kbMeta: () => request("/api/kb/meta"),
-  kbStats: () => request("/api/kb/stats"),
+  // 六期 A141 知识全景（替代 kbStats 库存统计、kbUsage 使用统计）：qs 由 kbPanorama.js panoramaQuery 生成
+  kbPanorama: (qs = "") => request(`/api/kb/panorama?${qs}`),
+  kbPanoramaDomain: (key, qs = "") => request(`/api/kb/panorama/domains/${encodeURIComponent(key)}?${qs}`),
+  kbPanoramaControl: (cid) => request(`/api/kb/panorama/controls/${encodeURIComponent(cid)}`),
+  kbPanoramaFind: (q) => request(`/api/kb/panorama/find?${new URLSearchParams({ q })}`),
   kbBatches: () => request("/api/kb/batches"),
   kbBatchSources: () => request("/api/kb/batches/sources"),
   kbBatchStart: (body) => request("/api/kb/batches", { method: "POST", body: JSON.stringify(body) }),
@@ -495,7 +509,6 @@ export const api = {
   kbFeedback: (code, target) => request(`/api/projects/${encodeURIComponent(code)}/kb-feedback?${new URLSearchParams(target)}`),
   sendKbFeedback: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/kb-feedback`, { method: "POST", body: JSON.stringify(body) }),
-  kbUsage: (days = 90) => request(`/api/kb-usage?days=${days}`),
   // 六期 A96：opts.client 平台外项目客户代号，opts.gap “补这个”的缺口编号
   kbUpload: (file, opts = {}, onProgress) => {
     const fd = new FormData();
@@ -543,7 +556,6 @@ export const api = {
     return request(`/api/kb/sources/manual-queue/${encodeURIComponent(gapId)}/upload`, { method: "POST", body: fd });
   },
   kbSample: (versionId, decision, comment = "") => request(`/api/kb/versions/${versionId}/sample`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
-  kbDue: (days = 30) => request(`/api/kb/review-due?days=${days}`),
   kbSearch: (params) => request(`/api/kb/search?${new URLSearchParams(Object.entries(params).filter(([, v]) => v))}`),
   // 来源登记表（三期 B16）：列表、登记、状态流转、事件记录
   kbSources: (status = "") => request(`/api/kb/sources${status ? `?status=${encodeURIComponent(status)}` : ""}`),
@@ -567,6 +579,14 @@ export const api = {
     request("/api/kb/poison/report", { method: "POST", body: JSON.stringify({ doc_id: docId, note }) }),
   kbCorroborate: (versionId) => request(`/api/kb/poison/versions/${versionId}/corroborate`, { method: "POST" }),
   extractionQuestions: () => request("/api/extraction/questions"),
+  // 六期 B49：补经验一句话问题（我的任务里作答）与萃取访谈（受访人、知识专家）
+  askNowQuestion: (id) => request(`/api/ask-now/${id}`),
+  askNowAnswer: (id, choice) => request(`/api/ask-now/${id}/answer`, { method: "POST", body: JSON.stringify({ choice }) }),
+  interview: (id) => request(`/api/interviews/${id}`),
+  interviewTranscript: (id, text) =>
+    request(`/api/interviews/${id}/transcript`, { method: "POST", body: JSON.stringify({ text }) }),
+  extractionInterviewConfirm: (id) => request(`/api/interviews/${id}/confirm`, { method: "POST" }),
+  interviewReturn: (id) => request(`/api/interviews/${id}/return`, { method: "POST" }),
   extractionAnswer: (id, body) =>
     request(`/api/extraction/questions/${id}/answer`, { method: "POST", body: JSON.stringify({ body }) }),
   extractionSkip: (id) => request(`/api/extraction/questions/${id}/skip`, { method: "POST" }),
@@ -590,6 +610,9 @@ export const api = {
   putSection: (code, dcode, seq, body, note, base_version, assist_inserted = []) =>
     request(`${dpath(code, dcode)}/sections/${seq}`, { method: "PUT", body: JSON.stringify({ body, note, base_version, assist_inserted }) }),
   kbWritable: (code, dcode) => request(`${dpath(code, dcode)}/kb-writable`),   // 六期 A90
+  kbSlots: (code, dcode, seq) => request(`${dpath(code, dcode)}/sections/${seq}/kb-slots`),   // 六期 B48①
+  kbSlotGap: (code, dcode, seq, slot) =>
+    request(`${dpath(code, dcode)}/sections/${seq}/kb-slots/${encodeURIComponent(slot)}/gap`, { method: "POST" }),
   kbLine: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-line`),   // 六期 A91
   kbPrecheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck`),   // 六期 A101
   kbPrecheckFill: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/fill`, { method: "POST" }),

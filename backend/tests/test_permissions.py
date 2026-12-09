@@ -101,6 +101,10 @@ MATRIX = [
     # 六期 A167：按字段可改矩阵，成员可看、非成员 404；立项后只读的字段项目经理改也 409（经变更登记）
     (("GET", "/api/projects/BANK-A/field-matrix", None), (200, 404, 403, 403, 403)),
     (("PATCH", "/api/projects/BANK-A", {"tier": "strict"}), (409, 404, 403, 403, 403)),
+    # 六期 A167：客户关键人成员可看；member 是 BANK-A 项目经理，空姓名 422（不改 BANK-A）；非成员 404
+    (("GET", "/api/projects/BANK-A/key-persons", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/key-persons", {"name": " "}), (422, 404, 403, 403, 403)),
+    (("PATCH", "/api/projects/BANK-A/key-persons/999999", {"role": "x"}), (404, 404, 403, 403, 403)),
     # 网页立项（二期 A3）：要咨询业务负责人角色，顾问（含项目经理）403
     (("GET", "/api/catalog/products", None),            (200, 200, 403, 403, 403)),
     (("POST", "/api/projects", {"code": "QA-MTX", "tier": "standard", "product": "SOC", "industry": "其他"}),
@@ -347,6 +351,13 @@ MATRIX = [
     (("POST", "/api/extraction/questions/1/answer", {"body": "x"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/extraction/questions/1/skip", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/extraction/questions/1/endorse", None), (403, 403, 403, 403, 403)),   # 五期 B46
+    # 六期 B49 当下一问与萃取访谈：业务角色可用、只看本人的（开关默认关：pending 返回空，其余 404），非业务角色 403
+    (("GET", "/api/ask-now/999999", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/ask-now/999999/answer", {"choice": 0}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/interviews/999999", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/interviews/999999/transcript", {"text": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/interviews/999999/confirm", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/interviews/999999/return", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/export?format=pptx", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/deliverables/D2/outline", OUTLINE), (404, 404, 403, 403, 403)),
     # 四期 A14 D1/D2 表单：成员可看；空表提交 422（必填未填，不写入）；非成员 404
@@ -527,6 +538,8 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/kb-precheck", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/kb-precheck/fill", None), (404, 404, 403, 403, 403)),   # 写只给项目经理（403 在 test_kb_precheck）
     (("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable", None), (200, 404, 403, 403, 403)),  # 六期 A90
+    (("GET", "/api/projects/GRID-B/deliverables/D7/sections/1/kb-slots", None), (404, 404, 403, 403, 403)),  # 六期 B48①：只给项目成员
+    (("POST", "/api/projects/GRID-B/deliverables/D7/sections/1/kb-slots/S1/gap", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/assessment", None), (200, 404, 403, 403, 403)),        # A10：只给项目成员
     (("GET", "/api/projects/GRID-B/assessment", None), (404, 404, 403, 403, 403)),
     # 四期 A27：阶段、阶段包、本周简报只给项目成员
@@ -547,6 +560,11 @@ MATRIX = [
     (("POST", "/api/kb/sources/alarms/999999/resolve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/meta", None),                     (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/stats", None),                    (200, 200, 403, 403, 403)),   # A52 知识健康：业务角色只读，明细只给知识专家、知识管理员
+    # 六期 A141 知识全景：全部业务角色只读；未挂载数只给负责人、专家、管理员（字段级，在 test_kb_panorama 里测）
+    (("GET", "/api/kb/panorama", None),                 (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/panorama/domains/GOV", None),     (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/panorama/controls/SOC.ORG.01", None), (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/panorama/find?q=SOC", None),      (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/overview", None),          (200, 200, 403, 403, 403)),   # 六期 A170（54-v4）：全体业务角色只读
     (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/discovery", None),         (403, 403, 403, 403, 403)),   # 六期 B72：知识管理员、知识专家
@@ -686,6 +704,16 @@ def test_non_member_cannot_resolve_confirmation(clients):
     bank_conf = next(c for c in clients["member"].get("/api/confirmations").json() if c["project_code"] == "BANK-A")
     r = clients["outsider"].post(f"/api/confirmations/{bank_conf['id']}/resolve", json={"resolution": "x"})
     assert r.status_code == 404
+
+
+def test_allowed_actions_only_after_visibility(clients):
+    """六期 F1：项目经理在详情里拿到 manage；非成员仍 404，看不到 allowed_actions，不泄露对象是否存在。"""
+    d = clients["member"].get("/api/projects/BANK-A").json()
+    assert d["allowed_actions"] == ["manage"]
+    assert all("allowed_actions" in c for c in d["confirmations"])
+    r = clients["outsider"].get("/api/projects/BANK-A")
+    assert r.status_code == 404 and "allowed_actions" not in r.text
+    assert all(c["project_code"] != "BANK-A" for c in clients["outsider"].get("/api/confirmations").json())
 
 
 # ---- 三权分立 ----

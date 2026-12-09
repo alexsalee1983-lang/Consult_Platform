@@ -1,0 +1,102 @@
+// 项目左栏工序树（六期 A127，示意 47 v1.2；负责人 12-08 按示意 54 v4 刷新）：交付链四环节换成会议节点 n0 立项 … n5 结项，每个节点下子项（≤4 字），
+// 另有“项目管理”组（跨节点汇总）。纯函数，便于 node --test；灯只由已有数据算（GET /api/projects/{code}、.../panorama、
+// 驾驶舱待办），不写死。各子项的独立页面由 A128 起陆续上线，这里先定路由段。
+
+// 节点：[id, 名称, 子项[[路由段, 名称]]]。按档位三套（轻量 / 标准 / 深度），后端没有档位字段时用标准档。
+const STD = [
+  ["n0", "立项", [["p0-contract", "合同"], ["p0-team", "团队"], ["p0-kb", "预检"]]],
+  ["n1", "启动会", [["n1-mat", "材料"], ["n1-meet", "会议"]]],
+  ["n2", "现场访谈", [["n2-prep", "准备"], ["n2-run", "现场"], ["n2-back", "回收"]]],
+  ["n3", "中期汇报", [["n3-facts", "事实"], ["n3-report", "报告"], ["n3-slides", "材料"], ["n3-meet", "会议"]]],
+  ["n4", "方案评审", [["n4-plan", "方案与制度"], ["n4-slides", "材料"], ["n4-meet", "会议"]]],
+  ["n5", "结项汇报", [["n5-slides", "材料"], ["n5-meet", "会议"], ["n5-close", "收尾"]]],
+];
+const LITE = [
+  ...STD.slice(0, 3),
+  ["n5", "结项汇报", [["n3-facts", "事实"], ["n3-report", "报告"], ["n5-slides", "材料"], ["n5-meet", "会议"], ["n5-close", "收尾"]]],
+];
+const DEEP = STD.map(([id, name, kids]) => [id, name, id === "n2" ? [...kids.slice(0, 2), ["n2-verify", "验证"], kids[2]] : kids]);
+DEEP.splice(4, 0, ["n3m", "月度例会", [["mm", "例会"]]]);
+export const NODES = { lite: LITE, std: STD, deep: DEEP };
+export const nodesOf = (depth) => NODES[depth] || STD;
+
+// 项目管理组（示意 54 v4）：左栏只两项——“交付管理”（一页四页签）+“交付设置”（另一页）
+export const MANAGE = [["docs", "交付管理"], ["settings", "交付设置"]];
+export const DM_TABS = [["docs", "交付件"], ["plan", "计划与人日"], ["change", "变更"], ["exc", "异常处理"]];
+// 当前路由段归项目管理的哪一项（左栏高亮）；不属于项目管理为空
+export const manageOf = (seg) => (DM_TABS.some(([s]) => s === seg) ? "docs" : seg === "settings" ? "settings" : "");
+// 结项汇报 › 收尾：一个对象四步，处置最后做（去标识候选要先从资料里取）
+export const CLOSE_STEPS = [["accept", "验收"], ["retro", "复盘"], ["archive", "归档"], ["dispose", "处置"]];
+
+// 灯：ok 完成 / b 进行 / y 等我 / r 逾期或阻断 / g 未就绪 / x 本项目不做；同色还靠形状区分（theme.css .l-*）
+export const LIGHTS = [["ok", "完成"], ["b", "进行"], ["y", "等我"], ["r", "逾期或阻断"], ["g", "未就绪"], ["x", "本项目不做"]];
+const ORD = { x: -1, ok: 0, g: 1, b: 2, y: 3, r: 4 };
+
+// 节点对应的关口（panorama.columns 次序：启动、调研、分析、设计、验收）；n0 立项在建项时就已完成
+const GATE = { n1: 0, n2: 1, n3: 2, n3m: 2, n4: 3, n5: 4 };
+// 驾驶舱待办的环节（cockpitTodos 的 seg）落到哪个子项
+const SEG_STEP = { requirements: "n1-meet", input: "n2-prep", analysis: "n3-facts", output: "n3-report" };
+
+// 旧路由（四期交付链）→ 新路由段；旧链接（任务箱、通知里存的）照样能打开
+export const LEGACY = { kickoff: "n1-mat", requirements: "n1-meet", input: "n2-prep", analysis: "n3-facts", output: "docs", pm: "plan" };
+
+// 子项关联的交付件（内部编号，只用来取状态，界面不显示；吸收 PR #929 A99 的节点状态推导）
+const STEP_DELIV = { "n1-mat": ["D1"], "n2-prep": ["D2"], "n3-facts": ["D3"], "n3-report": ["D4"], "n4-plan": ["D5", "D6", "D7"], "n5-slides": ["D8"] };
+
+// 交付件推导（没有关联交付件时返回 null，走关口）：产品没有 → 本项目不做；全签 → 完成；全景阻断 → 阻断；
+// 有待签署 → 等我；起草中或关口已过仍未签 → 进行
+function delivLight(seg, p, blk, gate) {
+  const codes = STEP_DELIV[seg];
+  if (!codes || !p?.deliverables) return null;
+  const mine = p.deliverables.filter((d) => codes.includes(d.code) && !d.dropped);
+  if (!mine.length) return "x";
+  if (mine.every((d) => d.status === "signed")) return "ok";
+  if (mine.some((d) => blk.has(d.code))) return "r";
+  if (mine.some((d) => d.status === "review")) return "y";
+  if (gate === "done" || mine.some((d) => d.status === "drafting")) return "b";
+  return null;
+}
+
+// 每个子项的灯：有我的待办 → 等我；有关联交付件按交付件推导；其余所在关口已过 → 完成、当前关口 → 进行、未到 → 未就绪
+// （逾期待后端给到期日后接）
+export function stepLights(p, pano, items, depth) {
+  const cols = pano?.columns || [];
+  const todo = new Set((items || []).map((t) => SEG_STEP[t.seg]).filter(Boolean));
+  const blk = new Set((pano?.nodes || []).filter((x) => x.type === "deliverable" && x.status === "blk").map((x) => x.id.slice("deliv:".length)));
+  const out = {};
+  for (const [id, , kids] of nodesOf(depth)) {
+    const c = id === "n0" ? { status: p ? "done" : "" } : cols[GATE[id]];
+    for (const [seg] of kids) {
+      const d = delivLight(seg, p, blk, c?.status);
+      out[seg] = todo.has(seg) ? "y" : d || (c?.status === "done" ? "ok" : c?.status === "cur" ? "b" : "g");   // 有事等我先亮“等我”
+    }
+  }
+  return out;
+}
+
+// 节点灯：子项里最要紧的那个（本项目不做的不算）；全未就绪为未就绪，全不做为不做
+export function worst(lights) {
+  const ls = lights.filter((l) => l !== "x");
+  if (!ls.length) return lights.length ? "x" : "g";
+  if (ls.every((l) => l === "g")) return "g";
+  return ls.reduce((w, l) => (ORD[l] > ORD[w] ? l : w), "ok");
+}
+
+// 当前路径落在哪个节点（展开它）；交付件工作台算在“项目管理 › 交付件”
+export function locate(pathname, depth) {
+  const seg = pathname.split("/")[3] || "";
+  const s = LEGACY[seg] || (seg === "deliverables" ? "docs" : seg);
+  const node = nodesOf(depth).find(([, , kids]) => kids.some(([k]) => k === s));
+  return { seg: s, node: node?.[0] || "" };
+}
+
+// 页面标签（面包屑、顾问对话的当前页）：节点 › 子项，或 交付管理 › 页签、交付设置；项目首页叫“驾驶舱”
+export function stepName(seg, depth, sep = " › ") {
+  for (const [, name, kids] of nodesOf(depth)) {
+    const k = kids.find(([s]) => s === seg);
+    if (k) return `${name}${sep}${k[1]}`;
+  }
+  const t = DM_TABS.find(([s]) => s === seg);
+  if (t) return `交付管理${sep}${t[1]}`;
+  return seg === "settings" ? "交付设置" : "";
+}

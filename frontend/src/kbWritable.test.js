@@ -1,7 +1,7 @@
 // 六期 A90、A91：知识可写标识的显示口径
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { kbLineLink, kbLineRate, kbLineText, precheckPending, precheckText, sectionMark, tradeoffText } from "./kbWritable.js";
+import { kbLineLink, kbLineRate, kbLineText, precheckPending, precheckText, sectionMark, tradeoffText, SLOT_MARK, slotRows, slotSummary, tocDot } from "./kbWritable.js";
 
 const view = { product: "SOC", sections: [
   { seq: 1, status: "blocked", slots: [{ slot: "d4-basis", layer: "依据", state: "missing", reasons: ["没有"] }], weak_refs: [] },
@@ -49,6 +49,42 @@ test("A101 知识预检回显：未推入、已推入、已补齐", () => {
   assert.equal(precheckText(done), "补齐：2/2 项已推入导入计划，1 项已补齐 · 需在 2027-03-01 前");
   assert.equal(precheckPending(done), false);
   assert.equal(precheckText({ defined: false, gaps: [] }), "");
+});
+
+// 六期 B48①：编辑器侧栏本章槽位三态 + 原因（一色一义，v4 定稿）与“缺口转知识任务”
+test("槽位三态：一色一义，差的在前，按钮只给可转且未转的", () => {
+  const v = { status: "blocked", counts: { ok: 1, weak: 2, blocked: 2 }, slots: [
+    { slot: "a", title: "日志依据", layer: "依据", state: "blocked", label: "不能写", reasons: ["没有"], can_push: true, task: "pending", note: "" },
+    { slot: "b", title: "b", layer: "依据", state: "blocked", label: "不能写", reasons: ["没有", "找不到"], can_push: false, task: "pending", note: "依据缺映射" },
+    { slot: "c", title: "c", layer: "方法", state: "weak", label: "勉强", reasons: ["不可信"], can_push: true, task: "open", task_label: "补齐中" },
+    { slot: "d", title: "d", layer: "方法", state: "weak", label: "勉强", reasons: ["没有"], can_push: true, task: "closed", task_label: "已补齐" },
+    { slot: "e", title: "e", layer: "方法", state: "ok", label: "可写", reasons: [], can_push: false, task: "pending" },
+  ] };
+  assert.deepEqual(Object.keys(SLOT_MARK), ["ok", "weak", "blocked"]);
+  assert.ok(Object.values(SLOT_MARK).every((m) => m.bg.startsWith("var(--")));        // 只用令牌
+  assert.equal(new Set(Object.values(SLOT_MARK).map((m) => m.bg)).size, 3);           // 一色一义
+  const rows = slotRows(v);
+  assert.deepEqual(rows.map((r) => r.slot), ["a", "b", "c", "d"]);                    // 可写不列
+  assert.deepEqual(rows.map((r) => r.action), ["push", "note", "open", "closed"]);
+  assert.equal(rows[1].why, "依据 · 没有、找不到");
+  assert.equal(slotSummary(v), "可写 1 · 勉强 2 · 不能写 2");
+  assert.equal(slotSummary({ status: "grey", counts: {}, slots: [] }), "本章需求未定义，不计缺口");
+  assert.deepEqual(slotRows(null), []);
+});
+
+test("目录每章一个小点：三态同色，灰章需求未定义不带原因", () => {
+  const kbw = { sections: [
+    { seq: 1, status: "blocked", slots: [{ reasons: ["没有"] }, { reasons: ["没有", "过时"] }] },
+    { seq: 2, status: "weak", slots: [{ reasons: ["不可信"] }] },
+    { seq: 3, status: "writable", slots: [] },
+    { seq: 4, status: "grey", slots: [{ reasons: ["没有"] }] },
+  ] };
+  assert.deepEqual(tocDot(kbw, 1), { bg: "var(--crim)", cls: "kbm-blocked", title: "知识：不能写（没有、过时）" });
+  assert.deepEqual(tocDot(kbw, 2), { bg: "var(--amber)", cls: "kbm-weak", title: "知识：勉强（不可信）" });
+  assert.deepEqual(tocDot(kbw, 3), { bg: "var(--ok)", cls: "kbm-ok", title: "知识：可写" });
+  assert.deepEqual(tocDot(kbw, 4), { bg: "var(--tx3)", cls: "kbm-grey", title: "知识：需求未定义" });
+  assert.equal(tocDot(kbw, 9), null);
+  assert.equal(tocDot(null, 1), null);
 });
 
 test("B48② 取舍卡：可写率、不能写章数、预计补齐日期与是否晚于需要日期", () => {

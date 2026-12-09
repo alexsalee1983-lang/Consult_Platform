@@ -50,3 +50,10 @@ test("推翻推荐须写理由；选推荐直接提交", async () => {
   await act(async () => btn(c, "采纳 A").click());
   expect(stub.resolve).toHaveBeenLastCalledWith(7, { choice: "A", resolution: "" });
 });
+
+test("六期 F1：owner=manager 的卡对非项目经理只读，不出选项按钮", async () => {
+  const c = await render(<ConfirmCard c={{ ...CARD, allowed_actions: [], blocked_reason: "定制项审批只有本项目项目经理能处理" }} />);
+  expect(btn(c, "采纳")).toBeUndefined();
+  expect(btn(c, "我来改写")).toBeUndefined();
+  expect(c.textContent).toContain("项目经理");
+});

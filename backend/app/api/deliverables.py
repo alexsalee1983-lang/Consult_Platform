@@ -42,7 +42,7 @@ from ..project import outward
 from ..project import outputs as outputs_svc
 from ..project import provenance
 from ..project import forms as forms_svc
-from ..project import contract_checks, intake, kb_impact, kb_precheck, kb_writable, loops
+from ..project import contract_checks, intake, kb_draft_gap, kb_impact, kb_precheck, kb_writable, loops
 from ..products import config as product_config
 from ..services import quality_incidents
 
@@ -248,6 +248,30 @@ def deliverable_kb_writable(code: str, dcode: str, db: Session = Depends(get_db)
     """六期 A90：各章知识三态（可写 / 把握不大 / ⛔不能写）与把握不大的引用。"""
     p, d = _load(db, code, dcode, user)
     return kb_writable.deliverable_view(db, p, d)
+
+
+@router.get("/{code}/deliverables/{dcode}/sections/{seq}/kb-slots")
+def section_kb_slots(code: str, dcode: str, seq: int, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    """六期 B48①：本章槽位三态（可写 / 勉强 / 不能写 + 原因，读 B70 对账）与是否已转知识任务（项目成员）。"""
+    p, d = _load(db, code, dcode, user)
+    try:
+        return kb_draft_gap.view(db, p, d, seq)
+    except svc.DeliverableError as e:
+        _raise(e)
+
+
+@router.post("/{code}/deliverables/{dcode}/sections/{seq}/kb-slots/{slot}/gap")
+def section_kb_slot_gap(code: str, dcode: str, seq: int, slot: str, db: Session = Depends(get_db),
+                        user: User = Depends(current_user)) -> dict:
+    """六期 B48①：缺槽一键转成知识任务——写进缺口池（写稿缺槽），同一项目同一槽位去重；只写缺口池，不写知识库。"""
+    p, d = _load(db, code, dcode, user)
+    try:
+        return kb_draft_gap.push(db, p, d, seq, slot, user)
+    except svc.DeliverableError as e:
+        _raise(e)
+    except kb_draft_gap.DraftGapError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 @router.get("/{code}/deliverables/{dcode}", response_model=DeliverableDetail)

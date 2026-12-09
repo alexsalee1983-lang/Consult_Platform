@@ -7,7 +7,7 @@
 
 后端按字段校验：PATCH /api/projects/{code} 只收 edit 字段；change / locked 字段一律 409 并指向变更登记册，
 审计只记字段名，不记取值。已开会议的追加更正在 meetings.correct()（POST .../meetings/{mid}/corrections）；
-客户关键人需要新表，等迁移号预分配后另做（见 issue #984）。
+客户关键人在 key_persons.py（/api/projects/{code}/key-persons，迁移 0091）。
 """
 from dataclasses import dataclass
 
@@ -18,6 +18,7 @@ from ..core import audit
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import Meeting, Project, User
 from ..services import guard
+from . import key_persons as kp
 from . import meetings as mt
 
 EDIT, CHANGE, LOCKED = "edit", "change", "locked"
@@ -36,6 +37,8 @@ class Field:
 
 FIELDS: tuple[Field, ...] = (
     Field("members", "团队成员", EDIT, "可增减，在本页“项目成员”调整；移出的人未完成的任务转给项目经理"),
+    Field("key_persons", "客户关键人", EDIT, "可新增，联系方式和角色可改；已出现在签回文件里的人不能删、不能改名，"
+          "只能标离任 / 换人；授权书签字人只能经变更登记改"),
     Field("next_milestone", "下一里程碑", EDIT, "项目经理可直接改，改动留痕"),
     Field("code", "项目代号", CHANGE, "立项后只读，只能经变更登记改"),
     Field("client", "客户名", CHANGE, "立项后只读，只能经变更登记改"),
@@ -70,7 +73,7 @@ def _current(db: Session, p: Project) -> dict[str, str]:
         "scope": f"{p.service} · 交付件 {len(p.deliverables)} 项", "contract": "见合同与变更登记册",
         "next_milestone": p.next_milestone or "—",
         "meetings": f"未开 {rows.get('open', 0)} · 已开 {rows.get('confirmed', 0)}",
-        "members": "见下方项目成员", "signed": "见交付件与外发登记",
+        "members": "见下方项目成员", "key_persons": kp.summary(db, p), "signed": "见交付件与外发登记",
     }
 
 

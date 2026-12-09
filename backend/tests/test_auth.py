@@ -111,6 +111,11 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/members"),
     ("GET", "/api/projects/BANK-A/field-matrix"),
     ("PATCH", "/api/projects/BANK-A"),
+    ("GET", "/api/projects/BANK-A/key-persons"),
+    ("POST", "/api/projects/BANK-A/key-persons"),
+    ("PATCH", "/api/projects/BANK-A/key-persons/1"),
+    ("DELETE", "/api/projects/BANK-A/key-persons/1"),
+    ("POST", "/api/projects/BANK-A/key-persons/1/leave"),
     ("GET", "/api/projects/BANK-A/evidences"),
     ("GET", "/api/projects/BANK-A/evidences/I-01"),
     ("POST", "/api/projects/BANK-A/documents"),
@@ -191,6 +196,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kb-precheck"),
     ("POST", "/api/projects/BANK-A/kb-precheck/fill"),
     ("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable"),
+    ("GET", "/api/projects/BANK-A/deliverables/D7/sections/1/kb-slots"),                # 六期 B48①
+    ("POST", "/api/projects/BANK-A/deliverables/D7/sections/1/kb-slots/S1/gap"),
     ("GET", "/api/projects/BANK-A/assessment"),
     ("GET", "/api/projects/BANK-A/confirmations"),
     ("PUT", "/api/projects/BANK-A/deliverables/D4/outline"),
@@ -213,6 +220,12 @@ PROTECTED = [
     ("POST", "/api/extraction/questions/1/answer"),
     ("POST", "/api/extraction/questions/1/skip"),
     ("POST", "/api/extraction/questions/1/endorse"),   # 五期 B46
+    ("GET", "/api/ask-now/1"),   # 六期 B49
+    ("POST", "/api/ask-now/1/answer"),
+    ("GET", "/api/interviews/1"),
+    ("POST", "/api/interviews/1/transcript"),
+    ("POST", "/api/interviews/1/confirm"),
+    ("POST", "/api/interviews/1/return"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("PUT", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/assist"),   # 三期 A15 写稿助手
@@ -422,6 +435,10 @@ PROTECTED = [
     ("GET", "/api/kb/meta"),
     ("GET", "/api/kb/versions"),
     ("GET", "/api/kb/stats"),
+    ("GET", "/api/kb/panorama"),                # 六期 A141 知识全景
+    ("GET", "/api/kb/panorama/domains/GOV"),
+    ("GET", "/api/kb/panorama/controls/SOC.ORG.01"),
+    ("GET", "/api/kb/panorama/find?q=SOC"),
     ("GET", "/api/kb/archive/candidates"),       # 六期 B80
     ("GET", "/api/kb/archive"),
     ("POST", "/api/kb/archive"),

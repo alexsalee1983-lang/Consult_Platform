@@ -2,12 +2,12 @@
 // 竖向交付链、D1～D8、调研助手、设置，取代 A25② 的横向五导航；各页复用已有面板组件。
 // 条目上的“⌖ 全景”回全景并带 focus（节点 id 与 GET .../panorama 一致）。调研助手全屏单开（现场用），交付件页挂在“输出”下。
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { Link, Outlet, useLocation, useParams, useSearchParams } from "react-router";
+import { Link, Outlet, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, DELIV_STATUS } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
-import { Loading } from "../components/common.jsx";
+import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import Closeout from "../components/Closeout.jsx";
 import { ClientTemplate } from "../components/CompanyTemplates.jsx";
@@ -17,6 +17,7 @@ import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
 import FieldMatrix from "../components/FieldMatrix.jsx";
+import KeyPersons from "../components/KeyPersons.jsx";
 import PmLine from "../components/PmLine.jsx";
 import PostInterview from "../components/PostInterview.jsx";
 import Retention from "../components/Retention.jsx";
@@ -26,7 +27,9 @@ import Survey from "../components/Survey.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
+import { blockedReason, can } from "../allowed.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
+import { CLOSE_STEPS, DM_TABS, stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
@@ -41,15 +44,26 @@ function DelivCrumb({ code, dcode }) {
   const [params] = useSearchParams();
   const fromTasks = params.get("from") === "tasks";
   const here = `${base(code)}/deliverables/${dcode}${fromTasks ? "?from=tasks" : ""}`;
+  // 六期 A157（CS19）：上一份 / 下一份按项目里交付件的顺序；取不到只是少两个链接，不影响页面（可忽略）
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    let live = true;
+    api.project(code).then((p) => live && setList(p.deliverables.filter((d) => !d.dropped).map((d) => d.code))).catch(() => {});
+    return () => { live = false; };
+  }, [code]);
+  const cur = decodeURIComponent(dcode), i = list.indexOf(cur);
+  const to = (c) => `${base(code)}/deliverables/${encodeURIComponent(c)}`;
   return (
     <nav className="sub" aria-label="面包屑">
       {fromTasks && <><Link to="/my-tasks">我的任务</Link> / <Link to="/my-tasks">签署与确认</Link> / </>}
-      <Link to={base(code)}>{code}</Link> / <Link to={`${base(code)}/output`}>输出</Link> / <Link to={here}>{decodeURIComponent(dcode)}</Link>
+      <Link to={base(code)}>{code}</Link> / <Link to={`${base(code)}/docs`}>交付管理 › 交付件</Link> / <Link to={here}>{delivName(decodeURIComponent(dcode))}</Link>
+      {i > 0 && <> · <Link to={to(list[i - 1])}>上一份</Link></>}
+      {i >= 0 && i < list.length - 1 && <> · <Link to={to(list[i + 1])}>下一份</Link></>}
     </nav>
   );
 }
 
-// 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 输出 / Dx
+// 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 交付管理 › 交付件 / 中文名（六期 A127；示意 54 v4 不显示内部编号）
 export function ProjectLayout() {
   const { code } = useParams();
   const { pathname } = useLocation();
@@ -62,11 +76,10 @@ export function ProjectLayout() {
     setAlone(false);
     api.members(code).then((ms) => {
       if (live) setAlone(ms.length === 1 && ms[0].username === user?.username && ms[0].project_role === "manager");
-    }).catch(() => {});
+    }).catch(() => {});   // 可忽略：只是“待配成员”提示条，取不到就不显示，不影响页面功能和权限
     return () => { live = false; };
   }, [code, user?.username]);
   const onSettings = pathname.endsWith("/settings");
-  const onPm = pathname.endsWith("/pm");
   return (
     <div className="proj-in">
       {alone && !onSettings && (
@@ -74,9 +87,6 @@ export function ProjectLayout() {
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
         </div>
       )}
-      {!onPm && <div className="row" style={{ justifyContent: "flex-end" }}>
-        <Link className="btn sm" to={`${base(code)}/pm`} title="周报、问题与风险、变更单、催收、主计划">交付管理</Link>
-      </div>}
       {dcode && <DelivCrumb code={code} dcode={dcode} />}
       <Outlet />
     </div>
@@ -86,7 +96,7 @@ export function ProjectLayout() {
 function useProject(code) {
   const [p, setP] = useState(null);
   const [error, setError] = useState(null);
-  const load = useCallback(() => { api.project(code).then(setP).catch(setError); }, [code]);
+  const load = useCallback(() => { setError(null); api.project(code).then(setP).catch(setError); }, [code]);
   useEffect(load, [load]);
   return { p, error, load };
 }
@@ -164,16 +174,20 @@ export function InputPage({ code }) {
   const [d2, setD2] = useState(null);
   const [selfevals, setSelfevals] = useState(null);
   const [open, setOpen] = useState(null);         // 第 1 层展开；null = 按状态（已完成收起）
-  const loadEvs = useCallback(() => { api.evidences(code).then(setEvs).catch(() => setEvs([])); }, [code]);
-  const loadIntake = useCallback(() => { api.intake(code).then(setIntake).catch(() => setIntake(null)); }, [code]);
+  const { bad, load: track } = useFails();
+  const loadEvs = useCallback(() => { track("evs", api.evidences(code), setEvs); }, [code, track]);
+  const loadIntake = useCallback(() => { track("intake", api.intake(code), setIntake); }, [code, track]);
+  const loadPacks = useCallback(() => {
+    track("packs", api.surveyPacks(code), setPacks);
+    track("selfevals", api.selfevalPacks(code), setSelfevals);
+  }, [code, track]);
   useEffect(loadEvs, [loadEvs]);
   useEffect(loadIntake, [loadIntake]);
   useEffect(() => {
-    api.surveyPacks(code).then(setPacks).catch(() => setPacks([]));
-    api.d2Pack(code).then(setD2).catch((e) => setD2({ error: e.message }));
-    api.selfevalPacks(code).then(setSelfevals).catch(() => setSelfevals([]));
-  }, [code]);
-  if (!p) return <Loading error={error} />;
+    loadPacks();
+    api.d2Pack(code).then(setD2).catch((e) => setD2({ error: e.message }));   // 失败文案已在“先发布调研包”条里显示
+  }, [code, loadPacks]);
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const strict = p.tier === "strict";
   const { gate, stages } = inputStages({ intake, evs, packs, d2, selfevals, strict });
   const [c, v, s] = stages;
@@ -190,11 +204,14 @@ export function InputPage({ code }) {
   return (
     <>
       {head(p, "输入")}
+      {bad.evs && <LoadFail what="回收记录" onRetry={loadEvs} />}
+      {bad.intake && <LoadFail what="合同与立项资料" onRetry={loadIntake} />}
+      {(bad.packs || bad.selfevals) && <LoadFail what="调研包与场前自评" onRetry={loadPacks} />}
       <CockpitDesk code={p.code} seg="input" counts={inputCounts(stages, gate)}
         records={{ title: "回收记录", n: (evs || []).length, body: (
           <ul className="lst">
             {(evs || []).map((e) => <li key={e.id} className="sb"><span>{e.title || e.filename || `资料 ${e.id}`}</span><span className="sub">{EV_KIND[e.kind] || e.kind}</span></li>)}
-            {(evs || []).length === 0 && <li><EmptyState title="还没有收到资料或纪要">在上方上传资料，或在会议页确认纪要。</EmptyState></li>}
+            {!bad.evs && (evs || []).length === 0 && <li><EmptyState title="还没有收到资料或纪要">在上方上传资料，或在会议页确认纪要。</EmptyState></li>}
           </ul>
         ) }}>
       <nav className="in-flow pnl" aria-label="输入分层">
@@ -218,7 +235,7 @@ export function InputPage({ code }) {
       </nav>
 
       <Stage s={c} aside={<>
-        {clarify > 0 && <div className="row"><Link className="rq-src" to={`${base(p.code)}/requirements#stage-clarify`}>需求 · 待澄清 {clarify} 项 ⤵</Link></div>}
+        {clarify > 0 && <div className="row"><Link className="rq-src" to={`${base(p.code)}/n1-meet#stage-clarify`}>需求 · 待澄清 {clarify} 项 ⤵</Link></div>}
         {folded && (
         <div className="in-stage-sum pnl">
           {!showContract && (
@@ -271,8 +288,8 @@ export function InputPage({ code }) {
 
 // 分析页 = 访谈后补充（六期 A110，有题才显示）+ 专家判断台（五期 A74）+ 方案取舍（六期 A114）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
 export function AnalysisPage({ code }) {
-  const { p, error } = useProject(code);
-  if (!p) return <Loading error={error} />;
+  const { p, error, load } = useProject(code);
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   return (
     <>
       {head(p, "分析")}
@@ -324,7 +341,7 @@ function Src({ to, children }) {
 }
 
 export function RequirementsPage({ code }) {
-  const { p, error } = useProject(code);
+  const { p, error, load } = useProject(code);
   const [intake, setIntake] = useState(null);
   const [cust, setCust] = useState(null);
   const [stale, setStale] = useState({});
@@ -336,16 +353,18 @@ export function RequirementsPage({ code }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
+  const { bad, load: track } = useFails();
   const loadCust = useCallback(() => {
-    api.customizations(code).then((d) => { setCust(d.items); setStale(d.needs_update || {}); }).catch(() => setCust([]));
-    api.changeOrders(code).then((d) => setOrders(d.items)).catch(() => setOrders(null));
-    api.revisionInstructions(code).then(setRevs).catch(() => setRevs(null));
-    api.decisions(code).then((d) => setDecs(d.items)).catch(() => setDecs(null));
-  }, [code]);
-  const loadMinutes = useCallback(() => { api.minutes(code).then(setMinutes).catch(() => setMinutes(null)); }, [code]);
+    track("cust", api.customizations(code), (d) => { setCust(d.items); setStale(d.needs_update || {}); });
+    track("orders", api.changeOrders(code), (d) => setOrders(d.items));
+    track("revs", api.revisionInstructions(code), setRevs);
+    track("decs", api.decisions(code), (d) => setDecs(d.items));
+  }, [code, track]);
+  const loadMinutes = useCallback(() => { track("minutes", api.minutes(code), setMinutes); }, [code, track]);
+  const loadIntake = useCallback(() => { track("intake", api.intake(code), setIntake); }, [code, track]);
   useEffect(loadCust, [loadCust]);
   useEffect(loadMinutes, [loadMinutes]);
-  useEffect(() => { api.intake(code).then(setIntake).catch(() => setIntake(null)); }, [code]);
+  useEffect(loadIntake, [loadIntake]);
   const fields = intake?.card?.status === "checked" ? intake.card.fields : null;
   useEffect(() => {
     if (fields) api.contractCheck(code).then(setCheck).catch((e) => setMsg(e.message));
@@ -356,12 +375,12 @@ export function RequirementsPage({ code }) {
     const t = setTimeout(loadMinutes, 3000);
     return () => clearTimeout(t);
   }, [minutes, loadMinutes]);
-  if (!p) return <Loading error={error} />;
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const questions = fields ? check?.questions || null : null;
   const d1 = p.deliverables.find((d) => d.code === "D1");
   const [s1, s2, s3] = reqStages({ intake, questions, minutes, cust, d1 });
   const r = minutes?.result;
-  const inputLink = `${base(p.code)}/input`;
+  const inputLink = `${base(p.code)}/n2-prep`;
   const run = (fn, ok) => {
     setBusy(true);
     setMsg("");
@@ -395,6 +414,10 @@ export function RequirementsPage({ code }) {
   return (
     <>
       {head(p, "需求")}
+      {bad.cust && <LoadFail what="定制项" onRetry={loadCust} />}
+      {(bad.orders || bad.revs || bad.decs) && <LoadFail what="变更单、修订指令与决定记录" onRetry={loadCust} />}
+      {bad.minutes && <LoadFail what="会议纪要回填" onRetry={loadMinutes} />}
+      {bad.intake && <LoadFail what="合同与立项资料" onRetry={loadIntake} />}
       <CockpitDesk code={p.code} seg="requirements" counts={custCounts(cust, stale, orders, revs)} own={own}
         records={{ title: "决定记录", n: decisions.length, body: (
           <>
@@ -498,13 +521,13 @@ export function RequirementsPage({ code }) {
               {chg.map((o, k) => (
                 <div key={o.id ?? k} className="rq-item"><span><span className="mono sub">{o.code}</span> {o.request}</span>
                   <span className="sub">影响 {(o.affects || []).join("、") || "待定"}{o.schedule ? ` · ${o.schedule}` : ""} · <span className={`chip ${o.status === "effective" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span></span>
-                  {o.id != null && o.status === "draft" && <div className="row">
-                    <button className="btnp" disabled={busy} onClick={() => decide(o, "confirm")}>确认</button>
-                    <button className="btn sm" disabled={busy} onClick={() => decide(o, "reject")}>驳回</button>
-                  </div>}
-                  {o.id != null && o.status === "agreement" && <div className="row">
-                    <button className="btn sm" disabled={busy} onClick={() => decide(o, "agreement_signed")}>补充协议已签</button>
-                  </div>}
+                  {o.id != null && (o.status === "draft" || o.status === "agreement") && (can(o, o.status === "draft" ? "confirm" : "agreement_signed")
+                    ? <div className="row">
+                      {o.status === "draft" && <button className="btnp" disabled={busy} onClick={() => decide(o, "confirm")}>确认</button>}
+                      {o.status === "draft" && <button className="btn sm" disabled={busy} onClick={() => decide(o, "reject")}>驳回</button>}
+                      {o.status === "agreement" && <button className="btn sm" disabled={busy} onClick={() => decide(o, "agreement_signed")}>补充协议已签</button>}
+                    </div>
+                    : <span className="sub" role="note">待项目经理确认 · {blockedReason(o, o.status === "draft" ? "confirm" : "agreement_signed")}</span>)}
                 </div>
               ))}
               {!chg.length && <div className="sub">超出合同范围的需求会起草变更单，由项目经理确认。</div>}
@@ -555,11 +578,13 @@ export function OutputPage({ code }) {
   const { p, error, load } = useProject(code);
   const [out, setOut] = useState(null);
   const [msg, setMsg] = useState("");
-  useEffect(() => { api.outputs(code).then(setOut).catch(() => setOut({ stages: [], closeout: [] })); }, [code]);
+  const { bad, load: track } = useFails();
+  const loadOut = useCallback(() => { track("out", api.outputs(code), setOut); }, [code, track]);
+  useEffect(loadOut, [loadOut]);
   const [gates, setGates] = useState([]);   // 五期 A76：按关口合签
-  const loadGates = useCallback(() => { api.gateSigns(code).then((r) => setGates(r.gates || [])).catch(() => setGates([])); }, [code]);
+  const loadGates = useCallback(() => { track("gates", api.gateSigns(code), (r) => setGates(r.gates || [])); }, [code, track]);
   useEffect(loadGates, [loadGates]);
-  if (!p) return <Loading error={error} />;
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const status = Object.fromEntries(p.deliverables.map((d) => [d.code, d.status]));
   const signed = p.deliverables.filter((d) => d.status === "signed" && !d.dropped);
   const stages = out?.stages?.length ? out.stages
@@ -571,8 +596,10 @@ export function OutputPage({ code }) {
   return (
     <>
       {head(p, "输出")}
+      {bad.out && <LoadFail what="按阶段的交付清单" onRetry={loadOut} />}
+      {bad.gates && <LoadFail what="待签署的关口" onRetry={loadGates} />}
       <CockpitDesk code={p.code} seg="output" counts={outputCounts(p)} gates={gates}
-        onSigned={() => { loadGates(); load(); api.outputs(code).then(setOut).catch(() => {}); notifyTodos(); }}
+        onSigned={() => { loadGates(); load(); loadOut(); notifyTodos(); }}
         records={{ title: "签署记录", n: signed.length, body: (
           <ul className="lst">
             {signed.map((d) => <li key={d.code} className="sb"><span><span className="mono sub">{d.code}</span> {d.title}</span><span className="chip c-g">已冻结</span></li>)}
@@ -623,42 +650,102 @@ export function OutputPage({ code }) {
   );
 }
 
+// 交付管理（示意 54 v4）：一页四页签——交付件 / 计划与人日 / 变更 / 异常处理；各页签沿用原页面，套同一页签条
+export function DmTabs({ code, children }) {
+  const { pathname } = useLocation();
+  const seg = pathname.split("/")[3] || "";
+  return (
+    <>
+      <nav className="tabs" aria-label="交付管理">
+        {DM_TABS.map(([s, label]) => (
+          <Link key={s} to={`${base(code)}/${s}`} className={s === seg ? "on" : undefined} aria-current={s === seg ? "page" : undefined}>{label}</Link>
+        ))}
+      </nav>
+      {children}
+    </>
+  );
+}
+
+// 结项汇报 › 收尾（示意 54 v4）：一个对象四步，验收 → 复盘 → 归档 → 处置（处置最后做：去标识候选要先从资料里取）。
+// 验收对照、签字凭证、复盘在结项清单里，归档与处置在保留期里（原挂在设置页，挪到这里）
+export function ClosePage({ code }) {
+  const { p, error, load } = useProject(code);
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
+  return (
+    <>
+      {head(p, stepName("n5-close", p.depth))}
+      <ol className="row sm" aria-label="收尾顺序" style={{ listStyle: "none", padding: 0, gap: 6 }}>
+        {CLOSE_STEPS.map(([k, label], i) => <li key={k} className="chip">{i > 0 && "→ "}{label}</li>)}
+      </ol>
+      <Closeout p={p} onChange={load} />
+      {can(p, "manage") ? <Retention p={p} onChange={load} /> : (
+        <details className="pnl pad" aria-label="项目经理专属设置">
+          <summary>保留期与删除（项目经理处理）</summary>
+          <div className="sub" role="note">{blockedReason(p, "manage")}</div>
+          <Retention p={p} onChange={load} />
+        </details>
+      )}
+    </>
+  );
+}
+
 export function SettingsPage({ code }) {
   const { p, error, load } = useProject(code);
   const [params] = useSearchParams();
-  if (!p) return <Loading error={error} />;
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   return (
     <>
-      {head(p, "交付设置")}
+      {head(p, can(p, "manage") ? "交付设置" : "成员与结项")}
       {params.get("new") === "1" && (
         <div className="pnl pad" role="status" aria-label="立项后下一步">
           立项完成。下一步：在下面勾选项目成员并添加（立项后团队只在“交付设置 › 团队与转交”维护），然后<Link to={base(p.code)}>回驾驶舱</Link>开始启动包。
         </div>
       )}
       <Members code={p.code} />
+      <KeyPersons code={p.code} />
       <FieldMatrix code={p.code} />
       <ClientTemplate code={p.code} />
-      <Retention p={p} onChange={load} />
-      <Closeout p={p} onChange={load} />
     </>
   );
 }
 
 // 调研助手全屏：不带侧栏和项目导航，现场用
 export function SurveyFull({ code }) {
-  const { p, error } = useProject(code);
-  if (!p) return <div className="full"><Loading error={error} /></div>;
+  const { p, error, load } = useProject(code);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // 六期 A157（CS20）：从访谈计划、交付件进来的回到来源页；直接打开（没有应用内历史）才回现场访谈页
+  const back = (e) => { if (location.key !== "default") { e.preventDefault(); navigate(-1); } };
+  if (!p) return <div className="full"><ProjectLoading code={code} error={error} onRetry={load} /></div>;
   return (
     <div className="full">
-      <div className="sb"><Link className="sub" to={`${base(p.code)}/input`}>← 返回 {p.code} · 输入</Link><span className="cap">{p.service}</span></div>
+      <div className="sb"><Link className="sub" to={`${base(p.code)}/n2-run`} onClick={back}>← 返回 {p.code} · 现场访谈 › 现场</Link><span className="cap">{p.service}</span></div>
       <Survey code={p.code} tier={p.tier} />
     </div>
   );
 }
 
-// 六期 A122：项目管理横线（页头“项目管理”进入）
+// 六期 A122：项目管理横线（六期 A127 起为左栏“项目管理 › 计划”）
 export function PmPage({ code }) {
-  const { p, error } = useProject(code);
-  if (!p) return <Loading error={error} />;
-  return <>{head(p, "交付管理")}<PmLine code={p.code} /></>;
+  const { p, error, load } = useProject(code);
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
+  return <>{head(p, "计划")}<PmLine code={p.code} /></>;
+}
+
+// 六期 A127：工序树里页面还没上线的子项（A128 起陆续替换）。现场子项给调研助手入口（全屏，现场用）
+export function StepPending({ code }) {
+  const { p, error, load } = useProject(code);
+  const { pathname } = useLocation();
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
+  const seg = pathname.split("/")[3] || "";
+  const name = stepName(seg, p.depth) || seg;
+  return (
+    <>
+      {head(p, name)}
+      <div className="pnl pad" role="status" aria-label="待上线">
+        本页随六期后续工作项上线。
+        {seg === "n2-run" && <> 现场访谈先用 <Link to={`${base(p.code)}/survey`}>调研助手 ⤢</Link>。</>}
+      </div>
+    </>
+  );
 }

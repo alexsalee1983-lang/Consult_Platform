@@ -247,7 +247,7 @@ def _close_filled(db: Session, due_ids: set[str], seen: set[str], live: set[str]
     docs = None
     for r in rows:
         kinds = set(r.kinds or {})
-        if kinds == {"business"} and r.gap_key not in live:
+        if kinds and kinds <= {"business", "draft"} and r.gap_key not in live:   # 写稿缺槽（B48）同业务需求由对账关
             done.append((r, "published" if r.gap_key in seen else "dropped"))
         elif kinds == {"external"} and not acq._url_parts(r.gap_key):
             docs = docs if docs is not None else citations._sources(db)

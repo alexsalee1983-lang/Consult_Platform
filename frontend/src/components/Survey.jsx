@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import SelfEval from "./SelfEval.jsx";
+import { LoadFail, useFails } from "./common.jsx";
 import { clampInterval, registerShell, REMIND_CHOICES, REMIND_DEFAULT_MIN, reminderState } from "../survey/offline.js";
 import { clashes, itemsByQid, PHASES, phases, REASONS, sourceLabel } from "../survey/agenda.js";
 import { canPersist, checkResponses, clearDraft, listDrafts, loadDraft, progress, resultsBody, saveDraft } from "../survey/draft.js";
@@ -44,12 +45,13 @@ export default function Survey({ code, tier }) {
   const remind = reminderState(since, now, interval);
   const exported = () => { const t = Date.now(); setSince(t); setNow(t); };
 
+  const { bad, load: track } = useFails();
   const load = useCallback(() => {
-    api.surveyPacks(code).then(setPacks).catch(() => setPacks([]));
-    api.d2Pack(code).then(setPub).catch((e) => setPub({ error: e.message }));
-    api.surveyAgenda(code).then(setAgenda).catch(() => setAgenda(null));
+    track("packs", api.surveyPacks(code), setPacks);
+    api.d2Pack(code).then(setPub).catch((e) => setPub({ error: e.message }));   // 失败原因显示在下方“开始现场填答”一行
+    track("agenda", api.surveyAgenda(code), setAgenda);
     if (persist) setDrafts(listDrafts(store(), code));
-  }, [code, persist]);
+  }, [code, persist, track]);
   useEffect(load, [load]);
 
   function edit(next) {
@@ -139,6 +141,7 @@ export default function Survey({ code, tier }) {
           ? "调研包发布后在现场按受访角色逐份填答，草稿自动存在本机浏览器，联网后回传；回传成功即清本机草稿。封闭题回传后成为待确认事实，“不清楚”只计数。"
           : "严格档本机留存方式待负责人决定，现阶段草稿只在本页内存，刷新或关闭即丢失，请当场填完回传；回传须有有效的客户书面同意，开放题按摘要卡规则检查。"}
       </div>
+      {(bad.packs || bad.agenda) && <LoadFail what={bad.packs ? "已回传的调研包" : "现场议程"} onRetry={load} />}
       {error && <div className="err sub">{error}</div>}
       {ok && <div className="sub ok-msg">{ok}</div>}
 
