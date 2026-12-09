@@ -118,31 +118,36 @@ def quarantined_codes(db: Session, project: Project) -> set[str]:
 
 # ---- ② 勘误 ----
 
-def _retired(db: Session, d: Deliverable) -> dict[int, list[str]]:
-    out: dict[int, list[str]] = {}
+ERRATA_CHANGES = {kb_impact.RETIRED: "条目已下线", kb_impact.BASIS: "依据已换版"}   # 六期 A134：依据换版同样走勘误
+
+
+def _errata_refs(db: Session, d: Deliverable) -> dict[int, list[tuple[str, str]]]:
+    """章 → [(引用编号, 变化说明)]：引用条目已下线或所引依据已换版的。"""
+    out: dict[int, list[tuple[str, str]]] = {}
     for seq, rows in kb_impact.deliverable_updates(db, d).items():
-        refs = [r["ref"] for r in rows if r.get("change") == kb_impact.RETIRED]
+        refs = [(r["ref"], ERRATA_CHANGES[r["change"]]) for r in rows if r.get("change") in ERRATA_CHANGES]
         if refs:
             out[seq] = refs
     return out
 
 
 def scan_errata(db: Session) -> int:
-    """已签署交付件引用的条目下线：给项目经理发勘误卡（同一组下线条目只发一次）。"""
+    """已签署交付件引用的条目下线或依据换版：给项目经理发勘误卡（同一组变化只发一次）。"""
     made = 0
     for d in db.scalars(select(Deliverable).join(Project, Project.id == Deliverable.project_id)
                         .where(Deliverable.status == "signed", Project.deleted_at.is_(None))):
-        retired = _retired(db, d)
-        if not retired:
+        found = _errata_refs(db, d)
+        if not found:
             continue
         project = d.project
-        listed = "；".join(f"第 {seq} 章：{'、'.join(refs)}" for seq, refs in sorted(retired.items()))
+        kinds = "、".join(dict.fromkeys(c for refs in found.values() for _, c in refs))
+        listed = "；".join(f"第 {seq} 章：{'、'.join(f'{r}（{c}）' for r, c in refs)}" for seq, refs in sorted(found.items()))
         pm = next(iter(managers(db, project)), d.updated_by)
         _, created = platform_card(
-            db, project, ERRATA, f"deliverable:{d.code}", f"{d.code} 引用的知识条目已下线，需判断是否勘误",
-            ["发起勘误：生成勘误页，原签署版本保留", "无需勘误（下线不影响结论）"], "A",
-            f"{d.code} v{d.revision} 已签署，引用的条目已下线：{listed}。",
-            "选 A：在交付件页面下载勘误页随原件发客户；原签署版本不改。选 B：记为已判断，不再提醒这一组条目。",
+            db, project, ERRATA, f"deliverable:{d.code}", f"{d.code} 引用的知识{kinds}，需判断是否勘误",
+            ["发起勘误：生成勘误页，原签署版本保留", "无需勘误（变化不影响结论）"], "A",
+            f"{d.code} v{d.revision} 已签署，引用的知识有变化：{listed}。",
+            "选 A：在交付件页面下载勘误页随原件发客户；原签署版本不改。选 B：记为已判断，不再提醒这一组变化。",
             pm, deliverable=d.code, once=True)
         made += created
     db.commit()
@@ -151,13 +156,13 @@ def scan_errata(db: Session) -> int:
 
 def errata_page(db: Session, project: Project, d: Deliverable) -> dict:
     """勘误页（按当前知识状态计算，不另存文件；原签署版本不动）。"""
-    retired = _retired(db, d)
+    found = _errata_refs(db, d)
     titles = {s.seq: s.title for s in d.sections}
-    items = [{"section": seq, "title": titles.get(seq, ""), "ref": ref, "change": "条目已下线"}
-             for seq, refs in sorted(retired.items()) for ref in refs]
+    items = [{"section": seq, "title": titles.get(seq, ""), "ref": ref, "change": change}
+             for seq, refs in sorted(found.items()) for ref, change in refs]
     lines = [f"# {project.code} {d.code} {d.title} 勘误页", "",
              f"原签署版本：v{d.revision}（保留不改）；生成日期：{date.today().isoformat()}", ""]
-    lines += [f"- 第 {i['section']} 章 {i['title']}：引用的 {i['ref']} 已下线，该处依据以更新后的公司知识库为准，"
+    lines += [f"- 第 {i['section']} 章 {i['title']}：引用的 {i['ref']} {i['change']}，该处依据以更新后的公司知识库为准，"
               "请顾问复核后向客户说明" for i in items] or ["- 目前没有需要勘误的引用"]
     return {"deliverable": d.code, "signed": d.status == "signed", "revision": d.revision, "items": items,
             "text": "\n".join(lines)}

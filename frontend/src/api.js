@@ -612,6 +612,7 @@ export const api = {
   putSection: (code, dcode, seq, body, note, base_version, assist_inserted = []) =>
     request(`${dpath(code, dcode)}/sections/${seq}`, { method: "PUT", body: JSON.stringify({ body, note, base_version, assist_inserted }) }),
   kbWritable: (code, dcode) => request(`${dpath(code, dcode)}/kb-writable`),   // 六期 A90
+  errata: (code, dcode) => request(`${dpath(code, dcode)}/errata`),   // 六期 A134：已签件勘误页（只读，原签署版本不改）
   kbSlots: (code, dcode, seq) => request(`${dpath(code, dcode)}/sections/${seq}/kb-slots`),   // 六期 B48①
   kbSlotGap: (code, dcode, seq, slot) =>
     request(`${dpath(code, dcode)}/sections/${seq}/kb-slots/${encodeURIComponent(slot)}/gap`, { method: "POST" }),
