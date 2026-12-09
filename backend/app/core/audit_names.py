@@ -136,6 +136,8 @@ NAMES: dict[str, str] = {
     "onsite.finish": "现场工具结束", "onsite.mask": "现场脱敏",
     "outputs.stage_export": "导出阶段产出",
     "plan.export": "导出计划", "plan.review_export": "导出计划评审稿",
+    "plan.review_open": "发起方案评审回流", "plan.review_opinion": "录入评审意见", "plan.review_mark": "处理评审意见",
+    "plan.review_confirm": "确认方案评审回流", "plan.review_rework": "评审意见 Agent 回改",
     "policy_pack.comment_decide": "制度包批注决定", "policy_pack.comments_import": "导入制度包批注",
     "policy_pack.mark": "制度包标注", "policy_pack.remove": "移除制度", "policy_pack.rename": "重命名制度",
     "policy_pack.revise": "修订制度",
