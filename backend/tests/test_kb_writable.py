@@ -24,7 +24,9 @@ def _result(product: str = "SOC") -> dict:
     miss = {"slot": "d4-basis", "layer": "依据", "state": "missing", "reasons": ["none"]}
     weak = {"slot": "d4-pit", "layer": "实践", "state": "weak", "reasons": ["untrusted"]}
     ok = {"slot": "d4-mtd", "layer": "方法", "state": "ok", "reasons": []}
-    return {"industry": "银行", "rate": 33, "chapter_list": [
+    cells = {"NET": {"chapters": {"writable": 1, "weak": 1, "blocked": 1}},     # 控制域格子：不能写的章最多的是 OPS
+             "OPS": {"chapters": {"writable": 0, "weak": 0, "blocked": 2}}}
+    return {"industry": "银行", "jurisdiction": "CN", "rate": 33, "cells": cells, "chapter_list": [
         ch("D4.ch1", "blocked", [miss, ok]), ch("D4.ch2", "weak", [weak]), ch("D4.ch3", "writable", [ok]),
         ch("D4.ch9", "grey", []), ch("D5.ch1", "blocked", [miss])]}
 
@@ -38,7 +40,7 @@ def test_chapter_states_pure():
     st = kb_writable.chapter_states(_result(), "SOC", "D4")
     assert {k: v["status"] for k, v in st.items()} == {"SOC.D4.ch1": "blocked", "SOC.D4.ch2": "weak",
                                                        "SOC.D4.ch3": "writable"}     # 灰与别的交付件不出
-    assert st["SOC.D4.ch1"]["label"] == "⛔不能写" and st["SOC.D4.ch2"]["label"] == "把握不大"
+    assert st["SOC.D4.ch1"]["label"] == "不能写" and st["SOC.D4.ch2"]["label"] == "勉强"
     assert st["SOC.D4.ch1"]["slots"] == [{"slot": "d4-basis", "layer": "依据", "state": "missing", "reasons": ["没有"]}]
     assert kb_writable.chapter_states(None, "SOC", "D4") == {}
 
@@ -142,4 +144,14 @@ def test_project_line_splits_knowledge_and_client(stub, monkeypatch):
         j = r.json()
         assert (j["product"], j["chapters"], j["knowledge_blocked"], j["client_missing"]) == ("SOC", 4, 2, 2)
         assert j["blocked_chapters"] == ["SOC.D4.ch1", "SOC.D5.ch1"] and j["rate"] == 33
+        assert (j["region"], j["cell"]) == ("中国大陆", "SOC:OPS")     # A91：点开定位到健康总览对应格子
+        assert "chapter_list" not in j and "cells" not in j            # 不带知识侧明细
         assert other.get(f"/api/projects/{code}/kb-line").status_code == 404
+
+
+def test_project_line_cell_pure():
+    r = _result()
+    assert kb_writable.focus_cell(r, "SOC") == "SOC:OPS"
+    r["cells"]["OPS"]["chapters"]["blocked"] = 0
+    assert kb_writable.focus_cell(r, "SOC") == "SOC:NET"                  # 没有不能写的章时取勉强可写最多的格
+    assert kb_writable.focus_cell({"cells": {}}, "SOC") == "" and kb_writable.focus_cell(None, "SOC") == ""

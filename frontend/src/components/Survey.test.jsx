@@ -36,7 +36,7 @@ test("D2 已发布：用发布那一包开始填答；不再有现场议程块�
   stub.surveyPacks = async () => [{ code: "P-02", questions: 1, returned: 2 }];
   stub.surveyAgenda = async () => ({ roles: [], requests: [], manual: [], counts: { questions: 1 } });
   const c = await render(<Survey code="BANK-A" tier="strict" />);
-  expect(c.textContent).toContain("D2 调研包 P-02 · 1 题");
+  expect(c.textContent).toContain("调研包 P-02 · 1 题");
   expect(c.textContent).toContain("已回传 2 次");
   expect(c.textContent).not.toContain("现场议程（按受访角色");
   expect(c.textContent).not.toContain("事实确认单");

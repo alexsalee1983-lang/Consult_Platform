@@ -26,20 +26,20 @@ function Item({ code, x, onDone }) {
     <li className="card" aria-label={`评估项 ${x.fid}`}>
       <div className="sb">
         <span><span className="mono">{x.fid}</span> {x.domain} · {x.item}</span>
-        <span className="row" style={{ gap: 6 }}>
+        <span className="row g6">
           <span className="chip c-n">初判：{x.conclusion_label}{x.score != null ? `（${x.score}）` : ""}</span>
           {x.reason_labels.map((r) => <span key={r} className="chip c-a">{r}</span>)}
-          {x.pending_check && <span className="chip c-r">待核对</span>}
+          {x.pending_check && <span className="chip c-a">待核对</span>}
         </span>
       </div>
       <div className="sub">{x.reason_text}</div>
-      <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+      <div className="row g6 mt6 wrap">
         {JUDGE.map(([k, label]) => (
           <button key={k} className="btn sm" disabled={busy} onClick={() => send({ action: "judge", conclusion: k })}>{label}</button>
         ))}
         <button className="btn sm" disabled={busy} onClick={() => send({ action: "evidence" })}>再补证</button>
       </div>
-      {error && <div className="sub" role="alert" style={{ color: "var(--crim)" }}>{error}</div>}
+      {error && <div className="sub err" role="alert">{error}</div>}
     </li>
   );
 }
@@ -72,20 +72,20 @@ export default function GapJudgement({ code }) {
         <h3>差距判定清单</h3>
         <span className="sub">共 {v.total} 项 · 需你看 {v.needs_review} · 已判 {v.judged}</span>
       </div>
-      <label className="row" style={{ gap: 6 }}>
+      <label className="row g6">
         <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />看全部评估项
       </label>
       {v.items.length === 0
         ? <div className="sub">{all ? "没有评估项" : "没有需要你看的评估项，其余已按程序初判"}</div>
         : <ul className="list">{v.items.map((x) => <Item key={x.fid} code={code} x={x} onDone={load} />)}</ul>}
       <details>
-        <summary>发现卡 {v.cards.length} 张（不符合 / 部分符合，与 D4 发现表一致）</summary>
+        <summary>发现卡 {v.cards.length} 张（不符合 / 部分符合，与差距分析报告发现表一致）</summary>
         <ul className="list">
           {v.cards.map((k) => (
             <li key={k.fid} className="card" aria-label={`发现卡 ${k.fid}`}>
               <div className="sb">
                 <span><span className="mono">{k.fid}</span> {k.domain} · {k.gap}</span>
-                <span className="row" style={{ gap: 6 }}>
+                <span className="row g6">
                   <span className="chip c-n">{k.conclusion_label}</span>
                   {k.risk_level && <span className="chip c-a">风险{k.risk_level}</span>}
                 </span>
@@ -95,7 +95,7 @@ export default function GapJudgement({ code }) {
             </li>
           ))}
         </ul>
-        <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/deliverables/D4`}>去 D4 发现表</Link>
+        <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/deliverables/D4`}>去差距分析报告发现表</Link>
       </details>
     </section>
   );

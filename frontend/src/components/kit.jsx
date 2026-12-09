@@ -1,20 +1,22 @@
 // 六期 A89 全站公共组件（平台整体设计总成第四节建议 10）：项目交付、知识中心、设置共用一套页头、任务卡、状态签、空状态、抽屉。
-// 颜色只走 theme.css 令牌类（c-g / c-a / c-r / c-c / c-v / c-n），组件里不写颜色值。
+// 颜色只走 theme.css 令牌类（c-g / c-a / c-r / c-c / c-n；c-v 紫只给严格档，A160），组件里不写颜色值。
 import { Link } from "react-router";
 
 export { default as Drawer } from "./Drawer.jsx";
+export { default as RelLink } from "./RelLink.jsx";
+export { ConfirmDialog, askConfirm } from "./ConfirmDialog.jsx";
 
 // 语义 → 令牌类：绿完成、黄待办、红阻塞或出事、青提示、紫会议节点、灰未开始或已关闭
-export const TONES = { ok: "c-g", warn: "c-a", danger: "c-r", info: "c-c", meeting: "c-v", muted: "c-n" };
+export const TONES = { ok: "c-g", warn: "c-a", danger: "c-r", info: "c-c", meeting: "c-c", muted: "c-n" };
 
 export function StatusChip({ tone = "muted", title, children }) {
   return <span className={`chip ${TONES[tone] || TONES.muted}`} title={title}>{children}</span>;
 }
 
-// 页头：眉题 + 标题（+ 一行说明），右侧放操作；原 TopBar 即本组件
+// 页头：眉题 + 标题（+ 一行说明），右侧放操作；全站唯一页头（A163 删了旧别名）
 export function PageHeader({ cap, title, desc, children }) {
   return (
-    <div className="sb" style={{ flexWrap: "wrap" }}>
+    <div className="sb wrap">
       <div style={{ lineHeight: 1.3, minWidth: 0 }}>
         {cap && <div className="cap">{cap}</div>}
         <h1 className="h1">{title}</h1>
@@ -40,7 +42,7 @@ export function TaskCard({ title, status, tone = "warn", meta, to, action = "去
   return (
     <li className="task-card" aria-label="任务卡">
       <div className="sb">
-        <span className="row" style={{ gap: 6, minWidth: 0, flexWrap: "wrap" }}>
+        <span className="row g6 mw0 wrap">
           {status && <StatusChip tone={tone}>{status}</StatusChip>}
           <span>{title}</span>
         </span>
@@ -56,4 +58,11 @@ export function TaskCard({ title, status, tone = "warn", meta, to, action = "去
       )}
     </li>
   );
+}
+
+// 六期 A163：可点击表格行的键盘处理（配 tabIndex={0}）：Enter 或空格等同点击
+export function onEnter(fn) {
+  return (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); }
+  };
 }

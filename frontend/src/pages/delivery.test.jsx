@@ -119,14 +119,14 @@ test("驾驶舱 ⑧ 交付管理：三页签摘要只读，“维护 →”去�
   expect(s.textContent).toContain("⑧ 交付管理");
   const tabs = [...s.querySelectorAll('[role="tab"]')];
   expect(tabs.map((b) => b.textContent)).toEqual(["计划与人日", "商务与付款", "风险与变更"]);
-  expect(s.querySelector('a[href="/project/BANK-A/plan"]').textContent).toBe("维护 →");
+  expect(s.querySelector('a[href="/project/BANK-A/plan"]').textContent).toBe("→ 维护");
   // 驾驶舱无编辑控件
   expect(s.querySelectorAll("input, textarea, select, [contenteditable]").length).toBe(0);
   expect([...s.querySelectorAll("button")].every((b) => b.getAttribute("role") === "tab")).toBe(true);
   await act(async () => tabs[1].click());
   expect(s.textContent).toContain("启动 30% · 中期 40% · 验收 30%");
   expect(s.textContent).toContain("只读");
-  expect(s.querySelector('a[href="/project/BANK-A/change"]').textContent).toBe("维护 →");
+  expect(s.querySelector('a[href="/project/BANK-A/change"]').textContent).toBe("→ 维护");
   await act(async () => tabs[2].click());
   expect(s.textContent).toContain("出境自评估报告未回收");
   expect(s.textContent).toContain("变更单候选 1");

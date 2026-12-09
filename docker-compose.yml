@@ -196,7 +196,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    healthcheck:   # worker 每轮更新 /tmp/worker.alive，超过 60 秒没更新视为卡死
+    healthcheck:   # worker 心跳线程每 10 秒更新 /tmp/worker.alive，超过 60 秒没更新视为卡死
       test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time()-os.path.getmtime('/tmp/worker.alive')<60 else 1)"]
       interval: 15s
       timeout: 5s

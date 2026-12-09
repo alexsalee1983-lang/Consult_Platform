@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { checkForm, emptyValues, joinRows, listCount, MAX_LIST_ITEMS, splitRows } from "../editor/form.js";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 负责人 2026-11-26：每个输入框下方常驻填写示例（虚拟客户），预填后输入框不空也看得到
 function Example({ text }) {
@@ -21,6 +22,7 @@ function TableField({ f, value, onChange }) {
     onChange(joinRows(next));
   };
   return (
+    <div className="tbl-wrap">
     <table className="tbl" aria-label={f.label}>
       <thead><tr>{f.columns.map((c) => <th key={c}>{c}</th>)}<th aria-label="操作" /></tr></thead>
       <tbody>
@@ -40,6 +42,7 @@ function TableField({ f, value, onChange }) {
         <button type="button" className="btn sm" onClick={() => update([...rows, Array(n).fill("")])}>加一行</button>
       </td></tr></tfoot>
     </table>
+    </div>
   );
 }
 
@@ -128,7 +131,7 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
   return (
     <section className="pnl pad dform" aria-label="按表单成稿">
       <div className="sb">
-        <span className="cap">按表单成稿 · {form.code} {form.title}</span>
+        <span className="cap">按表单成稿 · {delivName(form.code, form.title)}</span>
         <button className="btn sm" onClick={onCancel} disabled={busy}>收起</button>
       </div>
       {form.code === "D1" && form.card && (   // A77：要点卡驱动预填，每项来源见输入框下方说明
@@ -178,7 +181,7 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
                 </label>
               );
             })}
-            {s.fixed && <div className="note-amber" style={{ marginTop: 8 }}>平台固定写入：{s.fixed}</div>}
+            {s.fixed && <div className="note-amber mt8">平台固定写入：{s.fixed}</div>}
           </>
         );
         // A28①：没有必填项的章节已按产品配置和公司标准写法预填，默认收起；有未通过检查的字段时展开

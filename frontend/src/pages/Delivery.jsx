@@ -8,6 +8,9 @@ import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import Closeout from "../components/Closeout.jsx";
 import Members from "../components/Members.jsx";
+import RelLink from "../components/RelLink.jsx";
+import FieldMatrix from "../components/FieldMatrix.jsx";
+import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import PmLine from "../components/PmLine.jsx";
 import Retention from "../components/Retention.jsx";
 import { custDiff, custPending, MANAGE_TABS, manageTab, SETTING_TABS, settingTab } from "../delivery.js";
@@ -66,10 +69,11 @@ function CustomDiff({ code }) {
   return (
     <>
       <section className="pnl pad" aria-label="与默认不同的项">
-        <div className="row"><b>与默认不同的项</b><span className="chip c-n">{rows.length}</span>
-          <span className="sub" style={{ marginLeft: "auto" }}>其余与产品默认一致，不列出</span></div>
+        <div className="sb"><span className="row"><b>与默认不同的项</b><span className="chip c-n">{rows.length}</span></span>
+          <span className="sub">其余与产品默认一致，不列出</span></div>
         {rows.length ? (
-          <table className="tbl">
+          <div className="tbl-wrap">
+            <table className="tbl">
             <thead><tr><th>项</th><th>本项目</th><th>来源</th><th>谁定 · 理由</th></tr></thead>
             <tbody>{rows.map((x) => (
               <tr key={x.id}>
@@ -79,10 +83,10 @@ function CustomDiff({ code }) {
                 <td>{[x.decided_by, x.reason].filter(Boolean).join(" · ") || "—"}</td>
               </tr>))}
             </tbody>
-          </table>
+          </table></div>
         ) : <div className="sub">本项目全部沿用产品默认。</div>}
       </section>
-      {pending > 0 && <div className="sub">另有 {pending} 项待确认，<Link to={`${base(code)}/requirements`}>去需求页确认 →</Link></div>}
+      {pending > 0 && <div className="sub">另有 {pending} 项待确认，<RelLink to={`${base(code)}/requirements`}>去需求页确认</RelLink></div>}
       <div className="sub">数据档位、范围、交付件清单不在这里改：立项后只读，经变更登记改（升严格档另需客户书面同意）。</div>
     </>
   );
@@ -99,11 +103,12 @@ function OutFormat({ p }) {
   ];
   return (
     <section className="pnl pad" aria-label="对外格式">
-      <table className="tbl">
+      <div className="tbl-wrap">
+        <table className="tbl">
         <thead><tr><th>项</th><th>本项目</th><th>层级</th></tr></thead>
         <tbody>{rows.map(([a, b, c]) => <tr key={a}><td>{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>
-      </table>
-      <div className="sub">客户指定模板、密级标注、交付语言随后续工作项上线；客户级设置属客户资料，随项目删除。</div>
+      </table></div>
+      <div className="sub">客户指定模板在下面上传；密级标注、交付语言随后续工作项上线；客户级设置属客户资料，随项目删除。</div>
     </section>
   );
 }
@@ -129,10 +134,11 @@ export function DeliverySettingsPage({ code }) {
             <>
               <div className="sub">团队成员在这里增减与转交，这里是项目主数据唯一维护处；驾驶舱只读并链到这里。有未完成任务的人先转交再移除。</div>
               <Members code={p.code} />
+              <FieldMatrix code={p.code} />
             </>
           )}
           {tab === "custom" && <CustomDiff code={p.code} />}
-          {tab === "fmt" && <OutFormat p={p} />}
+          {tab === "fmt" && <><OutFormat p={p} /><ClientTemplate code={p.code} /></>}
         </>
       )}
     </>

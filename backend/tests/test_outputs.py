@@ -62,11 +62,11 @@ def test_stage_export_zip_drafts_and_skips(proj):
     z = zipfile.ZipFile(io.BytesIO(r.content))
     names = z.namelist()
     docx_name = next(n for n in names if n.endswith(".docx"))
-    assert "D1" in docx_name and "草稿" in docx_name
+    assert "③④" in docx_name and "D1" not in docx_name.replace(code, "") and "草稿" in docx_name   # 六期 #920
     doc = Document(io.BytesIO(z.read(docx_name)))
     assert "草稿" in "".join(p.text for p in doc.sections[0].header.paragraphs)              # 未签草稿水印沿用单件导出
     manifest = z.read("清单.txt").decode("utf-8")
-    assert "导出 D1（docx）" in manifest and "范围为" not in manifest
+    assert "导出 ③④" in manifest and "D1" not in manifest.replace(code, "") and "范围为" not in manifest
     with SessionLocal() as db:
         a = db.scalars(select(AuditLog).where(AuditLog.action == "outputs.stage_export",
                                               AuditLog.project_code == code)).all()

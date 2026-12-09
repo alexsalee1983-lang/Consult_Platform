@@ -20,6 +20,7 @@ from sqlalchemy.orm import object_session
 
 from ..agents.knowledge import product_code
 from ..products import config as product_config
+from .node_names import file_label
 
 COMPONENT_KEYS = ("id", "name", "kind", "format", "gen", "to", "default", "client_signs", "truth", "per")
 
@@ -130,6 +131,7 @@ def stage_zip(project: Any, stage: str, codes: list[str],
     p = packs(project)
     formats = {d["code"]: {c["format"] for c in d["components"] if c.get("included", True)}
                for st in p["stages"] for d in st["deliverables"]}
+    titles = {d["code"]: d["title"] for st in p["stages"] for d in st["deliverables"]}
     buf = io.BytesIO()
     lines = [f"{project.code} · {stage} 阶段包", ""]
     exported = skipped = 0
@@ -139,11 +141,11 @@ def stage_zip(project: Any, stage: str, codes: list[str],
                 r = export_one(code, fmt)
                 if isinstance(r, str):
                     skipped += 1
-                    lines.append(f"跳过 {code}（{fmt}）：{r}")
+                    lines.append(f"跳过 {file_label(code, titles.get(code, ''))}（{fmt}）：{r}")
                 else:
                     exported += 1
                     z.writestr(r[0], r[1])
-                    lines.append(f"导出 {code}（{fmt}）：{r[0]}")
+                    lines.append(f"导出 {file_label(code, titles.get(code, ''))}（{fmt}）：{r[0]}")
         z.writestr("清单.txt", "\n".join(lines) + "\n")
     data = buf.getvalue()
     return data, {"stage": stage, "exported": exported, "skipped": skipped, "size": len(data),

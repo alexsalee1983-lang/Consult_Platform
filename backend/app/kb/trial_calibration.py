@@ -12,7 +12,7 @@
   处理过的不再出。批准**不自动改阈值**：仍须改 health_rules_v1.yaml、升 reconcile.version、经 PR 合并才生效。
 - **只存数值**：审计 kb.trial_calibration 与快照 cells 的 __trial__ 键只存格子编号、颜色、得分、规则版本、快照编号，
   不存题目与试写原文（红线 4）。
-参数在 knowledge/controls/health_rules_v1.yaml 的 reconcile.trial 段。
+参数在 knowledge/controls/health_rules_v1.yaml 的 reconcile.trial 段；按统一主域的要点在 domain_points（#892），没配的域用通用 points。
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ DECIDE_ACTION = "kb.rule_change"
 JOB_KIND = "kb.trial_calibration"
 KIND = "rule_change"
 SNAP_KEY = "__trial__"
-LINK = "/kb/health?trial=1"
+LINK = "/kb/card/trial?ref={ref}"            # 六期 A156：负责人审批抽屉，单卡直达
 DECISIONS = {"accept": "批准", "dismiss": "不批准"}
 COLORS = {"writable": "绿", "blocked": "红"}
 LAYERS = ("方法", "实践")                       # 依据层须原文核对过（负责人 12-05 第 3 条），不给放宽或收紧建议
@@ -69,7 +69,7 @@ def sample(snap: KbHealthSnapshot, cfg: dict[str, Any]) -> list[tuple[str, str, 
 def _case(cell: tuple[str, str, str], cfg: dict[str, Any], names: dict[str, str]) -> dict[str, Any]:
     p, d, _ = cell
     return {"id": f"TRIAL-{p}-{d}", "agent": str(cfg["agent"]), "product": p, "domain": d, "kind": "golden",
-            "points": list(cfg["points"]), "min_points": float(cfg["good"]) / 100,
+            "points": list((cfg.get("domain_points") or {}).get(d) or cfg["points"]), "min_points": float(cfg["good"]) / 100,
             "prompt": f"虚拟客户 {CLIENT}（银行，中国大陆）的 {p} 项目。请只依据平台知识库里已发布的公开资料，"
                       f"试写 D4 现状评估与差距分析报告中“{names.get(d, d)}”控制域一节：现状要点、主要差距、对应依据、"
                       f"整改建议。只做差距分析与整改建议，不出具测评或认证结论；依据查不到的写“依据待核实”。"}
@@ -207,7 +207,7 @@ def cards(db: Session) -> list[dict[str, Any]]:
             for x in _runs(db) if x.get("suggestions") and int(x["ref_id"]) not in done]
 
 
-def decide(db: Session, user: User, ref_id: int, decision: str) -> dict[str, Any]:
+def decide(db: Session, user: User, ref_id: int, decision: str, reason: str = "") -> dict[str, Any]:
     if decision not in DECISIONS:
         raise DiscoveryError(422, "decision 只能是 accept 或 dismiss")
     c = next((x for x in cards(db) if x["ref_id"] == ref_id), None)
@@ -215,14 +215,14 @@ def decide(db: Session, user: User, ref_id: int, decision: str) -> dict[str, Any
         raise DiscoveryError(404, "待审卡不存在或已处理")
     audit.record(db, actor=user.username, action=DECIDE_ACTION, result=decision, ref_id=ref_id, source="B57",
                  snapshot_id=c["snapshot_id"], rules_version=c["rules_version"],
-                 keys=[s["key"] for s in c["suggestions"]])
+                 keys=[s["key"] for s in c["suggestions"]], reason_len=len(reason))
     note = "已批准：请按建议改 health_rules_v1.yaml 并升 reconcile.version，经 PR 合并后生效" if decision == "accept" \
         else "已不批准，规则不变"
     return {"ref_id": ref_id, "decision": decision, "note": note}
 
 
 def tasks(db: Session) -> list[dict[str, Any]]:
-    return [{"kind": KIND, "ref_id": c["ref_id"], "title": c["title"], "link": LINK, "hits": c["deviated"],
+    return [{"kind": KIND, "ref_id": c["ref_id"], "title": c["title"], "link": LINK.format(ref=c["ref_id"]), "hits": c["deviated"],
              "created_at": None} for c in cards(db)]
 
 

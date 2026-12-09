@@ -4,7 +4,7 @@ export const MANAGE_TABS = [["docs", "交付件"], ["plan", "计划与人日"], 
 export const SETTING_TABS = [["team", "团队与转交"], ["custom", "定制"], ["fmt", "对外格式"]];
 export const COCKPIT_TABS = [["plan", "计划与人日"], ["biz", "商务与付款"], ["risk", "风险与变更"]];
 // v4 界面禁用词（负责人 12-08）
-export const BANNED = /近期可写率|商机|⛔|够写|有短板|把握不大|够不够/;
+export { BANNED_TERMS as BANNED } from "./v4Terms.js";
 
 // 路径末段 → 交付管理页签；不是四页签之一时落在“交付件”
 export function manageTab(pathname = "") {

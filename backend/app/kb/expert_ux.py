@@ -12,7 +12,7 @@
    发布，认可人即该专家。AI 基线草稿没有作者可接退回，所以必须能改完就认。改后正文过元数据校验和机密级检测；
    专家新写的文字有可识别信息时要先看去标识预览（同 B23②，deid_ack）。
 3. 分组、按影响排序、成批认可 groups / batch_approve：本人可认可的待审版本按“产品 × 章节槽位”分组；
-   影响 = 认可后能补上的知识健康缺口（v3.3 第 4 波起取 B70 对账 reconcile.approval_gains：缺口排序值 = 紧迫度 ÷ 工时，
+   影响 = 认可后能补上的知识健康缺口（v3.3 第 4 波起取 B70 对账 reconcile.approval_gains：缺口排序值 = 严重度 ÷ 工时，
    与补齐排序同一口径；旧就绪度已下线），组内、组间都按它从高到低排，同分按同槽位已发布
    条数从少到多；同组可一次认可（≤ 50 条，逐条走 review.review、各自留审计），有 flags 的跳过、请逐条看。
 4. 按专长派卡 set_profile / assign_pending：专家档案写擅长的产品、行业；待审版本按专长派给一位专家（产品对上为 1 分，
@@ -232,15 +232,20 @@ def set_profile(db: Session, user: User, products: list[str], industries: list[s
         db.add(p)
     p.products, p.industries, p.updated_at = products, industries, utcnow()
     db.commit()
+    assign_pending(db)                             # #902：档案变更即重派并落库（读路径只读）
     audit.record(db, actor=user.username, action="kb.expert_profile", result="allowed", products=products,
                  industries=industries)
     return _profile_dict(p, user.username)
 
 
+def pending_of(versions: list[KbVersion]) -> list[KbVersion]:
+    """待内容审核的版本（按提交先后）；versions 是已带 item、reviews 的 in_review 版本。"""
+    return sorted((v for v in versions if eb._content_pending(v)), key=lambda v: (v.submitted_at or v.created_at, v.id))
+
+
 def _pending(db: Session) -> list[KbVersion]:
-    rows = db.scalars(select(KbVersion).where(KbVersion.status == "in_review")
-                      .options(selectinload(KbVersion.item), selectinload(KbVersion.reviews)))
-    return sorted((v for v in rows if eb._content_pending(v)), key=lambda v: (v.submitted_at or v.created_at, v.id))
+    return pending_of(list(db.scalars(select(KbVersion).where(KbVersion.status == "in_review")
+                                      .options(selectinload(KbVersion.item), selectinload(KbVersion.reviews)))))
 
 
 def _score(p: KbExpertProfile, item: KbItem) -> int:
@@ -250,27 +255,30 @@ def _score(p: KbExpertProfile, item: KbItem) -> int:
     return 2 if inds & set(p.industries or []) else 1
 
 
-def assign_pending(db: Session) -> dict[int, str]:
-    """给还没派的待审版本按专长派；返回 {版本 id: 专家用户名}（不在里面的发全体）。"""
-    pending = _pending(db)
-    ids = [v.id for v in pending]
+def _plan(db: Session, pending: list[KbVersion]) -> tuple[list[KbReviewAssignment], dict[int, tuple[str, int]],
+                                                            dict[int, str]]:
+    """按专长派单的纯计算（不写库）：返回 (要收回的旧派单, 新派 {版本 id: (专家, 分)}, 派单结果 {版本 id: 专家})。
+    #902：原先循环里逐条 next() 找版本（待审 × 已派的二次方）、逐个档案查一次专家名单，试用机 2000 条待审时要几秒。"""
+    by_id = {v.id: v for v in pending}
     profs = {p.username: p for p in db.scalars(select(KbExpertProfile))}
-    profs = {u: p for u, p in profs.items() if u in experts(db)} if profs else {}
+    if profs:
+        ex = experts(db)
+        profs = {u: p for u, p in profs.items() if u in ex}
     rows = {a.version_id: a for a in db.scalars(select(KbReviewAssignment).where(
-        KbReviewAssignment.version_id.in_(ids)))} if ids else {}
-    changed = False
-    for vid, a in list(rows.items()):              # 档案撤了、不再是知识专家、专长对不上了：收回重派
-        v = next(x for x in pending if x.id == vid)
+        KbReviewAssignment.version_id.in_(list(by_id))))} if by_id else {}
+    drop: list[KbReviewAssignment] = []
+    amap: dict[int, str] = {}
+    for vid, a in rows.items():                    # 档案撤了、不再是知识专家、专长对不上了：收回重派
+        v = by_id[vid]
         p = profs.get(a.assignee)
         if p is None or _score(p, v.item) == 0 or a.assignee in rv._authors(v):
-            db.delete(a)
-            del rows[vid]
-            changed = True
-    if changed:
-        db.flush()                                 # 先删后加，免得同一版本的新派单撞唯一约束
-    load = Counter(a.assignee for a in rows.values())
+            drop.append(a)
+        else:
+            amap[vid] = a.assignee
+    add: dict[int, tuple[str, int]] = {}
+    load = Counter(amap.values())
     for v in pending:
-        if v.id in rows or not profs:
+        if v.id in amap or not profs:
             continue
         authors = rv._authors(v)
         cands = [(s, u) for u, p in profs.items() if u not in authors and (s := _score(p, v.item))]
@@ -278,49 +286,65 @@ def assign_pending(db: Session) -> dict[int, str]:
             continue
         top = max(s for s, _ in cands)
         who = min((u for s, u in cands if s == top), key=lambda u: (load[u], u))
-        a = KbReviewAssignment(version_id=v.id, assignee=who, score=top)
-        db.add(a)
-        rows[v.id] = a
+        amap[v.id] = who
+        add[v.id] = (who, top)
         load[who] += 1
-        changed = True
-    if changed:
+    return drop, add, amap
+
+
+def assign_pending(db: Session) -> dict[int, str]:
+    """给还没派的待审版本按专长派并落库；返回 {版本 id: 专家用户名}（不在里面的发全体）。
+    #902：只在写路径调（档案变更后、worker 定时），读路径用 assignee_map（同一规则现算，不写库）。"""
+    drop, add, amap = _plan(db, _pending(db))
+    for a in drop:
+        db.delete(a)
+    if drop:
+        db.flush()                                 # 先删后加，免得同一版本的新派单撞唯一约束
+    for vid, (who, score) in add.items():
+        db.add(KbReviewAssignment(version_id=vid, assignee=who, score=score))
+    if drop or add:
         db.commit()
-    return {vid: a.assignee for vid, a in rows.items()}
+    return amap
 
 
-def assignee_map(db: Session) -> dict[int, str]:
-    return assign_pending(db)
+def assignee_map(db: Session, pending: list[KbVersion] | None = None) -> dict[int, str]:
+    """只读：派单结果（已落库的 + 还没落库的按同一规则现算）。pending 给了就不再查待审版本。"""
+    return _plan(db, _pending(db) if pending is None else pending)[2]
 
 
 def loads(db: Session) -> Counter:
-    return Counter(assign_pending(db).values())
+    return Counter(assignee_map(db).values())
 
 
 def profile_view(db: Session, user: User) -> dict:
     require_expert(db, user)
-    amap = assign_pending(db)
+    pending = _pending(db)
+    amap = assignee_map(db, pending)
     load = Counter(amap.values())
     profs = {p.username: p for p in db.scalars(select(KbExpertProfile))}
     team = [{**_profile_dict(profs.get(u), u), "load": load.get(u, 0)} for u in sorted(experts(db))]
     return {"mine": _profile_dict(profs.get(user.username), user.username), "experts": team,
-            "unassigned": len(_pending(db)) - len(amap),
+            "unassigned": len(pending) - len(amap),
             "options": {"products": meta.PRODUCTS, "industries": [x for x in meta.INDUSTRIES if x != "通用"]}}
 
 
 # ---- 3. 分组、按影响排序、成批认可 ----
 
-def _mine(db: Session, user: User) -> list[KbVersion]:
-    amap = assign_pending(db)
-    return [v for v in _pending(db) if user.username not in rv._authors(v)
+def _mine(db: Session, user: User, pending: list[KbVersion] | None = None,
+          amap: dict[int, str] | None = None) -> list[KbVersion]:
+    pending = _pending(db) if pending is None else pending
+    amap = assignee_map(db, pending) if amap is None else amap
+    return [v for v in pending if user.username not in rv._authors(v)
             and amap.get(v.id, user.username) == user.username]
 
 
 def groups(db: Session, user: User, base: Path | None = None) -> dict:
     require_expert(db, user)
-    mine = _mine(db, user)
+    pending = _pending(db)
+    amap = assignee_map(db, pending)
+    mine = _mine(db, user, pending, amap)
     gains, overall = reconcile.approval_gains(db, mine, base)
     ready = pq._slot_ready(db)
-    amap = assign_pending(db)
     out: dict[tuple[str, str], dict] = {}
     for v in mine:
         item = v.item

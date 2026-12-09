@@ -11,6 +11,7 @@ from app.services import eval_gate, jobs, runtime_config
 from .conftest import create_user, logged_in_client
 
 BASE = "/api/admin/config-registry/runtime"
+APPROVALS = "/api/settings/approvals"   # 六期 C2：敏感项改由咨询业务负责人在审批卡上批
 GOOD = eval_gate.Metrics(cases=10, agent_pass_rate=1.0, redline_failed=0, kb_accuracy=0.95)
 
 
@@ -51,7 +52,7 @@ def gate(monkeypatch):
 @pytest.fixture
 def admins():
     a = logged_in_client(app, create_user(("sys_admin",)))
-    b = logged_in_client(app, create_user(("sys_admin",)))
+    b = logged_in_client(app, create_user(("project_lead",)))
     yield a, b
     a.__exit__(None, None, None)
     b.__exit__(None, None, None)
@@ -126,11 +127,11 @@ def test_model_switch_needs_eval_before_confirm(admins, gate):
     a, b = admins
     r = a.post(BASE, json={"reason": "换模型", "values": {"llm_model_standard": "glm-test"}})
     vid = r.json()["id"]
-    assert b.post(f"{BASE}/versions/{vid}/confirm").status_code == 409     # 评测前不能确认
+    assert b.post(f"{APPROVALS}/{vid}/approve").status_code == 409     # 评测前不能确认
     _work()
     with SessionLocal() as db:
         assert db.get(RuntimeConfigVersion, vid).status == "pending"       # 须二次确认的不自动生效
-    c = b.post(f"{BASE}/versions/{vid}/confirm")
+    c = b.post(f"{APPROVALS}/{vid}/approve")
     assert c.status_code == 200 and c.json()["status"] == "applied"
     assert get_settings().llm_model_standard == "glm-test"
 

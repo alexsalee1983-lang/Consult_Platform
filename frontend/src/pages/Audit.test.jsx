@@ -1,0 +1,67 @@
+// 六期 A152（#967）：审计日志页——中文名、结果标签（越权被拒醒目）、最近自动校验、失败红条、空态、默认近 7 天。只用虚拟数据。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+const calls = [];
+const state = { rows: [], status: { auto: { at: "2027-01-08T03:00:00Z", ok: true, checked: 120 }, alert: null } };
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: {
+    auditMeta: async () => ({
+      prefixes: [{ value: "project.deletion.", label: "资料删除" }, { value: "kb.", label: "知识库" }],
+      results: [{ value: "allowed", label: "通过", tone: "ok" }, { value: "denied", label: "越权被拒", tone: "danger" }],
+      names: { "project.read": "查看项目", "kb.publish": "发布条目" }, detail_keys: { reason: "原因", length: "长度" },
+    }),
+    auditStatus: async () => state.status,
+    auditHeads: async () => [{ at: "2027-01-08T02:00:00Z", stamp: "20270108T020000Z", head_id: 7, head_hash: "c".repeat(64) }],
+    audit: async (p) => { calls.push(p); return state.rows; },
+    auditExport: async () => ({}),
+    verifyAudit: async () => ({ ok: true, checked: 1, legacy: 0 }),
+  },
+}));
+const { default: Audit, range, detailText } = await import("./Audit.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+async function render() {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => {
+    root = createRoot(el);
+    root.render(<MemoryRouter><Audit /></MemoryRouter>);
+  });
+  await act(async () => {});
+  return el;
+}
+afterEach(() => { act(() => root.unmount()); el.remove(); calls.length = 0; });
+
+test("操作列显示中文名、悬停看代码；越权被拒醒目；详情键名翻译", async () => {
+  state.rows = [{ id: 3, at: "2027-01-08T03:00:00Z", actor: "u1", action: "project.read", result: "denied",
+    project_code: "BANK-A", detail: '{"reason": "not_member", "length": 12}', hash: "a".repeat(64) }];
+  const c = await render();
+  const td = [...c.querySelectorAll("td")].find((x) => x.textContent === "查看项目");
+  expect(td.title).toBe("project.read");
+  expect(c.querySelector("td .chip b").textContent).toBe("越权被拒");
+  expect(c.textContent).toContain("原因：not_member；长度：12");
+  expect([...c.querySelectorAll("option")].map((o) => o.textContent)).toContain("资料删除");
+  expect(c.textContent).toContain("最近自动校验（每小时）");
+  expect(c.textContent).toContain("备份 20270108T020000Z");
+  expect(c.querySelector('[role="alert"]')).toBeNull();
+  expect(calls[0].since).toBeTruthy();
+  expect(new Date(calls[0].until) - new Date(calls[0].since)).toBe(7 * 86400000);
+}, 30000);
+
+test("校验失败：页面顶部红条", async () => {
+  state.rows = [];
+  state.status = { auto: { at: "2027-01-08T03:00:00Z", ok: false }, alert: { at: "2027-01-08T03:00:00Z", ok: false, error_id: 12377 } };
+  const c = await render();
+  expect(c.querySelector(".blocked[role=alert]").textContent).toContain("第 12377 条记录起对不上");
+  expect(c.textContent).toContain("没有符合条件的记录");
+}, 30000);
+
+test("日期换算与详情兜底", () => {
+  const r = range("2027-01-01", "2027-01-01");
+  expect(new Date(r.until) - new Date(r.since)).toBe(86400000);
+  expect(detailText("not json", {})).toBe("not json");
+});

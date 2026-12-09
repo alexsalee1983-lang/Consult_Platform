@@ -1,9 +1,15 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../api.js";
-import { TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { Legend, Ring, Spark } from "../components/charts.jsx";
+import { autoShares, byKey, naList, northConclusion, redLights } from "../indicatorsBoard.js";
+import { PageHeader } from "../components/kit.jsx";
+import RelLink from "../components/RelLink.jsx";
 
-// 指标看板 v1（三期 F2①）：10 项精简版指标 + 自动发布率、人工分钟 / 百条，国标内容引用单列。
-// 只有数字和口径，不含项目代号和内容；只给咨询业务负责人。
+// 指标看板（三期 F2① 起；六期 A143 改成一屏经营盘，示意 54）：北极星累计线、三条红线灯、质量 / 效率 / 知识 / 自动化四格，
+// v4.0 验收口径、自动化验收、卡片统计、每项口径收进默认收起的“验收与口径”。
+// 只有数字和口径，不含项目代号和内容；只给咨询业务负责人。指标仍按时间窗现算。
 const STATUS = {
   ok: { label: "达标", cls: "c-g" },
   breach: { label: "越红线", cls: "c-r" },
@@ -30,6 +36,7 @@ function V4({ v4 }) {
         经验萃取跳过率 <span className="mono">{pct(s.value)}</span>（已答 {s.answered}、跳过 {s.skipped}，阈值 30%）{" "}
         <span className={`chip ${st.cls}`}>{s.status === "breach" ? "超阈值" : st.label}</span>
       </div>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>产品·行业</th><th>签署</th><th>编造条款号</th><th>发布</th><th>自动发布率</th></tr></thead>
         <tbody>
@@ -44,6 +51,7 @@ function V4({ v4 }) {
           ))}
         </tbody>
       </table>
+      </div>
       <div className="sub">编造条款号只算签署交付件，对比评测的编造条号在上表总数里；通用条目会同时算进多个格子。各格可写率见知识健康（B70 对账）。</div>
     </section>
   );
@@ -61,6 +69,7 @@ function Automation({ a }) {
   return (
     <section className="pnl pad" aria-label="自动化验收">
       <h2 className="h2">自动化验收</h2>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>指标</th><th>当前</th><th>目标</th><th>状态</th></tr></thead>
         <tbody>
@@ -77,6 +86,7 @@ function Automation({ a }) {
           })}
         </tbody>
       </table>
+      </div>
       <div className="sub">
         事实抽检比例 <span className="mono">{pct(a.spot.rate)}</span>：{SPOT[a.spot.state] || a.spot.state}（连续通过 {a.spot.streak} 条）。
         发现差错即每条都抽，连续通过 20 条恢复常规，连续 100 条无差错减半。
@@ -90,6 +100,7 @@ export function CardStats({ rows }) {
   return (
     <section className="pnl pad" aria-label="卡片统计">
       <h2 className="h2">卡片统计</h2>
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>类型</th><th>待处理</th><th>其中卡门禁</th><th>已处理</th><th>推翻推荐</th><th>自动确认</th><th>抽检</th><th>抽检不通过</th></tr></thead>
         <tbody>
@@ -101,6 +112,7 @@ export function CardStats({ rows }) {
           ))}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }
@@ -111,54 +123,195 @@ function show(m) {
   return `${m.value} ${m.unit}`;
 }
 
+// 口径说明：原来的整张指标表，收进“验收与口径”
+function Basis({ metrics }) {
+  return (
+    <section className="pnl pad" aria-label="每项指标口径">
+      <h2 className="h2">每项指标口径</h2>
+      <div className="tbl-wrap">
+      <table className="tbl">
+        <thead>
+          <tr><th>类</th><th>指标</th><th>数值</th><th>目标</th><th>状态</th><th>口径与说明</th></tr>
+        </thead>
+        <tbody>
+          {metrics.map((m) => {
+            const s = STATUS[m.status] || STATUS.trend;
+            const extra = Object.entries(m.detail || {}).map(([k, v]) => `${DETAIL[k] || k} ${v}`).join(" · ");
+            return (
+              <tr key={m.key}>
+                <td className="sub">{m.category}</td>
+                <td>{m.name}</td>
+                <td className="mono">{show(m)}</td>
+                <td className="sub">{m.target}</td>
+                <td><span className={`chip ${s.cls}`}>{s.label}</span></td>
+                <td className="sub">{m.basis}{m.note && `。${m.note}`}{extra && <div className="mono">{extra}</div>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      </div>
+    </section>
+  );
+}
+
+
+function North({ m, prev, days, series }) {
+  return (
+    <section className="pnl pad ind-card" aria-label="北极星">
+      <div><b>北极星 · 合格交付件数</b> <span className="sub">— 签署、门禁一次通过、来源全部核对得上、无编造条款号</span></div>
+      <div className="row g14">
+        <div className="ind-north">
+          <b className="mono ind-big">{m?.value ?? 0}</b>
+          <span className="sub">近 {days} 天累计 · 上一窗口 {prev}</span>
+        </div>
+        <div className="f1 mw0"><Spark values={series?.qualified_cum || []} w={560} h={90} label="合格交付件累计线" /></div>
+      </div>
+      <div className="sub tx2">{northConclusion(m?.value ?? 0, prev, days)}</div>
+    </section>
+  );
+}
+
+function Lights({ lights }) {
+  return (
+    <section className="pnl pad ind-card" aria-label="三条红线">
+      <b>三条红线</b>
+      {lights.map((l) => {
+        const body = (
+          <>
+            <i />
+            <div>
+              <b>{l.title}</b>
+              <span className="sub">{l.sub}</span>
+            </div>
+          </>
+        );
+        return l.to
+          ? <Link key={l.key} to={l.to} data-light={l.tone} className="light">{body}</Link>
+          : <div key={l.key} data-light={l.tone} className="light">{body}</div>;
+      })}
+    </section>
+  );
+}
+
+function Big({ children, extra }) {
+  return (
+    <div className="row g10">
+      <b className="mono ind-mid">{children}</b>{extra}
+    </div>
+  );
+}
+
+function Quad({ m, series, ledger, spot, health }) {
+  const shares = autoShares(ledger);
+  const runs = m.agent_runs;
+  const human = m.human_minutes_per_100?.detail?.human_reviews_per_100;
+  const mini = (label, v) => (
+    <div className="ind-mini">
+      <b className="mono">{v}</b><span className="sub">{label}</span>
+    </div>
+  );
+  return (
+    <div className="ind-quad">
+      <section className="pnl pad ind-card" aria-label="质量">
+        <b>质量 · 门禁一次通过率</b>
+        <Big>{show(m.gate_first_pass || {})}</Big>
+        <Spark values={series?.first_pass || []} h={70} label="门禁一次通过率分段" />
+        <div className="sub ind-sep">
+          建议类章节改稿幅度 <b className="mono">{show(m.advice_edit_magnitude || {})}</b>
+        </div>
+      </section>
+      <section className="pnl pad ind-card" aria-label="效率">
+        <b>效率 · 初稿时长（中位数）</b>
+        <Big>{show(m.draft_hours || {})}</Big>
+        <Spark values={series?.draft_hours || []} h={70} label="初稿时长分段" />
+        <div className="sub">证据齐到初稿齐的日历小时，含 Agent 自动起草</div>
+      </section>
+      <section className="pnl pad ind-card" aria-label="知识">
+        <b>知识 · 可写率</b>
+        <Big extra={<RelLink to="/kb/health">看健康总览</RelLink>}>
+          {health?.recent_writable_rate == null ? "—" : `${health.recent_writable_rate}%`}
+        </Big>
+        <div className="ind-minis">
+          {mini("有效引用", show(m.effective_citations || {}))}
+          {mini("自动发布率", show(m.auto_publish_rate || {}))}
+          {mini("人工审核 / 百条", human ?? "—")}
+        </div>
+        <div className="sub">只放一个数，红绿与分格看健康总览。</div>
+      </section>
+      <section className="pnl pad ind-card" aria-label="自动化">
+        <b>自动化 · 谁在做</b>
+        {shares.length ? (
+          <div className="row g12">
+            <Ring parts={shares} label="自动、人工、抽检占比" />
+            <Legend parts={shares} />
+          </div>
+        ) : <div className="sub">窗内没有自动或人工处理记录</div>}
+        <div className="sub">
+          {spot && <>事实抽检：{SPOT[spot.state] || spot.state}，连续通过 {spot.streak} 条 · </>}
+          后台运行失败 <span className={`mono ${runs?.value ? "c-r" : ""}`}>{runs?.value ?? 0}</span> 次
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function Indicators() {
   const [days, setDays] = useState(30);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [incidents, setIncidents] = useState([]);
+  const [health, setHealth] = useState(null);
   useEffect(() => {
     setData(null);
     setError(null);
     api.indicators(days).then(setData).catch((e) => setError(e.message));
   }, [days]);
+  useEffect(() => {      // 泄漏灯链到质量事件；可写率与健康总览首屏同一个数（B70，54-v4 P18），取不到只显示“—”
+    api.qualityIncidents("open").then((r) => setIncidents(r.items || [])).catch(() => setIncidents([]));
+    api.kbHealthOverview().then(setHealth).catch(() => setHealth(null));
+  }, []);
+  const m = byKey(data?.metrics);
+  const na = data ? naList(data.metrics) : [];
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <TopBar cap="咨询业务负责人" title="指标看板" />
-      <div className="sub">按时间窗现算的精简版指标（只有数字和口径，不含项目和交付件内容）。红线指标越线标红；暂无数据的写明何时有数。</div>
-      <div style={{ display: "flex", gap: 8 }}>
-        {WINDOWS.map(([d, label]) => (
-          <button key={d} className="btn sm" disabled={d === days} onClick={() => setDays(d)}>{label}</button>
-        ))}
+    <div className="col g12">
+      <PageHeader cap="咨询业务负责人 · 仅负责人" title="指标看板" />
+      <div className="row g14 wrap">
+        <div className="tabs" role="tablist" aria-label="时间窗">
+          {WINDOWS.map(([d, label]) => (
+            <button key={d} type="button" role="tab" aria-selected={d === days} className={d === days ? "on" : undefined}
+              onClick={() => setDays(d)}>{label}</button>
+          ))}
+        </div>
+        <span className="sub">按时间窗现算，只有数字和口径，不含项目代号和内容</span>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
-      {!data && !error && <section className="pnl pad sub">加载中…</section>}
+      {!data && !error && <Loading />}
       {data && (
-        <section className="pnl pad">
-          <table className="tbl">
-            <thead>
-              <tr><th>类</th><th>指标</th><th>数值</th><th>目标</th><th>状态</th><th>口径与说明</th></tr>
-            </thead>
-            <tbody>
-              {data.metrics.map((m) => {
-                const s = STATUS[m.status] || STATUS.trend;
-                const extra = Object.entries(m.detail || {}).map(([k, v]) => `${DETAIL[k] || k} ${v}`).join(" · ");
-                return (
-                  <tr key={m.key}>
-                    <td className="sub">{m.category}</td>
-                    <td>{m.name}</td>
-                    <td className="mono">{show(m)}</td>
-                    <td className="sub">{m.target}</td>
-                    <td><span className={`chip ${s.cls}`}>{s.label}</span></td>
-                    <td className="sub">{m.basis}{m.note && `。${m.note}`}{extra && <div className="mono">{extra}</div>}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
+        <>
+          <div className="ind-top">
+            <North m={m.qualified_deliverables} prev={data.prev_qualified ?? 0} days={days} series={data.series} />
+            <Lights lights={redLights(data.metrics, incidents)} />
+          </div>
+          <Quad m={m} series={data.series} ledger={data.ledger} spot={data.automation?.spot} health={health} />
+          {na.length > 0 && (
+            <div className="sub ind-na">
+              暂无数据 {na.length} 项：{na.join(" · ")}
+            </div>
+          )}
+          <details className="pnl pad">
+            <summary className="ind-sum">
+              验收与口径：v4.0 验收口径 · 自动化验收与自适应抽检 · 卡片统计 · 每项指标口径说明
+            </summary>
+            <div className="col g12 mt12">
+              {data.v4 && <V4 v4={data.v4} />}
+              {data.automation && <Automation a={data.automation} />}
+              {data.cards && <CardStats rows={data.cards} />}
+              <Basis metrics={data.metrics} />
+            </div>
+          </details>
+        </>
       )}
-      {data?.v4 && <V4 v4={data.v4} />}
-      {data?.automation && <Automation a={data.automation} />}
-      {data?.cards && <CardStats rows={data.cards} />}
     </div>
   );
 }

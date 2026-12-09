@@ -10,6 +10,14 @@ export function actionableCount(tasks) {
   return (tasks || []).filter((t) => !t.blocked).length;
 }
 
+// 六期 C3 通知：默认只推“今天必须”（含超时升级）的卡，其余进每日汇总；选“每张卡都推送”时全推
+export function notifySplit(tasks, prefs) {
+  const open = (tasks || []).filter((t) => !t.blocked);
+  const all = prefs?.notify_mode === "all";
+  const push = all ? open : open.filter((t) => t.layer === "today");
+  return { push: push.length, digest: prefs?.notify_digest === false ? 0 : open.length - push.length };
+}
+
 // 点选一项只看该项，再点同一项取消
 export function toggleFilter(current, key) {
   return current === key ? "" : key;
@@ -37,3 +45,6 @@ export function layerSections(rows) {
     };
   });
 }
+
+// 六期 #919（#910 A8）：从任务卡进交付件时带上标记，交付件页据此加“我的任务 / 签署与确认”面包屑，签完回我的任务
+export const fromTasks = (link) => (/\/deliverables\/[^/?#]+$/.test(link || "") ? `${link}?from=tasks` : link);

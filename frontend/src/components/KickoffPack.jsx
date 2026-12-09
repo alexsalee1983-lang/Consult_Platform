@@ -32,11 +32,11 @@ export default function KickoffPack({ code }) {
 
   return (
     <div className="desk">
-      <PageHeader cap="1 启动 · ③" title="启动包（会前版）" desc="四件会前材料与“请您确认”清单；内部评审签字后导出发客户">
+      <PageHeader cap="1 启动 · 项目经理" title="启动包（会前版）" desc="四件会前材料与“请您确认”清单；内部评审签字后导出发客户">
         <button type="button" className="btnp" disabled={!d.export?.ready || busy}
           onClick={() => run(() => api.kickoffPackExport(code))}>导出全部（PPT + Word + Excel）</button>
       </PageHeader>
-      {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去 D1 签字</Link>）</div>}
+      {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去启动包签字</Link>）</div>}
       {msg && <div className="note-amber" role="alert">{msg}</div>}
 
       <div className="grid-main">
@@ -48,7 +48,7 @@ export default function KickoffPack({ code }) {
                 <div key={it.key} className="pnl pad" aria-label={it.name}>
                   <div className="sb"><b>{it.name}</b><StatusChip tone="info">{FORMAT[it.format] || it.format}</StatusChip></div>
                   <div className="sub">{it.note}</div>
-                  {it.key === "ppt" && <Link className="sub" to={d1}>在 D1 预览 ›</Link>}
+                  {it.key === "ppt" && <Link className="sub" to={d1}>在启动包预览 ›</Link>}
                   {SINGLE.has(it.key) && (
                     <button type="button" className="btn sm" disabled={busy}
                       onClick={() => run(() => api.kickoffPackFile(code, it.key))}>下载</button>
@@ -61,6 +61,7 @@ export default function KickoffPack({ code }) {
           <section className="pnl pad" aria-label="请您确认清单">
             <h2 className="h2">请您确认（A～G）</h2>
             <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。</div>
+            <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>类别</th><th>确认项</th><th>建议值</th><th>来源</th></tr></thead>
               <tbody>
@@ -74,6 +75,7 @@ export default function KickoffPack({ code }) {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
         </div>
 

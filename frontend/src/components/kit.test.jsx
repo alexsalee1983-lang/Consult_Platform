@@ -3,7 +3,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { TopBar } from "./common.jsx";
 import { Drawer, EmptyState, PageHeader, StatusChip, TaskCard, TONES } from "./kit.jsx";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -15,8 +14,7 @@ async function render(node) {
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); });
 
-test("PageHeader：眉题、标题、说明、操作区；TopBar 即 PageHeader", async () => {
-  expect(TopBar).toBe(PageHeader);
+test("PageHeader：眉题、标题、说明、操作区", async () => {
   const c = await render(<PageHeader cap="知识中心" title="投毒事件处置" desc="条目当场冻结"><button>刷新</button></PageHeader>);
   expect(c.querySelector(".cap").textContent).toBe("知识中心");
   expect(c.querySelector("h1").textContent).toBe("投毒事件处置");
@@ -25,7 +23,7 @@ test("PageHeader：眉题、标题、说明、操作区；TopBar 即 PageHeader"
 });
 
 test("StatusChip：语义色只映射到令牌类，未知语义按中性", async () => {
-  expect(TONES).toEqual({ ok: "c-g", warn: "c-a", danger: "c-r", info: "c-c", meeting: "c-v", muted: "c-n" });
+  expect(TONES).toEqual({ ok: "c-g", warn: "c-a", danger: "c-r", info: "c-c", meeting: "c-c", muted: "c-n" });
   const c = await render(<><StatusChip tone="danger">已冻结</StatusChip><StatusChip tone="乱写">其他</StatusChip><StatusChip>默认</StatusChip></>);
   const chips = [...c.querySelectorAll(".chip")];
   expect(chips.map((x) => x.className)).toEqual(["chip c-r", "chip c-n", "chip c-n"]);

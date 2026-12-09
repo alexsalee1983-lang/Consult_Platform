@@ -15,22 +15,22 @@ import { External, createState, docText, insertWithSources, refDecorations, repl
 const mdLanguage = new Language(defineLanguageFacet({}), mdParser.configure(GFM), [], "markdown");
 
 const theme = EditorView.theme({
-  "&": { background: "var(--s2)", color: "var(--tx)", border: "1px solid var(--ln2)", borderRadius: "6px", fontSize: "14px", minHeight: "420px" },
+  "&": { background: "var(--s2)", color: "var(--tx)", border: "1px solid var(--ln2)", borderRadius: "var(--r-1)", fontSize: "var(--fs-4)", minHeight: "420px" },
   "&.cm-focused": { outline: "none", borderColor: "var(--cyan)" },
   ".cm-scroller": { fontFamily: '"JetBrains Mono", ui-monospace, monospace', lineHeight: "1.7", maxHeight: "70vh" },
   ".cm-content": { padding: "8px 10px", caretColor: "var(--tx)" },
   ".cm-cursor": { borderLeftColor: "var(--tx)" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection": { background: "var(--ln2)" },
   ".cm-placeholder": { color: "var(--tx3)" },
-  ".src-tag": { borderRadius: "4px", padding: "0 2px" },
+  ".src-tag": { borderRadius: "var(--r-1)", padding: "0 2px" },
   ".src-ev": { background: "var(--ok-d)" },
   ".src-kb": { background: "var(--cyan-d)" },
-  ".src-inf": { background: "var(--vio-d)" },
+  ".src-inf": { background: "var(--amber-d)" },
   ".src-bad": { background: "var(--crim-d)" },
 }, { dark: true });
 
 const highlight = HighlightStyle.define([
-  { tag: tags.heading, color: "var(--amber)", fontWeight: "700" },
+  { tag: tags.heading, color: "var(--tx)", fontWeight: "700" },
   { tag: tags.strong, fontWeight: "700" },
   { tag: tags.emphasis, fontStyle: "italic" },
   { tag: [tags.link, tags.url], color: "var(--cyan)" },

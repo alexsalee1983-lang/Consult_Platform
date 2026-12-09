@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.db import utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
-from ..models import KbGap, KbSource, User
+from ..models import AuditLog, KbGap, KbSource, User
 from ..services import jobs
 from . import acquisition as acq
 from . import source_registry as reg
@@ -227,17 +227,22 @@ def dispatch_package(db: Session, rule: dict[str, Any] | None = None, *, actor: 
 
 def import_return(db: Session, batch: Path, *, actor: str = "cli") -> tuple[acq.ReturnReport, int]:
     """回传批次核对；通过的按 manifest 里的网址关闭对应缺口（collected）。返回（核对结果，关闭数）。"""
+    from . import gap_loop                      # 四期 B41：栏目页两级取正文（避免循环导入）
+
     report = acq.verify_return(batch, whitelist(db))
+    try:
+        ref = gap_loop.batch_ref(batch)         # #978：批次哈希前缀，来源与采集页“最近采集批次”用
+    except OSError:
+        ref = ""
     if not report.ok:
         cats: dict[str, int] = {}
         for p in report.problems:
             c = p.split(":", 1)[0]
             cats[c] = cats.get(c, 0) + 1
-        audit.record(db, actor=actor, action="kb.gap.return", result="blocked", problems=cats)
+        audit.record(db, actor=actor, action="kb.gap.return", result="blocked", batch=ref, problems=cats)
         return report, 0
     manifest = json.loads((batch / acq.RETURN_MANIFEST).read_text(encoding="utf-8"))
     rows = manifest["files"]
-    from . import gap_loop                      # 四期 B41：栏目页两级取正文（避免循环导入）
 
     wl = whitelist(db)
     listing, report.body = gap_loop.classify(batch, rows, wl)
@@ -262,8 +267,25 @@ def import_return(db: Session, batch: Path, *, actor: str = "cli") -> tuple[acq.
     report.next_round = gap_loop.expand_listings(db, batch, rows, listing, wl, actor=actor)
     extra = {k: v for k, v in (("manual", report.manual), ("unavailable", report.unavailable),
                                ("listing", len(report.listing)), ("next_round", report.next_round)) if v}
-    audit.record(db, actor=actor, action="kb.gap.return", result="allowed", files=report.count, closed=closed, **extra)
+    audit.record(db, actor=actor, action="kb.gap.return", result="allowed", batch=ref, files=report.count, closed=closed, **extra)
     return report, closed
+
+
+def recent_returns(db: Session, limit: int = 10) -> list[dict[str, Any]]:
+    """#978 AD18：最近的采集回传批次（审计 kb.gap.return），只有时间、批次哈希前缀、条数与核对结果。"""
+    out: list[dict[str, Any]] = []
+    for a in db.scalars(select(AuditLog).where(AuditLog.action == "kb.gap.return")
+                        .order_by(AuditLog.id.desc()).limit(limit)):
+        try:
+            d = json.loads(a.detail or "{}")
+        except ValueError:
+            d = {}
+        d = d if isinstance(d, dict) else {}
+        problems = d.get("problems") if isinstance(d.get("problems"), dict) else {}
+        out.append({"at": a.at, "batch": str(d.get("batch", "")), "ok": a.result == "allowed",
+                    "files": int(d.get("files") or 0), "closed": int(d.get("closed") or 0),
+                    "manual": int(d.get("manual") or 0), "problems": sum(int(v) for v in problems.values())})
+    return out
 
 
 def note_failure(db: Session, row: KbGap, *, actor: str = "platform") -> str:

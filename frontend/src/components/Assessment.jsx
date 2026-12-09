@@ -18,9 +18,9 @@ function Scores({ scores }) {
       {scores.map((s) => (
         <li key={s.domain} style={{ display: "grid", gap: 4 }}>
           <div className="sb"><span>{s.domain}</span><span className="mono">{s.current.toFixed(1)} → {s.target.toFixed(1)}</span></div>
-          <div style={{ position: "relative", height: 8, background: "var(--s3)", borderRadius: 4 }}>
-            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${s.target * 20}%`, background: "var(--cyan-d)", borderRadius: 4 }} />
-            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${s.current * 20}%`, background: "var(--cyan)", borderRadius: 4 }} />
+          <div style={{ position: "relative", height: 8, background: "var(--s3)", borderRadius: "var(--r-1)" }}>
+            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${s.target * 20}%`, background: "var(--cyan-d)", borderRadius: "var(--r-1)" }} />
+            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${s.current * 20}%`, background: "var(--cyan)", borderRadius: "var(--r-1)" }} />
           </div>
           {s.basis && <span className="sub">依据：{s.basis}</span>}
         </li>
@@ -43,7 +43,7 @@ function Bars({ domains, findings }) {
               <span>{d.domain}</span>
               <span className="sub">{KINDS.map(([k, n]) => d.counts[k] ? `${n} ${d.counts[k]}` : "").filter(Boolean).join(" · ")}</span>
             </button>
-            <div style={{ display: "flex", height: 8, borderRadius: 4, overflow: "hidden", background: "var(--s3)" }}>
+            <div style={{ display: "flex", height: 8, borderRadius: "var(--r-1)", overflow: "hidden", background: "var(--s3)" }}>
               {KINDS.map(([k, n, c]) => d.counts[k] ? <div key={k} title={`${n} ${d.counts[k]}`} style={{ width: `${d.counts[k] * 100 / total}%`, background: c }} /> : null)}
             </div>
             {open === d.domain && (
@@ -72,7 +72,7 @@ function Matrix({ findings }) {
           const xs = cell(i, l);
           return (
             <div key={i + l} title={xs.map((f) => `${f.code} ${f.item}`).join("\n")}
-              style={{ background: tone(a, b), border: "1px solid var(--ln)", borderRadius: 4, padding: 6, minHeight: 36, textAlign: "center" }}>
+              style={{ background: tone(a, b), border: "1px solid var(--ln)", borderRadius: "var(--r-1)", padding: 6, minHeight: 36, textAlign: "center" }}>
               <span className="mono">{xs.length || ""}</span>
             </div>
           );
@@ -100,7 +100,7 @@ export default function Assessment({ code }) {
     <section className="pnl pad" aria-label="成熟度与符合性">
       <div className="sb">
         <h2 className="h2">成熟度与符合性</h2>
-        <span className="sub">{a.scores_source === "D4" ? "分数取自已签署 D4" : "取自最近一次差距分析"} · 初判，非测评结论</span>
+        <span className="sub">{a.scores_source === "D4" ? "分数取自已签署的差距分析报告" : "取自最近一次差距分析"} · 初判，非测评结论</span>
       </div>
       <div className="tabs">
         {tabs.map(([k, n]) => <button key={k} className={cur === k ? "on" : ""} onClick={() => setTab(k)}>{n}</button>)}

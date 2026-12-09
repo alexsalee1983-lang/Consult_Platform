@@ -6,7 +6,8 @@
   下线、废止仍由质量门禁 kb_ref_states 判阻断，这里不重复。
 - 质量门禁：把握不大的章与引用只出“建议”提示（不阻断）；⛔不能写的章出可驳回阻断（rule=kb_blocked），
   由项目经理写理由驳回（复用评审驳回，理由进 ReviewWaiver 与审计），或补齐知识后重新评审。
-- A91 项目页一行：知识 N 章不能写（本产品已定义需求的章节里 ⛔ 的数）· 客户资料 N 项未到（待客户补证的事实卡），分开显示。
+- A91 项目页一行：知识 N 章不能写（本产品已定义需求的章节里不能写的章数）· 客户资料 N 项未到（待客户补证的事实卡），分开显示；
+  另给本项目可写率（项目实际行业 × 地域）与点开定位的健康总览格子，只出计数与编号，不带槽位明细。
 纯程序、只读、不调模型；只出编号、计数与状态，不含正文与客户原文。资质边界：只说知识够不够支撑差距分析与整改建议。
 """
 from __future__ import annotations
@@ -24,13 +25,13 @@ from ..models import Deliverable, KbItem, KbVersion, Project, ProjectConfig
 RULE = "kb_blocked"
 WEAK_RULE = "kb_weak"
 DIMENSION = "知识可写"
-JURISDICTION = "CN"                    # 项目暂无辖区字段，同 reconcile.recent_contexts
-STATUS_LABEL = {"writable": "可写", "weak": "把握不大", "blocked": "⛔不能写", "grey": "需求未定义"}
+JURISDICTION = "CN"                    # 项目暂无辖区字段，按中国大陆
+STATUS_LABEL = {"writable": "可写", "weak": "勉强", "blocked": "不能写", "grey": "未定义"}
 LAYER_OF = {t: layer for layer, types in meta.KNOWLEDGE_LAYERS.items() for t in types}
 
 
 def context(db: Session, p: Project) -> tuple[str, str, str]:
-    """项目的 产品、行业（别名归一）、地域；口径同 reconcile.recent_contexts。"""
+    """项目的 产品、行业（别名归一）、地域（立项预检按本项目组合当场对账，口径 v3.4 X21）。"""
     from ..services.indicators_v4 import _industry_of
 
     prod = db.scalar(select(ProjectConfig.product).where(ProjectConfig.project_id == p.id))
@@ -145,14 +146,14 @@ def review_issues(db: Session, p: Project, d: Deliverable, versions: dict) -> li
         st = states.get(chapter_key(product, d.code, s.seq))
         if st and st["status"] == "blocked":
             slots = "、".join(x["slot"] for x in st["slots"] if x["state"] == "missing")[:200]
-            out.append(_issue("阻断", loc, f"本章知识⛔不能写：必填或依据槽位缺（{slots}）",
+            out.append(_issue("阻断", loc, f"本章知识不能写：必填或依据槽位缺（{slots}）",
                               "等平台补齐知识后重新评审；确需先交付，由项目经理写理由驳回", RULE))
         elif st and st["status"] == "weak":
-            out.append(_issue("建议", loc, "本章知识把握不大：有槽位只达勉强",
+            out.append(_issue("建议", loc, "本章知识勉强：有槽位只达勉强",
                               "核对本章结论与依据，必要时请产品专家复核", WEAK_RULE))
         weak = sorted(x for x in cited.get(s.seq, set()) if x in marks)
         if weak:
-            out.append(_issue("建议", loc, f"引用的知识把握不大：{'、'.join(f'{x}（{marks[x]}）' for x in weak[:10])}",
+            out.append(_issue("建议", loc, f"引用的知识勉强：{'、'.join(f'{x}（{marks[x]}）' for x in weak[:10])}",
                               "核对这些引用，或改引已认可的现行条目", WEAK_RULE))
     return out
 
@@ -166,6 +167,16 @@ def project_line(db: Session, p: Project) -> dict[str, Any]:
     chapters = [c for c in (result or {}).get("chapter_list", []) if c["status"] != "grey" and c["chapter"].startswith(prefix)]
     blocked = sorted(c["chapter"] for c in chapters if c["status"] == "blocked")
     client = sum(1 for c in card_model.fact_cards(db, p) if c["owner"] == "client")
+    jur = (result or {}).get("jurisdiction", "")
     return {"product": product, "defined": bool(chapters), "chapters": len(chapters),
             "knowledge_blocked": len(blocked), "blocked_chapters": blocked[:50], "client_missing": client,
-            "industry": (result or {}).get("industry", ""), "rate": (result or {}).get("rate")}
+            "industry": (result or {}).get("industry", ""), "rate": (result or {}).get("rate"),
+            "region": reconcile.region_name(jur) if jur else "", "cell": focus_cell(result, product)}
+
+
+def focus_cell(result: dict[str, Any] | None, product: str) -> str:
+    """A91 点开要定位的健康总览格子（“产品:控制域”）：不能写的章最多的域，没有就取勉强可写最多的；都没有给空。"""
+    cells = (result or {}).get("cells") or {}
+    score = {d: (c.get("chapters", {}).get("blocked", 0), c.get("chapters", {}).get("weak", 0)) for d, c in cells.items()}
+    best = max(sorted(score), key=lambda d: score[d], default="")
+    return f"{product}:{best}" if best and any(score[best]) else ""

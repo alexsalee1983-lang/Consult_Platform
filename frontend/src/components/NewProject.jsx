@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 立项行业下拉（负责人 11-16）；产品配置 industry_basis 的键对上任一部分即加权（app/agents/tools.py），新增行业在这里加
 const INDUSTRIES = ["银行/金融", "电力", "制造", "政府", "其他"];
@@ -70,7 +71,7 @@ export default function NewProject({ onClose }) {
   }
 
   return (
-    <section className="pnl pad" aria-label="新建项目" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <section className="pnl pad col g8" aria-label="新建项目">
       <div className="sb"><h2 className="h2">新建项目</h2><button className="btn sm" onClick={onClose}>取消</button></div>
       <Steps at={1} />
       {products && !products.some((p) => p.ready) && <div className="sub err">没有可立项的服务产品（配置有问题时不能立项，请联系系统管理员）。</div>}
@@ -84,20 +85,20 @@ export default function NewProject({ onClose }) {
         </select>
       </label>
       {prod && prod.modules.length > 0 && (
-        <div className="sub" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div className="sub col g4">
           <span>附加模块（可不选）</span>
           {prod.modules.map((m) => (
             <label key={m.code} className="row"><input type="checkbox" checked={f.modules.includes(m.code)} onChange={() => toggle(m.code)} />{m.name}{m.expert_review === "done" ? "" : "（待专家复核）"}</label>
           ))}
         </div>
       )}
-      {prod && <div className="sub">交付件：{prod.deliverables.map((d) => `${d.code} ${d.title}`).join("、")}</div>}
-      <div className="sub" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      {prod && <div className="sub">交付件：{prod.deliverables.map((d) => delivName(d.code, d.title)).join("、")}</div>}
+      <div className="sub col g4">
         <span>档位（必须选；拿不准时按严格档）</span>
         <label className="row"><input type="radio" name="tier" checked={f.tier === "standard"} onChange={() => setF({ ...f, tier: "standard" })} />标准档：客户资料可进入平台</label>
         <label className="row"><input type="radio" name="tier" checked={f.tier === "strict"} onChange={() => setF({ ...f, tier: "strict" })} />严格档：资料不出客户现场，只收客户书面同意后的去标识摘要卡</label>
       </div>
-      <div className="sub" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <div className="sub col g4">
         <span>上传合同（第 1 步，共 4 步；合同是立项唯一必需输入）</span>
         <label className="row"><input type="checkbox" checked={f.early_start}
           onChange={(e) => { setF({ ...f, early_start: e.target.checked }); setBasis({ ...basis, kind: e.target.checked ? "award" : "contract" }); }} />

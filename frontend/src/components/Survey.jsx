@@ -132,28 +132,28 @@ export default function Survey({ code, tier }) {
     <section className="pnl pad" aria-label="调研助手">
       <div className="sb">
         <h2 className="h2">调研助手</h2>
-        <span className={`chip ${persist ? "c-g" : "c-r"}`}>{persist ? "草稿存本机浏览器 · 断网可填" : "严格档 · 草稿不落盘"}</span>
+        <span className={`chip ${persist ? "c-g" : "c-v"}`}>{persist ? "草稿存本机浏览器 · 断网可填" : "严格档 · 草稿不落盘"}</span>
       </div>
       <div className="sub">
         {persist
-          ? "D2 调研包发布后在现场按受访角色逐份填答，草稿自动存在本机浏览器，联网后回传；回传成功即清本机草稿。封闭题回传后成为待确认事实，“不清楚”只计数。"
+          ? "调研包发布后在现场按受访角色逐份填答，草稿自动存在本机浏览器，联网后回传；回传成功即清本机草稿。封闭题回传后成为待确认事实，“不清楚”只计数。"
           : "严格档本机留存方式待负责人决定，现阶段草稿只在本页内存，刷新或关闭即丢失，请当场填完回传；回传须有有效的客户书面同意，开放题按摘要卡规则检查。"}
       </div>
       {error && <div className="err sub">{error}</div>}
-      {ok && <div className="sub" style={{ color: "var(--ok)" }}>{ok}</div>}
+      {ok && <div className="sub ok-msg">{ok}</div>}
 
-      <div className="row" style={{ flexWrap: "wrap" }}>
+      <div className="row wrap">
         {pub && !pub.error && (
           <>
             <button className="btn sm" disabled={busy || !!open} onClick={start}>开始现场填答</button>
-            <span className="sub mono">D2 调研包 {pub.code} · {pub.questions.length} 题
+            <span className="sub mono">调研包 {pub.code} · {pub.questions.length} 题
               {(packs || []).filter((k) => k.code === pub.code).map((k) => ` · 已回传 ${k.returned} 次`)}</span>
           </>
         )}
         {pub?.error && <span className="sub">{pub.error}</span>}
       </div>
       {drafts.length > 0 && (
-        <div className="row" style={{ flexWrap: "wrap" }}>
+        <div className="row wrap">
           <span className="cap">本机草稿</span>
           {drafts.map((d) => (
             <span key={d.pack_hash} className="row">
@@ -165,14 +165,14 @@ export default function Survey({ code, tier }) {
       )}
 
       {open && cur && (
-        <div className="pnl pad" style={{ gap: 8 }}>
+        <div className="pnl pad g8">
           <div className="sb">
             <span className="h2">调研包 {open.pack.code}</span>
             <span className="sub">第 {idx + 1} / {open.responses.length} 份 · 已答 {progress(open.pack, cur).done} / {open.pack.questions.length}</span>
           </div>
-          <div className="row" style={{ flexWrap: "wrap" }}>
+          <div className="row wrap">
             {open.responses.map((r, i) => (
-              <button key={i} className={i === idx ? "btnp sm" : "btn sm"} onClick={() => setIdx(i)}>{r.respondent_role.trim() || `答卷 ${i + 1}`}</button>
+              <button key={i} className={`btn sm${i === idx ? " on" : ""}`} onClick={() => setIdx(i)}>{r.respondent_role.trim() || `答卷 ${i + 1}`}</button>
             ))}
             <button className="btn sm" onClick={addResponse}>加一份答卷</button>
             <button className="btn sm" onClick={dropResponse}>删除本份</button>
@@ -181,7 +181,7 @@ export default function Survey({ code, tier }) {
             <input className="inp" maxLength={32} value={cur.respondent_role} onChange={(e) => setRole(e.target.value)} />
           </label>
           {!persist && (
-            <div className="row" style={{ flexWrap: "wrap" }} aria-label="定时导出摘要卡提醒">
+            <div className="row wrap" aria-label="定时导出摘要卡提醒">
               {remind.due
                 ? <span className="chip c-r">已填 {remind.elapsedMin} 分钟未导出：请用现场工具导出去标识摘要卡，经客户书面确认后带回</span>
                 : <span className="sub">距下次导出摘要卡提醒约 {remind.remainMin} 分钟</span>}
@@ -194,9 +194,9 @@ export default function Survey({ code, tier }) {
               <button className="btn sm" onClick={exported}>已导出，重新计时</button>
             </div>
           )}
-          <div className="row" style={{ flexWrap: "wrap" }} aria-label="现场三段">
+          <div className="row wrap" aria-label="现场三段">
             {PHASES.map(([key, name], i) => (
-              <button key={key} className={phase === key ? "btnp sm" : "btn sm"} onClick={() => setPhase(key)}>
+              <button key={key} className={`btn sm${phase === key ? " on" : ""}`} onClick={() => setPhase(key)}>
                 {i < 3 ? `${i + 1}. ` : ""}{name}（{groups[key].length}）
               </button>
             ))}
@@ -215,14 +215,14 @@ export default function Survey({ code, tier }) {
                   {item?.reason && <span className="chip">{REASONS[item.reason] || item.reason}</span>}
                 </div>
                 {phase === "quick_confirm" && prior && (
-                  <div className="row" style={{ flexWrap: "wrap" }}>
+                  <div className="row wrap">
                     <span className="sub">已有答案：{prior.label}（{prior.role} · {sourceLabel(prior.source)}）</span>
                     <button className="btn sm" onClick={() => setAnswer(q.qid, { value: prior.value })}>对方确认</button>
                   </div>
                 )}
                 {clash.length > 0 && <span className="chip c-r">与 {clash.join("、")} 的答案不一致，请现场定案</span>}
                 {q.kind === "closed" ? (
-                  <div className="row" style={{ flexWrap: "wrap" }}>
+                  <div className="row wrap">
                     {q.options.map((o) => (
                       <label key={o.key} className="sub">
                         <input type="radio" name={`${idx}-${q.qid}`} checked={a.value === o.key} onChange={() => setAnswer(q.qid, { value: o.key })} /> {o.label}
@@ -231,7 +231,7 @@ export default function Survey({ code, tier }) {
                     {a.value && <button className="btn sm" onClick={() => setAnswer(q.qid, { value: "" })}>清除</button>}
                   </div>
                 ) : (
-                  <textarea className="inp" rows={3} maxLength={4000} value={a.text || ""} onChange={(e) => setAnswer(q.qid, { text: e.target.value })}
+                  <textarea aria-label="回答" className="inp" rows={3} maxLength={4000} value={a.text || ""} onChange={(e) => setAnswer(q.qid, { text: e.target.value })}
                     placeholder="不写口令、IP、拓扑、个人信息和业务数据样本" />
                 )}
               </div>
