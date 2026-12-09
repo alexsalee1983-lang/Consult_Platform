@@ -134,7 +134,7 @@ NAMES: dict[str, str] = {
     "kickoff_pack.export": "导出启动包",
     "llm.chat": "模型调用",
     "loadtest.accounts": "压测账号",
-    "meeting.confirm": "确认会议", "meeting.correction": "会议确认项更正", "meeting.create": "新建会议", "meeting.mark": "会议标注", "meeting.minutes": "会议纪要",
+    "meeting.confirm": "确认会议", "meeting.correction": "会议确认项更正", "meeting.create": "新建会议", "meeting.mark": "会议标注", "meeting.minutes": "会议纪要", "meeting.offline_export": "导出离线确认表", "meeting.offline_import": "导入离线确认表", "meeting.offline_apply": "应用离线确认表",
     "onsite.finish": "现场工具结束", "onsite.lock_takeover": "访谈记录锁接管", "onsite.mask": "现场脱敏",
     "outputs.stage_export": "导出阶段产出",
     "plan.export": "导出计划", "plan.review_export": "导出计划评审稿",

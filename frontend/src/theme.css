@@ -577,6 +577,13 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .steps i[data-step="c"] { background: var(--cyan); }
 .steps i[data-step="late"] { background: var(--crim); }
 @media (max-width: 1000px) { .ind-top, .qi-board { grid-template-columns: minmax(0, 1fr); } }
+
+/* 六期 A130 驻场日报：场次累计线图例（虚线计划、实线已访）、要注意的数字用青色（一色一义：青 = 需关注的数据） */
+.od-warn { color: var(--cyan); }
+.od-top { align-items: flex-start; }
+.od-lg { display: inline-block; width: 18px; margin: 0 4px 3px 8px; vertical-align: middle; border-top: 2px dashed var(--tx3); }
+.od-lg.done { border-top: 2px solid var(--cyan); }
+
 /* 六期 A138 缺口与补齐页 */
 .svg-fluid { width: 100%; height: auto; margin-top: 8px; }
 .gap-split { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; margin: 12px 0; }
