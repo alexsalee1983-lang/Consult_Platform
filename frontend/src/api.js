@@ -595,6 +595,9 @@ export const api = {
   putSection: (code, dcode, seq, body, note, base_version, assist_inserted = []) =>
     request(`${dpath(code, dcode)}/sections/${seq}`, { method: "PUT", body: JSON.stringify({ body, note, base_version, assist_inserted }) }),
   kbWritable: (code, dcode) => request(`${dpath(code, dcode)}/kb-writable`),   // 六期 A90
+  kbSlots: (code, dcode, seq) => request(`${dpath(code, dcode)}/sections/${seq}/kb-slots`),   // 六期 B48①
+  kbSlotGap: (code, dcode, seq, slot) =>
+    request(`${dpath(code, dcode)}/sections/${seq}/kb-slots/${encodeURIComponent(slot)}/gap`, { method: "POST" }),
   kbLine: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-line`),   // 六期 A91
   kbPrecheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck`),   // 六期 A101
   kbPrecheckFill: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/fill`, { method: "POST" }),
