@@ -1,5 +1,7 @@
 // 六期 A139 左栏 v3（docs/平台整体设计总成.md 2.1，示意 52）的纯逻辑：五块按角色、账户区菜单、项目面包屑。
 // 左栏只是按角色把入口藏起来，路由与后端权限不变。这里不引 auth.jsx，便于 node --test 直接跑。
+import { stepName } from "./cockpit/navTree.js";
+import { delivName } from "./delivNames.js";
 import { access, canSee } from "./visibility.js";
 const has = (user, role) => (user?.roles || []).includes(role);
 
@@ -44,10 +46,12 @@ export function accountItems(user) {
   ].filter(Boolean);
 }
 
+// 旧路由段（四期交付链，App.jsx 转到工序树新段）只在转向前一瞬出现，名称留着兜底
 const PAGES = { "": "驾驶舱", kickoff: "启动包", input: "输入", requirements: "需求", analysis: "分析", output: "输出",
-  pm: "项目管理", settings: "设置", deliverables: "输出" };
+  pm: "项目管理", settings: "交付设置" };
 
 // 项目面包屑：我的项目 / 项目代号（旁边放 ⇅）/ 当前页 [/ 交付件]；每段都带地址，最后一段由组件显示为当前页
+// 六期 A127：工序树子项写“节点 › 子项”，交付件算“交付管理 › 交付件”；不显示节点编号与 D1～D8（示意 54 v4）
 export function crumbs(pathname) {
   const m = pathname.match(/^\/(project|chat)\/([^/]+)\/?([^/]*)\/?([^/]*)/);
   if (!m) return [];
@@ -56,11 +60,21 @@ export function crumbs(pathname) {
   const base = `/project/${encodeURIComponent(code)}`;
   const out = [{ label: "我的项目", to: "/projects" }, { label: code, to: base, project: true }];
   if (m[1] === "chat") return [...out, { label: "顾问对话", to: `/chat/${encodeURIComponent(code)}` }];
-  const seg = m[3] in PAGES ? m[3] : "";
+  const seg = m[3];
   if (seg === "deliverables") {
-    out.push({ label: "输出", to: `${base}/output` });
-    if (m[4]) out.push({ label: decodeURIComponent(m[4]), to: `${base}/deliverables/${m[4]}` });
+    out.push({ label: "交付管理 › 交付件", to: `${base}/docs` });
+    if (m[4]) out.push({ label: delivName(decodeURIComponent(m[4])), to: `${base}/deliverables/${m[4]}` });
     return out;
   }
-  return [...out, { label: PAGES[seg], to: seg ? `${base}/${seg}` : base }];
+  const label = stepName(seg) || PAGES[seg] || PAGES[""];
+  return [...out, { label, to: seg && label !== PAGES[""] ? `${base}/${seg}` : base }];
+}
+
+// 本人可进的模块页（全局搜索用）：左栏五块的入口 + 顾问对话 + 账户区设置
+export function modulePages(user) {
+  return [
+    ...navGroups(user, null).flatMap((g) => g.items.map(({ to, label }) => ({ to, label }))),
+    ...(canSee(user, "intake") ? [{ to: "/advisor", label: "顾问对话" }] : []),   // 业务角色
+    ...accountItems(user).map(({ to, label }) => ({ to, label })),
+  ];
 }

@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParam
 import { api } from "./api.js";
 import { hasBusinessRole, HomeRedirect, isSysAdmin, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin, useAuth } from "./auth.jsx";
 import { Loading } from "./components/common.jsx";
+import GlobalSearch from "./components/GlobalSearch.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
@@ -36,7 +37,8 @@ import Login from "./pages/Login.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
-import { AnalysisPage, InputPage, OutputPage, PmPage, ProjectLayout, RequirementsPage, SettingsPage, SurveyFull } from "./pages/ProjectPages.jsx";
+import { AnalysisPage, ClosePage, DmTabs, InputPage, OutputPage, PmPage, ProjectLayout, RequirementsPage, SettingsPage, StepPending, SurveyFull } from "./pages/ProjectPages.jsx";
+import { DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
@@ -46,14 +48,14 @@ import Users from "./pages/Users.jsx";
 const Ops = ({ children }) => <SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs>;
 const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 
-// 左栏一栏到底：进项目后全局导航收成图标条，同一栏换成项目栏（五期 A51，取代四期 A37 的窄栏 + 第二栏）
+// 左栏一栏到底（五期 A51 → 六期 A139 左栏 v3）；顶部一行：面包屑 + 全局搜索（六期 A127）+ 右上角顾问对话
 function Shell() {
   return (
     <RequireAuth>
       <div className="layout">
         <Sidebar />
-        {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边固定顾问对话入口 */}
-        <main className="content"><div className="topline"><Breadcrumb /></div><Outlet /></main>
+        {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边全局搜索（A127）与固定顾问对话入口 */}
+        <main className="content"><div className="topline"><Breadcrumb /><GlobalSearch /></div><Outlet /></main>
       </div>
     </RequireAuth>
   );
@@ -90,7 +92,26 @@ function withCode(Page) {
   };
 }
 const Input = withCode(InputPage), Requirements = withCode(RequirementsPage), Analysis = withCode(AnalysisPage), Output = withCode(OutputPage),
-  Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull), Pm = withCode(PmPage), Kickoff = withCode(KickoffPack);
+  Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull), Pm = withCode(PmPage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage);
+
+// 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
+const STEP_PAGES = { "n1-mat": Kickoff, "n1-meet": Requirements, "n2-prep": Input, "n3-facts": Analysis, "n5-close": Close, docs: Output, plan: Pm, settings: Settings };
+const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0])])];
+const Pending = withCode(StepPending);
+// 交付管理四页签（示意 54 v4）共用一条页签条
+const DM_SEGS = new Set(DM_TABS.map((m) => m[0]));
+function StepRoute({ seg }) {
+  const { code } = useParams();
+  const Page = STEP_PAGES[seg] || Pending;
+  return DM_SEGS.has(seg) ? <DmTabs code={code}><Page /></DmTabs> : <Page />;
+}
+
+// 四期交付链的旧路由（任务箱、通知里存的链接）转到新路由，保留 ?筛选 与 #锚点
+function Legacy({ to }) {
+  const { code } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate to={`/project/${encodeURIComponent(code)}/${to}${search}${hash}`} replace />;
+}
 
 function DeliverablePage() {
   const { code, dcode } = useParams();
@@ -136,13 +157,8 @@ export default function App() {
           <Route path="/projects" element={<Projects />} />
           <Route path="/project/:code" element={<WithAdvisor />}>
             <Route index element={<OverviewPage />} />
-            <Route path="kickoff" element={<Kickoff />} />
-            <Route path="input" element={<Input />} />
-            <Route path="requirements" element={<Requirements />} />
-            <Route path="analysis" element={<Analysis />} />
-            <Route path="output" element={<Output />} />
-            <Route path="settings" element={<Settings />} />
-            <Route path="pm" element={<Pm />} />
+            {STEP_SEGS.map((seg) => <Route key={seg} path={seg} element={<StepRoute seg={seg} />} />)}
+            {Object.entries(LEGACY).map(([from, to]) => <Route key={from} path={from} element={<Legacy to={to} />} />)}
             <Route path="deliverables" element={<DeliverableHome />} />
             <Route path="deliverables/:dcode" element={<DeliverablePage />} />
           </Route>

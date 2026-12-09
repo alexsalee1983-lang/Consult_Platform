@@ -262,7 +262,6 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 @media (prefers-reduced-motion: reduce) { .ring, .metro .trk > i, .stn.cur .nd::after, .flash, .bar > i, .nav-ind, .nav a, .rail > *, .chain a, .chain-fill, .chain a.s-cur::after, .sd-cur, .n.pop, .strip .gi, .fly, .metro .flow, .bt, .bt.late, .lst > li.todo { animation: none !important; transition: none !important; } }
 
 /* 项目栏与全景三块（四期 A37，示意 11）：项目栏放交付链，全景只回答“在哪个关口、还差什么、卡在谁” */
-.pcard { display: flex; gap: 10px; align-items: center; padding: 10px; margin-bottom: 8px; border-radius: var(--r-2); background: var(--s2); border: 1px solid var(--ln); }
 .ring { --v: 0; flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--amber) calc(var(--v) * 1%), var(--s3) 0); }
 .ring > i { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); font-style: normal; font-size: var(--fs-6); color: var(--tx); }
 .ring.lg { width: 74px; height: 74px; } .ring.lg > i { width: 60px; height: 60px; font-size: var(--fs-3); font-weight: 700; background: var(--s1); }
@@ -347,21 +346,25 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .fly { position: fixed; z-index: 50; min-width: 200px; padding: 6px; border-radius: var(--r-2); background: var(--s1); border: 1px solid var(--ln2); box-shadow: 0 12px 32px var(--shadow); animation: fly .18s ease-out; }
 .fly a.on { background: var(--s3); color: var(--tx); }
 @keyframes fly { from { opacity: 0; transform: translateX(-6px); } }
-.chain { position: relative; display: flex; flex-direction: column; gap: 2px; margin: 0; }
-.chain::before, .chain-fill { content: ""; position: absolute; left: 17px; top: 18px; width: 2px; }
-.chain::before { bottom: 18px; background: var(--ln2); }
-.chain-fill { height: calc(var(--at, 0) * 38px); background: var(--ok); transition: height .9s cubic-bezier(.2,.7,.2,1); animation: grow .9s cubic-bezier(.2,.7,.2,1); transform-origin: top; z-index: 1; }
+/* 六期 A127 项目左栏工序树（示意 47）：节点可展开，子项缩进；当前页中性左边条；状态灯同色还靠形状分（色弱可辨） */
+.tree { display: flex; flex-direction: column; gap: 2px; }
+.rail .nd { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-1); background: none; color: var(--tx); font: inherit; font-size: var(--fs-4); font-weight: 600; cursor: pointer; text-align: left; }
+.rail .nd:hover { background: var(--s2); }
+.rail .nd .car { width: 10px; color: var(--tx3); font-size: var(--fs-6); transition: transform .15s; }
+.rail .nd.open .car { transform: rotate(90deg); }
+.rail .kids { display: flex; flex-direction: column; gap: 1px; padding: 0 0 4px 20px; }
+.rail .kids a { height: 30px; font-size: var(--fs-5); gap: 8px; }
+.side .rail .kids a.on { background: var(--s3); box-shadow: inset 2px 0 0 var(--tx2); }
+.l { display: inline-flex; align-items: center; justify-content: center; width: 11px; height: 11px; border-radius: 50%; flex: none; box-sizing: border-box; }
+.l-g { border: 1.5px dashed var(--tx3); }
+.l-b { border: 1.6px solid var(--cyan); background: linear-gradient(90deg, var(--cyan) 50%, transparent 50%); }
+.l-y { width: 9px; height: 9px; margin: 0 1px; border-radius: 0; background: var(--amber); transform: rotate(45deg); }
+.l-r { background: var(--crim); box-shadow: 0 0 0 3px var(--crim-d); }
+.l-r::after { content: "!"; color: var(--obs); font: 800 8.5px/1 Inter, system-ui, sans-serif; }
+.l-x { border: 1.5px solid var(--ln2); opacity: .55; }   /* 本项目不做（吸收 929 号单的状态推导） */
+.l-ok { background: var(--ok); }
+.l-ok::after { content: ""; width: 5px; height: 2.5px; border: solid var(--obs); border-width: 0 0 1.6px 1.6px; transform: translateY(-.5px) rotate(-45deg); }
 @keyframes grow { from { transform: scaleY(0); } }
-.chain a { padding-left: 34px; }
-.chain a::before { content: ""; position: absolute; z-index: 2; left: 12px; top: 50%; margin-top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--s1); border: 2px solid var(--ln2); box-sizing: border-box; }
-.chain a.s-ok::before { background: var(--ok); border-color: var(--ok); }
-.chain a.s-cur::before { background: var(--amber); border-color: var(--amber); }
-.chain a.s-cur::after { content: ""; position: absolute; z-index: 2; left: 12px; top: 50%; margin-top: -6px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--amber); box-sizing: border-box; animation: pulse 1.8s ease-out infinite; }
-.sub2 { display: flex; flex-direction: column; gap: 1px; margin: 0 0 4px 17px; padding-left: 0; border-left: 1px dashed var(--ln2); }
-.sub2 a { height: 30px; font-size: var(--fs-5); padding: 0 8px 0 10px; }
-.sub2 a.hl { color: var(--tx); background: var(--amber-d); box-shadow: inset 2px 0 0 var(--amber); }
-.sd { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ln2); }
-.sd-ok { background: var(--ok); } .sd-cur { background: var(--amber); animation: breathe 2s ease-in-out infinite; }
 @keyframes breathe { 50% { box-shadow: 0 0 0 4px var(--amber-d); } }
 .sys-hd { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 4px; border: 0; background: transparent; color: var(--tx2); font: inherit; font-size: var(--fs-5); cursor: pointer; }
 .sys .sb { padding: 2px 4px 2px 20px; animation: rise .25s backwards; }
@@ -536,6 +539,16 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .confirm-dlg .col { display: flex; flex-direction: column; gap: 4px; }
 .confirm-ok:not(:disabled) { border-color: var(--crim); color: var(--crim); }
 .confirm-ok:disabled { opacity: .5; }
+/* 六期 A127：全局搜索（示意 54 v4 顶栏）放在顶部一行右侧、顾问对话入口左边；项目栏档位一行与项目管理分组 */
+.gsrch-w { position: relative; margin-left: auto; }
+.gsrch { width: 260px; height: 32px; padding: 0 12px; border: 1px solid var(--ln2); border-radius: var(--r-1); background: var(--s2); color: var(--tx); font: inherit; font-size: var(--fs-5); }
+.gsrch-r { position: absolute; top: 38px; right: 0; width: 320px; margin: 0; list-style: none; }
+.gsrch-r a { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border-radius: var(--r-1); color: var(--tx2); font-size: var(--fs-5); text-decoration: none; }
+.gsrch-r a:hover { background: var(--s3); color: var(--tx); }
+.pjt { padding: 0 10px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail .rsep { height: 1px; margin: 8px 10px 2px; background: var(--ln); }
+.pm2 { display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 760px) { .gsrch { width: 140px; } }
 
 /* 六期 A143 指标看板与质量事件（示意 54）：小图、红线灯、四格、等级计数、八步进度条 */
 .spark { display: block; height: auto; }
