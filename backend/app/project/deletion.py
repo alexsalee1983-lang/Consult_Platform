@@ -30,7 +30,7 @@ from datetime import date, timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from ..core import audit
+from ..core import allowed, audit
 from ..core.config import get_settings
 from ..core.db import utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, SECURITY_AUDITOR, membership, roles_of
@@ -271,6 +271,17 @@ def get_for_lead(db: Session, user: User, deletion_id: int, action: str, read_on
     return d
 
 
+def confirm_blocked(d: ProjectDeletion, user: User) -> str | None:
+    """六期 F1：写签分离，发起人不能确认自己发起的删除；confirm 与 allowed_actions 共用。"""
+    if d.requested_by == user.username:
+        return "你是发起人，需另一位咨询业务负责人确认"
+    return None
+
+
+def actions(d: ProjectDeletion, user: User) -> dict:
+    return allowed.pack({"confirm": confirm_blocked(d, user)} if d.status == PENDING else {})
+
+
 def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_refs: list[int],
             project_code: str = "", declared: bool = False) -> ProjectDeletion:
     action = "project.deletion.confirm"
@@ -297,11 +308,11 @@ def confirm(db: Session, user: User, deletion_id: int, flowback: str, flowback_r
     if d.status != PENDING:
         db.commit()
         raise DeletionError(409, "这个申请不在待确认状态")
-    if d.requested_by == user.username:
+    if why := confirm_blocked(d, user):
         db.commit()
         audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
                      deletion_id=d.id, reason="same_person")
-        raise DeletionError(403, "发起人不能确认自己发起的删除，请由另一位咨询业务负责人确认")
+        raise DeletionError(403, why)
     d.status, d.confirmed_by, d.confirmed_at = CONFIRMED, user.username, utcnow()
     d.flowback, d.flowback_refs = flowback, refs
     db.commit()

@@ -41,6 +41,11 @@ class CorrectionIn(BaseModel):
     item_id: int | None = None
 
 
+def _out(db: Session, p: Project, user: User, m: Meeting, with_items: bool = True) -> dict:
+    """六期 F1：会议带 allowed_actions（confirm），非项目经理附原因。"""
+    return {**svc.meeting_out(db, m, with_items), **svc.meeting_actions(m, svc.confirm_blocked(db, p, user))}
+
+
 def _raise(e: svc.MeetingError) -> NoReturn:
     raise HTTPException(e.status, e.detail) from e
 
@@ -56,22 +61,22 @@ def _meeting(db: Session, code: str, mid: int, user: User) -> tuple[Project, Mee
 @router.get("/{code}/meetings")
 def list_meetings(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
-    return {"items": [svc.meeting_out(db, m, with_items=False) for m in svc.list_meetings(db, p)]}
+    return {"items": [_out(db, p, user, m, with_items=False) for m in svc.list_meetings(db, p)]}
 
 
 @router.post("/{code}/meetings")
 def open_meeting(code: str, body: OpenIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     try:
-        return svc.meeting_out(db, svc.open_meeting(db, user, p, body.kind))
+        return _out(db, p, user, svc.open_meeting(db, user, p, body.kind))
     except svc.MeetingError as e:
         _raise(e)
 
 
 @router.get("/{code}/meetings/{mid}")
 def meeting(code: str, mid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    _, m = _meeting(db, code, mid, user)
-    return svc.meeting_out(db, m)
+    p, m = _meeting(db, code, mid, user)
+    return _out(db, p, user, m)
 
 
 @router.post("/{code}/meetings/{mid}/items/{iid}")
@@ -125,7 +130,7 @@ def preview(code: str, mid: int, db: Session = Depends(get_db), user: User = Dep
 def confirm(code: str, mid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p, m = _meeting(db, code, mid, user)
     try:
-        return svc.meeting_out(db, svc.confirm(db, user, p, m), with_items=False)
+        return _out(db, p, user, svc.confirm(db, user, p, m), with_items=False)
     except svc.MeetingError as e:
         _raise(e)
 

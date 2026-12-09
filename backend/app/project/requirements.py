@@ -19,7 +19,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..core import audit
+from ..core import allowed, audit
 from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import ChangeOrder, Confirmation, Customization, Deliverable, Project, SignOff, User
@@ -76,6 +76,19 @@ def _is_manager(db: Session, project: Project, user: User) -> bool:
     return m is not None and m.project_role == PROJECT_MANAGER
 
 
+DECIDE_STATES = {"confirm": ("draft",), "agreement_signed": ("agreement",), "reject": OPEN}
+NOT_MANAGER = "变更单只有本项目项目经理能确认"
+
+
+def decide_blocked(db: Session, project: Project, user: User) -> str | None:
+    """六期 F1：处理变更单的角色校验，decide 与 allowed_actions 共用。"""
+    return allowed.not_manager(db, project, user, NOT_MANAGER)
+
+
+def change_order_actions(o: ChangeOrder, blocked: str | None) -> dict:
+    return allowed.pack({a: blocked for a, states in DECIDE_STATES.items() if o.status in states})
+
+
 def _to_customization(db: Session, user: User, project: Project, o: ChangeOrder) -> Customization:
     codes = {d.code for d in project.deliverables}
     p = customizations.classify(o.request, codes)
@@ -96,13 +109,12 @@ def decide(db: Session, user: User, project: Project, o: ChangeOrder, decision: 
         raise RequirementError(422, "处理方式只能是确认、补充协议已签或不通过")
     if len(comment) > MAX_COMMENT:
         raise RequirementError(422, f"意见不超过 {MAX_COMMENT} 字")
-    if not _is_manager(db, project, user):
+    if why := decide_blocked(db, project, user):
         audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
                      change_order=o.id, reason="not_manager")
         db.commit()
-        raise RequirementError(403, "变更单只有本项目项目经理能确认")
-    allowed = {"confirm": ("draft",), "agreement_signed": ("agreement",), "reject": OPEN}[decision]
-    if o.status not in allowed:
+        raise RequirementError(403, why)
+    if o.status not in DECIDE_STATES[decision]:
         raise RequirementError(409, f"这张变更单{STATUS_NAMES[o.status]}，不能这样处理")
     if comment and guard.check(comment).blocked:
         audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
