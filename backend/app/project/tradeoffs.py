@@ -9,10 +9,17 @@
 - 影响预览（preview）：按所选选项列出 D5 / D6 / D7 的影响，不落库。
 - 人选（choose）：选一个选项并可写一句理由（不选推荐须写理由，规则同确认卡），经 confirmations.resolve 处理。
 - 消费方 A115、A116 读 decided()：每题选了什么、理由、对 D5 / D6 / D7 的影响。
+六期 A129（示意 47 / 54-v4 n4-plan 目标方案页签）：关键方向条与抽屉，仍不建表、不迁移。
+- 每道取舍题即一个关键方向（directions，按卡号编号 1、2、3…）：已定 / 自定义 / 待定；待定的自动列入方案评审
+  “待您决定的取舍点”（review_points，评审 PPT 读）。
+- 自定义：都不合适时不选选项、写一句自定义方案（choice 为空、resolution 即方案，过机密级检测），decided() 里记为“自”。
+- 改选（change）：已定方向可改选或改成自定义，规则同首次选定（推翻推荐须写理由）；改选时间晚于 D5 / D7 最近一次写入的，
+  该方向标目标方案 / 路线图“需更新”（stale），A115 工作页列为待处理，合成 Word 带“关键方向取舍”一节。
 只写差距分析、符合性初判、整改建议，不出具或暗示测评、认证结论。审计只记卡号、选项字母、计数和长度，不记原文。
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import select
@@ -20,11 +27,11 @@ from sqlalchemy.orm import Session
 
 from ..agents import call
 from ..core import audit
-from ..core.db import SessionLocal
+from ..core.db import SessionLocal, utcnow
 from ..core.permissions import membership
 from ..models import Confirmation, Job, Meeting, MeetingItem, Project, User
 from ..services import gateway, guard, jobs
-from . import confirmations, customizations, findings, meetings
+from . import card_model, confirmations, customizations, findings, meetings
 
 KIND = "方案取舍"
 AGENT = "solution-policy-designer"
@@ -38,6 +45,9 @@ MIN_OPTIONS, MAX_OPTIONS, MAX_QUESTIONS = 2, 3, 8
 MAX_FIELD, MAX_REASON, MAX_DECISIONS = 300, 200, 30
 JOB_KIND = "project.tradeoffs"
 ACTION = "tradeoff.generate"
+CHANGE_ACTION = "tradeoff.change"
+CUSTOM = "自"                                # decided() 里自定义方案的选项记号
+PLAN_CODES = ("D5", "D7")                   # 方向改选后可能需更新的：目标方案、实施路线图
 
 
 class TradeoffError(Exception):
@@ -91,15 +101,63 @@ def question_out(c: Confirmation) -> dict:
 
 
 def decided(db: Session, project: Project) -> list[dict]:
-    """已定的取舍（A115 D5 / D7、A116 D6 消费）。"""
+    """已定的取舍（A115 D5 / D7、A116 D6 消费）；A129 自定义方案记为“自”，影响为空。"""
     out = []
     for c in _cards(db, project):
+        if c.status != "resolved":
+            continue
         o = next((o for o in (c.options or []) if o.get("key") == c.choice), None)
-        if c.status == "resolved" and o is not None:
+        if o is not None:
             reason = "" if c.resolution.startswith(f"选 {c.choice}：") else c.resolution
             out.append({"id": c.id, "title": c.title, "choice": c.choice, "option": o.get("text", ""),
                         "reason": reason, "impact": _impact(o)})
+        elif not c.choice and c.resolution:
+            out.append({"id": c.id, "title": c.title, "choice": CUSTOM, "option": c.resolution, "reason": "",
+                        "impact": {t: "" for t in TARGETS}})
     return out
+
+
+# ---- A129 关键方向条 ----
+
+def _utc(t: datetime | None) -> datetime | None:
+    return t.replace(tzinfo=timezone.utc) if t is not None and t.tzinfo is None else t
+
+
+def directions(db: Session, project: Project) -> list[dict]:
+    """每道取舍题一个关键方向：状态、所选、候选、需更新的计划件（改选晚于 D5 / D7 最近写入）。"""
+    written = {d.code: _utc(d.updated_at) for d in project.deliverables if d.code in PLAN_CODES}
+    out = []
+    for no, c in enumerate(_cards(db, project), 1):
+        o = next((o for o in (c.options or []) if o.get("key") == c.choice), None)
+        state = "pending" if c.status != "resolved" else "decided" if o is not None else "custom"
+        at = _utc(c.resolved_at)
+        stale = [k for k in PLAN_CODES if state != "pending" and at is not None and (w := written.get(k)) is not None
+                 and at > w]
+        out.append({"no": no, "id": c.id, "title": c.title, "state": state, "choice": c.choice if o else "",
+                    "option": o.get("text", "") if o else "", "custom": c.resolution if state == "custom" else "",
+                    "candidates": [x.get("text", "") for x in (c.options or [])], "recommendation": c.recommendation,
+                    "stale": stale})
+    return out
+
+
+def summary(dirs: list[dict]) -> dict:
+    return {"total": len(dirs), "decided": sum(d["state"] != "pending" for d in dirs),
+            "pending": sum(d["state"] == "pending" for d in dirs), "stale": sum(bool(d["stale"]) for d in dirs)}
+
+
+def review_points(dirs: list[dict]) -> list[dict]:
+    """未定方向自动列入方案评审材料“待您决定的取舍点”。"""
+    return [{"no": d["no"], "id": d["id"], "title": d["title"], "candidates": d["candidates"]}
+            for d in dirs if d["state"] == "pending"]
+
+
+def direction_line(d: dict) -> str:
+    """合成 Word“关键方向取舍”一行。"""
+    if d["state"] == "decided":
+        return f"{d['title']}：{d['option']}"
+    if d["state"] == "custom":
+        return f"{d['title']}：自定义——{d['custom']}"
+    return f"{d['title']}：待客户决定（候选：{' / '.join(d['candidates'])}）"
 
 
 def job_state(db: Session, project: Project) -> dict:
@@ -109,8 +167,10 @@ def job_state(db: Session, project: Project) -> dict:
 
 
 def view(db: Session, project: Project) -> dict:
+    dirs = directions(db, project)
     return {"constraints": constraints(db, project), "questions": [question_out(c) for c in _cards(db, project)],
-            "decided": decided(db, project), "job": job_state(db, project)}
+            "decided": decided(db, project), "job": job_state(db, project), "directions": dirs,
+            "summary": summary(dirs), "review_points": review_points(dirs)}
 
 
 def _card(db: Session, project: Project, cid: int) -> Confirmation:
@@ -130,15 +190,46 @@ def preview(db: Session, project: Project, cid: int, choice: str) -> dict:
             "lines": [f"{TARGET_NAMES[t]}：{imp[t]}" for t in TARGETS if imp[t]]}
 
 
-def choose(db: Session, user: User, project: Project, cid: int, choice: str, reason: str = "") -> Confirmation:
+def choose(db: Session, user: User, project: Project, cid: int, choice: str, reason: str = "",
+           change: bool = False) -> Confirmation:
+    """选定；choice 为空、reason 写方案即自定义（A129）；change=True 为已定方向改选。"""
     c = _card(db, project, cid)
     reason = (reason or "").strip()
     if len(reason) > MAX_REASON:
         raise TradeoffError(422, f"理由写一句，不超过 {MAX_REASON} 字")
+    if change:
+        return _change(db, user, project, c, (choice or "").strip().upper(), reason)
     try:
         return confirmations.resolve(db, user, c, choice, reason)
     except confirmations.ConfirmationError as e:
         raise TradeoffError(e.status, e.detail) from e
+
+
+def _change(db: Session, user: User, project: Project, c: Confirmation, choice: str, reason: str) -> Confirmation:
+    """改选已定方向：校验同首次选定，记改选时间（用于目标方案 / 路线图“需更新”），审计只记字母与长度。"""
+    if c.status != "resolved":
+        raise TradeoffError(409, "这个方向还没定，直接选定即可")
+    if choice and choice not in {o.get("key") for o in (c.options or [])}:
+        raise TradeoffError(422, "所选选项不在这道题里")
+    if not choice and not reason:
+        raise TradeoffError(422, "请选一个候选，或写下自定义方案")
+    if card_model.needs_reason(c, choice) and not reason:
+        raise TradeoffError(422, f"没有选推荐的 {c.recommendation}，请写下理由")
+    if reason:
+        try:
+            confirmations._guard(db, user, project, CHANGE_ACTION, reason, confirmation_id=c.id)
+        except confirmations.ConfirmationError as e:
+            db.commit()
+            raise TradeoffError(e.status, e.detail) from e
+    before = c.choice or CUSTOM
+    c.choice = choice
+    c.resolution = reason or next(f"选 {o['key']}：{o['text']}" for o in c.options if o.get("key") == choice)
+    c.resolved_by, c.resolved_at = user.username, utcnow()
+    audit.record(db, actor=user.username, action=CHANGE_ACTION, result="allowed", project_code=project.code,
+                 confirmation_id=c.id, before=before, after=choice or CUSTOM, length=len(reason))
+    db.commit()
+    db.refresh(c)
+    return c
 
 
 # ---- Agent 逐题给选项（后台任务） ----

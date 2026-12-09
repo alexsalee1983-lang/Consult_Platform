@@ -21,6 +21,7 @@ import Deliverable from "./pages/Deliverable.jsx";
 import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
+import KbGaps from "./pages/KbGaps.jsx";
 import KbPanorama from "./pages/KbPanorama.jsx";
 import SettingsRules from "./pages/SettingsRules.jsx";   // 六期 C2
 import SystemHub from "./pages/SystemHub.jsx";
@@ -39,7 +40,9 @@ import TaskBack from "./components/TaskBack.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
-import { AnalysisPage, ClosePage, DmTabs, InputPage, OutputPage, PmPage, ProjectLayout, RequirementsPage, SettingsPage, StepPending, SurveyFull } from "./pages/ProjectPages.jsx";
+import { AnalysisPage, ClosePage, InputPage, ProjectLayout, RequirementsPage, StepPending, SurveyFull } from "./pages/ProjectPages.jsx";
+import { DeliveryManagePage, DeliverySettingsPage } from "./pages/Delivery.jsx";
+import { PlanPolicyPage } from "./pages/PlanPolicy.jsx";
 import { DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
@@ -74,12 +77,6 @@ function Business() {
   return <RequireBusiness><Outlet />{outside && <AdvisorDrawer />}</RequireBusiness>;
 }
 
-// 54-v4 F08：健康总览点格跳“缺口与补齐”（只显示该格）。#990 缺口与补齐页落地前先回健康总览开该格抽屉，地址参数原样带上
-function KbGapsFallback() {
-  const { search } = useLocation();
-  return <Navigate to={`/kb/health${search}`} replace />;
-}
-
 function OverviewPage() {
   const { code } = useParams();
   const [q] = useSearchParams();
@@ -93,19 +90,18 @@ function withCode(Page) {
     return <Page code={code} />;
   };
 }
-const Input = withCode(InputPage), Requirements = withCode(RequirementsPage), Analysis = withCode(AnalysisPage), Output = withCode(OutputPage),
-  Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull), Pm = withCode(PmPage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage);
+const Input = withCode(InputPage), Requirements = withCode(RequirementsPage), Analysis = withCode(AnalysisPage),
+  Settings = withCode(DeliverySettingsPage), SurveyPage = withCode(SurveyFull), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage),
+  PlanPolicy = withCode(PlanPolicyPage);   // 六期 A129 方案与制度（关键方向条）
 
 // 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
-const STEP_PAGES = { "n1-mat": Kickoff, "n1-meet": Requirements, "n2-prep": Input, "n3-facts": Analysis, "n5-close": Close, docs: Output, plan: Pm, settings: Settings };
+const STEP_PAGES = { "n1-mat": Kickoff, "n1-meet": Requirements, "n2-prep": Input, "n3-facts": Analysis, "n4-plan": PlanPolicy, "n5-close": Close, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
 const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0])])];
 const Pending = withCode(StepPending);
-// 交付管理四页签（示意 54 v4）共用一条页签条
-const DM_SEGS = new Set(DM_TABS.map((m) => m[0]));
+// 交付管理四页签（docs / plan / change / exc）同一页 DeliveryManagePage，页签由它按路径末段定（六期 A171）
 function StepRoute({ seg }) {
-  const { code } = useParams();
   const Page = STEP_PAGES[seg] || Pending;
-  return DM_SEGS.has(seg) ? <DmTabs code={code}><Page /></DmTabs> : <Page />;
+  return <Page />;
 }
 
 // 四期交付链的旧路由（任务箱、通知里存的链接）转到新路由，保留 ?筛选 与 #锚点
@@ -194,7 +190,7 @@ export default function App() {
           <Route path="/kb/card/:kind" element={<KbCard />} />
           {/* 六期 A141 知识全景替代知识地图（KbMap）、使用统计（KbUsage） */}
           <Route path="/kb/panorama" element={<RequirePage page="panorama"><KbPanorama /></RequirePage>} />
-          <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGapsFallback /></RequirePage>} />
+          <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGaps /></RequirePage>} />
           <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
           <Route path="/kb/batches" element={<RequireKbAdmin><Ops><KbBatches /></Ops></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><Ops><KbSources /></Ops></RequireKnowledge>} />

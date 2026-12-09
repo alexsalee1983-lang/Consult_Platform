@@ -4,11 +4,12 @@ import { api, TIER } from "../api.js";
 import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader, RelLink } from "../components/kit.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
+import DeliveryBrief from "../components/DeliveryBrief.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
 import { projectTally } from "../tasks/view.js";
-import { cockpitTodos, emitHl, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
+import { cockpitTodos, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 import { EmptyState } from "../components/kit.jsx";
 
 // 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
@@ -86,7 +87,6 @@ export default function Overview({ code, focus }) {
     return () => { live = false; };
   }, [code, tick, track]);
   const close = useCallback(() => setDrawer(null), []);
-  useEffect(() => () => emitHl([]), []);   // 离开全景时撤掉左栏高亮
 
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const tier = TIER[p.tier] || TIER.standard;
@@ -117,7 +117,7 @@ export default function Overview({ code, focus }) {
         <div className="f1 mw0">
           <div className="hero-t">第 {p.week} 周 · {p.phase_name}阶段</div>
           {alone   // 新项目只有项目经理一人时先提示加成员（负责人 2026-11-26）
-            ? <div><RelLink to={`${base}/settings`}>先添加项目成员，去设置页勾选同事</RelLink></div>
+            ? <div><RelLink to={`${base}/settings`}>先添加项目成员，去交付设置勾选同事</RelLink></div>
             : <div className="sub">{curGate
               ? <>过关口 {curGate.n}「{curGate.name}」还差 <b style={{ color: "var(--amber)" }}>{left.length} 件事</b> · 下一个里程碑：{p.next_milestone}</>
               : "关口已全部通过"}</div>}
@@ -155,8 +155,7 @@ export default function Overview({ code, focus }) {
       <section className="pnl pad" aria-label="工序条">
         <div className="proc" style={{ "--n": gl.length }}>
           {gl.map((g) => (
-            <Link key={g.id} to={gateTo(base, g)} className="seg" data-state={g.state || "todo"} aria-current={g.state === "cur" ? "step" : undefined}
-              onMouseEnter={() => emitHl(g.outputs)} onMouseLeave={() => emitHl([])} onFocus={() => emitHl(g.outputs)} onBlur={() => emitHl([])}>
+            <Link key={g.id} to={gateTo(base, g)} className="seg" data-state={g.state || "todo"} aria-current={g.state === "cur" ? "step" : undefined}>
               <b>{g.name}</b>
               <span className="pds">
                 {nodesOf(pano, g.id).map((n) => <i key={n.id} className="pd" title={n.title} data-st={dotState(g, n)} />)}
@@ -237,6 +236,8 @@ export default function Overview({ code, focus }) {
           </section>
         </aside>
       </div>
+
+      <DeliveryBrief code={p.code} />{/* 六期 A171：⑧ 交付管理三页签摘要，只读，维护在交付管理页 */}
 
       {card && (
         <Drawer title="确认卡" onClose={close} more={{ to: `${base}/n3-facts`, label: "查看全部待确认" }}>

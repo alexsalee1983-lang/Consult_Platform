@@ -18,7 +18,7 @@ vi.mock("./api.js", async (orig) => ({
 
 const { default: App } = await import("./App.jsx");
 const { AuthProvider } = await import("./auth.jsx");
-const { chainSteps, cockpitTodos, boxTodos } = await import("./cockpit/view.js");
+const { segTodos, cockpitTodos, boxTodos } = await import("./cockpit/view.js");
 const { actionableCount, filterTasks } = await import("./tasks/view.js");
 const { kbLineText, tradeoffText } = await import("./kbWritable.js");
 const { CELL_STATES } = await import("./kbHealth.js");
@@ -141,13 +141,11 @@ describe("一数一源", () => {
     { id: 4, kind: "confirmation", ref_id: 9, project_code: "GRID-B", title: "确认卡 其他项目" },
     { id: 5, kind: "kb_review", project_code: null, title: "知识认可", blocked: true },
   ];
-  const pano = { columns: [{ id: "g1" }, { id: "g2" }], current: "g2", my_lanes: ["consultant", "manager"], nodes: [] };
   const cust = [{ id: 1, code: "C1", text: "加一章", status: "proposed" }, { id: 2, code: "C2", text: "已定", status: "accepted" }];
 
   test("P09 驾驶舱左栏各环节待办数之和 = 驾驶舱待办条数，且含任务箱里本项目的全部可办条目", () => {
     const items = cockpitTodos({ pano: null, cust, tasks, code: "BANK-A", base: "/project/BANK-A" });
-    const steps = chainSteps({}, pano, items);
-    expect(steps.reduce((a, s) => a + s.n, 0)).toBe(items.length);
+    expect(["input", "requirements", "analysis", "output"].reduce((a, s) => a + segTodos(items, s).length, 0)).toBe(items.length);
     const box = boxTodos(tasks, "BANK-A");
     expect(box).toHaveLength(3);
     for (const b of box) expect(items.some((t) => t.id === b.id)).toBe(true);

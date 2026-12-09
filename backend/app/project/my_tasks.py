@@ -89,6 +89,7 @@ KINDS: dict[str, str] = {
     "auth_signback": "授权书签回提醒",                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
     "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
+    "quarter_review": "季度评审",                       # 六期 A175：给咨询业务负责人（app/services/quarter_review.py）
     "interview": "萃取访谈",                            # 六期 B49④：受访人、知识专家（app/project/interview.py）
     "ask_now": "补经验",                                # 六期 B49②：签署、结项、没按推荐选后的一句话问题（app/project/ask_now.py）
     "approval": "负责人审批",                           # 六期 C2：规则与阈值、运行层敏感项改动（app/services/rule_set.py）
@@ -102,13 +103,13 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "deliverable_
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
-          "approval": "去审批", "gateway_queue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答"}
+          "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答"}
 MINUTES = {"confirmation": 2, "early_start": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3, "gateway_queue": 5, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
-           "slot_signoff": 8, "domain_review": 20, "approval": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
+           "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可",
@@ -123,6 +124,7 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_cont
              "domain_review": "12 统一控制域仍是草案，复核后升版本",
              "capacity_trade": "知识专家本周可用工时已排满",
              "golden_nominate": "签署终版且客户验收的章节入选本章黄金样例候选",
+             "quarter_review": "可写率走势对照签字前修改率、写稿用时、返工次数",
              "interview": "约 15 分钟萃取访谈，沉淀公司做法与经验数值",
              "ask_now": "一句话问题，答案汇总后由知识专家认可才成为公司做法",
              "approval": "设置改动待你审批，批准前旧值继续生效"}
@@ -144,7 +146,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "s
             "practice": "approve", "source_confirm": "approve", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
             "ontology_change": "approve", "link_pool": "exception", "slot_signoff": "approve", "domain_review": "approve",
-            "golden_nominate": "approve", "approval": "approve",
+            "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve",
             "poison": "exception", "run_delay": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "gateway_queue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material",
@@ -172,6 +174,7 @@ DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": 
          "intake_fields": "Agent 已起草，补齐来源字段后才能提交审核",
          "slot_signoff": "Agent 已起草槽位规格 v0，逐条采纳、修改或驳回", "domain_review": "已有 12 域草案与默认主域",
          "golden_nominate": "已与本章现有样例比较（每章保留 1～3 份）",
+         "quarter_review": "平台已按季度算好四项数字（只看相关，不做归因）",
          "interview": "Agent 已备访谈提纲", "ask_now": "题面与选项已备好，点一下即答"}
 WEEK_DAYS = 7
 
@@ -715,6 +718,12 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         for d in _once(db, "trial", lambda: trial_calibration.tasks(db)):
             tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
                               impact=1.0 + min(d["hits"], 6) * 0.25, why=f"试写偏差 {d['hits']} 格" if d["hits"] else ""))
+    if PROJECT_LEAD in roles:                           # 六期 A175：上季度评审未存档 → 季度评审卡
+        from ..services import quarter_review
+
+        for d in _once(db, "quarter", lambda: quarter_review.tasks(db)):
+            tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"], impact=1.0,
+                              due=d["due"], why="季度评审要负责人写结论"))
     if KNOWLEDGE_EXPERT in roles:                       # #857：槽位认可、12 统一域复核，按产品派给配置的专家
         from ..kb import expert_signoff
 

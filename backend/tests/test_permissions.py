@@ -50,6 +50,8 @@ MATRIX = [
     # 指标看板（三期 F2）：只给咨询业务负责人（负责人 200 在 test_indicators 里测）
     (("GET", "/api/indicators", None),                  (403, 403, 403, 403, 403)),
     (("GET", "/api/indicators/drift", None),            (403, 403, 403, 403, 403)),
+    (("GET", "/api/indicators/quarter", None),          (403, 403, 403, 403, 403)),   # 六期 A175 季度评审
+    (("POST", "/api/indicators/quarter/archive", None), (403, 403, 403, 403, 403)),
     # AI 质量事件台账（四期 F3）：台账只给咨询业务负责人；登记挂 BANK-A 须是成员（非成员 404）；
     # 他人事件详情和处置 404（负责人、项目经理、登记人在 test_quality_incidents 里测）
     (("GET", "/api/quality-incidents", None),           (403, 403, 403, 403, 403)),
@@ -571,6 +573,7 @@ MATRIX = [
     (("POST", "/api/kb/health/discovery/proposals/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/discovery/changes/1/approve", {"reason": "合并到上一槽位"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/link-pool", None),         (403, 403, 403, 403, 403)),   # 六期 B64：知识管理员、知识专家
+    (("GET", "/api/kb/gaps/board", None),               (403, 403, 403, 403, 403)),   # 六期 A138：业务负责人、知识管理员、知识专家
     (("POST", "/api/kb/health/link-pool/cards/1", {"decision": "dismiss"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/link-pool/items/1", {"control_ids": ["X"]}), (403, 403, 403, 403, 403)),   # #911：知识管理员、知识专家
     (("GET", "/api/kb/signoff", None),                  (403, 403, 403, 403, 403)),   # #857：知识管理员、知识专家

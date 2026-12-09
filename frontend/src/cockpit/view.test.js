@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chainIndex, chainSteps, cockpitTodos, custCounts, deskCounts, delivDot, gates, groupSign, inputCounts, mine, outputCounts, pmGates, progress, remaining, segTodos, stuckOn, todos } from "./view.js";
+import * as view from "./view.js";
+import { cockpitTodos, custCounts, deskCounts, gates, groupSign, inputCounts, mine, outputCounts, pmGates, remaining, segTodos, stuckOn, todos } from "./view.js";
 
 const P = {
   open_confirmations: 2,
@@ -23,25 +24,8 @@ const PANO = {
   edges: [{ from: "card:5", to: "deliv:D3" }, { from: "deliv:D3", to: "deliv:D4" }],
 };
 
-test("关口落到交付链环节：启动、调研在输入，分析在分析，其后在输出", () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(chainIndex), [0, 0, 2, 3, 3, 3]);
-});
-
-test("左栏交付链：当前关口调研 → 输入为当前；待办数取驾驶舱待办（定制项待定、确认卡、待签署）", () => {
-  const cust = [{ id: 1, status: "pending_pm" }, { id: 2, status: "proposed" }, { id: 3, status: "active" }];
-  const s = chainSteps(P, PANO, cockpitTodos({ pano: PANO, cust }));
-  assert.deepEqual(s.map((x) => [x.label, x.state, x.n]), [["输入", "cur", 0], ["需求", "", 2], ["分析", "", 1], ["输出", "", 1]]);
-  const later = chainSteps(P, { ...PANO, current: "s2" }, []);
-  assert.deepEqual(later.map((x) => x.state), ["ok", "ok", "cur", ""]);
-  const done = chainSteps(P, { ...PANO, current: "" }, []);
-  assert.deepEqual(done.map((x) => x.state), ["ok", "ok", "ok", "ok"]);
-  assert.deepEqual(chainSteps(P, null, null).map((x) => x.state), ["", "", "", ""]);
-});
-
-test("状态点与进度环", () => {
-  assert.deepEqual(["signed", "review", "drafting", "not_started"].map(delivDot), ["ok", "cur", "cur", ""]);
-  assert.deepEqual(progress(P), { signed: 1, all: 4, pct: 25 });
-  assert.deepEqual(progress({ deliverables: [] }), { signed: 0, all: 0, pct: 0 });
+test("六期 去老代码⑥（issue 924）：四期交付链左栏（环节、状态点、进度环、全景高亮）的计算已随老栏删掉", () => {
+  for (const k of ["CHAIN", "chainIndex", "chainSteps", "delivDot", "progress", "HL_EVENT", "emitHl"]) assert.equal(view[k], undefined, k);
 });
 
 test("关口进度线：按产品阶段编号，已过 / 当前 / 未到", () => {
@@ -71,9 +55,8 @@ test("待我处理：按影响排，只看我的按泳道筛", () => {
   assert.deepEqual(mine(PANO, t).map((x) => x.id), ["card:5"]);
 });
 
-test("五期 A57：整份去掉的交付件不计进度、全景不等", () => {
+test("五期 A57：整份去掉的交付件全景不等", () => {
   const p = { deliverables: [...P.deliverables, { code: "D6", title: "实施计划", status: "not_started", dropped: true }] };
-  assert.deepEqual(progress(p), progress(P));
   const pano = { ...PANO, nodes: [...PANO.nodes, { id: "deliv:D6", col: PANO.current, type: "deliverable", title: "D6 实施计划", status: "skip" }] };
   assert.deepEqual(remaining(p, pano).map((x) => x.title), remaining(P, PANO).map((x) => x.title));
 });
@@ -93,7 +76,7 @@ test("五期 A75 驾驶舱待办同源：全景总数 = 四个环节之和；判
   const card = all.find((t) => t.title === "矛盾");
   assert.equal(card.target, "drawer:card:5");
   assert.equal(all.find((t) => t.title === "范围待定").target, "/project/BANK-A/n3-facts");
-  assert.deepEqual(chainSteps(P, PANO, all).map((x) => x.n), [0, 1, 3, 1]);
+  assert.deepEqual(["input", "requirements", "analysis", "output"].map((s) => segTodos(all, s).length), [0, 1, 3, 1]);
   assert.deepEqual(deskCounts(desk), { pend: 3, ok: 1, upd: 0, fz: 1 });
   assert.deepEqual(custCounts(cust, { D4: [2, 3] }), { pend: 1, ok: 1, upd: 2, fz: 1 });
   assert.deepEqual(outputCounts(P), { pend: 2, ok: 0, upd: 0, fz: 1 });
@@ -109,7 +92,7 @@ test("五期 A75 需求页待办接 A73：待项目经理确认的变更单、�
   assert.deepEqual(req.map((t) => [t.card_type, t.title]), [["变更单", "CO-7 加做一次复测"], ["签署人退回", "D4 第 2 章结论太满"]]);
   assert.equal(req[0].target, "/project/BANK-A/n1-meet#stage-classify");
   assert.equal(req[1].target, "/project/BANK-A/deliverables/D4");
-  assert.deepEqual(chainSteps(P, PANO, all).map((x) => x.n), [0, 2, 1, 1]);
+  assert.deepEqual(["input", "requirements", "analysis", "output"].map((s) => segTodos(all, s).length), [0, 2, 1, 1]);
   assert.deepEqual(custCounts([], {}, orders, revs), { pend: 1, ok: 1, upd: 1, fz: 0 });
 });
 

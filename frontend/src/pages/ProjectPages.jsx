@@ -9,18 +9,13 @@ import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
-import Closeout from "../components/Closeout.jsx";
-import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
-import Members from "../components/Members.jsx";
-import FieldMatrix from "../components/FieldMatrix.jsx";
-import KeyPersons from "../components/KeyPersons.jsx";
-import PmLine from "../components/PmLine.jsx";
-import PostInterview from "../components/PostInterview.jsx";
+import Closeout from "../components/Closeout.jsx";
 import Retention from "../components/Retention.jsx";
+import PostInterview from "../components/PostInterview.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
@@ -29,7 +24,7 @@ import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { blockedReason, can } from "../allowed.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
-import { CLOSE_STEPS, DM_TABS, stepName } from "../cockpit/navTree.js";
+import { CLOSE_STEPS, stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
@@ -93,7 +88,7 @@ export function ProjectLayout() {
   );
 }
 
-function useProject(code) {
+export function useProject(code) {
   const [p, setP] = useState(null);
   const [error, setError] = useState(null);
   const load = useCallback(() => { setError(null); api.project(code).then(setP).catch(setError); }, [code]);
@@ -101,7 +96,7 @@ function useProject(code) {
   return { p, error, load };
 }
 
-const head = (p, title) => <PageHeader cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`${title} · ${p.service}`} />;
+export const head = (p, title) => <PageHeader cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`${title} · ${p.service}`} />;
 
 // 输入页分层（A71，负责人 12-02）：合同 → [D2 调研包已发布] → 场前回收 → 现场访谈，有先后。
 // D2 调研包是输出（交付件），这里只当关口显示：未发布时场前自评、现场填答都不能开始（A59）。
@@ -574,7 +569,7 @@ function Components({ items }) {
   );
 }
 
-export function OutputPage({ code }) {
+export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管理 › 交付件里，不另出页头（六期 A171）
   const { p, error, load } = useProject(code);
   const [out, setOut] = useState(null);
   const [msg, setMsg] = useState("");
@@ -595,7 +590,7 @@ export function OutputPage({ code }) {
   };
   return (
     <>
-      {head(p, "输出")}
+      {!bare && head(p, "输出")}
       {bad.out && <LoadFail what="按阶段的交付清单" onRetry={loadOut} />}
       {bad.gates && <LoadFail what="待签署的关口" onRetry={loadGates} />}
       <CockpitDesk code={p.code} seg="output" counts={outputCounts(p)} gates={gates}
@@ -650,22 +645,6 @@ export function OutputPage({ code }) {
   );
 }
 
-// 交付管理（示意 54 v4）：一页四页签——交付件 / 计划与人日 / 变更 / 异常处理；各页签沿用原页面，套同一页签条
-export function DmTabs({ code, children }) {
-  const { pathname } = useLocation();
-  const seg = pathname.split("/")[3] || "";
-  return (
-    <>
-      <nav className="tabs" aria-label="交付管理">
-        {DM_TABS.map(([s, label]) => (
-          <Link key={s} to={`${base(code)}/${s}`} className={s === seg ? "on" : undefined} aria-current={s === seg ? "page" : undefined}>{label}</Link>
-        ))}
-      </nav>
-      {children}
-    </>
-  );
-}
-
 // 结项汇报 › 收尾（示意 54 v4）：一个对象四步，验收 → 复盘 → 归档 → 处置（处置最后做：去标识候选要先从资料里取）。
 // 验收对照、签字凭证、复盘在结项清单里，归档与处置在保留期里（原挂在设置页，挪到这里）
 export function ClosePage({ code }) {
@@ -689,26 +668,6 @@ export function ClosePage({ code }) {
   );
 }
 
-export function SettingsPage({ code }) {
-  const { p, error, load } = useProject(code);
-  const [params] = useSearchParams();
-  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  return (
-    <>
-      {head(p, can(p, "manage") ? "交付设置" : "成员与结项")}
-      {params.get("new") === "1" && (
-        <div className="pnl pad" role="status" aria-label="立项后下一步">
-          立项完成。下一步：在下面勾选项目成员并添加（立项后团队只在“交付设置 › 团队与转交”维护），然后<Link to={base(p.code)}>回驾驶舱</Link>开始启动包。
-        </div>
-      )}
-      <Members code={p.code} />
-      <KeyPersons code={p.code} />
-      <FieldMatrix code={p.code} />
-      <ClientTemplate code={p.code} />
-    </>
-  );
-}
-
 // 调研助手全屏：不带侧栏和项目导航，现场用
 export function SurveyFull({ code }) {
   const { p, error, load } = useProject(code);
@@ -723,13 +682,6 @@ export function SurveyFull({ code }) {
       <Survey code={p.code} tier={p.tier} />
     </div>
   );
-}
-
-// 六期 A122：项目管理横线（六期 A127 起为左栏“项目管理 › 计划”）
-export function PmPage({ code }) {
-  const { p, error, load } = useProject(code);
-  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  return <>{head(p, "计划")}<PmLine code={p.code} /></>;
 }
 
 // 六期 A127：工序树里页面还没上线的子项（A128 起陆续替换）。现场子项给调研助手入口（全屏，现场用）

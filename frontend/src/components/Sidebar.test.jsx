@@ -71,7 +71,7 @@ test("A139 面包屑每段可点，项目名旁 ⇅ 切换到另一个项目", a
   const c = await render(<Breadcrumb />, "/project/BANK-A/analysis");  // 交付件页由页内面包屑显示，顶部一行不重复
   const nav = c.querySelector('nav[aria-label="面包屑"]');
   expect(links(nav, "a")).toEqual([["我的项目", "/projects"], ["BANK-A", "/project/BANK-A"]]);
-  expect(nav.textContent).toContain("分析");   // 当前页不做链接
+  expect(nav.textContent).toContain("中期汇报 › 事实");   // 当前页不做链接；旧段 /analysis 按工序树新段显示（去老代码⑥）
   await act(async () => nav.querySelector('button[aria-label="切换项目"]').click());
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const menu = c.querySelector('[role="menu"][aria-label="切换项目"]');

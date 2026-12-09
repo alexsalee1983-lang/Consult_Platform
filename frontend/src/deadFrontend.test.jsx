@@ -35,3 +35,8 @@ test("去老代码③：旧跳转路由（工作台、知识检索、知识地�
     expect(s, p).not.toContain(`path="${p}"`);
   }
 });
+
+test("去老代码⑥（issue 924）：四期交付链老栏的样式（环节链、状态点、项目卡、进度环、关口地铁线）已删", () => {
+  const css = readFileSync(here("./theme.css"), "utf8");
+  for (const sel of [".chain", ".sd-cur", ".pcard", ".ring", ".metro", ".stn", "@property --v"]) expect(css, sel).not.toContain(sel);
+});

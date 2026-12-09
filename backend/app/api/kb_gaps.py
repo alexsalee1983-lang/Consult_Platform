@@ -1,20 +1,31 @@
 """五期 B45：公司知识缺口的萃取题、征集卡（规则见 app/kb/gap_plan.py）。业务角色可调，只有被派的人能处理。
 
+GET  /api/kb/gaps/board          六期 A138 缺口与补齐页（app/kb/gap_board.py）：业务负责人、知识管理员、知识专家；
+                                  知识专家默认 mine=1“与我相关”（派给本人或本专业），可切全部
 POST /api/kb/gaps/{gap_id}/pass   我不熟，转给下一位做过同类项目的人（不是派给本人的 404）
 回答走投料箱（/kb/intake），槽位补齐后缺口自动关闭，卡片随之消失。
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import require_business
-from ..kb import gap_plan
+from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
+from ..kb import gap_board, gap_plan, link_pool
 from ..models import User
 
 router = APIRouter(prefix="/api/kb/gaps", tags=["kb"], dependencies=[Depends(require_business)])
+
+
+@router.get("/board", dependencies=[Depends(require_any(KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD))])
+def get_board(product: str | None = Query(None, max_length=16), industry: str | None = Query(None, max_length=32),
+              region: str | None = Query(None, max_length=16),
+              cell: str | None = Query(None, max_length=48, pattern=r"^[A-Za-z0-9_-]+:[A-Za-z0-9_.-]+$"),
+              mine: bool = False, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return gap_board.board(db, product=product, industry=industry, region=region, cell=cell,
+                           mine=(user.username, link_pool.scope(db, user)) if mine else None)
 
 
 @router.post("/{gap_id}/pass")
