@@ -120,6 +120,9 @@ def test_outline_falls_back_to_template(on, monkeypatch):
 
 
 def test_my_tasks_transcript_confirm_flow(on, monkeypatch):
+    # #1107：共享库里别的测试留下的知识卡（槽位签认等）会占满知识卡上限，把访谈卡挤进排队；本测试只验访谈流程，放开上限
+    monkeypatch.setattr(get_settings(), "tasks_knowledge_cap", 10**6)
+    monkeypatch.setattr(get_settings(), "tasks_expert_week_minutes", 10**6)
     prod, _, us = _product_world(monkeypatch, {"vet": 2})
     with SessionLocal() as db:
         iv.plan_month(db, NOW)
