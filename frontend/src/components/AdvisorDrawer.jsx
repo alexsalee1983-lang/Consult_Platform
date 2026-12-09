@@ -29,7 +29,7 @@ function Todos({ items, onGo }) {
 }
 
 export default function AdvisorDrawer({ code = null }) {
-  const { pathname } = useLocation();
+  const { pathname, search, state, key } = useLocation();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("chat");
   const [todos, setTodos] = useState(code ? null : []);
@@ -58,6 +58,10 @@ export default function AdvisorDrawer({ code = null }) {
     return () => window.removeEventListener(ADVISOR_OPEN, f);
   }, []);
 
+  useEffect(() => {      // 全屏对话“收回抽屉”回来时自动打开抽屉（六期 A157 CS12）
+    if (state?.openAdvisor) setOpen(true);
+  }, [state, key]);
+
   const close = useCallback(() => setOpen(false), []);
   const onConv = useCallback((c) => setConvId(c.id), []);
 
@@ -69,7 +73,7 @@ export default function AdvisorDrawer({ code = null }) {
         顾问对话{n > 0 && <span className="chip c-a ml6">待我处理 {n}</span>}
       </button>
       {open && (
-        <Drawer title="顾问对话" onClose={close} more={{ to: advisorFullPath(code, convId), label: "展开全屏" }}>
+        <Drawer title="顾问对话" onClose={close} more={{ to: advisorFullPath(code, convId, pathname + search), label: "展开全屏" }}>
           {!code ? <KbAsk /> : (
             <>
               <nav className="tabs" aria-label="抽屉分类">

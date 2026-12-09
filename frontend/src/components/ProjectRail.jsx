@@ -18,7 +18,7 @@ const Lamp = ({ l }) => <i className={`l l-${l}`} role="img" aria-label={LNAME[l
 
 export default function ProjectRail({ code }) {
   const { pathname } = useLocation();
-  const { p, pano, items } = useCockpit(code, pathname);   // 换页或办完待办时刷新灯与待办数（五期 A75 与各页同源）
+  const { p, pano, items } = useCockpit(code, pathname);   // 取数失败时灯与计数只是不亮：具体的“没取到，重试”由各页卡片显示（六期 A157）； 换页或办完待办时刷新灯与待办数（五期 A75 与各页同源）
   const depth = p?.depth;
   const here = locate(pathname, depth);
   const [open, setOpen] = useState(() => new Set(here.node ? [here.node] : []));

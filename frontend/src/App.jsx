@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { hasBusinessRole, HomeRedirect, isSysAdmin, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin, useAuth } from "./auth.jsx";
-import { Loading } from "./components/common.jsx";
+import { Loading, ProjectLoading } from "./components/common.jsx";
+import { EmptyState } from "./components/kit.jsx";
 import GlobalSearch from "./components/GlobalSearch.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import Breadcrumb from "./components/Breadcrumb.jsx";
@@ -119,19 +120,35 @@ function DeliverablePage() {
 }
 
 // 侧栏“交付件”入口（原名“交付件审阅”，负责人 2026-11-26 同意改名：页面已含起草、评审、签署、客户确认四模式）：先打开待签署的，其次起草中的，否则 D1
-function DeliverableHome() {
+export function DeliverableHome() {
   const { code } = useParams();
-  const [target, setTarget] = useState(null);
+  const { user } = useAuth();
+  const [state, setState] = useState({ target: null, error: null });   // target：null 加载中，""没有交付件
+  const [tick, setTick] = useState(0);
   useEffect(() => {
-    api.project(code).then((p) => {
-      const pick = ["review", "drafting"].map((st) => p.deliverables.find((d) => d.status === st)).find(Boolean)
-        || p.deliverables[0];
-      setTarget(pick ? pick.code : "");
-    }).catch(() => setTarget(""));
-  }, [code]);
-  if (target === null) return <Loading />;
-  if (!target) return <Navigate to="/projects" replace />;
-  return <Navigate to={`/project/${encodeURIComponent(code)}/deliverables/${target}`} replace />;
+    let live = true;
+    setState({ target: null, error: null });
+    // 成员列表只用来分辨“项目经理先开待签署的”；取不到按顾问处理（先开起草中的），不影响能否进入页面
+    const mgr = api.members(code).then((ms) => ms.some((m) => m.username === user?.username && m.project_role === "manager")).catch(() => false);
+    Promise.all([api.project(code), mgr]).then(([p, isMgr]) => {
+      if (!live) return;
+      // 项目经理先开待签署的；顾问（等项目经理签的 review 对其无事可做）先开起草中的；其余取第一份
+      const order = isMgr ? ["review", "drafting"] : ["drafting", "review"];
+      const pick = order.map((st) => p.deliverables.find((d) => d.status === st && !d.dropped)).find(Boolean)
+        || p.deliverables.find((d) => !d.dropped) || p.deliverables[0];
+      setState({ target: pick ? pick.code : "", error: null });
+    }).catch((e) => live && setState({ target: null, error: e }));
+    return () => { live = false; };
+  }, [code, tick, user?.username]);
+  // 六期 A157（CS13、CX18、LD29）：没有交付件或取数失败都留在 /output 页，给空态或错误，不再静默跳 /projects
+  if (state.error) return <ProjectLoading code={code} error={state.error} onRetry={() => setTick((t) => t + 1)} />;
+  if (state.target === null) return <Loading />;
+  if (!state.target) {
+    return (
+      <EmptyState title="这个项目还没有交付件">立项并生成交付件后，在这里起草、评审和签署。<Link to={`/project/${encodeURIComponent(code)}`}>回驾驶舱</Link></EmptyState>
+    );
+  }
+  return <Navigate to={`/project/${encodeURIComponent(code)}/deliverables/${state.target}`} replace />;
 }
 
 // 四期 A41：顾问对话抽屉挂在驾驶舱外层，各页共用，切页不换会话
