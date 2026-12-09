@@ -1,4 +1,4 @@
-"""四期 A40：合同要点卡规则检查（只显示例外）、需求澄清清单与纪要回填、变更单草稿。
+"""四期 A40（六期 issue 924：接口与需求页已下线，只留会议、D1、中期报告复用的规则与回填）：合同要点卡规则检查（只显示例外）、需求澄清清单与纪要回填、变更单草稿。
 
 方案 `docs/交付链输入输出方案.md` 4.1、4.7；规则与题库 `products/contract/`（C23，草稿待产品专家复核）。
 
@@ -8,8 +8,7 @@
 - 出题（clarifications）：每个缺口一道单选题，选项先取产品文件同字段题，没有再用通用题（K-02/K-05/K-06 用规则题干）；
   按影响的交付件数、关口先后排序，同一字段合并为一题；出题后过 guard 与 K-01，命中的选项或题剔除。
   题库本身就是黄金样例整理出的选项，程序直接出题，不调模型（自动化优先，人只在会上问、会后确认冲突）。
-- 澄清清单 Word（clarification_docx）：一页，可直接作会议议程。
-- 回填（backfill）：会上直接勾选，或导入会议纪要由交付项目经理 Agent 对题抽答案（后台任务，经 agents/call.py）；
+- 回填（backfill）：会上勾选的答案（会议纪要抽答案已归六期 A128 会议四页签，见 meetings.py）；
   答案明确且不冲突的自动回填，含糊或冲突的出确认，没答到的留在清单（到关口按推荐项起草并标“按默认写法”），
   客户新提且超出合同的起草变更单（项目经理确认，涉及商务走补充协议，签后才转为定制项）。要点卡本身不改。
 - 五期 A78：接口不再收前端的卡，后端读库内最新已核对要点卡（card_input），A32 键 → checks.yaml 键（CARD_KEYS）、
@@ -19,28 +18,21 @@
 """
 from __future__ import annotations
 
-import io
-import json
 import re
-import uuid
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import yaml
-from docx import Document
-from docx.shared import Pt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..agents import call
 from ..core import audit
-from ..core.db import SessionLocal, utcnow
-from ..core.permissions import membership
-from ..models import Confirmation, Job, Project, User
+from ..core.db import utcnow
+from ..models import Confirmation, Project, User
 from ..products import config
-from ..services import gateway, guard, jobs, storage
+from ..services import guard
 from . import configs, evidence, requirements
 
 UNWRITTEN = ("合同未写明", "待澄清")
@@ -49,8 +41,6 @@ PASSED_NOTE = "其余自动检查已通过"
 DEFAULT_MARK = "按默认写法"
 CHANGE_NOTE = "项目经理确认后生效；涉及费用或合同条款的走补充协议，补充协议签后才转为定制项"
 MAX_VALUE = 4000
-JOB_KIND = "project.contract_minutes"
-ACTION = "contract.minutes"
 AGENT = "consult-coordinator"   # 五期 C6① 收尾：项目经理并入咨询协调（旧代号已停用）
 KINDS = ("docx", "markdown", "text")
 KINDS_MSG = " Word（.docx）、Markdown（.md）和纯文本（.txt）"
@@ -341,25 +331,6 @@ def evaluate(db: Session, project: Project) -> dict:
             "todo": todo(res), "passed": res["passed"], "note": res["note"]}
 
 
-# ---- 澄清清单 Word ----
-
-def clarification_docx(project: Project, questions: list[dict]) -> bytes:
-    doc = Document()
-    style = doc.styles["Normal"]
-    style.font.size = Pt(10.5)
-    doc.add_heading(f"{project.code} 需求澄清清单", level=1)
-    doc.add_paragraph("会上请客户逐题选择（可勾选或另写）；结论写进 D1 范围确认单，客户签字后固定。")
-    for q in questions:
-        head = f"{q['no']}. {q['ask']}（{q['label']}；影响 {'、'.join(q['affects']) or '—'}；{q['gate']}关口）"
-        doc.add_paragraph().add_run(head).bold = True
-        for o in q["options"]:
-            tag = f"（推荐：{o['reason']}）" if o["recommended"] and o["reason"] else ("（推荐）" if o["recommended"] else "")
-            doc.add_paragraph(f"☐ {o['text']}{tag}")
-        doc.add_paragraph("☐ 其他：____________________")
-    buf = io.BytesIO()
-    doc.save(buf)
-    return buf.getvalue()
-
 
 # ---- 回填与变更单 ----
 
@@ -483,95 +454,6 @@ def answer(db: Session, user: User, project: Project, answers: list[dict],
     return out
 
 
-TASK = """
-
----
-
-## 本次任务：会议纪要对题抽答案
-
-下面给你一份需求澄清清单（每题带编号与选项）和一份会议纪要（已经过机密级检测）。只做对题抽答案，不起草交付件：
-- answers：每个在纪要里答到的题一条 {"question": 题号, "option": 选中的选项序号（从 1 起，没对上任何选项给 null）,
-  "text": 纪要里的答案要点, "clear": 答案是否明确, "conflict": 是否与合同要点或售前材料矛盾, "reason": 含糊或矛盾的原因}；
-  纪要没答到的题不要列。
-- requests：客户在会上新提的要求 {"text": 要求要点, "deliverables": 影响的交付件代号, "in_contract": 是否在合同范围内,
-  "weeks": 估计增加的工期周数（估不出给 null）}。
-只输出一个 JSON 对象 {"answers": [...], "requests": [...]}；不写口令、密钥、IP、个人姓名与联系方式，人员只写岗位；
-不出具或暗示测评、认证结论。
-"""
-
-
-def _message(questions: list[dict], card: dict[str, dict[str, str]], text: str) -> str:
-    qs = "\n".join(f"- {q['id']}：{q['ask']}  选项：" + "；".join(f"{i}. {o['text']}" for i, o in enumerate(q["options"], 1))
-                   for q in questions)
-    known = "\n".join(f"- {k}：{v['value'][:300]}" for k, v in card.items() if v["value"])
-    return f"澄清清单：\n{qs}\n\n合同要点（已核对）：\n{known or '（无）'}\n\n会议纪要：\n{text[:MAX_MINUTES_CHARS]}"
-
-
-def _prefix(project: Project, token: str) -> str:
-    return f"{project.code}/contract_minutes/{token}/"
-
-
-def start_minutes(db: Session, user: User, project: Project, gates_due: list[str],
-                  filename: str, data: bytes) -> int:
-    evidence._require_auth(db, user, project, ACTION, ContractError)   # 五期 A79 授权不先行
-    ev = evaluate(db, project)
-    if not ev["questions"]:
-        raise ContractError(422, "要点卡没有需要澄清的题，不用导入纪要")
-    try:
-        text = evidence.extract_text(db, user, project, filename, data, action=ACTION, label="会议纪要",
-                                     kinds=KINDS, kinds_msg=KINDS_MSG)
-    except evidence.EvidenceError as e:
-        raise ContractError(e.status, e.detail) from None
-    if not storage.enabled():
-        raise ContractError(503, "对象存储未启用，暂时不能导入纪要")
-    prefix = _prefix(project, uuid.uuid4().hex)
-    card = card_input(db, project)
-    card_n = normalize_card(card, rules(), partial=bool(card))
-    blob = {"text": text, "card": card_n, "questions": ev["questions"], "gates_due": list(_due_gates(gates_due))}
-    storage.put(evidence.AREA, prefix + "input.json", json.dumps(blob, ensure_ascii=False).encode(), "application/json")
-    job_id = jobs.enqueue(db, JOB_KIND, {"project": project.code, "user": user.username, "prefix": prefix},
-                          created_by=user.username, project_code=project.code, max_attempts=2)
-    audit.record(db, actor=user.username, action=ACTION, result="queued", project_code=project.code,
-                 chars=len(text), digest=evidence.text_digest(text), questions=len(ev["questions"]), job=job_id)
-    db.commit()
-    return job_id
-
-
-def run_minutes(db: Session, user: User, project: Project, prefix: str) -> dict:
-    blob = json.loads(storage.get(evidence.AREA, prefix + "input.json"))
-    res = call.call(db, AGENT, _message(blob["questions"], blob["card"], blob["text"]), actor=user.username,
-                    extra=TASK, project=project, parse=call.json_object)
-    data = res.data if isinstance(res.data, dict) else {}
-    answers = [a for a in data.get("answers") or () if isinstance(a, dict)]
-    requests = [r for r in data.get("requests") or () if isinstance(r, dict)]
-    snap = configs.snapshot(db, project)
-    out = backfill(blob["questions"], answers, requests=requests, deliverables=snap.get("deliverables"),
-                   gates_due=frozenset(blob.get("gates_due") or ()))
-    dump = json.dumps(out, ensure_ascii=False)
-    if guard.check(dump).blocked:
-        raise jobs.JobError("回填结果命中机密级检测，未回填", retry=False)
-    requirements.save_change_orders(db, user, project, out["change_orders"], "会议纪要")   # 五期 A73 变更单落库
-    n = record_answers(db, user, project, blob["questions"], out)
-    dump = json.dumps(out, ensure_ascii=False)
-    storage.put(evidence.AREA, prefix + "result.json", dump.encode(), "application/json")
-    storage.delete(evidence.AREA, prefix + "input.json")          # 纪要正文不留存
-    return {"filled": len(out["filled"]), "confirm": len(out["confirm"]), "change_orders": len(out["change_orders"]),
-            "demo": bool(res.completion.demo), **n}
-
-
-def minutes_state(db: Session, project: Project) -> dict:
-    job = db.scalars(select(Job).where(Job.kind == JOB_KIND, Job.project_code == project.code)
-                     .order_by(Job.id.desc()).limit(1)).first()
-    if job is None:
-        return {"status": "", "error": "", "result": None}
-    result = None
-    if job.status == "done":
-        try:
-            prefix = json.loads(job.payload or "{}")["prefix"]
-            result = json.loads(storage.get(evidence.AREA, prefix + "result.json"))
-        except (storage.StorageError, KeyError, ValueError):
-            return {"status": "failed", "error": "回填结果已不可用，请重新导入", "result": None}
-    return {"status": job.status, "error": job.last_error, "result": result}
 
 
 def d1_answers(db: Session, project: Project) -> dict[str, str]:
@@ -591,21 +473,3 @@ def d1_answers(db: Session, project: Project) -> dict[str, str]:
             out[key] = answer
     return out
 
-
-@jobs.handler(JOB_KIND)
-def _job(payload: dict, ctx: jobs.JobContext) -> None:
-    with SessionLocal() as db:
-        project = db.scalar(select(Project).where(Project.code == payload.get("project", "")))
-        user = db.scalar(select(User).where(User.username == payload.get("user", "")))
-        if project is None or user is None or not user.is_active or membership(db, project.id, user.id) is None:
-            raise jobs.JobError("发起人已不是项目成员或项目不存在", retry=False)
-        try:
-            out = run_minutes(db, user, project, str(payload.get("prefix", "")))
-        except (gateway.GatewayError, call.OutputInvalid, call.AgentUnavailable, call.QualificationBlocked) as e:
-            db.rollback()
-            audit.record(db, actor=user.username, action=ACTION, result="error", project_code=project.code,
-                         reason=type(e).__name__)
-            db.commit()
-            raise jobs.JobError(f"抽取失败（{type(e).__name__}），可重新导入或会上直接勾选", retry=False) from e
-        audit.record(db, actor=user.username, action=ACTION, result="allowed", project_code=project.code, **out)
-        db.commit()

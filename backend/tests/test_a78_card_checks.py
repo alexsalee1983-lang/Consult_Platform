@@ -63,17 +63,13 @@ def test_all_verified_card_raises_no_spurious_questions(lead):
     assert ev["questions"] == [] and ev["todo"] == [] and not ev["blocked"]
 
 
-def test_clarify_state_raises_question_and_body_card_ignored(lead):
+def test_clarify_state_raises_question(lead):
     code = _new(lead)
     _sign_auths(lead, code, ("annex3", "annex1", "deid_consent"))
     _save(lead, code, scope=("总部安全运营中心，分行待定", "clarify"))
-    r = lead.post(f"/api/projects/{code}/contract/check", json={"card": {"goal": {"value": "", "status": "合同未写明"}}})
-    if r.status_code == 403:          # 咨询业务负责人不是业务角色时，直接调服务
-        with SessionLocal() as db:
-            body = cc.evaluate(db, _db_project(db, code))
-    else:
-        body = r.json()
-    assert [q["field"] for q in body["questions"]] == ["in_scope"]      # 前端传的卡不再算数
+    with SessionLocal() as db:
+        body = cc.evaluate(db, _db_project(db, code))
+    assert [q["field"] for q in body["questions"]] == ["in_scope"]      # 只读库内已核对的卡
 
 
 def test_ledger_drives_kb_consent_and_authorizations(lead):
