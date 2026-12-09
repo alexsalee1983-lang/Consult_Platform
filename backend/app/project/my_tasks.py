@@ -672,7 +672,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             for q in extraction_trigger.mine(db, user):
                 silent = bool(q["candidate"]) and silent_mining.enabled()
                 tasks.append(Task(kind="extraction", ref_id=q["id"], title=f"{q['signal_name']}：{q['topic']}",
-                                  link=f"/kb/extraction?q={q['id']}", impact=1.0 + min(q["projects"] or 0, 3) * 0.5,
+                                  link=f"/my-tasks?extraction={q['id']}", impact=1.0 + min(q["projects"] or 0, 3) * 0.5,
                                   act="去认可" if silent else "去回答",
                                   situation="候选做法待认可" if silent else "萃取题待回答",
                                   grp="approve" if silent else "material", ktype="认可" if silent else "补经验",
