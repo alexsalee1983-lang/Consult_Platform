@@ -295,9 +295,11 @@ def split_long(tasks: list[Task]) -> list[Task]:
             continue
         size = max(1, CARD_MAX_MINUTES // MINUTES.get(t.kind, 3))
         sizes = [min(size, t.count - i) for i in range(0, t.count, size)]
+        start = 0
         for i, n in enumerate(sizes, 1):
             out.append(replace(t, count=n, part=i, title=f"{t.title}（第 {i}/{len(sizes)} 份，{n} 条）",
-                               fields=list(t.fields)))
+                               fields=list(t.fields), refs=t.refs[start:start + n]))   # A173：各份只带自己那几条
+            start += n
     return out
 
 

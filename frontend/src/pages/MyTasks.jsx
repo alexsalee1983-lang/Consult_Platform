@@ -23,7 +23,7 @@ import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, fi
 function Fields({ fields }) {
   if (!fields?.length) return null;
   return (
-    <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+    <div className="row g6 wrap" style={{ marginTop: 4 }}>
       {fields.map((f) => (
         <span key={f.name} className={`chip ${f.uncertain ? "c-a" : "c-n"}`} title={f.uncertain ? "拿不准，请核对" : undefined}>
           {f.label}：{f.value || "待补"}
@@ -69,7 +69,7 @@ function TradeDrawer({ t, onClose, onDone }) {
     <Drawer title="排不上，需取舍" onClose={() => { onClose(); if (done) onDone(); }}>
       <div>{t.title}</div>
       <div className="sub">{t.impact_text}</div>
-      <div className="cap" style={{ marginTop: 12 }}>选一项（Agent 已列选项）</div>
+      <div className="cap mt12">选一项（Agent 已列选项）</div>
       {TRADE.map(([k, label]) => (
         <label key={k} style={{ display: "block", padding: "4px 0" }}>
           <input type="radio" name="trade" value={k} checked={choice === k} onChange={() => setChoice(k)} /> {label}
@@ -77,11 +77,11 @@ function TradeDrawer({ t, onClose, onDone }) {
       ))}
       <div className="sub">这里记下决定，本周不再提醒；选定后按下面的入口去落实。</div>
       {done ? (
-        <div className="row" role="status" style={{ gap: 8, marginTop: 12 }}>
+        <div className="row mt12" role="status">
           <span className="sub">已记下决定。</span>
           <Link className="btnp sm" to={tradeFollowup(done)}>{TRADE_GO[done]}</Link>
         </div>
-      ) : <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy || !choice} onClick={submit}>确定</button></div>}
+      ) : <div className="mt12"><button className="btnp sm" disabled={busy || !choice} onClick={submit}>确定</button></div>}
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );
@@ -156,7 +156,7 @@ function SpotDrawer({ t, onClose, onDone }) {
           </table>
         </div>
       )}
-      <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy || !rows?.length} onClick={submit}>提交</button></div>
+      <div className="mt12"><button className="btnp sm" disabled={busy || !rows?.length} onClick={submit}>提交</button></div>
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );
