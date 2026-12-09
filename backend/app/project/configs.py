@@ -36,8 +36,24 @@ class CreateError(ValueError):
         self.status = status
 
 
+_CACHE = "project_configs"   # prefetch() 放进 db.info 的快照行（快照立项后不变，同一请求会话内可复用）
+
+
 def _row(db: Session, project: Project) -> ProjectConfig | None:
+    cache = db.info.get(_CACHE, {})
+    if project.id in cache:
+        return cache[project.id]
     return db.scalar(select(ProjectConfig).where(ProjectConfig.project_id == project.id))
+
+
+def prefetch(db: Session, project_ids: list[int]) -> None:
+    """六期 #1115：列表接口一次取齐各项目的快照行，免得逐项目查（N+1）。"""
+    cache = db.info.setdefault(_CACHE, {})
+    todo = [i for i in set(project_ids) if i not in cache]
+    if todo:
+        cache.update(dict.fromkeys(todo))           # 没有快照行的（一期项目、测试数据）也记下，不再逐个查
+        for row in db.scalars(select(ProjectConfig).where(ProjectConfig.project_id.in_(todo))):
+            cache[row.project_id] = row
 
 
 def _store(db: Session, project: Project, snap: dict[str, Any], by: str) -> ProjectConfig:
@@ -46,6 +62,7 @@ def _store(db: Session, project: Project, snap: dict[str, Any], by: str) -> Proj
                         module_versions={m["code"]: m["version"] for m in snap["modules"]}, snapshot=snap,
                         created_by=by)
     db.add(row)
+    db.info.get(_CACHE, {}).pop(project.id, None)
     return row
 
 

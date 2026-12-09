@@ -87,6 +87,7 @@ def _my_projects(user: User):
 @router.get("/projects", response_model=list[ProjectOut])
 def list_projects(db: Session = Depends(get_db), user: User = Depends(current_user)):
     rows = db.scalars(_my_projects(user).options(selectinload(Project.confirmations)).order_by(Project.code)).all()
+    configs.prefetch(db, [p.id for p in rows])
     return [_out(db, p) for p in rows]
 
 
