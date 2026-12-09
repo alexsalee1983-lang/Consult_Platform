@@ -82,7 +82,7 @@ export const HOME_PATHS = { "my-tasks": "/my-tasks", projects: "/projects", "kb-
 
 export function homePath(user) {
   if (isAuditor(user)) return "/audit";
-  if (isSysAdmin(user)) return "/admin/users";
+  if (isSysAdmin(user)) return "/my-tasks";   // #968：系统管理员首页是我的任务（只有例外卡）
   const p = user?.prefs;
   if (p && p.home_options?.some((o) => o.key === p.home_page)) return HOME_PATHS[p.home_page] || "/my-tasks";
   return "/my-tasks";

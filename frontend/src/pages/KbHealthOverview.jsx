@@ -254,9 +254,9 @@ export default function KbHealthOverview({ fill = false }) {
         </div>
         <div className="row sub g10 wrap" aria-label="图例">
           <span className="legend hc-g">可写</span>
-          <span className="legend hc-o">勉强能写</span>
+          <span className="legend hc-o">勉强</span>
           <span className="legend hc-r hc-x">不能写</span>
-          <span className="legend hc-n">需求未定义 {undefinedCells} 格</span>
+          <span className="legend hc-n">未定义 {undefinedCells} 格</span>
           <span>· 大字 = 可写章节 / 影响章节，角标 = 原因（没有 / 过时 / 不可信 / 找不到）；格内不打分，百分比只在行头与顶部汇总</span>
           <span>· 当前筛选：{a.industry || "默认"} · {a.region || "默认"} · {a.product || "全部"}</span>
         </div>

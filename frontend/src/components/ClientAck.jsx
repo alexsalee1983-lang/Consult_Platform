@@ -35,13 +35,21 @@ export function ClientAck({ code, dcode, tick, onChanged }) {
     }
   }
 
+  // 六期 #965 CS22：写稿时（未签署、尚无记录）只给一行预告，让顾问知道签署后还有客户确认这道关口
+  if (!st.signed && !st.confirmed && st.acks.length === 0) {
+    return <div className="sub" role="note" aria-label="客户确认预告">签署后需客户确认：{delivName(dcode)}签署后登记客户确认{st.strict ? "（去标识摘要卡编号）" : "邮件或会议纪要"}，下游交付件才能签署。</div>;
+  }
   const ready = form.role && form.confirmed_on && (st.strict ? form.card.trim() : file);
   return (
     <section className="pnl pad" aria-label="客户确认记录">
       <span className="cap">客户确认记录</span>
       <div className="sub">
-        {st.confirmed ? "客户已确认本版，下游可以签署。" : `${delivName(dcode)}签署后登记客户确认，下游交付件才能签署；重签后需重新登记。`}
-        {st.strict ? "严格档资料不出现场：只填客户审阅过的去标识摘要卡编号（S-xx）。" : "上传客户确认邮件或会议纪要（过机密级检测后存入项目区）。"}
+        {st.confirmed ? "客户已确认本版，下游可以签署。" : "登记客户确认后，下游交付件才能签署。"}
+        <details>
+          <summary>详情</summary>
+          {st.confirmed ? "" : `${delivName(dcode)}签署后登记客户确认；重签后需重新登记。`}
+          {st.strict ? "严格档资料不出现场：只填客户审阅过的去标识摘要卡编号（S-xx）。" : "上传客户确认邮件或会议纪要（过机密级检测后存入项目区）。"}
+        </details>
       </div>
       {st.acks.length > 0 && (
         <ul className="sub" aria-label="已登记的客户确认">

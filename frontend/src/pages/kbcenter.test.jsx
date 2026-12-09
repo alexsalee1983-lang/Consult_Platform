@@ -54,13 +54,13 @@ test("知识专家看知识健康：健康总览、库存统计（不判红绿�
 });
 
 
-test("运行与审计按角色列页面", () => {
+test("A142 系统块按角色列页面（取消运行与审计中转）", () => {
   const labels = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(labels(["consultant"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["质量事件", "指标看板", "投毒处置"]);   // A92 负责人看到的是处置工作页
-  expect(labels(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 + A151
-  expect(labels(["knowledge_admin"])).toEqual(["入库批次", "投毒处置", "来源与采集"]);   // #696 投毒上报并入处置页
-  expect(labels(["knowledge_expert"])).toEqual(["报告疑似投毒", "来源与采集"]);
+  expect(labels(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件"]);
+  expect(labels(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 + A151 审计员只读
+  expect(labels(["knowledge_admin"])).toEqual(["知识运营"]);   // 来源与采集 · 入库批次 · 投毒处置 · 运营指标 四页签
+  expect(labels(["knowledge_expert"])).toEqual([]);   // 疑似投毒在条目上报告
 });
 
 test("A95/A139 侧栏按总成 2.1 角色表：审批队列、专家工作台不再单列；左栏 v3 知识中心 4 项按角色", async () => {
@@ -142,12 +142,12 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   expect(texts(hm, "thead th")).toEqual(["", "治理与战略", "身份与访问", "安全监测与运营"]);
   // A137（X18）：颜色 = 三态，大字 = 可写章节 / 影响章节，角标 = 原因；格内不打分，百分比只在行头与顶部汇总
   expect(hm.querySelector('button[aria-label="SOC × 治理与战略 不能写"]').textContent).toBe("1/2不能写没有");
-  expect(hm.querySelector('button[aria-label="IRE × 治理与战略 勉强能写"]').textContent).toBe("1/2勉强过时");
+  expect(hm.querySelector('button[aria-label="IRE × 治理与战略 勉强"]').textContent).toBe("1/2勉强过时");
   expect(hm.querySelector('button[aria-label="SOC × 安全监测与运营 可写"]').textContent).toBe("3/3可写");
   expect(texts(hm, "th.hm-p")).toEqual(["SOC可写率 75%", "IRE可写率 50%"]);
   expect(hm.querySelector("tbody td").textContent).not.toContain("%");
   expect(hm.querySelector('button[aria-label^="SOC × 身份与访问"]')).toBeNull();   // 需求未定义的灰格不可点
-  expect(c.querySelector('[aria-label="图例"]').textContent).toContain("需求未定义 2 格");
+  expect(c.querySelector('[aria-label="图例"]').textContent).toContain("未定义 2 格");
   expect(c.querySelector('[aria-label="图例"]').textContent).toContain("角标 = 原因（没有 / 过时 / 不可信 / 找不到）");
   expect(c.textContent).not.toMatch(/⛔|够不够/);   // 54-v4 禁用词
   expect(c.querySelector('[role=alert]')).toBeNull();   // 平时没有横幅
@@ -220,7 +220,7 @@ test("六期 A64 抽屉（地址带 cell 开）：三态与原因、要人做的
   const d = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
   expect(d.textContent).toContain("不能写 （银行 · 中国大陆） · 影响 D4 第 3 章、D5 第 2 章");
   expect(d.textContent).toContain("BANK-A 12-15 立项要用 · 原因：没有 2 处、不可信 1 处、即将生效 1 处");
-  expect(d.textContent).toContain("电力 · 中国大陆：勉强能写（GRID-B 业务机会）");
+  expect(d.textContent).toContain("电力 · 中国大陆：勉强（GRID-B 业务机会）");
   expect(d.querySelector('[aria-label="要人做的"] .cap').textContent).toBe("要人做的（2 件，约 30 分钟）");
   expect(d.textContent).toContain("平台在补 3 项，预计 12-09 前完成，不用管");
   expect(texts(d, "summary")).toEqual(["依据条款清单 5/7（缺 2 条，1 条 2027-03-01 生效）", "槽位明细（方法 1/2 · 实践 0/1）"]);

@@ -44,7 +44,7 @@ export function accountItems(user) {
   ].filter(Boolean);
 }
 
-const PAGES = { "": "项目首页", kickoff: "启动包", input: "输入", requirements: "需求", analysis: "分析", output: "输出",
+const PAGES = { "": "驾驶舱", kickoff: "启动包", input: "输入", requirements: "需求", analysis: "分析", output: "输出",
   pm: "项目管理", settings: "设置", deliverables: "输出" };
 
 // 项目面包屑：我的项目 / 项目代号（旁边放 ⇅）/ 当前页 [/ 交付件]；每段都带地址，最后一段由组件显示为当前页

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
@@ -321,6 +321,7 @@ export default function MyTasks() {
   const [group, setGroup] = useState("");
   const [scope, setScope] = useState("mine");
   const [params] = useSearchParams();
+  const notice = useLocation().state?.notice;      // 六期 A156：单卡页办完回来提示“已收 1 张”
   const [tradeId, setTradeId] = useState(() => Number(params.get("trade")) || 0);
   const [spot, setSpot] = useState(null);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
@@ -345,6 +346,13 @@ export default function MyTasks() {
   return (
     <div className="col g12">
       <PageHeader cap={`任务 · ${roles || "本人"}`} title="我的任务" desc="先按急缓分层，层内越急、越省事的越靠前" />
+      {notice && <div className="pnl pad sub" role="status">{notice}</div>}
+      {hasRole(user, "knowledge_expert") && (
+        <div className="row g6">
+          {d.tasks.some((t) => t.kind === "kb_content") && <Link className="btn sm" to="/kb/bench?view=groups">知识内容按组成批认可</Link>}
+          <Link className="btn sm" to="/kb/bench?view=profile">我的专长</Link>
+        </div>
+      )}
       {canGroup && (
         <div className="row g6" role="tablist" aria-label="我的 / 全组">
           {[["mine", "我的"], ["group", "全组"]].map(([k, label]) => (
@@ -379,7 +387,7 @@ export default function MyTasks() {
           ))}
         </div>
       </div>
-      {!d.member_projects && (
+      {!d.member_projects && hasBusinessRole(user) && (
         <section className="pnl pad">
           {hasRole(user, "project_lead")
             ? <div className="row"><span className="sub">你还不是任何项目的成员。立项时把自己指定为项目经理，或请项目经理把你加入项目。</span>
