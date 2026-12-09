@@ -38,13 +38,12 @@ MATRIX = [
     # 项目全景（四期 A25①）：项目成员可看，非成员 404
     (("GET", "/api/projects/BANK-A/panorama", None),    (200, 404, 403, 403, 403)),
     # Agent 运行情况（四期 A29）：全景多出“Agent 运行”行，成员可看，非成员 404；
-    # 知识侧运行记录只给知识管理员（可重跑）、咨询业务负责人（只读），跨项目运行状态只给咨询业务负责人，
-    # 顾问 403（各角色 200 / 403 在 test_agent_activity 里测）
+    # Agent 运行记录接口（/api/agent-activity/*）六期 #910 清单 5 已删除，一律 404
     (("GET", "/api/projects/BANK-A/panorama?runs=1", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/panorama?runs=1", None), (404, 404, 403, 403, 403)),
-    (("GET", "/api/agent-activity/knowledge", None),    (403, 403, 403, 403, 403)),
-    (("POST", "/api/agent-activity/knowledge/jobs/999999/retry", None), (403, 403, 403, 403, 403)),
-    (("GET", "/api/agent-activity/projects", None),     (403, 403, 403, 403, 403)),
+    (("GET", "/api/agent-activity/knowledge", None),    (404, 404, 404, 404, 404)),
+    (("POST", "/api/agent-activity/knowledge/jobs/999999/retry", None), (404, 404, 404, 404, 404)),
+    (("GET", "/api/agent-activity/projects", None),     (404, 404, 404, 404, 404)),
     # 项目总览（方案 A）：只给咨询业务负责人；顾问 403（负责人 200 在 test_portfolio 里测）
     (("GET", "/api/portfolio", None),                   (403, 403, 403, 403, 403)),
     # 指标看板（三期 F2）：只给咨询业务负责人（负责人 200 在 test_indicators 里测）
@@ -489,7 +488,7 @@ MATRIX = [
      (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/reviews/1/waivers", {"issue": 0, "reason": "理由"}),
      (404, 404, 403, 403, 403)),
-    # 交付链运行（M3 ④）：成员可看；发起、取消只给项目经理（A29，成员 403 在 test_agent_activity 里测）；发起在 test_runs 里测（这里发起会在 BANK-A 留下排队的运行）
+    # 交付链运行（M3 ④）：成员可看；发起、取消只给项目经理（A29，成员 403 在 test_run_visibility 里测）；发起在 test_runs 里测（这里发起会在 BANK-A 留下排队的运行）
     (("GET", "/api/projects/BANK-A/runs", None),        (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/chain", None),       (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/runs/999999", None), (404, 404, 403, 403, 403)),

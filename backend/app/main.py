@@ -10,7 +10,6 @@ from .api import (admin, agents, assist, audit, auth, cards, chat, conversations
 from .api import panorama   # 四期 A25①
 from .api import settings_rules   # 六期 C2
 from .api import survey_prep as survey_prep_api   # 六期 A105
-from .api import agent_activity   # 四期 A29
 from .api import revision_mining as revision_mining_api   # 三期 F4
 from .api import revision_features as revision_features_api   # 四期 F4②
 from .api import ask_now as ask_now_api   # 六期 B49
@@ -104,7 +103,6 @@ app.include_router(projects.router)
 app.include_router(portfolio.router)
 app.include_router(indicators.router)
 app.include_router(panorama.router)
-app.include_router(agent_activity.router)
 app.include_router(deletions.router)
 app.include_router(evidence.router)
 app.include_router(cards.router)
