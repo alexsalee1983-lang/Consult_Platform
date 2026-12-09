@@ -27,6 +27,7 @@ backend/htmlcov/
 node_modules/
 frontend/dist/
 frontend/test-results/
+frontend/e2e/out/
 
 # 编辑器与系统
 .vscode/
