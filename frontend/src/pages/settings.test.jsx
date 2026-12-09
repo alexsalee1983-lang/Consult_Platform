@@ -1,4 +1,4 @@
-// 六期 A88 设置页：个人设置人人可见，平台设置按角色显示；运行与审计分“审计 / 运行”两个页签，只留五项（另加投毒上报卡）。
+// 六期 A88 设置页：个人设置人人可见，平台设置按角色显示；系统块各角色直达（A142 取消运行与审计中转页，见 systemTabs.test.jsx）。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -17,7 +17,7 @@ vi.mock("../auth.jsx", async (orig) => ({
 }));
 
 const { default: Settings, platformSettingsFor } = await import("./Settings.jsx");
-const { default: SystemHub, systemPagesFor } = await import("./SystemHub.jsx");
+const { systemPagesFor } = await import("./SystemHub.jsx");
 const { default: Sidebar } = await import("../components/Sidebar.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,15 +29,14 @@ async function render(node, path = "/") {
   return el;
 }
 afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); });
-const texts = (c, sel) => [...c.querySelectorAll(sel)].map((x) => x.textContent);
 const labels = (r) => platformSettingsFor({ roles: r }).map((p) => p.label);
 
 test("A88 平台设置按角色显示", () => {
   expect(labels(["consultant"])).toEqual([]);
   expect(labels(["knowledge_expert"])).toEqual([]);
   expect(labels(["security_auditor"])).toEqual([]);
-  expect(labels(["consultant", "project_lead"])).toEqual(["规则与阈值", "保留期", "资料删除"]);
-  expect(labels(["sys_admin"])).toEqual(["用户与角色", "模型配置", "运行层门槛与开关", "保留期"]);
+  expect(labels(["consultant", "project_lead"])).toEqual(["保留期", "资料删除"]);   // 规则与阈值移到账户区（#917）
+  expect(labels(["sys_admin"])).toEqual(["保留期"]);   // 其余在“平台管理”页签
 });
 
 test("A88 设置页：个人设置人人有修改口令；顾问没有平台设置", async () => {
@@ -47,58 +46,39 @@ test("A88 设置页：个人设置人人有修改口令；顾问没有平台设�
   expect(c.querySelector('[aria-label="平台设置"]')).toBeNull();
 });
 
-test("A88 设置页：系统管理员看到用户、模型、运行层，保留期只读", async () => {
+test("P20 设置页：系统管理员只剩保留期只读，用户、模型、运行配置在平台管理", async () => {
   roles = ["sys_admin"];
   const c = await render(<Settings />, "/settings");
   const pf = c.querySelector('[aria-label="平台设置"]');
-  const hrefs = [...pf.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toEqual(["/admin/users", "/admin/models", "/admin/runtime-config"]);
+  expect(pf.querySelectorAll("a").length).toBe(0);
   expect(pf.textContent).toContain("只读");
 });
 
-test("A88 设置页：咨询业务负责人看到规则与阈值、保留期只读说明，资料删除单独链接（六期 A151）", async () => {
+test("A88 设置页：咨询业务负责人看到保留期只读说明，资料删除单独链接（六期 A151）", async () => {
   roles = ["consultant", "project_lead"];
   const c = await render(<Settings />, "/settings");
   const pf = c.querySelector('[aria-label="平台设置"]');
   const links = [...pf.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-  expect(links).toEqual([["规则与阈值", "/kb/rules"], ["资料删除", "/deletions"]]);   // 保留期不再落到删除队列
+  expect(links).toEqual([["资料删除", "/deletions"]]);   // 保留期不再落到删除队列
   expect(pf.textContent).toContain("保留期只读");
 });
 
-test("A88 运行与审计不再列用户、模型、运行层", () => {
+test("A142 系统块不再列用户、模型、运行层，系统管理员只有平台管理一项", () => {
   const all = systemPagesFor({ roles: ["sys_admin", "project_lead", "security_auditor", "knowledge_admin"] }).map((p) => p.label);
   expect(all.some((l) => /用户|模型|运行层/.test(l))).toBe(false);
-  expect(systemPagesFor({ roles: ["sys_admin"] })).toEqual([]);
+  expect(systemPagesFor({ roles: ["sys_admin"] }).map((p) => p.label)).toEqual(["平台管理"]);
 });
 
-test("A88 运行与审计分审计 / 运行两个页签", async () => {
-  roles = ["consultant", "project_lead", "knowledge_admin", "security_auditor"];
-  let c = await render(<SystemHub />, "/system");
-  expect(texts(c, "[role=tab]")).toEqual(["审计", "运行"]);
-  expect(texts(c, "ul a")).toEqual(["审计日志", "资料删除（只读）", "删除记录", "质量事件"]);
-  await act(async () => c.querySelectorAll("[role=tab]")[1].click());
-  expect(texts(c, "ul a")).toEqual(["指标看板", "入库批次", "投毒处置", "来源与采集"]);
-});
-
-test("A88 运行与审计：审计员只有审计页签，知识专家只有运行页签（投毒上报卡照旧）", async () => {
-  roles = ["security_auditor"];
-  let c = await render(<SystemHub />, "/system");
-  expect(texts(c, "[role=tab]")).toEqual(["审计"]);
-  expect(texts(c, "ul a")).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 审计员只读资料删除
-  act(() => root.unmount()); el.remove();
-  roles = ["knowledge_expert"];
-  c = await render(<SystemHub />, "/system");
-  expect(texts(c, "[role=tab]")).toEqual(["运行"]);
-  expect(texts(c, "ul a")).toEqual(["报告疑似投毒", "来源与采集"]);
-});
-
-test("A88 左栏：所有角色有设置入口，账户分组和规划与规则移走", async () => {
+test("A88/A139 左栏：所有角色从底部账户区进个人设置，左栏导航里不再单列设置、修改口令、规划与规则", async () => {
   for (const r of [["consultant"], ["consultant", "project_lead"], ["sys_admin"], ["security_auditor"]]) {
     roles = r;
     const c = await render(<Sidebar />);
     const ls = [...c.querySelectorAll("nav a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(ls.some(([t, h]) => t.includes("设置") && h === "/settings")).toBe(true);
+    expect(ls.some(([t, h]) => t.includes("设置") || h === "/settings")).toBe(false);
     expect(ls.some(([t]) => /修改口令|规划与规则/.test(t))).toBe(false);
+    await act(async () => c.querySelector('[aria-label="账户"] button[aria-haspopup]').click());
+    const menu = [...c.querySelectorAll('[role="menu"][aria-label="账户菜单"] a')].map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(menu.some(([t, h]) => t.includes("个人设置") && h === "/settings")).toBe(true);
     act(() => root.unmount()); el.remove(); root = el = null;
   }
 });
@@ -138,5 +118,5 @@ test("C3 默认首页：按个人设置跳转，选项外的值和系统角色�
   expect(homePath({ roles: ["consultant"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/projects");
   expect(homePath({ roles: ["consultant"], prefs: { ...PREFS, home_page: "kb-health" } })).toBe("/my-tasks");
   expect(homePath({ roles: ["consultant"] })).toBe("/my-tasks");
-  expect(homePath({ roles: ["sys_admin"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/admin/users");
+  expect(homePath({ roles: ["sys_admin"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/my-tasks");
 });

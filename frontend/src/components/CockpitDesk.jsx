@@ -19,10 +19,10 @@ export default function CockpitDesk({ code, seg, counts, queue, records, desk, o
   return (
     <div className="desk" data-desk={seg}>
       <div className="pnl pad sb" aria-label="状态">
-        <span className="row" style={{ gap: 8 }}>
+        <span className="row g8">
           <span className="cap">关口</span><b>{gate ? `关口 ${gate.n} · ${gate.name}` : "—"}</b>
         </span>
-        <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        <span className="row g6 wrap">
           {STATES.map(([k, label, cls]) => (
             <span key={k} className={`chip ${cls}`} data-count={k}>{label} <span className="mono">{counts?.[k] || 0}</span></span>
           ))}
@@ -36,11 +36,11 @@ export default function CockpitDesk({ code, seg, counts, queue, records, desk, o
           <span className="sub">只列要你做的事；平台已做的不在这里</span>
         </div>
         {queue || (
-          <ol className="lst" style={{ gap: 6 }}>
+          <ol className="lst g6">
             {groupSign(mine, gates).map(({ t, g }, i) => g ? <GateSign key={`gate:${g.phase}`} code={code} g={g} i={i} onSigned={onSigned} /> : (
               <li key={t.id} className="todo" style={{ "--i": i }}>
                 <span className="chip c-a">{t.card_type || "待办"}</span>
-                <span style={{ flex: 1 }}>{t.title}</span>
+                <span className="f1">{t.title}</span>
                 <Link className="btn sm" to={href(base, t)}>去处理</Link>
               </li>
             ))}

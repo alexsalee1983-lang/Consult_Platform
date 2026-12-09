@@ -36,7 +36,7 @@ export default function ConfirmCard({ c, onDone, showProject = false, evidence =
   const where = [showProject && c.project_code, dcode, seq && `第 ${seq} 章`].filter(Boolean).join(" · ");
   return (
     <li className="card" aria-label={`确认卡：${c.title}`}>
-      <div className="sb"><span className="row" style={{ gap: 6 }}>{c.type && c.type !== c.kind && <span className="chip c-n">{c.type}</span>}<span className={`chip ${KIND_CLS[c.kind] || "c-n"}`}>{c.kind}</span>{c.gate && <span className="chip c-r">卡门禁</span>}</span><span className="sub">{c.agent}</span></div>
+      <div className="sb"><span className="row g6">{c.type && c.type !== c.kind && <span className="chip c-n">{c.type}</span>}<span className={`chip ${KIND_CLS[c.kind] || "c-n"}`}>{c.kind}</span>{c.gate && <span className="chip c-r">卡门禁</span>}</span><span className="sub">{c.agent}</span></div>
       <div style={{ fontWeight: 600 }}>{c.title}</div>
       {where && <div className="sub mono">{where}</div>}
       {options.length > 0 && (
@@ -56,7 +56,7 @@ export default function ConfirmCard({ c, onDone, showProject = false, evidence =
       {!can(c, "resolve") ? (
         <div className="sub" role="note">{blockedReason(c, "resolve", "等项目经理处理")}</div>
       ) : writing || overriding ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <textarea className="inp" rows={3} maxLength={2000} value={text} aria-label={overriding ? "推翻推荐的理由" : "意见"}
             placeholder={overriding ? `没有选推荐的 ${c.recommendation}，写下选 ${overriding} 的理由` : "写下你的意见或改写后的做法"} onChange={(e) => setText(e.target.value)} />
           <div className="row">
@@ -65,7 +65,7 @@ export default function ConfirmCard({ c, onDone, showProject = false, evidence =
           </div>
         </div>
       ) : (
-        <div className="row" style={{ flexWrap: "wrap" }}>
+        <div className="row wrap">
           {options.map((o) => (
             <button key={o.key} className={o.key === c.recommendation ? "btnp" : "btn"} disabled={busy} onClick={() => (c.recommendation && o.key !== c.recommendation ? setOverriding(o.key) : submit(o.key, ""))}>
               {o.key === c.recommendation ? `采纳 ${o.key}` : `选 ${o.key}`}

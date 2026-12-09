@@ -33,7 +33,7 @@ KEEP_MAX = 3                       # 同章保留 1～3 份
 MIN_CHARS = 200                    # 太短不算结构完整
 FULL_CHARS = 1500
 FULL_LINES = 5
-LINK = "/kb/health?golden={ref}"
+LINK = "/kb/card/golden?ref={ref}"           # 六期 A156：单卡处理页
 GENERIC = "通用"
 _STRUCT = re.compile(r"^\s*(?:#{1,6}\s|[-*+]\s|\d{1,2}[.、)）]\s*|[（(]\d{1,2}[)）]|[一二三四五六七八九十]{1,2}[、.．]|\|)")
 _SIGN = re.compile(r"签字|签章|盖章|签署页|签署栏|(?:甲方|客户|委托方)\s*[（(]?盖章|验收签字")

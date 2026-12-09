@@ -89,7 +89,7 @@ def workpage(db: Session, project: Project) -> dict[str, Any]:
     def chapters(pred: Any) -> list[str]:
         return [f"{p['code']}-{s['seq']}" for p in parts for s in p["sections"] if pred(s)]
     add("stale", "需更新的章", chapters(lambda s: s["stale"]))
-    add("kb_blocked", "知识⛔不能写的章（补齐知识或由项目经理写理由驳回）", chapters(lambda s: s["mode"] == "blocked"))
+    add("kb_blocked", "知识不能写的章（补齐知识或由项目经理写理由驳回）", chapters(lambda s: s["mode"] == "blocked"))
     add("kb_weak", "知识勉强的章只出骨架，待你补写", chapters(lambda s: s["mode"] == "skeleton"))
     add("elements", "项目包缺四要素（优先级、责任部门、周期、验收标准）", [b["id"] for b in rm["bars"] if b["missing"]])
     add("untraced", "措施追溯不到 D4 发现编号", [b["id"] for b in rm["bars"] if b["untraced"]])

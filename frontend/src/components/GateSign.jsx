@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { api } from "../api.js";
 import { can } from "../allowed.js";
+import { askConfirm } from "./ConfirmDialog.jsx";
+import { SIGN_PLEDGE } from "../delivModes.js";   // 六期 A150（#965 LD4）：签署先列清单 + 责任声明再确认
 
 export default function GateSign({ code, g, i = 0, onSigned }) {
   const [busy, setBusy] = useState(false);
@@ -10,7 +12,10 @@ export default function GateSign({ code, g, i = 0, onSigned }) {
   const items = error?.items || g.items;
   const bad = items.filter((x) => x.reasons?.length);
   const ready = g.ready && !error;
-  const sign = () => {
+  const sign = async () => {
+    const names = g.items.map((x) => x.deliverable).join("、");
+    if (!(await askConfirm({ title: `签署关口 ${g.phase + 1} · ${g.name} 的 ${g.items.length} 份？`,
+      risk: `将签：${names}；阻断问题 0。${SIGN_PLEDGE}`, okText: "确认签署" }))) return;
     setBusy(true);
     setError(null);
     api.gateSign(code, g.phase, `关口 ${g.phase + 1} · ${g.name} 合签`)
@@ -21,7 +26,7 @@ export default function GateSign({ code, g, i = 0, onSigned }) {
   return (
     <li className="todo" style={{ "--i": i, flexWrap: "wrap" }} data-gate={g.phase}>
       <span className="chip c-n">关口合签</span>
-      <span style={{ flex: 1 }}>关口 {g.phase + 1} · {g.name}：{g.items.map((x) => x.deliverable).join("、")} 一次签完</span>
+      <span className="f1">关口 {g.phase + 1} · {g.name}：{g.items.map((x) => x.deliverable).join("、")} 一次签完</span>
       {can(g, "sign")
         ? <button type="button" className="btn sm" disabled={!ready || busy} onClick={sign}>{busy ? "签署中…" : `签 ${g.items.length} 份`}</button>
         : <span className="sub">待项目经理签署</span>}
@@ -31,7 +36,6 @@ export default function GateSign({ code, g, i = 0, onSigned }) {
           {bad.map((x) => <li key={x.deliverable} className="sub"><span className="mono">{x.deliverable}</span> {x.reasons.join("；")}</li>)}
         </ul>
       )}
-      <span className="sub" style={{ flexBasis: "100%" }}>签署记录仍每份一条；谁写谁不签照旧</span>
     </li>
   );
 }
