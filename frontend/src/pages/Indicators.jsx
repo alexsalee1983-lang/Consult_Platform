@@ -117,6 +117,49 @@ export function CardStats({ rows }) {
   );
 }
 
+// 六期 A175（54-v4 X25）：季度评审一页，口径见 backend/app/services/quarter_review.py
+function QSpark({ vals }) {
+  const pts = vals.map((v, i) => [i, v]).filter(([, v]) => v !== null && v !== undefined);
+  if (pts.length < 2) return null;
+  const ys = pts.map(([, v]) => v);
+  const lo = Math.min(...ys);
+  const span = Math.max(...ys) - lo || 1;
+  const xy = pts.map(([i, v]) => `${i * 30 + 2},${20 - ((v - lo) / span) * 16}`).join(" ");
+  return <svg width="64" height="22" aria-hidden="true"><polyline points={xy} fill="none" stroke="var(--cyan)" strokeWidth="1.5" /></svg>;
+}
+
+export function QuarterReview({ q, onArchive }) {
+  const fmt = (v, unit) => (v === null || v === undefined ? "—" : `${v}${unit}`);
+  return (
+    <section className="pnl pad" id="quarter" aria-label="季度评审">
+      <div className="row">
+        <h2 className="h2">季度评审 · 知识与交付效率（{q.label}）</h2>
+        <span className="f1" />
+        {q.archived ? <span className="chip c-g">已存档</span>
+          : <button className="btn sm" onClick={onArchive}>存档</button>}
+      </div>
+      <div className="tbl-wrap">
+        <table className="tbl">
+          <thead>
+            <tr><th>指标</th>{q.quarters.map((x) => <th key={x.start}>{x.label}</th>)}<th>走势</th><th>口径</th></tr>
+          </thead>
+          <tbody>
+            {q.metrics.map((m) => (
+              <tr key={m.key}>
+                <td>{m.name}</td>
+                {q.quarters.map((x) => <td key={x.start} className="mono">{fmt(x[m.key], m.unit)}</td>)}
+                <td><QSpark vals={q.quarters.map((x) => x[m.key])} /></td>
+                <td className="sub">{m.basis}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="sub">{q.note}。结论由负责人写进季度评审记录，平台存档只记季度和四个数字。</div>
+    </section>
+  );
+}
+
 function show(m) {
   if (m.value === null || m.value === undefined) return "—";
   if (m.unit === "比例") return `${Math.round(m.value * 1000) / 10}%`;
@@ -260,6 +303,10 @@ export default function Indicators() {
   const [days, setDays] = useState(30);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [quarter, setQuarter] = useState(null);
+  useEffect(() => { api.quarterReview().then(setQuarter).catch(() => setQuarter(null)); }, []);
+  const archive = () => api.archiveQuarter().then(() => setQuarter((q) => ({ ...q, archived: true })))
+    .catch((e) => setError(e.message));
   const [incidents, setIncidents] = useState([]);
   const [health, setHealth] = useState(null);
   useEffect(() => {
@@ -312,6 +359,7 @@ export default function Indicators() {
           </details>
         </>
       )}
+      {quarter && <QuarterReview q={quarter} onArchive={archive} />}
     </div>
   );
 }

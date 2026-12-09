@@ -162,6 +162,10 @@ def on_card_resolved(db: Session, user: User, c: Confirmation) -> int | None:
 
 # ---- 任务 ----
 
+_KB_TODO = {kb_impact.RETIRED: "已下线，换用现行依据或删去",
+            kb_impact.BASIS: "所引依据已换版，按新版核对表述（六期 A134）"}
+
+
 def _plan(db: Session, d: Deliverable, first: bool, feedback: list[Confirmation]) -> dict[int, list[str]]:
     titles = {str(s.seq): s.title for s in d.sections}
     plan: dict[int, list[str]] = {}
@@ -179,7 +183,7 @@ def _plan(db: Session, d: Deliverable, first: bool, feedback: list[Confirmation]
         for seq, changes in kb_impact.deliverable_updates(db, d).items():
             for ch in changes:
                 add([seq], f"引用的知识条目 {ch['doc_id']} "
-                           f"{'已下线，换用现行依据或删去' if ch['change'] == kb_impact.RETIRED else '已更新，按现行版本核对表述'}")
+                           f"{_KB_TODO.get(ch['change'], '已更新，按现行版本核对表述')}")
     return plan
 
 

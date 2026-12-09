@@ -112,6 +112,25 @@ test("交付设置：带 new=1 时顶部提示下一步加成员", async () => {
   expect(c.querySelector('[aria-label="立项后下一步"]')?.textContent).toContain("立项完成");
 });
 
+test("交付设置：从左栏或普通路由进入（无 new=1）不出立项提示；切页签后提示消失", async () => {
+  base();
+  stub.lookupUsers = async () => [];
+  const S = (q) => render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, `/project/BANK-A/settings${q}`);
+  for (const q of ["", "?tab=team", "?tab=custom", "?tab=fmt", "?new=0", "?new=true"]) {
+    const c = await S(q);
+    expect(c.querySelector('[aria-label="面包屑"]')).toBeTruthy();
+    expect(c.querySelector('[aria-label="立项后下一步"]')).toBeNull();
+    expect(c.textContent).not.toContain("立项完成");
+    act(() => root.unmount()); el.remove();
+  }
+  // 立项流程带 new=1 进来时页签链接不带 new，切页签即不再提示
+  const c = await S("?new=1");
+  expect(c.querySelector('[aria-label="立项后下一步"]')).toBeTruthy();
+  const hrefs = [...c.querySelectorAll('nav[aria-label="交付设置页签"] a')].map((a) => a.getAttribute("href"));
+  expect(hrefs.length).toBe(3);
+  expect(hrefs.every((h) => !h.includes("new="))).toBe(true);
+});
+
 test("驾驶舱 ⑧ 交付管理：三页签摘要只读，“维护 →”去交付管理对应页", async () => {
   base();
   const c = await render(<DeliveryBrief code="BANK-A" />);

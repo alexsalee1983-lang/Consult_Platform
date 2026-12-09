@@ -1,0 +1,175 @@
+// 六期 A129 方案取舍：关键方向条与抽屉（54-v4 n4-plan 目标方案页签顶部，示意 47）。
+// 每个关键方向单独选，不是整体三选一：点方向开抽屉看客户约束与 2～3 个候选（利弊、对目标方案 / 制度清单 / 路线图的影响），
+// 选一个、都不合适就自定义、客户提的定制要求去变更登记；已定方向可改选，改选后目标方案、路线图标“需更新”；
+// 未定方向自动列入方案评审材料“待您决定的取舍点”。后端利旧 A114 取舍卡（backend/app/project/tradeoffs.py）。
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
+import { api } from "../api.js";
+import { notifyTodos } from "../cockpit/view.js";
+import { dirBrief, dirLabel, dirLight, needReason, staleText } from "../directions.js";
+import { LoadFail } from "./common.jsx";
+import { Drawer, EmptyState } from "./kit.jsx";
+
+const TARGETS = [["D5", "目标方案"], ["D6", "制度清单"], ["D7", "路线图"]];
+const base = (code) => `/project/${encodeURIComponent(code)}`;
+
+function Candidate({ q, o, chosen, onPick, picked }) {
+  return (
+    <div className={`pnl pad${chosen ? " picked" : ""}`} aria-label={`候选 ${o.key}`}>
+      <div className="sb">
+        <b>{o.key} · {o.text}{q.recommendation === o.key && <> <span className="chip c-n">推荐</span></>}</b>
+        {chosen ? <span className="chip c-g">已选</span>
+          : <button className="btn sm" aria-pressed={picked} onClick={onPick}>选这个</button>}
+      </div>
+      <div className="sub">利：{o.pros || "—"}　弊：{o.cons || "—"}</div>
+      {TARGETS.some(([t]) => o.impact?.[t]) && (
+        <ul className="lst" aria-label="影响">
+          {TARGETS.filter(([t]) => o.impact[t]).map(([t, n]) => <li key={t} className="sub">{n}：{o.impact[t]}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
+  const [pick, setPick] = useState("");          // 候选字母；"custom" 为自定义
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const change = d.state !== "pending";
+  const custom = pick === "custom";
+  const must = custom || needReason(q, pick);
+  async function submit() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.tradeoffChoose(code, q.id, { choice: custom ? "" : pick, reason: text.trim(), change });
+      await onDone(change ? `方向 ${d.no} 已改选：目标方案、路线图受影响的地方已标“需更新”` : `方向 ${d.no} 已定`);
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Drawer title={`方向 ${d.no} · ${d.title}`} onClose={onClose}>
+      <div className="row sub"><span className={`l l-${dirLight(d)}`} /> {dirLabel(d)}
+        {d.stale.length > 0 && <span className="chip c-a">{staleText(d)}需更新</span>}</div>
+      {q.reason && <div className="sub">推荐理由：{q.reason}</div>}
+      <section aria-label="客户约束">
+        <div className="cap">客户约束</div>
+        {constraints.length === 0 ? <div className="sub">还没有约束；启动会、中期汇报回流定下的会列在这里。</div> : (
+          <div className="row wrap g6">
+            {constraints.map((c, i) => <span key={i} className={`chip ${c.pending ? "c-a" : "c-n"}`} title={c.source}>
+              {c.label}：{c.pending ? "待定" : c.value}</span>)}
+          </div>
+        )}
+      </section>
+      <section aria-label="候选" className="col g8">
+        <div className="cap">候选</div>
+        {q.options.map((o) => (
+          <Candidate key={o.key} q={q} o={o} chosen={d.state === "decided" && d.choice === o.key} picked={pick === o.key}
+            onPick={() => { setPick(pick === o.key ? "" : o.key); setError(""); }} />
+        ))}
+        {d.state === "custom" && (
+          <div className="pnl pad picked" aria-label="自定义方案">
+            <div className="sb"><b>自定义</b><span className="chip c-g">已选</span></div>
+            <div className="sub">{d.custom}</div>
+          </div>
+        )}
+      </section>
+      {pick && (
+        <div className="col g6">
+          <textarea aria-label={custom ? "自定义方案" : "一句理由"} rows={custom ? 3 : 2} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder={custom ? "写下自定义方案（一句话，不写口令、IP、人名）" : must ? "没有选推荐，请写一句理由" : "可写一句理由（选填）"} />
+          <div><button className="btnp" disabled={busy || (must && !text.trim())} onClick={submit}>{change ? "改选" : "选定"}</button></div>
+        </div>
+      )}
+      {error && <div className="sub err" role="alert">{error}</div>}
+      <div className="row wrap g6">
+        <button className="btn sm" aria-pressed={custom} onClick={() => { setPick(custom ? "" : "custom"); setError(""); }}>＋ 自定义</button>
+        <Link className="btn sm" to={`${base(code)}/change`}>客户定制要求 → 记为变更</Link>
+        {d.state === "pending" && <button className="btn sm" onClick={() => onClose("已列入方案评审材料“待您决定的取舍点”")}>带到评审会让客户定</button>}
+      </div>
+      <div className="sub">选定后结果带入目标方案和路线图；改选时受影响的地方标“需更新”。</div>
+    </Drawer>
+  );
+}
+
+export default function DirectionBar({ code, onChanged }) {
+  const [v, setV] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(0);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      setV(await api.tradeoffs(code));
+    } catch {
+      setFailed(true);
+    }
+  }, [code]);
+  useEffect(() => { load(); }, [load]);
+  if (failed) return <LoadFail what="关键方向" onRetry={load} />;
+  if (!v) return null;
+  const dirs = v.directions || [];
+  const s = v.summary || { total: 0, decided: 0, pending: 0, stale: 0 };
+  const running = v.job.status === "queued" || v.job.status === "running";
+  const cur = dirs.find((d) => d.id === open);
+  const q = cur && v.questions.find((x) => x.id === cur.id);
+  async function generate() {
+    setError("");
+    try {
+      await api.tradeoffsGenerate(code);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  const close = (msg) => { setOpen(0); if (typeof msg === "string") setNotice(msg); };
+  async function done(msg) {
+    setOpen(0);
+    setNotice(msg);
+    await load();
+    notifyTodos();
+    onChanged?.();
+  }
+  return (
+    <section aria-label="关键方向" className="mb12">
+      <div className="sb">
+        <span className="row"><b>关键方向</b><span className={`chip ${s.pending ? "c-a" : "c-g"}`}>已定 {s.decided} / {s.total} 方向</span></span>
+        <button className="btn sm" disabled={running} onClick={generate}>{running ? "Agent 出题中…" : dirs.length ? "请 Agent 补充方向" : "请 Agent 出题"}</button>
+      </div>
+      {dirs.length === 0 ? (
+        <EmptyState title="还没有关键方向">Agent 按客户约束和差距分析找出要拍板的方向，每个方向给 2～3 个候选。</EmptyState>
+      ) : (
+        <div role="list" className="dirs mt8">
+          {dirs.map((d) => (
+            <button key={d.id} role="listitem" className="pnl pad dir"
+              aria-label={`方向 ${d.no} ${d.title}`} onClick={() => { setOpen(d.id); setNotice(""); }}>
+              <div className="sub">方向 {d.no}</div>
+              <b className="sm">{d.title}</b>
+              <div className="row sub"><span className={`l l-${dirLight(d)}`} /> {dirLabel(d)}
+                {d.stale.length > 0 && <span className="chip c-a">需更新</span>}</div>
+              <div className="sub">{dirBrief(d)}</div>
+            </button>
+          ))}
+        </div>
+      )}
+      {s.stale > 0 && (
+        <div className="sub mt8" role="status">
+          <span className="chip c-a">需更新</span> 方向改选后，{dirs.filter((d) => d.stale.length).map((d) => `方向 ${d.no}（${staleText(d)}）`).join("、")}要按新取舍更新。
+        </div>
+      )}
+      {s.pending > 0 && (
+        <div className="sub mt8">
+          未定方向 {s.pending} 个已自动列入 <Link to={`${base(code)}/n4-slides`}>方案评审材料 · 待您决定的取舍点</Link>
+        </div>
+      )}
+      {notice && <div className="sub mt8" role="status">{notice}</div>}
+      {v.job.error && <div className="sub err" role="alert">出题失败：{v.job.error}</div>}
+      {error && <div className="sub err" role="alert">{error}</div>}
+      {cur && q && <DirectionDrawer key={cur.id} code={code} d={cur} q={q} constraints={v.constraints} onClose={close} onDone={done} />}
+    </section>
+  );
+}

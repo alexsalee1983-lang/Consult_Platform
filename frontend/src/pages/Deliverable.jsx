@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { BasisChangedBar, ErrataCard } from "../components/BasisChanged.jsx";
 import { useAuth } from "../auth.jsx";
 import { LoadFail, Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
@@ -675,6 +676,9 @@ export default function Deliverable({ code, dcode }) {
       {dropped && <div className="pnl pad sub" role="note" aria-label="已去掉">按定制项 C-{d.dropped} 整份去掉，项目经理已确认：驾驶舱不再等它，下游交付件不引用。撤回该定制项即恢复。</div>}
       <div className="kb3" style={dropped ? { opacity: 0.5 } : undefined}>
         <div className="col g14 mw0">
+          {!dropped && !signed && <BasisChangedBar sections={d.sections} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
+          {!dropped && signed && <ErrataCard code={code} dcode={dcode} sections={d.sections} revision={d.revision}
+            onPick={(n) => { setSeq(n); setTab(docTab); }} />}
           {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager}
             onChanged={(a) => { if (a === "submit") setSubmitted(true); return fromTasks && ["sign", "merged", "return"].includes(a) ? navigate("/my-tasks") : load(); }} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
