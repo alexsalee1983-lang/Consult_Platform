@@ -556,6 +556,11 @@ MATRIX = [
     (("POST", "/api/kb/sources/alarms/999999/resolve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/meta", None),                     (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/stats", None),                    (200, 200, 403, 403, 403)),   # A52 知识健康：业务角色只读，明细只给知识专家、知识管理员
+    # 六期 A141 知识全景：全部业务角色只读；未挂载数只给负责人、专家、管理员（字段级，在 test_kb_panorama 里测）
+    (("GET", "/api/kb/panorama", None),                 (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/panorama/domains/GOV", None),     (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/panorama/controls/SOC.ORG.01", None), (200, 200, 403, 403, 403)),
+    (("GET", "/api/kb/panorama/find?q=SOC", None),      (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/overview", None),          (200, 200, 403, 403, 403)),   # 六期 A170（54-v4）：全体业务角色只读
     (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/discovery", None),         (403, 403, 403, 403, 403)),   # 六期 B72：知识管理员、知识专家

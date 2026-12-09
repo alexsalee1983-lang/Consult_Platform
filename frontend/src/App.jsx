@@ -19,6 +19,7 @@ import Deliverable from "./pages/Deliverable.jsx";
 import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
+import KbPanorama from "./pages/KbPanorama.jsx";
 import SettingsRules from "./pages/SettingsRules.jsx";   // 六期 C2
 import SystemHub from "./pages/SystemHub.jsx";
 import SysTabs from "./components/SysTabs.jsx";
@@ -157,8 +158,8 @@ export default function App() {
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/card/:kind" element={<KbCard />} />
-          {/* 六期 A139 占位：知识全景（A141）做好前先转到最接近的现有页 */}
-          <Route path="/kb/panorama" element={<RequirePage page="panorama"><Navigate to="/kb/health?tab=stock" replace /></RequirePage>} />
+          {/* 六期 A141 知识全景替代知识地图（KbMap）、使用统计（KbUsage） */}
+          <Route path="/kb/panorama" element={<RequirePage page="panorama"><KbPanorama /></RequirePage>} />
           <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGapsFallback /></RequirePage>} />
           <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
           <Route path="/kb/batches" element={<RequireKbAdmin><Ops><KbBatches /></Ops></RequireKbAdmin>} />
