@@ -36,13 +36,15 @@ export function navGroups(user, todo) {
 export const RAIL_ICONS = { newProject: "plus", cockpit: "dash", kickoff: "doc", survey: "field", manage: "deliv", settings: "sliders" };
 export const ACCOUNT_ICON = "gear";
 
-// 底部账户区菜单（设置入口只在这里）：按角色显示，最后固定“退出登录”（组件里加）
+// 底部账户区菜单（设置入口只在这里，总成 2.3）：按角色显示，最后固定“帮助与快捷键”“退出登录”（组件里加）
+// 六期 A136：规则与阈值直达知识规则页签；保留期跳 规则与阈值›交付规则（项目经理只读、业务负责人审批，知识管理员不显示）
 const RULE_DESC = { approve: "负责人审批", propose: "管理员提议", read: "只读" };
 export function accountItems(user) {
+  const rules = access(user, "rules");
   return [
     { to: "/settings", label: "个人设置", desc: "口令 · 通知 · 默认首页" },
-    canSee(user, "rules") && { to: "/kb/rules", label: "规则与阈值", desc: RULE_DESC[access(user, "rules")] },
-    has(user, "project_lead") && { to: "/deletions", label: "保留期", desc: "到期删除计划与记录" },
+    rules && { to: "/settings/rules?tab=kb", label: "规则与阈值", desc: RULE_DESC[rules] },
+    (rules === "approve" || rules === "read") && { to: "/settings/rules?tab=dlv", label: "保留期", desc: `交付规则 · ${rules === "approve" ? "审批" : "只读"}` },
   ].filter(Boolean);
 }
 
