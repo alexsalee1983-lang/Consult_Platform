@@ -431,6 +431,10 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/change-orders", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/change-orders/999999/decide", {"decision": "confirm"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/change-orders/999999/decide", {"decision": "confirm"}), (404, 404, 403, 403, 403)),
+    # 变更登记册（六期 A125）：成员可登记（BANK-A 成员登记非法类型 422），非成员 404；变更单导出编号不存在 404
+    (("POST", "/api/projects/BANK-A/change-orders", {"request": "补访谈", "kind": "bad"}), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/change-orders", {"request": "补访谈", "kind": "scope"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/change-orders/999999/export.docx", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/decisions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/revision-instructions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/revision-instructions", None), (404, 404, 403, 403, 403)),
