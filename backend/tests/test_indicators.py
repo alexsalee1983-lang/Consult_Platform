@@ -143,6 +143,8 @@ def test_api_only_for_project_lead():
         assert set(_by_key(body)) == KEYS and body["days"] == 30
         assert isinstance(body["prev_qualified"], int)                         # 六期 A143：北极星与上一窗口比
         assert set(body["ledger"]) == {"auto", "manual", "spot_checks", "spot_errors"}   # 只要计数，不出条目
+        assert set(body["kb_board"]) == {"sign_edit_rate", "feedback_flags", "zero_hit_proposals",
+                                         "expert_agreement"}                 # 六期 A131：知识格八项里看板侧的数
         assert c.get("/api/indicators?days=0").status_code == 422
     with logged_in_client(app, mgr) as c:
         assert c.get("/api/indicators").status_code == 403
@@ -182,3 +184,29 @@ def test_series_buckets() -> None:
     assert sr["first_pass"][0] == 0.5 and sr["first_pass"][5] is None
     assert sr["draft_hours"][-1] == 5.0 and sr["draft_hours"][0] is None
     assert len(indicators.series(t0, t0 + timedelta(days=7), [], [])["buckets"]) == 7
+
+
+def test_kb_board_counts_only() -> None:
+    """六期 A131：知识格“顾问反馈”按窗内“过时 / 不对”计数（已删项目不计），专家一致率口径未定给空，零命中提议复用 B72。"""
+    from sqlalchemy import select as sel
+
+    from app.models import KnowledgeFeedback, User
+
+    t0 = datetime(2001, 3, 1, tzinfo=timezone.utc)
+    name = create_user()[0]
+    with SessionLocal() as db:
+        p, gone = _project(db), _project(db)
+        gone.deleted_at = t0
+        uid = db.scalar(sel(User.id).where(User.username == name))
+        for i, (proj, rating, at) in enumerate([(p, "outdated", t0), (p, "wrong", t0), (p, "useful", t0),
+                                                 (gone, "wrong", t0), (p, "wrong", t0 - timedelta(days=40))]):
+            db.add(KnowledgeFeedback(project_id=proj.id, user_id=uid, doc_id=f"KB-A131-{i}", surface="review",
+                                     ref_id=900 + i, rating=rating, created_at=at, updated_at=at))
+        db.flush()
+        b = indicators.kb_board(db, t0 - timedelta(days=1), t0 + timedelta(days=1))
+        db.rollback()
+    assert b["feedback_flags"] == 2
+    assert b["expert_agreement"] is None
+    assert isinstance(b["zero_hit_proposals"], int)
+    assert b["sign_edit_rate"] is None                     # 窗内没有签署记录
+    assert "KB-A131" not in str(b) and p.code not in str(b)

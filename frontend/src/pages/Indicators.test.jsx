@@ -43,6 +43,8 @@ const DATA = {
     spot_error: { label: "抽检", status: "ok", value: 0, threshold: 0.05, checks: 10 },
     daily_manual: { label: "日均", status: "ok", value: 2, threshold: 5 } },
   cards: [],
+  sign_calibration: { rate: 81, judged: 21, consistent: 17 },
+  kb_board: { sign_edit_rate: 23.4, feedback_flags: 4, zero_hit_proposals: 2, expert_agreement: null },
 };
 const LEAK = { id: 27, no: "QE-0108-01", category: "cross_project_leak", category_label: "客户信息跨项目泄露", status: "grade", level: "P1",
   contain_due: new Date(Date.now() + 80 * 60 * 1000).toISOString(), contained_at: null, overdue: false,
@@ -51,7 +53,8 @@ const LEAK = { id: 27, no: "QE-0108-01", category: "cross_project_leak", categor
 test("经营盘：北极星、三条红线（泄漏链到质量事件）、四格、暂无数据一行、验收与口径默认收起", async () => {
   stub.indicators = vi.fn(async () => DATA);
   stub.qualityIncidents = vi.fn(async () => ({ items: [LEAK], summary: {} }));
-  stub.kbHealthOverview = vi.fn(async () => ({ recent_writable_rate: 63 }));
+  stub.kbHealthOverview = vi.fn(async () => ({ writable_rate_all: 63, basis_rate: 92, defined_rate: 88,
+    banners: [{ kind: "basis_rate", text: "依据层可用率 92% 低于 95%" }] }));
   const c = await render(<Indicators />);
   expect(stub.indicators).toHaveBeenCalledWith(30);
   expect(c.textContent).toContain("北极星 · 合格交付件数");
@@ -63,6 +66,17 @@ test("经营盘：北极星、三条红线（泄漏链到质量事件）、四�
   for (const t of ["质量 · 门禁一次通过率", "效率 · 初稿时长", "知识 · 可写率", "自动化 · 谁在做", "63%", "自动 78%"]) {
     expect(c.textContent).toContain(t);
   }
+  // 六期 A131：知识格八项（v3.3 第四节），可写率等三个率与健康总览同一份对账；依据层低于阈值（总览有横幅）标红
+  const k8 = c.querySelector('[aria-label="知识八项"]');
+  const tiles = Object.fromEntries([...k8.querySelectorAll("[data-k]")].map((x) => [x.dataset.k, x]));
+  expect(Object.keys(tiles)).toEqual(["writable", "basis", "defined", "calibration", "sign_edit", "feedback", "zero_hit", "expert"]);
+  const val = (k) => tiles[k].querySelector("b").textContent;
+  expect([val("writable"), val("basis"), val("defined"), val("calibration"), val("sign_edit")])
+    .toEqual(["63%", "92%", "88%", "81%", "23.4%"]);
+  expect([val("feedback"), val("zero_hit"), val("expert")]).toEqual(["4 条", "2 张", "—"]);
+  expect(tiles.basis.dataset.tone).toBe("bad");
+  expect(tiles.writable.dataset.tone).toBeUndefined();
+  expect(tiles.expert.textContent).toContain("口径待定");
   expect(c.textContent).toContain("暂无数据 1 项：客户评审轮次（随客户评审登记）");
   const d = c.querySelector("details");
   expect(d.open).toBe(false);
