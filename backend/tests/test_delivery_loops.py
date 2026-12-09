@@ -104,6 +104,33 @@ def test_signed_deliverable_with_retired_entry_gets_one_errata_card(pm, monkeypa
     assert len(_cards(code, loops.ERRATA)) == 1
 
 
+def test_signed_deliverable_with_basis_change_gets_errata(pm, monkeypatch):
+    """六期 A134：依据已换版（kb_impact BASIS）的已签件同样出勘误卡、勘误页列出，原签署版本不改；非成员 404。"""
+    code, c, _ = pm
+    with SessionLocal() as db:
+        p = _project(db, code)
+        d = deliverables.get_deliverable(db, p, "D4")
+        u = db.scalar(select(User).where(User.username == pm[2]))
+        deliverables.set_outline(db, u, p, d, ["数据出境"])
+        deliverables.write_section(db, u, p, d, 1, "依据 [KB-BASIS-1] 判断存在差距。")
+        d.status = "signed"
+        rev = d.revision
+        db.commit()
+    monkeypatch.setattr(kb_impact, "deliverable_updates",
+                        lambda db, d: {1: [{"ref": "KB-BASIS-1", "doc_id": "KB-BASIS-1", "change": kb_impact.BASIS}]})
+    with SessionLocal() as db:
+        assert loops.scan_errata(db) >= 1
+    [card] = _cards(code, loops.ERRATA)
+    assert "依据已换版" in card.title
+    page = c.get(f"/api/projects/{code}/deliverables/D4/errata").json()
+    assert page["items"][0]["change"] == "依据已换版" and page["revision"] == rev
+    assert "依据已换版" in page["text"]
+    outsider = create_user(("consultant",), {})
+    with logged_in_client(app, outsider) as o:
+        assert o.get(f"/api/projects/{code}/deliverables/D4/errata").status_code == 404
+        assert o.get(f"/api/projects/{code}/knowledge-updates").status_code == 404
+
+
 # ---- ③ 失败重试后发系统卡，同因合并 ----
 
 def _fail_run(c, code: str) -> int:
