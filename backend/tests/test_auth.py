@@ -315,6 +315,12 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/plan/roadmap"),
     ("GET", "/api/projects/BANK-A/plan/export.docx"),
     ("GET", "/api/projects/BANK-A/plan/review.pptx"),
+    ("GET", "/api/projects/BANK-A/plan/review-return"),         # 六期 A117 方案评审回流
+    ("POST", "/api/projects/BANK-A/plan/review-return"),
+    ("POST", "/api/projects/BANK-A/plan/review-return/opinions"),
+    ("POST", "/api/projects/BANK-A/plan/review-return/items/1"),
+    ("GET", "/api/projects/BANK-A/plan/review-return/preview"),
+    ("POST", "/api/projects/BANK-A/plan/review-return/confirm"),
     ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
     ("POST", "/api/projects/BANK-A/closing-report/draft"),
     ("POST", "/api/projects/BANK-A/closing-report/write"),
