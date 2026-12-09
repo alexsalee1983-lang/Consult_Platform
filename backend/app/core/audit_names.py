@@ -6,7 +6,7 @@
 
 # 操作类别（筛选下拉，前缀匹配）。顺序即下拉顺序；“资料删除”单列，“项目”含立项、成员、删除。
 PREFIXES: list[tuple[str, str]] = [
-    ("auth.", "登录与退出"), ("user.", "账号与角色"), ("project.deletion.", "资料删除"),
+    ("indicators.", "指标与评审"), ("auth.", "登录与退出"), ("user.", "账号与角色"), ("project.deletion.", "资料删除"),
     ("project.", "项目（立项、成员、删除）"), ("kb.", "知识库"), ("deliverable.", "交付件"),
     ("survey.", "调研"), ("run.", "交付链运行"), ("confirmation.", "待确认事项"), ("policy_pack.", "制度包"),
     ("job.", "后台任务"), ("backup.", "备份与恢复"), ("quality_incident.", "质量事件"), ("quality.", "质量门禁"),
@@ -30,6 +30,7 @@ RESULTS: list[tuple[str, str, str]] = [
     ("queued", "已排队", "muted"), ("recorded", "已记录", "muted"), ("skipped", "已跳过", "muted"),
     ("selected", "已选定", "muted"), ("stored", "已保存", "muted"), ("rewritten", "已重写", "muted"),
     ("paused", "已暂停", "muted"), ("drafted", "已起草", "muted"),
+    ("archived", "已归档", "muted"),
 ]
 
 # 详情里常见的键名（详情只有元数据：长度、哈希、类别、编号）
@@ -46,6 +47,7 @@ DETAIL_KEYS: dict[str, str] = {
 }
 
 NAMES: dict[str, str] = {
+    "indicators.quarter_review": "季度评审一页",
     "acceptance.export": "导出验收材料",
     "agent.eval": "Agent 评测", "agent.handoff": "Agent 转交", "agent.md_rollback": "提示词回滚",
     "agent.md_unpin": "提示词取消固定", "agent.qualification_guard": "资质边界拦截",
