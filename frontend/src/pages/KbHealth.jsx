@@ -1,6 +1,6 @@
 import { Navigate, useSearchParams } from "react-router";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 import KbHealthOverview from "./KbHealthOverview.jsx";
 import KbMap from "./KbMap.jsx";
 import KbRuleCards from "./KbRuleCards.jsx";
@@ -27,7 +27,7 @@ export default function KbHealth() {
   if (params.get("pool")) return <Navigate to="/kb/gaps?kind=pool" replace />;
   return (
     <>
-      <TopBar cap="知识中心 · 所有人只读" title="知识健康" />
+      <PageHeader cap="知识中心 · 所有人只读" title="知识健康" />
       {tabs.length > 1 && <div className="tabs" role="tablist" aria-label="知识健康分页">
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : undefined}
@@ -35,8 +35,8 @@ export default function KbHealth() {
         ))}
       </div>}
       {tab === "stock" && <KbMap embed knowledge={knowledge} />}
-      {/* 六期 B72、B73：四类卡的处理入口只在从我的任务点进来（?discovery=1）时展开；平时首屏只放一个计数小块（#905） */}
-      {tab === "ready" && knowledge && <KbRuleCards summary={!params.get("discovery")} />}
+      {/* 六期 A156：健康总览只留计数；处理在我的任务直达的单卡页（/kb/card/…） */}
+      {tab === "ready" && knowledge && <KbRuleCards />}
       {tab === "ready" && <KbHealthOverview fill={knowledge || hasRole(user, "project_lead")} />}
       {tab === "usage" && <KbUsage />}
     </>

@@ -185,6 +185,7 @@ def test_export_all_zip(proj, model, monkeypatch):  # noqa: F811
     monkeypatch.setattr(storage, "enabled", lambda: True)
     monkeypatch.setattr(storage, "put", lambda area, key, data, ct="": objs.__setitem__(f"{area}:{key}", data))
     monkeypatch.setattr(storage, "get", lambda area, key: objs[f"{area}:{key}"])
+    monkeypatch.setattr(storage, "stat", lambda area, key: True if f"{area}:{key}" in objs else None)  # A168 查客户/公司模板
     assert c.post(f"/api/projects/{code}/deliverables/D6/files/export").status_code == 409   # 还没起草
     model.replies["交付链第 6 步"] = D6_REPLY
     _start(code, user[0])

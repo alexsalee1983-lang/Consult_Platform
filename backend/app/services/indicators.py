@@ -15,7 +15,7 @@ import re
 import statistics
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -63,6 +63,11 @@ class _Signed:
     fabricated: int = 0
     gb: int = 0
     kb_refs: set[str] = field(default_factory=set)
+    at: datetime | None = None                       # 六期 A143：签署时刻，经营盘分段趋势用
+
+    @property
+    def qualified(self) -> bool:
+        return self.first_pass and not self.unresolved and not self.fabricated
 
 
 def _signed(db: Session, start: datetime, end: datetime, project_ids: list[int] | None) -> list[_Signed]:
@@ -81,7 +86,7 @@ def _signed(db: Session, start: datetime, end: datetime, project_ids: list[int] 
         if "sign" in history:                       # 只看这次签署之前、上一次签署之后
             history = history[len(history) - history[::-1].index("sign"):]
         r = _Signed(sign.deliverable_id, first_pass=history.count("submit") == 1 and "return" not in history,
-                    project_id=project.id)
+                    project_id=project.id, at=_aware(sign.created_at))
         for seq, ver in (sign.versions or {}).items():
             body = db.scalar(select(SectionVersion.body).join(DeliverableSection).where(
                 DeliverableSection.deliverable_id == sign.deliverable_id, DeliverableSection.seq == int(seq),
@@ -143,7 +148,12 @@ def _edits(db: Session, start: datetime, end: datetime, project_ids: list[int] |
 
 
 def _draft_hours(db: Session, start: datetime, end: datetime, project_ids: list[int] | None) -> list[float]:
-    """证据齐到初稿齐：每份交付件所有章节都有了第 1 版的时刻，减去此前最后一份证据的录入时刻（日历小时）。"""
+    return [h for _, h in _draft_points(db, start, end, project_ids)]
+
+
+def _draft_points(db: Session, start: datetime, end: datetime,
+                  project_ids: list[int] | None) -> list[tuple[datetime, float]]:
+    """（初稿齐时刻, 小时）。证据齐到初稿齐：每份交付件所有章节都有了第 1 版的时刻，减去此前最后一份证据的录入时刻（日历小时）。"""
     q = (select(Deliverable.id, Deliverable.project_id, DeliverableSection.id, SectionVersion.created_at)
          .join(DeliverableSection, DeliverableSection.deliverable_id == Deliverable.id)
          .outerjoin(SectionVersion, (SectionVersion.section_id == DeliverableSection.id) & (SectionVersion.version == 1))
@@ -163,7 +173,7 @@ def _draft_hours(db: Session, start: datetime, end: datetime, project_ids: list[
         last = db.scalar(select(Evidence.created_at).where(Evidence.project_id == pid, Evidence.created_at <= done)
                          .order_by(Evidence.created_at.desc()).limit(1))
         if last is not None:
-            out.append(round((done - _aware(last)).total_seconds() / 3600, 1))
+            out.append((done, round((done - _aware(last)).total_seconds() / 3600, 1)))
     return out
 
 
@@ -207,9 +217,10 @@ def compute(db: Session, start: datetime, end: datetime, project_ids: list[int] 
     ev = _latest_eval(db)
     fab_deliv = sum(s.fabricated for s in signed)
     fab_eval = int(ev.get("with_kb_fabricated", 0) or 0)
-    qualified = sum(1 for s in signed if s.first_pass and not s.unresolved and not s.fabricated)
+    qualified = sum(1 for s in signed if s.qualified)
     every, advice = _edits(db, start, end, project_ids)
-    hours = _draft_hours(db, start, end, project_ids)
+    points = _draft_points(db, start, end, project_ids)
+    hours = [h for _, h in points]
     published, auto, human = _kb(db, start, end)
     acc = ev.get("with_kb_accuracy")
     runs = _runs(db, start, end)
@@ -265,4 +276,43 @@ def compute(db: Session, start: datetime, end: datetime, project_ids: list[int] 
                   "窗内发起的后台任务（含知识侧 kb.*）与交付链运行中失败的个数；只出计数，不出项目代号和任务明细",
                   "趋势", runs["jobs_failed"] + runs["runs_failed"], "次", detail=runs),
     ]
-    return {"start": _aware(start).isoformat(), "end": _aware(end).isoformat(), "metrics": [asdict(m) for m in out]}
+    return {"start": _aware(start).isoformat(), "end": _aware(end).isoformat(), "metrics": [asdict(m) for m in out],
+            "series": series(start, end, [(s.at, s.first_pass, s.qualified) for s in signed if s.at], points)}
+
+
+def qualified_count(db: Session, start: datetime, end: datetime) -> int:
+    """六期 A143：北极星与上一个同长时间窗比。"""
+    return sum(1 for s in _signed(db, start, end, None) if s.qualified)
+
+
+def series(start: datetime, end: datetime, signs: list[tuple[datetime, bool, bool]],
+           drafts: list[tuple[datetime, float]], max_buckets: int = 12) -> dict:
+    """六期 A143 经营盘的分段趋势：时间窗按天数切成至多 max_buckets 段（近 7 天 7 段）。
+    signs = (签署时刻, 一次通过, 合格)，drafts = (初稿齐时刻, 小时)。只出数字，不出项目和内容。"""
+    start, end = _aware(start), _aware(end)
+    n = max(2, min(max_buckets, round((end - start) / timedelta(days=1))))
+    width = (end - start) / n
+
+    def idx(t: datetime) -> int | None:
+        t = _aware(t)
+        return min(n - 1, int((t - start) / width)) if start <= t < end else None
+
+    signed, passed, qual = [0] * n, [0] * n, [0] * n
+    hours: list[list[float]] = [[] for _ in range(n)]
+    for t, first_pass, ok in signs:
+        i = idx(t)
+        if i is not None:
+            signed[i] += 1
+            passed[i] += first_pass
+            qual[i] += ok
+    for t, h in drafts:
+        i = idx(t)
+        if i is not None:
+            hours[i].append(h)
+    cum, total = [], 0
+    for q in qual:
+        total += q
+        cum.append(total)
+    return {"buckets": [(start + width * (i + 1)).isoformat() for i in range(n)], "qualified_cum": cum,
+            "first_pass": [_ratio(p, s) for p, s in zip(passed, signed)],
+            "draft_hours": [statistics.median(h) if h else None for h in hours]}

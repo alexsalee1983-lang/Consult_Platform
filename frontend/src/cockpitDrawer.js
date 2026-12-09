@@ -1,13 +1,13 @@
 // 四期 A41（docs/交付链输入输出方案.md 8.1“顾问入口收敛”）：驾驶舱右侧抽屉的纯逻辑。
 // 当前页标签随消息发给后端（POST .../messages 的 page，只拼进本轮发给模型的内容，不存）；
 // 后端只收单行短标签（字母数字汉字、空格、/ · ～ -，≤40 字），这里先按同一规则清洗。
-const PAGES = { "": "全景", input: "输入", requirements: "需求", analysis: "分析", output: "输出", settings: "设置", deliverables: "输出" };
+const PAGES = { "": "驾驶舱", input: "输入", requirements: "需求", analysis: "分析", output: "输出", settings: "设置", deliverables: "输出" };
 const MAX = 40;
 const clean = (s) => (s || "").replace(/[^\p{L}\p{N}_ /·～-]/gu, "").replace(/\s+/g, " ").trim();
 
 export function pageContext(pathname, title = "") {
   const [, , , seg = "", sub = ""] = pathname.split("/");
-  const page = PAGES[seg] ?? "全景";
+  const page = PAGES[seg] ?? "驾驶舱";
   let dcode = "";
   try { dcode = decodeURIComponent(sub); } catch { /* 非法编码不带 */ }
   if (seg !== "deliverables" || !/^[A-Za-z0-9_-]{1,12}$/.test(dcode)) return page;

@@ -92,6 +92,6 @@ def test_board_endpoint_roles():
     assert lead.get("/api/kb/gaps/board?cell=bad cell").status_code == 422
 
 
-def test_old_pool_entries_reroute_to_gap_page():
-    from app.kb import link_pool
-    assert link_pool.LINK == "/kb/gaps?kind=pool" and link_pool.LINK_ONTO == "/kb/gaps?kind=onto"
+def test_pool_task_cards_open_single_card_page():
+    from app.kb import link_pool  # A156 单卡处理页优先；缺口与补齐页按 ?kind=pool / onto 筛选列出同一批
+    assert link_pool.LINK == "/kb/card/pool?ref={ref}"

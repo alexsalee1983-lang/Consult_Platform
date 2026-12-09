@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { NoPermission, hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { api } from "../api.js";
-import { Loading, TopBar } from "../components/common.jsx";
+import { Loading } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
+import RelLink from "../components/RelLink.jsx";
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
 // 顶部四数（未补缺口 · 卡在人身上 · 本周补齐 · 平均补齐时长，负责人 12-08 定）+ 产品 / 行业 / 地区筛选整页联动；
@@ -52,7 +54,7 @@ function Flow({ f }) {
     <section className="pnl pad" aria-label="缺口流向">
       <b>缺口去哪了</b> <span className="sub">— 多数自动补，琥珀色才要人</span>
       <svg viewBox="0 0 760 200" role="img" aria-label={`缺口池 ${f.pool}，自动补 ${f.agent}，卡在人身上 ${f.human}，审核发布中 ${f.review}，本周补齐 ${f.done_week}`}
-        style={{ width: "100%", height: "auto", marginTop: 8 }}>
+        className="svg-fluid">
         <path d="M150,70 C200,70 200,60 250,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="34" fill="none" />
         <path d="M150,100 C200,100 200,150 250,150" stroke="var(--amber)" strokeOpacity=".35" strokeWidth="20" fill="none" />
         <path d="M420,60 L480,60" stroke="var(--cyan)" strokeOpacity=".35" strokeWidth="16" fill="none" />
@@ -99,7 +101,7 @@ function Trend({ trend }) {
     <section className="pnl pad" aria-label="可写率趋势">
       <b>可写率</b> <span className="sub">— 实线已发生，虚线按当前补齐速度预计；验收线 {g.target}%{trend?.eta ? `，预计 ${trend.eta} 达标` : ""}</span>
       {g.last ? (
-        <svg viewBox="0 0 440 170" role="img" aria-label="可写率累积线" style={{ width: "100%", height: "auto", marginTop: 8 }}>
+        <svg viewBox="0 0 440 170" role="img" aria-label="可写率累积线" className="svg-fluid">
           <line x1="20" y1={g.targetY} x2="430" y2={g.targetY} stroke="var(--tx3)" strokeDasharray="3 4" />
           <text x="330" y={g.targetY - 6} fill="var(--tx3)" fontSize="12">验收线 {g.target}%</text>
           <polyline points={g.solid} fill="none" stroke="var(--cyan)" strokeWidth="2.5" />
@@ -109,7 +111,7 @@ function Trend({ trend }) {
           <text x="20" y="166" fill="var(--tx3)" fontSize="12">{(trend.points[0]?.date || "").slice(5)}</text>
           <text x={g.last[0] - 14} y="166" fill="var(--tx3)" fontSize="12">今天</text>
         </svg>
-      ) : <div className="sub" style={{ marginTop: 8 }}>每日快照还不够，暂无趋势。</div>}
+      ) : <div className="sub mt8">每日快照还不够，暂无趋势。</div>}
     </section>
   );
 }
@@ -117,7 +119,7 @@ function Trend({ trend }) {
 function GapRows({ rows }) {
   if (!rows.length) return <div className="sub">当前筛选下没有卡在人身上的缺口。</div>;
   return (
-    <div style={{ overflowX: "auto" }}>
+    <div className="tbl-wrap">
       <table className="tbl" aria-label="卡在人身上">
         <thead><tr><th>格子（产品 × 控制域）</th><th>缺什么</th><th>补法</th><th>谁</th><th>卡了</th><th>为谁急</th><th>补完解锁</th><th /></tr></thead>
         <tbody>
@@ -145,14 +147,14 @@ function OntoCard({ c, expert, onDone }) {
   const decide = (decision) => api.kbDecideOntologyChange(c.ref_id, decision, objective).then(onDone)
     .catch((e) => setErr(e.message || "提交失败"));
   return (
-    <div className="pnl pad" style={{ marginTop: 8 }}>
+    <div className="pnl pad mt8">
       <b>{c.title}</b>
       <div className="sub">{c.reason}</div>
       <div className="sub">候选映射：{(c.mapping || []).map((m) => `${m.id}（${m.count}）`).join("、") || "—"} · 例子：{(c.titles || []).join("、")}</div>
       {expert ? (
-        <div className="row" style={{ gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+        <div className="row g8 mt6 wrap">
           <input className="sm" aria-label="检查点目标" placeholder="检查点目标（认可时必填，至少 4 个字）" value={objective}
-            onChange={(e) => setObjective(e.target.value)} style={{ minWidth: 260 }} />
+            onChange={(e) => setObjective(e.target.value)} className="w-l" />
           <button type="button" className="btn sm" onClick={() => decide("accept")}>认可</button>
           <button type="button" className="btn sm" onClick={() => decide("dismiss")}>不采纳</button>
         </div>
@@ -198,10 +200,12 @@ function PoolView({ kind, expert, refresh }) {
     <>
       <div className="sub">待挂载 {d.pool.count} 条{d.pool.oldest ? ` · 最早 ${d.pool.oldest.slice(5, 10)} 进池` : ""}；规则挂不上、Agent 只给中低置信候选的条目，确认挂哪个控制项后自动出池。</div>
       {d.entries.length ? (
+        <div className="tbl-wrap">
         <table className="tbl" aria-label="待挂载池">
           <thead><tr><th>产品</th><th>条目</th><th>挂到控制项</th><th /></tr></thead>
           <tbody>{d.entries.map((e) => <PoolEntry key={e.version_id} e={e} onDone={done} />)}</tbody>
         </table>
+        </div>
       ) : <div className="sub">池里没有待挂载的条目。</div>}
     </>
   );
@@ -244,10 +248,10 @@ export default function KbGaps() {
 
   return (
     <>
-      <TopBar cap="知识中心" title="缺口与补齐" />
+      <PageHeader cap="知识中心 · 业务负责人、知识管理员、知识专家" title="缺口与补齐" />
       {!d ? <Loading error={error} /> : (
         <>
-          <div className="row" style={{ gap: 10, flexWrap: "wrap", marginBottom: 8 }} aria-label="筛选">
+          <div className="row g10 wrap mb8" aria-label="筛选">
             {FILTERS.map(([key, label]) => (
               <label key={key} className="sub">{label}{" "}
                 <select className="sm" aria-label={label} value={params.get(key) || ""} onChange={(e) => update(key, e.target.value)}>
@@ -258,12 +262,12 @@ export default function KbGaps() {
             ))}
           </div>
           <Kpis k={d.kpis} />
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", gap: 12, margin: "12px 0" }}>
+          <div className="gap-split">
             <Flow f={d.flow} />
             <Trend trend={d.trend} />
           </div>
           <section className="pnl pad" aria-label="缺口清单">
-            <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="tablist" aria-label="类别">
+            <div className="row g6 wrap" role="tablist" aria-label="类别">
               <span className="sub">类别</span>
               {GAP_KINDS.map((k) => (
                 <button key={k.id || "human"} type="button" role="tab" aria-selected={kind === k.id}
@@ -271,7 +275,7 @@ export default function KbGaps() {
               ))}
               {expert && !isKnowledgeAdmin(user) && (
                 <>
-                  <span className="sub" style={{ marginLeft: 10 }}>范围</span>
+                  <span className="sub ml10">范围</span>
                   <button type="button" className={`chip ${mine ? "c-c" : ""}`} aria-pressed={mine} onClick={() => update("scope", "")}>与我相关</button>
                   <button type="button" className={`chip ${!mine ? "c-c" : ""}`} aria-pressed={!mine} onClick={() => update("scope", "all")}>全部</button>
                 </>
@@ -283,12 +287,12 @@ export default function KbGaps() {
                 : <div className="sub">待挂载池与本体变更由知识管理员、知识专家处理。</div>
             ) : (
               <>
-                <div style={{ margin: "8px 0" }}><b>{title}</b> <span className="sub">— 按 紧迫度 ÷ 预估工时 排序；每行写明补完解锁几章或离解锁还差几项</span></div>
+                <div className="my8"><b>{title}</b> <span className="sub">— 按 紧迫度 ÷ 预估工时 排序；每行写明补完解锁几章或离解锁还差几项</span></div>
                 <GapRows rows={rows} />
-                {kind === "rev" && knowledge && <div className="sub" style={{ marginTop: 6 }}>分歧、低置信、去标识等审核例外经“我的任务”的卡处理；<Link to="/kb/review">知识审批队列 →</Link></div>}
+                {kind === "rev" && knowledge && <div className="sub mt6">分歧、低置信、去标识等审核例外经“我的任务”的卡处理；<RelLink to="/kb/review">知识审批队列</RelLink></div>}
               </>
             )}
-            <p className="sub" style={{ marginTop: 8 }}>健康总览点热力格 → 跳到本页并只显示该格；“去处理”打开我的任务里对应的任务卡。
+            <p className="sub mt8">健康总览点热力格 → 跳到本页并只显示该格；“去处理”打开我的任务里对应的任务卡。
               平台在补的 {d.flow.agent + d.flow.review} 个只给数字（界面只放人要做的事）。</p>
           </section>
         </>

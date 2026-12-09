@@ -180,5 +180,7 @@ def test_health_endpoint_numbers_only(on):
     cur = next(h for h in body["history"] if h["month"] == now.strftime("%Y-%m"))
     assert cur["counts"]["masters"] >= 1 and body["month"] == now.strftime("%Y-%m")
     assert c1 not in r.text
-    with logged_in_client(app, create_user(("consultant",))) as c:
+    with logged_in_client(app, create_user(("consultant",))) as c:   # A170：健康总览对业务角色只读
+        assert c.get("/api/kb/health/revision-monthly").status_code == 200
+    with logged_in_client(app, create_user(("security_auditor",))) as c:
         assert c.get("/api/kb/health/revision-monthly").status_code == 403

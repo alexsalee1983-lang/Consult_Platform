@@ -72,3 +72,11 @@ test("非 D4、D5 不显示", async () => {
   const c = await render(<ClientAck code="BANK-A" dcode="D3" tick="x" />);
   expect(c.textContent).toBe("");
 });
+
+test("未签署时只显示一行预告：签署后需客户确认（issue 965 CS22）", async () => {
+  stub.clientAcks = async () => ({ ...base, signed: false });
+  const c = await render(<ClientAck code="BANK-A" dcode="D4" tick="drafting-1" />);
+  const note = c.querySelector('[aria-label="客户确认预告"]');
+  expect(note.textContent).toContain("签署后需客户确认");
+  expect(c.querySelector('[aria-label="客户确认记录"]')).toBeNull();
+});

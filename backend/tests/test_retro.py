@@ -127,7 +127,8 @@ def test_no_consent_or_strict_only_skip(pm):
         assert json.loads(log.detail)["reason_len"] == len("客户未同意经验积累") and "客户未同意" not in log.detail
 
 
-def test_acceptance_requires_retro_and_checklist_lists_it(pm):
+def test_acceptance_before_retro_and_checklist_lists_it(pm):
+    """六期 A169：收尾顺序 验收 → 复盘 → 归档 → 处置，验收不再等复盘（取代四期 A38）；复盘由处置节点把关。"""
     code, c, m = pm
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
@@ -138,12 +139,10 @@ def test_acceptance_requires_retro_and_checklist_lists_it(pm):
     assert body["retro"]["state"] == "" and body["ready"] is False
     assert [x["text"] for x in body["open_customizations"]] == ["称呼统一"]
     acc = {"accepted_on": date.today().isoformat()}
-    r = c.post(f"/api/projects/{code}/acceptance", json=acc)
-    assert r.status_code == 409 and "复盘" in r.json()["detail"]
+    assert c.post(f"/api/projects/{code}/acceptance", json=acc).status_code == 200    # 未复盘也能登记验收
     assert m.post(_u(code, "skip"), json={"reason": "x"}).status_code == 403
     assert c.post(_u(code, "skip"), json={"reason": "本项目为小额复测，无新做法"}).status_code == 200
-    assert c.post(f"/api/projects/{code}/acceptance", json=acc).status_code == 200
-    assert c.post(f"/api/projects/{code}/acceptance", json=acc).status_code == 200    # 更正验收日不再卡
+    assert c.post(f"/api/projects/{code}/acceptance", json=acc).status_code == 200    # 更正验收日
 
 
 def test_non_member_404(pm):

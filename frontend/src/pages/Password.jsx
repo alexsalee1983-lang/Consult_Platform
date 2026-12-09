@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { homePath, useAuth } from "../auth.jsx";
-import { TopBar } from "../components/common.jsx";
+import { PageHeader } from "../components/kit.jsx";
 
 // 与后端 app/core/security.py 的口令策略一致（最短长度以服务端配置为准，默认 12）
 const MIN_LENGTH = 12;
@@ -49,8 +49,8 @@ export default function Password() {
 
   return (
     <>
-      <TopBar cap="我的账号" title="修改口令" />
-      <section className="pnl pad" style={{ maxWidth: 520 }} aria-label="修改口令">
+      <PageHeader cap="设置 · 本人" title="修改口令" />
+      <section className="pnl pad w-page" aria-label="修改口令">
         {forced && (
           <div className="blocked" role="note">
             {expired ? <>
@@ -62,7 +62,7 @@ export default function Password() {
             </>}
           </div>
         )}
-        <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <form onSubmit={submit} className="col g12">
           <label className="field">
             <span>{forced && !expired ? "初始口令" : "当前口令"}</span>
             <input type="password" autoComplete="current-password" value={form.old} onChange={set("old")} required autoFocus />

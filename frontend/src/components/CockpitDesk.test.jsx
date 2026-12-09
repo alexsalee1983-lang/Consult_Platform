@@ -91,7 +91,7 @@ test("待你做件数与左栏待办数、全景总数同源", async () => {
   const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/requirements");
   const chain = [...c.querySelectorAll('[aria-label="交付链"] a')].map((a) => a.textContent);
   expect(chain).toEqual(["输入", "需求1", "分析2", "输出1"]);
-  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("全景4");
+  expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");
   const q = c.querySelector('[data-desk="requirements"] [aria-label="待你做"]');
   expect(q.textContent).toContain("C-4 报告加英文摘要");
   expect(q.querySelector('a[href="/project/BANK-A/requirements"]').textContent).toBe("去处理");
@@ -153,6 +153,8 @@ test("A76 输出页同关口待签署合成一张卡：项目经理一次签完�
   expect(q.querySelector('a[href="/project/BANK-A/deliverables/D2"]')).toBeNull();   // 不再逐份列
   expect(q.querySelector("[data-n]").textContent).toBe("2");                        // 件数仍按份算，与左栏同源
   await act(async () => { card.querySelector("button").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(calls[0].slice(0, 2)).toEqual(["BANK-A", 1]);
   expect(card.querySelector('[role="alert"]').textContent).toContain("整批未签");
