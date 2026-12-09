@@ -259,24 +259,11 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 
 /* 驾驶舱动效（负责人 2026-11-26：要有动感、更美观）：卡片依次浮现、悬停上浮、顶边强调色、状态点呼吸；系统要求减少动效时全部关掉 */
 .bar > i { transition: width .8s cubic-bezier(.2,.7,.2,1); }
-@media (prefers-reduced-motion: reduce) { .ring, .metro .trk > i, .stn.cur .nd::after, .flash, .bar > i, .nav-ind, .nav a, .rail > *, .chain a, .chain-fill, .chain a.s-cur::after, .sd-cur, .n.pop, .strip .gi, .fly, .metro .flow, .bt, .bt.late, .lst > li.todo { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .flash, .bar > i, .nav-ind, .nav a, .rail > *, .n.pop, .strip .gi, .fly, .bt, .bt.late, .lst > li.todo { animation: none !important; transition: none !important; } }
 
-/* 项目栏与全景三块（四期 A37，示意 11）：项目栏放交付链，全景只回答“在哪个关口、还差什么、卡在谁” */
-.ring { --v: 0; flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--amber) calc(var(--v) * 1%), var(--s3) 0); }
-.ring > i { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); font-style: normal; font-size: var(--fs-6); color: var(--tx); }
-.ring.lg { width: 74px; height: 74px; } .ring.lg > i { width: 60px; height: 60px; font-size: var(--fs-3); font-weight: 700; background: var(--s1); }
+/* 全景三块（四期 A37，示意 11）：全景只回答“在哪个关口、还差什么、卡在谁” */
 .hero { display: flex; align-items: center; gap: 16px; padding: 14px 18px; }
 .hero-t { font-size: var(--fs-2); font-weight: 700; line-height: 1.3; }
-.metro { position: relative; display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); padding-top: 4px; }
-.metro .trk { position: absolute; left: calc(50% / var(--n, 5)); right: calc(50% / var(--n, 5)); top: 20px; height: 4px; border-radius: var(--r-1); background: var(--ln2); overflow: hidden; }
-.metro .trk > i { display: block; height: 100%; width: var(--done, 0%); background: var(--ok); transition: width 1.2s ease-out; }
-.stn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; text-decoration: none; color: var(--tx2); text-align: center; }
-.stn .nd { position: relative; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--s3); border: 2px solid var(--ln2); color: var(--tx3); font-weight: 700; }
-.stn.ok .nd { background: var(--ok-d); border-color: var(--ok); color: var(--ok); }
-.stn.cur .nd { background: var(--amber-d); border-color: var(--amber); color: var(--amber); }
-.stn.cur .nd::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid var(--amber); animation: pulse 1.8s ease-out infinite; }
-.stn.cur b { color: var(--amber); }
-@keyframes pulse { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
 .blk { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .bt { display: flex; flex-direction: column; gap: 6px; color: var(--tx); text-decoration: none; }
 .bt:hover { border-color: var(--ln2); background: var(--s2); }
@@ -320,15 +307,13 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 
 
 /* 左栏合一（五期 A51，示意 13）：全局导航与项目栏一栏到底；进项目后全局导航收成图标条，选中块在条目间滑动 */
-@property --v { syntax: "<number>"; inherits: true; initial-value: 0; }
-.ring { transition: --v 1s cubic-bezier(.2,.7,.2,1); }
 .side { position: sticky; }
 .nav-ind { position: absolute; z-index: 0; border-radius: var(--r-1); background: var(--s3); box-shadow: inset 2px 0 0 var(--amber); pointer-events: none; opacity: 0; transition: top .35s cubic-bezier(.3,.8,.3,1), left .35s, width .35s, height .35s, opacity .2s; }
-.side .nav a, .side .rail a, .side .cap, .side .pcard, .strip { position: relative; z-index: 1; }
+.side .nav a, .side .rail a, .side .cap, .strip { position: relative; z-index: 1; }
 .side .nav a.on, .side .rail a.on { background: transparent; box-shadow: none; }
 .nav a, .rail a { transition: color .2s; }
 .nav a:hover, .rail a:hover { color: var(--tx); }
-.nav > *, .rail > *, .chain a { animation: rise .35s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
+.nav > *, .rail > * { animation: rise .35s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: calc(var(--i, 0) * 25ms); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .rail { display: flex; flex-direction: column; gap: 2px; }
 .rail a { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: var(--r-1); color: var(--tx2); text-decoration: none; font-size: var(--fs-4); }
@@ -370,9 +355,6 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .sys .sb { padding: 2px 4px 2px 20px; animation: rise .25s backwards; }
 .live { width: 8px; height: 8px; border-radius: 50%; background: var(--tx3); }
 .live.ok { background: var(--ok); animation: breathe 2.4s ease-in-out infinite; } .live.bad { background: var(--crim); }
-.metro .flow { position: absolute; top: 21px; height: 2px; z-index: 0; left: calc((var(--c) + .5) * 100% / var(--n)); width: calc(100% / var(--n)); background: repeating-linear-gradient(90deg, var(--amber) 0 6px, transparent 6px 12px); background-size: 12px 2px; animation: flow .8s linear infinite; }
-@keyframes flow { to { background-position: 12px 0; } }
-.stn { z-index: 1; }
 .bt { animation: rise .35s backwards; animation-delay: calc(var(--i, 0) * 50ms); }
 .bt.late { border-color: var(--crim); animation: rise .35s backwards, glow 2.4s ease-in-out .4s infinite; }
 @keyframes glow { 50% { box-shadow: 0 0 0 3px var(--crim-d), 0 0 18px var(--crim-d); } }

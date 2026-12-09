@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ACCOUNT_ICON, accountItems, crumbs, navGroups, RAIL_ICONS } from "./nav.js";
+import { stepName } from "./cockpit/navTree.js";
 
 const u = (...roles) => ({ username: "u1", roles });
 const flat = (user) => navGroups(user, 0).map((g) => [g.name, g.items.map((it) => it.label)]);
@@ -49,7 +50,7 @@ test("A139/A127 面包屑：我的项目 / 项目 / 当前页（驾驶舱、节�
     { label: "我的项目", to: "/projects" }, { label: "BANK-A", to: "/project/BANK-A", project: true }, { label: "驾驶舱", to: "/project/BANK-A" }]);
   assert.deepEqual(crumbs("/project/BANK-A/n2-run").at(-1), { label: "现场访谈 › 现场", to: "/project/BANK-A/n2-run" });
   assert.equal(crumbs("/project/BANK-A/settings").at(-1).label, "交付设置");
-  assert.deepEqual(crumbs("/project/BANK-A/analysis").at(-1), { label: "分析", to: "/project/BANK-A/analysis" });
+  assert.deepEqual(crumbs("/project/BANK-A/analysis").at(-1), { label: stepName("n3-facts"), to: "/project/BANK-A/n3-facts" });   // 去老代码⑥：旧段按工序树新段显示
   assert.deepEqual(crumbs("/project/BANK-A/deliverables/D4").slice(2), [
     { label: "交付管理 › 交付件", to: "/project/BANK-A/docs" }, { label: "差距分析报告", to: "/project/BANK-A/deliverables/D4" }]);
   assert.deepEqual(crumbs("/chat/GRID-B").at(-1), { label: "顾问对话", to: "/chat/GRID-B" });
