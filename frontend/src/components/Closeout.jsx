@@ -121,7 +121,7 @@ function Pause({ p, onDone }) {
     );
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div className="col g6">
       {!open
         ? <div className="row"><button className="btn sm" onClick={() => setOpen(true)}>暂停项目</button></div>
         : (
@@ -228,7 +228,7 @@ export default function Closeout({ p, onChange }) {
         <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>
       )}
       {isManager && step > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <div className="row" role="radiogroup" aria-label="终止方式">
             {Object.entries(KIND_NAME).map(([k, name]) => (
               <label key={k} className="sub">

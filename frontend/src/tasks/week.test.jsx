@@ -63,14 +63,35 @@ test("从任务卡进入认可页：只显示这一张，面包屑回我的任�
   expect(c.textContent).toContain("条目8");
   expect(c.textContent).toContain("我的任务 / 审批与认可");
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "对").click(); });
-  const submit = [...c.querySelectorAll("button")].find((b) => b.textContent === "交上去");
+  const submit = [...c.querySelectorAll("button")].find((b) => b.textContent === "提交");
   await act(async () => { submit.click(); });
   await tick();
   expect(c.textContent).toContain("待处理");     // 已回到我的任务
+  expect(c.textContent).toContain("已收 1 张");   // A156：回来提示已收
 });
 
-test("直接打开专家工作台（不带任务卡）：仍按原样列全部", async () => {
-  stub.benchCards = () => Promise.resolve(BENCH);
+test("A156：直接打开专家工作台（不带任务卡）回我的任务，不另起一套待办列表", async () => {
+  stub.benchCards = vi.fn(() => Promise.resolve(BENCH));
+  stub.myTasks = () => Promise.resolve(MINE);
   const c = await render("/kb/bench");
-  expect(c.querySelectorAll("section[aria-label^='条目']").length).toBe(2);
+  expect(c.textContent).toContain("待处理");
+  expect(c.querySelectorAll("section[aria-label^='条目']").length).toBe(0);
+  expect(stub.benchCards).not.toHaveBeenCalled();
+});
+
+test("A156：认可页加载失败用统一出错态，带重试和回我的任务", async () => {
+  stub.benchCards = () => Promise.reject(new Error("网络不通"));
+  const c = await render("/kb/bench?v=8");
+  expect(c.textContent).toContain("加载失败：网络不通");
+  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "重试")).toBe(true);
+  expect(c.querySelector('a[href="/my-tasks"]')).not.toBeNull();
+});
+
+test("A156：知识专家在我的任务里有按组成批认可入口（有内容审核卡时）", async () => {
+  roles = ["knowledge_expert"];
+  stub.myTasks = () => Promise.resolve({ ...MINE, tasks: [{ kind: "kb_content", ref_id: 7, title: "条目7", link: "/kb/bench?v=7",
+    group: "approve", domain: "knowledge", layer: "week" }] });
+  const c = await render("/my-tasks");
+  expect(c.querySelector('a[href="/kb/bench?view=groups"]')).not.toBeNull();
+  expect(c.querySelector('a[href="/kb/bench?view=profile"]')).not.toBeNull();
 });

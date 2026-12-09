@@ -30,7 +30,7 @@ function Counts({ b }) {
     const acc = c.compare ? `用知识库 ${pct(c.accuracy_with_kb)} · 不用 ${pct(c.accuracy_no_kb)}` : `准确率 ${pct(c.accuracy)}`;
     const verdict = c.demo ? <span className="chip c-n">演示模式不判</span>
       : <span className={`chip ${c.passed ? "c-g" : "c-r"}`}>{c.passed ? "达标" : "未达标"}</span>;
-    return <span className="row" style={{ gap: 6 }}><span className="mono">{c.total} 题 · {acc}</span>{verdict}</span>;
+    return <span className="row g6"><span className="mono">{c.total} 题 · {acc}</span>{verdict}</span>;
   }
   const parts = Object.entries(c).filter(([k, v]) => COUNT_LABEL[k] && typeof v === "number" && (v || k === "total"))
     .map(([k, v]) => `${COUNT_LABEL[k]} ${v}`);
@@ -72,7 +72,7 @@ function StartForm({ sources, onStarted }) {
   return (
     <details className="pnl pad">
     <summary className="sub">手动发起（兜底：资料仓同步没有自动导入时用）</summary>
-    <form aria-label="发起批次" onSubmit={start} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
+    <form aria-label="发起批次" onSubmit={start} className="col g10 mt10">
       <label className="field">种类
         <select value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="import">导入条目文件</option>
@@ -87,9 +87,9 @@ function StartForm({ sources, onStarted }) {
       </label>
       {options.length === 0 && <div className="sub">资料目录里没有可选的{kind === "import" ? "目录" : " .yaml 题目文件"}；先在部署机把私有资料仓拉到 KB_DOWNLOADS_DIR。</div>}
       {kind === "import"
-        ? <label className="row sub" style={{ gap: 6 }}><input type="checkbox" checked={submit} onChange={(e) => setSubmit(e.target.checked)} />导入后一并提交审核</label>
-        : <label className="row sub" style={{ gap: 6 }}><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />有无知识库对比评测（经网关调模型）</label>}
-      <div className="row" style={{ gap: 8 }}>
+        ? <label className="row sub g6"><input type="checkbox" checked={submit} onChange={(e) => setSubmit(e.target.checked)} />导入后一并提交审核</label>
+        : <label className="row sub g6"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />有无知识库对比评测（经网关调模型）</label>}
+      <div className="row g8">
         <button className="btnp" type="submit" disabled={busy || !path}>{busy ? "提交中…" : "开始处理"}</button>
         {msg && <span className="sub" style={{ color: msg.ok ? "var(--ok)" : "var(--crim)" }}>{msg.text}</span>}
       </div>
@@ -136,7 +136,7 @@ export default function KbBatches() {
 
   return (
     <>
-      <PageHeader cap="知识运营 · 入库结果" title="入库批次" desc="资料仓同步后自动导入，这里看结果；失败的可以重跑。">
+      <PageHeader cap="知识中心 · 知识管理员" title="入库批次" desc="资料仓同步后自动导入，这里看结果；失败的可以重跑。">
         <button className="btn sm" type="button" onClick={load}>刷新</button>
       </PageHeader>
       {sourcesError && <div className="err" role="alert">可选资料目录与评测题集加载失败：{sourcesError}</div>}
@@ -144,7 +144,7 @@ export default function KbBatches() {
         <section className="pnl pad" aria-label="批次列表">
           <div className="sb"><h2 className="h2">最近批次</h2><span className="sub">{active ? "有批次在跑，每 15 秒自动刷新" : `共 ${list.length} 个`}</span></div>
           {rerunMsg && <div className={rerunMsg.ok ? "sub" : "err"} role="status">{rerunMsg.text}</div>}
-          <div style={{ overflowX: "auto" }}>
+          <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>种类</th><th>状态</th><th>资料</th><th>计数</th><th>发起人</th><th>发起</th><th>完成</th><th /></tr></thead>
               <tbody>
@@ -152,7 +152,7 @@ export default function KbBatches() {
                   const [label, cls] = STATUS[b.status] || [b.status, "c-n"];
                   return (
                     <tr key={b.job_id ? `job-${b.job_id}` : `cli-${i}`}>
-                      <td>{b.name}{b.source === "cli" && <span className="chip c-n" style={{ marginLeft: 6 }}>命令行</span>}
+                      <td>{b.name}{b.source === "cli" && <span className="chip c-n ml6">命令行</span>}
 </td>
                       <td><span className={`chip ${cls}`}>{label}</span>
                         {b.error && <div className="sub err">{b.error}</div>}</td>

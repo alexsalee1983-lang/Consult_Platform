@@ -12,8 +12,9 @@ test("格子颜色取格内章节最差一档：不能写 > 勉强 > 可写 > �
   assert.equal(cellTitle("SOC", "治理与战略", { writable: 1, blocked: 1 }), "SOC × 治理与战略：可写 1 章 · 勉强 0 章 · 不能写 1 章 · 未定义 0 章");
 });
 
-test("原因只有没有 / 过时 / 不可信，即将生效单列", () => {
+test("原因四种：没有 / 过时 / 不可信 / 找不到（B79），即将生效单列", () => {
   assert.equal(reasonText({ missing: 2, untrusted: 1, upcoming: 1, stale: 0 }), "没有 2 处、不可信 1 处、即将生效 1 处");
+  assert.equal(reasonText({ unfound: 1, missing: 1 }), "没有 1 处、找不到 1 处");
   assert.equal(reasonText({}), "");
 });
 
@@ -79,4 +80,8 @@ test("B76 口径变更标记：本体升版处也打标记，早先没记本体�
   assert.deepEqual(versionMarks(pts), [
     { date: "2026-12-03", from: "本体 v1", to: "本体 v2", at: 2 / 3, note: "本体升版" },
     { date: "2026-12-04", from: "r1 本体 v2", to: "r2 本体 v3", at: 1, note: "规则变更、本体升版" }]);
+});
+
+test("A178（X8）：知识四态统一为 可写 / 勉强 / 不能写 / 未定义", () => {
+  assert.deepEqual(Object.values(CELL_STATES).map((s) => s.label), ["可写", "勉强", "不能写", "未定义"]);
 });

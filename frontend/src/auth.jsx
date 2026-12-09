@@ -82,7 +82,7 @@ export const HOME_PATHS = { "my-tasks": "/my-tasks", projects: "/projects", "kb-
 
 export function homePath(user) {
   if (isAuditor(user)) return "/audit";
-  if (isSysAdmin(user)) return "/admin/users";
+  if (isSysAdmin(user)) return "/my-tasks";   // #968：系统管理员首页是我的任务（只有例外卡）
   const p = user?.prefs;
   if (p && p.home_options?.some((o) => o.key === p.home_page)) return HOME_PATHS[p.home_page] || "/my-tasks";
   return "/my-tasks";
@@ -98,7 +98,7 @@ export function NoPermission({ title, children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">{title}</h1>
-      {children && <div className="sub" style={{ fontSize: 13 }}>{children}</div>}
+      {children && <div className="sub">{children}</div>}
     </section>
   );
 }
@@ -144,7 +144,7 @@ export function RequireLead({ children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">只有咨询业务负责人能使用这个页面</h1>
-      <div className="sub" style={{ fontSize: 13 }}>客户要求的提前删除由项目经理在项目的“设置”页（验收与保留期）发起，设置页只有项目经理能看到。</div>
+      <div className="sub">客户要求的提前删除由项目经理在项目的“设置”页（验收与保留期）发起，设置页只有项目经理能看到。</div>
     </section>
   );
 }
@@ -155,7 +155,7 @@ export function RequireSysAdmin({ children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">只有系统管理员能管理账号和角色</h1>
-      <div className="sub" style={{ fontSize: 13 }}>需要开通账号、调整角色或重置口令，请联系系统管理员。</div>
+      <div className="sub">需要开通账号、调整角色或重置口令，请联系系统管理员。</div>
     </section>
   );
 }
@@ -166,7 +166,7 @@ export function RequireAuditor({ children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">只有安全审计员能查看审计日志</h1>
-      <div className="sub" style={{ fontSize: 13 }}>审计员由单独任命，在服务器上授予。</div>
+      <div className="sub">审计员由单独任命，在服务器上授予。</div>
     </section>
   );
 }
@@ -180,7 +180,7 @@ export function RequireBusiness({ children }) {
   if (isAuditor(user) && pathname === "/my-tasks") return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">我的任务</h1>
-      <div className="sub" style={{ fontSize: 13 }}>
+      <div className="sub">
         这个角色看不到本页（《平台整体设计总成》2.1 左栏按角色）。安全审计员不承接业务任务，审计事项在“审计日志”里查看。
         {" "}<Link to="/audit">去审计日志</Link>
       </div>
@@ -190,7 +190,7 @@ export function RequireBusiness({ children }) {
   return (
     <section className="pnl pad" aria-label="无业务权限">
       <h1 className="h1">没有业务数据访问权限</h1>
-      <div className="sub" style={{ fontSize: 13 }}>
+      <div className="sub">
         {roles
           ? `你的账号是${roles}。按三权分立要求，系统管理员和安全审计员看不到项目、对话等业务数据。`
           : "你的账号还没有分配角色，请联系系统管理员。"}

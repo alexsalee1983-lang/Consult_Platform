@@ -25,7 +25,7 @@ from . import my_tasks as mt
 KIND = "capacity_trade"
 DECIDED = "decided"
 CHOICES = {"add": "加人", "delay": "延期", "drop": "放弃该章"}
-OPTIONS = "可选：加人（临时借调其他专家）/ 延期（在办项目推迟用到这些知识）/ 放弃该章（写稿处标“把握不大”）"
+OPTIONS = "可选：加人（临时借调其他专家）/ 延期（在办项目推迟用到这些知识）/ 放弃该章（写稿处标“勉强”）"
 CST = timezone(timedelta(hours=8))
 
 

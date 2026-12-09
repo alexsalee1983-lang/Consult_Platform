@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
-import { hasBusinessRole, useAuth } from "../auth.jsx";
+import { hasBusinessRole, isSysAdmin, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
 import { navGroups } from "../nav.js";
 import { notifySplit } from "../tasks/view.js";
@@ -27,7 +27,7 @@ function statusColor(v) {
   return "var(--tx3)";
 }
 
-const CHECKS = { database: "数据库", redis: "缓存", object_storage: "对象存储", worker: "后台任务", llm: "大模型", embedding: "向量服务" };
+const CHECKS = { database: "数据库", kb_database: "知识区数据库", redis: "缓存", object_storage: "对象存储", worker: "后台任务", llm: "大模型", embedding: "向量服务", rerank: "重排服务" };
 
 // 项目内页面：驾驶舱各页与顾问对话（调研助手全屏页不在这一栏里）
 export function projectCode(pathname) {
@@ -93,6 +93,7 @@ export default function Sidebar() {
   const [health, setHealth] = useState(null);
   const [sysOpen, setSysOpen] = useState(false);
   const business = hasBusinessRole(user);
+  const sa = isSysAdmin(user);
   const [todo, setTodo] = useState(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {      // 驾驶舱里办完事后重新取数
@@ -101,10 +102,10 @@ export default function Sidebar() {
     return () => window.removeEventListener(TODOS_EVENT, f);
   }, []);
   useEffect(() => {      // 我的任务角标：本人能处理的待办数（与“我的任务”同一口径），换页时刷新
-    if (!business) return;
+    if (!business && !sa) return;
     // 六期 C3：角标只算推送给本人的卡（默认今天必须与超时），其余进每日汇总
     api.myTasks().then((d) => setTodo(notifySplit(d.tasks, user?.prefs))).catch(() => setTodo(null));
-  }, [business, pathname, tick, user?.prefs]);
+  }, [business, sa, pathname, tick, user?.prefs]);
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ status: "down", checks: {} }));
   }, []);
@@ -145,8 +146,8 @@ export default function Sidebar() {
       <Link className="logo" to="/" aria-label="回到首页" title="回到首页">
         <BrandMark />
         <div className="logo-t" style={{ lineHeight: 1.2 }}>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>安全咨询专家平台</div>
-          <div style={{ fontSize: 10, letterSpacing: ".16em", color: "var(--tx3)" }}>内部 · 安全咨询</div>
+          <div style={{ fontWeight: 700, fontSize: "var(--fs-4)" }}>安全咨询专家平台</div>
+          <div style={{ fontSize: "var(--fs-6)", letterSpacing: ".16em", color: "var(--tx3)" }}>内部 · 安全咨询</div>
         </div>
       </Link>
 

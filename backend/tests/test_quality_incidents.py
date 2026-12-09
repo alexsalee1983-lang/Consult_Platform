@@ -138,3 +138,41 @@ def test_tables_are_append_only(manager):
             db.execute(text("DELETE FROM quality_incident_events WHERE incident_id = :i"), {"i": iid})
             db.commit()
         db.rollback()
+
+
+def test_contain_overdue_goes_to_lead_tasks(lead):
+    """六期 A143：P1 / P2 超过遏制时限还没遏制，进咨询业务负责人的“我的任务”（今天必须），遏制后消失。"""
+    past = datetime.now(timezone.utc) - timedelta(hours=5)
+    with SessionLocal() as db:
+        inc = QualityIncident(project_code="BANK-A", category="cross_project_leak", ref_kind="deliverable",
+                              ref_id="D-A143", description_len=0, description_sha="", reported_by="t", created_at=past)
+        db.add(inc)
+        db.flush()
+        db.add_all([QualityIncidentEvent(incident_id=inc.id, step="register", actor="t", created_at=past),
+                    QualityIncidentEvent(incident_id=inc.id, step="grade", level="P1", actor="t", created_at=past)])
+        db.commit()
+        iid = inc.id
+    cards = [t for t in lead.get("/api/my-tasks").json()["tasks"] if t["kind"] == "incident_contain"]
+    card = next(t for t in cards if t["ref_id"] == iid)
+    assert card["link"] == f"/quality-incidents?id={iid}" and card["layer"] == "today" and "P1" in card["title"]
+    assert "QE-" in card["title"] and "#" not in card["title"]
+    assert lead.post(f"/api/quality-incidents/{iid}/events", json={"step": "contain", "action": "lower_autonomy"}).status_code == 201
+    assert not [t for t in lead.get("/api/my-tasks").json()["tasks"]
+                if t["kind"] == "incident_contain" and t["ref_id"] == iid]
+
+
+def test_incident_no_is_qe_month_day_seq():
+    """六期 A143（54-v4 P17）：编号统一为 QE-月日-序号，按北京时间同一天登记先后编序号。"""
+    day = datetime(2027, 1, 8, 1, 0, tzinfo=timezone.utc)          # 北京时间 01-08 09:00
+    prev = datetime(2027, 1, 7, 15, 30, tzinfo=timezone.utc)       # 北京时间 01-07 23:30
+    with SessionLocal() as db:
+        incs = [QualityIncident(project_code="BANK-A", category="other", ref_kind="deliverable", ref_id=f"QE-{k}",
+                                description_len=0, description_sha="", reported_by="t", created_at=t)
+                for k, t in enumerate([prev, day, day + timedelta(hours=3)])]
+        db.add_all(incs)
+        db.commit()
+        nos = [qi._view(db, i).out(day)["no"] for i in incs]
+        listed = {v.incident.id: v.no for v in qi.all_views(db)}
+    assert nos[0].startswith("QE-0107-") and nos[1].startswith("QE-0108-") and nos[2].startswith("QE-0108-")
+    assert int(nos[2][-2:]) == int(nos[1][-2:]) + 1
+    assert [listed[i.id] for i in incs] == nos

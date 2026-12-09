@@ -238,12 +238,11 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   expect(rail.querySelector('a[href="/project/BANK-A/n2-run"]').classList.contains("on")).toBe(true);
 });
 
-
-test("输出页：列出交付件，每条有“⌖ 全景”回到对应节点", async () => {
+test("输出页：列出交付件，每条有“⌖ 驾驶舱”回到对应节点", async () => {
   stub.project = async () => PROJECT;
   const c = await render(<OutputPage code="BANK-A" />);
   expect(c.querySelector('a[href="/project/BANK-A/deliverables/D1"]')?.textContent).toContain("现状差距分析");
-  expect(c.querySelector('a[href="/project/BANK-A?focus=deliv%3AD1"]')?.textContent).toBe("⌖ 全景");
+  expect(c.querySelector('a[href="/project/BANK-A?focus=deliv%3AD1"]')?.textContent).toBe("⌖ 驾驶舱");
 });
 
 test("输出页（A33）：按阶段列输出包组件，已签署给只读查看，阶段包一键导出", async () => {
@@ -270,7 +269,7 @@ test("抽屉：✕ 关闭，“查看全部”跳子页面", async () => {
   const onClose = vi.fn();
   const c = await render(<Drawer title="证据缺口" onClose={onClose} more={{ to: "/project/BANK-A/input", label: "查看全部" }}><p>BANK-A 机房</p></Drawer>);
   expect(c.querySelector("dialog[open]")?.getAttribute("aria-label")).toBe("证据缺口");
-  expect(c.querySelector('a[href="/project/BANK-A/input"]').textContent).toBe("查看全部 →");
+  expect(c.querySelector('a[href="/project/BANK-A/input"]').textContent).toBe("→ 查看全部");
   await act(async () => c.querySelector('button[aria-label="关闭"]').click());
   expect(onClose).toHaveBeenCalledTimes(1);
 });
@@ -356,6 +355,24 @@ test("交付件页 ④ 客户确认：录入客户意见生成确认卡", async 
   await act(async () => { btn.click(); });
   expect(sent).toEqual([[{ section: null, text: "BANK-A 希望写明白班人数口径" }]]);
   expect(c.textContent).toContain("已录入 1 条客户意见");
+});
+
+test("提交送签后提示等项目经理签署，并给下一份未起草的交付件和回驾驶舱（issue 965 CS21）", async () => {
+  const sent = [];
+  stubDeliverable({ ...DELIV, status: "drafting", sections: [{ seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] },
+    { ...SO, status: "drafting", sign_block: "" });
+  stub.project = async () => ({ ...PROJECT, deliverables: [{ code: "D3", title: "访谈纪要", status: "signed" },
+    { code: "D4", title: "差距分析报告", status: "drafting" }, { code: "D5", title: "整改建议", status: "not_started" }] });
+  stub.signoffAction = async (...a) => { sent.push(a[2]); stub.signoff = async () => ({ ...SO, status: "review", sign_block: "" }); return {}; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  expect(c.textContent).not.toContain("已提交，等项目经理签署");
+  const btn = [...c.querySelectorAll('[aria-label="现在要你做"] button')].find((b) => b.textContent === "提交签署");
+  await act(async () => { btn.click(); });
+  expect(sent).toEqual(["submit"]);
+  const box = c.querySelector('[aria-label="提交后下一步"]');
+  expect(box.textContent).toContain("已提交，等项目经理签署");
+  const links = [...box.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+  expect(links).toEqual([["接着写 D5 整改建议", "/project/BANK-A/deliverables/D5"], ["回驾驶舱", "/project/BANK-A"]]);
 });
 
 test("D3 批量签：只能勾选门禁 0 问题的，签后逐份回报", async () => {
@@ -510,6 +527,16 @@ test("按表单成稿：带着合同文件打开时，一打开就开始抽取�
 
 const LAYOUT = (path) => render(<Routes><Route path="/project/:code" element={<ProjectLayout />}>
   <Route index element={<p>驾驶舱</p>} /><Route path="settings" element={<p>设置</p>} /></Route></Routes>, path);
+
+test("issue 976（54-v4 定稿）：项目页头入口统一叫“交付管理”，不再叫“项目管理”", async () => {
+  stub.members = async () => [];
+  const c = await render(<Routes><Route path="/project/:code" element={<><ProjectRail code="BANK-A" /><ProjectLayout /></>}>
+    <Route index element={<p>驾驶舱</p>} /></Route></Routes>, "/project/BANK-A");
+  expect(c.querySelector('main a[href="/project/BANK-A/pm"], .pnl a[href="/project/BANK-A/pm"]')).toBeNull();
+  // 六期 A127：入口在左栏“项目管理”组（交付管理一页四页签），页头不再另放按钮
+  expect(c.querySelector('[aria-label="项目管理"] a[href="/project/BANK-A/docs"]')?.textContent).toBe("交付管理");
+  expect(c.querySelector('[aria-label="项目管理"]').textContent).not.toContain("项目管理");
+});
 
 test("配人提示：项目经理进项目时项目里只有他一人，顶部提示去设置加成员（项目经理是别人立的项也一样）", async () => {
   stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];
@@ -1059,6 +1086,8 @@ test("六期 我的项目去确认块：从任务卡进入交付件有“回到�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('a[href="/my-tasks"]')?.textContent).toBe("回到我的任务");
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(acts).toEqual(["sign"]);
   expect(c.textContent).toContain("我的任务页");
@@ -1072,6 +1101,8 @@ test("六期 我的项目去确认块：不是从任务卡进来的，签署后�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('a[href="/my-tasks"]')).toBeNull();
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "签署").click(); });
+  await act(async () => { [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认签署").click(); });
+  await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.textContent).not.toContain("我的任务页");
 });
