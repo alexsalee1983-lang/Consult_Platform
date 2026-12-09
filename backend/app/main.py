@@ -6,13 +6,14 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import DataError
 
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
-                  tasks, kb, kb_batches, kb_feedback, kb_items, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
+                  tasks, kb, kb_batches, kb_feedback, kb_items, kb_panorama, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
 from .api import panorama   # 四期 A25①
 from .api import settings_rules   # 六期 C2
 from .api import survey_prep as survey_prep_api   # 六期 A105
 from .api import agent_activity   # 四期 A29
 from .api import revision_mining as revision_mining_api   # 三期 F4
 from .api import revision_features as revision_features_api   # 四期 F4②
+from .api import ask_now as ask_now_api   # 六期 B49
 from .api import extraction as extraction_api   # 四期 F4③
 from .api import agent_md as agent_md_api   # 四期 F3②e
 from .api import stages as stages_api   # 四期 A27
@@ -115,6 +116,7 @@ app.include_router(quality.batch_router)   # 四期 A26 D3 批量签
 app.include_router(revision_mining_api.router)
 app.include_router(revision_features_api.router)
 app.include_router(extraction_api.router)
+app.include_router(ask_now_api.router)
 app.include_router(chat.router)
 app.include_router(audit.router)
 app.include_router(admin.router)
@@ -128,6 +130,7 @@ app.include_router(kb_poison_api.router)   # 四期 B42 投毒处置
 app.include_router(kb_gaps_api.router)   # 五期 B45 缺口萃取题、征集卡
 app.include_router(readiness.router)
 app.include_router(kb_feedback.router)
+app.include_router(kb_panorama.router)   # 六期 A141 知识全景
 app.include_router(quality_incidents.router)
 app.include_router(agent_md_api.router)
 app.include_router(kb_sources.router)

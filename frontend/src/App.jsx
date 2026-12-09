@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { hasBusinessRole, HomeRedirect, isSysAdmin, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin, useAuth } from "./auth.jsx";
-import { Loading } from "./components/common.jsx";
+import { Loading, ProjectLoading } from "./components/common.jsx";
+import { EmptyState } from "./components/kit.jsx";
+import GlobalSearch from "./components/GlobalSearch.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
@@ -19,6 +21,7 @@ import Deliverable from "./pages/Deliverable.jsx";
 import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
+import KbPanorama from "./pages/KbPanorama.jsx";
 import SettingsRules from "./pages/SettingsRules.jsx";   // 六期 C2
 import SystemHub from "./pages/SystemHub.jsx";
 import SysTabs from "./components/SysTabs.jsx";
@@ -31,12 +34,12 @@ import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
 import KbSignoff from "./pages/KbSignoff.jsx";
-import KbExtraction from "./pages/KbExtraction.jsx";
 import Login from "./pages/Login.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
-import { AnalysisPage, InputPage, OutputPage, PmPage, ProjectLayout, RequirementsPage, SettingsPage, SurveyFull } from "./pages/ProjectPages.jsx";
+import { AnalysisPage, ClosePage, DmTabs, InputPage, OutputPage, PmPage, ProjectLayout, RequirementsPage, SettingsPage, StepPending, SurveyFull } from "./pages/ProjectPages.jsx";
+import { DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import KickoffPack from "./components/KickoffPack.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
@@ -46,14 +49,14 @@ import Users from "./pages/Users.jsx";
 const Ops = ({ children }) => <SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs>;
 const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 
-// 左栏一栏到底：进项目后全局导航收成图标条，同一栏换成项目栏（五期 A51，取代四期 A37 的窄栏 + 第二栏）
+// 左栏一栏到底（五期 A51 → 六期 A139 左栏 v3）；顶部一行：面包屑 + 全局搜索（六期 A127）+ 右上角顾问对话
 function Shell() {
   return (
     <RequireAuth>
       <div className="layout">
         <Sidebar />
-        {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边固定顾问对话入口 */}
-        <main className="content"><div className="topline"><Breadcrumb /></div><Outlet /></main>
+        {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边全局搜索（A127）与固定顾问对话入口 */}
+        <main className="content"><div className="topline"><Breadcrumb /><GlobalSearch /></div><Outlet /></main>
       </div>
     </RequireAuth>
   );
@@ -90,7 +93,26 @@ function withCode(Page) {
   };
 }
 const Input = withCode(InputPage), Requirements = withCode(RequirementsPage), Analysis = withCode(AnalysisPage), Output = withCode(OutputPage),
-  Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull), Pm = withCode(PmPage), Kickoff = withCode(KickoffPack);
+  Settings = withCode(SettingsPage), SurveyPage = withCode(SurveyFull), Pm = withCode(PmPage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage);
+
+// 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
+const STEP_PAGES = { "n1-mat": Kickoff, "n1-meet": Requirements, "n2-prep": Input, "n3-facts": Analysis, "n5-close": Close, docs: Output, plan: Pm, settings: Settings };
+const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0])])];
+const Pending = withCode(StepPending);
+// 交付管理四页签（示意 54 v4）共用一条页签条
+const DM_SEGS = new Set(DM_TABS.map((m) => m[0]));
+function StepRoute({ seg }) {
+  const { code } = useParams();
+  const Page = STEP_PAGES[seg] || Pending;
+  return DM_SEGS.has(seg) ? <DmTabs code={code}><Page /></DmTabs> : <Page />;
+}
+
+// 四期交付链的旧路由（任务箱、通知里存的链接）转到新路由，保留 ?筛选 与 #锚点
+function Legacy({ to }) {
+  const { code } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate to={`/project/${encodeURIComponent(code)}/${to}${search}${hash}`} replace />;
+}
 
 function DeliverablePage() {
   const { code, dcode } = useParams();
@@ -98,19 +120,35 @@ function DeliverablePage() {
 }
 
 // 侧栏“交付件”入口（原名“交付件审阅”，负责人 2026-11-26 同意改名：页面已含起草、评审、签署、客户确认四模式）：先打开待签署的，其次起草中的，否则 D1
-function DeliverableHome() {
+export function DeliverableHome() {
   const { code } = useParams();
-  const [target, setTarget] = useState(null);
+  const { user } = useAuth();
+  const [state, setState] = useState({ target: null, error: null });   // target：null 加载中，""没有交付件
+  const [tick, setTick] = useState(0);
   useEffect(() => {
-    api.project(code).then((p) => {
-      const pick = ["review", "drafting"].map((st) => p.deliverables.find((d) => d.status === st)).find(Boolean)
-        || p.deliverables[0];
-      setTarget(pick ? pick.code : "");
-    }).catch(() => setTarget(""));
-  }, [code]);
-  if (target === null) return <Loading />;
-  if (!target) return <Navigate to="/projects" replace />;
-  return <Navigate to={`/project/${encodeURIComponent(code)}/deliverables/${target}`} replace />;
+    let live = true;
+    setState({ target: null, error: null });
+    // 成员列表只用来分辨“项目经理先开待签署的”；取不到按顾问处理（先开起草中的），不影响能否进入页面
+    const mgr = api.members(code).then((ms) => ms.some((m) => m.username === user?.username && m.project_role === "manager")).catch(() => false);
+    Promise.all([api.project(code), mgr]).then(([p, isMgr]) => {
+      if (!live) return;
+      // 项目经理先开待签署的；顾问（等项目经理签的 review 对其无事可做）先开起草中的；其余取第一份
+      const order = isMgr ? ["review", "drafting"] : ["drafting", "review"];
+      const pick = order.map((st) => p.deliverables.find((d) => d.status === st && !d.dropped)).find(Boolean)
+        || p.deliverables.find((d) => !d.dropped) || p.deliverables[0];
+      setState({ target: pick ? pick.code : "", error: null });
+    }).catch((e) => live && setState({ target: null, error: e }));
+    return () => { live = false; };
+  }, [code, tick, user?.username]);
+  // 六期 A157（CS13、CX18、LD29）：没有交付件或取数失败都留在 /output 页，给空态或错误，不再静默跳 /projects
+  if (state.error) return <ProjectLoading code={code} error={state.error} onRetry={() => setTick((t) => t + 1)} />;
+  if (state.target === null) return <Loading />;
+  if (!state.target) {
+    return (
+      <EmptyState title="这个项目还没有交付件">立项并生成交付件后，在这里起草、评审和签署。<Link to={`/project/${encodeURIComponent(code)}`}>回驾驶舱</Link></EmptyState>
+    );
+  }
+  return <Navigate to={`/project/${encodeURIComponent(code)}/deliverables/${state.target}`} replace />;
 }
 
 // 四期 A41：顾问对话抽屉挂在驾驶舱外层，各页共用，切页不换会话
@@ -136,13 +174,8 @@ export default function App() {
           <Route path="/projects" element={<Projects />} />
           <Route path="/project/:code" element={<WithAdvisor />}>
             <Route index element={<OverviewPage />} />
-            <Route path="kickoff" element={<Kickoff />} />
-            <Route path="input" element={<Input />} />
-            <Route path="requirements" element={<Requirements />} />
-            <Route path="analysis" element={<Analysis />} />
-            <Route path="output" element={<Output />} />
-            <Route path="settings" element={<Settings />} />
-            <Route path="pm" element={<Pm />} />
+            {STEP_SEGS.map((seg) => <Route key={seg} path={seg} element={<StepRoute seg={seg} />} />)}
+            {Object.entries(LEGACY).map(([from, to]) => <Route key={from} path={from} element={<Legacy to={to} />} />)}
             <Route path="deliverables" element={<DeliverableHome />} />
             <Route path="deliverables/:dcode" element={<DeliverablePage />} />
           </Route>
@@ -157,8 +190,8 @@ export default function App() {
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/card/:kind" element={<KbCard />} />
-          {/* 六期 A139 占位：知识全景（A141）做好前先转到最接近的现有页 */}
-          <Route path="/kb/panorama" element={<RequirePage page="panorama"><Navigate to="/kb/health?tab=stock" replace /></RequirePage>} />
+          {/* 六期 A141 知识全景替代知识地图（KbMap）、使用统计（KbUsage） */}
+          <Route path="/kb/panorama" element={<RequirePage page="panorama"><KbPanorama /></RequirePage>} />
           <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGapsFallback /></RequirePage>} />
           <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
           <Route path="/kb/batches" element={<RequireKbAdmin><Ops><KbBatches /></Ops></RequireKbAdmin>} />
@@ -167,7 +200,6 @@ export default function App() {
           <Route path="/kb/ops" element={<Navigate to="/kb/sources" replace />} />
           <Route path="/kb/ops/metrics" element={<RequireKnowledge><Ops><KbOpsMetrics /></Ops></RequireKnowledge>} />
           <Route path="/kb/signoff" element={<RequireKnowledge><KbSignoff /></RequireKnowledge>} />
-          <Route path="/kb/extraction" element={<RequireKnowledge><KbExtraction /></RequireKnowledge>} />
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />

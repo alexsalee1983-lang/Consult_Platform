@@ -152,6 +152,18 @@ test("接口报错（如该会回流在对应工作页处理）原样提示", as
   api.markMeetingItem = orig;
 });
 
+test("六期 F1：非项目经理点完后不出确认按钮，显示等项目经理确认", async () => {
+  state = fresh();
+  state.meeting.items.forEach((i) => { i.result = "confirm"; i.draft = false; });
+  state.preview = { ...state.preview, unmarked: 0, drafts: 0 };
+  state.meeting.allowed_actions = [];
+  state.meeting.blocked_reason = "会议回流只有本项目项目经理能确认";
+  await render();
+  await tab("回收");
+  expect(btn("确认并刷新下游")).toBeUndefined();
+  expect(el.textContent).toContain("已点完，等项目经理确认");
+});
+
 test("已开的会只读：确认项不能再点，纪要只能追加更正；更正不计入会上进度", async () => {
   state = fresh();
   state.meeting.status = "confirmed";

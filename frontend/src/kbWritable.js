@@ -50,6 +50,39 @@ export function precheckText(pre) {
 
 export const precheckPending = (pre) => !!pre?.gaps?.some((g) => !g.pushed);
 
+// 六期 B48①：编辑器的本章槽位三态 + 原因（后端 app/project/kb_draft_gap.py，只读 B70 对账；v4 定稿口径）。
+// 一色一义，全页同此：绿 = 可写，琥珀 = 勉强（能写，要核对），猩红 = 不能写（必填或依据缺），灰 = 需求未定义（不计缺口）。
+export const SLOT_MARK = {
+  ok: { bg: "var(--ok)", cls: "kbm-ok", label: "可写" },
+  weak: { bg: "var(--amber)", cls: "kbm-weak", label: "勉强" },
+  blocked: { bg: "var(--crim)", cls: "kbm-blocked", label: "不能写" },
+};
+const GREY = { bg: "var(--tx3)", cls: "kbm-grey", label: "需求未定义" };
+const CH_STATE = { writable: "ok", weak: "weak", blocked: "blocked" };
+
+// 列表只列非可写的格；action：push 可转知识任务 / note 不能转（缺映射等）/ open 补齐中 / closed 已补齐
+export function slotRows(v) {
+  return (v?.slots || []).filter((s) => s.state !== "ok").map((s) => ({
+    ...s,
+    why: `${s.layer} · ${(s.reasons || []).join("、") || s.label}`,
+    action: !s.can_push ? "note" : s.task === "pending" ? "push" : s.task,
+  }));
+}
+
+export function slotSummary(v) {
+  if (!v || v.status === "grey" || !v.slots?.length) return "本章需求未定义，不计缺口";
+  return Object.entries(SLOT_MARK).map(([k, m]) => `${m.label} ${v.counts?.[k] || 0}`).join(" · ");
+}
+
+// 工作台目录每章一个小点（读 A90 kb-writable）；没有对账结果时不画
+export function tocDot(view, seq) {
+  const s = view?.sections?.find((x) => x.seq === seq);
+  if (!s) return null;
+  const m = SLOT_MARK[CH_STATE[s.status]] || GREY;
+  const why = [...new Set((s.slots || []).flatMap((x) => x.reasons || []))].join("、");
+  return { bg: m.bg, cls: m.cls, title: `知识：${m.label}${why && m !== GREY ? `（${why}）` : ""}` };
+}
+
 // 六期 B48② ⛔ 取舍卡：有不能写的章时给负责人“是否等补齐”（不拦立项；预计日期取缺口池已排的需要日期）
 export function tradeoffText(pre) {
   const t = pre?.tradeoff;

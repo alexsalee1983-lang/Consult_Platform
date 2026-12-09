@@ -35,15 +35,15 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, tasks, code, base
   const byId = Object.fromEntries(pt.map((n) => [n.id, n]));
   const out = (cust || []).filter((c) => pendingCust(c) && !c.superseded).map((c) => ({
     id: `cust:${c.id}`, seg: "requirements", type: "cust", card_type: "定制项", title: [c.code, c.text].filter(Boolean).join(" "),
-    lane: c.status === "pending_pm" ? "manager" : "consultant", impact: 0, target: `${base}/requirements` }));
+    lane: c.status === "pending_pm" ? "manager" : "consultant", impact: 0, target: `${base}/n1-meet` }));
   for (const o of (orders || []).filter(pendingOrder)) {
     out.push({ id: `chg:${o.id}`, seg: "requirements", type: "change", card_type: "变更单", title: [o.code, o.request].filter(Boolean).join(" "),
-      lane: "manager", impact: 0, target: `${base}/requirements#stage-classify` });
+      lane: "manager", impact: 0, target: `${base}/n1-meet#stage-classify` });
   }
   for (const r of (revs?.items || []).filter((x) => x.open)) {
     out.push({ id: `rev:${r.ref}`, seg: "requirements", type: "revision", card_type: r.route_name || "修订指令",
       title: [r.deliverable, r.text].filter(Boolean).join(" "), lane: "consultant", impact: 0,
-      target: r.deliverable ? `${base}/deliverables/${r.deliverable}` : `${base}/requirements` });
+      target: r.deliverable ? `${base}/deliverables/${r.deliverable}` : `${base}/n1-meet` });
   }
   if (desk) {
     const rows = [...(desk.groups || []).flatMap((g) => g.items.map((x) => [g, x])), ...(desk.other || []).map((x) => [null, x])];
@@ -52,7 +52,7 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, tasks, code, base
       out.push({ lane: "consultant", impact: 0, ...node, id: `desk:${g?.key || "other"}:${x.key || x.id}`, seg: "analysis",
         ref: x.row === "card" || !x.row ? `card:${x.id}` : undefined,
         type: node ? "card" : "judge", card_type: g?.name || "待确认",
-        title: x.title || x.text || [x.fid, x.item].filter(Boolean).join(" "), target: node?.target || `${base}/analysis` });
+        title: x.title || x.text || [x.fid, x.item].filter(Boolean).join(" "), target: node?.target || `${base}/n3-facts` });
     }
   } else out.push(...pt.filter((n) => n.type === "card").map((n) => ({ ...n, seg: "analysis" })));
   out.push(...pt.filter((n) => n.type === "signoff").map((n) => ({ ...n, seg: "output" })));
@@ -64,7 +64,7 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, tasks, code, base
 // 任务箱条目落到哪个环节：确认卡在分析办、客户自评包催办在输入办、待签署在输出办；其余（交付链延迟、删除申请、知识侧）不上四页
 const BOX = {
   confirmation: (t) => ({ id: `card:${t.ref_id}`, seg: "analysis", type: "card", card_type: "确认卡", lane: "consultant", target: `drawer:card:${t.ref_id}` }),
-  selfeval: (t, base) => ({ id: `selfeval:${t.ref_id}`, seg: "input", type: "selfeval", card_type: "自评包催办", lane: "consultant", target: `${base}/input#stage-prep` }),
+  selfeval: (t, base) => ({ id: `selfeval:${t.ref_id}`, seg: "input", type: "selfeval", card_type: "自评包催办", lane: "consultant", target: `${base}/n2-prep#stage-prep` }),
   deliverable_review: (t) => ({ id: `sign:${t.title.split(" ")[0]}`, seg: "output", type: "signoff", card_type: "待签署", lane: "manager", target: t.link }),
 };
 
@@ -77,6 +77,12 @@ export const segTodos = (items, seg) => (items || []).filter((t) => t.seg === se
 
 // 按关口合签（五期 A76）：同一关口两份及以上的待签署合成一行（放在该关口第一份的位置），其余待办原样。
 // 件数仍按待办条目算，与左栏、全景同源。gates 来自 GET /gates/sign。
+// 六期 F1：当前用户签不了的关口（allowed_actions 不含 sign），及其对应的签署待办 id
+export function pmGates(gates) {
+  const waiting = (gates || []).filter((g) => Array.isArray(g.allowed_actions) && !g.allowed_actions.includes("sign"));
+  return { waiting, drop: new Set(waiting.flatMap((g) => g.items.map((x) => `sign:${x.deliverable}`))) };
+}
+
 export function groupSign(todos, gates) {
   const of = {};
   for (const g of gates || []) if (g.items.length > 1) for (const x of g.items) of[`sign:${x.deliverable}`] = g;

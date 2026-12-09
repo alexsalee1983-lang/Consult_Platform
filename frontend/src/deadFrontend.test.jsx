@@ -7,7 +7,8 @@ import { api } from "./api.js";
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
 test("api.js 不再保留没人调用的封装（后端接口保留给 CLI、Agent）", () => {
-  for (const k of ["runs", "chain", "startRun", "cancelRun", "cards", "projectLandings", "handoff", "kbItems", "kbItem", "kbBasis", "reviews"]) {
+  for (const k of ["runs", "chain", "startRun", "cancelRun", "cards", "projectLandings", "handoff", "kbItems", "kbItem", "kbBasis", "reviews",
+    "kbStats", "kbUsage", "kbDue"]) {
     expect(api[k], k).toBeUndefined();
   }
 });
@@ -16,8 +17,13 @@ test("四期 A30 半成品 Customizations 组件已删", () => {
   expect(existsSync(here("./components/Customizations.jsx"))).toBe(false);
 });
 
+test("六期 A141：知识地图 KbMap、使用统计 KbUsage 由知识全景替代，页面已删", () => {
+  expect(existsSync(here("./pages/KbMap.jsx"))).toBe(false);
+  expect(existsSync(here("./pages/KbUsage.jsx"))).toBe(false);
+});
+
 test("知识批次、知识地图、投料箱、角色说明不再提审批队列和两人审核", () => {
-  for (const f of ["./pages/KbBatches.jsx", "./pages/KbMap.jsx", "./pages/KbIntake.jsx", "./auth.jsx"]) {
+  for (const f of ["./pages/KbBatches.jsx", "./pages/KbIntake.jsx", "./auth.jsx"]) {
     const s = readFileSync(here(f), "utf8");
     expect(s, f).not.toMatch(/审批队列|两人审核/);
   }

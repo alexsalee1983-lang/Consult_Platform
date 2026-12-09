@@ -321,12 +321,18 @@ def from_d1(db: Session, user: User, project: Project, raw: str, source: str = "
     return out
 
 
-def check_can_resolve(db: Session, user: User, c: Confirmation) -> None:
-    """“定制项审批”卡只有本项目项目经理能处理。"""
+def resolve_blocked(db: Session, user: User, c: Confirmation) -> str | None:
+    """“定制项审批”卡只有本项目项目经理能处理（六期 F1：resolve 与 allowed_actions 共用）。"""
     if c.kind == PM_KIND:
         m = membership(db, c.project_id, user.id)
         if m is None or m.project_role != PROJECT_MANAGER:
-            raise CustomizationError(403, "结构类定制项须本项目项目经理确认")
+            return "结构类定制项须本项目项目经理确认"
+    return None
+
+
+def check_can_resolve(db: Session, user: User, c: Confirmation) -> None:
+    if why := resolve_blocked(db, user, c):
+        raise CustomizationError(403, why)
 
 
 def on_card_resolved(db: Session, user: User, c: Confirmation) -> Customization | None:
