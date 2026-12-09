@@ -769,7 +769,7 @@ def _gateway_queue() -> list[Task]:
         return []
     wait = f"{int(oldest // 60)} 分钟" if oldest >= 60 else f"{int(oldest)} 秒"
     return [Task(kind="gateway_queue", ref_id=0, title=f"网关排队 {waiting} 个模型调用，最久已等 {wait}",
-                 link="/admin/models", impact=1.0 + min(waiting, 50) * 0.02, urgent=True,
+                 link="/admin/status", impact=1.0 + min(waiting, 50) * 0.02, urgent=True,
                  situation=f"排队 {waiting} 个（阈值 {st.llm_queue_alert}），最久已等 {wait}"
                            f"（阈值 {st.llm_queue_alert_seconds} 秒）；对话优先，交付链和知识后台在等",
                  supplement="看模型可用性和并发上限 LLM_MAX_CONCURRENCY；排队恢复正常后这张卡自动消失")]

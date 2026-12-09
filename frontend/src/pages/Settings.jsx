@@ -12,9 +12,7 @@ export const PERSONAL_SETTINGS = [
 const lead = (u) => hasRole(u, "project_lead");
 // to 为空表示只读说明（该角色没有对应页面的权限）
 export const PLATFORM_SETTINGS = [
-  { to: "/admin/users", label: "用户与角色", desc: "账号、角色分配", show: isSysAdmin },
-  { to: "/admin/models", label: "模型配置", desc: "模型绑定与网关状态", show: isSysAdmin },
-  { to: "/admin/runtime-config", label: "运行层门槛与开关", desc: "门槛、开关、阈值；改动须填理由，敏感项生成负责人审批卡", show: isSysAdmin },
+  // #968（54-v4 第 4 条）：系统管理员的用户、模型、运行配置在左栏“系统 › 平台管理”四页签，设置里不再重复
   // 规则与阈值移到账户区（54-v4 定稿，#917），不在设置页列
   // 六期 A151（走查 LD24）：保留期只读说明，不再落到删除队列；删除队列单独一项
   { label: "保留期", desc: "项目资料验收后默认保留 6 个月（0～24 个月），在项目“设置 · 验收与保留期”登记；到期前 30 天提醒，到期由平台发起删除申请",

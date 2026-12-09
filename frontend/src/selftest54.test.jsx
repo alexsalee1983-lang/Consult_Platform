@@ -83,7 +83,7 @@ async function open(role, path) {
 afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = null; for (const k in stub) delete stub[k]; });
 const denied = (c) => !!c.querySelector('main [aria-label="无权限"], main [aria-label="无业务权限"]');
 
-// [角色, 地址, 能否看]：业务页只给业务角色；负责人页只给业务负责人；知识审核只给知识专家、知识管理员
+// [角色, 地址, 能否看]：业务页只给业务角色（系统管理员例外：我的任务只出系统例外卡，54-v4 P20）；负责人页只给业务负责人；知识审核只给知识专家、知识管理员
 const MATRIX = [
   ["gw", "/my-tasks", true], ["gw", "/projects", true], ["gw", "/kb/health", true], ["gw", "/kb/intake", true],
   ["gw", "/indicators", false], ["gw", "/quality-incidents", false],
@@ -92,7 +92,7 @@ const MATRIX = [
   ["ld", "/settings/rules", true], ["ld", "/kb/health", true], ["ld", "/audit", false], ["ld", "/admin/users", false],
   ["ex", "/kb/review", true], ["ex", "/kb/sources", true], ["ex", "/kb/health", true],
   ["km", "/kb/review", true], ["km", "/kb/signoff", true],
-  ["sa", "/my-tasks", false], ["sa", "/kb/health", false], ["sa", "/projects", false], ["sa", "/admin/users", true], ["sa", "/audit", false],
+  ["sa", "/my-tasks", true], ["sa", "/kb/health", false], ["sa", "/projects", false], ["sa", "/admin/users", true], ["sa", "/audit", false],
   ["au", "/my-tasks", false], ["au", "/kb/health", false], ["au", "/projects", false], ["au", "/audit", true], ["au", "/admin/users", false],
 ];
 describe("各角色可见页 / 无权限页", () => {
@@ -101,7 +101,7 @@ describe("各角色可见页 / 无权限页", () => {
     expect(where).toBe(path);
     expect(denied(c)).toBe(!ok);
   });
-  test.each([["gw", "/my-tasks"], ["ld", "/my-tasks"], ["ex", "/my-tasks"], ["sa", "/admin/users"], ["au", "/audit"]])(
+  test.each([["gw", "/my-tasks"], ["ld", "/my-tasks"], ["ex", "/my-tasks"], ["sa", "/my-tasks"], ["au", "/audit"]])(
     "%s 登录首页去 %s", async (role, home) => {
       await open(role, "/");
       expect(where).toBe(home);
