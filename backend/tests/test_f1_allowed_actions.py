@@ -59,7 +59,7 @@ def test_change_order_actions_match_decide(proj, who):
     if who == "member":
         assert o["allowed_actions"] == [] and "项目经理" in o["blocked_reason"]
     else:
-        assert set(o["allowed_actions"]) == {"confirm", "reject"} and o["blocked_reason"] == ""
+        assert set(o["allowed_actions"]) == {"confirm", "clarify", "adjust", "formal", "reject"} and o["blocked_reason"] == ""
     _check(o, "confirm", c.post(f"/api/projects/{code}/change-orders/{o['id']}/decide", json={"decision": "confirm"}))
 
 

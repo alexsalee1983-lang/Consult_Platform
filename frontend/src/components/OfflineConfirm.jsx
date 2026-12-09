@@ -1,6 +1,6 @@
 // 六期 A130：会后离线确认表（示意 54 v4 m1-offline）——已确认会议里会上标“待定”的项，会后发客户填（Excel / 打印），
 // 收回导入，顾问逐项核对后应用。导入只给建议不落库；应用逐项追加更正（会议已确认只读，A167）。
-// 严格档：建议值用占位符、客户备注不收，只能“按建议确认 / 仍待定”。
+// 严格档：建议值用占位符、客户备注不收，只能“按建议确认 / 仍待定”。会上没给建议值的项不给“按建议确认”（#1097）。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { CHOICES, initialDecisions, toApply } from "../onsiteDaily.js";
@@ -74,7 +74,7 @@ export default function OfflineConfirm({ code, mid }) {
                   <div><StatusChip>{x.category_name}</StatusChip> <b>{x.label}</b></div>
                   <div className="sub">建议：{x.suggested || "—"} · 客户回填：{x.answer || "未填"}{x.note && `，${x.note}`}</div>
                   <div className="row g14 mt6" role="group" aria-label={`处理：${x.label}`}>
-                    {CHOICES.filter(([k]) => !(strict && k === "follow")).map(([k, label]) => (
+                    {CHOICES.filter(([k]) => !(strict && k === "follow") && !(k === "confirm" && x.has_suggestion === false)).map(([k, label]) => (
                       <button key={k} type="button" className={`btn sm${d.choice === k ? " on" : ""}`} aria-pressed={d.choice === k}
                         onClick={() => set(x.item_id, { choice: k })}>{label}</button>
                     ))}

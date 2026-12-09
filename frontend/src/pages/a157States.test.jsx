@@ -16,7 +16,8 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "li", displayName: "李工", roles: ["consultant"] }, logout: async () => {} }),
 }));
 const { ApiError } = await import("../api.js");
-const { OutputPage, InputPage, RequirementsPage, SurveyFull } = await import("./ProjectPages.jsx");
+const { OutputPage, InputPage, SurveyFull } = await import("./ProjectPages.jsx");
+const { default: ScopeAsks } = await import("../components/ScopeAsks.jsx");
 const { default: Overview } = await import("./Overview.jsx");
 const { default: Chat } = await import("./Chat.jsx");
 const { default: StrictCards } = await import("../components/StrictCards.jsx");
@@ -71,7 +72,7 @@ test("输入页：回收记录取数失败时显示重试，而不是“还没�
   expect(c.textContent).not.toContain("还没有收到资料或纪要");
 });
 
-test("需求页：定制项取数失败显示重试", async () => {
+test("交付管理 › 变更：客户要求取数失败显示重试（需求页已删，issue 924）", async () => {
   stub.project = async () => PROJECT;
   stub.customizations = fail();
   stub.changeOrders = async () => ({ items: [] });
@@ -79,8 +80,8 @@ test("需求页：定制项取数失败显示重试", async () => {
   stub.decisions = async () => ({ items: [] });
   stub.minutes = async () => ({});
   stub.intake = async () => ({ card: null });
-  const c = await render(<RequirementsPage code="BANK-A" />);
-  expect(c.textContent).toContain(`定制项：${FAILED}`);
+  const c = await render(<ScopeAsks code="BANK-A" />);
+  expect(c.textContent).toContain(`客户要求：${FAILED}`);
   expect(byText(c, "重试")).toBeTruthy();
 });
 

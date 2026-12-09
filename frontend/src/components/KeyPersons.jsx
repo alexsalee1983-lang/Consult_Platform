@@ -51,7 +51,7 @@ export default function KeyPersons({ code }) {
   }
 
   const pm = d?.manager;
-  const changeLink = <RelLink to={`/project/${encodeURIComponent(code)}/requirements`}>去变更登记册</RelLink>;
+  const changeLink = <RelLink to={`/project/${encodeURIComponent(code)}/change`}>去变更登记册</RelLink>;
   return (
     <section className="pnl pad" aria-label="客户关键人">
       <div className="sb">

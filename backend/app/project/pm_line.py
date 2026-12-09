@@ -42,7 +42,7 @@ MAX_TEXT = 20000
 LATE_GRACE = 7                       # 落后阶段预计还要的天数
 ACK_CODES = ("D4", "D5")             # 签署后要客户确认的交付件（同 client_ack.CODES）
 CO_STATUS = {"draft": "候选，待项目经理确认", "agreement": "已确认，待补充协议", "effective": "已生效",
-             "rejected": "未通过"}
+             "rejected": "未通过", "recorded": "已记录（范围内澄清）"}
 _DATE = r"\d{4}-\d{2}-\d{2}"
 _RANGE = re.compile(rf"({_DATE})(?:\s*(?:至|～|~|到|—|-{{1,2}})\s*({_DATE}))?")
 
