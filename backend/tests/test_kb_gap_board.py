@@ -18,7 +18,7 @@ NOW = datetime(2026, 12, 8, 2, tzinfo=timezone.utc)
 def _seed(tag: str) -> dict[str, dict]:
     k = {n: f"a138-{tag}-{n}" for n in ("confirm", "manual", "extract", "collect", "uploaded", "done", "old", "drop")}
     with SessionLocal() as db:
-        db.execute(delete(KbGap).where(KbGap.status == "open"))      # 只看本测试的缺口
+        db.execute(delete(KbGap).where(KbGap.status.in_(("open", "closed"))))   # 只看本测试的缺口（其他用例留下的已关闭缺口也会进本周计数）
         db.add_all([
             KbGap(gap_key=k["confirm"], plan="confirm", status="open", opened_at=NOW - timedelta(days=5)),
             KbGap(gap_key=k["manual"], plan="manual", status="open", opened_at=NOW - timedelta(days=2)),
