@@ -16,15 +16,15 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, tasks, code, base
   const byId = Object.fromEntries(pt.map((n) => [n.id, n]));
   const out = (cust || []).filter((c) => pendingCust(c) && !c.superseded).map((c) => ({
     id: `cust:${c.id}`, seg: "requirements", type: "cust", card_type: "定制项", title: [c.code, c.text].filter(Boolean).join(" "),
-    lane: c.status === "pending_pm" ? "manager" : "consultant", impact: 0, target: `${base}/n1-meet` }));
+    lane: c.status === "pending_pm" ? "manager" : "consultant", impact: 0, target: `${base}/change` }));
   for (const o of (orders || []).filter(pendingOrder)) {
     out.push({ id: `chg:${o.id}`, seg: "requirements", type: "change", card_type: "变更单", title: [o.code, o.request].filter(Boolean).join(" "),
-      lane: "manager", impact: 0, target: `${base}/n1-meet#stage-classify` });
+      lane: "manager", impact: 0, target: `${base}/change` });
   }
   for (const r of (revs?.items || []).filter((x) => x.open)) {
     out.push({ id: `rev:${r.ref}`, seg: "requirements", type: "revision", card_type: r.route_name || "修订指令",
       title: [r.deliverable, r.text].filter(Boolean).join(" "), lane: "consultant", impact: 0,
-      target: r.deliverable ? `${base}/deliverables/${r.deliverable}` : `${base}/n1-meet` });
+      target: r.deliverable ? `${base}/deliverables/${r.deliverable}` : `${base}/change` });
   }
   if (desk) {
     const rows = [...(desk.groups || []).flatMap((g) => g.items.map((x) => [g, x])), ...(desk.other || []).map((x) => [null, x])];
@@ -83,16 +83,6 @@ export const STATES = [["pend", "待确认", "c-a"], ["ok", "已确认", "c-g"],
 export function inputCounts(stages, gate) {
   const all = [...stages, ...(gate ? [gate] : [])];
   return { pend: all.filter((s) => s.st === "doing").length, ok: all.filter((s) => s.st === "done").length, upd: 0, fz: 0 };
-}
-
-// 需求：定制项 + A73 变更单（待确认 / 已转定制项）+ 修订指令（上游变更已在 needs_update 里，不重算）
-export function custCounts(cust, needsUpdate, orders, revs) {
-  const xs = cust || [];
-  const os = orders || [];
-  const openRevs = (revs?.items || []).filter((r) => r.open && r.route !== "upstream").length;
-  return { pend: xs.filter((c) => pendingCust(c) && !c.superseded).length + os.filter(pendingOrder).length,
-    ok: xs.filter((c) => c.status === "active" && !c.superseded).length + os.filter((o) => o.status === "effective").length,
-    upd: Object.values(needsUpdate || {}).reduce((n, v) => n + v.length, 0) + openRevs, fz: xs.filter((c) => c.superseded).length };
 }
 
 export function deskCounts(v) {

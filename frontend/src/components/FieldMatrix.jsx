@@ -28,7 +28,7 @@ export default function FieldMatrix({ code }) {
     }
   }
 
-  const changeLink = <RelLink to={`/project/${encodeURIComponent(code)}/requirements`}>去变更登记册</RelLink>;
+  const changeLink = <RelLink to={`/project/${encodeURIComponent(code)}/change`}>去变更登记册</RelLink>;
   return (
     <section className="pnl pad" aria-label="项目主数据按字段可改">
       <div className="sb">
