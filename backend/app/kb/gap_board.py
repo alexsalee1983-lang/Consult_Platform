@@ -33,11 +33,11 @@ ROW_LIMIT = 200
 def _recon(db: Session) -> dict[str, dict[str, Any]]:
     """缺口键 → 对账信息（产品、范围、格子、章节、排序值），与 reconcile.gap_list 同一份对账。"""
     eng = reconcile.Engine(db)
-    runs = reconcile._gap_runs(eng, reconcile.recent_contexts(db, eng.rules))
+    runs = reconcile._gap_runs(eng)
     gaps, _ = reconcile.collect_gaps(runs, eng.frameworks, eng.rules)
     cells: dict[str, set[str]] = {}
     scopes: dict[str, set[tuple[str, str, str]]] = {}
-    for product, r, _, _ in runs:
+    for product, r, _ in runs:
         for ch in r["chapter_list"]:
             for s in ch["slots"]:
                 cell = f"{product}:{eng.domain_of(s['checkpoint'])}"
