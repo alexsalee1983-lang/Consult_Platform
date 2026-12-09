@@ -100,7 +100,9 @@ def test_ref_marks_follow_reconcile_rules():
         _set(doc_id, ref_status="upcoming", effective_date=later)
         assert kb_writable.ref_marks(db, {doc_id}) == {doc_id: f"即将生效（{later}）"}
         _set(doc_id, ref_status="current", effective_date=None, review_date=date.today() - timedelta(days=1))
-        assert kb_writable.ref_marks(db, {doc_id}) == {doc_id: "过时，待复查"}
+        assert kb_writable.ref_marks(db, {doc_id}) == {}                       # B81：过了复审日先比对，不直接算过时
+        _set(doc_id, recheck_state="pending")
+        assert kb_writable.ref_marks(db, {doc_id}) == {doc_id: "过时，待复查"}  # 到期复核出异常才算过时
         assert kb_writable.ref_marks(db, {"L4-NOPE-NOPE-NOPE-999"}) == {}       # 解析不到的交给来源核对
 
 

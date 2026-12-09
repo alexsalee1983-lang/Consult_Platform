@@ -61,7 +61,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..agents import call, knowledge, runtime, tools
-from ..core import audit
+from ..core import allowed, audit
 from ..kb import refs as kb_refs_svc
 from ..core.config import get_settings
 from ..core.db import SessionLocal, utcnow
@@ -1172,8 +1172,15 @@ def gate_state(db: Session, user: User, project: Project, phase: int) -> dict:
     ds = gate_items(db, user, project, phase)
     items = [{**x, "title": d.title, "status": d.status, "revision": d.revision}
              for d, x in zip(ds, _batch_reasons(db, user, project, ds))]
-    return {"phase": phase, "name": PHASES[phase], "items": items, "is_manager": _is_manager(db, project, user),
-            "ready": bool(items) and not any(x["reasons"] for x in items)}
+    blocked = gate_sign_blocked(db, project, user)
+    return {"phase": phase, "name": PHASES[phase], "items": items, "is_manager": blocked is None,
+            "ready": bool(items) and not any(x["reasons"] for x in items),
+            **allowed.pack({"sign": blocked} if items else {})}
+
+
+def gate_sign_blocked(db: Session, project: Project, user: User) -> str | None:
+    """六期 F1：关口合签的角色校验，gate_sign 与 allowed_actions 共用。"""
+    return allowed.not_manager(db, project, user, "只有项目经理能签署")
 
 
 def gate_list(db: Session, user: User, project: Project) -> list[dict]:
@@ -1187,11 +1194,11 @@ def gate_sign(db: Session, user: User, project: Project, phase: int, comment: st
     """五期 A76：按关口合签。先逐份预判，任一份不能签整批不签（409 列出各份原因）；
     都能签再逐份走 sign / sign_merged，签署记录与审计仍每份一条（trigger=gate-batch）。"""
     action = "deliverable.gate_sign"
-    if not _is_manager(db, project, user):
+    if why := gate_sign_blocked(db, project, user):
         audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
                      phase=phase, reason="not_manager")
         db.commit()
-        raise QualityError(403, "只有项目经理能签署")
+        raise QualityError(403, why)
     ds = gate_items(db, user, project, phase)
     items = _batch_reasons(db, user, project, ds)
     if not ds or any(x["reasons"] for x in items):

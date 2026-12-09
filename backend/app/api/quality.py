@@ -38,7 +38,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import Project, QualityReview, ReviewWaiver, SignOff, User
-from ..project import basis_lock, card_model
+from ..project import ask_now, basis_lock, card_model
 from ..project import confirmations as conf_svc
 from ..project import deliverables as dsvc
 from ..project import quality as svc
@@ -261,7 +261,10 @@ def signoff_submit(code: str, dcode: str, body: CommentIn, db: Session = Depends
 @router.post("/{code}/deliverables/{dcode}/signoff/sign", response_model=SignOffState)
 def signoff_sign(code: str, dcode: str, body: CommentIn, db: Session = Depends(get_db),
                  user: User = Depends(current_user)):
-    return _act(svc.sign, code, dcode, body, db, user)
+    out = _act(svc.sign, code, dcode, body, db, user)
+    p, d = _load(db, code, dcode, user)
+    ask_now.on_sign(db, user, p, d)            # 六期 B49：签署后落补经验卡进“我的任务”（不阻塞）
+    return out
 
 
 @router.post("/{code}/deliverables/{dcode}/signoff/return", response_model=SignOffState)

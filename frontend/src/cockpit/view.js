@@ -77,6 +77,12 @@ export const segTodos = (items, seg) => (items || []).filter((t) => t.seg === se
 
 // 按关口合签（五期 A76）：同一关口两份及以上的待签署合成一行（放在该关口第一份的位置），其余待办原样。
 // 件数仍按待办条目算，与左栏、全景同源。gates 来自 GET /gates/sign。
+// 六期 F1：当前用户签不了的关口（allowed_actions 不含 sign），及其对应的签署待办 id
+export function pmGates(gates) {
+  const waiting = (gates || []).filter((g) => Array.isArray(g.allowed_actions) && !g.allowed_actions.includes("sign"));
+  return { waiting, drop: new Set(waiting.flatMap((g) => g.items.map((x) => `sign:${x.deliverable}`))) };
+}
+
 export function groupSign(todos, gates) {
   const of = {};
   for (const g of gates || []) if (g.items.length > 1) for (const x of g.items) of[`sign:${x.deliverable}`] = g;

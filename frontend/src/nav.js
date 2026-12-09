@@ -6,7 +6,7 @@ import { access, canSee } from "./visibility.js";
 const has = (user, role) => (user?.roles || []).includes(role);
 
 // 五块：我的任务 / 我的项目（只有一项，不展开）/ 知识中心 4 项 / 系统（按角色）；第五块账户区见 accountItems
-// 谁能看到哪一项统一查 visibility.js（六期 A170，54-v4）；知识全景（A141）尚未做，先走占位路由 /kb/panorama（App.jsx 转到现有最接近的页）
+// 谁能看到哪一项统一查 visibility.js（六期 A170，54-v4）；知识全景见 KbPanorama（A141）
 export function navGroups(user, todo) {
   const kb = [
     canSee(user, "panorama") && { to: "/kb/panorama", icon: "map", label: "知识全景" },

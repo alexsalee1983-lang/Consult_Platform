@@ -17,6 +17,7 @@ import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
 import FieldMatrix from "../components/FieldMatrix.jsx";
+import KeyPersons from "../components/KeyPersons.jsx";
 import PmLine from "../components/PmLine.jsx";
 import PostInterview from "../components/PostInterview.jsx";
 import Retention from "../components/Retention.jsx";
@@ -26,6 +27,7 @@ import Survey from "../components/Survey.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
+import { blockedReason, can } from "../allowed.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
 import { CLOSE_STEPS, DM_TABS, stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
@@ -495,13 +497,13 @@ export function RequirementsPage({ code }) {
               {chg.map((o, k) => (
                 <div key={o.id ?? k} className="rq-item"><span><span className="mono sub">{o.code}</span> {o.request}</span>
                   <span className="sub">影响 {(o.affects || []).join("、") || "待定"}{o.schedule ? ` · ${o.schedule}` : ""} · <span className={`chip ${o.status === "effective" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span></span>
-                  {o.id != null && o.status === "draft" && <div className="row">
-                    <button className="btnp" disabled={busy} onClick={() => decide(o, "confirm")}>确认</button>
-                    <button className="btn sm" disabled={busy} onClick={() => decide(o, "reject")}>驳回</button>
-                  </div>}
-                  {o.id != null && o.status === "agreement" && <div className="row">
-                    <button className="btn sm" disabled={busy} onClick={() => decide(o, "agreement_signed")}>补充协议已签</button>
-                  </div>}
+                  {o.id != null && (o.status === "draft" || o.status === "agreement") && (can(o, o.status === "draft" ? "confirm" : "agreement_signed")
+                    ? <div className="row">
+                      {o.status === "draft" && <button className="btnp" disabled={busy} onClick={() => decide(o, "confirm")}>确认</button>}
+                      {o.status === "draft" && <button className="btn sm" disabled={busy} onClick={() => decide(o, "reject")}>驳回</button>}
+                      {o.status === "agreement" && <button className="btn sm" disabled={busy} onClick={() => decide(o, "agreement_signed")}>补充协议已签</button>}
+                    </div>
+                    : <span className="sub" role="note">待项目经理确认 · {blockedReason(o, o.status === "draft" ? "confirm" : "agreement_signed")}</span>)}
                 </div>
               ))}
               {!chg.length && <div className="sub">超出合同范围的需求会起草变更单，由项目经理确认。</div>}
@@ -648,7 +650,13 @@ export function ClosePage({ code }) {
         {CLOSE_STEPS.map(([k, label], i) => <li key={k} className="chip">{i > 0 && "→ "}{label}</li>)}
       </ol>
       <Closeout p={p} onChange={load} />
-      <Retention p={p} onChange={load} />
+      {can(p, "manage") ? <Retention p={p} onChange={load} /> : (
+        <details className="pnl pad" aria-label="项目经理专属设置">
+          <summary>保留期与删除（项目经理处理）</summary>
+          <div className="sub" role="note">{blockedReason(p, "manage")}</div>
+          <Retention p={p} onChange={load} />
+        </details>
+      )}
     </>
   );
 }
@@ -659,13 +667,14 @@ export function SettingsPage({ code }) {
   if (!p) return <Loading error={error} />;
   return (
     <>
-      {head(p, "交付设置")}
+      {head(p, can(p, "manage") ? "交付设置" : "成员与结项")}
       {params.get("new") === "1" && (
         <div className="pnl pad" role="status" aria-label="立项后下一步">
           立项完成。下一步：在下面勾选项目成员并添加（立项后团队只在“交付设置 › 团队与转交”维护），然后<Link to={base(p.code)}>回驾驶舱</Link>开始启动包。
         </div>
       )}
       <Members code={p.code} />
+      <KeyPersons code={p.code} />
       <FieldMatrix code={p.code} />
       <ClientTemplate code={p.code} />
     </>

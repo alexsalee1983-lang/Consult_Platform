@@ -5,6 +5,7 @@
 from .agent import Agent, AgentMdPin, AgentMdVersion, AgentToolGrant, Tool
 from .change_order import ChangeOrder
 from .interview import InterviewSchedule
+from .key_person import ProjectKeyPerson
 from .material import MaterialChase, MaterialReceipt
 from .meeting import Meeting, MeetingEvent, MeetingItem
 from .audit import AuditLog
@@ -27,6 +28,7 @@ from .quality_incident import QualityIncident, QualityIncidentEvent
 from .project import Confirmation, Deliverable, Project, ProjectConfig, ProjectDeletion
 from .quality import QualityReview, ReviewIssue, ReviewWaiver, SignOff
 from .revision_feature import RevisionFeature
+from .ask_now import AskNowQuestion, ExtractionInterview
 from .extraction import ExtractionQuestion
 from .rbac import ProjectMember, Role, UserRole
 from .run import AgentRun, AgentRunStep
@@ -36,4 +38,4 @@ from .tasks import TaskReturn
 from .usage import LlmUsage
 from .user import User
 
-__all__ = ["Agent", "AgentMdPin", "AgentMdVersion", "AgentRun", "AgentRunStep", "AgentToolGrant", "AuditLog", "ChangeOrder", "ChatLanding", "ClientAck", "ClientSignProof", "Confirmation", "ContractCard", "Conversation", "Customization", "D2Basis", "Deliverable", "DeliverableFile", "DeliverableSection", "Evidence", "ExtractionQuestion", "Finding", "InterviewSchedule", "Job", "JudgmentEvent", "KbAlarm", "KbChunk", "KbControl", "KbControlCheckpoint", "KbControlMapping", "KbDeidReport", "KbExpertProfile", "KbFramework", "KbGap", "KbItem", "KbItemAlias", "KbItemLabel", "KbMapping", "KbPracticeDecision", "KbReview", "KbReviewAssignment", "KbSource", "KbSourceEvent", "KbUpload", "KbVersion", "KnowledgeFeedback", "LlmUsage", "MaterialChase", "MaterialReceipt", "Meeting", "MeetingEvent", "MeetingItem", "Message", "Project", "ProjectAuthorization", "ProjectConfig", "ProjectConsent", "ProjectDeletion", "ProjectDocument", "ProjectMember", "ProjectProfileValue", "ProjectTerm", "QualityIncident", "QualityIncidentEvent", "QualityReview", "ReviewIssue", "ReviewWaiver", "RevisionFeature", "Role", "RuntimeConfigItem", "RuntimeConfigVersion", "SectionVersion", "SelfEvalPack", "SignOff", "SummaryCard", "SurveyAnswer", "SurveyPack", "SurveyPrepChange", "SurveyPrepItem", "SurveyQuestion", "TaskReturn", "Tool", "User", "UserRole"]
+__all__ = ["Agent", "AgentMdPin", "AgentMdVersion", "AgentRun", "AgentRunStep", "AgentToolGrant", "AskNowQuestion", "AuditLog", "ChangeOrder", "ChatLanding", "ClientAck", "ClientSignProof", "Confirmation", "ContractCard", "Conversation", "Customization", "D2Basis", "Deliverable", "DeliverableFile", "DeliverableSection", "Evidence", "ExtractionInterview", "ExtractionQuestion", "Finding", "InterviewSchedule", "Job", "JudgmentEvent", "KbAlarm", "KbChunk", "KbControl", "KbControlCheckpoint", "KbControlMapping", "KbDeidReport", "KbExpertProfile", "KbFramework", "KbGap", "KbItem", "KbItemAlias", "KbItemLabel", "KbMapping", "KbPracticeDecision", "KbReview", "KbReviewAssignment", "KbSource", "KbSourceEvent", "KbUpload", "KbVersion", "KnowledgeFeedback", "LlmUsage", "MaterialChase", "MaterialReceipt", "Meeting", "MeetingEvent", "MeetingItem", "Message", "Project", "ProjectAuthorization", "ProjectConfig", "ProjectConsent", "ProjectDeletion", "ProjectDocument", "ProjectKeyPerson", "ProjectMember", "ProjectProfileValue", "ProjectTerm", "QualityIncident", "QualityIncidentEvent", "QualityReview", "ReviewIssue", "ReviewWaiver", "RevisionFeature", "Role", "RuntimeConfigItem", "RuntimeConfigVersion", "SectionVersion", "SelfEvalPack", "SignOff", "SummaryCard", "SurveyAnswer", "SurveyPack", "SurveyPrepChange", "SurveyPrepItem", "SurveyQuestion", "TaskReturn", "Tool", "User", "UserRole"]

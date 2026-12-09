@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chainIndex, chainSteps, cockpitTodos, custCounts, deskCounts, delivDot, gates, groupSign, inputCounts, mine, outputCounts, progress, remaining, segTodos, stuckOn, todos } from "./view.js";
+import { chainIndex, chainSteps, cockpitTodos, custCounts, deskCounts, delivDot, gates, groupSign, inputCounts, mine, outputCounts, pmGates, progress, remaining, segTodos, stuckOn, todos } from "./view.js";
 
 const P = {
   open_confirmations: 2,
@@ -154,4 +154,13 @@ test("A75 六期：判断台已列的确认卡，任务箱同一张不再列", (
   assert.equal(ana.filter((t) => t.title === "口径待定").length, 1);   // 判断台那张，不再从任务箱重复
   assert.equal(ana.length, 2);                                          // 判断台外的确认卡 card:5 由任务箱补上
   assert.equal(segTodos(items, "input").length, 1);
+});
+
+test("六期 F1：签不了的关口不进待你做，列入状态行", () => {
+  const gs = [{ phase: 2, items: [{ deliverable: "D3" }, { deliverable: "D4" }], allowed_actions: [], blocked_reason: "只有项目经理能签署" },
+    { phase: 3, items: [{ deliverable: "D5" }], allowed_actions: ["sign"] }, { phase: 4, items: [{ deliverable: "D6" }] }];
+  const { waiting, drop } = pmGates(gs);
+  assert.deepEqual(waiting.map((g) => g.phase), [2]);
+  assert.deepEqual([...drop], ["sign:D3", "sign:D4"]);
+  assert.equal(pmGates(undefined).waiting.length, 0);
 });
