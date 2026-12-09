@@ -27,7 +27,8 @@ vi.mock("../api.js", async (orig) => ({
     meetingOfflineImport: async () => ({ strict, counts: {}, missing: [], added: 0, items: [
       { item_id: 1, label: "高层汇报对象", category_name: "接口人", suggested: "分管副行长", answer: "按备注修改",
         note: strict ? "" : "首席风险官列席", proposal: strict ? "pending" : "follow" },
-      { item_id: 2, label: "受访人名单", category_name: "调研", suggested: "14 人", answer: "确认", note: "", proposal: "confirm" }] }),
+      { item_id: 2, label: "受访人名单", category_name: "调研", suggested: "14 人", answer: "确认", note: "", proposal: "confirm" },
+      { item_id: 3, label: "访谈地点", category_name: "调研", suggested: "", has_suggestion: false, answer: "", note: "", proposal: "pending" }] }),
     meetingOfflineApply: async (code, mid, rows) => { calls.push(["apply", rows]); return { applied: 2, kept: 0, left: 0 }; },
   },
 }));
@@ -71,8 +72,11 @@ test("离线确认表：下载、导入后默认取建议（按回填带客户�
   expect(el.querySelector('[aria-label="改后内容：高层汇报对象"]').value).toBe("首席风险官列席");
   const group = el.querySelector('[aria-label="处理：受访人名单"]');
   await act(async () => { [...group.querySelectorAll("button")].find((b) => b.textContent === "仍待定").click(); });
+  const g3 = el.querySelector('[aria-label="处理：访谈地点"]');       // #1097：会上没给建议值的项不给“按建议确认”
+  expect([...g3.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("按建议确认");
   await act(async () => { btn("应用回流").click(); });
-  expect(calls).toContainEqual(["apply", [{ item_id: 1, choice: "follow", value: "首席风险官列席" }, { item_id: 2, choice: "pending", value: "" }]]);
+  expect(calls).toContainEqual(["apply", [{ item_id: 1, choice: "follow", value: "首席风险官列席" }, { item_id: 2, choice: "pending", value: "" },
+    { item_id: 3, choice: "pending", value: "" }]]);
   expect(el.textContent).toContain("已应用 2 项");
 });
 
