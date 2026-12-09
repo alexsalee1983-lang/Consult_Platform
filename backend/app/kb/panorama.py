@@ -1,0 +1,276 @@
+"""知识全景（六期 A141，docs/知识中心整体架构.md 第三屏“知识全景”，示意 design/screens/53）。
+
+回答“库里有什么”：12 统一控制域 × 4 知识层（外部公共 / 公司方法 / 公司实践 / 行业参考）条数、每域控制项·检查点数、
+近 30 天新增、标准映射覆盖、类型构成、90 天累计；下钻 控制域 → 控制项 → 检查点与条目（到标题为止，不出正文）。
+只表数量不表好坏（能不能写看健康总览 B70）；不做基线对照，“对照某日”按条目入库时间回看（之后下线的不回补）。
+
+- 条目：已发布、未下线的现行版本；条目挂哪个域按 control_ids（检查点编号取前三段）→ 统一本体主域（ontology.py），
+  一个条目挂多个控制项时每个域只算一次；没挂或挂了本体里没有的编号算“未挂载”。
+- 知识层：行业参考 = knowledge_kind industry（B68）；公司做法、黄金样例归公司实践；其余按 meta.KNOWLEDGE_LAYERS。
+- 映射覆盖：视图内控制项中，在 mappings_v0.yaml 里对应到该组框架任一条款的比例（条款全集不在库内，按控制项口径算）。
+- 只读文件和已有表，不建表、不调模型；资质边界：映射只用于差距分析定位依据，不代表测评或认证的判定。
+"""
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import meta, ontology, precedence, slot_spec
+
+LAYERS = ("外部公共", "公司方法", "公司实践", "行业参考")
+_DOC_LAYER = {t: name for key, name in (("依据", "外部公共"), ("方法", "公司方法"), ("实践", "公司实践"))
+              for t in meta.KNOWLEDGE_LAYERS[key]}
+FW_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("MLPS", "等保 2.0", ("MLPS", "MLPS_ICS", "MLPS_CLOUD")),
+    ("REG", "行业监管", ("BNK_ITRM", "BNK_BCM", "BNK_OUTS", "PBOC_IR", "PWR_SCADA", "PWR_NSM")),
+    ("ISO", "ISO 27001", ("ISO27001",)),
+    ("CSF", "NIST CSF", ("CSF",)),
+)
+LEVELS = ("S1", "S2", "S3", "公司实践", "S4")
+NEW_DAYS, GROWTH_DAYS, CITE_DAYS, STEP_DAYS = 30, 90, 90, 7
+INDUSTRY_TYPE = "行业参考要点"
+MAX_ITEMS, MAX_HITS = 200, 20
+
+
+@dataclass(frozen=True)
+class Row:
+    doc_id: str
+    title: str
+    doc_type: str
+    kind: str
+    controls: tuple[str, ...]
+    industries: tuple[str, ...]
+    jurisdiction: str
+    created: date
+    level: str
+    version: int
+    review_date: date | None
+    restricted: bool
+    visible_roles: tuple[str, ...]
+
+
+def layer_of(doc_type: str, kind: str) -> str:
+    if kind == "industry":
+        return "行业参考"
+    if kind in ("practice", "golden"):
+        return "公司实践"
+    return _DOC_LAYER.get(doc_type, "公司方法")
+
+
+def mappings_doc() -> Mapping[str, Any]:
+    return slot_spec._load(slot_spec._root(None))[1]
+
+
+def catalog() -> Mapping[str, Mapping[str, Any]]:
+    return slot_spec._load(slot_spec._root(None))[0]
+
+
+def _cid(ref: str) -> str:
+    return ".".join(str(ref).strip().upper().split(".")[:3])
+
+
+def mounted(r: Row, onto: ontology.Ontology) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(c for c in map(_cid, r.controls) if c in onto.controls))
+
+
+def load_rows(db: Session) -> list[Row]:
+    from ..models import KbItem, KbVersion
+
+    q = (select(KbItem, KbVersion).join(KbVersion, KbItem.current_version_id == KbVersion.id)
+         .where(KbItem.retired.is_(False), KbVersion.status == "published"))
+    out = []
+    for i, v in db.execute(q).tuples():
+        out.append(Row(i.doc_id, v.title, i.doc_type, i.knowledge_kind or "", tuple(map(str, i.control_ids or ())),
+                       tuple(map(str, i.industries or ())), i.jurisdiction or "CN", i.created_at.date(),
+                       precedence.tier(v), v.version, v.review_date, i.classification == "restricted",
+                       tuple(i.visible_roles or ())))
+    return out
+
+
+def filter_rows(rows: Iterable[Row], *, industry: str | None = None, region: str | None = None,
+                as_of: date | None = None) -> list[Row]:
+    return [r for r in rows
+            if (not industry or not r.industries or industry in r.industries or "通用" in r.industries)
+            and (not region or (r.jurisdiction or "CN") == region)
+            and (as_of is None or r.created <= as_of)]
+
+
+def view_controls(product: str, onto: ontology.Ontology) -> set[str]:
+    """产品视图选中的控制项；没有这个产品时抛 KeyError。"""
+    from ..products import config
+
+    prod = config.load().products[product]
+    return {s.id for s in ontology.view_of(prod, onto).controls}
+
+
+def products_using(onto: ontology.Ontology) -> dict[str, list[str]]:
+    from ..products import config
+
+    out: dict[str, set[str]] = {}
+    for code, prod in config.load().products.items():
+        try:
+            ids = {s.id for s in ontology.view_of(prod, onto).controls}
+        except ValueError:
+            ids = set()
+        for cid in ids:
+            out.setdefault(cid, set()).add(code)
+    for cid, c in onto.controls.items():
+        out.setdefault(cid, set()).add(c.product)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def _fw_clauses(mdoc: Mapping[str, Any], cid: str) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for r in (mdoc.get("mappings") or {}).get(cid) or []:
+        for key, _, fws in FW_GROUPS:
+            if r.get("fw") in fws:
+                out.setdefault(key, []).append(str(r.get("clause", "")))
+    return out
+
+
+def _pct(a: int, b: int) -> int:
+    return round(a * 100 / b) if b else 0
+
+
+def aggregate(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any], *, today: date,
+              as_of: date | None = None, in_view: set[str] | None = None) -> dict[str, Any]:
+    ref = as_of or today
+    rows = [r for r in rows if r.created <= ref]
+    ctl = {k: c for k, c in onto.controls.items() if in_view is None or k in in_view}
+    since = ref - timedelta(days=NEW_DAYS)
+    cells: dict[str, Counter[str]] = {d.key: Counter() for d in onto.domains}
+    new: Counter[str] = Counter()
+    counted: list[Row] = []
+    unmounted = 0
+    for r in rows:
+        mine = [c for c in mounted(r, onto) if c in ctl]
+        if not mounted(r, onto):
+            unmounted += 1
+        if in_view is not None and not mine:
+            continue
+        counted.append(r)
+        for dom in {onto.controls[c].domain_key for c in mine}:
+            cells[dom][layer_of(r.doc_type, r.kind)] += 1
+            if r.created > since:
+                new[dom] += 1
+    domains = [{"key": d.key, "name": d.name, "cells": {ly: cells[d.key][ly] for ly in LAYERS},
+                "controls": sum(1 for c in ctl.values() if c.domain_key == d.key),
+                "checkpoints": sum(len(c.checkpoints) for c in ctl.values() if c.domain_key == d.key),
+                "in_view": sum(1 for c in ctl.values() if c.domain_key == d.key) if in_view is not None else None,
+                "new_30d": new[d.key]} for d in onto.domains]
+    levels = Counter(r.level for r in counted)
+    types = Counter(INDUSTRY_TYPE if r.kind == "industry" else meta.DOC_TYPES.get(r.doc_type, r.doc_type) for r in counted)
+    coverage = []
+    for key, label, _ in FW_GROUPS:
+        hit = [cid for cid in ctl if _fw_clauses(mdoc, cid).get(key)]
+        clauses = {c for cid in hit for c in _fw_clauses(mdoc, cid)[key]}
+        coverage.append({"key": key, "label": label, "rate": _pct(len(hit), len(ctl)), "controls": len(hit),
+                         "clauses": len(clauses)})
+    days = sorted({ref - timedelta(days=n) for n in range(GROWTH_DAYS, -1, -STEP_DAYS)} | {ref})
+    growth = [{"date": d.isoformat(), "n": sum(1 for r in counted if r.created <= d)} for d in days]
+    return {
+        "as_of": as_of.isoformat() if as_of else None, "layers": list(LAYERS), "domains": domains,
+        "totals": {"items": len(counted), "controls": len(ctl), "checkpoints": sum(len(c.checkpoints) for c in ctl.values()),
+                   "mounted_rate": _pct(len(rows) - unmounted, len(rows)), "unmounted": unmounted,
+                   "new_30d": sum(1 for r in counted if r.created > since),
+                   "levels": _shares(levels, len(counted))},
+        "coverage": coverage,
+        "types": [{"label": k, "n": n} for k, n in types.most_common()],
+        "growth": growth,
+    }
+
+
+def _shares(c: Counter[str], total: int) -> dict[str, int]:
+    """来源级别占比（整数百分比，合计 100；没有条目时全 0）。"""
+    if not total:
+        return dict.fromkeys(LEVELS, 0)
+    raw = {k: c[k] * 100 / total for k in LEVELS}
+    out = {k: int(v) for k, v in raw.items()}
+    for k in sorted(LEVELS, key=lambda k: raw[k] - out[k], reverse=True)[:100 - sum(out.values())]:
+        out[k] += 1
+    return out
+
+
+def can_see(r: Row, knowledge: bool) -> bool:
+    return knowledge or not r.restricted or "consultant" in r.visible_roles
+
+
+def domain_detail(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any], key: str, *,
+                  citations: Mapping[str, int], in_view: set[str] | None = None) -> dict[str, Any] | None:
+    dom = next((d for d in onto.domains if d.key == key), None)
+    if dom is None:
+        return None
+    names = catalog()
+    using = products_using(onto)
+    by_ctl: dict[str, list[Row]] = {}
+    for r in rows:
+        for c in mounted(r, onto):
+            by_ctl.setdefault(c, []).append(r)
+    out = []
+    for cid, c in onto.controls.items():
+        if c.domain_key != key or (in_view is not None and cid not in in_view):
+            continue
+        mine = by_ctl.get(cid, [])
+        cl = _fw_clauses(mdoc, cid)
+        out.append({"id": cid, "name": str((names.get(cid) or {}).get("name", "")), "products": using.get(cid, []),
+                    "clauses": {k: cl.get(k, [])[:3] for k in ("MLPS", "ISO", "CSF")},
+                    "cells": {ly: sum(1 for r in mine if layer_of(r.doc_type, r.kind) == ly) for ly in LAYERS},
+                    "checkpoints": len(c.checkpoints),
+                    "citations": sum(citations.get(r.doc_id, 0) for r in mine)})
+    out.sort(key=lambda x: (-x["citations"], x["id"]))
+    items = {r.doc_id for x in out for r in by_ctl.get(x["id"], [])}
+    return {"key": dom.key, "name": dom.name, "controls": out, "items": len(items),
+            "checkpoints": sum(x["checkpoints"] for x in out),
+            "products": sorted({p for x in out if sum(x["cells"].values()) for p in x["products"]})}
+
+
+def control_detail(rows: list[Row], onto: ontology.Ontology, cid: str, *, citations: Mapping[str, int],
+                   knowledge: bool) -> dict[str, Any] | None:
+    c = onto.controls.get(cid)
+    if c is None:
+        return None
+    raw = catalog().get(cid) or {}
+    cps = [{"id": f"{cid}.{cp.get('id')}", "objective": str(cp.get("objective", ""))} for cp in raw.get("checkpoints") or []]
+    items = [{"doc_id": r.doc_id, "title": r.title, "layer": layer_of(r.doc_type, r.kind), "level": r.level,
+              "version": r.version, "review_date": r.review_date.isoformat() if r.review_date else "",
+              "citations": citations.get(r.doc_id, 0)}
+             for r in rows if cid in mounted(r, onto) and can_see(r, knowledge)]
+    items.sort(key=lambda x: (LAYERS.index(x["layer"]), -x["citations"], x["doc_id"]))
+    return {"id": cid, "name": str(raw.get("name", "")), "domain": c.domain_key, "checkpoints": cps,
+            "items": items[:MAX_ITEMS], "total": len(items)}
+
+
+def find(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any], q: str) -> list[dict[str, Any]]:
+    """按控制项编号、条目编号、标准条款号反查到控制项。"""
+    q = q.strip()
+    if not q:
+        return []
+    up, tokens = q.upper(), set(q.replace("，", " ").split())
+    names = catalog()
+    hits: list[dict[str, Any]] = []
+
+    def add(kind: str, cid: str, label: str) -> None:
+        if cid in onto.controls and len(hits) < MAX_HITS and not any(h["control"] == cid and h["kind"] == kind for h in hits):
+            hits.append({"kind": kind, "control": cid, "name": str((names.get(cid) or {}).get("name", "")),
+                         "domain": onto.controls[cid].domain_key, "label": label})
+
+    for r in rows:
+        if r.doc_id.upper() == up:
+            for cid in mounted(r, onto):
+                add("item", cid, r.doc_id)
+    for cid in onto.controls:
+        if up in cid:
+            add("control", cid, cid)
+    fws = mdoc.get("frameworks") or {}
+    for cid, rs in (mdoc.get("mappings") or {}).items():
+        for m in rs or []:
+            clause = str(m.get("clause", ""))
+            if clause and (clause == q or clause in tokens):
+                add("clause", str(cid), f"{(fws.get(m.get('fw')) or {}).get('name', m.get('fw'))} {clause}")
+    return hits

@@ -28,7 +28,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
-from ..core import audit
+from ..core import allowed, audit
 from ..core.db import SessionLocal, utcnow
 from ..core.permissions import membership
 from ..models import Meeting, MeetingEvent, MeetingItem, Project, User
@@ -276,14 +276,23 @@ def preview(db: Session, project: Project, m: Meeting) -> dict:
             "drafts": sum(1 for i in rows if i.draft)}
 
 
+def confirm_blocked(db: Session, project: Project, user: User) -> str | None:
+    """六期 F1：确认回流的角色校验，confirm 与 allowed_actions 共用。"""
+    return allowed.not_manager(db, project, user, "会议回流只有本项目项目经理能确认")
+
+
+def meeting_actions(m: Meeting, blocked: str | None) -> dict:
+    return allowed.pack({"confirm": blocked} if m.status == "open" and m.kind in CATALOG else {})
+
+
 def confirm(db: Session, user: User, project: Project, m: Meeting) -> Meeting:
     action = "meeting.confirm"
     _generic(m)
-    if not requirements._is_manager(db, project, user):
+    if why := confirm_blocked(db, project, user):
         audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
                      meeting=m.id, reason="not_manager")
         db.commit()
-        raise MeetingError(403, "会议回流只有本项目项目经理能确认")
+        raise MeetingError(403, why)
     if m.status != "open":
         raise MeetingError(409, "这次会议的回流已确认")
     rows = items(db, m)

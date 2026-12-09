@@ -46,7 +46,7 @@ test("沿用本项目最近的咨询师对话，发消息带当前页", async ()
   await render("/project/BANK-A/deliverables/D4");
   expect(byText("待我处理 1")).toBeTruthy();                         // 按钮上带本项目待办数，别的项目不算
   await click(byText("顾问对话"));
-  expect(el.textContent).toContain("当前页：输出 / D4");
+  expect(el.textContent).toContain("当前页：交付管理 · 交付件");
   expect(el.textContent).toContain("上次的问题");
   const ta = el.querySelector("textarea");
   await act(async () => {
@@ -54,7 +54,7 @@ test("沿用本项目最近的咨询师对话，发消息带当前页", async ()
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => { el.querySelector("form.composer").requestSubmit(); });
-  expect(sent).toEqual([{ id: 7, message: "这一章还缺什么", page: "输出 / D4" }]);
+  expect(sent).toEqual([{ id: 7, message: "这一章还缺什么", page: "交付管理 · 交付件" }]);
   expect(el.textContent).toContain("草稿回复");
 });
 
@@ -63,7 +63,7 @@ test("没有对话时发第一条才新建；待我处理只列本项目", async
   stub.conversations = async () => [];
   const created = [];
   stub.createConversation = async (code, page) => { created.push([code, page]); return { id: 11, agent_code: "consult-coordinator", messages: [] }; };
-  await render("/project/BANK-A/analysis");
+  await render("/project/BANK-A/n3-facts");
   await click(byText("顾问对话"));
   expect(created).toEqual([]);
   await click(byText("待我处理（1）"));
@@ -78,8 +78,8 @@ test("没有对话时发第一条才新建；待我处理只列本项目", async
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await act(async () => { el.querySelector("form.composer").requestSubmit(); });
-  expect(created).toEqual([["BANK-A", "分析"]]);                      // 不选 Agent：只带当前页，平台路由
-  expect(sent[0]).toEqual({ id: 11, message: "分析页怎么看", page: "分析" });
+  expect(created).toEqual([["BANK-A", "中期汇报 · 事实"]]);                      // 不选 Agent：只带当前页，平台路由
+  expect(sent[0]).toEqual({ id: 11, message: "分析页怎么看", page: "中期汇报 · 事实" });
 });
 
 async function type(text) {
@@ -108,7 +108,7 @@ test("A63：不显示 Agent 选择；说的事出落地卡，确认后才落地"
   await click(byText("确认"));
   expect(decided).toEqual([[7, 5, "confirm"]]);
   expect(el.textContent).toContain("✓ 已落地");
-  expect(el.querySelector('a[href="/chat/BANK-A?c=7"]').textContent).toContain("展开全屏");
+  expect(el.querySelector('a[href^="/chat/BANK-A?c=7"]').textContent).toContain("展开全屏");
 });
 
 test("A63：不在项目里时是公司知识问答，答案附依据原文卡", async () => {

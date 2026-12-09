@@ -1,0 +1,105 @@
+// 六期 A141 知识全景页：12 域 × 4 层、行业参考列提示、未挂载数按角色、下钻到条目标题、反查；接口打桩，只用虚拟数据
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+import { FORBIDDEN_WORDS } from "../kbPanorama.js";
+
+let roles = ["consultant"];
+const calls = [];
+const LAYERS = ["外部公共", "公司方法", "公司实践", "行业参考"];
+const dom = (key, name, n) => ({ key, name, controls: 3, checkpoints: 9, in_view: null, new_30d: n,
+  cells: { 外部公共: n * 4, 公司方法: n, 公司实践: 0, 行业参考: 1 } });
+const PANO = (withUnmounted) => ({
+  view: "ontology", product: null, as_of: null, layers: LAYERS,
+  domains: [dom("GOV", "治理与战略", 2), dom("MON", "安全监测与运营", 5)],
+  totals: { items: 30, controls: 6, checkpoints: 18, mounted_rate: 87, new_30d: 7,
+    levels: { S1: 60, S2: 20, S3: 10, 公司实践: 5, S4: 5 }, ...(withUnmounted ? { unmounted: 4 } : {}) },
+  coverage: [{ key: "MLPS", label: "等保 2.0", rate: 92, controls: 5, clauses: 40 }, { key: "ISO", label: "ISO 27001", rate: 78, controls: 4, clauses: 20 }],
+  types: [{ label: "依据原文", n: 20 }, { label: "行业参考要点", n: 2 }],
+  growth: [{ date: "2026-09-08", n: 10 }, { date: "2026-12-07", n: 30 }],
+  options: { products: [{ code: "SOC", name: "SOC 评估" }], industries: ["银行"], regions: { CN: "中国大陆" } },
+});
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: {
+    kbPanorama: async (q) => { calls.push(q); return PANO(roles.some((r) => r !== "consultant")); },
+    kbPanoramaDomain: async () => ({ key: "MON", name: "安全监测与运营", items: 25, checkpoints: 9, products: ["SOC"],
+      controls: [{ id: "SOC.MET.05", name: "告警分级与研判", products: ["SOC", "IRE"], checkpoints: 3, citations: 12,
+        clauses: { MLPS: ["8.1.5.4"], ISO: ["A.8.16"], CSF: [] }, cells: { 外部公共: 3, 公司方法: 2, 公司实践: 1, 行业参考: 0 } }] }),
+    kbPanoramaControl: async () => ({ id: "SOC.MET.05", name: "告警分级与研判", domain: "MON", total: 1,
+      checkpoints: [{ id: "SOC.MET.05.a", objective: "分级标准已书面化" }],
+      items: [{ doc_id: "KB-000001", title: "虚拟告警分级锚定", layer: "公司方法", level: "公司实践", version: 3, review_date: "2027-06-01", citations: 4 }] }),
+    kbPanoramaFind: async () => ({ hits: [{ kind: "clause", control: "SOC.MET.05", name: "告警分级与研判", domain: "MON", label: "GB/T 22239 8.1.5.4" }] }),
+  },
+}));
+vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => ({ status: "ok", user: { username: "u1", roles } }) }));
+const { default: KbPanorama } = await import("./KbPanorama.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; roles = ["consultant"]; calls.length = 0; });
+const render = async (url = "/kb/panorama") => {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[url]}><KbPanorama /></MemoryRouter>); });
+};
+const clickText = async (sel, text) => {
+  const b = [...el.querySelectorAll(sel)].find((x) => x.textContent.includes(text));
+  await act(async () => { b.click(); });
+};
+
+test("顾问：12 域 × 4 层矩阵、行业参考列提示、无未挂载数、每行“→ 看缺口”到健康总览、无 v4 禁用词与测评认证结论字样", async () => {
+  await render();
+  const heads = [...el.querySelectorAll("table[aria-label='知识全景矩阵'] thead th")].map((t) => t.textContent);
+  for (const l of LAYERS) expect(heads.some((h) => h.includes(l))).toBe(true);
+  expect(el.textContent).toContain("只提示，不作依据");
+  expect(el.textContent).toContain("治理与战略");
+  expect(el.textContent).not.toContain("未挂");
+  expect(el.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够/);
+  expect([...el.querySelectorAll("a")].filter((x) => x.textContent.includes("→ 看缺口")).length).toBe(2);   // 每个域一行一个
+  expect(el.textContent).toContain("等保 2.0");
+  expect(el.textContent).toContain("现状");
+  expect(el.textContent).toContain("对照某日");
+  expect(el.textContent).not.toContain("基线");
+  for (const w of FORBIDDEN_WORDS) expect(el.textContent).not.toContain(w);
+  expect(calls[0]).toBe("view=ontology");
+});
+
+test("负责人：看到未挂载数与“→ 看缺口”跳健康总览（A138 缺口与补齐做好后改指缺口页）", async () => {
+  roles = ["project_lead"];
+  await render();
+  expect(el.textContent).toContain("未挂 4");
+  const a = [...el.querySelectorAll("a")].find((x) => x.textContent.includes("看缺口"));
+  expect(a.getAttribute("href")).toBe("/kb/health");
+});
+
+test("下钻：点域进控制项，点控制项见检查点与条目标题（不含正文）", async () => {
+  await render();
+  await clickText("tbody tr", "安全监测与运营");
+  expect(el.textContent).toContain("SOC.MET.05");
+  expect(el.textContent).toContain("8.1.5.4");
+  await clickText("tbody tr", "告警分级与研判");
+  expect(el.textContent).toContain("分级标准已书面化");
+  expect(el.textContent).toContain("KB-000001");
+  expect(el.textContent).toContain("虚拟告警分级锚定");
+});
+
+test("对照某日：切换后请求带 as_of；反查按条款号找到控制项", async () => {
+  await render();
+  await clickText("[role=tab]", "对照某日");
+  const input = el.querySelector("input[type=date]");
+  await act(async () => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    set.call(input, "2026-11-01");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(calls.at(-1)).toContain("as_of=2026-11-01");
+  const q = el.querySelector("input[type=search]");
+  await act(async () => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    set.call(q, "8.1.5.4");
+    q.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { q.form.requestSubmit(); });
+  expect(el.textContent).toContain("GB/T 22239 8.1.5.4");
+});

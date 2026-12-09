@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { CLOSE_STEPS, DM_TABS, LEGACY, locate, MANAGE, manageOf, NODES, nodesOf, stepLights, stepName, worst } from "./navTree.js";
+
+const PANO = { columns: [{ id: "s0", status: "done" }, { id: "s1", status: "cur" }, { id: "s2", status: "next" }, { id: "s3" }, { id: "s4" }] };
+
+test("工序树：标准档 6 节点 18 子项，子项名 ≤5 字（v4“方案与制度”），路由段不重复；轻量 4 节点、深度多月度例会与验证", () => {
+  const std = NODES.std;
+  assert.deepEqual(std.map((n) => n[1]), ["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
+  const kids = std.flatMap((n) => n[2]);
+  assert.equal(kids.length, 18);
+  assert.ok(kids.every(([, name]) => [...name].length <= 5));
+  assert.equal(kids.find(([k]) => k === "n4-plan")[1], "方案与制度");
+  assert.equal(new Set(kids.map((k) => k[0])).size, kids.length);
+  assert.deepEqual(NODES.lite.map((n) => n[0]), ["n0", "n1", "n2", "n5"]);
+  assert.ok(NODES.deep.some((n) => n[1] === "月度例会"));
+  assert.deepEqual(NODES.deep[2][2].map((k) => k[1]), ["准备", "现场", "验证", "回收"]);
+  assert.equal(nodesOf(undefined), NODES.std);
+  assert.deepEqual(MANAGE.map((m) => m[1]), ["交付管理", "交付设置"]);   // 示意 54 v4：项目管理只两项
+  assert.deepEqual(DM_TABS.map((m) => m[1]), ["交付件", "计划与人日", "变更", "异常处理"]);
+  assert.deepEqual(CLOSE_STEPS.map((m) => m[1]), ["验收", "复盘", "归档", "处置"]);   // 收尾顺序：处置最后
+});
+
+test("灯：立项已完成；已过关口完成、当前关口进行、有待办等我、未到未就绪", () => {
+  const l = stepLights({ code: "BANK-A" }, PANO, [{ seg: "input" }, { seg: "analysis" }]);
+  assert.equal(l["p0-contract"], "ok");
+  assert.equal(l["n1-meet"], "ok");
+  assert.equal(l["n2-run"], "b");
+  assert.equal(l["n2-prep"], "y");
+  assert.equal(l["n3-facts"], "y");
+  assert.equal(l["n3-report"], "g");
+  assert.equal(stepLights(null, null, null)["p0-contract"], "g");
+  assert.equal(stepLights({}, PANO, [{ seg: "requirements" }])["n1-meet"], "y");   // 关口已过但还有我的待办：先亮等我
+});
+
+test("节点灯取最要紧的子项；全未就绪为未就绪", () => {
+  assert.equal(worst(["ok", "b", "y"]), "y");
+  assert.equal(worst(["ok", "g"]), "g");   // 同示意 47：已完成 + 未就绪 = 节点还没完
+  assert.equal(worst(["g", "g"]), "g");
+  assert.equal(worst(["b", "r"]), "r");
+});
+
+test("定位：新路由、旧路由、交付件工作台都落到对应节点或项目管理", () => {
+  assert.deepEqual(locate("/project/BANK-A/n2-run"), { seg: "n2-run", node: "n2" });
+  assert.deepEqual(locate("/project/BANK-A/requirements"), { seg: "n1-meet", node: "n1" });
+  assert.deepEqual(locate("/project/BANK-A/deliverables/D4"), { seg: "docs", node: "" });
+  assert.deepEqual(locate("/project/BANK-A"), { seg: "", node: "" });
+  assert.equal(LEGACY.pm, "plan");
+});
+
+test("页面标签：节点 › 子项、交付管理 › 页签、交付设置；不出现节点编号", () => {
+  assert.equal(stepName("n3-facts"), "中期汇报 › 事实");
+  assert.equal(stepName("plan"), "交付管理 › 计划与人日");
+  assert.equal(stepName("exc"), "交付管理 › 异常处理");
+  assert.equal(stepName("settings"), "交付设置");
+  for (const d of ["lite", "std", "deep"]) for (const [, , kids] of NODES[d]) for (const [seg] of kids) assert.doesNotMatch(stepName(seg, d), /[①-⑳]|D\d|n\d/);
+  assert.equal(stepName("n1-meet", "std", " · "), "启动会 · 会议");
+  assert.equal(stepName("nope"), "");
+});
+
+test("项目管理归属：交付件、计划、变更、异常都亮“交付管理”，设置亮“交付设置”", () => {
+  for (const s of ["docs", "plan", "change", "exc"]) assert.equal(manageOf(s), "docs");
+  assert.equal(manageOf("settings"), "settings");
+  assert.equal(manageOf("n2-run"), "");
+});
+
+test("吸收 PR 929 交付件状态推导：全签完成、阻断、待签署等我、起草中进行、关口已过未签进行、产品没有为本项目不做", () => {
+  const dl = (code, status) => ({ code, status });
+  const p = { deliverables: [dl("D1", "signed"), dl("D2", "review"), dl("D3", "drafting"), dl("D4", "drafting"), dl("D5", "signed"), dl("D6", "signed"), dl("D7", "drafting")] };
+  const pano = { columns: [{ status: "done" }, { status: "done" }, { status: "cur" }, {}, {}], nodes: [{ type: "deliverable", id: "deliv:D4", status: "blk" }] };
+  const l = stepLights(p, pano, []);
+  assert.equal(l["n1-mat"], "ok");      // D1 已签
+  assert.equal(l["n2-prep"], "y");      // D2 待签署
+  assert.equal(l["n3-facts"], "b");     // D3 起草中
+  assert.equal(l["n3-report"], "r");    // D4 全景阻断
+  assert.equal(l["n4-plan"], "b");      // D5/D6 签了、D7 起草中
+  assert.equal(l["n5-slides"], "x");    // 产品没有 D8：本项目不做
+  const passed = stepLights({ deliverables: [dl("D1", "drafting")] }, { columns: [{ status: "done" }, { status: "cur" }] }, []);
+  assert.equal(passed["n1-mat"], "b");  // 关口已过但没签：进行
+  assert.equal(stepLights({ deliverables: [dl("D2", "drafting")], code: "X" }, PANO, [{ seg: "input" }])["n2-prep"], "y");   // 有我的待办仍先等我
+  assert.equal(worst(["x", "x"]), "x");
+  assert.equal(worst(["ok", "x"]), "ok");   // 不做的子项不拖节点灯
+});

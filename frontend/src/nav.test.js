@@ -44,12 +44,14 @@ test("A139 账户区菜单按角色：人人个人设置；负责人加规则与
   assert.equal(accountItems(u("consultant")).at(0).to, "/settings");
 });
 
-test("A139 面包屑：我的项目 / 项目 / 当前页，每段可点", () => {
+test("A139/A127 面包屑：我的项目 / 项目 / 当前页（驾驶舱、节点 › 子项、交付管理），每段可点，不显示内部编号", () => {
   assert.deepEqual(crumbs("/project/BANK-A"), [
     { label: "我的项目", to: "/projects" }, { label: "BANK-A", to: "/project/BANK-A", project: true }, { label: "驾驶舱", to: "/project/BANK-A" }]);
+  assert.deepEqual(crumbs("/project/BANK-A/n2-run").at(-1), { label: "现场访谈 › 现场", to: "/project/BANK-A/n2-run" });
+  assert.equal(crumbs("/project/BANK-A/settings").at(-1).label, "交付设置");
   assert.deepEqual(crumbs("/project/BANK-A/analysis").at(-1), { label: "分析", to: "/project/BANK-A/analysis" });
   assert.deepEqual(crumbs("/project/BANK-A/deliverables/D4").slice(2), [
-    { label: "输出", to: "/project/BANK-A/output" }, { label: "D4", to: "/project/BANK-A/deliverables/D4" }]);
+    { label: "交付管理 › 交付件", to: "/project/BANK-A/docs" }, { label: "差距分析报告", to: "/project/BANK-A/deliverables/D4" }]);
   assert.deepEqual(crumbs("/chat/GRID-B").at(-1), { label: "顾问对话", to: "/chat/GRID-B" });
   assert.deepEqual(crumbs("/my-tasks"), []);
 });

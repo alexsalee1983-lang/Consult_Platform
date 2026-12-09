@@ -4,6 +4,8 @@ import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
+import AskNowDrawer from "../components/AskNowDrawer.jsx";
+import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, filterTasks, findFocus, fromTasks, GROUPS, layerSections, startTask, taskKey,
   toggleFilter } from "../tasks/view.js";
@@ -87,6 +89,61 @@ function TradeDrawer({ t, onClose, onDone }) {
   );
 }
 
+// 六期 B49④ 萃取访谈：只进“我的任务”，不新增页面。看 Agent 备的提纲；专家（或受访人）访谈后贴转写稿；
+// 受访人确认后才拆条目进审核，不认可退回。贡献者看得到自己贡献的条目数。
+function InterviewDrawer({ id, onClose, onDone }) {
+  const [iv, setIv] = useState(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.interview(id).then(setIv).catch((e) => setErr(e.message)); }, [id]);
+  const run = async (fn) => {
+    setBusy(true);
+    setErr("");
+    try {
+      await fn();
+      onClose();
+      onDone();
+    } catch (e) {
+      setErr(e.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Drawer title="萃取访谈" onClose={onClose}>
+      {!iv ? <div className="sub">{err || <Loading inline />}</div> : <>
+        <div>{iv.topic}</div>
+        <div className="sub">产品 {iv.product} · 预约 {iv.scheduled_on || "—"} · 受访人 {iv.interviewee} · 知识专家 {iv.expert}</div>
+        <div className="cap mt12">访谈提纲（{iv.outline_by === "agent" ? "Agent 已备" : "通用模板"}）</div>
+        <pre className="sub prew">{iv.outline}</pre>
+        {iv.status === "scheduled" && <>
+          <div className="cap mt12">转写稿</div>
+          <textarea className="inp w100" rows={8} aria-label="转写稿" maxLength={20000} value={text}
+            placeholder="贴访谈转写稿（勿写客户名称、项目代号和客户原文；会先过机密级检测）"
+            onChange={(e) => setText(e.target.value)} />
+          <div className="mt8">
+            <button className="btnp sm" disabled={busy || !text.trim()}
+              onClick={() => run(() => api.interviewTranscript(id, text.trim()))}>上传转写稿</button>
+          </div>
+          <div className="sub">上传后由受访人确认，确认后才自动拆成候选条目进审核。</div>
+        </>}
+        {iv.status === "transcribed" && iv.role === "interviewee" && <>
+          <div className="cap mt12">待你确认的转写稿</div>
+          <pre className="sub prew">{iv.transcript}</pre>
+          <div className="row g6 mt8">
+            <button className="btnp sm" disabled={busy} onClick={() => run(() => api.extractionInterviewConfirm(id))}>确认，拆条目进审核</button>
+            <button className="btn sm" disabled={busy} onClick={() => run(() => api.interviewReturn(id))}>退回重传</button>
+          </div>
+        </>}
+        <div className="sub mt12" aria-label="我的贡献">
+          你已贡献 <b className="mono">{iv.contributed?.items || 0}</b> 条经验（访谈 {iv.contributed?.interviews || 0}、萃取题 {iv.contributed?.answers || 0}）
+        </div>
+      </>}
+      {err && iv && <div className="err" role="alert">{err}</div>}
+    </Drawer>
+  );
+}
+
 // 六期 A173（54-v4 我的任务›专家抽检卡）：知识运营按规则抽样派给专家，抽检卡就地弹框逐条通过 / 不通过；
 // 不通过必填理由（后端同口径至少 5 个字），退回起草并计入抽检不通过率。对照原件仍可去审批队列“抽检”页签。
 const REASON_MIN = 5;
@@ -162,7 +219,7 @@ function SpotDrawer({ t, onClose, onDone }) {
   );
 }
 
-function TaskRow({ t, kindName, onReturned, onTrade, onSpot, hl }) {
+function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onInterview, onAsk, onExtract, hl }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -206,6 +263,9 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, hl }) {
           {t.kind === "capacity_trade"
             ? <button className="btn sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
             : t.kind === "sample" ? <button className="btn sm" onClick={() => onSpot(t)}>{t.action || "去抽检"}</button>
+            : t.kind === "interview" ? <button className="btn sm" onClick={() => onInterview(t)}>{t.action || "去处理"}</button>
+            : t.kind === "ask_now" ? <button className="btn sm" onClick={() => onAsk(t)}>{t.action || "去回答"}</button>
+            : t.kind === "extraction" ? <button className="btn sm" onClick={() => onExtract(t)}>{t.action || "去回答"}</button>
             : t.link ? <Link className="btn sm" to={fromTasks(t.link)} onClick={() => startTask(t)}>{t.action || "去处理"}</Link> : null}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
@@ -339,6 +399,9 @@ export default function MyTasks() {
   const [where, setWhere] = useState(null);       // F10：focus 的卡不在本人清单里时，在谁那里
   const scrolled = useRef("");
   const [tradeId, setTradeId] = useState(() => Number(params.get("trade")) || 0);
+  const [interviewId, setInterviewId] = useState(() => Number(params.get("interview")) || 0);
+  const [askId, setAskId] = useState(() => Number(params.get("ask")) || 0);
+  const [extractId, setExtractId] = useState(() => Number(params.get("extraction")) || 0);   // #923：萃取页并入抽屉
   const [spot, setSpot] = useState(null);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
@@ -373,7 +436,8 @@ export default function MyTasks() {
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
     <ul className="lst">{rows.map((t) => <TaskRow key={taskKey(t)} t={t} kindName={name(t.kind)} onReturned={load} hl={t === hit}
-      onTrade={(x) => setTradeId(x.ref_id)} onSpot={setSpot} />)}</ul>
+      onTrade={(x) => setTradeId(x.ref_id)} onSpot={setSpot} onInterview={(x) => setInterviewId(x.ref_id)} onAsk={(x) => setAskId(x.ref_id)}
+      onExtract={(x) => setExtractId(x.ref_id)} />)}</ul>
   );
   return (
     <div className="col g12">
@@ -466,6 +530,9 @@ export default function MyTasks() {
       </div>}
       </div>}
       {trade && <TradeDrawer t={trade} onClose={() => setTradeId(0)} onDone={load} />}
+      {askId > 0 && <AskNowDrawer id={askId} onClose={() => setAskId(0)} onDone={load} />}
+      {extractId > 0 && <ExtractionDrawer id={extractId} onClose={() => setExtractId(0)} onDone={load} />}
+      {interviewId > 0 && <InterviewDrawer id={interviewId} onClose={() => setInterviewId(0)} onDone={load} />}
       {spot && <SpotDrawer t={spot} onClose={() => setSpot(null)} onDone={load} />}
     </div>
   );

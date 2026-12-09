@@ -40,7 +40,7 @@ test("五块都出：关口预测时间线、周报可改可导出、催收逾�
   expect(c.textContent).toContain("已避开客户不可用时段 2027-01-25～2027-01-31");
   expect(c.textContent).toContain("催收对象：张工（虚拟）");
   expect(c.textContent).toContain("已逾期");
-  expect(c.querySelector("a[href='/project/BANK-A/requirements']")).toBeTruthy();
+  expect(c.querySelector("a[href='/project/BANK-A/n1-meet']")).toBeTruthy();
   const ta = c.querySelector("textarea[aria-label='周报正文']");
   expect(ta.value).toContain("本周进展");
   const b = [...c.querySelectorAll("button")].find((x) => x.textContent.startsWith("审好了"));

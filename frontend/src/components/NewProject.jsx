@@ -62,7 +62,7 @@ export default function NewProject({ onClose }) {
         try { await api.uploadBasis(p.code, basis.file, basis.kind, basis.presales); } catch { /* 上传失败在输入页重传或手填 */ }
       }
       onClose?.();
-      if (self) nav(`/project/${encodeURIComponent(p.code)}/input?new=1`);
+      if (self) nav(`/project/${encodeURIComponent(p.code)}/n2-prep?new=1`);
     } catch (e) {
       setError(e.message);
     } finally {

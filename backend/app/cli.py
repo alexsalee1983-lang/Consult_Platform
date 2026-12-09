@@ -376,6 +376,15 @@ def kb_recheck_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_auto_renew(args: argparse.Namespace) -> int:
+    """立即执行一次到期续期扫描（六期 B81，worker 每天自动执行）。"""
+    from .kb import auto_renew
+    with SessionLocal() as db:
+        out = auto_renew.scan(db)
+    print(f"续期 {len(out['renewed'])} 条，转复核 {len(out['flagged'])} 条，等 Agent 复查 {len(out['waiting'])} 条")
+    return 0
+
+
 def kb_candidate_promote(args: argparse.Namespace) -> int:
     """候选影子期晋级（三期 B24①，worker 每天自动执行）：满 KB_CANDIDATE_DAYS 天且抽检没判不通过的候选转为已发布，
     抽检不通过的退回人工审核。--dry-run 只列出、不改。"""
@@ -1239,6 +1248,15 @@ def silent_mining(args: argparse.Namespace) -> int:
     return 0
 
 
+def interview_plan(args: argparse.Namespace) -> int:
+    """萃取访谈排期一轮（六期 B49，每月一次）：每产品最多 1 次，选题、选人、备提纲；只打印计数。"""
+    from .project import interview as iv
+    with SessionLocal() as db:
+        r = iv.plan_month(db, actor="cli")
+    print("萃取访谈：" + "，".join(f"{k}={v}" for k, v in r.items()) + ("" if iv.enabled() else "（开关未开）"))
+    return 0
+
+
 def survey_import(args: argparse.Namespace) -> int:
     """调研题库导入（四期 E2①）：整批校验后按题号增改；只打印计数。"""
     from pathlib import Path
@@ -1679,6 +1697,7 @@ def main(argv: list[str] | None = None) -> int:
     ip.add_argument("--dry-run", action="store_true", help="只列出将清理的份数，不删除")
     ip.set_defaults(func=kb_intake_purge)
     sub.add_parser("kb-recheck-scan", help="立即扫描交付件里的知识引用，标记使用反馈待复查（worker 每天自动执行）")         .set_defaults(func=kb_recheck_scan)
+    sub.add_parser("kb-auto-renew", help="立即扫描有效期到期的知识条目：无异常自动续期，有异常转复核（worker 每天自动执行）").set_defaults(func=kb_auto_renew)
     sub.add_parser("deletion-scan", help="立即扫描到期项目并发起删除申请（worker 每小时自动执行）")         .set_defaults(func=deletion_scan)
     dr = sub.add_parser("deletion-report", help="未完成的删除申请（--all 含已删除、已撤销）")
     dr.add_argument("--all", action="store_true")
@@ -1768,6 +1787,8 @@ def main(argv: list[str] | None = None) -> int:
     ew.set_defaults(func=extraction_week)
     sm = sub.add_parser("silent-mining", help="工作痕迹静默萃取一轮（五期 B46，每月一次）：候选做法派给知识专家一键认可")
     sm.set_defaults(func=silent_mining)
+    ivp = sub.add_parser("interview-plan", help="萃取访谈排期一轮（六期 B49，每月一次）：每产品最多 1 次，预约进“我的任务”")
+    ivp.set_defaults(func=interview_plan)
     si = sub.add_parser("survey-import", help="导入调研题库文件（四期 E2①，E1 题库格式 YAML，可多个）")
     si.add_argument("files", nargs="+")
     si.set_defaults(func=survey_import)

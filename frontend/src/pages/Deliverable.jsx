@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { Loading } from "../components/common.jsx";
+import { LoadFail, Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import AssistPanel from "../components/AssistPanel.jsx";
 import KbSidebar from "../components/KbSidebar.jsx";
@@ -15,7 +15,7 @@ import D3Facts from "../components/D3Facts.jsx";   // 五期 A60
 import PlanRoadmap from "../components/PlanRoadmap.jsx";   // 六期 A115
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
-import { sectionMark } from "../kbWritable.js";
+import { sectionMark, tocDot } from "../kbWritable.js";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import StrictBasis from "../components/StrictBasis.jsx";   // 五期 A70
 import DeliverableForm, { StartChoices } from "../components/DeliverableForm.jsx";
@@ -55,7 +55,7 @@ function fmt(t) {
   return t ? new Date(t).toLocaleString("zh-CN", { hour12: false }).replace(/:\d{2}$/, "") : "";
 }
 
-export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, onContract, docClass = true }) {
+export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, onContract, docClass = true, kbw = null }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -97,17 +97,22 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
         </>
       ) : (
         <ul className="toc">
-          {d.sections.map((s) => (
+          {d.sections.map((s) => {
+            const dot = tocDot(kbw, s.seq);   // 六期 B48①：每章一个知识小点（可写 / 勉强 / 不能写 / 灰 = 需求未定义）
+            return (
             <li key={s.seq}>
               <button className={s.seq === seq ? "on" : undefined} onClick={() => onPick(s.seq)}>
                 <span className="mono sub">{s.seq}</span>
+                {dot && <i role="img" aria-label={dot.title} title={dot.title}
+                  className={`toc-dot ${dot.cls}`} />}
                 <span className="t">{s.title}</span>
                 {s.current_version === 0 ? <span className="chip c-n">无正文</span>
                   : s.stale ? <span className="chip c-a">需更新</span>
                   : s.human_final && docClass ? <span className="chip c-n">人工定稿</span> : null}
               </button>
             </li>
-          ))}
+            );
+          })}
           {d.sections.length === 0 && <li><EmptyState title="还没有大纲">点上方“写大纲”，或按表单、按合同生成。</EmptyState></li>}
         </ul>
       )}
@@ -507,6 +512,11 @@ export default function Deliverable({ code, dcode }) {
   const [rv, setRv] = useState(null);           // A26 一键修订状态
   const [cards, setCards] = useState([]);
   const [members, setMembers] = useState([]);
+  const [membersBad, setMembersBad] = useState(false);   // 六期 A157（CS27）：成员取不到不当成“非项目经理”，提示重试
+  const loadMembers = useCallback(() => {
+    setMembersBad(false);
+    api.members(code).then(setMembers).catch(() => setMembersBad(true));
+  }, [code]);
   const [seq, setSeq] = useState(1);
   const [error, setError] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -521,6 +531,9 @@ export default function Deliverable({ code, dcode }) {
   const [tab, setTab] = useState(0);                 // A55 预览页签（按产品配置组件）
   const [intentTick, setIntentTick] = useState(0);  // A35 保存后识别改动意图
   const wrInput = useRef(null);
+  const [kbw, setKbw] = useState(null);             // B48① 目录每章知识小点（A90 kb-writable）
+  const rev = d?.revision;
+  useEffect(() => { api.kbWritable(code, dcode).then(setKbw).catch(() => setKbw(null)); }, [code, dcode, rev]);
 
   const loadForm = useCallback(() => {
     api.deliverableForm(code, dcode).then(setForm).catch(() => setForm(null));
@@ -545,9 +558,9 @@ export default function Deliverable({ code, dcode }) {
     setD(null); setSo(null); setRv(null); setSeq(1); setTab(0); setNotice(""); setForm(null); setFormOpen(false); setContractFile(null);
     loadForm();
     api.project(code).then(setP).catch(setError);
-    api.members(code).then(setMembers).catch(() => setMembers([]));
+    loadMembers();
     load();
-  }, [code, dcode, load, loadForm]);
+  }, [code, dcode, load, loadForm, loadMembers]);
 
   // 评审、修订、刷新在后台跑：进行中时每 3 秒刷新一次（过程不上页面，只为结果出来后“现在要你做”及时更新）
   const active = (so?.latest_review && ["queued", "running"].includes(so.latest_review.status)) || ["queued", "running"].includes(rv?.status)
@@ -625,6 +638,7 @@ export default function Deliverable({ code, dcode }) {
           </>
         )}
       </PageHeader>
+      {membersBad && <LoadFail what="项目成员（影响签署、退回等按钮）" onRetry={loadMembers} />}
       {notice && <div className={/^(导出|传回)失败/.test(notice) ? "err" : "sub"} role="status">{notice}</div>}
       {submitted && so.status === "review" && (() => {
         const next = p.deliverables.find((x) => x.code !== dcode && x.status === "not_started");
@@ -667,7 +681,7 @@ export default function Deliverable({ code, dcode }) {
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} strict={strict} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
           {ask > 0 && profile}
-          <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass}
+          <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass} kbw={kbw}
             form={formOpen ? null : form} onForm={() => { setContractFile(null); setFormOpen(true); }}
             onContract={strict ? null : (f) => { setContractFile(f); setFormOpen(true); }}
             onOutline={async (titles) => { await api.putOutline(code, dcode, titles); await load(); }} />

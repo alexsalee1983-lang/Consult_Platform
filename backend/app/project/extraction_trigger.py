@@ -249,7 +249,7 @@ def run_week(db: Session, now: datetime | None = None, *, actor: str = "platform
 
 
 def question_text(q: ExtractionQuestion) -> str:
-    if q.signal.startswith("silent_"):
+    if _has_candidate(q.signal):
         from . import silent_mining
         return silent_mining.question_text(q)
     if q.signal == "knowledge_gap":
@@ -285,15 +285,19 @@ def _view(q: ExtractionQuestion) -> dict:
 
 
 def _signal_name(signal: str) -> str:
-    if signal.startswith("silent_"):                 # 五期 B46 静默萃取五类（app/project/silent_mining.py）
+    if _has_candidate(signal):                       # 五期 B46 静默萃取五类、六期 B49 当下一问（silent_mining）
         from . import silent_mining
-        return silent_mining.NAMES.get(signal, signal)
+        return silent_mining.name(signal)
     return SIGNAL_NAMES.get(signal, signal)
+
+
+def _has_candidate(signal: str) -> bool:
+    return signal.startswith("silent_") or signal == "ask_now"
 
 
 def _candidate(q: ExtractionQuestion) -> str:
     """五期 B46：静默萃取题带候选做法（专家可一键认可），其他题为空。"""
-    if not q.signal.startswith("silent_"):
+    if not _has_candidate(q.signal):
         return ""
     from . import silent_mining
     return silent_mining.candidate(q)

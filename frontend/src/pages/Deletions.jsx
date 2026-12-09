@@ -4,6 +4,7 @@ import { notifyTodos } from "../cockpit/view.js";
 import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK, TIER } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
+import { blockedReason, can } from "../allowed.js";
 import { fmtDate } from "../components/kb.jsx";
 
 const FILTERS = [["open", "待处理"], ["done", "已删除"], ["cancelled", "已撤销"], ["all", "全部"]];
@@ -116,11 +117,13 @@ function Detail({ id, onChange, readOnly }) {
           <DeclareInputs code={d.project_code} value={typed} setValue={setTyped} declared={declared} setDeclared={setDeclared}
             text="本人已核对删除清单，确认按告知书承诺删除并对此负责" />
           <div className="row">
-            <button className="btnp" disabled={busy || !flowback || !refsOk || !declared || typed.trim() !== d.project_code}
+            <button className="btnp" disabled={busy || !flowback || !refsOk || !declared || typed.trim() !== d.project_code || !can(d, "confirm")}
+              title={blockedReason(d, "confirm")}
               onClick={() => act(() => api.confirmDeletion(d.id, flowback, flowback === "done" ? refList : [], typed.trim(), declared))}>
               终确认删除
             </button>
           </div>
+          {!can(d, "confirm") && <div className="sub" role="note">{blockedReason(d, "confirm")}</div>}
           {d.kind !== "expiry" && (
             <div className="row">
               <input aria-label="撤销理由" className="inp f1" maxLength={200} value={reason}
