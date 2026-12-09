@@ -201,7 +201,6 @@ export const api = {
   kickoffPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/kickoff-pack`),
   kickoffPackExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/export`),
   kickoffPackFile: (code, item) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/${encodeURIComponent(item)}`),
-  minutes: (code) => request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`),
   // 五期 A73 需求页后端：变更单（项目经理 confirm / agreement_signed / reject）、决定记录、修订指令四路
   changeOrders: (code) => request(`/api/projects/${encodeURIComponent(code)}/change-orders`),
   decideChangeOrder: (code, id, decision, comment = "") =>

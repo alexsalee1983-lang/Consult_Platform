@@ -45,7 +45,7 @@ test("去老代码⑥第二批（issue 924）：四期需求页已删，启动�
   const pages = await import("./pages/ProjectPages.jsx");
   expect(pages.RequirementsPage).toBeUndefined();
   expect(pages.reqStages).toBeUndefined();
-  for (const k of ["contractCheck", "clarifyDocx", "importMinutes"]) expect(api[k], k).toBeUndefined();
+  for (const k of ["contractCheck", "clarifyDocx", "importMinutes", "minutes"]) expect(api[k], k).toBeUndefined();
   const app = readFileSync(here("./App.jsx"), "utf8");
   expect(app).toMatch(/"n1-meet": Meeting,/);
   expect(readFileSync(here("./pages/Delivery.jsx"), "utf8")).toContain("<ScopeAsks");
