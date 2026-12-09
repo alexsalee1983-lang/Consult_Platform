@@ -571,6 +571,7 @@ MATRIX = [
     (("POST", "/api/kb/health/discovery/proposals/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/discovery/changes/1/approve", {"reason": "合并到上一槽位"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/link-pool", None),         (403, 403, 403, 403, 403)),   # 六期 B64：知识管理员、知识专家
+    (("GET", "/api/kb/gaps/board", None),               (403, 403, 403, 403, 403)),   # 六期 A138：业务负责人、知识管理员、知识专家
     (("POST", "/api/kb/health/link-pool/cards/1", {"decision": "dismiss"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/link-pool/items/1", {"control_ids": ["X"]}), (403, 403, 403, 403, 403)),   # #911：知识管理员、知识专家
     (("GET", "/api/kb/signoff", None),                  (403, 403, 403, 403, 403)),   # #857：知识管理员、知识专家

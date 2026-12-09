@@ -1,0 +1,131 @@
+// 六期 A138（#990）缺口与补齐页：顶部四数、流向、可写率虚线、卡在人身上清单（解锁说明、去处理）、按格只显示该格、
+// 类别筛选（待挂载池 / 本体变更 / 知识审批）、旧入口 ?pool=1 改道、专家默认“与我相关”、顾问与项目经理不看。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+const stub = {};
+let roles = ["project_lead"];
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+}));
+vi.mock("../auth.jsx", async (orig) => ({
+  ...(await orig()),
+  useAuth: () => ({ status: "ok", user: { username: "u1", roles } }),
+}));
+
+const { default: KbGaps, trendGeometry, unlockText } = await import("./KbGaps.jsx");
+const { default: KbHealth } = await import("./KbHealth.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+async function render(node, path = "/kb/gaps") {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>); });
+  return el;
+}
+afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; roles = ["project_lead"]; });
+
+const ROWS = [
+  { id: 1, key: "slot:SOC:x", need: "条目", layer: "实践", what: ["SOC.IR.03.01"], cell: "SOC:IRM", fix: "萃取题", who: "vx_a",
+    waited_days: 9, demand: 2, need_by: "2026-12-20", chapters: 1, remaining: 1, sort: 6 },
+  { id: 2, key: "GB/T 0000", need: "标准", layer: "依据", what: [], cell: "SOC:GOV", fix: "来源确认", who: "知识管理员",
+    waited_days: 2, demand: 0, need_by: null, chapters: 2, remaining: 0, sort: 2 },
+];
+const BOARD = {
+  filter: {}, kpis: { open: 7, human: 2, done_week: 3, avg_days: 4.2 },
+  flow: { pool: 7, agent: 4, collecting: 3, other: 1, human: 2, review: 1, done_week: 3 },
+  rows: ROWS, options: { products: ["IRE", "SOC"], industries: ["银行"], regions: ["中国大陆"] },
+  trend: { points: [{ date: "2026-11-27", rate: 52 }, { date: "2026-12-08", rate: 58 }], eta: "2 月中旬～2 月下旬", target: 70 },
+};
+
+function Where() {
+  const l = useLocation();
+  return <div aria-label="当前地址">{decodeURIComponent(l.pathname + l.search)}</div>;
+}
+
+test("顶部四数、流向、虚线预计与卡在人身上清单", async () => {
+  const board = vi.fn(() => Promise.resolve(BOARD));
+  Object.assign(stub, { kbGapBoard: board });
+  const c = await render(<KbGaps />);
+  const k = c.querySelector('[aria-label="缺口四数"]').textContent;
+  expect(k).toContain("7未补缺口");
+  expect(k).toContain("2卡在人身上");
+  expect(k).toContain("3本周补齐");
+  expect(k).toContain("4.2 天平均补齐时长");
+  expect(c.querySelector('[aria-label="缺口流向"]').textContent).toContain("Agent 自动补");
+  expect(c.querySelector('[data-testid="eta-line"]')).not.toBeNull();
+  expect(c.textContent).toContain("预计 2 月中旬～2 月下旬 达标");
+  const t = c.querySelector('[aria-label="卡在人身上"]').textContent;
+  expect(t).toContain("离解锁还差 1 项");
+  expect(t).toContain("补完解锁 2 章");
+  expect(t).toContain("9 天 逾期");
+  expect(c.querySelector('[aria-label="卡在人身上"] a').getAttribute("href")).toBe("/my-tasks");
+  expect(board).toHaveBeenCalledWith({});                       // 默认全部产品
+  expect(c.querySelector('select[aria-label="产品"]').value).toBe("");
+  expect(c.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够|D[1-8]/);
+});
+
+test("健康总览点格进来只显示该格，筛选整页联动", async () => {
+  const board = vi.fn(() => Promise.resolve({ ...BOARD, rows: [ROWS[1]] }));
+  Object.assign(stub, { kbGapBoard: board });
+  const c = await render(<KbGaps />, "/kb/gaps?industry=银行&cell=SOC:GOV");
+  expect(board).toHaveBeenCalledWith({ industry: "银行", cell: "SOC:GOV" });
+  expect(c.textContent).toContain("SOC × GOV 未关闭、卡在人身上的 1 个");
+  expect(c.textContent).toContain("只看 SOC × GOV");
+});
+
+test("类别：知识审批只留来源确认、手动下载；待挂载池与本体变更取池接口", async () => {
+  roles = ["knowledge_admin"];
+  const pool = vi.fn(() => Promise.resolve({ pool: { count: 1, oldest: "2026-11-20T00:00:00" },
+    entries: [{ version_id: 9, doc_id: "KB-1", product: "SOC", title: "值班交接要求", candidates: ["SOC.OPS.02"] }],
+    cards: [{ ref_id: 5, title: "本体变更：SOC.IR.03 下新增检查点（3 条待挂）", reason: "3 条挂不上", mapping: [], titles: [] }] }));
+  Object.assign(stub, { kbGapBoard: () => Promise.resolve(BOARD), kbLinkPool: pool });
+  let c = await render(<KbGaps />, "/kb/gaps?kind=rev");
+  expect(c.textContent).toContain("知识审批 1 个");
+  expect(c.querySelector('[aria-label="卡在人身上"]').textContent).not.toContain("萃取题");
+  act(() => root.unmount()); el.remove();
+  c = await render(<KbGaps />, "/kb/gaps?kind=pool");
+  expect(c.querySelector('[aria-label="待挂载池"]').textContent).toContain("值班交接要求");
+  act(() => root.unmount()); el.remove();
+  c = await render(<KbGaps />, "/kb/gaps?kind=onto");
+  expect(c.textContent).toContain("本体变更：SOC.IR.03 下新增检查点");
+  expect(c.textContent).toContain("等知识专家认可");             // 知识管理员不能认可
+});
+
+test("知识专家默认“与我相关”，可切全部", async () => {
+  roles = ["knowledge_expert"];
+  const board = vi.fn(() => Promise.resolve(BOARD));
+  Object.assign(stub, { kbGapBoard: board });
+  const c = await render(<KbGaps />);
+  expect(board).toHaveBeenLastCalledWith({ mine: 1 });
+  expect(c.textContent).toContain("与我相关、卡在人身上的 2 个");
+  await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent === "全部").click());
+  expect(board).toHaveBeenLastCalledWith({});
+});
+
+test("顾问、项目经理不看缺口与补齐", async () => {
+  roles = ["consultant"];
+  const board = vi.fn(() => Promise.resolve(BOARD));
+  Object.assign(stub, { kbGapBoard: board });
+  const c = await render(<KbGaps />);
+  expect(board).not.toHaveBeenCalled();
+  expect(c.textContent).toContain("缺口与补齐只给业务负责人、知识管理员、知识专家");
+});
+
+test("旧待挂载池入口 ?pool=1 改道到缺口与补齐的待挂载池类别", async () => {
+  roles = ["knowledge_admin"];
+  const c = await render(<Routes><Route path="/kb/health" element={<KbHealth />} /><Route path="/kb/gaps" element={<Where />} /></Routes>,
+    "/kb/health?pool=1");
+  expect(c.querySelector('[aria-label="当前地址"]').textContent).toBe("/kb/gaps?kind=pool");
+});
+
+test("解锁说明与趋势几何", () => {
+  expect(unlockText({ remaining: 2, chapters: 3 })).toBe("离解锁还差 2 项");
+  expect(unlockText({ remaining: 0, chapters: 3 })).toBe("补完解锁 3 章");
+  const g = trendGeometry({ points: [{ rate: 50 }, { rate: 60 }], target: 70 });
+  expect(g.dashed).toBe("");                                    // 没有预计区间就不画虚线
+  expect(trendGeometry({ points: [{ rate: 50 }, { rate: 60 }], target: 70, eta: "2 月中旬" }).dashed).not.toBe("");
+});

@@ -21,6 +21,7 @@ import Deliverable from "./pages/Deliverable.jsx";
 import KbBatches from "./pages/KbBatches.jsx";
 import KbIntake from "./pages/KbIntake.jsx";
 import KbHealth from "./pages/KbHealth.jsx";
+import KbGaps from "./pages/KbGaps.jsx";
 import KbPanorama from "./pages/KbPanorama.jsx";
 import SettingsRules from "./pages/SettingsRules.jsx";   // 六期 C2
 import SystemHub from "./pages/SystemHub.jsx";
@@ -72,12 +73,6 @@ function Business() {
   if (pathname === "/my-tasks" && isSysAdmin(user) && !hasBusinessRole(user)) return <Outlet />;
   const outside = !/^\/(project|chat|advisor)(\/|$)/.test(pathname);
   return <RequireBusiness><Outlet />{outside && <AdvisorDrawer />}</RequireBusiness>;
-}
-
-// 54-v4 F08：健康总览点格跳“缺口与补齐”（只显示该格）。#990 缺口与补齐页落地前先回健康总览开该格抽屉，地址参数原样带上
-function KbGapsFallback() {
-  const { search } = useLocation();
-  return <Navigate to={`/kb/health${search}`} replace />;
 }
 
 function OverviewPage() {
@@ -191,7 +186,7 @@ export default function App() {
           <Route path="/kb/card/:kind" element={<KbCard />} />
           {/* 六期 A141 知识全景替代知识地图（KbMap）、使用统计（KbUsage） */}
           <Route path="/kb/panorama" element={<RequirePage page="panorama"><KbPanorama /></RequirePage>} />
-          <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGapsFallback /></RequirePage>} />
+          <Route path="/kb/gaps" element={<RequirePage page="gaps"><KbGaps /></RequirePage>} />
           <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
           <Route path="/kb/batches" element={<RequireKbAdmin><Ops><KbBatches /></Ops></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><Ops><KbSources /></Ops></RequireKnowledge>} />

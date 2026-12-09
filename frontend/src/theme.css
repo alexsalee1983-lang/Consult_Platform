@@ -568,3 +568,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .steps i[data-step="c"] { background: var(--cyan); }
 .steps i[data-step="late"] { background: var(--crim); }
 @media (max-width: 1000px) { .ind-top, .qi-board { grid-template-columns: minmax(0, 1fr); } }
+/* 六期 A138 缺口与补齐页 */
+.svg-fluid { width: 100%; height: auto; margin-top: 8px; }
+.gap-split { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; margin: 12px 0; }
+@media (max-width: 760px) { .gap-split { grid-template-columns: minmax(0, 1fr); } }
+.my8 { margin: 8px 0; }
+.ml10 { margin-left: 10px; }
