@@ -77,6 +77,17 @@ test("交付管理 › 变更：变更单与问题风险；› 交付件：交�
   expect(c.textContent).not.toMatch(/D1～D8/);
 });
 
+test("#1087：变更页内标题为变更登记册；异常处理页文案对齐 54-v4，不再指路收尾", async () => {
+  base();
+  let c = await MANAGE("/project/BANK-A/change");
+  expect(c.querySelector("h1").textContent).toBe("变更登记册 · 安全运营中心建设");
+  act(() => root.unmount()); el.remove();
+  c = await MANAGE("/project/BANK-A/exc");
+  expect(c.querySelector("h1").textContent).toBe("异常处理 · 安全运营中心建设");
+  expect(c.textContent).toContain("不按计划走时在这里处置；每一步留痕");
+  expect(c.textContent).not.toContain("验收保留期、归档与处置在");
+});
+
 test("交付设置三页签：团队与转交（主数据唯一维护处）/ 定制只列与默认不同的项 / 对外格式", async () => {
   base();
   stub.lookupUsers = async () => [];
@@ -87,6 +98,7 @@ test("交付设置三页签：团队与转交（主数据唯一维护处）/ 定
   const S = (q) => render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, `/project/BANK-A/settings${q}`);
   let c = await S("");
   expect(c.querySelector('[aria-label="面包屑"]').textContent).toBe("BANK-A › 交付设置");
+  expect(c.textContent).toContain("团队与转交（主数据唯一维护处）· 定制（只显示与默认不同的项）· 对外格式");   // #1087 54-v4 副标题
   const tabs = c.querySelector('nav[aria-label="交付设置页签"]');
   expect([...tabs.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["团队与转交", "定制", "对外格式"]);
   expect(tabs.querySelector("a.on").textContent).toBe("团队与转交");

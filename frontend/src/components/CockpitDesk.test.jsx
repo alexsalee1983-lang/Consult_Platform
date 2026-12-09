@@ -149,7 +149,7 @@ test("A76 输出页同关口待签署合成一张卡：项目经理一次签完�
   const c = await render(<OutputPage code="BANK-A" />);
   const q = c.querySelector('[aria-label="待你做"]');
   const card = q.querySelector("[data-gate='1']");
-  expect(card.textContent).toContain("关口 2 · 调研：D2、D3 一次签完");
+  expect(card.textContent).toContain("关口 2 · 调研：调研包、调研事实清单 一次签完");   // #1087：不出编号
   expect(q.querySelector('a[href="/project/BANK-A/deliverables/D2"]')).toBeNull();   // 不再逐份列
   expect(q.querySelector("[data-n]").textContent).toBe("2");                        // 件数仍按份算，与左栏同源
   await act(async () => { card.querySelector("button").click(); });
@@ -158,7 +158,8 @@ test("A76 输出页同关口待签署合成一张卡：项目经理一次签完�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(calls[0].slice(0, 2)).toEqual(["BANK-A", 1]);
   expect(card.querySelector('[role="alert"]').textContent).toContain("整批未签");
-  expect(card.textContent).toContain("D3 提交后有修改");
+  expect(card.textContent).toContain("调研事实清单");
+  expect(card.textContent).toContain("提交后有修改");   // 原因文字由后端给，去编号见 #1087 下一单
   expect(card.querySelector("button").disabled).toBe(true);
 });
 

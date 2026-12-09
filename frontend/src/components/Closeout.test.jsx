@@ -70,7 +70,7 @@ test("提前结项把 kind 传给终止接口", async () => {
   expect(stub.terminateProject).toHaveBeenCalledWith("BANK-A", "客户预算调整", "early_close");
 });
 
-test("结项清单列出未处理的变更单和未落实的修订指令（勘误卡带来源卡编号）", async () => {
+test("结项清单列出未处理的变更单和未落实的修订指令（#1087：不出来源卡编号）", async () => {
   stub.closeout = vi.fn(async () => ({ ...LIST,
     open_change_orders: [{ id: 3, code: "CO-3", request: "D6 加一份值班手册", status_name: "待项目经理确认" }],
     open_revisions: [{ route_name: "上游变更", deliverable: "D4", section: null, source_card: 9 },
@@ -78,7 +78,8 @@ test("结项清单列出未处理的变更单和未落实的修订指令（勘�
   stub.members = vi.fn(async () => []);
   const c = await render(<Closeout p={{ code: "BANK-A", paused_on: null }} onChange={() => {}} />);
   expect(c.textContent).toContain("CO-3 D6 加一份值班手册（待项目经理确认）");
-  expect(c.textContent).toContain("上游变更 · 差距分析报告（来源卡 #9）");
+  expect(c.textContent).toContain("上游变更 · 差距分析报告");
+  expect(c.textContent).not.toContain("来源卡");
   expect(c.textContent).toContain("客户意见 · 差距分析报告 第 1 章");
 });
 
@@ -99,7 +100,7 @@ test("五期 A79：合同验收标准逐条勾选，未勾的列为待办；只�
 test("六期 A155：结项清单按收尾四步排，顺序为 验收 → 复盘 → 归档 → 处置", async () => {
   const c = await setup();
   const hs = [...c.querySelectorAll("h3")].map((h) => h.textContent);
-  expect(hs).toEqual(["① 验收对照", "② 复盘与沉淀", "③ 归档", "④ 数据处置"]);
+  expect(hs).toEqual(["验收对照", "复盘与沉淀", "归档", "数据处置"]);   // #1087：54-v4 不带圈数字
   for (const w of ["近期可写率", "商机", "⛔", "够写", "D1", "全景", "运行与审计"]) expect(c.textContent).not.toContain(w);
 });
 
@@ -111,4 +112,15 @@ test("六期 A151：结项清单加载失败显示原因和重试，不再静默
   stub.closeout = vi.fn(async () => LIST);
   await act(async () => btn(c, "重试").click());
   expect(c.textContent).toContain("缺验收单签字凭证");
+});
+
+test("#1087：需更新的章、未落实的修订指令只写交付件中文名，不出编号和来源卡号", async () => {
+  stub.closeout = vi.fn(async () => ({ ...LIST,
+    stale_sections: [{ deliverable_code: "D4", seq: 2, title: "现状差距" }],
+    open_revisions: [{ route_name: "回流修订", deliverable: "D4", section: 3, source_card: 17 }] }));
+  stub.members = vi.fn(async () => [{ username: "pm1", project_role: "manager" }]);
+  const c = await render(<Closeout p={{ code: "BANK-A", paused_on: null }} onChange={() => {}} />);
+  expect(c.textContent).toContain("差距分析报告 第 2 章 现状差距");
+  expect(c.textContent).toContain("回流修订 · 差距分析报告 第 3 章");
+  expect(c.textContent).not.toMatch(/D4|来源卡|#17/);
 });

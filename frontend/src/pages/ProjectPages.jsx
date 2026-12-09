@@ -24,7 +24,7 @@ import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { blockedReason, can } from "../allowed.js";
 import { custCounts, inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
-import { CLOSE_STEPS, stepName } from "../cockpit/navTree.js";
+import { stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
@@ -561,7 +561,7 @@ function Components({ items }) {
   return (
     <div className="row" style={{ flexWrap: "wrap", gap: 4, marginTop: 4 }}>
       {items.map((x) => (
-        <span key={x.id} className="chip" title={`${x.id}${x.client_signs ? " · 客户签字" : ""}${x.default ? "" : " · 可选"}`}>
+        <span key={x.id} className="chip" title={`${x.client_signs ? "客户签字" : "内部"}${x.default ? "" : " · 可选"}`}>
           {x.name} · {FORMAT[x.format] || x.format}{x.default ? "" : "（可选）"}
         </span>
       ))}
@@ -597,13 +597,13 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
         onSigned={() => { loadGates(); load(); loadOut(); notifyTodos(); }}
         records={{ title: "签署记录", n: signed.length, body: (
           <ul className="lst">
-            {signed.map((d) => <li key={d.code} className="sb"><span><span className="mono sub">{d.code}</span> {d.title}</span><span className="chip c-g">已冻结</span></li>)}
+            {signed.map((d) => <li key={d.code} className="sb"><span>{delivName(d.code, d.title)}</span><span className="chip c-g">已冻结</span></li>)}
             {signed.length === 0 && <li><EmptyState title="还没有已签署的交付件">交付件过了质量门禁后，在上方签署。</EmptyState></li>}
           </ul>
         ) }}>
       <div className="grid-main">
         <section className="pnl pad" aria-label="交付件">
-          <h2 className="h2">输出包</h2>
+          <h2 className="h2">交付件</h2>
           {msg && <div className="sub" role="status">{msg}</div>}
           {stages.map((st) => (
             <Fragment key={st.stage || "all"}>
@@ -653,9 +653,6 @@ export function ClosePage({ code }) {
   return (
     <>
       {head(p, stepName("n5-close", p.depth))}
-      <ol className="row sm" aria-label="收尾顺序" style={{ listStyle: "none", padding: 0, gap: 6 }}>
-        {CLOSE_STEPS.map(([k, label], i) => <li key={k} className="chip">{i > 0 && "→ "}{label}</li>)}
-      </ol>
       <Closeout p={p} onChange={load} />
       {can(p, "manage") ? <Retention p={p} onChange={load} /> : (
         <details className="pnl pad" aria-label="项目经理专属设置">
