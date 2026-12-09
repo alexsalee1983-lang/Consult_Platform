@@ -30,6 +30,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..kb import search
 from ..models import Confirmation, User
+from ..project import ask_now
 from ..project import (analysis_desk, card_cap, card_evidence, card_model, gap_judgement, kb_suggest, post_interview,
                        tradeoffs, word_return)
 from ..project import deliverables as dsvc
@@ -161,9 +162,11 @@ def tradeoffs_choose(code: str, cid: int, body: TradeoffIn, db: Session = Depend
                      user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     try:
-        return tradeoffs.question_out(tradeoffs.choose(db, user, p, cid, body.choice, body.reason))
+        c = tradeoffs.choose(db, user, p, cid, body.choice, body.reason)
     except tradeoffs.TradeoffError as e:
         raise HTTPException(e.status, e.detail) from e
+    ask_now.on_card(db, user, c)               # 六期 B49：方案取舍作出选择后落补经验卡进“我的任务”（不阻塞）
+    return tradeoffs.question_out(c)
 
 
 @router.get("/{code}/post-interview")

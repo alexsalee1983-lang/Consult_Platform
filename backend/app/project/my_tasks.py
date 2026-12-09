@@ -87,6 +87,8 @@ KINDS: dict[str, str] = {
     "auth_signback": "授权书签回提醒",                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
     "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
+    "interview": "萃取访谈",                            # 六期 B49④：受访人、知识专家（app/project/interview.py）
+    "ask_now": "补经验",                                # 六期 B49②：签署、结项、没按推荐选后的一句话问题（app/project/ask_now.py）
     "approval": "负责人审批",                           # 六期 C2：规则与阈值、运行层敏感项改动（app/services/rule_set.py）
     "gateway_queue": "网关排队",                        # 六期 #922：网关排队超过阈值，给系统管理员（总成 2.3）
     "audit_chain": "审计哈希链校验失败",                # 六期 A152：给咨询业务负责人（审计员没有“我的任务”）
@@ -98,11 +100,12 @@ ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_co
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
-          "approval": "去审批", "gateway_queue": "去查看", "audit_chain": "去处理"}
+          "approval": "去审批", "gateway_queue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答"}
 MINUTES = {"confirmation": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3, "gateway_queue": 5, "audit_chain": 10,
+           "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
@@ -118,6 +121,8 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署", "kb_cont
              "domain_review": "12 统一控制域仍是草案，复核后升版本",
              "capacity_trade": "知识专家本周可用工时已排满",
              "golden_nominate": "签署终版且客户验收的章节入选本章黄金样例候选",
+             "interview": "约 15 分钟萃取访谈，沉淀公司做法与经验数值",
+             "ask_now": "一句话问题，答案汇总后由知识专家认可才成为公司做法",
              "approval": "设置改动待你审批，批准前旧值继续生效"}
 UNAVAILABLE = {"practice", "source_confirm"}           # 接口未合并（#283、#297），先留空位
 KB_REVIEW_KINDS = ("kb_content", "kb_compliance")
@@ -140,16 +145,18 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "s
             "golden_nominate": "approve", "approval": "approve",
             "poison": "exception", "run_delay": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "gateway_queue": "exception", "audit_chain": "exception",
-            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material"}
+            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material",
+            "interview": "material", "ask_now": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
                    "link_pool", "ontology_change", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
-                   "golden_nominate"}
+                   "golden_nominate", "interview", "ask_now"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "extraction": "认可",
              "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验",
              "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "rule_change": "认可", "ontology_change": "认可",
-             "intake_fields": "补经验", "slot_signoff": "认可", "domain_review": "认可", "golden_nominate": "认可"}
+             "intake_fields": "补经验", "slot_signoff": "认可", "domain_review": "认可", "golden_nominate": "认可",
+             "interview": "补经验", "ask_now": "补经验"}
 TODAY_KINDS = {"deliverable_review", "poison", "run_delay", "deid", "incident_contain", "gateway_queue", "audit_chain"}     # 阻塞下游或已出事，恒为今天必须
 DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
          "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
@@ -161,7 +168,8 @@ DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": 
          "link_pool": "Agent 已给出候选控制项", "ontology_change": "已按候选控制项聚类，附候选映射和例子条目",
          "intake_fields": "Agent 已起草，补齐来源字段后才能提交审核",
          "slot_signoff": "Agent 已起草槽位规格 v0，逐条采纳、修改或驳回", "domain_review": "已有 12 域草案与默认主域",
-         "golden_nominate": "已与本章现有样例比较（每章保留 1～3 份）"}
+         "golden_nominate": "已与本章现有样例比较（每章保留 1～3 份）",
+         "interview": "Agent 已备访谈提纲", "ask_now": "题面与选项已备好，点一下即答"}
 WEEK_DAYS = 7
 
 
@@ -668,6 +676,25 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                                   draft="Agent 已起草候选做法" if silent else "Agent 已列萃取题",
                                   why=f"{q['projects']} 个项目里出现过同一信号" if q["projects"] else "",
                                   created_ts=_ts(q["asked_at"])))
+    from . import interview                             # 六期 B49④：萃取访谈预约进受访人与知识专家的“我的任务”
+
+    if interview.enabled():
+        for iv in interview.mine(db, user):
+            confirm = iv["role"] == "interviewee" and iv["status"] == "transcribed"
+            tasks.append(Task(kind="interview", ref_id=iv["id"], title=f"萃取访谈（{iv['product']}）：{iv['topic']}",
+                              link=f"/my-tasks?interview={iv['id']}", impact=2.0,
+                              act="确认转写稿" if confirm else "上传转写稿" if iv["role"] == "expert" else "看提纲",
+                              situation=("转写稿已上传，确认后才拆条目进审核" if confirm
+                                         else f"预约 {iv['scheduled_on']}，"
+                                         + ("访谈后上传转写稿" if iv["role"] == "expert" else "按提纲准备约 15 分钟")),
+                              due=iv["scheduled_on"]))
+    from . import ask_now                               # 六期 B49②：签署、结项、没按推荐选后的一句话补经验（负责人 12-08 改为任务卡，不弹窗）
+
+    for a in ask_now.mine(db, user):
+        tasks.append(Task(kind="ask_now", ref_id=a["id"], title=a["question"], link=f"/my-tasks?ask={a['id']}",
+                          impact=0.5, situation=f"{a['trigger_name']}后 · 选一个选项即可，也可以跳过",
+                          why="同类情况汇总后由知识专家认可才成为公司做法", due=a["due"],
+                          created_ts=_ts(a["created_at"])))
     from ..kb import intake_draft                       # #746：本人投料的自动起草草稿待补来源字段（任何上传人）
 
     for uid, missing, at in intake_draft.pending_uploads(db, me):

@@ -351,6 +351,13 @@ MATRIX = [
     (("POST", "/api/extraction/questions/1/answer", {"body": "x"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/extraction/questions/1/skip", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/extraction/questions/1/endorse", None), (403, 403, 403, 403, 403)),   # 五期 B46
+    # 六期 B49 当下一问与萃取访谈：业务角色可用、只看本人的（开关默认关：pending 返回空，其余 404），非业务角色 403
+    (("GET", "/api/ask-now/999999", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/ask-now/999999/answer", {"choice": 0}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/interviews/999999", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/interviews/999999/transcript", {"text": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/interviews/999999/confirm", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/interviews/999999/return", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/export?format=pptx", None), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/GRID-B/deliverables/D2/outline", OUTLINE), (404, 404, 403, 403, 403)),
     # 四期 A14 D1/D2 表单：成员可看；空表提交 422（必填未填，不写入）；非成员 404

@@ -218,6 +218,12 @@ PROTECTED = [
     ("POST", "/api/extraction/questions/1/answer"),
     ("POST", "/api/extraction/questions/1/skip"),
     ("POST", "/api/extraction/questions/1/endorse"),   # 五期 B46
+    ("GET", "/api/ask-now/1"),   # 六期 B49
+    ("POST", "/api/ask-now/1/answer"),
+    ("GET", "/api/interviews/1"),
+    ("POST", "/api/interviews/1/transcript"),
+    ("POST", "/api/interviews/1/confirm"),
+    ("POST", "/api/interviews/1/return"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("PUT", "/api/projects/BANK-A/deliverables/D4/sections/1"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/sections/1/assist"),   # 三期 A15 写稿助手

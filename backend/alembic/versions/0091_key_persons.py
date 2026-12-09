@@ -3,7 +3,7 @@
 迁移号 0091 由统筹分配（issue #984 评论，12-09）；登记在 docs/总体规划.md 六期已用迁移号一行。
 
 Revision ID: 0091_key_persons
-Revises: 0090_user_prefs
+Revises: 0089_ask_now_interview
 Create Date: 2026-12-09
 """
 from collections.abc import Sequence
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0091_key_persons"
-down_revision: str | None = "0090_user_prefs"
+down_revision: str | None = "0089_ask_now_interview"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

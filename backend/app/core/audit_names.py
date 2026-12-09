@@ -18,7 +18,7 @@ PREFIXES: list[tuple[str, str]] = [
     ("plan.", "计划"), ("gap.", "差距判断"), ("analysis.", "分析"), ("tradeoff.", "取舍建议"),
     ("acceptance.", "验收"), ("kickoff_pack.", "启动包"), ("outputs.", "阶段产出"), ("post_interview.", "访谈后补问"),
     ("conversation.", "顾问对话"), ("chat.", "顾问对话"), ("profile.", "个人设置"), ("storage.", "对象存储"),
-    ("agent_activity.", "Agent 运行"), ("b46.", "静默萃取"), ("b51.", "知识修订"), ("loadtest.", "压测"), ("system.", "系统自检"),
+    ("agent_activity.", "Agent 运行"), ("b46.", "静默萃取"), ("b49.", "专家补经验"), ("b51.", "知识修订"), ("loadtest.", "压测"), ("system.", "系统自检"),
     ("template.", "交付件模板"),
 ]
 
@@ -54,6 +54,9 @@ NAMES: dict[str, str] = {
     "audit.verify": "校验审计哈希链", "audit.export": "导出审计日志",
     "auth.login": "登录", "auth.logout": "退出", "auth.password_change": "修改口令", "auth.prefs_update": "修改个人偏好",
     "b46.silent_mining.run": "静默萃取运行", "b46.silent_mining_month": "静默萃取月度汇总",
+    "b49.ask_now.offer": "补经验提问发出", "b49.ask_now.answer": "补经验作答",
+    "b49.interview.plan": "萃取访谈排期", "b49.interview.transcript": "萃取访谈记录上传", "b49.interview.confirm": "萃取访谈确认",
+    "b49.interview.return": "萃取访谈退回", "b49.interview_month": "萃取访谈月度汇总",
     "backup.create": "备份", "backup.restore": "恢复备份",
     "change_order.create": "发起变更单", "change_order.decide": "变更单决定",
     "chat.landing": "对话落地为任务",
