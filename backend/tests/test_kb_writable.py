@@ -40,7 +40,7 @@ def test_chapter_states_pure():
     st = kb_writable.chapter_states(_result(), "SOC", "D4")
     assert {k: v["status"] for k, v in st.items()} == {"SOC.D4.ch1": "blocked", "SOC.D4.ch2": "weak",
                                                        "SOC.D4.ch3": "writable"}     # 灰与别的交付件不出
-    assert st["SOC.D4.ch1"]["label"] == "⛔不能写" and st["SOC.D4.ch2"]["label"] == "把握不大"
+    assert st["SOC.D4.ch1"]["label"] == "不能写" and st["SOC.D4.ch2"]["label"] == "勉强"
     assert st["SOC.D4.ch1"]["slots"] == [{"slot": "d4-basis", "layer": "依据", "state": "missing", "reasons": ["没有"]}]
     assert kb_writable.chapter_states(None, "SOC", "D4") == {}
 

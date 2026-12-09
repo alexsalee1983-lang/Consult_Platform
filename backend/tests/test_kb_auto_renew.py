@@ -147,3 +147,56 @@ def test_k7_scope_waits_for_reconfirm(monkeypatch):
 def test_not_due_skipped():
     _, vid = _item(review_date=date.today() + timedelta(days=10))
     assert _run(vid)[0] == "skipped"
+
+
+def test_cli_and_worker_scan(capsys):
+    from app import cli, worker
+
+    doc_id, vid = _item()
+    assert cli.main(["kb-auto-renew"]) == 0                                  # 立即扫描：无信号按规则续期
+    assert "续期" in capsys.readouterr().out
+    with SessionLocal() as db:
+        assert db.get(KbVersion, vid).review_date > date.today()
+    doc2, vid2 = _item()
+    _feedback(doc2)
+    worker._scan_auto_renew()                                                # worker 同一节奏扫描：有信号未接模型转复核
+    with SessionLocal() as db:
+        assert db.get(KbVersion, vid2).recheck_state == "pending"
+
+
+def test_worker_scan_swallows_errors(monkeypatch, caplog):
+    from app import worker
+
+    def boom(db, today=None):
+        raise RuntimeError("x")
+    monkeypatch.setattr(auto_renew, "scan", boom)
+    worker._scan_auto_renew()                                                # 出错只记日志，不拖垮 worker
+    assert "到期续期扫描出错" in caplog.text
+
+
+def test_agent_unavailable_or_blocked(monkeypatch):
+    from app.agents import call
+    from app.services import gateway
+
+    with SessionLocal() as db:
+        doc_id, vid = _item()
+        v = db.get(KbVersion, vid)
+        v.ref_document, v.ref_version = "GB/T 22239", "2019"
+        db.commit()
+        s = auto_renew.Signals(removed=0, rewritten=0, feedback=1)
+        assert "依据：GB/T 22239 2019（状态 未标）" in auto_renew._message(v, s)
+
+        def unavailable(db, name):
+            raise call.AgentUnavailable("x")
+        monkeypatch.setattr(call, "load", unavailable)
+        assert auto_renew._agent(db, v, s)[0] is None
+
+        class Doc:
+            version = "v1"
+        monkeypatch.setattr(call, "load", lambda db, name: Doc())
+        for exc in (Exception.__new__(gateway.BlockedError), gateway.GatewayError("x")):
+            def raiser(*a, _e=exc, **k):
+                raise _e
+            monkeypatch.setattr(call, "call", raiser)
+            ok, reason, pv, _ = auto_renew._agent(db, v, s)
+            assert ok is None and reason and pv == "v1"

@@ -458,7 +458,7 @@ def _render_d4(m: GapAnalysis) -> list[tuple[str, str]]:
     fs = m.findings
     t1 = _table(["编号", "能力域", "要求要点", "现状", "证据", "符合性初判", "影响", "可能性"],
                 [[f.fid, f.domain, f.item, f.current, _refs(f.evidence),
-                  f"{f.conclusion}（把握不大）" if f.doubt else f.conclusion, f.impact, f.likelihood] for f in fs])
+                  f"{f.conclusion}（勉强）" if f.doubt else f.conclusion, f.impact, f.likelihood] for f in fs])
     by_dom: dict[str, list[FindingRow]] = {}
     for f in fs:
         by_dom.setdefault(f.domain or "未分域", []).append(f)

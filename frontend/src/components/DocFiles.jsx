@@ -62,14 +62,14 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
         {editable && <button type="button" className="btn sm" onClick={() => setAdding(!adding)}>增减</button>}
       </div>
       <div className="sub">按公司文件基线（{data.baseline}）和本项目条件预填；增减记为定制项，项目经理确认后生效。</div>
-      <ul className="lst" aria-label="出的文件" style={{ marginTop: 6 }}>
+      <ul className="lst mt6" aria-label="出的文件">
         {on.map((f) => (
           <li key={f.file_key}>
             <span className="chip c-n">{f.tier || "文件"}</span> {f.title}
             <span className="sub"> {f.action}</span>
             {f.custom && <span className="chip c-a" style={{ marginLeft: 4 }}>定制</span>}
             {adding && f.id && (
-              <button type="button" className="btn sm" style={{ marginLeft: 6 }} disabled={busy}
+              <button type="button" className="btn sm ml6" disabled={busy}
                 onClick={() => change({ remove: [f.id] })}>去掉</button>
             )}
           </li>
@@ -83,7 +83,7 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
         </ul>
       )}
       {off.length > 0 && (
-        <details style={{ marginTop: 6 }}>
+        <details className="mt6">
           <summary className="sub">不出（{off.length} 份）</summary>
           <ul className="lst">
             {off.map((f) => <li key={f.file_key} className="sub">{f.title}：{f.reason}</li>)}
@@ -93,7 +93,7 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
       {adding && (
         <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap", borderTop: "1px solid var(--ln2)", paddingTop: 8 }}>
           <input aria-label="增加的文件名" placeholder="文件名" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
-          <input aria-label="层级" placeholder="层级（办法、规程…）" value={tier} maxLength={16} onChange={(e) => setTier(e.target.value)} style={{ width: 120 }} />
+          <input aria-label="层级" placeholder="层级（办法、规程…）" value={tier} maxLength={16} onChange={(e) => setTier(e.target.value)} className="w-s" />
           <select aria-label="处理" value={action} onChange={(e) => setAction(e.target.value)}>
             <option>新建</option><option>修订</option>
           </select>
@@ -102,7 +102,7 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
         </div>
       )}
       {data.drafted > 0 && (
-        <div style={{ marginTop: 8 }}>
+        <div className="mt8">
           <button type="button" className="btn sm" disabled={exporting} onClick={exportAll}>
             {exporting ? "正在打包…" : "导出全部"}
           </button>

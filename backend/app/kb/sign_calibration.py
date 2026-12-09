@@ -30,7 +30,7 @@ ACTION = "kb.sign_calibration"
 DECIDE_ACTION = "kb.rule_calibration"
 DECISIONS = {"accept": "采纳", "dismiss": "不采纳"}
 DIRECTIONS = {"lenient": "判可写但签字前改得多（规则偏松）", "strict": "判不能写但签字前几乎没改（规则偏严）"}
-LINK = "/kb/health?calibration=1"
+LINK = "/kb/card/calibration?ref={ref}"      # 六期 A156：单卡处理页
 
 
 def edit_rates(db: Session, d: Deliverable) -> dict[int, float]:
@@ -166,7 +166,7 @@ def metrics(db: Session, start: datetime | None = None, end: datetime | None = N
 
 
 def tasks(db: Session, base: Path | None = None) -> list[dict[str, Any]]:
-    return [{"kind": "rule_calibration", "ref_id": c["ref_id"], "title": c["title"], "link": LINK,
+    return [{"kind": "rule_calibration", "ref_id": c["ref_id"], "title": c["title"], "link": LINK.format(ref=c["ref_id"]),
              "hits": c["diverged"], "created_at": None} for c in cards(db, base)]
 
 

@@ -144,6 +144,7 @@ def test_acceptance_triggers_once_and_card_in_my_tasks():
         ref = _cards(code)[0]["ref_id"]
         tasks = [t for t in mt.collect(db, user) if t.kind == "golden_nominate" and t.ref_id == ref]
         assert len(tasks) == 1 and tasks[0].group == "approve" and tasks[0].action == "去认可"
+        assert tasks[0].link == f"/kb/card/golden?ref={ref}"                     # 六期 A156：直达单卡处理页
         assert tasks[0].domain == "knowledge" or tasks[0].know_type == "认可"
 
 

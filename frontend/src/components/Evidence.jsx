@@ -76,7 +76,7 @@ function Detail({ code, ev, onChange }) {
         </div>
       )}
       {editing === "delete" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <div className="sub">删除用于传错、录错。删除后编号 {ev.code} 保留不再使用，标题、正文和文件立即清空，不可撤销；
             同一文件可以重新上传（分配新编号）。交付件里已有的引用要删去后重新评审；已签署的交付件引用的不能删除。</div>
           <div className="row">
@@ -87,7 +87,7 @@ function Detail({ code, ev, onChange }) {
       )}
       {editing && markErr && <div className="err sub" role="alert">{markErr}</div>}
       {marking && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="col g6">
           <div className="sub">客户书面要求这份资料只在现场查阅时使用。标注后平台立即删除原件和解析结果，不可撤销；
             同一文件不能再上传，交付件里已有的引用要删去后重新评审。</div>
           <label className="sub">客户书面通知的文号（不写客户名称）
@@ -138,14 +138,14 @@ function NoteForm({ code, onSaved, onCancel }) {
         <select className="inp" value={f.kind} onChange={set("kind")} aria-label="类别">
           <option value="interview">访谈纪要</option><option value="observation">现场观察</option>
         </select>
-        <input className="inp" style={{ flex: 1 }} placeholder="标题" value={f.title} onChange={set("title")} maxLength={200} />
+        <input aria-label="标题" className="inp f1" placeholder="标题" value={f.title} onChange={set("title")} maxLength={200} />
         <input className="inp" type="date" value={f.occurred_on} onChange={set("occurred_on")} aria-label="日期" />
       </div>
       {f.kind === "interview" && (
-        <input className="inp" placeholder="受访者角色（只写角色，如“SOC 负责人”，不写姓名）" value={f.interviewee_role}
+        <input aria-label="受访者角色" className="inp" placeholder="受访者角色（只写角色，如“SOC 负责人”，不写姓名）" value={f.interviewee_role}
           onChange={set("interviewee_role")} maxLength={100} />
       )}
-      <textarea className="inp" rows={6} placeholder="正文。不要写口令、密钥、可利用的漏洞细节、完整 IP 规划和个人信息样本。"
+      <textarea aria-label="正文" className="inp" rows={6} placeholder="正文。不要写口令、密钥、可利用的漏洞细节、完整 IP 规划和个人信息样本。"
         value={f.content} onChange={set("content")} />
       {note && <div className="sub">{note}</div>}
       {error && <div className="err sub">{error.message}</div>}

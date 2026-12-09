@@ -34,7 +34,10 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
             "automation": {**automation_ledger.acceptance(db, start, end),     # 四期 F5：三条验收与自适应抽检
                            "spot": automation_ledger.adaptive_spot_rate(db, _base_rate())},
             "cards": card_model.stats(db, list(db.scalars(select(Project.id)))),   # 五期 A65：与全景同一口径
-            "sign_calibration": sign_calibration.metrics(db, start, end)}         # 六期 B73：签字交付件校准一致率
+            "sign_calibration": sign_calibration.metrics(db, start, end),         # 六期 B73：签字交付件校准一致率
+            # 六期 A143 一屏经营盘：北极星与上一个同长时间窗比；自动化“谁在做”只要计数，不出条目
+            "prev_qualified": indicators.qualified_count(db, start - (end - start), start),
+            "ledger": {k: v for k, v in automation_ledger.ledger(db, start, end).items() if k != "entries"}}
 
 
 @router.get("/indicators/drift")

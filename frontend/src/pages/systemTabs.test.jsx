@@ -1,0 +1,109 @@
+// 六期 A142（#952 第一节 4）：知识运营 / 平台管理各四页签；取消“运行与审计”中转页，/system 按角色跳转。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+let roles = ["knowledge_admin"];
+let stats = null;
+let health = null;
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => () => (k === "kbStats" && stats ? Promise.resolve(stats)
+    : k === "health" && health ? Promise.resolve(health) : new Promise(() => {})) }),
+}));
+vi.mock("../auth.jsx", async (orig) => ({
+  ...(await orig()),
+  useAuth: () => ({ status: "ok", user: { username: "u1", roles } }),
+}));
+
+const { ADMIN_TABS, KB_OPS_TABS, systemHome, systemPagesFor, tabsFor } = await import("../systemTabs.js");
+const { default: SysTabs } = await import("../components/SysTabs.jsx");
+const { default: SystemHub } = await import("./SystemHub.jsx");
+const { default: KbOpsMetrics } = await import("./KbOpsMetrics.jsx");
+const { default: AdminStatus } = await import("./AdminStatus.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+async function render(node, path = "/") {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>); });
+  return el;
+}
+afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["knowledge_admin"]; stats = health = null; });
+const labels = (tabs, r) => tabsFor(tabs, { roles: r }).map((t) => t.label);
+const BANNED = /近期可写率|商机|⛔|够写|有短板|把握不大|够不够|运行与审计/;
+
+test("知识运营四页签：知识管理员看全四个，专家只有来源与采集、报告疑似投毒", () => {
+  expect(labels(KB_OPS_TABS, ["knowledge_admin"])).toEqual(["来源与采集", "入库批次", "投毒处置", "运营指标"]);
+  expect(labels(KB_OPS_TABS, ["knowledge_expert"])).toEqual(["来源与采集", "报告疑似投毒"]);
+  expect(labels(KB_OPS_TABS, ["consultant"])).toEqual([]);
+});
+
+test("平台管理四页签只给系统管理员", () => {
+  expect(labels(ADMIN_TABS, ["sys_admin"])).toEqual(["用户与权限", "模型与网关", "运行配置", "运行状况"]);
+  expect(labels(ADMIN_TABS, ["knowledge_admin", "project_lead", "security_auditor"])).toEqual([]);
+});
+
+test("系统块按角色直达，不再有运行与审计中转", () => {
+  const sys = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
+  expect(sys(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件"]);
+  expect(sys(["knowledge_admin"])).toEqual(["知识运营"]);
+  expect(sys(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 + A151 审计员只读
+  expect(sys(["sys_admin"])).toEqual(["平台管理"]);
+  expect(sys(["consultant"])).toEqual([]);
+  expect(systemHome({ roles: ["knowledge_admin"] })).toBe("/kb/sources");
+  expect(systemHome({ roles: ["sys_admin"] })).toBe("/admin/users");
+  expect(systemHome({ roles: ["security_auditor"] })).toBe("/audit");
+  expect(systemHome({ roles: ["consultant"] })).toBe("/");
+});
+
+function Where() { return <div data-testid="at">{useLocation().pathname}</div>; }
+
+test("旧地址 /system 跳到该角色系统块第一页", async () => {
+  for (const [r, to] of [[["sys_admin"], "/admin/users"], [["knowledge_admin"], "/kb/sources"], [["consultant", "project_lead"], "/indicators"]]) {
+    roles = r;
+    const c = await render(<Routes><Route path="/system" element={<SystemHub />} /><Route path="*" element={<Where />} /></Routes>, "/system");
+    expect(c.querySelector("[data-testid=at]").textContent).toBe(to);
+    act(() => root.unmount()); el.remove(); root = el = null;
+  }
+});
+
+test("页签条：当前页高亮，只有一个页签时不出页签条", async () => {
+  let c = await render(<SysTabs tabs={KB_OPS_TABS} label="知识运营"><p>批次页</p></SysTabs>, "/kb/batches");
+  const tabs = [...c.querySelectorAll('nav[aria-label="知识运营页签"] a')];
+  expect(tabs.map((a) => a.getAttribute("href"))).toEqual(["/kb/sources", "/kb/batches", "/kb/poison", "/kb/ops/metrics"]);
+  expect(c.querySelector("a.on").textContent).toBe("入库批次");
+  expect(c.textContent).toContain("批次页");
+  act(() => root.unmount()); el.remove();
+  roles = ["consultant", "project_lead"];
+  c = await render(<SysTabs tabs={KB_OPS_TABS} label="知识运营"><p>投毒页</p></SysTabs>, "/kb/poison");
+  expect(c.querySelector("nav")).toBeNull();
+  expect(c.textContent).toContain("投毒页");
+});
+
+test("运营指标：计数、护栏抽检不通过率暂无数据时写明何时有数", async () => {
+  stats = { published: 120, published_30d: 18, in_review: 4, drafts: 7, review_due: 2, review_due_30d: 5, retired: 3,
+    searches_30d: 200, zero_hit_searches_30d: 10, by_source: { public: 90, expert: 30 } };
+  let c = await render(<KbOpsMetrics />);
+  const t = c.textContent;
+  expect(t).toContain("18");
+  expect(t).toContain("4 / 7");
+  expect(t).toContain("5%");
+  expect(t).toContain("公开资料");
+  expect(c.querySelector('[aria-label="护栏抽检"]').textContent).toContain("暂无数据");
+  expect(BANNED.test(t)).toBe(false);
+  act(() => root.unmount()); el.remove();
+  stats = { ...stats, guard_spot: { checked: 40, failed: 2 } };
+  c = await render(<KbOpsMetrics />);
+  expect(c.querySelector('[aria-label="护栏抽检"]').textContent).toContain("5%");
+});
+
+test("运行状况：逐个组件列状态", async () => {
+  roles = ["sys_admin"];
+  health = { status: "down", checks: { database: "ok", llm: "demo", redis: "down: refused" } };
+  const c = await render(<AdminStatus />);
+  const rows = [...c.querySelectorAll("tbody tr")].map((r) => r.textContent);
+  expect(rows).toEqual(["数据库正常", "大模型演示模式", "缓存异常"]);
+  expect(BANNED.test(c.textContent)).toBe(false);
+});
