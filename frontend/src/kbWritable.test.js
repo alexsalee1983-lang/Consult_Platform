@@ -79,10 +79,10 @@ test("目录每章一个小点：三态同色，灰章需求未定义不带原�
     { seq: 3, status: "writable", slots: [] },
     { seq: 4, status: "grey", slots: [{ reasons: ["没有"] }] },
   ] };
-  assert.deepEqual(tocDot(kbw, 1), { bg: "var(--crim)", title: "知识：不能写（没有、过时）" });
-  assert.deepEqual(tocDot(kbw, 2), { bg: "var(--amber)", title: "知识：勉强（不可信）" });
-  assert.deepEqual(tocDot(kbw, 3), { bg: "var(--ok)", title: "知识：可写" });
-  assert.deepEqual(tocDot(kbw, 4), { bg: "var(--tx3)", title: "知识：需求未定义" });
+  assert.deepEqual(tocDot(kbw, 1), { bg: "var(--crim)", cls: "kbm-blocked", title: "知识：不能写（没有、过时）" });
+  assert.deepEqual(tocDot(kbw, 2), { bg: "var(--amber)", cls: "kbm-weak", title: "知识：勉强（不可信）" });
+  assert.deepEqual(tocDot(kbw, 3), { bg: "var(--ok)", cls: "kbm-ok", title: "知识：可写" });
+  assert.deepEqual(tocDot(kbw, 4), { bg: "var(--tx3)", cls: "kbm-grey", title: "知识：需求未定义" });
   assert.equal(tocDot(kbw, 9), null);
   assert.equal(tocDot(null, 1), null);
 });

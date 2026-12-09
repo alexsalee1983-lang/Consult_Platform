@@ -58,7 +58,7 @@ export default function KbSidebar({ code, dcode, seq, onInsert }) {
 
 function Sq({ state }) {
   const m = SLOT_MARK[state];
-  return <i aria-hidden="true" className="slot-sq" style={{ background: m.bg }} />;
+  return <i aria-hidden="true" className={`slot-sq ${m.cls}`} />;
 }
 
 // 本章知识格子：一排小方块看全貌，下面只列非可写的格（带原因）；取不到不影响写稿

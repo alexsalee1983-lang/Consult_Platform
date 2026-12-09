@@ -104,7 +104,7 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
               <button className={s.seq === seq ? "on" : undefined} onClick={() => onPick(s.seq)}>
                 <span className="mono sub">{s.seq}</span>
                 {dot && <i role="img" aria-label={dot.title} title={dot.title}
-                  style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", flex: "none", background: dot.bg }} />}
+                  className={`toc-dot ${dot.cls}`} />}
                 <span className="t">{s.title}</span>
                 {s.current_version === 0 ? <span className="chip c-n">无正文</span>
                   : s.stale ? <span className="chip c-a">需更新</span>
