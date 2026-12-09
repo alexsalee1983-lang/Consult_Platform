@@ -1,4 +1,4 @@
-// 五期 A84 我的任务：急缓三层 × 四类；卡片带“项目 / 知识”标签可一键筛选；知识卡固定 5 项、显示排序值
+// 五期 A84 我的任务：急缓三层 × 四类；卡片带“项目 / 知识”标签可一键筛选；知识卡固定 5 项、排序值收进 title
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -53,7 +53,7 @@ test("三层按急缓、层内按四类；空层写“这一层没有待办”",
   expect(layers[2].textContent).toContain("这一层没有待办");
 });
 
-test("卡片带项目 / 知识标签，点“知识”只看知识卡；知识卡固定 5 项并显示排序值", async () => {
+test("卡片带项目 / 知识标签，点“知识”只看知识卡；知识卡固定 5 项、排序值在 title", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   const c = await render();
   const cards = () => [...c.querySelectorAll('li[aria-label="任务卡"]')];
@@ -61,7 +61,7 @@ test("卡片带项目 / 知识标签，点“知识”只看知识卡；知识�
   expect(cards()[0].textContent).toContain("项目");
   const kb = cards().find((li) => li.textContent.includes("告警分级"));
   expect([...kb.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["做什么", "为什么", "初稿", "预计耗时", "截止"]);
-  expect(kb.textContent).toContain("排序值 24");
+  expect(kb.querySelector('[title^="排序值 24"]')).not.toBeNull();   // 六期 F2：排序值收进 title，不在卡面
   const seg = c.querySelector('[role=group][aria-label="项目 / 知识"]');
   await act(async () => [...seg.querySelectorAll("button")].find((b) => b.textContent.startsWith("知识")).click());
   expect(cards()).toHaveLength(2);

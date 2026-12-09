@@ -818,7 +818,7 @@ def pending_early_starts(db: Session, user: User) -> list[dict]:
                         .where(ProjectMember.project_id == p.id, ProjectMember.project_role == PROJECT_MANAGER)
                         .limit(1))
         acts = allowed.pack({} if st["approved"] else {"approve": early_start_blocked(db, user, p)})
-        out.append({"code": p.code, "service": p.service, "manager": mgr or "", **st, **acts})
+        out.append({"id": p.id, "code": p.code, "service": p.service, "manager": mgr or "", **st, **acts})
     return out
 
 

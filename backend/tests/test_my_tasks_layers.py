@@ -192,7 +192,7 @@ def test_sample_cards_go_to_one_expert_not_broadcast(monkeypatch):
         get_settings.cache_clear()
         try:
             u = db.scalar(select(User).where(User.username == seen[vids[0]][0]))
-            mine = sum(1 for t in mt.collect(db, u, routed=True) if t.know_type)
+            mine = sum(1 for t in mt.split_long(mt.collect(db, u, routed=True)) if t.know_type)   # F31：超 15 分钟的聚合卡拆份后再计
             s = mt.summary(db, u)
             assert s["queued"] == mine and not any(t.know_type for t in s["tasks"])
             assert any(t.ref_id == vids[1] for t in mt.collect(db, u) if t.kind == "sample")   # 处理入口不收紧

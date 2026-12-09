@@ -39,9 +39,9 @@ from collections.abc import Callable, Iterator
 import json
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TypeVar
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
@@ -73,9 +73,10 @@ KINDS: dict[str, str] = {
     "poison": "疑似投毒处置",                           # 四期 B42：知识管理员核实、咨询业务负责人批准
     "run_delay": "交付链延迟",
     "incident_contain": "质量事件遏制超时",              # 六期 A143：P1 4 小时、P2 1 个工作日内没遏制，给咨询业务负责人
+    "early_start": "先行启动确认",                     # 六期 F2（LD5）：合同未签先行启动，待部门负责人确认（app/project/intake.py）
     "kb_gap": "知识缺口",                               # 五期 B45：萃取题、征集卡（app/kb/gap_plan.py）
     "kb_alarm": "入库报警",                             # 四期 B41⑥：采集回传入库数为 0 或正文率低（app/kb/gap_loop.py）
-    "extraction": "萃取题与候选做法",                   # #696：F4 萃取题、B46 静默萃取候选做法（app/project/extraction_trigger.py）
+    "extraction": "补经验：回答与认可",               # 六期 F2（EX7）卡名与页标题一致；#696：F4 萃取题、B46 静默萃取候选做法（app/project/extraction_trigger.py）
     "slot_proposal": "新增槽位提议",                    # 六期 B72：零命中聚类（app/kb/demand_discovery.py）
     "slot_change": "槽位删减待认可",                    # 六期 B72：防刷绿，删减或降级须知识专家认可
     "rule_calibration": "规则校准",                     # 六期 B73：签字交付件校准背离（app/kb/sign_calibration.py）
@@ -96,14 +97,14 @@ KINDS: dict[str, str] = {
     "audit_chain": "审计哈希链校验失败",                # 六期 A152：给咨询业务负责人（审计员没有“我的任务”）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
-ACTION = {"confirmation": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
+ACTION = {"confirmation": "去确认", "early_start": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答"}
-MINUTES = {"confirmation": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
+MINUTES = {"confirmation": 2, "early_start": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3, "gateway_queue": 5, "audit_chain": 10,
@@ -140,7 +141,7 @@ KB_FIELDS = (("ref_document", "依据文件"), ("ref_version", "版本"), ("ref_
 # 项目卡与知识卡同一个排序值 = 紧迫度（score）÷ 预估工时（MINUTES 折小时，工时参数暂不调）
 LAYERS = {"today": "今天必须", "week": "本周", "wait": "可以等"}
 GROUPS = {"sign": "签署与确认", "approve": "审批与认可", "exception": "例外与处置", "material": "补资料"}
-GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "sign",
+GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "sign", "early_start": "sign",
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "source_confirm": "approve", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
@@ -155,6 +156,7 @@ KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice
                    "link_pool", "ontology_change", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
                    "golden_nominate", "interview", "ask_now"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
+# 六期 F2（EX8）：“批新来源”按 v3.2 第 286 行归知识管理员 / 负责人，source_confirm、kb_alarm 不派知识专家
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "extraction": "认可",
              "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验",
              "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "rule_change": "认可", "ontology_change": "认可",
@@ -222,6 +224,12 @@ class Task:
     tab: str = ""                                      # 审批队列页签，聚合卡的链接用
     projects: tuple[int, ...] = ()                     # #791：引用到该条目的在办项目（只用于计数，不外露代号）
     demand: int = 0                                    # #791：知识缺口有几个在做或即将开工的项目要用
+    late: bool = False                                 # 六期 F2：已超时提醒（确认卡、自评包、知识缺口），算逾期
+    part: int = 0                                      # 六期 F2（F31）：超 15 分钟的聚合卡拆成几份，第几份（0 = 未拆）
+
+    def overdue_on(self, today: date) -> bool:
+        """逾期：已超时提醒，或截止日已过。驾驶舱“本项目待办 · 逾期”按它数。"""
+        return self.late or (self.due is not None and self.due < today)
 
     @property
     def action(self) -> str:
@@ -286,6 +294,25 @@ def score(t: Task, w: Weights) -> float:
 
 
 LAYER_ORDER = {k: i for i, k in enumerate(LAYERS)}
+CARD_MAX_MINUTES = 15                                  # 六期 F2（F31）：一张卡的预计时长上限
+
+
+def split_long(tasks: list[Task]) -> list[Task]:
+    """F31：一张卡 ≤15 分钟。同批聚合卡（count > 1）超时长的按条数拆成几份，每份仍链到同一处，标“第 i/n 份”。
+    单条本身就超 15 分钟的（如统一域复核）不再拆，一份一条。"""
+    out: list[Task] = []
+    for t in tasks:
+        if t.count <= 1 or t.minutes <= CARD_MAX_MINUTES:
+            out.append(t)
+            continue
+        size = max(1, CARD_MAX_MINUTES // MINUTES.get(t.kind, 3))
+        sizes = [min(size, t.count - i) for i in range(0, t.count, size)]
+        start = 0
+        for i, n in enumerate(sizes, 1):
+            out.append(replace(t, count=n, part=i, title=f"{t.title}（第 {i}/{len(sizes)} 份，{n} 条）",
+                               fields=list(t.fields), refs=t.refs[start:start + n]))   # A173：各份只带自己那几条
+            start += n
+    return out
 
 
 def rank(tasks: list[Task], w: Weights, today: date | None = None) -> list[Task]:
@@ -376,6 +403,33 @@ def _norm(kind: str) -> str:
 def _returned(db: Session) -> set[tuple[str, int]]:
     return {(_norm(k), r) for k, r in db.execute(select(TaskReturn.kind, TaskReturn.ref_id)
                                                  .where(TaskReturn.status.in_(PENDING_RETURN))).all()}
+
+
+CST = timezone(timedelta(hours=8))
+
+
+def beijing(t: datetime) -> datetime:
+    """六期 F2（CS25/LD19）：给人看的时间一律北京时间；库里无时区的按 UTC。"""
+    return (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).astimezone(CST)
+
+
+def _confirmation_owners(db: Session, pids: set[int]) -> dict[int, set[str]]:
+    """各项目的在册成员用户名（判断确认卡发起人是否仍在项目里）。"""
+    out: dict[int, set[str]] = {}
+    for pid, name in db.execute(select(ProjectMember.project_id, User.username)
+                                .join(User, User.id == ProjectMember.user_id)
+                                .where(ProjectMember.project_id.in_(pids))):
+        out.setdefault(pid, set()).add(name)
+    return out
+
+
+def _confirmation_mine(c: Confirmation, me: str, manager: bool, members: set[str]) -> bool:
+    """六期 F2（CS6）：确认卡的处理人。发起对话的顾问（仍在项目里）是处理人；没有发起人或发起人已离组的
+    平台卡归项目经理；已升级（remind_stage ≥ 2）的同时进项目经理的清单。处理权限不变，只管谁的清单里出现。"""
+    owner = c.created_by if c.created_by in members else ""
+    if owner:
+        return owner == me or (manager and c.remind_stage >= 2)
+    return manager
 
 
 def _memberships(db: Session, user: User) -> list:
@@ -532,15 +586,18 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     managed = {m.project_id for m in live if m.project_role == PROJECT_MANAGER}
 
     if codes:
+        owners = _confirmation_owners(db, set(codes)) if routed else {}
         for c in db.scalars(select(Confirmation).where(Confirmation.status == "open",
                                                        Confirmation.project_id.in_(codes))):
+            if routed and not _confirmation_mine(c, me, c.project_id in managed, owners.get(c.project_id, set())):
+                continue                                    # 六期 F2（CS6）：确认卡只派给处理人，不给全体成员
             if OWNER_OF.get(c.kind) == "manager" and c.project_id not in managed:
                 continue                                    # 六期 F1：定制项审批卡只进项目经理的待办
             code = codes[c.project_id]
             unsure = not c.recommendation                   # Agent 没给推荐 = 存疑
             tasks.append(Task(kind="confirmation", ref_id=c.id, title=c.title + REMIND_TEXT.get(c.remind_stage, ""),
-                              project_code=code, link=f"/project/{code}",
-                              impact=1 + bool(c.deliverable_code) + c.remind_stage,   # 四期 A31⑤：提醒、升级只提前排序
+                              project_code=code, link=f"/project/{code}?focus=card:{c.id}",   # 六期 F2：深链直达这张卡
+                              impact=1 + bool(c.deliverable_code) + c.remind_stage, late=c.remind_stage > 0,   # 四期 A31⑤：提醒、升级只提前排序
                               urgent=bool(c.deliverable_code) or c.remind_stage > 0,  # A84：卡着交付件或已超时
                               uncertainty=1.0 if unsure else 0.0, created_ts=_ts(c.created_at),
                               situation=f"{c.kind}：{c.reason}"[:80] if c.reason else c.kind,
@@ -555,10 +612,10 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             if sp.created_by != me and not (sp.remind_stage == 3 and sp.project_id in managed):
                 continue
             code = codes[sp.project_id]
-            tasks.append(Task(kind="selfeval", ref_id=sp.id, project_code=code, link=f"/project/{code}",
+            tasks.append(Task(kind="selfeval", ref_id=sp.id, project_code=code, link=f"/project/{code}/input#stage-prep",
                               title=f"客户自评包 {sp.code}（{sp.respondent_role}）{STAGE_TEXT[sp.remind_stage]}",
                               impact=2.0 if sp.remind_stage == 3 else 1.0, created_ts=_ts(sp.created_at),
-                              due=sp.due_date, urgent=sp.remind_stage == 3,
+                              due=sp.due_date, urgent=sp.remind_stage == 3, late=sp.remind_stage == 3,
                               fields=[_field("due_date", "截止日", sp.due_date.isoformat())]))
     if managed:
         for d in db.scalars(select(Deliverable).where(Deliverable.status == "review",
@@ -572,7 +629,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         today = date.today()
         for p, due in signback_reminders(db, managed, today):
             code = codes[p.id]
-            tasks.append(Task(kind="auth_signback", ref_id=p.id, project_code=code, link=f"/project/{code}",
+            tasks.append(Task(kind="auth_signback", ref_id=p.id, project_code=code,
+                              link=f"/project/{code}/input#stage-contract",
                               title=f"授权书承诺 {due.isoformat()} 签回，尚未签回", due=due, urgent=due < today,
                               impact=1.0, situation="客户资料入口在授权书签回前关闭",
                               impact_text="签回前不能导入客户资料、回收自评、录入访谈纪要",
@@ -633,7 +691,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     for g in gap_plan.tasks(db, user, roles):
         tasks.append(Task(kind="kb_gap", ref_id=g["ref_id"], title=g["title"], link=g["link"],
                           impact=1.0 + g["stage"] + min(g["demand"], 3) * 0.5, situation=g["situation"],
-                          created_ts=_ts(g["created_at"]), due=g["need_by"], urgent=g["stage"] > 0, demand=g["demand"],
+                          created_ts=_ts(g["created_at"]), due=g["need_by"], urgent=g["stage"] > 0, late=g["stage"] > 0,
+                          demand=g["demand"],
                           why=f"{g['demand']} 个在做或即将开工的项目要用" if g["demand"] else ""))
     if KNOWLEDGE_EXPERT in roles:                       # 六期 B72：新增槽位提议、槽位删减 / 降级待认可
         from ..kb import demand_discovery
@@ -756,7 +815,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         for d in db.scalars(select(ProjectDeletion).where(ProjectDeletion.status == "pending")
                             .options(selectinload(ProjectDeletion.project))):
             tasks.append(Task(kind="deletion", ref_id=d.id, title=f"删除终确认：{d.project.code}", project_code=d.project.code,
-                              link="/deletions", impact=1.0, created_ts=_ts(d.requested_at),
+                              link=f"/deletions?id={d.id}", impact=1.0, created_ts=_ts(d.requested_at),
                               blocked="你是发起人，需另一位咨询业务负责人确认" if d.requested_by == me else ""))
         from ..services import rule_set                # 六期 C2：负责人审批卡（规则与阈值、运行层敏感项）
 
@@ -764,6 +823,17 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             tasks.append(Task(kind="approval", ref_id=c["id"], title=f"{c['title']} #{c['id']}",
                               link=f"/settings/rules?approval={c['id']}", impact=1.0, created_ts=_ts(c["created_at"]),
                               blocked="你是发起人，需另一位咨询业务负责人审批" if c["requested_by"] == me else ""))
+    if PROJECT_LEAD in roles:                          # 六期 F2（LD5）：先行启动待部门负责人确认，开工阻断项出卡
+        from .intake import pending_early_starts
+
+        for x in pending_early_starts(db, user):
+            if x["approved"]:
+                continue                                # 已确认、只是合同超期的，在组合看板提示，不再出确认卡
+            tasks.append(Task(kind="early_start", ref_id=x["id"], project_code=x["code"],
+                              title=f"{x['code']} 合同未签先行启动，第 {x['days']} 天待确认",
+                              link=f"/portfolio?focus=early:{x['code']}", impact=1.0 + bool(x["overdue"]),
+                              urgent=True, late=bool(x["overdue"]), situation="合同未签，已投入人力",
+                              impact_text="确认前项目不收客户资料；不签约则已投工时无法收回（商务风险）"))
     gone = _once(db, "returned", lambda: _returned(db))
     out = [t for t in tasks if (_norm(t.kind), t.ref_id) not in gone and not t.blocked]   # A29：别人的卡隐藏
     for t in out:
@@ -805,7 +875,7 @@ GROUP_STAGE = {1: "已提醒", 2: "已升级"}
 
 def group(db: Session) -> list[dict]:
     """五期 A64③“全组”：知识侧同一批待办的全组表（25 号示意“知识工作队列 · 全组”），供知识专家 / 管理员看派给谁、
-    卡在哪；只读，不含正文。待审（内容 / 合规）、抽检、复审、派出的萃取题和征集卡；按影响排，同影响先来的在前。"""
+    卡在哪；只读，不含正文。待审（内容 / 合规）、抽检、复审、派出的萃取题和征集卡；按排序值（紧迫度 ÷ 预估工时）排，同值先来的在前。"""
     from ..kb import gap_plan
     from ..kb.expert_ux import assignee_map
     from ..models import KbGap
@@ -835,10 +905,23 @@ def group(db: Session) -> list[dict]:
                           link=f"/kb/intake?gap={g.id}", impact=1.0 + g.remind_stage + min(g.demand or 0, 3) * 0.5,
                           created_ts=_ts(at)), g.assignee, g.remind_stage))
     now = datetime.now().timestamp()
-    rows.sort(key=lambda r: (-r[0].impact, r[0].created_ts))
+    rank([t for t, _, _ in rows], weights())             # 六期 F2（F03）：全组与“我的”同一排序口径，紧迫度 ÷ 预估工时
+    rows.sort(key=lambda r: (-r[0].priority, r[0].created_ts))
     return [{"kind": t.kind, "kind_name": KINDS.get(t.kind, t.kind), "ref_id": t.ref_id, "title": t.title,
-             "link": t.link, "assignee": who, "impact": t.impact, "overdue": GROUP_STAGE.get(stage, ""),
+             "link": t.link, "assignee": who, "impact": t.impact, "priority": t.priority, "overdue": GROUP_STAGE.get(stage, ""),
              "days": int((now - t.created_ts) // 86400) if t.created_ts else 0} for t, who, stage in rows]
+
+
+def locate(db: Session, kind: str, ref_id: int) -> dict:
+    """六期 F2（F10）：一张卡不在本人清单里时，告诉他在谁那里。只查知识侧全组队列（派给谁），给显示名，不给内容；
+    项目卡不外露（非成员看不到项目），一律答“已处理或不在你的待办里”。"""
+    if kind in KNOWLEDGE_KINDS:
+        for r in group(db):
+            if r["kind"] == kind and r["ref_id"] == ref_id:
+                u = db.scalar(select(User).where(User.username == r["assignee"])) if r["assignee"] else None
+                who = (u.display_name or u.username) if u else ""
+                return {"state": "other", "who": who or "知识专家 / 知识管理员（任一人可办）", "title": r["title"]}
+    return {"state": "none", "who": "", "title": ""}
 
 
 def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]:
@@ -863,8 +946,8 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
             continue
         code = codes[pid]
         out.append(Task(kind="run_delay", ref_id=run.id, title=f"交付链第 {step['number']} 步 {step['name']} 延迟",
-                        link=f"/project/{code}", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
-                        situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{eta:%m-%d %H:%M}（UTC）",
+                        link=f"/project/{code}/output", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
+                        situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{beijing(eta):%m-%d %H:%M}（北京时间）",
                         impact_text="下游交付件会顺延；可在项目“输出”页暂停或重跑"))
     return out
 
@@ -877,7 +960,7 @@ def summary(db: Session, user: User) -> dict:
     from . import capacity_trade                        # #791：专家工时排满 → 给负责人的取舍卡
 
     with shared_reads():                               # #950：取舍卡逐位专家收集，共用一次读取
-        items = collect(db, user, routed=True) + capacity_trade.tasks(db, user)
+        items = split_long(collect(db, user, routed=True) + capacity_trade.tasks(db, user))
     ranked, queued = cap_knowledge(rank(items, w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
     counts = {k: sum(t.kind == k for t in ranked) for k in KINDS}
