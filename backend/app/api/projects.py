@@ -31,7 +31,7 @@ from ..core.permissions import (
     roles_of,
 )
 from ..models import Confirmation, Project, ProjectMember, User
-from ..project import ask_now, closeout, configs, field_matrix, freeze, loops, multifile
+from ..project import ask_now, closeout, configs, field_matrix, freeze, key_persons, loops, multifile
 from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import customizations as cust_svc
@@ -391,6 +391,49 @@ def patch_project(code: str, body: dict[str, object], db: Session = Depends(get_
     except field_matrix.FieldError as e:
         raise HTTPException(e.status, e.detail) from e
     return _out(db, p)
+
+
+def _kp(fn, *a):
+    try:
+        return fn(*a)
+    except key_persons.KeyPersonError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/projects/{code}/key-persons")
+def list_key_persons(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A167：客户关键人，成员可看，非成员 404。"""
+    p = project_for_member(db, code, user)
+    return key_persons.listing(db, p, user)
+
+
+@router.post("/projects/{code}/key-persons", status_code=201)
+def add_key_person(code: str, body: dict[str, object], db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return key_persons.out(_kp(key_persons.add, db, p, user, body))
+
+
+@router.patch("/projects/{code}/key-persons/{kid}")
+def edit_key_person(code: str, kid: int, body: dict[str, object], db: Session = Depends(get_db),
+                    user: User = Depends(current_user)) -> dict:
+    """联系方式、角色可改；签回过的人不能改名（只能标离任 / 换人），授权书签字人姓名只能经变更登记改。"""
+    p = project_for_member(db, code, user)
+    return key_persons.out(_kp(key_persons.edit, db, p, user, kid, body))
+
+
+@router.delete("/projects/{code}/key-persons/{kid}", status_code=204)
+def delete_key_person(code: str, kid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> None:
+    p = project_for_member(db, code, user)
+    _kp(key_persons.remove, db, p, user, kid)
+
+
+@router.post("/projects/{code}/key-persons/{kid}/leave")
+def leave_key_person(code: str, kid: int, body: dict[str, object], db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    """标离任；body.replacement 给出接任的人时同时新增（换人）。"""
+    p = project_for_member(db, code, user)
+    return key_persons.out(_kp(key_persons.leave, db, p, user, kid, body))
 
 
 @router.get("/projects/{code}/members", response_model=list[MemberOut])

@@ -101,6 +101,10 @@ MATRIX = [
     # 六期 A167：按字段可改矩阵，成员可看、非成员 404；立项后只读的字段项目经理改也 409（经变更登记）
     (("GET", "/api/projects/BANK-A/field-matrix", None), (200, 404, 403, 403, 403)),
     (("PATCH", "/api/projects/BANK-A", {"tier": "strict"}), (409, 404, 403, 403, 403)),
+    # 六期 A167：客户关键人成员可看；member 是 BANK-A 项目经理，空姓名 422（不改 BANK-A）；非成员 404
+    (("GET", "/api/projects/BANK-A/key-persons", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/key-persons", {"name": " "}), (422, 404, 403, 403, 403)),
+    (("PATCH", "/api/projects/BANK-A/key-persons/999999", {"role": "x"}), (404, 404, 403, 403, 403)),
     # 网页立项（二期 A3）：要咨询业务负责人角色，顾问（含项目经理）403
     (("GET", "/api/catalog/products", None),            (200, 200, 403, 403, 403)),
     (("POST", "/api/projects", {"code": "QA-MTX", "tier": "standard", "product": "SOC", "industry": "其他"}),

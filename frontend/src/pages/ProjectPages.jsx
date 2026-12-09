@@ -17,6 +17,7 @@ import Intake from "../components/Intake.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import Members from "../components/Members.jsx";
 import FieldMatrix from "../components/FieldMatrix.jsx";
+import KeyPersons from "../components/KeyPersons.jsx";
 import PmLine from "../components/PmLine.jsx";
 import PostInterview from "../components/PostInterview.jsx";
 import Retention from "../components/Retention.jsx";
@@ -637,6 +638,7 @@ export function SettingsPage({ code }) {
         </div>
       )}
       <Members code={p.code} />
+      <KeyPersons code={p.code} />
       <FieldMatrix code={p.code} />
       <ClientTemplate code={p.code} />
       {can(p, "manage") ? <Retention p={p} onChange={load} /> : (
