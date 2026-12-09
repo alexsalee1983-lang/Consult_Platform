@@ -182,6 +182,7 @@ NAMES: dict[str, str] = {
     "template.company.trial": "试用公司模板", "template.company.upload": "上传公司模板",
     "tool.call": "Agent 工具调用",
     "tradeoff.generate": "生成取舍建议",
+    "tradeoff.change": "改选关键方向",
     "user.bootstrap": "初始化管理员", "user.create": "创建账号", "user.disable": "停用账号", "user.enable": "启用账号",
     "user.reset_password": "重置口令", "user.reset_totp": "重置动态口令", "user.role_grant": "授予角色",
     "user.role_revoke": "收回角色", "user.roles": "修改角色", "user.test_account": "测试账号",
