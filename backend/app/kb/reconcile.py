@@ -51,7 +51,8 @@ MAX_LIST = 50
 CALIBRATION = {"window_days": 180, "heavy": 0.3, "light": 0.1, "min_samples": 3, "diverge_rate": 0.5}
 SEVERITY = {"required": 2.0, "optional": 1.0, "fallback": 0.5}
 # 规则版本 → 口径变更说明（趋势线标记旁的一行说明；口径 v3.4 上线即 r3）
-RULE_NOTES = {"r3": "口径 v3.4：可写率按所选 产品 × 行业 × 地域 计算，不再按项目加权"}
+RULE_NOTES = {"r3": "口径 v3.4：可写率按所选 产品 × 行业 × 地域 计算，不再按项目加权",
+              "r4": "B75 试算调参：必填严重度 2 → 4，只影响补齐排序，可写率不变"}
 
 
 @dataclass(frozen=True)

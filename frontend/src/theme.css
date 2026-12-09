@@ -557,6 +557,8 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .ind-minis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .ind-mini { background: var(--s2); border-radius: var(--r-1); padding: 6px 8px; }
 .ind-mini b { display: block; font-size: var(--fs-3); }
+.ind-k8 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ind-k8 [data-tone="bad"] b { color: var(--crim); }
 .ind-sep { border-top: 1px solid var(--ln); padding-top: 6px; }
 .ind-na { border: 1px dashed var(--ln2); border-radius: var(--r-2); padding: 8px 12px; }
 .ind-sum { cursor: pointer; color: var(--tx2); }

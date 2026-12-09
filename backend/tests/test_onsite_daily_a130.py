@@ -217,3 +217,59 @@ def test_non_member_404():
     assert other.get(f"/api/projects/{code}/meetings/{mid}/offline").status_code == 404
     assert other.get(f"/api/projects/{code}/meetings/{mid}/offline.xlsx").status_code == 404
     assert other.post(f"/api/projects/{code}/meetings/{mid}/offline/apply", json={"decisions": []}).status_code == 404
+
+
+def _no_suggest_item(mid: int) -> int:
+    with SessionLocal() as db:
+        r = MeetingItem(meeting_id=mid, category="D", key="venue", label="访谈地点", suggested="", result="pending")
+        db.add(r)
+        db.commit()
+        return r.id
+
+
+def _corrections(mid: int) -> list[MeetingItem]:
+    with SessionLocal() as db:
+        return list(db.scalars(select(MeetingItem).where(MeetingItem.meeting_id == mid, MeetingItem.category == "Z")))
+
+
+def test_apply_rejects_duplicate_item_ids():
+    """#1097-1：同一项出现两次不追加两条更正。"""
+    code = _project()
+    mid, (a, _b, _d) = _meeting(code)
+    c = _client(code)
+    r = c.post(f"/api/projects/{code}/meetings/{mid}/offline/apply",
+               json={"decisions": [{"item_id": a, "choice": "confirm"}, {"item_id": a, "choice": "follow", "value": "改"}]})
+    assert r.status_code == 422 and "重复" in r.json()["detail"]
+    assert _corrections(mid) == []
+
+
+def test_apply_prechecks_guard_before_any_write():
+    """#1097-2：后面一项命中机密级检测时，前面的项也不写（不部分应用）。"""
+    code = _project()
+    mid, (a, b, _d) = _meeting(code)
+    c = _client(code)
+    r = c.post(f"/api/projects/{code}/meetings/{mid}/offline/apply",
+               json={"decisions": [{"item_id": a, "choice": "confirm"}, {"item_id": b, "choice": "follow", "value": SECRET}]})
+    assert r.status_code == 422 and "Xy9#kLm2Qw7" not in r.text
+    assert _corrections(mid) == []
+    assert len(c.get(f"/api/projects/{code}/meetings/{mid}/offline").json()["items"]) == 2
+
+
+def test_no_suggestion_cannot_confirm():
+    """#1097-3：会上没给建议值的项，离线表不给“确认”，导入不建议确认，应用拒绝确认。"""
+    code = _project()
+    mid, _rows = _meeting(code)
+    n = _no_suggest_item(mid)
+    with SessionLocal() as db:
+        its = {it.code: it for it in od.excel_items(db.get(Project, _pid(db, code)), [db.get(MeetingItem, n)])}
+    assert "确认" not in its[f"C-{n}"].choices and "按备注修改" in its[f"C-{n}"].choices
+    assert od.proposal("确认", "", False, has_suggestion=False) == "pending"
+    c = _client(code)
+    data = c.get(f"/api/projects/{code}/meetings/{mid}/offline.xlsx").content
+    r = c.post(f"/api/projects/{code}/meetings/{mid}/offline/import",
+               files={"file": ("x.xlsx", _fill(data, {f"C-{n}": ("确认", "")}), "application/octet-stream")})
+    assert r.status_code == 200, r.text
+    assert next(x for x in r.json()["items"] if x["item_id"] == n)["proposal"] == "pending"
+    r = c.post(f"/api/projects/{code}/meetings/{mid}/offline/apply", json={"decisions": [{"item_id": n, "choice": "confirm"}]})
+    assert r.status_code == 422 and "建议值" in r.json()["detail"]
+    assert _corrections(mid) == []

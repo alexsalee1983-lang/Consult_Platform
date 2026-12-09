@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
+from ..services import guard
 from ..models import Evidence, Meeting, MeetingEvent, MeetingItem, Project, User
 from . import client_excel, materials
 from . import interview_plan as iplan
@@ -159,7 +160,7 @@ def _strict(project: Project) -> bool:
 def excel_items(project: Project, rows: list[MeetingItem]) -> list[client_excel.Item]:
     strict = _strict(project)
     return [client_excel.Item(code=_code(r), domain=mt.CATEGORIES.get(r.category, "其他"), text=r.label,
-                              choices=list(CHOICES.values()),
+                              choices=[v for k, v in CHOICES.items() if k != "confirm" or r.suggested],   # 无建议值不给“确认”
                               hint=STRICT_HINT if strict else (f"建议：{r.suggested}" if r.suggested else "建议：（会上未给建议值）"))
             for r in rows]
 
@@ -189,10 +190,10 @@ def offline_export(db: Session, user: User, project: Project, m: Meeting) -> tup
     return f"{project.code}-{mt.KINDS.get(m.kind, m.kind)}-离线确认表.xlsx", data
 
 
-def proposal(answer: str, note: str, strict: bool) -> str:
-    """客户回填 → 建议处理（纯函数）：选“确认”按建议确认；选“按备注修改”且写了备注按回填（严格档不收回填，留待定）；其余仍待定。"""
+def proposal(answer: str, note: str, strict: bool, has_suggestion: bool = True) -> str:
+    """客户回填 → 建议处理（纯函数）：选“确认”按建议确认（会上没给建议值的仍待定）；选“按备注修改”且写了备注按回填（严格档不收回填，留待定）；其余仍待定。"""
     key = CHOICE_OF.get(answer.strip(), "")
-    if key == "confirm":
+    if key == "confirm" and has_suggestion:
         return "confirm"
     if key == "follow" and note.strip() and not strict:
         return "follow"
@@ -218,8 +219,8 @@ def offline_import(db: Session, user: User, project: Project, m: Meeting, data: 
         r = by_code[a["code"]]
         note = "" if strict else a["note"]
         out.append({"item_id": r.id, "code": a["code"], "label": r.label, "category_name": mt.CATEGORIES.get(r.category, ""),
-                    "suggested": "" if strict else r.suggested, "answer": a["value"], "note": note,
-                    "proposal": proposal(a["value"], a["note"], strict), "text_changed": a["text_changed"]})
+                    "suggested": "" if strict else r.suggested, "has_suggestion": bool(r.suggested), "answer": a["value"], "note": note,
+                    "proposal": proposal(a["value"], a["note"], strict, bool(r.suggested)), "text_changed": a["text_changed"]})
     counts = {k: sum(1 for x in out if x["proposal"] == k) for k in CHOICES}
     audit.record(db, actor=user.username, action="meeting.offline_import", result="ok", project_code=project.code,
                  meeting=m.id, items=len(out), missing=len(rb.missing), added=len(rb.added),
@@ -234,8 +235,13 @@ def offline_apply(db: Session, user: User, project: Project, m: Meeting, decisio
     if len(decisions) > MAX_DECISIONS:
         raise OfflineError(422, f"一次最多应用 {MAX_DECISIONS} 项")
     plan: list[tuple[MeetingItem, str]] = []
+    seen: set[int] = set()
     for d in decisions:
-        r = rows.get(int(d.get("item_id") or 0))
+        iid = int(d.get("item_id") or 0)
+        if iid in seen:
+            raise OfflineError(422, "同一确认项重复提交，每项只能选一种处理")
+        seen.add(iid)
+        r = rows.get(iid)
         if r is None:
             raise OfflineError(404, "确认项不存在或已处理")
         choice, value = str(d.get("choice", "")), str(d.get("value") or "").strip()
@@ -248,7 +254,17 @@ def offline_apply(db: Session, user: User, project: Project, m: Meeting, decisio
                 raise OfflineError(422, f"“{r.label}”按回填须写改后内容")
             plan.append((r, f"离线确认：按客户回填改为 {value}"))
         elif choice == "confirm":
+            if not r.suggested:
+                raise OfflineError(422, f"“{r.label}”会上没给建议值，不能按建议确认，请按回填或仍待定")
             plan.append((r, "离线确认：按建议确认"))
+    for r, text in plan:                       # 全部预检通过再写，避免中途命中导致部分应用
+        if len(text) > mt.MAX_VALUE:
+            raise OfflineError(422, f"“{r.label}”：更正内容不超过 {mt.MAX_VALUE} 字")
+        if guard.check(text).blocked:
+            audit.record(db, actor=user.username, action="meeting.offline_apply", result="blocked",
+                         project_code=project.code, meeting=m.id, reason="guard")
+            db.commit()
+            raise OfflineError(422, f"“{r.label}”：更正内容命中机密级检测，本次未应用任何项（勿填口令、密钥、IP 规划、个人信息样本）")
     applied = 0
     for r, text in plan:
         try:

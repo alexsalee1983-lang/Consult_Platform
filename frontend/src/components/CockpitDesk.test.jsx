@@ -14,7 +14,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
   useAuth: () => ({ status: "ok", user: { username: "u1", roles: ["consultant"] } }),
 }));
-const { InputPage, RequirementsPage, AnalysisPage, OutputPage } = await import("../pages/ProjectPages.jsx");
+const { InputPage, AnalysisPage, OutputPage } = await import("../pages/ProjectPages.jsx");
 const { default: ProjectRail } = await import("./ProjectRail.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -69,7 +69,7 @@ function stubAll() {
   stub.outputs = async () => ({ stages: [], closeout: [] });
 }
 
-const PAGES = [["input", "输入", InputPage, 0, "回收记录"], ["requirements", "需求", RequirementsPage, 1, "决定记录"],
+const PAGES = [["input", "输入", InputPage, 0, "回收记录"],
   ["analysis", "分析", AnalysisPage, 2, "判断记录"], ["output", "输出", OutputPage, 1, "签署记录"]];
 
 test.each(PAGES)("%s 页用同一个 CockpitDesk：状态一行（关口 + 四类计数）→ 待你做 → 记录默认折叠", async (seg, label, Page, n, rec) => {
@@ -86,17 +86,13 @@ test.each(PAGES)("%s 页用同一个 CockpitDesk：状态一行（关口 + 四�
   expect(c.textContent).not.toContain("Agent");
 });
 
-test("待你做件数与左栏待办数、全景总数同源", async () => {
+test("待你做件数与左栏待办数、全景总数同源；需求页已删，待确认的要求只算进驾驶舱件数、不点亮会议（issue 924）", async () => {
   stubAll();
-  const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/n1-meet");
-  const lamps = Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]));   // 六期 A127：工序树子项有待办亮“等我”
-  expect([lamps["n1-meet"], lamps["n2-prep"], lamps["n3-facts"], lamps["n3-report"]]).toEqual(["y", "y", "y", "y"]);   // D2 待签署：按交付件推导亮等我（吸收 PR 929）
+  const c = await render(<><ProjectRail code="BANK-A" /><AnalysisPage code="BANK-A" /></>, "/project/BANK-A/n3-facts");
+  const lamps = Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]));
+  expect([lamps["n2-prep"], lamps["n3-facts"], lamps["n3-report"]]).toEqual(["y", "y", "y"]);   // D2 待签署：按交付件推导亮等我（吸收 PR 929）
+  expect(lamps["n1-meet"]).not.toBe("y");
   expect(c.querySelector('nav[aria-label="项目导航"] a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");
-  const q = c.querySelector('[data-desk="requirements"] [aria-label="待你做"]');
-  expect(q.textContent).toContain("C-4 报告加英文摘要");
-  expect(q.querySelector('a[href="/project/BANK-A/n1-meet"]').textContent).toBe("去处理");
-  const counts = Object.fromEntries([...c.querySelectorAll("[data-count]")].map((x) => [x.dataset.count, x.textContent.match(/\d+$/)[0]]));
-  expect(counts).toEqual({ pend: "1", ok: "1", upd: "1", fz: "0" });
 });
 
 test("输出页待你做：待签署来自全景签署节点；确认卡回全景抽屉办", async () => {
@@ -107,29 +103,6 @@ test("输出页待你做：待签署来自全景签署节点；确认卡回全�
   expect(q.querySelector('a[href="/project/BANK-A/deliverables/D2"]').textContent).toBe("去处理");
   const counts = Object.fromEntries([...c.querySelectorAll("[data-count]")].map((x) => [x.dataset.count, x.textContent.match(/\d+$/)[0]]));
   expect(counts).toEqual({ pend: "2", ok: "0", upd: "0", fz: "1" });
-});
-
-test("需求页接 A73：待确认变更单与未关闭修订指令进待你做、计数；项目经理确认变更单走 decide 接口；决定记录取 A73 汇总", async () => {
-  stubAll();
-  stub.changeOrders = async () => ({ items: [{ id: 7, code: "CO-7", request: "加做一次复测", affects: ["D6"], status: "draft", status_name: "待项目经理确认" }] });
-  stub.revisionInstructions = async () => ({ open: 1, items: [
-    { route: "return", route_name: "签署人退回", ref: "sign:3", deliverable: "D4", section: 2, text: "第 2 章结论太满", open: true }] });
-  stub.decisions = async () => ({ items: [{ source: "sign", ref: "sign:1", title: "签署 D1（v1）", result: "范围固定（D1 范围确认单已签）", by_manager: true }] });
-  const calls = [];
-  stub.decideChangeOrder = async (...a) => { calls.push(a); return {}; };
-  const c = await render(<><ProjectRail code="BANK-A" /><RequirementsPage code="BANK-A" /></>, "/project/BANK-A/n1-meet");
-  const q = c.querySelector('[data-desk="requirements"] [aria-label="待你做"]');
-  expect(q.querySelector("[data-n]").textContent).toBe("3");
-  expect(q.textContent).toContain("CO-7 加做一次复测");
-  expect(q.querySelector('a[href="/project/BANK-A/deliverables/D4"]')).toBeTruthy();
-  expect(Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]))["n1-meet"]).toBe("y");
-  const counts = Object.fromEntries([...c.querySelectorAll("[data-count]")].map((x) => [x.dataset.count, x.textContent.match(/\d+$/)[0]]));
-  expect(counts).toEqual({ pend: "2", ok: "1", upd: "2", fz: "0" });
-  expect(c.querySelector('section[aria-label="修订指令"]').textContent).toContain("差距分析报告 第 2 章");
-  expect(c.querySelector('details[aria-label="决定记录"]').textContent).toContain("范围固定");
-  const ok = [...c.querySelectorAll('section[aria-label="变更单"] button')].find((b) => b.textContent === "确认");
-  await act(async () => { ok.click(); await new Promise((r) => setTimeout(r, 0)); });
-  expect(calls).toEqual([["BANK-A", 7, "confirm"]]);
 });
 
 test("A76 输出页同关口待签署合成一张卡：项目经理一次签完；整批拒签时列出各份原因", async () => {

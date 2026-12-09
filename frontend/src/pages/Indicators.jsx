@@ -8,7 +8,7 @@ import { PageHeader } from "../components/kit.jsx";
 import RelLink from "../components/RelLink.jsx";
 
 // 指标看板（三期 F2① 起；六期 A143 改成一屏经营盘，示意 54）：北极星累计线、三条红线灯、质量 / 效率 / 知识 / 自动化四格，
-// v4.0 验收口径、自动化验收、卡片统计、每项口径收进默认收起的“验收与口径”。
+// 知识八项（A131）；v4.0 验收口径、自动化验收、卡片统计、每项口径收进默认收起的“验收与口径”。
 // 只有数字和口径，不含项目代号和内容；只给咨询业务负责人。指标仍按时间窗现算。
 const STATUS = {
   ok: { label: "达标", cls: "c-g" },
@@ -273,7 +273,7 @@ function Quad({ m, series, ledger, spot, health }) {
       <section className="pnl pad ind-card" aria-label="知识">
         <b>知识 · 可写率</b>
         <Big extra={<RelLink to="/kb/health">看健康总览</RelLink>}>
-          {health?.recent_writable_rate == null ? "—" : `${health.recent_writable_rate}%`}
+          {per(health?.writable_rate_all)}
         </Big>
         <div className="ind-minis">
           {mini("有效引用", show(m.effective_citations || {}))}
@@ -296,6 +296,42 @@ function Quad({ m, series, ledger, spot, health }) {
         </div>
       </section>
     </div>
+  );
+}
+
+const per = (v) => (v == null ? "—" : `${v}%`);   // 后端已是百分数
+const num = (v, unit) => (v == null ? "—" : `${v} ${unit}`);
+
+// 六期 A131：知识格八项（知识健康口径 v3.3 第四节，示意 54-v4 运行与审计 › 指标看板 · 知识）。
+// 可写率（全产品）、依据层可用率、需求已定义率与健康总览同一份对账；依据层低于阈值（总览出横幅）才标红，其余不判红绿。
+function KbEight({ health, cal, kb }) {
+  const basisBad = (health?.banners || []).some((b) => b.kind === "basis_rate");
+  const tiles = [
+    ["writable", "可写率（全产品）", per(health?.writable_rate_all)],
+    ["basis", "依据层可用率", per(health?.basis_rate), basisBad],
+    ["defined", "需求已定义率", per(health?.defined_rate)],
+    ["calibration", "签字校准一致率", per(cal?.rate), false, cal?.judged ? `已判 ${cal.judged} 章` : ""],
+    ["sign_edit", "签字前修改率", per(kb?.sign_edit_rate)],
+    ["feedback", "顾问“不对 / 过时”", num(kb?.feedback_flags, "条")],
+    ["zero_hit", "零命中提议", num(kb?.zero_hit_proposals, "张"), false, "待产品专家处理"],
+    ["expert", "专家一致率", per(kb?.expert_agreement), false, kb?.expert_agreement == null ? "口径待定" : ""],
+  ];
+  return (
+    <section className="pnl pad ind-card" aria-label="知识八项">
+      <div className="sb">
+        <b>知识 · 八项</b>
+        <RelLink to="/kb/health">看健康总览</RelLink>
+      </div>
+      <div className="ind-k8">
+        {tiles.map(([k, label, v, bad, note]) => (
+          <div key={k} data-k={k} data-tone={bad ? "bad" : undefined} className="ind-mini">
+            <span className="sub">{label}</span>
+            <b className="mono">{v}</b>
+            {note && <span className="sub">{note}</span>}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -341,6 +377,7 @@ export default function Indicators() {
             <Lights lights={redLights(data.metrics, incidents)} />
           </div>
           <Quad m={m} series={data.series} ledger={data.ledger} spot={data.automation?.spot} health={health} />
+          <KbEight health={health} cal={data.sign_calibration} kb={data.kb_board} />
           {na.length > 0 && (
             <div className="sub ind-na">
               暂无数据 {na.length} 项：{na.join(" · ")}

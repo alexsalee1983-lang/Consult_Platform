@@ -30,7 +30,7 @@ test("灯：立项已完成；已过关口完成、当前关口进行、有待�
   assert.equal(l["n3-facts"], "y");
   assert.equal(l["n3-report"], "g");
   assert.equal(stepLights(null, null, null)["p0-contract"], "g");
-  assert.equal(stepLights({}, PANO, [{ seg: "requirements" }])["n1-meet"], "y");   // 关口已过但还有我的待办：先亮等我
+  assert.equal(stepLights({}, PANO, [{ seg: "requirements" }])["n1-meet"], "ok");   // 需求页已删（issue 924）：要求与变更单在 交付管理 › 变更，不再点亮会议
 });
 
 test("节点灯取最要紧的子项；全未就绪为未就绪", () => {
@@ -42,7 +42,7 @@ test("节点灯取最要紧的子项；全未就绪为未就绪", () => {
 
 test("定位：新路由、旧路由、交付件工作台都落到对应节点或项目管理", () => {
   assert.deepEqual(locate("/project/BANK-A/n2-run"), { seg: "n2-run", node: "n2" });
-  assert.deepEqual(locate("/project/BANK-A/requirements"), { seg: "n1-meet", node: "n1" });
+  assert.deepEqual(locate("/project/BANK-A/requirements"), { seg: "change", node: "" });
   assert.deepEqual(locate("/project/BANK-A/deliverables/D4"), { seg: "docs", node: "" });
   assert.deepEqual(locate("/project/BANK-A"), { seg: "", node: "" });
   assert.equal(LEGACY.pm, "plan");
