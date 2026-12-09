@@ -122,7 +122,8 @@ def test_golden_bank_a_contract_to_outputs(golden):
         assert card["fields"][k]["source"] == "合同", k
 
     # ---- 段 2：项目经理逐项核对（值不改，只标状态）+ 授权台账 → 关口 1 进入条件齐 ----
-    fields = {k: {"value": f["value"], "state": "clarify" if k == CLARIFY else "verified"}
+    fields = {k: {"value": f["value"],                 # 合同没写的（如 C10 报价字段）标“合同未写明”
+                  "state": "clarify" if k == CLARIFY else "verified" if f["value"] else "unstated"}
               for k, f in card["fields"].items()}
     r = lead.put(f"/api/projects/{code}/intake/card", json={"fields": fields, "checked": True})
     assert r.status_code == 200, r.text
