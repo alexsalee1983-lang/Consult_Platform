@@ -18,7 +18,7 @@ vi.mock("../auth.jsx", async (orig) => ({
 const { default: KbIntake } = await import("./KbIntake.jsx");
 const { default: KbBatches } = await import("./KbBatches.jsx");
 const { default: KbSources } = await import("./KbSources.jsx");
-const { SYSTEM_PAGES } = await import("./SystemHub.jsx");
+const { SYSTEM_PAGES, KB_OPS_TABS } = await import("../systemTabs.js");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -107,5 +107,5 @@ test("来源与采集：标题统一，最近采集批次只读块显示哈希�
 });
 
 test("系统入口不再承诺按批次清除（使用统计页已并入知识全景，页头见 KbPanorama 测试）", () => {
-  expect(SYSTEM_PAGES.find((p) => p.to === "/kb/batches").desc).not.toContain("清除");
+  expect(JSON.stringify([...SYSTEM_PAGES, ...KB_OPS_TABS].map((p) => [p.label, p.desc]))).not.toContain("清除");   // A142 入库批次在知识运营页签里
 });

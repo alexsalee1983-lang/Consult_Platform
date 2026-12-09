@@ -151,6 +151,7 @@ def test_card_metrics_and_decision():
         user = db.scalar(select(User).where(User.username == ex[0]))
         tasks = [t for t in mt.collect(db, user) if t.kind == "rule_calibration" and t.ref_id == mine[key]["ref_id"]]
         assert len(tasks) == 1 and tasks[0].group == "approve" and tasks[0].action == "去校准"
+        assert tasks[0].link == f"/kb/card/calibration?ref={tasks[0].ref_id}"     # 六期 A156：直达单卡处理页
         assert "规则偏松" in tasks[0].title and "2/3" in tasks[0].title
         m = sc.metrics(db)
         assert m["judged"] >= 6 and m["lenient"] >= 2 and m["strict"] >= 3 and 0 <= m["rate"] <= 100

@@ -200,6 +200,7 @@ def model_status() -> dict:
     """模型配置状态（二期一期待办）：大模型、向量、重排三个服务的地址、模型名、是否外部、密钥是否已配和连通状态。
     只读，不返回密钥；改配置仍在部署机 .env 里改、重启生效。连通状态与 /api/health 同源（带缓存）。"""
     s = get_settings()
+    waiting, oldest = gateway.queue_state()
     return {
         "app_env": s.app_env,
         "llm": {"endpoint": _endpoint(s.llm_base_url), "key_configured": bool(s.llm_api_key),
@@ -215,6 +216,9 @@ def model_status() -> dict:
                    "candidates": s.kb_rerank_candidates, "max_chars": s.kb_rerank_max_chars,
                    "basis_min": s.kb_basis_min_rerank, "search_min": s.kb_search_min_rerank,
                    "status": gateway.rerank_availability()},
+        # #968（54-v4 P20）：平台管理 · 运行状况看网关排队；超阈值时另出“我的任务”例外卡
+        "queue": {"waiting": waiting, "oldest_seconds": oldest,
+                  "alert": s.llm_queue_alert, "alert_seconds": s.llm_queue_alert_seconds},
     }
 
 

@@ -6,6 +6,7 @@ import time
 import pytest
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.main import app
 from app.models import KbUpload, User
@@ -114,3 +115,24 @@ def test_golden_hint_stored_and_returned(consultant):
     r2 = consultant.post("/api/kb/intake", files={"file": ("普通投料 922.md", SOC_MD.replace("值班", "值班922-2").encode(),
                                                           "text/markdown")})
     assert r2.status_code == 201 and r2.json()["golden_hint"] is False
+
+
+# ---- #968（54-v4 P20）：排队卡进“平台管理 · 运行状况”，运行状况页带排队数 ----
+
+
+def test_queue_card_links_to_platform_admin_run_tab(monkeypatch):
+    u = _sys_admin()
+    monkeypatch.setattr(gateway, "queue_state", lambda: (25, 3.0))
+    [c] = _cards(u)
+    assert c.link == "/admin/status"
+
+
+def test_admin_models_reports_queue(monkeypatch):
+    monkeypatch.setattr(gateway, "queue_state", lambda: (7, 65.0))
+    c = logged_in_client(app, create_user(("sys_admin",)))
+    try:
+        q = c.get("/api/admin/models").json()["queue"]
+    finally:
+        c.__exit__(None, None, None)
+    s = get_settings()
+    assert q == {"waiting": 7, "oldest_seconds": 65.0, "alert": s.llm_queue_alert, "alert_seconds": s.llm_queue_alert_seconds}

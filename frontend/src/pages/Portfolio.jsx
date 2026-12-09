@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { api, DELETION_STATUS, RETENTION, TIER } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
+import { askConfirm } from "../components/ConfirmDialog.jsx";
 
 const DSTAT = [["signed", "已签署"], ["review", "待签署"], ["drafting", "编写中"], ["not_started", "未开始"]];
 
@@ -17,7 +18,12 @@ export default function Portfolio({ embedded = false }) {
   const loadEarly = () => api.earlyStarts().then((r) => { setEarly(r); setEarlyError(""); })
     .catch((e) => setEarlyError(e.message));   // A158：失败不当成“没有先行启动”
   useEffect(() => { loadEarly(); }, []);
-  const approve = async (code) => {
+  const approve = async (x) => {
+    // 六期 A150（#965 LD5）：担责操作先确认，写明商务风险
+    if (!(await askConfirm({ title: `确认 ${x.code} 先行启动？`,
+      risk: `合同未签就投入人力是商务风险，由你担责；授权签署前项目不收客户资料。${x.code} · ${x.service} · 第 ${x.days} 天`,
+      okText: "确认先行启动" }))) return;
+    const code = x.code;
     try { await api.approveEarlyStart(code); } catch (e) { setError(e.message); }
     loadEarly();
   };
@@ -37,7 +43,7 @@ export default function Portfolio({ embedded = false }) {
                 <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · 第 {x.days} 天
                   {x.overdue && <span className="chip c-r ml6">已满 {x.escalate_days} 天未签合同</span>}</span>
                 {x.approved ? <span className="chip c-g">已确认</span>
-                  : <button className="btn sm" onClick={() => approve(x.code)}>确认先行启动</button>}
+                  : <button className="btn sm" onClick={() => approve(x)}>确认先行启动</button>}
               </li>
             ))}
           </ul>
