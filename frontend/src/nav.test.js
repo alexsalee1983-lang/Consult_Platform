@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ACCOUNT_ICON, accountItems, crumbs, navGroups, RAIL_ICONS } from "./nav.js";
+import { stepName } from "./cockpit/navTree.js";
 
 const u = (...roles) => ({ username: "u1", roles });
 const flat = (user) => navGroups(user, 0).map((g) => [g.name, g.items.map((it) => it.label)]);
@@ -44,12 +45,25 @@ test("A139 账户区菜单按角色：人人个人设置；负责人加规则与
   assert.equal(accountItems(u("consultant")).at(0).to, "/settings");
 });
 
+// 六期 A136（总成 2.3，54-v4 acc54）：规则与阈值直达规则页；保留期跳到 规则与阈值›交付规则（不再落到删除队列）
+test("A136 账户区：规则与阈值直达知识规则页签，保留期跳交付规则页签；项目经理只读也能看到保留期", () => {
+  const items = (user) => Object.fromEntries(accountItems(user).map((x) => [x.label, x]));
+  const ld = items(u("consultant", "project_lead"));
+  assert.equal(ld["规则与阈值"].to, "/settings/rules?tab=kb");
+  assert.equal(ld["保留期"].to, "/settings/rules?tab=dlv");
+  assert.match(ld["保留期"].desc, /交付规则.*审批/);
+  const pm = items({ ...u("consultant"), managesProjects: true });
+  assert.deepEqual(Object.keys(pm), ["个人设置", "规则与阈值", "保留期"]);
+  assert.match(pm["保留期"].desc, /只读/);
+  assert.ok(!("保留期" in items(u("knowledge_admin"))));
+});
+
 test("A139/A127 面包屑：我的项目 / 项目 / 当前页（驾驶舱、节点 › 子项、交付管理），每段可点，不显示内部编号", () => {
   assert.deepEqual(crumbs("/project/BANK-A"), [
     { label: "我的项目", to: "/projects" }, { label: "BANK-A", to: "/project/BANK-A", project: true }, { label: "驾驶舱", to: "/project/BANK-A" }]);
   assert.deepEqual(crumbs("/project/BANK-A/n2-run").at(-1), { label: "现场访谈 › 现场", to: "/project/BANK-A/n2-run" });
   assert.equal(crumbs("/project/BANK-A/settings").at(-1).label, "交付设置");
-  assert.deepEqual(crumbs("/project/BANK-A/analysis").at(-1), { label: "分析", to: "/project/BANK-A/analysis" });
+  assert.deepEqual(crumbs("/project/BANK-A/analysis").at(-1), { label: stepName("n3-facts"), to: "/project/BANK-A/n3-facts" });   // 去老代码⑥：旧段按工序树新段显示
   assert.deepEqual(crumbs("/project/BANK-A/deliverables/D4").slice(2), [
     { label: "交付管理 › 交付件", to: "/project/BANK-A/docs" }, { label: "差距分析报告", to: "/project/BANK-A/deliverables/D4" }]);
   assert.deepEqual(crumbs("/chat/GRID-B").at(-1), { label: "顾问对话", to: "/chat/GRID-B" });

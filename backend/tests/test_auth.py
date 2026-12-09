@@ -34,6 +34,8 @@ PROTECTED = [
     ("GET", "/api/early-starts"),
     ("GET", "/api/indicators"),
     ("GET", "/api/indicators/drift"),
+    ("GET", "/api/indicators/quarter"),
+    ("POST", "/api/indicators/quarter/archive"),
     ("GET", "/api/projects/BANK-A/automation"),
     ("GET", "/api/quality-incidents"),
     ("GET", "/api/kb/poison"),
@@ -52,6 +54,7 @@ PROTECTED = [
     ("POST", "/api/agent-md/BANK-A/unpin"),
     ("GET", "/api/my-tasks"),
     ("GET", "/api/my-tasks/group"),
+    ("GET", "/api/my-tasks/locate?kind=kb_gap&ref_id=1"),
     ("GET", "/api/my-tasks/meetings"),
     ("POST", "/api/my-tasks/return"),
     ("POST", "/api/my-tasks/trade"),
@@ -457,6 +460,7 @@ PROTECTED = [
     ("POST", "/api/kb/health/discovery/proposals/1"),
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
     ("GET", "/api/kb/health/link-pool"),       # 六期 B64
+    ("GET", "/api/kb/gaps/board"),             # 六期 A138 缺口与补齐
     ("POST", "/api/kb/health/link-pool/cards/1"),
     ("POST", "/api/kb/health/link-pool/items/1"),   # #911
     ("GET", "/api/kb/signoff"),                # #857 槽位认可、统一域复核

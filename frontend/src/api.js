@@ -419,6 +419,8 @@ export const api = {
   deletions: (status = "open") => request(`/api/deletions?status=${encodeURIComponent(status)}`),
   portfolio: () => request("/api/portfolio"),
   indicators: (days) => request(`/api/indicators?days=${days}`),
+  quarterReview: () => request("/api/indicators/quarter"),   // 六期 A175
+  archiveQuarter: () => request("/api/indicators/quarter/archive", { method: "POST", body: "{}" }),
   qualityIncidents: (status = "", level = "") =>
     request(`/api/quality-incidents?status=${encodeURIComponent(status)}&level=${encodeURIComponent(level)}`),
   qualityIncident: (id) => request(`/api/quality-incidents/${id}`),
@@ -430,6 +432,8 @@ export const api = {
   myTasks: () => request("/api/my-tasks"),
   myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
+  locateTask: (kind, refId) =>                                   // 六期 F2：不在本人清单里的卡在谁那里
+    request(`/api/my-tasks/locate?kind=${encodeURIComponent(kind)}&ref_id=${refId}`),
   benchCards: () => request("/api/expert-bench/cards"),
   benchAnswer: (versionId, body) =>
     request(`/api/expert-bench/cards/${versionId}/answer`, { method: "POST", body: JSON.stringify(body) }),
@@ -502,6 +506,9 @@ export const api = {
   kbDecideProposal: (id, decision) => request(`/api/kb/health/discovery/proposals/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbApproveSlotChange: (id, reason) => request(`/api/kb/health/discovery/changes/${id}/approve`, { method: "POST", body: JSON.stringify({ reason }) }),
   kbLinkPool: () => request("/api/kb/health/link-pool"),
+  kbLinkPoolItem: (versionId, controlIds) => request(`/api/kb/health/link-pool/items/${versionId}`, { method: "POST", body: JSON.stringify({ control_ids: controlIds }) }),
+  // 六期 A138：缺口与补齐页（顶部四数、流向、卡在人身上清单、可写率趋势）
+  kbGapBoard: (q = {}) => request(`/api/kb/gaps/board?${new URLSearchParams(q)}`),
   // #857：槽位认可、12 统一域复核（知识专家）
   kbSignoff: () => request("/api/kb/signoff"),
   kbSignSlots: (id, items) => request(`/api/kb/signoff/cards/${id}`, { method: "POST", body: JSON.stringify({ items }) }),
@@ -619,6 +626,7 @@ export const api = {
   putSection: (code, dcode, seq, body, note, base_version, assist_inserted = []) =>
     request(`${dpath(code, dcode)}/sections/${seq}`, { method: "PUT", body: JSON.stringify({ body, note, base_version, assist_inserted }) }),
   kbWritable: (code, dcode) => request(`${dpath(code, dcode)}/kb-writable`),   // 六期 A90
+  errata: (code, dcode) => request(`${dpath(code, dcode)}/errata`),   // 六期 A134：已签件勘误页（只读，原签署版本不改）
   kbSlots: (code, dcode, seq) => request(`${dpath(code, dcode)}/sections/${seq}/kb-slots`),   // 六期 B48①
   kbSlotGap: (code, dcode, seq, slot) =>
     request(`${dpath(code, dcode)}/sections/${seq}/kb-slots/${encodeURIComponent(slot)}/gap`, { method: "POST" }),

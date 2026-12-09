@@ -18,11 +18,11 @@ import { head, OutputPage, useProject } from "./ProjectPages.jsx";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 
-function Crumb({ code, name }) {
+export function Crumb({ code, name }) {
   return <div className="sub" aria-label="面包屑">{code} › {name}</div>;
 }
 
-function Tabs({ label, items, on, to }) {
+export function Tabs({ label, items, on, to }) {
   return (
     <nav className="tabs" aria-label={label}>
       {items.map(([k, n]) => <Link key={k} to={to(k)} className={k === on ? "on" : undefined} aria-current={k === on ? "page" : undefined}>{n}</Link>)}

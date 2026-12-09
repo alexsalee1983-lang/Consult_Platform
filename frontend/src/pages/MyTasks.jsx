@@ -1,28 +1,31 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { hasBusinessRole, hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
+import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import AskNowDrawer from "../components/AskNowDrawer.jsx";
 import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
-import { countBy, DOMAINS, filterTasks, fromTasks, GROUPS, layerSections, toggleFilter } from "../tasks/view.js";
+import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, filterTasks, findFocus, fromTasks, GROUPS, layerSections, startTask, taskKey,
+  toggleFilter } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
 // 各类待办合一，按影响 × 不确定度排好；超出每日额度的折叠；拿不准的字段标黄；可退回由 Agent 重写；
 // 顶部按类型筛选。
 // 四期 A29（《平台规划刷新设计》3.2）：知识侧待办也在这里；别人的卡直接隐藏，不置灰；卡片统一格式：
-// 标题、情况 / 补充两栏、推荐按键在前、影响说明、预计分钟；顶部写待处理数、预计分钟与每日额度、本周 AI 已自动办完
+// 标题、情况 / 补充两栏、推荐按键在前、影响说明、预计分钟；顶部写待处理数、预计分钟与每日额度（F2：自动办完数不在这里显示）
 // 五期 A84（负责人 12-04，27 号示意 #mytasks）：全平台一个“我的任务”（项目 + 知识）。第一层急缓（今天必须 / 本周 / 可以等），
 // 第二层事情类型（签署与确认 / 审批与认可 / 例外与处置 / 补资料）；卡片标“项目 / 知识”可一键筛选；
 // 项目卡与知识卡同一个排序值（紧迫度 ÷ 预估工时），显示在卡上；知识卡固定 5 项（做什么、为什么、初稿、预计耗时、截止）。
 // 卡片按库里实况生成，处理完回到本页即重算收卡。
+// 六期 F2（走查 14 条）：“去处理”深链直达那一项，办完自动回到这里（components/TaskBack.jsx）；?project= 只看该项目
+// （驾驶舱“本项目待办 · 逾期”跳来）；?focus=类别:引用号 定位并高亮那张卡，不在本人清单里的提示在谁那里。
 
 function Fields({ fields }) {
   if (!fields?.length) return null;
   return (
-    <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+    <div className="row g6 wrap" style={{ marginTop: 4 }}>
       {fields.map((f) => (
         <span key={f.name} className={`chip ${f.uncertain ? "c-a" : "c-n"}`} title={f.uncertain ? "拿不准，请核对" : undefined}>
           {f.label}：{f.value || "待补"}
@@ -48,7 +51,8 @@ function KnowCard({ card }) {
 const TRADE = [["add", "加人：临时借调其他专家"], ["delay", "延期：在办项目推迟用到这些知识"],
   ["drop", "放弃该章：写稿处标“勉强”"]];
 function TradeDrawer({ t, onClose, onDone }) {
-  const [choice, setChoice] = useState("delay");
+  const [choice, setChoice] = useState("");      // F2（LD16）：担责决定不预选
+  const [done, setDone] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const submit = async () => {
@@ -56,25 +60,30 @@ function TradeDrawer({ t, onClose, onDone }) {
     setErr("");
     try {
       await api.tradeTask(t.ref_id, choice);
-      onClose();
-      onDone();
+      setDone(choice);                              // 关抽屉时再重算收卡，免得落实入口随卡一起消失
+      setBusy(false);
     } catch (e) {
       setErr(e.message);
       setBusy(false);
     }
   };
   return (
-    <Drawer title="排不上，需取舍" onClose={onClose}>
+    <Drawer title="排不上，需取舍" onClose={() => { onClose(); if (done) onDone(); }}>
       <div>{t.title}</div>
       <div className="sub">{t.impact_text}</div>
-      <div className="cap" style={{ marginTop: 12 }}>选一项（Agent 已列选项）</div>
+      <div className="cap mt12">选一项（Agent 已列选项）</div>
       {TRADE.map(([k, label]) => (
         <label key={k} style={{ display: "block", padding: "4px 0" }}>
           <input type="radio" name="trade" value={k} checked={choice === k} onChange={() => setChoice(k)} /> {label}
         </label>
       ))}
-      <div className="sub">选项的落实（借调、改计划、标“勉强”）在对应页面办；这里只记下决定，本周不再提醒。</div>
-      <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy} onClick={submit}>确定</button></div>
+      <div className="sub">这里记下决定，本周不再提醒；选定后按下面的入口去落实。</div>
+      {done ? (
+        <div className="row mt12" role="status">
+          <span className="sub">已记下决定。</span>
+          <Link className="btnp sm" to={tradeFollowup(done)}>{TRADE_GO[done]}</Link>
+        </div>
+      ) : <div className="mt12"><button className="btnp sm" disabled={busy || !choice} onClick={submit}>确定</button></div>}
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );
@@ -204,13 +213,13 @@ function SpotDrawer({ t, onClose, onDone }) {
           </table>
         </div>
       )}
-      <div style={{ marginTop: 12 }}><button className="btnp sm" disabled={busy || !rows?.length} onClick={submit}>提交</button></div>
+      <div className="mt12"><button className="btnp sm" disabled={busy || !rows?.length} onClick={submit}>提交</button></div>
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );
 }
 
-function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onInterview, onAsk, onExtract }) {
+function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onInterview, onAsk, onExtract, hl }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -228,16 +237,18 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onInterview, onAsk,
     }
   };
   return (
-    <li aria-label="任务卡">
+    <li aria-label="任务卡" data-task={taskKey(t)} className={hl ? "flash" : undefined}
+      style={hl ? { outline: "2px solid var(--amber)", outlineOffset: 2 } : undefined}>
       <div className="sb">
         <span>
           <span className={`chip ${t.domain === "knowledge" ? "c-n" : "c-c"}`}>{t.domain === "knowledge" ? "知识" : "项目"}</span>{" "}
           <span className="chip c-n">{t.know_type || kindName}</span>{" "}
           {t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title}
           {t.uncertainty > 0 && <> <span className="chip c-a">存疑</span></>}
+          {t.overdue && <> <span className="chip c-r">逾期</span></>}
         </span>
-        <span className="sub mono" title={`排序值 = 紧迫度 ${t.score} ÷ 预估工时 ${(t.minutes / 60).toFixed(2)} 小时`}>
-          约 {t.minutes} 分钟 · 排序值 {t.priority}</span>
+        <span className="sub mono" title={`排序值 ${t.priority} = 紧迫度 ${t.score} ÷ 预估工时 ${(t.minutes / 60).toFixed(2)} 小时`}>
+          约 {t.minutes} 分钟</span>
       </div>
       {t.card?.length ? <KnowCard card={t.card} /> : (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 4 }}>
@@ -255,7 +266,7 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onInterview, onAsk,
             : t.kind === "interview" ? <button className="btn sm" onClick={() => onInterview(t)}>{t.action || "去处理"}</button>
             : t.kind === "ask_now" ? <button className="btn sm" onClick={() => onAsk(t)}>{t.action || "去回答"}</button>
             : t.kind === "extraction" ? <button className="btn sm" onClick={() => onExtract(t)}>{t.action || "去回答"}</button>
-            : t.link ? <Link className="btn sm" to={fromTasks(t.link)}>{t.action || "去处理"}</Link> : null}
+            : t.link ? <Link className="btn sm" to={fromTasks(t.link)} onClick={() => startTask(t)}>{t.action || "去处理"}</Link> : null}
           {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>
@@ -380,8 +391,13 @@ export default function MyTasks() {
   const [domain, setDomain] = useState("");
   const [group, setGroup] = useState("");
   const [scope, setScope] = useState("mine");
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const notice = useLocation().state?.notice;      // 六期 A156：单卡页办完回来提示“已收 1 张”
+  const project = params.get("project") || "";
+  const focus = params.get("focus") || "";
+  const done = params.get("done") || "";
+  const [where, setWhere] = useState(null);       // F10：focus 的卡不在本人清单里时，在谁那里
+  const scrolled = useRef("");
   const [tradeId, setTradeId] = useState(() => Number(params.get("trade")) || 0);
   const [interviewId, setInterviewId] = useState(() => Number(params.get("interview")) || 0);
   const [askId, setAskId] = useState(() => Number(params.get("ask")) || 0);
@@ -390,20 +406,36 @@ export default function MyTasks() {
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
+  useEffect(clearTaskBack, []);                    // 回到本页即结束“办完自动回”
+  const hit = d && focus ? findFocus(d.tasks, focus) : null;
+  useEffect(() => {
+    setWhere(null);
+    if (!d || !focus) return;
+    if (hit) {
+      if (scrolled.current === focus) return;
+      scrolled.current = focus;
+      document.querySelector(`[data-task="${taskKey(hit)}"]`)?.scrollIntoView?.({ block: "center" });
+      return;
+    }
+    const [kind, ref] = focus.split(":");
+    api.locateTask(kind, Number.parseInt(ref, 10) || 0).then(setWhere).catch(() => setWhere({ state: "none" }));
+  }, [d, focus, hit]);
+  const drop = (k) => { const q = new URLSearchParams(params); q.delete(k); setParams(q, { replace: true }); };
   if (error) return <section className="pnl pad err" role="alert">{error}</section>;
   if (!d) return <Loading />;
   const name = (k) => d.kinds[k]?.name || k;
-  const all = filterTasks(d.tasks);
-  const inDomain = filterTasks(d.tasks, domain);
-  const rows = filterTasks(d.tasks, domain, group).filter((t) => showFolded || !t.folded);
-  const hidden = filterTasks(d.tasks, domain, group).filter((t) => t.folded).length;
+  const pool = byProject(d.tasks, project);
+  const all = filterTasks(pool);
+  const inDomain = filterTasks(pool, domain);
+  const rows = filterTasks(pool, domain, group).filter((t) => showFolded || !t.folded || t === hit);
+  const hidden = filterTasks(pool, domain, group).filter((t) => t.folded && t !== hit).length;
   const domainCount = countBy(all, "domain");
   const groupCount = countBy(inDomain, "group");
   const roles = (user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、");
   const side = d.member_projects > 0;     // A174：项目成员右栏放本周客户会
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
-    <ul className="lst">{rows.map((t) => <TaskRow key={`${t.kind}-${t.ref_id}`} t={t} kindName={name(t.kind)} onReturned={load}
+    <ul className="lst">{rows.map((t) => <TaskRow key={taskKey(t)} t={t} kindName={name(t.kind)} onReturned={load} hl={t === hit}
       onTrade={(x) => setTradeId(x.ref_id)} onSpot={setSpot} onInterview={(x) => setInterviewId(x.ref_id)} onAsk={(x) => setAskId(x.ref_id)}
       onExtract={(x) => setExtractId(x.ref_id)} />)}</ul>
   );
@@ -430,9 +462,20 @@ export default function MyTasks() {
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
-        <span>本周 AI 已自动办完 <b className="mono ok-msg">{d.auto_done}</b> 项</span>
       </div>
       {hasRole(user, "project_lead") && <DeidWeekly />}
+      {(project || focus || done || (tradeId > 0 && !trade)) && (
+        <div className="row g8 wrap" role="status" aria-label="定位">
+          {project && <><span className="chip c-a">只看 {project}</span><button type="button" className="btn sm" onClick={() => drop("project")}>清除</button></>}
+          {tradeId > 0 && !trade && <span className="sub">这张取舍卡已处理</span>}
+          {done && <span className="sub ok-msg">刚办完的那一项已收卡</span>}
+          {focus && !hit && where && (
+            <span className="sub">{where.state === "other"
+              ? `这张卡在 ${where.who} 的“我的任务”里${where.title ? `：${where.title}` : ""}`
+              : "这张卡已处理，或不在你的待办里"}</span>
+          )}
+        </div>
+      )}
       <div className="row g12 wrap">
         <div className="row g6" role="group" aria-label="项目 / 知识">
           {DOMAINS.map(([k, label]) => (
@@ -451,7 +494,7 @@ export default function MyTasks() {
           ))}
         </div>
       </div>
-      {!d.member_projects && hasBusinessRole(user) && (
+      {!d.member_projects && (hasRole(user, "consultant") || hasRole(user, "project_lead")) && (   // F2（EX6）：纯知识专家不提示
         <section className="pnl pad">
           {hasRole(user, "project_lead")
             ? <div className="row"><span className="sub">你还不是任何项目的成员。立项时把自己指定为项目经理，或请项目经理把你加入项目。</span>

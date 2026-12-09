@@ -302,11 +302,12 @@ export default function KbIntake() {
   const [error, setError] = useState("");
   const [wanted, setWanted] = useState([]);
   const [wantedError, setWantedError] = useState("");
-  const [gap, setGap] = useState(() => (Number(params.get("gap")) ? { id: Number(params.get("gap")), label: `缺口 #${params.get("gap")}` } : null));
+  const [gap, setGap] = useState(() => (Number(params.get("gap")) ? { id: Number(params.get("gap")), label: `缺口 #${params.get("gap")}` }
+    : params.get("topic") ? { id: undefined, label: params.get("topic") } : null));   // 六期 F2（CS7）：写稿缺口带 ?topic= 预填
 
   useEffect(() => { api.kbWanted().then((rows) => {
     setWanted(rows);
-    setGap((g) => (g ? rows.find((w) => w.id === g.id) || g : g));   // 我的任务带 ?gap=编号 进来时换成可读名称
+    setGap((g) => (g ? rows.find((w) => (g.id ? w.id === g.id : (w.label || "").includes(g.label))) || g : g));   // 我的任务带 ?gap=编号 进来时换成可读名称
   }).catch((e) => setWantedError(e.message)); }, []);   // A158：失败不当成“现在不缺”
 
   const loadList = useCallback(() => api.kbUploads().then(setList).catch((e) => setError(e.message)), []);

@@ -48,3 +48,40 @@ export function layerSections(rows) {
 
 // 六期 #919（#910 A8）：从任务卡进交付件时带上标记，交付件页据此加“我的任务 / 签署与确认”面包屑，签完回我的任务
 export const fromTasks = (link) => (/\/deliverables\/[^/?#]+$/.test(link || "") ? `${link}?from=tasks` : link);
+
+// 六期 F2（走查 14 条）：任务卡深链与回到我的任务。卡键 = 类别:引用号（拆份卡另带 #份号）
+export const taskKey = (t) => `${t.kind}:${t.ref_id}${t.part ? `#${t.part}` : ""}`;
+
+// 驾驶舱“本项目待办 N · 逾期 M →”与“我的任务?project=”同一口径（拍板 10、P09/P10）
+export function byProject(tasks, code) {
+  return filterTasks(tasks).filter((t) => !code || t.project_code === code);
+}
+export function projectTally(tasks, code) {
+  const xs = byProject(tasks, code);
+  return { n: xs.length, overdue: xs.filter((t) => t.overdue).length };
+}
+
+// ?focus=类别:引用号 定位到哪张卡（拆份卡取第一份）
+export function findFocus(tasks, focus) {
+  if (!focus) return null;
+  return filterTasks(tasks).find((t) => taskKey(t) === focus || `${t.kind}:${t.ref_id}` === focus) || null;
+}
+
+// 从“去处理”出去时记下是哪张卡；办完（这张卡从清单里消失）自动回我的任务。只存在本标签页的会话存储里，不含正文
+const BACK = "cp.taskBack";
+export function startTask(t, store = globalThis.sessionStorage) {
+  try { store?.setItem(BACK, JSON.stringify({ key: taskKey(t), kind: t.kind, ref_id: t.ref_id })); } catch { /* 存不了就不回 */ }
+}
+export function taskBack(store = globalThis.sessionStorage) {
+  try { return JSON.parse(store?.getItem(BACK) || "null"); } catch { return null; }
+}
+export function clearTaskBack(store = globalThis.sessionStorage) {
+  try { store?.removeItem(BACK); } catch { /* 忽略 */ }
+}
+export const stillOpen = (tasks, back) => (tasks || []).some((t) => t.kind === back.kind && t.ref_id === back.ref_id);
+
+// F2（LD16）：选定后的落实入口（借调与改计划在组合看板，放弃该章到项目里标注）
+export const TRADE_GO = { add: "去组合看板借调专家", delay: "去组合看板改项目计划", drop: "去我的项目标注该章" };
+export function tradeFollowup(choice) {
+  return choice === "drop" ? "/projects" : "/portfolio";
+}

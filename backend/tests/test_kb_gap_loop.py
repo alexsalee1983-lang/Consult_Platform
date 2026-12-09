@@ -369,6 +369,8 @@ def test_alarm_api_and_my_tasks():
         tasks = c["admin"].get("/api/my-tasks").json()
         items = tasks if isinstance(tasks, list) else tasks.get("tasks", tasks.get("items", []))
         assert any(t.get("kind") == "kb_alarm" and t.get("ref_id") == aid for t in items)
+        mine = c["expert"].get("/api/my-tasks").json()["tasks"]   # 六期 F2（EX8）：批新来源 / 入库报警归知识管理员
+        assert not any(t["kind"] in ("kb_alarm", "source_confirm") for t in mine)
         assert c["admin"].post(f"/api/kb/sources/alarms/{aid}/resolve").json() == {"id": aid, "status": "resolved"}
         assert c["admin"].post(f"/api/kb/sources/alarms/{aid}/resolve").status_code == 404
     finally:

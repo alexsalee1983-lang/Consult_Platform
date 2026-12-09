@@ -1,6 +1,6 @@
 // 六期 A139 左栏 v3（docs/平台整体设计总成.md 2.1，示意 52）的纯逻辑：五块按角色、账户区菜单、项目面包屑。
 // 左栏只是按角色把入口藏起来，路由与后端权限不变。这里不引 auth.jsx，便于 node --test 直接跑。
-import { stepName } from "./cockpit/navTree.js";
+import { LEGACY, stepName } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
 import { access, canSee } from "./visibility.js";
 const has = (user, role) => (user?.roles || []).includes(role);
@@ -36,19 +36,20 @@ export function navGroups(user, todo) {
 export const RAIL_ICONS = { newProject: "plus", cockpit: "dash", kickoff: "doc", survey: "field", manage: "deliv", settings: "sliders" };
 export const ACCOUNT_ICON = "gear";
 
-// 底部账户区菜单（设置入口只在这里）：按角色显示，最后固定“退出登录”（组件里加）
+// 底部账户区菜单（设置入口只在这里，总成 2.3）：按角色显示，最后固定“帮助与快捷键”“退出登录”（组件里加）
+// 六期 A136：规则与阈值直达知识规则页签；保留期跳 规则与阈值›交付规则（项目经理只读、业务负责人审批，知识管理员不显示）
 const RULE_DESC = { approve: "负责人审批", propose: "管理员提议", read: "只读" };
 export function accountItems(user) {
+  const rules = access(user, "rules");
   return [
     { to: "/settings", label: "个人设置", desc: "口令 · 通知 · 默认首页" },
-    canSee(user, "rules") && { to: "/kb/rules", label: "规则与阈值", desc: RULE_DESC[access(user, "rules")] },
-    has(user, "project_lead") && { to: "/deletions", label: "保留期", desc: "到期删除计划与记录" },
+    rules && { to: "/settings/rules?tab=kb", label: "规则与阈值", desc: RULE_DESC[rules] },
+    (rules === "approve" || rules === "read") && { to: "/settings/rules?tab=dlv", label: "保留期", desc: `交付规则 · ${rules === "approve" ? "审批" : "只读"}` },
   ].filter(Boolean);
 }
 
-// 旧路由段（四期交付链，App.jsx 转到工序树新段）只在转向前一瞬出现，名称留着兜底
-const PAGES = { "": "驾驶舱", kickoff: "启动包", input: "输入", requirements: "需求", analysis: "分析", output: "输出",
-  pm: "项目管理", settings: "交付设置" };
+// 旧路由段（四期交付链，App.jsx 转到工序树新段）按新段显示（去老代码⑥，issue 924）
+const PAGES = { "": "驾驶舱", settings: "交付设置" };
 
 // 项目面包屑：我的项目 / 项目代号（旁边放 ⇅）/ 当前页 [/ 交付件]；每段都带地址，最后一段由组件显示为当前页
 // 六期 A127：工序树子项写“节点 › 子项”，交付件算“交付管理 › 交付件”；不显示节点编号与 D1～D8（示意 54 v4）
@@ -60,7 +61,7 @@ export function crumbs(pathname) {
   const base = `/project/${encodeURIComponent(code)}`;
   const out = [{ label: "我的项目", to: "/projects" }, { label: code, to: base, project: true }];
   if (m[1] === "chat") return [...out, { label: "顾问对话", to: `/chat/${encodeURIComponent(code)}` }];
-  const seg = m[3];
+  const seg = LEGACY[m[3]] || m[3];
   if (seg === "deliverables") {
     out.push({ label: "交付管理 › 交付件", to: `${base}/docs` });
     if (m[4]) out.push({ label: delivName(decodeURIComponent(m[4])), to: `${base}/deliverables/${m[4]}` });

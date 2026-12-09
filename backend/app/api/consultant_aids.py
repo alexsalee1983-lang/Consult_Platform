@@ -13,7 +13,7 @@ POST /api/projects/{code}/gap-judgement/{fid}                          六期 A1
 GET  /api/projects/{code}/tradeoffs                                    六期 A114 方案取舍：已知约束、取舍题、已定结果（tradeoffs.py）
 POST /api/projects/{code}/tradeoffs/generate                           六期 A114 Agent 逐题给 2～3 个选项与利弊（后台任务）
 GET  /api/projects/{code}/tradeoffs/{id}/preview?choice=               六期 A114 选某项对 D5 / D6 / D7 的影响预览（不落库）
-POST /api/projects/{code}/tradeoffs/{id}                               六期 A114 人选并可写一句理由
+POST /api/projects/{code}/tradeoffs/{id}                               六期 A114 人选并可写一句理由；A129 自定义、change 改选
 GET  /api/projects/{code}/post-interview                               六期 A110 访谈后补充：矛盾定案、口径敏感点、低置信确认、启动会待定项
 POST /api/projects/{code}/post-interview/{qid}                         六期 A110 逐题选定（含再补证、改为…），结果进决定记录（post_interview.py）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/kb-suggest?q=   编辑器知识侧栏：条款、公司做法、黄金样例
@@ -153,8 +153,9 @@ def tradeoffs_preview(code: str, cid: int, choice: str = Query(default=""), db: 
 
 
 class TradeoffIn(BaseModel):
-    choice: str
+    choice: str = ""                           # 空 + reason 即自定义方案（A129）
     reason: str = ""
+    change: bool = False                       # A129 已定方向改选
 
 
 @router.post("/{code}/tradeoffs/{cid}")
@@ -162,7 +163,7 @@ def tradeoffs_choose(code: str, cid: int, body: TradeoffIn, db: Session = Depend
                      user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     try:
-        c = tradeoffs.choose(db, user, p, cid, body.choice, body.reason)
+        c = tradeoffs.choose(db, user, p, cid, body.choice, body.reason, body.change)
     except tradeoffs.TradeoffError as e:
         raise HTTPException(e.status, e.detail) from e
     ask_now.on_card(db, user, c)               # 六期 B49：方案取舍作出选择后落补经验卡进“我的任务”（不阻塞）

@@ -11,6 +11,9 @@
   对外文本过资质边界与机密级硬规则、质量事件冻结同单件导出。
 - 评审 PPT（review_pptx）：复用 A113 中期汇报抽页版式（d4_midterm.open_deck）：目标方案要点 + 路线图（短 / 中 / 长期、
   甘特）+ 项目包（四要素与追溯）+ 请您评审。
+- 六期 A129：取舍结果进目标方案与路线图——工作页带关键方向（tradeoffs.directions），改选晚于 D5 / D7 写入的列
+  “方向改选后需更新”，未定的列“待您决定的取舍点”；合成 Word 在目标方案后加“关键方向取舍”一节；评审 PPT 加
+  “待您决定的取舍点”页。
 只写差距分析、符合性初判、整改建议，不出具任何测评、认证结论。审计只记计数、长度、编号，不记正文。
 """
 from __future__ import annotations
@@ -28,7 +31,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import Deliverable, Project, User
 from ..services import quality_incidents
-from . import d4_midterm, findings, gap_judgement, multifile, outward, structured
+from . import d4_midterm, findings, gap_judgement, multifile, outward, structured, tradeoffs
 from . import deliverables as dsvc
 from . import export as ex
 from .export import ExportResult
@@ -95,9 +98,14 @@ def workpage(db: Session, project: Project) -> dict[str, Any]:
     add("untraced", "措施追溯不到 D4 发现编号", [b["id"] for b in rm["bars"] if b["untraced"]])
     add("uncovered", "D4 不符合 / 部分符合的发现还没有措施覆盖", rm["uncovered"])
     add("files", "D6 文件还没有对应措施行", rm["files_missing"])
+    dirs = tradeoffs.directions(db, project)
+    add("tradeoff_stale", "方向改选后目标方案、路线图需更新", [f"方向 {d['no']}" for d in dirs if d["stale"]])
+    add("tradeoff_open", "未定方向已列入方案评审“待您决定的取舍点”",
+        [f"方向 {d['no']}" for d in dirs if d["state"] == "pending"])
     d4 = _deliverable(project, "D4")
     return {"parts": parts, "todo": todo, "roadmap": {**rm, "measures": len(rm["bars"])},
-            "basis": {"d4_status": d4.status if d4 is not None else ""}}
+            "basis": {"d4_status": d4.status if d4 is not None else ""},
+            "tradeoffs": {"directions": dirs, "summary": tradeoffs.summary(dirs)}}
 
 
 # ---- 路线图出图、四要素、追溯 ----
@@ -172,7 +180,8 @@ def _guard(db: Session, user: User, project: Project, ds: list[Deliverable], act
 
 def export_docx(db: Session, user: User, project: Project) -> ExportResult:
     ds = _parts_for_export(project)
-    _guard(db, user, project, ds, "plan.export", [])
+    dir_lines = [tradeoffs.direction_line(d) for d in tradeoffs.directions(db, project)]
+    _guard(db, user, project, ds, "plan.export", dir_lines)
     try:
         doc, template_kind = ex._load_template()
     except ex.ExportError as e:
@@ -201,7 +210,17 @@ def export_docx(db: Session, user: User, project: Project) -> ExportResult:
         ex._cover(doc, NAME, [f"项目：{project.code}", f"服务：{ex._xml_safe(project.service)}",
                               f"修订：{rev}　状态：{status}", f"导出日期：{now:%Y-%m-%d}"])
     versions: dict[str, int] = {}
+    pending_dirs = bool(dir_lines)
+
+    def write_dirs() -> None:                                # A129：取舍结果写进目标方案
+        w.noted = set()
+        w.heading("关键方向取舍", 2)
+        for line in dir_lines:
+            w._inline(w._para(), ex._xml_safe(line))
     for d in ds:
+        if d.code == "D7" and pending_dirs:
+            write_dirs()
+            pending_dirs = False
         w.heading(f"{d.code}　{ex._xml_safe(d.title)}", 1)
         for s in d.sections:
             w.noted = set()
@@ -212,6 +231,9 @@ def export_docx(db: Session, user: User, project: Project) -> ExportResult:
                 w._inline(w._para(), "（本章还没有正文）")
                 continue
             w.body(ex._xml_safe(v.body))
+        if d.code == "D5" and pending_dirs:
+            write_dirs()
+            pending_dirs = False
     if anchor is not None:                                     # 同单件导出：正文结束书签
         for tag in ("w:bookmarkEnd", "w:bookmarkStart"):
             el = etree.Element(qn(tag))
@@ -253,7 +275,9 @@ def review_pptx(db: Session, user: User, project: Project) -> ExportResult:
     if not summary and not rm["bars"]:
         raise PlanError(409, "D5 第 1 章和 D7 路线图都还没有，先起草再出评审 PPT")
     bars = rm["bars"]
-    extra = [summary, *(f"{b['title']} {b['acceptance']}" for b in bars)]
+    points = tradeoffs.review_points(tradeoffs.directions(db, project))
+    point_lines = [f"方向 {x['no']} · {x['title']}：候选 {' / '.join(x['candidates'])}" for x in points]
+    extra = [summary, *(f"{b['title']} {b['acceptance']}" for b in bars), *point_lines]
     _guard(db, user, project, [], "plan.review_export", extra)
     prs, deck, template_kind, now, export_id = d4_midterm.open_deck(project, d7, "D5+D7", f"{NAME}评审", "方案评审")
     draft = any(d is None or d.status != "signed" for d in (d5, d7))
@@ -269,6 +293,8 @@ def review_pptx(db: Session, user: User, project: Project) -> ExportResult:
                          *[ex._xml_safe(b[k]) if label not in b["missing"] else "缺" for k, label in ELEMENTS],
                          "、".join(b["trace"]) or "—"] for b in bars]
                      if bars else [["编号", "说明"], ["—", "D7 路线图还没有结构化措施"]])
+    if point_lines:                                           # A129：未定方向请客户在评审会上定
+        deck.text_slide("待您决定的取舍点", [(ex._xml_safe(t), 0, False) for t in point_lines], [])
     asks = [(f"{i + 1}. {t}", 0, False) for i, t in enumerate(REVIEW_POINTS)]
     if rm["uncovered"]:
         asks.append((f"尚无措施覆盖的发现：{'、'.join(rm['uncovered'][:30])}", 0, False))

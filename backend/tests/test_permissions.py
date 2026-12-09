@@ -50,6 +50,8 @@ MATRIX = [
     # 指标看板（三期 F2）：只给咨询业务负责人（负责人 200 在 test_indicators 里测）
     (("GET", "/api/indicators", None),                  (403, 403, 403, 403, 403)),
     (("GET", "/api/indicators/drift", None),            (403, 403, 403, 403, 403)),
+    (("GET", "/api/indicators/quarter", None),          (403, 403, 403, 403, 403)),   # 六期 A175 季度评审
+    (("POST", "/api/indicators/quarter/archive", None), (403, 403, 403, 403, 403)),
     # AI 质量事件台账（四期 F3）：台账只给咨询业务负责人；登记挂 BANK-A 须是成员（非成员 404）；
     # 他人事件详情和处置 404（负责人、项目经理、登记人在 test_quality_incidents 里测）
     (("GET", "/api/quality-incidents", None),           (403, 403, 403, 403, 403)),
@@ -576,6 +578,7 @@ MATRIX = [
     (("POST", "/api/kb/health/discovery/proposals/1", {"decision": "accept"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/discovery/changes/1/approve", {"reason": "合并到上一槽位"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/link-pool", None),         (403, 403, 403, 403, 403)),   # 六期 B64：知识管理员、知识专家
+    (("GET", "/api/kb/gaps/board", None),               (403, 403, 403, 403, 403)),   # 六期 A138：业务负责人、知识管理员、知识专家
     (("POST", "/api/kb/health/link-pool/cards/1", {"decision": "dismiss"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/link-pool/items/1", {"control_ids": ["X"]}), (403, 403, 403, 403, 403)),   # #911：知识管理员、知识专家
     (("GET", "/api/kb/signoff", None),                  (403, 403, 403, 403, 403)),   # #857：知识管理员、知识专家
@@ -1070,3 +1073,31 @@ def test_d1_sign_requires_gate1_and_d2_not_bypassed(monkeypatch):
                 == "not_started"
     finally:
         c.close()
+
+
+def test_f2_confirmation_card_only_in_owner_my_tasks():
+    """六期 F2（CS6）：确认卡只进处理人的“我的任务”，同项目其他成员清单里不出现；非成员看项目仍 404。"""
+    from app.models import Confirmation
+    code = f"PF2-{secrets.token_hex(3).upper()}"
+    with SessionLocal() as db:
+        p = Project(code=code, service="SOC 运营体系设计", industry="银行", tier="standard")
+        db.add(p)
+        db.commit()
+        pid = p.id
+    owner = create_user((CONSULTANT,), {code: "member"})
+    other = create_user((CONSULTANT,), {code: "member"})
+    outsider = create_user((CONSULTANT,))
+    with SessionLocal() as db:
+        cf = Confirmation(project_id=pid, kind="scope", title="F2 处理人卡", agent="方案设计 Agent", created_by=owner[0])
+        db.add(cf)
+        db.commit()
+        cid = cf.id
+
+    def mine(u) -> set[int]:
+        with logged_in_client(app, u) as c:
+            return {t["ref_id"] for t in c.get("/api/my-tasks").json()["tasks"] if t["kind"] == "confirmation"}
+
+    assert cid in mine(owner)
+    assert cid not in mine(other)
+    with logged_in_client(app, outsider) as c:
+        assert c.get(f"/api/projects/{code}").status_code == 404
