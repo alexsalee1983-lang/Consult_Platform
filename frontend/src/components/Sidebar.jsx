@@ -8,6 +8,7 @@ import { TODOS_EVENT } from "../cockpit/view.js";
 import { navGroups } from "../nav.js";
 import { notifySplit } from "../tasks/view.js";
 import AccountMenu from "./AccountMenu.jsx";
+import { PROJECT_GONE } from "./common.jsx";
 import Icon, { BrandMark } from "./Icon.jsx";
 import ProjectRail from "./ProjectRail.jsx";
 
@@ -89,7 +90,16 @@ function Strip({ groups }) {
 export default function Sidebar() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const code = projectCode(pathname);
+  const pathCode = projectCode(pathname);
+  // 六期 A157（CS10）：项目取不到（404：不存在或不是成员）时左栏回全局导航，不展示该代号的项目栏
+  const [goneCode, setGoneCode] = useState(null);
+  useEffect(() => {
+    const f = (e) => setGoneCode(e.detail);
+    window.addEventListener(PROJECT_GONE, f);
+    return () => window.removeEventListener(PROJECT_GONE, f);
+  }, []);
+  useEffect(() => { if (goneCode && pathCode !== goneCode) setGoneCode(null); }, [pathCode, goneCode]);
+  const code = pathCode && pathCode === goneCode ? null : pathCode;
   const [health, setHealth] = useState(null);
   const [sysOpen, setSysOpen] = useState(false);
   const business = hasBusinessRole(user);

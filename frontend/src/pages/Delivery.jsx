@@ -2,10 +2,10 @@
 // 交付管理 = 一页四页签（交付件 / 计划与人日 / 变更 / 异常处理），页签在面包屑下，路径末段定页签（docs / plan / change / exc）；
 // 交付设置 = 团队与转交（主数据唯一维护处）/ 定制（只显示与默认不同的项）/ 对外格式，?tab= 定页签。
 // 各页签复用已有面板：交付件 = 输出包总表，计划与变更 = 项目管理横线（PmLine 分两半），异常处理 = 暂停 / 中止 / 提前结项（验收保留期在 结项汇报 › 收尾，A127）。
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { Loading } from "../components/common.jsx";
+import { Loading, LoadFail, ProjectLoading } from "../components/common.jsx";
 import Closeout from "../components/Closeout.jsx";
 import Members from "../components/Members.jsx";
 import RelLink from "../components/RelLink.jsx";
@@ -40,7 +40,7 @@ export function DeliveryManagePage({ code }) {
     <>
       <Crumb code={code} name="交付管理" />
       <Tabs label="交付管理页签" items={MANAGE_TABS} on={tab} to={(k) => `${base(code)}/${k}`} />
-      {!p ? <Loading error={error} /> : (
+      {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
           {head(p, TITLE[tab])}
           {tab === "docs" && <OutputPage code={code} bare />}
@@ -62,9 +62,12 @@ export function DeliveryManagePage({ code }) {
 // 定制：只列与产品默认不同、仍在生效的项；待确认的去需求页办
 function CustomDiff({ code }) {
   const [items, setItems] = useState(null);
-  const [error, setError] = useState(null);
-  useEffect(() => { api.customizations(code).then((r) => setItems(r.items || [])).catch(setError); }, [code]);
-  if (!items) return <Loading error={error} />;
+  const [failed, setFailed] = useState(false);
+  // 六期 A157：取数失败显示“没取到 · 重试”，不当成“全部沿用默认”
+  const load = useCallback(() => { setFailed(false); api.customizations(code).then((r) => setItems(r.items || []), () => setFailed(true)); }, [code]);
+  useEffect(load, [load]);
+  if (failed) return <LoadFail what="定制项" onRetry={load} />;
+  if (!items) return <Loading />;
   const rows = custDiff(items), pending = custPending(items);
   return (
     <>
@@ -116,13 +119,13 @@ function OutFormat({ p }) {
 export function DeliverySettingsPage({ code }) {
   const [params] = useSearchParams();
   const tab = settingTab(params.get("tab"));
-  const { p, error } = useProject(code);
+  const { p, error, load } = useProject(code);
   const fresh = params.get("new") === "1";
   return (
     <>
       <Crumb code={code} name="交付设置" />
       <Tabs label="交付设置页签" items={SETTING_TABS} on={tab} to={(k) => `${base(code)}/settings?tab=${k}`} />
-      {!p ? <Loading error={error} /> : (
+      {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
           {head(p, "交付设置")}
           {fresh && (

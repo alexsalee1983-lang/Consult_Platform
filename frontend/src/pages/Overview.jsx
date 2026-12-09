@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, TIER } from "../api.js";
-import { Loading } from "../components/common.jsx";
+import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader, RelLink } from "../components/kit.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import DeliveryBrief from "../components/DeliveryBrief.jsx";
@@ -40,6 +40,7 @@ export default function Overview({ code, focus }) {
   const [p, setP] = useState(null);
   const [error, setError] = useState(null);
   const [external, setExternal] = useState(false);   // 当前接的是外部测试模型
+  // 可忽略：只决定标题旁“外部测试模型”提示，取不到按内部模型显示（生产不会开外部模型）
   useEffect(() => { api.health().then((h) => setExternal(Boolean(h.llm_external))).catch(() => {}); }, []);
 
   const [pano, setPano] = useState(null);
@@ -51,14 +52,19 @@ export default function Overview({ code, focus }) {
   const [onlyMine, setOnlyMine] = useState(false);
   const [drawer, setDrawer] = useState(focus?.startsWith("card:") ? `drawer:${focus}` : null);   // "drawer:card:{id}"
   const navigate = useNavigate();
+  const { bad, load: track } = useFails();   // 六期 A157（CX28）：取数失败在对应卡片提示重试，不当成“空”
+  const loadPano = useCallback(() => { track("pano", api.panorama(code), setPano); }, [code, track]);
+  const loadSide = useCallback(() => {
+    track("members", api.members(code), setMembers);
+    track("kbline", api.kbLine(code), setKbLine);   // 六期 A91
+    track("pre", api.kbPrecheck(code), setPre);     // 六期 A101
+  }, [code, track]);
   const load = useCallback(() => {
     setError(null);
     api.project(code).then(setP).catch(setError);
-    api.panorama(code).then(setPano).catch(() => setPano(null));
-    api.members(code).then(setMembers).catch(() => setMembers(null));
-    api.kbLine(code).then(setKbLine).catch(() => setKbLine(null));   // 六期 A91
-    api.kbPrecheck(code).then(setPre).catch(() => setPre(null));     // 六期 A101
-  }, [code]);
+    loadPano();
+    loadSide();
+  }, [code, loadPano, loadSide]);
   useEffect(load, [load]);
   // 待我处理与左栏、四页“待你做”同一来源（五期 A75）：另取定制项、分析判断台、A73 变更单与修订指令，办完待办后重取
   const [extra, setExtra] = useState({});
@@ -70,16 +76,17 @@ export default function Overview({ code, focus }) {
   }, []);
   useEffect(() => {
     let live = true;
-    api.customizations(code).then((r) => live && setExtra((o) => ({ ...o, cust: r.items }))).catch(() => {});
-    api.analysisDesk(code).then((d) => live && setExtra((o) => ({ ...o, desk: d }))).catch(() => {});
-    api.changeOrders(code).then((r) => live && setExtra((o) => ({ ...o, orders: r.items }))).catch(() => {});   // A73
-    api.revisionInstructions(code).then((r) => live && setExtra((o) => ({ ...o, revs: r }))).catch(() => {});
+    const put = (k) => (v) => live && setExtra((o) => ({ ...o, [k]: v }));
+    track("cust", api.customizations(code), (r) => put("cust")(r.items));
+    track("desk", api.analysisDesk(code), put("desk"));
+    track("orders", api.changeOrders(code), (r) => put("orders")(r.items));   // A73
+    track("revs", api.revisionInstructions(code), put("revs"));
     return () => { live = false; };
-  }, [code, tick]);
+  }, [code, tick, track]);
   const close = useCallback(() => setDrawer(null), []);
   useEffect(() => () => emitHl([]), []);   // 离开全景时撤掉左栏高亮
 
-  if (!p) return <Loading error={error} />;
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const tier = TIER[p.tier] || TIER.standard;
   const base = `/project/${encodeURIComponent(p.code)}`;
   const gl = gates(pano);
@@ -99,6 +106,9 @@ export default function Overview({ code, focus }) {
         <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
       </PageHeader>
       {error && <div className="err">{error.message}</div>}
+      {bad.pano && <LoadFail what="关口与待办全景" onRetry={loadPano} />}
+      {(bad.cust || bad.desk || bad.orders || bad.revs) && <LoadFail what="待我处理的事项" onRetry={() => setTick((t) => t + 1)} />}
+      {(bad.members || bad.kbline || bad.pre) && <LoadFail what="成员与知识预检" onRetry={loadSide} />}
 
       <section className="pnl hero" aria-label="项目进度">
         <div className="f1 mw0">

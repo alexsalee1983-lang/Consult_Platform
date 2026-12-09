@@ -108,7 +108,7 @@ test("A63：不显示 Agent 选择；说的事出落地卡，确认后才落地"
   await click(byText("确认"));
   expect(decided).toEqual([[7, 5, "confirm"]]);
   expect(el.textContent).toContain("✓ 已落地");
-  expect(el.querySelector('a[href="/chat/BANK-A?c=7"]').textContent).toContain("展开全屏");
+  expect(el.querySelector('a[href^="/chat/BANK-A?c=7"]').textContent).toContain("展开全屏");
 });
 
 test("A63：不在项目里时是公司知识问答，答案附依据原文卡", async () => {
