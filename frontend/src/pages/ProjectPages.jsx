@@ -20,6 +20,7 @@ import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
+import OnsiteDaily from "../components/OnsiteDaily.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { blockedReason, can } from "../allowed.js";
@@ -681,6 +682,19 @@ export function SurveyFull({ code }) {
       <div className="sb"><Link className="sub" to={`${base(p.code)}/n2-run`} onClick={back}>← 返回 {p.code} · 现场访谈 › 现场</Link><span className="cap">{p.service}</span></div>
       <Survey code={p.code} tier={p.tier} />
     </div>
+  );
+}
+
+// 六期 A130：现场访谈 › 现场——调研助手入口（全屏，现场用）+ 驻场日报（驻场期间替代周报）
+export function OnsiteRunPage({ code }) {
+  const { p, error, load } = useProject(code);
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
+  return (
+    <>
+      {head(p, stepName("n2-run", p.depth))}
+      <div className="pnl pad mb12" role="note">现场访谈与观察用 <Link to={`${base(p.code)}/survey`}>调研助手 ⤢</Link>（全屏，现场用）。</div>
+      <OnsiteDaily code={p.code} base={base(p.code)} />
+    </>
   );
 }
 

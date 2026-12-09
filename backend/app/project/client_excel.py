@@ -31,7 +31,7 @@ HEAD = ["编号", "序号", "题目", "选项 / 说明", "是否必填", "回答
 ID_COL, NO_COL, TEXT_COL, HINT_COL, REQ_COL, ANS_COL, NOTE_COL = range(7)
 FIRST_ROW = 3                                    # 第 1 行领域标题，第 2 行红线提示，第 3 行表头，第 4 行起条目
 RED_LINE = "请勿填写口令、密钥、IP 规划（地址与网络拓扑）、个人信息或业务数据样本；需要时注明“现场查看”。"
-KIND_TITLE = {"questionnaire": "调研问卷", "materials": "资料清单"}
+KIND_TITLE = {"questionnaire": "调研问卷", "materials": "资料清单", "confirm": "离线确认表"}   # confirm：六期 A130 会后离线确认表
 MATERIAL_CHOICES = ["已提供", "后补", "无此资料", "不便提供"]
 REQUIRED_FILL = "#FFF2CC"                        # 交给客户的 Excel 必填格黄底（Office 标准浅黄，不是平台界面配色）
 MAX_ITEMS = 2000
@@ -86,7 +86,8 @@ def build(kind: str, pack: str, project_label: str, items: list[Item], due: str 
     lines = [(f"{project_label} {title}", big), (f"包号：{pack}" + (f"　交回日期：{due}" if due else ""), bold), ("", None),
              ("填写说明", bold),
              ("1. 按“填写进度”页看各领域还差几项；每个领域一页，在“回答”列填写，黄色格为必填。", None),
-             ("2. “回答”列点单元格右侧下拉选择；问卷不清楚选 X，资料清单按实际选“已提供 / 后补 / 无此资料 / 不便提供”。", None),
+             ("2. “回答”列点单元格右侧下拉选择；问卷不清楚选 X，资料清单按实际选“已提供 / 后补 / 无此资料 / 不便提供”，"
+              "离线确认表选“确认 / 按备注修改 / 仍待定”（按备注修改请在“备注”列写改后内容）。", None),
              ("3. 可在“备注”列补充说明；题面有歧义可直接改题面或加行，我们导回时会逐条识别。", None),
              ("4. 不要删除或改动隐藏列与“_编号”表，以便导回时逐题对上。", None),
              (RED_LINE, warn)]

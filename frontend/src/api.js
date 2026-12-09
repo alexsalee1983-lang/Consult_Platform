@@ -190,6 +190,18 @@ export const api = {
   correctMeeting: (code, mid, text, itemId = null) => request(
     `/api/projects/${encodeURIComponent(code)}/meetings/${mid}/corrections`,
     { method: "POST", body: JSON.stringify({ text, item_id: itemId }) }),
+  // 六期 A130：会后离线确认表（已确认会议里仍待定的项）——下载 Excel、导入客户回填（只给建议不落库）、逐项应用
+  meetingOffline: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline`),
+  meetingOfflineExcel: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline.xlsx`),
+  meetingOfflineImport: (code, mid, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline/import`, { method: "POST", body: fd });
+  },
+  meetingOfflineApply: (code, mid, decisions) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline/apply`,
+    { method: "POST", body: JSON.stringify({ decisions }) }),
+  // 六期 A130：驻场日报（day 为 YYYY-MM-DD，空为今天）
+  onsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily${day ? `?day=${encodeURIComponent(day)}` : ""}`),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
   // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）

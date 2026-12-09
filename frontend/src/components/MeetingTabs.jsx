@@ -8,6 +8,7 @@ import { api } from "../api.js";
 import { can } from "../allowed.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
 import { LoadFail, Loading } from "./common.jsx";
+import OfflineConfirm from "./OfflineConfirm.jsx";
 
 const TABS = [["live", "会议模式"], ["min", "纪要"], ["back", "回收"], ["op", "意见"]];
 const FIX = "Z";                // 六期 A167：已开的会追加的更正（不计入会上进度）
@@ -154,7 +155,7 @@ function Minutes({ code, m, t, locked, setErr, fixes, onCorrect }) {
   );
 }
 
-function Back({ m, t, pv, locked, onConfirm }) {
+function Back({ code, m, t, pv, locked, onConfirm }) {
   const blocked = !pv || pv.unmarked > 0 || pv.drafts > 0;
   const groups = {};
   (pv?.effects || []).forEach((e) => { const k = e.kind === "event" ? "下游刷新" : e.kind === "stale" ? "交付件需更新" : "变更单候选"; (groups[k] ||= []).push(e); });
@@ -180,6 +181,7 @@ function Back({ m, t, pv, locked, onConfirm }) {
         </div>
       ))}
       {pv && !pv.effects.length && <EmptyState title="没有需要刷新的下游">本次确认只改纪要本身，可以直接确认。</EmptyState>}
+      {locked && t.pending > 0 && <OfflineConfirm code={code} mid={m.id} />}{/* 六期 A130：会后离线确认表 */}
     </>
   );
 }
@@ -283,7 +285,7 @@ export default function MeetingTabs({ code, kind, title, onChanged }) {
       {err && <div className="note-amber" style={{ marginBottom: 8 }}>{err}</div>}
       {tab === "live" && <Live m={base} t={t} locked={locked} onMark={onMark} />}
       {tab === "min" && <Minutes code={code} m={base} t={t} locked={locked} setErr={setErr} fixes={fixes} onCorrect={onCorrect} />}
-      {tab === "back" && <Back m={base} t={t} pv={pv} locked={locked} onConfirm={onConfirm} />}
+      {tab === "back" && <Back code={code} m={base} t={t} pv={pv} locked={locked} onConfirm={onConfirm} />}
       {tab === "op" && <Opinions m={base} pv={pv} />}
     </section>
   );

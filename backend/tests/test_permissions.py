@@ -446,6 +446,11 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/meetings/999999", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/items/1", {"result": "confirm"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meetings/999999/preview", None), (404, 404, 403, 403, 403)),
+    # 六期 A130：驻场日报、会后离线确认表——成员可看，非成员 404
+    (("GET", "/api/projects/BANK-A/onsite/daily", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/onsite/daily", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/meetings/999999/offline", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/meetings/999999/offline/apply", {"decisions": []}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/confirm", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/corrections", {"text": "x"}), (404, 404, 403, 403, 403)),   # 六期 A167
     (("POST", "/api/projects/GRID-B/meetings/999999/corrections", {"text": "x"}), (404, 404, 403, 403, 403)),
