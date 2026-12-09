@@ -465,6 +465,15 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/plan/sections/D5/1/writable", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/export.docx", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/review.pptx", None), (404, 404, 403, 403, 403)),
+    # 方案评审回流（六期 A117）：成员可看可录可处理，非成员 404；确认只给项目经理（普通成员 403 在 test_plan_review_a117 里测）
+    (("GET", "/api/projects/BANK-A/plan/review-return", None), (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/review-return", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/plan/review-return", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/plan/review-return/opinions", {"text": "x", "target": "D5"}),
+     (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/plan/review-return/items/1", {"result": "accept"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/plan/review-return/preview", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/plan/review-return/confirm", None), (404, 404, 403, 403, 403)),
     # 启动包会前版（六期 A102）：成员可看可下载，非成员 404
     (("GET", "/api/projects/BANK-A/kickoff-pack", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/kickoff-pack", None), (404, 404, 403, 403, 403)),

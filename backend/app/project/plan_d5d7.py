@@ -9,6 +9,7 @@
   四要素（优先级、责任部门、周期、验收标准，公共规范 4.2）并追溯 D4 发现编号（发现表真源）。
 - 合成 Word（export_docx）：D5 在前、D7 在后，一份文件；章节标题带原交付件编号（D5-1、D7-2），未签署一律标草稿；
   对外文本过资质边界与机密级硬规则、质量事件冻结同单件导出。
+  六期 A117：开过方案评审回流的，末尾附“附件　评审意见处理表”（plan_review.table_rows，严格档不含意见原文）。
 - 评审 PPT（review_pptx）：复用 A113 中期汇报抽页版式（d4_midterm.open_deck）：目标方案要点 + 路线图（短 / 中 / 长期、
   甘特）+ 项目包（四要素与追溯）+ 请您评审。
 只写差距分析、符合性初判、整改建议，不出具任何测评、认证结论。审计只记计数、长度、编号，不记正文。
@@ -171,8 +172,11 @@ def _guard(db: Session, user: User, project: Project, ds: list[Deliverable], act
 
 
 def export_docx(db: Session, user: User, project: Project) -> ExportResult:
+    from . import plan_review                                 # 六期 A117：评审意见处理表作附件
     ds = _parts_for_export(project)
-    _guard(db, user, project, ds, "plan.export", [])
+    appendix = plan_review.table_rows(db, project)
+    table = plan_review.table_markdown(appendix) if appendix else ""
+    _guard(db, user, project, ds, "plan.export", [table])
     try:
         doc, template_kind = ex._load_template()
     except ex.ExportError as e:
@@ -212,6 +216,10 @@ def export_docx(db: Session, user: User, project: Project) -> ExportResult:
                 w._inline(w._para(), "（本章还没有正文）")
                 continue
             w.body(ex._xml_safe(v.body))
+    if table:
+        w.noted = set()
+        w.heading("附件　评审意见处理表", 1)
+        w.body(ex._xml_safe(table))
     if anchor is not None:                                     # 同单件导出：正文结束书签
         for tag in ("w:bookmarkEnd", "w:bookmarkStart"):
             el = etree.Element(qn(tag))
@@ -229,7 +237,7 @@ def export_docx(db: Session, user: User, project: Project) -> ExportResult:
     audit.record(db, actor=user.username, action="plan.export", result="allowed", project_code=project.code,
                  deliverables=[d.code for d in ds], versions=versions, size=len(data),
                  file_sha=hashlib.sha256(data).hexdigest()[:16], template=template_kind, draft=draft,
-                 footnotes=notes.count, export_id=export_id)
+                 footnotes=notes.count, export_id=export_id, review_rows=len(appendix))
     db.commit()
     suffix = "-草稿" if draft else ""
     return ExportResult(data=data, filename=f"{project.code}-{NAME}{suffix}.docx", export_id=export_id, draft=draft)
