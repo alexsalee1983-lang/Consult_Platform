@@ -166,6 +166,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/survey/onsite/today"),
     ("POST", "/api/projects/BANK-A/survey/onsite/mask"),
     ("POST", "/api/projects/BANK-A/survey/onsite/finish"),
+    ("POST", "/api/projects/BANK-A/survey/onsite/lock"),                # 六期 #1090 C11 访谈记录锁
+    ("DELETE", "/api/projects/BANK-A/survey/onsite/lock?role=x&day=2027-03-08"),
     ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
     ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
     ("GET", "/api/projects/BANK-A/survey/d2/pack"),         # 五期 A59

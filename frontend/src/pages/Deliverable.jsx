@@ -594,7 +594,8 @@ export default function Deliverable({ code, dcode }) {
     try {
       const r = await api.wordReturn(code, dcode, file);
       setWr(r);
-      setNotice(`已传回（导出编号 ${r.export_id}）：${r.changed.length} 章有改动，已各建新版本并标人工定稿`);
+      setNotice(`已传回（导出编号 ${r.export_id}）：${r.changed.length} 章有改动，已各建新版本并标人工定稿`
+        + (r.review_note ? `；${r.review_note}` : ""));
       await load();
     } catch (e) {
       setNotice(`传回失败：${e.message}`);
@@ -655,6 +656,7 @@ export default function Deliverable({ code, dcode }) {
         <section className="pnl pad" aria-label="Word 回传修订痕迹">
           <div className="sb"><span className="cap">改完传回 · 修订痕迹</span><button className="btn sm" onClick={() => setWr(null)}>收起</button></div>
           {wr.missing.length > 0 && <div className="sub">Word 里没找到第 {wr.missing.join("、")} 章，未改动。</div>}
+          <KeptRefs kept={wr.kept_refs} />
           {wr.changed.map((x) => (
             <div key={x.seq} className="col g6">
               <div className="mono sub">第 {x.seq} 章 {x.title}：v{x.from_version} → v{x.version}</div>
@@ -742,5 +744,17 @@ export default function Deliverable({ code, dcode }) {
         </div>
       </div>
     </>
+  );
+}
+
+// #1090 C11：离线稿删掉的事实引用不直接合并，平台保留并转成“离线删引用”批注，在评审意见里逐条处理
+export function KeptRefs({ kept }) {
+  const rows = Object.entries(kept || {});
+  if (!rows.length) return null;
+  return (
+    <div className="sub" role="status" aria-label="离线删引用">
+      离线稿删掉的事实引用已保留、转成批注，请在评审意见里确认：
+      {rows.map(([seq, refs]) => <span key={seq} className="chip c-a">第 {seq} 章 {refs.join(" ")}</span>)}
+    </div>
   );
 }
