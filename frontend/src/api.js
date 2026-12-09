@@ -267,6 +267,16 @@ export const api = {
   fieldMatrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/field-matrix`),
   patchProject: (code, changes) =>
     request(`/api/projects/${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  // 六期 A167：客户关键人；签回过的人不删不改名只标离任 / 换人，授权书签字人姓名只经变更登记改
+  keyPersons: (code) => request(`/api/projects/${encodeURIComponent(code)}/key-persons`),
+  addKeyPerson: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/key-persons`, { method: "POST", body: JSON.stringify(body) }),
+  editKeyPerson: (code, id, changes) =>
+    request(`/api/projects/${encodeURIComponent(code)}/key-persons/${id}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  deleteKeyPerson: (code, id) =>
+    request(`/api/projects/${encodeURIComponent(code)}/key-persons/${id}`, { method: "DELETE" }),
+  leaveKeyPerson: (code, id, replacement = null) => request(`/api/projects/${encodeURIComponent(code)}/key-persons/${id}/leave`,
+    { method: "POST", body: JSON.stringify(replacement ? { replacement } : {}) }),
   // 项目成员（项目经理可调整）与用户目录
   members: (code) => request(`/api/projects/${encodeURIComponent(code)}/members`),
   putMember: (code, username, project_role) =>
