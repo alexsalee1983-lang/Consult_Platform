@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { can } from "../allowed.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
-import { Loading } from "./common.jsx";
+import { LoadFail, Loading } from "./common.jsx";
 
 const TABS = [["live", "会议模式"], ["min", "纪要"], ["back", "回收"], ["op", "意见"]];
 const FIX = "Z";                // 六期 A167：已开的会追加的更正（不计入会上进度）
@@ -117,7 +117,7 @@ function Corrections({ m, fixes, onCorrect }) {
 
 function Minutes({ code, m, t, locked, setErr, fixes, onCorrect }) {
   const [job, setJob] = useState(null);
-  const refresh = useCallback(() => api.meetingMinutesState(code, m.id).then(setJob).catch(() => {}), [code, m.id]);
+  const refresh = useCallback(() => api.meetingMinutesState(code, m.id).then(setJob).catch(() => {}), [code, m.id]);   // 可忽略：只是纪要回填进度的轮询，取不到下次刷新或手动导入时会再取
   useEffect(() => { refresh(); }, [refresh]);
   const upload = async (f) => {
     if (!f) return;
@@ -222,7 +222,7 @@ export default function MeetingTabs({ code, kind, title, onChanged }) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     if (!m || (tab !== "back" && tab !== "op")) return;
-    api.meeting(code, m.id).then((r) => setM({ ...r })).catch(() => {});
+    api.meeting(code, m.id).then((r) => setM({ ...r })).catch(() => {});   // 可忽略：切页签时顺带刷新，已有数据仍在；真正的失败由下一行预览报错
     api.meetingPreview(code, m.id).then(setPv).catch((e) => setErr(e.message || "预览失败"));
   }, [tab, code, m?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -254,7 +254,7 @@ export default function MeetingTabs({ code, kind, title, onChanged }) {
   };
 
   const name = title || m?.kind_name || "会议";
-  if (m === undefined) return err ? <div className="sub err">{err}</div> : <Loading inline />;
+  if (m === undefined) return err ? <LoadFail what={name} onRetry={() => { setErr(""); load(); }} /> : <Loading inline />;
   if (m === null) {
     return (
       <EmptyState title={`还没有${name}`} action={<button type="button" className="btnp" onClick={start}>开始会议</button>}>
