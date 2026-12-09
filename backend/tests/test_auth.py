@@ -299,6 +299,11 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
     ("POST", "/api/projects/BANK-A/meetings/1/confirm"),
+    ("GET", "/api/projects/BANK-A/meetings/1/offline"),             # 六期 A130 会后离线确认表、驻场日报
+    ("GET", "/api/projects/BANK-A/meetings/1/offline.xlsx"),
+    ("POST", "/api/projects/BANK-A/meetings/1/offline/import"),
+    ("POST", "/api/projects/BANK-A/meetings/1/offline/apply"),
+    ("GET", "/api/projects/BANK-A/onsite/daily"),
     ("GET", "/api/projects/BANK-A/d4/workpage"),               # 六期 A113 D4 工作页与中期汇报
     ("GET", "/api/projects/BANK-A/d4/midterm.pptx"),
     ("GET", "/api/projects/BANK-A/d4/midterm-return"),

@@ -9,11 +9,19 @@ GET  /api/projects/{code}/meetings/{mid}/minutes                最近一次纪�
 GET  /api/projects/{code}/meetings/{mid}/preview                确认前影响预览（不落库）
 POST /api/projects/{code}/meetings/{mid}/confirm                项目经理确认并刷新下游（其他成员 403）
 GET  /api/projects/{code}/meeting-events?target=                回流刷新事件（主计划、通讯录、催收、问题清单、授权台账消费）
-规则见 app/project/meetings.py。
+GET  /api/projects/{code}/meetings/{mid}/offline                会后离线确认表条目（已确认会议里仍待定的项；六期 A130）
+GET  /api/projects/{code}/meetings/{mid}/offline.xlsx           导出离线确认表 Excel（A107 客户 Excel 版式，导出记审计）
+POST /api/projects/{code}/meetings/{mid}/offline/import         导入客户回填（multipart：file），只返回逐项建议，不落库
+POST /api/projects/{code}/meetings/{mid}/offline/apply          逐项应用：按建议确认 / 按回填 / 仍待定（经追加更正）
+GET  /api/projects/{code}/onsite/daily?day=                     驻场日报（场次累计、新增资料与冲突、还缺资料、明天、待确认项）
+规则见 app/project/meetings.py；离线确认表与驻场日报见 app/project/onsite_daily.py。
 """
+from datetime import date
 from typing import NoReturn
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -22,7 +30,9 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import Meeting, Project, User
 from ..project import evidence
+from ..project.selfeval import XLSX_MAX
 from ..project import meetings as svc
+from ..project import onsite_daily as daily_svc
 
 router = APIRouter(prefix="/api/projects", tags=["meetings"], dependencies=[Depends(require_business)])
 
@@ -34,6 +44,16 @@ class OpenIn(BaseModel):
 class MarkIn(BaseModel):
     result: str = Field(max_length=16)
     value: str = Field(default="", max_length=svc.MAX_VALUE * 2)
+
+
+class DecisionIn(BaseModel):
+    item_id: int
+    choice: str = Field(max_length=16)
+    value: str = Field(default="", max_length=svc.MAX_VALUE)
+
+
+class ApplyIn(BaseModel):
+    decisions: list[DecisionIn] = Field(max_length=daily_svc.MAX_DECISIONS)
 
 
 class CorrectionIn(BaseModel):
@@ -139,3 +159,62 @@ def confirm(code: str, mid: int, db: Session = Depends(get_db), user: User = Dep
 def events(code: str, target: str = "", db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     return {"items": svc.events(db, p, target[:16])}
+
+
+# ---------- 六期 A130：会后离线确认表、驻场日报（规则见 app/project/onsite_daily.py）----------
+
+def _offline_raise(e: daily_svc.OfflineError) -> NoReturn:
+    raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/{code}/meetings/{mid}/offline")
+def offline(code: str, mid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p, m = _meeting(db, code, mid, user)
+    try:
+        return daily_svc.offline_view(db, p, m)
+    except daily_svc.OfflineError as e:
+        _offline_raise(e)
+
+
+@router.get("/{code}/meetings/{mid}/offline.xlsx")
+def offline_xlsx(code: str, mid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> Response:
+    p, m = _meeting(db, code, mid, user)
+    try:
+        name, data = daily_svc.offline_export(db, user, p, m)
+    except daily_svc.OfflineError as e:
+        _offline_raise(e)
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=\"offline.xlsx\"; filename*=UTF-8''{quote(name)}"})
+
+
+@router.post("/{code}/meetings/{mid}/offline/import")
+def offline_import(code: str, mid: int, file: UploadFile | None = File(default=None),
+                   db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p, m = _meeting(db, code, mid, user)          # 先判成员（非成员 404），再看文件
+    if file is None:
+        raise HTTPException(422, "请选择客户回填的离线确认表")
+    data = file.file.read(XLSX_MAX + 1)          # 超限由 read_sheets 统一 422
+    try:
+        return daily_svc.offline_import(db, user, p, m, data)
+    except daily_svc.OfflineError as e:
+        _offline_raise(e)
+
+
+@router.post("/{code}/meetings/{mid}/offline/apply")
+def offline_apply(code: str, mid: int, body: ApplyIn, db: Session = Depends(get_db),
+                  user: User = Depends(current_user)) -> dict:
+    p, m = _meeting(db, code, mid, user)
+    try:
+        return daily_svc.offline_apply(db, user, p, m, [d.model_dump() for d in body.decisions])
+    except daily_svc.OfflineError as e:
+        _offline_raise(e)
+
+
+@router.get("/{code}/onsite/daily")
+def onsite_daily(code: str, day: str = "", db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        d = date.fromisoformat(day) if day else date.today()
+    except ValueError as e:
+        raise HTTPException(422, "日期格式应为 YYYY-MM-DD") from e
+    return daily_svc.daily(db, p, d)
