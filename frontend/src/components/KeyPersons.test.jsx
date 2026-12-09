@@ -54,7 +54,7 @@ test("签回过的人与授权书签字人：不能改名、不能删；签回�
   }
   expect(btn(signed, "标离任 / 换人")).toBeTruthy();
   expect(btn(signer, "标离任")).toBeUndefined();
-  expect(signer.querySelector('a[href="/project/BANK-A/requirements"]').textContent).toContain("变更登记");
+  expect(signer.querySelector('a[href="/project/BANK-A/change"]').textContent).toContain("变更登记");
   expect(free.querySelector('input[placeholder="姓名"]')).toBeTruthy();
   expect(btn(free, "删除")).toBeTruthy();
   expect(c.textContent).not.toMatch(BANNED);

@@ -40,3 +40,16 @@ test("去老代码⑥（issue 924）：四期交付链老栏的样式（环节�
   const css = readFileSync(here("./theme.css"), "utf8");
   for (const sel of [".chain", ".sd-cur", ".pcard", ".ring", ".metro", ".stn", "@property --v"]) expect(css, sel).not.toContain(sel);
 });
+
+test("去老代码⑥第二批（issue 924）：四期需求页已删，启动会 › 会议挂会议四页签，待确认的要求与变更单在 交付管理 › 变更", async () => {
+  const pages = await import("./pages/ProjectPages.jsx");
+  expect(pages.RequirementsPage).toBeUndefined();
+  expect(pages.reqStages).toBeUndefined();
+  for (const k of ["contractCheck", "clarifyDocx", "importMinutes"]) expect(api[k], k).toBeUndefined();
+  const app = readFileSync(here("./App.jsx"), "utf8");
+  expect(app).toMatch(/"n1-meet": Meeting,/);
+  expect(readFileSync(here("./pages/Delivery.jsx"), "utf8")).toContain("<ScopeAsks");
+  for (const f of ["./components/FieldMatrix.jsx", "./components/KeyPersons.jsx", "./pages/Delivery.jsx", "./cockpit/view.js"]) {
+    expect(readFileSync(here(f), "utf8"), f).not.toMatch(/\/requirements`|n1-meet#stage-/);
+  }
+});

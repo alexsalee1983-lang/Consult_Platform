@@ -13,6 +13,7 @@ import FieldMatrix from "../components/FieldMatrix.jsx";
 import KeyPersons from "../components/KeyPersons.jsx";
 import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import PmLine from "../components/PmLine.jsx";
+import ScopeAsks from "../components/ScopeAsks.jsx";
 import { custDiff, custPending, MANAGE_TABS, manageTab, SETTING_TABS, settingTab } from "../delivery.js";
 import { head, OutputPage, useProject } from "./ProjectPages.jsx";
 
@@ -45,7 +46,7 @@ export function DeliveryManagePage({ code }) {
           {head(p, TITLE[tab])}
           {tab === "docs" && <OutputPage code={code} bare />}
           {tab === "plan" && <PmLine code={code} part="plan" />}
-          {tab === "change" && <PmLine code={code} part="change" />}
+          {tab === "change" && <><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
           {tab === "exc" && (
             <>
               <div className="sub">不按计划走时在这里处置：暂停 / 恢复、终止或提前结项，每一步留痕。</div>
@@ -89,7 +90,7 @@ function CustomDiff({ code }) {
           </table></div>
         ) : <div className="sub">本项目全部沿用产品默认。</div>}
       </section>
-      {pending > 0 && <div className="sub">另有 {pending} 项待确认，<RelLink to={`${base(code)}/requirements`}>去需求页确认</RelLink></div>}
+      {pending > 0 && <div className="sub">另有 {pending} 项待确认，<RelLink to={`${base(code)}/change`}>去 交付管理 › 变更 确认</RelLink></div>}
       <div className="sub">数据档位、范围、交付件清单不在这里改：立项后只读，经变更登记改（升严格档另需客户书面同意）。</div>
     </>
   );

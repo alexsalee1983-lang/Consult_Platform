@@ -164,13 +164,6 @@ export const api = {
     { method: "POST", body: JSON.stringify(body) }),
   // 五期 A72 需求页第 1 层（四期 A40 接口）：要点卡 → 澄清题；澄清清单 Word；导入会议纪要后台对题回填
   // 五期 A78：后端读库内已核对要点卡，不再随请求传卡
-  contractCheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/contract/check`, { method: "POST", body: "{}" }),
-  clarifyDocx: (code) => download(`/api/projects/${encodeURIComponent(code)}/contract/clarifications.docx`, { method: "POST", body: "{}" }),
-  importMinutes: (code, file) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    return request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`, { method: "POST", body: fd });
-  },
   // 六期 A128：会议四页签（会议模式 / 纪要 / 回收 / 意见），用 A103 客户会议回流接口
   meetings: (code) => request(`/api/projects/${encodeURIComponent(code)}/meetings`),
   openMeeting: (code, kind) => request(`/api/projects/${encodeURIComponent(code)}/meetings`,

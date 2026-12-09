@@ -41,7 +41,7 @@ test("只读字段没有编辑控件，并指向变更登记册", async () => {
     const r = row(c, l);
     expect(r.querySelector("input, textarea, select, button")).toBeNull();
   }
-  expect(row(c, "项目代号").querySelector('a[href="/project/BANK-A/requirements"]').textContent).toContain("变更登记");
+  expect(row(c, "项目代号").querySelector('a[href="/project/BANK-A/change"]').textContent).toContain("变更登记");
   expect(row(c, "下一里程碑").querySelector("input")).toBeTruthy();
   expect(c.textContent).not.toMatch(BANNED);
 });
