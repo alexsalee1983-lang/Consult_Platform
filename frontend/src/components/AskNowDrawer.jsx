@@ -27,16 +27,16 @@ export default function AskNowDrawer({ id, onClose, onDone }) {
     <Drawer title="补经验" onClose={onClose}>
       {!q ? <div className="sub">{err || <Loading inline />}</div> : <>
         <div className="cap">{q.trigger_name}后 · 一句话，约 2 分钟</div>
-        <div style={{ margin: "8px 0 12px" }}>{q.question}</div>
+        <div className="mt8 mb12">{q.question}</div>
         {q.status === "asked" ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div className="col g6">
             {q.options.map((o, i) => (
               <button key={o} type="button" className={i === q.options.length - 1 ? "btn sm" : "btnp sm"} disabled={busy}
                 onClick={() => pick(i)}>{o}</button>
             ))}
           </div>
         ) : <div className="sub">这道题已答过。</div>}
-        <div className="sub" style={{ marginTop: 8 }}>答案只记选项，同类情况汇总后由知识专家认可才成为公司做法。</div>
+        <div className="sub mt8">答案只记选项，同类情况汇总后由知识专家认可才成为公司做法。</div>
         {err && <div className="err" role="alert">{err}</div>}
       </>}
     </Drawer>

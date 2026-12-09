@@ -38,7 +38,7 @@ export function LandingCard({ x, onDecide, busy }) {
   }
   const where = x.deliverable ? `${delivName(x.deliverable)}${x.section ? ` 第 ${x.section} 章` : ""} · ` : "";
   return (
-    <div className="land pnl pad" aria-label="落地卡" style={{ marginTop: 6 }}>
+    <div className="land pnl pad mt6" aria-label="落地卡">
       <div className="sub" style={{ color: x.status === "pending" ? "var(--amber)" : "var(--tx3)" }}>
         {x.status === "landed" ? "✓ 已落地" : x.status === "dismissed" ? "不用" : "要你确认才落地"}
       </div>
@@ -94,7 +94,7 @@ function Bubble({ m, code, children }) {
   if (m.role === "error") return <div className="err">请求失败：{m.content}</div>;
   return (
     <div className="msg-ai">
-      <div className="body" style={{ whiteSpace: "pre-wrap" }}>{m.content}{m.streaming ? "……" : ""}</div>
+      <div className="body pre">{m.content}{m.streaming ? "……" : ""}</div>
       {m.interrupted && <div className="sub">输出中断，内容不完整</div>}
       <SourceCards refs={m.references} code={code} messageId={m.id} />
       {children}
@@ -187,7 +187,7 @@ export default function AdvisorChat({ code, page, convId, onConv, full = false, 
     </>
   );
   const list = <LandingList items={landings} onDecide={decide} busy={busy} />;
-  if (!full) return <>{chat}<div style={{ marginTop: 10 }}>{list}</div></>;
+  if (!full) return <>{chat}<div className="mt10">{list}</div></>;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 16 }}>
       <div>{chat}</div>

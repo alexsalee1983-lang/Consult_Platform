@@ -61,7 +61,7 @@ export default function Intake({ code, step, onChange }) {
   const kinds = UPLOAD_KINDS.filter((k) => es || k === "contract" || k === "supplement");
 
   return (
-    <section className="pnl pad" aria-label="合同要点卡" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <section className="pnl pad col g10" aria-label="合同要点卡">
       <div className="sb">
         <h2 className="h2">合同要点卡{card && <span className="sub mono"> v{card.version}</span>}
           {card?.provisional && <span className="chip c-a" style={{ marginLeft: 8 }}>先行启动 · 待合同确认</span>}
@@ -81,7 +81,7 @@ export default function Intake({ code, step, onChange }) {
       {card?.status === "failed" && <div className="err">{card.error}</div>}
 
       {isManager && (!card || card.status === "checked" || card.status === "failed") && !strict && (
-        <div className="row" style={{ flexWrap: "wrap" }}>
+        <div className="row wrap">
           <span className="sub">{card ? "补充协议或合同到达：上传出新版本" : "第 1 步 · 上传依据"}</span>
           <select className="inp" aria-label="依据类型" value={kind} onChange={(e) => setKind(e.target.value)}>
             {kinds.map((k) => <option key={k} value={k}>{st.basis_kinds[k]}</option>)}
@@ -99,6 +99,7 @@ export default function Intake({ code, step, onChange }) {
       {vals && isManager && (
         <>
           <div className="sub">第 2 步 · 核对要点卡：逐项标状态；“待与客户澄清”的要点之后生成澄清清单。</div>
+          <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>要点</th><th>内容</th><th>状态</th><th>出处</th></tr></thead>
             <tbody>
@@ -118,6 +119,7 @@ export default function Intake({ code, step, onChange }) {
               ))}
             </tbody>
           </table>
+          </div>
           <div className="row">
             <button className="btnp" disabled={busy} onClick={() => save(true)}>核对完成</button>
             <button className="btn sm" disabled={busy} onClick={() => save(false)}>先存草稿</button>
@@ -143,14 +145,15 @@ export default function Intake({ code, step, onChange }) {
 
       <ContractOutputs st={st} />
       {step > 0 && isManager && card?.status === "checked" && (
-        <div className="row" style={{ flexWrap: "wrap" }}>
+        <div className="row wrap">
           <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/settings?new=1`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>第 3 步 · 定项目经理与成员</Link>
           <Link className="btnp" to={`/project/${encodeURIComponent(code)}`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>第 4 步 · 创建完成，进入项目</Link>
         </div>
       )}
 
-      <h3 className="h2" style={{ fontSize: 15 }}>授权与同意（授权台账）</h3>
+      <h3 className="h2 fs3">授权与同意（授权台账）</h3>
       {st.data_refusal && <div className="chip c-a" role="status">{st.data_refusal}</div>}
+      <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>授权</th><th>状态</th><th>版本</th><th>签署日期</th><th>记录人</th></tr></thead>
         <tbody>
@@ -170,8 +173,9 @@ export default function Intake({ code, step, onChange }) {
           )}
         </tbody>
       </table>
+      </div>
       {isManager && (
-        <div className="row" style={{ flexWrap: "wrap" }}>
+        <div className="row wrap">
           <span className="sub">登记授权</span>
           <select className="inp" aria-label="授权类型" value={auth.kind} onChange={(e) => setAuth({ ...auth, kind: e.target.value })}>
             {st.ledger.map((x) => <option key={x.kind} value={x.kind}>{x.name}</option>)}
@@ -200,7 +204,8 @@ export function ContractOutputs({ st }) {
     <>
       {items.length > 0 && (
         <>
-          <h3 className="h2" style={{ fontSize: 15 }}>交付件与验收标准<span className="sub"> 逐条抽取，验收时逐条对照</span></h3>
+          <h3 className="h2 fs3">交付件与验收标准<span className="sub"> 逐条抽取，验收时逐条对照</span></h3>
+          <div className="tbl-wrap">
           <table className="tbl" aria-label="合同交付件">
             <thead><tr><th>合同交付件</th><th>验收标准</th><th>对应平台交付件</th></tr></thead>
             <tbody>
@@ -213,6 +218,7 @@ export function ContractOutputs({ st }) {
               ))}
             </tbody>
           </table>
+          </div>
           {items[0]?.source && <div className="sub">已带入，来源{items[0].source}，可在要点卡里改。</div>}
         </>
       )}
@@ -224,6 +230,7 @@ export function ContractOutputs({ st }) {
       {plan && plan.rows.length > 0 && (
         <details>
           <summary className="sub">初版主计划已按 {plan.weeks} 周（{plan.weeks_source}）和产品基线排好，自 {plan.start} 起，启动会后会重排</summary>
+          <div className="tbl-wrap">
           <table className="tbl" aria-label="初版主计划">
             <thead><tr><th>交付件</th><th>阶段</th><th>周次</th><th>起草日</th><th>完成日</th></tr></thead>
             <tbody>
@@ -232,6 +239,7 @@ export function ContractOutputs({ st }) {
               ))}
             </tbody>
           </table>
+          </div>
         </details>
       )}
     </>

@@ -5,8 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, TIER } from "../api.js";
 import AdvisorChat, { KbAsk } from "../components/AdvisorChat.jsx";
-import { TopBar } from "../components/common.jsx";
-import { EmptyState } from "../components/kit.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
 
 function shortTime(at) {
   return new Date(at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -34,11 +33,11 @@ export default function Chat({ code = null }) {
 
   return (
     <>
-      <TopBar cap={code ? `${code} · ${project?.service || ""}` : "不在项目里"} title="顾问对话">
+      <PageHeader cap={code ? `${code} · ${project?.service || ""}` : "不在项目里"} title="顾问对话">
         {code && <span className={`chip ${tier.cls}`}>{tier.label}{project?.tier === "strict" ? " · 只用摘要卡与公司知识库，输出使用占位符" : " · 资料不出公司"}</span>}
         <span className="chip c-a">输出均为草稿 · 对话不直接改交付件</span>
         {code && <Link className="btn sm" to={`/project/${encodeURIComponent(code)}`}>收回抽屉</Link>}
-      </TopBar>
+      </PageHeader>
       <div className="chat-layout">
         <aside className="pnl pad chat-side" aria-label="对话列表">
           {code && (
@@ -58,7 +57,7 @@ export default function Chat({ code = null }) {
               <button type="button" className="btn" onClick={() => pick(null)}>＋ 新对话</button>
             </>
           )}
-          <div className="cap" style={{ marginTop: 8 }}>不在项目里</div>
+          <div className="cap mt8">不在项目里</div>
           <ul className="conv-list">
             <li>
               <button type="button" className={kbMode ? "on" : undefined} onClick={() => code && setQ({ kb: "1" })}>
