@@ -17,7 +17,7 @@ from ..core.permissions import PROJECT_LEAD, project_for_member, require_busines
 from ..models import Project, User
 from ..kb import sign_calibration
 from ..project import card_model
-from ..services import automation_ledger, indicators, indicators_drift, indicators_v4, quality_incidents
+from ..services import automation_ledger, indicators, indicators_drift, indicators_v4, quality_incidents, quarter_review
 
 router = APIRouter(prefix="/api", tags=["indicators"], dependencies=[Depends(require_business)])
 
@@ -48,6 +48,22 @@ def get_drift(weeks: int = Query(8, ge=1, le=52), db: Session = Depends(get_db),
         raise HTTPException(403, "指标看板只给咨询业务负责人")
     end = datetime.now(timezone.utc)
     return {"weeks_n": weeks, **indicators_drift.weekly(db, end - timedelta(days=7 * weeks), end)}
+
+
+@router.get("/indicators/quarter")
+def get_quarter(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A175：季度评审一页（上季度与此前两季度的可写率、签字前修改率、写稿用时、返工次数），只出数字。"""
+    if PROJECT_LEAD not in roles_of(db, user.id):
+        raise HTTPException(403, "季度评审只给咨询业务负责人")
+    return quarter_review.summary(db)
+
+
+@router.post("/indicators/quarter/archive")
+def archive_quarter(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 A175：存档季度评审（审计只记季度和四个数字），我的任务里的季度评审卡随之消失。"""
+    if PROJECT_LEAD not in roles_of(db, user.id):
+        raise HTTPException(403, "季度评审只给咨询业务负责人")
+    return quarter_review.archive(db, user)
 
 
 def _base_rate() -> float:

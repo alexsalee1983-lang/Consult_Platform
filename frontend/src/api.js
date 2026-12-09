@@ -407,6 +407,8 @@ export const api = {
   deletions: (status = "open") => request(`/api/deletions?status=${encodeURIComponent(status)}`),
   portfolio: () => request("/api/portfolio"),
   indicators: (days) => request(`/api/indicators?days=${days}`),
+  quarterReview: () => request("/api/indicators/quarter"),   // 六期 A175
+  archiveQuarter: () => request("/api/indicators/quarter/archive", { method: "POST", body: "{}" }),
   qualityIncidents: (status = "", level = "") =>
     request(`/api/quality-incidents?status=${encodeURIComponent(status)}&level=${encodeURIComponent(level)}`),
   qualityIncident: (id) => request(`/api/quality-incidents/${id}`),

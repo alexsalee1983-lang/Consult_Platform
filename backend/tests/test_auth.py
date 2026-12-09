@@ -34,6 +34,8 @@ PROTECTED = [
     ("GET", "/api/early-starts"),
     ("GET", "/api/indicators"),
     ("GET", "/api/indicators/drift"),
+    ("GET", "/api/indicators/quarter"),
+    ("POST", "/api/indicators/quarter/archive"),
     ("GET", "/api/projects/BANK-A/automation"),
     ("GET", "/api/quality-incidents"),
     ("GET", "/api/kb/poison"),
