@@ -133,7 +133,7 @@ def test_deletion_card_links_to_the_request_and_early_start_card_for_lead():
     with SessionLocal() as db:
         p = db.get(Project, pid)
         p.early_start_on = date.today() - timedelta(days=3)
-        d = ProjectDeletion(project_id=pid, kind="client_request", status="pending", requested_by="someone_else",
+        d = ProjectDeletion(project_id=pid, kind="early", status="pending", requested_by="someone_else",
                             due_by=date.today() + timedelta(days=10))
         db.add(d)
         db.commit()
@@ -163,9 +163,12 @@ def test_every_task_link_is_a_frontend_route_with_contract_params():
     routes = set(re.findall(r'path="(/[^"]*)"', app_jsx))
     nested = re.findall(r'<Route path="([a-z][^"]*)"', app_jsx)
     routes |= {f"/project/:code/{n}" for n in nested}
+    legacy = re.search(r"LEGACY = \{([^}]*)\}", (root / "frontend/src/cockpit/navTree.js").read_text(encoding="utf-8"))
+    routes |= {f"/project/:code/{k}" for k in re.findall(r"(\w+):", legacy.group(1))} if legacy else set()   # 旧段名由 Legacy 路由改道
     pats = [re.compile("^" + re.sub(r":\w+", r"[^/]+", r) + "$") for r in routes]
     allowed = {"focus", "id", "trade", "tab", "batch", "gap", "fill", "q", "topic",
-               "trial", "pool", "golden", "discovery", "calibration", "domains", "card", "approval"}
+               "trial", "pool", "golden", "discovery", "calibration", "domains", "card", "approval",
+               "extraction"}
     src = "".join((root / "backend/app" / f).read_text(encoding="utf-8") for f in
                   ("project/my_tasks.py", "project/capacity_trade.py", "agents/chat_help.py"))
     links = re.findall(r'link=f?"(/[^"]*)"', src) + re.findall(r'"link": f?"(/[^"]*)"', src)

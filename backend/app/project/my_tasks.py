@@ -817,7 +817,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     if PROJECT_LEAD in roles:                          # 六期 F2（LD5）：先行启动待部门负责人确认，开工阻断项出卡
         from .intake import pending_early_starts
 
-        for x in pending_early_starts(db):
+        for x in pending_early_starts(db, user):
             if x["approved"]:
                 continue                                # 已确认、只是合同超期的，在组合看板提示，不再出确认卡
             tasks.append(Task(kind="early_start", ref_id=x["id"], project_code=x["code"],
