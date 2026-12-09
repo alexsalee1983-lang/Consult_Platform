@@ -1,0 +1,144 @@
+// 六期 A171：项目栏“项目管理”——交付管理一页四页签、交付设置三页签、驾驶舱 ⑧ 交付管理三页签只读（v4 自检断言转前端测试）。
+// 接口一律打桩，只用虚拟客户（BANK-A）。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+import { BANNED } from "../delivery.js";
+
+const stub = {};
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+}));
+vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { username: "u1", roles: ["consultant"] } }) }));
+const { DeliveryManagePage, DeliverySettingsPage } = await import("./Delivery.jsx");
+const { default: DeliveryBrief } = await import("../components/DeliveryBrief.jsx");
+const { default: ProjectRail } = await import("../components/ProjectRail.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+async function render(node, path = "/") {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  return el;
+}
+afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
+
+const PROJECT = { code: "BANK-A", service: "安全运营中心建设", industry: "银行", tier: "standard", phase: 1, phase_name: "调研",
+  week: 3, next_milestone: "现状访谈", deliverables: [{ code: "D1", title: "现状差距分析", status: "drafting" }], confirmations: [] };
+const PM = {
+  plan: { start: "2027-01-04", today: "2027-01-20", week: 3, phase: "启动", source: "启动会回流",
+    milestones: [{ stage: "启动", planned: "2027-01-17", predicted: "2027-02-03", slip_days: 17, status: "late", reason: "启动阶段落后" }],
+    finish: { planned: "2027-01-17", predicted: "2027-02-03" } },
+  issues: { items: [{ kind: "issue", text: "问题升级路径待定" }, { kind: "risk", text: "出境自评估报告未回收" }], counts: { issue: 1, risk: 1 } },
+  change_orders: { items: [{ id: 1, request: "加一次培训（虚拟）", source: "启动会回流", status_name: "候选，待项目经理确认" }], counts: { candidate: 1 }, note: "人提交客户" },
+  chase: { contact: "张工（虚拟）", items: [], counts: {} },
+  summary: { late: true, finish: { planned: "2027-01-17", predicted: "2027-02-03" }, issues: 1, risks: 1, change_candidates: 1, chase_overdue: 0, chase_total: 0 },
+};
+const base = () => {
+  stub.project = async () => PROJECT;
+  stub.pm = async () => PM;
+  stub.pmWeekly = async () => ({ text: "BANK-A 项目周报", note: "草稿" });
+  stub.outputs = async () => ({ stages: [], closeout: [] });
+  stub.gateSigns = async () => ({ gates: [] });
+  stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];
+  stub.intake = async () => ({ card: { fields: { payments: { value: "启动 30% · 中期 40% · 验收 30%" } } } });
+};
+const MANAGE = (path) => render(<Routes>{["docs", "plan", "change", "exc"].map((s) => (
+  <Route key={s} path={`/project/:code/${s}`} element={<DeliveryManagePage code="BANK-A" />} />))}</Routes>, path);
+
+test("交付管理一页四页签，页签在面包屑下；按路径定当前页签", async () => {
+  base();
+  const c = await MANAGE("/project/BANK-A/plan");
+  const crumb = c.querySelector('[aria-label="面包屑"]');
+  expect(crumb.textContent).toBe("BANK-A › 交付管理");
+  const tabs = c.querySelector('nav[aria-label="交付管理页签"]');
+  expect(crumb.nextElementSibling).toBe(tabs);
+  expect([...tabs.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.textContent])).toEqual([
+    ["/project/BANK-A/docs", "交付件"], ["/project/BANK-A/plan", "计划与人日"], ["/project/BANK-A/change", "变更"], ["/project/BANK-A/exc", "异常处理"]]);
+  expect(tabs.querySelector("a.on").textContent).toBe("计划与人日");
+  expect(c.querySelector("[aria-label='关口预测时间线']")).toBeTruthy();
+  expect(c.textContent).not.toContain("加一次培训");     // 变更单在“变更”页签
+  expect(c.textContent).not.toMatch(BANNED);
+});
+
+test("交付管理 › 变更：变更单与问题风险；› 交付件：交付件总表", async () => {
+  base();
+  let c = await MANAGE("/project/BANK-A/change");
+  expect(c.querySelector('nav[aria-label="交付管理页签"] a.on').textContent).toBe("变更");
+  expect(c.textContent).toContain("加一次培训（虚拟）");
+  expect(c.textContent).toContain("出境自评估报告未回收");
+  expect(c.querySelector("[aria-label='关口预测时间线']")).toBeNull();
+  act(() => root.unmount()); el.remove();
+  c = await MANAGE("/project/BANK-A/docs");
+  expect(c.querySelector('section[aria-label="交付件"] a[href="/project/BANK-A/deliverables/D1"]')).toBeTruthy();
+  expect(c.textContent).not.toMatch(/D1～D8/);
+});
+
+test("交付设置三页签：团队与转交（主数据唯一维护处）/ 定制只列与默认不同的项 / 对外格式", async () => {
+  base();
+  stub.lookupUsers = async () => [];
+  stub.customizations = async () => ({ items: [
+    { id: 1, code: "C-1", kind_name: "访谈场次上限", text: "20 场", source_name: "合同", status: "active", reason: "按合同上限", decided_by: "经理甲" },
+    { id: 2, code: "C-2", kind_name: "旧项", text: "已被覆盖", status: "active", superseded: true },
+    { id: 3, code: "C-3", kind_name: "待定项", text: "待确认", status: "pending_pm" }] });
+  const S = (q) => render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, `/project/BANK-A/settings${q}`);
+  let c = await S("");
+  expect(c.querySelector('[aria-label="面包屑"]').textContent).toBe("BANK-A › 交付设置");
+  const tabs = c.querySelector('nav[aria-label="交付设置页签"]');
+  expect([...tabs.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["团队与转交", "定制", "对外格式"]);
+  expect(tabs.querySelector("a.on").textContent).toBe("团队与转交");
+  expect(c.textContent).toContain("唯一维护处");
+  act(() => root.unmount()); el.remove();
+  c = await S("?tab=custom");
+  const t = c.querySelector('[aria-label="与默认不同的项"]');
+  expect(t.textContent).toContain("20 场");
+  expect(t.textContent).not.toContain("已被覆盖");
+  expect(t.textContent).not.toContain("待确认");
+  expect(c.textContent).toContain("1 项待确认");
+  act(() => root.unmount()); el.remove();
+  c = await S("?tab=fmt");
+  expect(c.querySelector('nav[aria-label="交付设置页签"] a.on').textContent).toBe("对外格式");
+  expect(c.textContent).toContain("报告模板");
+  expect(c.textContent).not.toMatch(BANNED);
+});
+
+test("交付设置：带 new=1 时顶部提示下一步加成员", async () => {
+  base();
+  stub.lookupUsers = async () => [];
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?new=1");
+  expect(c.querySelector('[aria-label="立项后下一步"]')?.textContent).toContain("立项完成");
+});
+
+test("驾驶舱 ⑧ 交付管理：三页签摘要只读，“维护 →”去交付管理对应页", async () => {
+  base();
+  const c = await render(<DeliveryBrief code="BANK-A" />);
+  const s = c.querySelector('section[aria-label="交付管理摘要"]');
+  expect(s.textContent).toContain("⑧ 交付管理");
+  const tabs = [...s.querySelectorAll('[role="tab"]')];
+  expect(tabs.map((b) => b.textContent)).toEqual(["计划与人日", "商务与付款", "风险与变更"]);
+  expect(s.querySelector('a[href="/project/BANK-A/plan"]').textContent).toBe("→ 维护");
+  // 驾驶舱无编辑控件
+  expect(s.querySelectorAll("input, textarea, select, [contenteditable]").length).toBe(0);
+  expect([...s.querySelectorAll("button")].every((b) => b.getAttribute("role") === "tab")).toBe(true);
+  await act(async () => tabs[1].click());
+  expect(s.textContent).toContain("启动 30% · 中期 40% · 验收 30%");
+  expect(s.textContent).toContain("只读");
+  expect(s.querySelector('a[href="/project/BANK-A/change"]').textContent).toBe("→ 维护");
+  await act(async () => tabs[2].click());
+  expect(s.textContent).toContain("出境自评估报告未回收");
+  expect(s.textContent).toContain("变更单候选 1");
+  expect(s.textContent).not.toMatch(BANNED);
+});
+
+test("项目栏：项目管理组下两项——交付管理（四页签任一页都亮）、交付设置", async () => {
+  base();
+  stub.panorama = async () => ({ nodes: [], edges: [] });
+  const c = await render(<Routes><Route path="/project/:code/*" element={<ProjectRail code="BANK-A" />} /></Routes>, "/project/BANK-A/exc");
+  const g = c.querySelector('[aria-label="项目管理"]');
+  expect([...g.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.textContent])).toEqual([
+    ["/project/BANK-A/docs", "交付管理"], ["/project/BANK-A/settings", "交付设置"]]);
+  expect(g.querySelector("a.on").textContent).toBe("交付管理");
+});
