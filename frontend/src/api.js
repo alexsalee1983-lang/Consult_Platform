@@ -564,6 +564,14 @@ export const api = {
     request("/api/kb/poison/report", { method: "POST", body: JSON.stringify({ doc_id: docId, note }) }),
   kbCorroborate: (versionId) => request(`/api/kb/poison/versions/${versionId}/corroborate`, { method: "POST" }),
   extractionQuestions: () => request("/api/extraction/questions"),
+  // 六期 B49：补经验一句话问题（我的任务里作答）与萃取访谈（受访人、知识专家）
+  askNowQuestion: (id) => request(`/api/ask-now/${id}`),
+  askNowAnswer: (id, choice) => request(`/api/ask-now/${id}/answer`, { method: "POST", body: JSON.stringify({ choice }) }),
+  interview: (id) => request(`/api/interviews/${id}`),
+  interviewTranscript: (id, text) =>
+    request(`/api/interviews/${id}/transcript`, { method: "POST", body: JSON.stringify({ text }) }),
+  extractionInterviewConfirm: (id) => request(`/api/interviews/${id}/confirm`, { method: "POST" }),
+  interviewReturn: (id) => request(`/api/interviews/${id}/return`, { method: "POST" }),
   extractionAnswer: (id, body) =>
     request(`/api/extraction/questions/${id}/answer`, { method: "POST", body: JSON.stringify({ body }) }),
   extractionSkip: (id) => request(`/api/extraction/questions/${id}/skip`, { method: "POST" }),
