@@ -18,7 +18,7 @@ PREFIXES: list[tuple[str, str]] = [
     ("plan.", "计划"), ("gap.", "差距判断"), ("analysis.", "分析"), ("tradeoff.", "取舍建议"),
     ("acceptance.", "验收"), ("kickoff_pack.", "启动包"), ("outputs.", "阶段产出"), ("post_interview.", "访谈后补问"),
     ("conversation.", "顾问对话"), ("chat.", "顾问对话"), ("profile.", "个人设置"), ("storage.", "对象存储"),
-    ("agent_activity.", "Agent 运行"), ("b46.", "静默萃取"), ("b49.", "专家补经验"), ("b51.", "知识修订"), ("loadtest.", "压测"), ("system.", "系统自检"),
+    ("b46.", "静默萃取"), ("b49.", "专家补经验"), ("b51.", "知识修订"), ("loadtest.", "压测"), ("system.", "系统自检"),
     ("template.", "交付件模板"),
 ]
 
@@ -51,7 +51,6 @@ NAMES: dict[str, str] = {
     "acceptance.export": "导出验收材料",
     "agent.eval": "Agent 评测", "agent.handoff": "Agent 转交", "agent.md_rollback": "提示词回滚",
     "agent.md_unpin": "提示词取消固定", "agent.qualification_guard": "资质边界拦截",
-    "agent_activity.retry": "重试 Agent 运行",
     "analysis.judgment": "分析判断",
     "audit.verify": "校验审计哈希链", "audit.export": "导出审计日志",
     "auth.login": "登录", "auth.logout": "退出", "auth.password_change": "修改口令", "auth.prefs_update": "修改个人偏好",
