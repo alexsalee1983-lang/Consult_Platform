@@ -218,3 +218,33 @@ def no_kb_slots(monkeypatch):
     from app.project import kb_writable
 
     monkeypatch.setattr(kb_writable.reconcile, "demands", lambda: {})
+
+
+@pytest.fixture()
+def count_sql():
+    """N+1 探测用（六期 #1110）：with count_sql() as stmts: ... 期间主库和知识库的所有 SQL 语句文本收进 stmts。"""
+    from contextlib import contextmanager
+
+    from sqlalchemy import event
+
+    from app.core.db import SessionLocal
+    from app.models import KbVersion
+
+    @contextmanager
+    def _count():
+        stmts: list[str] = []
+
+        def hook(conn, cursor, statement, *args) -> None:
+            stmts.append(statement)
+
+        with SessionLocal() as db:
+            binds = {db.get_bind(), db.get_bind(KbVersion)}
+        for b in binds:
+            event.listen(b, "before_cursor_execute", hook)
+        try:
+            yield stmts
+        finally:
+            for b in binds:
+                event.remove(b, "before_cursor_execute", hook)
+
+    return _count
