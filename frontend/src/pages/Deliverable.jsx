@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { Loading } from "../components/common.jsx";
+import { LoadFail, Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import AssistPanel from "../components/AssistPanel.jsx";
 import KbSidebar from "../components/KbSidebar.jsx";
@@ -512,6 +512,11 @@ export default function Deliverable({ code, dcode }) {
   const [rv, setRv] = useState(null);           // A26 一键修订状态
   const [cards, setCards] = useState([]);
   const [members, setMembers] = useState([]);
+  const [membersBad, setMembersBad] = useState(false);   // 六期 A157（CS27）：成员取不到不当成“非项目经理”，提示重试
+  const loadMembers = useCallback(() => {
+    setMembersBad(false);
+    api.members(code).then(setMembers).catch(() => setMembersBad(true));
+  }, [code]);
   const [seq, setSeq] = useState(1);
   const [error, setError] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -553,9 +558,9 @@ export default function Deliverable({ code, dcode }) {
     setD(null); setSo(null); setRv(null); setSeq(1); setTab(0); setNotice(""); setForm(null); setFormOpen(false); setContractFile(null);
     loadForm();
     api.project(code).then(setP).catch(setError);
-    api.members(code).then(setMembers).catch(() => setMembers([]));
+    loadMembers();
     load();
-  }, [code, dcode, load, loadForm]);
+  }, [code, dcode, load, loadForm, loadMembers]);
 
   // 评审、修订、刷新在后台跑：进行中时每 3 秒刷新一次（过程不上页面，只为结果出来后“现在要你做”及时更新）
   const active = (so?.latest_review && ["queued", "running"].includes(so.latest_review.status)) || ["queued", "running"].includes(rv?.status)
@@ -633,6 +638,7 @@ export default function Deliverable({ code, dcode }) {
           </>
         )}
       </PageHeader>
+      {membersBad && <LoadFail what="项目成员（影响签署、退回等按钮）" onRetry={loadMembers} />}
       {notice && <div className={/^(导出|传回)失败/.test(notice) ? "err" : "sub"} role="status">{notice}</div>}
       {submitted && so.status === "review" && (() => {
         const next = p.deliverables.find((x) => x.code !== dcode && x.status === "not_started");

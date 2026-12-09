@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { canDecrypt, decryptPackage, uploadCards } from "../fieldPackage.js";
 import { localDay as today } from "../localDate.js";   // YYYY-MM-DD（本地日期，六期 A151 统一口径）
+import { LoadFail, useFails } from "./common.jsx";
 import { askConfirm } from "./ConfirmDialog.jsx";
 import { EmptyState } from "./kit.jsx";
 
@@ -36,15 +37,16 @@ export default function StrictCards({ code, onChange }) {
   const [showAll, setShowAll] = useState(false);
   const fileRef = useRef(null);
 
+  const { bad, load: track } = useFails();
   const load = useCallback(() => {
-    api.consents(code).then(setConsents).catch(() => setConsents([]));
-    api.summaryCards(code).then(setCards).catch(() => setCards([]));
-  }, [code]);
+    track("consents", api.consents(code), setConsents);
+    track("cards", api.summaryCards(code), setCards);
+  }, [code, track]);
   useEffect(load, [load]);
   useEffect(() => {
     api.members(code)
       .then((ms) => setIsManager(ms.some((m) => m.username === user?.username && m.project_role === "manager")))
-      .catch(() => setIsManager(false));
+      .catch(() => setIsManager(false));   // 查不到当按非项目经理处理：只少几个按钮，后端照样校验权限
   }, [code, user]);
 
   const active = consents.find((c) => !c.revoked);
@@ -140,7 +142,9 @@ export default function StrictCards({ code, onChange }) {
         Agent 只读摘要卡（S-xx），交付件只写占位符版本。
       </div>
 
-      {active ? (
+      {bad.consents && <LoadFail what="客户书面同意记录" onRetry={load} />}
+      {bad.cards && <LoadFail what="摘要卡" onRetry={load} />}
+      {bad.consents ? null : active ? (
         <div className="sub">同意记录：文号 <span className="mono">{active.doc_ref}</span> · 签署 {active.signed_on} · {active.recorded_by} 登记</div>
       ) : (
         <div className="note-amber">没有有效的客户书面同意，不能上传摘要卡，交付件写入和交付链也不可用。{isManager ? "" : "请项目经理登记。"}</div>

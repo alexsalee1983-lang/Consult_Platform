@@ -1,6 +1,7 @@
 // 五期 A69：D4、D5 客户确认记录（轻量关口证据，不加签字流程）。签署后登记；下游签署前须有晚于最近签署的记录。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { LoadFail } from "./common.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 import { localDay as today } from "../localDate.js";   // 六期 A151：本地日期，与保留期同口径
 
@@ -9,13 +10,18 @@ export function ClientAck({ code, dcode, tick, onChanged }) {
   const [form, setForm] = useState({ source: "email", role: "", confirmed_on: today(), scope: "全文", card: "" });
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [error, setError] = useState("");
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   useEffect(() => {
-    api.clientAcks(code, dcode).then(setSt).catch((e) => setError(e.message));
-  }, [code, dcode, tick]);
+    setLoadFailed(false);
+    api.clientAcks(code, dcode).then(setSt).catch(() => setLoadFailed(true));
+  }, [code, dcode, tick, retry]);
 
+  // 六期 A157（LD21）：取不到不能整块消失——D4/D5 下游签署依赖它，失败要让人看见并能重试
+  if (loadFailed) return <LoadFail what="客户确认记录" onRetry={() => setRetry((n) => n + 1)} />;
   if (!st || !st.applies) return null;
 
   async function submit() {
