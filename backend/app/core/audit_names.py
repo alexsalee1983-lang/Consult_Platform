@@ -148,7 +148,7 @@ NAMES: dict[str, str] = {
     "project.document": "项目资料", "project.document.local_only": "资料仅存本地", "project.early_start.approve": "批准提前开工",
     "project.evidence": "项目证据", "project.evidence.delete": "删除证据", "project.evidence.rename": "重命名证据",
     "project.flowback": "回流", "project.form_import": "导入表单", "project.gap_reasons": "差距原因",
-    "project.kb_precheck.fill": "立项知识预检补齐", "project.material_chase": "催资料", "project.material_chase_send": "发出催资料",
+    "project.kb_draft_gap": "写稿知识缺口转任务", "project.kb_precheck.fill": "立项知识预检补齐", "project.material_chase": "催资料", "project.material_chase_send": "发出催资料",
     "project.material_due": "资料到期", "project.material_facts": "资料事实抽取", "project.material_intake": "资料入项目",
     "project.material_mark": "资料标注", "project.meeting_minutes": "会议纪要", "project.member": "添加成员",
     "project.member_handover": "成员交接", "project.member_remove": "移除成员", "project.note": "项目笔记",
