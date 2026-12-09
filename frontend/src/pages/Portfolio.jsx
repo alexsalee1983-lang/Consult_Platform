@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { notifyTodos } from "../cockpit/view.js";
 import { api, DELETION_STATUS, RETENTION, TIER } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
@@ -16,16 +17,19 @@ export default function Portfolio({ embedded = false }) {
   useEffect(() => { api.portfolio().then(setRows).catch((e) => setError(e.message)); }, []);
   const [early, setEarly] = useState([]);
   const [earlyError, setEarlyError] = useState("");       // 四期 A32：先行启动待确认 / 合同超期未签
+  const [earlyLoaded, setEarlyLoaded] = useState(false);
   const loadEarly = () => api.earlyStarts().then((r) => { setEarly(r); setEarlyError(""); })
-    .catch((e) => setEarlyError(e.message));   // A158：失败不当成“没有先行启动”
+    .catch((e) => setEarlyError(e.message)).finally(() => setEarlyLoaded(true));   // A158：失败不当成“没有先行启动”
   useEffect(() => { loadEarly(); }, []);
+  const [params] = useSearchParams();
+  const focus = (params.get("focus") || "").replace(/^early:/, "");   // 六期 F2（LD5）：任务卡 ?focus=early:项目代号 高亮那一行
   const approve = async (x) => {
     // 六期 A150（#965 LD5）：担责操作先确认，写明商务风险
     if (!(await askConfirm({ title: `确认 ${x.code} 先行启动？`,
       risk: `合同未签就投入人力是商务风险，由你担责；授权签署前项目不收客户资料。${x.code} · ${x.service} · 第 ${x.days} 天`,
       okText: "确认先行启动" }))) return;
     const code = x.code;
-    try { await api.approveEarlyStart(code); } catch (e) { setError(e.message); }
+    try { await api.approveEarlyStart(code); notifyTodos(); } catch (e) { setError(e.message); }
     loadEarly();
   };
   return (
@@ -34,13 +38,16 @@ export default function Portfolio({ embedded = false }) {
       <div className="sub">全部项目的进度、交付件状态、保留期和删除情况（只有元数据）。项目内容只对项目成员开放；需要查看时请项目经理把你加入项目。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {earlyError && <div className="err" role="alert">先行启动清单加载失败：{earlyError}</div>}
+      {focus && earlyLoaded && !early.some((x) => x.code === focus && !x.approved) && (
+        <section className="pnl pad sub" role="status">{focus} 的先行启动已确认，或已签合同。</section>)}
       {early.length > 0 && (
         <section className="pnl pad" aria-label="先行启动">
           <h2 className="h2">先行启动（合同未签）</h2>
           <div className="sub">不签合同就投入人力是商务风险，须由部门负责人确认；授权签署前项目不收客户资料。</div>
           <ul className="lst">
             {early.map((x) => (
-              <li key={x.code} className="sb">
+              <li key={x.code} className="sb" data-focus={focus === x.code || undefined}
+                style={focus === x.code ? { outline: "2px solid var(--amber)", outlineOffset: 2 } : undefined}>
                 <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · 第 {x.days} 天
                   {x.overdue && <span className="chip c-r ml6">已满 {x.escalate_days} 天未签合同</span>}</span>
                 {x.approved ? <span className="chip c-g">已确认</span>

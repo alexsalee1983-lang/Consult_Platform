@@ -3,6 +3,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 
 const stub = {};
 vi.mock("../api.js", async (orig) => ({
@@ -77,7 +78,7 @@ test("资料删除页：待终确认行须再输代号 + 声明才能终确认�
   stub.deletions = vi.fn(async () => [ROW]);
   stub.deletion = vi.fn(async () => ({ ...ROW, pending_counts: { documents: 3 }, flowback_suggested: [] }));
   stub.confirmDeletion = vi.fn(async () => ({}));
-  const c = await render(<Deletions />);
+  const c = await render(<MemoryRouter><Deletions /></MemoryRouter>);
   expect(c.textContent).toContain("待终确认");
   expect(c.textContent).toContain("结项处置");
   await act(async () => btn(c, "查看").click());
@@ -102,7 +103,7 @@ test("资料删除页：待终确认行须再输代号 + 声明才能终确认�
 test("审计员只读：没有终确认与撤销按钮", async () => {
   stub.deletions = vi.fn(async () => [ROW]);
   stub.deletion = vi.fn(async () => ({ ...ROW, pending_counts: { documents: 3 }, flowback_suggested: [] }));
-  const c = await render(<Deletions readOnly />);
+  const c = await render(<MemoryRouter><Deletions readOnly /></MemoryRouter>);
   expect(c.textContent).toContain("审计员只读");
   await act(async () => btn(c, "查看").click());
   expect(btn(c, "终确认删除")).toBeUndefined();

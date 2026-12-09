@@ -502,8 +502,13 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .acct .me:hover, .acct .me[aria-expanded="true"] { background: var(--s2); }
 .avatar { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--cyan-d); color: var(--cyan); font-weight: 700; }
 .acct-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: var(--r-2); background: var(--s1); border: 1px solid var(--ln2); box-shadow: 0 12px 32px var(--shadow); animation: fly .18s ease-out; }
-.acct-menu a, .acct-out { display: flex; flex-direction: column; padding: 6px 10px; border-radius: var(--r-1); color: var(--tx2); text-decoration: none; text-align: left; border: 0; background: transparent; font: inherit; cursor: pointer; }
-.acct-menu a:hover, .acct-out:hover { background: var(--s3); color: var(--tx); }
+.acct-menu a, .acct-out, .acct-help { display: flex; flex-direction: column; padding: 6px 10px; border-radius: var(--r-1); color: var(--tx2); text-decoration: none; text-align: left; border: 0; background: transparent; font: inherit; cursor: pointer; }
+.acct-menu a:hover, .acct-out:hover, .acct-help:hover { background: var(--s3); color: var(--tx); }
+.acct-head { display: flex; align-items: center; gap: 10px; padding: 6px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--ln); color: var(--tx); }
+.acct-help { border-top: 1px solid var(--ln); margin-top: 4px; }
+.acct-keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; padding: 4px 10px 6px; }
+.acct-keys dd { margin: 0; }
+.acct-keys kbd { font: inherit; padding: 0 4px; border: 1px solid var(--ln2); border-radius: var(--r-1); background: var(--s2); color: var(--tx2); }
 .acct-out { border-top: 1px solid var(--ln); border-radius: 0 0 var(--r-1) var(--r-1); margin-top: 4px; }
 .rail-back { color: var(--tx2); font-size: var(--fs-5); }
 .topline { display: flex; align-items: center; min-height: 32px; padding-right: 150px; }

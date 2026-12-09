@@ -36,6 +36,7 @@ import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
 import KbSignoff from "./pages/KbSignoff.jsx";
 import Login from "./pages/Login.jsx";
+import TaskBack from "./components/TaskBack.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
@@ -59,7 +60,7 @@ function Shell() {
       <div className="layout">
         <Sidebar />
         {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边全局搜索（A127）与固定顾问对话入口 */}
-        <main className="content"><div className="topline"><Breadcrumb /><GlobalSearch /></div><Outlet /></main>
+        <main className="content"><div className="topline"><Breadcrumb /><GlobalSearch /></div><TaskBack /><Outlet /></main>
       </div>
     </RequireAuth>
   );
@@ -183,6 +184,7 @@ export default function App() {
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
           <Route path="/kb/intake" element={<KbIntake />} />
           <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
+          {/* 六期 F2（CX19）：/kb/bench、/kb/signoff、/kb/extraction 只经“我的任务”进入，页头带“← 我的任务” */}
           <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/card/:kind" element={<KbCard />} />

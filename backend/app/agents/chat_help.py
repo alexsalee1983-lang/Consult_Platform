@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 from sqlalchemy.orm import Session
 
@@ -155,7 +156,8 @@ def gaps(db: Session, project: Project, chapter: str = "", dcode: str = "") -> d
         title = s["title"]
         consultant.append({"item": title, "kind": LAYER_NAMES[s["layer"]], "wait": reconcile.FILL[s["layer"]],
                            "state": reconcile.LABEL[s["state"]], "chapter": f"{ch['id']} {ch['title']}",
-                           "required": s["required"], "link": "/kb/health"})
+                           "required": s["required"],
+                           "link": f"/kb/intake?topic={quote(title)}"})   # 六期 F2（CS7）：顾问去投料箱补，不进健康总览
         if s["layer"] == "实践" and len(interview) < INTERVIEW_MAX:   # 公司做法才访谈
             interview.append({"chapter": ch["title"], "topic": title,
                               "question": f"在“{ch['title']}”这一章，关于“{title}”：你做过的同类项目通常怎么做？"

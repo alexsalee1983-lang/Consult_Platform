@@ -1077,3 +1077,31 @@ def test_d1_sign_requires_gate1_and_d2_not_bypassed(monkeypatch):
                 == "not_started"
     finally:
         c.close()
+
+
+def test_f2_confirmation_card_only_in_owner_my_tasks():
+    """六期 F2（CS6）：确认卡只进处理人的“我的任务”，同项目其他成员清单里不出现；非成员看项目仍 404。"""
+    from app.models import Confirmation
+    code = f"PF2-{secrets.token_hex(3).upper()}"
+    with SessionLocal() as db:
+        p = Project(code=code, service="SOC 运营体系设计", industry="银行", tier="standard")
+        db.add(p)
+        db.commit()
+        pid = p.id
+    owner = create_user((CONSULTANT,), {code: "member"})
+    other = create_user((CONSULTANT,), {code: "member"})
+    outsider = create_user((CONSULTANT,))
+    with SessionLocal() as db:
+        cf = Confirmation(project_id=pid, kind="scope", title="F2 处理人卡", agent="方案设计 Agent", created_by=owner[0])
+        db.add(cf)
+        db.commit()
+        cid = cf.id
+
+    def mine(u) -> set[int]:
+        with logged_in_client(app, u) as c:
+            return {t["ref_id"] for t in c.get("/api/my-tasks").json()["tasks"] if t["kind"] == "confirmation"}
+
+    assert cid in mine(owner)
+    assert cid not in mine(other)
+    with logged_in_client(app, outsider) as c:
+        assert c.get(f"/api/projects/{code}").status_code == 404

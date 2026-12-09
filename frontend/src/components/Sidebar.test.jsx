@@ -42,8 +42,31 @@ test("A139 左栏五块：我的任务、我的项目、知识中心 4 项、系
   expect(c.querySelector('[role="menu"][aria-label="账户菜单"]')).toBeNull();
   await act(async () => acct.querySelector("button[aria-haspopup]").click());
   const menu = c.querySelector('[role="menu"][aria-label="账户菜单"]');
-  expect(links(menu, "a")).toEqual([["个人设置", "/settings"], ["规则与阈值", "/kb/rules"], ["保留期", "/deletions"]].map(([t, h]) => [expect.stringContaining(t), h]));
+  expect(links(menu, "a")).toEqual([["个人设置", "/settings"], ["规则与阈值", "/settings/rules?tab=kb"], ["保留期", "/settings/rules?tab=dlv"]].map(([t, h]) => [expect.stringContaining(t), h]));
   expect(menu.textContent).toContain("退出登录");
+});
+
+// 六期 A136（总成 2.3，54-v4 acc54）：菜单头像姓名角色；帮助与快捷键在退出登录之前，点开列出快捷键；系统状态一行在账户按钮上方
+test("A136 账户菜单：头部姓名角色、帮助与快捷键、退出登录收尾，系统状态一行", async () => {
+  roles = ["consultant", "project_lead"];
+  stub.myTasks = async () => ({ tasks: [] });
+  stub.health = async () => ({ status: "ok", checks: {} });
+  const c = await render(<Sidebar />);
+  expect(c.querySelector('[aria-label="系统状态"]').textContent).toContain("系统正常");
+  const acct = c.querySelector('[aria-label="账户"]');
+  await act(async () => acct.querySelector("button[aria-haspopup]").click());
+  const menu = c.querySelector('[role="menu"][aria-label="账户菜单"]');
+  const head = menu.querySelector(".acct-head");
+  expect(head.textContent).toContain("李工");
+  expect(head.textContent).toContain("咨询业务负责人");
+  const items = [...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent);
+  expect(items.slice(-2).map((t) => t.replace(/\s/g, ""))).toEqual(["帮助与快捷键", "退出登录"]);
+  expect(menu.querySelector('[aria-label="快捷键"]')).toBeNull();
+  const help = [...menu.querySelectorAll('[role="menuitem"]')].find((x) => x.textContent.includes("帮助与快捷键"));
+  await act(async () => help.click());
+  const keys = c.querySelector('[aria-label="快捷键"]');
+  expect(keys.textContent).toContain("Esc");
+  expect(keys.textContent).toContain("顾问对话");
 });
 
 test("A139 非业务负责人看不到系统块的指标看板、质量事件", async () => {
