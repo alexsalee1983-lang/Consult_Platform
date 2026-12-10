@@ -192,3 +192,21 @@ test("工作项1150 D20：公司模板页签内嵌真实功能（版本列表、
   expect(c.textContent).toContain("v2026.2");
   expect(c.textContent).toContain("待业务负责人审批");
 });
+
+test("#1199 #7 加载中显示 Loading，取数失败显示 LoadFail 带重试，不是空白", async () => {
+  const c = await render();
+  expect(c.textContent).toContain("加载中");
+  act(() => root.unmount()); el.remove();
+  stub.settingsRules = () => Promise.reject(new Error("boom"));
+  const c2 = await render();
+  expect(c2.querySelector('[role="alert"]').textContent).toContain("这部分没取到");
+  expect(btn(c2.querySelector('[role="alert"]'), "重试")).toBeTruthy();
+});
+
+test("#1199 #7 产品表取数失败不当成空表：LoadFail 带重试", async () => {
+  stub.settingsRules = () => Promise.resolve(VIEW);
+  stub.catalogProducts = () => Promise.reject(new Error("boom"));
+  const c = await render("/settings/rules?tab=prod");
+  expect(c.querySelector('[role="alert"]').textContent).toContain("产品与模块配置");
+  expect(c.querySelector("table")).toBeNull();
+});
