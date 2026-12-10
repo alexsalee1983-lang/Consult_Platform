@@ -53,6 +53,8 @@ class UploadOut(BaseModel):
     golden_hint: bool = False   # #922：投料人勾了“我觉得可以推荐为黄金样例”（只作参考）
     pending_reason: str = ""    # #906：去标识待确认的原因（为什么没自动通过），不含原文
     cited: int = 0              # 六期 B80：这份投料产生的条目累计被引用次数（投料箱“被引用 N 次”）
+    published: bool = False     # #1129：这份投料产生的条目已有现行（已发布）版本
+    reject_reason: str = ""     # #1129：去标识退回时审核意见的第一句（投料箱“退回加一句原因”）
 
 
 class UploadDetail(UploadOut):
@@ -109,8 +111,12 @@ def list_uploads(db: Session = Depends(get_db), user: User = Depends(current_use
         lead = _owner_queue(db, user)                     # B62：负责人另看待自己批准的去标识件
         q = q.where(or_(mine, KbUpload.id.in_(lead)) if lead else mine)
     ups = list(db.scalars(q))
-    cited = cite_archive.cited_by_upload(db, [u.id for u in ups])
-    return [_out(u, db).model_copy(update={"cited": cited.get(u.id, 0)}) for u in ups]
+    ids = [u.id for u in ups]
+    cited = cite_archive.cited_by_upload(db, ids)
+    published = cite_archive.published_uploads(db, ids)
+    reasons = deid_flow.reject_reasons(db, [u.id for u in ups if u.status == "deid_rejected"])
+    return [_out(u, db).model_copy(update={"cited": cited.get(u.id, 0), "published": u.id in published,
+                                           "reject_reason": reasons.get(u.id, "")}) for u in ups]
 
 
 @router.get("/intake/{upload_id}", response_model=UploadDetail)

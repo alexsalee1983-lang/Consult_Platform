@@ -36,6 +36,7 @@ class CreateError(ValueError):
         self.status = status
 
 
+DEPTHS = ("standard", "deep")   # 六期 #1128 咨询档位，名称与对照条见 app/project/depth.py
 _CACHE = "project_configs"   # prefetch() 放进 db.info 的快照行（快照立项后不变，同一请求会话内可复用）
 
 
@@ -111,11 +112,13 @@ def info(db: Session, project: Project) -> dict[str, Any]:
     try:
         snap = snapshot(db, project)
     except config.CatalogError:
-        return {"product": "", "product_name": "", "modules": [], "product_version": "", "expert_pending": []}
+        return {"product": "", "product_name": "", "modules": [], "product_version": "", "expert_pending": [],
+                "depth": "standard"}
     return {"product": snap["product"], "product_name": snap["product_name"],
             "modules": [{"code": m["code"], "name": m["name"]} for m in snap["modules"]],
             "product_version": snap["product_version"],
-            "expert_pending": list(snap.get("expert_pending", []))}     # 公开方法版待专家复核的产品、模块代号
+            "expert_pending": list(snap.get("expert_pending", [])),     # 公开方法版待专家复核的产品、模块代号
+            "depth": snap.get("depth") if snap.get("depth") in DEPTHS else "standard"}   # 六期 #1128 咨询档位
 
 
 def options() -> list[dict[str, Any]]:
@@ -140,13 +143,16 @@ def options() -> list[dict[str, Any]]:
 
 def create(db: Session, *, actor: str, code: str, tier: str, manager: User | None, product: str,
            modules: list[str] | tuple[str, ...] = (), industry: str = "", weeks: int = 12,
-           service: str = "", org_type: str = "", intake: bool = False, early_start: bool = False) -> Project:
+           service: str = "", org_type: str = "", intake: bool = False, early_start: bool = False,
+           depth: str = "standard") -> Project:
     """立项。成功时已提交；失败抛 CreateError，不写库。"""
     code = code.strip().upper()
     if not PROJECT_CODE.match(code):
         raise CreateError(422, "项目代号格式为“字母-字母或数字”，如 BANK-D、GRID-B2；只用客户代号，不写客户真实名称")
     if tier not in TIERS:
         raise CreateError(422, "必须定档：standard 标准档或 strict 严格档")
+    if depth not in DEPTHS:                         # 六期 #1128 咨询档位（工序树、报价估算），与数据保护档 tier 无关
+        raise CreateError(422, "咨询档位只能选：standard（标准档）或 deep（深度档）")
     if not 1 <= weeks <= 104:
         raise CreateError(422, "计划周数应在 1～104 之间")
     org_type = (org_type or "").strip()
@@ -160,6 +166,7 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
         snap = config.compose_codes(product.strip().upper(), [m.strip().upper() for m in modules], industry)
     except config.CatalogError as e:
         raise CreateError(422, f"不能按这个产品立项：{e}") from e
+    snap = {**snap, "depth": depth}
     p = Project(code=code, service=(service.strip() or snap["product_name"])[:64], industry=industry.strip()[:32],
                 tier=tier, total_weeks=weeks, org_type=org_type)
     if intake or early_start:                       # 四期 A32 新立项流程：授权台账生效，经验积累默认未同意
@@ -176,6 +183,6 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
     audit.record(db, actor=actor, action="project.create", result="allowed", project_code=code, tier=tier,
                  manager=manager.username, product=snap["product"], modules=[m["code"] for m in snap["modules"]],
                  version=snap["product_version"], org_type=org_type or None, intake=p.intake or None,
-                 early_start=bool(p.early_start_on) or None,
+                 early_start=bool(p.early_start_on) or None, depth=depth,
                  industry_pack=(snap.get("industry") or {}).get("code"))
     return p

@@ -78,6 +78,13 @@ check_env() {
   if [ -z "$keys" ]; then row "5b" "通过" "无 BOOTSTRAP_ADMIN_*"
   else row "5b" "不通过" "首个管理员建好后应删除：$keys"; fi
 
+  # 回归评测关口（负责人 2026-12-10）：换模型/改检索参数先评测，退化自动回退
+  v="$(env_flag REGRESSION_GATE)"
+  if [ "$v" = true ] || [ "$v" = 1 ] || [ "$v" = yes ]; then
+    if [ -n "$(env_flag REGRESSION_GATE_AS)" ]; then row "14" "通过" "REGRESSION_GATE=true，评测账号已配置"
+    else row "14" "不通过" "REGRESSION_GATE_AS 未配置（跑评测的账号，需知识读权限）"; fi
+  else row "14" "$(relax)" "REGRESSION_GATE 未打开（换模型前不会先跑回归评测）"; fi
+
   perm="$(stat -c %a "$ENV_FILE" 2>/dev/null || stat -f %Lp "$ENV_FILE" 2>/dev/null || true)"
   if [ "$perm" = 600 ] || [ "$perm" = 400 ]; then row "5c" "通过" "$ENV_FILE 权限 $perm"
   elif [ -z "$perm" ]; then row "5c" "需人工" "读不到权限，ls -l $ENV_FILE 确认为 600"

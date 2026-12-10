@@ -77,6 +77,8 @@ MATRIX = [
     (("GET", "/api/my-tasks", None),                    (200, 200, 200, 403, 403)),
     # 我的任务“全组”（五期 A64③）：只给知识专家 / 知识管理员（200 在 test_my_tasks_group 里测）
     (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
+    # 二轮渗透 R2-01：定位卡在谁那里只给业务角色；系统管理员、审计员、无角色 403（三权分立，不看知识侧待办标题）
+    (("GET", "/api/my-tasks/locate?kind=kb_gap&ref_id=1", None), (200, 200, 403, 403, 403)),
     (("POST", "/api/my-tasks/return", {"kind": "confirmation", "ref_id": 999999, "reason": "依据不对"}),
                                                         (404, 404, 403, 403, 403)),
     # #791 排不上需取舍：只给咨询业务负责人（200、404 在 test_capacity_trade 里测）
@@ -552,6 +554,14 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/kb-precheck", None), (200, 404, 403, 403, 403)),          # 六期 A101：只给项目成员
     (("GET", "/api/projects/GRID-B/kb-precheck", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/kb-precheck/fill", None), (404, 404, 403, 403, 403)),   # 写只给项目经理（403 在 test_kb_precheck）
+    # #1128：知识取舍卡 to 业务负责人（顾问一律 403，不暴露项目是否存在）、cc 项目经理补充意见（非成员 404，余在 test_depth_1128）
+    (("POST", "/api/projects/BANK-A/kb-precheck/decide", {"choice": "go"}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/kb-precheck/note", {"text": "意见"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/kb-tradeoffs", None), (403, 403, 403, 403, 403)),
+    # #1128：咨询档位成员可看，改档只给项目经理（理由必填 422），非成员 404
+    (("GET", "/api/projects/BANK-A/depth", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/depth", {"depth": "deep"}), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/depth", {"depth": "deep", "reason": "x"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable", None), (200, 404, 403, 403, 403)),  # 六期 A90
     (("GET", "/api/projects/GRID-B/deliverables/D7/sections/1/kb-slots", None), (404, 404, 403, 403, 403)),  # 六期 B48①：只给项目成员
     (("POST", "/api/projects/GRID-B/deliverables/D7/sections/1/kb-slots/S1/gap", None), (404, 404, 403, 403, 403)),

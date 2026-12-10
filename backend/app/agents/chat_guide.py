@@ -1,6 +1,6 @@
 """顾问对话“平台帮助”只读工具 help.guide（六期 A86，负责人 2026-12-04“ok”）。
 
-- 只检索面向使用者的指导书（docs/*指导书*.md：平台操作、知识管理、顾问与知识管理员交付、专家），回答用法与规则口径
+- 只检索面向使用者的指导书（docs/*指导书*.md：平台操作、知识管理、作业指导书、专家），回答用法与规则口径
   （健康度、红格、紧迫度等）；运维手册、部署手册、架构设计不在检索范围。
 - 不答模型地址、密钥、网关与服务器配置、账号口令：这类问题直接拒答并指向系统管理员；指导书里带配置项、路径、网址、
   IP 的行在载入时就去掉，摘录里不会出现。
@@ -32,7 +32,7 @@ def _clean(lines: list[str]) -> str:
 @lru_cache(maxsize=1)
 def _load() -> tuple[dict, ...]:
     for d in _DIRS:
-        files = sorted(d.glob(_GLOB)) if d.is_dir() else []
+        files = sorted(d.glob(_GLOB)) + sorted(d.glob("作业指导书/" + _GLOB)) if d.is_dir() else []  # 作业指导书在子目录
         if files:
             break
     out: list[dict] = []

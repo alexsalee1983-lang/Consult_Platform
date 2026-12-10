@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { can } from "../allowed.js";
 import { Loading, LoadFail, ProjectLoading } from "../components/common.jsx";
 import Closeout from "../components/Closeout.jsx";
 import Members from "../components/Members.jsx";
@@ -14,6 +15,7 @@ import KeyPersons from "../components/KeyPersons.jsx";
 import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import PmLine from "../components/PmLine.jsx";
 import ScopeAsks from "../components/ScopeAsks.jsx";
+import DepthChange from "../components/DepthChange.jsx";
 import { custDiff, custPending, MANAGE_TABS, manageTab, SETTING_TABS, settingTab } from "../delivery.js";
 import { head, OutputPage, useProject } from "./ProjectPages.jsx";
 
@@ -43,15 +45,14 @@ export function DeliveryManagePage({ code }) {
       <Tabs label="交付管理页签" items={MANAGE_TABS} on={tab} to={(k) => `${base(code)}/${k}`} />
       {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
-          {head(p, TITLE[tab])}
+          {head(p, tab === "change" ? "变更登记册" : TITLE[tab])}
           {tab === "docs" && <OutputPage code={code} bare />}
           {tab === "plan" && <PmLine code={code} part="plan" />}
-          {tab === "change" && <><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
+          {tab === "change" && <><DepthChange code={code} onChange={load} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
           {tab === "exc" && (
             <>
-              <div className="sub">不按计划走时在这里处置：暂停 / 恢复、终止或提前结项，每一步留痕。</div>
+              <div className="sub">不按计划走时在这里处置；每一步留痕。</div>
               <Closeout p={p} onChange={load} />
-              <div className="sub">验收保留期、归档与处置在 <Link to={`${base(code)}/n5-close`}>结项汇报 › 收尾</Link>。</div>
             </>
           )}
         </>
@@ -129,6 +130,7 @@ export function DeliverySettingsPage({ code }) {
       {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
           {head(p, "交付设置")}
+          <div className="sub">团队与转交（主数据唯一维护处）· 定制（只显示与默认不同的项）· 对外格式 · {can(p, "manage") ? "可改，改动留痕 v+1" : "你是只读"}</div>
           {fresh && (
             <div className="pnl pad" role="status" aria-label="立项后下一步">
               立项完成。下一步：在下面勾选项目成员并添加，然后<Link to={base(p.code)}>回驾驶舱</Link>开始启动包。

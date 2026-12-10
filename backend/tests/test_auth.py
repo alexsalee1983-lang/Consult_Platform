@@ -197,6 +197,11 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kb-line"),
     ("GET", "/api/projects/BANK-A/kb-precheck"),
     ("POST", "/api/projects/BANK-A/kb-precheck/fill"),
+    ("POST", "/api/projects/BANK-A/kb-precheck/decide"),           # #1128 知识取舍：业务负责人决定、项目经理补充意见
+    ("POST", "/api/projects/BANK-A/kb-precheck/note"),
+    ("GET", "/api/kb-tradeoffs"),
+    ("GET", "/api/projects/BANK-A/depth"),                         # #1128 咨询档位与改档
+    ("POST", "/api/projects/BANK-A/depth"),
     ("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable"),
     ("GET", "/api/projects/BANK-A/deliverables/D7/sections/1/kb-slots"),                # 六期 B48①
     ("POST", "/api/projects/BANK-A/deliverables/D7/sections/1/kb-slots/S1/gap"),

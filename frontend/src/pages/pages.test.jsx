@@ -19,7 +19,7 @@ const { default: Login } = await import("./Login.jsx");
 const { Toc, withInserted } = await import("./Deliverable.jsx");
 const { default: Projects } = await import("./Projects.jsx");
 const { default: Overview } = await import("./Overview.jsx");
-const { OutputPage, ProjectLayout } = await import("./ProjectPages.jsx");
+const { ClosePage, OutputPage, ProjectLayout } = await import("./ProjectPages.jsx");
 const { default: Drawer } = await import("../components/Drawer.jsx");
 const { todos } = await import("../cockpit/view.js");
 const { default: Members } = await import("../components/Members.jsx");
@@ -46,7 +46,7 @@ test("登录页：三项都填了才能点登录", async () => {
   const c = await render(<Login />);
   const btn = c.querySelector("button[type=submit]");
   expect(btn.disabled).toBe(true);
-  expect(c.textContent).toContain("安全咨询专家平台");
+  expect(c.textContent).toContain("安全咨询 Agent 平台");
 });
 
 test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () => {
@@ -110,6 +110,15 @@ function stubOverview() {
 
 test("待办按影响排序：卡住下游越多越靠前，同影响确认卡在签署前", () => {
   expect(todos(PANO).map((t) => [t.id, t.impact])).toEqual([["card:7", 3], ["card:8", 2], ["sign:D1", 0]]);
+});
+
+test("工作项 1087：驾驶舱“最近完成”里已签署的交付件只写中文名，不出编号", async () => {
+  stubOverview();
+  stub.project = async () => ({ ...PROJECT, deliverables: [{ code: "D1", title: "现状差距分析", status: "signed" }] });
+  const c = await render(<Overview code="BANK-A" />);
+  const done = c.querySelector('section[aria-label="最近完成"]');
+  expect(done.textContent).toContain("✓ 现状差距分析 已签署");
+  expect(done.textContent).not.toContain("D1");
 });
 
 test("五期 A79：里程碑周次超期时顶部显示“预警”，悬停看原因", async () => {
@@ -256,6 +265,9 @@ test("输出页（A33）：按阶段列输出包组件，已签署给只读查�
   stub.exportStage = vi.fn(async () => ({ name: "BANK-A-启动阶段包.zip" }));
   const c = await render(<OutputPage code="BANK-A" />);
   const sec = c.querySelector('section[aria-label="交付件"]');
+  expect(sec.querySelector("h2").textContent).toBe("交付件");   // #1087：54-v4 叫交付件，不叫输出包
+  expect(c.innerHTML).not.toContain("D1-C0");                    // 组件编号不进悬停提示
+  expect([...c.querySelectorAll(".mono")].map((m) => m.textContent)).not.toContain("D1");
   expect(sec.textContent).toContain("范围确认单 · Word");
   expect(sec.textContent).toContain("外包方案 · PPT（可选）");
   expect(sec.textContent).toContain("只读查看");
@@ -1028,4 +1040,11 @@ test("六期 我的项目去确认块：不是从任务卡进来的，签署后�
   await act(async () => {});
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(c.textContent).not.toContain("我的任务页");
+});
+
+test("工作项 1087：收尾页只有一条“收尾顺序”（带状态与倒计时的那条），不再另画一条静态的", async () => {
+  stub.project = async () => PROJECT;
+  const c = await render(<ClosePage code="BANK-A" />);
+  expect(c.querySelector("h1")).toBeTruthy();
+  expect(c.querySelectorAll('ol[aria-label="收尾顺序"]').length).toBe(0);
 });
