@@ -423,3 +423,53 @@ def test_international_standard_codes():
     entries, rejected, _ = sources.split_doc(iso, text.encode())
     assert not rejected and any("shall determine external" in e.content.body for e in entries)
     assert any("A.5.1" in e.title and "policy shall be defined" in e.content.body for e in entries)
+
+
+# #1120：文字识别件和方正文字层的标准条款号写法（全角、紧贴标题、点后有空格、编号与标题分行），虚构样例
+OCR_STD = """前言
+本文件为虚构样例。
+８．１．５．２　审计管理
+a) 应对审计管理员进行身份鉴别。
+8.1.6.2制定和发布
+a) 应指定专门的部门负责制度的制定。
+8. 1. 10. 12 安全事件处置
+a) 应及时报告发现的安全弱点。
+６．１
+关键业务识别
+a) 应识别关键业务。
+６．２
+目录式标题……………… 12
+9.2
+12
+3.5万元以下的罚款。
+"""
+
+
+def test_section_split_ocr_clause_number_variants():
+    ps = sources.split_sections([ln for ln in OCR_STD.splitlines() if ln.strip()], with_text=True)
+    by = {p.clause: p for p in ps}
+    assert list(by) == ["8.1.5.2", "8.1.6.2", "8.1.10.12", "6.1"]
+    assert by["8.1.5.2"].heading == "审计管理" and by["8.1.6.2"].heading == "制定和发布"
+    assert by["8.1.10.12"].heading == "安全事件处置" and by["6.1"].heading == "关键业务识别"
+    assert by["6.1"].text.startswith("a) 应识别关键业务")
+    assert "６．２" in by["6.1"].text      # 目录行（带点线页码）不当标题，分行编号也不并
+
+
+def test_ocr_clause_variants_link_controls():
+    """切出的条目经 control_link 能挂上 MLPS 映射的控制项（diag855 的 8.1.5.2、8.1.6.2、8.1.10.12）。"""
+    from app.kb import control_link
+
+    d = sources.Doc(file="demo.pdf", title="虚构等级保护基本要求", code="GB/T 22239-2019", mode="catalog")
+    ps = sources.split_sections([ln for ln in OCR_STD.splitlines() if ln.strip()], with_text=False)
+    got = {}
+    for p in ps:
+        c = sources.to_entry(d, p).content
+        got[p.clause] = control_link.suggest(c.title, c.body, ref_document=c.ref_document, ref_code=c.ref_code)
+    assert "SOC.TEC.01" in got["8.1.5.2"] and "SOC.ORG.05" in got["8.1.6.2"]
+    assert "SOC.PRC.02" in got["8.1.10.12"]
+
+
+def test_std_no_leaves_english_lists_alone():
+    assert sources._std_no("3. 5 demo items are required") == "3. 5 demo items are required"
+    assert sources._std_no("８．１．５．２　审计管理") == "8.1.5.2 审计管理"
+    assert sources._std_no("８．１") == "8.1"
