@@ -196,3 +196,46 @@ def test_single_urgency_key_change_parses_with_defaults(people):
     for key in ("reconcile.urgency.severity.required", "reconcile.urgency.hours.方法"):
         r = c["kadmin"].post(RULES, json={"reason": "调权重", "values": {key: 3}})
         assert r.status_code in (200, 201), r.text
+
+
+def test_d35_retention_shortening_is_sensitive_lead_card_and_only_new_projects(people):
+    """#1152 D35（54-v4 sens54）：默认保留期在 交付规则 页签提议；缩短是敏感项，出负责人审批卡，
+    批准前旧值继续生效；批准后只对新立项生效（已立项的保留原值，合同要点卡另有约定的按合同）。"""
+    import secrets
+
+    from app.project import configs, retention
+
+    c, made = people
+    key = rule_set.RETENTION_KEY
+    body = c["pm"].get(RULES).json()
+    item = next(i for i in body["items"] if i["key"] == key)
+    assert item["group"] == "delivery" and item["value"] == item["default"] == retention.DEFAULT_MONTHS
+    assert {i["group"] for i in body["items"] if i["key"] != key} == {"kb"}
+    assert c["kadmin"].post(RULES, json={"reason": "x", "values": {key: 25}}).status_code == 422
+    with SessionLocal() as db:
+        mgr = db.scalar(select(User).where(User.username == made["lead"][0]))
+        old = configs.create(db, actor="t", code=f"RT-{secrets.token_hex(3).upper()}", tier="standard",
+                             manager=mgr, product="SOC", industry="银行")
+        assert old.retention_months == retention.DEFAULT_MONTHS
+        old_id = old.id
+    r = c["kadmin"].post(RULES, json={"reason": "客户制度要求缩短", "values": {key: 3}})
+    assert r.status_code == 201
+    vid = r.json()["id"]
+    card = next(x for x in c["lead"].get(APPROVALS).json()["cards"] if x["id"] == vid)
+    assert "敏感" in card["title"] and card["items"][0]["sensitive"] is True
+    assert card["items"][0]["old_value"] == retention.DEFAULT_MONTHS and card["items"][0]["label"].startswith("默认保留期")
+    with SessionLocal() as db:
+        assert rule_set.default_retention_months(db) == retention.DEFAULT_MONTHS   # 批准前旧值继续生效
+    assert c["lead"].post(f"{APPROVALS}/{vid}/approve").status_code == 200
+    with SessionLocal() as db:
+        assert rule_set.default_retention_months(db) == 3
+        new = configs.create(db, actor="t", code=f"RT-{secrets.token_hex(3).upper()}", tier="standard",
+                             manager=mgr, product="SOC", industry="银行")
+        assert new.retention_months == 3
+        assert db.get(type(new), old_id).retention_months == retention.DEFAULT_MONTHS   # 已立项的不变
+    body = c["kadmin"].get(RULES).json()
+    assert body["history"][0]["items"][0]["sensitive"] is True
+    # 延长不是敏感项（同样走审批卡）
+    r = c["kadmin"].post(RULES, json={"reason": "恢复", "values": {key: 6}})
+    card = next(x for x in c["lead"].get(APPROVALS).json()["cards"] if x["id"] == r.json()["id"])
+    assert "敏感" not in card["title"] and card["items"][0]["sensitive"] is False

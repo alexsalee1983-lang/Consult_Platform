@@ -23,7 +23,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -158,7 +158,7 @@ class Supply:
     doc_type: str
     grade: str = "candidate"
     verified: bool = False                 # 依据原文经平台核验发布（auto_review=platform）
-    state: str = "current"                 # current / upcoming / stale
+    state: str = "current"                 # current / upcoming / stale / candidate（#1172 候选影子期，只单列不算可用）
     effective: date | None = None
     conflict: bool = False
     industries: tuple[str, ...] = ()
@@ -214,6 +214,9 @@ def _judge(cands: list[Supply], need: int, layer: str, rules: Rules) -> dict[str
     eff = sorted(str(s.effective) for s in weak if s.state == "upcoming" and s.effective)
     out: dict[str, Any] = {"state": state, "reasons": sorted(set(reasons)), "have": len(good), "need": need,
                            "items": sorted(s.id for s in good + weak)[:MAX_LIST]}
+    shadow = sum(s.state == "candidate" for s in cands)
+    if shadow:
+        out["candidate"] = shadow
     if eff:
         out["effective"] = eff[0]
     return out
@@ -245,6 +248,9 @@ def judge_slot(slot: Mapping[str, Any], supply: list[Supply], industry: str, jur
     eff = sorted(r["effective"] for r in rows if r.get("effective"))
     out = {**base, "state": worst, "reasons": reasons, "have": sum(r["state"] == "ok" for r in rows),
            "need": len(rows), "clauses": rows[:MAX_LIST]}
+    shadow = sum(r["state"] != "ok" and r.get("candidate", 0) > 0 for r in rows)
+    if shadow:
+        out["candidate"] = shadow
     if eff:
         out["effective"] = eff[0]
     return out
@@ -336,6 +342,9 @@ def reconcile(demand: Demand, supply: list[Supply], industry: str, jurisdiction:
             "defined_rate": round(100 * len(demand.chapters) / len(demand.all_chapters)) if demand.all_chapters else None,
             "basis_slots": len(basis), "basis_ok": sum(r["state"] == "ok" for r in basis),
             "basis_rate": round(100 * sum(r["state"] == "ok" for r in basis) / len(basis)) if basis else None,
+            # #1172：未可用的依据槽里候选影子期已挂上的单列（晋级后转可用），其余才是真缺
+            "basis_candidate": sum(r["state"] != "ok" and r.get("candidate", 0) > 0 for r in basis),
+            "basis_missing": sum(r["state"] != "ok" and not r.get("candidate") for r in basis),
             "chapter_list": list(chapters.values()), "cells": cells}
 
 
@@ -346,16 +355,21 @@ def supply_rows(db: Session, today: date, rules: Rules) -> list[Supply]:
 
     items = [i for i in db.scalars(select(KbItem).where(KbItem.control_ids.is_not(None))) if i.control_ids]
     vids = [i.current_version_id for i in items if i.current_version_id]
+    # #1172：还没有现行版本的条目取候选影子期版本，只单列计数（state=candidate），不算可用
+    shadow = {v.item_id: v for v in db.scalars(select(KbVersion).where(
+        KbVersion.item_id.in_([i.id for i in items if not i.current_version_id]), KbVersion.status == "candidate"))}
+    vids += [v.id for v in shadow.values()]
     if not vids:
         return []
     vers = {v.id: v for v in db.scalars(select(KbVersion).where(KbVersion.id.in_(vids)))}
     chunked = set(db.scalars(select(KbChunk.version_id).where(KbChunk.version_id.in_(vids)).distinct()))
     out: list[Supply] = []
     for i in items:
-        v = vers.get(i.current_version_id or 0)
+        v = vers.get(i.current_version_id or 0) or shadow.get(i.id)
         if v is None or i.retired or i.frozen_by is not None or v.id not in chunked:
             continue
-        out.append(supply_of(i, v, today, rules))
+        s = supply_of(i, v, today, rules)
+        out.append(s if i.current_version_id else replace(s, state="candidate"))
     return out
 
 

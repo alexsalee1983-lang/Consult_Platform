@@ -106,6 +106,7 @@ PROTECTED = [
     ("GET", "/api/audit/export"),
     ("GET", "/api/audit/status"),
     ("GET", "/api/audit/heads"),
+    ("GET", "/api/audit/chain-status"),
     ("GET", "/api/audit/deletions"),
     ("GET", "/api/auth/me"),
     ("POST", "/api/auth/logout"),

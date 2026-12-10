@@ -532,6 +532,8 @@ MATRIX = [
     (("GET", "/api/audit/export", None),                (403, 403, 403, 200, 403)),
     (("GET", "/api/audit/status", None),                (403, 403, 403, 200, 403)),
     (("GET", "/api/audit/heads", None),                 (403, 403, 403, 200, 403)),
+    # D37：哈希链状态只读入口给咨询业务负责人和审计员（业务负责人 200 在 test_audit_page 里测）
+    (("GET", "/api/audit/chain-status", None),          (403, 403, 403, 200, 403)),
     # 六期 A151：删除记录只读列表只给安全审计员（不含资料内容）
     (("GET", "/api/audit/deletions", None),             (403, 403, 403, 200, 403)),
     (("GET", "/api/admin/users", None),                 (403, 403, 200, 403, 403)),

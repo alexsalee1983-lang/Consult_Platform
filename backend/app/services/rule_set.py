@@ -6,6 +6,9 @@
 - 版本只有规则集 r#：文件里的 reconcile.version 为起点，每生效一次改动（含回退）加一；单项只显示“自 r# 起”。
 - 审计只记项名、新旧值哈希、版本、理由长度（runtime_config._audit），不记理由原文。
 - 生效：runtime_config.sync 追上新版本时调 refresh()，reconcile.load_rules 读取时叠加本进程的覆盖值。
+- #1152 D35（54-v4 sens54）：默认保留期（retention.default_months，文件里没有时取 retention.DEFAULT_MONTHS）在
+  “交付规则”页签提议，同一套审批卡；缩短是敏感项（卡上标“含敏感项”）。批准后只对新立项生效：立项时把当时的值
+  记到 projects.retention_months，登记验收不填月数且合同要点卡没约定时取它；已立项的不受影响。
 """
 from __future__ import annotations
 
@@ -38,7 +41,11 @@ KEYS: dict[str, tuple[str, type, float, float]] = {
     "reconcile.calibration.light": ("改动率低于此算几乎没改", float, 0, 1),
     "reconcile.calibration.min_samples": ("同章最少样本数", int, 1, 1000),
     "reconcile.calibration.diverge_rate": ("背离占比高于此出校准卡", float, 0, 1),
+    "retention.default_months": ("默认保留期（验收后月数）", int, 0, 24),
 }
+RETENTION_KEY = "retention.default_months"
+DELIVERY_KEYS = {RETENTION_KEY}            # 交付规则页签的项；其余是知识规则
+SHORTEN_SENSITIVE = {RETENTION_KEY}        # 改小即为敏感项（对客户的承诺）
 
 # X21（54-v4）：可写率默认组合（产品 × 行业 × 地域），业务负责人设定、写理由、直接生效并升 r#；空 = 全部 / 近期涉及
 DEFAULT_KEYS: dict[str, str] = {"writable_default.product": "产品", "writable_default.industry": "行业",
@@ -80,7 +87,37 @@ def _file_raw() -> dict[str, Any]:
     from ..kb.reconcile import RULES_FILE
     from ..products.config import catalog_dir
 
-    return yaml.safe_load((catalog_dir() / RULES_FILE).read_text(encoding="utf-8")) or {}
+    from ..project.retention import DEFAULT_MONTHS
+
+    raw = yaml.safe_load((catalog_dir() / RULES_FILE).read_text(encoding="utf-8")) or {}
+    if _get(raw, RETENTION_KEY) is None:
+        _set(raw, RETENTION_KEY, DEFAULT_MONTHS)
+    return raw
+
+
+def _sensitive(key: str, value: Any, old: Any) -> bool:
+    """改小即敏感（保留期缩短）；值 None = 恢复文件值，按文件值比。"""
+    if key not in SHORTEN_SENSITIVE:
+        return False
+    new = _get(_file_raw(), key) if value is None else value
+    return isinstance(new, int | float) and isinstance(old, int | float) and new < old
+
+
+def default_retention_months(db: Session | None = None) -> int:
+    """当前生效的默认保留期（月）；立项时记到项目上。"""
+    if db is not None:
+        from . import runtime_config
+
+        runtime_config.sync(db)
+    from ..project.retention import DEFAULT_MONTHS
+
+    v = _state.get(RETENTION_KEY)
+    if v is not None:
+        return int(v)
+    try:
+        return int(_get(_file_raw(), RETENTION_KEY) or DEFAULT_MONTHS)
+    except FileNotFoundError:               # 产品目录没有规则文件（如测试用的临时目录）：立项不应因此失败
+        return DEFAULT_MONTHS
 
 
 def overlay(raw: Mapping[str, Any], state: Mapping[str, Any] | None = None, bumps: int | None = None) -> dict:
@@ -274,6 +311,7 @@ def view(db: Session) -> dict:
     state, n, since = _replay(db)
     cur = overlay(raw, state, n)
     items = [{"key": k, "label": name, "value": _get(cur, k), "default": _get(raw, k),
+              "group": "delivery" if k in DELIVERY_KEYS else "kb",
               "since": f"r{base + since[k]}" if k in since and k in state else ""}
              for k, (name, *_rest) in KEYS.items()]
     applied = _rule_versions(db)
@@ -286,7 +324,9 @@ def view(db: Session) -> dict:
                 "decided_by": v.decided_by, "created_at": v.created_at, "decided_at": v.decided_at,
                 "rollback_to": v.rollback_to, "ruleset": ruleset.get(v.id, ""),
                 "items": [{"key": i.key[len(PREFIX):], "label": _label(i.key[len(PREFIX):]),
-                           "value": i.value, "old_value": i.old_value} for i in its.get(v.id, [])]}
+                           "value": i.value, "old_value": i.old_value,
+                           "sensitive": _sensitive(i.key[len(PREFIX):], i.value, i.old_value)}
+                          for i in its.get(v.id, [])]}
 
     combo = {k.split(".", 1)[1]: str(state.get(k) or "") for k in DEFAULT_KEYS}
     return {"version": str(_get(cur, "reconcile.version") or ""), "file_version": f"r{base}", "items": items,
@@ -311,10 +351,13 @@ def pending_cards(db: Session) -> list[dict]:
         for i in rows:
             key = i.key[len(PREFIX):] if rule else i.key
             items.append({"key": key, "label": _label(key) if rule else key,
-                          "value": i.value, "old_value": i.old_value})
+                          "value": i.value, "old_value": i.old_value,
+                          "sensitive": rule and _sensitive(key, i.value, i.old_value)})
         gate = "" if rule else eval_gate.passed_for(db, v.id) or ""
+        sens = "（含敏感项）" if any(x["sensitive"] for x in items) else ""
         out.append({"id": v.id, "kind": "rules" if rule else "runtime",
-                    "title": ("规则与阈值" if rule else "运行层敏感项") + ("回退" if v.rollback_to is not None else "改动"),
+                    "title": ("规则与阈值" if rule else "运行层敏感项") + ("回退" if v.rollback_to is not None else "改动")
+                    + sens,
                     "reason": v.reason, "requested_by": v.requested_by, "created_at": v.created_at,
                     "items": items, "eval_gate": gate})
     return out
