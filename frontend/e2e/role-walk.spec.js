@@ -87,9 +87,13 @@ async function visit(page, role, route, source) {
   const final = new URL(page.url()).pathname + new URL(page.url()).search;
   const state = await page.evaluate(() => {
     const main = document.querySelector("main.content") || document.querySelector("main") || document.body;
-    const alert = [...main.querySelectorAll('[role="alert"]')].map((x) => x.textContent.trim()).filter(Boolean);
-    return { text: (main.innerText || "").trim().length, alert: alert.slice(0, 3).map((s) => s.slice(0, 120)) };
-  }).catch(() => ({ text: 0, alert: [] }));
+    // 错误态只认取数失败/报错框（.err，含 LoadFail）和“项目不存在”；其余 role="alert" 是业务横幅（如知识健康的
+    // “依据层可用率低于 N%”），反映数据状况而非页面故障，只记提示不判失败。
+    const isErr = (x) => x.closest(".err") || x.getAttribute("aria-label") === "项目不存在";
+    const all = [...main.querySelectorAll('[role="alert"]')].filter((x) => x.textContent.trim());
+    const cut = (xs) => xs.slice(0, 3).map((x) => x.textContent.trim().slice(0, 120));
+    return { text: (main.innerText || "").trim().length, alert: cut(all.filter(isErr)), notice: cut(all.filter((x) => !isErr(x))) };
+  }).catch(() => ({ text: 0, alert: [], notice: [] }));
   page.off("response", onResp);
   page.off("console", onConsole);
   page.off("pageerror", onErr);
@@ -108,6 +112,7 @@ async function visit(page, role, route, source) {
     else if (a.status >= 400 && !(a.status === 401 && a.path === "/api/auth/me")) warn.push(`接口 ${a.status} ${a.path}`);
     if (a.ms != null && a.ms > limitFor(a.path)) warn.push(`接口慢 ${a.path} ${a.ms}ms > ${limitFor(a.path)}ms`);
   }
+  if (state.notice.length) warn.push(`业务提示：${state.notice.join(" | ")}`);
   if (consoleErr.length) warn.push(`控制台 error ${consoleErr.length} 条：${consoleErr.slice(0, 3).join(" | ")}`);
   const firstScreen = nav?.load || settled;
   if (firstScreen > LIMIT.page) warn.push(`首屏慢 ${firstScreen}ms > ${LIMIT.page}ms`);
