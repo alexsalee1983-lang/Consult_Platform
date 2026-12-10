@@ -776,8 +776,9 @@ def signback_reminders(db: Session, project_ids: set[int], today: date | None = 
     """未签回且承诺日期在一天内或已过的项目（我的任务提醒卡用）。"""
     today = today or date.today()
     out: list[tuple[Project, date]] = []
+    projects = {p.id: p for p in db.scalars(select(Project).where(Project.id.in_(project_ids)))}   # #1115：一次取齐
     for pid in project_ids:
-        p = db.get(Project, pid)
+        p = projects.get(pid)
         if p is None or not p.intake or p.deleted_at is not None:
             continue
         pr = promise(db, p, today)
