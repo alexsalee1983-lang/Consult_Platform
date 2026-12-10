@@ -11,6 +11,7 @@ import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import { EmptyState, RelLink, StatusChip } from "../components/kit.jsx";
+import { MissingFacts } from "./FactsPage.jsx";   // 六期 #1186 事实清单标缺证的进回收
 import PostInterview from "../components/PostInterview.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import { stepName } from "../cockpit/navTree.js";
@@ -106,6 +107,7 @@ export function BackPage({ code }) {
       {tab === "docs" && (strict ? <StrictCards code={p.code} onChange={load} /> : (
         <>
           <Missing code={p.code} />
+          <MissingFacts code={p.code} />
           <Evidence code={p.code} strict={false} only="document" items={evs && items(["document"])} onChange={reload} />
         </>
       ))}

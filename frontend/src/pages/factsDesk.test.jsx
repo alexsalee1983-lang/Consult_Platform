@@ -17,7 +17,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "c1", displayName: "林舟", roles: ["consultant"] }, logout: async () => {} }),
 }));
 vi.mock("./Deliverable.jsx", () => ({ default: ({ dcode }) => <div aria-label="交付件工作台">{dcode}</div> }));
-const { FactsPage } = await import("./FactsPage.jsx");
+const { FactsPage, MissingFacts } = await import("./FactsPage.jsx");
 const { ReportPage } = await import("./StepPages2.jsx");
 const { PlanPolicyPage } = await import("./PlanPolicy.jsx");
 
@@ -39,8 +39,9 @@ const F = (id, o) => ({ id, qid: `DSM-X-00${id}`, control: "", kind: "closed", r
   text: "", fact_status: "auto", conflict: false, confirmed_role: "", confirmed_at: null, channel: "self", source: "document", credibility: 3,
   spot_check: "", domain: "组织与职责", ...o });
 const FACTS = [
-  F(1, { label: "设有数据安全牵头部门" }),
-  F(2, { domain: "数据共享", label: "共享前做影响评估", fact_status: "pending", conflict: true, source: "oral", credibility: 2 }),
+  F(1, { label: "设有数据安全牵头部门", report: ["2 发现表", "5 分域分析"], options: [{ key: "A", label: "没有" }, { key: "B", label: "有书面规定" }] }),
+  F(2, { domain: "数据共享", label: "共享前做影响评估", fact_status: "pending", conflict: true, source: "oral", credibility: 2, channel: "onsite",
+    options: [{ key: "A", label: "未做影响评估" }, { key: "B", label: "共享前做影响评估" }] }),
   F(3, { qid: "DSM-X-002", domain: "数据共享", label: "共享前做影响评估", respondent_role: "风险部", value: "A", fact_status: "pending", conflict: true, source: "self", credibility: 1 }),
   F(4, { domain: "数据出境", label: "已完成出境备案", fact_status: "evidence", source: "self", credibility: 1 }),
   F(5, { domain: "数据共享", label: "旧答案", fact_status: "superseded" }),
@@ -52,54 +53,145 @@ test("n3-facts 挂事实清单工作台，不再挂四期分析页", () => {
   expect(app).not.toMatch(/"n3-facts": Analysis\b/);
 });
 
-test("事实清单：按域大纲、置信分级；默认只列低置信与冲突；依据栏；待确认清零前不能提交", async () => {
+test("事实清单：按域大纲、置信计数口径；F 编号与来源列；默认低置信视图与四档筛选；依据栏；待确认清零前不能提交", async () => {
   stub.project = async () => PROJECT;
   stub.surveyFacts = async () => FACTS;
   stub.surveySpotChecks = async () => [];
-  stub.confirmSurveyFact = vi.fn(async () => ({}));
+  stub.d3Confirm = async () => ({ round: null, status: "", counts: {}, items: [], missing: [], done: false });
   const c = await render(<FactsPage code="BANK-A" />, "/project/BANK-A/n3-facts");
   expect(c.querySelector("h1").textContent).toContain("事实清单");
   const ol = c.querySelector('[aria-label="大纲"]').textContent;
   for (const d of ["组织与职责", "数据共享", "数据出境"]) expect(ol).toContain(d);
   const st = c.querySelector('[aria-label="事实状态"]').textContent;
   expect(st).toContain("高置信 1");
+  expect(st).toContain("低置信 1 条待确认");     // 低置信数 = 待确认的低置信
   expect(st).toContain("待你确认 2");
   expect(st).toContain("冲突 2");
   expect(st).toContain("缺证 1");
-  const tbl = c.querySelector('[aria-label="事实表"]').textContent;
-  expect(tbl).toContain("共享前做影响评估");
-  expect(tbl).toContain("已完成出境备案");
-  expect(tbl).not.toContain("设有数据安全牵头部门");   // 高置信自动确认的默认不列
-  expect(tbl).not.toContain("旧答案");
-  await click(btn(c, "看全部"));
+  const cond = c.querySelector('[aria-label="条件"]').textContent;
+  expect(cond).toContain("低置信 1 条待确认");
+  expect(cond).toContain("冲突 2 条待定案");
+  // 工作台外壳：版本、导入离线修改、导入客户批注、导出
+  const wb = c.querySelector('[aria-label="事实清单 工作台"]').textContent;
+  for (const t of ["v0 草稿", "表格视图", "导入离线修改", "导入客户批注", "导出（自动登记）"]) expect(wb).toContain(t);
+  const tbl = c.querySelector('[aria-label="事实表"]');
+  expect(tbl.textContent).toContain("F-02");
+  expect(tbl.textContent).toContain("共享前做影响评估");
+  expect(tbl.textContent).toContain("已完成出境备案");
+  expect(tbl.textContent).not.toContain("设有数据安全牵头部门");   // 高置信自动确认的默认不列
+  expect(tbl.textContent).not.toContain("旧答案");
+  expect(tbl.textContent).toContain("问卷×1");                      // 来源引用
+  const seg = c.querySelector('[aria-label="筛选"]').textContent;
+  for (const t of ["低置信 3", "全部 4", "按来源", "被报告引用 1"]) expect(seg).toContain(t);
+  await click(btn(c, "全部 4"));
   expect(c.querySelector('[aria-label="事实表"]').textContent).toContain("设有数据安全牵头部门");
+  await click(btn(c, "被报告引用"));
+  expect(c.querySelector('[aria-label="事实表"]').textContent).toContain("设有数据安全牵头部门");
+  expect(c.querySelector('[aria-label="事实表"]').textContent).not.toContain("已完成出境备案");
+  await click(btn(c, "低置信"));
   // 依据栏：点一条事实看来源与同题其他回答（冲突）
   await click([...c.querySelectorAll('[aria-label="事实表"] button')].find((b) => b.textContent.includes("共享前做影响评估")));
+  await click(btn(c, "依据"));
   const basis = c.querySelector('[aria-label="依据"]').textContent;
   expect(basis).toContain("科技部负责人");
   expect(basis).toContain("风险部");
   expect(basis).toContain("访谈口述");
+  // 右栏三页签
+  const tabs = [...c.querySelectorAll('[aria-label="右栏页签"] [role="tab"]')].map((t) => t.textContent);
+  expect(tabs).toEqual(["审阅", "依据", "版本"]);
+  expect(c.querySelector('[aria-label="回写规则"]').textContent).toContain("回写规则：改事实");
   // 提交：还有待确认时不能提交
-  const go = btn(c, "确认并开始判定");
-  expect(go.disabled).toBe(true);
+  expect(btn(c, "确认并开始判定").disabled).toBe(true);
   expect(c.querySelector('[aria-label="提交"]').textContent).toContain("还有 2 条待你确认");
-  // 确认动作复用事实确认件
-  expect(c.querySelector('[aria-label="事实确认"]')).toBeTruthy();
   const rels = [...c.querySelectorAll("a")].map((a) => a.getAttribute("href"));
   expect(rels).toContain("/project/BANK-A/n3-report?tab=judge");
   expect(rels).toContain("/project/BANK-A/n2-back?tab=docs");
-  expect(c.textContent).not.toMatch(/\bD[1-9]\b|DSM-X/);   // 不出现内部编号
+  expect(c.textContent).not.toMatch(/\bD[1-9]\b|DSM-X/);   // 不出现题号、交付件代码；事实编号用 F-xx
 });
 
-test("事实清单：待确认清零后提交 = 去 报告 › 判定例外", async () => {
+test("改事实回写：显示已改与报告重算；标缺证；确认要填确认人角色", async () => {
+  let facts = FACTS;
   stub.project = async () => PROJECT;
-  stub.surveyFacts = async () => [FACTS[0], FACTS[3]];
+  stub.surveyFacts = async () => facts;
   stub.surveySpotChecks = async () => [];
+  stub.d3Confirm = async () => ({ round: null, items: [] });
+  stub.needEvidence = vi.fn(async () => ({}));
+  stub.confirmSurveyFact = vi.fn(async () => ({}));
+  stub.reviseSurveyFact = vi.fn(async (code, id, value) => {
+    const r = { ...FACTS[1], id: 9, value, label: "未做影响评估", channel: "revise", fact_status: "confirmed", conflict: false, report: ["2 发现表", "5 分域分析"] };
+    facts = [FACTS[0], r, FACTS[3]];
+    return r;
+  });
   const c = await render(<FactsPage code="BANK-A" />, "/project/BANK-A/n3-facts");
-  const go = c.querySelector('[aria-label="提交"] a');
-  expect(go.textContent).toBe("确认并开始判定");
-  expect(go.getAttribute("href")).toBe("/project/BANK-A/n3-report?tab=judge");
-  expect(c.querySelector('[aria-label="提交"]').textContent).toContain("缺证 1 条");
+  const row = (t) => [...c.querySelectorAll('[aria-label="事实表"] tr')].find((r) => r.textContent.includes(t));
+  expect(btn(row("F-02"), "确认").disabled).toBe(true);     // 没填确认人角色
+  await click(btn(row("F-03"), "标缺证"));
+  expect(stub.needEvidence).toHaveBeenCalledWith("BANK-A", 3);
+  const input = c.querySelector('input[aria-label="确认人角色"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "科技部负责人");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(btn(row("F-02"), "改"));
+  const sel = c.querySelector('select[aria-label="改 F-02"]');
+  await act(async () => { sel.value = "A"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  await click(btn(row("F-02"), "保存"));
+  expect(stub.reviseSurveyFact).toHaveBeenCalledWith("BANK-A", 2, "A", "科技部负责人");
+  const r9 = row("F-09").textContent;
+  expect(r9).toContain("已改");
+  expect(r9).toContain("报告 2 发现表、5 分域分析 已重算");
+  expect(c.textContent).toContain("相关小节标“需更新”");
+});
+
+test("v1 已确认、新证据到后 v1.1 重新定稿；客户已确认的只读", async () => {
+  stub.project = async () => PROJECT;
+  stub.surveyFacts = async () => [FACTS[0]];
+  stub.surveySpotChecks = async () => [];
+  stub.d3Confirm = async () => ({ round: 7, status: "confirmed", done: true, missing: [], counts: {}, items: [{ id: 1, key: "DSM-X-001", resolved: true, result: "agree" }] });
+  let c = await render(<FactsPage code="BANK-A" />, "/project/BANK-A/n3-facts");
+  expect(c.querySelector('[aria-label="事实清单 工作台"]').textContent).toContain("v1 已确认");
+  expect(c.textContent).toContain("事实清单 v1 已确认");
+  await click(btn(c.querySelector('[aria-label="筛选"]'), "全部"));
+  expect(c.querySelector('[aria-label="事实表"]').textContent).toContain("客户已确认 · 只读");
+  act(() => root.unmount()); el.remove(); root = null;
+  stub.d3Confirm = async () => ({ round: 7, status: "confirmed", done: false, missing: ["上一轮确认后新出现 1 条事实"], counts: {}, items: [] });
+  c = await render(<FactsPage code="BANK-A" />, "/project/BANK-A/n3-facts");
+  expect(c.querySelector('[aria-label="事实清单 工作台"]').textContent).toContain("v1.1 草稿");
+  expect(c.textContent).toContain("基于 v1 重新打开 → v1.1 草稿");
+});
+
+test("导出与导入客户批注走 D3 客户确认版", async () => {
+  stub.project = async () => PROJECT;
+  stub.surveyFacts = async () => FACTS;
+  stub.surveySpotChecks = async () => [];
+  stub.d3Confirm = async () => ({ round: 3, status: "open", counts: { unanswered: 2 }, items: [{ id: 5, key: "DSM-X-002", fact: "共享前做影响评估：否", result: "dispute", result_name: "有异议", value: "", resolved: false }], missing: [], done: false });
+  stub.d3ConfirmExport = vi.fn(async () => ({ name: "确认版.xlsx" }));
+  stub.d3ConfirmImport = vi.fn(async () => ({ round: 3, agree: 4, dispute: 1, skipped: 0 }));
+  stub.d3ConfirmResolve = vi.fn(async () => ({}));
+  const c = await render(<FactsPage code="BANK-A" />, "/project/BANK-A/n3-facts");
+  expect(c.querySelector('[aria-label="事实清单 工作台"]').textContent).toContain("客户确认中");
+  await click(btn(c, "导出（自动登记）"));
+  expect(stub.d3ConfirmExport).toHaveBeenCalledWith("BANK-A");
+  const file = new File(["x"], "back.xlsx");
+  const inp = c.querySelector('input[aria-label="导入客户批注"]');
+  Object.defineProperty(inp, "files", { value: [file] });
+  await act(async () => { inp.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(stub.d3ConfirmImport).toHaveBeenCalledWith("BANK-A", file);
+  expect(c.textContent).toContain("认可 4 条，有异议 1 条");
+  // 审阅页签：客户异议逐条处理
+  expect(c.querySelector('[aria-label="审阅"]').textContent).toContain("客户异议 1");
+  await click(btn(c.querySelector('[aria-label="审阅"]'), "认可"));
+  expect(stub.d3ConfirmResolve).toHaveBeenCalledWith("BANK-A", 5, "accept");
+});
+
+test("标缺证的事实进 现场访谈 › 回收", async () => {
+  stub.surveyFacts = async () => FACTS;
+  const c = await render(<MissingFacts code="BANK-A" />, "/project/BANK-A/n2-back");
+  const t = c.querySelector('[aria-label="缺证事实"]').textContent;
+  expect(t).toContain("缺证事实 1");
+  expect(t).toContain("F-04");
+  expect(t).toContain("已完成出境备案");
 });
 
 test("专家判断台并入 报告 › 判定例外", async () => {
