@@ -407,6 +407,7 @@ PROTECTED = [
     ("GET", "/api/admin/jobs"),
     ("POST", "/api/admin/jobs/selfcheck"),
     ("POST", "/api/admin/jobs/1/retry"),
+    ("GET", "/api/admin/storage"),                                  # #1152 D39 模板文件存储与备份
     ("POST", "/api/kb/intake"),
     ("GET", "/api/kb/sources"),
     ("POST", "/api/kb/sources"),

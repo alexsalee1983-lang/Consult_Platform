@@ -262,6 +262,24 @@ def retry_job(job_id: int, db: Session = Depends(get_db), admin: User = Depends(
     return JobOut.model_validate(job, from_attributes=True)
 
 
+@router.get("/storage")
+def storage_status(db: Session = Depends(get_db)) -> dict:
+    """#1152 D39 平台管理 › 模板文件：系统管理员只管模板文件的存储与备份，界面上不经手模板（上传、审批在规则与阈值）。
+    只给版本号、状态、大小、摘要和对象是否在存储里；不给修订说明。备份只给最近成功时间与是否超时。"""
+    from ..project import doc_templates
+    from ..services import storage
+
+    t = doc_templates.list_company()
+    files = [{"id": v["id"], "label": v["label"], "kind": v.get("kind", "word"), "status_name": v["status_name"],
+              "size": v["size"], "sha": v["sha"], "uploaded_at": v["uploaded_at"],
+              "stored": storage.stat(doc_templates.COMPANY_AREA, f"{doc_templates.COMPANY_PREFIX}{v['id']}.docx") is not None}
+             for v in t["versions"]]
+    b = ops.backup_state(db)
+    last = b["last_success"]
+    return {"templates": {"storage": t["storage"], "files": files},
+            "backup": {**b, "last_success": last.isoformat() if last else None}}
+
+
 @router.get("/users", response_model=list[UserOut])
 def list_users(db: Session = Depends(get_db)):
     return [_out(db, u) for u in db.scalars(select(User).order_by(User.username))]

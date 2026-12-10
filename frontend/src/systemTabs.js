@@ -18,6 +18,7 @@ export const ADMIN_TABS = [
   { to: "/admin/models", label: "模型与网关", show: (u) => has(u, "sys_admin") },
   { to: "/admin/runtime-config", label: "运行配置", show: (u) => has(u, "sys_admin") },
   { to: "/admin/status", label: "运行状况", show: (u) => has(u, "sys_admin") },
+  { to: "/admin/storage", label: "模板文件与备份", show: (u) => has(u, "sys_admin") },   // #1152 D39
 ];
 
 export const tabsFor = (tabs, user) => tabs.filter((t) => t.show(user));

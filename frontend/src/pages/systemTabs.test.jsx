@@ -40,8 +40,8 @@ test("知识运营四页签：知识管理员看全四个，专家只有来源�
   expect(labels(KB_OPS_TABS, ["consultant"])).toEqual([]);
 });
 
-test("平台管理四页签只给系统管理员", () => {
-  expect(labels(ADMIN_TABS, ["sys_admin"])).toEqual(["用户与权限", "模型与网关", "运行配置", "运行状况"]);
+test("平台管理五页签只给系统管理员（#1152 D39 加模板文件与备份）", () => {
+  expect(labels(ADMIN_TABS, ["sys_admin"])).toEqual(["用户与权限", "模型与网关", "运行配置", "运行状况", "模板文件与备份"]);
   expect(labels(ADMIN_TABS, ["knowledge_admin", "project_lead", "security_auditor"])).toEqual([]);
 });
 
