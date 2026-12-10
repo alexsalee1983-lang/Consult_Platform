@@ -59,6 +59,7 @@ NAMES: dict[str, str] = {
     "b49.interview.plan": "萃取访谈排期", "b49.interview.transcript": "萃取访谈记录上传", "b49.interview.confirm": "萃取访谈确认",
     "b49.interview.return": "萃取访谈退回", "b49.interview_month": "萃取访谈月度汇总",
     "backup.create": "备份", "backup.restore": "恢复备份",
+    "client_file.export": "对客文件外发登记", "client_file.import": "导入对客文件修改或批注",
     "change_order.create": "发起变更单", "change_order.decide": "变更单决定", "change_order.export": "导出变更单",
     "chat.landing": "对话落地为任务",
     "closeout.acceptance": "结项验收",
