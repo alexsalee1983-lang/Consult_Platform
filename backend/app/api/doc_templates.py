@@ -25,7 +25,8 @@ from ..core.permissions import (KNOWLEDGE_ADMIN, PROJECT_LEAD, PROJECT_MANAGER, 
                                 require_business, user_roles)
 from ..models import ProjectMember, User
 from ..project import doc_templates as svc
-from ..project.export import MIME
+from ..project import consistency
+from ..project.export import MIME, level_text
 
 router = APIRouter(tags=["doc-templates"])
 
@@ -121,7 +122,11 @@ def reject_template(vid: int, reason: str = Body(default="", embed=True), db: Se
 @router.get("/api/projects/{code}/client-template", dependencies=[Depends(require_business)])
 def client_template(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
-    return svc.client_state(p)
+    # 六期 #1149 D17：对外格式并入密级标注（程序锁定区）与术语口径（D1/D3 自动建，只给条数和前几个名称）
+    rows = consistency.table(db, p)
+    terms = [r.name for r in rows if r.kind == "term"]
+    return {**svc.client_state(p), "level": level_text(p),
+            "terms": {"term": len(terms), "number": len(rows) - len(terms), "sample": terms[:5]}}
 
 
 @router.post("/api/projects/{code}/client-template", status_code=201, dependencies=[Depends(require_business)])
