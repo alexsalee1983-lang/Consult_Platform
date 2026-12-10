@@ -166,8 +166,11 @@ def decide(db: Session, user: User, p: Project, choice: str, reason: str = "") -
     if choice not in CHOICES:
         raise DepthError(422, "只能选 wait（等补齐）或 go（先开工）")
     reason = (reason or "").strip()[:MAX_REASON]
-    if reason and guard.check(reason).blocked:
-        raise DepthError(422, "理由里有机密级内容，没有保存")
+    if reason and (result := guard.check(reason)).blocked:
+        audit.record(db, actor=user.username, action=action, result="blocked", project_code=p.code,
+                     reason="guard", categories=sorted({f.kind for f in result.findings}))
+        db.commit()
+        raise DepthError(422, f"{result.summary()}，没有保存")
     cur = tradeoff_state(db, p)
     if not cur or cur.get("state") != "pending":
         raise DepthError(409, "本项目没有待决定的知识取舍")

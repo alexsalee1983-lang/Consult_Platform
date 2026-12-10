@@ -21,12 +21,12 @@ vi.mock("../api.js", async (orig) => ({
       audience_candidates: [{ key: "C1", label: "高层汇报对象", value: "分管副行长" }],
       missing: [{ code: "D7", reason: "未签" }], counts: { gap: 3, plan: 2 }, minutes: 30, pages: 10,
     }),
-    closingDraft: async (code, body) => {
+    closingReportDraft: async (code, body) => {
       calls.push(["draft", body]);
       return { pages: 10, gap: ["F-01"], plan: ["M-01"], removed: 0, conclusion: "先补牵头部门 [F-01]",
         qa: [{ q: "投入多少？", a: "见 [M-01]" }] };
     },
-    closingWrite: async (code, body) => { calls.push(["write", body]); return { written: 4, removed: 0 }; },
+    closingReportWrite: async (code, body) => { calls.push(["write", body]); return { written: 4, removed: 0 }; },
   },
 }));
 const { default: SlidesPage } = await import("./SlidesPage.jsx");

@@ -105,9 +105,9 @@ function ClosingDraft({ code, busy, run }) {
   if (!v) return <Loading error={error} />;
   const topics = avoid.split(/[，,、\n]/).map((x) => x.trim()).filter(Boolean);
   const base = { audience, minutes: Number(minutes) || 30, avoid: topics };
-  const draft = () => run(async () => setD(await api.closingDraft(code, base)));
+  const draft = () => run(async () => setD(await api.closingReportDraft(code, base)));
   const write = () => run(async () => {
-    const r = await api.closingWrite(code, { ...base, conclusion: d.conclusion, qa: d.qa.filter((x) => x.q.trim()) });
+    const r = await api.closingReportWrite(code, { ...base, conclusion: d.conclusion, qa: d.qa.filter((x) => x.q.trim()) });
     if (!r.written) throw new Error("内容与已写入的一致，没有改动");
   }, "已写入结项汇报，去内部评审签字后导出");
   const setQa = (i, k, val) => setD({ ...d, qa: d.qa.map((x, j) => (j === i ? { ...x, [k]: val } : x)) });

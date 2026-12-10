@@ -78,7 +78,7 @@ export default function RuntimeConfig() {
 
   return (
     <>
-      <PageHeader cap="系统 · 系统管理员" title="运行层配置" desc="改动须填理由">
+      <PageHeader cap="系统 · 系统管理员" title="运行配置" desc="改动须填理由">
         <button type="button" className="btn" disabled={busy} onClick={load}>刷新</button>
       </PageHeader>
       <div className="sub">
