@@ -382,7 +382,7 @@ function BlockingIssues({ code, dcode, r, isManager, onChanged }) {
 }
 
 const ACT_LABEL = { submit: "提交签署", sign: "签署", "accept-all": "全部按推荐处理", merged: "核对并签署", review: "重新核对", blocking: "看阻断问题",
-  "section-review": "看修订痕迹" };
+  "section-review": "看修订痕迹", expert: "审阅" };
 
 // 五期 A83：复核某章当前版本——看修订痕迹（与上一版的差异；只有第 1 版时看全文），再点“复核通过”
 function SectionReview({ code, dcode, seq, version, onChanged }) {
@@ -424,8 +424,10 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
   const [comment, setComment] = useState("");
   const [showBlocking, setShowBlocking] = useState(false);
   const [reviewing, setReviewing] = useState(null);
+  const [expertOpen, setExpertOpen] = useState(false);
 
   async function act(a, text = "", row = null) {
+    if (a === "expert") { setExpertOpen((x) => !x); return; }
     if (a === "blocking") { setShowBlocking((x) => !x); return; }
     if (a === "section-review") { setReviewing((x) => (x === row.seq ? null : row.seq)); return; }
     const ask = signConfirm(a, delivName(dcode), row?.n || 0);
@@ -436,9 +438,11 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
       if (a === "merged") await api.signMerged(code, dcode);
       else if (a === "accept-all") await api.acceptRecommended(code, dcode);
       else if (a === "review") await api.startReview(code, dcode);
+      else if (a === "expert-approve" || a === "expert-return") await api.expertReview(code, dcode, a.slice(7), text);
       else await api.signoffAction(code, dcode, a, text);
       setComment("");
       setReturning(false);
+      setExpertOpen(false);
       await onChanged(a);
     } catch (e) {
       setError(e.message);
@@ -446,7 +450,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
       setBusy(false);
     }
   }
-  const disabled = (a) => busy || (a === "sign" && (!so.gate || !!so.sign_block)) || (a === "submit" && !so.gate)
+  const disabled = (a) => busy || (a === "sign" && (!so.gate || !!so.sign_block || !!so.expert_block)) || (a === "submit" && !so.gate)
     || (a === "merged" && !so.merged_ready);
 
   return (
@@ -465,7 +469,7 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
               {t.act && (
                 <div className="row wrap">
                   <button className={["blocking", "section-review", "accept-all"].includes(t.act) ? "btn sm" : "btnp"} disabled={disabled(t.act)} onClick={() => act(t.act, "", t)}>
-                    {(t.act === "blocking" && showBlocking) || (t.act === "section-review" && reviewing === t.seq) ? "收起" : ACT_LABEL[t.act]}</button>
+                    {(t.act === "blocking" && showBlocking) || (t.act === "section-review" && reviewing === t.seq) || (t.act === "expert" && expertOpen) ? "收起" : ACT_LABEL[t.act]}</button>
                   {t.act === "sign" && isManager && !returning && <button className="btn sm" disabled={busy} onClick={() => setReturning(true)}>退回修改</button>}
                 </div>
               )}
@@ -475,6 +479,15 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
                   <div className="row">
                     <button className="btnp" disabled={busy || !comment.trim()} onClick={() => act("return", comment.trim())}>确认退回</button>
                     <button className="btn" disabled={busy} onClick={() => setReturning(false)}>取消</button>
+                  </div>
+                </div>
+              )}
+              {t.act === "expert" && expertOpen && (
+                <div className="col g6">
+                  <textarea className="inp" rows={3} maxLength={2000} aria-label="审阅意见" value={comment} placeholder="审阅意见（驳回必填）" onChange={(e) => setComment(e.target.value)} />
+                  <div className="row">
+                    <button className="btnp" disabled={busy} onClick={() => act("expert-approve", comment.trim())}>审阅通过</button>
+                    <button className="btn" disabled={busy || !comment.trim()} onClick={() => act("expert-return", comment.trim())}>驳回，回到起草</button>
                   </div>
                 </div>
               )}
