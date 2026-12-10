@@ -32,7 +32,7 @@ const VIEW = { audience_candidates: [{ key: "sponsor", label: "汇报对象", va
 const DRAFT = { audience: "分管副行长（虚拟）", minutes: 20, pages: 8, conclusion: "值班交接与告警分级是主要差距",
   gap: [], plan: [], qa: [{ q: "整改要多久", a: "按路线图分三批" }], removed: 1, missing: [], demo: true };
 
-test("#1149 D14 结项汇报：起草 → 人核改 → 写入四章；缺的来源不显示内部编号", async () => {
+test("工作项1149 D14 结项汇报：起草 → 人核改 → 写入四章；缺的来源不显示内部编号", async () => {
   stub.closingReport = vi.fn(async () => VIEW);
   stub.closingReportDraft = vi.fn(async () => DRAFT);
   stub.closingReportWrite = vi.fn(async () => ({ written: 4, removed: 1 }));
@@ -59,7 +59,7 @@ test("#1149 D14 结项汇报：起草 → 人核改 → 写入四章；缺的来
   expect(c.querySelector('[role="status"]').textContent).toContain("已写入 4 章");
 });
 
-test("#1149 D14 结项汇报：严格档不起草、不调接口", async () => {
+test("工作项1149 D14 结项汇报：严格档不起草、不调接口", async () => {
   stub.closingReport = vi.fn(async () => VIEW);
   const c = await render(<ClosingReport code="BANK-A" strict onChanged={() => {}} />);
   expect(c.textContent).toContain("平台不起草");
@@ -67,7 +67,7 @@ test("#1149 D14 结项汇报：严格档不起草、不调接口", async () => {
   expect(c.querySelector("button")).toBeNull();
 });
 
-test("#1149 D14 结项汇报：还没有客户确认版要点时起草按钮不可用", async () => {
+test("工作项1149 D14 结项汇报：还没有客户确认版要点时起草按钮不可用", async () => {
   stub.closingReport = async () => ({ ...VIEW, counts: { gap: 0, plan: 0 } });
   const c = await render(<ClosingReport code="BANK-A" strict={false} />);
   expect(btn(c, "起草结论").disabled).toBe(true);
