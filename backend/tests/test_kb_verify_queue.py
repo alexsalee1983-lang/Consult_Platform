@@ -234,3 +234,20 @@ def test_pull_same_mount_dir_pulled_once(env, monkeypatch):
     seen = _record_sh(monkeypatch)
     assert kq.pull(cfg) is True
     assert sum(cmd.startswith("git pull") and "origin main" not in cmd for cmd, _ in seen) == 1
+
+
+def test_pull_mount_clone_failure_stops_tick(env, tmp_path, monkeypatch):
+    # 挂载目录拉不下来就不跑队列：宁可停下报错，也不用旧诊断脚本给出误导结果
+    cfg, *_ = env
+    mount = tmp_path / "kb-downloads"
+    (mount / ".git").mkdir(parents=True)
+    (tmp_path / ".env").write_text("KB_DOWNLOADS_DIR=./kb-downloads\n", encoding="utf-8")
+    seen: list[str] = []
+
+    def fake(cmd: str, cwd: str, timeout: int, out_file=None):
+        seen.append(cmd)
+        return (1, "") if Path(cwd).resolve() == mount.resolve() else (0, "abc\n")
+
+    monkeypatch.setattr(kq, "sh", fake)
+    assert kq.pull(cfg) is False
+    assert not any("origin main" in c for c in seen)
