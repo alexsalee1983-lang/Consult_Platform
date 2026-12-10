@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.permissions import BUSINESS_ROLES, roles_of
 from ..models import Deliverable, Project, ProjectConfig, ProjectMember, User
-from ..products import config
+from ..products import config, readiness
 
 PROJECT_CODE = re.compile(r"^[A-Z]{2,8}-[A-Z0-9]{1,6}$")
 TIERS = {"standard": "标准档", "strict": "严格档"}
@@ -104,7 +104,8 @@ def info(db: Session, project: Project) -> dict[str, Any]:
 def options() -> list[dict[str, Any]]:
     """立项可选的产品和模块（配置有问题时不能立项，返回空）。
 
-    草稿产品也列出、ready=false，界面灰显“筹备中”，不带模块，立项仍只收 ready 的。"""
+    草稿产品也列出、ready=false，界面灰显“筹备中”，不带模块，立项仍只收 ready 的。
+    六期 A19：每个产品带就绪自检 readiness（规则与阈值 › 产品与模块配置的“就绪”列）。"""
     cat = config.catalog()
     if cat.problems:
         return []
@@ -115,7 +116,8 @@ def options() -> list[dict[str, Any]]:
         out.append({"code": p.code, "name": p.name, "version": p.version, "ready": ready,
                     "expert_review": p.expert_review,
                     "deliverables": [{"code": d.code, "title": d.title} for d in p.deliverables],
-                    "modules": [{"code": m.code, "name": m.name, "expert_review": m.expert_review} for m in mods]})
+                    "modules": [{"code": m.code, "name": m.name, "expert_review": m.expert_review} for m in mods],
+                    "readiness": readiness.summary(readiness.check(p, problems=cat.problems))})
     return out
 
 
