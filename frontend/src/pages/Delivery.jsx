@@ -8,6 +8,7 @@ import { api } from "../api.js";
 import { can } from "../allowed.js";
 import { Loading, LoadFail, ProjectLoading } from "../components/common.jsx";
 import Closeout from "../components/Closeout.jsx";
+import Disputes, { ExcActions } from "../components/Disputes.jsx";
 import Members from "../components/Members.jsx";
 import RelLink from "../components/RelLink.jsx";
 import FieldMatrix from "../components/FieldMatrix.jsx";
@@ -39,6 +40,7 @@ export function DeliveryManagePage({ code }) {
   const { pathname } = useLocation();
   const tab = manageTab(pathname);
   const { p, error, load } = useProject(code);
+  const [disputing, setDisputing] = useState(false);
   return (
     <>
       <Crumb code={code} name="交付管理" />
@@ -52,7 +54,9 @@ export function DeliveryManagePage({ code }) {
           {tab === "exc" && (
             <>
               <div className="sub">不按计划走时在这里处置；每一步留痕。</div>
-              <Closeout p={p} onChange={load} />
+              <ExcActions code={code} onDispute={() => setDisputing(true)} />
+              <Disputes code={code} open={disputing} onClose={() => setDisputing(false)} />
+              <div id="closeout"><Closeout p={p} onChange={load} /></div>
             </>
           )}
         </>
@@ -100,11 +104,17 @@ function CustomDiff({ code }) {
 // 对外格式：本项目导出时用的版式（现有平台能力，只读）；客户指定模板等按后续工作项接入
 function OutFormat({ p }) {
   const strict = p.tier === "strict";
+  const [f, setF] = useState(null);
+  // 六期 #1149 D17：密级、术语并入对外格式（54-v4 FMT12）；取数失败只少这几行，不挡页面
+  useEffect(() => { api.clientTemplate(p.code).then((r) => setF(r.format || null), () => setF(null)); }, [p.code]);
   const rows = [
-    ["报告模板", "公司 Word 报告模板（知识管理员在“规则与阈值 › 公司模板”维护）", "公司级"],
+    ["报告模板", "公司 Word 报告模板（知识管理员在“规则与阈值 › 公司模板”维护）；客户指定模板在下面上传", "公司级 / 客户级"],
+    ["密级标注", f ? `客户版每页“${f.level}”；内部版标“${f.internal_level}”（程序锁定区，模板不能改写）` : "按项目档位由程序锁定区填写", "客户级"],
+    ["术语与口径", f ? `${f.wording}；项目术语 ${f.terms.term} 条、关键数字 ${f.terms.number} 条，起草和导出都按它统一` : "按项目术语表与关键数字表统一", "客户级 + 公司级"],
+    ["修订说明", f ? f.revision : "导出时自动生成", "公司级"],
     ["交付件文字", strict ? "严格档：一律用占位符，不出现客户真名" : "标准数据档：按项目资料起草", "随数据档位"],
     ["草稿标记", "未签署的交付件导出带“草稿”页眉，导出自动留痕", "公司级 · 只读"],
-    ["阶段包", "交付管理 › 交付件 里按阶段一键导出", "公司级 · 只读"],
+    ["交付语言", f ? f.language : "中文", "客户级"],
   ];
   return (
     <section className="pnl pad" aria-label="对外格式">
@@ -113,7 +123,7 @@ function OutFormat({ p }) {
         <thead><tr><th>项</th><th>本项目</th><th>层级</th></tr></thead>
         <tbody>{rows.map(([a, b, c]) => <tr key={a}><td>{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>
       </table></div>
-      <div className="sub">客户指定模板在下面上传；密级标注、交付语言随后续工作项上线；客户级设置属客户资料，随项目删除。</div>
+      <div className="sub">客户级设置属客户资料，随项目删除；术语表从调研与事实清单正文自动建，不手工维护。</div>
     </section>
   );
 }

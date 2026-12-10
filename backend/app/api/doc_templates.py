@@ -16,16 +16,16 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import (KNOWLEDGE_ADMIN, PROJECT_LEAD, PROJECT_MANAGER, project_for_member,
                                 require_business, user_roles)
-from ..models import ProjectMember, User
+from ..models import Project, ProjectMember, ProjectTerm, User
 from ..project import doc_templates as svc
-from ..project.export import MIME
+from ..project.export import MIME, level_text
 
 router = APIRouter(tags=["doc-templates"])
 
@@ -121,7 +121,19 @@ def reject_template(vid: int, reason: str = Body(default="", embed=True), db: Se
 @router.get("/api/projects/{code}/client-template", dependencies=[Depends(require_business)])
 def client_template(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
-    return svc.client_state(p)
+    return {**svc.client_state(p), "format": _format_rules(db, p)}
+
+
+def _format_rules(db: Session, p: Project) -> dict:
+    """六期 #1149 D17：对外格式并入密级、术语（54-v4 FMT12）。密级标识与资质边界用语由程序锁定区统一填写，
+    术语表从 D1、D3 正文自动建（五期 A62），这里只读汇总。"""
+    rows = db.execute(select(ProjectTerm.kind, func.count()).where(ProjectTerm.project_id == p.id)
+                      .group_by(ProjectTerm.kind)).all()
+    n = {k: c for k, c in rows}
+    return {"level": level_text(p), "internal_level": "公司内部",
+            "terms": {"term": n.get("term", 0), "number": n.get("number", 0)},
+            "wording": "结论用语统一为差距分析、符合性初判、整改建议（不出具测评、认证结论）",
+            "revision": "每次导出相对客户上次收到的版本自动生成修订说明", "language": "中文"}
 
 
 @router.post("/api/projects/{code}/client-template", status_code=201, dependencies=[Depends(require_business)])

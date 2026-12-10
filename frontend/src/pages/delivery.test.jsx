@@ -117,6 +117,46 @@ test("交付设置三页签：团队与转交（主数据唯一维护处）/ 定
   expect(c.textContent).not.toMatch(BANNED);
 });
 
+test("#1149 D15：异常处理三个发起按钮；记录结论异议登记后进列表，项目经理可升级、结案", async () => {
+  base();
+  const rows = [];
+  stub.disputes = vi.fn(async () => ({ disputes: [...rows], open: rows.filter((x) => x.status === "open").length, manager: true }));
+  stub.addDispute = vi.fn(async (_, b) => { rows.push({ id: 1, ...b, level_name: "第 2 级 · 专家复核", status: "open" }); return rows[0]; });
+  stub.updateDispute = vi.fn(async () => ({}));
+  const c = await MANAGE("/project/BANK-A/exc");
+  const g = c.querySelector('[role="group"][aria-label="发起"]');
+  expect([...g.querySelectorAll("a,button")].map((b) => b.textContent)).toEqual(["发起暂停 / 中止", "登记客户换人", "记录结论异议"]);
+  expect(g.querySelector("a[href='/project/BANK-A/settings?tab=team']")).toBeTruthy();
+  await act(async () => [...g.querySelectorAll("button")].find((b) => b.textContent === "记录结论异议").click());
+  const f = c.querySelector('[aria-label="记录结论异议"]');
+  const inp = f.querySelector("input:not([type=radio])");
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+  await act(async () => { set.call(inp, "差距项 G-07 分类分级未覆盖非结构化数据"); inp.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => f.querySelectorAll("input[type=radio]")[1].click());
+  await act(async () => [...f.querySelectorAll("button")].find((b) => b.textContent === "登记").click());
+  expect(stub.addDispute).toHaveBeenCalledWith("BANK-A", { conclusion: "差距项 G-07 分类分级未覆盖非结构化数据", client_view: "", level: 2 });
+  const sec = c.querySelector('section[aria-label="结论异议"]');
+  expect(sec.textContent).toContain("第 2 级 · 专家复核");
+  await act(async () => [...sec.querySelectorAll("button")].find((b) => b.textContent === "保留并列客户意见").click());
+  expect(stub.updateDispute).toHaveBeenCalledWith("BANK-A", 1, { outcome: "kept" });
+  expect(c.textContent).not.toMatch(BANNED);
+});
+
+test("#1149 D17：对外格式并入密级标注、术语与口径", async () => {
+  base();
+  stub.clientTemplate = async () => ({ storage: false, template: null, strict: false, format: {
+    level: "密级：敏感 · 仅限 BANK-A 项目使用", internal_level: "公司内部", terms: { term: 12, number: 5 },
+    wording: "结论用语统一为差距分析、符合性初判、整改建议", revision: "自动生成修订说明", language: "中文" } });
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=fmt");
+  const t = c.querySelector('section[aria-label="对外格式"]');
+  expect(t.textContent).toContain("密级标注");
+  expect(t.textContent).toContain("仅限 BANK-A 项目使用");
+  expect(t.textContent).toContain("术语与口径");
+  expect(t.textContent).toContain("项目术语 12 条、关键数字 5 条");
+  expect(t.textContent).toContain("交付语言");
+  expect(c.textContent).not.toMatch(BANNED);
+});
+
 test("交付设置：带 new=1 时顶部提示下一步加成员", async () => {
   base();
   stub.lookupUsers = async () => [];

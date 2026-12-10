@@ -108,6 +108,10 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/key-persons", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/key-persons", {"name": " "}), (422, 404, 403, 403, 403)),
     (("PATCH", "/api/projects/BANK-A/key-persons/999999", {"role": "x"}), (404, 404, 403, 403, 403)),
+    # 六期 #1149 D15：结论异议成员可看；空结论 422（不改 BANK-A）；非成员 404
+    (("GET", "/api/projects/BANK-A/disputes", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/disputes", {"conclusion": " "}), (422, 404, 403, 403, 403)),
+    (("PATCH", "/api/projects/BANK-A/disputes/999999", {"level": 2}), (404, 404, 403, 403, 403)),
     # 网页立项（二期 A3）：要咨询业务负责人角色，顾问（含项目经理）403
     (("GET", "/api/catalog/products", None),            (200, 200, 403, 403, 403)),
     (("POST", "/api/projects", {"code": "QA-MTX", "tier": "standard", "product": "SOC", "industry": "其他"}),

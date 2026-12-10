@@ -285,6 +285,12 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/key-persons/${id}`, { method: "DELETE" }),
   leaveKeyPerson: (code, id, replacement = null) => request(`/api/projects/${encodeURIComponent(code)}/key-persons/${id}/leave`,
     { method: "POST", body: JSON.stringify(replacement ? { replacement } : {}) }),
+  // 六期 #1149 D15：结论异议（异常处理）；成员登记，项目经理升级级别或结案
+  disputes: (code) => request(`/api/projects/${encodeURIComponent(code)}/disputes`),
+  addDispute: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/disputes`, { method: "POST", body: JSON.stringify(body) }),
+  updateDispute: (code, id, changes) =>
+    request(`/api/projects/${encodeURIComponent(code)}/disputes/${id}`, { method: "PATCH", body: JSON.stringify(changes) }),
   // 项目成员（项目经理可调整）与用户目录
   members: (code) => request(`/api/projects/${encodeURIComponent(code)}/members`),
   putMember: (code, username, project_role) =>

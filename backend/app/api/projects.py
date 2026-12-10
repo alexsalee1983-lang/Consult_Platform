@@ -31,7 +31,7 @@ from ..core.permissions import (
     roles_of,
 )
 from ..models import Confirmation, Project, ProjectMember, User
-from ..project import ask_now, closeout, configs, field_matrix, freeze, key_persons, loops, multifile
+from ..project import ask_now, closeout, configs, disputes, field_matrix, freeze, key_persons, loops, multifile
 from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import depth as depth_svc
@@ -461,6 +461,35 @@ def leave_key_person(code: str, kid: int, body: dict[str, object], db: Session =
     """标离任；body.replacement 给出接任的人时同时新增（换人）。"""
     p = project_for_member(db, code, user)
     return key_persons.out(_kp(key_persons.leave, db, p, user, kid, body))
+
+
+def _dp(fn, *a):
+    try:
+        return fn(*a)
+    except disputes.DisputeError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/projects/{code}/disputes")
+def list_disputes(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 #1149 D15：结论异议，成员可看，非成员 404。"""
+    p = project_for_member(db, code, user)
+    return disputes.listing(db, p, user)
+
+
+@router.post("/projects/{code}/disputes", status_code=201)
+def add_dispute(code: str, body: dict[str, object], db: Session = Depends(get_db),
+                user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return disputes.out(_dp(disputes.add, db, p, user, body))
+
+
+@router.patch("/projects/{code}/disputes/{did}")
+def update_dispute(code: str, did: int, body: dict[str, object], db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict:
+    """项目经理升级处理级别或结案（保留差距项并列客户意见 / 已修订）。"""
+    p = project_for_member(db, code, user)
+    return disputes.out(_dp(disputes.update, db, p, user, did, body))
 
 
 @router.get("/projects/{code}/members", response_model=list[MemberOut])
