@@ -66,7 +66,7 @@ test("顾问：12 域 × 4 层矩阵、行业参考列提示、无未挂载数�
   expect(calls[0]).toBe("view=ontology");
 });
 
-test("负责人：看到未挂载数与“→ 看缺口”跳缺口与补齐（#1150 D22）", async () => {
+test("负责人：看到未挂载数与“→ 看缺口”跳缺口与补齐（工作项1150 D22）", async () => {
   roles = ["project_lead"];
   await render();
   expect(el.textContent).toContain("未挂 4");

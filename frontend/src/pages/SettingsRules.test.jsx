@@ -152,7 +152,7 @@ test("A19：产品与模块配置有“就绪”列，显示 x/y，点开看缺�
   expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
 });
 
-test("#1150 D20：公司模板页签内嵌真实功能（版本列表、上传），不再是“即将上线”占位", async () => {
+test("工作项1150 D20：公司模板页签内嵌真实功能（版本列表、上传），不再是“即将上线”占位", async () => {
   stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "propose", can_propose: true }));
   stub.catalogProducts = vi.fn(async () => []);
   stub.companyTemplates = vi.fn(async () => ({ mode: "maintain", storage: true, locks: ["资质边界页脚"], versions: [

@@ -87,7 +87,7 @@ test("保留期即将到期：提前导出交付件链到输出页", async () =>
   expect(a.getAttribute("href")).toBe("/project/BANK-A/output");
 });
 
-test("#1150 D18：项目经理在验收与保留期里导出本项目删除记录，普通成员看不到", async () => {
+test("工作项1150 D18：项目经理在验收与保留期里导出本项目删除记录，普通成员看不到", async () => {
   roles = ["consultant"];
   stub.projectDeletions = vi.fn(async () => [{ ...ROW, kind: "early" }]);
   stub.members = vi.fn(async () => [{ username: "lead1", project_role: "manager" }]);

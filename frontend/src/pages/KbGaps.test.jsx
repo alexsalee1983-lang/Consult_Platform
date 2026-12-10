@@ -62,7 +62,7 @@ test("顶部四数、流向、虚线预计与卡在人身上清单", async () =>
   expect(t).toContain("离解锁还差 1 项");
   expect(t).toContain("补完解锁 2 章");
   expect(t).toContain("9 天 逾期");
-  expect(c.querySelector('[aria-label="卡在人身上"] a')).toBeNull();    // #1150 D25：不再跳我的任务，清单内处理
+  expect(c.querySelector('[aria-label="卡在人身上"] a')).toBeNull();    // 工作项1150 D25：不再跳我的任务，清单内处理
   expect(board).toHaveBeenCalledWith({});                       // 默认全部产品
   expect(c.querySelector('select[aria-label="产品"]').value).toBe("");
   expect(c.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够|D[1-8]/);
@@ -132,7 +132,7 @@ test("解锁说明与趋势几何", () => {
 
 const goBtn = (c, i) => [...c.querySelectorAll('[aria-label="卡在人身上"] button')].filter((b) => b.textContent === "去处理")[i];
 
-test("#1150 D25：来源确认在清单内由知识管理员直接确认，处理完重取清单", async () => {
+test("工作项1150 D25：来源确认在清单内由知识管理员直接确认，处理完重取清单", async () => {
   roles = ["knowledge_admin"];
   const board = vi.fn(() => Promise.resolve(BOARD));
   const decide = vi.fn(() => Promise.resolve({ decided: 1 }));
@@ -148,7 +148,7 @@ test("#1150 D25：来源确认在清单内由知识管理员直接确认，处�
   expect(c.querySelector('[aria-label="处理 2"]')).toBeNull();
 });
 
-test("#1150 D25：萃取题派给本人可在清单内转给下一位、去投料箱回答；负责人看来源确认只见等待说明", async () => {
+test("工作项1150 D25：萃取题派给本人可在清单内转给下一位、去投料箱回答；负责人看来源确认只见等待说明", async () => {
   roles = ["knowledge_expert"];
   const pass = vi.fn(() => Promise.resolve({ ok: true }));
   Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve({ ...BOARD, rows: [{ ...ROWS[0], who: "u1" }, ROWS[1]] })),
@@ -169,7 +169,7 @@ test("#1150 D25：萃取题派给本人可在清单内转给下一位、去投�
   expect(r2.querySelector("button")).toBeNull();
 });
 
-test("#1150 D24：归档候选类别（任务卡入口 ?kind=archive）知识管理员勾选按批归档；负责人看不到该类别", async () => {
+test("工作项1150 D24：归档候选类别（任务卡入口 ?kind=archive）知识管理员勾选按批归档；负责人看不到该类别", async () => {
   roles = ["knowledge_admin"];
   const items = [{ doc_id: "KB-SOC-0001", title: "旧做法甲", layer: "实践", citations: 0, last_cited: null },
     { doc_id: "KB-SOC-0002", title: "旧做法乙", layer: "实践", citations: 3, last_cited: "2026-01-02T00:00:00" }];
