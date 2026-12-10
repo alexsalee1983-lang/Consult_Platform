@@ -17,7 +17,12 @@ const LITE = [
 ];
 const DEEP = STD.map(([id, name, kids]) => [id, name, id === "n2" ? [...kids.slice(0, 2), ["n2-verify", "验证"], kids[2]] : kids]);
 DEEP.splice(4, 0, ["n3m", "月度例会", [["mm", "例会"]]]);
-export const NODES = { lite: LITE, std: STD, deep: DEEP };
+export const NODES = { lite: LITE, std: STD, standard: STD, deep: DEEP };   // 后端档位键 standard / deep（#1128）
+// 立项可选的咨询档位与对照条（#1128，总成 5.7 第 6 条：只说本档位做什么、不做什么；文案与 backend/app/project/depth.py 一致）
+export const DEPTHS = [
+  ["standard", "标准档", "现场访谈、中期汇报、方案评审、结项汇报；不做整改验证与月度例会"],
+  ["deep", "深度档", "证据充分 · 整改可落地：在标准档上加现场“验证”与“月度例会”"],
+];
 export const nodesOf = (depth) => NODES[depth] || STD;
 
 // 项目管理组（示意 54 v4）：左栏只两项——“交付管理”（一页四页签）+“交付设置”（另一页）

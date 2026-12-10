@@ -22,7 +22,9 @@ export default function Portfolio({ embedded = false }) {
     .catch((e) => setEarlyError(e.message)).finally(() => setEarlyLoaded(true));   // A158：失败不当成“没有先行启动”
   useEffect(() => { loadEarly(); }, []);
   const [params] = useSearchParams();
-  const focus = (params.get("focus") || "").replace(/^early:/, "");   // 六期 F2（LD5）：任务卡 ?focus=early:项目代号 高亮那一行
+  const rawFocus = params.get("focus") || "";
+  const focus = rawFocus.startsWith("kb:") ? "" : rawFocus.replace(/^early:/, "");   // 六期 F2（LD5）：任务卡 ?focus=early:项目代号 高亮那一行
+  const kbFocus = rawFocus.startsWith("kb:") ? rawFocus.slice(3) : "";            // #1128：?focus=kb:项目代号 知识取舍卡
   const approve = async (x) => {
     // 六期 A150（#965 LD5）：担责操作先确认，写明商务风险
     if (!(await askConfirm({ title: `确认 ${x.code} 先行启动？`,
@@ -40,6 +42,7 @@ export default function Portfolio({ embedded = false }) {
       {earlyError && <div className="err" role="alert">先行启动清单加载失败：{earlyError}</div>}
       {focus && earlyLoaded && !early.some((x) => x.code === focus && !x.approved) && (
         <section className="pnl pad sub" role="status">{focus} 的先行启动已确认，或已签合同。</section>)}
+      <KbTradeoffs focus={kbFocus} />
       {early.length > 0 && (
         <section className="pnl pad" aria-label="先行启动">
           <h2 className="h2">先行启动（合同未签）</h2>
@@ -93,5 +96,44 @@ export default function Portfolio({ embedded = false }) {
         </section>
       )}
     </div>
+  );
+}
+
+// #1128：知识取舍卡（是否等补齐）由业务负责人决定，项目经理抄送、意见附在卡上；不拦立项
+export function KbTradeoffs({ focus = "" }) {
+  const [rows, setRows] = useState(null);
+  const [err, setErr] = useState("");
+  const load = () => api.kbTradeoffs().then((r) => { setRows(r); setErr(""); }).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+  const decide = async (x, o) => {
+    setErr("");
+    try { await api.kbTradeoffDecide(x.code, o.key); notifyTodos(); } catch (e) { setErr(e.message); }
+    load();
+  };
+  if (err && !rows) return <div className="err" role="alert">知识取舍清单加载失败：{err}</div>;
+  if (!rows) return null;
+  if (!rows.length) return focus ? <section className="pnl pad sub" role="status">{focus} 的知识取舍已决定，或不能写的章已补齐。</section> : null;
+  return (
+    <section className="pnl pad" aria-label="知识取舍">
+      <h2 className="h2">知识取舍（是否等补齐）</h2>
+      <div className="sub">项目有章节知识不能写，由你决定等补齐还是先开工；项目经理抄送，可补充意见。不拦立项。</div>
+      {err && <div className="err" role="alert">{err}</div>}
+      <ul className="lst">
+        {rows.map((x) => (
+          <li key={x.code} className="col g4" data-focus={focus === x.code || undefined}
+            style={focus === x.code ? { outline: "2px solid var(--amber)", outlineOffset: 2 } : undefined}>
+            <div className="sb">
+              <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · {x.blocked} 章不能写 ·
+                {x.expected_by ? ` 预计 ${x.expected_by} 补齐` : " 补齐日期未排"}
+                {x.late && <span className="chip c-r ml6">晚于需要日期</span>}</span>
+              {can(x, "decide") ? (
+                <span>{x.options.map((o) => <button key={o.key} type="button" className="btn sm ml6" onClick={() => decide(x, o)}>{o.label}</button>)}</span>
+              ) : <span className="sub" role="note">{blockedReason(x, "decide")}</span>}
+            </div>
+            {x.notes.map((n, i) => <div key={i} className="sub">项目经理 {n.by} 补充：{n.text}</div>)}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
