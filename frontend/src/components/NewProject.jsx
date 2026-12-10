@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DEPTHS } from "../cockpit/navTree.js";
 import { useNavigate } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
@@ -33,7 +34,7 @@ export default function NewProject({ onClose }) {
   const { user } = useAuth();
   const nav = useNavigate();
   const [products, setProducts] = useState(null);
-  const [f, setF] = useState({ code: "", product: "", modules: [], tier: "", manager: "", industry: "", org_type: "", weeks: 12, early_start: false });
+  const [f, setF] = useState({ code: "", product: "", modules: [], tier: "", manager: "", industry: "", org_type: "", weeks: 12, early_start: false, depth: "standard" });
   const [basis, setBasis] = useState({ kind: "contract", file: null, presales: null });   // 第 1 步：上传合同（售前材料选填）
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -97,6 +98,12 @@ export default function NewProject({ onClose }) {
         <span>档位（必须选；拿不准时按严格档）</span>
         <label className="row"><input type="radio" name="tier" checked={f.tier === "standard"} onChange={() => setF({ ...f, tier: "standard" })} />标准档：客户资料可进入平台</label>
         <label className="row"><input type="radio" name="tier" checked={f.tier === "strict"} onChange={() => setF({ ...f, tier: "strict" })} />严格档：资料不出客户现场，只收客户书面同意后的去标识摘要卡</label>
+      </div>
+      <div className="sub col g4" role="radiogroup" aria-label="咨询档位">
+        <span>咨询档位（决定工序树与报价估算；立项后改档走 交付管理 › 变更）</span>
+        {DEPTHS.map(([k, n, note]) => (
+          <label key={k} className="row"><input type="radio" name="depth" checked={f.depth === k} onChange={() => setF({ ...f, depth: k })} />{n}：{note}</label>
+        ))}
       </div>
       <div className="sub col g4">
         <span>上传合同（第 1 步，共 4 步；合同是立项唯一必需输入）</span>

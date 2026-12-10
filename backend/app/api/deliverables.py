@@ -32,7 +32,7 @@ from ..core import audit
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import PROJECT_MANAGER, PROJECT_ROLES, project_for_member, require_business
-from ..models import Deliverable, ProjectMember, User
+from ..models import Deliverable, Project, ProjectMember, User
 from ..project import assessment
 from ..project import deliverables as svc
 from ..project import export as export_svc
@@ -226,8 +226,54 @@ def kb_line(code: str, db: Session = Depends(get_db), user: User = Depends(curre
 
 @router.get("/{code}/kb-precheck")
 def kb_precheck_view(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    """六期 A101：知识预检——章节可写状态、哪天要用与来源、已推入导入计划的缺口状态（项目成员，非成员 404）。"""
-    return kb_precheck.view(db, project_for_member(db, code, user))
+    """六期 A101：知识预检——章节可写状态、哪天要用与来源、已推入导入计划的缺口状态（项目成员，非成员 404）。
+    #1128：取舍卡登记为待决（业务负责人“我的任务”出卡），decision 带决定状态与按钮可用性。"""
+    p = project_for_member(db, code, user)
+    return _with_decision(db, user, p, kb_precheck.view(db, p))
+
+
+def _with_decision(db: Session, user: User, p: Project, out: dict) -> dict:
+    from ..project import depth
+    return {**out, "decision": depth.card_out(db, user, p, depth.sync(db, p, out.get("tradeoff")))}
+
+
+class TradeoffDecideIn(BaseModel):
+    choice: str = Field(max_length=8)
+    reason: str = Field(default="", max_length=200)
+
+
+class TradeoffNoteIn(BaseModel):
+    text: str = Field(max_length=200)
+
+
+@router.post("/{code}/kb-precheck/decide")
+def kb_tradeoff_decide(code: str, body: TradeoffDecideIn, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    """#1128：知识取舍卡由咨询业务负责人决定（不必是成员；非负责人一律 403，不暴露项目是否存在）。"""
+    from ..project import depth
+    if why := depth.decide_blocked(db, user):
+        audit.record(db, actor=user.username, action="project.kb_tradeoff.decide", result="denied", reason="not_lead")
+        db.commit()
+        raise HTTPException(403, why)
+    p = db.scalar(select(Project).where(Project.code == code, Project.deleted_at.is_(None)))
+    if p is None:
+        raise HTTPException(404, "项目不存在")
+    try:
+        return depth.decide(db, user, p, body.choice, body.reason)
+    except depth.DepthError as e:
+        raise HTTPException(e.status, e.detail) from None
+
+
+@router.post("/{code}/kb-precheck/note")
+def kb_tradeoff_note(code: str, body: TradeoffNoteIn, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    """#1128：抄送的项目经理补充一句意见（不能代决）。"""
+    from ..project import depth
+    p = project_for_member(db, code, user)
+    try:
+        return depth.add_note(db, user, p, body.text)
+    except depth.DepthError as e:
+        raise HTTPException(e.status, e.detail) from None
 
 
 @router.post("/{code}/kb-precheck/fill")
@@ -239,7 +285,7 @@ def kb_precheck_fill(code: str, db: Session = Depends(get_db), user: User = Depe
         audit.record(db, actor=user.username, action="project.kb_precheck.fill", result="denied",
                      project_code=p.code, reason="not_manager")
         raise HTTPException(403, "只有本项目的项目经理能生成补齐")
-    return kb_precheck.fill(db, p, user)
+    return _with_decision(db, user, p, kb_precheck.fill(db, p, user))
 
 
 @router.get("/{code}/deliverables/{dcode}/kb-writable")

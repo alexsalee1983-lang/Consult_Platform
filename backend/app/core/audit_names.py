@@ -153,6 +153,7 @@ NAMES: dict[str, str] = {
     "project.deletion.view": "查看删除记录", "project.deletion.export": "导出删除记录",
     "project.deletion.confirm": "确认资料删除", "project.deletion.done": "资料删除完成", "project.deletion.request": "申请资料删除",
     "project.document": "项目资料", "project.document.local_only": "资料仅存本地", "project.early_start.approve": "批准提前开工",
+    "project.depth.change": "变更咨询档位", "project.kb_tradeoff.decide": "知识取舍决定", "project.kb_tradeoff.note": "知识取舍补充意见",
     "project.evidence": "项目证据", "project.evidence.delete": "删除证据", "project.evidence.rename": "重命名证据",
     "project.flowback": "回流", "project.form_import": "导入表单", "project.gap_reasons": "差距原因",
     "project.kb_draft_gap": "写稿知识缺口转任务", "project.kb_precheck.fill": "立项知识预检补齐", "project.material_chase": "催资料", "project.material_chase_send": "发出催资料",

@@ -342,7 +342,11 @@ def _quote(db: Session, p: Project, card: ContractCard | None) -> dict | None:
         override = config.product(configs.product(db, p)).raw.get("quote")
     except config.CatalogError:
         override = None
-    return quote.estimate(card.fields or {}, override if isinstance(override, dict) else None)
+    fields = dict(card.fields or {})
+    if not quote.parse_tier(quote._value(fields, "consult_tier")):     # #1128 要点卡没写档位时按立项选的档位估算
+        from . import depth
+        fields["consult_tier"] = depth.get(db, p)
+    return quote.estimate(fields, override if isinstance(override, dict) else None)
 
 
 def ledger_view(db: Session, p: Project) -> dict:

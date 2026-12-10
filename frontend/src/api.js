@@ -629,6 +629,15 @@ export const api = {
   kbLine: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-line`),   // 六期 A91
   kbPrecheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck`),   // 六期 A101
   kbPrecheckFill: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/fill`, { method: "POST" }),
+  // #1128：知识取舍卡 to 业务负责人决定、cc 项目经理补充意见；咨询档位与改档（交付管理 › 变更）
+  kbTradeoffDecide: (code, choice) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/decide`,
+    { method: "POST", body: JSON.stringify({ choice }) }),
+  kbTradeoffNote: (code, text) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/note`,
+    { method: "POST", body: JSON.stringify({ text }) }),
+  kbTradeoffs: () => request("/api/kb-tradeoffs"),
+  projectDepth: (code) => request(`/api/projects/${encodeURIComponent(code)}/depth`),
+  changeDepth: (code, depth, reason) => request(`/api/projects/${encodeURIComponent(code)}/depth`,
+    { method: "POST", body: JSON.stringify({ depth, reason }) }),
   sectionDiff: (code, dcode, seq, a, b) => request(`${dpath(code, dcode)}/sections/${seq}/diff?a=${a}&b=${b}`),
   review: (code, dcode, id) => request(`${dpath(code, dcode)}/reviews/${id}`),
   startReview: (code, dcode) => request(`${dpath(code, dcode)}/reviews`, { method: "POST" }),
