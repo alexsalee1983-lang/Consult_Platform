@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { delivName } from "../delivNames.js";
 
@@ -7,7 +7,7 @@ import { delivName } from "../delivNames.js";
 // 严格档只收占位符版本、审计只记长度；顾问在交付件审阅里逐条“采纳进入修订稿 / 不采纳保留原文”。
 const LEVELS = ["第 1 级 顾问与对接人", "第 2 级 专家复核", "第 3 级 交付总监"];
 
-export default function ConclusionDispute({ p }) {
+export default function ConclusionDispute({ p, openSignal = 0 }) {
   const ds = p.deliverables || [];
   const [open, setOpen] = useState(false);
   const [dcode, setDcode] = useState((ds.find((d) => d.code === "D4") || ds[0] || {}).code || "");
@@ -18,6 +18,12 @@ export default function ConclusionDispute({ p }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const at = useRef(null);
+  useEffect(() => {          // #1175 D15：页顶“记录结论异议”按钮展开表单并定位过来
+    if (!openSignal || !ds.length) return;
+    setOpen(true); setDone("");
+    at.current?.scrollIntoView?.({ block: "center" });
+  }, [openSignal]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit() {
     setBusy(true);
@@ -37,7 +43,7 @@ export default function ConclusionDispute({ p }) {
   }
 
   return (
-    <section className="pnl pad col g6" aria-label="结论异议">
+    <section ref={at} className="pnl pad col g6" aria-label="结论异议">
       <div className="row">
         <button className="btn sm" disabled={!ds.length} onClick={() => { setOpen(true); setDone(""); }}>记录结论异议</button>
         <span className="sub">客户不认同某条结论时登记；处理留痕，结论不靠口头改。</span>

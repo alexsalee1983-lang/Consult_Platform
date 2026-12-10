@@ -22,7 +22,7 @@ export default function TeamLoad() {
         <b>团队负载（本周）</b><span className="sp" />
         <span className="xs t3">按平台内记录估算，以本人确认数为准</span>
       </div>
-      {rows.length === 0 && <div className="sub" style={{ marginTop: 6 }}>暂无进行中的项目或本周审阅记录。</div>}
+      {rows.length === 0 && <div className="sub mt6">暂无进行中的项目或本周审阅记录。</div>}
       {rows.map((r) => (
         <div key={r.name} className="row xs" style={{ margin: "6px 0" }}>
           <span style={{ width: 96 }} className="mw0">{r.name}</span>

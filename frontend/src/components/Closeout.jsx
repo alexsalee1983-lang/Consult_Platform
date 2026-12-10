@@ -226,9 +226,11 @@ export default function Closeout({ p, onChange }) {
       <h3 className="doc-h3">数据处置</h3>
       <ClientFileBench code={p.code} kind="disposal" title="数据处置确认书" onExport={() => api.disposalExport(p.code)} />
       <ClosingDeletion code={p.code} isManager={isManager} />
-      {isManager && !list.terminated_on && step === 0 && <Pause p={p} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && (
-        <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>
+        <div id="exc-pause" className="col g6">{/* #1175 D15：异常处理页顶“发起暂停 / 中止”定位到这里 */}
+          <Pause p={p} onDone={() => { load(); onChange?.(); }} />
+          <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>
+        </div>
       )}
       {isManager && step > 0 && (
         <div className="col g6">
