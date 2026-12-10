@@ -14,6 +14,7 @@ POST /api/projects/{code}/deliverables/{dcode}/signoff/review     五期 A83：�
 GET  /api/projects/{code}/deliverables/{dcode}/revise             一键修订状态（最近一次任务、剩余机械问题、是否转人工）
 POST /api/projects/{code}/deliverables/{dcode}/revise             一键修订（202，后台执行，最多 REVISE_MAX_ROUNDS 轮）
 POST /api/projects/{code}/deliverables/{dcode}/client-feedback    录入客户意见（每条一张确认卡）
+POST /api/projects/{code}/deliverables/{dcode}/signoff/expert     六期 #1133：深度档知识专家审阅 {decision: approve|return, comment}
 POST /api/projects/{code}/deliverables/{dcode}/signoff/merged     核对与签署合并（D3 门禁 0 问题，项目经理）
 GET  /api/deliverables/batch-sign                                本人任经理的项目里待签的 D3 及能否签
 POST /api/deliverables/batch-sign                                批量签（逐份判、逐份审计）
@@ -122,6 +123,10 @@ class SignOffState(BaseModel):
     defaulted: int = 0                # 按推荐一键处理（按默认写法）的卡数，签署时给项目经理看
     defaulted_sections: list[int] = []  # 这些卡关联的章
     submitted_by: str = ""            # 最近一次提交人；platform = 平台自动提交
+    # 六期 #1133 深度档知识专家审阅
+    expert_required: bool = False     # 本件签署前须知识专家审阅（深度档对客户交付件）
+    expert_block: str = ""            # 还没审阅通过的原因；空 = 不需要或已通过
+    can_expert_review: bool = False   # 当前用户现在可以审阅
 
 
 class SectionReviewIn(BaseModel):
@@ -233,7 +238,9 @@ def _state(db: Session, d, user: User) -> SignOffState:
                                          for a in sorted(who)],
                         notes=g.notes, defaulted=len(dflt),
                         defaulted_sections=sorted({c.section_seq for c in dflt if c.section_seq}),
-                        submitted_by=svc.last_submit_actor(db, d) if d.status == "review" else "")
+                        submitted_by=svc.last_submit_actor(db, d) if d.status == "review" else "",
+                        expert_required=svc.expert_required(db, p, d), expert_block=svc.expert_block(db, p, d),
+                        can_expert_review=svc.expert_refusal(db, p, d, user) is None)
 
 
 @router.get("/{code}/deliverables/{dcode}/signoff", response_model=SignOffState)
@@ -279,6 +286,24 @@ def signoff_section_review(code: str, dcode: str, body: SectionReviewIn, db: Ses
     p, d = _load(db, code, dcode, user)
     try:
         svc.review_section(db, user, p, d, body.seq, body.version)
+    except svc.QualityError as e:
+        _raise(e)
+    db.refresh(d)
+    return _state(db, d, user)
+
+
+class ExpertReviewIn(BaseModel):
+    decision: str = Field(max_length=10)
+    comment: str = Field(default="", max_length=2000)
+
+
+@router.post("/{code}/deliverables/{dcode}/signoff/expert", response_model=SignOffState)
+def signoff_expert(code: str, dcode: str, body: ExpertReviewIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)):
+    """六期 #1133：深度档知识专家审阅（approve 通过 / return 驳回回起草，驳回必须写理由）。"""
+    p, d = _load(db, code, dcode, user)
+    try:
+        svc.expert_review(db, user, p, d, body.decision, body.comment)
     except svc.QualityError as e:
         _raise(e)
     db.refresh(d)

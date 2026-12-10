@@ -65,7 +65,7 @@ from ..core import allowed, audit
 from ..kb import refs as kb_refs_svc
 from ..core.config import get_settings
 from ..core.db import SessionLocal, utcnow
-from ..core.permissions import PROJECT_MANAGER, membership
+from ..core.permissions import KNOWLEDGE_EXPERT, PROJECT_MANAGER, membership, roles_of
 from ..models import (AgentRun, AgentRunStep, Deliverable, KbVersion, Project, ProjectMember, QualityReview,
                       ReviewWaiver, SignOff, User)
 from ..products import config
@@ -977,6 +977,81 @@ def _gate1_block(db: Session, project: Project, d: Deliverable) -> str:
     return f"关口 1 进入条件未齐（{'、'.join(missing)}），D1 暂不能签署" if missing else ""
 
 
+# ---- 深度档知识专家审阅（六期 #1133，决策记录 2026-12-10 D08）----
+# 深度档签署链：起草 → 项目经理复核（提交后待签署状态下看稿、按章复核或退回）→ 知识专家审阅 → 签署。
+# 审阅人：本项目成员中持“知识专家”系统角色、且不是本件起草人或最后修改人（写签分离同口径）。
+# 通过记 sign_offs action=expert_approve，只认最近一次提交之后、修订号等于当前的；驳回记 expert_return 并回起草。
+# 标准档、写签分离豁免件（对内件，默认 D3）不经这一环。
+
+EXPERT_APPROVE = "expert_approve"
+EXPERT_RETURN = "expert_return"
+EXPERT_PENDING = "深度档：须经知识专家审阅通过后才能签署"
+
+
+def expert_required(db: Session, project: Project, d: Deliverable) -> bool:
+    from . import depth
+    return not separation_exempt(d) and depth.get(db, project) == "deep"
+
+
+def expert_approval(db: Session, d: Deliverable) -> SignOff | None:
+    sub = _last_submit(db, d)
+    if sub is None:
+        return None
+    return db.scalar(select(SignOff).where(SignOff.deliverable_id == d.id, SignOff.action == EXPERT_APPROVE,
+                                           SignOff.id > sub.id, SignOff.revision == d.revision)
+                     .order_by(SignOff.id.desc()).limit(1))
+
+
+def expert_block(db: Session, project: Project, d: Deliverable) -> str:
+    """深度档还没经知识专家审阅通过时返回原因；不需要或已通过返回空串。"""
+    if d.status == "signed" or not expert_required(db, project, d) or expert_approval(db, d) is not None:
+        return ""
+    return EXPERT_PENDING
+
+
+def expert_refusal(db: Session, project: Project, d: Deliverable, user: User) -> tuple[str, int, str] | None:
+    """本人现在能否审阅：(原因代号, 状态码, 中文原因)；None = 能。"""
+    if KNOWLEDGE_EXPERT not in roles_of(db, user.id):
+        return "not_expert", 403, "只有知识专家能审阅"
+    if not expert_required(db, project, d):
+        return "not_required", 409, f"{d.code} 不需要知识专家审阅（只有深度档对客户交付件需要）"
+    if d.status != "review":
+        return "not_submitted", 409, f"{d.code} 已签署" if d.status == "signed" else f"{d.code} 还没有提交签署"
+    if expert_approval(db, d) is not None:
+        return "already_approved", 409, f"{d.code} 已审阅通过，等项目经理签署"
+    drafters, last = writers(d)
+    if user.username in drafters | last:
+        return "write_sign_separation", 403, f"写签分离：你起草或改过 {d.code}，请另一位知识专家审阅"
+    return None
+
+
+def expert_review(db: Session, user: User, project: Project, d: Deliverable, decision: str,
+                  comment: str = "") -> SignOff:
+    """知识专家审阅：approve 通过（之后项目经理才能签）；return 驳回（必须写理由，回起草）。"""
+    action = "deliverable.expert_review"
+    if decision not in ("approve", "return"):
+        raise QualityError(422, "审阅结论只能是 approve（通过）或 return（驳回）")
+    comment = _comment(comment)
+    if decision == "return" and not comment:
+        raise QualityError(422, "驳回要写理由")
+    _lock_deliverable(db, d)
+    why = expert_refusal(db, project, d, user)
+    if why:
+        _refuse(db, user, project, d, action, why[0], why[1], why[2])
+    s = SignOff(project_id=project.id, deliverable_id=d.id,
+                action=EXPERT_APPROVE if decision == "approve" else EXPERT_RETURN, revision=d.revision,
+                versions=_snapshot(d), comment=comment, actor=user.username)
+    db.add(s)
+    if decision == "return":
+        d.status = "drafting"
+    db.flush()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                 deliverable=d.code, revision=d.revision, decision=decision, comment_length=len(comment))
+    db.commit()
+    db.refresh(s)
+    return s
+
+
 def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str = "", trigger: str = "") -> SignOff:
     """项目经理签署。"""
     action = "deliverable.sign"
@@ -1001,6 +1076,9 @@ def sign(db: Session, user: User, project: Project, d: Deliverable, comment: str
     sub = _last_submit(db, d)
     if sub is None or sub.revision != d.revision:
         _refuse(db, user, project, d, action, "stale", 409, f"{d.code} 提交后有修改，请重新评审并提交")
+    why = expert_block(db, project, d)        # 六期 #1133：深度档须知识专家审阅通过
+    if why:
+        _refuse(db, user, project, d, action, "expert_pending", 409, why)
     g = gate(db, d)
     if not g.ok:
         _refuse(db, user, project, d, action, "gate", 409, {"gate": False, "reasons": g.reasons})
@@ -1048,6 +1126,8 @@ def merged_check(db: Session, d: Deliverable) -> list[str]:
     r = g.review
     if r is not None and not reasons and (r.major or g.waived):
         reasons.append(f"质量门禁还有问题（重要 {r.major}、已驳回阻断 {g.waived}），请回到逐条核对")
+    if why := expert_block(db, db.get(Project, d.project_id), d):     # 六期 #1133：深度档先提交、经专家审阅再签
+        reasons.append(why)
     return reasons
 
 
@@ -1128,6 +1208,8 @@ def sign_checks(db: Session, user: User, project: Project, d: Deliverable) -> li
     sub = _last_submit(db, d)
     if sub is None or sub.revision != d.revision:
         return [("stale", f"{d.code} 提交后有修改，请重新评审并提交")]
+    if why := expert_block(db, project, d):
+        return [("expert_pending", why)]
     return [("gate", r) for r in gate(db, d).reasons]
 
 

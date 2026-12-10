@@ -339,6 +339,16 @@ test("A83 按章复核：等你复核的章看修订痕迹后复核通过；写�
     .some((x) => x.key === "sep" || x.act === "section-review")).toBe(false);   // 非项目经理不显示
 });
 
+test("六期 #1133 深度档：知识专家看到审阅行，项目经理签署被专家审阅拦住，成员看到等专家", () => {
+  const d = { sections: [{ seq: 1 }] };
+  const so = { status: "review", gate: true, reasons: [], expert_required: true, expert_block: "深度档：须经知识专家审阅通过后才能签署" };
+  expect(nowTodos({ d, so: { ...so, can_expert_review: true } }).map((x) => x.act)).toContain("expert");
+  const sign = nowTodos({ d, so, isManager: true }).find((x) => x.key === "sign");
+  expect(sign.hint).toContain("知识专家审阅");
+  expect(nowTodos({ d, so }).find((x) => x.key === "sign").text).toBe("等知识专家审阅");
+  expect(nowTodos({ d, so: { ...so, expert_block: "", expert_required: false } }).find((x) => x.key === "sign").text).toBe("等项目经理签署");
+});
+
 test("交付件页 ④ 客户确认：录入客户意见生成确认卡", async () => {
   const sent = [];
   stubDeliverable({ ...DELIV, status: "signed", sections: [{ seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] },
