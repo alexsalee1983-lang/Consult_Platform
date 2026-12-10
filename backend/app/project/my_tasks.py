@@ -937,9 +937,9 @@ def _audit_chain(db: Session) -> list[Task]:
         return []
     d = json.loads(row.detail or "{}")
     where = f"第 {d['error_id']} 条记录起对不上" if d.get("error_id") else "链头或创世记录对不上"
-    return [Task(kind="audit_chain", ref_id=row.id, title=f"审计哈希链校验失败：{where}", link="", impact=2.0, urgent=True, created_ts=_ts(row.at),
+    return [Task(kind="audit_chain", ref_id=row.id, title=f"审计哈希链校验失败：{where}", link="/audit/chain", impact=2.0, urgent=True, created_ts=_ts(row.at),
                  situation=f"{row.at:%m-%d %H:%M} 校验发现审计记录可能被改动、删除或插入",
-                 supplement="请指定调查人，并决定是否通报；安全审计员在审计日志页可复核，"
+                 supplement="点开看校验状态与失败条目摘要；请指定调查人，并决定是否通报；安全审计员在审计日志页可复核，"
                             "下一次校验通过（例如从备份恢复后）这张卡自动消失")]
 
 

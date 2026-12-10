@@ -10,6 +10,7 @@ import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
 import Audit from "./pages/Audit.jsx";
 import AuditDeletions from "./pages/AuditDeletions.jsx";
+import AuditChain from "./pages/AuditChain.jsx";
 import Chat from "./pages/Chat.jsx";
 import Deletions from "./pages/Deletions.jsx";
 import Indicators from "./pages/Indicators.jsx";
@@ -223,6 +224,7 @@ export default function App() {
         <Route path="/settings/templates" element={<Navigate to="/settings/rules?tab=tpl" replace />} />   {/* #1150 D20：并入规则与阈值 › 公司模板 */}
         <Route path="/audit" element={<RequireAuditor><AuditTabs><Audit /></AuditTabs></RequireAuditor>} />
         <Route path="/audit/deletion-records" element={<RequireAuditor><AuditTabs><AuditDeletions /></AuditTabs></RequireAuditor>} />
+        <Route path="/audit/chain" element={<RequireLead><AuditChain /></RequireLead>} />
         <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />
         <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
         <Route path="/admin/users" element={<RequireSysAdmin><Admin><Users /></Admin></RequireSysAdmin>} />
