@@ -616,6 +616,13 @@ export const api = {
   kbSourceEvents: (code) => request(`/api/kb/sources/${encodeURIComponent(code)}/events`),
   kbAlarms: () => request("/api/kb/sources/alarms"),
   kbReturns: () => request("/api/kb/sources/returns"),   // #978 最近采集批次
+  // 六期 #1151 D29：导出下发包、导入回传批次（只限知识管理员）
+  kbDispatch: () => download("/api/kb/sources/dispatch"),
+  kbReturnUpload: (file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request("/api/kb/sources/returns", { method: "POST", body: fd });
+  },
   kbAlarmResolve: (id) => request(`/api/kb/sources/alarms/${id}/resolve`, { method: "POST" }),
   // 投毒事件处置（四期 B42 接口，五期 #632 页面）
   kbPoisonList: (status = "") => request(`/api/kb/poison${status ? `?status=${encodeURIComponent(status)}` : ""}`),
