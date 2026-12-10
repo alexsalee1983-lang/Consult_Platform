@@ -6,16 +6,12 @@ import { Link, Outlet, useLocation, useNavigate, useParams, useSearchParams } fr
 import { api, DELIV_STATUS } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
-import GapJudgement from "../components/GapJudgement.jsx";
 import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
-import { PageHeader } from "../components/kit.jsx";
+import { PageHeader, RelLink } from "../components/kit.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
-import Intake from "../components/Intake.jsx";
-import ProjectProfile from "../components/ProjectProfile.jsx";
 import Closeout from "../components/Closeout.jsx";
 import Retention from "../components/Retention.jsx";
-import PostInterview from "../components/PostInterview.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
@@ -133,7 +129,7 @@ export function inputStages({ intake, evs, packs, d2, selfevals, strict }) {
     stages: [
       { key: "contract", n: 1, name: "合同", title: "合同要点卡与授权", out: "范围、不包含项、档位 → 启动包与立项设置", ...c },
       { key: "prep", n: 2, name: "场前回收", title: strict ? "去标识摘要卡" : "客户资料与自评答卷", out: "资料预填与自评答案 → 答案池，自评收回后生成现场议程", ...v },
-      { key: "onsite", n: 3, name: "现场访谈", title: "调研助手与纪要补录", out: "现场答卷与纪要 → 答案池 → 调研事实清单", ...s },
+      { key: "onsite", n: 3, name: "现场访谈", title: "调研助手（纪要在回收补录）", out: "现场答卷与纪要 → 答案池 → 调研事实清单", ...s },
     ],
   };
 }
@@ -163,14 +159,11 @@ function Stage({ s, last, aside, children }) {
 
 export function InputPage({ code }) {
   const { p, error, load } = useProject(code);
-  const [params] = useSearchParams();
-  const step = params.get("new") ? 2 : 0;          // 新建项目四步（六期 A100）：第 1 步在立项弹窗，第 2～4 步在这里
   const [evs, setEvs] = useState(null);
   const [intake, setIntake] = useState(null);
   const [packs, setPacks] = useState(null);
   const [d2, setD2] = useState(null);
   const [selfevals, setSelfevals] = useState(null);
-  const [open, setOpen] = useState(null);         // 第 1 层展开；null = 按状态（已完成收起）
   const { bad, load: track } = useFails();
   const loadEvs = useCallback(() => { track("evs", api.evidences(code), setEvs); }, [code, track]);
   const loadIntake = useCallback(() => { track("intake", api.intake(code), setIntake); }, [code, track]);
@@ -191,7 +184,6 @@ export function InputPage({ code }) {
   const card = intake?.card;
   const folded = c.st === "done" && card;
   const clarify = Object.values(card?.fields || {}).filter((f) => f.state === "clarify").length;
-  const showContract = open ?? (step > 0 || !folded);
   const d2Link = `${base(p.code)}/deliverables/D2`;
   const needD2 = gate.st !== "done" && (
     <div className="note-amber" role="status">先发布调研包{d2?.error ? `：${d2.error}` : ""}。<Link to={d2Link}>去调研包</Link></div>
@@ -233,22 +225,18 @@ export function InputPage({ code }) {
 
       <Stage s={c} aside={<>
         {clarify > 0 && <div className="row"><Link className="rq-src" to={`${base(p.code)}/n1-meet`}>启动会 · 待澄清 {clarify} 项 ⤵</Link></div>}
-        {folded && (
+        {/* 六期 #1147：合同要点卡与授权台账、项目画像的维护处在 立项 › 合同，这里只看摘要 */}
         <div className="in-stage-sum pnl">
-          {!showContract && (
+          {folded && (
             <div className="in-kv-grid">
               {(intake.fields || []).slice(0, 6).map((f) => (
                 <div key={f.key} className="in-kv-tile"><span className="sub">{f.name}</span><div className="in-kv-v">{card.fields[f.key]?.value || "—"}</div></div>
               ))}
             </div>
           )}
-          <button className="btn sm" onClick={() => setOpen(!showContract)} aria-expanded={showContract}>{showContract ? "收起要点卡" : "展开要点卡与授权台账"}</button>
+          <RelLink to={`${base(p.code)}/p0-contract`}>{folded ? "立项 › 合同（要点卡与授权台账）" : "去 立项 › 合同 核对要点卡、登记授权"}</RelLink>
         </div>
-      )}
-      </>}>
-        {showContract && <Intake code={p.code} step={step} onChange={loadIntake} />}
-        <ProjectProfile code={p.code} />
-      </Stage>
+      </>} />
 
       <Stage s={v} aside={<>
         {!strict && intake?.data_refusal && <div className="note-amber" role="status">先完成第 1 层：{intake.data_refusal}</div>}
@@ -276,23 +264,27 @@ export function InputPage({ code }) {
             <LocateLink code={p.code} node="client:evidence" />
           </div>
         </div>
-        {!strict && <Evidence code={p.code} strict={strict} only="note" items={items(["interview", "observation"])} onChange={reload} />}
+        {/* 六期 #1147：纪要与观察的补录在 现场访谈 › 回收 */}
+        <div className="row"><RelLink to={`${base(p.code)}/n2-back?tab=obs`}>现场访谈 › 回收（纪要与观察、访谈后待确认）</RelLink></div>
       </Stage>
       </CockpitDesk>
     </>
   );
 }
 
-// 分析页 = 访谈后补充（六期 A110，有题才显示）+ 专家判断台（五期 A74）+ 方案取舍（六期 A114）：六类判断 + 签调研事实清单与差距分析报告；成熟度图在差距分析报告页
+// 分析页 = 专家判断台（五期 A74）+ 方案取舍（六期 A114）：六类判断 + 签调研事实清单与差距分析报告；成熟度图在差距分析报告页
 export function AnalysisPage({ code }) {
   const { p, error, load } = useProject(code);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   return (
     <>
       {head(p, "分析")}
-      <PostInterview code={p.code} />
+      {/* 六期 #1147：访谈后待确认搬到 现场访谈 › 回收，差距判定清单搬到 中期汇报 › 报告 › 判定例外 */}
+      <div className="row mb8">
+        <RelLink to={`${base(p.code)}/n2-back?tab=follow`}>现场访谈 › 回收 › 访谈后待确认</RelLink>
+        <RelLink to={`${base(p.code)}/n3-report?tab=judge`}>中期汇报 › 报告 › 判定例外</RelLink>
+      </div>
       <AnalysisDesk code={p.code} />
-      <GapJudgement code={p.code} />
       <Tradeoffs code={p.code} />
     </>
   );

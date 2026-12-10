@@ -7,8 +7,7 @@ import ConfirmCard from "../components/ConfirmCard.jsx";
 import DeliveryBrief from "../components/DeliveryBrief.jsx";
 import { delivName } from "../delivNames.js";
 import Drawer from "../components/Drawer.jsx";
-import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
-import { can } from "../allowed.js";
+import { precheckText, tradeoffText } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
 import { projectTally } from "../tasks/view.js";
 import { cockpitTodos, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
@@ -50,8 +49,6 @@ export default function Overview({ code, focus }) {
   const [members, setMembers] = useState(null);
   const [kbLine, setKbLine] = useState(null);
   const [pre, setPre] = useState(null);           // 六期 A101 知识预检
-  const [preMsg, setPreMsg] = useState("");
-  const [preNote, setPreNote] = useState("");     // #1128 取舍卡：业务负责人决定，项目经理抄送可补充意见
   const [onlyMine, setOnlyMine] = useState(false);
   const [drawer, setDrawer] = useState(focus?.startsWith("card:") ? `drawer:${focus}` : null);   // "drawer:card:{id}"
   const navigate = useNavigate();
@@ -127,43 +124,15 @@ export default function Overview({ code, focus }) {
             <div className="sub" aria-label="知识与客户资料">
               <KbLine line={kbLine} />
               {precheckText(pre) && <> · <span title={pre.need_by_note}>{precheckText(pre)}</span></>}
-              {precheckPending(pre) && (
-                <> <button type="button" className="btn sm" title="把本项目的知识缺口按需要日期推入知识健康导入计划（项目经理）"
-                  onClick={() => { setPreMsg(""); api.kbPrecheckFill(code).then(setPre).catch((e) => setPreMsg(e.message || "生成补齐失败")); }}>生成补齐</button></>
-              )}
-              {pre?.defined && <> · <Link to={pre.intake_link} title="有一句经验或资料，去投料箱（勿写客户原文）">去投料箱</Link></>}
-              {preMsg && <span className="err"> {preMsg}</span>}
             </div>
           )}
-          {pre?.tradeoff && pre.decision?.state === "pending" && (
-            <div className="sub" role="group" aria-label="知识取舍" title={pre.tradeoff.note}>
-              <span style={{ color: pre.tradeoff.late ? "var(--crim)" : "var(--amber)" }}>{tradeoffText(pre)}</span>
-              {" · "}{pre.tradeoff.question}
-              {can(pre.decision, "decide") ? pre.tradeoff.options.map((o) => (
-                <button key={o.key} type="button" className="btn sm ml6" title={o.hint}
-                  onClick={() => {
-                    setPreMsg("");
-                    api.kbTradeoffDecide(code, o.key).then(() => api.kbPrecheck(code)).then(setPre)
-                      .catch((e) => setPreMsg(e.message || "决定失败"));
-                  }}>{o.label}</button>
-              )) : <span className="ml6">（由业务负责人决定，已抄送项目经理）</span>}
-              {(pre.decision.notes || []).map((n, i) => <div key={i}>项目经理 {n.by} 补充：{n.text}</div>)}
-              {can(pre.decision, "note") && (
-                <div className="row">
-                  <input className="inp" aria-label="补充意见" maxLength={200} value={preNote} placeholder="补充一句意见给业务负责人（勿写客户原文）"
-                    onChange={(e) => setPreNote(e.target.value)} />
-                  <button type="button" className="btn sm" disabled={!preNote.trim()}
-                    onClick={() => {
-                      setPreMsg("");
-                      api.kbTradeoffNote(code, preNote.trim()).then(() => { setPreNote(""); return api.kbPrecheck(code); }).then(setPre)
-                        .catch((e) => setPreMsg(e.message || "补充意见失败"));
-                    }}>补充意见</button>
-                </div>
-              )}
+          {/* 六期 #1147：预检与“是否等补齐”取舍卡搬到 立项 › 预检，驾驶舱只留摘要 */}
+          {pre?.defined && (
+            <div className="sub" aria-label="知识取舍">
+              {pre.tradeoff && pre.decision?.state === "pending" && <span style={{ color: pre.tradeoff.late ? "var(--crim)" : "var(--amber)" }}>{tradeoffText(pre)} · 是否等补齐待业务负责人决定 </span>}
+              {pre.decision?.state === "decided" && <>知识取舍：业务负责人 {pre.decision.by} 已决定「{pre.decision.choice_name}」 </>}
+              <RelLink to={`${base}/p0-kb`}>立项 › 预检</RelLink>
             </div>
-          )}
-          {pre?.decision?.state === "decided" && (
-            <div className="sub" aria-label="知识取舍">知识取舍：业务负责人 {pre.decision.by} 已决定「{pre.decision.choice_name}」</div>
           )}
         </div>
         <span className={`chip ${late ? "c-a" : "c-g"}`} title={sched.join("；") || undefined}>● {late ? "预警" : "按期"}</span>
