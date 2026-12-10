@@ -8,6 +8,7 @@ vi.mock("../api.js", () => ({
   api: {
     portfolio: vi.fn(() => Promise.resolve([])),
     earlyStarts: vi.fn(() => Promise.resolve([{ code: "BANK-A-2026", service: "等保差距分析", manager: "pm1", days: 3, approved: false }])),
+    kbTradeoffs: vi.fn(() => Promise.resolve([])),   // #1128
     approveEarlyStart: vi.fn(() => Promise.resolve({})),
   },
   DELETION_STATUS: {}, RETENTION: { active: {} }, TIER: { standard: {} },

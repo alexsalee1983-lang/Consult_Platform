@@ -401,6 +401,8 @@ def purge(db: Session, p: Project) -> dict:
     counts["customizations"] = customizations.delete_for_project(db, pid)   # 四期 A30，引用确认卡，先删
     from . import profile
     counts["profile_values"] = profile.delete_for_project(db, pid)      # 五期 A56 项目画像
+    from . import depth
+    counts["kb_tradeoff_notes"] = depth.delete_for_project(db, pid)    # #1128 知识取舍卡的项目经理意见
     counts["confirmations"] = drop(Confirmation, Confirmation.project_id == pid)
     judgment.delete_for_project(db, pid)
     kb_feedback.delete_for_project(db, pid)          # 知识使用反馈（三期 B29）

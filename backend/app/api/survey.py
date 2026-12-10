@@ -563,6 +563,12 @@ class OnsiteFinishIn(BaseModel):
     extra: str = Field("", max_length=onsite.MAX_NOTE)
 
 
+class OnsiteLockIn(BaseModel):
+    role: str = Field(max_length=40)
+    day: date
+    resume: bool = False
+
+
 def _onsite_call(fn):
     try:
         return fn()
@@ -591,6 +597,21 @@ def onsite_mask(code: str, body: OnsiteMaskIn, db: Session = Depends(get_db),
                 user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     return _onsite_call(lambda: onsite.mask(db, user, p, body.text))
+
+
+@router.post("/{code}/survey/onsite/lock")
+def onsite_lock(code: str, body: OnsiteLockIn, db: Session = Depends(get_db),
+                user: User = Depends(current_user)) -> dict:
+    """#1090 C11 访谈记录锁：取锁兼心跳；resume=离线自动保存后重新上线（以后上线者为准并提示合并）。"""
+    p = project_for_member(db, code, user)
+    return _onsite_call(lambda: onsite.lock(db, user, p, body.role, body.day, body.resume))
+
+
+@router.delete("/{code}/survey/onsite/lock", status_code=204)
+def onsite_unlock(code: str, role: str = Query(min_length=1, max_length=40), day: date = Query(),
+                  db: Session = Depends(get_db), user: User = Depends(current_user)) -> None:
+    p = project_for_member(db, code, user)
+    onsite.unlock(user, p, role, day)
 
 
 @router.post("/{code}/survey/onsite/finish", status_code=201)

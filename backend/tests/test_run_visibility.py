@@ -1,8 +1,7 @@
-"""四期 A29：Agent 运行情况按角色可见、统一收件箱（《平台规划刷新设计》2.2、3.2、4.1、第十一节第 7 条）。
+"""四期 A29：交付链运行按项目身份可见、统一收件箱（《平台规划刷新设计》2.2、3.2、4.1、第十一节第 7 条）。
 
-- 知识侧运行记录：知识管理员可看可重跑，咨询业务负责人只读，知识专家、顾问 403。
-- 项目侧：项目经理可重跑 / 暂停，项目成员只读（发起、取消 403），非成员 404；
-  咨询业务负责人跨项目只看运行状态元数据（步骤、失败类型），不看内容。
+- Agent 运行记录接口（/api/agent-activity/*）六期 #910 清单 5 已删除，任何角色 404。
+- 项目侧：项目经理可重跑 / 暂停，项目成员只读（发起、取消 403），非成员 404。
 - 我的任务：别人的卡隐藏；卡片统一格式；AI 超过预计 2 倍推“交付链延迟”卡给项目经理。
 """
 from __future__ import annotations
@@ -16,7 +15,7 @@ from sqlalchemy import select
 from app.core.db import SessionLocal, utcnow
 from app.core.permissions import CONSULTANT
 from app.main import app
-from app.models import AgentRun, Job, Project, User
+from app.models import AgentRun, Project, User
 from app.products import config
 from app.project import configs
 
@@ -49,61 +48,26 @@ def _active_run(code: str, minutes_ago: int, status: str = "running", error: str
         return run.id
 
 
-def _kb_job(status: str = "failed", kind: str = "kb.parse") -> int:
-    with SessionLocal() as db:
-        j = Job(kind=kind, payload='{"upload_id": 1}', status=status, last_error="ValueError：解析失败")
-        db.add(j)
-        db.commit()
-        return j.id
-
-
-def test_knowledge_runs_visible_by_role():
-    jid = _kb_job()
-    admin = logged_in_client(app, create_user(("knowledge_admin",)))
-    lead = logged_in_client(app, create_user(("project_lead",)))
-    expert = logged_in_client(app, create_user(("knowledge_expert",)))
-    consultant = logged_in_client(app, create_user((CONSULTANT,)))
-    try:
-        r = admin.get("/api/agent-activity/knowledge")
-        assert r.status_code == 200 and r.json()["can_manage"] is True
-        row = next(x for x in r.json()["jobs"] if x["id"] == jid)
-        assert row["status"] == "failed" and row["failure"] == "ValueError"
-        assert "payload" not in row and "upload_id" not in str(r.json())          # 不给载荷
-        r = lead.get("/api/agent-activity/knowledge")
-        assert r.status_code == 200 and r.json()["can_manage"] is False           # 只读
-        assert expert.get("/api/agent-activity/knowledge").status_code == 403     # 知识专家没有这个按键
-        assert consultant.get("/api/agent-activity/knowledge").status_code == 403
-        # 重跑：只有知识管理员；只能重跑知识侧失败的任务
-        assert lead.post(f"/api/agent-activity/knowledge/jobs/{jid}/retry").status_code == 403
-        assert expert.post(f"/api/agent-activity/knowledge/jobs/{jid}/retry").status_code == 403
-        r = admin.post(f"/api/agent-activity/knowledge/jobs/{jid}/retry")
-        assert r.status_code == 200 and r.json()["status"] == "queued"
-        assert admin.post(f"/api/agent-activity/knowledge/jobs/{jid}/retry").status_code == 409   # 已在排队
-        other = _kb_job(kind="project.parse")
-        assert admin.post(f"/api/agent-activity/knowledge/jobs/{other}/retry").status_code == 404
-    finally:
-        for c in (admin, lead, expert, consultant):
+def test_agent_activity_api_removed():
+    """六期 #910 清单 5：Agent 运行记录页已下线，/api/agent-activity/* 对任何角色都是 404。"""
+    for roles in (("knowledge_admin",), ("project_lead",), (CONSULTANT,)):
+        c = logged_in_client(app, create_user(roles))
+        try:
+            assert c.get("/api/agent-activity/knowledge").status_code == 404
+            assert c.post("/api/agent-activity/knowledge/jobs/1/retry").status_code == 404
+            assert c.get("/api/agent-activity/projects").status_code == 404
+        finally:
             c.close()
 
 
-def test_lead_sees_cross_project_run_metadata_only(proj):
+def test_lead_not_member_cannot_enter_project(proj):
     code, _, _ = proj
-    _active_run(code, 0, status="failed", error="ModelUnavailable：模型暂不可用")
     lead = logged_in_client(app, create_user(("project_lead",)))
-    consultant = logged_in_client(app, create_user((CONSULTANT,)))
     try:
-        r = lead.get("/api/agent-activity/projects")
-        assert r.status_code == 200
-        row = next(x for x in r.json() if x["project"] == code)
-        assert row["status"] == "failed" and row["failure"] == "ModelUnavailable" and row["step"]
-        assert set(row) == {"project", "status", "step", "step_name", "failure", "updated_at"}
-        assert consultant.get("/api/agent-activity/projects").status_code == 403
-        # 不是成员仍进不了项目
         assert lead.get(f"/api/projects/{code}/panorama").status_code == 404
         assert lead.get(f"/api/projects/{code}/runs").status_code == 404
     finally:
         lead.close()
-        consultant.close()
 
 
 def test_member_is_read_only_manager_can_rerun_and_pause(proj):

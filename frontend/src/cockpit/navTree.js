@@ -17,7 +17,12 @@ const LITE = [
 ];
 const DEEP = STD.map(([id, name, kids]) => [id, name, id === "n2" ? [...kids.slice(0, 2), ["n2-verify", "验证"], kids[2]] : kids]);
 DEEP.splice(4, 0, ["n3m", "月度例会", [["mm", "例会"]]]);
-export const NODES = { lite: LITE, std: STD, deep: DEEP };
+export const NODES = { lite: LITE, std: STD, standard: STD, deep: DEEP };   // 后端档位键 standard / deep（#1128）
+// 立项可选的咨询档位与对照条（#1128，总成 5.7 第 6 条：只说本档位做什么、不做什么；文案与 backend/app/project/depth.py 一致）
+export const DEPTHS = [
+  ["standard", "标准档", "现场访谈、中期汇报、方案评审、结项汇报；不做整改验证与月度例会"],
+  ["deep", "深度档", "证据充分 · 整改可落地：在标准档上加现场“验证”与“月度例会”"],
+];
 export const nodesOf = (depth) => NODES[depth] || STD;
 
 // 项目管理组（示意 54 v4）：左栏只两项——“交付管理”（一页四页签）+“交付设置”（另一页）
@@ -35,10 +40,10 @@ const ORD = { x: -1, ok: 0, g: 1, b: 2, y: 3, r: 4 };
 // 节点对应的关口（panorama.columns 次序：启动、调研、分析、设计、验收）；n0 立项在建项时就已完成
 const GATE = { n1: 0, n2: 1, n3: 2, n3m: 2, n4: 3, n5: 4 };
 // 驾驶舱待办的环节（cockpitTodos 的 seg）落到哪个子项
-const SEG_STEP = { requirements: "n1-meet", input: "n2-prep", analysis: "n3-facts", output: "n3-report" };
+const SEG_STEP = { input: "n2-prep", analysis: "n3-facts", output: "n3-report" };
 
-// 旧路由（四期交付链）→ 新路由段；旧链接（任务箱、通知里存的）照样能打开
-export const LEGACY = { kickoff: "n1-mat", requirements: "n1-meet", input: "n2-prep", analysis: "n3-facts", output: "docs", pm: "plan" };
+// 旧路由（四期交付链）→ 新路由段；旧链接（任务箱、通知里存的）照样能打开。需求页已删（issue 924），待确认的要求与变更单在 交付管理 › 变更
+export const LEGACY = { kickoff: "n1-mat", requirements: "change", input: "n2-prep", analysis: "n3-facts", output: "docs", pm: "plan" };
 
 // 子项关联的交付件（内部编号，只用来取状态，界面不显示；吸收 PR #929 A99 的节点状态推导）
 const STEP_DELIV = { "n1-mat": ["D1"], "n2-prep": ["D2"], "n3-facts": ["D3"], "n3-report": ["D4"], "n4-plan": ["D5", "D6", "D7"], "n5-slides": ["D8"] };

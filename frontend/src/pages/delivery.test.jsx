@@ -77,7 +77,7 @@ test("交付管理 › 变更：变更单与问题风险；› 交付件：交�
   expect(c.textContent).not.toMatch(/D1～D8/);
 });
 
-test("#1087：变更页内标题为变更登记册；异常处理页文案对齐 54-v4，不再指路收尾", async () => {
+test("工作项 1087：变更页内标题为变更登记册；异常处理页文案对齐 54-v4，不再指路收尾", async () => {
   base();
   let c = await MANAGE("/project/BANK-A/change");
   expect(c.querySelector("h1").textContent).toBe("变更登记册 · 安全运营中心建设");

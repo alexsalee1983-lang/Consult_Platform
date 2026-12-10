@@ -63,6 +63,27 @@ def latest_report(db: Session, upload_id: int) -> KbDeidReport | None:
                       .order_by(KbDeidReport.id.desc()).limit(1)).first()
 
 
+def reject_reasons(db: Session, upload_ids: list[int]) -> dict[int, str]:
+    """#1129 投料箱“退回加一句原因”：每份投料最近一份已退回报告的审核意见，只取第一句（≤60 字）。"""
+    if not upload_ids:
+        return {}
+    out: dict[int, str] = {}
+    for up_id, comment in db.execute(select(KbDeidReport.upload_id, KbDeidReport.comment)
+                                     .where(KbDeidReport.upload_id.in_(upload_ids), KbDeidReport.status == REJECTED)
+                                     .order_by(KbDeidReport.id.desc())).tuples():
+        if up_id is not None and up_id not in out:
+            out[up_id] = _first_sentence(comment or "")
+    return out
+
+
+def _first_sentence(text: str) -> str:
+    text = text.strip()
+    for i, ch in enumerate(text):
+        if ch in "。！？；\n":
+            return text[: i + (ch != "\n")].strip()[:60]
+    return text[:60]
+
+
 def run(db: Session, up: KbUpload, actor: str, extra_terms: list[deid.Term] | None = None) -> KbDeidReport:
     if up.status not in ("parsed", "deid_pending"):
         raise DeidFlowError(409, "当前状态不能做去标识")

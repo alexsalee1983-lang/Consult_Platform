@@ -69,9 +69,6 @@ PROTECTED = [
     ("PUT", "/api/expert-bench/profile"),
     ("GET", "/api/projects/BANK-A"),
     ("GET", "/api/projects/BANK-A/panorama"),
-    ("GET", "/api/agent-activity/knowledge"),
-    ("POST", "/api/agent-activity/knowledge/jobs/1/retry"),
-    ("GET", "/api/agent-activity/projects"),
     ("POST", "/api/projects"),
     ("GET", "/api/catalog/products"),
     ("GET", "/api/confirmations"),
@@ -166,6 +163,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/survey/onsite/today"),
     ("POST", "/api/projects/BANK-A/survey/onsite/mask"),
     ("POST", "/api/projects/BANK-A/survey/onsite/finish"),
+    ("POST", "/api/projects/BANK-A/survey/onsite/lock"),                # 六期 #1090 C11 访谈记录锁
+    ("DELETE", "/api/projects/BANK-A/survey/onsite/lock?role=x&day=2027-03-08"),
     ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
     ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
     ("GET", "/api/projects/BANK-A/survey/d2/pack"),         # 五期 A59
@@ -198,6 +197,11 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kb-line"),
     ("GET", "/api/projects/BANK-A/kb-precheck"),
     ("POST", "/api/projects/BANK-A/kb-precheck/fill"),
+    ("POST", "/api/projects/BANK-A/kb-precheck/decide"),           # #1128 知识取舍：业务负责人决定、项目经理补充意见
+    ("POST", "/api/projects/BANK-A/kb-precheck/note"),
+    ("GET", "/api/kb-tradeoffs"),
+    ("GET", "/api/projects/BANK-A/depth"),                         # #1128 咨询档位与改档
+    ("POST", "/api/projects/BANK-A/depth"),
     ("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable"),
     ("GET", "/api/projects/BANK-A/deliverables/D7/sections/1/kb-slots"),                # 六期 B48①
     ("POST", "/api/projects/BANK-A/deliverables/D7/sections/1/kb-slots/S1/gap"),
@@ -208,11 +212,6 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D1/form"),
     ("POST", "/api/projects/BANK-A/deliverables/D1/form/import"),   # 四期 A28②
     ("GET", "/api/projects/BANK-A/deliverables/D1/form/import"),
-    ("POST", "/api/projects/BANK-A/contract/check"),   # 四期 A40
-    ("POST", "/api/projects/BANK-A/contract/clarifications.docx"),
-    ("POST", "/api/projects/BANK-A/contract/answers"),
-    ("POST", "/api/projects/BANK-A/contract/minutes"),
-    ("GET", "/api/projects/BANK-A/contract/minutes"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/form"),      # 路由覆盖检查按 {dcode}=D4 具体化
     ("POST", "/api/projects/BANK-A/deliverables/D4/form"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/form/import"),
@@ -286,6 +285,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/customizations/1/withdraw"),
     ("GET", "/api/projects/BANK-A/change-orders"),             # 五期 A73 需求页：变更单、决定记录、修订指令
     ("POST", "/api/projects/BANK-A/change-orders/1/decide"),
+    ("POST", "/api/projects/BANK-A/change-orders"),                 # 六期 A125 变更登记册：记为变更、变更单导出
+    ("GET", "/api/projects/BANK-A/change-orders/1/export.docx"),
     ("GET", "/api/projects/BANK-A/d3/client-confirm"),          # 六期 A111 D3 事实清单客户确认
     ("GET", "/api/projects/BANK-A/d3/client-confirm/export.xlsx"),
     ("POST", "/api/projects/BANK-A/d3/client-confirm/import"),
@@ -299,6 +300,11 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
     ("POST", "/api/projects/BANK-A/meetings/1/confirm"),
+    ("GET", "/api/projects/BANK-A/meetings/1/offline"),             # 六期 A130 会后离线确认表、驻场日报
+    ("GET", "/api/projects/BANK-A/meetings/1/offline.xlsx"),
+    ("POST", "/api/projects/BANK-A/meetings/1/offline/import"),
+    ("POST", "/api/projects/BANK-A/meetings/1/offline/apply"),
+    ("GET", "/api/projects/BANK-A/onsite/daily"),
     ("GET", "/api/projects/BANK-A/d4/workpage"),               # 六期 A113 D4 工作页与中期汇报
     ("GET", "/api/projects/BANK-A/d4/midterm.pptx"),
     ("GET", "/api/projects/BANK-A/d4/midterm-return"),
@@ -311,6 +317,12 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/plan/roadmap"),
     ("GET", "/api/projects/BANK-A/plan/export.docx"),
     ("GET", "/api/projects/BANK-A/plan/review.pptx"),
+    ("GET", "/api/projects/BANK-A/plan/review-return"),         # 六期 A117 方案评审回流
+    ("POST", "/api/projects/BANK-A/plan/review-return"),
+    ("POST", "/api/projects/BANK-A/plan/review-return/opinions"),
+    ("POST", "/api/projects/BANK-A/plan/review-return/items/1"),
+    ("GET", "/api/projects/BANK-A/plan/review-return/preview"),
+    ("POST", "/api/projects/BANK-A/plan/review-return/confirm"),
     ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
     ("POST", "/api/projects/BANK-A/closing-report/draft"),
     ("POST", "/api/projects/BANK-A/closing-report/write"),

@@ -34,7 +34,7 @@ def people():
 def _source(people, *, approve: bool, kind: str = "厂商资料") -> str:
     with SessionLocal() as db:
         src = source_registry.create(db, _user(people["admin"]), name="测试友商白皮书", authority_kind=kind,
-                                     url=f"https://vendor.example.com/{uuid.uuid4().hex}", license=LICENSE)
+                                     url=f"https://vendor.example.com/ref-{uuid.uuid4().hex[:8]}", license=LICENSE)
         if approve:
             source_registry.transition(db, _user(people["admin"]), src.code, "trial")
             source_registry.transition(db, _user(people["admin2"]), src.code, "active")

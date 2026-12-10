@@ -49,6 +49,7 @@ from .export import STATUS_NAMES, TZ, ExportError, _xml_safe
 from .node_names import file_label
 
 LAST = PHASES.index("验收")
+DESIGN = PHASES.index("设计")
 STAGE_ALIAS = {"落地辅导": "汇报"}
 REPORT_PHASES = ("启动", "分析", "验收")
 TRIGGER = "stage_exit"
@@ -112,6 +113,8 @@ def target(db: Session, p: Project, groups: dict[int, list[Deliverable]] | None 
             break
         if k == 1 and phase2_exit_missing(db, p):    # 六期 A111：调研 → 分析要 D3 事实清单客户确认全部闭环
             break
+        if k == DESIGN and design_exit_missing(db, p):   # 六期 A117：设计 → 验收要方案评审回流闭环、定稿签字
+            break
         k += 1
     return max(k, p.phase)
 
@@ -134,6 +137,13 @@ def phase2_exit_missing(db: Session, p: Project) -> list[str]:
     if not p.intake and not d3_confirm.rounds(db, p):
         return []
     return d3_confirm.missing(db, p)
+
+
+def design_exit_missing(db: Session, p: Project) -> list[str]:
+    """设计段退出除签署外还差的事（六期 A117）：方案评审回流未确认、Agent 回改未结束、方案与制度未定稿签字。
+    新流程项目（有 D5 / D7）或开过方案评审回流的项目才查。"""
+    from . import plan_review
+    return plan_review.missing(db, p) if plan_review.applies(db, p) else []
 
 
 def scan(db: Session, project: Project | None = None) -> list[str]:

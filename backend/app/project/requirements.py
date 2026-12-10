@@ -9,12 +9,20 @@
 - 修订指令（只读汇总）：签署人退回（SignOff return，之后重新提交或签署即关闭）、客户意见卡、上游变更（章标“需更新”）、
   顾问对话改稿建议卡，四路一张清单；勘误卡（已签署件引用条目下线）按“上游变更”归类，带来源卡编号。
 - 结项核对（closeout.checklist 调 closeout_blockers）：未处理的变更单（待确认、待补充协议）与未落实的修订指令未清不能结项。
+- 六期 A125 变更登记册（#1091，迁移 0092）：变更单表即全项目唯一的变更登记册（BG-编号）。任意页“记为变更”由项目成员登记
+  （register：类型、来源页、人日 / 工期影响、是否超合同），项目经理三选一判定：clarify 范围内澄清（只记录）/
+  adjust 范围内调整（直接生效；超合同的不能选）/ formal 正式变更（出变更单 CO-编号交客户签认，签回 agreement_signed 后
+  生效、范围基线升版）。范围类（scope / extra / deliverable）生效时转定制项，人员、时间、人日类只记计划影响。
+  summary 给登记册页：各状态计数、已生效与待定人日、当前基线版本、累计人日线与一句结论、本周新增（周报取用）。
+  变更单 Word（export_docx）只在判为正式变更后出，导出记审计（版本、大小、哈希）即外发登记。
 审计只记编号、状态、计数和长度，不记需求、意见原文。
 """
 from __future__ import annotations
 
+import hashlib
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from io import BytesIO
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,11 +34,18 @@ from ..models import ChangeOrder, Confirmation, Customization, Deliverable, Proj
 from ..services import guard
 from . import comments, confirmations, customizations, loops
 
-STATUS_NAMES = {"draft": "待项目经理确认", "agreement": "已确认，待补充协议", "effective": "已转定制项",
-                "rejected": "未通过"}
+STATUS_NAMES = {"draft": "待项目经理确认", "agreement": "已确认，待补充协议", "effective": "已生效",
+                "rejected": "未通过", "recorded": "已记录（范围内澄清）"}
 OPEN = ("draft", "agreement")
-DECISIONS = ("confirm", "agreement_signed", "reject")
+DECISIONS = ("confirm", "agreement_signed", "reject", "clarify", "adjust", "formal")
 MAX_COMMENT = 500
+# 六期 A125 变更登记册
+KINDS = {"scope": "范围", "extra": "客户额外需求", "deliverable": "交付件", "days": "人日", "time": "时间",
+         "staff": "人员"}
+CUSTOMIZE_KINDS = ("scope", "extra", "deliverable")   # 生效时转定制项；其余只动计划
+VERDICTS = {"clarify": "范围内澄清", "adjust": "范围内调整", "formal": "正式变更"}
+REGISTER_SOURCE = "记为变更"
+MAX_REQUEST, MAX_ORIGIN, MAX_DAYS, MAX_WEEKS = 500, 64, 999.0, 52
 ROUTES = {"return": "签署人退回", "feedback": "客户意见", "upstream": "上游变更", "chat": "顾问对话"}
 
 
@@ -76,7 +91,8 @@ def _is_manager(db: Session, project: Project, user: User) -> bool:
     return m is not None and m.project_role == PROJECT_MANAGER
 
 
-DECIDE_STATES = {"confirm": ("draft",), "agreement_signed": ("agreement",), "reject": OPEN}
+DECIDE_STATES = {"confirm": ("draft",), "clarify": ("draft",), "adjust": ("draft",), "formal": ("draft",),
+                 "agreement_signed": ("agreement",), "reject": OPEN}
 NOT_MANAGER = "变更单只有本项目项目经理能确认"
 
 
@@ -102,11 +118,68 @@ def _to_customization(db: Session, user: User, project: Project, o: ChangeOrder)
     return item
 
 
+def register(db: Session, user: User, project: Project, request: str, kind: str, origin: str = "",
+             days: float | None = None, weeks: int | None = None, affects: list[str] | None = None,
+             commercial: bool = False) -> ChangeOrder:
+    """任意页“记为变更”：项目成员登记一条，待项目经理判定。同一内容未处理的不重复登记，返回已有的。"""
+    action = "change_order.create"
+    request, origin, affects = (request or "").strip(), (origin or "").strip(), list(affects or [])
+    if not request or len(request) > MAX_REQUEST:
+        raise RequirementError(422, f"变更内容必填，不超过 {MAX_REQUEST} 字")
+    if kind not in KINDS:
+        raise RequirementError(422, "类型只能是" + "、".join(KINDS.values()))
+    if len(origin) > MAX_ORIGIN:
+        raise RequirementError(422, f"来源不超过 {MAX_ORIGIN} 字")
+    if days is not None and abs(days) > MAX_DAYS:
+        raise RequirementError(422, f"人日影响在 ±{MAX_DAYS:g} 以内")
+    if weeks is not None and not 0 <= weeks <= MAX_WEEKS:
+        raise RequirementError(422, f"工期影响在 0～{MAX_WEEKS} 周")
+    codes = {d.code for d in project.deliverables}
+    if unknown := sorted(set(affects) - codes):
+        raise RequirementError(422, "本项目没有交付件 " + "、".join(unknown))
+    if guard.check(f"{request}\n{origin}").blocked:
+        audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
+                     reason="guard", length=len(request))
+        db.commit()
+        raise RequirementError(422, "内容命中机密级检测，没有登记")
+    row = db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == project.id, ChangeOrder.request == request,
+                                               ChangeOrder.status.in_(OPEN))).first()
+    if row is None:
+        row = ChangeOrder(project_id=project.id, request=request, affects=affects, weeks=weeks, commercial=commercial,
+                          source=REGISTER_SOURCE, status="draft", created_by=user.username, kind=kind, origin=origin,
+                          days=days, verdict="")
+        db.add(row)
+        db.flush()
+        audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                     change_order=row.id, kind=kind, days=days, weeks=weeks, affects=affects, commercial=commercial,
+                     length=len(request), origin_length=len(origin))
+        db.commit()
+        db.refresh(row)
+    return row
+
+
+def baseline(db: Session, project: Project) -> int:
+    """当前范围基线版本：v1 起，每张签回生效的正式变更单升一版。"""
+    return max([1, *(b for b in db.scalars(select(ChangeOrder.baseline).where(
+        ChangeOrder.project_id == project.id, ChangeOrder.baseline.is_not(None))) if b)])
+
+
+def _apply(db: Session, user: User, project: Project, o: ChangeOrder) -> None:
+    """生效：范围类转定制项；带工期周数的累加总周数（A81）；正式变更签回升基线。"""
+    if o.kind in CUSTOMIZE_KINDS:
+        o.customization_id = _to_customization(db, user, project, o).id
+    if o.verdict == "formal":
+        o.baseline = baseline(db, project) + 1
+    o.status = "effective"
+    if o.weeks:                                      # 五期 A81：加了工期的变更生效，累加总周数并按 D1 回写计划
+        project.total_weeks = (project.total_weeks or 0) + o.weeks
+
+
 def decide(db: Session, user: User, project: Project, o: ChangeOrder, decision: str, comment: str = "") -> ChangeOrder:
     action = "change_order.decide"
     comment = (comment or "").strip()
     if decision not in DECISIONS:
-        raise RequirementError(422, "处理方式只能是确认、补充协议已签或不通过")
+        raise RequirementError(422, "处理方式只能是范围内澄清、范围内调整、正式变更、确认、补充协议已签或不通过")
     if len(comment) > MAX_COMMENT:
         raise RequirementError(422, f"意见不超过 {MAX_COMMENT} 字")
     if why := decide_blocked(db, project, user):
@@ -116,25 +189,29 @@ def decide(db: Session, user: User, project: Project, o: ChangeOrder, decision: 
         raise RequirementError(403, why)
     if o.status not in DECIDE_STATES[decision]:
         raise RequirementError(409, f"这张变更单{STATUS_NAMES[o.status]}，不能这样处理")
+    if decision == "adjust" and o.commercial:
+        raise RequirementError(409, "超出合同的变更只能判为正式变更，由客户签认变更单")
     if comment and guard.check(comment).blocked:
         audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
                      change_order=o.id, reason="guard")
         db.commit()
         raise RequirementError(422, "意见命中机密级检测，没有保存")
+    if decision == "confirm":                        # 五期 A73 入口：超合同 = 正式变更，否则 = 范围内调整
+        decision = "formal" if o.commercial else "adjust"
     if decision == "reject":
         o.status = "rejected"
-    elif decision == "confirm" and o.commercial:
-        o.status = "agreement"
-    else:
-        o.customization_id = _to_customization(db, user, project, o).id
-        o.status = "effective"
-        if o.weeks:                                  # 五期 A81：加了工期的变更生效，累加总周数并按 D1 回写计划
-            project.total_weeks = (project.total_weeks or 0) + o.weeks
+    elif decision == "clarify":
+        o.status, o.verdict = "recorded", "clarify"
+    elif decision == "formal":
+        o.status, o.verdict = "agreement", "formal"
+    else:                                            # adjust / agreement_signed
+        o.verdict = o.verdict or ("formal" if decision == "agreement_signed" else "adjust")
+        _apply(db, user, project, o)
     o.comment = comment or o.comment
     o.decided_by, o.decided_at = user.username, utcnow()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  change_order=o.id, decision=decision, status=o.status, customization=o.customization_id,
-                 comment_length=len(comment))
+                 verdict=o.verdict, baseline=o.baseline, comment_length=len(comment))
     db.commit()
     if o.status == "effective" and o.weeks:
         from . import stages                         # stages 依赖链长，延迟导入
@@ -144,10 +221,69 @@ def decide(db: Session, user: User, project: Project, o: ChangeOrder, decision: 
 
 
 def change_order_out(o: ChangeOrder) -> dict:
-    return {"id": o.id, "code": f"CO-{o.id}", "request": o.request, "affects": o.affects, "weeks": o.weeks,
+    return {"id": o.id, "code": f"CO-{o.id}", "reg_code": f"BG-{o.id:02d}", "request": o.request,
+            "affects": o.affects, "weeks": o.weeks,
             "commercial": o.commercial, "source": o.source, "status": o.status, "status_name": STATUS_NAMES[o.status],
             "comment": o.comment, "customization_id": o.customization_id, "created_by": o.created_by,
-            "created_at": o.created_at, "decided_by": o.decided_by, "decided_at": o.decided_at}
+            "created_at": o.created_at, "decided_by": o.decided_by, "decided_at": o.decided_at,
+            "kind": o.kind, "kind_name": KINDS.get(o.kind, o.kind), "origin": o.origin, "days": o.days,
+            "verdict": o.verdict, "verdict_name": VERDICTS.get(o.verdict, ""), "baseline": o.baseline}
+
+
+def _num(x: float) -> float | int:
+    return int(x) if float(x).is_integer() else round(x, 1)
+
+
+def summary(db: Session, project: Project, today: date | None = None) -> dict:
+    """登记册页头：计数、人日、基线版本、累计人日线（已生效，按生效时间）与一句结论、本周新增（周报取用）。"""
+    today = today or date.today()
+    rows = list(db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == project.id).order_by(ChangeOrder.id)))
+    eff = sorted((r for r in rows if r.status == "effective"), key=lambda r: (r.decided_at or r.created_at, r.id))
+    series, cum = [], 0.0
+    for r in eff:
+        cum += r.days or 0
+        series.append({"reg_code": f"BG-{r.id:02d}", "date": (r.decided_at or r.created_at).date().isoformat(),
+                       "days": _num(r.days or 0), "cum": _num(cum)})
+    pending = sum(r.days or 0 for r in rows if r.status in OPEN)
+    mon = today - timedelta(days=today.weekday())
+    base = baseline(db, project)
+    counts = {k: sum(1 for r in rows if r.status == k) for k in STATUS_NAMES}
+    text = f"已生效变更累计 {_num(cum):+g} 人日，范围基线 v{base}"
+    if counts["draft"] or counts["agreement"]:
+        text += f"；{counts['draft']} 条待判定、{counts['agreement']} 条待客户签认（{_num(pending):+g} 人日）"
+    return {"counts": counts, "days_effective": _num(cum), "days_pending": _num(pending),
+            "weeks_effective": sum(r.weeks or 0 for r in eff), "baseline": base, "series": series,
+            "week_new": sum(1 for r in rows if r.created_at.date() >= mon), "conclusion": text}
+
+
+def export_docx(db: Session, project: Project, o: ChangeOrder) -> bytes:
+    """变更单 Word（交客户签认）：只在判为正式变更后出；签回后由项目经理点“补充协议已签”生效。"""
+    from docx import Document                        # 只在导出时用
+
+    if o.verdict != "formal" or o.status not in ("agreement", "effective"):
+        raise RequirementError(409, "判为正式变更后才出变更单")
+    cur = o.baseline - 1 if o.baseline else baseline(db, project)
+    doc = Document()
+    doc.add_heading(f"变更单 CO-{o.id}", level=1)
+    doc.add_paragraph(f"项目：{project.code}　登记编号：BG-{o.id:02d}　类型：{KINDS.get(o.kind, o.kind)}")
+    rows = [("变更内容", o.request), ("来源", o.origin or o.source),
+            ("人日影响", "—" if o.days is None else f"{_num(o.days):+g} 人日"),
+            ("工期影响", f"+{o.weeks} 周" if o.weeks else "不变"),
+            ("影响的交付件", "、".join(o.affects or []) or "无"),
+            ("范围基线", f"v{cur} → v{cur + 1}（客户签认后生效）"),
+            ("项目经理意见", o.comment or "—")]
+    t = doc.add_table(rows=len(rows), cols=2)
+    for i, (k, v) in enumerate(rows):
+        t.cell(i, 0).text, t.cell(i, 1).text = k, v
+    doc.add_paragraph("客户签认：＿＿＿＿＿＿＿＿　日期：＿＿＿＿＿＿")
+    doc.add_paragraph("项目经理：＿＿＿＿＿＿＿＿　日期：＿＿＿＿＿＿")
+    buf = BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def delete_for_project(db: Session, project_id: int) -> int:
@@ -157,7 +293,7 @@ def delete_for_project(db: Session, project_id: int) -> int:
 
 # ---- 决定记录 ----
 
-_NOT_DECISIONS = (*loops.PLATFORM_KINDS, confirmations.FEEDBACK_KIND, comments.SUGGEST_KIND)
+_NOT_DECISIONS = (*loops.PLATFORM_KINDS, confirmations.FEEDBACK_KIND, comments.SUGGEST_KIND, comments.OFFLINE_KIND)
 
 
 def decisions(db: Session, project: Project) -> list[dict]:

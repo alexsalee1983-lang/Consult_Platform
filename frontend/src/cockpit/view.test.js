@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as view from "./view.js";
-import { cockpitTodos, custCounts, deskCounts, gates, groupSign, inputCounts, mine, outputCounts, pmGates, remaining, segTodos, stuckOn, todos } from "./view.js";
+import { cockpitTodos, deskCounts, gates, groupSign, inputCounts, mine, outputCounts, pmGates, remaining, segTodos, stuckOn, todos } from "./view.js";
 
 const P = {
   open_confirmations: 2,
@@ -78,7 +78,6 @@ test("五期 A75 驾驶舱待办同源：全景总数 = 四个环节之和；判
   assert.equal(all.find((t) => t.title === "范围待定").target, "/project/BANK-A/n3-facts");
   assert.deepEqual(["input", "requirements", "analysis", "output"].map((s) => segTodos(all, s).length), [0, 1, 3, 1]);
   assert.deepEqual(deskCounts(desk), { pend: 3, ok: 1, upd: 0, fz: 1 });
-  assert.deepEqual(custCounts(cust, { D4: [2, 3] }), { pend: 1, ok: 1, upd: 2, fz: 1 });
   assert.deepEqual(outputCounts(P), { pend: 2, ok: 0, upd: 0, fz: 1 });
   assert.deepEqual(inputCounts([{ st: "done" }, { st: "doing" }, { st: "todo" }], { st: "done" }), { pend: 1, ok: 2, upd: 0, fz: 0 });
 });
@@ -90,10 +89,9 @@ test("五期 A75 需求页待办接 A73：待项目经理确认的变更单、�
   const all = cockpitTodos({ pano: PANO, cust: [], orders, revs, base: "/project/BANK-A" });
   const req = segTodos(all, "requirements");
   assert.deepEqual(req.map((t) => [t.card_type, t.title]), [["变更单", "CO-7 加做一次复测"], ["签署人退回", "D4 第 2 章结论太满"]]);
-  assert.equal(req[0].target, "/project/BANK-A/n1-meet#stage-classify");
+  assert.equal(req[0].target, "/project/BANK-A/change");   // 需求页已删（issue 924）：变更单在 交付管理 › 变更 办
   assert.equal(req[1].target, "/project/BANK-A/deliverables/D4");
   assert.deepEqual(["input", "requirements", "analysis", "output"].map((s) => segTodos(all, s).length), [0, 2, 1, 1]);
-  assert.deepEqual(custCounts([], {}, orders, revs), { pend: 1, ok: 1, upd: 1, fz: 0 });
 });
 
 test("A76 同关口两份及以上待签署合成一行，件数不变", () => {

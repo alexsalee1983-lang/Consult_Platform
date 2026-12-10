@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 
-const TONE = { review: "c-n", expert: "c-a", client: "c-r" };
+const TONE = { review: "c-n", expert: "c-a", client: "c-r", offline: "c-a" };   // offline：#1090 C11 离线删引用
 const STATUS = { adopted: "已采纳", declined: "不采纳" };
 
 function groups(items, seq) {

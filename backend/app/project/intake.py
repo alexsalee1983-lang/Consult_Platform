@@ -67,6 +67,9 @@ FIELDS: list[tuple[str, str, str]] = [
     ("period", "周期", "关口日期、进度预测"),
     ("milestones", "里程碑", "关口日期"),
     ("payments", "付款节点", "进度预测"),
+    ("amount", "合同金额", "报价估算对照"),                      # #1090 C10
+    ("consult_tier", "咨询档位", "问卷颗粒度、访谈场次、报价估算"),   # 轻量 / 标准 / 深度，项目经理定
+    ("scale", "规模", "报价估算规模系数（机构、系统、受访部门数）"),
     ("tier", "数据处理档位", "立项设置"),
     ("retention", "保留期", "删除计划"),
     ("experience", "是否参与经验积累", "结项复盘入口"),
@@ -324,7 +327,26 @@ def overview(db: Session, p: Project) -> dict:
         "early_start": early_start(db, p), "promise": promise(db, p),
         # 六期 A100：交付件逐条、“请您确认”A 类存疑、初版主计划（按最新草稿或已核对卡现算）
         **contract_plan.outputs(db, p, next((c for c in all_cards if c.status in ("draft", "checked")), None)),
+        "quote": _quote(db, p, all_cards[0] if all_cards else None),
     }
+
+
+def _quote(db: Session, p: Project, card: ContractCard | None) -> dict | None:
+    """#1090 C10：报价估算（只作对照）；产品配置 quote: 覆盖试行数值。"""
+    from ..products import config
+    from . import configs, quote
+
+    if card is None:
+        return None
+    try:
+        override = config.product(configs.product(db, p)).raw.get("quote")
+    except config.CatalogError:
+        override = None
+    fields = dict(card.fields or {})
+    if not quote.parse_tier(quote._value(fields, "consult_tier")):     # #1128 要点卡没写档位时按立项选的档位估算
+        from . import depth
+        fields["consult_tier"] = depth.get(db, p)
+    return quote.estimate(fields, override if isinstance(override, dict) else None)
 
 
 def ledger_view(db: Session, p: Project) -> dict:
@@ -758,8 +780,9 @@ def signback_reminders(db: Session, project_ids: set[int], today: date | None = 
     """未签回且承诺日期在一天内或已过的项目（我的任务提醒卡用）。"""
     today = today or date.today()
     out: list[tuple[Project, date]] = []
+    projects = {p.id: p for p in db.scalars(select(Project).where(Project.id.in_(project_ids)))}   # #1115：一次取齐
     for pid in project_ids:
-        p = db.get(Project, pid)
+        p = projects.get(pid)
         if p is None or not p.intake or p.deleted_at is not None:
             continue
         pr = promise(db, p, today)

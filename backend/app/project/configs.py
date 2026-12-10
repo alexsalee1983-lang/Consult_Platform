@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.permissions import BUSINESS_ROLES, roles_of
 from ..models import Deliverable, Project, ProjectConfig, ProjectMember, User
-from ..products import config
+from ..products import config, readiness
 
 PROJECT_CODE = re.compile(r"^[A-Z]{2,8}-[A-Z0-9]{1,6}$")
 TIERS = {"standard": "标准档", "strict": "严格档"}
@@ -36,8 +36,25 @@ class CreateError(ValueError):
         self.status = status
 
 
+DEPTHS = ("standard", "deep")   # 六期 #1128 咨询档位，名称与对照条见 app/project/depth.py
+_CACHE = "project_configs"   # prefetch() 放进 db.info 的快照行（快照立项后不变，同一请求会话内可复用）
+
+
 def _row(db: Session, project: Project) -> ProjectConfig | None:
+    cache = db.info.get(_CACHE, {})
+    if project.id in cache:
+        return cache[project.id]
     return db.scalar(select(ProjectConfig).where(ProjectConfig.project_id == project.id))
+
+
+def prefetch(db: Session, project_ids: list[int]) -> None:
+    """六期 #1115：列表接口一次取齐各项目的快照行，免得逐项目查（N+1）。"""
+    cache = db.info.setdefault(_CACHE, {})
+    todo = [i for i in set(project_ids) if i not in cache]
+    if todo:
+        cache.update(dict.fromkeys(todo))           # 没有快照行的（一期项目、测试数据）也记下，不再逐个查
+        for row in db.scalars(select(ProjectConfig).where(ProjectConfig.project_id.in_(todo))):
+            cache[row.project_id] = row
 
 
 def _store(db: Session, project: Project, snap: dict[str, Any], by: str) -> ProjectConfig:
@@ -46,6 +63,7 @@ def _store(db: Session, project: Project, snap: dict[str, Any], by: str) -> Proj
                         module_versions={m["code"]: m["version"] for m in snap["modules"]}, snapshot=snap,
                         created_by=by)
     db.add(row)
+    db.info.get(_CACHE, {}).pop(project.id, None)
     return row
 
 
@@ -94,17 +112,20 @@ def info(db: Session, project: Project) -> dict[str, Any]:
     try:
         snap = snapshot(db, project)
     except config.CatalogError:
-        return {"product": "", "product_name": "", "modules": [], "product_version": "", "expert_pending": []}
+        return {"product": "", "product_name": "", "modules": [], "product_version": "", "expert_pending": [],
+                "depth": "standard"}
     return {"product": snap["product"], "product_name": snap["product_name"],
             "modules": [{"code": m["code"], "name": m["name"]} for m in snap["modules"]],
             "product_version": snap["product_version"],
-            "expert_pending": list(snap.get("expert_pending", []))}     # 公开方法版待专家复核的产品、模块代号
+            "expert_pending": list(snap.get("expert_pending", [])),     # 公开方法版待专家复核的产品、模块代号
+            "depth": snap.get("depth") if snap.get("depth") in DEPTHS else "standard"}   # 六期 #1128 咨询档位
 
 
 def options() -> list[dict[str, Any]]:
     """立项可选的产品和模块（配置有问题时不能立项，返回空）。
 
-    草稿产品也列出、ready=false，界面灰显“筹备中”，不带模块，立项仍只收 ready 的。"""
+    草稿产品也列出、ready=false，界面灰显“筹备中”，不带模块，立项仍只收 ready 的。
+    六期 A19：每个产品带就绪自检 readiness（规则与阈值 › 产品与模块配置的“就绪”列）。"""
     cat = config.catalog()
     if cat.problems:
         return []
@@ -115,19 +136,23 @@ def options() -> list[dict[str, Any]]:
         out.append({"code": p.code, "name": p.name, "version": p.version, "ready": ready,
                     "expert_review": p.expert_review,
                     "deliverables": [{"code": d.code, "title": d.title} for d in p.deliverables],
-                    "modules": [{"code": m.code, "name": m.name, "expert_review": m.expert_review} for m in mods]})
+                    "modules": [{"code": m.code, "name": m.name, "expert_review": m.expert_review} for m in mods],
+                    "readiness": readiness.summary(readiness.check(p, problems=cat.problems))})
     return out
 
 
 def create(db: Session, *, actor: str, code: str, tier: str, manager: User | None, product: str,
            modules: list[str] | tuple[str, ...] = (), industry: str = "", weeks: int = 12,
-           service: str = "", org_type: str = "", intake: bool = False, early_start: bool = False) -> Project:
+           service: str = "", org_type: str = "", intake: bool = False, early_start: bool = False,
+           depth: str = "standard") -> Project:
     """立项。成功时已提交；失败抛 CreateError，不写库。"""
     code = code.strip().upper()
     if not PROJECT_CODE.match(code):
         raise CreateError(422, "项目代号格式为“字母-字母或数字”，如 BANK-D、GRID-B2；只用客户代号，不写客户真实名称")
     if tier not in TIERS:
         raise CreateError(422, "必须定档：standard 标准档或 strict 严格档")
+    if depth not in DEPTHS:                         # 六期 #1128 咨询档位（工序树、报价估算），与数据保护档 tier 无关
+        raise CreateError(422, "咨询档位只能选：standard（标准档）或 deep（深度档）")
     if not 1 <= weeks <= 104:
         raise CreateError(422, "计划周数应在 1～104 之间")
     org_type = (org_type or "").strip()
@@ -141,6 +166,7 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
         snap = config.compose_codes(product.strip().upper(), [m.strip().upper() for m in modules], industry)
     except config.CatalogError as e:
         raise CreateError(422, f"不能按这个产品立项：{e}") from e
+    snap = {**snap, "depth": depth}
     p = Project(code=code, service=(service.strip() or snap["product_name"])[:64], industry=industry.strip()[:32],
                 tier=tier, total_weeks=weeks, org_type=org_type)
     if intake or early_start:                       # 四期 A32 新立项流程：授权台账生效，经验积累默认未同意
@@ -157,6 +183,6 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
     audit.record(db, actor=actor, action="project.create", result="allowed", project_code=code, tier=tier,
                  manager=manager.username, product=snap["product"], modules=[m["code"] for m in snap["modules"]],
                  version=snap["product_version"], org_type=org_type or None, intake=p.intake or None,
-                 early_start=bool(p.early_start_on) or None,
+                 early_start=bool(p.early_start_on) or None, depth=depth,
                  industry_pack=(snap.get("industry") or {}).get("code"))
     return p

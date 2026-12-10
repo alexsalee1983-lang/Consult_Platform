@@ -43,14 +43,14 @@ from dataclasses import dataclass, field, replace
 from typing import TypeVar
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core import audit
 from ..core.config import get_settings
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, SYS_ADMIN, roles_of
 from ..kb import review as rv
-from ..models import (Confirmation, Deliverable, DeliverableSection, Project, ProjectDeletion, ProjectMember,
+from ..models import (AgentRun, Confirmation, Deliverable, DeliverableSection, Project, ProjectDeletion, ProjectMember,
                       SectionVersion, TaskReturn, User)
 from ..models.kb import KbItem, KbUpload, KbVersion
 from ..models.survey import SelfEvalPack
@@ -74,6 +74,7 @@ KINDS: dict[str, str] = {
     "run_delay": "交付链延迟",
     "incident_contain": "质量事件遏制超时",              # 六期 A143：P1 4 小时、P2 1 个工作日内没遏制，给咨询业务负责人
     "early_start": "先行启动确认",                     # 六期 F2（LD5）：合同未签先行启动，待部门负责人确认（app/project/intake.py）
+    "kb_tradeoff": "知识取舍",                         # #1128：是否等补齐，给咨询业务负责人、抄送项目经理（app/project/depth.py）
     "kb_gap": "知识缺口",                               # 五期 B45：萃取题、征集卡（app/kb/gap_plan.py）
     "kb_alarm": "入库报警",                             # 四期 B41⑥：采集回传入库数为 0 或正文率低（app/kb/gap_loop.py）
     "extraction": "补经验：回答与认可",               # 六期 F2（EX7）卡名与页标题一致；#696：F4 萃取题、B46 静默萃取候选做法（app/project/extraction_trigger.py）
@@ -97,14 +98,14 @@ KINDS: dict[str, str] = {
     "audit_chain": "审计哈希链校验失败",                # 六期 A152：给咨询业务负责人（审计员没有“我的任务”）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
-ACTION = {"confirmation": "去确认", "early_start": "去确认", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
+ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff": "去决定", "deliverable_review": "去签署", "kb_content": "去审核", "kb_compliance": "去审核",
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答"}
-MINUTES = {"confirmation": 2, "early_start": 2, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
+MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3, "gateway_queue": 5, "audit_chain": 10,
@@ -141,7 +142,7 @@ KB_FIELDS = (("ref_document", "依据文件"), ("ref_version", "版本"), ("ref_
 # 项目卡与知识卡同一个排序值 = 紧迫度（score）÷ 预估工时（MINUTES 折小时，工时参数暂不调）
 LAYERS = {"today": "今天必须", "week": "本周", "wait": "可以等"}
 GROUPS = {"sign": "签署与确认", "approve": "审批与认可", "exception": "例外与处置", "material": "补资料"}
-GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "sign", "early_start": "sign",
+GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "deletion": "sign", "early_start": "sign", "kb_tradeoff": "sign",
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "source_confirm": "approve", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
@@ -834,6 +835,17 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               link=f"/portfolio?focus=early:{x['code']}", impact=1.0 + bool(x["overdue"]),
                               urgent=True, late=bool(x["overdue"]), situation="合同未签，已投入人力",
                               impact_text="确认前项目不收客户资料；不签约则已投工时无法收回（商务风险）"))
+    if PROJECT_LEAD in roles:                          # #1128：知识取舍卡（是否等补齐）给业务负责人，项目经理只抄送
+        from . import depth
+
+        for x in depth.pending(db, user):
+            tasks.append(Task(kind="kb_tradeoff", ref_id=x["id"], project_code=x["code"],
+                              title=f"{x['code']} {x['blocked']} 章知识不能写，是否等补齐",
+                              link=f"/portfolio?focus=kb:{x['code']}", impact=1.0 + bool(x["late"]),
+                              late=bool(x["late"]), created_ts=_ts(datetime.fromisoformat(x["since"]) if x["since"] else None),
+                              situation="预计补齐" + (f"日期 {x['expected_by']}" if x["expected_by"] else "日期未排")
+                                        + (f"；项目经理补充 {len(x['notes'])} 条意见" if x["notes"] else ""),
+                              impact_text="不拦立项；等补齐则这几章补齐后再写，先开工则由顾问凭经验写"))
     gone = _once(db, "returned", lambda: _returned(db))
     out = [t for t in tasks if (_norm(t.kind), t.ref_id) not in gone and not t.blocked]   # A29：别人的卡隐藏
     for t in out:
@@ -929,8 +941,10 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
     from . import configs, panorama
 
     out: list[Task] = []
+    last = select(func.max(AgentRun.id)).where(AgentRun.project_id.in_(managed)).group_by(AgentRun.project_id)
+    runs = {r.project_id: r for r in db.scalars(select(AgentRun).where(AgentRun.id.in_(last)))}   # #1115：一次取齐
     for pid in managed:
-        run = panorama.latest_run(db, pid)
+        run = runs.get(pid)
         if run is None or run.status not in panorama.WORKING_RUN:
             continue
         p = db.get(Project, pid)

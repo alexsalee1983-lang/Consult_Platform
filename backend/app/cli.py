@@ -921,6 +921,53 @@ def catalog_check(args: argparse.Namespace) -> int:
     return 1 if cat.problems else 0
 
 
+def product_check(args: argparse.Namespace) -> int:
+    """六期 A19 就绪自检：逐项列出产品还缺什么（docs/产品工厂范围稿.md 3.1）；必需项不通过退出码 1。"""
+    from .products import config, readiness
+
+    cat = config.load()
+    code = (args.code or "").strip().upper()
+    if code and code not in cat.products:
+        print(f"没有产品 {code}（products/*.yaml 里找不到，先跑 catalog-check）", file=sys.stderr)
+        return 1
+    bad = 0
+    for prod in [cat.products[code]] if code else list(cat.products.values()):
+        items = readiness.check(prod, problems=cat.problems)
+        s = readiness.summary(items)
+        print(f"产品 {prod.code} {prod.name}（{prod.status}）：就绪 {s['passed']}/{s['total']}，"
+              + ("必需项全部通过" if s["required_ok"] else "必需项未通过"))
+        for i in items:
+            if not i.ok:
+                print(f"  缺 [{i.level}] {i.name}：" + "；".join(i.missing))
+        bad += not s["required_ok"]
+    return 1 if bad else 0
+
+
+def product_new(args: argparse.Namespace) -> int:
+    """六期 A19 脚手架：生成 draft 产品骨架与占位文件，紧接着跑就绪自检列待补（docs/产品工厂范围稿.md 3.2）。"""
+    from .products import config, scaffold
+
+    code = (args.code or "").strip().upper()
+    base = config.catalog_dir()
+    try:
+        written = scaffold.new(code, name=args.name, domain=args.domain, base=base)
+    except ValueError as e:
+        print(f"未生成：{e}", file=sys.stderr)
+        return 1
+    print(f"已生成产品 {code} 骨架（status: draft，不出现在立项弹窗）：")
+    for path in written:
+        print(f"  {path.relative_to(base).as_posix()}")
+    print("需要手工补（脚手架不自动改）：")
+    for i, m in enumerate(scaffold.manual(code), 1):
+        print(f"  {i}. {m}")
+    cat = config.load(base)
+    mine = [x for x in cat.problems if x.startswith(f"{code.lower()}.yaml")]
+    for x in mine:
+        print(f"  配置问题：{x}", file=sys.stderr)
+    product_check(argparse.Namespace(code=code))
+    return 1 if mine else 0
+
+
 def jobs_status(args: argparse.Namespace) -> int:
     from .models import Job
     from .services import jobs
@@ -1715,6 +1762,14 @@ def main(argv: list[str] | None = None) -> int:
     us.set_defaults(func=usage_report)
     sub.add_parser("jobs", help="后台任务状态").set_defaults(func=jobs_status)
     sub.add_parser("catalog-check", help="校验服务产品、模块与行业包配置（products/、modules/、industries/）").set_defaults(func=catalog_check)
+    pc = sub.add_parser("product-check", help="产品就绪自检：逐项列出还缺什么（不带代号查全部；必需项不过退出码 1）")
+    pc.add_argument("code", nargs="?", default="")
+    pc.set_defaults(func=product_check)
+    pn = sub.add_parser("product-new", help="新产品脚手架：生成 draft 骨架与占位文件，并列出待补清单（不覆盖已有文件）")
+    pn.add_argument("code")
+    pn.add_argument("--name", required=True)
+    pn.add_argument("--domain", required=True, help="知识库一级目录代号：GOV/CMP/DAT/OPS/RES/ARC")
+    pn.set_defaults(func=product_new)
     sc = sub.add_parser("selfcheck", help="排一个 worker 自检任务并等待结果（成功退出码 0）")
     sc.add_argument("--wait", type=int, default=60)
     sc.set_defaults(func=selfcheck)
@@ -1942,7 +1997,7 @@ def main(argv: list[str] | None = None) -> int:
     br.add_argument("--head-hash", default="", type=_head_hash)
     br.set_defaults(func=backup_record)
     args = p.parse_args(argv)
-    if args.func in (catalog_check, kb_source_split, agent_eval_lint, agent_eval_majority):      # 只读配置文件，不连数据库（开发线 2 本地校验用）
+    if args.func in (catalog_check, product_check, product_new, kb_source_split, agent_eval_lint, agent_eval_majority):      # 只读配置文件，不连数据库（开发线 2 本地校验用）
         return args.func(args)
     try:
         upgrade_to_head()

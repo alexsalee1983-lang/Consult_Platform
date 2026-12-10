@@ -164,13 +164,6 @@ export const api = {
     { method: "POST", body: JSON.stringify(body) }),
   // 五期 A72 需求页第 1 层（四期 A40 接口）：要点卡 → 澄清题；澄清清单 Word；导入会议纪要后台对题回填
   // 五期 A78：后端读库内已核对要点卡，不再随请求传卡
-  contractCheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/contract/check`, { method: "POST", body: "{}" }),
-  clarifyDocx: (code) => download(`/api/projects/${encodeURIComponent(code)}/contract/clarifications.docx`, { method: "POST", body: "{}" }),
-  importMinutes: (code, file) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    return request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`, { method: "POST", body: fd });
-  },
   // 六期 A128：会议四页签（会议模式 / 纪要 / 回收 / 意见），用 A103 客户会议回流接口
   meetings: (code) => request(`/api/projects/${encodeURIComponent(code)}/meetings`),
   openMeeting: (code, kind) => request(`/api/projects/${encodeURIComponent(code)}/meetings`,
@@ -190,17 +183,32 @@ export const api = {
   correctMeeting: (code, mid, text, itemId = null) => request(
     `/api/projects/${encodeURIComponent(code)}/meetings/${mid}/corrections`,
     { method: "POST", body: JSON.stringify({ text, item_id: itemId }) }),
+  // 六期 A130：会后离线确认表（已确认会议里仍待定的项）——下载 Excel、导入客户回填（只给建议不落库）、逐项应用
+  meetingOffline: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline`),
+  meetingOfflineExcel: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline.xlsx`),
+  meetingOfflineImport: (code, mid, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline/import`, { method: "POST", body: fd });
+  },
+  meetingOfflineApply: (code, mid, decisions) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline/apply`,
+    { method: "POST", body: JSON.stringify({ decisions }) }),
+  // 六期 A130：驻场日报（day 为 YYYY-MM-DD，空为今天）
+  onsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily${day ? `?day=${encodeURIComponent(day)}` : ""}`),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
   // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）
   kickoffPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/kickoff-pack`),
   kickoffPackExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/export`),
   kickoffPackFile: (code, item) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/${encodeURIComponent(item)}`),
-  minutes: (code) => request(`/api/projects/${encodeURIComponent(code)}/contract/minutes`),
   // 五期 A73 需求页后端：变更单（项目经理 confirm / agreement_signed / reject）、决定记录、修订指令四路
   changeOrders: (code) => request(`/api/projects/${encodeURIComponent(code)}/change-orders`),
   decideChangeOrder: (code, id, decision, comment = "") =>
     request(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/decide`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
+  // 六期 A125 变更登记册：任意页“记为变更”（kind scope/extra/deliverable/days/time/staff）；正式变更出变更单 Word
+  registerChange: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/change-orders`, { method: "POST", body: JSON.stringify(body) }),
+  exportChangeOrder: (code, id) => download(`/api/projects/${encodeURIComponent(code)}/change-orders/${id}/export.docx`),
   decisions: (code) => request(`/api/projects/${encodeURIComponent(code)}/decisions`),
   revisionInstructions: (code) => request(`/api/projects/${encodeURIComponent(code)}/revision-instructions`),
   approveEarlyStart: (code) => request(`/api/projects/${encodeURIComponent(code)}/early-start/approve`, { method: "POST" }),
@@ -621,6 +629,15 @@ export const api = {
   kbLine: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-line`),   // 六期 A91
   kbPrecheck: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck`),   // 六期 A101
   kbPrecheckFill: (code) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/fill`, { method: "POST" }),
+  // #1128：知识取舍卡 to 业务负责人决定、cc 项目经理补充意见；咨询档位与改档（交付管理 › 变更）
+  kbTradeoffDecide: (code, choice) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/decide`,
+    { method: "POST", body: JSON.stringify({ choice }) }),
+  kbTradeoffNote: (code, text) => request(`/api/projects/${encodeURIComponent(code)}/kb-precheck/note`,
+    { method: "POST", body: JSON.stringify({ text }) }),
+  kbTradeoffs: () => request("/api/kb-tradeoffs"),
+  projectDepth: (code) => request(`/api/projects/${encodeURIComponent(code)}/depth`),
+  changeDepth: (code, depth, reason) => request(`/api/projects/${encodeURIComponent(code)}/depth`,
+    { method: "POST", body: JSON.stringify({ depth, reason }) }),
   sectionDiff: (code, dcode, seq, a, b) => request(`${dpath(code, dcode)}/sections/${seq}/diff?a=${a}&b=${b}`),
   review: (code, dcode, id) => request(`${dpath(code, dcode)}/reviews/${id}`),
   startReview: (code, dcode) => request(`${dpath(code, dcode)}/reviews`, { method: "POST" }),

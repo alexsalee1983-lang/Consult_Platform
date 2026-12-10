@@ -34,6 +34,7 @@ from ..models import Confirmation, Project, ProjectMember, User
 from ..project import ask_now, closeout, configs, field_matrix, freeze, key_persons, loops, multifile
 from ..project import confirmations as conf_svc
 from ..project import consistency
+from ..project import depth as depth_svc
 from ..project import customizations as cust_svc
 from ..project import retention
 from ..project import runs as run_svc
@@ -87,6 +88,7 @@ def _my_projects(user: User):
 @router.get("/projects", response_model=list[ProjectOut])
 def list_projects(db: Session = Depends(get_db), user: User = Depends(current_user)):
     rows = db.scalars(_my_projects(user).options(selectinload(Project.confirmations)).order_by(Project.code)).all()
+    configs.prefetch(db, [p.id for p in rows])
     return [_out(db, p) for p in rows]
 
 
@@ -118,6 +120,7 @@ class ProjectIn(BaseModel):
     org_type: str = Field(default="", max_length=16)   # 组织类型，可空（configs.ORG_TYPES）
     intake: bool = False          # 四期 A32 新立项三步（上传依据 → 核对要点卡 → 授权与成员）
     early_start: bool = False     # 合同未签，先行启动（须部门负责人确认）
+    depth: str = Field(default="standard", pattern="^(standard|deep)$")   # 六期 #1128 咨询档位（标准 / 深度）
 
 
 @router.get("/catalog/products")
@@ -137,11 +140,35 @@ def create_project(body: ProjectIn, db: Session = Depends(get_db), user: User = 
     try:
         p = configs.create(db, actor=user.username, code=body.code, tier=body.tier, manager=manager,
                            product=body.product, modules=body.modules, industry=body.industry, weeks=body.weeks,
-                           org_type=body.org_type, intake=body.intake, early_start=body.early_start)
+                           org_type=body.org_type, intake=body.intake, early_start=body.early_start,
+                           depth=body.depth)
     except configs.CreateError as e:
         audit.record(db, actor=user.username, action="project.create", result="denied", status=e.status)
         raise HTTPException(e.status, str(e)) from None
     return _out(db, p)
+
+
+class DepthIn(BaseModel):
+    depth: str = Field(max_length=16)
+    reason: str = Field(default="", max_length=200)
+
+
+@router.get("/projects/{code}/depth")
+def get_depth(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 #1128：本项目咨询档位与档位对照条（成员可看）。"""
+    p = project_for_member(db, code, user)
+    out = depth_svc.view(db, p)
+    return {**out, **allowed.pack({"change": allowed.not_manager(db, p, user, depth_svc.NOT_MANAGER)})}
+
+
+@router.post("/projects/{code}/depth")
+def change_depth(code: str, body: DepthIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 #1128：交付管理 › 变更 改咨询档位（本项目项目经理，写理由，留审计）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return depth_svc.change(db, user, p, body.depth, body.reason)
+    except depth_svc.DepthError as e:
+        raise HTTPException(e.status, e.detail) from None
 
 
 class AcceptanceIn(BaseModel):

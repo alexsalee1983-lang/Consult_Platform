@@ -3,7 +3,7 @@
 GET  /api/my-tasks          各类待办合一（业务角色；六期 #922 起系统管理员也可，只有“网关排队”卡）（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
                             排序值 = 紧迫度 ÷ 预估工时（项目、知识同一口径），超出每日额度的折叠
 GET  /api/my-tasks/meetings  六期 A174：本周客户会（本人所在项目、主计划会议节点预计日落在本周），点项进对应会议节点
-GET  /api/my-tasks/locate   六期 F2（F10）：不在本人清单里的卡在谁那里（只答知识侧派给谁的显示名，项目卡不外露）
+GET  /api/my-tasks/locate   六期 F2（F10）：不在本人清单里的卡在谁那里（只答知识侧派给谁的显示名，项目卡不外露；只给业务角色）
 GET  /api/my-tasks/group    五期 A64③“全组”：知识侧待办的全组表（派给谁、等了几天），只给知识专家 / 知识管理员
 POST /api/my-tasks/return   退回一项（记退回事件、排队由 Agent 重写）；不在本人待办里的 404
 POST /api/my-tasks/trade    #791：负责人对“排不上，需取舍”卡做决定（加人 / 延期 / 放弃该章）；只给咨询业务负责人
@@ -172,7 +172,8 @@ class LocateOut(BaseModel):
     title: str
 
 
-@router.get("/locate", response_model=LocateOut)
+# 二轮渗透 R2-01：只给业务角色；系统管理员、审计员三权分立，不看知识侧待办的标题与经办人
+@router.get("/locate", response_model=LocateOut, dependencies=[Depends(require_business)])
 def locate(kind: str = Query(max_length=32), ref_id: int = Query(ge=0), db: Session = Depends(get_db)) -> LocateOut:
     return LocateOut(**mt.locate(db, kind, ref_id))
 

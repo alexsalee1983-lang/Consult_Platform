@@ -48,6 +48,7 @@ KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评
 CATEGORIES = {"A": "范围", "B": "周期", "C": "接口人", "D": "调研", "E": "数据与授权", "F": "期望与约束",
               "G": "沟通机制", "H": "现场访谈",
               "K": "发现", "L": "新增章节", "M": "口径",     # K～M：⑬ 中期汇报回流（A113，app/project/d4_midterm.py）；H 已给 A109 现场访谈
+              "R": "评审意见",                                # R：⑰ 方案评审回流（A117，app/project/plan_review.py）
               "Z": "追加更正"}                                # Z：A167 已开的会只读，纪要只能追加更正（correct()）
 CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("A", "scope_org", "组织范围（部门、分支、子公司）", ("in_scope",)),

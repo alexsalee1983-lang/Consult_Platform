@@ -70,7 +70,7 @@ test("提前结项把 kind 传给终止接口", async () => {
   expect(stub.terminateProject).toHaveBeenCalledWith("BANK-A", "客户预算调整", "early_close");
 });
 
-test("结项清单列出未处理的变更单和未落实的修订指令（#1087：不出来源卡编号）", async () => {
+test("结项清单列出未处理的变更单和未落实的修订指令（工作项 1087：不出来源卡编号）", async () => {
   stub.closeout = vi.fn(async () => ({ ...LIST,
     open_change_orders: [{ id: 3, code: "CO-3", request: "D6 加一份值班手册", status_name: "待项目经理确认" }],
     open_revisions: [{ route_name: "上游变更", deliverable: "D4", section: null, source_card: 9 },
@@ -114,7 +114,7 @@ test("六期 A151：结项清单加载失败显示原因和重试，不再静默
   expect(c.textContent).toContain("缺验收单签字凭证");
 });
 
-test("#1087：需更新的章、未落实的修订指令只写交付件中文名，不出编号和来源卡号", async () => {
+test("工作项 1087：需更新的章、未落实的修订指令只写交付件中文名，不出编号和来源卡号", async () => {
   stub.closeout = vi.fn(async () => ({ ...LIST,
     stale_sections: [{ deliverable_code: "D4", seq: 2, title: "现状差距" }],
     open_revisions: [{ route_name: "回流修订", deliverable: "D4", section: 3, source_card: 17 }] }));

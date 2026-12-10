@@ -1,5 +1,6 @@
 """六期 B70：知识健康对账（docs/知识健康口径v3.3.md 第三节）——槽位 × 行业 × 地域三态与原因、章节汇总、可写率、
 依据层逐条核对条款清单、即将生效、可信与冲突、快照新口径与趋势、接口权限。只用合成条目与虚拟客户。"""
+import dataclasses
 from datetime import date, timedelta
 
 import pytest
@@ -40,11 +41,12 @@ def _slot(layer: str = "依据", cp: str = "X.A.01.a", typ: str = "SRC", **kw) -
 
 
 def test_repo_rules(rules):
-    """B78（口径 v3.4 X21）：r3 去掉项目加权（近期天数、开工远近权重），默认组合 SOC × 银行 × 中国大陆，严重度 2 / 1 / 兜底 0.5。"""
-    assert rules.version == "r3" and not hasattr(rules, "recent_days") and not hasattr(rules, "start_weights")
+    """B78（口径 v3.4 X21）：去掉项目加权（近期天数、开工远近权重），默认组合 SOC × 银行 × 中国大陆；
+    B75 r2（规则版本 r4）：严重度必填 4 / 可选 1 / 兜底 0.5。"""
+    assert rules.version == "r4" and not hasattr(rules, "recent_days") and not hasattr(rules, "start_weights")
     assert rules.contexts == (("银行", "CN"), ("电力", "CN")) and rules.basis_banner_rate == 95
     assert rules.default_combo == ("SOC", "银行", "CN") and rules.fabricated_days == 90
-    assert rules.severity == {"required": 2, "optional": 1, "fallback": 0.5}
+    assert rules.severity == {"required": 4, "optional": 1, "fallback": 0.5}
     with pytest.raises(ValueError, match="trusted_grades"):
         rc.parse_rules({"reconcile": {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
                                       "trusted_grades": {"依据": []}}})
@@ -146,7 +148,9 @@ def test_reconcile_rates_and_cells(rules):
 
 def test_collect_gaps_severity_over_hours(rules):
     """B78（口径 v3.4 X21）：排序值 = 受益章节严重度合计 ÷ 工时，严重度按槽位必填 2（依据层同必填）、可选 1，
-    默认组合以外的范围乘兜底 0.5；不再乘项目需求。依据按条款清单、同框架合一；缺映射不出缺口；可用的只记在看过的键里。"""
+    默认组合以外的范围乘兜底 0.5；不再乘项目需求。依据按条款清单、同框架合一；缺映射不出缺口；可用的只记在看过的键里。
+    本测只验算法，严重度固定用 r1 值（仓库现值见 test_repo_rules）。"""
+    rules = dataclasses.replace(rules, severity={"required": 2.0, "optional": 1.0, "fallback": 0.5})
     d = rc.Demand("X", chapters={
         "X.D1.ch1": [_slot(required=True), _slot("实践", "X.M.01", "PIT", required=True)],
         "X.D1.ch2": [_slot(cp="X.A.01.b"), _slot("方法", "X.A.01", "MTD")],
@@ -203,6 +207,23 @@ def test_approval_gains_same_gaps_as_fill_order(rules, monkeypatch):
     assert gains[13] == by["商业银行信息科技风险管理指引"] > 0            # 依据层按框架名对文号 / 文件名
     assert gains[12] == 0 and gains[14] == 0                               # 检查点不对、类型不属该层都不算
     assert rate == bank["rate"]
+
+
+def test_required_gap_outranks_optional_b75(rules):
+    """B75（r1 → r2 试算，SOC × 银行）：只缺在默认组合一章的必填实践槽位（堵章节）应严格排在两个范围都缺的
+    可选方法槽位（只让章节勉强）之前：必填须 > 可选 × 工时比（实践 1 ÷ 方法 0.5）× (1 + 兜底 0.5) = 3。
+    r1 必填 2 时 2.0 < 3.0；r2 必填 4 后 4.0 > 3.0。"""
+    d = rc.Demand("X", chapters={"X.D1.ch1": [_slot("实践", "X.M.01", "PIT", required=True)],
+                                 "X.D1.ch2": [_slot("方法", "X.A.01", "MTD")]},
+                  all_chapters={"X.D1.ch1", "X.D1.ch2"})
+    dom = lambda ref: "GOV"  # noqa: E731
+    bank = rc.reconcile(d, [], "银行", "CN", _clauses, FWS, rules, dom)
+    power = rc.reconcile(d, [], "电力", "CN", _clauses, FWS, rules, dom)
+    power["chapter_list"] = [c for c in power["chapter_list"] if c["chapter"] == "X.D1.ch2"]   # 必填槽位只在银行缺
+    gaps, _ = rc.collect_gaps([("X", bank, True), ("X", power, False)], FWS, rules)
+    by = {g["key"]: g["sort"] for g in gaps}
+    assert by["slot:X:实践-X.M.01"] > by["slot:X:方法-X.A.01"]
+    assert rules.version == "r4" and rc.RULE_NOTES["r4"].startswith("B75")
 
 
 def test_urgency_rules_validated():
@@ -281,7 +302,7 @@ def test_repo_config_runs_and_overview_shape():
         whole = rc.overview(db)
     allc = [c for row in whole["heat"].values() for c in row.values()]
     assert whole["defined_rate"] == round(100 * sum(c["status"] != "grey" for c in allc) / len(allc))
-    assert ov["rules_version"] == "r3" and len(ov["domains"]) == 12
+    assert ov["rules_version"] == "r4" and len(ov["domains"]) == 12
     cells = [c for row in ov["heat"].values() for c in row.values()]
     assert ov["defined_rate"] == round(100 * sum(c["status"] != "grey" for c in cells) / len(cells))   # #905：按格子算
     assert set(ov["heat"]["SOC"]) == {d["key"] for d in ov["domains"]}

@@ -19,7 +19,7 @@ const { default: Login } = await import("./Login.jsx");
 const { Toc, withInserted } = await import("./Deliverable.jsx");
 const { default: Projects } = await import("./Projects.jsx");
 const { default: Overview } = await import("./Overview.jsx");
-const { ClosePage, OutputPage, ProjectLayout, RequirementsPage } = await import("./ProjectPages.jsx");
+const { ClosePage, OutputPage, ProjectLayout } = await import("./ProjectPages.jsx");
 const { default: Drawer } = await import("../components/Drawer.jsx");
 const { todos } = await import("../cockpit/view.js");
 const { default: Members } = await import("../components/Members.jsx");
@@ -46,7 +46,7 @@ test("登录页：三项都填了才能点登录", async () => {
   const c = await render(<Login />);
   const btn = c.querySelector("button[type=submit]");
   expect(btn.disabled).toBe(true);
-  expect(c.textContent).toContain("安全咨询专家平台");
+  expect(c.textContent).toContain("安全咨询 Agent 平台");
 });
 
 test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () => {
@@ -112,7 +112,7 @@ test("待办按影响排序：卡住下游越多越靠前，同影响确认卡�
   expect(todos(PANO).map((t) => [t.id, t.impact])).toEqual([["card:7", 3], ["card:8", 2], ["sign:D1", 0]]);
 });
 
-test("#1087：驾驶舱“最近完成”里已签署的交付件只写中文名，不出编号", async () => {
+test("工作项 1087：驾驶舱“最近完成”里已签署的交付件只写中文名，不出编号", async () => {
   stubOverview();
   stub.project = async () => ({ ...PROJECT, deliverables: [{ code: "D1", title: "现状差距分析", status: "signed" }] });
   const c = await render(<Overview code="BANK-A" />);
@@ -230,7 +230,7 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   expect(kids.every((a) => a.querySelector(".l"))).toBe(true);              // 每个子项都带状态灯
   expect(kids.every((a) => a.querySelector(".l").title)).toBe(true);        // 状态说明改悬停提示
   const lamp = (seg) => rail.querySelector(`a[href="/project/BANK-A/${seg}"]`).dataset.light;
-  expect([lamp("p0-contract"), lamp("n1-meet"), lamp("n2-run"), lamp("n3-facts"), lamp("n5-close")]).toEqual(["ok", "y", "b", "y", "g"]);
+  expect([lamp("p0-contract"), lamp("n1-meet"), lamp("n2-run"), lamp("n3-facts"), lamp("n5-close")]).toEqual(["ok", "ok", "b", "y", "g"]);   // 待定的客户要求不再点亮启动会 › 会议（需求页已删，issue 924）
   expect(nodes.every((b) => b.getAttribute("aria-expanded") === "false")).toBe(true);   // 交付件页不在工序里：节点都收着
   await act(async () => nodes[2].click());
   expect(nodes[2].getAttribute("aria-expanded")).toBe("true");
@@ -952,68 +952,10 @@ test("输入页分层竖排：流程条含 D2 关口；合同已完成收起可�
   expect(st[2].textContent).toContain("值守访谈");
   expect(st[2].querySelector('a[href="/project/BANK-A/survey"]')).toBeTruthy();
   expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
-  expect(st[0].querySelector('a[href="/project/BANK-A/n1-meet#stage-clarify"]').textContent).toContain("待澄清 1 项");
+  expect(st[0].querySelector('a[href="/project/BANK-A/n1-meet"]').textContent).toContain("待澄清 1 项");
   const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "展开要点卡与授权台账");
   await act(async () => { btn.click(); await new Promise((r) => setTimeout(r, 0)); });
   expect(c.querySelector('[aria-label="合同要点卡"]')).toBeTruthy();
-});
-
-// ---- 五期 A72：需求页分层 ----
-const { reqStages } = await import("./ProjectPages.jsx");
-const CHECKED = { intake: true, card: { status: "checked", fields: { accept: { value: "", state: "clarify" } } } };
-const QS = [
-  { id: "Q-acc", no: 1, ask: "验收以什么为准？", affects: ["D1"], gate: "启动", options: [{ text: "各交付件书面确认", recommended: true }, { text: "终验一次", recommended: false }] },
-  { id: "Q-sc", no: 2, ask: "范围是否含分行？", affects: ["D1", "D4"], gate: "启动", options: [{ text: "仅总部", recommended: true }, { text: "含分行", recommended: false }] },
-  { id: "Q-rep", no: 3, ask: "高层汇报对象？", affects: ["D8"], gate: "启动", options: [{ text: "分管副行长", recommended: true }, { text: "行长", recommended: false }] },
-];
-const RESULT = { filled: [{ question: "Q-acc", ask: "验收以什么为准？", answer: "各交付件书面确认", source: "会议纪要" }],
-  confirm: [{ question: "Q-sc", ask: "范围是否含分行？", answer: "先看两家", reason: "答案含糊，需项目经理确认" }],
-  pending: [], defaulted: [{ question: "Q-rep", ask: "高层汇报对象？", answer: "分管副行长" }],
-  change_orders: [{ request: "增加值班人员培训", affects: ["D6"], schedule: "工期约增加 1 周" }] };
-
-test("需求分层状态：要点卡未核对第 1 层未开始；有待确认、变更单第 2 层进行中；D1 签署第 3 层完成", () => {
-  const none = reqStages({ intake: { intake: true, card: { status: "draft" } }, cust: [] });
-  expect(none.map((x) => x.st)).toEqual(["todo", "todo", "todo"]);
-  expect(none[0].tip).toBe("待输入页核对合同要点卡");
-  const r = reqStages({ intake: CHECKED, questions: QS, minutes: { status: "done", result: RESULT },
-    cust: [{ status: "active" }, { status: "proposed" }], d1: { status: "signed" } });
-  expect(r.map((x) => x.name)).toEqual(["澄清", "确认与归类", "固定"]);
-  expect(r.map((x) => x.st)).toEqual(["done", "doing", "done"]);
-  expect(r[0].tip).toBe("澄清题 3 · 已答 2 · 按默认写法 1");
-  expect(r[1].tip).toBe("待你确认 2 · 定制项 1 · 变更单 1");
-  expect(reqStages({ intake: CHECKED, questions: [], cust: [] })[0].st).toBe("done");
-});
-
-test("需求页分层竖排：澄清题带结果；待你确认可一键确认；决定记录、变更单来自纪要回填；第 3 层去 D1；修订指令单列", async () => {
-  stub.project = async () => ({ ...PROJECT, deliverables: [{ code: "D1", title: "范围确认单", status: "review" }] });
-  stub.intake = async () => CHECKED;
-  stub.contractCheck = async () => ({ questions: QS });
-  stub.minutes = async () => ({ status: "done", error: "", result: RESULT });
-  stub.customizations = async () => ({ needs_update: {}, items: [
-    { id: 3, code: "C-3", text: "统一称“安全运营中心”", source_name: "D1 客户要求栏", status: "active", status_name: "已生效", deliverable: null },
-    { id: 4, code: "C-4", text: "出具测评结论", source_name: "顾问对话", status: "unacceptable", status_name: "不可接受", reason: "资质边界", deliverable: null },
-    { id: 5, code: "C-5", text: "报告不出现系统真实名称", source_name: "顾问对话", status: "proposed", status_name: "待顾问确认", card_id: 9, deliverable: null }] });
-  const calls = [];
-  stub.resolve = async (...a) => { calls.push(a); return {}; };
-  const c = await render(<RequirementsPage code="BANK-A" />);
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  expect([...c.querySelectorAll('nav[aria-label="需求分层"] b')].map((b) => b.textContent)).toEqual(["澄清", "确认与归类", "固定"]);
-  const st = [...c.querySelectorAll("section.in-stage")];
-  expect(st.map((x) => x.getAttribute("aria-label"))).toEqual(["第 1 层 · 澄清", "第 2 层 · 确认与归类", "第 3 层 · 固定"]);
-  expect(st[0].querySelector('a[href="/project/BANK-A/n2-prep"]')).toBeTruthy();
-  const rows = [...st[0].querySelectorAll("tbody tr")].map((r) => r.lastElementChild.textContent);
-  expect(rows).toEqual(["已答 · 各交付件书面确认", "待确认", "未答到 · 按默认写法"]);
-  const wait = c.querySelector('section[aria-label="待你确认"]');
-  expect(wait.textContent).toContain("C-5");
-  expect(wait.textContent).toContain("答案含糊");
-  expect(c.querySelector('section[aria-label="定制项"]').textContent).toContain("资质边界");
-  expect(c.querySelector('details[aria-label="决定记录"]').textContent).toContain("分管副行长");   // A75：记录区默认折叠
-  expect(c.querySelector('section[aria-label="变更单"]').textContent).toContain("CHG-01 增加值班人员培训");
-  expect(st[2].querySelector('a[href="/project/BANK-A/deliverables/D1"]')).toBeTruthy();
-  expect(c.querySelector('section[aria-label="修订指令"]').textContent).toContain("贯穿全程");
-  const ok = [...wait.querySelectorAll("button")].find((b) => b.textContent === "确认");
-  await act(async () => { ok.click(); await new Promise((r) => setTimeout(r, 0)); });
-  expect(calls).toEqual([[9, { choice: "A" }]]);
 });
 
 // ---- 六期 A100：新建项目四步、交付件逐条、存疑进 A 类、初版主计划 ----
@@ -1100,7 +1042,7 @@ test("六期 我的项目去确认块：不是从任务卡进来的，签署后�
   expect(c.textContent).not.toContain("我的任务页");
 });
 
-test("#1087：收尾页只有一条“收尾顺序”（带状态与倒计时的那条），不再另画一条静态的", async () => {
+test("工作项 1087：收尾页只有一条“收尾顺序”（带状态与倒计时的那条），不再另画一条静态的", async () => {
   stub.project = async () => PROJECT;
   const c = await render(<ClosePage code="BANK-A" />);
   expect(c.querySelector("h1")).toBeTruthy();

@@ -10,7 +10,6 @@ from .api import (admin, agents, assist, audit, auth, cards, chat, conversations
 from .api import panorama   # 四期 A25①
 from .api import settings_rules   # 六期 C2
 from .api import survey_prep as survey_prep_api   # 六期 A105
-from .api import agent_activity   # 四期 A29
 from .api import revision_mining as revision_mining_api   # 三期 F4
 from .api import revision_features as revision_features_api   # 四期 F4②
 from .api import ask_now as ask_now_api   # 六期 B49
@@ -35,7 +34,6 @@ from .api import rework as rework_api   # 四期 A35
 from .api import intake as intake_api   # 四期 A32
 from .api import component_return   # 四期 A43
 from .api import consultant_aids   # 四期 A32
-from .api import contract_checks as contract_checks_api   # 四期 A40
 from .api import acceptance_check as acceptance_check_api   # 六期 A119
 from .api import client_docs as client_docs_api   # 四期 A42
 from .api import doc_templates as doc_templates_api   # 六期 A168 公司模板审批与客户模板
@@ -104,7 +102,6 @@ app.include_router(projects.router)
 app.include_router(portfolio.router)
 app.include_router(indicators.router)
 app.include_router(panorama.router)
-app.include_router(agent_activity.router)
 app.include_router(deletions.router)
 app.include_router(evidence.router)
 app.include_router(cards.router)
@@ -156,7 +153,6 @@ app.include_router(rework_api.router)
 app.include_router(intake_api.router)
 app.include_router(consultant_aids.router)
 app.include_router(component_return.router)
-app.include_router(contract_checks_api.router)
 app.include_router(acceptance_check_api.router)
 app.include_router(client_docs_api.router)
 app.include_router(doc_templates_api.router)
