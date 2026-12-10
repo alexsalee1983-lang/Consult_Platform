@@ -13,6 +13,7 @@ import ConfirmCard from "../components/ConfirmCard.jsx";
 import BasisPanel from "../components/BasisPanel.jsx";
 import D2Pack from "../components/D2Pack.jsx";   // 五期 A58
 import D3Facts from "../components/D3Facts.jsx";   // 五期 A60
+import ClosingReport from "../components/ClosingReport.jsx";   // 六期 #1149 D14
 import PlanRoadmap from "../components/PlanRoadmap.jsx";   // 六期 A115
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
@@ -691,6 +692,7 @@ export default function Deliverable({ code, dcode }) {
             form={formOpen ? null : form} onForm={() => { setContractFile(null); setFormOpen(true); }}
             onContract={strict ? null : (f) => { setContractFile(f); setFormOpen(true); }}
             onOutline={async (titles) => { await api.putOutline(code, dcode, titles); await load(); }} />
+          {dcode === "D8" && editable && <ClosingReport code={code} strict={strict} onChanged={load} />}
           {/* 六期 A163 CS15：“现在要你做”与目录常驻，档案、依据、文件、评审等次要面板默认收起 */}
           <details className="pnl pad" aria-label="更多资料">
             <summary>更多资料（档案、依据、文件、评审）</summary>
