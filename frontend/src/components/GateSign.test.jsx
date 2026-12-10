@@ -39,4 +39,5 @@ test("确认后才合签", async () => {
 
 test("内部用语不再出现", () => {
   expect(host.textContent).not.toContain("谁写谁不签");
+  expect(host.textContent).not.toMatch(/D\d/);
 });

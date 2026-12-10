@@ -5,6 +5,7 @@ import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader, RelLink } from "../components/kit.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
 import DeliveryBrief from "../components/DeliveryBrief.jsx";
+import { delivName } from "../delivNames.js";
 import Drawer from "../components/Drawer.jsx";
 import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
 import { can } from "../allowed.js";
@@ -246,7 +247,7 @@ export default function Overview({ code, focus }) {
             <div className="cap">最近完成</div>
             <ul className="lst g4 mt6">
               {gl.filter((g) => g.state === "ok").map((g) => <li key={g.id} className="sub">✓ {g.name}关口已过</li>)}
-              {(p.deliverables || []).filter((d) => d.status === "signed").map((d) => <li key={d.code} className="sub">✓ {d.code} {d.title} 已签署</li>)}
+              {(p.deliverables || []).filter((d) => d.status === "signed").map((d) => <li key={d.code} className="sub">✓ {delivName(d.code, d.title)} 已签署</li>)}
               {!gl.some((g) => g.state === "ok") && !(p.deliverables || []).some((d) => d.status === "signed") && <li><EmptyState title="还没有完成的关口或交付件">去“我的任务”处理当前关口的待办。</EmptyState></li>}
             </ul>
           </section>
