@@ -13,12 +13,15 @@ import pytest
 import yaml
 
 from app.kb.items import CONTROL_ID_RE
+from app.products import config
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "knowledge" / "controls" / "v0.yaml"
 QUESTION_BANK = ROOT / "knowledge" / "question_bank"  # 样例；正文在资料仓，由 test_question_bank.py 校验
 
-PRODUCTS = {"SOC", "IRE", "DSM", "ISO", "NSG"}
+# 六期 A19：从产品目录读，新产品上线（ready）自动进回归；draft 产品可以先有控制项
+ALL_PRODUCTS = set(config.catalog().products)
+PRODUCTS = {c for c, p in config.catalog().products.items() if p.status == "ready"}
 FOUR_GRID = {"SOC", "IRE"}  # 有银行、电力行业专属项的产品；DSM、ISO、NSG 四期 C21 先只有通用项
 INDUSTRIES = {"通用", "银行", "电力"}
 STATUSES = {"draft", "active", "retired"}
@@ -35,7 +38,8 @@ def test_header(catalog: dict) -> None:
     assert catalog["version"] == "v0"
     assert catalog["status"] == "draft"
     assert catalog["expert_review"] == "pending"
-    assert set(catalog["domains"]) == PRODUCTS
+    assert {"SOC", "IRE", "DSM", "ISO", "NSG"} <= PRODUCTS
+    assert PRODUCTS <= set(catalog["domains"]) <= ALL_PRODUCTS, "ready 产品都要有评估域，评估域只给目录里的产品"
 
 
 def test_count_in_range(catalog: dict) -> None:
@@ -60,7 +64,7 @@ def test_fields_and_values(catalog: dict) -> None:
         assert cid == cid.upper(), cid
         assert cid not in seen, f"重复编号 {cid}"
         seen.add(cid)
-        assert c["product"] in PRODUCTS, cid
+        assert c["product"] in ALL_PRODUCTS, cid
         assert cid.startswith(c["product"] + "."), cid
         assert c["domain"] in catalog["domains"][c["product"]], cid
         inds = c["industries"]

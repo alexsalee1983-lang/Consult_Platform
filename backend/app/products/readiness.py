@@ -1,6 +1,7 @@
 """六期 A19 产品工厂第一刀：就绪自检（docs/产品工厂范围稿.md 3.1）。
 
 回答“这个产品还缺什么”：逐项查走查第 2、5～9、11、12 步的文件与配置，纯函数、只读文件，不碰数据库。
+product-new 生成的占位文件（带“产品工厂占位”标记）按缺算。
 第 1、3、4 步（配置格式、模块互相声明、链步骤 Agent）已由 catalog-check 覆盖，这里只引用其问题清单。
 级别：必需（缺了会静默降级或进不了回归）/ 建议（运行层配置，缺了看板显示“未校准”、认可派不出去）。
 出口：命令行 product-check、GET /api/catalog/products 的 readiness 字段。
@@ -64,13 +65,31 @@ def _controls(code: str, base: Path) -> int:
     return sum(1 for r in rows or [] if isinstance(r, dict) and r.get("product") == code)
 
 
-def _nonempty_dir(p: Path) -> bool:
-    return p.is_dir() and any(p.iterdir())
+def _placeholder(p: Path) -> bool:
+    """product-new 生成的占位文件（带 scaffold.PLACEHOLDER 标记）算还缺。"""
+    from .scaffold import PLACEHOLDER
+
+    try:
+        return PLACEHOLDER in p.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def _material(name: str, rel: str, base: Path) -> Item:
+    """虚拟客户素材目录：有一份不是占位的文件才算有。"""
+    d = base / rel
+    ok = d.is_dir() and any(f.is_file() and not _placeholder(f) for f in d.iterdir())
+    placeholder = d.is_dir() and any(_placeholder(f) for f in d.iterdir() if f.is_file())
+    return Item(name, REQUIRED, ok, [] if ok else [rel + ("（占位，待补）" if placeholder else "")])
 
 
 def _file(name: str, rel: str, base: Path) -> Item:
-    ok = (base / rel).is_file()
-    return Item(name, REQUIRED, ok, [] if ok else [rel])
+    p = base / rel
+    if not p.is_file():
+        return Item(name, REQUIRED, False, [rel])
+    if _placeholder(p):
+        return Item(name, REQUIRED, False, [f"{rel}（占位，待补）"])
+    return Item(name, REQUIRED, True)
 
 
 def _codes(setting: str, sep: str) -> set[str]:
@@ -108,7 +127,7 @@ def check(prod: config.Product, *, base: Path | None = None, agents: Path | None
         _file("调研题库", f"knowledge/question_bank/{stem}.yaml", base),
         _file("合同检查", f"products/contract/{stem}.yaml", base),
         Item("输出包", REQUIRED, all(k in outputs for k in want), [k for k in want if k not in outputs]),
-        Item("虚拟客户素材", REQUIRED, _nonempty_dir(base / vc), [] if _nonempty_dir(base / vc) else [vc]),
+        _material("虚拟客户素材", vc, base),
     ]
     for name, key, value, sep in (("槽位认可专家", "KB_SIGNOFF_OWNERS", s.kb_signoff_owners, ":"),
                                   ("可写率目标", "KB_WRITABLE_TARGETS", s.kb_writable_targets, r"[·\-=]"),
