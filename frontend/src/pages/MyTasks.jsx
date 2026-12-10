@@ -187,7 +187,7 @@ function SpotDrawer({ t, onClose, onDone }) {
       <div className="sub">逐条核对：通过，或不通过并写明问题；不通过的退回起草，计入抽检不通过率。</div>
       {rows === null && !err && <Loading inline />}
       {rows && (
-        <div className="tbl-wrap" style={{ marginTop: 8 }}>
+        <div className="tbl-wrap mt8">
           <table className="tbl">
             <thead><tr><th>条目</th><th>结论</th><th>理由</th></tr></thead>
             <tbody>
