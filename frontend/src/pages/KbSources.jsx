@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { useAuth } from "../auth.jsx";
+import { hasRole, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { PageHeader, onEnter } from "../components/kit.jsx";
 import {
@@ -187,13 +187,42 @@ export function AlarmPanel() {
 }
 
 // #978 AD18：最近采集批次（采集机回传经批次哈希核对的结果），只有哈希前缀与计数，不含文件名、网址
-function ReturnsPanel() {
+// 六期 #1151 D29：知识管理员在这里导出下发包、导入回传批次 zip（原来只能命令行），核对入库在后台进行
+function CollectActions({ onImported }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  async function exportPkg() {
+    setBusy(true); setMsg("");
+    try { await api.kbDispatch(); setMsg("下发包已导出，交采集机"); } catch (e) { setMsg(e.message); } finally { setBusy(false); }
+  }
+  async function importZip(e) {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    setBusy(true); setMsg("");
+    try { await api.kbReturnUpload(f); setMsg("回传批次已收下，后台核对批次哈希后入库，结果见下表"); onImported(); }
+    catch (er) { setMsg(er.message); } finally { setBusy(false); }
+  }
+  return (
+    <div className="row" aria-label="采集下发与回传">
+      <button type="button" className="btnp" disabled={busy} onClick={exportPkg}>导出下发包</button>
+      <label className="btn">导入回传批次
+        <input type="file" accept=".zip" hidden disabled={busy} aria-label="回传批次 zip" onChange={importZip} />
+      </label>
+      {msg && <span className="sub" role="status">{msg}</span>}
+    </div>
+  );
+}
+
+function ReturnsPanel({ admin }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState(null);
-  useEffect(() => { api.kbReturns().then(setRows).catch(setErr); }, []);
+  const load = useCallback(() => { api.kbReturns().then(setRows).catch(setErr); }, []);
+  useEffect(load, [load]);
   return (
     <section className="pnl pad g8" aria-label="最近采集批次">
       <div className="sb"><h2 className="h2">最近采集批次</h2><span className="sub">资料仓同步时自动核对入库</span></div>
+      {admin && <CollectActions onImported={load} />}
       {!rows ? <Loading error={err} /> : rows.length === 0 ? <div className="sub">还没有采集回传批次</div> : (
         <div className="tbl-wrap">
           <table className="tbl">
@@ -243,7 +272,7 @@ export default function KbSources() {
     <>
       <PageHeader cap="知识中心 · 知识专家、知识管理员" title="来源与采集" desc="采集白名单与回传批次" />
       <AlarmPanel />
-      <ReturnsPanel />
+      <ReturnsPanel admin={hasRole(user, "knowledge_admin")} />
       <div className="grid-main">
         <section className="pnl pad g10" aria-label="来源列表">
           <div className="tabs" role="tablist">
