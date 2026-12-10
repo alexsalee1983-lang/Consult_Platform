@@ -8,8 +8,8 @@ from sqlalchemy import select
 
 from app.core.db import SessionLocal, utcnow
 from app.main import app
-from app.models import AuditLog, ChangeOrder, Confirmation, Customization, Deliverable, DeliverableSection, Project, SignOff
-from app.project import confirmations, landing, loops
+from app.models import AuditLog, ChangeOrder, Confirmation, Customization, Deliverable, DeliverableSection, Project, SignOff, User
+from app.project import confirmations, contract_checks, landing, loops
 
 from .conftest import create_user, logged_in_client
 from .test_deliverables import _new_project
@@ -28,11 +28,14 @@ def _clients():
 
 
 def _draft(c, code: str, *texts: str) -> list[dict]:
+    """会上勾选新需求起草变更单（老 /contract/answers 接口已下线，直接调服务层，权限与回填规则不变）。"""
     reqs = [{"text": t, "deliverables": [t.split()[0] if t.startswith("D") else "D7"], "in_contract": False}
             for t in texts]
-    r = c.post(f"/api/projects/{code}/contract/answers", json={"requests": reqs})
-    assert r.status_code == 200, r.text
-    return r.json()["change_orders"]
+    me = c.get("/api/auth/me").json()["username"]
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.username == me))
+        p = db.scalar(select(Project).where(Project.code == code))
+        return contract_checks.answer(db, user, p, [], reqs, [])["change_orders"]
 
 
 def test_answers_persist_change_orders_and_list():

@@ -1,20 +1,14 @@
-"""四期 A40：要点卡规则检查（只显示例外）、需求澄清清单、纪要回填与变更单。虚拟客户 BANK-A 风格数据。"""
-import io
+"""四期 A40：要点卡规则检查（只显示例外）、澄清出题、回填与变更单（接口已下线，issue 924）。虚拟客户 BANK-A 风格数据。"""
 import json
 
 import pytest
-from docx import Document
 from sqlalchemy import select
 
-from app.agents import call
 from app.core.db import SessionLocal
 from app.main import app
-from app.models import AuditLog, ContractCard, Job, Project
+from app.models import ContractCard, Project
 from app.project import contract_checks as cc
-from app.services import gateway, jobs, storage
 
-from .conftest import create_user, logged_in_client
-from .test_deliverables import _new_project
 
 DLV = [{"code": f"D{i}", "title": t} for i, t in enumerate(
     ["启动包", "调研包", "现状评估", "差距分析", "目标设计", "制度文件包", "路线图", "结项"], 1)]
@@ -122,21 +116,9 @@ def test_backfill_classifies_answers_and_drafts_change_orders():
     assert co["commercial"] and co["status"] == "draft"
 
 
-def test_docx_lists_questions_with_recommended(proj_client):
-    code, _ = proj_client
-    with SessionLocal() as db:
-        from app.models import Project
-        p = db.scalar(select(Project).where(Project.code == code))
-        qs = cc.clarifications(_run(_card(goal={"value": "", "status": "合同未写明"})), product="SOC")
-        data = cc.clarification_docx(p, qs)
-    text = "\n".join(x.text for x in Document(io.BytesIO(data)).paragraphs)
-    assert "需求澄清清单" in text and "推荐" in text and qs[0]["ask"] in text
-
-
-# ---- 接口 ----
 
 def _store(code: str, card: dict) -> None:
-    """五期 A78：接口读库内已核对要点卡；把 checks.yaml 键的测试卡换回 A32 键存成已核对卡。"""
+    """五期 A78：服务读库内已核对要点卡；把 checks.yaml 键的测试卡换回 A32 键存成已核对卡（会议、启动包等测试复用）。"""
     back = {v: k for k, v in cc.CARD_KEYS.items()}
     state = {v: k for k, v in cc.STATUS_OF.items()}
     fields = {back[k]: {"value": v["value"], "state": state.get(v["status"], "verified"), "source": "测试"}
@@ -149,87 +131,7 @@ def _store(code: str, card: dict) -> None:
         db.commit()
 
 
-@pytest.fixture()
-def proj_client():
-    code = _new_project()
-    return code, logged_in_client(app, create_user(("consultant",), {code: "member"}))
-
-
-def test_api_check_and_docx(proj_client):
-    code, c = proj_client
-    _store(code, _card(goal={"value": "", "status": "合同未写明"}, payment="一次性支付"))
-    r = c.post(f"/api/projects/{code}/contract/check", json={"card": _card()})     # 前端传的卡不算数
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert not body["blocked"] and "goal" in [q["field"] for q in body["questions"]]
-    assert "K-03" in [t["check"] for t in body["todo"]] and body["note"] == cc.PASSED_NOTE
-    r = c.post(f"/api/projects/{code}/contract/clarifications.docx")
-    assert r.status_code == 200 and r.content[:2] == b"PK"
-    with SessionLocal() as db:
-        a = db.scalars(select(AuditLog).where(AuditLog.action == "contract.clarify_export",
-                                              AuditLog.project_code == code)).one()
-        assert "建立安全运营体系" not in (a.detail or "")
-    _store(code, _card(survey_scope={"value": "", "status": "合同未写明"}))   # 库内卡没有的字段不出题
-    with SessionLocal() as db:
-        p = db.scalar(select(Project).where(Project.code == code))
-        assert {q["field"] for q in cc.evaluate(db, p)["questions"]} <= {"kb_consent"}   # 只剩授权台账未登记的经验积累
-
-
-def test_api_answers_blocks_and_fills(proj_client):
-    code, c = proj_client
-    _store(code, _card(goal="出具密评结论"))
-    bad = c.post(f"/api/projects/{code}/contract/answers", json={})
-    assert bad.status_code == 422
-    _store(code, _card(goal={"value": "", "status": "合同未写明"}))
-    qid = c.post(f"/api/projects/{code}/contract/check", json={}).json()["questions"][0]["id"]
-    r = c.post(f"/api/projects/{code}/contract/answers", json={"answers": [{"question": qid, "option": 1}]})
-    assert r.status_code == 200 and r.json()["filled"][0]["source"] == "会上勾选"
-
-
-@pytest.fixture()
-def fake_store(monkeypatch):
-    objs: dict[str, bytes] = {}
-    monkeypatch.setattr(storage, "enabled", lambda: True)
-    monkeypatch.setattr(storage, "put", lambda area, key, data, ct="": objs.__setitem__(f"{area}:{key}", data))
-    monkeypatch.setattr(storage, "get", lambda area, key: objs[f"{area}:{key}"])
-    monkeypatch.setattr(storage, "delete", lambda area, key: objs.pop(f"{area}:{key}", None))
-    return objs
-
-
-def test_minutes_import_runs_agent_and_deletes_text(proj_client, fake_store, monkeypatch):
-    code, c = proj_client
-    _store(code, _card(goal={"value": "", "status": "合同未写明"}))
-    qid = c.post(f"/api/projects/{code}/contract/check", json={}).json()["questions"][0]["id"]
-    seen: list[str] = []
-
-    def fake(db, agent, message, **kw):
-        seen.append(message)
-        assert agent == "consult-coordinator" and kw["project"] is not None
-        out = {"answers": [{"question": qid, "option": 1, "clear": True}],
-               "requests": [{"text": "加一份运营手册", "deliverables": ["D6"], "in_contract": False}]}
-        return call.Result(gateway.Completion(text="{}", model="m", demo=False), out, "v", "standard")
-    monkeypatch.setattr(cc.call, "call", fake)
-    minutes = "启动会纪要（虚拟）：客户选择自建核心团队加外包值守；另提出加一份运营手册。"
-    r = c.post(f"/api/projects/{code}/contract/minutes", files={"file": ("纪要.md", minutes.encode(), "text/markdown")})
-    assert r.status_code == 202, r.text
-    with SessionLocal() as db:
-        job = db.scalars(select(Job).where(Job.kind == cc.JOB_KIND, Job.project_code == code)).one()
-        jobs.run(db, job)
-    assert "自建核心团队" in seen[0]
-    assert not any(k.endswith("input.json") for k in fake_store)          # 纪要正文不留存
-    st = c.get(f"/api/projects/{code}/contract/minutes").json()
-    assert st["status"] == "done" and st["result"]["filled"][0]["question"] == qid
-    assert st["result"]["change_orders"][0]["affects"] == ["D6"]
-    assert st["result"]["change_orders"][0]["id"]                          # 五期 A73：变更单已落库
-    assert c.get(f"/api/projects/{code}/change-orders").json()["items"][0]["source"] == "会议纪要"
-    with SessionLocal() as db:
-        for a in db.scalars(select(AuditLog).where(AuditLog.action == cc.ACTION, AuditLog.project_code == code)):
-            assert "自建核心团队" not in (a.detail or "")
-
-
-def test_minutes_refused_for_strict_tier(fake_store):
-    code = _new_project("strict")
-    c = logged_in_client(app, create_user(("consultant",), {code: "member"}))
-    _store(code, _card(goal={"value": "", "status": "合同未写明"}))
-    r = c.post(f"/api/projects/{code}/contract/minutes", files={"file": ("纪要.md", "虚拟纪要".encode(), "text/markdown")})
-    assert r.status_code == 422
+def test_old_contract_routes_removed():
+    """六期 去老代码（issue 924）：四期需求页已删，合同核查、澄清清单 Word、纪要导入接口无人再用，整组下线。"""
+    paths = {getattr(r, "path", "") for r in app.routes}
+    assert not [p for p in paths if "/contract/" in p]
