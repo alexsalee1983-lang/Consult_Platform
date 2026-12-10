@@ -36,10 +36,29 @@ export function Tabs({ label, items, on, to }) {
 
 const TITLE = Object.fromEntries(MANAGE_TABS);
 
+// #1175 D15（54-v4 异常处理页顶）：三个发起按钮并排。暂停 / 中止在结项清单底部（只有项目经理看得到），
+// 客户换人在 交付设置 › 团队与转交 › 客户关键人（主数据唯一维护处），结论异议展开本页表单。
+function ExcActions({ code, onDispute }) {
+  const [msg, setMsg] = useState("");
+  const pause = () => {
+    const at = document.getElementById("exc-pause");
+    if (at) { setMsg(""); at.scrollIntoView?.({ block: "center" }); } else setMsg("只有本项目项目经理能发起暂停 / 中止");
+  };
+  return (
+    <div className="row g6" aria-label="异常发起">
+      <button className="btn sm" onClick={pause}>发起暂停 / 中止</button>
+      <RelLink to={`${base(code)}/settings?tab=team`}>登记客户换人</RelLink>
+      <button className="btn sm" onClick={() => { setMsg(""); onDispute(); }}>记录结论异议</button>
+      {msg && <span className="sub">{msg}</span>}
+    </div>
+  );
+}
+
 export function DeliveryManagePage({ code }) {
   const { pathname } = useLocation();
   const tab = manageTab(pathname);
   const { p, error, load } = useProject(code);
+  const [dispute, setDispute] = useState(0);   // D15：页顶“记录结论异议”展开下面的表单
   return (
     <>
       <Crumb code={code} name="交付管理" />
@@ -53,8 +72,9 @@ export function DeliveryManagePage({ code }) {
           {tab === "exc" && (
             <>
               <div className="sub">不按计划走时在这里处置；每一步留痕。</div>
+              <ExcActions code={code} onDispute={() => setDispute((n) => n + 1)} />
               <Closeout p={p} onChange={load} />
-              <ConclusionDispute p={p} />
+              <ConclusionDispute p={p} openSignal={dispute} />
             </>
           )}
         </>

@@ -222,7 +222,8 @@ function Opinions({ m, pv }) {
 }
 
 const EFFECT = { event: "下游刷新", stale: "交付件需更新", change_order: "变更单候选", reword: "改措辞回写", evidence: "补证",
-  customization: "项目定制项", rework: "Agent 回改待审", roadmap: "路线图重排" };
+  customization: "项目定制项", rework: "Agent 回改待审", roadmap: "路线图重排",
+  acceptance: "验收对照回写" };   // #1175：结项汇报会逐条确认验收，确认后回写收尾 › 验收对照
 
 // 通用会议（A103）：按 kind 取本项目同类最近一场会
 const generic = (kind) => ({
