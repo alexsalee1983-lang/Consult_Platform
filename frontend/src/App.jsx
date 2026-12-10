@@ -28,7 +28,7 @@ import SystemHub from "./pages/SystemHub.jsx";
 import SysTabs from "./components/SysTabs.jsx";
 import KbOpsMetrics from "./pages/KbOpsMetrics.jsx";
 import AdminStatus from "./pages/AdminStatus.jsx";
-import { ADMIN_TABS, KB_OPS_TABS } from "./systemTabs.js";
+import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
 import PlatformSettings from "./pages/Settings.jsx";
 import CompanyTemplates from "./components/CompanyTemplates.jsx";   // 六期 A168
 import KbReview from "./pages/KbReview.jsx";
@@ -53,6 +53,7 @@ import Users from "./pages/Users.jsx";
 
 // 六期 A142：知识运营、平台管理四页签（原地址照旧可开，外面多一排页签）
 const Ops = ({ children }) => <SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs>;
+const AuditTabs = ({ children }) => <SysTabs tabs={AUDIT_TABS} label="审计日志">{children}</SysTabs>;
 const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 
 // 左栏一栏到底（五期 A51 → 六期 A139 左栏 v3）；顶部一行：面包屑 + 全局搜索（六期 A127）+ 右上角顾问对话
@@ -213,8 +214,8 @@ export default function App() {
         <Route path="/settings" element={<PlatformSettings />} />
         <Route path="/settings/rules" element={<RequirePage page="rules"><SettingsRules /></RequirePage>} />
         <Route path="/settings/templates" element={<CompanyTemplates />} />
-        <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
-        <Route path="/audit/deletion-records" element={<RequireAuditor><AuditDeletions /></RequireAuditor>} />
+        <Route path="/audit" element={<RequireAuditor><AuditTabs><Audit /></AuditTabs></RequireAuditor>} />
+        <Route path="/audit/deletion-records" element={<RequireAuditor><AuditTabs><AuditDeletions /></AuditTabs></RequireAuditor>} />
         <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />
         <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
         <Route path="/admin/users" element={<RequireSysAdmin><Admin><Users /></Admin></RequireSysAdmin>} />
