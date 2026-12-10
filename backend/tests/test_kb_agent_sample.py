@@ -1,0 +1,156 @@
+"""六期 #1173 分层抽检：依据原文（auto_review=platform）的抽检交知识审核 Agent，拿不准转人工，校准不达标退回全人工。"""
+import hashlib
+import json
+import uuid
+
+import httpx
+import pytest
+from sqlalchemy import delete, select
+
+from app.core.config import get_settings
+from app.core.db import SessionLocal
+from app.kb import agent_sample, autopublish
+from app.models import AuditLog, Job, KbReview, KbVersion, User
+from app.services import gateway
+
+from .conftest import create_user
+
+LAW = "示范条例\n第一条 为了规范示范抽检，制定本条例。\n第二条 运营者应当建立抽检制度。\n第三条 本条例自公布之日起施行。\n"
+HEAD = "文件名,名称,文号/标准号,现行状态,原网址,获取方式,sha256\n"
+OK = {"checks": {k: {"pass": True, "reason": "一致"} for k in agent_sample.CHECKS}, "verdict": "passed", "problem": ""}
+BAD = {"checks": {**OK["checks"], "single": {"pass": False, "reason": "含下一条内容"}}, "verdict": "failed",
+       "problem": "第二条末尾串入了第三条的文字"}
+UNSURE = {"checks": OK["checks"], "verdict": "unsure", "problem": ""}
+TWO_FAMILIES = json.dumps({"models": [{"id": "ds-s", "family": "deepseek", "tier": "standard"},
+                                      {"id": "glm-s", "family": "glm", "tier": "standard"}]})
+
+
+class _Model:
+    def __init__(self, reply: dict):
+        self.reply, self.requests = json.dumps(reply, ensure_ascii=False), []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": "glm-s"}]})
+        self.requests.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": self.reply}}], "usage": {}})
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch):
+    s = get_settings()
+    for k, v in {"kb_sample_fail_max": 1.0, "kb_sample_rate_src": 1.0, "kb_sample_agent_src": True,
+                 "kb_sample_agent_calibrate_rate": 0.0, "kb_sample_agent_accuracy_min": 0.0,
+                 "llm_base_url": "http://model.internal/v1", "llm_model_catalog": TWO_FAMILIES}.items():
+        monkeypatch.setattr(s, k, v)
+    yield
+    gateway.set_transport(None)
+
+
+def _model(reply: dict) -> _Model:
+    m = _Model(reply)
+    gateway.set_transport(httpx.MockTransport(m.handler))
+    return m
+
+
+def _published(tmp_path, db) -> tuple[list[KbVersion], User]:
+    """跑一批依据原文自动发布（全部抽中），返回版本和一位不是导入人的知识专家。"""
+    op, checker = (create_user(("knowledge_expert",))[0] for _ in range(2))
+    title = f"示范抽检条例{uuid.uuid4().hex[:6]}"
+    data = LAW.replace("第一条 ", f"第一条 （{title}）", 1).encode()
+    src = tmp_path / "src"
+    src.mkdir(parents=True)
+    (src / "a.txt").write_bytes(data)
+    manifest = tmp_path / "list.csv"
+    manifest.write_text(HEAD + f"a.txt,{title},示范令第2号,现行,https://www.example.gov.cn/2,已下载,"
+                        f"{hashlib.sha256(data).hexdigest()}\n", encoding="utf-8")
+    r = autopublish.run(db, db.scalar(select(User).where(User.username == op)), manifest, src)
+    assert r.docs[0].published == 3 and len(r.sampled) == 3
+    vs = list(db.scalars(select(KbVersion).where(KbVersion.ref_document == title).order_by(KbVersion.id)))
+    return vs, db.scalar(select(User).where(User.username == checker))
+
+
+def test_platform_sample_by_agent_passes_and_fails(tmp_path):
+    m = _model(OK)
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        job = db.scalar(select(Job).where(Job.kind == agent_sample.JOB).order_by(Job.id.desc()))
+        assert sorted(json.loads(job.payload)["version_ids"]) == [v.id for v in vs]      # 开启时每批自动排队
+        assert agent_sample.check(db, vs[0]) == "passed" and vs[0].sample_state == "passed"
+        assert m.requests[0]["model"] == "glm-s"                                     # 审核家族
+        sent = m.requests[0]["messages"][-1]["content"]
+        assert "建立抽检制度" in sent and "上一条" in sent and "下一条" in sent
+        r = next(x for x in vs[0].reviews if x.review_role == agent_sample.ROLE)
+        assert (r.reviewer, r.decision, r.findings["model_family"]) == ("agent:kb-reviewer", "approve", "glm")
+        assert agent_sample.check(db, vs[0]) == "skipped"                             # 不重复抽检
+        _model(BAD)
+        before = autopublish.sample_stats(db)["failed"]
+        assert agent_sample.check(db, vs[1]) == "failed" and vs[1].sample_state == "failed"
+        assert autopublish.sample_stats(db)["failed"] == before + 1                   # 计入不通过率与暂停
+        log = db.scalar(select(AuditLog).where(AuditLog.action == "kb.sample", AuditLog.actor == "agent:kb-reviewer")
+                        .order_by(AuditLog.id.desc()))
+        detail = json.loads(log.detail)
+        assert detail["decision"] == "fail" and detail["model_family"] == "glm"
+        assert "串入" not in log.detail and "抽检制度" not in log.detail               # 不记原文和理由
+
+
+def test_unsure_and_same_family_go_to_humans(tmp_path, monkeypatch):
+    _model(UNSURE)
+    with SessionLocal() as db:
+        vs, checker = _published(tmp_path, db)
+        assert agent_sample.check(db, vs[0]) == "unsure" and vs[0].sample_state == "pending"
+        assert vs[0] in autopublish.sample_queue(db) and not agent_sample.eligible(vs[0])
+        assert autopublish.sample_check(db, checker, vs[0], "pass").sample_state == "passed"   # 人工照常抽检
+        # 同家族：版本记的起草家族是 glm，目录里只有 glm 时降级 → 不下结论
+        monkeypatch.setattr(get_settings(), "llm_model_catalog",
+                            json.dumps({"models": [{"id": "glm-s", "family": "glm", "tier": "standard"}]}))
+        vs[1].model_family = "glm"
+        db.commit()
+        _model(OK)
+        assert agent_sample.check(db, vs[1]) == "unsure" and vs[1].sample_state == "pending"
+        r = next(x for x in vs[1].reviews if x.review_role == agent_sample.ROLE)
+        assert r.decision == "flag" and "同家族" in r.comment
+
+
+def test_agent_drafted_versions_stay_manual(tmp_path):
+    _model(OK)
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        vs[0].auto_review = "agent"                     # 模型起草、知识审核 Agent 自动发布的：仍人工抽检
+        db.commit()
+        assert not agent_sample.eligible(vs[0]) and vs[0] not in agent_sample.due(db)
+        assert agent_sample.check(db, vs[0]) == "skipped" and vs[0].sample_state == "pending"
+
+
+def test_disabled_by_default(tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_src", False)
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        assert agent_sample.enqueue(db, "t") is None and agent_sample.check(db, vs[0]) == "skipped"
+
+
+def test_calibration_falls_back_to_manual(tmp_path, monkeypatch):
+    """校准抽中：Agent 结论只记不生效，知识专家人工抽检后比对；一致率低于下限自动退回全人工。"""
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_calibrate_rate", 1.0)
+    _model(OK)
+    with SessionLocal() as db:
+        picked = []
+        while len(picked) < agent_sample.CALIB_MIN:
+            vs, checker = _published(tmp_path / uuid.uuid4().hex[:6], db)
+            for v in vs:
+                assert agent_sample.check(db, v) == "calibration" and v.sample_state == "pending"
+                picked.append((v, checker))
+        for v, checker in picked[:agent_sample.CALIB_MIN]:
+            autopublish.sample_check(db, checker, v, "fail", "条文与原件不一致")    # 专家与 Agent 结论不一致
+        monkeypatch.setattr(get_settings(), "kb_sample_agent_accuracy_min", 0.9)
+        acc = agent_sample.accuracy(db)
+        assert acc["fallback"] and acc["checked"] >= agent_sample.CALIB_MIN
+        on, why = agent_sample.enabled(db)
+        assert not on and "退回全人工" in why
+        rest = [v for v, _ in picked[agent_sample.CALIB_MIN:]] or _published(tmp_path / "x", db)[0]
+        db.execute(delete(KbReview).where(KbReview.version_id == rest[0].id,
+                                                     KbReview.review_role == agent_sample.ROLE))
+        db.commit()
+        db.refresh(rest[0])
+        assert agent_sample.check(db, rest[0]) == "skipped" and rest[0].sample_state == "pending"
+        assert agent_sample.enqueue(db, "t") is None
