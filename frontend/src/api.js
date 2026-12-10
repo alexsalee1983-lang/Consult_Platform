@@ -282,6 +282,7 @@ export const api = {
   auditExport: (params) => download(`/api/audit/export?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   auditStatus: () => request("/api/audit/status"),
+  auditChainStatus: () => request("/api/audit/chain-status"),
   auditHeads: () => request("/api/audit/heads"),
   // 六期 C3 个人设置：通知方式、每日汇总、默认首页（只影响自己），返回新的 me
   savePrefs: (prefs) => request("/api/auth/prefs", { method: "PUT", body: JSON.stringify(prefs) }),
