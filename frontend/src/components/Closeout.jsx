@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import ClientFileBench from "./ClientFileBench.jsx";
 import { Loading } from "./common.jsx";
 import ClosingDeletion from "./ClosingDeletion.jsx";
 import { useAuth } from "../auth.jsx";
@@ -214,6 +215,7 @@ export default function Closeout({ p, onChange }) {
         <Acceptance code={p.code} items={list.acceptance_items} unchecked={list.acceptance_unchecked || 0}
           canTick={isManager} onDone={load} />
       )}
+      <ClientFileBench code={p.code} kind="acceptance" title="验收单" onExport={() => api.acceptanceExport(p.code)} />
       <h3 className="doc-h3">复盘与沉淀</h3>
       {list.retro
         ? <Retro code={p.code} retro={list.retro} summary={list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />
@@ -222,6 +224,7 @@ export default function Closeout({ p, onChange }) {
       <div className="sub">验收单与数据处置确认书的客户签收件都登记后，项目自动归档。</div>
       {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
       <h3 className="doc-h3">数据处置</h3>
+      <ClientFileBench code={p.code} kind="disposal" title="数据处置确认书" onExport={() => api.disposalExport(p.code)} />
       <ClosingDeletion code={p.code} isManager={isManager} />
       {isManager && !list.terminated_on && step === 0 && <Pause p={p} onDone={() => { load(); onChange?.(); }} />}
       {isManager && !list.terminated_on && step === 0 && (

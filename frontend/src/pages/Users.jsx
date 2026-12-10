@@ -216,7 +216,7 @@ export default function Users() {
 
   return (
     <>
-      <PageHeader cap="系统 · 系统管理员" title="用户与角色" desc="账号管理，三权分立">
+      <PageHeader cap="系统 · 系统管理员" title="用户与权限" desc="账号管理，三权分立">
         {!creating && <button type="button" className="btnp" onClick={() => { setCreating(true); setCred(null); }}>＋ 新建用户</button>}
       </PageHeader>
       {cred && <Credentials cred={cred} onClose={() => setCred(null)} />}

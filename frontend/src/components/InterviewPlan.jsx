@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import ClientFileBench from "./ClientFileBench.jsx";
 import { api } from "../api.js";
 import { byDay, moveTo, patchAt, same, scheduleBody, sorted } from "../survey/interview.js";
 import { EmptyState } from "./kit.jsx";
@@ -73,7 +74,6 @@ export default function InterviewPlan({ code }) {
     adopt(await api.interviewConfirm(code, dirty ? sorted(work) : null));
     setMsg({ ok: dirty ? "已按客户调整后的日程登记确认" : "已登记客户确认" });
   });
-  const exportWord = () => run(async () => { const r = await api.interviewExport(code); setMsg({ ok: `已下载 ${r?.name || "访谈计划与提纲"}` }); });
 
   const dirty = work.length > 0 && !same(work, saved?.sessions);
   const people = inputs?.people || [];
@@ -145,8 +145,9 @@ export default function InterviewPlan({ code }) {
             {st === "sent" && (
               <button className="btn sm" disabled={busy} onClick={confirm}>登记客户已确认{dirty ? "（按客户调整后的日程）" : ""}</button>
             )}
-            <button className="btn sm" disabled={busy || !saved} onClick={exportWord}>下载访谈计划与提纲 Word</button>
           </div>
+          <ClientFileBench code={code} kind="interview" title="访谈日程" disabled={busy || !saved}
+            onExport={() => api.interviewExport(code)} />
           {entries && <div className="sub">已回填主计划 {entries.length} 场访谈</div>}
         </>
       )}

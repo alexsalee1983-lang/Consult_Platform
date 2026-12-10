@@ -64,19 +64,59 @@ test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () =>
   expect(asked).toBe(0);
 });
 
+const PJ_HEALTH = {
+  code: "BANK-A", light: "r", thresholds_note: "阈值待专家复核",
+  lights: [
+    { axis: "进度", light: "ok", score: 90, why: "按计划", link: "plan" },
+    { axis: "范围", light: "y", score: 60, why: "1 条待判定、0 条待签认", link: "change" },
+    { axis: "证据", light: "y", score: 60, why: "3 条事实未定", link: "n3-facts" },
+    { axis: "客户", light: "r", score: 35, why: "催收逾期 2 项", link: "plan" },
+    { axis: "投入", light: "g", score: 50, why: "人日未变", link: "plan" },
+  ],
+  issues: [
+    { group: "客户", items: [{ light: "r", text: "资料：R-15 第三方共享协议清单，01-05 到期（已逾期）", link: "plan" }, { light: "y", text: "2 条事实待客户补证", link: "n3-facts" }] },
+    { group: "我方", items: [{ light: "y", text: "变更 1 条待判定", link: "change" }] },
+    { group: "知识", items: [{ light: "r", text: "知识 2 章不能写", link: "kb" }] },
+  ],
+  phase: "调研", next_gate: { stage: "分析", predicted: "2027-01-14" },
+  next_meeting: { name: "中期汇报", date: "2027-01-14", stage: "分析", page: "plan" },
+  kb: { product: "SOC", defined: true, rate: 40, knowledge_blocked: 2, client_missing: 1, industry: "银行", region: "中国大陆", cell: "SOC:OPS" },
+};
+
 test("我的项目 A91：卡片一行知识可写率与不能写章数，点开到健康总览对应格子", async () => {
   stub.projects = async () => [PROJECT];
   stub.confirmations = async () => [];
-  stub.kbLine = async () => ({ product: "SOC", defined: true, rate: 40, knowledge_blocked: 2, client_missing: 1,
-    industry: "银行", region: "中国大陆", cell: "SOC:OPS" });
+  stub.projectHealth = async () => PJ_HEALTH;
   const c = await render(<Projects />);
   const row = c.querySelector('[aria-label="知识可写"]');
   expect(row?.textContent).toContain("知识可写率 40%");
   expect(row?.textContent).toContain("2 章不能写");
   expect(row?.textContent).not.toContain(String.fromCodePoint(0x26d4));
   expect(row?.querySelector('[role="meter"]')?.getAttribute("aria-valuenow")).toBe("40");
-  expect(c.querySelectorAll("a a").length).toBe(0);                 // 卡片本身是链接，里面不再套链接
-  expect(row?.querySelector('[role="link"]')?.dataset.to).toContain("cell=SOC%3AOPS");
+  expect(c.querySelectorAll("a a").length).toBe(0);                 // 链接不嵌套
+  expect(row?.querySelector("a")?.getAttribute("href")).toContain("cell=SOC%3AOPS");
+});
+
+test("工作项1149 D13 我的项目卡：五灯小雷达按灯色描点，主要问题按客户 / 我方 / 知识分，点一条直达处理页", async () => {
+  stub.projects = async () => [PROJECT];
+  stub.projectHealth = async () => PJ_HEALTH;
+  const c = await render(<Projects />);
+  const card = c.querySelector('[aria-label="项目 BANK-A"]');
+  const radar = card.querySelector('svg[role="img"]');
+  expect(radar.getAttribute("aria-label")).toContain("客户要处理");
+  expect([...radar.querySelectorAll("circle")].map((x) => x.getAttribute("fill")))
+    .toEqual(["var(--ok)", "var(--amber)", "var(--amber)", "var(--crim)", "var(--tx3)"]);   // 一色一义：灰 = 没有数据
+  expect([...radar.querySelectorAll("text")].map((t) => t.textContent)).toEqual(["进度", "范围", "证据", "客户", "投入"]);
+  const groups = [...card.querySelectorAll('[aria-label^="问题 · "]')];
+  expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["问题 · 客户", "问题 · 我方", "问题 · 知识"]);
+  expect(groups[0].querySelector("a").getAttribute("href")).toBe("/project/BANK-A/plan");
+  expect(groups[0].querySelector(".l").className).toContain("l-r");
+  expect(groups[1].querySelector("a").getAttribute("href")).toBe("/project/BANK-A/change");
+  expect(groups[2].querySelector("a").getAttribute("href")).toContain("/kb/health");
+  expect(card.querySelector('[aria-label="下一场客户会"]').getAttribute("href")).toBe("/project/BANK-A/plan");
+  expect(card.querySelector('[aria-label="下一场客户会"]').textContent).toBe("01-14 中期汇报");
+  expect(card.textContent).toContain("下一关口");
+  expect(card.textContent).not.toMatch(/D[1-8]\b/);              // 顾问界面不出现 D1～D8
 });
 
 // 全景数据（A29：没有 AI·平台 泳道，连线交付件 → 交付件）：确认卡 card:7 卡住 D3 → D4 → 签署 D4（影响 3）；
@@ -349,6 +389,16 @@ test("A83 按章复核：等你复核的章看修订痕迹后复核通过；写�
   expect(rows.find((x) => x.key === "sep").text).toBe("你起草或改过第 1、3 章，需另一位项目经理复核后才能签");
   expect(nowTodos({ d: { sections: [{ seq: 1 }] }, so: { status: "drafting", gate: true, sign_conflicts: [1], reviewable: [{ seq: 1 }] } })
     .some((x) => x.key === "sep" || x.act === "section-review")).toBe(false);   // 非项目经理不显示
+});
+
+test("六期 1133 深度档：知识专家看到审阅行，项目经理签署被专家审阅拦住，成员看到等专家", () => {
+  const d = { sections: [{ seq: 1 }] };
+  const so = { status: "review", gate: true, reasons: [], expert_required: true, expert_block: "深度档：须经知识专家审阅通过后才能签署" };
+  expect(nowTodos({ d, so: { ...so, can_expert_review: true } }).map((x) => x.act)).toContain("expert");
+  const sign = nowTodos({ d, so, isManager: true }).find((x) => x.key === "sign");
+  expect(sign.hint).toContain("知识专家审阅");
+  expect(nowTodos({ d, so }).find((x) => x.key === "sign").text).toBe("等知识专家审阅");
+  expect(nowTodos({ d, so: { ...so, expert_block: "", expert_required: false } }).find((x) => x.key === "sign").text).toBe("等项目经理签署");
 });
 
 test("交付件页 ④ 客户确认：录入客户意见生成确认卡", async () => {
@@ -928,7 +978,7 @@ test("输入分层状态：合同核对且授权签齐为已完成；D2 未发�
   expect(inputStages({ intake: { ...checked, gate1: { missing: ["附件三"] } } }).stages[0].st).toBe("doing");
 });
 
-test("输入页分层竖排：流程条含 D2 关口；合同已完成收起可展开；D2 未发布与未授权都提示；资料与纪要分在第 2、3 层", async () => {
+test("输入页分层竖排：流程条含 D2 关口；合同已完成只看摘要；D2 未发布与未授权都提示；资料与纪要分在第 2、3 层", async () => {
   stub.project = async () => ({ ...PROJECT, tier: "standard" });
   stub.evidences = async () => [{ code: "D-01", kind: "document", title: "管理办法", status: "ready", created_at: "2026-11-24" },
     { code: "I-01", kind: "interview", title: "值守访谈", status: "ready", created_at: "2026-11-25" }];
@@ -949,13 +999,13 @@ test("输入页分层竖排：流程条含 D2 关口；合同已完成收起可�
   expect(st[1].textContent).toContain("先发布调研包：D2 调研包还没有发布");
   expect(st[1].textContent).toContain("管理办法");
   expect(st[1].textContent).not.toContain("值守访谈");
-  expect(st[2].textContent).toContain("值守访谈");
+  expect(st[2].textContent).not.toContain("值守访谈");   // 六期 #1147：纪要与观察的补录搬到 现场访谈 › 回收
+  expect(st[2].querySelector('a[href="/project/BANK-A/n2-back?tab=obs"]')).toBeTruthy();
   expect(st[2].querySelector('a[href="/project/BANK-A/survey"]')).toBeTruthy();
   expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
   expect(st[0].querySelector('a[href="/project/BANK-A/n1-meet"]').textContent).toContain("待澄清 1 项");
-  const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "展开要点卡与授权台账");
-  await act(async () => { btn.click(); await new Promise((r) => setTimeout(r, 0)); });
-  expect(c.querySelector('[aria-label="合同要点卡"]')).toBeTruthy();
+  // 六期 #1147：要点卡与授权台账的维护处搬到 立项 › 合同，这里只看摘要并链过去
+  expect(st[0].querySelector('a[href="/project/BANK-A/p0-contract"]')).toBeTruthy();
 });
 
 // ---- 六期 A100：新建项目四步、交付件逐条、存疑进 A 类、初版主计划 ----

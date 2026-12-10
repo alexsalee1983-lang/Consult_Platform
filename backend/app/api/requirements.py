@@ -22,6 +22,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import requirements as svc
+from ..project import client_files
 
 router = APIRouter(prefix="/api/projects", tags=["requirements"], dependencies=[Depends(require_business)])
 
@@ -79,7 +80,8 @@ def export_order(code: str, oid: int, db: Session = Depends(get_db), user: User 
     db.commit()
     name = f"{p.code}-变更单-CO-{o.id}.docx"
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    headers={"Content-Disposition": f"attachment; filename=\"{p.code}-CO-{o.id}.docx\"; "
+                    headers={**client_files.register(db, user, p, "change_order", data, o.id),
+                             "Content-Disposition": f"attachment; filename=\"{p.code}-CO-{o.id}.docx\"; "
                              f"filename*=UTF-8''{quote(name)}", "Cache-Control": "no-store"})
 
 

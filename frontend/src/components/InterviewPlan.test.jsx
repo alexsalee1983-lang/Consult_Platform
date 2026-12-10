@@ -70,7 +70,7 @@ test("自动排 → 改时间 → 保存带自动排基线 → 发确认 → 登
   await click(btn(c, "登记客户已确认"));
   expect(calls.find(([k]) => k === "interviewConfirm")[2]).toBe(null);   // 没改动不带日程
   expect(c.textContent).toContain("已回填主计划 1 场");
-  await click(btn(c, "下载访谈计划与提纲"));
+  await click(btn(c, "导出（自动登记）"));
   expect(calls.some(([k]) => k === "interviewExport")).toBe(true);
 });
 

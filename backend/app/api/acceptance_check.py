@@ -16,6 +16,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import acceptance_check as svc
+from ..project import client_files
 
 router = APIRouter(prefix="/api/projects", tags=["acceptance"], dependencies=[Depends(require_business)])
 
@@ -36,5 +37,6 @@ def export(code: str, db: Session = Depends(get_db), user: User = Depends(curren
     db.commit()
     name = f"{p.code}-验收单.docx"
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    headers={"Content-Disposition": f"attachment; filename=\"{p.code}-acceptance.docx\"; "
+                    headers={**client_files.register(db, user, p, "acceptance", data),
+                             "Content-Disposition": f"attachment; filename=\"{p.code}-acceptance.docx\"; "
                              f"filename*=UTF-8''{quote(name)}", "Cache-Control": "no-store"})

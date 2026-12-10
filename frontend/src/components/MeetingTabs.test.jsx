@@ -16,6 +16,7 @@ const fresh = () => ({
   preview: { effects: [{ kind: "change_order", item: "k3", text: "合同外需求成变更单候选，项目经理在需求页处理" },
     { kind: "event", target: "issues", item: "k2", text: "“现场窗口”待定，进问题清单" }], unmarked: 1, drafts: 1 },
 });
+vi.mock("./StrictCards.jsx", () => ({ default: ({ code }) => <div data-testid="strict-cards">摘要卡导入 {code}</div> }));
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
@@ -187,4 +188,19 @@ test("已开的会只读：确认项不能再点，纪要只能追加更正；�
   expect(el.querySelector('[aria-label="更正记录"]').textContent).toContain("组织范围补一家分行");
   expect(el.querySelector('[aria-label="纪要骨架"]').textContent).not.toContain("更正：");
   expect(tally(state.meeting.items).total).toBe(3);
+});
+
+test("严格档启动会：回收页签可导入摘要卡，标准档看不到", async () => {
+  state = fresh();
+  await render({ strict: true });
+  expect(el.querySelector('[data-testid="strict-cards"]')).toBeNull();
+  await tab("回收");
+  expect(el.querySelector('[data-testid="strict-cards"]').textContent).toContain("BANK-A");
+});
+
+test("标准档启动会回收页签没有摘要卡导入", async () => {
+  state = fresh();
+  await render();
+  await tab("回收");
+  expect(el.querySelector('[data-testid="strict-cards"]')).toBeNull();
 });
