@@ -16,13 +16,14 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, require_business, roles_of
-from ..kb import gap_loop, gap_manual, gap_pool
+from ..kb import gap_loop, gap_manual, gap_pool, gap_return
 from ..kb import review as rv
 from ..kb import source_registry as reg
 from ..models import KbSource, User
@@ -126,6 +127,33 @@ def recent_returns(db: Session = Depends(get_db), user: User = Depends(current_u
     """#978 AD18：来源与采集页“最近采集批次”只读块。"""
     _staff(db, user)
     return gap_pool.recent_returns(db)
+
+
+def _admin(db: Session, user: User) -> None:
+    if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
+        raise HTTPException(403, "只有知识管理员能下发采集和导入回传批次")
+
+
+@router.get("/dispatch")
+def dispatch(db: Session = Depends(get_db), user: User = Depends(current_user)) -> JSONResponse:
+    """D29：导出本周下发包（JSON 文件下载），交采集机；白名单外网址 build_dispatch 直接拒绝。"""
+    _admin(db, user)
+    try:
+        pkg = gap_pool.dispatch_package(db, actor=user.username)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    return JSONResponse(pkg, headers={"Content-Disposition": "attachment; filename=\"dispatch.json\"; filename*=UTF-8''dispatch.json"})
+
+
+@router.post("/returns", status_code=202)
+def import_returns(file: UploadFile | None = File(None), db: Session = Depends(get_db),
+                   user: User = Depends(current_user)) -> dict[str, Any]:
+    """D29：导入回传批次 zip；先权限再校验文件，核对入库走后台任务 kb.gap_return。"""
+    _admin(db, user)
+    if file is None:
+        raise HTTPException(422, "要选回传批次 zip 文件")
+    data = file.file.read(gap_return.MAX_BYTES + 1)    # 同步端点在线程池执行
+    return _run(gap_return.upload, db, user, data)
 
 
 @router.get("/alarms")

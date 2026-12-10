@@ -144,6 +144,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/survey/spot-checks"),
     ("POST", "/api/projects/BANK-A/survey/facts/1/spot-check"),
     ("POST", "/api/projects/BANK-A/survey/facts/1/need-evidence"),   # 五期 A60
+    ("POST", "/api/projects/BANK-A/survey/facts/1/revise"),          # 六期 #1186 改事实
     ("POST", "/api/projects/BANK-A/survey/selfeval"),
     ("GET", "/api/projects/BANK-A/survey/selfeval"),
     ("POST", "/api/projects/BANK-A/survey/selfeval/S-01/sent"),
@@ -427,6 +428,8 @@ PROTECTED = [
     ("GET", "/api/kb/sources/manual-queue"),
     ("POST", "/api/kb/sources/manual-queue/1/upload"),
     ("GET", "/api/kb/sources/returns"),
+    ("POST", "/api/kb/sources/returns"),
+    ("GET", "/api/kb/sources/dispatch"),
     ("GET", "/api/kb/sources/alarms"),
     ("POST", "/api/kb/sources/alarms/1/resolve"),
     ("GET", "/api/kb/intake"),

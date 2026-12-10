@@ -129,7 +129,7 @@ export default function AnalysisDesk({ code }) {
           <ul className="lst">{v.other.map((x) => <ConfirmCard key={x.key} c={x} evidence={ev[String(x.id)]} onDone={done} />)}</ul>
         </section>
       )}
-      <div className="row" aria-label="签署" style={{ gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+      <div className="row g8 mt12 wrap" aria-label="签署">
         {v.sign.filter((s) => s.exists).map((s) => (
           <Link key={s.code} className={s.blocking || s.status === "signed" ? "btn" : "btnp"} to={dpage(code, s.code)}
             style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>

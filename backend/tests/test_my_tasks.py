@@ -83,7 +83,7 @@ def test_my_tasks_lists_only_actionable_kinds_ranked_and_flags_uncertain_fields(
         assert r.status_code == 200
         body = r.json()
         assert set(body["kinds"]) == set(mt.KINDS)                   # 七类都有位置，没接上的为空不报错
-        assert body["kinds"]["practice"]["available"] is False and body["kinds"]["source_confirm"]["available"] is False
+        assert body["kinds"]["practice"]["available"] and body["kinds"]["source_confirm"]["available"]   # #1151 D30
         mine = [t for t in body["tasks"] if t["project_code"] in (code, other_code)]
         titles = [t["title"] for t in mine]
         assert "别的项目的卡" not in titles                             # 非成员项目不出现

@@ -164,3 +164,12 @@ def test_strict_tier_agenda_and_non_member():
     assert _agenda(c, code)["counts"]["questions"] >= 7
     other = logged_in_client(app, create_user(("consultant",), {}))
     assert other.get(f"/api/projects/{code}/survey/agenda").status_code == 404
+
+
+def test_facts_carry_domain_for_outline():
+    """六期 #1180：事实清单工作台按控制域分大纲，事实带题的控制域；没写控制域的为空。"""
+    code, c, url, pack = _setup()
+    _send(c, url, pack, "self_assess", "安全负责人", [{"qid": QA, "value": "B"}, {"qid": QG, "value": "A"}])
+    facts = {f["qid"]: f for f in c.get(f"/api/projects/{code}/survey/facts").json()}
+    assert facts[QA]["domain"] == "流程"
+    assert facts[QG]["domain"] == "度量与改进"

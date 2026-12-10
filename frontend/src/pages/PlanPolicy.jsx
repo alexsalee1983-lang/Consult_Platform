@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { ProjectLoading } from "../components/common.jsx";
 import DirectionBar from "../components/DirectionBar.jsx";
 import PlanRoadmap from "../components/PlanRoadmap.jsx";
+import Tradeoffs from "../components/Tradeoffs.jsx";
 import { PLAN_TABS, planTab } from "../directions.js";
 import { Crumb, Tabs } from "./Delivery.jsx";
 import { head, useProject } from "./ProjectPages.jsx";
@@ -27,6 +28,8 @@ export function PlanPolicyPage({ code }) {
           {tab === "plan" && (
             <>
               <DirectionBar code={p.code} onChanged={() => setTick((t) => t + 1)} />
+              {/* 六期 #1180：方案取舍（问答型，Agent 出题、逐题选定）从四期分析页搬来 */}
+              <Tradeoffs code={p.code} />
               <div className="sb mb8">
                 <span className="sub">先定关键方向，再分域细化目标方案；取舍结果带入目标方案与路线图。</span>
                 <Link className="btnp" to={`${base(p.code)}/deliverables/D5`}>去目标方案工作台</Link>

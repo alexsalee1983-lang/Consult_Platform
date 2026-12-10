@@ -106,6 +106,32 @@ test("来源与采集：标题统一，最近采集批次只读块显示哈希�
   expect(reg.closest("details")).not.toBeNull();
 });
 
+test("来源与采集 D29：知识管理员可导出下发包、导入回传批次 zip；知识专家看不到按钮", async () => {
+  const dispatch = vi.fn(() => Promise.resolve({ name: "dispatch.json" }));
+  const upload = vi.fn(() => Promise.resolve({ job_id: 3 }));
+  const returns = vi.fn(() => Promise.resolve([]));
+  Object.assign(stub, { kbSources: () => Promise.resolve([]), kbAlarms: () => Promise.resolve([]), kbReturns: returns,
+    kbDispatch: dispatch, kbReturnUpload: upload });
+  await show(<KbSources />);
+  const box = el.querySelector('[aria-label="采集下发与回传"]');
+  const btn = [...box.querySelectorAll("button")].find((b) => b.textContent === "导出下发包");
+  await act(async () => { btn.click(); });
+  expect(dispatch).toHaveBeenCalled();
+  expect(box.textContent).toContain("下发包已导出");
+  const input = box.querySelector('input[type="file"]');
+  const file = new File(["zip"], "batch.zip", { type: "application/zip" });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(upload).toHaveBeenCalledWith(file);
+  expect(box.textContent).toContain("后台核对批次哈希");
+  expect(returns.mock.calls.length).toBeGreaterThanOrEqual(2);
+  act(() => root.unmount());
+  el.remove();
+  roles = ["knowledge_expert"];
+  await show(<KbSources />);
+  expect(el.querySelector('[aria-label="采集下发与回传"]')).toBeNull();
+});
+
 test("系统入口不再承诺按批次清除（使用统计页已并入知识全景，页头见 KbPanorama 测试）", () => {
   expect(JSON.stringify([...SYSTEM_PAGES, ...KB_OPS_TABS].map((p) => [p.label, p.desc]))).not.toContain("清除");   // A142 入库批次在知识运营页签里
 });

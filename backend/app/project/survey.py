@@ -457,6 +457,38 @@ def option_label(db: Session, qid: str, value: str) -> str:
     return next((o["label"] for o in (q.options if q else []) if o["key"] == value), "")
 
 
+def option_label_domain(db: Session, qid: str, value: str) -> tuple[str, str, list[dict]]:
+    """六期 #1180：选项文字与题的控制域（事实清单工作台按控制域分大纲），一次取题；#1186 带本题选项（改事实时选）。"""
+    q = db.scalar(select(SurveyQuestion).where(SurveyQuestion.qid == qid))
+    if not q:
+        return "", "", []
+    label = next((o["label"] for o in q.options if o["key"] == value), "") if value else ""
+    options = [{"key": o["key"], "label": o["label"]} for o in q.options]
+    return label, str(question_meta(q).get("domain") or ""), options
+
+
+# 六期 #1186：事实被差距分析报告引用（控制项在发现表里）时受影响的章：(章序号, 章名)，对应 structured.TITLES["D4"]
+REPORT_SECTIONS = ((2, "发现表"), (5, "分域分析"))
+REVISE_CHANNEL = "revise"          # 改事实：新记一条答案并确认，旧答案标已替代（留痕）
+
+
+def cited_controls(db: Session, project: Project) -> set[str]:
+    """被差距分析报告引用的控制项（发现表真源 findings 里的控制项）。"""
+    from ..models import Finding           # 延迟导入，免循环
+    return {c for c in db.scalars(select(Finding.control_code).where(Finding.project_id == project.id)) if c}
+
+
+def report_refs(control: str, cited: set[str]) -> list[str]:
+    return [f"{seq} {name}" for seq, name in REPORT_SECTIONS] if control and control in cited else []
+
+
+def _check_role(confirmed_role: str) -> str:
+    role = confirmed_role.strip()
+    if not role or len(role) > 32 or cards.card_problems(role):
+        raise SurveyError(422, "确认人只写角色（如“信息科技部负责人”），不写姓名")
+    return role
+
+
 def get_answer(db: Session, project: Project, answer_id: int) -> SurveyAnswer | None:
     return db.scalar(select(SurveyAnswer).where(SurveyAnswer.project_id == project.id, SurveyAnswer.id == answer_id))
 
@@ -464,9 +496,7 @@ def get_answer(db: Session, project: Project, answer_id: int) -> SurveyAnswer | 
 def confirm_fact(db: Session, user: User, project: Project, fact: SurveyAnswer, confirmed_role: str) -> SurveyAnswer:
     if fact.kind != "closed" or fact.fact_status == "superseded":
         raise SurveyError(422, "只有待确认、待补证或已确认的封闭题事实能确认")
-    role = confirmed_role.strip()
-    if not role or len(role) > 32 or cards.card_problems(role):
-        raise SurveyError(422, "确认人只写角色（如“信息科技部负责人”），不写姓名")
+    role = _check_role(confirmed_role)
     if fact.fact_status == PREFILL_STATUS or not fact.value:
         raise SurveyError(422, "资料预填候选须按证据回传选项（资料预填渠道）后再确认")
     others = list(db.scalars(select(SurveyAnswer).where(SurveyAnswer.project_id == project.id,
@@ -487,6 +517,36 @@ def confirm_fact(db: Session, user: User, project: Project, fact: SurveyAnswer, 
     audit.record(db, actor=user.username, action="survey.confirm", result="ok", project_code=project.code,
                  answer_id=fact.id, qid=fact.qid)
     return fact
+
+
+def revise_fact(db: Session, user: User, project: Project, fact: SurveyAnswer, value: str,
+                confirmed_role: str) -> SurveyAnswer:
+    """六期 #1186：事实错了只在事实清单改。新记一条 channel=revise 的答案（同题、同受访角色、同来源）并确认，
+    旧答案标已替代留痕；被报告引用的控制项把差距分析报告发现表、分域分析两章标“需更新”（差距判定是现算视图，自动重算）；
+    同题改了已定事实的由 confirm_fact 标 D3 需更新。客户已确认的事实只读，要改须客户再确认。审计只记编号、题号与章数。"""
+    from . import d3_confirm, loops                    # 依赖链长，延迟导入
+    if fact.kind != "closed" or fact.fact_status not in ("confirmed", "auto", "pending", "evidence"):
+        raise SurveyError(422, "只有封闭题的现行事实能改")
+    role = _check_role(confirmed_role)
+    q = db.scalar(select(SurveyQuestion).where(SurveyQuestion.qid == fact.qid))
+    if q is None or value not in {o["key"] for o in q.options}:
+        raise SurveyError(422, "改后的事实要从本题选项里选")
+    if value == fact.value:
+        raise SurveyError(422, "事实没有改动")
+    if fact.qid in d3_confirm.client_confirmed(db, project):
+        raise SurveyError(409, "客户已确认的事实只读；要改须客户再确认（下一轮客户确认）")
+    new = SurveyAnswer(project_id=project.id, pack_id=fact.pack_id, qid=fact.qid, control=fact.control,
+                       respondent_role=fact.respondent_role, kind="closed", value=value, text="",
+                       fact_status="pending", channel=REVISE_CHANNEL, source=fact.source)
+    db.add(new)
+    db.flush()
+    sections = 0
+    if report_refs(fact.control, cited_controls(db, project)):
+        sections = loops.on_upstream_change(db, project, f"事实 {fact.qid} 更正",
+                                            [("D4", seq) for seq, _ in REPORT_SECTIONS])
+    audit.record(db, actor=user.username, action="survey.revise", result="ok", project_code=project.code,
+                 answer_id=new.id, replaced=fact.id, qid=fact.qid, report_sections=sections)
+    return confirm_fact(db, user, project, new, role)
 
 
 def need_evidence(db: Session, user: User, project: Project, fact: SurveyAnswer) -> SurveyAnswer:
