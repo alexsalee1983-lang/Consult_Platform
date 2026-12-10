@@ -414,6 +414,7 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/flowback`, { method: "PUT", body: JSON.stringify({ allowed }) }),
   deletions: (status = "open") => request(`/api/deletions?status=${encodeURIComponent(status)}`),
   portfolio: () => request("/api/portfolio"),
+  teamLoad: () => request("/api/portfolio/team-load"),   // 六期 #1152 D36
   indicators: (days) => request(`/api/indicators?days=${days}`),
   quarterReview: () => request("/api/indicators/quarter"),   // 六期 A175
   archiveQuarter: () => request("/api/indicators/quarter/archive", { method: "POST", body: "{}" }),

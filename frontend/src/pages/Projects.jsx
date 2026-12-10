@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, RETENTION, TIER } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
+import { canSee } from "../visibility.js";
 import { scoreTone } from "../colors.js";
 import { Loading, PhaseBar } from "../components/common.jsx";
 import KbLine from "../components/KbLine.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import NewProject from "../components/NewProject.jsx";
+import TeamLoad from "../components/TeamLoad.jsx";
 import Deletions from "./Deletions.jsx";
 import Portfolio from "./Portfolio.jsx";
 
@@ -82,6 +84,7 @@ function ProjectList() {
         {projects.map((p) => <ProjectCard key={p.code} p={p} />)}
         <div className="sub" style={{ padding: "4px" }}>严格档项目的资料不出客户现场，平台只接收客户书面同意后的去标识摘要卡。</div>
       </div>
+      {canSee(user, "teamLoad") && <TeamLoad />}
     </>
   );
 }

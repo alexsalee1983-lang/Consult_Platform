@@ -3,9 +3,10 @@
 GET /api/portfolio   只给咨询业务负责人（其他角色 403）。每个项目只返回代号、产品、行业、档位、阶段、周次、项目经理、
                      成员数、交付件状态计数、保留期与删除状态、本人是否成员；不返回资料、纪要、交付件标题和正文、
                      确认卡、对话。进入驾驶舱仍按成员判断（非成员 404），见 app/core/permissions.py 规则 6。
+GET /api/portfolio/team-load  团队负载（六期 #1152 D36），同样只给咨询业务负责人，只返回人名和计数。
 """
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -13,9 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.auth import current_user
-from ..core.db import get_db
+from ..core.db import get_db, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, require_business, roles_of
-from ..models import Project, ProjectDeletion, ProjectMember, User
+from ..models import KbReview, Project, ProjectDeletion, ProjectMember, User
 from ..project import configs, retention
 from ..schemas import PHASES
 
@@ -64,3 +65,52 @@ def portfolio(db: Session = Depends(get_db), user: User = Depends(current_user))
             deletion_status=latest.get(p.id, ""), deleted=p.deleted_at is not None,
             is_member=any(m.user_id == user.id for m in mine)))
     return out
+
+
+# ---- 六期 #1152 D36：团队负载（我的项目页底部面板，54-v4；只给咨询业务负责人） ----
+# 平台没有按人人日记录，按平台内记录估算：进行中项目数 + 本周人工审阅知识条目数，界面标“以本人确认数为准”。
+# 只返回人名和计数，不返回项目代号、知识正文、审阅意见。常值是估算基准，不是考核线。
+NORMAL_PROJECTS = 3
+NORMAL_REVIEWS = 3
+_MACHINE_REVIEW_ROLES = ("agent", "platform")
+
+
+class TeamLoadRow(BaseModel):
+    name: str
+    projects: int          # 参与的进行中项目数（已验收、已终止、已删除不算）
+    managing: int          # 其中任项目经理的个数
+    reviews: int           # 近 7 天人工审阅知识条目数（Agent、平台审核不算）
+    pct: int               # 相对常值的负载，0～100
+    over: bool             # 超过常值
+
+
+class TeamLoad(BaseModel):
+    rows: list[TeamLoadRow]
+    normal: dict[str, int]
+
+
+@router.get("/portfolio/team-load", response_model=TeamLoad)
+def team_load(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if PROJECT_LEAD not in roles_of(db, user.id):
+        raise HTTPException(403, "团队负载只给咨询业务负责人")
+    users = {u.id: u for u in db.scalars(select(User).where(User.is_active.is_(True)))}
+    projects: Counter[int] = Counter()
+    managing: Counter[int] = Counter()
+    for uid, role in db.execute(
+            select(ProjectMember.user_id, ProjectMember.project_role).join(Project, Project.id == ProjectMember.project_id)
+            .where(Project.deleted_at.is_(None), Project.accepted_on.is_(None), Project.terminated_on.is_(None))):
+        projects[uid] += 1
+        managing[uid] += role == PROJECT_MANAGER
+    since = utcnow() - timedelta(days=7)
+    reviews = Counter(db.scalars(select(KbReview.reviewer).where(
+        KbReview.created_at >= since, KbReview.review_role.not_in(_MACHINE_REVIEW_ROLES))))
+    rows = []
+    for u in users.values():
+        np, nr = projects[u.id], reviews[u.username]
+        if not (np or nr):
+            continue
+        ratio = max(np / NORMAL_PROJECTS, nr / NORMAL_REVIEWS)
+        rows.append(TeamLoadRow(name=u.display_name or u.username, projects=np, managing=managing[u.id], reviews=nr,
+                                pct=min(100, round(ratio * 100)), over=np > NORMAL_PROJECTS or nr > NORMAL_REVIEWS))
+    rows.sort(key=lambda r: (-r.pct, r.name))
+    return TeamLoad(rows=rows, normal={"projects": NORMAL_PROJECTS, "reviews": NORMAL_REVIEWS})
