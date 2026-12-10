@@ -491,6 +491,8 @@ MATRIX = [
     # 项目管理横线（六期 A122）：成员可看、可导出周报，非成员 404
     (("GET", "/api/projects/BANK-A/pm", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/pm", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/health", None), (200, 404, 403, 403, 403)),   # 六期 #1149 D13 项目卡五灯
+    (("GET", "/api/projects/GRID-B/health", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/pm/weekly-report", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/pm/weekly-report/export", {}), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/pm/weekly-report/export", {}), (404, 404, 403, 403, 403)),
