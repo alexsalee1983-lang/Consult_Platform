@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { Ring, Spark } from "../components/charts.jsx";
 import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 
 // 六期 A142 知识运营 › 运营指标（#952 第一节 4）：入库、审核、复审、检索的运营计数，只数不判红绿（红绿只在健康总览）。
 // 护栏抽检不通过率移到这里；专家抽检任务卡上线前没有数，写明何时有数。取数复用 /api/kb/stats，不加接口。
+// #1188 D27：补齐总成 v2 7.2 所列——护栏抽检不通过率、依据层可用率、需求已定义率、专家一致率四格带走势，加“保鲜 · 到期续期”环。
+// 依据层可用率、需求已定义率与健康总览同一份对账（/api/kb/health/overview 默认组合）；走势取每日快照各产品均值。
+// 专家一致率口径未定（与指标看板一致标“口径待定”，不编数字）；到期续期取 /api/kb/stats 的 renew（读续期审计，只出计数）。
 const SOURCE_LABEL = { public: "公开资料", expert: "专家萃取", project: "项目沉淀", internal: "内部制度改造" };
 
 function Tile({ cap, value, sub }) {
@@ -18,11 +22,58 @@ function Tile({ cap, value, sub }) {
 }
 
 const pct = (n, d) => (d ? `${Math.round((n / d) * 1000) / 10}%` : "—");
+const per = (v) => (v == null ? "—" : `${v}%`);
+
+// 快照点 → 某指标各产品均值序列（没有数的点跳过）
+export function trendOf(ov, key) {
+  return (ov?.trend_v33?.points || []).map((p) => {
+    const xs = Object.values(p.products || {}).map((v) => v?.[key]).filter((v) => v != null);
+    return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
+  }).filter((v) => v != null);
+}
+
+function Metric({ cap, value, sub, values }) {
+  return (
+    <div className="pnl pad g4">
+      <div className="cap">{cap}</div>
+      <div className="kpi-v">{value}</div>
+      {values?.length ? <Spark values={values} h={36} label={`${cap}走势`} /> : null}
+      <div className="sub">{sub}</div>
+    </div>
+  );
+}
+
+function Renew({ r }) {
+  if (!r) return null;
+  const parts = [
+    { label: "自动续期", value: r.renewed, color: "var(--cyan)" },
+    { label: "转复核", value: r.flagged, color: "var(--amber)" },
+  ];
+  return (
+    <section className="pnl pad" aria-label="到期续期">
+      <h2 className="h2">保鲜 · 到期续期</h2>
+      <div className="row mt6">
+        <Ring parts={parts} center={r.handled ? `${r.renewed}/${r.handled}` : "0"} label="近 30 天到期续期构成" />
+        <div className="sub">
+          {r.handled ? (
+            <>近 {r.days} 天到期 {r.handled} 条：Agent 比对近期签字改动与顾问反馈，无异常自动续期 <b>{r.renewed}</b>
+              （程序规则 {r.by_rule} · Agent 判 {r.by_agent}，均记审计）· 有异常出复核卡 <b>{r.flagged}</b>（给专家）</>
+          ) : <>近 {r.days} 天没有到期条目</>}
+          <div>当前已到期待处理 {r.pending} 条（每天自动扫描）</div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function KbOpsMetrics() {
   const [s, setS] = useState(null);
+  const [ov, setOv] = useState(null);
   const [error, setError] = useState(null);
-  useEffect(() => { api.kbOpsMetrics().then(setS).catch(setError); }, []);
+  useEffect(() => {
+    api.kbOpsMetrics().then(setS).catch(setError);
+    api.kbHealthOverview().then(setOv).catch(() => setOv({}));   // 对账取不到只让两格显示“—”，不挡整页
+  }, []);
   if (!s) return <Loading error={error} />;
   const total = Object.values(s.by_source || {}).reduce((a, b) => a + b, 0);
   const guard = s.guard_spot;   // 专家抽检上线后由后端给出 { checked, failed }
@@ -35,14 +86,25 @@ export default function KbOpsMetrics() {
         <Tile cap="待复审" value={s.review_due_30d} sub={`已到期 ${s.review_due} 条 · 30 天内到期`} />
         <Tile cap="零命中检索" value={pct(s.zero_hit_searches_30d, s.searches_30d)} sub={`${s.zero_hit_searches_30d} / ${s.searches_30d} 次检索`} />
       </div>
-      <section className="pnl pad" aria-label="护栏抽检">
-        <h2 className="h2">护栏抽检不通过率</h2>
-        {guard ? (
-          <div className="sub"><span className="mono">{pct(guard.failed, guard.checked)}</span>（抽检 {guard.checked} 条，不通过 {guard.failed} 条）</div>
-        ) : (
-          <div className="sub">暂无数据：自动发布后的专家抽检开始派卡后在这里显示。</div>
-        )}
-      </section>
+      <div className="kpis mt12" aria-label="质量指标">
+        <section className="pnl pad g4" aria-label="护栏抽检">
+          <div className="cap">护栏抽检不通过率</div>
+          {guard ? (
+            <>
+              <div className="kpi-v">{pct(guard.failed, guard.checked)}</div>
+              <div className="sub">抽检 {guard.checked} 条，不通过 {guard.failed} 条</div>
+            </>
+          ) : (
+            <><div className="kpi-v">—</div><div className="sub">暂无数据：自动发布后的专家抽检开始派卡后在这里显示。</div></>
+          )}
+        </section>
+        <Metric cap="依据层可用率" value={per(ov?.basis_rate)} values={trendOf(ov, "basis_rate")}
+          sub="与健康总览同一口径（默认组合）" />
+        <Metric cap="需求已定义率" value={per(ov?.defined_rate)} values={trendOf(ov, "defined_rate")}
+          sub="已定义格 ÷ 全部格，与健康总览一致" />
+        <Metric cap="专家一致率" value="—" sub="口径待定，定了再补数（不编数字）" />
+      </div>
+      <Renew r={s.renew} />
       <section className="pnl pad" aria-label="来源构成">
         <h2 className="h2">来源构成</h2>
         {total === 0 ? <div className="sub">暂无已发布条目</div> : Object.entries(s.by_source).map(([k, n]) => (
