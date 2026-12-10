@@ -107,6 +107,17 @@ export const CASES = {
         await expect(page.getByRole("region", { name: "范围怎么改" })).toBeVisible();
       },
     },
+    {
+      id: "P17", title: "中期汇报 / 方案评审 / 结项汇报会议页已上线（不是占位页）",
+      anchors: ["/project/:code/n3-meet", "/project/:code/n4-meet", "/project/:code/n5-meet"],
+      async run({ page, expect, project, open }) {
+        for (const seg of ["n3-meet", "n4-meet", "n5-meet"]) {
+          await open(`/project/${encodeURIComponent(project)}/${seg}`);
+          await expect(page.locator("main")).not.toContainText("本页随六期后续工作项上线");
+          await expect(page.locator("main").getByRole("button", { name: /开始会议|会议模式/ }).first()).toBeVisible();
+        }
+      },
+    },
   ],
   KB_EXPERT: [
     {

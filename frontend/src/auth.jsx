@@ -76,7 +76,7 @@ export function isSysAdmin(user) {
   return (user?.roles || []).includes("sys_admin");
 }
 
-// 登录后的首页：审计员去审计日志，系统管理员去用户与角色，其他人去我的任务（原工作台已并入）
+// 登录后的首页：审计员去审计日志，系统管理员去用户与权限，其他人去我的任务（原工作台已并入）
 // 六期 C3：业务角色可在个人设置里选默认首页（只列本人能进的页，后端校验）
 export const HOME_PATHS = { "my-tasks": "/my-tasks", projects: "/projects", "kb-health": "/kb/health", "kb-intake": "/kb/intake" };
 
@@ -194,7 +194,7 @@ export function RequireBusiness({ children }) {
         {roles
           ? `你的账号是${roles}。按三权分立要求，系统管理员和安全审计员看不到项目、对话等业务数据。`
           : "你的账号还没有分配角色，请联系系统管理员。"}
-        {isSysAdmin(user) ? "请在“用户与角色”页管理账号。" : ""}
+        {isSysAdmin(user) ? "请在“用户与权限”页管理账号。" : ""}
       </div>
     </section>
   );

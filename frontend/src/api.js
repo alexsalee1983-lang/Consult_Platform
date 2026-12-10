@@ -197,6 +197,22 @@ export const api = {
   onsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily${day ? `?day=${encodeURIComponent(day)}` : ""}`),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
+  // #1146：中期汇报回流（A113，发现逐条 接受 / 补证 / 改措辞）、方案评审回流（A117，评审意见逐条处理）各走自己的接口
+  midtermReturn: (code) => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return`),
+  openMidtermReturn: (code) => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return`, { method: "POST", body: "{}" }),
+  markMidterm: (code, iid, result, value = "") => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return/items/${iid}`,
+    { method: "POST", body: JSON.stringify({ result, value }) }),
+  midtermPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return/preview`),
+  confirmMidterm: (code) => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return/confirm`, { method: "POST", body: "{}" }),
+  midtermPpt: (code) => download(`/api/projects/${encodeURIComponent(code)}/d4/midterm.pptx`),
+  reviewReturn: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return`),
+  openReviewReturn: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return`, { method: "POST", body: "{}" }),
+  addReviewOpinion: (code, text, target) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return/opinions`,
+    { method: "POST", body: JSON.stringify({ text, target }) }),
+  markReview: (code, iid, result, value = "") => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return/items/${iid}`,
+    { method: "POST", body: JSON.stringify({ result, value }) }),
+  reviewPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return/preview`),
+  confirmReview: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return/confirm`, { method: "POST", body: "{}" }),
   // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）
   kickoffPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/kickoff-pack`),
   kickoffPackExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/export`),
@@ -732,6 +748,12 @@ export const api = {
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   exportWord: (code, dcode) => download(`${dpath(code, dcode)}/export`),
   exportPpt: (code, dcode) => download(`${dpath(code, dcode)}/export?format=pptx`),   // 二期 A9
+  // 六期 #1149 D14：结项汇报起草（A118）
+  closingReport: (code) => request(`/api/projects/${encodeURIComponent(code)}/closing-report`),
+  closingReportDraft: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/closing-report/draft`, { method: "POST", body: JSON.stringify(body) }),
+  closingReportWrite: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/closing-report/write`, { method: "POST", body: JSON.stringify(body) }),
   // 六期 A115：D5 + D7 一个工作页、合成 Word、评审 PPT
   planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
   exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),
