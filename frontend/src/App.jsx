@@ -30,7 +30,6 @@ import KbOpsMetrics from "./pages/KbOpsMetrics.jsx";
 import AdminStatus from "./pages/AdminStatus.jsx";
 import { ADMIN_TABS, KB_OPS_TABS } from "./systemTabs.js";
 import PlatformSettings from "./pages/Settings.jsx";
-import CompanyTemplates from "./components/CompanyTemplates.jsx";   // 六期 A168
 import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
@@ -209,7 +208,7 @@ export default function App() {
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
         <Route path="/settings/rules" element={<RequirePage page="rules"><SettingsRules /></RequirePage>} />
-        <Route path="/settings/templates" element={<CompanyTemplates />} />
+        <Route path="/settings/templates" element={<Navigate to="/settings/rules?tab=tpl" replace />} />   {/* #1150 D20：并入规则与阈值 › 公司模板 */}
         <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
         <Route path="/audit/deletion-records" element={<RequireAuditor><AuditDeletions /></RequireAuditor>} />
         <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />

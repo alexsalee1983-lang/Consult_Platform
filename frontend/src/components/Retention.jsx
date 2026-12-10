@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, DELETION_KIND, DELETION_STATUS, FLOWBACK, RETENTION } from "../api.js";
 import RelLink from "./RelLink.jsx";
+import { ExportButton } from "../pages/Deletions.jsx";
 import { hasRole, useAuth } from "../auth.jsx";
 import { localDay as today } from "../localDate.js";   // YYYY-MM-DD（本地日期，六期 A151 与客户确认同口径）
 
@@ -98,6 +99,9 @@ export default function Retention({ p, onChange }) {
           </div>
         );
       })}
+      {isManager && dels.some((d) => d.status === "done") && (
+        <div className="row">{/* #1150 D18：项目经理直接导出本项目删除记录交客户 */}<ExportButton code={p.code} /></div>
+      )}
       {isManager && !open && !early && (
         <div className="row">
           <button className="btn sm" disabled={busy} onClick={() => run(() => api.setFlowback(p.code, p.flowback_allowed === false))}>
