@@ -1,0 +1,110 @@
+"""上线前检查自检脚本 scripts/golive_check.sh 的 .env 判定（#1125）。"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "golive_check.sh"
+SECRET = "S3cretValue-should-never-print"
+
+
+def _bash() -> str:
+    bash = os.environ.get("GOLIVE_BASH") or shutil.which("bash")
+    if not bash or (os.name == "nt" and not os.environ.get("GOLIVE_BASH")):
+        pytest.skip("需要 bash（CI 上跑；Windows 设 GOLIVE_BASH 指向 Git Bash）")
+    return bash
+
+
+def _run(tmp_path: Path, body: str, *mode: str) -> tuple[int, str]:
+    env_file = tmp_path / "env"
+    env_file.write_text(body, encoding="utf-8", newline="\n")
+    os.chmod(env_file, 0o600)
+    r = subprocess.run([_bash(), str(SCRIPT), "--check-env", env_file.as_posix(), *mode],
+                       capture_output=True, text=True, encoding="utf-8", check=False)
+    rc = r.returncode
+    if os.name == "nt" and _verdict(r.stdout, "5c") == ["不通过"]:
+        rc -= 1   # NTFS 上 chmod 600 不生效，权限项另由 Linux 专用用例覆盖
+    return rc, r.stdout
+
+
+PROD_OK = (
+    "APP_ENV=prod\nCOOKIE_SECURE=true\nLLM_EXTERNAL=false\n"
+    f"POSTGRES_PASSWORD={SECRET}\nLLM_API_KEY={SECRET}\n"
+    "# TEST_ACCOUNT_USERNAME=commented-out\n"
+)
+
+
+def _verdict(out: str, code: str) -> list[str]:
+    return [ln.split()[1] for ln in out.splitlines() if ln.split()[:1] == [code]]
+
+
+def test_prod_clean_env_passes(tmp_path: Path) -> None:
+    rc, out = _run(tmp_path, PROD_OK)
+    assert rc == 0, out
+    assert _verdict(out, "5a") == ["通过"]
+
+
+def test_test_account_fails_in_prod(tmp_path: Path) -> None:
+    rc, out = _run(tmp_path, PROD_OK + f"TEST_ACCOUNT_USERNAME=tester\nTEST_ACCOUNT_PASSWORD={SECRET}\n")
+    assert rc == 1, out
+    assert _verdict(out, "5a") == ["不通过"]
+    assert "TEST_ACCOUNT_PASSWORD" in out and "TEST_ACCOUNT_USERNAME" in out
+
+
+def test_bootstrap_admin_fails(tmp_path: Path) -> None:
+    rc, out = _run(tmp_path, PROD_OK + f"BOOTSTRAP_ADMIN_PASSWORD={SECRET}\n", "--mode", "trial")
+    assert rc == 1, out
+    assert _verdict(out, "5b") == ["不通过"]
+
+
+def test_trial_mode_relaxes_app_env_and_test_account(tmp_path: Path) -> None:
+    body = PROD_OK.replace("APP_ENV=prod", "APP_ENV=test") + f"TEST_ACCOUNT_PASSWORD={SECRET}\n"
+    rc, out = _run(tmp_path, body, "--mode", "trial")
+    assert rc == 0, out
+    assert _verdict(out, "1a") == ["试用放行"]
+    assert _verdict(out, "5a") == ["试用放行"]
+    rc, out = _run(tmp_path, body)   # 默认生产口径
+    assert rc == 2, out
+
+
+def test_llm_external_true_fails_even_in_trial(tmp_path: Path) -> None:
+    rc, out = _run(tmp_path, PROD_OK.replace("LLM_EXTERNAL=false", 'LLM_EXTERNAL="True"  # 注释'), "--mode", "trial")
+    assert rc == 1, out
+    assert "LLM_EXTERNAL 为 true" in out
+
+
+def test_cookie_secure_false_fails(tmp_path: Path) -> None:
+    rc, out = _run(tmp_path, PROD_OK.replace("COOKIE_SECURE=true", "COOKIE_SECURE=false"))
+    assert rc == 1, out
+    assert "COOKIE_SECURE 不是 true" in out
+
+
+def test_output_never_contains_values(tmp_path: Path) -> None:
+    body = PROD_OK + f"TEST_ACCOUNT_PASSWORD={SECRET}\nBOOTSTRAP_ADMIN_TOTP_SECRET={SECRET}\n"
+    for mode in ((), ("--mode", "trial")):
+        _, out = _run(tmp_path, body, *mode)
+        assert SECRET not in out
+        assert "tester" not in out
+
+
+@pytest.mark.skipif(os.name == "nt", reason="NTFS 没有 Unix 权限位")
+def test_env_permission_not_600_fails(tmp_path: Path) -> None:
+    _, out = _run(tmp_path, PROD_OK)
+    assert _verdict(out, "5c") == ["通过"]
+    env_file = tmp_path / "env"
+    os.chmod(env_file, 0o644)
+    r = subprocess.run([_bash(), str(SCRIPT), "--check-env", env_file.as_posix()],
+                       capture_output=True, text=True, encoding="utf-8", check=False)
+    assert r.returncode == 1
+    assert _verdict(r.stdout, "5c") == ["不通过"]
+
+
+def test_missing_env_file_fails(tmp_path: Path) -> None:
+    r = subprocess.run([_bash(), str(SCRIPT), "--check-env", (tmp_path / "nope").as_posix()],
+                       capture_output=True, text=True, encoding="utf-8", check=False)
+    assert r.returncode == 1
+    assert "找不到" in r.stdout

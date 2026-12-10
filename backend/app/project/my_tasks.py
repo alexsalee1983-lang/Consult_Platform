@@ -43,14 +43,14 @@ from dataclasses import dataclass, field, replace
 from typing import TypeVar
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core import audit
 from ..core.config import get_settings
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, PROJECT_MANAGER, SYS_ADMIN, roles_of
 from ..kb import review as rv
-from ..models import (Confirmation, Deliverable, DeliverableSection, Project, ProjectDeletion, ProjectMember,
+from ..models import (AgentRun, Confirmation, Deliverable, DeliverableSection, Project, ProjectDeletion, ProjectMember,
                       SectionVersion, TaskReturn, User)
 from ..models.kb import KbItem, KbUpload, KbVersion
 from ..models.survey import SelfEvalPack
@@ -929,8 +929,10 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
     from . import configs, panorama
 
     out: list[Task] = []
+    last = select(func.max(AgentRun.id)).where(AgentRun.project_id.in_(managed)).group_by(AgentRun.project_id)
+    runs = {r.project_id: r for r in db.scalars(select(AgentRun).where(AgentRun.id.in_(last)))}   # #1115：一次取齐
     for pid in managed:
-        run = panorama.latest_run(db, pid)
+        run = runs.get(pid)
         if run is None or run.status not in panorama.WORKING_RUN:
             continue
         p = db.get(Project, pid)
