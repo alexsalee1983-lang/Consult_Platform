@@ -398,11 +398,29 @@ def run_queue(cfg: dict) -> dict:
     return result
 
 
+def mount_dir(cfg: dict) -> Path:
+    """容器里 {D} 对应的宿主机目录：平台 .env 的 KB_DOWNLOADS_DIR（compose 默认 ./kb-downloads，相对平台目录）。"""
+    plat = Path(cfg["KBQ_PLATFORM_DIR"])
+    raw = load_config(plat / ".env", env={}).get("KB_DOWNLOADS_DIR") or "./kb-downloads"
+    p = Path(raw).expanduser()
+    return (p if p.is_absolute() else plat / p).resolve()
+
+
 def pull(cfg: dict) -> bool:
     """拉资料仓与平台 main；平台有新提交则重建后端（启动时自动迁移到最新）。任一步失败返回 False。"""
     if sh("git pull -q --ff-only", cfg["KBQ_KB_DIR"], 300)[0] != 0:
         print("资料仓 git pull 失败")
         return False
+    # #1182：队列项读 KBQ_KB_DIR，步骤里的 {D} 脚本却从容器挂载目录读；两者不是同一份时也要拉，否则跑的是旧脚本
+    mount = mount_dir(cfg)
+    if mount != Path(cfg["KBQ_KB_DIR"]).resolve():
+        if (mount / ".git").exists():
+            if sh("git pull -q --ff-only", str(mount), 300)[0] != 0:
+                print("容器资料目录 git pull 失败")
+                return False
+        else:
+            print(f"提示：容器资料目录 {mount} 不是资料仓工作副本，{{D}} 下的脚本可能不是最新；"
+                  "建议把平台 .env 的 KB_DOWNLOADS_DIR 指到 KBQ_KB_DIR")
     plat = cfg["KBQ_PLATFORM_DIR"]
     before = sh("git rev-parse HEAD", plat, 60)[1].strip()
     if sh("git pull -q --ff-only origin main", plat, 300)[0] != 0:

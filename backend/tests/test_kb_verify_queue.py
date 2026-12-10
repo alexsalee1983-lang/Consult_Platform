@@ -203,3 +203,34 @@ def test_timeout_kills_child_processes(tmp_path):
     import time
     time.sleep(3)
     assert not flag.exists()
+
+
+def _record_sh(monkeypatch) -> list[tuple[str, str]]:
+    seen: list[tuple[str, str]] = []
+
+    def fake(cmd: str, cwd: str, timeout: int, out_file=None):
+        seen.append((cmd, str(Path(cwd).resolve())))
+        return 0, "abc\n"
+
+    monkeypatch.setattr(kq, "sh", fake)
+    return seen
+
+
+def test_pull_also_syncs_container_mount_clone(env, tmp_path, monkeypatch):
+    # 容器里 {D} 挂的是平台 .env 的 KB_DOWNLOADS_DIR；它是另一份资料仓克隆时也要拉，否则 {D} 下诊断脚本是旧的
+    cfg, *_ = env
+    mount = tmp_path / "kb-downloads"
+    (mount / ".git").mkdir(parents=True)
+    (tmp_path / ".env").write_text("KB_DOWNLOADS_DIR=./kb-downloads\n", encoding="utf-8")
+    seen = _record_sh(monkeypatch)
+    assert kq.pull(cfg) is True
+    pulled = [cwd for cmd, cwd in seen if cmd.startswith("git pull") and "origin main" not in cmd]
+    assert pulled == [str(Path(cfg["KBQ_KB_DIR"]).resolve()), str(mount.resolve())]
+
+
+def test_pull_same_mount_dir_pulled_once(env, monkeypatch):
+    cfg, *_ = env
+    Path(cfg["KBQ_PLATFORM_DIR"], ".env").write_text(f"KB_DOWNLOADS_DIR={cfg['KBQ_KB_DIR']}\n", encoding="utf-8")
+    seen = _record_sh(monkeypatch)
+    assert kq.pull(cfg) is True
+    assert sum(cmd.startswith("git pull") and "origin main" not in cmd for cmd, _ in seen) == 1
