@@ -168,7 +168,7 @@ function ReviewActions({ v, onDone }) {
           )}
         </div>
       ))}
-      {roles.length === 0 && <div className="sub">你没有审核角色。</div>}
+      {roles.length === 0 && <EmptyState title="你没有审核角色">需要审核权限请找知识管理员。</EmptyState>}
       {error && <div className="err" role="alert">{error}</div>}
     </div>
   );
@@ -275,7 +275,7 @@ export function ImpactPanel({ docId }) {
       <div className="cap">发布影响</div>
       {err ? <div className="sub">引用情况暂时取不到：{err}</div>
         : !u ? <div className="sub">读取中…</div>
-        : u.sections === 0 ? <div className="sub">目前没有交付件引用此条目，发布或修订不影响在做的交付件。</div>
+        : u.sections === 0 ? <div className="sub">{/* 影响说明，非空态 */}目前没有交付件引用此条目，发布或修订不影响在做的交付件。</div>
         : <div className="sub">目前有 {u.projects} 个项目、{u.deliverables} 份交付件的 {u.sections} 个章节引用此条目；发布新版本或下线后，这些章节的项目顾问会收到复核提醒。</div>}
     </section>
   );
@@ -409,7 +409,7 @@ export default function KbReview() {
                 </div>
                 {c.found && !c.catalog && <div className="preview" style={{ maxHeight: 140 }}>{c.excerpt}</div>}
                 {c.found && c.catalog && <div className="sub">条款目录（标准原文不入库，请查阅原件）· {c.src_doc_id}</div>}
-                {!c.found && <div className="sub">库里没有对应的依据原文或条款目录：先切条入库原文，或改正引用</div>}
+                {!c.found && <div className="sub">{/* 核对结果，非空态 */}库里没有对应的依据原文或条款目录：先切条入库原文，或改正引用</div>}
               </li>
             ))}
           </ul>
