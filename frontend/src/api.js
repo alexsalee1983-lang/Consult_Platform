@@ -721,6 +721,12 @@ export const api = {
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   exportWord: (code, dcode) => download(`${dpath(code, dcode)}/export`),
   exportPpt: (code, dcode) => download(`${dpath(code, dcode)}/export?format=pptx`),   // 二期 A9
+  // 六期 #1149 D14：结项汇报起草（A118）
+  closingReport: (code) => request(`/api/projects/${encodeURIComponent(code)}/closing-report`),
+  closingReportDraft: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/closing-report/draft`, { method: "POST", body: JSON.stringify(body) }),
+  closingReportWrite: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/closing-report/write`, { method: "POST", body: JSON.stringify(body) }),
   // 六期 A115：D5 + D7 一个工作页、合成 Word、评审 PPT
   planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
   exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),
