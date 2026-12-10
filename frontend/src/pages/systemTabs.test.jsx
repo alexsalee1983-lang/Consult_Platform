@@ -17,7 +17,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "u1", roles } }),
 }));
 
-const { ADMIN_TABS, KB_OPS_TABS, systemHome, systemPagesFor, tabsFor } = await import("../systemTabs.js");
+const { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS, systemHome, systemPagesFor, tabsFor } = await import("../systemTabs.js");
 const { default: SysTabs } = await import("../components/SysTabs.jsx");
 const { default: SystemHub } = await import("./SystemHub.jsx");
 const { default: KbOpsMetrics } = await import("./KbOpsMetrics.jsx");
@@ -45,11 +45,21 @@ test("平台管理五页签只给系统管理员（#1152 D39 加模板文件与�
   expect(labels(ADMIN_TABS, ["knowledge_admin", "project_lead", "security_auditor"])).toEqual([]);
 });
 
+test("D38（议题 1152）：审计日志两页签（审计日志 / 删除记录）只给安全审计员", async () => {
+  expect(labels(AUDIT_TABS, ["security_auditor"])).toEqual(["审计日志", "删除记录"]);
+  expect(labels(AUDIT_TABS, ["sys_admin", "project_lead", "knowledge_admin"])).toEqual([]);
+  roles = ["security_auditor"];
+  const c = await render(<SysTabs tabs={AUDIT_TABS} label="审计日志"><p>删除记录页</p></SysTabs>, "/audit/deletion-records");
+  const tabs = [...c.querySelectorAll('nav[aria-label="审计日志页签"] a')];
+  expect(tabs.map((a) => a.getAttribute("href"))).toEqual(["/audit", "/audit/deletion-records"]);
+  expect(c.querySelector("a.on").textContent).toBe("删除记录");
+});
+
 test("系统块按角色直达，不再有运行与审计中转", () => {
   const sys = (r) => systemPagesFor({ roles: r }).map((p) => p.label);
   expect(sys(["consultant", "project_lead"])).toEqual(["指标看板", "质量事件"]);
   expect(sys(["knowledge_admin"])).toEqual(["知识运营"]);
-  expect(sys(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）", "删除记录"]);   // A166 + A151 审计员只读
+  expect(sys(["security_auditor"])).toEqual(["审计日志", "资料删除（只读）"]);   // A166；#1152 D38 删除记录改为审计日志页签
   expect(sys(["sys_admin"])).toEqual(["平台管理"]);
   expect(sys(["consultant"])).toEqual([]);
   expect(systemHome({ roles: ["knowledge_admin"] })).toBe("/kb/sources");

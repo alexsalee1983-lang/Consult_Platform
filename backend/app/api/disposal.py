@@ -17,6 +17,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import disposal as svc
+from ..project import client_files
 
 router = APIRouter(prefix="/api/projects", tags=["disposal"], dependencies=[Depends(require_business)])
 
@@ -54,5 +55,6 @@ def export(code: str, db: Session = Depends(get_db), user: User = Depends(curren
     db.commit()
     name = f"{p.code}-数据处置确认书.docx"
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    headers={"Content-Disposition": f"attachment; filename=\"{p.code}-disposal.docx\"; "
+                    headers={**client_files.register(db, user, p, "disposal", data),
+                             "Content-Disposition": f"attachment; filename=\"{p.code}-disposal.docx\"; "
                              f"filename*=UTF-8''{quote(name)}", "Cache-Control": "no-store"})

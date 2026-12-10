@@ -151,3 +151,16 @@ test("A19：产品与模块配置有“就绪”列，显示 x/y，点开看缺�
   await act(async () => btn(c, "9/11").click());
   expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
 });
+
+test("工作项1150 D20：公司模板页签内嵌真实功能（版本列表、上传），不再是“即将上线”占位", async () => {
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "propose", can_propose: true }));
+  stub.catalogProducts = vi.fn(async () => []);
+  stub.companyTemplates = vi.fn(async () => ({ mode: "maintain", storage: true, locks: ["资质边界页脚"], versions: [
+    { id: 2, label: "v2026.2", status: "pending", status_name: "待业务负责人审批", note: "版本页加密级栏",
+      uploaded_by: "km1", uploaded_at: "2026-12-09T01:00:00" }], active: null }));
+  const c = await render("/settings/rules?tab=tpl");
+  expect(stub.companyTemplates).toHaveBeenCalled();
+  expect(c.textContent).not.toContain("即将");
+  expect(c.textContent).toContain("v2026.2");
+  expect(c.textContent).toContain("待业务负责人审批");
+});

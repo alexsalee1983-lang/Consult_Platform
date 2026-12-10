@@ -78,9 +78,12 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
     }
   }
   if (status === "review") {
+    // 六期 #1133：深度档签署链 起草 → 项目经理复核 → 知识专家审阅 → 签署
+    if (so?.can_expert_review) out.push({ key: "expert", act: "expert", text: "知识专家审阅", hint: "深度档：审阅通过后项目经理才能签；驳回回到起草" });
     const dflt = so?.defaulted > 0
       ? `其中 ${so.defaulted} 处按默认写法${so.defaulted_sections?.length ? `（第 ${so.defaulted_sections.join("、")} 章）` : ""}；` : "";
-    if (isManager) out.push({ key: "sign", act: "sign", text: "签署", hint: dflt + (so?.sign_block || separationNote(so) || "签署后正文只读") });
+    if (isManager) out.push({ key: "sign", act: "sign", text: "签署", hint: dflt + (so?.sign_block || so?.expert_block || separationNote(so) || "签署后正文只读") });
+    else if (so?.expert_block && !so?.can_expert_review) out.push({ key: "sign", wait: true, text: "等知识专家审阅", hint: "深度档：审阅通过后由项目经理签署" });
     else out.push({ key: "sign", wait: true, text: "等项目经理签署", hint: separationNote(so) || "写签分离：另一位项目经理签" });
     return out;
   }

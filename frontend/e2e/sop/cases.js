@@ -38,7 +38,7 @@ export const CASES = {
       id: "G3", title: "项目卡进驾驶舱有工序条和下一个关口；非成员显示不存在", anchors: ["/projects", "/project/:code"],
       async run({ page, expect, project, open, as, note }) {
         await open("/projects");
-        await page.locator(`a.pnl[href="/project/${project}"]`).click();
+        await page.locator(`a.pjn[href="/project/${project}"]`).click();
         await expect(page.getByRole("heading", { level: 1 })).toContainText("驾驶舱");
         await expect(page.getByRole("region", { name: "工序条" })).toBeVisible();
         await expect(page.getByRole("region", { name: "下一个关口" })).toBeVisible();
@@ -105,6 +105,28 @@ export const CASES = {
       async run({ page, expect, project, open }) {
         await open(`/project/${encodeURIComponent(project)}/p0-contract`);
         await expect(page.getByRole("region", { name: "范围怎么改" })).toBeVisible();
+      },
+    },
+    {
+      id: "P17", title: "中期汇报 / 方案评审 / 结项汇报会议页已上线（不是占位页）",
+      anchors: ["/project/:code/n3-meet", "/project/:code/n4-meet", "/project/:code/n5-meet"],
+      async run({ page, expect, project, open }) {
+        for (const seg of ["n3-meet", "n4-meet", "n5-meet"]) {
+          await open(`/project/${encodeURIComponent(project)}/${seg}`);
+          await expect(page.locator("main")).not.toContainText("本页随六期后续工作项上线");
+          await expect(page.locator("main").getByRole("button", { name: /开始会议|会议模式/ }).first()).toBeVisible();
+        }
+      },
+    },
+    {
+      id: "P18", title: "中期汇报 / 方案评审 / 结项汇报材料页已上线（不是占位页）",
+      anchors: ["/project/:code/n3-slides", "/project/:code/n4-slides", "/project/:code/n5-slides"],
+      async run({ page, expect, project, open }) {
+        for (const [seg, name] of [["n3-slides", "生成中期汇报 PPT"], ["n4-slides", "生成评审 PPT"], ["n5-slides", "导出结项汇报 PPT"]]) {
+          await open(`/project/${encodeURIComponent(project)}/${seg}`);
+          await expect(page.locator("main")).not.toContainText("本页随六期后续工作项上线");
+          await expect(page.locator("main").getByRole("button", { name })).toBeVisible();
+        }
       },
     },
   ],
