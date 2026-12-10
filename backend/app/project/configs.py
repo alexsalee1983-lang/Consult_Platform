@@ -167,8 +167,11 @@ def create(db: Session, *, actor: str, code: str, tier: str, manager: User | Non
     except config.CatalogError as e:
         raise CreateError(422, f"不能按这个产品立项：{e}") from e
     snap = {**snap, "depth": depth}
+    from ..services import rule_set
+
     p = Project(code=code, service=(service.strip() or snap["product_name"])[:64], industry=industry.strip()[:32],
-                tier=tier, total_weeks=weeks, org_type=org_type)
+                tier=tier, total_weeks=weeks, org_type=org_type,
+                retention_months=rule_set.default_retention_months(db))   # #1152 D35：只对新立项生效
     if intake or early_start:                       # 四期 A32 新立项流程：授权台账生效，经验积累默认未同意
         p.intake, p.flowback_allowed = True, False
         if early_start:

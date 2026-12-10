@@ -50,6 +50,7 @@ class ApprovalItem(BaseModel):
     label: str
     value: Any = None
     old_value: Any = None
+    sensitive: bool = False   # #1152 D35：保留期缩短等敏感项
 
 
 class ApprovalCard(BaseModel):
