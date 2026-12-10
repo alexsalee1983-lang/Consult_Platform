@@ -641,10 +641,17 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     if codes and KNOWLEDGE_EXPERT in roles:                  # 六期 #1133：深度档待知识专家审阅
         from . import quality
 
-        for d in db.scalars(select(Deliverable).where(Deliverable.status == "review",
-                                                      Deliverable.project_id.in_(codes))):
-            p = db.get(Project, d.project_id)
-            if quality.expert_refusal(db, p, d, user) is None:
+        from . import configs, depth
+
+        ds = list(db.scalars(select(Deliverable).where(Deliverable.status == "review",
+                                                       Deliverable.project_id.in_(codes))))
+        ids = sorted({d.project_id for d in ds})
+        configs.prefetch(db, ids)                        # 档位一次取齐，深度档以外的整项目跳过（免 N+1）
+        deep = {pj.id: pj for pj in db.scalars(select(Project).where(Project.id.in_(ids)))
+                if depth.get(db, pj) == "deep"}
+        for d in ds:
+            p = deep.get(d.project_id)
+            if p is not None and quality.expert_refusal(db, p, d, user, roles) is None:
                 code = codes[d.project_id]
                 tasks.append(Task(kind="expert_review", ref_id=d.id, title=f"{d.code} {d.title}", project_code=code,
                                   link=f"/project/{code}/deliverables/{d.code}", impact=2.0))

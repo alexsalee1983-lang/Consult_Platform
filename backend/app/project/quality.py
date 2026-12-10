@@ -1009,9 +1009,10 @@ def expert_block(db: Session, project: Project, d: Deliverable) -> str:
     return EXPERT_PENDING
 
 
-def expert_refusal(db: Session, project: Project, d: Deliverable, user: User) -> tuple[str, int, str] | None:
-    """本人现在能否审阅：(原因代号, 状态码, 中文原因)；None = 能。"""
-    if KNOWLEDGE_EXPERT not in roles_of(db, user.id):
+def expert_refusal(db: Session, project: Project, d: Deliverable, user: User,
+                   roles: set[str] | None = None) -> tuple[str, int, str] | None:
+    """本人现在能否审阅：(原因代号, 状态码, 中文原因)；None = 能。roles 给了就不再查库（我的任务批量用）。"""
+    if KNOWLEDGE_EXPERT not in (roles if roles is not None else roles_of(db, user.id)):
         return "not_expert", 403, "只有知识专家能审阅"
     if not expert_required(db, project, d):
         return "not_required", 409, f"{d.code} 不需要知识专家审阅（只有深度档对客户交付件需要）"
