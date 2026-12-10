@@ -129,12 +129,12 @@ def test_runtime_failures_carry_troubleshoot_hints(tmp_path: Path) -> None:
         os.chmod(f, 0o755)
     env_file = tmp_path / "env"
     env_file.write_text(PROD_OK, encoding="utf-8", newline="\n")
-    cmd = (f'PATH="{stub.as_posix()}:$PATH" "$0" --env-file "{env_file.as_posix()}"'
+    cmd = (f'PATH="{stub.as_posix()}:$PATH" "$BASH" "$0" --env-file "{env_file.as_posix()}"'
            f' --backup-dir "{(tmp_path / "bk").as_posix()}"')
     r = subprocess.run([_bash(), "-c", cmd, str(SCRIPT)], capture_output=True, text=True,
                        encoding="utf-8", check=False, timeout=60)
-    out = r.stdout
-    row4 = next(ln for ln in out.splitlines() if ln.split()[:1] == ["4"])
-    row8a = next(ln for ln in out.splitlines() if ln.split()[:1] == ["8a"])
+    out = r.stdout + r.stderr   # 脚本在仓库里不带可执行位，经 $BASH 调用（#1138 CI）
+    row4 = next((ln for ln in out.splitlines() if ln.split()[:1] == ["4"]), "")
+    row8a = next((ln for ln in out.splitlines() if ln.split()[:1] == ["8a"]), "")
     assert "不通过" in row4 and "\du consult_*" in row4, out
     assert "不通过" in row8a and "crontab -l -u" in row8a, out
