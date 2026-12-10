@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 
-export default function D3Facts({ code, tick }) {
+// 六期 #1180：也挂在 中期汇报 › 事实 工作台；onChanged 让工作台跟着刷新。界面不显示题号。
+export default function D3Facts({ code, tick, onChanged }) {
   const [facts, setFacts] = useState(null);
   const [spots, setSpots] = useState([]);
   const [roles, setRoles] = useState({});      // 事实 id → 确认人角色
@@ -23,6 +24,7 @@ export default function D3Facts({ code, tick }) {
     try {
       await fn();
       load();
+      onChanged?.();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -51,7 +53,6 @@ export default function D3Facts({ code, tick }) {
       {error && <div className="err" role="alert">{error}</div>}
       {todo.map((f) => (
         <div key={f.id} className="row wrap">
-          <span className="mono sub">{f.qid}</span>
           <span className="sub">{f.respondent_role}：{f.label}</span>
           {f.conflict && <span className="chip c-a">跨角色矛盾</span>}
           {confirmRow(f)}
@@ -63,7 +64,6 @@ export default function D3Facts({ code, tick }) {
           <span className="sub">待补证不影响调研事实清单签署；差距分析报告引用到的发现自动标“勉强”，补证回来后在这里确认。</span>
           {waiting.map((f) => (
             <div key={f.id} className="row wrap">
-              <span className="mono sub">{f.qid}</span>
               <span className="sub">{f.respondent_role}：{f.label}</span>
               <span className="chip c-a">待补证</span>
               {confirmRow(f)}

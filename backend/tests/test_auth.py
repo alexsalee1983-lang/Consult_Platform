@@ -390,6 +390,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/client-files/weekly/import"),
     ("GET", "/api/deletions"),
     ("GET", "/api/deletions/export"),
+    ("GET", "/api/deletions/1/certificate"),
+    ("GET", "/api/deletions/1/certificate/exports"),
     ("GET", "/api/deletions/1"),
     ("POST", "/api/deletions/1/confirm"),
     ("POST", "/api/deletions/1/cancel"),

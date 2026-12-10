@@ -479,6 +479,8 @@ export const api = {
   tradeTask: (expert_id, choice) =>       // #791 排不上需取舍：add 加人 / delay 延期 / drop 放弃该章
     request("/api/my-tasks/trade", { method: "POST", body: JSON.stringify({ expert_id, choice }) }),
   deletion: (id) => request(`/api/deletions/${id}`),
+  deletionCertificate: (id) => download(`/api/deletions/${id}/certificate`),   // #1170 删除确认书 Word（导出自动登记）
+  deletionCertificateExports: (id) => request(`/api/deletions/${id}/certificate/exports`),
   exportDeletions: (project = "") => download(`/api/deletions/export${project ? `?project=${encodeURIComponent(project)}` : ""}`),   // 六期 A151
   auditDeletions: () => request("/api/audit/deletions"),   // 六期 A151 审计员只读
   confirmDeletion: (id, flowback, flowback_refs, project_code = "", declared = false) =>   // A166 终确认再输代号 + 勾声明

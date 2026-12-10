@@ -1,6 +1,6 @@
 """六期 D10（#1160）：对客文件统一经共享工作台（总成 5.7 第 5 条）。
 
-交给客户的文件——周报、访谈日程（访谈计划与提纲）、变更单、数据处置确认书、验收单、离线确认表——都在同一个
+交给客户的文件——周报、访谈日程（访谈计划与提纲）、变更单、数据处置确认书、验收单、离线确认表、删除确认书——都在同一个
 工作台工具条里：在线编辑（各文件原有编辑处）、导入离线修改、导入客户批注、导出（自动登记）。
 
 - 导出自动登记：各文件原有的导出接口出文件后调 register()，记一条审计 client_file.export
@@ -37,6 +37,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "disposal": ("数据处置确认书", "docx"),
     "acceptance": ("验收单", "docx"),
     "offline": ("离线确认表", "xlsx"),
+    "deletion": ("删除确认书", "docx"),        # #1170：资料删除页终确认后导出，ref = 删除申请编号
 }
 
 
@@ -75,11 +76,12 @@ def register(db: Session, user: User, p: Project, kind: str, data: bytes, ref: s
     return {"X-Export-Id": export_id, "X-Export-Version": str(version)}
 
 
-def ledger(db: Session, p: Project) -> dict:
+def ledger(db: Session, p: Project, kind: str = "", ref: str = "") -> dict:
+    """外发登记；带 kind 时只列这一类（再带 ref 只列这一份）。"""
     exports = [{"kind": d.get("kind", ""), "name": KINDS.get(d.get("kind", ""), ("", ""))[0], "ref": d.get("ref", ""),
                 "version": d.get("version", 0), "size": d.get("size", 0), "sha256": d.get("sha256", ""),
                 "export_id": d.get("export_id", ""), "actor": x.actor, "at": x.at.isoformat()}
-               for x, d in _rows(db, p)]
+               for x, d in _rows(db, p) if not kind or _same(d, kind, ref)]
     return {"kinds": [{"kind": k, "name": n, "format": f} for k, (n, f) in KINDS.items()], "exports": exports}
 
 
