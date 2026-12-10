@@ -108,3 +108,33 @@ def test_missing_env_file_fails(tmp_path: Path) -> None:
                        capture_output=True, text=True, encoding="utf-8", check=False)
     assert r.returncode == 1
     assert "找不到" in r.stdout
+
+
+@pytest.mark.parametrize("flag", ["--mode", "--env-file", "--check-env", "--backup-dir"])
+def test_flag_without_value_exits_64(flag: str) -> None:
+    # 缺值的选项放最后时 shift 2 失败，旧脚本会死循环（#1137）
+    r = subprocess.run([_bash(), str(SCRIPT), flag], capture_output=True, text=True,
+                       encoding="utf-8", check=False, timeout=20)
+    assert r.returncode == 64, r.stdout + r.stderr
+    assert f"缺少参数：{flag}" in r.stderr
+
+
+def test_runtime_failures_carry_troubleshoot_hints(tmp_path: Path) -> None:
+    # 第 4 项查不到 consult_% 账号、第 8a 项 crontab 无 backup.sh 时，提示带排查命令（#1137）
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    for name in ("docker", "crontab"):
+        f = stub / name
+        f.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8", newline="\n")
+        os.chmod(f, 0o755)
+    env_file = tmp_path / "env"
+    env_file.write_text(PROD_OK, encoding="utf-8", newline="\n")
+    cmd = (f'PATH="{stub.as_posix()}:$PATH" "$0" --env-file "{env_file.as_posix()}"'
+           f' --backup-dir "{(tmp_path / "bk").as_posix()}"')
+    r = subprocess.run([_bash(), "-c", cmd, str(SCRIPT)], capture_output=True, text=True,
+                       encoding="utf-8", check=False, timeout=60)
+    out = r.stdout
+    row4 = next(ln for ln in out.splitlines() if ln.split()[:1] == ["4"])
+    row8a = next(ln for ln in out.splitlines() if ln.split()[:1] == ["8a"])
+    assert "不通过" in row4 and "\du consult_*" in row4, out
+    assert "不通过" in row8a and "crontab -l -u" in row8a, out
