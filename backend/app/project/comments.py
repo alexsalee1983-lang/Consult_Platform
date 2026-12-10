@@ -29,11 +29,15 @@ from . import confirmations, deliverables, quality, review_issues, revise, revis
 SUGGEST_KIND = "改稿建议"            # 五期 A63：顾问对话确认落地的改稿建议卡（app/project/landing.py 生成）
 PROCESS_KIND = "意见处理"            # 不在 confirmations.KINDS 里：Agent 不能发，只由写稿页处理时生成，生成即已处理
 PROCESS_AGENT = "写稿助手"
-SOURCE_NAMES = {"review": "异构评审", "expert": "专家驳回", "client": "客户批注", "chat": "对话改稿建议"}   # chat：五期 A63
+SOURCE_NAMES = {"review": "异构评审", "expert": "专家驳回", "client": "客户批注", "chat": "对话改稿建议",   # chat：五期 A63
+                "offline": "离线删引用"}                                                           # 六期 #1090 C11
+OFFLINE_KIND = "离线删引用"          # C11：Word 回传删掉的事实引用转批注（app/project/word_return.py 生成），不在 KINDS 里
+OFFLINE_SUBJECT = "offline-refs:"    # 卡的 subject：offline-refs:<空格分隔的引用编号>
+OFFLINE_OPTIONS = [{"key": "A", "text": "按离线稿删去这些引用"}, {"key": "B", "text": "不采纳，保留引用"}]
 ADOPT, DECLINE = "adopt", "decline"
 MAX_REASON = 500
 SUBJECT = "comment:"                 # 意见处理卡的 subject：comment:<意见键>
-_KEY = re.compile(r"^(R\d+-\d+|S\d+|C\d+|A\d+)$")
+_KEY = re.compile(r"^(R\d+-\d+|S\d+|C\d+|A\d+|W\d+)$")
 _QUOTE = re.compile(r"[“「『\"‘]([^”」』\"’]{4,80})[”」』\"’]")
 _PARA_NO = re.compile(r"第\s*(\d{1,3})\s*段")
 MIN_SHARED = 3                       # 字面重合：至少共有 3 个相邻二字组才算指到这一段
@@ -143,6 +147,11 @@ def collect(db: Session, p: Project, d: Deliverable) -> list[Item]:
         it = Item(f"A{c.id}", "chat", c.section_seq, c.reason, by=c.created_by)
         _apply(it, c)
         items.append(it)
+    for c in db.scalars(select(Confirmation).where(Confirmation.project_id == p.id, Confirmation.kind == OFFLINE_KIND,
+                                                   Confirmation.deliverable_code == d.code).order_by(Confirmation.id)):
+        it = Item(f"W{c.id}", "offline", c.section_seq, c.reason, by=c.created_by)
+        _apply(it, c)
+        items.append(it)
     bodies = {s.seq: paragraphs(v.body if (v := deliverables.get_version(s)) else "") for s in d.sections}
     for it in items:
         if it.seq is not None:
@@ -167,6 +176,44 @@ def listing(db: Session, p: Project, d: Deliverable, seq: int | None = None) -> 
     rows = [out(i, paras) for i in items]
     rows.sort(key=lambda x: (x["seq"] is None, x["seq"] or 0, x["para"] is None, x["para"] or 0, x["key"]))
     return {"items": rows, "open": sum(1 for i in items if i.status == "open"), "sources": SOURCE_NAMES}
+
+
+# ---- 六期 #1090 C11：离线删引用批注 ----
+
+def offline_ref_cards(db: Session, user: User, p: Project, d: Deliverable, export_id: str,
+                      kept: dict[str, list[str]]) -> list[Confirmation]:
+    """Word 回传时离线删掉、平台保留的事实引用，每章一张批注卡（只有引用编号，不含正文）。调用方提交。"""
+    out: list[Confirmation] = []
+    for seq, refs in sorted(kept.items(), key=lambda x: int(x[0])):
+        c = Confirmation(project_id=p.id, kind=OFFLINE_KIND, title=f"离线删引用 · {d.code} 第 {seq} 章",
+                         subject=OFFLINE_SUBJECT + " ".join(refs), agent="Word 回传", agent_code="",
+                         options=OFFLINE_OPTIONS, recommendation="",
+                         reason=f"离线稿（导出编号 {export_id}）删除了事实引用 {'、'.join(refs)}；平台先保留，"
+                                "确认要删再采纳",
+                         impact="采纳后平台删去这些引用并新建版本；不采纳保留原引用",
+                         deliverable_code=d.code, section_seq=int(seq), created_by=user.username)
+        db.add(c)
+        out.append(c)
+    db.flush()
+    return out
+
+
+def _drop_refs(db: Session, user: User, p: Project, d: Deliverable, card: Confirmation) -> None:
+    refs = (card.subject or "").removeprefix(OFFLINE_SUBJECT).split()
+    s = deliverables.get_section(d, card.section_seq) if card.section_seq is not None else None
+    v = deliverables.get_version(s) if s is not None else None
+    if s is None or v is None or not refs:
+        return
+    body = v.body
+    for r in refs:
+        body = re.sub(r"[ \t]?" + re.escape(r), "", body)
+    if body == v.body:
+        return
+    try:
+        deliverables.write_section(db, user, p, d, s.seq, body, note=f"离线删引用采纳：删去 {len(refs)} 处事实引用",
+                                   base_version=s.current_version)
+    except deliverables.DeliverableError as e:
+        raise CommentError(e.status, e.detail) from e
 
 
 # ---- 处理 ----
@@ -195,9 +242,11 @@ def dispose(db: Session, user: User, p: Project, d: Deliverable, key: str, decis
             db.commit()
             raise CommentError(422, g.summary() + "，理由没有保存")
     choice = "A" if decision == ADOPT else "B"
-    if item.source in ("client", "chat"):
+    if item.source in ("client", "chat", "offline"):
         card = db.get(Confirmation, int(key[1:]))
         assert card is not None              # collect() 刚从库里读到
+        if item.source == "offline" and decision == ADOPT:
+            _drop_refs(db, user, p, d, card)
         try:
             confirmations.resolve(db, user, card, choice, reason)
         except confirmations.ConfirmationError as e:

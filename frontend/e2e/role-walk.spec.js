@@ -6,11 +6,11 @@
 // 阈值沿用 M5 压测（loadtest/locustfile.py）：普通接口 API_P95_MS=1000、知识检索 SEARCH_P95_MS=2000、对话 CHAT_P95_MS=5000；
 //   页面首屏与主要操作 E2E_PAGE_MS（默认 3000）。超阈值只标黄（warn）不失败；死链、越权、错误态/空白页、5xx、未捕获异常判失败。
 // 结果：frontend/e2e/out/role-walk.json（已 gitignore），控制台打印 角色 × 路由 × 状态 × 耗时 汇总表。
+import { createHmac } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { account, login as loginWith } from "./accounts.js";
 
 const ROLES = [
   ["CONSULTANT", "顾问"],
@@ -32,6 +32,26 @@ const LIMIT = {
 const PROJECT = env.E2E_PROJECT || "BANK-A";
 const MAX_TASK_LINKS = num("E2E_MAX_TASK_LINKS", 15);
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "role-walk.json");
+
+// RFC 6238 TOTP（30 秒、6 位、SHA-1），只用 Node 标准库
+export function totp(secret, now = Date.now()) {
+  const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const c of secret.replace(/[\s=]/g, "").toUpperCase()) bits += alpha.indexOf(c).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(Math.floor(now / 30000)));
+  const h = createHmac("sha1", key).update(msg).digest();
+  const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, "0");
+}
+
+function account(key) {
+  const p = `TEST_ACCOUNT_${key}_`;
+  const user = env[`${p}USERNAME`], pass = env[`${p}PASSWORD`];
+  const code = env[`${p}TOTP`] || (env[`${p}TOTP_SECRET`] ? totp(env[`${p}TOTP_SECRET`]) : "");
+  return user && pass && code ? { user, pass, code } : null;
+}
 
 const limitFor = (url) => (/\/api\/kb\/search/.test(url) ? LIMIT.search : /\/api\/chat/.test(url) ? LIMIT.chat : LIMIT.api);
 const rows = [];
@@ -67,9 +87,13 @@ async function visit(page, role, route, source) {
   const final = new URL(page.url()).pathname + new URL(page.url()).search;
   const state = await page.evaluate(() => {
     const main = document.querySelector("main.content") || document.querySelector("main") || document.body;
-    const alert = [...main.querySelectorAll('[role="alert"]')].map((x) => x.textContent.trim()).filter(Boolean);
-    return { text: (main.innerText || "").trim().length, alert: alert.slice(0, 3).map((s) => s.slice(0, 120)) };
-  }).catch(() => ({ text: 0, alert: [] }));
+    // 错误态只认取数失败/报错框（.err，含 LoadFail）和“项目不存在”；其余 role="alert" 是业务横幅（如知识健康的
+    // “依据层可用率低于 N%”），反映数据状况而非页面故障，只记提示不判失败。
+    const isErr = (x) => x.closest(".err") || x.getAttribute("aria-label") === "项目不存在";
+    const all = [...main.querySelectorAll('[role="alert"]')].filter((x) => x.textContent.trim());
+    const cut = (xs) => xs.slice(0, 3).map((x) => x.textContent.trim().slice(0, 120));
+    return { text: (main.innerText || "").trim().length, alert: cut(all.filter(isErr)), notice: cut(all.filter((x) => !isErr(x))) };
+  }).catch(() => ({ text: 0, alert: [], notice: [] }));
   page.off("response", onResp);
   page.off("console", onConsole);
   page.off("pageerror", onErr);
@@ -88,6 +112,7 @@ async function visit(page, role, route, source) {
     else if (a.status >= 400 && !(a.status === 401 && a.path === "/api/auth/me")) warn.push(`接口 ${a.status} ${a.path}`);
     if (a.ms != null && a.ms > limitFor(a.path)) warn.push(`接口慢 ${a.path} ${a.ms}ms > ${limitFor(a.path)}ms`);
   }
+  if (state.notice.length) warn.push(`业务提示：${state.notice.join(" | ")}`);
   if (consoleErr.length) warn.push(`控制台 error ${consoleErr.length} 条：${consoleErr.slice(0, 3).join(" | ")}`);
   const firstScreen = nav?.load || settled;
   if (firstScreen > LIMIT.page) warn.push(`首屏慢 ${firstScreen}ms > ${LIMIT.page}ms`);
@@ -126,7 +151,14 @@ async function crumbAndBack(page, role, route) {
   });
 }
 
-const login = (page, acct) => loginWith(page, acct, expect);
+async function login(page, acct) {
+  await page.goto("/login");
+  await page.getByLabel("用户名").fill(acct.user);
+  await page.getByLabel("口令").fill(acct.pass);
+  await page.getByLabel(/动态码/).fill(acct.code);
+  await page.getByRole("button", { name: "登录" }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+}
 
 const hrefs = (page, sel) => page.locator(sel).evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href")).filter((h) => h && h.startsWith("/")))]);
 

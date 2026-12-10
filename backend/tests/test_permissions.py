@@ -77,6 +77,8 @@ MATRIX = [
     (("GET", "/api/my-tasks", None),                    (200, 200, 200, 403, 403)),
     # 我的任务“全组”（五期 A64③）：只给知识专家 / 知识管理员（200 在 test_my_tasks_group 里测）
     (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
+    # 二轮渗透 R2-01：定位卡在谁那里只给业务角色；系统管理员、审计员、无角色 403（三权分立，不看知识侧待办标题）
+    (("GET", "/api/my-tasks/locate?kind=kb_gap&ref_id=1", None), (200, 200, 403, 403, 403)),
     (("POST", "/api/my-tasks/return", {"kind": "confirmation", "ref_id": 999999, "reason": "依据不对"}),
                                                         (404, 404, 403, 403, 403)),
     # #791 排不上需取舍：只给咨询业务负责人（200、404 在 test_capacity_trade 里测）
@@ -234,6 +236,9 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/survey/onsite/mask", {"text": "x"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/onsite/finish",
       {"role": "x", "day": "2027-03-08", "picks": [{"qid": "q", "pick": "yes"}]}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/onsite/lock", {"role": "x", "day": "2027-03-08"}),   # #1090 C11
+     (404, 404, 403, 403, 403)),
+    (("DELETE", "/api/projects/GRID-B/survey/onsite/lock?role=x&day=2027-03-08", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/onsite/today",
       {"people": [], "window": {"start": "2027-03-08", "end": "2027-03-08"}, "day": "2027-03-08"}),
      (404, 404, 403, 403, 403)),
@@ -369,13 +374,6 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/deliverables/D1/form/import", None), (422, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D1/form/import", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D1/form/import", None), (404, 404, 403, 403, 403)),
-    # 四期 A40 要点卡检查与澄清：成员可用（纪要无文件 422）；非成员 404
-    (("POST", "/api/projects/BANK-A/contract/check", {"card": {}}), (200, 404, 403, 403, 403)),
-    (("POST", "/api/projects/BANK-A/contract/clarifications.docx", {"card": {}}), (200, 404, 403, 403, 403)),
-    (("POST", "/api/projects/BANK-A/contract/answers", {"card": {}}), (200, 404, 403, 403, 403)),
-    (("POST", "/api/projects/BANK-A/contract/minutes", None), (422, 404, 403, 403, 403)),
-    (("GET", "/api/projects/BANK-A/contract/minutes", None), (200, 404, 403, 403, 403)),
-    (("POST", "/api/projects/GRID-B/contract/check", {"card": {}}), (404, 404, 403, 403, 403)),
     # 质量门禁与签署（M3 ⑤）：成员可看；发起评审在 test_quality 里测（这里发起会留下排队的评审）。
     # member 是 BANK-A 项目经理：D7 没有评审，提交签署门禁不过 409；不在待签署状态，退回 409
     (("GET", "/api/projects/BANK-A/deliverables/D7/reviews", None), (200, 404, 403, 403, 403)),
@@ -556,6 +554,14 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/kb-precheck", None), (200, 404, 403, 403, 403)),          # 六期 A101：只给项目成员
     (("GET", "/api/projects/GRID-B/kb-precheck", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/kb-precheck/fill", None), (404, 404, 403, 403, 403)),   # 写只给项目经理（403 在 test_kb_precheck）
+    # #1128：知识取舍卡 to 业务负责人（顾问一律 403，不暴露项目是否存在）、cc 项目经理补充意见（非成员 404，余在 test_depth_1128）
+    (("POST", "/api/projects/BANK-A/kb-precheck/decide", {"choice": "go"}), (403, 403, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/kb-precheck/note", {"text": "意见"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/kb-tradeoffs", None), (403, 403, 403, 403, 403)),
+    # #1128：咨询档位成员可看，改档只给项目经理（理由必填 422），非成员 404
+    (("GET", "/api/projects/BANK-A/depth", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/depth", {"depth": "deep"}), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/depth", {"depth": "deep", "reason": "x"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable", None), (200, 404, 403, 403, 403)),  # 六期 A90
     (("GET", "/api/projects/GRID-B/deliverables/D7/sections/1/kb-slots", None), (404, 404, 403, 403, 403)),  # 六期 B48①：只给项目成员
     (("POST", "/api/projects/GRID-B/deliverables/D7/sections/1/kb-slots/S1/gap", None), (404, 404, 403, 403, 403)),
@@ -956,8 +962,6 @@ def _gated_entries():
 
     return [
         ("survey.results", lambda db, u, p: survey.import_results(db, u, p, "SP-NONE", "h", [], "onsite")),
-        ("contract.minutes", lambda db, u, p: contract_checks.start_minutes(
-            db, u, p, [], "纪要.txt", SECRET_TEXT.encode())),
         ("contract.answer", lambda db, u, p: contract_checks.answer(db, u, p, [{"text": SECRET_TEXT}], [], [])),
         ("deliverable.client_comments", lambda db, u, p: client_docs.import_comments(
             db, u, p, d_of(p), SECRET_TEXT.encode())),

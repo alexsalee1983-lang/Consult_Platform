@@ -25,6 +25,7 @@ from app.core.db import SessionLocal, utcnow
 from app.core.permissions import CONSULTANT, PROJECT_LEAD
 from app.main import app
 from app.models import AuditLog, Deliverable, Job, LlmUsage, Project
+from app.products import config
 from app.project import configs, deliverables, multifile, quality, runs, survey
 from app.services import gateway, jobs, storage
 
@@ -48,6 +49,9 @@ CASES = [
     ("NSG", ["DJBH"], "MFG", "nsg"),
     ("IRE", ["GFYL"], "MFG", "ire"),
 ]
+# 六期 A19：其余 ready 产品从产品目录读，自动进回归（不勾模块、虚拟客户 BANK、素材取 knowledge/virtual-clients/<代号小写>）
+CASES += [(c, [], "BANK", c.lower()) for c, p in sorted(config.catalog().products.items())
+          if p.status == "ready" and c not in {x[0] for x in CASES}]
 SOC_NOTES = [
     ("interview", "SOC 负责人访谈", "SOC 现有 6 人，全部白班；夜间告警次日处理，交接记录为纸质。"),
     ("observation", "值班室巡查", "值班台交接记录为纸质，夜间无人值守，告警平台无升级规则。"),

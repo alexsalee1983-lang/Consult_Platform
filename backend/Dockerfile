@@ -35,6 +35,7 @@ COPY industries ./industries
 COPY knowledge ./knowledge
 # 使用者指导书（六期 A86 顾问对话“平台帮助”检索用；运维、部署手册不打进镜像）
 COPY docs/*指导书*.md ./help/
+COPY docs/作业指导书/作业指导书.md ./help/
 # 代码和 md 归 root 所有，应用用户只读
 RUN useradd -r -u 10001 app
 USER app

@@ -69,7 +69,7 @@ def test_sign_edit_last_signing_only() -> None:
                      deliverable="D2", chapters={"k1": ["writable", 0.9]})
         audit.record(db, actor="t", action=SIGN, result="recorded", project_code="QTR-X", ref=91001,
                      deliverable="D2", chapters={"k1": ["writable", 0.1], "k2": ["weak", 0.3]})
-        assert qr._sign_edit(db, start, datetime.now(timezone.utc) + timedelta(minutes=1)) == 20.0
+        assert qr.sign_edit(db, start, datetime.now(timezone.utc) + timedelta(minutes=1)) == 20.0
 
 
 def test_api_archive_and_task_card() -> None:

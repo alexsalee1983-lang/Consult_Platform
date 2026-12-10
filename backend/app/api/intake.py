@@ -9,6 +9,7 @@ POST /api/projects/{code}/intake/signature             六期 A104 上传签字�
 PUT  /api/projects/{code}/intake/promise               六期 A104 登记承诺签回日期（due），到期前一天起“我的任务”出提醒卡
 POST /api/projects/{code}/early-start/approve          部门负责人一键确认先行启动（咨询业务负责人角色，不必是成员）
 GET  /api/early-starts                                 待确认或超期未签合同的先行启动项目（咨询业务负责人，只含元数据）
+GET  /api/kb-tradeoffs                                 #1128 待业务负责人决定的知识取舍卡（是否等补齐；项目经理抄送）
 
 项目内接口先判成员（非成员 404），写操作只给本项目的项目经理（403）；严格档上传依据 422（手填要点卡）。
 """
@@ -148,3 +149,11 @@ def approve_early_start(code: str, db: Session = Depends(get_db), user: User = D
 def early_starts(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
     _require_lead(db, user)
     return svc.pending_early_starts(db, user)
+
+
+@router.get("/kb-tradeoffs")
+def kb_tradeoffs(db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+    """#1128：待决定的知识取舍卡（咨询业务负责人；决定走 POST /api/projects/{code}/kb-precheck/decide）。"""
+    from ..project import depth
+    _require_lead(db, user)
+    return depth.pending(db, user)

@@ -293,7 +293,7 @@ def delete_for_project(db: Session, project_id: int) -> int:
 
 # ---- 决定记录 ----
 
-_NOT_DECISIONS = (*loops.PLATFORM_KINDS, confirmations.FEEDBACK_KIND, comments.SUGGEST_KIND)
+_NOT_DECISIONS = (*loops.PLATFORM_KINDS, confirmations.FEEDBACK_KIND, comments.SUGGEST_KIND, comments.OFFLINE_KIND)
 
 
 def decisions(db: Session, project: Project) -> list[dict]:

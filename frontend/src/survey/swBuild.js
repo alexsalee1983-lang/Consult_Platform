@@ -14,7 +14,7 @@ export function buildSw(offlineSrc, templateSrc, files) {
 }
 
 export const MANIFEST = {
-  name: "安全咨询专家平台",
+  name: "安全咨询 Agent 平台",
   short_name: "咨询平台",
   start_url: "/",
   scope: "/",

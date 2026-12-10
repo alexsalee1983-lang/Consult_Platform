@@ -163,6 +163,8 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/survey/onsite/today"),
     ("POST", "/api/projects/BANK-A/survey/onsite/mask"),
     ("POST", "/api/projects/BANK-A/survey/onsite/finish"),
+    ("POST", "/api/projects/BANK-A/survey/onsite/lock"),                # 六期 #1090 C11 访谈记录锁
+    ("DELETE", "/api/projects/BANK-A/survey/onsite/lock?role=x&day=2027-03-08"),
     ("GET", "/api/projects/BANK-A/survey/d2"),             # 五期 A58
     ("PUT", "/api/projects/BANK-A/survey/d2/basis"),
     ("GET", "/api/projects/BANK-A/survey/d2/pack"),         # 五期 A59
@@ -195,6 +197,11 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kb-line"),
     ("GET", "/api/projects/BANK-A/kb-precheck"),
     ("POST", "/api/projects/BANK-A/kb-precheck/fill"),
+    ("POST", "/api/projects/BANK-A/kb-precheck/decide"),           # #1128 知识取舍：业务负责人决定、项目经理补充意见
+    ("POST", "/api/projects/BANK-A/kb-precheck/note"),
+    ("GET", "/api/kb-tradeoffs"),
+    ("GET", "/api/projects/BANK-A/depth"),                         # #1128 咨询档位与改档
+    ("POST", "/api/projects/BANK-A/depth"),
     ("GET", "/api/projects/BANK-A/deliverables/D7/kb-writable"),
     ("GET", "/api/projects/BANK-A/deliverables/D7/sections/1/kb-slots"),                # 六期 B48①
     ("POST", "/api/projects/BANK-A/deliverables/D7/sections/1/kb-slots/S1/gap"),
@@ -205,11 +212,6 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D1/form"),
     ("POST", "/api/projects/BANK-A/deliverables/D1/form/import"),   # 四期 A28②
     ("GET", "/api/projects/BANK-A/deliverables/D1/form/import"),
-    ("POST", "/api/projects/BANK-A/contract/check"),   # 四期 A40
-    ("POST", "/api/projects/BANK-A/contract/clarifications.docx"),
-    ("POST", "/api/projects/BANK-A/contract/answers"),
-    ("POST", "/api/projects/BANK-A/contract/minutes"),
-    ("GET", "/api/projects/BANK-A/contract/minutes"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/form"),      # 路由覆盖检查按 {dcode}=D4 具体化
     ("POST", "/api/projects/BANK-A/deliverables/D4/form"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/form/import"),

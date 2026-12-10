@@ -10,11 +10,18 @@
   观察记 O-xx；本场逐题记录落成一次已确认的会议回流（A103 meetings，kind onsite、类别 H），
   “要证据”的题 → 刷新事件 collection（⑦ 催收，A108 消费），并把答案池里该题待确认事实标待补证；
   与自评冲突（答案池冲突或顾问现场点了“与自评不一致”）→ 刷新事件 issues（⑨ 访谈后补充，A110 消费）。
+- 六期 #1090 C11 访谈记录锁（框架 v0.5 D8）：场次 = 项目 + 日期 + 受访角色，同时只一人写。lock 取锁兼心跳
+  （LOCK_TTL 秒内不续期自动释放），锁在别人手上 409 并告诉在谁手上；离线自动保存后重新上线带 resume，以后上线者为准
+  接管，返回 merge_with 提示与前一位持锁人的记录合并；结束本场须持锁或无人持锁，结束即释放。锁只在进程内存
+  （后端单进程，见 Dockerfile；重启即全部释放，不影响已保存的数据），不建表、不进审计（只有接管记 onsite.lock_takeover）。
 审计只记角色数、题数、计数和命中类别，不记题面、纪要和观察原文。
 """
 from __future__ import annotations
 
 import re
+import threading
+import time
+from dataclasses import dataclass
 from datetime import date
 
 from sqlalchemy import select
@@ -41,6 +48,40 @@ FOLLOW = {
     "unclear": "这项由谁负责？可以请哪位同事会后补充？",
     "evidence": "请会后提供相关制度、记录或截图（不含口令、密钥、IP 规划、个人信息），平台会进资料催收",
 }
+
+
+LOCK_TTL = 300                       # 秒：持锁人这么久没心跳，锁自动释放
+
+
+@dataclass
+class _Lock:
+    username: str
+    name: str
+    seen: float
+
+
+_LOCKS: dict[tuple[int, str, str], _Lock] = {}
+_LOCKS_MU = threading.Lock()
+
+
+def _clock() -> float:
+    return time.monotonic()
+
+
+def _key(project: Project, role: str, day: date) -> tuple[int, str, str]:
+    return project.id, day.isoformat(), role.strip()
+
+
+def _live(key: tuple[int, str, str]) -> _Lock | None:
+    lk = _LOCKS.get(key)
+    if lk is not None and _clock() - lk.seen > LOCK_TTL:
+        _LOCKS.pop(key, None)
+        return None
+    return lk
+
+
+def _held_msg(lk: _Lock) -> str:
+    return f"本场记录锁在 {lk.name} 手上，同一场次同时只能一人记录；请对方结束本场或释放后再接手"
 
 
 class OnsiteError(ValueError):
@@ -194,6 +235,37 @@ def _minutes(role: str, day: date, rows: list[dict], obs: list[dict], extra: str
     return "\n".join(lines)
 
 
+def lock(db: Session, user: User, project: Project, role: str, day: date, resume: bool = False) -> dict:
+    """取锁 / 心跳。resume：离线自动保存后重新上线，以后上线者为准接管并提示合并。"""
+    _gate(db, user, project, "onsite.lock")
+    role = role.strip()
+    if not role or len(role) > 32:
+        raise OnsiteError(422, "受访角色必填，不超过 32 字（写角色不写姓名）")
+    key = _key(project, role, day)
+    with _LOCKS_MU:
+        lk = _live(key)
+        other = lk if lk is not None and lk.username != user.username else None
+        if other is not None and not resume:
+            raise OnsiteError(409, _held_msg(other))
+        _LOCKS[key] = _Lock(user.username, user.display_name or user.username, _clock())
+    if other is not None:
+        audit.record(db, actor=user.username, action="onsite.lock_takeover", result="allowed",
+                     project_code=project.code, day=day.isoformat(), previous=other.username)
+        db.commit()
+    return {"role": role, "day": day.isoformat(), "holder": user.display_name or user.username, "mine": True,
+            "ttl": LOCK_TTL, "merge_with": other.name if other is not None else None,
+            "merge_hint": f"你离线期间 {other.name} 接手记录过本场，以你的记录为准，请与对方的记录核对合并"
+            if other is not None else ""}
+
+
+def unlock(user: User, project: Project, role: str, day: date) -> None:
+    key = _key(project, role, day)
+    with _LOCKS_MU:
+        lk = _live(key)
+        if lk is not None and lk.username == user.username:
+            _LOCKS.pop(key, None)
+
+
 def finish(db: Session, user: User, project: Project, role: str, day: date, picks: list[dict],
            observations: list[dict], extra: str = "") -> dict:
     action = "onsite.finish"
@@ -201,6 +273,10 @@ def finish(db: Session, user: User, project: Project, role: str, day: date, pick
     role = role.strip()
     if not role or len(role) > 32:
         raise OnsiteError(422, "受访角色必填，不超过 32 字（写角色不写姓名）")
+    with _LOCKS_MU:
+        lk = _live(_key(project, role, day))
+    if lk is not None and lk.username != user.username:
+        raise OnsiteError(409, _held_msg(lk))
     if not picks:
         raise OnsiteError(422, "本场还没有点选任何题")
     if len(picks) > MAX_ITEMS or len(observations) > MAX_ITEMS:
@@ -273,6 +349,7 @@ def finish(db: Session, user: User, project: Project, role: str, day: date, pick
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  meeting=m.id, evidence=note.code, masked_categories=sorted(labels), **counts)
     db.commit()
+    unlock(user, project, role, day)
     return {"interview": note.code, "observations": [{"qid": o["qid"], "code": o["code"]} for o in obs],
             "meeting_id": m.id, "to_collection": to_collection, "to_issues": to_issues,
             "masked_categories": sorted(labels), "counts": counts}

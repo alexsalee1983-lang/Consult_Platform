@@ -50,6 +50,7 @@ def portfolio(db: Session = Depends(get_db), user: User = Depends(current_user))
     latest: dict[int, str] = {}
     for pid, st in db.execute(select(ProjectDeletion.project_id, ProjectDeletion.status).order_by(ProjectDeletion.id)):
         latest[pid] = st
+    configs.prefetch(db, [p.id for p in projects])     # 六期 #1115：快照行一次取齐
     out = []
     for p in projects:
         mine = [m for m in members if m.project_id == p.id]

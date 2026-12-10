@@ -17,6 +17,7 @@ vi.mock("../api.js", async (orig) => ({
     confirmations: async () => [],
     portfolio: async () => [row("BANK-A", true), row("GRID-B", false)],
     earlyStarts: async () => [],
+    kbTradeoffs: async () => [],   // #1128
     deletions: async () => [],
     kbLine: () => new Promise(() => {}),
   },

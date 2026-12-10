@@ -58,7 +58,7 @@ def word_return_upload(code: str, dcode: str, file: UploadFile | None = File(def
     except word_return.WordReturnError as e:
         raise HTTPException(e.status, e.detail) from e
     return {"export_id": r.export_id, "changed": r.changed, "unchanged": r.unchanged, "missing": r.missing,
-            "review": r.review, "review_note": r.review_note}
+            "review": r.review, "review_note": r.review_note, "kept_refs": r.kept_refs}
 
 
 @router.get("/{code}/confirmations/evidence")

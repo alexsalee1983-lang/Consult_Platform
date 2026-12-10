@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { PageHeader, StatusChip } from "../components/kit.jsx";
+import { PageHeader, StatusChip, TONES } from "../components/kit.jsx";
 import { useKbMeta } from "../components/kb.jsx";
 import { REASON_MAX, canDecide } from "../runtimeConfig.js";
 
@@ -87,28 +87,51 @@ function ApprovalCards({ me, focus, onDone }) {
   );
 }
 
+// 六期 A19 就绪列：x/y，必需项全过为 ok、否则 bad；点开看缺项（docs/产品工厂范围稿.md 3.1）
+function Readiness({ r, open, onToggle }) {
+  const tone = !r.required_ok ? "danger" : r.passed < r.total ? "warn" : "ok";
+  return (
+    <button type="button" className={`chip ${TONES[tone]}`} aria-expanded={open} disabled={!r.missing.length}
+      title={r.required_ok ? "必需项全部通过" : "必需项未通过"} onClick={onToggle}>{r.passed}/{r.total}</button>
+  );
+}
+
 // 产品与模块配置（只读）：产品目录 + 产品级流程模板随产品配置文件版本
 function Products() {
   const meta = useKbMeta();
   const [products, setProducts] = useState(null);
+  const [open, setOpen] = useState(null);
   useEffect(() => { api.catalogProducts().then(setProducts).catch(() => setProducts([])); }, []);
   if (!products) return null;
   return (
     <section className="pnl pad" aria-label="产品与模块配置">
       <div className="tbl-wrap">
       <table className="tbl">
-        <thead><tr><th>编号</th><th>名称</th><th>版本</th><th>状态</th><th>模块</th><th>交付件</th></tr></thead>
+        <thead><tr><th>编号</th><th>名称</th><th>版本</th><th>状态</th><th>模块</th><th>交付件</th><th>就绪</th></tr></thead>
         <tbody>
           {products.map((p) => (
-            <tr key={p.code}>
+            <Fragment key={p.code}>
+            <tr>
               <td className="mono">{p.code}</td><td>{p.name}</td><td className="mono">{p.version}</td>
               <td><StatusChip tone={p.ready ? "ok" : "warn"}>{p.ready ? "已上线" : "框架占位"}</StatusChip></td>
               <td className="mono">{p.modules.length}</td><td className="mono">{p.deliverables.length}</td>
+              <td>{p.readiness && <Readiness r={p.readiness} open={open === p.code}
+                onToggle={() => setOpen(open === p.code ? null : p.code)} />}</td>
             </tr>
+            {open === p.code && p.readiness?.missing.length > 0 && (
+              <tr><td colSpan={7}>
+                <ul className="sub" aria-label={`${p.code} 缺项`}>
+                  {p.readiness.missing.map((m) => (
+                    <li key={m.name}><StatusChip tone={m.level === "必需" ? "danger" : "warn"}>{m.level}</StatusChip>{" "}
+                      {m.name}：<span className="mono">{m.missing.join("；")}</span></li>))}
+                </ul>
+              </td></tr>)}
+            </Fragment>
           ))}
         </tbody>
       </table>
       </div>
+      <div className="sub mt8">就绪：产品就绪自检通过项 / 总项（必需项缺了会静默降级，建议项是运行层配置），点开看缺什么；命令行 product-check 同一份结果。</div>
       <div className="sub mt8">产品级流程模板（工序、会议、章节、内部评审链）随产品配置版本，立项时按产品带入，项目里只改与默认不同的项。</div>
       {meta && <div className="row g6 wrap mt8">
         {(meta.industries || []).map((i) => <span key={i} className="chip">{i}</span>)}</div>}

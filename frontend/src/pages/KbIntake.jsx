@@ -292,6 +292,13 @@ function CreateItem({ upload }) {
   );
 }
 
+// #1129“我投的”状态：产出条目已发布显示“已发布”；退回带一句原因；其余照投料进度。
+function MineStatus({ u }) {
+  if (u.published) return <span className="chip c-g">已发布</span>;
+  if (u.status === "deid_rejected" && u.reject_reason) return <span className="chip c-r">退回 · {u.reject_reason}</span>;
+  return <Chip map={UPLOAD_STATUS} value={u.status} />;
+}
+
 export default function KbIntake() {
   const { user } = useAuth();
   const [params] = useSearchParams();
@@ -344,8 +351,11 @@ export default function KbIntake() {
               {list.map((u) => (
                 <li key={u.id}>
                   <button type="button" className={selected === u.id ? "on" : undefined} onClick={() => setSelected(u.id)}>
-                    <span className="sb"><span className="t">{u.filename}</span><Chip map={UPLOAD_STATUS} value={u.status} /></span>
-                    <span className="sub">#{u.id} · {u.uploaded_by} · {fmtDate(u.created_at)} · {fmtSize(u.size)}</span>
+                    <span className="sb"><span className="t">{u.filename}</span><MineStatus u={u} /></span>
+                    <span className="sub">
+                      #{u.id} · {u.uploaded_by} · {fmtDate(u.created_at)} · {fmtSize(u.size)}
+                      {u.status !== "deid_rejected" && ` · 被引用 ${u.cited || 0} 次`}
+                    </span>
                     {u.pending_reason && <span className="sub" aria-label="待确认原因">{u.pending_reason}</span>}
                   </button>
                 </li>

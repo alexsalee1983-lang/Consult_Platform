@@ -11,8 +11,10 @@ from pathlib import Path
 import pytest
 import yaml
 
+from app.products import config
+
 REPO = Path(__file__).resolve().parents[2]
-PRODUCTS = ["soc", "ire", "dsm", "iso", "nsg"]
+PRODUCTS = sorted(code.lower() for code in config.catalog().products)   # 六期 A19：从产品目录读，新产品自动进回归
 KINDS = {"data": {"xlsx", "platform"}, "doc": {"docx"}, "deck": {"pptx"}, "form": {"xlsx", "docx"}}
 GEN = {"program", "model", "mixed"}
 AUDIENCE = {"客户", "项目组", "管理层", "知识中心"}
@@ -25,9 +27,17 @@ def _load(stem: str) -> dict:
     return yaml.safe_load((REPO / "products" / f"{stem}.yaml").read_text(encoding="utf-8"))
 
 
+def test_products_listed() -> None:
+    assert {"soc", "ire", "dsm", "iso", "nsg"} <= set(PRODUCTS)
+
+
 @pytest.mark.parametrize("stem", PRODUCTS)
 def test_outputs(stem: str) -> None:
-    cfg = _load(stem)
+    check_outputs(_load(stem), stem)
+
+
+def check_outputs(cfg: dict, stem: str) -> None:
+    """输出包自检；A19 product-new 生成的骨架也用它（test_product_scaffold.py）。"""
     outputs = cfg.get("outputs")
     assert outputs, f"{stem} 缺 outputs"
     codes = [d["code"] for d in cfg["deliverables"]]
@@ -69,6 +79,4 @@ def test_outputs(stem: str) -> None:
 
 
 def test_config_still_parses() -> None:
-    from app.products import config
-
     assert config.validate() == []

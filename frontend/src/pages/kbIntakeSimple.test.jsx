@@ -69,3 +69,20 @@ test("问题 906：现在最缺显示中文章节名、内部键只放悬停；�
   expect(panel.querySelector('[title="SOC.d4-ch3-method"]')).not.toBeNull();
   expect(el.querySelector('[aria-label="待确认原因"]').textContent).toContain("有条件通过");
 });
+
+test("问题 1129：我投的显示已发布、退回原因和被引用次数", async () => {
+  const rows = [
+    { id: 1, filename: "告警分级模板.md", status: "deid_passed", published: true, cited: 5, uploaded_by: "u1", created_at: "2026-12-01T00:00:00Z", size: 10 },
+    { id: 2, filename: "值班交接规范.md", status: "deid_pending", published: false, cited: 0, uploaded_by: "u1", created_at: "2026-12-01T00:00:00Z", size: 10 },
+    { id: 3, filename: "网络图.md", status: "deid_rejected", published: false, cited: 0, reject_reason: "含完整网络拓扑，属机密级。", uploaded_by: "u1", created_at: "2026-12-01T00:00:00Z", size: 10 },
+  ];
+  Object.assign(stub, { kbUploads: () => Promise.resolve(rows), kbWanted: () => Promise.resolve([]) });
+  await render();
+  const items = [...el.querySelectorAll('[aria-label="投料列表"] li')].map((li) => li.textContent);
+  expect(items[0]).toContain("已发布");
+  expect(items[0]).toContain("被引用 5 次");
+  expect(items[1]).not.toContain("已发布");
+  expect(items[1]).toContain("被引用 0 次");
+  expect(items[2]).toContain("退回 · 含完整网络拓扑，属机密级。");
+  expect(items[2]).not.toContain("被引用");
+});

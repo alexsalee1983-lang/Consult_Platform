@@ -49,3 +49,6 @@ backend/tests/test_kb.db
 
 # 知识资料目录（决策记录 2026-11-16）：不进代码仓
 kb-downloads/
+
+# 六期 #1110 工具输出（route_audit 等）
+out/

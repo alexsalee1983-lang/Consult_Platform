@@ -46,7 +46,7 @@ test("登录页：三项都填了才能点登录", async () => {
   const c = await render(<Login />);
   const btn = c.querySelector("button[type=submit]");
   expect(btn.disabled).toBe(true);
-  expect(c.textContent).toContain("安全咨询专家平台");
+  expect(c.textContent).toContain("安全咨询 Agent 平台");
 });
 
 test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () => {

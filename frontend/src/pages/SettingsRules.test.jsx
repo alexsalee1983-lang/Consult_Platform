@@ -128,3 +128,26 @@ test("X21：负责人设定可写率默认组合，须写理由", async () => {
   await act(async () => btn(c, "设定默认组合").click());
   expect(stub.setWritableDefault).toHaveBeenCalledWith("本季度主推应急", { product: "IRE", industry: "", region: "" });
 });
+
+test("A19：产品与模块配置有“就绪”列，显示 x/y，点开看缺项", async () => {
+  stub.settingsRules = vi.fn(async () => VIEW);
+  stub.catalogProducts = vi.fn(async () => [
+    { code: "SOC", name: "安全运营中心", version: "abc", ready: true, modules: [], deliverables: [],
+      readiness: { passed: 10, total: 11, required_ok: true,
+        missing: [{ name: "可写率目标", level: "建议", missing: ["KB_WRITABLE_TARGETS"] }] } },
+    { code: "XYZ", name: "虚拟产品", version: "def", ready: false, modules: [], deliverables: [],
+      readiness: { passed: 9, total: 11, required_ok: false,
+        missing: [{ name: "调研题库", level: "必需", missing: ["knowledge/question_bank/xyz.yaml"] }] } },
+  ]);
+  const c = await render("/settings/rules?tab=prod");
+  const heads = [...c.querySelectorAll('section[aria-label="产品与模块配置"] th')].map((t) => t.textContent);
+  expect(heads).toContain("就绪");
+  expect(btn(c, "10/11")).toBeTruthy();
+  expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
+  await act(async () => btn(c, "9/11").click());
+  expect(c.textContent).toContain("调研题库");
+  expect(c.textContent).toContain("knowledge/question_bank/xyz.yaml");
+  expect(c.textContent).toContain("必需");
+  await act(async () => btn(c, "9/11").click());
+  expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
+});

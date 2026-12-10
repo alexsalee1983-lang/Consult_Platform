@@ -100,6 +100,10 @@ _NUMBERED_DOT = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2}){0,3})\.\s+([A-Z][^\s].{0,
 # 英文文献后附部分：“References”“Appendix A. Glossary”单独成条，不并进最后一节（四期 A47，800-61r3）
 _BACK_MATTER = re.compile(r"^\s*(?:(References|Bibliography)|(Appendix [A-Z])\.\s+([A-Z].{0,60}))$")
 _TOC_LINE = re.compile(r"\.{4,}|…{2,}|\s\d+$")      # 目录行：引导点、行末页码
+# #1120：文字识别件、方正文字层的条款号写法：全角“８．１．５．２”、OCR 点后带空格“8. 1. 5. 2”、紧贴标题“8.1.6.2制定和发布”
+_WIDE_NUM = str.maketrans("０１２３４５６７８９．", "0123456789.")
+_LOOSE_NO = re.compile(r"^\s*(\d{1,2}(?:\s*\.\s*\d{1,2}){1,3})(?=$|[\s　]*[\u4e00-\u9fff])[\s　]*")   # 只认中文标题或单独成行
+_BARE_NO = re.compile(r"^\d{1,2}(?:\.\d{1,2}){1,3}$")    # 只有编号的行（编号与标题分行，至少两级，单个数字像页码不认）
 # 超长条款按句切成几条（续 2、续 3……），不截断（四期 A47）
 _SENTENCE_END = re.compile(r"(?<=[。；！？])|(?<=[.;!?])\s+|(?=•)")
 
@@ -467,8 +471,19 @@ def _heading(ln: str) -> tuple[str, str] | None:
     return None
 
 
+def _std_no(ln: str) -> str:
+    """多级条款号规整成“8.1.5.2 标题”：全角转半角、去掉点两侧空格、编号与中文标题之间补空格；不像多级条款号的行原样返回。"""
+    t = ln.translate(_WIDE_NUM)
+    m = _LOOSE_NO.match(t)
+    if not m:
+        return ln
+    rest = t[m.end():]
+    return re.sub(r"\s+", "", m.group(1)) + (" " + rest if rest else "")
+
+
 def split_sections(lines: list[str], with_text: bool) -> list[Piece]:
-    """按控制号或编号标题切。同一编号只取第一次出现（目录页、页眉重复的跳过）。"""
+    """按控制号或编号标题切。同一编号只取第一次出现（目录页、页眉重复的跳过）。
+    #1120：标准条款号先规整（_std_no）；只有编号的行与下一行标题合成一行再判。"""
     pieces: list[Piece] = []
     seen: set[str] = set()
     buf: list[str] = []
@@ -480,8 +495,15 @@ def split_sections(lines: list[str], with_text: bool) -> list[Piece]:
             c.text = c.heading
         pieces.append(c)
 
-    for ln in lines:
-        h = _heading(ln)
+    skip = False
+    for i, ln in enumerate(lines):
+        if skip:
+            skip = False
+            continue
+        h = _heading(ln) or _heading(_std_no(ln))
+        if h is None and _BARE_NO.match(no := _std_no(ln)) and i + 1 < len(lines):
+            h = _heading(f"{no} {lines[i + 1].strip()}")
+            skip = h is not None and h[0] not in seen
         if h and h[0] not in seen:
             if cur is not None:
                 close(cur)

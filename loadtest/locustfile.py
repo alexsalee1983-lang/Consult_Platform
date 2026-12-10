@@ -20,6 +20,7 @@ import threading
 import time
 
 from locust import HttpUser, between, events, task
+from locust.exception import StopUser
 
 
 def _tag() -> str:
@@ -37,8 +38,12 @@ QUERIES = ["值班", "特权账号", "日志留存", "备份恢复", "应急预�
 QUESTIONS = ["夜间值守安排一般怎么做差距分析？", "特权账号复核周期的常见整改建议有哪些？",
              "日志留存不足六个月时，整改建议怎么写？", "备份恢复演练的记录要包含哪些要素？"]
 
-with open(ACCOUNTS, encoding="utf-8") as f:
-    _DATA = json.load(f)
+# accounts.json 只含顾问压测账号；其余角色（知识专家、业务负责人、系统管理员）的账号只从环境变量取，代码里不放凭据
+if os.path.exists(ACCOUNTS):
+    with open(ACCOUNTS, encoding="utf-8") as f:
+        _DATA = json.load(f)
+else:
+    _DATA = {"project": os.environ.get("LOADTEST_PROJECT", ""), "users": [{}]}
 PROJECT = _DATA["project"]
 _accounts = itertools.cycle(_DATA["users"])
 _lock = threading.Lock()
@@ -170,6 +175,84 @@ class Consultant(HttpUser):
                 r.success()
 
 
+def _env_account(role: str) -> dict | None:
+    """角色账号：LT_<ROLE>_USER / LT_<ROLE>_PASSWORD / LT_<ROLE>_TOTP（动态码密钥）。缺任何一项返回 None。"""
+    acc = {k: os.environ.get(f"LT_{role}_{k.upper()}", "") for k in ("user", "password", "totp")}
+    if not all(acc.values()):
+        return None
+    return {"username": acc["user"], "password": acc["password"], "totp_secret": acc["totp"]}
+
+
+class _RoleUser(HttpUser):
+    """角色场景基类（六期 #1110）：按环境变量里的角色账号登录，高频只读接口按角色各一组。
+    没配置账号的角色直接停掉，所以可以只跑其中几个角色：locust ... Consultant KnowledgeExpert。"""
+    abstract = True
+    wait_time = between(3, 10)
+    role = ""          # 环境变量里的角色名：PM / EXPERT / OWNER / SYSADMIN
+    tasks_get: tuple[tuple[int, str, str], ...] = ()   # (权重, 统计名, 路径)
+
+    def on_start(self) -> None:
+        acc = _env_account(self.role)
+        if acc is None and self.role == "PM":   # 项目经理默认用 accounts.json 的第一个压测账号
+            acc = _DATA["users"][0] or None
+        if acc is None:
+            print(f"{self.role} 未配置账号（LT_{self.role}_USER/PASSWORD/TOTP），跳过该角色")
+            raise StopUser()
+        r = self.client.post("/api/auth/login", name="auth.login",
+                             json={"username": acc["username"], "password": acc["password"],
+                                   "totp": totp(acc["totp_secret"])})
+        if r.status_code != 200:
+            raise StopUser()
+
+    def _get(self, name: str, path: str) -> None:
+        self.client.get(path.replace("{P}", PROJECT), name=name)
+
+
+def _role_tasks(cls):
+    """把 tasks_get 里的每条路径登记成按权重抽取的任务。"""
+    for weight, name, path in cls.tasks_get:
+        def make(n=name, p=path):
+            return lambda self: self._get(n, p)
+        cls.tasks.append(task(weight)(make()))
+    return cls
+
+
+@_role_tasks
+class ProjectManager(_RoleUser):
+    """项目经理：我的任务、项目驾驶舱/全景、项目详情。"""
+    role = "PM"
+    tasks_get = ((4, "pm.my_tasks", "/api/my-tasks"), (3, "pm.project", "/api/projects/{P}"),
+                 (3, "pm.cockpit", "/api/projects/{P}/pm"), (2, "pm.panorama", "/api/projects/{P}/panorama"),
+                 (2, "pm.projects", "/api/projects"), (1, "pm.confirmations", "/api/confirmations"))
+
+
+@_role_tasks
+class KnowledgeExpert(_RoleUser):
+    """知识专家：我的任务、全组队列、知识全景、知识健康、检索。"""
+    role = "EXPERT"
+    tasks_get = ((4, "expert.my_tasks", "/api/my-tasks"), (2, "expert.my_tasks_group", "/api/my-tasks/group"),
+                 (3, "expert.kb_panorama", "/api/kb/panorama"), (2, "expert.kb_health", "/api/kb/health/overview"),
+                 (2, "kb.search", "/api/kb/search?q=%E5%80%BC%E7%8F%AD"))
+
+
+@_role_tasks
+class BusinessOwner(_RoleUser):
+    """咨询业务负责人：项目组合、指标看板、季度复盘、我的任务。"""
+    role = "OWNER"
+    tasks_get = ((3, "owner.portfolio", "/api/portfolio"), (3, "owner.indicators", "/api/indicators?days=30"),
+                 (1, "owner.quarter", "/api/indicators/quarter"), (3, "owner.my_tasks", "/api/my-tasks"),
+                 (2, "owner.projects", "/api/projects"))
+
+
+@_role_tasks
+class SysAdmin(_RoleUser):
+    """系统管理员：用户、模型、后台任务、用量、运行状态。"""
+    role = "SYSADMIN"
+    tasks_get = ((3, "admin.users", "/api/admin/users"), (2, "admin.models", "/api/admin/models"),
+                 (3, "admin.jobs", "/api/admin/jobs"), (2, "admin.usage", "/api/admin/usage"),
+                 (2, "admin.health", "/api/health"))
+
+
 @events.quitting.add_listener
 def _judge(environment, **_kw) -> None:
     stats = environment.stats
@@ -180,6 +263,7 @@ def _judge(environment, **_kw) -> None:
         if not entry.num_requests:
             continue
         p95 = entry.get_response_time_percentile(0.95)
+        print(f"{entry.name:<28} n={entry.num_requests:<6} p50={entry.get_response_time_percentile(0.5):.0f}ms p95={p95:.0f}ms")
         limit = SEARCH_P95_MS if entry.name == "kb.search" else CHAT_P95_MS if entry.name == "chat.stream" \
             else API_P95_MS
         if p95 > limit:

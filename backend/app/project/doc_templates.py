@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import zipfile
 from typing import Any
 
 from docx import Document
@@ -35,6 +36,7 @@ COMPANY_PREFIX = "company-templates/"
 INDEX_KEY = COMPANY_PREFIX + "index.json"
 CLIENT_DIR = "templates/"
 MAX_BYTES = 10 * 1024 * 1024
+MAX_UNZIPPED = 20 * MAX_BYTES          # 二轮渗透 R2-03：解压后总大小上限，同 Word 回传
 MAX_NOTE = 500
 
 QUAL_MARK, LEVEL_MARK, REVISION_MARK = "{{资质边界}}", "{{密级}}", "{{修订说明}}"
@@ -77,6 +79,13 @@ def open_checked(data: bytes) -> DocxDocument:
         raise TemplateError(422, "请选择模板文件（.docx）")
     if len(data) > MAX_BYTES:
         raise TemplateError(413, f"模板文件超过 {MAX_BYTES // 1024 // 1024} MB")
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            unzipped = sum(i.file_size for i in z.infolist())
+    except Exception:
+        raise TemplateError(422, "模板无法打开，需要 Word（.docx）文件") from None
+    if unzipped > MAX_UNZIPPED:
+        raise TemplateError(422, "模板解压后过大")
     try:
         doc = Document(io.BytesIO(data))
     except Exception:

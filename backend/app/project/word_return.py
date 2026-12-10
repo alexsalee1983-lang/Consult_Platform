@@ -13,6 +13,9 @@
 5. 写完自动发起质量评审（trigger word-return）；评审是增量的，只把改过的章交给评审 Agent，平台规则照常全文重算。
    已有进行中的评审等发起不了时不报错，返回原因，顾问稍后手动发起（门禁要求评审针对当前修订，不会漏过）。
 6. 修订痕迹 = 返回体里每章与导出时版本的统一 diff（之后在版本对比里也能看到）。文件不保存。
+7. 六期 #1090 C11（框架 v0.5 D7）：离线稿删掉的事实引用（客户证据 [I-02] [D-12] [O-05] [S-02]、问题 [F-01]）
+   不直接合并——文字改动照常合并，丢掉的引用补回原处（整段删掉的挂到前一段末），每章出一张“离线删引用”批注卡，
+   在写稿页评审意见里逐条处理：采纳 = 按离线稿删去这些引用（平台新建版本），不采纳 = 保留。卡里只有引用编号。
 审计 deliverable.word_return 只记导出编号、改动章号、文件大小和摘要哈希，不记正文。
 """
 from __future__ import annotations
@@ -49,6 +52,7 @@ _FOOTER_ID = re.compile(r"导出编号\s*([0-9A-F]{8})")
 _SECTION_HEAD = re.compile(r"^(\d{1,2})　")
 _BOLD_MARK = re.compile(r"\*\*(.+?)\*\*")
 _SPACE = re.compile(r"\s+")
+FACT_REF = re.compile(r"\[(?:[IDOSF]-\d{2,4})(?:-\d{1,3})?\]")   # C11：事实引用（[推断]、知识条目不算）
 
 
 class WordReturnError(ValueError):
@@ -78,6 +82,7 @@ class Result:
     missing: list[int] = field(default_factory=list)
     review: dict | None = None
     review_note: str = ""
+    kept_refs: dict[str, list[str]] = field(default_factory=dict)     # C11：章号 → 离线删除、平台保留的事实引用
 
 
 def _norm(text: str) -> str:
@@ -210,15 +215,37 @@ def word_sections(doc, seqs: set[int]) -> dict[int, list[Block]]:
 
 # ---- 合并：没改的块原样保留原 Markdown ----
 
-def merge(base_body: str, base: list[Block], new: list[Block]) -> str:
+def fact_refs(text: str) -> set[str]:
+    return set(FACT_REF.findall(text))
+
+
+def _refs(blocks: list[Block]) -> set[str]:
+    return fact_refs("\n".join(line for b in blocks for line in b.md))
+
+
+def merge(base_body: str, base: list[Block], new: list[Block], keep: set[str] | frozenset[str] = frozenset()) -> str:
+    """keep：离线删掉、要补回的事实引用（C11），补在改动处的末块后面；整段删掉的补到前一块末。"""
     lines = base_body.splitlines()
     chunks: list[tuple[str, str, list[str]]] = []      # (首块类别, 末块类别, Markdown 行)
     sm = difflib.SequenceMatcher(a=[b.key for b in base], b=[b.key for b in new], autojunk=False)
+    restored: set[str] = set()
     for op, i1, i2, j1, j2 in sm.get_opcodes():
         if op == "equal":
             chunks.append((base[i1].kind, base[i2 - 1].kind, lines[base[i1].start:base[i2 - 1].end]))
+            continue
+        added = [(b.kind, b.kind, list(b.md)) for b in new[j1:j2]]
+        lost = sorted((_refs(base[i1:i2]) & set(keep)) - _refs(new[j1:j2]) - restored)
+        restored.update(lost)
+        tail = " " + " ".join(lost)
+        if not lost:
+            pass
+        elif added and added[-1][1] != "table":
+            added[-1][2][-1] += tail
+        elif not added and chunks and chunks[-1][1] != "table":
+            chunks[-1] = (chunks[-1][0], chunks[-1][1], [*chunks[-1][2][:-1], chunks[-1][2][-1] + tail])
         else:
-            chunks.extend((b.kind, b.kind, b.md) for b in new[j1:j2])
+            added.append(("p", "p", [tail.strip()]))
+        chunks.extend(added)
     out: list[str] = []
     prev = ""
     for first, last, md in chunks:
@@ -323,10 +350,16 @@ def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes
         if s.current_version != base_ver:
             conflicts.append(seq)
             continue
-        body = merge(base_body, base_blocks, new_blocks) if base_blocks else \
+        lost = _refs(base_blocks) - _refs(new_blocks)
+        body = merge(base_body, base_blocks, new_blocks, lost) if base_blocks else \
             "\n\n".join("\n".join(b.md) for b in new_blocks)
         if not body.strip():
             res.unchanged.append(seq)                     # Word 里整章删空：不写空版本，按没改处理
+            continue
+        if lost:
+            res.kept_refs[str(seq)] = sorted(lost)
+        if body.strip() == base_body.strip():             # 只删了引用：补回后与原文一样，不新建版本，只出批注
+            res.unchanged.append(seq)
             continue
         plan.append((seq, base_ver, body))
     meta = {"export_id": export_id, **file_meta}
@@ -335,7 +368,7 @@ def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes
         _refuse(db, user, project, d, "conflict", 409,
                 f"{listed}在导出后平台里已有新版本，Word 里也改了，没有写入任何一章；请重新导出最新版本再改", conflicts=conflicts,
                 **meta)
-    if not plan:
+    if not plan and not res.kept_refs:
         _refuse(db, user, project, d, "no_change", 409, "与导出时相比没有改动，没有新建版本", **meta)
     for seq, _, body in plan:
         if len(body) > dsvc.MAX_BODY_CHARS:
@@ -359,10 +392,17 @@ def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes
                             "diff": list(difflib.unified_diff(
                                 (dsvc.get_version(s, base_ver).body if base_ver else "").splitlines(),
                                 body.splitlines(), f"v{base_ver}", f"v{w.version.version}", lineterm="", n=2))})
+    if res.kept_refs:
+        from . import comments                         # 避免循环导入：comments 依赖 quality / deliverables
+        comments.offline_ref_cards(db, user, project, d, export_id, res.kept_refs)
     audit.record(db, actor=user.username, action=ACTION, result="allowed", project_code=project.code,
                  deliverable=d.code, changed=[x["seq"] for x in res.changed],
                  versions={str(x["seq"]): x["version"] for x in res.changed}, unchanged=len(res.unchanged),
-                 missing=res.missing, **meta)
+                 missing=res.missing, kept_refs={k: len(v) for k, v in res.kept_refs.items()}, **meta)
+    if not res.changed:
+        db.commit()
+        res.review_note = "只删了事实引用：引用已保留，转成批注待处理，没有新建版本"
+        return res
     from . import quality                              # 避免循环导入：quality 依赖 deliverables
 
     db.refresh(d)

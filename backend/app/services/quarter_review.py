@@ -66,7 +66,7 @@ def _writable(db: Session, q: date, end: date) -> float | None:
     return round(statistics.fmean(rates), 1) if rates else None
 
 
-def _sign_edit(db: Session, start: datetime, end: datetime) -> float | None:
+def sign_edit(db: Session, start: datetime, end: datetime) -> float | None:
     from ..kb.sign_calibration import ACTION as SIGN
 
     last: dict[str, dict] = {}
@@ -100,7 +100,7 @@ def _quarter(db: Session, q: date) -> dict[str, Any]:
     s, e = _dt(q), _dt(end)
     hours = indicators._draft_hours(db, s, e, None)
     return {"label": label(q), "start": str(q), "end": str(end),
-            "writable": _writable(db, q, end), "sign_edit": _sign_edit(db, s, e),
+            "writable": _writable(db, q, end), "sign_edit": sign_edit(db, s, e),
             "draft_hours": round(statistics.median(hours), 1) if hours else None, "rework": _rework(db, s, e)}
 
 
