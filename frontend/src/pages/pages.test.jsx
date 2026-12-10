@@ -64,19 +64,59 @@ test("我的项目：列出虚拟项目，链接到项目驾驶舱", async () =>
   expect(asked).toBe(0);
 });
 
+const PJ_HEALTH = {
+  code: "BANK-A", light: "r", thresholds_note: "阈值待专家复核",
+  lights: [
+    { axis: "进度", light: "ok", score: 90, why: "按计划", link: "plan" },
+    { axis: "范围", light: "y", score: 60, why: "1 条待判定、0 条待签认", link: "change" },
+    { axis: "证据", light: "y", score: 60, why: "3 条事实未定", link: "n3-facts" },
+    { axis: "客户", light: "r", score: 35, why: "催收逾期 2 项", link: "plan" },
+    { axis: "投入", light: "g", score: 50, why: "人日未变", link: "plan" },
+  ],
+  issues: [
+    { group: "客户", items: [{ light: "r", text: "资料：R-15 第三方共享协议清单，01-05 到期（已逾期）", link: "plan" }, { light: "y", text: "2 条事实待客户补证", link: "n3-facts" }] },
+    { group: "我方", items: [{ light: "y", text: "变更 1 条待判定", link: "change" }] },
+    { group: "知识", items: [{ light: "r", text: "知识 2 章不能写", link: "kb" }] },
+  ],
+  phase: "调研", next_gate: { stage: "分析", predicted: "2027-01-14" },
+  next_meeting: { name: "中期汇报", date: "2027-01-14", stage: "分析", page: "plan" },
+  kb: { product: "SOC", defined: true, rate: 40, knowledge_blocked: 2, client_missing: 1, industry: "银行", region: "中国大陆", cell: "SOC:OPS" },
+};
+
 test("我的项目 A91：卡片一行知识可写率与不能写章数，点开到健康总览对应格子", async () => {
   stub.projects = async () => [PROJECT];
   stub.confirmations = async () => [];
-  stub.kbLine = async () => ({ product: "SOC", defined: true, rate: 40, knowledge_blocked: 2, client_missing: 1,
-    industry: "银行", region: "中国大陆", cell: "SOC:OPS" });
+  stub.projectHealth = async () => PJ_HEALTH;
   const c = await render(<Projects />);
   const row = c.querySelector('[aria-label="知识可写"]');
   expect(row?.textContent).toContain("知识可写率 40%");
   expect(row?.textContent).toContain("2 章不能写");
   expect(row?.textContent).not.toContain(String.fromCodePoint(0x26d4));
   expect(row?.querySelector('[role="meter"]')?.getAttribute("aria-valuenow")).toBe("40");
-  expect(c.querySelectorAll("a a").length).toBe(0);                 // 卡片本身是链接，里面不再套链接
-  expect(row?.querySelector('[role="link"]')?.dataset.to).toContain("cell=SOC%3AOPS");
+  expect(c.querySelectorAll("a a").length).toBe(0);                 // 链接不嵌套
+  expect(row?.querySelector("a")?.getAttribute("href")).toContain("cell=SOC%3AOPS");
+});
+
+test("工作项1149 D13 我的项目卡：五灯小雷达按灯色描点，主要问题按客户 / 我方 / 知识分，点一条直达处理页", async () => {
+  stub.projects = async () => [PROJECT];
+  stub.projectHealth = async () => PJ_HEALTH;
+  const c = await render(<Projects />);
+  const card = c.querySelector('[aria-label="项目 BANK-A"]');
+  const radar = card.querySelector('svg[role="img"]');
+  expect(radar.getAttribute("aria-label")).toContain("客户要处理");
+  expect([...radar.querySelectorAll("circle")].map((x) => x.getAttribute("fill")))
+    .toEqual(["var(--ok)", "var(--amber)", "var(--amber)", "var(--crim)", "var(--tx3)"]);   // 一色一义：灰 = 没有数据
+  expect([...radar.querySelectorAll("text")].map((t) => t.textContent)).toEqual(["进度", "范围", "证据", "客户", "投入"]);
+  const groups = [...card.querySelectorAll('[aria-label^="问题 · "]')];
+  expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["问题 · 客户", "问题 · 我方", "问题 · 知识"]);
+  expect(groups[0].querySelector("a").getAttribute("href")).toBe("/project/BANK-A/plan");
+  expect(groups[0].querySelector(".l").className).toContain("l-r");
+  expect(groups[1].querySelector("a").getAttribute("href")).toBe("/project/BANK-A/change");
+  expect(groups[2].querySelector("a").getAttribute("href")).toContain("/kb/health");
+  expect(card.querySelector('[aria-label="下一场客户会"]').getAttribute("href")).toBe("/project/BANK-A/plan");
+  expect(card.querySelector('[aria-label="下一场客户会"]').textContent).toBe("01-14 中期汇报");
+  expect(card.textContent).toContain("下一关口");
+  expect(card.textContent).not.toMatch(/D[1-8]\b/);              // 顾问界面不出现 D1～D8
 });
 
 // 全景数据（A29：没有 AI·平台 泳道，连线交付件 → 交付件）：确认卡 card:7 卡住 D3 → D4 → 签署 D4（影响 3）；

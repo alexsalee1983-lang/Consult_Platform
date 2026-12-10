@@ -332,6 +332,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
     ("GET", "/api/projects/BANK-A/pm"),                          # 六期 A122 项目管理横线
     ("GET", "/api/projects/BANK-A/pm/weekly-report"),
+    ("GET", "/api/projects/BANK-A/health"),                      # 六期 #1149 D13 项目卡五灯
     ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
     ("GET", "/api/projects/BANK-A/meeting-events"),
     ("GET", "/api/projects/BANK-A/decisions"),

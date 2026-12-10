@@ -1,6 +1,7 @@
 """六期 A122：项目管理横线（规则见 app/project/pm_line.py）。
 
 GET  /api/projects/{code}/pm                         主计划与关口预测、问题与风险、变更单候选、催收（页头面板与 A99 首页）
+GET  /api/projects/{code}/health                     六期 #1149 D13：我的项目卡五灯与主要问题（客户 / 我方 / 知识）
 GET  /api/projects/{code}/pm/weekly-report           周报草稿（按节点状态现生成）
 POST /api/projects/{code}/pm/weekly-report/export    人审后导出 Word（正文可改，先过机密级检测）；发送只出导出件
 
@@ -16,6 +17,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
+from ..project import health5
 from ..project import pm_line as svc
 from ..project import client_files
 
@@ -29,6 +31,11 @@ class WeeklyExport(BaseModel):
 @router.get("/{code}/pm")
 def pm_overview(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     return svc.overview(db, project_for_member(db, code, user))
+
+
+@router.get("/{code}/health")
+def project_health(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return health5.card(db, project_for_member(db, code, user))
 
 
 @router.get("/{code}/pm/weekly-report")
