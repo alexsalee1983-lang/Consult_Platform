@@ -213,3 +213,22 @@ def test_pending_template_makes_lead_approval_card(mem):
     assert mine["id"] not in [t["ref_id"] for t in _tpl_cards(both)]   # 上传人不能自批，不出卡
     lead.post(f"/api/settings/templates/{v['id']}/approve")
     assert v["id"] not in [t["ref_id"] for t in _tpl_cards(lead)]
+
+
+def test_client_template_shows_level_and_terms_1149(mem):
+    """六期 #1149 D17：对外格式并入密级标注与术语口径（只读，随档位与 D1/D3 自动建的术语表）。"""
+    from app.models import Project, ProjectTerm
+    code, strict = _new_project(), _new_project("strict")
+    with SessionLocal() as db:
+        pid = db.scalar(select(Project.id).where(Project.code == code))
+        db.add_all([ProjectTerm(project_id=pid, kind="term", category="部门", name="SOC 值班组", source="D1"),
+                    ProjectTerm(project_id=pid, kind="term", category="系统", name="告警平台", source="D3"),
+                    ProjectTerm(project_id=pid, kind="number", category="人数", name="值班人员", value="6人",
+                                source="D3")])
+        db.commit()
+    pm = _c(("consultant",), {code: "manager", strict: "manager"})
+    r = pm.get(f"/api/projects/{code}/client-template").json()
+    assert r["level"] == f"密级：敏感 · 仅限 {code} 项目使用"
+    assert r["terms"] == {"term": 2, "number": 1, "sample": ["SOC 值班组", "告警平台"]}
+    s = pm.get(f"/api/projects/{strict}/client-template").json()
+    assert "严格档" in s["level"] and s["terms"] == {"term": 0, "number": 0, "sample": []}
