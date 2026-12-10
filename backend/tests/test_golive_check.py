@@ -33,6 +33,7 @@ def _run(tmp_path: Path, body: str, *mode: str) -> tuple[int, str]:
 
 PROD_OK = (
     "APP_ENV=prod\nCOOKIE_SECURE=true\nLLM_EXTERNAL=false\n"
+    "REGRESSION_GATE=true\nREGRESSION_GATE_AS=eval-bot\n"
     f"POSTGRES_PASSWORD={SECRET}\nLLM_API_KEY={SECRET}\n"
     "# TEST_ACCOUNT_USERNAME=commented-out\n"
 )
@@ -108,3 +109,31 @@ def test_missing_env_file_fails(tmp_path: Path) -> None:
                        capture_output=True, text=True, encoding="utf-8", check=False)
     assert r.returncode == 1
     assert "找不到" in r.stdout
+
+
+def _without_gate(body: str) -> str:
+    return "".join(ln + "\n" for ln in body.splitlines() if not ln.startswith("REGRESSION_GATE"))
+
+
+def test_regression_gate_off_fails_in_prod(tmp_path: Path) -> None:
+    """负责人 2026-12-10：上线前必须打开回归评测门（换模型先评测）。"""
+    rc, out = _run(tmp_path, _without_gate(PROD_OK))
+    assert rc == 1, out
+    assert _verdict(out, "14") == ["不通过"]
+
+
+def test_regression_gate_without_account_fails(tmp_path: Path) -> None:
+    rc, out = _run(tmp_path, _without_gate(PROD_OK) + "REGRESSION_GATE=true\nREGRESSION_GATE_AS=\n")
+    assert rc == 1, out
+    assert _verdict(out, "14") == ["不通过"]
+    assert "REGRESSION_GATE_AS" in out
+
+
+def test_regression_gate_off_relaxed_in_trial(tmp_path: Path) -> None:
+    _, out = _run(tmp_path, _without_gate(PROD_OK), "--mode", "trial")
+    assert _verdict(out, "14") == ["试用放行"]
+
+
+def test_regression_gate_on_passes(tmp_path: Path) -> None:
+    _, out = _run(tmp_path, PROD_OK)
+    assert _verdict(out, "14") == ["通过"]
