@@ -38,7 +38,7 @@ export const CASES = {
       id: "G3", title: "项目卡进驾驶舱有工序条和下一个关口；非成员显示不存在", anchors: ["/projects", "/project/:code"],
       async run({ page, expect, project, open, as, note }) {
         await open("/projects");
-        await page.locator(`a.pnl[href="/project/${project}"]`).click();
+        await page.locator(`a.pjn[href="/project/${project}"]`).click();
         await expect(page.getByRole("heading", { level: 1 })).toContainText("驾驶舱");
         await expect(page.getByRole("region", { name: "工序条" })).toBeVisible();
         await expect(page.getByRole("region", { name: "下一个关口" })).toBeVisible();
