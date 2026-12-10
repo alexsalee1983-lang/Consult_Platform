@@ -487,6 +487,7 @@ export const api = {
   // ---- 知识服务 ----
   kbMeta: () => request("/api/kb/meta"),
   // 六期 A141 知识全景（替代 kbStats 库存统计、kbUsage 使用统计）：qs 由 kbPanorama.js panoramaQuery 生成
+  kbOpsMetrics: () => request("/api/kb/stats"),   // 知识运营 › 运营指标（KbOpsMetrics）复用库存统计接口
   kbPanorama: (qs = "") => request(`/api/kb/panorama?${qs}`),
   kbPanoramaDomain: (key, qs = "") => request(`/api/kb/panorama/domains/${encodeURIComponent(key)}?${qs}`),
   kbPanoramaControl: (cid) => request(`/api/kb/panorama/controls/${encodeURIComponent(cid)}`),
