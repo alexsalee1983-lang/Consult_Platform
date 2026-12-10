@@ -192,3 +192,26 @@ def test_new_endpoints_auditor_only():
             assert c.get(path).status_code == 403, path
     finally:
         c.__exit__(None, None, None)
+
+
+def test_lead_readonly_chain_entry(auditor, monkeypatch):
+    """D37 选 A：业务负责人有审计页只读入口，只看哈希链状态与失败条目摘要；卡点开即定位到该页。"""
+    cred = create_user(("project_lead",))
+    with SessionLocal() as db:
+        lead = db.scalar(select(User).where(User.username == cred[0]))
+        db.expunge(lead)
+    bad = audit.VerifyResult(False, 10, 0, 9, "d" * 64, 4242, "与上一条的哈希对不上（上一条被删除、改动，或本条被插入）")
+    monkeypatch.setattr(audit, "verify_chain", lambda db, expect_head=None: bad)
+    worker._verify_audit()
+    [c] = _chain_cards(lead)
+    assert c.link == "/audit/chain"
+    client = logged_in_client(app, cred)
+    s = client.get("/api/audit/chain-status").json()
+    assert s["alert"]["error_id"] == 4242 and s["auto"]["ok"] is False
+    assert set(s["alert"]) == {"at", "ok", "actor", "checked", "head_id", "error_id"}  # 只有摘要，不含记录原文
+    # 只读入口不放开完整审计日志
+    assert client.get("/api/audit").status_code == 403
+    assert client.get("/api/audit/status").status_code == 403
+    monkeypatch.setattr(audit, "verify_chain", lambda db, expect_head=None: GOOD)
+    worker._verify_audit()
+    assert client.get("/api/audit/chain-status").json()["alert"] is None
