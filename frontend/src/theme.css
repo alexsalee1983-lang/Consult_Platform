@@ -66,6 +66,7 @@ button { font: inherit; cursor: pointer; }
 .lst > li { padding: 9px 0; border-top: 1px solid var(--ln); }
 .bar { height: 4px; border-radius: var(--r-1); background: var(--s3); overflow: hidden; }
 .bar > i { display: block; height: 100%; }
+.bar.team-load { flex: 1; max-width: 420px; }   /* 团队负载面板 */
 
 .msg-user { align-self: flex-end; max-width: 75%; padding: 9px 14px; border-radius: var(--r-2) var(--r-2) var(--r-1) var(--r-2); background: var(--s3); border: 1px solid var(--ln2); white-space: pre-wrap; }
 .msg-ai { display: flex; gap: 12px; }

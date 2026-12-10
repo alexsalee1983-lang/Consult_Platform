@@ -26,7 +26,7 @@ export default function TeamLoad() {
       {rows.map((r) => (
         <div key={r.name} className="row xs" style={{ margin: "6px 0" }}>
           <span style={{ width: 96 }} className="mw0">{r.name}</span>
-          <div className="bar" style={{ flex: 1, maxWidth: 420 }} role="meter" aria-valuenow={r.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} 负载`}>
+          <div className="bar team-load" role="meter" aria-valuenow={r.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} 负载`}>
             <i style={{ width: `${r.pct}%`, background: r.over ? "var(--crim)" : "var(--cyan)" }} />
           </div>
           <span className="t2 num">{detail(r)}{r.over && "（超常值）"}</span>
