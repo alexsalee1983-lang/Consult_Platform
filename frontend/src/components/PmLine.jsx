@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import { chaseGroups, timeline } from "../pmLine.js";
 import { EmptyState } from "./kit.jsx";
+import ClientFileBench from "./ClientFileBench.jsx";
 
 const W = 640, H = 92;
 const LEGEND = [["var(--tx3)", "计划"], ["var(--cyan)", "按期"], ["var(--amber)", "顺延"], ["var(--crim)", "落后"], ["var(--ok)", "已完成"]];
@@ -54,25 +55,21 @@ export function Forecast({ plan }) {
 function Weekly({ code }) {
   const [draft, setDraft] = useState(null);
   const [text, setText] = useState("");
-  const [msg, setMsg] = useState("");
   const [error, setError] = useState(null);
   useEffect(() => {
     api.pmWeekly(code).then((w) => { setDraft(w); setText(w.text); }).catch(setError);
   }, [code]);
   if (!draft) return <Loading error={error} />;
-  const send = () => {
-    setMsg("");
-    api.pmWeeklyExport(code, text).then((r) => setMsg(`已导出 ${r.name}，请按项目沟通渠道发出`)).catch((e) => setMsg(e.message));
-  };
   return (
     <div className="pad" style={{ padding: 0 }}>
       <textarea aria-label="周报正文" value={text} onChange={(e) => setText(e.target.value)} rows={14}
         style={{ width: "100%", background: "var(--s2)", color: "var(--tx)", border: "1px solid var(--ln2)", borderRadius: "var(--r-1)", padding: 10, font: "inherit", fontSize: "var(--fs-5)" }} />
-      <div className="row">
-        <button className="btn" type="button" onClick={send}>审好了，导出 Word</button>
+      <div className="sub">{draft.note}</div>
+      <ClientFileBench code={code} kind="weekly" title="周报" base={text} onAdopt={setText}
+        onEdit={() => document.querySelector("textarea[aria-label='周报正文']")?.focus()}
+        exportLabel="审好了，导出（自动登记）" onExport={() => api.pmWeeklyExport(code, text)}>
         <button className="btn sm" type="button" onClick={() => setText(draft.text)}>恢复平台草稿</button>
-        <span className="sub" role="status">{msg || draft.note}</span>
-      </div>
+      </ClientFileBench>
     </div>
   );
 }

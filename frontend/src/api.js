@@ -136,7 +136,7 @@ async function download(path, init = {}) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return { name, exportId: res.headers.get("X-Export-Id") || "" };
+  return { name, exportId: res.headers.get("X-Export-Id") || "", version: Number(res.headers.get("X-Export-Version")) || 0 };
 }
 
 export const api = {
@@ -343,6 +343,17 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/saved/confirm`, { method: "POST", body: JSON.stringify({ sessions }) }),
   interviewPlanEntries: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/plan-entries`),
   interviewExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/export`),
+  // 六期 D10：对客文件统一工作台——外发登记、导入离线修改 / 客户批注（只出对照，不落库）、验收单与数据处置确认书导出
+  clientFiles: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-files`),
+  clientFileImport: (code, kind, file, { ref = "", base = "" } = {}) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    if (ref) fd.append("ref", String(ref));
+    if (base) fd.append("base", base);
+    return request(`/api/projects/${encodeURIComponent(code)}/client-files/${kind}/import`, { method: "POST", body: fd });
+  },
+  acceptanceExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/acceptance-check/export`),
+  disposalExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/disposal/export`),
   d2State: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2`),   // 五期 A58 D2 调研包页
   d2Pack: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2/pack`),   // 五期 A59 调研助手只用已发布 D2
   putD2Basis: (code, body) =>

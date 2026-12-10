@@ -17,6 +17,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
 from ..project import pm_line as svc
+from ..project import client_files
 
 router = APIRouter(prefix="/api/projects", tags=["pm_line"], dependencies=[Depends(require_business)])
 
@@ -44,5 +45,6 @@ def weekly_export(code: str, body: WeeklyExport, db: Session = Depends(get_db),
     except svc.PmError as e:
         raise HTTPException(e.status, e.detail) from e
     return Response(data, media_type=svc.DOCX_MIME, headers={
+        **client_files.register(db, user, p, "weekly", data),
         "Content-Disposition": f"attachment; filename=\"{p.code}-weekly.docx\"; filename*=UTF-8''{quote(name)}",
         "Cache-Control": "no-store"})

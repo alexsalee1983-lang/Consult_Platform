@@ -62,7 +62,7 @@ test("驻场日报：四个数字、累计线带结论、明天只写角色、�
 test("离线确认表：下载、导入后默认取建议（按回填带客户备注）、逐项改选后应用", async () => {
   await render(<OfflineConfirm code="BANK-A" mid={7} />);
   expect(el.textContent).toContain("离线确认表 · 2 项待定");
-  await act(async () => { btn("下载 Excel").click(); });
+  await act(async () => { btn("导出 Excel").click(); });
   expect(calls).toContainEqual(["excel"]);
   const input = el.querySelector('input[type="file"]');
   await act(async () => {
