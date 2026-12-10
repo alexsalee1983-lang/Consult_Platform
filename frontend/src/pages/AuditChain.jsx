@@ -17,7 +17,7 @@ export default function AuditChain() {
   const alert = status?.alert;
   return (
     <div className="col g12">
-      <PageHeader cap="审计" title="审计哈希链状态" desc="只读：校验状态与失败条目摘要，不含记录内容；详细复核由安全审计员在审计日志页进行。" />
+      <PageHeader cap="系统 · 业务负责人只读" title="审计哈希链状态" desc="只读：校验状态与失败条目摘要，不含记录内容；详细复核由安全审计员在审计日志页进行。" />
       {error && <div className="err" role="alert">{error}</div>}
       {!status && !error && <Loading />}
       {status && (
