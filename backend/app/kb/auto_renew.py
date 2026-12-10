@@ -19,7 +19,8 @@ worker 每天扫描一次（app/worker.py），也可 python -m app.cli kb-auto-
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+import json
+from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -27,7 +28,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..agents import call
 from ..core import audit
 from ..core.db import utcnow
-from ..models import KbItem, KbVersion, KnowledgeFeedback
+from ..models import AuditLog, KbItem, KbVersion, KnowledgeFeedback
 from ..services import gateway
 from . import agent_review as ar
 from . import meta, recheck, reconfirm_agent
@@ -150,6 +151,25 @@ def run(db: Session, v: KbVersion, today: date | None = None) -> str:
                  old_review_date=old.isoformat(), review_date=v.review_date.isoformat() if v.review_date else "",
                  prompt_version=prompt_version, model=model)
     return outcome
+
+
+def summary(db: Session, days: int = 30, now: datetime | None = None) -> dict[str, int]:
+    """#1188 D27：知识运营 › 运营指标“保鲜 · 到期续期”——近 days 天自动续期与转复核计数（读 kb.auto_renew 审计，
+    只出数字）；pending = 当前已到期、还没处理（含等知识审核 Agent 复查）的条目数。"""
+    now = now or utcnow()
+    since = now - timedelta(days=days)
+    out = {"days": days, "handled": 0, "renewed": 0, "flagged": 0, "by_rule": 0, "by_agent": 0}
+    for text in db.scalars(select(AuditLog.detail).where(AuditLog.action == ACTION, AuditLog.at >= since,
+                                                         AuditLog.at <= now)):
+        d = json.loads(text or "{}")
+        if d.get("outcome") not in ("renewed", "flagged"):
+            continue
+        out["handled"] += 1
+        out[d["outcome"]] += 1
+        if d["outcome"] == "renewed":
+            out["by_rule" if d.get("by") == "rule" else "by_agent"] += 1
+    out["pending"] = len(due(db, now.date()))
+    return out
 
 
 def scan(db: Session, today: date | None = None) -> dict[str, list[str]]:
