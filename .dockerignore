@@ -20,5 +20,6 @@
 !knowledge
 !knowledge/**
 !docs/*指导书*.md
+!docs/作业指导书/作业指导书.md
 **/__pycache__
 **/*.pyc

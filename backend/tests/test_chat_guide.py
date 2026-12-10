@@ -21,7 +21,7 @@ def _invoke(username: str, args: dict, agent: str = AGENT) -> dict:
 
 def test_guides_loaded_from_user_manuals_only():
     names = {s["doc"] for s in chat_guide.sections()}
-    assert {"平台操作指导书", "知识管理指导书"} <= names
+    assert {"平台操作指导书", "知识管理指导书", "作业指导书"} <= names
     assert not names & {"运维手册", "部署手册", "架构设计"}
 
 
