@@ -92,6 +92,7 @@ const MATRIX = [
   ["ld", "/settings/rules", true], ["ld", "/kb/health", true], ["ld", "/audit", false], ["ld", "/admin/users", false],
   ["ex", "/kb/review", true], ["ex", "/kb/sources", true], ["ex", "/kb/health", true],
   ["km", "/kb/review", true], ["km", "/kb/signoff", true],
+  ["gw", "/kb/poison", true], ["au", "/kb/poison", false], ["sa", "/kb/poison", false],   // 六期 #1134 D33：投毒页与后端 require_business 一致
   ["sa", "/my-tasks", true], ["sa", "/kb/health", false], ["sa", "/projects", false], ["sa", "/admin/users", true], ["sa", "/audit", false],
   ["au", "/my-tasks", false], ["au", "/kb/health", false], ["au", "/projects", false], ["au", "/audit", true], ["au", "/admin/users", false],
 ];
@@ -115,6 +116,11 @@ describe("项目总览与删除记录（我的项目页签）", () => {
     expect(where).toBe(to);
     expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toContain("项目总览");
   });
+  test.each([["/portfolio?focus=early:BANK-A", "/projects?tab=overview&focus=early:BANK-A"], ["/deletions?id=7", "/projects?tab=deletions&id=7"]])(
+    "六期 #1134 D34：任务卡深链 %s 转页签时保留参数 → %s", async (from, to) => {
+      await open("ld", from);
+      expect(where).toBe(to);
+    });
   test.each([["gw", "/projects?tab=overview"], ["gw", "/projects?tab=deletions"], ["ex", "/portfolio"], ["km", "/deletions"]])("%s 打开 %s：看不到项目总览", async (role, path) => {
     const c = await open(role, path);
     expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).not.toContain("项目总览");

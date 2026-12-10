@@ -104,6 +104,13 @@ function StepRoute({ seg }) {
   return <Page />;
 }
 
+// 六期 #1134 D34：旧地址转到“我的项目”页签时保留 ?focus= / ?id= 等参数，目标页才能定位到那一行
+function TabRedirect({ tab }) {
+  const { search } = useLocation();
+  const rest = search.replace(/^\?/, "");
+  return <Navigate to={`/projects?tab=${tab}${rest ? `&${rest}` : ""}`} replace />;
+}
+
 // 四期交付链的旧路由（任务箱、通知里存的链接）转到新路由，保留 ?筛选 与 #锚点
 function Legacy({ to }) {
   const { code } = useParams();
@@ -178,8 +185,8 @@ export default function App() {
           </Route>
           <Route path="/chat/:code" element={<ChatPage />} />
           <Route path="/advisor" element={<Chat />} />
-          <Route path="/deletions" element={<Navigate to="/projects?tab=deletions" replace />} />
-          <Route path="/portfolio" element={<Navigate to="/projects?tab=overview" replace />} />
+          <Route path="/deletions" element={<TabRedirect tab="deletions" />} />
+          <Route path="/portfolio" element={<TabRedirect tab="overview" />} />
           <Route path="/indicators" element={<RequireLead><Indicators /></RequireLead>} />
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
           <Route path="/kb/intake" element={<KbIntake />} />
@@ -194,7 +201,7 @@ export default function App() {
           <Route path="/kb/rules" element={<Navigate to="/settings/rules" replace />} />{/* 六期 C2：规则移到设置 · 规则与阈值 */}
           <Route path="/kb/batches" element={<RequireKbAdmin><Ops><KbBatches /></Ops></RequireKbAdmin>} />
           <Route path="/kb/sources" element={<RequireKnowledge><Ops><KbSources /></Ops></RequireKnowledge>} />
-          <Route path="/kb/poison" element={<Ops><KbPoison /></Ops>} />
+          <Route path="/kb/poison" element={<RequireBusiness><Ops><KbPoison /></Ops></RequireBusiness>} />
           <Route path="/kb/ops" element={<Navigate to="/kb/sources" replace />} />
           <Route path="/kb/ops/metrics" element={<RequireKnowledge><Ops><KbOpsMetrics /></Ops></RequireKnowledge>} />
           <Route path="/kb/signoff" element={<RequireKnowledge><KbSignoff /></RequireKnowledge>} />
