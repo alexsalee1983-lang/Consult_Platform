@@ -263,3 +263,25 @@ def test_relink_fingerprint_tracks_link_rule(monkeypatch):
     before = link_pool.fingerprint()
     monkeypatch.setattr(control_link, "RULE", control_link.RULE + "-x")
     assert link_pool.fingerprint() != before
+
+
+def test_backfill_links_shadow_candidate_and_keeps_after_promotion():
+    """#1172：候选影子期内（还没有现行版本）也按候选版本补挂；晋级后挂载保留，不重挂。"""
+    name, *_ = create_user(("knowledge_expert",))
+    k = f"cl-{secrets.token_hex(3)}"
+    body = "## 做法\n\n依据 GB/T 22239-2019 8.1.7.1 设置安全管理岗位。"
+    with SessionLocal() as db:
+        u = db.scalar(select(User).where(User.username == name))
+        importer.import_entry(db, u, parse_entry(_entry(key=k, body=body)))
+        item = db.scalar(select(KbItem).where(KbItem.import_key == k))
+        item.versions[-1].status = "candidate"
+        assert item.current_version_id is None
+        db.commit()
+        control_link.backfill(db)
+        item = db.scalar(select(KbItem).where(KbItem.import_key == k))
+        assert item.control_ids == ["SOC.ORG.01"] and item.current_version_id is None
+        v = item.versions[-1]
+        v.status, v.candidate_result, item.current_version_id = "published", "promoted", v.id
+        db.commit()
+        control_link.backfill(db)
+        assert db.scalar(select(KbItem).where(KbItem.import_key == k)).control_ids == ["SOC.ORG.01"]
