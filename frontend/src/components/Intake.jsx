@@ -147,8 +147,8 @@ export default function Intake({ code, step, onChange }) {
       <ContractOutputs st={st} />
       {step > 0 && isManager && card?.status === "checked" && (
         <div className="row wrap">
-          <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/settings?new=1`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>第 3 步 · 定项目经理与成员</Link>
-          <Link className="btnp" to={`/project/${encodeURIComponent(code)}`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>第 4 步 · 创建完成，进入项目</Link>
+          <Link className="btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>第 3 步 · 定项目经理与成员</Link>
+          <Link className="btnp lnkb" to={`/project/${encodeURIComponent(code)}`}>第 4 步 · 创建完成，进入项目</Link>
         </div>
       )}
 
@@ -187,7 +187,7 @@ export default function Intake({ code, step, onChange }) {
           <input className="inp" aria-label="版本" placeholder="版本，如 v2026.1" maxLength={32} value={auth.version} onChange={(e) => setAuth({ ...auth, version: e.target.value })} />
           <input className="inp" type="date" aria-label="签署日期" value={auth.signed_on} onChange={(e) => setAuth({ ...auth, signed_on: e.target.value })} />
           <button className="btn sm" disabled={busy || !auth.signed_on} onClick={() => run(() => api.recordAuthorization(code, auth))}>登记</button>
-          <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/settings?new=1`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>配置成员</Link>
+          <Link className="btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>配置成员</Link>
         </div>
       )}
       <div className="sub">台账只记签署状态，不存附件正文；变更留历史（共 {st.history.length} 条）。</div>
