@@ -111,8 +111,11 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
     project, client = project.strip(), client.strip().upper()
     if project and client:
         raise IntakeError(422, "平台上的项目不用投，结项时平台自动带走；平台外项目只填客户代号")
-    if project:
-        project_for_member(db, project, user)
+    if project and project_for_member(db, project, user).tier == "strict":
+        # 二轮渗透 R2-02：严格档资料不出客户现场（红线 5），投料箱不收标了严格档项目的文件，不存、不解析
+        audit.record(db, actor=user.username, action="kb.intake", result="blocked", project_code=project,
+                     reason="strict_tier", ext=_ext(filename), size=len(data))
+        raise IntakeError(422, "严格档项目的资料不出客户现场，投料箱不收；客户书面同意后只在项目里上传去标识摘要卡")
     if client:
         if not CLIENT_CODE.fullmatch(client):
             raise IntakeError(422, "客户代号只填字母、数字和短横线（如 MFG-C），不要填客户名称")
