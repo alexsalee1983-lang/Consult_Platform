@@ -8,6 +8,7 @@ import { api } from "../api.js";
 import { can } from "../allowed.js";
 import { Loading, LoadFail, ProjectLoading } from "../components/common.jsx";
 import Closeout from "../components/Closeout.jsx";
+import ConclusionDispute from "../components/ConclusionDispute.jsx";
 import Members from "../components/Members.jsx";
 import RelLink from "../components/RelLink.jsx";
 import FieldMatrix from "../components/FieldMatrix.jsx";
@@ -53,6 +54,7 @@ export function DeliveryManagePage({ code }) {
             <>
               <div className="sub">不按计划走时在这里处置；每一步留痕。</div>
               <Closeout p={p} onChange={load} />
+              <ConclusionDispute p={p} />
             </>
           )}
         </>
@@ -97,11 +99,22 @@ function CustomDiff({ code }) {
   );
 }
 
-// 对外格式：本项目导出时用的版式（现有平台能力，只读）；客户指定模板等按后续工作项接入
+// 对外格式：本项目导出时用的版式（现有平台能力，只读）；六期 #1149 D17 并入密级标注与术语口径（后端 client-template 一并给）
 function OutFormat({ p }) {
   const strict = p.tier === "strict";
+  const [ct, setCt] = useState(null);
+  useEffect(() => {
+    let live = true;
+    Promise.resolve().then(() => api.clientTemplate(p.code)).then((r) => live && setCt(r), () => {});
+    return () => { live = false; };
+  }, [p.code]);
+  const t = ct?.terms;
   const rows = [
     ["报告模板", "公司 Word 报告模板（知识管理员在“规则与阈值 › 公司模板”维护）", "公司级"],
+    ["密级标注", ct?.level ? `每页页眉“${ct.level}”（程序锁定，模板不能改写）` : "按数据档位自动标注", "随数据档位 · 只读"],
+    ["术语与口径", !t ? "从启动包、调研事实清单自动建" : (t.term || t.number)
+      ? `术语 ${t.term} 条、关键数字 ${t.number} 条${t.sample.length ? `（${t.sample.join("、")}${t.term > t.sample.length ? " 等" : ""}）` : ""}；起草统一用语，签署前比对`
+      : "还没有：启动包、调研事实清单定稿后自动建", "本项目 · 自动"],
     ["交付件文字", strict ? "严格档：一律用占位符，不出现客户真名" : "标准数据档：按项目资料起草", "随数据档位"],
     ["草稿标记", "未签署的交付件导出带“草稿”页眉，导出自动留痕", "公司级 · 只读"],
     ["阶段包", "交付管理 › 交付件 里按阶段一键导出", "公司级 · 只读"],
@@ -113,7 +126,7 @@ function OutFormat({ p }) {
         <thead><tr><th>项</th><th>本项目</th><th>层级</th></tr></thead>
         <tbody>{rows.map(([a, b, c]) => <tr key={a}><td>{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>
       </table></div>
-      <div className="sub">客户指定模板在下面上传；密级标注、交付语言随后续工作项上线；客户级设置属客户资料，随项目删除。</div>
+      <div className="sub">客户指定模板在下面上传；交付语言随后续工作项上线；客户级设置属客户资料，随项目删除。</div>
     </section>
   );
 }
