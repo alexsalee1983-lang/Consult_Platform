@@ -182,3 +182,21 @@ def test_card_withdrawn_when_nothing_blocked(monkeypatch, blocked):
         assert depth.tradeoff_state(db, p) is None
         row = db.scalar(select(ProjectConfig).where(ProjectConfig.project_id == p.id))
         assert row.snapshot.get("depth") == "standard"
+
+
+def test_decide_reason_blocked_by_guard_is_audited(blocked):
+    """#1139 遗留：决定理由被机密级检测拦下也要留审计（只记类别，不记原文），且不改卡状态。"""
+    lead = create_user((PROJECT_LEAD,))
+    code, mgr = _create(lead)
+    with logged_in_client(app, mgr) as c:
+        c.get(f"/api/projects/{code}/kb-precheck")
+    with logged_in_client(app, lead) as c:
+        r = c.post(f"/api/projects/{code}/kb-precheck/decide",
+                   json={"choice": "go", "reason": "口令 password=Abcd!2345xyz"})
+        assert r.status_code == 422
+    with logged_in_client(app, mgr) as c:
+        assert c.get(f"/api/projects/{code}/kb-precheck").json()["decision"]["state"] == "pending"
+    rows = _audits(code, "project.kb_tradeoff.decide")
+    blocked_rows = [d for res, d in rows if res == "blocked"]
+    assert blocked_rows and blocked_rows[0].get("categories")
+    assert "Abcd" not in json.dumps(rows, ensure_ascii=False)
