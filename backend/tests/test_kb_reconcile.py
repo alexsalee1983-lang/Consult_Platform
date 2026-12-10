@@ -430,3 +430,17 @@ def test_page_contract_real_slots(product: str, industry: str):
         if cell["basis"]:
             b = cell["basis"]
             assert b["need"] == len(b["items"]) and b["have"] == sum(x["state"] == "ok" for x in b["items"])
+
+
+def test_shadow_candidate_counted_apart_from_missing(rules):
+    """候选影子期的版本挂了控制项：槽位仍不算可用，但单列“候选已挂”，不再和真缺混在一起。"""
+    slot = _slot(required=True)
+    r = rc.judge_slot(slot, [_s(1, grade="usable", state="candidate")], "电力", "CN", _clauses, FWS, rules)
+    assert r["state"] == "missing" and r["clauses"][0]["candidate"] == 1
+    d = rc.Demand("X", chapters={"X.D1.ch1": [slot], "X.D1.ch2": [_slot(cp="X.B.01.a", required=True)]},
+                  all_chapters={"X.D1.ch1", "X.D1.ch2"})
+    r = rc.reconcile(d, [_s(1, grade="usable", state="candidate")], "电力", "CN", _clauses, FWS, rules,
+                     lambda ref: "GOV")
+    assert (r["basis_slots"], r["basis_ok"], r["basis_candidate"], r["basis_missing"]) == (2, 0, 1, 1)
+    r = rc.reconcile(d, [_s(1, grade="usable")], "电力", "CN", _clauses, FWS, rules, lambda ref: "GOV")
+    assert (r["basis_ok"], r["basis_candidate"], r["basis_missing"]) == (1, 0, 1)

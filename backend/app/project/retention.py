@@ -106,7 +106,8 @@ def accept(db: Session, user: User, p: Project, accepted_on: date, months: int |
         raise RetentionError(422, "验收日不能晚于今天")
     agreed = contract_months(db, p)
     if months is None:
-        months = agreed if agreed is not None else (p.retention_months if p.accepted_on else DEFAULT_MONTHS)
+        # #1152 D35：项目上的值是立项时的默认保留期（规则与阈值 › 交付规则，缩短须负责人审批）
+        months = agreed if agreed is not None else (p.retention_months if p.retention_months is not None else DEFAULT_MONTHS)
     elif (agreed is not None and months != agreed and not reason.strip()
           and not (p.accepted_on is not None and months == p.retention_months)):
         raise RetentionError(422, f"与合同要点卡约定的保留期（{agreed} 个月）不一致，请写明理由（例如客户书面要求缩短）")

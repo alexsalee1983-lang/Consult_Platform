@@ -10,6 +10,7 @@ import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
 import Audit from "./pages/Audit.jsx";
 import AuditDeletions from "./pages/AuditDeletions.jsx";
+import AuditChain from "./pages/AuditChain.jsx";
 import Chat from "./pages/Chat.jsx";
 import Deletions from "./pages/Deletions.jsx";
 import Indicators from "./pages/Indicators.jsx";
@@ -28,9 +29,9 @@ import SystemHub from "./pages/SystemHub.jsx";
 import SysTabs from "./components/SysTabs.jsx";
 import KbOpsMetrics from "./pages/KbOpsMetrics.jsx";
 import AdminStatus from "./pages/AdminStatus.jsx";
-import { ADMIN_TABS, KB_OPS_TABS } from "./systemTabs.js";
+import AdminStorage from "./pages/AdminStorage.jsx";
+import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
 import PlatformSettings from "./pages/Settings.jsx";
-import CompanyTemplates from "./components/CompanyTemplates.jsx";   // 六期 A168
 import KbReview from "./pages/KbReview.jsx";
 import KbSources from "./pages/KbSources.jsx";
 import KbPoison from "./pages/KbPoison.jsx";
@@ -47,12 +48,14 @@ import { BackPage, ReportPage, VerifyPage } from "./pages/StepPages2.jsx";   // 
 import { PlanPolicyPage } from "./pages/PlanPolicy.jsx";
 import { DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import KickoffPack from "./components/KickoffPack.jsx";
+import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
 import Users from "./pages/Users.jsx";
 
 // 六期 A142：知识运营、平台管理四页签（原地址照旧可开，外面多一排页签）
 const Ops = ({ children }) => <SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs>;
+const AuditTabs = ({ children }) => <SysTabs tabs={AUDIT_TABS} label="审计日志">{children}</SysTabs>;
 const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">{children}</SysTabs>;
 
 // 左栏一栏到底（五期 A51 → 六期 A139 左栏 v3）；顶部一行：面包屑 + 全局搜索（六期 A127）+ 右上角顾问对话
@@ -97,8 +100,14 @@ const Input = withCode(InputPage), Meeting = withCode(MeetingPage), Analysis = w
   PlanPolicy = withCode(PlanPolicyPage), Contract = withCode(ContractPage), Team = withCode(TeamPage), Precheck = withCode(PrecheckPage),
   Back = withCode(BackPage), Verify = withCode(VerifyPage), Report = withCode(ReportPage);   // 六期 A129 方案与制度（关键方向条）
 
+// #1146：其余四个会议节点同一个会议页，按工序取各自的回流
+const meetAt = (seg) => withCode((props) => <MeetingPage {...props} seg={seg} />);
+const MEET_PAGES = Object.fromEntries(["n3-meet", "n4-meet", "n5-meet", "mm"].map((s) => [s, meetAt(s)]));
+// #1146：中期汇报、方案评审、结项汇报三个材料页同一个组件，按工序取来源与导出
+const SLIDE_PAGES = Object.fromEntries(Object.keys(SLIDES).map((s) => [s, withCode((props) => <SlidesPage {...props} seg={s} />)]));
+
 // 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
-const STEP_PAGES = { "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Input, "n2-run": OnsiteRun, "n2-back": Back, "n2-verify": Verify, "n3-facts": Analysis, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
+const STEP_PAGES = { "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Input, "n2-run": OnsiteRun, "n2-back": Back, "n2-verify": Verify, "n3-facts": Analysis, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
 const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0])])];
 const Pending = withCode(StepPending);
 // 交付管理四页签（docs / plan / change / exc）同一页 DeliveryManagePage，页签由它按路径末段定（六期 A171）
@@ -212,15 +221,17 @@ export default function App() {
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
         <Route path="/settings/rules" element={<RequirePage page="rules"><SettingsRules /></RequirePage>} />
-        <Route path="/settings/templates" element={<CompanyTemplates />} />
-        <Route path="/audit" element={<RequireAuditor><Audit /></RequireAuditor>} />
-        <Route path="/audit/deletion-records" element={<RequireAuditor><AuditDeletions /></RequireAuditor>} />
+        <Route path="/settings/templates" element={<Navigate to="/settings/rules?tab=tpl" replace />} />   {/* #1150 D20：并入规则与阈值 › 公司模板 */}
+        <Route path="/audit" element={<RequireAuditor><AuditTabs><Audit /></AuditTabs></RequireAuditor>} />
+        <Route path="/audit/deletion-records" element={<RequireAuditor><AuditTabs><AuditDeletions /></AuditTabs></RequireAuditor>} />
+        <Route path="/audit/chain" element={<RequireLead><AuditChain /></RequireLead>} />
         <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />
         <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
         <Route path="/admin/users" element={<RequireSysAdmin><Admin><Users /></Admin></RequireSysAdmin>} />
         <Route path="/admin/models" element={<RequireSysAdmin><Admin><Models /></Admin></RequireSysAdmin>} />
         <Route path="/admin/runtime-config" element={<RequireSysAdmin><Admin><RuntimeConfig /></Admin></RequireSysAdmin>} />
         <Route path="/admin/status" element={<RequireSysAdmin><Admin><AdminStatus /></Admin></RequireSysAdmin>} />
+        <Route path="/admin/storage" element={<RequireSysAdmin><Admin><AdminStorage /></Admin></RequireSysAdmin>} />
         <Route path={PASSWORD_PATH} element={<Password />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

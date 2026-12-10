@@ -1,0 +1,53 @@
+// 六期 D36 团队负载面板：负责人在我的项目页底部看到；顾问看不到也不请求接口。只用虚拟人员。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+let auth;
+const teamLoad = vi.fn(async () => ({
+  normal: { projects: 3, reviews: 3 },
+  rows: [
+    { name: "专家甲", projects: 0, managing: 0, reviews: 5, pct: 100, over: true },
+    { name: "顾问乙", projects: 2, managing: 1, reviews: 0, pct: 67, over: false },
+  ],
+}));
+vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => auth }));
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: {
+    projects: async () => [],
+    teamLoad,
+    kbLine: () => new Promise(() => {}),
+  },
+}));
+const { default: Projects } = await import("../pages/Projects.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; teamLoad.mockClear(); });
+const render = async () => {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={["/projects"]}><Projects /></MemoryRouter>); });
+};
+
+test("负责人在我的项目页底部看到团队负载：估算口径、超常值标红并给分派建议", async () => {
+  auth = { user: { username: "lead1", roles: ["consultant", "project_lead"] } };
+  await render();
+  const panel = el.querySelector('[aria-label="团队负载"]');
+  expect(panel).not.toBeNull();
+  expect(panel.textContent).toContain("按平台内记录估算，以本人确认数为准");
+  expect(panel.textContent).toContain("本周审阅 5 份（超常值）");
+  expect(panel.textContent).toContain("项目 2（任项目经理 1）");
+  expect(panel.textContent).toContain("专家甲超过常值");
+  const bars = [...panel.querySelectorAll('[role="meter"] > i')];
+  expect(bars.map((b) => b.style.width)).toEqual(["100%", "67%"]);
+  expect(bars[0].style.background).toBe("var(--crim)");
+});
+
+test("顾问看不到团队负载，也不请求接口", async () => {
+  auth = { user: { username: "c1", roles: ["consultant"] } };
+  await render();
+  expect(el.querySelector('[aria-label="团队负载"]')).toBeNull();
+  expect(teamLoad).not.toHaveBeenCalled();
+});

@@ -46,6 +46,7 @@ MATRIX = [
     (("GET", "/api/agent-activity/projects", None),     (404, 404, 404, 404, 404)),
     # 项目总览（方案 A）：只给咨询业务负责人；顾问 403（负责人 200 在 test_portfolio 里测）
     (("GET", "/api/portfolio", None),                   (403, 403, 403, 403, 403)),
+    (("GET", "/api/portfolio/team-load", None),         (403, 403, 403, 403, 403)),   # 六期 #1152 D36 团队负载同样只给负责人
     # 指标看板（三期 F2）：只给咨询业务负责人（负责人 200 在 test_indicators 里测）
     (("GET", "/api/indicators", None),                  (403, 403, 403, 403, 403)),
     (("GET", "/api/indicators/drift", None),            (403, 403, 403, 403, 403)),
@@ -150,6 +151,11 @@ MATRIX = [
     (("POST", "/api/projects/BANK-A/disposal/confirm", {"delete_confirmed": True, "project_code": "X"}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/disposal/confirm", {"delete_confirmed": True, "project_code": "GRID-B"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/disposal/export", None), (404, 404, 403, 403, 403)),
+    # 六期 D10：对客文件外发登记与离线修改导入，成员可用（没传文件 422），非成员 404
+    (("GET", "/api/projects/BANK-A/client-files", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/client-files/weekly/import", None), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/client-files/weekly/import", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/client-files", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/acceptance", {"accepted_on": "2026-01-01"}), (404, 404, 403, 403, 403)),
     # 删除（M4 ②）：确认队列只给咨询业务负责人（矩阵里没有这个角色，负责人的 200 在 test_deletion 里测）；
     # member 是 BANK-A 项目经理：收到日期写在将来 → 422（不在 BANK-A 留下申请）；非成员 404
@@ -158,6 +164,8 @@ MATRIX = [
     (("GET", "/api/deletions/999999", None),            (403, 403, 403, 404, 403)),
     # 六期 A151：导出删除记录只给咨询业务负责人（审计员只读列表 /api/audit/deletions，不导出）
     (("GET", "/api/deletions/export", None),            (403, 403, 403, 403, 403)),
+    # #1150 D18：项目经理可按项目导出自己项目的删除记录（BANK-A 没有已完成的记录 → 404），非成员 404
+    (("GET", "/api/deletions/export?project=BANK-A", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/deletions/999999/confirm", {"flowback": "none"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/deletions/999999/cancel", {"reason": "客户书面撤回"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deletions", None),   (200, 404, 403, 403, 403)),
@@ -387,6 +395,9 @@ MATRIX = [
     # 五期 A按章复核：项目经理复核某章当前版本；member 是 BANK-A 项目经理，D1 已签署 409；非成员 404
     (("POST", "/api/projects/BANK-A/deliverables/D1/signoff/review", {"seq": 1, "version": 1}), (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/review", {"seq": 1, "version": 1}), (404, 404, 403, 403, 403)),
+    # 六期 #1133 深度档知识专家审阅：member（BANK-A 项目经理）不是知识专家 403；非成员 404
+    (("POST", "/api/projects/BANK-A/deliverables/D7/signoff/expert", {"decision": "approve"}), (403, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/expert", {"decision": "approve"}), (404, 404, 403, 403, 403)),
     # 五期 A21 签署锁定依据、更正版、基线包：成员可看；member 是 BANK-A 项目经理，D7 未签署生成更正版 409；非成员 404
     (("GET", "/api/projects/BANK-A/deliverables/D7/basis", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deliverables/D7/correction", None), (409, 404, 403, 403, 403)),
@@ -491,6 +502,8 @@ MATRIX = [
     # 项目管理横线（六期 A122）：成员可看、可导出周报，非成员 404
     (("GET", "/api/projects/BANK-A/pm", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/pm", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/health", None), (200, 404, 403, 403, 403)),   # 六期 #1149 D13 项目卡五灯
+    (("GET", "/api/projects/GRID-B/health", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/pm/weekly-report", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/pm/weekly-report/export", {}), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/pm/weekly-report/export", {}), (404, 404, 403, 403, 403)),
@@ -519,6 +532,8 @@ MATRIX = [
     (("GET", "/api/audit/export", None),                (403, 403, 403, 200, 403)),
     (("GET", "/api/audit/status", None),                (403, 403, 403, 200, 403)),
     (("GET", "/api/audit/heads", None),                 (403, 403, 403, 200, 403)),
+    # D37：哈希链状态只读入口给咨询业务负责人和审计员（业务负责人 200 在 test_audit_page 里测）
+    (("GET", "/api/audit/chain-status", None),          (403, 403, 403, 200, 403)),
     # 六期 A151：删除记录只读列表只给安全审计员（不含资料内容）
     (("GET", "/api/audit/deletions", None),             (403, 403, 403, 200, 403)),
     (("GET", "/api/admin/users", None),                 (403, 403, 200, 403, 403)),
@@ -624,6 +639,7 @@ MATRIX = [
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/admin/jobs", None),                  (403, 403, 200, 403, 403)),
     (("POST", "/api/admin/jobs/selfcheck", None),       (403, 403, 202, 403, 403)),
+    (("GET", "/api/admin/storage", None),               (403, 403, 200, 403, 403)),   # #1152 D39 只给系统管理员
     (("GET", "/api/users/lookup?q=u_", None),           (200, 200, 403, 403, 403)),
     (("POST", "/api/auth/password", {"old_password": "x", "new_password": "y"}),
                                                         (400, 400, 400, 400, 400)),

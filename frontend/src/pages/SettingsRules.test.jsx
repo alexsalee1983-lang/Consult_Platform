@@ -151,3 +151,44 @@ test("A19：产品与模块配置有“就绪”列，显示 x/y，点开看缺�
   await act(async () => btn(c, "9/11").click());
   expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
 });
+
+test("D35 交付规则：知识管理员提议缩短默认保留期，生成审批卡；知识规则页签不列保留期；审批卡标敏感", async () => {
+  const ret = { key: "retention.default_months", label: "默认保留期（验收后月数）", value: 6, default: 6, since: "", group: "delivery" };
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, items: [...VIEW.items, ret] }));
+  stub.proposeRules = vi.fn(async () => ({ id: 9, status: "pending" }));
+  let c = await render("/settings/rules?tab=kb");
+  expect(c.querySelector('input[aria-label="默认保留期（验收后月数）"]')).toBeNull();
+  act(() => root.unmount()); el.remove();
+  c = await render("/settings/rules?tab=dlv");
+  expect(c.textContent).toContain("验收后 6 个月");
+  const months = c.querySelector('input[aria-label="默认保留期改为（月）"]');
+  await act(async () => type(months, "25"));
+  expect(btn(c, "提交审批").disabled).toBe(true);
+  await act(async () => type(months, "3"));
+  expect(btn(c, "提交审批").disabled).toBe(true);
+  await act(async () => type(c.querySelector('input[aria-label="保留期改动理由"]'), "客户制度要求"));
+  await act(async () => btn(c, "提交审批").click());
+  expect(stub.proposeRules).toHaveBeenCalledWith("客户制度要求", { "retention.default_months": 3 });
+  expect(c.textContent).toContain("敏感项");
+  act(() => root.unmount()); el.remove();
+  roles = ["project_lead"];
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "approve", can_propose: false, can_approve: true, items: [...VIEW.items, ret] }));
+  stub.approvals = vi.fn(async () => ({ cards: [{ id: 9, kind: "rules", title: "规则与阈值改动（含敏感项）", reason: "客户制度要求",
+    requested_by: "kadmin", created_at: "2026-12-10T00:00:00", eval_gate: "",
+    items: [{ key: ret.key, label: ret.label, value: 3, old_value: 6, sensitive: true }] }] }));
+  c = await render("/settings/rules?tab=ver");
+  expect(c.querySelector('[aria-label="负责人审批"]').textContent).toContain("敏感");
+});
+
+test("工作项1150 D20：公司模板页签内嵌真实功能（版本列表、上传），不再是“即将上线”占位", async () => {
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "propose", can_propose: true }));
+  stub.catalogProducts = vi.fn(async () => []);
+  stub.companyTemplates = vi.fn(async () => ({ mode: "maintain", storage: true, locks: ["资质边界页脚"], versions: [
+    { id: 2, label: "v2026.2", status: "pending", status_name: "待业务负责人审批", note: "版本页加密级栏",
+      uploaded_by: "km1", uploaded_at: "2026-12-09T01:00:00" }], active: null }));
+  const c = await render("/settings/rules?tab=tpl");
+  expect(stub.companyTemplates).toHaveBeenCalled();
+  expect(c.textContent).not.toContain("即将");
+  expect(c.textContent).toContain("v2026.2");
+  expect(c.textContent).toContain("待业务负责人审批");
+});

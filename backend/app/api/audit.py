@@ -8,6 +8,9 @@ GET /api/audit/meta    操作类别前缀、结果取值、操作中文名、详
 GET /api/audit/export  按当前筛选导出 CSV（字段同列表，详情只有元数据、不含原文），导出本身记 audit.export
 GET /api/audit/status  最近一次自动校验（worker 每小时）与未解除的校验失败（红条；同时给业务负责人推任务卡）
 GET /api/audit/heads   最近几次备份记下的链头，页面下拉选一个自动比对
+
+六期 D37（#1142，负责人选 A）：GET /api/audit/chain-status 给咨询业务负责人的只读入口（审计员也可），
+只回哈希链状态与失败条目摘要（同 /audit/status，不含记录原文）；业务负责人的哈希链失败任务卡点开即到 /audit/chain。
 """
 import csv
 import io
@@ -24,12 +27,13 @@ from ..core import audit, audit_names
 from ..core.db import utcnow
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import require_auditor
+from ..core.permissions import PROJECT_LEAD, SECURITY_AUDITOR, require_any, require_auditor
 from ..models import AuditLog, User
 from ..project import deletion_records
 from ..schemas import AuditOut
 
 router = APIRouter(prefix="/api", tags=["audit"], dependencies=[Depends(require_auditor)])
+chain_router = APIRouter(prefix="/api", tags=["audit"], dependencies=[Depends(require_any(PROJECT_LEAD, SECURITY_AUDITOR))])
 
 
 class VerifyOut(BaseModel):
@@ -154,6 +158,12 @@ def status(db: Session = Depends(get_db)) -> StatusOut:
                                             AuditLog.at >= utcnow() - timedelta(days=audit.ALERT_DAYS))
                      .order_by(AuditLog.id.desc()).limit(1))
     return StatusOut(auto=_brief(auto), alert=_brief(audit.chain_alert(db)))
+
+
+@chain_router.get("/audit/chain-status", response_model=StatusOut)
+def chain_status(db: Session = Depends(get_db)) -> StatusOut:
+    """业务负责人只读：哈希链状态与失败条目摘要，与审计员页红条同源。"""
+    return status(db)
 
 
 class HeadOut(BaseModel):

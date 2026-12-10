@@ -52,3 +52,44 @@ export function Legend({ parts }) {
     </div>
   );
 }
+
+// 六期 #1149 D13：五灯小雷达（54-v4 radar）。四圈 25/50/75/100，红虚线为警戒圈；点按灯色（一色一义：绿正常、琥珀注意、红要处理、灰没有数据）。
+// items: [{ axis, score(0～100), light: ok|y|r|g, why }]
+export const LIGHT_COLOR = { ok: "var(--ok)", y: "var(--amber)", r: "var(--crim)", g: "var(--tx3)" };
+export const LIGHT_NAME = { ok: "正常", y: "注意", r: "要处理", g: "没有数据" };
+export function radarPt(i, n, v, c, R) {
+  const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+  return [+(c + (R * v) / 100 * Math.cos(a)).toFixed(1), +(c + (R * v) / 100 * Math.sin(a)).toFixed(1)];
+}
+export function Radar({ items = [], size = 150, pad = 26, warn = 60, label }) {
+  const n = items.length;
+  if (!n) return null;
+  const c = size / 2;
+  const R = c - pad;
+  const poly = (v) => items.map((x, i) => radarPt(i, n, typeof v === "function" ? v(x) : v, c, R).join(",")).join(" ");
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label={label} className="f-none">
+      {[25, 50, 75, 100].map((r) => <polygon key={r} points={poly(r)} fill="none" stroke="var(--ln2)" strokeWidth="1" />)}
+      {warn > 0 && <polygon points={poly(warn)} fill="none" stroke="var(--crim)" strokeWidth="1" strokeDasharray="3 3" opacity=".7" />}
+      {items.map((x, i) => {
+        const [x2, y2] = radarPt(i, n, 100, c, R);
+        const [lx, ly] = radarPt(i, n, 128, c, R);
+        return (
+          <g key={x.axis}>
+            <line x1={c} y1={c} x2={x2} y2={y2} stroke="var(--ln2)" />
+            <text x={lx} y={ly + 3.5} textAnchor="middle" fill="var(--tx2)" fontSize="9.5">{x.axis}</text>
+          </g>
+        );
+      })}
+      <polygon points={poly((x) => x.score)} fill="var(--cyan-d)" stroke="var(--cyan)" strokeWidth="2" />
+      {items.map((x, i) => {
+        const [px, py] = radarPt(i, n, x.score, c, R);
+        return (
+          <circle key={x.axis} cx={px} cy={py} r="3.5" fill={LIGHT_COLOR[x.light] || "var(--tx3)"} data-light={x.light}>
+            <title>{`${x.axis}：${LIGHT_NAME[x.light] || ""}${x.why ? ` · ${x.why}` : ""}`}</title>
+          </circle>
+        );
+      })}
+    </svg>
+  );
+}

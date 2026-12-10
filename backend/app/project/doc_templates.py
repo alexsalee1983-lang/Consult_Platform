@@ -136,6 +136,16 @@ def list_company() -> dict[str, Any]:
     return {"storage": True, "versions": [_out(v) for v in reversed(items)], "active": active}
 
 
+def approval_tasks() -> list[dict[str, Any]]:
+    """#1150 D20：待审批的公司模板版本，给咨询业务负责人出审批卡（上传人不能自批，由调用方按 uploaded_by 滤掉本人）。
+    只给版本号，不带修订说明。"""
+    if not storage.enabled():
+        return []
+    return [{"kind": "template_approval", "ref_id": v["id"], "title": f"公司模板 {v['label']} 待审批",
+             "link": "/settings/rules?tab=tpl", "uploaded_at": v.get("uploaded_at"), "uploaded_by": v["uploaded_by"]}
+            for v in _index() if v["status"] == PENDING]
+
+
 def _find(items: list[dict[str, Any]], vid: int) -> dict[str, Any]:
     v = next((x for x in items if x["id"] == vid), None)
     if v is None:

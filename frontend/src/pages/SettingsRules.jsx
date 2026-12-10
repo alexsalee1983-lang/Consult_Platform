@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
+import CompanyTemplates from "../components/CompanyTemplates.jsx";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
@@ -30,7 +31,8 @@ export function changedValues(items, drafts) {
 
 function Changes({ items }) {
   return items.map((i) => (
-    <div key={i.key}>{i.label}：<span className="mono">{show(i.old_value)} → {i.value === null ? "恢复文件值" : show(i.value)}</span></div>
+    <div key={i.key}>{i.label}：<span className="mono">{show(i.old_value)} → {i.value === null ? "恢复文件值" : show(i.value)}</span>
+      {i.sensitive && <> <StatusChip tone="warn">敏感</StatusChip></>}</div>
   ));
 }
 
@@ -139,28 +141,73 @@ function Products() {
   );
 }
 
-// 交付规则（只读）：平台固定规则，改动走红线流程，不在页面改
+// 交付规则：平台固定规则只读（改动走红线流程）；#1152 D35 默认保留期可由知识管理员提议，缩短是敏感项，
+// 出业务负责人审批卡，批准前旧值继续生效，批准后只对新立项生效（54-v4 sens54）
 const DELIVERY = [
   ["质量门", "签署前必过；勉强的段落只提示，不能写的段落要写理由", false],
   ["资质边界", "只出差距分析、符合性初判、整改建议", true],
-  ["保留期", "结项后按告知模板删除或返还客户资料", true],
   ["严格档", "资料不出客户现场，只收客户书面同意后的去标识摘要卡", true],
   ["节点编号", "顾问界面不显示；导出件、审计、依据清单保留", false],
 ];
 
-function Delivery() {
+function Delivery({ view, onDone }) {
+  const ret = (view?.items || []).find((i) => i.group === "delivery");
+  const [draft, setDraft] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const propose = !!view?.can_propose && !!ret;
+  const n = Number(draft.trim());
+  const bad = !draft.trim() ? "没有改动" : !Number.isInteger(n) || n < 0 || n > 24 ? "保留期取 0～24 个月的整数"
+    : n === ret?.value ? "与现值相同" : !reason.trim() ? "必须填写理由" : "";
+  async function save() {
+    setBusy(true);
+    setMsg("");
+    try {
+      await api.proposeRules(reason.trim(), { [ret.key]: n });
+      setMsg(`已提交，${n < ret.value ? "缩短保留期是敏感项，" : ""}已生成一张负责人审批卡，批准前旧值继续生效`);
+      setDraft("");
+      setReason("");
+      await onDone();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="pnl pad" aria-label="交付规则">
       <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>规则</th><th>当前</th><th></th></tr></thead>
         <tbody>
+          {ret && (
+            <tr>
+              <td>保留期</td>
+              <td>验收后 <b className="mono">{show(ret.value)}</b> 个月删除或返还客户资料（按告知模板；合同要点卡另有约定的按合同）
+                <span className="sub"> · {ret.since ? `自 ${ret.since} 起` : `缺省 ${show(ret.default)} 个月`}</span></td>
+              <td><StatusChip tone="warn">缩短为敏感项 · 负责人审批卡</StatusChip></td>
+            </tr>
+          )}
           {DELIVERY.map(([k, v, sens]) => (
             <tr key={k}><td>{k}</td><td>{v}</td><td>{sens && <StatusChip tone="warn">敏感 · 负责人审批卡</StatusChip>}</td></tr>
           ))}
         </tbody>
       </table>
       </div>
+      {propose && (
+        <div className="mt8">
+          <div className="row g6 wrap">
+            <input className="inp mono" style={{ width: 90 }} aria-label="默认保留期改为（月）" placeholder="月数"
+              value={draft} onChange={(e) => setDraft(e.target.value)} />
+            <input className="inp" aria-label="保留期改动理由" placeholder="理由（必填，进审计只记长度和哈希）"
+              maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} style={{ flex: 1 }} />
+            <button type="button" className="btn sm" disabled={busy || !!bad} title={bad} onClick={save}>提交审批</button>
+          </div>
+          <div className="sub mt6">保留期是对客户的承诺：缩短须业务负责人批准，批准后只对新立项的项目生效，已立项的不变。</div>
+        </div>
+      )}
+      {msg && <div className="note-amber" role="status">{msg}</div>}
     </section>
   );
 }
@@ -220,12 +267,13 @@ function WritableDefault({ view, onDone }) {
   );
 }
 
+// #1150 D20：页签内嵌真实功能（上传、试导出、对比、审批），待审批版本给业务负责人出“公司模板审批”任务卡
 function Template() {
   return (
-    <section className="pnl pad" aria-label="公司模板">
-      <div>Word 报告母版等公司模板由知识管理员维护，咨询业务负责人审批后生效；项目经理只读。</div>
-      <div className="sub mt6">模板上传与审批即将在这里上线；导出时显示“本次用模板”。</div>
-    </section>
+    <div className="col g8">
+      <div className="sub">Word 报告母版等公司模板由知识管理员维护，咨询业务负责人审批后生效；项目经理只读。导出时显示“本次用模板”。</div>
+      <CompanyTemplates />
+    </div>
   );
 }
 
@@ -259,7 +307,7 @@ export default function SettingsRules() {
       </section>
     );
   }
-  const items = view?.items || [];
+  const items = (view?.items || []).filter((i) => i.group !== "delivery");
   const propose = !!view?.can_propose;
   const { values, errors } = changedValues(items, drafts);
   const n = Object.keys(values).length;
@@ -373,7 +421,7 @@ export default function SettingsRules() {
     </>
   );
 
-  const body = { prod: <Products />, dlv: <Delivery />, kb, tpl: <Template />, ver }[tab];
+  const body = { prod: <Products />, dlv: <Delivery view={view} onDone={load} />, kb, tpl: <Template />, ver }[tab];
   return (
     <>
       <PageHeader cap="账户区 · 知识管理员、业务负责人、项目经理" title="规则与阈值"

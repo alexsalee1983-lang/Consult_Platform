@@ -190,3 +190,45 @@ def test_client_template_refused_for_strict(mem):
     r = pm.post(f"/api/projects/{code}/client-template",
                 files={"file": ("x.docx", _tpl(), "application/octet-stream")})
     assert r.status_code == 409 and mem == {}
+
+
+def _tpl_cards(c) -> list[dict]:
+    return [t for t in c.get("/api/my-tasks").json()["tasks"] if t["kind"] == "template_approval"]
+
+
+def test_pending_template_makes_lead_approval_card(mem):
+    """#1150 D20：待审批的公司模板给咨询业务负责人出审批卡，链到规则与阈值 › 公司模板；上传人自己不出；批完收卡。"""
+    km, lead = _c(("knowledge_admin",)), _c(("project_lead",))
+    both = _c(("knowledge_admin", "project_lead"))
+    assert _tpl_cards(lead) == []
+    v = _upload(km, _tpl()).json()
+    cards = _tpl_cards(lead)
+    assert len(cards) == 1, cards
+    card = cards[0]
+    assert card["ref_id"] == v["id"] and card["link"] == "/settings/rules?tab=tpl"
+    assert card["action"] == "去审批" and v["label"] in card["title"]
+    assert "版本页加密级栏" not in str(card)                     # 卡片不带修订说明原文
+    assert _tpl_cards(km) == []                                 # 知识管理员不审批
+    mine = _upload(both, _tpl(cover="自己传的")).json()
+    assert mine["id"] not in [t["ref_id"] for t in _tpl_cards(both)]   # 上传人不能自批，不出卡
+    lead.post(f"/api/settings/templates/{v['id']}/approve")
+    assert v["id"] not in [t["ref_id"] for t in _tpl_cards(lead)]
+
+
+def test_client_template_shows_level_and_terms_1149(mem):
+    """六期 #1149 D17：对外格式并入密级标注与术语口径（只读，随档位与 D1/D3 自动建的术语表）。"""
+    from app.models import Project, ProjectTerm
+    code, strict = _new_project(), _new_project("strict")
+    with SessionLocal() as db:
+        pid = db.scalar(select(Project.id).where(Project.code == code))
+        db.add_all([ProjectTerm(project_id=pid, kind="term", category="部门", name="SOC 值班组", source="D1"),
+                    ProjectTerm(project_id=pid, kind="term", category="系统", name="告警平台", source="D3"),
+                    ProjectTerm(project_id=pid, kind="number", category="人数", name="值班人员", value="6人",
+                                source="D3")])
+        db.commit()
+    pm = _c(("consultant",), {code: "manager", strict: "manager"})
+    r = pm.get(f"/api/projects/{code}/client-template").json()
+    assert r["level"] == f"密级：敏感 · 仅限 {code} 项目使用"
+    assert r["terms"] == {"term": 2, "number": 1, "sample": ["SOC 值班组", "告警平台"]}
+    s = pm.get(f"/api/projects/{strict}/client-template").json()
+    assert "严格档" in s["level"] and s["terms"] == {"term": 0, "number": 0, "sample": []}
