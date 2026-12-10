@@ -156,7 +156,7 @@ export default function Sidebar() {
       <Link className="logo" to="/" aria-label="回到首页" title="回到首页">
         <BrandMark />
         <div className="logo-t" style={{ lineHeight: 1.2 }}>
-          <div style={{ fontWeight: 700, fontSize: "var(--fs-4)" }}>安全咨询专家平台</div>
+          <div style={{ fontWeight: 700, fontSize: "var(--fs-4)" }}>安全咨询 Agent 平台</div>
           <div style={{ fontSize: "var(--fs-6)", letterSpacing: ".16em", color: "var(--tx3)" }}>内部 · 安全咨询</div>
         </div>
       </Link>

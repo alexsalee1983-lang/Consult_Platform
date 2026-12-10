@@ -867,7 +867,7 @@ iframe.f54{display:block;width:100%;border:0;min-height:480px;background:transpa
 <symbol id="brand" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 9.5h6M9 12.5h6M9 15.5h4"/></symbol>
 </defs></svg>
 <div class="top">
- <div class="logo"><span class="lm"><svg class="si"><use href="#brand"/></svg></span>安全咨询专家平台</div>
+ <div class="logo"><span class="lm"><svg class="si"><use href="#brand"/></svg></span>安全咨询 Agent 平台</div>
  <div class="sp"></div>
  <input class="gsrch" readonly placeholder="全局搜索：项目、交付件、知识" onclick="om('search')">
  <button class="ai-btn" onclick="ai()"><svg class=si><use href=#spk></use></svg> 顾问对话</button>
@@ -3196,7 +3196,7 @@ function FMT12(){var g=PROJ=="G",c=g?"【单位A】":"BANK-A";
 P.settings=function(){return head({crumb:"交付设置",title:"交付设置",sub:"团队与转交 · 定制 · 对外格式"})+tabs("st",[["team","团队与转交",F("handover")+rel([J("客户通讯录（维护）","settings","team"),J("我的任务（转交后）","tasks")])],["custom","定制",CUST12()],["fmt","对外格式",FMT12()]]);};
 
 function V12(){return '<div class="pnl" style="border-color:var(--tx3);margin-bottom:14px"><b>v1.2 改了什么（负责人 12-06）</b><div class="sm" style="margin-top:8px;line-height:1.9">'+
- '1. 顶栏与图标：点右上“林”出头像菜单（个人设置；平台设置、运行与审计按角色显示；退出）；进项目后“我的项目”保持高亮，旁边出项目切换下拉；Logo 换成盾牌 + 书页线性标记，平台名统一为“安全咨询专家平台”，去掉硬编码色；字符图形统一换成同一套线性 SVG，信息图标只留在悬停说明处，删掉没用到的符号；一色一义：琥珀只表示“要你动手”与主按钮，Logo 和当前页改用中性色；五种状态灯加形状（完成对勾、进行中半圆、等我菱形、逾期叹号、未就绪虚线圈）<br>'+
+ '1. 顶栏与图标：点右上“林”出头像菜单（个人设置；平台设置、运行与审计按角色显示；退出）；进项目后“我的项目”保持高亮，旁边出项目切换下拉；Logo 换成盾牌 + 书页线性标记，平台名统一为“安全咨询 Agent 平台”，去掉硬编码色；字符图形统一换成同一套线性 SVG，信息图标只留在悬停说明处，删掉没用到的符号；一色一义：琥珀只表示“要你动手”与主按钮，Logo 和当前页改用中性色；五种状态灯加形状（完成对勾、进行中半圆、等我菱形、逾期叹号、未就绪虚线圈）<br>'+
  '2. <a data-go="projects">我的项目</a>：组合视图与项目卡片合并为一个项目一张卡：概况一行、五灯小雷达、主要问题（客户 / 我方 / 知识各最多两条，红灯在前，点了直达）、下一关口与专家队列；团队负载在卡片下方，练习项目保留<br>'+
  '3. 严格档主页（<a onclick="PROJ=\'G\';go(\'home\')">GRID-B</a>）：摘要卡导入移到 <a onclick="PROJ=\'G\';go(\'n1-meet\',\'back\')">启动会 › 会议 › 回收</a>；主页“在等谁”只留一行“摘要卡 4 张待导入 →”<br>'+
  '4. <a data-go="n4-plan">方案评审 › 方案与制度</a>：左栏子项改为“方案与制度、材料、会议”；三个页签 目标方案 | 路线图 | 制度包，各带状态点；目标方案顶部是关键方向条（点开抽屉看客户约束与候选），下方分域工作台标来源取舍，改选后受影响行标“需更新”，未定方向自动进评审材料“待您决定的取舍点”；批注合并按单份制度进入；评审回流仍在会议页“回收、意见”<br>'+
