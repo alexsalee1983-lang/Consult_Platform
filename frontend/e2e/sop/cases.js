@@ -85,6 +85,17 @@ export const CASES = {
         }
       },
     },
+    {
+      id: "P18", title: "中期汇报 / 方案评审 / 结项汇报材料页已上线（不是占位页）",
+      anchors: ["/project/:code/n3-slides", "/project/:code/n4-slides", "/project/:code/n5-slides"],
+      async run({ page, expect, project, open }) {
+        for (const [seg, name] of [["n3-slides", "生成中期汇报 PPT"], ["n4-slides", "生成评审 PPT"], ["n5-slides", "导出结项汇报 PPT"]]) {
+          await open(`/project/${encodeURIComponent(project)}/${seg}`);
+          await expect(page.locator("main")).not.toContainText("本页随六期后续工作项上线");
+          await expect(page.locator("main").getByRole("button", { name })).toBeVisible();
+        }
+      },
+    },
   ],
   KB_EXPERT: [
     {

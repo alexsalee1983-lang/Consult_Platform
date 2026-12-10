@@ -205,6 +205,10 @@ export const api = {
   midtermPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return/preview`),
   confirmMidterm: (code) => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return/confirm`, { method: "POST", body: "{}" }),
   midtermPpt: (code) => download(`/api/projects/${encodeURIComponent(code)}/d4/midterm.pptx`),
+  // #1146：结项汇报材料（A118）：汇报对象与来源 → Agent 起草结论与预判问答（不落库）→ 人核后写入结项汇报
+  closingReport: (code) => request(`/api/projects/${encodeURIComponent(code)}/closing-report`),
+  closingDraft: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/closing-report/draft`, { method: "POST", body: JSON.stringify(body) }),
+  closingWrite: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/closing-report/write`, { method: "POST", body: JSON.stringify(body) }),
   reviewReturn: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return`),
   openReviewReturn: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return`, { method: "POST", body: "{}" }),
   addReviewOpinion: (code, text, target) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return/opinions`,

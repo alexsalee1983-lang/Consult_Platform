@@ -45,6 +45,7 @@ import { DeliveryManagePage, DeliverySettingsPage } from "./pages/Delivery.jsx";
 import { PlanPolicyPage } from "./pages/PlanPolicy.jsx";
 import { DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import KickoffPack from "./components/KickoffPack.jsx";
+import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
 import Models from "./pages/Models.jsx";
 import RuntimeConfig from "./pages/RuntimeConfig.jsx";
 import Users from "./pages/Users.jsx";
@@ -96,9 +97,11 @@ const Input = withCode(InputPage), Meeting = withCode(MeetingPage), Analysis = w
 // #1146：其余四个会议节点同一个会议页，按工序取各自的回流
 const meetAt = (seg) => withCode((props) => <MeetingPage {...props} seg={seg} />);
 const MEET_PAGES = Object.fromEntries(["n3-meet", "n4-meet", "n5-meet", "mm"].map((s) => [s, meetAt(s)]));
+// #1146：中期汇报、方案评审、结项汇报三个材料页同一个组件，按工序取来源与导出
+const SLIDE_PAGES = Object.fromEntries(Object.keys(SLIDES).map((s) => [s, withCode((props) => <SlidesPage {...props} seg={s} />)]));
 
 // 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
-const STEP_PAGES = { "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Input, "n2-run": OnsiteRun, "n3-facts": Analysis, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
+const STEP_PAGES = { "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Input, "n2-run": OnsiteRun, "n3-facts": Analysis, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
 const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0])])];
 const Pending = withCode(StepPending);
 // 交付管理四页签（docs / plan / change / exc）同一页 DeliveryManagePage，页签由它按路径末段定（六期 A171）
