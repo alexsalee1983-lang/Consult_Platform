@@ -21,7 +21,8 @@ import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
 import OnsiteDaily from "../components/OnsiteDaily.jsx";
-import MeetingTabs from "../components/MeetingTabs.jsx";
+import RelLink from "../components/RelLink.jsx";
+import MeetingTabs, { MIDTERM, REVIEW } from "../components/MeetingTabs.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { blockedReason, can } from "../allowed.js";
@@ -299,15 +300,29 @@ export function AnalysisPage({ code }) {
 }
 
 // 六期 去老代码⑥（issue 924）：启动会 › 会议 = 会议四页签（A128，会议模式 / 纪要 / 回收 / 意见），替换四期需求页；
-// 需求页里待确认的客户要求与变更单挪到 交付管理 › 变更（ScopeAsks）。其他会议节点等后端开放对应会议类型后再挂
-export function MeetingPage({ code }) {
+// 需求页里待确认的客户要求与变更单挪到 交付管理 › 变更（ScopeAsks）。
+// #1146：中期汇报、方案评审、结项汇报、月度例会同一套四页签（54-v4 n3-meet / n4-meet / n5-meet / mm）
+const MEETINGS = {
+  "n1-meet": { kind: "kickoff", title: "启动会" },
+  "n3-meet": { src: MIDTERM, title: "中期汇报会", rel: [["n3-report", "差距分析报告（回写）"], ["change", "变更登记册"]] },
+  "n4-meet": { src: REVIEW, title: "方案评审会", rel: [["n4-plan", "方案与制度"], ["change", "变更登记册"]] },
+  "n5-meet": { kind: "closing", title: "结项汇报会", rel: [["n5-close", "收尾 › 验收对照"], ["change", "变更登记册"]] },
+  mm: { kind: "monthly", title: "月度例会", rel: [["plan", "主计划"], ["change", "变更登记册"]] },
+};
+
+export function MeetingPage({ code, seg = "n1-meet" }) {
   const { p, error, load } = useProject(code);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  const name = stepName("n1-meet", p.depth);
+  const cfg = MEETINGS[seg] || MEETINGS["n1-meet"];
   return (
     <>
-      {head(p, name)}
-      <MeetingTabs code={p.code} kind="kickoff" title="启动会" onChanged={() => { load(); notifyTodos(); }} />
+      {head(p, stepName(seg, p.depth) || cfg.title)}
+      <MeetingTabs key={seg} code={p.code} kind={cfg.kind} src={cfg.src} title={cfg.title} onChanged={() => { load(); notifyTodos(); }} />
+      {cfg.rel && (
+        <div className="row mt8" aria-label="相关">
+          {cfg.rel.map(([to, label]) => <RelLink key={to} to={`${base(p.code)}/${to}`}>{label}</RelLink>)}
+        </div>
+      )}
     </>
   );
 }
