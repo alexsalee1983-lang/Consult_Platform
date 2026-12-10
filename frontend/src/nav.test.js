@@ -88,3 +88,8 @@ test("A124 图标一图一义：全部角色合起来，入口图标两两不重
   for (const [k, icon] of Object.entries(RAIL_ICONS)) put(icon, `项目栏 ${k}`);
   put(ACCOUNT_ICON, "账户区");
 });
+
+test("六期走查 知识运营直达来源与采集，不经 /system（兼任负责人时不会被带去指标看板）", () => {
+  const items = navGroups(u("project_lead", "knowledge_admin"), 0).flatMap((g) => g.items);
+  assert.equal(items.find((it) => it.label === "知识运营").to, "/kb/sources");
+});
