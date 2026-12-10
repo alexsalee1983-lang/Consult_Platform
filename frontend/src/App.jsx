@@ -44,8 +44,8 @@ import Projects from "./pages/Projects.jsx";
 import { AnalysisPage, ClosePage, InputPage, MeetingPage, OnsiteRunPage, ProjectLayout, StepPending, SurveyFull } from "./pages/ProjectPages.jsx";
 import { DeliveryManagePage, DeliverySettingsPage } from "./pages/Delivery.jsx";
 import { ContractPage, PrecheckPage, TeamPage } from "./pages/InitPages.jsx";   // 六期 #1147 立项三页
-import { BackPage, ReportPage, VerifyPage } from "./pages/StepPages2.jsx";
-import { PrepPage } from "./pages/PrepPage.jsx";   // 六期 #1179 访谈准备（替换四期输入页）   // 六期 #1147 回收 / 验证 / 报告
+import { BackPage, ReportPage, VerifyPage } from "./pages/StepPages2.jsx";   // 六期 #1147 回收 / 验证 / 报告
+import { PrepPage } from "./pages/PrepPage.jsx";   // 六期 #1179 访谈准备（替换四期输入页）
 import { PlanPolicyPage } from "./pages/PlanPolicy.jsx";
 import { DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
 import KickoffPack from "./components/KickoffPack.jsx";
