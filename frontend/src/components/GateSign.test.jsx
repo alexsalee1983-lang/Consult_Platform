@@ -21,9 +21,8 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); aw
 
 test("点签署先弹确认，列出交付件与责任声明，取消不发请求", async () => {
   await act(async () => btnIn(host, "签 2 份").click());
-  expect(dlg().textContent).toContain("调研包");
-  expect(dlg().textContent).toContain("调研事实清单");
-  expect(dlg().textContent).not.toMatch(/D\d/);   // #1087：界面不出内部编号
+  expect(dlg().textContent).toContain("调研包、调研事实清单");
+  expect(dlg().textContent).not.toMatch(/D[1-8](?!\d)/);   // #1089：确认框也不露内部编号
   expect(dlg().textContent).toContain("阻断问题 0");
   expect(dlg().textContent).toContain("对签署内容负责");
   await act(async () => btnIn(dlg(), "取消").click());

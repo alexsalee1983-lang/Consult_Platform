@@ -203,6 +203,7 @@ def test_my_tasks_one_summary_card_and_api_permissions():
         u = db.scalar(select(User).where(User.username == admin[0]))
         cards = [t for t in mt.collect_items(db, u) if t.kind == "link_pool"]
         assert len(cards) == 1 and "待挂载池" in cards[0].title     # 只一张汇总卡，不逐条推
+        assert "{" not in cards[0].link and cards[0].link == "/kb/gaps?kind=pool"   # 六期 #1134 D21：汇总卡跳池列表页，不是字面占位符
     c = logged_in_client(app, admin)
     try:
         r = c.get("/api/kb/health/link-pool")

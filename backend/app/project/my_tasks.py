@@ -803,7 +803,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         lp = _once(db, "link_pool", lambda: link_pool.summary(db))
         if lp["count"] and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
             tasks.append(Task(kind="link_pool", ref_id=0, title=f"待挂载池 {lp['count']} 条待确认挂哪些控制项",
-                              link=link_pool.LINK, impact=1.0 + min(lp["count"], 20) * 0.05,
+                              link="/kb/gaps?kind=pool", impact=1.0 + min(lp["count"], 20) * 0.05,
                               created_ts=_ts(lp["oldest"])))
         for a in db.scalars(select(KbAlarm).where(KbAlarm.status == "open")):
             tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",
