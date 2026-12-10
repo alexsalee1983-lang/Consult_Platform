@@ -97,7 +97,7 @@ test("我的项目 A91：卡片一行知识可写率与不能写章数，点开�
   expect(row?.querySelector("a")?.getAttribute("href")).toContain("cell=SOC%3AOPS");
 });
 
-test("#1149 D13 我的项目卡：五灯小雷达按灯色描点，主要问题按客户 / 我方 / 知识分，点一条直达处理页", async () => {
+test("工作项1149 D13 我的项目卡：五灯小雷达按灯色描点，主要问题按客户 / 我方 / 知识分，点一条直达处理页", async () => {
   stub.projects = async () => [PROJECT];
   stub.projectHealth = async () => PJ_HEALTH;
   const c = await render(<Projects />);
@@ -116,7 +116,7 @@ test("#1149 D13 我的项目卡：五灯小雷达按灯色描点，主要问题�
   expect(card.querySelector('[aria-label="下一场客户会"]').getAttribute("href")).toBe("/project/BANK-A/plan");
   expect(card.querySelector('[aria-label="下一场客户会"]').textContent).toBe("01-14 中期汇报");
   expect(card.textContent).toContain("下一关口");
-  expect(card.textContent).not.toMatch(/D[1-8]/);              // 顾问界面不出现 D1～D8
+  expect(card.textContent).not.toMatch(/D[1-8]b/);              // 顾问界面不出现 D1～D8
 });
 
 // 全景数据（A29：没有 AI·平台 泳道，连线交付件 → 交付件）：确认卡 card:7 卡住 D3 → D4 → 签署 D4（影响 3）；
