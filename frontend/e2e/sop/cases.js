@@ -68,10 +68,26 @@ export const CASES = {
   ],
   PM: [
     {
-      id: "P1", title: "驾驶舱预检可达", anchors: ["/project/:code"],
+      id: "P1", title: "立项 › 预检可达（驾驶舱只留摘要）", anchors: ["/project/:code/p0-kb"],
       async run({ page, expect, project, open }) {
-        await open(`/project/${encodeURIComponent(project)}`);
-        await expect(page.getByRole("region", { name: "项目进度" })).toBeVisible();
+        await open(`/project/${encodeURIComponent(project)}/p0-kb`);
+        await expect(page.getByRole("heading", { level: 1 })).toContainText("预检");
+        await expect(page.getByRole("status", { name: "待上线" })).toHaveCount(0);
+      },
+    },
+    {
+      id: "P2", title: "立项 › 团队可达，链到团队与转交", anchors: ["/project/:code/p0-team"],
+      async run({ page, expect, project, open }) {
+        await open(`/project/${encodeURIComponent(project)}/p0-team`);
+        await expect(page.getByRole("region", { name: "我方团队" })).toBeVisible();
+        await expect(page.getByRole("region", { name: "客户接口人" })).toBeVisible();
+      },
+    },
+    {
+      id: "P3", title: "立项 › 合同可达", anchors: ["/project/:code/p0-contract"],
+      async run({ page, expect, project, open }) {
+        await open(`/project/${encodeURIComponent(project)}/p0-contract`);
+        await expect(page.getByRole("region", { name: "范围怎么改" })).toBeVisible();
       },
     },
   ],
