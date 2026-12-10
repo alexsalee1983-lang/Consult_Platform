@@ -226,3 +226,19 @@ test("工作项1149 D17 对外格式并入密级标注与术语口径", async ()
   expect(t.textContent).not.toContain("密级标注、交付语言随后续工作项上线");
   expect(t.textContent).not.toMatch(BANNED);
 });
+
+// D15（54-v4 异常处理页顶）：三个发起按钮并排——发起暂停 / 中止、登记客户换人、记录结论异议
+test("D15 异常处理页顶三个发起按钮：暂停 / 中止定位到结项清单，换人去团队与转交，结论异议直接展开表单", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, deliverables: [...PROJECT.deliverables, { code: "D4", title: "现状差距分析", status: "review" }] });
+  const c = await MANAGE("/project/BANK-A/exc");
+  const bar = c.querySelector('[aria-label="异常发起"]');
+  expect([...bar.querySelectorAll("button, a")].map((b) => b.textContent)).toEqual(
+    ["发起暂停 / 中止", "→ 登记客户换人", "记录结论异议"]);
+  expect(bar.querySelector("a").getAttribute("href")).toBe("/project/BANK-A/settings?tab=team");
+  expect(c.querySelector('[aria-label="结论异议表"]')).toBeNull();
+  await act(async () => { [...bar.querySelectorAll("button")].find((b) => b.textContent === "记录结论异议").click(); });
+  expect(c.querySelector('[aria-label="结论异议表"]')).not.toBeNull();
+  await act(async () => { [...bar.querySelectorAll("button")].find((b) => b.textContent === "发起暂停 / 中止").click(); });
+  expect(bar.textContent).toContain("只有本项目项目经理能发起暂停 / 中止");
+});
