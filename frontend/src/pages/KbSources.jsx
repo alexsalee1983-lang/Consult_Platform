@@ -99,7 +99,7 @@ function Detail({ src, user, onChanged }) {
     <section className="pnl pad g10" aria-label="来源详情">
       <div className="sb"><h2 className="h2">{src.name}</h2><span className={`chip ${st.cls}`}>{st.label}</span></div>
       <div className="sub mono">{src.code} · {src.host}</div>
-      <div className="sb"><span className="sub">地址</span><span className="mono" style={{ wordBreak: "break-all" }}>{src.url}</span></div>
+      <div className="sb"><span className="sub">地址</span><span className="mono break-all">{src.url}</span></div>
       <div className="sb"><span className="sub">权威</span><span>{src.authority_kind} · {AUTHORITY_LEVEL_LABEL[src.authority_level] || src.authority_level}</span></div>
       <div className="sb"><span className="sub">许可</span><span>{src.license}</span></div>
       {src.publisher && <div className="sb"><span className="sub">发布机构</span><span>{src.publisher}</span></div>}
