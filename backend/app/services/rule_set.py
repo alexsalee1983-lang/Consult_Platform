@@ -112,7 +112,12 @@ def default_retention_months(db: Session | None = None) -> int:
     from ..project.retention import DEFAULT_MONTHS
 
     v = _state.get(RETENTION_KEY)
-    return int(v) if v is not None else int(_get(_file_raw(), RETENTION_KEY) or DEFAULT_MONTHS)
+    if v is not None:
+        return int(v)
+    try:
+        return int(_get(_file_raw(), RETENTION_KEY) or DEFAULT_MONTHS)
+    except FileNotFoundError:               # 产品目录没有规则文件（如测试用的临时目录）：立项不应因此失败
+        return DEFAULT_MONTHS
 
 
 def overlay(raw: Mapping[str, Any], state: Mapping[str, Any] | None = None, bumps: int | None = None) -> dict:
