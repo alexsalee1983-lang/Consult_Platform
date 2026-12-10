@@ -154,3 +154,28 @@ def test_calibration_falls_back_to_manual(tmp_path, monkeypatch):
         db.refresh(rest[0])
         assert agent_sample.check(db, rest[0]) == "skipped" and rest[0].sample_state == "pending"
         assert agent_sample.enqueue(db, "t") is None
+
+
+def test_cli_kb_sample_agent(tmp_path, monkeypatch, capsys):
+    """运维命令 kb-sample-agent：关闭时报原因返回 1；--dry-run 只报数；开启时排一次批量任务。"""
+    import argparse
+
+    from app import cli
+
+    _model(OK)
+    with SessionLocal() as db:
+        vs, _ = _published(tmp_path, db)
+        db.execute(delete(Job).where(Job.kind == agent_sample.JOB))
+        db.commit()
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_src", False)
+    assert cli.kb_sample_agent(argparse.Namespace(dry_run=False)) == 1
+    assert "未排队：KB_SAMPLE_AGENT_SRC=false" in capsys.readouterr().out
+    monkeypatch.setattr(get_settings(), "kb_sample_agent_src", True)
+    assert cli.kb_sample_agent(argparse.Namespace(dry_run=True)) == 0
+    with SessionLocal() as db:
+        assert db.scalar(select(Job).where(Job.kind == agent_sample.JOB)) is None
+    assert cli.kb_sample_agent(argparse.Namespace(dry_run=False)) == 0
+    assert "已排队" in capsys.readouterr().out
+    with SessionLocal() as db:
+        job = db.scalar(select(Job).where(Job.kind == agent_sample.JOB))
+        assert set(json.loads(job.payload)["version_ids"]) >= {v.id for v in vs}
