@@ -44,11 +44,13 @@ class Spec:
     card: tuple[str, ...] = ()          # 建议值取要点卡的哪些字段（checks.yaml 键）
 
 
-KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审会", "onsite": "现场访谈"}   # onsite：A109 结束本场时直接建成已确认
+KINDS = {"kickoff": "启动会", "midterm": "中期汇报", "review": "方案评审会", "onsite": "现场访谈",
+         "closing": "结项汇报会", "monthly": "月度例会"}   # onsite：A109 结束本场时直接建成已确认
 CATEGORIES = {"A": "范围", "B": "周期", "C": "接口人", "D": "调研", "E": "数据与授权", "F": "期望与约束",
               "G": "沟通机制", "H": "现场访谈",
               "K": "发现", "L": "新增章节", "M": "口径",     # K～M：⑬ 中期汇报回流（A113，app/project/d4_midterm.py）；H 已给 A109 现场访谈
               "R": "评审意见",                                # R：⑰ 方案评审回流（A117，app/project/plan_review.py）
+              "S": "结项", "N": "例会",                       # S、N：#1146 结项汇报会、月度例会（深度档）
               "Z": "追加更正"}                                # Z：A167 已开的会只读，纪要只能追加更正（correct()）
 CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("A", "scope_org", "组织范围（部门、分支、子公司）", ("in_scope",)),
@@ -82,6 +84,19 @@ CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("G", "cadence", "例会与周报频率"),
     Spec("G", "channels", "沟通渠道"),
     Spec("G", "escalation", "问题升级路径"),
+), "closing": (                         # #1146 结项汇报会（54-v4 n5-meet）：验收单签回 = 关口③，在收尾页验收对照
+    Spec("S", "recap", "项目回顾（会议、访谈、事实）"),
+    Spec("S", "top_gaps", "主要差距与整改建议（前 5 项）"),
+    Spec("S", "deliverables", "交付件清单与验收标准", ("deliverables", "acceptance")),
+    Spec("S", "next_steps", "后续建议（整改第一季度）"),
+    Spec("S", "acceptance_sheet", "关口③ 验收单签回"),
+    Spec("F", "extra_requests", "合同外额外需求"),
+), "monthly": (                         # #1146 月度例会（深度档，54-v4 mm）：议题 = 进展、逾期回收、变更、下月客户会
+    Spec("N", "progress", "本月节点进展与风险"),
+    Spec("D", "overdue", "逾期回收（客户答应补的资料）"),
+    Spec("N", "changes", "本月变更"),
+    Spec("B", "next_meetings", "下月客户会安排"),
+    Spec("F", "extra_requests", "合同外额外需求"),
 )}
 D3_KIND = "d3_client"                    # 六期 A111 D3 客户确认轮次借用本表，不进会议回流（app/project/d3_confirm.py）
 RESULTS = {"confirm": "确认", "change": "改为…", "pending": "待定"}
@@ -91,11 +106,12 @@ MISSING, CARD_SOURCE, PROJECT_SOURCE = "待补", "合同要点卡", "立项"
 TIER_NAMES = {"standard": "标准档", "strict": "严格档"}
 # 确认（或改）后写刷新事件给谁；A 范围走“需更新”，F 合同外需求走变更单候选，待定项一律进问题清单
 TARGETS = {"B": ("plan",), "C": ("directory", "collection"), "D": ("plan", "collection"), "E": ("auth_ledger",),
-           "G": ("plan",)}
+           "G": ("plan",), "N": ("plan",)}
 TARGET_NAMES = {"plan": "主计划", "directory": "通讯录", "collection": "催收计划", "issues": "问题清单",
                 "auth_ledger": "授权台账"}
 EXTRA_KEY = "extra_requests"
 SOURCE = "启动会回流"                    # 变更单来源（change_orders.source 16 字以内）
+SOURCES = {"kickoff": SOURCE, "closing": "结项汇报回流", "monthly": "月度例会回流"}
 UPSTREAM = "启动会回流范围变更"
 # 范围变化影响的交付件（验收表第 9 行“范围加组织后 D2～D5 标需更新”）：D2 读 D1（freeze.UPSTREAM，A81 连线），
 # D3 现状按组织范围取证，D4、D5 随之；D6～D8 经 D5 冻结点与签署影响卡跟进，不在这里重复标
@@ -313,7 +329,7 @@ def confirm(db: Session, user: User, project: Project, m: Meeting) -> Meeting:
             text = _final(by_key[e["item"]])
             dlv = [{"code": d.code, "title": d.title} for d in project.deliverables]
             order = contract_checks.change_order({"text": text, "deliverables": _DCODE.findall(text)}, dlv)
-            requirements.save_change_orders(db, user, project, [order], SOURCE)
+            requirements.save_change_orders(db, user, project, [order], SOURCES.get(m.kind, SOURCE))
         elif e["kind"] == "event":
             db.add(MeetingEvent(project_id=project.id, meeting_id=m.id, item_id=by_key[e["item"]].id,
                                 target=e["target"], status="open"))
