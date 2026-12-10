@@ -144,7 +144,8 @@ function Detail({ id, onChange, readOnly }) {
 
 // 六期 A151：导出删除记录 Word（只含编号、日期、计数、确认人、备份清除日期），按项目导出，交给该项目的客户
 // #1029 合并后按钮可见性改走 allowed_actions；现在按页面本身的负责人角色（RequireLead）显示
-function ExportButton({ code }) {
+// #1150 D18：项目经理在项目“验收与保留期”里也用它导出本项目的删除记录
+export function ExportButton({ code }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   async function run() {

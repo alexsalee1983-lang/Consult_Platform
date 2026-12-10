@@ -158,6 +158,8 @@ MATRIX = [
     (("GET", "/api/deletions/999999", None),            (403, 403, 403, 404, 403)),
     # 六期 A151：导出删除记录只给咨询业务负责人（审计员只读列表 /api/audit/deletions，不导出）
     (("GET", "/api/deletions/export", None),            (403, 403, 403, 403, 403)),
+    # #1150 D18：项目经理可按项目导出自己项目的删除记录（BANK-A 没有已完成的记录 → 404），非成员 404
+    (("GET", "/api/deletions/export?project=BANK-A", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/deletions/999999/confirm", {"flowback": "none"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/deletions/999999/cancel", {"reason": "客户书面撤回"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deletions", None),   (200, 404, 403, 403, 403)),
