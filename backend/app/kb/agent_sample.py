@@ -1,0 +1,213 @@
+"""依据原文 Agent 抽检（六期 #1173 分层抽检，负责人 2026-12-10 同意）。
+
+- 适用：B10 程序切条、平台核验自动发布（auto_review=platform）且被抽中（sample_state=pending）的版本；
+  方法层、实践层等模型起草的版本（auto_review=agent 等）仍由知识专家人工抽检，不走这里。
+- 开关 KB_SAMPLE_AGENT_SRC（默认关，测试 / 试用环境开）。开启后 kb-source-publish 每批抽中的版本排后台任务
+  kb.sample_agent；积压用 python -m app.cli kb-sample-agent 排队。
+- 知识审核 Agent（kb-reviewer，经 agents/call.py → gateway，role="review"，排除版本记录的起草家族）按 CHECKS
+  核对条款号、截断、串条、与原件一致、机密级检测处理是否得当，判 passed / failed / 拿不准。
+  拿不准、同家族降级（审核独立性不足）、模型出错或未接模型：不下结论，留在人工抽检队列。
+  Agent 不授权任何工具，材料由平台从知识库读出放进消息（与 B11 知识审核同一做法）。
+- 校准：Agent 下了结论的版本按 KB_SAMPLE_AGENT_CALIBRATE_RATE（默认 10%）抽出来仍留给知识专家人工抽检，
+  Agent 结论只记不生效；人工结论出来后比对，最近 CALIB_WINDOW 次校准的一致率低于 KB_SAMPLE_AGENT_ACCURACY_MIN
+  （满 CALIB_MIN 次才判）即自动退回全人工抽检。复核记入资料仓 ops/b22/后补人工清单.md。
+- 结论计入抽检不通过率与自动暂停（autopublish.sample_stats 只看 sample_state，不分人和 Agent）。
+- 审计 kb.sample（actor=agent:kb-reviewer）只记编号、版本、结论、模型、家族、是否校准，不记正文和理由。
+"""
+from __future__ import annotations
+
+import secrets
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..agents import call
+from ..core import audit
+from ..core.config import get_settings
+from ..models import KbItem, KbReview, KbVersion
+from ..services import gateway, jobs
+from . import autopublish, candidate, sources
+
+AGENT = "kb-reviewer"
+REVIEWER = f"agent:{AGENT}"
+ROLE = "sample_agent"
+JOB = "kb.sample_agent"
+CALIB_WINDOW = 20
+CALIB_MIN = 5
+MAX_BODY = 6_000
+MAX_NEIGHBOR = 1_500
+CHECKS = {"clause_no": "条款号与标题、上下条衔接正确", "complete": "没有截断（句子、列项完整）",
+          "single": "没有串条（不含上一条或下一条的内容）", "faithful": "与原件一致（没有错字、漏字、多出的文字）",
+          "guard": "机密级检测处理得当（不含机密级内容，也没有把正常条文误当机密删掉）"}
+VERDICTS = ("passed", "failed", "unsure")
+
+OUTPUT_RULES = """
+
+---
+
+# 平台调用说明（依据原文抽检）
+
+本次不是条目审核，而是对**程序从官方原件机械切分出的一条条款**做抽检。按下面五项逐项核对，**只输出一个 JSON 对象**：
+
+{"checks": {"clause_no": {"pass": true, "reason": "一句话"}, "complete": {...}, "single": {...},
+            "faithful": {...}, "guard": {...}},
+ "verdict": "passed | failed | unsure", "problem": "判 failed 时写明问题（至少 5 个字），否则留空"}
+
+五项：clause_no 条款号与标题、上下条衔接正确；complete 没有截断；single 没有串条；faithful 与原件一致（对照
+原件信息与上下条判断）；guard 机密级检测处理得当。五项都确定通过才写 passed；确定有问题写 failed；
+材料不足以判断或拿不准一律写 unsure，不要猜。"""
+
+
+def enabled(db: Session) -> tuple[bool, str]:
+    """是否由 Agent 抽检；关闭时返回原因。"""
+    if not get_settings().kb_sample_agent_src:
+        return False, "KB_SAMPLE_AGENT_SRC=false"
+    acc = accuracy(db)
+    if acc["fallback"]:
+        return False, f"校准一致率 {acc['rate']:.0%} 低于 {acc['min']:.0%}，退回全人工抽检"
+    return True, ""
+
+
+def accuracy(db: Session) -> dict:
+    """最近 CALIB_WINDOW 次校准（Agent 下了结论、知识专家又人工抽检的）的一致率。"""
+    agent_rows = db.execute(select(KbReview.version_id, KbReview.decision)
+                            .where(KbReview.review_role == ROLE, KbReview.decision.in_(("approve", "reject")))
+                            .order_by(KbReview.id.desc())).all()
+    ids = [r.version_id for r in agent_rows]
+    human = {vid: d for vid, d in db.execute(select(KbReview.version_id, KbReview.decision)
+                                             .where(KbReview.review_role == "sample", KbReview.version_id.in_(ids)))
+             } if ids else {}
+    pairs = [(d, human[vid]) for vid, d in agent_rows if vid in human][:CALIB_WINDOW]
+    agree = sum(a == h for a, h in pairs)
+    floor = get_settings().kb_sample_agent_accuracy_min
+    rate = agree / len(pairs) if pairs else 1.0
+    return {"checked": len(pairs), "agree": agree, "rate": rate, "min": floor,
+            "fallback": len(pairs) >= CALIB_MIN and rate < floor}
+
+
+def eligible(v: KbVersion) -> bool:
+    return (v.auto_review == autopublish.PLATFORM and v.sample_state == "pending" and not v.item.retired
+            and not any(r.review_role == ROLE for r in v.reviews))
+
+
+def due(db: Session) -> list[KbVersion]:
+    return [v for v in autopublish.sample_queue(db) if eligible(v)]
+
+
+def enqueue(db: Session, created_by: str, ids: list[int] | None = None) -> int | None:
+    """排一次批量抽检任务；开关关闭或没有待抽检的返回 None。"""
+    if not enabled(db)[0]:
+        return None
+    ids = ids if ids is not None else [v.id for v in due(db)]
+    if not ids:
+        return None
+    return jobs.enqueue(db, JOB, {"version_ids": ids}, created_by=created_by, max_attempts=2)
+
+
+def _neighbor(db: Session, v: KbVersion, step: int) -> str:
+    """同一份原件切出的上一条 / 下一条（按导入顺序），供判断截断、串条和条号衔接。"""
+    prefix = "-".join((v.item.import_key or "").split("-")[:2]) + "-"
+    order = KbItem.id.desc() if step < 0 else KbItem.id
+    cmp = KbItem.id < v.item_id if step < 0 else KbItem.id > v.item_id
+    other = db.scalar(select(KbVersion).join(KbItem, KbItem.id == KbVersion.item_id)
+                      .where(KbItem.import_key.like(prefix + "%"), cmp).order_by(order, KbVersion.id.desc()).limit(1))
+    return "（无）" if other is None else f"{other.title}\n{other.body[:MAX_NEIGHBOR]}"
+
+
+def _message(db: Session, v: KbVersion) -> str:
+    return (f"# 原件信息\n名称：{v.ref_document}　文号或标准号：{v.ref_code}　版本：{v.ref_version}　"
+            f"现行状态：{v.ref_status}\n来源：{v.source_detail}\n平台核验：{'、'.join(sources.VERIFY_RULES.values())}\n\n"
+            f"# 待抽检条款\n标题：{v.title}\n\n{v.body[:MAX_BODY]}\n\n"
+            f"# 上一条\n{_neighbor(db, v, -1)}\n\n# 下一条\n{_neighbor(db, v, 1)}")
+
+
+def _clean(data: dict) -> tuple[str, dict, str]:
+    raw = data.get("checks") if isinstance(data.get("checks"), dict) else {}
+    checks = {}
+    for k in CHECKS:
+        c = raw.get(k) if isinstance(raw.get(k), dict) else {}
+        checks[k] = {"pass": c.get("pass") is True, "reason": str(c.get("reason") or "没有给出")[:300]}
+    verdict = str(data["verdict"]) if data.get("verdict") in VERDICTS else "unsure"
+    problem = str(data.get("problem") or "").strip()[:1000]
+    if verdict == "passed" and not all(c["pass"] for c in checks.values()):
+        verdict = "unsure"                         # 结论与逐项不一致：不下结论
+    if verdict == "failed" and len(problem) < 5:
+        problem = "；".join(f"{CHECKS[k]}：{c['reason']}" for k, c in checks.items() if not c["pass"])[:1000]
+        if len(problem) < 5:
+            verdict = "unsure"
+    return verdict, checks, problem
+
+
+def check(db: Session, v: KbVersion) -> str:
+    """抽检一条：返回 passed / failed（已生效）、calibration（结论已记、留给人工校准）、unsure / skipped（留人工）。"""
+    if not eligible(v):
+        return "skipped"
+    on, why = enabled(db)
+    if not on:
+        return "skipped"
+    model, family, note, findings = "", "", "", {}
+    try:
+        doc = call.load(db, AGENT)
+        r = call.call(db, AGENT, _message(db, v), actor=AGENT, doc=doc, extra=OUTPUT_RULES, parse=call.json_object,
+                      role="review", exclude_families=[v.model_family] if v.model_family else ())
+        out = r.completion
+        model, family = out.model, out.family
+        if out.demo:
+            verdict, note = "unsure", "未接入模型（演示模式）"
+        elif out.degraded or (v.model_family and out.family == v.model_family):
+            verdict, note = "unsure", "审核模型与起草模型同家族，独立性不足，转人工抽检"
+            findings = {"model_family": out.family, "degraded": True}
+        else:
+            verdict, checks, problem = _clean(r.data)
+            findings = {"checks": checks, "problem": problem, "model_family": out.family, "degraded": False}
+            note = problem if verdict == "failed" else ("拿不准，转人工抽检" if verdict == "unsure" else "")
+    except call.AgentUnavailable:
+        verdict, note = "unsure", "知识审核 Agent 未登记、已停用或 md 缺失"
+    except gateway.BlockedError:
+        verdict, note = "unsure", "条款含机密级内容，未发送给模型"
+    except gateway.GatewayError:
+        verdict, note = "unsure", "模型调用失败"
+    except call.OutputInvalid:
+        verdict, note = "unsure", "Agent 返回格式无法解析"
+    calib = verdict in ("passed", "failed") and secrets.SystemRandom().random() < get_settings().kb_sample_agent_calibrate_rate
+    decision = {"passed": "approve", "failed": "reject"}.get(verdict, "flag")
+    head = {"passed": "Agent 抽检：通过", "failed": "Agent 抽检：不通过", "unsure": "Agent 抽检：拿不准，转人工抽检"}[verdict]
+    if calib:
+        head += "（校准抽中，结论待知识专家复核，暂不生效）"
+    v.reviews.append(KbReview(reviewer=REVIEWER, review_role=ROLE, decision=decision,
+                              comment=(head + (f"；{note}" if note else ""))[:1000],
+                              findings={**findings, "verdict": verdict, "calibration": calib, "note": note}))
+    applied = verdict in ("passed", "failed") and not calib
+    shadow = v.status == candidate.STATUS
+    current = v.item.current_version_id == v.id and v.status == "published"
+    if applied:
+        v.sample_state = verdict
+    db.commit()
+    audit.record(db, actor=REVIEWER, action="kb.sample", result="allowed", doc_id=v.item.doc_id, version=v.version,
+                 decision={"passed": "pass", "failed": "fail"}.get(verdict, "unsure"), agent=AGENT, model=model,
+                 model_family=family, calibration=calib, applied=applied, candidate=shadow)
+    if applied and verdict == "failed":
+        if shadow:                                   # 候选抽检不通过：不晋级，退回人工审核（同人工抽检）
+            candidate.return_to_review(db, v, REVIEWER, "sample_failed")
+        if current:                                  # 现行版本不通过：自动登记质量事件（同人工抽检）
+            from ..services import quality_incidents
+            quality_incidents.register_system(db, "kb.sample", category="fact_mismatch", ref_kind="kb_item",
+                                              ref_id=v.item.doc_id, description=note)
+    return "calibration" if calib else verdict
+
+
+def run_batch(db: Session, ids: list[int]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for vid in ids:
+        v = db.get(KbVersion, vid)
+        out = check(db, v) if v is not None else "skipped"
+        counts[out] = counts.get(out, 0) + 1
+    return counts
+
+
+@jobs.handler(JOB)
+def _job(payload: dict, ctx: jobs.JobContext) -> None:
+    from ..core.db import SessionLocal
+
+    with SessionLocal() as db:
+        run_batch(db, [int(x) for x in payload.get("version_ids", [])])
