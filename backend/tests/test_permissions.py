@@ -163,6 +163,8 @@ MATRIX = [
     (("GET", "/api/deletions/999999", None),            (403, 403, 403, 404, 403)),
     # 六期 A151：导出删除记录只给咨询业务负责人（审计员只读列表 /api/audit/deletions，不导出）
     (("GET", "/api/deletions/export", None),            (403, 403, 403, 403, 403)),
+    # #1150 D18：项目经理可按项目导出自己项目的删除记录（BANK-A 没有已完成的记录 → 404），非成员 404
+    (("GET", "/api/deletions/export?project=BANK-A", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/deletions/999999/confirm", {"flowback": "none"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/deletions/999999/cancel", {"reason": "客户书面撤回"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deletions", None),   (200, 404, 403, 403, 403)),
@@ -392,6 +394,9 @@ MATRIX = [
     # 五期 A按章复核：项目经理复核某章当前版本；member 是 BANK-A 项目经理，D1 已签署 409；非成员 404
     (("POST", "/api/projects/BANK-A/deliverables/D1/signoff/review", {"seq": 1, "version": 1}), (409, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/review", {"seq": 1, "version": 1}), (404, 404, 403, 403, 403)),
+    # 六期 #1133 深度档知识专家审阅：member（BANK-A 项目经理）不是知识专家 403；非成员 404
+    (("POST", "/api/projects/BANK-A/deliverables/D7/signoff/expert", {"decision": "approve"}), (403, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/signoff/expert", {"decision": "approve"}), (404, 404, 403, 403, 403)),
     # 五期 A21 签署锁定依据、更正版、基线包：成员可看；member 是 BANK-A 项目经理，D7 未签署生成更正版 409；非成员 404
     (("GET", "/api/projects/BANK-A/deliverables/D7/basis", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/deliverables/D7/correction", None), (409, 404, 403, 403, 403)),

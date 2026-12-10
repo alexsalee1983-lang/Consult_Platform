@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { NoPermission, hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { api } from "../api.js";
@@ -9,14 +9,15 @@ import RelLink from "../components/RelLink.jsx";
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
 // 顶部四数（未补缺口 · 卡在人身上 · 本周补齐 · 平均补齐时长，负责人 12-08 定）+ 产品 / 行业 / 地区筛选整页联动；
 // 流向图（缺口池 → Agent 自动补 / 卡在人身上 → 审核发布中 → 本周补齐）与可写率累积线（实线已发生、虚线按当前补齐速度预计）；
-// “卡在人身上”清单按 紧迫度 ÷ 预估工时 排序，写明补完解锁几章或离解锁还差几项，“去处理”进我的任务。
-// 待挂载池、本体变更、知识审批不单设页，是本页的类别筛选（?kind=pool / onto / rev，旧入口改道到这里）；
+// “卡在人身上”清单按 紧迫度 ÷ 预估工时 排序，写明补完解锁几章或离解锁还差几项，“去处理”在清单内展开直接处理（#1150 D25）。
+// 待挂载池、本体变更、知识审批、归档候选不单设页，是本页的类别筛选（?kind=pool / onto / rev / archive，旧入口改道到这里）；
 // 健康总览点格跳本页并只显示该格（?cell=产品:域）。数据只取 /api/kb/gaps/board 与 /api/kb/health/link-pool。
 export const GAP_KINDS = [
   { id: "", label: "卡在人身上" },
   { id: "pool", label: "待挂载池" },
   { id: "onto", label: "本体变更" },
   { id: "rev", label: "知识审批" },
+  { id: "archive", label: "归档候选", knowledge: true },   // #1150 D24：知识管理员任务卡“归档候选”的入口
 ];
 const REVIEW_FIX = new Set(["来源确认", "手动下载"]);
 const FILTERS = [["product", "产品"], ["industry", "行业"], ["region", "地区"]];
@@ -116,7 +117,65 @@ function Trend({ trend }) {
   );
 }
 
-function GapRows({ rows }) {
+// #1150 D25：清单内直接处理——来源确认（知识管理员确认 / 不采纳）、手动下载（上传原件）、
+// 萃取题与征集（被派的人去投料箱回答或转给下一位）；处理完重取清单，卡在人身上的自然消失
+function GapAct({ r, onDone }) {
+  const { user } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [file, setFile] = useState(null);
+  const [title, setTitle] = useState("");
+  const [url, setUrl] = useState("");
+  const admin = hasRole(user, "knowledge_admin");
+  async function run(fn) {
+    setBusy(true);
+    setErr("");
+    try {
+      await fn();
+      onDone();
+    } catch (e) {
+      setErr(e.message || "提交失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+  let body;
+  if (r.fix === "来源确认") {
+    body = admin ? (
+      <div className="row g6 wrap">
+        <span className="sub">来源 <span className="mono">{r.key}</span>：确认后进入采集；不采纳即关闭这条缺口。</span>
+        <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "approve"))}>确认来源</button>
+        <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "reject"))}>不采纳</button>
+      </div>
+    ) : <span className="sub">等知识管理员确认来源。</span>;
+  } else if (r.fix === "手动下载") {
+    body = isKnowledge(user) ? (
+      <div className="row g6 wrap">
+        <input type="file" aria-label={`原件 ${r.id}`} accept=".pdf,.docx,.doc,.html,.htm,.txt" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+        <input className="inp sm" aria-label={`标题 ${r.id}`} maxLength={200} placeholder="标题（公开法规标准名）" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input className="inp sm" aria-label={`下载网址 ${r.id}`} maxLength={500} placeholder="下载网址（编号类缺口必填）" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <button type="button" className="btn sm" disabled={busy || !file} onClick={() => run(() => api.kbManualUpload(r.id, file, title.trim(), url.trim()))}>上传原件</button>
+      </div>
+    ) : <span className="sub">等知识专家或知识管理员上传原件。</span>;
+  } else if (r.who === user?.username) {
+    body = (
+      <div className="row g6 wrap">
+        <Link className="btn sm" to={`/kb/intake?gap=${r.id}`}>在投料箱回答</Link>
+        <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.kbGapPass(r.id))}>我不熟，转给下一位</button>
+      </div>
+    );
+  } else {
+    body = <span className="sub">已派给 {r.who}，等对方回答；超时 7 天自动转给下一位。</span>;
+  }
+  return (
+    <tr aria-label={`处理 ${r.id}`}>
+      <td colSpan={8}>{body}{err && <div role="alert" className="err">{err}</div>}</td>
+    </tr>
+  );
+}
+
+function GapRows({ rows, onDone }) {
+  const [open, setOpen] = useState(null);
   if (!rows.length) return <div className="sub">当前筛选下没有卡在人身上的缺口。</div>;
   return (
     <div className="tbl-wrap">
@@ -124,16 +183,20 @@ function GapRows({ rows }) {
         <thead><tr><th>格子（产品 × 控制域）</th><th>缺什么</th><th>补法</th><th>谁</th><th>卡了</th><th>为谁急</th><th>补完解锁</th><th /></tr></thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id}>
-              <td><b>{r.cell ? r.cell.replace(":", " × ") : "—"}</b></td>
-              <td>{r.what.length ? r.what.join("、") : r.key}{r.layer && <span className="sub"> · {r.layer}</span>}</td>
-              <td><span className="chip c-a">{r.fix}</span></td>
-              <td>{r.who}</td>
-              <td style={r.waited_days >= 7 ? { color: "var(--crim)" } : undefined}>{r.waited_days} 天{r.waited_days >= 7 ? " 逾期" : ""}</td>
-              <td className="sub">{r.demand ? `${r.demand} 个项目要用` : "—"}{r.need_by ? ` · ${r.need_by.slice(5)} 前` : ""}</td>
-              <td>{unlockText(r)}</td>
-              <td><Link to="/my-tasks">去处理</Link></td>
-            </tr>
+            <Fragment key={r.id}>
+              <tr>
+                <td><b>{r.cell ? r.cell.replace(":", " × ") : "—"}</b></td>
+                <td>{r.what.length ? r.what.join("、") : r.key}{r.layer && <span className="sub"> · {r.layer}</span>}</td>
+                <td><span className="chip c-a">{r.fix}</span></td>
+                <td>{r.who}</td>
+                <td style={r.waited_days >= 7 ? { color: "var(--crim)" } : undefined}>{r.waited_days} 天{r.waited_days >= 7 ? " 逾期" : ""}</td>
+                <td className="sub">{r.demand ? `${r.demand} 个项目要用` : "—"}{r.need_by ? ` · ${r.need_by.slice(5)} 前` : ""}</td>
+                <td>{unlockText(r)}</td>
+                <td><button type="button" className="btn sm" aria-expanded={open === r.id}
+                  onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "收起" : "去处理"}</button></td>
+              </tr>
+              {open === r.id && <GapAct r={r} onDone={() => { setOpen(null); onDone(); }} />}
+            </Fragment>
           ))}
         </tbody>
       </table>
@@ -182,6 +245,64 @@ function PoolEntry({ e, onDone }) {
         {err && <div role="alert" className="err">{err}</div>}
       </td>
     </tr>
+  );
+}
+
+// #1150 D24：180 天零引用归档候选；知识专家只看，知识管理员勾选后按批归档（可在条目处恢复）
+function ArchiveView({ admin }) {
+  const [d, setD] = useState(null);
+  const [error, setError] = useState(null);
+  const [pick, setPick] = useState(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [n, setN] = useState(0);
+  useEffect(() => { setD(null); api.kbArchiveCandidates().then(setD).catch(setError); }, [n]);
+  if (!d) return <Loading error={error} inline />;
+  const toggle = (id) => setPick((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x; });
+  async function confirm() {
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await api.kbArchive([...pick]);
+      setMsg(`已归档 ${r.archived.length} 条${r.skipped.length ? `，跳过 ${r.skipped.length} 条（已不是候选）` : ""}`);
+      setPick(new Set());
+      setN((x) => x + 1);
+    } catch (e) {
+      setMsg(e.message || "提交失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="sub my8">建条满 {d.days} 天且近 {d.days} 天零引用的条目，共 {d.items.length} 条；只列候选、不判好坏，归档后不进检索默认结果，可恢复。</div>
+      {d.items.length ? (
+        <div className="tbl-wrap">
+          <table className="tbl" aria-label="归档候选">
+            <thead><tr>{admin && <th />}<th>条目</th><th>知识层</th><th>累计引用</th><th>最后引用</th></tr></thead>
+            <tbody>
+              {d.items.map((x) => (
+                <tr key={x.doc_id}>
+                  {admin && <td><input type="checkbox" aria-label={`选 ${x.doc_id}`} checked={pick.has(x.doc_id)} onChange={() => toggle(x.doc_id)} /></td>}
+                  <td>{x.title}<div className="sub mono">{x.doc_id}</div></td>
+                  <td>{x.layer}</td>
+                  <td>{x.citations}</td>
+                  <td className="sub">{x.last_cited ? x.last_cited.slice(0, 10) : "从未被引用"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <div className="sub">没有归档候选。</div>}
+      {admin && d.items.length > 0 && (
+        <div className="row g6 mt6">
+          <button type="button" className="btn sm" onClick={() => setPick(new Set(d.items.map((x) => x.doc_id)))}>全选</button>
+          <button type="button" className="btnp sm" disabled={busy || !pick.size} onClick={confirm}>确认归档所选（{pick.size}）</button>
+        </div>
+      )}
+      {!admin && <div className="sub mt6">归档由知识管理员按批确认。</div>}
+      {msg && <div className="sub mt6" role="status">{msg}</div>}
+    </>
   );
 }
 
@@ -269,7 +390,7 @@ export default function KbGaps() {
           <section className="pnl pad" aria-label="缺口清单">
             <div className="row g6 wrap" role="tablist" aria-label="类别">
               <span className="sub">类别</span>
-              {GAP_KINDS.map((k) => (
+              {GAP_KINDS.filter((k) => !k.knowledge || knowledge).map((k) => (
                 <button key={k.id || "human"} type="button" role="tab" aria-selected={kind === k.id}
                   className={`chip ${kind === k.id ? "c-c" : ""}`} onClick={() => update("kind", k.id)}>{k.label}</button>
               ))}
@@ -282,17 +403,19 @@ export default function KbGaps() {
               )}
               {cell && <><span className="chip c-a">只看 {cell.replace(":", " × ")}</span><button type="button" className="btn sm" onClick={() => update("cell", "")}>清除</button></>}
             </div>
-            {kind === "pool" || kind === "onto" ? (
+            {kind === "archive" ? (
+              knowledge ? <ArchiveView admin={isKnowledgeAdmin(user)} /> : <div className="sub">归档候选由知识管理员、知识专家处理。</div>
+            ) : kind === "pool" || kind === "onto" ? (
               knowledge ? <PoolView kind={kind} expert={expert} refresh={() => setN((x) => x + 1)} />
                 : <div className="sub">待挂载池与本体变更由知识管理员、知识专家处理。</div>
             ) : (
               <>
                 <div className="my8"><b>{title}</b> <span className="sub">— 按 紧迫度 ÷ 预估工时 排序；每行写明补完解锁几章或离解锁还差几项</span></div>
-                <GapRows rows={rows} />
+                <GapRows rows={rows} onDone={() => setN((x) => x + 1)} />
                 {kind === "rev" && knowledge && <div className="sub mt6">分歧、低置信、去标识等审核例外经“我的任务”的卡处理；<RelLink to="/kb/review">知识审批队列</RelLink></div>}
               </>
             )}
-            <p className="sub mt8">健康总览点热力格 → 跳到本页并只显示该格；“去处理”打开我的任务里对应的任务卡。
+            <p className="sub mt8">健康总览点热力格 → 跳到本页并只显示该格；“去处理”在清单内展开，直接确认、上传或回答。
               平台在补的 {d.flow.agent + d.flow.review} 个只给数字（界面只放人要做的事）。</p>
           </section>
         </>

@@ -533,6 +533,9 @@ export const api = {
   kbLinkPoolItem: (versionId, controlIds) => request(`/api/kb/health/link-pool/items/${versionId}`, { method: "POST", body: JSON.stringify({ control_ids: controlIds }) }),
   // 六期 A138：缺口与补齐页（顶部四数、流向、卡在人身上清单、可写率趋势）
   kbGapBoard: (q = {}) => request(`/api/kb/gaps/board?${new URLSearchParams(q)}`),
+  kbGapPass: (id) => request(`/api/kb/gaps/${encodeURIComponent(id)}/pass`, { method: "POST", body: "{}" }),   // #1150 D25
+  kbArchiveCandidates: () => request("/api/kb/archive/candidates"),                                         // #1150 D24
+  kbArchive: (docIds) => request("/api/kb/archive", { method: "POST", body: JSON.stringify({ doc_ids: docIds }) }),
   // #857：槽位认可、12 统一域复核（知识专家）
   kbSignoff: () => request("/api/kb/signoff"),
   kbSignSlots: (id, items) => request(`/api/kb/signoff/cards/${id}`, { method: "POST", body: JSON.stringify({ items }) }),
@@ -676,6 +679,9 @@ export const api = {
   acceptRecommended: (code, dcode) => request(`${dpath(code, dcode)}/cards/accept-recommended`, { method: "POST" }),
   signoffAction: (code, dcode, action, comment = "") =>   // submit / sign / return
     request(`${dpath(code, dcode)}/signoff/${action}`, { method: "POST", body: JSON.stringify({ comment }) }),
+  // 六期 #1133：深度档知识专家审阅（approve 通过 / return 驳回回到起草，驳回必须写理由）
+  expertReview: (code, dcode, decision, comment = "") =>
+    request(`${dpath(code, dcode)}/signoff/expert`, { method: "POST", body: JSON.stringify({ decision, comment }) }),
   // 五期 A83：项目经理复核某章当前版本（写签分离按章判断）
   reviewSection: (code, dcode, seq, version) =>
     request(`${dpath(code, dcode)}/signoff/review`, { method: "POST", body: JSON.stringify({ seq, version }) }),

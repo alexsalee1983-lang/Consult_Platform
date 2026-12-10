@@ -308,7 +308,7 @@ export function MeetingPage({ code, seg = "n1-meet" }) {
   return (
     <>
       {head(p, stepName(seg, p.depth) || cfg.title)}
-      <MeetingTabs key={seg} code={p.code} kind={cfg.kind} src={cfg.src} title={cfg.title} onChanged={() => { load(); notifyTodos(); }} />
+      <MeetingTabs key={seg} code={p.code} kind={cfg.kind} src={cfg.src} title={cfg.title} strict={p.tier === "strict" && seg === "n1-meet"} onChanged={() => { load(); notifyTodos(); }} />
       {cfg.rel && (
         <div className="row mt8" aria-label="相关">
           {cfg.rel.map(([to, label]) => <RelLink key={to} to={`${base(p.code)}/${to}`}>{label}</RelLink>)}

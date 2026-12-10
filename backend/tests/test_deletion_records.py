@@ -96,7 +96,7 @@ def test_lead_exports_deletion_records_docx():
     pmc, ld, a = logged_in_client(app, pm), logged_in_client(app, lead), logged_in_client(app, auditor)
     try:
         url = f"/api/deletions/export?project={code}"
-        assert pmc.get(url).status_code == 403                         # 项目经理不能导出
+        assert pmc.get("/api/deletions/export").status_code == 403     # 项目经理不能导出全部（#1150 D18）
         assert a.get(url).status_code == 403                           # 审计员只读列表，不导出
         assert ld.get("/api/deletions/export?project=NO-SUCH").status_code == 404
         r = ld.get(url)
@@ -117,4 +117,35 @@ def test_lead_exports_deletion_records_docx():
         logs = db.scalars(select(AuditLog).where(AuditLog.action == "project.deletion.export")).all()
     assert any(x.result == "allowed" and x.project_code == code for x in logs)
     assert any(x.result == "denied" for x in logs)
+    assert all(REF not in (x.detail or "") for x in logs)
+
+
+def test_manager_exports_own_project_deletion_records():
+    """#1150 D18：项目经理可导出自己项目的删除记录；普通成员 403、非成员 404、不带项目 403。"""
+    pm = create_user((CONSULTANT,))
+    code = _project(pm[0])
+    other = _project(create_user((CONSULTANT,))[0])
+    day = date.today() - timedelta(days=2)
+    for c in (code, other):
+        _deletion(c, status="done", due_by=day, confirmed_by="lead-z", confirmed_at=_done_at(day),
+                  completed_at=_done_at(day), counts={"evidences": 1})
+    member = create_user((CONSULTANT,), {code: "member"})
+    pmc, mc = logged_in_client(app, pm), logged_in_client(app, member)
+    try:
+        r = pmc.get(f"/api/deletions/export?project={code}")
+        assert r.status_code == 200, r.text
+        doc = Document(io.BytesIO(r.content))
+        text = "\n".join([c.text for t in doc.tables for row in t.rows for c in row.cells] +
+                         [p.text for p in doc.paragraphs])
+        assert code in text and other not in text and REF not in text
+        assert pmc.get(f"/api/deletions/export?project={other}").status_code == 404     # 非成员看不到
+        assert pmc.get("/api/deletions/export").status_code == 403                      # 全部只给负责人
+        assert mc.get(f"/api/deletions/export?project={code}").status_code == 403       # 普通成员不能导出
+    finally:
+        for x in (pmc, mc):
+            x.__exit__(None, None, None)
+    with SessionLocal() as db:
+        logs = db.scalars(select(AuditLog).where(AuditLog.action == "project.deletion.export",
+                                                 AuditLog.actor == pm[0])).all()
+    assert any(x.result == "allowed" and x.project_code == code for x in logs)
     assert all(REF not in (x.detail or "") for x in logs)

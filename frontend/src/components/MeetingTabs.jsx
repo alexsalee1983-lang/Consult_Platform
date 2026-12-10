@@ -11,6 +11,7 @@ import { can } from "../allowed.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
 import { LoadFail, Loading } from "./common.jsx";
 import OfflineConfirm from "./OfflineConfirm.jsx";
+import StrictCards from "./StrictCards.jsx";
 
 const TABS = [["live", "会议模式"], ["min", "纪要"], ["back", "回收"], ["op", "意见"]];
 const FIX = "Z";                // 六期 A167：已开的会追加的更正（不计入会上进度）
@@ -160,7 +161,7 @@ function Minutes({ code, m, t, locked, setErr, fixes, onCorrect, generic }) {
   );
 }
 
-function Back({ code, m, t, pv, locked, onConfirm, canConfirm, generic }) {
+function Back({ code, m, t, pv, locked, onConfirm, canConfirm, generic, strict, onChanged }) {
   const blocked = !pv || pv.unmarked > 0 || pv.drafts > 0;
   const groups = {};
   (pv?.effects || []).forEach((e) => { const k = EFFECT[e.kind] || "下游刷新"; (groups[k] ||= []).push(e); });
@@ -185,6 +186,12 @@ function Back({ code, m, t, pv, locked, onConfirm, canConfirm, generic }) {
           <ul className="lst">{list.map((e, n) => <li key={n}>{e.text}</li>)}</ul>
         </div>
       ))}
+      {strict && (
+        <div className="mt6" aria-label="严格档摘要卡导入">
+          <div className="sub">严格档：会上资料不出客户现场，摘要卡在这里导入（与 现场访谈 › 准备 第 2 层同一入口）。</div>
+          <StrictCards code={code} onChange={onChanged} />
+        </div>
+      )}
       {pv && !pv.effects.length && <EmptyState title="没有需要刷新的下游">本次确认只改纪要本身，可以直接确认。</EmptyState>}
       {locked && generic && t.pending > 0 && <OfflineConfirm code={code} mid={m.id} />}{/* 六期 A130：会后离线确认表 */}
     </>
@@ -271,7 +278,7 @@ function AddOpinion({ onAdd }) {
   );
 }
 
-export default function MeetingTabs({ code, kind, title, onChanged, src: given }) {
+export default function MeetingTabs({ code, kind, title, onChanged, src: given, strict = false }) {
   const [src] = useState(() => given || generic(kind));
   const [m, setM] = useState(undefined);       // undefined 加载中，null 还没开会
   const [tab, setTab] = useState("live");
@@ -354,7 +361,7 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given }
       {tab === "live" && <Live m={base} t={t} locked={locked} onMark={onMark} choices={choices}
         extra={src === REVIEW && <AddOpinion onAdd={onAdd} />} />}
       {tab === "min" && <Minutes code={code} m={base} t={t} locked={locked} setErr={setErr} fixes={fixes} onCorrect={onCorrect} generic={!!src.generic} />}
-      {tab === "back" && <Back code={code} m={base} t={t} pv={pv} locked={locked} onConfirm={onConfirm} canConfirm={src.canConfirm(m)} generic={!!src.generic} />}
+      {tab === "back" && <Back code={code} m={base} t={t} pv={pv} locked={locked} onConfirm={onConfirm} canConfirm={src.canConfirm(m)} generic={!!src.generic} strict={strict} onChanged={onChanged} />}
       {tab === "op" && <Opinions m={base} pv={pv} />}
     </section>
   );

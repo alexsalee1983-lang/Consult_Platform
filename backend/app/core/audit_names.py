@@ -82,7 +82,7 @@ NAMES: dict[str, str] = {
     "deliverable.form_import": "导入表单", "deliverable.gate_sign": "门禁签署", "deliverable.outline": "生成提纲",
     "deliverable.refresh": "刷新交付件", "deliverable.refresh.run": "执行交付件刷新", "deliverable.reopen": "重开交付件",
     "deliverable.return": "退回交付件", "deliverable.revise": "改稿", "deliverable.revise.request": "申请改稿",
-    "deliverable.section_review": "章节审阅", "deliverable.sign": "签署交付件", "deliverable.submit": "提交交付件",
+    "deliverable.section_review": "章节审阅", "deliverable.sign": "签署交付件", "deliverable.expert_review": "知识专家审阅", "deliverable.submit": "提交交付件",
     "deliverable.upstream_stale": "上游变更提醒", "deliverable.word_return": "Word 回传", "deliverable.write": "撰写交付件",
     "disposal.confirm": "确认数据处置", "disposal.export": "导出数据处置确认书",
     "eval_gate.run": "运行回归评测", "eval_gate.verdict": "回归评测结论",
