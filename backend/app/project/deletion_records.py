@@ -4,7 +4,7 @@
 （记录内容：对象、时间、操作人、确认人、备份处理）。
 - audit_rows：给安全审计员核对删除是否按期、是否双人（发起人≠确认人）。只有编号、项目代号、类型、日期、
   发起人/确认人、是否逾期、备份清除期限；不含文号、撤销理由、计数和任何资料内容。
-- export_docx：给咨询业务负责人交客户的《删除记录》Word，只含编号、日期、计数、确认人、备份清除日期；
+- export_docx：给咨询业务负责人（#1150 D18 起项目经理也可按本项目导出）交客户的《删除记录》Word，只含编号、日期、计数、确认人、备份清除日期；
   只读库内数据、不调模型；审计 project.deletion.export 只记条数、大小和哈希。
 - 逾期：未完成的过了应完成日；已完成的完成日晚于应完成日。应完成日当天不算逾期。日期按服务器本地日期。
 """
@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.config import get_settings
+from ..core.permissions import CONSULTANT, PROJECT_MANAGER, membership, roles_of
 from ..models import Project, ProjectDeletion, User
 from . import deletion
 
@@ -73,10 +74,12 @@ def audit_rows(db: Session, today: date | None = None) -> list[dict]:
 
 
 def export_records(db: Session, user: User, project_code: str | None) -> list[ProjectDeletion]:
-    """负责人导出的已完成删除记录；非负责人 403（审计 denied）。"""
+    """已完成删除记录的导出：负责人可导全部或按项目；#1150 D18 项目经理可按项目导自己项目的。
+
+    其他人 403（审计 denied）；带项目代号但不是该项目成员的顾问 404（不暴露项目是否存在）。
+    """
     if not deletion._is_lead(db, user):
-        audit.record(db, actor=user.username, action=EXPORT_ACTION, result="denied", reason="not_project_lead")
-        raise RecordsError(403, "只有咨询业务负责人能导出删除记录")
+        _require_manager(db, user, project_code)
     stmt = select(ProjectDeletion).where(ProjectDeletion.status == deletion.DONE).order_by(ProjectDeletion.id)
     if project_code:
         stmt = stmt.join(Project, Project.id == ProjectDeletion.project_id).where(Project.code == project_code)
@@ -84,6 +87,19 @@ def export_records(db: Session, user: User, project_code: str | None) -> list[Pr
     if not rows:
         raise RecordsError(404, "没有已完成的删除记录")
     return rows
+
+
+def _require_manager(db: Session, user: User, project_code: str | None) -> None:
+    roles = roles_of(db, user.id)
+    p = db.scalar(select(Project).where(Project.code == project_code)) if project_code else None
+    m = membership(db, p.id, user.id) if p is not None and CONSULTANT in roles else None
+    if project_code and CONSULTANT in roles and m is None:
+        audit.record(db, actor=user.username, action=EXPORT_ACTION, result="denied", reason="not_member")
+        raise RecordsError(404, "项目不存在")
+    if m is None or m.project_role != PROJECT_MANAGER:
+        audit.record(db, actor=user.username, action=EXPORT_ACTION, result="denied", reason="not_project_lead",
+                     project_code=project_code or "")
+        raise RecordsError(403, "只有咨询业务负责人或本项目的项目经理能导出删除记录")
 
 
 def _counts_text(counts: dict | None) -> str:

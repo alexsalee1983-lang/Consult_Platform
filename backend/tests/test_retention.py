@@ -107,3 +107,15 @@ def test_retention_report_cli(capsys):
     out = capsys.readouterr().out
     line = next(x for x in out.splitlines() if x.startswith(code))
     assert "已到期" in line and "保留 0 个月" in line
+
+
+def test_d35_accept_without_months_uses_project_default_from_creation():
+    """#1152 D35：默认保留期按立项时的规则值记在项目上；登记验收不填月数、合同要点卡没约定时取项目上的值。"""
+    mgr = create_user((CONSULTANT,))
+    code = _project(mgr[0])
+    with SessionLocal() as db:
+        db.scalar(select(Project).where(Project.code == code)).retention_months = 3
+        db.commit()
+    with logged_in_client(app, mgr) as c:
+        r = c.post(f"/api/projects/{code}/acceptance", json={"accepted_on": date.today().isoformat()})
+    assert r.status_code == 200 and r.json()["retention_months"] == 3

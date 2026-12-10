@@ -66,6 +66,7 @@ button { font: inherit; cursor: pointer; }
 .lst > li { padding: 9px 0; border-top: 1px solid var(--ln); }
 .bar { height: 4px; border-radius: var(--r-1); background: var(--s3); overflow: hidden; }
 .bar > i { display: block; height: 100%; }
+.bar.team-load { flex: 1; max-width: 420px; }   /* 团队负载面板 */
 
 .msg-user { align-self: flex-end; max-width: 75%; padding: 9px 14px; border-radius: var(--r-2) var(--r-2) var(--r-1) var(--r-2); background: var(--s3); border: 1px solid var(--ln2); white-space: pre-wrap; }
 .msg-ai { display: flex; gap: 12px; }
@@ -592,3 +593,11 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 @media (max-width: 760px) { .gap-split { grid-template-columns: minmax(0, 1fr); } }
 .my8 { margin: 8px 0; }
 .ml10 { margin-left: 10px; }
+/* 六期 1149 号单 D13：我的项目一项目一卡（54-v4 PCARD）——五灯小雷达 | 主要问题（客户 / 我方 / 知识）| 下一关口 */
+.pjc { padding: 14px 16px; }
+.pjn { color: var(--tx); text-decoration: none; } .pjn:hover { color: var(--cyan); }
+.pjb { display: grid; grid-template-columns: 150px minmax(0, 1fr) 220px; gap: 16px; margin-top: 10px; align-items: start; }
+.iss { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.isl { display: flex; gap: 6px; align-items: flex-start; font-size: var(--fs-5); color: var(--tx); margin: 4px 0; line-height: 1.5; text-decoration: none; }
+.isl:hover { color: var(--cyan); } .isl .l { margin-top: 4px; }
+.pjr { border-left: 1px solid var(--ln); padding-left: 14px; }

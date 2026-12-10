@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { CHOICES, initialDecisions, toApply } from "../onsiteDaily.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
+import ClientFileBench from "./ClientFileBench.jsx";
 
 export default function OfflineConfirm({ code, mid }) {
   const [v, setV] = useState(null);
@@ -46,13 +47,14 @@ export default function OfflineConfirm({ code, mid }) {
       <div className="row g14">
         <b>离线确认表 · {v.items.length} 项待定</b>
         <span className="sub">只含会上标“待定”的项；会后发客户填，收回导入，逐项核对后应用</span>
-        <span className="f1" />
-        <button type="button" className="btn sm" disabled={busy || !v.items.length} onClick={() => run(() => api.meetingOfflineExcel(code, mid))}>下载 Excel</button>
+      </div>
+      <ClientFileBench code={code} kind="offline" title="离线确认表" fileRef={mid} importable={false}
+        disabled={busy || !v.items.length} exportLabel="导出 Excel（自动登记）" onExport={() => api.meetingOfflineExcel(code, mid)}>
         <label className="btn sm">
           导入回填表
           <input type="file" accept=".xlsx" hidden disabled={busy || !v.items.length} aria-label="导入客户回填的离线确认表" onChange={onFile} />
         </label>
-      </div>
+      </ClientFileBench>
       {strict && <div className="sub">严格档：建议值用占位符，客户备注不收，只能按建议确认或仍待定。</div>}
       {msg && <div className="note-amber mt6" role="status">{msg}</div>}
       {!v.items.length && <EmptyState title="没有待定项">会上都已确认，或待定项已经应用过离线回填。</EmptyState>}

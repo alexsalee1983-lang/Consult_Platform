@@ -51,6 +51,7 @@ from ..models import User
 from ..models.survey import SurveyAnswer
 from ..models.survey import SelfEvalPack
 from ..project import client_excel
+from ..project import client_files
 from ..project import selfeval as se
 from ..project import agenda as agenda_svc
 from ..project import d2pack
@@ -530,7 +531,8 @@ def interview_export(code: str, db: Session = Depends(get_db), user: User = Depe
     except ExportError as e:
         raise HTTPException(e.status, e.detail) from e
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
+                    headers={**client_files.register(db, user, p, "interview", data),
+                             "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
 
 
 # ---------- 六期 A109：现场访谈与观察（规则见 app/project/onsite.py）----------

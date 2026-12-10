@@ -1,7 +1,7 @@
 // 六期 A141 知识全景的纯逻辑（深浅、跳健康总览、累计线、环形、查询串）；node --test 直接跑
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { healthLink, linePoints, panoramaQuery, ringDash, shade, NO_BASIS, FORBIDDEN_WORDS } from "./kbPanorama.js";
+import { gapsLink, healthLink, linePoints, panoramaQuery, ringDash, shade, NO_BASIS, FORBIDDEN_WORDS } from "./kbPanorama.js";
 
 test("单色深浅只随条数变：0 条不着色，最多的最深，不分红绿", () => {
   assert.equal(shade(0, 10), 0);
@@ -13,6 +13,8 @@ test("单色深浅只随条数变：0 条不着色，最多的最深，不分红
 test("看够不够：产品视图跳健康总览同格，统一本体跳健康总览首页", () => {
   assert.equal(healthLink("product", "SOC", "MON"), "/kb/health?cell=SOC%3AMON");
   assert.equal(healthLink("ontology", null, "MON"), "/kb/health");
+  assert.equal(gapsLink("product", "SOC", "MON"), "/kb/gaps?cell=SOC%3AMON");   // #1150 D22
+  assert.equal(gapsLink("ontology", null, "MON"), "/kb/gaps");
 });
 
 test("90 天累计线：点数与数据一致，最后一点在右端，最高点在顶端", () => {

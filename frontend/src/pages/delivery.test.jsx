@@ -173,3 +173,56 @@ test("项目栏：项目管理组下两项——交付管理（四页签任一�
     ["/project/BANK-A/docs", "交付管理"], ["/project/BANK-A/settings", "交付设置"]]);
   expect(g.querySelector("a.on").textContent).toBe("交付管理");
 });
+
+// 六期 #1149 D15：异常处理加“记录结论异议”——存为该交付件的客户意见卡（走机密级检测、严格档占位符、审计不记原文）
+function typeIn(node, text) {
+  const proto = node.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  act(() => {
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(node, text);
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+test("工作项1149 D15 异常处理：记录结论异议存为差距分析报告的客户意见卡，带处理级别", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, deliverables: [...PROJECT.deliverables, { code: "D4", title: "现状差距分析", status: "review" }] });
+  stub.clientFeedback = vi.fn(async () => ({ items: [{ id: 9 }] }));
+  const c = await MANAGE("/project/BANK-A/exc");
+  const sec = c.querySelector('[aria-label="结论异议"]');
+  expect(sec.textContent).toContain("记录结论异议");
+  expect(sec.textContent).not.toMatch(BANNED);
+  await act(async () => { [...sec.querySelectorAll("button")].find((b) => b.textContent.includes("记录结论异议")).click(); });
+  const form = c.querySelector('[aria-label="结论异议表"]');
+  expect(form.querySelector('select[aria-label="涉及交付件"]').value).toBe("D4");
+  expect(form.textContent).toContain("差距分析、符合性初判、整改建议");
+  const send = [...form.querySelectorAll("button")].find((b) => b.textContent === "记为客户意见");
+  expect(send.disabled).toBe(true);
+  typeIn(form.querySelector('[aria-label="涉及结论"]'), "差距项 G-07 分类分级未覆盖非结构化数据");
+  typeIn(form.querySelector('[aria-label="客户说法"]'), "已有文件柜分级标签（虚拟）");
+  typeIn(form.querySelector('[aria-label="补充证据"]'), "客户将补标签台账截图");
+  await act(async () => { [...form.querySelectorAll("button")].find((b) => b.textContent.includes("第 2 级")).click(); });
+  await act(async () => { send.click(); });
+  expect(stub.clientFeedback).toHaveBeenCalledTimes(1);
+  const [code, dcode, items] = stub.clientFeedback.mock.calls[0];
+  expect([code, dcode, items.length, items[0].section]).toEqual(["BANK-A", "D4", 1, null]);
+  expect(items[0].text).toContain("第 2 级 专家复核");
+  expect(items[0].text).toContain("涉及结论：差距项 G-07");
+  expect(items[0].text).toContain("客户说法：已有文件柜分级标签（虚拟）");
+  expect(items[0].text).toContain("补充证据：客户将补标签台账截图");
+  expect(c.querySelector('[aria-label="结论异议"]').textContent).toContain("已记为客户意见");
+});
+
+test("工作项1149 D17 对外格式并入密级标注与术语口径", async () => {
+  base();
+  stub.clientTemplate = async () => ({ storage: true, template: null, strict: false, level: "密级：敏感 · 仅限 BANK-A 项目使用",
+    terms: { term: 2, number: 1, sample: ["SOC 值班组", "告警平台"] } });
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=fmt");
+  const t = c.querySelector('[aria-label="对外格式"]');
+  expect(t.textContent).toContain("密级标注");
+  expect(t.textContent).toContain("密级：敏感 · 仅限 BANK-A 项目使用");
+  expect(t.textContent).toContain("术语与口径");
+  expect(t.textContent).toContain("术语 2 条、关键数字 1 条");
+  expect(t.textContent).toContain("SOC 值班组");
+  expect(t.textContent).not.toContain("密级标注、交付语言随后续工作项上线");
+  expect(t.textContent).not.toMatch(BANNED);
+});

@@ -17,6 +17,7 @@ from .conftest import TEST_PASSWORD, TEST_USER, login, totp_code
 PROTECTED = [
     ("GET", "/api/projects"),
     ("GET", "/api/portfolio"),
+    ("GET", "/api/portfolio/team-load"),
     ("GET", "/api/projects/BANK-A/intake"),                       # 四期 A32 立项与合同要点卡
     ("POST", "/api/projects/BANK-A/intake/basis"),
     ("PUT", "/api/projects/BANK-A/intake/card"),
@@ -105,6 +106,7 @@ PROTECTED = [
     ("GET", "/api/audit/export"),
     ("GET", "/api/audit/status"),
     ("GET", "/api/audit/heads"),
+    ("GET", "/api/audit/chain-status"),
     ("GET", "/api/audit/deletions"),
     ("GET", "/api/auth/me"),
     ("POST", "/api/auth/logout"),
@@ -271,6 +273,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/sign"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/return"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/review"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/expert"),   # 六期 #1133 深度档知识专家审阅
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D3/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
@@ -331,6 +334,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
     ("GET", "/api/projects/BANK-A/pm"),                          # 六期 A122 项目管理横线
     ("GET", "/api/projects/BANK-A/pm/weekly-report"),
+    ("GET", "/api/projects/BANK-A/health"),                      # 六期 #1149 D13 项目卡五灯
     ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
     ("GET", "/api/projects/BANK-A/meeting-events"),
     ("GET", "/api/projects/BANK-A/decisions"),
@@ -382,6 +386,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/disposal"),                  # 六期 A120
     ("POST", "/api/projects/BANK-A/disposal/confirm"),
     ("GET", "/api/projects/BANK-A/disposal/export"),
+    ("GET", "/api/projects/BANK-A/client-files"),
+    ("POST", "/api/projects/BANK-A/client-files/weekly/import"),
     ("GET", "/api/deletions"),
     ("GET", "/api/deletions/export"),
     ("GET", "/api/deletions/1"),
@@ -407,6 +413,7 @@ PROTECTED = [
     ("GET", "/api/admin/jobs"),
     ("POST", "/api/admin/jobs/selfcheck"),
     ("POST", "/api/admin/jobs/1/retry"),
+    ("GET", "/api/admin/storage"),                                  # #1152 D39 模板文件存储与备份
     ("POST", "/api/kb/intake"),
     ("GET", "/api/kb/sources"),
     ("POST", "/api/kb/sources"),

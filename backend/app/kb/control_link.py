@@ -115,13 +115,18 @@ def suggest(title: str, body: str, *, ref_document: str = "", ref_code: str = ""
 
 
 def backfill(db: Session, *, base: Path | None = None, actor: str = "system") -> dict[str, int]:
-    """给 control_ids 为空、有现行版本的条目补挂控制项；返回 {"scanned", "linked"}。会提交。
+    """给 control_ids 为空、有现行版本（或在候选影子期）的条目补挂控制项；返回 {"scanned", "linked"}。会提交。
     B83：待挂载池里满 60 天、已降为普通参考的不再自动挂。"""
     from . import link_pool
 
     old = link_pool.expired_versions(db)
     rows = db.execute(select(KbItem, KbVersion).join(KbVersion, KbVersion.id == KbItem.current_version_id)
                       .where(KbItem.retired.is_(False))).all()
+    # #1172：候选影子期（B24①）还没有现行版本的条目按候选版本补挂（挂载是条目元数据，晋级后直接生效；
+    # 交付侧检索仍只用已发布版本）
+    rows += db.execute(select(KbItem, KbVersion).join(KbVersion, KbVersion.item_id == KbItem.id)
+                       .where(KbItem.retired.is_(False), KbItem.current_version_id.is_(None),
+                              KbVersion.status == "candidate")).all()
     scanned = linked = 0
     for item, v in rows:
         if item.control_ids or v.id in old:

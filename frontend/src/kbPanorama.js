@@ -15,6 +15,11 @@ export function healthLink(view, product, domain) {
   return view === "product" && product ? `/kb/health?cell=${encodeURIComponent(`${product}:${domain}`)}` : "/kb/health";
 }
 
+// #1150 D22：能看缺口与补齐的角色（负责人、知识管理员、知识专家）“看缺口”直达缺口与补齐（产品视图带格子）
+export function gapsLink(view, product, domain) {
+  return view === "product" && product ? `/kb/gaps?cell=${encodeURIComponent(`${product}:${domain}`)}` : "/kb/gaps";
+}
+
 export function linePoints(growth, w, h) {
   if (!growth?.length) return "";
   const max = Math.max(1, ...growth.map((g) => g.n));
