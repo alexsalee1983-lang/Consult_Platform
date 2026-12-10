@@ -457,6 +457,15 @@ def option_label(db: Session, qid: str, value: str) -> str:
     return next((o["label"] for o in (q.options if q else []) if o["key"] == value), "")
 
 
+def option_label_domain(db: Session, qid: str, value: str) -> tuple[str, str]:
+    """六期 #1180：选项文字与题的控制域（事实清单工作台按控制域分大纲），一次取题。"""
+    q = db.scalar(select(SurveyQuestion).where(SurveyQuestion.qid == qid))
+    if not q:
+        return "", ""
+    label = next((o["label"] for o in q.options if o["key"] == value), "") if value else ""
+    return label, str(question_meta(q).get("domain") or "")
+
+
 def get_answer(db: Session, project: Project, answer_id: int) -> SurveyAnswer | None:
     return db.scalar(select(SurveyAnswer).where(SurveyAnswer.project_id == project.id, SurveyAnswer.id == answer_id))
 

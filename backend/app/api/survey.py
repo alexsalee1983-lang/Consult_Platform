@@ -127,6 +127,7 @@ class FactOut(BaseModel):
     source: str
     credibility: int
     spot_check: str
+    domain: str = ""   # 六期 #1180：题的控制域，事实清单工作台按它分大纲
 
 
 class ConfirmIn(BaseModel):
@@ -147,8 +148,9 @@ class SpotIn(BaseModel):
 
 
 def _fact(db: Session, a: SurveyAnswer) -> FactOut:
+    label, domain = svc.option_label_domain(db, a.qid, a.value)
     return FactOut(id=a.id, qid=a.qid, control=a.control, kind=a.kind, respondent_role=a.respondent_role,
-                   value=a.value, label=svc.option_label(db, a.qid, a.value) if a.value else "", text=a.text,
+                   value=a.value, label=label, text=a.text, domain=domain,
                    fact_status=a.fact_status, conflict=a.conflict, confirmed_role=a.confirmed_role,
                    confirmed_at=a.confirmed_at, channel=a.channel, source=a.source,
                    credibility=svc.CREDIBILITY.get(a.source, 0), spot_check=a.spot_check)

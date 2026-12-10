@@ -212,6 +212,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .ev-lst { max-height: 360px; overflow-y: auto; }
 .ev-lst > li { padding: 0; }
 .ev-row { display: grid; grid-template-columns: 52px 1fr auto auto; gap: 10px; align-items: center; width: 100%; padding: 8px 0; border: 0; background: transparent; color: var(--tx); text-align: left; font: inherit; font-size: var(--fs-4); cursor: pointer; }
+.rowbtn { padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; }   /* 六期 #1180 表格行内可点文字 */
 .ev-row:hover .ev-title { color: var(--amber); }
 .ev-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-detail { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 12px; margin-bottom: 8px; background: var(--s2); border-radius: var(--r-1); font-size: var(--fs-5); }
