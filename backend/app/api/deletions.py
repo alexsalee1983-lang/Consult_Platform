@@ -3,6 +3,8 @@
 咨询业务负责人（project_lead 角色，不必是项目成员）：
 GET  /api/deletions?status=open|done|cancelled|all   删除确认队列（只有代号、档位、日期和计数）
 GET  /api/deletions/export?project=               导出已完成的删除记录 Word（六期 A151，只含编号、日期、计数、确认人、备份清除日期）
+GET  /api/deletions/{id}/certificate                 #1170 删除确认书 Word（终确认后；咨询业务负责人；导出经 client_files 登记）
+GET  /api/deletions/{id}/certificate/exports         #1170 删除确认书的外发登记（负责人、安全审计员只读）
 GET  /api/deletions/{id}                             申请详情；待确认时附将删除的计数，完成后附删除记录
 POST /api/deletions/{id}/confirm                     确认删除：必须选经验回流情况（已回流填投料编号）
 POST /api/deletions/{id}/cancel                      撤销提前删除申请（写理由）；到期申请不能撤销
@@ -27,6 +29,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import BUSINESS_ROLES, SECURITY_AUDITOR, project_for_member, require_any, require_business
 from ..models import ProjectDeletion, User
+from ..project import client_files
 from ..project import deletion as svc
 from ..project import deletion_records as records
 
@@ -132,6 +135,31 @@ def export_records(project: str | None = Query(None, max_length=32), db: Session
     return Response(data, media_type=records.DOCX,
                     headers={"Content-Disposition": f"attachment; filename=\"deletion-records.docx\"; "
                              f"filename*=UTF-8''{quote(name)}", "Cache-Control": "no-store"})
+
+
+@router.get("/deletions/{deletion_id}/certificate", dependencies=VIEW)
+def certificate(deletion_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> Response:
+    try:
+        d = svc.get_for_lead(db, user, deletion_id, "project.deletion.certificate")
+        data = records.certificate_docx(d)
+    except svc.DeletionError as e:
+        raise _err(e) from None
+    except records.RecordsError as e:
+        raise HTTPException(e.status, e.detail) from None
+    no = svc.certificate_no(d)
+    return Response(data, media_type=records.DOCX,
+                    headers={**client_files.register(db, user, d.project, "deletion", data, ref=d.id),
+                             "Content-Disposition": f"attachment; filename=\"{no}.docx\"; "
+                             f"filename*=UTF-8''{quote(f'删除确认书-{no}.docx')}", "Cache-Control": "no-store"})
+
+
+@router.get("/deletions/{deletion_id}/certificate/exports", dependencies=VIEW)
+def certificate_exports(deletion_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    try:
+        d = svc.get_for_lead(db, user, deletion_id, "project.deletion.view", read_only=True)
+    except svc.DeletionError as e:
+        raise _err(e) from None
+    return client_files.ledger(db, d.project, "deletion", str(d.id))
 
 
 @router.get("/deletions/{deletion_id}", response_model=DeletionDetail, dependencies=VIEW)

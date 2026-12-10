@@ -101,3 +101,31 @@ test("工作项1150 D18：项目经理在验收与保留期里导出本项目删
   const c2 = await render(<Retention p={{ ...P, retention_state: "due" }} />);
   expect(c2.textContent).not.toContain("导出删除记录");
 });
+
+test("删除确认书（1170）：终确认后在资料删除页经对客文件工作台导出，显示登记版本；审计员不能导出", async () => {
+  const row = { ...ROW, status: "confirmed", certificate_no: "DC-0108-07" };
+  stub.deletions = vi.fn(async () => [row]);
+  stub.deletion = vi.fn(async () => ({ ...row, flowback_suggested: [] }));
+  stub.deletionCertificateExports = vi.fn(async () => ({ exports: [
+    { kind: "deletion", ref: "7", version: 1, at: "2027-01-08T10:00:00", actor: "lead1", sha256: "abcdef0123" }] }));
+  stub.deletionCertificate = vi.fn(async () => ({ name: "删除确认书-DC-0108-07.docx", version: 2 }));
+  const c = await render(<Deletions />);
+  const view = [...c.querySelectorAll("button")].find((b) => b.textContent === "查看");
+  await act(async () => view.click());
+  const bench = c.querySelector('[aria-label="删除确认书 DC-0108-07 工作台"]');
+  expect(bench).toBeTruthy();
+  expect(stub.deletionCertificateExports).toHaveBeenCalledWith(7);  // 负责人不是项目成员：不走项目外发登记
+  expect(bench.textContent).toContain("v1");
+  expect(bench.querySelector('input[type="file"]')).toBeNull();     // 只导出，不导入
+  const btn = [...bench.querySelectorAll("button")].find((b) => b.textContent.startsWith("导出"));
+  await act(async () => btn.click());
+  expect(stub.deletionCertificate).toHaveBeenCalledWith(7);
+  expect(bench.textContent).toContain("已导出 删除确认书-DC-0108-07.docx（v2，已自动登记）");
+
+  act(() => root.unmount()); el.remove();
+  const c2 = await render(<Deletions readOnly />);
+  const v2 = [...c2.querySelectorAll("button")].find((b) => b.textContent === "查看");
+  await act(async () => v2.click());
+  const b2 = c2.querySelector('[aria-label="删除确认书 DC-0108-07 工作台"]');
+  expect([...b2.querySelectorAll("button")].find((b) => b.textContent.startsWith("导出")).disabled).toBe(true);
+});
