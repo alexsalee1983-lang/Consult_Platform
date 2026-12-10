@@ -62,7 +62,7 @@ test("顶部四数、流向、虚线预计与卡在人身上清单", async () =>
   expect(t).toContain("离解锁还差 1 项");
   expect(t).toContain("补完解锁 2 章");
   expect(t).toContain("9 天 逾期");
-  expect(c.querySelector('[aria-label="卡在人身上"] a').getAttribute("href")).toBe("/my-tasks");
+  expect(c.querySelector('[aria-label="卡在人身上"] a')).toBeNull();    // #1150 D25：不再跳我的任务，清单内处理
   expect(board).toHaveBeenCalledWith({});                       // 默认全部产品
   expect(c.querySelector('select[aria-label="产品"]').value).toBe("");
   expect(c.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够|D[1-8]/);
@@ -128,4 +128,65 @@ test("解锁说明与趋势几何", () => {
   const g = trendGeometry({ points: [{ rate: 50 }, { rate: 60 }], target: 70 });
   expect(g.dashed).toBe("");                                    // 没有预计区间就不画虚线
   expect(trendGeometry({ points: [{ rate: 50 }, { rate: 60 }], target: 70, eta: "2 月中旬" }).dashed).not.toBe("");
+});
+
+const goBtn = (c, i) => [...c.querySelectorAll('[aria-label="卡在人身上"] button')].filter((b) => b.textContent === "去处理")[i];
+
+test("#1150 D25：来源确认在清单内由知识管理员直接确认，处理完重取清单", async () => {
+  roles = ["knowledge_admin"];
+  const board = vi.fn(() => Promise.resolve(BOARD));
+  const decide = vi.fn(() => Promise.resolve({ decided: 1 }));
+  Object.assign(stub, { kbGapBoard: board, kbConfirmDecide: decide });
+  const c = await render(<KbGaps />);
+  await act(async () => goBtn(c, 1).click());
+  const row = c.querySelector('[aria-label="处理 2"]');
+  expect(row.textContent).toContain("GB/T 0000");
+  const ok = [...row.querySelectorAll("button")].find((b) => b.textContent === "确认来源");
+  await act(async () => ok.click());
+  expect(decide).toHaveBeenCalledWith([2], "approve");
+  expect(board).toHaveBeenCalledTimes(2);
+  expect(c.querySelector('[aria-label="处理 2"]')).toBeNull();
+});
+
+test("#1150 D25：萃取题派给本人可在清单内转给下一位、去投料箱回答；负责人看来源确认只见等待说明", async () => {
+  roles = ["knowledge_expert"];
+  const pass = vi.fn(() => Promise.resolve({ ok: true }));
+  Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve({ ...BOARD, rows: [{ ...ROWS[0], who: "u1" }, ROWS[1]] })),
+    kbGapPass: pass });
+  const c = await render(<KbGaps />);
+  await act(async () => goBtn(c, 0).click());
+  const row = c.querySelector('[aria-label="处理 1"]');
+  expect(row.querySelector("a").getAttribute("href")).toBe("/kb/intake?gap=1");
+  await act(async () => [...row.querySelectorAll("button")].find((b) => b.textContent.includes("转给下一位")).click());
+  expect(pass).toHaveBeenCalledWith(1);
+  act(() => root.unmount()); el.remove();
+  roles = ["project_lead"];
+  Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)) });
+  const c2 = await render(<KbGaps />);
+  await act(async () => goBtn(c2, 1).click());
+  const r2 = c2.querySelector('[aria-label="处理 2"]');
+  expect(r2.textContent).toContain("等知识管理员确认来源");
+  expect(r2.querySelector("button")).toBeNull();
+});
+
+test("#1150 D24：归档候选类别（任务卡入口 ?kind=archive）知识管理员勾选按批归档；负责人看不到该类别", async () => {
+  roles = ["knowledge_admin"];
+  const items = [{ doc_id: "KB-SOC-0001", title: "旧做法甲", layer: "实践", citations: 0, last_cited: null },
+    { doc_id: "KB-SOC-0002", title: "旧做法乙", layer: "实践", citations: 3, last_cited: "2026-01-02T00:00:00" }];
+  const cands = vi.fn(() => Promise.resolve({ days: 180, items }));
+  const arch = vi.fn(() => Promise.resolve({ archived: ["KB-SOC-0001"], skipped: [] }));
+  Object.assign(stub, { kbGapBoard: vi.fn(() => Promise.resolve(BOARD)), kbArchiveCandidates: cands, kbArchive: arch });
+  const c = await render(<KbGaps />, "/kb/gaps?kind=archive");
+  const t = c.querySelector('[aria-label="归档候选"]');
+  expect(t.textContent).toContain("从未被引用");
+  expect(t.textContent).toContain("2026-01-02");
+  await act(async () => t.querySelector('input[aria-label="选 KB-SOC-0001"]').click());
+  await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith("确认归档所选")).click());
+  expect(arch).toHaveBeenCalledWith(["KB-SOC-0001"]);
+  expect(c.textContent).toContain("已归档 1 条");
+  expect(cands).toHaveBeenCalledTimes(2);
+  act(() => root.unmount()); el.remove();
+  roles = ["project_lead"];
+  const c2 = await render(<KbGaps />);
+  expect([...c2.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).not.toContain("归档候选");
 });

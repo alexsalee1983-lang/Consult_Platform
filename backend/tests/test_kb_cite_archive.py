@@ -146,3 +146,24 @@ def test_api_permissions_and_health(people):  # noqa: F811
         m = next(m for m in indicators.compute(db, now - timedelta(days=30), now)["metrics"]
                  if m["key"] == "archive_candidates")
     assert m["category"] == "知识" and m["target"] == "不判红绿" and m["value"] >= 1
+
+
+def test_archive_candidates_card_for_knowledge_admin(people):  # noqa: F811
+    """#1150 D24：有归档候选时给知识管理员出一张“归档候选”批卡，入口 /kb/gaps?kind=archive；知识专家不出卡。"""
+    x = _publish(people, f"D24-card-{secrets.token_hex(4)}")
+    _age(x, 200)
+    from app.project import my_tasks as mt
+
+    def cards(user: tuple) -> list:
+        with SessionLocal() as db:
+            u = db.scalar(select(User).where(User.username == user[0]))
+            return [t for t in mt.collect_items(db, u) if t.kind == "kb_archive"]
+
+    got = cards(people["admin"])                                     # 不按轮转收窄（共享库里知识管理员多）
+    assert len(got) == 1 and got[0].link == "/kb/gaps?kind=archive" and got[0].domain == "knowledge"
+    assert "条" in got[0].title and x not in got[0].title             # 只给条数，不列条目
+    assert not cards(people["expert"])
+    admin = logged_in_client(app, people["admin"])
+    admin.post("/api/kb/archive", json={"doc_ids": sorted(_cands())})
+    assert not _cands() and not cards(people["admin"])               # 处理完卡自动消失
+    assert not [t for t in admin.get("/api/my-tasks").json()["tasks"] if t["kind"] == "kb_archive"]

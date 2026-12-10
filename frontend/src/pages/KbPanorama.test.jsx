@@ -57,6 +57,7 @@ test("顾问：12 域 × 4 层矩阵、行业参考列提示、无未挂载数�
   expect(el.textContent).not.toContain("未挂");
   expect(el.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够/);
   expect([...el.querySelectorAll("a")].filter((x) => x.textContent.includes("→ 看缺口")).length).toBe(2);   // 每个域一行一个
+  expect([...el.querySelectorAll("a")].find((x) => x.textContent.includes("看缺口")).getAttribute("href")).toBe("/kb/health");   // 顾问看不到缺口页
   expect(el.textContent).toContain("等保 2.0");
   expect(el.textContent).toContain("现状");
   expect(el.textContent).toContain("对照某日");
@@ -65,12 +66,12 @@ test("顾问：12 域 × 4 层矩阵、行业参考列提示、无未挂载数�
   expect(calls[0]).toBe("view=ontology");
 });
 
-test("负责人：看到未挂载数与“→ 看缺口”跳健康总览（A138 缺口与补齐做好后改指缺口页）", async () => {
+test("负责人：看到未挂载数与“→ 看缺口”跳缺口与补齐（#1150 D22）", async () => {
   roles = ["project_lead"];
   await render();
   expect(el.textContent).toContain("未挂 4");
   const a = [...el.querySelectorAll("a")].find((x) => x.textContent.includes("看缺口"));
-  expect(a.getAttribute("href")).toBe("/kb/health");
+  expect(a.getAttribute("href")).toBe("/kb/gaps");
 });
 
 test("下钻：点域进控制项，点控制项见检查点与条目标题（不含正文）", async () => {
