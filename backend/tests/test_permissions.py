@@ -46,6 +46,7 @@ MATRIX = [
     (("GET", "/api/agent-activity/projects", None),     (404, 404, 404, 404, 404)),
     # 项目总览（方案 A）：只给咨询业务负责人；顾问 403（负责人 200 在 test_portfolio 里测）
     (("GET", "/api/portfolio", None),                   (403, 403, 403, 403, 403)),
+    (("GET", "/api/portfolio/team-load", None),         (403, 403, 403, 403, 403)),   # 六期 #1152 D36 团队负载同样只给负责人
     # 指标看板（三期 F2）：只给咨询业务负责人（负责人 200 在 test_indicators 里测）
     (("GET", "/api/indicators", None),                  (403, 403, 403, 403, 403)),
     (("GET", "/api/indicators/drift", None),            (403, 403, 403, 403, 403)),
@@ -636,6 +637,7 @@ MATRIX = [
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/admin/jobs", None),                  (403, 403, 200, 403, 403)),
     (("POST", "/api/admin/jobs/selfcheck", None),       (403, 403, 202, 403, 403)),
+    (("GET", "/api/admin/storage", None),               (403, 403, 200, 403, 403)),   # #1152 D39 只给系统管理员
     (("GET", "/api/users/lookup?q=u_", None),           (200, 200, 403, 403, 403)),
     (("POST", "/api/auth/password", {"old_password": "x", "new_password": "y"}),
                                                         (400, 400, 400, 400, 400)),

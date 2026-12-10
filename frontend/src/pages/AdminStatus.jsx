@@ -21,9 +21,11 @@ export function checkState(v) {
 }
 
 // 网关排队与后台任务：两个接口一起取，失败给原因和重试，不挡住上面的组件状况
+// #1152 D39：“自检”排一个 system.selfcheck 任务；失败任务逐条“重试”（原命令行可做，界面补上）
 function QueueAndJobs() {
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
+  const [msg, setMsg] = useState("");
   const load = useCallback(() => {
     setError("");
     setD(null);
@@ -32,6 +34,9 @@ function QueueAndJobs() {
       .catch((e) => setError(e.message || String(e)));
   }, []);
   useEffect(load, [load]);
+  const run = (p, ok) => p.then((r) => { setMsg(ok(r)); load(); }).catch((e) => setMsg(`操作失败：${e.message || e}`));
+  const selfcheck = () => run(api.adminSelfcheck(), (r) => `已排自检任务 #${r.job_id}，完成后在下面的后台任务计数里看结果`);
+  const retry = (id) => run(api.adminRetryJob(id), () => `已重新排队 #${id}`);
   if (error) return (
     <div className="pnl pad err" role="alert">排队与后台任务加载失败：{error} <button type="button" className="btn sm" onClick={load}>重试</button></div>
   );
@@ -39,6 +44,7 @@ function QueueAndJobs() {
   const q = d.queue || { waiting: 0, oldest_seconds: 0, alert: 0, alert_seconds: 0 };
   const over = q.waiting > 0 && (q.waiting >= q.alert || q.oldest_seconds >= q.alert_seconds);
   const kinds = Object.entries(d.jobs?.summary || {});
+  const failed = (d.jobs?.recent || []).filter((j) => j.status === "failed");
   return (
     <>
       <section className="pnl pad" aria-label="网关排队">
@@ -51,7 +57,11 @@ function QueueAndJobs() {
         </div>
       </section>
       <section className="pnl pad" aria-label="后台任务">
-        <h2 className="h2">后台任务</h2>
+        <div className="row" style={{ gap: 8 }}>
+          <h2 className="h2">后台任务</h2>
+          <button type="button" className="btn sm" style={{ marginLeft: "auto" }} onClick={selfcheck}>自检</button>
+        </div>
+        {msg && <p className="sub" role="status">{msg}</p>}
         {kinds.length === 0 ? <EmptyState title="还没有后台任务">解析、向量化、删除等任务运行后在这里计数</EmptyState> : (
           <div className="tbl-wrap">
           <table className="tbl">
@@ -70,6 +80,27 @@ function QueueAndJobs() {
           </div>
         )}
       </section>
+      {failed.length > 0 && (
+        <section className="pnl pad" aria-label="失败任务">
+          <h2 className="h2">失败任务（最近 50 个任务里）</h2>
+          <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>任务</th><th>类型</th><th>尝试</th><th>最近错误</th><th /></tr></thead>
+            <tbody>
+              {failed.map((j) => (
+                <tr key={j.id}>
+                  <td className="mono">#{j.id}</td>
+                  <td className="mono">{j.kind}</td>
+                  <td className="mono">{j.attempts} / {j.max_attempts}</td>
+                  <td>{j.last_error || "—"}</td>
+                  <td><button type="button" className="btn sm" onClick={() => retry(j.id)}>重试</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        </section>
+      )}
     </>
   );
 }

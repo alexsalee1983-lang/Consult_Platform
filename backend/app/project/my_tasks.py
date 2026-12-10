@@ -24,6 +24,7 @@
 - 卡片统一格式：标题、情况（situation）与补充（supplement）两栏、推荐处理按钮（action，放第一个）、
   影响说明（impact_text）、预计分钟数（minutes，按类别估）。顶部：待处理数、预计分钟数合计、本周 AI 已自动办完多少件。
 - 网关排队（gateway_queue，六期 #922）：本进程网关排队数或最久等待超过阈值，推卡给系统管理员，恢复正常自动消失。
+- 备份超时（backup_overdue，#1152 D39）：超过 26 小时没有成功备份（与 O8 同门槛），推卡给系统管理员，补跑成功自动消失。
 - 交付链延迟（run_delay）：AI 在写的一步超过预计用时 2 倍（app/project/panorama.py 的 run_eta），推卡给项目经理。
 
 五期 A84（负责人 12-04；《平台整体设计总成》3.2，《知识中心整体架构》8.1、4.3）：
@@ -96,6 +97,7 @@ KINDS: dict[str, str] = {
     "ask_now": "补经验",                                # 六期 B49②：签署、结项、没按推荐选后的一句话问题（app/project/ask_now.py）
     "approval": "负责人审批",                           # 六期 C2：规则与阈值、运行层敏感项改动（app/services/rule_set.py）
     "gateway_queue": "网关排队",                        # 六期 #922：网关排队超过阈值，给系统管理员（总成 2.3）
+    "backup_overdue": "备份超时",                       # #1152 D39：超过 26 小时没有成功备份，给系统管理员
     "audit_chain": "审计哈希链校验失败",                # 六期 A152：给咨询业务负责人（审计员没有“我的任务”）
     "template_approval": "公司模板审批",                # #1150 D20：知识管理员上传的新版本，给咨询业务负责人（app/project/doc_templates.py）
     "kb_archive": "归档候选",                           # #1150 D24：180 天零引用归档候选批卡，给知识管理员（app/kb/cite_archive.py）
@@ -107,12 +109,12 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
-          "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
+          "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3, "gateway_queue": 5, "audit_chain": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "kb_archive": 10}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
@@ -157,7 +159,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "ontology_change": "approve", "link_pool": "exception", "slot_signoff": "approve", "domain_review": "approve",
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
-            "capacity_trade": "exception", "gateway_queue": "exception", "audit_chain": "exception",
+            "capacity_trade": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material",
             "interview": "material", "ask_now": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "source_confirm", "extraction",
@@ -171,7 +173,7 @@ KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认�
              "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "rule_change": "认可", "ontology_change": "认可",
              "intake_fields": "补经验", "slot_signoff": "认可", "domain_review": "认可", "golden_nominate": "认可",
              "interview": "补经验", "ask_now": "补经验", "kb_archive": "认可"}
-TODAY_KINDS = {"deliverable_review", "expert_review", "poison", "run_delay", "deid", "incident_contain", "gateway_queue", "audit_chain"}     # 阻塞下游或已出事，恒为今天必须
+TODAY_KINDS = {"deliverable_review", "expert_review", "poison", "run_delay", "deid", "incident_contain", "gateway_queue", "backup_overdue", "audit_chain"}     # 阻塞下游或已出事，恒为今天必须
 DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": "已有待审版本，核对合规项后认可",
          "sample": "Agent 已发布，抽检核对后认可", "recheck": "已发布版本，核对依据是否仍有效，必要时改稿",
          "practice": "Agent 已起草，改稿后认可", "source_confirm": "Agent 已核对域名与许可",
@@ -852,6 +854,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               link="/kb/sources", impact=1.0, created_ts=_ts(a.created_at)))
     if SYS_ADMIN in roles:                              # 六期 #922：网关排队超过阈值，恢复正常后卡自动消失
         tasks.extend(_gateway_queue())
+        tasks.extend(_backup_overdue(db))               # #1152 D39：备份超时，下一次备份成功后卡自动消失
     if PROJECT_LEAD in roles:                           # 六期 A152：审计哈希链校验失败，下一次校验通过后卡自动消失
         tasks.extend(_audit_chain(db))
     if PROJECT_LEAD in roles:
@@ -909,6 +912,22 @@ def _gateway_queue() -> list[Task]:
                  situation=f"排队 {waiting} 个（阈值 {st.llm_queue_alert}），最久已等 {wait}"
                            f"（阈值 {st.llm_queue_alert_seconds} 秒）；对话优先，交付链和知识后台在等",
                  supplement="看模型可用性和并发上限 LLM_MAX_CONCURRENCY；排队恢复正常后这张卡自动消失")]
+
+
+def _backup_overdue(db: Session) -> list[Task]:
+    """#1152 D39 备份失败例外卡：备份脚本失败时不留成功审计，超过 26 小时没有 backup.create 就出卡。"""
+    from ..services import ops
+
+    st = _once(db, "backup_state", lambda: ops.backup_state(db))
+    if not st["overdue"]:
+        return []
+    last = st["last_success"]
+    when = f"最近一次成功是 {beijing(last):%m-%d %H:%M}" if last else "平台还没有成功备份过"
+    return [Task(kind="backup_overdue", ref_id=0, title=f"超过 {st['stale_hours']} 小时没有成功备份",
+                 link="/admin/storage", impact=2.0, urgent=True, created_ts=_ts(last),
+                 situation=f"{when}（北京时间）；数据库、知识区与对象存储都没有新的备份",
+                 supplement="按运维手册查 scripts/backup.sh 的定时任务与日志，手动补跑一次；"
+                            "下一次备份成功后这张卡自动消失")]
 
 
 def _audit_chain(db: Session) -> list[Task]:

@@ -443,6 +443,7 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/flowback`, { method: "PUT", body: JSON.stringify({ allowed }) }),
   deletions: (status = "open") => request(`/api/deletions?status=${encodeURIComponent(status)}`),
   portfolio: () => request("/api/portfolio"),
+  teamLoad: () => request("/api/portfolio/team-load"),   // 六期 #1152 D36
   indicators: (days) => request(`/api/indicators?days=${days}`),
   quarterReview: () => request("/api/indicators/quarter"),   // 六期 A175
   archiveQuarter: () => request("/api/indicators/quarter/archive", { method: "POST", body: "{}" }),
@@ -501,6 +502,9 @@ export const api = {
   adminUsers: () => request("/api/admin/users"),
   adminModels: () => request("/api/admin/models"),
   adminJobs: () => request("/api/admin/jobs"),   // #968 平台管理 · 运行状况
+  adminSelfcheck: () => request("/api/admin/jobs/selfcheck", { method: "POST" }),   // #1152 D39
+  adminRetryJob: (id) => request(`/api/admin/jobs/${id}/retry`, { method: "POST" }),
+  adminStorage: () => request("/api/admin/storage"),   // #1152 D39 模板文件与备份
   configRegistry: () => request("/api/admin/config-registry"),   // 四期 G3
   runtimeVersions: () => request("/api/admin/config-registry/runtime/versions"),
   runtimeChange: (reason, values) =>

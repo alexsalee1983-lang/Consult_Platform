@@ -17,6 +17,7 @@ from .conftest import TEST_PASSWORD, TEST_USER, login, totp_code
 PROTECTED = [
     ("GET", "/api/projects"),
     ("GET", "/api/portfolio"),
+    ("GET", "/api/portfolio/team-load"),
     ("GET", "/api/projects/BANK-A/intake"),                       # 四期 A32 立项与合同要点卡
     ("POST", "/api/projects/BANK-A/intake/basis"),
     ("PUT", "/api/projects/BANK-A/intake/card"),
@@ -412,6 +413,7 @@ PROTECTED = [
     ("GET", "/api/admin/jobs"),
     ("POST", "/api/admin/jobs/selfcheck"),
     ("POST", "/api/admin/jobs/1/retry"),
+    ("GET", "/api/admin/storage"),                                  # #1152 D39 模板文件存储与备份
     ("POST", "/api/kb/intake"),
     ("GET", "/api/kb/sources"),
     ("POST", "/api/kb/sources"),

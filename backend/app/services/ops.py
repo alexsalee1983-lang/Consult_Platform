@@ -79,6 +79,24 @@ def last_backup(db: Session) -> datetime | None:
                             .order_by(AuditLog.id.desc()).limit(1)))
 
 
+BACKUP_STALE_HOURS = 26                                # 与 O8 告警同一门槛（每日 02:00 备份，留 2 小时余量）
+
+
+def backup_overdue(last: datetime | None, since: datetime | None, now: datetime) -> bool:
+    """#1152 D39：最近一次成功备份超过 26 小时；从没备份过的，平台跑满 26 小时（最早一条审计起算）才算超时。"""
+    ref = last or since
+    return ref is not None and now - ref > timedelta(hours=BACKUP_STALE_HOURS)
+
+
+def backup_state(db: Session, now: datetime | None = None) -> dict:
+    """平台管理 › 模板文件与备份、系统管理员“我的任务”例外卡共用；只有时间和天数。"""
+    now = now or utcnow()
+    last = last_backup(db)
+    since = None if last else _aware(db.scalar(select(func.min(AuditLog.at))))
+    return {"last_success": last, "overdue": backup_overdue(last, since, now),
+            "keep_days": get_settings().backup_keep_days, "stale_hours": BACKUP_STALE_HOURS}
+
+
 def monthly_deletions(db: Session) -> list[dict]:
     """O6 按月汇总：按申请月份统计发起数、完成数、按期完成数、撤销数、未完成数和其中逾期数（只有计数）。"""
     from ..project.deletion import CANCELLED, DONE, OPEN, ProjectDeletion
