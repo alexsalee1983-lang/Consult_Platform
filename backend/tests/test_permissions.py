@@ -77,6 +77,8 @@ MATRIX = [
     (("GET", "/api/my-tasks", None),                    (200, 200, 200, 403, 403)),
     # 我的任务“全组”（五期 A64③）：只给知识专家 / 知识管理员（200 在 test_my_tasks_group 里测）
     (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
+    # 二轮渗透 R2-01：定位卡在谁那里只给业务角色；系统管理员、审计员、无角色 403（三权分立，不看知识侧待办标题）
+    (("GET", "/api/my-tasks/locate?kind=kb_gap&ref_id=1", None), (200, 200, 403, 403, 403)),
     (("POST", "/api/my-tasks/return", {"kind": "confirmation", "ref_id": 999999, "reason": "依据不对"}),
                                                         (404, 404, 403, 403, 403)),
     # #791 排不上需取舍：只给咨询业务负责人（200、404 在 test_capacity_trade 里测）
