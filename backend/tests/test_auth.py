@@ -271,6 +271,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/sign"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/return"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/review"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/expert"),   # 六期 #1133 深度档知识专家审阅
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D3/signoff/merged"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
@@ -331,6 +332,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
     ("GET", "/api/projects/BANK-A/pm"),                          # 六期 A122 项目管理横线
     ("GET", "/api/projects/BANK-A/pm/weekly-report"),
+    ("GET", "/api/projects/BANK-A/health"),                      # 六期 #1149 D13 项目卡五灯
     ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
     ("GET", "/api/projects/BANK-A/meeting-events"),
     ("GET", "/api/projects/BANK-A/decisions"),
@@ -382,6 +384,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/disposal"),                  # 六期 A120
     ("POST", "/api/projects/BANK-A/disposal/confirm"),
     ("GET", "/api/projects/BANK-A/disposal/export"),
+    ("GET", "/api/projects/BANK-A/client-files"),
+    ("POST", "/api/projects/BANK-A/client-files/weekly/import"),
     ("GET", "/api/deletions"),
     ("GET", "/api/deletions/export"),
     ("GET", "/api/deletions/1"),

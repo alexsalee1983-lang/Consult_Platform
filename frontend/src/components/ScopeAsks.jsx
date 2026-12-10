@@ -7,6 +7,7 @@ import { notifyTodos } from "../cockpit/view.js";
 import { delivName } from "../delivNames.js";
 import { LoadFail, Loading, useFails } from "./common.jsx";
 import { EmptyState } from "./kit.jsx";
+import ClientFileBench from "./ClientFileBench.jsx";
 
 const WAITING = ["proposed", "pending_pm"];
 const OPEN = ["draft", "agreement"];
@@ -59,6 +60,10 @@ export default function ScopeAsks({ code }) {
                   {o.status === "agreement" && <button className="btn sm" disabled={busy} onClick={() => decide(o, "agreement_signed")}>补充协议已签</button>}
                 </div>
                 : <span className="sub" role="note">待项目经理确认 · {blockedReason(o, act)}</span>)}
+              {o.verdict === "formal" && ["agreement", "effective"].includes(o.status) && (
+                <ClientFileBench code={code} kind="change_order" title={`变更单 ${o.code || `CO-${o.id}`}`} fileRef={o.id}
+                  onExport={() => api.exportChangeOrder(code, o.id)} />
+              )}
             </div>
           );
         }) : <EmptyState title="没有变更单">超出合同范围的要求会起草变更单，由项目经理确认。</EmptyState>}

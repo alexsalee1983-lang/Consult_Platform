@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { canSee } from "../visibility.js";
 import { Loading } from "../components/common.jsx";
 import { onEnter, PageHeader } from "../components/kit.jsx";
 import RelLink from "../components/RelLink.jsx";
-import { healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
+import { useAuth } from "../auth.jsx";
+import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
 
 // 六期 A141 知识全景（docs/知识中心整体架构.md 第三屏，示意 design/screens/53）：回答“库里有什么”。
 // 12 统一控制域 × 4 知识层单色深浅（只表数量不表好坏，不标红绿）；页头 现状 / 对照某日（不做基线对照）；
 // 统一本体 / 各产品视图；行业、地区筛选；按控制项、条目编号、标准条款号反查；右侧映射覆盖、类型构成、90 天累计。
 // 下钻 控制域 → 控制项 → 检查点与条目，到条目标题为止。替代原知识地图（KbMap）与使用统计（KbUsage），旧地址跳到这里。
-// 未挂载数只有负责人、专家、管理员拿得到（后端不给顾问该字段）；每行“→ 看缺口”所有角色都有，A138 缺口与补齐做好前先到健康总览。
+// 未挂载数只有负责人、专家、管理员拿得到（后端不给顾问该字段）；每行“→ 看缺口”所有角色都有：
+// 负责人、专家、管理员跳缺口与补齐（#1150 D22），顾问、项目经理看不到缺口页，仍到健康总览看格子状态。
 const REF = "行业参考";
 const mix = (pct) => (pct ? `color-mix(in srgb, var(--cyan) ${pct}%, transparent)` : "transparent");
 const STEP = { 0: "全部", 1: "控制域", 2: "控制项" };
@@ -68,6 +71,8 @@ function Side({ data }) {
 }
 
 function Matrix({ data, onDomain }) {
+  const { user } = useAuth();
+  const gaps = canSee(user, "gaps");
   const max = Math.max(1, ...data.domains.flatMap((d) => data.layers.filter((l) => l !== REF).map((l) => d.cells[l])));
   const maxRef = Math.max(1, ...data.domains.map((d) => d.cells[REF]));
   return (
@@ -89,7 +94,7 @@ function Matrix({ data, onDomain }) {
               <td className="mono">{d.controls} · {d.checkpoints}</td>
               {data.layers.map((l) => <Cell key={l} n={d.cells[l]} max={l === REF ? maxRef : max} industry={l === REF} />)}
               <td className="mono">+{d.new_30d}</td>
-              <td><RelLink to={healthLink(data.view, data.product, d.key)} onClick={(e) => e.stopPropagation()}>看缺口</RelLink></td>
+              <td><RelLink to={(gaps ? gapsLink : healthLink)(data.view, data.product, d.key)} onClick={(e) => e.stopPropagation()}>看缺口</RelLink></td>
             </tr>
           ))}
         </tbody>

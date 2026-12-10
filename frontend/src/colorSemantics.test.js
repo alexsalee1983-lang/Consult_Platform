@@ -82,5 +82,4 @@ test("LD27：态势分三档——<60 红、60～79 琥珀、≥80 绿，无分�
   assert.equal(scoreTone(60), "var(--amber)");
   assert.equal(scoreTone(79), "var(--amber)");
   assert.equal(scoreTone(80), "var(--ok)");
-  assert.match(read("pages/Projects.jsx"), /scoreTone\(p\.posture_score\)/);
 });

@@ -179,3 +179,16 @@ test("D35 交付规则：知识管理员提议缩短默认保留期，生成审�
   c = await render("/settings/rules?tab=ver");
   expect(c.querySelector('[aria-label="负责人审批"]').textContent).toContain("敏感");
 });
+
+test("工作项1150 D20：公司模板页签内嵌真实功能（版本列表、上传），不再是“即将上线”占位", async () => {
+  stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "propose", can_propose: true }));
+  stub.catalogProducts = vi.fn(async () => []);
+  stub.companyTemplates = vi.fn(async () => ({ mode: "maintain", storage: true, locks: ["资质边界页脚"], versions: [
+    { id: 2, label: "v2026.2", status: "pending", status_name: "待业务负责人审批", note: "版本页加密级栏",
+      uploaded_by: "km1", uploaded_at: "2026-12-09T01:00:00" }], active: null }));
+  const c = await render("/settings/rules?tab=tpl");
+  expect(stub.companyTemplates).toHaveBeenCalled();
+  expect(c.textContent).not.toContain("即将");
+  expect(c.textContent).toContain("v2026.2");
+  expect(c.textContent).toContain("待业务负责人审批");
+});

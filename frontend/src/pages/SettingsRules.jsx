@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
+import CompanyTemplates from "../components/CompanyTemplates.jsx";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
@@ -266,12 +267,13 @@ function WritableDefault({ view, onDone }) {
   );
 }
 
+// #1150 D20：页签内嵌真实功能（上传、试导出、对比、审批），待审批版本给业务负责人出“公司模板审批”任务卡
 function Template() {
   return (
-    <section className="pnl pad" aria-label="公司模板">
-      <div>Word 报告母版等公司模板由知识管理员维护，咨询业务负责人审批后生效；项目经理只读。</div>
-      <div className="sub mt6">模板上传与审批即将在这里上线；导出时显示“本次用模板”。</div>
-    </section>
+    <div className="col g8">
+      <div className="sub">Word 报告母版等公司模板由知识管理员维护，咨询业务负责人审批后生效；项目经理只读。导出时显示“本次用模板”。</div>
+      <CompanyTemplates />
+    </div>
   );
 }
 

@@ -361,6 +361,15 @@ _SECTIONS = (("main", "主问题"), ("followup", "追问"), ("observe", "现场�
 
 
 def export_docx(db: Session, user: User, project: Project) -> tuple[bytes, str]:
+    data, roles, n = build_docx(db, project)
+    audit.record(db, actor=user.username, action="survey.interview_export", result="ok", project_code=project.code,
+                 roles=roles, sessions=n)
+    db.commit()
+    return data, f"{project.code}-访谈计划与提纲.docx"
+
+
+def build_docx(db: Session, project: Project) -> tuple[bytes, int, int]:
+    """访谈计划与提纲 Word 本体（不记审计）：返回 (文件, 角色数, 场次数)。D10 离线修改对照也用它。"""
     from . import export
 
     row = get_saved(db, project)
@@ -401,7 +410,4 @@ def export_docx(db: Session, user: User, project: Project) -> tuple[bytes, str]:
     export._mark_pages(doc, row is None or row.status != "confirmed", f"{project.code} · 访谈计划与提纲")
     buf = io.BytesIO()
     doc.save(buf)
-    audit.record(db, actor=user.username, action="survey.interview_export", result="ok", project_code=project.code,
-                 roles=len(cards), sessions=len(sessions))
-    db.commit()
-    return buf.getvalue(), f"{project.code}-访谈计划与提纲.docx"
+    return buf.getvalue(), len(cards), len(sessions)

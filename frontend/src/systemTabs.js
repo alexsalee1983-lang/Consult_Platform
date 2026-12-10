@@ -20,6 +20,12 @@ export const ADMIN_TABS = [
   { to: "/admin/status", label: "运行状况", show: (u) => has(u, "sys_admin") },
 ];
 
+// #1152 D38（54-v4 审计日志两页签）：删除记录（A151 只读）从左栏收进审计日志页签，原地址照旧
+export const AUDIT_TABS = [
+  { to: "/audit", label: "审计日志", show: (u) => has(u, "security_auditor") },
+  { to: "/audit/deletion-records", label: "删除记录", show: (u) => has(u, "security_auditor") },
+];
+
 export const tabsFor = (tabs, user) => tabs.filter((t) => t.show(user));
 
 // 系统块各角色的入口（左栏只藏入口，路由权限不变）
@@ -30,8 +36,6 @@ export const SYSTEM_PAGES = [
   { to: "/audit", label: "审计日志", show: (u) => has(u, "security_auditor") },
   // 六期 A166：安全审计员只读资料删除（份数、确认人、确认书编号），不能确认
   { to: "/audit/deletions", label: "资料删除（只读）", show: (u) => has(u, "security_auditor") },
-  // 六期 A151：删除记录只读（合同承诺甲方要求时提供删除记录；审计员核对按期与双人）
-  { to: "/audit/deletion-records", label: "删除记录", show: (u) => has(u, "security_auditor") },
   { to: "/admin/users", label: "平台管理", show: (u) => has(u, "sys_admin") },
 ];
 

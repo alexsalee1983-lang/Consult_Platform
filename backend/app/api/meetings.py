@@ -30,6 +30,7 @@ from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import Meeting, Project, User
 from ..project import evidence
+from ..project import client_files
 from ..project.selfeval import XLSX_MAX
 from ..project import meetings as svc
 from ..project import onsite_daily as daily_svc
@@ -184,7 +185,8 @@ def offline_xlsx(code: str, mid: int, db: Session = Depends(get_db), user: User 
     except daily_svc.OfflineError as e:
         _offline_raise(e)
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f"attachment; filename=\"offline.xlsx\"; filename*=UTF-8''{quote(name)}"})
+                    headers={**client_files.register(db, user, p, "offline", data, m.id),
+                             "Content-Disposition": f"attachment; filename=\"offline.xlsx\"; filename*=UTF-8''{quote(name)}"})
 
 
 @router.post("/{code}/meetings/{mid}/offline/import")
