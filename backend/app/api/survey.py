@@ -128,6 +128,8 @@ class FactOut(BaseModel):
     credibility: int
     spot_check: str
     domain: str = ""   # 六期 #1180：题的控制域，事实清单工作台按它分大纲
+    options: list[dict] = []   # 六期 #1186：本题选项 [{key, label}]，改事实时选
+    report: list[str] = []     # 六期 #1186：被差距分析报告引用的章（如“2 发现表”），空 = 未被引用
 
 
 class ConfirmIn(BaseModel):
@@ -143,14 +145,20 @@ class PoolOut(BaseModel):
     answers: list[FactOut]
 
 
+class ReviseIn(BaseModel):
+    value: str = Field(max_length=16)
+    confirmed_role: str = Field(max_length=64)
+
+
 class SpotIn(BaseModel):
     passed: bool
 
 
-def _fact(db: Session, a: SurveyAnswer) -> FactOut:
-    label, domain = svc.option_label_domain(db, a.qid, a.value)
+def _fact(db: Session, a: SurveyAnswer, cited: set[str] | None = None) -> FactOut:
+    label, domain, options = svc.option_label_domain(db, a.qid, a.value)
     return FactOut(id=a.id, qid=a.qid, control=a.control, kind=a.kind, respondent_role=a.respondent_role,
-                   value=a.value, label=label, text=a.text, domain=domain,
+                   value=a.value, label=label, text=a.text, domain=domain, options=options,
+                   report=svc.report_refs(a.control, cited or set()),
                    fact_status=a.fact_status, conflict=a.conflict, confirmed_role=a.confirmed_role,
                    confirmed_at=a.confirmed_at, channel=a.channel, source=a.source,
                    credibility=svc.CREDIBILITY.get(a.source, 0), spot_check=a.spot_check)
@@ -217,7 +225,22 @@ def import_results(code: str, pack: str, body: ResultsIn, db: Session = Depends(
 @router.get("/{code}/survey/facts", response_model=list[FactOut])
 def facts(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     p = project_for_member(db, code, user)
-    return [_fact(db, a) for a in svc.list_answers(db, p)]
+    cited = svc.cited_controls(db, p)
+    return [_fact(db, a, cited) for a in svc.list_answers(db, p)]
+
+
+@router.post("/{code}/survey/facts/{answer_id}/revise", response_model=FactOut)
+def revise(code: str, answer_id: int, body: ReviseIn, db: Session = Depends(get_db),
+           user: User = Depends(current_user)):
+    """六期 #1186：事实清单工作台改事实（回写并重算报告受影响段落）。"""
+    p = project_for_member(db, code, user)
+    a = svc.get_answer(db, p, answer_id)
+    if a is None:
+        raise HTTPException(404, "事实不存在")
+    try:
+        return _fact(db, svc.revise_fact(db, user, p, a, body.value, body.confirmed_role), svc.cited_controls(db, p))
+    except svc.SurveyError as e:
+        _raise(e)
 
 
 @router.post("/{code}/survey/facts/{answer_id}/confirm", response_model=FactOut)

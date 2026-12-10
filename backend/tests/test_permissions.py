@@ -234,6 +234,8 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/survey/spot-checks", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/spot-check", {"passed": True}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/survey/facts/999999/need-evidence", None), (404, 404, 403, 403, 403)),   # 五期 A60
+    (("POST", "/api/projects/BANK-A/survey/facts/999999/revise", {"value": "A", "confirmed_role": "负责人"}),
+     (404, 404, 403, 403, 403)),   # 六期 #1186 改事实
     (("POST", "/api/projects/GRID-B/survey/facts/999999/need-evidence", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/survey/pool", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/agenda", None), (200, 404, 403, 403, 403)),   # 四期 E3③
@@ -599,6 +601,8 @@ MATRIX = [
      (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/sources/manual-queue", None),     (403, 403, 403, 403, 403)),   # 需人工下载（四期 B25），同上
     (("GET", "/api/kb/sources/returns", None),          (403, 403, 403, 403, 403)),   # 最近采集批次（#978），同上
+    (("GET", "/api/kb/sources/dispatch", None),         (403, 403, 403, 403, 403)),   # 六期 D29 下发包，只限知识管理员
+    (("POST", "/api/kb/sources/returns", None),         (403, 403, 403, 403, 403)),   # 六期 D29 导入回传批次，同上
     (("GET", "/api/kb/sources/alarms", None),           (403, 403, 403, 403, 403)),   # 入库报警卡（四期 B41），同上
     (("POST", "/api/kb/sources/alarms/999999/resolve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/meta", None),                     (200, 200, 403, 403, 403)),

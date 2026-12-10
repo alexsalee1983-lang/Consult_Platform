@@ -200,3 +200,34 @@ def test_agent_unavailable_or_blocked(monkeypatch):
             monkeypatch.setattr(call, "call", raiser)
             ok, reason, pv, _ = auto_renew._agent(db, v, s)
             assert ok is None and reason and pv == "v1"
+
+
+def test_summary_counts_renewed_and_flagged(model):  # noqa: F811
+    """#1188 D27：知识运营 › 运营指标“保鲜 · 到期续期”——近 30 天续期 / 转复核计数（读审计，只出数字）。"""
+    with SessionLocal() as db:
+        before = auto_renew.summary(db)
+    _, vid = _item()
+    _run(vid)                                                                # 无信号，按规则续期
+    doc_id, vid2 = _item()
+    _feedback(doc_id)
+    model({"renew": False, "reason": "顾问反馈过时"})
+    _run(vid2)                                                               # 有信号，Agent 判异常
+    with SessionLocal() as db:
+        after = auto_renew.summary(db)
+        old = datetime.now(UTC) + timedelta(days=31)
+        assert auto_renew.summary(db, now=old)["handled"] == 0              # 30 天窗外不计
+    assert after["days"] == 30
+    assert after["renewed"] - before["renewed"] == 1 and after["by_rule"] - before["by_rule"] == 1
+    assert after["flagged"] - before["flagged"] == 1
+    assert after["handled"] == after["renewed"] + after["flagged"]
+    assert isinstance(after["pending"], int)
+
+
+def test_stats_has_renew_summary():
+    from app.main import app
+
+    from .conftest import logged_in_client
+
+    admin = logged_in_client(app, create_user(("knowledge_admin",)))
+    r = admin.get("/api/kb/stats").json()["renew"]
+    assert set(r) >= {"days", "handled", "renewed", "flagged", "by_rule", "by_agent", "pending"}

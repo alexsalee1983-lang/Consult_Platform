@@ -7,10 +7,12 @@ import { afterEach, expect, test, vi } from "vitest";
 let roles = ["knowledge_admin"];
 let stats = null;
 let health = null;
+let overview = null;
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: (_, k) => () => (k === "kbOpsMetrics" && stats ? Promise.resolve(stats)
-    : k === "health" && health ? Promise.resolve(health) : new Promise(() => {})) }),
+    : k === "health" && health ? Promise.resolve(health)
+    : k === "kbHealthOverview" && overview ? Promise.resolve(overview) : new Promise(() => {})) }),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
@@ -30,7 +32,7 @@ async function render(node, path = "/") {
   await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>); });
   return el;
 }
-afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["knowledge_admin"]; stats = health = null; });
+afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["knowledge_admin"]; stats = health = overview = null; });
 const labels = (tabs, r) => tabsFor(tabs, { roles: r }).map((t) => t.label);
 const BANNED = /近期可写率|商机|⛔|够写|有短板|把握不大|够不够|运行与审计/;
 
@@ -107,6 +109,36 @@ test("运营指标：计数、护栏抽检不通过率暂无数据时写明何�
   stats = { ...stats, guard_spot: { checked: 40, failed: 2 } };
   c = await render(<KbOpsMetrics />);
   expect(c.querySelector('[aria-label="护栏抽检"]').textContent).toContain("5%");
+});
+
+test("工作项1188 D27：运营指标补齐依据层可用率、需求已定义率、专家一致率、到期续期（与健康总览同口径）", async () => {
+  stats = { published: 120, published_30d: 18, in_review: 4, drafts: 7, review_due: 2, review_due_30d: 5, retired: 3,
+    searches_30d: 200, zero_hit_searches_30d: 10, by_source: { public: 90 },
+    renew: { days: 30, handled: 23, renewed: 21, flagged: 2, by_rule: 15, by_agent: 6, pending: 1 } };
+  overview = { basis_rate: 91, defined_rate: 88, trend_v33: { points: [
+    { products: { SOC: { basis_rate: 86, defined_rate: 70 }, IRE: { basis_rate: 88, defined_rate: 76 } } },
+    { products: { SOC: { basis_rate: 90, defined_rate: 86 }, IRE: { basis_rate: null, defined_rate: 90 } } }] } };
+  const c = await render(<KbOpsMetrics />);
+  const q = c.querySelector('[aria-label="质量指标"]').textContent;
+  expect(q).toContain("依据层可用率91%");
+  expect(q).toContain("需求已定义率88%");
+  expect(q).toContain("专家一致率—");
+  expect(q).toContain("口径待定");
+  expect(c.querySelectorAll('[aria-label="质量指标"] svg.spark').length).toBe(2);
+  const r = c.querySelector('[aria-label="到期续期"]').textContent;
+  expect(r).toContain("21/23");
+  expect(r).toContain("到期 23 条");
+  expect(r).toContain("出复核卡 2");
+  expect(r).toContain("待处理 1 条");
+  expect(BANNED.test(c.textContent)).toBe(false);
+});
+
+test("D27 走势：快照各产品均值，缺数的产品不计", async () => {
+  const { trendOf } = await import("./KbOpsMetrics.jsx");
+  const ov = { trend_v33: { points: [{ products: { A: { basis_rate: 80 }, B: { basis_rate: 90 } } },
+    { products: { A: { basis_rate: null } } }, { products: { A: { basis_rate: 70 }, B: { basis_rate: null } } }] } };
+  expect(trendOf(ov, "basis_rate")).toEqual([85, 70]);
+  expect(trendOf(null, "basis_rate")).toEqual([]);
 });
 
 test("运行状况：逐个组件列状态", async () => {
