@@ -1,5 +1,5 @@
 // 项目内各页（四期 A37，docs/交付链输入输出方案.md 8.1）：项目栏（左）+ 页面（右）。项目栏放全景、“输入 → 需求 → 分析 → 输出”
-// 竖向交付链、D1～D8、调研助手、设置，取代 A25② 的横向五导航；各页复用已有面板组件。
+// 竖向交付链、八份交付件、调研助手、设置，取代 A25② 的横向五导航；各页复用已有面板组件。
 // 条目上的“⌖ 全景”回全景并带 focus（节点 id 与 GET .../panorama 一致）。调研助手全屏单开（现场用），交付件页挂在“输出”下。
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
@@ -100,8 +100,8 @@ export function useProject(code) {
 
 export const head = (p, title) => <PageHeader cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`${title} · ${p.service}`} />;
 
-// 输入页分层（A71，负责人 12-02）：合同 → [D2 调研包已发布] → 场前回收 → 现场访谈，有先后。
-// D2 调研包是输出（交付件），这里只当关口显示：未发布时场前自评、现场填答都不能开始（A59）。
+// 输入页分层（A71，负责人 12-02）：合同 → [调研包已发布] → 场前回收 → 现场访谈，有先后。
+// 调研包是输出（交付件），这里只当关口显示：未发布时场前自评、现场填答都不能开始（A59）。
 // 顶部流程条看进度，下面按层竖排；合同核对完、授权签齐后第 1 层收起成摘要。只算状态，不改各层接口。
 export function inputStages({ intake, evs, packs, d2, selfevals, strict }) {
   const card = intake?.card;
@@ -283,7 +283,7 @@ export function InputPage({ code }) {
   );
 }
 
-// 分析页 = 访谈后补充（六期 A110，有题才显示）+ 专家判断台（五期 A74）+ 方案取舍（六期 A114）：六类判断 + 签 D3/D4；成熟度图在 D4 交付件页
+// 分析页 = 访谈后补充（六期 A110，有题才显示）+ 专家判断台（五期 A74）+ 方案取舍（六期 A114）：六类判断 + 签调研事实清单与差距分析报告；成熟度图在差距分析报告页
 export function AnalysisPage({ code }) {
   const { p, error, load } = useProject(code);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
@@ -314,7 +314,7 @@ export function MeetingPage({ code }) {
 
 const FORMAT = { docx: "Word", pptx: "PPT", xlsx: "Excel", platform: "平台内" };
 
-// 四期 A33：输出页按阶段列 D1～D8 输出包（组件清单来自产品配置），已签署的给只读查看；每个阶段一键导出阶段包（未签署带“草稿”水印）。
+// 四期 A33：输出页按阶段列各交付件输出包（组件清单来自产品配置），已签署的给只读查看；每个阶段一键导出阶段包（未签署带“草稿”水印）。
 function Components({ items }) {
   return (
     <div className="row" style={{ flexWrap: "wrap", gap: 4, marginTop: 4 }}>
