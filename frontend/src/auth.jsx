@@ -144,7 +144,7 @@ export function RequireLead({ children }) {
   return (
     <section className="pnl pad" aria-label="无权限">
       <h1 className="h1">只有咨询业务负责人能使用这个页面</h1>
-      <div className="sub">客户要求的提前删除由项目经理在项目的“设置”页（验收与保留期）发起；项目成员也能打开该页查看成员与结项。</div>
+      <div className="sub">客户要求的提前删除由项目经理在项目的“结项汇报 › 收尾”里发起。</div>
     </section>
   );
 }

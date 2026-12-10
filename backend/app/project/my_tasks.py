@@ -733,7 +733,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         for p, due in signback_reminders(db, managed, today):
             code = codes[p.id]
             tasks.append(Task(kind="auth_signback", ref_id=p.id, project_code=code,
-                              link=f"/project/{code}/input#stage-contract",
+                              link=f"/project/{code}/p0-contract",
                               title=f"授权书承诺 {due.isoformat()} 签回，尚未签回", due=due, urgent=due < today,
                               impact=1.0, situation="客户资料入口在授权书签回前关闭",
                               impact_text="签回前不能导入客户资料、回收自评、录入访谈纪要",
@@ -1118,7 +1118,7 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
         out.append(Task(kind="run_delay", ref_id=run.id, title=f"交付链第 {step['number']} 步 {step['name']} 延迟",
                         link=f"/project/{code}/output", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
                         situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{beijing(eta):%m-%d %H:%M}（北京时间）",
-                        impact_text="下游交付件会顺延；可在项目“输出”页暂停或重跑"))
+                        impact_text="下游交付件会顺延；可在项目“交付管理”页暂停或重跑"))
     return out
 
 

@@ -37,6 +37,10 @@ test("A88 平台设置按角色显示", () => {
   expect(labels(["security_auditor"])).toEqual([]);
   expect(labels(["consultant", "project_lead"])).toEqual(["保留期", "资料删除"]);   // 规则与阈值移到账户区（#917）
   expect(labels(["sys_admin"])).toEqual(["保留期"]);   // 其余在“平台管理”页签
+  // #1092 走查：保留期登记在 结项汇报 › 收尾（原“设置 · 验收与保留期”已挪走）
+  const keep = platformSettingsFor({ roles: ["project_lead"] }).find((p) => p.label === "保留期");
+  expect(keep.desc).toContain("结项汇报 › 收尾");
+  expect(keep.desc).not.toContain("设置 · 验收与保留期");
 });
 
 test("A88 设置页：个人设置人人有修改口令；顾问没有平台设置", async () => {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
+import { notifyTodos } from "../cockpit/view.js";
 import { can } from "../allowed.js";
 import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
 import { LoadFail } from "./common.jsx";
@@ -64,7 +65,7 @@ export default function KbPrecheck({ code }) {
             <div className="row mt8">
               {can(d, "decide") ? pre.tradeoff.options.map((o) => (
                 <button key={o.key} type="button" className="btn sm" title={o.hint}
-                  onClick={() => run(() => api.kbTradeoffDecide(code, o.key).then(load), "决定失败")}>{o.label}</button>
+                  onClick={() => run(() => api.kbTradeoffDecide(code, o.key).then(() => { notifyTodos(); return load(); }), "决定失败")}>{o.label}</button>
               )) : <span className="sub">由业务负责人决定，已抄送项目经理</span>}
             </div>
           )}

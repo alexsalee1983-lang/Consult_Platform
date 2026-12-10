@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import CompanyTemplates from "../components/CompanyTemplates.jsx";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { notifyTodos } from "../cockpit/view.js";
 import { useAuth } from "../auth.jsx";
 import { PageHeader, StatusChip, TONES } from "../components/kit.jsx";
 import { useKbMeta } from "../components/kb.jsx";
@@ -48,6 +49,7 @@ function ApprovalCards({ me, focus, onDone }) {
     try {
       await api.decideApproval(id, approve);
       setMsg(`审批卡 #${id} ${approve ? "已批准，新版本生效" : "已驳回，旧值继续生效"}`);
+      notifyTodos();   // #1092：深链进来的 TaskBack 办完回我的任务、角标刷新
       await load();
       onDone();
     } catch (e) {
