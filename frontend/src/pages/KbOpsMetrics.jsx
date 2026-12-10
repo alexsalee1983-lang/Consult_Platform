@@ -22,7 +22,7 @@ const pct = (n, d) => (d ? `${Math.round((n / d) * 1000) / 10}%` : "—");
 export default function KbOpsMetrics() {
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
-  useEffect(() => { api.kbStats().then(setS).catch(setError); }, []);
+  useEffect(() => { api.kbOpsMetrics().then(setS).catch(setError); }, []);
   if (!s) return <Loading error={error} />;
   const total = Object.values(s.by_source || {}).reduce((a, b) => a + b, 0);
   const guard = s.guard_spot;   // 专家抽检上线后由后端给出 { checked, failed }

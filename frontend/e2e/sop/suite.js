@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { account, login } from "../accounts.js";
-import { CASES } from "./cases.js";
+import { CASES, errorState } from "./cases.js";
 
 const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "out");
 const PROJECT = process.env.E2E_PROJECT || "BANK-A";
@@ -52,7 +52,7 @@ export function sopSuite(key, name) {
           const path = new URL(page.url()).pathname;
           expect(path, `${route} 被弹回`).not.toMatch(/^\/login/);
           if (route.split("?")[0] !== "/") expect(path, `${route} 死链：被兜底路由弹回首页`).not.toBe("/");
-          await expect(page.locator("main [role=alert]"), `${route} 出现错误态`).toHaveCount(0);
+          await expect(errorState(page), `${route} 出现错误态`).toHaveCount(0);
           expect(bad, `${route} 接口 5xx`).toEqual([]);
           expect((await page.locator("main").innerText()).trim().length, `${route} 空白页`).toBeGreaterThan(1);
         };

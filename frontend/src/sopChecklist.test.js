@@ -4,13 +4,16 @@ import test from "node:test";
 import { loadChecklist, parseChecklist, reconcile } from "../e2e/sop/checklist.js";
 import { ALL_CASES, CASES } from "../e2e/sop/cases.js";
 
-const SAMPLE = `| 编号 | 页面锚点 / 路由 | 操作 | 预期 | 自动化 |
-|---|---|---|---|---|
-| G1 | \`/login\` | 登录 | 左栏有我的任务 | ✓ |
-| G2 | \`/my-tasks\` | 看 | 卡片出现 | ✓（只验可达） |
-| G4 | \`/project/:code/n1-mat\` | 生成（模型） | 待签署 | |`;
+const SAMPLE = `### 附录 B
+| D07 | 顾问 | 只有启动会有会议模式 | 是 |
+### 附录 C 验证清单
+| 编号 | 路由 / 页面锚点 | 操作 | 预期 | 需模型 | 适合自动化 |
+|---|---|---|---|---|---|
+| G1 | \`/login\` | 登录 | 左栏有我的任务 | 否 | 是 |
+| G2 | \`/my-tasks\` | 看 | 卡片出现 | 否 | 是（只验可达） |
+| G4 | \`/project/:code/n1-mat\` | 生成 | 待签署 | 是 | 否 |`;
 
-test("解析清单：只把自动化列带 ✓ 的行标为可自动化", () => {
+test("解析清单：只读附录 C，“适合自动化”为“是”的行标为可自动化", () => {
   const rows = parseChecklist(SAMPLE);
   assert.deepEqual(Object.keys(rows), ["G1", "G2", "G4"]);
   assert.equal(rows.G1.auto, true);
@@ -35,14 +38,13 @@ test("对账：报未覆盖与过时", () => {
 test("用例编号不重复，按角色前缀归组", () => {
   const ids = ALL_CASES.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length);
-  const prefix = { CONSULTANT: "G", PM: "P", KB_ADMIN: "K" };
-  for (const [k, cs] of Object.entries(CASES)) for (const c of cs) assert.ok(c.id.startsWith(prefix[k]), `${c.id} 不属 ${k}`);
+  const prefix = { CONSULTANT: "G", PM: "P", KB_EXPERT: "E", KB_ADMIN: "K", BIZ_OWNER: "L", SYSADMIN: "S", AUDITOR: "AU" };
+  for (const [k, cs] of Object.entries(CASES)) for (const c of cs) assert.equal(c.id.replace(/\d+$/, ""), prefix[k], `${c.id} 不属 ${k}`);
 });
 
-test("仓库里的验证清单与用例一一对应", (t) => {
+test("仓库里的验证清单（作业指导书附录 C）与用例一一对应，八个角色都有", () => {
   const rows = loadChecklist();
-  if (!rows) return t.skip("docs/作业指导书/验证清单.md 尚未合入，跳过对账");
-  const prefixes = new Set(ALL_CASES.map((c) => c.id.replace(/\d+$/, "")));
-  const scoped = Object.fromEntries(Object.entries(rows).filter(([id]) => prefixes.has(id.replace(/\d+$/, ""))));
-  assert.deepEqual(reconcile(scoped, ALL_CASES), { missing: [], stale: [] });
+  assert.ok(rows, "docs/作业指导书/作业指导书.md 不在，清单对账不能跳过");
+  assert.ok(Object.keys(rows).length > 50, "附录 C 没解析出来");
+  assert.deepEqual(reconcile(rows, ALL_CASES), { missing: [], stale: [] });
 });

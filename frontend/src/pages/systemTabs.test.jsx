@@ -9,7 +9,7 @@ let stats = null;
 let health = null;
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
-  api: new Proxy({}, { get: (_, k) => () => (k === "kbStats" && stats ? Promise.resolve(stats)
+  api: new Proxy({}, { get: (_, k) => () => (k === "kbOpsMetrics" && stats ? Promise.resolve(stats)
     : k === "health" && health ? Promise.resolve(health) : new Promise(() => {})) }),
 }));
 vi.mock("../auth.jsx", async (orig) => ({

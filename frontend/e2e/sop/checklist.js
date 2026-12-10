@@ -1,20 +1,23 @@
-// #1127：作业指导书验证清单（docs/作业指导书/验证清单.md）解析。每行：编号 | 页面锚点 / 路由 | 操作 | 预期 | 自动化。
-// 只取“自动化”列带 ✓ 的行；用例与清单编号一一对应，src/sopChecklist.test.js 对账（清单改了能看出哪些用例过时）。
+// #1127：作业指导书验证清单（docs/作业指导书/作业指导书.md 附录 C）解析。
+// 每行：编号 | 路由 / 页面锚点 | 操作 | 预期 | 需模型 | 适合自动化。只取“适合自动化”列为“是”（或 ✓）的行；用例与清单编号一一对应，src/sopChecklist.test.js 对账（清单改了能看出哪些用例过时）。
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const CHECKLIST = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "docs", "作业指导书", "验证清单.md");
+export const CHECKLIST = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "docs", "作业指导书", "作业指导书.md");
 
 // 返回 { 编号: { route, op, expect, auto, reachOnly } }，只含表格数据行
+// 书里有附录 C 标题时只读它之后的表（附录 B 的缺陷表也是“| D07 |”这种行）
+export const SECTION = /^#+\s*附录 C 验证清单/m;
 export function parseChecklist(text) {
   const rows = {};
-  for (const line of text.split(/\r?\n/)) {
+  const at = text.search(SECTION);
+  for (const line of (at >= 0 ? text.slice(at) : text).split(/\r?\n/)) {
     const m = line.match(/^\|\s*([A-Z]+\d+)\s*\|(.*)\|\s*$/);
     if (!m) continue;
     const cols = m[2].split("|").map((c) => c.trim());
     const auto = cols[cols.length - 1] || "";
-    rows[m[1]] = { route: cols[0], op: cols[1], expect: cols[2], auto: auto.includes("✓"), reachOnly: auto.includes("只验可达") };
+    rows[m[1]] = { route: cols[0], op: cols[1], expect: cols[2], auto: auto.startsWith("是") || auto.includes("✓"), reachOnly: auto.includes("只验可达") };
   }
   return rows;
 }
