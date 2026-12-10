@@ -6,6 +6,8 @@
   发起人/确认人、是否逾期、备份清除期限；不含文号、撤销理由、计数和任何资料内容。
 - export_docx：给咨询业务负责人（#1150 D18 起项目经理也可按本项目导出）交客户的《删除记录》Word，只含编号、日期、计数、确认人、备份清除日期；
   只读库内数据、不调模型；审计 project.deletion.export 只记条数、大小和哈希。
+- certificate_docx（#1170）：终确认后的《删除确认书》Word（DC-编号），交客户签收；导出经 client_files.register() 登记
+  （kind=deletion，ref=申请编号），在资料删除页的对客文件工作台里显示版本与哈希。只含编号、日期、范围、回流情况，不含文号与资料内容。
 - 逾期：未完成的过了应完成日；已完成的完成日晚于应完成日。应完成日当天不算逾期。日期按服务器本地日期。
 """
 from __future__ import annotations
@@ -130,6 +132,46 @@ def export_docx(rows: list[ProjectDeletion]) -> bytes:
         c[7].text = purged.isoformat() if purged else "—"
     doc.add_paragraph("备份中的副本在下一轮覆盖周期内清除，最迟为上表“备份清除日”。审计日志只有编号、计数和哈希，不含客户内容。")
     doc.add_paragraph("乙方（咨询方）咨询业务负责人：____________　日期：____________")
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def certificate_docx(d: ProjectDeletion) -> bytes:
+    """#1170 删除确认书：终确认后生成，删除在后台执行，完成后以删除记录为准。"""
+    no = deletion.certificate_no(d)
+    if not no:
+        raise RecordsError(409, "终确认后才有删除确认书")
+    p = d.project
+    doc = Document()
+    doc.styles["Normal"].font.size = Pt(10.5)
+    doc.add_heading(f"删除确认书 {no}", level=1)
+    doc.add_paragraph("依据《客户数据授权与告知书》及合同数据处理条款（保留与删除），乙方确认按约定删除本项目在平台留存的客户资料，"
+                      "请甲方核对后签收。本确认书只记录删除事实，不含任何客户资料内容。")
+    tbl = doc.add_table(rows=0, cols=2)
+    tbl.style = "Table Grid"
+    rows = (("确认书编号", no), ("项目代号", p.code), ("删除类型", deletion.KIND_NAMES.get(d.kind, d.kind)),
+            ("发起人", d.requested_by), ("发起日期", d.requested_at.date().isoformat() if d.requested_at else "—"),
+            ("终确认人（咨询业务负责人）", d.confirmed_by or "—"),
+            ("终确认日期", d.confirmed_at.date().isoformat() if d.confirmed_at else "—"),
+            ("应完成日", d.due_by.isoformat()),
+            ("完成日", d.completed_at.date().isoformat() if d.completed_at else "删除执行中，完成后见删除记录"),
+            ("删除计数", _counts_text(d.counts) if d.status == deletion.DONE else "删除完成后见删除记录"),
+            ("经验回流情况", deletion.FLOWBACK.get(d.flowback, "—")
+             + (f"（投料编号 {', '.join(map(str, d.flowback_refs))}）" if d.flowback_refs else "")))
+    for k, v in rows:
+        c = tbl.add_row().cells
+        c[0].text, c[1].text = k, v
+    doc.add_heading("删除范围", level=2)
+    for x in deletion.SCOPE:
+        doc.add_paragraph(x, style="List Bullet")
+    doc.add_heading("平台保留", level=2)
+    for x in deletion.KEPT:
+        doc.add_paragraph(x, style="List Bullet")
+    doc.add_paragraph(f"备份中的副本在下一轮覆盖周期内清除（删除完成后 {get_settings().backup_keep_days} 天内）。")
+    doc.add_heading("签字", level=2)
+    doc.add_paragraph("乙方（咨询方）咨询业务负责人：____________　日期：____________")
+    doc.add_paragraph("甲方（客户）签收：____________　日期：____________")
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()

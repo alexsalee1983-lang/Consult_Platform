@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { notifyTodos } from "../cockpit/view.js";
 import { api, DELETION_COUNTS, DELETION_KIND, DELETION_STATUS, FLOWBACK, TIER } from "../api.js";
 import { Loading } from "../components/common.jsx";
+import ClientFileBench from "../components/ClientFileBench.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import { blockedReason, can } from "../allowed.js";
 import { fmtDate } from "../components/kb.jsx";
@@ -69,6 +70,7 @@ function Detail({ id, onChange, readOnly }) {
     setRefs(pre.join(", "));
   }).catch((e) => setError(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
+  const certLedger = useCallback(() => api.deletionCertificateExports(id), [id]);
 
   async function act(fn) {
     setBusy(true);
@@ -88,7 +90,7 @@ function Detail({ id, onChange, readOnly }) {
 
   if (!d) return error ? <div className="err" role="alert">{error}</div> : null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8 }}>
+    <div className="col g8 mt8">
       {d.status === "pending" && readOnly && (
         <>
           <div className="sub">待咨询业务负责人终确认。将删除：</div>
@@ -135,6 +137,13 @@ function Detail({ id, onChange, readOnly }) {
         </>
       )}
       {d.status === "confirmed" && <div className="sub">已终确认（{d.confirmed_by}），删除正在后台执行；删除确认书 <span className="mono">{d.certificate_no}</span> 待客户签收。</div>}
+      {d.certificate_no && (
+        <div className="pnl pad">
+          <ClientFileBench code={d.project_code} kind="deletion" title={`删除确认书 ${d.certificate_no}`} fileRef={String(d.id)}
+            importable={false} loadLedger={certLedger} onExport={readOnly ? undefined : () => api.deletionCertificate(d.id)} />
+          <div className="sub mt6">交客户签收；平台不发邮件，请经公司渠道发送。</div>
+        </div>
+      )}
       {d.status === "cancelled" && <div className="sub">已撤销（{d.cancelled_by}）：{d.cancel_reason || "保留期已更正"}</div>}
       {d.record && <Record rec={d.record} />}
       {error && <div className="err" role="alert">{error}</div>}
