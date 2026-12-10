@@ -214,19 +214,26 @@ def pending(db: Session, user: User) -> list[dict[str, Any]]:
     """待业务负责人决定的知识取舍（组合看板与“我的任务”；只含项目元数据与计数，项目经理意见原样给负责人看）。"""
     rows = db.execute(select(Project, ProjectConfig).join(ProjectConfig, ProjectConfig.project_id == Project.id)
                       .where(Project.deleted_at.is_(None)).order_by(Project.id)).all()
+    todo = [(p, t) for p, row in rows
+            if isinstance(t := (row.snapshot or {}).get("kb_tradeoff"), dict) and t.get("state") == "pending"]
+    if not todo:
+        return []
+    mgrs: dict[int, str] = {}                          # 一次查出各项目的项目经理，避免逐项目查询
+    for pid, name in db.execute(select(ProjectMember.project_id, User.username)
+                                .join(User, ProjectMember.user_id == User.id)
+                                .where(ProjectMember.project_id.in_([p.id for p, _ in todo]),
+                                       ProjectMember.project_role == PROJECT_MANAGER)
+                                .order_by(ProjectMember.user_id)):
+        mgrs.setdefault(pid, name)
+    gate = allowed.pack({"decide": decide_blocked(db, user)})
     out = []
-    for p, row in rows:
-        t = (row.snapshot or {}).get("kb_tradeoff")
-        if not isinstance(t, dict) or t.get("state") != "pending":
-            continue
-        mgr = db.scalar(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id)
-                        .where(ProjectMember.project_id == p.id, ProjectMember.project_role == PROJECT_MANAGER).limit(1))
-        out.append({"id": p.id, "code": p.code, "service": p.service, "manager": mgr or "",
+    for p, t in todo:
+        out.append({"id": p.id, "code": p.code, "service": p.service, "manager": mgrs.get(p.id, ""),
                     "blocked": t.get("blocked", 0), "expected_by": t.get("expected_by"), "late": bool(t.get("late")),
                     "since": t.get("since"), "notes": list(t.get("notes") or []),
                     "question": f"{p.code} 有 {t.get('blocked', 0)} 章知识不能写，是否等补齐再写这几章？",
                     "options": [{"key": k, "label": v} for k, v in CHOICES.items()],
-                    **allowed.pack({"decide": decide_blocked(db, user)})})
+                    **gate})
     return out
 
 
