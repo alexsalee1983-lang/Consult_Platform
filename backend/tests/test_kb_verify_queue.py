@@ -157,3 +157,49 @@ def test_lock_single_instance_and_stale_takeover(tmp_path):
     lock.write_text("999999999")  # 被杀进程留下的锁
     assert kq.acquire_lock(lock)
     assert lock.read_text() == str(os.getpid())
+
+
+def test_halted_resumes_after_step_record_removed(env):
+    cfg, put, cmd, calls, _ = env
+    put("x", {"issue": 9, "steps": [{"name": "yes", "run": cmd("yes"), "once": True}]})
+    kq.save_state(cfg, "x", {"status": "running", "steps": {"yes": {"state": "started", "start": 1}}})
+    assert kq.run_queue(cfg) == {"x": "halted"}
+    assert kq.run_queue(cfg) == {"x": "halted"}  # 没人处理前一直挂着
+    st = kq.load_state(cfg, "x")
+    del st["steps"]["yes"]  # 人工核对后按留言删掉该步记录
+    kq.save_state(cfg, "x", st)
+    assert kq.run_queue(cfg) == {"x": "done"}
+    assert calls() == ["yes"]
+
+
+def test_failed_step_not_rerun_each_tick_until_cleared(env, monkeypatch):
+    cfg, put, cmd, calls, _ = env
+    put("f", {"issue": 1, "steps": [{"name": "bad", "run": cmd("bad", 2)}, {"name": "n", "run": cmd("n")}]})
+    sent: list[str] = []
+    monkeypatch.setattr(kq, "comment", lambda c, issue, body: sent.append(body))
+    assert kq.run_queue(cfg) == {"f": "failed"}
+    assert kq.run_queue(cfg) == {"f": "failed"}  # 下一轮不重跑、不重复留言
+    assert calls() == ["bad"] and len(sent) == 1
+    st = kq.load_state(cfg, "f")
+    del st["steps"]["bad"]
+    kq.save_state(cfg, "f", st)
+    assert kq.run_queue(cfg) == {"f": "failed"}  # 清除后重跑一次（仍失败）
+    assert calls() == ["bad", "bad"]
+
+
+def test_pull_failure_reported(env):
+    cfg, *_ = env  # 资料仓目录不是 git 仓库，git pull 失败
+    assert kq.pull(cfg) is False
+
+
+@pytest.mark.skipif(os.name == "nt", reason="进程组只在 POSIX 测")
+def test_timeout_kills_child_processes(tmp_path):
+    flag = tmp_path / "late.txt"
+    child = f"import time; time.sleep(2); open({str(flag)!r}, 'w').write('x')"
+    script = tmp_path / "parent.py"
+    script.write_text(f"import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(30)")
+    code, _ = kq.sh(f'"{sys.executable}" "{script}"', str(tmp_path), 1)
+    assert code == 124
+    import time
+    time.sleep(3)
+    assert not flag.exists()

@@ -37,6 +37,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -154,6 +155,13 @@ def save_state(cfg: dict, item_id: str, st: dict) -> None:
 
 # ---------- 锁 ----------
 def _alive(pid: int) -> bool:
+    if os.name == "nt":  # Windows 上 os.kill(pid, 0) 会发 CTRL_C，改用 OpenProcess 探测
+        import ctypes
+        h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+        if not h:
+            return False
+        ctypes.windll.kernel32.CloseHandle(h)
+        return True
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -196,13 +204,23 @@ def summarize(output: str, patterns: list[str]) -> dict:
 
 
 def sh(cmd: str, cwd: str, timeout: int, out_file: Path | None = None) -> tuple[int, str]:
+    """超时连同子进程（整个进程组）一起杀掉，免得超时后后台残留与下一轮重跑并发。"""
+    p = subprocess.Popen(cmd, shell=True, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, encoding="utf-8", errors="replace",
+                         env={**os.environ, "PYTHONIOENCODING": "utf-8"}, start_new_session=os.name != "nt")
     try:
-        r = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=timeout,
-                           env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-        code, text = r.returncode, (r.stdout or "") + (r.stderr or "")
-    except subprocess.TimeoutExpired as e:
-        code, text = 124, f"TimeoutExpired {e.timeout}s"
+        text = p.communicate(timeout=timeout)[0] or ""
+        code = p.returncode
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(f"taskkill /F /T /PID {p.pid}", shell=True, capture_output=True)
+        else:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        p.communicate()
+        code, text = 124, f"TimeoutExpired {timeout}s"
     if out_file is not None:
         out_file.write_text(text, encoding="utf-8")
     return code, text
@@ -222,8 +240,13 @@ def append_manual(cfg: dict, item: dict, step: dict) -> None:
 def run_item(cfg: dict, item: dict, done_ids: set[str], now=time.time) -> str:
     """跑一个队列项，返回最终状态：done / waiting / blocked / failed / halted。"""
     st = load_state(cfg, item["id"])
-    if st["status"] in ("done", "halted"):
-        return st["status"]
+    if st["status"] == "done":
+        return "done"
+    if st["status"] in ("halted", "failed"):
+        # 挂起或失败后停住，不每轮重跑、不重复留言；人工核对后删掉状态文件里该步记录即续跑
+        if st.get("halted_step") in st["steps"]:
+            return st["status"]
+        st.pop("halted_step", None)
     missing = [n for n in item.get("needs", []) if n not in done_ids]
     if missing:
         return "blocked"
@@ -246,7 +269,7 @@ def run_item(cfg: dict, item: dict, done_ids: set[str], now=time.time) -> str:
                 st["status"] = "halted"
                 st["halted_step"] = name
                 save_state(cfg, item["id"], st)
-                comment(cfg, item["issue"], f"队列 {item['id']}：步骤 {name}（不可重复执行）上次中断，已挂起，请人工核对后删除状态文件中该步记录再续跑。")
+                comment(cfg, item["issue"], f"队列 {item['id']}：步骤 {name}（不可重复执行）上次中断，已挂起，请人工核对后删除状态文件中该步记录，下一轮自动续跑。")
                 return "halted"
             rec.update(state="done", end=now(), note="check 通过，视为已完成")
             st["steps"][name] = rec
@@ -284,6 +307,7 @@ def run_item(cfg: dict, item: dict, done_ids: set[str], now=time.time) -> str:
         save_state(cfg, item["id"], st)
         if rec["state"] == "failed":
             st["status"] = "failed"
+            st["halted_step"] = name
             save_state(cfg, item["id"], st)
             comment(cfg, item["issue"], render_report(item, st))
             return "failed"
@@ -374,16 +398,23 @@ def run_queue(cfg: dict) -> dict:
     return result
 
 
-def pull(cfg: dict) -> None:
-    """拉资料仓与平台 main；平台有新提交则重建后端（启动时自动迁移到最新）。"""
-    sh("git pull -q --ff-only", cfg["KBQ_KB_DIR"], 300)
+def pull(cfg: dict) -> bool:
+    """拉资料仓与平台 main；平台有新提交则重建后端（启动时自动迁移到最新）。任一步失败返回 False。"""
+    if sh("git pull -q --ff-only", cfg["KBQ_KB_DIR"], 300)[0] != 0:
+        print("资料仓 git pull 失败")
+        return False
     plat = cfg["KBQ_PLATFORM_DIR"]
     before = sh("git rev-parse HEAD", plat, 60)[1].strip()
-    sh("git pull -q --ff-only origin main", plat, 300)
+    if sh("git pull -q --ff-only origin main", plat, 300)[0] != 0:
+        print("平台 git pull 失败")
+        return False
     after = sh("git rev-parse HEAD", plat, 60)[1].strip()
     if before != after:
         proj = shlex.quote(cfg["KBQ_COMPOSE_PROJECT"])
-        sh(f"docker compose -p {proj} up -d --build backend worker", plat, 3600)
+        if sh(f"docker compose -p {proj} up -d --build backend worker", plat, 3600)[0] != 0:
+            print("后端重建失败，本轮不跑队列")
+            return False
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -413,8 +444,8 @@ def main(argv: list[str] | None = None) -> int:
         print("已有一份在跑，退出")
         return 0
     try:
-        if a.cmd == "tick":
-            pull(cfg)
+        if a.cmd == "tick" and not pull(cfg):
+            return 1
         print(json.dumps(run_queue(cfg), ensure_ascii=False))
     finally:
         lock.unlink(missing_ok=True)
