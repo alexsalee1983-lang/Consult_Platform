@@ -117,7 +117,7 @@ describe("项目总览与删除记录（我的项目页签）", () => {
     expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toContain("项目总览");
   });
   test.each([["/portfolio?focus=early:BANK-A", "/projects?tab=overview&focus=early:BANK-A"], ["/deletions?id=7", "/projects?tab=deletions&id=7"]])(
-    "六期 #1134 D34：任务卡深链 %s 转页签时保留参数 → %s", async (from, to) => {
+    "六期 1134 D34：任务卡深链 %s 转页签时保留参数 → %s", async (from, to) => {
       await open("ld", from);
       expect(where).toBe(to);
     });
