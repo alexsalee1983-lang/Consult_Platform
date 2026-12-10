@@ -1,0 +1,81 @@
+// 六期 D10（#1160）：对客文件统一工作台工具条。接口打桩，只用虚拟数据（BANK-A）。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, test, vi } from "vitest";
+
+const stub = {};
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+}));
+const { default: ClientFileBench, latestExport } = await import("./ClientFileBench.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+async function render(node) {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(node); });
+  return el;
+}
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = null; el = null; for (const k in stub) delete stub[k]; });
+
+const EXPORTS = [
+  { kind: "change_order", ref: "3", version: 1, at: "2027-01-10T09:00:00", actor: "pm1", sha256: "aaaa1111bbbb2222" },
+  { kind: "weekly", ref: "", version: 2, at: "2027-01-09T10:30:00", actor: "pm1", sha256: "cccc3333dddd4444" },
+  { kind: "weekly", ref: "", version: 1, at: "2027-01-02T10:30:00", actor: "pm1", sha256: "eeee5555ffff6666" },
+];
+
+test("latestExport 按类别和编号取最新一次登记", () => {
+  expect(latestExport(EXPORTS, "weekly").version).toBe(2);
+  expect(latestExport(EXPORTS, "change_order", 3).sha256).toBe("aaaa1111bbbb2222");
+  expect(latestExport(EXPORTS, "change_order", 4)).toBeNull();
+});
+
+test("工具条四件事：版本与登记、在线编辑、导入离线修改与批注、导出后提示已登记", async () => {
+  let ledgerCalls = 0;
+  stub.clientFiles = () => { ledgerCalls += 1; return Promise.resolve({ exports: EXPORTS }); };
+  const edits = [];
+  const adopted = [];
+  stub.clientFileImport = (code, kind, file, opt) => {
+    edits.push([code, kind, opt.base]);
+    return Promise.resolve({ added: ["本周完成访谈 4 场"], removed: ["本周完成访谈 3 场"], comments: [{ text: "请核对场次" }], text: "离线稿全文" });
+  };
+  const exported = [];
+  const c = await render(<ClientFileBench code="BANK-A" kind="weekly" title="周报" base="当前正文" onAdopt={(t) => adopted.push(t)}
+    onEdit={() => edits.push("edit")} onExport={() => { exported.push(1); return Promise.resolve({ name: "BANK-A-项目周报.docx", version: 3 }); }} />);
+  expect(c.textContent).toContain("v2");
+  expect(c.textContent).toContain("统一工作台");
+  expect(c.textContent).toContain("哈希 cccc3333");
+  const btn = (t) => [...c.querySelectorAll("button")].find((x) => x.textContent.startsWith(t));
+  await act(async () => { btn("在线编辑").click(); });
+  expect(edits).toEqual(["edit"]);
+
+  const input = c.querySelector("input[aria-label='导入离线修改：周报']");
+  Object.defineProperty(input, "files", { value: [new File(["x"], "w.docx")] });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(edits[1]).toEqual(["BANK-A", "weekly", "当前正文"]);
+  expect(c.textContent).toContain("新增 1 段，删去 1 段");
+  expect(c.textContent).toContain("删去 本周完成访谈 3 场");
+  await act(async () => { btn("采用离线稿").click(); });
+  expect(adopted).toEqual(["离线稿全文"]);
+
+  const ci = c.querySelector("input[aria-label='导入客户批注：周报']");
+  Object.defineProperty(ci, "files", { value: [new File(["x"], "w.docx")] });
+  await act(async () => { ci.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(c.textContent).toContain("客户批注 1 条");
+  expect(c.textContent).toContain("请核对场次");
+
+  await act(async () => { btn("导出").click(); });
+  expect(exported).toEqual([1]);
+  expect(c.textContent).toContain("已导出 BANK-A-项目周报.docx（v3，已自动登记）");
+  expect(c.textContent).toContain("平台不发邮件");
+  expect(ledgerCalls).toBe(2);                     // 导出后刷新登记
+});
+
+test("Excel 类（离线确认表）不出 Word 导入按钮；未导出显示“未导出”", async () => {
+  stub.clientFiles = () => Promise.resolve({ exports: [] });
+  const c = await render(<ClientFileBench code="BANK-A" kind="offline" title="离线确认表" fileRef={5} importable={false}
+    onExport={() => Promise.resolve({})} />);
+  expect(c.textContent).toContain("未导出");
+  expect(c.querySelector("input[type='file']")).toBeNull();
+});

@@ -382,6 +382,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/disposal"),                  # 六期 A120
     ("POST", "/api/projects/BANK-A/disposal/confirm"),
     ("GET", "/api/projects/BANK-A/disposal/export"),
+    ("GET", "/api/projects/BANK-A/client-files"),
+    ("POST", "/api/projects/BANK-A/client-files/weekly/import"),
     ("GET", "/api/deletions"),
     ("GET", "/api/deletions/export"),
     ("GET", "/api/deletions/1"),
