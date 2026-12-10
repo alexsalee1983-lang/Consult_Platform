@@ -176,7 +176,7 @@ NAMES: dict[str, str] = {
     "survey.auto_confirm": "调研自动确认", "survey.bank_import": "导入题库", "survey.client_excel": "客户调研表",
     "survey.confirm": "确认调研", "survey.interview_confirm": "确认访谈", "survey.interview_export": "导出访谈提纲",
     "survey.interview_save": "保存访谈", "survey.interview_schedule": "访谈排期", "survey.interview_send": "发出访谈通知",
-    "survey.need_evidence": "需补证据", "survey.pack": "调研包", "survey.prefill_match": "预填匹配",
+    "survey.need_evidence": "需补证据", "survey.revise": "改事实", "survey.pack": "调研包", "survey.prefill_match": "预填匹配",
     "survey.prep": "调研准备", "survey.results": "调研结果", "survey.route": "调研分派",
     "survey.selfeval_import": "导入客户自评", "survey.selfeval_pack": "客户自评包", "survey.selfeval_remind_auto": "自评自动提醒",
     "survey.selfeval_sent": "自评包已发出", "survey.selfeval_undo": "撤回自评包", "survey.spot_check": "调研抽检",
