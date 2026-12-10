@@ -13,7 +13,13 @@ ENV_FILE=.env
 ONLY_ENV=0
 BACKUP_ROOT="${BACKUP_DIR:-/srv/backups/consult-platform}"
 
+need_arg() {  # need_arg <剩余参数个数> <选项名>：选项缺值时报错退出，避免 shift 2 失败死循环
+  if [ "$1" -lt 2 ]; then echo "缺少参数：$2" >&2; exit 64; fi
+}
 while [ $# -gt 0 ]; do
+  case "$1" in
+    --mode|--env-file|--check-env|--backup-dir) need_arg "$#" "$1" ;;
+  esac
   case "$1" in
     --mode) MODE="${2:-}"; shift 2 ;;
     --env-file) ENV_FILE="${2:-}"; shift 2 ;;
@@ -115,11 +121,11 @@ check_runtime() {
     bad="$(echo "$out" | tr -d '\r' | grep '|t$' | cut -d'|' -f1 | tr '\n' ' ')"
     if [ -z "$bad" ]; then row "4" "通过" "consult_% 账号均非超级用户"
     else row "4" "不通过" "超级用户：$bad"; fi
-  else row "4" "不通过" "查不到 consult_% 账号（postgres 未运行或账号未建）"; fi
+  else row "4" "不通过" "查不到 consult_% 账号（postgres 未运行或账号未建；排查：docker compose exec postgres psql -U $pgu -d postgres -c \"\du consult_*\"）"; fi
 
   # 8 前半：备份 cron 与最近一次备份
   if crontab -l 2>/dev/null | grep -v '^[[:space:]]*#' | grep -q 'scripts/backup.sh'; then row "8a" "通过" "当前账号 crontab 有 backup.sh"
-  else row "8a" "不通过" "当前账号 crontab 没有 backup.sh（见 docs/备份与恢复.md；若配在别的账号下，切过去再跑）"; fi
+  else row "8a" "不通过" "当前账号 crontab 没有 backup.sh（见 docs/备份与恢复.md；若配在别的账号下，用 sudo crontab -l -u <运行账号> 查看）"; fi
   line="$(find "$BACKUP_ROOT" -mindepth 2 -maxdepth 2 -name manifest.json -mtime -2 2>/dev/null | head -n1)"
   if [ -n "$line" ]; then row "8b" "通过" "$BACKUP_ROOT 下 48 小时内有成功备份"
   else row "8b" "不通过" "$BACKUP_ROOT 下 48 小时内没有带 manifest.json 的备份（--backup-dir 指定目录）"; fi
