@@ -29,6 +29,7 @@ import SystemHub from "./pages/SystemHub.jsx";
 import SysTabs from "./components/SysTabs.jsx";
 import KbOpsMetrics from "./pages/KbOpsMetrics.jsx";
 import AdminStatus from "./pages/AdminStatus.jsx";
+import AdminStorage from "./pages/AdminStorage.jsx";
 import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
 import PlatformSettings from "./pages/Settings.jsx";
 import KbReview from "./pages/KbReview.jsx";
@@ -230,6 +231,7 @@ export default function App() {
         <Route path="/admin/models" element={<RequireSysAdmin><Admin><Models /></Admin></RequireSysAdmin>} />
         <Route path="/admin/runtime-config" element={<RequireSysAdmin><Admin><RuntimeConfig /></Admin></RequireSysAdmin>} />
         <Route path="/admin/status" element={<RequireSysAdmin><Admin><AdminStatus /></Admin></RequireSysAdmin>} />
+        <Route path="/admin/storage" element={<RequireSysAdmin><Admin><AdminStorage /></Admin></RequireSysAdmin>} />
         <Route path={PASSWORD_PATH} element={<Password />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

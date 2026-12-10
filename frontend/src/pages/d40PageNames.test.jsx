@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { ADMIN_TABS } from "../systemTabs.js";
 
-const PAGE = { "/admin/users": "Users.jsx", "/admin/models": "Models.jsx", "/admin/runtime-config": "RuntimeConfig.jsx", "/admin/status": "AdminStatus.jsx" };
+const PAGE = { "/admin/users": "Users.jsx", "/admin/models": "Models.jsx", "/admin/runtime-config": "RuntimeConfig.jsx", "/admin/status": "AdminStatus.jsx", "/admin/storage": "AdminStorage.jsx" };
 const src = (f) => readFileSync(join(process.cwd(), "src", "pages", f), "utf8");
 
 test("平台管理每个页签的页内标题与页签名相同", () => {

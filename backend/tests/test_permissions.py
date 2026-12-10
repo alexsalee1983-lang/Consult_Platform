@@ -636,6 +636,7 @@ MATRIX = [
     (("POST", "/api/kb/versions/999999/sample", {"decision": "pass"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/admin/jobs", None),                  (403, 403, 200, 403, 403)),
     (("POST", "/api/admin/jobs/selfcheck", None),       (403, 403, 202, 403, 403)),
+    (("GET", "/api/admin/storage", None),               (403, 403, 200, 403, 403)),   # #1152 D39 只给系统管理员
     (("GET", "/api/users/lookup?q=u_", None),           (200, 200, 403, 403, 403)),
     (("POST", "/api/auth/password", {"old_password": "x", "new_password": "y"}),
                                                         (400, 400, 400, 400, 400)),
