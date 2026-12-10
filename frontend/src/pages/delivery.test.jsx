@@ -183,7 +183,7 @@ function typeIn(node, text) {
   });
 }
 
-test("#1149 D15 异常处理：记录结论异议存为差距分析报告的客户意见卡，带处理级别", async () => {
+test("工作项1149 D15 异常处理：记录结论异议存为差距分析报告的客户意见卡，带处理级别", async () => {
   base();
   stub.project = async () => ({ ...PROJECT, deliverables: [...PROJECT.deliverables, { code: "D4", title: "现状差距分析", status: "review" }] });
   stub.clientFeedback = vi.fn(async () => ({ items: [{ id: 9 }] }));
@@ -212,7 +212,7 @@ test("#1149 D15 异常处理：记录结论异议存为差距分析报告的客�
   expect(c.querySelector('[aria-label="结论异议"]').textContent).toContain("已记为客户意见");
 });
 
-test("#1149 D17 对外格式并入密级标注与术语口径", async () => {
+test("工作项1149 D17 对外格式并入密级标注与术语口径", async () => {
   base();
   stub.clientTemplate = async () => ({ storage: true, template: null, strict: false, level: "密级：敏感 · 仅限 BANK-A 项目使用",
     terms: { term: 2, number: 1, sample: ["SOC 值班组", "告警平台"] } });
