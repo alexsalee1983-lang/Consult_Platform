@@ -51,6 +51,23 @@ export const CASES = {
       },
     },
     {
+      id: "G9", title: "现场访谈 › 回收可达，三页签齐全", anchors: ["/project/:code/n2-back"],
+      async run({ page, expect, project, open }) {
+        await open(`/project/${encodeURIComponent(project)}/n2-back`);
+        await expect(page.getByRole("tablist", { name: "回收页签" })).toBeVisible();
+        await expect(page.getByRole("tab", { name: "访谈后待确认" })).toBeVisible();
+        await expect(page.getByRole("status", { name: "待上线" })).toHaveCount(0);
+      },
+    },
+    {
+      id: "G10", title: "中期汇报 › 报告可达，有判定例外页签", anchors: ["/project/:code/n3-report"],
+      async run({ page, expect, project, open }) {
+        await open(`/project/${encodeURIComponent(project)}/n3-report?tab=judge`);
+        await expect(page.getByRole("status", { name: "待上线" })).toHaveCount(0);
+        await expect(page.locator("main")).toContainText(/判定例外|本项目没有这份报告/);
+      },
+    },
+    {
       // D4 名称随产品：SOC 型叫“现状评估报告”，ISO 型叫“差距分析报告”（docs/交付指导书-顾问.md 8.1）
       id: "G11", title: "交付件列表可达，有现状评估或差距分析报告", anchors: ["/project/:code/deliverables"],
       async run({ page, expect, project, open }) {

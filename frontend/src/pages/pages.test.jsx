@@ -949,7 +949,8 @@ test("输入页分层竖排：流程条含 D2 关口；合同已完成只看摘�
   expect(st[1].textContent).toContain("先发布调研包：D2 调研包还没有发布");
   expect(st[1].textContent).toContain("管理办法");
   expect(st[1].textContent).not.toContain("值守访谈");
-  expect(st[2].textContent).toContain("值守访谈");
+  expect(st[2].textContent).not.toContain("值守访谈");   // 六期 #1147：纪要与观察的补录搬到 现场访谈 › 回收
+  expect(st[2].querySelector('a[href="/project/BANK-A/n2-back?tab=obs"]')).toBeTruthy();
   expect(st[2].querySelector('a[href="/project/BANK-A/survey"]')).toBeTruthy();
   expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
   expect(st[0].querySelector('a[href="/project/BANK-A/n1-meet"]').textContent).toContain("待澄清 1 项");
