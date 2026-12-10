@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
 
 const calls = [];
-let mid, rev;
+let mid, rev, clo;
 const k = (id, extra = {}) => ({ id, category: "K", category_name: "发现", key: `F-0${id}`, label: `F-0${id} 牵头部门`,
   suggested: "未明确牵头部门", source: "D4 发现表", result: "", result_name: "", value: "", ...extra });
 vi.mock("../api.js", async (orig) => ({
@@ -36,6 +36,15 @@ vi.mock("../api.js", async (orig) => ({
     },
     reviewPreview: async () => ({ effects: [{ kind: "stale", item: 9, text: "D5-2 标需更新" }], unmarked: 0 }),
     confirmReview: async () => ({}),
+    meetings: async () => ({ items: clo?.opened ? [clo] : [] }),
+    meeting: async () => clo,
+    openMeeting: async (code, kind) => { calls.push(["open", kind]); clo.opened = true; return clo; },
+    markMeetingItem: async (code, mid2, iid, result) => {
+      const it = clo.items.find((i) => i.id === iid);
+      Object.assign(it, { result, result_name: "确认" });
+      return it;
+    },
+    meetingPreview: async () => ({ effects: [{ kind: "acceptance", item: "accept_aa", text: "“验收对照 1 · 培训 1 次”会上确认，回写收尾 › 验收对照" }], unmarked: 0 }),
   },
 }));
 const { default: MeetingTabs, MIDTERM, REVIEW } = await import("./MeetingTabs.jsx");
@@ -89,4 +98,17 @@ test("方案评审会：会上录入评审意见再逐条处理", async () => {
   expect(calls).toContainEqual(["mark-rev", 9, "accept", ""]);
   await tab("意见");
   expect(el.querySelector('[aria-label="意见去向"]').textContent).toContain("D5-2 标需更新");
+});
+
+test("结项汇报会：验收对照逐条确认，回收页签标出回写收尾 › 验收对照（D07）", async () => {
+  clo = { id: 5, kind: "closing", status: "open", allowed_actions: {}, items: [
+    { id: 1, category: "S", category_name: "结项", key: "accept_aa", label: "验收对照 1 · 培训 1 次", suggested: "培训 1 次",
+      source: "验收对照", result: "", result_name: "", value: "" }] };
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MeetingTabs code="BANK-A" kind="closing" title="结项汇报会" />); });
+  await act(async () => { btn("开始会议").click(); });
+  expect(calls).toContainEqual(["open", "closing"]);
+  expect(el.textContent).toContain("验收对照 1 · 培训 1 次");
+  await tab("回收");
+  expect(el.textContent).toContain("验收对照回写");
 });

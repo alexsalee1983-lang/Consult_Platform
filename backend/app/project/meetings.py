@@ -116,6 +116,9 @@ UPSTREAM = "启动会回流范围变更"
 # 范围变化影响的交付件（验收表第 9 行“范围加组织后 D2～D5 标需更新”）：D2 读 D1（freeze.UPSTREAM，A81 连线），
 # D3 现状按组织范围取证，D4、D5 随之；D6～D8 经 D5 冻结点与签署影响卡跟进，不在这里重复标
 SCOPE_STALE = ("D2", "D3", "D4", "D5")
+# #1175 D07（54-v4 m5）：结项汇报会按 A119 验收对照逐条建确认项（交付件清单 + 验收标准），取代笼统的“交付件与验收标准”；
+# 项目经理确认后，客户会上确认的条目回写收尾页验收对照勾选（A79 / A119 同一审计动作）。平台交付件那几条仍靠定稿签字。
+ACCEPT_PREFIX, ACCEPT_SOURCE = "accept_", "验收对照"
 MAX_VALUE = 2000
 JOB_KIND = "project.meeting_minutes"
 ACTION = "meeting.minutes"
@@ -149,14 +152,37 @@ def open_meeting(db: Session, user: User, project: Project, kind: str) -> Meetin
     m = Meeting(project_id=project.id, kind=kind, status="open", created_by=user.username)
     db.add(m)
     db.flush()
+    accept = _acceptance_rows(db, project) if kind == "closing" else []
+    n = 0
     for s in CATALOG[kind]:
+        if s.key == "deliverables" and accept:
+            for no, (k, text) in enumerate(accept, 1):
+                db.add(MeetingItem(meeting_id=m.id, category=s.category, key=ACCEPT_PREFIX + k,
+                                   label=f"验收对照 {no} · {text}"[:64], suggested=text, source=ACCEPT_SOURCE))
+            n += len(accept)
+            continue
         value, source = _suggest(s, card, project)
         db.add(MeetingItem(meeting_id=m.id, category=s.category, key=s.key, label=s.label, suggested=value,
                            source=source))
+        n += 1
     audit.record(db, actor=user.username, action="meeting.create", result="allowed", project_code=project.code,
-                 meeting=m.id, kind=kind, items=len(CATALOG[kind]))
+                 meeting=m.id, kind=kind, items=n)
     db.commit()
     return m
+
+
+def _acceptance_rows(db: Session, project: Project) -> list[tuple[str, str]]:
+    from . import acceptance_check
+
+    t = acceptance_check.table(db, project)
+    return [(r["key"], r["text"]) for r in t["deliverables"] + t["criteria"]]
+
+
+def _tickable(db: Session, project: Project) -> set[str]:
+    """会上确认能回写勾选的条目：验收标准（A79）与交付件清单里的项目管理任务（A119）。"""
+    from . import acceptance_check, closeout
+
+    return {i["key"] for i in closeout.acceptance_items(db, project)} | acceptance_check.task_keys(db, project)
 
 
 def list_meetings(db: Session, project: Project) -> list[Meeting]:
@@ -279,6 +305,9 @@ def _effects(db: Session, project: Project, rows: list[MeetingItem]) -> list[dic
             out.append({"kind": "event", "target": "issues", "item": i.key,
                         "text": f"“{i.label}”待定，进问题清单"})
             continue
+        if i.key.startswith(ACCEPT_PREFIX) and i.result == "confirm":
+            out.append({"kind": "acceptance", "item": i.key, "text": f"“{i.label}”会上确认，回写收尾 › 验收对照"})
+            continue
         if i.key == EXTRA_KEY and _final(i).strip():
             out.append({"kind": "change_order", "item": i.key, "text": "合同外需求成变更单候选，项目经理在需求页处理"})
         for t in TARGETS.get(i.category, ()):
@@ -321,7 +350,8 @@ def confirm(db: Session, user: User, project: Project, m: Meeting) -> Meeting:
         raise MeetingError(409, f"还有 {unmarked} 项没点选（确认 / 改为… / 待定）")
     effects = _effects(db, project, rows)
     by_key = {i.key: i for i in rows}
-    stale = 0
+    stale = ticked = 0
+    tickable = _tickable(db, project) if project.accepted_on is None else set()
     for e in effects:
         if e["kind"] == "stale" and e["deliverables"]:
             stale = loops.on_upstream_change(db, project, UPSTREAM, [(dc, None) for dc in e["deliverables"]])
@@ -330,12 +360,18 @@ def confirm(db: Session, user: User, project: Project, m: Meeting) -> Meeting:
             dlv = [{"code": d.code, "title": d.title} for d in project.deliverables]
             order = contract_checks.change_order({"text": text, "deliverables": _DCODE.findall(text)}, dlv)
             requirements.save_change_orders(db, user, project, [order], SOURCES.get(m.kind, SOURCE))
+        elif e["kind"] == "acceptance":
+            from .closeout import ACCEPT_ACTION
+            if (k := e["item"][len(ACCEPT_PREFIX):]) in tickable:    # 同 closeout.tick_acceptance，确认人已校验是项目经理
+                audit.record(db, actor=user.username, action=ACCEPT_ACTION, result="allowed",
+                             project_code=project.code, item=k, checked=True, meeting=m.id)
+                ticked += 1
         elif e["kind"] == "event":
             db.add(MeetingEvent(project_id=project.id, meeting_id=m.id, item_id=by_key[e["item"]].id,
                                 target=e["target"], status="open"))
     m.status, m.confirmed_by, m.confirmed_at = "confirmed", user.username, utcnow()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
-                 meeting=m.id, effects=len(effects), stale_sections=stale,
+                 meeting=m.id, effects=len(effects), stale_sections=stale, acceptance_ticked=ticked,
                  changed=sum(1 for i in rows if i.result == "change"),
                  pending=sum(1 for i in rows if i.result == "pending"))
     db.commit()
