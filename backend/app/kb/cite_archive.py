@@ -5,7 +5,7 @@
 - 归档候选：已发布、未下线、未归档、建条满 ARCHIVE_DAYS 天，且近 ARCHIVE_DAYS 天零引用。只列候选，不判红绿。
 - 批确认：知识管理员按批确认归档；只收当前仍是候选的条目，其他的跳过并说明原因。归档只挂状态标签
   （kb_item_labels kind=status，app/kb/labels.py），退出检索默认结果，不删除、不改版本、不影响审计；可恢复。
-- 投料箱“被引用 N 次”：投料产生的条目（版本 upload_id）的引用次数合计。
+- 投料箱“被引用 N 次”：投料产生的条目（版本 upload_id）的引用次数合计；“已发布”= 投料产生的条目已有现行版本（#1129）。
 - 只出编号、标题和计数；审计 kb.archive 只记条目编号和个数。
 """
 from __future__ import annotations
@@ -169,3 +169,12 @@ def cited_by_upload(db: Session, upload_ids: list[int]) -> dict[int, int]:
         if up is not None:
             out[up] += cites[d].count if d in cites else 0
     return dict(out)
+
+
+def published_uploads(db: Session, upload_ids: list[int]) -> set[int]:
+    """#1129：投料 → 它产生的条目里至少一条已有现行（已发布）版本。"""
+    if not upload_ids:
+        return set()
+    rows = db.scalars(select(KbVersion.upload_id).join(KbItem, KbItem.id == KbVersion.item_id)
+                      .where(KbVersion.upload_id.in_(upload_ids), KbItem.current_version_id.is_not(None)))
+    return {u for u in rows if u is not None}
