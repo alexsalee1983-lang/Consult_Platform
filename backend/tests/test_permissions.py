@@ -234,6 +234,9 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/survey/onsite/mask", {"text": "x"}), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/onsite/finish",
       {"role": "x", "day": "2027-03-08", "picks": [{"qid": "q", "pick": "yes"}]}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/survey/onsite/lock", {"role": "x", "day": "2027-03-08"}),   # #1090 C11
+     (404, 404, 403, 403, 403)),
+    (("DELETE", "/api/projects/GRID-B/survey/onsite/lock?role=x&day=2027-03-08", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/survey/onsite/today",
       {"people": [], "window": {"start": "2027-03-08", "end": "2027-03-08"}, "day": "2027-03-08"}),
      (404, 404, 403, 403, 403)),
