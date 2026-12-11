@@ -2,12 +2,15 @@
 // 左栏只是按角色把入口藏起来，路由与后端权限不变。这里不引 auth.jsx，便于 node --test 直接跑。
 import { LEGACY, stepName } from "./cockpit/navTree.js";
 import { delivName } from "./delivNames.js";
+import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
 import { access, canSee } from "./visibility.js";
 const has = (user, role) => (user?.roles || []).includes(role);
 
 // 五块：我的任务 / 我的项目（只有一项，不展开）/ 知识中心 4 项 / 系统（按角色）；第五块账户区见 accountItems
 // 谁能看到哪一项统一查 visibility.js（六期 A170，54-v4）；知识全景见 KbPanorama（A141）
-export function navGroups(user, todo) {
+// #1198：页签页的左栏项带 match（各页签地址），进第二个及以后页签时左栏仍高亮；qualityOpen 是质量事件未关闭数（总成 v2 角标）
+const tabPaths = (tabs) => [...new Set(tabs.map((t) => t.to))];
+export function navGroups(user, todo, qualityOpen = 0) {
   const kb = [
     canSee(user, "panorama") && { to: "/kb/panorama", icon: "map", label: "知识全景" },
     canSee(user, "health") && { to: "/kb/health", icon: "pulse", label: "健康总览" },
@@ -16,11 +19,11 @@ export function navGroups(user, todo) {
   ].filter(Boolean);
   const sys = [
     canSee(user, "indicators") && { to: "/indicators", icon: "chart", label: "指标看板" },
-    canSee(user, "quality") && { to: "/quality-incidents", icon: "flag", label: "质量事件" },
-    canSee(user, "kbOps") && { to: "/system", icon: "layers", label: "知识运营" },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
-    canSee(user, "audit") && { to: "/audit", icon: "audit", label: "审计日志" },
+    canSee(user, "quality") && { to: "/quality-incidents", icon: "flag", label: "质量事件", badge: qualityOpen || 0 },
+    canSee(user, "kbOps") && { to: "/system", icon: "layers", label: "知识运营", match: tabPaths(KB_OPS_TABS) },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
+    canSee(user, "audit") && { to: "/audit", icon: "audit", label: "审计日志", match: tabPaths(AUDIT_TABS) },
     has(user, "security_auditor") && canSee(user, "deletions") && { to: "/audit/deletions", icon: "trash", label: "资料删除（只读）" },
-    canSee(user, "platform") && { to: "/admin/users", icon: "console", label: "平台管理" },   // A142 改成用户 · 模型 · 运行配置页签
+    canSee(user, "platform") && { to: "/admin/users", icon: "console", label: "平台管理", match: tabPaths(ADMIN_TABS) },   // A142 改成用户 · 模型 · 运行配置页签
   ].filter(Boolean);
   return [
     canSee(user, "tasks") && { key: "task", name: "我的任务", icon: "task", items: [{ to: "/my-tasks", icon: "task", label: "我的任务", badge: todo?.push || 0,
@@ -29,6 +32,11 @@ export function navGroups(user, todo) {
     kb.length > 0 && { key: "kb", name: "知识中心", cap: true, icon: "book", items: kb },
     sys.length > 0 && { key: "sys", name: "系统", cap: true, icon: "server", items: sys },
   ].filter(Boolean);
+}
+
+// 左栏项是否算当前页：本项地址或其页签地址（含下级路径）
+export function navActive(it, pathname) {
+  return [it.to, ...(it.match || [])].some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 // 六期 A124（示意 54-v4）一图一义：项目栏与账户区的图标也在这里登记，nav.test.js 查全部入口两两不重复

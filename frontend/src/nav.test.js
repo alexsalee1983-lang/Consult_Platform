@@ -1,7 +1,7 @@
 // 六期 A139 左栏 v3（总成 2.1，示意 52）：五块按角色、账户区菜单、面包屑
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACCOUNT_ICON, accountItems, crumbs, navGroups, RAIL_ICONS } from "./nav.js";
+import { ACCOUNT_ICON, accountItems, crumbs, navActive, navGroups, RAIL_ICONS } from "./nav.js";
 import { stepName } from "./cockpit/navTree.js";
 
 const u = (...roles) => ({ username: "u1", roles });
@@ -87,4 +87,26 @@ test("A124 图标一图一义：全部角色合起来，入口图标两两不重
   }
   for (const [k, icon] of Object.entries(RAIL_ICONS)) put(icon, `项目栏 ${k}`);
   put(ACCOUNT_ICON, "账户区");
+});
+
+// #1198（#1194 中-4、低-5）：质量事件带未关闭数角标（总成 v2 表“质量事件（带未关闭数）”）；系统块第二个及以后页签左栏仍高亮
+test("1198 质量事件未关闭数角标", () => {
+  const sys = (n) => navGroups(u("consultant", "project_lead"), null, n).find((g) => g.key === "sys").items;
+  assert.equal(sys(3).find((it) => it.label === "质量事件").badge, 3);
+  assert.equal(sys(undefined).find((it) => it.label === "质量事件").badge, 0);
+  assert.equal(sys(3).find((it) => it.label === "指标看板").badge, undefined);
+});
+
+test("1198 系统块页签：进第二个及以后页签，所属左栏项仍算当前", () => {
+  const item = (user, label) => navGroups(user, null).flatMap((g) => g.items).find((it) => it.label === label);
+  const adm = item(u("sys_admin"), "平台管理");
+  for (const p of ["/admin/users", "/admin/models", "/admin/runtime-config", "/admin/status", "/admin/storage"]) assert.ok(navActive(adm, p), p);
+  const ops = item(u("knowledge_admin"), "知识运营");
+  for (const p of ["/kb/sources", "/kb/batches", "/kb/poison", "/kb/ops/metrics"]) assert.ok(navActive(ops, p), p);
+  assert.ok(!navActive(ops, "/kb/health"));
+  const aud = item(u("security_auditor"), "审计日志");
+  assert.ok(navActive(aud, "/audit") && navActive(aud, "/audit/deletion-records"));
+  assert.ok(!navActive(adm, "/administrator"));
+  const q = item(u("consultant", "project_lead"), "质量事件");
+  assert.ok(navActive(q, "/quality-incidents") && !navActive(q, "/indicators"));
 });
