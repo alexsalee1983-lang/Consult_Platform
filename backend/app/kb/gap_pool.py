@@ -32,6 +32,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
+from ..core.config import get_settings
 from ..core.db import utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import AuditLog, KbGap, KbSource, User
@@ -356,6 +357,8 @@ def publish_manifest(db: Session, batch: Path, skip: frozenset[str] | set[str] =
     w = csv.DictWriter(out, fieldnames=PUBLISH_COLUMNS, lineterminator=chr(10))
     w.writeheader()
     unmatched: list[str] = []
+    keep: list[dict] = []
+    src: dict[str, KbSource] = {}
     for r in rows:
         if str(r.get("file", "")) in skip:             # 栏目页（B41）不入库，只用来出下一轮下发包
             continue
@@ -370,7 +373,18 @@ def publish_manifest(db: Session, batch: Path, skip: frozenset[str] | set[str] =
             from . import gap_loop
 
             title = gap_loop.page_title((batch / str(r["file"])).read_bytes())
-        w.writerow({"文件名": r["file"], "名称": title or s.name, "发布机关": s.publisher, "原网址": url,
+        keep.append({**r, "title": title})
+        src[str(r["file"])] = s
+    dropped: dict[str, str] = {}
+    if keep and get_settings().kb_collector_screen:     # 六期 G3：采集初筛在平台内经网关（知识采集 Agent），只去掉“丢弃”的
+        from . import collector_screen
+
+        dropped = collector_screen.screen(db, batch, keep, src).dropped
+    for r in keep:
+        if str(r["file"]) in dropped:
+            continue
+        s = src[str(r["file"])]
+        w.writerow({"文件名": r["file"], "名称": r["title"] or s.name, "发布机关": s.publisher, "原网址": r.get("url", ""),
                     "现行状态": "现行", "获取方式": "已下载", "sha256": str(r.get("sha256", "")).lower()})
     return out.getvalue(), unmatched
 

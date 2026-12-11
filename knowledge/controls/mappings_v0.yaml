@@ -19,6 +19,8 @@
 #   网络数据安全管理条例条号待核对官方文本后另批；ISO.LDR.01、ISO.RSK.02、ISO.PER.03 无对应国家依据条款（第十批只挂 ISO 27001）。
 # 第十批（六期 #1241 B33）：ISO 产品 23 项补 ISO/IEC 27001:2022（附录 A 与正文条款号），NSG 产品 19 项补 CSF 2.0 子类；
 #   两者均为方法框架（basis: false），只作差距分析定位参考，不进依据层；DSM 不挂方法框架（GB/T 37988 等待原文另批）。
+# 第十一批（六期 #1241 B34 第 4 步）：DSM 15 项补网络数据安全管理条例（国务院令第790号）条号，
+#   逐条对照资料仓 src-a93c37ec 官方文本（flk.npc.gov.cn）；第十二条记录保存 3 年、第三十三条年度风险评估等以原文为准，待专家复核。
 catalog_version: v0
 status: draft
 expert_review: pending
@@ -43,6 +45,7 @@ frameworks:
   GBT38645: {name: GB/T 38645 信息安全技术 网络安全事件应急演练指南, version: "2020", scope: {jurisdictions: [CN]}}
   GBT39204: {name: GB/T 39204 信息安全技术 关键信息基础设施安全保护要求, version: "2022", scope: {jurisdictions: [CN]}}
   DSL: {name: 中华人民共和国数据安全法, version: "2021", scope: {jurisdictions: [CN]}}
+  NDSR: {name: 网络数据安全管理条例（国务院令第790号）, version: "2024", scope: {jurisdictions: [CN]}}
 ics_not_applicable:
   SOC.PWR.04: 通报衔接属行业管理规定，工控扩展无对应控制点（已挂行业条款）
   SOC.PWR.05: 值守协同属管理要求，工控扩展无对应控制点（已挂行业条款）
@@ -873,48 +876,73 @@ mappings:
   DSM.ORG.01:
   - {fw: DSL, clause: "27", rel: 交集, strength: 8, why: 重要数据处理者明确数据安全负责人和管理机构}
   - {fw: MLPS, clause: "8.1.7.1", rel: 交集, strength: 5, why: 安全管理岗位设置与职责}
+  - {fw: NDSR, clause: "30", rel: 交集, strength: 9, why: 重要数据处理者明确网络数据安全负责人和管理机构，负责人由管理层成员担任}
   DSM.ORG.02:
   - {fw: DSL, clause: "27", rel: 交集, strength: 8, why: 建立健全全流程数据安全管理制度}
   - {fw: MLPS, clause: "8.1.6.2", rel: 交集, strength: 5, why: 安全管理制度体系}
+  - {fw: NDSR, clause: "9", rel: 交集, strength: 7, why: 建立健全网络数据安全管理制度}
+  - {fw: NDSR, clause: "30", rel: 交集, strength: 7, why: 管理机构制定实施管理制度和操作规程}
   DSM.ORG.03:
   - {fw: DSL, clause: "27", rel: 交集, strength: 6, why: 组织开展数据安全教育培训}
   - {fw: MLPS, clause: "8.1.8.3", rel: 交集, strength: 5, why: 安全意识教育与岗位技能培训}
+  - {fw: NDSR, clause: "30", rel: 交集, strength: 7, why: 定期宣传教育培训，关键岗位人员背景审查与培训}
   DSM.CLS.01:
   - {fw: DSL, clause: "21", rel: 交集, strength: 5, why: 分类分级保护以数据识别为前提}
   - {fw: MLPS, clause: "8.1.10.2", rel: 交集, strength: 6, why: 资产清单与分类标识}
+  - {fw: NDSR, clause: "29", rel: 交集, strength: 4, why: 按国家规定识别、申报重要数据，以数据识别为前提}
   DSM.CLS.02:
   - {fw: DSL, clause: "21", rel: 交集, strength: 8, why: 数据分类分级保护制度}
+  - {fw: NDSR, clause: "29", rel: 交集, strength: 8, why: 重要数据目录，识别、申报重要数据}
   DSM.CLS.03:
   - {fw: DSL, clause: "21", rel: 交集, strength: 7, why: 重要数据实行更严格的管理}
   - {fw: DSL, clause: "27", rel: 交集, strength: 5, why: 采取相应的技术措施和其他必要措施}
+  - {fw: NDSR, clause: "29", rel: 交集, strength: 6, why: 列入目录的重要数据重点保护，鼓励数据标签标识}
+  - {fw: NDSR, clause: "9", rel: 交集, strength: 5, why: 加密、备份、访问控制等技术措施}
   DSM.LCY.01:
   - {fw: DSL, clause: "32", rel: 交集, strength: 7, why: 以合法、正当的方式收集数据}
   - {fw: MLPS, clause: "8.1.4.8", rel: 交集, strength: 5, why: 数据存储保密性}
   - {fw: MLPS, clause: "8.1.4.9", rel: 交集, strength: 4, why: 数据备份与恢复}
+  - {fw: NDSR, clause: "22", rel: 交集, strength: 5, why: 收集个人信息为提供产品或者服务所必需，不得超范围收集}
+  - {fw: NDSR, clause: "9", rel: 交集, strength: 6, why: 采取加密、备份等技术措施}
   DSM.LCY.02:
   - {fw: DSL, clause: "27", rel: 交集, strength: 5, why: 采取相应的技术措施保障数据安全}
   - {fw: MLPS, clause: "8.1.4.2", rel: 交集, strength: 6, why: 访问控制策略执行}
+  - {fw: NDSR, clause: "9", rel: 交集, strength: 6, why: 采取访问控制、安全认证等技术措施}
   DSM.LCY.03:
   - {fw: MLPS, clause: "8.1.4.8", rel: 交集, strength: 5, why: 数据传输保密性}
   - {fw: MLPS, clause: "8.1.4.10", rel: 交集, strength: 6, why: 剩余信息保护}
   - {fw: MLPS, clause: "8.1.10.3", rel: 交集, strength: 5, why: 介质管理与销毁}
+  - {fw: NDSR, clause: "24", rel: 交集, strength: 5, why: 非必要或注销账号的个人信息删除或匿名化处理}
+  - {fw: NDSR, clause: "9", rel: 交集, strength: 4, why: 防止网络数据泄露或者非法获取}
   DSM.XFR.01:
   - {fw: MLPS, clause: "8.1.9.10", rel: 交集, strength: 4, why: 服务供应商选择与协议约定安全义务}
+  - {fw: NDSR, clause: "12", rel: 交集, strength: 9, why: 合同约定处理目的、方式、范围与安全义务，监督接收方，处理情况记录保存}
+  - {fw: NDSR, clause: "31", rel: 交集, strength: 8, why: 提供、委托处理、共同处理重要数据前开展风险评估}
   DSM.XFR.02:
   - {fw: DSL, clause: "31", rel: 交集, strength: 8, why: 重要数据出境安全管理}
+  - {fw: NDSR, clause: "37", rel: 交集, strength: 8, why: 重要数据出境通过数据出境安全评估}
+  - {fw: NDSR, clause: "35", rel: 交集, strength: 7, why: 向境外提供个人信息的适用条件}
+  - {fw: NDSR, clause: "38", rel: 交集, strength: 6, why: 不得超出评估时明确的出境目的、方式、范围}
   DSM.XFR.03:
   - {fw: MLPS, clause: "8.1.3.2", rel: 交集, strength: 4, why: 边界访问控制规则}
   - {fw: MLPS, clause: "8.1.4.2", rel: 交集, strength: 4, why: 接口访问控制}
+  - {fw: NDSR, clause: "9", rel: 交集, strength: 4, why: 访问控制、安全认证等技术措施}
   DSM.MON.01:
   - {fw: DSL, clause: "29", rel: 交集, strength: 7, why: 加强风险监测，发现缺陷漏洞立即补救}
   - {fw: MLPS, clause: "8.1.5.4", rel: 交集, strength: 5, why: 集中管控与统一监测}
+  - {fw: NDSR, clause: "30", rel: 交集, strength: 6, why: 定期组织网络数据安全风险监测}
+  - {fw: NDSR, clause: "10", rel: 交集, strength: 5, why: 发现安全缺陷、漏洞等风险立即补救}
   DSM.MON.02:
   - {fw: DSL, clause: "29", rel: 交集, strength: 8, why: 数据安全事件立即处置、告知用户并报告}
   - {fw: MLPS, clause: "8.1.10.12", rel: 交集, strength: 6, why: 安全事件报告与分类处置}
   - {fw: MLPS, clause: "8.1.10.13", rel: 交集, strength: 5, why: 应急预案}
+  - {fw: NDSR, clause: "11", rel: 交集, strength: 9, why: 建立应急预案，事件发生时启动预案、报告并通知利害关系人}
+  - {fw: NDSR, clause: "30", rel: 交集, strength: 7, why: 制定事件应急预案并定期应急演练}
   DSM.MON.03:
   - {fw: DSL, clause: "30", rel: 交集, strength: 8, why: 重要数据处理者定期风险评估并报送}
   - {fw: MLPS, clause: "8.1.10.5", rel: 交集, strength: 4, why: 漏洞和风险管理}
+  - {fw: NDSR, clause: "33", rel: 交集, strength: 9, why: 重要数据处理者每年度开展风险评估并报送报告}
+  - {fw: NDSR, clause: "30", rel: 交集, strength: 6, why: 定期组织开展风险评估}
   ISO.LDR.01:
   - {fw: ISO27001, clause: "4.1", rel: 交集, strength: 7, why: 组织及其环境}
   - {fw: ISO27001, clause: "4.2", rel: 交集, strength: 8, why: 相关方需求和期望}

@@ -433,7 +433,7 @@ def errata(code: str, dcode: str, db: Session = Depends(get_db), user: User = De
     return loops.errata_page(db, p, d)
 
 
-def _export_file(db: Session, user: User, p, d: Deliverable, format: str):
+def _export_file(db: Session, user: User, p, d: Deliverable, format: str, edition: str = "client"):
     """单件导出（含质量事件冻结与对外硬规则检查）；不通过抛 HTTPException。阶段包逐件复用。"""
     frozen = quality_incidents.export_frozen(db, p.code, d.code)
     if frozen is not None:                           # 四期 F3②：质量事件遏制“冻结导出”
@@ -448,16 +448,17 @@ def _export_file(db: Session, user: User, p, d: Deliverable, format: str):
         raise HTTPException(422, f"{d.code} 正文命中对外硬规则（{'、'.join(hits)}），改正后再导出")
     mod = export_pptx if format == "pptx" else export_svc
     try:
-        return mod.export_deliverable(db, user, p, d)
+        return mod.export_deliverable(db, user, p, d, edition=edition)
     except export_svc.ExportError as e:
         raise HTTPException(e.status, e.detail) from e
 
 
 @router.get("/{code}/deliverables/{dcode}/export")
 def export_deliverable(code: str, dcode: str, format: str = Query(default="docx", pattern="^(docx|pptx)$"),
+                       edition: str = Query(default="client", pattern="^(client|internal)$"),
                        db: Session = Depends(get_db), user: User = Depends(current_user)):
     p, d = _load(db, code, dcode, user)
-    r = _export_file(db, user, p, d, format)
+    r = _export_file(db, user, p, d, format, edition)   # 六期 #1231：统一导出框选客户版 / 内部版
     mod = export_pptx if format == "pptx" else export_svc
     return Response(r.data, media_type=mod.MIME, headers={
         "Content-Disposition": f"attachment; filename=\"{p.code}-deliverable.{format}\"; filename*=UTF-8''{quote(r.filename)}",
