@@ -65,7 +65,7 @@ RUNTIME_META: dict[str, tuple[str, str, str]] = {
     "llm_model_catalog": ("模型目录", "按目录选首选和备选模型；留空按上面三档单模型调用", "文件路径或 JSON；可留空"),
     "kb_src_auto_publish": ("依据原文自动发布", "核验通过的法规标准原文由平台自动发布并按比例抽检", _B),
     "kb_agent_auto_publish": ("知识条目自动发布", "程序规则和知识审核 Agent 全部通过的条目自动发布并抽检", _B),
-    "kb_prereview_auto_publish": ("初审类条目自动发布", "四类只出初审意见的条目按第二级自动发布；须负责人同意后打开", _B),
+    "kb_prereview_auto_publish": ("初审类条目自动发布", "四类公开资料条目经 Agent 初审全过即按第二级自动发布、照常抽检（负责人 2026-12-11 同意默认开）", _B),
     "auto_flow": ("交付流程自动推进", "自动发起交付链、自动评审、门禁通过自动提交签署", _B),
     "auto_submit_deliverables": ("门禁通过自动提交签署的交付件", "不在其中的由顾问看过问题后提交", _D),
     "sign_separation_exempt": ("写签分离豁免的交付件", "对内件，起草人也能签；其余对客户交付件阻断", _D),

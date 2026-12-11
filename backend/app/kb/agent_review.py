@@ -240,7 +240,7 @@ def _clean(data: dict) -> tuple[dict, list[dict], str]:
 
 
 def _agent(db: Session, v: KbVersion, cites: list[citations.Citation],
-           pre: conflict_rules.Prejudge | None = None) -> tuple[str, str, dict, str, str]:
+           pre: conflict_rules.Prejudge | None = None, avoid: tuple[str, ...] = ()) -> tuple[str, str, dict, str, str]:
     """返回 (状态 ok/skipped/failed, 说明, findings, 提示词版本, 模型)。
     三期 G2：以 role="review" 调网关，排除条目起草模型的家族（G2③ 起记在版本上）；没记的网关按生成首选的家族排除；
     配置了模型目录时 findings 记 model_family 和 degraded（同家族降级）。"""
@@ -251,7 +251,7 @@ def _agent(db: Session, v: KbVersion, cites: list[citations.Citation],
     try:
         r = call.call(db, AGENT, _message(db, v, cites, pre), actor=v.submitted_by or AGENT, doc=doc, extra=OUTPUT_RULES,
                       level=LEVEL, parse=call.json_object, role="review",
-                      exclude_families=[v.model_family] if v.model_family else ())
+                      exclude_families=[f for f in (v.model_family, *avoid) if f])
     except gateway.BlockedError:
         return "failed", "审查材料含机密级内容，未发送给模型", {}, doc.version, ""
     except gateway.GatewayError:
@@ -267,6 +267,33 @@ def _agent(db: Session, v: KbVersion, cites: list[citations.Citation],
     if out.family:
         findings |= {"model_family": out.family, "degraded": out.degraded}
     return "ok", "", findings, doc.version, out.model
+
+
+def _side(status: str, findings: dict, model: str) -> dict:
+    return {"status": status, "model": model, "family": findings.get("model_family", ""),
+            "conclusion": findings.get("conclusion", ""), "passed": status == "ok" and agent_passed(findings)}
+
+
+def _dual(db: Session, v: KbVersion, cites: list[citations.Citation], pre: conflict_rules.Prejudge,
+          first: dict, first_model: str) -> dict:
+    """六期 G3（#1239，总成第六节第 7 步）：第二家模型避开第一家的家族再审一遍，意见合并从严（任一家没过即没过、问题取并集）。
+    一家通过、一家存疑 = 冲突，记 dual.conflict，内容审核卡归“裁决冲突”；第二家没给出结论的转人工。"""
+    fam = first.get("model_family", "")
+    status, note, second, _pv, model = _agent(db, v, cites, pre, avoid=(fam,) if fam else ())
+    a, b = _side("ok", first, first_model), _side(status, second, model)
+    dual = {"first": a, "second": b, "conflict": False, "checks_diff": [],
+            "independent": bool(fam and b["family"] and fam != b["family"])}
+    if status != "ok":
+        return {**first, "conclusion": "存疑", "dual": dual,
+                "dual_note": f"第二家模型未给出结论（{note}），转人工审核"}
+    c1, c2 = first.get("checks", {}), second.get("checks", {})
+    dual["checks_diff"] = [k for k in CHECKS if c1.get(k, {}).get("pass") != c2.get(k, {}).get("pass")]
+    dual["conflict"] = a["passed"] != b["passed"]
+    checks = {k: c2[k] if c1[k]["pass"] and not c2[k]["pass"] else c1[k] for k in CHECKS}   # _clean 保证七项齐全
+    issues = first.get("issues", []) + [{**i, "by": "second"} for i in second.get("issues", [])]
+    conclusion = "通过" if first.get("conclusion") == second.get("conclusion") == "通过" else "存疑"
+    return {**first, "checks": checks, "issues": issues[:40], "conclusion": conclusion, "dual": dual,
+            **({"dual_note": "两家模型结论冲突，已出裁决卡"} if dual["conflict"] else {})}
 
 
 def _hetero(findings: dict) -> dict:
@@ -295,6 +322,9 @@ def expert_passed(findings: dict) -> bool:
 
 
 def agent_passed(findings: dict) -> bool:
+    dual = findings.get("dual")
+    if isinstance(dual, dict) and (dual.get("conflict") or dual.get("second", {}).get("status") != "ok"):
+        return False                                    # G3：两家冲突或第二家没给结论，都不算通过
     if findings.get("relaxed"):
         return expert_passed(findings)
     return (findings.get("conclusion") == "通过"
@@ -327,6 +357,9 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
     if pre.verdict == "duplicate" and not rv.level3(v):     # 初审（A94）同第二级：真重复直接退回
         return _duplicate(db, v, failed, pre, rerun)
     status, note, findings, prompt_version, model = _agent(db, v, cites, pre)
+    if status == "ok" and get_settings().kb_dual_review:
+        findings = _dual(db, v, cites, pre, findings, model)
+        note = findings.pop("dual_note", "")
     findings = conflict_rules.apply({**findings, "rules_failed": failed, "agent": status, "note": note}, pre)
     if expert_input(v):
         findings = relax_expert(findings) | {"rules_advice": rule_advice(v, cites),
@@ -375,8 +408,15 @@ def run(db: Session, v: KbVersion, rerun: bool = False) -> Outcome:
                  version=v.version, outcome=out.status, rules_failed=failed, agent=AGENT, agent_status=status,
                  prompt_version=prompt_version, model=model, issues=len(findings.get("issues", [])),
                  sampled=out.sampled, suspended=bool(suspended), rerun=rerun, prejudge=_counts(pre),
-                 verdict=decision.verdict, **_hetero(findings))
+                 verdict=decision.verdict, **_hetero(findings), **_dual_audit(findings))
     return out
+
+
+def _dual_audit(findings: dict) -> dict:
+    d = findings.get("dual")
+    if not isinstance(d, dict):
+        return {}
+    return {"dual_conflict": d["conflict"], "second_model": d["second"]["model"], "second_status": d["second"]["status"]}
 
 
 def _merge_precedence(db: Session, v: KbVersion, findings: dict) -> dict | None:

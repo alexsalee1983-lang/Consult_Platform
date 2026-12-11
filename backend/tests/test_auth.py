@@ -297,6 +297,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1"),
     ("POST", "/api/projects/BANK-A/meetings/1/items/1"),
     ("POST", "/api/projects/BANK-A/meetings/1/corrections"),     # 六期 A167 已开的会追加更正
+    ("POST", "/api/projects/BANK-A/meetings/1/notes"),           # issue 1231 会上记录
     ("POST", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
@@ -327,6 +328,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
     ("POST", "/api/projects/BANK-A/closing-report/draft"),
     ("POST", "/api/projects/BANK-A/closing-report/write"),
+    ("POST", "/api/projects/BANK-A/slides-qa/draft"),             # 六期 #1231 汇报材料预判问答
     ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
     ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
-import { Steps } from "./NewProject.jsx";
 import { Loading } from "./common.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
@@ -69,7 +68,6 @@ export default function Intake({ code, step, onChange }) {
           {card?.status === "checked" && <span className="chip c-g" style={{ marginLeft: 8 }}>已核对</span>}
         </h2>
       </div>
-      {step > 0 && <Steps at={card?.status === "checked" ? 3 : 2} />}
       {es && !es.contract_signed && (
         <div className={`chip ${es.overdue ? "c-r" : "c-a"}`} role="status">
           先行启动第 {es.days} 天 · 合同未签{es.approved ? "" : " · 待部门负责人确认"}{es.overdue ? ` · 已满 ${es.escalate_days} 天，已提醒部门负责人` : ""}
@@ -83,7 +81,7 @@ export default function Intake({ code, step, onChange }) {
 
       {isManager && (!card || card.status === "checked" || card.status === "failed") && !strict && (
         <div className="row wrap">
-          <span className="sub">{card ? "补充协议或合同到达：上传出新版本" : "第 1 步 · 上传依据"}</span>
+          <span className="sub">{card ? "补充协议或合同到达：上传出新版本" : "上传依据"}</span>
           <select className="inp" aria-label="依据类型" value={kind} onChange={(e) => setKind(e.target.value)}>
             {kinds.map((k) => <option key={k} value={k}>{st.basis_kinds[k]}</option>)}
           </select>
@@ -148,8 +146,8 @@ export default function Intake({ code, step, onChange }) {
       <ContractOutputs st={st} />
       {step > 0 && isManager && card?.status === "checked" && (
         <div className="row wrap">
-          <Link className="btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>第 3 步 · 定项目经理与成员</Link>
-          <Link className="btnp lnkb" to={`/project/${encodeURIComponent(code)}`}>第 4 步 · 创建完成，进入项目</Link>
+          <Link className="btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>定项目经理与成员</Link>
+          <Link className="btnp lnkb" to={`/project/${encodeURIComponent(code)}`}>核对完成，进入项目</Link>
         </div>
       )}
 
@@ -191,8 +189,38 @@ export default function Intake({ code, step, onChange }) {
           <Link className="btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>配置成员</Link>
         </div>
       )}
+      {isManager && st.data_refusal && <SignBack code={code} strict={strict} promise={st.promise} run={run} />}
       <div className="sub">台账只记签署状态，不存附件正文；变更留历史（共 {st.history.length} 条）。</div>
     </section>
+  );
+}
+
+// 六期 #1232（收口 #1204 A104）：授权签回——上传签字页由 Agent 核验（不过给原因），或登记客户承诺签回日期
+// （到期前一天起“我的任务”出提醒卡）。严格档签字页留在客户现场不上传，只登记承诺日期与手工台账。
+export function SignBack({ code, strict, promise, run }) {
+  const [file, setFile] = useState(null);
+  const [due, setDue] = useState("");
+  const [res, setRes] = useState(null);
+  const upload = () => run(async () => { setRes(await api.uploadSignature(code, file)); setFile(null); });
+  return (
+    <div className="pnl pad" aria-label="授权签回">
+      <div className="sb"><b>授权签回</b>
+        {promise && <span className={`chip ${promise.overdue ? "c-r" : "c-a"}`}>承诺签回 {promise.due}{promise.overdue ? " · 已逾期" : ""}</span>}</div>
+      {!strict && (
+        <div className="row wrap mt6">
+          <input className="inp" type="file" aria-label="签字页" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          <button type="button" className="btnp" disabled={!file} onClick={upload}>上传签字页核验</button>
+        </div>
+      )}
+      {res && (res.passed
+        ? <div className="chip c-g mt6" role="status">核验通过，签署日期 {res.signed_on}，授权台账已登记</div>
+        : <div className="mt6" role="alert"><b>核验未通过：</b>{res.reasons.join("；")}</div>)}
+      <div className="row wrap mt6">
+        <span className="sub">客户还没签回？登记承诺签回日期</span>
+        <input className="inp" type="date" aria-label="承诺签回日期" value={due} onChange={(e) => setDue(e.target.value)} />
+        <button type="button" className="btn sm" disabled={!due} onClick={() => run(() => api.setSignPromise(code, due))}>登记承诺日期</button>
+      </div>
+    </div>
   );
 }
 

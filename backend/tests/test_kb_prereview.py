@@ -34,7 +34,8 @@ def _jobs(db, vid: int) -> int:
                if json.loads(j.payload).get("version_id") == vid)
 
 
-def test_tpl_prereview_advises_only(lib, model):
+def test_tpl_prereview_advises_only(lib, model, monkeypatch):
+    monkeypatch.setattr(get_settings(), "kb_prereview_auto_publish", False)   # #1275 起默认开；本测试看“只出意见”档
     (author, expert, _), law = lib
     model(PASS)
     with SessionLocal() as db:
@@ -52,7 +53,8 @@ def test_tpl_prereview_advises_only(lib, model):
         assert any(x.review_role == "content" for x in v.reviews)
 
 
-def test_tpl_prereview_flag_marks_reason(lib, model):
+def test_tpl_prereview_flag_marks_reason(lib, model, monkeypatch):
+    monkeypatch.setattr(get_settings(), "kb_prereview_auto_publish", False)   # #1275 起默认开；本测试看“只出意见”档
     (author, *_), law = lib
     model({**PASS, "checks": {**PASS["checks"], "confidential": {"pass": False, "reason": "存疑：残留系统名"}},
            "issues": [{"severity": "阻断", "check": "confidential", "location": "适用范围", "problem": "残留系统名",
@@ -103,6 +105,7 @@ def test_src_rules_prereview_on_submit(lib):
 def test_backfill_prereviews_backlog(lib, model, monkeypatch, capsys):
     (author, *_), law = lib
     monkeypatch.setattr(cli, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(get_settings(), "kb_prereview_auto_publish", False)   # #1275 起默认开；本测试看“只出意见”档
     monkeypatch.setattr(get_settings(), "kb_compliance_auto", False)
     with SessionLocal() as db:
         src = _src(db, author, url="https://law.example.gov.cn/a89/bf")

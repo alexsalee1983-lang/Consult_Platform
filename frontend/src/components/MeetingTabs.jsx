@@ -15,12 +15,25 @@ import StrictCards from "./StrictCards.jsx";
 
 const TABS = [["live", "会议模式"], ["min", "纪要"], ["back", "回收"], ["op", "意见"]];
 const FIX = "Z";                // 六期 A167：已开的会追加的更正（不计入会上进度）
+const NOTE = "W";               // issue 1231：会上记录（我方笔记本，不投屏、不计入会上进度）
+const side = (i) => i.category === FIX || i.category === NOTE;
+const LIVE_TABS = [["ask", "请您确认"], ["ag", "议程投屏"], ["rec", "会上记录"]];
+// 主持提示（54-v4 HOST）：新手默认展开；只讲做法，不出具测评或认证结论
+const NO3 = "① 记意见：“我们记下来，会后书面回复您。” ② 转补证：“请您会后提供相关材料，我们据此复核。” ③ 记为变更：“这超出了本次范围，我们登记一条变更，评估后给您书面意见。”";
+const HOSTS = {
+  启动会: ["介绍双方；说明今天要定几件事、哪些会后书面确认；本项目做差距分析与整改建议，不出测评结论。",
+    "“第 N 项，我们建议……，您看是否确认？”同意点“确认”，改了点“改”，改过的自动进纪要。"],
+  中期汇报会: ["说明今天是差距分析初判汇报，强调不是测评结论。", "先讲依据（事实编号），再请确认结论；客户有异议先问依据，不当场改判。"],
+  方案评审会: ["说明今天要客户拍板取舍点，制度包不逐条评、会后书面批注。", "“这一项我们建议……理由是……您倾向哪一个？”决定当场点“接受”。"],
+  结项汇报会: ["一句话讲清做了什么、交了什么；本汇报为差距分析与整改建议，不构成测评或认证结论。", "验收对照逐条念合同原文和对应交付件，“这一项是否确认验收？”"],
+  月度例会: ["开场直接给本月一句话结论：按计划 / 延期几天、为什么。", "逾期项先说影响，再请定新期限和责任人。"],
+};
 const CHOICES = [["confirm", "确认", false], ["change", "改", true], ["pending", "待定", false]];
 const JOB = { queued: "排队中", running: "Agent 预填中", done: "已预填，回会议模式核对 ◆ 项", failed: "预填失败" };
 
 // 会上已定（确认 / 改为…）、会后（待定）、未点、Agent 预填待核对
 export function tally(all = []) {
-  const items = all.filter((i) => i.category !== FIX);
+  const items = all.filter((i) => !side(i));
   const n = (f) => items.filter(f).length;
   return {
     total: items.length,
@@ -35,17 +48,45 @@ function Meter({ t }) {
   const seg = [["已定", t.done, "var(--ok)"], ["待定", t.pending, "var(--amber)"]];
   return (
     <div aria-label="会上进度" className="mw-m">
-      <div className="bar" style={{ display: "flex", height: 6 }}>
+      <div className="bar mbar">
         {seg.map(([k, v, c]) => v > 0 && <i key={k} title={`${k} ${v}`} style={{ width: `${(v / (t.total || 1)) * 100}%`, background: c }} />)}
       </div>
-      <div className="sub" style={{ marginTop: 4 }}>已定 {t.done} · 待定 {t.pending} · 未点 {t.open} / 共 {t.total}</div>
+      <div className="sub mt6">已定 {t.done} · 待定 {t.pending} · 未点 {t.open} / 共 {t.total}</div>
     </div>
+  );
+}
+
+// 会上改（54-v4 MD.edit）：弹框对照原建议值和客户会上的说法；会上定了就“改为”，会上定不了打“会后”进回收
+function EditDialog({ it, mode, onMark, onClose }) {
+  const [val, setVal] = useState(it.value || "");
+  const [after, setAfter] = useState(false);
+  const save = async () => { if (await onMark(it, after ? "pending" : mode, after ? "" : val.trim())) onClose(); };
+  return (
+    <dialog open className="confirm-dlg pnl pad" aria-label={`会上改：${it.label}`}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      <h2 className="h2">会上改：{it.label}</h2>
+      <div className="sub">原建议值</div>
+      <div aria-label="原建议值" className="mt6 mb12">{it.suggested || <span className="sub">（无建议值）</span>}
+        <span className="sub"> · {it.source ? `来源：${it.source}` : "待补来源"}</span></div>
+      <label className="col">
+        <span className="sub">客户会上的说法</span>
+        <textarea className="inp" rows={3} value={val} placeholder="会上改为…" aria-label={`改为：${it.label}`} autoFocus
+          onChange={(e) => setVal(e.target.value)} />
+      </label>
+      <div className="tabs mt10 mb8" role="group" aria-label="处理">
+        <button type="button" className={after ? "" : "on"} onClick={() => setAfter(false)}>会上确认</button>
+        <button type="button" className={after ? "on" : ""} onClick={() => setAfter(true)}>会后确认（进回收）</button>
+      </div>
+      <div className="row" style={{ justifyContent: "flex-end" }}>
+        <button type="button" className="btn" onClick={onClose}>取消</button>
+        <button type="button" className="btn confirm-ok" disabled={!after && !val.trim()} onClick={save}>保存</button>
+      </div>
+    </dialog>
   );
 }
 
 function ItemRow({ it, big, locked, onMark, choices = CHOICES }) {
   const [edit, setEdit] = useState("");
-  const [val, setVal] = useState(it.value || "");
   const shown = it.value && it.result !== "confirm" ? it.value : it.suggested;
   return (
     <li data-item={it.id} style={{ display: "grid", gridTemplateColumns: "90px 1fr auto", gap: 10, alignItems: "start", fontSize: big ? "var(--fs-3)" : undefined }}>
@@ -54,15 +95,7 @@ function ItemRow({ it, big, locked, onMark, choices = CHOICES }) {
         <b>{it.label}</b>{it.draft && <> <StatusChip tone="meeting" title="Agent 从纪要预填，点一次即核对">◆ 待核对</StatusChip></>}
         <div style={{ marginTop: 2 }}>{shown || <span className="sub">（无建议值）</span>}</div>
         <div className="sub">{it.source ? `来源：${it.source}` : "待补来源"}{it.result && ` · ${it.result_name}`}</div>
-        {edit && (
-          <div style={{ marginTop: 6, display: "flex", gap: 6, alignItems: "flex-start" }}>
-            <textarea className="inp f1" rows={2} value={val} placeholder="会上改为…" aria-label={`改为：${it.label}`}
-              onChange={(e) => setVal(e.target.value)} />
-            <button type="button" className="btn sm" disabled={!val.trim()}
-              onClick={async () => { if (await onMark(it, edit, val.trim())) setEdit(""); }}>保存</button>
-            <button type="button" className="btn sm" onClick={() => setEdit("")}>取消</button>
-          </div>
-        )}
+        {edit && <EditDialog it={it} mode={edit} onMark={onMark} onClose={() => setEdit("")} />}
       </div>
       {!locked && (
         <span style={{ display: "flex", gap: 4 }}>
@@ -76,22 +109,121 @@ function ItemRow({ it, big, locked, onMark, choices = CHOICES }) {
   );
 }
 
-function Live({ m, t, locked, onMark, choices, extra }) {
-  const [big, setBig] = useState(false);
+// 议程投屏（54-v4 ag）：按类别列本场要定的事，只读、大字号，可直接投屏；不显示会上记录
+function Agenda({ name, m, t }) {
+  const cats = [];
+  m.items.forEach((i) => {
+    const c = cats.find((x) => x.k === i.category) || (cats.push({ k: i.category, name: i.category_name, items: [] }), cats.at(-1));
+    c.items.push(i);
+  });
+  return (
+    <div className="pnl pad fs3" aria-label="议程投屏">
+      <b>{name} · 投屏</b>
+      <ol className="mt6 lh19">
+        {cats.map((c) => <li key={c.k}>{c.name}：{c.items.map((i) => i.label).join("、")}</li>)}
+      </ol>
+      <div className="sub">本场要定 {t.total} 项；会上定不了的打“会后”，会后书面确认。</div>
+      <div className="sub mt8">投屏只读；本页内容为差距分析与整改建议，不构成测评或认证结论。</div>
+    </div>
+  );
+}
+
+function Host({ name }) {
+  const h = HOSTS[name] || HOSTS.启动会;
+  return (
+    <details className="pnl pad mb12" open aria-label="主持提示">
+      <summary>主持提示（新手默认展开）</summary>
+      <div className="sub lh19">
+        <b>开场 1 分钟</b>：{h[0]}<br /><b>逐项确认</b>：{h[1]}<br /><b>客户说“不同意”时三种接法</b>：{NO3}
+      </div>
+    </details>
+  );
+}
+
+// 会上记录（54-v4 rec）：只在我方笔记本显示，不投屏；会开着时记，会后作纪要素材
+function Notes({ name, notes, locked, onNote }) {
+  const [text, setText] = useState("");
+  const add = async () => { if (await onNote(text.trim())) setText(""); };
   return (
     <>
-      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
-        <Meter t={t} />
-        <span className="sub">投屏逐项确认；会上改过的自动进纪要，待定的会后进回收。</span>
-        <span className="f1" />
-        <button type="button" className="btn sm" onClick={() => setBig(!big)}>{big ? "字号 A−" : "字号 A+"}</button>
+      <Host name={name} />
+      <div className="pnl pad" aria-label="会上记录">
+        <div className="sb"><b>会上记录</b><span className="sub">只在我方笔记本显示，不投屏</span></div>
+        <ul className="lst">
+          {notes.map((i) => <li key={i.id}>· {i.value}<span className="sub"> · {i.decided_by}</span></li>)}
+          {!notes.length && <li className="sub">还没有会上记录</li>}
+        </ul>
+        {!onNote && <div className="sub mt8">本场的客户意见在“请您确认”逐条录入和处理。</div>}
+        {onNote && !locked && (
+          <div className="row g6 mt6">
+            <textarea className="inp f1" rows={2} value={text} placeholder="客户原话要点、分歧、要会后跟进的事（勿填口令、IP、个人信息）"
+              aria-label="记一条会上记录" onChange={(e) => setText(e.target.value)} />
+            <button type="button" className="btn sm" disabled={!text.trim()} onClick={add}>记一条</button>
+          </div>
+        )}
       </div>
-      {!locked && extra}
-      <ul className="lst" aria-label="请您确认">
-        {m.items.map((it) => <ItemRow key={`${it.id}-${it.result}-${it.draft}`} it={it} big={big} locked={locked} onMark={onMark} choices={choices(it)} />)}
-      </ul>
-      <div className="sub mt8">本页内容为差距分析咨询的工作安排，不构成测评或认证结论。</div>
     </>
+  );
+}
+
+function Live({ name, m, t, notes, locked, onMark, onNote, choices, extra }) {
+  const [big, setBig] = useState(false);
+  const [sub, setSub] = useState("ask");
+  const label = { ask: `请您确认（会上 ${t.total - t.pending} · 会后 ${t.pending}）`, ag: "议程投屏", rec: `会上记录 ${notes.length}` };
+  return (
+    <>
+      <div className="sub mb8">各场会同一骨架：请您确认（会上 / 会后打标）｜议程投屏｜会上记录</div>
+      <div className="tabs mb12" role="group" aria-label="会议模式">
+        {LIVE_TABS.map(([k]) => (
+          <button key={k} type="button" aria-pressed={sub === k} className={sub === k ? "on" : ""} onClick={() => setSub(k)}>{label[k]}</button>
+        ))}
+      </div>
+      {sub === "ag" && <Agenda name={name} m={m} t={t} />}
+      {sub === "rec" && <Notes name={name} notes={notes} locked={locked} onNote={onNote} />}
+      {sub === "ask" && (
+        <>
+          <div className="row g12 wrap mb8">
+            <Meter t={t} />
+            <span className="sub">会上点过确认的只进纪要；打“会后”（待定）的自动进本会回收基线。</span>
+            <span className="f1" />
+            <button type="button" className="btn sm" onClick={() => setBig(!big)}>{big ? "字号 A−" : "字号 A+"}</button>
+          </div>
+          {!locked && extra}
+          <ul className="lst" aria-label="请您确认">
+            {m.items.map((it) => <ItemRow key={`${it.id}-${it.result}-${it.draft}`} it={it} big={big} locked={locked} onMark={onMark} choices={choices(it)} />)}
+          </ul>
+          <div className="sub mt8">本页内容为差距分析咨询的工作安排，不构成测评或认证结论。</div>
+        </>
+      )}
+    </>
+  );
+}
+
+// 会后回流基线（54-v4 BASE）：本会打“会后”的项；离线确认表导回并应用后（追加更正）算已回流，到期未回标逾期
+export function baseline(items = []) {
+  const fixed = new Set(items.filter((i) => i.category === FIX).map((i) => i.source));
+  const rows = items.filter((i) => !side(i) && i.result === "pending")
+    .map((i) => ({ ...i, state: fixed.has(String(i.id)) ? "ok" : i.overdue ? "late" : "wait" }));
+  const n = (s) => rows.filter((r) => r.state === s).length;
+  return { rows, ok: n("ok"), late: n("late"), wait: n("wait") };
+}
+const BASE_STATE = { ok: ["已回流", "ok"], late: ["逾期 · 已冒泡", "danger"], wait: ["未回流", "muted"] };
+
+function Baseline({ items }) {
+  const b = baseline(items);
+  if (!b.rows.length) return null;
+  const seg = [["已回流", b.ok, "var(--ok)"], ["逾期", b.late, "var(--crim)"], ["未回流", b.wait, "var(--ln2)"]];
+  return (
+    <div className="pnl pad mb12" aria-label="会后回流">
+      <div className="sb"><b>会后回流</b><span className="sub">回流基线 {b.rows.length} 项 · 已回流 {b.ok} · 逾期 {b.late} · 未回流 {b.wait}</span></div>
+      <div className="bar mbar mt8 mb8">
+        {seg.map(([k, v, c]) => v > 0 && <i key={k} title={`${k} ${v}`} style={{ width: `${(v / b.rows.length) * 100}%`, background: c }} />)}
+      </div>
+      <ul className="lst">
+        {b.rows.map((r) => <li key={r.id}>{r.label} <StatusChip tone={BASE_STATE[r.state][1]}>{BASE_STATE[r.state][0]}</StatusChip></li>)}
+      </ul>
+      <div className="sub mt8">基线由本会打“会后”的项自动生成；会后离线确认表签回导入并应用后算已回流，逾期的进责任人“我的任务”并在驾驶舱标红。</div>
+    </div>
   );
 }
 
@@ -135,7 +267,7 @@ function Minutes({ code, m, t, locked, setErr, fixes, onCorrect, generic }) {
   const after = m.items.filter((i) => i.result === "pending");
   return (
     <>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+      <div className="row g8 wrap mb8">
         <span className="sub">会上已定的自动成纪要骨架；有手记或客户纪要可导入，Agent 预填的项标 ◆ 待核对。</span>
         <span className="f1" />
         {!locked && generic && (
@@ -145,7 +277,7 @@ function Minutes({ code, m, t, locked, setErr, fixes, onCorrect, generic }) {
         )}
       </div>
       {job?.status && <div className={job.status === "failed" ? "note-amber" : "sub"}>纪要预填：{JOB[job.status] || job.status}{job.error && ` · ${job.error}`}</div>}
-      {t.drafts > 0 && <div className="note-amber" style={{ margin: "6px 0" }}>◆ 待核对 {t.drafts} 项：回“会议模式”逐项点一次即核对。</div>}
+      {t.drafts > 0 && <div className="note-amber mt6 mb8">◆ 待核对 {t.drafts} 项：回“会议模式”逐项点一次即核对。</div>}
       <h4 style={{ margin: "10px 0 4px" }}>一、会上已确认（{done.length}）</h4>
       <ul className="lst" aria-label="纪要骨架">
         {done.map((i) => <li key={i.id}><b>{i.label}</b>：{i.result === "confirm" || !i.value ? i.suggested : i.value}{i.result !== "confirm" && <span className="sub">（{i.result_name || "会上改"}）</span>}</li>)}
@@ -161,13 +293,13 @@ function Minutes({ code, m, t, locked, setErr, fixes, onCorrect, generic }) {
   );
 }
 
-function Back({ code, m, t, pv, locked, onConfirm, canConfirm, generic, strict, onChanged }) {
+function Back({ code, m, all, t, pv, locked, onConfirm, canConfirm, generic, strict, onChanged }) {
   const blocked = !pv || pv.unmarked > 0 || pv.drafts > 0;
   const groups = {};
   (pv?.effects || []).forEach((e) => { const k = EFFECT[e.kind] || "下游刷新"; (groups[k] ||= []).push(e); });
   return (
     <>
-      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+      <div className="row g12 wrap mb8">
         <Meter t={t} />
         <span className="f1" />
         {locked
@@ -176,10 +308,11 @@ function Back({ code, m, t, pv, locked, onConfirm, canConfirm, generic, strict, 
             ? <button type="button" className="btnp" disabled={blocked} onClick={onConfirm}>确认并刷新下游</button>
             : <StatusChip tone="info">{blocked ? "只有项目经理能确认" : "已点完，等项目经理确认"}</StatusChip>}
       </div>
+      <Baseline items={all} />
       {!locked && pv && (pv.unmarked > 0 || pv.drafts > 0) && (
         <div className="note-amber">还有 {pv.unmarked} 项未点{pv.drafts > 0 && `、${pv.drafts} 项 ◆ 待核对`}，处理完才能确认。</div>
       )}
-      <div className="sub" style={{ margin: "8px 0" }}>{locked ? "已刷新的下游：" : "确认后将刷新（预览，不落库）："}只有项目经理能确认。</div>
+      <div className="sub mt8 mb8">{locked ? "已刷新的下游：" : "确认后将刷新（预览，不落库）："}只有项目经理能确认。</div>
       {Object.entries(groups).map(([k, list]) => (
         <div key={k} className="mt6">
           <StatusChip tone={k === "下游刷新" ? "info" : "warn"}>{k} {list.length}</StatusChip>
@@ -329,6 +462,14 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
       return true;
     } catch (e) { setErr(e.message || "更正失败"); return false; }
   };
+  const onNote = async (text) => {
+    setErr("");
+    try {
+      const r = await api.meetingNote(code, m.id, text);
+      setM((cur) => ({ ...cur, items: [...cur.items, r] }));
+      return true;
+    } catch (e) { setErr(e.message || "记录失败"); return false; }
+  };
   const onAdd = async (text, target) => {
     setErr("");
     try {
@@ -355,27 +496,28 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
   const t = tally(m.items);
   const locked = m.status !== "open";
   const fixes = m.items.filter((i) => i.category === FIX);
-  const base = { ...m, items: m.items.filter((i) => i.category !== FIX) };
+  const notes = m.items.filter((i) => i.category === NOTE);
+  const base = { ...m, items: m.items.filter((i) => !side(i)) };
   const count = { live: `${t.done + t.pending}/${t.total}`, min: t.done, back: t.pending, op: base.items.filter((i) => i.result && i.result !== "confirm" && i.result !== "accept").length };
   const choices = src.choices || (() => CHOICES);
   return (
     <section aria-label={`${name} · 会议`}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+      <div className="row mb8">
         <b>{name}</b>
         <StatusChip tone={locked ? "ok" : "meeting"}>{locked ? "已确认" : "回流中"}</StatusChip>
       </div>
-      <div className="tabs" role="tablist" style={{ marginBottom: 12 }}>
+      <div className="tabs mb12" role="tablist">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
             {label} <span className="sub">{count[k]}</span>
           </button>
         ))}
       </div>
-      {err && <div className="note-amber" style={{ marginBottom: 8 }}>{err}</div>}
-      {tab === "live" && <Live m={base} t={t} locked={locked} onMark={onMark} choices={choices}
+      {err && <div className="note-amber mb8">{err}</div>}
+      {tab === "live" && <Live name={name} m={base} t={t} notes={notes} locked={locked} onMark={onMark} onNote={src.generic ? onNote : null} choices={choices}
         extra={src === REVIEW && <AddOpinion onAdd={onAdd} targets={src.targets()} />} />}
       {tab === "min" && <Minutes code={code} m={base} t={t} locked={locked} setErr={setErr} fixes={fixes} onCorrect={onCorrect} generic={!!src.generic} />}
-      {tab === "back" && <Back code={code} m={base} t={t} pv={pv} locked={locked} onConfirm={onConfirm} canConfirm={src.canConfirm(m)} generic={!!src.generic} strict={strict} onChanged={onChanged} />}
+      {tab === "back" && <Back code={code} m={base} all={m.items} t={t} pv={pv} locked={locked} onConfirm={onConfirm} canConfirm={src.canConfirm(m)} generic={!!src.generic} strict={strict} onChanged={onChanged} />}
       {tab === "op" && <Opinions m={base} pv={pv} />}
     </section>
   );
