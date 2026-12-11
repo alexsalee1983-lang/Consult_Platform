@@ -95,7 +95,7 @@ test("类别：知识审批只留来源确认、手动下载；待挂载池与�
   expect(c.textContent).toContain("等知识专家认可");             // 知识管理员不能认可
 });
 
-test("#1238：专家认可的本体变更由知识管理员核对，作者本人不能自审", async () => {
+test("工作项 1238：专家认可的本体变更由知识管理员核对，作者本人不能自审", async () => {
   roles = ["knowledge_admin"];
   const check = vi.fn(() => Promise.resolve({ ok: true }));
   const pool = vi.fn(() => Promise.resolve({ pool: { count: 0, oldest: null }, entries: [], cards: [],
