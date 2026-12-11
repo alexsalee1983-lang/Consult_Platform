@@ -150,6 +150,7 @@ def test_list_and_my_tasks_carry_reason(mem_storage, monkeypatch):
         assert "模拟模型" in row["pending_reason"]
         assert "模拟模型" in admin.get(f"/api/kb/intake/{uid}").json()["pending_reason"]
         card = next(t for t in admin.get("/api/my-tasks").json()["tasks"] if t["kind"] == "deid" and t["ref_id"] == uid)
+        assert "#" not in card["title"], card["title"]          # 六期 #1199 #15：任务卡标题不带内部编号
         assert card["link"] == f"/kb/intake?id={uid}" and "模拟模型" in card["situation"]
     finally:
         up_c.__exit__(None, None, None)

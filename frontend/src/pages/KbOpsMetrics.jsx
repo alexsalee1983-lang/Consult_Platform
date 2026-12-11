@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Ring, Spark } from "../components/charts.jsx";
 import { Loading } from "../components/common.jsx";
-import { PageHeader } from "../components/kit.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
 
 // 六期 A142 知识运营 › 运营指标（#952 第一节 4）：入库、审核、复审、检索的运营计数，只数不判红绿（红绿只在健康总览）。
 // 护栏抽检不通过率移到这里；专家抽检任务卡上线前没有数，写明何时有数。取数复用 /api/kb/stats，不加接口。
@@ -107,7 +107,7 @@ export default function KbOpsMetrics() {
       <Renew r={s.renew} />
       <section className="pnl pad" aria-label="来源构成">
         <h2 className="h2">来源构成</h2>
-        {total === 0 ? <div className="sub">暂无已发布条目</div> : Object.entries(s.by_source).map(([k, n]) => (
+        {total === 0 ? <EmptyState title="暂无已发布条目">条目发布后按来源在这里统计。</EmptyState> : Object.entries(s.by_source).map(([k, n]) => (
           <div key={k} className="mt6">
             <div className="sb"><span>{SOURCE_LABEL[k] || k}</span><span className="mono">{n}</span></div>
             <div className="hbar"><i style={{ width: `${(n / total) * 100}%`, background: "var(--cyan)" }} /></div>

@@ -44,7 +44,7 @@ test("工具条四件事：版本与登记、在线编辑、导入离线修改�
   const c = await render(<ClientFileBench code="BANK-A" kind="weekly" title="周报" base="当前正文" onAdopt={(t) => adopted.push(t)}
     onEdit={() => edits.push("edit")} onExport={() => { exported.push(1); return Promise.resolve({ name: "BANK-A-项目周报.docx", version: 3 }); }} />);
   expect(c.textContent).toContain("v2");
-  expect(c.textContent).toContain("统一工作台");
+  expect(c.textContent).not.toContain("统一工作台");        // 六期 #1199 #17
   expect(c.textContent).toContain("哈希 cccc3333");
   const btn = (t) => [...c.querySelectorAll("button")].find((x) => x.textContent.startsWith(t));
   await act(async () => { btn("在线编辑").click(); });

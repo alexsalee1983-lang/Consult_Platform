@@ -85,7 +85,7 @@ function StartForm({ sources, onStarted }) {
           {options.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       </label>
-      {options.length === 0 && <div className="sub">资料目录里没有可选的{kind === "import" ? "目录" : " .yaml 题目文件"}；先在部署机把私有资料仓拉到 KB_DOWNLOADS_DIR。</div>}
+      {options.length === 0 && <div className="sub">{/* 操作提示，非空态 */}资料目录里没有可选的{kind === "import" ? "目录" : " .yaml 题目文件"}；先在部署机把私有资料仓拉到 KB_DOWNLOADS_DIR。</div>}
       {kind === "import"
         ? <label className="row sub g6"><input type="checkbox" checked={submit} onChange={(e) => setSubmit(e.target.checked)} />导入后一并提交审核</label>
         : <label className="row sub g6"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />有无知识库对比评测（经网关调模型）</label>}

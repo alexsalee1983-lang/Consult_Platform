@@ -119,6 +119,10 @@ class Settings(BaseSettings):
     kb_sample_rate_src: float = 0.0
     kb_sample_rate_src_partial: float = 0.4   # 有条款被机密级检测退回的那几份（负责人 2026-11-16）
     kb_sample_fail_max: float = 0.1
+    # 六期 #1173 分层抽检：依据原文（auto_review=platform）的抽检交知识审核 Agent（默认关，测试 / 试用环境开）
+    kb_sample_agent_src: bool = False
+    kb_sample_agent_calibrate_rate: float = 0.1   # Agent 下了结论的按此比例留给知识专家复核（校准）
+    kb_sample_agent_accuracy_min: float = 0.9     # 校准一致率低于此值自动退回全人工抽检
     # 四期 E3① 答案池：自动确认的事实按此比例随机进人工抽检队列；自适应调比由 F5（#473）替换 survey.spot_rate()
     survey_spot_rate: float = 0.1
     # 五期 A67 卡片上限与抽检：每份交付件最多同时出几张待处理卡，超出的可自动处理卡按推荐自动处理，按比例进抽检

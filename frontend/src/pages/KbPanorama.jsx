@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { canSee } from "../visibility.js";
 import { Loading } from "../components/common.jsx";
-import { onEnter, PageHeader } from "../components/kit.jsx";
+import { EmptyState, onEnter, PageHeader } from "../components/kit.jsx";
 import RelLink from "../components/RelLink.jsx";
 import { useAuth } from "../auth.jsx";
 import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
@@ -143,7 +143,7 @@ function ControlView({ c }) {
         </tbody>
       </table>
       </div>
-      {!c.items.length && <div className="sub">该控制项还没有挂条目。</div>}
+      {!c.items.length && <EmptyState title="该控制项还没有挂条目">到健康总览看这一格能不能写。</EmptyState>}
     </section>
   );
 }
