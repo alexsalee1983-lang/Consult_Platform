@@ -482,15 +482,31 @@ def _kb_overdue(db: Session, now: datetime, submitted: list[datetime | None] | N
                  impact_text="知识审批积压会拖慢可写率与在办项目写稿")]
 
 
+OVERDUE_ROWS = 50                                      # 超期汇总卡卡内明细最多列几条待审版本
+
+
 def _overdue_items(db: Session, now: datetime, cut: datetime) -> list[dict]:
     """#1234 K2：超期汇总卡卡内督办的明细，与卡上条数同口径（待审版本 + 来源确认）；只给标题、派给谁、已等几天。"""
     from ..kb import gap_pool
 
+    from ..kb.expert_ux import assignee_map
+
     names = {u.username: u.display_name or u.username for u in db.scalars(select(User))}
-    rows = [{"kind": r["kind"], "kind_name": r["kind_name"], "title": r["title"],
-             "assignee": names.get(r["assignee"], r["assignee"]), "days": r["days"]}
-            for r in group(db) if r["kind"] in KB_REVIEW_KINDS and r["days"] >= (now - cut).days]
-    admins = holders(db, KNOWLEDGE_ADMIN)
+    pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
+    late = db.scalars(select(KbVersion).where(KbVersion.status == "in_review", KbVersion.submitted_at <= cut)
+                      .options(selectinload(KbVersion.item), selectinload(KbVersion.reviews))
+                      .order_by(KbVersion.submitted_at).limit(OVERDUE_ROWS)).all()   # 只取最老的一批，不整表算全组队列
+    assigned = assignee_map(db) if late else {}
+    rows = []
+    for v in late:
+        done = {r.review_role for r in v.reviews if r.decision == "approve"}
+        for role, need in rv.ROLE_OF.items():
+            if role in rv.required_roles(v) and role not in done:
+                who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
+                kind = _content_kind(v) if role == "content" else REVIEW_KIND[role]
+                rows.append({"kind": kind, "kind_name": KINDS.get(kind, kind), "title": f"{v.item.doc_id} v{v.version} {v.title}",
+                             "assignee": names.get(who, who), "days": (now - (gap_pool._aware(v.submitted_at) or now)).days})
+    admins = pools[KNOWLEDGE_ADMIN]
     for g in _confirm_queue(db):
         late = [i for i in g["items"] if (gap_pool._aware(i["opened_at"]) or now) <= cut]
         if late:
