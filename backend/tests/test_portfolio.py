@@ -37,3 +37,26 @@ def test_lead_sees_metadata_of_all_projects_but_not_content():
         assert c.get(f"/api/projects/{code}/evidences").status_code == 404
     with logged_in_client(app, mgr) as c:
         assert c.get("/api/portfolio").status_code == 403                  # 项目经理不是负责人
+
+
+def test_portfolio_card_has_radar_gate_progress_expert_and_kb_line_without_content():
+    """单 1250（54-v4 PORT）：每项目一张卡——五维雷达、下一关口、专家队列、进度%；下方知识可写情况每项目一行。只给计数和灯。"""
+    code = _project()
+    with SessionLocal() as db:
+        p = db.query(Project).filter_by(code=code).one()
+        p.deliverables.append(Deliverable(code="D5", title="差距分析（不应出现在总览）", status="review"))
+        db.commit()
+    lead = create_user(("consultant", "project_lead"), {})
+    with logged_in_client(app, lead) as c:
+        r = c.get("/api/portfolio")
+        assert r.status_code == 200
+        item = next(i for i in r.json() if i["code"] == code)
+        assert [x["axis"] for x in item["radar"]] == ["进度", "范围", "证据", "客户", "投入"]
+        assert all(x["light"] in {"ok", "y", "r", "g"} and 0 < x["score"] <= 100 and set(x) == {"axis", "light", "score"}
+                   for x in item["radar"])
+        assert 0 <= item["progress"] <= 100 and isinstance(item["next_gate"], str)
+        assert item["expert_queue"] == 0                        # 标准档不走专家审阅
+        kb = item["kb"]
+        assert {"defined", "chapters", "knowledge_blocked", "rate", "product", "client_missing"} <= set(kb)
+        assert "blocked_chapters" not in kb                     # 总览只给计数，不给章名
+        assert "不应出现在总览" not in json.dumps(r.json(), ensure_ascii=False)
