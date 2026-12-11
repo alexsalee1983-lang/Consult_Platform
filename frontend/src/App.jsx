@@ -51,10 +51,10 @@ const KbSignoff = lazyPage(() => import("./pages/KbSignoff.jsx"));
 const Overview = lazyPage(() => import("./pages/Overview.jsx"));
 const Password = lazyPage(() => import("./pages/Password.jsx"));
 const Projects = lazyPage(() => import("./pages/Projects.jsx"));
-const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), OnsiteRunPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "OnsiteRunPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending"), SurveyFull = lazyPage(() => import("./pages/ProjectPages.jsx"), "SurveyFull");
+const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending"), SurveyFull = lazyPage(() => import("./pages/ProjectPages.jsx"), "SurveyFull");
 const DeliveryManagePage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliveryManagePage"), DeliverySettingsPage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliverySettingsPage");
 const ContractPage = lazyPage(() => import("./pages/InitPages.jsx"), "ContractPage"), PrecheckPage = lazyPage(() => import("./pages/InitPages.jsx"), "PrecheckPage"), TeamPage = lazyPage(() => import("./pages/InitPages.jsx"), "TeamPage");   // 六期 #1147 立项三页
-const BackPage = lazyPage(() => import("./pages/StepPages2.jsx"), "BackPage"), ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), VerifyPage = lazyPage(() => import("./pages/StepPages2.jsx"), "VerifyPage");   // 六期 #1147 回收 / 验证 / 报告
+const BackPage = lazyPage(() => import("./pages/StepPages2.jsx"), "BackPage"), ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), VerifyPage = lazyPage(() => import("./pages/StepPages2.jsx"), "VerifyPage"), OnsiteRunPage = lazyPage(() => import("./pages/StepPages2.jsx"), "OnsiteRunPage");   // 六期 #1147 回收 / 验证 / 报告
 const PlanPolicyPage = lazyPage(() => import("./pages/PlanPolicy.jsx"), "PlanPolicyPage");
 const PrepPage = lazyPage(() => import("./pages/PrepPage.jsx"), "PrepPage");   // 六期 #1179 访谈准备（替换四期输入页）
 const FactsPage = lazyPage(() => import("./pages/FactsPage.jsx"), "FactsPage");   // 六期 #1180 事实清单工作台

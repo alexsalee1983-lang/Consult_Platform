@@ -45,6 +45,8 @@ import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.yamlx import yaml_load
+
 from ..models import KbItem, User
 from . import search
 
@@ -127,7 +129,7 @@ def evalset_paths() -> list[Path]:
 
 def load(path: Path) -> dict[str, Any]:
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = yaml_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as e:
         raise AssemblyEvalError(f"读不了评测集：{type(e).__name__}") from e
     if not isinstance(data, dict) or not str(data.get("product") or "").strip():
