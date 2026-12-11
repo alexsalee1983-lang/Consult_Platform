@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { hasBusinessRole, HomeRedirect, isSysAdmin, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin, useAuth } from "./auth.jsx";
@@ -8,51 +8,59 @@ import GlobalSearch from "./components/GlobalSearch.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
-import Audit from "./pages/Audit.jsx";
-import AuditDeletions from "./pages/AuditDeletions.jsx";
-import AuditChain from "./pages/AuditChain.jsx";
-import Chat from "./pages/Chat.jsx";
-import Deletions from "./pages/Deletions.jsx";
-import Indicators from "./pages/Indicators.jsx";
-import QualityIncidents from "./pages/QualityIncidents.jsx";
-import MyTasks from "./pages/MyTasks.jsx";
-import ExpertBench from "./pages/ExpertBench.jsx";
-import KbCard from "./pages/KbCard.jsx";
-import Deliverable from "./pages/Deliverable.jsx";
-import KbBatches from "./pages/KbBatches.jsx";
-import KbIntake from "./pages/KbIntake.jsx";
-import KbHealth from "./pages/KbHealth.jsx";
-import KbGaps from "./pages/KbGaps.jsx";
-import KbPanorama from "./pages/KbPanorama.jsx";
-import SettingsRules from "./pages/SettingsRules.jsx";   // 六期 C2
-import SystemHub from "./pages/SystemHub.jsx";
 import SysTabs from "./components/SysTabs.jsx";
-import KbOpsMetrics from "./pages/KbOpsMetrics.jsx";
-import AdminStatus from "./pages/AdminStatus.jsx";
-import AdminStorage from "./pages/AdminStorage.jsx";
 import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
-import PlatformSettings from "./pages/Settings.jsx";
-import KbReview from "./pages/KbReview.jsx";
-import KbSources from "./pages/KbSources.jsx";
-import KbPoison from "./pages/KbPoison.jsx";
-import KbSignoff from "./pages/KbSignoff.jsx";
 import Login from "./pages/Login.jsx";
 import TaskBack from "./components/TaskBack.jsx";
-import Overview from "./pages/Overview.jsx";
-import Password from "./pages/Password.jsx";
-import Projects from "./pages/Projects.jsx";
-import { ClosePage, InputPage, MeetingPage, OnsiteRunPage, ProjectLayout, StepPending, SurveyFull } from "./pages/ProjectPages.jsx";
-import { DeliveryManagePage, DeliverySettingsPage } from "./pages/Delivery.jsx";
-import { ContractPage, PrecheckPage, TeamPage } from "./pages/InitPages.jsx";   // 六期 #1147 立项三页
-import { BackPage, ReportPage, VerifyPage } from "./pages/StepPages2.jsx";   // 六期 #1147 回收 / 验证 / 报告
-import { PlanPolicyPage } from "./pages/PlanPolicy.jsx";
-import { FactsPage } from "./pages/FactsPage.jsx";   // 六期 #1180 事实清单工作台
 import { DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
-import KickoffPack from "./components/KickoffPack.jsx";
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
-import Models from "./pages/Models.jsx";
-import RuntimeConfig from "./pages/RuntimeConfig.jsx";
-import Users from "./pages/Users.jsx";
+
+// #1195：路由页按需加载（React.lazy 按路由拆包，主包只留外壳）。每页自带 Suspense，切页时外壳与项目框架不闪
+function lazyPage(load, name = "default") {
+  const Page = lazy(() => load().then((m) => ({ default: m[name] })));
+  return function LazyPage(props) {
+    return <Suspense fallback={<Loading />}><Page {...props} /></Suspense>;
+  };
+}
+const Audit = lazyPage(() => import("./pages/Audit.jsx"));
+const AuditDeletions = lazyPage(() => import("./pages/AuditDeletions.jsx"));
+const AuditChain = lazyPage(() => import("./pages/AuditChain.jsx"));
+const Chat = lazyPage(() => import("./pages/Chat.jsx"));
+const Deletions = lazyPage(() => import("./pages/Deletions.jsx"));
+const Indicators = lazyPage(() => import("./pages/Indicators.jsx"));
+const QualityIncidents = lazyPage(() => import("./pages/QualityIncidents.jsx"));
+const MyTasks = lazyPage(() => import("./pages/MyTasks.jsx"));
+const ExpertBench = lazyPage(() => import("./pages/ExpertBench.jsx"));
+const KbCard = lazyPage(() => import("./pages/KbCard.jsx"));
+const Deliverable = lazyPage(() => import("./pages/Deliverable.jsx"));
+const KbBatches = lazyPage(() => import("./pages/KbBatches.jsx"));
+const KbIntake = lazyPage(() => import("./pages/KbIntake.jsx"));
+const KbHealth = lazyPage(() => import("./pages/KbHealth.jsx"));
+const KbGaps = lazyPage(() => import("./pages/KbGaps.jsx"));
+const KbPanorama = lazyPage(() => import("./pages/KbPanorama.jsx"));
+const SettingsRules = lazyPage(() => import("./pages/SettingsRules.jsx"));   // 六期 C2
+const SystemHub = lazyPage(() => import("./pages/SystemHub.jsx"));
+const KbOpsMetrics = lazyPage(() => import("./pages/KbOpsMetrics.jsx"));
+const AdminStatus = lazyPage(() => import("./pages/AdminStatus.jsx"));
+const AdminStorage = lazyPage(() => import("./pages/AdminStorage.jsx"));
+const PlatformSettings = lazyPage(() => import("./pages/Settings.jsx"));
+const KbReview = lazyPage(() => import("./pages/KbReview.jsx"));
+const KbSources = lazyPage(() => import("./pages/KbSources.jsx"));
+const KbPoison = lazyPage(() => import("./pages/KbPoison.jsx"));
+const KbSignoff = lazyPage(() => import("./pages/KbSignoff.jsx"));
+const Overview = lazyPage(() => import("./pages/Overview.jsx"));
+const Password = lazyPage(() => import("./pages/Password.jsx"));
+const Projects = lazyPage(() => import("./pages/Projects.jsx"));
+const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), InputPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "InputPage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), OnsiteRunPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "OnsiteRunPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending"), SurveyFull = lazyPage(() => import("./pages/ProjectPages.jsx"), "SurveyFull");
+const DeliveryManagePage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliveryManagePage"), DeliverySettingsPage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliverySettingsPage");
+const ContractPage = lazyPage(() => import("./pages/InitPages.jsx"), "ContractPage"), PrecheckPage = lazyPage(() => import("./pages/InitPages.jsx"), "PrecheckPage"), TeamPage = lazyPage(() => import("./pages/InitPages.jsx"), "TeamPage");   // 六期 #1147 立项三页
+const BackPage = lazyPage(() => import("./pages/StepPages2.jsx"), "BackPage"), ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), VerifyPage = lazyPage(() => import("./pages/StepPages2.jsx"), "VerifyPage");   // 六期 #1147 回收 / 验证 / 报告
+const PlanPolicyPage = lazyPage(() => import("./pages/PlanPolicy.jsx"), "PlanPolicyPage");
+const FactsPage = lazyPage(() => import("./pages/FactsPage.jsx"), "FactsPage");   // 六期 #1180 事实清单工作台
+const KickoffPack = lazyPage(() => import("./components/KickoffPack.jsx"));
+const Models = lazyPage(() => import("./pages/Models.jsx"));
+const RuntimeConfig = lazyPage(() => import("./pages/RuntimeConfig.jsx"));
+const Users = lazyPage(() => import("./pages/Users.jsx"));
 
 // 六期 A142：知识运营、平台管理四页签（原地址照旧可开，外面多一排页签）
 const Ops = ({ children }) => <SysTabs tabs={KB_OPS_TABS} label="知识运营">{children}</SysTabs>;
