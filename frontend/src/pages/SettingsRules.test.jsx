@@ -147,7 +147,8 @@ test("A19：产品与模块配置有“就绪”列，显示 x/y，点开看缺�
   expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
   await act(async () => btn(c, "9/11").click());
   expect(c.textContent).toContain("调研题库");
-  expect(c.textContent).toContain("knowledge/question_bank/xyz.yaml");
+  expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
+  expect(c.textContent).not.toContain(".yaml");
   expect(c.textContent).toContain("必需");
   await act(async () => btn(c, "9/11").click());
   expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");

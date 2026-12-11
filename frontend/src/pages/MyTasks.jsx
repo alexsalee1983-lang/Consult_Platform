@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
-import { Loading } from "../components/common.jsx";
+import { LoadFail, Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import AskNowDrawer from "../components/AskNowDrawer.jsx";
 import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
@@ -303,7 +303,10 @@ const DEID_PARTS = [["auto", "自动通过", "var(--ok)"], ["one_step", "管理�
 
 function DeidWeekly() {
   const [w, setW] = useState(null);
-  useEffect(() => { api.kbDeidWeekly().then(setW).catch(() => setW(null)); }, []);
+  const [bad, setBad] = useState(false);
+  const load = useCallback(() => api.kbDeidWeekly().then((v) => { setBad(false); setW(v); }, () => setBad(true)), []);
+  useEffect(() => { load(); }, [load]);
+  if (bad) return <LoadFail what="去标识周汇总" onRetry={load} />;
   if (!w?.total) return null;
   const cats = Object.entries(w.categories || {}).filter(([k, n]) => k && n > 0).sort((a, b) => b[1] - a[1]);
   return (

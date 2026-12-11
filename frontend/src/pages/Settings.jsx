@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { hasRole, isSysAdmin, PASSWORD_PATH, useAuth } from "../auth.jsx";
+import { LoadFail } from "../components/common.jsx";
 import { PageHeader, StatusChip } from "../components/kit.jsx";
 
 // 六期 A88 设置（平台整体设计总成决定 5）：个人设置人人可改；平台设置按角色显示，复用原有页面，路由与后端权限不变。
@@ -39,10 +40,10 @@ export const NOTIFY_MODES = [
 ];
 
 function Prefs() {
-  const { user, savePrefs } = useAuth();
+  const { user, savePrefs, refresh } = useAuth();
   const [msg, setMsg] = useState("");
   const p = user?.prefs;
-  if (!p) return null;
+  if (!p) return <LoadFail what="个人偏好" onRetry={() => refresh?.().catch(() => {})} />;
   const save = async (change) => {
     setMsg("保存中…");
     try { await savePrefs(change); setMsg("已保存"); } catch (e) { setMsg(e.message || "保存失败"); }

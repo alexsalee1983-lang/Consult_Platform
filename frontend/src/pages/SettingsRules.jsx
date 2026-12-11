@@ -125,7 +125,7 @@ function Products() {
                 <ul className="sub" aria-label={`${p.code} 缺项`}>
                   {p.readiness.missing.map((m) => (
                     <li key={m.name}><StatusChip tone={m.level === "必需" ? "danger" : "warn"}>{m.level}</StatusChip>{" "}
-                      {m.name}：<span className="mono">{m.missing.join("；")}</span></li>))}
+                      {m.name}：还没配好，请联系系统管理员补齐</li>))}
                 </ul>
               </td></tr>)}
             </Fragment>

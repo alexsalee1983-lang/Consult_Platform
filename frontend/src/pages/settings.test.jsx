@@ -7,13 +7,14 @@ import { afterEach, expect, test, vi } from "vitest";
 let roles = ["consultant"];
 let prefs = null;
 const savePrefs = vi.fn(async () => {});
+const refresh = vi.fn(async () => {});
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: () => () => new Promise(() => {}) }),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
-  useAuth: () => ({ status: "ok", user: { username: "u1", roles, prefs }, savePrefs }),
+  useAuth: () => ({ status: "ok", user: { username: "u1", roles, prefs }, savePrefs, refresh }),
 }));
 
 const { default: Settings, platformSettingsFor } = await import("./Settings.jsx");
@@ -28,7 +29,7 @@ async function render(node, path = "/") {
   await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>); });
   return el;
 }
-afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); });
+afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); refresh.mockClear(); });
 const labels = (r) => platformSettingsFor({ roles: r }).map((p) => p.label);
 
 test("A88 平台设置按角色显示", () => {
@@ -119,4 +120,15 @@ test("C3 默认首页：按个人设置跳转，选项外的值和系统角色�
   expect(homePath({ roles: ["consultant"], prefs: { ...PREFS, home_page: "kb-health" } })).toBe("/my-tasks");
   expect(homePath({ roles: ["consultant"] })).toBe("/my-tasks");
   expect(homePath({ roles: ["sys_admin"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/my-tasks");
+});
+
+test("单1199余项：偏好没取到时个人设置给“没取到 · 重试”，点重试再取一次", async () => {
+  prefs = null;
+  const c = await render(<Settings />, "/settings");
+  const personal = c.querySelector('[aria-label="个人设置"]');
+  expect(personal.textContent).toContain("个人偏好：这部分没取到");
+  const retry = [...personal.querySelectorAll("button")].find((b) => b.textContent === "重试");
+  expect(retry).toBeTruthy();
+  await act(async () => retry.click());
+  expect(refresh).toHaveBeenCalledTimes(1);
 });
