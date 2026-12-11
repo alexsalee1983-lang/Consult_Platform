@@ -62,7 +62,7 @@ test("本周没有处置件时不出卡；非负责人不调周汇总接口", as
   expect(c.querySelector('[aria-label="去标识周汇总"]')).toBeNull();
 });
 
-test("#1199 #9 周汇总取数失败：显示一行“周汇总没取到”，不静默消失", async () => {
+test("单1199 #9 周汇总取数失败：显示一行“周汇总没取到”，不静默消失", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   stub.kbDeidWeekly = () => Promise.reject(new Error("boom"));
   const c = await render();

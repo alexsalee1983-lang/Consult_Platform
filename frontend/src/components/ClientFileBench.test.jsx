@@ -80,7 +80,7 @@ test("Excel 类（离线确认表）不出 Word 导入按钮；未导出显示�
   expect(c.querySelector("input[type='file']")).toBeNull();
 });
 
-test("#1199 #8 外发登记取数失败：提示没取到并可重试，不显示“未导出”；操作失败用 .err role=alert", async () => {
+test("单1199 #8 外发登记取数失败：提示没取到并可重试，不显示“未导出”；操作失败用 .err role=alert", async () => {
   let n = 0;
   stub.clientFiles = () => (n++ ? Promise.resolve({ exports: EXPORTS }) : Promise.reject(new Error("boom")));
   stub.clientFileImport = () => Promise.reject(new Error("导入失败了"));

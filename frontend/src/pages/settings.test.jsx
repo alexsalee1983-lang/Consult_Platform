@@ -121,7 +121,7 @@ test("C3 默认首页：按个人设置跳转，选项外的值和系统角色�
   expect(homePath({ roles: ["sys_admin"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/my-tasks");
 });
 
-test("#1199 #10 偏好未取到时显示 Loading", async () => {
+test("单1199 #10 偏好未取到时显示 Loading", async () => {
   prefs = null;
   const c = await render(<Settings />);
   expect(c.querySelector('[aria-label="个人设置"]').textContent).toContain("加载中");
