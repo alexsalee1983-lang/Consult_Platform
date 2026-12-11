@@ -25,7 +25,7 @@ export const SLIDES = {
 };
 
 const deliv = (code, d) => `/project/${encodeURIComponent(code)}/deliverables/${d}`;
-const TABS = [["mat", "材料"], ["qa", "预判问答"]];
+export const TABS = [["mat", "材料"], ["qa", "预判问答"]];
 
 // #1231（54-v4 n3/n4/n5-slides）：两个页签“材料 / 预判问答”，不再有旧页头和页面结构清单
 export default function SlidesPage({ code, seg }) {
@@ -90,7 +90,7 @@ function QaList({ qa, setQa, max = 8 }) {
   );
 }
 
-function SlidesQa({ code, stage, title }) {
+export function SlidesQa({ code, stage, title }) {
   const [qa, setQa] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");

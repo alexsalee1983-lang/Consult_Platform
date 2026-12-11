@@ -1,6 +1,6 @@
-"""六期 #1231：中期汇报、方案评审材料页的预判问答草稿。要求业务角色；只有项目成员能用，非成员 404。
+"""六期 #1231：启动会、中期汇报、方案评审材料页的预判问答草稿。要求业务角色；只有项目成员能用，非成员 404。
 
-POST /api/projects/{code}/slides-qa/draft   {"stage": "midterm" | "review"} → Agent 起草预判问答（不落库）
+POST /api/projects/{code}/slides-qa/draft   {"stage": "kickoff" | "midterm" | "review"} → Agent 起草预判问答（不落库）
 规则见 app/project/slides_qa.py。
 """
 from fastapi import APIRouter, Depends, HTTPException

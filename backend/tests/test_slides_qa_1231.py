@@ -111,3 +111,15 @@ def test_non_member_404(proj):
     code, _ = proj
     other = logged_in_client(app, create_user(("consultant",), {}))
     assert other.post(f"/api/projects/{code}/slides-qa/draft", json={"stage": "midterm"}).status_code == 404
+
+
+def test_kickoff_qa_from_confirm_list(proj, monkeypatch):
+    """启动会材料（54-v4 m1 “预判问答”页签）：要点取“请您确认”A～G 的建议值与来源，待补的也列出。"""
+    code, c = proj
+    seen: list = []
+    monkeypatch.setattr(sq.call, "call", _fake({"qa": [{"q": "会出测评结论吗？", "a": "不会，只做差距分析。"}]}, seen))
+    r = c.post(f"/api/projects/{code}/slides-qa/draft", json={"stage": "kickoff"})
+    assert r.status_code == 200, r.text
+    assert "启动会" in seen[0][2]
+    assert "[A " in seen[0][1] and "建议" in seen[0][1]
+    assert r.json()["qa"] == [{"q": "会出测评结论吗？", "a": "不会，只做差距分析。"}]
