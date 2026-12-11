@@ -71,6 +71,7 @@ test("事实清单：按域大纲、置信计数口径；F 编号与来源列；
   const cond = c.querySelector('[aria-label="条件"]').textContent;
   expect(cond).toContain("低置信 1 条待确认");
   expect(cond).toContain("冲突 2 条待定案");
+  expect(cond).toContain("客户确认：中期汇报（分析 → 设计）前须全部闭环");   // #1243：D3 客户确认关口后移
   // 工作台外壳：版本、导入离线修改、导入客户批注、导出
   const wb = c.querySelector('[aria-label="事实清单 工作台"]').textContent;
   for (const t of ["v0 草稿", "表格视图", "导入离线修改", "导入客户批注", "导出（自动登记）"]) expect(wb).toContain(t);

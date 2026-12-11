@@ -123,6 +123,8 @@ export function FactsPage({ code }) {
     [`高置信 ${settledAt("高")} 条、中置信 ${settledAt("中")} 条（Agent 已审）`, true],
     [lowPending ? `低置信 ${lowPending} 条待确认` : "低置信已确认", !lowPending],
     [conflict ? `冲突 ${conflict} 条待定案` : "冲突已定案", !conflict],
+    // #1243（#1228 Q3）：客户确认不卡调研 → 分析（那道关只看资料回收），中期汇报（分析 → 设计）前须全部闭环
+    [st.key === "done" ? "客户确认已全部闭环" : "客户确认：中期汇报（分析 → 设计）前须全部闭环", st.key === "done"],
   ];
   const doImport = (f) => run(() => api.d3ConfirmImport(p.code, f),
     (r) => `已导入第 ${r.round} 轮客户确认：认可 ${r.agree} 条，有异议 ${r.dispute} 条${r.skipped ? `，${r.skipped} 行对不上编号未收` : ""}`);
