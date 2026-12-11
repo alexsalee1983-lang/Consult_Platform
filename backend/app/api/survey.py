@@ -518,7 +518,15 @@ def interview_inputs(code: str, db: Session = Depends(get_db), user: User = Depe
 
 @router.get("/{code}/survey/interview-plan/saved")
 def interview_saved(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict | None:
-    return iplan.saved_out(iplan.get_saved(db, project_for_member(db, code, user)))
+    p = project_for_member(db, code, user)
+    return _with_review(db, p, iplan.saved_out(iplan.get_saved(db, p)))
+
+
+def _with_review(db: Session, p, out: dict | None) -> dict | None:
+    """#1297：日程带场次覆盖检查，覆盖够的自动通过，只把覆盖不足的场次列给人。"""
+    if out is not None:
+        out["review"] = iplan.review_saved(db, p, iplan.get_saved(db, p))
+    return out
 
 
 @router.put("/{code}/survey/interview-plan/saved")
@@ -526,19 +534,20 @@ def interview_save(code: str, body: SaveIn, db: Session = Depends(get_db),
                    user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     data = body.model_dump(mode="json")
-    return _flow(iplan.save, db, user, p, data["sessions"], data["auto"])
+    return _with_review(db, p, _flow(iplan.save, db, user, p, data["sessions"], data["auto"]))
 
 
 @router.post("/{code}/survey/interview-plan/saved/send")
 def interview_send(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    return _flow(iplan.send, db, user, project_for_member(db, code, user))
+    p = project_for_member(db, code, user)
+    return _with_review(db, p, _flow(iplan.send, db, user, p))
 
 
 @router.post("/{code}/survey/interview-plan/saved/confirm")
 def interview_confirm(code: str, body: ConfirmIn, db: Session = Depends(get_db),
                       user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
-    return _flow(iplan.confirm, db, user, p, body.model_dump(mode="json")["sessions"])
+    return _with_review(db, p, _flow(iplan.confirm, db, user, p, body.model_dump(mode="json")["sessions"]))
 
 
 @router.get("/{code}/survey/interview-plan/plan-entries")
