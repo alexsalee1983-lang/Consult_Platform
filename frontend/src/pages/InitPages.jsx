@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { LoadFail, ProjectLoading } from "../components/common.jsx";
+import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import Intake from "../components/Intake.jsx";
 import KbPrecheck from "../components/KbPrecheck.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
@@ -71,6 +71,7 @@ export function TeamPage({ code }) {
         <section className="pnl pad" aria-label="我方团队">
           <h2 className="h2">我方团队 <span className="mono">{members?.length ?? ""}</span></h2>
           {bad.members && <LoadFail what="项目成员" onRetry={retry} />}
+          {!members && !bad.members && <Loading inline />}
           {members && (
             <div className="tbl-wrap">
               <table className="tbl">
@@ -86,6 +87,7 @@ export function TeamPage({ code }) {
         <section className="pnl pad" aria-label="客户接口人">
           <h2 className="h2">客户接口人 <span className="mono">{keys?.persons?.length ?? ""}</span></h2>
           {bad.keys && <LoadFail what="客户接口人" onRetry={retry} />}
+          {!keys && !bad.keys && <Loading inline />}
           {keys && keys.persons.length === 0 && <div className="sub">还没有登记客户接口人，去团队与转交新增。</div>}
           {keys && keys.persons.length > 0 && (
             <div className="tbl-wrap">

@@ -123,24 +123,30 @@ function CustomDiff({ code }) {
 function OutFormat({ p }) {
   const strict = p.tier === "strict";
   const [ct, setCt] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
-    Promise.resolve().then(() => api.clientTemplate(p.code)).then((r) => live && setCt(r), () => {});
+    setFailed(false);
+    Promise.resolve().then(() => api.clientTemplate(p.code)).then((r) => live && setCt(r), () => live && setFailed(true));
     return () => { live = false; };
-  }, [p.code]);
+  }, [p.code, tick]);
   const t = ct?.terms;
+  // #1092 走查 #14：取数失败或还在取时不显示兜底文案，免得看着像已确认的事实
+  const pending = !ct && (failed ? "没取到" : <Loading inline />);
   const rows = [
     ["报告模板", "公司 Word 报告模板（知识管理员在“规则与阈值 › 公司模板”维护）", "公司级"],
-    ["密级标注", ct?.level ? `每页页眉“${ct.level}”（程序锁定，模板不能改写）` : "按数据档位自动标注", "随数据档位 · 只读"],
-    ["术语与口径", !t ? "从启动包、调研事实清单自动建" : (t.term || t.number)
+    ["密级标注", pending || (ct.level ? `每页页眉“${ct.level}”（程序锁定，模板不能改写）` : "按数据档位自动标注"), "随数据档位 · 只读"],
+    ["术语与口径", pending || (!t ? "从启动包、调研事实清单自动建" : (t.term || t.number)
       ? `术语 ${t.term} 条、关键数字 ${t.number} 条${t.sample.length ? `（${t.sample.join("、")}${t.term > t.sample.length ? " 等" : ""}）` : ""}；起草统一用语，签署前比对`
-      : "还没有：启动包、调研事实清单定稿后自动建", "本项目 · 自动"],
+      : "还没有：启动包、调研事实清单定稿后自动建"), "本项目 · 自动"],
     ["交付件文字", strict ? "严格档：一律用占位符，不出现客户真名" : "标准数据档：按项目资料起草", "随数据档位"],
     ["草稿标记", "未签署的交付件导出带“草稿”页眉，导出自动留痕", "公司级 · 只读"],
     ["阶段包", "交付管理 › 交付件 里按阶段一键导出", "公司级 · 只读"],
   ];
   return (
     <section className="pnl pad" aria-label="对外格式">
+      {failed && <LoadFail what="密级标注与术语口径" onRetry={() => setTick((x) => x + 1)} />}
       <div className="tbl-wrap">
         <table className="tbl">
         <thead><tr><th>项</th><th>本项目</th><th>层级</th></tr></thead>

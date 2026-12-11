@@ -227,6 +227,18 @@ test("工作项1149 D17 对外格式并入密级标注与术语口径", async ()
   expect(t.textContent).not.toMatch(BANNED);
 });
 
+// #1200（#1092 走查 #14）：模板信息取数失败明示，兜底文案不能像已确认的事实
+test("对外格式：模板信息取数失败给重试，不显示兜底文案", async () => {
+  base();
+  stub.clientTemplate = async () => { throw new Error("boom"); };
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=fmt");
+  const t = c.querySelector('[aria-label="对外格式"]');
+  expect(t.textContent).toContain("这部分没取到");
+  expect(t.querySelector("button").textContent).toBe("重试");
+  expect(t.textContent).not.toContain("按数据档位自动标注");
+  expect(t.textContent).not.toContain("从启动包、调研事实清单自动建");
+});
+
 // D15（54-v4 异常处理页顶）：三个发起按钮并排——发起暂停 / 中止、登记客户换人、记录结论异议
 test("D15 异常处理页顶三个发起按钮：暂停 / 中止定位到结项清单，换人去团队与转交，结论异议直接展开表单", async () => {
   base();

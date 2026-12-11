@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
 import { Steps } from "./NewProject.jsx";
+import { Loading } from "./common.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 四期 A32：合同要点卡（含授权台账），放在“输入”页最上面；新建项目第二、三步也在这里做。
@@ -44,7 +45,7 @@ export default function Intake({ code, step, onChange }) {
     return () => clearTimeout(t);
   }, [st, load]);
 
-  if (!st) return error ? <section className="pnl pad err" role="alert">{error}</section> : null;
+  if (!st) return error ? <section className="pnl pad err" role="alert">{error}</section> : <Loading what="合同要点" />;
   if (!st.intake) return null;                        // 旧流程项目：合同要点仍在 D1 表单里导入
   const card = st.card;
   const run = async (fn) => {

@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
 import { can } from "../allowed.js";
 import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
-import { LoadFail } from "./common.jsx";
+import { LoadFail, Loading } from "./common.jsx";
 import { EmptyState } from "./kit.jsx";
 
 const CH_CLS = { writable: "c-g", weak: "c-a", blocked: "c-r" };
@@ -25,7 +25,7 @@ export default function KbPrecheck({ code }) {
   const run = (fn, fail) => { setMsg(""); fn().catch((e) => setMsg(e.message || fail)); };
 
   if (failed) return <LoadFail what="知识预检" onRetry={load} />;
-  if (!pre) return <div className="sub" role="status">读取知识预检…</div>;
+  if (!pre) return <Loading what="知识预检" />;
   if (!pre.defined) {
     return <EmptyState title="本产品还没有定义章节知识需求">预检按 产品 × 行业 × 地区 逐章检查；需求未定义时不计缺口，不拦立项。</EmptyState>;
   }
