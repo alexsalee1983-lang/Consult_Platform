@@ -38,9 +38,9 @@ export function projectCode(pathname) {
 }
 
 // #1198：高亮按 navActive 判（含页签地址），进系统块第二个及以后页签时左栏不丢高亮
-function Item({ it, i = 0 }) {
+function Item({ it, i = 0, all }) {
   const { pathname } = useLocation();
-  const on = navActive(it, pathname);
+  const on = navActive(it, pathname, all);
   return (
     <NavLink to={it.to} end={it.end} title={it.hint ? `${it.label} · ${it.hint}` : it.label} className={on ? "on" : undefined}
       aria-current={on ? "page" : undefined} style={{ "--i": i }}>
@@ -83,7 +83,7 @@ function Strip({ groups }) {
         <div className="fly nav" role="menu" aria-label={g.name} style={{ top: open.top, left: open.left }}
           onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={hide}>
           <div className="cap nav-group">{g.name}</div>
-          {g.items.map((it) => <Item key={it.label} it={it} />)}
+          {g.items.map((it) => <Item key={it.label} it={it} all={g.items} />)}
         </div>
       )}
     </>
@@ -157,6 +157,7 @@ export default function Sidebar() {
   }, [place]);
 
   const groups = navGroups(user, todo, qOpen);
+  const allItems = groups.flatMap((g) => g.items);
   const ok = health?.status === "ok";
   let n = 0;
 
@@ -180,7 +181,7 @@ export default function Sidebar() {
         <nav className="nav" aria-label="交付导航" key="g">
           {groups.map((g) => [
             g.cap && <div key={`c:${g.key}`} className="cap nav-group" style={{ "--i": n++ }}>{g.name}</div>,
-            ...g.items.map((it) => <Item key={it.label} it={it} i={n++} />),
+            ...g.items.map((it) => <Item key={it.label} it={it} i={n++} all={allItems} />),
           ])}
         </nav>
       )}

@@ -106,6 +106,11 @@ test("1198 系统块页签：进第二个及以后页签，所属左栏项仍算
   assert.ok(!navActive(ops, "/kb/health"));
   const aud = item(u("security_auditor"), "审计日志");
   assert.ok(navActive(aud, "/audit") && navActive(aud, "/audit/deletion-records"));
+  // 资料删除（只读）页只高亮自己，不连带审计日志（最长匹配的一项才算当前页）
+  const all = navGroups(u("security_auditor"), 0).flatMap((g) => g.items);
+  const del = all.find((it) => it.label === "资料删除（只读）");
+  assert.ok(del && navActive(del, "/audit/deletions", all) && !navActive(aud, "/audit/deletions", all));
+  assert.ok(navActive(aud, "/audit/deletion-records", all));
   assert.ok(!navActive(adm, "/administrator"));
   const q = item(u("consultant", "project_lead"), "质量事件");
   assert.ok(navActive(q, "/quality-incidents") && !navActive(q, "/indicators"));

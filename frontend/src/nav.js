@@ -34,9 +34,13 @@ export function navGroups(user, todo, qualityOpen = 0) {
   ].filter(Boolean);
 }
 
-// 左栏项是否算当前页：本项地址或其页签地址（含下级路径）
-export function navActive(it, pathname) {
-  return [it.to, ...(it.match || [])].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+// 左栏项是否算当前页：本项地址或其页签地址（含下级路径）；给了全部左栏项 all 时只认匹配最长的一项
+// （如 /audit/deletions 只高亮“资料删除（只读）”，不连带“审计日志”）
+const hit = (it, pathname) => Math.max(0, ...[it.to, ...(it.match || [])]
+  .filter((p) => pathname === p || pathname.startsWith(`${p}/`)).map((p) => p.length));
+export function navActive(it, pathname, all = []) {
+  const n = hit(it, pathname);
+  return n > 0 && all.every((o) => o === it || hit(o, pathname) <= n);
 }
 
 // 六期 A124（示意 54-v4）一图一义：项目栏与账户区的图标也在这里登记，nav.test.js 查全部入口两两不重复
