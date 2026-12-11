@@ -50,7 +50,7 @@ function Uploader({ onDone, gap, onClearGap, current }) {
       <BatchUpload accept={ACCEPT} maxBytes={MAX_BYTES} icon="⇣" label="把文件拖到这里，或点一下选择"
         send={(file, onProgress) => (needCode ? Promise.reject(Object.assign(new Error(NEED_CODE), { status: 429 }))
           : api.kbUpload(file, { client: src === "other" ? code.trim() : "", gap: gap?.id, golden }, onProgress))}
-        onDone={onDone} doneText={(u) => `编号 #${u.id}，平台正在处理`}>
+        onDone={onDone} doneText={(u) => `编号 #${u.id}，平台正在处理${u.golden_note ? `；${u.golden_note}` : ""}`}>
         <span className="sub">模板、制度母版、做法、踩坑、培训课件、投标方案（只收方法结构，不收报价与客户信息）…</span>
       </BatchUpload>
       <div className="pnl pad">
