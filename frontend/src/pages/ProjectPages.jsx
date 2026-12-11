@@ -64,6 +64,7 @@ export function ProjectLayout() {
   // 负责人 11-28：立项后第一件事是配人。项目经理进项目时若项目里只有他一人，各页顶部都提示（谁立的项都一样）
   const { user } = useAuth();
   const [alone, setAlone] = useState(false);
+  const [strict, setStrict] = useState(false);
   useEffect(() => {
     let live = true;
     setAlone(false);
@@ -72,9 +73,22 @@ export function ProjectLayout() {
     }).catch(() => {});   // 可忽略：只是“待配成员”提示条，取不到就不显示，不影响页面功能和权限
     return () => { live = false; };
   }, [code, user?.username]);
+  // issue 1223（54-v4 STRICTBAR）：严格档项目每页顶部一条提示条；只是提示，取不到项目就不显示，各页自己的严格档拦截照旧
+  useEffect(() => {
+    let live = true;
+    setStrict(false);
+    api.project(code).then((p) => { if (live) setStrict(p?.tier === "strict"); }).catch(() => {});
+    return () => { live = false; };
+  }, [code]);
   const onSettings = pathname.endsWith("/settings");
   return (
     <div className="proj-in">
+      {strict && (
+        <div className="sbn" role="note" aria-label="严格档提示">
+          <span className="chip c-v">严格档 · 只收摘要卡</span>
+          <span className="sub">资料不出客户现场；本页只显示客户书面同意后的去标识摘要卡内容，单位、部门、系统一律用占位符（【单位A】【部门1】【系统1】）</span>
+        </div>
+      )}
       {alone && !onSettings && (
         <div className="note-amber" role="status" aria-label="待配项目成员">
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。

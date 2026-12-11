@@ -157,6 +157,7 @@ textarea.inp { height: auto; padding: 8px 10px; line-height: 1.6; resize: vertic
 .note-vio { padding: 9px 12px; border-radius: var(--r-1); background: var(--vio-d); border-left: 2px solid var(--vio); font-size: var(--fs-5); color: var(--tx2); }
 .strict-tx { color: var(--vio); }
 .note-amber { padding: 9px 12px; border-radius: var(--r-1); background: var(--amber-d); border-left: 2px solid var(--amber); font-size: var(--fs-5); color: var(--tx2); }
+.sbn { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 1px solid var(--vio); border-radius: var(--r-2); padding: 8px 12px; margin: 0 0 10px; background: var(--s1); }   /* issue 1223：54-v4 严格档提示条 */
 .vhead { padding: 14px 20px; border-bottom: 1px solid var(--ln); display: flex; flex-direction: column; gap: 8px; }
 .diff { border: 1px solid var(--ln); border-radius: var(--r-1); overflow: hidden; }
 .diff-h { padding: 8px 14px; background: var(--s2); }

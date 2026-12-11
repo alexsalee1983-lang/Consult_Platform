@@ -603,6 +603,23 @@ test("issue 976（54-v4 定稿）：项目页头入口统一叫“交付管理�
   expect(c.querySelector('[aria-label="项目管理"]').textContent).not.toContain("项目管理");
 });
 
+test("issue 1223（54-v4 STRICTBAR）：严格档项目各页页头下一条“严格档 · 只收摘要卡”提示条，标准档不出", async () => {
+  stub.members = async () => [];
+  stub.project = async () => ({ ...PROJECT, code: "GRID-B", tier: "strict" });
+  let c = await LAYOUT("/project/GRID-B/settings");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const bar = c.querySelector('[aria-label="严格档提示"]');
+  expect(bar?.className).toContain("sbn");
+  expect(bar.textContent).toContain("严格档 · 只收摘要卡");
+  expect(bar.textContent).toContain("资料不出客户现场");
+  expect(bar.textContent).toContain("【单位A】");
+  act(() => root.unmount()); el.remove();
+  stub.project = async () => ({ ...PROJECT, tier: "standard" });
+  c = await LAYOUT("/project/BANK-A");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(c.querySelector('[aria-label="严格档提示"]')).toBeNull();
+});
+
 test("配人提示：项目经理进项目时项目里只有他一人，顶部提示去设置加成员（项目经理是别人立的项也一样）", async () => {
   stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];
   const c = await LAYOUT("/project/BANK-A");
