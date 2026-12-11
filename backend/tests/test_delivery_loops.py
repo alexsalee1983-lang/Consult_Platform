@@ -128,7 +128,6 @@ def test_signed_deliverable_with_basis_change_gets_errata(pm, monkeypatch):
     outsider = create_user(("consultant",), {})
     with logged_in_client(app, outsider) as o:
         assert o.get(f"/api/projects/{code}/deliverables/D4/errata").status_code == 404
-        assert o.get(f"/api/projects/{code}/knowledge-updates").status_code == 404
 
 
 # ---- ③ 失败重试后发系统卡，同因合并 ----

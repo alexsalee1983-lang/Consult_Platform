@@ -763,6 +763,21 @@ export const api = {
   tradeoffChoose: (code, id, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/tradeoffs/${encodeURIComponent(id)}`,
       { method: "POST", body: JSON.stringify(body) }),
+  // 六期 A116 制度包清单（#1196 接上前端）：来源/状态/批注数/四件套、从制度库加、删要理由、改名、标注、导入客户批注 Word、冲突批注人定
+  policyPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/policy-pack`),
+  policyPackAdd: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/policy-pack/add`,
+    { method: "POST", body: JSON.stringify(body) }),
+  policyPackFile: (code, fid, action, body) =>   // action: remove {reason} / rename {title} / mark {state}
+    request(`/api/projects/${encodeURIComponent(code)}/policy-pack/files/${encodeURIComponent(fid)}/${action}`,
+      { method: "POST", body: JSON.stringify(body) }),
+  policyPackComments: (code, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/policy-pack/comments`, { method: "POST", body: fd });
+  },
+  policyPackDecide: (code, fid, cid, choice) =>   // choice: client（按客户改）/ keep（保持原文）
+    request(`/api/projects/${encodeURIComponent(code)}/policy-pack/files/${encodeURIComponent(fid)}/comments/${encodeURIComponent(cid)}/decide`,
+      { method: "POST", body: JSON.stringify({ choice }) }),
   // 六期 A112 / #818 差距判定清单：默认只看“需你看”；人点选判定（judge）或再补证（evidence）；后台补理由
   gapJudgement: (code, all = false) =>
     request(`/api/projects/${encodeURIComponent(code)}/gap-judgement${all ? "?all=true" : ""}`),
