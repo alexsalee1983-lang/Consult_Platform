@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
+import { EmptyState } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
 import RelLink from "../components/RelLink.jsx";
 import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath, mockCell, mockOverview,
@@ -13,6 +14,8 @@ import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, ce
 // 红线指标异常才出横幅；点格子开右侧抽屉看卡在哪、要人做的、依据条款清单 n/m 与槽位明细、去补。
 // 数据只取 B70 对账（/api/kb/health/overview、/cell），接口报错照实显示错误；示意数据只在演示模式（?demo=1）用并标明。
 // 只放结果和人要做的事，Agent 与后台过程不上图；只说明知识能否支撑差距分析与整改建议。
+// K3（#1228，54-v4 health）：依据层可用率（门槛 = 横幅线 95%）改为常驻指标，与可写率、需求已定义率并列；
+// 补“缺口去向”块（与缺口与补齐同一份数据 /api/kb/gaps/board）：等人做 / 平台在补 + 卡点前 3，只给能去处理的人看。
 const FILTER_KEYS = ["industry", "region", "product"];
 
 
@@ -141,6 +144,47 @@ function CellDrawer({ title, c, onClose, fill }) {
   );
 }
 
+function GapFlow({ g, undefinedCells }) {
+  const f = g.flow || {};
+  const human = f.human || 0;
+  const platform = (f.agent || 0) + (f.review || 0);
+  const all = human + platform || 1;
+  const byWho = Object.entries((g.rows || []).reduce((m, r) => ({ ...m, [r.who]: (m[r.who] || 0) + 1 }), {}))
+    .map(([k, n]) => `${k} ${n}`).join(" · ");
+  const stuck = [...(g.rows || [])].filter((r) => r.waited_days > 0).sort((a, b) => b.waited_days - a.waited_days).slice(0, 3);
+  return (
+    <section className="pnl pad" aria-label="缺口去向">
+      <div className="sb wrap g8">
+        <b>缺口去向</b>
+        <span className="sub">未关闭 {f.pool ?? human + platform} 项 · 与“缺口与补齐”同一份数据</span>
+        <RelLink to="/kb/gaps">看补齐方案</RelLink>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 12 }}>
+        <div>
+          <div className="row" aria-label="去向占比" style={{ height: 8, gap: 0, background: "var(--s3)" }}>
+            <span style={{ width: `${(human * 100) / all}%`, background: "var(--amber)" }} />
+            <span style={{ width: `${(platform * 100) / all}%`, background: "var(--cyan)" }} />
+          </div>
+          <div className="row sub g10 wrap mt8">
+            <span className="legend hc-o">等人做 {human}{byWho && `（${byWho}）`}</span>
+            <span className="legend" style={{ color: "var(--cyan)" }}>平台在补 {platform}</span>
+            <span>需求未定义 {undefinedCells} 格（Agent 起草槽位中）</span>
+          </div>
+        </div>
+        <div aria-label="卡点">
+          <div className="cap">卡点</div>
+          {stuck.length ? stuck.map((r) => (
+            <div key={r.id} className="row g8 sub">
+              <b className="mono" style={{ color: "var(--amber)" }}>{r.waited_days} 天</b>
+              <span>{r.fix} · {r.who}</span><span className="mono">{r.cell || r.key}</span>
+            </div>
+          )) : <EmptyState title="没有卡住的缺口">新缺口会先由平台自动补，补不了的才排到人。</EmptyState>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // 六期 B57：月度试写校准只给一行入口（上次校准日期 · 偏差格数 · 待审建议），待审卡在“我的任务”给咨询业务负责人
 export function TrialLine({ t }) {
   if (!t) return null;
@@ -167,6 +211,7 @@ export default function KbHealthOverview({ fill = false }) {
   const [error, setError] = useState(null);
   const [cell, setCell] = useState(null);
   const [trial, setTrial] = useState(null);
+  const [gaps, setGaps] = useState(null);
   const sel = parseCellKey(params.get("cell"));
   const selKey = sel ? cellKey(...sel) : "";
   const demo = params.get("demo") === "1";
@@ -178,6 +223,8 @@ export default function KbHealthOverview({ fill = false }) {
   useEffect(() => {
     // 六期 A170：健康总览对全体业务角色只读；试写校准只给能去处理的人取，顾问不再白吃一次 403
     if (!demo && fill) api.kbTrialCalibration().then(setTrial).catch(() => setTrial(null));
+    // K3：缺口去向只给能去处理的人（知识专家、知识管理员、咨询业务负责人）；取不到就不出这一块
+    if (!demo && fill) api.kbGapBoard().then(setGaps).catch(() => setGaps(null));
   }, [demo, fill]);
   useEffect(() => {
     setCell(null);
@@ -218,8 +265,14 @@ export default function KbHealthOverview({ fill = false }) {
             {d.writable_rate == null ? "—" : `${d.writable_rate}%`}</span>
           <span style={{ color: "var(--tx2)" }}>{trendText(d.trend)}</span>
           <span className="sub" style={{ borderLeft: "1px solid var(--ln2)", paddingLeft: 10 }}>需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>
+          <span className="sub" aria-label="依据层可用率" style={{ borderLeft: "1px solid var(--ln2)", paddingLeft: 10 }}>依据层可用率{" "}
+            <b style={{ color: d.basis_rate == null ? undefined : `var(--${d.basis_rate >= (d.basis_target ?? 95) ? "ok" : "crim"})` }}>
+              {d.basis_rate == null ? "—" : `${d.basis_rate}%`}</b> · 门槛 {d.basis_target ?? 95}%</span>
         </div>
         <Trend trend={d.trend} />
+      </section>
+      {fill && gaps && <GapFlow g={gaps} undefinedCells={undefinedCells} />}
+      <section className="pnl pad" aria-label="热力图">
         <div className="tbl-wrap">
           <table className="hm" aria-label="知识健康热力图">
             <thead><tr><th />{d.domains.map((x) => <th key={x.key}>{x.name}</th>)}</tr></thead>
