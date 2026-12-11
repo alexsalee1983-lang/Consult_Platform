@@ -37,7 +37,7 @@ const PRE = {
   counts: { writable: 3, weak: 0, blocked: 1 }, intake_link: "/kb/intake",
   chapters: [{ chapter: "SOC.事件响应", status: "blocked", label: "不能写" }, { chapter: "SOC.监测", status: "writable", label: "可写" }],
   gaps: [{ key: "g1", layer: "模板", chapters: ["SOC.事件响应"], pushed: false, state: "pending", state_label: "未推入", route_label: "", need_by: null }],
-  pushed: 0,
+  pushed: 0, snapshot: { id: 7, date: "2026-12-01", label: "S-20261201" },
   tradeoff: { blocked: 1, expected_by: null, undated: 1, late: false, question: "本项目 1 章知识不能写，是否等补齐再写这几章？",
     options: [{ key: "wait", label: "等补齐", hint: "" }, { key: "go", label: "先开工", hint: "" }], to: "业务负责人", cc: "项目经理", note: "只给取舍，不拦立项" },
   decision: { state: "pending", notes: [{ by: "pm1", text: "第 3 章可延后" }], allowed_actions: ["note"] },
@@ -52,6 +52,7 @@ test("立项 › 预检：可写率、逐章、本项目缺口；项目经理能
   stub.kbTradeoffNote = note;
   const c = await render(<PrecheckPage code="BANK-A" />, "/project/BANK-A/p0-kb");
   expect(c.querySelector("h1").textContent).toContain("预检");
+  expect(c.querySelector('[aria-label="立项快照"]').textContent).toBe(" · 立项快照 S-20261201");   // K3：立项当日知识快照号
   expect(c.querySelector('[aria-label="逐章可写"]').textContent).toContain("事件响应");
   expect(c.querySelector('[aria-label="逐章可写"]').textContent).not.toContain("SOC.");   // 不显示内部前缀
   expect(c.querySelector('[aria-label="本项目缺口"]').textContent).toContain("未推入");

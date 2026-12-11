@@ -1,5 +1,5 @@
 // 六期 A90、A91：交付件章节与项目页的知识可写标识（后端 app/project/kb_writable.py，B70 对账三态）。
-// 章节：可写不标；把握不大 = 琥珀提示；⛔不能写 = 猩红，质量门禁要求项目经理写理由驳回；需求未定义（灰）不标。
+// 章节：可写不标；勉强 = 琥珀提示；不能写 = 猩红，质量门禁要求项目经理写理由驳回；需求未定义（灰）不标。
 
 export const SECTION_CHIP = { weak: ["c-a", "知识勉强"], blocked: ["c-r", "知识不能写"] };
 
@@ -83,7 +83,7 @@ export function tocDot(view, seq) {
   return { bg: m.bg, cls: m.cls, title: `知识：${m.label}${why && m !== GREY ? `（${why}）` : ""}` };
 }
 
-// 六期 B48② ⛔ 取舍卡：有不能写的章时给负责人“是否等补齐”（不拦立项；预计日期取缺口池已排的需要日期）
+// 六期 B48② 不能写取舍卡：有不能写的章时给负责人“是否等补齐”（不拦立项；预计日期取缺口池已排的需要日期）
 export function tradeoffText(pre) {
   const t = pre?.tradeoff;
   if (!t) return "";
