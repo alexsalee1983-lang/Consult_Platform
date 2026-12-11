@@ -4,6 +4,7 @@
 import json
 import secrets
 import time
+from datetime import timedelta
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -23,6 +24,7 @@ from .conftest import create_user
 
 N_VERSIONS = 2000
 N_SEARCH = 3000
+N_LATE = 120   # #1234 K2：其中一批超 7 天，超期汇总卡出明细（CI 前面用例留下的老版本也会进这张卡）
 MAX_SECONDS = 5.0   # 耗时只防退化（CI 负载会抖）；不随条目线性增长靠 MAX_SQL 卡
 MAX_SQL = 165   # 常数预算：工作项1150 公司模板审批卡与归档候选批卡再加约 8 条（CI PG 163）；A143 质量事件遏制超时卡加 4 条（SQLite 87→91，CI PG 120→124）；F2 先行启动确认卡再加约 6 条（CI PG 136）；合 main 后 A175 季度评审卡再加约 13 条（CI PG 149），不随条目数增长
 
@@ -69,7 +71,7 @@ def big() -> Iterator[User]:
             db.flush()
             item_ids.append(item.id)
             v = KbVersion(item_id=item.id, version=1, title=f"性能{tag}{i}", body="正文", status="in_review",
-                          source_type="public", created_by="seed", submitted_by="seed", submitted_at=utcnow(),
+                          source_type="public", created_by="seed", submitted_by="seed", submitted_at=utcnow() - timedelta(days=10 if i < N_LATE else 0),
                           batch_key=f"PB{tag}{i // 40}" if i % 4 else "")
             db.add(v)
             db.flush()
