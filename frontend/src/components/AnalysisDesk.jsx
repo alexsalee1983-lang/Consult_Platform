@@ -131,8 +131,7 @@ export default function AnalysisDesk({ code }) {
       )}
       <div className="row g8 mt12 wrap" aria-label="签署">
         {v.sign.filter((s) => s.exists).map((s) => (
-          <Link key={s.code} className={s.blocking || s.status === "signed" ? "btn" : "btnp"} to={dpage(code, s.code)}
-            style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+          <Link key={s.code} className={`${s.blocking || s.status === "signed" ? "btn" : "btnp"} lnkb`} to={dpage(code, s.code)}>
             {s.status === "signed" ? `查看已签的${delivName(s.code, s.title)}` : `签${delivName(s.code, s.title)}`}{s.blocking && s.status !== "signed" ? `（还有 ${s.blocking} 项判断）` : ""}
           </Link>
         ))}

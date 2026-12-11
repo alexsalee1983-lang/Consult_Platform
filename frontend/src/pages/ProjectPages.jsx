@@ -260,7 +260,7 @@ export function InputPage({ code }) {
             <li><b>回传</b><span className="sub">现场答卷进答案池</span></li>
           </ol>
           <div className="sb">
-            <Link className="btnp" to={`${base(p.code)}/survey`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>打开调研助手 ⤢</Link>
+            <Link className="btnp lnkb" to={`${base(p.code)}/survey`}>打开调研助手 ⤢</Link>
             <LocateLink code={p.code} node="client:evidence" />
           </div>
         </div>

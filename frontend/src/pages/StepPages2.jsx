@@ -24,7 +24,7 @@ export const SAMPLE_PREFIX = "抽样";
 const REPORT_CODE = "D4";   // 内部编号只用来取交付件，界面不显示
 
 // 页签：?tab= 记在地址里，任务卡、关联链接可直达某个页签
-function useTab(keys) {
+export function useTab(keys) {
   const [params, setParams] = useSearchParams();
   const t = params.get("tab");
   const tab = keys.includes(t) ? t : keys[0];
@@ -32,7 +32,7 @@ function useTab(keys) {
   return [tab, set];
 }
 
-function Tabs({ label, tabs, tab, onTab }) {
+export function Tabs({ label, tabs, tab, onTab }) {
   return (
     <div className="tabs" role="tablist" aria-label={label}>
       {tabs.map(([k, n]) => (
