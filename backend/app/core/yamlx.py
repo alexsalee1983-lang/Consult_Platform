@@ -11,4 +11,6 @@ LOADER: type = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 def yaml_load(text: str | bytes) -> Any:
     """等同 yaml.safe_load，只换更快的安全加载器。"""
-    return yaml.load(text, Loader=LOADER)  # noqa: S506 — LOADER 只能是 CSafeLoader / SafeLoader
+    if LOADER is yaml.SafeLoader:
+        return yaml.load(text, Loader=yaml.SafeLoader)
+    return yaml.load(text, Loader=yaml.CSafeLoader)

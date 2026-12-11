@@ -25,7 +25,16 @@ def test_still_refuses_python_objects():
         yaml_load("!!python/object/apply:os.system ['echo x']")
 
 
+def test_safe_loader_fallback(monkeypatch):
+    import app.core.yamlx as yx
+    monkeypatch.setattr(yx, "LOADER", yaml.SafeLoader)
+    assert yx.yaml_load("a: [1, 2]") == {"a": [1, 2]}
+    with pytest.raises(yaml.YAMLError):
+        yx.yaml_load("!!python/object/apply:os.system ['echo x']")
+
+
 def test_no_module_calls_safe_load_directly():
     root = Path(__file__).resolve().parents[1] / "app"
-    offenders = [str(p) for p in root.rglob("*.py") if "yaml.safe_load(" in p.read_text(encoding="utf-8")]
+    offenders = [str(p) for p in root.rglob("*.py")
+                 if p.name != "yamlx.py" and "yaml.safe_load(" in p.read_text(encoding="utf-8")]
     assert offenders == []
