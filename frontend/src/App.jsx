@@ -41,7 +41,7 @@ import TaskBack from "./components/TaskBack.jsx";
 import Overview from "./pages/Overview.jsx";
 import Password from "./pages/Password.jsx";
 import Projects from "./pages/Projects.jsx";
-import { AnalysisPage, ClosePage, InputPage, MeetingPage, OnsiteRunPage, ProjectLayout, StepPending, SurveyFull } from "./pages/ProjectPages.jsx";
+import { AnalysisPage, ClosePage, MeetingPage, OnsiteRunPage, ProjectLayout, StepPending, SurveyFull } from "./pages/ProjectPages.jsx";
 import { DeliveryManagePage, DeliverySettingsPage } from "./pages/Delivery.jsx";
 import { ContractPage, PrecheckPage, TeamPage } from "./pages/InitPages.jsx";   // 六期 #1147 立项三页
 import { BackPage, ReportPage, VerifyPage } from "./pages/StepPages2.jsx";   // 六期 #1147 回收 / 验证 / 报告
@@ -96,7 +96,7 @@ function withCode(Page) {
     return <Page code={code} />;
   };
 }
-const Input = withCode(InputPage), Meeting = withCode(MeetingPage), Analysis = withCode(AnalysisPage),
+const Meeting = withCode(MeetingPage), Analysis = withCode(AnalysisPage),
   Settings = withCode(DeliverySettingsPage), SurveyPage = withCode(SurveyFull), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage), OnsiteRun = withCode(OnsiteRunPage),
   PlanPolicy = withCode(PlanPolicyPage), Contract = withCode(ContractPage), Team = withCode(TeamPage), Precheck = withCode(PrecheckPage),
   Back = withCode(BackPage), Prep = withCode(PrepPage), Verify = withCode(VerifyPage), Report = withCode(ReportPage);   // 六期 A129 方案与制度（关键方向条）
