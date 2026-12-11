@@ -124,7 +124,7 @@ def test_queue_card_links_to_platform_admin_run_tab(monkeypatch):
     u = _sys_admin()
     monkeypatch.setattr(gateway, "queue_state", lambda: (25, 3.0))
     [c] = _cards(u)
-    assert c.link == "/admin/status"
+    assert c.link == "/kb/card/setting"   # #1234 K2 ②：卡内改设置
 
 
 def test_admin_models_reports_queue(monkeypatch):

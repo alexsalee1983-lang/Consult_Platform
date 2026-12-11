@@ -267,6 +267,8 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/notes`, { method: "POST", body: JSON.stringify(note) }),
   // 交付链单次运行详情
   run: (code, id) => request(`/api/projects/${encodeURIComponent(code)}/runs/${id}`),
+  // #1234 K2 ②：卡住任务卡里停止这次运行
+  cancelRun: (code, id) => request(`/api/projects/${encodeURIComponent(code)}/runs/${id}/cancel`, { method: "POST" }),
   agents: () => request("/api/agents"),
   conversations: (code) => request(`/api/projects/${encodeURIComponent(code)}/conversations`),
   // 五期 A63：不选 Agent，只带当前页，平台路由

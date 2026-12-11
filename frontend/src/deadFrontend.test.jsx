@@ -7,7 +7,7 @@ import { api } from "./api.js";
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
 test("api.js 不再保留没人调用的封装（后端接口保留给 CLI、Agent）", () => {
-  for (const k of ["runs", "chain", "startRun", "cancelRun", "cards", "projectLandings", "handoff", "kbItems", "kbItem", "kbBasis", "reviews",
+  for (const k of ["runs", "chain", "startRun", "cards", "projectLandings", "handoff", "kbItems", "kbItem", "kbBasis", "reviews",
     "kbStats", "kbUsage", "kbDue"]) {
     expect(api[k], k).toBeUndefined();
   }
