@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.config import get_settings
-from ..core.permissions import PROJECT_LEAD, project_for_member, require_business, roles_of
+from ..core.permissions import PROJECT_LEAD, require_business, roles_of
 from ..models import Project, User
 from ..kb import sign_calibration
 from ..project import card_model
@@ -69,13 +69,3 @@ def archive_quarter(db: Session = Depends(get_db), user: User = Depends(current_
 
 def _base_rate() -> float:
     return float(getattr(get_settings(), "survey_spot_rate", 0.1))   # E3① 合并前没有该配置项，按 10%
-
-
-@router.get("/projects/{code}/automation")
-def project_automation(code: str, days: int = Query(7, ge=1, le=366), db: Session = Depends(get_db),
-                       user: User = Depends(current_user)) -> dict:
-    """四期 F5：驾驶舱页头“本周自动 N / 人工 M / 抽检差错 K”与自动条目；只有项目成员能看，非成员 404。"""
-    p = project_for_member(db, code, user)
-    end = datetime.now(timezone.utc)
-    return {"days": days, **automation_ledger.ledger(db, end - timedelta(days=days), end, [p.code]),
-            "cards": card_model.stats(db, [p.id])}

@@ -1,6 +1,6 @@
 // 六期 #1147 第二批：现场访谈 › 回收、验证（深度档），中期汇报 › 报告（总成 5.3，示意 54 v4 `#n2-back` `#n2-verify` `#n3-report`），替换占位页。
 // 只复用已有接口与组件，不加接口、不加迁移：
-// 回收 = 资料（还缺的资料取驻场日报 GET /onsite/daily；严格档为摘要卡）｜纪要与观察（证据）｜访谈后待确认（PostInterview，从 中期汇报 › 事实 搬来）；
+// 回收 = 资料（资料清单台账 GET /materials，A108；严格档为摘要卡）｜纪要与观察（证据）｜访谈后待确认（PostInterview，从 中期汇报 › 事实 搬来）；
 // 验证 = 抽样记录按现场观察录入，只记结论与样本编号、不存配置原文，结论进事实清单；
 // 报告 = 差距分析报告一个交付件三侧面：工作台（交付件页）｜判定例外（差距判定清单，从 事实 搬来）｜专家审阅（评审意见里专家来源的）。
 import { useCallback, useEffect, useState } from "react";
@@ -9,6 +9,7 @@ import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
+import Materials from "../components/Materials.jsx";   // 六期 A108 资料清单台账（#1204）
 import GapJudgement from "../components/GapJudgement.jsx";
 import { EmptyState, RelLink, StatusChip } from "../components/kit.jsx";
 import { MissingFacts } from "./FactsPage.jsx";   // 六期 #1186 事实清单标缺证的进回收
@@ -53,40 +54,6 @@ function useEvidences(code) {
   return { evs, bad, load };
 }
 
-// 回收 › 资料：还缺的资料（资料清单基线里未提供的，逾期标红）+ 已回收的客户资料
-function Missing({ code }) {
-  const [d, setD] = useState(null);
-  const [bad, setBad] = useState(false);
-  const load = useCallback(() => {
-    setBad(false);
-    api.onsiteDaily(code).then(setD).catch(() => setBad(true));
-  }, [code]);
-  useEffect(load, [load]);
-  if (bad) return <LoadFail what="还缺的资料" onRetry={load} />;
-  if (!d) return <Loading inline />;
-  const items = d.missing?.items || [];
-  const late = items.filter((m) => m.overdue).length;
-  return (
-    <section className="pnl pad" aria-label="还缺的资料">
-      <div className="sb"><h2 className="h2">还缺的资料 {items.length}</h2>{late > 0 && <StatusChip tone="danger">逾期 {late}</StatusChip>}</div>
-      {items.length ? (
-        <div className="tbl-wrap">
-          <table className="tbl" aria-label="还缺的资料清单">
-            <thead><tr><th align="left">资料</th><th align="left">提供人</th><th align="left">约定</th></tr></thead>
-            <tbody>
-              {items.map((m) => (
-                <tr key={m.name}><td>{m.name}</td><td>{m.provider}</td>
-                  <td>{m.due_on ? m.due_on.slice(5) : "—"}{m.overdue && <> <StatusChip tone="danger">逾期</StatusChip></>}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : <EmptyState title="资料都已回流">资料清单基线里没有未提供的项。</EmptyState>}
-      <div className="sub mt8">逾期的自动进项目经理的“我的任务”，催收在 交付管理 › 计划与人日 发出。</div>
-    </section>
-  );
-}
-
 // 现场访谈 › 回收：本阶段要回到平台的全部东西——资料、纪要与观察、访谈后待确认
 export function BackPage({ code }) {
   const { p, error, load } = useProject(code);
@@ -106,7 +73,7 @@ export function BackPage({ code }) {
       {bad && <LoadFail what="回收记录" onRetry={loadEvs} />}
       {tab === "docs" && (strict ? <StrictCards code={p.code} onChange={load} /> : (
         <>
-          <Missing code={p.code} />
+          <Materials code={p.code} />
           <MissingFacts code={p.code} />
           <Evidence code={p.code} strict={false} only="document" items={evs && items(["document"])} onChange={reload} />
         </>

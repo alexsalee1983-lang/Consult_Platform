@@ -37,17 +37,18 @@ const EVS = [
   { code: "E-03", kind: "observation", title: "抽样 · 生产取数审批 · SMP-01～08", status: "ready", created_at: "2026-12-22T00:00:00" },
   { code: "E-04", kind: "observation", title: "机房巡查", status: "ready", created_at: "2026-12-22T00:00:00" },
 ];
-const DAILY = { missing: { items: [{ name: "第三方共享协议清单", provider: "风险部", due_on: "2027-01-05", overdue: true }] } };
+const MAT = { items: [{ code: "M-01", name: "第三方共享协议清单", provider: "风险部", required: true, status: "missing", status_name: "未提供",
+  evidence_code: "", note: "", due_on: "2027-01-05", overdue: true }], counts: {}, required_open: 1, unlinked: [], overdue: 1, followups: [], chases: [], refusal: "" };
 
-test("回收：三页签；资料页签有还缺的资料（逾期标红）与客户资料；纪要与观察不含抽样记录；访谈后待确认可直达", async () => {
+test("回收：三页签；资料页签有资料清单台账（逾期标红，六期 A108）与客户资料；纪要与观察不含抽样记录；访谈后待确认可直达", async () => {
   stub.project = async () => PROJECT;
   stub.evidences = async () => EVS;
-  stub.onsiteDaily = async () => DAILY;
+  stub.materials = async () => MAT;
   stub.postInterview = async () => ({ open: 0, kinds: [], questions: [], history: [] });
   const c = await render(<BackPage code="BANK-A" />, "/project/BANK-A/n2-back");
   expect(c.querySelector("h1").textContent).toContain("回收");
   expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["资料", "纪要与观察", "访谈后待确认"]);
-  const miss = c.querySelector('[aria-label="还缺的资料"]');
+  const miss = c.querySelector('[aria-label="资料清单台账"]');
   expect(miss.textContent).toContain("第三方共享协议清单");
   expect(miss.textContent).toContain("逾期");
   expect(c.querySelector('[aria-label="客户资料"]').textContent).toContain("数据安全管理制度");

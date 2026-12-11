@@ -8,7 +8,7 @@ POST /api/projects/{code}/meetings/{mid}/minutes                导入会议纪�
 GET  /api/projects/{code}/meetings/{mid}/minutes                最近一次纪要预填的状态
 GET  /api/projects/{code}/meetings/{mid}/preview                确认前影响预览（不落库）
 POST /api/projects/{code}/meetings/{mid}/confirm                项目经理确认并刷新下游（其他成员 403）
-GET  /api/projects/{code}/meeting-events?target=                回流刷新事件（主计划、通讯录、催收、问题清单、授权台账消费）
+（#1204 下线 GET meeting-events：回流刷新事件由授权台账、项目管理横线等消费方在各自接口里带出）
 GET  /api/projects/{code}/meetings/{mid}/offline                会后离线确认表条目（已确认会议里仍待定的项；六期 A130）
 GET  /api/projects/{code}/meetings/{mid}/offline.xlsx           导出离线确认表 Excel（A107 客户 Excel 版式，导出记审计）
 POST /api/projects/{code}/meetings/{mid}/offline/import         导入客户回填（multipart：file），只返回逐项建议，不落库
@@ -154,12 +154,6 @@ def confirm(code: str, mid: int, db: Session = Depends(get_db), user: User = Dep
         return _out(db, p, user, svc.confirm(db, user, p, m), with_items=False)
     except svc.MeetingError as e:
         _raise(e)
-
-
-@router.get("/{code}/meeting-events")
-def events(code: str, target: str = "", db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    p = project_for_member(db, code, user)
-    return {"items": svc.events(db, p, target[:16])}
 
 
 # ---------- 六期 A130：会后离线确认表、驻场日报（规则见 app/project/onsite_daily.py）----------

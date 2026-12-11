@@ -190,7 +190,49 @@ export default function Intake({ code, step, onChange }) {
           <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/settings?new=1`} style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>配置成员</Link>
         </div>
       )}
+      {isManager && !strict && <SignBack code={code} st={st} onDone={async () => { await load(); onChange?.(); }} />}
       <div className="sub">台账只记签署状态，不存附件正文；变更留历史（共 {st.history.length} 条）。</div>
+    </section>
+  );
+}
+
+// 六期 A104 授权签回（#1204 接前端）：上传签字页由 Agent 核验，全过关口变绿、不过给原因；签字页正文不保存。
+// 未签回时可登记客户承诺签回日期，到期前一天起“我的任务”出提醒卡。严格档签字页留在客户现场，不显示本块。
+export function SignBack({ code, st, onDone }) {
+  const [file, setFile] = useState(null);
+  const [due, setDue] = useState("");
+  const [res, setRes] = useState(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const unsigned = st.ledger.some((x) => x.required && x.current?.status !== "signed");
+  if (!unsigned) return null;
+  const go = async (fn) => {
+    setBusy(true);
+    setErr("");
+    try { await fn(); await onDone(); } catch (e) { setErr(typeof e.message === "string" ? e.message : "操作失败"); } finally { setBusy(false); }
+  };
+  const verify = () => go(async () => { setRes(await api.verifySignature(code, file)); setFile(null); });
+  const promise = () => go(async () => { await api.setSignPromise(code, due); setDue(""); });
+  const pr = st.promise;
+  return (
+    <section className="pnl pad" aria-label="授权签回">
+      <div className="sb"><b>授权签回</b>
+        {pr ? <span className={`chip ${pr.overdue ? "c-r" : "c-a"}`}>客户承诺 {pr.due} 前签回{pr.overdue ? " · 已过期" : ""}</span> : <span className="sub">未登记承诺日期</span>}
+      </div>
+      <div className="row wrap">
+        <input className="inp" type="file" aria-label="签字页文件" accept=".pdf,.png,.jpg,.jpeg,.docx" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+        <button type="button" className="btn sm" disabled={busy || !file} onClick={verify}>上传签字页核验</button>
+        <span className="sub">核验通过即登记必签授权；签字页不保存</span>
+      </div>
+      {res && (res.passed
+        ? <div className="chip c-g" role="status">签字页核验通过，签署日期 {res.signed_on}，关口已放行</div>
+        : <div className="note-amber" role="alert">签字页没过：<ul className="lst">{res.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>)}
+      <div className="row wrap">
+        <span className="sub">客户承诺签回日期</span>
+        <input className="inp" type="date" aria-label="承诺签回日期" value={due} onChange={(e) => setDue(e.target.value)} />
+        <button type="button" className="btn sm" disabled={busy || !due} onClick={promise}>登记承诺日期</button>
+      </div>
+      {err && <div className="err" role="alert">{err}</div>}
     </section>
   );
 }

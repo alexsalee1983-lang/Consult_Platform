@@ -17,6 +17,7 @@ import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
 import OnsiteDaily from "../components/OnsiteDaily.jsx";
+import OnsiteSession from "../components/OnsiteSession.jsx";   // 六期 A109 / C11 现场本场（#1204）
 import MeetingTabs, { MIDTERM, REVIEW } from "../components/MeetingTabs.jsx";
 import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
@@ -453,6 +454,7 @@ export function OnsiteRunPage({ code }) {
     <>
       {head(p, stepName("n2-run", p.depth))}
       <div className="pnl pad mb12" role="note">现场访谈与观察用 <Link to={`${base(p.code)}/survey`}>调研助手 ⤢</Link>（全屏，现场用）。</div>
+      {p.tier !== "strict" && <OnsiteSession code={p.code} />}
       <OnsiteDaily code={p.code} base={base(p.code)} />
     </>
   );
