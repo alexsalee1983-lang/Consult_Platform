@@ -66,3 +66,13 @@ test("状态色一色一义：已落实绿、超期红、待落实琥珀", () =>
   expect(stateChip({ status: "open", overdue: true })[0]).toBe("c-r");
   expect(stateChip({ status: "open", overdue: false, kind: "opt_out" })).toEqual(["c-a", "待落实"]);
 });
+
+test("#1237 第 7 条：误交资料按 24 小时显示剩余小时，落实按钮写“已告知客户”", async () => {
+  stub.clientRequests = async () => data({ kinds: { ...KINDS, misfiled: "误交资料删除并告知客户" },
+    requests: [ROW({ kind: "misfiled", kind_name: "误交资料删除并告知客户", ref: "D-03", hours_left: 20.2 })] });
+  const html = (await render(<ClientRequests code="BANK-A" />)).textContent;
+  expect(html).toContain("误交资料删除并告知客户");
+  expect(html).toContain("剩 20 小时");
+  expect(html).toContain("已告知客户");
+  expect(stateChip({ status: "open", overdue: false, kind: "misfiled", hours_left: 3.9 })).toEqual(["c-a", "剩 3 小时"]);
+});
