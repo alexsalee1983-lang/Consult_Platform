@@ -2,7 +2,9 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import CompanyTemplates from "../components/CompanyTemplates.jsx";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { notifyTodos } from "../cockpit/view.js";
 import { useAuth } from "../auth.jsx";
+import { Loading, LoadFail } from "../components/common.jsx";
 import { PageHeader, StatusChip, TONES } from "../components/kit.jsx";
 import { useKbMeta } from "../components/kb.jsx";
 import { REASON_MAX, canDecide } from "../runtimeConfig.js";
@@ -48,6 +50,7 @@ function ApprovalCards({ me, focus, onDone }) {
     try {
       await api.decideApproval(id, approve);
       setMsg(approve ? "已批准，新版本生效" : "已驳回，旧值继续生效");
+      notifyTodos();   // #1092：深链进来的 TaskBack 办完回我的任务、角标刷新
       await load();
       onDone();
     } catch (e) {
@@ -103,8 +106,11 @@ function Products() {
   const meta = useKbMeta();
   const [products, setProducts] = useState(null);
   const [open, setOpen] = useState(null);
-  useEffect(() => { api.catalogProducts().then(setProducts).catch(() => setProducts([])); }, []);
-  if (!products) return null;
+  const [bad, setBad] = useState(false);
+  const loadProducts = useCallback(() => { setBad(false); api.catalogProducts().then(setProducts).catch(() => setBad(true)); }, []);
+  useEffect(loadProducts, [loadProducts]);
+  if (bad) return <LoadFail what="产品与模块配置" onRetry={loadProducts} />;
+  if (!products) return <Loading />;
   return (
     <section className="pnl pad" aria-label="产品与模块配置">
       <div className="tbl-wrap">
@@ -125,7 +131,7 @@ function Products() {
                 <ul className="sub" aria-label={`${p.code} 缺项`}>
                   {p.readiness.missing.map((m) => (
                     <li key={m.name}><StatusChip tone={m.level === "必需" ? "danger" : "warn"}>{m.level}</StatusChip>{" "}
-                      {m.name}：<span className="mono">{m.missing.join("；")}</span></li>))}
+                      {m.name}：还没配好，请联系系统管理员补齐</li>))}
                 </ul>
               </td></tr>)}
             </Fragment>
@@ -294,9 +300,9 @@ export default function SettingsRules() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const load = useCallback(() => api.settingsRules().then(setView).catch((e) => {
+  const load = useCallback(() => api.settingsRules().then((v) => { setError(""); setView(v); }).catch((e) => {
     if (e.status === 403) setDenied(true);
-    else setError(e.message);
+    else setError(e.message || "failed");
   }), []);
   useEffect(() => { load(); }, [load]);
 
@@ -421,7 +427,10 @@ export default function SettingsRules() {
     </>
   );
 
-  const body = { prod: <Products />, dlv: <Delivery view={view} onDone={load} />, kb, tpl: <Template />, ver }[tab];
+  const pending = !view && !denied;
+  const body = pending
+    ? (error ? <LoadFail what="规则与阈值" onRetry={() => { setError(""); load(); }} /> : <Loading />)
+    : { prod: <Products />, dlv: <Delivery view={view} onDone={load} />, kb, tpl: <Template />, ver }[tab];
   return (
     <>
       <PageHeader cap="账户区 · 知识管理员、业务负责人、项目经理" title="规则与阈值"
@@ -429,7 +438,7 @@ export default function SettingsRules() {
         {view && <StatusChip tone="info">规则集 {view.version}</StatusChip>}
         {mode && <StatusChip tone={mode[1]}>{mode[0]}</StatusChip>}
       </PageHeader>
-      {error && <div className="err" role="alert">{error}</div>}
+      {error && view && <div className="err" role="alert">{error}</div>}
       {notice && <div className="note-amber" role="status">{notice}</div>}
       <div className="tabs mb12" role="tablist" aria-label="规则与阈值">
         {TABS.map(([k, label]) => (

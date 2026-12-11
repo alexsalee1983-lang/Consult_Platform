@@ -86,8 +86,12 @@ test("咨询业务负责人：审批卡含规则和运行层，发起人不能�
   expect(box.textContent).not.toMatch(/#\d/);   // 六期 #1199 #16：审批卡不带内部编号
   const approves = [...box.querySelectorAll("button")].filter((b) => b.textContent === "批准");
   expect(approves.map((b) => b.disabled)).toEqual([false, false, true]);
+  const seen = vi.fn();
+  window.addEventListener("cockpit:todos", seen);
   await act(async () => approves[0].click());
+  window.removeEventListener("cockpit:todos", seen);
   expect(stub.decideApproval).toHaveBeenCalledWith(9, true);
+  expect(seen).toHaveBeenCalled();   // #1092：办完通知待办刷新，深链进来的 TaskBack 自动回我的任务
 });
 
 test("顾问没有权限（后端 403）", async () => {
@@ -147,7 +151,8 @@ test("A19：产品与模块配置有“就绪”列，显示 x/y，点开看缺�
   expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
   await act(async () => btn(c, "9/11").click());
   expect(c.textContent).toContain("调研题库");
-  expect(c.textContent).toContain("knowledge/question_bank/xyz.yaml");
+  expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
+  expect(c.textContent).not.toContain(".yaml");
   expect(c.textContent).toContain("必需");
   await act(async () => btn(c, "9/11").click());
   expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
@@ -192,6 +197,24 @@ test("工作项1150 D20：公司模板页签内嵌真实功能（版本列表、
   expect(c.textContent).not.toContain("即将");
   expect(c.textContent).toContain("v2026.2");
   expect(c.textContent).toContain("待业务负责人审批");
+});
+
+test("单1199 #7 加载中显示 Loading，取数失败显示 LoadFail 带重试，不是空白", async () => {
+  const c = await render();
+  expect(c.textContent).toContain("加载中");
+  act(() => root.unmount()); el.remove();
+  stub.settingsRules = () => Promise.reject(new Error("boom"));
+  const c2 = await render();
+  expect(c2.querySelector('[role="alert"]').textContent).toContain("这部分没取到");
+  expect(btn(c2.querySelector('[role="alert"]'), "重试")).toBeTruthy();
+});
+
+test("单1199 #7 产品表取数失败不当成空表：LoadFail 带重试", async () => {
+  stub.settingsRules = () => Promise.resolve(VIEW);
+  stub.catalogProducts = () => Promise.reject(new Error("boom"));
+  const c = await render("/settings/rules?tab=prod");
+  expect(c.querySelector('[role="alert"]').textContent).toContain("产品与模块配置");
+  expect(c.querySelector("table")).toBeNull();
 });
 
 test("六期 1199 第16项：不露文件路径与命令行：知识规则页没有 yaml 路径，产品页没有 product-check", async () => {

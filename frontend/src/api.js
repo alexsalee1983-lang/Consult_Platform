@@ -520,6 +520,8 @@ export const api = {
   adminRetryJob: (id) => request(`/api/admin/jobs/${id}/retry`, { method: "POST" }),
   adminStorage: () => request("/api/admin/storage"),   // #1152 D39 模板文件与备份
   configRegistry: () => request("/api/admin/config-registry"),   // 四期 G3
+  evalGate: () => request("/api/admin/config-registry/eval-gate"),   // 五期 F7 回归评测门（#1205 接前端，只读）
+  agentGrants: () => request("/api/admin/agent-grants"),   // Agent × 工具授权矩阵（#1205，只读）
   runtimeVersions: () => request("/api/admin/config-registry/runtime/versions"),
   runtimeChange: (reason, values) =>
     request("/api/admin/config-registry/runtime", { method: "POST", body: JSON.stringify({ reason, values }) }),
@@ -547,6 +549,11 @@ export const api = {
   kbHealthCell: (q) => request(`/api/kb/health/cell?${new URLSearchParams(q)}`),
   // 六期 B72、B73：新增槽位提议、槽位删减 / 降级待认可、规则校准（知识专家处理）
   kbDiscovery: () => request("/api/kb/health/discovery"),
+  kbMonthPlan: () => request("/api/kb/health/month-plan"),                  // 六期 B50/B73 月度计划（#1205 接前端）
+  kbMonthPlanOutcome: (month) => request(`/api/kb/health/month-plan/outcome?${new URLSearchParams({ month })}`),
+  kbMonthPlanPriority: (gap_id, rank, reason) =>
+    request("/api/kb/health/month-plan/priority", { method: "POST", body: JSON.stringify({ gap_id, rank, reason }) }),
+  kbRevisionMonthly: () => request("/api/kb/health/revision-monthly"),      // 六期 B51 回流学习月度汇总（#1205）
   kbDecideProposal: (id, decision) => request(`/api/kb/health/discovery/proposals/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbApproveSlotChange: (id, reason) => request(`/api/kb/health/discovery/changes/${id}/approve`, { method: "POST", body: JSON.stringify({ reason }) }),
   kbLinkPool: () => request("/api/kb/health/link-pool"),

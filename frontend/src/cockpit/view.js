@@ -18,7 +18,7 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, tasks, code, base
     id: `cust:${c.id}`, seg: "requirements", type: "cust", card_type: "定制项", title: [c.code, c.text].filter(Boolean).join(" "),
     lane: c.status === "pending_pm" ? "manager" : "consultant", impact: 0, target: `${base}/change` }));
   for (const o of (orders || []).filter(pendingOrder)) {
-    out.push({ id: `chg:${o.id}`, seg: "requirements", type: "change", card_type: "变更单", title: [o.code, o.request].filter(Boolean).join(" "),
+    out.push({ id: `chg:${o.id}`, seg: "requirements", type: "change", card_type: "变更单", title: o.request || "变更单",
       lane: "manager", impact: 0, target: `${base}/change` });
   }
   for (const r of (revs?.items || []).filter((x) => x.open)) {

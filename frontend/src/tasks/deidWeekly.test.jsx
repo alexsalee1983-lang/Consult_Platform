@@ -61,3 +61,15 @@ test("本周没有处置件时不出卡；非负责人不调周汇总接口", as
   expect(stub.kbDeidWeekly).not.toHaveBeenCalled();
   expect(c.querySelector('[aria-label="去标识周汇总"]')).toBeNull();
 });
+
+test("单1199余项：周汇总取数失败显示“没取到 · 重试”，重试成功后出卡", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  let n = 0;
+  stub.kbDeidWeekly = vi.fn(() => (n++ ? Promise.resolve(WEEK) : Promise.reject(new Error("x"))));
+  const c = await render();
+  expect(c.textContent).toContain("去标识周汇总：这部分没取到");
+  const retry = [...c.querySelectorAll("button")].find((b) => b.textContent === "重试");
+  await act(async () => retry.click());
+  await tick();
+  expect(c.querySelector('[aria-label="去标识周汇总"]').textContent).toContain("近 7 天");
+});

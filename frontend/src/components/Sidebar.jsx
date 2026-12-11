@@ -5,8 +5,9 @@ import { Link, NavLink, useLocation } from "react-router";
 import { api } from "../api.js";
 import { hasBusinessRole, isSysAdmin, useAuth } from "../auth.jsx";
 import { TODOS_EVENT } from "../cockpit/view.js";
-import { navGroups } from "../nav.js";
+import { navActive, navGroups } from "../nav.js";
 import { notifySplit } from "../tasks/view.js";
+import { canSee } from "../visibility.js";
 import AccountMenu from "./AccountMenu.jsx";
 import { PROJECT_GONE } from "./common.jsx";
 import Icon, { BrandMark } from "./Icon.jsx";
@@ -36,11 +37,13 @@ export function projectCode(pathname) {
   return m ? decodeURIComponent(m[1]) : "";
 }
 
-const navCls = ({ isActive }) => (isActive ? "on" : undefined);
-
-function Item({ it, i = 0 }) {
+// #1198：高亮按 navActive 判（含页签地址），进系统块第二个及以后页签时左栏不丢高亮
+function Item({ it, i = 0, all }) {
+  const { pathname } = useLocation();
+  const on = navActive(it, pathname, all);
   return (
-    <NavLink to={it.to} end={it.end} title={it.hint ? `${it.label} · ${it.hint}` : it.label} className={navCls} style={{ "--i": i }}>
+    <NavLink to={it.to} end={it.end} title={it.hint ? `${it.label} · ${it.hint}` : it.label} className={on ? "on" : undefined}
+      aria-current={on ? "page" : undefined} style={{ "--i": i }}>
       <Icon name={it.icon} />
       <span className="lbl">{it.label}</span>
       {it.badge > 0 && <span key={it.badge} className="n pop">{it.badge}</span>}
@@ -80,7 +83,7 @@ function Strip({ groups }) {
         <div className="fly nav" role="menu" aria-label={g.name} style={{ top: open.top, left: open.left }}
           onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={hide}>
           <div className="cap nav-group">{g.name}</div>
-          {g.items.map((it) => <Item key={it.label} it={it} />)}
+          {g.items.map((it) => <Item key={it.label} it={it} all={g.items} />)}
         </div>
       )}
     </>
@@ -116,6 +119,13 @@ export default function Sidebar() {
     // 六期 C3：角标只算推送给本人的卡（默认今天必须与超时），其余进每日汇总
     api.myTasks().then((d) => setTodo(notifySplit(d.tasks, user?.prefs))).catch(() => setTodo(null));
   }, [business, sa, pathname, tick, user?.prefs]);
+  // #1198：质量事件未关闭数角标（总成 v2），业务负责人才取，换页时刷新
+  const lead = canSee(user, "quality");
+  const [qOpen, setQOpen] = useState(0);
+  useEffect(() => {
+    if (!lead) return;
+    api.qualityIncidents("open", "").then((d) => setQOpen((d?.items || []).length)).catch(() => setQOpen(0));
+  }, [lead, pathname, tick]);
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ status: "down", checks: {} }));
   }, []);
@@ -146,7 +156,8 @@ export default function Sidebar() {
     return () => { mo.disconnect(); window.removeEventListener("resize", later); cancelAnimationFrame(raf); };
   }, [place]);
 
-  const groups = navGroups(user, todo);
+  const groups = navGroups(user, todo, qOpen);
+  const allItems = groups.flatMap((g) => g.items);
   const ok = health?.status === "ok";
   let n = 0;
 
@@ -170,7 +181,7 @@ export default function Sidebar() {
         <nav className="nav" aria-label="交付导航" key="g">
           {groups.map((g) => [
             g.cap && <div key={`c:${g.key}`} className="cap nav-group" style={{ "--i": n++ }}>{g.name}</div>,
-            ...g.items.map((it) => <Item key={it.label} it={it} i={n++} />),
+            ...g.items.map((it) => <Item key={it.label} it={it} i={n++} all={allItems} />),
           ])}
         </nav>
       )}

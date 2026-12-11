@@ -2,6 +2,7 @@ import { Navigate, useSearchParams } from "react-router";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import KbHealthOverview from "./KbHealthOverview.jsx";
+import { MonthPlan, RevisionMonthly } from "./KbHealthPlan.jsx";
 import KbRuleCards from "./KbRuleCards.jsx";
 
 // 五期 A52 知识健康（知识中心改版方案 v3.1 第三节）：原“知识地图与健康”“就绪度看板”“知识使用统计”合成一页，
@@ -36,6 +37,9 @@ export default function KbHealth() {
       {/* 六期 A156：健康总览只留计数；处理在我的任务直达的单卡页（/kb/card/…） */}
       {tab === "ready" && knowledge && <KbRuleCards />}
       {tab === "ready" && <KbHealthOverview fill={knowledge || hasRole(user, "project_lead")} />}
+      {/* #1205：月度计划（B50/B73）与回流学习汇总（B51），所有业务角色只读，知识管理员可调优先级 */}
+      {tab === "ready" && <MonthPlan />}
+      {tab === "ready" && <RevisionMonthly />}
     </>
   );
 }

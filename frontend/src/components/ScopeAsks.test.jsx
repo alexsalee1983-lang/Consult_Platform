@@ -72,10 +72,10 @@ test("都处理完：两块都给空状态", async () => {
   expect(c.textContent).toContain("没有变更单");
 });
 
-test("六期 1199 第17项：变更单没有编号时标题回退“变更单（第 N 份）”，不露 CO-id", async () => {
+test("六期 1199 第17项：变更单标题用“变更单（第 N 份）”，有 code 也不露 CO-id", async () => {
   stubAll();
   stub.changeOrders = async () => ({ items: [
-    { id: 7, code: "", request: "加做一次复测", affects: [], verdict: "formal", status: "agreement", status_name: "待补充协议" }] });
+    { id: 7, code: "CO-7", request: "加做一次复测", affects: [], verdict: "formal", status: "agreement", status_name: "待补充协议" }] });
   stub.clientFiles = async () => ({ exports: [] });
   const c = await render();
   await tick();
