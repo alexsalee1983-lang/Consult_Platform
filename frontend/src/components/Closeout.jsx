@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../api.js";
+import CloseRetro from "./CloseRetro.jsx";
+import { EmptyState } from "./kit.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
 import { Loading } from "./common.jsx";
 import ClosingDeletion from "./ClosingDeletion.jsx";
@@ -12,6 +15,30 @@ import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中
 // 六期 A155：清单按收尾四步排：验收对照 → 复盘与沉淀 → 归档 → 数据处置（负责人 12-08 定顺序）
 // 四期 A42：客户签字凭证（只记状态、日期、页数与哈希，文件不保存）、暂停 / 恢复、终止或提前结项（之后进结项复盘）
 const KIND_NAME = { terminate: "终止", early_close: "提前结项" };
+// 六期 #1230：收尾从一页长滚动改成四个页签（54-v4 n5-close：验收对照 → 复盘与沉淀 → 归档 → 数据处置），?tab= 直达
+export const CLOSE_TABS = [["accept", "验收"], ["retro", "复盘"], ["archive", "归档"], ["dispose", "处置"]];
+export const closeTab = (t) => (CLOSE_TABS.some(([k]) => k === t) ? t : "accept");
+
+// 归档包（54-v4 收尾 › 归档）：终版交付件、签字页、外发登记和验收对照一次打包；只出数字
+function Archive({ a }) {
+  if (!a || !a.deliverables_total) {
+    return <EmptyState title="还没有可归档的交付件">交付件签署后，这里列出归档包内容。</EmptyState>;
+  }
+  return (
+    <section className="pnl pad" aria-label="交付归档包">
+      <b>交付归档包</b>
+      <div className="sub">终版交付件、签字页、外发登记和验收对照一次打包，交公司档案。</div>
+      <ul className="lst mt8" aria-label="归档包内容">
+        <li>终版交付件 {a.deliverables_signed} / {a.deliverables_total} 份已签署</li>
+        <li>签字页 {a.sign_proofs} 份（验收单、范围确认单等，只记哈希）</li>
+        <li>外发登记 {a.exports} 条</li>
+        <li>验收对照表</li>
+      </ul>
+      <div className="sub">不含：访谈纪要、客户原始资料、内部记录。</div>
+      <div className="sub" role="note">终版交付件含客户信息，公司能否留存、留存多久要与告知书承诺一致（Q9 待法务）；在此之前，归档包同样受保留期和删除约定管理。</div>
+    </section>
+  );
+}
 
 function SignProofs({ code, proofs, onDone }) {
   const [kind, setKind] = useState("acceptance");
@@ -141,7 +168,8 @@ function Pause({ p, onDone }) {
   );
 }
 
-export default function Closeout({ p, onChange }) {
+// tab 不传时（交付管理 › 异常处理）整页显示；收尾页按页签只显示一步
+export default function Closeout({ p, onChange, tab }) {
   const { user } = useAuth();
   const [list, setList] = useState(null);
   const [isManager, setIsManager] = useState(false);
@@ -186,6 +214,7 @@ export default function Closeout({ p, onChange }) {
       </section>
     );
   }
+  const show = (k) => !tab || tab === k;
   const rows = [
     ["未签署的交付件", list.unsigned.map((d) => delivName(d.code, d.title))],
     ["未关闭的确认卡", list.open_cards.map((c) => c.title)],
@@ -204,29 +233,54 @@ export default function Closeout({ p, onChange }) {
           ? <span className="chip c-r">已于 {list.terminated_on} {KIND_NAME[list.terminate_kind] || "终止"}</span>
           : <span className={`chip ${list.ready ? "c-g" : "c-a"}`}>{list.ready ? "可以结项" : "尚有未完成项"}</span>}
       </div>
-      <h3 className="doc-h3">验收对照</h3>
-      {rows.map(([label, items]) => (
-        <div key={label} className="sub">
-          <b style={{ color: items.length ? "var(--amber)" : "var(--ok)" }}>{label} {items.length}</b>
-          {items.length > 0 && <ul className="lst">{items.map((t) => <li key={t}>{t}</li>)}</ul>}
-        </div>
-      ))}
-      {(list.acceptance_items || []).length > 0 && (
-        <Acceptance code={p.code} items={list.acceptance_items} unchecked={list.acceptance_unchecked || 0}
-          canTick={isManager} onDone={load} />
+      {tab && <ClosingDeletion code={p.code} isManager={isManager} />}{/* 收尾顺序条在页签之上，四页共用 */}
+      {tab && (
+        <nav className="tabs" aria-label="收尾页签">
+          {CLOSE_TABS.map(([k, n]) => <Link key={k} to={{ search: `?tab=${k}` }} className={k === tab ? "on" : undefined}
+            aria-current={k === tab ? "page" : undefined}>{n}</Link>)}
+        </nav>
       )}
-      <ClientFileBench code={p.code} kind="acceptance" title="验收单" onExport={() => api.acceptanceExport(p.code)} />
-      <h3 className="doc-h3">复盘与沉淀</h3>
-      {list.retro
-        ? <Retro code={p.code} retro={list.retro} summary={list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />
-        : <div className="sub">验收后进入复盘；复盘排在归档、数据处置之前（去标识候选要先从项目资料里取）。</div>}
-      <h3 className="doc-h3">归档</h3>
-      <div className="sub">验收单与数据处置确认书的客户签收件都登记后，项目自动归档。</div>
-      {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
-      <h3 className="doc-h3">数据处置</h3>
-      <ClientFileBench code={p.code} kind="disposal" title="数据处置确认书" onExport={() => api.disposalExport(p.code)} />
-      <ClosingDeletion code={p.code} isManager={isManager} />
-      {isManager && !list.terminated_on && step === 0 && (
+      {show("accept") && (
+        <>
+          <h3 className="doc-h3">验收对照</h3>
+          {rows.map(([label, items]) => (
+            <div key={label} className="sub">
+              <b style={{ color: items.length ? "var(--amber)" : "var(--ok)" }}>{label} {items.length}</b>
+              {items.length > 0 && <ul className="lst">{items.map((t) => <li key={t}>{t}</li>)}</ul>}
+            </div>
+          ))}
+          {(list.acceptance_items || []).length > 0 ? (
+            <Acceptance code={p.code} items={list.acceptance_items} unchecked={list.acceptance_unchecked || 0}
+              canTick={isManager} onDone={load} />
+          ) : tab && <EmptyState title="要点卡里还没有验收标准">立项要点卡写明验收标准后，这里逐条对照。</EmptyState>}
+          <ClientFileBench code={p.code} kind="acceptance" title="验收单" onExport={() => api.acceptanceExport(p.code)} />
+        </>
+      )}
+      {show("retro") && (
+        <>
+          <h3 className="doc-h3">复盘与沉淀</h3>
+          {tab && <CloseRetro code={p.code} summary={list.retro_summary} revisit={list.revisit} onDone={load} />}
+          {list.retro
+            ? <Retro code={p.code} retro={list.retro} summary={list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />
+            : <div className="sub">验收后进入复盘；复盘排在归档、数据处置之前（去标识候选要先从项目资料里取）。</div>}
+        </>
+      )}
+      {show("archive") && (
+        <>
+          <h3 className="doc-h3">归档</h3>
+          {tab && <Archive a={list.archive} />}
+          <div className="sub">验收单与数据处置确认书的客户签收件都登记后，项目自动归档。</div>
+          {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
+        </>
+      )}
+      {show("dispose") && (
+        <>
+          <h3 className="doc-h3">数据处置</h3>
+          <ClientFileBench code={p.code} kind="disposal" title="数据处置确认书" onExport={() => api.disposalExport(p.code)} />
+          {!tab && <ClosingDeletion code={p.code} isManager={isManager} />}
+        </>
+      )}
+      {show("dispose") && isManager && !list.terminated_on && step === 0 && (
         <div id="exc-pause" className="col g6">{/* #1175 D15：异常处理页顶“发起暂停 / 中止”定位到这里 */}
           <Pause p={p} onDone={() => { load(); onChange?.(); }} />
           <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>
