@@ -90,7 +90,7 @@ test("五期 A75 需求页待办接 A73：待项目经理确认的变更单、�
   const req = segTodos(all, "requirements");
   assert.deepEqual(req.map((t) => [t.card_type, t.title]), [["变更单", "加做一次复测"], ["签署人退回", "D4 第 2 章结论太满"]]);
   assert.equal(req[0].target, "/project/BANK-A/change");   // 需求页已删（issue 924）：变更单在 交付管理 › 变更 办
-  assert.equal(req[1].target, "/project/BANK-A/deliverables/D4");
+  assert.equal(req[1].target, "/project/BANK-A/n3-report?tab=wb");   // #1236：交付件工作台在所属工序页
   assert.deepEqual(["input", "requirements", "analysis", "output"].map((s) => segTodos(all, s).length), [0, 2, 1, 1]);
 });
 

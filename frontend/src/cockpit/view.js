@@ -1,6 +1,7 @@
 // 驾驶舱视图计算（四期 A37，docs/交付链输入输出方案.md 8.1）：驾驶舱待办、关口与各页计数。
 // 六期 去老代码⑥（issue 924）：四期交付链左栏（环节、状态点、进度环、全景高亮）已由 A127 工序树取代，相应计算已删。
 // 只用 GET /api/projects/{code} 与 .../panorama 已有字段，纯函数，便于 node --test。
+import { delivSeg } from "./navTree.js";
 
 const pendingCust = (c) => c.status === "proposed" || c.status === "pending_pm";
 const pendingOrder = (o) => o.status === "draft" || o.status === "agreement";   // A73 变更单：待项目经理确认 / 待补充协议
@@ -24,7 +25,7 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, tasks, code, base
   for (const r of (revs?.items || []).filter((x) => x.open)) {
     out.push({ id: `rev:${r.ref}`, seg: "requirements", type: "revision", card_type: r.route_name || "修订指令",
       title: [r.deliverable, r.text].filter(Boolean).join(" "), lane: "consultant", impact: 0,
-      target: r.deliverable ? `${base}/deliverables/${r.deliverable}` : `${base}/change` });
+      target: r.deliverable ? `${base}/${delivSeg(r.deliverable)}` : `${base}/change` });
   }
   if (desk) {
     const rows = [...(desk.groups || []).flatMap((g) => g.items.map((x) => [g, x])), ...(desk.other || []).map((x) => [null, x])];

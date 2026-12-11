@@ -12,6 +12,7 @@ import KbLine from "../components/KbLine.jsx";
 import { projectTally } from "../tasks/view.js";
 import { cockpitTodos, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 import { EmptyState } from "../components/kit.jsx";
+import { delivTo } from "../cockpit/navTree.js";
 
 // 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
 // ① 顶部一行（进度环只留左栏项目卡，五期 A51）：第 N 周 · 阶段、过关口还差几件、按期 / 预警；② 关口进度线（按产品配置，点关口跳对应页）；
@@ -21,7 +22,7 @@ import { EmptyState } from "../components/kit.jsx";
 const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-a"], cust: ["定制项", "c-a"], judge: ["判断", "c-a"], change: ["变更单", "c-a"], revision: ["修订指令", "c-a"] };
 
 // 点关口跳哪一页：有交付件的跳该关口第一份交付件，否则回输入页
-const gateTo = (base, g) => (g.outputs[0] ? `${base}/deliverables/${g.outputs[0]}` : `${base}/n2-prep`);
+const gateTo = (code, base, g) => (g.outputs[0] ? delivTo(code, g.outputs[0]) : `${base}/n2-prep`);
 
 
 // 六期项目首页（docs/项目交付整体框架.md 第三节，示意 design/screens/35 ①）：工序条每个关口下挂本关口交付件的节点点，
@@ -141,7 +142,7 @@ export default function Overview({ code, focus }) {
       <section className="pnl pad" aria-label="工序条">
         <div className="proc" style={{ "--n": gl.length }}>
           {gl.map((g) => (
-            <Link key={g.id} to={gateTo(base, g)} className="seg" data-state={g.state || "todo"} aria-current={g.state === "cur" ? "step" : undefined}>
+            <Link key={g.id} to={gateTo(code, base, g)} className="seg" data-state={g.state || "todo"} aria-current={g.state === "cur" ? "step" : undefined}>
               <b>{g.name}</b>
               <span className="pds">
                 {nodesOf(pano, g.id).map((n) => <i key={n.id} className="pd" title={n.title} data-st={dotState(g, n)} />)}

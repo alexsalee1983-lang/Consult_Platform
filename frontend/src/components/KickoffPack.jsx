@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import { PageHeader, StatusChip } from "./kit.jsx";
+import { delivTo } from "../cockpit/navTree.js";
 
 const MISSING = "待补";
 const FORMAT = { pptx: "PPT", docx: "Word", xlsx: "Excel" };
@@ -28,7 +29,7 @@ export default function KickoffPack({ code }) {
   };
   const { doubts = [], golden = [], gates = [] } = d.rail || {};
   const failed = gates.filter((g) => !g.ok);
-  const d1 = `/project/${encodeURIComponent(code)}/deliverables/D1`;
+  const d1 = delivTo(code, "D1");
 
   return (
     <div className="desk">

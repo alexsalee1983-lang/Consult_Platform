@@ -7,6 +7,7 @@ import { delivName } from "../delivNames.js";
 import { Loading } from "./common.jsx";
 import { EmptyState, PageHeader, StatusChip } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
+import { delivTo } from "../cockpit/navTree.js";
 
 export const SLIDES = {
   "n3-slides": {
@@ -26,7 +27,7 @@ export const SLIDES = {
   },
 };
 
-const deliv = (code, d) => `/project/${encodeURIComponent(code)}/deliverables/${d}`;
+const deliv = delivTo;   // #1236：交付件工作台在所属工序页
 
 export default function SlidesPage({ code, seg }) {
   const c = SLIDES[seg];

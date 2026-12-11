@@ -279,8 +279,7 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   expect(manage.map((a) => a.textContent)).toEqual(["交付管理", "交付设置"]);
   expect(manage[0].classList.contains("on")).toBe(true);                    // 交付件工作台算在“交付管理”
   expect(rail.querySelector('[aria-label="灯例"]')).toBeNull();
-  expect(c.textContent).toContain("BANK-A / 交付管理 › 交付件");
-  expect(c.textContent).not.toContain("交付件 / D1");
+  expect(c.querySelector('nav[aria-label="面包屑"]')).toBeNull();          // #1236：独立交付件页下线，不再有交付件面包屑
   expect(c.textContent).toContain("交付件页");
   await act(async () => rail.querySelector('a[href="/project/BANK-A/n2-run"]').click());
   expect(c.textContent).toContain("现场页");
@@ -290,7 +289,7 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
 test("输出页：列出交付件，每条有“⌖ 驾驶舱”回到对应节点", async () => {
   stub.project = async () => PROJECT;
   const c = await render(<OutputPage code="BANK-A" />);
-  expect(c.querySelector('a[href="/project/BANK-A/deliverables/D1"]')?.textContent).toContain("现状差距分析");
+  expect(c.querySelector('a[href="/project/BANK-A/n1-mat?d=D1"]')?.textContent).toContain("现状差距分析");
   expect(c.querySelector('a[href="/project/BANK-A?focus=deliv%3AD1"]')?.textContent).toBe("⌖ 驾驶舱");
 });
 
@@ -434,7 +433,7 @@ test("提交送签后提示等项目经理签署，并给下一份未起草的�
   const box = c.querySelector('[aria-label="提交后下一步"]');
   expect(box.textContent).toContain("已提交，等项目经理签署");
   const links = [...box.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-  expect(links).toEqual([["接着写 D5 整改建议", "/project/BANK-A/deliverables/D5"], ["回驾驶舱", "/project/BANK-A"]]);
+  expect(links).toEqual([["接着写 D5 整改建议", "/project/BANK-A/n4-plan?d=D5"], ["回驾驶舱", "/project/BANK-A"]]);
 });
 
 test("D3 批量签：只能勾选门禁 0 问题的，签后逐份回报", async () => {
@@ -992,7 +991,7 @@ test("输入页分层竖排：流程条含 D2 关口；合同已完成只看摘�
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const flow = c.querySelector('nav[aria-label="输入分层"]');
   expect([...flow.querySelectorAll("b")].map((b) => b.textContent)).toEqual(["合同", "调研包", "场前回收", "现场访谈"]);
-  expect(flow.querySelector('a[href="/project/BANK-A/deliverables/D2"]')).toBeTruthy();
+  expect(flow.querySelector('a[href="/project/BANK-A/n2-prep?d=D2"]')).toBeTruthy();
   const st = [...c.querySelectorAll("section.in-stage")];
   expect(st.map((x) => x.getAttribute("aria-label"))).toEqual(["第 1 层 · 合同", "第 2 层 · 场前回收", "第 3 层 · 现场访谈"]);
   expect(st[1].textContent).toContain("先完成第 1 层");
@@ -1001,7 +1000,7 @@ test("输入页分层竖排：流程条含 D2 关口；合同已完成只看摘�
   expect(st[1].textContent).not.toContain("值守访谈");
   expect(st[2].textContent).not.toContain("值守访谈");   // 六期 #1147：纪要与观察的补录搬到 现场访谈 › 回收
   expect(st[2].querySelector('a[href="/project/BANK-A/n2-back?tab=obs"]')).toBeTruthy();
-  expect(st[2].querySelector('a[href="/project/BANK-A/survey"]')).toBeTruthy();
+  expect(st[2].querySelector('a[href="/project/BANK-A/n2-run"]')).toBeTruthy();
   expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
   expect(st[0].querySelector('a[href="/project/BANK-A/n1-meet"]').textContent).toContain("待澄清 1 项");
   // 六期 #1147：要点卡与授权台账的维护处搬到 立项 › 合同，这里只看摘要并链过去
@@ -1038,28 +1037,6 @@ test("六期 A100 交付件逐条、培训标项目管理任务、存疑与初�
   expect(c.querySelector('[aria-label="存疑"]').textContent).toContain("存疑 1 处");
   expect(c.textContent).toContain("初版主计划已按 12 周");
   expect(c.querySelector('[aria-label="初版主计划"]').textContent).toContain("2027-02-01");
-});
-
-// 六期 #919（#910 A8、v4 P06）：交付件面包屑逐段可点；从任务卡进入时加“我的任务 / 签署与确认”前缀和“回到我的任务”，签完回任务
-const CRUMB = (path) => render(<Routes><Route path="/project/:code" element={<ProjectLayout />}>
-  <Route path="deliverables/:dcode" element={<p>交付件页</p>} /></Route></Routes>, path);
-
-test("六期 我的项目去确认块：交付件面包屑每段都能点", async () => {
-  stub.members = async () => [];
-  const c = await CRUMB("/project/BANK-A/deliverables/D1");
-  const bc = c.querySelector('nav[aria-label="面包屑"]');
-  expect([...bc.querySelectorAll("a")].map((a) => a.getAttribute("href")))
-    .toEqual(["/project/BANK-A", "/project/BANK-A/docs", "/project/BANK-A/deliverables/D1"]);
-  expect(bc.textContent).toBe("BANK-A / 交付管理 › 交付件 / 启动包");   // 六期 A127：交付件算交付管理，不显示 D1
-});
-
-test("六期 我的项目去确认块：从任务卡进入交付件，面包屑带“我的任务 / 签署与确认”", async () => {
-  stub.members = async () => [];
-  const c = await CRUMB("/project/BANK-A/deliverables/D1?from=tasks");
-  const bc = c.querySelector('nav[aria-label="面包屑"]');
-  expect(bc.textContent).toBe("我的任务 / 签署与确认 / BANK-A / 交付管理 › 交付件 / 启动包");
-  expect([...bc.querySelectorAll("a")].map((a) => a.getAttribute("href")))
-    .toEqual(["/my-tasks", "/my-tasks", "/project/BANK-A", "/project/BANK-A/docs", "/project/BANK-A/deliverables/D1?from=tasks"]);
 });
 
 test("六期 我的项目去确认块：从任务卡进入交付件有“回到我的任务”，签署后回到我的任务", async () => {

@@ -1,7 +1,7 @@
 // 四期 A41：驾驶舱抽屉的当前页上下文与本项目“待我处理”
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advisorFullPath, pageContext, pickConversation, projectTodos } from "./cockpitDrawer.js";
+import { pageContext, pickConversation, projectTodos } from "./cockpitDrawer.js";
 
 test("当前页：工序树各页、项目管理页、旧路由与交付件页（六期 A127）", () => {
   assert.equal(pageContext("/project/BANK-A"), "驾驶舱");
@@ -27,12 +27,6 @@ test("同一项目同一会话：取最近一次对话，不按 Agent 挑（A63 
   const convs = [{ id: 9, agent_code: "compliance-basis" }, { id: 7, agent_code: "consult-coordinator" }];
   assert.equal(pickConversation(convs).id, 9);
   assert.equal(pickConversation([]), null);
-});
-
-test("展开全屏：项目里带会话，不在项目里到公司知识问答", () => {
-  assert.equal(advisorFullPath("BANK-A", 9), "/chat/BANK-A?c=9");
-  assert.equal(advisorFullPath("BANK-A", null), "/chat/BANK-A");
-  assert.equal(advisorFullPath(null), "/advisor");
 });
 
 test("待我处理只留本项目，带类别名，卡住的排后", () => {

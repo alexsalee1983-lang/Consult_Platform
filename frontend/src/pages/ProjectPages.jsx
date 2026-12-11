@@ -2,7 +2,7 @@
 // 竖向交付链、八份交付件、调研助手、设置，取代 A25② 的横向五导航；各页复用已有面板组件。
 // 条目上的“⌖ 全景”回全景并带 focus（节点 id 与 GET .../panorama 一致）。调研助手全屏单开（现场用），交付件页挂在“输出”下。
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { Link, Outlet, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Outlet, useLocation, useParams, useSearchParams } from "react-router";
 import { api, DELIV_STATUS } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
@@ -22,7 +22,7 @@ import Tradeoffs from "../components/Tradeoffs.jsx";
 import { canPersist } from "../survey/draft.js";
 import { blockedReason, can } from "../allowed.js";
 import { inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
-import { stepName } from "../cockpit/navTree.js";
+import { delivTo, stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
@@ -32,35 +32,10 @@ export function LocateLink({ code, node }) {
   return <Link className="locate" to={`${base(code)}?focus=${encodeURIComponent(node)}`} title="回驾驶舱并高亮这个节点">⌖ 驾驶舱</Link>;
 }
 
-// 六期 #919（#910 A8、v4 P06）：交付件面包屑逐段可点；从任务卡进来（?from=tasks）前面加“我的任务 / 签署与确认”
-function DelivCrumb({ code, dcode }) {
-  const [params] = useSearchParams();
-  const fromTasks = params.get("from") === "tasks";
-  const here = `${base(code)}/deliverables/${dcode}${fromTasks ? "?from=tasks" : ""}`;
-  // 六期 A157（CS19）：上一份 / 下一份按项目里交付件的顺序；取不到只是少两个链接，不影响页面（可忽略）
-  const [list, setList] = useState([]);
-  useEffect(() => {
-    let live = true;
-    api.project(code).then((p) => live && setList(p.deliverables.filter((d) => !d.dropped).map((d) => d.code))).catch(() => {});
-    return () => { live = false; };
-  }, [code]);
-  const cur = decodeURIComponent(dcode), i = list.indexOf(cur);
-  const to = (c) => `${base(code)}/deliverables/${encodeURIComponent(c)}`;
-  return (
-    <nav className="sub" aria-label="面包屑">
-      {fromTasks && <><Link to="/my-tasks">我的任务</Link> / <Link to="/my-tasks">签署与确认</Link> / </>}
-      <Link to={base(code)}>{code}</Link> / <Link to={`${base(code)}/docs`}>交付管理 › 交付件</Link> / <Link to={here}>{delivName(decodeURIComponent(dcode))}</Link>
-      {i > 0 && <> · <Link to={to(list[i - 1])}>上一份</Link></>}
-      {i >= 0 && i < list.length - 1 && <> · <Link to={to(list[i + 1])}>下一份</Link></>}
-    </nav>
-  );
-}
-
-// 页面（项目栏在左栏里，五期 A51）；交付件页（/deliverables/Dx）面包屑显示 项目 / 交付管理 › 交付件 / 中文名（六期 A127；示意 54 v4 不显示内部编号）
+// 页面（项目栏在左栏里，五期 A51）；交付件工作台挂在所属工序页（#1236 独立交付件页下线）
 export function ProjectLayout() {
   const { code } = useParams();
   const { pathname } = useLocation();
-  const dcode = pathname.match(/\/deliverables\/([^/]+)/)?.[1];
   // 负责人 11-28：立项后第一件事是配人。项目经理进项目时若项目里只有他一人，各页顶部都提示（谁立的项都一样）
   const { user } = useAuth();
   const [alone, setAlone] = useState(false);
@@ -80,7 +55,6 @@ export function ProjectLayout() {
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
         </div>
       )}
-      {dcode && <DelivCrumb code={code} dcode={dcode} />}
       <Outlet />
     </div>
   );
@@ -184,7 +158,7 @@ export function InputPage({ code }) {
   const card = intake?.card;
   const folded = c.st === "done" && card;
   const clarify = Object.values(card?.fields || {}).filter((f) => f.state === "clarify").length;
-  const d2Link = `${base(p.code)}/deliverables/D2`;
+  const d2Link = delivTo(p.code, "D2");
   const needD2 = gate.st !== "done" && (
     <div className="note-amber" role="status">先发布调研包{d2?.error ? `：${d2.error}` : ""}。<Link to={d2Link}>去调研包</Link></div>
   );
@@ -260,7 +234,7 @@ export function InputPage({ code }) {
             <li><b>回传</b><span className="sub">现场答卷进答案池</span></li>
           </ol>
           <div className="sb">
-            <Link className="btnp lnkb" to={`${base(p.code)}/survey`}>打开调研助手 ⤢</Link>
+            <Link className="btnp lnkb" to={`${base(p.code)}/n2-run`}>去 现场访谈 › 现场</Link>
             <LocateLink code={p.code} node="client:evidence" />
           </div>
         </div>
@@ -383,7 +357,7 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
                   return (
                     <li key={d.code}>
                       <div className="sb">
-                        <Link to={`${base(p.code)}/deliverables/${d.code}`} style={{ color: "var(--tx)", textDecoration: "none" }}>
+                        <Link to={delivTo(p.code, d.code)} style={{ color: "var(--tx)", textDecoration: "none" }}>
                           {delivName(d.code, d.title)}
                           {d.signed && <span className="sub" style={{ marginLeft: 8 }}>只读查看</span>}
                         </Link>
@@ -429,31 +403,25 @@ export function ClosePage({ code }) {
   );
 }
 
-// 调研助手全屏：不带侧栏和项目导航，现场用
-export function SurveyFull({ code }) {
-  const { p, error, load } = useProject(code);
-  const navigate = useNavigate();
-  const location = useLocation();
-  // 六期 A157（CS20）：从访谈计划、交付件进来的回到来源页；直接打开（没有应用内历史）才回现场访谈页
-  const back = (e) => { if (location.key !== "default") { e.preventDefault(); navigate(-1); } };
-  if (!p) return <div className="full"><ProjectLoading code={code} error={error} onRetry={load} /></div>;
-  return (
-    <div className="full">
-      <div className="sb"><Link className="sub" to={`${base(p.code)}/n2-run`} onClick={back}>← 返回 {p.code} · 现场访谈 › 现场</Link><span className="cap">{p.service}</span></div>
-      <Survey code={p.code} tier={p.tier} />
-    </div>
-  );
-}
-
-// 六期 A130：现场访谈 › 现场——调研助手入口（全屏，现场用）+ 驻场日报（驻场期间替代周报）
+// 六期 A130：现场访谈 › 现场——访谈（调研助手）+ 驻场日报（驻场期间替代周报）。
+// #1236：调研助手全屏页 /survey 下线，并入本页“访谈”页签（示意 54 v4 现场一页分页签）
+const RUN_TABS = [["rec", "访谈"], ["daily", "驻场日报"]];
 export function OnsiteRunPage({ code }) {
   const { p, error, load } = useProject(code);
+  const [params, setParams] = useSearchParams();
+  const tab = RUN_TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "rec";
+  const onTab = (k) => setParams((cur) => { const n = new URLSearchParams(cur); n.set("tab", k); return n; }, { replace: true });
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   return (
     <>
       {head(p, stepName("n2-run", p.depth))}
-      <div className="pnl pad mb12" role="note">现场访谈与观察用 <Link to={`${base(p.code)}/survey`}>调研助手 ⤢</Link>（全屏，现场用）。</div>
-      <OnsiteDaily code={p.code} base={base(p.code)} />
+      <div className="tabs" role="tablist" aria-label="现场页签">
+        {RUN_TABS.map(([k, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => onTab(k)}>{n}</button>
+        ))}
+      </div>
+      {tab === "rec" && <Survey code={p.code} tier={p.tier} />}
+      {tab === "daily" && <OnsiteDaily code={p.code} base={base(p.code)} />}
     </>
   );
 }
@@ -470,7 +438,6 @@ export function StepPending({ code }) {
       {head(p, name)}
       <div className="pnl pad" role="status" aria-label="待上线">
         本页随六期后续工作项上线。
-        {seg === "n2-run" && <> 现场访谈先用 <Link to={`${base(p.code)}/survey`}>调研助手 ⤢</Link>。</>}
       </div>
     </>
   );
