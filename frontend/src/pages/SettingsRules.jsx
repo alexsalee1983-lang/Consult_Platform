@@ -47,7 +47,7 @@ function ApprovalCards({ me, focus, onDone }) {
     setMsg("");
     try {
       await api.decideApproval(id, approve);
-      setMsg(`审批卡 #${id} ${approve ? "已批准，新版本生效" : "已驳回，旧值继续生效"}`);
+      setMsg(approve ? "已批准，新版本生效" : "已驳回，旧值继续生效");
       await load();
       onDone();
     } catch (e) {
@@ -69,7 +69,7 @@ function ApprovalCards({ me, focus, onDone }) {
             <li key={c.id} className="sb" aria-current={String(c.id) === focus ? "true" : undefined}
               style={String(c.id) === focus ? { borderLeft: "3px solid var(--amber)" } : undefined}>
               <div className="row g6">
-                <b>{c.title} #{c.id}</b>
+                <b>{c.title}</b>
                 <StatusChip tone={c.kind === "rules" ? "info" : "warn"}>{c.kind === "rules" ? "规则与阈值" : "运行层"}</StatusChip>
                 {c.eval_gate && <StatusChip tone={c.eval_gate === "passed" ? "ok" : "warn"}>回归评测{GATE[c.eval_gate] || c.eval_gate}</StatusChip>}
               </div>
@@ -133,7 +133,7 @@ function Products() {
         </tbody>
       </table>
       </div>
-      <div className="sub mt8">就绪：产品就绪自检通过项 / 总项（必需项缺了会静默降级，建议项是运行层配置），点开看缺什么；命令行 product-check 同一份结果。</div>
+      <div className="sub mt8">就绪：产品就绪自检通过项 / 总项（必需项缺了会静默降级，建议项是运行层配置），点开看缺什么。</div>
       <div className="sub mt8">产品级流程模板（工序、会议、章节、内部评审链）随产品配置版本，立项时按产品带入，项目里只改与默认不同的项。</div>
       {meta && <div className="row g6 wrap mt8">
         {(meta.industries || []).map((i) => <span key={i} className="chip">{i}</span>)}</div>}
@@ -338,7 +338,7 @@ export default function SettingsRules() {
   const kb = view && (
     <>
       <section className="pnl pad" aria-label="规则项">
-        <div className="sub">文件 knowledge/controls/health_rules_v1.yaml；改值须写理由、升版本、负责人审批，批准前旧值继续生效</div>
+        <div className="sub">改值须写理由、升版本、负责人审批，批准前旧值继续生效</div>
         <div className="tbl-wrap">
         <table className="tbl">
           <thead><tr><th>名称</th><th>现值</th><th>文件值</th><th>版本</th>{propose && <th>改为</th>}</tr></thead>
@@ -382,7 +382,7 @@ export default function SettingsRules() {
           <ul className="lst">
             {view.pending.map((p) => (
               <li key={p.id} className="sb"><Changes items={p.items} />
-                <span className="sub">#{p.id} · {p.requested_by} · 理由：{p.reason}</span></li>
+                <span className="sub">{p.requested_by} · 理由：{p.reason}</span></li>
             ))}
           </ul>
         </section>

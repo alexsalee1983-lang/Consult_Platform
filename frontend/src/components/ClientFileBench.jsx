@@ -65,7 +65,6 @@ export default function ClientFileBench({ code, kind, title, fileRef = "", onExp
       <div className="row g14 wrap">
         <b>{title}</b>
         <span className="chip c-n mono">{last ? `v${last.version}` : "未导出"}</span>
-        <span className="chip c-c">统一工作台</span>
         {last && <span className="sub">最近导出 {last.at.slice(0, 16).replace("T", " ")} · {last.actor} · 哈希 {last.sha256.slice(0, 8)}</span>}
         <span className="f1" />
         {onEdit && <button type="button" className="btn sm" disabled={off} onClick={onEdit}>{editLabel}</button>}
