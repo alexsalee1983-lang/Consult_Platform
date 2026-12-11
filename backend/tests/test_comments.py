@@ -147,3 +147,35 @@ def test_non_member_gets_404(proj):
     with logged_in_client(app, create_user(("consultant",), {})) as other:
         assert other.get(f"{_base(code)}/comments").status_code == 404
         assert other.post(f"{_base(code)}/comments/C1", json={"decision": "adopt"}).status_code == 404
+
+
+def test_client_partial_adopt_needs_note_and_goes_into_revision(proj):
+    """六期 issue 1231（54-v4 MD.cmt）：客户批注逐条采纳 / 部分采纳 / 不采纳；部分采纳须写采纳哪部分，进修订清单。"""
+    from app.project import revise
+    code, c = proj
+    cl = [i for i in _items(c, code) if i["source"] == "client"]
+    url = f"{_base(code)}/comments/{cl[0]['key']}"
+    r = c.post(url, json={"decision": "partial"})
+    assert r.status_code == 422 and "部分采纳" in r.text
+    r = c.post(url, json={"decision": "partial", "reason": "只写交接要点，不改班次"})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "partial" and r.json()["reason"] == "只写交接要点，不改班次"
+    with SessionLocal() as db:
+        card = db.get(Confirmation, int(cl[0]["key"][1:]))
+        assert card.status == "resolved" and card.choice == confirmations.FEEDBACK_PARTIAL
+        p = db.scalar(select(Project).where(Project.code == code))
+        d = dsvc.require_deliverable(db, p, "D4")
+        assert card.id in [x.id for x in revise.pending_feedback(db, p, d)]
+        plan = revise._plan(db, d, True, [card])
+        assert any("部分采纳" in t and "只写交接要点" in t for t in plan[1])
+        f = db.scalar(select(RevisionFeature).where(RevisionFeature.project_id == card.project_id,
+                                                    RevisionFeature.source == "comment"))
+        assert f is not None and f.kind == "client_partial"
+    # 部分采纳只给客户批注：评审意见只能采纳或不采纳
+    rv = [i for i in _items(c, code) if i["source"] == "review"]
+    assert c.post(f"{_base(code)}/comments/{rv[0]['key']}", json={"decision": "partial", "reason": "x"}).status_code == 422
+
+
+def test_client_card_options_include_partial():
+    assert [o["key"] for o in confirmations.FEEDBACK_OPTIONS] == ["A", "C", "B"]
+    assert any(o["text"].startswith("部分采纳") for o in confirmations.FEEDBACK_OPTIONS)
