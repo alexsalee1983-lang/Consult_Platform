@@ -503,12 +503,11 @@ def _overdue_items(db: Session, now: datetime, cut: datetime) -> list[dict]:
 
     from ..kb.expert_ux import assignee_map
 
-    names = {u.username: u.display_name or u.username for u in db.scalars(select(User))}
     pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
     late = db.scalars(select(KbVersion).where(KbVersion.status == "in_review", KbVersion.submitted_at <= cut)
                       .options(selectinload(KbVersion.item), selectinload(KbVersion.reviews))
                       .order_by(KbVersion.submitted_at).limit(OVERDUE_ROWS)).all()   # 只取最老的一批，不整表算全组队列
-    assigned = assignee_map(db) if late else {}
+    assigned = _once(db, "assigned", lambda: assignee_map(db)) if late else {}   # 与知识专家待审路由共用一次派单结果
     rows = []
     for v in late:
         done = {r.review_role for r in v.reviews if r.decision == "approve"}
@@ -517,7 +516,7 @@ def _overdue_items(db: Session, now: datetime, cut: datetime) -> list[dict]:
                 who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
                 kind = _content_kind(v) if role == "content" else REVIEW_KIND[role]
                 rows.append({"kind": kind, "kind_name": KINDS.get(kind, kind), "title": f"{v.item.doc_id} v{v.version} {v.title}",
-                             "assignee": names.get(who, who), "days": (now - (gap_pool._aware(v.submitted_at) or now)).days})
+                             "assignee": who, "days": (now - (gap_pool._aware(v.submitted_at) or now)).days})
     admins = pools[KNOWLEDGE_ADMIN]
     for g in _confirm_queue(db):
         late = [i for i in g["items"] if (gap_pool._aware(i["opened_at"]) or now) <= cut]
@@ -525,8 +524,12 @@ def _overdue_items(db: Session, now: datetime, cut: datetime) -> list[dict]:
             first = min(gap_pool._aware(i["opened_at"]) or now for i in late)
             who = pick(min(i["id"] for i in g["items"]), set(), admins)
             rows.append({"kind": "source_confirm", "kind_name": KINDS["source_confirm"],
-                         "title": f"来源确认：{g['group']}（{len(late)} 条）", "assignee": names.get(who, who),
+                         "title": f"来源确认：{g['group']}（{len(late)} 条）", "assignee": who,
                          "days": (now - first).days})
+    users = {r["assignee"] for r in rows if r["assignee"]}
+    names = dict(db.execute(select(User.username, User.display_name).where(User.username.in_(users))).all()) if users else {}
+    for r in rows:                                     # 只查出现在明细里的人的显示名
+        r["assignee"] = names.get(r["assignee"]) or r["assignee"]
     return sorted(rows, key=lambda r: -r["days"])
 
 
