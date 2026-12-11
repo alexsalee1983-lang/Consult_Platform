@@ -194,7 +194,7 @@ test("工作项1150 D20：公司模板页签内嵌真实功能（版本列表、
   expect(c.textContent).toContain("待业务负责人审批");
 });
 
-test("#1199 #16 不露文件路径与命令行：知识规则页没有 yaml 路径，产品页没有 product-check", async () => {
+test("六期 1199 第16项：不露文件路径与命令行：知识规则页没有 yaml 路径，产品页没有 product-check", async () => {
   stub.settingsRules = vi.fn(async () => VIEW);
   stub.catalogProducts = vi.fn(async () => []);
   stub.approvals = vi.fn(async () => ({ cards: [] }));
