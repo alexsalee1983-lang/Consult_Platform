@@ -18,6 +18,15 @@ add_header Cross-Origin-Opener-Policy same-origin always;
 resolver 127.0.0.11 valid=10s ipv6=off;
 set $backend_upstream http://backend:8000;
 
+# 登录按来源限流（限流区 login_per_ip 定义在 http.conf / https.conf 的 http 层）。
+location = /api/auth/login {
+    limit_req zone=login_per_ip burst=20 nodelay;
+    proxy_pass $backend_upstream;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
 location /api/ {
     proxy_pass $backend_upstream;
     proxy_set_header Host $host;
