@@ -3,6 +3,7 @@ import CompanyTemplates from "../components/CompanyTemplates.jsx";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { Loading, LoadFail } from "../components/common.jsx";
 import { PageHeader, StatusChip, TONES } from "../components/kit.jsx";
 import { useKbMeta } from "../components/kb.jsx";
 import { REASON_MAX, canDecide } from "../runtimeConfig.js";
@@ -47,7 +48,7 @@ function ApprovalCards({ me, focus, onDone }) {
     setMsg("");
     try {
       await api.decideApproval(id, approve);
-      setMsg(`审批卡 #${id} ${approve ? "已批准，新版本生效" : "已驳回，旧值继续生效"}`);
+      setMsg(approve ? "已批准，新版本生效" : "已驳回，旧值继续生效");
       await load();
       onDone();
     } catch (e) {
@@ -69,7 +70,7 @@ function ApprovalCards({ me, focus, onDone }) {
             <li key={c.id} className="sb" aria-current={String(c.id) === focus ? "true" : undefined}
               style={String(c.id) === focus ? { borderLeft: "3px solid var(--amber)" } : undefined}>
               <div className="row g6">
-                <b>{c.title} #{c.id}</b>
+                <b>{c.title}</b>
                 <StatusChip tone={c.kind === "rules" ? "info" : "warn"}>{c.kind === "rules" ? "规则与阈值" : "运行层"}</StatusChip>
                 {c.eval_gate && <StatusChip tone={c.eval_gate === "passed" ? "ok" : "warn"}>回归评测{GATE[c.eval_gate] || c.eval_gate}</StatusChip>}
               </div>
@@ -103,8 +104,11 @@ function Products() {
   const meta = useKbMeta();
   const [products, setProducts] = useState(null);
   const [open, setOpen] = useState(null);
-  useEffect(() => { api.catalogProducts().then(setProducts).catch(() => setProducts([])); }, []);
-  if (!products) return null;
+  const [bad, setBad] = useState(false);
+  const loadProducts = useCallback(() => { setBad(false); api.catalogProducts().then(setProducts).catch(() => setBad(true)); }, []);
+  useEffect(loadProducts, [loadProducts]);
+  if (bad) return <LoadFail what="产品与模块配置" onRetry={loadProducts} />;
+  if (!products) return <Loading />;
   return (
     <section className="pnl pad" aria-label="产品与模块配置">
       <div className="tbl-wrap">
@@ -133,7 +137,7 @@ function Products() {
         </tbody>
       </table>
       </div>
-      <div className="sub mt8">就绪：产品就绪自检通过项 / 总项（必需项缺了会静默降级，建议项是运行层配置），点开看缺什么；命令行 product-check 同一份结果。</div>
+      <div className="sub mt8">就绪：产品就绪自检通过项 / 总项（必需项缺了会静默降级，建议项是运行层配置），点开看缺什么。</div>
       <div className="sub mt8">产品级流程模板（工序、会议、章节、内部评审链）随产品配置版本，立项时按产品带入，项目里只改与默认不同的项。</div>
       {meta && <div className="row g6 wrap mt8">
         {(meta.industries || []).map((i) => <span key={i} className="chip">{i}</span>)}</div>}
@@ -294,9 +298,9 @@ export default function SettingsRules() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const load = useCallback(() => api.settingsRules().then(setView).catch((e) => {
+  const load = useCallback(() => api.settingsRules().then((v) => { setError(""); setView(v); }).catch((e) => {
     if (e.status === 403) setDenied(true);
-    else setError(e.message);
+    else setError(e.message || "failed");
   }), []);
   useEffect(() => { load(); }, [load]);
 
@@ -338,7 +342,7 @@ export default function SettingsRules() {
   const kb = view && (
     <>
       <section className="pnl pad" aria-label="规则项">
-        <div className="sub">文件 knowledge/controls/health_rules_v1.yaml；改值须写理由、升版本、负责人审批，批准前旧值继续生效</div>
+        <div className="sub">改值须写理由、升版本、负责人审批，批准前旧值继续生效</div>
         <div className="tbl-wrap">
         <table className="tbl">
           <thead><tr><th>名称</th><th>现值</th><th>文件值</th><th>版本</th>{propose && <th>改为</th>}</tr></thead>
@@ -382,7 +386,7 @@ export default function SettingsRules() {
           <ul className="lst">
             {view.pending.map((p) => (
               <li key={p.id} className="sb"><Changes items={p.items} />
-                <span className="sub">#{p.id} · {p.requested_by} · 理由：{p.reason}</span></li>
+                <span className="sub">{p.requested_by} · 理由：{p.reason}</span></li>
             ))}
           </ul>
         </section>
@@ -421,7 +425,10 @@ export default function SettingsRules() {
     </>
   );
 
-  const body = { prod: <Products />, dlv: <Delivery view={view} onDone={load} />, kb, tpl: <Template />, ver }[tab];
+  const pending = !view && !denied;
+  const body = pending
+    ? (error ? <LoadFail what="规则与阈值" onRetry={() => { setError(""); load(); }} /> : <Loading />)
+    : { prod: <Products />, dlv: <Delivery view={view} onDone={load} />, kb, tpl: <Template />, ver }[tab];
   return (
     <>
       <PageHeader cap="账户区 · 知识管理员、业务负责人、项目经理" title="规则与阈值"
@@ -429,7 +436,7 @@ export default function SettingsRules() {
         {view && <StatusChip tone="info">规则集 {view.version}</StatusChip>}
         {mode && <StatusChip tone={mode[1]}>{mode[0]}</StatusChip>}
       </PageHeader>
-      {error && <div className="err" role="alert">{error}</div>}
+      {error && view && <div className="err" role="alert">{error}</div>}
       {notice && <div className="note-amber" role="status">{notice}</div>}
       <div className="tabs mb12" role="tablist" aria-label="规则与阈值">
         {TABS.map(([k, label]) => (

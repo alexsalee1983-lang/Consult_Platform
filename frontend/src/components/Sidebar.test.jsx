@@ -115,3 +115,21 @@ test("A124 项目内图标条：当前页所在的“我的项目”组常亮，
   expect(c.querySelector(".logo").textContent).toContain("内部 · 安全咨询");
   expect(c.querySelector(".logo").textContent).not.toContain("ADVISORY");
 });
+
+// #1198（#1194 中-4、低-5）：质量事件角标取未关闭数；平台管理第二个页签左栏仍高亮
+test("1198 质量事件未关闭数角标，系统块页签保持高亮", async () => {
+  roles = ["consultant", "project_lead"];
+  stub.myTasks = async () => ({ tasks: [] });
+  stub.health = async () => ({ status: "ok", checks: {} });
+  const asked = [];
+  stub.qualityIncidents = async (status) => { asked.push(status); return { items: [{ id: 1, status: "open" }, { id: 2, status: "open" }] }; };
+  const c = await render(<Sidebar />, "/indicators");
+  expect(asked).toEqual(["open"]);
+  const q = [...c.querySelectorAll("nav a")].find((a) => a.textContent.startsWith("质量事件"));
+  expect(q.querySelector(".n").textContent).toBe("2");
+  act(() => root.unmount()); el.remove();
+  roles = ["sys_admin"];
+  const c2 = await render(<Sidebar />, "/admin/models");
+  const on = [...c2.querySelectorAll("nav a.on")].map((a) => a.textContent);
+  expect(on).toEqual(["平台管理"]);
+});

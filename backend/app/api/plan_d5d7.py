@@ -107,7 +107,7 @@ def review_current(code: str, db: Session = Depends(get_db), user: User = Depend
     m = review.current(db, p)
     return {"meeting": review.meeting_out(db, p, m) if m is not None else None,
             "table": {"head": review.TABLE_HEAD, "rows": review.table_rows(db, p, m)},
-            "gate": review.gate(db, p),
+            "gate": review.gate(db, p), "targets": review.targets(db, p),
             "can_confirm": m is not None and m.status == "open" and review.confirm_blocked(db, p, user) is None}
 
 
@@ -125,7 +125,8 @@ def review_opinion(code: str, body: OpinionIn, db: Session = Depends(get_db),
                    user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     try:
-        return review.item_out(review.add_opinion(db, user, p, body.text, body.target), p.tier == "strict")
+        item = review.add_opinion(db, user, p, body.text, body.target)
+        return review.item_out(item, p.tier == "strict", review.measure_titles(db, p))
     except review.ReviewError as e:
         _review(e)
 
@@ -136,7 +137,7 @@ def review_mark(code: str, iid: int, body: MarkIn, db: Session = Depends(get_db)
     p = project_for_member(db, code, user)
     try:
         item = review.mark(db, user, p, iid, body.result, body.value, body.start_month, body.months)
-        return review.item_out(item, p.tier == "strict")
+        return review.item_out(item, p.tier == "strict", review.measure_titles(db, p))
     except review.ReviewError as e:
         _review(e)
 

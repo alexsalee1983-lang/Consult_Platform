@@ -37,16 +37,18 @@ export default function ClientFileBench({ code, kind, title, fileRef = "", onExp
   const [last, setLast] = useState(null);
   const [res, setRes] = useState(null);          // { r, mode }
   const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [bad, setBad] = useState(false);          // 外发登记没取到：不能当成“未导出”
   const load = useCallback(() => {
     // loadLedger：非项目成员的页面（资料删除页的咨询业务负责人）改读自己有权看的外发登记
     Promise.resolve().then(() => (loadLedger ? loadLedger() : api.clientFiles(code)))
-      .then((b) => setLast(latestExport(b?.exports, kind, fileRef))).catch(() => {});
+      .then((b) => { setBad(false); setLast(latestExport(b?.exports, kind, fileRef)); }).catch(() => setBad(true));
   }, [code, kind, fileRef, loadLedger]);
   useEffect(load, [load]);
   const run = async (fn) => {
-    setMsg(""); setBusy(true);
-    try { await fn(); } catch (e) { setMsg(e.message || "操作失败"); } finally { setBusy(false); }
+    setMsg(""); setErr(""); setBusy(true);
+    try { await fn(); } catch (e) { setErr(e.message || "操作失败"); } finally { setBusy(false); }
   };
   const doExport = () => run(async () => {
     const r = await onExport();
@@ -64,8 +66,9 @@ export default function ClientFileBench({ code, kind, title, fileRef = "", onExp
     <div aria-label={`${title} 工作台`}>
       <div className="row g14 wrap">
         <b>{title}</b>
-        <span className="chip c-n mono">{last ? `v${last.version}` : "未导出"}</span>
-        <span className="chip c-c">统一工作台</span>
+        {bad
+          ? <span className="err" role="alert">外发登记没取到 <button type="button" className="btn sm" onClick={load}>重试</button></span>
+          : <span className="chip c-n mono">{last ? `v${last.version}` : "未导出"}</span>}
         {last && <span className="sub">最近导出 {last.at.slice(0, 16).replace("T", " ")} · {last.actor} · 哈希 {last.sha256.slice(0, 8)}</span>}
         <span className="f1" />
         {onEdit && <button type="button" className="btn sm" disabled={off} onClick={onEdit}>{editLabel}</button>}
@@ -81,6 +84,7 @@ export default function ClientFileBench({ code, kind, title, fileRef = "", onExp
         <button type="button" className="btn sm" disabled={off || !onExport} onClick={doExport}>{exportLabel}</button>
       </div>
       {msg && <div className="sub mt6" role="status">{msg}</div>}
+      {err && <div className="err mt6" role="alert">{err}</div>}
       {res && <Offline r={res.r} mode={res.mode} onAdopt={onAdopt && ((t) => { onAdopt(t); setRes(null); setMsg("已采用离线稿，审一下再导出"); })}
         onClose={() => setRes(null)} />}
     </div>

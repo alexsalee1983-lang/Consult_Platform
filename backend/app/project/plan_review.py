@@ -2,7 +2,8 @@
 
 不建表、不迁移：回流借用 A103 的 meetings / meeting_items（kind review，类别 R 评审意见），生命周期同 A103：
 建会 → 逐条录入评审意见 → 逐条处理 → 影响预览 → 项目经理确认 → 程序刷新。
-- 评审意见（R）：每条写明涉及（target）：方案或制度的章 D5-2 / D6-3 / D7-1、整件 D5 / D6 / D7，或路线图措施 RM:M-01。
+- 评审意见（R）：每条写明涉及（target）：方案或制度的章 D5-2 / D6-3 / D7-1、整件 D5 / D6 / D7，或路线图措施 RM:M-01；
+  这些只是内部键，界面按 targets() 下拉显示中文名，target_name 与校验提示不出现内部编号（#1197）。
   意见原文过机密级检测，是项目区内容，不进审计；严格档不回流原文（只记涉及与处理，原文留在客户现场）。
 - 处理三选一：accept 接受（章 / 整件 → 已写的章标“需更新”，顾问按意见改；路线图措施 → 写新的起始月与月数，程序重排）；
   change_order 转变更单候选（A73，项目经理在需求页处理）；rework Agent 回改待审（报告与汇报 Agent 按意见改该章，
@@ -39,6 +40,7 @@ from . import meetings as mt
 KIND = "review"
 CATEGORY = "R"
 CODES = ("D5", "D6", "D7")
+NAMES = {"D5": "目标方案", "D6": "制度包", "D7": "实施路线图"}   # 与前端 delivNames 一致
 RESULTS = {"accept": "接受", "change_order": "转变更单", "rework": "Agent 回改待审"}
 SOURCE = "方案评审回流"                       # 变更单来源（≤16 字）、需更新原因
 STRICT_TEXT = "（严格档不回流原文）"
@@ -81,12 +83,32 @@ def _measures(db: Session, project: Project) -> list[dict[str, Any]]:
     return [m for m in data.get("measures") or [] if isinstance(m, dict)]
 
 
-def target_name(target: str) -> str:
+def measure_titles(db: Session, project: Project) -> dict[str, str]:
+    return {str(x.get("id", "")): str(x.get("title") or "") for x in _measures(db, project)}
+
+
+def target_name(target: str, titles: dict[str, str] | None = None) -> str:
+    """涉及的中文名：界面与附件不出现内部编号（#1197）。"""
     if m := _MEASURE.match(target):
-        return f"D7 路线图 {m.group(1)}"
+        return f"路线图措施“{t}”" if (t := (titles or {}).get(m.group(1))) else "路线图措施"
     if m := _TARGET.match(target):
-        return f"{m.group(1)} 第 {m.group(2)} 章" if m.group(2) else f"{m.group(1)} 整件"
+        name = NAMES.get(m.group(1), "交付件")
+        return f"{name}第 {m.group(2)} 章" if m.group(2) else f"{name}整件"
     return target
+
+
+def targets(db: Session, project: Project) -> list[dict[str, str]]:
+    """“涉及”下拉选项：本项目已有的方案、制度、路线图整件与各章，再加路线图措施。value 是内部键，界面只显示 name。"""
+    out: list[dict[str, str]] = []
+    for c in CODES:
+        if (d := _deliverable(project, c)) is None:
+            continue
+        out.append({"value": c, "name": f"{NAMES[c]}整件", "group": NAMES[c]})
+        out += [{"value": f"{c}-{s.seq}", "name": f"{NAMES[c]}第 {s.seq} 章　{s.title}", "group": NAMES[c]}
+                for s in sorted(d.sections, key=lambda x: x.seq)]
+    out += [{"value": f"RM:{k}", "name": target_name(f"RM:{k}", {k: t}), "group": "路线图措施"}
+            for k, t in measure_titles(db, project).items() if _MEASURE.match(f"RM:{k}")]
+    return out
 
 
 def _move(value: str) -> tuple[int, int] | None:
@@ -110,9 +132,9 @@ def _result_text(i: MeetingItem, plan: dict[str, Any] | None = None) -> str:
     return f"接受，{target_name(i.key)}已写的章标“需更新”，顾问按意见改"
 
 
-def item_out(i: MeetingItem, strict: bool = False) -> dict[str, Any]:
+def item_out(i: MeetingItem, strict: bool = False, titles: dict[str, str] | None = None) -> dict[str, Any]:
     move = _move(i.value) if _MEASURE.match(i.key) else None
-    return {"id": i.id, "category": i.category, "target": i.key, "target_name": target_name(i.key),
+    return {"id": i.id, "category": i.category, "target": i.key, "target_name": target_name(i.key, titles),
             "text": STRICT_TEXT if strict else i.suggested, "result": i.result,
             "result_name": RESULTS.get(i.result, ""), "value": "" if move else i.value,
             "start_month": move[0] if move else None, "months": move[1] if move else None,
@@ -121,7 +143,8 @@ def item_out(i: MeetingItem, strict: bool = False) -> dict[str, Any]:
 
 def meeting_out(db: Session, project: Project, m: Meeting) -> dict[str, Any]:
     out = mt.meeting_out(db, m, with_items=False)
-    out["items"] = [item_out(i, project.tier == "strict") for i in mt.items(db, m)]
+    titles = measure_titles(db, project)
+    out["items"] = [item_out(i, project.tier == "strict", titles) for i in mt.items(db, m)]
     return out
 
 
@@ -147,16 +170,16 @@ def _check_target(db: Session, project: Project, target: str) -> str:
     target = (target or "").strip()
     if mv := _MEASURE.match(target):
         if mv.group(1) not in {str(x.get("id", "")) for x in _measures(db, project)}:
-            raise ReviewError(422, f"路线图里没有措施 {mv.group(1)}")
+            raise ReviewError(422, "路线图里没有这项措施，请从“涉及”下拉里重新选")
         return target
     tm = _TARGET.match(target.upper())
     if not tm:
-        raise ReviewError(422, "涉及写成 D5-2（第 2 章）、D6、D7 或路线图措施 RM:M-01")
+        raise ReviewError(422, "请从“涉及”下拉里选目标方案、制度包、实施路线图的整件、某一章或路线图措施")
     d = _deliverable(project, tm.group(1))
     if d is None:
-        raise ReviewError(422, f"本项目没有 {tm.group(1)}")
+        raise ReviewError(422, f"本项目没有{NAMES[tm.group(1)]}")
     if tm.group(2) and dsvc.get_section(d, int(tm.group(2))) is None:
-        raise ReviewError(422, f"{tm.group(1)} 没有第 {tm.group(2)} 章")
+        raise ReviewError(422, f"{NAMES[tm.group(1)]}没有第 {tm.group(2)} 章，请从“涉及”下拉里重新选")
     return target.upper()
 
 
@@ -215,7 +238,7 @@ def mark(db: Session, user: User, project: Project, iid: int, result: str, value
         if project.tier == "strict":
             raise ReviewError(422, "严格档项目不让 Agent 回改：原文留在客户现场，按占位符由顾问改")
         if not _TARGET.match(item.key) or "-" not in item.key:
-            raise ReviewError(422, "Agent 回改要落到具体章（如 D5-2）；路线图调整选“接受”由程序重排")
+            raise ReviewError(422, "Agent 回改要落到具体某一章；整件意见选“接受”或“转变更单”，路线图措施选“接受”由程序重排")
     if result == "change_order" and not (value or item.suggested):
         raise ReviewError(422, "严格档转变更单要写去标识后的变更说明")
     if measure and result == "accept":
@@ -319,17 +342,18 @@ def _chapter(target: str) -> tuple[str, int | None] | None:
     return (tm.group(1), int(tm.group(2)) if tm.group(2) else None) if tm else None
 
 
-def _effects(rows: list[MeetingItem], plan: dict[str, Any] | None) -> list[dict]:
+def _effects(rows: list[MeetingItem], plan: dict[str, Any] | None,
+             titles: dict[str, str] | None = None) -> list[dict]:
     out: list[dict] = []
     for i in rows:
         if i.result == "change_order":
-            out.append({"kind": "change_order", "item": i.id, "text": f"{target_name(i.key)}的意见转变更单候选"})
+            out.append({"kind": "change_order", "item": i.id, "text": f"{target_name(i.key, titles)}的意见转变更单候选"})
         elif i.result == "rework":
             out.append({"kind": "rework", "item": i.id, "target": i.key,
-                        "text": f"{target_name(i.key)}由 Agent 按意见回改，新版本待你审"})
+                        "text": f"{target_name(i.key, titles)}由 Agent 按意见回改，新版本待你审"})
         elif i.result == "accept" and _chapter(i.key):
             out.append({"kind": "stale", "item": i.id, "target": i.key,
-                        "text": f"{target_name(i.key)}已写的章标“需更新”，顾问按意见改"})
+                        "text": f"{target_name(i.key, titles)}已写的章标“需更新”，顾问按意见改"})
     if plan is not None:
         out.append({"kind": "roadmap", "changed": plan["changed"],
                     "text": f"路线图程序重排 {len(plan['changed'])} 项措施（{'、'.join(plan['changed'])}），写回 D7"})
@@ -344,7 +368,7 @@ def preview(db: Session, project: Project) -> dict[str, Any]:
     m = _require(db, project)
     rows = mt.items(db, m)
     plan = _plan(db, project, rows)
-    return {"meeting": m.id, "effects": _effects(rows, plan),
+    return {"meeting": m.id, "effects": _effects(rows, plan, measure_titles(db, project)),
             "unmarked": sum(1 for i in rows if not i.result), "gantt": plan["bars"] if plan else [],
             "conflicts": plan["conflicts"] if plan else {"depends": [], "resource": []}}
 
@@ -448,10 +472,11 @@ def table_rows(db: Session, project: Project, m: Meeting | None = None) -> list[
     rows = mt.items(db, m)
     plan = _plan(db, project, rows) if m.status == "open" else None
     strict = project.tier == "strict"
+    titles = measure_titles(db, project)
     out = []
     for n, i in enumerate(rows, 1):
         res = _result_text(i, plan)
-        out.append([str(n), STRICT_TEXT if strict else i.suggested, target_name(i.key),
+        out.append([str(n), STRICT_TEXT if strict else i.suggested, target_name(i.key, titles),
                     RESULTS.get(i.result, "未处理"), res or "—", i.decided_by or "—"])
     return out
 
