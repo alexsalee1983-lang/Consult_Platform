@@ -3,12 +3,13 @@
 // 条目上的“⌖ 全景”回全景并带 focus（节点 id 与 GET .../panorama 一致）。调研助手全屏单开（现场用），交付件页挂在“输出”下。
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, DELIV_STATUS } from "../api.js";
+import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader, RelLink } from "../components/kit.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
+import { DocsTable } from "../components/DocsBoard.jsx";
 import Evidence from "../components/Evidence.jsx";
 import Closeout from "../components/Closeout.jsx";
 import Retention from "../components/Retention.jsx";
@@ -318,21 +319,7 @@ export function MeetingPage({ code, seg = "n1-meet" }) {
   );
 }
 
-const FORMAT = { docx: "Word", pptx: "PPT", xlsx: "Excel", platform: "平台内" };
-
-// 四期 A33：输出页按阶段列各交付件输出包（组件清单来自产品配置），已签署的给只读查看；每个阶段一键导出阶段包（未签署带“草稿”水印）。
-function Components({ items }) {
-  return (
-    <div className="row" style={{ flexWrap: "wrap", gap: 4, marginTop: 4 }}>
-      {items.map((x) => (
-        <span key={x.id} className="chip" title={`${x.client_signs ? "客户签字" : "内部"}${x.default ? "" : " · 可选"}`}>
-          {x.name} · {FORMAT[x.format] || x.format}{x.default ? "" : "（可选）"}
-        </span>
-      ))}
-    </div>
-  );
-}
-
+// issue 1229：交付件总表（54-v4 P.docs）替代旧的按阶段列表；关口合签（A76）与阶段包导出保留。
 export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管理 › 交付件里，不另出页头（六期 A171）
   const { p, error, load } = useProject(code);
   const [out, setOut] = useState(null);
@@ -344,10 +331,7 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
   const loadGates = useCallback(() => { track("gates", api.gateSigns(code), (r) => setGates(r.gates || [])); }, [code, track]);
   useEffect(loadGates, [loadGates]);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  const status = Object.fromEntries(p.deliverables.map((d) => [d.code, d.status]));
   const signed = p.deliverables.filter((d) => d.status === "signed" && !d.dropped);
-  const stages = out?.stages?.length ? out.stages
-    : [{ stage: "", deliverables: p.deliverables.map((d) => ({ ...d, components: [], signed: d.status === "signed" })) }];
   const exportStage = (stage) => {
     setMsg("");
     api.exportStage(p.code, stage).then((r) => setMsg(`已导出 ${r.name}`)).catch((e) => setMsg(e.message || "导出失败"));
@@ -365,45 +349,7 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
             {signed.length === 0 && <li><EmptyState title="还没有已签署的交付件">交付件过了质量门禁后，在上方签署。</EmptyState></li>}
           </ul>
         ) }}>
-      <div className="grid-main">
-        <section className="pnl pad" aria-label="交付件">
-          <h2 className="h2">交付件</h2>
-          {msg && <div className="sub" role="status">{msg}</div>}
-          {stages.map((st) => (
-            <Fragment key={st.stage || "all"}>
-              {st.stage && (
-                <div className="sb" style={{ marginTop: 12 }}>
-                  <h3 className="h2">{st.stage}</h3>
-                  <button type="button" className="btn" onClick={() => exportStage(st.stage)}>导出阶段包</button>
-                </div>
-              )}
-              <ul className="lst">
-                {st.deliverables.map((d) => {
-                  const s = DELIV_STATUS[status[d.code] ?? d.status] || DELIV_STATUS.not_started;
-                  return (
-                    <li key={d.code}>
-                      <div className="sb">
-                        <Link to={`${base(p.code)}/deliverables/${d.code}`} style={{ color: "var(--tx)", textDecoration: "none" }}>
-                          {delivName(d.code, d.title)}
-                          {d.signed && <span className="sub" style={{ marginLeft: 8 }}>只读查看</span>}
-                        </Link>
-                        <span className="row"><span className={`chip ${s.cls}`}>{s.label}</span><LocateLink code={p.code} node={`deliv:${d.code}`} /></span>
-                      </div>
-                      {d.components?.length > 0 && <Components items={d.components} />}
-                    </li>
-                  );
-                })}
-              </ul>
-            </Fragment>
-          ))}
-          {out?.closeout?.length > 0 && (
-            <>
-              <h3 className="h2" style={{ marginTop: 12 }}>结项复盘</h3>
-              <Components items={out.closeout} />
-            </>
-          )}
-        </section>
-      </div>
+      <DocsTable p={p} out={out} msg={msg} onExportStage={exportStage} />
       </CockpitDesk>
     </>
   );
