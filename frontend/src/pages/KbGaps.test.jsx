@@ -95,6 +95,24 @@ test("类别：知识审批只留来源确认、手动下载；待挂载池与�
   expect(c.textContent).toContain("等知识专家认可");             // 知识管理员不能认可
 });
 
+test("#1238：专家认可的本体变更由知识管理员核对，作者本人不能自审", async () => {
+  roles = ["knowledge_admin"];
+  const check = vi.fn(() => Promise.resolve({ ok: true }));
+  const pool = vi.fn(() => Promise.resolve({ pool: { count: 0, oldest: null }, entries: [], cards: [],
+    checks: [{ checkpoint: "SOC.IR.03.C1", control: "SOC.IR.03", product: "SOC", author: "expert1", objective: "值班交接有记录" },
+      { checkpoint: "SOC.IR.03.C2", control: "SOC.IR.03", product: "SOC", author: "u1", objective: "复盘按期" }] }));
+  Object.assign(stub, { kbGapBoard: () => Promise.resolve(BOARD), kbLinkPool: pool, kbCheckOntologyChange: check });
+  const c = await render(<KbGaps />, "/kb/gaps?kind=onto");
+  const t = c.querySelector('[aria-label="待核对的本体变更"]');
+  expect(t.textContent).toContain("SOC.IR.03.C1");
+  expect(t.textContent).toContain("值班交接有记录");
+  expect(t.textContent).toContain("作者不能自审");
+  const pass = [...t.querySelectorAll("button")].filter((b) => b.textContent === "核对通过");
+  expect(pass).toHaveLength(1);
+  await act(async () => pass[0].click());
+  expect(check).toHaveBeenCalledWith("SOC.IR.03.C1", true);
+});
+
 test("知识专家默认“与我相关”，可切全部", async () => {
   roles = ["knowledge_expert"];
   const board = vi.fn(() => Promise.resolve(BOARD));
