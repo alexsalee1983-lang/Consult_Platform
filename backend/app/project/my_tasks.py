@@ -247,6 +247,7 @@ class Task:
     demand: int = 0                                    # #791：知识缺口有几个在做或即将开工的项目要用
     late: bool = False                                 # 六期 F2：已超时提醒（确认卡、自评包、知识缺口），算逾期
     part: int = 0                                      # 六期 F2（F31）：超 15 分钟的聚合卡拆成几份，第几份（0 = 未拆）
+    items: list[dict] = field(default_factory=list)    # #1234 K2：超期汇总卡的卡内明细（事项、派给、已等天数），不含正文
 
     def overdue_on(self, today: date) -> bool:
         """逾期：已超时提醒，或截止日已过。驾驶舱“本项目待办 · 逾期”按它数。"""
@@ -473,11 +474,32 @@ def _kb_overdue(db: Session, now: datetime, submitted: list[datetime | None] | N
     if not old:
         return []
     n_v = sum(1 for t in versions if (gap_pool._aware(t) or now) <= cut)
-    return [Task(kind="kb_overdue", ref_id=0, title=f"知识待办超 7 天未处理 {len(old)} 条", link="/kb/review",
+    return [Task(kind="kb_overdue", ref_id=0, title=f"知识待办超 7 天未处理 {len(old)} 条", link="/kb/card/overdue",
+                 items=_overdue_items(db, now, cut),
                  count=len(old), impact=1.0 + min(len(old), 10) * 0.2, urgent=True, late=True,
                  created_ts=_ts(min(gap_pool._aware(t) or now for t in old)),
                  situation=f"待审条目 {n_v} 条、来源确认 {len(old) - n_v} 条超过 7 天",
                  impact_text="知识审批积压会拖慢可写率与在办项目写稿")]
+
+
+def _overdue_items(db: Session, now: datetime, cut: datetime) -> list[dict]:
+    """#1234 K2：超期汇总卡卡内督办的明细，与卡上条数同口径（待审版本 + 来源确认）；只给标题、派给谁、已等几天。"""
+    from ..kb import gap_pool
+
+    names = {u.username: u.display_name or u.username for u in db.scalars(select(User))}
+    rows = [{"kind": r["kind"], "kind_name": r["kind_name"], "title": r["title"],
+             "assignee": names.get(r["assignee"], r["assignee"]), "days": r["days"]}
+            for r in group(db) if r["kind"] in KB_REVIEW_KINDS and r["days"] >= (now - cut).days]
+    admins = holders(db, KNOWLEDGE_ADMIN)
+    for g in _confirm_queue(db):
+        late = [i for i in g["items"] if (gap_pool._aware(i["opened_at"]) or now) <= cut]
+        if late:
+            first = min(gap_pool._aware(i["opened_at"]) or now for i in late)
+            who = pick(min(i["id"] for i in g["items"]), set(), admins)
+            rows.append({"kind": "source_confirm", "kind_name": KINDS["source_confirm"],
+                         "title": f"来源确认：{g['group']}（{len(late)} 条）", "assignee": names.get(who, who),
+                         "days": (now - first).days})
+    return sorted(rows, key=lambda r: -r["days"])
 
 
 def _source_confirm(db: Session, admins: list[str], me: str, routed: bool) -> list[Task]:
@@ -491,7 +513,7 @@ def _source_confirm(db: Session, admins: list[str], me: str, routed: bool) -> li
         if routed and pick(ref, set(), admins) != me:
             continue
         out.append(Task(kind="source_confirm", ref_id=ref, title=f"来源确认：{g['group']}（{len(items)} 条）",
-                        link="/kb/review?tab=confirm", count=len(items), impact=1.0 + min(len(items), 10) * 0.1,
+                        link=f"/kb/card/source?ref={ref}", count=len(items), impact=1.0 + min(len(items), 10) * 0.1,
                         created_ts=_ts(min(gap_pool._aware(i["opened_at"]) for i in items)),
                         why=f"{len(items)} 个缺口等这个来源"))
     return out
@@ -638,7 +660,7 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
         rows.sort(key=lambda t: t.ref_id)
         merged[id(rows[0])] = Task(
             kind=kind, ref_id=rows[0].ref_id, title=f"批次 {batch} · {len(rows)} 条{GROUP_KINDS[kind]}",
-            link=f"/kb/review?tab={tab}&batch={batch}", impact=max(t.impact for t in rows),
+            link=f"/kb/card/batch?kind={kind}&batch={batch}", impact=max(t.impact for t in rows),
             uncertainty=max(t.uncertainty for t in rows), created_ts=min(t.created_ts for t in rows),
             count=len(rows), batch=batch, tab=tab, refs=tuple(t.ref_id for t in rows), projects=tuple(sorted({p for t in rows for p in t.projects})),
             situation=f"同一入库批次的 {len(rows)} 条知识条目{GROUP_KINDS[kind]}",
@@ -1058,7 +1080,8 @@ def group(db: Session) -> list[dict]:
         for role, need in rv.ROLE_OF.items():
             if role in rv.required_roles(v) and role not in done:
                 who = (assigned.get(v.id) if role == "content" else "") or pick(v.id, rv._authors(v), pools[need])
-                rows.append((_kb_task(REVIEW_KIND[role], v, usage, "", v.submitted_at), who, 0))
+                kind = _content_kind(v) if role == "content" else REVIEW_KIND[role]   # 与“我的”同口径
+                rows.append((_kb_task(kind, v, usage, "", v.submitted_at), who, 0))
     current = (select(KbVersion).join(KbItem, KbItem.current_version_id == KbVersion.id)
                .where(KbItem.retired.is_(False)).options(*opts))
     for v in db.scalars(current.where(KbVersion.sample_state.in_(("pending", "failed")))):

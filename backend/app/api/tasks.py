@@ -46,6 +46,14 @@ class NamedCount(BaseModel):
     count: int
 
 
+class OverdueRow(BaseModel):
+    kind: str
+    kind_name: str
+    title: str
+    assignee: str
+    days: int
+
+
 class TaskOut(BaseModel):
     kind: str
     ref_id: int
@@ -75,6 +83,7 @@ class TaskOut(BaseModel):
     refs: list[int] = []       # 六期 A173：这张卡代表的各条 ref_id（单条卡即自身）
     overdue: bool = False      # 六期 F2：已超时提醒或过了截止日（驾驶舱“本项目待办 · 逾期”）
     part: int = 0              # 六期 F2（F31）：超 15 分钟的聚合卡拆份，第几份
+    items: list[OverdueRow] = []  # #1234 K2：超期汇总卡卡内明细（事项、派给、已等天数）
 
 
 class KindOut(BaseModel):
@@ -147,7 +156,8 @@ def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) 
                      domain=t.domain, priority=t.priority, know_type=t.know_type,
                      card=[CardItem(**x) for x in t.card()], count=t.count, batch=t.batch,
                      refs=list(t.refs) or [t.ref_id],
-                     overdue=t.overdue_on(today), part=t.part) for t in s["tasks"]]
+                     overdue=t.overdue_on(today), part=t.part,
+                     items=[OverdueRow(**x) for x in t.items]) for t in s["tasks"]]
     return MyTasksOut(quota=s["quota"], folded=s["folded"], weights=s["weights"],
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],
