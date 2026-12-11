@@ -30,8 +30,8 @@ const Deletions = lazyPage(() => import("./pages/Deletions.jsx"));
 const Indicators = lazyPage(() => import("./pages/Indicators.jsx"));
 const QualityIncidents = lazyPage(() => import("./pages/QualityIncidents.jsx"));
 const MyTasks = lazyPage(() => import("./pages/MyTasks.jsx"));
-const ExpertBench = lazyPage(() => import("./pages/ExpertBench.jsx"));
 const KbCard = lazyPage(() => import("./pages/KbCard.jsx"));
+const LegacyKbPage = lazyPage(() => import("./pages/KbCard.jsx"), "LegacyKbPage");
 const Deliverable = lazyPage(() => import("./pages/Deliverable.jsx"));
 const KbBatches = lazyPage(() => import("./pages/KbBatches.jsx"));
 const KbIntake = lazyPage(() => import("./pages/KbIntake.jsx"));
@@ -44,10 +44,8 @@ const KbOpsMetrics = lazyPage(() => import("./pages/KbOpsMetrics.jsx"));
 const AdminStatus = lazyPage(() => import("./pages/AdminStatus.jsx"));
 const AdminStorage = lazyPage(() => import("./pages/AdminStorage.jsx"));
 const PlatformSettings = lazyPage(() => import("./pages/Settings.jsx"));
-const KbReview = lazyPage(() => import("./pages/KbReview.jsx"));
 const KbSources = lazyPage(() => import("./pages/KbSources.jsx"));
 const KbPoison = lazyPage(() => import("./pages/KbPoison.jsx"));
-const KbSignoff = lazyPage(() => import("./pages/KbSignoff.jsx"));
 const Overview = lazyPage(() => import("./pages/Overview.jsx"));
 const Password = lazyPage(() => import("./pages/Password.jsx"));
 const Projects = lazyPage(() => import("./pages/Projects.jsx"));
@@ -212,9 +210,9 @@ export default function App() {
           <Route path="/indicators" element={<RequireLead><Indicators /></RequireLead>} />
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
           <Route path="/kb/intake" element={<KbIntake />} />
-          <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
-          {/* 六期 F2（CX19）：/kb/bench、/kb/signoff、/kb/extraction 只经“我的任务”进入，页头带“← 我的任务” */}
-          <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
+          {/* 六期 #1234 K2 ④：单版本审阅、专家认可、槽位认可搬到 /kb/card/version|practice|signoff，旧地址带查询串跳过去 */}
+          <Route path="/kb/review" element={<RequireKnowledge><LegacyKbPage to="version" when="version" /></RequireKnowledge>} />
+          <Route path="/kb/bench" element={<RequireKnowledge><LegacyKbPage to="practice" /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/card/:kind" element={<KbCard />} />
           {/* 六期 A141 知识全景替代知识地图（KbMap）、使用统计（KbUsage） */}
@@ -226,7 +224,7 @@ export default function App() {
           <Route path="/kb/poison" element={<RequireBusiness><Ops><KbPoison /></Ops></RequireBusiness>} />
           <Route path="/kb/ops" element={<Navigate to="/kb/sources" replace />} />
           <Route path="/kb/ops/metrics" element={<RequireKnowledge><Ops><KbOpsMetrics /></Ops></RequireKnowledge>} />
-          <Route path="/kb/signoff" element={<RequireKnowledge><KbSignoff /></RequireKnowledge>} />
+          <Route path="/kb/signoff" element={<RequireKnowledge><LegacyKbPage to="signoff" /></RequireKnowledge>} />
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />

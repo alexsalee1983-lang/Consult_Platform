@@ -4,7 +4,6 @@ import { NoPermission, hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
-import RelLink from "../components/RelLink.jsx";
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
 // 顶部四数（未补缺口 · 卡在人身上 · 本周补齐 · 平均补齐时长，负责人 12-08 定）+ 产品 / 行业 / 地区筛选整页联动；
@@ -412,7 +411,7 @@ export default function KbGaps() {
               <>
                 <div className="my8"><b>{title}</b> <span className="sub">— 按 紧迫度 ÷ 预估工时 排序；每行写明补完解锁几章或离解锁还差几项</span></div>
                 <GapRows rows={rows} onDone={() => setN((x) => x + 1)} />
-                {kind === "rev" && knowledge && <div className="sub mt6">分歧、低置信、去标识等审核例外经“我的任务”的卡处理；<RelLink to="/kb/review">知识审批队列</RelLink></div>}
+                {kind === "rev" && knowledge && <div className="sub mt6">分歧、低置信、去标识等审核例外经“我的任务”的卡处理</div>}
               </>
             )}
             <p className="sub mt8">健康总览点热力格 → 跳到本页并只显示该格；“去处理”在清单内展开，直接确认、上传或回答。

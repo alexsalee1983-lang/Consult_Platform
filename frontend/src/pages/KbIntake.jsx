@@ -257,7 +257,7 @@ function CreateItem({ upload }) {
     setError("");
     try {
       const v = await api.kbCreateItem({ meta: m, content: { ...c, body: "" }, upload_id: upload.id });
-      navigate(`/kb/review?version=${v.id}`);
+      navigate(`/kb/card/version?version=${v.id}`);
     } catch (err) {
       setError(err.message);
     } finally {

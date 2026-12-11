@@ -400,8 +400,10 @@ def _kb_uncertainty(v: KbVersion) -> tuple[float, set[str]]:
     return unc, unsure
 
 
-KB_LINK = {"kb_content": "/kb/bench?v={id}", "practice": "/kb/bench?v={id}", "benchmark": "/kb/bench?v={id}", "kb_compliance": "/kb/review?version={id}",
-           "recheck": "/kb/review?tab=recheck&version={id}", "sample": "/kb/review?tab=sample&version={id}"}
+# #1234 K2 ④：单卡处理页搬到 /kb/card/practice（认可 / 改稿）、/kb/card/version（单版本审阅），旧地址只做跳转
+KB_LINK = {"kb_content": "/kb/card/practice?v={id}", "practice": "/kb/card/practice?v={id}", "benchmark": "/kb/card/practice?v={id}",
+           "kb_compliance": "/kb/card/version?version={id}",
+           "recheck": "/kb/card/version?tab=recheck&version={id}", "sample": "/kb/card/version?tab=sample&version={id}"}
 
 
 def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | None) -> Task:
@@ -410,7 +412,7 @@ def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | 
     fields = [_field(n, label, getattr(v, n), n in unsure) for n, label in KB_FIELDS]
     # #695：使用反馈待复查的条目列在审批队列“抽检”页签（autopublish.sample_queue），单人发布补复审才在“待复审”页签
     tab = "sample" if kind == "recheck" and v.recheck_state in ("pending", "failed") else kind
-    link = KB_LINK.get(tab, "/kb/review").format(id=v.id)
+    link = KB_LINK.get(tab, "/kb/card/version?version={id}").format(id=v.id)
     return Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
                 impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
                 fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
