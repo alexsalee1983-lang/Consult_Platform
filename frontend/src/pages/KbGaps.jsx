@@ -312,8 +312,9 @@ function OntoChecks({ rows, admin, me, onDone }) {
   if (!rows.length) return null;
   const go = (x, ok) => api.kbCheckOntologyChange(x.checkpoint, ok).then(onDone).catch((e) => setErr(e.message || "提交失败"));
   return (
-    <div className="tbl-wrap mt8">
+    <div className="mt8">
       <div className="sub">专家已认可、待知识管理员核对编号与措辞 {rows.length} 条；作者不能自审。</div>
+      <div className="tbl-wrap">
       <table className="tbl" aria-label="待核对的本体变更">
         <thead><tr><th>检查点</th><th>控制项</th><th>目标</th><th>认可人</th><th /></tr></thead>
         <tbody>
@@ -336,6 +337,7 @@ function OntoChecks({ rows, admin, me, onDone }) {
           ))}
         </tbody>
       </table>
+      </div>
       {err && <div role="alert" className="err">{err}</div>}
     </div>
   );
