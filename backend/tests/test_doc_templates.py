@@ -234,9 +234,13 @@ def test_client_template_shows_level_and_terms_1149(mem):
     assert "严格档" in s["level"] and s["terms"] == {"term": 0, "number": 0, "sample": []}
 
 
-def test_compare_without_storage_is_503_not_500():
+def test_compare_without_storage_is_503_not_500(monkeypatch):
     """#1124 白盒渗透 W-08：对象存储未启用时对比接口曾抛 StorageDisabled 变成 500（同组试导出、审批都是 503）。"""
     from fastapi.testclient import TestClient
+
+    from app.services import storage
+
+    monkeypatch.setattr(storage, "enabled", lambda: False)   # CI 的 PostgreSQL 任务配了对象存储，这里强制关掉
 
     from .conftest import login
 

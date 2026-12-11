@@ -248,3 +248,8 @@ def count_sql():
                 event.remove(b, "before_cursor_execute", hook)
 
     return _count
+
+
+def pytest_collection_modifyitems(items):
+    """全接口模糊测试会真改共享库（跳过复盘、删模板等），排到最后跑，免得污染其他测试（#1124 W-01 修好后它才真正跑遍接口）。"""
+    items.sort(key=lambda i: "test_pentest_fuzz" in i.nodeid)
