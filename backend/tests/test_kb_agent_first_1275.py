@@ -12,4 +12,4 @@ def test_defaults_agent_first_and_ten_percent_sampling() -> None:
 def test_practice_and_golden_still_need_expert() -> None:
     # 公司经验认可必须由人（CLAUDE.md 自动化优先：公司经验认可保留人工），不因本单放开
     assert set(meta.EXPERT_ONLY_KINDS) == {"practice", "golden"}
-    assert set(agent_review.PREREVIEW_TYPES) == {"TPL", "POL", "PIT", "BMK"}
+    assert set(agent_review.PREREVIEW_TYPES) == {"TPL", "POL", "PIT"}   # 公开 BMK 按第二级自动发布（#1228 Q4）

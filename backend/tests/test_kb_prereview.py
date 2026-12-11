@@ -1,6 +1,6 @@
 """五期 A94：批量草稿初审（只用虚拟数据、模拟模型）。
 
-TPL / POL / PIT / BMK 公开资料交知识审核 Agent 只出初审意见；依据原文 SRC 按程序规则初审；未见问题的可成批认可，
+TPL / POL / PIT 公开资料交知识审核 Agent 只出初审意见；依据原文 SRC 按程序规则初审；未见问题的可成批认可，
 拿不准的标出理由留人；开关 KB_PREREVIEW_AUTO_PUBLISH 打开才按第二级自动发布。
 """
 import argparse
@@ -129,3 +129,25 @@ def test_backfill_prereviews_backlog(lib, model, monkeypatch, capsys):
     with SessionLocal() as db:
         assert any(r.reviewer == prereview.REVIEWER for r in db.get(KbVersion, sid).reviews)
         assert _jobs(db, tid) == 2                                           # 积压的 TPL 补排一次 Agent 初审
+
+
+def test_public_bmk_autopublishes_without_expert(lib, model, monkeypatch):
+    """#1240（负责人 12-11 #1228 Q4）：来源为公开资料的 BMK 不需要专家认可，开关关着也按第二级自动发布；
+    非公开来源的基准数据仍是公司做法，须作者以外的知识专家认可。"""
+    from app.kb import meta
+
+    (author, *_), law = lib
+    model(PASS)
+    monkeypatch.setattr(get_settings(), "kb_prereview_auto_publish", False)
+    monkeypatch.setattr(get_settings(), "kb_candidate_shadow", False)
+    with SessionLocal() as db:
+        v = _submitted(db, db.merge(author), law, "## 经验数值\n\n每 2 万 EPS 配 1 名分析员（公开行业报告）。",
+                       doc_type="BMK", title="SOC 分析员配比", summary="公开基准数据", source_detail=OFFICIAL)
+        assert agent_review.eligible(v) and not agent_review.prereview(v)
+        assert prereview.bucket(v, auto_publish=True) == "agent_auto"
+        assert agent_review.run(db, v).status == "published" and v.auto_review == "agent"
+        assert not any(x.review_role == "content" for x in v.reviews)       # 无人工认可
+        v.item.retired = True
+        db.commit()
+    assert meta.derive_kind("BMK", "public") == "" and meta.derive_kind("BMK", "expert") == "practice"
+    assert "practice" in meta.EXPERT_ONLY_KINDS
