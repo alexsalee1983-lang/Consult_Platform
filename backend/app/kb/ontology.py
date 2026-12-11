@@ -16,7 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-import yaml
+from app.core.yamlx import yaml_load
 
 TOOLS = ("题库", "评分锚定", "发现初判", "整改建议模板", "基准数据")   # 五类判断工具（4.1）
 DIMS = ("enough", "fresh", "reliable")                                # 够不够、新不新、靠不靠谱
@@ -64,7 +64,7 @@ class View:
 
 
 def _read(path: Path) -> dict[str, Any]:
-    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return yaml_load(path.read_text(encoding="utf-8")) or {}
 
 
 def _build(domains_doc: Mapping[str, Any], catalog: Mapping[str, Any], problems: list[str]) -> Ontology:

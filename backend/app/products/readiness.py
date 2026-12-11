@@ -16,6 +16,8 @@ from typing import Any
 
 import yaml
 
+from app.core.yamlx import yaml_load
+
 from ..core.config import get_settings
 from ..kb import meta
 from . import config
@@ -34,7 +36,7 @@ class Item:
 
 @lru_cache(maxsize=32)
 def _yaml(path: str, mtime: float) -> Any:
-    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    return yaml_load(Path(path).read_text(encoding="utf-8"))
 
 
 def _load(path: Path) -> Any:

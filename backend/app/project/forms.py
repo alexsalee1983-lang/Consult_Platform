@@ -17,8 +17,9 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-import yaml
 from sqlalchemy.orm import Session
+
+from app.core.yamlx import yaml_load
 
 from ..models import Deliverable, Project, User
 from ..products.config import catalog_dir
@@ -120,7 +121,7 @@ def _parse(data: dict, code: str) -> Form:
 
 @lru_cache(maxsize=16)
 def _load(path: str, mtime: float, code: str) -> Form:
-    return _parse(yaml.safe_load(Path(path).read_text(encoding="utf-8")), code)
+    return _parse(yaml_load(Path(path).read_text(encoding="utf-8")), code)
 
 
 def load_form(code: str, product: str = "") -> Form | None:
@@ -361,10 +362,12 @@ def submit(db: Session, user: User, project: Project, d: Deliverable, form: Form
             dsvc.write_section(db, user, project, d, seq, body, note=NOTE)
     db.refresh(d)
     if form.code == "D1":                              # A28③：里程碑与周期回写项目
-        from . import stages                           # stages 引用交付件服务，延迟导入免循环
+        from . import stages  # stages 引用交付件服务，延迟导入免循环
         db.refresh(project)
         stages.plan_writeback(db, project, user.username)
-        from . import customizations                   # A30：客户要求栏逐条转成项目定制项（客户书面要求层）
+        from . import (
+            customizations,  # A30：客户要求栏逐条转成项目定制项（客户书面要求层）
+        )
         customizations.from_d1(db, user, project, _clean(form, values).get("client_requirements", ""))
         db.refresh(d)
     return d

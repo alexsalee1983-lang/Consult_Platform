@@ -24,9 +24,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.yamlx import yaml_load
 
 from ..core import audit
 from ..core.db import utcnow
@@ -68,7 +69,7 @@ def _base() -> Path:
 
 @lru_cache(maxsize=16)
 def _yaml(path: str, mtime: float) -> dict:
-    return yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    return yaml_load(Path(path).read_text(encoding="utf-8")) or {}
 
 
 def _read(name: str) -> dict:

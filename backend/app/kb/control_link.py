@@ -25,17 +25,18 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session, contains_eager
+
+from app.core.yamlx import yaml_load
 
 from ..agents import call
 from ..core import audit
 from ..models import Job, KbItem, KbReview, KbVersion
 from ..services import gateway, jobs
 from . import citations, labels
-from .items import CONTROL_IDS_MAX
 from .conflict_rules import _CODE_YEAR, _PAREN
+from .items import CONTROL_IDS_MAX
 
 MAPPINGS_FILE = Path("knowledge") / "controls" / "mappings_v0.yaml"
 CATALOG_FILE = Path("knowledge") / "controls" / "v0.yaml"
@@ -65,7 +66,7 @@ def index(base: Path | None = None) -> dict[tuple[str, str], dict[str, int]]:
     """(文件标识, 条号) → {控制项编号: 映射强度}（同一控制项多行取最大强度）。"""
     from ..products.config import catalog_dir
 
-    doc = yaml.safe_load(((base or catalog_dir()) / MAPPINGS_FILE).read_text(encoding="utf-8")) or {}
+    doc = yaml_load(((base or catalog_dir()) / MAPPINGS_FILE).read_text(encoding="utf-8")) or {}
     fws = {k: doc_key(str(v["name"])) for k, v in (doc.get("frameworks") or {}).items()}
     out: dict[tuple[str, str], dict[str, int]] = {}
     for code, rows in (doc.get("mappings") or {}).items():
@@ -174,7 +175,7 @@ def _catalog(base: Path | None = None) -> tuple[tuple[str, str, str, str], ...]:
     """控制项清单：(编号, 产品, 域, 名称)。"""
     from ..products.config import catalog_dir
 
-    doc = yaml.safe_load(((base or catalog_dir()) / CATALOG_FILE).read_text(encoding="utf-8")) or {}
+    doc = yaml_load(((base or catalog_dir()) / CATALOG_FILE).read_text(encoding="utf-8")) or {}
     return tuple((str(c["id"]).upper(), str(c.get("product", "")), str(c.get("domain", "")), str(c.get("name", "")))
                  for c in doc.get("controls") or [])
 
