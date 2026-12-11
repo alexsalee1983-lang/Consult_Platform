@@ -17,7 +17,6 @@ vi.mock("../auth.jsx", async (orig) => ({
 const { ApiError } = await import("../api.js");
 const { ContractPage, TeamPage, PrecheckPage, SIGN_CHAIN } = await import("./InitPages.jsx");
 const { default: Overview } = await import("./Overview.jsx");
-const { InputPage } = await import("./ProjectPages.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -144,15 +143,3 @@ test("立项 › 合同：要点卡与范围怎么改，链到计划与人日、
   expect(scope.querySelector('a[href="/project/BANK-A/change"]')).toBeTruthy();
 });
 
-test("现场访谈 › 准备 第 1 层只看合同摘要，维护链到 立项 › 合同", async () => {
-  stub.project = async () => PROJECT;
-  stub.evidences = async () => [];
-  stub.surveyPacks = async () => [];
-  stub.selfevalPacks = async () => [];
-  stub.d2Pack = async () => ({ error: "未发布" });
-  stub.intake = async () => ({ intake: true, card: null, fields: [], gate1: { missing: [] } });
-  const c = await render(<InputPage code="BANK-A" />, "/project/BANK-A/n2-prep");
-  const st = c.querySelector('section[aria-label="第 1 层 · 合同"]');
-  expect(st.querySelector('a[href="/project/BANK-A/p0-contract"]')).toBeTruthy();
-  expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
-});

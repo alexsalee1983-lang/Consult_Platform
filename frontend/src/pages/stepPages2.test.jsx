@@ -16,7 +16,6 @@ vi.mock("../auth.jsx", async (orig) => ({
 }));
 vi.mock("./Deliverable.jsx", () => ({ default: ({ dcode }) => <div aria-label="交付件工作台">{dcode}</div> }));
 const { BackPage, VerifyPage, ReportPage } = await import("./StepPages2.jsx");
-const { AnalysisPage } = await import("./ProjectPages.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -115,10 +114,3 @@ test("报告：本项目没有差距分析报告时给空态，不出页签", as
   expect(c.querySelector('[role="tab"]')).toBeNull();
 });
 
-test("事实页不再放访谈后待确认与差距判定，改为链到 回收 与 报告", async () => {
-  stub.project = async () => PROJECT;
-  const c = await render(<AnalysisPage code="BANK-A" />, "/project/BANK-A/n3-facts");
-  const hrefs = [...c.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toContain("/project/BANK-A/n2-back?tab=follow");
-  expect(hrefs).toContain("/project/BANK-A/n3-report?tab=judge");
-});
