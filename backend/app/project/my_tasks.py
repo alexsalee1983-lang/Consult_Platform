@@ -406,6 +406,10 @@ KB_LINK = {"kb_content": "/kb/card/practice?v={id}", "practice": "/kb/card/pract
            "recheck": "/kb/card/version?tab=recheck&version={id}", "sample": "/kb/card/version?tab=sample&version={id}"}
 
 
+CONFLICT_KINDS = {"kb_content", "practice", "benchmark"}
+CONFLICT_SITUATION = "裁决冲突：Agent 判这条和已有条目可能重复或矛盾，卡内选以哪条为准"
+
+
 def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | None) -> Task:
     ps, ds = usage.get(v.item.doc_id, (set(), set()))
     unc, unsure = _kb_uncertainty(v)
@@ -413,7 +417,13 @@ def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | 
     # #695：使用反馈待复查的条目列在审批队列“抽检”页签（autopublish.sample_queue），单人发布补复审才在“待复审”页签
     tab = "sample" if kind == "recheck" and v.recheck_state in ("pending", "failed") else kind
     link = KB_LINK.get(tab, "/kb/card/version?version={id}").format(id=v.id)
-    return Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
+    situation = act = ""
+    if kind in CONFLICT_KINDS:
+        from ..kb import expert_bench
+
+        if expert_bench._no_conflict_failed(v)[0]:        # #1234 K2 ②：Agent 判可能重复或冲突，卡内答冲突题（以哪条为准）
+            situation, act = CONFLICT_SITUATION, "去裁决"
+    return Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link, situation=situation, act=act,
                 impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
                 fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
                 batch=v.batch_key, tab=tab, projects=tuple(sorted(ps)))
@@ -973,7 +983,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         lp = _once(db, "link_pool", lambda: link_pool.summary(db))
         if lp["count"] and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
             tasks.append(Task(kind="link_pool", ref_id=0, title=f"待挂载池 {lp['count']} 条待确认挂哪些控制项",
-                              link="/kb/gaps?kind=pool", impact=1.0 + min(lp["count"], 20) * 0.05,
+                              link=link_pool.LOW_LINK, impact=1.0 + min(lp["count"], 20) * 0.05,   # #1234 K2 ②：确认低置信标签卡内处理
                               created_ts=_ts(lp["oldest"])))
         tasks.extend(_source_confirm(db, holders(db, KNOWLEDGE_ADMIN), me, routed))
         from ..kb import cite_archive                  # #1150 D24：归档候选只出一张批卡，派给一位知识管理员

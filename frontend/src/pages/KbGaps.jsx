@@ -4,6 +4,7 @@ import { NoPermission, hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
+import PoolEntry from "../components/PoolEntry.jsx";
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
 // 顶部四数（未补缺口 · 卡在人身上 · 本周补齐 · 平均补齐时长，负责人 12-08 定）+ 产品 / 行业 / 地区筛选整页联动；
@@ -223,27 +224,6 @@ function OntoCard({ c, expert, onDone }) {
       ) : <div className="sub">等知识专家认可</div>}
       {err && <div role="alert" className="err">{err}</div>}
     </div>
-  );
-}
-
-function PoolEntry({ e, onDone }) {
-  const [pick, setPick] = useState(e.candidates[0] || "");
-  const [err, setErr] = useState("");
-  return (
-    <tr>
-      <td>{e.product}</td>
-      <td>{e.title}<div className="sub mono">{e.doc_id}</div></td>
-      <td>
-        <select className="sm" aria-label={`挂到控制项 ${e.doc_id}`} value={pick} onChange={(ev) => setPick(ev.target.value)}>
-          {e.candidates.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-      </td>
-      <td>
-        <button type="button" className="btn sm" disabled={!pick}
-          onClick={() => api.kbLinkPoolItem(e.version_id, [pick]).then(onDone).catch((x) => setErr(x.message || "提交失败"))}>挂上</button>
-        {err && <div role="alert" className="err">{err}</div>}
-      </td>
-    </tr>
   );
 }
 
