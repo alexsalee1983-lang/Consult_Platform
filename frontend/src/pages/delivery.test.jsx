@@ -40,6 +40,7 @@ const PM = {
 const base = () => {
   stub.project = async () => PROJECT;
   stub.pm = async () => PM;
+  stub.changeOrders = async () => ({ items: [{ id: 1, reg_code: "BG-01", request: "加一次培训（虚拟）", kind_name: "范围", source: "启动会回流", status: "draft", status_name: "待项目经理确认", verdict: "", affects: [] }], summary: { baseline: 1, conclusion: "已生效变更累计 +0 人日" } });
   stub.pmWeekly = async () => ({ text: "BANK-A 项目周报", note: "草稿" });
   stub.outputs = async () => ({ stages: [], closeout: [] });
   stub.gateSigns = async () => ({ gates: [] });
@@ -69,6 +70,8 @@ test("交付管理 › 变更：变更单与问题风险；› 交付件：交�
   let c = await MANAGE("/project/BANK-A/change");
   expect(c.querySelector('nav[aria-label="交付管理页签"] a.on').textContent).toBe("变更");
   expect(c.textContent).toContain("加一次培训（虚拟）");
+  expect(c.querySelector('section[aria-label="变更登记册"] table[aria-label="变更登记表"]')).toBeTruthy();   // issue 1229：一份登记表
+  expect(c.textContent).not.toContain("变更单候选");
   expect(c.textContent).toContain("出境自评估报告未回收");
   expect(c.querySelector("[aria-label='关口预测时间线']")).toBeNull();
   act(() => root.unmount()); el.remove();

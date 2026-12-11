@@ -1,0 +1,125 @@
+// issue 1229（54-v4 交付管理 › 变更 / M6.change）：变更登记册一份表 + 三选一判定 + 累计人日对照合同人日图 + 就地记为变更。
+// 接口打桩，只用虚拟客户 BANK-A。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+const calls = [];
+const stub = {};
+vi.mock("../api.js", async (orig) => ({ ...(await orig()), api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }) }));
+const { default: ChangeRegister, chartConclusion } = await import("./ChangeRegister.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; for (const k of Object.keys(stub)) delete stub[k]; });
+const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+async function render() {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter><ChangeRegister code="BANK-A" /></MemoryRouter>); });
+  await tick();
+  return el;
+}
+const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.includes(t));
+const ALL = ["clarify", "adjust", "formal", "reject"];
+const SUMMARY = { counts: { draft: 1 }, contract_days: 96, days_effective: 0.5, days_pending: 6, baseline: 1, conclusion: "已生效变更累计 +0.5 人日",
+  series: [{ reg_code: "BG-01", date: "2027-01-05", days: 0.5, cum: 0.5 }] };
+const ITEMS = [
+  { id: 1, reg_code: "BG-01", request: "中期汇报提前一周", kind_name: "时间", origin: "启动会意见", source: "记为变更", days: 0.5, affects: [],
+    status: "effective", status_name: "已生效", verdict: "adjust", verdict_name: "范围内调整", allowed_actions: [] },
+  { id: 2, reg_code: "BG-02", request: "新增数据安全考核办法", kind_name: "客户额外需求", origin: "风险部电话", source: "记为变更", days: 6, affects: ["D6"],
+    commercial: true, status: "draft", status_name: "待项目经理确认", verdict: "", created_by: "u1", allowed_actions: ["clarify", "adjust", "formal", "confirm", "reject"] },
+  { id: 3, reg_code: "BG-03", request: "分行补 1 场访谈", kind_name: "范围", origin: "", source: "会议纪要", days: null, affects: [],
+    status: "agreement", status_name: "待补充协议", verdict: "formal", verdict_name: "正式变更", allowed_actions: ["agreement_signed", "reject"] },
+];
+const stubAll = (items = ITEMS) => {
+  stub.changeOrders = async () => ({ items, summary: SUMMARY });
+  stub.decideChangeOrder = async (...a) => { calls.push(["decide", ...a]); return {}; };
+  stub.clientFiles = async () => ({ exports: [] });
+};
+
+test("登记册一份表：编号、内容、类型、来源、影响评估、判定、状态；待判定的给建议", async () => {
+  stubAll();
+  const c = await render();
+  const t = c.querySelector('table[aria-label="变更登记表"]');
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["编号", "内容", "类型", "来源", "影响评估", "判定", "状态"]);
+  const rows = [...t.querySelectorAll("tbody tr")];
+  expect(rows[0].textContent).toContain("范围内调整");
+  expect(rows[1].textContent).toContain("+6 人日");
+  expect(rows[1].textContent).toContain("超出合同");
+  expect(rows[1].textContent).toContain("建议：正式变更");
+  expect(rows[2].textContent).toContain("会议纪要");          // 没有来源页时显示登记来源
+  expect(t.parentElement.className).toBe("tbl-wrap");
+  expect(c.textContent).toContain("范围基线 v1");
+});
+
+test("三选一判定：超出合同的不能判范围内调整；选定后走 decide 接口带意见", async () => {
+  stubAll();
+  const c = await render();
+  await act(async () => btn(c, "去判定").click());
+  const dlg = c.querySelector("dialog");
+  expect(dlg.getAttribute("aria-label")).toBe("变更判定 · BG-02");
+  const opts = [...dlg.querySelectorAll('[role="radio"]')];
+  expect(opts.map((o) => o.querySelector("b").textContent)).toEqual(["范围内澄清", "范围内调整", "正式变更"]);
+  expect(opts[1].disabled).toBe(true);
+  expect(opts[2].getAttribute("aria-checked")).toBe("true");          // 默认选建议
+  await act(async () => opts[0].click());
+  await act(async () => btn(dlg, "确定").click());
+  await tick();
+  expect(calls).toEqual([["decide", "BANK-A", 2, "clarify", ""]]);
+  expect(c.querySelector("dialog")).toBeNull();
+});
+
+test("没有判定权的成员只看到“待项目经理判定”和原因；待签认的项目经理可点客户已签回", async () => {
+  stubAll([{ ...ITEMS[1], allowed_actions: [], blocked_reason: "只有项目经理能判定" }, ITEMS[2]]);
+  const c = await render();
+  expect(btn(c, "去判定")).toBeUndefined();
+  expect(c.textContent).toContain("待项目经理判定 · 只有项目经理能判定");
+  await act(async () => btn(c, "客户已签回").click());
+  await tick();
+  expect(calls).toEqual([["decide", "BANK-A", 3, "agreement_signed"]]);
+  expect(c.textContent).toContain("变更单（BG-03）");
+});
+
+test("累计人日对照合同人日：图 + 一句结论；没有合同人日时只给结论", async () => {
+  stubAll();
+  let c = await render();
+  const fig = c.querySelector('figure[aria-label="累计人日对照合同人日"]');
+  expect(fig.querySelector("svg")).toBeTruthy();
+  expect(fig.textContent).toContain("合同 96 人日");
+  expect(fig.querySelector("figcaption").textContent).toBe("合同 96 人日，已生效变更 +0.5 → 96.5 人日（+1%）；待判定和待签认的 +6 人日若都生效，到 102.5 人日");
+  expect(chartConclusion({ contract_days: 0, conclusion: "x" })).toBe("x");
+  act(() => root.unmount()); el.remove();
+  stub.changeOrders = async () => ({ items: [], summary: { ...SUMMARY, contract_days: 0 } });
+  c = await render();
+  expect(c.querySelector("figure")).toBeNull();
+  expect(c.textContent).toContain("已生效变更累计 +0.5 人日");
+  expect(c.textContent).toContain("变更登记册还是空的");
+});
+
+test("页头“记为变更”就地开抽屉登记，登记后刷新登记册", async () => {
+  stubAll();
+  let n = 0;
+  stub.changeOrders = async () => { n += 1; return { items: ITEMS, summary: SUMMARY }; };
+  stub.registerChange = async (code, body) => { calls.push(["reg", code, body.origin]); return { id: 4, reg_code: "BG-04" }; };
+  const c = await render();
+  await act(async () => btn(c, "记为变更").click());
+  const f = c.querySelector('dialog form[aria-label="记为变更"]');
+  const ta = f.querySelector("textarea");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "客户新增一家分行");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => btn(f, "提交项目经理审批").click());
+  await tick();
+  expect(calls).toEqual([["reg", "BANK-A", "变更登记册"]]);
+  expect(c.querySelector("dialog")).toBeNull();
+  expect(c.textContent).toContain("已记为变更 BG-04");
+  expect(n).toBe(2);
+});
+
+test("取数失败给重试", async () => {
+  stub.changeOrders = async () => { throw new Error("x"); };
+  const c = await render();
+  expect(c.textContent).toContain("重试");
+});

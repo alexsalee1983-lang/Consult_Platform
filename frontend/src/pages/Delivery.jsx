@@ -15,6 +15,7 @@ import FieldMatrix from "../components/FieldMatrix.jsx";
 import KeyPersons from "../components/KeyPersons.jsx";
 import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import PmLine from "../components/PmLine.jsx";
+import ChangeRegister from "../components/ChangeRegister.jsx";
 import ScopeAsks from "../components/ScopeAsks.jsx";
 import DepthChange from "../components/DepthChange.jsx";
 import { MaterialLedger } from "../components/DocsBoard.jsx";
@@ -129,7 +130,7 @@ export function DeliveryManagePage({ code }) {
             </>
           )}
           {tab === "plan" && <PmLine code={code} part="plan" />}
-          {tab === "change" && <><DepthChange code={code} onChange={load} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
+          {tab === "change" && <><DepthChange code={code} onChange={load} /><ChangeRegister code={code} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
           {tab === "exc" && (
             <>
               <div className="sub">不按计划走时在这里处置；每一步留痕。</div>
