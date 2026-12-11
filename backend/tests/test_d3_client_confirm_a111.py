@@ -1,7 +1,7 @@
 """六期 A111：D3 事实清单客户确认（app/project/d3_confirm.py）。
 
 导出客户确认版 Excel（只含事实与证据编号，隐藏编号列、下拉“认可/有异议”、异议说明列）；导入客户反馈按隐藏编号逐条对上，
-异议说明过机密级检测；逐条处理异议（补证 / 修改 / 认可）；全部确认后调研 → 分析关口不再卡。虚拟客户数据。
+异议说明过机密级检测；逐条处理异议（补证 / 修改 / 认可）；全部确认后分析 → 设计关口不再卡（#1243 Q3 后移）。虚拟客户数据。
 """
 import io
 import secrets
@@ -163,7 +163,7 @@ def test_accept_resolves_and_stage_gate_blocks_until_done():
     _import(c, code, _feedback(rows, {Q1: ("有异议", "时限口径不同（虚拟）"), Q2: ("认可", "")}))
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
-        assert stages.phase2_exit_missing(db, p)
+        assert stages.analysis_exit_missing(db, p)
     st = c.get(f"/api/projects/{code}/d3/client-confirm").json()
     item = next(i for i in st["items"] if i["key"] == Q1)
     r = c.post(f"/api/projects/{code}/d3/client-confirm/items/{item['id']}", json={"action": "accept"})
@@ -172,14 +172,15 @@ def test_accept_resolves_and_stage_gate_blocks_until_done():
                   json={"action": "bogus"}).status_code == 409                  # 已确认的轮次不能再改
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
-        assert stages.phase2_exit_missing(db, p) == []
+        assert stages.analysis_exit_missing(db, p) == []
 
 
 def test_post_interview_decisions_included_and_old_projects_not_gated():
     code, c = _project()
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
-        assert stages.phase2_exit_missing(db, p) == []                        # 旧流程、没开过确认的不卡
+        assert stages.analysis_exit_missing(db, p) == []                      # 旧流程、没开过确认的不卡
+        assert stages.phase2_exit_missing(db, p) == []
         # 生产方 A110：访谈后补充的决定记录（真实写入路径）
         user = db.scalar(select(User))
         post_interview._record(db, user, p, "告警分级口径以制度为准", "keep", [], "按制度口径")
@@ -194,3 +195,49 @@ def test_wrong_round_or_not_xlsx_rejected():
     rows[0][1] = "999999"
     assert _import(c, code, _feedback(rows, {})).status_code == 422
     assert _import(c, code, b"not a zip").status_code == 422
+
+
+def test_gate_shift_q3_materials_then_d3(monkeypatch):
+    """#1243（#1228 Q3）：调研 → 分析只看资料回收完成；D3 客户确认未闭环能进分析、不能进设计；闭环后能进设计。"""
+    from app.models import MaterialReceipt
+    from app.project import materials
+
+    code, c = _project(intake=True)
+    monkeypatch.setattr(materials, "items", lambda project: [
+        materials.Item(code="M-01", name="安全运营制度（虚拟）", provider="贵方接口人", required=True),
+        materials.Item(code="M-02", name="值班表（虚拟）", provider="贵方接口人", required=False)])
+    empty = {i: [] for i in range(len(stages.PHASES))}            # 交付件全签（没有交付件的段视为满足）
+    analysis = stages.PHASES.index("分析")
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        p.phase = 1
+        db.commit()
+        assert stages.phase2_exit_missing(db, p) == ["必需资料还有 1 项未回收（未提供或被拦截退回）"]
+        assert stages.target(db, p, empty) == 1                       # 资料没回收完：不进分析
+        assert stages.overview(db, p)["exit_missing"] == stages.phase2_exit_missing(db, p)
+        db.add(MaterialReceipt(project_id=p.id, item_code="M-01", status="substitute", note="以周报替代（虚拟）",
+                               blocked_count=0))
+        db.commit()
+        assert stages.phase2_exit_missing(db, p) == []                # 可选项 M-02 未提供不卡
+        assert stages.analysis_exit_missing(db, p)                     # D3 还没交客户确认
+        assert stages.target(db, p, empty) == analysis                # 能进分析、不能进设计
+        p.phase = analysis
+        db.commit()
+        assert stages.overview(db, p)["exit_missing"] == stages.analysis_exit_missing(db, p)
+    rows = _rows(_export(c, code))
+    assert _import(c, code, _feedback(rows, {Q1: ("认可", ""), Q2: ("认可", "")})).status_code == 200
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        assert stages.analysis_exit_missing(db, p) == []
+        assert stages.target(db, p, empty) >= stages.DESIGN           # D3 闭环后能进设计
+
+
+def test_gate_shift_q3_legacy_project_unchanged():
+    code, _ = _project()
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        p.phase = 1
+        db.commit()
+        empty = {i: [] for i in range(len(stages.PHASES))}
+        assert stages.phase2_exit_missing(db, p) == [] and stages.analysis_exit_missing(db, p) == []
+        assert stages.target(db, p, empty) > stages.DESIGN             # 旧流程没开过确认：不加关口
