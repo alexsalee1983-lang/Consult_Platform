@@ -192,7 +192,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   }, [code, dcode, seq, version]);
   useEffect(() => { setDiff(null); load(); }, [load]);
   useEffect(() => { setVersion(null); setEdit(null); }, [seq]);
-  // 六期 A90：本章知识三态与把握不大的引用（B70 对账）；取不到不影响写稿
+  // 六期 A90：本章知识四态与勉强的引用（B70 对账）；取不到不影响写稿
   const [kbw, setKbw] = useState(null);
   const curVer = s?.current_version;
   useEffect(() => { api.kbWritable(code, dcode).then(setKbw).catch(() => setKbw(null)); }, [code, dcode, curVer]);
