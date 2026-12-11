@@ -927,6 +927,31 @@ test("合同要点卡：先行启动提示、关口 1 还差、核对完成时�
   expect(saved[0][2]).toBe(true);
 });
 
+test("六期 #1296：合同要点只列低置信与不一致项，其余折叠为自动通过", async () => {
+  const saved = [];
+  const fields = [...INTAKE_FIELDS, { key: "scope", name: "范围", drives: "D1" }, { key: "period", name: "周期", drives: "关口" }];
+  stub.intake = async () => ({ ...INTAKE, fields, card: { ...INTAKE.card, basis_kind: "contract", fields: {
+    goal: { value: "建立安全运营体系", state: "", source: "合同", confidence: "low" },
+    payments: { value: "", state: "unstated", source: "", confidence: "" },
+    scope: { value: "现状评估", state: "verified", source: "合同第 1 条", confidence: "high" },
+    period: { value: "三个月", state: "clarify", source: "合同（与第 1 版要点卡不一致）", confidence: "high" } } } });
+  stub.saveContractCard = async (code, f, checked) => { saved.push(f); return {}; };
+  const c = await render(<Intake code="BANK-A" step={2} />);
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const review = c.querySelector('[aria-label="需要核对的要点"]');
+  expect([...review.querySelectorAll("tbody tr")].map((r) => r.cells[0].firstChild.textContent)).toEqual(["目标", "周期"]);
+  expect(review.textContent).toContain("低置信");
+  expect(c.querySelector('[aria-label="目标状态"]').value).toBe("");
+  const auto = c.querySelector("details");
+  expect(auto.querySelector("summary").textContent).toBe("其余 2 项已自动通过（展开查看）");
+  expect(auto.querySelector('[aria-label="范围状态"]').value).toBe("verified");
+  const sel = c.querySelector('[aria-label="目标状态"]');
+  await act(async () => { sel.value = "verified"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "核对完成").click(); await new Promise((r) => setTimeout(r, 0)); });
+  expect(saved[0].goal.state).toBe("verified");
+  expect(saved[0].period.state).toBe("clarify");
+});
+
 test("旧流程项目不显示合同要点卡", async () => {
   stub.intake = async () => ({ ...INTAKE, intake: false });
   const c = await render(<Intake code="BANK-A" />);
