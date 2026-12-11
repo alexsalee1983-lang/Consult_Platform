@@ -235,7 +235,7 @@ def _num(x: float) -> float | int:
 
 
 def summary(db: Session, project: Project, today: date | None = None) -> dict:
-    """登记册页头：计数、人日、基线版本、累计人日线（已生效，按生效时间）与一句结论、本周新增（周报取用）。"""
+    """登记册页头：计数、人日、合同人日、基线版本、累计人日线（已生效，按生效时间）与一句结论、本周新增（周报取用）。"""
     today = today or date.today()
     rows = list(db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == project.id).order_by(ChangeOrder.id)))
     eff = sorted((r for r in rows if r.status == "effective"), key=lambda r: (r.decided_at or r.created_at, r.id))
@@ -251,7 +251,9 @@ def summary(db: Session, project: Project, today: date | None = None) -> dict:
     text = f"已生效变更累计 {_num(cum):+g} 人日，范围基线 v{base}"
     if counts["draft"] or counts["agreement"]:
         text += f"；{counts['draft']} 条待判定、{counts['agreement']} 条待客户签认（{_num(pending):+g} 人日）"
-    return {"counts": counts, "days_effective": _num(cum), "days_pending": _num(pending),
+    from . import depth, quote                       # issue 1229：合同人日 = 档位基准人日（与驾驶舱“投入”灯同口径）
+    contract = quote.params()["base_days"].get(depth.get(db, project)) or 0
+    return {"counts": counts, "days_effective": _num(cum), "days_pending": _num(pending), "contract_days": _num(contract),
             "weeks_effective": sum(r.weeks or 0 for r in eff), "baseline": base, "series": series,
             "week_new": sum(1 for r in rows if r.created_at.date() >= mon), "conclusion": text}
 

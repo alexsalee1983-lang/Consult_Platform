@@ -346,6 +346,8 @@ export const api = {
   interviewPlanEntries: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/plan-entries`),
   interviewExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/export`),
   // 六期 D10：对客文件统一工作台——外发登记、导入离线修改 / 客户批注（只出对照，不落库）、验收单与数据处置确认书导出
+  // issue 1229：交付管理 › 交付件 › 资料台账（六期 A108 资料清单台账，只读）
+  materials: (code) => request(`/api/projects/${encodeURIComponent(code)}/materials`),
   clientFiles: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-files`),
   clientFileImport: (code, kind, file, { ref = "", base = "" } = {}) => {
     const fd = new FormData();

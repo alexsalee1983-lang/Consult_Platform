@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
 import { dirBrief, dirLabel, dirLight, needReason, staleText } from "../directions.js";
+import { ChangeForm } from "./ChangeForm.jsx";
 import { LoadFail } from "./common.jsx";
 import { Drawer, EmptyState } from "./kit.jsx";
 
@@ -36,6 +37,7 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [chg, setChg] = useState(false);       // issue 1229：客户定制要求就地“记为变更”，不跳页
   const change = d.state !== "pending";
   const custom = pick === "custom";
   const must = custom || needReason(q, pick);
@@ -87,9 +89,10 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
       {error && <div className="sub err" role="alert">{error}</div>}
       <div className="row wrap g6">
         <button className="btn sm" aria-pressed={custom} onClick={() => { setPick(custom ? "" : "custom"); setError(""); }}>＋ 自定义</button>
-        <Link className="btn sm" to={`${base(code)}/change`}>客户定制要求 → 记为变更</Link>
+        <button className="btn sm" aria-pressed={chg} onClick={() => setChg(!chg)}>客户定制要求 → 记为变更</button>
         {d.state === "pending" && <button className="btn sm" onClick={() => onClose("已列入方案评审材料“待您决定的取舍点”")}>带到评审会让客户定</button>}
       </div>
+      {chg && <ChangeForm code={code} origin={`方案取舍 · 方向 ${d.no}`} onCancel={() => setChg(false)} onDone={(m) => onClose(m)} />}
       <div className="sub">选定后结果带入目标方案和路线图；改选时受影响的地方标“需更新”。</div>
     </Drawer>
   );

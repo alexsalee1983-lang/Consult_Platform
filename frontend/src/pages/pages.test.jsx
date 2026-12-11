@@ -309,14 +309,14 @@ test("issue 1223 项目栏：节点后带会议日期（从主计划来），切
   expect(nodes.filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.querySelector(".lbl").textContent)).toEqual(["中期汇报"]);
 });
 
-test("输出页：列出交付件，每条有“⌖ 驾驶舱”回到对应节点", async () => {
+test("交付件总表：每行链到交付件工作台；旧按阶段列表下线（issue 1229 / 924）", async () => {
   stub.project = async () => PROJECT;
   const c = await render(<OutputPage code="BANK-A" />);
-  expect(c.querySelector('a[href="/project/BANK-A/deliverables/D1"]')?.textContent).toContain("现状差距分析");
-  expect(c.querySelector('a[href="/project/BANK-A?focus=deliv%3AD1"]')?.textContent).toBe("⌖ 驾驶舱");
+  expect(c.querySelector('table[aria-label="交付件总表"] a[href="/project/BANK-A/deliverables/D1"]')?.textContent).toBe("现状差距分析");
+  expect(c.querySelector('section[aria-label="交付件"]')).toBeNull();
 });
 
-test("输出页（A33）：按阶段列输出包组件，已签署给只读查看，阶段包一键导出", async () => {
+test("交付件总表（A33 输出包）：类型取组件格式，组件编号不上页面，阶段包一键导出", async () => {
   stub.project = async () => PROJECT;
   stub.outputs = async () => ({
     stages: [{ stage: "启动", deliverables: [{ code: "D1", title: "现状差距分析", status: "signed", signed: true,
@@ -326,17 +326,13 @@ test("输出页（A33）：按阶段列输出包组件，已签署给只读查�
   });
   stub.exportStage = vi.fn(async () => ({ name: "BANK-A-启动阶段包.zip" }));
   const c = await render(<OutputPage code="BANK-A" />);
-  const sec = c.querySelector('section[aria-label="交付件"]');
-  expect(sec.querySelector("h2").textContent).toBe("交付件");   // #1087：54-v4 叫交付件，不叫输出包
-  expect(c.innerHTML).not.toContain("D1-C0");                    // 组件编号不进悬停提示
+  const t = c.querySelector('table[aria-label="交付件总表"]');
+  expect(c.innerHTML).not.toContain("D1-C0");
   expect([...c.querySelectorAll(".mono")].map((m) => m.textContent)).not.toContain("D1");
-  expect(sec.textContent).toContain("范围确认单 · Word");
-  expect(sec.textContent).toContain("外包方案 · PPT（可选）");
-  expect(sec.textContent).toContain("只读查看");
-  expect(sec.textContent).toContain("项目复盘");
-  await act(async () => [...sec.querySelectorAll("button")].find((b) => b.textContent === "导出阶段包").click());
+  expect(t.querySelector("tbody tr td:nth-child(2)").textContent).toBe("Word · PPT");
+  await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent === "导出阶段包 · 启动").click());
   expect(stub.exportStage).toHaveBeenCalledWith("BANK-A", "启动");
-  expect(sec.textContent).toContain("已导出 BANK-A-启动阶段包.zip");
+  expect(c.textContent).toContain("已导出 BANK-A-启动阶段包.zip");
 });
 
 test("抽屉：✕ 关闭，“查看全部”跳子页面", async () => {
