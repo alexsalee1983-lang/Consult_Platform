@@ -39,7 +39,7 @@ const VIEW = {
 const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 async function type(ta, v) {
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, v);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(ta), "value").set.call(ta, v);
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
@@ -101,10 +101,32 @@ test("自定义方案：不选候选、写方案；已定方向改选带 change"
   expect(c.textContent).toContain("已标“需更新”");
   await act(async () => c.querySelector('[aria-label="方向 2 分级与访问控制联动"]').click());
   dlg = c.querySelector("dialog");
-  expect([...dlg.querySelectorAll("a")].find((x) => x.textContent.includes("记为变更")).getAttribute("href")).toBe("/project/BANK-A/change");
+  expect([...dlg.querySelectorAll("a")].some((x) => x.textContent.includes("记为变更"))).toBe(false);   // issue 1229：就地登记，不跳页
   await act(async () => btn(dlg, "带到评审会让客户定").click());
   expect(c.querySelector("dialog")).toBeNull();
   expect(c.textContent).toContain("已列入方案评审材料“待您决定的取舍点”");
+});
+
+test("issue 1229：客户定制要求就地“记为变更”——抽屉内填表登记进变更登记册，不跳页", async () => {
+  stub.tradeoffs = async () => VIEW;
+  const sent = [];
+  stub.registerChange = async (code, body) => { sent.push([code, body]); return { id: 3, reg_code: "BG-03" }; };
+  const c = await render(<DirectionBar code="BANK-A" />);
+  await act(async () => c.querySelector('[aria-label="方向 2 分级与访问控制联动"]').click());
+  const dlg = c.querySelector("dialog");
+  expect(dlg.querySelector('form[aria-label="记为变更"]')).toBeNull();
+  await act(async () => btn(dlg, "记为变更").click());
+  const f = dlg.querySelector('form[aria-label="记为变更"]');
+  expect(f.textContent).toContain("来源：方案取舍 · 方向 2");
+  expect(btn(f, "提交项目经理审批").disabled).toBe(true);
+  await act(async () => btn(f, "人日").click());
+  await type(f.querySelector('textarea[aria-label="变更说明"]'), "客户要求顺带出考核办法");
+  await type(f.querySelector('input[aria-label="人日影响"]'), "6");
+  await act(async () => f.querySelector('input[type="checkbox"]').click());
+  await act(async () => btn(f, "提交项目经理审批").click());
+  expect(sent).toEqual([["BANK-A", { request: "客户要求顺带出考核办法", kind: "days", origin: "方案取舍 · 方向 2", days: 6, weeks: null, commercial: true }]]);
+  expect(c.querySelector("dialog")).toBeNull();
+  expect(c.textContent).toContain("已记为变更 BG-03");
 });
 
 test("还没有方向时请 Agent 出题；取数失败给重试", async () => {
@@ -119,4 +141,22 @@ test("还没有方向时请 Agent 出题；取数失败给重试", async () => {
   stub.tradeoffs = async () => { throw new Error("x"); };
   const c2 = await render(<DirectionBar code="BANK-A" />);
   expect(c2.textContent).toContain("重试");
+});
+
+test("单 1232 客户自定义方案（54-v4 MD.custom）：说明“候选只是起点”，写方案后作为第 N+1 个选项加入并选定", async () => {
+  stub.tradeoffs = async () => VIEW;
+  const sent = [];
+  stub.tradeoffChoose = async (code, id, body) => { sent.push([id, body]); return {}; };
+  const c = await render(<DirectionBar code="BANK-A" />);
+  await act(async () => c.querySelector('[aria-label="方向 2 分级与访问控制联动"]').click());
+  const dlg = c.querySelector("dialog");
+  await act(async () => btn(dlg, "自定义").click());
+  const box = dlg.querySelector('[aria-label="客户自定义方案"]');
+  expect(box.textContent).toContain("候选只是起点");
+  expect(box.textContent).toContain("超出合同范围的走“记为变更”");
+  const add = btn(box, "作为第 4 个选项加入");
+  expect(add.disabled).toBe(true);
+  await type(box.querySelector('textarea[aria-label="自定义方案"]'), "集中管控，两家分行保留本地审批，过渡期 6 个月");
+  await act(async () => btn(box, "作为第 4 个选项加入").click());
+  expect(sent).toEqual([[12, { choice: "", reason: "集中管控，两家分行保留本地审批，过渡期 6 个月", change: false }]]);
 });

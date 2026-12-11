@@ -201,6 +201,20 @@ def can_see(r: Row, knowledge: bool) -> bool:
     return knowledge or not r.restricted or "consultant" in r.visible_roles
 
 
+REUSE_TOP = 5
+
+
+def reuse(rows: list[Row], cites: Mapping[str, Any], *, knowledge: bool, limit: int = REUSE_TOP) -> dict[str, Any]:
+    """K3（#1228，54-v4 知识全景“引用 · 复用”）：视图内条目按累计引用次数取前 limit 条（编号、标题、次数、最后引用日），
+    另计零引用条数。cites 为 cite_archive.citations（现行编号 → Cite）；受限条目对非知识角色不列。只出计数，不含项目。"""
+    seen = [r for r in rows if can_see(r, knowledge)]
+    hit = sorted((r for r in seen if (c := cites.get(r.doc_id)) and c.count),
+                 key=lambda r: (-cites[r.doc_id].count, r.doc_id))[:limit]
+    top = [{"doc_id": r.doc_id, "title": r.title, "citations": cites[r.doc_id].count,
+            "last_cited": cites[r.doc_id].last.date().isoformat() if cites[r.doc_id].last else None} for r in hit]
+    return {"top": top, "zero": sum(1 for r in seen if not (cites.get(r.doc_id) and cites[r.doc_id].count))}
+
+
 def domain_detail(rows: list[Row], onto: ontology.Ontology, mdoc: Mapping[str, Any], key: str, *,
                   citations: Mapping[str, int], in_view: set[str] | None = None) -> dict[str, Any] | None:
     dom = next((d for d in onto.domains if d.key == key), None)

@@ -20,6 +20,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.yamlx import yaml_load
+
 from ..core.db import utcnow
 from ..models.runtime_config import RuntimeConfigItem, RuntimeConfigVersion
 
@@ -82,14 +84,12 @@ def _base_number(raw: Mapping[str, Any]) -> int:
 
 
 def _file_raw() -> dict[str, Any]:
-    import yaml
 
     from ..kb.reconcile import RULES_FILE
     from ..products.config import catalog_dir
-
     from ..project.retention import DEFAULT_MONTHS
 
-    raw = yaml.safe_load((catalog_dir() / RULES_FILE).read_text(encoding="utf-8")) or {}
+    raw = yaml_load((catalog_dir() / RULES_FILE).read_text(encoding="utf-8")) or {}
     if _get(raw, RETENTION_KEY) is None:
         _set(raw, RETENTION_KEY, DEFAULT_MONTHS)
     return raw

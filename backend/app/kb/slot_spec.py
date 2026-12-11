@@ -16,8 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-import yaml
-
+from app.core.yamlx import yaml_load
 
 CONTROLS_FILE = Path("knowledge") / "controls" / "v0.yaml"
 MAPPINGS_FILE = Path("knowledge") / "controls" / "mappings_v0.yaml"
@@ -26,7 +25,7 @@ SCOPE_CTX = {"industries": "industry", "jurisdictions": "jurisdiction", "deploym
 
 
 def _read(path: Path) -> dict[str, Any]:
-    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return yaml_load(path.read_text(encoding="utf-8")) or {}
 
 
 def _root(base: Path | None) -> Path:

@@ -162,9 +162,8 @@ def test_weekly_brief_counts(team):
         audit.record(db, actor=name, action="deliverable.sign", result="allowed", project_code=code)
         audit.record(db, actor=name, action="deliverable.export", result="allowed", project_code=code)  # 只读，不算
         audit.record(db, actor=name, action="deliverable.sign", result="denied", project_code=code)     # 被拒，不算
-    r = c.get(f"/api/projects/{code}/weekly-brief")
-    assert r.status_code == 200, r.text
-    b = r.json()
+    with SessionLocal() as db:   # #1196：HTTP 接口已下线，简报只经项目管理周报（pm_line）消费
+        b = stages.weekly_brief(db, _project(db, code))
     assert b["auto"]["total"] == 2 and b["manual"]["total"] == 1
     assert b["manual"]["items"] == [{"action": "deliverable.sign", "label": "签署交付件", "count": 1}]
     assert b["todo"]["confirmations"] == 1
@@ -173,7 +172,7 @@ def test_weekly_brief_counts(team):
     with SessionLocal() as db:
         b2 = stages.weekly_brief(db, _project(db, code), now=utcnow() + timedelta(days=8))
     assert b2["auto"]["total"] == 0                                        # 下周看不到上周
-    assert o.get(f"/api/projects/{code}/weekly-brief").status_code == 404
+    assert o.get(f"/api/projects/{code}/weekly-brief").status_code == 404   # #1196 已下线
 
 
 def test_weekly_brief_monday_early_beijing(team):

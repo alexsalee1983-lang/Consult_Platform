@@ -1620,6 +1620,30 @@ def agent_eval_majority(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def eval_gate_summary(args: argparse.Namespace) -> int:
+    import json
+    from pathlib import Path
+
+    from .core.db import SessionLocal
+    from .services import eval_gate
+
+    path = Path(args.file) if args.file else eval_gate.summary_path()
+    if path.is_file():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        print(f"摘要文件：{path}")
+    else:
+        with SessionLocal() as db:
+            recent = eval_gate._verdicts(db, 1)
+        if not recent:
+            print(f"没有回归评测结论（摘要文件 {path} 不存在，审计里也没有）")
+            return 0
+        data = recent[0]
+        print(f"摘要文件 {path} 不存在，以下读最近一次审计 {eval_gate.ACTION}")
+    for line in eval_gate.format_summary(data):
+        print(line)
+    return 0
+
+
 def agent_eval(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
@@ -2076,6 +2100,9 @@ def main(argv: list[str] | None = None) -> int:
     am3 = sub.add_parser("agent-eval-majority", help="真模型多轮判定（三期 C8，测试机用）：多份 agent-eval --out 结果按每题多数判定，红线题一轮失败即不通过")
     am3.add_argument("reports", nargs="+", help="各轮 agent-eval --out 写出的 JSON")
     am3.set_defaults(func=agent_eval_majority)
+    eg = sub.add_parser("eval-gate-summary", help="回归评测门（五期 F7）最近一次结论：三个指标 + 未通过题逐题命中类别（只有题号与类别，#1213）")
+    eg.add_argument("--file", default="", help="摘要文件路径；默认 REGRESSION_GATE_SUMMARY（留空为系统临时目录 eval_gate_summary.json）")
+    eg.set_defaults(func=eval_gate_summary)
     lt = sub.add_parser("loadtest-accounts", help="压测账号（只在开发、测试环境）：建或重置 lt-xx 并加入压测项目；--disable 停用")
     lt.add_argument("--count", type=int, default=20)
     lt.add_argument("--project", default="LOAD-A")

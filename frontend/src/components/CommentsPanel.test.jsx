@@ -16,7 +16,7 @@ vi.mock("../api.js", async (orig) => ({
     comments: async () => ({ items, open: 4 }),
     disposeComment: async (code, dcode, key, decision, reason) => {
       calls.push({ key, decision, reason });
-      return { ...items.find((x) => x.key === key), status: decision === "adopt" ? "adopted" : "declined", reason };
+      return { ...items.find((x) => x.key === key), status: { adopt: "adopted", decline: "declined", partial: "partial" }[decision], reason };
     },
   },
 }));
@@ -48,4 +48,34 @@ test("按段分组显示本章和全文意见，不采纳要写理由", async ()
   await act(async () => { byText("确认不采纳").click(); });
   expect(calls[1]).toEqual({ key: "S2", decision: "decline", reason: "附录已统一" });
   expect(el.textContent).toContain("理由：附录已统一");
+});
+
+const typeIn = async (input, v) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, v);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+test("issue 1231 批注合并：只列客户批注、按章挂卡，部分采纳要写采纳哪部分", async () => {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<CommentsPanel code="BANK-A" dcode="D4" source="client" />); });
+  expect(el.querySelector('[aria-label="批注合并"]')).not.toBeNull();
+  expect(el.textContent).not.toContain("升级路径没写时限");
+  expect(el.textContent).toContain("客户批注待处理 2 条");
+  const labels = [...el.querySelectorAll(".cap")].map((x) => x.textContent);
+  expect(labels).toEqual(["第 2 章", "全文"]);
+  await act(async () => { byText("部分采纳").click(); });
+  expect(byText("确认部分采纳").disabled).toBe(true);
+  await typeIn(el.querySelector("input"), "只改第一句");
+  await act(async () => { byText("确认部分采纳").click(); });
+  expect(calls[0]).toEqual({ key: "C4", decision: "partial", reason: "只改第一句" });
+  expect(el.textContent).toContain("部分采纳");
+  expect(el.textContent).toContain("采纳范围：只改第一句");
+});
+
+test("评审意见没有部分采纳按钮", async () => {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => { root = createRoot(el); root.render(<CommentsPanel code="BANK-A" dcode="D4" seq={1} />); });
+  const btns = (k) => [...el.querySelector(`[aria-label="意见 ${k}"]`).querySelectorAll("button")].map((b) => b.textContent);
+  expect(btns("R1-0")).toEqual(["采纳", "不采纳"]);
+  expect(btns("C3")).toEqual(["采纳", "部分采纳", "不采纳"]);
 });
