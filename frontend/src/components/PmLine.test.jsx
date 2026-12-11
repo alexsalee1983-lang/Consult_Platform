@@ -43,8 +43,18 @@ test("五块都出：关口预测时间线、周报可改可导出、催收逾�
   expect(c.querySelector("a[href='/project/BANK-A/change']")).toBeTruthy();
   const ta = c.querySelector("textarea[aria-label='周报正文']");
   expect(ta.value).toContain("本周进展");
-  const b = [...c.querySelectorAll("button")].find((x) => x.textContent.startsWith("审好了"));
+  const b = [...c.querySelectorAll("button")].find((x) => x.textContent.startsWith("看过例外"));
   await act(async () => { b.click(); });
   expect(sent).toEqual([["BANK-A", ta.value]]);
   expect(c.textContent).toContain("已导出 BANK-A-项目周报.docx");
+});
+
+test("周报无例外自动定稿：按钮直接导出，不提示审（#1240）", async () => {
+  stub.pm = () => Promise.resolve(PM);
+  stub.pmWeekly = () => Promise.resolve({ text: "BANK-A 项目周报", note: "无例外，已自动定稿", exceptions: 0, auto_final: true });
+  const c = await render(<PmLine code="BANK-A" />);
+  const labels = [...c.querySelectorAll("button")].map((x) => x.textContent);
+  expect(labels.some((x) => x.startsWith("已自动定稿，直接导出"))).toBe(true);
+  expect(labels.some((x) => x.startsWith("审好了"))).toBe(false);
+  expect(c.textContent).not.toContain("审一下导出");
 });
