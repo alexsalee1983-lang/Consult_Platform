@@ -20,7 +20,10 @@ vi.mock("../api.js", async (orig) => ({
     },
     midtermPreview: async () => ({ effects: [{ kind: "reword", item: "F-02", text: "F-02 现状改用客户确认的措辞" }], unmarked: 0 }),
     confirmMidterm: async () => { calls.push(["confirm-mid"]); mid.status = "confirmed"; return {}; },
-    reviewReturn: async () => ({ meeting: rev, can_confirm: true }),
+    reviewReturn: async () => ({ meeting: rev, can_confirm: true, targets: [
+      { value: "D5", name: "目标方案整件", group: "目标方案" },
+      { value: "D5-2", name: "目标方案第 2 章　运营指标", group: "目标方案" },
+      { value: "RM:M-01", name: "路线图措施“建立夜间值守”", group: "路线图措施" }] }),
     openReviewReturn: async () => rev,
     addReviewOpinion: async (code, text, target) => {
       calls.push(["opinion", text, target]);
@@ -88,7 +91,10 @@ test("方案评审会：会上录入评审意见再逐条处理", async () => {
   rev = { id: 4, kind: "review", status: "open", items: [] };
   await render(REVIEW, "方案评审会");
   const box = el.querySelector('[aria-label="录入评审意见"]');
-  await act(async () => { type(box.querySelector("input"), "D5-2"); type(box.querySelector("textarea"), "牵头部门写风险部"); });
+  const sel = box.querySelector('select[aria-label="涉及"]');
+  expect([...sel.options].map((o) => o.textContent)).toEqual(["选涉及的交付件或章", "目标方案整件", "目标方案第 2 章　运营指标", "路线图措施“建立夜间值守”"]);
+  expect(box.textContent).not.toMatch(/D\d|RM:|M-\d/);     // #1197：界面不出现内部编号
+  await act(async () => { sel.value = "D5-2"; sel.dispatchEvent(new Event("change", { bubbles: true })); type(box.querySelector("textarea"), "牵头部门写风险部"); });
   await act(async () => { btn("记一条", box).click(); });
   expect(calls).toContainEqual(["opinion", "牵头部门写风险部", "D5-2"]);
   const row = el.querySelector('[aria-label="请您确认"] li');
