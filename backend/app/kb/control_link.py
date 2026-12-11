@@ -12,7 +12,7 @@
 引不到条款的条目经 Agent 按清单判断（第三步，`agent_backfill` / 任务 kb.control_link_agent）：
 - 复用知识审核 Agent（agents/roles/kb-reviewer.md，不改 md），平台调用说明里给出本产品控制项清单（编号、名称、域），
   只经 agents/call.py → 网关；Agent 只能从清单里选，清单外编号丢弃；
-- 置信“高”的直接写进 control_ids 并同步标签；只有“中/低”的不写，记一条 review_role=control_link、decision=flag 的
+- 置信达规则文件 label_confidence_min（0.8；“高”折 0.9）的直接写进 control_ids 并同步标签；都低于阈值的不写，记一条 review_role=control_link、decision=flag 的
   例外（findings 带候选编号，供知识管理员处理）；判为都不涉及的记 decision=approve、空候选；
 - 每个现行版本只判一次（同一条记录即续跑标记，版本更新或 B64 换版标 stale 后重判）；演示模式、模型出错不记，下次再判；
 - 分批：一个任务判 AGENT_BATCH 条，还有剩余就排下一个任务（同一时刻只排一个）；
@@ -24,6 +24,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, contains_eager
@@ -154,6 +155,7 @@ LEVEL = "standard"
 AGENT_BATCH = 50
 MAX_BODY = 4000
 CONFIDENCE = ("高", "中", "低")
+CONF_SCORE = {"高": 0.9, "中": 0.6, "低": 0.3}   # K3（X12-6）：文字置信折成数值，与规则文件 label_confidence_min（0.8）比
 STALE = "stale"          # B64：控制项目录或映射换版后作废的判断，按新清单重判（link_pool.relink）
 
 OUTPUT_RULES = """
@@ -168,6 +170,23 @@ OUTPUT_RULES = """
 **只输出一个 JSON 对象**，不要输出其他文字：
 
 {"links": [{"id": "控制项编号", "confidence": "高 | 中 | 低"}], "reason": "一句话理由（不超过 60 字）"}"""
+
+
+def confidence_score(x: object) -> float | None:
+    """Agent 给的置信：0～1 的数（或数字字符串）原样用，高 / 中 / 低按 CONF_SCORE 折算；其余不认（None）。"""
+    if isinstance(x, bool):
+        return None
+    if isinstance(x, int | float):
+        v = float(x)
+    else:
+        t = str(x or "").strip()
+        if t in CONF_SCORE:
+            return CONF_SCORE[t]
+        try:
+            v = float(t)
+        except ValueError:
+            return None
+    return v if 0 <= v <= 1 else None
 
 
 @lru_cache(maxsize=4)
@@ -230,15 +249,21 @@ def judge(db: Session, item: KbItem, v: KbVersion, *, base: Path | None = None, 
         return "skipped"
     if res.completion.demo or not isinstance(res.data, dict):
         return "skipped"
-    picks: dict[str, str] = {}
+    from .reconcile import load_rules
+
+    floor = load_rules().label_confidence_min
+    picks: dict[str, Any] = {}
+    scores: dict[str, float] = {}
     for x in res.data.get("links") or []:
         if not isinstance(x, dict):
             continue
         code = str(x.get("id", "")).strip().upper()
-        conf = str(x.get("confidence", "")).strip()
-        if code in allowed and conf in CONFIDENCE and code not in picks:
-            picks[code] = conf
-    high = sorted(c for c, f in picks.items() if f == "高")[:CONTROL_IDS_MAX]
+        raw = x.get("confidence", "")
+        score = confidence_score(raw)
+        if code in allowed and score is not None and code not in picks:
+            picks[code] = raw.strip() if isinstance(raw, str) else raw
+            scores[code] = score
+    high = sorted(c for c in picks if scores[c] >= floor)[:CONTROL_IDS_MAX]
     reason = str(res.data.get("reason", ""))[:200]
     if high:
         item.control_ids = high
@@ -247,7 +272,7 @@ def judge(db: Session, item: KbItem, v: KbVersion, *, base: Path | None = None, 
         comment = f"控制项挂接 Agent：按清单判断挂 {len(high)} 个控制项"
     elif picks:
         outcome, decision = "flagged", "flag"
-        comment = "控制项挂接 Agent：只有中低置信的候选，请知识管理员确认挂哪些控制项"
+        comment = f"控制项挂接 Agent：候选置信都低于 {floor}，请知识管理员确认挂哪些控制项"
     else:
         outcome, decision = "none", "approve"
         comment = "控制项挂接 Agent：与本产品控制项都不直接相关"

@@ -23,3 +23,8 @@ test("界面源码（注释除外）不出现 v4 禁用词与旧四态称呼", (
     .map((l, i) => [relative(SRC, p), i + 1, l.match(BANNED)?.[0]]).filter((x) => x[2]).map((x) => x.join(":")));
   assert.deepEqual(hits, []);
 });
+
+// K3（#1228）：A178 存量清理——kbWritable.js、Deliverable.jsx 连注释也不留旧符号与旧称呼
+test("kbWritable.js、Deliverable.jsx 全文无 ⛔ 与“把握不大”", () => {
+  for (const f of ["kbWritable.js", "pages/Deliverable.jsx"]) assert.doesNotMatch(readFileSync(join(SRC, f), "utf8"), /⛔|把握不大/, f);
+});
