@@ -9,7 +9,7 @@ thresholds:
   fresh: {green: 95, orange: 85}      # 新不新
   reliable: {green: 75, orange: 55}   # 靠不靠谱
 cap_orange_on_required_missing: true  # 必填检查点有缺，整格最高橙
-red_on_recent_required_missing: true  # 近期项目要用的必填检查点缺，直接红且 ⛔不能写
+red_on_recent_required_missing: true  # 近期项目要用的必填检查点缺，直接红且不能写
 # 靠不靠谱：分级加权（同 readiness.GRADE_WEIGHT），单一来源再乘系数
 grade_weight: {candidate: 0.5, usable: 0.8, recommended: 1.0}
 single_source_factor: 0.8
@@ -46,6 +46,10 @@ reconcile:
   basis_banner_rate: 95          # 依据层可用率低于此值出横幅
   fabricated_days: 90            # 编造条款号横幅看近多少天的签署交付件
   conflict_tag: 冲突未决          # 条目 tags 含此标签（B69 选优未决）算不可信
+  # K3（#1228，知识中心规划定稿 v3.2 口径表 X12）：原散在代码里的常量搬进本文件，取值不变、不升 version
+  card_minutes: 15               # X12-5：每张知识卡（要人做的）预计耗时（分钟）
+  industry_ref: {excerpt_max: 200, marketing_max: 40}   # X12-2：行业参考 S4 单条摘录上限（字）、营销占比上限（%，超过不收）
+  label_confidence_min: 0.8      # X12-6：Agent 自动打标签置信全部 >= 此值直接用，低于的由提交人或知识管理员确认
   # 补齐排序（口径 v3.4 X21）：排序值 = 受益章节严重度合计 ÷ 预估工时，不再乘项目需求
   urgency:
     # 受益章节严重度：必填槽位（依据层同必填）4（r4，B75）、可选 1；默认组合以外的 行业 × 地域 乘兜底 0.5（长期缺口也能排上）

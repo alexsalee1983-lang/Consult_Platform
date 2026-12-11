@@ -152,97 +152,101 @@ test("待办按影响排序：卡住下游越多越靠前，同影响确认卡�
   expect(todos(PANO).map((t) => [t.id, t.impact])).toEqual([["card:7", 3], ["card:8", 2], ["sign:D1", 0]]);
 });
 
-test("工作项 1087：驾驶舱“最近完成”里已签署的交付件只写中文名，不出编号", async () => {
+test("工作项 1087：驾驶舱交付件状态只写中文名，不出编号", async () => {
   stubOverview();
   stub.project = async () => ({ ...PROJECT, deliverables: [{ code: "D1", title: "现状差距分析", status: "signed" }] });
   const c = await render(<Overview code="BANK-A" />);
-  const done = c.querySelector('section[aria-label="最近完成"]');
-  expect(done.textContent).toContain("✓ 现状差距分析 已签署");
-  expect(done.textContent).not.toContain("D1");
+  const box = c.querySelector('section[aria-label="交付件状态"]');
+  expect(box.textContent).toContain("现状差距分析");
+  expect(box.textContent).toContain("1/1");
+  expect(box.textContent).not.toMatch(/D[1-8]\b/);
 });
 
-test("五期 A79：里程碑周次超期时顶部显示“预警”，悬停看原因", async () => {
+test("五期 A79：里程碑周次超期时进度栏显示“预警”，悬停看原因", async () => {
   stubOverview();
   stub.panorama = async () => ({ ...PANO, schedule: { week: 4, late: true, reasons: ["启动阶段计划第 2 周结束，现在第 4 周仍未完成"] } });
   const c = await render(<Overview code="BANK-A" />);
-  const chip = c.querySelector('section[aria-label="项目进度"] .chip');
+  const chip = c.querySelector('section[aria-label="进度"] .chip');
   expect(chip.textContent).toContain("预警");
   expect(chip.getAttribute("title")).toContain("第 2 周结束");
 });
 
-test("六期 项目首页（示意 35）：顶部一行 → 工序条（关口 + 交付件节点点）→ 左“现在要你做”前三件大卡 + 其余折叠，右“下一个关口 / 最近完成”", async () => {
+const PM_PLAN = { plan: { start: "2026-12-07", week: 5, today: "2027-01-08", late: false, phase: "调研", finish: {},
+  milestones: [{ stage: "启动", what: "启动会", predicted: "2026-12-10" }, { stage: "调研", what: "现场访谈", predicted: "2027-01-12" },
+    { stage: "分析", what: "中期汇报", predicted: "2027-01-14" }] }, summary: { finish: {}, change_candidates: 0, risks: 0, issues: 0 }, issues: { items: [] }, change_orders: { items: [] } };
+const HEALTH5 = { lights: [{ axis: "进度", light: "ok", score: 90, why: "按计划", link: "plan" }, { axis: "范围", light: "y", score: 60, why: "1 条待判定", link: "change" },
+  { axis: "证据", light: "y", score: 60, why: "3 条事实未定", link: "n3-facts" }, { axis: "客户", light: "r", score: 35, why: "催收逾期 2 项", link: "plan" },
+  { axis: "投入", light: "ok", score: 90, why: "人日未变", link: "plan" }], thresholds_note: "阈值待专家复核",
+  issues: [{ group: "客户", items: [{ light: "r", text: "资料：第三方共享清单（已逾期）", link: "plan" }] },
+    { group: "我方", items: [{ light: "y", text: "变更 1 条待判定", link: "change" }] }, { group: "知识", items: [] }] };
+
+test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ① 会议轴 → ② 当前节点 → ③ 健康 → ④～⑦，不再列待办", async () => {
   stubOverview();
+  stub.pm = async () => PM_PLAN;
+  stub.projectHealth = async () => HEALTH5;
+  stub.myTasks = async () => ({ tasks: [{ project_code: "BANK-A", kind: "confirmation", ref_id: 7, title: "组织与人员矛盾", overdue: true }] });
+  stub.gapJudgement = async () => ({ items: [{ conclusion: "met" }, { conclusion: "unmet" }, { conclusion: "partial" }],
+    cards: [{ fid: "F-2", domain: "数据共享", gap: "缺合同约束", risk_level: "中" }, { fid: "F-1", domain: "数据出境", gap: "出境自评估未报", risk_level: "高" }] });
+  stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }, { username: "u2", display_name: "顾问乙", project_role: "consultant" }];
+  stub.keyPersons = async () => ({ persons: [{ id: 1, role: "科技部总经理", name: "联系人甲", status: "active", signer: true }, { id: 2, role: "旧接口人", name: "联系人乙", status: "left" }] });
   const c = await render(<Overview code="BANK-A" />);
   expect(c.querySelector("h1").textContent).toBe("驾驶舱 · 安全运营中心建设");
   expect(c.textContent).toContain("当前为外部测试模型");
-  const hero = c.querySelector('section[aria-label="项目进度"]');
-  expect(hero.textContent).toContain("第 3 周 · 调研阶段");
-  expect(hero.textContent).toContain("按期");
-  expect(hero.querySelector(".ring")).toBeNull();
-  expect(hero.nextElementSibling.getAttribute("aria-label")).toBe("工序条");
-  const segs = [...c.querySelectorAll(".proc .seg")];
-  expect(segs.map((s) => s.querySelector("b").textContent)).toEqual(["启动", "调研", "分析"]);
-  expect(segs.map((s) => s.dataset.state)).toEqual(["ok", "cur", "todo"]);
-  expect([...segs[2].querySelectorAll(".pd")].map((d) => [d.getAttribute("title"), d.dataset.st])).toEqual([["D3 事实清单", "todo"], ["D4 差距分析", "cur"]]);
-  const now = c.querySelector('section[aria-label="现在要你做"]');
-  expect([...now.querySelectorAll(".big li.todo b")].map((b) => b.textContent)).toEqual(["组织与人员矛盾", "证据缺口 · 机房", "签署 D1"]);
-  expect(now.querySelector(".big li.todo .sub").textContent).toContain("调研");
-  const gate = c.querySelector('section[aria-label="下一个关口"]');
-  expect(gate.textContent).toContain("关口 2 · 调研");
-  expect(gate.textContent).toContain("还差 1 件");
-  expect(gate.textContent).toContain("D1 现状差距分析");
-  expect(gate.textContent).toContain("卡在：顾问");
-  const done = c.querySelector('section[aria-label="最近完成"]');
-  expect(done.textContent).toContain("启动关口已过");
-  expect(c.querySelector('section[aria-label="行动条"]')).toBeNull();
-  expect(c.textContent).not.toContain("自动完成");
-});
-
-test("项目首页：现在要你做超过 3 件时，其余收进“其余 N 件”折叠", async () => {
-  stubOverview();
-  stub.customizations = async () => ({ items: [{ id: 1, code: "C-1", text: "报告用行内术语", status: "proposed" }] });
-  const c = await render(<Overview code="BANK-A" />);
-  const now = c.querySelector('section[aria-label="现在要你做"]');
-  expect(now.querySelectorAll(".big li.todo").length).toBe(3);
-  expect(now.querySelector("details summary").textContent).toContain("其余 1 件");
-});
-
-test("现在要你做：按影响排，“只看我的”只留本人泳道", async () => {
-  stubOverview();
-  const c = await render(<Overview code="BANK-A" />);
-  const box = c.querySelector('section[aria-label="现在要你做"]');
-  const rows = () => [...box.querySelectorAll("li.todo b")].map((b) => b.textContent);
-  expect(rows()).toEqual(["组织与人员矛盾", "证据缺口 · 机房", "签署 D1"]);
-  await act(async () => [...box.querySelectorAll("button")].find((b) => b.textContent === "只看我的").click());
-  expect(rows()).toEqual(["组织与人员矛盾", "证据缺口 · 机房"]);
+  const todo = c.querySelector('a[aria-label="本项目待办"]');
+  expect(todo.getAttribute("href")).toBe("/my-tasks?project=BANK-A");
+  expect(todo.textContent).toContain("本项目待办 1 · 逾期 1");
+  expect(c.querySelector('section[aria-label="现在要你做"]')).toBeNull();      // 驾驶舱不列待办（54-v4 规则 7）
+  expect(c.querySelector('section[aria-label="档位对照"]').textContent).toContain("不出具测评、密评或认证结论");
+  const prog = c.querySelector('section[aria-label="进度"]');
+  expect(prog.querySelector('a[href="/project/BANK-A/plan"]').textContent).toContain("调整会议");
+  const axis = [...prog.querySelectorAll(".tl6 > a")];
+  expect(axis.map((a) => a.querySelector("b").textContent)).toEqual(["立项", "启动会", "现场访谈", "中期汇报", "方案评审", "结项汇报"]);
+  expect(axis.map((a) => a.querySelector(".mono").textContent)).toEqual(["12-07", "12-10", "01-12", "01-14", "未排期", "未排期"]);
+  expect(axis[2].getAttribute("aria-current")).toBe("step");                // phase 1 调研 → 现场访谈
+  expect(axis[2].getAttribute("href")).toBe("/project/BANK-A/n2-prep");
+  const now = c.querySelector('section[aria-label="当前节点"]');
+  expect(now.textContent).toContain("② 当前：现场访谈 · 会前准备");
+  expect(now.textContent).toContain("01-12 · 还有 4 天");
+  expect(now.textContent).toContain("会前就绪度 0 / 1");
+  expect(now.textContent).toContain("卡在：顾问");
+  const hl = c.querySelector('section[aria-label="项目健康"]');
+  expect([...hl.querySelectorAll("svg text")].map((t) => t.textContent)).toEqual(["进度", "范围", "证据", "客户", "投入"]);
+  expect(hl.querySelector('a[href="/project/BANK-A/change"]').textContent).toContain("1 条待判定");
+  const find = c.querySelector('section[aria-label="关键发现"]');
+  expect([...find.querySelectorAll("li")].map((li) => li.textContent.trim())).toEqual(["数据出境：出境自评估未报（高）", "数据共享：缺合同约束（中）"]);
+  expect(find.textContent).toContain("不是测评或认证结论");
+  const wait = c.querySelector('section[aria-label="在等谁"]');
+  expect(wait.querySelector('[aria-label="等客户"]').textContent).toContain("第三方共享清单");
+  expect(wait.querySelector('[aria-label="等我们（对客户的承诺）"]').textContent).toContain("变更 1 条待判定");
+  const team = c.querySelector('section[aria-label="团队与客户关键人"]');
+  expect(team.textContent).toContain("只读");
+  expect(team.textContent).toContain("顾问乙");
+  expect(team.textContent).toContain("科技部总经理");
+  expect(team.textContent).not.toContain("旧接口人");                         // 离任的不列
+  expect(team.querySelector("input, button")).toBeNull();
+  expect(c.querySelector('section[aria-label="交付管理摘要"]')).toBeTruthy();
 });
 
 test("全景：项目只有项目经理一人时，顶部提示先添加成员并链到设置页", async () => {
   stubOverview();
   stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }];
   const c = await render(<Overview code="BANK-A" />);
-  const hero = c.querySelector('section[aria-label="项目进度"]');
-  expect(hero.querySelector('a[href="/project/BANK-A/settings"]')?.textContent).toContain("先添加项目成员");
+  expect(c.querySelector('a[href="/project/BANK-A/settings"]')?.textContent).toContain("先添加项目成员");
 });
 
-test("确认卡在抽屉里就地办：点“处理”打开，Esc 关闭；⌖ 带 focus=card 直接打开", async () => {
+test("确认卡深链：⌖ 带 focus=card 直接在抽屉打开，Esc 关闭", async () => {
   stubOverview();
-  let c = await render(<Overview code="BANK-A" />);
-  await act(async () => c.querySelector('section[aria-label="现在要你做"] li.todo button').click());
+  const c = await render(<Overview code="BANK-A" focus="card:7" />);
   expect(c.querySelector('dialog[aria-label="确认卡"]')?.textContent).toContain("组织与人员矛盾");
   expect(c.querySelector('dialog a[href="/project/BANK-A/n3-facts"]')).toBeTruthy();
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   expect(c.querySelector("dialog")).toBeNull();
-  act(() => root.unmount()); el.remove();
-  stubOverview();
-  c = await render(<Overview code="BANK-A" focus="card:7" />);
-  expect(c.querySelector('dialog[aria-label="确认卡"]')).toBeTruthy();
 });
 
-test("⌖ 全景定位：focus 为交付件时高亮“下一个关口”里对应的项", async () => {
+test("⌖ 全景定位：focus 为交付件时高亮“当前节点”清单里对应的项", async () => {
   stubOverview();
   const c = await render(<Overview code="BANK-A" focus="deliv:D1" />);
-  expect(c.querySelector('section[aria-label="下一个关口"] li.flash')?.getAttribute("data-node")).toBe("deliv:D1");
+  expect(c.querySelector('section[aria-label="当前节点"] li.flash')?.getAttribute("data-node")).toBe("deliv:D1");
 });
 
 test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位一行 + 驾驶舱 + 会议节点工序树（带灯、悬停看状态、点节点展开收拢）+ 项目管理两项（示意 54 v4：交付管理、交付设置）；无项目卡、新建项目、灯例；交付件页算在“交付管理”", async () => {
@@ -257,7 +261,7 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   expect(rail.querySelector(".pcard")).toBeNull();                          // X15：去掉项目信息胶囊
   expect(rail.querySelector('a[href="/projects?new=1"]')).toBeNull();       // 新建项目在“我的项目”页
   expect(rail.querySelector('a.rail-back[href="/projects"]')).toBeTruthy();  // 六期 A139：顶部固定“← 我的项目”
-  expect(rail.querySelector(".pjt").textContent).toContain("标准");
+  expect(rail.querySelector(".pjt").textContent).toBe("标准档 · 标准数据档");   // issue 1223：咨询档 · 数据档
   expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");   // A75：待办总数（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   expect(rail.querySelector('[aria-label="交付链"]')).toBeNull();
@@ -271,12 +275,16 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   expect(kids.every((a) => a.querySelector(".l").title)).toBe(true);        // 状态说明改悬停提示
   const lamp = (seg) => rail.querySelector(`a[href="/project/BANK-A/${seg}"]`).dataset.light;
   expect([lamp("p0-contract"), lamp("n1-meet"), lamp("n2-run"), lamp("n3-facts"), lamp("n5-close")]).toEqual(["ok", "ok", "b", "y", "g"]);   // 待定的客户要求不再点亮启动会 › 会议（需求页已删，issue 924）
-  expect(nodes.every((b) => b.getAttribute("aria-expanded") === "false")).toBe(true);   // 交付件页不在工序里：节点都收着
-  await act(async () => nodes[2].click());
-  expect(nodes[2].getAttribute("aria-expanded")).toBe("true");
-  expect(nodes[2].nextElementSibling.hidden).toBe(false);
+  // issue 1223：只展开一个节点——交付件页不在工序里，展开项目当前节点（调研 → 现场访谈）；点别的节点换成它，再点收起
+  expect(nodes.map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false", "true", "false", "false", "false"]);
+  await act(async () => nodes[3].click());
+  expect(nodes.map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "false", "false", "true", "false", "false"]);
+  expect(nodes[3].nextElementSibling.hidden).toBe(false);
+  expect(nodes[2].nextElementSibling.hidden).toBe(true);
+  await act(async () => nodes[3].click());
+  expect(nodes.every((b) => b.getAttribute("aria-expanded") === "false")).toBe(true);
   const manage = [...rail.querySelectorAll('[aria-label="项目管理"] a')];
-  expect(manage.map((a) => a.textContent)).toEqual(["交付管理", "交付设置"]);
+  expect(manage.map((a) => a.textContent)).toEqual(["交付管理1", "交付设置"]);   // issue 1223：交付管理角标 = 变更待判定
   expect(manage[0].classList.contains("on")).toBe(true);                    // 交付件工作台算在“交付管理”
   expect(rail.querySelector('[aria-label="灯例"]')).toBeNull();
   expect(c.textContent).toContain("BANK-A / 交付管理 › 交付件");
@@ -285,6 +293,20 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   await act(async () => rail.querySelector('a[href="/project/BANK-A/n2-run"]').click());
   expect(c.textContent).toContain("现场页");
   expect(rail.querySelector('a[href="/project/BANK-A/n2-run"]').classList.contains("on")).toBe(true);
+});
+
+test("issue 1223 项目栏：节点后带会议日期（从主计划来），切到页面所在节点时只展开它", async () => {
+  stub.project = async () => ({ ...PROJECT, tier: "strict", depth: "deep" });
+  stub.panorama = async () => PANO;
+  stub.pm = async () => PM_PLAN;
+  const c = await render(
+    <Routes><Route path="/project/:code/*" element={<ProjectRail code="BANK-A" />} /></Routes>, "/project/BANK-A/n3-facts");
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  const rail = c.querySelector('nav[aria-label="项目导航"]');
+  expect(rail.querySelector(".pjt").textContent).toBe("深度档 · 严格档");
+  const nodes = [...rail.querySelectorAll('[aria-label="工序"] button.nd')];
+  expect(nodes.map((b) => b.querySelector(".w")?.textContent || "")).toEqual(["12-07", "12-10", "01-12", "01-14", "", "", ""]);
+  expect(nodes.filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.querySelector(".lbl").textContent)).toEqual(["中期汇报"]);
 });
 
 test("交付件总表：每行链到交付件工作台；旧按阶段列表下线（issue 1229 / 924）", async () => {

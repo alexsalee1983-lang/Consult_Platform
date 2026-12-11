@@ -2,6 +2,8 @@
 
 - 预检：本项目产品在项目行业 × 地域上的 B70 对账章节可写状态（复用 A90/A91 kb_writable._run），只读、按需算——
   建项后首次打开项目首页即算出，不另起后台任务、不另存快照（对账本身是纯程序，按需算就是最新）。
+- K3（#1228，口径 K048）：预检卡记下立项当日的知识快照号（snapshot）——取立项日及以前最近一份每日快照（B56），
+  快照每天一份、不改写，按立项日即可事后查，不加字段、不加迁移。
 - 哪天要用（need_by）：主计划（A100）起草日；A100 未上线前取 立项日期（先行启动日优先）+ 计划周数，返回 need_by_source 注明来源。
 - 生成补齐（项目经理）：本项目的对账缺口（reconcile.collect_gaps，口径同 B41 feed、B45 排序）按“业务需求”信号登记进
   缺口池 kb_gaps（导入计划，A64 / B45 同一份数据，不另建表）；期限写进 due（每周计划的紧迫度）与 need_by（取更早），
@@ -24,6 +26,7 @@ from ..core import audit
 from ..kb import acquisition as acq
 from ..kb import gap_loop, gap_plan, gap_pool, reconcile
 from ..models import KbGap, Project, User
+from ..models.kb import KbHealthSnapshot
 from . import kb_writable
 
 INTAKE_LINK = "/kb/intake"
@@ -35,6 +38,15 @@ GAP_STATE = {"pending": "未推入", "open": "补齐中", "closed": "已补齐"}
 def need_by(p: Project) -> date:
     start = p.early_start_on or p.created_at.date()
     return start + timedelta(weeks=max(1, p.total_weeks or 12))
+
+
+def snapshot_on(db: Session, day: date) -> dict[str, Any] | None:
+    """day 当天及以前最近一份知识健康每日快照的编号；一份都没有返回 None。"""
+    s = db.scalar(select(KbHealthSnapshot).where(KbHealthSnapshot.snap_date <= day)
+                  .order_by(KbHealthSnapshot.snap_date.desc()).limit(1))
+    if s is None:
+        return None
+    return {"id": s.id, "date": s.snap_date.isoformat(), "label": f"S-{s.snap_date:%Y%m%d}"}
 
 
 def event_ref(p: Project) -> str:
@@ -102,7 +114,8 @@ def view(db: Session, p: Project, pre: tuple | None = None) -> dict[str, Any]:
             "jurisdiction": (result or {}).get("jurisdiction", jur), "defined": bool(chapters),
             "chapters": chapters[:200], "counts": counts, "need_by": need_by(p).isoformat(),
             "need_by_source": NEED_BY_SOURCE, "need_by_note": NEED_BY_NOTE, "gaps": rows[:200],
-            "pushed": sum(1 for g in rows if g["pushed"]), "intake_link": INTAKE_LINK}
+            "pushed": sum(1 for g in rows if g["pushed"]), "intake_link": INTAKE_LINK,
+            "snapshot": snapshot_on(db, p.created_at.date())}
 
 
 def fill(db: Session, p: Project, user: User) -> dict[str, Any]:

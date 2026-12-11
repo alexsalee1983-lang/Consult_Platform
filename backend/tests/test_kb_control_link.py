@@ -285,3 +285,21 @@ def test_backfill_links_shadow_candidate_and_keeps_after_promotion():
         db.commit()
         control_link.backfill(db)
         assert db.scalar(select(KbItem).where(KbItem.import_key == k)).control_ids == ["SOC.ORG.01"]
+
+
+def test_confidence_threshold_from_rules():
+    """K3（#1228，口径 X12-6）：标签置信 >= 0.8（health_rules_v1.yaml reconcile.label_confidence_min）直接用，低的交人确认；
+    Agent 给数值或 高 / 中 / 低 都认。"""
+    from app.kb import reconcile
+
+    assert reconcile.load_rules().label_confidence_min == 0.8
+    s = control_link.confidence_score
+    assert s("高") >= 0.8 > s("中") > s("低") and s("0.85") == 0.85 and s(0.8) == 0.8
+    assert s("随便") is None and s("1.5") is None and s(True) is None
+
+
+def test_agent_numeric_confidence_links_at_threshold(model):  # noqa: F811
+    soc, other = [c for c, *_ in control_link.candidates("SOC")[:2]]
+    model({"links": [{"id": soc, "confidence": 0.8}, {"id": other, "confidence": "0.79"}], "reason": "讲交接班"})
+    out, item = _judge(_published())
+    assert out == "linked" and item.control_ids == [soc]
