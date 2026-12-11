@@ -309,14 +309,14 @@ test("issue 1223 项目栏：节点后带会议日期（从主计划来），切
   expect(nodes.filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.querySelector(".lbl").textContent)).toEqual(["中期汇报"]);
 });
 
-test("输出页：列出交付件，每条有“⌖ 驾驶舱”回到对应节点", async () => {
+test("交付件总表：每行链到交付件工作台；旧按阶段列表下线（issue 1229 / 924）", async () => {
   stub.project = async () => PROJECT;
   const c = await render(<OutputPage code="BANK-A" />);
-  expect(c.querySelector('a[href="/project/BANK-A/deliverables/D1"]')?.textContent).toContain("现状差距分析");
-  expect(c.querySelector('a[href="/project/BANK-A?focus=deliv%3AD1"]')?.textContent).toBe("⌖ 驾驶舱");
+  expect(c.querySelector('table[aria-label="交付件总表"] a[href="/project/BANK-A/deliverables/D1"]')?.textContent).toBe("现状差距分析");
+  expect(c.querySelector('section[aria-label="交付件"]')).toBeNull();
 });
 
-test("输出页（A33）：按阶段列输出包组件，已签署给只读查看，阶段包一键导出", async () => {
+test("交付件总表（A33 输出包）：类型取组件格式，组件编号不上页面，阶段包一键导出", async () => {
   stub.project = async () => PROJECT;
   stub.outputs = async () => ({
     stages: [{ stage: "启动", deliverables: [{ code: "D1", title: "现状差距分析", status: "signed", signed: true,
@@ -326,17 +326,13 @@ test("输出页（A33）：按阶段列输出包组件，已签署给只读查�
   });
   stub.exportStage = vi.fn(async () => ({ name: "BANK-A-启动阶段包.zip" }));
   const c = await render(<OutputPage code="BANK-A" />);
-  const sec = c.querySelector('section[aria-label="交付件"]');
-  expect(sec.querySelector("h2").textContent).toBe("交付件");   // #1087：54-v4 叫交付件，不叫输出包
-  expect(c.innerHTML).not.toContain("D1-C0");                    // 组件编号不进悬停提示
+  const t = c.querySelector('table[aria-label="交付件总表"]');
+  expect(c.innerHTML).not.toContain("D1-C0");
   expect([...c.querySelectorAll(".mono")].map((m) => m.textContent)).not.toContain("D1");
-  expect(sec.textContent).toContain("范围确认单 · Word");
-  expect(sec.textContent).toContain("外包方案 · PPT（可选）");
-  expect(sec.textContent).toContain("只读查看");
-  expect(sec.textContent).toContain("项目复盘");
-  await act(async () => [...sec.querySelectorAll("button")].find((b) => b.textContent === "导出阶段包").click());
+  expect(t.querySelector("tbody tr td:nth-child(2)").textContent).toBe("Word · PPT");
+  await act(async () => [...c.querySelectorAll("button")].find((b) => b.textContent === "导出阶段包 · 启动").click());
   expect(stub.exportStage).toHaveBeenCalledWith("BANK-A", "启动");
-  expect(sec.textContent).toContain("已导出 BANK-A-启动阶段包.zip");
+  expect(c.textContent).toContain("已导出 BANK-A-启动阶段包.zip");
 });
 
 test("抽屉：✕ 关闭，“查看全部”跳子页面", async () => {
@@ -393,6 +389,24 @@ test("交付件页 ③ 定稿签署：写签分离时签署按钮禁用并给出
   expect(c.textContent).toContain("不能签署自己写的对客户交付件");
   const sign = [...c.querySelectorAll("button")].find((b) => b.textContent === "签署");
   expect(sign.disabled).toBe(true);
+});
+
+test("issue 1231 交付件页一个“导出”按钮打开统一导出框，选内部版导出后提示已自动登记", async () => {
+  stubDeliverable({ ...DELIV, sections: [{ seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] }, SO);
+  const calls = [];
+  stub.exportWord = async (code, dcode, edition) => { calls.push([code, dcode, edition]); return { name: "BANK-A-差距分析.docx", exportId: "AB12CD34" }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const btns = () => [...c.querySelectorAll("button")];
+  expect(btns().some((b) => b.textContent === "导出 Word")).toBe(false);
+  await act(async () => btns().find((b) => b.textContent === "导出").click());
+  const dlg = c.querySelector("dialog");
+  expect(dlg.getAttribute("aria-label")).toContain("导出：");
+  const internal = [...dlg.querySelectorAll('input[type="radio"]')].find((r) => r.closest("label").textContent.includes("内部版"));
+  await act(async () => internal.click());
+  await act(async () => [...dlg.querySelectorAll("button")].find((b) => b.textContent === "导出").click());
+  expect(calls).toEqual([["BANK-A", "D4", "internal"]]);
+  expect(c.querySelector("dialog")).toBeNull();
+  expect(c.textContent).toContain("已自动登记");
 });
 
 test("A83 按章复核：等你复核的章看修订痕迹后复核通过；写过的章提前提示要别人复核", async () => {
@@ -1030,9 +1044,8 @@ test("输入页分层竖排：流程条含 D2 关口；合同已完成只看摘�
   expect(st[0].querySelector('a[href="/project/BANK-A/p0-contract"]')).toBeTruthy();
 });
 
-// ---- 六期 A100：新建项目四步、交付件逐条、存疑进 A 类、初版主计划 ----
+// ---- 六期 A100：交付件逐条、存疑进 A 类、初版主计划 ----
 const { srcText, ContractOutputs } = await import("../components/Intake.jsx");
-const { Steps } = await import("../components/NewProject.jsx");
 
 test("六期 A100 字段来源显示“已带入，来源合同第 n 条，可改”", () => {
   expect(srcText("合同第 3 条")).toBe("已带入，来源合同第 3 条，可改");
@@ -1040,10 +1053,16 @@ test("六期 A100 字段来源显示“已带入，来源合同第 n 条，可�
   expect(srcText("")).toBe("");
 });
 
-test("六期 A100 新建项目四步条", async () => {
-  const c = await render(<Steps at={2} />);
-  expect([...c.querySelectorAll("li")].map((x) => x.textContent)).toEqual(["✓ 上传合同", "2 核对合同要点", "3 定项目经理与成员", "4 创建"]);
-  expect(c.querySelector('[aria-current="step"]').textContent).toContain("核对合同要点");
+test("单 1232 新建项目一步完成（54-v4 M6.new）：不再出四步条，一句说明 + 咨询档位卡（只标准 / 深度）+“创建并进入项目”", async () => {
+  const { default: NewProject } = await import("../components/NewProject.jsx");
+  const c = await render(<NewProject onClose={() => {}} />);
+  expect(c.querySelector('[aria-label="新建项目步骤"]')).toBeNull();
+  expect(c.textContent).toContain("一步：放合同包、选档位，创建后直接进入项目");
+  const g = c.querySelector('[aria-label="咨询档位"]');
+  expect(g.textContent).not.toContain("轻量");
+  expect([...g.querySelectorAll("b")].map((x) => x.textContent)).toEqual(["标准 · 建体系", "深度 · 证据充分"]);
+  expect(g.textContent).toContain("流程骨架不变");
+  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "创建并进入项目")).toBe(true);
 });
 
 test("六期 A100 交付件逐条、培训标项目管理任务、存疑与初版主计划", async () => {

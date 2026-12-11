@@ -182,6 +182,13 @@ def ledger(db: Session, project: Project, today: date | None = None) -> dict:
             "refusal": refusal(db, project)}
 
 
+def required_open(db: Session, project: Project) -> int:
+    """必需清单项里还没回收的数量（未提供或被拦截退回），与 ledger 的 required_open 同一口径（#1243 调研 → 分析关口）。"""
+    recs = _receipts(db, project)
+    evs = {e.code: e for e in evidence.list_evidences(db, project) if e.kind == "document"}
+    return sum(1 for i in items(project) if i.required and _effective(recs.get(i.code), evs) in CHASE_OPEN)
+
+
 def refusal(db: Session, project: Project) -> str:
     """不能导入客户资料的原因（A104 授权关口、严格档）；能导入为空串。界面据此灰掉入口。"""
     if project.tier == "strict":
