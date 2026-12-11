@@ -23,9 +23,10 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.yamlx import yaml_load
 
 from ..agents import tools
 from ..agents.knowledge import product_code
@@ -43,7 +44,7 @@ SECTIONS = ("quick_confirm", "agenda", "followup")
 
 @lru_cache(maxsize=16)
 def _personas_file(path: str, mtime: float) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    data = yaml_load(Path(path).read_text(encoding="utf-8")) or {}
     inputs = data.get("inputs") if isinstance(data, dict) else None
     raw = inputs.get("personas") if isinstance(inputs, dict) else None
     return tuple((str(p.get("role", "")).strip(), tuple(str(d) for d in p.get("focus") or []))

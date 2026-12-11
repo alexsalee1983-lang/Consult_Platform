@@ -21,9 +21,10 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.yamlx import yaml_load
 
 from ..core import audit
 from ..core.db import utcnow
@@ -50,7 +51,7 @@ def load_config(base: Path | None = None) -> dict[str, Any]:
     from ..products.config import catalog_dir
     from .reconcile import RULES_FILE
 
-    raw = yaml.safe_load(((base or catalog_dir()) / RULES_FILE).read_text(encoding="utf-8")) or {}
+    raw = yaml_load(((base or catalog_dir()) / RULES_FILE).read_text(encoding="utf-8")) or {}
     return {**DEFAULT, **((raw.get("reconcile") or {}).get("trial") or {})}
 
 

@@ -29,6 +29,8 @@ from pathlib import Path
 
 import yaml
 
+from app.core.yamlx import yaml_load
+
 from ..project import quality
 from ..services import guard
 from . import evalset
@@ -144,7 +146,7 @@ def check_assembly(path: Path, keys: set[str] | None) -> list[Issue]:
         return [Issue(path.name, "-", "格式", str(e))]
     if keys is None:
         return []
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    raw = yaml_load(path.read_text(encoding="utf-8")) or {}
     absent = {str(k) for k in raw.get("absent") or []}
     out = []
     for ch in ev["chapters"]:
@@ -156,7 +158,7 @@ def check_assembly(path: Path, keys: set[str] | None) -> list[Issue]:
 
 def _is_assembly(path: Path) -> bool:
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = yaml_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return False
     return isinstance(data, dict) and "chapters" in data

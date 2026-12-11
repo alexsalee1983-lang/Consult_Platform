@@ -28,17 +28,24 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-import yaml
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.core.yamlx import yaml_load
+
+from ..agents.knowledge import product_code
 from ..core import audit
 from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import Project, User
-from ..models.survey import D2Basis, SelfEvalPack, SurveyAnswer, SurveyPack, SurveyQuestion
+from ..models.survey import (
+    D2Basis,
+    SelfEvalPack,
+    SurveyAnswer,
+    SurveyPack,
+    SurveyQuestion,
+)
 from ..services import guard
-from ..agents.knowledge import product_code
 from . import cards
 
 QID_RE = re.compile(r"[A-Z]{2,8}-[A-Z]{2,8}-\d{3}")
@@ -162,7 +169,7 @@ def import_bank(db: Session, questions: list[dict]) -> tuple[int, int]:
 
 def load_bank_file(path: Path) -> list[dict]:
     """读一个 E1 题库文件，返回原始题目（导入时再校验）。"""
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    data = yaml_load(Path(path).read_text(encoding="utf-8")) or {}
     questions = data.get("questions") if isinstance(data, dict) else None
     if not isinstance(questions, list):
         raise SurveyError(422, "题库文件应有 questions 列表（E1 题库格式）")
@@ -404,7 +411,7 @@ def import_results(db: Session, user: User, project: Project, pack_code: str, gi
            "open": sum(a.kind == "open" for a in rows), "conflicts": conflicts, "auto_confirmed": auto}
     audit.record(db, actor=user.username, action="survey.results", result="ok", project_code=project.code,
                  pack=pack.code, pack_hash=pack.pack_hash, responses=len(responses), channel=channel, **out)
-    from . import agenda          # 议程依赖本模块，延迟导入
+    from . import agenda  # 议程依赖本模块，延迟导入
 
     plan = agenda.route(db, user, project)
     return {**out, "requests": plan["counts"]["requests"], "to_manual": plan["counts"]["manual"]}
@@ -474,7 +481,7 @@ REVISE_CHANNEL = "revise"          # 改事实：新记一条答案并确认，�
 
 def cited_controls(db: Session, project: Project) -> set[str]:
     """被差距分析报告引用的控制项（发现表真源 findings 里的控制项）。"""
-    from ..models import Finding           # 延迟导入，免循环
+    from ..models import Finding  # 延迟导入，免循环
     return {c for c in db.scalars(select(Finding.control_code).where(Finding.project_id == project.id)) if c}
 
 
@@ -511,7 +518,7 @@ def confirm_fact(db: Session, user: User, project: Project, fact: SurveyAnswer, 
         fact.spot_check = ""
     fact.confirmed_role, fact.confirmed_at = role, utcnow()
     if changed:
-        from . import loops                                # loops 依赖链长，延迟导入
+        from . import loops  # loops 依赖链长，延迟导入
         loops.on_upstream_change(db, project, f"事实 {fact.qid} 更正", [("D3", None)])
     db.commit()
     audit.record(db, actor=user.username, action="survey.confirm", result="ok", project_code=project.code,
@@ -524,7 +531,7 @@ def revise_fact(db: Session, user: User, project: Project, fact: SurveyAnswer, v
     """六期 #1186：事实错了只在事实清单改。新记一条 channel=revise 的答案（同题、同受访角色、同来源）并确认，
     旧答案标已替代留痕；被报告引用的控制项把差距分析报告发现表、分域分析两章标“需更新”（差距判定是现算视图，自动重算）；
     同题改了已定事实的由 confirm_fact 标 D3 需更新。客户已确认的事实只读，要改须客户再确认。审计只记编号、题号与章数。"""
-    from . import d3_confirm, loops                    # 依赖链长，延迟导入
+    from . import d3_confirm, loops  # 依赖链长，延迟导入
     if fact.kind != "closed" or fact.fact_status not in ("confirmed", "auto", "pending", "evidence"):
         raise SurveyError(422, "只有封闭题的现行事实能改")
     role = _check_role(confirmed_role)

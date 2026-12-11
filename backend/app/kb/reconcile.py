@@ -28,9 +28,10 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.yamlx import yaml_load
 
 from ..core.db import utcnow
 from . import demand_discovery, meta
@@ -128,10 +129,9 @@ def parse_rules(raw: Mapping[str, Any]) -> Rules:
 
 def load_rules(base: Path | None = None) -> Rules:
     from ..products.config import catalog_dir
-
     from ..services import rule_set
 
-    raw = yaml.safe_load(((base or catalog_dir()) / RULES_FILE).read_text(encoding="utf-8")) or {}
+    raw = yaml_load(((base or catalog_dir()) / RULES_FILE).read_text(encoding="utf-8")) or {}
     raw = rule_set.overlay(raw)                    # 六期 C2：页面改过、负责人批准过的规则值与 r#
     return parse_rules(raw)
 

@@ -28,6 +28,8 @@ import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.yamlx import yaml_load
+
 from ..core.config import get_settings
 from ..models import KbChunk, KbItem, KbVersion, User
 from . import search
@@ -79,7 +81,7 @@ class EvalReport:
 
 def load_questions(path: Path) -> list[dict]:
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or []
+        data = yaml_load(path.read_text(encoding="utf-8")) or []
     except yaml.YAMLError as e:
         raise EvalError(f"题目文件不是合法的 YAML：{str(e)[:100]}") from e
     if not isinstance(data, list):
