@@ -658,7 +658,7 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
     影响、不确定度取批内最大（不累加，免得整批压过其他卡）；预计分钟按条数合计；整批卡不能退回。"""
     buckets: dict[tuple[str, str, str], list[Task]] = {}
     for t in tasks:
-        if t.kind in GROUP_KINDS:                       # #1275：未分批（batch_key 空）的也合成一张“未分批”卡
+        if t.kind in GROUP_KINDS and t.know_type != "裁决冲突":   # #1275：未分批的也合成“未分批”卡；两家模型冲突须逐条裁决，不并
             buckets.setdefault((t.kind, GROUP_TAB.get(t.kind) or t.tab, t.batch), []).append(t)
     merged: dict[int, Task] = {}
     for (kind, tab, batch), rows in buckets.items():

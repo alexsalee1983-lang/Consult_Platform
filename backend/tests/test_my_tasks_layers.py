@@ -183,8 +183,9 @@ def test_sample_cards_go_to_one_expert_not_broadcast(monkeypatch):
         for name in pool:
             u = db.scalar(select(User).where(User.username == name))
             for t in mt.collect(db, u, routed=True):
-                if t.kind == "sample" and t.ref_id in seen:
-                    seen[t.ref_id].append(name)
+                for r in (t.refs or (t.ref_id,)) if t.kind == "sample" else ():   # #1275：未分批也合卡，看卡内各条
+                    if r in seen:
+                        seen[r].append(name)
         for vid, who in seen.items():
             assert who == [mt.pick(vid, {author}, pool)] and author not in who   # 恰好一人，不是作者
         monkeypatch.setenv("TASKS_KNOWLEDGE_CAP", "0")
@@ -195,6 +196,6 @@ def test_sample_cards_go_to_one_expert_not_broadcast(monkeypatch):
             mine = mt.card_count([t for t in mt.split_long(mt.collect(db, u, routed=True)) if t.know_type])   # #1275：拆份仍算一张卡
             s = mt.summary(db, u)
             assert s["queued"] == mine and not any(t.know_type for t in s["tasks"])
-            assert any(t.ref_id == vids[1] for t in mt.collect(db, u) if t.kind == "sample")   # 处理入口不收紧
+            assert any(vids[1] in (t.refs or (t.ref_id,)) for t in mt.collect(db, u) if t.kind == "sample")   # 处理入口不收紧
         finally:
             get_settings.cache_clear()
