@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
-import { Loading } from "../components/common.jsx";
-import { PageHeader } from "../components/kit.jsx";
+import { Loading, LoadFail } from "../components/common.jsx";
+import { EmptyState, PageHeader } from "../components/kit.jsx";
 import AskNowDrawer from "../components/AskNowDrawer.jsx";
 import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
@@ -303,7 +303,9 @@ const DEID_PARTS = [["auto", "自动通过", "var(--ok)"], ["one_step", "管理�
 
 function DeidWeekly() {
   const [w, setW] = useState(null);
-  useEffect(() => { api.kbDeidWeekly().then(setW).catch(() => setW(null)); }, []);
+  const [bad, setBad] = useState(false);
+  useEffect(() => { api.kbDeidWeekly().then(setW).catch(() => setBad(true)); }, []);
+  if (bad) return <div className="pnl pad err" role="alert" aria-label="去标识周汇总">周汇总没取到</div>;
   if (!w?.total) return null;
   const cats = Object.entries(w.categories || {}).filter(([k, n]) => k && n > 0).sort((a, b) => b[1] - a[1]);
   return (
@@ -326,8 +328,9 @@ function DeidWeekly() {
 function GroupQueue() {
   const [g, setG] = useState(null);
   const [error, setError] = useState(null);
-  useEffect(() => { api.myTasksGroup().then(setG).catch((e) => setError(e.message)); }, []);
-  if (error) return <section className="pnl pad err" role="alert">{error}</section>;
+  const load = useCallback(() => { setError(null); api.myTasksGroup().then(setG).catch((e) => setError(e.message || "failed")); }, []);
+  useEffect(load, [load]);
+  if (error) return <LoadFail what="全组队列" onRetry={load} />;
   if (!g) return <Loading />;
   return (
     <section className="pnl pad" aria-label="知识工作队列 · 全组">
@@ -404,7 +407,7 @@ export default function MyTasks() {
   const [extractId, setExtractId] = useState(() => Number(params.get("extraction")) || 0);   // #923：萃取页并入抽屉
   const [spot, setSpot] = useState(null);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
-  const load = useCallback(() => { api.myTasks().then(setD).catch((e) => setError(e.message)); }, []);
+  const load = useCallback(() => { api.myTasks().then((r) => { setError(null); setD(r); }).catch((e) => setError(e.message || "failed")); }, []);
   useEffect(load, [load]);
   useEffect(clearTaskBack, []);                    // 回到本页即结束“办完自动回”
   const hit = d && focus ? findFocus(d.tasks, focus) : null;
@@ -421,7 +424,14 @@ export default function MyTasks() {
     api.locateTask(kind, Number.parseInt(ref, 10) || 0).then(setWhere).catch(() => setWhere({ state: "none" }));
   }, [d, focus, hit]);
   const drop = (k) => { const q = new URLSearchParams(params); q.delete(k); setParams(q, { replace: true }); };
-  if (error) return <section className="pnl pad err" role="alert">{error}</section>;
+  if (!d && error) {
+    return (
+      <div className="col g12">
+        <PageHeader cap={`任务 · ${(user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、") || "本人"}`} title="我的任务" desc="先按急缓分层，层内越急、越省事的越靠前" />
+        <LoadFail what="我的任务" onRetry={load} />
+      </div>
+    );
+  }
   if (!d) return <Loading />;
   const name = (k) => d.kinds[k]?.name || k;
   const pool = byProject(d.tasks, project);
@@ -502,7 +512,7 @@ export default function MyTasks() {
             : <span className="sub">你还不是任何项目的成员，请项目经理把你加入项目；公司知识问答和投料箱不需要项目。</span>}
         </section>
       )}
-      {layerSections(rows).map((L) => (
+      {d.tasks.length === 0 ? <EmptyState title="现在没有待办">新的任务出现时会在这里列出。</EmptyState> : layerSections(rows).map((L) => (
         <section key={L.key} className="pnl pad" data-layer={L.key} aria-label={L.name}>
           <div className="sb"><h2 className="h2" style={{ color: L.color }}>{L.name} <span className="sub mono">{L.count}</span></h2>
             {L.count > 0 && <span className="sub">约 {L.minutes} 分钟</span>}</div>
