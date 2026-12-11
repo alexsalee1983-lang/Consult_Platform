@@ -49,7 +49,7 @@ test("五块都出：关口预测时间线、周报可改可导出、催收逾�
   expect(c.textContent).toContain("已导出 BANK-A-项目周报.docx");
 });
 
-test("周报无例外自动定稿：按钮直接导出，不提示审（#1240）", async () => {
+test("周报无例外自动定稿：按钮直接导出，不提示审（工作项 1240）", async () => {
   stub.pm = () => Promise.resolve(PM);
   stub.pmWeekly = () => Promise.resolve({ text: "BANK-A 项目周报", note: "无例外，已自动定稿", exceptions: 0, auto_final: true });
   const c = await render(<PmLine code="BANK-A" />);
