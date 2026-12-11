@@ -71,6 +71,9 @@ def test_filled_product_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(s, "kb_signoff_owners", "XYZ:zj9")
     monkeypatch.setattr(s, "kb_writable_targets", "XYZ·银行=0.7")
     monkeypatch.setattr(s, "baseline_projects", "XYZ-BASE")
+    from app.services import automation_ledger, indicators_v4
+    monkeypatch.setattr(indicators_v4, "PRODUCTS", (*indicators_v4.PRODUCTS, "XYZ"))
+    monkeypatch.setattr(automation_ledger, "LIFETIME_PRODUCTS", (*automation_ledger.LIFETIME_PRODUCTS, "XYZ"))
     items = readiness.check(_xyz(), base=tmp_path, agents=_agents(tmp_path, ("SOC", "XYZ")), problems=[])
     assert [i.name for i in items if not i.ok] == []
     assert readiness.summary(items) == {"passed": len(items), "total": len(items), "required_ok": True, "missing": []}
@@ -113,3 +116,17 @@ def test_catalog_products_returns_readiness() -> None:
     r = soc["readiness"]
     assert r["total"] >= len(REQUIRED) and 0 <= r["passed"] <= r["total"] and r["required_ok"] is True
     assert all({"name", "level", "missing"} <= set(m) for m in r["missing"])
+
+
+def test_hardcoded_defaults_reported_as_suggestion(tmp_path: Path) -> None:
+    """范围稿 3.3：代码里写死 SOC/IRE 的默认值不覆盖新产品时，以“建议”项报出位置，不影响必需项。"""
+    got = _by_name(readiness.check(_xyz(), base=tmp_path, agents=_agents(tmp_path, ("XYZ",)), problems=[]))
+    item = got["代码内写死的产品默认值"]
+    assert item.level == "建议" and not item.ok
+    assert any("indicators_v4.py" in m for m in item.missing)
+    assert any("automation_ledger.py" in m for m in item.missing)
+    soc = _by_name(readiness.check(config.load().products["SOC"], problems=[]))["代码内写死的产品默认值"]
+    assert soc.ok and soc.missing == []
+    ire = _by_name(readiness.check(config.load().products["IRE"], problems=[]))["代码内写死的产品默认值"]
+    assert [m for m in ire.missing if "indicators_v4.py" in m] == []
+    assert any("automation_ledger.py" in m for m in ire.missing)
