@@ -14,64 +14,82 @@ const ACCEPT = ".docx,.pdf,.xlsx,.pptx,.json,.md,.markdown,.html,.htm,.txt";
 const MAX_BYTES = 20 * 1024 * 1024;   // 与后端 parse.MAX_BYTES 一致
 const BUSY = new Set(["received", "parsed"]);   // 后台还在处理，定时刷新
 
-// 六期 A96：极简投料——拖进来，只问“来自哪个项目”；平台上的项目不用投（结项时自动带走）
-function Uploader({ onDone, gap, onClearGap }) {
+// 六期 A96 / #1224（54-v4 投料箱屏）：先拖放区，下面一行只问“来自哪个项目”+ 黄金样例 + 测试期免授权，再是 8 步处理进度。
+// 平台上的项目不用投（结项时自动带走），下拉里没有平台项目。
+export const STEPS = ["入口检查", "授权", "去标识", "类型与 8 标签", "挂本体", "去重选优", "两家模型审", "发布 / 认可卡"];
+// 投料状态落到第几步（之前的步骤算完成）；没有投料时全灰
+export function stepOf(u) {
+  if (!u) return -1;
+  if (u.published) return STEPS.length;
+  return { received: 0, failed: 0, parsed: 2, deid_pending: 2, deid_rejected: 2, deid_passed: 6 }[u.status] ?? -1;
+}
+
+function Steps({ upload }) {
+  const k = stepOf(upload);
+  return (
+    <div className="stp" aria-label="处理进度" title={upload ? `${upload.filename} 的处理进度` : undefined}>
+      {STEPS.map((s, i) => <div key={s} className={i < k ? "ok" : i === k ? "on" : undefined}>{s}</div>)}
+    </div>
+  );
+}
+
+function Uploader({ onDone, gap, onClearGap, current }) {
   const [src, setSrc] = useState("none");
   const [code, setCode] = useState("");
   const [golden, setGolden] = useState(false);   // #922 决定 10：可选，只作参考，由平台核对签章页和是否终版
   const needCode = src === "other" && !code.trim();
   return (
-    <section className="pnl pad" aria-label="上传资料">
-      <div className="sb"><h2 className="h2">投料</h2><span className="chip c-n">授权：测试期 · 免授权</span></div>
-      <div className="row">
-        <label className="sub">来自哪个项目
-          <select className="inp" value={src} onChange={(e) => setSrc(e.target.value)}>
-            <option value="none">不涉及客户</option>
-            <option value="other">平台外项目（填客户代号）</option>
-          </select>
-        </label>
-        {src === "other" && (
-          <input className="inp" aria-label="客户代号" value={code} maxLength={24} placeholder="客户代号，如 MFG-C"
-            onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z0-9-]/g, ""))} />)}
-      </div>
-      {gap && (
-        <div className="row sub" aria-label="补缺口">补：{gap.label}，投完平台自动核对挂到哪
-          <button type="button" className="btn sm" onClick={onClearGap}>不补了</button>
-        </div>)}
-      <label className="row sub g6">
-        <input type="checkbox" checked={golden} onChange={(e) => setGolden(e.target.checked)} />
-        我觉得可以推荐为黄金样例（选填，平台会核对签章页和是否终版）
-      </label>
-      <BatchUpload accept={ACCEPT} maxBytes={MAX_BYTES} disabled={needCode}
+    <section className="col g10" aria-label="上传资料">
+      <BatchUpload accept={ACCEPT} maxBytes={MAX_BYTES} disabled={needCode} icon="⇣" label="把文件拖到这里，或点一下选择"
         send={(file, onProgress) => api.kbUpload(file, { client: src === "other" ? code.trim() : "", gap: gap?.id, golden }, onProgress)}
         onDone={onDone} doneText={(u) => `编号 #${u.id}，平台正在处理`}>
-        <span className="sub">拖进来就行，类型、标签、去标识都由平台自动处理。单个 20MB 以内，可一次多个；扫描件请提供文字版。</span>
+        <span className="sub">模板、制度母版、做法、踩坑、培训课件、投标方案（只收方法结构，不收报价与客户信息）…</span>
       </BatchUpload>
-      {needCode && <div className="sub">先填客户代号（只填代号，不填客户名称）。</div>}
+      <div className="pnl pad">
+        <div className="row">
+          <label className="sub row g6">来自哪个项目
+            <select className="inp" value={src} onChange={(e) => setSrc(e.target.value)}>
+              <option value="other">平台外项目（填客户代号）</option>
+              <option value="none">不涉及客户</option>
+            </select>
+          </label>
+          {src === "other" && (
+            <input className="inp" aria-label="客户代号" value={code} maxLength={24} placeholder="如 BANK-A"
+              onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z0-9-]/g, ""))} />)}
+          <label className="row sub g6">
+            <input type="checkbox" checked={golden} onChange={(e) => setGolden(e.target.checked)} />
+            我觉得可以推荐为黄金样例
+          </label>
+          <span className="f1" />
+          <span className="sub">测试期 · 免授权（只针对公司内部资料）</span>
+        </div>
+        {needCode && <div className="sub">先填客户代号（只填代号，不填客户名称）。</div>}
+        {gap && (
+          <div className="row sub" aria-label="补缺口">已预填：挂到 {gap.label}，拖入文件即可
+            <button type="button" className="btn sm" onClick={onClearGap}>不补了</button>
+          </div>)}
+        <Steps upload={current} />
+      </div>
     </section>
   );
 }
 
-// “现在最缺”：健康总览里投料能补的缺口，最多 3 条；点“补这个”预填，“本次隐藏”只在本页隐藏（刷新后还会出现）
+// “现在最缺”：取自对账缺口，最多 3 条；点“补这个”预填挂到哪
 function Wanted({ rows, selected, onPick }) {
-  const [hidden, setHidden] = useState([]);
-  const shown = rows.filter((w) => !hidden.includes(w.id));
   return (
     <section className="pnl pad" aria-label="现在最缺">
       <h2 className="h2">现在最缺</h2>
-      <div className="sub">来自健康总览里不能写的格子，最多 3 条。</div>
+      <div className="sub">取自对账缺口，最多 3 条；点“补这个”预填挂到哪</div>
       <ul className="lst">
-        {shown.map((w) => (
+        {rows.map((w) => (
           <li key={w.id} className="sb">
-            <span title={w.key || undefined}>{w.label}<span className="sub"> · 缺{w.need}{w.demand ? ` · ${w.demand} 个项目要用` : ""}</span></span>
-            <span className="row">
-              <button type="button" className="btn sm" disabled={selected === w.id} onClick={() => onPick(w)}>
-                {selected === w.id ? "已选，去投" : "补这个"}</button>
-              <button type="button" className="btn sm" title="只在本次打开的页面隐藏，刷新后还会出现" onClick={() => setHidden((h) => [...h, w.id])}>本次隐藏</button>
-            </span>
+            <span title={w.key || undefined}><b>{w.label}</b>
+              <div className="sub">缺{w.need}{w.demand ? ` · ${w.demand} 个项目要用` : ""}</div></span>
+            <button type="button" className="btn sm" disabled={selected === w.id} onClick={() => onPick(w)}>
+              {selected === w.id ? "已选，去投" : "补这个"}</button>
           </li>
         ))}
-        {shown.length === 0 && <li className="sub">暂时不缺</li>}
+        {rows.length === 0 && <li className="sub">暂时不缺</li>}
       </ul>
     </section>
   );
@@ -338,34 +356,35 @@ export default function KbIntake() {
 
   return (
     <>
-      <PageHeader cap="知识中心 · 所有人" title="投料箱" desc="手上有好资料就投进来；项目里的经验结项时平台自动带走" />
-      <div className="kb2">
+      <PageHeader cap="知识中心 · 所有人" title="投料箱" desc="拖进来就行。类型、门槛、标签、流程都由 Agent 自动做，只在出例外时找你" />
+      <div className="kbin">
         <div className="col g14 mw0">
-          <Uploader gap={gap} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />
-          {wantedError && <div className="err" role="alert">“现在最缺”加载失败：{wantedError}</div>}
-          <Wanted rows={wanted} selected={gap?.id} onPick={setGap} />
+          <Uploader gap={gap} current={detail || list[0]} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />
           <section className="pnl pad" aria-label="投料列表">
             <div className="sb"><h2 className="h2">{isKnowledge(user) ? "全部投料" : "我投的"}</h2><span className="mono sub">{list.length}</span></div>
             {error && <div className="err">{error}</div>}
-            <ul className="pick">
-              {list.map((u) => (
-                <li key={u.id}>
-                  <button type="button" className={selected === u.id ? "on" : undefined} onClick={() => setSelected(u.id)}>
-                    <span className="sb"><span className="t">{u.filename}</span><MineStatus u={u} /></span>
-                    <span className="sub">
-                      #{u.id} · {u.uploaded_by} · {fmtDate(u.created_at)} · {fmtSize(u.size)}
-                      {u.status !== "deid_rejected" && ` · 被引用 ${u.cited || 0} 次`}
-                    </span>
-                    {u.pending_reason && <span className="sub" aria-label="待确认原因">{u.pending_reason}</span>}
-                  </button>
-                </li>
-              ))}
-              {list.length === 0 && <li><EmptyState title="还没有投料">把脱敏后的资料拖进上方投料箱。</EmptyState></li>}
-            </ul>
+            <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>名称</th><th>状态</th><th>被引用</th></tr></thead>
+              <tbody>
+                {list.map((u) => (
+                  <tr key={u.id} className={selected === u.id ? "on" : undefined}>
+                    <td><button type="button" className="tbl-btn" onClick={() => setSelected(u.id)}>{u.filename}</button>
+                      <div className="sub">#{u.id} · {u.uploaded_by} · {fmtDate(u.created_at)} · {fmtSize(u.size)}</div>
+                      {u.pending_reason && <div className="sub" aria-label="待确认原因">{u.pending_reason}</div>}</td>
+                    <td><MineStatus u={u} /></td>
+                    <td className="mono">{u.status === "deid_rejected" ? "—" : u.cited || 0}</td>
+                  </tr>
+                ))}
+                {list.length === 0 && <tr><td colSpan={3}><EmptyState title="还没有投料">把资料拖进上方投料箱。</EmptyState></td></tr>}
+              </tbody>
+            </table>
+            </div>
           </section>
         </div>
         <div className="col g14 mw0">
-          {!detail && <section className="pnl pad sub">选择左边的一条投料，查看解析和去标识结果。</section>}
+          {wantedError && <div className="err" role="alert">“现在最缺”加载失败：{wantedError}</div>}
+          <Wanted rows={wanted} selected={gap?.id} onPick={setGap} />
           {detail && (
             <section className="pnl pad" aria-label="投料详情">
               <div className="sb"><h2 className="h2">{detail.filename}</h2><Chip map={UPLOAD_STATUS} value={detail.status} /></div>

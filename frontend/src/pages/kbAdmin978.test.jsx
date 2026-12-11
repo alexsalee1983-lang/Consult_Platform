@@ -1,4 +1,4 @@
-// #978 知识管理员剩余项：投料箱起草成功/失败两种渲染、“现在最缺”仅本次隐藏、入库批次只看结果重跑（守卫测试见 kbBatchesGuard.test.jsx）、来源与采集最近批次。
+// #978 知识管理员剩余项：投料箱起草成功/失败两种渲染、“现在最缺”无隐藏（#1224 按 54-v4）、入库批次只看结果重跑（守卫测试见 kbBatchesGuard.test.jsx）、来源与采集最近批次。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -60,12 +60,11 @@ test("投料箱：自动起草没有产出时，手填表单作为兜底并说�
   expect(form.textContent).toContain("没有自动起草出草稿");
 });
 
-test("投料箱：“现在最缺”的隐藏写明仅本次", async () => {
+test("投料箱：“现在最缺”按 54-v4 只有“补这个”，不再有“本次隐藏”（问题 1224）", async () => {
   intakeStub(0);
   await show(<KbIntake />, "/kb/intake");
-  const btn = [...el.querySelectorAll("button")].find((b) => b.textContent === "本次隐藏");
-  expect(btn).toBeTruthy();
-  expect(btn.title).toContain("刷新后还会出现");
+  expect([...el.querySelectorAll("button")].some((b) => b.textContent === "本次隐藏")).toBe(false);
+  expect([...el.querySelectorAll("button")].some((b) => b.textContent === "补这个")).toBe(true);
 });
 
 test("入库批次：用页头组件，只看结果，失败批次可重跑，技术词不外露", async () => {
