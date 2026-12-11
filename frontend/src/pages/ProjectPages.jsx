@@ -11,7 +11,7 @@ import { PageHeader, RelLink } from "../components/kit.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
 import { DocsTable } from "../components/DocsBoard.jsx";
 import Evidence from "../components/Evidence.jsx";
-import Closeout from "../components/Closeout.jsx";
+import Closeout, { closeTab } from "../components/Closeout.jsx";
 import Retention from "../components/Retention.jsx";
 import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
@@ -356,14 +356,17 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
 
 // 结项汇报 › 收尾（示意 54 v4）：一个对象四步，验收 → 复盘 → 归档 → 处置（处置最后做：去标识候选要先从资料里取）。
 // 验收对照、签字凭证、复盘在结项清单里，归档与处置在保留期里（原挂在设置页，挪到这里）
+// 六期 #1230：四个页签（验收 → 复盘 → 归档 → 处置），?tab= 直达；保留期与删除只在“处置”页签
 export function ClosePage({ code }) {
   const { p, error, load } = useProject(code);
+  const [params] = useSearchParams();
+  const tab = closeTab(params.get("tab"));
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   return (
     <>
       {head(p, stepName("n5-close", p.depth))}
-      <Closeout p={p} onChange={load} />
-      {can(p, "manage") ? <Retention p={p} onChange={load} /> : (
+      <Closeout p={p} onChange={load} tab={tab} />
+      {tab !== "dispose" ? null : can(p, "manage") ? <Retention p={p} onChange={load} /> : (
         <details className="pnl pad" aria-label="项目经理专属设置">
           <summary>保留期与删除（项目经理处理）</summary>
           <div className="sub" role="note">{blockedReason(p, "manage")}</div>

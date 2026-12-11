@@ -432,6 +432,8 @@ export const api = {
   // 项目资料删除（M4 ②）：项目经理发起提前删除、标记客户不同意回流；咨询业务负责人确认
   closeout: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout`),
   // 五期 A79：结项逐条对照合同验收标准（项目经理勾选）
+  revisit: (code, body) =>   // #1230 客户回访固定 5 题
+    request(`/api/projects/${encodeURIComponent(code)}/closeout/revisit`, { method: "POST", body: JSON.stringify(body) }),
   tickAcceptance: (code, item, checked) =>
     request(`/api/projects/${encodeURIComponent(code)}/closeout/acceptance`, { method: "POST", body: JSON.stringify({ item, checked }) }),
   terminateProject: (code, reason, kind = "terminate") =>   // 四期 A42：kind = terminate 终止 / early_close 提前结项
