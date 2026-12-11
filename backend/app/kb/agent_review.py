@@ -49,10 +49,12 @@ REVIEWER = f"agent:{AGENT}"
 ROLE = "agent"
 KIND = "agent"                       # KbVersion.auto_review
 LEVEL = "standard"
-TYPES = ("REF", "MAP", "MTD", "CAS", "OBJ", "ENF", "RAR", "GLS")
+# 六期 #1240（负责人 12-11 #1228 Q4）：来源为公开资料的 BMK 不需要专家认可，按第二级自动发布、统计抽检；
+# 基准数据的专家认可只限非公开来源（那时知识类型是公司做法，发布守卫 review.EXPERT_ONLY_KINDS 照旧拦）。
+TYPES = ("REF", "MAP", "MTD", "CAS", "OBJ", "ENF", "RAR", "GLS", "BMK")
 # 五期 A94 批量草稿初审：kb-reviewer 0.4 已覆盖、但不在自动发布范围（决策记录 2026-11-15 ①）的公开资料类型，
 # 只出初审意见、由知识专家认可（未见问题的可在专家工作台成批认可）；KB_PREREVIEW_AUTO_PUBLISH 打开才按第二级自动发布。
-PREREVIEW_TYPES = ("TPL", "POL", "PIT", "BMK")
+PREREVIEW_TYPES = ("TPL", "POL", "PIT")
 RULES = {"citations": "引用都已核对到依据原文", "boundary": "没有测评 / 认证结论用语",
          "confidential": "没有机密级内容", "metadata": "摘要、适用条件、依据文件齐全"}
 CHECKS = {"faithful": "忠于原文", "no_addition": "不添加要求", "citation_fit": "引用对得上", "boundary": "资质边界",
@@ -101,7 +103,7 @@ def eligible(v: KbVersion) -> bool:
 
 
 def prereview(v: KbVersion) -> bool:
-    """五期 A94：公开资料的模板、制度母版、常见坑、经验数值，Agent 只出初审意见（不自动发布、不抽检）。"""
+    """五期 A94：公开资料的模板、制度母版、常见坑，Agent 只出初审意见（不自动发布、不抽检）。"""
     return (v.item.doc_type in PREREVIEW_TYPES and v.item.knowledge_kind not in meta.EXPERT_ONLY_KINDS
             and _public(v) and not eligible(v))
 

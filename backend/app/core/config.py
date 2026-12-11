@@ -141,7 +141,7 @@ class Settings(BaseSettings):
     # 最近 20 次抽检不通过率超过 KB_SAMPLE_FAIL_MAX 时暂停；超过一半时抽检比例加倍。
     kb_agent_auto_publish: bool = True
     kb_sample_rate_agent: float = 0.2
-    # 五期 A94 批量草稿初审：公开资料的模板、制度母版、常见坑、经验数值（TPL / POL / PIT / BMK）提交后由知识审核 Agent
+    # 五期 A94 批量草稿初审：公开资料的模板、制度母版、常见坑、（TPL / POL / PIT；公开 BMK 12-11 起按第二级自动发布）提交后由知识审核 Agent
     # 只出初审意见，未见问题的由知识专家成批认可。打开后这四类按第二级自动发布、照常抽检（扩大决策记录 2026-11-15 ①的范围，
     # 须负责人同意后才打开）。
     kb_prereview_auto_publish: bool = False

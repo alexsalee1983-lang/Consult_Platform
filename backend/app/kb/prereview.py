@@ -3,7 +3,7 @@
 批量导入的待审草稿先由机器按清单初审，人只看拿不准的；不另立审核规则，全部复用现有通道：
 
 - 第二级（REF / MAP / MTD / CAS / OBJ / ENF / RAR / GLS）：照旧交知识审核 Agent，全过自动发布、按比例抽检（B11）。
-- 公开资料的 TPL / POL / PIT / BMK：交同一个知识审核 Agent（kb-reviewer 0.4 已覆盖这几类），只出初审意见
+- 公开资料的 TPL / POL / PIT（公开 BMK 12-11 起按第二级自动发布，#1240）：交同一个知识审核 Agent（kb-reviewer 0.4 已覆盖这几类），只出初审意见
   （agent_review.prereview / _advise），不自动发布；KB_PREREVIEW_AUTO_PUBLISH 打开才按第二级走（须负责人同意）。
 - 依据原文 SRC（kb-source-split + kb-import --submit 进来的，没走 B10 原件哈希核验）：本模块按程序规则初审，不调模型：
   有文号或标准号、合规关程序规则（机密级、来源白名单、资质用语、国标版权、写给 AI 的指令）、不与已发布条目重复或较旧。
