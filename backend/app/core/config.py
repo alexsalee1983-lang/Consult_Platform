@@ -140,6 +140,12 @@ class Settings(BaseSettings):
     # 提交后由程序规则 + 知识审核 Agent（经网关）逐项检查，全部通过的自动发布并按比例抽检，存疑的进人工队列。
     # 最近 20 次抽检不通过率超过 KB_SAMPLE_FAIL_MAX 时暂停；超过一半时抽检比例加倍。
     kb_agent_auto_publish: bool = True
+    # 六期 G3（#1239，总成第六节第 7 步）：知识审核两家模型各审一遍（第二家避开第一家的家族），两家都通过才自动发布；
+    # 一家通过一家存疑出裁决卡（知识专家“我的任务”里归“裁决冲突”）。关掉回到单模型审核。
+    kb_dual_review: bool = True
+    # 六期 G3（#1239，红线 2“采集初筛在平台内经网关进行”）：采集机回传批次核对通过后、出入库清单前，交知识采集 Agent 初筛，
+    # 判“丢弃”的不入库；没接模型或出错时全部放行（app/kb/collector_screen.py）。
+    kb_collector_screen: bool = True
     kb_sample_rate_agent: float = 0.2
     # 五期 A94 批量草稿初审：公开资料的模板、制度母版、常见坑、经验数值（TPL / POL / PIT / BMK）提交后由知识审核 Agent
     # 只出初审意见，未见问题的由知识专家成批认可。打开后这四类按第二级自动发布、照常抽检（扩大决策记录 2026-11-15 ①的范围，

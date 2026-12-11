@@ -410,10 +410,24 @@ def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | 
     # #695：使用反馈待复查的条目列在审批队列“抽检”页签（autopublish.sample_queue），单人发布补复审才在“待复审”页签
     tab = "sample" if kind == "recheck" and v.recheck_state in ("pending", "failed") else kind
     link = KB_LINK.get(tab, "/kb/review").format(id=v.id)
-    return Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
-                impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
-                fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
-                batch=v.batch_key, tab=tab, projects=tuple(sorted(ps)))
+    t = Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
+             impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
+             fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
+             batch=v.batch_key, tab=tab, projects=tuple(sorted(ps)))
+    if kind in CONTENT_KINDS and (dual := _dual_conflict(v)):     # 六期 G3：两家模型结论冲突 → 裁决卡，不并进批次卡
+        t.ktype, t.act, t.batch = "裁决冲突", "去裁决", ""
+        t.situation = f"两家模型审核结论冲突（{dual}），请裁决"
+    return t
+
+
+def _dual_conflict(v: KbVersion) -> str:
+    """六期 G3（#1239）：知识审核两家模型一家通过、一家存疑时返回“模型甲 通过 / 模型乙 存疑”，否则空。"""
+    for r in v.reviews:
+        d = (r.findings or {}).get("dual") if isinstance(r.findings, dict) else None
+        if isinstance(d, dict) and d.get("conflict"):
+            return " / ".join(f"{x.get('model') or '模型'} {'通过' if x.get('passed') else '存疑'}"
+                              for x in (d.get("first") or {}, d.get("second") or {}))
+    return ""
 
 
 def _content_kind(v: KbVersion) -> str:
