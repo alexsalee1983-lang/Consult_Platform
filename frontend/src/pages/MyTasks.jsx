@@ -427,7 +427,7 @@ export default function MyTasks() {
   if (!d && error) {
     return (
       <div className="col g12">
-        <PageHeader cap="任务" title="我的任务" desc="先按急缓分层，层内越急、越省事的越靠前" />
+        <PageHeader cap={`任务 · ${(user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、") || "本人"}`} title="我的任务" desc="先按急缓分层，层内越急、越省事的越靠前" />
         <LoadFail what="我的任务" onRetry={load} />
       </div>
     );
