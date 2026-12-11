@@ -35,6 +35,7 @@ export function AuthProvider({ children }) {
     login: async (username, password, totp) => signedIn(await api.login(username, password, totp)),
     // 改口令后服务端换了新会话，用返回的 me 刷新 CSRF 令牌和“须改口令”状态
     changePassword: async (oldPassword, newPassword) => signedIn(await api.changePassword(oldPassword, newPassword)),
+    refresh: () => api.me().then(signedIn),   // 取数失败后的重试（个人设置偏好等）
     savePrefs: async (prefs) => signedIn(await api.savePrefs(prefs)),   // 六期 C3
     logout: async () => {
       try { await api.logout(); } finally { signedOut(); }

@@ -61,7 +61,7 @@ export default function ScopeAsks({ code }) {
                 </div>
                 : <span className="sub" role="note">待项目经理确认 · {blockedReason(o, act)}</span>)}
               {o.verdict === "formal" && ["agreement", "effective"].includes(o.status) && (
-                <ClientFileBench code={code} kind="change_order" title={o.code ? `变更单 ${o.code}` : `变更单（第 ${i + 1} 份）`} fileRef={o.id}
+                <ClientFileBench code={code} kind="change_order" title={`变更单（第 ${i + 1} 份）`} fileRef={o.id}
                   onExport={() => api.exportChangeOrder(code, o.id)} />
               )}
             </div>
