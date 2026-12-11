@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { api, TIER } from "../api.js";
+import { Link } from "react-router";
+import { api } from "../api.js";
 import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader, RelLink } from "../components/kit.jsx";
 import ConfirmCard from "../components/ConfirmCard.jsx";
@@ -9,34 +9,25 @@ import { delivName } from "../delivNames.js";
 import Drawer from "../components/Drawer.jsx";
 import { precheckText, tradeoffText } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
+import { LIGHT_COLOR, LIGHT_NAME, Legend, Radar, Ring } from "../components/charts.jsx";
 import { projectTally } from "../tasks/view.js";
-import { cockpitTodos, gates, mine, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
-import { EmptyState } from "../components/kit.jsx";
+import { cockpitTodos, gates, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
+import { LIGHTS, nodesOf, stepLights, worst } from "../cockpit/navTree.js";
+import { currentNode, daysTo, delivLamp, delivParts, findingParts, mmdd, nodeDates, scopeOf, topFindings } from "../cockpit/home.js";
 
-// 项目首页（原全景，四期 A37，docs/交付链输入输出方案.md 8.1“全景三块”）：首屏只回答“在哪个关口、还差什么、卡在谁”。
-// ① 顶部一行（进度环只留左栏项目卡，五期 A51）：第 N 周 · 阶段、过关口还差几件、按期 / 预警；② 关口进度线（按产品配置，点关口跳对应页）；
-// ③ “过关口还差”卡片 + “待我处理”（一行一件事，带“只看我的”）。后台自动完成的事不上全景，只进健康看板（负责人 11-27）。
-// 取代 A25 的行动条与泳道全景；结项移到设置页（8.3）。确认卡在右侧抽屉就地办。
+// 驾驶舱（issue 1223，设计基线 54-v4 P.home，负责人 12-11“请所有都按照54演示v4的规划来”）：首页只回答四件事——到哪了、现在做什么、
+// 健康不健康、在等谁。顶部一行“本项目待办 N · 逾期 M →”（待办只在“我的任务”处理，驾驶舱不列待办，54-v4 规则 7）；
+// ① 进度 = 唯一一条会议轴（节点带会议日期，点节点直达；“调整会议”去交付管理 › 计划）；② 当前节点与会前就绪度；③ 五维健康雷达；
+// ④ 关键发现（差距判定分布 + 前三条）；⑤ 在等谁（等客户 / 等我们）；⑥ 团队与客户关键人（只读）；⑦ 交付件状态；⑧ 交付管理摘要。
+// 数据全用已有接口（项目、全景、主计划、/health 五灯、差距判定、成员、客户关键人）。确认卡深链（?focus=card:N）仍在右侧抽屉就地办。
 
-const KIND = { card: ["确认卡", "c-a"], signoff: ["签署", "c-a"], cust: ["定制项", "c-a"], judge: ["判断", "c-a"], change: ["变更单", "c-a"], revision: ["修订指令", "c-a"] };
-
-// 点关口跳哪一页：有交付件的跳该关口第一份交付件，否则回输入页
-const gateTo = (base, g) => (g.outputs[0] ? `${base}/deliverables/${g.outputs[0]}` : `${base}/n2-prep`);
-
-
-// 六期项目首页（docs/项目交付整体框架.md 第三节，示意 design/screens/35 ①）：工序条每个关口下挂本关口交付件的节点点，
-// 左“现在要你做”前三件大卡、其余折叠，右“下一个关口 / 最近完成”。数据仍只用项目、全景与驾驶舱待办，不新增接口。
-const nodesOf = (pano, col) => (pano?.nodes || []).filter((n) => n.col === col && n.type === "deliverable" && n.status !== "skip");
-function dotState(g, n) {
-  if (g.state === "ok" || n.status === "ok") return "ok";
-  if (n.status === "blk") return "blk";
-  return n.status === "cur" || n.status === "ai" ? "cur" : "todo";
-}
-// 待办在哪：全景节点带所在关口；其余（定制项、变更单等）记在当前关口
-function whereOf(gl, t, cur) {
-  const g = gl.find((x) => x.id === t.col) || cur;
-  return g ? `${g.name}阶段` : "";
-}
+const LNAME = Object.fromEntries(LIGHTS);
+const Lamp = ({ l }) => <i className={`l l-${l}`} role="img" aria-label={LNAME[l] || LIGHT_NAME[l]} title={LNAME[l] || LIGHT_NAME[l]} />;
+const ROLE = { manager: "项目经理" };
+const STEP_TXT = { ok: "完成", b: "进行中", y: "等我", r: "有逾期", g: "未就绪", x: "本项目不做" };
+const TOP_COLOR = { ok: "var(--ok)", b: "var(--cyan)", y: "var(--amber)", r: "var(--crim)", g: "var(--ln2)", x: "var(--ln2)" };
+const EVID = ["自述", "资料", "抽样"];
+const today = () => new Date().toISOString().slice(0, 10);
 
 export default function Overview({ code, focus }) {
   const [p, setP] = useState(null);
@@ -49,15 +40,19 @@ export default function Overview({ code, focus }) {
   const [members, setMembers] = useState(null);
   const [kbLine, setKbLine] = useState(null);
   const [pre, setPre] = useState(null);           // 六期 A101 知识预检
-  const [onlyMine, setOnlyMine] = useState(false);
+  const [side, setSide] = useState({});           // pm 主计划、health 五灯、gj 差距判定、kp 客户关键人
   const [drawer, setDrawer] = useState(focus?.startsWith("card:") ? `drawer:${focus}` : null);   // "drawer:card:{id}"
-  const navigate = useNavigate();
   const { bad, load: track } = useFails();   // 六期 A157（CX28）：取数失败在对应卡片提示重试，不当成“空”
   const loadPano = useCallback(() => { track("pano", api.panorama(code), setPano); }, [code, track]);
   const loadSide = useCallback(() => {
+    const put = (k) => (v) => setSide((o) => ({ ...o, [k]: v }));
     track("members", api.members(code), setMembers);
     track("kbline", api.kbLine(code), setKbLine);   // 六期 A91
     track("pre", api.kbPrecheck(code), setPre);     // 六期 A101
+    track("pm", api.pm(code), put("pm"));
+    track("health", api.projectHealth(code), put("health"));
+    track("gj", api.gapJudgement(code, true), put("gj"));
+    track("kp", api.keyPersons(code), put("kp"));
   }, [code, track]);
   const load = useCallback(() => {
     setError(null);
@@ -66,7 +61,7 @@ export default function Overview({ code, focus }) {
     loadSide();
   }, [code, loadPano, loadSide]);
   useEffect(load, [load]);
-  // 待我处理与左栏、四页“待你做”同一来源（五期 A75）：另取定制项、分析判断台、A73 变更单与修订指令，办完待办后重取
+  // 工序灯与左栏同源（五期 A75）：另取定制项、分析判断台、变更单与修订指令，办完待办后重取
   const [extra, setExtra] = useState({});
   const [tick, setTick] = useState(0);
   const [box, setBox] = useState(null);
@@ -82,148 +77,215 @@ export default function Overview({ code, focus }) {
     track("desk", api.analysisDesk(code), put("desk"));
     track("orders", api.changeOrders(code), (r) => put("orders")(r.items));   // A73
     track("revs", api.revisionInstructions(code), put("revs"));
-    track("box", api.myTasks(), (r) => live && setBox(r.tasks));   // 六期 F2：本项目待办 · 逾期，与我的任务同口径
+    track("box", api.myTasks(), (r) => { if (live) { setBox(r.tasks); put("tasks")(r.tasks); } });   // 六期 F2：本项目待办 · 逾期，与我的任务同口径
     return () => { live = false; };
   }, [code, tick, track]);
   const close = useCallback(() => setDrawer(null), []);
 
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  const tier = TIER[p.tier] || TIER.standard;
   const base = `/project/${encodeURIComponent(p.code)}`;
+  const depth = p.depth;
+  const nodes = nodesOf(depth);
   const gl = gates(pano);
   const curGate = gl.find((g) => g.state === "cur");
   const left = remaining(p, pano);
   const tally = box ? projectTally(box, p.code) : null;
-  const all = pano ? cockpitTodos({ pano, ...extra, base }) : [];
-  const rows = onlyMine && pano ? mine(pano, all) : all;
-  const sched = pano?.schedule?.late ? pano.schedule.reasons : [];   // 五期 A79：里程碑周次比对
+  const items = pano ? cockpitTodos({ pano, ...extra, code: p.code, base }) : [];
+  const lights = stepLights(p, pano, items, depth);
+  const plan = side.pm?.plan;
+  const dates = nodeDates(plan, depth);
+  const now = plan?.today || today();
+  const cur = currentNode(p, depth);
+  const curNode = nodes.find(([id]) => id === cur) || nodes[0];
+  const curDate = dates[cur];
+  const sched = [...(pano?.schedule?.late ? pano.schedule.reasons : []), ...(plan?.late ? ["主计划里程碑顺延"] : [])];   // 五期 A79
   const late = left.some((r) => r.blocked) || sched.length > 0;
   const alone = members?.length === 1;
   const card = drawer?.startsWith("drawer:card:") ? p.confirmations.find((c) => `drawer:card:${c.id}` === drawer) : null;
-  const doTodo = (t) => (t.target.startsWith("drawer:") ? setDrawer(t.target) : navigate(t.target));
+  // 会前就绪度：当前关口要人做的事（交付件 + 客户资料）里已办完的件数
+  const colDel = (pano?.nodes || []).filter((n) => n.col === pano?.current && n.type === "deliverable" && n.status !== "skip");
+  const ev = (pano?.nodes || []).find((n) => n.col === pano?.current && n.id === "client:evidence");
+  const total = colDel.length + (ev ? 1 : 0);
+  const ready = Math.max(total - left.length, 0);
+  const hl = side.health;
+  const waitOf = (g) => hl?.issues?.find((x) => x.group === g)?.items || [];
+  const fparts = findingParts(side.gj);
+  const ftop = topFindings(side.gj);
+  const ds = (p.deliverables || []).filter((d) => !d.dropped);
+  const dparts = delivParts(ds);
+  const scope = scopeOf(depth);
+  const persons = (side.kp?.persons || []).filter((k) => k.status !== "left");
+  const linkOf = (l) => (l === "kb" ? "/kb/health" : `${base}/${l}`);
 
   return (
     <>
-      <PageHeader cap={`${p.code} · ${p.industry} · ${tier.label}`} title={`驾驶舱 · ${p.service}`}>
+      <PageHeader cap={`${p.code} · ${p.industry} · ${scope.name} · ${p.tier === "strict" ? "严格档" : "标准数据档"}`} title={`驾驶舱 · ${p.service}`}
+        desc="首页只回答四件事：到哪了、现在做什么、健康不健康、在等谁">
         <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
       </PageHeader>
       {error && <div className="err">{error.message}</div>}
-      {bad.pano && <LoadFail what="关口与待办全景" onRetry={loadPano} />}
-      {(bad.cust || bad.desk || bad.orders || bad.revs) && <LoadFail what="待我处理的事项" onRetry={() => setTick((t) => t + 1)} />}
-      {(bad.members || bad.kbline || bad.pre) && <LoadFail what="成员与知识预检" onRetry={loadSide} />}
+      {bad.pano && <LoadFail what="工序与关口" onRetry={loadPano} />}
+      {(bad.members || bad.kbline || bad.pre || bad.pm || bad.health || bad.gj || bad.kp) && <LoadFail what="驾驶舱部分区块" onRetry={loadSide} />}
 
-      <section className="pnl hero" aria-label="项目进度">
-        <div className="f1 mw0">
-          <div className="hero-t">第 {p.week} 周 · {p.phase_name}阶段</div>
-          {alone   // 新项目只有项目经理一人时先提示加成员（负责人 2026-11-26）
-            ? <div><RelLink to={`${base}/settings`}>先添加项目成员，去交付设置勾选同事</RelLink></div>
-            : <div className="sub">{curGate
-              ? <>过关口 {curGate.n}「{curGate.name}」还差 <b style={{ color: "var(--amber)" }}>{left.length} 件事</b> · 下一个里程碑：{p.next_milestone}</>
-              : "关口已全部通过"}</div>}
-          {kbLine && (
-            <div className="sub" aria-label="知识与客户资料">
-              <KbLine line={kbLine} />
-              {precheckText(pre) && <> · <span title={pre.need_by_note}>{precheckText(pre)}</span></>}
-            </div>
-          )}
-          {/* 六期 #1147：预检与“是否等补齐”取舍卡搬到 立项 › 预检，驾驶舱只留摘要 */}
-          {pre?.defined && (
-            <div className="sub" aria-label="知识取舍">
-              {pre.tradeoff && pre.decision?.state === "pending" && <span style={{ color: pre.tradeoff.late ? "var(--crim)" : "var(--amber)" }}>{tradeoffText(pre)} · 是否等补齐待业务负责人决定 </span>}
-              {pre.decision?.state === "decided" && <>知识取舍：业务负责人 {pre.decision.by} 已决定「{pre.decision.choice_name}」 </>}
-              <RelLink to={`${base}/p0-kb`}>立项 › 预检</RelLink>
-            </div>
-          )}
+      {/* 54-v4 规则 7：驾驶舱不列待办，只给一行数字，跳“我的任务”并只看本项目（六期 F2） */}
+      <Link className="pnl pad row ck-todo" to={`/my-tasks?project=${encodeURIComponent(p.code)}`} aria-label="本项目待办">
+        <b>本项目待办 <span className="mono">{tally ? tally.n : "…"}</span> · 逾期{" "}
+          <span className="mono" style={tally?.overdue ? { color: "var(--crim)" } : undefined}>{tally ? tally.overdue : "…"}</span> →</b>
+        <span className="sub">待办只在“我的任务”处理，这里只给数</span>
+      </Link>
+      {alone && <div className="sub mt6"><RelLink to={`${base}/settings`}>先添加项目成员，去交付设置勾选同事</RelLink></div>}
+
+      {/* 档位对照条（54-v4 TIERBAR）：本档位做什么、不做什么，证据强度 */}
+      <section className="pnl pad mt8" aria-label="档位对照">
+        <div className="row g8"><b>本档位做什么、不做什么</b><span className="chip c-n">{scope.name}</span><span className="f1" />
+          <span className="sub">证据强度</span>
+          {EVID.map((x, i) => <span key={x} className={`chip ${i < scope.ev ? "c-c" : "c-n"}`}>{x}</span>)}</div>
+        <div className="ck2 mt6">
+          <div className="sub"><span className="cap">做</span><br />{scope.yes}</div>
+          <div className="sub"><span className="cap">不做</span><br />{scope.no}</div>
         </div>
-        <span className={`chip ${late ? "c-a" : "c-g"}`} title={sched.join("；") || undefined}>● {late ? "预警" : "按期"}</span>
+        <div className="sub mt6">任何档位都只做差距分析、符合性初判和整改建议，不出具测评、密评或认证结论。</div>
       </section>
 
-      <section className="pnl pad" aria-label="工序条">
-        <div className="proc" style={{ "--n": gl.length }}>
-          {gl.map((g) => (
-            <Link key={g.id} to={gateTo(base, g)} className="seg" data-state={g.state || "todo"} aria-current={g.state === "cur" ? "step" : undefined}>
-              <b>{g.name}</b>
-              <span className="pds">
-                {nodesOf(pano, g.id).map((n) => <i key={n.id} className="pd" title={n.title} data-st={dotState(g, n)} />)}
-              </span>
-            </Link>
-          ))}
+      <section className="pnl pad mt8" aria-label="进度">
+        <div className="row g8"><b>① 进度</b>
+          <span className="sub">第 {plan?.week ?? p.week}{p.total_weeks ? ` / ${p.total_weeks}` : ""} 周 · 今天 {mmdd(now)}</span>
+          <span className={`chip ${late ? "c-a" : "c-g"}`} title={sched.join("；") || undefined}>● {late ? "预警" : "按期"}</span>
+          <span className="f1" />
+          <Link className="btn sm" to={`${base}/plan`}>调整会议（合并、跳过、加会）</Link>
         </div>
-      </section>
-
-      <div className="home">
-        <section aria-label="现在要你做">
-          <div className="sb">
-            <h2 className="h2">现在要你做 <span className="mono">{rows.length}</span></h2>
-            {tally && (   // 六期 F2（拍板 10、P09/P10）：跳我的任务并只看本项目
-              <Link to={`/my-tasks?project=${encodeURIComponent(p.code)}`} aria-label="本项目待办">
-                本项目待办 <b className="mono">{tally.n}</b> · 逾期{" "}
-                <b className="mono" style={tally.overdue ? { color: "var(--crim)" } : undefined}>{tally.overdue}</b> →
+        <div className="tl6 mt8" style={{ "--n": nodes.length }}>
+          {nodes.map(([id, name, kids]) => {
+            const w = worst(kids.map(([s]) => lights[s]));
+            const on = id === cur;
+            return (
+              <Link key={id} to={`${base}/${kids[0][0]}`} data-node={id} data-light={w} aria-current={on ? "step" : undefined}
+                style={{ borderTopColor: TOP_COLOR[w] }} className={on ? "on" : undefined}>
+                <b>{name}</b>{on && <> <span className="chip c-n">当前</span></>}
+                <div className="sub mono">{mmdd(dates[id]) || "未排期"}</div>
+                <div className="sub">{STEP_TXT[w]}</div>
               </Link>
-            )}
-            <span className="row g4">
-              {[[false, "全部"], [true, "只看我的"]].map(([v, t]) => (
-                <button key={t} type="button" className="btn sm" aria-pressed={onlyMine === v} onClick={() => setOnlyMine(v)}
-                  style={onlyMine === v ? { background: "var(--s3)", color: "var(--tx)" } : undefined}>{t}</button>
-              ))}
-            </span>
+            );
+          })}
+        </div>
+        <div className="sub mt6">灯随页面状态；点节点直达。会议日期、延期天数都从“计划”来，这里不另维护</div>
+      </section>
+
+      <section className="pnl pad mt8" aria-label="当前节点">
+        <div className="row g8"><b>② 当前：{curNode[1]} · 会前准备</b>
+          {curDate && <span className="chip c-a">{mmdd(curDate)} · {daysTo(curDate, now) >= 0 ? `还有 ${daysTo(curDate, now)} 天` : `已过 ${-daysTo(curDate, now)} 天`}</span>}
+          <span className="f1" />
+          {total > 0 && <span className="sub">会前就绪度 <b className="mono">{ready} / {total}</b></span>}
+          <RelLink to={`${base}/${curNode[2][0][0]}`}>进入节点</RelLink>
+        </div>
+        {total > 0 && <div className="bar mt6"><i style={{ width: `${Math.round((ready / total) * 100)}%`, background: "var(--cyan)" }} /></div>}
+        <ul className="lst g4 mt8">
+          {left.map((r) => (
+            <li key={r.id} className={focus === r.id ? "flash" : undefined} data-node={r.id}>
+              <Link to={r.target}>{r.id.startsWith("deliv:") ? delivName(r.id.slice(6)) : r.title}</Link> <span className={`chip ${r.blocked ? "c-r" : "c-n"}`}>{r.note}</span>
+              <span className="sub"> 卡在：{r.who}</span>
+            </li>
+          ))}
+          {pano && !left.length && <li className="sub">{curGate ? "要人做的事都已办完，等待过关" : "关口已全部通过"}</li>}
+        </ul>
+        {kbLine && (
+          <div className="sub mt6" aria-label="知识与客户资料">
+            <KbLine line={kbLine} />
+            {precheckText(pre) && <> · <span title={pre.need_by_note}>{precheckText(pre)}</span></>}
           </div>
-          <ol className="lst big">
-            {rows.slice(0, 3).map((t, i) => (
-              <li key={t.id} className="todo" style={{ "--i": i }}>
-                <div className="f1 mw0">
-                  <span className={`chip ${KIND[t.type]?.[1] || "c-n"}`}>{t.card_type || KIND[t.type]?.[0] || "待办"}</span> <b>{t.title}</b>
-                  <div className="sub">{whereOf(gl, t, curGate)}{t.impact > 0 ? ` · 卡住下游 ${t.impact} 项` : ""}</div>
-                </div>
-                <button type="button" className={i === 0 ? "btnp" : "btn sm"} onClick={() => doTodo(t)}>去处理</button>
-              </li>
-            ))}
-            {rows.length === 0 && <li className="sub">没有待你处理的事项</li>}
-          </ol>
-          {rows.length > 3 && (
-            <details className="more">
-              <summary className="sub">其余 {rows.length - 3} 件</summary>
-              <ol className="lst g6">
-                {rows.slice(3).map((t, i) => (
-                  <li key={t.id} className="todo" style={{ "--i": i }}>
-                    <span className={`chip ${KIND[t.type]?.[1] || "c-n"}`}>{t.card_type || KIND[t.type]?.[0] || "待办"}</span>
-                    <b style={{ flex: 1, fontWeight: 400 }}>{t.title}</b>
-                    <button type="button" className="btn sm" onClick={() => doTodo(t)}>去处理</button>
-                  </li>
-                ))}
-              </ol>
-            </details>
+        )}
+        {/* 六期 #1147：预检与“是否等补齐”取舍卡在 立项 › 预检，驾驶舱只留摘要 */}
+        {pre?.defined && (
+          <div className="sub" aria-label="知识取舍">
+            {pre.tradeoff && pre.decision?.state === "pending" && <span style={{ color: pre.tradeoff.late ? "var(--crim)" : "var(--amber)" }}>{tradeoffText(pre)} · 是否等补齐待业务负责人决定 </span>}
+            {pre.decision?.state === "decided" && <>知识取舍：业务负责人 {pre.decision.by} 已决定「{pre.decision.choice_name}」 </>}
+            <RelLink to={`${base}/p0-kb`}>立项 › 预检</RelLink>
+          </div>
+        )}
+      </section>
+
+      <section className="pnl pad mt8" aria-label="项目健康">
+        <div className="row g8"><b>③ 项目健康</b><span className="f1" />
+          <span className="sub">平台按规则自动打分（0～100），低于 60 为红；点任一维度看原因{hl?.thresholds_note ? `（${hl.thresholds_note}）` : ""}</span></div>
+        {hl ? (
+          <div className="ck-hl mt6">
+            <Radar items={hl.lights} size={220} label={`五维健康：${hl.lights.map((x) => `${x.axis}${LIGHT_NAME[x.light]}`).join("、")}`} />
+            <ul className="lst g4">
+              {hl.lights.map((x) => (
+                <li key={x.axis}><Link to={linkOf(x.link)} className="row g8">
+                  <Lamp l={x.light} /><b>{x.axis}</b><span className="mono" style={{ color: LIGHT_COLOR[x.light] }}>{x.score}</span>
+                  <span className="sub">{x.why}</span></Link></li>
+              ))}
+            </ul>
+          </div>
+        ) : !bad.health && <div className="sub">正在计算…</div>}
+      </section>
+
+      <div className="ck2 mt8">
+        <section className="pnl pad" aria-label="关键发现">
+          <div className="row g8"><b>④ 关键发现（随时能讲的三句话）</b><span className="f1" /><span className="chip c-n">差距分析初判</span></div>
+          {fparts.length > 0 && (
+            <div className="row g8 mt6">
+              <Ring parts={fparts} center={fparts.reduce((s, x) => s + x.value, 0)} label="判定分布" />
+              <div><Legend parts={fparts} /><div className="sub">差距项 {fparts.filter((x) => x.label !== "符合").reduce((s, x) => s + x.value, 0)} = 部分符合 + 不符合</div></div>
+            </div>
           )}
+          <ul className="lst g4 mt6">
+            {ftop.map((f) => (
+              <li key={f.fid}><Lamp l={f.risk_level === "高" ? "r" : "y"} /> {f.domain ? `${f.domain}：` : ""}{f.gap}{f.risk_level ? `（${f.risk_level}）` : ""}</li>
+            ))}
+            {side.gj && !ftop.length && <li className="sub">还没有差距项；差距判定出来后自动取前三。</li>}
+          </ul>
+          <div className="sub mt6">从差距判定自动取前三，随判定更新；不是测评或认证结论</div>
+          <RelLink to={`${base}/n3-report`}>差距分析报告</RelLink>
         </section>
 
-        <aside className="home-side">
-          {curGate && (
-            <section className="pnl pad" aria-label="下一个关口">
-              <div className="cap">下一个关口</div>
-              <div className="hero-t fs3">关口 {curGate.n} · {curGate.name}</div>
-              <div className="sub">{left.length ? `还差 ${left.length} 件` : "要人做的事都已办完，等待过关"} · 下一个里程碑：{p.next_milestone}</div>
-              <ul className="lst g4 mt8">
-                {left.map((r) => (
-                  <li key={r.id} className={focus === r.id ? "flash" : undefined} data-node={r.id}>
-                    <Link to={r.target}>{r.title}</Link> <span className={`chip ${r.blocked ? "c-r" : "c-n"}`}>{r.note}</span>
-                    <span className="sub"> 卡在：{r.who}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <section className="pnl pad" aria-label="最近完成">
-            <div className="cap">最近完成</div>
-            <ul className="lst g4 mt6">
-              {gl.filter((g) => g.state === "ok").map((g) => <li key={g.id} className="sub">✓ {g.name}关口已过</li>)}
-              {(p.deliverables || []).filter((d) => d.status === "signed").map((d) => <li key={d.code} className="sub">✓ {delivName(d.code, d.title)} 已签署</li>)}
-              {!gl.some((g) => g.state === "ok") && !(p.deliverables || []).some((d) => d.status === "signed") && <li><EmptyState title="还没有完成的关口或交付件">去“我的任务”处理当前关口的待办。</EmptyState></li>}
-            </ul>
-          </section>
-        </aside>
+        <section className="pnl pad" aria-label="在等谁">
+          <div className="row g8"><b>⑤ 在等谁</b><span className="f1" /><RelLink to={`${base}/settings`}>维护相关人</RelLink></div>
+          <div className="ck2 mt6">
+            {[["客户", "等客户"], ["我方", "等我们（对客户的承诺）"]].map(([g, t]) => (
+              <div key={g} aria-label={t}>
+                <div className="cap">{t}</div>
+                <ul className="lst g4">
+                  {waitOf(g).map((x, i) => <li key={i}><Link to={linkOf(x.link)}><Lamp l={x.light} /> {x.text}</Link></li>)}
+                  {hl && !waitOf(g).length && <li className="sub">暂无</li>}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="pnl pad" aria-label="团队与客户关键人">
+          <div className="row g8"><b>⑥ 团队与客户关键人</b><span className="chip c-n">只读</span><span className="f1" /><RelLink to={`${base}/settings`}>维护</RelLink></div>
+          <div className="ck2 mt6">
+            <div><div className="cap">我方团队</div>
+              <ul className="lst g4">{(members || []).map((m) => <li key={m.username}>{m.display_name} <span className="sub">{ROLE[m.project_role] || "成员"}</span></li>)}</ul></div>
+            <div><div className="cap">客户关键人</div>
+              <ul className="lst g4">
+                {persons.map((k) => <li key={k.id}>{k.role} <span className="sub">{k.name}{k.signer ? " · 签字人" : ""}</span></li>)}
+                {side.kp && !persons.length && <li className="sub">还没有登记</li>}
+              </ul></div>
+          </div>
+        </section>
+
+        <section className="pnl pad" aria-label="交付件状态">
+          <b>⑦ 交付件状态</b>
+          {ds.length > 0 ? (
+            <div className="row g8 mt6">
+              <Ring parts={dparts} center={`${ds.filter((d) => d.status === "signed").length}/${ds.length}`} label="交付件状态" />
+              <div className="mw0">
+                <Legend parts={dparts} />
+                <div className="sub mt6">{ds.map((d) => (
+                  <Link key={d.code} to={`${base}/deliverables/${d.code}`} className="ck-dl"><Lamp l={delivLamp(d.status)} /> {delivName(d.code, d.title)}</Link>
+                ))}</div>
+              </div>
+            </div>
+          ) : <div className="sub mt6">本项目还没有交付件</div>}
+          <RelLink to={`${base}/docs`}>交付件总表</RelLink>
+        </section>
       </div>
 
-      <DeliveryBrief code={p.code} />{/* 六期 A171：⑧ 交付管理三页签摘要，只读，维护在交付管理页 */}
+      <div className="mt8"><DeliveryBrief code={p.code} /></div>{/* 六期 A171：⑧ 交付管理三页签摘要，只读，维护在交付管理页 */}
 
       {card && (
         <Drawer title="确认卡" onClose={close} more={{ to: `${base}/n3-facts`, label: "查看全部待确认" }}>
@@ -233,4 +295,3 @@ export default function Overview({ code, focus }) {
     </>
   );
 }
-
