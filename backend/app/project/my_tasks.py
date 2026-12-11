@@ -867,7 +867,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     from ..kb import gap_plan                           # 五期 B45：派给做过同类项目的人；超时 7 天知识管理员也看到
 
     for g in gap_plan.tasks(db, user, roles):
-        tasks.append(Task(kind="kb_gap", ref_id=g["ref_id"], title=g["title"], link=g["link"],
+        tasks.append(Task(kind="kb_gap", ref_id=g["ref_id"], title=g["title"], link=g["link"], act=g["act"],
                           impact=1.0 + g["stage"] + min(g["demand"], 3) * 0.5, situation=g["situation"],
                           created_ts=_ts(g["created_at"]), due=g["need_by"], urgent=g["stage"] > 0, late=g["stage"] > 0,
                           demand=g["demand"],

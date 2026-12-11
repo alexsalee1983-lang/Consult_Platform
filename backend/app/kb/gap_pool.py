@@ -45,6 +45,7 @@ DEFAULT_CAP = 20
 CONFIRMED = "confirmed"          # 来源确认已通过、等来源转正式
 MANUAL = "manual"                # 需人工下载：采集机取不到，等人上传原件
 UPLOADED = "uploaded"            # 原件已上传、后台核对入库中
+INTAKE = "intake:"               # #1234 K2：events 里的投料记号（intake:<上传编号>），不算信号
 UNAVAILABLE = "unavailable"      # 暂无可用来源：获取失败满 MAX_ATTEMPTS 次，每月自动再试（四期 B41）
 HELD = (MANUAL, UPLOADED, UNAVAILABLE)   # 每周计划不再重排这几类
 MAX_ATTEMPTS = 3
@@ -119,7 +120,7 @@ def run_week(db: Session, today: date, *, thresholds: dict[str, int] | None = No
     # 没有评测集的格（B53，gap_loop.EVALSET）靠内容线补评测集；方法、实践槽位缺口（slot:，六期 B70）由 B45 分流给
     # Agent 起草、专家补，都不排进采集计划
     rows = [r for r in rows if r not in held and r.plan not in HELD and not r.gap_key.startswith(("evalset:", "slot:"))]
-    gaps = {r.gap_key: acq.Gap(key=r.gap_key, kinds=dict(r.kinds or {}), events=list(r.events or []),
+    gaps = {r.gap_key: acq.Gap(key=r.gap_key, kinds=dict(r.kinds or {}), events=signal_events(r),
                                impact=r.impact, due=r.due, authority=r.authority) for r in rows}
     plan = acq.plan_week([g for k, g in gaps.items() if k not in promoted], today, thresholds=thresholds or {},
                          whitelist=wl, cap=max(cap - len(promoted), 0))
@@ -140,6 +141,11 @@ def run_week(db: Session, today: date, *, thresholds: dict[str, int] | None = No
         out[MANUAL] = len(manual)
     audit.record(db, actor=actor, action="kb.gap.week", result="allowed", today=today.isoformat(), **out)
     return out
+
+
+def signal_events(row: KbGap) -> list[str]:
+    """缺口的信号事件（去掉投料记号，免得投一次料就抬高采集排序）。"""
+    return [e for e in row.events or [] if not str(e).startswith(INTAKE)]
 
 
 def close(db: Session, key: str, reason: str, *, now: datetime | None = None, actor: str = "platform") -> KbGap:
