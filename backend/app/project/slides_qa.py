@@ -1,0 +1,78 @@
+"""六期 #1231（54-v4 n3-slides / n4-slides “预判问答”页签）：中期汇报、方案评审材料的预判问答草稿。无新表、不迁移。
+
+- 中期汇报：从顾问确认过的发现取要点（briefing._finding_lines，报告此时还没客户确认，草稿发现不取）；
+  方案评审：从目标方案 D5、实施路线图 D7 的真源要点取（briefing._d5_lines / _d7_lines）。
+- 报告与汇报 Agent（report-writer）经 agents/call.py 起草问答（模型只经网关），不落库：问答是汇报人的会前准备，
+  人改后自用，不进客户材料。结项汇报的问答随 D8 写入，走 closing_report（A118）。
+- 没接模型（演示）问答留空；严格档不在平台起草（422）；资质边界只写差距分析、符合性初判、整改建议。
+审计只记阶段、要点条数、问答条数，不记要点和问答原文。
+"""
+from __future__ import annotations
+
+from sqlalchemy.orm import Session
+
+from ..agents import call
+from ..core import audit
+from ..models import Project, User
+from ..services import gateway
+from . import briefing
+from .closing_report import _qa
+
+AGENT = "report-writer"
+STAGES = {"midterm": "中期汇报", "review": "方案评审"}
+MAX_POINTS = 20
+
+
+class SlidesQaError(Exception):
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
+
+
+def points(db: Session, project: Project, stage: str) -> list[str]:
+    if stage == "midterm":
+        return briefing._finding_lines(briefing._confirmed(db, project))[1:MAX_POINTS + 1]
+    return (briefing._d5_lines(db, project)[1:] + briefing._d7_lines(db, project)[1:])[:MAX_POINTS]
+
+
+def _task(name: str) -> str:
+    return f"""
+
+---
+
+## 本次任务：{name}材料的预判问答
+
+下面是平台从{"差距分析（顾问已确认的发现）" if name == "中期汇报" else "目标方案与实施路线图"}摘取的要点（以此为准，不另找）。
+站在客户汇报对象的角度，预判{name}会上最可能被问到、最容易引起争议的问题，每条 {{"q": 问题, "a": 一到两句建议口径，引用要点里的编号}}，最多 8 条。
+口径敏感处（是否能拿去给监管看、是不是测评结论、投入与人日）要给稳妥答法；涉及范围外的要求只答“登记变更后书面答复”，会上不承诺。
+只输出一个 JSON 对象 {{"qa": [...]}}；只写差距分析、符合性初判、整改建议，不出具或暗示测评、认证结论；
+不写口令、密钥、IP、个人联系方式，人员只写岗位。
+"""
+
+
+def draft(db: Session, user: User, project: Project, stage: str) -> dict:
+    name = STAGES.get(stage)
+    if name is None:
+        raise SlidesQaError(422, "只支持中期汇报、方案评审；结项汇报的问答在结项汇报材料里起草")
+    if project.tier == "strict":
+        raise SlidesQaError(422, "严格档项目的汇报材料在客户现场完成，平台不起草")
+    lines = points(db, project, stage)
+    if not lines:
+        need = "差距分析里还没有确认过的发现" if stage == "midterm" else "目标方案、路线图还没有内容"
+        raise SlidesQaError(409, f"{need}，先完成再起草预判问答")
+    try:
+        res = call.call(db, AGENT, f"## {name}要点\n" + "\n".join(lines), actor=user.username, extra=_task(name),
+                        project=project, parse=call.json_object)
+    except (gateway.GatewayError, call.OutputInvalid, call.AgentUnavailable) as e:
+        audit.record(db, actor=user.username, action="slides_qa.draft", result="error", project_code=project.code,
+                     stage=stage, reason=type(e).__name__)
+        db.commit()
+        raise SlidesQaError(502, f"预判问答生成失败（{type(e).__name__}），可稍后重试") from e
+    data = res.data if isinstance(res.data, dict) else {}
+    qa = _qa(data.get("qa"))
+    demo = bool(res.completion.demo)
+    audit.record(db, actor=user.username, action="slides_qa.draft", result="allowed", project_code=project.code,
+                 stage=stage, points=len(lines), qa=len(qa), demo=demo)
+    db.commit()
+    return {"stage": stage, "points": len(lines), "qa": qa, "demo": demo}

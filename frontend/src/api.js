@@ -811,6 +811,9 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/closing-report/draft`, { method: "POST", body: JSON.stringify(body) }),
   closingReportWrite: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/closing-report/write`, { method: "POST", body: JSON.stringify(body) }),
+  // 六期 #1231：中期汇报 / 方案评审材料的预判问答草稿（不落库）
+  slidesQa: (code, stage) =>
+    request(`/api/projects/${encodeURIComponent(code)}/slides-qa/draft`, { method: "POST", body: JSON.stringify({ stage }) }),
   // 六期 A115：D5 + D7 一个工作页、合成 Word、评审 PPT
   planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
   exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),
