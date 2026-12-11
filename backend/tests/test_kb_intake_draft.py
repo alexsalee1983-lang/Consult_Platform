@@ -226,6 +226,7 @@ def test_fill_fields_task_and_api(fake):
         me = db.scalar(select(User).where(User.username == uploader[0]))
         cards = [t for t in my_tasks.collect(db, me) if t.kind == "intake_fields"]
         assert len(cards) == 1 and cards[0].ref_id == up.id and cards[0].group == "material", cards
+        assert "#" not in cards[0].title, cards[0].title        # 六期 #1199 #15：任务卡标题不带内部编号
         assert "来源行业" in cards[0].situation and cards[0].link == f"/kb/intake?fill={up.id}"
     c_other = logged_in_client(app, other)
     r = c_other.post(f"/api/kb/intake/{up.id}/source-fields", json={"industry": "银行", "reuse": "allowed"})

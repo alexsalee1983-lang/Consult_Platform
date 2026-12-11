@@ -48,7 +48,7 @@ export default function ScopeAsks({ code }) {
       <section className="pnl pad" aria-label="变更单">
         <h3 className="rq-h">变更单 <span className="chip c-n">{orders?.length ?? 0}</span></h3>
         {msg && <div className="sub" role="status">{msg}</div>}
-        {bad.orders ? <LoadFail what="变更单" onRetry={load} /> : !orders ? <Loading /> : orders.length ? orders.map((o) => {
+        {bad.orders ? <LoadFail what="变更单" onRetry={load} /> : !orders ? <Loading /> : orders.length ? orders.map((o, i) => {
           const act = o.status === "draft" ? "confirm" : "agreement_signed";
           return (
             <div key={o.id} className="rq-item"><span>{o.request}</span>
@@ -61,7 +61,7 @@ export default function ScopeAsks({ code }) {
                 </div>
                 : <span className="sub" role="note">待项目经理确认 · {blockedReason(o, act)}</span>)}
               {o.verdict === "formal" && ["agreement", "effective"].includes(o.status) && (
-                <ClientFileBench code={code} kind="change_order" title={`变更单 ${o.code || `CO-${o.id}`}`} fileRef={o.id}
+                <ClientFileBench code={code} kind="change_order" title={o.code ? `变更单 ${o.code}` : `变更单（第 ${i + 1} 份）`} fileRef={o.id}
                   onExport={() => api.exportChangeOrder(code, o.id)} />
               )}
             </div>

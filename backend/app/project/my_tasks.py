@@ -724,7 +724,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         for d in db.scalars(select(Deliverable).where(Deliverable.status == "review",
                                                       Deliverable.project_id.in_(managed))):
             code = codes[d.project_id]
-            tasks.append(Task(kind="deliverable_review", ref_id=d.id, title=f"{d.code} {d.title}", project_code=code,
+            tasks.append(Task(kind="deliverable_review", ref_id=d.id, title=d.title, project_code=code,
                               link=f"/project/{code}/deliverables/{d.code}", impact=2.0))
         tasks += _delays(db, managed, codes)
         from .intake import signback_reminders                   # 六期 A104：授权书承诺签回到期提醒
@@ -753,7 +753,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             p = deep.get(d.project_id)
             if p is not None and quality.expert_refusal(db, p, d, user, roles) is None:
                 code = codes[d.project_id]
-                tasks.append(Task(kind="expert_review", ref_id=d.id, title=f"{d.code} {d.title}", project_code=code,
+                tasks.append(Task(kind="expert_review", ref_id=d.id, title=d.title, project_code=code,
                                   link=f"/project/{code}/deliverables/{d.code}", impact=2.0))
 
     if roles & rv.KNOWLEDGE_ROLES:
@@ -900,7 +900,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     from ..kb import intake_draft                       # #746：本人投料的自动起草草稿待补来源字段（任何上传人）
 
     for uid, missing, at in intake_draft.pending_uploads(db, me):
-        tasks.append(Task(kind="intake_fields", ref_id=uid, title=f"投料 #{uid}", link=f"/kb/intake?fill={uid}",
+        tasks.append(Task(kind="intake_fields", ref_id=uid, title="投料草稿待补来源字段", link=f"/kb/intake?fill={uid}",
                           situation=f"自动起草的草稿缺{'、'.join(missing)}，补齐后才能提交审核",
                           created_ts=_ts(at)))
     from ..kb import deid_flow                         # 六期 B62：涉及客户/机构的例外，管理员通过后转负责人批准
@@ -909,20 +909,20 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     if PROJECT_LEAD in roles and owner_q:
         for u in db.scalars(select(KbUpload).where(KbUpload.id.in_(owner_q), KbUpload.status == "deid_pending")):
             rep = deid_flow.latest_report(db, u.id)
-            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id} 去标识例外涉及客户，待批准",
+            tasks.append(Task(kind="deid", ref_id=u.id, title="上传：去标识例外涉及客户，待批准",
                               link=f"/kb/intake?id={u.id}", impact=1.0, created_ts=_ts(u.created_at),
                               blocked="你是上传者或已确认的知识管理员，需另一位咨询业务负责人批准"
                               if me in (u.uploaded_by, rep.reviewed_by if rep else "") else ""))
     lead_q = _once(db, "deid_to_lead", lambda: deid_flow.to_lead_ids(db)) if PROJECT_LEAD in roles else set()
     if lead_q:                                          # #969 AD33：无第二位知识管理员，转负责人确认
         for u in db.scalars(select(KbUpload).where(KbUpload.id.in_(lead_q))):
-            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id} 去标识待确认（无其他知识管理员）",
+            tasks.append(Task(kind="deid", ref_id=u.id, title="上传：去标识待确认（无其他知识管理员）",
                               link=f"/kb/intake?id={u.id}", impact=1.0, created_ts=_ts(u.created_at),
                               situation=deid_flow.pending_reason(u, deid_flow.latest_report(db, u.id)),
                               blocked="你是上传者，需另一位咨询业务负责人确认" if u.uploaded_by == me else ""))
     if KNOWLEDGE_ADMIN in roles:
         for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending", KbUpload.id.not_in(owner_q))):
-            tasks.append(Task(kind="deid", ref_id=u.id, title=f"上传 #{u.id}", link=f"/kb/intake?id={u.id}",
+            tasks.append(Task(kind="deid", ref_id=u.id, title="上传：去标识待确认", link=f"/kb/intake?id={u.id}",
                               impact=1.0, created_ts=_ts(u.created_at),     # #906：卡上写明为什么没自动通过
                               situation=deid_flow.pending_reason(u, deid_flow.latest_report(db, u.id)),
                               blocked="你是上传者，需另一位知识管理员确认" if u.uploaded_by == me else ""))
