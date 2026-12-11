@@ -40,8 +40,9 @@ test("发布影响：没有引用时给空状态说明", async () => {
   expect(c.textContent).toContain("目前没有交付件引用此条目");
 });
 
-test("无权限页的提前删除提示指向项目设置页", async () => {
+test("无权限页的提前删除提示指向 结项汇报 › 收尾（保留期已从设置页挪走）", async () => {
   const c = await render(<AuthProvider><RequireLead><div>内页</div></RequireLead></AuthProvider>);
-  expect(c.textContent).toContain("“设置”页");
+  expect(c.textContent).toContain("“结项汇报 › 收尾”");
+  expect(c.textContent).not.toContain("“设置”页");
   expect(c.textContent).not.toContain("项目驾驶舱的“验收与保留期”里");
 });

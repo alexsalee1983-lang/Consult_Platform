@@ -410,10 +410,24 @@ def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | 
     # #695：使用反馈待复查的条目列在审批队列“抽检”页签（autopublish.sample_queue），单人发布补复审才在“待复审”页签
     tab = "sample" if kind == "recheck" and v.recheck_state in ("pending", "failed") else kind
     link = KB_LINK.get(tab, "/kb/review").format(id=v.id)
-    return Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
-                impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
-                fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
-                batch=v.batch_key, tab=tab, projects=tuple(sorted(ps)))
+    t = Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
+             impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
+             fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
+             batch=v.batch_key, tab=tab, projects=tuple(sorted(ps)))
+    if kind in CONTENT_KINDS and (dual := _dual_conflict(v)):     # 六期 G3：两家模型结论冲突 → 裁决卡，不并进批次卡
+        t.ktype, t.act, t.batch = "裁决冲突", "去裁决", ""
+        t.situation = f"两家模型审核结论冲突（{dual}），请裁决"
+    return t
+
+
+def _dual_conflict(v: KbVersion) -> str:
+    """六期 G3（#1239）：知识审核两家模型一家通过、一家存疑时返回“模型甲 通过 / 模型乙 存疑”，否则空。"""
+    for r in v.reviews:
+        d = (r.findings or {}).get("dual") if isinstance(r.findings, dict) else None
+        if isinstance(d, dict) and d.get("conflict"):
+            return " / ".join(f"{x.get('model') or '模型'} {'通过' if x.get('passed') else '存疑'}"
+                              for x in (d.get("first") or {}, d.get("second") or {}))
+    return ""
 
 
 def _content_kind(v: KbVersion) -> str:
@@ -607,16 +621,31 @@ def cap_knowledge(ranked: list[Task], cap: int, minutes: int | None = None) -> t
     """每人知识任务卡（5 类）按排序值只显示前 cap 张，其余只计数“已排队，由平台按序派发”；项目卡、例外卡不限。
 
     六期 A97：给了 minutes（知识专家每周可用工时）时，知识卡按排序值累计预计分钟，装不下的也排队。"""
-    shown, n, used, queued = [], 0, 0, 0
+    shown: list[Task] = []
+    used = 0
+    shown_keys: set[object] = set()
+    queued_keys: set[object] = set()
     for t in ranked:
         if t.know_type:
-            n += 1
-            if n > cap or (minutes is not None and used + t.minutes > minutes):
-                queued += 1
+            k = _card_key(t)                           # #1275：同一张卡拆出的各份只占一个名额、只计一次排队
+            if (k in queued_keys or (k not in shown_keys and len(shown_keys) >= cap)
+                    or (minutes is not None and used + t.minutes > minutes)):
+                queued_keys.add(k)
                 continue
+            shown_keys.add(k)
             used += t.minutes
         shown.append(t)
-    return shown, queued
+    return shown, len(queued_keys - shown_keys)
+
+
+def _card_key(t: Task) -> object:
+    """#1275：卡的身份。拆份（F31）的各份同属一张卡；其余每个 Task 自成一张。"""
+    return ("part", t.kind, t.ref_id, t.tab, t.batch) if t.part else id(t)
+
+
+def card_count(tasks: list[Task]) -> int:
+    """#1275：按卡数计（徽标、总数、分组计数），同一批次拆出的各份只算一张。"""
+    return len({_card_key(t) for t in tasks})
 
 
 GROUP_KINDS = {"kb_content": "待内容审核", "kb_compliance": "待合规审核", "sample": "待抽检", "recheck": "待复审"}
@@ -629,7 +658,7 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
     影响、不确定度取批内最大（不累加，免得整批压过其他卡）；预计分钟按条数合计；整批卡不能退回。"""
     buckets: dict[tuple[str, str, str], list[Task]] = {}
     for t in tasks:
-        if t.kind in GROUP_KINDS and t.batch:
+        if t.kind in GROUP_KINDS and t.know_type != "裁决冲突":   # #1275：未分批的也合成“未分批”卡；两家模型冲突须逐条裁决，不并
             buckets.setdefault((t.kind, GROUP_TAB.get(t.kind) or t.tab, t.batch), []).append(t)
     merged: dict[int, Task] = {}
     for (kind, tab, batch), rows in buckets.items():
@@ -637,8 +666,8 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
             continue
         rows.sort(key=lambda t: t.ref_id)
         merged[id(rows[0])] = Task(
-            kind=kind, ref_id=rows[0].ref_id, title=f"批次 {batch} · {len(rows)} 条{GROUP_KINDS[kind]}",
-            link=f"/kb/review?tab={tab}&batch={batch}", impact=max(t.impact for t in rows),
+            kind=kind, ref_id=rows[0].ref_id, title=f"{f'批次 {batch}' if batch else '未分批'} · {len(rows)} 条{GROUP_KINDS[kind]}",
+            link=f"/kb/review?tab={tab}&batch={batch}" if batch else f"/kb/review?tab={tab}", impact=max(t.impact for t in rows),
             uncertainty=max(t.uncertainty for t in rows), created_ts=min(t.created_ts for t in rows),
             count=len(rows), batch=batch, tab=tab, refs=tuple(t.ref_id for t in rows), projects=tuple(sorted({p for t in rows for p in t.projects})),
             situation=f"同一入库批次的 {len(rows)} 条知识条目{GROUP_KINDS[kind]}",
@@ -733,7 +762,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         for p, due in signback_reminders(db, managed, today):
             code = codes[p.id]
             tasks.append(Task(kind="auth_signback", ref_id=p.id, project_code=code,
-                              link=f"/project/{code}/input#stage-contract",
+                              link=f"/project/{code}/p0-contract",
                               title=f"授权书承诺 {due.isoformat()} 签回，尚未签回", due=due, urgent=due < today,
                               impact=1.0, situation="客户资料入口在授权书签回前关闭",
                               impact_text="签回前不能导入客户资料、回收自评、录入访谈纪要",
@@ -1118,7 +1147,7 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
         out.append(Task(kind="run_delay", ref_id=run.id, title=f"交付链第 {step['number']} 步 {step['name']} 延迟",
                         link=f"/project/{code}/output", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
                         situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{beijing(eta):%m-%d %H:%M}（北京时间）",
-                        impact_text="下游交付件会顺延；可在项目“输出”页暂停或重跑"))
+                        impact_text="下游交付件会顺延；可在项目“交付管理”页暂停或重跑"))
     return out
 
 
@@ -1133,17 +1162,17 @@ def summary(db: Session, user: User) -> dict:
         items = split_long(collect(db, user, routed=True) + capacity_trade.tasks(db, user))
     ranked, queued = cap_knowledge(rank(items, w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
-    counts = {k: sum(t.kind == k for t in ranked) for k in KINDS}
+    counts = {k: card_count([t for t in ranked if t.kind == k]) for k in KINDS}   # #1275：一律按卡数
     from .panorama import auto_done
 
     live = _memberships(db, user)
-    return {"pending": len(ranked), "minutes": sum(t.minutes for t in ranked),
+    return {"pending": card_count(ranked), "minutes": sum(t.minutes for t in ranked),
             "auto_done": auto_done(db, {m.project_id for m in live}), "quota": w.quota, "folded": folded, "weights": {"impact": w.impact, "uncertainty": w.uncertainty},
             "kinds": {k: {"name": n, "available": k not in UNAVAILABLE, "count": counts[k]} for k, n in KINDS.items()},
             "tasks": ranked, "member_projects": member_projects(db, user), "queued": queued,
-            "layers": {k: {"name": n, "count": sum(t.layer == k for t in ranked)} for k, n in LAYERS.items()},
-            "groups": {k: {"name": n, "count": sum(t.group == k for t in ranked)} for k, n in GROUPS.items()},
-            "domains": {d: sum(t.domain == d for t in ranked) for d in ("project", "knowledge")},
+            "layers": {k: {"name": n, "count": card_count([t for t in ranked if t.layer == k])} for k, n in LAYERS.items()},
+            "groups": {k: {"name": n, "count": card_count([t for t in ranked if t.group == k])} for k, n in GROUPS.items()},
+            "domains": {d: card_count([t for t in ranked if t.domain == d]) for d in ("project", "knowledge")},
             "week": None if week_cap is None else {
                 "cap_minutes": week_cap, "planned_minutes": sum(t.minutes for t in ranked if t.know_type)}}
 

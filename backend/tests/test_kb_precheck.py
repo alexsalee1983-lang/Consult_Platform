@@ -121,3 +121,25 @@ def test_undefined_product_and_non_member(monkeypatch):
         assert c.post(f"/api/projects/{code}/kb-precheck/fill").json()["pushed"] == 0
         assert other.get(f"/api/projects/{code}/kb-precheck").status_code == 404
         assert other.post(f"/api/projects/{code}/kb-precheck/fill").status_code == 404
+
+
+def test_snapshot_on_project_day():
+    """K3（#1228，口径 K048）：预检卡记下立项当日的知识快照号——取立项日及以前最近一份每日快照，事后按立项日可查。"""
+    from app.models.kb import KbHealthSnapshot
+    from app.project import kb_precheck
+
+    day = date(2001, 1, 5)
+    with SessionLocal() as db:
+        if db.scalar(select(KbHealthSnapshot).where(KbHealthSnapshot.snap_date == day)) is None:
+            db.add(KbHealthSnapshot(snap_date=day, rules_version="r4"))
+            db.commit()
+        snap = db.scalar(select(KbHealthSnapshot).where(KbHealthSnapshot.snap_date == day))
+        assert kb_precheck.snapshot_on(db, date(2001, 1, 7)) == {"id": snap.id, "date": "2001-01-05", "label": "S-20010105"}
+        assert kb_precheck.snapshot_on(db, date(1990, 1, 1)) is None
+
+
+def test_precheck_view_carries_snapshot(stub):
+    code = _project()
+    with logged_in_client(app, create_user(("consultant",), {code: "member"})) as c:
+        j = c.get(f"/api/projects/{code}/kb-precheck").json()
+    assert "snapshot" in j and (j["snapshot"] is None or j["snapshot"]["label"].startswith("S-"))

@@ -7,13 +7,14 @@ import { afterEach, expect, test, vi } from "vitest";
 let roles = ["consultant"];
 let prefs = null;
 const savePrefs = vi.fn(async () => {});
+const refresh = vi.fn(async () => {});
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: () => () => new Promise(() => {}) }),
 }));
 vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
-  useAuth: () => ({ status: "ok", user: { username: "u1", roles, prefs }, savePrefs }),
+  useAuth: () => ({ status: "ok", user: { username: "u1", roles, prefs }, savePrefs, refresh }),
 }));
 
 const { default: Settings, platformSettingsFor } = await import("./Settings.jsx");
@@ -28,7 +29,7 @@ async function render(node, path = "/") {
   await act(async () => { root = createRoot(el); root.render(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>); });
   return el;
 }
-afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); });
+afterEach(() => { act(() => root?.unmount()); el?.remove(); root = el = null; roles = ["consultant"]; prefs = null; savePrefs.mockClear(); refresh.mockClear(); });
 const labels = (r) => platformSettingsFor({ roles: r }).map((p) => p.label);
 
 test("A88 平台设置按角色显示", () => {
@@ -37,6 +38,10 @@ test("A88 平台设置按角色显示", () => {
   expect(labels(["security_auditor"])).toEqual([]);
   expect(labels(["consultant", "project_lead"])).toEqual(["保留期", "资料删除"]);   // 规则与阈值移到账户区（#917）
   expect(labels(["sys_admin"])).toEqual(["保留期"]);   // 其余在“平台管理”页签
+  // #1092 走查：保留期登记在 结项汇报 › 收尾（原“设置 · 验收与保留期”已挪走）
+  const keep = platformSettingsFor({ roles: ["project_lead"] }).find((p) => p.label === "保留期");
+  expect(keep.desc).toContain("结项汇报 › 收尾");
+  expect(keep.desc).not.toContain("设置 · 验收与保留期");
 });
 
 test("A88 设置页：个人设置人人有修改口令；顾问没有平台设置", async () => {
@@ -121,8 +126,13 @@ test("C3 默认首页：按个人设置跳转，选项外的值和系统角色�
   expect(homePath({ roles: ["sys_admin"], prefs: { ...PREFS, home_page: "projects" } })).toBe("/my-tasks");
 });
 
-test("单1199 #10 偏好未取到时显示 Loading", async () => {
+test("单1199余项：偏好没取到时个人设置给“没取到 · 重试”，点重试再取一次", async () => {
   prefs = null;
-  const c = await render(<Settings />);
-  expect(c.querySelector('[aria-label="个人设置"]').textContent).toContain("加载中");
+  const c = await render(<Settings />, "/settings");
+  const personal = c.querySelector('[aria-label="个人设置"]');
+  expect(personal.textContent).toContain("个人偏好：这部分没取到");
+  const retry = [...personal.querySelectorAll("button")].find((b) => b.textContent === "重试");
+  expect(retry).toBeTruthy();
+  await act(async () => retry.click());
+  expect(refresh).toHaveBeenCalledTimes(1);
 });

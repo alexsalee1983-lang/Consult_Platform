@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { hasRole, isSysAdmin, PASSWORD_PATH, useAuth } from "../auth.jsx";
-import { Loading } from "../components/common.jsx";
+import { LoadFail } from "../components/common.jsx";
 import { PageHeader, StatusChip } from "../components/kit.jsx";
 
 // 六期 A88 设置（平台整体设计总成决定 5）：个人设置人人可改；平台设置按角色显示，复用原有页面，路由与后端权限不变。
@@ -16,7 +16,7 @@ export const PLATFORM_SETTINGS = [
   // #968（54-v4 第 4 条）：系统管理员的用户、模型、运行配置在左栏“系统 › 平台管理”四页签，设置里不再重复
   // 规则与阈值移到账户区（54-v4 定稿，#917），不在设置页列
   // 六期 A151（走查 LD24）：保留期只读说明，不再落到删除队列；删除队列单独一项
-  { label: "保留期", desc: "项目资料验收后默认保留 6 个月（0～24 个月），在项目“设置 · 验收与保留期”登记；到期前 30 天提醒，到期由平台发起删除申请",
+  { label: "保留期", desc: "项目资料验收后默认保留 6 个月（0～24 个月），在项目“结项汇报 › 收尾”登记；到期前 30 天提醒，到期由平台发起删除申请",
     show: (u) => lead(u) || isSysAdmin(u) },
   { to: "/deletions", label: "资料删除", desc: "删除确认队列与删除记录导出", show: lead },
 ];
@@ -40,10 +40,10 @@ export const NOTIFY_MODES = [
 ];
 
 function Prefs() {
-  const { user, savePrefs } = useAuth();
+  const { user, savePrefs, refresh } = useAuth();
   const [msg, setMsg] = useState("");
   const p = user?.prefs;
-  if (!p) return <Loading what="偏好" />;
+  if (!p) return <LoadFail what="个人偏好" onRetry={() => refresh?.().catch(() => {})} />;
   const save = async (change) => {
     setMsg("保存中…");
     try { await savePrefs(change); setMsg("已保存"); } catch (e) { setMsg(e.message || "保存失败"); }

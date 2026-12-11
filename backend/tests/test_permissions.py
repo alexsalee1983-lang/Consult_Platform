@@ -49,7 +49,6 @@ MATRIX = [
     (("GET", "/api/portfolio/team-load", None),         (403, 403, 403, 403, 403)),   # 六期 #1152 D36 团队负载同样只给负责人
     # 指标看板（三期 F2）：只给咨询业务负责人（负责人 200 在 test_indicators 里测）
     (("GET", "/api/indicators", None),                  (403, 403, 403, 403, 403)),
-    (("GET", "/api/indicators/drift", None),            (403, 403, 403, 403, 403)),
     (("GET", "/api/indicators/quarter", None),          (403, 403, 403, 403, 403)),   # 六期 A175 季度评审
     (("POST", "/api/indicators/quarter/archive", None), (403, 403, 403, 403, 403)),
     # AI 质量事件台账（四期 F3）：台账只给咨询业务负责人；登记挂 BANK-A 须是成员（非成员 404）；
@@ -80,6 +79,8 @@ MATRIX = [
     (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
     # 二轮渗透 R2-01：定位卡在谁那里只给业务角色；系统管理员、审计员、无角色 403（三权分立，不看知识侧待办标题）
     (("GET", "/api/my-tasks/locate?kind=kb_gap&ref_id=1", None), (200, 200, 403, 403, 403)),
+    # 白盒 W-06（#1218）：本周客户会只给业务角色；系统管理员、审计员 403（三权分立）
+    (("GET", "/api/my-tasks/meetings", None),           (200, 200, 403, 403, 403)),
     (("POST", "/api/my-tasks/return", {"kind": "confirmation", "ref_id": 999999, "reason": "依据不对"}),
                                                         (404, 404, 403, 403, 403)),
     # #791 排不上需取舍：只给咨询业务负责人（200、404 在 test_capacity_trade 里测）
@@ -459,6 +460,7 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/meetings", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/closing-report", None), (200, 404, 403, 403, 403)),    # 六期 A118
     (("GET", "/api/projects/GRID-B/closing-report", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/slides-qa/draft", {"stage": "midterm"}), (404, 404, 403, 403, 403)),  # #1231
     (("GET", "/api/projects/GRID-B/meetings", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meetings/999999", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/items/1", {"result": "confirm"}), (404, 404, 403, 403, 403)),
@@ -582,8 +584,6 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/assessment", None), (404, 404, 403, 403, 403)),
     # 四期 A27：阶段、阶段包、本周简报只给项目成员
     (("GET", "/api/projects/BANK-A/stages/分析/pack", None), (200, 404, 403, 403, 403)),
-    (("GET", "/api/projects/BANK-A/weekly-brief", None), (200, 404, 403, 403, 403)),
-    (("GET", "/api/projects/GRID-B/weekly-brief", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/kb/search?q=值班", None),            (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/sources", None),                  (403, 403, 403, 403, 403)),   # 来源登记表只限知识专家、知识管理员（B16）
     (("POST", "/api/kb/sources/SR-999999/status", {"to": "trial"}), (403, 403, 403, 403, 403)),
@@ -683,12 +683,11 @@ MATRIX = [
     (("POST", "/api/agents/consult-coordinator/tools/help.guide", {"args": {"query": "怎么签署"}}),
                                                         (200, 200, 403, 403, 403)),
     (("POST", "/api/agents/kb-builder/tools/help.guide", {"args": {"query": "怎么签署"}}), (403, 403, 403, 403, 403)),
-    # 知识使用反馈（三期 B29）：member 不给引用位置 → 422（不留数据）；非成员 404；看板只给知识专家、知识管理员
+    # 知识使用反馈（三期 B29）：member 不给引用位置 → 422（不留数据）；非成员 404（看板接口 /api/kb-usage 已由知识全景取代下线，#1205）
     (("GET", "/api/projects/BANK-A/kb-feedback", None), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/kb-feedback", {"doc_id": "L4-NOPE", "rating": "useful"}),
                                                         (422, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/kb-feedback?message_id=1", None), (404, 404, 403, 403, 403)),
-    (("GET", "/api/kb-usage", None),                    (403, 403, 403, 403, 403)),
 ]
 
 

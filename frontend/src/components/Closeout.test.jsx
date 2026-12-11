@@ -77,7 +77,8 @@ test("结项清单列出未处理的变更单和未落实的修订指令（工�
       { route_name: "客户意见", deliverable: "D4", section: 1, source_card: null }] }));
   stub.members = vi.fn(async () => []);
   const c = await render(<Closeout p={{ code: "BANK-A", paused_on: null }} onChange={() => {}} />);
-  expect(c.textContent).toContain("CO-3 D6 加一份值班手册（待项目经理确认）");
+  expect(c.textContent).toContain("D6 加一份值班手册（待项目经理确认）");
+  expect(c.textContent).not.toContain("CO-3");
   expect(c.textContent).toContain("上游变更 · 差距分析报告");
   expect(c.textContent).not.toContain("来源卡");
   expect(c.textContent).toContain("客户意见 · 差距分析报告 第 1 章");

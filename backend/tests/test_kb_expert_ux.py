@@ -247,7 +247,7 @@ def test_assign_by_expertise_and_balance_load(profiles):
         assert abs(load[a.username] - load[b.username]) <= 1           # 工作量均衡
         assert {amap[v] for v in plain} == {a.username, b.username}
         assert nomatch not in amap                                     # 没有匹配的发全体
-        visible = {u: {t.ref_id for t in mt.collect(db, db.merge(u)) if t.kind == "kb_content"} for u in (a, b, c)}
+        visible = {u: {r for t in mt.collect(db, db.merge(u)) if t.kind == "kb_content" for r in (t.refs or (t.ref_id,))} for u in (a, b, c)}   # #1275：未分批也合卡，看卡内各条
     owner = amap[plain[0]]
     others = [u for u in (a, b, c) if u.username != owner]
     assert plain[0] in visible[next(u for u in (a, b) if u.username == owner)]

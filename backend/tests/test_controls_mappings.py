@@ -60,7 +60,7 @@ BNK_FW = {"BNK_ITRM": 76, "BNK_BCM": 99, "BNK_OUTS": 46, "PBOC_IR": 33}
 PWR_FW = {"PWR_SCADA": 37, "PWR_NSM": 35}
 INDUSTRY_FW = BNK_FW | PWR_FW
 # 第七批（B33）国家层面依据：条数上限（条款号为“第 N 条”的 N）或章节号集合（来源原文 / 标准目次，不收正文）
-NATIONAL_ART = {"CSL": 81, "CII_REG": 51, "CAC_IR": 14, "DSL": 55}
+NATIONAL_ART = {"CSL": 81, "CII_REG": 51, "CAC_IR": 14, "DSL": 55, "NDSR": 64}  # NDSR：网络数据安全管理条例 64 条
 NIRP_SECTIONS = {"1", "1.4", "2", "3", "3.1", "3.2", "3.3", "3.4", "4", "4.1", "4.2", "4.3", "5",
                  "6", "6.1", "6.2", "6.3", "6.4", "6.5", "7", "7.1", "7.2"}
 GBT_SECTIONS = {
@@ -73,6 +73,8 @@ NATIONAL_FW = set(NATIONAL_ART) | {"NIRP"} | set(GBT_SECTIONS)
 OPTIONAL_FW = {"MLPS_ICS", "SP80061", "MLPS_CLOUD"} | set(INDUSTRY_FW) | NATIONAL_FW
 MAPPED_PRODUCTS = {"SOC", "IRE"}  # B33 只补 SOC、IRE 四格
 BASIS_ONLY_PRODUCTS = {"DSM", "ISO", "NSG"}  # 第九批：只挂国家依据与等保，不要求全框架
+# 第十批（六期 #1241 B33）：ISO 产品补 ISO 27001、NSG 产品补 CSF 2.0（方法框架，basis: false），每项都要映射
+METHOD_FW = {"ISO": "ISO27001", "NSG": "CSF"}
 # SP 800-61r3 只用于事件响应：IRE 全部映射，SOC 只映射处置、复盘、手册
 SP61_SOC = {"SOC.PRC.02", "SOC.PRC.05", "SOC.PRC.08"}
 MLPS_RE = re.compile(r"^8\.1\.(\d{1,2})\.(\d{1,2})$")
@@ -132,7 +134,8 @@ def test_every_control_mapped_to_each_framework(data: tuple[dict, dict]) -> None
     assert set(m["mappings"]) & basis_only, "第九批 DSM、ISO、NSG 映射缺失"
     for cid, rows in m["mappings"].items():
         if cid in basis_only:
-            assert all(r["fw"] in NATIONAL_FW | {"MLPS"} for r in rows), cid
+            extra = {METHOD_FW[cid.split(".")[0]]} if cid.split(".")[0] in METHOD_FW else set()
+            assert all(r["fw"] in NATIONAL_FW | {"MLPS"} | extra for r in rows), cid
             continue
         for fw in set(m["frameworks"]) - OPTIONAL_FW:
             assert any(r["fw"] == fw for r in rows), f"{cid} 缺 {fw} 映射"
@@ -295,6 +298,7 @@ def test_national_clause_validator() -> None:
     assert _valid_clause("CSL", "81")
     assert not _valid_clause("CSL", "82")
     assert _valid_clause("DSL", "21") and not _valid_clause("DSL", "56")
+    assert _valid_clause("NDSR", "64") and not _valid_clause("NDSR", "65")
     assert _valid_clause("NIRP", "6.2")
     assert not _valid_clause("NIRP", "6.6")
     assert _valid_clause("GBT39204", "11.4")
@@ -318,3 +322,27 @@ def test_files_import_into_control_hub() -> None:
     finally:
         s.rollback()
         s.close()
+
+
+def test_iso_nsg_method_framework_coverage(data: tuple[dict, dict]) -> None:
+    """第十批：ISO 每项挂 ISO 27001（附录 A 或正文条款），NSG 每项挂 CSF 2.0 子类；DSM 不挂方法框架。"""
+    catalog, m = data
+    for c in catalog["controls"]:
+        fw = METHOD_FW.get(c["product"])
+        if fw is None:
+            continue
+        rows = m["mappings"].get(c["id"], [])
+        assert any(r["fw"] == fw for r in rows), f"{c['id']} 缺 {fw} 映射"
+    for cid, rows in m["mappings"].items():
+        if cid.startswith("DSM."):
+            assert not any(r["fw"] in {"ISO27001", "CSF"} for r in rows), cid
+
+
+def test_dsm_ndsr_coverage(data: tuple[dict, dict]) -> None:
+    """B34 第 4 步：DSM 每项挂《网络数据安全管理条例》条号（条号经资料仓 src-a93c37ec 原文核对）。"""
+    catalog, m = data
+    dsm = [c["id"] for c in catalog["controls"] if c["product"] == "DSM"]
+    assert dsm
+    missing = [cid for cid in dsm if not any(r["fw"] == "NDSR" for r in m["mappings"].get(cid, []))]
+    assert not missing, missing
+    assert m["frameworks"]["NDSR"].get("basis", True) is not False  # 行政法规属依据层

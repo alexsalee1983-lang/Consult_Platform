@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import CompanyTemplates from "../components/CompanyTemplates.jsx";
 import { useSearchParams } from "react-router";
 import { api } from "../api.js";
+import { notifyTodos } from "../cockpit/view.js";
 import { useAuth } from "../auth.jsx";
 import { Loading, LoadFail } from "../components/common.jsx";
 import { PageHeader, StatusChip, TONES } from "../components/kit.jsx";
@@ -49,6 +50,7 @@ function ApprovalCards({ me, focus, onDone }) {
     try {
       await api.decideApproval(id, approve);
       setMsg(approve ? "已批准，新版本生效" : "已驳回，旧值继续生效");
+      notifyTodos();   // #1092：深链进来的 TaskBack 办完回我的任务、角标刷新
       await load();
       onDone();
     } catch (e) {
@@ -129,7 +131,7 @@ function Products() {
                 <ul className="sub" aria-label={`${p.code} 缺项`}>
                   {p.readiness.missing.map((m) => (
                     <li key={m.name}><StatusChip tone={m.level === "必需" ? "danger" : "warn"}>{m.level}</StatusChip>{" "}
-                      {m.name}：<span className="mono">{m.missing.join("；")}</span></li>))}
+                      {m.name}：还没配好，请联系系统管理员补齐</li>))}
                 </ul>
               </td></tr>)}
             </Fragment>

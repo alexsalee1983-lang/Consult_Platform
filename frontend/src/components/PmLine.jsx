@@ -128,7 +128,7 @@ export default function PmLine({ code, part = "all" }) {
       <div className="kpis">
         {showPlan && <Kpi label="预计结束" value={fin.predicted || "未排期"} tone={late ? "amber" : "cyan"} />}
         {showChange && <Kpi label="问题 / 风险" value={`${summary.issues} / ${summary.risks}`} tone={summary.risks ? "crim" : undefined} />}
-        {showChange && <Kpi label="变更单候选" value={summary.change_candidates} tone={summary.change_candidates ? "vio" : undefined} />}
+        {part === "all" && <Kpi label="变更单候选" value={summary.change_candidates} tone={summary.change_candidates ? "vio" : undefined} />}
         {showPlan && <Kpi label="催收（逾期）" value={`${summary.chase_total}（${summary.chase_overdue}）`} tone={summary.chase_overdue ? "crim" : undefined} />}
       </div>
       {showPlan && (
@@ -149,7 +149,7 @@ export default function PmLine({ code, part = "all" }) {
           <div className="desk">{chasePanel}</div>
         </div>
       )}
-      {part === "change" && <div className="grid-main">{changePanel}{issuePanel}</div>}
+      {part === "change" && issuePanel}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // 六期 #1147 第二批：现场访谈 › 回收、验证（深度档），中期汇报 › 报告（总成 5.3，示意 54 v4 `#n2-back` `#n2-verify` `#n3-report`），替换占位页。
 // 只复用已有接口与组件，不加接口、不加迁移：
-// 回收 = 资料（资料清单台账 GET /materials，A108；严格档为摘要卡）｜纪要与观察（证据）｜访谈后待确认（PostInterview，从 中期汇报 › 事实 搬来）；
+// 回收 = 资料（还缺的资料取驻场日报 GET /onsite/daily；严格档为摘要卡）｜纪要与观察（证据）｜访谈后待确认（PostInterview，从 中期汇报 › 事实 搬来）；
 // 验证 = 抽样记录按现场观察录入，只记结论与样本编号、不存配置原文，结论进事实清单；
 // 报告 = 差距分析报告一个交付件三侧面：工作台（交付件页）｜判定例外（差距判定清单，从 事实 搬来）｜专家审阅（评审意见里专家来源的）。
 import { useCallback, useEffect, useState } from "react";
@@ -9,8 +9,10 @@ import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
-import Materials from "../components/Materials.jsx";   // 六期 A108 资料清单台账（#1204）
 import GapJudgement from "../components/GapJudgement.jsx";
+import MaterialImport from "../components/MaterialImport.jsx";   // 六期 #1232 导入栏（收口 #1204 A108）
+import OnsiteDaily from "../components/OnsiteDaily.jsx";
+import OnsiteRecord from "../components/OnsiteRecord.jsx";   // 六期 #1232 第三批（收口 #1204 A109/C11）
 import { EmptyState, RelLink, StatusChip } from "../components/kit.jsx";
 import { MissingFacts } from "./FactsPage.jsx";   // 六期 #1186 事实清单标缺证的进回收
 import PostInterview from "../components/PostInterview.jsx";
@@ -25,7 +27,7 @@ export const SAMPLE_PREFIX = "抽样";
 const REPORT_CODE = "D4";   // 内部编号只用来取交付件，界面不显示
 
 // 页签：?tab= 记在地址里，任务卡、关联链接可直达某个页签
-function useTab(keys) {
+export function useTab(keys) {
   const [params, setParams] = useSearchParams();
   const t = params.get("tab");
   const tab = keys.includes(t) ? t : keys[0];
@@ -33,7 +35,7 @@ function useTab(keys) {
   return [tab, set];
 }
 
-function Tabs({ label, tabs, tab, onTab }) {
+export function Tabs({ label, tabs, tab, onTab }) {
   return (
     <div className="tabs" role="tablist" aria-label={label}>
       {tabs.map(([k, n]) => (
@@ -54,7 +56,76 @@ function useEvidences(code) {
   return { evs, bad, load };
 }
 
-// 现场访谈 › 回收：本阶段要回到平台的全部东西——资料、纪要与观察、访谈后待确认
+// 回收 › 资料：还缺的资料（资料清单基线里未提供的，逾期标红）+ 已回收的客户资料
+// 六期 #1232：资料回收分段进度条（54 v4 BACKBAR）：已回收 / 未到期 / 逾期，纯 SVG，颜色一色一义
+export function backSegments(received, items) {
+  const late = items.filter((m) => m.overdue).length;
+  return [
+    { key: "ok", label: "已回收", value: received, color: "var(--ok)" },
+    { key: "wait", label: "未到期", value: items.length - late, color: "var(--cyan)" },
+    { key: "late", label: "逾期", value: late, color: "var(--crim)" },
+  ];
+}
+
+export function BackBar({ parts }) {
+  const total = parts.reduce((s, x) => s + x.value, 0);
+  let x = 0;
+  return (
+    <div className="pnl pad mb8" aria-label="资料回收进度">
+      <div className="sb"><b>资料回收</b><span className="sub mono">{parts[0].value} / {total}</span></div>
+      <svg viewBox="0 0 100 4" width="100%" height="8" preserveAspectRatio="none" role="img" aria-label="资料回收分段进度条" className="mt6">
+        <rect x="0" y="0" width="100" height="4" fill="var(--s3)" />
+        {total > 0 && parts.map((p) => {
+          const w = (p.value / total) * 100;
+          const el = <rect key={p.key} x={x} y="0" width={w} height="4" fill={p.color} />;
+          x += w;
+          return el;
+        })}
+      </svg>
+      <div className="row g14 mt6">
+        {parts.map((p) => <span key={p.key} className="sub">{p.label} <span className="mono">{p.value}</span></span>)}
+      </div>
+    </div>
+  );
+}
+
+function Missing({ code, received = 0 }) {
+  const [d, setD] = useState(null);
+  const [bad, setBad] = useState(false);
+  const load = useCallback(() => {
+    setBad(false);
+    api.onsiteDaily(code).then(setD).catch(() => setBad(true));
+  }, [code]);
+  useEffect(load, [load]);
+  if (bad) return <LoadFail what="还缺的资料" onRetry={load} />;
+  if (!d) return <Loading inline />;
+  const items = d.missing?.items || [];
+  const late = items.filter((m) => m.overdue).length;
+  return (
+    <>
+    <BackBar parts={backSegments(received, items)} />
+    <section className="pnl pad" aria-label="还缺的资料">
+      <div className="sb"><h2 className="h2">还缺的资料 {items.length}</h2>{late > 0 && <StatusChip tone="danger">逾期 {late}</StatusChip>}</div>
+      {items.length ? (
+        <div className="tbl-wrap">
+          <table className="tbl" aria-label="还缺的资料清单">
+            <thead><tr><th align="left">资料</th><th align="left">提供人</th><th align="left">约定</th></tr></thead>
+            <tbody>
+              {items.map((m) => (
+                <tr key={m.name}><td>{m.name}</td><td>{m.provider}</td>
+                  <td>{m.due_on ? m.due_on.slice(5) : "—"}{m.overdue && <> <StatusChip tone="danger">逾期</StatusChip></>}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <EmptyState title="资料都已回流">资料清单基线里没有未提供的项。</EmptyState>}
+      <div className="sub mt8">逾期的自动进项目经理的“我的任务”，催收在 交付管理 › 计划与人日 发出。</div>
+    </section>
+    </>
+  );
+}
+
+// 现场访谈 › 回收：本阶段要回到平台的全部东西——资料、观察（含访谈纪要）、访谈后待确认
 export function BackPage({ code }) {
   const { p, error, load } = useProject(code);
   const { evs, bad, load: loadEvs } = useEvidences(code);
@@ -69,11 +140,12 @@ export function BackPage({ code }) {
     <>
       {head(p, stepName("n2-back", p.depth) || "回收")}
       <Tabs label="回收页签" tab={tab} onTab={setTab}
-        tabs={[["docs", strict ? "摘要卡" : "资料"], ["obs", "纪要与观察"], ["follow", "访谈后待确认"]]} />
+        tabs={[["docs", strict ? "摘要卡" : "资料"], ["obs", "观察"], ["follow", "访谈后待确认"]]} />
       {bad && <LoadFail what="回收记录" onRetry={loadEvs} />}
       {tab === "docs" && (strict ? <StrictCards code={p.code} onChange={load} /> : (
         <>
-          <Materials code={p.code} />
+          <MaterialImport code={p.code} onChange={reload} />
+          <Missing code={p.code} received={evs ? items(["document"]).filter((e) => e.status !== "deleted").length : 0} />
           <MissingFacts code={p.code} />
           <Evidence code={p.code} strict={false} only="document" items={evs && items(["document"])} onChange={reload} />
         </>
@@ -120,12 +192,13 @@ export function VerifyPage({ code }) {
         <h2 className="h2">抽样怎么记</h2>
         <ol className="lst">
           <li>客户同意抽样范围后开始；样本数在深度档上限内，不登记变更。</li>
-          <li>点“录入纪要 / 观察”，类别选“现场观察”，标题写“{SAMPLE_PREFIX} · 控制点 · 样本编号”（如 {SAMPLE_PREFIX} · 生产取数审批 · SMP-01～08）。</li>
+          <li>点“录入纪要 / 观察”，类别选“现场观察”，标题写“{SAMPLE_PREFIX} · 控制点 · 样本编号 · 初判”（如 {SAMPLE_PREFIX} · 生产取数审批 · SMP-01～08 · 不符合）。</li>
           <li>正文只写抽样方法和结论（如“抽 8 张，6 张无审批记录”），不贴配置原文、截图、IP、账号。</li>
           <li>结论进事实清单（来源标“抽样”），只做符合性初判，不做测评结论。</li>
         </ol>
       </section>
       {bad && <LoadFail what="抽样记录" onRetry={loadEvs} />}
+      {evs && p.tier !== "strict" && <SampleResults samples={samples} raw={(evs || []).filter((e) => e.kind === "document" && e.status !== "deleted" && e.title?.startsWith(SAMPLE_PREFIX)).length} />}
       {p.tier === "strict"
         ? <div className="pnl pad sub" role="note">严格档抽样结论在客户现场去标识后按摘要卡提交，见 回收 › 摘要卡。</div>
         : <Evidence code={p.code} strict={false} only="note" items={evs && samples} onChange={() => { load(); loadEvs(); }} />}
@@ -133,6 +206,78 @@ export function VerifyPage({ code }) {
         <RelLink to={`${b}/n3-facts`}>中期汇报 › 事实（来源 抽样）</RelLink>
         <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink>
       </div>
+    </>
+  );
+}
+
+// 六期 #1232：抽样结果表（54 v4 n2-verify）——标题“抽样 · 控制点 · 样本编号 · 初判”拆列；
+// 汇总 样本 / 不符合 / 原文留存（以“抽样”开头的资料原件条数，应为 0：只记结论和样本编号，不存配置原文）
+export const VERDICTS = ["不符合", "部分符合", "符合"];
+const VERDICT_CHIP = { 符合: "c-g", 部分符合: "c-a", 不符合: "c-r" };
+export function parseSample(title) {
+  const [, control = "", ids = "", verdict = ""] = title.split(/\s*·\s*/);
+  return { control, ids, verdict: VERDICTS.includes(verdict) ? verdict : "" };
+}
+
+function SampleResults({ samples, raw }) {
+  const rows = samples.map((e) => ({ code: e.code, ...parseSample(e.title) }));
+  const bad = rows.filter((r) => r.verdict === "不符合").length;
+  return (
+    <section className="pnl pad" aria-label="抽样结果">
+      <div className="row g14 mb8" aria-label="抽样汇总">
+        <span className="sub">样本 <b className="mono">{rows.length}</b></span>
+        <span className="sub">不符合 <b className="mono">{bad}</b></span>
+        <span className="sub">原文留存 <b className="mono">{raw}</b></span>
+        {raw > 0 && <StatusChip tone="danger">有原文留存，请删除只留结论</StatusChip>}
+      </div>
+      {rows.length ? (
+        <div className="tbl-wrap">
+          <table className="tbl" aria-label="抽样结果表">
+            <thead><tr><th align="left">控制点</th><th align="left">样本编号</th><th align="left">符合性初判</th></tr></thead>
+            <tbody>{rows.map((r) => (
+              <tr key={r.code}><td>{r.control || "—"}</td><td className="mono">{r.ids || "—"}</td>
+                <td>{r.verdict ? <span className={`chip ${VERDICT_CHIP[r.verdict]}`}>{r.verdict}</span> : <span className="sub">未写初判</span>}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : <div className="sub">还没有抽样记录。</div>}
+    </section>
+  );
+}
+
+// 六期 #1232：现场访谈 › 现场（54 v4 n2-run）：总览 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报；现场录入用调研助手（全屏）
+export function OnsiteRunPage({ code }) {
+  const { p, error, load } = useProject(code);
+  const { evs, bad, load: loadEvs } = useEvidences(code);
+  const [tab, setTab] = useTab(["ov", "rec", "obs", "daily"]);
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
+  const b = base(p.code);
+  const live = (evs || []).filter((e) => e.status !== "deleted");
+  const recs = live.filter((e) => e.kind === "interview");
+  const obs = live.filter((e) => e.kind === "observation" && !e.title?.startsWith(SAMPLE_PREFIX));
+  const reload = () => { load(); loadEvs(); };
+  const strict = p.tier === "strict";
+  return (
+    <>
+      {head(p, stepName("n2-run", p.depth) || "现场")}
+      <Tabs label="现场页签" tab={tab} onTab={setTab} tabs={[["ov", "总览"], ["rec", "访谈记录"], ["obs", "观察"], ["daily", "驻场日报"]]} />
+      {bad && <LoadFail what="现场记录" onRetry={loadEvs} />}
+      {tab === "ov" && (
+        <>
+          <div className="row g12 mb8" aria-label="现场总览">
+            <div className="pnl pad f1 mw0"><div className="cap">访谈记录</div><b className="mono ind-big">{evs ? recs.length : "—"}</b><div className="sub">份</div></div>
+            <div className="pnl pad f1 mw0"><div className="cap">现场观察</div><b className="mono ind-big">{evs ? obs.length : "—"}</b><div className="sub">条</div></div>
+          </div>
+          <div className="pnl pad" role="note">现场访谈与观察用 <Link to={`${b}/survey`}>调研助手 ⤢</Link>（全屏，现场用）；离线时现场填表，回来在 <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink> 导入。</div>
+        </>
+      )}
+      {(tab === "rec" || tab === "obs") && (strict
+        ? <div className="pnl pad sub" role="note">严格档不录纪要与观察，现场记录在客户现场去标识后按摘要卡提交。</div>
+        : <>
+          {tab === "rec" && <OnsiteRecord code={p.code} onDone={reload} />}
+          <Evidence code={p.code} strict={false} only="note" items={evs && (tab === "rec" ? recs : obs)} onChange={reload} />
+        </>)}
+      {tab === "daily" && <OnsiteDaily code={p.code} base={b} />}
     </>
   );
 }

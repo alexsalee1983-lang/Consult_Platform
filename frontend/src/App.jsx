@@ -51,11 +51,12 @@ const KbSignoff = lazyPage(() => import("./pages/KbSignoff.jsx"));
 const Overview = lazyPage(() => import("./pages/Overview.jsx"));
 const Password = lazyPage(() => import("./pages/Password.jsx"));
 const Projects = lazyPage(() => import("./pages/Projects.jsx"));
-const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), InputPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "InputPage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), OnsiteRunPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "OnsiteRunPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending"), SurveyFull = lazyPage(() => import("./pages/ProjectPages.jsx"), "SurveyFull");
+const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending"), SurveyFull = lazyPage(() => import("./pages/ProjectPages.jsx"), "SurveyFull");
 const DeliveryManagePage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliveryManagePage"), DeliverySettingsPage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliverySettingsPage");
 const ContractPage = lazyPage(() => import("./pages/InitPages.jsx"), "ContractPage"), PrecheckPage = lazyPage(() => import("./pages/InitPages.jsx"), "PrecheckPage"), TeamPage = lazyPage(() => import("./pages/InitPages.jsx"), "TeamPage");   // 六期 #1147 立项三页
-const BackPage = lazyPage(() => import("./pages/StepPages2.jsx"), "BackPage"), ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), VerifyPage = lazyPage(() => import("./pages/StepPages2.jsx"), "VerifyPage");   // 六期 #1147 回收 / 验证 / 报告
+const BackPage = lazyPage(() => import("./pages/StepPages2.jsx"), "BackPage"), ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), VerifyPage = lazyPage(() => import("./pages/StepPages2.jsx"), "VerifyPage"), OnsiteRunPage = lazyPage(() => import("./pages/StepPages2.jsx"), "OnsiteRunPage");   // 六期 #1147 回收 / 验证 / 报告
 const PlanPolicyPage = lazyPage(() => import("./pages/PlanPolicy.jsx"), "PlanPolicyPage");
+const PrepPage = lazyPage(() => import("./pages/PrepPage.jsx"), "PrepPage");   // 六期 #1179 访谈准备（替换四期输入页）
 const FactsPage = lazyPage(() => import("./pages/FactsPage.jsx"), "FactsPage");   // 六期 #1180 事实清单工作台
 const KickoffPack = lazyPage(() => import("./components/KickoffPack.jsx"));
 const Models = lazyPage(() => import("./pages/Models.jsx"));
@@ -104,7 +105,7 @@ function withCode(Page) {
     return <Page code={code} />;
   };
 }
-const Input = withCode(InputPage), Meeting = withCode(MeetingPage),
+const Prep = withCode(PrepPage), Meeting = withCode(MeetingPage),
   Settings = withCode(DeliverySettingsPage), SurveyPage = withCode(SurveyFull), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage), OnsiteRun = withCode(OnsiteRunPage),
   PlanPolicy = withCode(PlanPolicyPage), Contract = withCode(ContractPage), Team = withCode(TeamPage), Precheck = withCode(PrecheckPage),
   Back = withCode(BackPage), Verify = withCode(VerifyPage), Report = withCode(ReportPage), Facts = withCode(FactsPage);   // 六期 A129 方案与制度（关键方向条）
@@ -116,7 +117,7 @@ const MEET_PAGES = Object.fromEntries(["n3-meet", "n4-meet", "n5-meet", "mm"].ma
 const SLIDE_PAGES = Object.fromEntries(Object.keys(SLIDES).map((s) => [s, withCode((props) => <SlidesPage {...props} seg={s} />)]));
 
 // 六期 A127：左栏工序树每个子项一条路由。已有页面先挂到最贴近的子项，其余子项的页面由 A128 起陆续上线，暂显“待上线”
-const STEP_PAGES = { "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Input, "n2-run": OnsiteRun, "n2-back": Back, "n2-verify": Verify, "n3-facts": Facts, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
+const STEP_PAGES = { "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck, "n1-mat": Kickoff, "n1-meet": Meeting, "n2-prep": Prep, "n2-run": OnsiteRun, "n2-back": Back, "n2-verify": Verify, "n3-facts": Facts, "n3-report": Report, "n4-plan": PlanPolicy, "n5-close": Close, ...MEET_PAGES, ...SLIDE_PAGES, settings: Settings, ...Object.fromEntries(DM_TABS.map(([s]) => [s, Manage])) };
 const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0])])];
 const Pending = withCode(StepPending);
 // 交付管理四页签（docs / plan / change / exc）同一页 DeliveryManagePage，页签由它按路径末段定（六期 A171）

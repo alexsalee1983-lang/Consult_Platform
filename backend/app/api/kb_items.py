@@ -13,7 +13,6 @@ POST /api/kb/versions/{id}/submit        提交待审
 POST /api/kb/versions/{id}/review        审核：role=content|compliance，decision=approve|reject
 GET  /api/kb/review-queue?limit=&offset=&batch=   待审版本，轻量列表 {total, items}，详情走 GET /versions/{id}（知识专家、知识管理员）
 GET  /api/kb/recheck-queue?limit=&offset=&batch=  待复审（单人发布、待补复审）的现行版本，同上；复审操作用 POST /items/{doc_id}/reconfirm
-GET  /api/kb/review-due                  30 天内到期待复审、单人发布待补复审的条目（知识专家、知识管理员）
 GET  /api/kb/samples                     抽检队列：自动发布（平台核验的依据原文、知识审核 Agent 审过的）中待抽检、
                                          抽检不通过的，附两类各自的问题率（同上；B11）；另含使用反馈待复查的条目（B13）
 POST /api/kb/versions/{id}/sample        抽检：decision=pass|fail（知识专家，不能是导入人；二期 B10）
@@ -466,12 +465,6 @@ def recheck_queue(limit: int = Query(200, ge=1, le=500), offset: int = Query(0, 
     if batch:
         stmt = stmt.where(KbVersion.batch_key == batch)
     return _page(db, stmt.order_by(KbVersion.id), limit, offset)
-
-
-@router.get("/review-due", response_model=list[VersionOut])
-def review_due(days: int = Query(30, ge=0, le=366), db: Session = Depends(get_db), user: User = Depends(current_user)):
-    _knowledge_only(db, user)
-    return [_version_out(db, v, user) for v in rv.review_due(db, days)]
 
 
 @router.get("/samples")

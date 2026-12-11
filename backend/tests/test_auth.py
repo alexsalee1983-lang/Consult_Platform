@@ -34,7 +34,6 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/early-start/approve"),
     ("GET", "/api/early-starts"),
     ("GET", "/api/indicators"),
-    ("GET", "/api/indicators/drift"),
     ("GET", "/api/indicators/quarter"),
     ("POST", "/api/indicators/quarter/archive"),
     ("GET", "/api/quality-incidents"),
@@ -261,7 +260,6 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
     ("GET", "/api/projects/BANK-A/stages/分析/pack"),
-    ("GET", "/api/projects/BANK-A/weekly-brief"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/reviews"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/reviews"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/reviews/1"),
@@ -297,6 +295,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1"),
     ("POST", "/api/projects/BANK-A/meetings/1/items/1"),
     ("POST", "/api/projects/BANK-A/meetings/1/corrections"),     # 六期 A167 已开的会追加更正
+    ("POST", "/api/projects/BANK-A/meetings/1/notes"),           # issue 1231 会上记录
     ("POST", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
@@ -326,6 +325,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
     ("POST", "/api/projects/BANK-A/closing-report/draft"),
     ("POST", "/api/projects/BANK-A/closing-report/write"),
+    ("POST", "/api/projects/BANK-A/slides-qa/draft"),             # 六期 #1231 汇报材料预判问答
     ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
     ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
@@ -449,7 +449,6 @@ PROTECTED = [
     ("POST", "/api/kb/versions/1/review"),
     ("GET", "/api/kb/review-queue"),
     ("GET", "/api/kb/recheck-queue"),
-    ("GET", "/api/kb/review-due"),
     ("GET", "/api/kb/samples"),
     ("POST", "/api/kb/versions/1/sample"),
     ("GET", "/api/kb/search"),
@@ -492,7 +491,6 @@ PROTECTED = [
     ("GET", "/api/kb/health/month-plan/outcome"),
     ("GET", "/api/projects/BANK-A/kb-feedback"),
     ("POST", "/api/projects/BANK-A/kb-feedback"),
-    ("GET", "/api/kb-usage"),
 ]
 
 

@@ -6,7 +6,6 @@ GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}           某章�
 PUT  /api/projects/{code}/deliverables/{dcode}/sections/{seq}           顾问修改某章：新建一个版本（可带 base_version 防覆盖）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/diff      两个版本的差异（?a=1&b=2，统一 diff 格式）
 GET  /api/projects/{code}/assessment                                    成熟度初判、符合性条、风险矩阵（二期 A10，规则见 app/project/assessment.py）
-GET  /api/projects/{code}/knowledge-updates                             引用的知识条目已更新或下线、需要复核的章节（二期 B4）
 GET  /api/projects/{code}/deliverables/{dcode}/export                   导出 Word（各章当前版本，套模板；规则见 app/project/export.py）
      ?format=pptx 导出 PowerPoint（二期 A9，规则见 app/project/export_pptx.py）
      挂本交付件、未关闭且已“冻结导出”的质量事件存在时 409（四期 F3②）
@@ -433,7 +432,7 @@ def errata(code: str, dcode: str, db: Session = Depends(get_db), user: User = De
     return loops.errata_page(db, p, d)
 
 
-def _export_file(db: Session, user: User, p, d: Deliverable, format: str):
+def _export_file(db: Session, user: User, p, d: Deliverable, format: str, edition: str = "client"):
     """单件导出（含质量事件冻结与对外硬规则检查）；不通过抛 HTTPException。阶段包逐件复用。"""
     frozen = quality_incidents.export_frozen(db, p.code, d.code)
     if frozen is not None:                           # 四期 F3②：质量事件遏制“冻结导出”
@@ -448,16 +447,17 @@ def _export_file(db: Session, user: User, p, d: Deliverable, format: str):
         raise HTTPException(422, f"{d.code} 正文命中对外硬规则（{'、'.join(hits)}），改正后再导出")
     mod = export_pptx if format == "pptx" else export_svc
     try:
-        return mod.export_deliverable(db, user, p, d)
+        return mod.export_deliverable(db, user, p, d, edition=edition)
     except export_svc.ExportError as e:
         raise HTTPException(e.status, e.detail) from e
 
 
 @router.get("/{code}/deliverables/{dcode}/export")
 def export_deliverable(code: str, dcode: str, format: str = Query(default="docx", pattern="^(docx|pptx)$"),
+                       edition: str = Query(default="client", pattern="^(client|internal)$"),
                        db: Session = Depends(get_db), user: User = Depends(current_user)):
     p, d = _load(db, code, dcode, user)
-    r = _export_file(db, user, p, d, format)
+    r = _export_file(db, user, p, d, format, edition)   # 六期 #1231：统一导出框选客户版 / 内部版
     mod = export_pptx if format == "pptx" else export_svc
     return Response(r.data, media_type=mod.MIME, headers={
         "Content-Disposition": f"attachment; filename=\"{p.code}-deliverable.{format}\"; filename*=UTF-8''{quote(r.filename)}",

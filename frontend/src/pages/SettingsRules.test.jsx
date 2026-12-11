@@ -86,8 +86,12 @@ test("咨询业务负责人：审批卡含规则和运行层，发起人不能�
   expect(box.textContent).not.toMatch(/#\d/);   // 六期 #1199 #16：审批卡不带内部编号
   const approves = [...box.querySelectorAll("button")].filter((b) => b.textContent === "批准");
   expect(approves.map((b) => b.disabled)).toEqual([false, false, true]);
+  const seen = vi.fn();
+  window.addEventListener("cockpit:todos", seen);
   await act(async () => approves[0].click());
+  window.removeEventListener("cockpit:todos", seen);
   expect(stub.decideApproval).toHaveBeenCalledWith(9, true);
+  expect(seen).toHaveBeenCalled();   // #1092：办完通知待办刷新，深链进来的 TaskBack 自动回我的任务
 });
 
 test("顾问没有权限（后端 403）", async () => {
@@ -147,7 +151,8 @@ test("A19：产品与模块配置有“就绪”列，显示 x/y，点开看缺�
   expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
   await act(async () => btn(c, "9/11").click());
   expect(c.textContent).toContain("调研题库");
-  expect(c.textContent).toContain("knowledge/question_bank/xyz.yaml");
+  expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");
+  expect(c.textContent).not.toContain(".yaml");
   expect(c.textContent).toContain("必需");
   await act(async () => btn(c, "9/11").click());
   expect(c.textContent).not.toContain("knowledge/question_bank/xyz.yaml");

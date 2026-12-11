@@ -1,0 +1,170 @@
+// issue 1229（54-v4 M6.change / 交付管理 › 变更）：变更登记册只留一份表——编号、内容、来源、影响评估、判定、状态；
+// 待判定的点“去判定”在抽屉里三选一（范围内澄清 / 范围内调整 / 正式变更）；正式变更出变更单给客户签，签回后基线升版。
+// 页头一张图：合同人日对照“合同 + 已生效变更”的累计人日，待定的虚线外推，图旁一句结论（设计总成 v2 第 221 行“去文字墙”）。
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../api.js";
+import { blockedReason, can } from "../allowed.js";
+import { notifyTodos } from "../cockpit/view.js";
+import { delivName } from "../delivNames.js";
+import { LoadFail, Loading } from "./common.jsx";
+import { EmptyState } from "./kit.jsx";
+import ChangeDialog from "./ChangeForm.jsx";
+import ClientFileBench from "./ClientFileBench.jsx";
+import Drawer from "./Drawer.jsx";
+
+const VERDICTS = [["clarify", "范围内澄清", "只记录，不动计划"], ["adjust", "范围内调整", "不动费用工期，项目经理定"],
+  ["formal", "正式变更", "客户书面确认 + 商务；签回后基线升版"]];
+const VERDICT_TONE = { clarify: "c-n", adjust: "c-c", formal: "c-a" };
+const JUDGE = ["clarify", "adjust", "formal"];
+const fmt = (n) => `${n > 0 ? "+" : ""}${n}`;
+
+export function impactText(o) {
+  const parts = [];
+  if (o.days != null) parts.push(`${fmt(o.days)} 人日`);
+  if (o.weeks) parts.push(`工期 +${o.weeks} 周`);
+  if (o.affects?.length) parts.push(`影响 ${o.affects.map((x) => delivName(x)).join("、")}`);
+  if (o.commercial) parts.push("超出合同");
+  return parts.join(" · ") || "待评估";
+}
+
+export function chartConclusion(s) {
+  const c = s.contract_days || 0, e = s.days_effective || 0, p = s.days_pending || 0;
+  if (!c) return s.conclusion;
+  const pct = Math.round((e / c) * 100);
+  let t = `合同 ${c} 人日，已生效变更 ${fmt(e)} → ${c + e} 人日（${fmt(pct)}%）`;
+  if (p) t += `；待判定和待签认的 ${fmt(p)} 人日若都生效，到 ${c + e + p} 人日`;
+  return t;
+}
+
+// 累计人日对照合同人日：灰虚线 = 合同；青色阶梯 = 合同 + 已生效变更累计；琥珀虚线 = 加上待定变更后的预测
+export function CumChart({ s }) {
+  const W = 640, H = 130, L = 8, R = 120, T = 14, B = 22;
+  const c = s.contract_days || 0;
+  const pts = [{ label: "合同", v: c }, ...(s.series || []).map((x) => ({ label: x.reg_code, v: c + x.cum }))];
+  const last = pts[pts.length - 1].v;
+  const end = last + (s.days_pending || 0);
+  const vals = [c, ...pts.map((x) => x.v), end];
+  const lo = Math.min(...vals) * 0.9, hi = Math.max(...vals) * 1.05 || 1;
+  const n = pts.length + (s.days_pending ? 1 : 0);
+  const x = (i) => L + (n > 1 ? (i * (W - L - R)) / (n - 1) : 0);
+  const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo || 1));
+  const step = pts.map((p, i) => (i ? `L${x(i)},${y(pts[i - 1].v)} L${x(i)},${y(p.v)}` : `M${x(0)},${y(p.v)}`)).join(" ");
+  return (
+    <figure style={{ margin: 0 }} aria-label="累计人日对照合同人日">
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img">
+        <line x1={L} x2={W - R} y1={y(c)} y2={y(c)} stroke="var(--tx3)" strokeDasharray="4 3" />
+        <text x={W - R + 6} y={y(c) + 4} fill="var(--tx3)" fontSize="11">合同 {c} 人日</text>
+        <path d={step} fill="none" stroke="var(--cyan)" strokeWidth="2" />
+        {pts.map((p, i) => <g key={p.label}><circle cx={x(i)} cy={y(p.v)} r={3.5} fill="var(--cyan)" />
+          <text x={x(i)} y={H - 6} fill="var(--tx3)" fontSize="10" textAnchor="middle">{p.label}</text></g>)}
+        {s.days_pending ? <g>
+          <line x1={x(pts.length - 1)} x2={x(n - 1)} y1={y(last)} y2={y(end)} stroke="var(--amber)" strokeWidth="2" strokeDasharray="4 3" />
+          <circle cx={x(n - 1)} cy={y(end)} r={3.5} fill="var(--amber)" />
+          <text x={x(n - 1)} y={H - 6} fill="var(--tx3)" fontSize="10" textAnchor="middle">待定</text></g> : null}
+        <text x={W - R + 6} y={y(s.days_pending ? end : last) - 4} fill="var(--cyan)" fontSize="11">{s.days_pending ? end : last} 人日</text>
+      </svg>
+      <figcaption className="sub">{chartConclusion(s)}</figcaption>
+    </figure>
+  );
+}
+
+function Judge({ code, o, onClose, onDone }) {
+  const [pick, setPick] = useState(o.commercial ? "formal" : "adjust");
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function go(decision) {
+    setBusy(true);
+    setError("");
+    try {
+      await api.decideChangeOrder(code, o.id, decision, comment.trim());
+      onDone();
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Drawer title={`变更判定 · ${o.reg_code}`} onClose={onClose}>
+      <div className="sub">{o.request} · 来源 {o.origin || o.source} · 记录人 {o.created_by}</div>
+      <div className="note-amber">影响评估：{impactText(o)}。建议：{o.commercial ? "正式变更" : "范围内调整"}。</div>
+      <div className="opts" role="radiogroup" aria-label="三选一判定">
+        {VERDICTS.map(([k, n, d]) => {
+          const off = k === "adjust" && o.commercial;
+          return (
+            <button key={k} type="button" role="radio" aria-checked={pick === k} disabled={off || !can(o, k)}
+              className={`opt${pick === k ? " rec" : ""}`} onClick={() => setPick(k)}>
+              <b>{n}</b><span className="sub">{off ? "超出合同的只能判为正式变更" : d}</span>
+            </button>);
+        })}
+      </div>
+      <textarea aria-label="判定意见" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="可写一句意见（选填）" />
+      {error && <div className="sub err" role="alert">{error}</div>}
+      <div className="row g6">
+        <button className="btnp" disabled={busy} onClick={() => go(pick)}>确定</button>
+        <button className="btn sm" onClick={onClose}>稍后</button>
+        {can(o, "reject") && <button className="btn sm" disabled={busy} onClick={() => go("reject")}>不通过</button>}
+      </div>
+    </Drawer>
+  );
+}
+
+export default function ChangeRegister({ code }) {
+  const [d, setD] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [judge, setJudge] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [msg, setMsg] = useState("");
+  const load = useCallback(() => {
+    setFailed(false);
+    api.changeOrders(code).then(setD).catch(() => setFailed(true));
+  }, [code]);
+  useEffect(load, [load]);
+  if (failed) return <LoadFail what="变更登记册" onRetry={load} />;
+  if (!d) return <Loading />;
+  const items = d.items || [];
+  const s = d.summary || {};
+  const signed = async (o) => {
+    setMsg("");
+    try { await api.decideChangeOrder(code, o.id, "agreement_signed"); load(); notifyTodos(); } catch (e) { setMsg(e.message); }
+  };
+  const formal = items.filter((o) => o.verdict === "formal" && ["agreement", "effective"].includes(o.status));
+  return (
+    <section className="pnl pad mb12" aria-label="变更登记册">
+      <div className="sb">
+        <span className="row g6"><b>变更登记册</b><span className="chip c-n">范围基线 v{s.baseline || 1}</span></span>
+        <button className="btnp" onClick={() => setAdding(true)}>＋ 记为变更</button>
+      </div>
+      <div className="sub">客户额外需求、范围、时间、人员变化都记在这里；任何页面点“记为变更”即可。锁定后的改动由项目经理三选一判定。</div>
+      {msg && <div className="sub" role="status">{msg}</div>}
+      {s.contract_days ? <CumChart s={s} /> : <div className="sub">{s.conclusion}</div>}
+      {items.length ? (
+        <div className="tbl-wrap">
+          <table className="tbl" aria-label="变更登记表">
+            <thead><tr><th>编号</th><th>内容</th><th>类型</th><th>来源</th><th>影响评估</th><th>判定</th><th>状态</th></tr></thead>
+            <tbody>{items.map((o) => {
+              const judgeable = JUDGE.some((k) => can(o, k)) && o.status === "draft";
+              return (
+                <tr key={o.id}>
+                  <td>{o.reg_code}</td><td>{o.request}</td><td>{o.kind_name}</td><td>{o.origin || o.source}</td>
+                  <td>{impactText(o)}</td>
+                  <td>{o.verdict ? <span className={`chip ${VERDICT_TONE[o.verdict]}`}>{o.verdict_name}</span>
+                    : o.status === "draft" ? <span className="chip c-a">建议：{o.commercial ? "正式变更" : "范围内调整"}</span> : "—"}</td>
+                  <td>{o.status === "draft"
+                    ? (judgeable ? <button className="btnp" onClick={() => setJudge(o)}>去判定</button>
+                      : <span className="sub" role="note">待项目经理判定 · {blockedReason(o, "formal")}</span>)
+                    : <span className="row g6"><span className={`chip ${o.status === "effective" || o.status === "recorded" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span>
+                      {o.status === "agreement" && can(o, "agreement_signed") && <button className="btn sm" onClick={() => signed(o)}>客户已签回</button>}</span>}</td>
+                </tr>);
+            })}</tbody>
+          </table>
+        </div>
+      ) : <EmptyState title="变更登记册还是空的">客户提出范围、人日、时间、交付件的改动时，在任何页面点“记为变更”就进这里。</EmptyState>}
+      {formal.map((o) => (
+        <ClientFileBench key={o.id} code={code} kind="change_order" title={`变更单（${o.reg_code}）`} fileRef={o.id}
+          onExport={() => api.exportChangeOrder(code, o.id)} />))}
+      {judge && <Judge code={code} o={judge} onClose={() => setJudge(null)} onDone={() => { setJudge(null); load(); notifyTodos(); }} />}
+      {adding && <ChangeDialog code={code} origin="变更登记册" onClose={() => setAdding(false)} onDone={(m) => { setMsg(m); load(); }} />}
+    </section>
+  );
+}

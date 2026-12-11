@@ -17,7 +17,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "c1", displayName: "林舟", roles: ["consultant"] }, logout: async () => {} }),
 }));
 vi.mock("./Deliverable.jsx", () => ({ default: ({ dcode }) => <div aria-label="交付件工作台">{dcode}</div> }));
-const { FactsPage, MissingFacts } = await import("./FactsPage.jsx");
+const { FactsPage, MissingFacts, sourceParts } = await import("./FactsPage.jsx");
 const { ReportPage } = await import("./StepPages2.jsx");
 const { PlanPolicyPage } = await import("./PlanPolicy.jsx");
 
@@ -208,4 +208,18 @@ test("方案取舍并入 方案与制度 › 目标方案", async () => {
   stub.tradeoffs = async () => ({ job: { status: "" }, constraints: [], questions: [], decided: [] });
   const c = await render(<PlanPolicyPage code="BANK-A" />, "/project/BANK-A/n4-plan");
   expect(c.querySelector('[aria-label="方案取舍"]')).toBeTruthy();
+});
+
+test("单 1232 事实清单来源构成环（54 v4 去文字墙）：按来源计数、占比，旁边一句结论", async () => {
+  expect(sourceParts([{ source: "document" }, { source: "document" }, { source: "oral" }, { source: "x" }])
+    .map((x) => [x.label, x.value, x.pct])).toEqual([["资料", 2, 50], ["访谈口述", 1, 25], ["未注明", 1, 25]]);
+  stub.project = async () => PROJECT;
+  stub.surveyFacts = async () => FACTS;
+  stub.surveySpotChecks = async () => [];
+  stub.d3Confirm = async () => ({ round: null, status: "", counts: {}, items: [], missing: [], done: false });
+  const c = await render(<FactsPage code="BANK-A" />, "/project/BANK-A/n3-facts");
+  const ring = c.querySelector('[aria-label="来源构成"]');
+  expect(ring.querySelector('svg[aria-label="事实来源构成"]')).toBeTruthy();
+  expect(ring.textContent).toContain("资料");
+  expect(ring.textContent).toContain("有资料或现场证据支撑");
 });

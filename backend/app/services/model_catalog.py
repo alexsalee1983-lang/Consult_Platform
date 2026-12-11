@@ -22,6 +22,8 @@ from pathlib import Path
 
 import yaml
 
+from app.core.yamlx import yaml_load
+
 from ..core.config import get_settings
 
 LEVELS = ("reasoning", "standard", "light")
@@ -95,7 +97,7 @@ def _load(raw: str, mtime: float) -> Catalog:
         if raw.lstrip().startswith("{"):
             data = json.loads(raw)
         else:
-            data = yaml.safe_load(Path(raw).read_text(encoding="utf-8"))
+            data = yaml_load(Path(raw).read_text(encoding="utf-8"))
     except (OSError, ValueError, yaml.YAMLError) as e:
         raise CatalogError(f"模型目录读不出来：{type(e).__name__}") from e
     return parse(data)

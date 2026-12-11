@@ -3,6 +3,7 @@
 // 程序锁定区（资质边界页脚、密级标识、修订说明位）缺一项即拒收。系统管理员只管存储与备份，不在这里。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { notifyTodos } from "../cockpit/view.js";
 import { useAuth } from "../auth.jsx";
 import { Loading } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
@@ -35,6 +36,7 @@ export default function CompanyTemplates() {
     setMsg("");
     try {
       await fn();
+      notifyTodos();   // #1092：批准 / 退回模板审批卡后，深链进来的 TaskBack 回我的任务
       setMsg(ok);
       await load();
     } catch (e) {

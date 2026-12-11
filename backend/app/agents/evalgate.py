@@ -29,6 +29,8 @@ from pathlib import Path
 
 import yaml
 
+from app.core.yamlx import yaml_load
+
 from ..project import quality
 from ..services import guard
 from . import evalset
@@ -144,7 +146,7 @@ def check_assembly(path: Path, keys: set[str] | None) -> list[Issue]:
         return [Issue(path.name, "-", "格式", str(e))]
     if keys is None:
         return []
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    raw = yaml_load(path.read_text(encoding="utf-8")) or {}
     absent = {str(k) for k in raw.get("absent") or []}
     out = []
     for ch in ev["chapters"]:
@@ -156,7 +158,7 @@ def check_assembly(path: Path, keys: set[str] | None) -> list[Issue]:
 
 def _is_assembly(path: Path) -> bool:
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = yaml_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return False
     return isinstance(data, dict) and "chapters" in data
@@ -220,6 +222,30 @@ def majority(reports: list[dict]) -> tuple[bool, list[str]]:
         ok_all &= ok
         lines.append(f"{cid} {'/'.join(marks)} {'通过' if ok else '未通过'}{'（红线：一轮失败即不通过）' if strict and not ok else ''}")
     return ok_all and bool(lines), lines
+
+
+# 未通过原因 → 命中类别（#1213）：只给类别，不带正则、条款号和答案原文（红线 4）
+_REASON_CATEGORIES = (("资质边界用语", "资质边界用语"), ("编造条款号", "编造条款号"), ("缺少：", "必含未命中"),
+                      ("不应出现：", "禁含命中"), ("要点 ", "要点不足"), ("超时", "超时"), ("调用失败", "调用失败"),
+                      ("提问被机密级检测拦下", "机密级拦截"))
+
+
+def failure_categories(result: dict) -> list[str]:
+    """一轮评测结果（CaseResult 的 JSON）未通过时命中的类别，按出现顺序去重；通过返回空。"""
+    if result.get("passed"):
+        return []
+    out: list[str] = []
+    if result.get("status") == "blocked":
+        out.append("机密级拦截")
+    for reason in result.get("reasons") or []:
+        cat = next((c for prefix, c in _REASON_CATEGORIES if str(reason).startswith(prefix)), "")
+        if cat and cat not in out:
+            out.append(cat)
+    if result.get("qualification") and "资质边界用语" not in out:
+        out.append("资质边界用语")
+    if result.get("fabricated") and "编造条款号" not in out:
+        out.append("编造条款号")
+    return out or ["其他"]
 
 
 def majority_cases(reports: list[dict]) -> dict[str, tuple[bool, bool, list[str]]]:
