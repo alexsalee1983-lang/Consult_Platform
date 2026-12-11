@@ -102,6 +102,7 @@ def test_recheck_card_links_to_tab_holding_the_item(monkeypatch):
     me = create_user(("knowledge_expert",))
     # A84：知识卡按人分派；本测试只看卡片口径，把分派固定给本人、上限放开
     monkeypatch.setattr(mt, "pick", lambda ref_id, authors, pool: me[0])
+    monkeypatch.setattr(mt, "GROUP_MIN", 10**9)   # #1275：未分批也合卡；本测试只看单卡口径，不让库里其他测试的条目并进来
     monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap, minutes=None: (ranked, 0))
     writer = create_user(("knowledge_expert",))[0]
     tag = secrets.token_hex(3).upper()

@@ -113,6 +113,7 @@ def test_api_knowledge_card_tag_type_and_five_items(monkeypatch):
     from app.models.kb import KbItem, KbReview, KbVersion
     expert, other = create_user(("knowledge_expert",)), create_user(("knowledge_expert",))
     monkeypatch.setattr(mt, "pick", lambda ref_id, authors, pool: expert[0])     # 只核卡片口径：分派固定给本人
+    monkeypatch.setattr(mt, "GROUP_MIN", 10**9)   # #1275：未分批也合卡；本测试只看单卡口径，不让库里其他测试的条目并进来
     monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap, minutes=None: (ranked, 0))
     tag = secrets.token_hex(3).upper()
     with SessionLocal() as db:
