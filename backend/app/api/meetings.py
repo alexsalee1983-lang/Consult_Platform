@@ -4,6 +4,7 @@ GET  /api/projects/{code}/meetings                              会议清单（�
 POST /api/projects/{code}/meetings                              建会（kind：kickoff），同类未确认的直接返回它
 GET  /api/projects/{code}/meetings/{mid}                        会议与 A～G 确认项
 POST /api/projects/{code}/meetings/{mid}/items/{iid}            逐项点选：confirm / change（带 value）/ pending
+POST /api/projects/{code}/meetings/{mid}/notes                  会上记录（会开着时；我方笔记本，不投屏、不算确认项；issue 1231）
 POST /api/projects/{code}/meetings/{mid}/minutes                导入会议纪要（multipart：file），Agent 预填待核对（202）
 GET  /api/projects/{code}/meetings/{mid}/minutes                最近一次纪要预填的状态
 GET  /api/projects/{code}/meetings/{mid}/preview                确认前影响预览（不落库）
@@ -106,6 +107,20 @@ def mark(code: str, mid: int, iid: int, body: MarkIn, db: Session = Depends(get_
     p, m = _meeting(db, code, mid, user)
     try:
         return svc.item_out(svc.mark(db, user, p, m, iid, body.result, body.value))
+    except svc.MeetingError as e:
+        _raise(e)
+
+
+class NoteIn(BaseModel):
+    text: str = Field(max_length=svc.MAX_VALUE * 2)
+
+
+@router.post("/{code}/meetings/{mid}/notes", status_code=201)
+def note(code: str, mid: int, body: NoteIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """issue 1231：会上记录（项目成员，会开着时）。"""
+    p, m = _meeting(db, code, mid, user)
+    try:
+        return svc.item_out(svc.note(db, user, p, m, body.text))
     except svc.MeetingError as e:
         _raise(e)
 

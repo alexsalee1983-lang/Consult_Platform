@@ -178,6 +178,8 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`, { method: "POST", body: fd });
   },
+  meetingNote: (code, mid, text) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/notes`,
+    { method: "POST", body: JSON.stringify({ text }) }),   // issue 1231 会上记录
   meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
   meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
   // 六期 A167：已开的会只读，纪要只能追加更正（可挂在某一确认项上）
