@@ -692,12 +692,11 @@ MATRIX = [
     (("POST", "/api/agents/consult-coordinator/tools/help.guide", {"args": {"query": "怎么签署"}}),
                                                         (200, 200, 403, 403, 403)),
     (("POST", "/api/agents/kb-builder/tools/help.guide", {"args": {"query": "怎么签署"}}), (403, 403, 403, 403, 403)),
-    # 知识使用反馈（三期 B29）：member 不给引用位置 → 422（不留数据）；非成员 404；看板只给知识专家、知识管理员
+    # 知识使用反馈（三期 B29）：member 不给引用位置 → 422（不留数据）；非成员 404（看板接口 /api/kb-usage 已由知识全景取代下线，#1205）
     (("GET", "/api/projects/BANK-A/kb-feedback", None), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/kb-feedback", {"doc_id": "L4-NOPE", "rating": "useful"}),
                                                         (422, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/kb-feedback?message_id=1", None), (404, 404, 403, 403, 403)),
-    (("GET", "/api/kb-usage", None),                    (403, 403, 403, 403, 403)),
 ]
 
 
