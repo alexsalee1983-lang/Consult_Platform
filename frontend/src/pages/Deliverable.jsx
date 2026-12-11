@@ -27,6 +27,7 @@ import { RefreshPanel, ReviewList, useReviewList } from "../components/Rework.js
 import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
 import { modeOf, nowTodos, signConfirm, statusLabel } from "../delivModes.js";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
+import ExportDialog from "../components/ExportDialog.jsx";   // 六期 issue 1231：统一导出框
 import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
 import { EmptyState } from "../components/kit.jsx";
@@ -535,6 +536,7 @@ export default function Deliverable({ code, dcode }) {
   const [seq, setSeq] = useState(1);
   const [error, setError] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [submitted, setSubmitted] = useState(false);   // 六期 #965 CS21：提交送签后给下一步
   useEffect(() => setSubmitted(false), [code, dcode]);
@@ -586,12 +588,13 @@ export default function Deliverable({ code, dcode }) {
     return () => clearInterval(t);
   }, [active, load]);
 
-  async function exportFile(fn) {
+  async function exportFile(fn, edition = "") {
     setExporting(true);
     setNotice("");
     try {
-      const r = await fn(code, dcode);
-      setNotice(`已导出 ${r.name}${r.exportId ? `（导出编号 ${r.exportId}）` : ""}`);
+      const r = await fn(code, dcode, edition);
+      setExportOpen(false);
+      setNotice(`已导出 ${r.name}${r.exportId ? `（导出编号 ${r.exportId}，已自动登记）` : ""}`);
     } catch (e) {
       setNotice(`导出失败：${e.message}`);
     } finally {
@@ -644,8 +647,9 @@ export default function Deliverable({ code, dcode }) {
         <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(`/project/${encodeURIComponent(code)}/deliverables/${e.target.value}`)}>
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}
         </select>
-        <button className="btn" disabled={exporting || !d.sections.length} onClick={() => exportFile(api.exportWord)}>{exporting ? "导出中…" : "导出 Word"}</button>
-        {hasPpt && <button className="btn" disabled={exporting || !d.sections.length} onClick={() => exportFile(api.exportPpt)}>导出 PPT</button>}
+        <button className="btn" disabled={exporting || !d.sections.length} onClick={() => setExportOpen(true)}>{exporting ? "导出中…" : "导出"}</button>
+        {exportOpen && <ExportDialog title={d.title} hasPpt={hasPpt} busy={exporting} onClose={() => setExportOpen(false)}
+          onExport={(fmt, edition) => exportFile(fmt === "pptx" ? api.exportPpt : api.exportWord, edition)} />}
         {editable && !strict && d.sections.length > 0 && (
           <>
             <button className="btn" disabled={exporting} title="上传在 Word 里改好的本平台导出文件" onClick={() => wrInput.current?.click()}>改完传回</button>
