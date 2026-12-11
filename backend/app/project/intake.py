@@ -46,7 +46,7 @@ from ..core.db import SessionLocal, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_of
 from ..models import Confirmation, ContractCard, Project, ProjectAuthorization, ProjectMember, User
 from ..services import gateway, guard, jobs, storage
-from . import contract_plan, evidence
+from . import bulk, contract_plan, evidence
 
 JOB_KIND = "project.contract_card"
 AGENT = "consult-coordinator"   # 五期 C6① 收尾：项目经理并入咨询协调（旧代号已停用）
@@ -155,6 +155,11 @@ def latest(db: Session, p: Project) -> ContractCard | None:
 
 
 def _checked(db: Session, p: Project, provisional: bool | None = None) -> ContractCard | None:
+    got = bulk.rows(db, "checked_cards", p.id, lambda ids: bulk.group(db.scalars(select(ContractCard).where(
+        ContractCard.project_id.in_(ids), ContractCard.status == "checked").order_by(ContractCard.version.desc())),
+        lambda r: r.project_id))
+    if got is not None:
+        return next((c for c in got if provisional is None or c.provisional is provisional), None)
     stmt = select(ContractCard).where(ContractCard.project_id == p.id, ContractCard.status == "checked")
     if provisional is not None:
         stmt = stmt.where(ContractCard.provisional.is_(provisional))
@@ -192,9 +197,12 @@ def auth_state(db: Session, p: Project) -> dict[str, ProjectAuthorization]:
 
 def promise(db: Session, p: Project, today: date | None = None) -> dict | None:
     """六期 A104：最新的承诺签回日期；已签回或没登记过返回 None。"""
-    r = db.scalar(select(ProjectAuthorization).where(ProjectAuthorization.project_id == p.id,
-                                                     ProjectAuthorization.kind == PROMISE_KIND)
-                  .order_by(ProjectAuthorization.id.desc()).limit(1))
+    got = bulk.rows(db, "auth_promise", p.id, lambda ids: bulk.group(db.scalars(select(ProjectAuthorization).where(
+        ProjectAuthorization.project_id.in_(ids), ProjectAuthorization.kind == PROMISE_KIND)
+        .order_by(ProjectAuthorization.id.desc())), lambda r: r.project_id))
+    r = (got[0] if got else None) if got is not None else db.scalar(select(ProjectAuthorization).where(
+        ProjectAuthorization.project_id == p.id, ProjectAuthorization.kind == PROMISE_KIND)
+        .order_by(ProjectAuthorization.id.desc()).limit(1))
     if r is None:
         return None
     today = today or date.today()

@@ -60,3 +60,27 @@ def test_portfolio_card_has_radar_gate_progress_expert_and_kb_line_without_conte
         assert {"defined", "chapters", "knowledge_blocked", "rate", "product", "client_missing"} <= set(kb)
         assert "blocked_chapters" not in kb                     # 总览只给计数，不给章名
         assert "不应出现在总览" not in json.dumps(r.json(), ensure_ascii=False)
+
+
+def test_portfolio_radar_same_as_per_project_card_under_bulk_prefetch():
+    """单 1250：总览按表一次取齐（免 N+1）后，每项目雷达、进度、知识行与逐项目算的健康卡一致。"""
+    from app.models import ChangeOrder
+    from app.project import health5
+
+    a, b = _project(), _project()
+    with SessionLocal() as db:
+        pa = db.query(Project).filter_by(code=a).one()
+        db.add_all([ChangeOrder(project_id=pa.id, request=f"新增制度 {i}", source="会议纪要", status="draft", created_by="t")
+                    for i in range(3)])
+        db.commit()
+    with logged_in_client(app, create_user(("consultant", "project_lead"), {})) as c:
+        got = {i["code"]: i for i in c.get("/api/portfolio").json()}
+    with SessionLocal() as db:
+        for code in (a, b):
+            h = health5.card(db, db.query(Project).filter_by(code=code).one())
+            assert [(x["axis"], x["light"], x["score"]) for x in h["lights"]] == \
+                [(x["axis"], x["light"], x["score"]) for x in got[code]["radar"]]
+            assert got[code]["progress"] == h["progress"]
+            assert got[code]["kb"]["client_missing"] == h["kb"]["client_missing"]
+    assert next(x for x in got[a]["radar"] if x["axis"] == "范围")["light"] == "r"
+    assert next(x for x in got[b]["radar"] if x["axis"] == "范围")["light"] == "ok"

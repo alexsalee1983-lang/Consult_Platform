@@ -19,7 +19,7 @@ from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, require_business, roles_of
 from ..models import KbReview, Project, ProjectDeletion, ProjectMember, User
-from ..project import configs, depth, health5, retention
+from ..project import bulk, configs, depth, health5, retention
 from ..schemas import PHASES
 
 router = APIRouter(prefix="/api", tags=["portfolio"], dependencies=[Depends(require_business)])
@@ -90,19 +90,20 @@ def portfolio(db: Session = Depends(get_db), user: User = Depends(current_user))
     for pid, st in db.execute(select(ProjectDeletion.project_id, ProjectDeletion.status).order_by(ProjectDeletion.id)):
         latest[pid] = st
     configs.prefetch(db, [p.id for p in projects])     # 六期 #1115：快照行一次取齐
-    out = []
-    for p in projects:
-        mine = [m for m in members if m.project_id == p.id]
-        info = configs.info(db, p)
-        out.append(PortfolioItem(
-            code=p.code, product_name=info.get("product_name") or p.service, industry=p.industry, tier=p.tier,
-            phase_name=PHASES[p.phase] if 0 <= p.phase < len(PHASES) else "", week=p.week, total_weeks=p.total_weeks,
-            managers=[m.display_name or m.username for m in mine if m.project_role == PROJECT_MANAGER],
-            member_count=len(mine), deliverables=dict(Counter(d.status for d in p.deliverables)),
-            retention_state=retention.status(p).state, deletion_due_on=p.deletion_due_on,
-            deletion_status=latest.get(p.id, ""), deleted=p.deleted_at is not None,
-            is_member=any(m.user_id == user.id for m in mine),
-            **(_summary(db, p) if p.deleted_at is None else {})))
+    with bulk.scope(db, [p.id for p in projects if p.deleted_at is None]):   # 单 1250：健康卡各表一次取齐
+        out = []
+        for p in projects:
+            mine = [m for m in members if m.project_id == p.id]
+            info = configs.info(db, p)
+            out.append(PortfolioItem(
+                code=p.code, product_name=info.get("product_name") or p.service, industry=p.industry, tier=p.tier,
+                phase_name=PHASES[p.phase] if 0 <= p.phase < len(PHASES) else "", week=p.week, total_weeks=p.total_weeks,
+                managers=[m.display_name or m.username for m in mine if m.project_role == PROJECT_MANAGER],
+                member_count=len(mine), deliverables=dict(Counter(d.status for d in p.deliverables)),
+                retention_state=retention.status(p).state, deletion_due_on=p.deletion_due_on,
+                deletion_status=latest.get(p.id, ""), deleted=p.deleted_at is not None,
+                is_member=any(m.user_id == user.id for m in mine),
+                **(_summary(db, p) if p.deleted_at is None else {})))
     return out
 
 
