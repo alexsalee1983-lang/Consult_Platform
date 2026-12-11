@@ -116,3 +116,39 @@ test("严格档：签字页留在客户现场，不出上传，只登记承诺�
   expect(c.querySelector('input[aria-label="签字页"]')).toBeNull();
   expect(btn(c, "登记承诺日期")).toBeTruthy();
 });
+
+test("逐项登记：改状态（替代须写说明、已入库须给资料编号）、登记与清除承诺提供日期", async () => {
+  stub.materials = async () => LEDGER;
+  const calls = [];
+  stub.markMaterial = async (code, item, body) => { calls.push(["mark", code, item, body]); return {}; };
+  stub.setMaterialDue = async (code, item, due) => { calls.push(["due", code, item, due]); return {}; };
+  const c = await render(<MaterialImport code="BANK-A" />);
+  expect(c.querySelector('[aria-label="逐项登记"]')).toBeNull();
+  await click(btn(c, "逐项登记"));
+  const t = c.querySelector('table[aria-label="逐项登记"]');
+  expect(t.textContent).toContain("R-07");
+  expect(t.textContent).toContain("2027-01-05");
+  expect(t.textContent).toContain("逾期");
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+  const sel = c.querySelector('select[aria-label="R-07 状态"]');
+  await act(async () => { sel.value = "substitute"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(btn(c, "保存状态").disabled).toBe(true);   // 替代 / 不适用须写说明
+  const note = c.querySelector('input[aria-label="R-07 说明"]');
+  await act(async () => { setter.call(note, "以制度汇编第三章替代"); note.dispatchEvent(new Event("input", { bubbles: true })); });
+  await click(btn(c, "保存状态"));
+  await act(async () => { sel.value = "stored"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(btn(c, "保存状态").disabled).toBe(true);   // 已入库须给资料编号
+  const ev = c.querySelector('input[aria-label="R-07 资料编号"]');
+  await act(async () => { setter.call(ev, "D-03"); ev.dispatchEvent(new Event("input", { bubbles: true })); });
+  await click(btn(c, "保存状态"));
+  const due = c.querySelector('input[aria-label="R-07 承诺提供日期"]');
+  await act(async () => { setter.call(due, "2027-01-12"); due.dispatchEvent(new Event("input", { bubbles: true })); });
+  await click(btn(c, "登记日期"));
+  await click(btn(c, "清除日期"));
+  expect(calls).toEqual([
+    ["mark", "BANK-A", "R-07", { status: "substitute", note: "以制度汇编第三章替代", evidence_code: "" }],
+    ["mark", "BANK-A", "R-07", { status: "stored", note: "以制度汇编第三章替代", evidence_code: "D-03" }],
+    ["due", "BANK-A", "R-07", "2027-01-12"],
+    ["due", "BANK-A", "R-07", null],
+  ]);
+});

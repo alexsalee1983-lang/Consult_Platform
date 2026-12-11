@@ -167,7 +167,9 @@ test("#1232 现场（54 v4）：总览 ｜ 访谈记录 ｜ 观察 ｜ 驻场日
   let notes = c.querySelector('[aria-label="访谈纪要与现场观察"]').textContent;
   expect(notes).toContain("访谈 · 科技部");
   expect(notes).not.toContain("机房巡查");
+  expect(c.querySelector('[aria-label="在线记录本场"]')).toBeTruthy();   // 第三批：在线记录本场只在访谈记录页签
   await click(tab(c, "观察"));
+  expect(c.querySelector('[aria-label="在线记录本场"]')).toBeNull();
   notes = c.querySelector('[aria-label="访谈纪要与现场观察"]').textContent;
   expect(notes).toContain("机房巡查");
   expect(notes).not.toContain("SMP-01");

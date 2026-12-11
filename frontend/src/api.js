@@ -203,6 +203,12 @@ export const api = {
   meetingOfflineApply: (code, mid, decisions) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline/apply`,
     { method: "POST", body: JSON.stringify({ decisions }) }),
   // 六期 A130：驻场日报（day 为 YYYY-MM-DD，空为今天）
+  // 六期 #1232 第三批（收口 #1204 A109/C11）：现场 › 访谈记录 在线记录本场——提纲、记录锁（取锁兼心跳）、打码检查、结束本场
+  onsiteView: (code, role) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite?role=${encodeURIComponent(role)}`),
+  onsiteLock: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/lock`, { method: "POST", body: JSON.stringify(body) }),
+  onsiteUnlock: (code, role, day) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/lock?role=${encodeURIComponent(role)}&day=${encodeURIComponent(day)}`, { method: "DELETE" }),
+  onsiteMask: (code, text) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/mask`, { method: "POST", body: JSON.stringify({ text }) }),
+  onsiteFinish: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/finish`, { method: "POST", body: JSON.stringify(body) }),
   onsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily${day ? `?day=${encodeURIComponent(day)}` : ""}`),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
@@ -362,6 +368,10 @@ export const api = {
     for (const f of files) fd.append("files", f);
     return request(`/api/projects/${encodeURIComponent(code)}/materials/intake`, { method: "POST", body: fd });
   },
+  markMaterial: (code, item, body) => request(`/api/projects/${encodeURIComponent(code)}/materials/${encodeURIComponent(item)}`,
+    { method: "PUT", body: JSON.stringify(body) }),
+  setMaterialDue: (code, item, due_on) => request(`/api/projects/${encodeURIComponent(code)}/materials/${encodeURIComponent(item)}/due`,
+    { method: "PUT", body: JSON.stringify({ due_on }) }),
   chaseMaterials: (code) => request(`/api/projects/${encodeURIComponent(code)}/materials/chase`, { method: "POST" }),
   sendMaterialChase: (code, id, body) => request(`/api/projects/${encodeURIComponent(code)}/materials/chases/${id}/send`,
     { method: "POST", body: JSON.stringify(body ? { body } : {}) }),

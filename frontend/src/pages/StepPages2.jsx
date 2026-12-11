@@ -12,6 +12,7 @@ import Evidence from "../components/Evidence.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import MaterialImport from "../components/MaterialImport.jsx";   // 六期 #1232 导入栏（收口 #1204 A108）
 import OnsiteDaily from "../components/OnsiteDaily.jsx";
+import OnsiteRecord from "../components/OnsiteRecord.jsx";   // 六期 #1232 第三批（收口 #1204 A109/C11）
 import { EmptyState, RelLink, StatusChip } from "../components/kit.jsx";
 import { MissingFacts } from "./FactsPage.jsx";   // 六期 #1186 事实清单标缺证的进回收
 import PostInterview from "../components/PostInterview.jsx";
@@ -272,7 +273,10 @@ export function OnsiteRunPage({ code }) {
       )}
       {(tab === "rec" || tab === "obs") && (strict
         ? <div className="pnl pad sub" role="note">严格档不录纪要与观察，现场记录在客户现场去标识后按摘要卡提交。</div>
-        : <Evidence code={p.code} strict={false} only="note" items={evs && (tab === "rec" ? recs : obs)} onChange={reload} />)}
+        : <>
+          {tab === "rec" && <OnsiteRecord code={p.code} onDone={reload} />}
+          <Evidence code={p.code} strict={false} only="note" items={evs && (tab === "rec" ? recs : obs)} onChange={reload} />
+        </>)}
       {tab === "daily" && <OnsiteDaily code={p.code} base={b} />}
     </>
   );
