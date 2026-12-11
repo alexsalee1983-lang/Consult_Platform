@@ -163,6 +163,14 @@ export const api = {
     { method: "PUT", body: JSON.stringify({ fields, checked }) }),
   recordAuthorization: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/intake/authorizations`,
     { method: "POST", body: JSON.stringify(body) }),
+  // 六期 #1232（收口 #1204 A104）：授权签回——上传签字页（Agent 核验，不过给原因）、登记承诺签回日期
+  uploadSignature: (code, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/intake/signature`, { method: "POST", body: fd });
+  },
+  setSignPromise: (code, due) => request(`/api/projects/${encodeURIComponent(code)}/intake/promise`,
+    { method: "PUT", body: JSON.stringify({ due }) }),
   // 五期 A72 需求页第 1 层（四期 A40 接口）：要点卡 → 澄清题；澄清清单 Word；导入会议纪要后台对题回填
   // 五期 A78：后端读库内已核对要点卡，不再随请求传卡
   // 六期 A128：会议四页签（会议模式 / 纪要 / 回收 / 意见），用 A103 客户会议回流接口
@@ -197,6 +205,12 @@ export const api = {
   meetingOfflineApply: (code, mid, decisions) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline/apply`,
     { method: "POST", body: JSON.stringify({ decisions }) }),
   // 六期 A130：驻场日报（day 为 YYYY-MM-DD，空为今天）
+  // 六期 #1232 第三批（收口 #1204 A109/C11）：现场 › 访谈记录 在线记录本场——提纲、记录锁（取锁兼心跳）、打码检查、结束本场
+  onsiteView: (code, role) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite?role=${encodeURIComponent(role)}`),
+  onsiteLock: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/lock`, { method: "POST", body: JSON.stringify(body) }),
+  onsiteUnlock: (code, role, day) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/lock?role=${encodeURIComponent(role)}&day=${encodeURIComponent(day)}`, { method: "DELETE" }),
+  onsiteMask: (code, text) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/mask`, { method: "POST", body: JSON.stringify({ text }) }),
+  onsiteFinish: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/finish`, { method: "POST", body: JSON.stringify(body) }),
   onsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily${day ? `?day=${encodeURIComponent(day)}` : ""}`),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
@@ -350,6 +364,19 @@ export const api = {
   // 六期 D10：对客文件统一工作台——外发登记、导入离线修改 / 客户批注（只出对照，不落库）、验收单与数据处置确认书导出
   // issue 1229：交付管理 › 交付件 › 资料台账（六期 A108 资料清单台账，只读）
   materials: (code) => request(`/api/projects/${encodeURIComponent(code)}/materials`),
+  // 六期 #1232（收口 #1204 A108）：回收 › 资料 导入回收（多份拖入）、排催收函、审过发接口人（平台不外发）
+  materialsIntake: (code, files) => {
+    const fd = new FormData();
+    for (const f of files) fd.append("files", f);
+    return request(`/api/projects/${encodeURIComponent(code)}/materials/intake`, { method: "POST", body: fd });
+  },
+  markMaterial: (code, item, body) => request(`/api/projects/${encodeURIComponent(code)}/materials/${encodeURIComponent(item)}`,
+    { method: "PUT", body: JSON.stringify(body) }),
+  setMaterialDue: (code, item, due_on) => request(`/api/projects/${encodeURIComponent(code)}/materials/${encodeURIComponent(item)}/due`,
+    { method: "PUT", body: JSON.stringify({ due_on }) }),
+  chaseMaterials: (code) => request(`/api/projects/${encodeURIComponent(code)}/materials/chase`, { method: "POST" }),
+  sendMaterialChase: (code, id, body) => request(`/api/projects/${encodeURIComponent(code)}/materials/chases/${id}/send`,
+    { method: "POST", body: JSON.stringify(body ? { body } : {}) }),
   clientFiles: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-files`),
   clientFileImport: (code, kind, file, { ref = "", base = "" } = {}) => {
     const fd = new FormData();
