@@ -1,5 +1,5 @@
 // 六期 A171 驾驶舱 ⑧ 交付管理（设计基线 54-v4 PMBLK54，负责人 12-08 定）：三页签摘要（计划与人日｜商务与付款｜风险与变更），
-// 只读、不放编辑控件；“维护 →”去交付管理对应页签（计划去计划与人日，商务和风险经变更登记）。与交付管理页四页签并存。
+// 只读、不放编辑控件；“维护 →”去交付管理对应页签（计划去计划与人日，商务和风险经变更登记）；风险页签另跳异常处理（issue 1229）。与交付管理页四页签并存。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { COCKPIT_TABS, maintainSeg, payments } from "../delivery.js";
@@ -24,7 +24,7 @@ export default function DeliveryBrief({ code }) {
   return (
     <section className="pnl pad" aria-label="交付管理摘要">
       <div className="sb"><span className="row"><b>⑧ 交付管理</b><span className="chip c-n">只读</span></span>
-        <RelLink to={`${base}/${maintainSeg(tab)}`}>维护</RelLink></div>
+        <span className="row">{tab === "risk" && <RelLink to={`${base}/exc`}>异常处理</RelLink>}<RelLink to={`${base}/${maintainSeg(tab)}`}>维护</RelLink></span></div>
       <div className="tabs" role="tablist">
         {COCKPIT_TABS.map(([k, n]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{n}</button>

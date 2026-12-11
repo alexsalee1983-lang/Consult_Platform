@@ -29,3 +29,14 @@ export function payments(intake) {
 
 // 驾驶舱“维护 →”去哪：计划去交付管理 › 计划与人日，商务与风险都经变更登记
 export const maintainSeg = (tab) => (tab === "plan" ? "plan" : "change");
+
+// issue 1229 异常处理“本项目当前异常”（54-v4 P.exc）：自动触发两类——客户签字 / 确认逾期（迟签）、Agent 不可用（网关健康检查 llm 为 down）。
+// 资料逾期属“在等谁”，不算异常；拒签待后端补关口客户确认结果后接入。
+export const agentDown = (health) => String(health?.checks?.llm || "").startsWith("down");
+export function currentExc(chase, health) {
+  const late = (chase?.items || []).filter((x) => x.overdue && (x.kind === "签字" || x.kind === "确认"))
+    .map((x) => ({ kind: "late", title: `迟签 · ${x.what}`, detail: [x.source, x.contact && `客户联系人 ${x.contact}`, x.due && `约定 ${x.due} 前签回`].filter(Boolean).join(" · ") }));
+  return agentDown(health)
+    ? [...late, { kind: "agent", title: "Agent 不可用", detail: "网关健康检查失败；工作台、确认卡、导出照常，Agent 项标“未检查”" }]
+    : late;
+}

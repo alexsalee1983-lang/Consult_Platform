@@ -254,3 +254,83 @@ test("D15 异常处理页顶三个发起按钮：暂停 / 中止定位到结项�
   await act(async () => { [...bar.querySelectorAll("button")].find((b) => b.textContent === "发起暂停 / 中止").click(); });
   expect(bar.textContent).toContain("只有本项目项目经理能发起暂停 / 中止");
 });
+
+test("issue 1229 异常处理：本项目当前异常（迟签自动触发、Agent 不可用）在上，五种规则收进说明", async () => {
+  base();
+  stub.pm = async () => ({ ...PM, chase: { contact: "赵工（虚拟）", counts: { total: 2, overdue: 1 }, items: [
+    { kind: "签字", what: "客户数据授权书签回", due: "2027-01-05", overdue: true, source: "授权台账", contact: "赵工（虚拟）" },
+    { kind: "资料", what: "资产清单", due: "2027-01-03", overdue: true, source: "启动会回流" }] } });
+  stub.health = async () => ({ status: "ok", checks: { llm: "down: HTTP 503" } });
+  const c = await MANAGE("/project/BANK-A/exc");
+  const cur = c.querySelector('[aria-label="本项目当前异常"]');
+  expect(cur.textContent).toContain("客户数据授权书签回");
+  expect(cur.textContent).toContain("迟签");
+  expect(cur.textContent).toContain("自动触发");
+  expect(cur.textContent).not.toContain("资产清单");        // 资料逾期在“在等谁”，不算异常
+  expect(cur.textContent).toContain("Agent 不可用");
+  const auto = c.querySelector('[aria-label="自动触发"]');
+  expect(auto.textContent).toContain("关口拒签 / 迟签");
+  expect(auto.textContent).toContain("迟签 1");
+  expect(auto.textContent).toContain("不可用");
+  expect(c.querySelector("details summary").textContent).toContain("五种情况的处理规则");
+  expect(c.textContent).not.toMatch(BANNED);
+});
+
+test("issue 1229 异常处理：没有异常时显示“当前无异常”", async () => {
+  base();
+  stub.health = async () => ({ status: "ok", checks: { llm: "ok" } });
+  const c = await MANAGE("/project/BANK-A/exc");
+  expect(c.querySelector('[aria-label="本项目当前异常"]').textContent).toContain("当前无异常");
+  expect(c.querySelector('[aria-label="自动触发"]').textContent).toContain("正常");
+});
+
+test("issue 1229 定制：默认值列、恢复默认（撤回留痕）、数据档位行、继承自", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, allowed_actions: ["manage"] });
+  stub.customizations = async () => ({ items: [
+    { id: 1, code: "C-1", kind_name: "访谈场次上限", text: "20 场", source_name: "合同", layer: "项目级", status: "active", reason: "按合同上限", decided_by: "经理甲" },
+    { id: 4, code: "C-4", kind_name: "一次性改写", text: "本章用客户叫法", source_name: "编辑器", status: "used", one_time: true }] });
+  const calls = [];
+  stub.withdrawCustomization = async (code, id) => { calls.push([code, id]); return {}; };
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=custom");
+  const t = c.querySelector('[aria-label="与默认不同的项"]');
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["项", "本项目", "默认", "谁改 · 理由", ""]);
+  expect(t.textContent).toContain("产品默认");
+  const btns = [...t.querySelectorAll("button")].filter((b) => b.textContent === "恢复默认");
+  expect(btns.length).toBe(1);                         // 一次性且已用过的不能恢复
+  await act(async () => btns[0].click());
+  expect(calls).toEqual([["BANK-A", 1]]);
+  expect(c.querySelector('[aria-label="数据档位"]').textContent).toContain("标准数据档");
+  const inh = c.querySelector('[aria-label="继承自"]');
+  expect(inh.textContent).toContain("公司模板");
+  expect(inh.textContent).toContain("产品级流程模板");
+  expect(c.textContent).not.toMatch(BANNED);
+});
+
+test("issue 1229 定制：只读成员不显示恢复默认", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, allowed_actions: [] });
+  stub.customizations = async () => ({ items: [
+    { id: 1, code: "C-1", kind_name: "访谈场次上限", text: "20 场", source_name: "合同", status: "active" }] });
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=custom");
+  expect(c.querySelector('[aria-label="与默认不同的项"]').textContent).toContain("20 场");
+  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "恢复默认")).toBe(false);
+});
+
+test("issue 1229 对外格式：交付语言有值，不再写“随后续工作项上线”", async () => {
+  base();
+  stub.clientTemplate = async () => ({ storage: true, template: null, strict: false, level: "内部资料", terms: null });
+  const c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=fmt");
+  const rows = [...c.querySelectorAll('[aria-label="对外格式"] tr')].map((r) => r.textContent);
+  expect(rows.some((r) => r.startsWith("交付语言中文"))).toBe(true);
+  expect(c.textContent).not.toContain("随后续工作项上线");
+});
+
+test("issue 1229 驾驶舱 ⑧ 风险与变更页签：维护去变更，另有异常处理链接到 exc", async () => {
+  base();
+  const c = await render(<DeliveryBrief code="BANK-A" />);
+  const s = c.querySelector('section[aria-label="交付管理摘要"]');
+  await act(async () => [...s.querySelectorAll('[role="tab"]')][2].click());
+  expect(s.querySelector('a[href="/project/BANK-A/change"]').textContent).toBe("→ 维护");
+  expect(s.querySelector('a[href="/project/BANK-A/exc"]').textContent).toBe("→ 异常处理");
+});
