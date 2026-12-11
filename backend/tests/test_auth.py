@@ -117,6 +117,11 @@ PROTECTED = [
     ("PATCH", "/api/projects/BANK-A/key-persons/1"),
     ("DELETE", "/api/projects/BANK-A/key-persons/1"),
     ("POST", "/api/projects/BANK-A/key-persons/1/leave"),
+    ("GET", "/api/projects/BANK-A/client-requests"),            # #1237 G2 客户要求与安全事件台账
+    ("POST", "/api/projects/BANK-A/client-requests"),
+    ("POST", "/api/projects/BANK-A/client-requests/1/done"),
+    ("POST", "/api/projects/BANK-A/tier"),
+    ("GET", "/api/projects/BANK-A/access-summary"),
     ("GET", "/api/projects/BANK-A/evidences"),
     ("GET", "/api/projects/BANK-A/evidences/I-01"),
     ("POST", "/api/projects/BANK-A/documents"),

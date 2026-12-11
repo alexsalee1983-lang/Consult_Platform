@@ -155,6 +155,8 @@ NAMES: dict[str, str] = {
     "project.create": "立项", "project.field_edit": "编辑项目字段", "project.key_person": "维护客户关键人", "project.delete": "删除项目", "project.deletion.cancel": "撤销删除申请",
     "project.deletion.view": "查看删除记录", "project.deletion.export": "导出删除记录", "project.deletion.certificate": "导出删除确认书",
     "project.deletion.confirm": "确认资料删除", "project.deletion.done": "资料删除完成", "project.deletion.request": "申请资料删除",
+    "project.client_request": "登记客户要求", "project.client_request.done": "落实客户要求",   # #1237 G2
+    "project.tier_change": "改为严格档", "project.access_summary": "导出访问记录摘要",
     "project.document": "项目资料", "project.document.local_only": "资料仅存本地", "project.early_start.approve": "批准提前开工",
     "project.depth.change": "变更咨询档位", "project.kb_tradeoff.decide": "知识取舍决定", "project.kb_tradeoff.note": "知识取舍补充意见",
     "project.evidence": "项目证据", "project.evidence.delete": "删除证据", "project.evidence.rename": "重命名证据",

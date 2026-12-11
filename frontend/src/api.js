@@ -293,6 +293,15 @@ export const api = {
   fieldMatrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/field-matrix`),
   patchProject: (code, changes) =>
     request(`/api/projects/${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  // #1237 G2：客户要求与安全事件台账、改严格档、访问记录摘要导出（只计数，不含原文）
+  clientRequests: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-requests`),
+  addClientRequest: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/client-requests`, { method: "POST", body: JSON.stringify(body) }),
+  doneClientRequest: (code, id, done_ref) => request(`/api/projects/${encodeURIComponent(code)}/client-requests/${id}/done`,
+    { method: "POST", body: JSON.stringify({ done_ref }) }),
+  toStrict: (code, ref) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tier`, { method: "POST", body: JSON.stringify({ tier: "strict", ref }) }),
+  accessSummaryCsv: (code) => download(`/api/projects/${encodeURIComponent(code)}/access-summary?format=csv`),
   // 六期 A167：客户关键人；签回过的人不删不改名只标离任 / 换人，授权书签字人姓名只经变更登记改
   keyPersons: (code) => request(`/api/projects/${encodeURIComponent(code)}/key-persons`),
   addKeyPerson: (code, body) =>
