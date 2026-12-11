@@ -1,7 +1,7 @@
 // 六期 A171 项目栏“项目管理”两页（设计基线 design/screens/54-全平台规划设计演示-v4.html，负责人 12-08 定）：
 // 交付管理 = 一页四页签（交付件 / 计划与人日 / 变更 / 异常处理），页签在面包屑下，路径末段定页签（docs / plan / change / exc）；
 // 交付设置 = 团队与转交（主数据唯一维护处）/ 定制（只显示与默认不同的项）/ 对外格式，?tab= 定页签。
-// 各页签复用已有面板：交付件 = 输出包总表，计划与变更 = 项目管理横线（PmLine 分两半），异常处理 = 暂停 / 中止 / 提前结项（验收保留期在 结项汇报 › 收尾，A127）。
+// 各页签复用已有面板：交付件 = 交付件总表 + 资料台账（issue 1229），计划与变更 = 项目管理横线（PmLine 分两半），异常处理 = 暂停 / 中止 / 提前结项（验收保留期在 结项汇报 › 收尾，A127）。
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
@@ -17,7 +17,8 @@ import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import PmLine from "../components/PmLine.jsx";
 import ScopeAsks from "../components/ScopeAsks.jsx";
 import DepthChange from "../components/DepthChange.jsx";
-import { agentDown, currentExc, custDiff, custPending, MANAGE_TABS, manageTab, SETTING_TABS, settingTab } from "../delivery.js";
+import { MaterialLedger } from "../components/DocsBoard.jsx";
+import { agentDown, currentExc, custDiff, custPending, DOC_TABS, docTab, MANAGE_TABS, manageTab, SETTING_TABS, settingTab } from "../delivery.js";
 import { head, OutputPage, useProject } from "./ProjectPages.jsx";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
@@ -110,6 +111,8 @@ function ExcActions({ code, onDispute }) {
 export function DeliveryManagePage({ code }) {
   const { pathname } = useLocation();
   const tab = manageTab(pathname);
+  const [params] = useSearchParams();
+  const dc = docTab(params.get("dc"));   // issue 1229：交付件 › 交付件总表 / 资料台账
   const { p, error, load } = useProject(code);
   const [dispute, setDispute] = useState(0);   // D15：页顶“记录结论异议”展开下面的表单
   return (
@@ -119,7 +122,12 @@ export function DeliveryManagePage({ code }) {
       {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
           {head(p, tab === "change" ? "变更登记册" : TITLE[tab])}
-          {tab === "docs" && <OutputPage code={code} bare />}
+          {tab === "docs" && (
+            <>
+              <Tabs label="交付件页签" items={DOC_TABS} on={dc} to={(k) => `${base(code)}/docs?dc=${k}`} />
+              {dc === "ledger" ? <MaterialLedger code={code} /> : <OutputPage code={code} bare />}
+            </>
+          )}
           {tab === "plan" && <PmLine code={code} part="plan" />}
           {tab === "change" && <><DepthChange code={code} onChange={load} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
           {tab === "exc" && (

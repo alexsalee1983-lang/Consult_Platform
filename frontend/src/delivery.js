@@ -40,3 +40,29 @@ export function currentExc(chase, health) {
     ? [...late, { kind: "agent", title: "Agent 不可用", detail: "网关健康检查失败；工作台、确认卡、导出照常，Agent 项标“未检查”" }]
     : late;
 }
+
+// issue 1229 交付件总表（54-v4 P.docs）：状态四种——起草中、内部评审、客户确认中、定稿（另有“未开始”）。
+// 需客户确认的交付件签署后、客户确认凭证未登记前算“客户确认中”；客户版取已登记的客户确认（份数与最近日期）。
+export const DOC_TABS = [["list", "交付件总表"], ["ledger", "资料台账"]];
+export const docTab = (t) => (DOC_TABS.some(([k]) => k === t) ? t : "list");
+const FMT = { docx: "Word", pptx: "PPT", xlsx: "Excel", platform: "平台内" };
+export const docKind = (components = []) => [...new Set(components.map((x) => FMT[x.format] || x.format).filter(Boolean))].join(" · ") || "—";
+export function docRow(d, ack) {
+  const need = !!ack?.applies;
+  const acks = ack?.acks || [];
+  const last = acks.map((x) => x.confirmed_on).sort().pop();
+  const internal = d.revision ? `v${d.revision}` : "—";
+  const client = !need ? "—（内部）" : last ? `已确认 · ${last}` : "未发";
+  if (d.status === "signed" && need && !ack.confirmed) return { state: "客户确认中", cls: "c-a", internal, client, next: "登记客户确认凭证" };
+  if (d.status === "signed") return { state: "定稿", cls: "c-g", internal, client, next: "—" };
+  if (d.status === "review") return { state: "内部评审", cls: "c-c", internal, client, next: "过质量门禁后签署" };
+  if (d.status === "drafting") return { state: "起草中", cls: "c-c", internal, client, next: "写完提交内部评审" };
+  return { state: "未开始", cls: "c-n", internal, client, next: "待前序交付件定稿后起草" };
+}
+// 对外文件（外发登记）：每类取最近一次导出的版本与日期
+export function outFiles(ledger) {
+  const last = {};
+  for (const x of ledger?.exports || []) if (!last[x.kind] || x.at > last[x.kind].at) last[x.kind] = x;
+  return (ledger?.kinds || []).map((k) => ({ kind: k.kind, name: k.name, type: FMT[k.format] || k.format,
+    client: last[k.kind] ? `v${last[k.kind].version} · ${last[k.kind].at.slice(0, 10)}` : "未导出", exported: !!last[k.kind] }));
+}

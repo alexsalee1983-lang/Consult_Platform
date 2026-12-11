@@ -73,7 +73,7 @@ test("交付管理 › 变更：变更单与问题风险；› 交付件：交�
   expect(c.querySelector("[aria-label='关口预测时间线']")).toBeNull();
   act(() => root.unmount()); el.remove();
   c = await MANAGE("/project/BANK-A/docs");
-  expect(c.querySelector('section[aria-label="交付件"] a[href="/project/BANK-A/deliverables/D1"]')).toBeTruthy();
+  expect(c.querySelector('table[aria-label="交付件总表"] a[href="/project/BANK-A/deliverables/D1"]')).toBeTruthy();
   expect(c.textContent).not.toMatch(/D1～D8/);
 });
 
@@ -333,4 +333,59 @@ test("issue 1229 驾驶舱 ⑧ 风险与变更页签：维护去变更，另有�
   await act(async () => [...s.querySelectorAll('[role="tab"]')][2].click());
   expect(s.querySelector('a[href="/project/BANK-A/change"]').textContent).toBe("→ 维护");
   expect(s.querySelector('a[href="/project/BANK-A/exc"]').textContent).toBe("→ 异常处理");
+});
+
+test("issue 1229 交付件：总表五列（类型 / 四态 / 内部版 / 客户版 / 下一步）+ 对外文件，旧按阶段列表下线，阶段包导出保留", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, deliverables: [{ code: "D1", title: "现状差距分析", status: "signed", revision: 4 },
+    { code: "D2", title: "调研事实清单", status: "review", revision: 2 }] });
+  stub.outputs = async () => ({ stages: [{ stage: "调研", deliverables: [{ code: "D1", components: [{ id: "a", name: "报告", format: "docx", default: true }] }] }], closeout: [] });
+  stub.clientAcks = async (code, d) => (d === "D1" ? { applies: true, confirmed: false, acks: [] } : { applies: false, acks: [] });
+  stub.clientFiles = async () => ({ kinds: [{ kind: "weekly", name: "周报", format: "docx" }], exports: [{ kind: "weekly", version: 2, at: "2027-01-10T08:00:00" }] });
+  const c = await MANAGE("/project/BANK-A/docs");
+  const sub = c.querySelector('nav[aria-label="交付件页签"]');
+  expect([...sub.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.textContent])).toEqual([
+    ["/project/BANK-A/docs?dc=list", "交付件总表"], ["/project/BANK-A/docs?dc=ledger", "资料台账"]]);
+  const t = c.querySelector('table[aria-label="交付件总表"]');
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["交付件", "类型", "状态", "内部版", "客户版", "下一步"]);
+  const rows = [...t.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((x) => x.textContent));
+  expect(rows).toEqual([["现状差距分析", "Word", "客户确认中", "v4", "未发", "登记客户确认凭证"],
+    ["调研事实清单", "—", "内部评审", "v2", "—（内部）", "过质量门禁后签署"]]);
+  const o = c.querySelector('table[aria-label="对外文件"]');
+  expect(o.textContent).toContain("周报");
+  expect(o.textContent).toContain("v2 · 2027-01-10");
+  expect(c.querySelector('section[aria-label="交付件"]')).toBeNull();
+  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "导出阶段包 · 调研")).toBe(true);
+  expect(c.textContent).not.toMatch(/D[1-8](?![0-9])/);
+});
+
+test("issue 1229 交付件 › 资料台账：只查不干活，清单项 / 提供人 / 状态 / 文件，逾期标出，关联页可跳", async () => {
+  base();
+  stub.materials = async () => ({ items: [
+    { code: "R-07", name: "数据安全管理制度", provider: "风险部", status: "stored", status_name: "已入库", evidence_code: "E-3", note: "", overdue: false, due_on: "" },
+    { code: "R-15", name: "第三方共享协议清单", provider: "风险部", status: "missing", status_name: "未提供", evidence_code: "", note: "", overdue: true, due_on: "2027-01-05" }],
+    counts: {}, refusal: "" });
+  const c = await MANAGE("/project/BANK-A/docs?dc=ledger");
+  expect(c.querySelector('nav[aria-label="交付件页签"] a.on').textContent).toBe("资料台账");
+  const t = c.querySelector('table[aria-label="资料台账"]');
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["清单项", "提供人", "状态", "文件"]);
+  expect(t.textContent).toContain("R-07 数据安全管理制度");
+  expect(t.textContent).toContain("E-3");
+  expect(t.textContent).toContain("逾期 · 约定 2027-01-05");
+  expect(c.querySelector('table[aria-label="交付件总表"]')).toBeNull();
+  const hrefs = [...c.querySelectorAll('[aria-label="相关"] a')].map((a) => a.getAttribute("href"));
+  expect(hrefs).toEqual(["/project/BANK-A/n2-back", "/project/BANK-A/p0-contract", "/project/BANK-A/n1-meet",
+    "/project/BANK-A/settings?tab=team", "/project/BANK-A/settings?tab=custom"]);
+});
+
+test("issue 1229 资料台账取数失败给重试", async () => {
+  base();
+  let n = 0;
+  stub.materials = async () => { n += 1; throw new Error("HTTP 500"); };
+  const c = await MANAGE("/project/BANK-A/docs?dc=ledger");
+  const fail = c.querySelector('[role="alert"]');
+  expect(fail.textContent).toContain("资料台账");
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "重试").click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(n).toBe(2);
 });
