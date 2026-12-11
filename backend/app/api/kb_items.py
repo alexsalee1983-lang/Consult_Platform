@@ -482,6 +482,15 @@ def samples(batch: str = Query("", max_length=64), db: Session = Depends(get_db)
     return {**autopublish.sample_stats(db), "agent": autopublish.sample_stats(db, autopublish.AGENT), "items": [_version_out(db, v, user) for v in rows]}
 
 
+@router.get("/ingest/exceptions")
+def ingest_exceptions(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """例外清单（#1222）：入库流水线唯一的人工入口，限知识专家、知识管理员。"""
+    from ..kb import ingest_run
+
+    _knowledge_only(db, user)
+    return {"items": ingest_run.exceptions(db)}
+
+
 @router.post("/versions/{version_id}/sample", response_model=VersionOut)
 def sample(version_id: int, body: SampleIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
     try:

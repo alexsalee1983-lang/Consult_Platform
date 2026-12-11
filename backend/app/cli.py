@@ -399,6 +399,70 @@ def kb_candidate_promote(args: argparse.Namespace) -> int:
     return 0
 
 
+def kb_ingest_run(args: argparse.Namespace) -> int:
+    """知识入库流水线（#1222）：一次跑完核对、切条核验发布、回归评测（退化整批撤回）、排 Agent 抽检。
+    退出码 0 发布或无新资料 / 1 出错 / 2 整批拒收 / 3 评测退化整批撤回。"""
+    from pathlib import Path
+
+    from .kb import ingest_run
+    with SessionLocal() as db:
+        user = _knowledge_user(db, args.as_user)
+        if user is None:
+            return 1
+        if args.all:
+            from .core.config import get_settings
+            if not get_settings().kb_ingest_dir:
+                print("没有配置 KB_INGEST_DIR", file=sys.stderr)
+                return 1
+            dirs = ingest_run.pending_dirs(db)
+        else:
+            dirs = [Path(args.batch)]
+        if not args.all and not dirs[0].is_dir():
+            print("回传批次目录不存在", file=sys.stderr)
+            return 1
+        questions = None if args.no_eval else (Path(args.questions) if args.questions else ingest_run.questions_path())
+        code = 0
+        for d in dirs:
+            r = ingest_run.run(db, user, d, questions=questions)
+            acc = "" if r.accuracy is None else f"，回归评测 {r.accuracy:.1%}" + (
+                "" if r.previous is None else f"（上一批 {r.previous:.1%}）")
+            print(f"批次 {r.batch or '-'}：{r.status}，发布 {r.published}、转人工 {r.manual}、无变化 {r.unchanged}、"
+                  f"排抽检 {r.sampled}{acc}" + (f"；{r.reason}" if r.reason else ""))
+            for p in r.problems:
+                print("  " + p, file=sys.stderr)
+            code = max(code, r.exit_code)
+        if args.all and not dirs:
+            print("没有新的回传批次")
+    return code
+
+
+def kb_batch_rollback(args: argparse.Namespace) -> int:
+    """手工整批撤回一个入库批次（#1222）：本批平台核验发布的版本退回人工审核，之前的现行版本恢复。限知识管理员。"""
+    from .core.permissions import KNOWLEDGE_ADMIN, roles_of
+    from .kb import ingest_run
+    with SessionLocal() as db:
+        user = _knowledge_user(db, args.as_user)
+        if user is None:
+            return 1
+        if KNOWLEDGE_ADMIN not in roles_of(db, user.id):
+            print("只有知识管理员能整批撤回", file=sys.stderr)
+            return 1
+        n = ingest_run.rollback(db, args.batch, user.username, "manual")
+    print(f"批次 {ingest_run.batch_id(args.batch)}：撤回 {n} 个版本，已进例外清单")
+    return 0
+
+
+def kb_ingest_exceptions(args: argparse.Namespace) -> int:  # noqa: ARG001
+    """例外清单（#1222）：入库流水线唯一的人工入口。"""
+    from .kb import ingest_run
+    with SessionLocal() as db:
+        rows = ingest_run.exceptions(db)
+    for r in rows:
+        print(f"{r['label']}	{r.get('doc_id', '')}	{('v' + str(r['version'])) if 'version' in r else ''}	{r['batch']}")
+    print(f"共 {len(rows)} 项")
+    return 0
+
+
 def kb_grade_scan(args: argparse.Namespace) -> int:
     """条目分级（四期 B43，worker 每天自动执行）：按使用信号把条目在候选、可用、推荐之间升降，候选仍有负面信号的标待复查。"""
     from .kb import grade
@@ -1951,6 +2015,20 @@ def main(argv: list[str] | None = None) -> int:
                          help="候选影子期晋级：满 KB_CANDIDATE_DAYS 天且抽检没判不通过的候选转为已发布，抽检不通过的退回人工（worker 每天自动执行）")
     kcp.add_argument("--dry-run", action="store_true", help="只列出会晋级、退回的候选，不改动")
     kcp.set_defaults(func=kb_candidate_promote)
+    kir = sub.add_parser("kb-ingest-run",
+                         help="知识入库流水线（#1222）：核对回传批次→切条核验直接发布→回归评测（退化整批撤回）→排 Agent 抽检")
+    kir.add_argument("batch", nargs="?", default="", help="回传批次目录（manifest.json + 文件）")
+    kir.add_argument("--all", action="store_true", help="处理 KB_INGEST_DIR 下所有没处理过的批次（worker 每日同口径）")
+    kir.add_argument("--as", dest="as_user", required=True, help="执行人（知识专家或知识管理员）")
+    kir.add_argument("--questions", default="", help="回归题集（默认 KB_INGEST_EVAL_QUESTIONS，其次回归评测门题集）")
+    kir.add_argument("--no-eval", action="store_true", help="不跑回归评测（只用于迁移、排障）")
+    kir.set_defaults(func=kb_ingest_run)
+    kbr = sub.add_parser("kb-batch-rollback", help="整批撤回一个入库批次（#1222），限知识管理员")
+    kbr.add_argument("batch", help="批次号（G- 开头，或清单哈希前缀）")
+    kbr.add_argument("--as", dest="as_user", required=True, help="知识管理员")
+    kbr.set_defaults(func=kb_batch_rollback)
+    kex = sub.add_parser("kb-ingest-exceptions", help="例外清单（#1222）：核验失败、Agent 拿不准、整批 / 单条撤回、整批拒收")
+    kex.set_defaults(func=kb_ingest_exceptions)
     kgs = sub.add_parser("kb-grade-scan", help="条目分级（四期 B43）：按引用、采纳率和三键反馈在候选、可用、推荐之间升降（worker 每天自动执行）")
     kgs.add_argument("--dry-run", action="store_true", help="只列出会升降的条目，不改动")
     kgs.set_defaults(func=kb_grade_scan)
