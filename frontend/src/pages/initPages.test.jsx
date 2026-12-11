@@ -15,6 +15,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "pm1", displayName: "林舟", roles: ["consultant"] }, logout: async () => {} }),
 }));
 const { ApiError } = await import("../api.js");
+const { LOADING_TEXT } = await import("../components/common.jsx");
 const { ContractPage, TeamPage, PrecheckPage, SIGN_CHAIN } = await import("./InitPages.jsx");
 const { default: Overview } = await import("./Overview.jsx");
 const { InputPage } = await import("./ProjectPages.jsx");
@@ -142,6 +143,30 @@ test("立项 › 合同：要点卡与范围怎么改，链到计划与人日、
   const scope = c.querySelector('[aria-label="范围怎么改"]');
   expect(scope.querySelector('a[href="/project/BANK-A/plan"]')).toBeTruthy();
   expect(scope.querySelector('a[href="/project/BANK-A/change"]')).toBeTruthy();
+});
+
+// #1200（#1092 走查 #11～#13）：立项三页加载与失败三态
+test("立项 › 团队：成员、接口人请求中显示加载，不是空白表格", async () => {
+  stub.project = async () => PROJECT;
+  const c = await render(<TeamPage code="BANK-A" />);
+  expect(c.querySelector('[aria-label="我方团队"]').textContent).toContain(LOADING_TEXT);
+  expect(c.querySelector('[aria-label="客户接口人"]').textContent).toContain(LOADING_TEXT);
+});
+
+test("立项 › 合同：要点卡请求中显示加载；项目画像取数失败明示并给重试，不整块消失", async () => {
+  stub.project = async () => PROJECT;
+  stub.projectProfile = async () => { throw new ApiError(500, "boom"); };
+  const c = await render(<ContractPage code="BANK-A" />);
+  expect(c.textContent).toContain(`合同要点${LOADING_TEXT}`);
+  expect(c.textContent).toContain("项目画像：这部分没取到");
+  expect(btn(c, "重试")).toBeTruthy();
+});
+
+test("立项 › 预检：请求中用公共加载提示", async () => {
+  stub.project = async () => PROJECT;
+  const c = await render(<PrecheckPage code="BANK-A" />);
+  expect(c.textContent).toContain(`知识预检${LOADING_TEXT}`);
+  expect(c.textContent).not.toContain("读取知识预检…");
 });
 
 test("现场访谈 › 准备 第 1 层只看合同摘要，维护链到 立项 › 合同", async () => {
