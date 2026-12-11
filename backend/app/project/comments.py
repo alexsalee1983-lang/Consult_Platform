@@ -5,7 +5,7 @@
   的“退回修改”意见）、client 客户批注（A42 导入或 A26 录入的客户意见卡）。
 - 挂到段落：章节取问题“位置”指向的章（review_issues.sections_of）或卡上的章；段落按正文空行切分，依次看
   引号里的原文片段、“第 N 段”、与各段的字面重合度，定不下来的挂在章上（para 为空），全文意见两者都空。
-- 逐条处理：采纳 / 不采纳（不采纳必须写理由，理由先过机密级检测）。客户意见卡直接按原卡处理
+- 逐条处理：采纳 / 不采纳（不采纳必须写理由，理由先过机密级检测）；客户批注另可部分采纳（六期 issue 1231，选 C，须写采纳哪部分）。客户意见卡直接按原卡处理
   （confirmations.resolve，选 A 采纳 / B 不采纳，之后照常走 A26 自动修订）；评审意见和专家驳回的处理结果
   记成一张已处理的“意见处理”卡（kind=PROCESS_KIND，subject=comment:<意见键>，同一条只能处理一次）。
 - 处理结果进 F4 特征（revision_features.record_comment：source=comment，kind=来源_adopt / 来源_decline，
@@ -34,7 +34,7 @@ SOURCE_NAMES = {"review": "异构评审", "expert": "专家驳回", "client": "�
 OFFLINE_KIND = "离线删引用"          # C11：Word 回传删掉的事实引用转批注（app/project/word_return.py 生成），不在 KINDS 里
 OFFLINE_SUBJECT = "offline-refs:"    # 卡的 subject：offline-refs:<空格分隔的引用编号>
 OFFLINE_OPTIONS = [{"key": "A", "text": "按离线稿删去这些引用"}, {"key": "B", "text": "不采纳，保留引用"}]
-ADOPT, DECLINE = "adopt", "decline"
+ADOPT, DECLINE, PARTIAL = "adopt", "decline", "partial"   # partial：六期 issue 1231 只给客户批注
 MAX_REASON = 500
 SUBJECT = "comment:"                 # 意见处理卡的 subject：comment:<意见键>
 _KEY = re.compile(r"^(R\d+-\d+|S\d+|C\d+|A\d+|W\d+)$")
@@ -102,8 +102,8 @@ def _processed(db: Session, p: Project, d: Deliverable) -> dict[str, Confirmatio
 
 def _apply(item: Item, c: Confirmation | None) -> None:
     if c is not None and c.status == "resolved":
-        item.status = "declined" if c.choice == "B" else "adopted"
-        item.reason = c.resolution if c.choice == "B" else ""
+        item.status = {"B": "declined", confirmations.FEEDBACK_PARTIAL: "partial"}.get(c.choice or "", "adopted")
+        item.reason = c.resolution if item.status != "adopted" else ""
 
 
 def collect(db: Session, p: Project, d: Deliverable) -> list[Item]:
@@ -223,10 +223,12 @@ def dispose(db: Session, user: User, p: Project, d: Deliverable, key: str, decis
     reason = (reason or "").strip()
     if not _KEY.match(key or ""):
         raise CommentError(404, "意见不存在")
-    if decision not in (ADOPT, DECLINE):
-        raise CommentError(422, "处理结果只能是采纳或不采纳")
+    if decision not in (ADOPT, DECLINE, PARTIAL):
+        raise CommentError(422, "处理结果只能是采纳、部分采纳或不采纳")
     if decision == DECLINE and not reason:
         raise CommentError(422, "不采纳请写明理由")
+    if decision == PARTIAL and not reason:
+        raise CommentError(422, "部分采纳请写明采纳哪部分、怎么改")
     if len(reason) > MAX_REASON:
         raise CommentError(422, f"理由不超过 {MAX_REASON} 字")
     item = next((i for i in collect(db, p, d) if i.key == key), None)
@@ -234,6 +236,8 @@ def dispose(db: Session, user: User, p: Project, d: Deliverable, key: str, decis
         raise CommentError(404, "意见不存在")
     if item.status != "open":
         raise CommentError(409, "这条意见已经处理过了")
+    if decision == PARTIAL and item.source != "client":
+        raise CommentError(422, "部分采纳只用于客户批注；其他意见请选采纳或不采纳")
     if reason:
         g = guard.check(reason)
         if g.blocked:
@@ -241,12 +245,14 @@ def dispose(db: Session, user: User, p: Project, d: Deliverable, key: str, decis
                          deliverable=d.code, key=key, categories=sorted({f.kind for f in g.findings}))
             db.commit()
             raise CommentError(422, g.summary() + "，理由没有保存")
-    choice = "A" if decision == ADOPT else "B"
+    choice = {ADOPT: "A", DECLINE: "B", PARTIAL: confirmations.FEEDBACK_PARTIAL}[decision]
     if item.source in ("client", "chat", "offline"):
         card = db.get(Confirmation, int(key[1:]))
         assert card is not None              # collect() 刚从库里读到
         if item.source == "offline" and decision == ADOPT:
             _drop_refs(db, user, p, d, card)
+        if choice not in {o.get("key") for o in (card.options or [])}:   # 1231 之前导入的客户意见卡只有 A / B
+            card.options = confirmations.FEEDBACK_OPTIONS
         try:
             confirmations.resolve(db, user, card, choice, reason)
         except confirmations.ConfirmationError as e:
@@ -263,6 +269,6 @@ def dispose(db: Session, user: User, p: Project, d: Deliverable, key: str, decis
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, deliverable=d.code,
                  key=key, source=item.source, decision=decision, reason_length=len(reason))
     db.commit()
-    item.status, item.reason = ("declined", reason) if decision == DECLINE else ("adopted", "")
+    item.status, item.reason = {DECLINE: ("declined", reason), PARTIAL: ("partial", reason)}.get(decision, ("adopted", ""))
     paras = {s.seq: paragraphs(v.body if (v := deliverables.get_version(s)) else "") for s in d.sections}
     return out(item, paras)

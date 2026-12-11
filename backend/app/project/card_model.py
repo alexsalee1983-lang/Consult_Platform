@@ -53,7 +53,7 @@ def needs_reason(c: Confirmation, choice: str) -> bool:
     if not choice:
         return False
     text = next((o.get("text") or "" for o in (c.options or []) if o.get("key") == choice), "")
-    return (bool(c.recommendation) and choice != c.recommendation) or text.startswith("不采纳")
+    return (bool(c.recommendation) and choice != c.recommendation) or text.startswith(("不采纳", "部分采纳"))
 
 
 DEFAULT_MARK = "按默认写法"          # A54：一键“全部按推荐处理”的卡，resolution 以此开头
