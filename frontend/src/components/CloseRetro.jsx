@@ -73,7 +73,7 @@ function RevisitRadar({ rec }) {
       <b>客户回访 5 维</b>
       {rec ? (
         <>
-          <div className="row" style={{ justifyContent: "center" }}>
+          <div className="row jcc">
             <Radar label="客户回访雷达" size={190} pad={34}
               items={REVISIT_AXES.map((axis, i) => ({ axis, score: rec.radar[i], light: light(rec.radar[i]) }))} />
           </div>
@@ -142,7 +142,7 @@ export default function CloseRetro({ code, summary, revisit, onDone }) {
   const rec = revisit?.record;
   return (
     <>
-      <div className="row g14 mb12" style={{ alignItems: "stretch" }}>
+      <div className="row g14 mb12 ais">
         <MandayChart md={summary?.mandays} />
         <RevisitRadar rec={rec} />
       </div>

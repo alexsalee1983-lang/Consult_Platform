@@ -106,7 +106,7 @@ function Acceptance({ code, items, unchecked, canTick, onDone }) {
 
   return (
     <div className="sub" aria-label="合同验收标准逐条对照">
-      <b style={{ color: unchecked ? "var(--amber)" : "var(--ok)" }}>合同验收标准逐条对照 · 未勾 {unchecked}</b>
+      <b className={unchecked ? "tx-amber" : "tx-ok"}>合同验收标准逐条对照 · 未勾 {unchecked}</b>
       <ul className="lst">{items.map((i) => (
         <li key={i.key}>
           <label><input type="checkbox" checked={i.checked} disabled={busy || !canTick}
@@ -245,7 +245,7 @@ export default function Closeout({ p, onChange, tab }) {
           <h3 className="doc-h3">验收对照</h3>
           {rows.map(([label, items]) => (
             <div key={label} className="sub">
-              <b style={{ color: items.length ? "var(--amber)" : "var(--ok)" }}>{label} {items.length}</b>
+              <b className={items.length ? "tx-amber" : "tx-ok"}>{label} {items.length}</b>
               {items.length > 0 && <ul className="lst">{items.map((t) => <li key={t}>{t}</li>)}</ul>}
             </div>
           ))}
