@@ -40,6 +40,7 @@ from .api import doc_templates as doc_templates_api   # 六期 A168 公司模板
 from .api import comments as comments_api   # 五期 A22
 from .api import disposal as disposal_api   # 六期 A120
 from .api import client_files as client_files_api   # 六期 D10
+from .api import practice as practice_api   # 六期 #1251 练习项目
 from .core import audit as core_audit
 from .core.auth import authenticate
 from .core.bootstrap import check_db_accounts, check_settings, encrypt_plaintext_rows, ensure_initial_users, ensure_test_memberships
@@ -161,3 +162,4 @@ app.include_router(doc_templates_api.router)
 app.include_router(comments_api.router)
 app.include_router(disposal_api.router)
 app.include_router(client_files_api.router)
+app.include_router(practice_api.router)

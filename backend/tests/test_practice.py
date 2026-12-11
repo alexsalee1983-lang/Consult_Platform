@@ -1,0 +1,91 @@
+"""六期 #1251 练习项目：每人一份虚拟 BANK-A 副本，预置到中期汇报前，可重置，不计入组合、团队负载、指标，不进项目卡片列表。"""
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+
+from app.core.db import SessionLocal
+from app.main import app
+from app.models import AuditLog, Confirmation, Project, User
+from app.project import configs, practice
+from app.services import indicators
+
+from .conftest import create_user, logged_in_client
+
+LEAD = ("consultant", "project_lead")
+
+
+def _uid(name: str) -> int:
+    with SessionLocal() as db:
+        return db.scalar(select(User.id).where(User.username == name))
+
+
+def test_reset_creates_preset_copy_and_lists_8_steps():
+    u = create_user(LEAD)
+    code = f"PRACTICE-{_uid(u[0])}"
+    with logged_in_client(app, u) as c:
+        r = c.get("/api/practice")
+        assert r.status_code == 200 and r.json()["code"] is None
+        assert [s["name"] for s in r.json()["steps"]] == ["看主页", "改访谈提纲", "导入现场观察表", "定案访谈后待确认",
+                                                          "合并客户批注", "处理一次关口迟签", "导出看自动检查", "写复盘"]
+        r = c.post("/api/practice/reset")
+        assert r.status_code == 200 and r.json()["code"] == code
+        d = c.get(f"/api/projects/{code}").json()
+        assert d["phase_name"] == "分析" and d["week"] == 7 and d["tier"] == "standard"
+        st = {x["code"]: x["status"] for x in d["deliverables"]}
+        assert (st["D1"], st["D2"], st["D3"], st["D4"]) == ("signed", "signed", "review", "drafting")
+        assert d["open_confirmations"] == 3
+        assert code not in [p["code"] for p in c.get("/api/projects").json()]   # 不进项目卡片列表，只在练习块进入
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        assert p.flowback_allowed is False                                          # 不回流知识中心
+        assert db.scalar(select(AuditLog.id).where(AuditLog.action == "project.practice_reset",
+                                                   AuditLog.project_code == code)) is not None
+
+
+def test_reset_wipes_changes_and_keeps_code():
+    u = create_user(("consultant",))
+    with logged_in_client(app, u) as c:
+        code = c.post("/api/practice/reset").json()["code"]
+        cid = c.get(f"/api/projects/{code}/confirmations?status=open").json()[0]["id"]
+        with SessionLocal() as db:
+            db.get(Confirmation, cid).status = "resolved"
+            db.commit()
+        assert c.get(f"/api/projects/{code}").json()["open_confirmations"] == 2
+        assert c.post("/api/practice/reset").json()["code"] == code
+        assert c.get(f"/api/projects/{code}").json()["open_confirmations"] == 3       # 回到初始数据
+    with SessionLocal() as db:
+        old = db.scalars(select(Project).where(Project.code.like(f"{code}~%"))).all()
+        assert len(old) == 1 and old[0].deleted_at is not None                       # 旧副本改名留痕
+
+
+def test_each_user_only_sees_own_copy():
+    a, b = create_user(("consultant",)), create_user(("consultant",))
+    with logged_in_client(app, a) as c:
+        code = c.post("/api/practice/reset").json()["code"]
+    with logged_in_client(app, b) as c:
+        assert c.get(f"/api/projects/{code}").status_code == 404
+
+
+def test_not_counted_in_portfolio_team_load_and_indicators():
+    lead = create_user(LEAD)
+    start = datetime.now(timezone.utc) - timedelta(days=1)
+    with logged_in_client(app, lead) as c:
+        before = {r["name"]: r["projects"] for r in c.get("/api/portfolio/team-load").json()["rows"]}
+        code = c.post("/api/practice/reset").json()["code"]
+        assert code not in [i["code"] for i in c.get("/api/portfolio").json()]
+        after = {r["name"]: r["projects"] for r in c.get("/api/portfolio/team-load").json()["rows"]}
+        assert after.get(lead[0], 0) == before.get(lead[0], 0)
+    with SessionLocal() as db:
+        pid = db.scalar(select(Project.id).where(Project.code == code))
+        assert pid not in practice.real_ids(db)
+        assert indicators.compute(db, start, datetime.now(timezone.utc))   # 默认口径带上排除，能正常算
+
+
+def test_practice_prefix_reserved_for_real_projects():
+    with SessionLocal() as db:
+        u = db.scalar(select(User).where(User.username == create_user(LEAD)[0]))
+        try:
+            configs.create(db, actor=u.username, code="PRACTICE-9", tier="standard", manager=u, product="SOC")
+            raise AssertionError("应拒绝")
+        except configs.CreateError as e:
+            assert e.status == 422

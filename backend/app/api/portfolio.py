@@ -17,7 +17,7 @@ from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, require_business, roles_of
 from ..models import KbReview, Project, ProjectDeletion, ProjectMember, User
-from ..project import configs, retention
+from ..project import configs, practice, retention
 from ..schemas import PHASES
 
 router = APIRouter(prefix="/api", tags=["portfolio"], dependencies=[Depends(require_business)])
@@ -45,7 +45,8 @@ class PortfolioItem(BaseModel):
 def portfolio(db: Session = Depends(get_db), user: User = Depends(current_user)):
     if PROJECT_LEAD not in roles_of(db, user.id):
         raise HTTPException(403, "项目总览只给咨询业务负责人")
-    projects = db.scalars(select(Project).options(selectinload(Project.deliverables)).order_by(Project.code)).all()
+    projects = db.scalars(select(Project).where(practice.real())   # 六期 #1251：练习项目不计入组合
+                          .options(selectinload(Project.deliverables)).order_by(Project.code)).all()
     members = db.execute(select(ProjectMember.project_id, ProjectMember.user_id, ProjectMember.project_role, User.display_name,
                                 User.username).join(User, User.id == ProjectMember.user_id)).all()
     latest: dict[int, str] = {}
@@ -98,7 +99,7 @@ def team_load(db: Session = Depends(get_db), user: User = Depends(current_user))
     managing: Counter[int] = Counter()
     for uid, role in db.execute(
             select(ProjectMember.user_id, ProjectMember.project_role).join(Project, Project.id == ProjectMember.project_id)
-            .where(Project.deleted_at.is_(None), Project.accepted_on.is_(None), Project.terminated_on.is_(None))):
+            .where(Project.deleted_at.is_(None), Project.accepted_on.is_(None), Project.terminated_on.is_(None), practice.real())):
         projects[uid] += 1
         managing[uid] += role == PROJECT_MANAGER
     since = utcnow() - timedelta(days=7)

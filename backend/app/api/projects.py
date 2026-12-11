@@ -36,7 +36,7 @@ from ..project import confirmations as conf_svc
 from ..project import consistency
 from ..project import depth as depth_svc
 from ..project import customizations as cust_svc
-from ..project import retention
+from ..project import practice, retention
 from ..project import runs as run_svc
 from ..project import revise as revise_svc
 from ..project import rework
@@ -87,7 +87,7 @@ def _my_projects(user: User):
 
 @router.get("/projects", response_model=list[ProjectOut])
 def list_projects(db: Session = Depends(get_db), user: User = Depends(current_user)):
-    rows = db.scalars(_my_projects(user).options(selectinload(Project.confirmations)).order_by(Project.code)).all()
+    rows = db.scalars(_my_projects(user).where(practice.real()).options(selectinload(Project.confirmations)).order_by(Project.code)).all()
     configs.prefetch(db, [p.id for p in rows])
     return [_out(db, p) for p in rows]
 
