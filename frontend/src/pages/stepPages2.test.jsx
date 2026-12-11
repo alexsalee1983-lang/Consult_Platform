@@ -44,8 +44,10 @@ test("回收：三页签；资料页签有还缺的资料（逾期标红）与�
   stub.evidences = async () => EVS;
   stub.onsiteDaily = async () => DAILY;
   stub.postInterview = async () => ({ open: 0, kinds: [], questions: [], history: [] });
+  stub.materials = async () => ({ items: [], counts: {}, required_open: 0, unlinked: [], overdue: 0, chases: [], refusal: "" });
   const c = await render(<BackPage code="BANK-A" />, "/project/BANK-A/n2-back");
   expect(c.querySelector("h1").textContent).toContain("回收");
+  expect(c.querySelector('[aria-label="导入回收"]').textContent).toContain("导入回收");   // #1232 资料页签导入栏
   expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["资料", "观察", "访谈后待确认"]);   // 54 v4 页签名
   const bar = c.querySelector('[aria-label="资料回收进度"]');
   expect(bar.textContent).toContain("已回收 1");

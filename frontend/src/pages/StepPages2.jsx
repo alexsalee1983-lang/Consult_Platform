@@ -10,6 +10,7 @@ import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
+import MaterialImport from "../components/MaterialImport.jsx";   // 六期 #1232 导入栏（收口 #1204 A108）
 import OnsiteDaily from "../components/OnsiteDaily.jsx";
 import { EmptyState, RelLink, StatusChip } from "../components/kit.jsx";
 import { MissingFacts } from "./FactsPage.jsx";   // 六期 #1186 事实清单标缺证的进回收
@@ -142,6 +143,7 @@ export function BackPage({ code }) {
       {bad && <LoadFail what="回收记录" onRetry={loadEvs} />}
       {tab === "docs" && (strict ? <StrictCards code={p.code} onChange={load} /> : (
         <>
+          <MaterialImport code={p.code} onChange={reload} />
           <Missing code={p.code} received={evs ? items(["document"]).filter((e) => e.status !== "deleted").length : 0} />
           <MissingFacts code={p.code} />
           <Evidence code={p.code} strict={false} only="document" items={evs && items(["document"])} onChange={reload} />
