@@ -391,6 +391,24 @@ test("交付件页 ③ 定稿签署：写签分离时签署按钮禁用并给出
   expect(sign.disabled).toBe(true);
 });
 
+test("issue 1231 交付件页一个“导出”按钮打开统一导出框，选内部版导出后提示已自动登记", async () => {
+  stubDeliverable({ ...DELIV, sections: [{ seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] }, SO);
+  const calls = [];
+  stub.exportWord = async (code, dcode, edition) => { calls.push([code, dcode, edition]); return { name: "BANK-A-差距分析.docx", exportId: "AB12CD34" }; };
+  const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
+  const btns = () => [...c.querySelectorAll("button")];
+  expect(btns().some((b) => b.textContent === "导出 Word")).toBe(false);
+  await act(async () => btns().find((b) => b.textContent === "导出").click());
+  const dlg = c.querySelector("dialog");
+  expect(dlg.getAttribute("aria-label")).toContain("导出：");
+  const internal = [...dlg.querySelectorAll('input[type="radio"]')].find((r) => r.closest("label").textContent.includes("内部版"));
+  await act(async () => internal.click());
+  await act(async () => [...dlg.querySelectorAll("button")].find((b) => b.textContent === "导出").click());
+  expect(calls).toEqual([["BANK-A", "D4", "internal"]]);
+  expect(c.querySelector("dialog")).toBeNull();
+  expect(c.textContent).toContain("已自动登记");
+});
+
 test("A83 按章复核：等你复核的章看修订痕迹后复核通过；写过的章提前提示要别人复核", async () => {
   const sent = [];
   const so = { ...SO, sign_block: "", reviewable: [{ seq: 2, title: "主要差距", version: 2, author: "u2", waiting: ["u2"] }], sign_conflicts: [] };

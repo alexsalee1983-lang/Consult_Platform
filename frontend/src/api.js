@@ -803,8 +803,9 @@ export const api = {
   saveProjectProfile: (code, values) =>
     request(`/api/projects/${encodeURIComponent(code)}/profile`, { method: "PUT", body: JSON.stringify({ values }) }),
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
-  exportWord: (code, dcode) => download(`${dpath(code, dcode)}/export`),
-  exportPpt: (code, dcode) => download(`${dpath(code, dcode)}/export?format=pptx`),   // 二期 A9
+  // 六期 issue 1231：edition = "internal" 导出内部版（统一导出框），缺省为客户版
+  exportWord: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export${edition === "internal" ? "?edition=internal" : ""}`),
+  exportPpt: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export?format=pptx${edition === "internal" ? "&edition=internal" : ""}`),   // 二期 A9
   // 六期 #1149 D14：结项汇报起草（A118）
   closingReport: (code) => request(`/api/projects/${encodeURIComponent(code)}/closing-report`),
   closingReportDraft: (code, body) =>
