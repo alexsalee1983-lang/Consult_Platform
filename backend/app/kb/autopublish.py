@@ -237,6 +237,9 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path) -> PublishReport
             v.sample_state = "pending"
         db.commit()
         report.sampled = [v.item.doc_id for v in pick]
+        from . import agent_sample            # 六期 #1173：开启时依据原文的抽检交知识审核 Agent（拿不准转人工）
+
+        agent_sample.enqueue(db, user.username, [v.id for v in pick])
     published += partial
     audit.record(db, actor=user.username, action="kb.source_publish", result="allowed", docs=len(report.docs),
                  published=len(published), manual=sum(d.manual for d in report.docs), sampled=len(report.sampled),

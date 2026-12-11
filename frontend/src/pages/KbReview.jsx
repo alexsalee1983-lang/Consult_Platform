@@ -15,7 +15,7 @@ const PAGE = 100;
 const TABS = [
   ["queue", "待审"], ["recheck", "待复审"], ["sample", "抽检"], ["draft", "我的草稿"], ["rejected", "已退回"], ["published", "已发布"], ["confirm", "来源确认"], ["manual", "需人工下载"],
 ];
-const ROLE_LABEL = { content: "内容", compliance: "合规", platform: "平台核验", sample: "抽检", agent: "知识审核 Agent" };
+const ROLE_LABEL = { content: "内容", compliance: "合规", platform: "平台核验", sample: "抽检", agent: "知识审核 Agent", sample_agent: "Agent 抽检" };
 const DECISION = { approve: ["c-g", "采纳"], reject: ["c-r", "退回"], flag: ["c-a", "存疑"] };
 const AUTO_LABEL = { platform: "平台核验发布", agent: "Agent 审核发布" };
 const CHECK_LABEL = { faithful: "忠于原文", no_addition: "不添加要求", citation_fit: "引用对得上", boundary: "资质边界",
