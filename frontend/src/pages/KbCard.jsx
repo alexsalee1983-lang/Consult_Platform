@@ -67,6 +67,18 @@ export const CARD_KINDS = {
     decide: (c, decision, objective) => api.kbDecideOntologyChange(c.ref_id, decision, objective),
     body: (c) => <span className="sub">{c.product} · {c.control} {c.control_name} · 待挂载 {c.size} 条{c.reason ? ` · ${c.reason}` : ""}</span>,
   },
+  // #1234 K2 ②：决定采购（54-v4 K_MD.buy）：付费标准采集机拿不到原件，负责人定买不买
+  buy: {
+    title: "决定采购", who: "project_lead", yes: "同意采购", no: "暂不采购",
+    load: (ref) => api.kbPurchase().then((d) => (d.cards || []).filter(sameRef(ref))),
+    decide: (c, decision) => api.kbDecidePurchase(c.ref_id, decision === "accept" ? "buy" : "skip"),
+    body: (c) => (
+      <div className="col g6">
+        <span className="sub">付费标准，采集机已试 {c.attempts} 次拿不到原件{c.demand ? ` · ${c.demand} 个项目要用` : ""}{c.need_by ? ` · ${c.need_by} 前要用` : ""}</span>
+        <span className="sub">{c.impact}</span>
+      </div>
+    ),
+  },
   trial: {
     title: "试写校准规则变更审批", who: "project_lead", yes: "批准", no: "驳回", drawer: true,
     text: { label: "理由", required: true },

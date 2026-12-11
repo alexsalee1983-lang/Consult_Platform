@@ -106,6 +106,7 @@ KINDS: dict[str, str] = {
     "audit_chain": "审计哈希链校验失败",                # 六期 A152：给咨询业务负责人（审计员没有“我的任务”）
     "template_approval": "公司模板审批",                # #1150 D20：知识管理员上传的新版本，给咨询业务负责人（app/project/doc_templates.py）
     "kb_archive": "归档候选",                           # #1150 D24：180 天零引用归档候选批卡，给知识管理员（app/kb/cite_archive.py）
+    "kb_purchase": "决定采购",                          # #1234 K2：付费标准采集机拿不到原件，给咨询业务负责人（app/kb/gap_purchase.py）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff": "去决定", "deliverable_review": "去签署", "expert_review": "去审阅", "kb_content": "去审核", "kb_compliance": "去审核",
@@ -115,14 +116,14 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
-          "template_approval": "去审批", "kb_archive": "去确认"}
+          "template_approval": "去审批", "kb_archive": "去确认", "kb_purchase": "去决定"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
-           "template_approval": 5, "kb_archive": 10}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
+           "template_approval": 5, "kb_archive": 10, "kb_purchase": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "expert_review": "深度档交付件经项目经理复核，等你审阅后才能签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
@@ -144,7 +145,8 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "ask_now": "一句话问题，答案汇总后由知识专家认可才成为公司做法",
              "approval": "设置改动待你审批，批准前旧值继续生效",
              "template_approval": "公司模板新版本待你审批，批准前旧版继续用",
-             "kb_archive": "这些条目建条满 180 天且近 180 天零引用，确认后归档（可恢复）"}
+             "kb_archive": "这些条目建条满 180 天且近 180 天零引用，确认后归档（可恢复）",
+             "kb_purchase": "付费标准，采集机拿不到原件"}
 UNAVAILABLE: set[str] = set()                         # #1151 D30：公司做法确认、来源确认已出卡
 CONTENT_KINDS = ("kb_content", "practice", "benchmark")   # 内容审核卡：公司做法、基准数据单列类别，同一入口（专家工作台）
 KB_REVIEW_KINDS = (*CONTENT_KINDS, "kb_compliance")
@@ -167,13 +169,13 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "ontology_change": "approve", "link_pool": "exception", "slot_signoff": "approve", "domain_review": "approve",
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
-            "capacity_trade": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
+            "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material",
             "interview": "material", "ask_now": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
                    "link_pool", "ontology_change", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
-                   "golden_nominate", "interview", "ask_now", "kb_archive"}
+                   "golden_nominate", "interview", "ask_now", "kb_archive", "kb_purchase"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 # 六期 F2（EX8）：“批新来源”按 v3.2 第 286 行归知识管理员 / 负责人，source_confirm、kb_alarm 不派知识专家
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "benchmark": "认可", "extraction": "认可",
@@ -196,7 +198,8 @@ DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": 
          "quarter_review": "平台已按季度算好四项数字（只看相关，不做归因）",
          "interview": "Agent 已备访谈提纲", "ask_now": "题面与选项已备好，点一下即答",
          "template_approval": "锁定区已检查通过，可试导出样张、与生效版对比",
-         "kb_archive": "平台已按引用统计列出候选，勾选后按批归档"}
+         "kb_archive": "平台已按引用统计列出候选，勾选后按批归档",
+         "kb_purchase": "平台已试 3 次取不到原件，列出买与不买的影响"}
 WEEK_DAYS = 7
 
 
@@ -890,6 +893,14 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         for d in _once(db, "trial", lambda: trial_calibration.tasks(db)):
             tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
                               impact=1.0 + min(d["hits"], 6) * 0.25, why=f"试写偏差 {d['hits']} 格" if d["hits"] else ""))
+    if PROJECT_LEAD in roles:                           # #1234 K2 ②：付费标准拿不到原件，负责人决定采购
+        from ..kb import gap_purchase
+
+        for d in _once(db, "kb_purchase", lambda: gap_purchase.tasks(db)):
+            tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"], due=d["due"],
+                              impact=1.0 + min(d["hits"], 4) * 0.5, created_ts=_ts(d["created_at"]),
+                              supplement=gap_purchase.IMPACT, demand=d["hits"],
+                              why=f"{d['hits']} 个在做或即将开工的项目要用" if d["hits"] else ""))
     if PROJECT_LEAD in roles:                           # #1150 D20：公司模板新版本待审批卡
         from . import doc_templates
 
