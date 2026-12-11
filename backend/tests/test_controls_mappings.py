@@ -60,7 +60,7 @@ BNK_FW = {"BNK_ITRM": 76, "BNK_BCM": 99, "BNK_OUTS": 46, "PBOC_IR": 33}
 PWR_FW = {"PWR_SCADA": 37, "PWR_NSM": 35}
 INDUSTRY_FW = BNK_FW | PWR_FW
 # 第七批（B33）国家层面依据：条数上限（条款号为“第 N 条”的 N）或章节号集合（来源原文 / 标准目次，不收正文）
-NATIONAL_ART = {"CSL": 81, "CII_REG": 51, "CAC_IR": 14, "DSL": 55}
+NATIONAL_ART = {"CSL": 81, "CII_REG": 51, "CAC_IR": 14, "DSL": 55, "NDSR": 64}  # NDSR：网络数据安全管理条例 64 条
 NIRP_SECTIONS = {"1", "1.4", "2", "3", "3.1", "3.2", "3.3", "3.4", "4", "4.1", "4.2", "4.3", "5",
                  "6", "6.1", "6.2", "6.3", "6.4", "6.5", "7", "7.1", "7.2"}
 GBT_SECTIONS = {
@@ -298,6 +298,7 @@ def test_national_clause_validator() -> None:
     assert _valid_clause("CSL", "81")
     assert not _valid_clause("CSL", "82")
     assert _valid_clause("DSL", "21") and not _valid_clause("DSL", "56")
+    assert _valid_clause("NDSR", "64") and not _valid_clause("NDSR", "65")
     assert _valid_clause("NIRP", "6.2")
     assert not _valid_clause("NIRP", "6.6")
     assert _valid_clause("GBT39204", "11.4")
@@ -335,3 +336,13 @@ def test_iso_nsg_method_framework_coverage(data: tuple[dict, dict]) -> None:
     for cid, rows in m["mappings"].items():
         if cid.startswith("DSM."):
             assert not any(r["fw"] in {"ISO27001", "CSF"} for r in rows), cid
+
+
+def test_dsm_ndsr_coverage(data: tuple[dict, dict]) -> None:
+    """B34 第 4 步：DSM 每项挂《网络数据安全管理条例》条号（条号经资料仓 src-a93c37ec 原文核对）。"""
+    catalog, m = data
+    dsm = [c["id"] for c in catalog["controls"] if c["product"] == "DSM"]
+    assert dsm
+    missing = [cid for cid in dsm if not any(r["fw"] == "NDSR" for r in m["mappings"].get(cid, []))]
+    assert not missing, missing
+    assert m["frameworks"]["NDSR"].get("basis", True) is not False  # 行政法规属依据层

@@ -462,6 +462,7 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/meetings", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/closing-report", None), (200, 404, 403, 403, 403)),    # 六期 A118
     (("GET", "/api/projects/GRID-B/closing-report", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/slides-qa/draft", {"stage": "midterm"}), (404, 404, 403, 403, 403)),  # #1231
     (("GET", "/api/projects/GRID-B/meetings", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meetings/999999", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/items/1", {"result": "confirm"}), (404, 404, 403, 403, 403)),

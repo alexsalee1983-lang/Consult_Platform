@@ -146,11 +146,11 @@ class Settings(BaseSettings):
     # 六期 G3（#1239，红线 2“采集初筛在平台内经网关进行”）：采集机回传批次核对通过后、出入库清单前，交知识采集 Agent 初筛，
     # 判“丢弃”的不入库；没接模型或出错时全部放行（app/kb/collector_screen.py）。
     kb_collector_screen: bool = True
-    kb_sample_rate_agent: float = 0.2
+    kb_sample_rate_agent: float = 0.1                  # #1275：负责人 12-11 同意 Agent 先审、按一成抽样转人工
     # 五期 A94 批量草稿初审：公开资料的模板、制度母版、常见坑、经验数值（TPL / POL / PIT / BMK）提交后由知识审核 Agent
     # 只出初审意见，未见问题的由知识专家成批认可。打开后这四类按第二级自动发布、照常抽检（扩大决策记录 2026-11-15 ①的范围，
-    # 须负责人同意后才打开）。
-    kb_prereview_auto_publish: bool = False
+    # 须负责人同意后才打开）。#1275：负责人 2026-12-11 同意方法层改为 Agent 先审，默认打开；practice / golden 仍须专家认可。
+    kb_prereview_auto_publish: bool = True
     # 候选影子期（三期 B24①）：B10、B11 自动发布通过的版本先落 candidate，只供评测和影子检索，交付侧检索仍用旧的已发布版本；
     # 满 KB_CANDIDATE_DAYS 天且抽检没有判不通过的，每日计划任务自动晋级为 published。关掉回到自动发布直接 published。
     # 四期 B43 收录标准与判定（app/kb/intake_criteria.py）：知识审核 Agent 按 6 条收录标准给四种判定之一。
