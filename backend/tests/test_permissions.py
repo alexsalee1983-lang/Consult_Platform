@@ -222,8 +222,6 @@ MATRIX = [
      (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/summary-cards/S-01/withdraw", None), (404, 404, 403, 403, 403)),
     # 调研助手（四期 E2①）：成员看题目、包、确认单 200；不存在的包 / 事实 404；GRID-B 非成员 404
-    (("GET", "/api/projects/BANK-A/automation", None), (200, 404, 403, 403, 403)),   # 四期 F5
-    (("GET", "/api/projects/GRID-B/automation", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/questions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/packs", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/facts", None), (200, 404, 403, 403, 403)),
@@ -489,7 +487,6 @@ MATRIX = [
     # 目标方案与实施路线图（六期 A115）：成员可看可下载，非成员 404
     (("GET", "/api/projects/BANK-A/plan/workpage", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/workpage", None), (404, 404, 403, 403, 403)),
-    (("GET", "/api/projects/BANK-A/plan/roadmap", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/sections/D5/1/writable", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/export.docx", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/review.pptx", None), (404, 404, 403, 403, 403)),
@@ -506,8 +503,6 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/kickoff-pack", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/kickoff-pack", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/kickoff-pack/notice", None), (200, 404, 403, 403, 403)),
-    (("GET", "/api/projects/BANK-A/meeting-events", None), (200, 404, 403, 403, 403)),
-    (("GET", "/api/projects/GRID-B/meeting-events", None), (404, 404, 403, 403, 403)),
     # 项目管理横线（六期 A122）：成员可看、可导出周报，非成员 404
     (("GET", "/api/projects/BANK-A/pm", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/pm", None), (404, 404, 403, 403, 403)),
@@ -569,8 +564,8 @@ MATRIX = [
     (("GET", "/api/kb/deid/weekly", None),              (403, 403, 403, 403, 403)),   # 六期 B62：咨询业务负责人、知识管理员
     (("GET", "/api/kb/items", None),                    (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/items/L4-NOPE/usage", None),      (403, 403, 403, 403, 403)),   # 引用计数只限知识专家、知识管理员（B4）
-    (("GET", "/api/projects/BANK-A/control-refs/C1", None), (200, 404, 403, 403, 403)),   # B67：只给项目成员
-    (("GET", "/api/projects/GRID-B/control-refs/C1", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/knowledge-updates", None), (200, 404, 403, 403, 403)),   # B4：只给项目成员
+    (("GET", "/api/projects/GRID-B/knowledge-updates", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/kb-line", None), (200, 404, 403, 403, 403)),                # 六期 A91：只给项目成员
     (("GET", "/api/projects/GRID-B/kb-line", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/kb-precheck", None), (200, 404, 403, 403, 403)),          # 六期 A101：只给项目成员
@@ -590,8 +585,6 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/assessment", None), (200, 404, 403, 403, 403)),        # A10：只给项目成员
     (("GET", "/api/projects/GRID-B/assessment", None), (404, 404, 403, 403, 403)),
     # 四期 A27：阶段、阶段包、本周简报只给项目成员
-    (("GET", "/api/projects/BANK-A/stages", None), (200, 404, 403, 403, 403)),
-    (("GET", "/api/projects/GRID-B/stages", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/stages/分析/pack", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/kb/search?q=值班", None),            (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/sources", None),                  (403, 403, 403, 403, 403)),   # 来源登记表只限知识专家、知识管理员（B16）

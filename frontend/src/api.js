@@ -196,6 +196,9 @@ export const api = {
     { method: "POST", body: JSON.stringify({ text, item_id: itemId }) }),
   // 六期 A130：会后离线确认表（已确认会议里仍待定的项）——下载 Excel、导入客户回填（只给建议不落库）、逐项应用
   meetingOffline: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline`),
+  // 六期 A107 交给客户的资料清单 / 问卷 Excel（#1204 接前端）
+  clientMaterialsXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/materials/client.xlsx`),
+  clientQuestionnaireXlsx: (code, pack) => download(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/client.xlsx`),
   meetingOfflineExcel: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline.xlsx`),
   meetingOfflineImport: (code, mid, file) => {
     const fd = new FormData();
