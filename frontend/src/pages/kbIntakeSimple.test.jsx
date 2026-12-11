@@ -108,3 +108,31 @@ test("问题 1224：没有投料时进度全灰；已发布全绿", async () => 
   expect(stepOf({ status: "deid_passed", published: true })).toBe(8);
   expect(stepOf({ status: "received" })).toBe(0);
 });
+
+test("54-v4 逐区块：默认平台外项目、拖放区不禁用、客户代号框常显，没填代号就投给出提示", async () => {
+  const kbUpload = vi.fn(() => Promise.resolve({ id: 1 }));
+  Object.assign(stub, { kbUpload, kbUploads: () => Promise.resolve([]), kbWanted: () => Promise.resolve(WANTED) });
+  await render();
+  const up = el.querySelector('[aria-label="上传资料"]');
+  expect(up.querySelector("select").value).toBe("other");
+  expect(up.querySelector(".drop.busy")).toBeNull();
+  expect(up.querySelector('[aria-label="客户代号"]')).not.toBeNull();
+  const file = new File(["x"], "a.md", { type: "text/markdown" });
+  const input = up.querySelector('input[type="file"]');
+  await act(async () => { Object.defineProperty(input, "files", { value: [file] }); input.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => {});
+  expect(kbUpload).not.toHaveBeenCalled();
+  expect(up.textContent).toContain("先填客户代号");
+  const need = el.querySelector('[aria-label="现在最缺"]');
+  expect(need.querySelectorAll(".tk").length).toBe(2);   // 54-v4 每条一张卡
+});
+
+test("54-v4：我投的只列名称/状态/被引用，已发布时进度下写一句小结", async () => {
+  const rows = [{ id: 1, filename: "告警分级模板.md", status: "deid_passed", published: true, cited: 5, draft_count: 2,
+    uploaded_by: "u1", created_at: "2026-12-01T00:00:00Z", size: 10 }];
+  Object.assign(stub, { kbUploads: () => Promise.resolve(rows), kbWanted: () => Promise.resolve([]) });
+  await render();
+  const tbl = el.querySelector('[aria-label="投料列表"]');
+  expect(tbl.textContent).not.toContain("#1 ·");
+  expect(el.querySelector('[aria-label="处理小结"]').textContent).toContain("已发布");
+});
