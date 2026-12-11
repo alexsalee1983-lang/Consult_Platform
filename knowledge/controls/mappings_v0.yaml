@@ -16,7 +16,9 @@
 # 资质边界：映射只用于差距分析定位依据，不代表测评或认证的判定。
 # 第九批（六期 #903）：DSM、ISO、NSG 国家层面依据——数据安全法（条号经资料仓 dsm-law-dsl 核对 21/27/30，29/31/32 待专家复核）、
 #   等保 2.0 第三级安全通用要求（到控制点）、网络安全法、关基条例、GB/T 39204；先挂到控制项，不收窄检查点。
-#   网络数据安全管理条例条号待核对官方文本后另批；ISO.LDR.01、ISO.RSK.02、ISO.PER.03 无对应国家依据条款，暂缺映射。
+#   网络数据安全管理条例条号待核对官方文本后另批；ISO.LDR.01、ISO.RSK.02、ISO.PER.03 无对应国家依据条款（第十批只挂 ISO 27001）。
+# 第十批（六期 #1241 B33）：ISO 产品 23 项补 ISO/IEC 27001:2022（附录 A 与正文条款号），NSG 产品 19 项补 CSF 2.0 子类；
+#   两者均为方法框架（basis: false），只作差距分析定位参考，不进依据层；DSM 不挂方法框架（GB/T 37988 等待原文另批）。
 catalog_version: v0
 status: draft
 expert_review: pending
@@ -913,129 +915,257 @@ mappings:
   DSM.MON.03:
   - {fw: DSL, clause: "30", rel: 交集, strength: 8, why: 重要数据处理者定期风险评估并报送}
   - {fw: MLPS, clause: "8.1.10.5", rel: 交集, strength: 4, why: 漏洞和风险管理}
+  ISO.LDR.01:
+  - {fw: ISO27001, clause: "4.1", rel: 交集, strength: 7, why: 组织及其环境}
+  - {fw: ISO27001, clause: "4.2", rel: 交集, strength: 8, why: 相关方需求和期望}
+  - {fw: ISO27001, clause: "4.3", rel: 交集, strength: 8, why: 确定体系范围}
   ISO.LDR.02:
   - {fw: MLPS, clause: "8.1.6.1", rel: 交集, strength: 6, why: 安全策略总体方针}
   - {fw: MLPS, clause: "8.1.7.1", rel: 交集, strength: 4, why: 安全管理机构与领导小组}
+  - {fw: ISO27001, clause: "5.1", rel: 交集, strength: 8, why: 领导作用和承诺}
+  - {fw: ISO27001, clause: "5.2", rel: 交集, strength: 8, why: 信息安全方针}
+  - {fw: ISO27001, clause: "6.2", rel: 交集, strength: 7, why: 信息安全目标及其实现策划}
+  - {fw: ISO27001, clause: "A.5.1", rel: 交集, strength: 6, why: 信息安全策略}
   ISO.LDR.03:
   - {fw: MLPS, clause: "8.1.6.3", rel: 交集, strength: 6, why: 制度制定与发布}
   - {fw: MLPS, clause: "8.1.6.4", rel: 交集, strength: 6, why: 制度定期论证与评审}
+  - {fw: ISO27001, clause: "7.5", rel: 等价, strength: 9, why: 文件化信息}
+  - {fw: ISO27001, clause: "A.5.37", rel: 交集, strength: 5, why: 文件化的操作规程}
   ISO.RSK.01:
   - {fw: MLPS, clause: "8.1.10.5", rel: 交集, strength: 5, why: 漏洞和风险管理}
+  - {fw: ISO27001, clause: "6.1", rel: 交集, strength: 7, why: 风险评估过程策划}
+  - {fw: ISO27001, clause: "8.2", rel: 交集, strength: 8, why: 按计划实施风险评估}
+  ISO.RSK.02:
+  - {fw: ISO27001, clause: "6.1", rel: 交集, strength: 7, why: 风险处置与适用性声明}
+  - {fw: ISO27001, clause: "8.3", rel: 交集, strength: 8, why: 实施风险处置计划}
   ISO.ORG.01:
   - {fw: MLPS, clause: "8.1.6.1", rel: 交集, strength: 5, why: 安全策略}
   - {fw: MLPS, clause: "8.1.7.1", rel: 交集, strength: 5, why: 岗位设置与职责}
   - {fw: MLPS, clause: "8.1.7.2", rel: 交集, strength: 5, why: 系统、审计、安全管理员分设}
+  - {fw: ISO27001, clause: "A.5.1", rel: 交集, strength: 8, why: 信息安全策略}
+  - {fw: ISO27001, clause: "A.5.2", rel: 交集, strength: 7, why: 角色和职责}
+  - {fw: ISO27001, clause: "A.5.3", rel: 交集, strength: 8, why: 职责分离}
+  - {fw: ISO27001, clause: "5.3", rel: 交集, strength: 6, why: 组织角色、职责和权限}
   ISO.ORG.02:
   - {fw: MLPS, clause: "8.1.10.2", rel: 交集, strength: 7, why: 资产清单与分类标识}
+  - {fw: ISO27001, clause: "A.5.9", rel: 交集, strength: 8, why: 信息及相关资产清单}
+  - {fw: ISO27001, clause: "A.5.10", rel: 交集, strength: 6, why: 资产的可接受使用}
+  - {fw: ISO27001, clause: "A.5.12", rel: 交集, strength: 8, why: 信息分类}
+  - {fw: ISO27001, clause: "A.5.13", rel: 交集, strength: 7, why: 信息标记}
   ISO.ORG.03:
   - {fw: MLPS, clause: "8.1.4.1", rel: 交集, strength: 6, why: 身份鉴别}
   - {fw: MLPS, clause: "8.1.4.2", rel: 交集, strength: 7, why: 访问控制策略执行}
+  - {fw: ISO27001, clause: "A.5.15", rel: 交集, strength: 8, why: 访问控制}
+  - {fw: ISO27001, clause: "A.5.16", rel: 交集, strength: 8, why: 身份管理}
+  - {fw: ISO27001, clause: "A.5.17", rel: 交集, strength: 7, why: 鉴别信息}
+  - {fw: ISO27001, clause: "A.5.18", rel: 交集, strength: 8, why: 访问权限}
   ISO.ORG.04:
   - {fw: MLPS, clause: "8.1.9.10", rel: 交集, strength: 7, why: 服务供应商选择与协议}
   - {fw: MLPS, clause: "8.1.10.14", rel: 交集, strength: 6, why: 外包运维管理}
+  - {fw: ISO27001, clause: "A.5.19", rel: 交集, strength: 8, why: 供应商关系中的信息安全}
+  - {fw: ISO27001, clause: "A.5.20", rel: 交集, strength: 7, why: 供应商协议中的安全要求}
+  - {fw: ISO27001, clause: "A.5.21", rel: 交集, strength: 6, why: 信息通信技术供应链}
+  - {fw: ISO27001, clause: "A.5.22", rel: 交集, strength: 7, why: 供应商服务的监视评审与变更}
+  - {fw: ISO27001, clause: "A.5.23", rel: 交集, strength: 8, why: 使用云服务的信息安全}
   ISO.ORG.05:
   - {fw: MLPS, clause: "8.1.10.12", rel: 交集, strength: 7, why: 安全事件报告与分类处置}
   - {fw: MLPS, clause: "8.1.10.13", rel: 交集, strength: 6, why: 应急预案}
   - {fw: MLPS, clause: "8.1.10.11", rel: 交集, strength: 5, why: 备份与恢复管理}
+  - {fw: ISO27001, clause: "A.5.24", rel: 交集, strength: 7, why: 事件管理策划和准备}
+  - {fw: ISO27001, clause: "A.5.25", rel: 交集, strength: 6, why: 安全事态评估和决策}
+  - {fw: ISO27001, clause: "A.5.26", rel: 交集, strength: 7, why: 安全事件响应}
+  - {fw: ISO27001, clause: "A.5.27", rel: 交集, strength: 6, why: 从安全事件中学习}
+  - {fw: ISO27001, clause: "A.5.29", rel: 交集, strength: 7, why: 中断期间的信息安全}
+  - {fw: ISO27001, clause: "A.5.30", rel: 交集, strength: 7, why: 业务连续性的信息通信技术就绪}
+  - {fw: ISO27001, clause: "A.8.13", rel: 交集, strength: 5, why: 信息备份}
   ISO.PPL.01:
   - {fw: MLPS, clause: "8.1.8.1", rel: 交集, strength: 7, why: 人员录用审查与保密协议}
+  - {fw: ISO27001, clause: "A.6.1", rel: 交集, strength: 8, why: 背景审查}
+  - {fw: ISO27001, clause: "A.6.2", rel: 交集, strength: 8, why: 聘用条款和条件}
+  - {fw: ISO27001, clause: "A.6.6", rel: 交集, strength: 6, why: 保密或不泄露协议}
   ISO.PPL.02:
   - {fw: MLPS, clause: "8.1.8.3", rel: 交集, strength: 8, why: 安全意识教育与岗位技能培训}
+  - {fw: ISO27001, clause: "A.6.3", rel: 等价, strength: 9, why: 意识、教育和培训}
+  - {fw: ISO27001, clause: "7.3", rel: 交集, strength: 7, why: 意识}
   ISO.PPL.03:
   - {fw: MLPS, clause: "8.1.8.2", rel: 交集, strength: 7, why: 人员离岗权限回收}
+  - {fw: ISO27001, clause: "A.6.5", rel: 交集, strength: 8, why: 聘用终止或变更后的责任}
+  - {fw: ISO27001, clause: "A.6.7", rel: 交集, strength: 8, why: 远程工作}
   ISO.PHY.01:
   - {fw: MLPS, clause: "8.1.1.2", rel: 交集, strength: 7, why: 物理访问控制}
+  - {fw: ISO27001, clause: "A.7.1", rel: 交集, strength: 8, why: 物理安全边界}
+  - {fw: ISO27001, clause: "A.7.2", rel: 交集, strength: 8, why: 物理入口}
+  - {fw: ISO27001, clause: "A.7.3", rel: 交集, strength: 6, why: 办公室、房间和设施安全}
   ISO.PHY.02:
   - {fw: MLPS, clause: "8.1.10.3", rel: 交集, strength: 6, why: 介质管理}
   - {fw: MLPS, clause: "8.1.10.4", rel: 交集, strength: 6, why: 设备维护管理}
+  - {fw: ISO27001, clause: "A.7.8", rel: 交集, strength: 6, why: 设备选址和保护}
+  - {fw: ISO27001, clause: "A.7.10", rel: 交集, strength: 8, why: 存储介质}
+  - {fw: ISO27001, clause: "A.7.13", rel: 交集, strength: 6, why: 设备维护}
+  - {fw: ISO27001, clause: "A.7.14", rel: 交集, strength: 7, why: 设备的安全处置或再利用}
   ISO.TEC.01:
   - {fw: MLPS, clause: "8.1.4.1", rel: 交集, strength: 6, why: 身份鉴别}
   - {fw: MLPS, clause: "8.1.4.2", rel: 交集, strength: 6, why: 访问控制与特权账户}
+  - {fw: ISO27001, clause: "A.8.1", rel: 交集, strength: 8, why: 用户终端设备}
+  - {fw: ISO27001, clause: "A.8.2", rel: 交集, strength: 8, why: 特权访问权}
+  - {fw: ISO27001, clause: "A.8.5", rel: 交集, strength: 6, why: 安全鉴别}
   ISO.TEC.02:
   - {fw: MLPS, clause: "8.1.10.8", rel: 交集, strength: 6, why: 配置基线与变更}
   - {fw: MLPS, clause: "8.1.10.5", rel: 交集, strength: 6, why: 漏洞和风险管理}
   - {fw: MLPS, clause: "8.1.4.4", rel: 交集, strength: 5, why: 入侵防范与漏洞修补}
+  - {fw: ISO27001, clause: "A.8.8", rel: 交集, strength: 8, why: 技术脆弱性管理}
+  - {fw: ISO27001, clause: "A.8.9", rel: 交集, strength: 8, why: 配置管理}
   ISO.TEC.03:
   - {fw: MLPS, clause: "8.1.4.3", rel: 交集, strength: 6, why: 主机与应用审计}
   - {fw: MLPS, clause: "8.1.5.2", rel: 交集, strength: 5, why: 审计管理}
   - {fw: MLPS, clause: "8.1.5.4", rel: 交集, strength: 6, why: 集中管控与统一监测}
+  - {fw: ISO27001, clause: "A.8.15", rel: 交集, strength: 8, why: 日志}
+  - {fw: ISO27001, clause: "A.8.16", rel: 交集, strength: 8, why: 监视活动}
+  - {fw: ISO27001, clause: "A.8.17", rel: 交集, strength: 5, why: 时钟同步}
   ISO.TEC.04:
   - {fw: MLPS, clause: "8.1.3.1", rel: 交集, strength: 5, why: 边界防护}
   - {fw: MLPS, clause: "8.1.3.2", rel: 交集, strength: 5, why: 边界访问控制}
   - {fw: MLPS, clause: "8.1.10.9", rel: 交集, strength: 6, why: 密码管理}
+  - {fw: ISO27001, clause: "A.8.20", rel: 交集, strength: 8, why: 网络安全}
+  - {fw: ISO27001, clause: "A.8.21", rel: 交集, strength: 6, why: 网络服务的安全}
+  - {fw: ISO27001, clause: "A.8.22", rel: 交集, strength: 6, why: 网络隔离}
+  - {fw: ISO27001, clause: "A.8.24", rel: 交集, strength: 8, why: 密码技术的使用}
   ISO.TEC.05:
   - {fw: MLPS, clause: "8.1.9.4", rel: 交集, strength: 6, why: 自行软件开发}
   - {fw: MLPS, clause: "8.1.10.10", rel: 交集, strength: 6, why: 变更管理}
+  - {fw: ISO27001, clause: "A.8.25", rel: 交集, strength: 8, why: 安全开发生命周期}
+  - {fw: ISO27001, clause: "A.8.28", rel: 交集, strength: 7, why: 安全编码}
+  - {fw: ISO27001, clause: "A.8.29", rel: 交集, strength: 6, why: 开发和验收中的安全测试}
+  - {fw: ISO27001, clause: "A.8.32", rel: 交集, strength: 8, why: 变更管理}
   ISO.PER.01:
   - {fw: MLPS, clause: "8.1.7.5", rel: 交集, strength: 6, why: 定期安全检查}
+  - {fw: ISO27001, clause: "9.1", rel: 交集, strength: 8, why: 监视、测量、分析和评价}
+  - {fw: ISO27001, clause: "9.2", rel: 交集, strength: 8, why: 内部审核}
+  - {fw: ISO27001, clause: "A.5.35", rel: 交集, strength: 6, why: 信息安全的独立评审}
+  - {fw: ISO27001, clause: "A.5.36", rel: 交集, strength: 6, why: 策略规则和标准的符合性}
   ISO.PER.02:
   - {fw: MLPS, clause: "8.1.6.4", rel: 交集, strength: 4, why: 制度定期论证与评审}
+  - {fw: ISO27001, clause: "9.3", rel: 等价, strength: 9, why: 管理评审}
+  ISO.PER.03:
+  - {fw: ISO27001, clause: "10.2", rel: 等价, strength: 9, why: 不符合及纠正措施}
+  - {fw: ISO27001, clause: "10.1", rel: 交集, strength: 7, why: 持续改进}
   NSG.GOV.01:
   - {fw: MLPS, clause: "8.1.9.2", rel: 交集, strength: 5, why: 安全建设规划设计}
+  - {fw: CSF, clause: "GV.OC-01", rel: 交集, strength: 6, why: 组织使命指导风险管理}
+  - {fw: CSF, clause: "GV.RM-01", rel: 交集, strength: 7, why: 风险管理目标确立并获认可}
+  - {fw: CSF, clause: "GV.RM-03", rel: 交集, strength: 5, why: 纳入企业风险管理}
   NSG.GOV.02:
   - {fw: CII_REG, clause: "14", rel: 交集, strength: 7, why: 设置专门安全管理机构}
   - {fw: MLPS, clause: "8.1.7.1", rel: 交集, strength: 5, why: 安全管理岗位与领导小组}
   - {fw: GBT39204, clause: "7.3", rel: 交集, strength: 6, why: 关基安全管理机构}
+  - {fw: CSF, clause: "GV.RR-01", rel: 交集, strength: 8, why: 领导层对网络安全风险负责}
+  - {fw: CSF, clause: "GV.RR-02", rel: 交集, strength: 7, why: 角色、职责与权限确立}
+  - {fw: CSF, clause: "GV.OV-01", rel: 交集, strength: 6, why: 评审风险管理策略结果}
   NSG.GOV.03:
   - {fw: CSL, clause: "23", rel: 交集, strength: 6, why: 内部安全管理制度和操作规程}
   - {fw: CII_REG, clause: "13", rel: 交集, strength: 6, why: 安全保护制度和责任制}
   - {fw: MLPS, clause: "8.1.6.2", rel: 交集, strength: 6, why: 安全管理制度体系}
   - {fw: GBT39204, clause: "7.2", rel: 交集, strength: 6, why: 关基安全管理制度}
+  - {fw: CSF, clause: "GV.PO-01", rel: 交集, strength: 8, why: 制定并发布风险管理策略}
+  - {fw: CSF, clause: "GV.PO-02", rel: 交集, strength: 7, why: 策略定期评审更新}
   NSG.ORG.01:
   - {fw: MLPS, clause: "8.1.7.1", rel: 交集, strength: 6, why: 岗位设置与职责}
   - {fw: MLPS, clause: "8.1.7.2", rel: 交集, strength: 5, why: 管理员配备}
   - {fw: CII_REG, clause: "14", rel: 交集, strength: 5, why: 专门安全管理机构}
   - {fw: GBT39204, clause: "7.4", rel: 交集, strength: 6, why: 关基安全管理人员}
+  - {fw: CSF, clause: "GV.RR-02", rel: 交集, strength: 8, why: 角色、职责与权限确立}
+  - {fw: CSF, clause: "GV.RR-03", rel: 交集, strength: 6, why: 资源与编制充足}
   NSG.ORG.02:
   - {fw: CSL, clause: "36", rel: 交集, strength: 6, why: 关基人员教育培训与技能考核}
   - {fw: MLPS, clause: "8.1.8.3", rel: 交集, strength: 6, why: 安全意识教育与岗位技能培训}
+  - {fw: CSF, clause: "PR.AT-01", rel: 交集, strength: 8, why: 全员意识与培训}
+  - {fw: CSF, clause: "PR.AT-02", rel: 交集, strength: 7, why: 专门岗位技能培训}
+  - {fw: CSF, clause: "GV.RR-04", rel: 交集, strength: 6, why: 纳入人力资源管理}
   NSG.CMP.01:
   - {fw: MLPS, clause: "8.1.7.5", rel: 交集, strength: 4, why: 定期安全检查与统计}
+  - {fw: CSF, clause: "GV.OC-03", rel: 交集, strength: 8, why: 法律法规与合同要求的识别与管理}
   NSG.CMP.02:
   - {fw: CSL, clause: "40", rel: 交集, strength: 6, why: 年度检测评估与改进}
   - {fw: CII_REG, clause: "17", rel: 交集, strength: 6, why: 年度检测评估并整改}
   - {fw: GBT39204, clause: "8.2", rel: 交集, strength: 5, why: 检测评估方式和内容}
   - {fw: MLPS, clause: "8.1.10.5", rel: 交集, strength: 5, why: 漏洞和风险管理}
+  - {fw: CSF, clause: "GV.RM-02", rel: 交集, strength: 6, why: 风险偏好与容忍度}
+  - {fw: CSF, clause: "GV.RM-06", rel: 交集, strength: 6, why: 统一的风险计算与沟通方法}
+  - {fw: CSF, clause: "ID.RA-05", rel: 交集, strength: 7, why: 综合威胁脆弱性影响确定风险}
+  - {fw: CSF, clause: "ID.RA-06", rel: 交集, strength: 6, why: 选择并跟踪风险应对}
   NSG.CMP.03:
   - {fw: CII_REG, clause: "13", rel: 交集, strength: 6, why: 安全保护制度和责任制}
   - {fw: CII_REG, clause: "17", rel: 交集, strength: 6, why: 年度检测评估}
   - {fw: GBT39204, clause: "6.1", rel: 交集, strength: 6, why: 关键业务识别}
   - {fw: GBT39204, clause: "6.2", rel: 交集, strength: 5, why: 资产识别}
+  - {fw: CSF, clause: "GV.OC-04", rel: 交集, strength: 7, why: 关键目标、能力与服务}
+  - {fw: CSF, clause: "GV.OC-05", rel: 交集, strength: 6, why: 关键依赖关系}
+  - {fw: CSF, clause: "ID.AM-05", rel: 交集, strength: 6, why: 按重要性排定资产优先级}
   NSG.TEC.01:
   - {fw: MLPS, clause: "8.1.2.1", rel: 交集, strength: 5, why: 网络架构}
   - {fw: MLPS, clause: "8.1.3.1", rel: 交集, strength: 5, why: 边界防护}
   - {fw: GBT39204, clause: "7.5", rel: 交集, strength: 5, why: 安全通信网络}
   - {fw: GBT39204, clause: "7.6", rel: 交集, strength: 5, why: 安全计算环境}
+  - {fw: CSF, clause: "PR.IR-01", rel: 交集, strength: 8, why: 网络与环境防止未授权访问}
+  - {fw: CSF, clause: "PR.PS-01", rel: 交集, strength: 6, why: 配置管理实践}
+  - {fw: CSF, clause: "ID.AM-03", rel: 交集, strength: 5, why: 网络通信与数据流表示}
   NSG.TEC.02:
   - {fw: MLPS, clause: "8.1.4.1", rel: 交集, strength: 6, why: 身份鉴别}
   - {fw: MLPS, clause: "8.1.4.2", rel: 交集, strength: 6, why: 访问控制}
+  - {fw: CSF, clause: "PR.AA-01", rel: 交集, strength: 8, why: 身份与凭证管理}
+  - {fw: CSF, clause: "PR.AA-03", rel: 交集, strength: 7, why: 用户、服务与硬件鉴别}
+  - {fw: CSF, clause: "PR.AA-05", rel: 交集, strength: 8, why: 访问权限的定义、管理与审查}
   NSG.TEC.03:
   - {fw: MLPS, clause: "8.1.9.2", rel: 交集, strength: 6, why: 安全方案设计与建设规划}
+  - {fw: CSF, clause: "PR.PS-06", rel: 交集, strength: 7, why: 安全软件开发实践}
+  - {fw: CSF, clause: "ID.AM-08", rel: 交集, strength: 6, why: 系统全生命周期管理}
   NSG.OPS.01:
   - {fw: CSL, clause: "27", rel: 交集, strength: 6, why: 启动预案、补救并报告}
   - {fw: MLPS, clause: "8.1.5.4", rel: 交集, strength: 5, why: 集中管控与统一监测}
   - {fw: MLPS, clause: "8.1.10.12", rel: 交集, strength: 5, why: 安全事件处置}
   - {fw: GBT39204, clause: "9.1", rel: 交集, strength: 5, why: 监测预警制度}
   - {fw: GBT39204, clause: "11.2", rel: 交集, strength: 5, why: 应急预案和演练}
+  - {fw: CSF, clause: "DE.CM-01", rel: 交集, strength: 7, why: 网络与网络服务监测}
+  - {fw: CSF, clause: "DE.AE-02", rel: 交集, strength: 6, why: 分析异常事态}
+  - {fw: CSF, clause: "RS.MA-01", rel: 交集, strength: 7, why: 启动事件响应计划}
+  - {fw: CSF, clause: "RC.RP-01", rel: 交集, strength: 6, why: 执行恢复计划}
   NSG.OPS.02:
   - {fw: MLPS, clause: "8.1.10.5", rel: 交集, strength: 6, why: 漏洞和风险管理}
   - {fw: MLPS, clause: "8.1.4.4", rel: 交集, strength: 5, why: 入侵防范与漏洞修补}
   - {fw: GBT39204, clause: "10.4", rel: 交集, strength: 5, why: 威胁情报获取与共享}
+  - {fw: CSF, clause: "ID.RA-01", rel: 交集, strength: 8, why: 识别并记录资产脆弱性}
+  - {fw: CSF, clause: "ID.RA-02", rel: 交集, strength: 7, why: 获取网络威胁情报}
+  - {fw: CSF, clause: "ID.RA-08", rel: 交集, strength: 6, why: 脆弱性披露的接收、分析与响应}
+  - {fw: CSF, clause: "PR.PS-02", rel: 交集, strength: 6, why: 软件维护、替换与移除}
   NSG.DAT.01:
   - {fw: DSL, clause: "27", rel: 交集, strength: 6, why: 全流程数据安全管理制度}
   - {fw: GBT39204, clause: "7.10", rel: 交集, strength: 6, why: 数据安全防护}
+  - {fw: CSF, clause: "ID.AM-07", rel: 交集, strength: 7, why: 数据与元数据清单}
+  - {fw: CSF, clause: "PR.DS-01", rel: 交集, strength: 5, why: 静态数据保护}
   NSG.DAT.02:
   - {fw: MLPS, clause: "8.1.4.7", rel: 交集, strength: 5, why: 数据完整性}
   - {fw: MLPS, clause: "8.1.4.8", rel: 交集, strength: 5, why: 数据保密性}
   - {fw: MLPS, clause: "8.1.4.9", rel: 交集, strength: 5, why: 数据备份恢复}
+  - {fw: CSF, clause: "PR.DS-01", rel: 交集, strength: 8, why: 静态数据保护}
+  - {fw: CSF, clause: "PR.DS-02", rel: 交集, strength: 8, why: 传输中数据保护}
+  - {fw: CSF, clause: "PR.DS-11", rel: 交集, strength: 7, why: 数据备份}
   NSG.SCM.01:
   - {fw: MLPS, clause: "8.1.9.10", rel: 交集, strength: 6, why: 服务供应商选择与协议}
   - {fw: CII_REG, clause: "20", rel: 交集, strength: 6, why: 与服务提供者约定安全保密义务}
+  - {fw: CSF, clause: "GV.SC-01", rel: 交集, strength: 7, why: 供应链风险管理计划}
+  - {fw: CSF, clause: "GV.SC-06", rel: 交集, strength: 7, why: 建立关系前尽职调查}
+  - {fw: CSF, clause: "GV.SC-07", rel: 交集, strength: 7, why: 合作期间风险识别与监控}
   NSG.SCM.02:
   - {fw: MLPS, clause: "8.1.10.14", rel: 交集, strength: 6, why: 外包运维管理}
   - {fw: MLPS, clause: "8.1.9.3", rel: 交集, strength: 5, why: 产品采购和使用}
   - {fw: CII_REG, clause: "15", rel: 交集, strength: 5, why: 运行维护服务安全管理}
+  - {fw: CSF, clause: "GV.SC-05", rel: 交集, strength: 8, why: 安全要求写入合同}
+  - {fw: CSF, clause: "GV.SC-04", rel: 交集, strength: 6, why: 供应商按重要性分级}
+  - {fw: CSF, clause: "GV.SC-10", rel: 交集, strength: 6, why: 合作结束后的安排}
   NSG.INV.01:
   - {fw: CII_REG, clause: "16", rel: 交集, strength: 6, why: 安全管理机构经费与人员配备}
+  - {fw: CSF, clause: "GV.RR-03", rel: 交集, strength: 8, why: 资源与编制充足}
   NSG.INV.02:
   - {fw: CII_REG, clause: "13", rel: 交集, strength: 5, why: 网络安全工作责任制}
+  - {fw: CSF, clause: "GV.RR-01", rel: 交集, strength: 6, why: 领导层问责}
+  - {fw: CSF, clause: "GV.OV-03", rel: 交集, strength: 7, why: 评价网络安全风险管理绩效}
