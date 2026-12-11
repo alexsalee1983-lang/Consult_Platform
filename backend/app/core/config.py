@@ -172,6 +172,8 @@ class Settings(BaseSettings):
     regression_gate_rounds: int = 3
     regression_gate_agents: str = ""
     regression_gate_kb: str = ""
+    # #1213：每次结论落一份指标摘要文件（题号、通过与否、命中类别，不含原文）；留空写系统临时目录 eval_gate_summary.json
+    regression_gate_summary: str = ""
     # 知识批次页（三期 B18）发起 kb-import、kb-eval 时，资料目录和题目文件只能在这个目录下（后端容器里的只读挂载）
     kb_batch_dir: str = "/srv/knowledge/downloads"
     # 章节级装配评测集（A24 格式，逗号分隔的文件或目录，目录取其中 *.yaml），B45 缺口分流按它倒推需要日期；

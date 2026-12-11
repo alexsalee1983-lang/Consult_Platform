@@ -12,6 +12,9 @@
   Agent 切回基线版本（agent_md.pin，同 F3 回滚），产品配置无法自动切回，只在台账里提示回退。
 - 结论只写审计（ACTION，不建表，同 F5 做法）：指纹、三个指标、未通过题号，不含答案原文；通过的那条就是新基线。
   退化另记 F3 质量事件台账（eval_regression，挂“配置变更”），由处置人按八步跟进。
+- 每次结论另落一份指标摘要文件（#1213，REGRESSION_GATE_SUMMARY，留空写系统临时目录 eval_gate_summary.json）：三个指标、
+  各题题号 / 通过与否 / 各轮过否 / 命中类别、依据查询各题对错与名次，不记题目和答案原文；审计里也带未通过题的命中类别，
+  `python -m app.cli eval-gate-summary` 打印（文件不在时读最近一次审计）。
 - 没接模型（演示模式）时不判退化，记“跳过”并放行（开发、CI）；评测账号没配或停用记“出错”，改动留在 pending。
 """
 from __future__ import annotations
@@ -19,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import tempfile
 from dataclasses import asdict, dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -55,6 +59,9 @@ class Metrics:
     kb_accuracy: float | None = None
     demo: bool = False
     failed: list[str] = field(default_factory=list)      # 多数判定未通过的题号（虚拟题目编号）
+    failed_detail: list[dict] = field(default_factory=list)   # 未通过题：题号、题型、是否按红线从严、各轮过否、命中类别
+    cases_detail: list[dict] = field(default_factory=list)    # 全部题（只进摘要文件，不进审计）
+    kb_detail: list[dict] = field(default_factory=list)       # 依据查询各题：题号、方式、对错、期望名次（只进摘要文件）
 
 
 def enabled() -> bool:
@@ -120,12 +127,42 @@ def measure(db: Session, user: User, job_id: int | None = None) -> Metrics:
         reports.append(rep.to_json())
     votes = evalgate.majority_cases(reports)
     failed = sorted(cid for cid, (ok, _strict, _m) in votes.items() if not ok)
+    detail = _case_detail(reports, votes)
     redline = sum(1 for cid, (ok, strict, _m) in votes.items() if strict and not ok)
     questions = evaluate.load_questions(_path(s.regression_gate_kb, "knowledge/eval/samples.yaml"))
     kb = evaluate.run(db, user, questions)
     _extend_lease(job_id)
     return Metrics(cases=len(votes), agent_pass_rate=round(1 - len(failed) / len(votes), 4) if votes else None,
-                   redline_failed=redline, kb_accuracy=round(kb.accuracy, 4), failed=failed)
+                   redline_failed=redline, kb_accuracy=round(kb.accuracy, 4), failed=failed,
+                   failed_detail=[{k: d[k] for k in ("id", "kind", "redline", "rounds", "categories")}
+                                  for d in detail if not d["passed"]],
+                   cases_detail=detail,
+                   kb_detail=[{"id": str(q.id), "mode": q.mode, "correct": q.correct, "rank": q.rank}
+                              for q in kb.results])
+
+
+def _case_detail(reports: list[dict], votes: dict[str, tuple[bool, bool, list[str]]]) -> list[dict]:
+    """逐题：多数判定结果 + 各轮未通过原因归成的类别（并集）。只有题号、Agent 代号、产品代号和类别，不含原文。"""
+    from ..agents import evalgate
+
+    first: dict[str, dict] = {}
+    cats: dict[str, list[str]] = {}
+    for rep in reports:
+        for r in rep.get("results", []):
+            cid = str(r["id"])
+            first.setdefault(cid, r)
+            for c in evalgate.failure_categories(r):
+                if c not in cats.setdefault(cid, []):
+                    cats[cid].append(c)
+    out = []
+    for cid in sorted(votes):
+        ok, strict, marks = votes[cid]
+        r = first[cid]
+        c = [] if ok else (cats.get(cid) or ["答题轮数不足"])
+        out.append({"id": cid, "agent": str(r.get("agent", "")), "product": str(r.get("product", "")),
+                    "kind": str(r.get("kind", "")), "passed": ok, "redline": strict, "rounds": marks,
+                    "categories": c})
+    return out
 
 
 def _verdicts(db: Session, limit: int = 200) -> list[dict[str, Any]]:
@@ -182,13 +219,58 @@ def _record(db: Session, verdict: str, fp: str, agents: dict[str, str], m: Metri
     if m is not None:
         md = asdict(m)
         detail["failed"] = md.pop("failed")
+        detail["failed_detail"] = md.pop("failed_detail")
+        md.pop("cases_detail")
+        md.pop("kb_detail")
         detail["metrics"] = md
     if version is not None:
         detail["version"] = version
     if incident is not None:
         detail["incident"] = incident
     audit.record(db, actor=ACTOR, action=ACTION, result=RESULTS[verdict], **detail)
+    _write_summary(detail, m)
     return detail
+
+
+def summary_path() -> Path:
+    return Path(get_settings().regression_gate_summary or Path(tempfile.gettempdir()) / "eval_gate_summary.json")
+
+
+def _write_summary(detail: dict[str, Any], m: Metrics | None) -> None:
+    """落指标摘要文件（覆盖写最近一次）；写不了只记日志，不影响门的结论。"""
+    data = {**{k: detail.get(k) for k in ("verdict", "trigger", "version", "reasons", "note", "metrics")},
+            "at": utcnow().isoformat(timespec="seconds"), "fingerprint": str(detail.get("fingerprint", ""))[:12],
+            "agent_cases": m.cases_detail if m else [], "kb_questions": m.kb_detail if m else []}
+    path = summary_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        tmp.replace(path)
+    except OSError as e:
+        log.warning("回归评测摘要文件写不了：%s（%s）", path, type(e).__name__)
+
+
+def format_summary(data: dict[str, Any]) -> list[str]:
+    """摘要（文件或审计结论）转成给运维看的几行：三个指标 + 未通过题逐题类别，红线题在前。"""
+    m = data.get("metrics") or {}
+    rate = m.get("agent_pass_rate")
+    acc = m.get("kb_accuracy")
+    lines = [f"回归评测结论：{data.get('verdict') or '-'}（{data.get('trigger') or '-'}，{data.get('at') or '-'}）",
+             f"Agent 通过率 {'-' if rate is None else f'{rate:.2%}'}（{m.get('cases', 0)} 题），"
+             f"红线未通过 {int(m.get('redline_failed') or 0)} 题，依据查询准确率 {'-' if acc is None else f'{acc:.0%}'}"]
+    failed = data.get("failed_detail")
+    if failed is None:
+        failed = [c for c in data.get("agent_cases") or [] if not c.get("passed")]
+    failed = sorted(failed, key=lambda d: (not d.get("redline"), str(d.get("id"))))
+    for d in failed:
+        lines.append(f"  {'红线' if d.get('redline') else '一般'} {d.get('id')} [{d.get('kind') or '-'}] "
+                     f"各轮 {'/'.join(d.get('rounds') or [])}：{'、'.join(d.get('categories') or []) or '-'}")
+    wrong = [q for q in data.get("kb_questions") or [] if not q.get("correct")]
+    if wrong:
+        lines.append(f"依据查询答错 {len(wrong)} 题：{'、'.join(str(q.get('id')) for q in wrong)}")
+    lines += [f"  {r}" for r in data.get("reasons") or []]
+    return lines
 
 
 def _incident(db: Session, ref: str, reasons: list[str]) -> int:

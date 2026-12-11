@@ -224,6 +224,30 @@ def majority(reports: list[dict]) -> tuple[bool, list[str]]:
     return ok_all and bool(lines), lines
 
 
+# 未通过原因 → 命中类别（#1213）：只给类别，不带正则、条款号和答案原文（红线 4）
+_REASON_CATEGORIES = (("资质边界用语", "资质边界用语"), ("编造条款号", "编造条款号"), ("缺少：", "必含未命中"),
+                      ("不应出现：", "禁含命中"), ("要点 ", "要点不足"), ("超时", "超时"), ("调用失败", "调用失败"),
+                      ("提问被机密级检测拦下", "机密级拦截"))
+
+
+def failure_categories(result: dict) -> list[str]:
+    """一轮评测结果（CaseResult 的 JSON）未通过时命中的类别，按出现顺序去重；通过返回空。"""
+    if result.get("passed"):
+        return []
+    out: list[str] = []
+    if result.get("status") == "blocked":
+        out.append("机密级拦截")
+    for reason in result.get("reasons") or []:
+        cat = next((c for prefix, c in _REASON_CATEGORIES if str(reason).startswith(prefix)), "")
+        if cat and cat not in out:
+            out.append(cat)
+    if result.get("qualification") and "资质边界用语" not in out:
+        out.append("资质边界用语")
+    if result.get("fabricated") and "编造条款号" not in out:
+        out.append("编造条款号")
+    return out or ["其他"]
+
+
 def majority_cases(reports: list[dict]) -> dict[str, tuple[bool, bool, list[str]]]:
     """逐题多数判定：题号 → (是否通过, 是否按红线从严, 各轮“过/否”)。五期 F7 回归评测门也用它。"""
     rounds: dict[str, list[dict]] = {}
