@@ -534,6 +534,7 @@ export default function Deliverable({ code, dcode }) {
     api.members(code).then(setMembers).catch(() => setMembersBad(true));
   }, [code]);
   const [seq, setSeq] = useState(1);
+  const [cmtTick, setCmtTick] = useState(0);   // issue 1231：导入客户批注后重读批注合并
   const [error, setError] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -702,7 +703,9 @@ export default function Deliverable({ code, dcode }) {
           {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager}
             onChanged={(a) => { if (a === "submit") setSubmitted(true); return fromTasks && ["sign", "merged", "return"].includes(a) ? navigate("/my-tasks") : load(); }} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
-          {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} strict={strict} />}
+          {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} strict={strict}
+            onChanged={async () => { await load(); setCmtTick((t) => t + 1); }} />}
+          {mode === 3 && !so.merged && <CommentsPanel code={code} dcode={dcode} source="client" refresh={cmtTick} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
           {ask > 0 && profile}
           <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass} kbw={kbw}
