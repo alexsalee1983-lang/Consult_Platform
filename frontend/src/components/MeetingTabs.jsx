@@ -256,23 +256,36 @@ export const MIDTERM = {
 // ⑰ 方案评审回流：评审意见（R）逐条录入，处理三选一
 const reviewItems = (m) => m && { ...m, items: m.items.map((i) => ({ ...i, key: i.target, label: i.target_name, suggested: i.text })) };
 let reviewCan = false;
+let reviewTargets = [];       // #1197：“涉及”下拉选项（后端给中文名，value 是内部键，界面不显示）
 export const REVIEW = {
   choices: () => [["accept", "接受", false], ["change_order", "转变更单", true], ["rework", "Agent 回改", false]],
-  load: (code) => api.reviewReturn(code).then((r) => { reviewCan = !!r.can_confirm; return reviewItems(r.meeting); }),
+  load: (code) => api.reviewReturn(code).then((r) => {
+    reviewCan = !!r.can_confirm; reviewTargets = r.targets || [];
+    return reviewItems(r.meeting);
+  }),
   open: (code) => api.openReviewReturn(code).then(reviewItems),
   mark: (code, m, it, result, value) => api.markReview(code, it.id, result, value).then((r) => reviewItems({ items: [r] }).items[0]),
   preview: (code) => api.reviewPreview(code),
   confirm: (code) => api.confirmReview(code),
   canConfirm: () => reviewCan,
+  targets: () => reviewTargets,
 };
 
-function AddOpinion({ onAdd }) {
+function AddOpinion({ onAdd, targets = [] }) {
+  const groups = [...new Set(targets.map((t) => t.group))];
   const [text, setText] = useState("");
   const [target, setTarget] = useState("");
   const add = async () => { if (await onAdd(text.trim(), target.trim())) { setText(""); setTarget(""); } };
   return (
     <div aria-label="录入评审意见" style={{ display: "flex", gap: 6, alignItems: "flex-start", flexWrap: "wrap", marginBottom: 8 }}>
-      <input className="inp" value={target} placeholder="D5-2 / D7 / RM:M-01" title="涉及：章（如 5-2）、整件或路线图措施" aria-label="涉及" onChange={(e) => setTarget(e.target.value)} />
+      <select className="inp" value={target} title="涉及：方案、制度包、路线图的整件或某一章，或路线图措施" aria-label="涉及" onChange={(e) => setTarget(e.target.value)}>
+        <option value="">{targets.length ? "选涉及的交付件或章" : "还没有可选的交付件或章"}</option>
+        {groups.map((g) => (
+          <optgroup key={g} label={g}>
+            {targets.filter((t) => t.group === g).map((t) => <option key={t.value} value={t.value}>{t.name}</option>)}
+          </optgroup>
+        ))}
+      </select>
       <textarea className="inp w-l" rows={2} value={text} placeholder="会上或批注里的评审意见" aria-label="评审意见" onChange={(e) => setText(e.target.value)} />
       <button type="button" className="btn sm" disabled={!text.trim() || !target.trim()} onClick={add}>记一条</button>
     </div>
@@ -360,7 +373,7 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
       </div>
       {err && <div className="note-amber" style={{ marginBottom: 8 }}>{err}</div>}
       {tab === "live" && <Live m={base} t={t} locked={locked} onMark={onMark} choices={choices}
-        extra={src === REVIEW && <AddOpinion onAdd={onAdd} />} />}
+        extra={src === REVIEW && <AddOpinion onAdd={onAdd} targets={src.targets()} />} />}
       {tab === "min" && <Minutes code={code} m={base} t={t} locked={locked} setErr={setErr} fixes={fixes} onCorrect={onCorrect} generic={!!src.generic} />}
       {tab === "back" && <Back code={code} m={base} t={t} pv={pv} locked={locked} onConfirm={onConfirm} canConfirm={src.canConfirm(m)} generic={!!src.generic} strict={strict} onChanged={onChanged} />}
       {tab === "op" && <Opinions m={base} pv={pv} />}
