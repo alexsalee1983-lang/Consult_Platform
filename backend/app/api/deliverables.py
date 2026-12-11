@@ -6,7 +6,6 @@ GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}           某章�
 PUT  /api/projects/{code}/deliverables/{dcode}/sections/{seq}           顾问修改某章：新建一个版本（可带 base_version 防覆盖）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/diff      两个版本的差异（?a=1&b=2，统一 diff 格式）
 GET  /api/projects/{code}/assessment                                    成熟度初判、符合性条、风险矩阵（二期 A10，规则见 app/project/assessment.py）
-GET  /api/projects/{code}/knowledge-updates                             引用的知识条目已更新或下线、需要复核的章节（二期 B4）
 GET  /api/projects/{code}/deliverables/{dcode}/export                   导出 Word（各章当前版本，套模板；规则见 app/project/export.py）
      ?format=pptx 导出 PowerPoint（二期 A9，规则见 app/project/export_pptx.py）
      挂本交付件、未关闭且已“冻结导出”的质量事件存在时 409（四期 F3②）
@@ -204,11 +203,6 @@ class Assessment(BaseModel):
 @router.get("/{code}/assessment", response_model=Assessment)
 def project_assessment(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     return assessment.view(db, project_for_member(db, code, user))
-
-
-@router.get("/{code}/knowledge-updates", response_model=list[KnowledgeUpdate])
-def knowledge_updates(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    return kb_impact.project_updates(db, project_for_member(db, code, user))
 
 
 @router.get("/{code}/control-refs/{control_id}")

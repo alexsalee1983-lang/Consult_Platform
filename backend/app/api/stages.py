@@ -2,7 +2,6 @@
 
 GET  /api/projects/{code}/stages                 各阶段的交付件与退出条件、当前阶段、按规则应到的阶段
 GET  /api/projects/{code}/stages/{phase}/pack    阶段包 zip（汇报 PPT 草稿 + 各交付件 Word + 清单）；只出启动、分析、验收
-GET  /api/projects/{code}/weekly-brief           本周简报（自动完成 / 人工处理 / 待办，只有计数和编号）
 
 只给项目成员（非成员 404）。
 """
@@ -36,7 +35,3 @@ def stage_pack(code: str, phase: str, db: Session = Depends(get_db), user: User 
         "Content-Disposition": f"attachment; filename=\"{p.code}-pack.zip\"; filename*=UTF-8''{quote(r.filename)}",
         "Cache-Control": "no-store"})
 
-
-@router.get("/{code}/weekly-brief")
-def weekly_brief(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    return svc.weekly_brief(db, project_for_member(db, code, user))

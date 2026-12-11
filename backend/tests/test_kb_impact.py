@@ -12,6 +12,13 @@ from app.models import KbItem, User
 from .conftest import create_user, logged_in_client
 from .test_deliverables import _base, _new_project
 
+def _updates(code: str) -> list[dict]:
+    """#1196：项目级 knowledge-updates 接口已下线（交付件详情各章 knowledge_updates 已带），这里直接取服务结果。"""
+    from app.models import Project
+    from app.project import kb_impact
+    with SessionLocal() as db:
+        return kb_impact.project_updates(db, db.scalar(select(Project).where(Project.code == code)))
+
 
 def _content(title: str, body: str) -> VersionContent:
     return VersionContent(title=title, body=body, source_type="public", source_detail="公开资料",
@@ -50,12 +57,11 @@ def test_updated_and_retired_items_flag_sections_until_rewritten():
         c.put(f"{_base(code)}/outline", json={"titles": ["现状", "差距"]})
         assert c.put(f"{_base(code)}/sections/1", json={"body": f"日志应集中分析 [{doc_id}]。"}).status_code == 201
         c.put(f"{_base(code)}/sections/2", json={"body": "差距待定。[推断]"})
-        url = f"/api/projects/{code}/knowledge-updates"
-        assert c.get(url).json() == []
+        assert _updates(code) == []
         # 引用计数按增量断言：doc_id 是知识区内 max+1，知识区重建而主库保留时（测试机曾出现）旧章节会引用同号条目
         assert k.get(f"/api/kb/items/{doc_id}/usage").json() == {k_: base[k_] + 1 for k_ in base}
         assert c.get(f"/api/kb/items/{doc_id}/usage").status_code == 403          # 顾问看不到引用计数
-        assert other.get(url).status_code == 404                                  # 非成员
+        assert other.get(_base(code)).status_code == 404                          # 非成员看不到交付件（含各章知识更新）
 
         with SessionLocal() as db:                                                # 条目发布第 2 版
             item = db.scalar(select(KbItem).where(KbItem.doc_id == doc_id))
@@ -64,7 +70,7 @@ def test_updated_and_retired_items_flag_sections_until_rewritten():
             rv.review(db, db.scalar(select(User).where(User.username == expert2[0])), v2, "content", "approve")
             rv.review(db, db.scalar(select(User).where(User.username == admin[0])), v2, "compliance", "approve")
 
-        rows = c.get(url).json()
+        rows = _updates(code)
         assert [(r["deliverable"], r["section"], r["doc_id"], r["change"], r["current_version"]) for r in rows] == \
             [("D4", 1, doc_id, "updated", 2)]
         d = c.get(_base(code)).json()
@@ -73,11 +79,11 @@ def test_updated_and_retired_items_flag_sections_until_rewritten():
 
         # 顾问复核后改写本章：提醒消失
         assert c.put(f"{_base(code)}/sections/1", json={"body": f"日志应集中分析并留存 [{doc_id}]。"}).status_code == 201
-        assert c.get(url).json() == []
+        assert _updates(code) == []
 
         with SessionLocal() as db:                                                # 条目下线
             item = db.scalar(select(KbItem).where(KbItem.doc_id == doc_id))
             rv.retire(db, db.scalar(select(User).where(User.username == admin[0])), item, "标准已废止")
-        rows = c.get(url).json()
+        rows = _updates(code)
         assert [(r["section"], r["change"]) for r in rows] == [(1, "retired")]
         assert k.get("/api/kb/items/L4-NOPE-0000/usage").status_code == 404

@@ -7,10 +7,16 @@ from sqlalchemy import select
 
 from app.core.db import KB_BIND, SessionLocal
 from app.kb import meta
+from app.kb import review as rv
 from app.main import app
 from app.models import AuditLog, KbChunk, KbItem, KbVersion
 
 from .conftest import create_user, logged_in_client, on_postgres, on_s3
+
+
+def _due() -> list[str]:
+    with SessionLocal() as db:
+        return [v.item.doc_id for v in rv.review_due(db, 30)]
 
 BODY = "## 交接班\n\n交接班时必须核对未闭环的一级事件和升级记录。\n\n## 夜间\n\n无夜班客户由托管方初筛，一级事件电话升级轮值负责人。"
 
@@ -132,10 +138,10 @@ def test_single_reviewer_public_switch(people, monkeypatch):
     assert both.post(f"/api/kb/versions/{vid}/review", json={"role": "content", "decision": "approve"}).status_code == 200
     r = both.post(f"/api/kb/versions/{vid}/review", json={"role": "compliance", "decision": "approve"})
     assert r.json()["status"] == "published" and r.json()["single_review"] is True
-    assert doc_id in [x["doc_id"] for x in people["expert2"].get("/api/kb/review-due").json()]   # 待补复审
+    assert doc_id in [x["doc_id"] for x in _due()]   # 待补复审
     assert both.post(f"/api/kb/items/{doc_id}/reconfirm").status_code == 403                     # 作者不能补复审
     assert people["expert2"].post(f"/api/kb/items/{doc_id}/reconfirm").json()["single_review"] is False
-    assert doc_id not in [x["doc_id"] for x in people["expert2"].get("/api/kb/review-due").json()]
+    assert doc_id not in [x["doc_id"] for x in _due()]
     with SessionLocal() as db:
         pub = [json.loads(a.detail) for a in db.scalars(select(AuditLog).where(AuditLog.action == "kb.publish"))]
         rec = [json.loads(a.detail) for a in db.scalars(select(AuditLog).where(AuditLog.action == "kb.reconfirm"))]
@@ -209,13 +215,13 @@ def test_retire_reconfirm_and_review_due(people):
     with SessionLocal() as db:
         db.get(KbVersion, v["id"]).review_date = date.today() - timedelta(days=1)
         db.commit()
-    due = [x["doc_id"] for x in people["expert2"].get("/api/kb/review-due").json()]
+    due = [x["doc_id"] for x in _due()]
     assert doc_id in due
-    assert people["consultant"].get("/api/kb/review-due").status_code == 403
+    assert people["consultant"].get("/api/kb/review-due").status_code == 404   # #1196 已下线，到期复核走 /api/kb/review-queue
     assert people["admin"].post(f"/api/kb/items/{doc_id}/reconfirm").status_code == 403    # 复审须知识专家
     r = people["expert2"].post(f"/api/kb/items/{doc_id}/reconfirm")
     assert r.json()["review_date"] == meta.default_review_date("L2", date.today()).isoformat()
-    assert doc_id not in [x["doc_id"] for x in people["expert2"].get("/api/kb/review-due").json()]
+    assert doc_id not in [x["doc_id"] for x in _due()]
 
     assert people["expert2"].post(f"/api/kb/items/{doc_id}/retire", json={}).status_code == 403
     assert people["admin"].post(f"/api/kb/items/{doc_id}/retire", json={"reason": "已被新模板替代"}).status_code == 200
