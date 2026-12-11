@@ -181,8 +181,8 @@ test("项目栏：项目管理组下两项——交付管理（四页签任一�
   const c = await render(<Routes><Route path="/project/:code/*" element={<ProjectRail code="BANK-A" />} /></Routes>, "/project/BANK-A/exc");
   const g = c.querySelector('[aria-label="项目管理"]');
   expect([...g.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.textContent])).toEqual([
-    ["/project/BANK-A/docs", "交付管理"], ["/project/BANK-A/settings", "交付设置"]]);
-  expect(g.querySelector("a.on").textContent).toBe("交付管理");
+    ["/project/BANK-A/docs", "交付管理1"], ["/project/BANK-A/settings", "交付设置"]]);   // issue 1223 角标 = 变更待判定（base 里 1 条）
+  expect(g.querySelector("a.on").textContent).toBe("交付管理1");
 });
 
 // 六期 #1149 D15：异常处理加“记录结论异议”——存为该交付件的客户意见卡（走机密级检测、严格档占位符、审计不记原文）

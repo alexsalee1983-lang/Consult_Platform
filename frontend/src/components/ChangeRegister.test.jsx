@@ -21,7 +21,6 @@ async function render() {
   return el;
 }
 const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent.includes(t));
-const ALL = ["clarify", "adjust", "formal", "reject"];
 const SUMMARY = { counts: { draft: 1 }, contract_days: 96, days_effective: 0.5, days_pending: 6, baseline: 1, conclusion: "已生效变更累计 +0.5 人日",
   series: [{ reg_code: "BG-01", date: "2027-01-05", days: 0.5, cum: 0.5 }] };
 const ITEMS = [
