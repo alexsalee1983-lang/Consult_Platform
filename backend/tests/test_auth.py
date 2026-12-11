@@ -497,7 +497,6 @@ PROTECTED = [
     ("GET", "/api/kb/health/month-plan/outcome"),
     ("GET", "/api/projects/BANK-A/kb-feedback"),
     ("POST", "/api/projects/BANK-A/kb-feedback"),
-    ("GET", "/api/kb-usage"),
 ]
 
 

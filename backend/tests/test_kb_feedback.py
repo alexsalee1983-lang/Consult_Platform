@@ -215,25 +215,20 @@ def test_usage_stats_citations_and_adoption(people):
     try:
         c.post(f"/api/projects/{code}/kb-feedback", json={**_review(seq=2), "doc_id": y, "rating": "useful",
                                                           "note": "很好用的模板"})
-        assert c.get("/api/kb-usage").status_code == 403       # 顾问看不到看板（与 B4 引用计数一致）
+        # #1205：使用统计页由知识全景（/api/kb/panorama）取代，独立接口 /api/kb-usage 已下线；口径仍是 feedback.stats
+        assert c.get("/api/kb-usage").status_code == 404
     finally:
         c.close()
-    c = logged_in_client(app, people["expert"])
-    try:
-        r = c.get("/api/kb-usage", params={"days": 30})
-        assert r.status_code == 200, r.text
-        body = r.json()
-        assert "很好用的模板" not in r.text and code not in r.text
-        items = {i["doc_id"]: i for i in body["items"]}
-        assert items[x]["section_citations"] == 1 and items[x]["chat_citations"] == 1
-        assert items[x]["citations"] == 2 and items[x]["adoption_rate"] == 0.0
-        assert items[y]["section_citations"] == 2 and items[y]["adoption_rate"] == 1.0
-        assert items[y]["feedback"] == {"useful": 1, "outdated": 0, "wrong": 0}
-        assert items[y]["title"].startswith("反馈测试-F7-")
-        assert body["totals"]["citations"] >= 5
-        assert c.get("/api/kb-usage", params={"days": 0}).status_code == 422
-    finally:
-        c.close()
+    with SessionLocal() as db:
+        body = fb.stats(db, 30)
+    assert "很好用的模板" not in json.dumps(body, ensure_ascii=False) and code not in json.dumps(body, ensure_ascii=False)
+    items = {i["doc_id"]: i for i in body["items"]}
+    assert items[x]["section_citations"] == 1 and items[x]["chat_citations"] == 1
+    assert items[x]["citations"] == 2 and items[x]["adoption_rate"] == 0.0
+    assert items[y]["section_citations"] == 2 and items[y]["adoption_rate"] == 1.0
+    assert items[y]["feedback"] == {"useful": 1, "outdated": 0, "wrong": 0}
+    assert items[y]["title"].startswith("反馈测试-F7-")
+    assert body["totals"]["citations"] >= 5
 
 
 def test_delete_for_project(people):
