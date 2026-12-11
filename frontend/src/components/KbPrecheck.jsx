@@ -36,7 +36,9 @@ export default function KbPrecheck({ code }) {
       <section className="pnl pad mb12" aria-label="预检结论">
         <div className="sb">
           <h2 className="h2">预检结论</h2>
-          <span className="sub">{pre.product} × {pre.industry} × {pre.jurisdiction}</span>
+          <span className="sub">{pre.product} × {pre.industry} × {pre.jurisdiction}
+            {/* K3（#1228，口径 K048）：立项当日的知识快照号，事后按它查当时的可写状态 */}
+            <span aria-label="立项快照"> · 立项快照 <span className="mono">{pre.snapshot?.label || "无（立项当日还没有每日快照）"}</span></span></span>
         </div>
         <div className="kpis">
           <div className="pnl pad"><span className="cap">可写率</span><span className="kpi-v">{pre.writable_rate == null ? "—" : `${pre.writable_rate}%`}</span></div>

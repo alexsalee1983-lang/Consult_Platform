@@ -18,6 +18,7 @@ const PANO = (withUnmounted) => ({
   coverage: [{ key: "MLPS", label: "等保 2.0", rate: 92, controls: 5, clauses: 40 }, { key: "ISO", label: "ISO 27001", rate: 78, controls: 4, clauses: 20 }],
   types: [{ label: "依据原文", n: 20 }, { label: "行业参考要点", n: 2 }],
   growth: [{ date: "2026-09-08", n: 10 }, { date: "2026-12-07", n: 30 }],
+  reuse: { top: [{ doc_id: "KB-000009", title: "虚拟告警分级模板", citations: 37, last_cited: "2026-12-07" }], zero: 3 },
   options: { products: [{ code: "SOC", name: "SOC 评估" }], industries: ["银行"], regions: { CN: "中国大陆" } },
 });
 vi.mock("../api.js", async (orig) => ({
@@ -48,7 +49,7 @@ const clickText = async (sel, text) => {
   await act(async () => { b.click(); });
 };
 
-test("顾问：12 域 × 4 层矩阵、行业参考列提示、无未挂载数、每行“→ 看缺口”到健康总览、无 v4 禁用词与测评认证结论字样", async () => {
+test("顾问：12 域 × 4 层矩阵、行业参考列提示、无未挂载数、每格“→ 看缺口”到健康总览、无 v4 禁用词与测评认证结论字样", async () => {
   await render();
   const heads = [...el.querySelectorAll("table[aria-label='知识全景矩阵'] thead th")].map((t) => t.textContent);
   for (const l of LAYERS) expect(heads.some((h) => h.includes(l))).toBe(true);
@@ -56,7 +57,7 @@ test("顾问：12 域 × 4 层矩阵、行业参考列提示、无未挂载数�
   expect(el.textContent).toContain("治理与战略");
   expect(el.textContent).not.toContain("未挂");
   expect(el.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够/);
-  expect([...el.querySelectorAll("a")].filter((x) => x.textContent.includes("→ 看缺口")).length).toBe(2);   // 每个域一行一个
+  expect([...el.querySelectorAll("table[aria-label='知识全景矩阵'] tbody td a")].filter((x) => x.textContent === "→ 看缺口").length).toBe(8);   // K3：2 域 × 4 层，每格一个
   expect([...el.querySelectorAll("a")].find((x) => x.textContent.includes("看缺口")).getAttribute("href")).toBe("/kb/health");   // 顾问看不到缺口页
   expect(el.textContent).toContain("等保 2.0");
   expect(el.textContent).toContain("现状");
@@ -70,6 +71,8 @@ test("负责人：看到未挂载数与“→ 看缺口”跳缺口与补齐（�
   roles = ["project_lead"];
   await render();
   expect(el.textContent).toContain("未挂 4");
+  const pool = [...el.querySelectorAll("a")].find((x) => x.textContent.includes("未挂 4"));
+  expect(pool.getAttribute("href")).toBe("/kb/gaps?kind=pool");   // K3：未挂可点，到待挂载池
   const a = [...el.querySelectorAll("a")].find((x) => x.textContent.includes("看缺口"));
   expect(a.getAttribute("href")).toBe("/kb/gaps");
 });
@@ -103,4 +106,11 @@ test("对照某日：切换后请求带 as_of；反查按条款号找到控制�
   });
   await act(async () => { q.form.requestSubmit(); });
   expect(el.textContent).toContain("GB/T 22239 8.1.5.4");
+});
+
+test("K3：右栏“引用 · 复用”表——条目、引用次数、最后引用日，另计零引用", async () => {
+  await render();
+  const r = el.querySelector("[aria-label='引用 · 复用']");
+  expect([...r.querySelectorAll("tbody td")].map((x) => x.textContent)).toEqual(["虚拟告警分级模板", "37", "12-07"]);
+  expect(r.textContent).toContain("零引用 3 条");
 });
