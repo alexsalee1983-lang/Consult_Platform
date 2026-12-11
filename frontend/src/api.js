@@ -364,6 +364,18 @@ export const api = {
     request(`/api/projects/${encodeURIComponent(code)}/survey/facts/${id}/confirm`, { method: "POST", body: JSON.stringify({ confirmed_role }) }),
   needEvidence: (code, id) =>   // 五期 A60 D3 页：事实标待补证
     request(`/api/projects/${encodeURIComponent(code)}/survey/facts/${id}/need-evidence`, { method: "POST" }),
+  // 六期 #1186 事实清单工作台：改事实（回写并重算报告受影响段落）、D3 客户确认版导出 / 导入 / 逐条处理
+  reviseSurveyFact: (code, id, value, confirmed_role) =>
+    request(`/api/projects/${encodeURIComponent(code)}/survey/facts/${id}/revise`, { method: "POST", body: JSON.stringify({ value, confirmed_role }) }),
+  d3Confirm: (code) => request(`/api/projects/${encodeURIComponent(code)}/d3/client-confirm`),
+  d3ConfirmExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/d3/client-confirm/export.xlsx`),
+  d3ConfirmImport: (code, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/d3/client-confirm/import`, { method: "POST", body: fd });
+  },
+  d3ConfirmResolve: (code, iid, action, value = "") =>
+    request(`/api/projects/${encodeURIComponent(code)}/d3/client-confirm/items/${iid}`, { method: "POST", body: JSON.stringify({ action, value }) }),
   surveySpotChecks: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/spot-checks`),
   spotCheck: (code, id, passed) =>
     request(`/api/projects/${encodeURIComponent(code)}/survey/facts/${id}/spot-check`, { method: "POST", body: JSON.stringify({ passed }) }),
@@ -479,6 +491,8 @@ export const api = {
   tradeTask: (expert_id, choice) =>       // #791 排不上需取舍：add 加人 / delay 延期 / drop 放弃该章
     request("/api/my-tasks/trade", { method: "POST", body: JSON.stringify({ expert_id, choice }) }),
   deletion: (id) => request(`/api/deletions/${id}`),
+  deletionCertificate: (id) => download(`/api/deletions/${id}/certificate`),   // #1170 删除确认书 Word（导出自动登记）
+  deletionCertificateExports: (id) => request(`/api/deletions/${id}/certificate/exports`),
   exportDeletions: (project = "") => download(`/api/deletions/export${project ? `?project=${encodeURIComponent(project)}` : ""}`),   // 六期 A151
   auditDeletions: () => request("/api/audit/deletions"),   // 六期 A151 审计员只读
   confirmDeletion: (id, flowback, flowback_refs, project_code = "", declared = false) =>   // A166 终确认再输代号 + 勾声明
@@ -614,6 +628,13 @@ export const api = {
   kbSourceEvents: (code) => request(`/api/kb/sources/${encodeURIComponent(code)}/events`),
   kbAlarms: () => request("/api/kb/sources/alarms"),
   kbReturns: () => request("/api/kb/sources/returns"),   // #978 最近采集批次
+  // 六期 #1151 D29：导出下发包、导入回传批次（只限知识管理员）
+  kbDispatch: () => download("/api/kb/sources/dispatch"),
+  kbReturnUpload: (file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request("/api/kb/sources/returns", { method: "POST", body: fd });
+  },
   kbAlarmResolve: (id) => request(`/api/kb/sources/alarms/${id}/resolve`, { method: "POST" }),
   // 投毒事件处置（四期 B42 接口，五期 #632 页面）
   kbPoisonList: (status = "") => request(`/api/kb/poison${status ? `?status=${encodeURIComponent(status)}` : ""}`),

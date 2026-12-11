@@ -7,9 +7,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
+import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import Evidence from "../components/Evidence.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import { EmptyState, RelLink, StatusChip } from "../components/kit.jsx";
+import { MissingFacts } from "./FactsPage.jsx";   // 六期 #1186 事实清单标缺证的进回收
 import PostInterview from "../components/PostInterview.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import { stepName } from "../cockpit/navTree.js";
@@ -105,6 +107,7 @@ export function BackPage({ code }) {
       {tab === "docs" && (strict ? <StrictCards code={p.code} onChange={load} /> : (
         <>
           <Missing code={p.code} />
+          <MissingFacts code={p.code} />
           <Evidence code={p.code} strict={false} only="document" items={evs && items(["document"])} onChange={reload} />
         </>
       ))}
@@ -221,6 +224,8 @@ export function ReportPage({ code }) {
             <>
               <div className="pnl pad sub" role="note">程序已对全部评估项初判，这里只看需你看的例外；事实错了回 中期汇报 › 事实 改，报告受影响段落自动重算。</div>
               <GapJudgement code={p.code} />
+              {/* 六期 #1180：专家判断台（六类判断 + 签署入口）从四期分析页搬来 */}
+              <AnalysisDesk code={p.code} />
             </>
           )}
           {tab === "expert" && <ExpertReview code={p.code} dcode={d.code} onOpen={() => setTab("wb")} />}

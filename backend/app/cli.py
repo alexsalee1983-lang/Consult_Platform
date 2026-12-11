@@ -592,6 +592,25 @@ def kb_review_backfill(args: argparse.Namespace) -> int:
 
 
 
+def kb_sample_agent(args: argparse.Namespace) -> int:
+    """六期 #1173：sample_state=pending 的依据原文（platform）版本排一次 kb.sample_agent 批量任务。"""
+    from .kb import agent_sample
+
+    with SessionLocal() as db:
+        n = len(agent_sample.due(db))
+        on, why = agent_sample.enabled(db)
+        acc = agent_sample.accuracy(db)
+        print(f"待 Agent 抽检 {n} 条；校准 {acc['checked']} 次、一致 {acc['agree']} 次")
+        if not on:
+            print(f"未排队：{why}")
+            return 1
+        if args.dry_run or not n:
+            return 0
+        agent_sample.enqueue(db, "cli")
+    print(f"已排队 {n} 条")
+    return 0
+
+
 def kb_agent_review_rerun(args: argparse.Namespace) -> int:
     """积压重跑（四期试用缺陷，负责人 2026-11-25 同意）：待审版本里，规则预判上线前知识审核 Agent 判
     “不重复、不冲突”没过的，各排一次 kb.agent_review（rerun）。--dry-run 只按规则预判类别打印计数，不排队。
@@ -1919,6 +1938,10 @@ def main(argv: list[str] | None = None) -> int:
     kar.add_argument("--limit", type=int, default=None, help="最多排几条")
     kar.add_argument("--dry-run", action="store_true", help="只按规则预判类别打印计数，不排队")
     kar.set_defaults(func=kb_agent_review_rerun)
+    ksa = sub.add_parser("kb-sample-agent",
+                         help="依据原文 Agent 抽检（六期 #1173）：待抽检的平台核验版本排一次批量任务（KB_SAMPLE_AGENT_SRC 开启时）")
+    ksa.add_argument("--dry-run", action="store_true", help="只打印待抽检条数和校准一致率，不排队")
+    ksa.set_defaults(func=kb_sample_agent)
     kbf = sub.add_parser("kb-review-backfill",
                          help="积压补跑自动审核：在审的公开资料补排知识审核 Agent（含 A94 初审）、合规自动关、依据原文规则初审（幂等）")
     kbf.add_argument("--limit", type=int, default=None, help="最多处理几条")

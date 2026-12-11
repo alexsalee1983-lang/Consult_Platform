@@ -78,7 +78,7 @@ export default function Tradeoffs({ code }) {
     }
   }
   return (
-    <section className="pnl pad" aria-label="方案取舍" style={{ marginBottom: 12 }}>
+    <section className="pnl pad mb12" aria-label="方案取舍">
       <div className="sb"><span className="cap">方案取舍 · <span className="mono">{v.questions.length}</span></span>
         <button className="btn sm" disabled={running} onClick={generate}>{running ? "Agent 出题中…" : "请 Agent 出题"}</button></div>
       <section aria-label="已知约束" className="mt10">

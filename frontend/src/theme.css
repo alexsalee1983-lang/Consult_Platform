@@ -212,6 +212,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .ev-lst { max-height: 360px; overflow-y: auto; }
 .ev-lst > li { padding: 0; }
 .ev-row { display: grid; grid-template-columns: 52px 1fr auto auto; gap: 10px; align-items: center; width: 100%; padding: 8px 0; border: 0; background: transparent; color: var(--tx); text-align: left; font: inherit; font-size: var(--fs-4); cursor: pointer; }
+.rowbtn { padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; }   /* 六期 事实清单：表格行内可点文字 */
 .ev-row:hover .ev-title { color: var(--amber); }
 .ev-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-detail { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 12px; margin-bottom: 8px; background: var(--s2); border-radius: var(--r-1); font-size: var(--fs-5); }
@@ -594,6 +595,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 @media (max-width: 760px) { .gap-split { grid-template-columns: minmax(0, 1fr); } }
 .my8 { margin: 8px 0; }
 .ml10 { margin-left: 10px; }
+.break-all { word-break: break-all; }
 /* 六期 1149 号单 D13：我的项目一项目一卡（54-v4 PCARD）——五灯小雷达 | 主要问题（客户 / 我方 / 知识）| 下一关口 */
 .pjc { padding: 14px 16px; }
 .pjn { color: var(--tx); text-decoration: none; } .pjn:hover { color: var(--cyan); }

@@ -44,7 +44,7 @@ test("工具条四件事：版本与登记、在线编辑、导入离线修改�
   const c = await render(<ClientFileBench code="BANK-A" kind="weekly" title="周报" base="当前正文" onAdopt={(t) => adopted.push(t)}
     onEdit={() => edits.push("edit")} onExport={() => { exported.push(1); return Promise.resolve({ name: "BANK-A-项目周报.docx", version: 3 }); }} />);
   expect(c.textContent).toContain("v2");
-  expect(c.textContent).toContain("统一工作台");
+  expect(c.textContent).not.toContain("统一工作台");        // 六期 #1199 #17
   expect(c.textContent).toContain("哈希 cccc3333");
   const btn = (t) => [...c.querySelectorAll("button")].find((x) => x.textContent.startsWith(t));
   await act(async () => { btn("在线编辑").click(); });
@@ -78,4 +78,22 @@ test("Excel 类（离线确认表）不出 Word 导入按钮；未导出显示�
     onExport={() => Promise.resolve({})} />);
   expect(c.textContent).toContain("未导出");
   expect(c.querySelector("input[type='file']")).toBeNull();
+});
+
+test("单1199 #8 外发登记取数失败：提示没取到并可重试，不显示“未导出”；操作失败用 .err role=alert", async () => {
+  let n = 0;
+  stub.clientFiles = () => (n++ ? Promise.resolve({ exports: EXPORTS }) : Promise.reject(new Error("boom")));
+  stub.clientFileImport = () => Promise.reject(new Error("导入失败了"));
+  const c = await render(<ClientFileBench code="BANK-A" kind="weekly" title="周报" />);
+  expect(c.textContent).toContain("外发登记没取到");
+  expect(c.textContent).not.toContain("未导出");
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "重试").click(); });
+  expect(c.textContent).toContain("v2");
+  const input = c.querySelector('input[aria-label="导入离线修改：周报"]');
+  await act(async () => {
+    Object.defineProperty(input, "files", { value: [new File(["x"], "a.docx")], configurable: true });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const a = c.querySelector('.err[role="alert"]');
+  expect(a.textContent).toContain("导入失败了");
 });

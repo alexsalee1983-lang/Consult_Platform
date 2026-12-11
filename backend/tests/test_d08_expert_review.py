@@ -65,7 +65,8 @@ def test_deep_needs_expert_then_signs(team, model, expert):  # noqa: F811
     assert _audit(code, "deliverable.sign")[-1]["reason"] == "expert_pending"
     # 专家收到任务卡；顾问、项目经理不能代专家审阅
     cards = _tasks(name)
-    assert [(t.project_code, t.title.split()[0]) for t in cards] == [(code, "D4")]
+    assert [t.project_code for t in cards] == [code]
+    assert not cards[0].title.startswith("D4"), cards[0].title    # 六期 #1199 #15：卡标题用交付件名称，不以 D4 代号开头
     assert cards[0].link.endswith("/deliverables/D4")
     assert _expert(member, code, "approve").status_code == 403
     assert _expert(mgr_a, code, "approve").status_code == 403

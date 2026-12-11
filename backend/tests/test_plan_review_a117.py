@@ -4,6 +4,7 @@
 发现表沿用 A112 测试种子（test_gap_judgement._seed）：F-01、F-03 有差距。
 """
 import io
+import re
 
 import pytest
 from docx import Document
@@ -95,7 +96,7 @@ def test_review_flow(proj):
     co = _add(member, code, "D5-1", "增加信用卡中心值班组，纳入两级值守")
     rw = _add(member, code, "D5-2")
     ac = _add(member, code, "D5-1", "目标模型图换成客户口径")
-    assert rm["target_name"] == "D7 路线图 M-02" and rw["target_name"] == "D5 第 2 章"
+    assert rm["target_name"] == "路线图措施“完善运营指标”" and rw["target_name"] == "目标方案第 2 章"
 
     def mark(i: dict, **body) -> object:
         return member.post(_url(code, f"/items/{i['id']}"), json=body)
@@ -138,6 +139,26 @@ def test_review_flow(proj):
     assert pm.post(_url(code, "/confirm")).status_code == 409
 
 
+# #1197：“涉及”改下拉，选项与校验提示只用中文名，不出现内部编号
+def test_targets_dropdown_no_codes(proj):
+    code, member, pm = proj
+    member.post(_url(code))
+    got = member.get(_url(code)).json()["targets"]
+    pairs = {t["value"]: t["name"] for t in got}
+    assert pairs["D5"] == "目标方案整件" and pairs["D5-2"] == "目标方案第 2 章　运营指标"
+    assert pairs["RM:M-01"] == "路线图措施“建立夜间值守”" and "D7" in pairs
+    code_re = re.compile(r"D\d|RM:|M-\d")
+    assert not any(code_re.search(t["name"] + t["group"]) for t in got)
+    for bad in ("D9-1", "D5-9", "RM:M-99", "随便写"):
+        r = member.post(_url(code, "/opinions"), json={"text": "x", "target": bad})
+        assert r.status_code == 422 and not code_re.search(r.json()["detail"]), r.text
+    i = _add(member, code, "D5")
+    r = member.post(_url(code, f"/items/{i['id']}"), json={"result": "rework"})
+    assert r.status_code == 422 and not code_re.search(r.json()["detail"]), r.text
+    rows = member.get(_url(code)).json()["table"]["rows"]
+    assert rows[0][2] == "目标方案整件"
+
+
 # 验收 3：评审意见处理表生成，作为 D5 + D7 合成 Word 的附件
 def test_table_is_plan_appendix(proj):
     code, member, pm = proj
@@ -152,7 +173,7 @@ def test_table_is_plan_appendix(proj):
     doc = Document(io.BytesIO(r.content))
     assert any(p.text.endswith("评审意见处理表") for p in doc.paragraphs)
     cells = {c.text for t in doc.tables for row in t.rows for c in row.cells}
-    assert OPINION in cells and "D5 第 2 章" in cells
+    assert OPINION in cells and "目标方案第 2 章" in cells
 
 
 # 验收 4：全部意见处理、回改结束、方案与制度定稿签字后，设计 → 验收关口变绿

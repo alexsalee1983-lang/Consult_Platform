@@ -101,6 +101,11 @@ def _confirmed_keys(db: Session, rs: list[Meeting]) -> set[str]:
     return {i.key for m in rs if m.status == "confirmed" for i in _items(db, m)}
 
 
+def client_confirmed(db: Session, project: Project) -> set[str]:
+    """六期 #1186：客户已在确认轮次里确认过的事实（题号）；这些事实只读，要改须客户再确认。"""
+    return _confirmed_keys(db, rounds(db, project))
+
+
 def _open_round(db: Session, user: User, project: Project) -> Meeting:
     """进行中的轮次（没有就开一轮），补进上一轮已确认之外的新事实。不提交。"""
     rs = rounds(db, project)
