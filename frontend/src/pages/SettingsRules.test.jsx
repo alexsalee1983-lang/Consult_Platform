@@ -82,7 +82,8 @@ test("咨询业务负责人：审批卡含规则和运行层，发起人不能�
   expect(box.textContent).toContain("负责人审批（3）");
   expect(box.textContent).toContain("运行层");
   expect(box.textContent).toContain("回归评测通过");
-  expect(box.querySelector('[aria-current="true"]').textContent).toContain("#10");
+  expect(box.querySelector('[aria-current="true"]').textContent).toContain("运行层敏感项改动");
+  expect(box.textContent).not.toMatch(/#\d/);   // 六期 #1199 #16：审批卡不带内部编号
   const approves = [...box.querySelectorAll("button")].filter((b) => b.textContent === "批准");
   expect(approves.map((b) => b.disabled)).toEqual([false, false, true]);
   await act(async () => approves[0].click());
@@ -191,4 +192,15 @@ test("工作项1150 D20：公司模板页签内嵌真实功能（版本列表、
   expect(c.textContent).not.toContain("即将");
   expect(c.textContent).toContain("v2026.2");
   expect(c.textContent).toContain("待业务负责人审批");
+});
+
+test("#1199 #16 不露文件路径与命令行：知识规则页没有 yaml 路径，产品页没有 product-check", async () => {
+  stub.settingsRules = vi.fn(async () => VIEW);
+  stub.catalogProducts = vi.fn(async () => []);
+  stub.approvals = vi.fn(async () => ({ cards: [] }));
+  let c = await render("/settings/rules?tab=kb");
+  expect(c.textContent).not.toMatch(/\.yaml|knowledge\/controls/);
+  act(() => root.unmount()); el.remove();
+  c = await render("/settings/rules?tab=prod");
+  expect(c.textContent).not.toContain("product-check");
 });
