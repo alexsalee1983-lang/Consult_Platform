@@ -80,7 +80,7 @@ test("签字后一键导出；单件下载；黄金样例差异有就放", async
   expect(stub.kickoffPackFile).toHaveBeenCalledWith("BANK-A", "confirm_sheet");
 });
 
-test("#1231：两页签“材料 / 预判问答”；预判问答由 Agent 起草（kickoff 阶段），新手默认展开", async () => {
+test("issue 1231：两页签“材料 / 预判问答”；预判问答由 Agent 起草（kickoff 阶段），新手默认展开", async () => {
   stub.kickoffPack = async () => pack();
   stub.slidesQa = vi.fn(async () => ({ stage: "kickoff", points: 7, qa: [{ q: "会出测评结论吗？", a: "不会，只做差距分析。" }], demo: false }));
   const c = await render(<KickoffPack code="BANK-A" />);

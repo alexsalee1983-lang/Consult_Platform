@@ -86,7 +86,7 @@ test("结项汇报材料：起草 → 人改 → 写入，导出结项汇报 PPT
   expect(calls).toContainEqual(["ppt", "BANK-A", "D8"]);
 });
 
-test("#1231 材料页两个页签“材料 / 预判问答”；中期汇报问答由 Agent 起草、可改、默认展开", async () => {
+test("issue 1231 材料页两个页签“材料 / 预判问答”；中期汇报问答由 Agent 起草、可改、默认展开", async () => {
   await render("n3-slides");
   expect([...el.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["材料", "预判问答"]);
   expect(el.querySelector("h1")).toBeNull();                            // 旧页头去掉
@@ -102,7 +102,7 @@ test("#1231 材料页两个页签“材料 / 预判问答”；中期汇报问�
   expect(el.textContent).not.toMatch(/D[1-8]/);
 });
 
-test("#1231 方案评审材料预判问答按 review 阶段起草", async () => {
+test("issue 1231 方案评审材料预判问答按 review 阶段起草", async () => {
   await render("n4-slides");
   await act(async () => { tab("预判问答").click(); });
   await act(async () => { btn("Agent 起草预判问答").click(); });
