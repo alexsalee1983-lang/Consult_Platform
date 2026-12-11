@@ -67,6 +67,23 @@ test("投料箱：“现在最缺”按 54-v4 只有“补这个”，不再有�
   expect([...el.querySelectorAll("button")].some((b) => b.textContent === "补这个")).toBe(true);
 });
 
+test("投料箱：知识角色也只列“我投的”，点名称只切进度、不出旧详情；任务卡带 ?id= 进来才出例外处理（总账 K1）", async () => {
+  Object.assign(stub, {
+    kbWanted: () => Promise.resolve([]), kbDeid: () => Promise.resolve(null),
+    kbUploads: () => Promise.resolve([UP, { ...UP, id: 8, filename: "我的模板.docx", uploaded_by: "km1" }]),
+    kbUpload1: (id) => Promise.resolve({ ...UP, id, filename: id === 8 ? "我的模板.docx" : UP.filename, uploaded_by: id === 8 ? "km1" : "u1", draft_count: 0 }),
+  });
+  await show(<KbIntake />, "/kb/intake");
+  const list = el.querySelector('[aria-label="投料列表"]');
+  expect(list.textContent).toContain("我投的");
+  expect(list.textContent).not.toContain("全部投料");
+  expect(list.textContent).toContain("我的模板.docx");
+  expect(list.textContent).not.toContain("复盘.md");
+  await act(async () => { list.querySelector(".tbl-btn").click(); });
+  expect(el.querySelector('[aria-label="投料详情"]')).toBeNull();
+  expect(el.querySelector('[aria-label="建知识条目"]')).toBeNull();
+});
+
 test("入库批次：用页头组件，只看结果，失败批次可重跑，技术词不外露", async () => {
   const start = vi.fn(() => Promise.resolve({ job_id: 42 }));
   Object.assign(stub, {

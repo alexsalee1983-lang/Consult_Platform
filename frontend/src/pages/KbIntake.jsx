@@ -325,7 +325,8 @@ export default function KbIntake() {
   const { user } = useAuth();
   const [params] = useSearchParams();
   const [list, setList] = useState([]);
-  const [selected, setSelected] = useState(() => Number(params.get("fill") || params.get("id")) || null);   // 我的任务“去补齐”带 ?fill=编号
+  const entry = Number(params.get("fill") || params.get("id")) || null;   // 我的任务卡带 ?fill= / ?id= 进来处理例外
+  const [selected, setSelected] = useState(entry);
   const [detail, setDetail] = useState(null);
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
@@ -357,21 +358,24 @@ export default function KbIntake() {
   }, [detail, loadDetail, loadList]);
 
   const reload = async () => { await loadDetail(selected); await loadList(); };
+  // #1228 K1：知识角色也只看自己投的；右栏旧详情只在任务卡带编号进来处理例外时出现，点“我投的”只切进度条
+  const mine = list.filter((u) => !u.uploaded_by || u.uploaded_by === user?.username);
+  const ex = detail && detail.id === entry ? detail : null;
 
   return (
     <>
       <PageHeader cap="知识中心 · 所有人" title="投料箱" desc="拖进来就行。类型、门槛、标签、流程都由 Agent 自动做，只在出例外时找你" />
       <div className="kbin">
         <div className="col g14 mw0">
-          <Uploader gap={gap} current={detail || list[0]} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />
+          <Uploader gap={gap} current={detail || mine[0]} onClearGap={() => setGap(null)} onDone={(up) => { loadList(); setSelected(up.id); }} />
           <section className="pnl" aria-label="投料列表">
-            <h2 className="h2 pnl-h">{isKnowledge(user) ? "全部投料" : "我投的"}</h2>
+            <h2 className="h2 pnl-h">我投的</h2>
             {error && <div className="err">{error}</div>}
             <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>名称</th><th>状态</th><th>被引用</th></tr></thead>
               <tbody>
-                {list.map((u) => (
+                {mine.map((u) => (
                   <tr key={u.id} className={selected === u.id ? "on" : undefined}>
                     <td><button type="button" className="tbl-btn" onClick={() => setSelected(u.id)}>{u.filename}</button>
                       {u.pending_reason && <div className="sub" aria-label="待确认原因">{u.pending_reason}</div>}</td>
@@ -379,7 +383,7 @@ export default function KbIntake() {
                     <td className="mono">{u.status === "deid_rejected" ? "—" : u.cited || 0}</td>
                   </tr>
                 ))}
-                {list.length === 0 && <tr><td colSpan={3}><EmptyState title="还没有投料">把资料拖进上方投料箱。</EmptyState></td></tr>}
+                {mine.length === 0 && <tr><td colSpan={3}><EmptyState title="还没有投料">把资料拖进上方投料箱。</EmptyState></td></tr>}
               </tbody>
             </table>
             </div>
@@ -388,28 +392,28 @@ export default function KbIntake() {
         <div className="col g14 mw0">
           {wantedError && <div className="err" role="alert">“现在最缺”加载失败：{wantedError}</div>}
           <Wanted rows={wanted} selected={gap?.id} onPick={setGap} />
-          {detail && (
+          {ex && (
             <section className="pnl pad" aria-label="投料详情">
-              <div className="sb"><h2 className="h2">{detail.filename}</h2><Chip map={UPLOAD_STATUS} value={detail.status} /></div>
+              <div className="sb"><h2 className="h2">{ex.filename}</h2><Chip map={UPLOAD_STATUS} value={ex.status} /></div>
               <div className="sub">
-                {String(detail.kind).toUpperCase()} 文件 · {fmtSize(detail.size)} · {detail.section_count} 节 · {detail.char_count} 字
-                {detail.page_count ? ` · ${detail.page_count} 页` : ""} · 上传人 {detail.uploaded_by}
+                {String(ex.kind).toUpperCase()} 文件 · {fmtSize(ex.size)} · {ex.section_count} 节 · {ex.char_count} 字
+                {ex.page_count ? ` · ${ex.page_count} 页` : ""} · 上传人 {ex.uploaded_by}
               </div>
-              {BUSY.has(detail.status) && <div className="sub">后台正在解析和去标识，页面会自动刷新……</div>}
-              {detail.status === "failed" && <div className="err">{detail.error}</div>}
-              {detail.pending_reason && <div className="sub">为什么待确认：{detail.pending_reason}</div>}
-              {detail.status === "deid_rejected" && <div className="sub">已退回，原件和解析结果已删除。</div>}
+              {BUSY.has(ex.status) && <div className="sub">后台正在解析和去标识，页面会自动刷新……</div>}
+              {ex.status === "failed" && <div className="err">{ex.error}</div>}
+              {ex.pending_reason && <div className="sub">为什么待确认：{ex.pending_reason}</div>}
+              {ex.status === "deid_rejected" && <div className="sub">已退回，原件和解析结果已删除。</div>}
             </section>
           )}
-          {detail?.pending_fields?.length > 0 && detail.uploaded_by === user?.username
-            && <SourceFields upload={detail} reload={reload} />}
-          {detail && report && <DeidReport upload={detail} report={report} reload={reload} />}
-          {detail?.status === "deid_passed" && detail.draft_count > 0 && (
+          {ex?.pending_fields?.length > 0 && ex.uploaded_by === user?.username
+            && <SourceFields upload={ex} reload={reload} />}
+          {ex && report && <DeidReport upload={ex} report={report} reload={reload} />}
+          {ex?.status === "deid_passed" && ex.draft_count > 0 && (
             <section className="pnl pad sub" aria-label="自动起草">
-              平台已按这份投料自动起草 {detail.draft_count} 条草稿，按审核流程处理即可，不需要再手填条目。
+              平台已按这份投料自动起草 {ex.draft_count} 条草稿，按审核流程处理即可，不需要再手填条目。
             </section>
           )}
-          {detail?.status === "deid_passed" && !detail.draft_count && isKnowledge(user) && <CreateItem upload={detail} />}
+          {ex?.status === "deid_passed" && !ex.draft_count && isKnowledge(user) && <CreateItem upload={ex} />}
         </div>
       </div>
     </>
