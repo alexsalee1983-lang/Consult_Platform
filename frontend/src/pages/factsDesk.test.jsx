@@ -210,7 +210,7 @@ test("方案取舍并入 方案与制度 › 目标方案", async () => {
   expect(c.querySelector('[aria-label="方案取舍"]')).toBeTruthy();
 });
 
-test("#1232 事实清单来源构成环（54 v4 去文字墙）：按来源计数、占比，旁边一句结论", async () => {
+test("单 1232 事实清单来源构成环（54 v4 去文字墙）：按来源计数、占比，旁边一句结论", async () => {
   expect(sourceParts([{ source: "document" }, { source: "document" }, { source: "oral" }, { source: "x" }])
     .map((x) => [x.label, x.value, x.pct])).toEqual([["资料", 2, 50], ["访谈口述", 1, 25], ["未注明", 1, 25]]);
   stub.project = async () => PROJECT;

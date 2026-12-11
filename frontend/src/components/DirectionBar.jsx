@@ -79,10 +79,20 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
           </div>
         )}
       </section>
-      {pick && (
+      {custom && (
+        <section className="pnl pad col g6" aria-label="客户自定义方案">
+          <b>客户自定义方案</b>
+          <div className="sub">候选只是起点。客户要的组合不在候选里时，在这里写；超出合同范围的走“记为变更”。</div>
+          <textarea aria-label="自定义方案" rows={3} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder="写下自定义方案（一句话，不写口令、IP、人名）" />
+          <div><button className="btnp" disabled={busy || !text.trim()} onClick={submit}>
+            {change ? "改选" : `作为第 ${q.options.length + 1} 个选项加入`}</button></div>
+        </section>
+      )}
+      {pick && !custom && (
         <div className="col g6">
-          <textarea aria-label={custom ? "自定义方案" : "一句理由"} rows={custom ? 3 : 2} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder={custom ? "写下自定义方案（一句话，不写口令、IP、人名）" : must ? "没有选推荐，请写一句理由" : "可写一句理由（选填）"} />
+          <textarea aria-label="一句理由" rows={2} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder={must ? "没有选推荐，请写一句理由" : "可写一句理由（选填）"} />
           <div><button className="btnp" disabled={busy || (must && !text.trim())} onClick={submit}>{change ? "改选" : "选定"}</button></div>
         </div>
       )}

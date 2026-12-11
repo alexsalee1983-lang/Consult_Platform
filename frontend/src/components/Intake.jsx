@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
-import { Steps } from "./NewProject.jsx";
 import { Loading } from "./common.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
@@ -69,7 +68,6 @@ export default function Intake({ code, step, onChange }) {
           {card?.status === "checked" && <span className="chip c-g" style={{ marginLeft: 8 }}>已核对</span>}
         </h2>
       </div>
-      {step > 0 && <Steps at={card?.status === "checked" ? 3 : 2} />}
       {es && !es.contract_signed && (
         <div className={`chip ${es.overdue ? "c-r" : "c-a"}`} role="status">
           先行启动第 {es.days} 天 · 合同未签{es.approved ? "" : " · 待部门负责人确认"}{es.overdue ? ` · 已满 ${es.escalate_days} 天，已提醒部门负责人` : ""}
@@ -83,7 +81,7 @@ export default function Intake({ code, step, onChange }) {
 
       {isManager && (!card || card.status === "checked" || card.status === "failed") && !strict && (
         <div className="row wrap">
-          <span className="sub">{card ? "补充协议或合同到达：上传出新版本" : "第 1 步 · 上传依据"}</span>
+          <span className="sub">{card ? "补充协议或合同到达：上传出新版本" : "上传依据"}</span>
           <select className="inp" aria-label="依据类型" value={kind} onChange={(e) => setKind(e.target.value)}>
             {kinds.map((k) => <option key={k} value={k}>{st.basis_kinds[k]}</option>)}
           </select>
@@ -148,8 +146,8 @@ export default function Intake({ code, step, onChange }) {
       <ContractOutputs st={st} />
       {step > 0 && isManager && card?.status === "checked" && (
         <div className="row wrap">
-          <Link className="btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>第 3 步 · 定项目经理与成员</Link>
-          <Link className="btnp lnkb" to={`/project/${encodeURIComponent(code)}`}>第 4 步 · 创建完成，进入项目</Link>
+          <Link className="btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>定项目经理与成员</Link>
+          <Link className="btnp lnkb" to={`/project/${encodeURIComponent(code)}`}>核对完成，进入项目</Link>
         </div>
       )}
 

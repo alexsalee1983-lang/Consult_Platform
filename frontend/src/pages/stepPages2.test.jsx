@@ -132,7 +132,7 @@ test("事实页不再放访谈后待确认与差距判定，改为链到 回收 
   expect(hrefs).toContain("/project/BANK-A/n3-report?tab=judge");
 });
 
-test("#1232 验证：标题拆出控制点、样本编号、初判；不符合计数；以“抽样”开头的资料原件计原文留存并提示", async () => {
+test("单 1232 验证：标题拆出控制点、样本编号、初判；不符合计数；以“抽样”开头的资料原件计原文留存并提示", async () => {
   expect(parseSample("抽样 · 测试数据脱敏 · SMP-09～13 · 不符合")).toEqual({ control: "测试数据脱敏", ids: "SMP-09～13", verdict: "不符合" });
   expect(parseSample("抽样 · 分级标注 · SMP-20").verdict).toBe("");
   stub.project = async () => ({ ...PROJECT, depth: "deep" });
@@ -150,11 +150,11 @@ test("#1232 验证：标题拆出控制点、样本编号、初判；不符合�
   expect(t.querySelector(".c-g").textContent).toBe("符合");
 });
 
-test("#1232 回收分段：已回收 / 未到期 / 逾期", () => {
+test("单 1232 回收分段：已回收 / 未到期 / 逾期", () => {
   expect(backSegments(3, [{ overdue: true }, { overdue: false }]).map((x) => x.value)).toEqual([3, 1, 1]);
 });
 
-test("#1232 现场（54 v4）：总览 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报四页签；访谈记录只列访谈、观察不含抽样", async () => {
+test("单 1232 现场（54 v4）：总览 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报四页签；访谈记录只列访谈、观察不含抽样", async () => {
   stub.project = async () => PROJECT;
   stub.evidences = async () => EVS;
   const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run");
