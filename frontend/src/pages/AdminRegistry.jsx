@@ -66,7 +66,7 @@ export function AgentGrants() {
     <section className="pnl pad" aria-label="Agent 工具授权">
       <h2 className="h2">Agent × 工具授权（只读）</h2>
       <div className="sub">改授权走数据库迁移和代码审阅，这里只供核对；提示词与授权表不一致时在“提示”列标出。</div>
-      {!rows.length ? <EmptyState title="还没有登记 Agent" /> : (
+      {!rows.length ? <EmptyState title="还没有登记 Agent">Agent 授权由数据库迁移写入，升级到最新版本后在这里核对。</EmptyState> : (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>Agent</th><th>侧</th><th>状态</th><th>授权工具</th><th>提示词版本</th><th>提示</th></tr></thead>
