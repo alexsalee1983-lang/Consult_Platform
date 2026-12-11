@@ -145,8 +145,14 @@ test("交付设置：从左栏或普通路由进入（无 new=1）不出立项�
 
 test("驾驶舱 ⑧ 交付管理：三页签摘要只读，“维护 →”去交付管理对应页", async () => {
   base();
+  stub.intake = async () => ({ quote: { days: 96 }, card: { fields: { payments: { value: "启动 30%（关口① 后）· 中期 40%（关口②） · 验收 30%（关口③）" }, amount: { value: "48 万元" } } } });
+  stub.changeOrders = async () => ({ items: [], summary: { days_effective: 0, days_pending: 6, baseline: 1 } });
   const c = await render(<DeliveryBrief code="BANK-A" />);
   const s = c.querySelector('section[aria-label="交付管理摘要"]');
+  // issue 1223：计划与人日 KPI + 累计人日线（54-v4 PMBLK54）
+  expect(s.querySelector(".kpi").textContent).toBe("96");
+  expect(s.textContent).toContain("预测 102（超 6）");
+  expect(s.querySelector('[aria-label="累计人日"]')).toBeTruthy();
   expect(s.textContent).toContain("⑧ 交付管理");
   const tabs = [...s.querySelectorAll('[role="tab"]')];
   expect(tabs.map((b) => b.textContent)).toEqual(["计划与人日", "商务与付款", "风险与变更"]);
@@ -155,7 +161,9 @@ test("驾驶舱 ⑧ 交付管理：三页签摘要只读，“维护 →”去�
   expect(s.querySelectorAll("input, textarea, select, [contenteditable]").length).toBe(0);
   expect([...s.querySelectorAll("button")].every((b) => b.getAttribute("role") === "tab")).toBe(true);
   await act(async () => tabs[1].click());
-  expect(s.textContent).toContain("启动 30% · 中期 40% · 验收 30%");
+  // issue 1223：商务按付款节点逐行（项 / 挂在 / 状态），合同金额立项后只读
+  const rows = [...s.querySelectorAll("tbody tr")].map((r) => [...r.cells].slice(0, 2).map((x) => x.textContent));
+  expect(rows).toEqual([["合同金额", "48 万元 · 立项后只读"], ["启动 30%", "关口① 后"], ["中期 40%", "关口②"], ["验收 30%", "关口③"]]);
   expect(s.textContent).toContain("只读");
   expect(s.querySelector('a[href="/project/BANK-A/change"]').textContent).toBe("→ 维护");
   await act(async () => tabs[2].click());
