@@ -119,7 +119,7 @@ export default function Overview({ code, focus }) {
 
   return (
     <>
-      <PageHeader cap={`${p.code} · ${p.industry} · ${scope.name} · ${p.tier === "strict" ? "严格档" : "标准数据档"}`} title={`驾驶舱 · ${p.service}`}
+      <PageHeader cap={`${p.code} · ${p.service} · ${p.industry} · ${scope.name} · ${p.tier === "strict" ? "严格档" : "标准数据档"}`} title="驾驶舱"
         desc="首页只回答四件事：到哪了、现在做什么、健康不健康、在等谁">
         <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
       </PageHeader>

@@ -120,7 +120,7 @@ function Missing({ code, received = 0 }) {
           </table>
         </div>
       ) : <EmptyState title="资料都已回流">资料清单基线里没有未提供的项。</EmptyState>}
-      <div className="sub mt8">逾期的自动进项目经理的“我的任务”，催收在 交付管理 › 计划与人日 发出。</div>
+      <div className="sub mt8">逾期的自动进项目经理的“我的任务”，催收在本页“导入回收”栏起草，审过后登记已发。</div>
     </section>
     </>
   );
