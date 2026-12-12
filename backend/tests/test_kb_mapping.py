@@ -231,10 +231,13 @@ def test_csf_sample_queryable_by_category(people):
         u = {k: db.merge(v) for k, v in people.items()}
         v = rv.new_item(db, u["author"], e.meta, e.content)
         _approve(db, u, v)
-        doc_id = v.item.doc_id
+        doc_id, item_id = v.item.doc_id, v.item_id
     c = people["consultant"]
     out = _lookup(c, "NIST CSF", target="GB/T 22239", control="PR.AA", limit=50)
     mine = [i for i in out["items"] if i["doc_id"] == doc_id]
     assert mine and all(i["source_ref"] == "PR.AA" for i in mine)
     rev = _lookup(c, "GB/T 22239", target="NIST CSF", control="8.1.4.1")
     assert {i["target_ref"] for i in rev["items"] if i["doc_id"] == doc_id} >= {"PR.AA"}
+    with SessionLocal() as db:                       # 下线，免得留在共享库里影响其他测试的依据检索
+        u = {k: db.merge(v) for k, v in people.items()}
+        rv.retire(db, u["admin"], db.get(KbItem, item_id), "测试下线")
