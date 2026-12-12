@@ -7,12 +7,14 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { can } from "../allowed.js";
 import { Loading, LoadFail, ProjectLoading } from "../components/common.jsx";
+import ClientMeetings from "../components/ClientMeetings.jsx";
 import ClientRequests from "../components/ClientRequests.jsx";
 import Closeout from "../components/Closeout.jsx";
 import ConclusionDispute from "../components/ConclusionDispute.jsx";
 import Members from "../components/Members.jsx";
 import RelLink from "../components/RelLink.jsx";
 import FieldMatrix from "../components/FieldMatrix.jsx";
+import Handover from "../components/Handover.jsx";
 import KeyPersons from "../components/KeyPersons.jsx";
 import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import PmLine from "../components/PmLine.jsx";
@@ -282,11 +284,12 @@ export function DeliverySettingsPage({ code }) {
             <>
               <div className="sub">团队成员在这里增减与转交，这里是项目主数据唯一维护处；驾驶舱只读并链到这里。有未完成任务的人先转交再移除。</div>
               <Members code={p.code} />
+              <Handover code={p.code} />
               <KeyPersons code={p.code} />
               <FieldMatrix code={p.code} />
             </>
           )}
-          {tab === "custom" && <CustomDiff p={p} />}
+          {tab === "custom" && <><ClientMeetings code={p.code} /><CustomDiff p={p} /></>}
           {tab === "fmt" && <><OutFormat p={p} /><ClientTemplate code={p.code} /></>}
         </>
       )}

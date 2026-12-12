@@ -7,6 +7,12 @@ POST /api/projects/{code}/plan/versions                   调整计划 / 日程�
 GET  /api/projects/{code}/client-schedule                 客户侧安排：访谈日程按角色 × 周
 POST /api/projects/{code}/gate-signoffs/{dcode}           D4、D5 约定签回日期或拒签（项目经理）
 GET  /api/projects/{code}/gate-signoffs/{dcode}/reminder  迟签提醒文本（平台只出文本，由人发出）
+GET  /api/projects/{code}/client-meetings                 交付设置“客户会议”表（issue 1363 ①，app/project/client_meetings.py）
+POST /api/projects/{code}/client-meetings                 加一场会（项目经理）{name, date, reason}
+POST /api/projects/{code}/client-meetings/{name}          改日期 / 合并 / 跳过 / 恢复默认（项目经理）{action, date, into, reason}
+GET  /api/projects/{code}/handovers                       转交记录（issue 1363 ②，app/project/handover.py）
+POST /api/projects/{code}/handovers                       发起转交（项目经理）{from_user, to_user}：清点并由 Agent 生成交接摘要草稿
+POST /api/projects/{code}/handovers/{hid}/confirm         确认转交（项目经理）{summary 可改}：待办、主写一并转给接手人
 
 只给项目成员（非成员 404）。
 """
@@ -20,6 +26,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
+from ..project import client_meetings, handover
 from ..project import plan_mandays as svc
 
 router = APIRouter(prefix="/api/projects", tags=["plan_mandays"], dependencies=[Depends(require_business)])
@@ -42,6 +49,28 @@ class SignoffIn(BaseModel):
     refused: bool = False
     route: str = Field(default="", max_length=16)
     reason: str = Field(default="", max_length=svc.MAX_REASON)
+
+
+class MeetingIn(BaseModel):
+    action: str = Field(max_length=16)
+    on: date | None = Field(default=None, alias="date")
+    into: str = Field(default="", max_length=client_meetings.MAX_NAME)
+    reason: str = Field(default="", max_length=svc.MAX_SUMMARY)
+
+
+class MeetingAddIn(BaseModel):
+    name: str = Field(max_length=client_meetings.MAX_NAME)
+    on: date | None = Field(default=None, alias="date")
+    reason: str = Field(default="", max_length=svc.MAX_SUMMARY)
+
+
+class HandoverIn(BaseModel):
+    from_user: str = Field(max_length=64)
+    to_user: str = Field(max_length=64)
+
+
+class HandoverConfirmIn(BaseModel):
+    summary: str | None = Field(default=None, max_length=handover.MAX_SUMMARY)
 
 
 def _run(fn, *a):  # noqa: ANN001, ANN202
@@ -90,3 +119,40 @@ def post_signoff(code: str, dcode: str, body: SignoffIn, db: Session = Depends(g
 @router.get("/{code}/gate-signoffs/{dcode}/reminder")
 def get_reminder(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     return _run(svc.reminder, db, user, project_for_member(db, code, user), dcode)
+
+
+@router.get("/{code}/client-meetings")
+def get_client_meetings(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return client_meetings.view(db, project_for_member(db, code, user), user)
+
+
+@router.post("/{code}/client-meetings", status_code=201)
+def add_client_meeting(code: str, body: MeetingAddIn, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _run(client_meetings.add, db, user, p, body.name, body.on, body.reason)
+
+
+@router.post("/{code}/client-meetings/{name}")
+def change_client_meeting(code: str, name: str, body: MeetingIn, db: Session = Depends(get_db),
+                          user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _run(client_meetings.change, db, user, p, name, body.action, body.reason, body.on, body.into)
+
+
+@router.get("/{code}/handovers")
+def get_handovers(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return handover.listing(db, project_for_member(db, code, user))
+
+
+@router.post("/{code}/handovers", status_code=201)
+def post_handover(code: str, body: HandoverIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _run(handover.draft, db, user, p, body.from_user, body.to_user)
+
+
+@router.post("/{code}/handovers/{hid}/confirm")
+def confirm_handover(code: str, hid: int, body: HandoverConfirmIn, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    return _run(handover.confirm, db, user, p, hid, body.summary)

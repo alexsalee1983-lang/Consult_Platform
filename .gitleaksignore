@@ -14,3 +14,6 @@ abb47f10ff8fdb68a0a46895a1c268029f9d426f:.gitleaksignore:aws-access-token:4
 
 # 六期 A111（#840）：机密级拒收测试的虚构云密钥样例，现已改为运行时拼接；本行只覆盖分支历史里的旧提交
 1c407faf449bce7993d9a759a26ebb2cb0c4c62e:backend/tests/test_d3_client_confirm_a111.py:aws-access-token:124
+
+# 六期 #1363：会议转交摘要机密级拒收测试的虚构云密钥样例，现已改为运行时拼接；本行只覆盖分支历史里的旧提交
+cb033fcb88245ab6d9bd2639efeaf80c0072dc3b:backend/tests/test_client_meetings_handover_1363.py:aws-access-token:147

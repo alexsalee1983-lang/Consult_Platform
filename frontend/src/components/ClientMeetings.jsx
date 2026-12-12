@@ -1,0 +1,99 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../api.js";
+import { LoadFail } from "./common.jsx";
+
+// #1363 ①（54-v4 f-settings）：交付设置 › 定制 › 客户会议。每场会日期、与另一场合并、跳过、加一场会；
+// 项目经理改，每次写一句理由，改动记计划版本并标“需客户确认”。成员只看。
+const ACT_NAMES = { date: "改日期", merge: "合并", skip: "跳过", restore: "恢复默认" };
+const md = (d) => (d ? d.slice(5) : "待定");
+
+export function arrangeText(m) {
+  if (m.arrangement === "merged") return `与${m.merged_into}合并`;
+  if (m.arrangement === "skipped") return "跳过";
+  return md(m.date);
+}
+
+export default function ClientMeetings({ code }) {
+  const [d, setD] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [edit, setEdit] = useState(null);      // { name, action, date, into, reason } 或 { add: true, name, date, reason }
+  const [error, setError] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api.clientMeetings(code).then((x) => { setD(x); setFailed(false); }).catch(() => setFailed(true)), [code]);
+  useEffect(() => { load(); }, [load]);
+
+  if (failed) return <LoadFail what="客户会议" onRetry={load} />;
+  if (!d) return null;
+  const live = d.items.filter((m) => !["merged", "skipped"].includes(m.arrangement));
+  const set = (k) => (e) => setEdit({ ...edit, [k]: e.target.value });
+
+  async function save() {
+    setBusy(true); setError(""); setMsg("");
+    try {
+      const body = { reason: edit.reason, date: edit.date || null };
+      const x = edit.add
+        ? await api.addClientMeeting(code, { ...body, name: edit.name })
+        : await api.changeClientMeeting(code, edit.name, { ...body, action: edit.action, into: edit.into || "" });
+      setD(x); setEdit(null); setMsg("已改，计划版本 +1，待客户确认");
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
+
+  const ready = edit && edit.reason?.trim() && (!edit.add || edit.name?.trim())
+    && (edit.action !== "date" || edit.date) && (edit.action !== "merge" || edit.into);
+  return (
+    <section className="pnl pad" aria-label="客户会议">
+      <div className="row wrap"><b>客户会议</b><span className="sub ml6">项目级 · {d.can_edit ? "项目经理可改，写一句理由" : "你是只读"}</span></div>
+      <div className="tbl-wrap">
+        <table className="tbl">
+        <thead><tr><th>会议</th><th>安排</th><th>理由</th>{d.can_edit && <th />}</tr></thead>
+        <tbody>
+          {d.items.map((m) => (
+            <tr key={m.name}>
+              <td>{m.name}{m.custom && <span className="chip ml6">加的会</span>}</td>
+              <td>{arrangeText(m)}</td>
+              <td className="sub">{m.reason}</td>
+              {d.can_edit && (
+                <td>
+                  {["date", "merge", "skip"].map((a) => (
+                    <button key={a} type="button" className="btn sm" disabled={busy}
+                      onClick={() => setEdit({ name: m.name, action: a, date: m.date || "", into: "", reason: "" })}>
+                      {ACT_NAMES[a]}
+                    </button>
+                  ))}
+                  {m.changed && !m.custom && (
+                    <button type="button" className="btn sm" disabled={busy}
+                      onClick={() => setEdit({ name: m.name, action: "restore", reason: "" })}>恢复默认</button>
+                  )}
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+      {d.can_edit && !edit && (
+        <button type="button" className="btn sm" onClick={() => setEdit({ add: true, name: "", date: "", reason: "" })}>加一场会</button>
+      )}
+      {edit && (
+        <div className="row wrap mt8" role="group" aria-label="改客户会议">
+          {edit.add
+            ? <input aria-label="会名" placeholder="会名" value={edit.name} onChange={set("name")} maxLength={32} />
+            : <span>{edit.name} · {ACT_NAMES[edit.action]}</span>}
+          {(edit.add || edit.action === "date") && <input type="date" aria-label="日期" value={edit.date} onChange={set("date")} />}
+          {edit.action === "merge" && (
+            <select aria-label="并入" value={edit.into} onChange={set("into")}>
+              <option value="">并入哪场会</option>
+              {live.filter((x) => x.name !== edit.name).map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}
+            </select>
+          )}
+          <input aria-label="理由" placeholder="写一句理由" value={edit.reason} onChange={set("reason")} maxLength={200} />
+          <button type="button" className="btn sm" disabled={busy || !ready} onClick={save}>确定</button>
+          <button type="button" className="btn sm" onClick={() => setEdit(null)}>取消</button>
+        </div>
+      )}
+      {d.small_project && <div className="sub mt8">{d.hint}</div>}
+      {msg && <div className="sub mt8" role="status">{msg}</div>}
+      {error && <div className="err mt8" role="alert">{error}</div>}
+    </section>
+  );
+}
