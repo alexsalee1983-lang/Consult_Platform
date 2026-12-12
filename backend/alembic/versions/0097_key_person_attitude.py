@@ -3,7 +3,7 @@
 迁移号 0097：0096 已预留给 #1339（feat/p6-1149-gap1），本单用下一个（issue #1353 正文）；谁后合并谁改 down_revision 保持单头。
 
 Revision ID: 0097_key_person_attitude
-Revises: 0095_plan_mandays
+Revises: 0094_card_sign_statutory_hold
 Create Date: 2026-12-12
 """
 from collections.abc import Sequence
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0097_key_person_attitude"
-down_revision: str | None = "0095_plan_mandays"
+down_revision: str | None = "0094_card_sign_statutory_hold"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
