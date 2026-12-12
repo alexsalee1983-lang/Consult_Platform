@@ -175,7 +175,7 @@ def offline_view(db: Session, project: Project, m: Meeting) -> dict:
     return {"meeting_id": m.id, "kind_name": mt.KINDS.get(m.kind, m.kind), "strict": strict,
             "items": [{"id": r.id, "code": _code(r), "category": r.category,
                        "category_name": mt.CATEGORIES.get(r.category, ""), "label": r.label,
-                       "suggested": "" if strict else r.suggested} for r in rows]}
+                       "suggested": "" if strict else r.suggested, "impact": mt.impact(r.category), "ref": mt.ref(m.kind, r.category, r.key)} for r in rows]}
 
 
 def offline_export(db: Session, user: User, project: Project, m: Meeting) -> tuple[str, bytes]:
@@ -220,7 +220,8 @@ def offline_import(db: Session, user: User, project: Project, m: Meeting, data: 
         note = "" if strict else a["note"]
         out.append({"item_id": r.id, "code": a["code"], "label": r.label, "category_name": mt.CATEGORIES.get(r.category, ""),
                     "suggested": "" if strict else r.suggested, "has_suggestion": bool(r.suggested), "answer": a["value"], "note": note,
-                    "proposal": proposal(a["value"], a["note"], strict, bool(r.suggested)), "text_changed": a["text_changed"]})
+                    "proposal": proposal(a["value"], a["note"], strict, bool(r.suggested)), "text_changed": a["text_changed"],
+                    "impact": mt.impact(r.category), "ref": mt.ref(m.kind, r.category, r.key)})
     counts = {k: sum(1 for x in out if x["proposal"] == k) for k in CHOICES}
     audit.record(db, actor=user.username, action="meeting.offline_import", result="ok", project_code=project.code,
                  meeting=m.id, items=len(out), missing=len(rb.missing), added=len(rb.added),

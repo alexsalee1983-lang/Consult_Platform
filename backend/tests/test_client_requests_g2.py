@@ -130,3 +130,16 @@ def test_access_summary_counts_only_no_detail(proj):
     assert csv.status_code == 200 and csv.headers["content-type"].startswith("text/csv")
     text = csv.text
     assert "日期（北京时间）" in text and code in text and "REF-SECRET-9" not in text
+
+
+def test_access_csv_escapes_formula_prefix(proj, monkeypatch):
+    """#1124 W-14：CSV 单元格以 = + - @ 开头时加单引号，防表格软件当公式执行。"""
+    from app.project import client_requests as svc
+    code, _, pm, _ = proj
+    evil = [{"date": "2026-12-12", "actor": a, "category": "登记客户要求", "denied": False, "count": 1}
+            for a in ("=HYPERLINK(\"x\")", "+1", "-1", "@SUM(A1)", "pm-a")]
+    monkeypatch.setattr(svc, "access_summary", lambda *a, **k: evil)
+    text = pm.get(f"/api/projects/{code}/access-summary?format=csv").text
+    for a in ("=HYPERLINK", "+1", "-1", "@SUM"):
+        assert f",'{a}" in text.replace('"', "")
+    assert ",pm-a," in text
