@@ -589,6 +589,8 @@ export default function Deliverable({ code, dcode }) {
     return () => clearInterval(t);
   }, [active, load]);
 
+  const precheck = useCallback((edition) => api.exportPrecheck(code, dcode, edition), [code, dcode]);   // 六期 #1277
+
   async function exportFile(fn, edition = "") {
     setExporting(true);
     setNotice("");
@@ -649,7 +651,7 @@ export default function Deliverable({ code, dcode }) {
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}
         </select>
         <button className="btn" disabled={exporting || !d.sections.length} onClick={() => setExportOpen(true)}>{exporting ? "导出中…" : "导出"}</button>
-        {exportOpen && <ExportDialog title={d.title} hasPpt={hasPpt} busy={exporting} onClose={() => setExportOpen(false)}
+        {exportOpen && <ExportDialog title={d.title} hasPpt={hasPpt} busy={exporting} precheck={precheck} onClose={() => setExportOpen(false)}
           onExport={(fmt, edition) => exportFile(fmt === "pptx" ? api.exportPpt : api.exportWord, edition)} />}
         {editable && !strict && d.sections.length > 0 && (
           <>

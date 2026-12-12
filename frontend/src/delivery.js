@@ -59,15 +59,34 @@ export function burnLines(plan, kpi) {
 // 驾驶舱“维护 →”去哪：计划去交付管理 › 计划与人日，商务与风险都经变更登记
 export const maintainSeg = (tab) => (tab === "plan" ? "plan" : "change");
 
-// issue 1229 异常处理“本项目当前异常”（54-v4 P.exc）：自动触发两类——客户签字 / 确认逾期（迟签）、Agent 不可用（网关健康检查 llm 为 down）。
-// 资料逾期属“在等谁”，不算异常；拒签待后端补关口客户确认结果后接入。
+// issue 1229 异常处理“本项目当前异常”（54-v4 P.exc）：自动触发三类——关口拒签、客户签字 / 确认逾期（迟签）、Agent 不可用（网关健康检查 llm 为 down）。
+// 资料逾期属“在等谁”，不算异常。D4、D5 约定签回日期默认签署日 +3 天（迁移 0095），迟签按天数分三级。
 export const agentDown = (health) => String(health?.checks?.llm || "").startsWith("down");
+export function lateLevel(days = 0) {
+  if (days >= 14) return "超 14 天：交付总监介入";
+  if (days >= 7) return "超 7 天：驾驶舱亮黄灯，可升级到对接人上级";
+  return "提醒客户联系人（平台出提醒文本，由你发出）";
+}
 export function currentExc(chase, health) {
-  const late = (chase?.items || []).filter((x) => x.overdue && (x.kind === "签字" || x.kind === "确认"))
-    .map((x) => ({ kind: "late", title: `迟签 · ${x.what}`, detail: [x.source, x.contact && `客户联系人 ${x.contact}`, x.due && `约定 ${x.due} 前签回`].filter(Boolean).join(" · ") }));
+  const sign = (chase?.items || []).filter((x) => x.overdue && (x.kind === "签字" || x.kind === "确认" || x.kind === "拒签"))
+    .map((x) => x.kind === "拒签"
+      ? { kind: "refused", code: x.code, title: `拒签 · ${x.what}`, detail: [x.source, x.route && `已分流：${x.route}`].filter(Boolean).join(" · ") }
+      : { kind: "late", code: x.code, title: `迟签 +${x.late_days || 0} 天 · ${x.what}`, level: lateLevel(x.late_days),
+        detail: [x.source, x.contact && `客户联系人 ${x.contact}`, x.due && `约定 ${x.due} 前签回`].filter(Boolean).join(" · ") });
   return agentDown(health)
-    ? [...late, { kind: "agent", title: "Agent 不可用", detail: "网关健康检查失败；工作台、确认卡、导出照常，Agent 项标“未检查”" }]
-    : late;
+    ? [...sign, { kind: "agent", title: "Agent 不可用", detail: "网关健康检查失败；工作台、确认卡、导出照常，Agent 项标“未检查”" }]
+    : sign;
+}
+
+// issue 1229 计划与人日（54-v4 P.plan）：页内三页签；人日累积图的点（周序号 → 累计人日）
+export const PLAN_TABS = [["gantt", "主计划与周报"], ["md", "人日"], ["cust", "客户侧安排"]];
+export const planTab = (t) => (PLAN_TABS.some(([k]) => k === t) ? t : "gantt");
+export function mandayPoints(series = [], contract = 0, w = 600, h = 160, pad = 24) {
+  const top = Math.max(contract, ...series.map((x) => Number(x.cum) || 0), 1);
+  const n = Math.max(series.length - 1, 1);
+  const y = (v) => Math.round(h - pad - (v / top) * (h - 2 * pad));
+  const x = (i) => Math.round(pad + (i / n) * (w - 2 * pad));
+  return { line: series.map((p, i) => `${x(i)},${y(Number(p.cum) || 0)}`).join(" "), contractY: y(contract), x, y };
 }
 
 // issue 1229 交付件总表（54-v4 P.docs）：状态四种——起草中、内部评审、客户确认中、定稿（另有“未开始”）。
