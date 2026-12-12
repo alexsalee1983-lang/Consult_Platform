@@ -21,9 +21,11 @@ from ..core import allowed, audit
 from . import bulk
 from ..core.db import utcnow
 from ..models import (
+    ClientMeetingPlan,
     Deliverable,
     DeliverableSection,
     GateSignoff,
+    Handover,
     InterviewSchedule,
     MandayEntry,
     PlanVersion,
@@ -419,7 +421,8 @@ def reminder(db: Session, user: User, project: Project, dcode: str) -> dict:
 
 
 def delete_for_project(db: Session, pid: int) -> int:
-    n = 0
-    for m in (MandayEntry, PlanVersion, GateSignoff):
+    from . import client_side
+    n = client_side.delete_for_project(db, pid)    # issue 1372 客户侧安排、对外格式
+    for m in (MandayEntry, PlanVersion, GateSignoff, ClientMeetingPlan, Handover):   # 1363 两表此前漏删，一并补上
         n += db.query(m).filter(m.project_id == pid).delete(synchronize_session=False)
     return n

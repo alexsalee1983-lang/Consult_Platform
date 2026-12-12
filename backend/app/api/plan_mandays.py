@@ -13,6 +13,12 @@ POST /api/projects/{code}/client-meetings/{name}          改日期 / 合并 / �
 GET  /api/projects/{code}/handovers                       转交记录（issue 1363 ②，app/project/handover.py）
 POST /api/projects/{code}/handovers                       发起转交（项目经理）{from_user, to_user}：清点并由 Agent 生成交接摘要草稿
 POST /api/projects/{code}/handovers/{hid}/confirm         确认转交（项目经理）{summary 可改}：待办、主写一并转给接手人
+POST   /api/projects/{code}/client-schedule/tasks           客户侧补一件事（项目经理）{dept, week, hours, label, kind}（issue 1372，app/project/client_side.py）
+DELETE /api/projects/{code}/client-schedule/tasks/{tid}     删一件事（项目经理）
+POST   /api/projects/{code}/client-schedule/adopt           一键采纳 Agent 调整建议（项目经理）{task_id, week}
+POST   /api/projects/{code}/client-schedule/limit           约定每部门每周小时上限（项目经理）{hours}
+PUT    /api/projects/{code}/client-schedule/prereads        会前预读说明（项目经理）{meeting, dept, material, minutes, decision, attendees}
+DELETE /api/projects/{code}/client-schedule/prereads/{rid}  删一条预读说明（项目经理）
 
 只给项目成员（非成员 404）。
 """
@@ -26,7 +32,7 @@ from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import project_for_member, require_business
 from ..models import User
-from ..project import client_meetings, handover
+from ..project import client_meetings, client_side, handover
 from ..project import plan_mandays as svc
 
 router = APIRouter(prefix="/api/projects", tags=["plan_mandays"], dependencies=[Depends(require_business)])
@@ -62,6 +68,32 @@ class MeetingAddIn(BaseModel):
     name: str = Field(max_length=client_meetings.MAX_NAME)
     on: date | None = Field(default=None, alias="date")
     reason: str = Field(default="", max_length=svc.MAX_SUMMARY)
+
+
+class ClientTaskIn(BaseModel):
+    dept: str = Field(max_length=32)
+    week: date
+    hours: float
+    label: str = Field(max_length=64)
+    kind: str = Field(default="other", max_length=16)
+
+
+class AdoptIn(BaseModel):
+    task_id: int
+    week: date
+
+
+class LimitIn(BaseModel):
+    hours: float
+
+
+class PrereadIn(BaseModel):
+    meeting: str = Field(max_length=32)
+    dept: str = Field(max_length=32)
+    material: str = Field(default="", max_length=200)
+    minutes: int = 0
+    decision: str = Field(default="", max_length=200)
+    attendees: str = Field(default="", max_length=100)
 
 
 class HandoverIn(BaseModel):
@@ -106,7 +138,52 @@ def post_version(code: str, body: AdjustIn, db: Session = Depends(get_db), user:
 
 @router.get("/{code}/client-schedule")
 def get_client_schedule(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    return svc.client_schedule(db, project_for_member(db, code, user))
+    p = project_for_member(db, code, user)
+    return {**svc.client_schedule(db, p), **client_side.view(db, p)}
+
+
+@router.post("/{code}/client-schedule/tasks", status_code=201)
+def post_client_task(code: str, body: ClientTaskIn, db: Session = Depends(get_db),
+                     user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    t = _run(client_side.add_task, db, user, p, body.dept, body.week, body.hours, body.label, body.kind)
+    return {"id": t.id, "dept": t.dept, "week": t.week.isoformat(), "hours": t.hours, "label": t.label,
+            "kind": t.kind}
+
+
+@router.delete("/{code}/client-schedule/tasks/{tid}", status_code=204)
+def delete_client_task(code: str, tid: int, db: Session = Depends(get_db), user: User = Depends(current_user)) -> None:
+    _run(client_side.delete_task, db, user, project_for_member(db, code, user), tid)
+
+
+@router.post("/{code}/client-schedule/adopt")
+def adopt_client_suggestion(code: str, body: AdoptIn, db: Session = Depends(get_db),
+                            user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    _run(client_side.adopt, db, user, p, body.task_id, body.week)
+    return get_client_schedule(code, db, user)
+
+
+@router.post("/{code}/client-schedule/limit")
+def post_client_limit(code: str, body: LimitIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    _run(client_side.set_limit, db, user, p, body.hours)
+    return get_client_schedule(code, db, user)
+
+
+@router.put("/{code}/client-schedule/prereads")
+def put_client_preread(code: str, body: PrereadIn, db: Session = Depends(get_db),
+                       user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    _run(client_side.set_preread, db, user, p, body.meeting, body.dept, body.material, body.minutes, body.decision,
+         body.attendees)
+    return get_client_schedule(code, db, user)
+
+
+@router.delete("/{code}/client-schedule/prereads/{rid}", status_code=204)
+def delete_client_preread(code: str, rid: int, db: Session = Depends(get_db),
+                          user: User = Depends(current_user)) -> None:
+    _run(client_side.delete_preread, db, user, project_for_member(db, code, user), rid)
 
 
 @router.post("/{code}/gate-signoffs/{dcode}")

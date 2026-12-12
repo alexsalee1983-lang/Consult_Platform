@@ -147,6 +147,10 @@ MATRIX = [
     (("POST", "/api/settings/templates/1/approve", None), (403, 403, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/client-template", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/client-template", None), (404, 404, 403, 403, 403)),
+    # issue 1372：客户侧安排与对外格式字段，项目成员可看、非成员 404；改动仅本项目项目经理（member 即 BANK-A 项目经理）
+    (("GET", "/api/projects/BANK-A/client-schedule", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/client-schedule/limit", {"hours": 4}), (404, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/GRID-B/client-template/format", {"language": "中文"}), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D4/client-acks", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D4/client-acks", None), (404, 404, 403, 403, 403)),
     # 五期 A22：意见挂原文，成员可看；处理时键不存在 404（不改 BANK-A）；非成员 404
