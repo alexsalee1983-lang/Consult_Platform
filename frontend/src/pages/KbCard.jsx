@@ -154,12 +154,10 @@ function CardItem({ spec, card, can, mine, onDone }) {
   );
 }
 
-// 旧地址跳到单卡处理页，查询串原样带上；when 给了参数名时，只有带这个参数才跳（/kb/review 不带 version 仍是队列页）。
+// 旧地址跳到单卡处理页，查询串原样带上；/kb/review 不带 version 也跳（旧页下线，审批队列只留在 /kb/card/version 下）。
 // 知识角色由 App.jsx 的路由外层 RequireKnowledge 把关
-export function LegacyKbPage({ to, when }) {
+export function LegacyKbPage({ to }) {
   const { search } = useLocation();
-  const [params] = useSearchParams();
-  if (when && !params.get(when)) return <KbReview />;
   return <Navigate to={`/kb/card/${to}${search}`} replace />;
 }
 
