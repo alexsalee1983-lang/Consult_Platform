@@ -642,6 +642,7 @@ export const api = {
     const fd = new FormData();
     fd.append("file", file);
     if (opts.client) fd.append("client", opts.client);
+    if (opts.project) fd.append("project", opts.project);   // issue 1362：项目内“补一句经验”记来源项目（须是成员）
     if (opts.gap) fd.append("gap", String(opts.gap));
     if (opts.golden) fd.append("golden", "true");   // #922：投料人推荐为黄金样例（只作参考）
     return uploadForm("/api/kb/intake", fd, onProgress);

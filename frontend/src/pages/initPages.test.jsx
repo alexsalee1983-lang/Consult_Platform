@@ -56,7 +56,17 @@ test("立项 › 预检：可写率、逐章、本项目缺口；项目经理能
   expect(c.querySelector('[aria-label="立项快照"]').textContent).toBe(" · 立项快照 S-20261201");   // K3：立项当日知识快照号
   expect(c.querySelector('[aria-label="逐章可写"]').textContent).toContain("事件响应");
   expect(c.querySelector('[aria-label="逐章可写"]').textContent).not.toContain("SOC.");   // 不显示内部前缀
-  expect(c.querySelector('[aria-label="本项目缺口"]').textContent).toContain("未推入");
+  // issue 1362（54-v4 f-p-kb）：逐章五列与四卡
+  const ths = [...c.querySelectorAll('[aria-label="逐章可写"] th')].map((t) => t.textContent);
+  expect(ths).toEqual(["交付件 · 章节", "状态", "缺什么", "哪天要用", "补齐方式"]);
+  const r1 = [...c.querySelectorAll('[aria-label="逐章可写"] tbody tr')][0].textContent;
+  expect(r1).toContain("无知识");
+  expect(r1).toContain("模板");
+  expect(r1).toContain("01-10");
+  expect(r1).toContain("待生成补齐计划");
+  const cards = [...c.querySelectorAll('[aria-label="预检四卡"] .cap')].map((t) => t.textContent);
+  expect(cards).toEqual(["可写章节", "短板", "无知识", "最早要用"]);
+  expect(c.querySelector('[aria-label="预检四卡"]').textContent).toContain("共 4 章");
   const tr = c.querySelector('[aria-label="知识取舍"]');
   expect(tr.textContent).toContain("1 章不能写");
   expect(tr.textContent).toContain("由业务负责人决定");
@@ -69,10 +79,32 @@ test("立项 › 预检：可写率、逐章、本项目缺口；项目经理能
   });
   await act(async () => { btn(c, "补充意见").click(); await new Promise((r) => setTimeout(r, 0)); });
   expect(note).toHaveBeenCalledWith("BANK-A", "先写第 2 章");
-  await act(async () => { btn(c, "生成补齐").click(); await new Promise((r) => setTimeout(r, 0)); });
+  await act(async () => { btn(c, "生成补齐计划").click(); await new Promise((r) => setTimeout(r, 0)); });
   expect(fill).toHaveBeenCalledWith("BANK-A");
-  expect(c.querySelector('[aria-label="本项目缺口"]').textContent).toContain("补齐中");
-  expect(btn(c, "生成补齐")).toBeUndefined();
+  expect(c.querySelector('[aria-label="逐章可写"]').textContent).toContain("补齐中");
+  expect(btn(c, "生成补齐计划").disabled).toBe(true);
+});
+
+test("立项 › 预检：补一句经验经投料箱进知识中心候选（来源项目 = 本项目）", async () => {
+  stub.project = async () => PROJECT;
+  stub.kbPrecheck = async () => PRE;
+  const up = vi.fn(async () => ({ id: 42 }));
+  stub.kbUpload = up;
+  const c = await render(<PrecheckPage code="BANK-A" />, "/project/BANK-A/p0-kb");
+  expect(c.textContent).toContain("补一句经验（可选，进入知识中心候选）");
+  expect(btn(c, "提交到知识中心候选").disabled).toBe(true);
+  const ta = c.querySelector('textarea[aria-label="补一句经验"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "银行客户跨境传输多为境外母行报送");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(btn(c, "提交到知识中心候选"));
+  expect(up).toHaveBeenCalledTimes(1);
+  const [file, opts] = up.mock.calls[0];
+  expect(opts).toEqual({ project: "BANK-A" });
+  expect(file.name).toBe("经验-BANK-A.txt");
+  expect(file.size).toBe(new TextEncoder().encode("银行客户跨境传输多为境外母行报送").length);
+  expect(c.querySelector('[role="status"]').textContent).toContain("投料编号 42");
 });
 
 test("立项 › 预检：业务负责人可直接决定；取数失败给重试", async () => {
@@ -101,6 +133,7 @@ test("驾驶舱只留预检摘要：没有生成补齐、决定按钮与意见�
   expect(sum.textContent).toContain("是否等补齐待业务负责人决定");
   expect(sum.querySelector('a[href="/project/BANK-A/p0-kb"]')).toBeTruthy();
   expect(btn(c, "生成补齐")).toBeUndefined();
+  expect(btn(c, "生成补齐计划")).toBeUndefined();
   expect(btn(c, "等补齐")).toBeUndefined();
   expect(c.querySelector('input[aria-label="补充意见"]')).toBeNull();
 });
@@ -136,6 +169,21 @@ test("立项 › 团队：成员取数失败给重试，不当成没有成员", 
   const c = await render(<TeamPage code="BANK-A" />);
   expect(c.querySelector('[aria-label="我方团队"]').textContent).toContain("项目成员");
   expect(btn(c, "重试")).toBeTruthy();
+});
+
+test("立项 › 合同：已核对要点卡默认只列前 7 项，“显示其余 N 项”展开（54-v4 p0-contract，issue 1362）", async () => {
+  stub.project = async () => PROJECT;
+  const keys = Array.from({ length: 10 }, (_, i) => `k${i}`);
+  stub.intake = async () => ({ intake: true, tier: "standard", is_manager: true, fields: keys.map((k) => ({ key: k, name: `要点${k}`, drives: "D1" })),
+    states: { verified: "已核对" }, basis_kinds: { contract: "合同" }, versions: [], history: [],
+    card: { version: 1, status: "checked", fields: Object.fromEntries(keys.map((k) => [k, { value: `值${k}`, state: "verified", source: "" }])) },
+    ledger: [], gate1: { missing: [] }, early_start: { days: 3, approved: false, contract_signed: true, overdue: false, escalate_days: 30 } });
+  stub.projectProfile = async () => ({ fields: [], missing: [] });
+  const c = await render(<ContractPage code="BANK-A" />, "/project/BANK-A/p0-contract");
+  expect(c.querySelectorAll(".in-kv-tile").length).toBe(7);
+  await click(btn(c, "显示其余 3 项"));
+  expect(c.querySelectorAll(".in-kv-tile").length).toBe(10);
+  expect(btn(c, "收起")).toBeTruthy();
 });
 
 test("立项 › 合同（54 v4）：要点卡 ｜ 范围基线两页签；范围基线表（条目 / 来源 / 锁定），范围怎么改链到计划与人日、变更登记册", async () => {

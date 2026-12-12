@@ -28,6 +28,8 @@ export function needsReview(card, key) {
   return v.confidence === "low" || v.state === "clarify";
 }
 
+const KV_FIRST = 7;
+
 export default function Intake({ code, step, onChange }) {
   const [st, setSt] = useState(null);
   const [vals, setVals] = useState(null);
@@ -36,6 +38,7 @@ export default function Intake({ code, step, onChange }) {
   const [file, setFile] = useState(null);
   const [kind, setKind] = useState("contract");
   const [auth, setAuth] = useState({ kind: "annex3", status: "signed", version: "", signed_on: "" });
+  const [allKv, setAllKv] = useState(false);   // issue 1362（54-v4 p0-contract）：已核对要点卡默认只列前 7 项
 
   const load = useCallback(() => api.intake(code).then((x) => {
     setSt(x);
@@ -149,8 +152,9 @@ export default function Intake({ code, step, onChange }) {
       )}
 
       {card?.status === "checked" && (
+        <>
         <div className="in-kv-grid">
-          {st.fields.map((f) => {
+          {(allKv ? st.fields : st.fields.slice(0, KV_FIRST)).map((f) => {
             const v = card.fields[f.key];
             return (
               <div key={f.key} className="in-kv-tile">
@@ -161,6 +165,11 @@ export default function Intake({ code, step, onChange }) {
             );
           })}
         </div>
+        {st.fields.length > KV_FIRST && (
+          <button type="button" className="btn sm" onClick={() => setAllKv((v) => !v)}>
+            {allKv ? "收起" : `显示其余 ${st.fields.length - KV_FIRST} 项`}</button>
+        )}
+        </>
       )}
 
       <QuoteBlock q={st.quote} />
