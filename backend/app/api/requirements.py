@@ -50,7 +50,8 @@ def _raise(e: svc.RequirementError) -> NoReturn:
 def change_orders(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     blocked = svc.decide_blocked(db, p, user)
-    return {"items": [{**svc.change_order_out(o), **svc.change_order_actions(o, blocked)}
+    base = svc.baseline(db, p)
+    return {"items": [{**svc.change_order_out(o, base), **svc.change_order_actions(o, blocked)}
                       for o in svc.list_change_orders(db, p)], "summary": svc.summary(db, p)}
 
 
