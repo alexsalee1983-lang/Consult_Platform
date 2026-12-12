@@ -247,7 +247,7 @@ MATRIX = [
      (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/summary-cards", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/summary-cards/template", None), (422, 404, 403, 403, 403)),
-    (("POST", "/api/projects/BANK-A/summary-cards", {"cards": [{"item": "账号复核", "finding": "未复核"}]}),
+    (("POST", "/api/projects/BANK-A/summary-cards", {"sign_ref": "QZ-2026-031", "cards": [{"item": "账号复核", "finding": "未复核"}]}),
      (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/summary-cards/S-01/withdraw", None), (404, 404, 403, 403, 403)),
     # 调研助手（四期 E2①）：成员看题目、包、确认单 200；不存在的包 / 事实 404；GRID-B 非成员 404
@@ -325,9 +325,13 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/consents", {"doc_ref": "计划-1", "signed_on": "2026-01-01"}),
      (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/summary-cards", None), (404, 404, 403, 403, 403)),
-    (("POST", "/api/projects/GRID-B/summary-cards", {"cards": [{"item": "账号复核", "finding": "未复核"}]}),
+    (("POST", "/api/projects/GRID-B/summary-cards", {"sign_ref": "QZ-2026-031", "cards": [{"item": "账号复核", "finding": "未复核"}]}),
      (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7", None), (200, 404, 403, 403, 403)),
+    # 六期 #1237 G2 第 8 条：法定须保留工作底稿标注，项目经理 / 咨询业务负责人；缺依据 422，非成员 404
+    (("POST", "/api/projects/BANK-A/deliverables/D7/statutory-hold", {"hold": True, "basis": ""}),
+     (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D7/statutory-hold", {"hold": False}), (404, 404, 403, 403, 403)),
     (("PUT", "/api/projects/BANK-A/deliverables/D7/outline", OUTLINE), (200, 404, 403, 403, 403)),
     (("PUT", "/api/projects/BANK-A/deliverables/D7/sections/1", SECTION), (201, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/sections/1", None), (200, 404, 403, 403, 403)),
@@ -442,6 +446,7 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/deliverables/D3/signoff/merged", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/revise", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/revise", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/reopen", {"reason": "客户要求补一章"}), (404, 404, 403, 403, 403)),   # issue 1233
     (("POST", "/api/projects/GRID-B/deliverables/D2/client-feedback", {"items": [{"text": "意见"}]}),
      (404, 404, 403, 403, 403)),
     (("GET", "/api/deliverables/batch-sign", None), (200, 200, 403, 403, 403)),
@@ -641,6 +646,8 @@ MATRIX = [
     (("POST", "/api/kb/health/discovery/changes/1/approve", {"reason": "合并到上一槽位"}), (403, 403, 403, 403, 403)),
     (("GET", "/api/kb/health/link-pool", None),         (403, 403, 403, 403, 403)),   # 六期 B64：知识管理员、知识专家
     (("GET", "/api/kb/gaps/board", None),               (403, 403, 403, 403, 403)),   # 六期 A138：业务负责人、知识管理员、知识专家
+    (("GET", "/api/kb/gaps/purchase", None),            (403, 403, 403, 403, 403)),   # #1234 K2 决定采购：只限咨询业务负责人
+    (("POST", "/api/kb/gaps/999999/purchase", {"choice": "buy"}), (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/health/link-pool/cards/1", {"decision": "dismiss"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/link-pool/items/1", {"control_ids": ["X"]}), (403, 403, 403, 403, 403)),   # #911：知识管理员、知识专家
     (("POST", "/api/kb/health/link-pool/checks/SOC.X.p1", {"ok": True}), (403, 403, 403, 403, 403)),   # #1238：只限知识管理员

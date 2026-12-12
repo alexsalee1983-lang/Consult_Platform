@@ -46,7 +46,7 @@ const SEG_STEP = { input: "n2-prep", analysis: "n3-facts", output: "n3-report" }
 export const LEGACY = { kickoff: "n1-mat", requirements: "change", input: "n2-prep", analysis: "n3-facts", output: "docs", pm: "plan", survey: "n2-run" };   // survey：调研助手全屏页并入 现场访谈 › 现场（#1236）
 
 // 子项关联的交付件（内部编号，只用来取状态，界面不显示；吸收 PR #929 A99 的节点状态推导）
-const STEP_DELIV = { "n1-mat": ["D1"], "n2-prep": ["D2"], "n3-facts": ["D3"], "n3-report": ["D4"], "n4-plan": ["D5", "D6", "D7"], "n5-slides": ["D8"] };
+export const STEP_DELIV = { "n1-mat": ["D1"], "n2-prep": ["D2"], "n3-facts": ["D3"], "n3-report": ["D4"], "n4-plan": ["D5", "D6", "D7"], "n5-slides": ["D8"] };
 
 // #1236（负责人 12-11 Q8“老页面一律下线”）：独立交付件页 /deliverables/:dcode 下线。示意 54 v4“编辑都在各工序页的统一工作台里”：
 // 交付件的工作台挂在所属工序页（?d= 交付件），报告页自带工作台页签；不属于任何工序的落 交付管理 › 交付件

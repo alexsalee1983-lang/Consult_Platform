@@ -111,6 +111,7 @@ KINDS: dict[str, str] = {
     "audit_chain": "审计哈希链校验失败",                # 六期 A152：给咨询业务负责人（审计员没有“我的任务”）
     "template_approval": "公司模板审批",                # #1150 D20：知识管理员上传的新版本，给咨询业务负责人（app/project/doc_templates.py）
     "kb_archive": "归档候选",                           # #1150 D24：180 天零引用归档候选批卡，给知识管理员（app/kb/cite_archive.py）
+    "kb_purchase": "决定采购",                          # #1234 K2：付费标准采集机拿不到原件，给咨询业务负责人（app/kb/gap_purchase.py）
     "client_request": "客户承诺待落实",                 # #1237 G2：客户书面要求 5 个工作日、安全事件 24 小时通知，给项目经理
     "client_overdue": "客户承诺超期",                   # #1237 G2：超过期限未落实，升级给咨询业务负责人（app/project/client_requests.py）
 }
@@ -122,14 +123,14 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "manday_deviation": "去看计划", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
-          "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办"}
+          "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办", "kb_purchase": "去决定"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "manday_deviation": 3, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
-           "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
+           "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3, "kb_purchase": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "expert_review": "深度档交付件经项目经理复核，等你审阅后才能签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
@@ -151,7 +152,8 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "ask_now": "一句话问题，答案汇总后由知识专家认可才成为公司做法",
              "approval": "设置改动待你审批，批准前旧值继续生效",
              "template_approval": "公司模板新版本待你审批，批准前旧版继续用",
-             "kb_archive": "这些条目建条满 180 天且近 180 天零引用，确认后归档（可恢复）"}
+             "kb_archive": "这些条目建条满 180 天且近 180 天零引用，确认后归档（可恢复）",
+             "kb_purchase": "付费标准，采集机拿不到原件"}
 UNAVAILABLE: set[str] = set()                         # #1151 D30：公司做法确认、来源确认已出卡
 CONTENT_KINDS = ("kb_content", "practice", "benchmark")   # 内容审核卡：公司做法、基准数据单列类别，同一入口（专家工作台）
 KB_REVIEW_KINDS = (*CONTENT_KINDS, "kb_compliance")
@@ -174,13 +176,13 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "ontology_change": "approve", "ontology_check": "approve", "link_pool": "exception", "ingest_exception": "exception", "slot_signoff": "approve", "domain_review": "approve",
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
-            "capacity_trade": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
+            "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "manday_deviation": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
                    "link_pool", "ingest_exception", "ontology_change", "ontology_check", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
-                   "golden_nominate", "interview", "ask_now", "kb_archive"}
+                   "golden_nominate", "interview", "ask_now", "kb_archive", "kb_purchase"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 # 六期 F2（EX8）：“批新来源”按 v3.2 第 286 行归知识管理员 / 负责人，source_confirm、kb_alarm 不派知识专家
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "benchmark": "认可", "extraction": "认可",
@@ -203,7 +205,8 @@ DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": 
          "quarter_review": "平台已按季度算好四项数字（只看相关，不做归因）",
          "interview": "Agent 已备访谈提纲", "ask_now": "题面与选项已备好，点一下即答",
          "template_approval": "锁定区已检查通过，可试导出样张、与生效版对比",
-         "kb_archive": "平台已按引用统计列出候选，勾选后按批归档"}
+         "kb_archive": "平台已按引用统计列出候选，勾选后按批归档",
+         "kb_purchase": "平台已试 3 次取不到原件，列出买与不买的影响"}
 WEEK_DAYS = 7
 
 
@@ -413,6 +416,10 @@ KB_LINK = {"kb_content": "/kb/card/practice?v={id}", "practice": "/kb/card/pract
            "recheck": "/kb/card/version?tab=recheck&version={id}", "sample": "/kb/card/version?tab=sample&version={id}"}
 
 
+CONFLICT_KINDS = {"kb_content", "practice", "benchmark"}
+CONFLICT_SITUATION = "裁决冲突：Agent 判这条和已有条目可能重复或矛盾，卡内选以哪条为准"
+
+
 def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | None) -> Task:
     ps, ds = usage.get(v.item.doc_id, (set(), set()))
     unc, unsure = _kb_uncertainty(v)
@@ -420,7 +427,13 @@ def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | 
     # #695：使用反馈待复查的条目列在审批队列“抽检”页签（autopublish.sample_queue），单人发布补复审才在“待复审”页签
     tab = "sample" if kind == "recheck" and v.recheck_state in ("pending", "failed") else kind
     link = KB_LINK.get(tab, "/kb/card/version?version={id}").format(id=v.id)
-    t = Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
+    situation = act = ""
+    if kind in CONFLICT_KINDS:
+        from ..kb import expert_bench
+
+        if expert_bench._no_conflict_failed(v)[0]:        # #1234 K2 ②：Agent 判可能重复或冲突，卡内答冲突题（以哪条为准）
+            situation, act = CONFLICT_SITUATION, "去裁决"
+    t = Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link, situation=situation, act=act,
              impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
              fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
              batch=v.batch_key, tab=tab, projects=tuple(sorted(ps)))
@@ -912,7 +925,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     from ..kb import gap_plan                           # 五期 B45：派给做过同类项目的人；超时 7 天知识管理员也看到
 
     for g in gap_plan.tasks(db, user, roles):
-        tasks.append(Task(kind="kb_gap", ref_id=g["ref_id"], title=g["title"], link=g["link"],
+        tasks.append(Task(kind="kb_gap", ref_id=g["ref_id"], title=g["title"], link=g["link"], act=g["act"],
                           impact=1.0 + g["stage"] + min(g["demand"], 3) * 0.5, situation=g["situation"],
                           created_ts=_ts(g["created_at"]), due=g["need_by"], urgent=g["stage"] > 0, late=g["stage"] > 0,
                           demand=g["demand"],
@@ -941,6 +954,14 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         for d in _once(db, "trial", lambda: trial_calibration.tasks(db)):
             tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"],
                               impact=1.0 + min(d["hits"], 6) * 0.25, why=f"试写偏差 {d['hits']} 格" if d["hits"] else ""))
+    if PROJECT_LEAD in roles:                           # #1234 K2 ②：付费标准拿不到原件，负责人决定采购
+        from ..kb import gap_purchase
+
+        for d in _once(db, "kb_purchase", lambda: gap_purchase.tasks(db)):
+            tasks.append(Task(kind=d["kind"], ref_id=d["ref_id"], title=d["title"], link=d["link"], due=d["due"],
+                              impact=1.0 + min(d["hits"], 4) * 0.5, created_ts=_ts(d["created_at"]),
+                              supplement=gap_purchase.IMPACT, demand=d["hits"],
+                              why=f"{d['hits']} 个在做或即将开工的项目要用" if d["hits"] else ""))
     if PROJECT_LEAD in roles:                           # #1150 D20：公司模板新版本待审批卡
         from . import doc_templates
 
@@ -1034,7 +1055,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         lp = _once(db, "link_pool", lambda: link_pool.summary(db))
         if lp["count"] and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
             tasks.append(Task(kind="link_pool", ref_id=0, title=f"待挂载池 {lp['count']} 条待确认挂哪些控制项",
-                              link="/kb/gaps?kind=pool", impact=1.0 + min(lp["count"], 20) * 0.05,
+                              link=link_pool.LOW_LINK, impact=1.0 + min(lp["count"], 20) * 0.05,   # #1234 K2 ②：确认低置信标签卡内处理
                               created_ts=_ts(lp["oldest"])))
         for c in _once(db, "ontology_check", lambda: link_pool.checks(db)):    # #1264：本体变更待核对，派给作者以外的一位知识管理员
             ref = link_pool._ref(c["checkpoint"])
@@ -1120,7 +1141,7 @@ def _gateway_queue() -> list[Task]:
         return []
     wait = f"{int(oldest // 60)} 分钟" if oldest >= 60 else f"{int(oldest)} 秒"
     return [Task(kind="gateway_queue", ref_id=0, title=f"网关排队 {waiting} 个模型调用，最久已等 {wait}",
-                 link="/admin/status", impact=1.0 + min(waiting, 50) * 0.02, urgent=True,
+                 link="/kb/card/setting", impact=1.0 + min(waiting, 50) * 0.02, urgent=True,   # #1234 K2 ②：卡内改模型绑定
                  situation=f"排队 {waiting} 个（阈值 {st.llm_queue_alert}），最久已等 {wait}"
                            f"（阈值 {st.llm_queue_alert_seconds} 秒）；对话优先，交付链和知识后台在等",
                  supplement="看模型可用性和并发上限 LLM_MAX_CONCURRENCY；排队恢复正常后这张卡自动消失")]
@@ -1233,9 +1254,10 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
             continue
         code = codes[pid]
         out.append(Task(kind="run_delay", ref_id=run.id, title=f"交付链第 {step['number']} 步 {step['name']} 延迟",
-                        link=f"/project/{code}/output", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
+                        link=f"/kb/card/stuck?ref={run.id}&project={code}", project_code=code,   # #1234 K2 ②：卡内处理
+                        impact=1.0, created_ts=_ts(run.updated_at),
                         situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{beijing(eta):%m-%d %H:%M}（北京时间）",
-                        impact_text="下游交付件会顺延；可在项目“交付管理”页暂停或重跑"))
+                        impact_text="下游交付件会顺延；可在卡里停止这次运行或暂停项目，重跑在项目“交付管理”页"))
     return out
 
 

@@ -47,6 +47,7 @@ PROTECTED = [
     ("GET", "/api/kb/poison/1"),
     ("POST", "/api/kb/poison/report"),
     ("POST", "/api/kb/gaps/1/pass"),                                    # 五期 B45 萃取题、征集卡转给别人
+    ("POST", "/api/kb/gaps/1/purchase"),                                # #1234 K2 决定采购
     ("POST", "/api/kb/poison/1/propose"),
     ("POST", "/api/kb/poison/1/decide"),
     ("POST", "/api/kb/poison/1/notice"),
@@ -189,6 +190,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/survey/prep/items/1/delete"),
     ("POST", "/api/projects/BANK-A/survey/prep/items/1/restore"),
     ("GET", "/api/projects/BANK-A/deliverables/D4"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/statutory-hold"),   # 六期 #1237 G2 第 8 条
     ("GET", "/api/projects/BANK-A/deliverables/D4/errata"),       # 四期 A31②
     ("GET", "/api/projects/BANK-A/deliverables/D4/basis"),        # 五期 A21
     ("POST", "/api/projects/BANK-A/deliverables/D4/correction"),
@@ -287,6 +289,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/revise"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/revise"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/reopen"),          # issue 1233 工序页重新打开
     ("POST", "/api/projects/BANK-A/deliverables/D4/client-feedback"),
     ("GET", "/api/deliverables/batch-sign"),
     ("GET", "/api/projects/BANK-A/gates/3/sign"),
@@ -505,6 +508,7 @@ PROTECTED = [
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
     ("GET", "/api/kb/health/link-pool"),       # 六期 B64
     ("GET", "/api/kb/gaps/board"),             # 六期 A138 缺口与补齐
+    ("GET", "/api/kb/gaps/purchase"),          # #1234 K2 决定采购
     ("POST", "/api/kb/health/link-pool/cards/1"),
     ("POST", "/api/kb/health/link-pool/items/1"),   # #911
     ("POST", "/api/kb/health/link-pool/checks/SOC.X.p1"),   # #1238：知识管理员核对本体变更

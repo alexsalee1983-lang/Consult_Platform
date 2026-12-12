@@ -89,7 +89,7 @@ def test_delay_card_goes_to_manager_only(proj):
     with logged_in_client(app, pm) as c:
         body = c.get("/api/my-tasks").json()
     delay = [t for t in body["tasks"] if t["kind"] == "run_delay" and t["project_code"] == code]
-    assert len(delay) == 1 and delay[0]["link"] == f"/project/{code}/output"
+    assert len(delay) == 1 and delay[0]["link"] == f"/kb/card/stuck?ref={delay[0]['ref_id']}&project={code}"
     with logged_in_client(app, member) as c:
         assert not [t for t in c.get("/api/my-tasks").json()["tasks"] if t["kind"] == "run_delay"]
     _active_run(code, 0)

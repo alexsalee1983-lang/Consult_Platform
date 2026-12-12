@@ -35,6 +35,7 @@ export default function StrictCards({ code, onChange }) {
   const [pass, setPass] = useState("");
   const [pasted, setPasted] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [signRef, setSignRef] = useState("");     // 客户签字单编号（六期 #1237 G2 第 6 条）
   const fileRef = useRef(null);
 
   const { bad, load: track } = useFails();
@@ -108,9 +109,10 @@ export default function StrictCards({ code, onChange }) {
 
   async function upload() {
     const n = pending.length;
-    if (await run(() => api.uploadCards(code, pending), `已上传 ${n} 张摘要卡`)) {
+    if (await run(() => api.uploadCards(code, pending, signRef.trim()), `已上传 ${n} 张摘要卡`)) {
       setPending(null);
       setProblems([]);
+      setSignRef("");
     }
   }
 
@@ -220,8 +222,12 @@ export default function StrictCards({ code, onChange }) {
               </li>
             ))}
           </ul>
+          <label className="sub">客户签字单编号（必填：客户对接人逐份审阅签字的审签单编号，如 QZ-2026-031；纸质原件由项目经理留存）
+            <input aria-label="客户签字单编号" className="inp w-m" maxLength={64} required value={signRef}
+              onChange={(e) => setSignRef(e.target.value)} placeholder="QZ-2026-031" />
+          </label>
           <div className="row">
-            <button className="btnp" disabled={busy} onClick={upload}>上传</button>
+            <button className="btnp" disabled={busy || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(signRef.trim())} onClick={upload}>上传</button>
             <button className="btn" disabled={busy} onClick={() => { setPending(null); setProblems([]); }}>放弃</button>
           </div>
         </div>
@@ -251,7 +257,7 @@ export default function StrictCards({ code, onChange }) {
               <>
                 <div className="sub">{c.finding}</div>
                 <div className="sub">
-                  {c.magnitude && `${c.magnitude} · `}现场 {c.onsite_refs.join("、") || "—"} · 客户审阅 {c.client_reviewed_on} · {c.uploaded_by} 上传
+                  {c.magnitude && `${c.magnitude} · `}现场 {c.onsite_refs.join("、") || "—"} · 客户审阅 {c.client_reviewed_on}{c.client_sign_ref && <> · 签字单 <span className="mono">{c.client_sign_ref}</span></>} · {c.uploaded_by} 上传
                 </div>
               </>
             )}
