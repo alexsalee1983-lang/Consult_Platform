@@ -54,6 +54,7 @@ class UploadOut(BaseModel):
     pending_reason: str = ""    # #906：去标识待确认的原因（为什么没自动通过），不含原文
     cited: int = 0              # 六期 B80：这份投料产生的条目累计被引用次数（投料箱“被引用 N 次”）
     published: bool = False     # #1129：这份投料产生的条目已有现行（已发布）版本
+    golden_note: str = ""       # #1224 K1：投料时勾黄金样例的核对结论（只在投料返回里有）
     reject_reason: str = ""     # #1129：去标识退回时审核意见的第一句（投料箱“退回加一句原因”）
 
 
@@ -86,7 +87,7 @@ def submit(file: UploadFile = File(...), project: str = Form("", max_length=32),
                           golden=golden)
     except intake.IntakeError as e:
         raise HTTPException(e.status, e.detail) from e
-    return _out(r.upload)
+    return _out(r.upload).model_copy(update={"golden_note": r.golden_note})
 
 
 class WantedOut(BaseModel):

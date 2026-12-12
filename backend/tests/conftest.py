@@ -151,7 +151,8 @@ def create_user(roles=(), projects=None, username: str | None = None):
     from app.core.security import hash_password
     from app.models import Project, ProjectMember, User
 
-    username = username or "u_" + secrets.token_hex(8)
+    # 中间插字母：连续数字最多 8 位，不会被对外硬规则误判成手机号 / 银行卡号（#1226 CI 偶发）
+    username = username or f"u_{secrets.token_hex(4)}x{secrets.token_hex(4)}"
     password = "Aa1!" + secrets.token_urlsafe(16)
     secret = pyotp.random_base32()
     with SessionLocal() as db:

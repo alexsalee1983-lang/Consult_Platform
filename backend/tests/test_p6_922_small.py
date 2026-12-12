@@ -94,6 +94,8 @@ def test_sys_admin_can_list_my_tasks_but_not_return_or_trade(monkeypatch):
 
 # ---- 投料箱“推荐为黄金样例”勾选 ----
 
+SIGNED = "\n\n## 签章页\n\n本文为终版，甲乙双方签字盖章。\n"
+
 
 @pytest.fixture()
 def consultant(monkeypatch):
@@ -106,7 +108,7 @@ def consultant(monkeypatch):
 
 
 def test_golden_hint_stored_and_returned(consultant):
-    r = consultant.post("/api/kb/intake", files={"file": ("黄金样例推荐 922.md", SOC_MD.replace("值班", "值班922-1").encode(),
+    r = consultant.post("/api/kb/intake", files={"file": ("黄金样例推荐 922.md", (SOC_MD.replace("值班", "值班922-1") + SIGNED).encode(),
                                                          "text/markdown")}, data={"golden": "true"})
     assert r.status_code == 201, r.text
     assert r.json()["golden_hint"] is True
@@ -136,3 +138,34 @@ def test_admin_models_reports_queue(monkeypatch):
         c.__exit__(None, None, None)
     s = get_settings()
     assert q == {"waiting": 7, "oldest_seconds": 65.0, "alert": s.llm_queue_alert, "alert_seconds": s.llm_queue_alert_seconds}
+
+
+# ---- #1224 K1：黄金样例勾选接 hint_check；投标方案只留方法结构 ----
+
+
+def test_golden_hint_downgraded_without_sign_page(consultant):
+    r = consultant.post("/api/kb/intake", files={"file": ("黄金样例核对 1224a.md", SOC_MD.replace("值班", "值班1224-a").encode(),
+                                                         "text/markdown")}, data={"golden": "true"})
+    assert r.status_code == 201, r.text
+    assert r.json()["golden_hint"] is False
+    assert "降为写法参考" in r.json()["golden_note"]
+
+
+def test_golden_hint_kept_with_sign_page_and_final(consultant):
+    body = SOC_MD.replace("值班", "值班1224-b") + SIGNED
+    r = consultant.post("/api/kb/intake", files={"file": ("黄金样例核对 1224b.md", body.encode(), "text/markdown")},
+                        data={"golden": "true"})
+    assert r.status_code == 201, r.text
+    assert r.json()["golden_hint"] is True and r.json()["golden_note"] == "已核到签章页与终版标记"
+
+
+def test_bid_proposal_keeps_method_structure_only():
+    from app.kb import intake
+    from app.kb.parse import Section
+
+    secs = [Section("投标方案 / 服务方法", "按四阶段开展"), Section("投标方案 / 投标报价", "合计若干万元"),
+            Section("投标方案 / 招标文件原文", "第一章 招标公告"), Section("投标方案 / 进度安排", "六周")]
+    kept, dropped = intake.bid_method_only("某银行安全咨询投标方案.docx", secs)
+    assert [s.heading for s in kept] == ["投标方案 / 服务方法", "投标方案 / 进度安排"] and dropped == 2
+    kept2, dropped2 = intake.bid_method_only("值班规程.md", secs)
+    assert kept2 == secs and dropped2 == 0
