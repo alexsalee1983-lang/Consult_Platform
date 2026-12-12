@@ -54,7 +54,7 @@ class UploadOut(BaseModel):
     pending_reason: str = ""    # #906：去标识待确认的原因（为什么没自动通过），不含原文
     cited: int = 0              # 六期 B80：这份投料产生的条目累计被引用次数（投料箱“被引用 N 次”）
     published: bool = False     # #1129：这份投料产生的条目已有现行（已发布）版本
-    golden_note: str = ""       # #1224 K1：投料时勾黄金样例的核对结论（只在投料返回里有）
+    golden_note: str = ""       # #1224 K1 / #1293：投料时勾黄金样例的核对结论（投料返回与“我投的”列表）
     reject_reason: str = ""     # #1129：去标识退回时审核意见的第一句（投料箱“退回加一句原因”）
 
 
@@ -116,8 +116,10 @@ def list_uploads(db: Session = Depends(get_db), user: User = Depends(current_use
     cited = cite_archive.cited_by_upload(db, ids)
     published = cite_archive.published_uploads(db, ids)
     reasons = deid_flow.reject_reasons(db, [u.id for u in ups if u.status == "deid_rejected"])
+    golden = intake.golden_notes(db, ids)
     return [_out(u, db).model_copy(update={"cited": cited.get(u.id, 0), "published": u.id in published,
-                                           "reject_reason": reasons.get(u.id, "")}) for u in ups]
+                                           "reject_reason": reasons.get(u.id, ""), "golden_note": golden.get(u.id, "")})
+            for u in ups]
 
 
 @router.get("/intake/{upload_id}", response_model=UploadDetail)

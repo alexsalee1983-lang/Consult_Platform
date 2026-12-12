@@ -22,6 +22,8 @@ PROTECTED = [
     ("GET", "/api/projects"),
     ("GET", "/api/portfolio"),
     ("GET", "/api/portfolio/team-load"),
+    ("GET", "/api/practice"),                                     # 六期 #1251 练习项目
+    ("POST", "/api/practice/reset"),
     ("GET", "/api/projects/BANK-A/intake"),                       # 四期 A32 立项与合同要点卡
     ("POST", "/api/projects/BANK-A/intake/basis"),
     ("PUT", "/api/projects/BANK-A/intake/card"),
@@ -268,6 +270,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/gap-judgement/reasons"),   # #818 Agent 补理由
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/export/precheck"),
     ("GET", "/api/projects/BANK-A/stages/分析/pack"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/reviews"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/reviews"),
@@ -468,6 +471,7 @@ PROTECTED = [
     ("GET", "/api/kb/review-queue"),
     ("GET", "/api/kb/recheck-queue"),
     ("GET", "/api/kb/samples"),
+    ("GET", "/api/kb/ingest/exceptions"),
     ("POST", "/api/kb/versions/1/sample"),
     ("GET", "/api/kb/search"),
     ("GET", "/api/kb/basis"),

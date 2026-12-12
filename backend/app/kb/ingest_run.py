@@ -1,0 +1,335 @@
+"""知识入库流水线（#1222，负责人 2026-12-11“流程按照业界方案简化优化一下”）：单处、按批次、评测回滚、例外清单。
+
+python -m app.cli kb-ingest-run <回传批次目录> --as <知识专家或知识管理员>     一次跑完第 2～5 步
+python -m app.cli kb-batch-rollback <批次号> --as <知识管理员>                手工整批撤回
+python -m app.cli kb-ingest-exceptions                                       例外清单
+
+六步（第 1 步采集机采集、推资料仓不在平台内）：
+2. 核对回传批次的清单、哈希、白名单（gap_pool.import_return），不过的整批拒收。
+3. 从原件切条，跑 sources.verify 和 guard（autopublish.run），通过的直接发布：不设候选观察期，以“入库批次”为版本单位，
+   版本记 batch_key = G-<清单哈希前缀>（与投毒防护 B42 的批次同一列，批次处置也能一键清除）。核验没过的转人工审核。
+4. 本批有发布时，跑回归题集 kb-eval（eval_gate 同一题集，KB_INGEST_EVAL_QUESTIONS 可另指）：准确率低于 KB_EVAL_MIN_ACCURACY，
+   或比上一个发布批次下降超过 KB_INGEST_EVAL_DROP_MAX，本批自动整批撤回（withdraw），进例外清单。
+5. 评测通过后，本批抽中的版本排 Agent 抽检（#1173 口径，agent_sample）；不通过的单条撤回，校准的 10% 留给人工后补。
+6. 例外清单（exceptions）是唯一的人工入口：核验失败、Agent 拿不准、整批 / 单条撤回。
+
+撤回（withdraw）：版本退回人工审核（in_review，candidate_result 记 rolled_back / withdrawn），删检索切片；
+本批之前的现行版本恢复为现行，没有就让条目暂时没有现行版本（检索查不到）。
+同一批次（清单哈希相同）只处理一次；worker 每日扫 KB_INGEST_DIR 下的批次目录排任务 kb.ingest_run。
+退出码：0 发布（或无新资料、已处理过）/ 1 出错 / 2 核对不过整批拒收 / 3 评测退化整批撤回。
+审计 kb.ingest_batch / kb.ingest_withdraw 只记批次号、编号、计数、准确率和结论，不记正文、文件名和网址。
+"""
+from __future__ import annotations
+
+import json
+import logging
+import tempfile
+from dataclasses import dataclass, field
+from datetime import timedelta
+from pathlib import Path
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from ..core import audit
+from ..core.config import get_settings
+from ..core.db import utcnow
+from ..models import AuditLog, Job, KbChunk, KbItem, KbReview, KbVersion, User
+from ..services import jobs
+from . import acquisition as acq
+from . import autopublish
+
+log = logging.getLogger(__name__)
+
+ACTION = "kb.ingest_batch"
+WITHDRAW = "kb.ingest_withdraw"
+JOB = "kb.ingest_run"
+PREFIX = "G-"
+ROLLED_BACK, WITHDRAWN = "rolled_back", "withdrawn"
+EXIT = {"published": 0, "empty": 0, "skipped": 0, "error": 1, "rejected": 2, ROLLED_BACK: 3}
+EXCEPTION_KINDS = {"verify_failed": "核验失败", "unsure": "Agent 拿不准", ROLLED_BACK: "整批撤回", WITHDRAWN: "单条撤回",
+                   "batch_rejected": "整批拒收"}
+REJECTED_DAYS = 30
+
+
+class IngestError(ValueError):
+    pass
+
+
+@dataclass
+class IngestResult:
+    batch: str
+    status: str = "published"          # published / empty / skipped / rejected / rolled_back / error
+    published: int = 0
+    manual: int = 0
+    unchanged: int = 0
+    sampled: int = 0
+    accuracy: float | None = None
+    previous: float | None = None
+    reason: str = ""
+    problems: list[str] = field(default_factory=list)
+    report: acq.ReturnReport | None = field(default=None, repr=False)   # 第 2 步核对结果（页面导入要据此推入库报警）
+
+    @property
+    def stored(self) -> int:
+        """本批入库数（发布 + 转人工 + 未变），与入库报警 check_intake 同口径。"""
+        return self.published + self.manual + self.unchanged
+
+    @property
+    def exit_code(self) -> int:
+        return EXIT.get(self.status, 1)
+
+
+def batch_id(ref: str) -> str:
+    return ref if ref.startswith(PREFIX) else PREFIX + ref
+
+
+def is_ingest(v: KbVersion) -> bool:
+    return (v.batch_key or "").startswith(PREFIX) and v.auto_review == autopublish.PLATFORM
+
+
+def _batch_logs(db: Session, batch: str) -> list[AuditLog]:
+    rows = db.scalars(select(AuditLog).where(AuditLog.action == ACTION, AuditLog.detail.like(f'%"batch": "{batch}"%'))
+                      .order_by(AuditLog.id))
+    return list(rows)
+
+
+def seen(db: Session, batch: str) -> bool:
+    return bool(_batch_logs(db, batch))
+
+
+def _detail(a: AuditLog) -> dict:
+    try:
+        d = json.loads(a.detail or "{}")
+    except ValueError:
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def previous_accuracy(db: Session) -> float | None:
+    """上一个发布批次的回归评测准确率（没有评测过的批次不算）。"""
+    for a in db.scalars(select(AuditLog).where(AuditLog.action == ACTION, AuditLog.result == "allowed")
+                        .order_by(AuditLog.id.desc()).limit(200)):
+        d = _detail(a)
+        if d.get("status") == "published" and isinstance(d.get("accuracy"), (int, float)):
+            return float(d["accuracy"])
+    return None
+
+
+def questions_path() -> Path:
+    from ..services import eval_gate
+
+    s = get_settings()
+    return eval_gate._path(s.kb_ingest_eval_questions or s.regression_gate_kb, "knowledge/eval/samples.yaml")
+
+
+def evaluate(db: Session, user: User, questions: Path) -> float:
+    """回归题集准确率（kb-eval 同一口径）。单独成函数便于测试替换。"""
+    from . import evaluate as ev
+
+    return ev.run(db, user, ev.load_questions(questions)).accuracy
+
+
+def _embed(db: Session, ids: list[int]) -> None:
+    """评测前把本批向量化做完（否则新条目只能走全文，评测偏低）；没接向量服务时跳过。"""
+    from ..services import gateway
+    from .search import embed_version
+
+    if not ids or db.get_bind(KbChunk).dialect.name != "postgresql" or not gateway.embedding_enabled():
+        return
+    for vid in ids:
+        try:
+            embed_version(db, vid)
+        except gateway.GatewayError:
+            log.warning("入库批次评测前向量化失败，版本 %s 留给后台任务", vid)
+            db.rollback()
+
+
+def withdraw(db: Session, v: KbVersion, actor: str, reason: str) -> bool:
+    """撤回一个已发布版本：退回人工审核、删切片，之前的现行版本恢复。返回是否撤回了（已不是已发布的不动）。"""
+    if v.status != "published":
+        return False
+    item = v.item
+    if item.current_version_id == v.id:
+        prev = next((o for o in sorted(item.versions, key=lambda o: o.version, reverse=True)
+                     if o.version < v.version and o.status == "superseded" and o.published_at is not None), None)
+        if prev is not None:
+            prev.status = "published"
+        item.current_version_id, item.updated_at = (prev.id if prev is not None else None), utcnow()
+    db.execute(delete(KbChunk).where(KbChunk.version_id == v.id))
+    v.status, v.candidate_result = "in_review", reason
+    if v.sample_state == "pending":
+        v.sample_state = ""
+    db.commit()
+    audit.record(db, actor=actor, action=WITHDRAW, result="allowed", doc_id=item.doc_id, version=v.version,
+                 batch=v.batch_key, reason=reason)
+    return True
+
+
+def rollback(db: Session, batch: str, actor: str, reason: str = ROLLED_BACK) -> int:
+    """整批撤回：本批平台核验发布、仍是已发布的版本逐个撤回。返回撤回数。"""
+    batch = batch_id(batch)
+    rows = db.scalars(select(KbVersion).where(KbVersion.batch_key == batch,
+                                              KbVersion.auto_review == autopublish.PLATFORM)
+                      .order_by(KbVersion.id.desc()))
+    return sum(1 for v in rows if withdraw(db, v, actor, reason))
+
+
+def _record(db: Session, actor: str, r: IngestResult) -> IngestResult:
+    result = {"rejected": "blocked", "error": "error"}.get(r.status, "allowed")
+    audit.record(db, actor=actor, action=ACTION, result=result, batch=r.batch, status=r.status, published=r.published,
+                 manual=r.manual, unchanged=r.unchanged, sampled=r.sampled, accuracy=r.accuracy, previous=r.previous,
+                 reason=r.reason)
+    return r
+
+
+def publish(db: Session, user: User, manifest: Path, src_dir: Path, batch: str, *,
+            questions: Path | None) -> IngestResult:
+    """第 3～5 步：发布、评测（questions 为空 = 不评测）、退化回滚、排 Agent 抽检。"""
+    batch = batch_id(batch)
+    out = IngestResult(batch=batch)
+    rep = autopublish.run(db, user, manifest, src_dir, batch=batch, sample=False)
+    out.published = len(rep.version_ids)
+    out.manual = sum(d.manual for d in rep.docs)
+    out.unchanged = sum(d.unchanged for d in rep.docs)
+    if rep.suspended:
+        out.reason = "自动发布暂停中，整批转人工审核"
+    if not out.published:
+        out.status = "empty" if not out.manual else "published"
+        return _record(db, user.username, out)
+    if questions is not None:
+        _embed(db, rep.version_ids)
+        s = get_settings()
+        try:
+            out.accuracy = round(evaluate(db, user, questions), 4)
+        except Exception as e:  # noqa: BLE001 评测出错不能留下“已发布却没评测”的批次
+            db.rollback()
+            log.warning("入库批次 %s 回归评测出错（%s），整批撤回", batch, type(e).__name__)
+            out.status, out.reason = ROLLED_BACK, f"回归评测出错（{type(e).__name__}），整批撤回"
+            rollback(db, batch, user.username)
+            return _record(db, user.username, out)
+        out.previous = previous_accuracy(db)
+        if out.accuracy < s.kb_eval_min_accuracy:
+            out.reason = f"回归评测准确率 {out.accuracy:.1%} 低于 {s.kb_eval_min_accuracy:.0%}"
+        elif out.previous is not None and out.accuracy < out.previous - s.kb_ingest_eval_drop_max:
+            out.reason = f"回归评测准确率 {out.accuracy:.1%} 比上一批 {out.previous:.1%} 下降"
+        if out.reason:
+            out.status = ROLLED_BACK
+            rollback(db, batch, user.username)
+            return _record(db, user.username, out)
+    out.sampled = len(rep.sample_ids)
+    if rep.sample_ids:
+        from . import agent_sample
+
+        agent_sample.enqueue(db, user.username, rep.sample_ids)
+    return _record(db, user.username, out)
+
+
+def run(db: Session, user: User, batch_dir: Path, *, questions: Path | None) -> IngestResult:
+    """第 2～5 步，一个回传批次目录（manifest.json + 文件）。同一批次只处理一次。"""
+    from . import gap_loop, gap_pool
+
+    try:
+        ref = gap_loop.batch_ref(batch_dir)
+    except OSError:
+        return IngestResult(batch="", status="error", reason=f"批次目录缺 {acq.RETURN_MANIFEST}")
+    batch = batch_id(ref)
+    if seen(db, batch):
+        return IngestResult(batch=batch, status="skipped", reason="这个批次已处理过")
+    if questions is not None and not questions.is_file():
+        return IngestResult(batch=batch, status="error", reason="回归题集文件不存在，不入库")
+    report, _closed = gap_pool.import_return(db, batch_dir, actor=user.username)
+    if not report.ok:
+        out = IngestResult(batch=batch, status="rejected", reason="清单、哈希或白名单核对不过，整批拒收",
+                           problems=list(report.problems[:20]), report=report)
+        return _record(db, user.username, out)
+    text, _unmatched = gap_pool.publish_manifest(db, batch_dir, skip=set(report.listing))
+    if len(text.splitlines()) <= 1:
+        out = _record(db, user.username, IngestResult(batch=batch, status="empty"))
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.csv"
+            manifest.write_text(text, encoding="utf-8")
+            out = publish(db, user, manifest, batch_dir, batch, questions=questions)
+    out.report = report
+    return out
+
+
+# ---- 例外清单 ----
+
+def exceptions(db: Session, limit: int = 500) -> list[dict]:
+    """唯一的人工入口：核验失败、Agent 拿不准、整批 / 单条撤回的版本，以及近 30 天整批拒收的批次。只给编号和类别。"""
+    from . import agent_sample
+
+    out: list[dict] = []
+    rows = db.scalars(select(KbVersion).join(KbItem, KbItem.id == KbVersion.item_id)
+                      .where(KbItem.retired.is_(False), KbItem.import_key.like("src-%"),
+                             KbVersion.status == "in_review").order_by(KbVersion.id.desc()).limit(limit))
+    for v in rows:
+        if v.candidate_result in (ROLLED_BACK, WITHDRAWN, "returned"):
+            kind = ROLLED_BACK if v.candidate_result == ROLLED_BACK else WITHDRAWN
+        elif not any(r.reviewer == autopublish.PLATFORM for r in v.reviews):
+            kind = "verify_failed"
+        else:
+            continue
+        out.append(_row(kind, v))
+    unsure = db.scalars(select(KbVersion).join(KbReview, KbReview.version_id == KbVersion.id)
+                        .where(KbVersion.status == "published", KbVersion.sample_state == "pending",
+                               KbReview.review_role == agent_sample.ROLE, KbReview.decision == "flag")
+                        .order_by(KbVersion.id.desc()).limit(limit))
+    out += [_row("unsure", v) for v in dict.fromkeys(unsure)]
+    since = utcnow() - timedelta(days=REJECTED_DAYS)
+    for a in db.scalars(select(AuditLog).where(AuditLog.action == ACTION, AuditLog.result == "blocked",
+                                               AuditLog.at >= since).order_by(AuditLog.id.desc()).limit(50)):
+        out.append({"kind": "batch_rejected", "label": EXCEPTION_KINDS["batch_rejected"],
+                    "batch": str(_detail(a).get("batch", "")), "at": a.at.isoformat() if a.at else ""})
+    return out
+
+
+def _row(kind: str, v: KbVersion) -> dict:
+    return {"kind": kind, "label": EXCEPTION_KINDS[kind], "doc_id": v.item.doc_id, "version": v.version,
+            "version_id": v.id, "batch": v.batch_key or ""}
+
+
+# ---- 定时 ----
+
+def pending_dirs(db: Session) -> list[Path]:
+    """KB_INGEST_DIR 下还没处理过的批次目录（含 manifest.json），按名称排序。"""
+    from . import gap_loop
+
+    root = get_settings().kb_ingest_dir
+    if not root or not Path(root).is_dir():
+        return []
+    out = []
+    for d in sorted(p for p in Path(root).iterdir() if p.is_dir() and (p / acq.RETURN_MANIFEST).is_file()):
+        if not seen(db, batch_id(gap_loop.batch_ref(d))):
+            out.append(d)
+    return out
+
+
+def enqueue_due(db: Session) -> int | None:
+    """worker 每日调用：配了 KB_INGEST_DIR、KB_INGEST_USER 且有新批次时排一个任务；已有没做完的不重复排。"""
+    s = get_settings()
+    if not s.kb_ingest_dir or not s.kb_ingest_user or not pending_dirs(db):
+        return None
+    busy = db.scalar(select(Job.id).where(Job.kind == JOB, Job.status.in_((jobs.QUEUED, jobs.RUNNING))).limit(1))
+    if busy is not None:
+        return None
+    return jobs.enqueue(db, JOB, {}, created_by="platform", max_attempts=1)
+
+
+def run_pending(db: Session) -> list[IngestResult]:
+    s = get_settings()
+    user = db.scalar(select(User).where(User.username == s.kb_ingest_user))
+    if user is None:
+        raise IngestError("KB_INGEST_USER 指定的账号不存在")
+    return [run(db, user, d, questions=questions_path()) for d in pending_dirs(db)]
+
+
+@jobs.handler(JOB)
+def _job(payload: dict, ctx: jobs.JobContext) -> None:  # noqa: ARG001
+    from ..core.db import SessionLocal
+
+    with SessionLocal() as db:
+        for r in run_pending(db):
+            log.info("入库批次 %s：%s，发布 %d、转人工 %d", r.batch, r.status, r.published, r.manual)

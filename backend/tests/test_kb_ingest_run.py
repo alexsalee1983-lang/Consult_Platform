@@ -1,0 +1,375 @@
+"""知识入库流水线（#1222）：批次直接发布、评测退化整批撤回、抽检不通过单条撤回、例外清单、定时排任务。"""
+import hashlib
+import json
+import uuid
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+
+from app.core.config import get_settings
+from app.core.db import SessionLocal
+from app.core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT
+from app.kb import agent_sample, autopublish, ingest_run
+from app.models import AuditLog, Job, KbReview, KbVersion, User
+
+from .conftest import create_user, logged_in_client
+
+_PREVIOUS_ACCURACY = ingest_run.previous_accuracy
+
+LAW = "示范条例\n第一条 为了规范示范管理，制定本条例。\n第二条 运营者应当建立管理制度。\n第三条 本条例自公布之日起施行。\n"
+LAW2 = "示范条例\n第一条 为了规范示范管理，制定本条例。\n第二条 运营者应当建立并落实管理制度。\n第三条 本条例自公布之日起施行。\n"
+HEAD = "文件名,名称,文号/标准号,现行状态,原网址,获取方式,sha256\n"
+
+
+@pytest.fixture(autouse=True)
+def _settings(monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "kb_sample_fail_max", 1.0)
+    monkeypatch.setattr(s, "kb_sample_confidence", 0.3)
+    monkeypatch.setattr(s, "kb_candidate_shadow", True)      # 候选观察期开着也不走候选：流水线直接发布
+    monkeypatch.setattr(s, "kb_eval_min_accuracy", 0.9)
+    monkeypatch.setattr(s, "kb_ingest_eval_drop_max", 0.0)
+    monkeypatch.setattr(ingest_run, "previous_accuracy", lambda db: None)
+
+
+def _users():
+    names = [create_user((KNOWLEDGE_EXPERT,))[0] for _ in range(2)]
+    with SessionLocal() as db:
+        return [db.scalar(select(User).where(User.username == n)) for n in names]
+
+
+def _batch(tmp: Path, title: str, text: str, sha: str = ""):
+    tmp.mkdir(parents=True, exist_ok=True)
+    text = text.replace("第一条 ", f"第一条 （{title}）", 1)
+    data = text.encode()
+    (tmp / "law.txt").write_bytes(data)
+    sha = sha or hashlib.sha256(data).hexdigest()
+    manifest = tmp / "list.csv"
+    manifest.write_text(HEAD + f"law.txt,{title},示范令第1号,现行,https://www.example.gov.cn/1,已下载,{sha}\n",
+                        encoding="utf-8")
+    return manifest, tmp
+
+
+def _versions(db, title):
+    return list(db.scalars(select(KbVersion).where(KbVersion.ref_document == title).order_by(KbVersion.id)))
+
+
+def _questions(tmp: Path) -> Path:
+    q = tmp / "q.yaml"
+    q.write_text("[]", encoding="utf-8")
+    return q
+
+
+def _acc(monkeypatch, *values):
+    seq = list(values)
+    monkeypatch.setattr(ingest_run, "evaluate", lambda db, user, q: seq.pop(0))
+
+
+def test_batch_publish_direct_with_batch_key(tmp_path, monkeypatch):
+    op, _ = _users()
+    title = f"示范条例{uuid.uuid4().hex[:6]}"
+    manifest, src = _batch(tmp_path / "a", title, LAW)
+    _acc(monkeypatch, 0.95)
+    queued: list = []
+    monkeypatch.setattr(agent_sample, "enqueue", lambda db, by, ids: queued.append(ids) or 1)
+    with SessionLocal() as db:
+        r = ingest_run.publish(db, db.merge(op), manifest, src, "abc123", questions=_questions(tmp_path))
+        assert (r.status, r.exit_code, r.batch, r.published, r.accuracy) == ("published", 0, "G-abc123", 3, 0.95)
+        vs = _versions(db, title)
+        assert {(v.status, v.batch_key) for v in vs} == {("published", "G-abc123")}
+        assert all(v.item.current_version_id == v.id for v in vs)
+        assert queued and len(queued[0]) == r.sampled == 1                 # 评测通过后才排 Agent 抽检
+        log = db.scalar(select(AuditLog).where(AuditLog.action == ingest_run.ACTION).order_by(AuditLog.id.desc()))
+        d = json.loads(log.detail)
+        assert d["batch"] == "G-abc123" and d["status"] == "published" and title not in log.detail
+        assert ingest_run.seen(db, "G-abc123")
+
+
+def test_eval_degrade_rolls_back_whole_batch(tmp_path, monkeypatch):
+    op, _ = _users()
+    title = f"示范条例{uuid.uuid4().hex[:6]}"
+    q = _questions(tmp_path)
+    _acc(monkeypatch, 0.95, 0.93)
+    queued: list = []
+    monkeypatch.setattr(agent_sample, "enqueue", lambda db, by, ids: queued.append(ids) or 1)
+    with SessionLocal() as db:
+        m1, s1 = _batch(tmp_path / "1", title, LAW)
+        assert ingest_run.publish(db, db.merge(op), m1, s1, "b1", questions=q).status == "published"
+        v1 = {v.item.doc_id: v.id for v in _versions(db, title)}
+        monkeypatch.setattr(ingest_run, "previous_accuracy", lambda db: 0.95)
+        queued.clear()
+        m2, s2 = _batch(tmp_path / "2", title, LAW2)                   # 第二条修订 → 新版本
+        r = ingest_run.publish(db, db.merge(op), m2, s2, "b2", questions=q)
+        assert (r.status, r.exit_code, r.published) == ("rolled_back", 3, 1)
+        assert "下降" in r.reason and not queued                         # 撤回的批次不排抽检
+        db.expire_all()
+        new = db.scalar(select(KbVersion).where(KbVersion.batch_key == "G-b2"))
+        assert (new.status, new.candidate_result) == ("in_review", "rolled_back")
+        assert new.item.current_version_id == v1[new.item.doc_id]           # 恢复上一批的现行版本
+        assert db.get(KbVersion, v1[new.item.doc_id]).status == "published"
+        kinds = {(e["kind"], e.get("version_id")) for e in ingest_run.exceptions(db)}
+        assert ("rolled_back", new.id) in kinds
+
+
+def test_eval_below_threshold_rolls_back_new_items(tmp_path, monkeypatch):
+    op, _ = _users()
+    title = f"示范条例{uuid.uuid4().hex[:6]}"
+    _acc(monkeypatch, 0.5)
+    with SessionLocal() as db:
+        m, s = _batch(tmp_path, title, LAW)
+        r = ingest_run.publish(db, db.merge(op), m, s, "low", questions=_questions(tmp_path))
+        assert r.status == "rolled_back" and "低于" in r.reason
+        db.expire_all()
+        vs = _versions(db, title)
+        assert {v.status for v in vs} == {"in_review"} and all(v.item.current_version_id is None for v in vs)
+
+
+def test_eval_error_rolls_back_and_records(tmp_path, monkeypatch):
+    """评测出错（如网关故障）不能留下“已发布却没评测”的批次：整批撤回、记审计、进例外清单。"""
+    op, _ = _users()
+    title = f"示范条例{uuid.uuid4().hex[:6]}"
+
+    def boom(db, user, q):
+        raise RuntimeError("网关不可用")
+
+    monkeypatch.setattr(ingest_run, "evaluate", boom)
+    with SessionLocal() as db:
+        m, s = _batch(tmp_path, title, LAW)
+        r = ingest_run.publish(db, db.merge(op), m, s, "evalerr", questions=_questions(tmp_path))
+        assert r.status == "rolled_back" and "评测出错" in r.reason
+        db.expire_all()
+        vs = _versions(db, title)
+        assert {v.status for v in vs} == {"in_review"} and all(v.item.current_version_id is None for v in vs)
+        assert ingest_run.seen(db, r.batch)
+
+
+def test_manual_rollback_command_admin_only(tmp_path, monkeypatch):
+    from argparse import Namespace
+
+    from app import cli
+    op, _ = _users()
+    admin = create_user((KNOWLEDGE_ADMIN,))[0]
+    title = f"示范条例{uuid.uuid4().hex[:6]}"
+    with SessionLocal() as db:
+        m, s = _batch(tmp_path, title, LAW)
+        ingest_run.publish(db, db.merge(op), m, s, "man", questions=None)
+    assert cli.kb_batch_rollback(Namespace(batch="man", as_user=op.username)) == 1
+    assert cli.kb_batch_rollback(Namespace(batch="man", as_user=admin)) == 0
+    with SessionLocal() as db:
+        assert {v.status for v in _versions(db, title)} == {"in_review"}
+
+
+def test_sample_fail_withdraws_single_version(tmp_path, monkeypatch):
+    op, checker = _users()
+    title = f"示范条例{uuid.uuid4().hex[:6]}"
+    monkeypatch.setattr(agent_sample, "enqueue", lambda *a: None)
+    with SessionLocal() as db:
+        m, s = _batch(tmp_path, title, LAW)
+        ingest_run.publish(db, db.merge(op), m, s, "one", questions=None)
+        vs = _versions(db, title)
+        target = next(v for v in vs if v.sample_state == "pending")
+        autopublish.sample_check(db, db.merge(checker), target, "fail", "条文与原件不一致")
+        db.expire_all()
+        vs = _versions(db, title)
+        assert [(v.status, v.candidate_result) for v in vs if v.id == target.id] == [("in_review", "withdrawn")]
+        assert sum(v.status == "published" for v in vs) == 2                  # 只撤这一条
+        assert ("withdrawn", target.id) in {(e["kind"], e.get("version_id")) for e in ingest_run.exceptions(db)}
+
+
+def test_exceptions_list_and_api(tmp_path, monkeypatch):
+    op, _ = _users()
+    title, bad = f"示范条例{uuid.uuid4().hex[:6]}", f"示范条例{uuid.uuid4().hex[:6]}"
+    monkeypatch.setattr(agent_sample, "enqueue", lambda *a: None)
+    with SessionLocal() as db:
+        m, s = _batch(tmp_path / "ok", title, LAW)
+        ingest_run.publish(db, db.merge(op), m, s, "exc", questions=None)
+        m2, s2 = _batch(tmp_path / "bad", bad, LAW, sha="0" * 64)            # 核验失败 → 转人工
+        r = ingest_run.publish(db, db.merge(op), m2, s2, "exc2", questions=None)
+        assert r.manual == 3 and r.published == 0
+        target = next(v for v in _versions(db, title) if v.sample_state == "pending")
+        db.add(KbReview(version_id=target.id, reviewer=agent_sample.REVIEWER, review_role=agent_sample.ROLE,
+                        decision="flag", comment="Agent 抽检：拿不准，转人工抽检"))
+        db.commit()
+        # 整批拒收：回传批次哈希对不上
+        rej = tmp_path / "rej"
+        rej.mkdir()
+        (rej / "a.pdf").write_bytes(b"%PDF-1.4 demo")
+        (rej / "manifest.json").write_text(json.dumps({"files": [{"file": "a.pdf", "sha256": "0" * 64,
+                                                                   "url": "https://www.example.gov.cn/a"}]}))
+        rr = ingest_run.run(db, db.merge(op), rej, questions=None)
+        assert (rr.status, rr.exit_code) == ("rejected", 2)
+        assert ingest_run.run(db, db.merge(op), rej, questions=None).status == "skipped"   # 同一批次只处理一次
+        rows = ingest_run.exceptions(db)
+        got = {(e["kind"], e.get("doc_id", e["batch"])) for e in rows}
+        bad_docs = {v.item.doc_id for v in _versions(db, bad)}
+        assert {("verify_failed", d) for d in bad_docs} <= got
+        assert ("unsure", target.item.doc_id) in got
+        assert ("batch_rejected", rr.batch) in got
+        assert all("制定本条例" not in json.dumps(e, ensure_ascii=False) for e in rows)
+    from app.main import app
+    expert = logged_in_client(app, create_user((KNOWLEDGE_EXPERT,)))
+    try:
+        body = expert.get("/api/kb/ingest/exceptions").json()
+    finally:
+        expert.close()
+    assert any(e["kind"] == "unsure" for e in body["items"])
+
+
+def test_enqueue_due_once(tmp_path, monkeypatch):
+    s = get_settings()
+    root = tmp_path / "returns"
+    (root / "2026-12-11").mkdir(parents=True)
+    (root / "2026-12-11" / "manifest.json").write_text(json.dumps({"files": []}))
+    monkeypatch.setattr(s, "kb_ingest_dir", str(root))
+    with SessionLocal() as db:
+        monkeypatch.setattr(s, "kb_ingest_user", "")
+        assert ingest_run.enqueue_due(db) is None                        # 没配执行账号不跑
+        monkeypatch.setattr(s, "kb_ingest_user", "someone")
+        for j in db.scalars(select(Job).where(Job.kind == ingest_run.JOB)):
+            j.status = "done"
+        db.commit()
+        assert ingest_run.enqueue_due(db) is not None
+        assert ingest_run.enqueue_due(db) is None                        # 已有没做完的不重复排
+        assert [p.name for p in ingest_run.pending_dirs(db)] == ["2026-12-11"]
+
+
+def test_only_pipeline_versions_withdraw():
+    """非流水线发布的版本（无 G- 批次）抽检不通过仍按原口径登记质量事件、不撤回。"""
+    assert not ingest_run.is_ingest(KbVersion(batch_key="I-x", auto_review="platform"))
+    assert not ingest_run.is_ingest(KbVersion(batch_key="G-x", auto_review=""))
+    assert ingest_run.is_ingest(KbVersion(batch_key="G-x", auto_review="platform"))
+
+
+def _ret(root: Path, name: str) -> Path:
+    d = root / name
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({"n": uuid.uuid4().hex}))
+    return d
+
+
+def test_run_branches(tmp_path, monkeypatch):
+    """run 的分支：缺清单出错、题集缺失出错、核对不过整批拒收（之后同批跳过）、无新资料、交给 publish。"""
+    from types import SimpleNamespace
+
+    from app.kb import gap_loop, gap_pool
+
+    op, _ = _users()
+    ok = SimpleNamespace(ok=True, problems=[], listing=set())
+    with SessionLocal() as db:
+        user = db.merge(op)
+        empty = tmp_path / "none"
+        empty.mkdir()
+        assert ingest_run.run(db, user, empty, questions=None).status == "error"
+        d = _ret(tmp_path, "q")
+        r = ingest_run.run(db, user, d, questions=tmp_path / "missing.yaml")
+        assert (r.status, r.exit_code) == ("error", 1) and "题集" in r.reason
+        monkeypatch.setattr(gap_pool, "import_return",
+                            lambda db, d, actor: (SimpleNamespace(ok=False, problems=["哈希不符"], listing=set()), 0))
+        r = ingest_run.run(db, user, d, questions=None)
+        assert (r.status, r.exit_code, r.problems) == ("rejected", 2, ["哈希不符"])
+        assert ingest_run.run(db, user, d, questions=None).status == "skipped"   # 同一批次只处理一次
+        monkeypatch.setattr(gap_pool, "import_return", lambda db, d, actor: (ok, 0))
+        monkeypatch.setattr(gap_pool, "publish_manifest", lambda db, d, skip: (HEAD, []))
+        assert ingest_run.run(db, user, _ret(tmp_path, "e"), questions=None).status == "empty"
+        monkeypatch.setattr(gap_pool, "publish_manifest", lambda db, d, skip: (HEAD + "law.txt\n", []))
+        seen: list = []
+        monkeypatch.setattr(ingest_run, "publish", lambda db, u, m, s, b, questions: seen.append(
+            (m.read_text(encoding="utf-8"), b)) or ingest_run.IngestResult(batch=b))
+        d = _ret(tmp_path, "p")
+        ingest_run.run(db, user, d, questions=None)
+        assert seen == [(HEAD + "law.txt\n", ingest_run.batch_id(gap_loop.batch_ref(d)))]
+
+
+def test_previous_accuracy_reads_last_published_batch(monkeypatch):
+    from app.core import audit
+
+    monkeypatch.setattr(ingest_run, "previous_accuracy", _PREVIOUS_ACCURACY)
+    with SessionLocal() as db:
+        audit.record(db, actor="t", action=ingest_run.ACTION, result="allowed", batch="G-p1", status="published",
+                     accuracy=0.871)
+        audit.record(db, actor="t", action=ingest_run.ACTION, result="allowed", batch="G-p2", status="empty",
+                     accuracy=None)
+        assert ingest_run.previous_accuracy(db) == 0.871
+    assert ingest_run._detail(AuditLog(detail="不是 JSON")) == {}
+    assert ingest_run._detail(AuditLog(detail="[1]")) == {}
+    assert ingest_run.questions_path().name.endswith(".yaml")
+
+
+def test_job_runs_pending_batches(tmp_path, monkeypatch):
+    s = get_settings()
+    op, _ = _users()
+    root = tmp_path / "returns"
+    _ret(root, "b1")
+    monkeypatch.setattr(s, "kb_ingest_dir", "")
+    with SessionLocal() as db:
+        assert ingest_run.pending_dirs(db) == []
+    monkeypatch.setattr(s, "kb_ingest_dir", str(root))
+    monkeypatch.setattr(s, "kb_ingest_user", "nobody-" + uuid.uuid4().hex[:6])
+    with SessionLocal() as db, pytest.raises(ingest_run.IngestError):
+        ingest_run.run_pending(db)
+    monkeypatch.setattr(s, "kb_ingest_user", op.username)
+    ran: list = []
+    monkeypatch.setattr(ingest_run, "run", lambda db, user, d, questions: ran.append(d.name) or
+                        ingest_run.IngestResult(batch="G-" + d.name))
+    ingest_run._job({}, None)
+    assert ran == ["b1"]
+
+
+def test_ingest_run_command(tmp_path, monkeypatch, capsys):
+    from argparse import Namespace
+
+    from app import cli
+
+    s = get_settings()
+    op, _ = _users()
+
+    def args(**kw):
+        base = {"as_user": op.username, "all": False, "batch": None, "no_eval": True, "questions": None}
+        return Namespace(**{**base, **kw})
+
+    assert cli.kb_ingest_run(args(as_user="nobody-" + uuid.uuid4().hex[:6])) == 1
+    monkeypatch.setattr(s, "kb_ingest_dir", "")
+    assert cli.kb_ingest_run(args(all=True)) == 1
+    monkeypatch.setattr(s, "kb_ingest_dir", str(tmp_path / "empty"))
+    (tmp_path / "empty").mkdir()
+    assert cli.kb_ingest_run(args(all=True)) == 0
+    assert "没有新的回传批次" in capsys.readouterr().out
+    assert cli.kb_ingest_run(args(batch=str(tmp_path / "missing"))) == 1
+    got: list = []
+    monkeypatch.setattr(ingest_run, "run", lambda db, user, d, questions: got.append(questions) or ingest_run.IngestResult(
+        batch="G-x", status=ingest_run.ROLLED_BACK, accuracy=0.5, previous=0.9, reason="下降", problems=["p1"]))
+    q = _questions(tmp_path)
+    assert cli.kb_ingest_run(args(batch=str(tmp_path), no_eval=False, questions=str(q))) == 3
+    out = capsys.readouterr()
+    assert "回归评测 50.0%（上一批 90.0%）" in out.out and "p1" in out.err and got == [q]
+
+
+def test_ingest_exceptions_command(monkeypatch, capsys):
+    from argparse import Namespace
+
+    from app import cli
+
+    monkeypatch.setattr(ingest_run, "exceptions", lambda db: [
+        {"label": "整批撤回", "doc_id": "KB-1", "version": 2, "batch": "G-x"}, {"label": "整批拒收", "batch": "G-y"}])
+    assert cli.kb_ingest_exceptions(Namespace()) == 0
+    out = capsys.readouterr().out
+    assert "KB-1\tv2\tG-x" in out and "共 2 项" in out
+
+
+def test_my_tasks_ingest_exception_summary_card(tmp_path, monkeypatch):
+    """#1249：例外清单并入“我的任务”——知识管理员一张汇总卡（例外与处置），知识专家不推；卡上只给类别计数。"""
+    from app.core.permissions import KNOWLEDGE_ADMIN
+    from app.project import my_tasks as mt
+
+    op, _ = _users()
+    bad = f"示范条例{uuid.uuid4().hex[:6]}"
+    with SessionLocal() as db:
+        m, s = _batch(tmp_path / "bad", bad, LAW, sha="0" * 64)            # 核验失败 → 例外
+        assert ingest_run.publish(db, db.merge(op), m, s, "card", questions=None).manual
+    with SessionLocal() as db:
+        admin = db.scalar(select(User).where(User.username == create_user((KNOWLEDGE_ADMIN,))[0]))
+        cards = [t for t in mt.collect_items(db, admin) if t.kind == "ingest_exception"]
+        assert len(cards) == 1 and cards[0].group == "exception" and cards[0].domain == "knowledge"
+        assert "入库例外" in cards[0].title and "核验失败" in cards[0].situation and bad not in cards[0].situation
+        assert not [t for t in mt.collect_items(db, db.merge(op)) if t.kind == "ingest_exception"]

@@ -304,7 +304,6 @@ export const api = {
   auditExport: (params) => download(`/api/audit/export?${new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null))}`),
   auditStatus: () => request("/api/audit/status"),
-  auditChainStatus: () => request("/api/audit/chain-status"),
   auditHeads: () => request("/api/audit/heads"),
   // 六期 C3 个人设置：通知方式、每日汇总、默认首页（只影响自己），返回新的 me
   savePrefs: (prefs) => request("/api/auth/prefs", { method: "PUT", body: JSON.stringify(prefs) }),
@@ -503,6 +502,8 @@ export const api = {
   deletions: (status = "open") => request(`/api/deletions?status=${encodeURIComponent(status)}`),
   portfolio: () => request("/api/portfolio"),
   teamLoad: () => request("/api/portfolio/team-load"),   // 六期 #1152 D36
+  practice: () => request("/api/practice"),   // 六期 #1251 练习项目
+  resetPractice: () => request("/api/practice/reset", { method: "POST", body: "{}" }),
   indicators: (days) => request(`/api/indicators?days=${days}`),
   quarterReview: () => request("/api/indicators/quarter"),   // 六期 A175
   archiveQuarter: () => request("/api/indicators/quarter/archive", { method: "POST", body: "{}" }),
@@ -663,6 +664,7 @@ export const api = {
   kbQueue: (p = {}) => request(`/api/kb/review-queue?${new URLSearchParams(p)}`),
   kbRecheckQueue: (p = {}) => request(`/api/kb/recheck-queue?${new URLSearchParams(p)}`),
   kbSamples: (p = {}) => request(`/api/kb/samples?${new URLSearchParams(p)}`),
+  kbIngestExceptions: () => request("/api/kb/ingest/exceptions"),           // #1249：入库流水线例外清单
   kbConfirmQueue: () => request("/api/kb/sources/confirm-queue"),
   kbConfirmDecide: (gapIds, decision, source = null) => request("/api/kb/sources/confirm-queue/decide", { method: "POST", body: JSON.stringify({ gap_ids: gapIds, decision, ...(source ? { source } : {}) }) }),
   kbManualQueue: () => request("/api/kb/sources/manual-queue"),
@@ -853,6 +855,7 @@ export const api = {
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   // 六期 issue 1231：edition = "internal" 导出内部版（统一导出框），缺省为客户版
   exportWord: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export${edition === "internal" ? "?edition=internal" : ""}`),
+  exportPrecheck: (code, dcode, edition = "client") => request(`${dpath(code, dcode)}/export/precheck?edition=${edition}`),   // 六期 #1277
   exportPpt: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export?format=pptx${edition === "internal" ? "&edition=internal" : ""}`),   // 二期 A9
   // 六期 #1149 D14：结项汇报起草（A118）
   closingReport: (code) => request(`/api/projects/${encodeURIComponent(code)}/closing-report`),

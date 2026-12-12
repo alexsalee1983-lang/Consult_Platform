@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "./api.js";
 import { hasBusinessRole, HomeRedirect, isSysAdmin, PASSWORD_PATH, RequireAuditor, RequireAuth, RequireBusiness, RequireKbAdmin, RequireKnowledge, RequireLead, RequirePage, RequireSysAdmin, useAuth } from "./auth.jsx";
@@ -12,7 +12,8 @@ import SysTabs from "./components/SysTabs.jsx";
 import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
 import Login from "./pages/Login.jsx";
 import TaskBack from "./components/TaskBack.jsx";
-import { DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
+import { delivStep, delivTo, DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
+import { delivName } from "./delivNames.js";
 import SlidesPage, { SLIDES } from "./components/SlidesPage.jsx";
 
 // #1195：路由页按需加载（React.lazy 按路由拆包，主包只留外壳）。每页自带 Suspense，切页时外壳与项目框架不闪
@@ -24,14 +25,12 @@ function lazyPage(load, name = "default") {
 }
 const Audit = lazyPage(() => import("./pages/Audit.jsx"));
 const AuditDeletions = lazyPage(() => import("./pages/AuditDeletions.jsx"));
-const AuditChain = lazyPage(() => import("./pages/AuditChain.jsx"));
-const Chat = lazyPage(() => import("./pages/Chat.jsx"));
 const Deletions = lazyPage(() => import("./pages/Deletions.jsx"));
 const Indicators = lazyPage(() => import("./pages/Indicators.jsx"));
 const QualityIncidents = lazyPage(() => import("./pages/QualityIncidents.jsx"));
 const MyTasks = lazyPage(() => import("./pages/MyTasks.jsx"));
-const ExpertBench = lazyPage(() => import("./pages/ExpertBench.jsx"));
 const KbCard = lazyPage(() => import("./pages/KbCard.jsx"));
+const LegacyKbPage = lazyPage(() => import("./pages/KbCard.jsx"), "LegacyKbPage");
 const Deliverable = lazyPage(() => import("./pages/Deliverable.jsx"));
 const KbBatches = lazyPage(() => import("./pages/KbBatches.jsx"));
 const KbIntake = lazyPage(() => import("./pages/KbIntake.jsx"));
@@ -42,16 +41,13 @@ const SettingsRules = lazyPage(() => import("./pages/SettingsRules.jsx"));   // 
 const SystemHub = lazyPage(() => import("./pages/SystemHub.jsx"));
 const KbOpsMetrics = lazyPage(() => import("./pages/KbOpsMetrics.jsx"));
 const AdminStatus = lazyPage(() => import("./pages/AdminStatus.jsx"));
-const AdminStorage = lazyPage(() => import("./pages/AdminStorage.jsx"));
 const PlatformSettings = lazyPage(() => import("./pages/Settings.jsx"));
-const KbReview = lazyPage(() => import("./pages/KbReview.jsx"));
 const KbSources = lazyPage(() => import("./pages/KbSources.jsx"));
 const KbPoison = lazyPage(() => import("./pages/KbPoison.jsx"));
-const KbSignoff = lazyPage(() => import("./pages/KbSignoff.jsx"));
 const Overview = lazyPage(() => import("./pages/Overview.jsx"));
 const Password = lazyPage(() => import("./pages/Password.jsx"));
 const Projects = lazyPage(() => import("./pages/Projects.jsx"));
-const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending"), SurveyFull = lazyPage(() => import("./pages/ProjectPages.jsx"), "SurveyFull");
+const ClosePage = lazyPage(() => import("./pages/ProjectPages.jsx"), "ClosePage"), MeetingPage = lazyPage(() => import("./pages/ProjectPages.jsx"), "MeetingPage"), ProjectLayout = lazyPage(() => import("./pages/ProjectPages.jsx"), "ProjectLayout"), StepPending = lazyPage(() => import("./pages/ProjectPages.jsx"), "StepPending");
 const DeliveryManagePage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliveryManagePage"), DeliverySettingsPage = lazyPage(() => import("./pages/Delivery.jsx"), "DeliverySettingsPage");
 const ContractPage = lazyPage(() => import("./pages/InitPages.jsx"), "ContractPage"), PrecheckPage = lazyPage(() => import("./pages/InitPages.jsx"), "PrecheckPage"), TeamPage = lazyPage(() => import("./pages/InitPages.jsx"), "TeamPage");   // 六期 #1147 立项三页
 const BackPage = lazyPage(() => import("./pages/StepPages2.jsx"), "BackPage"), ReportPage = lazyPage(() => import("./pages/StepPages2.jsx"), "ReportPage"), VerifyPage = lazyPage(() => import("./pages/StepPages2.jsx"), "VerifyPage"), OnsiteRunPage = lazyPage(() => import("./pages/StepPages2.jsx"), "OnsiteRunPage");   // 六期 #1147 回收 / 验证 / 报告
@@ -88,7 +84,7 @@ function Business() {
   const { user } = useAuth();
   // #968（54-v4 P20）：系统管理员只看“我的任务”里的系统例外卡（网关排队超阈值等），不开顾问抽屉、不进其他业务页
   if (pathname === "/my-tasks" && isSysAdmin(user) && !hasBusinessRole(user)) return <Outlet />;
-  const outside = !/^\/(project|chat|advisor)(\/|$)/.test(pathname);
+  const outside = !/^\/project(\/|$)/.test(pathname);
   return <RequireBusiness><Outlet />{outside && <AdvisorDrawer />}</RequireBusiness>;
 }
 
@@ -106,7 +102,7 @@ function withCode(Page) {
   };
 }
 const Prep = withCode(PrepPage), Meeting = withCode(MeetingPage),
-  Settings = withCode(DeliverySettingsPage), SurveyPage = withCode(SurveyFull), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage), OnsiteRun = withCode(OnsiteRunPage),
+  Settings = withCode(DeliverySettingsPage), Manage = withCode(DeliveryManagePage), Kickoff = withCode(KickoffPack), Close = withCode(ClosePage), OnsiteRun = withCode(OnsiteRunPage),
   PlanPolicy = withCode(PlanPolicyPage), Contract = withCode(ContractPage), Team = withCode(TeamPage), Precheck = withCode(PrecheckPage),
   Back = withCode(BackPage), Verify = withCode(VerifyPage), Report = withCode(ReportPage), Facts = withCode(FactsPage);   // 六期 A129 方案与制度（关键方向条）
 
@@ -121,9 +117,30 @@ const STEP_PAGES = { "p0-contract": Contract, "p0-team": Team, "p0-kb": Precheck
 const STEP_SEGS = [...new Set([...Object.values(NODES).flat().flatMap((n) => n[2].map((k) => k[0])), ...MANAGE.map((m) => m[0]), ...DM_TABS.map((m) => m[0])])];
 const Pending = withCode(StepPending);
 // 交付管理四页签（docs / plan / change / exc）同一页 DeliveryManagePage，页签由它按路径末段定（六期 A171）
-function StepRoute({ seg }) {
+// #1236：?d= 交付件时在工序页下方挂统一工作台（示意 54 v4“编辑都在各工序页的统一工作台里”）；落错页（例如旧任务卡的 docs?d=D5）转到所属工序页
+export function StepRoute({ seg }) {
+  const { code } = useParams();
+  const [q] = useSearchParams();
+  const d = q.get("d") || "";
   const Page = STEP_PAGES[seg] || Pending;
-  return <Page />;
+  if (d && (d === "D4" || delivStep(d) !== seg) && delivStep(d) !== "docs") {
+    const rest = new URLSearchParams(q);
+    rest.delete("d");
+    const r = rest.toString();
+    return <Navigate to={`${delivTo(code, d)}${r ? `&${r}` : ""}`} replace />;
+  }
+  return <><Page />{d && <Workbench key={d} code={code} dcode={d} />}</>;
+}
+
+function Workbench({ code, dcode }) {
+  const box = useRef(null);
+  useEffect(() => { box.current?.scrollIntoView?.({ block: "start" }); }, [dcode]);
+  return (
+    <section ref={box} className="mt12" id="wb" aria-label="交付件工作台">
+      <h2 className="h2">工作台 · {delivName(dcode)}</h2>
+      <Deliverable code={code} dcode={dcode} />
+    </section>
+  );
 }
 
 // 六期 #1134 D34：旧地址转到“我的项目”页签时保留 ?focus= / ?id= 等参数，目标页才能定位到那一行
@@ -140,9 +157,19 @@ function Legacy({ to }) {
   return <Navigate to={`/project/${encodeURIComponent(code)}/${to}${search}${hash}`} replace />;
 }
 
-function DeliverablePage() {
+// #1236：独立交付件页下线，旧地址（通知、书签里存的）转到所属工序页的工作台，保留 ?from= 等参数
+export function DeliverableRedirect() {
   const { code, dcode } = useParams();
-  return <Deliverable code={code} dcode={dcode} />;
+  const { search } = useLocation();
+  const to = delivTo(code, dcode);
+  const rest = search.replace(/^\?/, "");
+  return <Navigate to={`${to}${rest ? `&${rest}` : ""}`} replace />;
+}
+
+// #1236：全屏对话页下线，旧地址回到原页（项目里回驾驶舱）并打开右侧抽屉
+export function ChatRedirect() {
+  const { code } = useParams();
+  return <Navigate to={code ? `/project/${encodeURIComponent(code)}` : "/my-tasks"} state={{ openAdvisor: true }} replace />;
 }
 
 // 侧栏“交付件”入口（原名“交付件审阅”，负责人 2026-11-26 同意改名：页面已含起草、评审、签署、客户确认四模式）：先打开待签署的，其次起草中的，否则 D1
@@ -174,7 +201,7 @@ export function DeliverableHome() {
       <EmptyState title="这个项目还没有交付件">立项并生成交付件后，在这里起草、评审和签署。<Link to={`/project/${encodeURIComponent(code)}`}>回驾驶舱</Link></EmptyState>
     );
   }
-  return <Navigate to={`/project/${encodeURIComponent(code)}/deliverables/${state.target}`} replace />;
+  return <Navigate to={delivTo(code, state.target)} replace />;
 }
 
 // 四期 A41：顾问对话抽屉挂在驾驶舱外层，各页共用，切页不换会话
@@ -183,16 +210,10 @@ function WithAdvisor() {
   return <><ProjectLayout /><AdvisorDrawer code={code} /></>;
 }
 
-function ChatPage() {
-  const { code } = useParams();
-  return <Chat code={code} />;
-}
-
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/project/:code/survey" element={<RequireAuth><RequireBusiness><SurveyPage /></RequireBusiness></RequireAuth>} />
       <Route element={<Shell />}>
         <Route index element={<HomeRedirect />} />
         <Route element={<Business />}>
@@ -203,18 +224,18 @@ export default function App() {
             {STEP_SEGS.map((seg) => <Route key={seg} path={seg} element={<StepRoute seg={seg} />} />)}
             {Object.entries(LEGACY).map(([from, to]) => <Route key={from} path={from} element={<Legacy to={to} />} />)}
             <Route path="deliverables" element={<DeliverableHome />} />
-            <Route path="deliverables/:dcode" element={<DeliverablePage />} />
+            <Route path="deliverables/:dcode" element={<DeliverableRedirect />} />
           </Route>
-          <Route path="/chat/:code" element={<ChatPage />} />
-          <Route path="/advisor" element={<Chat />} />
+          <Route path="/chat/:code" element={<ChatRedirect />} />
+          <Route path="/advisor" element={<ChatRedirect />} />
           <Route path="/deletions" element={<TabRedirect tab="deletions" />} />
           <Route path="/portfolio" element={<TabRedirect tab="overview" />} />
           <Route path="/indicators" element={<RequireLead><Indicators /></RequireLead>} />
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
           <Route path="/kb/intake" element={<KbIntake />} />
-          <Route path="/kb/review" element={<RequireKnowledge><KbReview /></RequireKnowledge>} />
-          {/* 六期 F2（CX19）：/kb/bench、/kb/signoff、/kb/extraction 只经“我的任务”进入，页头带“← 我的任务” */}
-          <Route path="/kb/bench" element={<RequireKnowledge><ExpertBench /></RequireKnowledge>} />
+          {/* 六期 #1234 K2 ④：单版本审阅、专家认可、槽位认可搬到 /kb/card/version|practice|signoff，旧地址带查询串跳过去 */}
+          <Route path="/kb/review" element={<RequireKnowledge><LegacyKbPage to="version" when="version" /></RequireKnowledge>} />
+          <Route path="/kb/bench" element={<RequireKnowledge><LegacyKbPage to="practice" /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/card/:kind" element={<KbCard />} />
           {/* 六期 A141 知识全景替代知识地图（KbMap）、使用统计（KbUsage） */}
@@ -226,7 +247,7 @@ export default function App() {
           <Route path="/kb/poison" element={<RequireBusiness><Ops><KbPoison /></Ops></RequireBusiness>} />
           <Route path="/kb/ops" element={<Navigate to="/kb/sources" replace />} />
           <Route path="/kb/ops/metrics" element={<RequireKnowledge><Ops><KbOpsMetrics /></Ops></RequireKnowledge>} />
-          <Route path="/kb/signoff" element={<RequireKnowledge><KbSignoff /></RequireKnowledge>} />
+          <Route path="/kb/signoff" element={<RequireKnowledge><LegacyKbPage to="signoff" /></RequireKnowledge>} />
         </Route>
         <Route path="/system" element={<SystemHub />} />
         <Route path="/settings" element={<PlatformSettings />} />
@@ -234,14 +255,14 @@ export default function App() {
         <Route path="/settings/templates" element={<Navigate to="/settings/rules?tab=tpl" replace />} />   {/* #1150 D20：并入规则与阈值 › 公司模板 */}
         <Route path="/audit" element={<RequireAuditor><AuditTabs><Audit /></AuditTabs></RequireAuditor>} />
         <Route path="/audit/deletion-records" element={<RequireAuditor><AuditTabs><AuditDeletions /></AuditTabs></RequireAuditor>} />
-        <Route path="/audit/chain" element={<RequireLead><AuditChain /></RequireLead>} />
+        <Route path="/audit/chain" element={<Navigate to="/my-tasks" replace />} />{/* #1236：只读哈希链页下线，失败卡在“我的任务”里自带摘要 */}
         <Route path="/audit/deletions" element={<RequireAuditor><Deletions readOnly /></RequireAuditor>} />
         <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
         <Route path="/admin/users" element={<RequireSysAdmin><Admin><Users /></Admin></RequireSysAdmin>} />
         <Route path="/admin/models" element={<RequireSysAdmin><Admin><Models /></Admin></RequireSysAdmin>} />
         <Route path="/admin/runtime-config" element={<RequireSysAdmin><Admin><RuntimeConfig /></Admin></RequireSysAdmin>} />
         <Route path="/admin/status" element={<RequireSysAdmin><Admin><AdminStatus /></Admin></RequireSysAdmin>} />
-        <Route path="/admin/storage" element={<RequireSysAdmin><Admin><AdminStorage /></Admin></RequireSysAdmin>} />
+        <Route path="/admin/storage" element={<Navigate to="/admin/status" replace />} />{/* #1236：模板文件与备份并入平台状态 */}
         <Route path={PASSWORD_PATH} element={<Password />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

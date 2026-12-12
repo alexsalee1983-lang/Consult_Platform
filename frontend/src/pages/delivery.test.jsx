@@ -76,7 +76,7 @@ test("交付管理 › 变更：变更单与问题风险；› 交付件：交�
   expect(c.querySelector("[aria-label='关口预测时间线']")).toBeNull();
   act(() => root.unmount()); el.remove();
   c = await MANAGE("/project/BANK-A/docs");
-  expect(c.querySelector('table[aria-label="交付件总表"] a[href="/project/BANK-A/deliverables/D1"]')).toBeTruthy();
+  expect(c.querySelector('table[aria-label="交付件总表"] a[href="/project/BANK-A/n1-mat?d=D1"]')).toBeTruthy();
   expect(c.textContent).not.toMatch(/D1～D8/);
 });
 
@@ -490,4 +490,15 @@ test("issue 1229 异常处理：D4 迟签分级、生成提醒文本、登记拒
   await act(async () => [...cur.querySelectorAll("button")].find((b) => b.textContent === "登记").click());
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(sent[0]).toEqual(["D4", { refused: true, route: "scope", reason: "增加两家子公司（虚拟）" }]);
+});
+
+test("issue 1298 人日偏差超过 0.5 天在人日页签标出", async () => {
+  base();
+  stub.mandays = async () => ({ week: "2027-01-04", contract_days: 96, used_days: 46, forecast_days: 102, conclusion: "已用 46 人日（合同 96）",
+    note: "估算只看平台内的编辑记录", series: [], rows: [],
+    deviation: { over: true, text: "截至 2027-01-04：实际 46 人日，计划 40 人日，超出计划 6 天" } });
+  const c = await MANAGE("/project/BANK-A/plan?pn=md");
+  const dv = c.querySelector('[aria-label="人日偏差"]');
+  expect(dv.textContent).toContain("超出计划 6 天");
+  expect(dv.className).toBe("c-a");
 });

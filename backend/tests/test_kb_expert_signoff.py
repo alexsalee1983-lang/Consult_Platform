@@ -70,6 +70,7 @@ def test_cards_routed_to_owner_and_sign(base, monkeypatch):
     soc = [c for c in cards if c["kind"] == es.SLOT_KIND and c["title"].startswith("SOC D4")]
     assert len(soc) == 1 and soc[0]["assignee"] == soc_owner[0]
     assert soc[0]["count"] >= 2 and soc[0]["link"] == f"{es.LINK}?card={soc[0]['ref_id']}"
+    assert es.LINK == "/kb/card/signoff"                                  # #1234 K2：卡内处理，不再落旧页
     ire = [c for c in cards if c["kind"] == es.SLOT_KIND and c["title"].startswith("IRE")]
     assert ire and all(c["assignee"] in experts for c in ire)          # IRE 没配人：在知识专家里轮转
 

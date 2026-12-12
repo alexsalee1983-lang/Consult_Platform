@@ -47,6 +47,7 @@ MATRIX = [
     # 项目总览（方案 A）：只给咨询业务负责人；顾问 403（负责人 200 在 test_portfolio 里测）
     (("GET", "/api/portfolio", None),                   (403, 403, 403, 403, 403)),
     (("GET", "/api/portfolio/team-load", None),         (403, 403, 403, 403, 403)),   # 六期 #1152 D36 团队负载同样只给负责人
+    (("GET", "/api/practice", None),                    (200, 200, 403, 403, 403)),   # 六期 #1251 练习项目：业务角色各看自己的
     # 指标看板（三期 F2）：只给咨询业务负责人（负责人 200 在 test_indicators 里测）
     (("GET", "/api/indicators", None),                  (403, 403, 403, 403, 403)),
     (("GET", "/api/indicators/quarter", None),          (403, 403, 403, 403, 403)),   # 六期 A175 季度评审
@@ -66,6 +67,16 @@ MATRIX = [
     (("POST", "/api/kb/poison/versions/999999/corroborate", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/quality-incidents", {"category": "bogus", "ref_kind": "run", "ref_id": "1", "project": "BANK-A"}),
      (422, 422, 403, 403, 403)),
+    # 白盒 W-07（#1309）：登记时核对关联对象归属——挂别的项目（GRID-B）的交付件、本项目没有的交付件、
+    # 不挂项目却挂交付件、不存在的知识条目，一律 404（与权限隔离一致，不泄露对象是否存在）
+    (("POST", "/api/quality-incidents", {"category": "repealed_basis", "ref_kind": "deliverable", "ref_id": "D7",
+                                         "project": "GRID-B"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/quality-incidents", {"category": "repealed_basis", "ref_kind": "deliverable", "ref_id": "D99",
+                                         "project": "BANK-A"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/quality-incidents", {"category": "repealed_basis", "ref_kind": "deliverable", "ref_id": "D7",
+                                         "project": ""}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/quality-incidents", {"category": "repealed_basis", "ref_kind": "kb_item",
+                                         "ref_id": "KB-NOPE-0001", "project": ""}), (404, 404, 403, 403, 403)),
     (("GET", "/api/quality-incidents/999999", None),    (404, 404, 403, 403, 403)),
     (("POST", "/api/quality-incidents/999999/events", {"step": "assess"}), (404, 404, 403, 403, 403)),
     # Agent md 版本库与撤销回滚（四期 F3②e）：咨询业务负责人、系统管理员（负责人 200 在 test_agent_md_rollback 里测）
@@ -639,6 +650,7 @@ MATRIX = [
     (("GET", "/api/kb/review-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/recheck-queue", None),             (403, 403, 403, 403, 403)),   # 只限知识专家、知识管理员
     (("GET", "/api/kb/samples", None),                  (403, 403, 403, 403, 403)),   # 抽检队列（二期 B10），同上
+    (("GET", "/api/kb/ingest/exceptions", None),        (403, 403, 403, 403, 403)),   # 例外清单（#1222），同上
     (("GET", "/api/kb/batches", None),                  (403, 403, 403, 403, 403)),   # 知识批次（三期 B18），只限知识管理员
     (("GET", "/api/kb/batches/sources", None),          (403, 403, 403, 403, 403)),
     (("POST", "/api/kb/batches", {"kind": "import", "path": "x"}), (403, 403, 403, 403, 403)),

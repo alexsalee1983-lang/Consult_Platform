@@ -2,6 +2,7 @@
 // 跨节点汇总，只查不干活：编辑在各工序页的统一工作台里，导出自动登记；资料导入在 现场访谈 › 回收 › 资料 的导入栏里做。
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
+import { delivTo } from "../cockpit/navTree.js";
 import { api } from "../api.js";
 import { delivName } from "../delivNames.js";
 import { docKind, docRow, outFiles } from "../delivery.js";
@@ -38,7 +39,7 @@ export function DocsTable({ p, out, msg, onExportStage }) {
               const r = docRow(d, acks[d.code]);
               return (
                 <tr key={d.code}>
-                  <td><Link to={`${base(p.code)}/deliverables/${d.code}`}>{delivName(d.code, d.title)}</Link></td>
+                  <td><Link to={delivTo(p.code, d.code)}>{delivName(d.code, d.title)}</Link></td>
                   <td className="sub">{docKind(comps[d.code])}</td>
                   <td><span className={`chip ${r.cls}`}>{r.state}</span></td>
                   <td className="mono">{r.internal}</td>

@@ -76,7 +76,7 @@ def test_practice_and_benchmark_cards_for_expert():
     mine = {t.ref_id: t for t in _mine(expert) if t.ref_id in (tpl, bmk) and t.kind not in ("kb_compliance",)}
     assert mine[tpl].kind == "practice" and mine[tpl].action == "去认可"
     assert mine[bmk].kind == "benchmark" and mine[bmk].know_type == "认可"
-    assert mine[bmk].link == f"/kb/bench?v={bmk}"
+    assert mine[bmk].link == f"/kb/card/practice?v={bmk}"
     assert mt.KINDS["benchmark"] == "基准数据认可"
     with SessionLocal() as db:                           # 专家工作台照样取到公司做法、基准数据
         ids = {c["version_id"] for c in expert_bench.cards(db, db.merge(expert))["cards"]}
@@ -93,7 +93,7 @@ def test_source_confirm_card_for_admin_only(gaps):
     admin, expert = _user(KNOWLEDGE_ADMIN), _user(KNOWLEDGE_EXPERT)
     cards = [t for t in _mine(admin) if t.kind == "source_confirm"]
     assert len(cards) == 1 and cards[0].count == 2 and "d30.example.org" in cards[0].title
-    assert cards[0].link == "/kb/review?tab=confirm" and cards[0].know_type == "批新来源"
+    assert cards[0].link == f"/kb/card/source?ref={cards[0].ref_id}" and cards[0].know_type == "批新来源"
     assert not [t for t in _mine(expert) if t.kind == "source_confirm"]
 
 
@@ -113,6 +113,10 @@ def test_remind_after_3_workdays_and_escalate_after_7_days(gaps):
     esc = [t for t in _mine(lead) if t.kind == "kb_overdue"]
     assert len(esc) == 1 and esc[0].count >= 2           # 超 7 天的公司做法 1 条 + 来源确认 2 条
     assert esc[0].group == "exception"
+    assert esc[0].link == "/kb/card/overdue"            # #1234 K2：卡内督办，不再落旧审批队列
+    rows = esc[0].items                                  # 卡内明细：事项、派给、已等天数，不含正文
+    assert {r["kind"] for r in rows} >= {"practice", "source_confirm"}
+    assert all(r["days"] >= 7 and set(r) == {"kind", "kind_name", "title", "assignee", "days"} for r in rows)
     assert not [t for t in _mine(expert) if t.kind == "kb_overdue"]
 
 

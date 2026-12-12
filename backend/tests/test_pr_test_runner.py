@@ -131,6 +131,7 @@ def test_sh_failure_reports_rc(monkeypatch) -> None:
 
     import pytest
 
+    monkeypatch.setattr(R, "GH_BACKOFF", 0)
     monkeypatch.setattr(R.subprocess, "run",
                         lambda args, **kw: subprocess.CompletedProcess(args, 1, stdout="", stderr=""))
     with pytest.raises(RuntimeError, match="rc=1"):
@@ -448,3 +449,159 @@ def test_wait_healthy_502_is_not_healthy(tmp_path: Path) -> None:
 def test_pr_test_sh_health_timeout_configurable() -> None:
     sh = (SCRIPT.parent / "pr_test.sh").read_text(encoding="utf-8")
     assert '"${PR_TEST_HEALTH_TIMEOUT:-450}"' in sh and "7.5 分钟内" not in sh
+
+
+# ---- #1294：gh 挂起 / 被 SIGTERM 后进程不退、state.json 槽位不释放 ----
+
+def _fake_gh(tmp_path: Path, code: str) -> list[str]:
+    import sys as _sys
+    script = tmp_path / "fake_gh.py"
+    script.write_text(code, encoding="utf-8")
+    return [_sys.executable, str(script)]
+
+
+def test_sh_gh_hang_times_out_with_limited_retries(tmp_path: Path, monkeypatch) -> None:
+    exe, script = _fake_gh(tmp_path, "import time\ntime.sleep(30)\n")
+    monkeypatch.setattr(R, "GH", exe)
+    monkeypatch.setattr(R, "GH_TIMEOUT", 1)
+    monkeypatch.setattr(R, "GH_RETRIES", 1)
+    monkeypatch.setattr(R, "GH_BACKOFF", 0)
+    import time as _t
+    t0 = _t.time()
+    with pytest.raises(RuntimeError, match="rc=-15"):
+        R.sh(["gh", script])
+    assert _t.time() - t0 < 15  # 两次各 1 秒超时，不会挂住
+
+
+def test_sh_gh_killed_by_signal_retries_then_fails(monkeypatch) -> None:
+    import subprocess
+    calls: list[int] = []
+
+    def fake_run(args, **kw):  # type: ignore[no-untyped-def]
+        calls.append(kw.get("timeout"))
+        return subprocess.CompletedProcess(args, -15, stdout="", stderr="")
+
+    monkeypatch.setattr(R.subprocess, "run", fake_run)
+    monkeypatch.setattr(R, "GH_RETRIES", 2)
+    monkeypatch.setattr(R, "GH_BACKOFF", 0)
+    monkeypatch.setattr(R, "GH_TIMEOUT", 120)
+    with pytest.raises(RuntimeError, match="rc=-15"):
+        R.sh(["gh", "pr", "view", "878"])
+    assert calls == [120, 120, 120]  # 1 次 + 重试 2 次，每次都带超时
+
+
+def test_sh_gh_transient_failure_then_success(monkeypatch) -> None:
+    import subprocess
+    rcs = iter([-15, 0])
+    monkeypatch.setattr(R.subprocess, "run",
+                        lambda args, **kw: subprocess.CompletedProcess(args, next(rcs), stdout="[]", stderr=""))
+    monkeypatch.setattr(R, "GH_BACKOFF", 0)
+    assert R.sh(["gh", "pr", "view", "1"]) == "[]"
+
+
+def test_sh_non_gh_has_no_timeout_or_retry(monkeypatch) -> None:
+    import subprocess
+    calls: list[object] = []
+
+    def fake_run(args, **kw):  # type: ignore[no-untyped-def]
+        calls.append(kw.get("timeout"))
+        return subprocess.CompletedProcess(args, 1, stdout="", stderr="")
+
+    monkeypatch.setattr(R.subprocess, "run", fake_run)
+    R.sh(["git", "status"], check=False)
+    assert calls == [None]
+
+
+def test_run_one_gh_failure_prints_env_result_and_exits(tmp_path: Path, monkeypatch, capsys) -> None:
+    def boom(*a, **k):  # type: ignore[no-untyped-def]
+        raise RuntimeError("gh pr view 878: rc=-15 超时 120 秒")
+
+    monkeypatch.setattr(R, "sh", boom)
+    assert R.run_one("A", 878, "abc", tmp_path) == 1
+    out = capsys.readouterr().out.strip().splitlines()
+    assert out[-1].startswith("RESULT: 环境问题未测") and "rc=-15" in out[-1]
+
+
+def _job(tmp_path: Path, pr: int, age_s: float, text: str = "") -> dict:
+    logdir = tmp_path / f"pr{pr}"
+    logdir.mkdir()
+    logf = logdir / "session.log"
+    logf.write_text(text, encoding="utf-8")
+    old = __import__("time").time() - age_s
+    os.utime(logf, (old, old))
+    return {"pid": 4242, "pr": pr, "head": "h", "start": old, "log": str(logf), "setsid": True}
+
+
+def test_finish_stalled_job_killed_released_and_reported_once(tmp_path: Path, monkeypatch) -> None:
+    sent: list[str] = []
+    killed: list[int] = []
+    comments: list[list[str]] = []
+    monkeypatch.setattr(R, "alive", lambda pid: True)
+    monkeypatch.setattr(R, "is_job", lambda pid, pr: True)
+    monkeypatch.setattr(R, "kill_job", lambda job: killed.append(job["pid"]))
+    monkeypatch.setattr(R, "notify", sent.append)
+    monkeypatch.setattr(R, "sh", lambda args, **k: comments.append(args) or "")
+    monkeypatch.setattr(R, "pr_labels", lambda pr: (_ for _ in ()).throw(AssertionError("卡死时不应再调 gh 读标签")))
+    monkeypatch.setattr(R, "STALL_MIN", 45)
+    monkeypatch.setattr(R, "TIMEOUT_MIN", 10 ** 6)
+    st = {"running": {"B": _job(tmp_path, 886, 3 * 86400)}, "fails": {}, "held": {}}
+    R.finish(st)
+    assert st["running"] == {} and st["fails"]["886@h"] == R.MAX_FAILS
+    assert killed == [4242] and len(sent) == 1 and "环境问题未测" in sent[0]
+    assert comments and "环境问题未测" in comments[0][-1]
+
+
+def test_finish_active_job_with_fresh_log_kept(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(R, "alive", lambda pid: True)
+    monkeypatch.setattr(R, "is_job", lambda pid, pr: True)
+    monkeypatch.setattr(R, "kill_job", lambda job: (_ for _ in ()).throw(AssertionError("不应停")))
+    job = _job(tmp_path, 1217, 3600)
+    (Path(job["log"]).parent / "run.log").write_text("pytest 进行中", encoding="utf-8")  # 刚有增长
+    st = {"running": {"A": job}, "fails": {}, "held": {}}
+    R.finish(st)
+    assert "A" in st["running"]
+
+
+def test_finish_dead_pid_released_even_if_gh_fails(tmp_path: Path, monkeypatch) -> None:
+    """#878：gh 被 SIGTERM 后 runner 没清理——pid 已不存在、gh 又失败，也要释放槽位，且不影响其他环境。"""
+    sent: list[str] = []
+    monkeypatch.setattr(R, "alive", lambda pid: False)
+    monkeypatch.setattr(R, "notify", sent.append)
+    monkeypatch.setattr(R, "orphan_tmux", lambda pr: "")
+
+    def labels(pr: int) -> list[str]:
+        raise RuntimeError("gh: rc=-15")
+
+    monkeypatch.setattr(R, "pr_labels", labels)
+    st = {"running": {"A": _job(tmp_path, 878, 60, "RESULT: 环境问题未测 —— 调度脚本出错：rc=-15\n"),
+                      "C": _job(tmp_path, 1033, 60)},
+          "fails": {}, "held": {}}
+    R.finish(st)
+    assert st["running"] == {}
+    assert st["fails"]["878@h"] == R.MAX_FAILS
+    assert any("878" in m and "环境问题未测" in m for m in sent)
+
+
+def test_finish_unexpected_error_still_releases_slot(tmp_path: Path, monkeypatch) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(R, "alive", lambda pid: False)
+    monkeypatch.setattr(R, "notify", sent.append)
+    monkeypatch.setattr(R, "last_activity", lambda job: (_ for _ in ()).throw(KeyError("log")))
+    st = {"running": {"A": {"pid": 1, "pr": 9, "head": "x", "start": 0}}, "fails": {}, "held": {}}
+    R.finish(st)
+    assert st["running"] == {} and st["fails"]["9@x"] == R.MAX_FAILS and len(sent) == 1
+
+
+def test_is_job_rejects_reused_pid(monkeypatch) -> None:
+    class P:
+        def __init__(self, s: str) -> None:
+            self.s = s
+
+        def read_bytes(self) -> bytes:
+            return b"\0".join(x.encode() for x in self.s.split())
+
+    monkeypatch.setattr(R, "Path", lambda p: P("python3 pr_test_runner.py --run-one A 886 abc /logs"))
+    assert R.is_job(1, 886) is True
+    assert R.is_job(1, 1033) is False
+    monkeypatch.setattr(R, "Path", lambda p: P("/usr/bin/sleep 100"))
+    assert R.is_job(1, 886) is False

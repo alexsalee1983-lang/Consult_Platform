@@ -43,10 +43,19 @@ const GATE = { n1: 0, n2: 1, n3: 2, n3m: 2, n4: 3, n5: 4 };
 const SEG_STEP = { input: "n2-prep", analysis: "n3-facts", output: "n3-report" };
 
 // 旧路由（四期交付链）→ 新路由段；旧链接（任务箱、通知里存的）照样能打开。需求页已删（issue 924），待确认的要求与变更单在 交付管理 › 变更
-export const LEGACY = { kickoff: "n1-mat", requirements: "change", input: "n2-prep", analysis: "n3-facts", output: "docs", pm: "plan" };
+export const LEGACY = { kickoff: "n1-mat", requirements: "change", input: "n2-prep", analysis: "n3-facts", output: "docs", pm: "plan", survey: "n2-run" };   // survey：调研助手全屏页并入 现场访谈 › 现场（#1236）
 
 // 子项关联的交付件（内部编号，只用来取状态，界面不显示；吸收 PR #929 A99 的节点状态推导）
 export const STEP_DELIV = { "n1-mat": ["D1"], "n2-prep": ["D2"], "n3-facts": ["D3"], "n3-report": ["D4"], "n4-plan": ["D5", "D6", "D7"], "n5-slides": ["D8"] };
+
+// #1236（负责人 12-11 Q8“老页面一律下线”）：独立交付件页 /deliverables/:dcode 下线。示意 54 v4“编辑都在各工序页的统一工作台里”：
+// 交付件的工作台挂在所属工序页（?d= 交付件），报告页自带工作台页签；不属于任何工序的落 交付管理 › 交付件
+export function delivStep(dcode) {
+  return Object.keys(STEP_DELIV).find((s) => STEP_DELIV[s].includes(dcode)) || "docs";
+}
+// 相对项目根的段（含查询）；delivTo 拼完整地址
+export const delivSeg = (dcode) => (dcode === "D4" ? "n3-report?tab=wb" : `${delivStep(dcode)}?d=${encodeURIComponent(dcode)}`);
+export const delivTo = (code, dcode) => `/project/${encodeURIComponent(code)}/${delivSeg(dcode)}`;
 
 // 交付件推导（没有关联交付件时返回 null，走关口）：产品没有 → 本项目不做；全签 → 完成；全景阻断 → 阻断；
 // 有待签署 → 等我；起草中或关口已过仍未签 → 进行

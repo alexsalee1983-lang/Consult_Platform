@@ -70,3 +70,12 @@ test("没有题目也没有记录时不占位", async () => {
   const c = await render(<PostInterview code="BANK-A" />);
   expect(c.textContent).toBe("");
 });
+
+test("issue 1328 走查：取数失败给错误态和重试，不静默消失", async () => {
+  let n = 0;
+  stub.postInterview = async () => { n += 1; if (n === 1) throw new Error("500"); return { open: 0, kinds: [], questions: [], history: [] }; };
+  const c = await render(<PostInterview code="BANK-A" />);
+  expect(c.textContent).toContain("访谈后补充：这部分没取到");
+  await act(async () => c.querySelector("button").click());
+  expect(c.textContent).toBe("");
+});

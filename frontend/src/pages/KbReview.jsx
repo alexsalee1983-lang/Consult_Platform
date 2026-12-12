@@ -36,7 +36,7 @@ function Findings({ f }) {
 const RECHECK_STATE = { pending: ["c-a", "待复查（使用反馈）"], passed: ["c-g", "复查通过"], failed: ["c-r", "复查不通过"] };
 const SAMPLE_STATE = { pending: ["c-a", "待抽检"], passed: ["c-g", "抽检通过"], failed: ["c-r", "抽检不通过"] };
 
-function SampleActions({ v, onDone }) {
+export function SampleActions({ v, onDone }) {
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -125,7 +125,7 @@ function EditDraft({ v, onSaved, onSubmitted }) {
   );
 }
 
-function ReviewActions({ v, onDone }) {
+export function ReviewActions({ v, onDone }) {
   const { user } = useAuth();
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);

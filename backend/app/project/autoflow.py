@@ -92,7 +92,7 @@ def _evidence_ready(db: Session, project: Project) -> tuple[str, datetime] | Non
 
 def scan_runs(db: Session, project: Project | None = None, now: datetime | None = None) -> list[str]:
     """P6：返回本次自动发起了交付链的项目代号（可重复执行；project 只查这一个项目）。"""
-    from . import runs
+    from . import practice, runs
 
     if not enabled():
         return []
@@ -102,7 +102,7 @@ def scan_runs(db: Session, project: Project | None = None, now: datetime | None 
     ran = select(AgentRun.project_id).distinct()
     q = select(Project).where(Project.deleted_at.is_(None), Project.accepted_on.is_(None),
                               Project.terminated_on.is_(None), Project.paused_on.is_(None),
-                              Project.id.not_in(ran))
+                              Project.id.not_in(ran), practice.real())   # 练习项目不自动起 Agent
     if project is not None:
         q = q.where(Project.id == project.id)
     for p in db.scalars(q.order_by(Project.id)).all():

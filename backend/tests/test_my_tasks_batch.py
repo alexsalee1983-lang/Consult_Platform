@@ -57,7 +57,7 @@ def test_same_batch_in_review_becomes_one_card_per_kind_with_count_and_batch_lin
     assert sum(t["count"] for t in content) == 12 and all("12 条待内容审核" in t["title"] for t in content)
     assert [t["part"] for t in content] == list(range(1, len(content) + 1))
     for t in content:
-        assert "tab=queue" in t["link"] and f"batch={batch}" in t["link"]
+        assert t["link"] == f"/kb/card/batch?kind=kb_content&batch={batch}"   # #1234 K2：卡内处理，不再进旧审批队列
         assert t["returnable"] is False                  # 一张卡代表一份批次，不能整批退回
         assert t["minutes"] == mt.MINUTES["kb_content"] * t["count"] <= mt.CARD_MAX_MINUTES
     assert sum(t["count"] for t in comp) == 12 and "12 条待合规审核" in comp[0]["title"]
@@ -92,7 +92,7 @@ def test_sample_batch_groups_and_links_to_sample_tab():
     # 六期 A173：抽检卡弹框逐条判，卡上带这份的版本号；F31 拆份后各份只带自己那几条，合起来是整批
     assert all(len(t["refs"]) == t["count"] for t in cards)
     assert sorted(r for t in cards for r in t["refs"]) == sorted(ids)
-    assert all("tab=sample" in t["link"] and f"batch={batch}" in t["link"] for t in cards)
+    assert all(t["link"] == f"/kb/card/batch?kind=sample&batch={batch}" for t in cards)
 
 
 def test_queue_endpoints_filter_by_batch():
