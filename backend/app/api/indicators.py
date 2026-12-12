@@ -7,16 +7,15 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.config import get_settings
 from ..core.permissions import PROJECT_LEAD, require_business, roles_of
-from ..models import Project, User
+from ..models import User
 from ..kb import sign_calibration
-from ..project import card_model
+from ..project import card_model, practice
 from ..services import automation_ledger, indicators, indicators_v4, quality_incidents, quarter_review
 
 router = APIRouter(prefix="/api", tags=["indicators"], dependencies=[Depends(require_business)])
@@ -33,7 +32,7 @@ def get_indicators(days: int = Query(30, ge=1, le=366), db: Session = Depends(ge
             "quality_incidents": quality_incidents.summary(db, end),   # 四期 F3：质量事件只出计数
             "automation": {**automation_ledger.acceptance(db, start, end),     # 四期 F5：三条验收与自适应抽检
                            "spot": automation_ledger.adaptive_spot_rate(db, _base_rate())},
-            "cards": card_model.stats(db, list(db.scalars(select(Project.id)))),   # 五期 A65：与全景同一口径
+            "cards": card_model.stats(db, practice.real_ids(db)),   # #1251 练习项目不计入   # 五期 A65：与全景同一口径
             "sign_calibration": sign_calibration.metrics(db, start, end),         # 六期 B73：签字交付件校准一致率
             "kb_board": indicators.kb_board(db, start, end),                      # 六期 A131：知识格八项里看板侧的数
             # 六期 A143 一屏经营盘：北极星与上一个同长时间窗比；自动化“谁在做”只要计数，不出条目

@@ -378,7 +378,8 @@ export default function KbIntake() {
                 {mine.map((u) => (
                   <tr key={u.id} className={selected === u.id ? "on" : undefined}>
                     <td><button type="button" className="tbl-btn" onClick={() => setSelected(u.id)}>{u.filename}</button>
-                      {u.pending_reason && <div className="sub" aria-label="待确认原因">{u.pending_reason}</div>}</td>
+                      {u.pending_reason && <div className="sub" aria-label="待确认原因">{u.pending_reason}</div>}
+                      {u.golden_note && <div className="sub" aria-label="黄金样例核对">黄金样例：{u.golden_note}</div>}</td>
                     <td><MineStatus u={u} /></td>
                     <td className="mono">{u.status === "deid_rejected" ? "—" : u.cited || 0}</td>
                   </tr>

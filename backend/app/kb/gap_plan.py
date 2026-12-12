@@ -47,9 +47,11 @@ class GapPlanError(Exception):
 
 def _products(db: Session) -> dict[int, str]:
     """未删除、未终止项目 → 产品代号（没有配置快照的一期项目算 SOC）。"""
+    from ..project.practice import real    # 练习项目（每人一份）不计需求、不算做过同类项目
+
     rows = dict(db.execute(select(ProjectConfig.project_id, ProjectConfig.product)).all())
     return {pid: rows.get(pid) or DEFAULT_PRODUCT for pid in db.scalars(select(Project.id).where(
-        Project.deleted_at.is_(None), Project.terminated_on.is_(None)))}
+        Project.deleted_at.is_(None), Project.terminated_on.is_(None), real()))}
 
 
 def _evalsets(paths: list[Path] | None) -> list[dict]:
