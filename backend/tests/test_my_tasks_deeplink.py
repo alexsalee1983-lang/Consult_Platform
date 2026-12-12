@@ -183,3 +183,11 @@ def test_every_task_link_is_a_frontend_route_with_contract_params():
         assert any(p.match(path) for p in pats), raw
         for kv in filter(None, query.split("&")):
             assert kv.split("=")[0] in allowed, raw
+
+
+def test_selfeval_task_lands_on_prep_survey_tab():
+    """issue 924：四期输入页已删，自评包催办落到 现场访谈 › 准备 › 问卷对齐（自评包在这一页签）。"""
+    import inspect
+    src = inspect.getsource(mt)
+    assert 'link=f"/project/{code}/n2-prep?tab=survey"' in src
+    assert "#stage-prep" not in src

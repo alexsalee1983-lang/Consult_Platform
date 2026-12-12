@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import difflib
 import json
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import bindparam, func, or_, select, text
 from sqlalchemy.orm import Session
@@ -500,3 +500,28 @@ def can_view(db: Session, user: User, item: KbItem, v: KbVersion | None = None) 
     if item.classification == "restricted":
         return "consultant" in (item.visible_roles or [])
     return True
+
+
+def remind(db: Session, now: datetime | None = None) -> dict[int, int]:
+    """#1234 K2 ③b：待审版本 3 个工作日提醒、7 天升级（咨询业务负责人超期汇总卡督办）的阶段落库，参照确认卡提醒扫描。
+    阶段按提交时间算（与我的任务同口径）；离开待审清零，重新提交按新提交时间重算。返回本次升了级的 {版本号: 阶段}，
+    有升级记一条审计（只记版本号与条数）。可重复执行，同一级只记一次。"""
+    from ..project.my_tasks import remind_stage
+
+    now = now or utcnow()
+    db.query(KbVersion).filter(KbVersion.status != "in_review", KbVersion.remind_stage > 0) \
+        .update({KbVersion.remind_stage: 0}, synchronize_session=False)
+    raised: dict[int, int] = {}
+    for v in db.scalars(select(KbVersion).where(
+            KbVersion.status == "in_review", KbVersion.submitted_at.is_not(None),
+            or_(KbVersion.remind_stage > 0, KbVersion.submitted_at <= now - timedelta(days=3)))):
+        stage = remind_stage(v.submitted_at, now)
+        if stage > v.remind_stage:
+            raised[v.id] = stage
+        v.remind_stage = stage
+    db.commit()
+    if raised:
+        esc = sorted(k for k, s in raised.items() if s == 2)
+        audit.record(db, actor="platform", action="kb.review.remind", result="allowed",
+                     n_reminded=len(raised) - len(esc), n_escalated=len(esc), escalated=esc[:50])
+    return raised
