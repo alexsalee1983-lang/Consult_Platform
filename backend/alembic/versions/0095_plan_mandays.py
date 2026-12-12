@@ -1,9 +1,9 @@
 """issue 1229 ③④：人日（manday_entries）、计划版本（plan_versions）、D4/D5 约定签回日期与拒签（gate_signoffs）。
 
-迁移号 0095：统筹 12-12 在 #1229 评论分配；0093（#1256）、0094（#1237）在别的分支，谁后合并谁改 down_revision 保持单头。
+迁移号 0095：统筹 12-12 在 #1229 评论分配；0093（#1256）已合入 main；0094（#1237）在别的分支，谁后合并谁改 down_revision 保持单头。
 
 Revision ID: 0095_plan_mandays
-Revises: 0092_change_register
+Revises: 0093_client_requests
 Create Date: 2026-12-12
 """
 from collections.abc import Sequence
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0095_plan_mandays"
-down_revision: str | None = "0092_change_register"
+down_revision: str | None = "0093_client_requests"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -376,31 +376,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .bt.late { border-color: var(--crim); animation: rise .35s backwards, glow 2.4s ease-in-out .4s infinite; }
 @keyframes glow { 50% { box-shadow: 0 0 0 3px var(--crim-d), 0 0 18px var(--crim-d); } }
 .lst > li.todo { animation: rise .3s backwards; animation-delay: calc(var(--i, 0) * 40ms); }
-/* 输入页三层（A71）：流程条 + 竖排分层 */
-.in-flow { display: flex; align-items: stretch; gap: 6px; padding: 10px 12px; }
-.in-flow-step { flex: 1; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-1); border: 1px solid var(--ln); background: var(--s2); color: var(--tx); text-decoration: none; transition: border-color .15s; }
-.in-flow-step:hover { border-color: var(--ln2); }
-.in-flow-step > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.in-flow-step.in-doing { border-color: var(--amber); background: var(--amber-d); }
-.in-flow-gate { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; align-self: center; border-radius: var(--r-1); border: 1px dashed var(--ln2); color: var(--tx); text-decoration: none; font-size: var(--fs-5); }
-.in-flow-gate > span:first-child { color: var(--amber); font-weight: 700; }
-.in-flow-gate > span:last-child { display: flex; flex-direction: column; gap: 1px; }
-.in-flow-gate.in-done { border-color: var(--ok); }
-.in-flow-gate.in-done > span:first-child { color: var(--ok); }
-.in-flow-gate.in-todo { border-color: var(--amber); background: var(--amber-d); }
-.in-flow-arrow { flex: none; align-self: center; color: var(--tx3); }
-.in-stage-num { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ln2); background: var(--s1); color: var(--tx3); font-size: var(--fs-5); font-weight: 700; }
-.in-done .in-stage-num { border-color: var(--ok); color: var(--ok); background: var(--ok-d); }
-.in-doing .in-stage-num { border-color: var(--amber); color: var(--amber); background: var(--amber-d); }
-.in-stage { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; scroll-margin-top: 12px; }
-.in-stage-rail { display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
-.in-stage-line { flex: 1; width: 2px; margin-top: 6px; background: var(--ln); border-radius: var(--r-1); }
-.in-done .in-stage-line { background: var(--ok); opacity: .5; }
-.in-stage-main { display: flex; flex-direction: column; gap: 10px; padding-bottom: 20px; min-width: 0; }
-.in-stage-hd { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-.in-stage-ttl { display: flex; align-items: center; gap: 8px; font-size: var(--fs-3); margin-top: 2px; }
-.in-stage-out { text-align: right; line-height: 1.6; }
-.in-stage-sum { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; align-items: flex-start; }
+/* 键值格（合同要点摘要）与四步条（调研助手） */
 .in-kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; width: 100%; }
 .in-kv-tile { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--ln); border-radius: var(--r-1); background: var(--s2); }
 .in-kv-v { font-size: var(--fs-5); color: var(--tx); white-space: pre-wrap; line-height: 1.6; }
@@ -408,15 +384,13 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .in-steps li { counter-increment: ms; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--r-1); background: var(--s2); border: 1px solid var(--ln); }
 .in-steps li b::before { content: counter(ms) " · "; color: var(--cyan); }
 
-/* 需求页分层（五期 A72）：复用 A71 的 in-flow / in-stage，三栏归类与来源链接 */
-.rq-src { font-size: var(--fs-6); color: var(--cyan); text-decoration: none; white-space: nowrap; }
+/* 交付管理 › 变更（ScopeAsks）：三栏归类 */
 .rq-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
 .rq-h { margin: 0 0 6px; font-size: var(--fs-5); display: flex; justify-content: space-between; align-items: center; }
 .rq-item { padding: 9px 11px; border: 1px solid var(--ln); border-radius: var(--r-1); background: var(--s2); display: flex; flex-direction: column; gap: 5px; font-size: var(--fs-5); }
 .rq-item + .rq-item { margin-top: 8px; }
 .rq-ask { border-color: var(--amber); }
 .rq-side { border-style: dashed; }
-.in-stage-main a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 @media (max-width: 900px) { .rq-cols { grid-template-columns: 1fr; } }
 
 /* 六期 A64 知识健康热力格：行 = 产品视图，列 = 统一控制域，格内最差一维分数 */
