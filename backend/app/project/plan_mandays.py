@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..core import allowed, audit
+from . import bulk
 from ..core.db import utcnow
 from ..models import (
     Deliverable,
@@ -145,13 +146,26 @@ def confirm_manday(db: Session, user: User, project: Project, week: date, days: 
 
 # ---- 调整计划 / 日程 ----
 
+def _version_stats(db: Session, project: Project) -> tuple[int, int]:
+    """(最新版本号, 结项累计推迟天数)；组合页等批量范围内一次查完所有项目，免 N+1。"""
+    pre = bulk.rows(db, "plan_version_stats", project.id, lambda ids: bulk.group(db.execute(select(
+        PlanVersion.project_id, func.max(PlanVersion.version), func.sum(PlanVersion.end_shift_days)).where(
+        PlanVersion.project_id.in_(ids)).group_by(PlanVersion.project_id)).all(), lambda r: r[0]))
+    if pre is not None:
+        row = pre[0] if pre else None
+    else:
+        row = db.execute(select(PlanVersion.project_id, func.max(PlanVersion.version),
+                                func.sum(PlanVersion.end_shift_days)).where(
+            PlanVersion.project_id == project.id).group_by(PlanVersion.project_id)).first()
+    return ((row[1] or 1), int(row[2] or 0)) if row else (1, 0)
+
+
 def current_version(db: Session, project: Project) -> int:
-    return db.scalar(select(func.max(PlanVersion.version)).where(PlanVersion.project_id == project.id)) or 1
+    return _version_stats(db, project)[0]
 
 
 def adjust_total(db: Session, project: Project) -> int:
-    return int(db.scalar(select(func.sum(PlanVersion.end_shift_days)).where(
-        PlanVersion.project_id == project.id)) or 0)
+    return _version_stats(db, project)[1]
 
 
 def version_out(v: PlanVersion) -> dict:
@@ -244,7 +258,11 @@ def client_schedule(db: Session, project: Project) -> dict:
 # ---- 关口拒签 / 迟签 ----
 
 def signoffs(db: Session, project: Project) -> dict[str, GateSignoff]:
-    return {r.deliverable_code: r for r in db.scalars(select(GateSignoff).where(GateSignoff.project_id == project.id))}
+    rows = bulk.rows(db, "gate_signoffs", project.id, lambda ids: bulk.group(db.scalars(select(GateSignoff).where(
+        GateSignoff.project_id.in_(ids))), lambda r: r.project_id))
+    if rows is None:
+        rows = list(db.scalars(select(GateSignoff).where(GateSignoff.project_id == project.id)))
+    return {r.deliverable_code: r for r in rows}
 
 
 def due_for(d: Deliverable, row: GateSignoff | None) -> date | None:
