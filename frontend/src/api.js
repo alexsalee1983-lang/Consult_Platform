@@ -840,6 +840,7 @@ export const api = {
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   // 六期 issue 1231：edition = "internal" 导出内部版（统一导出框），缺省为客户版
   exportWord: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export${edition === "internal" ? "?edition=internal" : ""}`),
+  exportPrecheck: (code, dcode, edition = "client") => request(`${dpath(code, dcode)}/export/precheck?edition=${edition}`),   // 六期 #1277
   exportPpt: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export?format=pptx${edition === "internal" ? "&edition=internal" : ""}`),   // 二期 A9
   // 六期 #1149 D14：结项汇报起草（A118）
   closingReport: (code) => request(`/api/projects/${encodeURIComponent(code)}/closing-report`),

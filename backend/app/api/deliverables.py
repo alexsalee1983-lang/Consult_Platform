@@ -9,6 +9,7 @@ GET  /api/projects/{code}/assessment                                    成熟�
 GET  /api/projects/{code}/deliverables/{dcode}/export                   导出 Word（各章当前版本，套模板；规则见 app/project/export.py）
      ?format=pptx 导出 PowerPoint（二期 A9，规则见 app/project/export_pptx.py）
      挂本交付件、未关闭且已“冻结导出”的质量事件存在时 409（四期 F3②）
+GET  /api/projects/{code}/deliverables/{dcode}/export/precheck?edition=   导出前自动检查与对外格式（六期 #1277，只读；规则见 app/project/export_check.py）
 GET  /api/projects/{code}/outputs                                        输出页：按阶段的 D1～D8 输出包组件清单、结项复盘组件（四期 A33）
 GET  /api/projects/{code}/outputs/export?stage=                         阶段包一键导出（zip，各件沿用单件导出规则；规则见 app/project/outputs.py）
 POST /api/projects/{code}/deliverables/{dcode}/form/import              上传合同（multipart：file），后台 Agent 抽取表单要点（四期 A28②，202）
@@ -35,6 +36,7 @@ from ..models import Deliverable, Project, ProjectMember, User
 from ..project import assessment
 from ..project import deliverables as svc
 from ..project import export as export_svc
+from ..project import export_check
 from ..project import export_pptx
 from ..project import form_import
 from ..project import outward
@@ -450,6 +452,14 @@ def _export_file(db: Session, user: User, p, d: Deliverable, format: str, editio
         return mod.export_deliverable(db, user, p, d, edition=edition)
     except export_svc.ExportError as e:
         raise HTTPException(e.status, e.detail) from e
+
+
+@router.get("/{code}/deliverables/{dcode}/export/precheck")
+def export_precheck(code: str, dcode: str, edition: str = Query(default="client", pattern="^(client|internal)$"),
+                    db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """六期 #1277（54-v4 EXPCHK）：导出框里的导出前自动检查（红 block 不能导出、黄 warn 写进修订说明）与对外格式。"""
+    p, d = _load(db, code, dcode, user)
+    return export_check.precheck(db, p, d, edition)
 
 
 @router.get("/{code}/deliverables/{dcode}/export")
