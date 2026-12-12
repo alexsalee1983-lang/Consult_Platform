@@ -1,9 +1,12 @@
 // 六期 #1230（54-v4 收尾 › 复盘与沉淀）；issue 1334 按底稿 f-retro 改：① 计划 vs 实际（数字卡）+ ③ 客户回访逐项评分，
 // 不再画人日累积线和 5 维雷达（底稿没有）。回访固定 5 题（D14，负责人 12-06“按照建议”、12-11 并入本单），
 // 交付总监电话回访后登记，只记评分与固定要点，不记客户原文。
+// issue 1339：补 ② 三问 + 团队补充、⑤ 后续机会；④ 沉淀候选（原 Retro.jsx）并入本页，布局按底稿 ① / ②③⑤ 两栏 / ④。
 import { useState } from "react";
 import { api } from "../api.js";
 import { EmptyState } from "./kit.jsx";
+import RetroCandidates from "./RetroCandidates.jsx";
+import { Opportunities, RetroAnswers } from "./RetroAnswers.jsx";
 
 const pct = (r) => `${Math.round(r * 100)}%`;
 
@@ -129,12 +132,22 @@ function RevisitForm({ code, rv, onDone }) {
   );
 }
 
-export default function CloseRetro({ code, summary, revisit, onDone }) {
+export default function CloseRetro({ code, summary, revisit, retro, isManager, onDone }) {
+  const [hasAnswers, setHasAnswers] = useState(false);
   return (
     <>
       <PlanActual s={summary} />
-      {revisit && <RevisitScores rv={revisit} />}
+      <div className="ck2 mt8">
+        <RetroAnswers code={code} onLoaded={(a) => setHasAnswers(a.started)} />
+        <div className="col g6 mw0">
+          {revisit && <RevisitScores rv={revisit} />}
+          <section className="pnl pad"><Opportunities code={code} /></section>
+        </div>
+      </div>
       {revisit?.can_edit && <RevisitForm code={code} rv={revisit} onDone={onDone} />}
+      {retro
+        ? <section className="pnl pad mt8"><RetroCandidates code={code} retro={retro} hasAnswers={hasAnswers} isManager={isManager} onDone={onDone} /></section>
+        : <div className="sub">验收后进入复盘；复盘排在归档、数据处置之前（去标识候选要先从项目资料里取）。</div>}
     </>
   );
 }

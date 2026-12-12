@@ -182,3 +182,37 @@ test("issue 1334 纯函数：计划 vs 实际卡、处置状态、演示状态",
   expect(disposalStatus(INV.items[0], { ...INV, retention: {} })[0]).toBe("验收后起算");
   expect(demoView(4).chips.map((x) => x.done)).toEqual([true, true, true, false]);
 });
+
+test("issue 1339 复盘页签：② 三问、⑤ 后续机会、④ 沉淀候选同页；整页模式不再渲染旧复盘，改链到收尾 · 复盘", async () => {
+  stub.retroAnswers = vi.fn(async () => ({ questions: [{ key: "diff", name: "哪里和预期不一样", text: "", by: "", at: null }],
+    prefill_diff: "", started: false, team: [], pending: [], mine: "", can_edit: true, can_supplement: false, closed: false, limit: 500 }));
+  stub.opportunities = vi.fn(async () => ({ items: [], can_edit: true, note: "" }));
+  const retro = { state: "", reason: "", upload_id: null, previewed: false, can_submit: true };
+  let c = await setup("retro", { ...LIST, retro });
+  expect(c.querySelector('[aria-label="复盘三问"]')).toBeTruthy();
+  expect(c.querySelector('[aria-label="后续机会"]')).toBeTruthy();
+  expect(c.querySelector('[aria-label="沉淀候选"]')).toBeTruthy();
+  act(() => root.unmount()); el.remove(); root = null;
+  c = await setup(undefined, { ...LIST, retro });
+  expect(c.querySelector('[aria-label="沉淀候选"]')).toBeNull();
+  expect(c.querySelector('a[href="/project/BANK-A/n5-close?tab=retro"]')).toBeTruthy();
+});
+
+test("issue 1339 归档页签：项目经理生成归档包，已生成的可下载；没有已签署交付件不出按钮", async () => {
+  stub.archiveJobs = vi.fn(async () => ({ items: [
+    { job_id: 9, status: "done", by: "pm1", at: "2026-12-12T08:30:00", error: "" },
+    { job_id: 8, status: "failed", by: "pm1", at: "2026-12-11T08:30:00", error: "对象存储未启用" }] }));
+  stub.makeArchive = vi.fn(async () => ({ job_id: 10 }));
+  stub.archiveDownload = vi.fn(async () => ({}));
+  let c = await setup("archive");
+  const rec = c.querySelector('[aria-label="最近生成"]').textContent;
+  expect(rec).toContain("已生成");
+  expect(rec).toContain("失败");
+  await act(async () => btn(c, "生成归档包").click());
+  expect(stub.makeArchive).toHaveBeenCalledWith("BANK-A");
+  await act(async () => btn(c, "下载").click());
+  expect(stub.archiveDownload).toHaveBeenCalledWith("BANK-A", 9);
+  act(() => root.unmount()); el.remove(); root = null;
+  c = await setup("archive", { ...LIST, archive: { ...LIST.archive, deliverables_signed: 0 } });
+  expect(btn(c, "生成归档包")).toBeUndefined();
+});

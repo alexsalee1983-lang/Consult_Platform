@@ -1,4 +1,4 @@
-// 四期 A38 结项复盘：预览后才出“提交”，取消勾选的不提交，改过的内容照改后提交；
+// 四期 A38 结项复盘 ④ 沉淀候选（issue 1339：原 Retro.jsx 改名 RetroCandidates，心得改三问）：预览后才出“提交”，取消勾选的不提交，改过的内容照改后提交；
 // 无可沉淀须写理由；未同意经验积累只能选无可沉淀；非项目经理只看状态。接口一律打桩，只用虚拟客户。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,7 +9,7 @@ vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
 }));
-const { default: Retro } = await import("./Retro.jsx");
+const { default: Retro } = await import("./RetroCandidates.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -44,7 +44,7 @@ test("两步提交：预览后才可提交，取消勾选的不交，改过的�
   expect(btn(c, "提交").textContent).toContain("1 条");
   await act(async () => btn(c, "提交").click());
   expect(stub.retroSubmit).toHaveBeenCalledWith("BANK-A",
-    [{ title: "候选常见坑：《【客户】现状》", text: "- 初稿：a\n补充：夜班值守" }], "");
+    [{ title: "候选常见坑：《【客户】现状》", text: "- 初稿：a\n补充：夜班值守" }]);
   expect(done).toHaveBeenCalled();
 });
 
@@ -67,38 +67,15 @@ test("非项目经理只看状态，不出按钮", async () => {
   expect(c.querySelectorAll("button").length).toBe(0);
 });
 
-// 六期 A121 ㉑ 复盘与沉淀：三项数字（实际周期对计划、签字前改动率、变更单数）成员都看得到；一两句心得选填，只有心得也可提交
-const SUMMARY = {
-  cycle: { planned_days: 28, actual_days: 35, delta_days: 7, end_source: "accepted", plan_source: "立项日期 + 计划周数" },
-  edit_rate: { rate: 0.4, chapters: 3, deliverables: [{ code: "D4", rate: 0.3 }, { code: "D5", rate: 0.6 }] },
-  change_orders: { total: 2, effective: 1 },
-};
-
-test("复盘数字：实际周期对计划、签字前改动率、变更单数", async () => {
-  const c = await render(<Retro code="BANK-A" retro={OPEN} summary={SUMMARY} isManager={false} />);
-  const box = c.querySelector('[aria-label="复盘数字"]');
-  expect(box.textContent).toContain("实际 35 天");
-  expect(box.textContent).toContain("计划 28 天");
-  expect(box.textContent).toContain("超 7 天");
-  expect(box.textContent).toContain("签字前改动率 40%");
-  expect(box.textContent).toContain("差距分析报告 30%");
-  expect(box.textContent).toContain("变更单 2 份（生效 1）");
-});
-
-test("改动率没有记录时写“暂无”", async () => {
-  const s = { ...SUMMARY, edit_rate: { rate: null, chapters: 0, deliverables: [] } };
-  const c = await render(<Retro code="BANK-A" retro={OPEN} summary={s} isManager={false} />);
-  expect(c.textContent).toContain("签字前改动率 暂无");
-});
-
-test("心得选填：只有心得也能提交，随提交一起送", async () => {
+test("issue 1339 只填了三问也能提交（三问由后端拼进投料），没三问且没勾候选不能提交", async () => {
   stub.retroPreview = vi.fn(async () => ({ items: [] }));
-  stub.retroSubmit = vi.fn(async () => ({ retro: { ...OPEN, state: "submitted" } }));
-  const c = await render(<Retro code="BANK-A" retro={OPEN} summary={SUMMARY} isManager onDone={() => {}} />);
+  stub.retroSubmit = vi.fn(async () => ({}));
+  const c = await render(<Retro code="BANK-A" retro={OPEN} hasAnswers={false} isManager onDone={() => {}} />);
   await act(async () => btn(c, "预览去标识结果").click());
   expect(btn(c, "提交").disabled).toBe(true);
-  await act(async () => type(c.querySelector('[aria-label="一两句心得"]'), "夜班交接要提前一周约"));
-  expect(btn(c, "提交").disabled).toBe(false);
+  expect(c.textContent).not.toContain("心得");
+  act(() => root.render(<Retro code="BANK-A" retro={OPEN} hasAnswers isManager onDone={() => {}} />));
+  expect(btn(c, "提交").textContent).toContain("+ 三问");
   await act(async () => btn(c, "提交").click());
-  expect(stub.retroSubmit).toHaveBeenCalledWith("BANK-A", [], "夜班交接要提前一周约");
+  expect(stub.retroSubmit).toHaveBeenCalledWith("BANK-A", []);
 });
