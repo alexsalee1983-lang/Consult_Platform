@@ -16,7 +16,6 @@ vi.mock("../auth.jsx", async (orig) => ({
 }));
 vi.mock("./Deliverable.jsx", () => ({ default: ({ dcode }) => <div aria-label="交付件工作台">{dcode}</div> }));
 const { BackPage, VerifyPage, ReportPage, OnsiteRunPage, parseSample, backSegments } = await import("./StepPages2.jsx");
-const { AnalysisPage } = await import("./ProjectPages.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -122,14 +121,6 @@ test("报告：本项目没有差距分析报告时给空态，不出页签", as
   const c = await render(<ReportPage code="BANK-A" />, "/project/BANK-A/n3-report");
   expect(c.textContent).toContain("本项目没有这份报告");
   expect(c.querySelector('[role="tab"]')).toBeNull();
-});
-
-test("事实页不再放访谈后待确认与差距判定，改为链到 回收 与 报告", async () => {
-  stub.project = async () => PROJECT;
-  const c = await render(<AnalysisPage code="BANK-A" />, "/project/BANK-A/n3-facts");
-  const hrefs = [...c.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toContain("/project/BANK-A/n2-back?tab=follow");
-  expect(hrefs).toContain("/project/BANK-A/n3-report?tab=judge");
 });
 
 test("单 1232 验证：标题拆出控制点、样本编号、初判；不符合计数；以“抽样”开头的资料原件计原文留存并提示", async () => {

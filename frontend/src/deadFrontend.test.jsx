@@ -53,3 +53,16 @@ test("去老代码⑥第二批（issue 924）：四期需求页已删，启动�
     expect(readFileSync(here(f), "utf8"), f).not.toMatch(/\/requirements`|n1-meet#stage-/);
   }
 });
+
+test("去老代码⑥第四批（issue 924）：四期输入页、分析页已由访谈准备（issue 1179）、事实清单工作台（issue 1180）替换，老页与分层样式已删", async () => {
+  const pages = await import("./pages/ProjectPages.jsx");
+  for (const k of ["InputPage", "AnalysisPage", "inputStages"]) expect(pages[k], k).toBeUndefined();
+  const view = await import("./cockpit/view.js");
+  expect(view.inputCounts).toBeUndefined();
+  expect(readFileSync(here("./cockpit/view.js"), "utf8")).not.toContain("#stage-prep");   // 自评包催办落到 准备 › 问卷对齐
+  const app = readFileSync(here("./App.jsx"), "utf8");
+  expect(app).toMatch(/"n2-prep": Prep,/);
+  expect(app).toMatch(/"n3-facts": Facts,/);
+  const css = readFileSync(here("./theme.css"), "utf8");
+  for (const sel of [".in-flow", ".in-stage"]) expect(css, sel).not.toContain(sel);
+});

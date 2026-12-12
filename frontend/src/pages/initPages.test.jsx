@@ -18,7 +18,6 @@ const { ApiError } = await import("../api.js");
 const { LOADING_TEXT } = await import("../components/common.jsx");
 const { ContractPage, TeamPage, PrecheckPage, SIGN_CHAIN, DUTY } = await import("./InitPages.jsx");
 const { default: Overview } = await import("./Overview.jsx");
-const { InputPage } = await import("./ProjectPages.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -187,19 +186,6 @@ test("立项 › 预检：请求中用公共加载提示", async () => {
   const c = await render(<PrecheckPage code="BANK-A" />);
   expect(c.textContent).toContain(`知识预检${LOADING_TEXT}`);
   expect(c.textContent).not.toContain("读取知识预检…");
-});
-
-test("现场访谈 › 准备 第 1 层只看合同摘要，维护链到 立项 › 合同", async () => {
-  stub.project = async () => PROJECT;
-  stub.evidences = async () => [];
-  stub.surveyPacks = async () => [];
-  stub.selfevalPacks = async () => [];
-  stub.d2Pack = async () => ({ error: "未发布" });
-  stub.intake = async () => ({ intake: true, card: null, fields: [], gate1: { missing: [] } });
-  const c = await render(<InputPage code="BANK-A" />, "/project/BANK-A/n2-prep");
-  const st = c.querySelector('section[aria-label="第 1 层 · 合同"]');
-  expect(st.querySelector('a[href="/project/BANK-A/p0-contract"]')).toBeTruthy();
-  expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
 });
 
 test("立项 › 合同 › 范围基线：关口 1 未齐是草案，逐条显示要点状态；地址 ?tab=base 直达", async () => {
