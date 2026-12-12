@@ -127,7 +127,7 @@ NAMES: dict[str, str] = {
     "kb.archive": "归档条目", "kb.archive_restore": "恢复归档条目", "kb.pool_link": "待挂载池挂载",
     "kb.pool_expire": "待挂载池满 60 天降为普通参考",
     "kb.review_date_rebase": "复审日期重排", "b51.revision_monthly": "知识修订月报",
-    "kb.ref_check": "依据核对", "kb.reg_lifecycle": "法规生命周期", "kb.retire": "下线条目", "kb.review": "审核条目",
+    "kb.ref_check": "依据核对", "kb.reg_lifecycle": "法规生命周期", "kb.retire": "下线条目", "kb.review": "审核条目", "kb.review.remind": "待审版本超期提醒",
     "kb.review_backfill": "补记审核", "kb.ref_backfill": "批量补文号",
     "kb.rule_calibration": "规则校准", "kb.rule_change": "规则变更审批",
     "kb.sample": "抽检", "kb.sample_agent": "依据原文 Agent 抽检",
