@@ -20,7 +20,7 @@ import ChangeRegister from "../components/ChangeRegister.jsx";
 import ScopeAsks from "../components/ScopeAsks.jsx";
 import DepthChange from "../components/DepthChange.jsx";
 import { MaterialLedger } from "../components/DocsBoard.jsx";
-import { AdjustPlan, ClientSide, Mandays, SignActions } from "../components/PlanMandays.jsx";
+import { AdjustPlan, ClientSide, SignActions } from "../components/PlanMandays.jsx";
 import { agentDown, currentExc, custDiff, custPending, DOC_TABS, docTab, MANAGE_TABS, manageTab, PLAN_TABS, planTab, SETTING_TABS, settingTab } from "../delivery.js";
 import { head, OutputPage, useProject } from "./ProjectPages.jsx";
 
@@ -139,7 +139,6 @@ export function DeliveryManagePage({ code }) {
               <AdjustPlan code={code} edit={can(p, "manage")} onSaved={() => setPlanKey((n) => n + 1)} />
               <Tabs label="计划与人日页签" items={PLAN_TABS} on={pn} to={(k) => `${base(code)}/plan?pn=${k}`} />
               {pn === "gantt" && <PmLine key={planKey} code={code} part="plan" />}
-              {pn === "md" && <Mandays code={code} />}
               {pn === "cust" && <ClientSide code={code} />}
             </>
           )}

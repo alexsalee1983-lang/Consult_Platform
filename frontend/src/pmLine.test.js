@@ -1,7 +1,7 @@
 // 六期 A122：关口预测时间线与催收分组
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chaseGroups, timeline, tone } from "./pmLine.js";
+import { chaseGroups, gantt, ganttTone, timeline, tone } from "./pmLine.js";
 
 const plan = {
   start: "2027-01-04", today: "2027-01-06",
@@ -27,6 +27,19 @@ test("时间线按日期线性铺开，未排期的里程碑不画，顺延的�
   assert.ok(t.today >= 20 && t.today < t.points[0].planned);
   assert.equal(Math.max(...t.points.map((p) => p.predicted)), 620);
   assert.ok(t.ticks.length >= 2);
+});
+
+test("issue 1333 甘特：按周（W1 起）排开，各节点从上一节点预测结束到本节点预测结束，最少占一周", () => {
+  const g = gantt({ ...plan, blackouts: [{ from: "2027-01-25", to: "2027-01-31" }] });
+  assert.equal(g.weeks, 6);                                      // 01-04 → 02-14 共 6 周
+  assert.deepEqual(g.rows.map((r) => [r.stage, r.from, r.span]), [["启动", 0, 2], ["调研", 2, 4]]);
+  assert.deepEqual(g.blackouts.map((b) => [b.from, b.span, b.label]), [[3, 1, "01-25～01-31"]]);
+  assert.equal(g.today, 0);
+  assert.deepEqual(gantt({ milestones: [] }).rows, []);
+});
+
+test("issue 1333 甘特配色：完成绿、进行中青、落后红、未开始灰", () => {
+  assert.deepEqual(["done", "current", "late", "upcoming"].map((s) => ganttTone({ status: s })), ["ok", "cyan", "crim", "ln2"]);
 });
 
 test("没有排期时返回空时间线", () => {

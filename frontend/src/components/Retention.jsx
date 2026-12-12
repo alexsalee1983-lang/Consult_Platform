@@ -5,7 +5,7 @@ import { ExportButton } from "../pages/Deletions.jsx";
 import { hasRole, useAuth } from "../auth.jsx";
 import { localDay as today } from "../localDate.js";   // YYYY-MM-DD（本地日期，六期 A151 与客户确认同口径）
 
-// 项目驾驶舱里的“验收与保留期”：成员都能看；项目经理登记或更正验收日和保留期
+// 收尾 › 处置页签里的“保留期与删除”（issue 1334：不再用页级标题“验收与保留期”与页头并列）：成员都能看；项目经理登记或更正验收日和保留期
 export default function Retention({ p, onChange }) {
   const { user } = useAuth();
   const [isManager, setIsManager] = useState(false);
@@ -68,8 +68,8 @@ export default function Retention({ p, onChange }) {
     : "请提前导出客户需要的交付件（含已签署版本），并把可复用的做法去标识后经投料箱回流。";
 
   return (
-    <section className="pnl pad" aria-label="验收与保留期">
-      <div className="sb"><h2 className="h2">验收与保留期</h2><span className={`chip ${st.cls}`}>{st.label}</span></div>
+    <section className="pnl pad" aria-label="保留期与删除">
+      <div className="sb"><b>保留期与删除</b><span className={`chip ${st.cls}`}>{st.label}</span></div>
       {p.accepted_on ? (
         <div className="sub col g4">
           <span>验收日 {p.accepted_on} · 保留 {p.retention_months} 个月</span>

@@ -25,6 +25,9 @@ from . import agenda, contract_checks, meetings
 from .quality import qualification_hits
 
 BASELINE, TIER_RULE = "产品基线", "档位规则"
+# issue 1335（54-v4 m1“在哪确认”）：需客户内部请示 / 协调的项默认会后确认（进离线确认表），其余会上当场确认
+AFTER = {"exec_audience": "需客户内部请示", "decision": "需客户内部请示", "interviewees": "需客户内部协调",
+         "line_contacts": "需客户内部协调", "signer": "需客户签字人确认"}
 LEGAL_PENDING = "待法务"
 ITEMS: tuple[tuple[str, str, str, str], ...] = (
     ("ppt", "启动会 PPT", "pptx", "按 A53 模板 14 页，含“请您确认”页；议程含授权书说明与签署安排"),
@@ -75,7 +78,8 @@ def confirm_list(db: Session, project: Project) -> list[dict]:
         if not value and tier and s.key in ("transfer", "take_away"):
             value, source = tier[0 if s.key == "transfer" else 1], TIER_RULE
         out.append({"category": s.category, "category_name": meetings.CATEGORIES[s.category], "key": s.key,
-                    "label": s.label, "suggested": value, "source": source})
+                    "label": s.label, "suggested": value, "source": source,
+                    "where": "after" if s.key in AFTER else "on", "why": AFTER.get(s.key, "")})
     return out
 
 

@@ -1,4 +1,5 @@
-// 六期 #1230：收尾四页签（验收 → 复盘 → 归档 → 处置）对齐 54-v4；复盘人日累积线 + 回访雷达；归档包内容；
+// 六期 #1230：收尾四页签（验收 → 复盘 → 归档 → 处置）对齐 54-v4；issue 1334 按底稿：页头一层标题、验收对照表、
+// 复盘 ① 计划 vs 实际 + ③ 回访逐项评分、处置清单表；归档包内容；
 // 处置取数失败提示；“演示：已就绪”开关（54-v4 自检 P02：验收→复盘→归档→处置可走通）。接口打桩，只用虚拟客户。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -12,7 +13,8 @@ vi.mock("../api.js", async (orig) => ({
 }));
 vi.mock("../auth.jsx", async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { username: "pm1" } }) }));
 const { default: Closeout, CLOSE_TABS, closeTab } = await import("./Closeout.jsx");
-const { mandayLines, mandayConclusion, revisitConclusion } = await import("./CloseRetro.jsx");
+const { planActual } = await import("./CloseRetro.jsx");
+const { disposalStatus } = await import("./Disposal.jsx");
 const { demoView } = await import("./ClosingDeletion.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,7 +31,9 @@ const QS = [["pro", "专业度"], ["usable", "交付件能直接用"], ["comm", 
 const RV = { questions: QS, points: [{ key: "training", text: "希望增加宣贯或培训" }], record: null, can_edit: true };
 const LIST = { sign_proofs: [], acceptance_proof_missing: true, unsigned: [], open_cards: [], stale_sections: [],
   open_customizations: [], contract: null, retro: null, ready: false, terminated_on: null, terminate_kind: "", paused_on: null,
-  retro_summary: { mandays: { base: 96, changes: 6, weeks: 12, actual: null } }, revisit: RV,
+  retro_summary: { mandays: { base: 96, changes: 6, weeks: 12, actual: null },
+    cycle: { actual_days: 70, planned_days: 63, delta_days: 7, end_source: "closed", plan_source: "立项" },
+    edit_rate: { rate: 0.28, chapters: 12, deliverables: [] }, change_orders: { total: 2, effective: 1 } }, revisit: RV,
   archive: { deliverables_signed: 7, deliverables_total: 8, sign_proofs: 5, exports: 41 } };
 const btn = (c, text) => [...c.querySelectorAll("button")].find((b) => b.textContent.startsWith(text));
 function setup(tab, list = LIST) {
@@ -55,11 +59,35 @@ test("issue 1230 验收页签只显示验收，页签导航四项带链接", asy
   expect(c.textContent).toContain("要点卡里还没有验收标准");
 });
 
-test("issue 1230 复盘页签：人日累积线 + 回访空态，登记回访只传评分与固定要点", async () => {
+test("issue 1334 验收页签：页头只一层标题“验收对照”，合同要求出表，按钮“导出验收单”", async () => {
+  stub.tickAcceptance = vi.fn(async () => ({}));
+  const items = [{ key: "a1", text: "差距分析报告", checked: true }, { key: "a2", text: "制度包不少于 8 份", checked: false }];
+  const c = await setup("accept", { ...LIST, acceptance_items: items, acceptance_unchecked: 1 });
+  expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["验收对照"]);
+  expect(c.querySelectorAll("h3")).toHaveLength(0);
+  expect(c.textContent).not.toContain("结项清单");
+  const t = c.querySelector('table[aria-label="验收对照表"]');
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["合同要求", "客户确认"]);
+  expect(t.querySelectorAll("tbody tr")).toHaveLength(2);
+  expect(btn(c, "导出验收单")).toBeTruthy();
+  await act(async () => c.querySelector('input[aria-label="确认：制度包不少于 8 份"]').click());
+  expect(stub.tickAcceptance).toHaveBeenCalledWith("BANK-A", "a2", true);
+});
+
+test("issue 1334 整页模式（异常处理）仍是“结项清单”分节", async () => {
+  const c = await setup(undefined);
+  expect(c.querySelector("h2").textContent).toBe("结项清单");
+  expect([...c.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["验收对照", "复盘与沉淀", "归档", "数据处置"]);
+});
+
+test("issue 1334 复盘页签：① 计划 vs 实际数字卡（不画累积线）+ 回访空态，登记回访只传评分与固定要点", async () => {
   stub.revisit = vi.fn(async () => ({}));
   const c = await setup("retro");
-  expect(c.querySelector('svg[aria-label="人日累积线"]')).not.toBeNull();
-  expect(c.textContent).toContain("合同 + 变更 102 人日");
+  expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["复盘与沉淀"]);
+  expect(c.querySelector("svg")).toBeNull();
+  const pa = c.querySelector('[aria-label="计划 vs 实际"]').textContent;
+  expect(pa).toContain("— / 96");
+  expect(pa).toContain("70 / 63");
   expect(c.textContent).toContain("还没有回访");
   const sel = c.querySelector('select[aria-label="交付件能直接用"]');
   await act(async () => { sel.value = "4"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -69,11 +97,11 @@ test("issue 1230 复盘页签：人日累积线 + 回访空态，登记回访只
     { scores: { pro: 5, usable: 4, comm: 5, burden: 5 }, recommend: true, points: ["training"] });
 });
 
-test("issue 1230 复盘页签：有回访记录出雷达和一句结论；成员不能登记", async () => {
+test("issue 1334 复盘页签：有回访记录逐项列评分；成员不能登记", async () => {
   const rec = { scores: { pro: 5, usable: 4, comm: 4, burden: 4 }, recommend: true, points: ["training"], radar: [100, 80, 80, 80, 100] };
   const c = await setup("retro", { ...LIST, revisit: { ...RV, record: rec, can_edit: false } });
-  expect(c.querySelector('svg[aria-label="客户回访雷达"]')).not.toBeNull();
-  expect(c.textContent).toContain("专业度、愿推荐满分");
+  const li = [...c.querySelectorAll('[aria-label="回访评分"] li')].map((x) => x.textContent);
+  expect(li).toEqual(["专业度5", "交付件能直接用4", "响应与沟通4", "对日常工作的打扰4", "是否愿意推荐是"]);
   expect(c.textContent).toContain("希望增加宣贯或培训");
   expect(c.querySelector('[aria-label="登记客户回访"]')).toBeNull();
 });
@@ -85,7 +113,8 @@ test("issue 1230 归档页签按 54 列出归档包内容与不含项", async ()
   expect(t).toContain("签字页 5 份（确认单、授权书、验收单等");   // issue 910 走查：按 54-v4 归档清单文案
   expect(t).toContain("外发登记 41 条");
   expect(c.textContent).toContain("不含：访谈纪要、客户原始资料、内部记录");
-  expect([...c.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["归档"]);
+  expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["交付归档包"]);
+  expect(c.querySelectorAll("h3")).toHaveLength(0);
 });
 
 test("issue 1230 归档页签：没有交付件时空态", async () => {
@@ -94,11 +123,39 @@ test("issue 1230 归档页签：没有交付件时空态", async () => {
 });
 
 test("issue 1230 处置页签保留资料删除；收尾顺序取数失败有提示和重试", async () => {
+  stub.disposal = vi.fn(async () => { throw new Error("500"); });
   stub.closingDeletion = vi.fn(async () => { throw new Error("500"); });
   const c = await setup("dispose");
   expect(c.textContent).toContain("数据处置");
   expect(c.textContent).toContain("这部分没取到");
   expect(btn(c, "重试")).toBeTruthy();
+});
+
+const INV = { items: [
+  { key: "documents", name: "客户资料原件与解析结果", count: 146, method: "delete", method_name: "删除（…）" },
+  { key: "signed_deliverables", name: "已签字交付件", count: 23, method: "archive", method_name: "按合同归档（…）" },
+  { key: "audit", name: "审计日志", count: 90, method: "retain", method_name: "保留（…）" }],
+  confirmed: null, retention: { deletion_due_on: "2027-03-26" }, deletion: null, archived: false };
+
+test("issue 1334 处置页签：处置清单表四列，确认清单须勾声明 + 输代号，按钮“生成数据处置确认书”", async () => {
+  stub.disposal = vi.fn(async () => INV);
+  stub.disposalConfirm = vi.fn(async () => ({}));
+  const c = await setup("dispose");
+  expect([...c.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["数据处置"]);
+  const t = c.querySelector('table[aria-label="处置清单表"]');
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["客户资料", "数量", "处置方式", "状态"]);
+  expect([...t.querySelectorAll("tbody tr")][0].textContent).toBe("客户资料原件与解析结果146删除03-26 到期");
+  expect(btn(c, "生成数据处置确认书")).toBeTruthy();
+  await act(async () => btn(c, "确认处置清单").click());
+  expect(btn(c, "确认").disabled).toBe(true);
+  const code = c.querySelector('input[aria-label="项目代号"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(code, "BANK-A");
+    code.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => c.querySelector('input[aria-label="确认声明"]').click());
+  await act(async () => btn(c, "确认").click());
+  expect(stub.disposalConfirm).toHaveBeenCalledWith("BANK-A", "BANK-A");
 });
 
 test("issue 1230 演示：已就绪 开关可走通 验收→复盘→归档→处置（不调删除接口）", async () => {
@@ -116,12 +173,12 @@ test("issue 1230 演示：已就绪 开关可走通 验收→复盘→归档→�
   expect(stub.startClosingDeletion).not.toHaveBeenCalled();
 });
 
-test("issue 1230 纯函数：人日线、结论、回访结论、演示状态", () => {
-  expect(mandayLines({ base: 0 })).toBeNull();
-  const l = mandayLines({ base: 96, changes: 6, weeks: 12, actual: [0, 50, 102] });
-  expect(l.top).toBe(102);
-  expect(l.actual.split(" ")).toHaveLength(3);
-  expect(mandayConclusion({ base: 96, changes: 6, weeks: 12, actual: [0, 50, 102] })).toContain("实际 102 人日，超计划 6%");
-  expect(revisitConclusion({ radar: [100, 80, 60, 80, 0], points: [] })).toContain("“响应沟通”3 分");
+test("issue 1334 纯函数：计划 vs 实际卡、处置状态、演示状态", () => {
+  expect(planActual(null)).toEqual([]);
+  const [md] = planActual({ mandays: { base: 96, changes: 6, weeks: 12, actual: [0, 50, 102] } });
+  expect(md).toEqual({ cap: "人日", num: "102 / 96", sub: "超 6%：已生效变更 +6" });
+  expect(disposalStatus(INV.items[2], INV)).toEqual(["保留", "c-n"]);
+  expect(disposalStatus(INV.items[1], { ...INV, archived: true })[0]).toBe("已归档");
+  expect(disposalStatus(INV.items[0], { ...INV, retention: {} })[0]).toBe("验收后起算");
   expect(demoView(4).chips.map((x) => x.done)).toEqual([true, true, true, false]);
 });
