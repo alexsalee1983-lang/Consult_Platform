@@ -142,3 +142,21 @@ test("还没有方向时请 Agent 出题；取数失败给重试", async () => {
   const c2 = await render(<DirectionBar code="BANK-A" />);
   expect(c2.textContent).toContain("重试");
 });
+
+test("单 1232 客户自定义方案（54-v4 MD.custom）：说明“候选只是起点”，写方案后作为第 N+1 个选项加入并选定", async () => {
+  stub.tradeoffs = async () => VIEW;
+  const sent = [];
+  stub.tradeoffChoose = async (code, id, body) => { sent.push([id, body]); return {}; };
+  const c = await render(<DirectionBar code="BANK-A" />);
+  await act(async () => c.querySelector('[aria-label="方向 2 分级与访问控制联动"]').click());
+  const dlg = c.querySelector("dialog");
+  await act(async () => btn(dlg, "自定义").click());
+  const box = dlg.querySelector('[aria-label="客户自定义方案"]');
+  expect(box.textContent).toContain("候选只是起点");
+  expect(box.textContent).toContain("超出合同范围的走“记为变更”");
+  const add = btn(box, "作为第 4 个选项加入");
+  expect(add.disabled).toBe(true);
+  await type(box.querySelector('textarea[aria-label="自定义方案"]'), "集中管控，两家分行保留本地审批，过渡期 6 个月");
+  await act(async () => btn(box, "作为第 4 个选项加入").click());
+  expect(sent).toEqual([[12, { choice: "", reason: "集中管控，两家分行保留本地审批，过渡期 6 个月", change: false }]]);
+});

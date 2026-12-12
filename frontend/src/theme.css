@@ -473,6 +473,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .wrap { flex-wrap: wrap; }
 .mw0 { min-width: 0; }
 .f1 { flex: 1; }
+.jcc { justify-content: center; } .ais { align-items: stretch; } .tx-amber { color: var(--amber); } .tx-ok { color: var(--ok); }
 .pre { white-space: pre-wrap; }
 .g4 { gap: 4px; } .g6 { gap: 6px; } .g8 { gap: 8px; } .g10 { gap: 10px; } .g12 { gap: 12px; } .g14 { gap: 14px; }
 .mt6 { margin-top: 6px; } .mt8 { margin-top: 8px; } .mt10 { margin-top: 10px; } .mt12 { margin-top: 12px; } .mb8 { margin-bottom: 8px; } .mb12 { margin-bottom: 12px; } .ml6 { margin-left: 6px; }
@@ -596,3 +597,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .isl { display: flex; gap: 6px; align-items: flex-start; font-size: var(--fs-5); color: var(--tx); margin: 4px 0; line-height: 1.5; text-decoration: none; }
 .isl:hover { color: var(--cyan); } .isl .l { margin-top: 4px; }
 .pjr { border-left: 1px solid var(--ln); padding-left: 14px; }
+
+/* 单 1250（54-v4 PORT）：项目总览组合视图卡 */
+.pf-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 10px; }
+.pf-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; color: inherit; text-decoration: none; }
+.pf-card[aria-disabled="true"] { opacity: .6; }
+.pf-card-b { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; }

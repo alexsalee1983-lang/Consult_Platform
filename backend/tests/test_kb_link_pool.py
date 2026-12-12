@@ -121,6 +121,23 @@ def test_accept_writes_catalog_only_after_approval_and_links_items():
                        .order_by(AuditLog.id.desc())).first()
         assert a.result == "accept" and "交接班" not in a.detail and "告警" not in a.detail   # 审计不记原文
     assert _card(x) is None
+    # #1238：知识管理员核对编号与措辞，作者不能自审；核对后不再待核对
+    with SessionLocal() as db:
+        assert r["checkpoint"] in {y["checkpoint"] for y in link_pool.checks(db)}
+        try:
+            link_pool.check(db, u, r["checkpoint"], True)
+            raise AssertionError("作者不能自审")
+        except link_pool.PoolError as e:
+            assert e.status == 403
+    c2 = logged_in_client(app, create_user(("knowledge_admin",)))
+    try:
+        assert c2.post(f"/api/kb/health/link-pool/checks/{r['checkpoint']}", json={"ok": False}).status_code == 200
+        assert c2.post(f"/api/kb/health/link-pool/checks/{r['checkpoint']}", json={"ok": True}).status_code == 404
+    finally:
+        c2.__exit__(None, None, None)
+    with SessionLocal() as db:
+        assert db.scalar(select(KbControlCheckpoint.status).where(KbControlCheckpoint.code == r["checkpoint"])) == "returned"
+        assert r["checkpoint"] not in {y["checkpoint"] for y in link_pool.checks(db)}
 
 
 def test_dismiss_keeps_items_in_pool_without_new_card():

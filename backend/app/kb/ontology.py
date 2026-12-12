@@ -78,7 +78,8 @@ def _build(domains_doc: Mapping[str, Any], catalog: Mapping[str, Any], problems:
     controls: dict[str, Control] = {}
     for c in catalog.get("controls") or []:
         cid, product = str(c.get("id", "")), str(c.get("product", ""))
-        key = overrides.get(cid) or (defaults.get(product) or {}).get(str(c.get("domain", "")), "")
+        by_domain = defaults.get(product) or {}       # "*"：该产品不论原域都挂这一域（GEN 共性项挂 GOV，#1240）
+        key = overrides.get(cid) or by_domain.get(str(c.get("domain", ""))) or by_domain.get("*", "")
         if key not in keys:
             problems.append(f"{cid} 没有可用的统一主域（产品 {product} 原域 {c.get('domain')!r}）")
         sec = tuple(s for s in secondary.get(cid) or [] if s != key)

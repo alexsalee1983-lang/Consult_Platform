@@ -48,6 +48,9 @@ def import_entry(db: Session, user: User, e: Entry, submit: bool = False, ai_bas
     elif e.content.source_type != "public":
         r.action, r.message = "error", "批量导入只收公开资料；其他来源请走投料箱并通过去标识"
         return r
+    if e.meta.translation_of:       # #1305：编号入库才分配，译文文件可写原文的 key，这里换成原文编号
+        e.meta.translation_of = db.scalar(select(KbItem.doc_id).where(
+            KbItem.import_key == e.meta.translation_of)) or e.meta.translation_of
     item = db.scalar(select(KbItem).where(KbItem.import_key == e.key))
     if item is None:
         v = rv.new_item(db, user, e.meta, e.content, ai_baseline=ai_baseline)

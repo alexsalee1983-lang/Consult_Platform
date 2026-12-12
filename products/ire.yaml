@@ -167,7 +167,7 @@ chain:
 - key: design
   number: 5
   name: 整改设计
-  agent: solution-designer
+  agent: solution-policy-designer
   inputs:
   - run:gap
   - D3
@@ -177,7 +177,7 @@ chain:
 - key: policy
   number: 6
   name: 应急预案与剧本起草
-  agent: policy-drafter
+  agent: solution-policy-designer
   inputs:
   - run:design
   - D3

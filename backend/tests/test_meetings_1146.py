@@ -9,7 +9,7 @@ from app.project import meetings as mt
 
 from .conftest import create_user, logged_in_client
 from .test_deliverables import _new_project
-from .test_meetings_a103 import _mark, _mark_rest
+from .test_meetings_a103 import _events, _mark, _mark_rest
 
 
 @pytest.fixture()
@@ -45,7 +45,7 @@ def test_closing_extra_request_becomes_change_order_with_closing_source(proj):
     assert pm.post(f"/api/projects/{code}/meetings/{m['id']}/confirm").status_code == 200
     orders = member.get(f"/api/projects/{code}/change-orders").json()["items"]
     assert [(o["request"], o["source"]) for o in orders] == [("希望增加一次制度宣贯", "结项汇报回流")]
-    issues = member.get(f"/api/projects/{code}/meeting-events", params={"target": "issues"}).json()["items"]
+    issues = _events(code, "issues")
     assert [e["key"] for e in issues] == ["next_steps"]
 
 

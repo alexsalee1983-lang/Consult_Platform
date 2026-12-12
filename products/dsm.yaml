@@ -156,7 +156,7 @@ chain:
 - key: design
   number: 5
   name: 分类分级与保护设计
-  agent: solution-designer
+  agent: solution-policy-designer
   inputs:
   - run:gap
   - D3
@@ -166,7 +166,7 @@ chain:
 - key: policy
   number: 6
   name: 制度文件起草
-  agent: policy-drafter
+  agent: solution-policy-designer
   inputs:
   - run:design
   - D3

@@ -24,7 +24,7 @@ import re
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import delete, select
+from sqlalchemy import Select, delete, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
@@ -33,7 +33,7 @@ from ..core.db import SessionLocal, utcnow
 from ..core.permissions import membership
 from ..models import Meeting, MeetingEvent, MeetingItem, Project, User
 from ..services import gateway, guard, jobs, storage
-from . import contract_checks, evidence, loops, requirements
+from . import bulk, contract_checks, evidence, loops, requirements
 
 
 @dataclass(frozen=True)
@@ -412,14 +412,17 @@ def confirm(db: Session, user: User, project: Project, m: Meeting) -> Meeting:
 # ---- 刷新事件（消费方读） ----
 
 def events(db: Session, project: Project, target: str = "") -> list[dict]:
-    q = (select(MeetingEvent, MeetingItem).join(MeetingItem, MeetingItem.id == MeetingEvent.item_id)
-         .where(MeetingEvent.project_id == project.id).order_by(MeetingEvent.id))
-    if target:
-        q = q.where(MeetingEvent.target == target)
+    def q(ids: list[int]) -> Select:
+        return (select(MeetingEvent, MeetingItem).join(MeetingItem, MeetingItem.id == MeetingEvent.item_id)
+                .where(MeetingEvent.project_id.in_(ids)).order_by(MeetingEvent.id))
+    got = bulk.rows(db, "meeting_events", project.id, lambda ids: bulk.group(db.execute(q(ids)).all(),
+                                                                             lambda r: r[0].project_id))
+    pairs = got if got is not None else db.execute(q([project.id]).where(MeetingEvent.target == target) if target
+                                                   else q([project.id])).all()
     return [{"id": e.id, "meeting_id": e.meeting_id, "target": e.target, "target_name": TARGET_NAMES.get(e.target, ""),
              "status": e.status, "category": i.category, "key": i.key, "label": i.label, "result": i.result,
              "value": _final(i), "created_at": e.created_at.isoformat() if e.created_at else None}
-            for e, i in db.execute(q)]
+            for e, i in pairs if not target or e.target == target]
 
 
 def delete_for_project(db: Session, project_id: int) -> int:

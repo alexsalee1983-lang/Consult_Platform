@@ -21,7 +21,7 @@ KIND_LEVELS: dict[str, int] = {"法律": 1, "行政法规": 1, "监管通报": 1
 
 _STANDARD_CODE = re.compile(
     r"^\s*(GB(/[TZ])?|[A-Z]{2}/[TZ]|ISO(/IEC)?|IEC|NIST\s*SP|ITU-T|T/[A-Z]+)\s*[\d.\-—]", re.I)
-_REFERENCE = re.compile(r"白皮书|报告|蓝皮书|厂商|产品手册|最佳实践|案例集")
+_REFERENCE = re.compile(r"白皮书|报告|蓝皮书|厂商|产品手册|最佳实践|案例集|征求意见")   # 征求意见稿只作参考（#1288）
 _LAW = re.compile(r"(法|条例|办法|规定|决定|细则|通知|通报|意见|指引|令|公告)$")
 _NOT_LAW = re.compile(r"方法$|做法$|算法$")
 

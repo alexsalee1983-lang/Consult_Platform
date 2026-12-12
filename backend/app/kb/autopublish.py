@@ -168,11 +168,11 @@ def renamed_from(db: Session, d: sources.Doc, entries: list) -> str:
     return ""
 
 
-def _auto_publish(db: Session, user: User, v: KbVersion) -> None:
+def _auto_publish(db: Session, user: User, v: KbVersion, comment: str = "") -> None:
     if v.status == "draft":
         v.status, v.submitted_by, v.submitted_at = "in_review", user.username, utcnow()
     db.add(KbReview(version_id=v.id, reviewer=PLATFORM, review_role=PLATFORM, decision="approve",
-                    comment="平台核验：" + "、".join(sources.VERIFY_RULES.values())))
+                    comment=comment or "平台核验：" + "、".join(sources.VERIFY_RULES.values())))
     v.auto_review = PLATFORM
     db.commit()
     shadow = candidate.enabled()
@@ -227,24 +227,30 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path) -> PublishReport
                 if v.status == "draft":
                     rv.submit(db, user, v)
                 out.manual += 1
-    pick: list[KbVersion] = []
-    for group, is_partial in ((published, False), (partial, True)):
-        n = batch_sample_count(len(group), is_partial)
-        if n:
-            pick += secrets.SystemRandom().sample(group, n)
-    if pick:
-        for v in pick:
-            v.sample_state = "pending"
-        db.commit()
-        report.sampled = [v.item.doc_id for v in pick]
-        from . import agent_sample            # 六期 #1173：开启时依据原文的抽检交知识审核 Agent（拿不准转人工）
-
-        agent_sample.enqueue(db, user.username, [v.id for v in pick])
+    report.sampled = sample_batch(db, user.username, published, partial)
     published += partial
     audit.record(db, actor=user.username, action="kb.source_publish", result="allowed", docs=len(report.docs),
                  published=len(published), manual=sum(d.manual for d in report.docs), sampled=len(report.sampled),
                  suspended=bool(report.suspended))
     return report
+
+
+def sample_batch(db: Session, actor: str, published: list[KbVersion], partial: list[KbVersion] | None = None) -> list[str]:
+    """一批自动发布的版本按抽样量抽检（sample_state=pending），返回抽中的 doc_id。"""
+    pick: list[KbVersion] = []
+    for group, is_partial in ((published, False), (partial or [], True)):
+        n = batch_sample_count(len(group), is_partial)
+        if n:
+            pick += secrets.SystemRandom().sample(group, n)
+    if not pick:
+        return []
+    for v in pick:
+        v.sample_state = "pending"
+    db.commit()
+    from . import agent_sample            # 六期 #1173：开启时依据原文的抽检交知识审核 Agent（拿不准转人工）
+
+    agent_sample.enqueue(db, actor, [v.id for v in pick])
+    return [v.item.doc_id for v in pick]
 
 
 @dataclass
