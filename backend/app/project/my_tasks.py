@@ -747,7 +747,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             if sp.created_by != me and not (sp.remind_stage == 3 and sp.project_id in managed):
                 continue
             code = codes[sp.project_id]
-            tasks.append(Task(kind="selfeval", ref_id=sp.id, project_code=code, link=f"/project/{code}/input#stage-prep",
+            tasks.append(Task(kind="selfeval", ref_id=sp.id, project_code=code, link=f"/project/{code}/n2-prep?tab=survey",
                               title=f"客户自评包 {sp.code}（{sp.respondent_role}）{STAGE_TEXT[sp.remind_stage]}",
                               impact=2.0 if sp.remind_stage == 3 else 1.0, created_ts=_ts(sp.created_at),
                               due=sp.due_date, urgent=sp.remind_stage == 3, late=sp.remind_stage == 3,

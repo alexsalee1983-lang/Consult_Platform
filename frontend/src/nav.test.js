@@ -89,6 +89,11 @@ test("A124 图标一图一义：全部角色合起来，入口图标两两不重
   put(ACCOUNT_ICON, "账户区");
 });
 
+test("六期走查 知识运营直达来源与采集，不经 /system（兼任负责人时不会被带去指标看板）", () => {
+  const items = navGroups(u("project_lead", "knowledge_admin"), 0).flatMap((g) => g.items);
+  assert.equal(items.find((it) => it.label === "知识运营").to, "/kb/sources");
+});
+
 // #1198（#1194 中-4、低-5）：质量事件带未关闭数角标（总成 v2 表“质量事件（带未关闭数）”）；系统块第二个及以后页签左栏仍高亮
 test("1198 质量事件未关闭数角标", () => {
   const sys = (n) => navGroups(u("consultant", "project_lead"), null, n).find((g) => g.key === "sys").items;

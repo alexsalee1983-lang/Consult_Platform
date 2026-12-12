@@ -46,7 +46,7 @@ export function cockpitTodos({ pano, cust, desk, orders, revs, tasks, code, base
 // 任务箱条目落到哪个环节：确认卡在分析办、客户自评包催办在输入办、待签署在输出办；其余（交付链延迟、删除申请、知识侧）不上四页
 const BOX = {
   confirmation: (t) => ({ id: `card:${t.ref_id}`, seg: "analysis", type: "card", card_type: "确认卡", lane: "consultant", target: `drawer:card:${t.ref_id}` }),
-  selfeval: (t, base) => ({ id: `selfeval:${t.ref_id}`, seg: "input", type: "selfeval", card_type: "自评包催办", lane: "consultant", target: `${base}/n2-prep#stage-prep` }),
+  selfeval: (t, base) => ({ id: `selfeval:${t.ref_id}`, seg: "input", type: "selfeval", card_type: "自评包催办", lane: "consultant", target: `${base}/n2-prep?tab=survey` }),
   deliverable_review: (t) => ({ id: `sign:${t.title.split(" ")[0]}`, seg: "output", type: "signoff", card_type: "待签署", lane: "manager", target: t.link }),
 };
 
@@ -80,11 +80,6 @@ export function groupSign(todos, gates) {
 
 // 状态一行（五期 A75）：四类计数 待确认 / 已确认 / 需更新 / 已冻结；各页把自己的对象归到这四类
 export const STATES = [["pend", "待确认", "c-a"], ["ok", "已确认", "c-g"], ["upd", "需更新", "c-r"], ["fz", "已冻结", "c-g"]];
-
-export function inputCounts(stages, gate) {
-  const all = [...stages, ...(gate ? [gate] : [])];
-  return { pend: all.filter((s) => s.st === "doing").length, ok: all.filter((s) => s.st === "done").length, upd: 0, fz: 0 };
-}
 
 export function deskCounts(v) {
   return { pend: (v?.open || 0) + (v?.other?.length || 0), ok: v?.history?.length || 0, upd: 0,
