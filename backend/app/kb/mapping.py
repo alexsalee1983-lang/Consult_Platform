@@ -70,7 +70,8 @@ def _cells(line: str) -> list[str]:
 
 
 _CLAUSE_WRAP = re.compile(r"^第\s*(.+?)\s*[条款]$")
-_CONTROL_RE = re.compile(r"^(?:[A-Za-z]{1,3}\.?)?\d+(?:\.\d+)*[a-z]?$")
+# 条款号：A.5.15、8.1.4.2、法条 21、ATT&CK TA0001、DSMM PA01；NIST CSF 2.0 类别 GV.PO、子类 PR.AA-01（#1313）
+_CONTROL_RE = re.compile(r"^(?:(?:[A-Za-z]{1,3}\.?)?\d+(?:\.\d+)*[a-z]?|[A-Za-z]{2}\.[A-Za-z]{2}(?:-\d{2})?)$")
 
 
 def _ref(r: str) -> str:
@@ -150,9 +151,9 @@ def _ref_key(s: str) -> str:
 
 
 def ref_matches(stored: str, control: str) -> bool:
-    """条款号精确匹配；也匹配其下级条款（“8.1.6” 匹配 “8.1.6.1”）。"""
+    """条款号精确匹配；也匹配其下级条款（“8.1.6” 匹配 “8.1.6.1”，CSF 类别 “PR.AA” 匹配子类 “PR.AA-01”）。"""
     s, c = _ref_key(stored), _ref_key(control)
-    return s == c or s.startswith(c + ".")
+    return s == c or s.startswith(c + ".") or s.startswith(c + "-")
 
 
 def _published_rows(db: Session):
@@ -176,7 +177,7 @@ def lookup(db: Session, user: User, source: str, *, target: str = "", control: s
         raise MappingError(422, "参数过长：标准号至多 100 字，条款号至多 40 字，检索词至多 200 字")
     control = _ref(control)
     if control and not _CONTROL_RE.match(control):
-        raise MappingError(422, "control 只写条款号，如 A.5.15、8.1.4.2")
+        raise MappingError(422, "control 只写条款号，如 A.5.15、8.1.4.2、PR.AA")
     # 条款号按格式校验（四级条款号形如 IP，不送机密级检测）；标准号和检索词过机密级检测
     checked = guard.check(" ".join(x for x in (source, target, query) if x))
     if checked.blocked:

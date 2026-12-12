@@ -270,6 +270,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/gap-judgement/reasons"),   # #818 Agent 补理由
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
+    ("GET", "/api/projects/BANK-A/deliverables/D4/export/precheck"),
     ("GET", "/api/projects/BANK-A/stages/分析/pack"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/reviews"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/reviews"),
@@ -344,6 +345,13 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/pm/weekly-report"),
     ("GET", "/api/projects/BANK-A/health"),                      # 六期 #1149 D13 项目卡五灯
     ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
+    ("GET", "/api/projects/BANK-A/mandays"),
+    ("POST", "/api/projects/BANK-A/mandays"),
+    ("GET", "/api/projects/BANK-A/plan/versions"),
+    ("POST", "/api/projects/BANK-A/plan/versions"),
+    ("GET", "/api/projects/BANK-A/client-schedule"),
+    ("POST", "/api/projects/BANK-A/gate-signoffs/D4"),
+    ("GET", "/api/projects/BANK-A/gate-signoffs/D4/reminder"),
     ("GET", "/api/projects/BANK-A/decisions"),
     ("GET", "/api/projects/BANK-A/revision-instructions"),
     ("GET", "/api/projects/BANK-A/profile"),                   # 五期 A56 项目画像
