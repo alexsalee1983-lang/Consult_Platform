@@ -155,6 +155,7 @@ def open_meeting(db: Session, user: User, project: Project, kind: str) -> Meetin
     db.add(m)
     db.flush()
     accept = _acceptance_rows(db, project) if kind == "closing" else []
+    after = _after_keys(db, project) if kind == "kickoff" else set()
     n = 0
     for s in CATALOG[kind]:
         if s.key == "deliverables" and accept:
@@ -164,8 +165,10 @@ def open_meeting(db: Session, user: User, project: Project, kind: str) -> Meetin
             n += len(accept)
             continue
         value, source = _suggest(s, card, project)
+        late = s.key in after                    # issue 1342：会前打“会后”的项开会即记待定，进回收基线与离线确认表
         db.add(MeetingItem(meeting_id=m.id, category=s.category, key=s.key, label=s.label, suggested=value,
-                           source=source))
+                           source=source, result="pending" if late else "",
+                           decided_by=user.username if late else "", decided_at=utcnow() if late else None))
         n += 1
     audit.record(db, actor=user.username, action="meeting.create", result="allowed", project_code=project.code,
                  meeting=m.id, kind=kind, items=n)
@@ -213,7 +216,10 @@ def meeting_out(db: Session, m: Meeting, with_items: bool = True) -> dict:
            "created_by": m.created_by, "created_at": m.created_at.isoformat() if m.created_at else None,
            "confirmed_by": m.confirmed_by, "confirmed_at": m.confirmed_at.isoformat() if m.confirmed_at else None}
     if with_items:
+        from . import meeting_returns
+
         out["items"] = [item_out(i) for i in items(db, m)]
+        out["returns"] = meeting_returns.rows(db, db.get(Project, m.project_id), m)   # issue 1342：固定回流材料状态
     return out
 
 
@@ -437,7 +443,18 @@ def events(db: Session, project: Project, target: str = "") -> list[dict]:
             for e, i in pairs if not target or e.target == target]
 
 
+def _after_keys(db: Session, project: Project) -> set[str]:
+    """启动会“请您确认”会后项：产品基线默认（kickoff_pack.AFTER）叠加顾问会前改过的打标（issue 1342）。"""
+    from . import kickoff_pack, meeting_returns
+
+    marks = meeting_returns.where_map(db, project, "kickoff")
+    return {s.key for s in CATALOG["kickoff"] if marks.get(s.key, "after" if s.key in kickoff_pack.AFTER else "on") == "after"}
+
+
 def delete_for_project(db: Session, project_id: int) -> int:
+    from . import meeting_returns
+
+    meeting_returns.delete_for_project(db, project_id)
     mids = select(Meeting.id).where(Meeting.project_id == project_id)
     db.execute(delete(MeetingEvent).where(MeetingEvent.project_id == project_id))
     db.execute(delete(MeetingItem).where(MeetingItem.meeting_id.in_(mids)))

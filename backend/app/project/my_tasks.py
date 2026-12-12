@@ -98,6 +98,8 @@ KINDS: dict[str, str] = {
     "ontology_check": "本体变更待核对",                # #1264：专家认可的新检查点，知识管理员核对编号与措辞，作者不能自审
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
     "auth_signback": "授权书签回提醒",
+    "meeting_return": "会后回流逾期",                   # issue 1342：会后固定回流材料过了截止未回流（app/project/meeting_returns.py）
+    "retro_team": "复盘团队补充",                    # #1339：项目经理填了三问，成员各补一条（app/project/retro.py）
     "manday_deviation": "人日偏差提醒",                # issue 1298：实际与计划人日差超过 0.5 天（app/project/plan_mandays.py）                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
     "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
@@ -121,14 +123,14 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签", "manday_deviation": "去看计划", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
+          "auth_signback": "去催签", "meeting_return": "去催收", "retro_team": "去补一条", "manday_deviation": "去看计划", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
           "daily_report": "去看日报", "kb_purchase": "去决定"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "manday_deviation": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "meeting_return": 2, "retro_team": 3, "manday_deviation": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
@@ -179,7 +181,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
-            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "manday_deviation": "exception",
+            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "retro_team": "material", "manday_deviation": "exception",
             "interview": "material", "ask_now": "material",
             "daily_report": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
@@ -844,6 +846,20 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               impact=1.0, situation="客户资料入口在授权书签回前关闭",
                               impact_text="签回前不能导入客户资料、回收自评、录入访谈纪要",
                               fields=[_field("due", "承诺签回日期", due.isoformat())]))
+        from . import meeting_returns                             # issue 1342：会后固定回流材料逾期
+
+        late_by: dict[tuple[int, int], list[dict]] = {}          # 一会一张卡，列逾期的材料
+        projs = {p.id: p for p in db.scalars(select(Project).where(Project.id.in_(managed)))}
+        for p, r in meeting_returns.overdue(db, list(projs.values()), today):
+            late_by.setdefault((p.id, r["meeting"]), []).append(r)
+        for (pid, mid), rs in late_by.items():
+            code = codes[pid]
+            tasks.append(Task(kind="meeting_return", ref_id=mid, project_code=code, link=f"/project/{code}/n1-meet",
+                              title=f"会后回流 {len(rs)} 项逾期：" + "、".join(r["name"] for r in rs)[:60],
+                              due=date.fromisoformat(rs[0]["due"]), urgent=True, late=True, impact=1.0,
+                              situation="会后固定回流材料过了截止未回流",
+                              impact_text="回流齐了才算会议收口，逾期在驾驶舱“客户”灯标红",
+                              fields=[_field("due", "截止", rs[0]["due"])]))
         from .plan_mandays import deviation_projects               # issue 1298：人日偏差超过 0.5 天
 
         for p, d in deviation_projects(db, managed, today):
@@ -855,6 +871,14 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               impact_text="偏差大要么调整计划、要么登记变更，复盘的估算偏差也取这里",
                               fields=[_field("actual", "实际人日", str(d["actual"])),
                                       _field("planned", "计划人日", str(d["planned"]))]))
+    if codes:                                                # #1339：复盘团队补充（项目经理填了三问，我还没补）
+        from . import retro
+
+        for pid in retro.team_pending(db, user, set(codes) - managed):
+            code = codes[pid]
+            tasks.append(Task(kind="retro_team", ref_id=pid, project_code=code, link=f"/project/{code}/n5-close?tab=retro",
+                              title="结项复盘：补一条你的经验", impact=1.0,
+                              situation="项目经理已填复盘三问，团队每人补一条，提交知识中心时一并去标识"))
     if codes and KNOWLEDGE_EXPERT in roles:                  # 六期 #1133：深度档待知识专家审阅
         from . import quality
 

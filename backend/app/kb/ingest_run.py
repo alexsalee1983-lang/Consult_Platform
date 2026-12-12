@@ -120,7 +120,7 @@ def questions_path() -> Path:
     from ..services import eval_gate
 
     s = get_settings()
-    return eval_gate._path(s.kb_ingest_eval_questions or s.regression_gate_kb, "knowledge/eval/samples.yaml")
+    return eval_gate.kb_questions_path(s.kb_ingest_eval_questions)
 
 
 def evaluate(db: Session, user: User, questions: Path) -> float:
