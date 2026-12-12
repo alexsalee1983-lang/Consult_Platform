@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import { StatusChip } from "./kit.jsx";
+import { delivTo } from "../cockpit/navTree.js";
 import { SlidesQa, TABS } from "./SlidesPage.jsx";
 
 const MISSING = "待补";
@@ -30,7 +31,7 @@ export default function KickoffPack({ code }) {
   };
   const { doubts = [], golden = [], gates = [] } = d.rail || {};
   const failed = gates.filter((g) => !g.ok);
-  const d1 = `/project/${encodeURIComponent(code)}/deliverables/D1`;
+  const d1 = delivTo(code, "D1");
 
   return (
     <section className="desk" aria-label="启动会材料">

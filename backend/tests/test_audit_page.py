@@ -204,7 +204,7 @@ def test_lead_readonly_chain_entry(auditor, monkeypatch):
     monkeypatch.setattr(audit, "verify_chain", lambda db, expect_head=None: bad)
     worker._verify_audit()
     [c] = _chain_cards(lead)
-    assert c.link == "/audit/chain"
+    assert c.link == ""   # 工作项 1236：只读页下线，卡片自带摘要，不再跳转
     client = logged_in_client(app, cred)
     s = client.get("/api/audit/chain-status").json()
     assert s["alert"]["error_id"] == 4242 and s["auto"]["ok"] is False

@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { fmtDate, fmtSize } from "../components/kb.jsx";
-import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
+import { EmptyState, StatusChip } from "../components/kit.jsx";
 
-// #1152 D39（54-v4 第 4 条）：平台管理 › 模板文件与备份。系统管理员只负责模板文件的存储与备份，界面上不经手模板
+// #1152 D39（54-v4 第 4 条）：系统管理员只负责模板文件的存储与备份，界面上不经手模板
 // （上传、试导出、审批在“规则与阈值 › 公司模板”）。备份超时另出例外卡到“我的任务”。只有版本、大小、摘要和时间。
-export default function AdminStorage() {
+// #1236（负责人 12-11 Q8 老页面一律下线）：独立页签 /admin/storage 下线，两块并入 平台管理 › 运行状况（示意 54 v4 状态页“备份：最近成功…”）
+export default function StorageBackup() {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => { api.adminStorage().then(setD).catch(setError); }, []);
@@ -15,9 +16,6 @@ export default function AdminStorage() {
   const t = d.templates;
   return (
     <>
-      <PageHeader cap="平台管理 · 系统管理员" title="模板文件与备份"
-        desc="公司模板文件的存储与备份；模板的上传和审批在“规则与阈值 › 公司模板”，这里不经手模板" />
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <section className="pnl pad" aria-label="备份">
           <h2 className="h2">备份</h2>
           <div className="row" style={{ gap: 8 }}>
@@ -29,6 +27,7 @@ export default function AdminStorage() {
         </section>
         <section className="pnl pad" aria-label="模板文件">
           <h2 className="h2">公司模板文件</h2>
+          <p className="sub">只管存储与备份；模板的上传和审批在“规则与阈值 › 公司模板”，这里不经手模板</p>
           {!t.storage ? <EmptyState title="对象存储未启用">启用对象存储后，公司模板文件存放在知识区并随平台备份</EmptyState>
             : t.files.length === 0 ? <EmptyState title="还没有模板文件">知识管理员在“规则与阈值 › 公司模板”上传后在这里出现</EmptyState> : (
               <div className="tbl-wrap">
@@ -50,7 +49,6 @@ export default function AdminStorage() {
               </div>
             )}
         </section>
-      </div>
     </>
   );
 }

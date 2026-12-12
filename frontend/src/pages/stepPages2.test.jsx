@@ -145,15 +145,16 @@ test("单 1232 回收分段：已回收 / 未到期 / 逾期", () => {
   expect(backSegments(3, [{ overdue: true }, { overdue: false }]).map((x) => x.value)).toEqual([3, 1, 1]);
 });
 
-test("单 1232 现场（54 v4）：总览 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报四页签；访谈记录只列访谈、观察不含抽样", async () => {
+test("单 1232 现场（54 v4）：总览 ｜ 调研助手 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报；调研助手全屏页下线并入页签；访谈记录只列访谈、观察不含抽样", async () => {
   stub.project = async () => PROJECT;
   stub.evidences = async () => EVS;
   const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run");
-  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["总览", "访谈记录", "观察", "驻场日报"]);
+  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["总览", "调研助手", "访谈记录", "观察", "驻场日报"]);
   const ov = c.querySelector('[aria-label="现场总览"]').textContent;
   expect(ov).toContain("访谈记录1");
   expect(ov).toContain("现场观察1");
-  expect(c.querySelector('a[href="/project/BANK-A/survey"]')).toBeTruthy();
+  expect(c.querySelector('a[href="/project/BANK-A/survey"]')).toBeNull();
+  expect(c.querySelector('a[href="/project/BANK-A/n2-run?tab=survey"]')).toBeTruthy();
   await click(tab(c, "访谈记录"));
   let notes = c.querySelector('[aria-label="访谈纪要与现场观察"]').textContent;
   expect(notes).toContain("访谈 · 科技部");

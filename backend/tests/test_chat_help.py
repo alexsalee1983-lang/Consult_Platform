@@ -45,7 +45,7 @@ def test_why_blocked_uses_platform_checks_and_gives_fix():
             same = quality.sign_checks(db, u, p, d1)
         assert item["blocked"] and [(r["kind"], r["reason"]) for r in item["reasons"]] == same
         assert item["reasons"][0]["kind"] == "gate1_missing" and item["reasons"][0]["fix"]
-        assert item["link"] == f"/project/{code}/deliverables/D1"
+        assert item["link"] == f"/project/{code}/docs?d=D1"   # 独立交付件页下线，前端转所属工序页工作台
         kinds = {r["kind"] for x in out["other"] for r in x["reasons"]}
         assert {"data_refusal", "gate1_missing"} <= kinds
         sign_all()                                   # 授权登记后资料导入不再被拦（同 intake.data_refusal）
