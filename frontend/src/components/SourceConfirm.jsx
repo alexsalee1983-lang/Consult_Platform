@@ -43,7 +43,7 @@ function SourceForm({ value, onChange }) {
   );
 }
 
-function Group({ g, canDecide, onDone }) {
+export function Group({ g, canDecide, onDone }) {
   const [picked, setPicked] = useState(() => new Set());
   const [withSource, setWithSource] = useState(false);
   const [src, setSrc] = useState(EMPTY_SOURCE);
