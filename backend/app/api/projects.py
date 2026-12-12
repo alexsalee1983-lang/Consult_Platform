@@ -197,7 +197,27 @@ class TerminateIn(BaseModel):
 @router.get("/projects/{code}/closeout")
 def get_closeout(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     """四期 A31 ⑧结项清单：未签交付件、未关的卡、待复查的章；成员可看。"""
-    return closeout.checklist(db, project_for_member(db, code, user))
+    p = project_for_member(db, code, user)
+    out = closeout.checklist(db, p)
+    out["revisit"]["can_edit"] = closeout._can_revisit(db, user, p)   # #1230：回访谁能登记
+    return out
+
+
+class RevisitIn(BaseModel):
+    scores: dict[str, int] = Field(default_factory=dict)
+    recommend: bool = False
+    points: list[str] = Field(default_factory=list, max_length=6)
+
+
+@router.post("/projects/{code}/closeout/revisit")
+def post_revisit(code: str, body: RevisitIn, db: Session = Depends(get_db),
+                 user: User = Depends(current_user)) -> dict:
+    """#1230（D14）：客户回访固定 5 题，交付总监或项目经理登记；只存评分与固定要点，不存客户原文。"""
+    p = project_for_member(db, code, user)
+    try:
+        return closeout.record_revisit(db, user, p, body.scores, body.recommend, body.points)
+    except closeout.CloseoutError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 class AcceptanceTickIn(BaseModel):
