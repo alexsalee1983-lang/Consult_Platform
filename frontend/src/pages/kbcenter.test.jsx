@@ -160,6 +160,40 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   expect(ov).toHaveBeenLastCalledWith({ industry: "银行" });
 });
 
+test("K3（54-v4 health）：页名健康总览、无月度计划 / 回流汇总 / 规则卡计数、依据层可用率常驻、缺口去向块", async () => {
+  roles = ["knowledge_admin"];
+  const board = vi.fn(() => Promise.resolve({ flow: { pool: 6, agent: 2, review: 1, human: 3 },
+    rows: [{ id: 1, who: "知识管理员", fix: "来源确认", key: "GB/T 虚拟-1", cell: "SOC:GOV", waited_days: 9 },
+      { id: 2, who: "陈岩", fix: "萃取题", key: "slot:SOC:x", cell: "SOC:MON", waited_days: 2 },
+      { id: 3, who: "陈岩", fix: "征集", key: "slot:SOC:y", cell: "", waited_days: 0 }] }));
+  const plan = vi.fn(() => new Promise(() => {}));
+  Object.assign(stub, { kbHealthOverview: () => Promise.resolve({ ...OVERVIEW, basis_rate: 91, basis_target: 95 }),
+    kbGapBoard: board, kbMonthPlan: plan, kbRevisionMonthly: plan, kbRuleCardCounts: plan });
+  const c = await render(<KbHealth />, "/kb/health");
+  await tick();
+  expect(c.querySelector("h1").textContent).toBe("健康总览");
+  expect(c.textContent).not.toMatch(/知识健康|月度知识建设|回流学习|规则卡/);
+  expect(plan).not.toHaveBeenCalled();
+  expect(c.querySelector('[aria-label="依据层可用率"]').textContent).toBe("依据层可用率 91% · 门槛 95%");
+  const g = c.querySelector('[aria-label="缺口去向"]');
+  expect(g.textContent).toContain("未关闭 6 项");
+  expect(g.textContent).toContain("等人做 3（知识管理员 1 · 陈岩 2）");
+  expect(g.textContent).toContain("平台在补 3");
+  expect(g.textContent).toContain("需求未定义 2 格");
+  expect(texts(g, '[aria-label="卡点"] .row')).toEqual(["9 天来源确认 · 知识管理员SOC:GOV", "2 天萃取题 · 陈岩SOC:MON"]);
+  expect(g.querySelector("a").getAttribute("href")).toBe("/kb/gaps");
+});
+
+test("K3：顾问看健康总览也有依据层可用率，但不出缺口去向、不取缺口数据", async () => {
+  const board = vi.fn(() => Promise.resolve({ flow: {}, rows: [] }));
+  Object.assign(stub, { kbHealthOverview: () => Promise.resolve({ ...OVERVIEW, basis_rate: 97, basis_target: 95 }), kbGapBoard: board });
+  const c = await render(<KbHealth />, "/kb/health");
+  await tick();
+  expect(c.querySelector('[aria-label="依据层可用率"]').textContent).toContain("97%");
+  expect(c.querySelector('[aria-label="缺口去向"]')).toBeNull();
+  expect(board).not.toHaveBeenCalled();
+});
+
 test("六期 A64 红线指标异常才出横幅（编造条款号 > 0、依据层可用率 < 95%）", async () => {
   roles = ["knowledge_admin"];
   Object.assign(stub, { kbHealthOverview: () => Promise.resolve({ ...OVERVIEW, banners: [

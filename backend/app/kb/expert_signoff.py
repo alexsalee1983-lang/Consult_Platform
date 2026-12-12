@@ -23,9 +23,10 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.yamlx import yaml_load
 
 from ..core import audit
 from ..core.config import get_settings
@@ -195,7 +196,7 @@ def _domains_doc(base: Path | None) -> dict[str, Any]:
     path = (base or catalog_dir()) / DOMAINS_FILE
     if not path.is_file():
         return {}
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    data = yaml_load(path.read_text(encoding="utf-8")) or {}
     return data if isinstance(data, dict) else {}
 
 
@@ -272,9 +273,9 @@ def review_domains(db: Session, user: User, items: list[dict[str, Any]], base: P
                  version=str(_domains_doc(base).get("version", "")), items=[got[k] for k in names])
     out: dict[str, Any] = {"sig": sig, "reviewed": len(got)}
     if experts is not None and not domain_reviewers(db, experts, base):
-        bumped = _close_review(db, sig, base)
-        if bumped:
-            out["ontology_version"] = bumped
+        card = _close_review(db, sig, base)
+        if card:
+            out["ontology_approval"] = card      # #1238：升版等业务负责人审批，批准后才记 kb.ontology_version
     return out
 
 
@@ -302,10 +303,13 @@ def ontology_version(db: Session, base: Path | None = None) -> str:
     return str(_domains_doc(base).get("version") or "")
 
 
-def _close_review(db: Session, sig: str, base: Path | None) -> str:
-    """当前指纹的复核全部关闭：汇总结论、升本体版本、进审计；已升过返回空串。"""
+def _close_review(db: Session, sig: str, base: Path | None) -> int:
+    """当前指纹的复核全部关闭：汇总结论，出本体升版的业务负责人审批卡（#1238，定稿 §三.5：统一域增删、本体大版本
+    由业务负责人批），批准后才进审计 kb.ontology_version、升版；已升过返回 0，返回审批卡编号。"""
+    from ..services import owner_gate
+
     if any(d.get("sig") == sig for _, d in _details(db, ONTOLOGY_ACTION)):
-        return ""
+        return 0
     reviews = [(actor, d) for actor, d in _details(db, DOMAIN_ACTION) if d.get("sig") == sig]
     counts = {k: 0 for k in DOMAIN_DECISIONS}
     renamed: dict[str, str] = {}
@@ -323,11 +327,10 @@ def _close_review(db: Session, sig: str, base: Path | None) -> str:
     after = bump_version(before)
     summary = (f"12 统一域复核关闭：{len(reviews)} 人复核，采纳 {counts['accept']}、改名 {counts['rename']}、"
                f"驳回 {counts['reject']}；本体 {before or '—'} → {after}")
-    audit.record(db, actor="platform", action=ONTOLOGY_ACTION, result="ok", sig=sig, version=after,
-                 reviewers=sorted(a for a, _ in reviews), counts=counts, summary=summary,
-                 **{"from": before},
-                 renamed=[{"key": k, "name": v} for k, v in sorted(renamed.items())], rejected=sorted(rejected))
-    return after
+    detail = {"version": after, "reviewers": sorted(a for a, _ in reviews), "counts": counts, "summary": summary,
+              "from": before, "renamed": [{"key": k, "name": v} for k, v in sorted(renamed.items())],
+              "rejected": sorted(rejected)}
+    return owner_gate.propose_ontology(db, sig, before, detail).id
 
 
 # ---- 我的任务卡、页面、导出 ----

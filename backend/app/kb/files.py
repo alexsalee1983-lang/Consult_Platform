@@ -12,7 +12,7 @@
     industries: [通用]
     tags: [等保]                     # 可选：检索加权标签，对应模块配置的 kb_tags（二期 B2）
     control_ids: [SOC-MON-01]        # 可选：公司控制项编号（4A 埋点，控制项中枢之前只记不用）
-    source_type: public              # 批量导入只收公开资料；其他来源走投料箱 + 去标识
+    source_type: public              # 批量导入只收公开资料；其他来源走投料箱 + 去标识（虚拟样例 expert 用 --ai-baseline）
     source_detail: 公开资料：……       # 文件名、标准编号、发布机关
     summary: ……                      # 可选
     applicability: ……                # 可选
@@ -41,6 +41,8 @@ from dataclasses import dataclass
 from datetime import date
 
 import yaml
+
+from app.core.yamlx import yaml_load
 
 from . import mapping, meta
 from .items import ItemMeta, VersionContent
@@ -76,7 +78,7 @@ def parse_entry(text: str) -> Entry:
     if not m:
         raise EntryError("文件开头缺少 --- 包起来的元数据头")
     try:
-        head = yaml.safe_load(m.group(1)) or {}
+        head = yaml_load(m.group(1)) or {}
     except yaml.YAMLError as e:
         raise EntryError(f"元数据头不是合法的 YAML：{str(e)[:100]}") from e
     if not isinstance(head, dict):

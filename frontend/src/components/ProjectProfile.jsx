@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { LoadFail } from "./common.jsx";
 
 // 五期 A56“只有你知道的”：字段由产品配置 inputs.ask 声明（不写死在页面）。
 // 立项页（不传 dcode）与 D1 页一次收齐项目画像；D5、D7、D8 页自动带入已填的值，只有缺必填项才要人补。
@@ -8,14 +9,17 @@ export default function ProjectProfile({ code, dcode = "", readOnly = false, onM
   const [vals, setVals] = useState({});
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
+    setFailed(false);
     api.projectProfile(code, dcode).then((r) => {
       setData(r);
       setVals(Object.fromEntries(r.fields.map((f) => [f.key, f.value])));
       onMissing?.(r.missing.length);
-    }).catch(() => setData({ fields: [], missing: [] }));
+    }).catch(() => setFailed(true));   // #1092 走查 #12：失败明示，不再当成“没有字段”整块隐藏
   }, [code, dcode, onMissing]);
   useEffect(load, [load]);
+  if (failed && !data) return <LoadFail what="项目画像" onRetry={load} />;
   if (!data || !data.fields.length) return null;
   const dirty = data.fields.some((f) => (vals[f.key] || "") !== f.value);
   async function save() {

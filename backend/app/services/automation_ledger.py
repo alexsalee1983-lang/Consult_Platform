@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from ..models import AuditLog, Project
 
+LIFETIME_PRODUCTS = ("SOC",)   # 验收“单项目全周期人工次数上限”只统计这些产品（A19 就绪自检报出未覆盖的产品）
 MANUAL = frozenset({
     "confirmation.resolve", "deliverable.sign", "deliverable.return", "quality.waive", "tasks.return",
     "survey.pack", "survey.results", "survey.confirm", "survey.spot_check", "project.note",
@@ -133,7 +134,7 @@ def acceptance(db: Session, start: datetime, end: datetime, codes: list[str] | N
 
     window = _rows(db, start, end, codes)
     active = {r.project_code for r in window if r.project_code}
-    soc = [p.code for p in db.scalars(select(Project).where(Project.code.in_(active))) if _product_of(db, p) == "SOC"]
+    soc = [p.code for p in db.scalars(select(Project).where(Project.code.in_(active))) if _product_of(db, p) in LIFETIME_PRODUCTS]
     life = Counter(r.project_code for r in _rows(db, None, end, soc) if is_manual(r)) if soc else Counter()
     soc_max = max((life[c] for c in soc), default=None)
 

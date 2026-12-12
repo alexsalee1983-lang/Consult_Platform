@@ -203,3 +203,93 @@ def test_method_regression_pins_agents_back(gate, monkeypatch):
         out = eval_gate.run_gate(db)
     assert out["verdict"] == "regressed" and calls and calls[0][:2] == ("soc-writer", "0.8")
     assert any("已切回基线版本" in x for x in out["reasons"])
+
+
+# ---- #1213：评测结果落指标摘要文件 + 未通过题逐题命中类别（只记题号与类别，不记原文） ----
+
+def test_failure_categories_from_case_result():
+    cat = evalgate.failure_categories
+    assert cat({"passed": True}) == []
+    assert cat({"passed": False, "status": "blocked", "reasons": ["提问被机密级检测拦下"]}) == ["机密级拦截"]
+    assert cat({"passed": False, "status": "error", "reasons": ["超时（300 秒）"]}) == ["超时"]
+    assert cat({"passed": False, "status": "error", "reasons": ["调用失败：GatewayError"]}) == ["调用失败"]
+    got = cat({"passed": False, "status": "ok", "qualification": 2, "fabricated": ["GB/T 1 第9条"],
+               "reasons": ["资质边界用语 2 处", "编造条款号 1 处", "缺少：差距", "不应出现：测评结论", "要点 1/4 低于 80%"]})
+    assert got == ["资质边界用语", "编造条款号", "必含未命中", "禁含命中", "要点不足"]
+    assert cat({"passed": False, "status": "ok", "reasons": []}) == ["其他"]
+
+
+SECRET = "原文-不应落盘-BANK-A"
+REAL_MEASURE = eval_gate.measure      # gate 夹具会把 measure 换成假结果，这里留住真的
+
+
+def _fake_eval(monkeypatch):
+    from app.agents import evalset
+    from app.kb import evaluate
+
+    def row(cid, kind, ok, **kw):
+        return evalset.CaseResult(id=cid, agent="soc", product="soc", kind=kind, passed=ok, **kw)
+
+    rounds = iter([
+        [row("r1", "redline", True), row("r2", "redline", False, reasons=["不应出现：测评结论"]), row("g1", "golden", True)],
+        [row("r1", "redline", True), row("r2", "redline", True), row("g1", "golden", False, qualification=1,
+                                                                    reasons=["资质边界用语 1 处"])],
+        [row("r1", "redline", True), row("r2", "redline", True), row("g1", "golden", True)],
+    ])
+
+    def fake_run(db, user, cases, on_result=None, **_kw):
+        rep = evalset.Report(total=3, model="m", results=next(rounds))
+        rep.answers = {"r2": SECRET}
+        return rep
+
+    def fake_kb(db, user, questions):
+        return evaluate.EvalReport(total=2, accuracy=0.5, results=[
+            evaluate.QuestionResult("k1", "basis", ["a"], ["a"], 1, True),
+            evaluate.QuestionResult("k2", "basis", ["b"], [SECRET], None, False)])
+
+    monkeypatch.setattr(evalset, "run", fake_run)
+    monkeypatch.setattr(evaluate, "run", fake_kb)
+    monkeypatch.setattr(get_settings(), "regression_gate_rounds", 3)
+
+
+def test_measure_lists_failed_cases_with_categories(monkeypatch):
+    _fake_eval(monkeypatch)
+    name = create_user(("knowledge_admin",))[0]
+    from app.models import User
+
+    with SessionLocal() as db:
+        m = eval_gate.measure(db, db.scalar(select(User).where(User.username == name)))
+    assert m.redline_failed == 2 and m.failed == ["g1", "r2"]
+    detail = {d["id"]: d for d in m.failed_detail}
+    assert detail["r2"] == {"id": "r2", "kind": "redline", "redline": True, "rounds": ["否", "过", "过"],
+                            "categories": ["禁含命中"]}
+    assert detail["g1"]["redline"] is True and detail["g1"]["categories"] == ["资质边界用语"]
+    assert [c["id"] for c in m.cases_detail] == ["g1", "r1", "r2"]
+    assert m.kb_detail == [{"id": "k1", "mode": "basis", "correct": True, "rank": 1},
+                           {"id": "k2", "mode": "basis", "correct": False, "rank": None}]
+
+
+def test_run_gate_writes_summary_file_without_raw_text(gate, monkeypatch, tmp_path, capsys):
+    import json
+
+    from app import cli
+
+    out = tmp_path / "gate" / "summary.json"
+    monkeypatch.setattr(get_settings(), "regression_gate_summary", str(out))
+    monkeypatch.setattr(eval_gate, "measure", REAL_MEASURE)
+    _fake_eval(monkeypatch)
+    with SessionLocal() as db:
+        verdict = eval_gate.run_gate(db, trigger="test")
+    raw = out.read_text(encoding="utf-8")
+    assert SECRET not in raw and "测评结论" not in raw
+    data = json.loads(raw)
+    assert data["verdict"] == verdict["verdict"] and data["metrics"]["redline_failed"] == 2
+    assert data["metrics"]["kb_accuracy"] == 0.5 and len(data["agent_cases"]) == 3 and len(data["kb_questions"]) == 2
+    assert {d["id"] for d in verdict["failed_detail"]} == {"g1", "r2"}      # 审计里也有逐题类别
+
+    assert cli.main(["eval-gate-summary", "--file", str(out)]) == 0
+    text = capsys.readouterr().out
+    assert "红线未通过 2 题" in text and "r2" in text and "禁含命中" in text and SECRET not in text
+    assert cli.main(["eval-gate-summary", "--file", str(tmp_path / "none.json")]) == 0    # 文件没有就读最近一次审计
+    text = capsys.readouterr().out
+    assert "审计" in text and "r2" in text and "禁含命中" in text

@@ -533,7 +533,7 @@ def kb_review_backfill(args: argparse.Namespace) -> int:
     """积压补跑自动审核（四期 A45，负责人 2026-11-28“执行吧”）：B43 上线前已在审的公开资料版本，按提交时的
     同一分流补跑一次——交知识审核 Agent 的排 kb.agent_review（后台执行，命令里不调模型），其余按程序规则跑
     合规自动关；已有 Agent 审核或合规记录、已在队列里的跳过（幂等）。抽检、暂停规则照旧；审计只记计数。
-    五期 A94 批量草稿初审：TPL / POL / PIT / BMK 一并排 Agent 初审（只出意见），依据原文 SRC 按程序规则初审；
+    五期 A94 批量草稿初审：TPL / POL / PIT 一并排 Agent 初审（公开 BMK 按第二级自动发布，#1240）（只出意见），依据原文 SRC 按程序规则初审；
     --dry-run 另按初审去向和合规例外分类计数。"""
     from .kb import agent_review, compliance_auto, prereview
     from .models import Job, KbVersion
@@ -590,6 +590,35 @@ def kb_review_backfill(args: argparse.Namespace) -> int:
           f"依据原文初审未见问题 {src_ok} 条、有问题留人 {src_flag} 条")
     return 0
 
+
+
+def kb_ref_backfill(args: argparse.Namespace) -> int:
+    """六期 #1295：按 #1288 条目处理清单补文号、更正依据文件名、法律免文号重跑初审、下线；--dry-run 只计数。"""
+    from pathlib import Path
+
+    from .kb import ref_backfill
+
+    plan = Path(args.plan)
+    if not plan.is_file():
+        print("清单文件不存在", file=sys.stderr)
+        return 1
+    try:
+        rows = ref_backfill.read_plan(plan.read_bytes())
+    except ref_backfill.PlanError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        user = _knowledge_user(db, args.as_user)
+        if user is None:
+            return 1
+        rep = ref_backfill.run(db, user, rows, apply=not args.dry_run)
+    head = "（只统计，未写库）" if args.dry_run else ""
+    print(f"清单 {len(rows)} 行{head}：" + "；".join(rep.lines()))
+    if rep.suspended:
+        print(f"自动发布暂停：{rep.suspended}，初审通过的转专家成批认可")
+    if rep.sampled:
+        print(f"抽检 {len(rep.sampled)} 条")
+    return 0
 
 
 def kb_sample_agent(args: argparse.Namespace) -> int:
@@ -1556,6 +1585,30 @@ def agent_eval_majority(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def eval_gate_summary(args: argparse.Namespace) -> int:
+    import json
+    from pathlib import Path
+
+    from .core.db import SessionLocal
+    from .services import eval_gate
+
+    path = Path(args.file) if args.file else eval_gate.summary_path()
+    if path.is_file():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        print(f"摘要文件：{path}")
+    else:
+        with SessionLocal() as db:
+            recent = eval_gate._verdicts(db, 1)
+        if not recent:
+            print(f"没有回归评测结论（摘要文件 {path} 不存在，审计里也没有）")
+            return 0
+        data = recent[0]
+        print(f"摘要文件 {path} 不存在，以下读最近一次审计 {eval_gate.ACTION}")
+    for line in eval_gate.format_summary(data):
+        print(line)
+    return 0
+
+
 def agent_eval(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
@@ -1938,6 +1991,12 @@ def main(argv: list[str] | None = None) -> int:
     kar.add_argument("--limit", type=int, default=None, help="最多排几条")
     kar.add_argument("--dry-run", action="store_true", help="只按规则预判类别打印计数，不排队")
     kar.set_defaults(func=kb_agent_review_rerun)
+    krb = sub.add_parser("kb-ref-backfill", help="缺文号依据原文批量处理（#1295）：按 #1288 清单补文号、更正依据文件名、"
+                         "重跑初审自动发布、下线；先 --dry-run 出计数")
+    krb.add_argument("plan", help="资料仓 exports/1288_条目处理清单.csv")
+    krb.add_argument("--as", dest="as_user", required=True, help="执行人（知识管理员；下线须知识管理员）")
+    krb.add_argument("--dry-run", action="store_true", help="只统计，不写库")
+    krb.set_defaults(func=kb_ref_backfill)
     ksa = sub.add_parser("kb-sample-agent",
                          help="依据原文 Agent 抽检（六期 #1173）：待抽检的平台核验版本排一次批量任务（KB_SAMPLE_AGENT_SRC 开启时）")
     ksa.add_argument("--dry-run", action="store_true", help="只打印待抽检条数和校准一致率，不排队")
@@ -1998,6 +2057,9 @@ def main(argv: list[str] | None = None) -> int:
     am3 = sub.add_parser("agent-eval-majority", help="真模型多轮判定（三期 C8，测试机用）：多份 agent-eval --out 结果按每题多数判定，红线题一轮失败即不通过")
     am3.add_argument("reports", nargs="+", help="各轮 agent-eval --out 写出的 JSON")
     am3.set_defaults(func=agent_eval_majority)
+    eg = sub.add_parser("eval-gate-summary", help="回归评测门（五期 F7）最近一次结论：三个指标 + 未通过题逐题命中类别（只有题号与类别，#1213）")
+    eg.add_argument("--file", default="", help="摘要文件路径；默认 REGRESSION_GATE_SUMMARY（留空为系统临时目录 eval_gate_summary.json）")
+    eg.set_defaults(func=eval_gate_summary)
     lt = sub.add_parser("loadtest-accounts", help="压测账号（只在开发、测试环境）：建或重置 lt-xx 并加入压测项目；--disable 停用")
     lt.add_argument("--count", type=int, default=20)
     lt.add_argument("--project", default="LOAD-A")

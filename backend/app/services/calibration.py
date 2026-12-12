@@ -20,9 +20,10 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.yamlx import yaml_load
 
 from ..core.config import get_settings
 from ..models import AuditLog, JudgmentEvent, KbReview
@@ -98,7 +99,7 @@ def golden_pairs(path: str | None = None) -> dict[str, list[Pair]]:
     out: dict[str, list[Pair]] = {k: [] for k in CATEGORIES}
     if not p or not Path(p).is_file():
         return out
-    data = yaml.safe_load(Path(p).read_text(encoding="utf-8")) or []
+    data = yaml_load(Path(p).read_text(encoding="utf-8")) or []
     for item in data if isinstance(data, list) else []:
         if not isinstance(item, dict) or item.get("category") not in CATEGORIES:
             continue

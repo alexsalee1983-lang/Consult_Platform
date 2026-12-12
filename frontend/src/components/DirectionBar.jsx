@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
 import { dirBrief, dirLabel, dirLight, needReason, staleText } from "../directions.js";
+import { ChangeForm } from "./ChangeForm.jsx";
 import { LoadFail } from "./common.jsx";
 import { Drawer, EmptyState } from "./kit.jsx";
 
@@ -36,6 +37,7 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [chg, setChg] = useState(false);       // issue 1229：客户定制要求就地“记为变更”，不跳页
   const change = d.state !== "pending";
   const custom = pick === "custom";
   const must = custom || needReason(q, pick);
@@ -77,19 +79,30 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
           </div>
         )}
       </section>
-      {pick && (
+      {custom && (
+        <section className="pnl pad col g6" aria-label="客户自定义方案">
+          <b>客户自定义方案</b>
+          <div className="sub">候选只是起点。客户要的组合不在候选里时，在这里写；超出合同范围的走“记为变更”。</div>
+          <textarea aria-label="自定义方案" rows={3} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder="写下自定义方案（一句话，不写口令、IP、人名）" />
+          <div><button className="btnp" disabled={busy || !text.trim()} onClick={submit}>
+            {change ? "改选" : `作为第 ${q.options.length + 1} 个选项加入`}</button></div>
+        </section>
+      )}
+      {pick && !custom && (
         <div className="col g6">
-          <textarea aria-label={custom ? "自定义方案" : "一句理由"} rows={custom ? 3 : 2} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder={custom ? "写下自定义方案（一句话，不写口令、IP、人名）" : must ? "没有选推荐，请写一句理由" : "可写一句理由（选填）"} />
+          <textarea aria-label="一句理由" rows={2} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder={must ? "没有选推荐，请写一句理由" : "可写一句理由（选填）"} />
           <div><button className="btnp" disabled={busy || (must && !text.trim())} onClick={submit}>{change ? "改选" : "选定"}</button></div>
         </div>
       )}
       {error && <div className="sub err" role="alert">{error}</div>}
       <div className="row wrap g6">
         <button className="btn sm" aria-pressed={custom} onClick={() => { setPick(custom ? "" : "custom"); setError(""); }}>＋ 自定义</button>
-        <Link className="btn sm" to={`${base(code)}/change`}>客户定制要求 → 记为变更</Link>
+        <button className="btn sm" aria-pressed={chg} onClick={() => setChg(!chg)}>客户定制要求 → 记为变更</button>
         {d.state === "pending" && <button className="btn sm" onClick={() => onClose("已列入方案评审材料“待您决定的取舍点”")}>带到评审会让客户定</button>}
       </div>
+      {chg && <ChangeForm code={code} origin={`方案取舍 · 方向 ${d.no}`} onCancel={() => setChg(false)} onDone={(m) => onClose(m)} />}
       <div className="sub">选定后结果带入目标方案和路线图；改选时受影响的地方标“需更新”。</div>
     </Drawer>
   );

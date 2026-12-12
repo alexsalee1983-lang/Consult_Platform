@@ -4,6 +4,7 @@
 product-new 生成的占位文件（带“产品工厂占位”标记）按缺算。
 第 1、3、4 步（配置格式、模块互相声明、链步骤 Agent）已由 catalog-check 覆盖，这里只引用其问题清单。
 级别：必需（缺了会静默降级或进不了回归）/ 建议（运行层配置，缺了看板显示“未校准”、认可派不出去）。
+范围稿 3.3：代码里写死 SOC/IRE 的默认值（HARDCODED）不覆盖本产品时，以建议项报出位置，不在这里改。
 出口：命令行 product-check、GET /api/catalog/products 的 readiness 字段。
 """
 from __future__ import annotations
@@ -15,6 +16,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from app.core.yamlx import yaml_load
 
 from ..core.config import get_settings
 from ..kb import meta
@@ -34,7 +37,7 @@ class Item:
 
 @lru_cache(maxsize=32)
 def _yaml(path: str, mtime: float) -> Any:
-    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    return yaml_load(Path(path).read_text(encoding="utf-8"))
 
 
 def _load(path: Path) -> Any:
@@ -102,6 +105,20 @@ def _codes(setting: str, sep: str) -> set[str]:
     return out
 
 
+HARDCODED = (   # (位置说明, 模块, 常量名)：只报不改
+    ("app/services/indicators_v4.py PRODUCTS（产品目录读不出时看板的退回格子）", "indicators_v4", "PRODUCTS"),
+    ("app/services/automation_ledger.py LIFETIME_PRODUCTS（验收“单项目全周期人工次数”只统计这些产品）",
+     "automation_ledger", "LIFETIME_PRODUCTS"),
+)
+
+
+def _hardcoded_gaps(code: str) -> list[str]:
+    from importlib import import_module
+
+    return [where for where, mod, name in HARDCODED
+            if code not in getattr(import_module(f"app.services.{mod}"), name)]
+
+
 def check(prod: config.Product, *, base: Path | None = None, agents: Path | None = None,
           problems: list[str] | None = None) -> list[Item]:
     """逐项自检；base 为 products/、knowledge/ 所在目录，agents 为 Agent md 目录，problems 为 catalog-check 的问题。"""
@@ -134,6 +151,8 @@ def check(prod: config.Product, *, base: Path | None = None, agents: Path | None
                                   ("基线交付包项目", "BASELINE_PROJECTS", s.baseline_projects, "-")):
         ok = code in _codes(value, sep)
         items.append(Item(name, SUGGESTED, ok, [] if ok else [key]))
+    hard = _hardcoded_gaps(code)
+    items.append(Item("代码内写死的产品默认值", SUGGESTED, not hard, hard))
     return items
 
 

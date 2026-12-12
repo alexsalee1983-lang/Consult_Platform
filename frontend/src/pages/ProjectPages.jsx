@@ -1,17 +1,17 @@
 // 项目内各页（四期 A37，docs/交付链输入输出方案.md 8.1）：项目栏（左）+ 页面（右）。项目栏放全景、“输入 → 需求 → 分析 → 输出”
 // 竖向交付链、八份交付件、调研助手、设置，取代 A25② 的横向五导航；各页复用已有面板组件。
 // 条目上的“⌖ 全景”回全景并带 focus（节点 id 与 GET .../panorama 一致）。调研助手全屏单开（现场用），交付件页挂在“输出”下。
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, DELIV_STATUS } from "../api.js";
+import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader, RelLink } from "../components/kit.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
-import Closeout from "../components/Closeout.jsx";
+import { DocsTable } from "../components/DocsBoard.jsx";
+import Closeout, { closeTab } from "../components/Closeout.jsx";
 import Retention from "../components/Retention.jsx";
 import Survey from "../components/Survey.jsx";
-import OnsiteDaily from "../components/OnsiteDaily.jsx";
 import MeetingTabs, { MIDTERM, REVIEW } from "../components/MeetingTabs.jsx";
 import { blockedReason, can } from "../allowed.js";
 import { notifyTodos, outputCounts } from "../cockpit/view.js";
@@ -117,21 +117,7 @@ export function MeetingPage({ code, seg = "n1-meet" }) {
   );
 }
 
-const FORMAT = { docx: "Word", pptx: "PPT", xlsx: "Excel", platform: "平台内" };
-
-// 四期 A33：输出页按阶段列各交付件输出包（组件清单来自产品配置），已签署的给只读查看；每个阶段一键导出阶段包（未签署带“草稿”水印）。
-function Components({ items }) {
-  return (
-    <div className="row" style={{ flexWrap: "wrap", gap: 4, marginTop: 4 }}>
-      {items.map((x) => (
-        <span key={x.id} className="chip" title={`${x.client_signs ? "客户签字" : "内部"}${x.default ? "" : " · 可选"}`}>
-          {x.name} · {FORMAT[x.format] || x.format}{x.default ? "" : "（可选）"}
-        </span>
-      ))}
-    </div>
-  );
-}
-
+// issue 1229：交付件总表（54-v4 P.docs）替代旧的按阶段列表；关口合签（A76）与阶段包导出保留。
 export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管理 › 交付件里，不另出页头（六期 A171）
   const { p, error, load } = useProject(code);
   const [out, setOut] = useState(null);
@@ -143,10 +129,7 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
   const loadGates = useCallback(() => { track("gates", api.gateSigns(code), (r) => setGates(r.gates || [])); }, [code, track]);
   useEffect(loadGates, [loadGates]);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  const status = Object.fromEntries(p.deliverables.map((d) => [d.code, d.status]));
   const signed = p.deliverables.filter((d) => d.status === "signed" && !d.dropped);
-  const stages = out?.stages?.length ? out.stages
-    : [{ stage: "", deliverables: p.deliverables.map((d) => ({ ...d, components: [], signed: d.status === "signed" })) }];
   const exportStage = (stage) => {
     setMsg("");
     api.exportStage(p.code, stage).then((r) => setMsg(`已导出 ${r.name}`)).catch((e) => setMsg(e.message || "导出失败"));
@@ -164,45 +147,7 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
             {signed.length === 0 && <li><EmptyState title="还没有已签署的交付件">交付件过了质量门禁后，在上方签署。</EmptyState></li>}
           </ul>
         ) }}>
-      <div className="grid-main">
-        <section className="pnl pad" aria-label="交付件">
-          <h2 className="h2">交付件</h2>
-          {msg && <div className="sub" role="status">{msg}</div>}
-          {stages.map((st) => (
-            <Fragment key={st.stage || "all"}>
-              {st.stage && (
-                <div className="sb" style={{ marginTop: 12 }}>
-                  <h3 className="h2">{st.stage}</h3>
-                  <button type="button" className="btn" onClick={() => exportStage(st.stage)}>导出阶段包</button>
-                </div>
-              )}
-              <ul className="lst">
-                {st.deliverables.map((d) => {
-                  const s = DELIV_STATUS[status[d.code] ?? d.status] || DELIV_STATUS.not_started;
-                  return (
-                    <li key={d.code}>
-                      <div className="sb">
-                        <Link to={`${base(p.code)}/deliverables/${d.code}`} style={{ color: "var(--tx)", textDecoration: "none" }}>
-                          {delivName(d.code, d.title)}
-                          {d.signed && <span className="sub" style={{ marginLeft: 8 }}>只读查看</span>}
-                        </Link>
-                        <span className="row"><span className={`chip ${s.cls}`}>{s.label}</span><LocateLink code={p.code} node={`deliv:${d.code}`} /></span>
-                      </div>
-                      {d.components?.length > 0 && <Components items={d.components} />}
-                    </li>
-                  );
-                })}
-              </ul>
-            </Fragment>
-          ))}
-          {out?.closeout?.length > 0 && (
-            <>
-              <h3 className="h2" style={{ marginTop: 12 }}>结项复盘</h3>
-              <Components items={out.closeout} />
-            </>
-          )}
-        </section>
-      </div>
+      <DocsTable p={p} out={out} msg={msg} onExportStage={exportStage} />
       </CockpitDesk>
     </>
   );
@@ -210,14 +155,17 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
 
 // 结项汇报 › 收尾（示意 54 v4）：一个对象四步，验收 → 复盘 → 归档 → 处置（处置最后做：去标识候选要先从资料里取）。
 // 验收对照、签字凭证、复盘在结项清单里，归档与处置在保留期里（原挂在设置页，挪到这里）
+// 六期 #1230：四个页签（验收 → 复盘 → 归档 → 处置），?tab= 直达；保留期与删除只在“处置”页签
 export function ClosePage({ code }) {
   const { p, error, load } = useProject(code);
+  const [params] = useSearchParams();
+  const tab = closeTab(params.get("tab"));
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   return (
     <>
       {head(p, stepName("n5-close", p.depth))}
-      <Closeout p={p} onChange={load} />
-      {can(p, "manage") ? <Retention p={p} onChange={load} /> : (
+      <Closeout p={p} onChange={load} tab={tab} />
+      {tab !== "dispose" ? null : can(p, "manage") ? <Retention p={p} onChange={load} /> : (
         <details className="pnl pad" aria-label="项目经理专属设置">
           <summary>保留期与删除（项目经理处理）</summary>
           <div className="sub" role="note">{blockedReason(p, "manage")}</div>
@@ -241,19 +189,6 @@ export function SurveyFull({ code }) {
       <div className="sb"><Link className="sub" to={`${base(p.code)}/n2-run`} onClick={back}>← 返回 {p.code} · 现场访谈 › 现场</Link><span className="cap">{p.service}</span></div>
       <Survey code={p.code} tier={p.tier} />
     </div>
-  );
-}
-
-// 六期 A130：现场访谈 › 现场——调研助手入口（全屏，现场用）+ 驻场日报（驻场期间替代周报）
-export function OnsiteRunPage({ code }) {
-  const { p, error, load } = useProject(code);
-  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  return (
-    <>
-      {head(p, stepName("n2-run", p.depth))}
-      <div className="pnl pad mb12" role="note">现场访谈与观察用 <Link to={`${base(p.code)}/survey`}>调研助手 ⤢</Link>（全屏，现场用）。</div>
-      <OnsiteDaily code={p.code} base={base(p.code)} />
-    </>
   );
 }
 

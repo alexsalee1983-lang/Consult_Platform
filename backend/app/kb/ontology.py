@@ -16,7 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-import yaml
+from app.core.yamlx import yaml_load
 
 TOOLS = ("题库", "评分锚定", "发现初判", "整改建议模板", "基准数据")   # 五类判断工具（4.1）
 DIMS = ("enough", "fresh", "reliable")                                # 够不够、新不新、靠不靠谱
@@ -64,7 +64,7 @@ class View:
 
 
 def _read(path: Path) -> dict[str, Any]:
-    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return yaml_load(path.read_text(encoding="utf-8")) or {}
 
 
 def _build(domains_doc: Mapping[str, Any], catalog: Mapping[str, Any], problems: list[str]) -> Ontology:
@@ -78,7 +78,8 @@ def _build(domains_doc: Mapping[str, Any], catalog: Mapping[str, Any], problems:
     controls: dict[str, Control] = {}
     for c in catalog.get("controls") or []:
         cid, product = str(c.get("id", "")), str(c.get("product", ""))
-        key = overrides.get(cid) or (defaults.get(product) or {}).get(str(c.get("domain", "")), "")
+        by_domain = defaults.get(product) or {}       # "*"：该产品不论原域都挂这一域（GEN 共性项挂 GOV，#1240）
+        key = overrides.get(cid) or by_domain.get(str(c.get("domain", ""))) or by_domain.get("*", "")
         if key not in keys:
             problems.append(f"{cid} 没有可用的统一主域（产品 {product} 原域 {c.get('domain')!r}）")
         sec = tuple(s for s in secondary.get(cid) or [] if s != key)

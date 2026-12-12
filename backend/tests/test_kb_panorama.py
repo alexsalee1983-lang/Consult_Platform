@@ -132,3 +132,26 @@ def test_api_requires_login():
 
     with TestClient(app) as c:
         assert c.get("/api/kb/panorama").status_code == 401
+
+
+def test_reuse_top_cited_last_date_zero_and_restricted():
+    """K3（#1228）：引用 · 复用表——按引用次数取前几条，带最后引用日；零引用另计数；受限条目对顾问不列标题。"""
+    from datetime import UTC, datetime
+
+    from app.kb.cite_archive import Cite
+
+    rows = [_row(1), _row(2), _row(3), _row(4, restricted=True, visible_roles=())]
+    cites = {"KB-000001": Cite(3, datetime(2026, 12, 1, tzinfo=UTC)), "KB-000002": Cite(7, datetime(2026, 12, 5, tzinfo=UTC)),
+             "KB-000004": Cite(9, None)}
+    out = pn.reuse(rows, cites, knowledge=False)
+    assert [x["doc_id"] for x in out["top"]] == ["KB-000002", "KB-000001"]      # 受限条目顾问看不到
+    assert out["top"][0] == {"doc_id": "KB-000002", "title": "虚拟条目 2", "citations": 7, "last_cited": "2026-12-05"}
+    assert out["zero"] == 1                                                     # KB-000003
+    k = pn.reuse(rows, cites, knowledge=True, limit=1)
+    assert [x["doc_id"] for x in k["top"]] == ["KB-000004"] and k["top"][0]["last_cited"] is None
+
+
+def test_api_panorama_has_reuse():
+    with logged_in_client(app, create_user(("consultant",))) as c:
+        body = c.get("/api/kb/panorama").json()
+    assert set(body["reuse"]) == {"top", "zero"} and isinstance(body["reuse"]["zero"], int)

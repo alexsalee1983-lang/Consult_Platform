@@ -15,7 +15,8 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "pm1", displayName: "林舟", roles: ["consultant"] }, logout: async () => {} }),
 }));
 const { ApiError } = await import("../api.js");
-const { ContractPage, TeamPage, PrecheckPage, SIGN_CHAIN } = await import("./InitPages.jsx");
+const { LOADING_TEXT } = await import("../components/common.jsx");
+const { ContractPage, TeamPage, PrecheckPage, SIGN_CHAIN, DUTY } = await import("./InitPages.jsx");
 const { default: Overview } = await import("./Overview.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,6 +29,8 @@ async function render(node, path = "/project/BANK-A") {
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
 const btn = (c, t) => [...c.querySelectorAll("button")].find((b) => b.textContent === t);
+const tabs = (c) => [...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent);
+const click = async (b) => { await act(async () => { b.click(); }); await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 const PROJECT = { code: "BANK-A", industry: "银行", service: "SOC 建设咨询", phase_name: "启动", phase: 0, tier: "standard", week: 1,
   next_milestone: "启动会", depth: "standard", deliverables: [], confirmations: [] };
 const PRE = {
@@ -35,7 +38,7 @@ const PRE = {
   counts: { writable: 3, weak: 0, blocked: 1 }, intake_link: "/kb/intake",
   chapters: [{ chapter: "SOC.事件响应", status: "blocked", label: "不能写" }, { chapter: "SOC.监测", status: "writable", label: "可写" }],
   gaps: [{ key: "g1", layer: "模板", chapters: ["SOC.事件响应"], pushed: false, state: "pending", state_label: "未推入", route_label: "", need_by: null }],
-  pushed: 0,
+  pushed: 0, snapshot: { id: 7, date: "2026-12-01", label: "S-20261201" },
   tradeoff: { blocked: 1, expected_by: null, undated: 1, late: false, question: "本项目 1 章知识不能写，是否等补齐再写这几章？",
     options: [{ key: "wait", label: "等补齐", hint: "" }, { key: "go", label: "先开工", hint: "" }], to: "业务负责人", cc: "项目经理", note: "只给取舍，不拦立项" },
   decision: { state: "pending", notes: [{ by: "pm1", text: "第 3 章可延后" }], allowed_actions: ["note"] },
@@ -50,6 +53,7 @@ test("立项 › 预检：可写率、逐章、本项目缺口；项目经理能
   stub.kbTradeoffNote = note;
   const c = await render(<PrecheckPage code="BANK-A" />, "/project/BANK-A/p0-kb");
   expect(c.querySelector("h1").textContent).toContain("预检");
+  expect(c.querySelector('[aria-label="立项快照"]').textContent).toBe(" · 立项快照 S-20261201");   // K3：立项当日知识快照号
   expect(c.querySelector('[aria-label="逐章可写"]').textContent).toContain("事件响应");
   expect(c.querySelector('[aria-label="逐章可写"]').textContent).not.toContain("SOC.");   // 不显示内部前缀
   expect(c.querySelector('[aria-label="本项目缺口"]').textContent).toContain("未推入");
@@ -101,16 +105,23 @@ test("驾驶舱只留预检摘要：没有生成补齐、决定按钮与意见�
   expect(c.querySelector('input[aria-label="补充意见"]')).toBeNull();
 });
 
-test("立项 › 团队：成员与角色、评审链、客户接口人只读（不显示联系方式），维护链到团队与转交", async () => {
+test("立项 › 团队（54 v4）：我方团队 ｜ 客户接口人（通讯录）两页签；分工列；接口人只读（不显示联系方式），维护链到团队与转交", async () => {
   stub.project = async () => PROJECT;
   stub.members = async () => [{ username: "pm1", display_name: "林舟", project_role: "manager" }, { username: "c1", display_name: "许晴", project_role: "member" }];
   stub.keyPersons = async () => ({ manager: true, persons: [{ id: 1, role: "日常接口人", name: "接口人甲", contact: "分机 0000", signer: true, status: "active", status_name: "在任", can_edit: true }] });
   const c = await render(<TeamPage code="BANK-A" />, "/project/BANK-A/p0-team");
+  expect(tabs(c)).toEqual(["我方团队", "客户接口人（通讯录）"]);
   const us = c.querySelector('[aria-label="我方团队"]');
   expect(us.textContent).toContain("林舟");
   expect(us.textContent).toContain("项目经理");
+  expect(us.textContent).toContain("分工");
+  expect(us.textContent).toContain(DUTY.manager);
+  expect(us.textContent).toContain(DUTY.member);
   expect(us.textContent).toContain(SIGN_CHAIN.join(" → "));
+  expect(c.querySelector('[aria-label="客户接口人"]')).toBeNull();
+  await click([...c.querySelectorAll('[role="tab"]')][1]);
   const cu = c.querySelector('[aria-label="客户接口人"]');
+  expect(cu.textContent).toContain("平台用途");
   expect(cu.textContent).toContain("接口人甲");
   expect(cu.textContent).toContain("授权书签字人");
   expect(cu.textContent).not.toContain("分机");
@@ -127,7 +138,7 @@ test("立项 › 团队：成员取数失败给重试，不当成没有成员", 
   expect(btn(c, "重试")).toBeTruthy();
 });
 
-test("立项 › 合同：要点卡与范围怎么改，链到计划与人日、变更登记册", async () => {
+test("立项 › 合同（54 v4）：要点卡 ｜ 范围基线两页签；范围基线表（条目 / 来源 / 锁定），范围怎么改链到计划与人日、变更登记册", async () => {
   stub.project = async () => PROJECT;
   stub.intake = async () => ({ intake: true, tier: "standard", is_manager: true, fields: [{ key: "goal", name: "目标", drives: "D1" }],
     states: { verified: "已核对", unstated: "合同未写明" }, basis_kinds: { contract: "合同" }, versions: [], history: [],
@@ -137,9 +148,57 @@ test("立项 › 合同：要点卡与范围怎么改，链到计划与人日、
   stub.projectProfile = async () => ({ fields: [], missing: [] });
   const c = await render(<ContractPage code="BANK-A" />, "/project/BANK-A/p0-contract");
   expect(c.querySelector("h1").textContent).toContain("合同");
+  expect(tabs(c)).toEqual(["要点卡", "范围基线"]);
   expect(c.querySelector('[aria-label="合同要点卡"]')).toBeTruthy();   // 要点卡与授权台账在这里维护
+  expect(c.querySelector('[aria-label="范围基线"]')).toBeNull();
+  await click([...c.querySelectorAll('[role="tab"]')][1]);
+  const bl = c.querySelector('[aria-label="范围基线"]');
+  expect(bl.textContent).toContain("目标");
+  expect(bl.textContent).toContain("建立安全运营体系");
+  expect(bl.textContent).toContain("合同");
+  expect(bl.textContent).toContain("已锁定");   // 要点卡已核对且关口 1 齐 → 锁定
+  expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
   const scope = c.querySelector('[aria-label="范围怎么改"]');
   expect(scope.querySelector('a[href="/project/BANK-A/plan"]')).toBeTruthy();
   expect(scope.querySelector('a[href="/project/BANK-A/change"]')).toBeTruthy();
 });
 
+// #1200（#1092 走查 #11～#13）：立项三页加载与失败三态
+test("立项 › 团队：成员、接口人请求中显示加载，不是空白表格", async () => {
+  stub.project = async () => PROJECT;
+  const c = await render(<TeamPage code="BANK-A" />);
+  expect(c.querySelector('[aria-label="我方团队"]').textContent).toContain(LOADING_TEXT);
+  await click([...c.querySelectorAll('[role="tab"]')][1]);
+  expect(c.querySelector('[aria-label="客户接口人"]').textContent).toContain(LOADING_TEXT);
+});
+
+test("立项 › 合同：要点卡请求中显示加载；项目画像取数失败明示并给重试，不整块消失", async () => {
+  stub.project = async () => PROJECT;
+  stub.projectProfile = async () => { throw new ApiError(500, "boom"); };
+  const c = await render(<ContractPage code="BANK-A" />);
+  expect(c.textContent).toContain(`合同要点${LOADING_TEXT}`);
+  expect(c.textContent).toContain("项目画像：这部分没取到");
+  expect(btn(c, "重试")).toBeTruthy();
+});
+
+test("立项 › 预检：请求中用公共加载提示", async () => {
+  stub.project = async () => PROJECT;
+  const c = await render(<PrecheckPage code="BANK-A" />);
+  expect(c.textContent).toContain(`知识预检${LOADING_TEXT}`);
+  expect(c.textContent).not.toContain("读取知识预检…");
+});
+
+test("立项 › 合同 › 范围基线：关口 1 未齐是草案，逐条显示要点状态；地址 ?tab=base 直达", async () => {
+  stub.project = async () => PROJECT;
+  stub.intake = async () => ({ intake: true, tier: "standard", is_manager: true,
+    fields: [{ key: "scope", name: "范围", drives: "" }, { key: "amount", name: "合同金额", drives: "" }],
+    states: { verified: "已核对", clarify: "待与客户澄清" }, basis_kinds: {}, versions: [], history: [],
+    card: { version: 2, status: "draft", fields: { scope: { value: "总行 + 2 家分行", state: "clarify", source: "建议书" }, amount: { value: "保密", state: "verified" } } },
+    ledger: [], gate1: { missing: ["启动会确认单"] } });
+  const c = await render(<ContractPage code="BANK-A" />, "/project/BANK-A/p0-contract?tab=base");
+  const bl = c.querySelector('[aria-label="范围基线"]');
+  expect(bl.textContent).toContain("草案");
+  expect(bl.textContent).toContain("待与客户澄清");
+  expect(bl.textContent).toContain("总行 + 2 家分行");
+  expect(bl.textContent).not.toContain("合同金额");   // 只列定范围的条目
+});

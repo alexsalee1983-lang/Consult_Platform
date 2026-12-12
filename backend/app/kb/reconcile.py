@@ -28,9 +28,10 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.yamlx import yaml_load
 
 from ..core.db import utcnow
 from . import demand_discovery, meta
@@ -71,6 +72,10 @@ class Rules:
     calibration: dict[str, float] = field(default_factory=lambda: dict(CALIBRATION))   # B73：签字交付件校准
     discovery_weekly_max: int = 3                        # #905：每产品每周最多出几张提议
     discovery_exclude: tuple[str, ...] = ()              # #905：不算零命中的账号（评测、冒烟）
+    card_minutes: int = 15                               # K3（X12-5）：每张知识卡预计耗时（分钟）
+    excerpt_max: int = 200                               # K3（X12-2）：行业参考 S4 单条摘录上限（字）
+    marketing_max: int = 40                              # K3（X12-2）：行业参考 S4 营销占比上限（%），超过不收
+    label_confidence_min: float = 0.8                    # K3（X12-6）：Agent 标签置信 >= 此值直接用，低的交人确认
 
 
 def parse_rules(raw: Mapping[str, Any]) -> Rules:
@@ -118,20 +123,30 @@ def parse_rules(raw: Mapping[str, Any]) -> Rules:
         problems.append("reconcile.calibration 只能有 " + "、".join(CALIBRATION) + "，且都为正数")
     elif not (cal["light"] < cal["heavy"] <= 1 and cal["diverge_rate"] <= 1):
         problems.append("reconcile.calibration 应满足 light < heavy <= 1、diverge_rate <= 1")
+    minutes = r.get("card_minutes", 15)
+    if not (isinstance(minutes, int) and not isinstance(minutes, bool) and minutes > 0):
+        problems.append("reconcile.card_minutes 应为正整数（分钟）")
+    ref = {"excerpt_max": 200, "marketing_max": 40, **(r.get("industry_ref") or {})}
+    if set(ref) != {"excerpt_max", "marketing_max"} or not all(
+            isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in ref.values()) or ref["marketing_max"] > 100:
+        problems.append("reconcile.industry_ref 只能有 excerpt_max（字）、marketing_max（%，<= 100），且都为正整数")
+    conf = r.get("label_confidence_min", 0.8)
+    if not (isinstance(conf, int | float) and not isinstance(conf, bool) and 0 < conf <= 1):
+        problems.append("reconcile.label_confidence_min 应为 0～1 之间的数")
     if problems:
         raise ValueError("；".join(problems))
     return Rules(version, ctx, tg, rate, str(r.get("conflict_tag") or "冲突未决"),
                  {k: float(v) for k, v in sev.items()}, (combo[0].upper(), combo[1], combo[2]), int(fab_days),
                  {k: float(v) for k, v in hours.items()},
-                 int(days), int(hits), {k: float(v) for k, v in cal.items()}, int(weekly), tuple(excl))
+                 int(days), int(hits), {k: float(v) for k, v in cal.items()}, int(weekly), tuple(excl),
+                 int(minutes), int(ref["excerpt_max"]), int(ref["marketing_max"]), float(conf))
 
 
 def load_rules(base: Path | None = None) -> Rules:
     from ..products.config import catalog_dir
-
     from ..services import rule_set
 
-    raw = yaml.safe_load(((base or catalog_dir()) / RULES_FILE).read_text(encoding="utf-8")) or {}
+    raw = yaml_load(((base or catalog_dir()) / RULES_FILE).read_text(encoding="utf-8")) or {}
     raw = rule_set.overlay(raw)                    # 六期 C2：页面改过、负责人批准过的规则值与 r#
     return parse_rules(raw)
 
@@ -488,6 +503,7 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
             "trend": _page_trend(trend), "trend_v33": trend,
             # ---- 以下为 A64 健康总览页面字段（frontend/src/kbHealth.js 的接口约定），与上面同一份对账结果 ----
             "writable_rate": runs[head]["rate"] if head in runs else None,
+            "basis_target": eng.rules.basis_banner_rate,      # K3：依据层可用率常驻指标门槛（同横幅线）
             "writable_rate_all": pct(sum(runs[p]["writable"] for p in prods), sum(runs[p]["defined"] for p in prods)),
             # #905：按格子算（已定义格 ÷ 全部格），与图例“需求未定义 N 格”同一口径；没有新格式槽位的产品计 0
             "defined_rate": pct(sum(c["status"] != "grey" for r in heat.values() for c in r.values()),
@@ -567,7 +583,7 @@ def cell(db: Session, product: str, domain: str, industry: str | None = None, re
         out.append({"industry": i, "jurisdiction": j, "chapters": chs})
     name = next((d.name for d in eng.onto.domains if d.key == domain), "")
     return {"product": product, "domain": domain, "domain_name": name, "rules_version": eng.rules.version,
-            "contexts": out, **_page_cell(out)}
+            "contexts": out, **_page_cell(out, eng.rules.card_minutes)}
 
 
 SLOT_LAYER = {"依据": "basis", "方法": "method", "实践": "practice"}
@@ -582,7 +598,7 @@ def _page_reason(s: Mapping[str, Any]) -> str:
     return "missing" if "none" in rs or not rs else PAGE_REASON[rs[0]]
 
 
-def _page_cell(ctxs: list[dict[str, Any]]) -> dict[str, Any]:
+def _page_cell(ctxs: list[dict[str, Any]], minutes: int = 15) -> dict[str, Any]:
     """A64 抽屉字段（frontend/src/kbHealth.js mockCell 的形状）：首个行业 × 地域为主，其余列在“其他范围”。"""
     def state_of(c: Mapping[str, Any]) -> str:
         sts = [ch["status"] for ch in c["chapters"]]
@@ -607,7 +623,7 @@ def _page_cell(ctxs: list[dict[str, Any]]) -> dict[str, Any]:
     basis = {"have": sum(x["state"] == "ok" for x in items), "need": len(items), "items": items} if items else None
     gaps = [s for s in slots if s["state"] != "ok"]
     todo = [{"action": "补做法" if s["state"] == "missing" else "认可", "what": s["slot"], "who": "产品专家",
-             "minutes": 15, "fill": "expert"} for s in gaps if s["layer"] == "实践"]
+             "minutes": minutes, "fill": "expert"} for s in gaps if s["layer"] == "实践"]
     return {
         "state": state, "scope": f"{main['industry']} · {region_name(main['jurisdiction'])}",
         "chapters": [f"{ch['chapter']} {ch['title']}".strip() for ch in main["chapters"]],

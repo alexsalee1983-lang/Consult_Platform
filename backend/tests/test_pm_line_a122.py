@@ -192,3 +192,25 @@ def test_non_member_404():
     assert other.get(f"/api/projects/{code}/pm").status_code == 404
     assert other.get(f"/api/projects/{code}/pm/weekly-report").status_code == 404
 
+
+
+def test_weekly_auto_final_without_exceptions(proj):
+    """六期 G5 #1240（总成第 219 行人工收窄）：周报无例外自动定稿、导出前不必审；有问题风险或逾期催收才提示先看。"""
+    code, member, _ = proj
+    w = member.get(f"/api/projects/{code}/pm/weekly-report").json()
+    ov = member.get(f"/api/projects/{code}/pm").json()
+    n = len(ov["issues"]["items"]) + sum(1 for x in ov["chase"]["items"] if x["overdue"])
+    assert w["exceptions"] == n and w["auto_final"] is (n == 0)
+    assert ("无例外，已自动定稿" in w["note"]) is (n == 0)
+    assert "人审" not in w["note"]
+    from app.project import pm_line
+    with SessionLocal() as db:
+        p = _project(db, code)
+        real = pm_line.overview
+        try:
+            pm_line.overview = lambda db_, p_, t_=None: {**real(db_, p_, t_), "issues": {"items": [
+                {"kind": "issue", "text": "虚拟问题"}]}}
+            w2 = pm_line.weekly_report(db, p)
+        finally:
+            pm_line.overview = real
+    assert w2["auto_final"] is False and w2["exceptions"] >= 1 and "例外" in w2["note"]

@@ -142,16 +142,20 @@ def read_offline(db: Session, user: User, p: Project, kind: str, data: bytes, ba
     a, b = [_norm(x) for x in base], [_norm(x) for x in lines]
     added: list[str] = []
     removed: list[str] = []
+    hunks: list[dict[str, list[str]]] = []   # 六期 issue 1231（MD.diff）：按顺序的相同段 / 改动处，前端逐条采纳后合并
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
-        if op in ("replace", "delete"):
-            removed += a[i1:i2]
-        if op in ("replace", "insert"):
-            added += b[j1:j2]
+        if op == "equal":
+            hunks.append({"same": lines[j1:j2]})
+            continue
+        removed += a[i1:i2]
+        added += b[j1:j2]
+        hunks.append({"removed": base[i1:i2], "added": lines[j1:j2]})
     audit.record(db, actor=user.username, action=IMPORT_ACTION, result="allowed", project_code=p.code, **meta,
                  added=len(added), removed=len(removed), comments=len(comments))
     db.commit()
     return {"kind": kind, "name": KINDS[kind][0], "added": added, "removed": removed,
-            "comments": [{"text": c} for c in comments], "text": "\n".join(lines)}
+            "comments": [{"text": c} for c in comments], "text": "\n".join(lines),
+            "hunks": hunks}
 
 
 def base_lines(data: bytes) -> list[str]:

@@ -14,10 +14,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from app.core.yamlx import yaml_load
 
 from ..models import KbControl, KbControlCheckpoint, KbControlMapping, KbFramework
 
@@ -149,8 +149,8 @@ def import_files(db: Session, base: Path | None = None) -> dict[str, int]:
     from ..products.config import catalog_dir
 
     d = (base or catalog_dir()) / "knowledge" / "controls"
-    catalog = yaml.safe_load((d / "v0.yaml").read_text(encoding="utf-8"))
-    mappings = yaml.safe_load((d / "mappings_v0.yaml").read_text(encoding="utf-8"))
+    catalog = yaml_load((d / "v0.yaml").read_text(encoding="utf-8"))
+    mappings = yaml_load((d / "mappings_v0.yaml").read_text(encoding="utf-8"))
     added = import_catalog(db, catalog, mappings)
     db.commit()
     return added
