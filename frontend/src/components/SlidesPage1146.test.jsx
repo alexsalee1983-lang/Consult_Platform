@@ -9,6 +9,9 @@ vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
     midtermPpt: async (code) => { calls.push(["midterm", code]); },
+    exportPrecheck: async () => ({ items: [], format: [] }),
+    surveyFacts: async () => [],
+    findingRows: async () => ({ rows: [] }),
     exportPlanReview: async (code) => { calls.push(["review", code]); },
     exportPpt: async (code, d) => { calls.push(["ppt", code, d]); },
     tradeoffs: async () => ({

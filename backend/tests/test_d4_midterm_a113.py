@@ -5,6 +5,7 @@
 F-06 已签署不符合，其余符合。
 """
 import io
+import json
 
 import pytest
 from pptx import Presentation
@@ -96,6 +97,30 @@ def test_midterm_pptx_pages(proj):
         a = db.scalars(select(AuditLog).where(AuditLog.action == "d4.midterm_export")
                        .order_by(AuditLog.id.desc())).first()
         assert a is not None and "夜间无人值守" not in str(a.detail)
+
+
+# issue 1361（54-v4 f-m3-pre）：管理层版 / 部门版；部门版逐能力域展开差距，管理层版不展开
+def test_midterm_pptx_dept_version(proj):
+    code, member, _ = proj
+
+    def deck(q: str) -> tuple[list[str], int]:
+        r = member.get(_url(code, f"d4/midterm.pptx{q}"))
+        assert r.status_code == 200, r.text
+        prs = Presentation(io.BytesIO(r.content))
+        texts = ["\n".join(sh.text_frame.text for sh in s.shapes if sh.has_text_frame) for s in prs.slides]
+        return texts, len(prs.slides)
+    mgmt, n_mgmt = deck("")
+    dept, n_dept = deck("?version=dept")
+    for texts in (mgmt, dept):
+        for title in ("调研开展情况", "总体结论", "差距热力图", "前 5 项高风险", "请您确认", "下一步"):
+            assert any(title in t for t in texts)
+    assert any("分领域差距" in t for t in mgmt) and not any("分领域差距 · " in t for t in mgmt)
+    assert sum("分领域差距 · " in t for t in dept) >= 1 and n_dept > n_mgmt
+    assert member.get(_url(code, "d4/midterm.pptx?version=x")).status_code == 422
+    with SessionLocal() as db:
+        a = db.scalars(select(AuditLog).where(AuditLog.action == "d4.midterm_export")
+                       .order_by(AuditLog.id.desc())).first()
+        assert a is not None and json.loads(a.detail).get("version") == "dept"
 
 
 # ⑬ 回流复用 A103：接受 / 不接受补证 / 改措辞，新章转变更单，口径进定制项，刷新 D4 并给 D5 / D7 / D8 标需更新

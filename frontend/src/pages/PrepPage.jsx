@@ -8,7 +8,7 @@
 // 导出离线包 = 访谈计划与提纲 Word（日程 + 各场提纲，含“现场要看”），导出即外发登记。
 // 原“输入”页的合同层在 立项 › 合同，资料层在 现场访谈 › 回收 › 资料（#1147），老页删除留给 #924。
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import InterviewPlan from "../components/InterviewPlan.jsx";
@@ -60,48 +60,203 @@ export function obsList(outline) {
   return [...by.values()];
 }
 
-function SurveyAlign({ code, strict }) {
-  const agenda = useLoad(useCallback(() => api.surveyAgenda(code), [code]));
-  const packs = useLoad(useCallback(() => api.surveyPacks(code), [code]));
-  const [d2, setD2] = useState(null);
-  useEffect(() => { api.d2Pack(code).then(() => setD2({ ok: true })).catch((e) => setD2({ error: e.message })); }, [code]);
-  const rows = confirmFirst(agenda.d);
-  const manual = (agenda.d?.manual || []).length;
+// 六期 issue 1360（54 v4 f-m2-survey）：问卷全景。自评三档按题选项的成熟度顺序判（选项从低到高排，“不清楚”不计）：
+// 最高一档 = 已具备，最低一档 = 未具备，其余 = 部分；作废的答案不计。
+export function selfLevel(f) {
+  const i = (f.options || []).findIndex((o) => o.key === f.value);
+  if (i < 0 || f.options.length < 2) return null;
+  return i === f.options.length - 1 ? "ok" : i === 0 ? "no" : "part";
+}
+
+export function panorama(facts, rows) {
+  const live = (facts || []).filter((f) => f.fact_status !== "superseded");
+  const domOf = new Map(live.map((f) => [f.qid, f.domain || "其他"]));
+  const doms = new Map();
+  let ok = 0, all = 0;
+  for (const f of live) {
+    const lv = selfLevel(f);
+    if (!lv) continue;
+    const d = doms.get(domOf.get(f.qid)) || { name: domOf.get(f.qid), ok: 0, part: 0, no: 0, conflict: new Set(), insufficient: 0 };
+    d[lv] += 1;
+    if (f.conflict) d.conflict.add(f.qid);
+    doms.set(d.name, d);
+    all += 1;
+    if (lv === "ok") ok += 1;
+  }
+  for (const q of rows) {
+    const d = doms.get(domOf.get(q.qid));
+    if (d && q.reason === "insufficient") d.insufficient += 1;
+  }
+  return {
+    roles: new Set(live.map((f) => f.respondent_role).filter(Boolean)).size,
+    ready: all ? Math.round((ok / all) * 100) : null,
+    conflicts: rows.filter((q) => q.reason === "conflict").length,
+    insufficient: rows.filter((q) => q.reason === "insufficient").length,
+    domains: [...doms.values()],
+  };
+}
+
+function verdict(d) {
+  const parts = [];
+  if (d.conflict.size) parts.push(`部门间矛盾 ${d.conflict.size} 题`);
+  if (d.insufficient) parts.push(`无证据 ${d.insufficient} 题`);
+  const n = d.ok + d.part + d.no;
+  const head = d.ok * 2 > n ? "多数已具备，现场快速确认" : d.no * 2 > n ? "多数未具备，差距集中" : "部分具备，现场逐题核实";
+  return parts.length ? `${parts.join("、")} → 现场先确认` : head;
+}
+
+const LV = [["ok", "已具备", "var(--ok)"], ["part", "部分", "var(--amber)"], ["no", "未具备", "var(--crim)"]];
+
+function LevelBar({ d }) {
+  const n = d.ok + d.part + d.no;
+  let x = 0;
+  return (
+    <svg viewBox="0 0 100 4" width="100%" height="8" preserveAspectRatio="none" role="img"
+      aria-label={`已具备 ${d.ok} · 部分 ${d.part} · 未具备 ${d.no}`}>
+      <rect x="0" y="0" width="100" height="4" fill="var(--s3)" />
+      {n > 0 && LV.map(([k, , color]) => {
+        const w = (d[k] / n) * 100;
+        const el = <rect key={k} x={x} y="0" width={w} height="4" fill={color} />;
+        x += w;
+        return el;
+      })}
+    </svg>
+  );
+}
+
+function Panorama({ pano, rows, questions }) {
+  const kpi = (cap, v, sub, tone) => (
+    <div className="pnl pad">
+      <div className="cap">{cap}</div><div className={`kpi-v mono${tone ? ` ${tone}` : ""}`}>{v}</div><div className="sub">{sub}</div>
+    </div>
+  );
   return (
     <>
-      {d2?.error && (
-        <div className="note-amber" role="status">先发布调研包：{d2.error}。<Link to={delivTo(code, "D2")}>去调研包</Link></div>
-      )}
-      {strict ? (
-        <>
-          <div className="pnl pad sub" role="note">严格档不发客户自评包：客户在现场去标识后按摘要卡提交，先登记书面同意再导入。</div>
-          <StrictCards code={code} />
-        </>
-      ) : packs.bad ? <LoadFail what="调研包与客户自评" onRetry={packs.load} />
-        : packs.d ? <SelfEval code={code} packs={packs.d} /> : <Loading inline />}
-      <section className="pnl pad mt8" aria-label="本场先确认">
-        <div className="sb">
-          <h2 className="h2">待确认（进“本场先确认”）{rows.length || ""}</h2>
-          {manual > 0 && <StatusChip tone="warn">转人工 {manual} 项</StatusChip>}
+      <div className="kpis mb12" aria-label="问卷全景">
+        {kpi("回收", `${pano.roles} 部门`, questions ? `${questions} 题` : "按部门裁题")}
+        {kpi("自评“已具备”", pano.ready == null ? "—" : `${pano.ready}%`, "按可判定的封闭题计")}
+        {kpi("部门间矛盾", pano.conflicts, "同一题答案不同")}
+        {kpi("待确认", rows.length, `含无证据 ${pano.insufficient}`)}
+      </div>
+      <section className="pnl pad mb8" aria-label="分领域自评区">
+        <div className="sb"><h2 className="h2">分领域自评</h2>
+          <span className="row g10">{LV.map(([k, n, color]) => (
+            <span key={k} className="sub"><svg width="8" height="8" aria-hidden="true"><rect width="8" height="8" fill={color} /></svg> {n}</span>
+          ))}</span>
         </div>
-        {agenda.bad ? <LoadFail what="现场议程" onRetry={agenda.load} /> : !agenda.d ? <Loading inline /> : rows.length ? (
+        {pano.domains.length ? (
           <div className="tbl-wrap">
-            <table className="tbl" aria-label="本场先确认">
-              <thead><tr><th align="left">待确认</th><th align="left">放进哪场</th><th align="left">类型</th></tr></thead>
+            <table className="tbl" aria-label="分领域自评">
+              <thead><tr><th align="left">领域</th><th align="left">已具备 / 部分 / 未具备</th><th align="left">汇总结论</th></tr></thead>
               <tbody>
-                {rows.map((q) => (
-                  <tr key={q.qid}>
-                    <td><span className="mono">{q.qid}</span> {q.text}</td>
-                    <td>{q.at.join("、")}</td>
-                    <td><StatusChip tone={KINDS[q.reason][1]}>{KINDS[q.reason][0]}</StatusChip></td>
+                {pano.domains.map((d) => (
+                  <tr key={d.name}>
+                    <td>{d.name}</td>
+                    <td><LevelBar d={d} /><span className="sub mono">{d.ok} / {d.part} / {d.no}</span></td>
+                    <td className="sub">{verdict(d)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <EmptyState title="没有要当场确认的题">问卷回收与客户资料已能回答的，现场只快速确认。</EmptyState>}
-        <div className="sub mt8">矛盾、无证据、开放题由议程自动放进相关场次；已访谈仍定不了的转人工确认卡。</div>
+        ) : <EmptyState title="问卷还没回收">客户自评回收后按领域汇总在这里。</EmptyState>}
       </section>
+    </>
+  );
+}
+
+// 你的审阅：待确认默认全勾进“本场先确认”，取消勾选的现场不问；标“访谈要追问”；审阅完成才开始访谈。
+// 审阅记录先存在本机浏览器（按项目），剔除未勾项、追问标记写回提纲接口由后端单跟进。
+const reviewKey = (code) => `prep-review:${code}`;
+function loadReview(code) {
+  try { return JSON.parse(localStorage.getItem(reviewKey(code))) || {}; } catch { return {}; }
+}
+
+function SurveyAlign({ code, strict }) {
+  const agenda = useLoad(useCallback(() => api.surveyAgenda(code), [code]));
+  const packs = useLoad(useCallback(() => api.surveyPacks(code), [code]));
+  const facts = useLoad(useCallback(() => api.surveyFacts(code), [code]));
+  const [d2, setD2] = useState(null);
+  const [rv, setRv] = useState(() => loadReview(code));
+  useEffect(() => { api.d2Pack(code).then(() => setD2({ ok: true })).catch((e) => setD2({ error: e.message })); }, [code]);
+  const save = (n) => { setRv(n); try { localStorage.setItem(reviewKey(code), JSON.stringify(n)); } catch { /* 本机存不下不影响页面 */ } };
+  const rows = confirmFirst(agenda.d);
+  const manual = (agenda.d?.manual || []).length;
+  const off = new Set(rv.off || []);
+  const ask = new Set(rv.ask || []);
+  const flip = (k, qid) => {
+    const s = new Set(rv[k] || []);
+    if (s.has(qid)) s.delete(qid); else s.add(qid);
+    save({ ...rv, [k]: [...s], done: false });
+  };
+  const picked = rows.filter((q) => !off.has(q.qid)).length;
+  const pano = facts.d ? panorama(facts.d, rows) : null;
+  return (
+    <>
+      {d2?.error && (
+        <div className="note-amber" role="status">先发布调研包：{d2.error}。<Link to={delivTo(code, "D2")}>去调研包</Link></div>
+      )}
+      <div className="sb mb8">
+        <div className="sub">你审阅问卷全景、标“访谈要追问”；对齐结论放进每场提纲开头的“本场先确认”。审阅完才能开始访谈。</div>
+        <button type="button" className="btnp" disabled={!agenda.d || rv.done} onClick={() => save({ ...rv, done: true })}>
+          {rv.done ? "已审阅" : "审阅完成，注入提纲"}
+        </button>
+      </div>
+      {rv.done && <div className="sub ok-msg mb8" role="status">已完成访谈前对齐；勾选的 {picked} 项进各场提纲“本场先确认”。</div>}
+      {facts.bad ? <LoadFail what="问卷回收" onRetry={facts.load} />
+        : pano ? <Panorama pano={pano} rows={rows} questions={agenda.d?.counts?.questions} /> : <Loading inline />}
+      <div className="row g14 od-top">
+        <section className="pnl pad f1 mw0" aria-label="本场先确认">
+          <div className="sb">
+            <h2 className="h2">待确认清单 {rows.length || ""}</h2>
+            {manual > 0 && <StatusChip tone="warn">转人工 {manual} 项</StatusChip>}
+          </div>
+          <div className="sub mb8">勾选的进对应场次提纲“本场先确认”；问卷已答清的可取消勾选。</div>
+          {agenda.bad ? <LoadFail what="现场议程" onRetry={agenda.load} /> : !agenda.d ? <Loading inline /> : rows.length ? (
+            <div className="tbl-wrap">
+              <table className="tbl" aria-label="本场先确认">
+                <thead><tr><th align="left">进提纲</th><th align="left">待确认</th><th align="left">放进哪场</th><th align="left">类型</th><th align="left">访谈要追问</th></tr></thead>
+                <tbody>
+                  {rows.map((q) => (
+                    <tr key={q.qid}>
+                      <td><input type="checkbox" aria-label={`进提纲 ${q.qid}`} checked={!off.has(q.qid)} onChange={() => flip("off", q.qid)} /></td>
+                      <td><span className="mono">{q.qid}</span> {q.text}</td>
+                      <td>{q.at.join("、")}</td>
+                      <td><StatusChip tone={KINDS[q.reason][1]}>{KINDS[q.reason][0]}</StatusChip></td>
+                      <td><button type="button" className="btn sm" aria-pressed={ask.has(q.qid)} onClick={() => flip("ask", q.qid)}>
+                        {ask.has(q.qid) ? "已标追问" : "标追问"}</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <EmptyState title="没有要当场确认的题">问卷回收与客户资料已能回答的，现场只快速确认。</EmptyState>}
+          <div className="sub mt8">矛盾、无证据、开放题由议程自动放进相关场次；已访谈仍定不了的转人工确认卡。</div>
+        </section>
+        <div className="mw0 prep-side">
+          <section className="pnl pad" aria-label="你的审阅">
+            <b>你的审阅</b>
+            <svg viewBox="0 0 100 4" width="100%" height="6" preserveAspectRatio="none" role="img" aria-label={`已勾 ${picked} / ${rows.length}`} className="mt6">
+              <rect x="0" y="0" width="100" height="4" fill="var(--s3)" />
+              <rect x="0" y="0" width={rows.length ? (picked / rows.length) * 100 : 0} height="4" fill="var(--cyan)" />
+            </svg>
+            <ul className="lst sub mt6">
+              <li>全景领域 {pano ? pano.domains.length : "—"} 个</li>
+              <li>待确认 {rows.length} 项 · 已勾 {picked}</li>
+              <li>标“访谈要追问” {ask.size} 题</li>
+            </ul>
+            <div className="sub mt6">审阅记录暂存本机浏览器。</div>
+          </section>
+          <div className="pnl pad sub mt6" role="note">问卷题量随档位；按部门裁题，不问与该部门业务无关的题。</div>
+        </div>
+      </div>
+      {strict ? (
+        <>
+          <div className="pnl pad sub mt8" role="note">严格档不发客户自评包：客户在现场去标识后按摘要卡提交，先登记书面同意再导入。</div>
+          <StrictCards code={code} />
+        </>
+      ) : packs.bad ? <LoadFail what="调研包与客户自评" onRetry={packs.load} />
+        : packs.d ? <div className="mt8"><SelfEval code={code} packs={packs.d} /></div> : <Loading inline />}
     </>
   );
 }
@@ -136,7 +291,7 @@ function ObsChecklist({ code, depth }) {
   );
 }
 
-// 六期 issue 1336（示意 54 v4 f-m2-pack）：离线包页签——带走哪些、上次导出哪版、现场模式、禁拍照。
+// 六期 issue 1336（示意 54 v4 f-m2-pack）：离线包（issue 1360 起由页头“导出离线包”展开）——带走哪些、上次导出哪版、现场模式、禁拍照。
 // 内容与数量取自访谈提纲（各场）与观察清单；上次导出取外发登记（client-files，kind=interview）；不加接口。
 const MODES = [
   ["online", "在线", "现场能连公司网络时直接用平台"],
@@ -220,20 +375,24 @@ function OfflinePack({ code, strict }) {
   );
 }
 
-// 现场访谈 › 准备：问卷对齐 → 提纲 → 观察清单 → 日程 → 离线包
+// 现场访谈 › 准备：问卷对齐 → 提纲 → 观察清单 → 日程；离线包是页头导出动作（issue 1360，54 v4 act）
 export function PrepPage({ code }) {
   const { p, error, load } = useProject(code);
-  const [tab, setTab] = useTab(["survey", "outline", "obsl", "sched", "pack"]);
+  const [tab, setTab] = useTab(["survey", "outline", "obsl", "sched"]);
+  const [params] = useSearchParams();
+  const [pack, setPack] = useState(params.get("tab") === "pack");   // 老链接 ?tab=pack 直接展开离线包
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const strict = p.tier === "strict";
   const b = base(p.code);
   return (
     <>
       <PageHeader cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`访谈准备 · ${p.service}`}
-        desc="这次现场怎么问、怎么看：问卷对齐 → 提纲 → 观察清单 → 日程 → 离线包" />
+        desc="这次现场怎么问、怎么看：问卷对齐 → 提纲 → 观察清单 → 日程；离线包是导出动作">
+        <button type="button" className={pack ? "btn" : "btnp"} onClick={() => setPack(!pack)}>{pack ? "收起离线包" : "导出离线包"}</button>
+      </PageHeader>
+      {pack && <div className="mb8"><OfflinePack code={p.code} strict={strict} /></div>}
       <Tabs label="访谈准备页签" tab={tab} onTab={setTab}
-        tabs={[["survey", "问卷对齐"], ["outline", "提纲"], ["obsl", "观察清单"], ["sched", "日程"], ["pack", "离线包"]]} />
-      {tab === "pack" && <OfflinePack code={p.code} strict={strict} />}
+        tabs={[["survey", "问卷对齐"], ["outline", "提纲"], ["obsl", "观察清单"], ["sched", "日程"]]} />
       {tab === "survey" && <SurveyAlign code={p.code} strict={strict} />}
       {tab === "outline" && <InterviewPlan code={p.code} view="outline" />}
       {tab === "obsl" && <ObsChecklist code={p.code} depth={p.depth} />}

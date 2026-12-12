@@ -571,6 +571,8 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 /* 六期 A130 驻场日报：场次累计线图例（虚线计划、实线已访）、要注意的数字用青色（一色一义：青 = 需关注的数据） */
 .od-warn { color: var(--cyan); }
 .od-top { align-items: flex-start; }
+.prep-side { flex: 0 0 260px; }   /* issue 1360 问卷对齐右栏：你的审阅 */
+.kpis.ov6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* issue 1360 现场总览六块 */
 .od-lg { display: inline-block; width: 18px; margin: 0 4px 3px 8px; vertical-align: middle; border-top: 2px dashed var(--tx3); }
 .od-lg.done { border-top: 2px solid var(--cyan); }
 
