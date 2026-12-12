@@ -22,6 +22,9 @@
 - 六期 A166 两步确认（54-v4 收尾“处置”节点）：验收 → 复盘 → 归档三步完成后，项目经理在处置节点发起（输项目代号 + 勾声明，
   kind=closing）→ 咨询业务负责人在“资料删除”页终确认（再输代号 + 勾声明，所有种类都要）→ 生成删除确认书编号
   DC-月日-编号（certificate_no，按确认时间与申请编号推出，不另存）待客户签收。输入的代号与声明不进审计；安全审计员只读队列与详情。
+- 六期 #1237 G2 第 8 条（告知模板第 X.3.4 条）：法律法规要求保留的工作底稿不随删除销毁。项目经理或咨询业务负责人
+  （须为项目成员）把交付件标注为法定须保留并写法规依据（set_statutory_hold，过机密级检测，审计只记依据长度和摘要）；
+  执行删除时该交付件及其章节、版本保留（继续按保密义务保护），计数 statutory_kept，其余照常删除。
 """
 from __future__ import annotations
 
@@ -83,7 +86,8 @@ CHAIN = (("发起", "项目经理", "输项目代号并勾确认声明"), ("整�
 SCOPE = ("对象存储中的客户资料原件与解析结果", "证据（资料、访谈纪要、现场观察）", "严格档摘要卡与客户同意记录", "交付件（含已签署的最终版本）及全部章节版本",
          "质量评审、签署与驳回记录", "确认卡", "交付链运行记录", "顾问与 Agent 的对话", "项目成员关系")
 KEPT = ("项目代号、档位、验收日和保留期", "本删除记录", "审计日志（只有编号、计数和哈希，不含客户内容）",
-        "大模型用量统计（只有次数和字数）")
+        "大模型用量统计（只有次数和字数）", "经标注的法定须保留工作底稿（继续按保密义务保护）")
+STATUTORY_BASIS_MAX = 200
 
 
 class DeletionError(Exception):
@@ -408,13 +412,17 @@ def purge(db: Session, p: Project) -> dict:
     kb_feedback.delete_for_project(db, pid)          # 知识使用反馈（三期 B29）
     my_tasks.delete_for_project(db, pid)
     counts["survey_answers"] = survey.delete_for_project(db, pid)   # 四期 E2① 调研回传与调研包
-    dels = select(Deliverable.id).where(Deliverable.project_id == pid)
+    # 法定须保留的工作底稿（#1237 G2 第 8 条）：交付件及其章节、版本保留，其余交付件照常删除
+    purgeable = (Deliverable.project_id == pid, Deliverable.statutory_hold.is_(False))
+    dels = select(Deliverable.id).where(*purgeable)
     secs = select(DeliverableSection.id).where(DeliverableSection.deliverable_id.in_(dels))
+    counts["statutory_kept"] = db.scalar(select(func.count()).select_from(Deliverable)
+                                         .where(Deliverable.project_id == pid, Deliverable.statutory_hold.is_(True))) or 0
     counts["signed_deliverables"] = db.scalar(select(func.count()).select_from(Deliverable)
-                                              .where(Deliverable.project_id == pid, Deliverable.status == "signed"))
+                                              .where(*purgeable, Deliverable.status == "signed"))
     counts["section_versions"] = drop(SectionVersion, SectionVersion.section_id.in_(secs))
     drop(DeliverableSection, DeliverableSection.deliverable_id.in_(dels))
-    counts["deliverables"] = drop(Deliverable, Deliverable.project_id == pid)
+    counts["deliverables"] = drop(Deliverable, *purgeable)
     counts["evidences"] = drop(Evidence, Evidence.project_id == pid)
     counts["summary_cards"] = drop(SummaryCard, SummaryCard.project_id == pid)
     counts["consents"] = drop(ProjectConsent, ProjectConsent.project_id == pid)
@@ -506,7 +514,35 @@ def pending_counts(db: Session, p: Project) -> dict:
             "section_versions": n(SectionVersion, SectionVersion.section_id.in_(
                 select(DeliverableSection.id).where(DeliverableSection.deliverable_id.in_(dels)))),
             "conversations": n(Conversation, Conversation.project_id == pid),
-            "runs": n(AgentRun, AgentRun.project_id == pid)}
+            "runs": n(AgentRun, AgentRun.project_id == pid),
+            "statutory_held": n(Deliverable, Deliverable.project_id == pid, Deliverable.statutory_hold.is_(True))}
+
+
+def set_statutory_hold(db: Session, user: User, p: Project, d: Deliverable, hold: bool, basis: str) -> Deliverable:
+    """标注 / 取消法定须保留的工作底稿（项目经理或咨询业务负责人，调用方已确认是项目成员）。
+
+    标注必须写法规依据（不超过 200 字，过机密级检测）；取消时清空依据。审计只记交付件编号、依据长度和摘要。"""
+    action = "project.statutory_hold"
+    m = membership(db, p.id, user.id)
+    if not ((m is not None and m.project_role == PROJECT_MANAGER) or _is_lead(db, user)):
+        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
+                     deliverable=d.code, reason="not_manager_or_lead")
+        raise DeletionError(403, "只有本项目的项目经理或咨询业务负责人能标注法定须保留的工作底稿")
+    basis = (basis or "").strip() if hold else ""
+    if hold:
+        if not basis:
+            raise DeletionError(422, "请写法规依据：哪部法律法规要求保留这份工作底稿")
+        if len(basis) > STATUTORY_BASIS_MAX:
+            raise DeletionError(422, f"法规依据不超过 {STATUTORY_BASIS_MAX} 字")
+        if guard.check(basis).blocked:
+            audit.record(db, actor=user.username, action=action, result="blocked", project_code=p.code,
+                         deliverable=d.code, reason="guard")
+            raise DeletionError(422, "法规依据里不要写机密内容，只写法律法规名称和条款")
+    d.statutory_hold, d.statutory_basis, d.statutory_hold_by = hold, basis, user.username if hold else ""
+    db.commit()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
+                 deliverable=d.code, hold=hold, basis_len=len(basis), basis_sha=audit.digest(basis) if basis else "")
+    return d
 
 
 def record(d: ProjectDeletion) -> dict:

@@ -351,8 +351,9 @@ export const api = {
       { method: "POST", body: JSON.stringify({ revoke_ref, received_on }) }),
   summaryCards: (code) => request(`/api/projects/${encodeURIComponent(code)}/summary-cards`),
   cardTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/summary-cards/template`),
-  uploadCards: (code, cards) =>
-    request(`/api/projects/${encodeURIComponent(code)}/summary-cards`, { method: "POST", body: JSON.stringify({ cards }) }),
+  // 六期 #1237 G2 第 6 条：sign_ref 为客户签字单编号（整批必填）
+  uploadCards: (code, cards, sign_ref) =>
+    request(`/api/projects/${encodeURIComponent(code)}/summary-cards`, { method: "POST", body: JSON.stringify({ sign_ref, cards }) }),
   // 四期 E2：调研助手（调研包、回传、事实确认单）
   surveyPacks: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/packs`),
   surveyResults: (code, pack, body) =>

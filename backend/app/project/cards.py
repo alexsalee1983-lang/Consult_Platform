@@ -9,13 +9,15 @@
   联系方式、IP / 域名等网络标识、系统或产品名称（拉丁字母名称、版本号）、原话（引号里的长句）。
   占位符（【客户】【人员1】【系统A】等）不算违规。命中则整批不保存，返回第几张、哪个字段、哪类问题。
 - 同一项目里内容（评估项 + 现状）相同的卡不重复上传。
+- 离场前客户审签（六期 #1237 G2 第 6 条）：整批上传必须写客户对接人签字的审签单编号 sign_ref（如 QZ-2026-031，
+  纸质原件由项目经理留存），只收字母、数字和 - _ .，不超过 64 个字符；记到本批每张卡上。
 - 上传者或项目经理可以撤下单张卡（内容清空，编号保留）。
 - Agent 经工具 project.evidence 读摘要卡（严格档项目返回摘要卡，标准档返回证据），不新增工具授权。
 - 评估项随产品（二期 A8）：项目配置快照里的 card_items（产品 strict.card_items + 模块 adds.card_items）非空时，
   评估项只能取清单里的值（空白折叠后逐字比对），不在清单的记“评估项不在清单”；清单为空不限。模板带下清单，
   现场工具据此给候选值并自检。快照读不出来时拒收上传（503），模板照旧下载、清单为空并注明。
 
-审计只记项目、编号、张数、字数和命中类别，不记卡片内容和文号。
+审计只记项目、编号、张数、字数、命中类别和签字单编号（格式限定为编号，不含名称），不记卡片内容和同意文号。
 """
 from __future__ import annotations
 
@@ -43,6 +45,8 @@ MAX_CARDS = 200                 # 一次最多上传多少张
 ITEM_MAX, FINDING_MAX, MAGNITUDE_MAX, REFS_MAX = 200, 2000, 100, 20
 ITEM_NOT_LISTED = "评估项不在清单"
 ONSITE_REF_RE = re.compile(r"[A-Z]{1,3}-\d{1,4}(?:-\d{1,3})?")   # D-03、I-02、纪要某条 I-04-07
+SIGN_REF_MAX = 64
+SIGN_REF_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")         # 签字单编号：QZ-2026-031，不写名称
 STANDARD_REFUSAL = "标准档项目不使用摘要卡：资料和纪要直接录入项目区"
 
 # 占位符：【客户】【甲方】【人员1】【系统A】【信息科技部负责人】……
@@ -300,10 +304,21 @@ def _check_batch(cards: list[CardIn], consent: ProjectConsent,
     return problems, clean
 
 
-def upload_cards(db: Session, user: User, project: Project, cards: list[CardIn]) -> list[SummaryCard]:
-    """整批上传摘要卡：任何一张不过检查，整批不保存。"""
+def clean_sign_ref(sign_ref: str) -> str:
+    """客户签字单编号：去首尾空白后必须非空、不超过 64 个字符、只含字母数字和 - _ .，否则 422。"""
+    ref = (sign_ref or "").strip()
+    if not ref:
+        raise CardError(422, "请填写客户签字单编号：客户对接人逐份审阅签字的审签单编号（纸质原件由项目经理留存）")
+    if len(ref) > SIGN_REF_MAX or not SIGN_REF_RE.fullmatch(ref):
+        raise CardError(422, f"客户签字单编号只写编号（字母、数字和 - _ .，不超过 {SIGN_REF_MAX} 个字符），如 QZ-2026-031")
+    return ref
+
+
+def upload_cards(db: Session, user: User, project: Project, cards: list[CardIn], sign_ref: str = "") -> list[SummaryCard]:
+    """整批上传摘要卡：任何一张不过检查，整批不保存。sign_ref 为客户签字单编号，必填。"""
     action = "project.summary_card"
     _require_strict(db, user, project, action)
+    sign_ref = clean_sign_ref(sign_ref)
     from . import intake
     why = intake.data_refusal(db, project)        # 四期 A32：附件二未签不得导入摘要卡
     if why:
@@ -353,7 +368,7 @@ def upload_cards(db: Session, user: User, project: Project, cards: list[CardIn])
         seq += 1
         card = SummaryCard(project_id=project.id, consent_id=consent.id, code=f"S-{seq:02d}", seq=seq, item=c.item,
                            finding=c.finding, magnitude=c.magnitude, onsite_refs=c.onsite_refs,
-                           client_reviewed_on=c.client_reviewed_on, sha256=digest,
+                           client_reviewed_on=c.client_reviewed_on, client_sign_ref=sign_ref, sha256=digest,
                            char_count=len(c.item) + len(c.finding) + len(c.magnitude), uploaded_by=user.username)
         db.add(card)
         out.append(card)
@@ -363,7 +378,7 @@ def upload_cards(db: Session, user: User, project: Project, cards: list[CardIn])
         db.rollback()
         raise CardError(409, "摘要卡编号分配冲突，请重试") from e
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
-                 consent=consent.id, cards=len(out), codes=[c.code for c in out],
+                 consent=consent.id, cards=len(out), codes=[c.code for c in out], sign_ref=sign_ref,
                  chars=sum(c.char_count for c in out))
     return out
 
@@ -408,7 +423,9 @@ def template(db: Session, project: Project) -> dict:
                         "hint": "如“约 30 个”“近 12 个月”"},
                        {"key": "onsite_refs", "name": "现场证据编号", "max": REFS_MAX, "required": False,
                         "hint": "如 D-03、I-02，原文留在现场"},
-                       {"key": "client_reviewed_on", "name": "客户对接人审阅签字日期", "required": True}],
+                       {"key": "client_reviewed_on", "name": "客户对接人审阅签字日期", "required": True},
+                       {"key": "sign_ref", "name": "客户签字单编号", "max": SIGN_REF_MAX, "required": True,
+                        "batch": True, "hint": "整批一个，上传时在平台填写，如 QZ-2026-031；纸质原件由项目经理留存"}],
             "rules": [{"kind": k, "text": t} for k, t in CARD_RULES],
             "placeholders": ["【客户】", "【甲方】", "【人员1】", "【信息科技部负责人】", "【系统A】", "【供应商A】"],
             "items": items or [], "items_note": items_note, "checks": field_checks()}
