@@ -53,3 +53,14 @@ test("勾选推荐为黄金样例后上传带 golden；默认不勾", async () =
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(up.textContent).toContain("核不到签章页，降为写法参考");   // #1224 K1：平台核对结论回显在队列里
 });
+
+test("#1293：“我投的”列表里给黄金样例核对结论一句；没勾的不显示", async () => {
+  Object.assign(stub, { kbWanted: () => Promise.resolve([]), kbUploads: () => Promise.resolve([
+    { id: 1, filename: "b.md", status: "deid_passed", uploaded_by: "u1", golden_note: "核不到终版标记，降为写法参考" },
+    { id: 2, filename: "c.md", status: "deid_passed", uploaded_by: "u1", golden_note: "" },
+  ]) });
+  await render();
+  const notes = el.querySelectorAll('[aria-label="投料列表"] [aria-label="黄金样例核对"]');
+  expect(notes.length).toBe(1);
+  expect(notes[0].textContent).toBe("黄金样例：核不到终版标记，降为写法参考");
+});
