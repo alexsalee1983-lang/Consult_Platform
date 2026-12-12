@@ -2,6 +2,7 @@
 // 接口打桩，只用虚拟客户 BANK-A
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const calls = [];
@@ -45,7 +46,7 @@ afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el =
 const btn = (t, scope = el) => [...scope.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 const render = async () => {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(<MeetingTabs code="BANK-A" kind="kickoff" title="启动会" />); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter><MeetingTabs code="BANK-A" kind="kickoff" title="启动会" /></MemoryRouter>); });
 };
 const type = async (input, v) => {
   await act(async () => {
@@ -123,4 +124,16 @@ test("issue 1231 回收基线：会后项按已回流 / 逾期 / 未回流计数
   const b = el.querySelector('[aria-label="会后回流"]');
   expect(b.textContent).toContain("回流基线 2 项 · 已回流 1 · 逾期 0 · 未回流 1");
   expect(b.textContent).toContain("现场窗口");
+});
+
+test("issue 1335 回流基线表：材料 / 谁提供 / 截止 / 状态 / 去处理，含启动会固定回流材料", async () => {
+  state = fresh("confirmed");
+  await render();
+  await act(async () => { btn("回收", el.querySelector('[role="tablist"]')).click(); });
+  const b = el.querySelector('[aria-label="会后回流"]');
+  expect([...b.querySelectorAll("th")].map((t) => t.textContent)).toEqual(["材料", "谁提供", "截止", "状态", "去处理"]);
+  for (const t of ["会议纪要客户签认版", "参会签到表", "范围与计划确认单 + 授权书签回", "客户联系人表", "固定回流材料 4 项"]) expect(b.textContent).toContain(t);
+  expect(b.querySelector('a[href="/project/BANK-A/settings?tab=team"]').textContent).toContain("通讯录");
+  await act(async () => { btn("纪要", b).click(); });
+  expect(el.querySelector('[role="tab"][aria-selected="true"]').textContent).toContain("纪要");
 });

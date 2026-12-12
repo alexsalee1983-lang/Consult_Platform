@@ -108,3 +108,13 @@ def test_non_member_404(proj):
     code, _ = proj
     other = logged_in_client(app, create_user(("consultant",), {}))
     assert other.get(f"/api/projects/{code}/kickoff-pack").status_code == 404
+
+
+def test_issue_1335_where_to_confirm_defaults(proj):
+    """issue 1335（54-v4 m1）：请您确认清单带“在哪确认”——需客户内部请示 / 协调的默认会后，其余会上。"""
+    code, member = proj
+    pack = _pack(member, code)
+    assert _item(pack, "exec_audience")["where"] == "after" and _item(pack, "exec_audience")["why"] == "需客户内部请示"
+    assert _item(pack, "interviewees")["where"] == "after" and _item(pack, "interviewees")["why"] == "需客户内部协调"
+    assert _item(pack, "scope_org")["where"] == "on" and _item(pack, "scope_org")["why"] == ""
+    assert {i["where"] for i in pack["confirm"]} == {"on", "after"}

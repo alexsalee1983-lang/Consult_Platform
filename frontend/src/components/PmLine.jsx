@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
-import { chaseGroups, timeline } from "../pmLine.js";
+import { chaseGroups, gantt, timeline } from "../pmLine.js";
 import { EmptyState } from "./kit.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
 
@@ -52,6 +52,32 @@ export function Forecast({ plan }) {
   );
 }
 
+// issue 1333（54-v4 f-plan，负责人 12-12 拍板 C）：W1～Wn 甘特。绿 = 已完成、青 = 进行中、红 = 落后、灰 = 未开始；斜纹 = 客户不可用时段
+export function Gantt({ plan }) {
+  const g = gantt(plan);
+  if (!g.rows.length) return <EmptyState title="还没有带日期的里程碑">在启动包或合同要点卡写明周期与里程碑后自动排出甘特。</EmptyState>;
+  const LW = 120, RH = 26, GW = 640, cw = (GW - LW) / g.weeks;
+  const lines = [...g.rows.map((r) => ({ ...r, key: r.stage })), ...g.blackouts.map((b, i) => ({ ...b, key: `b${i}`, stage: "客户不可用", hatch: true }))];
+  const h = RH * (lines.length + 1);
+  return (
+    <svg viewBox={`0 0 ${GW} ${h}`} width="100%" role="img" aria-label="甘特图">
+      <defs><pattern id="gantt-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="4" height="8" fill="var(--ln2)" /></pattern></defs>
+      <text x={0} y={17} fill="var(--tx3)" fontSize="11">节点</text>
+      {Array.from({ length: g.weeks }, (_, i) => (
+        <text key={i} x={LW + cw * i + cw / 2} y={17} fill={i === g.today ? "var(--tx)" : "var(--tx3)"} fontSize="11" textAnchor="middle">W{i + 1}</text>))}
+      {g.today != null && <rect x={LW + cw * g.today} y={RH} width={cw} height={h - RH} fill="var(--s2)" />}
+      {lines.map((r, i) => (
+        <g key={r.key}>
+          <title>{r.hatch ? `客户不可用 ${r.label}` : `${r.stage}：预计 ${r.predicted} 结束${r.slip ? `，顺延 ${r.slip} 天` : ""}`}</title>
+          <text x={0} y={RH * (i + 1) + 17} fill="var(--tx2)" fontSize="12">{r.hatch ? `客户不可用 ${r.label}` : r.stage}</text>
+          <rect data-stage={r.hatch ? undefined : r.stage} x={LW + cw * r.from + 2} y={RH * (i + 1) + 6} width={cw * r.span - 4} height={RH - 12}
+            rx={3} fill={r.hatch ? "url(#gantt-hatch)" : `var(--${r.tone})`} />
+        </g>))}
+    </svg>
+  );
+}
+
 function Weekly({ code }) {
   const [draft, setDraft] = useState(null);
   const [text, setText] = useState("");
@@ -87,8 +113,11 @@ function Panel({ title, n, children }) {
 export default function PmLine({ code, part = "all" }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
+  const [dev, setDev] = useState(null);
   const load = useCallback(() => { api.pm(code).then(setD).catch(setError); }, [code]);
   useEffect(load, [load]);
+  // issue 1333：人日偏差（issue 1298，超 0.5 天）只在“问题与风险”冒一行，工时不统计、不展示
+  useEffect(() => { if (part === "plan") api.mandays(code).then((m) => setDev(m?.deviation?.over ? m.deviation : null), () => setDev(null)); }, [code, part]);
   if (!d) return <Loading error={error} />;
   const { plan, issues, change_orders: co, chase, summary } = d;
   const fin = summary.finish;
@@ -131,7 +160,27 @@ export default function PmLine({ code, part = "all" }) {
         {part === "all" && <Kpi label="变更单候选" value={summary.change_candidates} tone={summary.change_candidates ? "vio" : undefined} />}
         {showPlan && <Kpi label="催收（逾期）" value={`${summary.chase_total}（${summary.chase_overdue}）`} tone={summary.chase_overdue ? "crim" : undefined} />}
       </div>
-      {showPlan && (
+      {part === "plan" && (
+        <>
+          <Panel title="计划" n={`第 ${plan.week} 周 · ${plan.phase}阶段 · 来源 ${plan.source}`}><Gantt plan={plan} /></Panel>
+          <div className="kpis">
+            <section className="pnl pad" aria-label="关口预测"><span className="cap">关口预测</span>
+              {plan.milestones.filter((m) => m.predicted).map((m) => (
+                <div key={m.stage} className="sub">{m.stage}：预计 {m.predicted}{m.status === "done" ? " 已完成" : ""}
+                  {m.slip_days > 0 && <span className={m.status === "late" ? "c-r" : "c-a"}>，顺延 {m.slip_days} 天{m.reason ? `（${m.reason}）` : ""}</span>}</div>))}
+            </section>
+            <section className="pnl pad" aria-label="问题与风险"><span className="cap">问题与风险</span>
+              {dev && <div className="c-a" aria-label="人日偏差">{dev.text}</div>}
+              {issues.items.map((x, i) => <div key={i} className="sub">{x.kind === "risk" ? "风险" : "问题"}：{x.text}</div>)}
+              {!dev && !issues.items.length && <div className="sub">没有问题与风险</div>}
+            </section>
+            <section className="pnl pad" aria-label="工时"><span className="cap">工时</span>
+              <div className="sub">不统计（Q12）；人日偏差超过 0.5 天才在“问题与风险”提醒</div>
+            </section>
+          </div>
+        </>
+      )}
+      {part === "all" && (
         <Panel title="主计划与关口预测" n={`第 ${plan.week} 周 · ${plan.phase}阶段 · 来源 ${plan.source}`}>
           <Forecast plan={plan} />
           {plan.milestones.filter((m) => m.reason).map((m) => <div key={m.stage} className="sub">{m.stage}：{m.reason}</div>)}

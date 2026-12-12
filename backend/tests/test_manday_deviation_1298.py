@@ -54,7 +54,7 @@ def test_over_half_day_reminds_manager_only(window):
     assert dev["over"] is True and dev["deviation"] == pytest.approx(1.5, abs=0.11)
     cards = _cards(pm, code)
     assert len(cards) == 1 and "超出" in cards[0]["title"]
-    assert cards[0]["link"] == f"/project/{code}/plan?pn=md"
+    assert cards[0]["link"] == f"/project/{code}/plan"            # issue 1333：人日页签下线，提醒落在甘特页“问题与风险”
     assert _cards(member, code) == []                       # 只给项目经理
 
 

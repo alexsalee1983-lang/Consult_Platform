@@ -32,6 +32,7 @@ const pack = (over = {}) => ({
   confirm: [
     { category: "A", category_name: "范围", key: "org_scope", label: "组织范围", suggested: "BANK-A 科技部", source: "合同要点卡" },
     { category: "C", category_name: "接口人", key: "contact", label: "日常接口人", suggested: "", source: "待补" },
+    { category: "C", category_name: "接口人", key: "exec_audience", label: "高层汇报对象", suggested: "分管副行长", source: "产品基线", where: "after", why: "需客户内部请示" },
   ],
   rail: {
     doubts: [{ key: "contact", label: "日常接口人", category: "C" }],
@@ -94,4 +95,15 @@ test("issue 1231：两页签“材料 / 预判问答”；预判问答由 Agent 
   const item = c.querySelector("details.exp");
   expect(item.open).toBe(true);
   expect(item.textContent).toContain("会出测评结论吗？");
+});
+
+test("issue 1335 请您确认清单：在哪确认列（会上 / 会后 + 理由）与计数", async () => {
+  stub.kickoffPack = async () => pack();
+  const c = await render(<KickoffPack code="BANK-A" />);
+  const sec = c.querySelector("[aria-label='请您确认清单']");
+  expect([...sec.querySelectorAll("th")].map((t) => t.textContent)).toContain("在哪确认");
+  expect(sec.textContent).toContain("会上确认 2 · 会后确认 1");
+  const row = [...sec.querySelectorAll("tr")].find((r) => r.textContent.includes("高层汇报对象"));
+  expect(row.textContent).toContain("会后");
+  expect(row.textContent).toContain("需客户内部请示");
 });

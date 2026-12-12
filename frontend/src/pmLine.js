@@ -32,3 +32,28 @@ export function chaseGroups(items = []) {
   return CHASE_KINDS.map((k) => ({ kind: k, items: items.filter((x) => x.kind === k),
     overdue: items.filter((x) => x.kind === k && x.overdue).length }));
 }
+
+// issue 1333（54-v4 f-plan）：W1～Wn 甘特。各节点从上一节点结束排到本节点预测结束（按周取整，最少一周）；客户不可用时段单列一行斜纹
+export function ganttTone(m) {
+  return { done: "ok", current: "cyan", late: "crim" }[m.status] || "ln2";
+}
+
+export function gantt(plan) {
+  const dated = (plan?.milestones || []).filter((m) => m.predicted);
+  const start = plan?.start || dated[0]?.planned;
+  if (!dated.length || !start) return { weeks: 0, rows: [], blackouts: [], today: null };
+  const wk = (iso, extra = 0) => (ms(iso) - ms(start)) / (7 * DAY) + extra / 7;
+  let at = 0;
+  const rows = dated.map((m) => {
+    const from = at, span = Math.max(1, Math.ceil(wk(m.predicted)) - from);
+    at = from + span;
+    return { stage: m.stage, what: m.what, from, span, tone: ganttTone(m), predicted: m.predicted, slip: m.slip_days };
+  });
+  const blackouts = (plan.blackouts || []).map((b) => {
+    const from = Math.max(0, Math.floor(wk(b.from)));
+    return { from, span: Math.max(1, Math.ceil(wk(b.to, 1)) - from), label: `${b.from.slice(5)}～${b.to.slice(5)}` };
+  });
+  const weeks = Math.max(at, ...blackouts.map((b) => b.from + b.span));
+  const t = plan.today ? Math.floor(wk(plan.today)) : null;
+  return { weeks, rows, blackouts, today: t != null && t >= 0 && t < weeks ? t : null };
+}
