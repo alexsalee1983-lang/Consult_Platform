@@ -315,6 +315,17 @@ export const api = {
   fieldMatrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/field-matrix`),
   patchProject: (code, changes) =>
     request(`/api/projects/${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  // #1363：交付设置“客户会议”表、团队转交（交接摘要 Agent 草稿 → 项目经理可改 → 确认转交）
+  clientMeetings: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-meetings`),
+  addClientMeeting: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/client-meetings`, { method: "POST", body: JSON.stringify(body) }),
+  changeClientMeeting: (code, name, body) => request(`/api/projects/${encodeURIComponent(code)}/client-meetings/${encodeURIComponent(name)}`,
+    { method: "POST", body: JSON.stringify(body) }),
+  handovers: (code) => request(`/api/projects/${encodeURIComponent(code)}/handovers`),
+  draftHandover: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/handovers`, { method: "POST", body: JSON.stringify(body) }),
+  confirmHandover: (code, id, summary) => request(`/api/projects/${encodeURIComponent(code)}/handovers/${id}/confirm`,
+    { method: "POST", body: JSON.stringify({ summary }) }),
   // #1237 G2：客户要求与安全事件台账、改严格档、访问记录摘要导出（只计数，不含原文）
   clientRequests: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-requests`),
   addClientRequest: (code, body) =>

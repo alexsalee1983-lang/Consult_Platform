@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.db import Base, utcnow
@@ -58,3 +58,42 @@ class GateSignoff(Base):
     change_order_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     updated_by: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ClientMeetingPlan(Base):
+    """issue 1363 ①（迁移 0100）：交付设置“客户会议”表里和默认不一样的项——一场会一行（name 为会名）。
+    arrangement：""（只改了日期）/ merged 与 merged_into 那场合并 / skipped 跳过 / added 项目经理加的会；
+    on_date 为空时用主计划里的预计日。reason 已过机密级检测、只存库不进审计。规则只在 app/project/client_meetings.py。"""
+
+    __tablename__ = "client_meeting_plans"
+    __table_args__ = (UniqueConstraint("project_id", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    arrangement: Mapped[str] = mapped_column(String(16), default="")
+    merged_into: Mapped[str] = mapped_column(String(32), default="")
+    on_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    updated_by: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Handover(Base):
+    """issue 1363 ②（迁移 0100）：团队转交——交出人的未处理待办（确认卡）、未签署交付件主写一并转给接手人。
+    status draft 摘要草稿（Agent 生成，项目经理可改）/ done 已确认转交；summary 是项目区内容，不进审计。
+    规则只在 app/project/handover.py。"""
+
+    __tablename__ = "handovers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    from_user: Mapped[str] = mapped_column(String(64))
+    to_user: Mapped[str] = mapped_column(String(64))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="draft")
+    todos: Mapped[int] = mapped_column(Integer, default=0)
+    deliverables: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
