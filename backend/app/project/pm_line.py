@@ -32,10 +32,10 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.db import utcnow
-from ..models import ChangeOrder, ClientAck, Project, ProjectMember, SelfEvalPack, User
+from ..models import ClientAck, Project, ProjectMember, SelfEvalPack, User
 from ..schemas import PHASES
 from ..services import guard
-from . import intake, meetings, selfeval, stages
+from . import bulk, intake, meetings, requirements, selfeval, stages
 from .export import STATUS_NAMES, TZ
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -168,7 +168,7 @@ def issues(db: Session, p: Project, today: date | None = None, forecast: dict | 
 # ---- 4. 变更单候选 ----
 
 def change_candidates(db: Session, p: Project) -> dict:
-    rows = list(db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == p.id).order_by(ChangeOrder.id)))
+    rows = requirements.orders(db, p)
     items = [{"id": r.id, "request": r.request, "source": r.source, "affects": r.affects or [], "weeks": r.weeks,
               "commercial": r.commercial, "status": r.status, "status_name": CO_STATUS.get(r.status, r.status)}
              for r in rows if r.status in ("draft", "agreement")]
@@ -190,13 +190,21 @@ def chase(db: Session, p: Project, today: date | None = None) -> dict:
                       "overdue": bool(due and due < today),
                       "stage": selfeval.stage_for(due, today) if due else 0})
 
-    for sp in db.scalars(select(SelfEvalPack).where(SelfEvalPack.project_id == p.id,
-                                                    SelfEvalPack.status.in_(selfeval.OPEN))):
+    packs = bulk.rows(db, "selfeval_packs", p.id, lambda ids: bulk.group(db.scalars(select(SelfEvalPack).where(
+        SelfEvalPack.project_id.in_(ids), SelfEvalPack.status.in_(selfeval.OPEN)).order_by(SelfEvalPack.id)),
+        lambda r: r.project_id))
+    if packs is None:
+        packs = list(db.scalars(select(SelfEvalPack).where(SelfEvalPack.project_id == p.id,
+                                                           SelfEvalPack.status.in_(selfeval.OPEN))))
+    for sp in packs:
         add("资料", f"自评包 {sp.code}（{sp.respondent_role}）", sp.due_date, "自评回收")
     for seg in re.split(r"[\n；;]", _reflow(db, p, "collection").get("materials", "")):
         if seg.strip() and (rg := _ranges(seg)):
             add("资料", re.sub(rf"[，,：:\s]*{_DATE}.*$", "", seg.strip())[:60] or "资料", rg[0][1], "启动会回流")
-    acked = set(db.scalars(select(ClientAck.deliverable_code).where(ClientAck.project_id == p.id)))
+    acks = bulk.rows(db, "client_ack_codes", p.id, lambda ids: bulk.group(db.execute(select(
+        ClientAck.project_id, ClientAck.deliverable_code).where(ClientAck.project_id.in_(ids))).all(), lambda r: r[0]))
+    acked = ({r[1] for r in acks} if acks is not None
+             else set(db.scalars(select(ClientAck.deliverable_code).where(ClientAck.project_id == p.id))))
     for d in sorted(p.deliverables, key=lambda x: (len(x.code), x.code)):
         if d.code in ACK_CODES and d.status == "signed" and d.code not in acked:
             add("确认", f"{d.code} {d.title} 客户确认", None, "客户确认记录")

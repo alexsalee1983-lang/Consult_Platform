@@ -597,3 +597,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .isl { display: flex; gap: 6px; align-items: flex-start; font-size: var(--fs-5); color: var(--tx); margin: 4px 0; line-height: 1.5; text-decoration: none; }
 .isl:hover { color: var(--cyan); } .isl .l { margin-top: 4px; }
 .pjr { border-left: 1px solid var(--ln); padding-left: 14px; }
+
+/* 单 1250（54-v4 PORT）：项目总览组合视图卡 */
+.pf-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 10px; }
+.pf-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; color: inherit; text-decoration: none; }
+.pf-card[aria-disabled="true"] { opacity: .6; }
+.pf-card-b { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; }
