@@ -50,7 +50,7 @@ def _consent(c, code: str) -> int:
 
 def _with_cards(c, code: str) -> None:
     _consent(c, code)
-    assert c.post(f"/api/projects/{code}/summary-cards", json={"cards": CARDS}).status_code == 201
+    assert c.post(f"/api/projects/{code}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": CARDS}).status_code == 201
 
 
 @pytest.mark.parametrize("text", [
@@ -136,7 +136,7 @@ def test_run_without_cards_asks_then_drafts_from_cards(strict, model):
         assert "摘要卡" in card.title
     c.post(f"/api/projects/{code}/runs/{rid}/cancel")
 
-    assert c.post(f"/api/projects/{code}/summary-cards", json={"cards": CARDS}).status_code == 201
+    assert c.post(f"/api/projects/{code}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": CARDS}).status_code == 201
     rid = c.post(f"/api/projects/{code}/runs").json()["id"]
     _work()
     assert c.get(f"/api/projects/{code}/runs/{rid}").json()["status"] == "done"

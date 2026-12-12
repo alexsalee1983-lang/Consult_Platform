@@ -354,8 +354,9 @@ export const api = {
       { method: "POST", body: JSON.stringify({ revoke_ref, received_on }) }),
   summaryCards: (code) => request(`/api/projects/${encodeURIComponent(code)}/summary-cards`),
   cardTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/summary-cards/template`),
-  uploadCards: (code, cards) =>
-    request(`/api/projects/${encodeURIComponent(code)}/summary-cards`, { method: "POST", body: JSON.stringify({ cards }) }),
+  // 六期 #1237 G2 第 6 条：sign_ref 为客户签字单编号（整批必填）
+  uploadCards: (code, cards, sign_ref) =>
+    request(`/api/projects/${encodeURIComponent(code)}/summary-cards`, { method: "POST", body: JSON.stringify({ sign_ref, cards }) }),
   // 四期 E2：调研助手（调研包、回传、事实确认单）
   surveyPacks: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/packs`),
   surveyResults: (code, pack, body) =>
@@ -627,6 +628,9 @@ export const api = {
   kbTrialCalibration: () => request("/api/kb/health/trial"),                       // 六期 B57 月度试写校准
   // 六期 A156：负责人审批抽屉，批准 / 驳回都写理由（只许咨询业务负责人）
   kbDecideTrial: (id, decision, reason) => request(`/api/kb/health/trial/${id}`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
+  // #1234 K2 ②：决定采购（付费标准拿不到原件；choice buy 同意采购 / skip 暂不采购），只给咨询业务负责人
+  kbPurchase: () => request("/api/kb/gaps/purchase"),
+  kbDecidePurchase: (id, choice) => request(`/api/kb/gaps/${id}/purchase`, { method: "POST", body: JSON.stringify({ choice }) }),
   kbGolden: () => request("/api/kb/health/golden"),                       // 六期 B61：黄金样例自动提名
   kbDecideGolden: (id, decision) => request(`/api/kb/health/golden/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   // 知识使用反馈（三期 B29）：target 为 {message_id} 或 {deliverable, seq, version}
@@ -786,6 +790,8 @@ export const api = {
   startCorrection: (code, dcode) => request(`${dpath(code, dcode)}/correction`, { method: "POST" }),
   baseline: (code) => request(`/api/projects/${encodeURIComponent(code)}/baseline`),
   revise: (code, dcode) => request(`${dpath(code, dcode)}/revise`, { method: "POST" }),
+  // issue 1233：工序页“重新打开”——已签署的交付件回到起草（v+1 草稿），原因必填，只有项目经理
+  reopenDeliverable: (code, dcode, reason) => request(`${dpath(code, dcode)}/reopen`, { method: "POST", body: JSON.stringify({ reason }) }),
   // 四期 A35 改稿：审阅清单、改动意图、不满意刷新（reason 四选一，seq 为 null 指整件）、一键回退
   reviewList: (code, dcode) => request(`${dpath(code, dcode)}/review-list`),
   editIntent: (code, dcode, seq) => request(`${dpath(code, dcode)}/sections/${seq}/intent`, { method: "POST" }),
