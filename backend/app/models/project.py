@@ -70,6 +70,11 @@ class Deliverable(Base):
     revision: Mapped[int] = mapped_column(Integer, default=0)   # 每写入一次章节加 1（界面上的 v3），迁移 0018
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_by: Mapped[str] = mapped_column(String(64), default="")
+    # 六期 #1237 G2 第 8 条（主链 0094）：法定须保留的工作底稿（告知模板第 X.3.4 条）。项目经理或咨询业务负责人标注
+    # 并写法规依据；删除项目资料时保留本交付件及章节版本，继续按保密义务保护。
+    statutory_hold: Mapped[bool] = mapped_column(Boolean, server_default=sql_false())
+    statutory_basis: Mapped[str] = mapped_column(String(200), server_default="")
+    statutory_hold_by: Mapped[str] = mapped_column(String(64), server_default="")
 
     project: Mapped[Project] = relationship(back_populates="deliverables")
     sections: Mapped[list["DeliverableSection"]] = relationship(  # noqa: F821

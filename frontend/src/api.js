@@ -230,7 +230,7 @@ export const api = {
     { method: "POST", body: JSON.stringify({ result, value }) }),
   midtermPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return/preview`),
   confirmMidterm: (code) => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return/confirm`, { method: "POST", body: "{}" }),
-  midtermPpt: (code) => download(`/api/projects/${encodeURIComponent(code)}/d4/midterm.pptx`),
+  midtermPpt: (code, version = "mgmt") => download(`/api/projects/${encodeURIComponent(code)}/d4/midterm.pptx?version=${version}`),   // issue 1361：管理层版 / 部门版
   reviewReturn: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return`),
   openReviewReturn: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return`, { method: "POST", body: "{}" }),
   addReviewOpinion: (code, text, target) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return/opinions`,
@@ -360,8 +360,9 @@ export const api = {
       { method: "POST", body: JSON.stringify({ revoke_ref, received_on }) }),
   summaryCards: (code) => request(`/api/projects/${encodeURIComponent(code)}/summary-cards`),
   cardTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/summary-cards/template`),
-  uploadCards: (code, cards) =>
-    request(`/api/projects/${encodeURIComponent(code)}/summary-cards`, { method: "POST", body: JSON.stringify({ cards }) }),
+  // 六期 #1237 G2 第 6 条：sign_ref 为客户签字单编号（整批必填）
+  uploadCards: (code, cards, sign_ref) =>
+    request(`/api/projects/${encodeURIComponent(code)}/summary-cards`, { method: "POST", body: JSON.stringify({ sign_ref, cards }) }),
   // 四期 E2：调研助手（调研包、回传、事实确认单）
   surveyPacks: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/packs`),
   surveyResults: (code, pack, body) =>
@@ -650,6 +651,7 @@ export const api = {
     const fd = new FormData();
     fd.append("file", file);
     if (opts.client) fd.append("client", opts.client);
+    if (opts.project) fd.append("project", opts.project);   // issue 1362：项目内“补一句经验”记来源项目（须是成员）
     if (opts.gap) fd.append("gap", String(opts.gap));
     if (opts.golden) fd.append("golden", "true");   // #922：投料人推荐为黄金样例（只作参考）
     return uploadForm("/api/kb/intake", fd, onProgress);
@@ -798,6 +800,8 @@ export const api = {
   startCorrection: (code, dcode) => request(`${dpath(code, dcode)}/correction`, { method: "POST" }),
   baseline: (code) => request(`/api/projects/${encodeURIComponent(code)}/baseline`),
   revise: (code, dcode) => request(`${dpath(code, dcode)}/revise`, { method: "POST" }),
+  // issue 1233：工序页“重新打开”——已签署的交付件回到起草（v+1 草稿），原因必填，只有项目经理
+  reopenDeliverable: (code, dcode, reason) => request(`${dpath(code, dcode)}/reopen`, { method: "POST", body: JSON.stringify({ reason }) }),
   // 四期 A35 改稿：审阅清单、改动意图、不满意刷新（reason 四选一，seq 为 null 指整件）、一键回退
   reviewList: (code, dcode) => request(`${dpath(code, dcode)}/review-list`),
   editIntent: (code, dcode, seq) => request(`${dpath(code, dcode)}/sections/${seq}/intent`, { method: "POST" }),

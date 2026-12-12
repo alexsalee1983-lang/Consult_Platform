@@ -406,6 +406,25 @@ def revise_start(code: str, dcode: str, db: Session = Depends(get_db), user: Use
     return ReviseState(**revise_svc.state(db, p, d))
 
 
+class ReopenIn(BaseModel):
+    reason: str = Field(min_length=2, max_length=500)
+
+
+@router.post("/{code}/deliverables/{dcode}/reopen")
+def reopen(code: str, dcode: str, body: ReopenIn, db: Session = Depends(get_db),
+           user: User = Depends(current_user)) -> dict:
+    """issue 1233（54-v4 M.reopen）：已完成的工序页重新打开 = 已签署的交付件回到起草（v+1 草稿），原因必填，只有项目经理。"""
+    p, d = _load(db, code, dcode, user)
+    if not svc._is_manager(db, p, user):
+        raise HTTPException(403, "只有项目经理能重新打开")
+    reason = body.reason.strip()
+    if len(reason) < 2:
+        raise HTTPException(422, "请写明重新打开的原因")
+    if not revise_svc.reopen(db, user, p, d, reason=reason, trigger="manual"):
+        raise HTTPException(409, "这份交付件还没签署，不用重新打开")
+    return {"code": d.code, "status": d.status, "revision": d.revision}
+
+
 class FeedbackItem(BaseModel):
     section: int | None = Field(default=None, ge=1)
     text: str = Field(max_length=conf_svc.MAX_TEXT)

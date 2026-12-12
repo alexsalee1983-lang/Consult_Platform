@@ -150,9 +150,7 @@ test("单 1232 现场（54 v4）：总览 ｜ 调研助手 ｜ 访谈记录 ｜ 
   stub.evidences = async () => EVS;
   const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run");
   expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["总览", "调研助手", "访谈记录", "观察", "驻场日报"]);
-  const ov = c.querySelector('[aria-label="现场总览"]').textContent;
-  expect(ov).toContain("访谈记录1");
-  expect(ov).toContain("现场观察1");
+  expect(c.querySelector('[aria-label="现场总览"]')).toBeTruthy();
   expect(c.querySelector('a[href="/project/BANK-A/survey"]')).toBeNull();
   expect(c.querySelector('a[href="/project/BANK-A/n2-run?tab=survey"]')).toBeTruthy();
   await click(tab(c, "访谈记录"));
@@ -168,4 +166,38 @@ test("单 1232 现场（54 v4）：总览 ｜ 调研助手 ｜ 访谈记录 ｜ 
   stub.onsiteDaily = async () => { throw new Error("boom"); };
   await click(tab(c, "驻场日报"));
   expect(c.querySelector('[aria-label="访谈纪要与现场观察"]')).toBeNull();
+});
+
+test("issue 1360 现场总览（54 v4 n2-run ov）：场次、本场先确认、题目覆盖率、未问转补充、访谈中新增、还缺资料六块 + 场次表", async () => {
+  stub.project = async () => PROJECT;
+  stub.evidences = async () => EVS;
+  stub.onsiteDaily = async () => ({ interviews: { done: 1, total: 2 }, materials: { total: 2 }, conflicts: { total: 1 },
+    missing: { count: 1, overdue: 1, items: [] }, pending_confirm: { count: 0 } });
+  stub.surveyAgenda = async () => ({ counts: { questions: 4 }, manual: [], roles: [
+    { role: "科技部负责人", agenda: [{ qid: "S-07", text: "牵头部门", reason: "conflict" }, { qid: "S-12", text: "出境报告", reason: "insufficient" }] }] });
+  stub.surveyFacts = async () => [
+    { qid: "S-07", fact_status: "confirmed", value: "A", text: "" },
+    { qid: "S-12", fact_status: "pending", value: "B", text: "" },
+    { qid: "S-13", fact_status: "superseded", value: "B", text: "" },
+    { qid: "S-14", fact_status: "auto", value: "", text: "有制度" },
+  ];
+  stub.interviewSaved = async () => ({ sessions: [
+    { name: "王某", role: "科技部负责人", date: "2026-12-15", start: "09:30", end: "11:00" },
+    { name: "李某", role: "风险部负责人", date: "2026-12-16", start: "09:30", end: "11:00" },
+  ] });
+  const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run");
+  const ov = c.querySelector('[aria-label="现场总览"]').textContent;
+  expect(ov).toContain("场次1 / 2");
+  expect(ov).toContain("本场先确认1 / 2");
+  expect(ov).toContain("题目覆盖率75%");
+  expect(ov).toContain("未问转补充1");
+  expect(ov).toContain("访谈中新增3");
+  expect(ov).toContain("资料 2 · 疑点 1");
+  expect(ov).toContain("还缺资料1");
+  const rows = [...c.querySelectorAll('table[aria-label="现场场次"] tbody tr')].map((r) => r.textContent);
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toContain("S-01");
+  expect(rows[0]).toContain("科技部负责人");
+  expect(rows[0]).toContain("已记录");
+  expect(rows[1]).toContain("未开始");
 });

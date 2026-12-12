@@ -5,7 +5,8 @@ POST /api/projects/{code}/consents                       登记客户书面同�
 POST /api/projects/{code}/consents/{id}/revoke           登记客户书面撤回（项目经理）：清空依据它上传的摘要卡
 GET  /api/projects/{code}/summary-cards                  摘要卡清单（含内容）
 GET  /api/projects/{code}/summary-cards/template         空白摘要卡模板（字段和规则，现场工具离场前下载）
-POST /api/projects/{code}/summary-cards                  整批上传摘要卡（项目成员；须有有效同意；规则检查不过 422）
+POST /api/projects/{code}/summary-cards                  整批上传摘要卡（项目成员；须有有效同意和客户签字单编号 sign_ref；
+                                                         规则检查不过 422）
 POST /api/projects/{code}/summary-cards/{card}/withdraw  撤下一张摘要卡（上传者或项目经理），内容清空
 规则见 app/project/cards.py。
 """
@@ -57,6 +58,7 @@ class CardIn(BaseModel):
 
 
 class CardsIn(BaseModel):
+    sign_ref: str = Field(default="", max_length=200)   # 客户签字单编号（六期 #1237 G2 第 6 条），规则见 cards.clean_sign_ref
     cards: list[CardIn] = Field(max_length=svc.MAX_CARDS)
 
 
@@ -67,6 +69,7 @@ class CardOut(BaseModel):
     magnitude: str
     onsite_refs: list[str]
     client_reviewed_on: date
+    client_sign_ref: str
     consent_id: int
     chars: int
     uploaded_by: str
@@ -84,7 +87,7 @@ def _consent(c: ProjectConsent) -> ConsentOut:
 
 def _card(c: SummaryCard) -> CardOut:
     return CardOut(code=c.code, item=c.item, finding=c.finding, magnitude=c.magnitude, onsite_refs=c.onsite_refs,
-                   client_reviewed_on=c.client_reviewed_on, consent_id=c.consent_id, chars=c.char_count,
+                   client_reviewed_on=c.client_reviewed_on, client_sign_ref=c.client_sign_ref, consent_id=c.consent_id, chars=c.char_count,
                    uploaded_by=c.uploaded_by, created_at=c.created_at, withdrawn=c.withdrawn,
                    withdrawn_by=c.withdrawn_by, withdrawn_at=c.withdrawn_at)
 
@@ -137,7 +140,8 @@ def upload_cards(code: str, body: CardsIn, db: Session = Depends(get_db), user: 
     p = project_for_member(db, code, user)
     try:
         out = svc.upload_cards(db, user, p, [svc.CardIn(c.item, c.finding, c.magnitude, c.onsite_refs,
-                                                        c.client_reviewed_on) for c in body.cards])
+                                                        c.client_reviewed_on) for c in body.cards],
+                               body.sign_ref)
     except svc.CardError as e:
         _raise(e)
     return [_card(c) for c in out]

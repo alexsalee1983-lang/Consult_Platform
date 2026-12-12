@@ -246,6 +246,88 @@ function SampleResults({ samples, raw }) {
   );
 }
 
+// 六期 issue 1360：现场 › 总览（54 v4 n2-run ov）六块 + 场次表，只用已有接口：
+// 场次 = 驻场日报的已访谈 / 日程总场次；本场先确认 = 议程里需当场确认的题（矛盾、无证据、开放）中已有确认事实的；
+// 题目覆盖率 = 有答案的题 / 议程题数，未问的转 回收 › 访谈后待确认；访谈中新增 = 驻场期间新到资料 + 现场疑点；还缺资料取资料台账。
+const FIRST = new Set(["conflict", "insufficient", "open"]);
+export function onsiteStats(agenda, facts) {
+  const first = new Set();
+  for (const r of agenda?.roles || []) for (const q of r.agenda || []) if (FIRST.has(q.reason)) first.add(q.qid);
+  const live = (facts || []).filter((f) => f.fact_status !== "superseded");
+  const answered = new Set(live.filter((f) => f.value || f.text).map((f) => f.qid));
+  const settled = new Set(live.filter((f) => f.fact_status === "confirmed" || f.fact_status === "auto").map((f) => f.qid));
+  const total = agenda?.counts?.questions || 0;
+  return {
+    first: first.size, firstDone: [...first].filter((q) => settled.has(q)).length,
+    coverage: total ? Math.round((Math.min(answered.size, total) / total) * 100) : null,
+    unasked: Math.max(total - answered.size, 0),
+  };
+}
+
+function OnsiteOverview({ code, recs }) {
+  const [d, setD] = useState({});
+  useEffect(() => {
+    const put = (k) => (v) => setD((x) => ({ ...x, [k]: v }));
+    const bad = (k) => () => setD((x) => ({ ...x, [k]: false }));
+    api.onsiteDaily(code).then(put("daily")).catch(bad("daily"));
+    api.surveyAgenda(code).then(put("agenda")).catch(bad("agenda"));
+    api.surveyFacts(code).then(put("facts")).catch(bad("facts"));
+    api.interviewSaved(code).then(put("saved")).catch(bad("saved"));
+  }, [code]);
+  const iv = d.daily?.interviews;
+  const st = d.agenda && d.facts ? onsiteStats(d.agenda, d.facts) : null;
+  const added = d.daily ? (d.daily.materials?.total || 0) + (d.daily.conflicts?.total || 0) : null;
+  const pct = (a, b) => (b ? (a / b) * 100 : 0);
+  const kpi = (cap, v, sub, bar, color = "var(--ok)") => (
+    <div className="pnl pad">
+      <div className="cap">{cap}</div><div className="kpi-v mono">{v}</div>
+      {bar != null && (
+        <svg viewBox="0 0 100 4" width="100%" height="6" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="0" y="0" width="100" height="4" fill="var(--s3)" /><rect x="0" y="0" width={bar} height="4" fill={color} />
+        </svg>
+      )}
+      <div className="sub">{sub}</div>
+    </div>
+  );
+  const done = new Set((recs || []).map((e) => e.interviewee_role).filter(Boolean));
+  const sessions = d.saved?.sessions || [];
+  return (
+    <>
+      <div className="kpis ov6 mb8" aria-label="现场总览">
+        {kpi("场次", iv ? `${iv.done} / ${iv.total}` : "—", "已访谈 / 日程", iv ? pct(iv.done, iv.total) : null)}
+        {kpi("本场先确认", st ? `${st.firstDone} / ${st.first}` : "—", "已有确认事实", st ? pct(st.firstDone, st.first) : null)}
+        {kpi("题目覆盖率", st?.coverage == null ? "—" : `${st.coverage}%`, "有答案的题 / 议程题数", st?.coverage ?? null, "var(--cyan)")}
+        {kpi("未问转补充", st ? st.unasked : "—", <RelLink to={`${base(code)}/n2-back?tab=follow`}>回收 › 访谈后待确认</RelLink>)}
+        {kpi("访谈中新增", added ?? "—", d.daily ? `资料 ${d.daily.materials?.total || 0} · 疑点 ${d.daily.conflicts?.total || 0}` : "驻场日报")}
+        {kpi("还缺资料", d.daily ? d.daily.missing?.count || 0 : "—",
+          <>{d.daily?.missing?.overdue ? `逾期 ${d.daily.missing.overdue} · ` : ""}<RelLink to={`${base(code)}/change`}>超范围记变更</RelLink></>)}
+      </div>
+      {(d.daily === false || d.agenda === false || d.facts === false) && <div className="sub err" role="alert">部分现场数据没取到，稍后刷新。</div>}
+      <section className="pnl pad" aria-label="现场场次区">
+        <div className="mb8"><b>场次</b></div>
+        {d.saved === undefined ? <Loading inline /> : sessions.length ? (
+          <div className="tbl-wrap">
+            <table className="tbl" aria-label="现场场次">
+              <thead><tr><th align="left">场次</th><th align="left">受访</th><th align="left">时间</th><th align="left">状态</th></tr></thead>
+              <tbody>
+                {sessions.map((x, i) => (
+                  <tr key={`${x.role}-${x.date}-${x.start}`}>
+                    <td className="mono">S-{String(i + 1).padStart(2, "0")}</td>
+                    <td>{x.role} · {x.name}</td>
+                    <td className="mono">{x.date.slice(5)} {x.start}-{x.end}</td>
+                    <td>{done.has(x.role) ? <StatusChip tone="ok">已记录</StatusChip> : <StatusChip tone="muted">未开始</StatusChip>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <div className="sub">还没排日程：在 访谈准备 › 日程 排好后列在这里。</div>}
+        <div className="sub mt6">同一时段两组并行时按组区分，记录锁在记录人手上。</div>
+      </section>
+    </>
+  );
+}
+
 // 六期 #1232：现场访谈 › 现场（54 v4 n2-run）：总览 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报；现场录入用调研助手（全屏）
 export function OnsiteRunPage({ code }) {
   const { p, error, load } = useProject(code);
@@ -265,11 +347,8 @@ export function OnsiteRunPage({ code }) {
       {bad && <LoadFail what="现场记录" onRetry={loadEvs} />}
       {tab === "ov" && (
         <>
-          <div className="row g12 mb8" aria-label="现场总览">
-            <div className="pnl pad f1 mw0"><div className="cap">访谈记录</div><b className="mono ind-big">{evs ? recs.length : "—"}</b><div className="sub">份</div></div>
-            <div className="pnl pad f1 mw0"><div className="cap">现场观察</div><b className="mono ind-big">{evs ? obs.length : "—"}</b><div className="sub">条</div></div>
-          </div>
-          <div className="pnl pad" role="note">现场访谈与观察用 <Link to={`${b}/n2-run?tab=survey`}>调研助手</Link> 页签；离线时现场填表，回来在 <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink> 导入。</div>
+          <OnsiteOverview code={p.code} recs={evs ? recs : null} />
+          <div className="pnl pad mt8" role="note">现场访谈与观察用 <Link to={`${b}/n2-run?tab=survey`}>调研助手</Link> 页签；离线时现场填表，回来在 <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink> 导入。</div>
         </>
       )}
       {(tab === "rec" || tab === "obs") && (strict

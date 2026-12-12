@@ -2,6 +2,8 @@
 
 GET  /api/projects/{code}/deliverables/{dcode}                          交付件概览：大纲、各章当前版本、来源计数
 PUT  /api/projects/{code}/deliverables/{dcode}/outline                  设置大纲（完整的章节标题列表）
+POST /api/projects/{code}/deliverables/{dcode}/statutory-hold          标注 / 取消法定须保留的工作底稿（项目经理或咨询业务负责人；
+     {"hold": true, "basis": "法规依据"}，删除时保留，规则见 app/project/deletion.set_statutory_hold，#1237 G2 第 8 条）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}           某章正文（默认当前版本，?version= 看历史）和版本列表
 PUT  /api/projects/{code}/deliverables/{dcode}/sections/{seq}           顾问修改某章：新建一个版本（可带 base_version 防覆盖）
 GET  /api/projects/{code}/deliverables/{dcode}/sections/{seq}/diff      两个版本的差异（?a=1&b=2，统一 diff 格式）
@@ -75,6 +77,13 @@ class DeliverableDetail(BaseModel):
     edit: str = "doc"            # 五期 A55 改法：doc 文稿类可改 / tool 工具类只读（产品配置 deliverables[].edit）
     dropped: int | None = None   # 五期 A57：项目经理确认整份去掉时为定制项编号（页面变灰、只读）
     tabs: list[dict] = []        # 五期 A55 预览页签：按产品配置 outputs 的组件格式分（规则见 app/project/outputs.page）
+    statutory_hold: bool = False  # 六期 #1237 G2 第 8 条：法定须保留的工作底稿，删除时保留
+    statutory_basis: str = ""
+
+
+class StatutoryHoldIn(BaseModel):
+    hold: bool
+    basis: str = Field(default="", max_length=1000)    # 长度上限在 deletion.set_statutory_hold 里按 200 字给中文提示
 
 
 class FormIn(BaseModel):
@@ -136,6 +145,7 @@ def _detail(db: Session, d: Deliverable) -> DeliverableDetail:
     return DeliverableDetail(**outputs_svc.page(d.project, d.code), dropped=customizations.dropped(db, d.project).get(d.code),
                              code=d.code, title=d.title, status=d.status, revision=d.revision,
                              updated_at=d.updated_at, updated_by=d.updated_by,
+                             statutory_hold=d.statutory_hold, statutory_basis=d.statutory_basis,
                              sections=[SectionRow(**r, knowledge_updates=updates.get(r["seq"], []))
                                        for r in svc.outline(d)],
                              totals={**svc.totals(d), "knowledge_updates": sum(len(x) for x in updates.values())})
@@ -318,6 +328,18 @@ def section_kb_slot_gap(code: str, dcode: str, seq: int, slot: str, db: Session 
 @router.get("/{code}/deliverables/{dcode}", response_model=DeliverableDetail)
 def get_deliverable(code: str, dcode: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     _, d = _load(db, code, dcode, user)
+    return _detail(db, d)
+
+
+@router.post("/{code}/deliverables/{dcode}/statutory-hold", response_model=DeliverableDetail)
+def statutory_hold(code: str, dcode: str, body: StatutoryHoldIn, db: Session = Depends(get_db),
+                   user: User = Depends(current_user)):
+    from ..project import deletion
+    p, d = _load(db, code, dcode, user)
+    try:
+        d = deletion.set_statutory_hold(db, user, p, d, body.hold, body.basis)
+    except deletion.DeletionError as e:
+        raise HTTPException(e.status, e.detail) from e
     return _detail(db, d)
 
 

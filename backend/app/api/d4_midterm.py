@@ -1,7 +1,7 @@
 """D4 工作页与中期汇报（六期 A113）。要求业务角色；只有项目成员能看，非成员一律 404。
 
 GET  /api/projects/{code}/d4/workpage                          D4 文稿型骨架：章节知识可写点、只放待你处理、附录发现表与热力图
-GET  /api/projects/{code}/d4/midterm.pptx                      中期汇报 PPT（D4 抽页：结论 + 热力图 + 前 5 项高风险 + 请您确认）
+GET  /api/projects/{code}/d4/midterm.pptx?version=mgmt|dept     中期汇报 PPT（D4 抽页：结论 + 热力图 + 前 5 项高风险 + 请您确认；部门版加分领域差距）
 GET  /api/projects/{code}/d4/midterm-return                    最近一次中期汇报回流（含确认项），没有为 null
 POST /api/projects/{code}/d4/midterm-return                    建回流（借 A103 会议表，kind midterm），未确认的直接返回它
 POST /api/projects/{code}/d4/midterm-return/items/{iid}        逐项点选：发现 accept / evidence / reword（带 value）；
@@ -13,7 +13,7 @@ POST /api/projects/{code}/d4/midterm-return/confirm            项目经理确�
 from typing import NoReturn
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -42,10 +42,11 @@ def workpage(code: str, db: Session = Depends(get_db), user: User = Depends(curr
 
 
 @router.get("/{code}/d4/midterm.pptx")
-def midterm_pptx(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> Response:
+def midterm_pptx(code: str, version: str = Query(default="mgmt", pattern="^(mgmt|dept)$"),
+                 db: Session = Depends(get_db), user: User = Depends(current_user)) -> Response:
     p = project_for_member(db, code, user)
     try:
-        r = svc.midterm_pptx(db, user, p)
+        r = svc.midterm_pptx(db, user, p, version)
     except svc.MidtermError as e:
         _raise(e)
     return Response(r.data, media_type=export_pptx.MIME, headers={

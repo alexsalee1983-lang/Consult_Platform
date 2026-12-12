@@ -26,7 +26,7 @@ def _set_snapshot(code: str, card_items: list[str] | None, broken: bool = False)
 
 
 def _upload(c, code: str, cards: list[dict]):
-    return c.post(f"/api/projects/{code}/summary-cards", json={"cards": cards})
+    return c.post(f"/api/projects/{code}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": cards})
 
 
 def test_items_restricted_by_snapshot(strict):  # noqa: F811  （夹具来自 test_summary_cards）

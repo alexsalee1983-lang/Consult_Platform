@@ -217,6 +217,9 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-dev}
       WEB_TLS_PORT: ${WEB_TLS_PORT:-8443}
+      # 登录接口按来源地址限流（白盒 W-10，#1310）：每个地址每分钟次数、突发次数
+      LOGIN_RATE_PER_MIN: ${LOGIN_RATE_PER_MIN:-20}
+      LOGIN_RATE_BURST: ${LOGIN_RATE_BURST:-20}
     volumes:
       - ${TLS_DIR:-./deploy/tls}:/etc/nginx/tls:ro
     ports:

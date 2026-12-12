@@ -44,6 +44,8 @@ class SummaryCard(Base):
     magnitude: Mapped[str] = mapped_column(String(100), default="")   # 数量级，如“约 30 个”“近 12 个月”
     onsite_refs: Mapped[list] = mapped_column(JSON, default=list)     # 现场证据编号，原文留在现场
     client_reviewed_on: Mapped[date] = mapped_column(Date)       # 客户对接人审阅签字日期
+    # 六期 #1237 G2 第 6 条（主链 0094）：客户对接人签字的审签单编号（纸质原件由项目经理留存），整批上传必填
+    client_sign_ref: Mapped[str] = mapped_column(String(64), server_default="")
     sha256: Mapped[str] = mapped_column(String(64))               # 评估项 + 现状的摘要，同一项目不重复上传
     char_count: Mapped[int] = mapped_column(Integer, default=0)
     uploaded_by: Mapped[str] = mapped_column(String(64))

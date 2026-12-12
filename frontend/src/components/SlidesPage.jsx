@@ -2,6 +2,8 @@
 // 从上游交付件生成 → 内部评审签字（在交付件页）→ 导出。后端全用已有接口，不新增：中期汇报 PPT 由差距分析报告抽页（A113），
 // 评审 PPT 由目标方案 + 路线图抽页（A115），待决取舍点取关键方向里未定的（A129），结项汇报走 A118（起草不落库，人核后写入）。
 // #1231：中期汇报 / 方案评审的预判问答走 slides-qa（Agent 起草、不落库、会前自用）。
+// issue 1361（54-v4 f-m3-pre）：页结构（中期汇报分管理层版 / 部门版）、汇报对象（启动会会后确认值）、
+// 会前检查（复用导出前自动检查，客户版）、附件（事实清单客户版、发现表计数）。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { delivName } from "../delivNames.js";
@@ -12,16 +14,28 @@ import { delivTo } from "../cockpit/navTree.js";
 
 export const SLIDES = {
   "n3-slides": {
-    title: "中期汇报材料", from: "D4", ppt: "midtermPpt", label: "生成中期汇报 PPT", stage: "midterm",
+    title: "中期汇报材料", from: "D4", ppt: "midtermPpt", label: "生成中期汇报 PPT", stage: "midterm", attach: true,
     desc: "从差距分析报告抽页生成；内部评审（会前 3 个工作日）签字后导出投屏",
+    versions: {
+      mgmt: ["管理层版", [["封面", "自动填"], ["调研开展情况", "取发现表计数"], ["总体结论", "取差距分析报告第 1 章"],
+        ["差距热力图", "取发现表"], ["前 5 项风险", "取发现表高风险项"], ["分领域差距", "各域计数一页"],
+        ["请您确认", "取待确认发现"], ["下一步", "固定文本"]]],
+      dept: ["部门版", [["封面", "自动填"], ["调研开展情况", "取发现表计数"], ["总体结论", "取差距分析报告第 1 章"],
+        ["差距热力图", "取发现表"], ["前 5 项风险", "取发现表高风险项"], ["分领域差距", "逐能力域展开，每域一页起"],
+        ["请您确认", "取待确认发现"], ["下一步", "固定文本"]]],
+    },
   },
   "n4-slides": {
     title: "方案评审材料", from: "D5", ppt: "exportPlanReview", label: "生成评审 PPT", points: true, stage: "review",
     desc: "上会评的是目标方案 + 路线图 + 待客户决定的取舍点；制度包不上会逐条评，走批注",
+    outline: [["封面", "自动填"], ["目标蓝图", "取目标方案第 1 章"], ["实施路线图", "取路线图"], ["项目包", "取四要素与追溯的差距发现"],
+      ["待您决定的取舍点", "取关键方向里未定的"], ["请您评审", "固定文本"]],
   },
   "n5-slides": {
     title: "结项汇报材料", from: "D8", closing: true, label: "导出结项汇报 PPT",
     desc: "从客户确认版差距分析与定稿方案取要点；Agent 起草结论与预判问答，你核过后写入，内部评审签字后导出",
+    outline: [["封面", "自动填"], ["结论", "你核过的结论，先行"], ["差距分析要点", "取差距分析报告客户确认版"],
+      ["方案与路线图要点", "取定稿方案"], ["备用页：预判问答", "取预判问答页签"]],
   },
 };
 
@@ -34,12 +48,14 @@ export default function SlidesPage({ code, seg }) {
   const [tab, setTab] = useState("mat");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ver, setVer] = useState("mgmt");
   const run = async (fn, ok = "") => {
     setBusy(true);
     setMsg("");
     try { await fn(); if (ok) setMsg(ok); } catch (e) { setMsg(e.message || "操作失败"); } finally { setBusy(false); }
   };
-  const exportPpt = () => run(() => (c.closing ? api.exportPpt(code, c.from) : api[c.ppt](code)));
+  const exportPpt = () => run(() => (c.closing ? api.exportPpt(code, c.from) : c.versions ? api[c.ppt](code, ver) : api[c.ppt](code)));
+  const outline = c.versions ? c.versions[ver][1] : c.outline;
 
   return (
     <section className="desk" aria-label={c.title}>
@@ -53,6 +69,22 @@ export default function SlidesPage({ code, seg }) {
       {tab === "mat" && (
         <div className="grid-main">
           <div className="desk">
+            <section className="pnl pad" aria-label="页结构">
+              {c.versions && (
+                <div className="row" aria-label="汇报版本">
+                  {Object.entries(c.versions).map(([k, [name]]) => (
+                    <button key={k} type="button" className={`btn sm${ver === k ? " on" : ""}`} aria-pressed={ver === k} onClick={() => setVer(k)}>{name}</button>
+                  ))}
+                </div>
+              )}
+              {!c.closing && <Audience code={code} />}
+              <div className="tbl-wrap">
+                <table className="tbl">
+                  <thead><tr><th>页</th><th>内容</th><th>取数来源</th></tr></thead>
+                  <tbody>{outline.map(([t, src], i) => <tr key={t}><td>{i + 1}</td><td>{t}</td><td className="sub">{src}</td></tr>)}</tbody>
+                </table>
+              </div>
+            </section>
             {c.points && <ReviewPoints code={code} />}
             <div className="sub">本材料为差距分析与整改建议，不构成测评或认证结论。</div>
           </div>
@@ -62,9 +94,63 @@ export default function SlidesPage({ code, seg }) {
             <div className="sub">内容来源：{delivName(c.from)}{c.from === "D5" ? "、实施路线图" : ""}。改内容在来源交付件里改，材料重新生成即同步。</div>
             <button type="button" className="btnp" disabled={busy} onClick={exportPpt}>{c.label}</button>
             <RelLink to={deliv(code, c.from)}>{delivName(c.from)} · 内部评审与签字</RelLink>
+            <PreCheck code={code} dcode={c.from} />
+            {c.attach && <Attachments code={code} />}
           </aside>
         </div>
       )}
+    </section>
+  );
+}
+
+// 汇报对象：启动会回流里已确认的 C 类汇报对象（与结项汇报同一份候选）
+function Audience({ code }) {
+  const [who, setWho] = useState(null);
+  useEffect(() => {
+    api.closingReport(code).then((x) => setWho(x.audience_candidates?.[0]?.value || "")).catch(() => setWho(""));
+  }, [code]);
+  if (who === null) return null;
+  return <div className="sub">汇报对象：{who ? `${who}（启动会会后确认）` : "启动会回流确认“高层汇报对象”后自动带出"}</div>;
+}
+
+// 会前检查：复用导出前自动检查（客户版，同一套对外硬规则）；不适用的不放
+const LEVEL = { ok: ["通过", "ok"], warn: ["提示", "warn"], block: ["不能导出", "danger"] };
+function PreCheck({ code, dcode }) {
+  const [v, setV] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    api.exportPrecheck(code, dcode, "client").then(setV).catch(() => setFailed(true));
+  }, [code, dcode]);
+  const items = (v?.items || []).filter((i) => LEVEL[i.level]);
+  return (
+    <section aria-label="会前检查">
+      <div className="cap">会前检查</div>
+      <div className="sub">导出时按对外硬规则自动拦截：不出现测评、认证结论，机密级内容不外发</div>
+      {failed && <div className="sub">检查暂不可用，导出时仍会自动拦截</div>}
+      {!v && !failed && <div className="sub">检查中…</div>}
+      <ul className="lst">
+        {items.map((i) => <li key={i.key}><StatusChip tone={LEVEL[i.level][1]}>{LEVEL[i.level][0]}</StatusChip> {i.name}：{i.detail}</li>)}
+        <li>预读件导出：内部评审（会前 3 个工作日）签字后导出，自动外发登记</li>
+      </ul>
+    </section>
+  );
+}
+
+// 附件：事实清单客户版与发现表随汇报材料附上（计数）
+function Attachments({ code }) {
+  const [n, setN] = useState({});
+  useEffect(() => {
+    api.surveyFacts(code).then((r) => setN((x) => ({ ...x, facts: (r || []).length }))).catch(() => {});
+    api.findingRows(code).then((r) => setN((x) => ({ ...x, findings: (r?.rows || []).length }))).catch(() => {});
+  }, [code]);
+  const cnt = (k) => (n[k] === undefined ? "…" : n[k]);
+  return (
+    <section aria-label="附件">
+      <div className="cap">附件</div>
+      <ul className="lst">
+        <li>事实清单客户版 · {cnt("facts")} 条</li>
+        <li>发现表 · {cnt("findings")} 条</li>
+      </ul>
     </section>
   );
 }

@@ -184,6 +184,19 @@ check "顾问不能查看知识审核队列"        403 "$BASE/api/kb/review-que
 check "退出登录"                     204 -X POST "$BASE/api/auth/logout" -H "$C"
 check "退出后旧会话失效"              401 "$BASE/api/projects"
 
+# 登录按来源地址限流（白盒 W-10，#1310）：SMOKE_LOGIN_RATELIMIT=1 时连发不存在账号的登录，期望出现 429。
+# 默认不跑：跑完本机地址约一分钟内登录会被限流；放在最后，不影响前面的检查。
+if [ "${SMOKE_LOGIN_RATELIMIT:-}" = "1" ]; then
+  got429=""
+  for _ in $(seq 1 120); do
+    code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/auth/login" -H "$J" \
+      -d '{"username":"smoke-ratelimit-nobody","password":"x","totp":"000000"}')
+    [ "$code" = "429" ] && { got429=1; break; }
+  done
+  if [ -n "$got429" ]; then echo "  通过  登录接口按来源地址限流（出现 429）"; pass=$((pass+1))
+  else echo "  失败  登录接口连发 120 次未出现 429（查 nginx 配置 limit_req、LOGIN_RATE_*）"; fail=$((fail+1)); fi
+fi
+
 echo
 echo "各组件状态："
 curl -s "$BASE/api/health"; echo
