@@ -30,7 +30,7 @@ async function render() {
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
 
-const TASK = { kind: "ingest_exception", ref_id: 0, title: "入库例外 3 项待处理", link: "/kb/review", project_code: "", impact: 1,
+const TASK = { kind: "ingest_exception", ref_id: 0, title: "入库例外 3 项待处理", link: "/kb/card/version", project_code: "", impact: 1,
   uncertainty: 0, score: 1, blocked: "", folded: false, returnable: false, fields: [], situation: "核验失败 2、整批拒收 1",
   supplement: "", action: "去查看", impact_text: "", minutes: 15, layer: "week", group: "exception", domain: "knowledge",
   priority: 4, know_type: "", card: [] };
@@ -55,7 +55,7 @@ test("点卡打开抽屉，列出例外类别、条目和批次，条目链到�
   expect(dlg.textContent).toContain("KB-L-0002 v1");
   expect(dlg.textContent).toContain("G-ef56");
   const hrefs = [...dlg.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-  expect(hrefs).toContain("/kb/review?version=41");
+  expect(hrefs).toContain("/kb/card/version?version=41");
 });
 
 test("读取失败在抽屉里报错", async () => {

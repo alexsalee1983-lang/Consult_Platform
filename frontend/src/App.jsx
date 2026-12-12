@@ -234,7 +234,7 @@ export default function App() {
           <Route path="/quality-incidents" element={<RequireLead><QualityIncidents /></RequireLead>} />
           <Route path="/kb/intake" element={<KbIntake />} />
           {/* 六期 #1234 K2 ④：单版本审阅、专家认可、槽位认可搬到 /kb/card/version|practice|signoff，旧地址带查询串跳过去 */}
-          <Route path="/kb/review" element={<RequireKnowledge><LegacyKbPage to="version" when="version" /></RequireKnowledge>} />
+          <Route path="/kb/review" element={<RequireKnowledge><LegacyKbPage to="version" /></RequireKnowledge>} />
           <Route path="/kb/bench" element={<RequireKnowledge><LegacyKbPage to="practice" /></RequireKnowledge>} />
           <Route path="/kb/health" element={<KbHealth />} />
           <Route path="/kb/card/:kind" element={<KbCard />} />

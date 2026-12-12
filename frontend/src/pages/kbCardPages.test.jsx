@@ -22,7 +22,7 @@ async function render(path) {
   await act(async () => {
     root = createRoot(el);
     root.render(<MemoryRouter initialEntries={[path]}><Routes>
-      <Route path="/kb/review" element={<LegacyKbPage to="version" when="version" />} />
+      <Route path="/kb/review" element={<LegacyKbPage to="version" />} />
       <Route path="/kb/bench" element={<LegacyKbPage to="practice" />} />
       <Route path="/kb/signoff" element={<LegacyKbPage to="signoff" />} />
       <Route path="/kb/card/:kind" element={<KbCard />} />
@@ -51,8 +51,8 @@ test.each([
   expect((await render(path)).textContent).toContain(text);
 });
 
-test("旧审批队列不带 version 时不跳转，仍是队列页", async () => {
-  expect((await render("/kb/review")).textContent).toContain("单版本审阅页 /kb/review");
+test("旧审批队列不带 version 也跳到 /kb/card/version（旧页下线）", async () => {
+  expect((await render("/kb/review")).textContent).toContain("单版本审阅页 /kb/card/version");
 });
 
 test("非知识角色打开单卡处理页看到无权限说明", async () => {

@@ -60,6 +60,9 @@ CONFIRM_POINTS = (
     "口径与措辞要求：确认后进项目定制项，D4 客户确认版及后续交付件按此统一",
 )
 DISCLAIMER = "以上为差距分析与符合性初判，不是测评或认证结论。"
+NEXT_STEPS = ("会上意见逐条记录，会后逐条处理（接受 / 修改 / 补证）\n"
+              "意见处理完出差距分析报告客户确认版，补证项按回收清单跟进\n"
+              "进入目标方案设计，方案评审会上请您决定关键取舍点")
 
 
 class MidtermError(Exception):
@@ -209,13 +212,17 @@ def _summary(d: Deliverable | None, rows: list[Finding]) -> str:
             f"证据不足 {n['insufficient']} 项；其中高风险差距 {high} 项。\n\n{DISCLAIMER}")
 
 
-def midterm_pptx(db: Session, user: User, project: Project) -> export_pptx.ExportResult:
+VERSIONS = {"mgmt": "管理层版", "dept": "部门版"}   # issue 1361（54-v4 f-m3-pre）：部门版逐能力域展开差距
+
+
+def midterm_pptx(db: Session, user: User, project: Project, version: str = "mgmt") -> export_pptx.ExportResult:
     d = _d4(project)
     rows = findings.list_for_project(db, project)
     if not rows:
         raise MidtermError(409, "发现表还是空的，先做差距判定再出中期汇报")
     summary, top = _summary(d, rows), top_risks(rows)
-    hits = outward.check("\n".join([summary, *(f"{f.domain} {f.item} {f.recommendation}" for f in top)]))
+    gaps = [f for f in rows if f.conclusion in gap_judgement.CARD] if version == "dept" else []
+    hits = outward.check("\n".join([summary, *(f"{f.domain} {f.item} {f.recommendation}" for f in [*top, *gaps])]))
     if hits:                                       # 对外文本过资质边界与机密级硬规则（同交付件导出）
         audit.record(db, actor=user.username, action="d4.midterm_export", result="blocked", project_code=project.code,
                      reason="outward_rule", categories=hits)
@@ -223,6 +230,10 @@ def midterm_pptx(db: Session, user: User, project: Project) -> export_pptx.Expor
         raise MidtermError(422, f"中期汇报内容命中对外硬规则（{'、'.join(hits)}），改正后再导出")
     prs, deck, template_kind, now, export_id = open_deck(project, d, DCODE, "中期汇报", "差距分析阶段")
     draft = d is None or d.status != "signed"
+    domains = list(dict.fromkeys(f.domain for f in rows))
+    n_gap = sum(1 for f in rows if f.conclusion in gap_judgement.CARD)
+    deck.section("调研开展情况", f"本阶段共评估 {len(rows)} 项、覆盖 {len(domains)} 个能力域；其中不符合或部分符合 {n_gap} 项，"
+                               "每条附证据编号，详见发现表。")
     deck.section("总体结论", _xml_safe(summary))
     grid = heatmap(rows)["grid"]
     deck.table_slide("差距热力图（影响 × 可能性，发现条数）",
@@ -232,23 +243,34 @@ def midterm_pptx(db: Session, user: User, project: Project) -> export_pptx.Expor
                      + [[f.fid, _xml_safe(f.domain), _xml_safe(f.item), gap_judgement.LABELS.get(f.conclusion, ""),
                          _risk(f), _xml_safe(f.recommendation)] for f in top]
                      if top else [["编号", "说明"], ["—", "没有不符合或部分符合的发现"]])
+    if version == "mgmt":                                    # 管理层版：各域差距计数一页
+        deck.table_slide("分领域差距", [["能力域", "评估项", "不符合", "部分符合", "证据不足"]]
+                         + [[_xml_safe(dom or "未分域"),
+                             *(str(sum(1 for f in rows if f.domain == dom and (not k or f.conclusion == k)))
+                               for k in ("", "unmet", "partial", "insufficient"))] for dom in domains])
+    for dom in dict.fromkeys(f.domain for f in gaps):       # 部门版：逐能力域展开差距
+        deck.table_slide(f"分领域差距 · {_xml_safe(dom or '未分域')}",
+                         [["编号", "差距", "符合性初判", "风险等级", "整改方向"]]
+                         + [[f.fid, _xml_safe(f.item), gap_judgement.LABELS.get(f.conclusion, ""), _risk(f),
+                             _xml_safe(f.recommendation)] for f in gaps if f.domain == dom])
     asks = [(f"{i + 1}. {t}", 0, False) for i, t in enumerate(CONFIRM_POINTS)]
     fids = [f.fid for f in rows if f.conclusion in gap_judgement.CARD]
     if fids:
         asks.append((f"待确认发现：{'、'.join(fids[:30])}", 0, False))
     asks.append((DISCLAIMER, 0, False))
     deck.text_slide("请您确认", asks, [])
+    deck.section("下一步", NEXT_STEPS)
     deck.mark(draft, f"导出：{user.username}　{now:%Y-%m-%d %H:%M}　导出编号 {export_id}　{project.code} 中期汇报")
     buf = io.BytesIO()
     prs.save(buf)
     data = buf.getvalue()
     audit.record(db, actor=user.username, action="d4.midterm_export", result="allowed", project_code=project.code,
-                 deliverable=DCODE, findings=len(rows), top=len(top), slides=len(prs.slides), draft=draft,
+                 deliverable=DCODE, findings=len(rows), top=len(top), slides=len(prs.slides), draft=draft, version=version,
                  template=template_kind, size=len(data), export_id=export_id)
     db.commit()
     suffix = "-草稿" if draft else ""
-    return export_pptx.ExportResult(data=data, filename=f"{project.code}-中期汇报{suffix}.pptx", export_id=export_id,
-                                    draft=draft)
+    return export_pptx.ExportResult(data=data, filename=f"{project.code}-中期汇报-{VERSIONS[version]}{suffix}.pptx",
+                                    export_id=export_id, draft=draft)
 
 
 # ---- ⑬ 中期汇报回流（借 A103 会议表） ----
