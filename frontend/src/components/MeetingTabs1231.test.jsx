@@ -15,7 +15,13 @@ const fresh = (status = "open") => ({
   meeting: { id: 7, kind: "kickoff", kind_name: "启动会", status,
     items: [item(1, "A", "组织范围", { result: "confirm" }), item(2, "B", "现场窗口", { result: "pending" }),
       item(3, "B", "封网时段", { result: "pending" }), item(4, "A", "系统范围"),
-      item(5, "W", "会上记录", { result: "note", value: "风险部对归口有分歧", decided_by: "许晴" })] },
+      item(5, "W", "会上记录", { result: "note", value: "风险部对归口有分歧", decided_by: "许晴" })],
+    returns: [["minutes_signed", "会议纪要客户签认版", "客户负责人", "tab:min", "纪要", "late"],
+      ["sign_in", "参会签到表", "顾问", "docs", "交付管理", "wait"],
+      ["confirm_auth", "范围与计划确认单 + 授权书签回", "客户签字人", "deliverables/D1", "启动包", "wait"],
+      ["contacts", "客户联系人表", "客户接口人", "settings?tab=team", "通讯录", "ok"]].map(([key, name, who, to, label, st]) => ({
+      key, name, who, to, label, chase: "资料", due: status === "confirmed" ? "2026-12-16" : null, state: st,
+      returned_by: st === "ok" ? "许晴" : "", returned_at: null })) },
 });
 vi.mock("./StrictCards.jsx", () => ({ default: () => null }));
 vi.mock("./OfflineConfirm.jsx", () => ({ default: () => null }));
@@ -35,6 +41,11 @@ vi.mock("../api.js", async (orig) => ({
       return item(9, "W", "会上记录", { result: "note", value: text, decided_by: "许晴" });
     },
     meetingMinutesState: async () => ({}),
+    meetingReturn: async (code, mid, key, returned) => {
+      calls.push(["return", mid, key, returned]);
+      state.meeting = { ...state.meeting, returns: state.meeting.returns.map((x) => (x.key === key ? { ...x, state: returned ? "ok" : "wait" } : x)) };
+      return { returns: state.meeting.returns };
+    },
     meetingPreview: async () => ({ effects: [], unmarked: 0, drafts: 0 }),
   },
 }));
@@ -136,4 +147,22 @@ test("issue 1335 回流基线表：材料 / 谁提供 / 截止 / 状态 / 去处
   expect(b.querySelector('a[href="/project/BANK-A/settings?tab=team"]').textContent).toContain("通讯录");
   await act(async () => { btn("纪要", b).click(); });
   expect(el.querySelector('[role="tab"][aria-selected="true"]').textContent).toContain("纪要");
+});
+
+test("issue 1342 固定回流材料：状态与截止取接口，点“已回流”登记、再点撤销", async () => {
+  state = fresh("confirmed");
+  await render();
+  await act(async () => { btn("回收", el.querySelector('[role="tablist"]')).click(); });
+  const b = el.querySelector('[aria-label="会后回流"]');
+  expect(b.textContent).toContain("固定回流材料 4 项（已回流 1）");
+  const row = (t) => [...b.querySelectorAll("tr")].find((r) => r.textContent.includes(t));
+  expect(row("会议纪要客户签认版").textContent).toContain("2026-12-16");
+  expect(row("会议纪要客户签认版").textContent).toContain("逾期 · 已冒泡");
+  expect(row("客户联系人表").textContent).toContain("已回流");
+  await act(async () => { btn("已回流", row("参会签到表")).click(); });
+  expect(calls).toContainEqual(["return", 7, "sign_in", true]);
+  const b2 = el.querySelector('[aria-label="会后回流"]');
+  expect(b2.textContent).toContain("固定回流材料 4 项（已回流 2）");
+  await act(async () => { btn("撤销回流", [...b2.querySelectorAll("tr")].find((r) => r.textContent.includes("客户联系人表"))).click(); });
+  expect(calls).toContainEqual(["return", 7, "contacts", false]);
 });

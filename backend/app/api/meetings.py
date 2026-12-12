@@ -4,6 +4,7 @@ GET  /api/projects/{code}/meetings                              会议清单（�
 POST /api/projects/{code}/meetings                              建会（kind：kickoff），同类未确认的直接返回它
 GET  /api/projects/{code}/meetings/{mid}                        会议与 A～G 确认项
 POST /api/projects/{code}/meetings/{mid}/items/{iid}            逐项点选：confirm / change（带 value）/ pending
+POST /api/projects/{code}/meetings/{mid}/returns/{key}          登记 / 撤销固定回流材料已回流（issue 1342，body returned）
 POST /api/projects/{code}/meetings/{mid}/notes                  会上记录（会开着时；我方笔记本，不投屏、不算确认项；issue 1231）
 POST /api/projects/{code}/meetings/{mid}/minutes                导入会议纪要（multipart：file），Agent 预填待核对（202）
 GET  /api/projects/{code}/meetings/{mid}/minutes                最近一次纪要预填的状态
@@ -33,6 +34,7 @@ from ..models import Meeting, Project, User
 from ..project import evidence
 from ..project import client_files
 from ..project.selfeval import XLSX_MAX
+from ..project import meeting_returns as returns_svc
 from ..project import meetings as svc
 from ..project import onsite_daily as daily_svc
 
@@ -109,6 +111,21 @@ def mark(code: str, mid: int, iid: int, body: MarkIn, db: Session = Depends(get_
         return svc.item_out(svc.mark(db, user, p, m, iid, body.result, body.value))
     except svc.MeetingError as e:
         _raise(e)
+
+
+class ReturnIn(BaseModel):
+    returned: bool
+
+
+@router.post("/{code}/meetings/{mid}/returns/{key}")
+def set_return(code: str, mid: int, key: str, body: ReturnIn, db: Session = Depends(get_db),
+               user: User = Depends(current_user)) -> dict:
+    """issue 1342：登记 / 撤销固定回流材料已回流。"""
+    p, m = _meeting(db, code, mid, user)
+    try:
+        return {"returns": returns_svc.set_returned(db, user, p, m, key, body.returned)}
+    except returns_svc.ReturnError as e:
+        raise HTTPException(e.status, e.detail) from e
 
 
 class NoteIn(BaseModel):
