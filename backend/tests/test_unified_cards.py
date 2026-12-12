@@ -152,7 +152,7 @@ def test_panorama_lanes_use_card_owner():
     cards = [n for n in pano["nodes"] if n["type"] == "card"]
     assert sorted(n["lane"] for n in cards) == ["consultant", "consultant", "manager"]
     fact = next(n for n in cards if n["id"].startswith("facts:"))
-    assert fact["card_type"] == "事实确认" and fact["target"].endswith("/deliverables/D3")
+    assert fact["card_type"] == "事实确认" and fact["target"].endswith("/docs?d=D3")
     assert next(n for n in pano["nodes"] if n["id"] == "deliv:D3")["status"] == "blk"
 
 

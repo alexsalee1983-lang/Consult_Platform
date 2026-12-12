@@ -78,7 +78,7 @@ test("催收：逾期项起草催收函；拟好的审过发接口人", async ()
   const c = await render(<MaterialImport code="BANK-A" />);
   await click(btn(c, "起草催收（1）"));
   expect(c.querySelector('[aria-label="催收函"]').textContent).toContain("请于本周提供数据管理办法");
-  await click(btn(c, "审过，发接口人"));
+  await click(btn(c, "审过，登记已发接口人"));
   expect(calls).toEqual([["chase", "BANK-A"], ["send", "BANK-A", 5]]);
 });
 

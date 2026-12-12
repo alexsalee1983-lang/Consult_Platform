@@ -108,7 +108,7 @@ test("A63：不显示 Agent 选择；说的事出落地卡，确认后才落地"
   await click(byText("确认"));
   expect(decided).toEqual([[7, 5, "confirm"]]);
   expect(el.textContent).toContain("✓ 已落地");
-  expect(el.querySelector('a[href^="/chat/BANK-A?c=7"]').textContent).toContain("展开全屏");
+  expect(el.textContent).not.toContain("展开全屏");                       // #1236：全屏对话页下线，只有抽屉
 });
 
 test("A63：不在项目里时是公司知识问答，答案附依据原文卡", async () => {
@@ -122,7 +122,7 @@ test("A63：不在项目里时是公司知识问答，答案附依据原文卡",
   expect(asked).toEqual([["夜间值守怎么安排", []]]);
   expect(el.textContent).toContain("按公司做法回答");
   expect(el.querySelector('[aria-label="依据原文卡"]').textContent).toContain("KB-1 v2");
-  expect(el.querySelector('a[href="/advisor"]')).toBeTruthy();
+  expect(el.querySelector('a[href="/advisor"]')).toBeNull();             // #1236：不再链到全屏公司知识问答
 });
 
 test("A63：严格档落地卡不显示原文，填去标识摘要后才能确认", async () => {

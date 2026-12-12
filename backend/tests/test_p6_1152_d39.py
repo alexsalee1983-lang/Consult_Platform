@@ -39,7 +39,7 @@ def test_backup_card_for_sys_admin_only(monkeypatch):
     u = _sys_admin()
     with SessionLocal() as db:
         [c] = [t for t in mt.collect(db, u) if t.kind == "backup_overdue"]
-        assert c.group == "exception" and c.link == "/admin/storage" and "备份" in c.title
+        assert c.group == "exception" and c.link == "/admin/status" and "备份" in c.title
         lead, *_ = create_user(("project_lead",))
         lu = db.scalar(select(User).where(User.username == lead))
         assert not [t for t in mt.collect(db, lu) if t.kind == "backup_overdue"]

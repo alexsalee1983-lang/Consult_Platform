@@ -8,6 +8,7 @@ import { delivName } from "../delivNames.js";
 import { Loading } from "./common.jsx";
 import { EmptyState, StatusChip } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
+import { delivTo } from "../cockpit/navTree.js";
 
 export const SLIDES = {
   "n3-slides": {
@@ -24,7 +25,7 @@ export const SLIDES = {
   },
 };
 
-const deliv = (code, d) => `/project/${encodeURIComponent(code)}/deliverables/${d}`;
+const deliv = delivTo;   // #1236：交付件工作台在所属工序页
 export const TABS = [["mat", "材料"], ["qa", "预判问答"]];
 
 // #1231（54-v4 n3/n4/n5-slides）：两个页签“材料 / 预判问答”，不再有旧页头和页面结构清单

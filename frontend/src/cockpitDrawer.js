@@ -28,21 +28,6 @@ export function pickConversation(convs) {
   return (convs || [])[0] || null;
 }
 
-// 抽屉“展开全屏”：项目里到该项目的全屏对话（带当前会话），不在项目里到公司知识问答
-// 六期 A157（CS12）：from 是展开前所在页（路径+查询），全屏页“收回抽屉”回到那里
-export function advisorFullPath(code, convId, from = "") {
-  if (!code) return "/advisor";
-  const qs = [convId ? `c=${convId}` : "", from ? `from=${encodeURIComponent(from)}` : ""].filter(Boolean).join("&");
-  return `/chat/${encodeURIComponent(code)}${qs ? `?${qs}` : ""}`;
-}
-
-// 全屏页回来源页：只认本项目内的站内路径，其余（外链、别的项目、空）回驾驶舱
-export function advisorBackPath(code, from) {
-  const base = `/project/${encodeURIComponent(code)}`;
-  if (typeof from === "string" && (from === base || from.startsWith(`${base}/`) || from.startsWith(`${base}?`))) return from;
-  return base;
-}
-
 // “待我处理”：复用“我的任务”（确认卡、待签署、自评等合一，已按影响排好），只留本项目；卡在别人手里的排后
 export function projectTodos(data, code) {
   if (!data) return [];

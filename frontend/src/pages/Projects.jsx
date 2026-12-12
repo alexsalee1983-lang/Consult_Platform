@@ -93,7 +93,7 @@ function ProjectList() {
 
   return (
     <>
-      <PageHeader cap={`交付 · ${projects.length} 个进行中项目`} title="我的项目">
+      <PageHeader cap={`交付 · ${projects.length} 个进行中项目`} title="我的项目" desc="只列你参与的项目；点进去落到驾驶舱（会议时间线）">
         {/* 六期 A139：左栏不再单列项目总览；A140 改成页内“项目列表 / 项目总览”页签前，负责人先从这里进 */}
         {lead && <Link className="btn" to="/portfolio">项目总览</Link>}
         {lead

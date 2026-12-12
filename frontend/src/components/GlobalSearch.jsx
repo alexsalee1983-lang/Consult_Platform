@@ -1,5 +1,5 @@
 // 全局搜索（六期 A127 补 X15，示意 54 v4 顶栏“全局搜索：项目、交付件、知识”）：放在顶部一行右侧，左栏与面包屑由 A139 负责。
-// 不新增接口：在本人可见的项目（GET /api/projects）和本人可进的页面（nav.js modulePages）里按字匹配，最后一项转顾问对话问知识。
+// 不新增接口：在本人可见的项目（GET /api/projects）和本人可进的页面（nav.js modulePages）里按字匹配，最后一项打开顾问对话抽屉问知识。
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { api } from "../api.js";
@@ -9,7 +9,9 @@ import { modulePages } from "../nav.js";
 export default function GlobalSearch() {
   const { user } = useAuth();
   const nav = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // 顾问对话只有右侧抽屉（#1236）：项目里就地打开，其余到“我的任务”打开公司知识问答
+  const here = pathname.startsWith("/project/") ? pathname + search : "/my-tasks";
   const [q, setQ] = useState("");
   const [projects, setProjects] = useState(null);
   const box = useRef(null);
@@ -24,9 +26,9 @@ export default function GlobalSearch() {
     ...(projects || []).filter((p) => hit(p.code, p.service, p.industry)).slice(0, 5)
       .map((p) => ({ to: `/project/${encodeURIComponent(p.code)}`, label: `${p.code} · ${p.service || ""}`, kind: "项目" })),
     ...modulePages(user).filter((m) => hit(m.label)).map((m) => ({ to: m.to, label: m.label, kind: "页面" })),
-    ...(business ? [{ to: "/advisor", label: `在顾问对话里问“${q.trim()}”`, kind: "知识" }] : []),
+    ...(business ? [{ to: here, state: { openAdvisor: true }, label: `在顾问对话里问“${q.trim()}”`, kind: "知识" }] : []),   // #1236：打开本页右侧抽屉
   ];
-  const go = (r) => { setQ(""); box.current?.blur(); nav(r.to); };
+  const go = (r) => { setQ(""); box.current?.blur(); nav(r.to, r.state ? { state: r.state } : undefined); };
   return (
     <div className="gsrch-w">
       <input ref={box} className="gsrch" type="search" aria-label="全局搜索" placeholder="全局搜索：项目、页面、知识"
@@ -36,7 +38,7 @@ export default function GlobalSearch() {
         <ul className="fly gsrch-r" role="listbox" aria-label="搜索结果">
           {results.map((r) => (
             <li key={`${r.kind}:${r.to}:${r.label}`} role="option" aria-selected="false">
-              <Link to={r.to} onClick={() => setQ("")}><span className="sub">{r.kind}</span>{r.label}</Link>
+              <Link to={r.to} state={r.state} onClick={() => setQ("")}><span className="sub">{r.kind}</span>{r.label}</Link>
             </li>
           ))}
         </ul>
