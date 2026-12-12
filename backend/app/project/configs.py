@@ -144,9 +144,11 @@ def options() -> list[dict[str, Any]]:
 def create(db: Session, *, actor: str, code: str, tier: str, manager: User | None, product: str,
            modules: list[str] | tuple[str, ...] = (), industry: str = "", weeks: int = 12,
            service: str = "", org_type: str = "", intake: bool = False, early_start: bool = False,
-           depth: str = "standard") -> Project:
-    """立项。成功时已提交；失败抛 CreateError，不写库。"""
+           depth: str = "standard", practice: bool = False) -> Project:
+    """立项。成功时已提交；失败抛 CreateError，不写库。practice 只给练习项目（app/project/practice.py）用。"""
     code = code.strip().upper()
+    if code.startswith("PRACTICE-") != practice:    # 六期 #1251：PRACTICE- 前缀留给练习项目
+        raise CreateError(422, "项目代号不能以 PRACTICE- 开头（留给练习项目）")
     if not PROJECT_CODE.match(code):
         raise CreateError(422, "项目代号格式为“字母-字母或数字”，如 BANK-D、GRID-B2；只用客户代号，不写客户真实名称")
     if tier not in TIERS:

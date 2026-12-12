@@ -9,6 +9,7 @@ import { kbLineLink } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import NewProject from "../components/NewProject.jsx";
+import Practice from "../components/Practice.jsx";
 import TeamLoad from "../components/TeamLoad.jsx";
 import Deletions from "./Deletions.jsx";
 import Portfolio from "./Portfolio.jsx";
@@ -112,6 +113,7 @@ function ProjectList() {
         <div className="sub" style={{ padding: "4px" }}>严格档项目的资料不出客户现场，平台只接收客户书面同意后的去标识摘要卡。</div>
       </div>
       {canSee(user, "teamLoad") && <TeamLoad />}
+      <Practice />
     </>
   );
 }

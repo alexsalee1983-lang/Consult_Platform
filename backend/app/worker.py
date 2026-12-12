@@ -31,7 +31,7 @@ from pathlib import Path
 from .core import audit, metrics
 from .core.config import get_settings
 from .core.db import SessionLocal
-from .kb import agent_review, agent_sample, basis_downgrade, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, gap_return, intake, month_plan, reconfirm_agent, revision_monthly, search, trial_calibration  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
+from .kb import agent_review, agent_sample, basis_downgrade, batches, candidate, control_link, deid_flow, gap_manual, gap_pool, gap_return, ingest_run, intake, month_plan, reconfirm_agent, revision_monthly, search, trial_calibration  # noqa: F401  注册 kb.parse、kb.deid、kb.embed、kb.agent_review、kb.candidate_promote、kb.batch_* 等任务处理器
 from .project import autoflow, deletion, evidence, form_import, materials, my_tasks, plan_review, quality, revise, rework, runs, selfeval, stages, survey_prep  # noqa: F401  注册 project.parse、project.delete 等
 from .services import eval_gate, jobs, ops, runtime_config  # noqa: F401  eval_gate 注册 eval_gate.run
 
@@ -259,6 +259,7 @@ def _daily() -> None:
             made = ops.disable_inactive(db)
             candidate.enqueue(db)          # 候选影子期晋级（三期 B24①），已有没做完的不重复排
             revision_monthly.enqueue_due(db)   # 六期 B51：本月还没汇总就排一次人改动回流月度汇总
+            ingest_run.enqueue_due(db)         # #1222：KB_INGEST_DIR 有新回传批次就排入库流水线
         if made:
             log.info("停用长期未登录的账号 %d 个", len(made))
     except Exception as e:  # noqa: BLE001
