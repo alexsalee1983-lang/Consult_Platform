@@ -167,6 +167,8 @@ def test_every_task_link_is_a_frontend_route_with_contract_params():
     routes |= {f"/project/:code/{k}" for k in re.findall(r"(\w+):", legacy.group(1))} if legacy else set()   # 旧段名由 Legacy 路由改道
     nav_tree = (root / "frontend/src/cockpit/navTree.js").read_text(encoding="utf-8")
     routes |= {f"/project/:code/{k}" for k in re.findall(r'\["([a-z0-9]+-[a-z0-9-]+)", "', nav_tree)}   # 工序树子项路由（STEP_SEGS，如 p0-contract）
+    dm = re.search(r"DM_TABS = \[(.*?)\];", nav_tree)
+    routes |= {f"/project/:code/{k}" for k in re.findall(r'\["([a-z]+)", "', dm.group(1))} if dm else set()   # 交付管理四页签（docs/plan/change/exc，A171）
     pats = [re.compile("^" + re.sub(r":\w+", r"[^/]+", r) + "$") for r in routes]
     allowed = {"focus", "id", "trade", "tab", "batch", "gap", "fill", "q", "topic",
                "trial", "pool", "golden", "discovery", "calibration", "domains", "card", "approval",
