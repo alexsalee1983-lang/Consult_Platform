@@ -257,12 +257,12 @@ export default function Overview({ code, focus }) {
         <section className="pnl pad" aria-label="客户关键人">{/* issue 1332：54-v4 ⑥ 只放客户关键人表格；我方团队在交付设置 › 团队与转交 */}
           <div className="row g8"><b>⑥ 客户关键人</b><span className="chip c-n">只读</span></div>
           {persons.length > 0 && (
-            <div className="tbl-wrap mt6">
+            <div className="mt6"><div className="tbl-wrap">
               <table className="tbl">
                 <thead><tr><th>角色</th><th>姓名</th><th>作用</th></tr></thead>
                 <tbody>{persons.map((k) => <tr key={k.id}><td>{k.role}</td><td>{k.name}</td><td>{k.signer ? "授权书签字人" : "—"}</td></tr>)}</tbody>
               </table>
-            </div>
+            </div></div>
           )}
           {side.kp && !persons.length && <div className="sub mt6">还没有登记</div>}
           <RelLink to={`${base}/settings?tab=team`}>客户通讯录（维护）</RelLink>
