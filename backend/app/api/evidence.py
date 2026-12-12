@@ -23,6 +23,7 @@ from ..core.permissions import project_for_member, require_business
 from ..kb import parse
 from ..models import Evidence, User
 from ..models.evidence import EVIDENCE_KIND_NAMES
+from ..project import client_requests
 from ..project import evidence as ev_svc
 
 router = APIRouter(prefix="/api/projects", tags=["evidence"], dependencies=[Depends(require_business)])
@@ -190,12 +191,16 @@ def rename_evidence(code: str, evidence: str, body: RenameIn, db: Session = Depe
 
 
 @router.delete("/{code}/evidences/{evidence}", response_model=EvidenceOut)
-def delete_evidence(code: str, evidence: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    """删除证据（录入人或项目经理，不可撤销）：编号保留不复用，内容和文件清空；已签署交付件引用的 409。"""
+def delete_evidence(code: str, evidence: str, misfiled: bool = False, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)):
+    """删除证据（录入人或项目经理，不可撤销）：编号保留不复用，内容和文件清空；已签署交付件引用的 409。
+    misfiled=true（客户误交，#1237 第 7 条）：删除后在客户要求台账登记“误交资料删除并告知客户”，24 小时内告知。"""
     p, e = _member_evidence(db, code, evidence, user)
     try:
         ev_svc.delete_evidence(db, user, p, e)
     except ev_svc.EvidenceError as err:
         _raise(err)
+    if misfiled:
+        client_requests.register_misfiled(db, user, p, e.code)
     db.refresh(e, attribute_names=["document"])
     return _out(e)
