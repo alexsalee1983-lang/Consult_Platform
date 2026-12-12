@@ -174,7 +174,9 @@ def ledger(db: Session, project: Project, today: date | None = None) -> dict:
     counts = {k: sum(1 for x in rows if x["status"] == k) for k in MATERIAL_STATUS}
     return {"items": rows, "counts": counts,
             "required_open": sum(1 for x in rows if x["required"] and x["status"] in ("missing", "blocked")),
-            "unlinked": [e.code for e in evs.values() if e.deleted_at is None and e.code not in linked],
+            "unlinked": [e.code for e in evs.values() if e.deleted_at is None and e.code not in linked and e.excluded_at is None],
+            "excluded": [e.code for e in evs.values() if e.deleted_at is None and e.code not in linked
+                         and e.excluded_at is not None],
             "overdue": sum(1 for x in rows if x["overdue"]),
             "followups": followups(db, project),
             "chases": [chase_out(x) for x in db.scalars(select(MaterialChase).where(
@@ -275,6 +277,23 @@ def mark(db: Session, user: User, project: Project, code: str, status: str, note
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  item=item.code, status=status, evidence=ev_code, note_len=len(note))
     return next(x for x in ledger(db, project)["items"] if x["code"] == item.code)
+
+
+def exclude(db: Session, user: User, project: Project, evidence_code: str, on: bool) -> dict:
+    """issue 1345：已入库、没挂清单项的资料标“不入库 / 不属于资料清单”（如会议签到表），可撤销；不走删除流程。
+    标了的不再进“待你确认”。审计只记资料编号。"""
+    ev = evidence.get_evidence(db, project, evidence_code)
+    if ev is None or ev.kind != "document" or ev.deleted_at is not None:
+        raise MaterialError(404, "没有这份已入库的客户资料")
+    if on and ev.code in {r.evidence_code for r in _receipts(db, project).values() if r.evidence_code}:
+        raise MaterialError(409, "这份资料已挂在资料清单项上，先在逐项登记里改状态")
+    if on == (ev.excluded_at is not None):
+        raise MaterialError(409, "已标为不入库" if on else "这份资料没有标不入库")
+    ev.excluded_at, ev.excluded_by = (utcnow(), user.username) if on else (None, "")
+    db.commit()
+    audit.record(db, actor=user.username, action="project.material_exclude", result="allowed",
+                 project_code=project.code, evidence=ev.code, excluded=on)
+    return ledger(db, project)
 
 
 def set_due(db: Session, user: User, project: Project, code: str, due_on: date | None) -> dict:

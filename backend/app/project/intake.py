@@ -88,6 +88,9 @@ STATES = {"verified": "已核对", "unstated": "合同未写明", "clarify": "�
 BASIS_KINDS = {"contract": "合同", "award": "中标通知书", "letter": "委托函", "proposal": "建议书",
                "presales": "售前沟通纪要", "email": "客户确认范围的邮件", "supplement": "补充协议", "manual": "手填"}
 CONTRACT_BASES = ("contract", "supplement")
+# issue 1345（54 v4 f-p-contract）：合同 / 应答书（建议书）/ 售前纪要逐项比对，各取最新一版；不一致的项目经理逐项定
+SOURCE_GROUPS = (("contract", CONTRACT_BASES), ("proposal", ("proposal",)), ("presales", ("presales",)))
+DECISIONS = {"contract": "以合同为准", "include": "纳入范围", "client": "交客户在启动会上确认"}
 
 AUTH_KINDS = {"annex3": "附件三合同条款", "annex1": "附件一（标准档）", "annex2": "附件二（严格档）",
               "deid_consent": "去标识经验积累同意（X.4）", "strict_switch": "中途转严格处理通知",
@@ -298,6 +301,7 @@ def card_out(c: ContractCard) -> dict:
             "basis_name": BASIS_KINDS.get(c.basis_kind, c.basis_kind), "status": c.status, "error": c.error,
             "created_by": c.created_by, "created_at": c.created_at.isoformat() if c.created_at else None,
             "checked_by": c.checked_by, "checked_at": c.checked_at.isoformat() if c.checked_at else None,
+            "locked_by": c.locked_by or "", "locked_at": c.locked_at.isoformat() if c.locked_at else None,
             "fields": {k: {"value": "", "state": "", "source": "", "confidence": "", **(fields.get(k) or {})}
                        for k in FIELD_KEYS}}
 
@@ -338,7 +342,80 @@ def overview(db: Session, p: Project) -> dict:
         # 六期 A100：交付件逐条、“请您确认”A 类存疑、初版主计划（按最新草稿或已核对卡现算）
         **contract_plan.outputs(db, p, next((c for c in all_cards if c.status in ("draft", "checked")), None)),
         "quote": _quote(db, p, all_cards[0] if all_cards else None),
+        "inconsistencies": inconsistencies(all_cards), "decision_choices": DECISIONS,
     }
+
+
+def inconsistencies(all_cards: list[ContractCard]) -> list[dict]:
+    """issue 1345：合同与应答书、售前纪要逐项比对（各取最新一版抽取完的卡）。别处写了、合同没写或写得不一样的列出；
+    合同写了、别处没提的不算。决定存在最新一版卡上（decisions），没有合同卡时不比。"""
+    picked = []
+    for g, kinds in SOURCE_GROUPS:
+        c = next((c for c in all_cards if c.basis_kind in kinds and c.status in ("draft", "checked")), None)
+        if c is not None:
+            picked.append((g, c))
+    if not picked or picked[0][0] != "contract":
+        return []
+    chosen = (all_cards[0].decisions or {}) if all_cards else {}
+
+    def val(c: ContractCard, k: str) -> str:
+        return str(((c.fields or {}).get(k) or {}).get("value", "") or "")
+
+    out = []
+    for k in FIELD_KEYS:
+        if k == "experience":
+            continue
+        cv = val(picked[0][1], k)
+        if not any(val(c, k) and not _same(val(c, k), cv) for _, c in picked[1:]):
+            continue
+        out.append({"key": k, "name": FIELD_NAMES[k], "choice": chosen.get(k, ""),
+                    "sources": [{"basis_kind": c.basis_kind, "basis_name": BASIS_KINDS.get(c.basis_kind, c.basis_kind),
+                                 "version": c.version, "value": val(c, k)} for _, c in picked]})
+    return out
+
+
+def _baseline_card(db: Session, user: User, p: Project, action: str) -> ContractCard:
+    _require_manager(db, user, p, action)
+    if not p.intake:
+        raise IntakeError(409, "本项目不是按新立项流程建的")
+    _lock(db, p)
+    card = latest(db, p)
+    if card is None or card.status in ("extracting", "failed"):
+        raise IntakeError(409, "还没有抽取完成的合同要点卡")
+    if card.locked_at is not None:
+        raise IntakeError(409, "范围基线已锁定；之后的改动请在变更登记册登记")
+    return card
+
+
+def decide(db: Session, user: User, p: Project, key: str, choice: str) -> None:
+    """不一致项逐项定：以合同为准 / 纳入范围 / 交客户在启动会上确认（后者进启动会“请您确认”A 类）。"""
+    action = "project.contract_card.decide"
+    card = _baseline_card(db, user, p, action)
+    if choice not in DECISIONS:
+        raise IntakeError(422, "只能选：" + "、".join(DECISIONS.values()))
+    if key not in {x["key"] for x in inconsistencies(cards(db, p))}:
+        raise IntakeError(422, "这一要点合同与应答书、售前纪要一致，不用定")
+    card.decisions = {**(card.decisions or {}), key: choice}
+    db.commit()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
+                 version=card.version, key=key, choice=choice)
+
+
+def lock_baseline(db: Session, user: User, p: Project) -> None:
+    """项目经理核对完成并锁定：要点卡已核对、不一致项都定了才能锁。锁的是范围基线（变更登记、验收对照它）；
+    启动会确认单签回仍是关口 1（客户确认），二者分开。"""
+    action = "project.contract_card.lock"
+    card = _baseline_card(db, user, p, action)
+    if card.status != "checked":
+        raise IntakeError(409, "要点卡还没核对完成，先在“要点卡”核对")
+    rows = inconsistencies(cards(db, p))
+    open_ = [x["name"] for x in rows if not x["choice"]]
+    if open_:
+        raise IntakeError(409, "还有不一致项没定：" + "、".join(open_))
+    card.locked_by, card.locked_at = user.username, utcnow()
+    db.commit()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code, version=card.version,
+                 diff=len(rows), client=sum(1 for x in rows if x["choice"] == "client"))
 
 
 def _quote(db: Session, p: Project, card: ContractCard | None) -> dict | None:

@@ -15,6 +15,10 @@
 - 应用：已确认的会议只读（A167），每项经 meetings.correct() 追加一条更正（挂在该项上，过机密级检测）；
   追加过更正的待定项即视为已处理，不再进离线确认表。
 审计只记会议号、条数、计数和哈希，不记建议值、回填和备注原文。
+
+issue 1345“发项目组”（54 v4 f-m2-daily）：推给本项目其他成员的“我的任务”（daily_report 卡，站内，不外发），
+project_notices 只记日期、发送人、收件人和已看过的人，日报内容照旧按天现算；收件人打开当天日报即收卡。
+同一天再发覆盖收件人并重新提醒。审计只记日期和人数。
 """
 from __future__ import annotations
 
@@ -25,7 +29,8 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..services import guard
-from ..models import Evidence, Meeting, MeetingEvent, MeetingItem, Project, User
+from ..core.db import utcnow
+from ..models import Evidence, Meeting, MeetingEvent, MeetingItem, Project, ProjectMember, ProjectNotice, User
 from . import client_excel, materials
 from . import interview_plan as iplan
 from . import meetings as mt
@@ -94,6 +99,56 @@ def pending_items(db: Session, project: Project) -> list[tuple[Meeting, MeetingI
     return out
 
 
+NOTICE_KIND = "daily"
+
+
+def _notice(db: Session, project: Project, day: date) -> ProjectNotice | None:
+    return db.scalar(select(ProjectNotice).where(ProjectNotice.project_id == project.id,
+                                                 ProjectNotice.kind == NOTICE_KIND, ProjectNotice.ref == day.isoformat()))
+
+
+def push(db: Session, user: User, project: Project, day: date) -> dict:
+    """发项目组：收件人 = 本项目其他成员；同一天再发覆盖并重新提醒。"""
+    names = sorted(set(db.scalars(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id).where(
+        ProjectMember.project_id == project.id, User.is_active.is_(True)))) - {user.username})
+    row = _notice(db, project, day)
+    if row is None:
+        row = ProjectNotice(project_id=project.id, kind=NOTICE_KIND, ref=day.isoformat(), sent_by=user.username)
+        db.add(row)
+    row.sent_by, row.sent_at, row.recipients, row.read_by = user.username, utcnow(), names, []
+    db.commit()
+    audit.record(db, actor=user.username, action="project.onsite_daily_push", result="allowed",
+                 project_code=project.code, day=day.isoformat(), recipients=len(names))
+    return {"date": day.isoformat(), "recipients": len(names)}
+
+
+def mark_read(db: Session, user: User, project: Project, day: date) -> dict | None:
+    """当天日报的推送情况；收件人看过即记已读（收“我的任务”卡）。没推过返回 None。"""
+    row = _notice(db, project, day)
+    if row is None:
+        return None
+    if user.username in (row.recipients or []) and user.username not in (row.read_by or []):
+        row.read_by = [*(row.read_by or []), user.username]
+        db.commit()
+    return {"sent_by": row.sent_by, "sent_at": row.sent_at.isoformat() if row.sent_at else None,
+            "recipients": len(row.recipients or [])}
+
+
+def unread_for(db: Session, username: str, project_ids: set[int]) -> list[ProjectNotice]:
+    """给“我的任务”：本人是收件人、还没看过的日报推送。"""
+    if not project_ids:
+        return []
+    rows = db.scalars(select(ProjectNotice).where(ProjectNotice.project_id.in_(project_ids),
+                                                  ProjectNotice.kind == NOTICE_KIND))
+    return [r for r in rows if username in (r.recipients or []) and username not in (r.read_by or [])]
+
+
+def delete_for_project(db: Session, project_id: int) -> int:
+    from sqlalchemy import delete
+
+    return db.execute(delete(ProjectNotice).where(ProjectNotice.project_id == project_id)).rowcount or 0
+
+
 def daily(db: Session, project: Project, day: date) -> dict:
     sessions = _sessions(db, project)
     iv = _interviews(db, project)
@@ -105,7 +160,7 @@ def daily(db: Session, project: Project, day: date) -> dict:
     nxt = next((s["date"] for s in sessions if s.get("date", "") > day.isoformat()), "")
 
     docs = [e for e in db.scalars(select(Evidence).where(Evidence.project_id == project.id, Evidence.kind == "document",
-                                                          Evidence.deleted_at.is_(None)))]
+                                                          Evidence.deleted_at.is_(None), Evidence.excluded_at.is_(None)))]
     issues = list(db.scalars(select(MeetingEvent).join(Meeting, Meeting.id == MeetingEvent.meeting_id).where(
         MeetingEvent.project_id == project.id, MeetingEvent.target == "issues", Meeting.kind == "onsite")))
     led = materials.ledger(db, project, day)

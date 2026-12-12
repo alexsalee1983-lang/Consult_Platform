@@ -154,15 +154,31 @@ function PendingRow({ code, ev, name, items, run }) {
         </select>
       </td>
       <td><button type="button" className="btn sm" disabled={!item}
-        onClick={() => run(() => api.markMaterial(code, item, { status: "stored", note: "", evidence_code: ev }))}>确认归入</button></td>
+        onClick={() => run(() => api.markMaterial(code, item, { status: "stored", note: "", evidence_code: ev }))}>确认归入</button>
+        <button type="button" className="btn sm" title="不属于资料清单（如会议签到表），不删、可撤销"
+          onClick={() => run(() => api.excludeMaterial(code, ev))}>不入库</button></td>
     </tr>
   );
 }
 
 // 已入库、没挂清单项的资料：本次导入的给文件名，以前的只给资料编号；没回流的清单项排在前面
+// issue 1345：标了“不入库”的单列，可撤销（资料不删）
+function Excluded({ code, ids, run }) {
+  if (!ids.length) return null;
+  return (
+    <div className="mt8" aria-label="不入库">
+      <span className="sub">不属于资料清单、标为不入库 {ids.length} 份：</span>
+      {ids.map((ev) => (
+        <span key={ev} className="ml6"><span className="mono">{ev}</span>
+          <button type="button" className="btn sm ml6" onClick={() => run(() => api.includeMaterial(code, ev))}>撤销</button></span>
+      ))}
+    </div>
+  );
+}
+
 function Pending({ code, v, results, run }) {
   const ids = v.unlinked || [];
-  if (!ids.length) return null;
+  if (!ids.length) return <Excluded code={code} ids={v.excluded || []} run={run} />;
   const names = Object.fromEntries((results || []).filter((x) => x.evidence_code).map((x) => [x.evidence_code, x.filename]));
   const items = [...v.items].sort((a, b) => (a.status === "stored") - (b.status === "stored"));
   return (
@@ -175,6 +191,7 @@ function Pending({ code, v, results, run }) {
           <tbody>{ids.map((ev) => <PendingRow key={ev} code={code} ev={ev} name={names[ev] || ""} items={items} run={run} />)}</tbody>
         </table>
       </div>
+      <Excluded code={code} ids={v.excluded || []} run={run} />
     </div>
   );
 }

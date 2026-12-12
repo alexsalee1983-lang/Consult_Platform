@@ -39,7 +39,7 @@ COUNT_NAMES = {
     "sign_proofs": "签字凭证", "client_acks": "客户确认记录", "contract_cards": "合同要点卡", "customizations": "定制项",
     "change_orders": "变更单", "profile_values": "项目画像", "project_terms": "术语与关键数字",
     "survey_answers": "调研回传", "interview_schedules": "访谈日程", "meetings": "会议记录", "key_persons": "客户关键人",
-    "material_receipts": "资料清单台账", "plan_mandays": "人日与计划版本", "members": "成员关系",
+    "material_receipts": "资料清单台账", "project_notices": "日报推送记录", "plan_mandays": "人日与计划版本", "members": "成员关系",
 }
 
 
