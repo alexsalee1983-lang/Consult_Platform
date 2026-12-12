@@ -68,8 +68,11 @@ def _baseline(project: Project, key: str) -> str:
 
 def confirm_list(db: Session, project: Project) -> list[dict]:
     """A～G 建议值与来源（字段名同 A103 回流）。"""
+    from . import meeting_returns
+
     card = contract_checks.card_input(db, project)
     tier = TIER_TRANSFER.get(project.tier)
+    marks = meeting_returns.where_map(db, project, "kickoff")       # issue 1342：顾问会前改过的会上 / 会后打标
     out = []
     for s in meetings.CATALOG["kickoff"]:
         value, source = meetings._suggest(s, card, project)
@@ -77,9 +80,10 @@ def confirm_list(db: Session, project: Project) -> list[dict]:
             value, source = base, BASELINE
         if not value and tier and s.key in ("transfer", "take_away"):
             value, source = tier[0 if s.key == "transfer" else 1], TIER_RULE
+        default = "after" if s.key in AFTER else "on"
         out.append({"category": s.category, "category_name": meetings.CATEGORIES[s.category], "key": s.key,
-                    "label": s.label, "suggested": value, "source": source,
-                    "where": "after" if s.key in AFTER else "on", "why": AFTER.get(s.key, "")})
+                    "label": s.label, "suggested": value, "source": source, "where": marks.get(s.key, default),
+                    "default_where": default, "why": AFTER.get(s.key, "")})
     return out
 
 
@@ -97,6 +101,17 @@ def _gates(db: Session, project: Project, confirm: list[dict]) -> list[dict]:
     ]
 
 
+def set_where(db: Session, user: User, project: Project, key: str, where: str) -> dict:
+    """issue 1342：会前改“在哪确认”；启动会开了以后 409。"""
+    from . import meeting_returns
+
+    try:
+        meeting_returns.set_where(db, user, project, "kickoff", key, where, {s.key for s in meetings.CATALOG["kickoff"]})
+    except meeting_returns.ReturnError as e:
+        raise PackError(e.status, e.detail) from e
+    return view(db, project)
+
+
 def view(db: Session, project: Project) -> dict:
     confirm = confirm_list(db, project)
     d1 = _d1(project)
@@ -111,6 +126,7 @@ def view(db: Session, project: Project) -> dict:
             "gates": _gates(db, project, confirm),
         },
         "export": {"ready": signed, "note": "" if signed else "内部评审签字（D1 已签署）后可一键导出全部"},
+        "where_locked": any(m.kind == "kickoff" for m in meetings.list_meetings(db, project)),
     }
 
 

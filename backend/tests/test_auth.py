@@ -344,6 +344,8 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
     ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
+    ("POST", "/api/projects/BANK-A/kickoff-pack/where/decision"),   # issue 1342 会上 / 会后打标
+    ("POST", "/api/projects/BANK-A/meetings/1/returns/sign_in"),     # issue 1342 固定回流材料
     ("GET", "/api/projects/BANK-A/pm"),                          # 六期 A122 项目管理横线
     ("GET", "/api/projects/BANK-A/pm/weekly-report"),
     ("GET", "/api/projects/BANK-A/health"),                      # 六期 #1149 D13 项目卡五灯

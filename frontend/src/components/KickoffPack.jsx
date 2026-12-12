@@ -10,12 +10,13 @@ import { delivTo } from "../cockpit/navTree.js";
 import { SlidesQa, TABS } from "./SlidesPage.jsx";
 
 const MISSING = "待补";
-const WHERE = { on: ["会上", "ok"], after: ["会后", "warn"] };   // issue 1335：在哪确认（产品基线默认；会后项会上点“待定”，进离线确认表）
+// issue 1335 / 1342：在哪确认（产品基线默认，会前可改并落库；开会时会后项自动记“待定”进离线确认表，启动会开了以后只读）
+const WHERE = { on: ["会上", "ok"], after: ["会后", "warn"] };
 const FORMAT = { pptx: "PPT", docx: "Word", xlsx: "Excel" };
 const SINGLE = new Set(["confirm_sheet", "notice"]);
 // issue 1361（54-v4 f-m1-pre）：默认只看与基线不同的项——非产品基线 / 档位规则来源、会后确认、待补；“显示全部”展开
 const BASE = new Set(["产品基线", "档位规则"]);
-const differs = (r) => !BASE.has(r.source) || r.where === "after";
+const differs = (r) => !BASE.has(r.source) || r.where === "after" || (r.default_where && r.where !== r.default_where);
 // issue 1361（54-v4 f-m1-ws）：模板结构与逐页取数来源（写法随黄金样例更新，版式由公司模板管）
 const TEMPLATE = [
   ["1", "封面 · 项目名、日期、双方", "自动填"], ["2", "项目背景与目标", "取合同要点卡 + 售前纪要"],
@@ -35,6 +36,13 @@ export default function KickoffPack({ code }) {
     api.kickoffPack(code).then(setD).catch((e) => setError(e.message || "加载失败"));
   }, [code]);
   if (!d) return <Loading error={error} />;
+
+  const flip = async (r) => {
+    setBusy(true);
+    setMsg("");
+    try { setD(await api.kickoffPackWhere(code, r.key, r.where === "after" ? "on" : "after")); }
+    catch (e) { setMsg(e.message || "保存失败"); } finally { setBusy(false); }
+  };
 
   const run = async (fn) => {
     setBusy(true);
@@ -101,7 +109,7 @@ export default function KickoffPack({ code }) {
               <h2 className="h2">{all ? `请您确认清单 · 全部 ${d.confirm.length} 项` : `与基线不同的 ${diff.length} 项`}</h2>
               <button type="button" className="btn sm" onClick={() => setAll(!all)}>{all ? `只看与基线不同的 ${diff.length} 项` : `显示全部 ${d.confirm.length} 项`}</button>
             </div>
-            <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。与基线不同含会后确认项与待补项。A～G 共 {d.confirm.length} 项 · 会上确认 {d.confirm.filter((r) => r.where !== "after").length} · 会后确认 {d.confirm.filter((r) => r.where === "after").length}</div>
+            <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。与基线不同含会后确认项、改过在哪确认的项与待补项。{d.where_locked ? "启动会已开，会上 / 会后按开会时生成。" : "“在哪确认”可在会前改，会后项开会时自动进离线确认表。"}A～G 共 {d.confirm.length} 项 · 会上确认 {d.confirm.filter((r) => r.where !== "after").length} · 会后确认 {d.confirm.filter((r) => r.where === "after").length}</div>
             <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>类别</th><th>确认事项</th><th>建议值</th><th>在哪确认</th><th>来源</th></tr></thead>
@@ -111,7 +119,12 @@ export default function KickoffPack({ code }) {
                     <td>{r.category} {r.category_name}</td>
                     <td>{r.label}</td>
                     <td>{r.suggested || "—"}</td>
-                    <td><StatusChip tone={WHERE[r.where || "on"][1]}>{WHERE[r.where || "on"][0]}</StatusChip>{r.why && <div className="sub">{r.why}</div>}</td>
+                    <td>
+                      <StatusChip tone={WHERE[r.where || "on"][1]}>{WHERE[r.where || "on"][0]}</StatusChip>
+                      {!d.where_locked && <button type="button" className="btn sm" disabled={busy} aria-label={`${r.label}改到${r.where === "after" ? "会上" : "会后"}`} onClick={() => flip(r)}>改</button>}
+                      {r.why && <div className="sub">{r.why}</div>}
+                      {r.default_where && r.where !== r.default_where && <div className="sub">已改（基线默认{WHERE[r.default_where][0]}）</div>}
+                    </td>
                     <td>{r.source === MISSING ? <StatusChip tone="warn">待补</StatusChip> : <span className="sub">{r.source}</span>}</td>
                   </tr>
                 ))}

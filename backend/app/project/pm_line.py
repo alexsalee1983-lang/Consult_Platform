@@ -215,6 +215,10 @@ def chase(db: Session, p: Project, today: date | None = None) -> dict:
             add("拒签" if g and g.refused else "确认", f"{d.code} {d.title} 客户确认",
                 plan_mandays.due_for(d, g), "客户确认记录", code=d.code,
                 route=plan_mandays.ROUTES.get(g.route, "") if g and g.refused else "")
+    from . import meeting_returns                     # issue 1342：会后固定回流材料，未回流的催收，逾期冒泡驾驶舱
+
+    for r in meeting_returns.pending(db, p, today):
+        add(r["chase"] if r["chase"] in ("资料", "签字") else "资料", r["name"], _d(r["due"] or ""), "会后回流")
     pr = intake.promise(db, p, today)
     if pr:
         add("签字", "客户数据授权书签回", _d(pr["due"]), "授权台账")

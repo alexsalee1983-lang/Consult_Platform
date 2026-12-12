@@ -181,6 +181,9 @@ export const api = {
   markMeetingItem: (code, mid, iid, result, value = "") => request(
     `/api/projects/${encodeURIComponent(code)}/meetings/${mid}/items/${iid}`,
     { method: "POST", body: JSON.stringify({ result, value }) }),
+  meetingReturn: (code, mid, key, returned) => request(   // issue 1342：登记 / 撤销固定回流材料已回流
+    `/api/projects/${encodeURIComponent(code)}/meetings/${mid}/returns/${encodeURIComponent(key)}`,
+    { method: "POST", body: JSON.stringify({ returned }) }),
   meetingMinutes: (code, mid, file) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -235,6 +238,8 @@ export const api = {
   confirmReview: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return/confirm`, { method: "POST", body: "{}" }),
   // 六期 A102：启动包会前版（四件、请您确认 A～G、右栏、签字后一键导出）
   kickoffPack: (code) => request(`/api/projects/${encodeURIComponent(code)}/kickoff-pack`),
+  kickoffPackWhere: (code, key, where) => request(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/where/${encodeURIComponent(key)}`,
+    { method: "POST", body: JSON.stringify({ where }) }),   // issue 1342：会前改会上 / 会后
   kickoffPackExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/export`),
   kickoffPackFile: (code, item) => download(`/api/projects/${encodeURIComponent(code)}/kickoff-pack/${encodeURIComponent(item)}`),
   // 五期 A73 需求页后端：变更单（项目经理 confirm / agreement_signed / reject）、决定记录、修订指令四路
