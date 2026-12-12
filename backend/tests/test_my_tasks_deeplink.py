@@ -191,3 +191,20 @@ def test_selfeval_task_lands_on_prep_survey_tab():
     src = inspect.getsource(mt)
     assert 'link=f"/project/{code}/n2-prep?tab=survey"' in src
     assert "#stage-prep" not in src
+
+
+def test_no_task_card_links_to_retired_kb_pages():
+    """#1234 K2：旧审批页 /kb/review、/kb/bench、/kb/signoff 已下线（只剩跳转），任务卡不再链过去（含条件表达式的另一支）。"""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    src = "".join((root / "backend/app" / f).read_text(encoding="utf-8") for f in
+                  ("project/my_tasks.py", "project/capacity_trade.py", "agents/chat_help.py"))
+    assert not re.findall(r'f?"/kb/(?:review|bench|signoff)\b[^"]*"', src)
+
+
+def test_unbatched_group_card_lands_on_card_page():
+    rows = [mt.Task(kind="kb_content", ref_id=i, title=f"v{i}", link=f"/kb/card/version?version={i}", tab="queue", batch="")
+            for i in range(1, mt.GROUP_MIN + 1)]
+    [card] = mt._group_kb(rows)
+    assert card.link == "/kb/card/version?tab=queue"

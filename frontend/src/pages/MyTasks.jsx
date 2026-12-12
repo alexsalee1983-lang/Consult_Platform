@@ -239,7 +239,7 @@ function IngestDrawer({ t, onClose }) {
                 <tr key={`${r.kind}-${r.version_id || r.batch}-${i}`}>
                   <td><span className="chip c-n">{r.label}</span></td>
                   <td>{r.version_id
-                    ? <Link to={fromTasks(`/kb/review?version=${r.version_id}`)} className="mono">{r.doc_id} v{r.version}</Link>
+                    ? <Link to={fromTasks(`/kb/card/version?version=${r.version_id}`)} className="mono">{r.doc_id} v{r.version}</Link>
                     : <span className="sub">—</span>}</td>
                   <td className="mono sub">{r.batch || "—"}</td>
                 </tr>
