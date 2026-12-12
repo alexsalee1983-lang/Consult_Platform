@@ -187,6 +187,9 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
     job_id = jobs.enqueue(db, "kb.parse", {"upload_id": up.id}, created_by=user.username, max_attempts=3)
     up.job_id = job_id
     db.commit()
+    if gap:                                            # #1234 K2 ③a：缺口卡据此看投料处理到哪、对账为何仍不可用
+        from . import gap_plan
+        gap_plan.note_intake(db, gap, up.id)
     audit.record(db, actor=user.username, action="kb.intake", result="allowed", project_code=project,
                  upload_id=up.id, **({"gap_id": gap} if gap else {}), **({"golden": golden_kind, "golden_note": golden_note} if golden_kind else {}), ext=_ext(filename),
                  size=len(data), sha256=sha[:16], job_id=job_id, hidden=doc.hidden, ocr=needs_ocr)

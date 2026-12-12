@@ -695,9 +695,10 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], bool]], frameworks
     sev = rules.severity
 
     def add(key: str, layer: str, product: str, ch: Mapping[str, Any], ctx: tuple[str, str, str], weight: float,
-            what: str) -> None:
+            what: str, reasons: Iterable[str] = ()) -> None:
         g = acc.setdefault(key, {"key": key, "layer": layer, "products": set(), "chapters": {}, "what": set(),
-                                 "red": False})
+                                 "red": False, "reasons": set()})
+        g["reasons"].update(reasons)
         g["products"].add(product)
         g["red"] = g["red"] or ch["status"] == "blocked"      # 六期 B50：有不能写的章节（红格）
         cid = (ctx, f"{product}:{ch['chapter']}")
@@ -715,19 +716,20 @@ def collect_gaps(runs: Iterable[tuple[str, Mapping[str, Any], bool]], frameworks
                         k = basis_key(c["fw"], frameworks)
                         seen.add(k)
                         if c["state"] != "ok":
-                            add(k, "依据", product, ch, ctx, w, f"{c['fw']} {c['clause']}")
+                            add(k, "依据", product, ch, ctx, w, f"{c['fw']} {c['clause']}", c.get("reasons", ()))
                     continue
                 k = slot_key(product, s["slot"])
                 seen.add(k)
                 if s["state"] != "ok":
-                    add(k, s["layer"], product, ch, ctx, w, s["checkpoint"])
+                    add(k, s["layer"], product, ch, ctx, w, s["checkpoint"], s.get("reasons", ()))
     out = []
     for g in acc.values():
         gap = round(sum(g["chapters"].values()), 2)
         hours = rules.hours[g["layer"]]
         out.append({"key": g["key"], "layer": g["layer"], "products": sorted(g["products"]),
                     "chapters": sorted({c for _, c in g["chapters"]})[:MAX_LIST], "what": sorted(g["what"])[:MAX_LIST],
-                    "gap": gap, "urgency": gap, "hours": hours, "sort": round(gap / hours, 2), "red": g["red"]})
+                    "gap": gap, "urgency": gap, "hours": hours, "sort": round(gap / hours, 2), "red": g["red"],
+                    "reasons": [x for x in REASONS if x in g["reasons"]]})
     out.sort(key=lambda g: (-g["sort"], g["key"]))
     return out, seen
 

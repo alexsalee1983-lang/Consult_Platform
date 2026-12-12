@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.db import utcnow
-from ..models import KbGap, KbItem, Project, ProjectConfig, ProjectMember, User
+from ..models import KbGap, KbItem, KbUpload, KbVersion, Project, ProjectConfig, ProjectMember, User
 from ..products.config import DEFAULT_PRODUCT
 from . import assembly_eval, gap_pool, gap_route, reconcile
 
@@ -37,6 +37,16 @@ MAX_OPEN = 3
 REMIND_TEXT = {1: "（已 3 个工作日未处理）", 2: "（已 7 天未处理，已升级知识管理员）"}
 ACTION = {"extract": "请在投料箱里写下你们的做法（勿写客户原文）",
           "solicit": "请把定稿交付件里可沉淀的部分去标识后投到投料箱"}
+
+
+# #1234 K2 ③a：投料后格子没变好——处理到哪一步，或对账仍不可用的原因与下一步（按钮文字、去处）
+PROCESSING = ("received", "parsed", "deid_pending")
+FAILED = ("deid_rejected", "failed")
+REVIEWING = ("draft", "in_review", "candidate")
+NEXT = {"none": ("再投料", "仍没有可用条目：投的料没补上这个格子，请再投或转给更熟的人"),
+        "stale": ("投新版本", "现有条目已过时，请投新版本"),
+        "untrusted": ("看条目", "条目还没被认可（等级不够或有冲突未决），已在专家认可队列"),
+        "notfound": ("去挂载", "条目在库里但按槽位检索找不到，请给它挂上控制项")}
 
 
 class GapPlanError(Exception):
@@ -179,11 +189,69 @@ def tasks(db: Session, user: User, roles: set[str]) -> list[dict]:
                                                    KbGap.assignee != "", cond)), key=_order):
         mine = g.assignee == user.username
         rows.append({"ref_id": g.id, "title": f"{ROUTES[g.route]}：{g.gap_key}{REMIND_TEXT.get(g.remind_stage, '')}",
-                     "link": f"/kb/intake?gap={g.id}", "mine": mine, "need_by": g.need_by, "demand": g.demand,
-                     "stage": g.remind_stage,
+                     "link": f"/kb/intake?gap={g.id}", "act": "", "mine": mine, "need_by": g.need_by,
+                     "demand": g.demand, "stage": g.remind_stage,
                      "situation": ACTION[g.route] if mine else f"派给 {g.assignee}，超时未处理，请改派或自己补",
-                     "created_at": gap_pool._aware(g.routed_at) or gap_pool._aware(g.opened_at)})
+                     "created_at": gap_pool._aware(g.routed_at) or gap_pool._aware(g.opened_at), "_gap": g})
+    _after_intake(db, rows)
+    for r in rows:
+        del r["_gap"]
     return rows
+
+
+def note_intake(db: Session, gap_id: int, upload_id: int) -> None:
+    """投料箱点“补这个”投的料：在缺口事件里记投料记号（不算信号），缺口卡据此看处理到哪、对账为何仍不可用。"""
+    g = db.get(KbGap, gap_id)
+    ref = f"{gap_pool.INTAKE}{upload_id}"
+    if g is not None and ref not in (g.events or []):
+        g.events = [*(g.events or []), ref]
+        db.commit()
+
+
+def _last_upload(g: KbGap) -> int | None:
+    ids = [int(e[len(gap_pool.INTAKE):]) for e in g.events or [] if str(e).startswith(gap_pool.INTAKE)]
+    return max(ids) if ids else None
+
+
+def _reasons(db: Session, keys: set[str]) -> dict[str, list[str]]:
+    """对账缺口的原因（reconcile.REASONS 的键）；对账里已没有的键不在结果里（已补上，等 gap_loop 关）。"""
+    return {g["key"]: g["reasons"] for g in reconcile.gap_list(db)[0] if g["key"] in keys}
+
+
+def _after_intake(db: Session, rows: list[dict]) -> None:
+    """有投料记号的卡：处理中 / 没通过 / 审核中 / 已补上 / 对账仍不可用（写原因、给下一步）。只在真有投料时才对账。"""
+    ups = {r["ref_id"]: u for r in rows if (u := _last_upload(r["_gap"]))}
+    if not ups:
+        return
+    status = dict(db.execute(select(KbUpload.id, KbUpload.status).where(KbUpload.id.in_(set(ups.values())))).all())
+    vers: dict[int, list[tuple[int, str]]] = {}
+    for vid, uid, st in db.execute(select(KbVersion.id, KbVersion.upload_id, KbVersion.status).where(
+            KbVersion.upload_id.in_(set(ups.values())))):
+        vers.setdefault(uid, []).append((vid, st))
+    done = {gid for gid, u in ups.items() if status.get(u) not in PROCESSING + FAILED
+            and not any(st in REVIEWING for _, st in vers.get(u, []))}
+    why = _reasons(db, {r["_gap"].gap_key for r in rows if r["ref_id"] in done}) if done else {}
+    for r in rows:
+        u = ups.get(r["ref_id"])
+        if u is None or not r["mine"]:
+            continue
+        if status.get(u) in PROCESSING:
+            r["situation"] = "已投料，处理中（解析、去标识），处理完平台自动对账"
+        elif status.get(u) in FAILED:
+            r["situation"], r["act"] = "投的料没通过（去标识退回或解析失败），请改好后重新投", "重新投料"
+        elif r["ref_id"] not in done:
+            r["situation"] = "已投料，条目审核中，认可发布后平台自动对账"
+        elif not (rs := why.get(r["_gap"].gap_key)):
+            r["situation"] = "已投料，对账已补上，下次巡检自动关卡"
+        else:
+            words = "、".join(reconcile.REASONS[x] for x in rs)
+            act, text = NEXT[rs[0]]
+            r["situation"], r["act"] = f"已投料，对账仍不可用（{words}）：{text}", act
+            if rs[0] == "untrusted" and vers.get(u):
+                r["link"] = f"/kb/card/version?version={max(v for v, _ in vers[u])}"
+            elif rs[0] == "notfound":
+                from .link_pool import LOW_LINK
+                r["link"] = LOW_LINK
 
 
 def _key_products(key: str) -> set[str]:

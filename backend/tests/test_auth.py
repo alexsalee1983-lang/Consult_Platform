@@ -47,6 +47,7 @@ PROTECTED = [
     ("GET", "/api/kb/poison/1"),
     ("POST", "/api/kb/poison/report"),
     ("POST", "/api/kb/gaps/1/pass"),                                    # 五期 B45 萃取题、征集卡转给别人
+    ("POST", "/api/kb/gaps/1/purchase"),                                # #1234 K2 决定采购
     ("POST", "/api/kb/poison/1/propose"),
     ("POST", "/api/kb/poison/1/decide"),
     ("POST", "/api/kb/poison/1/notice"),
@@ -500,6 +501,7 @@ PROTECTED = [
     ("POST", "/api/kb/health/discovery/changes/1/approve"),
     ("GET", "/api/kb/health/link-pool"),       # 六期 B64
     ("GET", "/api/kb/gaps/board"),             # 六期 A138 缺口与补齐
+    ("GET", "/api/kb/gaps/purchase"),          # #1234 K2 决定采购
     ("POST", "/api/kb/health/link-pool/cards/1"),
     ("POST", "/api/kb/health/link-pool/items/1"),   # #911
     ("POST", "/api/kb/health/link-pool/checks/SOC.X.p1"),   # #1238：知识管理员核对本体变更
