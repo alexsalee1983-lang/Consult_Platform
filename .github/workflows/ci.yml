@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
       # 四期 A50：文字识别引擎（与 backend 镜像同一套命令；CI 只装中英文语言包），真识别用例 tests/test_kb_ocr.py
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim poppler-utils
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim poppler-utils
       - run: ruff check app tests alembic alembic_kb
       # 三期 C8 评测门：评测集格式、红线（guard、网址、真实单位名）、资质用语；不连模型、不联网。
       # 模拟模型逐题跑通在 tests/test_eval_gate.py（随下面 pytest 跑）；真模型回归在测试机攒批跑（docs/测试交接规范.md 第 5 节）。
@@ -98,7 +98,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim poppler-utils
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim poppler-utils
       - name: SQLite 测试也要能通过
         run: pytest -q -x --durations=20
         env:
