@@ -157,6 +157,8 @@ NAMES: dict[str, str] = {
     "project.authorization.record": "登记授权书", "project.authorization.verify": "核验授权书",
     "project.client_ack": "客户告知回执", "project.config_backfill": "补项目配置", "project.consent": "客户同意",
     "project.consent.revoke": "撤回客户同意", "project.contract_card": "合同卡", "project.contract_card.extract": "合同卡抽取",
+    "project.contract_card.decide": "合同不一致项决定", "project.contract_card.lock": "锁定范围基线",
+    "project.onsite_daily_push": "驻场日报发项目组", "project.material_exclude": "资料标不入库",
     "project.contract_card.save": "保存合同卡", "project.contract_card.upload": "上传合同", "project.contract_minutes": "合同会议纪要",
     "project.create": "立项", "project.practice_reset": "练习项目重置", "project.field_edit": "编辑项目字段", "project.key_person": "维护客户关键人", "project.delete": "删除项目", "project.deletion.cancel": "撤销删除申请",
     "project.deletion.view": "查看删除记录", "project.deletion.export": "导出删除记录", "project.deletion.certificate": "导出删除确认书",

@@ -65,6 +65,25 @@ def intake(code: str, files: list[UploadFile] | None = File(default=None), db: S
         raise HTTPException(e.status, e.detail) from e
 
 
+@router.post("/{code}/materials/unlinked/{ev}/exclude")
+def exclude(code: str, ev: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """issue 1345：不属于资料清单的资料标“不入库”（可撤销，不删）。"""
+    p = project_for_member(db, code, user)
+    try:
+        return svc.exclude(db, user, p, ev, True)
+    except svc.MaterialError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+@router.delete("/{code}/materials/unlinked/{ev}/exclude")
+def include(code: str, ev: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        return svc.exclude(db, user, p, ev, False)
+    except svc.MaterialError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
 @router.put("/{code}/materials/{item}")
 def mark(code: str, item: str, body: MarkIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)

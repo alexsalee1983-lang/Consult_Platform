@@ -175,3 +175,20 @@ test("资料回流（issue 1336）：基线表 清单项/提供人/截止/状态
   await click(btn(pend, "确认归入"));
   expect(calls).toEqual([["BANK-A", "R-07", { status: "stored", note: "", evidence_code: "E-09" }]]);
 });
+
+test("资料回流（issue 1345）：不属于清单的资料点“不入库”（不删）；标了的单列，可撤销", async () => {
+  const calls = [];
+  let led = LEDGER;
+  stub.materials = async () => led;
+  stub.excludeMaterial = async (...a) => { calls.push(["ex", ...a]); led = { ...LEDGER, unlinked: [], excluded: ["E-09"] }; return led; };
+  stub.includeMaterial = async (...a) => { calls.push(["in", ...a]); led = { ...LEDGER, excluded: [] }; return led; };
+  const c = await render(<MaterialImport code="BANK-A" />);
+  await click(btn(c.querySelector('[aria-label="待你确认"]'), "不入库"));
+  expect(calls).toEqual([["ex", "BANK-A", "E-09"]]);
+  expect(c.querySelector('[aria-label="待你确认"]')).toBeNull();
+  const ex = c.querySelector('[aria-label="不入库"]');
+  expect(ex.textContent).toContain("E-09");
+  await click(btn(ex, "撤销"));
+  expect(calls[1]).toEqual(["in", "BANK-A", "E-09"]);
+  expect(c.querySelector('[aria-label="待你确认"]').textContent).toContain("E-09");
+});

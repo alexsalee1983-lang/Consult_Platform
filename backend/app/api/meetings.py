@@ -228,4 +228,20 @@ def onsite_daily(code: str, day: str = "", db: Session = Depends(get_db), user: 
         d = date.fromisoformat(day) if day else date.today()
     except ValueError as e:
         raise HTTPException(422, "日期格式应为 YYYY-MM-DD") from e
-    return daily_svc.daily(db, p, d)
+    return {**daily_svc.daily(db, p, d), "pushed": daily_svc.mark_read(db, user, p, d)}
+
+
+class PushIn(BaseModel):
+    day: str = ""
+
+
+@router.post("/{code}/onsite/daily/push")
+def onsite_daily_push(code: str, body: PushIn, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)) -> dict:
+    """issue 1345：驻场日报发项目组（站内“我的任务”，不外发）。"""
+    p = project_for_member(db, code, user)
+    try:
+        d = date.fromisoformat(body.day) if body.day else date.today()
+    except ValueError as e:
+        raise HTTPException(422, "日期格式应为 YYYY-MM-DD") from e
+    return daily_svc.push(db, user, p, d)

@@ -77,6 +77,33 @@ def save_card(code: str, body: CardIn, db: Session = Depends(get_db), user: User
     return svc.card_out(card)
 
 
+class DecideIn(BaseModel):
+    key: str = Field(max_length=32)
+    choice: str = Field(max_length=16)
+
+
+@router.put("/projects/{code}/intake/decisions")
+def decide(code: str, body: DecideIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """issue 1345：合同 / 应答书 / 售前纪要不一致项逐项定（项目经理）。"""
+    p = project_for_member(db, code, user)
+    try:
+        svc.decide(db, user, p, body.key, body.choice)
+    except svc.IntakeError as e:
+        _raise(e)
+    return _overview(db, p, user)
+
+
+@router.post("/projects/{code}/intake/lock")
+def lock(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """issue 1345：核对完成并锁定为范围基线（项目经理）。"""
+    p = project_for_member(db, code, user)
+    try:
+        svc.lock_baseline(db, user, p)
+    except svc.IntakeError as e:
+        _raise(e)
+    return _overview(db, p, user)
+
+
 class AuthIn(BaseModel):
     kind: str = Field(max_length=16)
     status: str = Field(default="signed", max_length=16)

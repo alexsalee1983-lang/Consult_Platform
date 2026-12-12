@@ -31,6 +31,11 @@ class ContractCard(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     checked_by: Mapped[str] = mapped_column(String(64), default="")
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # issue 1345（迁移 0099）：合同 / 应答书 / 售前纪要不一致项的决定 {要点键: contract/include/client}；
+    # 项目经理“核对完成并锁定”后即范围基线（锁定后改动进变更）
+    decisions: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    locked_by: Mapped[str] = mapped_column(String(64), server_default="")
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ProjectAuthorization(Base):
@@ -44,3 +49,20 @@ class ProjectAuthorization(Base):
     signed_on: Mapped[date] = mapped_column(Date)
     recorded_by: Mapped[str] = mapped_column(String(64))
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProjectNotice(Base):
+    """issue 1345（迁移 0099）：项目组站内通知（不外发）。kind=daily 驻场日报，ref=日期；内容按天现算不落库，
+    这里只记谁发的、发给谁、谁看过（看过即收“我的任务”卡）。同一天再发覆盖并重新提醒。"""
+
+    __tablename__ = "project_notices"
+    __table_args__ = (UniqueConstraint("project_id", "kind", "ref", name="uq_project_notice"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    ref: Mapped[str] = mapped_column(String(16))
+    sent_by: Mapped[str] = mapped_column(String(64))
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    recipients: Mapped[list] = mapped_column(JSON, default=list)
+    read_by: Mapped[list] = mapped_column(JSON, default=list)

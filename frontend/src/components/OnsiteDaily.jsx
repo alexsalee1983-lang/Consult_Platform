@@ -1,8 +1,9 @@
 // 六期 A130：驻场日报（示意 54 v4 m2-daily）——每天程序汇总，驻场期间替代周报，项目组内部看。
 // 四个数字（今日访谈、新增资料、新增冲突、还缺资料）+ 场次累计线（计划 vs 已访，旁边一句结论）+ 明天 + 还缺资料 + 待确认项。
 // 只写受访角色不写姓名；数据全部来自后端 GET /onsite/daily，不调模型。
+// issue 1345：“发项目组”推到其他成员的“我的任务”（站内，不外发）；从卡片进来带 ?day=，打开即收卡。
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { cumLines } from "../onsiteDaily.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
@@ -40,9 +41,17 @@ function CumChart({ d }) {
 }
 
 export default function OnsiteDaily({ code, base }) {
-  const [day, setDay] = useState("");
+  const [params] = useSearchParams();
+  const [day, setDay] = useState(() => params.get("day") || "");
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState("");
+  const push = async () => {
+    setBusy(true); setErr(""); setSent("");
+    try { const r = await api.pushOnsiteDaily(code, d.date); setSent(`已发项目组 ${r.recipients} 人（站内“我的任务”）`); load(); }
+    catch (e) { setErr(typeof e.message === "string" ? e.message : "发送失败"); } finally { setBusy(false); }
+  };
   const load = useCallback(async () => {
     setErr("");
     try { setD(await api.onsiteDaily(code, day)); } catch (e) { setErr(e.message || "加载失败"); }
@@ -60,7 +69,11 @@ export default function OnsiteDaily({ code, base }) {
         <button type="button" className="btn sm" onClick={() => setDay(d.prev)}>上一天</button>
         <button type="button" className="btn sm" onClick={() => setDay(d.next)}>下一天</button>
         {day && <button type="button" className="btn sm" onClick={() => setDay("")}>回到今天</button>}
+        <button type="button" className="btnp sm" disabled={busy} onClick={push}>发项目组</button>
       </div>
+      {(sent || d.pushed) && (
+        <div className="sub mb12" role="status">{sent || `已发项目组 ${d.pushed.recipients} 人 · ${d.pushed.sent_by}`}</div>
+      )}
       {err && <div className="note-amber mb12">{err}</div>}
       <div className="row g14 mb12">
         <Stat cap="今日访谈" num={`${iv.today_done} / ${iv.today_total}`} sub={`累计 ${iv.done} / ${iv.total}`} />

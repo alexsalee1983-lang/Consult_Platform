@@ -8,7 +8,7 @@ import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
 import Intake from "../components/Intake.jsx";
 import KbPrecheck from "../components/KbPrecheck.jsx";
 import ProjectProfile from "../components/ProjectProfile.jsx";
-import { RelLink } from "../components/kit.jsx";
+import { RelLink, StatusChip } from "../components/kit.jsx";
 import { stepName } from "../cockpit/navTree.js";
 import { head, useProject } from "./ProjectPages.jsx";
 import { Tabs, useTab } from "./StepPages2.jsx";
@@ -17,7 +17,8 @@ const base = (code) => `/project/${encodeURIComponent(code)}`;
 const ROLE = { manager: "项目经理", member: "项目成员" };
 // 六期 #1232：我方团队“分工”列 = 内部评审链里的位置（签署人默认项目经理）
 export const DUTY = { manager: "项目经理复核 · 签署人（默认）", member: "顾问起草" };
-// 范围基线：要点卡里定范围的五项（后端 intake.SCOPE_KEYS），启动会确认单签回（关口 1 齐）即锁定
+// 范围基线：要点卡里定范围的五项（后端 intake.SCOPE_KEYS）；issue 1345 起按 54 v4 f-p-contract 由项目经理“核对完成并锁定”，
+// 启动会确认单签回仍是关口 1（客户确认），二者分开
 export const SCOPE_KEYS = ["goal", "scope", "exclusions", "deliverables", "acceptance"];
 // 内部评审链（12-04）：顾问起草 → 项目经理复核 → 知识专家审阅 → 签署人签署（签署人默认项目经理）
 export const SIGN_CHAIN = ["顾问起草", "项目经理复核", "知识专家审阅", "签署人签署"];
@@ -29,6 +30,7 @@ export function ContractPage({ code }) {
   const [params] = useSearchParams();
   const [tab, setTab] = useTab(["card", "base"]);
   const step = params.get("new") ? 2 : 0;   // 新建项目第 2～4 步（六期 A100）在这里做
+  const [tick, setTick] = useState(0);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   return (
     <>
@@ -36,12 +38,77 @@ export function ContractPage({ code }) {
       <Tabs label="合同页签" tab={tab} onTab={setTab} tabs={[["card", "要点卡"], ["base", "范围基线"]]} />
       {tab === "card" && (
         <>
-          <Intake code={p.code} step={step} onChange={load} />
+          <ContractLock code={p.code} onDone={() => setTick((t) => t + 1)} />
+          <Intake key={tick} code={p.code} step={step} onChange={load} />
           <ProjectProfile code={p.code} />
         </>
       )}
       {tab === "base" && <ScopeBaseline code={p.code} />}
     </>
+  );
+}
+
+// issue 1345（54 v4 f-p-contract）：合同与应答书、售前纪要逐项比对，不一致的项目经理逐项定（三选一），
+// 都定了且要点卡已核对才能“核对完成并锁定”；定为“交客户在启动会上确认”的进启动会“请您确认”A 类
+export const DECISION_ORDER = ["contract", "include", "client"];
+
+export function ContractLock({ code, onDone }) {
+  const [st, setSt] = useState(null);
+  const [bad, setBad] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setBad(false);
+    api.intake(code).then((r) => live && setSt(r)).catch(() => live && setBad(true));
+    return () => { live = false; };
+  }, [code, tick]);
+  if (bad) return <LoadFail what="核对与锁定" onRetry={() => setTick((t) => t + 1)} />;
+  const card = st?.card;
+  if (!card) return null;
+  const rows = st.inconsistencies || [];
+  const open = rows.filter((r) => !r.choice).length;
+  const locked = !!card.locked_at;
+  const run = async (fn) => {
+    setBusy(true); setErr("");
+    try { setSt(await fn()); onDone?.(); } catch (e) { setErr(typeof e.message === "string" ? e.message : "操作失败"); } finally { setBusy(false); }
+  };
+  return (
+    <section className="pnl pad mb12" aria-label="核对与锁定">
+      <div className="sb">
+        <h2 className="h2">核对与锁定</h2>
+        {locked ? <StatusChip tone="ok">已锁定为范围基线 v{card.version}</StatusChip>
+          : st.is_manager && (
+            <button type="button" className="btnp sm" disabled={busy || card.status !== "checked" || open > 0}
+              onClick={() => run(() => api.lockContract(code))}>核对完成并锁定</button>
+          )}
+      </div>
+      <div className="sub">自动与应答书、售前纪要比对，项目经理只处理“不一致”项；锁定后作为范围基线，变更登记和验收都对照它。
+        启动会确认单签回是请客户确认（关口 1），与这里分开。</div>
+      {!locked && card.status !== "checked" && <div className="sub mt6">要点卡核对完成后才能锁定。</div>}
+      {!locked && !st.is_manager && <div className="sub mt6">只有项目经理能定不一致项和锁定。</div>}
+      {err && <div className="note-amber mt8">{err}</div>}
+      {rows.length > 0 && (
+        <div className="mt8" aria-label="不一致，需要你定">
+          <div className="row wrap"><b>不一致，需要你定</b><StatusChip tone={open ? "warn" : "ok"}>{open ? `待定 ${open}` : `已定 ${rows.length}`}</StatusChip></div>
+          {rows.map((r) => (
+            <div key={r.key} className="pnl pad mt6" aria-label={`不一致：${r.name}`}>
+              <b>{r.name}</b>
+              <div className="sub">{r.sources.map((s) => `${s.basis_name}：${s.value || "未提及"}`).join(" · ")}</div>
+              <div className="row wrap mt6">
+                {DECISION_ORDER.map((k) => (
+                  <button key={k} type="button" className={r.choice === k ? "btn sm on" : "btn sm"} aria-pressed={r.choice === k}
+                    disabled={busy || locked || !st.is_manager} onClick={() => run(() => api.decideContract(code, r.key, k))}>
+                    {st.decision_choices?.[k] || k}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -56,7 +123,7 @@ function ScopeBaseline({ code }) {
     return () => { live = false; };
   }, [code, tick]);
   const card = st?.card;
-  const locked = !!card && card.status === "checked" && (st.gate1?.missing || []).length === 0;
+  const locked = !!card?.locked_at;   // issue 1345：项目经理核对完成并锁定
   const names = Object.fromEntries((st?.fields || []).map((f) => [f.key, f.name]));
   const rows = card ? SCOPE_KEYS.filter((k) => card.fields?.[k]?.value) : [];
   return (
@@ -91,13 +158,13 @@ function ScopeBaseline({ code }) {
       <section className="pnl pad" aria-label="范围怎么改">
         <h2 className="h2">范围与人日怎么改</h2>
         <ul className="lst">
-          <li><span className="chip c-c">草案期</span> 立项到启动会确认单签回之前：直接改要点卡、留版本，不算变更。</li>
+          <li><span className="chip c-c">草案期</span> 项目经理“核对完成并锁定”之前：直接改要点卡、留版本，不算变更。</li>
           <li><span className="chip c-g">锁定后</span> 任何改动先“记为变更”，Agent 对照基线算影响，再定：范围内澄清只记录；范围内调整由项目经理定；正式变更动人日、工期或交付件，要客户书面确认。</li>
         </ul>
         <div className="row wrap mt8">
           <RelLink to={`${base(code)}/plan`}>交付管理 › 计划与人日</RelLink>
           <RelLink to={`${base(code)}/change`}>交付管理 › 变更登记册</RelLink>
-          <RelLink to={`${base(code)}/n1-meet`}>启动会 › 会议（签回即锁定）</RelLink>
+          <RelLink to={`${base(code)}/n1-meet`}>启动会 › 会议（客户确认，关口 1）</RelLink>
         </div>
       </section>
     </div>
