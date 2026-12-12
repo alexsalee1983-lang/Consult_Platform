@@ -1,7 +1,7 @@
 """五期 F7：回归评测门（模型、提示词、配置变更自动跑评测，不降才放行；docs/总体规划.md 第八节）。
 
 不另起评测框架：Agent 评测用 agents/evalset.run（每题 regression_gate_rounds 轮，evalgate.majority_cases 多数判定，
-红线题一轮失败即不通过），依据查询用 kb/evaluate.run（knowledge/eval/samples.yaml）。
+红线题一轮失败即不通过），依据查询用 kb/evaluate.run（kb_questions_path：部署机资料仓正式题，没有才用 knowledge/eval/samples.yaml）。
 三个指标：Agent 多数判定通过率、红线未通过题数、依据查询准确率。任一项比上一基线差即“退化”。
 
 - 触发一：页面改运行层（runtime_config）的模型、模型目录、检索参数（GATED_KEYS）。开了 REGRESSION_GATE 时这类改动先进
@@ -100,6 +100,19 @@ def _path(configured: str, default: str) -> Path:
     return rel if rel.exists() else _REPO / rel
 
 
+FORMAL_KB_EVALSET = "eval/formal.yaml"
+
+
+def kb_questions_path(configured: str = "") -> Path:
+    """依据查询评测集：配置了用配置；留空时部署机资料仓（KB_BATCH_DIR）有正式题 eval/formal.yaml 就用正式题，
+    没有才退回平台样例 samples.yaml。平台样例的期望编号是 knowledge/samples 示范条目，正式库查不到（#1212 试用机基线 25%）。"""
+    configured = configured or get_settings().regression_gate_kb
+    if configured:
+        return Path(configured)
+    formal = Path(get_settings().kb_batch_dir) / FORMAL_KB_EVALSET
+    return formal if formal.is_file() else _path("", "knowledge/eval/samples.yaml")
+
+
 def _extend_lease(job_id: int | None) -> None:
     if not job_id:
         return
@@ -129,7 +142,7 @@ def measure(db: Session, user: User, job_id: int | None = None) -> Metrics:
     failed = sorted(cid for cid, (ok, _strict, _m) in votes.items() if not ok)
     detail = _case_detail(reports, votes)
     redline = sum(1 for cid, (ok, strict, _m) in votes.items() if strict and not ok)
-    questions = evaluate.load_questions(_path(s.regression_gate_kb, "knowledge/eval/samples.yaml"))
+    questions = evaluate.load_questions(kb_questions_path())
     kb = evaluate.run(db, user, questions)
     _extend_lease(job_id)
     return Metrics(cases=len(votes), agent_pass_rate=round(1 - len(failed) / len(votes), 4) if votes else None,
