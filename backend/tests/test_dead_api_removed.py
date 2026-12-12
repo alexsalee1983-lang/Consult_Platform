@@ -4,6 +4,7 @@ import pytest
 from app.main import app
 
 from .conftest import create_user, logged_in_client
+from .routes import api_paths
 
 GONE = [
     ("GET", "/api/workbench"),
@@ -22,4 +23,4 @@ def test_removed_endpoints_404(method: str, path: str) -> None:
     with logged_in_client(app, user) as c:
         r = c.request(method, path, json={} if method == "POST" else None)
     assert r.status_code in (404, 405), (path, r.status_code)
-    assert not any(getattr(rt, "path", None) == path for rt in app.routes), path
+    assert path not in api_paths(app), path

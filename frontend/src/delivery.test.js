@@ -1,7 +1,7 @@
 // 六期 A171：交付管理 / 交付设置 / 驾驶舱 ⑧ 的页签与筛选规则
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BANNED, burnLines, COCKPIT_TABS, custDiff, dayKpi, payNodes, custPending, inManage, MANAGE_TABS, maintainSeg, manageTab, payments, SETTING_TABS, settingTab } from "./delivery.js";
+import { BANNED, burnLines, docKind, docRow, docTab, outFiles, COCKPIT_TABS, custDiff, dayKpi, payNodes, custPending, inManage, MANAGE_TABS, maintainSeg, manageTab, payments, SETTING_TABS, settingTab } from "./delivery.js";
 
 test("交付管理四页签、交付设置三页签、驾驶舱三页签（v4 自检）", () => {
   assert.deepEqual(MANAGE_TABS.map((x) => x[1]), ["交付件", "计划与人日", "变更", "异常处理"]);
@@ -34,6 +34,28 @@ test("付款节点取自合同要点卡；维护去向：计划去计划页，�
   assert.equal(maintainSeg("plan"), "plan");
   assert.equal(maintainSeg("biz"), "change");
   assert.equal(maintainSeg("risk"), "change");
+});
+
+test("issue 1229 交付件总表：四态 + 未开始，客户版取客户确认，内部版取修订号", () => {
+  const ack = (confirmed, acks = []) => ({ applies: true, confirmed, acks });
+  assert.equal(docRow({ status: "not_started" }).state, "未开始");
+  assert.equal(docRow({ status: "drafting", revision: 3 }).internal, "v3");
+  assert.equal(docRow({ status: "review" }).state, "内部评审");
+  const pending = docRow({ status: "signed", revision: 5 }, ack(false));
+  assert.deepEqual([pending.state, pending.client, pending.next], ["客户确认中", "未发", "登记客户确认凭证"]);
+  const done = docRow({ status: "signed" }, ack(true, [{ confirmed_on: "2027-01-02" }, { confirmed_on: "2027-01-09" }]));
+  assert.deepEqual([done.state, done.client], ["定稿", "已确认 · 2027-01-09"]);
+  assert.deepEqual([docRow({ status: "signed" }, { applies: false }).state, docRow({ status: "signed" }).client], ["定稿", "—（内部）"]);
+  assert.equal(docKind([{ format: "docx" }, { format: "xlsx" }, { format: "docx" }]), "Word · Excel");
+  assert.equal(docKind([]), "—");
+  assert.equal(docTab("ledger"), "ledger");
+  assert.equal(docTab("x"), "list");
+});
+
+test("issue 1229 对外文件：每类取最近一次导出", () => {
+  const rows = outFiles({ kinds: [{ kind: "weekly", name: "周报", format: "docx" }, { kind: "acceptance", name: "验收单", format: "docx" }],
+    exports: [{ kind: "weekly", version: 1, at: "2027-01-03T08:00:00" }, { kind: "weekly", version: 2, at: "2027-01-10T08:00:00" }] });
+  assert.deepEqual(rows.map((r) => [r.name, r.type, r.client]), [["周报", "Word", "v2 · 2027-01-10"], ["验收单", "Word", "未导出"]]);
 });
 
 test("issue 1223 ⑧ 商务与付款：付款节点逐行，括号里是挂在哪", () => {

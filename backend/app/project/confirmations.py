@@ -131,7 +131,9 @@ def create(db: Session, user: User, project: Project, agent: Agent, args: dict) 
 FEEDBACK_KIND = "客户意见"           # 不在 KINDS 里：Agent 不能发这类卡，只由顾问录入
 FEEDBACK_AGENT = "客户意见回路"
 FEEDBACK_ADOPT = "A"
-FEEDBACK_OPTIONS = [{"key": "A", "text": "采纳，进入修订稿"}, {"key": "B", "text": "不采纳，保留原文"}]
+FEEDBACK_PARTIAL = "C"               # 六期 issue 1231（54-v4 MD.cmt）：部分采纳，须写采纳哪部分，按说明进修订稿
+FEEDBACK_OPTIONS = [{"key": "A", "text": "采纳，进入修订稿"}, {"key": "C", "text": "部分采纳，按说明进入修订稿"},
+                    {"key": "B", "text": "不采纳，保留原文"}]
 MAX_FEEDBACK_ITEMS = 20
 
 

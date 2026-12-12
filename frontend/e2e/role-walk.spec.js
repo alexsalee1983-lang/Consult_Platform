@@ -2,7 +2,7 @@
 // 账号只取环境变量，不写死口令；某角色没配账号就 skip（CI 的 compose 冒烟不配这些变量，整份 skip）。
 //   TEST_ACCOUNT_<角色>_USERNAME / _PASSWORD / _TOTP_SECRET（Base32，本机现算动态码）或 _TOTP（现成动态码）
 //   角色：CONSULTANT 顾问、PM 项目经理、KB_EXPERT 知识专家、BIZ_OWNER 业务负责人、SYSADMIN 系统管理员、LEAD 负责人、OUTSIDER 非项目成员
-// 其他：E2E_BASE_URL（playwright.config.js）、E2E_PROJECT（默认虚拟项目 BANK-A）、E2E_MAX_TASK_LINKS（默认 15）
+// 其他：E2E_BASE_URL（playwright.config.js）、E2E_PROJECT（默认虚拟项目 BANK-A）、E2E_MAX_TASK_LINKS（默认 15）、E2E_MAX_PROJECT_PAGES（项目栏页面数上限，默认 40）
 // 阈值沿用 M5 压测（loadtest/locustfile.py）：普通接口 API_P95_MS=1000、知识检索 SEARCH_P95_MS=2000、对话 CHAT_P95_MS=5000；
 //   页面首屏与主要操作 E2E_PAGE_MS（默认 3000）。超阈值只标黄（warn）不失败；死链、越权、错误态/空白页、5xx、未捕获异常判失败。
 // 结果：frontend/e2e/out/role-walk.json（已 gitignore），控制台打印 角色 × 路由 × 状态 × 耗时 汇总表。
@@ -31,6 +31,7 @@ const LIMIT = {
 };
 const PROJECT = env.E2E_PROJECT || "BANK-A";
 const MAX_TASK_LINKS = num("E2E_MAX_TASK_LINKS", 15);
+const MAX_PROJECT_PAGES = num("E2E_MAX_PROJECT_PAGES", 40);
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "out", "role-walk.json");
 
 // RFC 6238 TOTP（30 秒、6 位、SHA-1），只用 Node 标准库
@@ -217,8 +218,13 @@ test.describe("按角色走查", () => {
       } else {
         // 是成员才走驾驶舱；不是成员（如系统管理员）只记一行，不判
         const r = await page.request.get(`/api/projects/${encodeURIComponent(PROJECT)}`);
-        if (r.ok()) await visit(page, name, projRoute, "项目驾驶舱");
-        else rows.push({
+        if (r.ok()) {
+          await visit(page, name, projRoute, "项目驾驶舱");
+          // 六期 #1092：项目栏（工序树、交付管理、交付设置）里的每个页面也走一遍，不只驾驶舱首页
+          const railLinks = (await hrefs(page, "a[href^='/project/']"))
+            .filter((h) => h.startsWith(projRoute + "/") && !h.includes("/survey")).slice(0, MAX_PROJECT_PAGES);
+          for (const h of railLinks) await visit(page, name, h, "项目栏");
+        } else rows.push({
           role: name, source: "项目驾驶舱", route: projRoute, final: null, status: "通过",
           first_screen_ms: null, settled_ms: null, dcl_ms: null, api_count: 1, api_slowest_ms: null,
           fail: [], warn: [], note: `非成员（接口 ${r.status()}），未走`,

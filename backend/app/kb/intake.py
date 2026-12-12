@@ -43,6 +43,20 @@ class IntakeError(ValueError):
 class IntakeResult:
     upload: KbUpload
     job_id: int
+    golden_note: str = ""       # #1224 K1：勾了黄金样例时 hint_check 的核对结论（核不到降为写法参考）
+
+
+# #1224 K1：投标方案入库只留方法结构——报价、商务价格和招标原文整节不收
+_BID_FILE = re.compile(r"投标|应答|响应文件")
+_BID_DROP = re.compile(r"报价|价格|费用|商务|招标(?:文件|公告|原文)|采购(?:文件|需求原文)")
+
+
+def bid_method_only(filename: str, sections: list[parse.Section]) -> tuple[list[parse.Section], int]:
+    """投标方案只留方法结构：标题路径命中报价 / 招标原文的整节去掉；非投标文件原样返回。"""
+    if not _BID_FILE.search(filename):
+        return sections, 0
+    kept = [s for s in sections if not _BID_DROP.search(s.heading)]
+    return kept, len(sections) - len(kept)
 
 
 def _ext(filename: str) -> str:
@@ -106,7 +120,8 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
     """project：来源项目代号（选填，二期 P16），只能是自己所在的项目，否则同项目不存在一样 404。
     六期 A96 投料箱极简：client 为平台外项目的客户代号（只收代号，不收名称），记为 外:<代号>，与平台项目代号不会撞；
     gap 为“现在最缺”点“补这个”的缺口编号，须是仍开着、可投料补的缺口，否则 404；只进审计计数，挂到哪由平台核对。
-    golden：投料人勾“我觉得可以推荐为黄金样例”（#922，决定 10），记在投料上只作参考，不改审核流程。"""
+    golden：投料人勾“我觉得可以推荐为黄金样例”（#922，决定 10），只作参考，不改审核流程；
+    #1224 K1：勾了就用 golden_nominate.hint_check 核签章页与终版标记，核不到降为写法参考（不记为黄金样例推荐）。"""
     filename = clean_filename(filename)
     project, client = project.strip(), client.strip().upper()
     if project and client:
@@ -155,6 +170,13 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
     if dup is not None:
         raise IntakeError(409, f"这个文件已经投料过（投料编号 {dup.id}）")
 
+    golden_kind, golden_note = "", ""
+    if golden:
+        from .golden_nominate import hint_check
+
+        golden_kind, golden_note = hint_check(doc.full_text())
+        golden = golden_kind == "golden"
+
     key = f"intake/{uuid.uuid4().hex}/original.{_ext(filename)}"
     storage.put(AREA, key, data, content_type or "application/octet-stream")
     up = KbUpload(object_key=key, filename=filename, content_type=content_type[:128], size=len(data), sha256=sha,
@@ -169,9 +191,9 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
         from . import gap_plan
         gap_plan.note_intake(db, gap, up.id)
     audit.record(db, actor=user.username, action="kb.intake", result="allowed", project_code=project,
-                 upload_id=up.id, **({"gap_id": gap} if gap else {}), **({"golden": True} if golden else {}), ext=_ext(filename),
+                 upload_id=up.id, **({"gap_id": gap} if gap else {}), **({"golden": golden_kind} if golden_kind else {}), ext=_ext(filename),
                  size=len(data), sha256=sha[:16], job_id=job_id, hidden=doc.hidden, ocr=needs_ocr)
-    return IntakeResult(up, job_id)
+    return IntakeResult(up, job_id, golden_note)
 
 
 def parsed_result(up: KbUpload) -> dict | None:
@@ -195,8 +217,11 @@ def _parse_job(payload: dict, ctx: jobs.JobContext) -> None:
             raise jobs.JobError(str(e), retry=False) from e
         if doc.ocr and not _ocr_screen(db, up, doc):
             raise jobs.JobError("文字识别出的正文未通过检测", retry=False)
+        doc.sections, bid_dropped = bid_method_only(up.filename, doc.sections)
         chunks = parse.chunk(doc.sections)
         body = doc.to_json()
+        if bid_dropped:
+            body["bid_dropped"] = bid_dropped      # 只记节数，不记内容
         body["chunks"] = [{"heading": c.heading, "text": c.text} for c in chunks]
         key = up.object_key.rsplit("/", 1)[0] + "/parsed.json"
         storage.put(AREA, key, json.dumps(body, ensure_ascii=False).encode(), "application/json")

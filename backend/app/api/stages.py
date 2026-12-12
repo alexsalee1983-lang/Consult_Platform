@@ -1,6 +1,6 @@
 """四期 A27：阶段自动推进、阶段包、本周简报（规则见 app/project/stages.py）。
 
-GET  /api/projects/{code}/stages                 各阶段的交付件与退出条件、当前阶段、按规则应到的阶段
+（#1204 下线 GET stages 概览：阶段与工序由驾驶舱工序树给出；概览口径 stages.overview 保留，测试覆盖）
 GET  /api/projects/{code}/stages/{phase}/pack    阶段包 zip（汇报 PPT 草稿 + 各交付件 Word + 清单）；只出启动、分析、验收
 
 只给项目成员（非成员 404）。
@@ -18,10 +18,6 @@ from ..project import stages as svc
 
 router = APIRouter(prefix="/api/projects", tags=["stages"], dependencies=[Depends(require_business)])
 
-
-@router.get("/{code}/stages")
-def stage_overview(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    return svc.overview(db, project_for_member(db, code, user))
 
 
 @router.get("/{code}/stages/{phase}/pack")

@@ -38,6 +38,12 @@ def _audits(action: str, target: str) -> list[AuditLog]:
 def _new_user(admin, name: str, roles=("consultant",)) -> dict:
     r = admin.post("/api/admin/users", json={"username": name, "display_name": "新同事", "roles": list(roles)})
     assert r.status_code == 201, r.text
+    card = r.json()["user"]["pending_approval"]
+    if card:                                   # #1238：建号带的角色由咨询业务负责人批准后生效
+        from app.services import owner_gate
+
+        with SessionLocal() as db:
+            owner_gate.decide(db, "lead_test", card, True)
     return r.json()
 
 
@@ -60,7 +66,9 @@ def test_create_user_returns_credentials_once_and_audits_without_secrets(admin):
     assert r.status_code == 201
     assert r.headers["cache-control"] == "no-store"
     body = r.json()
-    assert body["user"]["roles"] == ["consultant"] and body["user"]["must_change_password"] is True
+    # #1238：建号带的角色出业务负责人审批卡，批准后才生效
+    assert body["user"]["roles"] == [] and body["user"]["pending_roles"] == ["consultant"]
+    assert body["user"]["must_change_password"] is True
     assert body["initial_password"] and body["totp_secret"] and body["totp_uri"].startswith("otpauth://")
     (a,) = _audits("user.create", "new_a1")
     assert a.result == "allowed"
