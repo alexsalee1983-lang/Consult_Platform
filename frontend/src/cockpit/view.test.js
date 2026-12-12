@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as view from "./view.js";
-import { cockpitTodos, deskCounts, gates, groupSign, inputCounts, mine, outputCounts, pmGates, remaining, segTodos, stuckOn, todos } from "./view.js";
+import { cockpitTodos, deskCounts, gates, groupSign, mine, outputCounts, pmGates, remaining, segTodos, stuckOn, todos } from "./view.js";
 
 const P = {
   open_confirmations: 2,
@@ -79,7 +79,6 @@ test("五期 A75 驾驶舱待办同源：全景总数 = 四个环节之和；判
   assert.deepEqual(["input", "requirements", "analysis", "output"].map((s) => segTodos(all, s).length), [0, 1, 3, 1]);
   assert.deepEqual(deskCounts(desk), { pend: 3, ok: 1, upd: 0, fz: 1 });
   assert.deepEqual(outputCounts(P), { pend: 2, ok: 0, upd: 0, fz: 1 });
-  assert.deepEqual(inputCounts([{ st: "done" }, { st: "doing" }, { st: "todo" }], { st: "done" }), { pend: 1, ok: 2, upd: 0, fz: 0 });
 });
 
 test("五期 A75 需求页待办接 A73：待项目经理确认的变更单、未关闭的修订指令进需求环节；已处理的不进", () => {
@@ -122,7 +121,7 @@ test("A75 六期：待你做并入任务箱本项目条目，同一件不重复�
   assert.equal(by["card:9"].seg, "analysis");
   assert.equal(by["card:9"].target, "drawer:card:9");
   assert.equal(by["selfeval:2"].seg, "input");
-  assert.equal(by["selfeval:2"].target, "/project/BANK-A/n2-prep#stage-prep");
+  assert.equal(by["selfeval:2"].target, "/project/BANK-A/n2-prep?tab=survey");
   assert.equal(by["sign:D3"].seg, "output");
   assert.equal(by["sign:D3"].type, "signoff");
   assert.equal(by["sign:D3"].target, "/project/BANK-A/deliverables/D3");

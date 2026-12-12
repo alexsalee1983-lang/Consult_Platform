@@ -14,7 +14,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   ...(await orig()),
   useAuth: () => ({ status: "ok", user: { username: "u1", roles: ["consultant"] } }),
 }));
-const { InputPage, AnalysisPage, OutputPage } = await import("../pages/ProjectPages.jsx");
+const { OutputPage } = await import("../pages/ProjectPages.jsx");
 const { default: ProjectRail } = await import("./ProjectRail.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -69,8 +69,7 @@ function stubAll() {
   stub.outputs = async () => ({ stages: [], closeout: [] });
 }
 
-const PAGES = [["input", "输入", InputPage, 0, "回收记录"],
-  ["analysis", "分析", AnalysisPage, 2, "判断记录"], ["output", "输出", OutputPage, 1, "签署记录"]];
+const PAGES = [["output", "输出", OutputPage, 1, "签署记录"]];   // 输入页、分析页已由访谈准备、事实清单工作台替换（issue 924）
 
 test.each(PAGES)("%s 页用同一个 CockpitDesk：状态一行（关口 + 四类计数）→ 待你做 → 记录默认折叠", async (seg, label, Page, n, rec) => {
   stubAll();
@@ -88,7 +87,7 @@ test.each(PAGES)("%s 页用同一个 CockpitDesk：状态一行（关口 + 四�
 
 test("待你做件数与左栏待办数、全景总数同源；需求页已删，待确认的要求只算进驾驶舱件数、不点亮会议（issue 924）", async () => {
   stubAll();
-  const c = await render(<><ProjectRail code="BANK-A" /><AnalysisPage code="BANK-A" /></>, "/project/BANK-A/n3-facts");
+  const c = await render(<><ProjectRail code="BANK-A" /><OutputPage code="BANK-A" /></>, "/project/BANK-A/n3-report");
   const lamps = Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]));
   expect([lamps["n2-prep"], lamps["n3-facts"], lamps["n3-report"]]).toEqual(["y", "y", "y"]);   // D2 待签署：按交付件推导亮等我（吸收 PR 929）
   expect(lamps["n1-meet"]).not.toBe("y");
@@ -136,17 +135,3 @@ test("A76 输出页同关口待签署合成一张卡：项目经理一次签完�
   expect(card.querySelector("button").disabled).toBe(true);
 });
 
-test("六期 A75：输入页待你做读任务箱本项目条目（自评包催办），Agent 延迟不上页面", async () => {
-  stubAll();
-  stub.myTasks = async () => ({ tasks: [
-    { kind: "selfeval", ref_id: 2, project_code: "BANK-A", title: "客户自评包 SE-1（运维）已超时", link: "/project/BANK-A" },
-    { kind: "run_delay", ref_id: 1, project_code: "BANK-A", title: "交付链第 2 步 起草 延迟", link: "/project/BANK-A" },
-    { kind: "selfeval", ref_id: 3, project_code: "GRID-B", title: "别的项目自评包", link: "/project/GRID-B" }] });
-  const c = await render(<><ProjectRail code="BANK-A" /><InputPage code="BANK-A" /></>, "/project/BANK-A/n2-prep");
-  const q = c.querySelector('[data-desk="input"] [aria-label="待你做"]');
-  expect(q.querySelector("[data-n]").textContent).toBe("1");
-  expect(q.textContent).toContain("客户自评包 SE-1");
-  expect(q.textContent).not.toContain("延迟");
-  expect(q.querySelector('a[href="/project/BANK-A/n2-prep#stage-prep"]').textContent).toBe("去处理");
-  expect(Object.fromEntries([...c.querySelectorAll('[aria-label="工序"] a[data-light]')].map((a) => [a.getAttribute("href").split("/").pop(), a.dataset.light]))["n2-prep"]).toBe("y");
-});

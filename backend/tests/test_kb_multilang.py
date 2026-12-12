@@ -86,6 +86,19 @@ def test_import_translation_links_original():
         assert tr.translation_of == orig.doc_id and tr.translation_notice == "非官方译本"
 
 
+def test_import_translation_of_original_key():
+    """#1305：编号入库才分配，译文文件写原文的 key，导入时换成原文编号；重导入为无变化。"""
+    user = _user()
+    with SessionLocal() as db:
+        orig = _import(db, user, _entry("ao-lei-9", language="pt", jurisdiction="AO"))
+        text = _entry("ao-zh-9", language="zh", jurisdiction="AO", translation_of="ao-lei-9",
+                      translation_notice="非官方译本")
+        tr = _import(db, user, text)
+        assert tr.translation_of == orig.doc_id
+        rv.publish(db, tr.versions[-1])
+        assert importer.import_entry(db, user, parse_entry(text)).action == "unchanged"
+
+
 def test_import_translation_of_missing_original_rejected():
     user = _user()
     with SessionLocal() as db, pytest.raises(rv.ReviewError, match="原文"):

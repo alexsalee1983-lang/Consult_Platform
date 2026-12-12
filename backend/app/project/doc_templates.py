@@ -264,6 +264,7 @@ def _parts(doc: DocxDocument | None) -> dict[str, str]:
 
 def compare(vid: int) -> dict[str, Any]:
     """与当前生效版逐部位对比；没有生效版时与内置模板（全部算改动）对比。锁定区只说明“锁定”。"""
+    _require_storage()   # 未启用时与试导出、审批同样 503，不抛到 500（#1124 白盒渗透 W-08）
     items = _index()
     v = _find(items, vid)
     new = _parts(Document(io.BytesIO(company_bytes(vid))))

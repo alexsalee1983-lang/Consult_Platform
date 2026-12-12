@@ -19,11 +19,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit, sessions
-from ..services import config_registry, eval_gate, gateway, jobs, ops, runtime_config, usage
+from ..services import config_registry, eval_gate, gateway, jobs, ops, owner_gate, runtime_config, usage
 from ..core.auth import current_user, password_expired
 from ..core.config import get_settings
 from ..core.db import get_db, utcnow
 from ..core.permissions import (
+    EXCLUSIVE_ROLES,
     ROLE_NAMES,
     SECURITY_AUDITOR,
     RoleRuleError,
@@ -49,6 +50,8 @@ class UserOut(BaseModel):
     created_at: datetime | None
     password_expired: bool = False
     inactive: bool = False   # 超过 INACTIVE_ACCOUNT_DAYS 天没登录（从没登录过按建号时间算），供管理员决定是否停用
+    pending_roles: list[str] | None = None   # #1238：待业务负责人审批的角色卡批准后的角色；None = 没有待审批的卡
+    pending_approval: int | None = None      # 该审批卡编号
 
 
 class RolesIn(BaseModel):
@@ -76,16 +79,18 @@ def _aware(dt: datetime | None) -> datetime | None:
     return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=utcnow().tzinfo)  # SQLite 读回不带时区
 
 
-def _out(db: Session, u: User) -> UserOut:
+def _out(db: Session, u: User, pending: dict[str, dict[str, Any]] | None = None) -> UserOut:
     lu = _aware(u.locked_until)
     locked = bool(lu and lu > utcnow())
     seen = ops.last_seen(u)
     days = get_settings().inactive_account_days
     inactive = bool(u.is_active and days > 0 and seen and utcnow() - seen > timedelta(days=days))
+    p = (owner_gate.pending_roles(db) if pending is None else pending).get(u.username)
     return UserOut(username=u.username, display_name=u.display_name or u.username, is_active=u.is_active,
                    locked=locked, roles=sorted(roles_of(db, u.id)), must_change_password=u.must_change_password,
                    last_login_at=u.last_login_at, created_at=u.created_at,
-                   password_expired=password_expired(u), inactive=inactive)
+                   password_expired=password_expired(u), inactive=inactive,
+                   pending_roles=p["roles"] if p else None, pending_approval=p["id"] if p else None)
 
 
 def _no_store(response: Response) -> None:
@@ -282,7 +287,8 @@ def storage_status(db: Session = Depends(get_db)) -> dict:
 
 @router.get("/users", response_model=list[UserOut])
 def list_users(db: Session = Depends(get_db)):
-    return [_out(db, u) for u in db.scalars(select(User).order_by(User.username))]
+    pending = owner_gate.pending_roles(db)
+    return [_out(db, u, pending) for u in db.scalars(select(User).order_by(User.username))]
 
 
 @router.post("/users", response_model=Credentials, status_code=201)
@@ -302,9 +308,10 @@ def create_user(body: CreateUserIn, response: Response, db: Session = Depends(ge
                 password_hash=hash_password(password), totp_secret=secret, must_change_password=True)
     db.add(user)
     db.commit()
-    set_roles(db, user, body.roles, granted_by=admin.username)
     audit.record(db, actor=admin.username, action="user.create", result="allowed", target=body.username,
                  roles=sorted(body.roles))
+    if body.roles:                     # #1238：建号带的角色同样是授予，出业务负责人审批卡，批准后才生效
+        owner_gate.propose_roles(db, admin.username, user.username, set(), set(body.roles))
     _no_store(response)
     return Credentials(user=_out(db, user), initial_password=password, totp_secret=secret,
                        totp_uri=totp_uri(secret, user.username))
@@ -349,11 +356,22 @@ def put_roles(username: str, body: RolesIn, db: Session = Depends(get_db), admin
         _deny(db, admin, "user.roles", username, "grant_auditor", 403,
               "安全审计员由单独任命，只能在服务器命令行授予")
     try:
-        added, removed = set_roles(db, target, body.roles, granted_by=admin.username)
+        check_role_set(body.roles)
     except RoleRuleError as e:
         _deny(db, admin, "user.roles", username, "role_rule", 422, str(e))
-    audit.record(db, actor=admin.username, action="user.roles", result="allowed", target=username,
-                 added=sorted(added), removed=sorted(removed))
+    # #1238（总成 7.1）：加角色出业务负责人审批卡，批准后才生效；只减不加的（降权）立即生效
+    current, want = roles_of(db, target.id), set(body.roles)
+    if want - current and username in owner_gate.pending_roles(db):
+        raise HTTPException(409, "该账号已有一张待业务负责人审批的角色卡，请等审批后再改")
+    keep = current & want
+    if want - current and want & EXCLUSIVE_ROLES:
+        keep = current        # 改成系统管理员（互斥角色）整体等审批，批准前原角色不动
+    if keep != current:
+        _, removed = set_roles(db, target, keep, granted_by=admin.username)
+        audit.record(db, actor=admin.username, action="user.roles", result="allowed", target=username,
+                     added=[], removed=sorted(removed))
+    if want - current:
+        owner_gate.propose_roles(db, admin.username, username, keep, want)
     return _out(db, target)
 
 

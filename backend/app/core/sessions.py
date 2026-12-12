@@ -166,4 +166,5 @@ def destroy_all_for_user(user_id: int) -> None:
 
 
 def csrf_ok(data: SessionData, header_value: str | None) -> bool:
-    return bool(header_value) and secrets.compare_digest(data.csrf, header_value)
+    # 按字节比：头里带非 ASCII 字符时 compare_digest(str, str) 会抛 TypeError 变成 500（#1124 白盒渗透 W-03）
+    return bool(header_value) and secrets.compare_digest(data.csrf.encode(), header_value.encode("utf-8", "replace"))

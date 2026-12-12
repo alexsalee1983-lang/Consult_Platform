@@ -285,7 +285,44 @@ function ArchiveView({ admin }) {
   );
 }
 
-function PoolView({ kind, expert, refresh }) {
+// #1238 定稿 §三.5：专家认可的本体变更由知识管理员核对编号与措辞，作者本人不能自审
+function OntoChecks({ rows, admin, me, onDone }) {
+  const [err, setErr] = useState("");
+  if (!rows.length) return null;
+  const go = (x, ok) => api.kbCheckOntologyChange(x.checkpoint, ok).then(onDone).catch((e) => setErr(e.message || "提交失败"));
+  return (
+    <div className="mt8">
+      <div className="sub">专家已认可、待知识管理员核对编号与措辞 {rows.length} 条；作者不能自审。</div>
+      <div className="tbl-wrap">
+      <table className="tbl" aria-label="待核对的本体变更">
+        <thead><tr><th>检查点</th><th>控制项</th><th>目标</th><th>认可人</th><th /></tr></thead>
+        <tbody>
+          {rows.map((x) => (
+            <tr key={x.checkpoint}>
+              <td className="mono">{x.checkpoint}</td>
+              <td className="mono">{x.control}</td>
+              <td>{x.objective}</td>
+              <td>{x.author}</td>
+              <td>
+                {!admin ? <span className="sub">等知识管理员核对</span>
+                  : x.author === me ? <span className="sub">作者不能自审，请另一位知识管理员核对</span> : (
+                    <div className="row g6">
+                      <button type="button" className="btn sm" onClick={() => go(x, true)}>核对通过</button>
+                      <button type="button" className="btn sm" onClick={() => go(x, false)}>退回</button>
+                    </div>
+                  )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+      {err && <div role="alert" className="err">{err}</div>}
+    </div>
+  );
+}
+
+function PoolView({ kind, expert, admin, me, refresh }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [n, setN] = useState(0);
@@ -293,8 +330,13 @@ function PoolView({ kind, expert, refresh }) {
   const done = () => { setN((x) => x + 1); refresh(); };
   if (!d) return <Loading error={error} inline />;
   if (kind === "onto") {
-    return d.cards.length ? d.cards.map((c) => <OntoCard key={c.ref_id} c={c} expert={expert} onDone={done} />)
-      : <EmptyState title="没有待认可的本体变更">有新的变更提议时会出现在这里。</EmptyState>;
+    return (
+      <>
+        {d.cards.length ? d.cards.map((c) => <OntoCard key={c.ref_id} c={c} expert={expert} onDone={done} />)
+          : <EmptyState title="没有待认可的本体变更">有新的变更提议时会出现在这里。</EmptyState>}
+        <OntoChecks rows={d.checks || []} admin={admin} me={me} onDone={done} />
+      </>
+    );
   }
   return (
     <>
@@ -385,7 +427,7 @@ export default function KbGaps() {
             {kind === "archive" ? (
               knowledge ? <ArchiveView admin={isKnowledgeAdmin(user)} /> : <div className="sub">归档候选由知识管理员、知识专家处理。</div>
             ) : kind === "pool" || kind === "onto" ? (
-              knowledge ? <PoolView kind={kind} expert={expert} refresh={() => setN((x) => x + 1)} />
+              knowledge ? <PoolView kind={kind} expert={expert} admin={isKnowledgeAdmin(user)} me={user?.username} refresh={() => setN((x) => x + 1)} />
                 : <div className="sub">待挂载池与本体变更由知识管理员、知识专家处理。</div>
             ) : (
               <>
