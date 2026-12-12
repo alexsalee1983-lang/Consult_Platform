@@ -88,6 +88,27 @@ def _active_days(db: Session, project: Project, week: date) -> dict[str, int]:
     return {k: min(len(v), 5) for k, v in days.items()}
 
 
+def logged_days(db: Session, project: Project, until: date) -> dict[date, float]:
+    """issue 1348：工时日志——until（不含）之前每周的实际人日。平台内编辑记录估算（每人每天 1 天、每周最多 5 天），
+    同一人同一周有本人确认数时以确认数为准。确认入口已下线，以后基本只剩估算。"""
+    end = datetime.combine(until, time.min, tzinfo=timezone.utc)
+    days: dict[tuple[str, date], set[date]] = {}
+    rows = db.execute(select(SectionVersion.author, SectionVersion.created_at).join(
+        DeliverableSection, DeliverableSection.id == SectionVersion.section_id).join(
+        Deliverable, Deliverable.id == DeliverableSection.deliverable_id).where(
+        Deliverable.project_id == project.id, SectionVersion.created_at < end)).all()
+    for who, at in rows:
+        days.setdefault((who, monday(at.date())), set()).add(at.date())
+    per: dict[tuple[str, date], float] = {k: float(min(len(v), 5)) for k, v in days.items()}
+    for r in db.scalars(select(MandayEntry).where(
+            MandayEntry.project_id == project.id, MandayEntry.confirmed.is_not(None), MandayEntry.week < until)):
+        per[(r.username, r.week)] = float(r.confirmed)
+    weeks: dict[date, float] = {}
+    for (_, w), d in per.items():
+        weeks[w] = weeks.get(w, 0.0) + d
+    return dict(sorted(weeks.items()))
+
+
 def mandays(db: Session, project: Project, today: date | None = None) -> dict:
     from . import requirements
     today = today or date.today()
@@ -107,13 +128,10 @@ def mandays(db: Session, project: Project, today: date | None = None) -> dict:
                      "confirmed": None if conf is None else _num(conf),
                      "status": "confirmed" if conf is not None else ("pending" if e else "none"),
                      "status_name": "本人已确认" if conf is not None else ("待本人确认" if e else "—")})
-    per_week = db.execute(select(MandayEntry.week, func.sum(MandayEntry.confirmed)).where(
-        MandayEntry.project_id == project.id, MandayEntry.confirmed.is_not(None)).group_by(
-        MandayEntry.week).order_by(MandayEntry.week)).all()
     series, cum = [], 0.0
-    for w, s in per_week:
-        cum += s or 0
-        series.append({"week": w.isoformat(), "days": _num(s or 0), "cum": _num(cum)})
+    for w, d in logged_days(db, project, week + timedelta(days=7)).items():
+        cum += d
+        series.append({"week": w.isoformat(), "days": _num(d), "cum": _num(cum)})
     ch = requirements.summary(db, project, today)
     contract = float(ch["contract_days"])
     forecast = contract + float(ch["days_effective"]) + float(ch["days_pending"])
@@ -122,7 +140,7 @@ def mandays(db: Session, project: Project, today: date | None = None) -> dict:
             + (f"，超出的 {_num(over)} 人日来自变更登记册" if over > 0 else "，在合同内"))
     return {"week": week.isoformat(), "contract_days": _num(contract), "used_days": _num(cum),
             "forecast_days": _num(forecast), "series": series, "rows": rows, "conclusion": text,
-            "note": "估算只看平台内的编辑记录，不装监控；以本人确认数为准",
+            "note": "实际人日按平台内编辑记录逐周累计，不装监控；有本人确认数的周以确认数为准",
             "deviation": deviation(db, project, today)}
 
 
@@ -148,13 +166,14 @@ def _window(db: Session, project: Project, today: date) -> tuple[date, date] | N
 
 
 def deviation(db: Session, project: Project, today: date | None = None, entries_required: bool = True) -> dict | None:
-    """截至上周（本周一之前）本人确认的实际人日 − 计划人日（合同 + 已生效变更，按合同工期线性折算到本周一）。
-    本周没过完不计；没人确认过人日（entries_required）、缺工期或还没开工时 None，不打扰。"""
+    """截至上周（本周一之前）的实际人日 − 计划人日（合同 + 已生效变更，按合同工期线性折算到本周一）。
+    实际人日取工时日志（logged_days：编辑记录按周累计，本人确认数覆盖，issue 1348）。
+    本周没过完不计；工时日志为空（entries_required）、缺工期或还没开工时 None，不打扰。"""
     from . import requirements
     today = today or date.today()
     cut = monday(today)
-    actual = db.scalar(select(func.sum(MandayEntry.confirmed)).where(
-        MandayEntry.project_id == project.id, MandayEntry.confirmed.is_not(None), MandayEntry.week < cut))
+    log = logged_days(db, project, cut)
+    actual = sum(log.values()) if log else None
     if actual is None and entries_required:
         return None
     win = _window(db, project, today)
@@ -174,13 +193,18 @@ def deviation(db: Session, project: Project, today: date | None = None, entries_
 
 
 def deviation_projects(db: Session, project_ids: set[int], today: date | None = None) -> list[tuple[Project, dict]]:
-    """我的任务用：项目经理名下偏差超过 0.5 天的项目。先一次查出有已确认人日的项目，其余不算（免 N+1）。"""
+    """我的任务用：项目经理名下偏差超过 0.5 天的项目。先一次查出工时日志非空的项目，其余不算（免 N+1）。"""
     if not project_ids:
         return []
     cut = monday(today or date.today())
+    end = datetime.combine(cut, time.min, tzinfo=timezone.utc)
     ids = set(db.scalars(select(MandayEntry.project_id).where(
         MandayEntry.project_id.in_(project_ids), MandayEntry.confirmed.is_not(None),
         MandayEntry.week < cut).distinct()))
+    ids |= set(db.scalars(select(Deliverable.project_id).join(
+        DeliverableSection, DeliverableSection.deliverable_id == Deliverable.id).join(
+        SectionVersion, SectionVersion.section_id == DeliverableSection.id).where(
+        Deliverable.project_id.in_(project_ids), SectionVersion.created_at < end).distinct()))
     out = []
     for p in db.scalars(select(Project).where(Project.id.in_(ids), Project.deleted_at.is_(None)).order_by(Project.id)):
         if (d := deviation(db, p, today)) and d["over"]:
