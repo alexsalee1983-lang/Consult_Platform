@@ -40,7 +40,17 @@ export const SLIDES = {
 };
 
 const deliv = delivTo;   // #1236：交付件工作台在所属工序页
-export const TABS = [["mat", "材料"], ["qa", "预判问答"]];
+export const TABS = [["wb", "工作台"], ["mat", "材料"], ["qa", "预判问答"]];
+
+// issue 1373（54-v4 n1-mat / n3-slides 的“工作台”页签）：在线编辑留痕、导入离线修改、导入客户批注、导出自动登记都在交付件统一工作台，这里给入口
+export function WbEntry({ code, dcode, what }) {
+  return (
+    <section className="pnl pad" aria-label="工作台入口">
+      <div className="sub">{what}的在线编辑（留痕）、导入离线修改、导入客户批注、导出（自动登记）都在{delivName(dcode)}的统一工作台里。</div>
+      <RelLink to={delivTo(code, dcode)}>打开工作台 · {delivName(dcode)}</RelLink>
+    </section>
+  );
+}
 
 // #1231（54-v4 n3/n4/n5-slides）：两个页签“材料 / 预判问答”，不再有旧页头和页面结构清单
 export default function SlidesPage({ code, seg }) {
@@ -65,7 +75,7 @@ export default function SlidesPage({ code, seg }) {
         ))}
       </div>
       {msg && <div className="sub" role="status">{msg}</div>}
-      {c.closing ? <ClosingDraft code={code} busy={busy} run={run} tab={tab} /> : tab === "qa" && <SlidesQa code={code} stage={c.stage} title={c.title} />}
+      {tab === "wb" ? <WbEntry code={code} dcode={c.from} what={c.title} /> : c.closing ? <ClosingDraft code={code} busy={busy} run={run} tab={tab} /> : tab === "qa" && <SlidesQa code={code} stage={c.stage} title={c.title} />}
       {tab === "mat" && (
         <div className="grid-main">
           <div className="desk">

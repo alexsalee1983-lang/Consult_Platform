@@ -603,3 +603,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .fbc .fi { font-weight: 700; color: var(--cyan); }
 .fbc .imp { color: var(--amber); font-size: var(--fs-6); margin-top: 4px; }
 .fbc [data-kbd]::after { content: attr(data-kbd); display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 4px; border: 1px solid var(--ln2); border-radius: var(--r-1); font-size: var(--fs-6); color: var(--tx3); text-align: center; }
+/* issue 1373（54-v4 CUST）：客户侧安排热力，颜色越深越忙，红框 = 超过约定每周小时 */
+.heat { padding: 3px 8px; border-radius: var(--r-1); border: 1px solid transparent; font-size: var(--fs-6); }
+.heat.h1 { background: var(--cyan-d); } .heat.h2 { background: color-mix(in srgb, var(--cyan) 22%, transparent); }
+.heat.h3 { background: color-mix(in srgb, var(--cyan) 34%, transparent); } .heat.h4 { background: color-mix(in srgb, var(--cyan) 46%, transparent); }
+.heat.over { border-color: var(--crim); }
+.cover { min-height: 200px; display: flex; flex-direction: column; justify-content: center; text-align: center; gap: 6px; padding: 24px; }

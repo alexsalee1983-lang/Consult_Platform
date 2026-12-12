@@ -55,7 +55,7 @@ test("issue 1229 交付件总表：四态 + 未开始，客户版取客户确认
 test("issue 1229 对外文件：每类取最近一次导出", () => {
   const rows = outFiles({ kinds: [{ kind: "weekly", name: "周报", format: "docx" }, { kind: "acceptance", name: "验收单", format: "docx" }],
     exports: [{ kind: "weekly", version: 1, at: "2027-01-03T08:00:00" }, { kind: "weekly", version: 2, at: "2027-01-10T08:00:00" }] });
-  assert.deepEqual(rows.map((r) => [r.name, r.type, r.client]), [["周报", "Word", "v2 · 2027-01-10"], ["验收单", "Word", "未导出"]]);
+  assert.deepEqual(rows.map((r) => [r.name, r.type, r.client]), [["周报", "Word", "v2 · 2027-01-10"], ["验收单", "Word", "未发"]]);
 });
 
 test("issue 1223 ⑧ 商务与付款：付款节点逐行，括号里是挂在哪", () => {

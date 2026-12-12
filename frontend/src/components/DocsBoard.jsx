@@ -10,6 +10,8 @@ import { LoadFail, Loading, useFails } from "./common.jsx";
 import RelLink from "./RelLink.jsx";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
+// issue 1373（54-v4 P.docs）：交付件、对外文件两表同一组列
+const COLS = ["交付件", "视图", "状态", "当前版本", "客户手里", "下一步"];
 
 export function DocsTable({ p, out, msg, onExportStage }) {
   const [acks, setAcks] = useState({});
@@ -33,7 +35,7 @@ export function DocsTable({ p, out, msg, onExportStage }) {
       <div className="cap mt8">交付件</div>
       <div className="tbl-wrap">
         <table className="tbl" aria-label="交付件总表">
-          <thead><tr><th>交付件</th><th>类型</th><th>状态</th><th>内部版</th><th>客户版</th><th>下一步</th></tr></thead>
+          <thead><tr>{COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
           <tbody>
             {live.map((d) => {
               const r = docRow(d, acks[d.code]);
@@ -61,13 +63,15 @@ export function DocsTable({ p, out, msg, onExportStage }) {
       {bad.files ? <LoadFail what="对外文件" onRetry={loadFiles} /> : !files ? <Loading what="对外文件" /> : (
         <div className="tbl-wrap">
           <table className="tbl" aria-label="对外文件">
-            <thead><tr><th>文件</th><th>类型</th><th>状态</th><th>客户版</th></tr></thead>
+            <thead><tr>{COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
             <tbody>
               {outFiles(files).map((f) => (
                 <tr key={f.kind}>
                   <td>{f.name}</td><td className="sub">{f.type}</td>
                   <td><span className={`chip ${f.exported ? "c-g" : "c-n"}`}>{f.exported ? "已导出" : "未导出"}</span></td>
+                  <td className="mono">{f.version}</td>
                   <td className="sub">{f.client}</td>
+                  <td className="sub">{f.exported ? "—" : "需要时在所属工作台导出（自动登记）"}</td>
                 </tr>
               ))}
             </tbody>

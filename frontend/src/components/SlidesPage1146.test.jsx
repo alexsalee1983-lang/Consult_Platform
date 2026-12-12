@@ -91,7 +91,7 @@ test("结项汇报材料：起草 → 人改 → 写入，导出结项汇报 PPT
 
 test("issue 1231 材料页两个页签“材料 / 预判问答”；中期汇报问答由 Agent 起草、可改、默认展开", async () => {
   await render("n3-slides");
-  expect([...el.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["材料", "预判问答"]);
+  expect([...el.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["工作台", "材料", "预判问答"]);
   expect(el.querySelector("h1")).toBeNull();                            // 旧页头去掉
   await act(async () => { tab("预判问答").click(); });
   expect(tab("预判问答").getAttribute("aria-selected")).toBe("true");

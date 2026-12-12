@@ -7,7 +7,7 @@ import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import { StatusChip } from "./kit.jsx";
 import { delivTo } from "../cockpit/navTree.js";
-import { SlidesQa, TABS } from "./SlidesPage.jsx";
+import { SlidesQa, TABS, WbEntry } from "./SlidesPage.jsx";
 
 const MISSING = "待补";
 // issue 1335 / 1342：在哪确认（产品基线默认，会前可改并落库；开会时会后项自动记“待定”进离线确认表，启动会开了以后只读）
@@ -61,6 +61,7 @@ export default function KickoffPack({ code }) {
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
+      {tab === "wb" && <WbEntry code={code} dcode="D1" what="启动会材料" />}
       {tab === "qa" && <SlidesQa code={code} stage="kickoff" title="启动会材料" />}
       {tab === "mat" && <>
       <div className="row">
