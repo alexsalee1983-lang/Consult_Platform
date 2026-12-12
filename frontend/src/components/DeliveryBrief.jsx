@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { burnLines, COCKPIT_TABS, dayKpi, maintainSeg, payNodes, payments } from "../delivery.js";
 import { Forecast } from "./PmLine.jsx";
-import { Loading } from "./common.jsx";
+import { Loading, LoadFail, useFails } from "./common.jsx";
 import RelLink from "./RelLink.jsx";
 
 export default function DeliveryBrief({ code }) {
@@ -12,13 +12,16 @@ export default function DeliveryBrief({ code }) {
   const [pm, setPm] = useState(null);
   const [intake, setIntake] = useState(null);
   const [chg, setChg] = useState(null);
+  const [tick, setTick] = useState(0);
+  const { bad, load } = useFails();   // issue 1233：取数失败不再吞掉——计划取不到不再一直转圈，显示“没取到，重试”
   useEffect(() => {
     let live = true;
-    api.pm(code).then((d) => live && setPm(d)).catch(() => {});
-    api.intake(code).then((d) => live && setIntake(d)).catch(() => {});
-    api.changeOrders(code).then((d) => live && setChg(d?.summary || null)).catch(() => {});
+    load("pm", api.pm(code), (d) => live && setPm(d));
+    load("intake", api.intake(code), (d) => live && setIntake(d));
+    load("chg", api.changeOrders(code), (d) => live && setChg(d?.summary || null));
     return () => { live = false; };
-  }, [code]);
+  }, [code, tick, load]);
+  const failed = ["pm", "intake", "chg"].filter((k) => bad[k]);
   const base = `/project/${encodeURIComponent(code)}`;
   const risks = (pm?.issues?.items || []).filter((x) => x.kind === "risk");
   const fin = pm?.summary?.finish || {};
@@ -36,7 +39,8 @@ export default function DeliveryBrief({ code }) {
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{n}</button>
         ))}
       </div>
-      {!pm ? <Loading inline /> : (
+      {failed.length > 0 && <LoadFail what={failed.map((k) => ({ pm: "计划与人日", intake: "合同要点", chg: "变更" })[k]).join("、")} onRetry={() => setTick((t) => t + 1)} />}
+      {!pm ? !bad.pm && <Loading inline /> : (
         <div role="tabpanel">
           {tab === "plan" && (
             <>

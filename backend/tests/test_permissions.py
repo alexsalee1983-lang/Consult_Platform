@@ -419,6 +419,7 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/deliverables/D3/signoff/merged", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/deliverables/D7/revise", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/deliverables/D2/revise", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/deliverables/D2/reopen", {"reason": "客户要求补一章"}), (404, 404, 403, 403, 403)),   # issue 1233
     (("POST", "/api/projects/GRID-B/deliverables/D2/client-feedback", {"items": [{"text": "意见"}]}),
      (404, 404, 403, 403, 403)),
     (("GET", "/api/deliverables/batch-sign", None), (200, 200, 403, 403, 403)),

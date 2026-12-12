@@ -46,7 +46,7 @@ const SEG_STEP = { input: "n2-prep", analysis: "n3-facts", output: "n3-report" }
 export const LEGACY = { kickoff: "n1-mat", requirements: "change", input: "n2-prep", analysis: "n3-facts", output: "docs", pm: "plan" };
 
 // 子项关联的交付件（内部编号，只用来取状态，界面不显示；吸收 PR #929 A99 的节点状态推导）
-const STEP_DELIV = { "n1-mat": ["D1"], "n2-prep": ["D2"], "n3-facts": ["D3"], "n3-report": ["D4"], "n4-plan": ["D5", "D6", "D7"], "n5-slides": ["D8"] };
+export const STEP_DELIV = { "n1-mat": ["D1"], "n2-prep": ["D2"], "n3-facts": ["D3"], "n3-report": ["D4"], "n4-plan": ["D5", "D6", "D7"], "n5-slides": ["D8"] };
 
 // 交付件推导（没有关联交付件时返回 null，走关口）：产品没有 → 本项目不做；全签 → 完成；全景阻断 → 阻断；
 // 有待签署 → 等我；起草中或关口已过仍未签 → 进行

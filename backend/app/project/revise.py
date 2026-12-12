@@ -104,18 +104,21 @@ def state(db: Session, project: Project, d: Deliverable) -> dict:
             "handoff": status == "done" and remaining > 0}
 
 
-def reopen(db: Session, user: User, project: Project, d: Deliverable) -> None:
-    """客户意见回路：已签署的交付件重开修订。签署记录（含已签各章版本号）只追加不改，已签版本留存只读。"""
+def reopen(db: Session, user: User, project: Project, d: Deliverable, reason: str = "",
+           trigger: str = TRIGGER_FEEDBACK) -> bool:
+    """已签署的交付件重开修订（客户意见回路；issue 1233 工序页“重新打开”带原因，trigger=manual）。
+    签署记录（含已签各章版本号）只追加不改，已签版本留存只读。不是已签署返回 False。审计只记原因长度。"""
     db.refresh(d, with_for_update=True)
     if d.status != "signed":
-        return
+        return False
     db.add(SignOff(project_id=project.id, deliverable_id=d.id, action="reopen", revision=d.revision,
                    versions={str(s.seq): s.current_version for s in d.sections}, actor=user.username,
-                   comment="客户意见采纳，生成修订稿"))
+                   comment=reason or "客户意见采纳，生成修订稿"))
     d.status = "drafting"
     audit.record(db, actor=user.username, action="deliverable.reopen", result="allowed", project_code=project.code,
-                 deliverable=d.code, revision=d.revision, trigger=TRIGGER_FEEDBACK)
+                 deliverable=d.code, revision=d.revision, trigger=trigger, reason_len=len(reason))
     db.commit()
+    return True
 
 
 def start(db: Session, user: User, project: Project, d: Deliverable, trigger: str = "manual") -> int:
