@@ -11,6 +11,7 @@ import { can } from "../allowed.js";
 import { EmptyState, StatusChip } from "./kit.jsx";
 import { LoadFail, Loading } from "./common.jsx";
 import OfflineConfirm from "./OfflineConfirm.jsx";
+import RelLink from "./RelLink.jsx";
 import StrictCards from "./StrictCards.jsx";
 
 const TABS = [["live", "会议模式"], ["min", "纪要"], ["back", "回收"], ["op", "意见"]];
@@ -208,21 +209,47 @@ export function baseline(items = []) {
   return { rows, ok: n("ok"), late: n("late"), wait: n("wait") };
 }
 const BASE_STATE = { ok: ["已回流", "ok"], late: ["逾期 · 已冒泡", "danger"], wait: ["未回流", "muted"] };
+// issue 1335（54-v4 m1-post）：固定回流材料（材料、谁提供、去处理：页内页签或项目内路由段）。产品配置还没有这一项，先按启动会默认；
+// 状态在对应页登记，回流基线只给入口（状态跟踪 issue 1342）
+export const FIXED_RETURNS = {
+  kickoff: [["会议纪要客户签认版", "客户负责人", "tab:min", "纪要"], ["参会签到表", "顾问", "docs", "交付管理"],
+    ["范围与计划确认单 + 授权书签回", "客户签字人", "deliverables/D1", "启动包"], ["客户联系人表", "客户接口人", "settings?tab=team", "通讯录"]],
+};
 
-function Baseline({ items }) {
+function Baseline({ code, kind, items, onTab }) {
   const b = baseline(items);
-  if (!b.rows.length) return null;
+  const fixed = FIXED_RETURNS[kind] || [];
+  if (!b.rows.length && !fixed.length) return null;
   const seg = [["已回流", b.ok, "var(--ok)"], ["逾期", b.late, "var(--crim)"], ["未回流", b.wait, "var(--ln2)"]];
+  const go = (to, label) => to.startsWith("tab:")
+    ? <button type="button" className="btn sm" onClick={() => onTab(to.slice(4))}>{label}</button>
+    : <RelLink to={`/project/${encodeURIComponent(code)}/${to}`}>{label}</RelLink>;
   return (
     <div className="pnl pad mb12" aria-label="会后回流">
-      <div className="sb"><b>会后回流</b><span className="sub">回流基线 {b.rows.length} 项 · 已回流 {b.ok} · 逾期 {b.late} · 未回流 {b.wait}</span></div>
-      <div className="bar mbar mt8 mb8">
-        {seg.map(([k, v, c]) => v > 0 && <i key={k} title={`${k} ${v}`} style={{ width: `${(v / b.rows.length) * 100}%`, background: c }} />)}
+      <div className="sb"><b>回流基线清单</b><span className="sub">回流基线 {b.rows.length} 项 · 已回流 {b.ok} · 逾期 {b.late} · 未回流 {b.wait}{fixed.length > 0 && ` · 固定回流材料 ${fixed.length} 项`}</span></div>
+      {b.rows.length > 0 && (
+        <div className="bar mbar mt8 mb8">
+          {seg.map(([k, v, c]) => v > 0 && <i key={k} title={`${k} ${v}`} style={{ width: `${(v / b.rows.length) * 100}%`, background: c }} />)}
+        </div>
+      )}
+      <div className="tbl-wrap">
+        <table className="tbl">
+          <thead><tr><th>材料</th><th>谁提供</th><th>截止</th><th>状态</th><th>去处理</th></tr></thead>
+          <tbody>
+            {fixed.map(([name, who, to, label]) => (
+              <tr key={name}><td>{name}</td><td>{who}</td><td>—</td><td><span className="sub">在对应页登记</span></td><td>{go(to, label)}</td></tr>
+            ))}
+            {b.rows.map((r) => (
+              <tr key={r.id}>
+                <td>{r.label}<span className="sub">（会后确认）</span></td><td>客户接口人</td><td>{r.due || "—"}</td>
+                <td><StatusChip tone={BASE_STATE[r.state][1]}>{BASE_STATE[r.state][0]}</StatusChip></td>
+                <td><span className="sub">下方离线确认表</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-      <ul className="lst">
-        {b.rows.map((r) => <li key={r.id}>{r.label} <StatusChip tone={BASE_STATE[r.state][1]}>{BASE_STATE[r.state][0]}</StatusChip></li>)}
-      </ul>
-      <div className="sub mt8">基线由本会打“会后”的项自动生成；会后离线确认表签回导入并应用后算已回流，逾期的进责任人“我的任务”并在驾驶舱标红。</div>
+      <div className="sub mt8">基线由本会打“会后”的项 + 固定回流材料自动生成；会后离线确认表签回导入并应用后算已回流，逾期的进责任人“我的任务”并在驾驶舱标红。</div>
     </div>
   );
 }
@@ -293,7 +320,7 @@ function Minutes({ code, m, t, locked, setErr, fixes, onCorrect, generic }) {
   );
 }
 
-function Back({ code, m, all, t, pv, locked, onConfirm, canConfirm, generic, strict, onChanged }) {
+function Back({ code, m, all, t, pv, locked, onConfirm, canConfirm, generic, strict, onChanged, onTab }) {
   const blocked = !pv || pv.unmarked > 0 || pv.drafts > 0;
   const groups = {};
   (pv?.effects || []).forEach((e) => { const k = EFFECT[e.kind] || "下游刷新"; (groups[k] ||= []).push(e); });
@@ -308,7 +335,7 @@ function Back({ code, m, all, t, pv, locked, onConfirm, canConfirm, generic, str
             ? <button type="button" className="btnp" disabled={blocked} onClick={onConfirm}>确认并刷新下游</button>
             : <StatusChip tone="info">{blocked ? "只有项目经理能确认" : "已点完，等项目经理确认"}</StatusChip>}
       </div>
-      <Baseline items={all} />
+      <Baseline code={code} kind={m.kind} items={all} onTab={onTab} />
       {!locked && pv && (pv.unmarked > 0 || pv.drafts > 0) && (
         <div className="note-amber">还有 {pv.unmarked} 项未点{pv.drafts > 0 && `、${pv.drafts} 项 ◆ 待核对`}，处理完才能确认。</div>
       )}
@@ -517,7 +544,7 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
       {tab === "live" && <Live name={name} m={base} t={t} notes={notes} locked={locked} onMark={onMark} onNote={src.generic ? onNote : null} choices={choices}
         extra={src === REVIEW && <AddOpinion onAdd={onAdd} targets={src.targets()} />} />}
       {tab === "min" && <Minutes code={code} m={base} t={t} locked={locked} setErr={setErr} fixes={fixes} onCorrect={onCorrect} generic={!!src.generic} />}
-      {tab === "back" && <Back code={code} m={base} all={m.items} t={t} pv={pv} locked={locked} onConfirm={onConfirm} canConfirm={src.canConfirm(m)} generic={!!src.generic} strict={strict} onChanged={onChanged} />}
+      {tab === "back" && <Back code={code} m={base} all={m.items} t={t} pv={pv} locked={locked} onConfirm={onConfirm} canConfirm={src.canConfirm(m)} generic={!!src.generic} strict={strict} onChanged={onChanged} onTab={setTab} />}
       {tab === "op" && <Opinions m={base} pv={pv} />}
     </section>
   );

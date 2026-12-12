@@ -6,6 +6,8 @@ import { StatusChip } from "./kit.jsx";
 // 六期 #1232（收口 #1204 A108）：现场访谈 › 回收 › 资料 的导入栏。
 // 导入回收：拖入多份 → 先过机密级检测 → 按隐藏编号或文件名挂资料清单项；逐份显示归入与结果。
 // 授权未签回、严格档时 refusal 非空，入口灰掉并写原因。逾期项可排催收函（Agent 拟稿），审过后标为待发（平台不外发）。
+// issue 1336（示意 54 v4 f-m2-import）：页名“资料回流”；资料清单基线表（清单项 / 提供人 / 截止 / 状态）常显；
+// 已入库但没挂上清单项的资料列为“待你确认”，选清单项确认归入（走逐项登记接口：状态已入库 + 资料编号）。
 export const RESULT_NAME = { stored: "已入库", blocked: "机密级拦截", duplicate: "重复", rejected: "未收" };
 const RESULT_TONE = { stored: "ok", blocked: "danger", duplicate: "muted", rejected: "warn" };
 
@@ -108,6 +110,75 @@ function Ledger({ code, items, run }) {
   );
 }
 
+const TONE = { stored: "ok", blocked: "danger", offline: "warn", substitute: "muted", missing: "muted" };
+
+function Baseline({ v }) {
+  const c = v.counts || {};
+  return (
+    <div className="mt8" aria-label="资料清单基线">
+      <div className="row wrap">
+        <b>资料清单基线 {v.items.length} 项</b>
+        <StatusChip tone="ok">已回流 {c.stored || 0}</StatusChip>
+        {v.overdue > 0 && <StatusChip tone="danger">逾期 {v.overdue} · 已冒泡</StatusChip>}
+        {v.required_open > 0 && <StatusChip tone="warn">必需未到 {v.required_open}</StatusChip>}
+      </div>
+      <div className="tbl-wrap">
+        <table className="tbl" aria-label="资料清单基线表">
+          <thead><tr><th align="left">清单项</th><th align="left">提供人</th><th align="left">截止</th><th align="left">状态</th></tr></thead>
+          <tbody>
+            {v.items.map((it) => (
+              <tr key={it.code}>
+                <td><span className="mono">{it.code}</span> {it.name}{it.required && <span className="sub"> · 必需</span>}</td>
+                <td>{it.provider || "—"}</td>
+                <td className="mono">{it.due_on ? it.due_on.slice(5) : "—"}</td>
+                <td><StatusChip tone={it.overdue ? "danger" : TONE[it.status] || "muted"}>{it.status_name || MARK_NAME[it.status] || it.status}{it.overdue ? " · 逾期" : ""}</StatusChip>
+                  {it.evidence_code && <span className="mono"> {it.evidence_code}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function PendingRow({ code, ev, name, items, run }) {
+  const [item, setItem] = useState("");
+  return (
+    <tr>
+      <td><span className="mono">{ev}</span>{name && <span> {name}</span>}</td>
+      <td>
+        <select aria-label={`${ev} 归入清单项`} value={item} onChange={(e) => setItem(e.target.value)}>
+          <option value="">选清单项…</option>
+          {items.map((it) => <option key={it.code} value={it.code}>{it.code} {it.name}</option>)}
+        </select>
+      </td>
+      <td><button type="button" className="btn sm" disabled={!item}
+        onClick={() => run(() => api.markMaterial(code, item, { status: "stored", note: "", evidence_code: ev }))}>确认归入</button></td>
+    </tr>
+  );
+}
+
+// 已入库、没挂清单项的资料：本次导入的给文件名，以前的只给资料编号；没回流的清单项排在前面
+function Pending({ code, v, results, run }) {
+  const ids = v.unlinked || [];
+  if (!ids.length) return null;
+  const names = Object.fromEntries((results || []).filter((x) => x.evidence_code).map((x) => [x.evidence_code, x.filename]));
+  const items = [...v.items].sort((a, b) => (a.status === "stored") - (b.status === "stored"));
+  return (
+    <div className="mt8" aria-label="待你确认">
+      <div className="row wrap"><b>{results ? `本次导入 ${results.length} 份 · ` : ""}待你确认 {ids.length}</b>
+        <span className="sub">没按编号或文件名对上清单项，选一项确认归入</span></div>
+      <div className="tbl-wrap">
+        <table className="tbl" aria-label="待你确认归入">
+          <thead><tr><th align="left">文件</th><th align="left">归入清单项</th><th /></tr></thead>
+          <tbody>{ids.map((ev) => <PendingRow key={ev} code={code} ev={ev} name={names[ev] || ""} items={items} run={run} />)}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function MaterialImport({ code, onChange }) {
   const [v, setV] = useState(null);
   const [bad, setBad] = useState(false);
@@ -135,26 +206,27 @@ export default function MaterialImport({ code, onChange }) {
   });
   const chase = () => run(async () => { await api.chaseMaterials(code); load(); });
   return (
-    <section className="pnl pad mb8" aria-label="导入回收">
+    <section className="pnl pad mb8" aria-label="资料回流">
       <div className="row wrap">
-        <b>导入回收</b>
-        <span className="sub">资料台账 {v.items.length} 项 · 已回收 {c.stored || 0} · 逾期 {v.overdue} · 必需未到 {v.required_open}</span>
+        <b>资料回流</b>
+        <span className="sub">以资料清单为基线，没回流的冒泡 · 资料台账 {v.items.length} 项 · 已回收 {c.stored || 0} · 逾期 {v.overdue} · 必需未到 {v.required_open}</span>
         <span className="f1" />
         {v.overdue > 0 && <button type="button" className="btn sm" disabled={busy || !!v.refusal} onClick={chase}>起草催收（{v.overdue}）</button>}
         <button type="button" className="btn sm" onClick={() => api.clientMaterialsXlsx(code).catch((e) => setErr(typeof e.message === "string" ? e.message : "下载失败"))}>下载给客户的资料清单（Excel）</button>
         <button type="button" className="btn sm" aria-expanded={rows} onClick={() => setRows(!rows)}>逐项登记</button>
-        <button type="button" className="btnp" disabled={!!v.refusal} aria-expanded={open} onClick={() => setOpen(!open)}>导入回收</button>
+        <button type="button" className="btnp" disabled={!!v.refusal} aria-expanded={open} onClick={() => setOpen(!open)}>导入文件夹 / 压缩包 / 离线包</button>
       </div>
       {v.refusal && <div className="mt6" role="note"><StatusChip tone="warn">{v.refusal}</StatusChip></div>}
       {open && !v.refusal && (
         <label className={`drop mt8${busy ? " busy" : ""}`} aria-label="拖入回收资料">
-          <span>拖入或点击选择文件（可多选）· 先过机密级检测，按文件名挂资料清单项</span>
+          <span>拖入或点击选择文件（可多选，可把文件夹里的文件一起拖入，含离线包回填的 Word / Excel）· 先过机密级检测，按隐藏编号或文件名挂资料清单项；压缩包请先解压</span>
           <input type="file" multiple aria-label="选择回收资料" disabled={busy} onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
         </label>
       )}
       {err && <div className="err mt6" role="alert">{err}</div>}
       {results && <ImportResults results={results} />}
-      {v.unlinked?.length > 0 && <div className="sub mt6">未挂清单项的资料：<span className="mono">{v.unlinked.join("、")}</span></div>}
+      <Pending code={code} v={v} results={results} run={(fn) => run(async () => { await fn(); load(); })} />
+      <Baseline v={v} />
       {rows && <Ledger code={code} items={v.items} run={(fn) => run(async () => { await fn(); load(); })} />}
       <Chases code={code} chases={v.chases || []} onDone={load} />
     </section>

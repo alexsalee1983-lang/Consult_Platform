@@ -134,6 +134,7 @@ def test_offline_export_import_apply_roundtrip():
     c = _client(code)
     v = c.get(f"/api/projects/{code}/meetings/{mid}/offline").json()
     assert [x["id"] for x in v["items"]] == [a, b] and v["items"][0]["suggested"] == SUGGEST
+    assert v["items"][0]["impact"] == "通讯录、催收计划" and v["items"][1]["ref"] == "D1"   # D1：调研第 1 项
     r = c.get(f"/api/projects/{code}/meetings/{mid}/offline.xlsx")
     assert r.status_code == 200, r.text
     assert "spreadsheetml" in r.headers["content-type"]
@@ -146,6 +147,7 @@ def test_offline_export_import_apply_roundtrip():
     got = {x["item_id"]: x for x in r.json()["items"]}
     assert got[a]["proposal"] == "follow" and got[a]["note"] == "分管副行长，首席风险官列席"
     assert got[b]["proposal"] == "confirm"
+    assert got[a]["impact"] == "通讯录、催收计划" and got[b]["impact"] == "主计划、催收计划"   # issue 1335 将刷新
     with SessionLocal() as db:                       # 导入不落库
         assert db.scalar(select(MeetingItem).where(MeetingItem.meeting_id == mid, MeetingItem.category == "Z")) is None
 

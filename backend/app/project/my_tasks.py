@@ -120,7 +120,7 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签", "manday_deviation": "去看人日", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
+          "auth_signback": "去催签", "manday_deviation": "去看计划", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办", "kb_purchase": "去决定"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
@@ -835,7 +835,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         for p, d in deviation_projects(db, managed, today):
             code = codes[p.id]
             tasks.append(Task(kind="manday_deviation", ref_id=p.id, project_code=code,
-                              link=f"/project/{code}/plan?pn=md",
+                              link=f"/project/{code}/plan",          # issue 1333：甘特页“问题与风险”
                               title=f"人日{d['word']}计划 {abs(d['deviation']):g} 天（截至 {d['week']}）",
                               impact=1.0, situation=d["text"],
                               impact_text="偏差大要么调整计划、要么登记变更，复盘的估算偏差也取这里",

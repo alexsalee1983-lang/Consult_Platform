@@ -23,7 +23,6 @@ import { currentNode, daysTo, delivLamp, delivParts, findingParts, mmdd, nodeDat
 
 const LNAME = Object.fromEntries(LIGHTS);
 const Lamp = ({ l }) => <i className={`l l-${l}`} role="img" aria-label={LNAME[l] || LIGHT_NAME[l]} title={LNAME[l] || LIGHT_NAME[l]} />;
-const ROLE = { manager: "项目经理" };
 const STEP_TXT = { ok: "完成", b: "进行中", y: "等我", r: "有逾期", g: "未就绪", x: "本项目不做" };
 const TOP_COLOR = { ok: "var(--ok)", b: "var(--cyan)", y: "var(--amber)", r: "var(--crim)", g: "var(--ln2)", x: "var(--ln2)" };
 const EVID = ["自述", "资料", "抽样"];
@@ -255,17 +254,18 @@ export default function Overview({ code, focus }) {
           </div>
         </section>
 
-        <section className="pnl pad" aria-label="团队与客户关键人">
-          <div className="row g8"><b>⑥ 团队与客户关键人</b><span className="chip c-n">只读</span><span className="f1" /><RelLink to={`${base}/settings`}>维护</RelLink></div>
-          <div className="ck2 mt6">
-            <div><div className="cap">我方团队</div>
-              <ul className="lst g4">{(members || []).map((m) => <li key={m.username}>{m.display_name} <span className="sub">{ROLE[m.project_role] || "成员"}</span></li>)}</ul></div>
-            <div><div className="cap">客户关键人</div>
-              <ul className="lst g4">
-                {persons.map((k) => <li key={k.id}>{k.role} <span className="sub">{k.name}{k.signer ? " · 签字人" : ""}</span></li>)}
-                {side.kp && !persons.length && <li className="sub">还没有登记</li>}
-              </ul></div>
-          </div>
+        <section className="pnl pad" aria-label="客户关键人">{/* issue 1332：54-v4 ⑥ 只放客户关键人表格；我方团队在交付设置 › 团队与转交 */}
+          <div className="row g8"><b>⑥ 客户关键人</b><span className="chip c-n">只读</span></div>
+          {persons.length > 0 && (
+            <div className="mt6"><div className="tbl-wrap">
+              <table className="tbl">
+                <thead><tr><th>角色</th><th>姓名</th><th>作用</th></tr></thead>
+                <tbody>{persons.map((k) => <tr key={k.id}><td>{k.role}</td><td>{k.name}</td><td>{k.signer ? "授权书签字人" : "—"}</td></tr>)}</tbody>
+              </table>
+            </div></div>
+          )}
+          {side.kp && !persons.length && <div className="sub mt6">还没有登记</div>}
+          <RelLink to={`${base}/settings?tab=team`}>客户通讯录（维护）</RelLink>
         </section>
 
         <section className="pnl pad" aria-label="交付件状态">
