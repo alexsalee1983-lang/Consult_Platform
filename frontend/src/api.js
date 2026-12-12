@@ -265,8 +265,10 @@ export const api = {
   renameEvidence: (code, ev, title) =>
     request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}`,
       { method: "PATCH", body: JSON.stringify({ title }) }),
-  deleteEvidence: (code, ev) =>
-    request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}`, { method: "DELETE" }),
+  // misfiled：客户误交（#1237 第 7 条），删除后登记“24 小时内告知客户”
+  deleteEvidence: (code, ev, misfiled = false) =>
+    request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}${misfiled ? "?misfiled=true" : ""}`,
+      { method: "DELETE" }),
   // 仅现场使用（M4 ③）：项目经理凭客户书面通知标注，平台删除原件和解析结果，不可撤销
   markLocalOnly: (code, ev, request_ref) =>
     request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}/local-only`,
@@ -849,6 +851,7 @@ export const api = {
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
   // 六期 issue 1231：edition = "internal" 导出内部版（统一导出框），缺省为客户版
   exportWord: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export${edition === "internal" ? "?edition=internal" : ""}`),
+  exportPrecheck: (code, dcode, edition = "client") => request(`${dpath(code, dcode)}/export/precheck?edition=${edition}`),   // 六期 #1277
   exportPpt: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export?format=pptx${edition === "internal" ? "&edition=internal" : ""}`),   // 二期 A9
   // 六期 #1149 D14：结项汇报起草（A118）
   closingReport: (code) => request(`/api/projects/${encodeURIComponent(code)}/closing-report`),
@@ -874,6 +877,14 @@ export const api = {
   outputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/outputs`),
   // 六期 A122 项目管理横线
   pm: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm`),
+  // issue 1229：人日、调整计划、客户侧安排、D4/D5 约定签回日期与拒签
+  mandays: (code) => request(`/api/projects/${encodeURIComponent(code)}/mandays`),
+  saveManday: (code, week, days) => request(`/api/projects/${encodeURIComponent(code)}/mandays`, { method: "POST", body: JSON.stringify({ week, days }) }),
+  planVersions: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`),
+  adjustPlan: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`, { method: "POST", body: JSON.stringify(body) }),
+  clientSchedule: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-schedule`),
+  setSignoff: (code, dcode, body) => request(`/api/projects/${encodeURIComponent(code)}/gate-signoffs/${encodeURIComponent(dcode)}`, { method: "POST", body: JSON.stringify(body) }),
+  signoffReminder: (code, dcode) => request(`/api/projects/${encodeURIComponent(code)}/gate-signoffs/${encodeURIComponent(dcode)}/reminder`),
   pmWeekly: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm/weekly-report`),
   pmWeeklyExport: (code, text) => download(`/api/projects/${encodeURIComponent(code)}/pm/weekly-report/export`, { method: "POST", body: JSON.stringify({ text }) }),
   exportStage: (code, stage) => download(`/api/projects/${encodeURIComponent(code)}/outputs/export?stage=${encodeURIComponent(stage)}`),

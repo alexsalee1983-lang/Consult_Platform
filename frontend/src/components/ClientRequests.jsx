@@ -5,7 +5,9 @@ import { LoadFail } from "./common.jsx";
 // #1237 G2：兑现告知模板对客户的承诺（交付管理 › 异常处理）。
 // 客户书面要求 5 个工作日内落实；安全事件发现后 24 小时内通知客户；超期自动升级咨询业务负责人。
 // 项目经理登记、落实、改严格档、导出访问记录摘要；成员只看。文号只写编号，不写客户名称和事件经过。
-const KIND_ORDER = ["local_only", "to_strict", "access_log", "opt_out", "incident"];
+// 误交资料（#1237 第 7 条）：一般在资料页删除时勾“客户误交”自动登记；上传即被拦截、没进平台的在这里手工登记。
+const KIND_ORDER = ["local_only", "to_strict", "access_log", "opt_out", "incident", "misfiled"];
+const H24 = new Set(["incident", "misfiled"]);   // 24 小时内通知 / 告知客户
 const pad = (n) => String(n).padStart(2, "0");
 const bj = (iso) => {
   const t = new Date(new Date(iso).getTime() + 8 * 3600e3);
@@ -19,7 +21,7 @@ const nowLocal = () => {
 export function stateChip(r) {
   if (r.status === "done") return ["c-g", "已落实"];
   if (r.overdue) return ["c-r", "已超期"];
-  return ["c-a", r.kind === "incident" ? `剩 ${Math.max(0, Math.floor(r.hours_left))} 小时` : "待落实"];
+  return ["c-a", H24.has(r.kind) ? `剩 ${Math.max(0, Math.floor(r.hours_left))} 小时` : "待落实"];
 }
 
 export default function ClientRequests({ code, onChange }) {
@@ -95,7 +97,7 @@ export default function ClientRequests({ code, onChange }) {
           <label className="field">
             <span className="sr">类别</span>
             <select value={form.kind} disabled={busy} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-              {KIND_ORDER.map((k) => <option key={k} value={k}>{d.kinds[k]}</option>)}
+              {KIND_ORDER.filter((k) => d.kinds[k]).map((k) => <option key={k} value={k}>{d.kinds[k]}</option>)}
             </select>
           </label>
           <label className="field">
@@ -104,7 +106,7 @@ export default function ClientRequests({ code, onChange }) {
               onChange={(e) => setForm({ ...form, ref: e.target.value })} />
           </label>
           <label className="field">
-            <span className="sr">{form.kind === "incident" ? "发现时间" : "收到时间"}</span>
+            <span className="sr">{H24.has(form.kind) ? "发现时间" : "收到时间"}</span>
             <input type="datetime-local" value={form.received_at} disabled={busy}
               onChange={(e) => setForm({ ...form, received_at: e.target.value })} />
           </label>
@@ -132,12 +134,12 @@ export default function ClientRequests({ code, onChange }) {
                           <label className="field">
                             <span className="sr">落实凭证</span>
                             <input value={doneRef[r.id] || ""} maxLength={64} disabled={busy}
-                              placeholder={r.kind === "incident" ? "通知方式与凭证编号" : "落实凭证编号"}
+                              placeholder={H24.has(r.kind) ? "通知方式与凭证编号" : "落实凭证编号"}
                               onChange={(e) => setDoneRef({ ...doneRef, [r.id]: e.target.value })} />
                           </label>
                           <button type="button" className="btn sm" disabled={busy || !(doneRef[r.id] || "").trim()}
                             onClick={() => run(() => api.doneClientRequest(code, r.id, doneRef[r.id]), () => "已登记落实")}>
-                            {r.kind === "incident" ? "已通知客户" : "已落实"}
+                            {r.kind === "incident" ? "已通知客户" : r.kind === "misfiled" ? "已告知客户" : "已落实"}
                           </button>
                         </span>
                       ) : "—"}

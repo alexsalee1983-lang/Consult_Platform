@@ -9,6 +9,9 @@
 - 第 X.2 条第 4 款：项目改严格档（change_tier）——只能标准档 → 严格档；改档即时生效（全平台按 project.tier 判断），
   同时把“客户同意回流”关掉（严格档不回流，红线 5），并自动落实未结的“改严格档”要求。
   服务器上还留着的资料原件不自动删（删除须人工确认），改档结果里给出份数，由项目经理逐份标“仅现场使用”。
+- 第 X.2 条第 2 款（#1237 第 7 条）：客户误交机密级资料“立即删除并告知客户”（misfiled）——删除证据时勾“客户误交”
+  自动登记（register_misfiled，ref = 证据编号），也可手工登记（上传即被拦截、没进平台的）；应告知时间 = 登记 + 24 小时；
+  ref 是本项目未删除的证据时不能落实（先删除再告知）。
 - 第 X.2 条第 5 款、附件一第八节：访问记录摘要（access_summary）——按日期、账号、操作类别计数，只用审计日志的元数据，
   不含任何详情与客户原文；可导出 CSV 交给客户。
 
@@ -33,7 +36,7 @@ from ..core import audit
 from ..core.audit_names import name as action_name
 from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
-from ..models import AuditLog, ClientRequest, Project, ProjectDocument, User
+from ..models import AuditLog, ClientRequest, Evidence, Project, ProjectDocument, User
 from ..services import guard
 from .deletion import add_working_days
 
@@ -46,7 +49,9 @@ KINDS = {
     "access_log": "查看访问记录摘要",
     "opt_out": "不参与经验积累",
     "incident": "安全事件通知客户",
+    "misfiled": "误交资料删除并告知客户",
 }
+HOURS_24 = ("incident", "misfiled")          # 24 小时内通知 / 告知客户
 OPEN, DONE = "open", "done"
 REF_MAX = 64
 
@@ -62,9 +67,9 @@ def aware(t: datetime) -> datetime:
 
 
 def due_of(kind: str, received_at: datetime) -> datetime:
-    """应落实时间：安全事件 = 发现 + 24 小时；其他 = 收到日期（北京时间）起第 5 个工作日当天结束。"""
+    """应落实时间：安全事件、误交资料 = 发现 + 24 小时；其他 = 收到日期（北京时间）起第 5 个工作日当天结束。"""
     received_at = aware(received_at)
-    if kind == "incident":
+    if kind in HOURS_24:
         return received_at + timedelta(hours=INCIDENT_HOURS)
     day = add_working_days(received_at.astimezone(BJ).date(), WORKING_DAYS)
     return datetime.combine(day, time(23, 59, 59), tzinfo=BJ)
@@ -149,6 +154,20 @@ def register(db: Session, user: User, p: Project, kind: str, ref: str, received_
     return r
 
 
+def register_misfiled(db: Session, user: User, p: Project, evidence_code: str,
+                      now: datetime | None = None) -> ClientRequest:
+    """删除证据时勾“客户误交”：删除已由录入人或项目经理完成，这里登记“告知客户”这一步，交项目经理 24 小时内落实。"""
+    now = aware(now or utcnow())
+    r = ClientRequest(project_id=p.id, kind="misfiled", ref=evidence_code, received_at=now,
+                      due_at=due_of("misfiled", now), status=OPEN, created_by=user.username, created_at=now)
+    db.add(r)
+    db.flush()
+    audit.record(db, actor=user.username, action="project.client_request", result="allowed", project_code=p.code,
+                 id=r.id, kind="misfiled", evidence=evidence_code, due_at=aware(r.due_at).isoformat())
+    db.commit()
+    return r
+
+
 def _get(db: Session, p: Project, rid: int) -> ClientRequest:
     r = db.get(ClientRequest, rid)
     if r is None or r.project_id != p.id:
@@ -167,7 +186,10 @@ def complete(db: Session, user: User, p: Project, rid: int, done_ref: str, now: 
         raise RequestError(409, "项目还是标准档：请先“改为严格档”，改档后自动落实")
     if r.kind == "opt_out" and p.flowback_allowed:
         raise RequestError(409, "项目仍允许经验回流：请先在收尾页把“客户同意回流”关掉")
-    label = "通知方式与凭证编号" if r.kind == "incident" else "落实凭证（文号或记录编号）"
+    if r.kind == "misfiled" and db.scalar(select(Evidence.id).where(Evidence.project_id == p.id, Evidence.code == r.ref,
+                                                                    Evidence.deleted_at.is_(None))) is not None:
+        raise RequestError(409, f"{r.ref} 还没删除：请先在资料页删除（勾“客户误交”），再登记已告知客户")
+    label = "通知方式与凭证编号" if r.kind in HOURS_24 else "落实凭证（文号或记录编号）"
     done_ref = _clean_ref(db, user, p, action, done_ref, label)
     now = aware(now or utcnow())
     _close(r, user.username, done_ref, now)
