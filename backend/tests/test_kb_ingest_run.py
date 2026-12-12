@@ -324,3 +324,15 @@ def test_ingest_run_command(tmp_path, monkeypatch, capsys):
     assert cli.kb_ingest_run(args(batch=str(tmp_path), no_eval=False, questions=str(q))) == 3
     out = capsys.readouterr()
     assert "回归评测 50.0%（上一批 90.0%）" in out.out and "p1" in out.err and got == [q]
+
+
+def test_ingest_exceptions_command(monkeypatch, capsys):
+    from argparse import Namespace
+
+    from app import cli
+
+    monkeypatch.setattr(ingest_run, "exceptions", lambda db: [
+        {"label": "整批撤回", "doc_id": "KB-1", "version": 2, "batch": "G-x"}, {"label": "整批拒收", "batch": "G-y"}])
+    assert cli.kb_ingest_exceptions(Namespace()) == 0
+    out = capsys.readouterr().out
+    assert "KB-1\tv2\tG-x" in out and "共 2 项" in out
