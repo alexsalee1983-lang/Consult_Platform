@@ -17,14 +17,14 @@ import json
 from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.config import Settings, get_settings
 from ..core.db import utcnow
 from ..models.runtime_config import RuntimeConfigItem, RuntimeConfigVersion
-from . import config_registry, eval_gate, rule_set
+from . import config_registry, eval_gate, owner_gate, rule_set
 
 PENDING, APPLIED, REJECTED = "pending", "applied", "rejected"
 
@@ -59,11 +59,18 @@ def _validate(key: str, value: Any) -> Any:
         raise ConfigError(422, f"{key} 的取值类型不对") from None
 
 
+_OTHER = (rule_set.PREFIX, *owner_gate.PREFIXES)    # 同表里不是运行层配置的卡：规则改动、角色授予、本体升版（#1238）
+
+
+def _not_runtime() -> list:
+    return [~RuntimeConfigItem.key.like(p + "%") for p in _OTHER]
+
+
 def _overrides(db: Session, upto: int | None = None) -> dict[str, Any]:
     """按版本号叠加 applied 版本（upto 为止），得到 键 → 覆盖值；值为 None 的键表示已恢复默认，不出现在结果里。"""
     q = (select(RuntimeConfigItem.key, RuntimeConfigItem.value)
          .join(RuntimeConfigVersion, RuntimeConfigVersion.id == RuntimeConfigItem.version_id)
-         .where(RuntimeConfigVersion.status == APPLIED, ~RuntimeConfigItem.key.like(rule_set.PREFIX + "%"))
+         .where(RuntimeConfigVersion.status == APPLIED, *_not_runtime())
          .order_by(RuntimeConfigVersion.id, RuntimeConfigItem.id))
     if upto is not None:
         q = q.where(RuntimeConfigVersion.id <= upto)
@@ -189,7 +196,7 @@ def decide(db: Session, actor: str, version_id: int, approve: bool) -> RuntimeCo
 
 
 def history(db: Session, limit: int = 100) -> list[dict]:
-    rules = select(RuntimeConfigItem.version_id).where(RuntimeConfigItem.key.like(rule_set.PREFIX + "%"))
+    rules = select(RuntimeConfigItem.version_id).where(or_(*(RuntimeConfigItem.key.like(p + "%") for p in _OTHER)))
     versions = list(db.scalars(select(RuntimeConfigVersion).where(RuntimeConfigVersion.id.not_in(rules))
                                .order_by(RuntimeConfigVersion.id.desc()).limit(limit)))
     ids = [v.id for v in versions]

@@ -46,7 +46,7 @@ from ..core.db import SessionLocal, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_of
 from ..models import Confirmation, ContractCard, Project, ProjectAuthorization, ProjectMember, User
 from ..services import gateway, guard, jobs, storage
-from . import contract_plan, evidence
+from . import bulk, contract_plan, evidence
 
 JOB_KIND = "project.contract_card"
 AGENT = "consult-coordinator"   # 五期 C6① 收尾：项目经理并入咨询协调（旧代号已停用）
@@ -132,7 +132,8 @@ TASK = """
 - 不出具或暗示测评、认证、密评结论，合同里有这类字样时照录原意但改写为“差距分析”“符合性初判”；
 - deliverables 每行一项合同交付件（照合同名称，如“培训 1 次”也单列）；acceptance 每行一条，写成“交付件名称：验收标准”，
   合同没写验收标准的交付件不编造；
-- 正文末尾若有“售前材料”一段，只可用于 goal（背景与目标），其余要点只按合同正文抽取。
+- 正文末尾若有“售前材料”一段，只可用于 goal（背景与目标），其余要点只按合同正文抽取；
+- 另加一个键 _low，值为数组，列出你没把握的要点键（依据说法含糊、靠推断、多处说法不一致）；都有把握给空数组。
 """
 
 
@@ -155,6 +156,11 @@ def latest(db: Session, p: Project) -> ContractCard | None:
 
 
 def _checked(db: Session, p: Project, provisional: bool | None = None) -> ContractCard | None:
+    got = bulk.rows(db, "checked_cards", p.id, lambda ids: bulk.group(db.scalars(select(ContractCard).where(
+        ContractCard.project_id.in_(ids), ContractCard.status == "checked").order_by(ContractCard.version.desc())),
+        lambda r: r.project_id))
+    if got is not None:
+        return next((c for c in got if provisional is None or c.provisional is provisional), None)
     stmt = select(ContractCard).where(ContractCard.project_id == p.id, ContractCard.status == "checked")
     if provisional is not None:
         stmt = stmt.where(ContractCard.provisional.is_(provisional))
@@ -192,9 +198,12 @@ def auth_state(db: Session, p: Project) -> dict[str, ProjectAuthorization]:
 
 def promise(db: Session, p: Project, today: date | None = None) -> dict | None:
     """六期 A104：最新的承诺签回日期；已签回或没登记过返回 None。"""
-    r = db.scalar(select(ProjectAuthorization).where(ProjectAuthorization.project_id == p.id,
-                                                     ProjectAuthorization.kind == PROMISE_KIND)
-                  .order_by(ProjectAuthorization.id.desc()).limit(1))
+    got = bulk.rows(db, "auth_promise", p.id, lambda ids: bulk.group(db.scalars(select(ProjectAuthorization).where(
+        ProjectAuthorization.project_id.in_(ids), ProjectAuthorization.kind == PROMISE_KIND)
+        .order_by(ProjectAuthorization.id.desc())), lambda r: r.project_id))
+    r = (got[0] if got else None) if got is not None else db.scalar(select(ProjectAuthorization).where(
+        ProjectAuthorization.project_id == p.id, ProjectAuthorization.kind == PROMISE_KIND)
+        .order_by(ProjectAuthorization.id.desc()).limit(1))
     if r is None:
         return None
     today = today or date.today()
@@ -289,7 +298,8 @@ def card_out(c: ContractCard) -> dict:
             "basis_name": BASIS_KINDS.get(c.basis_kind, c.basis_kind), "status": c.status, "error": c.error,
             "created_by": c.created_by, "created_at": c.created_at.isoformat() if c.created_at else None,
             "checked_by": c.checked_by, "checked_at": c.checked_at.isoformat() if c.checked_at else None,
-            "fields": {k: {"value": "", "state": "", "source": "", **(fields.get(k) or {})} for k in FIELD_KEYS}}
+            "fields": {k: {"value": "", "state": "", "source": "", "confidence": "", **(fields.get(k) or {})}
+                       for k in FIELD_KEYS}}
 
 
 def auth_out(r: ProjectAuthorization) -> dict:
@@ -448,6 +458,21 @@ def normalize(data: dict) -> dict[str, str]:
     return out
 
 
+def low_keys(data: dict) -> set[str]:
+    """六期 #1296：模型自报没把握的要点键（_low），只认要点键。"""
+    low = data.get("_low")
+    return {str(k) for k in low if str(k) in FIELD_KEYS} if isinstance(low, list) else set()
+
+
+def _extracted(value: str, low: bool, base: str, cl: list[tuple[int, str]]) -> dict:
+    """抽出的一个要点：模型自报没把握、或合同有条号却找不到出处的为低置信，留给项目经理标状态；其余自动已核对。"""
+    if not value:
+        return {"value": "", "state": "unstated", "source": "", "confidence": ""}
+    source = contract_plan.clause_source(base, value, cl)
+    conf = "low" if low or (cl and source == base) else "high"
+    return {"value": value, "state": "verified" if conf == "high" else "", "source": source, "confidence": conf}
+
+
 def _same(a: str, b: str) -> bool:
     return "".join(a.split()) == "".join(b.split())
 
@@ -496,13 +521,12 @@ def run(db: Session, user: User, p: Project, card: ContractCard, prefix: str) ->
     text = storage.get(evidence.AREA, prefix + "basis.txt").decode("utf-8")
     res = call.call(db, AGENT, _message(text), actor=user.username, extra=TASK, project=p, parse=call.json_object)
     values = normalize(res.data or {})            # 演示模式没有结构化输出，留空由项目经理手填
+    low = low_keys(res.data or {})
     if values and guard.check("\n".join(values.values())).blocked:
         raise jobs.JobError("抽取结果命中机密级检测，未保存", retry=False)
     source = BASIS_KINDS[card.basis_kind]
     cl = contract_plan.clauses(text)           # 六期 A100：出处标到“合同第 n 条”，原文随后删除
-    card.fields = {k: {"value": values.get(k, ""), "state": "" if values.get(k) else "unstated",
-                       "source": contract_plan.clause_source(source, values[k], cl) if values.get(k) else ""}
-                   for k in FIELD_KEYS}
+    card.fields = {k: _extracted(values.get(k, ""), k in low, source, cl) for k in FIELD_KEYS}
     card.fields["experience"] = experience_field(db, p)
     card.status = "draft"
     diff: list[str] = []
@@ -559,7 +583,8 @@ def _job(payload: dict, ctx: jobs.JobContext) -> None:
 # ---- 第二步：核对要点卡 ----
 
 def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) -> ContractCard:
-    """保存要点卡。没有卡时新建手填卡（严格档、或没有依据文件）；已核对的卡不改。checked=True 时每个要点都要有状态。"""
+    """保存要点卡。没有卡时新建手填卡（严格档、或没有依据文件）；已核对的卡不改。
+    六期 #1296：checked=True 时只有内容没改过的低置信要点必须标状态，其余没标的按有内容“已核对”、没内容“合同未写明”补齐。"""
     from .quality import qualification_matches
 
     action = "project.contract_card.save"
@@ -584,8 +609,10 @@ def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) 
         if state and state not in STATES:
             raise IntakeError(422, "字段状态只能是：" + "、".join(STATES.values()))
         old = ((card.fields if card else {}) or {}).get(k) or {}
-        source = old.get("source", "") if old.get("value", "") == value else ("项目经理填写" if value else "")
-        clean[k] = {"value": value, "state": state, "source": source}
+        kept = old.get("value", "") == value
+        source = old.get("source", "") if kept else ("项目经理填写" if value else "")
+        clean[k] = {"value": value, "state": state, "source": source,
+                    "confidence": old.get("confidence", "") if kept else ""}
     clean["experience"] = experience_field(db, p)          # 五期 A78：只读授权台账
     text = "\n".join(v["value"] for v in clean.values() if v["value"])
     if text and qualification_matches(text):
@@ -601,9 +628,11 @@ def save_card(db: Session, user: User, p: Project, fields: dict, checked: bool) 
         raise IntakeError(422, {"blocked": True, "summary": f"{r.summary()}，要点卡没有保存",
                                 "findings": [{"kind": f.kind, "label": f.label} for f in r.findings[:10]]})
     if checked:
-        lacking = [FIELD_NAMES[k] for k, v in clean.items() if not v["state"]]
+        lacking = [FIELD_NAMES[k] for k, v in clean.items() if not v["state"] and v.get("confidence") == "low"]
         if lacking:
-            raise IntakeError(422, "以下要点还没标状态：" + "、".join(lacking))
+            raise IntakeError(422, "以下低置信要点还没标状态：" + "、".join(lacking))
+        for v in clean.values():
+            v["state"] = v["state"] or ("verified" if v["value"] else "unstated")
         empty = [FIELD_NAMES[k] for k, v in clean.items() if v["state"] == "verified" and not v["value"]]
         if empty:
             raise IntakeError(422, "以下要点标了已核对但没有内容，请填写或改标“合同未写明”：" + "、".join(empty))

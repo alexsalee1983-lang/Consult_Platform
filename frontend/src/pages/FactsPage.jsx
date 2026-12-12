@@ -9,10 +9,20 @@ import { Link } from "react-router";
 import { api } from "../api.js";
 import { ProjectLoading } from "../components/common.jsx";
 import { EmptyState, RelLink } from "../components/kit.jsx";
+import { Legend, Ring } from "../components/charts.jsx";
 import { head, useProject } from "./ProjectPages.jsx";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 const SOURCE = { evidence: "现场证据", document: "资料", oral: "访谈口述", self: "客户自评", extract: "资料抽取（待核对）" };
+// 六期 #1232：来源构成环（54 v4 去文字墙：事实清单用来源构成环，旁边一句结论）。一色一义：现场证据绿、资料青、口述琥珀、自评灰、待核对红
+const SOURCE_COLOR = { evidence: "var(--ok)", document: "var(--cyan)", oral: "var(--amber)", self: "var(--tx3)", extract: "var(--crim)" };
+export function sourceParts(list) {
+  const n = {};
+  for (const f of list) { const k = SOURCE[f.source] ? f.source : "other"; n[k] = (n[k] || 0) + 1; }
+  const total = list.length || 1;
+  return Object.keys(SOURCE).concat("other").filter((k) => n[k])
+    .map((k) => ({ label: SOURCE[k] || "未注明", value: n[k], color: SOURCE_COLOR[k] || "var(--s3)", pct: Math.round((n[k] / total) * 100) }));
+}
 const CHANNEL = { prefill: "资料预填", self: "自评", onsite: "现场", discussion: "座谈", self_assess: "自评", revise: "事实清单更正" };
 const STATUS = { auto: ["自动确认", "c-g"], confirmed: ["已确认", "c-g"], pending: ["待你确认", "c-a"], evidence: ["缺证", "c-r"], prefill: ["资料预填待核对", "c-n"] };
 const NO_DOMAIN = "未分域";
@@ -123,6 +133,8 @@ export function FactsPage({ code }) {
     [`高置信 ${settledAt("高")} 条、中置信 ${settledAt("中")} 条（Agent 已审）`, true],
     [lowPending ? `低置信 ${lowPending} 条待确认` : "低置信已确认", !lowPending],
     [conflict ? `冲突 ${conflict} 条待定案` : "冲突已定案", !conflict],
+    // #1243（#1228 Q3）：客户确认不卡调研 → 分析（那道关只看资料回收），中期汇报（分析 → 设计）前须全部闭环
+    [st.key === "done" ? "客户确认已全部闭环" : "客户确认：中期汇报（分析 → 设计）前须全部闭环", st.key === "done"],
   ];
   const doImport = (f) => run(() => api.d3ConfirmImport(p.code, f),
     (r) => `已导入第 ${r.round} 轮客户确认：认可 ${r.agree} 条，有异议 ${r.dispute} 条${r.skipped ? `，${r.skipped} 行对不上编号未收` : ""}`);
@@ -168,6 +180,16 @@ export function FactsPage({ code }) {
           <span className={`chip ${missing ? "c-r" : "c-n"}`}>缺证 {missing}</span>
         </span>
       </div>
+      {list.length > 0 && (() => {
+        const parts = sourceParts(list);
+        const firm = list.filter((f) => f.source === "evidence" || f.source === "document").length;
+        return (
+          <div className="pnl pad row g12 mb8" aria-label="来源构成">
+            <Ring parts={parts} center={list.length} label="事实来源构成" />
+            <div><Legend parts={parts} /><div className="sub mt6">有资料或现场证据支撑 {Math.round((firm / list.length) * 100)}%，其余靠口述或自评，低置信的在下面确认。</div></div>
+          </div>
+        );
+      })()}
       <ul className="pnl pad lst mb8" aria-label="条件">
         {cond.map(([t, ok]) => <li key={t} className="row"><span className={`chip ${ok ? "c-g" : "c-a"}`}>{ok ? "已满足" : "待处理"}</span><span className="sub">{t}</span></li>)}
       </ul>

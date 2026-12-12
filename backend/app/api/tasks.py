@@ -224,7 +224,7 @@ def trade(body: TradeIn, db: Session = Depends(get_db), user: User = Depends(cur
     return TradeOut(id=row.id, choice=ct.CHOICES[body.choice])
 
 
-@router.get("/meetings")
+@router.get("/meetings", dependencies=[Depends(require_business)])
 def week_meetings(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     """六期 A174：本周客户会（跨项目，只列本人所在项目；规则见 app/project/pm_line.week_meetings）。"""
     return pm_line.week_meetings(db, user)

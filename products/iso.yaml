@@ -153,7 +153,7 @@ chain:
 - key: risk
   number: 5
   name: 风险评估与控制选择
-  agent: solution-designer
+  agent: solution-policy-designer
   inputs:
   - run:gap
   - D3
@@ -163,7 +163,7 @@ chain:
 - key: policy
   number: 6
   name: ISMS 文件起草
-  agent: policy-drafter
+  agent: solution-policy-designer
   inputs:
   - run:risk
   - D3

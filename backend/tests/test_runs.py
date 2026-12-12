@@ -142,8 +142,8 @@ def test_chain_runs_end_to_end(proj, model):
     assert all(f"# {d}" in model.prompt("起草 D8") for d in ("D4 现状评估报告", "D5 设计方案", "D7 实施路线图"))
     with SessionLocal() as db:
         used = db.scalars(select(LlmUsage).where(LlmUsage.project_code == code)).all()
-        assert {u.agent_code for u in used} == {"research-interview", "compliance-basis", "solution-designer",
-                                                "policy-drafter", "report-writer"}
+        assert {u.agent_code for u in used} == {"research-interview", "compliance-basis", "solution-policy-designer",
+                                                "report-writer"}   # G5：方案设计与制度起草合并为一个 Agent
         logs = db.scalars(select(AuditLog).where(AuditLog.project_code == code,
                                                  AuditLog.action.like("run.%"))).all()
         assert [a.action for a in logs].count("run.step") == 8
@@ -348,7 +348,7 @@ def test_chain_endpoint_lists_steps_from_snapshot(proj):
     assert [(s["key"], s["number"], s["output"]) for s in steps] == [
         ("facts", 3, "D3"), ("gap", 4, ""), ("draft", 4, "D4"), ("design", 5, ""), ("design_doc", 7, "D5"),
         ("policy", 6, "D6"), ("roadmap", 7, "D7"), ("briefing", 7, "D8")]   # 五期 A68：D6 排到 D5 之后
-    assert steps[3]["agent"] == "solution-designer" and steps[2]["agent_name"].endswith("Agent")
+    assert steps[3]["agent"] == "solution-policy-designer" and steps[2]["agent_name"].endswith("Agent")
 
 
 def test_design_tradeoff_card_pauses_before_policy(proj, model):
