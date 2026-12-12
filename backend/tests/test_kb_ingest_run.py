@@ -125,6 +125,25 @@ def test_eval_below_threshold_rolls_back_new_items(tmp_path, monkeypatch):
         assert {v.status for v in vs} == {"in_review"} and all(v.item.current_version_id is None for v in vs)
 
 
+def test_eval_error_rolls_back_and_records(tmp_path, monkeypatch):
+    """评测出错（如网关故障）不能留下“已发布却没评测”的批次：整批撤回、记审计、进例外清单。"""
+    op, _ = _users()
+    title = f"示范条例{uuid.uuid4().hex[:6]}"
+
+    def boom(db, user, q):
+        raise RuntimeError("网关不可用")
+
+    monkeypatch.setattr(ingest_run, "evaluate", boom)
+    with SessionLocal() as db:
+        m, s = _batch(tmp_path, title, LAW)
+        r = ingest_run.publish(db, db.merge(op), m, s, "evalerr", questions=_questions(tmp_path))
+        assert r.status == "rolled_back" and "评测出错" in r.reason
+        db.expire_all()
+        vs = _versions(db, title)
+        assert {v.status for v in vs} == {"in_review"} and all(v.item.current_version_id is None for v in vs)
+        assert ingest_run.seen(db, r.batch)
+
+
 def test_manual_rollback_command_admin_only(tmp_path, monkeypatch):
     from argparse import Namespace
 

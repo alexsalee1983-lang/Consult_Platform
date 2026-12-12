@@ -194,7 +194,14 @@ def publish(db: Session, user: User, manifest: Path, src_dir: Path, batch: str, 
     if questions is not None:
         _embed(db, rep.version_ids)
         s = get_settings()
-        out.accuracy = round(evaluate(db, user, questions), 4)
+        try:
+            out.accuracy = round(evaluate(db, user, questions), 4)
+        except Exception as e:  # noqa: BLE001 评测出错不能留下“已发布却没评测”的批次
+            db.rollback()
+            log.warning("入库批次 %s 回归评测出错（%s），整批撤回", batch, type(e).__name__)
+            out.status, out.reason = ROLLED_BACK, f"回归评测出错（{type(e).__name__}），整批撤回"
+            rollback(db, batch, user.username)
+            return _record(db, user.username, out)
         out.previous = previous_accuracy(db)
         if out.accuracy < s.kb_eval_min_accuracy:
             out.reason = f"回归评测准确率 {out.accuracy:.1%} 低于 {s.kb_eval_min_accuracy:.0%}"
