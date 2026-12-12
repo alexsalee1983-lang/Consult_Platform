@@ -54,7 +54,7 @@ test("中期汇报材料：从差距分析报告抽页生成，评审签字链�
   await render("n3-slides");
   expect(el.textContent).not.toContain("页面结构");
   expect(el.textContent).not.toMatch(/D[1-8]/);
-  expect(el.querySelector('a[href="/project/BANK-A/deliverables/D4"]')).not.toBeNull();
+  expect(el.querySelector('a[href="/project/BANK-A/n3-report?tab=wb"]')).not.toBeNull();
   await act(async () => { btn("生成中期汇报 PPT").click(); });
   expect(calls).toContainEqual(["midterm", "BANK-A"]);
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
 import { EmptyState } from "./kit.jsx";
+import { delivTo } from "../cockpit/navTree.js";
 
 // 六期 A116 制度包清单（54-v4 m4-policy；#1196 接上前端）：逐份来源、状态、客户批注数、四件套检查；
 // 从制度库加、删（写理由）、改名都走定制项，项目经理确认后生效；超合同份数自动起变更单候选；
@@ -121,7 +122,7 @@ export default function PolicyPack({ code }) {
     <section className="pnl pad mb12" aria-label="制度包清单">
       <div className="sb"><span className="cap">制度包 · <span className="mono">{v.files.length}</span> 份
         {k.limit != null && <span className="sub">（合同约定 {k.limit} 份）</span>}</span>
-        <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/deliverables/D6`}>去制度包工作台</Link></div>
+        <Link className="btn sm" to={delivTo(code, "D6")}>去制度包工作台</Link></div>
       {k.over && <div className="sub mt8" role="status"><span className="chip c-a">超合同份数</span> {k.text}</div>}
       {!v.built && <div className="sub mt8">清单按当前条件预览，起草后逐份生效。</div>}
       {v.files.length === 0 ? <EmptyState title="还没有制度">从下面的制度库加，或自定文件名加。</EmptyState> : (

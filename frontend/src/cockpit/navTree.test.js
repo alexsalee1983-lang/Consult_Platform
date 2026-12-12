@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CLOSE_STEPS, DM_TABS, LEGACY, locate, MANAGE, manageOf, NODES, nodesOf, stepLights, stepName, worst } from "./navTree.js";
+import { CLOSE_STEPS, delivStep, delivTo, DM_TABS, LEGACY, locate, MANAGE, manageOf, NODES, nodesOf, stepLights, stepName, worst } from "./navTree.js";
 
 const PANO = { columns: [{ id: "s0", status: "done" }, { id: "s1", status: "cur" }, { id: "s2", status: "next" }, { id: "s3" }, { id: "s4" }] };
 
@@ -80,4 +80,14 @@ test("吸收 PR 929 交付件状态推导：全签完成、阻断、待签署等
   assert.equal(stepLights({ deliverables: [dl("D2", "drafting")], code: "X" }, PANO, [{ seg: "input" }])["n2-prep"], "y");   // 有我的待办仍先等我
   assert.equal(worst(["x", "x"]), "x");
   assert.equal(worst(["ok", "x"]), "ok");   // 不做的子项不拖节点灯
+});
+
+test("工作项 1236：独立交付件页下线，交付件工作台在所属工序页；报告页走自带工作台页签，其余落交付管理", () => {
+  assert.equal(delivStep("D1"), "n1-mat");
+  assert.equal(delivStep("D6"), "n4-plan");
+  assert.equal(delivStep("WEEKLY"), "docs");
+  assert.equal(delivTo("BANK-A", "D2"), "/project/BANK-A/n2-prep?d=D2");
+  assert.equal(delivTo("BANK-A", "D4"), "/project/BANK-A/n3-report?tab=wb");
+  assert.equal(delivTo("GRID B", "X9"), "/project/GRID%20B/docs?d=X9");
+  assert.equal(LEGACY.survey, "n2-run");   // 调研助手全屏页并入 现场访谈 › 现场
 });

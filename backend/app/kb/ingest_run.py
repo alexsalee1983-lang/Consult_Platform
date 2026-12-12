@@ -68,6 +68,12 @@ class IngestResult:
     previous: float | None = None
     reason: str = ""
     problems: list[str] = field(default_factory=list)
+    report: acq.ReturnReport | None = field(default=None, repr=False)   # 第 2 步核对结果（页面导入要据此推入库报警）
+
+    @property
+    def stored(self) -> int:
+        """本批入库数（发布 + 转人工 + 未变），与入库报警 check_intake 同口径。"""
+        return self.published + self.manual + self.unchanged
 
     @property
     def exit_code(self) -> int:
@@ -235,15 +241,18 @@ def run(db: Session, user: User, batch_dir: Path, *, questions: Path | None) -> 
     report, _closed = gap_pool.import_return(db, batch_dir, actor=user.username)
     if not report.ok:
         out = IngestResult(batch=batch, status="rejected", reason="清单、哈希或白名单核对不过，整批拒收",
-                           problems=list(report.problems[:20]))
+                           problems=list(report.problems[:20]), report=report)
         return _record(db, user.username, out)
     text, _unmatched = gap_pool.publish_manifest(db, batch_dir, skip=set(report.listing))
     if len(text.splitlines()) <= 1:
-        return _record(db, user.username, IngestResult(batch=batch, status="empty"))
-    with tempfile.TemporaryDirectory() as tmp:
-        manifest = Path(tmp) / "manifest.csv"
-        manifest.write_text(text, encoding="utf-8")
-        return publish(db, user, manifest, batch_dir, batch, questions=questions)
+        out = _record(db, user.username, IngestResult(batch=batch, status="empty"))
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.csv"
+            manifest.write_text(text, encoding="utf-8")
+            out = publish(db, user, manifest, batch_dir, batch, questions=questions)
+    out.report = report
+    return out
 
 
 # ---- 例外清单 ----

@@ -41,7 +41,7 @@ test("登记册一份表：编号、内容、类型、来源、影响评估、�
   stubAll();
   const c = await render();
   const t = c.querySelector('table[aria-label="变更登记表"]');
-  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["编号", "内容", "类型", "来源", "影响评估", "判定", "状态"]);
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["编号", "内容", "类型", "来源", "影响（Agent 评估）", "判定", "状态"]);
   const rows = [...t.querySelectorAll("tbody tr")];
   expect(rows[0].textContent).toContain("范围内调整");
   expect(rows[1].textContent).toContain("+6 人日");

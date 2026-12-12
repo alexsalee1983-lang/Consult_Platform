@@ -1,4 +1,4 @@
-// 六期 A157（#972）：项目内页面“空”与“取数失败”要分开；404 回全局导航；DeliverableHome 不再静默跳走；顾问对话回来源页。接口打桩，只用虚拟客户
+// 六期 A157（#972）：项目内页面“空”与“取数失败”要分开；404 回全局导航；DeliverableHome 不再静默跳走；旧地址带 openAdvisor 打开顾问抽屉（#1236 全屏对话页下线）。接口打桩，只用虚拟客户
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
@@ -16,17 +16,16 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "li", displayName: "李工", roles: ["consultant"] }, logout: async () => {} }),
 }));
 const { ApiError } = await import("../api.js");
-const { OutputPage, SurveyFull } = await import("./ProjectPages.jsx");
+const { OutputPage } = await import("./ProjectPages.jsx");
 const { default: ScopeAsks } = await import("../components/ScopeAsks.jsx");
 const { default: Overview } = await import("./Overview.jsx");
-const { default: Chat } = await import("./Chat.jsx");
 const { default: StrictCards } = await import("../components/StrictCards.jsx");
 const { ClientAck } = await import("../components/ClientAck.jsx");
 const { default: MeetingTabs } = await import("../components/MeetingTabs.jsx");
 const { default: Survey } = await import("../components/Survey.jsx");
 const { default: Sidebar } = await import("../components/Sidebar.jsx");
 const { default: AdvisorDrawer } = await import("../components/AdvisorDrawer.jsx");
-const { DeliverableHome } = await import("../App.jsx");
+const { ChatRedirect, DeliverableHome, DeliverableRedirect, StepRoute } = await import("../App.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
@@ -128,24 +127,6 @@ test("调研助手：已回传调研包取数失败显示重试", async () => {
   expect(c.textContent).toContain(`已回传的调研包：${FAILED}`);
 });
 
-test("调研助手全屏：有应用内历史时返回上一页，不固定回输入页", async () => {
-  stub.project = async () => PROJECT;
-  stub.surveyPacks = async () => [];
-  stub.d2Pack = async () => ({ error: "未发布" });
-  stub.surveyAgenda = async () => null;
-  function Where() { return <div data-testid="where">{useLocation().pathname}</div>; }
-  el = document.body.appendChild(document.createElement("div"));
-  await act(async () => {
-    root = createRoot(el);
-    root.render(<MemoryRouter initialEntries={["/project/BANK-A/deliverables/D2", "/project/BANK-A/survey"]} initialIndex={1}>
-      <Routes><Route path="/project/:code/survey" element={<><SurveyFull code="BANK-A" /><Where /></>} />
-        <Route path="*" element={<Where />} /></Routes></MemoryRouter>);
-  });
-  await act(async () => {});
-  await click(el.querySelector("a.sub"));
-  expect(el.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/deliverables/D2");
-});
-
 test("项目 404：主区给“回我的项目”，左栏回全局导航", async () => {
   stub.project = fail(404);
   stub.myTasks = async () => ({ tasks: [] });
@@ -155,41 +136,6 @@ test("项目 404：主区给“回我的项目”，左栏回全局导航", asyn
   expect(byText(c, "回我的项目", "a").getAttribute("href")).toBe("/projects");
   expect(c.querySelector('nav[aria-label="项目导航"]')).toBeNull();
   expect(c.querySelector('nav[aria-label="交付导航"]')).toBeTruthy();
-});
-
-test("顾问对话：项目取数失败给错误态与返回，不显示空对话页", async () => {
-  stub.project = fail(500);
-  stub.conversations = async () => [];
-  const c = await render(<Chat code="BANK-A" />, "/chat/BANK-A?from=%2Fproject%2FBANK-A%2Fdocs");
-  expect(c.textContent).toContain("加载失败");
-  expect(c.textContent).not.toContain("还没有对话");
-  expect(c.querySelector('a[href="/project/BANK-A/docs"]').textContent).toBe("返回");
-});
-
-test("顾问对话：项目 404 给“回我的项目”", async () => {
-  stub.project = fail(404);
-  stub.conversations = fail(404);
-  const c = await render(<Chat code="BANK-A" />, "/chat/BANK-A");
-  expect(c.textContent).toContain("项目不存在或你不是成员");
-  expect(c.textContent).not.toContain("还没有对话");
-});
-
-test("顾问对话：对话列表取不到给重试，不说“还没有对话”", async () => {
-  stub.project = async () => PROJECT;
-  stub.conversations = fail();
-  const c = await render(<Chat code="BANK-A" />, "/chat/BANK-A");
-  expect(c.textContent).toContain(`对话列表：${FAILED}`);
-  expect(c.textContent).not.toContain("还没有对话");
-});
-
-test("顾问对话“收回抽屉”：回来源页并带上“打开抽屉”标记；来源不是本项目时回驾驶舱", async () => {
-  stub.project = async () => PROJECT;
-  stub.conversations = async () => [];
-  const c = await render(<Chat code="BANK-A" />, "/chat/BANK-A?from=%2Fproject%2FBANK-A%2Fdeliverables%2FD2");
-  expect(byText(c, "收回抽屉", "a").getAttribute("href")).toBe("/project/BANK-A/deliverables/D2");
-  act(() => root.unmount()); el.remove();
-  const c2 = await render(<Chat code="BANK-A" />, "/chat/BANK-A?from=%2Fproject%2FOTHER%2Fdocs");
-  expect(byText(c2, "收回抽屉", "a").getAttribute("href")).toBe("/project/BANK-A");
 });
 
 test("回到来源页时带 openAdvisor 状态，顾问抽屉自动打开", async () => {
@@ -205,7 +151,7 @@ test("回到来源页时带 openAdvisor 状态，顾问抽屉自动打开", asyn
   expect(el.textContent).toContain("当前页");
 });
 
-function Where() { return <div data-testid="where">{useLocation().pathname}</div>; }
+function Where() { const { pathname, search } = useLocation(); return <div data-testid="where">{pathname + search}</div>; }
 async function renderHome() {
   return render(<Routes><Route path="/project/:code/output" element={<DeliverableHome />} /><Route path="*" element={<Where />} /></Routes>,
     "/project/BANK-A/output");
@@ -215,14 +161,14 @@ test("DeliverableHome：顾问优先打开 drafting 的交付件", async () => {
   stub.project = async () => PROJECT;
   stub.members = async () => [{ username: "li", project_role: "member" }];
   const c = await renderHome();
-  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/deliverables/D2");
+  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n2-prep?d=D2");
 });
 
 test("DeliverableHome：项目经理优先打开待签署的", async () => {
   stub.project = async () => PROJECT;
   stub.members = async () => [{ username: "li", project_role: "manager" }];
   const c = await renderHome();
-  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/deliverables/D1");
+  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n1-mat?d=D1");
 });
 
 test("DeliverableHome：没有交付件时留在 /output 给空态，不跳 /projects", async () => {
@@ -244,4 +190,32 @@ test("DeliverableHome：取项目失败留在 /output 显示错误与重试；40
   stub.project = fail(404);
   const c2 = await renderHome();
   expect(c2.textContent).toContain("项目不存在或你不是成员");
+});
+
+// #1236（负责人 12-11 Q8 老页面一律下线）：旧地址转到新位置，保留 ?from= 等参数
+async function renderAt(path, routes) {
+  return render(<Routes>{routes}<Route path="*" element={<Where />} /></Routes>, path);
+}
+
+test("工作项 1236：旧交付件地址转到所属工序页工作台，带上 from=tasks", async () => {
+  const c = await renderAt("/project/BANK-A/deliverables/D5?from=tasks",
+    <Route path="/project/:code/deliverables/:dcode" element={<DeliverableRedirect />} />);
+  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n4-plan?d=D5&from=tasks");
+});
+
+test("工作项 1236：任务卡的 docs?d= 落错页时转到所属工序页；差距分析报告走报告页工作台页签", async () => {
+  const route = <Route path="/project/:code/docs" element={<StepRoute seg="docs" />} />;
+  let c = await renderAt("/project/BANK-A/docs?d=D3&from=tasks", route);
+  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n3-facts?d=D3&from=tasks");
+  act(() => root.unmount()); el.remove();
+  c = await renderAt("/project/BANK-A/docs?d=D4", route);
+  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n3-report?tab=wb");
+});
+
+test("工作项 1236：旧全屏对话地址回驾驶舱或我的任务（带 openAdvisor 打开右侧抽屉）", async () => {
+  let c = await renderAt("/chat/BANK-A", <Route path="/chat/:code" element={<ChatRedirect />} />);
+  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A");
+  act(() => root.unmount()); el.remove();
+  c = await renderAt("/advisor", <Route path="/advisor" element={<ChatRedirect />} />);
+  expect(c.querySelector('[data-testid="where"]').textContent).toBe("/my-tasks");
 });
