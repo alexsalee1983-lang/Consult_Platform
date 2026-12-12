@@ -226,7 +226,7 @@ def test_my_tasks_one_summary_card_and_api_permissions():
         u = db.scalar(select(User).where(User.username == admin[0]))
         cards = [t for t in mt.collect_items(db, u) if t.kind == "link_pool"]
         assert len(cards) == 1 and "待挂载池" in cards[0].title     # 只一张汇总卡，不逐条推
-        assert "{" not in cards[0].link and cards[0].link == "/kb/gaps?kind=pool"   # 六期 #1134 D21：汇总卡跳池列表页，不是字面占位符
+        assert "{" not in cards[0].link and cards[0].link == "/kb/card/low"   # #1234 K2 ②：汇总卡直达确认低置信标签卡，不是字面占位符
     c = logged_in_client(app, admin)
     try:
         r = c.get("/api/kb/health/link-pool")
@@ -377,3 +377,10 @@ def test_expire_name_registered():
     from app.core.audit_names import NAMES
 
     assert link_pool.EXPIRE_ACTION in NAMES
+
+
+def test_pool_summary_card_opens_low_confidence_card():
+    """K2 ②：待挂载池汇总卡（确认低置信标签）直达 /kb/card/low 卡内逐条挂，不再落缺口页。"""
+    assert link_pool.LOW_LINK == "/kb/card/low"
+    import inspect
+    assert "link=link_pool.LOW_LINK" in inspect.getsource(mt)

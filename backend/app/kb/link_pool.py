@@ -54,6 +54,7 @@ LINK_ACTION = "kb.pool_link"          # #911：知识管理员 / 知识专家在
 ENTRY_LIMIT = 50
 DECISIONS = {"accept": "认可", "dismiss": "不采纳"}
 LINK = "/kb/card/pool?ref={ref}"             # 六期 A156：单卡处理页
+LOW_LINK = "/kb/card/low"                   # #1234 K2 ②：汇总卡（确认低置信标签）卡内逐条挂
 CHECK_LINK = "/kb/card/pool-check?ref={ref}"  # #1264：本体变更待核对单卡页（ref = 检查点编号）
 _RANK = {"中": 0, "低": 1}
 

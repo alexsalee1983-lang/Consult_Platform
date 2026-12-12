@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import { EmptyState } from "./kit.jsx";
+import PoolEntry from "./PoolEntry.jsx";
 import { Group } from "./SourceConfirm.jsx";
 import { ReviewActions, SampleActions } from "../pages/KbReview.jsx";
 
@@ -220,6 +221,29 @@ export function SettingView({ can, onAllDone }) {
           {err && <div className="err" role="alert">{err}</div>}
         </div>
       )}
+    </section>
+  );
+}
+
+// 确认低置信标签（待挂载池汇总卡，#1234 K2 ②）：规则挂不上、Agent 只给中低置信候选的条目，逐条选控制项挂上，池空即收卡。
+// 知识管理员看全部，知识专家只看本专业（后端按专长过滤）；挂上按人工写的算，换版重挂不动。
+export function LowView({ onAllDone }) {
+  const { data, error, run } = useLoad(api.kbLinkPool);
+  const [linked, setLinked] = useState(0);
+  const done = () => { setLinked((n) => n + 1); run(); };
+  useEffect(() => { if (linked && data && !data.entries.length) onAllDone(); }, [linked, data, onAllDone]);
+  if (error) return <Fail error={error} onRetry={run} />;
+  if (data === null) return <Loading />;
+  if (!data.entries.length) return <EmptyState title="这张卡已处理或已不在待办里">待挂载池里没有等你确认的条目。</EmptyState>;
+  return (
+    <section className="pnl pad g8" aria-label="确认低置信标签">
+      <div className="sub">待挂载 {data.pool.count} 条{data.pool.oldest ? ` · 最早 ${data.pool.oldest.slice(5, 10)} 进池` : ""}；Agent 只给了中低置信候选，选一个控制项挂上，挂上即出池。</div>
+      <div className="tbl-wrap">
+        <table className="tbl" aria-label="待挂载池">
+          <thead><tr><th>产品</th><th>条目</th><th>挂到控制项</th><th /></tr></thead>
+          <tbody>{data.entries.map((e) => <PoolEntry key={e.version_id} e={e} onDone={done} />)}</tbody>
+        </table>
+      </div>
     </section>
   );
 }
