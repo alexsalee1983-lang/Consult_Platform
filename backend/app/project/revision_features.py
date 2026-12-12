@@ -26,16 +26,23 @@ from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
-import yaml
-
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.core.yamlx import yaml_load
+
 from ..core.audit import digest
 from ..kb.controls import FORBIDDEN
+from ..models import (
+    Deliverable,
+    KbPracticeDecision,
+    KbUpload,
+    KbVersion,
+    Project,
+    RevisionFeature,
+)
 from ..products import config
 from ..services import guard
-from ..models import Deliverable, KbPracticeDecision, KbUpload, KbVersion, Project, RevisionFeature
 from . import review_issues
 from .revision_mining import Change, enabled
 
@@ -132,7 +139,7 @@ def load_rules(product: str, base: Path | None = None) -> list[dict]:
     f = (base or config.catalog_dir()) / "products" / RULES_DIR / f"{product.lower()}.yaml"
     if not f.is_file():
         return []
-    return list((yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("rules") or [])
+    return list((yaml_load(f.read_text(encoding="utf-8")) or {}).get("rules") or [])
 
 
 def validate_rules(base: Path | None = None) -> list[str]:

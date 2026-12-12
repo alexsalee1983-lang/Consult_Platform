@@ -48,3 +48,11 @@ test("加载态只在 common.jsx 的 Loading 里写", () => {
     .map((l, i) => [i + 1, l]).filter(([, l]) => /加载中…/.test(l) && !/^\s*\/\//.test(l)).map(([n]) => `${f}:${n}`));
   assert.deepEqual(bad, []);
 });
+
+// #1192 知识中心走查：知识中心各页（pages/Kb*.jsx）的列表空态统一用 kit 的 EmptyState，不再手写 <div className="sub">没有…</div>；说明句不是空态的，正文前加 {/* …非空态 */} 注释豁免
+test("知识中心页的列表空态用 EmptyState", () => {
+  const bad = SRC.filter(([f]) => /(^|[\\/])pages[\\/]Kb[^\\/]*\.jsx$/.test(f)).flatMap(([f, s]) => s.split("\n")
+    .map((l, i) => [i + 1, l]).filter(([, l]) => /(\?|:|return|&&)\s*<div className="sub">[^<{]*(没有|暂无)/.test(l))
+    .map(([n]) => `${f}:${n}`));
+  assert.deepEqual(bad, []);
+});

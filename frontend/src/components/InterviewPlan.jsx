@@ -9,8 +9,10 @@ import { EmptyState } from "./kit.jsx";
 // 登记确认后回填主计划；访谈计划与提纲（一角色一卡）可下载 Word。
 const STEPS = ["自动排", "拖动调整", "保存", "发客户接口人确认", "登记确认 · 回填主计划"];
 
-export default function InterviewPlan({ code }) {
-  const [tab, setTab] = useState("schedule");
+// view="schedule" | "outline"：六期 #1179 访谈准备页按页签只显示一面，不再套一层页签
+export default function InterviewPlan({ code, view }) {
+  const [own, setTab] = useState("schedule");
+  const tab = view || own;
   const [inputs, setInputs] = useState(null);
   const [win, setWin] = useState({ start: "", end: "" });
   const [saved, setSaved] = useState(null);
@@ -82,13 +84,15 @@ export default function InterviewPlan({ code }) {
   return (
     <section className="pnl pad g8" aria-label="访谈">
       <div className="sb">
-        <h2 className="h2">访谈</h2>
+        <h2 className="h2">{view === "outline" ? `访谈提纲${outline?.counts?.roles ? `（${outline.counts.roles} 个角色）` : ""}` : view === "schedule" ? "访谈日程（发客户）" : "访谈"}</h2>
         {saved && <span className={`chip ${st === "confirmed" ? "c-g" : st === "sent" ? "c-c" : ""}`}>{saved.status_name}</span>}
       </div>
-      <div className="tabs">
-        <button className={tab === "schedule" ? "on" : ""} onClick={() => setTab("schedule")}>日程</button>
-        <button className={tab === "outline" ? "on" : ""} onClick={() => setTab("outline")}>提纲 {outline?.counts?.roles ?? ""}</button>
-      </div>
+      {!view && (
+        <div className="tabs">
+          <button className={tab === "schedule" ? "on" : ""} onClick={() => setTab("schedule")}>日程</button>
+          <button className={tab === "outline" ? "on" : ""} onClick={() => setTab("outline")}>提纲 {outline?.counts?.roles ?? ""}</button>
+        </div>
+      )}
       {msg.err && <div className="err sub">{msg.err}</div>}
       {msg.ok && <div className="sub ok-msg">{msg.ok}</div>}
 
@@ -162,7 +166,7 @@ export default function InterviewPlan({ code }) {
                 <span className="sub">{c.manager ? "管理" : "执行"} · {c.minutes} 分钟{c.derived_from ? ` · 按“${c.derived_from}”派生` : ""}</span>
               </div>
               <div className="sub">{c.purpose}</div>
-              {[["main", "主问题"], ["followup", "快速确认"], ["observe", "补问"], ["deep_dive", "深挖"]].map(([k, n]) => (c[k] || []).length > 0 && (
+              {[["main", "主问题"], ["followup", "快速确认"], ["observe", "现场要看"], ["deep_dive", "深挖"]].map(([k, n]) => (c[k] || []).length > 0 && (
                 <div key={k}>
                   <span className="cap">{n}</span>
                   <ul className="lst">{c[k].map((q) => <li key={q.qid}><span className="mono">{q.qid}</span> {q.text}{q.key_control ? " ★" : ""}</li>)}</ul>

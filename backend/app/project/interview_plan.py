@@ -19,9 +19,10 @@ import re
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
-import yaml
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
+
+from app.core.yamlx import yaml_load
 
 from ..agents.knowledge import product_code
 from ..core import audit
@@ -45,7 +46,7 @@ def _persona_rows(project: Project) -> list[dict]:
     path = catalog_dir() / "products" / f"{code.lower()}.yaml"
     if not code or not path.is_file():
         return []
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    data = yaml_load(Path(path).read_text(encoding="utf-8")) or {}
     raw = (data.get("inputs") or {}).get("personas") if isinstance(data, dict) else None
     return [{"role": str(p["role"]).strip(), "focus": [str(f) for f in p.get("focus") or []],
              "minutes": int(p.get("minutes") or DEFAULT_MINUTES)}
@@ -69,7 +70,7 @@ def _texts(items: list[dict]) -> list[dict]:
 
 
 def outline(db, project: Project, extra_roles: list[str] | None = None) -> dict:
-    from . import agenda             # 延迟导入：agenda 依赖 survey，测试里可单独用本模块的纯函数
+    from . import agenda  # 延迟导入：agenda 依赖 survey，测试里可单独用本模块的纯函数
     plan = agenda.build(db, project)
     rows = {p["role"]: p for p in _persona_rows(project)}
     by_role = {r["role"]: r for r in plan["roles"]}

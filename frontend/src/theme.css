@@ -428,25 +428,16 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .hbar i { display: block; height: 100%; }
 @media (max-width: 1200px) { .hm-wrap { grid-template-columns: minmax(0, 1fr); } }
 
-/* 六期项目首页（示意 design/screens/35 ①）：工序条 + 两栏 */
-.proc { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 6px; }
-.proc .seg { display: block; background: var(--s1); border: 1px solid var(--ln); border-radius: var(--r-1); padding: 8px 10px; color: var(--tx3); text-decoration: none; }
-.proc .seg[data-state="ok"] { color: var(--ok); }
-.proc .seg[data-state="ok"] b::before { content: "✓ "; }
-.proc .seg[data-state="cur"] { color: var(--cyan); border-color: var(--cyan); background: var(--cyan-d); }
-.proc .seg b { font-size: var(--fs-5); }
-.proc .pds { display: flex; gap: 4px; margin-top: 6px; min-height: 6px; }
-.proc .pd { width: 22px; height: 6px; border-radius: var(--r-1); background: var(--s3); }
-.proc .pd[data-st="ok"] { background: var(--ok); }
-.proc .pd[data-st="cur"] { background: var(--amber); }
-.proc .pd[data-st="blk"] { background: var(--crim); }
-.home { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
-.home-side { display: grid; gap: 10px; }
-.lst.big { gap: 8px; }
-.lst.big > li.todo { background: var(--s1); border: 1px solid var(--ln); border-left: 3px solid var(--amber); border-radius: var(--r-1); padding: 12px 14px; align-items: center; }
-.lst.big > li.todo b { font-size: var(--fs-4); }
-.home .more { margin-top: 10px; }
-@media (max-width: 1100px) { .home { grid-template-columns: 1fr; } }
+/* issue 1223 驾驶舱（54-v4 P.home）：会议轴、两栏块、健康雷达 + 维度行 */
+.ck-todo { text-decoration: none; color: var(--tx); gap: 12px; }
+.tl6 { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 6px; }
+.tl6 > a { display: block; padding: 8px 10px; border: 1px solid var(--ln); border-top: 3px solid var(--ln2); border-radius: var(--r-1); background: var(--s1); color: var(--tx); text-decoration: none; }
+.tl6 > a.on { background: var(--s3); }
+.ck2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.ck-hl { display: grid; grid-template-columns: 240px 1fr; gap: 14px; align-items: center; }
+.ck-dl { margin-right: 10px; white-space: nowrap; }
+.tnode .nd .w { margin-left: auto; color: var(--tx3); font-size: var(--fs-6); }   /* 项目栏节点后的会议日期 */
+@media (max-width: 1100px) { .ck2, .ck-hl { grid-template-columns: 1fr; } }
 
 /* ---- 六期 A126：浅色纸面 / 投屏（交付件预览、PPT 汇报当前页、打印）；暗色主界面不变 ---- */
 .paper { background: var(--paper); color: var(--paper-tx); border-radius: var(--r-1); padding: 40px 48px; color-scheme: light; }
@@ -482,12 +473,15 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .wrap { flex-wrap: wrap; }
 .mw0 { min-width: 0; }
 .f1 { flex: 1; }
+.jcc { justify-content: center; } .ais { align-items: stretch; } .tx-amber { color: var(--amber); } .tx-ok { color: var(--ok); }
 .pre { white-space: pre-wrap; }
 .g4 { gap: 4px; } .g6 { gap: 6px; } .g8 { gap: 8px; } .g10 { gap: 10px; } .g12 { gap: 12px; } .g14 { gap: 14px; }
 .mt6 { margin-top: 6px; } .mt8 { margin-top: 8px; } .mt10 { margin-top: 10px; } .mt12 { margin-top: 12px; } .mb8 { margin-bottom: 8px; } .mb12 { margin-bottom: 12px; } .ml6 { margin-left: 6px; }
+.lnkb { display: inline-flex; align-items: center; text-decoration: none; }   /* 链接做成按钮（从内联样式沉淀） */
 .w100 { width: 100%; } .prew { white-space: pre-wrap; margin: 0; }
 .fs1 { font-size: var(--fs-1); } .fs2 { font-size: var(--fs-2); } .fs3 { font-size: var(--fs-3); }
 .fs4 { font-size: var(--fs-4); } .fs5 { font-size: var(--fs-5); } .fs6 { font-size: var(--fs-6); }
+.mbar { display: flex; height: 6px; } .lh19 { line-height: 1.9; }   /* issue 1231：会议进度条、主持提示行距 */
 .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot-sq { display: inline-block; width: 10px; height: 10px; border-radius: var(--r-1); flex: none; }   /* 六期 B48①：本章知识格子小方块 */
 .toc-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; }   /* 六期 B48①：目录每章知识小点 */

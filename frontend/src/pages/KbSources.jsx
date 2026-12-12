@@ -223,7 +223,7 @@ function ReturnsPanel({ admin }) {
     <section className="pnl pad g8" aria-label="最近采集批次">
       <div className="sb"><h2 className="h2">最近采集批次</h2><span className="sub">资料仓同步时自动核对入库</span></div>
       {admin && <CollectActions onImported={load} />}
-      {!rows ? <Loading error={err} /> : rows.length === 0 ? <div className="sub">还没有采集回传批次</div> : (
+      {!rows ? <Loading error={err} /> : rows.length === 0 ? <EmptyState title="还没有采集回传批次">资料仓同步后回传批次会自动出现在这里。</EmptyState> : (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>回传时间</th><th>批次</th><th>文件</th><th>补上缺口</th><th>核对结果</th></tr></thead>

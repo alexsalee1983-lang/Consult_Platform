@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
+import { notifyTodos } from "../cockpit/view.js";
 import { can } from "../allowed.js";
 import { precheckPending, precheckText, tradeoffText } from "../kbWritable.js";
-import { LoadFail } from "./common.jsx";
+import { LoadFail, Loading } from "./common.jsx";
 import { EmptyState } from "./kit.jsx";
 
 const CH_CLS = { writable: "c-g", weak: "c-a", blocked: "c-r" };
@@ -24,7 +25,7 @@ export default function KbPrecheck({ code }) {
   const run = (fn, fail) => { setMsg(""); fn().catch((e) => setMsg(e.message || fail)); };
 
   if (failed) return <LoadFail what="知识预检" onRetry={load} />;
-  if (!pre) return <div className="sub" role="status">读取知识预检…</div>;
+  if (!pre) return <Loading what="知识预检" />;
   if (!pre.defined) {
     return <EmptyState title="本产品还没有定义章节知识需求">预检按 产品 × 行业 × 地区 逐章检查；需求未定义时不计缺口，不拦立项。</EmptyState>;
   }
@@ -35,7 +36,9 @@ export default function KbPrecheck({ code }) {
       <section className="pnl pad mb12" aria-label="预检结论">
         <div className="sb">
           <h2 className="h2">预检结论</h2>
-          <span className="sub">{pre.product} × {pre.industry} × {pre.jurisdiction}</span>
+          <span className="sub">{pre.product} × {pre.industry} × {pre.jurisdiction}
+            {/* K3（#1228，口径 K048）：立项当日的知识快照号，事后按它查当时的可写状态 */}
+            <span aria-label="立项快照"> · 立项快照 <span className="mono">{pre.snapshot?.label || "无（立项当日还没有每日快照）"}</span></span></span>
         </div>
         <div className="kpis">
           <div className="pnl pad"><span className="cap">可写率</span><span className="kpi-v">{pre.writable_rate == null ? "—" : `${pre.writable_rate}%`}</span></div>
@@ -64,7 +67,7 @@ export default function KbPrecheck({ code }) {
             <div className="row mt8">
               {can(d, "decide") ? pre.tradeoff.options.map((o) => (
                 <button key={o.key} type="button" className="btn sm" title={o.hint}
-                  onClick={() => run(() => api.kbTradeoffDecide(code, o.key).then(load), "决定失败")}>{o.label}</button>
+                  onClick={() => run(() => api.kbTradeoffDecide(code, o.key).then(() => { notifyTodos(); return load(); }), "决定失败")}>{o.label}</button>
               )) : <span className="sub">由业务负责人决定，已抄送项目经理</span>}
             </div>
           )}

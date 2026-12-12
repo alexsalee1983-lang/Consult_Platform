@@ -71,7 +71,18 @@ def test_register_validation_and_membership(manager, outsider):
     assert _register(manager, category="bogus").status_code == 422
     assert _register(manager, ref_kind="bogus").status_code == 422
     assert _register(outsider).status_code == 404          # 非 BANK-A 成员：项目不存在
-    assert _register(outsider, project="", ref_kind="kb_item", ref_id="KB-0001").status_code == 201
+    assert _register(outsider, project="", ref_kind="run", ref_id="1").status_code == 201
+
+
+def test_register_checks_ref_belongs_to_project(manager, outsider):
+    """六期 #1218（白盒 W-07）：挂交付件须是该项目的交付件，挂知识条目须真实存在，否则一律 404，
+    免得借登记探测别的项目的交付件、或挂空引用制造假事件。"""
+    assert _register(manager, ref_id="D9").status_code == 404           # BANK-A 没有 D9
+    assert _register(manager, project="", ref_id="D7").status_code == 404  # 挂交付件必须给项目
+    assert _register(outsider, project="MFG-C", ref_id="D-A143").status_code == 404
+    assert _register(manager, project="", ref_kind="kb_item", ref_id="KB-NOPE-0001").status_code == 404
+    with SessionLocal() as db:
+        assert not db.scalars(select(QualityIncident).where(QualityIncident.ref_id.in_(["D9", "KB-NOPE-0001"]))).all()
 
 
 def test_grade_contain_and_close_flow(manager, lead):

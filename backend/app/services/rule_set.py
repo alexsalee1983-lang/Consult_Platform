@@ -20,6 +20,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.yamlx import yaml_load
+
 from ..core.db import utcnow
 from ..models.runtime_config import RuntimeConfigItem, RuntimeConfigVersion
 
@@ -82,14 +84,12 @@ def _base_number(raw: Mapping[str, Any]) -> int:
 
 
 def _file_raw() -> dict[str, Any]:
-    import yaml
 
     from ..kb.reconcile import RULES_FILE
     from ..products.config import catalog_dir
-
     from ..project.retention import DEFAULT_MONTHS
 
-    raw = yaml.safe_load((catalog_dir() / RULES_FILE).read_text(encoding="utf-8")) or {}
+    raw = yaml_load((catalog_dir() / RULES_FILE).read_text(encoding="utf-8")) or {}
     if _get(raw, RETENTION_KEY) is None:
         _set(raw, RETENTION_KEY, DEFAULT_MONTHS)
     return raw
@@ -336,8 +336,8 @@ def view(db: Session) -> dict:
 
 
 def pending_cards(db: Session) -> list[dict]:
-    """负责人审批卡：所有待审批的规则改动和运行层敏感项改动（须二次确认的），先来的在前。"""
-    from . import eval_gate
+    """负责人审批卡：所有待审批的规则改动、运行层敏感项改动（须二次确认的）、角色授予与本体升版，先来的在前。"""
+    from . import eval_gate, owner_gate
 
     versions = list(db.scalars(select(RuntimeConfigVersion).where(RuntimeConfigVersion.status == PENDING,
                                                                   RuntimeConfigVersion.needs_confirm.is_(True))
@@ -346,6 +346,10 @@ def pending_cards(db: Session) -> list[dict]:
     out = []
     for v in versions:
         rows = its.get(v.id, [])
+        if rows and rows[0].key.startswith(owner_gate.PREFIXES):          # #1238：角色授予、本体升版
+            out.append({"id": v.id, **owner_gate.card(db, v), "reason": v.reason, "requested_by": v.requested_by,
+                        "created_at": v.created_at, "eval_gate": ""})
+            continue
         rule = any(i.key.startswith(PREFIX) for i in rows)
         items = []
         for i in rows:
@@ -364,12 +368,17 @@ def pending_cards(db: Session) -> list[dict]:
 
 
 def decide(db: Session, actor: str, version_id: int, approve: bool) -> RuntimeConfigVersion:
-    """负责人审批（批准生效 / 驳回）；规则改动和运行层敏感项同一入口。"""
-    from . import runtime_config
+    """负责人审批（批准生效 / 驳回）；规则改动、运行层敏感项、角色授予、本体升版同一入口。"""
+    from . import owner_gate, runtime_config
 
     v = db.get(RuntimeConfigVersion, version_id)
     if v is None or not v.needs_confirm:
         raise RuleError(404, "审批卡不存在")
+    if owner_gate.kind_of(db, version_id):
+        try:
+            return owner_gate.decide(db, actor, version_id, approve)
+        except owner_gate.GateError as e:
+            raise RuleError(e.status, e.message) from None
     if not is_rule_version(db, version_id):
         try:
             return runtime_config.decide(db, actor, version_id, approve)

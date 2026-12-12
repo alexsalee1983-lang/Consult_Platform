@@ -24,6 +24,8 @@ from typing import Any
 
 import yaml
 
+from app.core.yamlx import yaml_load
+
 from ..core.config import get_settings
 from ..kb import meta
 from ..services import guard
@@ -316,7 +318,7 @@ def _items_file(p: _P, base: Path, fname: str) -> tuple[str, ...]:
 
 def _read_yaml(path: Path, out: list[str]) -> dict | None:
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = yaml_load(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
         out.append(f"{path.name}：读不出来（{type(e).__name__}）")
         return None

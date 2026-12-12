@@ -3,8 +3,8 @@
 - GET  /api/projects/{code}/kb-feedback：某处引用（章节版本或 Agent 回复）里能标的知识、本人的选择，
   以及每条知识的标题、版本、依据和权威等级（四期 A17，不含正文）；
 - POST /api/projects/{code}/kb-feedback：标“有用 / 过时 / 不对”（可附一句话）；
-- GET  /api/kb-usage：每条知识的引用次数、采纳率和三键计数（与 B4 引用计数一样只给知识专家、知识管理员；
-  只有编号、标题和计数，不含项目、正文和附言）。
+- 原 GET /api/kb-usage（使用统计看板）已由知识全景（/api/kb/panorama，六期 A141）取代，#1205 下线；
+  统计口径仍在 feedback.stats，知识全景与评级升级在用。
 项目内接口只给项目成员（非成员 404）；对话回复只给对话发起人。
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
-from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, project_for_member, require_any, require_business
+from ..core.permissions import project_for_member, require_business
 from ..kb import feedback as svc
 from ..models import Project, User
 from ..project import deliverables as dl
@@ -84,7 +84,3 @@ def post_feedback(code: str, body: FeedbackIn, db: Session = Depends(get_db), us
         raise HTTPException(e.status, str(e)) from None
     return {**_out(db, user, t), "recheck_marked": marked}
 
-
-@router.get("/kb-usage", dependencies=[Depends(require_any(KNOWLEDGE_EXPERT, KNOWLEDGE_ADMIN))])
-def kb_usage(days: int = Query(default=svc.STATS_DAYS, ge=1, le=365), db: Session = Depends(get_db)):
-    return svc.stats(db, days)

@@ -2,7 +2,7 @@
 
 GET /api/projects/{code}/plan/workpage                       D5 + D7 一个工作页：章节知识可写点、只放待你处理、路线图概要
 GET /api/projects/{code}/plan/sections/{dcode}/{seq}/writable 起草前再取一次该章可写状态（现算；勉强只出骨架）
-GET /api/projects/{code}/plan/roadmap                        路线图出图数据（短 / 中 / 长期甘特、四要素校验、追溯 D4 发现）
+（#1204 下线 GET plan/roadmap：路线图出图数据已随 GET plan 工作页的 roadmap 字段给出）
 GET /api/projects/{code}/plan/export.docx                    D5 + D7 合成一份 Word
 GET /api/projects/{code}/plan/review.pptx                    评审 PPT（复用中期汇报抽页版式）
 ⑰ 方案评审回流（六期 A117，借 A103 会议表 kind review；规则见 app/project/plan_review.py）：
@@ -58,10 +58,6 @@ def writable(code: str, dcode: str, seq: int, db: Session = Depends(get_db),
         _raise(e)
 
 
-@router.get("/{code}/plan/roadmap")
-def roadmap(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    return svc.roadmap(db, project_for_member(db, code, user))
-
 
 @router.get("/{code}/plan/export.docx")
 def export_docx(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> Response:
@@ -107,7 +103,7 @@ def review_current(code: str, db: Session = Depends(get_db), user: User = Depend
     m = review.current(db, p)
     return {"meeting": review.meeting_out(db, p, m) if m is not None else None,
             "table": {"head": review.TABLE_HEAD, "rows": review.table_rows(db, p, m)},
-            "gate": review.gate(db, p),
+            "gate": review.gate(db, p), "targets": review.targets(db, p),
             "can_confirm": m is not None and m.status == "open" and review.confirm_blocked(db, p, user) is None}
 
 
@@ -125,7 +121,8 @@ def review_opinion(code: str, body: OpinionIn, db: Session = Depends(get_db),
                    user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
     try:
-        return review.item_out(review.add_opinion(db, user, p, body.text, body.target), p.tier == "strict")
+        item = review.add_opinion(db, user, p, body.text, body.target)
+        return review.item_out(item, p.tier == "strict", review.measure_titles(db, p))
     except review.ReviewError as e:
         _review(e)
 
@@ -136,7 +133,7 @@ def review_mark(code: str, iid: int, body: MarkIn, db: Session = Depends(get_db)
     p = project_for_member(db, code, user)
     try:
         item = review.mark(db, user, p, iid, body.result, body.value, body.start_month, body.months)
-        return review.item_out(item, p.tier == "strict")
+        return review.item_out(item, p.tier == "strict", review.measure_titles(db, p))
     except review.ReviewError as e:
         _review(e)
 

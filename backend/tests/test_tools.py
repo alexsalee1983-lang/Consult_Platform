@@ -4,6 +4,7 @@ EXPECTED 是《架构设计》第五节授权表的独立抄写（不从迁移�
 调整授权时：新迁移 + 改这里 + PR 里写明依据。
 """
 import json
+import uuid
 
 import pytest
 from sqlalchemy import delete, select
@@ -11,7 +12,7 @@ from sqlalchemy import delete, select
 from app.agents import roster, tools
 from app.core.db import SessionLocal
 from app.main import app
-from app.models import Agent, AgentToolGrant, AuditLog, Conversation, Project, Tool, User
+from app.models import Agent, AgentToolGrant, AuditLog, Conversation, KbVersion, Project, Tool, User
 
 from .conftest import create_user, logged_in_client
 
@@ -85,7 +86,11 @@ def test_grant_matrix(member, agent):
     for tool, allowed in zip(ALL_TOOLS, flags):
         project, args = MATRIX_CALLS.get(tool, ("BANK-A", None))
         args = args(member, agent) if callable(args) else args
-        if allowed:
+        if allowed and tool == "kb.stage_write":   # G3：授权放行后由业务规则拦顾问（非知识用户 403，但不是 ToolDenied）
+            with pytest.raises(tools.ToolError) as e:
+                _invoke(member, agent, tool, project, {"entry": STAGE_ENTRY.format(key="st-matrix", src="public")})
+            assert not isinstance(e.value, tools.ToolDenied), f"{agent} 应能用 {tool}"
+        elif allowed:
             assert isinstance(_invoke(member, agent, tool, project, args), dict), f"{agent} 应能用 {tool}"
         else:
             with pytest.raises(tools.ToolDenied):
@@ -182,9 +187,41 @@ def test_deid_check_tool(member):
         _invoke(member, "sanitizer", "deid.check", project=None, args={"text": "x"})
 
 
+STAGE_ENTRY = ("---\nkey: {key}\ntitle: 示范暂存条目\nlayer: L2\ndomain: OPS\nproduct: SOC\ndoc_type: MTD\n"
+               "stage: 设计\ncapabilities: [运营]\nsource_type: {src}\nsource_detail: 公开资料：示范\n---\n\n"
+               "告警分级按影响范围分三级。\n")
+
+
+def test_stage_write_writes_draft_only(member):
+    """G3（#1239）：kb.stage_write 只写知识暂存区（草稿，不提交、不发布）；只收公开资料；调用人须是知识用户；
+    交付侧 Agent 即使被篡改授权也写不了（test_hard_rule_beats_tampered_grant）。"""
+    with pytest.raises(tools.ToolError) as e:                       # 顾问不是知识用户：不能代 Agent 写知识区
+        _invoke(member, "kb-builder", "kb.stage_write", project=None,
+                args={"entry": STAGE_ENTRY.format(key=f"st-{uuid.uuid4().hex[:8]}", src="public")})
+    assert e.value.status == 403
+    name, *_ = create_user(("knowledge_expert",))
+    with SessionLocal() as db:
+        expert = db.scalar(select(User).where(User.username == name))
+    key = f"st-{uuid.uuid4().hex[:8]}"
+    r = _invoke(expert, "kb-builder", "kb.stage_write", project=None,
+                args={"entry": STAGE_ENTRY.format(key=key, src="public")})
+    assert r["staged"] is True and r["action"] == "created" and r["status"] == "draft" and "placeholder" not in r
+    with SessionLocal() as db:
+        v = db.get(KbVersion, r["version_id"])
+        assert v.status == "draft" and v.created_by == name and v.batch_key.startswith("A-kb-builder-")
+    again = _invoke(expert, "kb-builder", "kb.stage_write", project=None,
+                    args={"entry": STAGE_ENTRY.format(key=key, src="public")})
+    assert again["staged"] is False and again["action"] == "skipped"         # 已有草稿：不覆盖
+    for bad, status in (({"entry": STAGE_ENTRY.format(key=f"st-{uuid.uuid4().hex[:8]}", src="expert")}, 422),
+                        ({"entry": "没有元数据头"}, 422), ({}, 422),
+                        ({"entry": STAGE_ENTRY.format(key=f"st-{uuid.uuid4().hex[:8]}", src="public")
+                          + "管理口令 Abc@12345"}, 422)):
+        with pytest.raises(tools.ToolError) as e:
+            _invoke(expert, "kb-builder", "kb.stage_write", project=None, args=bad)
+        assert e.value.status == status
+
+
 def test_placeholders_say_so(member):
-    r = _invoke(member, "kb-builder", "kb.stage_write", project=None)
-    assert r["placeholder"] is True and r["staged"] is False
     r = _invoke(member, "report-writer", "doc.generate")                    # 已是真实实现：不带参数返回交付件清单
     assert "placeholder" not in r and [d["deliverable"] for d in r["deliverables"]][:2] == ["D1", "D2"]
 

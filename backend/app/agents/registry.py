@@ -15,7 +15,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import yaml
+from app.core.yamlx import yaml_load
 
 from ..core.config import get_settings
 
@@ -69,7 +69,7 @@ def _split_frontmatter(text: str) -> tuple[dict, str]:
     if text.startswith("---"):
         end = text.find("\n---", 3)
         if end != -1:
-            meta = yaml.safe_load(text[3:end]) or {}
+            meta = yaml_load(text[3:end]) or {}
             return (meta if isinstance(meta, dict) else {}), text[end + 4:].lstrip("\n")
     return {}, text
 

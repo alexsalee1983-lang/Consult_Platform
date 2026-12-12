@@ -42,6 +42,8 @@ from datetime import date
 
 import yaml
 
+from app.core.yamlx import yaml_load
+
 from . import mapping, meta
 from .items import ItemMeta, VersionContent
 
@@ -76,7 +78,7 @@ def parse_entry(text: str) -> Entry:
     if not m:
         raise EntryError("文件开头缺少 --- 包起来的元数据头")
     try:
-        head = yaml.safe_load(m.group(1)) or {}
+        head = yaml_load(m.group(1)) or {}
     except yaml.YAMLError as e:
         raise EntryError(f"元数据头不是合法的 YAML：{str(e)[:100]}") from e
     if not isinstance(head, dict):

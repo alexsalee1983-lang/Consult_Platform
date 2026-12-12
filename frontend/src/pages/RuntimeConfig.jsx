@@ -5,6 +5,7 @@ import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { STATUS, STATUS_CLS, REASON_MAX, buildChanges, validateChange, rollbackTargets, versionTitle,
   valueText } from "../runtimeConfig.js";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
+import { AgentGrants, EvalGate } from "./AdminRegistry.jsx";
 
 // 运行层配置编辑（系统管理员；#969 AD20 主显中文名，键名放悬停）：改值须填理由；切模型、开自动发布等敏感项进待审批，生成负责人审批卡（六期 C2，设置 · 规则与阈值），咨询业务负责人批准后生效，旧值在批准前保持。
 function ValueInput({ item, draft, onChange }) {
@@ -188,6 +189,9 @@ export default function RuntimeConfig() {
           </div>
         )}
       </section>
+      {/* #1205：回归评测门（五期 F7）与 Agent × 工具授权矩阵，只读 */}
+      <EvalGate />
+      <AgentGrants />
     </>
   );
 }

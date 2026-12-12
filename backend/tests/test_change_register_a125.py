@@ -122,3 +122,11 @@ def test_legacy_confirm_sets_verdict():
     o = _reg(member, code, request="D6 加一份值班手册", kind="deliverable", days=1, commercial=False).json()
     b = _decide(pm, code, o["id"], "confirm").json()
     assert b["status"] == "effective" and b["verdict"] == "adjust" and b["customization_id"]
+
+
+def test_issue_1229_summary_gives_contract_days_for_cumulative_chart():
+    """issue 1229：登记册“累计人日对照合同人日”图——summary 带合同（档位基准）人日，与驾驶舱“投入”灯同口径。"""
+    from app.project import quote
+    code, member, pm = _clients()
+    s = pm.get(f"/api/projects/{code}/change-orders").json()["summary"]
+    assert s["contract_days"] == quote.params()["base_days"]["standard"]

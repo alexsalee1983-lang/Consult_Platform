@@ -1,0 +1,188 @@
+// 六期 #1179（#924 前置①）：现场访谈 › 准备 = 访谈准备页（总成 5.3，示意 54 v4 `#n2-prep`），替换四期“输入”页。
+// 一个对象“这次现场怎么问、怎么看”：问卷对齐 → 提纲 → 观察清单 → 日程；离线包是导出动作。
+// 只复用已有接口，不加接口、不加迁移：
+// 问卷对齐 = 调研包发布状态（survey/d2/pack）+ 客户自评包（survey/selfeval；严格档为摘要卡导入，D09 #1169 保持在准备层）
+//            + 现场议程里需当场确认的题（survey/agenda：来源冲突、证据不足、开放题，按题去重合并到场次）；
+// 提纲 / 日程 = 访谈计划（A106 InterviewPlan，survey/interview-plan*）各一面；
+// 观察清单 = 各场提纲里“现场要看”的题按题去重（议程里现场核验类题，来源调研包）；
+// 导出离线包 = 访谈计划与提纲 Word（日程 + 各场提纲，含“现场要看”），导出即外发登记。
+// 原“输入”页的合同层在 立项 › 合同，资料层在 现场访谈 › 回收 › 资料（#1147），老页删除留给 #924。
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
+import { api } from "../api.js";
+import { LoadFail, Loading, ProjectLoading } from "../components/common.jsx";
+import InterviewPlan from "../components/InterviewPlan.jsx";
+import { EmptyState, PageHeader, RelLink, StatusChip } from "../components/kit.jsx";
+import SelfEval from "../components/SelfEval.jsx";
+import StrictCards from "../components/StrictCards.jsx";
+import { useProject } from "./ProjectPages.jsx";
+import { Tabs, useTab } from "./StepPages2.jsx";
+
+const base = (code) => `/project/${encodeURIComponent(code)}`;
+const KINDS = { conflict: ["部门矛盾", "warn"], insufficient: ["无证据", "danger"], open: ["开放题", "muted"] };
+
+function useLoad(fn) {
+  const [d, setD] = useState(null);
+  const [bad, setBad] = useState(false);
+  const load = useCallback(() => {
+    setBad(false);
+    Promise.resolve().then(fn).then(setD).catch(() => setBad(true));
+  }, [fn]);
+  useEffect(load, [load]);
+  return { d, bad, load };
+}
+
+// 议程各场的“议程”段里需当场确认的题，按题去重，合并放进哪场
+export function confirmFirst(agenda) {
+  const by = new Map();
+  for (const r of agenda?.roles || []) {
+    for (const q of r.agenda || []) {
+      if (!KINDS[q.reason]) continue;
+      const x = by.get(q.qid) || { ...q, at: [] };
+      if (!x.at.includes(r.role)) x.at.push(r.role);
+      by.set(q.qid, x);
+    }
+  }
+  return [...by.values()];
+}
+
+// 各场提纲里“现场要看”的题按题去重，记下哪几场看
+export function obsList(outline) {
+  const by = new Map();
+  for (const c of outline?.cards || []) {
+    for (const q of c.observe || []) {
+      const x = by.get(q.qid) || { ...q, at: [] };
+      if (!x.at.includes(c.role)) x.at.push(c.role);
+      by.set(q.qid, x);
+    }
+  }
+  return [...by.values()];
+}
+
+function SurveyAlign({ code, strict }) {
+  const agenda = useLoad(useCallback(() => api.surveyAgenda(code), [code]));
+  const packs = useLoad(useCallback(() => api.surveyPacks(code), [code]));
+  const [d2, setD2] = useState(null);
+  useEffect(() => { api.d2Pack(code).then(() => setD2({ ok: true })).catch((e) => setD2({ error: e.message })); }, [code]);
+  const rows = confirmFirst(agenda.d);
+  const manual = (agenda.d?.manual || []).length;
+  return (
+    <>
+      {d2?.error && (
+        <div className="note-amber" role="status">先发布调研包：{d2.error}。<Link to={`${base(code)}/deliverables/D2`}>去调研包</Link></div>
+      )}
+      {strict ? (
+        <>
+          <div className="pnl pad sub" role="note">严格档不发客户自评包：客户在现场去标识后按摘要卡提交，先登记书面同意再导入。</div>
+          <StrictCards code={code} />
+        </>
+      ) : packs.bad ? <LoadFail what="调研包与客户自评" onRetry={packs.load} />
+        : packs.d ? <SelfEval code={code} packs={packs.d} /> : <Loading inline />}
+      <section className="pnl pad mt8" aria-label="本场先确认">
+        <div className="sb">
+          <h2 className="h2">待确认（进“本场先确认”）{rows.length || ""}</h2>
+          {manual > 0 && <StatusChip tone="warn">转人工 {manual} 项</StatusChip>}
+        </div>
+        {agenda.bad ? <LoadFail what="现场议程" onRetry={agenda.load} /> : !agenda.d ? <Loading inline /> : rows.length ? (
+          <div className="tbl-wrap">
+            <table className="tbl" aria-label="本场先确认">
+              <thead><tr><th align="left">待确认</th><th align="left">放进哪场</th><th align="left">类型</th></tr></thead>
+              <tbody>
+                {rows.map((q) => (
+                  <tr key={q.qid}>
+                    <td><span className="mono">{q.qid}</span> {q.text}</td>
+                    <td>{q.at.join("、")}</td>
+                    <td><StatusChip tone={KINDS[q.reason][1]}>{KINDS[q.reason][0]}</StatusChip></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <EmptyState title="没有要当场确认的题">问卷回收与客户资料已能回答的，现场只快速确认。</EmptyState>}
+        <div className="sub mt8">矛盾、无证据、开放题由议程自动放进相关场次；已访谈仍定不了的转人工确认卡。</div>
+      </section>
+    </>
+  );
+}
+
+function ObsChecklist({ code, depth }) {
+  const outline = useLoad(useCallback(() => api.interviewOutline(code), [code]));
+  if (depth === "lite") return <EmptyState title="轻量档不做现场观察">本档只做访谈；需要现场观察时由项目经理调整档位。</EmptyState>;
+  if (outline.bad) return <LoadFail what="观察清单" onRetry={outline.load} />;
+  if (!outline.d) return <Loading inline />;
+  const rows = obsList(outline.d);
+  return (
+    <section className="pnl pad" aria-label="观察清单区">
+      <h2 className="h2">观察清单（{code} 定制）{rows.length || ""}</h2>
+      <div className="sub mb12">来自调研包里要现场核验的题，按场次挂好；随离线包导出现场填写，回来后在 回收 › 纪要与观察 录入。文字证据不拍屏、不记 IP 和拓扑。</div>
+      {rows.length ? (
+        <div className="tbl-wrap">
+          <table className="tbl" aria-label="观察清单">
+            <thead><tr><th align="left">编号</th><th align="left">观察项</th><th align="left">哪几场看</th></tr></thead>
+            <tbody>
+              {rows.map((q) => (
+                <tr key={q.qid}>
+                  <td className="mono">{q.qid}</td>
+                  <td>{q.text}{q.key_control && <> <StatusChip tone="warn">关键控制项</StatusChip></>}</td>
+                  <td>{q.at.join("、")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <EmptyState title="还没有观察项">调研包发布、提纲生成后，要现场核验的题自动列在这里。</EmptyState>}
+    </section>
+  );
+}
+
+// 现场访谈 › 准备：四页签 + 导出离线包
+export function PrepPage({ code }) {
+  const { p, error, load } = useProject(code);
+  const [tab, setTab] = useTab(["survey", "outline", "obsl", "sched"]);
+  const [msg, setMsg] = useState({});
+  const [busy, setBusy] = useState(false);
+  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
+  const strict = p.tier === "strict";
+  const b = base(p.code);
+  const pack = async () => {
+    setBusy(true);
+    setMsg({});
+    try {
+      const r = await api.interviewExport(p.code);
+      setMsg({ ok: `已导出 ${r?.name || "访谈计划与提纲"}（日程 + 各场提纲，含现场要看），外发已自动登记` });
+    } catch (e) {
+      setMsg({ err: e.message || "导出失败" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <PageHeader cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`访谈准备 · ${p.service}`}
+        desc="这次现场怎么问、怎么看：问卷对齐 → 提纲 → 观察清单 → 日程">
+        <button type="button" className="btn" disabled={busy} onClick={pack}>导出离线包</button>
+      </PageHeader>
+      {msg.ok && <div className="sub ok-msg" role="status">{msg.ok}</div>}
+      {msg.err && <div className="err sub" role="alert">{msg.err}</div>}
+      <Tabs label="访谈准备页签" tab={tab} onTab={setTab}
+        tabs={[["survey", "问卷对齐"], ["outline", "提纲"], ["obsl", "观察清单"], ["sched", "日程"]]} />
+      {tab === "survey" && <SurveyAlign code={p.code} strict={strict} />}
+      {tab === "outline" && <InterviewPlan code={p.code} view="outline" />}
+      {tab === "obsl" && <ObsChecklist code={p.code} depth={p.depth} />}
+      {tab === "sched" && (
+        <>
+          <InterviewPlan code={p.code} view="schedule" />
+          <div className="row mt8">
+            <RelLink to={`${b}/plan`}>交付管理 › 计划（拉长访谈周期、影响客户会议）</RelLink>
+            <RelLink to={`${b}/change`}>交付管理 › 变更（超出合同工期）</RelLink>
+          </div>
+        </>
+      )}
+      <div className="row mt8">
+        <RelLink to={`${b}/n2-run`}>现场访谈 › 现场</RelLink>
+        <RelLink to={`${b}/n2-back`}>现场访谈 › 回收（资料、纪要与观察）</RelLink>
+        <RelLink to={`${b}/p0-contract`}>立项 › 合同（要点卡与授权台账）</RelLink>
+      </div>
+    </>
+  );
+}

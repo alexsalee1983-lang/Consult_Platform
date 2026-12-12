@@ -83,7 +83,7 @@ chain:
 - key: design
   number: 5
   name: 方案设计
-  agent: solution-designer
+  agent: solution-policy-designer
   inputs: [run:gap, D3]
   output: ''
   query: '{product_name} 方案 目标 重点任务'
@@ -91,7 +91,7 @@ chain:
 - key: policy
   number: 6
   name: 配套文件起草
-  agent: policy-drafter
+  agent: solution-policy-designer
   inputs: [run:design, D3]
   output: D6
   query: '{product_name} 制度 规程 模板'

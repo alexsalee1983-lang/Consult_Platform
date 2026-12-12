@@ -15,19 +15,11 @@ const ORG_TYPES = [["central_soe", "央企"], ["local_soe", "地方国企"], ["p
 const BASIS_EARLY = [["award", "中标通知书"], ["letter", "委托函"], ["proposal", "建议书"], ["presales", "售前沟通纪要"],
   ["email", "客户确认范围的邮件"], ["contract", "合同"]];
 
-// 新建项目四步（六期 A100，示意 36 ①）；第 2～4 步在“输入”页合同要点卡里
-export const STEPS = ["上传合同", "核对合同要点", "定项目经理与成员", "创建"];
-export function Steps({ at }) {
-  return (
-    <ol className="row sub" aria-label="新建项目步骤" style={{ listStyle: "none", padding: 0, margin: 0, gap: 12, flexWrap: "wrap" }}>
-      {STEPS.map((s, i) => (
-        <li key={s} aria-current={i + 1 === at ? "step" : undefined}>
-          <span className={`chip ${i + 1 < at ? "c-g" : i + 1 === at ? "c-c" : "c-n"}`}>{i + 1 < at ? "✓" : i + 1}</span> {s}
-        </li>
-      ))}
-    </ol>
-  );
-}
+// 咨询档位卡（54-v4 M6.new）：只出标准 / 深度（负责人 12-11 #1228 Q2：轻量档不做）
+export const DEPTH_CARDS = {
+  standard: ["标准 · 建体系", "回答“差在哪、改成什么样、按什么顺序”", "约 12 周 · 控制项 · 访谈 12～20 场 + 资料 + 观察 · 报告、方案、路线图、制度包 · 5 场会"],
+  deep: ["深度 · 证据充分", "回答“证实差在哪，整改可落地”", "16～24 周 · 控制点附证据 · 25 场以上 + 技术抽样验证 · 全套，路线图到周 · 5 场会 + 月度例会"],
+};
 
 // 网页立项（二期 A3）：咨询业务负责人选产品、勾模块、定档、指定首位项目经理（默认本人）。规则见 app/project/configs.py
 export default function NewProject({ onClose }) {
@@ -58,7 +50,7 @@ export default function NewProject({ onClose }) {
       const p = await api.createProject({ ...f, code: f.code.trim().toUpperCase(), weeks: Number(f.weeks),
         manager: f.manager.trim() || user?.username, intake: true });
       const self = !f.manager.trim() || f.manager.trim() === user?.username;
-      // 新建项目四步（六期 A100）：上传合同 → 核对要点 → 定项目经理与成员 → 创建；后三步在“输入”页的合同要点卡里做
+      // 一步完成（54-v4 M6.new）：创建后直接进入项目，在“立项”节点核对合同要点
       if (self && basis.file && f.tier === "standard") {
         try { await api.uploadBasis(p.code, basis.file, basis.kind, basis.presales); } catch { /* 上传失败在输入页重传或手填 */ }
       }
@@ -74,7 +66,7 @@ export default function NewProject({ onClose }) {
   return (
     <section className="pnl pad col g8" aria-label="新建项目">
       <div className="sb"><h2 className="h2">新建项目</h2><button className="btn sm" onClick={onClose}>取消</button></div>
-      <Steps at={1} />
+      <div className="sub">一步：放合同包、选档位，创建后直接进入项目，在“立项”节点核对合同要点。</div>
       {products && !products.some((p) => p.ready) && <div className="sub err">没有可立项的服务产品（配置有问题时不能立项，请联系系统管理员）。</div>}
       <label className="sub">项目代号（只用客户代号，如 BANK-D，不写客户真实名称）
         <input className="inp mono" maxLength={15} value={f.code} onChange={set("code")} placeholder="BANK-D" />
@@ -100,13 +92,22 @@ export default function NewProject({ onClose }) {
         <label className="row"><input type="radio" name="tier" checked={f.tier === "strict"} onChange={() => setF({ ...f, tier: "strict" })} />严格档：资料不出客户现场，只收客户书面同意后的去标识摘要卡</label>
       </div>
       <div className="sub col g4" role="radiogroup" aria-label="咨询档位">
-        <span>咨询档位（决定工序树与报价估算；立项后改档走 交付管理 › 变更）</span>
-        {DEPTHS.map(([k, n, note]) => (
-          <label key={k} className="row"><input type="radio" name="depth" checked={f.depth === k} onChange={() => setF({ ...f, depth: k })} />{n}：{note}</label>
-        ))}
+        <span>咨询档位（项目经理定；立项后改档走 交付管理 › 变更）</span>
+        <div className="row wrap g8">
+          {DEPTHS.map(([k]) => {
+            const [t, q, d] = DEPTH_CARDS[k];
+            return (
+              <label key={k} className={`pnl pad col g4${f.depth === k ? " picked" : ""}`}>
+                <span className="row"><input type="radio" name="depth" checked={f.depth === k} onChange={() => setF({ ...f, depth: k })} /><b>{t}</b></span>
+                <span>{q}</span><span>{d}</span>
+              </label>
+            );
+          })}
+        </div>
+        <span>差别：证据强度（资料与观察印证 → 技术抽样）、结论颗粒度、交付件范围、陪跑程度。流程骨架不变。</span>
       </div>
       <div className="sub col g4">
-        <span>上传合同（第 1 步，共 4 步；合同是立项唯一必需输入）</span>
+        <span>合同包（合同是立项唯一必需输入；技术应答书、售前纪要选填）</span>
         <label className="row"><input type="checkbox" checked={f.early_start}
           onChange={(e) => { setF({ ...f, early_start: e.target.checked }); setBasis({ ...basis, kind: e.target.checked ? "award" : "contract" }); }} />
           合同未签，先行启动（须部门负责人确认；授权签署前不收客户资料）</label>
@@ -144,7 +145,7 @@ export default function NewProject({ onClose }) {
         <label className="sub">计划周数<input className="inp" type="number" min={1} max={104} value={f.weeks} onChange={set("weeks")} /></label>
       </div>
       {error && <div className="sub err">{error}</div>}
-      <div className="row"><button className="btnp" disabled={busy || !f.code.trim() || !prod?.ready || !f.tier || !f.industry} onClick={submit}>立项</button>
+      <div className="row"><button className="btnp" disabled={busy || !f.code.trim() || !prod?.ready || !f.tier || !f.industry} onClick={submit}>创建并进入项目</button>
         <span className="sub">立项后产品和模块不能再改；配置改版只影响之后立项的项目。</span></div>
     </section>
   );

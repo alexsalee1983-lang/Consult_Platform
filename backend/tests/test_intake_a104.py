@@ -143,6 +143,7 @@ def test_promise_date_and_reminder_card(lead):
     tasks = lead.get("/api/my-tasks").json()
     mine = [t for t in tasks["tasks"] if t["kind"] == "auth_signback" and t["project_code"] == code]
     assert len(mine) == 1 and due.isoformat() in mine[0]["title"]
+    assert mine[0]["link"] == f"/project/{code}/p0-contract"   # #1092：直达 立项 › 合同，不经场前回收页
     # 过期：升为今天必须
     lead.put(f"/api/projects/{code}/intake/promise", json={"due": (date.today() - timedelta(days=1)).isoformat()})
     assert lead.get(f"/api/projects/{code}/intake/authorizations").json()["promise"]["overdue"] is True

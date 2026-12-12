@@ -132,9 +132,7 @@ def test_owner_and_stats_share_one_rule(proj):
     assert s["方案取舍"]["open"] == 1 and s["方案取舍"]["resolved"] == 1 and s["方案取舍"]["overridden"] == 1
     assert s["定制项确认"]["open"] == 1 and s["定制项确认"]["gate_open"] == 1
     assert s["事实确认"]["open"] == 1 and s["事实确认"]["auto"] == 1 and s["事实确认"]["spot_failed"] == 1
-    with logged_in_client(app, name) as c:                       # 项目健康（自动化账本）带同一份统计
-        api = {x["type"]: x for x in c.get(f"/api/projects/{code}/automation").json()["cards"]}
-    assert api == s
+    assert name                                                   # #1204：项目级 automation 路由已下线，统计口径见 card_model.stats
 
 
 def test_panorama_lanes_use_card_owner():

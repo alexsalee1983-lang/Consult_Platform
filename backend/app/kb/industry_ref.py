@@ -3,9 +3,9 @@
 规格：`docs/知识中心整体架构.md` 3.3 行业参考、5.1 来源 S4、5.3 自动入库门槛“行业参考”行。
 - 条目知识类型 knowledge_kind=industry，必须挂来源登记表里的 S4 来源（kb_items.source_code）；
   建条目、建新版时来源须是“正式”（经知识管理员批准），否则拒收。
-- 只提炼要点、不整段搬：正文里的摘录（引用块“>”开头的段落、「」或“”引号内文字）单条不超过 EXCERPT_MAX 字，超了拒收。
+- 只提炼要点、不整段搬：正文里的摘录（引用块“>”开头的段落、「」或“”引号内文字）单条不超过 limits() 摘录上限（规则文件 200 字），超了拒收。
 - 发布门槛：来源仍是 S4 正式 + 摘录不超上限 + 营销识别分（kb_versions.marketing_score，0～100，由 Agent 经网关识别后写入）
-  不高于 MARKETING_MAX；没打分或超阈值的不发布，留在草稿 / 待审（进我的任务）。
+  不高于 limits() 营销上限（规则文件 40%）；没打分或超阈值的不发布，留在草稿 / 待审（进我的任务）。
 - 等级常量在 app/kb/authority.py（INDUSTRY_LEVEL=4）；数值后续进规则页。
 """
 from __future__ import annotations
@@ -20,9 +20,16 @@ from . import authority
 from .meta import MetaError
 
 KIND = "industry"
-EXCERPT_MAX = 200      # 单条摘录上限（字），总体架构 3.3 建议值
-MARKETING_MAX = 40     # 营销识别分上限（%），> 40 不收（总体架构第十一节建议）
 CITE_NOTE = "（行业参考，非依据）"
+
+
+def limits() -> tuple[int, int]:
+    """K3（#1228，X12-2）：（单条摘录上限字数，营销识别分上限 %）取 health_rules_v1.yaml reconcile.industry_ref（含页面改值）。"""
+    from .reconcile import load_rules
+
+    r = load_rules()
+    return r.excerpt_max, r.marketing_max
+
 
 _QUOTE = re.compile(r"「([^」]*)」|“([^”]*)”")
 
@@ -44,9 +51,10 @@ def excerpts(body: str) -> list[str]:
 
 
 def check_excerpts(body: str) -> None:
-    long = [e for e in excerpts(body) if len(e) > EXCERPT_MAX]
+    cap = limits()[0]
+    long = [e for e in excerpts(body) if len(e) > cap]
     if long:
-        raise MetaError(f"行业参考只收要点：有 {len(long)} 处摘录超过 {EXCERPT_MAX} 字，请改成要点并注明出处")
+        raise MetaError(f"行业参考只收要点：有 {len(long)} 处摘录超过 {cap} 字，请改成要点并注明出处")
 
 
 def source_problem(db: Session, code: str) -> str:
@@ -88,10 +96,11 @@ def publish_block(db: Session, source_code: str, body: str, marketing_score: int
     problem = source_problem(db, source_code)
     if problem:
         return problem
-    if any(len(e) > EXCERPT_MAX for e in excerpts(body)):
-        return f"摘录超过 {EXCERPT_MAX} 字"
+    cap, mkt = limits()
+    if any(len(e) > cap for e in excerpts(body)):
+        return f"摘录超过 {cap} 字"
     if marketing_score is None:
         return "还没有营销识别分"
-    if marketing_score > MARKETING_MAX:
-        return f"营销识别分 {marketing_score} 高于阈值 {MARKETING_MAX}，不收"
+    if marketing_score > mkt:
+        return f"营销识别分 {marketing_score} 高于阈值 {mkt}，不收"
     return ""
