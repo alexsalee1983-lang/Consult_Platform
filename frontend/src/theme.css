@@ -592,3 +592,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .pf-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; color: inherit; text-decoration: none; }
 .pf-card[aria-disabled="true"] { opacity: .6; }
 .pf-card-b { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; }
+/* issue 1335（54-v4 m1-offline）：离线确认表逐项卡片，当前卡高亮；快捷键提示 */
+.fbc { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: start; padding: 10px 12px; margin-top: 8px; border: 1px solid var(--ln); border-radius: var(--r-1); background: var(--s2); }
+.fbc.cur { border-color: var(--cyan); }
+.fbc .fi { font-weight: 700; color: var(--cyan); }
+.fbc .imp { color: var(--amber); font-size: var(--fs-6); margin-top: 4px; }
+.fbc [data-kbd]::after { content: attr(data-kbd); display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 4px; border: 1px solid var(--ln2); border-radius: var(--r-1); font-size: var(--fs-6); color: var(--tx3); text-align: center; }
