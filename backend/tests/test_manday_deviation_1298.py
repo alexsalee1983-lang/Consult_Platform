@@ -107,3 +107,51 @@ def test_real_window_does_not_crash():
         d = plan_mandays.deviation(db, p)
         assert d is None or {"actual", "planned", "over"} <= d.keys()
     assert pm.get("/api/my-tasks").status_code == 200
+
+
+# ---- issue 1348：确认入口下线后，实际人日改从工时日志（平台内编辑记录）按周累计，本人确认数覆盖 ----
+
+def _log(db, p: Project, who: str, days: list[date]) -> None:
+    """在本项目一份交付件里按给定日期各写一版章节（每天一条编辑记录）。"""
+    from datetime import datetime, time, timezone
+
+    from app.models import Deliverable, DeliverableSection, SectionVersion
+    d = Deliverable(code="D2", title="工时日志示范", status="draft")
+    p.deliverables.append(d)
+    db.flush()
+    s = DeliverableSection(deliverable_id=d.id, seq=1, title="章节", current_version=len(days), created_by=who)
+    db.add(s)
+    db.flush()
+    for i, day in enumerate(days, start=1):
+        db.add(SectionVersion(section_id=s.id, version=i, body="正文", char_count=2, body_sha="x", author=who,
+                              created_at=datetime.combine(day, time(10), tzinfo=timezone.utc)))
+    db.commit()
+
+
+def test_actual_from_edit_log_without_confirmation(window):
+    """没人确认过人日，也按编辑记录估算：上周 3 天 + 上上周 6 天（每周封顶 5 天）= 8 天；本周的编辑不计。"""
+    code, _, pm = _clients()
+    w1, w2 = MON - timedelta(weeks=1), MON - timedelta(weeks=2)
+    with SessionLocal() as db:
+        p = db.scalars(select(Project).where(Project.code == code)).one()
+        _log(db, p, "u1", [w1, w1 + timedelta(days=1), w1 + timedelta(days=2),
+                           *[w2 + timedelta(days=i) for i in range(6)], MON])
+        dev = plan_mandays.deviation(db, p)
+    assert dev is not None and dev["actual"] == 8
+    planned = dev["planned"]
+    cards = _cards(pm, code)
+    assert len(cards) == (1 if abs(8 - planned) > 0.5 else 0)
+
+
+def test_confirmed_overrides_logged_week(window):
+    """同一人同一周有本人确认数时以确认数为准，其余周仍取编辑记录。"""
+    code, member, _ = _clients()
+    w1, w2 = MON - timedelta(weeks=1), MON - timedelta(weeks=2)
+    with SessionLocal() as db:
+        p = db.scalars(select(Project).where(Project.code == code)).one()
+        _log(db, p, "u1", [w1, w1 + timedelta(days=1), w2])
+        db.add(MandayEntry(project_id=p.id, username="u1", week=w1, confirmed=0.5))
+        db.commit()
+        assert plan_mandays.deviation(db, p)["actual"] == 1.5          # 上周确认 0.5 + 上上周记录 1
+    b = member.get(f"/api/projects/{code}/mandays").json()
+    assert b["used_days"] == 1.5 and [x["cum"] for x in b["series"]] == [1, 1.5]

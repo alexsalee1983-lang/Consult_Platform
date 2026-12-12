@@ -392,13 +392,17 @@ def submit(db: Session, user: User, p: Project, items: list[dict], note: str = "
     note = _deid(note.strip(), p.code)
     if len(note) > NOTE_MAX:
         raise CloseoutError(422, f"心得最多 {NOTE_MAX} 字")
-    if not rows and not note:
+    from . import retro                              # #1339：三问与团队补充一并拼进投料
+    extra = [(t, _deid(x, p.code)) for t, x in retro.submission_sections(db, p)]
+    if not rows and not note and not extra:
         raise CloseoutError(422, "没有勾选要提交的内容；无可沉淀请选“本项目无可沉淀”并写理由")
     lines = ["# 结项复盘候选", "", "来源：项目沉淀（结项复盘，四期 A38），项目经理已预览并确认去标识，待知识审核。", ""]
     for t, x in rows:
         lines += [f"## {t or '（无标题）'}", "", x, ""]
     if note:
         lines += ["## 心得", "", note, ""]
+    for t, x in extra:
+        lines += [f"## {t}", "", x, ""]
     md = "\n".join(lines)
     g = guard.check(md)
     if g.blocked:
@@ -413,7 +417,7 @@ def submit(db: Session, user: User, p: Project, items: list[dict], note: str = "
     p.retro_state, p.retro_at, p.retro_by, p.retro_upload_id = "submitted", utcnow(), user.username, res.upload.id
     db.commit()
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=p.code,
-                 items=len(rows), note_len=len(note), chars=len(md), upload_id=res.upload.id,
+                 items=len(rows), note_len=len(note), answers=len(extra), chars=len(md), upload_id=res.upload.id,
                  deid_confirmed_by=user.username)
     return {"retro": retro_info(p)}
 
