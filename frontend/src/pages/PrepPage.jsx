@@ -17,6 +17,7 @@ import SelfEval from "../components/SelfEval.jsx";
 import StrictCards from "../components/StrictCards.jsx";
 import { useProject } from "./ProjectPages.jsx";
 import { Tabs, useTab } from "./StepPages2.jsx";
+import { delivTo } from "../cockpit/navTree.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 const KINDS = { conflict: ["部门矛盾", "warn"], insufficient: ["无证据", "danger"], open: ["开放题", "muted"] };
@@ -69,7 +70,7 @@ function SurveyAlign({ code, strict }) {
   return (
     <>
       {d2?.error && (
-        <div className="note-amber" role="status">先发布调研包：{d2.error}。<Link to={`${base(code)}/deliverables/D2`}>去调研包</Link></div>
+        <div className="note-amber" role="status">先发布调研包：{d2.error}。<Link to={delivTo(code, "D2")}>去调研包</Link></div>
       )}
       {strict ? (
         <>

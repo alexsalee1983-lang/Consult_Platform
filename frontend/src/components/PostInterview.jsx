@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
 import { RelLink, StatusChip } from "./kit.jsx";
+import { LoadFail } from "./common.jsx";
 
 // 六期 A110 访谈后补充（问答型，示意 35）：只问访谈后才知道的——矛盾定案、口径敏感点、低置信确认、启动会待定项。
 // 逐题给证据编号与选项，点选即定；“改为…”“改口径”须写内容；再补证进催收。定过的进决定记录，默认折叠。
@@ -51,14 +52,18 @@ function Question({ code, q, onDone }) {
 
 export default function PostInterview({ code }) {
   const [v, setV] = useState(null);
+  const [bad, setBad] = useState(false);   // issue 1328 走查：取数失败给错误态和重试，不静默消失
   const load = useCallback(async () => {
     try {
       setV(await api.postInterview(code));
+      setBad(false);
     } catch {
       setV(null);
+      setBad(true);
     }
   }, [code]);
   useEffect(() => { load(); }, [load]);
+  if (bad) return <LoadFail what="访谈后补充" onRetry={load} />;
   if (!v || (v.questions.length === 0 && v.history.length === 0)) return null;
   const done = async () => { await load(); notifyTodos(); };
   const kinds = [...new Map(v.questions.map((q) => [q.kind, q.kind_name])).entries()];

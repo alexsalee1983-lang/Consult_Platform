@@ -49,7 +49,7 @@ function Chases({ code, chases, onDone }) {
   if (!open.length) return null;
   const send = async (id) => {
     setBusy(true); setErr("");
-    try { await api.sendMaterialChase(code, id); onDone(); } catch (e) { setErr(typeof e.message === "string" ? e.message : "发送失败"); } finally { setBusy(false); }
+    try { await api.sendMaterialChase(code, id); onDone(); } catch (e) { setErr(typeof e.message === "string" ? e.message : "登记失败"); } finally { setBusy(false); }
   };
   return (
     <div className="mt8" aria-label="催收函">
@@ -57,7 +57,7 @@ function Chases({ code, chases, onDone }) {
         <div key={c.id} className="pnl pad mb8">
           <div className="sb"><b>催收函 · {c.items.join("、")}</b><span className="sub">{c.status_name}</span></div>
           {c.body ? <div className="sub mt6">{c.body}</div> : <div className="sub mt6">Agent 正在拟稿…</div>}
-          {c.body && <button type="button" className="btn sm mt6" disabled={busy} onClick={() => send(c.id)}>审过，发接口人</button>}
+          {c.body && <button type="button" className="btn sm mt6" disabled={busy} onClick={() => send(c.id)}>审过，登记已发接口人</button>}
         </div>
       ))}
       {err && <div className="err" role="alert">{err}</div>}

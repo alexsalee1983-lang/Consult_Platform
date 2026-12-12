@@ -12,6 +12,7 @@ import {
   dueText, eventPayload, nextStep, rollbackVersions, statusLabel, validateEvent, versionLabel,
 } from "../qualityIncidents.js";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
+import { delivTo } from "../cockpit/navTree.js";
 
 // AI 质量事件台账与处置（四期 F3②）：只给咨询业务负责人。描述与处置说明只记长度和摘要哈希，页面不回显原文。
 // 六期 A143（示意 54）：投毒处置并入为页签（/kb/poison 路由保留）；P1～P3 未关闭计数带遏制倒计时、近 90 天根因环形、
@@ -227,7 +228,7 @@ function Detail({ id, onChanged }) {
         <div className="sub">影响面</div>
         {d.impact?.length ? d.impact.map((x) => (
           <Link key={`${x.project}/${x.deliverable}`} className="mono" style={{ marginRight: 12 }}
-            to={`/project/${encodeURIComponent(x.project)}/deliverables/${encodeURIComponent(x.deliverable)}`}>
+            to={delivTo(x.project, x.deliverable)}>
             {x.project} · {delivName(x.deliverable)}
           </Link>
         )) : <span className="sub">没有查到受影响的交付件</span>}

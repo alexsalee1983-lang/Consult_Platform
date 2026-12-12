@@ -80,3 +80,12 @@ test("页头（issue 1336，f-m2-follow）：已答 x / y 与“去事实清单�
   const a = [...c.querySelectorAll("a")].find((x) => x.textContent.includes("去事实清单"));
   expect(a.getAttribute("href")).toBe("/project/BANK-A/n3-facts");
 });
+
+test("issue 1328 走查：取数失败给错误态和重试，不静默消失", async () => {
+  let n = 0;
+  stub.postInterview = async () => { n += 1; if (n === 1) throw new Error("500"); return { open: 0, kinds: [], questions: [], history: [] }; };
+  const c = await render(<PostInterview code="BANK-A" />);
+  expect(c.textContent).toContain("访谈后补充：这部分没取到");
+  await act(async () => c.querySelector("button").click());
+  expect(c.textContent).toBe("");
+});

@@ -87,7 +87,7 @@ test("问卷对齐：调研包未发布时提示先发布调研包并给链接",
   stub.d2Pack = async () => { throw new Error("调研包还没签署发布"); };
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep");
   expect(c.textContent).toContain("先发布调研包");
-  expect(c.querySelector('a[href="/project/BANK-A/deliverables/D2"]')).toBeTruthy();
+  expect(c.querySelector('a[href="/project/BANK-A/n2-prep?d=D2"]')).toBeTruthy();
 });
 
 test("严格档：问卷对齐页签里是摘要卡导入（D09 保持在准备层），不发客户自评包", async () => {
