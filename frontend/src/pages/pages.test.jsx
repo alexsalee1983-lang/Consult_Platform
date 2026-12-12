@@ -218,11 +218,16 @@ test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ①
   const wait = c.querySelector('section[aria-label="在等谁"]');
   expect(wait.querySelector('[aria-label="等客户"]').textContent).toContain("第三方共享清单");
   expect(wait.querySelector('[aria-label="等我们（对客户的承诺）"]').textContent).toContain("变更 1 条待判定");
-  const team = c.querySelector('section[aria-label="团队与客户关键人"]');
+  // issue 1332：⑥ 只放客户关键人，带表头的表格（54-v4 P.home ⑥）；我方团队在交付设置 › 团队与转交
+  expect(c.querySelector('section[aria-label="团队与客户关键人"]')).toBeNull();
+  const team = c.querySelector('section[aria-label="客户关键人"]');
+  expect(team.querySelector("b").textContent).toBe("⑥ 客户关键人");
   expect(team.textContent).toContain("只读");
-  expect(team.textContent).toContain("顾问乙");
-  expect(team.textContent).toContain("科技部总经理");
+  expect(team.textContent).not.toContain("顾问乙");
+  expect([...team.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["角色", "姓名", "作用"]);
+  expect([...team.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent))).toEqual([["科技部总经理", "联系人甲", "授权书签字人"]]);
   expect(team.textContent).not.toContain("旧接口人");                         // 离任的不列
+  expect(team.querySelector('a[href="/project/BANK-A/settings?tab=team"]').textContent).toContain("客户通讯录（维护）");
   expect(team.querySelector("input, button")).toBeNull();
   expect(c.querySelector('section[aria-label="交付管理摘要"]')).toBeTruthy();
 });
