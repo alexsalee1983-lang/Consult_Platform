@@ -656,6 +656,35 @@ def kb_review_backfill(args: argparse.Namespace) -> int:
 
 
 
+def kb_ref_backfill(args: argparse.Namespace) -> int:
+    """六期 #1295：按 #1288 条目处理清单补文号、更正依据文件名、法律免文号重跑初审、下线；--dry-run 只计数。"""
+    from pathlib import Path
+
+    from .kb import ref_backfill
+
+    plan = Path(args.plan)
+    if not plan.is_file():
+        print("清单文件不存在", file=sys.stderr)
+        return 1
+    try:
+        rows = ref_backfill.read_plan(plan.read_bytes())
+    except ref_backfill.PlanError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        user = _knowledge_user(db, args.as_user)
+        if user is None:
+            return 1
+        rep = ref_backfill.run(db, user, rows, apply=not args.dry_run)
+    head = "（只统计，未写库）" if args.dry_run else ""
+    print(f"清单 {len(rows)} 行{head}：" + "；".join(rep.lines()))
+    if rep.suspended:
+        print(f"自动发布暂停：{rep.suspended}，初审通过的转专家成批认可")
+    if rep.sampled:
+        print(f"抽检 {len(rep.sampled)} 条")
+    return 0
+
+
 def kb_sample_agent(args: argparse.Namespace) -> int:
     """六期 #1173：sample_state=pending 的依据原文（platform）版本排一次 kb.sample_agent 批量任务。"""
     from .kb import agent_sample
@@ -2026,6 +2055,12 @@ def main(argv: list[str] | None = None) -> int:
     kar.add_argument("--limit", type=int, default=None, help="最多排几条")
     kar.add_argument("--dry-run", action="store_true", help="只按规则预判类别打印计数，不排队")
     kar.set_defaults(func=kb_agent_review_rerun)
+    krb = sub.add_parser("kb-ref-backfill", help="缺文号依据原文批量处理（#1295）：按 #1288 清单补文号、更正依据文件名、"
+                         "重跑初审自动发布、下线；先 --dry-run 出计数")
+    krb.add_argument("plan", help="资料仓 exports/1288_条目处理清单.csv")
+    krb.add_argument("--as", dest="as_user", required=True, help="执行人（知识管理员；下线须知识管理员）")
+    krb.add_argument("--dry-run", action="store_true", help="只统计，不写库")
+    krb.set_defaults(func=kb_ref_backfill)
     ksa = sub.add_parser("kb-sample-agent",
                          help="依据原文 Agent 抽检（六期 #1173）：待抽检的平台核验版本排一次批量任务（KB_SAMPLE_AGENT_SRC 开启时）")
     ksa.add_argument("--dry-run", action="store_true", help="只打印待抽检条数和校准一致率，不排队")

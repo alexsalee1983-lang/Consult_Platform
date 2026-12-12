@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Confirmation, Deliverable, Project
 from ..models.survey import SurveyAnswer
+from . import bulk
 
 FACT, CARD, TRADE, CUSTOM, CLIENT = "事实确认", "确认卡", "方案取舍", "定制项确认", "客户批注"
 TYPES = (FACT, CARD, TRADE, CUSTOM, CLIENT)
@@ -100,6 +101,12 @@ def from_confirmation(c: Confirmation) -> dict[str, Any]:
 
 def _facts(db: Session, project_ids: list[int]) -> dict[tuple[int, str], list[SurveyAnswer]]:
     by_q: dict[tuple[int, str], list[SurveyAnswer]] = {}
+    if len(project_ids) == 1 and (got := bulk.rows(db, "closed_answers", project_ids[0], lambda ids: bulk.group(
+            db.scalars(select(SurveyAnswer).where(SurveyAnswer.project_id.in_(ids), SurveyAnswer.kind == "closed")
+                       .order_by(SurveyAnswer.id)), lambda r: r.project_id))) is not None:
+        for a in got:
+            by_q.setdefault((a.project_id, a.qid), []).append(a)
+        return by_q
     for a in db.scalars(select(SurveyAnswer).where(SurveyAnswer.project_id.in_(project_ids),
                                                    SurveyAnswer.kind == "closed").order_by(SurveyAnswer.id)):
         by_q.setdefault((a.project_id, a.qid), []).append(a)

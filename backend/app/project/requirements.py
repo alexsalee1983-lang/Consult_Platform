@@ -32,7 +32,7 @@ from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import ChangeOrder, Confirmation, Customization, Deliverable, Project, SignOff, User
 from ..services import guard
-from . import comments, confirmations, customizations, loops
+from . import bulk, comments, confirmations, customizations, loops
 
 STATUS_NAMES = {"draft": "待项目经理确认", "agreement": "已确认，待补充协议", "effective": "已生效",
                 "rejected": "未通过", "recorded": "已记录（范围内澄清）"}
@@ -158,8 +158,24 @@ def register(db: Session, user: User, project: Project, request: str, kind: str,
     return row
 
 
+def _bulk_orders(db: Session, project: Project) -> list[ChangeOrder] | None:
+    return bulk.rows(db, "change_orders", project.id, lambda ids: bulk.group(db.scalars(select(ChangeOrder).where(
+        ChangeOrder.project_id.in_(ids)).order_by(ChangeOrder.id)), lambda r: r.project_id))
+
+
+def orders(db: Session, project: Project) -> list[ChangeOrder]:
+    """本项目全部变更单（按编号）；列表接口批量算健康卡时一次取齐（单 1250）。"""
+    got = _bulk_orders(db, project)
+    if got is not None:
+        return got
+    return list(db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == project.id).order_by(ChangeOrder.id)))
+
+
 def baseline(db: Session, project: Project) -> int:
     """当前范围基线版本：v1 起，每张签回生效的正式变更单升一版。"""
+    got = _bulk_orders(db, project)
+    if got is not None:
+        return max([1, *(o.baseline for o in got if o.baseline)])
     return max([1, *(b for b in db.scalars(select(ChangeOrder.baseline).where(
         ChangeOrder.project_id == project.id, ChangeOrder.baseline.is_not(None))) if b)])
 
@@ -237,7 +253,7 @@ def _num(x: float) -> float | int:
 def summary(db: Session, project: Project, today: date | None = None) -> dict:
     """登记册页头：计数、人日、合同人日、基线版本、累计人日线（已生效，按生效时间）与一句结论、本周新增（周报取用）。"""
     today = today or date.today()
-    rows = list(db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == project.id).order_by(ChangeOrder.id)))
+    rows = orders(db, project)
     eff = sorted((r for r in rows if r.status == "effective"), key=lambda r: (r.decided_at or r.created_at, r.id))
     series, cum = [], 0.0
     for r in eff:
