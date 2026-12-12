@@ -66,6 +66,16 @@ MATRIX = [
     (("POST", "/api/kb/poison/versions/999999/corroborate", None), (403, 403, 403, 403, 403)),
     (("POST", "/api/quality-incidents", {"category": "bogus", "ref_kind": "run", "ref_id": "1", "project": "BANK-A"}),
      (422, 422, 403, 403, 403)),
+    # 白盒 W-07（#1309）：登记时核对关联对象归属——挂别的项目（GRID-B）的交付件、本项目没有的交付件、
+    # 不挂项目却挂交付件、不存在的知识条目，一律 404（与权限隔离一致，不泄露对象是否存在）
+    (("POST", "/api/quality-incidents", {"category": "repealed_basis", "ref_kind": "deliverable", "ref_id": "D7",
+                                         "project": "GRID-B"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/quality-incidents", {"category": "repealed_basis", "ref_kind": "deliverable", "ref_id": "D99",
+                                         "project": "BANK-A"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/quality-incidents", {"category": "repealed_basis", "ref_kind": "deliverable", "ref_id": "D7",
+                                         "project": ""}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/quality-incidents", {"category": "repealed_basis", "ref_kind": "kb_item",
+                                         "ref_id": "KB-NOPE-0001", "project": ""}), (404, 404, 403, 403, 403)),
     (("GET", "/api/quality-incidents/999999", None),    (404, 404, 403, 403, 403)),
     (("POST", "/api/quality-incidents/999999/events", {"step": "assess"}), (404, 404, 403, 403, 403)),
     # Agent md 版本库与撤销回滚（四期 F3②e）：咨询业务负责人、系统管理员（负责人 200 在 test_agent_md_rollback 里测）
