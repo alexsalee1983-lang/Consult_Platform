@@ -219,7 +219,42 @@ function SpotDrawer({ t, onClose, onDone }) {
   );
 }
 
-function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onInterview, onAsk, onExtract, hl }) {
+// #1249：入库流水线例外清单（唯一的人工入口：核验失败、Agent 拿不准、整批 / 单条撤回、整批拒收）并入我的任务；
+// 只列类别、条目编号和批次号，条目链到审批队列处理。
+function IngestDrawer({ t, onClose }) {
+  const [rows, setRows] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.kbIngestExceptions().then((d) => setRows(d.items)).catch((e) => setErr(e.message)); }, []);
+  return (
+    <Drawer title="入库例外" onClose={onClose} more={{ to: t.link, label: "到审批队列处理" }}>
+      <div>{t.title}</div>
+      <div className="sub">入库流水线自动处理不了的事项：核验失败、Agent 拿不准、整批或单条撤回的条目到审批队列处理；整批拒收的批次请核对采集机回传。</div>
+      {rows === null && !err && <Loading inline />}
+      {rows && (
+        <div className="mt8"><div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>类别</th><th>条目</th><th>批次</th></tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={`${r.kind}-${r.version_id || r.batch}-${i}`}>
+                  <td><span className="chip c-n">{r.label}</span></td>
+                  <td>{r.version_id
+                    ? <Link to={fromTasks(`/kb/review?version=${r.version_id}`)} className="mono">{r.doc_id} v{r.version}</Link>
+                    : <span className="sub">—</span>}</td>
+                  <td className="mono sub">{r.batch || "—"}</td>
+                </tr>
+              ))}
+              {rows.length === 0 && <tr><td colSpan={3} className="sub">例外已处理完。</td></tr>}
+            </tbody>
+          </table>
+        </div></div>
+      )}
+      {err && <div className="err" role="alert">{err}</div>}
+    </Drawer>
+  );
+}
+
+function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onIngest, onInterview, onAsk, onExtract, hl }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -263,6 +298,7 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onInterview, onAsk,
           {t.kind === "capacity_trade"
             ? <button className="btn sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
             : t.kind === "sample" ? <button className="btn sm" onClick={() => onSpot(t)}>{t.action || "去抽检"}</button>
+            : t.kind === "ingest_exception" ? <button className="btn sm" onClick={() => onIngest(t)}>{t.action || "去查看"}</button>
             : t.kind === "interview" ? <button className="btn sm" onClick={() => onInterview(t)}>{t.action || "去处理"}</button>
             : t.kind === "ask_now" ? <button className="btn sm" onClick={() => onAsk(t)}>{t.action || "去回答"}</button>
             : t.kind === "extraction" ? <button className="btn sm" onClick={() => onExtract(t)}>{t.action || "去回答"}</button>
@@ -407,6 +443,7 @@ export default function MyTasks() {
   const [askId, setAskId] = useState(() => Number(params.get("ask")) || 0);
   const [extractId, setExtractId] = useState(() => Number(params.get("extraction")) || 0);   // #923：萃取页并入抽屉
   const [spot, setSpot] = useState(null);
+  const [ingest, setIngest] = useState(null);
   const canGroup = hasRole(user, "knowledge_expert") || hasRole(user, "knowledge_admin");
   const load = useCallback(() => { api.myTasks().then((r) => { setError(null); setD(r); }).catch((e) => setError(e.message || "failed")); }, []);
   useEffect(load, [load]);
@@ -447,7 +484,7 @@ export default function MyTasks() {
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
     <ul className="lst">{rows.map((t) => <TaskRow key={taskKey(t)} t={t} kindName={name(t.kind)} onReturned={load} hl={t === hit}
-      onTrade={(x) => setTradeId(x.ref_id)} onSpot={setSpot} onInterview={(x) => setInterviewId(x.ref_id)} onAsk={(x) => setAskId(x.ref_id)}
+      onTrade={(x) => setTradeId(x.ref_id)} onSpot={setSpot} onIngest={setIngest} onInterview={(x) => setInterviewId(x.ref_id)} onAsk={(x) => setAskId(x.ref_id)}
       onExtract={(x) => setExtractId(x.ref_id)} />)}</ul>
   );
   return (
@@ -545,6 +582,7 @@ export default function MyTasks() {
       {extractId > 0 && <ExtractionDrawer id={extractId} onClose={() => setExtractId(0)} onDone={load} />}
       {interviewId > 0 && <InterviewDrawer id={interviewId} onClose={() => setInterviewId(0)} onDone={load} />}
       {spot && <SpotDrawer t={spot} onClose={() => setSpot(null)} onDone={load} />}
+      {ingest && <IngestDrawer t={ingest} onClose={() => setIngest(null)} />}
     </div>
   );
 }
