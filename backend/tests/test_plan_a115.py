@@ -112,9 +112,9 @@ def test_writable_refetched_before_drafting(proj):
 # 路线图程序出图（短 / 中 / 长期）、项目包四要素校验、每项追溯 D4 发现编号
 def test_roadmap_chart_elements_and_trace(proj):
     code, member = proj
-    assert member.get(_url(code, "roadmap")).json()["bars"] == []          # D7 还没有结构化真源
+    assert member.get(_url(code, "workpage")).json()["roadmap"]["bars"] == []          # D7 还没有结构化真源
     _roadmap(code)
-    rm = member.get(_url(code, "roadmap")).json()
+    rm = member.get(_url(code, "workpage")).json()["roadmap"]   # #1204 下线独立路由，出图数据随工作页给
     assert [p["name"] for p in rm["phases"]] == ["短期", "中期", "长期"]
     assert [p["count"] for p in rm["phases"]] == [1, 1, 1]
     bars = {b["id"]: b for b in rm["bars"]}
@@ -173,5 +173,5 @@ def test_review_pptx(proj):
 def test_non_member_404(proj):
     code, _ = proj
     other = logged_in_client(app, create_user(("consultant",), {}))
-    for path in ("workpage", "roadmap", "export.docx", "review.pptx", "sections/D5/1/writable"):
+    for path in ("workpage", "export.docx", "review.pptx", "sections/D5/1/writable"):
         assert other.get(_url(code, path)).status_code == 404

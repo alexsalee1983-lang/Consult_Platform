@@ -152,3 +152,20 @@ def test_k0029_upgrade_downgrade(tmp_path):
         assert "source_code" in {c["name"] for c in inspect(conn).get_columns("kb_items")}
     main.dispose()
     kb.dispose()
+
+
+def test_limits_from_rules_file(monkeypatch):
+    """K3（#1228，X12-2）：摘录上限、营销占比上限取规则文件，改规则即生效（不再是代码常量）。"""
+    from dataclasses import replace
+
+    from app.kb import reconcile
+
+    assert industry_ref.limits() == (200, 40)
+    real = reconcile.load_rules()
+    monkeypatch.setattr(reconcile, "load_rules", lambda base=None: replace(real, excerpt_max=5, marketing_max=10))
+    with pytest.raises(MetaError, match="超过 5 字"):
+        industry_ref.check_excerpts("> 一二三四五六")
+    with SessionLocal() as db:
+        monkeypatch.setattr(industry_ref, "source_problem", lambda db, code: "")
+        assert industry_ref.publish_block(db, "S4-X", "要点", 11) == "营销识别分 11 高于阈值 10，不收"
+        assert industry_ref.publish_block(db, "S4-X", "要点", 10) == ""

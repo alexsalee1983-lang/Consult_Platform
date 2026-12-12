@@ -163,6 +163,14 @@ export const api = {
     { method: "PUT", body: JSON.stringify({ fields, checked }) }),
   recordAuthorization: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/intake/authorizations`,
     { method: "POST", body: JSON.stringify(body) }),
+  // 六期 #1232（收口 #1204 A104）：授权签回——上传签字页（Agent 核验，不过给原因）、登记承诺签回日期
+  uploadSignature: (code, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(`/api/projects/${encodeURIComponent(code)}/intake/signature`, { method: "POST", body: fd });
+  },
+  setSignPromise: (code, due) => request(`/api/projects/${encodeURIComponent(code)}/intake/promise`,
+    { method: "PUT", body: JSON.stringify({ due }) }),
   // 五期 A72 需求页第 1 层（四期 A40 接口）：要点卡 → 澄清题；澄清清单 Word；导入会议纪要后台对题回填
   // 五期 A78：后端读库内已核对要点卡，不再随请求传卡
   // 六期 A128：会议四页签（会议模式 / 纪要 / 回收 / 意见），用 A103 客户会议回流接口
@@ -178,6 +186,8 @@ export const api = {
     fd.append("file", file);
     return request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`, { method: "POST", body: fd });
   },
+  meetingNote: (code, mid, text) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/notes`,
+    { method: "POST", body: JSON.stringify({ text }) }),   // issue 1231 会上记录
   meetingMinutesState: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/minutes`),
   meetingPreview: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/preview`),
   // 六期 A167：已开的会只读，纪要只能追加更正（可挂在某一确认项上）
@@ -186,6 +196,9 @@ export const api = {
     { method: "POST", body: JSON.stringify({ text, item_id: itemId }) }),
   // 六期 A130：会后离线确认表（已确认会议里仍待定的项）——下载 Excel、导入客户回填（只给建议不落库）、逐项应用
   meetingOffline: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline`),
+  // 六期 A107 交给客户的资料清单 / 问卷 Excel（#1204 接前端）
+  clientMaterialsXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/materials/client.xlsx`),
+  clientQuestionnaireXlsx: (code, pack) => download(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/client.xlsx`),
   meetingOfflineExcel: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline.xlsx`),
   meetingOfflineImport: (code, mid, file) => {
     const fd = new FormData();
@@ -195,6 +208,12 @@ export const api = {
   meetingOfflineApply: (code, mid, decisions) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline/apply`,
     { method: "POST", body: JSON.stringify({ decisions }) }),
   // 六期 A130：驻场日报（day 为 YYYY-MM-DD，空为今天）
+  // 六期 #1232 第三批（收口 #1204 A109/C11）：现场 › 访谈记录 在线记录本场——提纲、记录锁（取锁兼心跳）、打码检查、结束本场
+  onsiteView: (code, role) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite?role=${encodeURIComponent(role)}`),
+  onsiteLock: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/lock`, { method: "POST", body: JSON.stringify(body) }),
+  onsiteUnlock: (code, role, day) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/lock?role=${encodeURIComponent(role)}&day=${encodeURIComponent(day)}`, { method: "DELETE" }),
+  onsiteMask: (code, text) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/mask`, { method: "POST", body: JSON.stringify({ text }) }),
+  onsiteFinish: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/finish`, { method: "POST", body: JSON.stringify(body) }),
   onsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily${day ? `?day=${encodeURIComponent(day)}` : ""}`),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
@@ -293,6 +312,15 @@ export const api = {
   fieldMatrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/field-matrix`),
   patchProject: (code, changes) =>
     request(`/api/projects/${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  // #1237 G2：客户要求与安全事件台账、改严格档、访问记录摘要导出（只计数，不含原文）
+  clientRequests: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-requests`),
+  addClientRequest: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/client-requests`, { method: "POST", body: JSON.stringify(body) }),
+  doneClientRequest: (code, id, done_ref) => request(`/api/projects/${encodeURIComponent(code)}/client-requests/${id}/done`,
+    { method: "POST", body: JSON.stringify({ done_ref }) }),
+  toStrict: (code, ref) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tier`, { method: "POST", body: JSON.stringify({ tier: "strict", ref }) }),
+  accessSummaryCsv: (code) => download(`/api/projects/${encodeURIComponent(code)}/access-summary?format=csv`),
   // 六期 A167：客户关键人；签回过的人不删不改名只标离任 / 换人，授权书签字人姓名只经变更登记改
   keyPersons: (code) => request(`/api/projects/${encodeURIComponent(code)}/key-persons`),
   addKeyPerson: (code, body) =>
@@ -346,6 +374,21 @@ export const api = {
   interviewPlanEntries: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/plan-entries`),
   interviewExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/interview-plan/export`),
   // 六期 D10：对客文件统一工作台——外发登记、导入离线修改 / 客户批注（只出对照，不落库）、验收单与数据处置确认书导出
+  // issue 1229：交付管理 › 交付件 › 资料台账（六期 A108 资料清单台账，只读）
+  materials: (code) => request(`/api/projects/${encodeURIComponent(code)}/materials`),
+  // 六期 #1232（收口 #1204 A108）：回收 › 资料 导入回收（多份拖入）、排催收函、审过发接口人（平台不外发）
+  materialsIntake: (code, files) => {
+    const fd = new FormData();
+    for (const f of files) fd.append("files", f);
+    return request(`/api/projects/${encodeURIComponent(code)}/materials/intake`, { method: "POST", body: fd });
+  },
+  markMaterial: (code, item, body) => request(`/api/projects/${encodeURIComponent(code)}/materials/${encodeURIComponent(item)}`,
+    { method: "PUT", body: JSON.stringify(body) }),
+  setMaterialDue: (code, item, due_on) => request(`/api/projects/${encodeURIComponent(code)}/materials/${encodeURIComponent(item)}/due`,
+    { method: "PUT", body: JSON.stringify({ due_on }) }),
+  chaseMaterials: (code) => request(`/api/projects/${encodeURIComponent(code)}/materials/chase`, { method: "POST" }),
+  sendMaterialChase: (code, id, body) => request(`/api/projects/${encodeURIComponent(code)}/materials/chases/${id}/send`,
+    { method: "POST", body: JSON.stringify(body ? { body } : {}) }),
   clientFiles: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-files`),
   clientFileImport: (code, kind, file, { ref = "", base = "" } = {}) => {
     const fd = new FormData();
@@ -401,6 +444,8 @@ export const api = {
   // 项目资料删除（M4 ②）：项目经理发起提前删除、标记客户不同意回流；咨询业务负责人确认
   closeout: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout`),
   // 五期 A79：结项逐条对照合同验收标准（项目经理勾选）
+  revisit: (code, body) =>   // #1230 客户回访固定 5 题
+    request(`/api/projects/${encodeURIComponent(code)}/closeout/revisit`, { method: "POST", body: JSON.stringify(body) }),
   tickAcceptance: (code, item, checked) =>
     request(`/api/projects/${encodeURIComponent(code)}/closeout/acceptance`, { method: "POST", body: JSON.stringify({ item, checked }) }),
   terminateProject: (code, reason, kind = "terminate") =>   // 四期 A42：kind = terminate 终止 / early_close 提前结项
@@ -568,6 +613,7 @@ export const api = {
   kbSignSlots: (id, items) => request(`/api/kb/signoff/cards/${id}`, { method: "POST", body: JSON.stringify({ items }) }),
   kbReviewDomains: (items) => request("/api/kb/signoff/domains", { method: "POST", body: JSON.stringify({ items }) }),
   kbDecideOntologyChange: (id, decision, objective = "") => request(`/api/kb/health/link-pool/cards/${id}`, { method: "POST", body: JSON.stringify({ decision, objective }) }),
+  kbCheckOntologyChange: (checkpoint, ok) => request(`/api/kb/health/link-pool/checks/${encodeURIComponent(checkpoint)}`, { method: "POST", body: JSON.stringify({ ok }) }),   // #1238
   kbCalibration: () => request("/api/kb/health/calibration"),
   kbDecideCalibration: (id, decision) => request(`/api/kb/health/calibration/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   kbTrialCalibration: () => request("/api/kb/health/trial"),                       // 六期 B57 月度试写校准
@@ -801,14 +847,18 @@ export const api = {
   saveProjectProfile: (code, values) =>
     request(`/api/projects/${encodeURIComponent(code)}/profile`, { method: "PUT", body: JSON.stringify({ values }) }),
   batchSign: (items) => request("/api/deliverables/batch-sign", { method: "POST", body: JSON.stringify({ items }) }),
-  exportWord: (code, dcode) => download(`${dpath(code, dcode)}/export`),
-  exportPpt: (code, dcode) => download(`${dpath(code, dcode)}/export?format=pptx`),   // 二期 A9
+  // 六期 issue 1231：edition = "internal" 导出内部版（统一导出框），缺省为客户版
+  exportWord: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export${edition === "internal" ? "?edition=internal" : ""}`),
+  exportPpt: (code, dcode, edition = "") => download(`${dpath(code, dcode)}/export?format=pptx${edition === "internal" ? "&edition=internal" : ""}`),   // 二期 A9
   // 六期 #1149 D14：结项汇报起草（A118）
   closingReport: (code) => request(`/api/projects/${encodeURIComponent(code)}/closing-report`),
   closingReportDraft: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/closing-report/draft`, { method: "POST", body: JSON.stringify(body) }),
   closingReportWrite: (code, body) =>
     request(`/api/projects/${encodeURIComponent(code)}/closing-report/write`, { method: "POST", body: JSON.stringify(body) }),
+  // 六期 #1231：中期汇报 / 方案评审材料的预判问答草稿（不落库）
+  slidesQa: (code, stage) =>
+    request(`/api/projects/${encodeURIComponent(code)}/slides-qa/draft`, { method: "POST", body: JSON.stringify({ stage }) }),
   // 六期 A115：D5 + D7 一个工作页、合成 Word、评审 PPT
   planWorkpage: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/workpage`),
   exportPlanWord: (code) => download(`/api/projects/${encodeURIComponent(code)}/plan/export.docx`),

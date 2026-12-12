@@ -16,6 +16,16 @@ function fmt(at) {
 }
 
 // 系统管理员与其他角色互斥：勾选系统管理员时清掉业务角色，反之亦然
+// #1238（总成 7.1）：授角色出咨询业务负责人审批卡，批准后才生效；批准前旧角色继续生效
+export function PendingRoles({ u }) {
+  const add = (u.pending_roles || []).filter((r) => !u.roles.includes(r));
+  return (
+    <span className="chip c-a" title={`审批卡 #${u.pending_approval}：批准后角色为 ${(u.pending_roles || []).map((r) => ROLE_NAMES[r] || r).join("、") || "无"}`}>
+      待业务负责人审批：{add.map((r) => ROLE_NAMES[r] || r).join("、") || "调整角色"}
+    </span>
+  );
+}
+
 function toggleRole(roles, code) {
   if (roles.includes(code)) return roles.filter((r) => r !== code);
   if (code === SYS_ADMIN) return [SYS_ADMIN];
@@ -227,7 +237,7 @@ export default function Users() {
       <section className="pnl pad" aria-label="用户列表">
         <div className="sub">
           系统管理员只管账号和角色，看不到项目和对话；安全审计员由单独任命，只能在服务器命令行授予，这里不能修改审计员账号。
-          你不能修改自己的角色或停用自己。所有操作都写入审计日志。
+          你不能修改自己的角色或停用自己。给人加角色（含新建用户时选的角色）会出咨询业务负责人审批卡，批准后才生效；减角色立即生效。所有操作都写入审计日志。
         </div>
         {error && <div className="err" role="alert">{error}</div>}
         {users?.length > 0 && (
@@ -273,7 +283,8 @@ export default function Users() {
                     <td>
                       <span className="row g4 wrap">
                         {u.roles.map((r) => <span key={r} className={`chip ${r === AUDITOR || r === SYS_ADMIN ? "c-n" : "c-c"}`}>{ROLE_NAMES[r] || r}</span>)}
-                        {u.roles.length === 0 && <span className="sub">未分配</span>}
+                        {u.roles.length === 0 && !u.pending_roles && <span className="sub">未分配</span>}
+                        {u.pending_roles && <PendingRoles u={u} />}
                       </span>
                     </td>
                     <td><Status u={u} /></td>
