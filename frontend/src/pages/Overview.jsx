@@ -259,8 +259,11 @@ export default function Overview({ code, focus }) {
           {persons.length > 0 && (
             <div className="mt6"><div className="tbl-wrap">
               <table className="tbl">
-                <thead><tr><th>角色</th><th>姓名</th><th>作用</th></tr></thead>
-                <tbody>{persons.map((k) => <tr key={k.id}><td>{k.role}</td><td>{k.name}</td><td>{k.signer ? "授权书签字人" : "—"}</td></tr>)}</tbody>
+                <thead><tr><th>角色</th><th>姓名</th><th>作用</th><th>态度 / 关注</th><th>上次接触</th></tr></thead>
+                <tbody>{persons.map((k) => (
+                  <tr key={k.id}><td>{k.role}</td><td>{k.name}</td><td>{k.signer ? "授权书签字人" : "—"}</td>
+                    <td>{k.attitude || "—"}</td><td>{k.last_contact || "—"}</td></tr>
+                ))}</tbody>
               </table>
             </div></div>
           )}

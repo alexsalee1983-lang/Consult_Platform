@@ -99,6 +99,7 @@ KINDS: dict[str, str] = {
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
     "auth_signback": "授权书签回提醒",
     "meeting_return": "会后回流逾期",                   # issue 1342：会后固定回流材料过了截止未回流（app/project/meeting_returns.py）
+    "retro_team": "复盘团队补充",                    # #1339：项目经理填了三问，成员各补一条（app/project/retro.py）
     "manday_deviation": "人日偏差提醒",                # issue 1298：实际与计划人日差超过 0.5 天（app/project/plan_mandays.py）                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
     "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
@@ -121,13 +122,13 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签", "meeting_return": "去催收", "manday_deviation": "去看计划", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
+          "auth_signback": "去催签", "meeting_return": "去催收", "retro_team": "去补一条", "manday_deviation": "去看计划", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办", "kb_purchase": "去决定"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "meeting_return": 2, "manday_deviation": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "meeting_return": 2, "retro_team": 3, "manday_deviation": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3, "kb_purchase": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
@@ -177,7 +178,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "kb_purchase": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
-            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "manday_deviation": "exception",
+            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "meeting_return": "material", "retro_team": "material", "manday_deviation": "exception",
             "interview": "material", "ask_now": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
@@ -730,7 +731,7 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
         rows.sort(key=lambda t: t.ref_id)
         merged[id(rows[0])] = Task(
             kind=kind, ref_id=rows[0].ref_id, title=f"{f'批次 {batch}' if batch else '未分批'} · {len(rows)} 条{GROUP_KINDS[kind]}",
-            link=f"/kb/card/batch?kind={kind}&batch={batch}" if batch else f"/kb/review?tab={tab}", impact=max(t.impact for t in rows),
+            link=f"/kb/card/batch?kind={kind}&batch={batch}" if batch else f"/kb/card/version?tab={tab}", impact=max(t.impact for t in rows),
             uncertainty=max(t.uncertainty for t in rows), created_ts=min(t.created_ts for t in rows),
             count=len(rows), batch=batch, tab=tab, refs=tuple(t.ref_id for t in rows), projects=tuple(sorted({p for t in rows for p in t.projects})),
             situation=f"同一入库批次的 {len(rows)} 条知识条目{GROUP_KINDS[kind]}",
@@ -856,6 +857,14 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               impact_text="偏差大要么调整计划、要么登记变更，复盘的估算偏差也取这里",
                               fields=[_field("actual", "实际人日", str(d["actual"])),
                                       _field("planned", "计划人日", str(d["planned"]))]))
+    if codes:                                                # #1339：复盘团队补充（项目经理填了三问，我还没补）
+        from . import retro
+
+        for pid in retro.team_pending(db, user, set(codes) - managed):
+            code = codes[pid]
+            tasks.append(Task(kind="retro_team", ref_id=pid, project_code=code, link=f"/project/{code}/n5-close?tab=retro",
+                              title="结项复盘：补一条你的经验", impact=1.0,
+                              situation="项目经理已填复盘三问，团队每人补一条，提交知识中心时一并去标识"))
     if codes and KNOWLEDGE_EXPERT in roles:                  # 六期 #1133：深度档待知识专家审阅
         from . import quality
 
@@ -1083,7 +1092,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         if exc and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
             by = Counter(r["label"] for r in exc)
             tasks.append(Task(kind="ingest_exception", ref_id=0, title=f"入库例外 {len(exc)} 项待处理",
-                              link="/kb/review", impact=1.0 + min(len(exc), 20) * 0.05,
+                              link="/kb/card/version", impact=1.0 + min(len(exc), 20) * 0.05,
                               situation="、".join(f"{k} {n}" for k, n in by.most_common())))
         for a in db.scalars(select(KbAlarm).where(KbAlarm.status == "open")):
             tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",
