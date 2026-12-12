@@ -91,7 +91,7 @@ const MATRIX = [
   ["ld", "/indicators", true], ["ld", "/quality-incidents", true],
   ["ld", "/settings/rules", true], ["ld", "/kb/health", true], ["ld", "/audit", false], ["ld", "/admin/users", false],
   ["ex", "/kb/review", true], ["ex", "/kb/sources", true], ["ex", "/kb/health", true],
-  ["km", "/kb/review", true], ["km", "/kb/signoff", true],
+  ["km", "/kb/review", true], ["km", "/kb/card/signoff", true],
   ["gw", "/kb/poison", true], ["au", "/kb/poison", false], ["sa", "/kb/poison", false],   // 六期 #1134 D33：投毒页与后端 require_business 一致
   ["sa", "/my-tasks", true], ["sa", "/kb/health", false], ["sa", "/projects", false], ["sa", "/admin/users", true], ["sa", "/audit", false],
   ["au", "/my-tasks", false], ["au", "/kb/health", false], ["au", "/projects", false], ["au", "/audit", true], ["au", "/admin/users", false],
