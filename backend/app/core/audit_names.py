@@ -153,6 +153,7 @@ NAMES: dict[str, str] = {
     "policy_pack.revise": "修订制度",
     "post_interview.answer": "访谈后补问作答",
     "profile.save": "保存个人设置",
+    "project.statutory_hold": "法定底稿保留标注",
     "project.acceptance": "项目验收", "project.archive": "项目归档", "project.authorization.promise": "授权书承诺签回",
     "project.authorization.record": "登记授权书", "project.authorization.verify": "核验授权书",
     "project.client_ack": "客户告知回执", "project.config_backfill": "补项目配置", "project.consent": "客户同意",
