@@ -2,8 +2,9 @@
 
 - upload：知识管理员上传采集机回传批次的 zip（平铺：manifest.json + 文件）。先在内存里检查是 zip、条目平铺、
   不超上限、带 manifest.json，否则整包拒收；原件只经 storage.py 存进知识区，耗时的核对入库走后台任务 kb.gap_return。
-- _job：解压到临时目录，走 gap_pool.import_return（清单、哈希、白名单核对，通过才关缺口），再按命令行
-  kb-acquire-import --auto-manifest 同口径生成下载清单走 autopublish，最后 check_intake 推入库报警、排法规生命周期复查。
+- _job：解压到临时目录，走入库流水线 ingest_run.run（#1249，与命令行 kb-ingest-run、定时任务同一条：核对清单哈希白名单
+  → 切条核验直接发布（批次号 G-…）→ 回归评测退化整批撤回 → 排 Agent 抽检），最后 check_intake 推入库报警、
+  排法规生命周期复查。同一批次（清单哈希相同）已处理过的不再入库。
 审计只记大小、哈希前缀和任务号，不记文件名、网址（核对结果的审计 kb.gap.return 由 import_return 记）。
 """
 from __future__ import annotations
@@ -24,7 +25,7 @@ from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import User
 from ..services import jobs, storage
 from . import acquisition as acq
-from . import autopublish, gap_loop, gap_pool
+from . import gap_loop, ingest_run
 from . import source_registry as reg
 
 JOB_KIND = "kb.gap_return"
@@ -85,18 +86,13 @@ def _job(payload: dict, ctx: jobs.JobContext | None) -> None:
             for info in z.infolist():
                 if not info.is_dir():
                     (batch / info.filename).write_bytes(z.read(info))
-        report, _closed = gap_pool.import_return(db, batch, actor=actor)
-        if not report.ok:
-            return                                  # 整批拒收，审计 kb.gap.return 已记问题类别
-        text, _unmatched = gap_pool.publish_manifest(db, batch, skip=set(report.listing))
-        stored: int | None = 0
-        if len(text.splitlines()) > 1:
-            manifest = Path(tmp) / "manifest.csv"
-            manifest.write_text(text, encoding="utf-8")
-            r = autopublish.run(db, user, manifest, batch)
-            stored = sum(d.published + d.manual + d.unchanged for d in r.docs)
-        gap_loop.check_intake(db, batch, report, stored, actor=actor)
-        if stored:
+        r = ingest_run.run(db, user, batch, questions=ingest_run.questions_path())
+        if r.status == "error":
+            raise RuntimeError(r.reason or "入库流水线出错")
+        if r.report is None or not r.report.ok:
+            return                                  # 已处理过的批次 / 整批拒收（审计 kb.gap.return、kb.ingest_batch 已记）
+        gap_loop.check_intake(db, batch, r.report, r.stored, actor=actor)
+        if r.stored and r.status != ingest_run.ROLLED_BACK:
             from . import basis_downgrade          # 六期 B59：回传入库当天再跑法规生命周期（与命令行一致）
             jobs.enqueue(db, basis_downgrade.SWEEP_KIND, {"day": date.today().isoformat()}, created_by=actor,
                          max_attempts=2)

@@ -1,0 +1,68 @@
+// #1249：入库流水线例外清单并入“我的任务”——知识管理员一张“入库例外”汇总卡，点卡开抽屉列出各项（类别、条目、批次），
+// 条目链到审批队列；整批拒收只列批次号。虚拟数据。
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+
+const stub = {};
+vi.mock("../api.js", async (orig) => ({
+  ...(await orig()),
+  api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
+}));
+vi.mock("../auth.jsx", async (orig) => ({
+  ...(await orig()),
+  useAuth: () => ({ status: "ok", user: { username: "kadm", roles: ["knowledge_admin"] } }),
+}));
+const { default: MyTasks } = await import("../pages/MyTasks.jsx");
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let root, el;
+const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+async function render() {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => {
+    root = createRoot(el);
+    root.render(<MemoryRouter initialEntries={["/my-tasks"]}><Routes><Route path="/my-tasks" element={<MyTasks />} /></Routes></MemoryRouter>);
+  });
+  await tick();
+  return el;
+}
+afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
+
+const TASK = { kind: "ingest_exception", ref_id: 0, title: "入库例外 3 项待处理", link: "/kb/review", project_code: "", impact: 1,
+  uncertainty: 0, score: 1, blocked: "", folded: false, returnable: false, fields: [], situation: "核验失败 2、整批拒收 1",
+  supplement: "", action: "去查看", impact_text: "", minutes: 15, layer: "week", group: "exception", domain: "knowledge",
+  priority: 4, know_type: "", card: [] };
+const MINE = { tasks: [TASK], kinds: { ingest_exception: { name: "入库例外", count: 1 } }, quota: 10, pending: 1, minutes: 15,
+  auto_done: 0, member_projects: 0, week: null };
+const ROWS = { items: [
+  { kind: "verify_failed", label: "核验失败", doc_id: "KB-L-0001", version: 2, version_id: 41, batch: "G-ab12" },
+  { kind: "rolled_back", label: "整批撤回", doc_id: "KB-L-0002", version: 1, version_id: 42, batch: "G-cd34" },
+  { kind: "batch_rejected", label: "整批拒收", batch: "G-ef56", at: "2026-12-11T02:00:00" },
+] };
+
+test("点卡打开抽屉，列出例外类别、条目和批次，条目链到审批队列", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  stub.kbIngestExceptions = () => Promise.resolve(ROWS);
+  const c = await render();
+  expect(c.textContent).toContain("入库例外 3 项待处理");
+  expect(c.querySelector('dialog[aria-label="入库例外"]')).toBeNull();
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去查看").click(); });
+  await tick();
+  const dlg = c.querySelector('dialog[aria-label="入库例外"]');
+  expect(dlg.textContent).toContain("核验失败");
+  expect(dlg.textContent).toContain("KB-L-0002 v1");
+  expect(dlg.textContent).toContain("G-ef56");
+  const hrefs = [...dlg.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+  expect(hrefs).toContain("/kb/review?version=41");
+});
+
+test("读取失败在抽屉里报错", async () => {
+  stub.myTasks = () => Promise.resolve(MINE);
+  stub.kbIngestExceptions = () => Promise.reject(new Error("网络中断"));
+  const c = await render();
+  await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "去查看").click(); });
+  await tick();
+  expect(c.querySelector('dialog[aria-label="入库例外"]').textContent).toContain("网络中断");
+});
