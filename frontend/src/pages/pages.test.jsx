@@ -188,7 +188,7 @@ test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ①
   stub.gapJudgement = async () => ({ items: [{ conclusion: "met" }, { conclusion: "unmet" }, { conclusion: "partial" }],
     cards: [{ fid: "F-2", domain: "数据共享", gap: "缺合同约束", risk_level: "中" }, { fid: "F-1", domain: "数据出境", gap: "出境自评估未报", risk_level: "高" }] });
   stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }, { username: "u2", display_name: "顾问乙", project_role: "consultant" }];
-  stub.keyPersons = async () => ({ persons: [{ id: 1, role: "科技部总经理", name: "联系人甲", status: "active", signer: true }, { id: 2, role: "旧接口人", name: "联系人乙", status: "left" }] });
+  stub.keyPersons = async () => ({ persons: [{ id: 1, role: "科技部总经理", name: "联系人甲", status: "active", signer: true, attitude: "支持", last_contact: "01-07 现场" }, { id: 2, role: "旧接口人", name: "联系人乙", status: "left" }] });
   const c = await render(<Overview code="BANK-A" />);
   expect(c.querySelector("h1").textContent).toBe("驾驶舱");   // issue 910 走查：页头标题按 54-v4 只写“驾驶舱”，服务名进 cap
   expect(c.querySelector(".cap").textContent).toContain("安全运营中心建设");
@@ -225,8 +225,8 @@ test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ①
   expect(team.querySelector("b").textContent).toBe("⑥ 客户关键人");
   expect(team.textContent).toContain("只读");
   expect(team.textContent).not.toContain("顾问乙");
-  expect([...team.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["角色", "姓名", "作用"]);
-  expect([...team.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent))).toEqual([["科技部总经理", "联系人甲", "授权书签字人"]]);
+  expect([...team.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["角色", "姓名", "作用", "态度 / 关注", "上次接触"]);   // issue 1353 补后两列
+  expect([...team.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent))).toEqual([["科技部总经理", "联系人甲", "授权书签字人", "支持", "01-07 现场"]]);
   expect(team.textContent).not.toContain("旧接口人");                         // 离任的不列
   expect(team.querySelector('a[href="/project/BANK-A/settings?tab=team"]').textContent).toContain("客户通讯录（维护）");
   expect(team.querySelector("input, button")).toBeNull();

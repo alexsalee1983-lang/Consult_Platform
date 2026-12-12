@@ -134,3 +134,26 @@ def test_field_matrix_lists_key_persons_row(proj):
     f = {x["key"]: x for x in pm.get(f"/api/projects/{code}/field-matrix").json()["fields"]}
     assert f["key_persons"]["mode"] == "edit" and "离任" in f["key_persons"]["rule"]
     assert f["key_persons"]["current"] == "在任 1 · 离任 0"
+
+
+def test_attitude_and_last_contact_columns_issue_1353(proj):
+    """issue 1353：54-v4 驾驶舱 ⑥ 表头 角色 / 作用 / 态度·关注 / 上次接触，补两列字段，项目经理可改并留痕。"""
+    code, member, pm = proj
+    k = _add(pm, code, attitude="关注监管检查", last_contact="01-05 电话")
+    assert k["attitude"] == "关注监管检查" and k["last_contact"] == "01-05 电话"
+    r = pm.patch(_url(code, k["id"]), json={"attitude": "支持", "last_contact": "01-07 现场"})
+    assert r.status_code == 200, r.text
+    assert r.json()["attitude"] == "支持" and r.json()["last_contact"] == "01-07 现场" and r.json()["version"] == 2
+    row = member.get(_url(code)).json()["persons"][0]
+    assert row["attitude"] == "支持" and row["last_contact"] == "01-07 现场"
+    assert member.patch(_url(code, k["id"]), json={"attitude": "x"}).status_code == 403
+    # 不填默认空串；超长拒收；签回过的人这两列仍可改
+    k2 = _add(pm, code, name="【姓名2】")
+    assert k2["attitude"] == "" and k2["last_contact"] == ""
+    assert pm.patch(_url(code, k2["id"]), json={"attitude": "长" * 65}).status_code == 422
+    pm.patch(_url(code, k2["id"]), json={"signed": True})
+    assert pm.patch(_url(code, k2["id"]), json={"last_contact": "01-06 电话"}).status_code == 200
+    # 审计只记字段名，不记内容
+    with SessionLocal() as db:
+        logs = db.scalars(select(AuditLog).where(AuditLog.action == "project.key_person")).all()
+    assert logs and all("监管" not in x.detail and "电话" not in x.detail for x in logs)

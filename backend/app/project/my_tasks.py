@@ -729,7 +729,7 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
         rows.sort(key=lambda t: t.ref_id)
         merged[id(rows[0])] = Task(
             kind=kind, ref_id=rows[0].ref_id, title=f"{f'批次 {batch}' if batch else '未分批'} · {len(rows)} 条{GROUP_KINDS[kind]}",
-            link=f"/kb/card/batch?kind={kind}&batch={batch}" if batch else f"/kb/review?tab={tab}", impact=max(t.impact for t in rows),
+            link=f"/kb/card/batch?kind={kind}&batch={batch}" if batch else f"/kb/card/version?tab={tab}", impact=max(t.impact for t in rows),
             uncertainty=max(t.uncertainty for t in rows), created_ts=min(t.created_ts for t in rows),
             count=len(rows), batch=batch, tab=tab, refs=tuple(t.ref_id for t in rows), projects=tuple(sorted({p for t in rows for p in t.projects})),
             situation=f"同一入库批次的 {len(rows)} 条知识条目{GROUP_KINDS[kind]}",
@@ -1068,7 +1068,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         if exc and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
             by = Counter(r["label"] for r in exc)
             tasks.append(Task(kind="ingest_exception", ref_id=0, title=f"入库例外 {len(exc)} 项待处理",
-                              link="/kb/review", impact=1.0 + min(len(exc), 20) * 0.05,
+                              link="/kb/card/version", impact=1.0 + min(len(exc), 20) * 0.05,
                               situation="、".join(f"{k} {n}" for k, n in by.most_common())))
         for a in db.scalars(select(KbAlarm).where(KbAlarm.status == "open")):
             tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",

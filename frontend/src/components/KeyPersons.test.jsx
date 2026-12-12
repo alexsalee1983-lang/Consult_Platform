@@ -84,3 +84,32 @@ test("普通成员只看，没有编辑控件", async () => {
   expect(c.textContent).toContain("项目经理");
   expect(c.textContent).toContain("【姓名2】");
 });
+
+test("issue 1353：态度 / 关注、上次接触两列可看可改，新增时一并提交", async () => {
+  stub.keyPersons = vi.fn(async () => ({ manager: true, persons: [K(3, "风险部负责人（参与）", "【姓名3】",
+    { attitude: "数据分级口径有异议", last_contact: "01-06 电话" })] }));
+  stub.editKeyPerson = vi.fn(async () => ({ version: 2 }));
+  stub.addKeyPerson = vi.fn(async () => ({}));
+  const c = await render(<KeyPersons code="BANK-A" />);
+  expect([...c.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(
+    ["角色", "姓名", "联系方式", "态度 / 关注", "上次接触", "状态", "能怎么改"]);
+  const r = row(c, "【姓名3】");
+  expect(r.querySelector('input[placeholder="态度 / 关注"]').value).toBe("数据分级口径有异议");
+  await type(r.querySelector('input[placeholder="上次接触"]'), "01-08 现场");
+  await act(async () => btn(row(c, "【姓名3】"), "保存").click());
+  expect(stub.editKeyPerson).toHaveBeenCalledWith("BANK-A", 3, { last_contact: "01-08 现场" });
+
+  const add = c.querySelector('[aria-label="新增关键人"]');
+  await type(add.querySelector('input[placeholder="姓名"]'), "【姓名4】");
+  await type(add.querySelector('input[placeholder="态度 / 关注"]'), "支持");
+  await act(async () => btn(add, "新增关键人").click());
+  expect(stub.addKeyPerson).toHaveBeenCalledWith("BANK-A",
+    { role: "", name: "【姓名4】", contact: "", attitude: "支持", last_contact: "" });
+});
+
+test("issue 1353：成员只读时两列显示文字，空的显示 —", async () => {
+  stub.keyPersons = async () => ({ manager: false, persons: [K(3, "风险部负责人", "【姓名3】", { attitude: "支持", last_contact: "" })] });
+  const c = await render(<KeyPersons code="BANK-A" />);
+  const tds = [...row(c, "【姓名3】").querySelectorAll("td")].map((td) => td.textContent);
+  expect(tds.slice(3, 5)).toEqual(["支持", "—"]);
+});
