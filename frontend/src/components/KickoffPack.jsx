@@ -13,7 +13,17 @@ const MISSING = "待补";
 // issue 1335 / 1342：在哪确认（产品基线默认，会前可改并落库；开会时会后项自动记“待定”进离线确认表，启动会开了以后只读）
 const WHERE = { on: ["会上", "ok"], after: ["会后", "warn"] };
 const FORMAT = { pptx: "PPT", docx: "Word", xlsx: "Excel" };
-const SINGLE = new Set(["confirm_sheet", "notice"]);   // 后端可单件下载的两件；PPT 在 D1 页预览导出，资料清单随 A107 版式接入
+const SINGLE = new Set(["confirm_sheet", "notice"]);
+// issue 1361（54-v4 f-m1-pre）：默认只看与基线不同的项——非产品基线 / 档位规则来源、会后确认、待补；“显示全部”展开
+const BASE = new Set(["产品基线", "档位规则"]);
+const differs = (r) => !BASE.has(r.source) || r.where === "after" || (r.default_where && r.where !== r.default_where);
+// issue 1361（54-v4 f-m1-ws）：模板结构与逐页取数来源（写法随黄金样例更新，版式由公司模板管）
+const TEMPLATE = [
+  ["1", "封面 · 项目名、日期、双方", "自动填"], ["2", "项目背景与目标", "取合同要点卡 + 售前纪要"],
+  ["3-4", "范围与交付件", "取合同要点卡"], ["5-7", "工作方法与 5 场客户会", "按档位生成"],
+  ["8-9", "调研安排与访谈日程", "取主计划"], ["10-14", "请您确认（A～G）", "取请您确认清单"],
+  ["15-16", "数据保护承诺、下一步", "固定文本"],
+];   // 后端可单件下载的两件；PPT 在 D1 页预览导出，资料清单随 A107 版式接入
 
 export default function KickoffPack({ code }) {
   const [d, setD] = useState(null);
@@ -21,6 +31,7 @@ export default function KickoffPack({ code }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState("mat");
+  const [all, setAll] = useState(false);
   useEffect(() => {
     api.kickoffPack(code).then(setD).catch((e) => setError(e.message || "加载失败"));
   }, [code]);
@@ -41,6 +52,7 @@ export default function KickoffPack({ code }) {
   const { doubts = [], golden = [], gates = [] } = d.rail || {};
   const failed = gates.filter((g) => !g.ok);
   const d1 = delivTo(code, "D1");
+  const diff = d.confirm.filter(differs);
 
   return (
     <section className="desk" aria-label="启动会材料">
@@ -78,14 +90,31 @@ export default function KickoffPack({ code }) {
             </div>
           </section>
 
+          <section className="pnl pad" aria-label="模板">
+            <div className="sb"><h2 className="h2">模板</h2><StatusChip tone="info">来自黄金样例</StatusChip></div>
+            <div className="sub">写法随黄金样例更新；版式由公司模板管；本项目改动只改本项目稿，结项时可提名为新样例。</div>
+            <details className="exp">
+              <summary>预览模板结构</summary>
+              <div className="tbl-wrap">
+                <table className="tbl">
+                  <thead><tr><th>页</th><th>模板结构</th><th>本项目</th></tr></thead>
+                  <tbody>{TEMPLATE.map(([pg, t, src]) => <tr key={pg}><td>{pg}</td><td>{t}</td><td className="sub">{src}</td></tr>)}</tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+
           <section className="pnl pad" aria-label="请您确认清单">
-            <h2 className="h2">请您确认清单</h2>
-            <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。{d.where_locked ? "启动会已开，会上 / 会后按开会时生成。" : "“在哪确认”可在会前改，会后项开会时自动进离线确认表。"}会上确认 {d.confirm.filter((r) => r.where !== "after").length} · 会后确认 {d.confirm.filter((r) => r.where === "after").length}</div>
+            <div className="sb">
+              <h2 className="h2">{all ? `请您确认清单 · 全部 ${d.confirm.length} 项` : `与基线不同的 ${diff.length} 项`}</h2>
+              <button type="button" className="btn sm" onClick={() => setAll(!all)}>{all ? `只看与基线不同的 ${diff.length} 项` : `显示全部 ${d.confirm.length} 项`}</button>
+            </div>
+            <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。与基线不同含会后确认项、改过在哪确认的项与待补项。{d.where_locked ? "启动会已开，会上 / 会后按开会时生成。" : "“在哪确认”可在会前改，会后项开会时自动进离线确认表。"}A～G 共 {d.confirm.length} 项 · 会上确认 {d.confirm.filter((r) => r.where !== "after").length} · 会后确认 {d.confirm.filter((r) => r.where === "after").length}</div>
             <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>类别</th><th>确认事项</th><th>建议值</th><th>在哪确认</th><th>来源</th></tr></thead>
               <tbody>
-                {d.confirm.map((r) => (
+                {(all ? d.confirm : diff).map((r) => (
                   <tr key={r.key}>
                     <td>{r.category} {r.category_name}</td>
                     <td>{r.label}</td>

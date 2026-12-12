@@ -1,7 +1,7 @@
 // 六期 A90、A91：知识可写标识的显示口径
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { kbLineLink, kbLineRate, kbLineText, precheckPending, precheckText, sectionMark, tradeoffText, SLOT_MARK, slotRows, slotSummary, tocDot } from "./kbWritable.js";
+import { chapterName, kbLineLink, kbLineRate, kbLineText, mmdd, precheckCards, precheckPending, precheckRows, precheckText, sectionMark, tradeoffText, SLOT_MARK, slotRows, slotSummary, tocDot } from "./kbWritable.js";
 
 const view = { product: "SOC", sections: [
   { seq: 1, status: "blocked", slots: [{ slot: "d4-basis", layer: "依据", state: "missing", reasons: ["没有"] }], weak_refs: [] },
@@ -49,6 +49,28 @@ test("A101 知识预检回显：未推入、已推入、已补齐", () => {
   assert.equal(precheckText(done), "补齐：2/2 项已推入导入计划，1 项已补齐 · 需在 2027-03-01 前");
   assert.equal(precheckPending(done), false);
   assert.equal(precheckText({ defined: false, gaps: [] }), "");
+});
+
+// issue 1362（54-v4 f-p-kb）：逐章表 交付件·章节｜状态｜缺什么｜哪天要用｜补齐方式，四卡 可写/短板/无知识/最早要用
+test("知识预检逐章表与四卡（54-v4）", () => {
+  assert.equal(chapterName("DSM.D4.ch05", "DSM"), "差距分析报告 · 第 5 章");
+  assert.equal(chapterName("SOC.事件响应", "SOC"), "事件响应");
+  const pre = { defined: true, product: "DSM", need_by: "2027-01-20", counts: { writable: 41, weak: 5, blocked: 1 },
+    chapters: [{ chapter: "DSM.D2.ch3", status: "weak", label: "勉强" }, { chapter: "DSM.D4.ch5", status: "weak", label: "勉强" },
+      { chapter: "DSM.D5.ch1", status: "writable", label: "可写" }, { chapter: "DSM.D6.ch2", status: "blocked", label: "不能写" }],
+    gaps: [{ key: "a", layer: "依据", chapters: ["DSM.D2.ch3"], pushed: true, state: "open", state_label: "补齐中", route: "collect", need_by: "2026-12-15" },
+      { key: "b", layer: "样例", chapters: ["DSM.D4.ch5"], pushed: false, state: "pending", state_label: "未推入", route: "", need_by: null }] };
+  const rows = precheckRows(pre);
+  assert.deepEqual(rows.map((r) => [r.name, r.label, r.missing, r.needBy, r.way]), [
+    ["调研包 · 第 3 章", "短板", "依据", "2026-12-15", "已自动排补齐 · 补齐中"],
+    ["差距分析报告 · 第 5 章", "短板", "样例", "2027-01-20", "待生成补齐计划"],
+    ["目标方案 · 第 1 章", "可写", "—", "2027-01-20", "—"],
+    ["制度包 · 第 2 章", "无知识", "—", "2027-01-20", "需你补一句经验或指定参考"],
+  ]);
+  assert.deepEqual(precheckCards(pre), { writable: 41, total: 47, weak: 5, blocked: 1, earliest: "2026-12-15", earliestOf: "调研包 · 第 3 章" });
+  assert.equal(mmdd("2026-12-15"), "12-15");
+  assert.equal(mmdd(""), "—");
+  assert.deepEqual(precheckRows({ defined: false }), []);
 });
 
 // 六期 B48①：编辑器侧栏本章槽位三态 + 原因（一色一义，v4 定稿）与“缺口转知识任务”
