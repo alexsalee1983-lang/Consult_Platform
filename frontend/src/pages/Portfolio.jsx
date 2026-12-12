@@ -6,6 +6,8 @@ import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { blockedReason, can } from "../allowed.js";
+import { LIGHT_NAME, Radar } from "../components/charts.jsx";
+import { kbLineLink } from "../kbWritable.js";
 
 const DSTAT = [["signed", "已签署"], ["review", "待签署"], ["drafting", "编写中"], ["not_started", "未开始"]];
 
@@ -63,8 +65,9 @@ export default function Portfolio({ embedded = false }) {
       )}
       {!rows && !error && <Loading />}
       {rows && !rows.length && <EmptyState title="还没有项目">到“我的项目”立项后，这里会列出全部项目的进度。</EmptyState>}
+      {rows && rows.some((p) => !p.deleted) && <PortfolioCards rows={rows.filter((p) => !p.deleted)} />}
       {rows && rows.length > 0 && (
-        <section className="pnl pad">
+        <section className="pnl pad" aria-label="项目明细">
           <div className="tbl-wrap">
           <table className="tbl">
             <thead>
@@ -135,5 +138,74 @@ export function KbTradeoffs({ focus = "" }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+// 单 1250（54-v4 PORT）：组合视图——每个在办项目一张卡：五维健康雷达（凹进去的那一角就是问题）、进度%、下一关口、专家队列；
+// 下方“知识可写情况”每项目一行，点开到健康总览。数据只取 GET /api/portfolio 的灯与计数（元数据），非成员卡片不可进入。
+function PortfolioCards({ rows }) {
+  return (
+    <>
+      <section className="pnl pad" aria-label="组合视图">
+        <div className="row wrap"><b>组合视图</b><span className="f1" />
+          <span className="sub">形状越饱满越健康；红虚线是警戒线，凹进去的那一角就是问题</span></div>
+        <div className="pf-cards">{rows.map((p) => <PortfolioCard key={p.code} p={p} />)}</div>
+      </section>
+      <section className="pnl pad" aria-label="知识可写情况">
+        <div className="row wrap"><b>知识可写情况</b><span className="sub">每个项目一行；点开到健康总览</span></div>
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>项目</th><th>产品</th><th>可写情况</th><th>备注</th></tr></thead>
+            <tbody>{rows.map((p) => <KbRow key={p.code} p={p} />)}</tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function PortfolioCard({ p }) {
+  const radar = p.radar || [];
+  const reds = radar.filter((x) => x.light === "r").length;
+  const label = `${p.code} 五维：${radar.map((x) => `${x.axis}${LIGHT_NAME[x.light] || ""}`).join("、")}`;
+  const body = (
+    <>
+      <div className="row"><b className="mono">{p.code}</b><span className="sub">{p.product_name}</span><span className="f1" />
+        {reds > 0 && <span className="chip c-r">红灯 {reds}</span>}</div>
+      <div className="pf-card-b">
+        {radar.length ? <Radar items={radar} label={label} /> : <div className="sub">五维计算中</div>}
+        <div className="col g4">
+          <div className="sub">进度</div>
+          <div className="row">
+            <span className="bar f1" role="meter" aria-label="进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.progress || 0}>
+              <i style={{ width: `${p.progress || 0}%` }} /></span>
+            <b className="mono">{p.progress || 0}%</b>
+          </div>
+          <div className="sub">下一关口</div><div>{p.next_gate || "—"}</div>
+          <div className="sub">专家队列</div><div>{p.expert_queue ? `${p.expert_queue} 条` : "—"}</div>
+        </div>
+      </div>
+    </>
+  );
+  return p.is_member
+    ? <Link to={`/project/${encodeURIComponent(p.code)}`} className="pnl pf-card" aria-label={`组合卡 ${p.code}`}>{body}</Link>
+    : <div className="pnl pf-card" aria-label={`组合卡 ${p.code}`} aria-disabled="true" title="非成员：只看元数据，进入请项目经理把你加入项目">{body}</div>;
+}
+
+function KbRow({ p }) {
+  const kb = p.kb;
+  if (!kb) return <tr><td className="mono">{p.code}</td><td>{p.product_name}</td><td className="sub">—</td><td className="sub">—</td></tr>;
+  const ok = kb.chapters - kb.knowledge_blocked;
+  return (
+    <tr>
+      <td className="mono">{p.code}</td>
+      <td>{p.product_name}</td>
+      <td>{kb.defined
+        ? <Link to={kbLineLink(kb)} title="按本项目产品、行业、地域对账，点开到健康总览对应格子">
+          <span className={`chip ${kb.knowledge_blocked ? "c-a" : "c-g"}`}>可写 {ok} / {kb.chapters} 章</span></Link>
+        : <span className="chip c-n">需求未定义</span>}</td>
+      <td className="sub">{[p.tier === "strict" ? "严格档 · 不回流知识" : "", kb.knowledge_blocked ? `${kb.knowledge_blocked} 章不能写` : "",
+        kb.client_missing ? `客户资料 ${kb.client_missing} 项未到` : ""].filter(Boolean).join(" · ") || "—"}</td>
+    </tr>
   );
 }

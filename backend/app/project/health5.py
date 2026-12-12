@@ -85,6 +85,8 @@ def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
     meet = next((m for m in pl["milestones"] if m["status"] != "done" and pm_line.meeting_name(m["what"])
                  and m["predicted"] and m["predicted"] >= today.isoformat()), None)
     worst = min((x["light"] for x in lights), key=lambda c: ORDER[c])
+    ms = pl["milestones"]
+    progress = round(sum(m["status"] == "done" for m in ms) / len(ms) * 100) if ms else 0   # 单 1250：关口完成比例
     return {"code": p.code, "light": "ok" if worst == "g" else worst, "lights": lights, "thresholds_note": "阈值待专家复核",
             "issues": [{"group": "客户", "items": _top(client)}, {"group": "我方", "items": _top(ours)},
                        {"group": "知识", "items": _top(know)}],
@@ -92,4 +94,4 @@ def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
             "next_meeting": ({"name": pm_line.meeting_name(meet["what"]), "date": meet["predicted"],
                               "stage": meet["stage"], "page": "n1-meet" if stages.phase_index(meet["stage"]) == 0 else "plan"}
                              if meet else None),
-            "kb": kb}
+            "kb": kb, "progress": progress}

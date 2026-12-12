@@ -3,6 +3,8 @@
 GET /api/portfolio   只给咨询业务负责人（其他角色 403）。每个项目只返回代号、产品、行业、档位、阶段、周次、项目经理、
                      成员数、交付件状态计数、保留期与删除状态、本人是否成员；不返回资料、纪要、交付件标题和正文、
                      确认卡、对话。进入驾驶舱仍按成员判断（非成员 404），见 app/core/permissions.py 规则 6。
+                     单 1250（54-v4 PORT）：另给五维雷达（只有维度、灯、分值，不含说明文字）、下一关口、进度%、专家队列条数、
+                     知识可写一行（只有计数与可写率，不含章名）；已删除项目不算。
 GET /api/portfolio/team-load  团队负载（六期 #1152 D36），同样只给咨询业务负责人，只返回人名和计数。
 """
 from collections import Counter
@@ -17,10 +19,28 @@ from ..core.auth import current_user
 from ..core.db import get_db, utcnow
 from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, require_business, roles_of
 from ..models import KbReview, Project, ProjectDeletion, ProjectMember, User
-from ..project import configs, retention
+from ..project import bulk, configs, depth, health5, retention
 from ..schemas import PHASES
 
 router = APIRouter(prefix="/api", tags=["portfolio"], dependencies=[Depends(require_business)])
+
+
+class RadarAxis(BaseModel):
+    axis: str
+    light: str                            # ok / y / r / g
+    score: int
+
+
+class KbRow(BaseModel):
+    product: str = ""
+    defined: bool = False
+    chapters: int = 0
+    knowledge_blocked: int = 0
+    client_missing: int = 0
+    rate: float | None = None
+    industry: str = ""
+    region: str = ""
+    cell: str = ""
 
 
 class PortfolioItem(BaseModel):
@@ -39,6 +59,24 @@ class PortfolioItem(BaseModel):
     deletion_status: str = ""             # 最近一条删除申请：pending / confirmed / done / cancelled；空 = 没有
     deleted: bool = False
     is_member: bool
+    radar: list[RadarAxis] = []           # 单 1250：五维健康雷达（进度 / 范围 / 证据 / 客户 / 投入）
+    next_gate: str = ""
+    progress: int = 0                     # 主计划关口完成比例
+    expert_queue: int = 0                 # 深度档待知识专家审阅的交付件数（标准档不走专家审阅）
+    kb: KbRow | None = None
+
+
+def _summary(db: Session, p: Project) -> dict:
+    """单 1250：组合视图卡与知识可写情况行，只取 health5 的灯和计数（不含问题文字、章名）。"""
+    h = health5.card(db, p)
+    g = h["next_gate"]
+    kb = h["kb"]
+    deep = depth.get(db, p) == "deep"
+    return {"radar": [RadarAxis(axis=x["axis"], light=x["light"], score=x["score"]) for x in h["lights"]],
+            "next_gate": f"{g['stage']} {(g['predicted'] or '')[5:]}".strip() if g else "",
+            "progress": h["progress"],
+            "expert_queue": sum(d.status == "review" for d in p.deliverables) if deep else 0,
+            "kb": KbRow(**{k: kb.get(k) for k in KbRow.model_fields})}
 
 
 @router.get("/portfolio", response_model=list[PortfolioItem])
@@ -52,18 +90,20 @@ def portfolio(db: Session = Depends(get_db), user: User = Depends(current_user))
     for pid, st in db.execute(select(ProjectDeletion.project_id, ProjectDeletion.status).order_by(ProjectDeletion.id)):
         latest[pid] = st
     configs.prefetch(db, [p.id for p in projects])     # 六期 #1115：快照行一次取齐
-    out = []
-    for p in projects:
-        mine = [m for m in members if m.project_id == p.id]
-        info = configs.info(db, p)
-        out.append(PortfolioItem(
-            code=p.code, product_name=info.get("product_name") or p.service, industry=p.industry, tier=p.tier,
-            phase_name=PHASES[p.phase] if 0 <= p.phase < len(PHASES) else "", week=p.week, total_weeks=p.total_weeks,
-            managers=[m.display_name or m.username for m in mine if m.project_role == PROJECT_MANAGER],
-            member_count=len(mine), deliverables=dict(Counter(d.status for d in p.deliverables)),
-            retention_state=retention.status(p).state, deletion_due_on=p.deletion_due_on,
-            deletion_status=latest.get(p.id, ""), deleted=p.deleted_at is not None,
-            is_member=any(m.user_id == user.id for m in mine)))
+    with bulk.scope(db, [p.id for p in projects if p.deleted_at is None]):   # 单 1250：健康卡各表一次取齐
+        out = []
+        for p in projects:
+            mine = [m for m in members if m.project_id == p.id]
+            info = configs.info(db, p)
+            out.append(PortfolioItem(
+                code=p.code, product_name=info.get("product_name") or p.service, industry=p.industry, tier=p.tier,
+                phase_name=PHASES[p.phase] if 0 <= p.phase < len(PHASES) else "", week=p.week, total_weeks=p.total_weeks,
+                managers=[m.display_name or m.username for m in mine if m.project_role == PROJECT_MANAGER],
+                member_count=len(mine), deliverables=dict(Counter(d.status for d in p.deliverables)),
+                retention_state=retention.status(p).state, deletion_due_on=p.deletion_due_on,
+                deletion_status=latest.get(p.id, ""), deleted=p.deleted_at is not None,
+                is_member=any(m.user_id == user.id for m in mine),
+                **(_summary(db, p) if p.deleted_at is None else {})))
     return out
 
 

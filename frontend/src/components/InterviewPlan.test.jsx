@@ -86,3 +86,24 @@ test("提纲页签：一角色一卡，派生角色标明来源", async () => {
   expect(c.textContent).toContain("告警如何分级");
   expect(c.textContent).toContain("按“值班分析员”派生");
 });
+
+test("覆盖检查：只列覆盖不足的场次给人看，覆盖够的自动通过；提纲卡标覆盖情况", async () => {
+  stub.interviewInputs = async () => ({ meeting_id: 1, window: { start: "2027-03-01", end: "2027-03-02" }, blackout: [], people: PEOPLE, unparsed: [] });
+  stub.interviewSaved = async () => ({ ...saved("draft"), review: { counts: { sessions: 2, auto_passed: 1, to_review: 1 },
+    to_review: [{ ...AUTO[1], reason: "关键控制项没问到 1 个", missing: ["8.1.4.3"], missing_key: ["8.1.4.3"] }] } });
+  stub.interviewOutline = async () => ({ cards: [
+    { role: "SOC 主管", manager: true, minutes: 60, purpose: "p", main: [], followup: [], observe: [], deep_dive: [], derived_from: null,
+      coverage: { ok: true, controls: 3, covered: 3, ratio: 1, missing: [], missing_key: [], reason: "" } },
+    { role: "值班分析员", manager: false, minutes: 45, purpose: "p", main: [], followup: [], observe: [], deep_dive: [], derived_from: null,
+      coverage: { ok: false, controls: 4, covered: 3, ratio: 0.75, missing: ["8.1.4.3"], missing_key: ["8.1.4.3"], reason: "关键控制项没问到 1 个" } }],
+  counts: { roles: 2, derived: 0, insufficient: 1 } });
+  const c = await render(<InterviewPlan code="BANK-A" />);
+  const box = c.querySelector('[aria-label="提纲覆盖检查"]');
+  expect(box.textContent).toContain("1 场覆盖够，自动通过");
+  expect(box.textContent).toContain("李四");
+  expect(box.textContent).not.toContain("张三");
+  expect(box.textContent).toContain("8.1.4.3");
+  await click([...c.querySelectorAll("button")].find((b) => b.textContent.startsWith("提纲")));
+  expect(c.querySelector('[aria-label="提纲 值班分析员"]').textContent).toContain("覆盖 3/4");
+  expect(c.querySelector('[aria-label="提纲 SOC 主管"]').textContent).toContain("覆盖 3/3");
+});

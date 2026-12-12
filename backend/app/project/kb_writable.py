@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from ..kb import meta, reconcile
 from ..kb import refs as kb_refs
 from ..models import Deliverable, KbItem, KbVersion, Project, ProjectConfig
+from . import bulk
 
 RULE = "kb_blocked"
 WEAK_RULE = "kb_weak"
@@ -34,7 +35,10 @@ def context(db: Session, p: Project) -> tuple[str, str, str]:
     """项目的 产品、行业（别名归一）、地域（立项预检按本项目组合当场对账，口径 v3.4 X21）。"""
     from ..services.indicators_v4 import _industry_of
 
-    prod = db.scalar(select(ProjectConfig.product).where(ProjectConfig.project_id == p.id))
+    got = bulk.rows(db, "config_product", p.id, lambda ids: bulk.group(db.execute(select(
+        ProjectConfig.project_id, ProjectConfig.product).where(ProjectConfig.project_id.in_(ids))).all(), lambda r: r[0]))
+    prod = (got[0][1] if got else None) if got is not None else db.scalar(
+        select(ProjectConfig.product).where(ProjectConfig.project_id == p.id))
     return str(prod or (p.service or "").strip().split(" ")[0]).upper(), _industry_of(p.industry), JURISDICTION
 
 
@@ -49,7 +53,7 @@ def _run(db: Session, p: Project, eng: reconcile.Engine | None = None) -> tuple[
         dem = reconcile.demands().get(product)
         if dem is None or not dem.chapters:
             return product, None
-        eng = reconcile.Engine(db)
+        eng = bulk.shared(db, "reconcile_engine", lambda: reconcile.Engine(db))   # 列表批量时整次请求共用一个
     if product not in eng.demands or not eng.demands[product].chapters:
         return product, None
     return product, eng.run(product, industry, jur)
