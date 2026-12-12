@@ -22,6 +22,7 @@ function Detail({ code, ev, onChange }) {
   const [markErr, setMarkErr] = useState("");
   const [editing, setEditing] = useState(null);   // null / "rename" / "delete"
   const [title, setTitle] = useState("");
+  const [misfiled, setMisfiled] = useState(false);
   useEffect(() => { api.evidence(code, ev.code).then(setD).catch(setError); }, [code, ev.code, ev.status]);
   useEffect(() => {
     api.members(code).then((ms) => setIsManager(ms.some((m) => m.username === user?.username && m.project_role === "manager")))
@@ -79,8 +80,12 @@ function Detail({ code, ev, onChange }) {
         <div className="col g6">
           <div className="sub">删除用于传错、录错。删除后编号 {ev.code} 保留不再使用，标题、正文和文件立即清空，不可撤销；
             同一文件可以重新上传（分配新编号）。交付件里已有的引用要删去后重新评审；已签署的交付件引用的不能删除。</div>
+          <label className="sub row">
+            <input type="checkbox" checked={misfiled} disabled={busy} onChange={(e) => setMisfiled(e.target.checked)} />
+            客户误交（含口令、漏洞细节、拓扑、业务数据等不该收的资料）：删除后进“客户要求”台账，24 小时内告知客户
+          </label>
           <div className="row">
-            <button className="btnp" disabled={busy} onClick={() => change(() => api.deleteEvidence(code, ev.code))}>确认删除</button>
+            <button className="btnp" disabled={busy} onClick={() => change(() => api.deleteEvidence(code, ev.code, misfiled))}>确认删除</button>
             <button className="btn" disabled={busy} onClick={() => setEditing(null)}>取消</button>
           </div>
         </div>

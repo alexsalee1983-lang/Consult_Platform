@@ -265,8 +265,10 @@ export const api = {
   renameEvidence: (code, ev, title) =>
     request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}`,
       { method: "PATCH", body: JSON.stringify({ title }) }),
-  deleteEvidence: (code, ev) =>
-    request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}`, { method: "DELETE" }),
+  // misfiled：客户误交（#1237 第 7 条），删除后登记“24 小时内告知客户”
+  deleteEvidence: (code, ev, misfiled = false) =>
+    request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}${misfiled ? "?misfiled=true" : ""}`,
+      { method: "DELETE" }),
   // 仅现场使用（M4 ③）：项目经理凭客户书面通知标注，平台删除原件和解析结果，不可撤销
   markLocalOnly: (code, ev, request_ref) =>
     request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}/local-only`,

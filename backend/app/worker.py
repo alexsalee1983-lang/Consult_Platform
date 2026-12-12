@@ -149,6 +149,19 @@ def _scan_loops() -> None:
         log.warning("交付侧闭环扫描出错：%s", type(e).__name__)
 
 
+def _scan_kb_remind() -> None:
+    """#1234 K2 ③b：知识待审版本 3 个工作日提醒、7 天升级的阶段落库（可重复执行，同一级只记一次）。"""
+    from .kb import review
+
+    try:
+        with SessionLocal() as db:
+            moved = review.remind(db)
+        if moved:
+            log.info("知识待审版本提醒与升级 %d 条", len(moved))
+    except Exception as e:  # noqa: BLE001
+        log.warning("知识待审提醒扫描出错：%s", type(e).__name__)
+
+
 def _scan_reconfirm() -> None:
     """平台规则（人工环节复查 K7）：复审到期的公开知识条目排知识审核 Agent 复查（可重复执行，本周期查过的不再排）。"""
     try:
@@ -439,6 +452,7 @@ def main() -> None:
             _scan_due()
             _scan_selfeval()
             _scan_loops()
+            _scan_kb_remind()
             _scan_reconfirm()
             _auto_flow()
             _verify_audit()
