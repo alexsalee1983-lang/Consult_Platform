@@ -5,7 +5,9 @@ import { api } from "../api.js";
 // 六期 A167：客户关键人（54-v4 设置 › 团队与转交；驾驶舱只读并链到这里）。
 // 项目经理：可新增，联系方式、角色可改（改后“已留痕 v+1”）；已在签回文件的人不能删、不能改名，只能标离任 / 换人；
 // 授权书签字人姓名只能经变更登记改。普通成员只看，没有编辑控件。
-const EMPTY = { name: "", role: "", contact: "" };
+const EMPTY = { name: "", role: "", contact: "", attitude: "", last_contact: "" };
+// issue 1353：54-v4 驾驶舱 ⑥ 表头的“态度 / 关注”“上次接触”两列（迁移 0097），规则同联系方式：在任可改，改后留痕。
+const EXTRA = [["attitude", "态度 / 关注"], ["last_contact", "上次接触"]];
 
 function Inp({ label, value, onChange, disabled }) {
   return (
@@ -62,7 +64,7 @@ export default function KeyPersons({ code }) {
       {d && d.persons.length > 0 && (
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>角色</th><th>姓名</th><th>联系方式</th><th>状态</th><th>能怎么改</th></tr></thead>
+            <thead><tr><th>角色</th><th>姓名</th><th>联系方式</th>{EXTRA.map(([f, l]) => <th key={f}>{l}</th>)}<th>状态</th><th>能怎么改</th></tr></thead>
             <tbody>
               {d.persons.map((k) => {
                 const edit = pm && k.can_edit;
@@ -77,6 +79,9 @@ export default function KeyPersons({ code }) {
                       {k.signed && !k.signer && <span className="chip c-n ml6">已在签回文件</span>}
                     </td>
                     <td>{edit ? <Inp label="联系方式" value={val(k, "contact")} disabled={busy} onChange={(v) => set(k, "contact", v)} /> : k.contact}</td>
+                    {EXTRA.map(([f, l]) => (
+                      <td key={f}>{edit ? <Inp label={l} value={val(k, f) ?? ""} disabled={busy} onChange={(v) => set(k, f, v)} /> : (k[f] || "—")}</td>
+                    ))}
                     <td><span className={`chip ${k.status === "active" ? "c-g" : "c-n"}`}>{k.status_name}</span></td>
                     <td>
                       <span className="sub">{k.rule}</span>
@@ -121,8 +126,8 @@ export default function KeyPersons({ code }) {
       )}
       {pm && (
         <div className="row mt8 g4" aria-label="新增关键人">
-          {["role", "name", "contact"].map((f) => (
-            <Inp key={f} label={{ role: "角色", name: "姓名", contact: "联系方式" }[f]} value={adding[f]} disabled={busy}
+          {[["role", "角色"], ["name", "姓名"], ["contact", "联系方式"], ...EXTRA].map(([f, l]) => (
+            <Inp key={f} label={l} value={adding[f]} disabled={busy}
               onChange={(v) => setAdding((a) => ({ ...a, [f]: v }))} />
           ))}
           <button type="button" className="btn sm" disabled={busy || !adding.name.trim()} onClick={async () => {

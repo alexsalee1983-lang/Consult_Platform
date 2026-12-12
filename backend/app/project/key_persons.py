@@ -16,7 +16,7 @@ from ..services import guard
 
 ACTIVE, LEFT = "active", "left"
 MAX_LEN = 64
-TEXT_FIELDS = ("name", "role", "contact")
+TEXT_FIELDS = ("name", "role", "contact", "attitude", "last_contact")   # 后两列 #1353：态度 / 关注、上次接触
 VIA_CHANGE = "授权书签字人只能经变更登记改（变更登记册）"
 SIGNED_RULE = "已出现在签回文件里，不能删、不能改名，只能标离任 / 换人"
 
@@ -42,7 +42,7 @@ def _text(db: Session, p: Project, user: User, op: str, values: dict[str, object
     out: dict[str, str] = {}
     for k, v in values.items():
         if not isinstance(v, str) or len(v.strip()) > MAX_LEN:
-            raise KeyPersonError(422, f"姓名、角色、联系方式要填文字，不超过 {MAX_LEN} 字")
+            raise KeyPersonError(422, f"姓名、角色、联系方式、态度 / 关注、上次接触要填文字，不超过 {MAX_LEN} 字")
         out[k] = v.strip()
     if "name" in out and not out["name"]:
         raise KeyPersonError(422, "姓名不能为空（可用占位符）")
@@ -69,7 +69,8 @@ def out(k: ProjectKeyPerson) -> dict:
         rule = "联系方式、角色可改；" + SIGNED_RULE
     else:
         rule = "全部可改，可删除"
-    return {"id": k.id, "name": k.name, "role": k.role, "contact": k.contact, "signed": k.signed,
+    return {"id": k.id, "name": k.name, "role": k.role, "contact": k.contact,
+            "attitude": k.attitude, "last_contact": k.last_contact, "signed": k.signed,
             "signer": k.signer, "status": k.status, "status_name": "在任" if active else "离任",
             "replaced_by": k.replaced_by, "version": k.version, "rule": rule,
             "can_edit": active, "can_rename": active and not (k.signed or k.signer),
@@ -91,7 +92,7 @@ def summary(db: Session, p: Project) -> str:
 
 def _new(db: Session, p: Project, user: User, body: dict[str, object], op: str) -> ProjectKeyPerson:
     vals = _text(db, p, user, op, {k: body.get(k, "") for k in TEXT_FIELDS})
-    k = ProjectKeyPerson(project_id=p.id, name=vals["name"], role=vals["role"], contact=vals["contact"],
+    k = ProjectKeyPerson(project_id=p.id, **vals,
                          signed=body.get("signed") is True, signer=body.get("signer") is True,
                          status=ACTIVE, version=1, created_by=user.username, updated_at=utcnow())
     db.add(k)
@@ -112,7 +113,7 @@ def edit(db: Session, p: Project, user: User, kid: int, changes: dict[str, objec
     _manager(db, p, user, "edit")
     unknown = sorted(set(changes) - {*TEXT_FIELDS, "signed", "signer"})
     if unknown or not changes:
-        raise KeyPersonError(422, "能改的是姓名、角色、联系方式和“已在签回文件”标记")
+        raise KeyPersonError(422, "能改的是姓名、角色、联系方式、态度 / 关注、上次接触和“已在签回文件”标记")
     if k.status != ACTIVE:
         raise KeyPersonError(409, "已离任，只读")
     if "signer" in changes and changes["signer"] is not k.signer:
