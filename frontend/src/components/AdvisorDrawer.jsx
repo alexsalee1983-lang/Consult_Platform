@@ -1,11 +1,11 @@
-// 五期 A63 顾问对话 v2（docs/交付链人机分工与页面.md 第八节，示意 24）：每页右侧一个入口，可展开全屏。
+// 五期 A63 顾问对话 v2（docs/交付链人机分工与页面.md 第八节，示意 24）：每页右侧一个入口（#1236 全屏对话页下线，只有抽屉）。
 // 在项目里：① 对话（带当前页上下文；同一项目同一会话，沿用最近一次对话；不选 Agent，平台路由），
 //           会改变东西的事出落地卡、确认后进归属地；② 待我处理（复用“我的任务”，只列本项目）。
 // 不在项目里：公司知识问答（只用公司知识库，不带项目资料）。
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api.js";
-import { ADVISOR_OPEN, advisorFullPath, pageContext, pickConversation, projectTodos } from "../cockpitDrawer.js";
+import { ADVISOR_OPEN, pageContext, pickConversation, projectTodos } from "../cockpitDrawer.js";
 import AdvisorChat, { KbAsk } from "./AdvisorChat.jsx";
 import Drawer from "./Drawer.jsx";
 import { Loading } from "./common.jsx";
@@ -29,7 +29,7 @@ function Todos({ items, onGo }) {
 }
 
 export default function AdvisorDrawer({ code = null }) {
-  const { pathname, search, state, key } = useLocation();
+  const { pathname, state, key } = useLocation();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("chat");
   const [todos, setTodos] = useState(code ? null : []);
@@ -58,7 +58,7 @@ export default function AdvisorDrawer({ code = null }) {
     return () => window.removeEventListener(ADVISOR_OPEN, f);
   }, []);
 
-  useEffect(() => {      // 全屏对话“收回抽屉”回来时自动打开抽屉（六期 A157 CS12）
+  useEffect(() => {      // 旧全屏对话地址、全局搜索“在顾问对话里问”带 openAdvisor 进来时自动打开抽屉（六期 A157 CS12、#1236）
     if (state?.openAdvisor) setOpen(true);
   }, [state, key]);
 
@@ -73,7 +73,7 @@ export default function AdvisorDrawer({ code = null }) {
         顾问对话{n > 0 && <span className="chip c-a ml6">待我处理 {n}</span>}
       </button>
       {open && (
-        <Drawer title="顾问对话" onClose={close} more={{ to: advisorFullPath(code, convId, pathname + search), label: "展开全屏" }}>
+        <Drawer title="顾问对话" onClose={close}>
           {!code ? <KbAsk /> : (
             <>
               <nav className="tabs" aria-label="抽屉分类">

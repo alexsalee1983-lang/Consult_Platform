@@ -53,7 +53,7 @@ def why_blocked(db: Session, user: User, project: Project, dcode: str = "") -> d
     items = []
     for d in ds:
         checks = ([] if manager else [("not_manager", "只有项目经理能签署")]) + quality.sign_checks(db, user, project, d)
-        items.append({**_item(f"签署 {d.code}", f"{base}/deliverables/{d.code}", checks),
+        items.append({**_item(f"签署 {d.code}", f"{base}/docs?d={d.code}", checks),
                       "deliverable": d.code, "status": d.status})
     other = []
     refusal = intake.data_refusal(db, project)

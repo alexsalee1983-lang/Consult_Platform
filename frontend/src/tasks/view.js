@@ -47,7 +47,9 @@ export function layerSections(rows) {
 }
 
 // 六期 #919（#910 A8）：从任务卡进交付件时带上标记，交付件页据此加“我的任务 / 签署与确认”面包屑，签完回我的任务
-export const fromTasks = (link) => (/\/deliverables\/[^/?#]+$/.test(link || "") ? `${link}?from=tasks` : link);
+// #1236：交付件链接改为工序页 ?d=（后端出 docs?d=Dx，前端转到所属工序页），从任务卡进来同样带 from=tasks；旧 /deliverables/Dx 照旧
+export const fromTasks = (link) => (/\/deliverables\/[^/?#]+$/.test(link || "") ? `${link}?from=tasks`
+  : /[?&]d=[^&#]+$/.test(link || "") ? `${link}&from=tasks` : link);
 
 // 六期 F2（走查 14 条）：任务卡深链与回到我的任务。卡键 = 类别:引用号（拆份卡另带 #份号）
 export const taskKey = (t) => `${t.kind}:${t.ref_id}${t.part ? `#${t.part}` : ""}`;

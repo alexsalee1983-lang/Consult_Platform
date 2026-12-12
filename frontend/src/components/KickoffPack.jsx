@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import { StatusChip } from "./kit.jsx";
+import { delivTo } from "../cockpit/navTree.js";
 import { SlidesQa, TABS } from "./SlidesPage.jsx";
 
 const MISSING = "待补";
@@ -30,7 +31,7 @@ export default function KickoffPack({ code }) {
   };
   const { doubts = [], golden = [], gates = [] } = d.rail || {};
   const failed = gates.filter((g) => !g.ok);
-  const d1 = `/project/${encodeURIComponent(code)}/deliverables/D1`;
+  const d1 = delivTo(code, "D1");
 
   return (
     <section className="desk" aria-label="启动会材料">
@@ -42,7 +43,7 @@ export default function KickoffPack({ code }) {
       {tab === "qa" && <SlidesQa code={code} stage="kickoff" title="启动会材料" />}
       {tab === "mat" && <>
       <div className="row">
-        <span className="sub">四件会前材料与“请您确认”清单；内部评审签字后导出发客户</span>
+        <span className="sub">四件会前材料与“请您确认”清单；内部评审签字后会上投屏讲，会后留档才导出（自动登记）</span>
         <button type="button" className="btnp" disabled={!d.export?.ready || busy}
           onClick={() => run(() => api.kickoffPackExport(code))}>导出全部（PPT + Word + Excel）</button>
       </div>
@@ -69,11 +70,11 @@ export default function KickoffPack({ code }) {
           </section>
 
           <section className="pnl pad" aria-label="请您确认清单">
-            <h2 className="h2">请您确认（A～G）</h2>
+            <h2 className="h2">请您确认清单</h2>
             <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。</div>
             <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>类别</th><th>确认项</th><th>建议值</th><th>来源</th></tr></thead>
+              <thead><tr><th>类别</th><th>确认事项</th><th>建议值</th><th>来源</th></tr></thead>
               <tbody>
                 {d.confirm.map((r) => (
                   <tr key={r.key}>

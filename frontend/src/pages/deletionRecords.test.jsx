@@ -79,12 +79,12 @@ test("保留期已到期：负责人看到“→ 去确认删除”，顾问看�
   expect(c2.textContent).not.toContain("去确认删除");
 });
 
-test("保留期即将到期：提前导出交付件链到输出页", async () => {
+test("保留期即将到期：提前导出交付件链到交付管理 › 交付件（issue 910 走查）", async () => {
   stub.projectDeletions = vi.fn(async () => []);
   stub.members = vi.fn(async () => []);
   const c = await render(<Retention p={{ ...P, retention_state: "due_soon", days_to_deletion: 10 }} />);
-  const a = [...c.querySelectorAll("a")].find((x) => x.textContent.includes("导出交付件"));
-  expect(a.getAttribute("href")).toBe("/project/BANK-A/output");
+  const a = [...c.querySelectorAll("a")].find((x) => x.textContent.includes("交付件导出"));
+  expect(a.getAttribute("href")).toBe("/project/BANK-A/docs");
 });
 
 test("工作项1150 D18：项目经理在验收与保留期里导出本项目删除记录，普通成员看不到", async () => {
