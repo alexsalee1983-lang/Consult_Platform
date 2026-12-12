@@ -196,6 +196,9 @@ export const api = {
     { method: "POST", body: JSON.stringify({ text, item_id: itemId }) }),
   // 六期 A130：会后离线确认表（已确认会议里仍待定的项）——下载 Excel、导入客户回填（只给建议不落库）、逐项应用
   meetingOffline: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline`),
+  // 六期 A107 交给客户的资料清单 / 问卷 Excel（#1204 接前端）
+  clientMaterialsXlsx: (code) => download(`/api/projects/${encodeURIComponent(code)}/survey/materials/client.xlsx`),
+  clientQuestionnaireXlsx: (code, pack) => download(`/api/projects/${encodeURIComponent(code)}/survey/packs/${encodeURIComponent(pack)}/client.xlsx`),
   meetingOfflineExcel: (code, mid) => download(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/offline.xlsx`),
   meetingOfflineImport: (code, mid, file) => {
     const fd = new FormData();
@@ -432,6 +435,8 @@ export const api = {
   // 项目资料删除（M4 ②）：项目经理发起提前删除、标记客户不同意回流；咨询业务负责人确认
   closeout: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout`),
   // 五期 A79：结项逐条对照合同验收标准（项目经理勾选）
+  revisit: (code, body) =>   // #1230 客户回访固定 5 题
+    request(`/api/projects/${encodeURIComponent(code)}/closeout/revisit`, { method: "POST", body: JSON.stringify(body) }),
   tickAcceptance: (code, item, checked) =>
     request(`/api/projects/${encodeURIComponent(code)}/closeout/acceptance`, { method: "POST", body: JSON.stringify({ item, checked }) }),
   terminateProject: (code, reason, kind = "terminate") =>   // 四期 A42：kind = terminate 终止 / early_close 提前结项

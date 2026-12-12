@@ -147,7 +147,7 @@ class Settings(BaseSettings):
     # 判“丢弃”的不入库；没接模型或出错时全部放行（app/kb/collector_screen.py）。
     kb_collector_screen: bool = True
     kb_sample_rate_agent: float = 0.1                  # #1275：负责人 12-11 同意 Agent 先审、按一成抽样转人工
-    # 五期 A94 批量草稿初审：公开资料的模板、制度母版、常见坑、经验数值（TPL / POL / PIT / BMK）提交后由知识审核 Agent
+    # 五期 A94 批量草稿初审：公开资料的模板、制度母版、常见坑、（TPL / POL / PIT；公开 BMK 12-11 起按第二级自动发布）提交后由知识审核 Agent
     # 只出初审意见，未见问题的由知识专家成批认可。打开后这四类按第二级自动发布、照常抽检（扩大决策记录 2026-11-15 ①的范围，
     # 须负责人同意后才打开）。#1275：负责人 2026-12-11 同意方法层改为 Agent 先审，默认打开；practice / golden 仍须专家认可。
     kb_prereview_auto_publish: bool = True

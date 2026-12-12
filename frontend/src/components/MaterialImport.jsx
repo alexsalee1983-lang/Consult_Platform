@@ -141,6 +141,7 @@ export default function MaterialImport({ code, onChange }) {
         <span className="sub">资料台账 {v.items.length} 项 · 已回收 {c.stored || 0} · 逾期 {v.overdue} · 必需未到 {v.required_open}</span>
         <span className="f1" />
         {v.overdue > 0 && <button type="button" className="btn sm" disabled={busy || !!v.refusal} onClick={chase}>起草催收（{v.overdue}）</button>}
+        <button type="button" className="btn sm" onClick={() => api.clientMaterialsXlsx(code).catch((e) => setErr(typeof e.message === "string" ? e.message : "下载失败"))}>下载给客户的资料清单（Excel）</button>
         <button type="button" className="btn sm" aria-expanded={rows} onClick={() => setRows(!rows)}>逐项登记</button>
         <button type="button" className="btnp" disabled={!!v.refusal} aria-expanded={open} onClick={() => setOpen(!open)}>导入回收</button>
       </div>

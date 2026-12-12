@@ -63,6 +63,7 @@ NAMES: dict[str, str] = {
     "change_order.create": "发起变更单", "change_order.decide": "变更单决定", "change_order.export": "导出变更单",
     "chat.landing": "对话落地为任务",
     "closeout.acceptance": "结项验收",
+    "closeout.revisit": "客户回访",
     "confirmation.auto_resolve": "确认卡自动处理", "confirmation.create": "发起确认卡", "confirmation.remind": "确认卡提醒",
     "confirmation.resolve": "处理确认卡", "confirmation.spot_check": "确认卡抽检",
     "contract.answer": "合同核对答复", "contract.clarify_export": "导出合同澄清单", "contract.minutes": "合同会议纪要",

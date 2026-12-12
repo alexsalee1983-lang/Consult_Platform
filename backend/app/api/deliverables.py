@@ -205,11 +205,10 @@ def project_assessment(code: str, db: Session = Depends(get_db), user: User = De
     return assessment.view(db, project_for_member(db, code, user))
 
 
-@router.get("/{code}/control-refs/{control_id}")
-def control_refs(code: str, control_id: str, db: Session = Depends(get_db),
-                 user: User = Depends(current_user)) -> list[dict]:
-    """六期 B67：本项目哪些章节挂了该控制项（项目成员，非成员 404）。"""
-    return kb_impact.control_sections(db, project_for_member(db, code, user), control_id)
+@router.get("/{code}/knowledge-updates", response_model=list[KnowledgeUpdate])
+def knowledge_updates(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return kb_impact.project_updates(db, project_for_member(db, code, user))
+
 
 
 @router.get("/{code}/kb-line")

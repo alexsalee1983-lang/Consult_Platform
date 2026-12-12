@@ -15,6 +15,8 @@ from app.models import AuditLog, Job, KbReview, KbVersion, User
 
 from .conftest import create_user, logged_in_client
 
+_PREVIOUS_ACCURACY = ingest_run.previous_accuracy
+
 LAW = "示范条例\n第一条 为了规范示范管理，制定本条例。\n第二条 运营者应当建立管理制度。\n第三条 本条例自公布之日起施行。\n"
 LAW2 = "示范条例\n第一条 为了规范示范管理，制定本条例。\n第二条 运营者应当建立并落实管理制度。\n第三条 本条例自公布之日起施行。\n"
 HEAD = "文件名,名称,文号/标准号,现行状态,原网址,获取方式,sha256\n"
@@ -218,3 +220,107 @@ def test_only_pipeline_versions_withdraw():
     assert not ingest_run.is_ingest(KbVersion(batch_key="I-x", auto_review="platform"))
     assert not ingest_run.is_ingest(KbVersion(batch_key="G-x", auto_review=""))
     assert ingest_run.is_ingest(KbVersion(batch_key="G-x", auto_review="platform"))
+
+
+def _ret(root: Path, name: str) -> Path:
+    d = root / name
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({"n": uuid.uuid4().hex}))
+    return d
+
+
+def test_run_branches(tmp_path, monkeypatch):
+    """run 的分支：缺清单出错、题集缺失出错、核对不过整批拒收（之后同批跳过）、无新资料、交给 publish。"""
+    from types import SimpleNamespace
+
+    from app.kb import gap_loop, gap_pool
+
+    op, _ = _users()
+    ok = SimpleNamespace(ok=True, problems=[], listing=set())
+    with SessionLocal() as db:
+        user = db.merge(op)
+        empty = tmp_path / "none"
+        empty.mkdir()
+        assert ingest_run.run(db, user, empty, questions=None).status == "error"
+        d = _ret(tmp_path, "q")
+        r = ingest_run.run(db, user, d, questions=tmp_path / "missing.yaml")
+        assert (r.status, r.exit_code) == ("error", 1) and "题集" in r.reason
+        monkeypatch.setattr(gap_pool, "import_return",
+                            lambda db, d, actor: (SimpleNamespace(ok=False, problems=["哈希不符"], listing=set()), 0))
+        r = ingest_run.run(db, user, d, questions=None)
+        assert (r.status, r.exit_code, r.problems) == ("rejected", 2, ["哈希不符"])
+        assert ingest_run.run(db, user, d, questions=None).status == "skipped"   # 同一批次只处理一次
+        monkeypatch.setattr(gap_pool, "import_return", lambda db, d, actor: (ok, 0))
+        monkeypatch.setattr(gap_pool, "publish_manifest", lambda db, d, skip: (HEAD, []))
+        assert ingest_run.run(db, user, _ret(tmp_path, "e"), questions=None).status == "empty"
+        monkeypatch.setattr(gap_pool, "publish_manifest", lambda db, d, skip: (HEAD + "law.txt\n", []))
+        seen: list = []
+        monkeypatch.setattr(ingest_run, "publish", lambda db, u, m, s, b, questions: seen.append(
+            (m.read_text(encoding="utf-8"), b)) or ingest_run.IngestResult(batch=b))
+        d = _ret(tmp_path, "p")
+        ingest_run.run(db, user, d, questions=None)
+        assert seen == [(HEAD + "law.txt\n", ingest_run.batch_id(gap_loop.batch_ref(d)))]
+
+
+def test_previous_accuracy_reads_last_published_batch(monkeypatch):
+    from app.core import audit
+
+    monkeypatch.setattr(ingest_run, "previous_accuracy", _PREVIOUS_ACCURACY)
+    with SessionLocal() as db:
+        audit.record(db, actor="t", action=ingest_run.ACTION, result="allowed", batch="G-p1", status="published",
+                     accuracy=0.871)
+        audit.record(db, actor="t", action=ingest_run.ACTION, result="allowed", batch="G-p2", status="empty",
+                     accuracy=None)
+        assert ingest_run.previous_accuracy(db) == 0.871
+    assert ingest_run._detail(AuditLog(detail="不是 JSON")) == {}
+    assert ingest_run._detail(AuditLog(detail="[1]")) == {}
+    assert ingest_run.questions_path().name.endswith(".yaml")
+
+
+def test_job_runs_pending_batches(tmp_path, monkeypatch):
+    s = get_settings()
+    op, _ = _users()
+    root = tmp_path / "returns"
+    _ret(root, "b1")
+    monkeypatch.setattr(s, "kb_ingest_dir", "")
+    with SessionLocal() as db:
+        assert ingest_run.pending_dirs(db) == []
+    monkeypatch.setattr(s, "kb_ingest_dir", str(root))
+    monkeypatch.setattr(s, "kb_ingest_user", "nobody-" + uuid.uuid4().hex[:6])
+    with SessionLocal() as db, pytest.raises(ingest_run.IngestError):
+        ingest_run.run_pending(db)
+    monkeypatch.setattr(s, "kb_ingest_user", op.username)
+    ran: list = []
+    monkeypatch.setattr(ingest_run, "run", lambda db, user, d, questions: ran.append(d.name) or
+                        ingest_run.IngestResult(batch="G-" + d.name))
+    ingest_run._job({}, None)
+    assert ran == ["b1"]
+
+
+def test_ingest_run_command(tmp_path, monkeypatch, capsys):
+    from argparse import Namespace
+
+    from app import cli
+
+    s = get_settings()
+    op, _ = _users()
+
+    def args(**kw):
+        base = {"as_user": op.username, "all": False, "batch": None, "no_eval": True, "questions": None}
+        return Namespace(**{**base, **kw})
+
+    assert cli.kb_ingest_run(args(as_user="nobody-" + uuid.uuid4().hex[:6])) == 1
+    monkeypatch.setattr(s, "kb_ingest_dir", "")
+    assert cli.kb_ingest_run(args(all=True)) == 1
+    monkeypatch.setattr(s, "kb_ingest_dir", str(tmp_path / "empty"))
+    (tmp_path / "empty").mkdir()
+    assert cli.kb_ingest_run(args(all=True)) == 0
+    assert "没有新的回传批次" in capsys.readouterr().out
+    assert cli.kb_ingest_run(args(batch=str(tmp_path / "missing"))) == 1
+    got: list = []
+    monkeypatch.setattr(ingest_run, "run", lambda db, user, d, questions: got.append(questions) or ingest_run.IngestResult(
+        batch="G-x", status=ingest_run.ROLLED_BACK, accuracy=0.5, previous=0.9, reason="下降", problems=["p1"]))
+    q = _questions(tmp_path)
+    assert cli.kb_ingest_run(args(batch=str(tmp_path), no_eval=False, questions=str(q))) == 3
+    out = capsys.readouterr()
+    assert "回归评测 50.0%（上一批 90.0%）" in out.out and "p1" in out.err and got == [q]
