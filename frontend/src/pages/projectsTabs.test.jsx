@@ -54,7 +54,7 @@ test("项目总览：非成员项目置灰且不可点击，成员项目可进�
   auth = { user: { username: "l1", roles: ["project_lead"] } };
   await render("/projects");
   await click("项目总览");
-  const rows = [...el.querySelectorAll("tbody tr")];
+  const rows = [...el.querySelectorAll('[aria-label="项目明细"] tbody tr')];
   const grid = rows.find((r) => r.textContent.includes("GRID-B"));
   const bank = rows.find((r) => r.textContent.includes("BANK-A"));
   expect(grid.getAttribute("aria-disabled")).toBe("true");

@@ -99,6 +99,10 @@ def test_import_offline_edits_and_comments(pm):
     assert b["added"] == ["本周完成访谈 4 场"] and b["removed"] == ["本周完成访谈 3 场"]
     assert [x["text"] for x in b["comments"]] == ["访谈场次请再核对"]
     assert "本周完成访谈 4 场" in b["text"]                         # 周报可“采用离线稿”回到在线编辑
+    # 六期 issue 1231（54-v4 MD.diff）：按顺序给出相同段与改动处，前端逐条采纳 / 不采纳后合并为新版本
+    assert b["hunks"] == [{"same": [f"{code} 项目周报"]},
+                          {"removed": ["本周完成访谈 3 场"], "added": ["本周完成访谈 4 场"]},
+                          {"same": ["下周计划：现场核查"]}]
     with SessionLocal() as db:
         log = db.scalar(select(AuditLog).where(AuditLog.project_code == code,
                                                AuditLog.action == "client_file.import"))

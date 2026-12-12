@@ -16,6 +16,12 @@ from .conftest import create_user, logged_in_client
 from .test_contract_a40 import _card, _store
 from .test_deliverables import _new_project
 
+
+def _events(code: str, target: str = "") -> list[dict]:
+    """#1204：GET meeting-events 已下线（事件由授权台账、项目管理横线消费），测试直接读服务。"""
+    with SessionLocal() as db:
+        return mt.events(db, db.scalar(select(Project).where(Project.code == code)), target)
+
 SCOPE = "总行信息科技部及两家分行（虚拟）"
 
 
@@ -139,9 +145,10 @@ def test_extra_request_becomes_change_order_and_pending_goes_to_issues(proj):
     assert pm.post(f"/api/projects/{code}/meetings/{m['id']}/confirm").status_code == 200
     orders = member.get(f"/api/projects/{code}/change-orders").json()["items"]
     assert [(o["request"], o["source"], o["affects"]) for o in orders] == [("D6 加一份值班手册", mt.SOURCE, ["D6"])]
-    issues = member.get(f"/api/projects/{code}/meeting-events", params={"target": "issues"}).json()["items"]
+    issues = _events(code, "issues")
     assert [e["key"] for e in issues] == ["selfeval_by"] and issues[0]["status"] == "open"
-    targets = {e["target"] for e in member.get(f"/api/projects/{code}/meeting-events").json()["items"]}
+    targets = {e["target"] for e in _events(code)}
+    assert member.get(f"/api/projects/{code}/meeting-events").status_code == 404   # #1204 已下线
     assert {"plan", "directory", "collection", "issues"} <= targets       # B/C/D 留给 A122、A108 消费
 
 
@@ -154,7 +161,7 @@ def test_tier_change_emits_auth_ledger_event(proj):
     preview = member.get(f"/api/projects/{code}/meetings/{m['id']}/preview").json()["effects"]
     assert any(e["kind"] == "event" and e["target"] == "auth_ledger" for e in preview)
     assert pm.post(f"/api/projects/{code}/meetings/{m['id']}/confirm").status_code == 200
-    ev = member.get(f"/api/projects/{code}/meeting-events", params={"target": "auth_ledger"}).json()["items"]
+    ev = _events(code, "auth_ledger")
     assert {e["key"] for e in ev} >= {"tier"}
     assert next(e for e in ev if e["key"] == "tier")["value"] == "严格档"
     led = member.get(f"/api/projects/{code}/intake/authorizations").json()    # A104 台账视图带出会上改动

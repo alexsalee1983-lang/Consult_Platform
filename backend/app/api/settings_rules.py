@@ -55,7 +55,7 @@ class ApprovalItem(BaseModel):
 
 class ApprovalCard(BaseModel):
     id: int
-    kind: str                 # rules 规则与阈值 / runtime 运行层敏感项
+    kind: str                 # rules 规则与阈值 / runtime 运行层敏感项 / role 角色授予 / ontology 本体升版（#1238）
     title: str
     reason: str
     requested_by: str

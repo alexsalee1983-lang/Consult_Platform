@@ -79,3 +79,19 @@ test("签字后一键导出；单件下载；黄金样例差异有就放", async
   await act(async () => { [...c.querySelectorAll("[aria-label='范围与计划确认单'] button")][0].click(); });
   expect(stub.kickoffPackFile).toHaveBeenCalledWith("BANK-A", "confirm_sheet");
 });
+
+test("issue 1231：两页签“材料 / 预判问答”；预判问答由 Agent 起草（kickoff 阶段），新手默认展开", async () => {
+  stub.kickoffPack = async () => pack();
+  stub.slidesQa = vi.fn(async () => ({ stage: "kickoff", points: 7, qa: [{ q: "会出测评结论吗？", a: "不会，只做差距分析。" }], demo: false }));
+  const c = await render(<KickoffPack code="BANK-A" />);
+  const tabs = [...c.querySelectorAll("[role='tab']")].map((t) => t.textContent);
+  expect(tabs).toEqual(["材料", "预判问答"]);
+  expect(c.textContent).toContain("四件清单");
+  await act(async () => { [...c.querySelectorAll("[role='tab']")][1].click(); });
+  expect(c.textContent).not.toContain("四件清单");
+  await act(async () => { btn(c, "Agent 起草预判问答").click(); });
+  expect(stub.slidesQa).toHaveBeenCalledWith("BANK-A", "kickoff");
+  const item = c.querySelector("details.exp");
+  expect(item.open).toBe(true);
+  expect(item.textContent).toContain("会出测评结论吗？");
+});

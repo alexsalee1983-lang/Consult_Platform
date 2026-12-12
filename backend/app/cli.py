@@ -533,7 +533,7 @@ def kb_review_backfill(args: argparse.Namespace) -> int:
     """积压补跑自动审核（四期 A45，负责人 2026-11-28“执行吧”）：B43 上线前已在审的公开资料版本，按提交时的
     同一分流补跑一次——交知识审核 Agent 的排 kb.agent_review（后台执行，命令里不调模型），其余按程序规则跑
     合规自动关；已有 Agent 审核或合规记录、已在队列里的跳过（幂等）。抽检、暂停规则照旧；审计只记计数。
-    五期 A94 批量草稿初审：TPL / POL / PIT / BMK 一并排 Agent 初审（只出意见），依据原文 SRC 按程序规则初审；
+    五期 A94 批量草稿初审：TPL / POL / PIT 一并排 Agent 初审（公开 BMK 按第二级自动发布，#1240）（只出意见），依据原文 SRC 按程序规则初审；
     --dry-run 另按初审去向和合规例外分类计数。"""
     from .kb import agent_review, compliance_auto, prereview
     from .models import Job, KbVersion
@@ -590,6 +590,35 @@ def kb_review_backfill(args: argparse.Namespace) -> int:
           f"依据原文初审未见问题 {src_ok} 条、有问题留人 {src_flag} 条")
     return 0
 
+
+
+def kb_ref_backfill(args: argparse.Namespace) -> int:
+    """六期 #1295：按 #1288 条目处理清单补文号、更正依据文件名、法律免文号重跑初审、下线；--dry-run 只计数。"""
+    from pathlib import Path
+
+    from .kb import ref_backfill
+
+    plan = Path(args.plan)
+    if not plan.is_file():
+        print("清单文件不存在", file=sys.stderr)
+        return 1
+    try:
+        rows = ref_backfill.read_plan(plan.read_bytes())
+    except ref_backfill.PlanError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    with SessionLocal() as db:
+        user = _knowledge_user(db, args.as_user)
+        if user is None:
+            return 1
+        rep = ref_backfill.run(db, user, rows, apply=not args.dry_run)
+    head = "（只统计，未写库）" if args.dry_run else ""
+    print(f"清单 {len(rows)} 行{head}：" + "；".join(rep.lines()))
+    if rep.suspended:
+        print(f"自动发布暂停：{rep.suspended}，初审通过的转专家成批认可")
+    if rep.sampled:
+        print(f"抽检 {len(rep.sampled)} 条")
+    return 0
 
 
 def kb_sample_agent(args: argparse.Namespace) -> int:
@@ -1962,6 +1991,12 @@ def main(argv: list[str] | None = None) -> int:
     kar.add_argument("--limit", type=int, default=None, help="最多排几条")
     kar.add_argument("--dry-run", action="store_true", help="只按规则预判类别打印计数，不排队")
     kar.set_defaults(func=kb_agent_review_rerun)
+    krb = sub.add_parser("kb-ref-backfill", help="缺文号依据原文批量处理（#1295）：按 #1288 清单补文号、更正依据文件名、"
+                         "重跑初审自动发布、下线；先 --dry-run 出计数")
+    krb.add_argument("plan", help="资料仓 exports/1288_条目处理清单.csv")
+    krb.add_argument("--as", dest="as_user", required=True, help="执行人（知识管理员；下线须知识管理员）")
+    krb.add_argument("--dry-run", action="store_true", help="只统计，不写库")
+    krb.set_defaults(func=kb_ref_backfill)
     ksa = sub.add_parser("kb-sample-agent",
                          help="依据原文 Agent 抽检（六期 #1173）：待抽检的平台核验版本排一次批量任务（KB_SAMPLE_AGENT_SRC 开启时）")
     ksa.add_argument("--dry-run", action="store_true", help="只打印待抽检条数和校准一致率，不排队")

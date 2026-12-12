@@ -1,7 +1,7 @@
 // 六期 A171 项目栏“项目管理”两页（设计基线 design/screens/54-全平台规划设计演示-v4.html，负责人 12-08 定）：
 // 交付管理 = 一页四页签（交付件 / 计划与人日 / 变更 / 异常处理），页签在面包屑下，路径末段定页签（docs / plan / change / exc）；
 // 交付设置 = 团队与转交（主数据唯一维护处）/ 定制（只显示与默认不同的项）/ 对外格式，?tab= 定页签。
-// 各页签复用已有面板：交付件 = 输出包总表，计划与变更 = 项目管理横线（PmLine 分两半），异常处理 = 暂停 / 中止 / 提前结项（验收保留期在 结项汇报 › 收尾，A127）。
+// 各页签复用已有面板：交付件 = 交付件总表 + 资料台账（issue 1229），计划与变更 = 项目管理横线（PmLine 分两半），异常处理 = 暂停 / 中止 / 提前结项（验收保留期在 结项汇报 › 收尾，A127）。
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
@@ -16,9 +16,11 @@ import FieldMatrix from "../components/FieldMatrix.jsx";
 import KeyPersons from "../components/KeyPersons.jsx";
 import { ClientTemplate } from "../components/CompanyTemplates.jsx";
 import PmLine from "../components/PmLine.jsx";
+import ChangeRegister from "../components/ChangeRegister.jsx";
 import ScopeAsks from "../components/ScopeAsks.jsx";
 import DepthChange from "../components/DepthChange.jsx";
-import { custDiff, custPending, MANAGE_TABS, manageTab, SETTING_TABS, settingTab } from "../delivery.js";
+import { MaterialLedger } from "../components/DocsBoard.jsx";
+import { agentDown, currentExc, custDiff, custPending, DOC_TABS, docTab, MANAGE_TABS, manageTab, SETTING_TABS, settingTab } from "../delivery.js";
 import { head, OutputPage, useProject } from "./ProjectPages.jsx";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
@@ -36,6 +38,59 @@ export function Tabs({ label, items, on, to }) {
 }
 
 const TITLE = Object.fromEntries(MANAGE_TABS);
+
+// issue 1229（54-v4 P.exc）：当前异常在上，自动触发两类（迟签、Agent 不可用）不用发起；五种情况的规则收进说明
+function CurrentExc({ code }) {
+  const [pm, setPm] = useState(null);
+  const [health, setHealth] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    api.pm(code).then((d) => live && setPm(d), () => live && setFailed(true));
+    Promise.resolve().then(() => api.health()).then((d) => live && setHealth(d), () => live && setHealth({ checks: {} }));
+    return () => { live = false; };
+  }, [code, tick]);
+  if (failed) return <LoadFail what="本项目当前异常" onRetry={() => setTick((x) => x + 1)} />;
+  if (!pm || !health) return <Loading />;
+  const rows = currentExc(pm.chase, health);
+  const late = rows.filter((x) => x.kind === "late").length;
+  const down = agentDown(health);
+  return (
+    <>
+      <section className="pnl pad" aria-label="本项目当前异常">
+        <div className="row"><b>本项目当前异常</b>{rows.length > 0 && <span className="chip c-r">{rows.length}</span>}</div>
+        {rows.length ? (
+          <ul className="lst">{rows.map((x, i) => (
+            <li key={i}><b>{x.title}</b> <span className="chip c-n">自动触发</span><div className="sub">{x.detail}</div>
+              {x.kind === "late" && <div className="sub">+3 天提醒客户联系人（平台出提醒文本，由你发出）；+7 天驾驶舱亮黄灯并可升级到对接人上级；+14 天交付总监介入</div>}
+            </li>))}
+          </ul>
+        ) : <div className="sub">当前无异常</div>}
+      </section>
+      <section className="pnl pad" aria-label="自动触发">
+        <div className="row"><b>自动触发</b><span className="sub">不用发起；出现时自动进“我的任务 · 例外与处置”和驾驶舱五灯</span></div>
+        <div className="tbl-wrap">
+          <table className="tbl">
+          <thead><tr><th>情况</th><th>触发</th><th>本项目</th></tr></thead>
+          <tbody>
+            <tr><td>关口拒签 / 迟签</td><td>客户在确认卡选“不同意”或超过约定日期</td><td>{late ? <span className="chip c-r">迟签 {late}</span> : <span className="chip c-n">无</span>}</td></tr>
+            <tr><td>Agent 不可用</td><td>网关健康检查失败；工作台、确认卡、导出照常，Agent 项标“未检查”</td><td>{down ? <span className="chip c-r">不可用</span> : <span className="chip c-n">正常</span>}</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+    </>
+  );
+}
+
+const EXC_RULES = [
+  ["暂停 / 中止", "客户书面通知暂停或中止；项目经理发起，交付总监批。批准后时间轴停表、关口与客户提醒暂停、待客户确认卡挂起；中止转“收尾 › 提前结项”"],
+  ["关口拒签 / 迟签", "拒签须写原因，按原因分流到批注、变更或改期；迟签 +3 天提醒，+7 天亮黄灯可升级，+14 天交付总监介入"],
+  ["结论有异议", "顾问与客户对接人讨论 → 专家复核 → 交付总监与客户部门负责人开会；仍不一致时报告并列双方说法，不为让客户满意改专业判断"],
+  ["客户换人", "通讯录标旧人“已离开”并列出影响；已确认内容不推翻，关口签字人变更须客户函"],
+  ["Agent 不可用", "工作台、表格、确认卡、导出都可用，Agent 项标“未检查”；恢复后排队任务自动补跑，结果以建议给出；超过 1 天提示调整计划"],
+];
 
 // #1175 D15（54-v4 异常处理页顶）：三个发起按钮并排。暂停 / 中止在结项清单底部（只有项目经理看得到），
 // 客户换人在 交付设置 › 团队与转交 › 客户关键人（主数据唯一维护处），结论异议展开本页表单。
@@ -58,6 +113,8 @@ function ExcActions({ code, onDispute }) {
 export function DeliveryManagePage({ code }) {
   const { pathname } = useLocation();
   const tab = manageTab(pathname);
+  const [params] = useSearchParams();
+  const dc = docTab(params.get("dc"));   // issue 1229：交付件 › 交付件总表 / 资料台账
   const { p, error, load } = useProject(code);
   const [dispute, setDispute] = useState(0);   // D15：页顶“记录结论异议”展开下面的表单
   return (
@@ -67,16 +124,26 @@ export function DeliveryManagePage({ code }) {
       {!p ? <ProjectLoading code={code} error={error} onRetry={load} /> : (
         <>
           {head(p, tab === "change" ? "变更登记册" : TITLE[tab])}
-          {tab === "docs" && <OutputPage code={code} bare />}
+          {tab === "docs" && (
+            <>
+              <Tabs label="交付件页签" items={DOC_TABS} on={dc} to={(k) => `${base(code)}/docs?dc=${k}`} />
+              {dc === "ledger" ? <MaterialLedger code={code} /> : <OutputPage code={code} bare />}
+            </>
+          )}
           {tab === "plan" && <PmLine code={code} part="plan" />}
-          {tab === "change" && <><DepthChange code={code} onChange={load} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
+          {tab === "change" && <><DepthChange code={code} onChange={load} /><ChangeRegister code={code} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
           {tab === "exc" && (
             <>
               <div className="sub">不按计划走时在这里处置；每一步留痕。</div>
               <ExcActions code={code} onDispute={() => setDispute((n) => n + 1)} />
               <ClientRequests code={code} onChange={load} />
+              <CurrentExc code={code} />
               <Closeout p={p} onChange={load} />
               <ConclusionDispute p={p} openSignal={dispute} />
+              <details><summary>说明 · 五种情况的处理规则</summary>
+                <div className="tbl-wrap">
+                  <table className="tbl"><tbody>{EXC_RULES.map(([a, b]) => <tr key={a}><td>{a}</td><td>{b}</td></tr>)}</tbody></table></div>
+              </details>
             </>
           )}
         </>
@@ -85,16 +152,20 @@ export function DeliveryManagePage({ code }) {
   );
 }
 
-// 定制：只列与产品默认不同、仍在生效的项；待确认的去需求页办
-function CustomDiff({ code }) {
+// 定制：只列与产品默认不同、仍在生效的项；待确认的去变更页办。issue 1229（54-v4 P.settings）：加默认值列、恢复默认（撤回，留痕）、数据档位行、继承自
+const TIER_NAME = { strict: "严格档", standard: "标准数据档" };
+function CustomDiff({ p }) {
+  const code = p.code;
   const [items, setItems] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [msg, setMsg] = useState("");
   // 六期 A157：取数失败显示“没取到 · 重试”，不当成“全部沿用默认”
   const load = useCallback(() => { setFailed(false); api.customizations(code).then((r) => setItems(r.items || []), () => setFailed(true)); }, [code]);
   useEffect(load, [load]);
   if (failed) return <LoadFail what="定制项" onRetry={load} />;
   if (!items) return <Loading />;
-  const rows = custDiff(items), pending = custPending(items);
+  const rows = custDiff(items), pending = custPending(items), edit = can(p, "manage");
+  const restore = (x) => api.withdrawCustomization(code, x.id).then(() => { setMsg(`已恢复默认：${x.kind_name}（留痕）`); load(); }, (e) => setMsg(e?.message || "恢复默认失败"));
   return (
     <>
       <section className="pnl pad" aria-label="与默认不同的项">
@@ -103,20 +174,38 @@ function CustomDiff({ code }) {
         {rows.length ? (
           <div className="tbl-wrap">
             <table className="tbl">
-            <thead><tr><th>项</th><th>本项目</th><th>来源</th><th>谁定 · 理由</th></tr></thead>
+            <thead><tr><th>项</th><th>本项目</th><th>默认</th><th>谁改 · 理由</th><th></th></tr></thead>
             <tbody>{rows.map((x) => (
               <tr key={x.id}>
                 <td>{x.kind_name}{x.section_title ? ` · ${x.section_title}` : ""}</td>
                 <td><b>{x.text}</b>{x.one_time ? <span className="sub">（一次性）</span> : null}</td>
-                <td>{x.source_name}</td>
+                <td className="sub">产品默认{x.layer ? `（本条按“${x.layer}”生效）` : ""}</td>
                 <td>{[x.decided_by, x.reason].filter(Boolean).join(" · ") || "—"}</td>
+                <td>{edit && x.status === "active" ? <button className="btn sm" onClick={() => restore(x)}>恢复默认</button> : null}</td>
               </tr>))}
             </tbody>
           </table></div>
         ) : <div className="sub">本项目全部沿用产品默认。</div>}
+        {msg && <div className="sub" role="status">{msg}</div>}
       </section>
       {pending > 0 && <div className="sub">另有 {pending} 项待确认，<RelLink to={`${base(code)}/change`}>去 交付管理 › 变更 确认</RelLink></div>}
-      <div className="sub">数据档位、范围、交付件清单不在这里改：立项后只读，经变更登记改（升严格档另需客户书面同意）。</div>
+      <section className="pnl pad" aria-label="数据档位">
+        <div className="tbl-wrap">
+          <table className="tbl"><tbody>
+          <tr><td>数据档位</td><td><b>{TIER_NAME[p.tier] || p.tier || "—"}</b></td><td className="sub">立项后只读；数据档位、范围、交付件清单不在这里改，经变更登记改（升严格档另需客户书面同意）</td><td><RelLink to={`${base(code)}/change`}>记为变更</RelLink></td></tr>
+        </tbody></table></div>
+      </section>
+      <details aria-label="继承自"><summary>继承自（只读）</summary>
+        <div className="tbl-wrap">
+          <table className="tbl">
+          <thead><tr><th>层级</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>公司模板</td><td>Word 报告母版（规则与阈值 › 公司模板）</td></tr>
+            <tr><td>产品级流程模板</td><td>{p.service || "本项目产品"}（规则与阈值 › 产品与模块配置）</td></tr>
+          </tbody>
+        </table></div>
+        <div className="sub">公司级和产品级在管理端改，变更走专家认可。</div>
+      </details>
     </>
   );
 }
@@ -142,6 +231,7 @@ function OutFormat({ p }) {
     ["术语与口径", pending || (!t ? "从启动包、调研事实清单自动建" : (t.term || t.number)
       ? `术语 ${t.term} 条、关键数字 ${t.number} 条${t.sample.length ? `（${t.sample.join("、")}${t.term > t.sample.length ? " 等" : ""}）` : ""}；起草统一用语，签署前比对`
       : "还没有：启动包、调研事实清单定稿后自动建"), "本项目 · 自动"],
+    ["交付语言", "中文（客户未另行约定时的默认）", "客户级"],
     ["交付件文字", strict ? "严格档：一律用占位符，不出现客户真名" : "标准数据档：按项目资料起草", "随数据档位"],
     ["草稿标记", "未签署的交付件导出带“草稿”页眉，导出自动留痕", "公司级 · 只读"],
     ["阶段包", "交付管理 › 交付件 里按阶段一键导出", "公司级 · 只读"],
@@ -154,7 +244,7 @@ function OutFormat({ p }) {
         <thead><tr><th>项</th><th>本项目</th><th>层级</th></tr></thead>
         <tbody>{rows.map(([a, b, c]) => <tr key={a}><td>{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>
       </table></div>
-      <div className="sub">客户指定模板在下面上传；交付语言随后续工作项上线；客户级设置属客户资料，随项目删除。</div>
+      <div className="sub">客户指定模板在下面上传；客户级设置属客户资料，随项目删除。</div>
     </section>
   );
 }
@@ -185,7 +275,7 @@ export function DeliverySettingsPage({ code }) {
               <FieldMatrix code={p.code} />
             </>
           )}
-          {tab === "custom" && <CustomDiff code={p.code} />}
+          {tab === "custom" && <CustomDiff p={p} />}
           {tab === "fmt" && <><OutFormat p={p} /><ClientTemplate code={p.code} /></>}
         </>
       )}

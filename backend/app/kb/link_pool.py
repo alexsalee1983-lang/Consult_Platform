@@ -18,6 +18,8 @@
 - **60 天时限**（B83，X5，`docs/知识中心规划定稿.md` 第十一节）：入池 60 天内，换版重挂时池里条目规则能挂就自动挂（source=auto）；
   满 60 天仍没挂上的降为“普通参考”：条目照常发布、检索可见，但不再计入待挂载池、本体变更卡和健康度，也不再自动挂；
   worker 每天把新降级的版本编号记一次审计（kb.pool_expire）。入池时间按 Agent 判断记录的 created_at。
+- **核对**（#1238，定稿 §三.5）：专家认可出的检查点由知识管理员核对编号与资质边界用语；作者（认可并写目标的专家）
+  不能自审。核对通过只记审计；退回把该检查点标 returned（不删）。
 - 审计只记编号和计数，不记条目正文、标题和专家写的目标原文（只记长度）。
 资质边界：检查点是差距分析的评估维度，不是测评或认证判定项。
 """
@@ -47,10 +49,12 @@ DECIDE_ACTION = "kb.ontology_change"
 RELINK_ACTION = "kb.control_relink"
 EXPIRE_ACTION = "kb.pool_expire"    # B83：满 60 天降为普通参考
 POOL_DAYS = 60
+CHECK_ACTION = "kb.ontology_check"    # #1238：知识管理员核对专家认可的本体变更（编号与措辞），作者不能自审
 LINK_ACTION = "kb.pool_link"          # #911：知识管理员 / 知识专家在待挂载池逐条确认挂哪个控制项
 ENTRY_LIMIT = 50
 DECISIONS = {"accept": "认可", "dismiss": "不采纳"}
 LINK = "/kb/card/pool?ref={ref}"             # 六期 A156：单卡处理页
+CHECK_LINK = "/kb/card/pool-check?ref={ref}"  # #1264：本体变更待核对单卡页（ref = 检查点编号）
 _RANK = {"中": 0, "低": 1}
 
 
@@ -191,7 +195,7 @@ def listing(db: Session, user: User | None = None) -> dict[str, Any]:
     entries = [{k: e[k] for k in ("version_id", "doc_id", "product", "title", "candidates")}
                for e in pool(db) if mine is None or e["product"] in mine][:ENTRY_LIMIT]
     return {"pool": s | {"oldest": s["oldest"].isoformat() if s["oldest"] else None}, "cards": cards,
-            "entries": entries}
+            "entries": entries, "checks": [x for x in checks(db) if mine is None or x["product"] in mine]}
 
 
 def link(db: Session, user: User, version_id: int, control_ids: list[str]) -> dict[str, Any]:
@@ -254,6 +258,51 @@ def decide(db: Session, user: User, ref_id: int, decision: str, objective: str =
                  product=c["product"], control=c["control"], checkpoint=checkpoint, size=c["size"], linked=linked,
                  versions=c["versions"], examples=c["examples"], length=len(objective))
     return {"ref_id": ref_id, "decision": decision, "checkpoint": checkpoint, "linked": linked}
+
+
+def _accepted(db: Session) -> list[tuple[str, dict[str, Any]]]:
+    out = []
+    for actor, d in db.execute(select(AuditLog.actor, AuditLog.detail).where(AuditLog.action == DECIDE_ACTION,
+                                                                           AuditLog.result == "accept")
+                               .order_by(AuditLog.id)):
+        try:
+            x = json.loads(d or "{}")
+        except ValueError:
+            continue
+        if x.get("checkpoint"):
+            out.append((actor, x))
+    return out
+
+
+def checks(db: Session) -> list[dict[str, Any]]:
+    """待知识管理员核对的本体变更（专家已认可、还没核对）。"""
+    done = {json.loads(d or "{}").get("checkpoint")
+            for d in db.scalars(select(AuditLog.detail).where(AuditLog.action == CHECK_ACTION))}
+    out = []
+    for actor, x in _accepted(db):
+        if x["checkpoint"] in done:
+            continue
+        row = db.scalar(select(KbControlCheckpoint).where(KbControlCheckpoint.code == x["checkpoint"]))
+        out.append({"checkpoint": x["checkpoint"], "control": x.get("control"), "product": x.get("product"),
+                    "author": actor, "objective": row.objective if row else ""})
+    return out
+
+
+def check(db: Session, user: User, checkpoint: str, ok: bool) -> dict[str, Any]:
+    """知识管理员核对编号与措辞：通过只记审计；退回把检查点标 returned。作者不能自审。"""
+    c = next((x for x in checks(db) if x["checkpoint"] == checkpoint), None)
+    if c is None:
+        raise PoolError(404, "没有待核对的这条本体变更")
+    if c["author"] == user.username:
+        raise PoolError(403, "作者不能自审，请由另一位知识管理员核对")
+    if not ok:
+        row = db.scalar(select(KbControlCheckpoint).where(KbControlCheckpoint.code == checkpoint))
+        if row is not None:
+            row.status = "returned"
+            db.commit()
+    audit.record(db, actor=user.username, action=CHECK_ACTION, result="ok" if ok else "rejected",
+                 checkpoint=checkpoint, control=c["control"], product=c["product"], author=c["author"])
+    return {"checkpoint": checkpoint, "ok": ok}
 
 
 # ---- 换版重挂 ----

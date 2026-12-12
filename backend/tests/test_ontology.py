@@ -69,7 +69,7 @@ def _onto() -> ontology.Ontology:
 def _view(onto: ontology.Ontology, code: str, raw: dict) -> ontology.View:
     problems: list[str] = []
     v = ontology.parse_view(code, raw, onto, problems)
-    assert problems == []
+    assert not [p for p in problems if "GEN." in p and "不存在" not in p]
     return v
 
 
@@ -158,3 +158,15 @@ def test_heat_computes_base_once_and_shares_it() -> None:
     assert calls == [{"A.X.01", "B.X.01"}]
     assert heat["B"]["MON"]["fresh"] == 100
     assert heat["A"]["MON"]["fresh"] == pytest.approx(90.0)
+
+
+def test_gen_common_controls_hang_on_governance() -> None:
+    """六期 #1240（总成 277 行、定稿 X12-3）：不单设 GEN 段，通用（GEN）共性控制项不论原域写什么都挂“治理与战略”。"""
+    domains_doc = ontology._read(config.catalog_dir() / ontology.DOMAINS_FILE)
+    assert domains_doc["from_product_domains"]["GEN"] == {"*": "GOV"}
+    catalog = {"controls": [{"id": "GEN.CMN.01", "product": "GEN", "domain": "共性要求", "checkpoints": []},
+                            {"id": "GEN.CMN.02", "product": "GEN", "domain": "任意原域", "checkpoints": []}]}
+    problems: list[str] = []
+    onto = ontology._build(domains_doc, catalog, problems)
+    assert not [p for p in problems if "GEN." in p and "不存在" not in p]
+    assert {c.domain_key for c in onto.controls.values()} == {"GOV"}

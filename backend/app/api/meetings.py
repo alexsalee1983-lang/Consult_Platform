@@ -4,11 +4,12 @@ GET  /api/projects/{code}/meetings                              会议清单（�
 POST /api/projects/{code}/meetings                              建会（kind：kickoff），同类未确认的直接返回它
 GET  /api/projects/{code}/meetings/{mid}                        会议与 A～G 确认项
 POST /api/projects/{code}/meetings/{mid}/items/{iid}            逐项点选：confirm / change（带 value）/ pending
+POST /api/projects/{code}/meetings/{mid}/notes                  会上记录（会开着时；我方笔记本，不投屏、不算确认项；issue 1231）
 POST /api/projects/{code}/meetings/{mid}/minutes                导入会议纪要（multipart：file），Agent 预填待核对（202）
 GET  /api/projects/{code}/meetings/{mid}/minutes                最近一次纪要预填的状态
 GET  /api/projects/{code}/meetings/{mid}/preview                确认前影响预览（不落库）
 POST /api/projects/{code}/meetings/{mid}/confirm                项目经理确认并刷新下游（其他成员 403）
-GET  /api/projects/{code}/meeting-events?target=                回流刷新事件（主计划、通讯录、催收、问题清单、授权台账消费）
+（#1204 下线 GET meeting-events：回流刷新事件由授权台账、项目管理横线等消费方在各自接口里带出）
 GET  /api/projects/{code}/meetings/{mid}/offline                会后离线确认表条目（已确认会议里仍待定的项；六期 A130）
 GET  /api/projects/{code}/meetings/{mid}/offline.xlsx           导出离线确认表 Excel（A107 客户 Excel 版式，导出记审计）
 POST /api/projects/{code}/meetings/{mid}/offline/import         导入客户回填（multipart：file），只返回逐项建议，不落库
@@ -110,6 +111,20 @@ def mark(code: str, mid: int, iid: int, body: MarkIn, db: Session = Depends(get_
         _raise(e)
 
 
+class NoteIn(BaseModel):
+    text: str = Field(max_length=svc.MAX_VALUE * 2)
+
+
+@router.post("/{code}/meetings/{mid}/notes", status_code=201)
+def note(code: str, mid: int, body: NoteIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    """issue 1231：会上记录（项目成员，会开着时）。"""
+    p, m = _meeting(db, code, mid, user)
+    try:
+        return svc.item_out(svc.note(db, user, p, m, body.text))
+    except svc.MeetingError as e:
+        _raise(e)
+
+
 @router.post("/{code}/meetings/{mid}/corrections", status_code=201)
 def correct(code: str, mid: int, body: CorrectionIn, db: Session = Depends(get_db),
             user: User = Depends(current_user)) -> dict:
@@ -154,12 +169,6 @@ def confirm(code: str, mid: int, db: Session = Depends(get_db), user: User = Dep
         return _out(db, p, user, svc.confirm(db, user, p, m), with_items=False)
     except svc.MeetingError as e:
         _raise(e)
-
-
-@router.get("/{code}/meeting-events")
-def events(code: str, target: str = "", db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    p = project_for_member(db, code, user)
-    return {"items": svc.events(db, p, target[:16])}
 
 
 # ---------- 六期 A130：会后离线确认表、驻场日报（规则见 app/project/onsite_daily.py）----------

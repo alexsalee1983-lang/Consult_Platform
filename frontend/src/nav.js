@@ -20,7 +20,7 @@ export function navGroups(user, todo, qualityOpen = 0) {
   const sys = [
     canSee(user, "indicators") && { to: "/indicators", icon: "chart", label: "指标看板" },
     canSee(user, "quality") && { to: "/quality-incidents", icon: "flag", label: "质量事件", badge: qualityOpen || 0 },
-    canSee(user, "kbOps") && { to: "/system", icon: "layers", label: "知识运营", match: tabPaths(KB_OPS_TABS) },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
+    canSee(user, "kbOps") && { to: "/kb/sources", icon: "layers", label: "知识运营", match: tabPaths(KB_OPS_TABS) },          // A142 改成来源与采集 · 入库批次 · 投毒处置页签
     canSee(user, "audit") && { to: "/audit", icon: "audit", label: "审计日志", match: tabPaths(AUDIT_TABS) },
     has(user, "security_auditor") && canSee(user, "deletions") && { to: "/audit/deletions", icon: "trash", label: "资料删除（只读）" },
     canSee(user, "platform") && { to: "/admin/users", icon: "console", label: "平台管理", match: tabPaths(ADMIN_TABS) },   // A142 改成用户 · 模型 · 运行配置页签

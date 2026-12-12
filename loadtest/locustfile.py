@@ -1,7 +1,8 @@
 """平台压测脚本（M5 ⑥）。只在测试机本地运行，只用虚拟项目和压测账号，不用于生产环境。
 
-用法见 loadtest/README.md。每个虚拟用户用一个独立的压测账号（动态码防重放，不能共用），
-按顾问的日常操作比例访问（决策记录 2026-11-13）：项目列表与详情、证据、交付件、知识检索、确认卡、
+用法见 loadtest/README.md。同一账号全程只登录一次，其余虚拟用户复用这次会话（#1245：动态码防重放，
+同一时间步重复登录会累加失败次数锁号；登录接口另有按来源 IP 的限流）。角色账号登录后先核对角色，不符就停掉该角色。
+401/403/429 单独计数（账号或配置问题），不混进性能失败。按顾问的日常操作比例访问（决策记录 2026-11-13）：项目列表与详情、证据、交付件、知识检索、确认卡、
 顾问对话（经网关走模型）、录入观察、上传资料、写章节（D2，每人一章）、导出 Word（D2）、发起交付链（同一项目同时
 只能有一个运行，409 视为正常）。
 结束时按阈值判定（docs/压测方案.md）：失败数为 0；普通接口 p95 < 1 秒；知识检索 p95 < 2 秒；
@@ -10,7 +11,7 @@
 import base64
 import hashlib
 import hmac
-import itertools
+from collections import Counter
 import json
 import os
 import secrets
@@ -31,6 +32,7 @@ ACCOUNTS = os.environ.get("LOADTEST_ACCOUNTS", os.path.join(os.path.dirname(__fi
 API_P95_MS = int(os.environ.get("API_P95_MS", "1000"))
 SEARCH_P95_MS = int(os.environ.get("SEARCH_P95_MS", "2000"))
 CHAT_P95_MS = int(os.environ.get("CHAT_P95_MS", "5000"))
+LOGIN_GAP_S = float(os.environ.get("LOGIN_GAP_S", "0.5"))   # 两次登录之间错开，避开登录限流
 AGENT = os.environ.get("LOADTEST_AGENT", "consultant-lead")
 
 # 检索词和提问都是通用的安全管理用语，不含任何客户信息
@@ -45,8 +47,12 @@ if os.path.exists(ACCOUNTS):
 else:
     _DATA = {"project": os.environ.get("LOADTEST_PROJECT", ""), "users": [{}]}
 PROJECT = _DATA["project"]
-_accounts = itertools.cycle(_DATA["users"])
 _lock = threading.Lock()
+_next = 0
+_sessions: dict[str, tuple[dict, str, list[str]] | None] = {}   # 账号 -> (cookies, csrf, 角色)；None = 登录失败
+DENIED: Counter = Counter()        # (接口统计名, 状态码) -> 次数：401/403/429
+CONFIG_ERRORS: list[str] = []
+ROLE_REQUIRED = {"OWNER": "project_lead", "SYSADMIN": "sys_admin", "EXPERT": "knowledge_expert"}
 
 
 def totp(secret: str, at: float | None = None) -> str:
@@ -57,23 +63,60 @@ def totp(secret: str, at: float | None = None) -> str:
     return "%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7FFFFFFF) % 1_000_000)
 
 
+def _session(client, acc: dict) -> tuple[str, list[str]] | None:
+    """同一账号只登录一次：第一个虚拟用户登录并查角色，后来的复制会话 cookie。登录失败也记住，不再重试。"""
+    name = acc["username"]
+    with _lock:
+        if name not in _sessions:
+            r = client.post("/api/auth/login", name="auth.login",
+                            json={"username": name, "password": acc["password"], "totp": totp(acc["totp_secret"])})
+            if r.status_code != 200:
+                _sessions[name] = None
+                CONFIG_ERRORS.append(f"{name} 登录失败 HTTP {r.status_code}")
+            else:
+                me = client.get("/api/auth/me", name="auth.me")
+                roles = me.json().get("roles", []) if me.status_code == 200 else []
+                _sessions[name] = (dict(client.cookies), r.json().get("csrf_token", ""), roles)
+            time.sleep(LOGIN_GAP_S)
+        else:
+            cached = _sessions[name]
+            if cached is not None:
+                client.cookies.update(cached[0])
+        cached = _sessions[name]
+    return None if cached is None else (cached[1], cached[2])
+
+
+def _role_ok(role: str, roles: list[str]) -> bool:
+    need = ROLE_REQUIRED.get(role)
+    return need is None or need in roles
+
+
+def _on_request(name: str = "", response=None, exception=None, **_kw) -> None:
+    code = getattr(response, "status_code", None)
+    if exception is not None and code in (401, 403, 429):
+        DENIED[(name, code)] += 1
+
+
+events.request.add_listener(_on_request)
+
+
 class Consultant(HttpUser):
     wait_time = between(3, 10)   # 模拟人操作的间隔
 
     def on_start(self) -> None:
+        global _next
         with _lock:
-            acc = next(_accounts)
+            acc = _DATA["users"][_next % len(_DATA["users"])]   # 账号不够时轮流，但同一账号只登录一次
+            _next += 1
         self.username = acc["username"]
-        self.manager = acc is _DATA["users"][0]   # 第一个压测账号是项目经理（cli loadtest-accounts）
-        self.csrf = ""
+        self.manager = acc["username"] == _DATA["users"][0].get("username")   # 第一个压测账号是项目经理
         self.conv = 0
         self.n = 0
         self.seq = int(acc["username"].rsplit("-", 1)[1])   # lt-03 写 D2 第 3 章
-        r = self.client.post("/api/auth/login", name="auth.login",
-                             json={"username": acc["username"], "password": acc["password"],
-                                   "totp": totp(acc["totp_secret"])})
-        if r.status_code == 200:
-            self.csrf = r.json().get("csrf_token", "")
+        s = _session(self.client, acc)
+        if s is None:
+            raise StopUser()
+        self.csrf = s[0]
         r = self.client.post(f"/api/projects/{PROJECT}/conversations", name="conversation.create",
                              json={"agent_code": AGENT}, headers=self._h())
         if r.status_code == 201:
@@ -198,10 +241,15 @@ class _RoleUser(HttpUser):
         if acc is None:
             print(f"{self.role} 未配置账号（LT_{self.role}_USER/PASSWORD/TOTP），跳过该角色")
             raise StopUser()
-        r = self.client.post("/api/auth/login", name="auth.login",
-                             json={"username": acc["username"], "password": acc["password"],
-                                   "totp": totp(acc["totp_secret"])})
-        if r.status_code != 200:
+        s = _session(self.client, acc)
+        if s is None:
+            raise StopUser()
+        if not _role_ok(self.role, s[1]):
+            with _lock:
+                msg = f"{self.role} 账号 {acc['username']} 没有 {ROLE_REQUIRED[self.role]} 角色，跳过该角色"
+                if msg not in CONFIG_ERRORS:
+                    CONFIG_ERRORS.append(msg)
+                    print(msg)
             raise StopUser()
 
     def _get(self, name: str, path: str) -> None:
@@ -256,9 +304,12 @@ class SysAdmin(_RoleUser):
 @events.quitting.add_listener
 def _judge(environment, **_kw) -> None:
     stats = environment.stats
-    problems = []
-    if stats.total.num_failures:
-        problems.append(f"失败 {stats.total.num_failures} 次")
+    problems = list(CONFIG_ERRORS)
+    denied = sum(DENIED.values())
+    if stats.total.num_failures - denied:
+        problems.append(f"失败 {stats.total.num_failures - denied} 次")
+    if denied:   # 账号、权限或限流问题，单独列出，不算性能失败
+        problems.append("登录/权限/限流拒绝 " + "，".join(f"{n} {c}×{k}" for (n, c), k in sorted(DENIED.items())))
     for entry in stats.entries.values():
         if not entry.num_requests:
             continue
