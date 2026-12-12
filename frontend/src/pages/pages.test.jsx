@@ -394,6 +394,8 @@ test("issue 1231 交付件页一个“导出”按钮打开统一导出框，选
   stubDeliverable({ ...DELIV, sections: [{ seq: 1, title: "现状概述", current_version: 1, unresolved: [], knowledge_updates: [] }] }, SO);
   const calls = [];
   stub.exportWord = async (code, dcode, edition) => { calls.push([code, dcode, edition]); return { name: "BANK-A-差距分析.docx", exportId: "AB12CD34" }; };
+  stub.exportPrecheck = async () => ({ items: [{ key: "qualification", name: "资质用语与机密级", level: "ok", detail: "未出现" }],
+    format: [], blocked: false, warnings: 0 });   // #1277 导出前自动检查
   const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
   const btns = () => [...c.querySelectorAll("button")];
   expect(btns().some((b) => b.textContent === "导出 Word")).toBe(false);
@@ -402,6 +404,7 @@ test("issue 1231 交付件页一个“导出”按钮打开统一导出框，选
   expect(dlg.getAttribute("aria-label")).toContain("导出：");
   const internal = [...dlg.querySelectorAll('input[type="radio"]')].find((r) => r.closest("label").textContent.includes("内部版"));
   await act(async () => internal.click());
+  expect(dlg.textContent).toContain("导出前自动检查");
   await act(async () => [...dlg.querySelectorAll("button")].find((b) => b.textContent === "导出").click());
   expect(calls).toEqual([["BANK-A", "D4", "internal"]]);
   expect(c.querySelector("dialog")).toBeNull();
