@@ -627,6 +627,9 @@ export const api = {
   kbTrialCalibration: () => request("/api/kb/health/trial"),                       // 六期 B57 月度试写校准
   // 六期 A156：负责人审批抽屉，批准 / 驳回都写理由（只许咨询业务负责人）
   kbDecideTrial: (id, decision, reason) => request(`/api/kb/health/trial/${id}`, { method: "POST", body: JSON.stringify({ decision, reason }) }),
+  // #1234 K2 ②：决定采购（付费标准拿不到原件；choice buy 同意采购 / skip 暂不采购），只给咨询业务负责人
+  kbPurchase: () => request("/api/kb/gaps/purchase"),
+  kbDecidePurchase: (id, choice) => request(`/api/kb/gaps/${id}/purchase`, { method: "POST", body: JSON.stringify({ choice }) }),
   kbGolden: () => request("/api/kb/health/golden"),                       // 六期 B61：黄金样例自动提名
   kbDecideGolden: (id, decision) => request(`/api/kb/health/golden/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
   // 知识使用反馈（三期 B29）：target 为 {message_id} 或 {deliverable, seq, version}
