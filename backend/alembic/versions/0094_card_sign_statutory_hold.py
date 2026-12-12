@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0094_card_sign_statutory_hold"
-down_revision: str | None = "0093_client_requests"
+down_revision: str | None = "0095_plan_mandays"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
