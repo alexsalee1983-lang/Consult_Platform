@@ -163,6 +163,18 @@ MATRIX = [
     (("POST", "/api/projects/GRID-B/closeout/acceptance", {"item": "x", "checked": True}), (404, 404, 403, 403, 403)),
     # #1230：客户回访交付总监或项目经理登记；member 是 BANK-A 项目经理，分数越界 → 422（不改 BANK-A）；非成员 404
     (("POST", "/api/projects/BANK-A/closeout/revisit", {"scores": {"pro": 9}}), (422, 404, 403, 403, 403)),
+    # #1339：复盘三问、后续机会、归档包——成员可看；写只给项目经理（member 是 BANK-A 项目经理，非法输入 422 / 不存在 404，
+    # 不改 BANK-A）；团队补充项目经理走三问 409；非成员 404
+    (("GET", "/api/projects/BANK-A/retro/answers", None), (200, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/BANK-A/retro/answers", {"next": "x" * 501}), (422, 404, 403, 403, 403)),
+    (("PUT", "/api/projects/BANK-A/retro/team", {"text": "x"}), (409, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/closeout/opportunities", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/closeout/opportunities", {"name": ""}), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/closeout/opportunities/999999/handover", None), (404, 404, 403, 403, 403)),
+    (("DELETE", "/api/projects/GRID-B/closeout/opportunities/1", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/closeout/archive", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/closeout/archive", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/closeout/archive/999999/download", None), (404, 404, 403, 403, 403)),
     # 六期 A119：验收对照与验收单导出，成员可用，非成员 404
     (("GET", "/api/projects/BANK-A/acceptance-check", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/acceptance-check/export", None), (404, 404, 403, 403, 403)),

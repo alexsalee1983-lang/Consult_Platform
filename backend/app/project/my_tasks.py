@@ -98,6 +98,7 @@ KINDS: dict[str, str] = {
     "ontology_check": "本体变更待核对",                # #1264：专家认可的新检查点，知识管理员核对编号与措辞，作者不能自审
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
     "auth_signback": "授权书签回提醒",
+    "retro_team": "复盘团队补充",                    # #1339：项目经理填了三问，成员各补一条（app/project/retro.py）
     "manday_deviation": "人日偏差提醒",                # issue 1298：实际与计划人日差超过 0.5 天（app/project/plan_mandays.py）                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
     "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
@@ -119,13 +120,13 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
-          "auth_signback": "去催签", "manday_deviation": "去看人日", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
+          "auth_signback": "去催签", "manday_deviation": "去看人日", "retro_team": "去补一条", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
-           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "manday_deviation": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
+           "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "manday_deviation": 3, "retro_team": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
            "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
@@ -174,7 +175,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
-            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "manday_deviation": "exception",
+            "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "manday_deviation": "exception", "retro_team": "material",
             "interview": "material", "ask_now": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
@@ -828,6 +829,14 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               impact_text="偏差大要么调整计划、要么登记变更，复盘的估算偏差也取这里",
                               fields=[_field("actual", "实际人日", str(d["actual"])),
                                       _field("planned", "计划人日", str(d["planned"]))]))
+    if codes:                                                # #1339：复盘团队补充（项目经理填了三问，我还没补）
+        from . import retro
+
+        for pid in retro.team_pending(db, user, set(codes) - managed):
+            code = codes[pid]
+            tasks.append(Task(kind="retro_team", ref_id=pid, project_code=code, link=f"/project/{code}/n5-close?tab=retro",
+                              title="结项复盘：补一条你的经验", impact=1.0,
+                              situation="项目经理已填复盘三问，团队每人补一条，提交知识中心时一并去标识"))
     if codes and KNOWLEDGE_EXPERT in roles:                  # 六期 #1133：深度档待知识专家审阅
         from . import quality
 
