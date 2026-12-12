@@ -9,7 +9,7 @@ const STATE = {
   queued: ["等待", "chip c-n"], uploading: ["上传中", "chip c-a"], done: ["已收到", "chip c-g"], failed: ["失败", "chip c-r"],
 };
 
-export default function BatchUpload({ accept, maxBytes, send, onDone, doneText, disabled, compact, label = "拖入文件，或点击选择（可多选）", children }) {
+export default function BatchUpload({ accept, maxBytes, send, onDone, doneText, disabled, compact, icon, label = "拖入文件，或点击选择（可多选）", children }) {
   const input = useRef(null);
   const [items, setItems] = useState([]);
   const patch = (id, p) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...p } : x)));
@@ -50,6 +50,7 @@ export default function BatchUpload({ accept, maxBytes, send, onDone, doneText, 
         <label className={`drop${disabled ? " busy" : ""}`}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); if (!disabled) add(e.dataTransfer.files); }}>
+          {icon && <span className="drop-ic" aria-hidden="true">{icon}</span>}
           <span style={{ fontWeight: 700 }}>{label}</span>
           {children}
         </label>

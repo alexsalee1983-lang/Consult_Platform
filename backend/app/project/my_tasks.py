@@ -93,6 +93,7 @@ KINDS: dict[str, str] = {
     "capacity_trade": "排不上，需取舍",                 # #791：专家本周工时排满，给负责人（app/project/capacity_trade.py）
     "link_pool": "待挂载池",                            # 六期 B64：只出一张汇总卡给知识管理员（app/kb/link_pool.py）
     "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
+    "ontology_check": "本体变更待核对",                # #1264：专家认可的新检查点，知识管理员核对编号与措辞，作者不能自审
     "intake_fields": "投料来源字段待补",                # #746：自动起草推不出来源信息，上传人补齐（app/kb/intake_draft.py）
     "auth_signback": "授权书签回提醒",                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
@@ -112,13 +113,13 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可", "benchmark": "去认可", "kb_overdue": "去督办",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
-          "link_pool": "去处理", "ontology_change": "去认可", "intake_fields": "去补齐", "capacity_trade": "去取舍",
+          "link_pool": "去处理", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
-           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10,
+           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10, "ontology_check": 3,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
@@ -134,7 +135,7 @@ SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "rule_calibration": "签字交付件的实际改动与知识可写判断多次不符",
              "rule_change": "月度试写校准发现健康度颜色与试写得分不符，批准后改规则配置升版本才生效",
              "link_pool": "这些条目规则挂不上、Agent 只给了中低置信候选，请确认挂哪些控制项",
-             "ontology_change": "同类条目都挂不上现有检查点，提议在控制项下新增检查点",
+             "ontology_change": "同类条目都挂不上现有检查点，提议在控制项下新增检查点", "ontology_check": "专家已认可新检查点，核对编号与措辞后才算定稿",
              "slot_signoff": "槽位规格 v0 待专家认可，认可前不发“知识不足”卡",
              "domain_review": "12 统一控制域仍是草案，复核后升版本",
              "capacity_trade": "知识专家本周可用工时已排满",
@@ -164,7 +165,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "benchmark": "approve", "source_confirm": "approve", "kb_overdue": "exception", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
-            "ontology_change": "approve", "link_pool": "exception", "slot_signoff": "approve", "domain_review": "approve",
+            "ontology_change": "approve", "ontology_check": "approve", "link_pool": "exception", "slot_signoff": "approve", "domain_review": "approve",
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
@@ -172,13 +173,13 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "interview": "material", "ask_now": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
-                   "link_pool", "ontology_change", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
+                   "link_pool", "ontology_change", "ontology_check", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
                    "golden_nominate", "interview", "ask_now", "kb_archive"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 # 六期 F2（EX8）：“批新来源”按 v3.2 第 286 行归知识管理员 / 负责人，source_confirm、kb_alarm 不派知识专家
 KNOW_TYPE = {"kb_content": "认可", "kb_compliance": "认可", "sample": "认可", "practice": "认可", "benchmark": "认可", "extraction": "认可",
              "recheck": "改稿", "source_confirm": "批新来源", "kb_gap": "补经验",
-             "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "rule_change": "认可", "ontology_change": "认可",
+             "slot_proposal": "认可", "slot_change": "认可", "rule_calibration": "认可", "rule_change": "认可", "ontology_change": "认可", "ontology_check": "认可",
              "intake_fields": "补经验", "slot_signoff": "认可", "domain_review": "认可", "golden_nominate": "认可",
              "interview": "补经验", "ask_now": "补经验", "kb_archive": "认可"}
 TODAY_KINDS = {"deliverable_review", "expert_review", "poison", "run_delay", "deid", "incident_contain", "gateway_queue", "backup_overdue", "audit_chain"}     # 阻塞下游或已出事，恒为今天必须
@@ -189,7 +190,7 @@ DRAFT = {"kb_content": "已有待审版本，改稿后认可", "kb_compliance": 
          "slot_proposal": "已按检索词摘要聚类（审计不记原文）", "slot_change": "已列出改动前后的槽位",
          "rule_calibration": "已按章节汇总签字前改动率与可写判断",
          "rule_change": "已试写打分并给出建议值与理由（不自动改阈值）",
-         "link_pool": "Agent 已给出候选控制项", "ontology_change": "已按候选控制项聚类，附候选映射和例子条目",
+         "link_pool": "Agent 已给出候选控制项", "ontology_change": "已按候选控制项聚类，附候选映射和例子条目", "ontology_check": "已带检查点编号、目标措辞和认可人",
          "intake_fields": "Agent 已起草，补齐来源字段后才能提交审核",
          "slot_signoff": "Agent 已起草槽位规格 v0，逐条采纳、修改或驳回", "domain_review": "已有 12 域草案与默认主域",
          "golden_nominate": "已与本章现有样例比较（每章保留 1～3 份）",
@@ -410,10 +411,24 @@ def _kb_task(kind: str, v: KbVersion, usage: dict, blocked: str, at: datetime | 
     # #695：使用反馈待复查的条目列在审批队列“抽检”页签（autopublish.sample_queue），单人发布补复审才在“待复审”页签
     tab = "sample" if kind == "recheck" and v.recheck_state in ("pending", "failed") else kind
     link = KB_LINK.get(tab, "/kb/review").format(id=v.id)
-    return Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
-                impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
-                fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
-                batch=v.batch_key, tab=tab, projects=tuple(sorted(ps)))
+    t = Task(kind=kind, ref_id=v.id, title=f"{v.item.doc_id} v{v.version} {v.title}", link=link,
+             impact=len(ps) + len(ds), uncertainty=unc, blocked=blocked, created_ts=_ts(at or v.created_at),
+             fields=fields, why=f"被 {len(ps)} 个在办项目、{len(ds)} 份交付件引用" if ps else "",
+             batch=v.batch_key, tab=tab, projects=tuple(sorted(ps)))
+    if kind in CONTENT_KINDS and (dual := _dual_conflict(v)):     # 六期 G3：两家模型结论冲突 → 裁决卡，不并进批次卡
+        t.ktype, t.act, t.batch = "裁决冲突", "去裁决", ""
+        t.situation = f"两家模型审核结论冲突（{dual}），请裁决"
+    return t
+
+
+def _dual_conflict(v: KbVersion) -> str:
+    """六期 G3（#1239）：知识审核两家模型一家通过、一家存疑时返回“模型甲 通过 / 模型乙 存疑”，否则空。"""
+    for r in v.reviews:
+        d = (r.findings or {}).get("dual") if isinstance(r.findings, dict) else None
+        if isinstance(d, dict) and d.get("conflict"):
+            return " / ".join(f"{x.get('model') or '模型'} {'通过' if x.get('passed') else '存疑'}"
+                              for x in (d.get("first") or {}, d.get("second") or {}))
+    return ""
 
 
 def _content_kind(v: KbVersion) -> str:
@@ -607,16 +622,31 @@ def cap_knowledge(ranked: list[Task], cap: int, minutes: int | None = None) -> t
     """每人知识任务卡（5 类）按排序值只显示前 cap 张，其余只计数“已排队，由平台按序派发”；项目卡、例外卡不限。
 
     六期 A97：给了 minutes（知识专家每周可用工时）时，知识卡按排序值累计预计分钟，装不下的也排队。"""
-    shown, n, used, queued = [], 0, 0, 0
+    shown: list[Task] = []
+    used = 0
+    shown_keys: set[object] = set()
+    queued_keys: set[object] = set()
     for t in ranked:
         if t.know_type:
-            n += 1
-            if n > cap or (minutes is not None and used + t.minutes > minutes):
-                queued += 1
+            k = _card_key(t)                           # #1275：同一张卡拆出的各份只占一个名额、只计一次排队
+            if (k in queued_keys or (k not in shown_keys and len(shown_keys) >= cap)
+                    or (minutes is not None and used + t.minutes > minutes)):
+                queued_keys.add(k)
                 continue
+            shown_keys.add(k)
             used += t.minutes
         shown.append(t)
-    return shown, queued
+    return shown, len(queued_keys - shown_keys)
+
+
+def _card_key(t: Task) -> object:
+    """#1275：卡的身份。拆份（F31）的各份同属一张卡；其余每个 Task 自成一张。"""
+    return ("part", t.kind, t.ref_id, t.tab, t.batch) if t.part else id(t)
+
+
+def card_count(tasks: list[Task]) -> int:
+    """#1275：按卡数计（徽标、总数、分组计数），同一批次拆出的各份只算一张。"""
+    return len({_card_key(t) for t in tasks})
 
 
 GROUP_KINDS = {"kb_content": "待内容审核", "kb_compliance": "待合规审核", "sample": "待抽检", "recheck": "待复审"}
@@ -629,7 +659,7 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
     影响、不确定度取批内最大（不累加，免得整批压过其他卡）；预计分钟按条数合计；整批卡不能退回。"""
     buckets: dict[tuple[str, str, str], list[Task]] = {}
     for t in tasks:
-        if t.kind in GROUP_KINDS and t.batch:
+        if t.kind in GROUP_KINDS and t.know_type != "裁决冲突":   # #1275：未分批的也合成“未分批”卡；两家模型冲突须逐条裁决，不并
             buckets.setdefault((t.kind, GROUP_TAB.get(t.kind) or t.tab, t.batch), []).append(t)
     merged: dict[int, Task] = {}
     for (kind, tab, batch), rows in buckets.items():
@@ -637,8 +667,8 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
             continue
         rows.sort(key=lambda t: t.ref_id)
         merged[id(rows[0])] = Task(
-            kind=kind, ref_id=rows[0].ref_id, title=f"批次 {batch} · {len(rows)} 条{GROUP_KINDS[kind]}",
-            link=f"/kb/review?tab={tab}&batch={batch}", impact=max(t.impact for t in rows),
+            kind=kind, ref_id=rows[0].ref_id, title=f"{f'批次 {batch}' if batch else '未分批'} · {len(rows)} 条{GROUP_KINDS[kind]}",
+            link=f"/kb/review?tab={tab}&batch={batch}" if batch else f"/kb/review?tab={tab}", impact=max(t.impact for t in rows),
             uncertainty=max(t.uncertainty for t in rows), created_ts=min(t.created_ts for t in rows),
             count=len(rows), batch=batch, tab=tab, refs=tuple(t.ref_id for t in rows), projects=tuple(sorted({p for t in rows for p in t.projects})),
             situation=f"同一入库批次的 {len(rows)} 条知识条目{GROUP_KINDS[kind]}",
@@ -935,6 +965,13 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             tasks.append(Task(kind="link_pool", ref_id=0, title=f"待挂载池 {lp['count']} 条待确认挂哪些控制项",
                               link="/kb/gaps?kind=pool", impact=1.0 + min(lp["count"], 20) * 0.05,
                               created_ts=_ts(lp["oldest"])))
+        for c in _once(db, "ontology_check", lambda: link_pool.checks(db)):    # #1264：本体变更待核对，派给作者以外的一位知识管理员
+            ref = link_pool._ref(c["checkpoint"])
+            if routed and pick(ref, {c["author"]}, holders(db, KNOWLEDGE_ADMIN)) != me:
+                continue
+            tasks.append(Task(kind="ontology_check", ref_id=ref, title=f"本体变更待核对：{c['checkpoint']}（{c['product']} · {c['control']}）",
+                              link=link_pool.CHECK_LINK.format(ref=c["checkpoint"]), impact=1.0,
+                              blocked="作者不能自审，请由另一位知识管理员核对" if c["author"] == me else ""))
         tasks.extend(_source_confirm(db, holders(db, KNOWLEDGE_ADMIN), me, routed))
         from ..kb import cite_archive                  # #1150 D24：归档候选只出一张批卡，派给一位知识管理员
 
@@ -1133,17 +1170,17 @@ def summary(db: Session, user: User) -> dict:
         items = split_long(collect(db, user, routed=True) + capacity_trade.tasks(db, user))
     ranked, queued = cap_knowledge(rank(items, w), st.tasks_knowledge_cap, week_cap)
     folded = apply_quota(ranked, w.quota)
-    counts = {k: sum(t.kind == k for t in ranked) for k in KINDS}
+    counts = {k: card_count([t for t in ranked if t.kind == k]) for k in KINDS}   # #1275：一律按卡数
     from .panorama import auto_done
 
     live = _memberships(db, user)
-    return {"pending": len(ranked), "minutes": sum(t.minutes for t in ranked),
+    return {"pending": card_count(ranked), "minutes": sum(t.minutes for t in ranked),
             "auto_done": auto_done(db, {m.project_id for m in live}), "quota": w.quota, "folded": folded, "weights": {"impact": w.impact, "uncertainty": w.uncertainty},
             "kinds": {k: {"name": n, "available": k not in UNAVAILABLE, "count": counts[k]} for k, n in KINDS.items()},
             "tasks": ranked, "member_projects": member_projects(db, user), "queued": queued,
-            "layers": {k: {"name": n, "count": sum(t.layer == k for t in ranked)} for k, n in LAYERS.items()},
-            "groups": {k: {"name": n, "count": sum(t.group == k for t in ranked)} for k, n in GROUPS.items()},
-            "domains": {d: sum(t.domain == d for t in ranked) for d in ("project", "knowledge")},
+            "layers": {k: {"name": n, "count": card_count([t for t in ranked if t.layer == k])} for k, n in LAYERS.items()},
+            "groups": {k: {"name": n, "count": card_count([t for t in ranked if t.group == k])} for k, n in GROUPS.items()},
+            "domains": {d: card_count([t for t in ranked if t.domain == d]) for d in ("project", "knowledge")},
             "week": None if week_cap is None else {
                 "cap_minutes": week_cap, "planned_minutes": sum(t.minutes for t in ranked if t.know_type)}}
 

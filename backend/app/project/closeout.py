@@ -37,7 +37,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.permissions import PROJECT_MANAGER, membership
+from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_of
 from ..models import AuditLog, Confirmation, Customization, Deliverable, DeliverableSection, Project, User
 from ..services import guard
 from . import retention
@@ -128,6 +128,7 @@ def checklist(db: Session, p: Project) -> dict:
     unticked = sum(not i["checked"] for i in accept)
     return {"acceptance_items": accept, "acceptance_unchecked": unticked, "sign_proofs": proofs, "acceptance_proof_missing": no_acceptance, "unsigned": unsigned, "open_cards": cards, "stale_sections": stale, "open_customizations": pending,
             "contract": contract, "retro": retro_info(p), "retro_summary": retro_summary(db, p), **req,
+            "revisit": revisit_info(db, p), "archive": _archive(db, p, dels, proofs),
             "ready": not (unsigned or cards or stale or pending or contract or no_acceptance or unticked
                           or req["open_change_orders"] or req["open_revisions"]),   # 六期 A169：验收不等复盘
             "terminated_on": p.terminated_on.isoformat() if p.terminated_on else None,
@@ -216,7 +217,75 @@ def retro_summary(db: Session, p: Project) -> dict:
 
     status = list(db.scalars(select(ChangeOrder.status).where(ChangeOrder.project_id == p.id)))
     return {"cycle": _cycle(p), "edit_rate": _edit_rate(db, p),
-            "change_orders": {"total": len(status), "effective": sum(s == "effective" for s in status)}}
+            "change_orders": {"total": len(status), "effective": sum(s == "effective" for s in status)},
+            "mandays": _mandays(db, p)}
+
+
+def _archive(db: Session, p: Project, dels: list[Deliverable], proofs: list[dict]) -> dict:
+    """#1230 归档包内容（54-v4 收尾 › 归档）：终版交付件、签字页、外发登记三项只出数字。"""
+    from . import client_files
+
+    return {"deliverables_signed": sum(d.status == "signed" for d in dels), "deliverables_total": len(dels),
+            "sign_proofs": len(proofs), "exports": len(client_files.ledger(db, p)["exports"])}
+
+
+def _mandays(db: Session, p: Project) -> dict:
+    """#1230 复盘人日累积线：档位基准人日（计划线）、已生效变更人日（合同 + 变更线）；
+    实际人日要等人日确认（#1229）接入，未接入时 actual 为 None，界面只画计划与合同线。"""
+    from ..models import ChangeOrder
+    from . import depth, quote
+
+    base = float(quote.params()["base_days"].get(depth.get(db, p)) or 0)
+    changes = sum(float(d or 0) for d in db.scalars(select(ChangeOrder.days).where(
+        ChangeOrder.project_id == p.id, ChangeOrder.status == "effective")))
+    return {"base": base, "changes": changes, "weeks": max(1, p.total_weeks or 12), "actual": None}
+
+
+# ---- #1230（D14，负责人 2026-12-06 / 12-11）：客户回访固定 5 题，交付总监回访 ----
+REVISIT_ACTION = "closeout.revisit"
+REVISIT_QUESTIONS = [("pro", "专业度"), ("usable", "交付件能直接用"), ("comm", "响应与沟通"),
+                     ("burden", "对日常工作的打扰"), ("recommend", "是否愿意推荐")]
+REVISIT_SCORED = ("pro", "usable", "comm", "burden")
+# 去标识要点只用固定选项，不收自由文本（审计和库里都不会有客户原文）
+REVISIT_POINTS = {"training": "希望增加宣贯或培训", "usable": "交付件需更贴合日常使用", "pace": "节奏或会议安排",
+                  "comm": "沟通响应", "scope": "希望扩大范围（转后续机会）", "other": "其他（会上口头，未记录）"}
+
+
+def _can_revisit(db: Session, user: User, p: Project) -> bool:
+    m = membership(db, p.id, user.id)
+    return m is not None and (m.project_role == PROJECT_MANAGER or PROJECT_LEAD in roles_of(db, user.id))
+
+
+def revisit_info(db: Session, p: Project, user: User | None = None) -> dict:
+    rec = None
+    detail = db.scalar(select(AuditLog.detail).where(
+        AuditLog.project_code == p.code, AuditLog.action == REVISIT_ACTION, AuditLog.result == "allowed")
+        .order_by(AuditLog.id.desc()).limit(1))
+    if detail:
+        d = json.loads(detail)
+        sc, rec_ok = d.get("scores") or {}, bool(d.get("recommend"))
+        rec = {"scores": sc, "recommend": rec_ok, "points": list(d.get("points") or []),
+               "radar": [int(sc.get(k, 0)) * 20 for k in REVISIT_SCORED] + [100 if rec_ok else 0]}
+    return {"questions": [{"key": k, "text": t} for k, t in REVISIT_QUESTIONS],
+            "points": [{"key": k, "text": t} for k, t in REVISIT_POINTS.items()], "record": rec,
+            "can_edit": None if user is None else _can_revisit(db, user, p)}
+
+
+def record_revisit(db: Session, user: User, p: Project, scores: dict[str, int], recommend: bool,
+                   points: list[str]) -> dict:
+    """交付总监（咨询业务负责人角色）或项目经理登记回访；只记评分与固定选项。"""
+    if not _can_revisit(db, user, p):
+        audit.record(db, actor=user.username, action=REVISIT_ACTION, result="denied", project_code=p.code,
+                     reason="not_allowed")
+        raise CloseoutError(403, "客户回访由交付总监或项目经理登记")
+    if set(scores) != set(REVISIT_SCORED) or any(not 1 <= int(v) <= 5 for v in scores.values()):
+        raise CloseoutError(422, "前四题各打 1～5 分")
+    if any(x not in REVISIT_POINTS for x in points):
+        raise CloseoutError(422, "改进要点只能从固定选项里选（不记客户原文）")
+    audit.record(db, actor=user.username, action=REVISIT_ACTION, result="allowed", project_code=p.code,
+                 scores={k: int(scores[k]) for k in REVISIT_SCORED}, recommend=bool(recommend),
+                 points=sorted(set(points)))
+    return revisit_info(db, p, user)
 
 
 def _survey_rewrites(db: Session, p: Project) -> tuple[list[dict], int]:

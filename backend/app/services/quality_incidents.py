@@ -156,8 +156,25 @@ def register(db: Session, user: User, *, category: str, ref_kind: str, ref_id: s
     _validate(category, ref_kind)
     if project and not _is_member(db, project, user):
         raise IncidentError(404, "项目不存在")
+    _check_ref(db, ref_kind, ref_id, project)
     return _register(db, user.username, category=category, ref_kind=ref_kind, ref_id=ref_id, project=project,
                      description=description)
+
+
+def _check_ref(db: Session, ref_kind: str, ref_id: str, project: str) -> None:
+    """白盒 W-07（#1218）：人工登记时核对关联对象——交付件须属于所挂项目，知识条目须存在（含别名）；否则 404。"""
+    if ref_kind == "deliverable":
+        from ..models import Deliverable
+
+        hit = db.scalar(select(Deliverable.id).join(Project, Project.id == Deliverable.project_id)
+                        .where(Project.code == project, Deliverable.code == ref_id)) if project else None
+        if hit is None:
+            raise IncidentError(404, "交付件不存在")
+    elif ref_kind == "kb_item":
+        from ..kb import refs as kb_refs
+
+        if ref_id not in kb_refs.resolve(db, [ref_id]):
+            raise IncidentError(404, "知识条目不存在")
 
 
 def register_system(db: Session, source: str, *, category: str, ref_kind: str, ref_id: str, project: str = "",

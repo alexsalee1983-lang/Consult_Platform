@@ -1,36 +1,37 @@
 // #1146：中期汇报 / 方案评审 / 结项汇报三个材料页（54-v4 n3-slides / n4-slides / n5-slides）。复用启动会材料页的模式：
 // 从上游交付件生成 → 内部评审签字（在交付件页）→ 导出。后端全用已有接口，不新增：中期汇报 PPT 由差距分析报告抽页（A113），
 // 评审 PPT 由目标方案 + 路线图抽页（A115），待决取舍点取关键方向里未定的（A129），结项汇报走 A118（起草不落库，人核后写入）。
+// #1231：中期汇报 / 方案评审的预判问答走 slides-qa（Agent 起草、不落库、会前自用）。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { delivName } from "../delivNames.js";
 import { Loading } from "./common.jsx";
-import { EmptyState, PageHeader, StatusChip } from "./kit.jsx";
+import { EmptyState, StatusChip } from "./kit.jsx";
 import RelLink from "./RelLink.jsx";
 import { delivTo } from "../cockpit/navTree.js";
 
 export const SLIDES = {
   "n3-slides": {
-    cap: "3 中期汇报 · 项目经理", title: "中期汇报材料", from: "D4", ppt: "midtermPpt", label: "生成中期汇报 PPT",
+    title: "中期汇报材料", from: "D4", ppt: "midtermPpt", label: "生成中期汇报 PPT", stage: "midterm",
     desc: "从差距分析报告抽页生成；内部评审（会前 3 个工作日）签字后导出投屏",
-    outline: ["总体结论", "差距热力图", "前 5 项高风险", "请您确认（会上逐条点）"],
   },
   "n4-slides": {
-    cap: "4 方案评审 · 项目经理", title: "方案评审材料", from: "D5", ppt: "exportPlanReview", label: "生成评审 PPT", points: true,
+    title: "方案评审材料", from: "D5", ppt: "exportPlanReview", label: "生成评审 PPT", points: true, stage: "review",
     desc: "上会评的是目标方案 + 路线图 + 待客户决定的取舍点；制度包不上会逐条评，走批注",
-    outline: ["目标方案要点", "实施路线图（短 / 中 / 长期）", "待您决定的取舍点", "制度包清单与批注方式"],
   },
   "n5-slides": {
-    cap: "5 结项汇报 · 项目经理", title: "结项汇报材料", from: "D8", closing: true,
+    title: "结项汇报材料", from: "D8", closing: true, label: "导出结项汇报 PPT",
     desc: "从客户确认版差距分析与定稿方案取要点；Agent 起草结论与预判问答，你核过后写入，内部评审签字后导出",
-    outline: ["结论", "差距分析要点", "方案与路线图要点", "备用页：预判问答"],
   },
 };
 
 const deliv = delivTo;   // #1236：交付件工作台在所属工序页
+export const TABS = [["mat", "材料"], ["qa", "预判问答"]];
 
+// #1231（54-v4 n3/n4/n5-slides）：两个页签“材料 / 预判问答”，不再有旧页头和页面结构清单
 export default function SlidesPage({ code, seg }) {
   const c = SLIDES[seg];
+  const [tab, setTab] = useState("mat");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const run = async (fn, ok = "") => {
@@ -41,27 +42,75 @@ export default function SlidesPage({ code, seg }) {
   const exportPpt = () => run(() => (c.closing ? api.exportPpt(code, c.from) : api[c.ppt](code)));
 
   return (
-    <div className="desk">
-      <PageHeader cap={c.cap} title={c.title} desc={c.desc}>
-        <button type="button" className="btnp" disabled={busy} onClick={exportPpt}>{c.closing ? "导出结项汇报 PPT" : c.label}</button>
-      </PageHeader>
+    <section className="desk" aria-label={c.title}>
+      <div className="tabs" role="tablist" aria-label={`${c.title}页签`}>
+        {TABS.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </div>
       {msg && <div className="sub" role="status">{msg}</div>}
-      <div className="grid-main">
-        <div className="desk">
-          {c.closing ? <ClosingDraft code={code} busy={busy} run={run} /> : c.points && <ReviewPoints code={code} />}
-          <section className="pnl pad" aria-label="页面结构">
-            <h2 className="h2">页面结构</h2>
-            <ol className="lst">{c.outline.map((x) => <li key={x}>{x}</li>)}</ol>
+      {c.closing ? <ClosingDraft code={code} busy={busy} run={run} tab={tab} /> : tab === "qa" && <SlidesQa code={code} stage={c.stage} title={c.title} />}
+      {tab === "mat" && (
+        <div className="grid-main">
+          <div className="desk">
+            {c.points && <ReviewPoints code={code} />}
             <div className="sub">本材料为差距分析与整改建议，不构成测评或认证结论。</div>
-          </section>
+          </div>
+          <aside className="pnl pad" aria-label="生成与评审">
+            <div className="cap">生成 → 内部评审 → 导出</div>
+            <div className="sub">{c.desc}</div>
+            <div className="sub">内容来源：{delivName(c.from)}{c.from === "D5" ? "、实施路线图" : ""}。改内容在来源交付件里改，材料重新生成即同步。</div>
+            <button type="button" className="btnp" disabled={busy} onClick={exportPpt}>{c.label}</button>
+            <RelLink to={deliv(code, c.from)}>{delivName(c.from)} · 内部评审与签字</RelLink>
+          </aside>
         </div>
-        <aside className="pnl pad" aria-label="生成与评审">
-          <div className="cap">生成 → 内部评审 → 导出</div>
-          <div className="sub">内容来源：{delivName(c.from)}{c.from === "D5" ? "、实施路线图" : ""}。改内容在来源交付件里改，材料重新生成即同步。</div>
-          <RelLink to={deliv(code, c.from)}>{delivName(c.from)} · 内部评审与签字</RelLink>
-        </aside>
+      )}
+    </section>
+  );
+}
+
+// 预判问答（新手默认展开）：问一行、答（建议口径）一行，人改；草稿不落库，是汇报人的会前准备，不进客户材料
+function QaList({ qa, setQa, max = 8 }) {
+  const set = (i, k, val) => setQa(qa.map((x, j) => (j === i ? { ...x, [k]: val } : x)));
+  return (
+    <div className="desk" aria-label="预判问答">
+      {qa.map((x, i) => (
+        <details key={i} className="exp" open aria-label={`问答 ${i + 1}`}>
+          <summary>问：{x.q || "（待填）"}</summary>
+          <div className="row">
+            <textarea aria-label={`问 ${i + 1}`} value={x.q} onChange={(e) => set(i, "q", e.target.value)} />
+            <textarea aria-label={`答 ${i + 1}`} placeholder="答（建议口径）" value={x.a} onChange={(e) => set(i, "a", e.target.value)} />
+            <button type="button" className="btn sm" onClick={() => setQa(qa.filter((_, j) => j !== i))}>删</button>
+          </div>
+        </details>
+      ))}
+      <div className="row">
+        <button type="button" className="btn sm" disabled={qa.length >= max} onClick={() => setQa([...qa, { q: "", a: "" }])}>加一问</button>
       </div>
     </div>
+  );
+}
+
+export function SlidesQa({ code, stage, title }) {
+  const [qa, setQa] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const draft = async () => {
+    setBusy(true);
+    setNote("");
+    try {
+      const r = await api.slidesQa(code, stage);
+      setQa(r.qa);
+      if (r.demo || !r.qa.length) setNote("模型未接入或没有起草出问答，可以自己加。");
+    } catch (e) { setNote(e.message || "起草失败"); } finally { setBusy(false); }
+  };
+  return (
+    <section className="pnl pad" aria-label={`${title} · 预判问答`}>
+      <div className="sub">按事实和口径敏感点起草，你改后会前自用；问答不进客户材料。</div>
+      <button type="button" className="btn" disabled={busy} onClick={draft}>{qa ? "重新起草" : "Agent 起草预判问答"}</button>
+      {note && <div className="sub" role="status">{note}</div>}
+      {qa && <QaList qa={qa} setQa={setQa} />}
+    </section>
   );
 }
 
@@ -89,7 +138,7 @@ function ReviewPoints({ code }) {
 }
 
 // 结项汇报材料：汇报对象（启动会回流 C 类候选）、时长、回避话题 → Agent 起草 → 人改 → 写入
-function ClosingDraft({ code, busy, run }) {
+function ClosingDraft({ code, busy, run, tab }) {
   const [v, setV] = useState(null);
   const [error, setError] = useState("");
   const [audience, setAudience] = useState("");
@@ -111,9 +160,16 @@ function ClosingDraft({ code, busy, run }) {
     const r = await api.closingReportWrite(code, { ...base, conclusion: d.conclusion, qa: d.qa.filter((x) => x.q.trim()) });
     if (!r.written) throw new Error("内容与已写入的一致，没有改动");
   }, "已写入结项汇报，去内部评审签字后导出");
-  const setQa = (i, k, val) => setD({ ...d, qa: d.qa.map((x, j) => (j === i ? { ...x, [k]: val } : x)) });
   const none = !v.counts?.gap && !v.counts?.plan;
 
+  if (tab === "qa") {
+    return (
+      <section className="pnl pad" aria-label="结项汇报材料 · 预判问答">
+        <div className="sub">与结论一起起草，核过后随结项汇报写入“备用页：预判问答”。</div>
+        {d ? <QaList qa={d.qa} setQa={(qa) => setD({ ...d, qa })} /> : <EmptyState title="还没有起草">在“材料”页签填汇报对象、时长、回避话题后由 Agent 起草。</EmptyState>}
+      </section>
+    );
+  }
   return (
     <section className="pnl pad" aria-label="起草结项汇报">
       <h2 className="h2">起草</h2>
@@ -131,18 +187,9 @@ function ClosingDraft({ code, busy, run }) {
       )}
       {d && (
         <div className="desk mt8" aria-label="草稿">
-          <div className="sub">约 {d.pages} 页；差距要点 {d.gap.length} 条、方案要点 {d.plan.length} 条{d.removed ? `；按回避话题剔除 ${d.removed} 条` : ""}</div>
+          <div className="sub">约 {d.pages} 页；差距要点 {d.gap.length} 条、方案要点 {d.plan.length} 条、预判问答 {d.qa.length} 条（在“预判问答”页签改）{d.removed ? `；按回避话题剔除 ${d.removed} 条` : ""}</div>
           <label>结论（先行，一到三句）<textarea aria-label="结论" value={d.conclusion} onChange={(e) => setD({ ...d, conclusion: e.target.value })} /></label>
-          <div className="cap">预判问答</div>
-          {d.qa.map((x, i) => (
-            <div key={i} className="row" aria-label={`问答 ${i + 1}`}>
-              <textarea aria-label={`问 ${i + 1}`} value={x.q} onChange={(e) => setQa(i, "q", e.target.value)} />
-              <textarea aria-label={`答 ${i + 1}`} value={x.a} onChange={(e) => setQa(i, "a", e.target.value)} />
-              <button type="button" className="btn sm" onClick={() => setD({ ...d, qa: d.qa.filter((_, j) => j !== i) })}>删</button>
-            </div>
-          ))}
           <div className="row">
-            <button type="button" className="btn sm" disabled={d.qa.length >= 8} onClick={() => setD({ ...d, qa: [...d.qa, { q: "", a: "" }] })}>加一问</button>
             <button type="button" className="btnp" disabled={busy || !d.conclusion.trim()} onClick={write}>写入结项汇报</button>
           </div>
         </div>

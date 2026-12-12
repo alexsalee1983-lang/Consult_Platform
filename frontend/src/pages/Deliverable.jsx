@@ -27,6 +27,7 @@ import { RefreshPanel, ReviewList, useReviewList } from "../components/Rework.js
 import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
 import { modeOf, nowTodos, signConfirm, statusLabel } from "../delivModes.js";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
+import ExportDialog from "../components/ExportDialog.jsx";   // 六期 issue 1231：统一导出框
 import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
 import { EmptyState } from "../components/kit.jsx";
@@ -193,7 +194,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   }, [code, dcode, seq, version]);
   useEffect(() => { setDiff(null); load(); }, [load]);
   useEffect(() => { setVersion(null); setEdit(null); }, [seq]);
-  // 六期 A90：本章知识三态与把握不大的引用（B70 对账）；取不到不影响写稿
+  // 六期 A90：本章知识四态与勉强的引用（B70 对账）；取不到不影响写稿
   const [kbw, setKbw] = useState(null);
   const curVer = s?.current_version;
   useEffect(() => { api.kbWritable(code, dcode).then(setKbw).catch(() => setKbw(null)); }, [code, dcode, curVer]);
@@ -534,8 +535,10 @@ export default function Deliverable({ code, dcode }) {
     api.members(code).then(setMembers).catch(() => setMembersBad(true));
   }, [code]);
   const [seq, setSeq] = useState(1);
+  const [cmtTick, setCmtTick] = useState(0);   // issue 1231：导入客户批注后重读批注合并
   const [error, setError] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [submitted, setSubmitted] = useState(false);   // 六期 #965 CS21：提交送签后给下一步
   useEffect(() => setSubmitted(false), [code, dcode]);
@@ -587,12 +590,13 @@ export default function Deliverable({ code, dcode }) {
     return () => clearInterval(t);
   }, [active, load]);
 
-  async function exportFile(fn) {
+  async function exportFile(fn, edition = "") {
     setExporting(true);
     setNotice("");
     try {
-      const r = await fn(code, dcode);
-      setNotice(`已导出 ${r.name}${r.exportId ? `（导出编号 ${r.exportId}）` : ""}`);
+      const r = await fn(code, dcode, edition);
+      setExportOpen(false);
+      setNotice(`已导出 ${r.name}${r.exportId ? `（导出编号 ${r.exportId}，已自动登记）` : ""}`);
     } catch (e) {
       setNotice(`导出失败：${e.message}`);
     } finally {
@@ -645,8 +649,9 @@ export default function Deliverable({ code, dcode }) {
         <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(delivTo(code, e.target.value))}>
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}
         </select>
-        <button className="btn" disabled={exporting || !d.sections.length} onClick={() => exportFile(api.exportWord)}>{exporting ? "导出中…" : "导出 Word"}</button>
-        {hasPpt && <button className="btn" disabled={exporting || !d.sections.length} onClick={() => exportFile(api.exportPpt)}>导出 PPT</button>}
+        <button className="btn" disabled={exporting || !d.sections.length} onClick={() => setExportOpen(true)}>{exporting ? "导出中…" : "导出"}</button>
+        {exportOpen && <ExportDialog title={d.title} hasPpt={hasPpt} busy={exporting} onClose={() => setExportOpen(false)}
+          onExport={(fmt, edition) => exportFile(fmt === "pptx" ? api.exportPpt : api.exportWord, edition)} />}
         {editable && !strict && d.sections.length > 0 && (
           <>
             <button className="btn" disabled={exporting} title="上传在 Word 里改好的本平台导出文件" onClick={() => wrInput.current?.click()}>改完传回</button>
@@ -699,7 +704,9 @@ export default function Deliverable({ code, dcode }) {
           {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager}
             onChanged={(a) => { if (a === "submit") setSubmitted(true); return fromTasks && ["sign", "merged", "return"].includes(a) ? navigate("/my-tasks") : load(); }} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
-          {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} onChanged={load} strict={strict} />}
+          {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} strict={strict}
+            onChanged={async () => { await load(); setCmtTick((t) => t + 1); }} />}
+          {mode === 3 && !so.merged && <CommentsPanel code={code} dcode={dcode} source="client" refresh={cmtTick} />}
           {so.merged && isManager && <BatchSign onChanged={load} />}
           {ask > 0 && profile}
           <Toc d={d} seq={cur} onPick={(n) => { setSeq(n); setTab(docTab); }} editable={editable} docClass={docClass} kbw={kbw}

@@ -92,7 +92,7 @@ test("驾驶舱：全景取数失败显示重试", async () => {
   stub.kbPrecheck = async () => null;
   stub.health = async () => ({});
   const c = await render(<Overview code="BANK-A" />);
-  expect(c.textContent).toContain(`关口与待办全景：${FAILED}`);
+  expect(c.textContent).toContain(`工序与关口：${FAILED}`);
 });
 
 test("驾驶舱待办（useCockpit）：任务箱失败在“待你做”显示重试而非“没有待你做的事”", async () => {

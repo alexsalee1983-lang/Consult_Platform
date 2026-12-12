@@ -189,3 +189,17 @@ def test_c6_second_old_codes_retired_by_default():
         for old in ("solution-designer", "policy-drafter"):
             a = db.get(Agent, old)
             assert a is not None and not a.enabled, old
+
+
+def test_product_configs_use_new_agent_codes():
+    """六期 #1240（总成 G5）：产品配置与新产品脚手架里交付链各步写收敛后的代号，不再靠旧代号别名转过去。"""
+    from pathlib import Path
+
+    from app.products import scaffold
+
+    root = Path(__file__).resolve().parents[2] / "products"
+    texts = {p.name: p.read_text(encoding="utf-8") for p in root.glob("*.yaml")}
+    assert {"dsm.yaml", "ire.yaml", "soc.yaml"} <= set(texts)
+    texts["scaffold"] = Path(scaffold.__file__).read_text(encoding="utf-8")
+    old = [(name, code) for name, t in texts.items() for code in roster.ALIASES if f"agent: {code}\n" in t]
+    assert not old, old

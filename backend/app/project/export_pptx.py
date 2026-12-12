@@ -38,7 +38,7 @@ from ..core.config import get_settings
 from ..core.db import utcnow
 from ..models import Deliverable, Project, User
 from . import deliverables as dsvc
-from .export import (EXPORT_MARK, _BOLD, _BULLET, _HEADING, _NUMBERED, _REF, _TABLE_SEP, STATUS_NAMES, TZ, ExportError,
+from .export import (EXPORT_MARK, INTERNAL_MARK, _BOLD, _BULLET, _HEADING, _NUMBERED, _REF, _TABLE_SEP, STATUS_NAMES, TZ, ExportError,
                      ExportResult, _source_labels, _xml_safe)
 from .node_names import file_label
 
@@ -270,7 +270,8 @@ def _replace_placeholders(prs: Prs, values: dict[str, str]) -> None:
                     r.text = ""
 
 
-def export_deliverable(db: Session, user: User, project: Project, d: Deliverable) -> ExportResult:
+def export_deliverable(db: Session, user: User, project: Project, d: Deliverable, edition: str = "client") -> ExportResult:
+    """edition：六期 #1231 统一导出框，internal 内部版页脚标“内部版 · 公司内部 · 不对外”，文件名标“内部版”。"""
     if not d.sections:
         raise ExportError(409, f"{d.code} 还没有大纲，不能导出")
     prs, template_kind = _load_template()
@@ -307,6 +308,9 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
         deck.text_slide("来源说明", rows, [])
 
     footer = f"导出：{user.username}　{now:%Y-%m-%d %H:%M}　导出编号 {export_id}　{project.code} {d.code} v{d.revision}"
+    internal = edition == "internal"
+    if internal:
+        footer = f"内部版 · {INTERNAL_MARK}　{footer}"
     deck.mark(draft, footer)
 
     buf = io.BytesIO()
@@ -316,8 +320,8 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
     audit.record(db, actor=user.username, action="deliverable.export", result="allowed", project_code=project.code,
                  deliverable=d.code, revision=d.revision, versions=versions, size=len(data),
                  file_sha=hashlib.sha256(data).hexdigest()[:16], template=template_kind, draft=draft,
-                 format="pptx", slides=len(prs.slides), sources=len(refs), export_id=export_id)
+                 format="pptx", slides=len(prs.slides), sources=len(refs), export_id=export_id, edition=edition)
     db.commit()
-    suffix = "-草稿" if draft else ""
+    suffix = ("-内部版" if internal else "") + ("-草稿" if draft else "")
     return ExportResult(data=data, filename=f"{project.code}-{file_label(d.code, d.title)}-v{d.revision}{suffix}.pptx",
                         export_id=export_id, draft=draft)

@@ -1,12 +1,13 @@
 // 六期 A102 续：启动包会前版（示意 36 ③）。左：四件清单 + “请您确认”A～G（平台预填建议值与来源；同一张清单是 PPT 确认页、
 // 也是会后回流页）；右栏只放待你处理的：存疑、与黄金样例差异（B61 有数据才显示）、未过的质量门。内部评审签字（D1 已签署）后一键导出。
-// 接口：GET /api/projects/{code}/kickoff-pack（#828）。建议值会上逐项确认，会后在启动会回流页点“确认 / 改为… / 待定”（A103）。
+// 接口：GET /api/projects/{code}/kickoff-pack（#828）。#1231（54-v4 m1）：两页签“材料 / 预判问答”，去旧页头；预判问答 Agent 起草（slides-qa kickoff）。建议值会上逐项确认，会后在启动会回流页点“确认 / 改为… / 待定”（A103）。
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
-import { PageHeader, StatusChip } from "./kit.jsx";
+import { StatusChip } from "./kit.jsx";
 import { delivTo } from "../cockpit/navTree.js";
+import { SlidesQa, TABS } from "./SlidesPage.jsx";
 
 const MISSING = "待补";
 const FORMAT = { pptx: "PPT", docx: "Word", xlsx: "Excel" };
@@ -17,6 +18,7 @@ export default function KickoffPack({ code }) {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState("mat");
   useEffect(() => {
     api.kickoffPack(code).then(setD).catch((e) => setError(e.message || "加载失败"));
   }, [code]);
@@ -32,11 +34,19 @@ export default function KickoffPack({ code }) {
   const d1 = delivTo(code, "D1");
 
   return (
-    <div className="desk">
-      <PageHeader cap="1 启动 · 项目经理" title="启动包（会前版）" desc="四件会前材料与“请您确认”清单；内部评审签字后导出发客户">
+    <section className="desk" aria-label="启动会材料">
+      <div className="tabs" role="tablist" aria-label="启动会材料页签">
+        {TABS.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </div>
+      {tab === "qa" && <SlidesQa code={code} stage="kickoff" title="启动会材料" />}
+      {tab === "mat" && <>
+      <div className="row">
+        <span className="sub">四件会前材料与“请您确认”清单；内部评审签字后导出发客户</span>
         <button type="button" className="btnp" disabled={!d.export?.ready || busy}
           onClick={() => run(() => api.kickoffPackExport(code))}>导出全部（PPT + Word + Excel）</button>
-      </PageHeader>
+      </div>
       {!d.export?.ready && d.export?.note && <div className="sub" role="status">{d.export.note}（<Link to={d1}>去启动包签字</Link>）</div>}
       {msg && <div className="note-amber" role="alert">{msg}</div>}
 
@@ -103,6 +113,7 @@ export default function KickoffPack({ code }) {
           {!doubts.length && !golden.length && !failed.length && <div className="sub">没有待你处理的事项</div>}
         </aside>
       </div>
-    </div>
+      </>}
+    </section>
   );
 }

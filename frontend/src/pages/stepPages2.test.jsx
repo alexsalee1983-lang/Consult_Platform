@@ -15,7 +15,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "c1", displayName: "许晴", roles: ["consultant"] }, logout: async () => {} }),
 }));
 vi.mock("./Deliverable.jsx", () => ({ default: ({ dcode }) => <div aria-label="交付件工作台">{dcode}</div> }));
-const { BackPage, VerifyPage, ReportPage } = await import("./StepPages2.jsx");
+const { BackPage, VerifyPage, ReportPage, OnsiteRunPage, parseSample, backSegments } = await import("./StepPages2.jsx");
 const { AnalysisPage } = await import("./ProjectPages.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -44,14 +44,20 @@ test("回收：三页签；资料页签有还缺的资料（逾期标红）与�
   stub.evidences = async () => EVS;
   stub.onsiteDaily = async () => DAILY;
   stub.postInterview = async () => ({ open: 0, kinds: [], questions: [], history: [] });
+  stub.materials = async () => ({ items: [], counts: {}, required_open: 0, unlinked: [], overdue: 0, chases: [], refusal: "" });
   const c = await render(<BackPage code="BANK-A" />, "/project/BANK-A/n2-back");
   expect(c.querySelector("h1").textContent).toContain("回收");
-  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["资料", "纪要与观察", "访谈后待确认"]);
+  expect(c.querySelector('[aria-label="导入回收"]').textContent).toContain("导入回收");   // #1232 资料页签导入栏
+  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["资料", "观察", "访谈后待确认"]);   // 54 v4 页签名
+  const bar = c.querySelector('[aria-label="资料回收进度"]');
+  expect(bar.textContent).toContain("已回收 1");
+  expect(bar.textContent).toContain("逾期 1");
+  expect(bar.querySelector('svg[aria-label="资料回收分段进度条"]')).toBeTruthy();
   const miss = c.querySelector('[aria-label="还缺的资料"]');
   expect(miss.textContent).toContain("第三方共享协议清单");
   expect(miss.textContent).toContain("逾期");
   expect(c.querySelector('[aria-label="客户资料"]').textContent).toContain("数据安全管理制度");
-  await click(tab(c, "纪要与观察"));
+  await click(tab(c, "观察"));
   const notes = c.querySelector('[aria-label="访谈纪要与现场观察"]').textContent;
   expect(notes).toContain("机房巡查");
   expect(notes).toContain("访谈 · 科技部");
@@ -80,6 +86,9 @@ test("验证：深度档只列抽样记录，提示只记结论与样本编号�
   const notes = c.querySelector('[aria-label="访谈纪要与现场观察"]').textContent;
   expect(notes).toContain("SMP-01");
   expect(notes).not.toContain("机房巡查");
+  const res = c.querySelector('[aria-label="抽样结果"]');   // #1232 抽样结果表与汇总
+  expect(c.querySelector('[aria-label="抽样汇总"]').textContent.replace(/\s+/g, "")).toBe("样本1不符合0原文留存0");
+  expect(res.querySelector('[aria-label="抽样结果表"]').textContent).toContain("生产取数审批");
   act(() => root.unmount()); el.remove();
   stub.project = async () => PROJECT;
   c = await render(<VerifyPage code="BANK-A" />, "/project/BANK-A/n2-verify");
@@ -121,4 +130,51 @@ test("事实页不再放访谈后待确认与差距判定，改为链到 回收 
   const hrefs = [...c.querySelectorAll("a")].map((a) => a.getAttribute("href"));
   expect(hrefs).toContain("/project/BANK-A/n2-back?tab=follow");
   expect(hrefs).toContain("/project/BANK-A/n3-report?tab=judge");
+});
+
+test("单 1232 验证：标题拆出控制点、样本编号、初判；不符合计数；以“抽样”开头的资料原件计原文留存并提示", async () => {
+  expect(parseSample("抽样 · 测试数据脱敏 · SMP-09～13 · 不符合")).toEqual({ control: "测试数据脱敏", ids: "SMP-09～13", verdict: "不符合" });
+  expect(parseSample("抽样 · 分级标注 · SMP-20").verdict).toBe("");
+  stub.project = async () => ({ ...PROJECT, depth: "deep" });
+  stub.evidences = async () => [
+    { code: "E-11", kind: "observation", title: "抽样 · 测试数据脱敏 · SMP-09～13 · 不符合", status: "ready", created_at: "2026-12-22T00:00:00" },
+    { code: "E-12", kind: "observation", title: "抽样 · 外包账号回收 · SMP-14～19 · 符合", status: "ready", created_at: "2026-12-22T00:00:00" },
+    { code: "E-13", kind: "document", title: "抽样配置导出", status: "parsed", created_at: "2026-12-22T00:00:00" },
+  ];
+  const c = await render(<VerifyPage code="BANK-A" />, "/project/BANK-A/n2-verify");
+  expect(c.querySelector('[aria-label="抽样汇总"]').textContent).toContain("不符合 1");
+  expect(c.querySelector('[aria-label="抽样汇总"]').textContent).toContain("原文留存 1");
+  expect(c.textContent).toContain("有原文留存");
+  const t = c.querySelector('[aria-label="抽样结果表"]');
+  expect(t.querySelector(".c-r").textContent).toBe("不符合");
+  expect(t.querySelector(".c-g").textContent).toBe("符合");
+});
+
+test("单 1232 回收分段：已回收 / 未到期 / 逾期", () => {
+  expect(backSegments(3, [{ overdue: true }, { overdue: false }]).map((x) => x.value)).toEqual([3, 1, 1]);
+});
+
+test("单 1232 现场（54 v4）：总览 ｜ 调研助手 ｜ 访谈记录 ｜ 观察 ｜ 驻场日报；调研助手全屏页下线并入页签；访谈记录只列访谈、观察不含抽样", async () => {
+  stub.project = async () => PROJECT;
+  stub.evidences = async () => EVS;
+  const c = await render(<OnsiteRunPage code="BANK-A" />, "/project/BANK-A/n2-run");
+  expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(["总览", "调研助手", "访谈记录", "观察", "驻场日报"]);
+  const ov = c.querySelector('[aria-label="现场总览"]').textContent;
+  expect(ov).toContain("访谈记录1");
+  expect(ov).toContain("现场观察1");
+  expect(c.querySelector('a[href="/project/BANK-A/survey"]')).toBeNull();
+  expect(c.querySelector('a[href="/project/BANK-A/n2-run?tab=survey"]')).toBeTruthy();
+  await click(tab(c, "访谈记录"));
+  let notes = c.querySelector('[aria-label="访谈纪要与现场观察"]').textContent;
+  expect(notes).toContain("访谈 · 科技部");
+  expect(notes).not.toContain("机房巡查");
+  expect(c.querySelector('[aria-label="在线记录本场"]')).toBeTruthy();   // 第三批：在线记录本场只在访谈记录页签
+  await click(tab(c, "观察"));
+  expect(c.querySelector('[aria-label="在线记录本场"]')).toBeNull();
+  notes = c.querySelector('[aria-label="访谈纪要与现场观察"]').textContent;
+  expect(notes).toContain("机房巡查");
+  expect(notes).not.toContain("SMP-01");
+  stub.onsiteDaily = async () => { throw new Error("boom"); };
+  await click(tab(c, "驻场日报"));
+  expect(c.querySelector('[aria-label="访谈纪要与现场观察"]')).toBeNull();
 });

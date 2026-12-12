@@ -24,7 +24,7 @@ import re
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import delete, select
+from sqlalchemy import Select, delete, select
 from sqlalchemy.orm import Session
 
 from ..agents import call
@@ -33,7 +33,7 @@ from ..core.db import SessionLocal, utcnow
 from ..core.permissions import membership
 from ..models import Meeting, MeetingEvent, MeetingItem, Project, User
 from ..services import gateway, guard, jobs, storage
-from . import contract_checks, evidence, loops, requirements
+from . import bulk, contract_checks, evidence, loops, requirements
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,7 @@ CATEGORIES = {"A": "范围", "B": "周期", "C": "接口人", "D": "调研", "E"
               "K": "发现", "L": "新增章节", "M": "口径",     # K～M：⑬ 中期汇报回流（A113，app/project/d4_midterm.py）；H 已给 A109 现场访谈
               "R": "评审意见",                                # R：⑰ 方案评审回流（A117，app/project/plan_review.py）
               "S": "结项", "N": "例会",                       # S、N：#1146 结项汇报会、月度例会（深度档）
+              "W": "会上记录",                                # W：issue 1231 会上记录（我方笔记本，不投屏、不算确认项）
               "Z": "追加更正"}                                # Z：A167 已开的会只读，纪要只能追加更正（correct()）
 CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("A", "scope_org", "组织范围（部门、分支、子公司）", ("in_scope",)),
@@ -101,7 +102,8 @@ CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
 D3_KIND = "d3_client"                    # 六期 A111 D3 客户确认轮次借用本表，不进会议回流（app/project/d3_confirm.py）
 RESULTS = {"confirm": "确认", "change": "改为…", "pending": "待定"}
 CORRECTION, CORRECTION_KEY = "Z", "correction"
-RESULT_NAMES = {**RESULTS, "correction": "追加更正"}
+NOTE, NOTE_KEY = "W", "note"
+RESULT_NAMES = {**RESULTS, "correction": "追加更正", "note": "会上记录"}
 MISSING, CARD_SOURCE, PROJECT_SOURCE = "待补", "合同要点卡", "立项"
 TIER_NAMES = {"standard": "标准档", "strict": "严格档"}
 # 确认（或改）后写刷新事件给谁；A 范围走“需更新”，F 合同外需求走变更单候选，待定项一律进问题清单
@@ -225,7 +227,7 @@ def _generic(m: Meeting) -> None:
 
 def mark(db: Session, user: User, project: Project, m: Meeting, iid: int, result: str, value: str = "") -> MeetingItem:
     item = db.get(MeetingItem, iid)
-    if item is None or item.meeting_id != m.id:
+    if item is None or item.meeting_id != m.id or item.category in (NOTE, CORRECTION):
         raise MeetingError(404, "确认项不存在")
     _generic(m)
     if m.status != "open":
@@ -251,6 +253,34 @@ def mark(db: Session, user: User, project: Project, m: Meeting, iid: int, result
     return item
 
 
+# ---- 会上记录（issue 1231）：只在我方笔记本显示，不投屏、不算确认项，会后作纪要素材 ----
+
+def note(db: Session, user: User, project: Project, m: Meeting, text: str) -> MeetingItem:
+    """会开着时记一条会上记录。原文是项目区内容，不进审计（只记长度）。"""
+    _generic(m)
+    if m.status != "open":
+        raise MeetingError(409, "这次会议的回流已确认，会上记录不能再加；有出入请在纪要里追加更正")
+    text = (text or "").strip()
+    if not text:
+        raise MeetingError(422, "记录内容不能为空")
+    if len(text) > MAX_VALUE:
+        raise MeetingError(422, f"记录内容不超过 {MAX_VALUE} 字")
+    if guard.check(text).blocked:
+        audit.record(db, actor=user.username, action="meeting.note", result="blocked", project_code=project.code,
+                     meeting=m.id, reason="guard")
+        db.commit()
+        raise MeetingError(422, "记录内容命中机密级检测，没有保存（勿填口令、密钥、IP 规划、个人信息样本）")
+    row = MeetingItem(meeting_id=m.id, category=NOTE, key=NOTE_KEY, label="会上记录", result="note", value=text,
+                      decided_by=user.username, decided_at=utcnow())
+    db.add(row)
+    db.flush()
+    audit.record(db, actor=user.username, action="meeting.note", result="allowed", project_code=project.code,
+                 meeting=m.id, item=row.id, length=len(text))
+    db.commit()
+    db.refresh(row)
+    return row
+
+
 # ---- 已开的会：只能追加更正（六期 A167） ----
 
 def correct(db: Session, user: User, project: Project, m: Meeting, text: str, iid: int | None = None) -> MeetingItem:
@@ -265,7 +295,7 @@ def correct(db: Session, user: User, project: Project, m: Meeting, text: str, ii
     target = None
     if iid is not None:
         target = db.get(MeetingItem, iid)
-        if target is None or target.meeting_id != m.id or target.category == CORRECTION:
+        if target is None or target.meeting_id != m.id or target.category in (CORRECTION, NOTE):
             raise MeetingError(404, "确认项不存在")
     if guard.check(text).blocked:
         audit.record(db, actor=user.username, action="meeting.correction", result="blocked", project_code=project.code,
@@ -382,14 +412,17 @@ def confirm(db: Session, user: User, project: Project, m: Meeting) -> Meeting:
 # ---- 刷新事件（消费方读） ----
 
 def events(db: Session, project: Project, target: str = "") -> list[dict]:
-    q = (select(MeetingEvent, MeetingItem).join(MeetingItem, MeetingItem.id == MeetingEvent.item_id)
-         .where(MeetingEvent.project_id == project.id).order_by(MeetingEvent.id))
-    if target:
-        q = q.where(MeetingEvent.target == target)
+    def q(ids: list[int]) -> Select:
+        return (select(MeetingEvent, MeetingItem).join(MeetingItem, MeetingItem.id == MeetingEvent.item_id)
+                .where(MeetingEvent.project_id.in_(ids)).order_by(MeetingEvent.id))
+    got = bulk.rows(db, "meeting_events", project.id, lambda ids: bulk.group(db.execute(q(ids)).all(),
+                                                                             lambda r: r[0].project_id))
+    pairs = got if got is not None else db.execute(q([project.id]).where(MeetingEvent.target == target) if target
+                                                   else q([project.id])).all()
     return [{"id": e.id, "meeting_id": e.meeting_id, "target": e.target, "target_name": TARGET_NAMES.get(e.target, ""),
              "status": e.status, "category": i.category, "key": i.key, "label": i.label, "result": i.result,
              "value": _final(i), "created_at": e.created_at.isoformat() if e.created_at else None}
-            for e, i in db.execute(q)]
+            for e, i in pairs if not target or e.target == target]
 
 
 def delete_for_project(db: Session, project_id: int) -> int:
@@ -417,7 +450,7 @@ TASK = """
 
 def _message(rows: list[MeetingItem], text: str) -> str:
     lines = "\n".join(f"- [{i.id}] {i.category} {CATEGORIES[i.category]} · {i.label}：建议值 {i.suggested or '（待补）'}"
-                      for i in rows)
+                      for i in rows if i.category not in (NOTE, CORRECTION))
     return f"请您确认清单：\n{lines}\n\n会议纪要：\n{text[:contract_checks.MAX_MINUTES_CHARS]}"
 
 
