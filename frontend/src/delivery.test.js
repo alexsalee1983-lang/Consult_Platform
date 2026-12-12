@@ -1,7 +1,7 @@
 // 六期 A171：交付管理 / 交付设置 / 驾驶舱 ⑧ 的页签与筛选规则
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BANNED, burnLines, currentExc, lateLevel, mandayPoints, planTab, docKind, docRow, docTab, outFiles, COCKPIT_TABS, custDiff, dayKpi, payNodes, custPending, inManage, MANAGE_TABS, maintainSeg, manageTab, payments, SETTING_TABS, settingTab } from "./delivery.js";
+import { BANNED, burnLines, currentExc, lateLevel, planTab, docKind, docRow, docTab, outFiles, COCKPIT_TABS, custDiff, dayKpi, payNodes, custPending, inManage, MANAGE_TABS, maintainSeg, manageTab, payments, SETTING_TABS, settingTab } from "./delivery.js";
 
 test("交付管理四页签、交付设置三页签、驾驶舱三页签（v4 自检）", () => {
   assert.deepEqual(MANAGE_TABS.map((x) => x[1]), ["交付件", "计划与人日", "变更", "异常处理"]);
@@ -93,10 +93,8 @@ test("issue 1229 迟签分级与拒签进当前异常", () => {
   assert.match(rows[0].detail, /范围问题/);
 });
 
-test("issue 1229 计划页签与人日累积图坐标", () => {
-  assert.equal(planTab("md"), "md");
+test("issue 1333 计划页签：人日页签下线，旧链接落到甘特", () => {
+  assert.equal(planTab("md"), "gantt");
+  assert.equal(planTab("cust"), "cust");
   assert.equal(planTab("x"), "gantt");
-  const p = mandayPoints([{ cum: 0 }, { cum: 50 }], 100, 600, 160, 20);
-  assert.equal(p.line, "20,140 580,80");
-  assert.equal(p.contractY, 20);
 });
