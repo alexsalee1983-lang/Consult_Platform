@@ -876,6 +876,14 @@ export const api = {
   outputs: (code) => request(`/api/projects/${encodeURIComponent(code)}/outputs`),
   // 六期 A122 项目管理横线
   pm: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm`),
+  // issue 1229：人日、调整计划、客户侧安排、D4/D5 约定签回日期与拒签
+  mandays: (code) => request(`/api/projects/${encodeURIComponent(code)}/mandays`),
+  saveManday: (code, week, days) => request(`/api/projects/${encodeURIComponent(code)}/mandays`, { method: "POST", body: JSON.stringify({ week, days }) }),
+  planVersions: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`),
+  adjustPlan: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`, { method: "POST", body: JSON.stringify(body) }),
+  clientSchedule: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-schedule`),
+  setSignoff: (code, dcode, body) => request(`/api/projects/${encodeURIComponent(code)}/gate-signoffs/${encodeURIComponent(dcode)}`, { method: "POST", body: JSON.stringify(body) }),
+  signoffReminder: (code, dcode) => request(`/api/projects/${encodeURIComponent(code)}/gate-signoffs/${encodeURIComponent(dcode)}/reminder`),
   pmWeekly: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm/weekly-report`),
   pmWeeklyExport: (code, text) => download(`/api/projects/${encodeURIComponent(code)}/pm/weekly-report/export`, { method: "POST", body: JSON.stringify({ text }) }),
   exportStage: (code, stage) => download(`/api/projects/${encodeURIComponent(code)}/outputs/export?stage=${encodeURIComponent(stage)}`),

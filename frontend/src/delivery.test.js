@@ -1,7 +1,7 @@
 // 六期 A171：交付管理 / 交付设置 / 驾驶舱 ⑧ 的页签与筛选规则
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BANNED, burnLines, docKind, docRow, docTab, outFiles, COCKPIT_TABS, custDiff, dayKpi, payNodes, custPending, inManage, MANAGE_TABS, maintainSeg, manageTab, payments, SETTING_TABS, settingTab } from "./delivery.js";
+import { BANNED, burnLines, currentExc, lateLevel, mandayPoints, planTab, docKind, docRow, docTab, outFiles, COCKPIT_TABS, custDiff, dayKpi, payNodes, custPending, inManage, MANAGE_TABS, maintainSeg, manageTab, payments, SETTING_TABS, settingTab } from "./delivery.js";
 
 test("交付管理四页签、交付设置三页签、驾驶舱三页签（v4 自检）", () => {
   assert.deepEqual(MANAGE_TABS.map((x) => x[1]), ["交付件", "计划与人日", "变更", "异常处理"]);
@@ -79,4 +79,24 @@ test("issue 1223 ⑧ 燃尽：计划线 0→估算，预测线从今天到结束
   assert.deepEqual(b.forecast, [[2, 19.2], [10, 102]]);
   assert.equal(burnLines({ start: null, finish: {} }, { est: 96, predicted: 96 }), null);
   assert.equal(burnLines(plan, null), null);
+});
+
+test("issue 1229 迟签分级与拒签进当前异常", () => {
+  assert.match(lateLevel(3), /提醒/);
+  assert.match(lateLevel(7), /黄灯/);
+  assert.match(lateLevel(14), /交付总监/);
+  const rows = currentExc({ items: [
+    { kind: "拒签", code: "D5", what: "D5 方案 客户确认", overdue: true, source: "客户确认记录", route: "范围问题 → 变更" },
+    { kind: "资料", what: "资产清单", overdue: true }] }, { checks: { llm: "ok" } });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].kind, "refused");
+  assert.match(rows[0].detail, /范围问题/);
+});
+
+test("issue 1229 计划页签与人日累积图坐标", () => {
+  assert.equal(planTab("md"), "md");
+  assert.equal(planTab("x"), "gantt");
+  const p = mandayPoints([{ cum: 0 }, { cum: 50 }], 100, 600, 160, 20);
+  assert.equal(p.line, "20,140 580,80");
+  assert.equal(p.contractY, 20);
 });
