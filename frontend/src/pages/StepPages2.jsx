@@ -304,9 +304,9 @@ function OnsiteOverview({ code, recs }) {
       </div>
       {(d.daily === false || d.agenda === false || d.facts === false) && <div className="sub err" role="alert">部分现场数据没取到，稍后刷新。</div>}
       <section className="pnl pad" aria-label="现场场次区">
-        <b>场次</b>
-        {sessions.length ? (
-          <div className="tbl-wrap mt6">
+        <div className="mb8"><b>场次</b></div>
+        {d.saved === undefined ? <Loading inline /> : sessions.length ? (
+          <div className="tbl-wrap">
             <table className="tbl" aria-label="现场场次">
               <thead><tr><th align="left">场次</th><th align="left">受访</th><th align="left">时间</th><th align="left">状态</th></tr></thead>
               <tbody>
@@ -321,7 +321,7 @@ function OnsiteOverview({ code, recs }) {
               </tbody>
             </table>
           </div>
-        ) : <div className="sub mt6">{d.saved === undefined ? "加载中…" : "还没排日程：在 访谈准备 › 日程 排好后列在这里。"}</div>}
+        ) : <div className="sub">还没排日程：在 访谈准备 › 日程 排好后列在这里。</div>}
         <div className="sub mt6">同一时段两组并行时按组区分，记录锁在记录人手上。</div>
       </section>
     </>
