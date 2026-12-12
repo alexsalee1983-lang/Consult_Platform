@@ -224,3 +224,37 @@ def test_french_professional_secrecy_not_blocked(text):
 ])
 def test_secret_term_exception_is_narrow(text):
     assert check(text).blocked
+
+
+# ---- 六期 #1124 白盒渗透测试：中文输入法句号、国际区号、IPv6、分段身份证号、私钥头多空格曾漏判 ----
+@pytest.mark.parametrize("text, kind, hit", [
+    ("核心交换机 10。12。3。4", "ip", "10。12。3。4"),                    # 中文输入法句号（U+3002）
+    ("手机 +8613812345678", "mobile", "13812345678"),
+    ("手机 008613812345678", "mobile", "13812345678"),
+    ("手机 +86-138-1234-5678", "mobile", "138-1234-5678"),
+    ("身份证 110101 19900307 4514", "cn_id", "110101 19900307 4514"),
+    ("身份证 110101-19900307-4514", "cn_id", "110101-19900307-4514"),
+    ("核心区地址 2001:db8:10:20::1", "ip", "2001:db8:10:20::1"),
+    ("网段 fe80::1ff:fe23:4567:890a/64", "ip", "fe80::1ff:fe23:4567:890a/64"),
+    ("-----BEGIN  RSA  PRIVATE KEY-----", "private_key", "-----BEGIN  RSA  PRIVATE KEY-----"),
+])
+def test_pentest_1124_variants_blocked(text, kind, hit):
+    r = check(text)
+    f = next((f for f in r.findings if f.kind == kind), None)
+    assert f is not None, text
+    assert text[f.start:f.end] == hit
+
+
+@pytest.mark.parametrize("text", [
+    "共 10 人。12 月底前完成。",                    # 句号两边是数字但不是地址
+    "会议时间 12:30:45，MAC 00:1a:2b:3c:4d:5e",       # 时间、MAC 不是 IPv6
+    "比例为 3。5。",
+    "C++ 中 std::vector 与 a::b 写法",
+    "版本 v1.2。3",
+])
+def test_pentest_1124_not_overblocked(text):
+    assert not check(text).blocked, [f.kind for f in check(text).findings]
+
+
+def test_pentest_1124_section_numbers_with_ideographic_stop_not_ip():
+    assert not check("详见第 9.6。9.4 节").blocked

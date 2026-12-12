@@ -16,6 +16,7 @@ from app.kb import expert_signoff as es
 from app.main import app
 from app.models import AuditLog, User
 from app.products.config import catalog_dir
+from app.services import rule_set
 
 from .conftest import create_user, logged_in_client
 
@@ -191,15 +192,34 @@ def test_b76_all_reviews_closed_bumps_ontology_version(base, monkeypatch):
         assert "ontology_version" not in r1 and es.ontology_version(db, base) == before   # 还有人没复核，不升
         r2 = es.review_domains(db, _user(b[0]), [{"key": "GOV", "decision": "accept"}, {"key": "NET", "decision": "accept"}],
                                base, experts=experts)
-        assert r2["ontology_version"] == es.bump_version(before) != before
-        assert es.ontology_version(db, base) == r2["ontology_version"]
+        # #1238：复核关闭只出业务负责人审批卡，批准前不升版；平台发起，任何负责人都可批
+        assert "ontology_version" not in r2 and es.ontology_version(db, base) == before
+        card = r2["ontology_approval"]
+        assert card in [c["id"] for c in rule_set.pending_cards(db) if c["kind"] == "ontology"]
+        rule_set.decide(db, "lead_x", card, True)
+        assert es.ontology_version(db, base) == es.bump_version(before) != before
         rows = db.scalars(select(AuditLog).where(AuditLog.action == es.ONTOLOGY_ACTION)).all()
         mine = [json.loads(r.detail) for r in rows if json.loads(r.detail).get("sig") == r1["sig"]]
     assert len(mine) == 1
     d = mine[0]
-    assert d["from"] == before and d["version"] == r2["ontology_version"] and sorted(d["reviewers"]) == experts
+    assert d["from"] == before and d["version"] == es.bump_version(before) and sorted(d["reviewers"]) == experts
     assert d["counts"] == {"accept": 3, "rename": 1, "reject": 0}
     assert d["renamed"] == [{"key": "NET", "name": "网络与通信"}] and "采纳 3" in d["summary"]
+
+
+def test_1238_ontology_bump_rejected_keeps_version(base, monkeypatch):
+    """#1238：业务负责人驳回本体升版卡，版本不动；同一指纹不重复出卡。"""
+    a = create_user(roles=("knowledge_expert",))
+    _owners(monkeypatch, f"SOC:{a[0]}")
+    with SessionLocal() as db:
+        before = es.ontology_version(db, base)
+        items = [{"key": "GOV", "decision": "accept"}, {"key": "NET", "decision": "reject", "note": "并入其他域"}]
+        r = es.review_domains(db, _user(a[0]), items, base, experts=[a[0]])
+        card = r["ontology_approval"]
+        assert es._close_review(db, r["sig"], base) == card                 # 已有待审批卡，返回同一张
+        rule_set.decide(db, "lead_y", card, False)
+        assert es.ontology_version(db, base) == before
+        assert card not in [c["id"] for c in rule_set.pending_cards(db)]
 
 
 def test_b76_bump_version():

@@ -104,6 +104,26 @@ test("本体变更：认可可带检查点目标", async () => {
   expect(c.textContent).toContain("已收 1 张");
 });
 
+test("本体变更待核对（工作项1264）：知识管理员看编号、措辞、作者，核对通过或退回", async () => {
+  roles = ["knowledge_admin"];
+  const CHECKS = [{ checkpoint: "SOC.C9.p1", product: "SOC", control: "C9", author: "u2", objective: "核对交接班工单闭环" },
+    { checkpoint: "SOC.C9.p2", product: "SOC", control: "C9", author: "u1", objective: "核对告警分级" }];
+  stub.kbLinkPool = vi.fn(async () => ({ pool: {}, cards: [], checks: CHECKS }));
+  stub.kbCheckOntologyChange = vi.fn(async () => ({}));
+  let c = await render("/kb/card/pool-check?ref=SOC.C9.p2");
+  expect(c.textContent).toContain("SOC.C9.p2");
+  expect(c.textContent).toContain("作者不能自审");
+  expect(btn(c, "核对通过")).toBeUndefined();
+  act(() => root.unmount()); el.remove();
+  c = await render("/kb/card/pool-check?ref=SOC.C9.p1");
+  expect(c.textContent).toContain("核对交接班工单闭环");
+  expect(c.textContent).toContain("u2");
+  expect(c.textContent).not.toContain("SOC.C9.p2");
+  await act(async () => btn(c, "退回").click());
+  expect(stub.kbCheckOntologyChange).toHaveBeenCalledWith("SOC.C9.p1", false);
+  expect(c.textContent).toContain("已收 1 张");
+});
+
 const TRIAL = { last: null, pending: 1, cards: [{ ref_id: 66, deviated: 3, judged: 6, title: "规则变更待审：试写校准偏差 3/6 格",
   suggestions: [{ key: "reconcile.trusted_grades.方法", current: ["candidate", "usable"], proposed: ["recommended"], reason: "可写判断偏松" }] }] };
 

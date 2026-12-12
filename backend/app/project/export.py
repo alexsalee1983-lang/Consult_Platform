@@ -60,6 +60,8 @@ from .node_names import file_label
 TZ = ZoneInfo("Asia/Shanghai")
 MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 DRAFT_MARK = "草稿 · 未经签署 · 仅供内部审阅"
+INTERNAL_MARK = "公司内部 · 不对外"                    # 六期 #1231：导出框选“内部版”时的页眉
+EDITIONS = {"client": "客户版", "internal": "内部版"}
 BODY_MARK = "{{正文}}"
 EXPORT_MARK = "CP-EXPORT-"                 # 文档属性“标识”= EXPORT_MARK + 导出编号（四期 A32① Word 回传凭此匹配）
 BODY_END_BOOKMARK = "cp_body_end"
@@ -419,7 +421,7 @@ def _xml_safe(text: str) -> str:
 
 # ---- 页眉页脚 ----
 
-def _mark_pages(doc: DocxDocument, draft: bool, footer_text: str) -> None:
+def _mark_pages(doc: DocxDocument, draft: bool, footer_text: str, internal: bool = False) -> None:
     for i, s in enumerate(doc.sections):
         pairs = [(s.header, s.footer)]
         if s.different_first_page_header_footer:
@@ -429,9 +431,9 @@ def _mark_pages(doc: DocxDocument, draft: bool, footer_text: str) -> None:
         for header, footer in pairs:
             if i > 0 and header.is_linked_to_previous and footer.is_linked_to_previous:
                 continue
-            if draft:
+            for mark in ([INTERNAL_MARK] if internal else []) + ([DRAFT_MARK] if draft else []):
                 hp = header.add_paragraph()
-                r = hp.add_run(DRAFT_MARK)
+                r = hp.add_run(mark)
                 r.bold = True
             fp = footer.add_paragraph()
             r = fp.add_run(footer_text)
@@ -475,8 +477,9 @@ def render_sample(doc: DocxDocument) -> bytes:
 
 
 def export_deliverable(db: Session, user: User, project: Project, d: Deliverable, *, only: list[int] | None = None,
-                       title: str = "") -> ExportResult:
-    """only/title：五期 A61 导出全部时只导出其中几章（一份文件一个 Word），封面标题用 title。"""
+                       title: str = "", edition: str = "client") -> ExportResult:
+    """only/title：五期 A61 导出全部时只导出其中几章（一份文件一个 Word），封面标题用 title。
+    edition：六期 #1231 统一导出框，client 客户版（默认，同原导出）/ internal 内部版（页眉标“公司内部”，页脚与文件名标“内部版”）。"""
     action = "deliverable.export"
     if not d.sections:
         raise ExportError(409, f"{d.code} 还没有大纲，不能导出")
@@ -529,7 +532,10 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
     doc.core_properties.identifier = EXPORT_MARK + export_id
 
     footer = f"导出：{user.username}　{now:%Y-%m-%d %H:%M}　导出编号 {export_id}　{project.code} {d.code} v{d.revision}"
-    _mark_pages(doc, draft, footer)
+    internal = edition == "internal"
+    if internal:
+        footer = f"内部版　{footer}"
+    _mark_pages(doc, draft, footer, internal)
 
     buf = io.BytesIO()
     doc.save(buf)
@@ -537,9 +543,9 @@ def export_deliverable(db: Session, user: User, project: Project, d: Deliverable
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
                  deliverable=d.code, revision=d.revision, versions=versions, size=len(data),
                  file_sha=hashlib.sha256(data).hexdigest()[:16], template=template_kind, draft=draft,
-                 footnotes=notes.count, export_id=export_id)
+                 footnotes=notes.count, export_id=export_id, edition=edition)
     db.commit()
-    suffix = "-草稿" if draft else ""
+    suffix = ("-内部版" if internal else "") + ("-草稿" if draft else "")
     return ExportResult(data=data, filename=f"{project.code}-{file_label(d.code, d.title)}-v{d.revision}{suffix}.docx",
                         export_id=export_id, draft=draft)
 

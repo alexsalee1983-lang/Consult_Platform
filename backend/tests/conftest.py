@@ -151,7 +151,8 @@ def create_user(roles=(), projects=None, username: str | None = None):
     from app.core.security import hash_password
     from app.models import Project, ProjectMember, User
 
-    username = username or "u_" + secrets.token_hex(8)
+    # 中间插字母：连续数字最多 8 位，不会被对外硬规则误判成手机号 / 银行卡号（#1226 CI 偶发）
+    username = username or f"u_{secrets.token_hex(4)}x{secrets.token_hex(4)}"
     password = "Aa1!" + secrets.token_urlsafe(16)
     secret = pyotp.random_base32()
     with SessionLocal() as db:
@@ -248,3 +249,8 @@ def count_sql():
                 event.remove(b, "before_cursor_execute", hook)
 
     return _count
+
+
+def pytest_collection_modifyitems(items):
+    """全接口模糊测试会真改共享库（跳过复盘、删模板等），排到最后跑，免得污染其他测试（#1124 W-01 修好后它才真正跑遍接口）。"""
+    items.sort(key=lambda i: "test_pentest_fuzz" in i.nodeid)

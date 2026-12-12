@@ -170,6 +170,7 @@ def test_knowledge_tasks_use_agent_flag_and_mark_uncertain_fields(monkeypatch):
     # A84：知识卡按人分派；本测试只看卡片口径，把分派固定给本人、上限放开
     monkeypatch.setattr(mt, "pick", lambda ref_id, authors, pool: expert[0])
     monkeypatch.setattr(mt, "cap_knowledge", lambda ranked, cap, minutes=None: (ranked, 0))
+    monkeypatch.setattr(mt, "GROUP_MIN", 10**9)   # #1275：未分批也合卡；本测试只看单卡口径，不让库里其他测试的条目并进来
     tag = secrets.token_hex(3).upper()
     with SessionLocal() as db:
         ids = {}

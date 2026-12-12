@@ -109,15 +109,14 @@ def team():
 def test_stage_overview(team):
     code, c, o, _ = team
     _sign(code, "D1")
-    r = c.get(f"/api/projects/{code}/stages")
-    assert r.status_code == 200, r.text
-    body = r.json()
+    with SessionLocal() as db:                       # #1204：GET stages 已下线（工序树取代），测试直接读服务
+        body = stages.overview(db, db.scalar(select(Project).where(Project.code == code)))
+    assert c.get(f"/api/projects/{code}/stages").status_code == 404
     assert body["current"] == "启动" and body["target"] == "调研"
     first = body["phases"][0]
     assert first["name"] == "启动" and first["done"] is True and first["report"] is True
     assert first["deliverables"] == [{"code": "D1", "title": first["deliverables"][0]["title"], "status": "signed"}]
     assert [p["report"] for p in body["phases"]] == [True, False, True, False, False, True]
-    assert o.get(f"/api/projects/{code}/stages").status_code == 404
 
 
 def test_stage_pack_zip_with_report_and_word(team):

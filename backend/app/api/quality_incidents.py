@@ -1,6 +1,6 @@
 """AI 质量事件台账接口（四期 F3）。规则在 app/services/quality_incidents.py。
 
-- POST /api/quality-incidents：登记（业务角色；挂项目须是成员，否则 404）；
+- POST /api/quality-incidents：登记（业务角色；挂项目须是成员，挂交付件须属该项目、挂知识条目须存在，否则 404）；
 - GET  /api/quality-incidents：台账（只给咨询业务负责人），可按 status=open/closed、level 过滤；
 - GET  /api/quality-incidents/{id}：详情与处置记录（咨询业务负责人、所属项目经理、登记人；其他人 404）；
 - POST /api/quality-incidents/{id}/events：追加一步处置（咨询业务负责人、所属项目经理）。

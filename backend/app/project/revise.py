@@ -89,7 +89,7 @@ def pending_feedback(db: Session, project: Project, d: Deliverable) -> list[Conf
     rows = db.scalars(select(Confirmation).where(
         Confirmation.project_id == project.id, Confirmation.kind == confirmations.FEEDBACK_KIND,
         Confirmation.deliverable_code == d.code, Confirmation.status == "resolved",
-        Confirmation.choice == confirmations.FEEDBACK_ADOPT).order_by(Confirmation.id)).all()
+        Confirmation.choice.in_((confirmations.FEEDBACK_ADOPT, confirmations.FEEDBACK_PARTIAL))).order_by(Confirmation.id)).all()
     return [c for c in rows if c.id not in used]
 
 
@@ -179,7 +179,9 @@ def _plan(db: Session, d: Deliverable, first: bool, feedback: list[Confirmation]
             f"{i.get('code') or ''} {i.get('problem', '')}；建议：{i.get('suggestion', '')}".strip())
     if first:
         for c in feedback:
-            add([c.section_seq] if c.section_seq else titles, f"客户意见（已采纳）：{c.reason}")
+            add([c.section_seq] if c.section_seq else titles,
+                f"客户意见（部分采纳，只按说明改）：{c.reason}；采纳范围：{c.resolution}"
+                if c.choice == confirmations.FEEDBACK_PARTIAL else f"客户意见（已采纳）：{c.reason}")
         for seq, changes in kb_impact.deliverable_updates(db, d).items():
             for ch in changes:
                 add([seq], f"引用的知识条目 {ch['doc_id']} "

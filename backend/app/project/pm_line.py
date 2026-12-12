@@ -1,11 +1,12 @@
 """六期 A122：项目管理横线（页头进入；docs/项目交付整体框架.md v0.3 第二节“横线”、第十节第 7、8、28 行）。
 
-人只做两件事：审周报（一键导出发出）、批变更单；其余由程序按已有数据现算，不落库、不加表（Ponytail：利旧 A27、A73、A103）。
+人只做两件事：周报有例外时看一下（无例外自动定稿，一键导出发出；#1240）、批变更单；其余由程序按已有数据现算，不落库、不加表（Ponytail：利旧 A27、A73、A103）。
 1. 主计划与关口预测（plan）：里程碑取 stages.plan_source（D1 正文，没有退回已核对要点卡）；再叠加启动会回流（A103）
    写给“主计划”的刷新事件——开工日与周期改了按新开工日重排，里程碑改了按新里程碑，客户不可用时段（封网、年终决算等）
    落在某里程碑之前的整段顺延；当前阶段过了计划结束日还没走出的，预计日改为今天 + 7 天，后续里程碑一并顺延。
    A100 主计划上线后只换 _rows 的来源，预测规则不变。
-2. 周报（weekly_report）：A27 本周简报 + 节点状态 + 关口预测 + 问题与风险 + 催收 + 变更单，现生成草稿；人审改过后
+2. 周报（weekly_report）：A27 本周简报 + 节点状态 + 关口预测 + 问题与风险 + 催收 + 变更单，现生成草稿；
+   例外 = 问题与风险条数 + 逾期催收数，为 0 即自动定稿、不必审（总成人工收窄，#1240），有例外提示先看再导出；
    POST 导出 Word（export_weekly），发送只出导出件、不造发送包；改过的正文先过机密级检测，审计只记长度和摘要哈希。
 3. 问题与风险（issues）：回流待定项（A103 issues 事件）+ 关口预测落后 + 授权书承诺签回逾期。
 4. 变更单候选（change_candidates）：A73 变更单里 draft 的即候选（回流 F 类合同外需求已由 A103 自动落成），
@@ -31,10 +32,10 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.db import utcnow
-from ..models import ChangeOrder, ClientAck, Project, ProjectMember, SelfEvalPack, User
+from ..models import ClientAck, Project, ProjectMember, SelfEvalPack, User
 from ..schemas import PHASES
 from ..services import guard
-from . import intake, meetings, selfeval, stages
+from . import bulk, intake, meetings, requirements, selfeval, stages
 from .export import STATUS_NAMES, TZ
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -167,7 +168,7 @@ def issues(db: Session, p: Project, today: date | None = None, forecast: dict | 
 # ---- 4. 变更单候选 ----
 
 def change_candidates(db: Session, p: Project) -> dict:
-    rows = list(db.scalars(select(ChangeOrder).where(ChangeOrder.project_id == p.id).order_by(ChangeOrder.id)))
+    rows = requirements.orders(db, p)
     items = [{"id": r.id, "request": r.request, "source": r.source, "affects": r.affects or [], "weeks": r.weeks,
               "commercial": r.commercial, "status": r.status, "status_name": CO_STATUS.get(r.status, r.status)}
              for r in rows if r.status in ("draft", "agreement")]
@@ -189,13 +190,21 @@ def chase(db: Session, p: Project, today: date | None = None) -> dict:
                       "overdue": bool(due and due < today),
                       "stage": selfeval.stage_for(due, today) if due else 0})
 
-    for sp in db.scalars(select(SelfEvalPack).where(SelfEvalPack.project_id == p.id,
-                                                    SelfEvalPack.status.in_(selfeval.OPEN))):
+    packs = bulk.rows(db, "selfeval_packs", p.id, lambda ids: bulk.group(db.scalars(select(SelfEvalPack).where(
+        SelfEvalPack.project_id.in_(ids), SelfEvalPack.status.in_(selfeval.OPEN)).order_by(SelfEvalPack.id)),
+        lambda r: r.project_id))
+    if packs is None:
+        packs = list(db.scalars(select(SelfEvalPack).where(SelfEvalPack.project_id == p.id,
+                                                           SelfEvalPack.status.in_(selfeval.OPEN))))
+    for sp in packs:
         add("资料", f"自评包 {sp.code}（{sp.respondent_role}）", sp.due_date, "自评回收")
     for seg in re.split(r"[\n；;]", _reflow(db, p, "collection").get("materials", "")):
         if seg.strip() and (rg := _ranges(seg)):
             add("资料", re.sub(rf"[，,：:\s]*{_DATE}.*$", "", seg.strip())[:60] or "资料", rg[0][1], "启动会回流")
-    acked = set(db.scalars(select(ClientAck.deliverable_code).where(ClientAck.project_id == p.id)))
+    acks = bulk.rows(db, "client_ack_codes", p.id, lambda ids: bulk.group(db.execute(select(
+        ClientAck.project_id, ClientAck.deliverable_code).where(ClientAck.project_id.in_(ids))).all(), lambda r: r[0]))
+    acked = ({r[1] for r in acks} if acks is not None
+             else set(db.scalars(select(ClientAck.deliverable_code).where(ClientAck.project_id == p.id))))
     for d in sorted(p.deliverables, key=lambda x: (len(x.code), x.code)):
         if d.code in ACK_CODES and d.status == "signed" and d.code not in acked:
             add("确认", f"{d.code} {d.title} 客户确认", None, "客户确认记录")
@@ -286,8 +295,11 @@ def weekly_report(db: Session, p: Project, now: datetime | None = None) -> dict:
     ]
     title = f"{p.code} 项目周报（{brief['week_start'][5:]}～{today.isoformat()[5:]}）"
     text = "\n".join([title, *(f"\n{s['heading']}\n" + "\n".join(f"- {ln}" for ln in s["lines"]) for s in sections)])
+    exceptions = len(iss["items"]) + sum(1 for x in ch["items"] if x["overdue"])
+    note = ("无例外，已自动定稿，可直接导出 Word 发出" if not exceptions
+            else f"有 {exceptions} 项例外（问题与风险、逾期催收），看一下再导出 Word 发出") + "；平台不代发"
     return {"title": title, "sections": sections, "text": text, "week_start": brief["week_start"],
-            "note": "草稿由平台按节点状态生成；人审改过后导出 Word 发出，平台不代发"}
+            "exceptions": exceptions, "auto_final": not exceptions, "note": note}
 
 
 def export_weekly(db: Session, user: User, p: Project, text: str | None = None) -> tuple[bytes, str]:

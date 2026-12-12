@@ -77,7 +77,7 @@ env_fail() {  # 环境问题：写 summary 并退出
   exit 3
 }
 
-[ -d "$ENV_DIR/.git" ] || env_fail "环境目录 $ENV_DIR 不存在"
+[ -e "$ENV_DIR/.git" ] || env_fail "环境目录 $ENV_DIR 不存在"
 cd "$ENV_DIR" || env_fail "进不了 $ENV_DIR"
 command -v gh >/dev/null || env_fail "缺 gh"
 command -v docker >/dev/null || env_fail "缺 docker"

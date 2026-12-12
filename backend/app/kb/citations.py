@@ -27,7 +27,7 @@ _NUM = "零〇一二三四五六七八九十百千两\\d"
 _ART = rf"第\s*([{_NUM}]+)\s*条(?:之([{_NUM}]+))?"
 _STD_CLAUSE = r"(\d{1,2}(?:\.\d{1,2}){1,4}|[A-Z]\.\d{1,2}(?:\.\d{1,2}){0,3})"
 _BOOK = re.compile(rf"《([^《》\n]{{2,80}})》\s*(?:[（(]\s*\d{{4}}[^）)\n]{{0,12}}[）)])?\s*(?:的\s*)?{_ART}")
-_STD = re.compile(rf"(?<![A-Za-z/])((?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d+(?:\.\d+)?(?:\s*[-—]\s*\d{{4}})?)"
+_STD = re.compile(rf"(?<![A-Za-z/])((?:GB/T|GB/Z|GB|JR/T|GM/T|DL/T|YD/T|GA/T|GA)\s*\d+(?!\d)(?:\.\d+(?!\d))?(?:\s*[-—]\s*\d{{4}})?)"   # 号码不回溯拆成条款（#1305）
                   rf"\s*(?:第\s*)?{_STD_CLAUSE}(?!\.?\d)")
 _BARE_ART = re.compile(_ART)
 _HEAD = re.compile(r"^#{1,6}\s+(.+)$", re.M)

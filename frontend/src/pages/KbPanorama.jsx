@@ -14,14 +14,16 @@ import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, sh
 // 下钻 控制域 → 控制项 → 检查点与条目，到条目标题为止。替代原知识地图（KbMap）与使用统计（KbUsage），旧地址跳到这里。
 // 未挂载数只有负责人、专家、管理员拿得到（后端不给顾问该字段）；每行“→ 看缺口”所有角色都有：
 // 负责人、专家、管理员跳缺口与补齐（#1150 D22），顾问、项目经理看不到缺口页，仍到健康总览看格子状态。
+// K3（#1228，54-v4 kpano）：“看缺口”放进每一格；“未挂 N”可点，到缺口与补齐的待挂载池；右栏补“引用 · 复用”表。
 const REF = "行业参考";
 const mix = (pct) => (pct ? `color-mix(in srgb, var(--cyan) ${pct}%, transparent)` : "transparent");
 const STEP = { 0: "全部", 1: "控制域", 2: "控制项" };
 
-function Cell({ n, max, industry }) {
+function Cell({ n, max, industry, to }) {
   return (
     <td style={{ background: mix(shade(n, max)), textAlign: "right", ...(industry ? { borderLeft: "1px dashed var(--ln2)", borderRight: "1px dashed var(--ln2)", width: 72 } : {}) }}>
       <b>{n}</b>
+      <div className="sub"><RelLink to={to} onClick={(e) => e.stopPropagation()}>看缺口</RelLink></div>
     </td>
   );
 }
@@ -59,6 +61,25 @@ function Side({ data }) {
           </div>
         ))}
       </section>
+      {data.reuse && (
+        <section className="pnl pad" aria-label="引用 · 复用">
+          <div className="cap">引用 · 复用 — 条目记引用次数与最后引用日</div>
+          {data.reuse.top.length ? (
+            <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>条目</th><th>引用</th><th>最后引用</th></tr></thead>
+              <tbody>
+                {data.reuse.top.map((x) => (
+                  <tr key={x.doc_id}><td title={x.doc_id}>{x.title}</td><td className="mono">{x.citations}</td>
+                    <td className="mono">{x.last_cited ? x.last_cited.slice(5) : "—"}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            </div>
+          ) : <EmptyState title="还没有条目被引用">条目被交付件或顾问对话引用后在这里计数。</EmptyState>}
+          <div className="sub">零引用 {data.reuse.zero} 条{data.reuse.zero ? "（180 天零引用进归档候选）" : ""}</div>
+        </section>
+      )}
       <section className="pnl pad" aria-label="90 天增长">
         <div className="cap">90 天增长 — 条目累计</div>
         <svg width="100%" height="60" viewBox="0 0 200 50" preserveAspectRatio="none" role="img" aria-label="条目累计线">
@@ -77,14 +98,14 @@ function Matrix({ data, onDomain }) {
   const maxRef = Math.max(1, ...data.domains.map((d) => d.cells[REF]));
   return (
     <section className="pnl pad">
-      <div className="cap">12 个统一控制域 × 4 个知识层 · 条数 — 格子颜色深浅 = 条数，只表数量不表好坏；能不能写：每行“→ 看缺口”</div>
+      <div className="cap">12 个统一控制域 × 4 个知识层 · 条数 — 格子颜色深浅 = 条数，只表数量不表好坏；能不能写：每格“→ 看缺口”</div>
       <div className="tbl-wrap">
       <table className="tbl" aria-label="知识全景矩阵">
         <thead>
           <tr>
             <th>控制域</th><th>控制项 · 检查点</th>
             {data.layers.map((l) => <th key={l} style={l === REF ? { borderLeft: "1px dashed var(--ln2)", borderRight: "1px dashed var(--ln2)" } : undefined}>{l}{l === REF && <div className="sub">{NO_BASIS}</div>}</th>)}
-            <th>30 天</th><th />
+            <th>30 天</th>
           </tr>
         </thead>
         <tbody>
@@ -92,9 +113,9 @@ function Matrix({ data, onDomain }) {
             <tr key={d.key} onClick={() => onDomain(d.key)} tabIndex={0} onKeyDown={onEnter(() => onDomain(d.key))} style={{ cursor: "pointer", opacity: d.in_view === 0 ? 0.4 : 1 }}>
               <td><span className="mono">{String(i + 1).padStart(2, "0")}</span> {d.name}</td>
               <td className="mono">{d.controls} · {d.checkpoints}</td>
-              {data.layers.map((l) => <Cell key={l} n={d.cells[l]} max={l === REF ? maxRef : max} industry={l === REF} />)}
+              {data.layers.map((l) => <Cell key={l} n={d.cells[l]} max={l === REF ? maxRef : max} industry={l === REF}
+                to={(gaps ? gapsLink : healthLink)(data.view, data.product, d.key)} />)}
               <td className="mono">+{d.new_30d}</td>
-              <td><RelLink to={(gaps ? gapsLink : healthLink)(data.view, data.product, d.key)} onClick={(e) => e.stopPropagation()}>看缺口</RelLink></td>
             </tr>
           ))}
         </tbody>
@@ -230,7 +251,7 @@ export default function KbPanorama() {
       <div className="kpis">
         <div className="pnl pad"><div className="kpi-v">{t.items}</div><div className="sub">条目{data.as_of ? `（截至 ${data.as_of}）` : ""}</div></div>
         <div className="pnl pad"><div className="kpi-v">{t.controls} · {t.checkpoints}</div><div className="sub">控制项 · 检查点</div></div>
-        <div className="pnl pad"><div className="kpi-v">{t.mounted_rate}%</div><div className="sub">已挂到本体{t.unmounted != null && ` · 未挂 ${t.unmounted}`}</div></div>
+        <div className="pnl pad"><div className="kpi-v">{t.mounted_rate}%</div><div className="sub">已挂到本体{t.unmounted != null && <> · <RelLink to="/kb/gaps?kind=pool">未挂 {t.unmounted}</RelLink></>}</div></div>
         <div className="pnl pad"><div className="kpi-v">+{t.new_30d}</div><div className="sub">近 30 天新增</div></div>
         <div className="pnl pad"><div className="sub">{Object.entries(t.levels).map(([k, v]) => `${k} ${v}%`).join(" · ")}</div><div className="sub">来源级别</div></div>
       </div>

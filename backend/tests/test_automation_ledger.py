@@ -107,10 +107,11 @@ def test_acceptance_without_data_is_na():
 def test_project_api_member_only_and_indicators_include_automation():
     code = _project()
     _log(code, "survey.auto_confirm", answer_ids=[1])
+    end = datetime.now(timezone.utc)
+    with SessionLocal() as db:                       # #1204：项目级路由已下线（界面只放人要做的事），账本口径照旧
+        body = al.ledger(db, end - timedelta(days=7), end, [code])
+    assert body["auto"] == 1 and body["entries"][0]["rule"] == "事实自动确认"
     with logged_in_client(app, create_user(("consultant",), {code: "manager"})) as c:
-        body = c.get(f"/api/projects/{code}/automation").json()
-        assert body["days"] == 7 and body["auto"] == 1 and body["entries"][0]["rule"] == "事实自动确认"
-    with logged_in_client(app, create_user(("consultant",), {})) as c:
         assert c.get(f"/api/projects/{code}/automation").status_code == 404
     with logged_in_client(app, create_user(("consultant", "project_lead"), {})) as c:
         auto = c.get("/api/indicators?days=7").json()["automation"]

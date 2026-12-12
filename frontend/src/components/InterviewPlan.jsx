@@ -7,6 +7,7 @@ import { EmptyState } from "./kit.jsx";
 // 六期 A106：输入页“访谈”页签。受访名单、现场窗口、不可用时段取自已确认的启动会回流（A103），
 // 平台自动排日程，顾问拖动或改时间后保存（与自动排的差异计数记 B73 候选），一键发客户接口人确认，
 // 登记确认后回填主计划；访谈计划与提纲（一角色一卡）可下载 Word。
+// #1297：提纲卡标控制项覆盖，日程只列覆盖不足的场次给人看，覆盖够的自动通过。
 const STEPS = ["自动排", "拖动调整", "保存", "发客户接口人确认", "登记确认 · 回填主计划"];
 
 // view="schedule" | "outline"：六期 #1179 访谈准备页按页签只显示一面，不再套一层页签
@@ -138,6 +139,19 @@ export default function InterviewPlan({ code, view }) {
               ))}
             </div>
           ))}
+          {saved?.review?.counts?.sessions > 0 && (
+            <div className="pnl pad g4" aria-label="提纲覆盖检查">
+              <span className="sub">提纲覆盖检查：{saved.review.counts.auto_passed} 场覆盖够，自动通过{saved.review.counts.to_review ? `；${saved.review.counts.to_review} 场覆盖不足，请看下面` : ""}</span>
+              {saved.review.to_review.length > 0 && (
+                <ul className="lst">{saved.review.to_review.map((s) => (
+                  <li key={`${s.name}${s.role}${s.date}${s.start}`} className="sb">
+                    <span>{s.date} {s.start} · <b>{s.name}</b> · {s.role}</span>
+                    <span className="sub">{s.reason}{s.missing.length ? `：${s.missing.join("、")}` : ""}</span>
+                  </li>
+                ))}</ul>
+              )}
+            </div>
+          )}
           {work.length === 0 && <EmptyState title="还没有日程">点“自动排”按受访名单和现场窗口排出日程。</EmptyState>}
           {dirty && <div className="sub">有未保存的改动{st && st !== "draft" ? "：保存后回到草稿，需要重新发客户接口人确认" : ""}</div>}
 
@@ -165,6 +179,12 @@ export default function InterviewPlan({ code, view }) {
                 <b>{c.role}</b>
                 <span className="sub">{c.manager ? "管理" : "执行"} · {c.minutes} 分钟{c.derived_from ? ` · 按“${c.derived_from}”派生` : ""}</span>
               </div>
+              {c.coverage && (
+                <div className="row wrap">
+                  <span className={`chip ${c.coverage.ok ? "c-g" : "c-a"}`}>覆盖 {c.coverage.covered}/{c.coverage.controls}</span>
+                  {!c.coverage.ok && <span className="sub">{c.coverage.reason}{c.coverage.missing.length ? `：${c.coverage.missing.join("、")}` : ""}</span>}
+                </div>
+              )}
               <div className="sub">{c.purpose}</div>
               {[["main", "主问题"], ["followup", "快速确认"], ["observe", "现场要看"], ["deep_dive", "深挖"]].map(([k, n]) => (c[k] || []).length > 0 && (
                 <div key={k}>

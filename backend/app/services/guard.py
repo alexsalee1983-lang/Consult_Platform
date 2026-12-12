@@ -50,7 +50,7 @@ def mask(text: str) -> str:
 
 # ---------- 各类检测 ----------
 
-_PRIVATE_KEY = re.compile(r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----")
+_PRIVATE_KEY = re.compile(r"-----BEGIN\s+(?:[A-Z]+\s+)*PRIVATE\s+KEY-----")
 _CRED_KEYWORDS = (
     r"(password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key|口令|密码|密钥)"
 )
@@ -91,6 +91,8 @@ _TOKEN = re.compile(
     r"(?<![A-Za-z0-9!@#$%^&*_+\-.~=/])(" + _PAIR_CHARS + r"{8,64})(?![A-Za-z0-9!@#$%^&*_+\-.~=/(])"
 )
 _CLOUD_KEY = re.compile(r"\b(?:AKIA[0-9A-Z]{16}|LTAI[0-9A-Za-z]{12,20}|sk-[A-Za-z0-9_\-]{20,})\b")
+# IPv6：至少两个冒号的十六进制段，再用 ipaddress 校验（时间 12:30:45、MAC 地址校验不过）（#1124 渗透测试）
+_IPV6 = re.compile(r"(?<![0-9A-Za-z:.])((?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4})(/\d{1,3})?(?![0-9A-Za-z:])")
 _IPV4 = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(/\d{1,2})?(?![\d.])")
 # 标准条款号（GB/T 22239-2019 第 8.1.4.1 条）形如 IPv4，不算 IP：紧挨“第”、后面紧跟“条”或“款”，
 # 或紧跟在标准号后面（标准号与条款号之间只隔年份、空格、“第”）。带 /掩码 的网段写法照常拦截。测试 #38。
@@ -102,10 +104,13 @@ _CLAUSE_KEYWORD = re.compile(r"(?:条款号?|控制点|MLPS|等保)\s*(?:2\.0)?\
 _CLAUSE_LIST_PREV = re.compile(r"(?<![\d.])(\d{1,3})((?:\.\d{1,3}){1,4})\s*(?:[、,，]|和|及)\s*$")
 _STANDARD_REF = re.compile(r"(?:GB(?:/[TZ])?|[A-Z]{2}/T|ISO(?:/IEC)?|IEC)\s*\d+(?:[.\-]\d+)*(?:[-—:：]\d{4})?\s*(?:第\s*)?$")
 _CN_ID = re.compile(r"(?<!\d)(\d{17}[\dXx])(?!\d)")
+# 按“地区 6 位、生日 8 位、顺序码 4 位”分段写（#1124 渗透测试）
+_CN_ID_SPLIT = re.compile(r"(?<![\d-])(\d{6}[- ]\d{8}[- ]\d{3}[\dXx])(?![\dXx-])")
 _BANK_CARD = re.compile(r"(?<!\d)(\d{16,19})(?!\d)")
-_MOBILE = re.compile(r"(?<!\d)(1[3-9]\d{9})(?!\d)")
+# 带国际区号 +86 / 0086 的也算（#1124 渗透测试）
+_MOBILE = re.compile(r"(?:(?<=\+86)|(?<=0086)|(?<!\d))(1[3-9]\d{9})(?!\d)")
 # 分段写法：138-1234-5678、138 1234 5678；银行卡 6222 0212 3456 7890 123（渗透测试 M5 ⑦）
-_MOBILE_SPLIT = re.compile(r"(?<![\d-])(1[3-9]\d[- ]\d{4}[- ]\d{4})(?![\d-])")
+_MOBILE_SPLIT = re.compile(r"(?:(?<=\+86-)|(?<![\d-]))(1[3-9]\d[- ]\d{4}[- ]\d{4})(?![\d-])")
 _BANK_CARD_SPLIT = re.compile(r"(?<![\d-])(\d{4}(?:[- ]\d{4}){3}(?:[- ]\d{1,3})?)(?![\d-])")
 _EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 
@@ -206,6 +211,10 @@ def _is_clause_number_span(text: str, start: int, end: int, depth: int) -> bool:
                 or _CLAUSE_KEYWORD.search(before))
 
 
+# 四段数字都用中文句号分隔（不与半角点混用，“9.6。9.4”这类章节号不算）
+_IPV4_IDEO = re.compile(r"(?<![0-9０-９.．。])[0-9０-９]{1,3}(?:。[0-9０-９]{1,3}){3}(?![0-9０-９.．]|。[0-9０-９])")
+
+
 def _normalize(text: str) -> tuple[str, list[int]]:
     """全角字母数字符号转半角、全角空格转空格，去掉零宽字符等格式字符（Unicode Cf 类）。
 
@@ -214,12 +223,17 @@ def _normalize(text: str) -> tuple[str, list[int]]:
     """
     out: list[str] = []
     pos: list[int] = []
+    ideo_dots: set[int] = set()
+    if "。" in text:
+        ideo_dots = {m.start() + k for m in _IPV4_IDEO.finditer(text) for k, c in enumerate(m.group()) if c == "。"}
     for i, ch in enumerate(text):
         o = ord(ch)
         if 0xFF01 <= o <= 0xFF5E:
             ch = chr(o - 0xFEE0)
         elif o == 0x3000:
             ch = " "
+        elif o == 0x3002 and i in ideo_dots:
+            ch = "."   # 中文输入法打出的全句号分隔 IPv4（#1124 渗透测试）；只换整串四段都用句号分隔的
         elif unicodedata.category(ch) == "Cf":
             continue
         out.append(ch)
@@ -282,10 +296,22 @@ def _check(text: str) -> GuardResult:
             continue
         label = "IP 网段规划" if m.group(2) else "IP 地址"
         _add(findings, "ip", label, m)
+    for m in _IPV6.finditer(text):
+        try:
+            addr = ipaddress.IPv6Address(m.group(1))
+        except ValueError:
+            continue
+        if addr.is_unspecified or addr.is_loopback or not any(c.isdigit() for c in m.group(1)):
+            continue   # “::”“::1”不是规划信息；不带数字的“a::b”多是代码写法
+        _add(findings, "ip", "IP 网段规划" if m.group(2) else "IP 地址", m)
 
     id_spans: list[tuple[int, int]] = []
     for m in _CN_ID.finditer(text):
         if _valid_cn_id(m.group(1)):
+            _add(findings, "cn_id", "身份证号", m, 1)
+            id_spans.append(m.span(1))
+    for m in _CN_ID_SPLIT.finditer(text):
+        if _valid_cn_id(re.sub(r"[- ]", "", m.group(1))):
             _add(findings, "cn_id", "身份证号", m, 1)
             id_spans.append(m.span(1))
     for m in _BANK_CARD.finditer(text):

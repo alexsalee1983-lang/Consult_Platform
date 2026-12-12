@@ -27,7 +27,8 @@ async function render() {
 }
 
 test("勾选推荐为黄金样例后上传带 golden；默认不勾", async () => {
-  const kbUpload = vi.fn(() => Promise.resolve({ id: 9, filename: "a.md", status: "received" }));
+  const kbUpload = vi.fn(() => Promise.resolve({ id: 9, filename: "a.md", status: "received",
+    golden_note: "核不到签章页，降为写法参考" }));
   Object.assign(stub, { kbUploads: () => Promise.resolve([]), kbWanted: () => Promise.resolve([]), kbUpload });
   await render();
   const up = el.querySelector('[aria-label="上传资料"]');
@@ -35,6 +36,11 @@ test("勾选推荐为黄金样例后上传带 golden；默认不勾", async () =
   expect(box).toBeTruthy();
   expect(box.checked).toBe(false);
   await act(async () => { box.click(); });
+  const code = up.querySelector('[aria-label="客户代号"]');   // 54-v4 默认平台外项目，要先填代号
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(code, "BANK-A");
+    code.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   const file = new File(["# 样例"], "a.md", { type: "text/markdown" });
   const input = up.querySelector('input[type="file"]');
   await act(async () => {
@@ -43,5 +49,7 @@ test("勾选推荐为黄金样例后上传带 golden；默认不勾", async () =
   });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(kbUpload).toHaveBeenCalled();
-  expect(kbUpload.mock.calls[0][1]).toMatchObject({ golden: true });
+  expect(kbUpload.mock.calls[0][1]).toMatchObject({ golden: true, client: "BANK-A" });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(up.textContent).toContain("核不到签章页，降为写法参考");   // #1224 K1：平台核对结论回显在队列里
 });
