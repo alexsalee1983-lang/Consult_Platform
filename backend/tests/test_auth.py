@@ -400,6 +400,16 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/retro/skip"),
     ("POST", "/api/projects/BANK-A/closeout/acceptance"),
     ("POST", "/api/projects/BANK-A/closeout/revisit"),
+    ("GET", "/api/projects/BANK-A/retro/answers"),              # #1339 复盘三问、后续机会、归档包
+    ("PUT", "/api/projects/BANK-A/retro/answers"),
+    ("PUT", "/api/projects/BANK-A/retro/team"),
+    ("GET", "/api/projects/BANK-A/closeout/opportunities"),
+    ("POST", "/api/projects/BANK-A/closeout/opportunities"),
+    ("POST", "/api/projects/BANK-A/closeout/opportunities/1/handover"),
+    ("DELETE", "/api/projects/BANK-A/closeout/opportunities/1"),
+    ("GET", "/api/projects/BANK-A/closeout/archive"),
+    ("POST", "/api/projects/BANK-A/closeout/archive"),
+    ("GET", "/api/projects/BANK-A/closeout/archive/1/download"),
     ("GET", "/api/projects/BANK-A/acceptance-check"),          # 六期 A119
     ("GET", "/api/projects/BANK-A/acceptance-check/export"),
     ("GET", "/api/projects/BANK-A/disposal"),                  # 六期 A120
