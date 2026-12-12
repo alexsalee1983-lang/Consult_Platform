@@ -53,7 +53,7 @@ test("清单：逐份状态、批注数、四件套缺项、超合同份数提�
   expect(t).toContain("合同约定 2 份");
   expect(t).toContain("新建《数据共享管理办法》");
   expect(t).toContain("与 D7 冲突：现写 5 个工作日，客户要 10 个工作日");
-  expect(c.querySelector("a").getAttribute("href")).toBe("/project/BANK-A/deliverables/D6");
+  expect(c.querySelector("a").getAttribute("href")).toBe("/project/BANK-A/n4-plan?d=D6");
 });
 
 test("回改已审、冲突批注按客户改都调对应接口并刷新", async () => {

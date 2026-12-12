@@ -72,7 +72,7 @@ export default function InterviewPlan({ code, view }) {
     const c = r.changes || {};
     setMsg({ ok: `已保存 ${r.sessions.length} 场；相对自动排：挪动 ${c.moved || 0}、新增 ${c.added || 0}、删除 ${c.removed || 0}` });
   });
-  const send = () => run(async () => { adopt(await api.interviewSend(code)); setMsg({ ok: "已发客户接口人确认；对方回复后在这里登记" }); });
+  const send = () => run(async () => { adopt(await api.interviewSend(code)); setMsg({ ok: "已登记发客户接口人确认；对方回复后在这里登记" }); });
   const confirm = () => run(async () => {
     adopt(await api.interviewConfirm(code, dirty ? sorted(work) : null));
     setMsg({ ok: dirty ? "已按客户调整后的日程登记确认" : "已登记客户确认" });
@@ -85,7 +85,7 @@ export default function InterviewPlan({ code, view }) {
   return (
     <section className="pnl pad g8" aria-label="访谈">
       <div className="sb">
-        <h2 className="h2">{view === "outline" ? `访谈提纲${outline?.counts?.roles ? `（${outline.counts.roles} 个角色）` : ""}` : view === "schedule" ? "访谈日程（发客户）" : "访谈"}</h2>
+        <h2 className="h2">{view === "outline" ? `访谈提纲${outline?.counts?.roles ? `（${outline.counts.roles} 个角色）` : ""}` : view === "schedule" ? "访谈日程" : "访谈"}</h2>
         {saved && <span className={`chip ${st === "confirmed" ? "c-g" : st === "sent" ? "c-c" : ""}`}>{saved.status_name}</span>}
       </div>
       {!view && (

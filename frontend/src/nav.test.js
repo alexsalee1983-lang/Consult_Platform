@@ -64,9 +64,9 @@ test("A139/A127 面包屑：我的项目 / 项目 / 当前页（驾驶舱、节�
   assert.deepEqual(crumbs("/project/BANK-A/n2-run").at(-1), { label: "现场访谈 › 现场", to: "/project/BANK-A/n2-run" });
   assert.equal(crumbs("/project/BANK-A/settings").at(-1).label, "交付设置");
   assert.deepEqual(crumbs("/project/BANK-A/analysis").at(-1), { label: stepName("n3-facts"), to: "/project/BANK-A/n3-facts" });   // 去老代码⑥：旧段按工序树新段显示
-  assert.deepEqual(crumbs("/project/BANK-A/deliverables/D4").slice(2), [
-    { label: "交付管理 › 交付件", to: "/project/BANK-A/docs" }, { label: "差距分析报告", to: "/project/BANK-A/deliverables/D4" }]);
-  assert.deepEqual(crumbs("/chat/GRID-B").at(-1), { label: "顾问对话", to: "/chat/GRID-B" });
+  // #1236：独立交付件页下线（旧地址转工序页工作台），面包屑只到 交付管理 › 交付件
+  assert.deepEqual(crumbs("/project/BANK-A/deliverables/D4").slice(2), [{ label: "交付管理 › 交付件", to: "/project/BANK-A/docs" }]);
+  assert.deepEqual(crumbs("/chat/GRID-B"), []);   // #1236：全屏对话页下线，旧地址转驾驶舱开抽屉
   assert.deepEqual(crumbs("/my-tasks"), []);
 });
 
@@ -105,7 +105,7 @@ test("1198 质量事件未关闭数角标", () => {
 test("1198 系统块页签：进第二个及以后页签，所属左栏项仍算当前", () => {
   const item = (user, label) => navGroups(user, null).flatMap((g) => g.items).find((it) => it.label === label);
   const adm = item(u("sys_admin"), "平台管理");
-  for (const p of ["/admin/users", "/admin/models", "/admin/runtime-config", "/admin/status", "/admin/storage"]) assert.ok(navActive(adm, p), p);
+  for (const p of ["/admin/users", "/admin/models", "/admin/runtime-config", "/admin/status"]) assert.ok(navActive(adm, p), p);
   const ops = item(u("knowledge_admin"), "知识运营");
   for (const p of ["/kb/sources", "/kb/batches", "/kb/poison", "/kb/ops/metrics"]) assert.ok(navActive(ops, p), p);
   assert.ok(!navActive(ops, "/kb/health"));

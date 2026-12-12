@@ -6,12 +6,13 @@ import CockpitDesk from "./CockpitDesk.jsx";
 import ConfirmCard from "./ConfirmCard.jsx";
 import { EmptyState } from "./kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
+import { delivTo } from "../cockpit/navTree.js";
 
 // 分析页专家判断台（五期 A74，负责人 12-02）：只放专家要做的判断，Agent 与后台工作不上页面。
 // 版式按 A75 统一：状态一行 → 待你做（六类判断 + 签 D3/D4 入口）→ 判断记录默认折叠。
 // 六类判断与规则见 backend/app/project/analysis_desk.py；成熟度图在 D4 交付件页。
 const CONCL = { met: "符合", partial: "部分符合", unmet: "不符合", insufficient: "证据不足", na: "不适用" };
-const dpage = (code, d) => `/project/${encodeURIComponent(code)}/deliverables/${d}`;
+const dpage = delivTo;   // #1236：交付件工作台在所属工序页
 
 function FindingJudge({ code, x, group, onDone }) {
   const [open, setOpen] = useState(false);

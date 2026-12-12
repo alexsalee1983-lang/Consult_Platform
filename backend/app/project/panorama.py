@@ -165,7 +165,7 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
 
     nodes: list[dict[str, Any]] = []
     edges: list[dict[str, str]] = []
-    dpath = f"/project/{code}/deliverables"
+    dpath = f"/project/{code}/docs?d="   # #1236：独立交付件页下线，前端转到所属工序页工作台
 
     def add(nid: str, stage: str, lane: str, kind: str, status: str, title: str, sub: str, target: str,
             **extra: Any) -> None:
@@ -193,7 +193,7 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
         s = dstatus[dc]
         if dc in drops:                                 # 变灰：不出签署、客户接收节点，也不连上下游
             add(f"deliv:{dc}", st, "consultant", "deliverable", "skip", f"{dc} {d['title']}",
-                f"已去掉 · 定制项 C-{drops[dc]}", f"{dpath}/{dc}")
+                f"已去掉 · 定制项 C-{drops[dc]}", f"{dpath}{dc}")
             continue
         sub = {"not_started": "未开始", "drafting": "起草中", "review": "待签署", "signed": "已签署"}.get(s, s)
         extra: dict[str, Any] = {}
@@ -205,7 +205,7 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
             sub = "延迟 · 已超过预计用时 2 倍" if late else "处理中"
         else:
             status = DELIV.get(s, "todo")
-        target = f"drawer:deliv:{dc}" if s == "signed" else f"{dpath}/{dc}"   # 已签署：只读面板，不能直接改
+        target = f"drawer:deliv:{dc}" if s == "signed" else f"{dpath}{dc}"   # 已签署：只读面板，不能直接改
         add(f"deliv:{dc}", st, "consultant", "deliverable", status, f"{dc} {d['title']}", sub, target, **extra)
         add(f"sign:{dc}", st, "manager", "signoff", SIGN.get(s, "todo"), f"签署 {dc}", "", target)
         link(f"deliv:{dc}", f"sign:{dc}")
@@ -238,7 +238,7 @@ def build(db: Session, project: Project, user: User, runs: bool = False) -> dict
             link(nid, f"deliv:{dc}")
         add(nid, stage_of.get(dc, cur_stage), owner, "card", "blk",
             f"事实确认 {n} 条" + ("待客户补证" if owner == "client" else "待你确认"),
-            f"{card_model.FACT} · 影响 {_downstream(edges, nid)} 项", f"{dpath}/{dc}",
+            f"{card_model.FACT} · 影响 {_downstream(edges, nid)} 项", f"{dpath}{dc}",
             card_type=card_model.FACT, gate=True)
 
     m = membership(db, project.id, user.id)
