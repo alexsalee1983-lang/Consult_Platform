@@ -92,6 +92,6 @@ test("A156：知识专家在我的任务里有按组成批认可入口（有内�
   stub.myTasks = () => Promise.resolve({ ...MINE, tasks: [{ kind: "kb_content", ref_id: 7, title: "条目7", link: "/kb/bench?v=7",
     group: "approve", domain: "knowledge", layer: "week" }] });
   const c = await render("/my-tasks");
-  expect(c.querySelector('a[href="/kb/bench?view=groups"]')).not.toBeNull();
-  expect(c.querySelector('a[href="/kb/bench?view=profile"]')).not.toBeNull();
+  expect(c.querySelector('a[href="/kb/card/practice?view=groups"]')).not.toBeNull();
+  expect(c.querySelector('a[href="/kb/card/practice?view=profile"]')).not.toBeNull();
 });

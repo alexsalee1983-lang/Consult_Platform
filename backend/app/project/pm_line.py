@@ -252,12 +252,14 @@ def meeting_name(what: str) -> str:
 
 def week_meetings(db: Session, user: User, today: date | None = None) -> dict:
     """本人所在的未删除项目里，预计日落在本周（周一～周日）的会议节点，按日期排。"""
+    from . import practice
+
     today = today or date.today()
     mon = today - timedelta(days=today.weekday())
     sun = mon + timedelta(days=6)
     projects = db.scalars(select(Project).join(ProjectMember, ProjectMember.project_id == Project.id)
-                          .where(ProjectMember.user_id == user.id, Project.deleted_at.is_(None))
-                          .order_by(Project.code)).all()
+                          .where(ProjectMember.user_id == user.id, Project.deleted_at.is_(None), practice.real())
+                          .order_by(Project.code)).all()            # 练习项目不进“本周客户会”
     items = []
     for p in projects:
         for m in plan(db, p, today)["milestones"]:

@@ -39,7 +39,7 @@ SLOT_KIND, DOMAIN_KIND = "slot_signoff", "domain_review"
 SLOT_DECISIONS = {"accept": "采纳", "modify": "修改", "reject": "驳回"}
 DOMAIN_DECISIONS = {"accept": "采纳", "rename": "改名", "reject": "驳回"}
 DOMAINS_FILE = Path("knowledge") / "controls" / "domains_v1.yaml"
-LINK = "/kb/signoff"
+LINK = "/kb/card/signoff"                     # #1234 K2：卡内处理，旧地址只做跳转
 MAX_QUERY, MAX_NAME, MAX_NOTE, MAX_NEED = 200, 16, 500, 20
 
 

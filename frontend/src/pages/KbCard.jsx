@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { hasRole, useAuth } from "../auth.jsx";
+import { hasRole, RequireKnowledge, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import { BatchView, OverdueView, SourceView } from "../components/KbCardViews.jsx";
+import ExpertBench from "./ExpertBench.jsx";
+import KbReview from "./KbReview.jsx";
+import KbSignoff from "./KbSignoff.jsx";
 
 // 六期 A156（总成 2.3“从任务卡进来就是这张卡的处理页”；走查 EX1、EX2、EX3、LD1）：知识侧单卡处理页。
 // 我的任务里的新增槽位提议、槽位删减 / 降级、规则校准、黄金样例认可、本体变更、试写校准规则变更待审卡直达这里，
@@ -18,7 +21,11 @@ const sameRef = (ref) => (c) => String(c.ref_id) === ref;
 // title 页标题；load 取数据并挑出这张卡涉及的条目；who 能处理的角色；
 // text 需要写的一句话（required 为必填）；yes/no 两个按钮；body 条目明细
 // View：整张卡自带处理视图（#1234 K2：超期汇总、来源确认、批次合并卡内处理，不再进旧审批队列）
+// Page：整页就是这张卡（#1234 K2 ④：单版本审阅、专家认可、槽位认可从 /kb/review、/kb/bench、/kb/signoff 搬来），只给知识角色
 export const CARD_KINDS = {
+  version: { title: "知识审批", Page: KbReview },
+  practice: { title: "认可 / 改稿", Page: ExpertBench },
+  signoff: { title: "槽位认可", Page: KbSignoff },
   overdue: { title: "知识待办超时督办", who: "project_lead", View: OverdueView },
   source: { title: "来源确认", who: "knowledge_admin", View: SourceView },
   batch: { title: "批次审核", who: "knowledge_expert", View: BatchView },
@@ -130,6 +137,15 @@ function CardItem({ spec, card, can, mine, onDone }) {
   );
 }
 
+// 旧地址跳到单卡处理页，查询串原样带上；when 给了参数名时，只有带这个参数才跳（/kb/review 不带 version 仍是队列页）。
+// 知识角色由 App.jsx 的路由外层 RequireKnowledge 把关
+export function LegacyKbPage({ to, when }) {
+  const { search } = useLocation();
+  const [params] = useSearchParams();
+  if (when && !params.get(when)) return <KbReview />;
+  return <Navigate to={`/kb/card/${to}${search}`} replace />;
+}
+
 export default function KbCard() {
   const { kind } = useParams();
   const [params] = useSearchParams();
@@ -154,6 +170,7 @@ export default function KbCard() {
   const toTasks = <Link className="btn sm" to="/my-tasks">回我的任务</Link>;
   const header = <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title={spec?.title || "处理任务卡"} />;
   if (!spec) return <>{header}<EmptyState title="没有这类任务卡" action={toTasks} /></>;
+  if (spec.Page) return <RequireKnowledge><spec.Page /></RequireKnowledge>;
   if (spec.View) {
     return (
       <div className="col g12">
