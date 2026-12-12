@@ -339,7 +339,7 @@ function Back({ code, m, all, t, pv, locked, onConfirm, canConfirm, generic, str
       {!locked && pv && (pv.unmarked > 0 || pv.drafts > 0) && (
         <div className="note-amber">还有 {pv.unmarked} 项未点{pv.drafts > 0 && `、${pv.drafts} 项 ◆ 待核对`}，处理完才能确认。</div>
       )}
-      <div className="sub mt8 mb8">{locked ? "已刷新的下游：" : "确认后将刷新（预览，不落库）："}只有项目经理能确认。</div>
+      <div className="sub mt8 mb8">{locked ? "已刷新的下游（只有项目经理能确认）：" : "确认后将刷新（预览，不落库；只有项目经理能确认）："}</div>
       {Object.entries(groups).map(([k, list]) => (
         <div key={k} className="mt6">
           <StatusChip tone={k === "下游刷新" ? "info" : "warn"}>{k} {list.length}</StatusChip>

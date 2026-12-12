@@ -76,7 +76,7 @@ test("交付管理 › 变更：变更单与问题风险；› 交付件：交�
   expect(c.querySelector("[aria-label='关口预测时间线']")).toBeNull();
   act(() => root.unmount()); el.remove();
   c = await MANAGE("/project/BANK-A/docs");
-  expect(c.querySelector('table[aria-label="交付件总表"] a[href="/project/BANK-A/deliverables/D1"]')).toBeTruthy();
+  expect(c.querySelector('table[aria-label="交付件总表"] a[href="/project/BANK-A/n1-mat?d=D1"]')).toBeTruthy();
   expect(c.textContent).not.toMatch(/D1～D8/);
 });
 

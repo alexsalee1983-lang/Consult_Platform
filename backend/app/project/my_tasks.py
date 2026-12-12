@@ -803,7 +803,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                                                       Deliverable.project_id.in_(managed))):
             code = codes[d.project_id]
             tasks.append(Task(kind="deliverable_review", ref_id=d.id, title=d.title, project_code=code,
-                              link=f"/project/{code}/deliverables/{d.code}", impact=2.0))
+                              link=f"/project/{code}/docs?d={d.code}", impact=2.0))
         tasks += _delays(db, managed, codes)
         tasks += _client_requests(db, managed, codes)
         from .intake import signback_reminders                   # 六期 A104：授权书承诺签回到期提醒
@@ -844,7 +844,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             if p is not None and quality.expert_refusal(db, p, d, user, roles) is None:
                 code = codes[d.project_id]
                 tasks.append(Task(kind="expert_review", ref_id=d.id, title=d.title, project_code=code,
-                                  link=f"/project/{code}/deliverables/{d.code}", impact=2.0))
+                                  link=f"/project/{code}/docs?d={d.code}", impact=2.0))
 
     if roles & rv.KNOWLEDGE_ROLES:
         usage = _once(db, "usage", lambda: _live_usage(db))
@@ -1127,7 +1127,7 @@ def _backup_overdue(db: Session) -> list[Task]:
     last = st["last_success"]
     when = f"最近一次成功是 {beijing(last):%m-%d %H:%M}" if last else "平台还没有成功备份过"
     return [Task(kind="backup_overdue", ref_id=0, title=f"超过 {st['stale_hours']} 小时没有成功备份",
-                 link="/admin/storage", impact=2.0, urgent=True, created_ts=_ts(last),
+                 link="/admin/status", impact=2.0, urgent=True, created_ts=_ts(last),
                  situation=f"{when}（北京时间）；数据库、知识区与对象存储都没有新的备份",
                  supplement="按运维手册查 scripts/backup.sh 的定时任务与日志，手动补跑一次；"
                             "下一次备份成功后这张卡自动消失")]
@@ -1140,9 +1140,9 @@ def _audit_chain(db: Session) -> list[Task]:
         return []
     d = json.loads(row.detail or "{}")
     where = f"第 {d['error_id']} 条记录起对不上" if d.get("error_id") else "链头或创世记录对不上"
-    return [Task(kind="audit_chain", ref_id=row.id, title=f"审计哈希链校验失败：{where}", link="/audit/chain", impact=2.0, urgent=True, created_ts=_ts(row.at),
+    return [Task(kind="audit_chain", ref_id=row.id, title=f"审计哈希链校验失败：{where}", link="", impact=2.0, urgent=True, created_ts=_ts(row.at),
                  situation=f"{row.at:%m-%d %H:%M} 校验发现审计记录可能被改动、删除或插入",
-                 supplement="点开看校验状态与失败条目摘要；请指定调查人，并决定是否通报；安全审计员在审计日志页可复核，"
+                 supplement="请指定调查人，并决定是否通报；安全审计员在审计日志页可复核，"
                             "下一次校验通过（例如从备份恢复后）这张卡自动消失")]
 
 

@@ -34,9 +34,10 @@ async function type(c, v) {
   return [...c.querySelectorAll('[aria-label="搜索结果"] a')].map((a) => a.getAttribute("href"));
 }
 
-test("全局搜索：匹配本人项目与可进的页面，最后一项转顾问对话问知识", async () => {
+test("全局搜索：匹配本人项目与可进的页面，最后一项打开顾问对话抽屉问知识", async () => {
   const c = await render("/my-tasks");
-  expect(await type(c, "grid")).toEqual(["/project/GRID-B", "/advisor"]);
+  expect(await type(c, "grid")).toEqual(["/project/GRID-B", "/my-tasks"]);   // #1236：不在项目里到“我的任务”开抽屉
+  expect(c.textContent).toContain("在顾问对话里问“grid”");
   expect(await type(c, "项目")).toContain("/projects");
   expect(await type(c, "投料")).toContain("/kb/intake");
 });
@@ -50,5 +51,5 @@ test("全局搜索：知识专家搜不到我的项目页；系统管理员不�
   c = await render("/admin/users");
   const hits = await type(c, "平台");
   expect(hits).toContain("/admin/users");
-  expect(hits).not.toContain("/advisor");
+  expect(c.textContent).not.toContain("在顾问对话里问");
 });

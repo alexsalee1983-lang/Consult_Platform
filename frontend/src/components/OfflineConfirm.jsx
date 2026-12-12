@@ -62,7 +62,7 @@ export default function OfflineConfirm({ code, mid }) {
     <section className="pnl pad mt6" aria-label="离线确认表">
       <div className="row g14">
         <b>离线确认表 · {v.items.length} 项待定</b>
-        <span className="sub">只含会上标“待定”的项；会后发客户填，收回导入，逐项核对后应用</span>
+        <span className="sub">只含会前打标“会后确认”和会上标“待定”的项；会后发客户填，收回导入，逐项核对后应用</span>
       </div>
       <ClientFileBench code={code} kind="offline" title="离线确认表" fileRef={mid} importable={false}
         disabled={busy || !v.items.length} exportLabel="导出 Excel（自动登记）" onExport={() => api.meetingOfflineExcel(code, mid)}>

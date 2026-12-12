@@ -32,6 +32,7 @@ import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
+import { delivTo } from "../cockpit/navTree.js";
 
 // A15：新编辑器按需加载；新旧并存一个关口，新编辑器默认开启（决策记录 2026-11-21 ⑦），可一键切回文本框
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
@@ -647,7 +648,7 @@ export default function Deliverable({ code, dcode }) {
       <PageHeader cap={p.code} title={d.title}>
         <span className={`chip ${dropped ? "c-n" : signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{dropped ? "已去掉" : statusLabel(d, so)}</span>
         {fromTasks && <Link className="btn sm" to="/my-tasks">回到我的任务</Link>}
-        <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(`/project/${encodeURIComponent(code)}/deliverables/${e.target.value}`)}>
+        <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(delivTo(code, e.target.value))}>
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}
         </select>
         <button className="btn" disabled={exporting || !d.sections.length} onClick={() => setExportOpen(true)}>{exporting ? "导出中…" : "导出"}</button>
@@ -668,7 +669,7 @@ export default function Deliverable({ code, dcode }) {
         return (
           <div className="pnl pad row" role="status" aria-label="提交后下一步">
             <span>已提交，等项目经理签署。</span>
-            {next && <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/deliverables/${next.code}`}>接着写 {next.code} {next.title}</Link>}
+            {next && <Link className="btn sm" to={delivTo(code, next.code)}>接着写 {next.code} {next.title}</Link>}
             <Link className="btn sm" to={`/project/${encodeURIComponent(code)}`}>回驾驶舱</Link>
           </div>
         );

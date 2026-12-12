@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
+import StorageBackup from "./AdminStorage.jsx";   // #1236：模板文件与备份并入本页
 
 // 六期 A142 平台管理 › 运行状况：各组件健康检查一览（取 /api/health）。告警任务视图另见 A153。
 // #968（54-v4 P20）：再加网关排队（/api/admin/models 的 queue）与后台任务计数（/api/admin/jobs）。
@@ -126,6 +127,7 @@ export default function AdminStatus() {
       </table>
       </div>
       <QueueAndJobs />
+      <StorageBackup />
       </div>
     </>
   );
