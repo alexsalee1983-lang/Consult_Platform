@@ -76,7 +76,7 @@ def test_practice_and_benchmark_cards_for_expert():
     mine = {t.ref_id: t for t in _mine(expert) if t.ref_id in (tpl, bmk) and t.kind not in ("kb_compliance",)}
     assert mine[tpl].kind == "practice" and mine[tpl].action == "去认可"
     assert mine[bmk].kind == "benchmark" and mine[bmk].know_type == "认可"
-    assert mine[bmk].link == f"/kb/bench?v={bmk}"
+    assert mine[bmk].link == f"/kb/card/practice?v={bmk}"
     assert mt.KINDS["benchmark"] == "基准数据认可"
     with SessionLocal() as db:                           # 专家工作台照样取到公司做法、基准数据
         ids = {c["version_id"] for c in expert_bench.cards(db, db.merge(expert))["cards"]}

@@ -67,9 +67,9 @@ def test_my_tasks_covers_all_former_workbench_kinds_with_one_count(monkeypatch):
     tasks = body["tasks"]
     by = {(t["kind"], t["ref_id"]): t for t in tasks}
     assert ("kb_content", vid) in by and ("kb_compliance", vid) in by     # 一人兼两角色：内容、合规各一项
-    assert by[("kb_content", vid)]["link"] == f"/kb/bench?v={vid}"        # 内容审核一键进专家工作台对应卡
-    assert by[("kb_compliance", vid)]["link"] == f"/kb/review?version={vid}"
-    assert by[("recheck", recheck_id)]["link"] == f"/kb/review?tab=recheck&version={recheck_id}"  # 单人发布补复审
+    assert by[("kb_content", vid)]["link"] == f"/kb/card/practice?v={vid}"        # 内容审核一键进专家工作台对应卡
+    assert by[("kb_compliance", vid)]["link"] == f"/kb/card/version?version={vid}"
+    assert by[("recheck", recheck_id)]["link"] == f"/kb/card/version?tab=recheck&version={recheck_id}"  # 单人发布补复审
     # A29：按规则须由别人处理的（上传者确认去标识、发起人确认删除）直接隐藏，不灰显
     assert ("deid", upload_id) not in by and ("deletion", dele_id) not in by
     assert all(not t["blocked"] for t in tasks)
@@ -113,5 +113,5 @@ def test_recheck_card_links_to_tab_holding_the_item(monkeypatch):
         db.commit()
     with logged_in_client(app, me) as c:
         by = {(t["kind"], t["ref_id"]): t for t in c.get("/api/my-tasks").json()["tasks"]}
-    assert by[("recheck", fb_id)]["link"] == f"/kb/review?tab=sample&version={fb_id}"
-    assert by[("recheck", single_id)]["link"] == f"/kb/review?tab=recheck&version={single_id}"
+    assert by[("recheck", fb_id)]["link"] == f"/kb/card/version?tab=sample&version={fb_id}"
+    assert by[("recheck", single_id)]["link"] == f"/kb/card/version?tab=recheck&version={single_id}"

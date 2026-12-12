@@ -456,8 +456,8 @@ export default function MyTasks() {
       {notice && <div className="pnl pad sub" role="status">{notice}</div>}
       {hasRole(user, "knowledge_expert") && (
         <div className="row g6">
-          {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="btn sm" to="/kb/bench?view=groups">知识内容按组成批认可</Link>}
-          <Link className="btn sm" to="/kb/bench?view=profile">我的专长</Link>
+          {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="btn sm" to="/kb/card/practice?view=groups">知识内容按组成批认可</Link>}
+          <Link className="btn sm" to="/kb/card/practice?view=profile">我的专长</Link>
         </div>
       )}
       {canGroup && (
