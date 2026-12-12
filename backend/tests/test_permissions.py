@@ -47,6 +47,7 @@ MATRIX = [
     # 项目总览（方案 A）：只给咨询业务负责人；顾问 403（负责人 200 在 test_portfolio 里测）
     (("GET", "/api/portfolio", None),                   (403, 403, 403, 403, 403)),
     (("GET", "/api/portfolio/team-load", None),         (403, 403, 403, 403, 403)),   # 六期 #1152 D36 团队负载同样只给负责人
+    (("GET", "/api/practice", None),                    (200, 200, 403, 403, 403)),   # 六期 #1251 练习项目：业务角色各看自己的
     # 指标看板（三期 F2）：只给咨询业务负责人（负责人 200 在 test_indicators 里测）
     (("GET", "/api/indicators", None),                  (403, 403, 403, 403, 403)),
     (("GET", "/api/indicators/quarter", None),          (403, 403, 403, 403, 403)),   # 六期 A175 季度评审

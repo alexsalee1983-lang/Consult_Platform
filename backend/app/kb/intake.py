@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from ..core import audit
 from ..core.db import SessionLocal, utcnow
 from ..core.permissions import project_for_member
-from ..models import KbGap, KbUpload, User
+from ..models import AuditLog, KbGap, KbUpload, User
 from ..services import guard, jobs, storage
 from . import parse
 
@@ -191,9 +191,30 @@ def submit(db: Session, user: User, filename: str, data: bytes, content_type: st
         from . import gap_plan
         gap_plan.note_intake(db, gap, up.id)
     audit.record(db, actor=user.username, action="kb.intake", result="allowed", project_code=project,
-                 upload_id=up.id, **({"gap_id": gap} if gap else {}), **({"golden": golden_kind} if golden_kind else {}), ext=_ext(filename),
+                 upload_id=up.id, **({"gap_id": gap} if gap else {}), **({"golden": golden_kind, "golden_note": golden_note} if golden_kind else {}), ext=_ext(filename),
                  size=len(data), sha256=sha[:16], job_id=job_id, hidden=doc.hidden, ocr=needs_ocr)
     return IntakeResult(up, job_id, golden_note)
+
+
+def golden_notes(db: Session, upload_ids: list[int]) -> dict[int, str]:
+    """#1293 “我投的”状态：投料时勾黄金样例的核对结论（取自 kb.intake 审计，只有程序生成的一句话，不含正文）。"""
+    want = set(upload_ids)
+    if not want:
+        return {}
+    out: dict[int, str] = {}
+    for d in db.scalars(select(AuditLog.detail).where(AuditLog.action == "kb.intake", AuditLog.result == "allowed",
+                                                      AuditLog.detail.contains('"golden"'))):
+        try:
+            x = json.loads(d or "{}")
+        except ValueError:
+            continue
+        uid = x.get("upload_id")
+        if uid in want and x.get("golden"):
+            out[uid] = x.get("golden_note") or _GOLDEN_FALLBACK.get(x["golden"], "")
+    return out
+
+
+_GOLDEN_FALLBACK = {"golden": "已核到签章页与终版标记", "writing_ref": "核不到签章页或终版标记，降为写法参考"}
 
 
 def parsed_result(up: KbUpload) -> dict | None:

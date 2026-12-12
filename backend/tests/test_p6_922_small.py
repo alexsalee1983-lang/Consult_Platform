@@ -169,3 +169,23 @@ def test_bid_proposal_keeps_method_structure_only():
     assert [s.heading for s in kept] == ["投标方案 / 服务方法", "投标方案 / 进度安排"] and dropped == 2
     kept2, dropped2 = intake.bid_method_only("值班规程.md", secs)
     assert kept2 == secs and dropped2 == 0
+
+
+# ---- #1293：黄金样例核对结论在“我投的”列表里留一句 ----
+
+
+def test_golden_note_kept_in_my_uploads_list(consultant):
+    down = consultant.post("/api/kb/intake", files={"file": ("黄金样例核对 1293a.md",
+                                                             SOC_MD.replace("值班", "值班1293-a").encode(), "text/markdown")},
+                           data={"golden": "true"})
+    kept = consultant.post("/api/kb/intake", files={"file": ("黄金样例核对 1293b.md",
+                                                             (SOC_MD.replace("值班", "值班1293-b") + SIGNED).encode(),
+                                                             "text/markdown")}, data={"golden": "true"})
+    plain = consultant.post("/api/kb/intake", files={"file": ("普通投料 1293c.md",
+                                                              SOC_MD.replace("值班", "值班1293-c").encode(), "text/markdown")})
+    assert down.status_code == kept.status_code == plain.status_code == 201
+    rows = {u["id"]: u for u in consultant.get("/api/kb/intake").json()}
+    assert rows[down.json()["id"]]["golden_note"] == down.json()["golden_note"] != ""
+    assert "降为写法参考" in rows[down.json()["id"]]["golden_note"]
+    assert rows[kept.json()["id"]]["golden_note"] == "已核到签章页与终版标记"
+    assert rows[plain.json()["id"]]["golden_note"] == ""

@@ -158,7 +158,7 @@ NAMES: dict[str, str] = {
     "project.client_ack": "客户告知回执", "project.config_backfill": "补项目配置", "project.consent": "客户同意",
     "project.consent.revoke": "撤回客户同意", "project.contract_card": "合同卡", "project.contract_card.extract": "合同卡抽取",
     "project.contract_card.save": "保存合同卡", "project.contract_card.upload": "上传合同", "project.contract_minutes": "合同会议纪要",
-    "project.create": "立项", "project.field_edit": "编辑项目字段", "project.key_person": "维护客户关键人", "project.delete": "删除项目", "project.deletion.cancel": "撤销删除申请",
+    "project.create": "立项", "project.practice_reset": "练习项目重置", "project.field_edit": "编辑项目字段", "project.key_person": "维护客户关键人", "project.delete": "删除项目", "project.deletion.cancel": "撤销删除申请",
     "project.deletion.view": "查看删除记录", "project.deletion.export": "导出删除记录", "project.deletion.certificate": "导出删除确认书",
     "project.deletion.confirm": "确认资料删除", "project.deletion.done": "资料删除完成", "project.deletion.request": "申请资料删除",
     "project.client_request": "登记客户要求", "project.client_request.done": "落实客户要求",   # #1237 G2
