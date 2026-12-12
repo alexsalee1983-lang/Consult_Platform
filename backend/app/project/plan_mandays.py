@@ -1,0 +1,320 @@
+"""issue 1229 ③④（迁移 0095）：交付管理 › 计划与人日、异常处理的关口拒签 / 迟签。
+
+1. 人日：项目 × 人 × 周。估算只看平台内记录——本周在本项目交付件里写过章节的天数（每天记 1 天，最多 5 天），
+   不装监控、不看电脑；以本人确认数为准，只能确认自己的。合同人日与变更登记册同口径（档位基准人日），
+   预计完工 = 合同 + 已生效变更 + 待判定变更人日。Agent 不列行。
+2. 调整计划 / 日程：项目经理保存，版本 +1（无记录即 v1）。影响客户会议的标“需客户确认”；
+   结项推迟（end_shift_days）后超出合同工期的，自动登记一条“时间”类变更，待项目经理在登记册判定。
+3. 客户侧安排：访谈日程按客户角色 × 周排开，单周 3 场以上标超负荷。
+4. 关口拒签 / 迟签：D4、D5 签署后要客户确认；约定签回日期默认签署日 +3 天，项目经理可改；
+   拒签须写原因并分流（内容 → 交付件批注、范围 → 自动登记变更、时间 → 调整计划）。迟签提醒平台只出文本，由人发出。
+审计只记长度、天数、版本，不记原文。
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, time, timedelta, timezone
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ..core import allowed, audit
+from ..core.db import utcnow
+from ..models import (
+    Deliverable,
+    DeliverableSection,
+    GateSignoff,
+    InterviewSchedule,
+    MandayEntry,
+    PlanVersion,
+    Project,
+    ProjectMember,
+    SectionVersion,
+    User,
+)
+from ..services import guard
+
+ACK_CODES = ("D4", "D5")
+DEFAULT_SIGN_DAYS = 3
+MAX_WEEK_DAYS, MAX_SUMMARY, MAX_REASON, MAX_SHIFT = 7.0, 200, 500, 365
+OVERLOAD = 3
+ROUTES = {"content": "内容问题 → 交付件批注", "scope": "范围问题 → 变更", "time": "时间问题 → 调整计划"}
+NOT_MANAGER = "只有本项目项目经理能做"
+
+
+class PlanError(Exception):
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status, self.detail = status, detail
+
+
+def _num(x: float) -> float | int:
+    return int(x) if float(x).is_integer() else round(x, 1)
+
+
+def monday(d: date) -> date:
+    return d - timedelta(days=d.weekday())
+
+
+def _need_manager(db: Session, project: Project, user: User, action: str) -> None:
+    if why := allowed.not_manager(db, project, user, NOT_MANAGER):
+        audit.record(db, actor=user.username, action=action, result="denied", project_code=project.code,
+                     reason="not_manager")
+        db.commit()
+        raise PlanError(403, why)
+
+
+def _guard(db: Session, user: User, project: Project, action: str, text: str) -> None:
+    if text and guard.check(text).blocked:
+        audit.record(db, actor=user.username, action=action, result="blocked", project_code=project.code,
+                     reason="guard", length=len(text))
+        db.commit()
+        raise PlanError(422, "内容命中机密级检测，没有保存")
+
+
+# ---- 人日 ----
+
+def _active_days(db: Session, project: Project, week: date) -> dict[str, int]:
+    """本周在本项目交付件里写过章节的天数（按作者）。"""
+    start = datetime.combine(week, time.min, tzinfo=timezone.utc)
+    secs = select(DeliverableSection.id).join(Deliverable, Deliverable.id == DeliverableSection.deliverable_id).where(
+        Deliverable.project_id == project.id)
+    rows = db.execute(select(SectionVersion.author, SectionVersion.created_at).where(
+        SectionVersion.section_id.in_(secs), SectionVersion.created_at >= start,
+        SectionVersion.created_at < start + timedelta(days=7))).all()
+    days: dict[str, set[date]] = {}
+    for who, at in rows:
+        days.setdefault(who, set()).add(at.date())
+    return {k: min(len(v), 5) for k, v in days.items()}
+
+
+def mandays(db: Session, project: Project, today: date | None = None) -> dict:
+    from . import requirements
+    today = today or date.today()
+    week = monday(today)
+    members = list(db.scalars(select(User.username).join(ProjectMember, ProjectMember.user_id == User.id).where(
+        ProjectMember.project_id == project.id).order_by(User.username)))
+    est = _active_days(db, project, week)
+    saved = {r.username: r for r in db.scalars(select(MandayEntry).where(
+        MandayEntry.project_id == project.id, MandayEntry.week == week))}
+    rows = []
+    for u in members:
+        r = saved.get(u)
+        e = est.get(u, 0)
+        conf = r.confirmed if r else None
+        rows.append({"username": u, "estimated": e,
+                     "basis": f"平台内有编辑记录 {e} 天" if e else "本周平台内无编辑记录",
+                     "confirmed": None if conf is None else _num(conf),
+                     "status": "confirmed" if conf is not None else ("pending" if e else "none"),
+                     "status_name": "本人已确认" if conf is not None else ("待本人确认" if e else "—")})
+    per_week = db.execute(select(MandayEntry.week, func.sum(MandayEntry.confirmed)).where(
+        MandayEntry.project_id == project.id, MandayEntry.confirmed.is_not(None)).group_by(
+        MandayEntry.week).order_by(MandayEntry.week)).all()
+    series, cum = [], 0.0
+    for w, s in per_week:
+        cum += s or 0
+        series.append({"week": w.isoformat(), "days": _num(s or 0), "cum": _num(cum)})
+    ch = requirements.summary(db, project, today)
+    contract = float(ch["contract_days"])
+    forecast = contract + float(ch["days_effective"]) + float(ch["days_pending"])
+    over = forecast - contract
+    text = (f"已用 {_num(cum)} 人日（合同 {_num(contract)}）；预计完工 {_num(forecast)} 人日"
+            + (f"，超出的 {_num(over)} 人日来自变更登记册" if over > 0 else "，在合同内"))
+    return {"week": week.isoformat(), "contract_days": _num(contract), "used_days": _num(cum),
+            "forecast_days": _num(forecast), "series": series, "rows": rows, "conclusion": text,
+            "note": "估算只看平台内的编辑记录，不装监控；以本人确认数为准"}
+
+
+def confirm_manday(db: Session, user: User, project: Project, week: date, days: float) -> MandayEntry:
+    if week.weekday() != 0:
+        raise PlanError(422, "周须填周一的日期")
+    if not 0 <= days <= MAX_WEEK_DAYS:
+        raise PlanError(422, f"一周人日在 0～{MAX_WEEK_DAYS:g} 天")
+    row = db.scalars(select(MandayEntry).where(MandayEntry.project_id == project.id,
+                                               MandayEntry.username == user.username, MandayEntry.week == week)).first()
+    if row is None:
+        row = MandayEntry(project_id=project.id, username=user.username, week=week,
+                          estimated=float(_active_days(db, project, week).get(user.username, 0)))
+        db.add(row)
+    row.confirmed, row.updated_at = float(days), utcnow()
+    db.flush()
+    audit.record(db, actor=user.username, action="plan.manday", result="allowed", project_code=project.code,
+                 week=week.isoformat(), days=days)
+    db.commit()
+    return row
+
+
+# ---- 调整计划 / 日程 ----
+
+def current_version(db: Session, project: Project) -> int:
+    return db.scalar(select(func.max(PlanVersion.version)).where(PlanVersion.project_id == project.id)) or 1
+
+
+def adjust_total(db: Session, project: Project) -> int:
+    return int(db.scalar(select(func.sum(PlanVersion.end_shift_days)).where(
+        PlanVersion.project_id == project.id)) or 0)
+
+
+def version_out(v: PlanVersion) -> dict:
+    return {"version": v.version, "summary": v.summary, "shift_days": v.shift_days, "end_shift_days": v.end_shift_days,
+            "client_meeting": v.client_meeting, "needs_client": v.client_meeting, "over_contract": v.over_contract,
+            "change_order": {"id": v.change_order_id, "reg_code": f"BG-{v.change_order_id:02d}"}
+            if v.change_order_id else None,
+            "created_by": v.created_by, "created_at": v.created_at}
+
+
+def versions(db: Session, project: Project) -> dict:
+    rows = db.scalars(select(PlanVersion).where(PlanVersion.project_id == project.id).order_by(
+        PlanVersion.version.desc())).all()
+    return {"current": current_version(db, project), "adjust_days": adjust_total(db, project),
+            "items": [version_out(v) for v in rows]}
+
+
+def _contract_end(db: Session, project: Project) -> date | None:
+    from . import pm_line
+    pl = pm_line.plan(db, project)
+    if pl["finish"]["planned"]:
+        return date.fromisoformat(pl["finish"]["planned"])
+    if pl["start"] and project.total_weeks:
+        return date.fromisoformat(pl["start"]) + timedelta(weeks=project.total_weeks)
+    return None
+
+
+def adjust(db: Session, user: User, project: Project, summary: str, shift_days: int, end_shift_days: int,
+           client_meeting: bool) -> PlanVersion:
+    action = "plan.adjust"
+    summary = (summary or "").strip()
+    if not summary or len(summary) > MAX_SUMMARY:
+        raise PlanError(422, f"调整说明必填，不超过 {MAX_SUMMARY} 字")
+    if not (-MAX_SHIFT <= shift_days <= MAX_SHIFT and 0 <= end_shift_days <= MAX_SHIFT):
+        raise PlanError(422, f"天数在 {MAX_SHIFT} 天以内，结项推迟不能为负")
+    _need_manager(db, project, user, action)
+    _guard(db, user, project, action, summary)
+    total = adjust_total(db, project) + end_shift_days
+    end = _contract_end(db, project)
+    if end is None:
+        over = end_shift_days > 0
+    else:
+        from . import pm_line
+        pred = pm_line.plan(db, project)["finish"]["predicted"]
+        over = end_shift_days > 0 and (date.fromisoformat(pred) if pred else end) + timedelta(days=total) > end
+    ver = current_version(db, project) + 1
+    co_id = None
+    if over:
+        from . import requirements
+        weeks = min(-(-end_shift_days // 7), requirements.MAX_WEEKS)
+        co = requirements.register(db, user, project, f"计划调整超合同工期：{summary}", "time",
+                                   origin=f"调整计划 v{ver}", weeks=weeks)
+        co_id = co.id
+    v = PlanVersion(project_id=project.id, version=ver, summary=summary, shift_days=shift_days,
+                    end_shift_days=end_shift_days, client_meeting=client_meeting, over_contract=over,
+                    change_order_id=co_id, created_by=user.username)
+    db.add(v)
+    db.flush()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                 version=ver, shift_days=shift_days, end_shift_days=end_shift_days, client_meeting=client_meeting,
+                 over_contract=over, change_order=co_id, length=len(summary))
+    db.commit()
+    db.refresh(v)
+    return v
+
+
+# ---- 客户侧安排 ----
+
+def client_schedule(db: Session, project: Project) -> dict:
+    row = db.scalars(select(InterviewSchedule).where(InterviewSchedule.project_id == project.id)).first()
+    sessions = (row.sessions if row else []) or []
+    grid: dict[str, dict[date, int]] = {}
+    weeks: set[date] = set()
+    for s in sessions:
+        try:
+            w = monday(date.fromisoformat(str(s.get("date", ""))))
+        except ValueError:
+            continue
+        weeks.add(w)
+        role = str(s.get("role") or "未填角色")
+        grid.setdefault(role, {}).setdefault(w, 0)
+        grid[role][w] += 1
+    ws = sorted(weeks)
+    rows = [{"role": r, "counts": [g.get(w, 0) for w in ws], "overload": any(g.get(w, 0) >= OVERLOAD for w in ws)}
+            for r, g in sorted(grid.items())]
+    return {"weeks": [w.isoformat() for w in ws], "rows": rows, "overload_at": OVERLOAD,
+            "note": "按访谈日程排开；单周 3 场以上标超负荷，会前预读说明随邀约发出"}
+
+
+# ---- 关口拒签 / 迟签 ----
+
+def signoffs(db: Session, project: Project) -> dict[str, GateSignoff]:
+    return {r.deliverable_code: r for r in db.scalars(select(GateSignoff).where(GateSignoff.project_id == project.id))}
+
+
+def due_for(d: Deliverable, row: GateSignoff | None) -> date | None:
+    if row is not None and row.due:
+        return row.due
+    return d.updated_at.date() + timedelta(days=DEFAULT_SIGN_DAYS) if d.updated_at else None
+
+
+def _ack_deliverable(project: Project, dcode: str) -> Deliverable:
+    if dcode not in ACK_CODES:
+        raise PlanError(422, "只有 " + "、".join(ACK_CODES) + " 签署后要客户确认")
+    d = next((x for x in project.deliverables if x.code == dcode), None)
+    if d is None:
+        raise PlanError(404, "本项目没有这份交付件")
+    return d
+
+
+def set_signoff(db: Session, user: User, project: Project, dcode: str, due: date | None, refused: bool,
+                route: str, reason: str) -> dict:
+    d = _ack_deliverable(project, dcode)
+    action = "plan.gate_refused" if refused else "plan.gate_due"
+    reason = (reason or "").strip()
+    if refused and (route not in ROUTES or not reason or len(reason) > MAX_REASON):
+        raise PlanError(422, f"拒签须选分流（内容 / 范围 / 时间）并写原因，不超过 {MAX_REASON} 字")
+    if not refused and due is None:
+        raise PlanError(422, "填约定签回日期")
+    _need_manager(db, project, user, action)
+    _guard(db, user, project, action, reason)
+    row = signoffs(db, project).get(dcode)
+    if row is None:
+        row = GateSignoff(project_id=project.id, deliverable_code=dcode)
+        db.add(row)
+    if due is not None:
+        row.due = due
+    if refused:
+        row.refused, row.route, row.reason = True, route, reason
+        if route == "scope" and not row.change_order_id:
+            from . import requirements
+            row.change_order_id = requirements.register(db, user, project, f"{dcode} 拒签（范围问题）：{reason}",
+                                                        "scope", origin=f"{dcode} 拒签", affects=[dcode]).id
+    row.updated_by, row.updated_at = user.username, utcnow()
+    db.flush()
+    audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
+                 deliverable=dcode, due=row.due.isoformat() if row.due else None, route=row.route,
+                 length=len(reason))
+    db.commit()
+    return signoff_out(d, row)
+
+
+def signoff_out(d: Deliverable, row: GateSignoff | None) -> dict:
+    due = due_for(d, row)
+    return {"code": d.code, "title": d.title, "due": due.isoformat() if due else None,
+            "refused": bool(row and row.refused), "route": row.route if row else "",
+            "route_name": ROUTES.get(row.route, "") if row else "", "reason": row.reason if row else "",
+            "change_order": {"id": row.change_order_id, "reg_code": f"BG-{row.change_order_id:02d}"}
+            if row and row.change_order_id else None}
+
+
+def reminder(db: Session, user: User, project: Project, dcode: str) -> dict:
+    d = _ack_deliverable(project, dcode)
+    row = signoffs(db, project).get(dcode)
+    due = due_for(d, row)
+    sent = d.updated_at.date().isoformat() if d.updated_at else "—"
+    text = (f"您好：{d.title}（{dcode}）已于 {sent} 发出，约定 {due.isoformat() if due else '—'} 前签回，"
+            f"烦请尽快确认；如有异议请直接写在批注里，我们会在下次会议前处理。—— {user.username}")
+    return {"text": text, "note": "平台只生成文本，由你发出"}
+
+
+def delete_for_project(db: Session, pid: int) -> int:
+    n = 0
+    for m in (MandayEntry, PlanVersion, GateSignoff):
+        n += db.query(m).filter(m.project_id == pid).delete(synchronize_session=False)
+    return n

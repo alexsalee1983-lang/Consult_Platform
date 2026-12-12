@@ -19,7 +19,8 @@ import ChangeRegister from "../components/ChangeRegister.jsx";
 import ScopeAsks from "../components/ScopeAsks.jsx";
 import DepthChange from "../components/DepthChange.jsx";
 import { MaterialLedger } from "../components/DocsBoard.jsx";
-import { agentDown, currentExc, custDiff, custPending, DOC_TABS, docTab, MANAGE_TABS, manageTab, SETTING_TABS, settingTab } from "../delivery.js";
+import { AdjustPlan, ClientSide, Mandays, SignActions } from "../components/PlanMandays.jsx";
+import { agentDown, currentExc, custDiff, custPending, DOC_TABS, docTab, MANAGE_TABS, manageTab, PLAN_TABS, planTab, SETTING_TABS, settingTab } from "../delivery.js";
 import { head, OutputPage, useProject } from "./ProjectPages.jsx";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
@@ -54,7 +55,7 @@ function CurrentExc({ code }) {
   if (failed) return <LoadFail what="本项目当前异常" onRetry={() => setTick((x) => x + 1)} />;
   if (!pm || !health) return <Loading />;
   const rows = currentExc(pm.chase, health);
-  const late = rows.filter((x) => x.kind === "late").length;
+  const late = rows.filter((x) => x.kind === "late" || x.kind === "refused").length;
   const down = agentDown(health);
   return (
     <>
@@ -63,7 +64,8 @@ function CurrentExc({ code }) {
         {rows.length ? (
           <ul className="lst">{rows.map((x, i) => (
             <li key={i}><b>{x.title}</b> <span className="chip c-n">自动触发</span><div className="sub">{x.detail}</div>
-              {x.kind === "late" && <div className="sub">+3 天提醒客户联系人（平台出提醒文本，由你发出）；+7 天驾驶舱亮黄灯并可升级到对接人上级；+14 天交付总监介入</div>}
+              {x.level && <div className="sub">{x.level}</div>}
+              {x.code && <SignActions code={code} dcode={x.code} onDone={() => setTick((n) => n + 1)} />}
             </li>))}
           </ul>
         ) : <div className="sub">当前无异常</div>}
@@ -74,7 +76,7 @@ function CurrentExc({ code }) {
           <table className="tbl">
           <thead><tr><th>情况</th><th>触发</th><th>本项目</th></tr></thead>
           <tbody>
-            <tr><td>关口拒签 / 迟签</td><td>客户在确认卡选“不同意”或超过约定日期</td><td>{late ? <span className="chip c-r">迟签 {late}</span> : <span className="chip c-n">无</span>}</td></tr>
+            <tr><td>关口拒签 / 迟签</td><td>客户在确认卡选“不同意”或超过约定日期</td><td>{late ? <span className="chip c-r">拒签 / 迟签 {late}</span> : <span className="chip c-n">无</span>}</td></tr>
             <tr><td>Agent 不可用</td><td>网关健康检查失败；工作台、确认卡、导出照常，Agent 项标“未检查”</td><td>{down ? <span className="chip c-r">不可用</span> : <span className="chip c-n">正常</span>}</td></tr>
           </tbody>
         </table></div>
@@ -114,6 +116,8 @@ export function DeliveryManagePage({ code }) {
   const tab = manageTab(pathname);
   const [params] = useSearchParams();
   const dc = docTab(params.get("dc"));   // issue 1229：交付件 › 交付件总表 / 资料台账
+  const pn = planTab(params.get("pn"));   // issue 1229：计划与人日 › 主计划与周报 / 人日 / 客户侧安排
+  const [planKey, setPlanKey] = useState(0);
   const { p, error, load } = useProject(code);
   const [dispute, setDispute] = useState(0);   // D15：页顶“记录结论异议”展开下面的表单
   return (
@@ -129,7 +133,15 @@ export function DeliveryManagePage({ code }) {
               {dc === "ledger" ? <MaterialLedger code={code} /> : <OutputPage code={code} bare />}
             </>
           )}
-          {tab === "plan" && <PmLine code={code} part="plan" />}
+          {tab === "plan" && (
+            <>
+              <AdjustPlan code={code} edit={can(p, "manage")} onSaved={() => setPlanKey((n) => n + 1)} />
+              <Tabs label="计划与人日页签" items={PLAN_TABS} on={pn} to={(k) => `${base(code)}/plan?pn=${k}`} />
+              {pn === "gantt" && <PmLine key={planKey} code={code} part="plan" />}
+              {pn === "md" && <Mandays code={code} />}
+              {pn === "cust" && <ClientSide code={code} />}
+            </>
+          )}
           {tab === "change" && <><DepthChange code={code} onChange={load} /><ChangeRegister code={code} /><ScopeAsks code={code} /><PmLine code={code} part="change" /></>}
           {tab === "exc" && (
             <>
