@@ -58,10 +58,12 @@ def _returned(db: Session, m: Meeting) -> dict[str, MeetingReturn]:
     return {r.key: r for r in db.scalars(select(MeetingReturn).where(MeetingReturn.meeting_id == m.id))}
 
 
-def rows(db: Session, project: Project, m: Meeting, today: date | None = None) -> list[dict]:
+def rows(db: Session, project: Project, m: Meeting, today: date | None = None,
+         done: dict[str, MeetingReturn] | None = None) -> list[dict]:
     today = today or date.today()
     days, items = config(project, m.kind)
-    due, done = due_of(m, days), _returned(db, m)
+    due = due_of(m, days)
+    done = _returned(db, m) if done is None else done
     out = []
     for i in items:
         r = done.get(i["key"])
@@ -87,17 +89,33 @@ def set_returned(db: Session, user: User, project: Project, m: Meeting, key: str
     return rows(db, project, m)
 
 
+def _pending_bulk(db: Session, projects: list[Project], today: date) -> list[tuple[Project, dict]]:
+    """多个项目一次查完（两条 SQL，my-tasks 不随项目数增长语句）。"""
+    by_id = {p.id: p for p in projects}
+    if not by_id:
+        return []
+    ms = list(db.scalars(select(Meeting).where(Meeting.project_id.in_(by_id), Meeting.status == "confirmed")
+                         .order_by(Meeting.id)))
+    done: dict[int, dict[str, MeetingReturn]] = {}
+    if ms:
+        for r in db.scalars(select(MeetingReturn).where(MeetingReturn.meeting_id.in_([m.id for m in ms]))):
+            done.setdefault(r.meeting_id, {})[r.key] = r
+    return [(by_id[m.project_id], {**r, "meeting": m.id}) for m in ms
+            for r in rows(db, by_id[m.project_id], m, today, done.get(m.id, {})) if r["state"] != "ok"]
+
+
 def pending(db: Session, project: Project, today: date | None = None) -> list[dict]:
-    """已确认的会还没回流的固定材料（催收用）；带截止日。"""
-    out = []
-    for m in db.scalars(select(Meeting).where(Meeting.project_id == project.id, Meeting.status == "confirmed")):
-        out += [{**r, "meeting": m.id} for r in rows(db, project, m, today) if r["state"] != "ok"]
-    return out
+    """已确认的会还没回流的固定材料（催收用）；带截止日。列表接口（bulk.scope 内）全部项目一次取齐。"""
+    from . import bulk
+
+    today = today or date.today()
+    got = bulk.rows(db, "meeting_returns_pending", project.id, lambda ids: bulk.group(_pending_bulk(
+        db, list(db.scalars(select(Project).where(Project.id.in_(ids)))), today), lambda x: x[0].id))
+    return [r for _, r in (got if got is not None else _pending_bulk(db, [project], today))]
 
 
 def overdue(db: Session, projects: list[Project], today: date | None = None) -> list[tuple[Project, dict]]:
-    today = today or date.today()
-    return [(p, r) for p in projects for r in pending(db, p, today) if r["state"] == "late"]
+    return [(p, r) for p, r in _pending_bulk(db, projects, today or date.today()) if r["state"] == "late"]
 
 
 # ---- 会上 / 会后打标 ----
