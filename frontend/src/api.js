@@ -224,7 +224,7 @@ export const api = {
     { method: "POST", body: JSON.stringify({ result, value }) }),
   midtermPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return/preview`),
   confirmMidterm: (code) => request(`/api/projects/${encodeURIComponent(code)}/d4/midterm-return/confirm`, { method: "POST", body: "{}" }),
-  midtermPpt: (code) => download(`/api/projects/${encodeURIComponent(code)}/d4/midterm.pptx`),
+  midtermPpt: (code, version = "mgmt") => download(`/api/projects/${encodeURIComponent(code)}/d4/midterm.pptx?version=${version}`),   // issue 1361：管理层版 / 部门版
   reviewReturn: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return`),
   openReviewReturn: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return`, { method: "POST", body: "{}" }),
   addReviewOpinion: (code, text, target) => request(`/api/projects/${encodeURIComponent(code)}/plan/review-return/opinions`,
