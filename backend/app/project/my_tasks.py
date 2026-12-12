@@ -1217,12 +1217,13 @@ def _client_requests(db: Session, managed: set[int], codes: dict[int, str]) -> l
     out: list[Task] = []
     for r in cr.open_for(db, managed):
         code, due = codes[r.project_id], cr.aware(r.due_at)
-        late, incident = due < now, r.kind == "incident"
+        late, incident = due < now, r.kind in cr.HOURS_24
         out.append(Task(kind="client_request", ref_id=r.id, project_code=code, link=f"/project/{code}/exc#client-requests",
                         title=f"{cr.KINDS[r.kind]}（{r.ref}）" + ("已超期" if late else ""),
                         impact=5.0 if incident or late else 2.0, created_ts=_ts(r.created_at), urgent=incident or late,
                         late=late, due=due.astimezone(cr.BJ).date(),
-                        situation="安全事件：发现后 24 小时内通知客户" if incident else "客户书面要求：5 个工作日内落实",
+                        situation=("客户误交资料已删除：24 小时内告知客户" if r.kind == "misfiled"
+                                   else "安全事件：发现后 24 小时内通知客户" if incident else "客户书面要求：5 个工作日内落实"),
                         supplement=f"期限：{beijing(due):%m-%d %H:%M}（北京时间）",
                         impact_text="超期会升级给咨询业务负责人；这是对客户的合同承诺"))
     return out

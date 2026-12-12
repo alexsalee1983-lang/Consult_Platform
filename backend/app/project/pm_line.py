@@ -35,7 +35,7 @@ from ..core.db import utcnow
 from ..models import ClientAck, Project, ProjectMember, SelfEvalPack, User
 from ..schemas import PHASES
 from ..services import guard
-from . import bulk, intake, meetings, requirements, selfeval, stages
+from . import bulk, intake, meetings, plan_mandays, requirements, selfeval, stages
 from .export import STATUS_NAMES, TZ
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -126,12 +126,14 @@ def plan(db: Session, p: Project, today: date | None = None) -> dict:
             item.update(predicted=end.isoformat(), slip_days=(end - planned).days, reason="；".join(reasons))
         out.append(item)
     dated = [x for x in out if x["planned"]]
-    finish = {"planned": dated[-1]["planned"], "predicted": dated[-1]["predicted"]} if dated else {
+    adj = plan_mandays.adjust_total(db, p)          # issue 1229 ③：调整计划里的结项推迟天数
+    finish = {"planned": dated[-1]["planned"],
+              "predicted": (date.fromisoformat(dated[-1]["predicted"]) + timedelta(days=adj)).isoformat()} if dated else {
         "planned": None, "predicted": None}
     return {"start": _iso(start), "week": week, "today": today.isoformat(), "source": source,
             "milestones": out, "finish": finish, "late": any(x["status"] == "late" for x in out),
             "blackouts": [{"from": a.isoformat(), "to": b.isoformat()} for a, b in blackouts],
-            "reflow_events": len(ev), "phase": PHASES[p.phase] if 0 <= p.phase < len(PHASES) else PHASES[0]}
+            "reflow_events": len(ev), "version": plan_mandays.current_version(db, p), "adjust_days": adj, "phase": PHASES[p.phase] if 0 <= p.phase < len(PHASES) else PHASES[0]}
 
 
 def _planned(when: str, start: date | None) -> date | None:
@@ -185,10 +187,11 @@ def chase(db: Session, p: Project, today: date | None = None) -> dict:
     contact = _reflow(db, p, "directory").get("daily_contact", "")
     items: list[dict] = []
 
-    def add(kind: str, what: str, due: date | None, source: str) -> None:
+    def add(kind: str, what: str, due: date | None, source: str, **extra: object) -> None:
         items.append({"kind": kind, "what": what, "due": _iso(due), "source": source, "contact": contact,
-                      "overdue": bool(due and due < today),
-                      "stage": selfeval.stage_for(due, today) if due else 0})
+                      "overdue": bool(due and due < today) or kind == "拒签",
+                      "late_days": (today - due).days if due and due < today else 0,
+                      "stage": selfeval.stage_for(due, today) if due else 0, **extra})
 
     packs = bulk.rows(db, "selfeval_packs", p.id, lambda ids: bulk.group(db.scalars(select(SelfEvalPack).where(
         SelfEvalPack.project_id.in_(ids), SelfEvalPack.status.in_(selfeval.OPEN)).order_by(SelfEvalPack.id)),
@@ -205,9 +208,13 @@ def chase(db: Session, p: Project, today: date | None = None) -> dict:
         ClientAck.project_id, ClientAck.deliverable_code).where(ClientAck.project_id.in_(ids))).all(), lambda r: r[0]))
     acked = ({r[1] for r in acks} if acks is not None
              else set(db.scalars(select(ClientAck.deliverable_code).where(ClientAck.project_id == p.id))))
+    gates = plan_mandays.signoffs(db, p)            # issue 1229 ④：约定签回日期（默认签署日 +3 天）与拒签
     for d in sorted(p.deliverables, key=lambda x: (len(x.code), x.code)):
         if d.code in ACK_CODES and d.status == "signed" and d.code not in acked:
-            add("确认", f"{d.code} {d.title} 客户确认", None, "客户确认记录")
+            g = gates.get(d.code)
+            add("拒签" if g and g.refused else "确认", f"{d.code} {d.title} 客户确认",
+                plan_mandays.due_for(d, g), "客户确认记录", code=d.code,
+                route=plan_mandays.ROUTES.get(g.route, "") if g and g.refused else "")
     pr = intake.promise(db, p, today)
     if pr:
         add("签字", "客户数据授权书签回", _d(pr["due"]), "授权台账")
@@ -216,7 +223,7 @@ def chase(db: Session, p: Project, today: date | None = None) -> dict:
     items.sort(key=lambda x: (not x["overdue"], x["due"] or "9999"))
     return {"items": items, "contact": contact,
             "counts": {"total": len(items), "overdue": sum(1 for x in items if x["overdue"]),
-                       **{k: sum(1 for x in items if x["kind"] == k) for k in ("资料", "确认", "签字")}}}
+                       **{k: sum(1 for x in items if x["kind"] == k) for k in ("资料", "确认", "签字", "拒签")}}}
 
 
 # ---- 汇总（页头面板、A99 首页） ----
