@@ -101,7 +101,7 @@ def reset(db: Session, user: User) -> Project:
         except jobs.JobError as e:
             db.rollback()
             raise PracticeError(409, f"练习项目重置失败：{e}") from None
-        old.code = f"{PREFIX}{user.id}~{utcnow():%Y%m%d%H%M%S}"[:32]   # 改名留痕，代号不复用
+        old.code = f"{PREFIX}{user.id}~{old.id}~{utcnow():%Y%m%d%H%M%S}"[:32]   # 改名留痕，带旧编号防同秒重置撞号
         old.deleted_at = utcnow()
         db.commit()
     p = _create(db, user)

@@ -58,6 +58,14 @@ def test_reset_wipes_changes_and_keeps_code():
         assert len(old) == 1 and old[0].deleted_at is not None                       # 旧副本改名留痕
 
 
+def test_reset_twice_within_one_second_no_500():
+    """CI 模糊测试连点重置：同一秒内多次重置，旧副本留痕代号不能撞（曾按秒取时间戳导致唯一约束 500）。"""
+    u = create_user(("consultant",))
+    with logged_in_client(app, u) as c:
+        codes = [c.post("/api/practice/reset").status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 200]
+
+
 def test_each_user_only_sees_own_copy():
     a, b = create_user(("consultant",)), create_user(("consultant",))
     with logged_in_client(app, a) as c:
