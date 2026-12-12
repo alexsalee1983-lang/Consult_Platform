@@ -144,7 +144,7 @@ def test_handover_draft_edit_confirm_moves_work():
     assert h["counts"] == {"todos": 1, "deliverables": 1, "interviews": 0}
     # 摘要可改；改过的先过机密级检测
     hu = f"{url}/{h['id']}/confirm"
-    assert pm.post(hu, json={"summary": "密钥 AKIAABCDEFGHIJKLMNOP"}).status_code == 422
+    assert pm.post(hu, json={"summary": "密钥 " + "AKIA" + "ABCDEFGHIJKLMNOP"}).status_code == 422
     r = pm.post(hu, json={"summary": "制度包主写 1 份，4.2 条审批口径待定。"})
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "done" and r.json()["summary"] == "制度包主写 1 份，4.2 条审批口径待定。"
