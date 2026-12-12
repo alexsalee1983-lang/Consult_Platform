@@ -99,6 +99,11 @@ def test_std_and_ref_matching():
     assert mapping._refs("第 8.1.6.1 条、A.5.1，8.1.6") == ["8.1.6.1", "A.5.1", "8.1.6"]
     assert mapping.ref_matches("8.1.6.1", "8.1.6") and mapping.ref_matches("A.5.1", "a.5.1")
     assert not mapping.ref_matches("8.1.6.1", "8.1.6.10") and not mapping.ref_matches("A.5.15", "A.5.1")
+    # 六期 #1313：NIST CSF 2.0 类别 / 子类（GV.PO、PR.AA-01）、ATT&CK 战术号、DSMM 过程域、法条号都能按条款号查
+    for c in ("GV.PO", "pr.aa-01", "TA0001", "PA01", "21", "第 21 条"):
+        assert mapping._CONTROL_RE.match(mapping._ref(c)), c
+    assert mapping.ref_matches("PR.AA-01", "PR.AA") and not mapping.ref_matches("PR.AAX", "PR.AA")
+    assert not mapping._CONTROL_RE.match("8.1.6.1; drop")
 
 
 def test_import_file_rejects_bad_mapping_table():
@@ -194,16 +199,45 @@ def test_tool_guard_and_audit(people):
     assert allowed["source"] and "total" in allowed
 
 
-def test_v0_matrix_file_parses_and_passes_guard():
-    """knowledge/mappings 里的第一份映射矩阵（v0 草稿）能解析、能过机密级检测。"""
+@pytest.mark.parametrize("name", sorted(
+    p.name for p in (__import__("pathlib").Path(__file__).resolve().parents[2] / "knowledge" / "mappings").glob("*.md")))
+def test_v0_matrix_file_parses_and_passes_guard(name):
+    """knowledge/mappings 里的映射矩阵样例（v0 草稿）都能解析、能过机密级检测、标了待专家复核。"""
     from pathlib import Path
 
     from app.services import guard
 
-    path = Path(__file__).resolve().parents[2] / "knowledge" / "mappings" / "map-iso27001-djbh-mgmt.md"
+    path = Path(__file__).resolve().parents[2] / "knowledge" / "mappings" / name
     text = path.read_text(encoding="utf-8")
     e = files.parse_entry(text)
+    assert e.meta.doc_type == "MAP" and e.meta.layer == "L4"
     rows = mapping.parse_rows(e.content.body)
-    assert len(rows) >= 50 and {r.source_std for r in rows} == {SRC} and {r.target_std for r in rows} == {DST}
-    assert all(not r.target_ref.startswith("第") for r in rows)
+    assert len(rows) >= 30 and len({r.source_std for r in rows}) == 1 and len({r.target_std for r in rows}) == 1
+    assert all(not r.target_ref.startswith("第") and not r.source_ref.startswith("第") for r in rows)
+    assert all(mapping._CONTROL_RE.match(r.source_ref) and mapping._CONTROL_RE.match(r.target_ref) for r in rows)
     assert not guard.check(e.content.title + "\n" + e.content.body).blocked
+    assert "专家" in e.content.body                                     # v0 草稿写明须知识专家核对
+    if name == "map-iso27001-djbh-mgmt.md":
+        assert len(rows) >= 50 and {r.source_std for r in rows} == {SRC} and {r.target_std for r in rows} == {DST}
+
+
+def test_csf_sample_queryable_by_category(people):
+    """六期 #1313：NIST CSF 2.0 ↔ 等保样例发布后，按 CSF 类别、等保条款号（反查）都能查到。"""
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "knowledge" / "mappings" / "map-nistcsf-djbh.md"
+    e = files.parse_entry(path.read_text(encoding="utf-8"))
+    with SessionLocal() as db:
+        u = {k: db.merge(v) for k, v in people.items()}
+        v = rv.new_item(db, u["author"], e.meta, e.content)
+        _approve(db, u, v)
+        doc_id, item_id = v.item.doc_id, v.item_id
+    c = people["consultant"]
+    out = _lookup(c, "NIST CSF", target="GB/T 22239", control="PR.AA", limit=50)
+    mine = [i for i in out["items"] if i["doc_id"] == doc_id]
+    assert mine and all(i["source_ref"] == "PR.AA" for i in mine)
+    rev = _lookup(c, "GB/T 22239", target="NIST CSF", control="8.1.4.1")
+    assert {i["target_ref"] for i in rev["items"] if i["doc_id"] == doc_id} >= {"PR.AA"}
+    with SessionLocal() as db:                       # 下线，免得留在共享库里影响其他测试的依据检索
+        u = {k: db.merge(v) for k, v in people.items()}
+        rv.retire(db, u["admin"], db.get(KbItem, item_id), "测试下线")
