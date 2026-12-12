@@ -3,7 +3,7 @@
 迁移号 0099：统筹 12-12 在 #1345 正文预分配；0096 / 0097 / 0098 在别的分支，谁后合并谁改 down_revision 保持单头。
 
 Revision ID: 0099_p6_1345_followups
-Revises: 0095_plan_mandays
+Revises: 0098_meeting_returns
 Create Date: 2026-12-12
 """
 from collections.abc import Sequence
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0099_p6_1345_followups"
-down_revision: str | None = "0095_plan_mandays"
+down_revision: str | None = "0098_meeting_returns"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
