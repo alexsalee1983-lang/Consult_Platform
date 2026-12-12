@@ -2,7 +2,7 @@
 
 - 适用：来源为公开资料、无需去标识的版本（公司做法、黄金样例不收公开资料，不经这里）；KB_COMPLIANCE_AUTO 关掉即不适用。
 - 程序规则（RULES）：机密级检测（guard）、去标识无需或已通过、来源网址都在白名单（官方域名 sources.official_hosts，
-  或来源登记表里的正式来源）、无资质结论用语、国标依据原文只收条款目录（版权）、没有写给 AI 的指令（疑似投毒）；
+  或来源登记表里的正式来源）、无资质结论用语、国标依据原文只收条款目录（版权；按公司授权收录、带授权标记的全文除外，#1287）、没有写给 AI 的指令（疑似投毒）；
   走了知识审核 Agent 的，再看 Agent 的 confidential、boundary 两项和收录标准“合规”一项（没给出就不认）。
 - 全部通过：平台记一条合规审核通过（reviewer=platform:compliance、review_role=compliance），内容审核照旧；
   按 KB_SAMPLE_RATE_COMPLIANCE 抽检（sample_state=pending，与自动发布共用抽检队列，知识专家抽检）。
@@ -109,7 +109,8 @@ def rule_exceptions(db: Session, v: KbVersion, agent_findings: dict | None = Non
         out.append("source")
     if qualification_hits(text):
         out.append("boundary")
-    if v.item.doc_type == "SRC" and GB_RE.match(v.ref_code or "") and sources.CATALOG_NOTE not in v.body:
+    if (v.item.doc_type == "SRC" and GB_RE.match(v.ref_code or "")
+            and sources.CATALOG_NOTE not in v.body and sources.LICENSED_NOTE not in v.body):   # 授权全文（B44）不算
         out.append("copyright")
     if INJECTION_RE.search(text):
         out.append("poison")
