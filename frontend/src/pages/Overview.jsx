@@ -12,7 +12,7 @@ import KbLine from "../components/KbLine.jsx";
 import { LIGHT_COLOR, LIGHT_NAME, Legend, Radar, Ring } from "../components/charts.jsx";
 import { projectTally } from "../tasks/view.js";
 import { cockpitTodos, gates, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
-import { LIGHTS, nodesOf, stepLights, worst } from "../cockpit/navTree.js";
+import { delivTo, LIGHTS, nodesOf, stepLights, worst } from "../cockpit/navTree.js";
 import { currentNode, daysTo, delivLamp, delivParts, findingParts, mmdd, nodeDates, scopeOf, topFindings } from "../cockpit/home.js";
 
 // 驾驶舱（issue 1223，设计基线 54-v4 P.home，负责人 12-11“请所有都按照54演示v4的规划来”）：首页只回答四件事——到哪了、现在做什么、
@@ -119,7 +119,7 @@ export default function Overview({ code, focus }) {
 
   return (
     <>
-      <PageHeader cap={`${p.code} · ${p.industry} · ${scope.name} · ${p.tier === "strict" ? "严格档" : "标准数据档"}`} title={`驾驶舱 · ${p.service}`}
+      <PageHeader cap={`${p.code} · ${p.service} · ${p.industry} · ${scope.name} · ${p.tier === "strict" ? "严格档" : "标准数据档"}`} title="驾驶舱"
         desc="首页只回答四件事：到哪了、现在做什么、健康不健康、在等谁">
         <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
       </PageHeader>
@@ -276,7 +276,7 @@ export default function Overview({ code, focus }) {
               <div className="mw0">
                 <Legend parts={dparts} />
                 <div className="sub mt6">{ds.map((d) => (
-                  <Link key={d.code} to={`${base}/deliverables/${d.code}`} className="ck-dl"><Lamp l={delivLamp(d.status)} /> {delivName(d.code, d.title)}</Link>
+                  <Link key={d.code} to={delivTo(p.code, d.code)} className="ck-dl"><Lamp l={delivLamp(d.status)} /> {delivName(d.code, d.title)}</Link>
                 ))}</div>
               </div>
             </div>

@@ -1,4 +1,4 @@
-// #1152 D39（54-v4 第 4 条 平台管理）：模板文件存储与备份页（只读，不经手模板）；运行状况“自检”“重试失败任务”按钮。只用虚拟数据。
+// #1152 D39（54-v4 第 4 条 平台管理）：模板文件存储与备份（只读，不经手模板；#1236 并入运行状况页）；运行状况“自检”“重试失败任务”按钮。只用虚拟数据。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -10,7 +10,7 @@ vi.mock("../api.js", async (orig) => ({
   api: new Proxy({}, { get: (_, k) => stub[k] || (() => new Promise(() => {})) }),
 }));
 
-const { default: AdminStorage } = await import("./AdminStorage.jsx");
+const { default: StorageBackup } = await import("./AdminStorage.jsx");
 const { default: AdminStatus } = await import("./AdminStatus.jsx");
 const { ADMIN_TABS } = await import("../systemTabs.js");
 
@@ -25,11 +25,13 @@ afterEach(() => { if (root) { act(() => root.unmount()); el.remove(); root = nul
 
 const OK_BACKUP = { last_success: "2027-01-08T18:00:00+00:00", overdue: false, keep_days: 30, stale_hours: 26 };
 
-test("平台管理多一个“模板文件与备份”页签，只给系统管理员", () => {
-  const t = ADMIN_TABS.find((x) => x.to === "/admin/storage");
-  expect(t.label).toBe("模板文件与备份");
-  expect(t.show({ roles: ["sys_admin"] })).toBe(true);
-  expect(t.show({ roles: ["project_lead"] })).toBe(false);
+test("工作项 1236：模板文件与备份不再单独成页签，并入运行状况页", async () => {
+  expect(ADMIN_TABS.find((x) => x.to === "/admin/storage")).toBeUndefined();
+  stub.health = async () => ({ status: "ok", checks: { database: "ok" } });
+  stub.adminStorage = async () => ({ backup: OK_BACKUP, templates: { storage: false, files: [] } });
+  const c = await render(<AdminStatus />);
+  expect(c.querySelector('[aria-label="备份"]').textContent).toContain("正常");
+  expect(c.querySelector('[aria-label="模板文件"]')).toBeTruthy();
 });
 
 test("模板文件页：列出存储里的母版文件和备份情况，没有上传、审批按钮", async () => {
@@ -37,8 +39,7 @@ test("模板文件页：列出存储里的母版文件和备份情况，没有�
     { id: 2, label: "v2027.2", kind: "word", status_name: "待业务负责人审批", size: 20480, sha: "ab12cd34ef56ab78", uploaded_at: "2027-01-07T02:00:00+00:00", stored: true },
     { id: 1, label: "v2027.1", kind: "word", status_name: "生效中", size: 18000, sha: "0011223344556677", uploaded_at: "2027-01-02T02:00:00+00:00", stored: false },
   ] } });
-  const c = await render(<AdminStorage />);
-  expect(c.textContent).toContain("模板文件与备份");
+  const c = await render(<StorageBackup />);
   const b = c.querySelector('[aria-label="备份"]').textContent;
   expect(b).toContain("正常");
   expect(b).toContain("保留 30 天");
@@ -52,7 +53,7 @@ test("模板文件页：列出存储里的母版文件和备份情况，没有�
 
 test("模板文件页：备份超时标出并给排查提示；对象存储未启用", async () => {
   stub.adminStorage = async () => ({ backup: { ...OK_BACKUP, last_success: null, overdue: true }, templates: { storage: false, files: [] } });
-  const c = await render(<AdminStorage />);
+  const c = await render(<StorageBackup />);
   const b = c.querySelector('[aria-label="备份"]').textContent;
   expect(b).toContain("超时");
   expect(b).toContain("还没有成功备份过");

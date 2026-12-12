@@ -39,6 +39,7 @@
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterator
 import json
 from contextlib import contextmanager
@@ -91,6 +92,7 @@ KINDS: dict[str, str] = {
     "rule_change": "规则变更待审",                      # 六期 B57：月度试写校准的阈值调整建议，给咨询业务负责人（app/kb/trial_calibration.py）
     "golden_nominate": "黄金样例认可",                  # 六期 B61：签署终版且客户验收后自动提名（app/kb/golden_nominate.py）
     "capacity_trade": "排不上，需取舍",                 # #791：专家本周工时排满，给负责人（app/project/capacity_trade.py）
+    "ingest_exception": "入库例外",                     # #1249：入库流水线例外清单（app/kb/ingest_run.py exceptions），一张汇总卡给知识管理员
     "link_pool": "待挂载池",                            # 六期 B64：只出一张汇总卡给知识管理员（app/kb/link_pool.py）
     "ontology_change": "本体变更待认可",                # 六期 B64：池里同类 ≥ 3 条提议新检查点
     "ontology_check": "本体变更待核对",                # #1264：专家认可的新检查点，知识管理员核对编号与措辞，作者不能自审
@@ -116,13 +118,13 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "recheck": "去复审", "deid": "去确认", "deletion": "去确认", "sample": "去抽检", "practice": "去认可", "benchmark": "去认可", "kb_overdue": "去督办",
           "source_confirm": "去确认", "selfeval": "去跟进", "run_delay": "去查看", "poison": "去处置", "incident_contain": "去遏制",
           "kb_gap": "去投料", "slot_proposal": "去处理", "slot_change": "去认可", "rule_calibration": "去校准", "rule_change": "去审批",
-          "link_pool": "去处理", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
+          "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "manday_deviation": "去看人日", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
           "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
-           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ontology_change": 10, "ontology_check": 3,
+           "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "manday_deviation": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
@@ -168,7 +170,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "kb_content": "approve", "kb_compliance": "approve", "recheck": "approve", "sample": "approve",
             "practice": "approve", "benchmark": "approve", "source_confirm": "approve", "kb_overdue": "exception", "extraction": "approve",
             "slot_proposal": "approve", "slot_change": "approve", "rule_calibration": "approve", "rule_change": "approve",
-            "ontology_change": "approve", "ontology_check": "approve", "link_pool": "exception", "slot_signoff": "approve", "domain_review": "approve",
+            "ontology_change": "approve", "ontology_check": "approve", "link_pool": "exception", "ingest_exception": "exception", "slot_signoff": "approve", "domain_review": "approve",
             "golden_nominate": "approve", "quarter_review": "approve", "approval": "approve", "template_approval": "approve", "kb_archive": "approve",
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
@@ -176,7 +178,7 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "interview": "material", "ask_now": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
-                   "link_pool", "ontology_change", "ontology_check", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
+                   "link_pool", "ingest_exception", "ontology_change", "ontology_check", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
                    "golden_nominate", "interview", "ask_now", "kb_archive"}
 KNOW_TYPES = ("认可", "改稿", "裁决冲突", "补经验", "批新来源")   # 知识任务只有 5 类（知识中心整体架构 8.1）
 # 六期 F2（EX8）：“批新来源”按 v3.2 第 286 行归知识管理员 / 负责人，source_confirm、kb_alarm 不派知识专家
@@ -801,7 +803,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                                                       Deliverable.project_id.in_(managed))):
             code = codes[d.project_id]
             tasks.append(Task(kind="deliverable_review", ref_id=d.id, title=d.title, project_code=code,
-                              link=f"/project/{code}/deliverables/{d.code}", impact=2.0))
+                              link=f"/project/{code}/docs?d={d.code}", impact=2.0))
         tasks += _delays(db, managed, codes)
         tasks += _client_requests(db, managed, codes)
         from .intake import signback_reminders                   # 六期 A104：授权书承诺签回到期提醒
@@ -842,7 +844,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             if p is not None and quality.expert_refusal(db, p, d, user, roles) is None:
                 code = codes[d.project_id]
                 tasks.append(Task(kind="expert_review", ref_id=d.id, title=d.title, project_code=code,
-                                  link=f"/project/{code}/deliverables/{d.code}", impact=2.0))
+                                  link=f"/project/{code}/docs?d={d.code}", impact=2.0))
 
     if roles & rv.KNOWLEDGE_ROLES:
         usage = _once(db, "usage", lambda: _live_usage(db))
@@ -1039,6 +1041,14 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         if arc["candidates"] and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
             tasks.append(Task(kind="kb_archive", ref_id=0, title=f"归档候选 {arc['candidates']} 条待确认",
                               link="/kb/gaps?kind=archive", impact=1.0))
+        from ..kb import ingest_run                    # #1249：入库流水线例外清单只出一张汇总卡，派给一位知识管理员
+
+        exc = _once(db, "ingest_exception", lambda: ingest_run.exceptions(db))
+        if exc and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
+            by = Counter(r["label"] for r in exc)
+            tasks.append(Task(kind="ingest_exception", ref_id=0, title=f"入库例外 {len(exc)} 项待处理",
+                              link="/kb/review", impact=1.0 + min(len(exc), 20) * 0.05,
+                              situation="、".join(f"{k} {n}" for k, n in by.most_common())))
         for a in db.scalars(select(KbAlarm).where(KbAlarm.status == "open")):
             tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",
                               link="/kb/sources", impact=1.0, created_ts=_ts(a.created_at)))
@@ -1117,7 +1127,7 @@ def _backup_overdue(db: Session) -> list[Task]:
     last = st["last_success"]
     when = f"最近一次成功是 {beijing(last):%m-%d %H:%M}" if last else "平台还没有成功备份过"
     return [Task(kind="backup_overdue", ref_id=0, title=f"超过 {st['stale_hours']} 小时没有成功备份",
-                 link="/admin/storage", impact=2.0, urgent=True, created_ts=_ts(last),
+                 link="/admin/status", impact=2.0, urgent=True, created_ts=_ts(last),
                  situation=f"{when}（北京时间）；数据库、知识区与对象存储都没有新的备份",
                  supplement="按运维手册查 scripts/backup.sh 的定时任务与日志，手动补跑一次；"
                             "下一次备份成功后这张卡自动消失")]
@@ -1130,9 +1140,9 @@ def _audit_chain(db: Session) -> list[Task]:
         return []
     d = json.loads(row.detail or "{}")
     where = f"第 {d['error_id']} 条记录起对不上" if d.get("error_id") else "链头或创世记录对不上"
-    return [Task(kind="audit_chain", ref_id=row.id, title=f"审计哈希链校验失败：{where}", link="/audit/chain", impact=2.0, urgent=True, created_ts=_ts(row.at),
+    return [Task(kind="audit_chain", ref_id=row.id, title=f"审计哈希链校验失败：{where}", link="", impact=2.0, urgent=True, created_ts=_ts(row.at),
                  situation=f"{row.at:%m-%d %H:%M} 校验发现审计记录可能被改动、删除或插入",
-                 supplement="点开看校验状态与失败条目摘要；请指定调查人，并决定是否通报；安全审计员在审计日志页可复核，"
+                 supplement="请指定调查人，并决定是否通报；安全审计员在审计日志页可复核，"
                             "下一次校验通过（例如从备份恢复后）这张卡自动消失")]
 
 

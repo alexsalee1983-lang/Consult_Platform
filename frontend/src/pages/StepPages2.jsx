@@ -12,6 +12,7 @@ import Evidence from "../components/Evidence.jsx";
 import GapJudgement from "../components/GapJudgement.jsx";
 import MaterialImport from "../components/MaterialImport.jsx";   // 六期 #1232 导入栏（收口 #1204 A108）
 import OnsiteDaily from "../components/OnsiteDaily.jsx";
+import Survey from "../components/Survey.jsx";
 import OnsiteRecord from "../components/OnsiteRecord.jsx";   // 六期 #1232 第三批（收口 #1204 A109/C11）
 import { EmptyState, RelLink, StatusChip } from "../components/kit.jsx";
 import { MissingFacts } from "./FactsPage.jsx";   // 六期 #1186 事实清单标缺证的进回收
@@ -119,7 +120,7 @@ function Missing({ code, received = 0 }) {
           </table>
         </div>
       ) : <EmptyState title="资料都已回流">资料清单基线里没有未提供的项。</EmptyState>}
-      <div className="sub mt8">逾期的自动进项目经理的“我的任务”，催收在 交付管理 › 计划与人日 发出。</div>
+      <div className="sub mt8">逾期的自动进项目经理的“我的任务”，催收在本页“导入回收”栏起草，审过后登记已发。</div>
     </section>
     </>
   );
@@ -249,7 +250,7 @@ function SampleResults({ samples, raw }) {
 export function OnsiteRunPage({ code }) {
   const { p, error, load } = useProject(code);
   const { evs, bad, load: loadEvs } = useEvidences(code);
-  const [tab, setTab] = useTab(["ov", "rec", "obs", "daily"]);
+  const [tab, setTab] = useTab(["ov", "survey", "rec", "obs", "daily"]);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const b = base(p.code);
   const live = (evs || []).filter((e) => e.status !== "deleted");
@@ -260,7 +261,7 @@ export function OnsiteRunPage({ code }) {
   return (
     <>
       {head(p, stepName("n2-run", p.depth) || "现场")}
-      <Tabs label="现场页签" tab={tab} onTab={setTab} tabs={[["ov", "总览"], ["rec", "访谈记录"], ["obs", "观察"], ["daily", "驻场日报"]]} />
+      <Tabs label="现场页签" tab={tab} onTab={setTab} tabs={[["ov", "总览"], ["survey", "调研助手"], ["rec", "访谈记录"], ["obs", "观察"], ["daily", "驻场日报"]]} />
       {bad && <LoadFail what="现场记录" onRetry={loadEvs} />}
       {tab === "ov" && (
         <>
@@ -268,7 +269,7 @@ export function OnsiteRunPage({ code }) {
             <div className="pnl pad f1 mw0"><div className="cap">访谈记录</div><b className="mono ind-big">{evs ? recs.length : "—"}</b><div className="sub">份</div></div>
             <div className="pnl pad f1 mw0"><div className="cap">现场观察</div><b className="mono ind-big">{evs ? obs.length : "—"}</b><div className="sub">条</div></div>
           </div>
-          <div className="pnl pad" role="note">现场访谈与观察用 <Link to={`${b}/survey`}>调研助手 ⤢</Link>（全屏，现场用）；离线时现场填表，回来在 <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink> 导入。</div>
+          <div className="pnl pad" role="note">现场访谈与观察用 <Link to={`${b}/n2-run?tab=survey`}>调研助手</Link> 页签；离线时现场填表，回来在 <RelLink to={`${b}/n2-back`}>现场访谈 › 回收</RelLink> 导入。</div>
         </>
       )}
       {(tab === "rec" || tab === "obs") && (strict
@@ -277,6 +278,7 @@ export function OnsiteRunPage({ code }) {
           {tab === "rec" && <OnsiteRecord code={p.code} onDone={reload} />}
           <Evidence code={p.code} strict={false} only="note" items={evs && (tab === "rec" ? recs : obs)} onChange={reload} />
         </>)}
+      {tab === "survey" && <Survey code={p.code} tier={p.tier} />}{/* #1236：调研助手全屏页 /survey 下线，并入本页页签 */}
       {tab === "daily" && <OnsiteDaily code={p.code} base={b} />}
     </>
   );

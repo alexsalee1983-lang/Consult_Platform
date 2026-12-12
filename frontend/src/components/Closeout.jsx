@@ -30,7 +30,7 @@ function Archive({ a }) {
       <div className="sub">终版交付件、签字页、外发登记和验收对照一次打包，交公司档案。</div>
       <ul className="lst mt8" aria-label="归档包内容">
         <li>终版交付件 {a.deliverables_signed} / {a.deliverables_total} 份已签署</li>
-        <li>签字页 {a.sign_proofs} 份（验收单、范围确认单等，只记哈希）</li>
+        <li>签字页 {a.sign_proofs} 份（确认单、授权书、验收单等，只记哈希）</li>
         <li>外发登记 {a.exports} 条</li>
         <li>验收对照表</li>
       </ul>

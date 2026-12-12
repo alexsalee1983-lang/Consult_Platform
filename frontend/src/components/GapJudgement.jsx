@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
+import { delivTo } from "../cockpit/navTree.js";
 
 // 差距判定清单（六期 A112 / #818，框架 v0.3 ⑪）：程序已对全部评估项初判打分，默认只看“需你看”；
 // 人点选判定或再补证；不符合 / 部分符合自动出发现卡。理由由后台补（不上页面），未人判的一律标“待核对”。
@@ -95,7 +96,7 @@ export default function GapJudgement({ code }) {
             </li>
           ))}
         </ul>
-        <Link className="btn sm" to={`/project/${encodeURIComponent(code)}/deliverables/D4`}>去差距分析报告发现表</Link>
+        <Link className="btn sm" to={delivTo(code, "D4")}>去差距分析报告发现表</Link>
       </details>
     </section>
   );

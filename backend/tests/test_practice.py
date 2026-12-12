@@ -32,8 +32,9 @@ def test_reset_creates_preset_copy_and_lists_8_steps():
         d = c.get(f"/api/projects/{code}").json()
         assert d["phase_name"] == "分析" and d["week"] == 7 and d["tier"] == "standard"
         st = {x["code"]: x["status"] for x in d["deliverables"]}
-        assert (st["D1"], st["D2"], st["D3"], st["D4"]) == ("signed", "signed", "review", "drafting")
-        assert d["open_confirmations"] == 3
+        # issue 1282：D4 已签署、待客户确认（迟签 +7 天样例）；三张待确认卡 + 两张 D4 客户批注
+        assert (st["D1"], st["D2"], st["D3"], st["D4"]) == ("signed", "signed", "review", "signed")
+        assert d["open_confirmations"] == 5
         assert code not in [p["code"] for p in c.get("/api/projects").json()]   # 不进项目卡片列表，只在练习块进入
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
@@ -50,9 +51,9 @@ def test_reset_wipes_changes_and_keeps_code():
         with SessionLocal() as db:
             db.get(Confirmation, cid).status = "resolved"
             db.commit()
-        assert c.get(f"/api/projects/{code}").json()["open_confirmations"] == 2
+        assert c.get(f"/api/projects/{code}").json()["open_confirmations"] == 4
         assert c.post("/api/practice/reset").json()["code"] == code
-        assert c.get(f"/api/projects/{code}").json()["open_confirmations"] == 3       # 回到初始数据
+        assert c.get(f"/api/projects/{code}").json()["open_confirmations"] == 5       # 回到初始数据
     with SessionLocal() as db:
         old = db.scalars(select(Project).where(Project.code.like(f"{code}~%"))).all()
         assert len(old) == 1 and old[0].deleted_at is not None                       # 旧副本改名留痕
@@ -165,3 +166,40 @@ def test_automation_acceptance_skips_practice():
         audit.record(db, actor="platform", action=automation_ledger.FACT_AUTO, result="allowed", project_code=p.code)
         after = automation_ledger.acceptance(db, start, datetime.now(timezone.utc) + timedelta(minutes=1))
         assert after == base
+
+
+# ---- issue 1282：8 步专用样例数据 ----
+
+TAG = "PRACT"
+BANK = [{"id": f"SOC-{TAG}-00{i}", "product": "SOC", "control_ids": [f"SOC.PRC.9{i}"], "kind": "closed",
+         "stem": f"练习题 {i}", "options": [{"key": "A", "level": 1, "text": "没有"}, {"key": "B", "level": 3, "text": "有"},
+                                            {"key": "X", "level": None, "text": "不清楚"}]} for i in (1, 2)]
+
+
+def test_reset_seeds_samples_for_each_step():
+    from app.models import Evidence, InterviewSchedule
+    from app.project import confirmations, export_check, pm_line, post_interview, survey
+
+    with SessionLocal() as db:
+        survey.import_bank(db, BANK)
+    u = create_user(LEAD)
+    with logged_in_client(app, u) as c:
+        code = c.post("/api/practice/reset").json()["code"]
+        code = c.post("/api/practice/reset").json()["code"]          # 重置两次：样例不累加
+        saved = c.get(f"/api/projects/{code}/survey/interview-plan/saved").json()
+        assert saved["status"] == "draft" and len(saved["sessions"]) >= 2              # 1 访谈提纲（日程草稿）
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == code))
+        assert db.query(InterviewSchedule).filter_by(project_id=p.id).count() == 1
+        obs = db.scalars(select(Evidence).where(Evidence.project_id == p.id, Evidence.kind == "observation")).all()
+        assert len(obs) == 2 and all("练习样例" in e.title for e in obs)               # 2 现场观察表
+        kinds = {q["kind"] for q in post_interview.view(db, p)["questions"]}
+        assert {"conflict", "low_conf"} <= kinds                                       # 3 访谈后待确认
+        fb = db.scalars(select(Confirmation).where(Confirmation.project_id == p.id,
+                                                   Confirmation.kind == confirmations.FEEDBACK_KIND)).all()
+        assert len(fb) == 2 and {c.deliverable_code for c in fb} == {"D4"}             # 4 D4 客户批注
+        late = [x for x in pm_line.chase(db, p)["items"] if x.get("code") == "D4"]
+        assert late and late[0]["overdue"] and late[0]["late_days"] == 7               # 5 关口迟签 +7 天
+        d4 = next(d for d in p.deliverables if d.code == "D4")
+        hit = {x["key"]: x["level"] for x in export_check.precheck(db, p, d4)["items"]}
+        assert hit["deid"] == "warn"                                                    # 6 导出前检查命中
