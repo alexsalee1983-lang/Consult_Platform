@@ -16,8 +16,16 @@ export function srcText(source) {
   return source === "项目经理填写" ? source : `已带入，来源${source}，可改`;
 }
 
+// 六期 #1296：低置信要点不代填状态，留给项目经理标
 export function defaultState(v) {
-  return v.state || (v.value ? "verified" : "unstated");
+  return v.state || (v.confidence === "low" ? "" : (v.value ? "verified" : "unstated"));
+}
+
+// 六期 #1296：要人核对的要点——低置信、与上一版不一致（待澄清）；手填卡全部要看
+export function needsReview(card, key) {
+  if (!card || card.basis_kind === "manual") return true;
+  const v = card.fields?.[key] || {};
+  return v.confidence === "low" || v.state === "clarify";
 }
 
 export default function Intake({ code, step, onChange }) {
@@ -56,6 +64,33 @@ export default function Intake({ code, step, onChange }) {
   const upload = () => run(async () => { await api.uploadBasis(code, file, kind); setFile(null); });
   const blank = () => setVals(Object.fromEntries(st.fields.map((f) => [f.key, { value: "", state: "unstated" }])));
   const isManager = st.is_manager;
+  const review = st.fields.filter((f) => needsReview(card, f.key));
+  const passed = st.fields.filter((f) => !needsReview(card, f.key));
+  const cardTable = (rows, label) => (
+    <div className="tbl-wrap">
+    <table className="tbl" aria-label={label}>
+      <thead><tr><th>要点</th><th>内容</th><th>状态</th><th>出处</th></tr></thead>
+      <tbody>
+        {rows.map((f) => (
+          <tr key={f.key}>
+            <td>{f.name}<div className="sub">{f.drives}</div>
+              {card?.fields?.[f.key]?.confidence === "low" && <span className="chip c-a">低置信</span>}</td>
+            <td>{f.key === "experience"
+              ? <span className="sub">{card?.fields?.experience?.value || "授权台账未登记"}（以授权台账为准，在下方登记）</span>
+              : <textarea className="inp" aria-label={f.name} rows={2} style={{ width: "100%" }} maxLength={2000}
+                value={vals[f.key]?.value || ""} onChange={(e) => setVals({ ...vals, [f.key]: { ...vals[f.key], value: e.target.value } })} />}</td>
+            <td><select className="inp" aria-label={`${f.name}状态`} value={vals[f.key]?.state || ""}
+              onChange={(e) => setVals({ ...vals, [f.key]: { ...vals[f.key], state: e.target.value } })}>
+              {!vals[f.key]?.state && <option value="">请标状态</option>}
+              {Object.entries(st.states).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            </select></td>
+            <td className="sub">{srcText(card?.fields?.[f.key]?.source)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    </div>
+  );
   const es = st.early_start;
   const strict = st.tier === "strict";
   const kinds = UPLOAD_KINDS.filter((k) => es || k === "contract" || k === "supplement");
@@ -97,28 +132,14 @@ export default function Intake({ code, step, onChange }) {
 
       {vals && isManager && (
         <>
-          <div className="sub">第 2 步 · 核对要点卡：逐项标状态；“待与客户澄清”的要点之后生成澄清清单。</div>
-          <div className="tbl-wrap">
-          <table className="tbl">
-            <thead><tr><th>要点</th><th>内容</th><th>状态</th><th>出处</th></tr></thead>
-            <tbody>
-              {st.fields.map((f) => (
-                <tr key={f.key}>
-                  <td>{f.name}<div className="sub">{f.drives}</div></td>
-                  <td>{f.key === "experience"
-                    ? <span className="sub">{card?.fields?.experience?.value || "授权台账未登记"}（以授权台账为准，在下方登记）</span>
-                    : <textarea className="inp" aria-label={f.name} rows={2} style={{ width: "100%" }} maxLength={2000}
-                      value={vals[f.key]?.value || ""} onChange={(e) => setVals({ ...vals, [f.key]: { ...vals[f.key], value: e.target.value } })} />}</td>
-                  <td><select className="inp" aria-label={`${f.name}状态`} value={vals[f.key]?.state || ""}
-                    onChange={(e) => setVals({ ...vals, [f.key]: { ...vals[f.key], state: e.target.value } })}>
-                    {Object.entries(st.states).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-                  </select></td>
-                  <td className="sub">{srcText(card?.fields?.[f.key]?.source)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
+          <div className="sub">第 2 步 · 核对要点卡：只需核对下面低置信与不一致的要点，其余已自动通过；“待与客户澄清”的要点之后生成澄清清单。</div>
+          {review.length > 0 ? cardTable(review, "需要核对的要点") : <div className="sub">没有低置信或不一致的要点。</div>}
+          {passed.length > 0 && (
+            <details>
+              <summary>{`其余 ${passed.length} 项已自动通过（展开查看）`}</summary>
+              {cardTable(passed, "已自动通过的要点")}
+            </details>
+          )}
           <div className="row">
             <button className="btnp" disabled={busy} onClick={() => save(true)}>核对完成</button>
             <button className="btn sm" disabled={busy} onClick={() => save(false)}>先存草稿</button>
