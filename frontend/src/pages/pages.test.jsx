@@ -927,7 +927,7 @@ test("合同要点卡：先行启动提示、关口 1 还差、核对完成时�
   expect(saved[0][2]).toBe(true);
 });
 
-test("六期 #1296：合同要点只列低置信与不一致项，其余折叠为自动通过", async () => {
+test("六期 1296 号单：合同要点只列低置信与不一致项，其余折叠为自动通过", async () => {
   const saved = [];
   const fields = [...INTAKE_FIELDS, { key: "scope", name: "范围", drives: "D1" }, { key: "period", name: "周期", drives: "关口" }];
   stub.intake = async () => ({ ...INTAKE, fields, card: { ...INTAKE.card, basis_kind: "contract", fields: {
@@ -935,7 +935,7 @@ test("六期 #1296：合同要点只列低置信与不一致项，其余折叠�
     payments: { value: "", state: "unstated", source: "", confidence: "" },
     scope: { value: "现状评估", state: "verified", source: "合同第 1 条", confidence: "high" },
     period: { value: "三个月", state: "clarify", source: "合同（与第 1 版要点卡不一致）", confidence: "high" } } } });
-  stub.saveContractCard = async (code, f, checked) => { saved.push(f); return {}; };
+  stub.saveContractCard = async (code, f) => { saved.push(f); return {}; };
   const c = await render(<Intake code="BANK-A" step={2} />);
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const review = c.querySelector('[aria-label="需要核对的要点"]');
