@@ -155,3 +155,11 @@ vulnerabilities:
     paths: ["usr/share/grafana/bin/grafana"]
     statement: Grafana 内嵌 OpenFGA 仅 zanzana 开关打开时使用，平台不打开；Grafana 只绑定本机。等上游发版升级
     expired_at: 2027-01-15
+  # CVE-2026-116591（github.com/klauspost/compress zstd 解压拒绝服务，修复版 1.20.2，2026-12-11 新披露）：
+  # Grafana 只在自带的 mysql 数据源插件里带该依赖，平台不配置该数据源、插件不加载；
+  # MinIO（官方二进制，上游尚未发版）只在 docker 内部网络、不映射公网端口，只有后端凭密钥访问，平台不向它提交 zstd 压缩内容，
+  # 最坏影响是对象存储暂时不可用，不泄露数据。上游发版后升级镜像并删除此条。
+  - id: CVE-2026-116591
+    paths: ["usr/share/grafana/data/plugins-bundled/mysql/**", "usr/local/bin/minio"]
+    statement: 拒绝服务类；Grafana mysql 插件不加载，MinIO 只在内网且只有后端访问，影响限于暂时不可用；等上游发版升级
+    expired_at: 2027-01-15

@@ -73,6 +73,7 @@ def _sign_auths(c, code, kinds=("annex3", "annex1")):
 
 
 def test_three_steps_contract_card_and_gate1(lead, fake_store, agent):  # noqa: F811
+    agent["out"]["_low"] = ["acceptance"]                                # 六期 #1296：模型自报没把握
     code = _new(lead)
     st = lead.get(f"/api/projects/{code}/intake").json()
     assert st["intake"] and st["card"] is None
@@ -87,8 +88,9 @@ def test_three_steps_contract_card_and_gate1(lead, fake_store, agent):  # noqa: 
     card = lead.get(f"/api/projects/{code}/intake").json()["card"]
     assert card["status"] == "draft" and card["version"] == 1
     assert card["fields"]["scope"]["value"] == "安全运营现状评估\n运营体系设计"
-    assert card["fields"]["scope"]["source"] == "合同" and card["fields"]["scope"]["state"] == ""
-    assert card["fields"]["payments"] == {"value": "", "state": "unstated", "source": ""}
+    assert card["fields"]["scope"]["source"] == "合同" and card["fields"]["scope"]["state"] == "verified"
+    assert card["fields"]["acceptance"]["confidence"] == "low" and card["fields"]["acceptance"]["state"] == ""
+    assert card["fields"]["payments"] == {"value": "", "state": "unstated", "source": "", "confidence": ""}
     assert "unknown" not in card["fields"]
     # 第二步：没标状态的不能核对完成；资质边界用语不可接受
     put = lambda fields, checked=True: lead.put(f"/api/projects/{code}/intake/card",  # noqa: E731
@@ -321,3 +323,36 @@ def test_approve_early_start_rejects_non_lead_with_role_name(lead):
         assert e.value.status == 403 and "咨询业务负责人" in str(e.value.detail)
         assert db.scalar(select(AuditLog).where(AuditLog.action == "project.early_start.approve",
                                                 AuditLog.actor == name, AuditLog.result == "denied")) is not None
+
+
+def test_only_low_confidence_needs_review(lead, fake_store, agent):  # noqa: F811
+    """六期 #1296：抽取带置信度——模型自报没把握、或合同有条号却找不到出处的要点为低置信，只这些要人标状态；
+    其余有内容的自动“已核对”，核对完成时没标状态的高置信要点自动补齐。"""
+    agent["out"] = {**OUT, "deliverables": "差距分析报告", "_low": ["acceptance", "不存在的键"]}
+    text = "服务合同（虚拟）\n第一条 服务内容：安全运营现状评估、运营体系设计。\n第二条 服务期限：2027-01-05 至 2027-03-31。\n"
+    code = _new(lead)
+    assert _upload(lead, code, text=text).status_code == 202
+    _run_job()
+    f = lead.get(f"/api/projects/{code}/intake").json()["card"]["fields"]
+    assert f["scope"]["confidence"] == "high" and f["scope"]["state"] == "verified"
+    assert f["period"]["confidence"] == "high" and f["period"]["state"] == "verified"
+    assert f["acceptance"]["confidence"] == "low" and f["acceptance"]["state"] == ""        # 模型自报
+    assert f["deliverables"]["confidence"] == "low" and f["deliverables"]["state"] == ""    # 合同里找不到出处
+    assert f["payments"]["state"] == "unstated" and f["payments"]["confidence"] == ""
+    put = lambda fields: lead.put(f"/api/projects/{code}/intake/card",  # noqa: E731
+                                  json={"fields": fields, "checked": True})
+    r = put({k: {"value": v["value"], "state": ""} for k, v in f.items()})
+    assert r.status_code == 422
+    msg = r.json()["detail"]
+    assert "低置信" in msg and "验收标准" in msg and "交付件清单" in msg and "范围" not in msg
+    fields = {k: {"value": v["value"], "state": ""} for k, v in f.items()}
+    fields["acceptance"]["state"] = "clarify"
+    fields["goal"]["state"] = "verified"                                # 目标同样找不到出处，也要标
+    fields["deliverables"] = {"value": "差距分析报告、整改建议", "state": ""}     # 项目经理改过内容，算已看过
+    r = put(fields)
+    assert r.status_code == 200, r.text
+    out = r.json()["fields"]
+    assert r.json()["status"] == "checked"
+    assert out["scope"]["state"] == "verified" and out["payments"]["state"] == "unstated"
+    assert out["acceptance"]["state"] == "clarify" and out["deliverables"]["state"] == "verified"
+    assert out["scope"]["confidence"] == "high" and out["deliverables"]["confidence"] == ""

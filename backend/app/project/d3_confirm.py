@@ -13,7 +13,8 @@
   任一条命中整份拒收、不落库；文件不保存。
 - 逐条处理异议：evidence 补证（仍未闭环，补证后再选修改或认可）/ change 修改（写修改后的事实，过机密级检测，
   D3 已写的章标“需更新”）/ accept 认可（客户经说明后认可原事实）。全部闭环（认可、修改、客户认可）后本轮自动确认。
-- 关口：stages.phase2_exit_missing 调 missing()——新流程项目（intake）或开过确认轮次的项目，调研 → 分析要本清单全部闭环。
+- 关口：stages.analysis_exit_missing 调 missing()——新流程项目（intake）或开过确认轮次的项目，分析 → 设计（中期汇报 /
+  差距分析报告签署）之前要本清单全部闭环（#1243 从调研 → 分析后移；调研 → 分析只看资料回收完成）。
 审计只记轮次号、编号、计数和长度，不记事实、异议说明原文。
 """
 from __future__ import annotations
@@ -270,7 +271,7 @@ def state(db: Session, project: Project) -> dict:
 
 
 def missing(db: Session, project: Project) -> list[str]:
-    """调研 → 分析关口还差的事：没导出过（有事实时）、本轮有未回或未闭环的、上一轮确认后又出现的新事实。"""
+    """分析 → 设计关口还差的事（#1243 后移）：没导出过（有事实时）、本轮有未回或未闭环的、上一轮确认后又出现的新事实。"""
     rs = rounds(db, project)
     current = {f["key"][:32] for f in facts(db, project)}
     if not rs:

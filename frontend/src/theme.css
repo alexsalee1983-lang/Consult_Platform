@@ -473,6 +473,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .wrap { flex-wrap: wrap; }
 .mw0 { min-width: 0; }
 .f1 { flex: 1; }
+.jcc { justify-content: center; } .ais { align-items: stretch; } .tx-amber { color: var(--amber); } .tx-ok { color: var(--ok); }
 .pre { white-space: pre-wrap; }
 .g4 { gap: 4px; } .g6 { gap: 6px; } .g8 { gap: 8px; } .g10 { gap: 10px; } .g12 { gap: 12px; } .g14 { gap: 14px; }
 .mt6 { margin-top: 6px; } .mt8 { margin-top: 8px; } .mt10 { margin-top: 10px; } .mt12 { margin-top: 12px; } .mb8 { margin-bottom: 8px; } .mb12 { margin-bottom: 12px; } .ml6 { margin-left: 6px; }
@@ -480,6 +481,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .w100 { width: 100%; } .prew { white-space: pre-wrap; margin: 0; }
 .fs1 { font-size: var(--fs-1); } .fs2 { font-size: var(--fs-2); } .fs3 { font-size: var(--fs-3); }
 .fs4 { font-size: var(--fs-4); } .fs5 { font-size: var(--fs-5); } .fs6 { font-size: var(--fs-6); }
+.mbar { display: flex; height: 6px; } .lh19 { line-height: 1.9; }   /* issue 1231：会议进度条、主持提示行距 */
 .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot-sq { display: inline-block; width: 10px; height: 10px; border-radius: var(--r-1); flex: none; }   /* 六期 B48①：本章知识格子小方块 */
 .toc-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; }   /* 六期 B48①：目录每章知识小点 */

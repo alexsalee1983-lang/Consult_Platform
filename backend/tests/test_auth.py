@@ -36,7 +36,6 @@ PROTECTED = [
     ("GET", "/api/indicators"),
     ("GET", "/api/indicators/quarter"),
     ("POST", "/api/indicators/quarter/archive"),
-    ("GET", "/api/projects/BANK-A/automation"),
     ("GET", "/api/quality-incidents"),
     ("GET", "/api/kb/poison"),
     ("GET", "/api/kb/poison/1"),
@@ -199,7 +198,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/pages/1"),
     ("GET", "/api/projects/BANK-A/components/findings"),
     ("POST", "/api/projects/BANK-A/components/findings/F-01"),
-    ("GET", "/api/projects/BANK-A/control-refs/C1"),
+    ("GET", "/api/projects/BANK-A/knowledge-updates"),
     ("GET", "/api/projects/BANK-A/kb-line"),
     ("GET", "/api/projects/BANK-A/kb-precheck"),
     ("POST", "/api/projects/BANK-A/kb-precheck/fill"),
@@ -265,7 +264,6 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/gap-judgement/reasons"),   # #818 Agent 补理由
     ("GET", "/api/projects/BANK-A/deliverables/D4/export"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/export?format=pptx"),
-    ("GET", "/api/projects/BANK-A/stages"),
     ("GET", "/api/projects/BANK-A/stages/分析/pack"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/reviews"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/reviews"),
@@ -302,6 +300,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/meetings/1"),
     ("POST", "/api/projects/BANK-A/meetings/1/items/1"),
     ("POST", "/api/projects/BANK-A/meetings/1/corrections"),     # 六期 A167 已开的会追加更正
+    ("POST", "/api/projects/BANK-A/meetings/1/notes"),           # issue 1231 会上记录
     ("POST", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/minutes"),
     ("GET", "/api/projects/BANK-A/meetings/1/preview"),
@@ -320,7 +319,6 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/d4/midterm-return/confirm"),
     ("GET", "/api/projects/BANK-A/plan/workpage"),              # 六期 A115 目标方案与实施路线图
     ("GET", "/api/projects/BANK-A/plan/sections/D5/1/writable"),
-    ("GET", "/api/projects/BANK-A/plan/roadmap"),
     ("GET", "/api/projects/BANK-A/plan/export.docx"),
     ("GET", "/api/projects/BANK-A/plan/review.pptx"),
     ("GET", "/api/projects/BANK-A/plan/review-return"),         # 六期 A117 方案评审回流
@@ -332,6 +330,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/closing-report"),             # 六期 A118 D8 结项汇报
     ("POST", "/api/projects/BANK-A/closing-report/draft"),
     ("POST", "/api/projects/BANK-A/closing-report/write"),
+    ("POST", "/api/projects/BANK-A/slides-qa/draft"),             # 六期 #1231 汇报材料预判问答
     ("GET", "/api/projects/BANK-A/kickoff-pack"),               # 六期 A102 启动包会前版
     ("GET", "/api/projects/BANK-A/kickoff-pack/export"),
     ("GET", "/api/projects/BANK-A/kickoff-pack/confirm_sheet"),
@@ -339,7 +338,6 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/pm/weekly-report"),
     ("GET", "/api/projects/BANK-A/health"),                      # 六期 #1149 D13 项目卡五灯
     ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
-    ("GET", "/api/projects/BANK-A/meeting-events"),
     ("GET", "/api/projects/BANK-A/decisions"),
     ("GET", "/api/projects/BANK-A/revision-instructions"),
     ("GET", "/api/projects/BANK-A/profile"),                   # 五期 A56 项目画像
@@ -384,6 +382,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/retro/submit"),
     ("POST", "/api/projects/BANK-A/retro/skip"),
     ("POST", "/api/projects/BANK-A/closeout/acceptance"),
+    ("POST", "/api/projects/BANK-A/closeout/revisit"),
     ("GET", "/api/projects/BANK-A/acceptance-check"),          # 六期 A119
     ("GET", "/api/projects/BANK-A/acceptance-check/export"),
     ("GET", "/api/projects/BANK-A/disposal"),                  # 六期 A120
@@ -483,6 +482,7 @@ PROTECTED = [
     ("GET", "/api/kb/gaps/board"),             # 六期 A138 缺口与补齐
     ("POST", "/api/kb/health/link-pool/cards/1"),
     ("POST", "/api/kb/health/link-pool/items/1"),   # #911
+    ("POST", "/api/kb/health/link-pool/checks/SOC.X.p1"),   # #1238：知识管理员核对本体变更
     ("GET", "/api/kb/signoff"),                # #857 槽位认可、统一域复核
     ("POST", "/api/kb/signoff/cards/1"),
     ("POST", "/api/kb/signoff/domains"),

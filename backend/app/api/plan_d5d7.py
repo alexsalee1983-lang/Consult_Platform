@@ -2,7 +2,7 @@
 
 GET /api/projects/{code}/plan/workpage                       D5 + D7 一个工作页：章节知识可写点、只放待你处理、路线图概要
 GET /api/projects/{code}/plan/sections/{dcode}/{seq}/writable 起草前再取一次该章可写状态（现算；勉强只出骨架）
-GET /api/projects/{code}/plan/roadmap                        路线图出图数据（短 / 中 / 长期甘特、四要素校验、追溯 D4 发现）
+（#1204 下线 GET plan/roadmap：路线图出图数据已随 GET plan 工作页的 roadmap 字段给出）
 GET /api/projects/{code}/plan/export.docx                    D5 + D7 合成一份 Word
 GET /api/projects/{code}/plan/review.pptx                    评审 PPT（复用中期汇报抽页版式）
 ⑰ 方案评审回流（六期 A117，借 A103 会议表 kind review；规则见 app/project/plan_review.py）：
@@ -57,10 +57,6 @@ def writable(code: str, dcode: str, seq: int, db: Session = Depends(get_db),
     except svc.PlanError as e:
         _raise(e)
 
-
-@router.get("/{code}/plan/roadmap")
-def roadmap(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    return svc.roadmap(db, project_for_member(db, code, user))
 
 
 @router.get("/{code}/plan/export.docx")

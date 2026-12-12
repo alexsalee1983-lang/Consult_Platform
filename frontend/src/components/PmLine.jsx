@@ -1,5 +1,5 @@
-// 六期 A122 项目管理横线（页头“项目管理”进入）：关口预测时间线、周报（审一下一键导出）、问题与风险、变更单候选、催收。
-// 人只做两件事：审周报、批变更单（在需求页）；其余由平台按节点状态与会议回流现算（docs/项目交付整体框架.md 第二节横线）。
+// 六期 A122 项目管理横线（页头“项目管理”进入）：关口预测时间线、周报（无例外自动定稿一键导出，有例外先看，#1240）、问题与风险、变更单候选、催收。
+// 人只做两件事：看周报例外、批变更单（在需求页）；其余由平台按节点状态与会议回流现算（docs/项目交付整体框架.md 第二节横线）。
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
@@ -67,7 +67,7 @@ function Weekly({ code }) {
       <div className="sub">{draft.note}</div>
       <ClientFileBench code={code} kind="weekly" title="周报" base={text} onAdopt={setText}
         onEdit={() => document.querySelector("textarea[aria-label='周报正文']")?.focus()}
-        exportLabel="审好了，导出（自动登记）" onExport={() => api.pmWeeklyExport(code, text)}>
+        exportLabel={draft.auto_final ? "已自动定稿，直接导出（自动登记）" : `看过例外（${draft.exceptions ?? 0} 项），导出（自动登记）`} onExport={() => api.pmWeeklyExport(code, text)}>
         <button className="btn sm" type="button" onClick={() => setText(draft.text)}>恢复平台草稿</button>
       </ClientFileBench>
     </div>
@@ -128,7 +128,7 @@ export default function PmLine({ code, part = "all" }) {
       <div className="kpis">
         {showPlan && <Kpi label="预计结束" value={fin.predicted || "未排期"} tone={late ? "amber" : "cyan"} />}
         {showChange && <Kpi label="问题 / 风险" value={`${summary.issues} / ${summary.risks}`} tone={summary.risks ? "crim" : undefined} />}
-        {showChange && <Kpi label="变更单候选" value={summary.change_candidates} tone={summary.change_candidates ? "vio" : undefined} />}
+        {part === "all" && <Kpi label="变更单候选" value={summary.change_candidates} tone={summary.change_candidates ? "vio" : undefined} />}
         {showPlan && <Kpi label="催收（逾期）" value={`${summary.chase_total}（${summary.chase_overdue}）`} tone={summary.chase_overdue ? "crim" : undefined} />}
       </div>
       {showPlan && (
@@ -139,17 +139,17 @@ export default function PmLine({ code, part = "all" }) {
       )}
       {part === "all" && (
         <div className="grid-main">
-          <Panel title="周报草稿（按节点状态生成，审一下导出发出）"><Weekly code={code} /></Panel>
+          <Panel title="周报（按节点状态生成，无例外自动定稿）"><Weekly code={code} /></Panel>
           <div className="desk">{chasePanel}{issuePanel}{changePanel}</div>
         </div>
       )}
       {part === "plan" && (
         <div className="grid-main">
-          <Panel title="周报草稿（按节点状态生成，审一下导出发出）"><Weekly code={code} /></Panel>
+          <Panel title="周报（按节点状态生成，无例外自动定稿）"><Weekly code={code} /></Panel>
           <div className="desk">{chasePanel}</div>
         </div>
       )}
-      {part === "change" && <div className="grid-main">{changePanel}{issuePanel}</div>}
+      {part === "change" && issuePanel}
     </div>
   );
 }

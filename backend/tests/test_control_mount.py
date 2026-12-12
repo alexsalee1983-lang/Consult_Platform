@@ -8,7 +8,8 @@ from app.kb import basis_change
 from app.kb import review as rv
 from app.kb.items import ItemMeta, VersionContent
 from app.main import app
-from app.models import KbItem, User
+from app.models import KbItem, Project, User
+from app.project import kb_impact
 
 from .conftest import create_user, logged_in_client
 from .test_deliverables import _base, _new_project
@@ -51,12 +52,13 @@ def test_section_mounts_controls_reverse_lookup_and_basis_change_locates_section
         c.put(f"{_base(code)}/sections/2", json={"body": "差距待定。[推断]"})
 
         # 1. 挂载：顾问没填，章节自动带出引用条目的控制项
-        refs = f"/api/projects/{code}/control-refs/{control}"
-        rows = c.get(refs).json()
-        assert [(r["deliverable"], r["section"]) for r in rows] == [("D4", 1)]
-        assert c.get(f"/api/projects/{code}/control-refs/B67-NONE").json() == []
-        # 2. 反查只给项目成员
-        assert other.get(refs).status_code == 404
+        with SessionLocal() as db:                           # #1204：反查路由已下线，界面走 knowledge-updates 定位到章
+            p = db.scalar(select(Project).where(Project.code == code))
+            rows = kb_impact.control_sections(db, p, control)
+            assert [(r["deliverable"], r["section"]) for r in rows] == [("D4", 1)]
+            assert kb_impact.control_sections(db, p, "B67-NONE") == []
+        assert c.get(f"/api/projects/{code}/control-refs/{control}").status_code == 404
+        assert other.get(f"/api/projects/{code}/knowledge-updates").status_code == 404   # 2. 只给项目成员
 
         assert _updates(code) == []
         # 3. 依据换版（B26/B5 发布新状态）：挂同一控制项的在办章节进“需更新”

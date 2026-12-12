@@ -1,11 +1,12 @@
 """六期 A122：项目管理横线（页头进入；docs/项目交付整体框架.md v0.3 第二节“横线”、第十节第 7、8、28 行）。
 
-人只做两件事：审周报（一键导出发出）、批变更单；其余由程序按已有数据现算，不落库、不加表（Ponytail：利旧 A27、A73、A103）。
+人只做两件事：周报有例外时看一下（无例外自动定稿，一键导出发出；#1240）、批变更单；其余由程序按已有数据现算，不落库、不加表（Ponytail：利旧 A27、A73、A103）。
 1. 主计划与关口预测（plan）：里程碑取 stages.plan_source（D1 正文，没有退回已核对要点卡）；再叠加启动会回流（A103）
    写给“主计划”的刷新事件——开工日与周期改了按新开工日重排，里程碑改了按新里程碑，客户不可用时段（封网、年终决算等）
    落在某里程碑之前的整段顺延；当前阶段过了计划结束日还没走出的，预计日改为今天 + 7 天，后续里程碑一并顺延。
    A100 主计划上线后只换 _rows 的来源，预测规则不变。
-2. 周报（weekly_report）：A27 本周简报 + 节点状态 + 关口预测 + 问题与风险 + 催收 + 变更单，现生成草稿；人审改过后
+2. 周报（weekly_report）：A27 本周简报 + 节点状态 + 关口预测 + 问题与风险 + 催收 + 变更单，现生成草稿；
+   例外 = 问题与风险条数 + 逾期催收数，为 0 即自动定稿、不必审（总成人工收窄，#1240），有例外提示先看再导出；
    POST 导出 Word（export_weekly），发送只出导出件、不造发送包；改过的正文先过机密级检测，审计只记长度和摘要哈希。
 3. 问题与风险（issues）：回流待定项（A103 issues 事件）+ 关口预测落后 + 授权书承诺签回逾期。
 4. 变更单候选（change_candidates）：A73 变更单里 draft 的即候选（回流 F 类合同外需求已由 A103 自动落成），
@@ -286,8 +287,11 @@ def weekly_report(db: Session, p: Project, now: datetime | None = None) -> dict:
     ]
     title = f"{p.code} 项目周报（{brief['week_start'][5:]}～{today.isoformat()[5:]}）"
     text = "\n".join([title, *(f"\n{s['heading']}\n" + "\n".join(f"- {ln}" for ln in s["lines"]) for s in sections)])
+    exceptions = len(iss["items"]) + sum(1 for x in ch["items"] if x["overdue"])
+    note = ("无例外，已自动定稿，可直接导出 Word 发出" if not exceptions
+            else f"有 {exceptions} 项例外（问题与风险、逾期催收），看一下再导出 Word 发出") + "；平台不代发"
     return {"title": title, "sections": sections, "text": text, "week_start": brief["week_start"],
-            "note": "草稿由平台按节点状态生成；人审改过后导出 Word 发出，平台不代发"}
+            "exceptions": exceptions, "auto_final": not exceptions, "note": note}
 
 
 def export_weekly(db: Session, user: User, p: Project, text: str | None = None) -> tuple[bytes, str]:
