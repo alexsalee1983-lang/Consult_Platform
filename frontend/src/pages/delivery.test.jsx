@@ -60,7 +60,7 @@ test("交付管理一页四页签，页签在面包屑下；按路径定当前�
   expect([...tabs.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.textContent])).toEqual([
     ["/project/BANK-A/docs", "交付件"], ["/project/BANK-A/plan", "计划与人日"], ["/project/BANK-A/change", "变更"], ["/project/BANK-A/exc", "异常处理"]]);
   expect(tabs.querySelector("a.on").textContent).toBe("计划与人日");
-  expect(c.querySelector("[aria-label='关口预测时间线']")).toBeTruthy();
+  expect(c.querySelector("svg[aria-label='甘特图']")).toBeTruthy();
   expect(c.textContent).not.toContain("加一次培训");     // 变更单在“变更”页签
   expect(c.textContent).not.toMatch(BANNED);
 });
@@ -401,14 +401,25 @@ test("issue 1229 资料台账取数失败给重试", async () => {
   expect(n).toBe(2);
 });
 
-test("issue 1229 计划与人日：调整计划在页签上方，三页签（主计划与周报 / 人日 / 客户侧安排），默认主计划", async () => {
+test("issue 1333 计划与人日（负责人 12-12 拍板 C）：调整计划在页签上方，两页签（主计划与周报 / 客户侧安排），主体是 W1～Wn 甘特 + 关口预测 / 问题与风险 / 工时", async () => {
   base();
   stub.planVersions = async () => ({ current: 2, adjust_days: 0, items: [{ version: 2, summary: "现场访谈延长 3 天", end_shift_days: 0, needs_client: false, change_order: null }] });
-  const c = await MANAGE("/project/BANK-A/plan");
+  stub.mandays = async () => ({ deviation: null });
+  const c = await MANAGE("/project/BANK-A/plan?pn=md");          // 旧的人日页签链接落到甘特
   const tabs = c.querySelector('nav[aria-label="计划与人日页签"]');
-  expect([...tabs.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["主计划与周报", "人日", "客户侧安排"]);
+  expect([...tabs.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["主计划与周报", "客户侧安排"]);
   expect(c.querySelector('[aria-label="调整计划"]').textContent).toContain("计划 v2");
-  expect(c.querySelector("[aria-label='关口预测时间线']")).toBeTruthy();
+  const g = c.querySelector('svg[aria-label="甘特图"]');
+  expect([...g.querySelectorAll("text")].map((t) => t.textContent).slice(0, 5)).toEqual(["节点", "W1", "W2", "W3", "W4"]);
+  expect(g.querySelector('rect[data-stage="启动"]').getAttribute("fill")).toBe("var(--crim)");   // 落后标红
+  const fc = c.querySelector('[aria-label="关口预测"]');
+  expect(fc.textContent).toContain("启动：预计 2027-02-03");
+  expect(fc.textContent).toContain("顺延 17 天");
+  expect(c.querySelector('[aria-label="问题与风险"]').textContent).toContain("出境自评估报告未回收");
+  expect(c.querySelector('[aria-label="工时"]').textContent).toContain("不统计");
+  expect(c.querySelector('[aria-label="人日"]')).toBeNull();                 // 不展示工时明细表
+  expect(c.querySelector('input[aria-label="本周人日"]')).toBeNull();
+  expect(c.querySelector('[aria-label="人日偏差"]')).toBeNull();             // 偏差在 0.5 天内不出现
 });
 
 test("issue 1229 调整计划弹框：保存版本 +1，超合同工期回显已登记变更", async () => {
@@ -431,26 +442,6 @@ test("issue 1229 调整计划弹框：保存版本 +1，超合同工期回显已
   expect(sent[0].summary).toBe("推迟中期汇报会（虚拟）");
   expect(c.textContent).toContain("已保存 v2");
   expect(c.textContent).toContain("BG-03");
-});
-
-test("issue 1229 人日页签：合同 / 已用 / 预计完工、累积图、本人行可确认", async () => {
-  base();
-  stub.mandays = async () => ({ week: "2027-01-04", contract_days: 96, used_days: 46, forecast_days: 102, conclusion: "已用 46 人日（合同 96）",
-    note: "估算只看平台内的编辑记录，不装监控；以本人确认数为准",
-    series: [{ week: "2026-12-28", cum: 40 }, { week: "2027-01-04", cum: 46 }],
-    rows: [{ username: "u1", estimated: 4, basis: "平台内有编辑记录 4 天", confirmed: null, status: "pending", status_name: "待本人确认" },
-      { username: "u2", estimated: 3, basis: "平台内有编辑记录 3 天", confirmed: 3, status: "confirmed", status_name: "本人已确认" }] });
-  const saved = [];
-  stub.saveManday = async (...a) => { saved.push(a); return {}; };
-  const c = await MANAGE("/project/BANK-A/plan?pn=md");
-  const md = c.querySelector('[aria-label="人日"]');
-  expect(md.textContent).toContain("96 人日");
-  expect(md.textContent).toContain("102 人日");
-  expect(md.querySelector('svg[aria-label="人日累积图"] polyline')).toBeTruthy();
-  expect(md.querySelectorAll('input[aria-label="本周人日"]').length).toBe(1);   // 只能确认自己的
-  await act(async () => [...md.querySelectorAll("button")].find((b) => b.textContent === "确认").click());
-  expect(saved[0]).toEqual(["BANK-A", "2027-01-04", 4]);
-  expect(c.textContent).not.toMatch(BANNED);
 });
 
 test("issue 1229 客户侧安排：按角色 × 周，超负荷标出", async () => {
@@ -492,13 +483,11 @@ test("issue 1229 异常处理：D4 迟签分级、生成提醒文本、登记拒
   expect(sent[0]).toEqual(["D4", { refused: true, route: "scope", reason: "增加两家子公司（虚拟）" }]);
 });
 
-test("issue 1298 人日偏差超过 0.5 天在人日页签标出", async () => {
+test("issue 1333 人日偏差超过 0.5 天只在“问题与风险”冒一行提醒", async () => {
   base();
-  stub.mandays = async () => ({ week: "2027-01-04", contract_days: 96, used_days: 46, forecast_days: 102, conclusion: "已用 46 人日（合同 96）",
-    note: "估算只看平台内的编辑记录", series: [], rows: [],
-    deviation: { over: true, text: "截至 2027-01-04：实际 46 人日，计划 40 人日，超出计划 6 天" } });
-  const c = await MANAGE("/project/BANK-A/plan?pn=md");
-  const dv = c.querySelector('[aria-label="人日偏差"]');
+  stub.mandays = async () => ({ deviation: { over: true, text: "截至 2027-01-04：实际 46 人日，计划 40 人日，超出计划 6 天" } });
+  const c = await MANAGE("/project/BANK-A/plan");
+  const dv = c.querySelector('[aria-label="问题与风险"] [aria-label="人日偏差"]');
   expect(dv.textContent).toContain("超出计划 6 天");
-  expect(dv.className).toBe("c-a");
+  expect(c.querySelector('svg[aria-label="人日累积图"]')).toBeNull();
 });

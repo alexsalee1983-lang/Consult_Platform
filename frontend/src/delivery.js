@@ -79,16 +79,9 @@ export function currentExc(chase, health) {
 }
 
 // issue 1229 计划与人日（54-v4 P.plan）：页内三页签；人日累积图的点（周序号 → 累计人日）
-export const PLAN_TABS = [["gantt", "主计划与周报"], ["md", "人日"], ["cust", "客户侧安排"]];
+// issue 1333（负责人 12-12 拍板 C）：人日页签下线——工时不统计、不展示，偏差只在甘特页“问题与风险”提醒
+export const PLAN_TABS = [["gantt", "主计划与周报"], ["cust", "客户侧安排"]];
 export const planTab = (t) => (PLAN_TABS.some(([k]) => k === t) ? t : "gantt");
-export function mandayPoints(series = [], contract = 0, w = 600, h = 160, pad = 24) {
-  const top = Math.max(contract, ...series.map((x) => Number(x.cum) || 0), 1);
-  const n = Math.max(series.length - 1, 1);
-  const y = (v) => Math.round(h - pad - (v / top) * (h - 2 * pad));
-  const x = (i) => Math.round(pad + (i / n) * (w - 2 * pad));
-  return { line: series.map((p, i) => `${x(i)},${y(Number(p.cum) || 0)}`).join(" "), contractY: y(contract), x, y };
-}
-
 // issue 1229 交付件总表（54-v4 P.docs）：状态四种——起草中、内部评审、客户确认中、定稿（另有“未开始”）。
 // 需客户确认的交付件签署后、客户确认凭证未登记前算“客户确认中”；客户版取已登记的客户确认（份数与最近日期）。
 export const DOC_TABS = [["list", "交付件总表"], ["ledger", "资料台账"]];

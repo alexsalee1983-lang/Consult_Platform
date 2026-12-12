@@ -1,13 +1,8 @@
-// issue 1229 ③（54-v4 P.plan / MANDAY / CUST / M6.sched）：交付管理 › 计划与人日的“人日”“客户侧安排”页签与“调整计划”弹框。
-// 人日只看平台内编辑记录估算，以本人确认数为准；调整计划由项目经理保存（版本 +1），超合同工期自动登记变更（迁移 0095）。
+// issue 1229 ③（54-v4 P.plan / CUST / M6.sched）：交付管理 › 计划与人日的“客户侧安排”页签与“调整计划”弹框。
+// issue 1333：“人日”页签下线（工时不统计、不展示）；调整计划由项目经理保存（版本 +1），超合同工期自动登记变更（迁移 0095）。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { useAuth } from "../auth.jsx";
-import { mandayPoints } from "../delivery.js";
 import { Loading, LoadFail } from "./common.jsx";
-import RelLink from "./RelLink.jsx";
-
-const W = 600, H = 160;
 
 function useLoad(fn) {
   const [d, setD] = useState(null);
@@ -18,64 +13,6 @@ function useLoad(fn) {
   }, [fn]);
   useEffect(load, [load]);
   return { d, failed, load };
-}
-
-export function Mandays({ code }) {
-  const { user } = useAuth();
-  const fn = useCallback(() => api.mandays(code), [code]);
-  const { d, failed, load } = useLoad(fn);
-  const [val, setVal] = useState("");
-  const [msg, setMsg] = useState("");
-  if (failed) return <LoadFail what="人日" onRetry={load} />;
-  if (!d) return <Loading />;
-  const pts = mandayPoints(d.series, Number(d.contract_days), W, H);
-  const save = (days) => api.saveManday(code, d.week, Number(days)).then(() => { setMsg("已确认"); load(); }, (e) => setMsg(e?.message || "没有保存"));
-  return (
-    <div className="desk" aria-label="人日">
-      <div className="kpis">
-        <div className="pnl pad"><span className="cap">合同</span><span className="kpi-v">{d.contract_days} 人日</span></div>
-        <div className="pnl pad"><span className="cap">已用（已确认）</span><span className="kpi-v">{d.used_days} 人日</span></div>
-        <div className="pnl pad"><span className="cap">预计完工</span><span className="kpi-v">{d.forecast_days} 人日</span></div>
-      </div>
-      <section className="pnl pad" aria-label="人日累积">
-        <div className="row"><b>人日累积（已确认 / 合同）</b></div>
-        {d.series.length ? (
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="人日累积图">
-            <line x1={24} x2={W - 24} y1={pts.contractY} y2={pts.contractY} stroke="var(--tx3)" strokeDasharray="4 4" />
-            <text x={W - 24} y={pts.contractY - 4} textAnchor="end" fill="var(--tx3)" fontSize="11">合同 {d.contract_days}</text>
-            <polyline points={pts.line} fill="none" stroke="var(--cyan)" strokeWidth="2" />
-            {d.series.map((p, i) => <circle key={p.week} cx={pts.x(i)} cy={pts.y(Number(p.cum))} r={3} fill="var(--cyan)" />)}
-          </svg>
-        ) : <div className="sub">还没有确认过的人日，确认后这里画累积线。</div>}
-        <div className="sub">{d.conclusion}</div>
-        {d.deviation && (   // issue 1298：实际与计划人日差超过 0.5 天，项目经理“我的任务”另有提醒卡
-          <div className={d.deviation.over ? "c-a" : "sub"} aria-label="人日偏差">{d.deviation.text}</div>
-        )}
-      </section>
-      <section className="pnl pad" aria-label="本周人日">
-        <div className="row"><b>本周（{d.week} 起）人日：平台估算，本人确认</b></div>
-        <div className="tbl-wrap">
-          <table className="tbl">
-            <thead><tr><th>人员</th><th>估算</th><th>估算依据（只用平台内记录）</th><th>确认</th><th>状态</th></tr></thead>
-            <tbody>{d.rows.map((r) => (
-              <tr key={r.username}>
-                <td>{r.username}</td><td>{r.estimated}</td><td>{r.basis}</td>
-                <td>{r.username === user?.username ? (
-                  <span className="row g6">
-                    <input className="in" type="number" min="0" max="7" step="0.5" aria-label="本周人日" value={val}
-                      placeholder={String(r.confirmed ?? r.estimated)} onChange={(e) => setVal(e.target.value)} />
-                    <button className="btn sm" onClick={() => save(val === "" ? (r.confirmed ?? r.estimated) : val)}>确认</button>
-                  </span>) : (r.confirmed ?? "—")}</td>
-                <td><span className={`chip ${r.status === "confirmed" ? "c-g" : r.status === "pending" ? "c-a" : "c-n"}`}>{r.status_name}</span></td>
-              </tr>))}
-            </tbody>
-          </table></div>
-        {msg && <div className="sub">{msg}</div>}
-        <div className="sub">{d.note}。实际人日流向驾驶舱“商务与资源”、复盘的估算偏差。</div>
-        <div className="row g6"><RelLink to={`/project/${encodeURIComponent(code)}/change`}>超出部分记为变更</RelLink></div>
-      </section>
-    </div>
-  );
 }
 
 export function ClientSide({ code }) {
