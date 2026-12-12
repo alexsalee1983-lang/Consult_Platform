@@ -502,6 +502,8 @@ export const api = {
   deletions: (status = "open") => request(`/api/deletions?status=${encodeURIComponent(status)}`),
   portfolio: () => request("/api/portfolio"),
   teamLoad: () => request("/api/portfolio/team-load"),   // 六期 #1152 D36
+  practice: () => request("/api/practice"),   // 六期 #1251 练习项目
+  resetPractice: () => request("/api/practice/reset", { method: "POST", body: "{}" }),
   indicators: (days) => request(`/api/indicators?days=${days}`),
   quarterReview: () => request("/api/indicators/quarter"),   // 六期 A175
   archiveQuarter: () => request("/api/indicators/quarter/archive", { method: "POST", body: "{}" }),

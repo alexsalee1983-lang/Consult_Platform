@@ -48,6 +48,9 @@ export function Mandays({ code }) {
           </svg>
         ) : <div className="sub">还没有确认过的人日，确认后这里画累积线。</div>}
         <div className="sub">{d.conclusion}</div>
+        {d.deviation && (   // issue 1298：实际与计划人日差超过 0.5 天，项目经理“我的任务”另有提醒卡
+          <div className={d.deviation.over ? "c-a" : "sub"} aria-label="人日偏差">{d.deviation.text}</div>
+        )}
       </section>
       <section className="pnl pad" aria-label="本周人日">
         <div className="row"><b>本周（{d.week} 起）人日：平台估算，本人确认</b></div>

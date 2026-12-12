@@ -132,7 +132,9 @@ def acceptance(db: Session, start: datetime, end: datetime, codes: list[str] | N
     """F2 看板的三条验收指标（只给数字，不给项目代号）。"""
     from .indicators_v4 import _product_of
 
-    window = _rows(db, start, end, codes)
+    from ..project.practice import is_practice
+
+    window = [r for r in _rows(db, start, end, codes) if not is_practice(r.project_code)]   # 练习项目不计
     active = {r.project_code for r in window if r.project_code}
     soc = [p.code for p in db.scalars(select(Project).where(Project.code.in_(active))) if _product_of(db, p) in LIFETIME_PRODUCTS]
     life = Counter(r.project_code for r in _rows(db, None, end, soc) if is_manual(r)) if soc else Counter()

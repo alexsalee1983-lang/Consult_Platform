@@ -43,6 +43,11 @@
     PR_RECHECK_ONLY 默认 1：PR 上最近一次测试结论之后有“复核说明”时只测点名项（冒烟、迁移头、数据保护照跑不可裁；
                     PR 命令块只跑点名的；点名项无人工/真实模型项则不起会话）。设 0 恢复全量
     RUNNER_GH       gh 命令（默认 gh）。WSL 上 PATH 先命中 Windows 版 gh.exe 会在 WSL 路径下失败，设成 /usr/local/bin/gh
+    RUNNER_GH_TIMEOUT 单次 gh 调用最长秒数，默认 120；超时或被信号杀掉（rc<0）按失败算（#1294）
+    RUNNER_GH_RETRIES gh 失败后再试几次，默认 2（间隔 RUNNER_GH_BACKOFF 秒递增，默认 5）；仍失败则该单记
+                    “环境问题未测”、释放环境、只通知一次，不自动重派（#1294）
+    RUNNER_STALL_MIN 卡死判定分钟数，默认 45：本单日志目录里所有文件超过这么久没有任何增长视为卡死，
+                    整组停掉、释放环境、PR 评论并通知“环境问题未测”（#1294：gh 挂起 3 天占住槽位）
     NOTIFY_CMD      发群通知的命令，消息作为最后一个参数追加；须“直接发群消息”而不是回复某条消息
 """
 from __future__ import annotations
@@ -87,6 +92,10 @@ TOOL_OUTPUT_MAX = int(os.environ.get("RUNNER_TOOL_OUTPUT_MAX", "4000"))
 RUNNER_AGENT_TMPL = os.environ.get("RUNNER_AGENT_CMD") or (
     "claude -p {prompt} --model {model} --dangerously-skip-permissions --output-format stream-json --verbose")
 GH = os.environ.get("RUNNER_GH", "gh")
+GH_TIMEOUT = int(os.environ.get("RUNNER_GH_TIMEOUT", "120"))
+GH_RETRIES = int(os.environ.get("RUNNER_GH_RETRIES", "2"))
+GH_BACKOFF = float(os.environ.get("RUNNER_GH_BACKOFF", "5"))
+STALL_MIN = int(os.environ.get("RUNNER_STALL_MIN", "45"))
 
 PROMPT = """你是测试机上的测试助手，这是一次性会话：只测 PR #{pr}，测完即结束。
 环境 {env}：目录 {dir}，网页端口 {web}。日志目录 {logdir}。
@@ -470,14 +479,29 @@ def salvage(pr: int, summary: Path, before: str) -> bool:
 
 
 def sh(args: list[str], cwd: str | None = None, check: bool = True, stdin: str | None = None) -> str:
-    if args and args[0] == "gh":
+    """gh 调用带超时和有限重试（#1294：gh 挂起 / 被 SIGTERM 后调度进程不退、槽位不释放）。"""
+    is_gh = bool(args) and args[0] == "gh"
+    if is_gh:
         args = [GH, *args[1:]]
-    r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", input=stdin)
-    if r.returncode != 0:
-        log(f"命令失败 rc={r.returncode}：{' '.join(args)[:200]}｜{(r.stderr or r.stdout).strip()[:300]}")
-        if check:
-            raise RuntimeError(f"{' '.join(args)}: rc={r.returncode} {(r.stderr or r.stdout).strip()[:300]}")
-    return r.stdout
+    tries = 1 + max(GH_RETRIES, 0) if is_gh else 1
+    rc, out, err = 0, "", ""
+    for i in range(tries):
+        try:
+            r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", input=stdin,
+                               timeout=GH_TIMEOUT if is_gh else None)
+            rc, out, err = r.returncode, r.stdout, (r.stderr or r.stdout or "").strip()[:300]
+        except subprocess.TimeoutExpired:
+            rc, out, err = -15, "", f"超时 {GH_TIMEOUT} 秒"
+        except OSError as e:
+            rc, out, err = 127, "", str(e)[:300]
+        if rc == 0:
+            return out
+        log(f"命令失败 rc={rc}（第 {i + 1}/{tries} 次）：{' '.join(args)[:200]}｜{err}")
+        if i + 1 < tries:
+            time.sleep(GH_BACKOFF * (i + 1))
+    if check:
+        raise RuntimeError(f"{' '.join(args)[:200]}: rc={rc} {err}")
+    return out
 
 
 def comment_file(pr: int, path: Path, check: bool = True) -> None:
@@ -496,7 +520,10 @@ def notify(msg: str) -> None:
     log("通知：" + msg)
     cmd = os.environ.get("NOTIFY_CMD")
     if cmd:
-        subprocess.run([*shlex.split(cmd), msg], capture_output=True)
+        try:
+            subprocess.run([*shlex.split(cmd), msg], capture_output=True, timeout=GH_TIMEOUT)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            log(f"通知发送失败：{e}")
 
 
 def load() -> dict:
@@ -528,69 +555,138 @@ def alive(pid: int) -> bool:
         return False
 
 
+def is_job(pid: int, pr: int) -> bool:
+    """pid 仍是本单的 --run-one 进程（防 pid 被复用后别的进程一直占着槽位）；读不到 /proc 时按是。"""
+    try:
+        raw = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return True
+    args = raw.decode("utf-8", "replace").split("\0")
+    return "--run-one" in args and str(pr) in args
+
+
+def last_activity(job: dict) -> float:
+    """本单日志目录（session.log、run.log、各项日志、会话输出）里最新的修改时间，不早于派单时间。"""
+    newest = float(job.get("start", 0))
+    try:
+        for f in Path(job["log"]).parent.rglob("*"):
+            try:
+                newest = max(newest, f.stat().st_mtime)
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return newest
+
+
+def kill_job(job: dict) -> None:
+    """先 SIGTERM 整组，10 秒不退再 SIGKILL（被挂起的 gh 子进程一并停掉）。"""
+    pid = job["pid"]
+    for sig in (signal.SIGTERM, getattr(signal, "SIGKILL", signal.SIGTERM)):
+        try:
+            if job.get("setsid", True) and hasattr(os, "killpg"):
+                os.killpg(pid, sig)
+            else:
+                os.kill(pid, sig)
+        except OSError:
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                return
+        for _ in range(20):
+            if not alive(pid):
+                return
+            time.sleep(0.5)
+
+
 def pr_labels(pr: int) -> list[str]:
     out = sh(["gh", "pr", "view", str(pr), "--json", "labels", "-q", "[.labels[].name]"])
     return json.loads(out or "[]")
 
 
 def finish(st: dict) -> None:
+    """收尾各环境。单个 job 出错（如 gh 失败）只影响它自己：记环境问题、释放槽位，不卡住其他环境（#1294）。"""
     for env, job in list(st["running"].items()):
-        pid, pr = job["pid"], job["pr"]
-        over = time.time() - job["start"] > TIMEOUT_MIN * 60
-        if alive(pid) and not over:
-            continue
-        if alive(pid):
-            try:
-                os.killpg(pid, signal.SIGTERM) if job.get("setsid", True) else os.kill(pid, signal.SIGTERM)
-            except OSError:
-                os.kill(pid, signal.SIGTERM)
-            log(f"#{pr} 环境 {env} 超时 {TIMEOUT_MIN} 分钟，已停")
-        labels = pr_labels(pr)
-        tail = ""
-        lines: list[str] = []
         try:
-            lines = Path(job["log"]).read_text(encoding="utf-8", errors="replace").strip().splitlines()
-            tail = next((ln for ln in reversed(lines) if ln.startswith("RESULT:")), "")
-        except OSError:
-            pass
-        key = f"{pr}@{job['head']}"
-        concluded = "待测试" not in labels and ("测试通过" in labels or "测试未通过" in labels)
-        if not tail and not concluded and any(m in ln for ln in lines[-20:] for m in DETACHED_MARKS):
-            # 断连：网关侧可能还在跑，挂起本环境和本 PR，人工确认后从 state.json 的 held 删掉再派
-            st["held"][env] = job
-            del st["running"][env]
-            notify(f"#{pr} 环境 {env} 会话与网关断连、可能仍在跑，已挂起该环境和该 PR，"
-                   f"确认网关侧已停后删 state.json 的 held.{env} 再派，日志 {job['log']}")
-            continue
-        orphan = "" if (tail or concluded) else orphan_tmux(pr)
-        if orphan:
-            # 会话把活丢进 tmux 后自己退出：环境仍被占，挂起，人工处理孤儿后从 held 删掉再派
-            st["held"][env] = job
-            del st["running"][env]
-            notify(f"#{pr} 环境 {env} 会话已退出但留下 tmux 会话 {orphan}、环境仍被占，已挂起；"
-                   f"等它跑完人工写结论或停掉后删 state.json 的 held.{env} 再派，日志 {job['log']}")
-            continue
-        reason = tail.split("——", 1)[-1].strip() if "——" in tail else ""
-        if tail.startswith("RESULT: 调用额度用完"):
-            # 额度用完不自动重派本 HEAD（否则每轮 cron 再烧一遍），人工看部分结论后清 state.json 的 fails 再派
-            st["fails"][key] = MAX_FAILS
-            notify(f"#{pr} 调用额度用完（环境 {env}）{('：' + reason) if reason else ''}，标签留 待测试，不自动重派")
-        elif tail.startswith("RESULT: 环境问题未测"):
-            # 环境问题不算 PR 缺陷：不重试本 HEAD，等人工修好环境后清 state.json 的 fails 再派
-            st["fails"][key] = MAX_FAILS
-            notify(f"#{pr} 环境问题未测（环境 {env}）{('：' + reason) if reason else ''}；标签留 待测试，修好环境后人工重派")
-        elif "待测试" not in labels and ("测试通过" in labels or "测试未通过" in labels):
-            res = "通过" if "测试通过" in labels else "不通过"
-            notify(f"#{pr} 测试{res}（环境 {env}）{('：' + reason) if reason else ''}")
-            st["fails"].pop(key, None)
-        else:
-            n = st["fails"].get(key, 0) + 1
-            st["fails"][key] = n
-            msg = f"#{pr} 环境 {env} 会话结束但没写结论（第 {n} 次），日志 {job['log']}"
-            if n >= MAX_FAILS:
-                msg += "；不再自动重试，请人工看"
-            notify(msg)
+            _finish_one(st, env, job)
+        except Exception as e:  # noqa: BLE001 — 任何异常都不能让槽位永久占住
+            st["fails"][f"{job.get('pr')}@{job.get('head')}"] = MAX_FAILS
+            st["running"].pop(env, None)
+            notify(f"#{job.get('pr')} 环境 {env} 收尾出错，已释放环境，记环境问题未测、不自动重派：{str(e)[:200]}")
+
+
+def _finish_one(st: dict, env: str, job: dict) -> None:
+    pid, pr = job["pid"], job["pr"]
+    key = f"{pr}@{job['head']}"
+    # pid 已不存在（或被复用成别的进程）即视为结束，照常收尾释放槽位（#1294 第 3 条）
+    running = alive(pid) and is_job(pid, pr)
+    over = time.time() - job["start"] > TIMEOUT_MIN * 60
+    idle = time.time() - last_activity(job)
+    if running and not over and idle > STALL_MIN * 60:
+        # 卡死：日志目录长时间无增长（#1294：gh 挂起 3 天、session.log 0 字节、state 仍标 running）
+        kill_job(job)
+        st["fails"][key] = MAX_FAILS
         del st["running"][env]
+        sh(["gh", "pr", "comment", str(pr), "--body",
+            f"环境问题未测：测试机环境 {env} 本单 {int(idle // 60)} 分钟无日志增长，判定卡死已停；"
+            "标签留 待测试，修好环境后人工重派。"], check=False)
+        notify(f"#{pr} 环境 {env} 卡死（{int(idle // 60)} 分钟无日志增长），已停并释放环境；环境问题未测，"
+               f"不自动重派，日志 {job['log']}")
+        return
+    if running and not over:
+        return
+    if running:
+        kill_job(job)
+        log(f"#{pr} 环境 {env} 超时 {TIMEOUT_MIN} 分钟，已停")
+    try:
+        labels = pr_labels(pr)
+    except (RuntimeError, ValueError) as e:
+        log(f"#{pr} 读标签失败，按未知处理：{e}")
+        labels = []
+    tail = ""
+    lines: list[str] = []
+    try:
+        lines = Path(job["log"]).read_text(encoding="utf-8", errors="replace").strip().splitlines()
+        tail = next((ln for ln in reversed(lines) if ln.startswith("RESULT:")), "")
+    except OSError:
+        pass
+    concluded = "待测试" not in labels and ("测试通过" in labels or "测试未通过" in labels)
+    if not tail and not concluded and any(m in ln for ln in lines[-20:] for m in DETACHED_MARKS):
+        # 断连：网关侧可能还在跑，挂起本环境和本 PR，人工确认后从 state.json 的 held 删掉再派
+        st["held"][env] = job
+        del st["running"][env]
+        notify(f"#{pr} 环境 {env} 会话与网关断连、可能仍在跑，已挂起该环境和该 PR，"
+               f"确认网关侧已停后删 state.json 的 held.{env} 再派，日志 {job['log']}")
+        return
+    orphan = "" if (tail or concluded) else orphan_tmux(pr)
+    if orphan:
+        # 会话把活丢进 tmux 后自己退出：环境仍被占，挂起，人工处理孤儿后从 held 删掉再派
+        st["held"][env] = job
+        del st["running"][env]
+        notify(f"#{pr} 环境 {env} 会话已退出但留下 tmux 会话 {orphan}、环境仍被占，已挂起；"
+               f"等它跑完人工写结论或停掉后删 state.json 的 held.{env} 再派，日志 {job['log']}")
+        return
+    reason = tail.split("——", 1)[-1].strip() if "——" in tail else ""
+    if tail.startswith("RESULT: 调用额度用完"):
+        # 额度用完不自动重派本 HEAD（否则每轮 cron 再烧一遍），人工看部分结论后清 state.json 的 fails 再派
+        st["fails"][key] = MAX_FAILS
+        notify(f"#{pr} 调用额度用完（环境 {env}）{('：' + reason) if reason else ''}，标签留 待测试，不自动重派")
+    elif tail.startswith("RESULT: 环境问题未测"):
+        # 环境问题不算 PR 缺陷：不重试本 HEAD，等人工修好环境后清 state.json 的 fails 再派
+        st["fails"][key] = MAX_FAILS
+        notify(f"#{pr} 环境问题未测（环境 {env}）{('：' + reason) if reason else ''}；标签留 待测试，修好环境后人工重派")
+    elif "待测试" not in labels and ("测试通过" in labels or "测试未通过" in labels):
+        res = "通过" if "测试通过" in labels else "不通过"
+        notify(f"#{pr} 测试{res}（环境 {env}）{('：' + reason) if reason else ''}")
+        st["fails"].pop(key, None)
+    else:
+        n = st["fails"].get(key, 0) + 1
+        st["fails"][key] = n
+        msg = f"#{pr} 环境 {env} 会话结束但没写结论（第 {n} 次），日志 {job['log']}"
+        if n >= MAX_FAILS:
+            msg += "；不再自动重试，请人工看"
+        notify(msg)
+    del st["running"][env]
 
 
 def dispatch(st: dict) -> None:
@@ -638,6 +734,15 @@ def down(env: str, pr: int) -> None:
 
 
 def run_one(env: str, pr: int, head: str, logdir: Path) -> int:
+    """后台进程入口：任何异常（gh 超时 / 被杀等）都打 RESULT: 环境问题未测 后退出，不留挂起进程（#1294）。"""
+    try:
+        return _run_one(env, pr, head, logdir)
+    except Exception as e:  # noqa: BLE001
+        print(f"RESULT: 环境问题未测 —— 调度脚本出错：{str(e)[:200]}", flush=True)
+        return 1
+
+
+def _run_one(env: str, pr: int, head: str, logdir: Path) -> int:
     """后台进程：先跑 pr_test.sh；只有失败或需判断时才起模型会话。最后一行打印 RESULT 供 finish() 读。"""
     cfg = ENVS[env]
     info = json.loads(sh(["gh", "pr", "view", str(pr), "--json", "body,comments"]) or "{}")

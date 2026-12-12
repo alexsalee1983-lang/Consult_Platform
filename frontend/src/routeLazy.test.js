@@ -14,7 +14,8 @@ test("App.jsx 不静态导入 pages/ 下的路由页（登录页除外）", () =
 test("路由页经 lazyPage 按需加载，每页自带 Suspense 加载态", () => {
   assert.match(app, /function lazyPage\(load, name = "default"\)/);
   assert.match(app, /<Suspense fallback=\{<Loading \/>\}>/);
-  for (const p of ["Deliverable", "ProjectPages", "MyTasks", "KbReview"]) {
+  // #1234 K2：KbReview、ExpertBench、KbSignoff 随单卡处理页 KbCard 一起拆包
+  for (const p of ["Deliverable", "ProjectPages", "MyTasks", "KbCard"]) {
     assert.match(app, new RegExp(`lazyPage\\(\\(\\) => import\\("\\./pages/${p}\\.jsx"\\)`), p);
   }
 });

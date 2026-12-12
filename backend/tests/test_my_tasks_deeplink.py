@@ -172,7 +172,7 @@ def test_every_task_link_is_a_frontend_route_with_contract_params():
     pats = [re.compile("^" + re.sub(r":\w+", r"[^/]+", r) + "$") for r in routes]
     allowed = {"focus", "id", "trade", "tab", "batch", "gap", "fill", "q", "topic",
                "trial", "pool", "golden", "discovery", "calibration", "domains", "card", "approval",
-               "extraction", "interview", "ask", "kind", "d", "ref"}   # 我的任务抽屉直开参数（#923、B49）；d：交付件，docs 页按它转到所属工序页（工作项 1236）；ref 单卡处理页（#1234）
+               "extraction", "interview", "ask", "kind", "d", "ref", "pn"}   # 我的任务抽屉直开参数（#923、B49）；d：交付件，docs 页按它转到所属工序页（工作项 1236）；ref 单卡处理页（#1234）；pn 计划与人日子页签（#1298）
     src = "".join((root / "backend/app" / f).read_text(encoding="utf-8") for f in
                   ("project/my_tasks.py", "project/capacity_trade.py", "agents/chat_help.py"))
     links = re.findall(r'link=f?"(/[^"]*)"', src) + re.findall(r'"link": f?"(/[^"]*)"', src)

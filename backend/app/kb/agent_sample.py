@@ -189,7 +189,10 @@ def check(db: Session, v: KbVersion) -> str:
     if applied and verdict == "failed":
         if shadow:                                   # 候选抽检不通过：不晋级，退回人工审核（同人工抽检）
             candidate.return_to_review(db, v, REVIEWER, "sample_failed")
-        if current:                                  # 现行版本不通过：自动登记质量事件（同人工抽检）
+        from . import ingest_run
+        if current and ingest_run.is_ingest(v):      # #1222 入库流水线发布的：单条撤回，进例外清单
+            ingest_run.withdraw(db, v, REVIEWER, ingest_run.WITHDRAWN)
+        elif current:                                # 现行版本不通过：自动登记质量事件（同人工抽检）
             from ..services import quality_incidents
             quality_incidents.register_system(db, "kb.sample", category="fact_mismatch", ref_kind="kb_item",
                                               ref_id=v.item.doc_id, description=note)
