@@ -5,7 +5,7 @@ import { hasRole, RequireKnowledge, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
-import { BatchView, OverdueView, SourceView } from "../components/KbCardViews.jsx";
+import { BatchView, OverdueView, SettingView, SourceView, StuckView } from "../components/KbCardViews.jsx";
 import ExpertBench from "./ExpertBench.jsx";
 import KbReview from "./KbReview.jsx";
 import KbSignoff from "./KbSignoff.jsx";
@@ -29,6 +29,9 @@ export const CARD_KINDS = {
   overdue: { title: "知识待办超时督办", who: "project_lead", View: OverdueView },
   source: { title: "来源确认", who: "knowledge_admin", View: SourceView },
   batch: { title: "批次审核", who: "knowledge_expert", View: BatchView },
+  // #1234 K2 ②：卡住任务（交付链延迟，项目经理；权限后端按项目判）、修改设置（网关排队，系统管理员）
+  stuck: { title: "卡住任务", View: StuckView },
+  setting: { title: "修改设置", who: "sys_admin", View: SettingView },
   proposal: {
     title: "新增槽位提议", who: "knowledge_expert", yes: "采纳", no: "不采纳",
     load: (ref, product) => api.kbDiscovery().then((d) => (d.proposals || []).filter((p) => p.product === product)),
@@ -175,8 +178,8 @@ export default function KbCard() {
     return (
       <div className="col g12">
         {header}
-        <spec.View refId={ref} kind={params.get("kind") || ""} batch={params.get("batch") || ""}
-          can={hasRole(user, spec.who)} onAllDone={back} />
+        <spec.View refId={ref} kind={params.get("kind") || ""} batch={params.get("batch") || ""} project={params.get("project") || ""}
+          can={!spec.who || hasRole(user, spec.who)} onAllDone={back} />
         <div className="row">{toTasks}</div>
       </div>
     );
