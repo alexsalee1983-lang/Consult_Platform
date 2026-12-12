@@ -16,7 +16,7 @@ vi.mock("../auth.jsx", async (orig) => ({
 }));
 const { ApiError } = await import("../api.js");
 const { LOADING_TEXT } = await import("../components/common.jsx");
-const { ContractPage, TeamPage, PrecheckPage, SIGN_CHAIN, DUTY } = await import("./InitPages.jsx");
+const { ContractLock, ContractPage, TeamPage, PrecheckPage, SIGN_CHAIN, DUTY } = await import("./InitPages.jsx");
 const { default: Overview } = await import("./Overview.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -142,7 +142,8 @@ test("立项 › 合同（54 v4）：要点卡 ｜ 范围基线两页签；范�
   stub.project = async () => PROJECT;
   stub.intake = async () => ({ intake: true, tier: "standard", is_manager: true, fields: [{ key: "goal", name: "目标", drives: "D1" }],
     states: { verified: "已核对", unstated: "合同未写明" }, basis_kinds: { contract: "合同" }, versions: [], history: [],
-    card: { version: 1, status: "checked", fields: { goal: { value: "建立安全运营体系", state: "verified", source: "合同" } } },
+    card: { version: 1, status: "checked", locked_at: "2027-01-06T02:00:00Z", locked_by: "pm1",
+      fields: { goal: { value: "建立安全运营体系", state: "verified", source: "合同" } } },
     ledger: [{ kind: "annex3", name: "附件三合同条款", required: true, current: null }], gate1: { missing: [] },
     early_start: { days: 3, approved: false, contract_signed: true, overdue: false, escalate_days: 30 } });
   stub.projectProfile = async () => ({ fields: [], missing: [] });
@@ -156,7 +157,7 @@ test("立项 › 合同（54 v4）：要点卡 ｜ 范围基线两页签；范�
   expect(bl.textContent).toContain("目标");
   expect(bl.textContent).toContain("建立安全运营体系");
   expect(bl.textContent).toContain("合同");
-  expect(bl.textContent).toContain("已锁定");   // 要点卡已核对且关口 1 齐 → 锁定
+  expect(bl.textContent).toContain("已锁定");   // issue 1345：项目经理核对完成并锁定
   expect(c.querySelector('[aria-label="合同要点卡"]')).toBeNull();
   const scope = c.querySelector('[aria-label="范围怎么改"]');
   expect(scope.querySelector('a[href="/project/BANK-A/plan"]')).toBeTruthy();
@@ -201,4 +202,35 @@ test("立项 › 合同 › 范围基线：关口 1 未齐是草案，逐条显�
   expect(bl.textContent).toContain("待与客户澄清");
   expect(bl.textContent).toContain("总行 + 2 家分行");
   expect(bl.textContent).not.toContain("合同金额");   // 只列定范围的条目
+});
+
+// issue 1345（54 v4 f-p-contract）：不一致，需要你定（三选项）+ 核对完成并锁定
+test("立项 › 合同：合同与应答书、售前纪要不一致逐项定，都定了才能锁定；锁定后显示范围基线版本", async () => {
+  const calls = [];
+  const row = (choice) => ({ key: "period", name: "周期", choice, sources: [
+    { basis_kind: "contract", basis_name: "合同", version: 3, value: "12 周" },
+    { basis_kind: "proposal", basis_name: "建议书", version: 1, value: "10 周" },
+    { basis_kind: "presales", basis_name: "售前沟通纪要", version: 2, value: "" }] });
+  const base = { intake: true, is_manager: true, decision_choices: { contract: "以合同为准", include: "纳入范围", client: "交客户在启动会上确认" },
+    card: { version: 3, status: "checked", locked_at: null, fields: {} } };
+  stub.intake = async () => ({ ...base, inconsistencies: [row("")] });
+  stub.decideContract = async (...a) => { calls.push(["decide", ...a]); return { ...base, inconsistencies: [row(a[2])] }; };
+  stub.lockContract = async (...a) => { calls.push(["lock", ...a]);
+    return { ...base, card: { ...base.card, locked_at: "2027-01-06T02:00:00Z" }, inconsistencies: [row("contract")] }; };
+  const c = await render(<ContractLock code="BANK-A" />);
+  const box = c.querySelector('[aria-label="不一致，需要你定"]');
+  expect(box.textContent).toContain("合同：12 周");
+  expect(box.textContent).toContain("建议书：10 周");
+  expect(box.textContent).toContain("售前沟通纪要：未提及");
+  expect([...box.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["以合同为准", "纳入范围", "交客户在启动会上确认"]);
+  const lock = [...c.querySelectorAll("button")].find((b) => b.textContent === "核对完成并锁定");
+  expect(lock.disabled).toBe(true);
+  await click([...box.querySelectorAll("button")][0]);
+  expect(calls).toEqual([["decide", "BANK-A", "period", "contract"]]);
+  expect(c.querySelector('[aria-pressed="true"]').textContent).toBe("以合同为准");
+  const lock2 = [...c.querySelectorAll("button")].find((b) => b.textContent === "核对完成并锁定");
+  expect(lock2.disabled).toBe(false);
+  await click(lock2);
+  expect(calls[1]).toEqual(["lock", "BANK-A"]);
+  expect(c.textContent).toContain("已锁定为范围基线 v3");
 });

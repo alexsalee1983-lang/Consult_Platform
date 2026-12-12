@@ -163,6 +163,11 @@ def kickoff_confirm(db: Session, p: Project, card: ContractCard | None,
         if v.get("state") == "clarify":
             out.append({"category": "A", "item": FIELD_NAMES.get(k, k), "suggestion": "要点卡标“待与客户澄清”，建议启动会确认",
                         "source": str(v.get("source") or "")})
+    done = {x["item"] for x in out}
+    for k, choice in (card.decisions or {}).items():      # issue 1345：不一致项定为“交客户在启动会上确认”
+        if choice == "client" and FIELD_NAMES.get(k, k) not in done:
+            out.append({"category": "A", "item": FIELD_NAMES.get(k, k),
+                        "suggestion": "合同与应答书、售前纪要不一致，项目经理定为交客户在启动会上确认", "source": "合同要点卡比对"})
     return out
 
 

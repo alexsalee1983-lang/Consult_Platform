@@ -317,6 +317,11 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/meetings/1/offline/import"),
     ("POST", "/api/projects/BANK-A/meetings/1/offline/apply"),
     ("GET", "/api/projects/BANK-A/onsite/daily"),
+    ("POST", "/api/projects/BANK-A/onsite/daily/push"),        # issue 1345 日报发项目组、合同不一致与锁定、资料不入库
+    ("PUT", "/api/projects/BANK-A/intake/decisions"),
+    ("POST", "/api/projects/BANK-A/intake/lock"),
+    ("POST", "/api/projects/BANK-A/materials/unlinked/D-01/exclude"),
+    ("DELETE", "/api/projects/BANK-A/materials/unlinked/D-01/exclude"),
     ("GET", "/api/projects/BANK-A/d4/workpage"),               # 六期 A113 D4 工作页与中期汇报
     ("GET", "/api/projects/BANK-A/d4/midterm.pptx"),
     ("GET", "/api/projects/BANK-A/d4/midterm-return"),

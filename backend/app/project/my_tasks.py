@@ -112,6 +112,7 @@ KINDS: dict[str, str] = {
     "kb_archive": "归档候选",                           # #1150 D24：180 天零引用归档候选批卡，给知识管理员（app/kb/cite_archive.py）
     "client_request": "客户承诺待落实",                 # #1237 G2：客户书面要求 5 个工作日、安全事件 24 小时通知，给项目经理
     "client_overdue": "客户承诺超期",                   # #1237 G2：超过期限未落实，升级给咨询业务负责人（app/project/client_requests.py）
+    "daily_report": "驻场日报",                         # issue 1345：日报“发项目组”，给其他项目成员，看过即收（app/project/onsite_daily.py）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
 ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff": "去决定", "deliverable_review": "去签署", "expert_review": "去审阅", "kb_content": "去审核", "kb_compliance": "去审核",
@@ -121,14 +122,16 @@ ACTION = {"confirmation": "去确认", "early_start": "去确认", "kb_tradeoff"
           "link_pool": "去处理", "ingest_exception": "去查看", "ontology_change": "去认可", "ontology_check": "去核对", "intake_fields": "去补齐", "capacity_trade": "去取舍",
           "auth_signback": "去催签", "manday_deviation": "去看计划", "slot_signoff": "去认可", "domain_review": "去复核", "golden_nominate": "去认可",
           "quarter_review": "去看", "approval": "去审批", "gateway_queue": "去查看", "backup_overdue": "去查看", "audit_chain": "去处理", "interview": "去处理", "ask_now": "去回答",
-          "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办"}
+          "template_approval": "去审批", "kb_archive": "去确认", "client_request": "去落实", "client_overdue": "去督办",
+          "daily_report": "去看日报"}
 MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_review": 15, "expert_review": 20, "kb_content": 5, "kb_compliance": 3, "recheck": 5, "deid": 3,
            "deletion": 2, "sample": 5, "practice": 3, "benchmark": 3, "kb_overdue": 3, "source_confirm": 2, "selfeval": 2, "run_delay": 2, "poison": 5, "incident_contain": 5,
            "slot_proposal": 5, "slot_change": 3, "rule_calibration": 5, "rule_change": 5, "link_pool": 10, "ingest_exception": 5, "ontology_change": 10, "ontology_check": 3,
            "intake_fields": 2, "capacity_trade": 5, "auth_signback": 2, "manday_deviation": 3, "golden_nominate": 3, "gateway_queue": 5, "backup_overdue": 10, "audit_chain": 10,
            "interview": 15, "ask_now": 2,
            "slot_signoff": 8, "domain_review": 20, "approval": 3, "quarter_review": 15,
-           "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
+           "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
+           "daily_report": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署",
              "expert_review": "深度档交付件经项目经理复核，等你审阅后才能签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
@@ -175,7 +178,8 @@ GROUP_OF = {"confirmation": "sign", "deliverable_review": "sign", "expert_review
             "poison": "exception", "run_delay": "exception", "client_request": "exception", "client_overdue": "exception", "incident_contain": "exception", "deid": "exception", "kb_alarm": "exception",
             "capacity_trade": "exception", "gateway_queue": "exception", "backup_overdue": "exception", "audit_chain": "exception",
             "selfeval": "material", "kb_gap": "material", "intake_fields": "material", "auth_signback": "material", "manday_deviation": "exception",
-            "interview": "material", "ask_now": "material"}
+            "interview": "material", "ask_now": "material",
+            "daily_report": "material"}
 KNOWLEDGE_KINDS = {"kb_content", "kb_compliance", "recheck", "sample", "practice", "benchmark", "kb_overdue", "source_confirm", "extraction",
                    "poison", "deid", "kb_alarm", "kb_gap", "slot_proposal", "slot_change", "rule_calibration", "rule_change",
                    "link_pool", "ingest_exception", "ontology_change", "ontology_check", "intake_fields", "capacity_trade", "slot_signoff", "domain_review",
@@ -798,6 +802,16 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                               impact=2.0 if sp.remind_stage == 3 else 1.0, created_ts=_ts(sp.created_at),
                               due=sp.due_date, urgent=sp.remind_stage == 3, late=sp.remind_stage == 3,
                               fields=[_field("due_date", "截止日", sp.due_date.isoformat())]))
+    if codes:
+        from .onsite_daily import unread_for                     # issue 1345：驻场日报发项目组
+
+        for n in unread_for(db, me, set(codes)):
+            code = codes[n.project_id]
+            tasks.append(Task(kind="daily_report", ref_id=n.id, project_code=code,
+                              link=f"/project/{code}/n2-run?tab=daily&day={n.ref}",
+                              title=f"驻场日报 {n.ref[5:]} 已发项目组", impact=0.5, created_ts=_ts(n.sent_at),
+                              situation="项目组内部看：访谈进度、新增资料与冲突、还缺资料、明天安排",
+                              impact_text="打开当天日报即收卡"))
     if managed:
         for d in db.scalars(select(Deliverable).where(Deliverable.status == "review",
                                                       Deliverable.project_id.in_(managed))):

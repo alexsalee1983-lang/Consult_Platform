@@ -16,10 +16,12 @@ const DAILY = {
   pending_confirm: { count: 2, meetings: [{ meeting_id: 7, kind_name: "启动会", count: 2 }] },
 };
 let strict = false;
+let pushed = false;
 vi.mock("../api.js", async (orig) => ({
   ...(await orig()),
   api: {
-    onsiteDaily: async (code, day) => { calls.push(["daily", day]); return DAILY; },
+    onsiteDaily: async (code, day) => { calls.push(["daily", day]); return { ...DAILY, pushed: pushed ? { sent_by: "pm1", recipients: 3 } : null }; },
+    pushOnsiteDaily: async (code, day) => { calls.push(["push", code, day]); pushed = true; return { date: day, recipients: 3 }; },
     meetingOffline: async () => ({ meeting_id: 7, strict, items: [
       { id: 1, category_name: "接口人", label: "高层汇报对象", suggested: strict ? "" : "分管副行长" },
       { id: 2, category_name: "调研", label: "受访人名单", suggested: strict ? "" : "14 人" }] }),
@@ -37,7 +39,7 @@ const { default: OfflineConfirm } = await import("./OfflineConfirm.jsx");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
-afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; strict = false; });
+afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el = undefined; calls.length = 0; strict = false; pushed = false; });
 const btn = (t) => [...el.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 const render = async (node) => {
   el = document.body.appendChild(document.createElement("div"));
@@ -91,4 +93,16 @@ test("离线确认表严格档：提示占位符，没有“按回填”", async
   });
   expect(btn("按回填")).toBeUndefined();
   expect(btn("按建议确认")).toBeDefined();
+});
+
+test("驻场日报（issue 1345）：发项目组推到成员“我的任务”，回显已发人数；从卡片进来带 ?day= 打开那一天", async () => {
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => {
+    root = createRoot(el);
+    root.render(<MemoryRouter initialEntries={["/project/BANK-A/n2-run?tab=daily&day=2027-03-09"]}><OnsiteDaily code="BANK-A" base="/project/BANK-A" /></MemoryRouter>);
+  });
+  expect(calls[0]).toEqual(["daily", "2027-03-09"]);
+  await act(async () => { btn("发项目组").click(); });
+  expect(calls).toContainEqual(["push", "BANK-A", "2027-03-09"]);
+  expect(el.querySelector('[role="status"]').textContent).toContain("已发项目组 3 人");
 });

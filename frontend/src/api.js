@@ -152,6 +152,10 @@ export const api = {
   createProject: (body) => request("/api/projects", { method: "POST", body: JSON.stringify(body) }),
   // 立项与合同要点卡、授权台账、先行启动（四期 A32）
   intake: (code) => request(`/api/projects/${encodeURIComponent(code)}/intake`),
+  // issue 1345（54 v4 f-p-contract）：不一致项逐项定、核对完成并锁定为范围基线
+  decideContract: (code, key, choice) => request(`/api/projects/${encodeURIComponent(code)}/intake/decisions`,
+    { method: "PUT", body: JSON.stringify({ key, choice }) }),
+  lockContract: (code) => request(`/api/projects/${encodeURIComponent(code)}/intake/lock`, { method: "POST" }),
   uploadBasis: (code, file, basisKind, presales) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -214,6 +218,8 @@ export const api = {
   onsiteUnlock: (code, role, day) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/lock?role=${encodeURIComponent(role)}&day=${encodeURIComponent(day)}`, { method: "DELETE" }),
   onsiteMask: (code, text) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/mask`, { method: "POST", body: JSON.stringify({ text }) }),
   onsiteFinish: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/survey/onsite/finish`, { method: "POST", body: JSON.stringify(body) }),
+  pushOnsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily/push`,
+    { method: "POST", body: JSON.stringify({ day }) }),   // issue 1345：发项目组（站内我的任务，不外发）
   onsiteDaily: (code, day = "") => request(`/api/projects/${encodeURIComponent(code)}/onsite/daily${day ? `?day=${encodeURIComponent(day)}` : ""}`),
   confirmMeeting: (code, mid) => request(`/api/projects/${encodeURIComponent(code)}/meetings/${mid}/confirm`,
     { method: "POST", body: "{}" }),
@@ -389,6 +395,9 @@ export const api = {
     { method: "PUT", body: JSON.stringify(body) }),
   setMaterialDue: (code, item, due_on) => request(`/api/projects/${encodeURIComponent(code)}/materials/${encodeURIComponent(item)}/due`,
     { method: "PUT", body: JSON.stringify({ due_on }) }),
+  // issue 1345：不属于资料清单的资料标“不入库”（可撤销，不删）
+  excludeMaterial: (code, ev) => request(`/api/projects/${encodeURIComponent(code)}/materials/unlinked/${encodeURIComponent(ev)}/exclude`, { method: "POST" }),
+  includeMaterial: (code, ev) => request(`/api/projects/${encodeURIComponent(code)}/materials/unlinked/${encodeURIComponent(ev)}/exclude`, { method: "DELETE" }),
   chaseMaterials: (code) => request(`/api/projects/${encodeURIComponent(code)}/materials/chase`, { method: "POST" }),
   sendMaterialChase: (code, id, body) => request(`/api/projects/${encodeURIComponent(code)}/materials/chases/${id}/send`,
     { method: "POST", body: JSON.stringify(body ? { body } : {}) }),

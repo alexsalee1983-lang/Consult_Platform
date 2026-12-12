@@ -393,6 +393,8 @@ def purge(db: Session, p: Project) -> dict:
     from . import interview_plan
     counts["interview_schedules"] = interview_plan.delete_for_project(db, pid)   # 六期 A106 访谈日程
     counts["meetings"] = meetings.delete_for_project(db, pid)   # 六期 A103 会议回流（确认项、刷新事件）
+    from . import onsite_daily
+    counts["project_notices"] = onsite_daily.delete_for_project(db, pid)   # issue 1345 日报推送记录
     from . import key_persons
     counts["key_persons"] = key_persons.delete_for_project(db, pid)   # 六期 A167 客户关键人
     from . import materials
