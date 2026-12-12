@@ -3,7 +3,7 @@
 迁移号 0100：线3 12-12 在 #1363 评论登记（远端分支已用到 0099）；down_revision 写当前 main 头，谁后合并谁改 down_revision 保持单头。
 
 Revision ID: 0100_meetings_handover
-Revises: 0095_plan_mandays
+Revises: 0094_card_sign_statutory_hold
 Create Date: 2026-12-12
 """
 from collections.abc import Sequence
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0100_meetings_handover"
-down_revision: str | None = "0095_plan_mandays"
+down_revision: str | None = "0094_card_sign_statutory_hold"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
