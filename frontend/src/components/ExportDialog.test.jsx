@@ -45,3 +45,40 @@ test("导出中按钮不可点", async () => {
   const d = await render(<ExportDialog title="差距分析报告" busy onExport={() => {}} onClose={() => {}} />);
   expect(btn(d, "导出中…").disabled).toBe(true);
 });
+
+// 六期 #1277（54-v4 EXPCHK）：导出前自动检查——红禁用导出，黄须勾选确认，按版本重查
+const item = (key, level) => ({ key, name: key === "qualification" ? "资质用语与机密级" : "去标识（客户版）", level, detail: `${key} 说明` });
+const fmt = [{ key: "revision", name: "修订说明", detail: "相对 v1 改动第 2 章" }];
+
+test("检查有红项：显示不能导出，导出按钮禁用", async () => {
+  const precheck = vi.fn(async () => ({ items: [item("qualification", "block")], format: fmt, blocked: true, warnings: 0 }));
+  const d = await render(<ExportDialog title="报告" precheck={precheck} onExport={() => {}} onClose={() => {}} />);
+  expect(precheck).toHaveBeenCalledWith("client");
+  expect(d.textContent).toContain("导出前自动检查");
+  expect(d.textContent).toContain("不能导出");
+  expect(d.textContent).toContain("相对 v1 改动第 2 章");
+  expect(btn(d, "导出").disabled).toBe(true);
+});
+
+test("只有黄项：勾选确认后才能导出；切内部版重新检查", async () => {
+  const onExport = vi.fn();
+  const precheck = vi.fn(async (ed) => ({ items: [item("deid", ed === "client" ? "warn" : "na")], format: fmt,
+    blocked: false, warnings: ed === "client" ? 1 : 0 }));
+  const d = await render(<ExportDialog title="报告" precheck={precheck} onExport={onExport} onClose={() => {}} />);
+  expect(btn(d, "导出").disabled).toBe(true);
+  const box = d.querySelector('input[type="checkbox"]');
+  expect(box.closest("label").textContent).toContain("已确认 1 项提示");
+  await act(async () => box.click());
+  expect(btn(d, "导出").disabled).toBe(false);
+  await act(async () => radio(d, "内部版").click());
+  expect(precheck).toHaveBeenLastCalledWith("internal");
+  expect(d.querySelector('input[type="checkbox"]')).toBeNull();
+  await act(async () => btn(d, "导出").click());
+  expect(onExport).toHaveBeenCalledWith("docx", "internal");
+});
+
+test("检查失败：提示且不能导出", async () => {
+  const d = await render(<ExportDialog title="报告" precheck={async () => { throw new Error("x"); }} onExport={() => {}} onClose={() => {}} />);
+  expect(d.textContent).toContain("导出前检查没取到");
+  expect(btn(d, "导出").disabled).toBe(true);
+});
