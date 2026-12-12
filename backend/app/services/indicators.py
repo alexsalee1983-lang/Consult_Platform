@@ -187,13 +187,20 @@ def _kb(db: Session, start: datetime, end: datetime) -> tuple[int, int, int]:
     return len(rows), auto, human
 
 
+def _real():  # noqa: ANN202
+    """练习项目不计（六期 issue 1251，口径见 app/project/practice.py）。"""
+    from ..project.practice import real
+
+    return real()
+
+
 def _runs(db: Session, start: datetime, end: datetime) -> dict[str, int]:
     """六期 #934：Agent 与后台运行只出计数（原右上“查看 Agent 运行情况”去掉），按创建时间落在窗内算；已删项目的交付链运行不计。"""
     def n(q) -> int:  # noqa: ANN001
         return int(db.scalar(q) or 0)
     jobs = select(func.count(Job.id)).where(Job.created_at >= start, Job.created_at < end)
     runs = (select(func.count(AgentRun.id)).join(Project, Project.id == AgentRun.project_id)
-            .where(Project.deleted_at.is_(None), Project.code.not_like("PRACTICE-%"), AgentRun.created_at >= start, AgentRun.created_at < end))
+            .where(Project.deleted_at.is_(None), _real(), AgentRun.created_at >= start, AgentRun.created_at < end))
     failed = Job.status == "failed"
     return {"jobs": n(jobs), "jobs_failed": n(jobs.where(failed)),
             "kb_failed": n(jobs.where(failed, Job.kind.startswith("kb."), Job.project_code == "")),
@@ -295,7 +302,7 @@ def kb_board(db: Session, start: datetime, end: datetime) -> dict[str, float | i
     from .quarter_review import sign_edit
 
     flags = db.scalar(select(func.count(KnowledgeFeedback.id)).join(Project, Project.id == KnowledgeFeedback.project_id)
-                      .where(Project.deleted_at.is_(None), Project.code.not_like("PRACTICE-%"),
+                      .where(Project.deleted_at.is_(None), _real(),
                              KnowledgeFeedback.rating.in_(FLAGS),
                              KnowledgeFeedback.updated_at >= start, KnowledgeFeedback.updated_at < end))
     return {"sign_edit_rate": sign_edit(db, start, end), "feedback_flags": int(flags or 0),

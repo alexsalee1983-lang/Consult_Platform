@@ -89,3 +89,71 @@ def test_practice_prefix_reserved_for_real_projects():
             raise AssertionError("应拒绝")
         except configs.CreateError as e:
             assert e.status == 422
+
+
+def _practice_project(db, roles=LEAD) -> Project:
+    u = db.scalar(select(User).where(User.username == create_user(roles)[0]))
+    practice.reset(db, u)
+    return practice.current(db, u)
+
+
+def test_autoflow_skips_practice(monkeypatch):
+    """初审 1：练习项目不被自动推进起 Agent（不产生真实模型调用和运行计数）。"""
+    from app.core.config import get_settings
+    from app.core.db import utcnow
+    from app.project import autoflow
+
+    monkeypatch.setattr(get_settings(), "auto_flow", True)
+    seen: list[int] = []
+    monkeypatch.setattr(autoflow, "_evidence_ready", lambda db, p: seen.append(p.id))
+    with SessionLocal() as db:
+        p = _practice_project(db)
+        assert autoflow.scan_runs(db, p, now=utcnow() + timedelta(hours=48)) == []
+        assert p.id not in seen
+
+
+def test_kb_gap_demand_skips_practice(monkeypatch):
+    """初审 2：每人一份的 SOC 练习项目不计入知识缺口需求，也不算“做过同类项目的人”。"""
+    from datetime import date
+
+    from app.kb import gap_plan
+
+    monkeypatch.setattr(gap_plan, "_evalsets", lambda paths: [
+        {"product": "SOC", "chapters": [{"step": "D1", "expect": ["GAP.PRACTICE.1"]}]}])
+    name = create_user(("consultant",))[0]
+    with SessionLocal() as db:
+        u = db.scalar(select(User).where(User.username == name))
+        practice.reset(db, u)
+        p = practice.current(db, u)
+        assert p.id not in gap_plan._products(db)
+        out = gap_plan.demand(db, date.today())
+        assert p.id not in out.get("GAP.PRACTICE.1", {}).get("projects", set())
+        assert name not in gap_plan._veterans(db, {"SOC"})
+
+
+def test_week_meetings_skip_practice():
+    """初审 3：主页“本周客户会”不列练习项目的会议节点。"""
+    from app.project import pm_line
+
+    with SessionLocal() as db:
+        u = db.scalar(select(User).where(User.username == create_user(LEAD)[0]))
+        practice.reset(db, u)
+        code = practice.code_of(u)
+        assert all(i["project_code"] != code for i in pm_line.week_meetings(db, u)["items"])
+        assert all(not practice.is_practice(i["project_code"])
+                   for d in range(0, 84, 7)
+                   for i in pm_line.week_meetings(db, u, datetime.now(timezone.utc).date() + timedelta(days=d))["items"])
+
+
+def test_automation_acceptance_skips_practice():
+    """初审 3：F2 验收指标不计练习项目的审计行。"""
+    from app.core import audit
+    from app.services import automation_ledger
+
+    start = datetime.now(timezone.utc) - timedelta(minutes=1)
+    with SessionLocal() as db:
+        p = _practice_project(db)
+        base = automation_ledger.acceptance(db, start, datetime.now(timezone.utc) + timedelta(minutes=1))
+        audit.record(db, actor="platform", action=automation_ledger.FACT_AUTO, result="allowed", project_code=p.code)
+        after = automation_ledger.acceptance(db, start, datetime.now(timezone.utc) + timedelta(minutes=1))
+        assert after == base
