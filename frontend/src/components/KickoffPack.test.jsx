@@ -107,3 +107,30 @@ test("issue 1335 请您确认清单：在哪确认列（会上 / 会后 + 理由
   expect(row.textContent).toContain("会后");
   expect(row.textContent).toContain("需客户内部请示");
 });
+
+test("issue 1342 在哪确认会前可改：点“改”落库并按返回刷新；启动会开了以后只读", async () => {
+  const sent = [];
+  stub.kickoffPack = async () => pack();
+  stub.kickoffPackWhere = async (code, key, where) => {
+    sent.push([key, where]);
+    const p = pack();
+    p.confirm = p.confirm.map((r) => (r.key === key ? { ...r, where, default_where: r.where || "on" } : r));
+    return p;
+  };
+  const c = await render(<KickoffPack code="BANK-A" />);
+  const sec = c.querySelector("[aria-label='请您确认清单']");
+  await act(async () => { sec.querySelector("[aria-label='组织范围改到会后']").click(); });
+  expect(sent).toEqual([["org_scope", "after"]]);
+  const row = [...sec.querySelectorAll("tr")].find((r) => r.textContent.includes("组织范围"));
+  expect(row.textContent).toContain("会后");
+  expect(row.textContent).toContain("已改（基线默认会上）");
+  expect(sec.textContent).toContain("会上确认 1 · 会后确认 2");
+});
+
+test("issue 1342 启动会已开：在哪确认只读，不出“改”按钮", async () => {
+  stub.kickoffPack = async () => pack({ where_locked: true });
+  const c = await render(<KickoffPack code="BANK-A" />);
+  const sec = c.querySelector("[aria-label='请您确认清单']");
+  expect(sec.querySelector("[aria-label='组织范围改到会后']")).toBeNull();
+  expect(sec.textContent).toContain("启动会已开");
+});

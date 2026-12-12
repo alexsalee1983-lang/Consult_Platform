@@ -10,7 +10,8 @@ import { delivTo } from "../cockpit/navTree.js";
 import { SlidesQa, TABS } from "./SlidesPage.jsx";
 
 const MISSING = "待补";
-const WHERE = { on: ["会上", "ok"], after: ["会后", "warn"] };   // issue 1335：在哪确认（产品基线默认；会后项会上点“待定”，进离线确认表）
+// issue 1335 / 1342：在哪确认（产品基线默认，会前可改并落库；开会时会后项自动记“待定”进离线确认表，启动会开了以后只读）
+const WHERE = { on: ["会上", "ok"], after: ["会后", "warn"] };
 const FORMAT = { pptx: "PPT", docx: "Word", xlsx: "Excel" };
 const SINGLE = new Set(["confirm_sheet", "notice"]);   // 后端可单件下载的两件；PPT 在 D1 页预览导出，资料清单随 A107 版式接入
 
@@ -24,6 +25,13 @@ export default function KickoffPack({ code }) {
     api.kickoffPack(code).then(setD).catch((e) => setError(e.message || "加载失败"));
   }, [code]);
   if (!d) return <Loading error={error} />;
+
+  const flip = async (r) => {
+    setBusy(true);
+    setMsg("");
+    try { setD(await api.kickoffPackWhere(code, r.key, r.where === "after" ? "on" : "after")); }
+    catch (e) { setMsg(e.message || "保存失败"); } finally { setBusy(false); }
+  };
 
   const run = async (fn) => {
     setBusy(true);
@@ -72,7 +80,7 @@ export default function KickoffPack({ code }) {
 
           <section className="pnl pad" aria-label="请您确认清单">
             <h2 className="h2">请您确认清单</h2>
-            <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。会上确认 {d.confirm.filter((r) => r.where !== "after").length} · 会后确认 {d.confirm.filter((r) => r.where === "after").length}</div>
+            <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。{d.where_locked ? "启动会已开，会上 / 会后按开会时生成。" : "“在哪确认”可在会前改，会后项开会时自动进离线确认表。"}会上确认 {d.confirm.filter((r) => r.where !== "after").length} · 会后确认 {d.confirm.filter((r) => r.where === "after").length}</div>
             <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>类别</th><th>确认事项</th><th>建议值</th><th>在哪确认</th><th>来源</th></tr></thead>
@@ -82,7 +90,12 @@ export default function KickoffPack({ code }) {
                     <td>{r.category} {r.category_name}</td>
                     <td>{r.label}</td>
                     <td>{r.suggested || "—"}</td>
-                    <td><StatusChip tone={WHERE[r.where || "on"][1]}>{WHERE[r.where || "on"][0]}</StatusChip>{r.why && <div className="sub">{r.why}</div>}</td>
+                    <td>
+                      <StatusChip tone={WHERE[r.where || "on"][1]}>{WHERE[r.where || "on"][0]}</StatusChip>
+                      {!d.where_locked && <button type="button" className="btn sm" disabled={busy} aria-label={`${r.label}改到${r.where === "after" ? "会上" : "会后"}`} onClick={() => flip(r)}>改</button>}
+                      {r.why && <div className="sub">{r.why}</div>}
+                      {r.default_where && r.where !== r.default_where && <div className="sub">已改（基线默认{WHERE[r.default_where][0]}）</div>}
+                    </td>
                     <td>{r.source === MISSING ? <StatusChip tone="warn">待补</StatusChip> : <span className="sub">{r.source}</span>}</td>
                   </tr>
                 ))}
