@@ -400,3 +400,94 @@ test("issue 1229 资料台账取数失败给重试", async () => {
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(n).toBe(2);
 });
+
+test("issue 1229 计划与人日：调整计划在页签上方，三页签（主计划与周报 / 人日 / 客户侧安排），默认主计划", async () => {
+  base();
+  stub.planVersions = async () => ({ current: 2, adjust_days: 0, items: [{ version: 2, summary: "现场访谈延长 3 天", end_shift_days: 0, needs_client: false, change_order: null }] });
+  const c = await MANAGE("/project/BANK-A/plan");
+  const tabs = c.querySelector('nav[aria-label="计划与人日页签"]');
+  expect([...tabs.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["主计划与周报", "人日", "客户侧安排"]);
+  expect(c.querySelector('[aria-label="调整计划"]').textContent).toContain("计划 v2");
+  expect(c.querySelector("[aria-label='关口预测时间线']")).toBeTruthy();
+});
+
+test("issue 1229 调整计划弹框：保存版本 +1，超合同工期回显已登记变更", async () => {
+  base();
+  const sent = [];
+  stub.planVersions = async () => ({ current: 1, adjust_days: 0, items: [] });
+  stub.adjustPlan = async (code, body) => { sent.push(body); return { version: 2, needs_client: true, change_order: { reg_code: "BG-03" } }; };
+  const c = await MANAGE("/project/BANK-A/plan");
+  const btn = [...c.querySelectorAll("button")].find((b) => b.textContent === "调整计划");
+  await act(async () => btn.click());
+  const dlg = c.querySelector('[role="dialog"]');
+  expect(dlg.textContent).toContain("超合同工期 → 自动登记变更");
+  const inp = dlg.querySelector('[aria-label="调整说明"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(inp, "推迟中期汇报会（虚拟）");
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => [...dlg.querySelectorAll("button")].find((b) => b.textContent.startsWith("保存")).click());
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(sent[0].summary).toBe("推迟中期汇报会（虚拟）");
+  expect(c.textContent).toContain("已保存 v2");
+  expect(c.textContent).toContain("BG-03");
+});
+
+test("issue 1229 人日页签：合同 / 已用 / 预计完工、累积图、本人行可确认", async () => {
+  base();
+  stub.mandays = async () => ({ week: "2027-01-04", contract_days: 96, used_days: 46, forecast_days: 102, conclusion: "已用 46 人日（合同 96）",
+    note: "估算只看平台内的编辑记录，不装监控；以本人确认数为准",
+    series: [{ week: "2026-12-28", cum: 40 }, { week: "2027-01-04", cum: 46 }],
+    rows: [{ username: "u1", estimated: 4, basis: "平台内有编辑记录 4 天", confirmed: null, status: "pending", status_name: "待本人确认" },
+      { username: "u2", estimated: 3, basis: "平台内有编辑记录 3 天", confirmed: 3, status: "confirmed", status_name: "本人已确认" }] });
+  const saved = [];
+  stub.saveManday = async (...a) => { saved.push(a); return {}; };
+  const c = await MANAGE("/project/BANK-A/plan?pn=md");
+  const md = c.querySelector('[aria-label="人日"]');
+  expect(md.textContent).toContain("96 人日");
+  expect(md.textContent).toContain("102 人日");
+  expect(md.querySelector('svg[aria-label="人日累积图"] polyline')).toBeTruthy();
+  expect(md.querySelectorAll('input[aria-label="本周人日"]').length).toBe(1);   // 只能确认自己的
+  await act(async () => [...md.querySelectorAll("button")].find((b) => b.textContent === "确认").click());
+  expect(saved[0]).toEqual(["BANK-A", "2027-01-04", 4]);
+  expect(c.textContent).not.toMatch(BANNED);
+});
+
+test("issue 1229 客户侧安排：按角色 × 周，超负荷标出", async () => {
+  base();
+  stub.clientSchedule = async () => ({ weeks: ["2027-01-04", "2027-01-11"], overload_at: 3, note: "按访谈日程排开",
+    rows: [{ role: "科技部", counts: [4, 0], overload: true }, { role: "风险部", counts: [0, 1], overload: false }] });
+  const c = await MANAGE("/project/BANK-A/plan?pn=cust");
+  const cs = c.querySelector('[aria-label="客户侧安排"]');
+  expect(cs.textContent).toContain("科技部");
+  expect(cs.textContent).toContain("超负荷");
+  expect(cs.querySelectorAll("tbody tr").length).toBe(2);
+});
+
+test("issue 1229 异常处理：D4 迟签分级、生成提醒文本、登记拒签分流", async () => {
+  base();
+  stub.pm = async () => ({ ...PM, chase: { contact: "赵工（虚拟）", counts: {}, items: [
+    { kind: "确认", code: "D4", what: "D4 差距分析报告 客户确认", due: "2027-01-05", late_days: 8, overdue: true, source: "客户确认记录", contact: "赵工（虚拟）" }] } });
+  stub.health = async () => ({ status: "ok", checks: { llm: "ok" } });
+  stub.signoffReminder = async () => ({ text: "您好：差距分析报告已发出，约定 2027-01-05 前签回" });
+  const sent = [];
+  stub.setSignoff = async (code, dcode, body) => { sent.push([dcode, body]); return { route_name: "范围问题 → 变更", change_order: { reg_code: "BG-04" } }; };
+  const c = await MANAGE("/project/BANK-A/exc");
+  const cur = c.querySelector('[aria-label="本项目当前异常"]');
+  expect(cur.textContent).toContain("迟签 +8 天");
+  expect(cur.textContent).toContain("亮黄灯");
+  await act(async () => [...cur.querySelectorAll("button")].find((b) => b.textContent === "生成提醒文本").click());
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(cur.querySelector('textarea[aria-label="提醒文本"]').value).toContain("2027-01-05");
+  await act(async () => [...cur.querySelectorAll("button")].find((b) => b.textContent === "登记拒签").click());
+  const sel = cur.querySelector('select[aria-label="分流"]');
+  await act(async () => { sel.value = "scope"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  const ta = cur.querySelector('textarea[aria-label="拒签原因"]');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(ta, "增加两家子公司（虚拟）");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => [...cur.querySelectorAll("button")].find((b) => b.textContent === "登记").click());
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(sent[0]).toEqual(["D4", { refused: true, route: "scope", reason: "增加两家子公司（虚拟）" }]);
+});
