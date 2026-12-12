@@ -25,7 +25,7 @@ afterEach(() => { if (root) { act(() => root.unmount()); el.remove(); root = nul
 
 const OK_BACKUP = { last_success: "2027-01-08T18:00:00+00:00", overdue: false, keep_days: 30, stale_hours: 26 };
 
-test("#1236：模板文件与备份不再单独成页签，并入运行状况页", async () => {
+test("工作项 1236：模板文件与备份不再单独成页签，并入运行状况页", async () => {
   expect(ADMIN_TABS.find((x) => x.to === "/admin/storage")).toBeUndefined();
   stub.health = async () => ({ status: "ok", checks: { database: "ok" } });
   stub.adminStorage = async () => ({ backup: OK_BACKUP, templates: { storage: false, files: [] } });

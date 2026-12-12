@@ -197,13 +197,13 @@ async function renderAt(path, routes) {
   return render(<Routes>{routes}<Route path="*" element={<Where />} /></Routes>, path);
 }
 
-test("#1236：旧交付件地址转到所属工序页工作台，带上 from=tasks", async () => {
+test("工作项 1236：旧交付件地址转到所属工序页工作台，带上 from=tasks", async () => {
   const c = await renderAt("/project/BANK-A/deliverables/D5?from=tasks",
     <Route path="/project/:code/deliverables/:dcode" element={<DeliverableRedirect />} />);
   expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n4-plan?d=D5&from=tasks");
 });
 
-test("#1236：任务卡的 docs?d= 落错页时转到所属工序页；差距分析报告走报告页工作台页签", async () => {
+test("工作项 1236：任务卡的 docs?d= 落错页时转到所属工序页；差距分析报告走报告页工作台页签", async () => {
   const route = <Route path="/project/:code/docs" element={<StepRoute seg="docs" />} />;
   let c = await renderAt("/project/BANK-A/docs?d=D3&from=tasks", route);
   expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n3-facts?d=D3&from=tasks");
@@ -212,7 +212,7 @@ test("#1236：任务卡的 docs?d= 落错页时转到所属工序页；差距分
   expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A/n3-report?tab=wb");
 });
 
-test("#1236：旧全屏对话地址回驾驶舱或我的任务（带 openAdvisor 打开右侧抽屉）", async () => {
+test("工作项 1236：旧全屏对话地址回驾驶舱或我的任务（带 openAdvisor 打开右侧抽屉）", async () => {
   let c = await renderAt("/chat/BANK-A", <Route path="/chat/:code" element={<ChatRedirect />} />);
   expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A");
   act(() => root.unmount()); el.remove();
