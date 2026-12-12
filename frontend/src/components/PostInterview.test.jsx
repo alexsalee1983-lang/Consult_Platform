@@ -1,6 +1,7 @@
 // 六期 A110：访谈后补充（问答型）——逐题点选，“改为…”须写内容，没有题目时不占位；只用虚拟客户。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const stub = {};
@@ -14,7 +15,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root, el;
 async function render(node) {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(node); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter>{node}</MemoryRouter>); });
   return el;
 }
 afterEach(() => { act(() => root.unmount()); el.remove(); for (const k in stub) delete stub[k]; });
@@ -69,4 +70,13 @@ test("没有题目也没有记录时不占位", async () => {
   stub.postInterview = async () => ({ open: 0, kinds: [], questions: [], history: [] });
   const c = await render(<PostInterview code="BANK-A" />);
   expect(c.textContent).toBe("");
+});
+
+test("页头（issue 1336，f-m2-follow）：已答 x / y 与“去事实清单”链接", async () => {
+  stub.postInterview = async () => VIEW;
+  const c = await render(<PostInterview code="BANK-A" />);
+  await act(async () => {});
+  expect(c.textContent).toContain("已答 1 / 3");
+  const a = [...c.querySelectorAll("a")].find((x) => x.textContent.includes("去事实清单"));
+  expect(a.getAttribute("href")).toBe("/project/BANK-A/n3-facts");
 });

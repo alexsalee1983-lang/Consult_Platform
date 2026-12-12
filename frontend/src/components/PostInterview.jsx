@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { notifyTodos } from "../cockpit/view.js";
+import { RelLink, StatusChip } from "./kit.jsx";
 
 // 六期 A110 访谈后补充（问答型，示意 35）：只问访谈后才知道的——矛盾定案、口径敏感点、低置信确认、启动会待定项。
 // 逐题给证据编号与选项，点选即定；“改为…”“改口径”须写内容；再补证进催收。定过的进决定记录，默认折叠。
@@ -64,7 +65,9 @@ export default function PostInterview({ code }) {
   return (
     <section className="pnl pad" aria-label="访谈后补充" style={{ marginBottom: 12 }}>
       <div className="sb"><span className="cap">访谈后补充 · <span className="mono">{v.open}</span></span>
-        <span className="sub">只问访谈后才知道的，逐题点选</span></div>
+        <span className="row g6"><span className="sub">只问访谈后才知道的，逐题点选，结果写进事实清单</span>
+          <StatusChip tone={v.questions.length ? "warn" : "ok"}>已答 {v.history.length} / {v.history.length + v.questions.length}</StatusChip>
+          <RelLink to={`/project/${encodeURIComponent(code)}/n3-facts`}>去事实清单</RelLink></span></div>
       {kinds.map(([k, name]) => (
         <section key={k} aria-label={name} className="mt10">
           <div className="cap">{name}</div>

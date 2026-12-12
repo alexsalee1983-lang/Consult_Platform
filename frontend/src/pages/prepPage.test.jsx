@@ -61,12 +61,12 @@ function base() {
   stub.clientFiles = async () => ({ exports: [] });
 }
 
-test("访谈准备：标题与四页签（问卷对齐 / 提纲 / 观察清单 / 日程），页头动作“导出离线包”", async () => {
+test("访谈准备：标题与五页签（问卷对齐 / 提纲 / 观察清单 / 日程 / 离线包），导出在离线包页签里", async () => {
   base();
   const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep");
   expect(c.querySelector("h1").textContent).toContain("访谈准备");
-  expect(tabs(c).map((b) => b.textContent)).toEqual(["问卷对齐", "提纲", "观察清单", "日程"]);
-  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "导出离线包")).toBe(true);
+  expect(tabs(c).map((b) => b.textContent)).toEqual(["问卷对齐", "提纲", "观察清单", "日程", "离线包"]);
+  expect([...c.querySelectorAll("button")].some((b) => b.textContent === "导出离线包")).toBe(false);
 });
 
 test("问卷对齐：待确认按题去重、合并放进哪场，标类型；转人工的给条数", async () => {
@@ -129,13 +129,39 @@ test("提纲与日程页签各只显示访谈计划的一面，不再套一层�
   await click(tab(c, "日程"));
   expect(c.textContent).toContain("自动排");
   expect(c.querySelector('[aria-label="提纲 科技部负责人"]')).toBeNull();
-  expect(tabs(c)).toHaveLength(4);
+  expect(tabs(c)).toHaveLength(5);
+});
+
+test("离线包页签（issue 1336，f-m2-pack）：内容/格式/数量、上次导出版本、现场模式三选、禁拍照", async () => {
+  base();
+  stub.clientFiles = async () => ({ exports: [
+    { kind: "weekly", version: 3, at: "2026-12-16T09:00:00" },
+    { kind: "interview", version: 1, at: "2026-12-14T18:20:00" },
+    { kind: "interview", version: 2, at: "2026-12-15T08:05:00" },
+  ] });
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=pack");
+  const t = c.querySelector('[aria-label="离线包内容"]').textContent;
+  expect(t).toContain("访谈日程与提纲");
+  expect(t).toContain(`${OUTLINE.cards.length} 场`);
+  expect(t).toContain("资料回收台账");
+  expect(c.textContent).toContain("上次导出 12-15 08:05 · v2");
+  const modes = c.querySelector('[aria-label="现场模式"]').textContent;
+  for (const m of ["在线", "离线包", "严格档现场工具"]) expect(modes).toContain(m);
+  expect(c.textContent).toContain("已查看，未记录");
+});
+
+test("离线包：严格档不导出，按钮灰掉并写原因", async () => {
+  base();
+  stub.project = async () => ({ ...PROJECT, tier: "strict" });
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=pack");
+  expect([...c.querySelectorAll("button")].find((b) => b.textContent === "导出离线包").disabled).toBe(true);
+  expect(c.textContent).toContain("严格档资料不出现场");
 });
 
 test("导出离线包：下载访谈计划与提纲（含各场现场要看），给出结果提示", async () => {
   base();
   stub.interviewExport = vi.fn(async () => ({ name: "BANK-A-访谈计划与提纲.docx" }));
-  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep");
+  const c = await render(<PrepPage code="BANK-A" />, "/project/BANK-A/n2-prep?tab=pack");
   await click([...c.querySelectorAll("button")].find((b) => b.textContent === "导出离线包"));
   expect(stub.interviewExport).toHaveBeenCalledWith("BANK-A");
   expect(c.textContent).toContain("已导出 BANK-A-访谈计划与提纲.docx");

@@ -30,7 +30,7 @@ const LEDGER = {
   chases: [{ id: 5, items: ["R-07"], status: "drafted", status_name: "待审", body: "请于本周提供数据管理办法。" }],
 };
 
-test("导入回收：汇总一行；点开拖入多份，逐份显示归入与结果（机密级拦截给原因）", async () => {
+test("资料回流：汇总一行；点开拖入多份，逐份显示归入与结果（机密级拦截给原因）", async () => {
   stub.materials = async () => LEDGER;
   const sent = [];
   stub.materialsIntake = async (code, files) => {
@@ -41,13 +41,13 @@ test("导入回收：汇总一行；点开拖入多份，逐份显示归入与�
     ], ledger: { ...LEDGER, overdue: 0, counts: { stored: 4 } } };
   };
   const c = await render(<MaterialImport code="BANK-A" />);
-  const bar = c.querySelector('[aria-label="导入回收"]');
+  const bar = c.querySelector('[aria-label="资料回流"]');
   expect(bar.textContent).toContain("资料台账 1 项");
   expect(bar.textContent).toContain("已回收 3");
   expect(bar.textContent).toContain("逾期 1");
   expect(bar.textContent).toContain("E-09");   // 未挂清单项
   expect(c.querySelector('[aria-label="拖入回收资料"]')).toBeNull();
-  await click(btn(c, "导入回收"));
+  await click(btn(c, "导入文件夹 / 压缩包 / 离线包"));
   const input = c.querySelector('input[type="file"]');
   expect(input.multiple).toBe(true);
   const files = [new File(["x"], "数据管理办法.docx"), new File(["y"], "附件3.xlsx")];
@@ -66,7 +66,7 @@ test("导入回收：汇总一行；点开拖入多份，逐份显示归入与�
 test("授权未签回或严格档：导入入口灰掉并写原因", async () => {
   stub.materials = async () => ({ ...LEDGER, refusal: "附件三未签回，客户资料暂不接收", chases: [] });
   const c = await render(<MaterialImport code="BANK-A" />);
-  expect(btn(c, "导入回收").disabled).toBe(true);
+  expect(btn(c, "导入文件夹 / 压缩包 / 离线包").disabled).toBe(true);
   expect(c.textContent).toContain("附件三未签回");
 });
 
@@ -151,4 +151,27 @@ test("逐项登记：改状态（替代须写说明、已入库须给资料编�
     ["due", "BANK-A", "R-07", "2027-01-12"],
     ["due", "BANK-A", "R-07", null],
   ]);
+});
+
+test("资料回流（issue 1336）：基线表 清单项/提供人/截止/状态常显；没挂项的资料列为待你确认，选清单项确认归入", async () => {
+  stub.materials = async () => LEDGER;
+  const calls = [];
+  stub.markMaterial = async (...a) => { calls.push(a); return {}; };
+  const c = await render(<MaterialImport code="BANK-A" />);
+  expect(c.querySelector("b").textContent).toBe("资料回流");
+  const base = c.querySelector('[aria-label="资料清单基线表"]');
+  expect([...base.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["清单项", "提供人", "截止", "状态"]);
+  expect(base.textContent).toContain("R-07 数据管理办法");
+  expect(base.textContent).toContain("科技部");
+  expect(base.textContent).toContain("01-05");
+  expect(base.textContent).toContain("逾期");
+  const pend = c.querySelector('[aria-label="待你确认"]');
+  expect(pend.textContent).toContain("待你确认 1");
+  expect(pend.textContent).toContain("E-09");
+  const ok = btn(pend, "确认归入");
+  expect(ok.disabled).toBe(true);
+  const sel = pend.querySelector("select");
+  await act(async () => { sel.value = "R-07"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+  await click(btn(pend, "确认归入"));
+  expect(calls).toEqual([["BANK-A", "R-07", { status: "stored", note: "", evidence_code: "E-09" }]]);
 });
