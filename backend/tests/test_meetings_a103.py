@@ -146,7 +146,9 @@ def test_extra_request_becomes_change_order_and_pending_goes_to_issues(proj):
     orders = member.get(f"/api/projects/{code}/change-orders").json()["items"]
     assert [(o["request"], o["source"], o["affects"]) for o in orders] == [("D6 加一份值班手册", mt.SOURCE, ["D6"])]
     issues = _events(code, "issues")
-    assert [e["key"] for e in issues] == ["selfeval_by"] and issues[0]["status"] == "open"
+    from app.project.kickoff_pack import AFTER                   # issue 1342：基线默认会后的项开会即记待定，同进问题清单
+    assert sorted(e["key"] for e in issues) == sorted({"selfeval_by", *AFTER})
+    assert all(e["status"] == "open" for e in issues)
     targets = {e["target"] for e in _events(code)}
     assert member.get(f"/api/projects/{code}/meeting-events").status_code == 404   # #1204 已下线
     assert {"plan", "directory", "collection", "issues"} <= targets       # B/C/D 留给 A122、A108 消费

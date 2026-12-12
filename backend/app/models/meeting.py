@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.db import Base, utcnow
@@ -56,3 +56,33 @@ class MeetingEvent(Base):
     status: Mapped[str] = mapped_column(String(16), default="open")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MeetingReturn(Base):
+    """会后固定回流材料已回流登记（issue 1342，迁移 0098）：一行 = 本会这件材料已回流；没有行 = 未回流。
+    材料清单与截止天数取产品配置 inputs.meeting_returns，规则只在 app/project/meeting_returns.py。"""
+
+    __tablename__ = "meeting_returns"
+    __table_args__ = (UniqueConstraint("meeting_id", "key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    meeting_id: Mapped[int] = mapped_column(ForeignKey("meetings.id"), index=True)
+    key: Mapped[str] = mapped_column(String(32))
+    returned_by: Mapped[str] = mapped_column(String(64))
+    returned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ConfirmWhere(Base):
+    """“请您确认”清单会上 / 会后打标（issue 1342，迁移 0098）：顾问改过的才有行，没有行按产品基线默认
+    （app/project/kickoff_pack.AFTER）。where：on 会上 / after 会后；开会时会后项自动记“待定”进离线确认表。"""
+
+    __tablename__ = "confirm_where"
+    __table_args__ = (UniqueConstraint("project_id", "kind", "key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    key: Mapped[str] = mapped_column(String(32))
+    where: Mapped[str] = mapped_column(String(8))
+    set_by: Mapped[str] = mapped_column(String(64))
+    set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
