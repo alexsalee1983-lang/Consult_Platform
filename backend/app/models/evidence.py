@@ -70,5 +70,8 @@ class Evidence(Base):
     # 删除（二期一期待办，迁移 0034）：编号保留、不复用；标题、正文、文件和解析结果清空
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_by: Mapped[str] = mapped_column(String(64), server_default="")
+    # issue 1345（迁移 0099）：资料回流里不属于资料清单的资料标“不入库”（不删，可撤销）
+    excluded_by: Mapped[str] = mapped_column(String(64), server_default="")
+    excluded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     document: Mapped[ProjectDocument | None] = relationship()
