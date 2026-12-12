@@ -1,5 +1,6 @@
 // 六期 A90、A91：交付件章节与项目页的知识可写标识（后端 app/project/kb_writable.py，B70 对账三态）。
 // 章节：可写不标；勉强 = 琥珀提示；不能写 = 猩红，质量门禁要求项目经理写理由驳回；需求未定义（灰）不标。
+import { DELIV_NAME } from "./delivNames.js";
 
 export const SECTION_CHIP = { weak: ["c-a", "知识勉强"], blocked: ["c-r", "知识不能写"] };
 
@@ -49,6 +50,53 @@ export function precheckText(pre) {
 }
 
 export const precheckPending = (pre) => !!pre?.gaps?.some((g) => !g.pushed);
+
+// 六期 issue 1362（54-v4 f-p-kb）：知识预检页逐章表与四卡。后端只给章节三态与缺口（含补齐路线、需要日期），
+// 这里按章节把缺口并进来：缺什么 = 影响该章的缺口层，哪天要用 = 缺口需要日期（无则项目级起草日），补齐方式 = 路线。
+export const PRE_MARK = { writable: ["c-g", "可写"], weak: ["c-a", "短板"], blocked: ["c-r", "无知识"] };
+// 补齐路线（后端 gap_plan.ROUTES）→ 演示稿的四种补齐方式
+const FILL_WAY = { collect: "已自动排补齐", draft: "专家认可候选", solicit: "投料箱补样例", extract: "需你补一句经验",
+  project: "等项目沉淀" };
+
+// “产品.D4.ch5” → “差距分析报告 · 第 5 章”；其他写法去掉产品前缀
+export function chapterName(key, product) {
+  const m = /^[^.]+\.(D\d)\.ch(\d+)$/.exec(key || "");
+  if (m && DELIV_NAME[m[1]]) return `${DELIV_NAME[m[1]]} · 第 ${Number(m[2])} 章`;
+  return String(key || "").replace(`${product}.`, "");
+}
+
+export function precheckRows(pre) {
+  if (!pre?.defined) return [];
+  return (pre.chapters || []).map((c) => {
+    const gaps = (pre.gaps || []).filter((g) => (g.chapters || []).includes(c.chapter));
+    const dates = gaps.map((g) => g.need_by).filter(Boolean).sort();
+    const ok = c.status === "writable";
+    let way = "—";
+    if (!ok) {
+      const g = gaps.find((x) => x.state !== "closed") || gaps[0];
+      if (!g) way = "需你补一句经验或指定参考";
+      else if (!g.pushed) way = "待生成补齐计划";
+      else way = `${FILL_WAY[g.route] || g.route_label || "已自动排补齐"} · ${g.state_label}`;
+    }
+    const [cls, label] = PRE_MARK[c.status] || ["c-n", c.label];
+    return { key: c.chapter, name: chapterName(c.chapter, pre.product), status: c.status, cls, label,
+      missing: ok ? "—" : gaps.map((g) => g.layer).join("、") || "—", needBy: dates[0] || pre.need_by || "", way };
+  });
+}
+
+// 四卡：可写章节 x / 共 n；短板（起草前需补齐）；无知识（只能出骨架）；最早要用（未写成的章里最早的需要日期）
+export function precheckCards(pre) {
+  const rows = precheckRows(pre);
+  const open = rows.filter((r) => r.status !== "writable" && r.needBy).sort((a, b) => a.needBy.localeCompare(b.needBy));
+  const first = open[0];
+  const n = (s) => pre?.counts?.[s] ?? rows.filter((r) => r.status === s).length;   // 后端计数为准（章节列表最多 200 行）
+  return {
+    writable: n("writable"), total: n("writable") + n("weak") + n("blocked"), weak: n("weak"), blocked: n("blocked"),
+    earliest: first ? first.needBy : pre?.need_by || "", earliestOf: first ? first.name : "",
+  };
+}
+
+export const mmdd = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || "") ? d.slice(5) : d || "—");
 
 // 六期 B48①：编辑器的本章槽位三态 + 原因（后端 app/project/kb_draft_gap.py，只读 B70 对账；v4 定稿口径）。
 // 一色一义，全页同此：绿 = 可写，琥珀 = 勉强（能写，要核对），猩红 = 不能写（必填或依据缺），灰 = 需求未定义（不计缺口）。
