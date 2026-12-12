@@ -1,27 +1,20 @@
 // 项目内各页（四期 A37，docs/交付链输入输出方案.md 8.1）：项目栏（左）+ 页面（右）。项目栏放全景、“输入 → 需求 → 分析 → 输出”
 // 竖向交付链、八份交付件、调研助手、设置，取代 A25② 的横向五导航；各页复用已有面板组件。
 // 条目上的“⌖ 全景”回全景并带 focus（节点 id 与 GET .../panorama 一致）。调研助手全屏单开（现场用），交付件页挂在“输出”下。
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import AnalysisDesk from "../components/AnalysisDesk.jsx";
 import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader, RelLink } from "../components/kit.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
 import { DocsTable } from "../components/DocsBoard.jsx";
-import Evidence from "../components/Evidence.jsx";
 import Closeout, { closeTab } from "../components/Closeout.jsx";
 import Retention from "../components/Retention.jsx";
-import SelfEval from "../components/SelfEval.jsx";
-import StrictCards from "../components/StrictCards.jsx";
 import Survey from "../components/Survey.jsx";
-import InterviewPlan from "../components/InterviewPlan.jsx";
 import MeetingTabs, { MIDTERM, REVIEW } from "../components/MeetingTabs.jsx";
-import Tradeoffs from "../components/Tradeoffs.jsx";
-import { canPersist } from "../survey/draft.js";
 import { blockedReason, can } from "../allowed.js";
-import { inputCounts, notifyTodos, outputCounts } from "../cockpit/view.js";
+import { notifyTodos, outputCounts } from "../cockpit/view.js";
 import { stepName } from "../cockpit/navTree.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
@@ -64,6 +57,7 @@ export function ProjectLayout() {
   // 负责人 11-28：立项后第一件事是配人。项目经理进项目时若项目里只有他一人，各页顶部都提示（谁立的项都一样）
   const { user } = useAuth();
   const [alone, setAlone] = useState(false);
+  const [strict, setStrict] = useState(false);
   useEffect(() => {
     let live = true;
     setAlone(false);
@@ -72,9 +66,22 @@ export function ProjectLayout() {
     }).catch(() => {});   // 可忽略：只是“待配成员”提示条，取不到就不显示，不影响页面功能和权限
     return () => { live = false; };
   }, [code, user?.username]);
+  // issue 1223（54-v4 STRICTBAR）：严格档项目每页顶部一条提示条；只是提示，取不到项目就不显示，各页自己的严格档拦截照旧
+  useEffect(() => {
+    let live = true;
+    setStrict(false);
+    api.project(code).then((p) => { if (live) setStrict(p?.tier === "strict"); }).catch(() => {});
+    return () => { live = false; };
+  }, [code]);
   const onSettings = pathname.endsWith("/settings");
   return (
     <div className="proj-in">
+      {strict && (
+        <div className="sbn" role="note" aria-label="严格档提示">
+          <span className="chip c-v">严格档 · 只收摘要卡</span>
+          <span className="sub">资料不出客户现场；本页只显示客户书面同意后的去标识摘要卡内容，单位、部门、系统一律用占位符（【单位A】【部门1】【系统1】）</span>
+        </div>
+      )}
       {alone && !onSettings && (
         <div className="note-amber" role="status" aria-label="待配项目成员">
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
@@ -95,200 +102,6 @@ export function useProject(code) {
 }
 
 export const head = (p, title) => <PageHeader cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`${title} · ${p.service}`} />;
-
-// 输入页分层（A71，负责人 12-02）：合同 → [调研包已发布] → 场前回收 → 现场访谈，有先后。
-// 调研包是输出（交付件），这里只当关口显示：未发布时场前自评、现场填答都不能开始（A59）。
-// 顶部流程条看进度，下面按层竖排；合同核对完、授权签齐后第 1 层收起成摘要。只算状态，不改各层接口。
-export function inputStages({ intake, evs, packs, d2, selfevals, strict }) {
-  const card = intake?.card;
-  const miss = intake?.gate1?.missing || [];
-  let c;
-  if (intake && !intake.intake) c = { st: "done", tip: "旧流程项目 · 要点在启动包表单" };
-  else if (!intake) c = { st: "todo", tip: "读取中" };
-  else if (card?.status === "checked") c = miss.length ? { st: "doing", tip: `已核对 · 关口 1 还差 ${miss.length} 项` } : { st: "done", tip: `v${card.version} 已核对 · 授权已签` };
-  else if (card?.status === "extracting") c = { st: "doing", tip: "正在抽取要点" };
-  else if (card) c = { st: "doing", tip: "要点卡待核对" };
-  else c = { st: "todo", tip: strict ? "待手填要点卡" : "待上传合同" };
-  const pub = d2 && !d2.error;
-  const g = pub ? { st: "done", tip: `${d2.code} · ${d2.questions?.length || 0} 题` } : { st: "todo", tip: "未发布" };
-  const list = evs || [];
-  const docs = list.filter((e) => e.kind === "document").length;
-  const notes = list.filter((e) => e.kind === "interview" || e.kind === "observation").length;
-  const live = (selfevals || []).filter((x) => x.status !== "superseded");
-  const imp = live.filter((x) => x.status === "imported").length;
-  let v;
-  if (strict) v = { st: "doing", tip: "严格档 · 只收摘要卡" };
-  else if (live.length && imp === live.length) v = { st: "done", tip: `资料 ${docs} · 自评答卷 ${imp} / ${live.length}` };
-  else if (docs || live.length) v = { st: "doing", tip: `资料 ${docs} · 自评答卷 ${imp} / ${live.length}` };
-  else v = { st: "todo", tip: "待交资料、发自评包" };
-  const back = (packs || []).reduce((n, k) => n + (k.returned || 0), 0);
-  const s = back || notes ? { st: "doing", tip: `现场答卷回传 ${back} 次 · 纪要 ${notes}` }
-    : { st: "todo", tip: pub ? "待现场访谈" : "待调研包发布" };
-  return {
-    gate: { key: "d2", name: "调研包", ...g },
-    stages: [
-      { key: "contract", n: 1, name: "合同", title: "合同要点卡与授权", out: "范围、不包含项、档位 → 启动包与立项设置", ...c },
-      { key: "prep", n: 2, name: "场前回收", title: strict ? "去标识摘要卡" : "客户资料与自评答卷", out: "资料预填与自评答案 → 答案池，自评收回后生成现场议程", ...v },
-      { key: "onsite", n: 3, name: "现场访谈", title: "调研助手（纪要在回收补录）", out: "现场答卷与纪要 → 答案池 → 调研事实清单", ...s },
-    ],
-  };
-}
-
-const EV_KIND = { document: "资料", interview: "访谈纪要", observation: "现场观察" };
-const STAGE_CHIP = { done: ["c-g", "已完成"], doing: ["c-a", "进行中"], todo: ["c-n", "未开始"] };
-
-function Stage({ s, last, aside, children }) {
-  const [cls, label] = STAGE_CHIP[s.st];
-  return (
-    <section className={`in-stage in-${s.st}`} id={`stage-${s.key}`} aria-label={`第 ${s.n} 层 · ${s.name}`}>
-      <div className="in-stage-rail"><span className="in-stage-num mono">{s.st === "done" ? "✓" : s.n}</span>{!last && <span className="in-stage-line" />}</div>
-      <div className="in-stage-main">
-        <div className="in-stage-hd">
-          <div>
-            <div className="cap">第 {s.n} 层 · {s.name}</div>
-            <h2 className="h2 in-stage-ttl">{s.title} <span className={`chip ${cls}`}>{label}</span></h2>
-          </div>
-          <div className="in-stage-out sub">{s.tip}<br />产出：{s.out}</div>
-        </div>
-        {aside}
-        {children}
-      </div>
-    </section>
-  );
-}
-
-export function InputPage({ code }) {
-  const { p, error, load } = useProject(code);
-  const [evs, setEvs] = useState(null);
-  const [intake, setIntake] = useState(null);
-  const [packs, setPacks] = useState(null);
-  const [d2, setD2] = useState(null);
-  const [selfevals, setSelfevals] = useState(null);
-  const { bad, load: track } = useFails();
-  const loadEvs = useCallback(() => { track("evs", api.evidences(code), setEvs); }, [code, track]);
-  const loadIntake = useCallback(() => { track("intake", api.intake(code), setIntake); }, [code, track]);
-  const loadPacks = useCallback(() => {
-    track("packs", api.surveyPacks(code), setPacks);
-    track("selfevals", api.selfevalPacks(code), setSelfevals);
-  }, [code, track]);
-  useEffect(loadEvs, [loadEvs]);
-  useEffect(loadIntake, [loadIntake]);
-  useEffect(() => {
-    loadPacks();
-    api.d2Pack(code).then(setD2).catch((e) => setD2({ error: e.message }));   // 失败文案已在“先发布调研包”条里显示
-  }, [code, loadPacks]);
-  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  const strict = p.tier === "strict";
-  const { gate, stages } = inputStages({ intake, evs, packs, d2, selfevals, strict });
-  const [c, v, s] = stages;
-  const card = intake?.card;
-  const folded = c.st === "done" && card;
-  const clarify = Object.values(card?.fields || {}).filter((f) => f.state === "clarify").length;
-  const d2Link = `${base(p.code)}/deliverables/D2`;
-  const needD2 = gate.st !== "done" && (
-    <div className="note-amber" role="status">先发布调研包{d2?.error ? `：${d2.error}` : ""}。<Link to={d2Link}>去调研包</Link></div>
-  );
-  const items = (kinds) => (evs || []).filter((e) => kinds.includes(e.kind));
-  const reload = () => { load(); loadEvs(); };
-  return (
-    <>
-      {head(p, "输入")}
-      {bad.evs && <LoadFail what="回收记录" onRetry={loadEvs} />}
-      {bad.intake && <LoadFail what="合同与立项资料" onRetry={loadIntake} />}
-      {(bad.packs || bad.selfevals) && <LoadFail what="调研包与场前自评" onRetry={loadPacks} />}
-      <CockpitDesk code={p.code} seg="input" counts={inputCounts(stages, gate)}
-        records={{ title: "回收记录", n: (evs || []).length, body: (
-          <ul className="lst">
-            {(evs || []).map((e) => <li key={e.id} className="sb"><span>{e.title || e.filename || `资料 ${e.id}`}</span><span className="sub">{EV_KIND[e.kind] || e.kind}</span></li>)}
-            {!bad.evs && (evs || []).length === 0 && <li><EmptyState title="还没有收到资料或纪要">在上方上传资料，或在会议页确认纪要。</EmptyState></li>}
-          </ul>
-        ) }}>
-      <nav className="in-flow pnl" aria-label="输入分层">
-        {stages.map((x, i) => (
-          <Fragment key={x.key}>
-            {i === 1 && (
-              <>
-                <span className="in-flow-arrow" aria-hidden="true">→</span>
-                <Link className={`in-flow-gate in-${gate.st}`} to={d2Link} title="调研包在交付件里生成，项目经理签署后发布">
-                  <span className="mono">{gate.st === "done" ? "✓" : "!"}</span><span><b>{gate.name}</b><span className="sub">{gate.tip}</span></span>
-                </Link>
-              </>
-            )}
-            {i > 0 && <span className="in-flow-arrow" aria-hidden="true">→</span>}
-            <a className={`in-flow-step in-${x.st}`} href={`#stage-${x.key}`}>
-              <span className="in-stage-num mono">{x.st === "done" ? "✓" : x.n}</span>
-              <span><b>{x.name}</b><span className="sub">{x.tip}</span></span>
-            </a>
-          </Fragment>
-        ))}
-      </nav>
-
-      <Stage s={c} aside={<>
-        {clarify > 0 && <div className="row"><Link className="rq-src" to={`${base(p.code)}/n1-meet`}>启动会 · 待澄清 {clarify} 项 ⤵</Link></div>}
-        {/* 六期 #1147：合同要点卡与授权台账、项目画像的维护处在 立项 › 合同，这里只看摘要 */}
-        <div className="in-stage-sum pnl">
-          {folded && (
-            <div className="in-kv-grid">
-              {(intake.fields || []).slice(0, 6).map((f) => (
-                <div key={f.key} className="in-kv-tile"><span className="sub">{f.name}</span><div className="in-kv-v">{card.fields[f.key]?.value || "—"}</div></div>
-              ))}
-            </div>
-          )}
-          <RelLink to={`${base(p.code)}/p0-contract`}>{folded ? "立项 › 合同（要点卡与授权台账）" : "去 立项 › 合同 核对要点卡、登记授权"}</RelLink>
-        </div>
-      </>} />
-
-      <Stage s={v} aside={<>
-        {!strict && intake?.data_refusal && <div className="note-amber" role="status">先完成第 1 层：{intake.data_refusal}</div>}
-        {needD2}
-      </>}>
-        {strict ? <StrictCards code={p.code} onChange={load} /> : (
-          <>
-            <Evidence code={p.code} strict={strict} only="document" items={items(["document"])} onChange={reload} />
-            {canPersist(p.tier) && packs && <SelfEval code={p.code} packs={packs} />}
-          </>
-        )}
-      </Stage>
-
-      <Stage s={s} last aside={needD2}>
-        <InterviewPlan code={p.code} />
-        <div className="pnl pad" aria-label="调研助手">
-          <ol className="in-steps">
-            <li><b>快速确认</b><span className="sub">资料与自评已答的，现场只核一句</span></li>
-            <li><b>议程</b><span className="sub">矛盾、不清楚、开放题</span></li>
-            <li><b>补问</b><span className="sub">证据不足的当场追问</span></li>
-            <li><b>回传</b><span className="sub">现场答卷进答案池</span></li>
-          </ol>
-          <div className="sb">
-            <Link className="btnp lnkb" to={`${base(p.code)}/survey`}>打开调研助手 ⤢</Link>
-            <LocateLink code={p.code} node="client:evidence" />
-          </div>
-        </div>
-        {/* 六期 #1147：纪要与观察的补录在 现场访谈 › 回收 */}
-        <div className="row"><RelLink to={`${base(p.code)}/n2-back?tab=obs`}>现场访谈 › 回收（纪要与观察、访谈后待确认）</RelLink></div>
-      </Stage>
-      </CockpitDesk>
-    </>
-  );
-}
-
-// 分析页 = 专家判断台（五期 A74）+ 方案取舍（六期 A114）：六类判断 + 签调研事实清单与差距分析报告；成熟度图在差距分析报告页
-export function AnalysisPage({ code }) {
-  const { p, error, load } = useProject(code);
-  if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
-  return (
-    <>
-      {head(p, "分析")}
-      {/* 六期 #1147：访谈后待确认搬到 现场访谈 › 回收，差距判定清单搬到 中期汇报 › 报告 › 判定例外 */}
-      <div className="row mb8">
-        <RelLink to={`${base(p.code)}/n2-back?tab=follow`}>现场访谈 › 回收 › 访谈后待确认</RelLink>
-        <RelLink to={`${base(p.code)}/n3-report?tab=judge`}>中期汇报 › 报告 › 判定例外</RelLink>
-      </div>
-      <AnalysisDesk code={p.code} />
-      <Tradeoffs code={p.code} />
-    </>
-  );
-}
 
 // 六期 去老代码⑥（issue 924）：启动会 › 会议 = 会议四页签（A128，会议模式 / 纪要 / 回收 / 意见），替换四期需求页；
 // 需求页里待确认的客户要求与变更单挪到 交付管理 › 变更（ScopeAsks）。

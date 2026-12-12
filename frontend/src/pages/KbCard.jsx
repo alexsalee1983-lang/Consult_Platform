@@ -9,7 +9,7 @@ import { EmptyState, PageHeader } from "../components/kit.jsx";
 // 六期 A156（总成 2.3“从任务卡进来就是这张卡的处理页”；走查 EX1、EX2、EX3、LD1）：知识侧单卡处理页。
 // 我的任务里的新增槽位提议、槽位删减 / 降级、规则校准、黄金样例认可、本体变更、试写校准规则变更待审卡直达这里，
 // 办完回我的任务并提示“已收 1 张”；健康总览只留计数，不再承担处理。只显示编号、计数与状态，不含检索原文和交付件正文。
-// 试写校准规则变更只给咨询业务负责人批（审批抽屉：批准 / 驳回 + 理由）；其余只给知识专家，别人只读。
+// 试写校准规则变更只给咨询业务负责人批（审批抽屉：批准 / 驳回 + 理由）；本体变更核对只给知识管理员且作者不能自审（#1264）；其余只给知识专家，别人只读。
 export const DONE_NOTICE = "已收 1 张";
 const slotText = (s) => (s ? `need ${s.need}${s.required ? " · 必需" : ""}` : "已删除");
 const sameRef = (ref) => (c) => String(c.ref_id) === ref;
@@ -50,6 +50,17 @@ export const CARD_KINDS = {
     decide: (c, decision, objective) => api.kbDecideOntologyChange(c.ref_id, decision, objective),
     body: (c) => <span className="sub">{c.product} · {c.control} {c.control_name} · 待挂载 {c.size} 条{c.reason ? ` · ${c.reason}` : ""}</span>,
   },
+  "pool-check": {
+    // #1264：专家认可的新检查点由作者以外的知识管理员核对编号与措辞；通过只记审计，退回把检查点标 returned
+    title: "本体变更核对", who: "knowledge_admin", yes: "核对通过", no: "退回", self: true,
+    load: (ref) => api.kbLinkPool().then((d) => (d.checks || []).filter((c) => !ref || c.checkpoint === ref)
+      .map((c) => ({ ...c, ref_id: c.checkpoint, title: `本体变更待核对：${c.checkpoint}` }))),
+    decide: (c, decision) => api.kbCheckOntologyChange(c.checkpoint, decision === "accept"),
+    body: (c) => (
+      <span className="sub"><span className="mono">{c.checkpoint}</span> · {c.product} · {c.control}
+        · 目标措辞“{c.objective || "（未写）"}” · 作者 {c.author}</span>
+    ),
+  },
   trial: {
     title: "试写校准规则变更审批", who: "project_lead", yes: "批准", no: "驳回", drawer: true,
     text: { label: "理由", required: true },
@@ -67,7 +78,9 @@ export const CARD_KINDS = {
   },
 };
 
-function Decide({ spec, card, can, onDone }) {
+const WHO = { project_lead: "咨询业务负责人", knowledge_admin: "知识管理员", knowledge_expert: "知识专家" };
+
+function Decide({ spec, card, can, mine, onDone }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -84,7 +97,8 @@ function Decide({ spec, card, can, onDone }) {
       setBusy(false);
     }
   }
-  if (!can) return <span className="sub">只读：这张卡由{spec.who === "project_lead" ? "咨询业务负责人" : "知识专家"}处理。</span>;
+  if (!can) return <span className="sub">只读：这张卡由{WHO[spec.who]}处理。</span>;
+  if (mine) return <span className="sub">作者不能自审，请由另一位知识管理员核对。</span>;
   return (
     <div className="col g6">
       {spec.text && (
@@ -101,12 +115,12 @@ function Decide({ spec, card, can, onDone }) {
   );
 }
 
-function CardItem({ spec, card, can, onDone }) {
+function CardItem({ spec, card, can, mine, onDone }) {
   return (
     <section className="pnl pad g8" aria-label={card.title}>
       <h2 className="h2">{card.title}</h2>
       {spec.body(card)}
-      <Decide spec={spec} card={card} can={can} onDone={onDone} />
+      <Decide spec={spec} card={card} can={can} mine={mine} onDone={onDone} />
     </section>
   );
 }
@@ -142,7 +156,8 @@ export default function KbCard() {
   if (!items) return <>{header}<Loading /></>;
   const can = hasRole(user, spec.who);
   if (!items.length) return <>{header}<EmptyState title="这张卡已处理或已不在待办里" action={toTasks} /></>;
-  const list = items.map((c) => <CardItem key={c.ref_id} spec={spec} card={c} can={can} onDone={finished} />);
+  const list = items.map((c) => <CardItem key={c.ref_id} spec={spec} card={c} can={can}
+    mine={Boolean(spec.self && c.author === user?.username)} onDone={finished} />);
   return (
     <div className="col g12">
       {header}

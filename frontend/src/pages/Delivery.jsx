@@ -7,6 +7,7 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { can } from "../allowed.js";
 import { Loading, LoadFail, ProjectLoading } from "../components/common.jsx";
+import ClientRequests from "../components/ClientRequests.jsx";
 import Closeout from "../components/Closeout.jsx";
 import ConclusionDispute from "../components/ConclusionDispute.jsx";
 import Members from "../components/Members.jsx";
@@ -135,6 +136,7 @@ export function DeliveryManagePage({ code }) {
             <>
               <div className="sub">不按计划走时在这里处置；每一步留痕。</div>
               <ExcActions code={code} onDispute={() => setDispute((n) => n + 1)} />
+              <ClientRequests code={code} onChange={load} />
               <CurrentExc code={code} />
               <Closeout p={p} onChange={load} />
               <ConclusionDispute p={p} openSignal={dispute} />

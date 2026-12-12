@@ -265,8 +265,10 @@ export const api = {
   renameEvidence: (code, ev, title) =>
     request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}`,
       { method: "PATCH", body: JSON.stringify({ title }) }),
-  deleteEvidence: (code, ev) =>
-    request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}`, { method: "DELETE" }),
+  // misfiled：客户误交（#1237 第 7 条），删除后登记“24 小时内告知客户”
+  deleteEvidence: (code, ev, misfiled = false) =>
+    request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}${misfiled ? "?misfiled=true" : ""}`,
+      { method: "DELETE" }),
   // 仅现场使用（M4 ③）：项目经理凭客户书面通知标注，平台删除原件和解析结果，不可撤销
   markLocalOnly: (code, ev, request_ref) =>
     request(`/api/projects/${encodeURIComponent(code)}/evidences/${encodeURIComponent(ev)}/local-only`,
@@ -312,6 +314,15 @@ export const api = {
   fieldMatrix: (code) => request(`/api/projects/${encodeURIComponent(code)}/field-matrix`),
   patchProject: (code, changes) =>
     request(`/api/projects/${encodeURIComponent(code)}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  // #1237 G2：客户要求与安全事件台账、改严格档、访问记录摘要导出（只计数，不含原文）
+  clientRequests: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-requests`),
+  addClientRequest: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/client-requests`, { method: "POST", body: JSON.stringify(body) }),
+  doneClientRequest: (code, id, done_ref) => request(`/api/projects/${encodeURIComponent(code)}/client-requests/${id}/done`,
+    { method: "POST", body: JSON.stringify({ done_ref }) }),
+  toStrict: (code, ref) =>
+    request(`/api/projects/${encodeURIComponent(code)}/tier`, { method: "POST", body: JSON.stringify({ tier: "strict", ref }) }),
+  accessSummaryCsv: (code) => download(`/api/projects/${encodeURIComponent(code)}/access-summary?format=csv`),
   // 六期 A167：客户关键人；签回过的人不删不改名只标离任 / 换人，授权书签字人姓名只经变更登记改
   keyPersons: (code) => request(`/api/projects/${encodeURIComponent(code)}/key-persons`),
   addKeyPerson: (code, body) =>

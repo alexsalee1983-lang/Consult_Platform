@@ -133,5 +133,7 @@ def _store(code: str, card: dict) -> None:
 
 def test_old_contract_routes_removed():
     """六期 去老代码（issue 924）：四期需求页已删，合同核查、澄清清单 Word、纪要导入接口无人再用，整组下线。"""
-    paths = {getattr(r, "path", "") for r in app.routes}
+    from .routes import api_paths
+
+    paths = api_paths(app)
     assert not [p for p in paths if "/contract/" in p]
