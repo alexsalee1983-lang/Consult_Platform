@@ -98,7 +98,7 @@ export function ContractLock({ code, onDone }) {
               <div className="sub">{r.sources.map((s) => `${s.basis_name}：${s.value || "未提及"}`).join(" · ")}</div>
               <div className="row wrap mt6">
                 {DECISION_ORDER.map((k) => (
-                  <button key={k} type="button" className={r.choice === k ? "btnp sm" : "btn sm"} aria-pressed={r.choice === k}
+                  <button key={k} type="button" className={r.choice === k ? "btn sm on" : "btn sm"} aria-pressed={r.choice === k}
                     disabled={busy || locked || !st.is_manager} onClick={() => run(() => api.decideContract(code, r.key, k))}>
                     {st.decision_choices?.[k] || k}
                   </button>
