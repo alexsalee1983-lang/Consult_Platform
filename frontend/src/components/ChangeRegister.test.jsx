@@ -25,9 +25,9 @@ const SUMMARY = { counts: { draft: 1 }, contract_days: 96, days_effective: 0.5, 
   series: [{ reg_code: "BG-01", date: "2027-01-05", days: 0.5, cum: 0.5 }] };
 const ITEMS = [
   { id: 1, reg_code: "BG-01", request: "中期汇报提前一周", kind_name: "时间", origin: "启动会意见", source: "记为变更", days: 0.5, affects: [],
-    status: "effective", status_name: "已生效", verdict: "adjust", verdict_name: "范围内调整", allowed_actions: [] },
+    status: "effective", status_name: "已生效", verdict: "adjust", baseline_check: "合同未约定具体日期", verdict_name: "范围内调整", allowed_actions: [] },
   { id: 2, reg_code: "BG-02", request: "新增数据安全考核办法", kind_name: "客户额外需求", origin: "风险部电话", source: "记为变更", days: 6, affects: ["D6"],
-    commercial: true, status: "draft", status_name: "待项目经理确认", verdict: "", created_by: "u1", allowed_actions: ["clarify", "adjust", "formal", "confirm", "reject"] },
+    commercial: true, baseline_check: "超出（范围基线 v1 不含）", status: "draft", status_name: "待项目经理确认", verdict: "", created_by: "u1", allowed_actions: ["clarify", "adjust", "formal", "confirm", "reject"] },
   { id: 3, reg_code: "BG-03", request: "分行补 1 场访谈", kind_name: "范围", origin: "", source: "会议纪要", days: null, affects: [],
     status: "agreement", status_name: "待补充协议", verdict: "formal", verdict_name: "正式变更", allowed_actions: ["agreement_signed", "reject"] },
 ];
@@ -37,16 +37,21 @@ const stubAll = (items = ITEMS) => {
   stub.clientFiles = async () => ({ exports: [] });
 };
 
-test("登记册一份表：编号、内容、类型、来源、影响评估、判定、状态；待判定的给建议", async () => {
+test("登记册一份表（issue 1333 按 54-v4）：编号、内容、类型、来源、对照基线、影响、状态；判定并入状态列", async () => {
   stubAll();
   const c = await render();
   const t = c.querySelector('table[aria-label="变更登记表"]');
-  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["编号", "内容", "类型", "来源", "影响评估", "判定", "状态"]);
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["编号", "内容", "类型", "来源", "对照基线", "影响（Agent 评估）", "状态"]);
   const rows = [...t.querySelectorAll("tbody tr")];
   expect(rows[0].textContent).toContain("范围内调整");
   expect(rows[1].textContent).toContain("+6 人日");
   expect(rows[1].textContent).toContain("超出合同");
   expect(rows[1].textContent).toContain("建议：正式变更");
+  expect(rows[1].textContent).toContain("待项目经理评估");
+  expect(rows[1].querySelectorAll("td")[4].textContent).toBe("超出（范围基线 v1 不含）");
+  expect(rows[0].querySelectorAll("td")[4].textContent).toBe("合同未约定具体日期");
+  expect(rows[2].querySelectorAll("td")[4].textContent).toBe("—");               // 旧数据没有对照结论时显示破折号
+  expect(rows[2].querySelectorAll("td")[6].textContent).toContain("正式变更");
   expect(rows[2].textContent).toContain("会议纪要");          // 没有来源页时显示登记来源
   expect(t.parentElement.className).toBe("tbl-wrap");
   expect(c.textContent).toContain("范围基线 v1");

@@ -1,4 +1,5 @@
-// issue 1229（54-v4 M6.change / 交付管理 › 变更）：变更登记册只留一份表——编号、内容、来源、影响评估、判定、状态；
+// issue 1229（54-v4 M6.change / 交付管理 › 变更）：变更登记册只留一份表——编号、内容、类型、来源、对照基线、影响（Agent 评估）、状态；
+// issue 1333：按底稿 f-change 加“对照基线”列（对照合同要点卡的一句结论，后端 baseline_check），判定并入状态列。
 // 待判定的点“去判定”在抽屉里三选一（范围内澄清 / 范围内调整 / 正式变更）；正式变更出变更单给客户签，签回后基线升版。
 // 页头一张图：合同人日对照“合同 + 已生效变更”的累计人日，待定的虚线外推，图旁一句结论（设计总成 v2 第 221 行“去文字墙”）。
 import { useCallback, useEffect, useState } from "react";
@@ -141,19 +142,20 @@ export default function ChangeRegister({ code }) {
       {items.length ? (
         <div className="tbl-wrap">
           <table className="tbl" aria-label="变更登记表">
-            <thead><tr><th>编号</th><th>内容</th><th>类型</th><th>来源</th><th>影响评估</th><th>判定</th><th>状态</th></tr></thead>
+            <thead><tr><th>编号</th><th>内容</th><th>类型</th><th>来源</th><th>对照基线</th><th>影响（Agent 评估）</th><th>状态</th></tr></thead>
             <tbody>{items.map((o) => {
               const judgeable = JUDGE.some((k) => can(o, k)) && o.status === "draft";
               return (
                 <tr key={o.id}>
                   <td>{o.reg_code}</td><td>{o.request}</td><td>{o.kind_name}</td><td>{o.origin || o.source}</td>
-                  <td>{impactText(o)}</td>
-                  <td>{o.verdict ? <span className={`chip ${VERDICT_TONE[o.verdict]}`}>{o.verdict_name}</span>
-                    : o.status === "draft" ? <span className="chip c-a">建议：{o.commercial ? "正式变更" : "范围内调整"}</span> : "—"}</td>
+                  <td>{o.baseline_check || "—"}</td><td>{impactText(o)}</td>
                   <td>{o.status === "draft"
-                    ? (judgeable ? <button className="btnp" onClick={() => setJudge(o)}>去判定</button>
-                      : <span className="sub" role="note">待项目经理判定 · {blockedReason(o, "formal")}</span>)
-                    : <span className="row g6"><span className={`chip ${o.status === "effective" || o.status === "recorded" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span>
+                    ? <span className="row g6"><span className="chip c-a">待项目经理评估</span>
+                      <span className="sub">建议：{o.commercial ? "正式变更" : "范围内调整"}</span>
+                      {judgeable ? <button className="btnp" onClick={() => setJudge(o)}>去判定</button>
+                        : <span className="sub" role="note">待项目经理判定 · {blockedReason(o, "formal")}</span>}</span>
+                    : <span className="row g6">{o.verdict && <span className={`chip ${VERDICT_TONE[o.verdict]}`}>{o.verdict_name}</span>}
+                      <span className={`chip ${o.status === "effective" || o.status === "recorded" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span>
                       {o.status === "agreement" && can(o, "agreement_signed") && <button className="btn sm" onClick={() => signed(o)}>客户已签回</button>}</span>}</td>
                 </tr>);
             })}</tbody>

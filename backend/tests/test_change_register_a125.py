@@ -130,3 +130,19 @@ def test_issue_1229_summary_gives_contract_days_for_cumulative_chart():
     code, member, pm = _clients()
     s = pm.get(f"/api/projects/{code}/change-orders").json()["summary"]
     assert s["contract_days"] == quote.params()["base_days"]["standard"]
+
+
+def test_issue_1333_baseline_check_column():
+    """54-v4 f-change“对照基线”：超出合同的标超出（基线版本），人员变化为“—”，未带工期的时间变更是“合同未约定具体日期”，其余在档位范围内。"""
+    code, member, pm = _clients()
+    _reg(member, code)
+    _reg(member, code, request="顾问请假一周", kind="staff", commercial=False, days=None, affects=[])
+    _reg(member, code, request="中期汇报提前一周", kind="time", commercial=False, days=0, affects=[])
+    _reg(member, code, request="中期汇报后移两周", kind="time", commercial=False, days=None, weeks=2, affects=[])
+    _reg(member, code, request="分行补 1 场访谈", kind="scope", commercial=False, days=0.5, affects=[])
+    got = {i["request"]: i["baseline_check"] for i in pm.get(f"/api/projects/{code}/change-orders").json()["items"]}
+    assert got[ASK] == "超出（范围基线 v1 不含）"
+    assert got["顾问请假一周"] == "—"
+    assert got["中期汇报提前一周"] == "合同未约定具体日期"
+    assert got["中期汇报后移两周"] == "影响合同工期（+2 周）"
+    assert got["分行补 1 场访谈"] == "在档位范围内"
