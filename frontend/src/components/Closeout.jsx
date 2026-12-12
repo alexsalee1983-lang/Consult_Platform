@@ -6,6 +6,7 @@ import { EmptyState } from "./kit.jsx";
 import ClientFileBench from "./ClientFileBench.jsx";
 import { Loading } from "./common.jsx";
 import ClosingDeletion from "./ClosingDeletion.jsx";
+import Disposal from "./Disposal.jsx";
 import { useAuth } from "../auth.jsx";
 import Retro from "./Retro.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
@@ -18,6 +19,13 @@ const KIND_NAME = { terminate: "终止", early_close: "提前结项" };
 // 六期 #1230：收尾从一页长滚动改成四个页签（54-v4 n5-close：验收对照 → 复盘与沉淀 → 归档 → 数据处置），?tab= 直达
 export const CLOSE_TABS = [["accept", "验收"], ["retro", "复盘"], ["archive", "归档"], ["dispose", "处置"]];
 export const closeTab = (t) => (CLOSE_TABS.some(([k]) => k === t) ? t : "accept");
+// issue 1334：页签模式页头只一层标题，按底稿 f-accept / f-retro / f-archive / f-dispose（不再叠“结项清单”）
+export const CLOSE_HEAD = {
+  accept: ["验收对照", "按合同验收标准逐条对照交付件、签字记录和外发登记"],
+  retro: ["复盘与沉淀", "结项汇报后 5 个工作日内完成，排在归档、数据处置之前（去标识候选要从项目资料里取）"],
+  archive: ["交付归档包", "终版交付件、签字页、外发登记和验收对照一次打包，交公司档案"],
+  dispose: ["数据处置", "兑现告知书承诺：合同约定结项后删除或返还；到期由平台发起"],
+};
 
 // 归档包（54-v4 收尾 › 归档）：终版交付件、签字页、外发登记和验收对照一次打包；只出数字
 function Archive({ a }) {
@@ -26,8 +34,7 @@ function Archive({ a }) {
   }
   return (
     <section className="pnl pad" aria-label="交付归档包">
-      <b>交付归档包</b>
-      <div className="sub">终版交付件、签字页、外发登记和验收对照一次打包，交公司档案。</div>
+      <b>内容</b>
       <ul className="lst mt8" aria-label="归档包内容">
         <li>终版交付件 {a.deliverables_signed} / {a.deliverables_total} 份已签署</li>
         <li>签字页 {a.sign_proofs} 份（验收单、范围确认单等，只记哈希）</li>
@@ -87,7 +94,8 @@ function SignProofs({ code, proofs, onDone }) {
 }
 
 // 五期 A79：合同验收标准逐条对照（要点卡“验收标准”拆条），全部勾选才算结项条件满足；只有项目经理能勾
-function Acceptance({ code, items, unchecked, canTick, onDone }) {
+// issue 1334：页签模式按底稿 f-accept 出表（合同要求 / 客户确认），确认列由项目经理勾
+function Acceptance({ code, items, unchecked, canTick, onDone, table }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -104,6 +112,26 @@ function Acceptance({ code, items, unchecked, canTick, onDone }) {
     }
   }
 
+  if (table) {
+    return (
+      <div aria-label="合同验收标准逐条对照">
+        <div className="tbl-wrap">
+          <table className="tbl" aria-label="验收对照表">
+            <thead><tr><th>合同要求</th><th>客户确认</th></tr></thead>
+            <tbody>{items.map((i) => (
+              <tr key={i.key}>
+                <td>{i.text}</td>
+                <td><label className="sub"><input type="checkbox" checked={i.checked} disabled={busy || !canTick}
+                  aria-label={`确认：${i.text}`} onChange={(e) => tick(i.key, e.target.checked)} /> {i.checked ? "已确认" : "待确认"}</label></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <div className={`sub ${unchecked ? "tx-amber" : "tx-ok"}`}>未确认 {unchecked} 条；全部确认才算验收条件满足（只有项目经理能勾）。</div>
+        {error && <div className="err" role="alert">{error}</div>}
+      </div>
+    );
+  }
   return (
     <div className="sub" aria-label="合同验收标准逐条对照">
       <b className={unchecked ? "tx-amber" : "tx-ok"}>合同验收标准逐条对照 · 未勾 {unchecked}</b>
@@ -225,10 +253,12 @@ export default function Closeout({ p, onChange, tab }) {
       `${r.route_name} · ${delivName(r.deliverable)}${r.section ? ` 第 ${r.section} 章` : ""}`)],
     ["缺验收单签字凭证", list.acceptance_proof_missing ? ["请在下面登记验收单签字页"] : []],
   ];
+  const [h1, hsub] = tab ? CLOSE_HEAD[tab] : ["结项清单", ""];
+  const h3 = (t) => !tab && <h3 className="doc-h3">{t}</h3>;   // 整页模式（异常处理）才分节标题
   return (
     <section className="pnl pad" aria-label="结项清单">
       <div className="sb">
-        <h2 className="h2">结项清单</h2>
+        <div><h2 className="h2">{h1}</h2>{hsub && <div className="sub">{hsub}</div>}</div>
         {list.terminated_on
           ? <span className="chip c-r">已于 {list.terminated_on} {KIND_NAME[list.terminate_kind] || "终止"}</span>
           : <span className={`chip ${list.ready ? "c-g" : "c-a"}`}>{list.ready ? "可以结项" : "尚有未完成项"}</span>}
@@ -242,32 +272,33 @@ export default function Closeout({ p, onChange, tab }) {
       )}
       {show("accept") && (
         <>
-          <h3 className="doc-h3">验收对照</h3>
-          {rows.map(([label, items]) => (
+          {h3("验收对照")}
+          {(list.acceptance_items || []).length > 0 ? (
+            <Acceptance code={p.code} items={list.acceptance_items} unchecked={list.acceptance_unchecked || 0}
+              canTick={isManager} onDone={load} table={!!tab} />
+          ) : tab && <EmptyState title="要点卡里还没有验收标准">立项要点卡写明验收标准后，这里逐条对照。</EmptyState>}
+          {rows.map(([label, items]) => (!tab || items.length > 0) && (
             <div key={label} className="sub">
               <b className={items.length ? "tx-amber" : "tx-ok"}>{label} {items.length}</b>
               {items.length > 0 && <ul className="lst">{items.map((t) => <li key={t}>{t}</li>)}</ul>}
             </div>
           ))}
-          {(list.acceptance_items || []).length > 0 ? (
-            <Acceptance code={p.code} items={list.acceptance_items} unchecked={list.acceptance_unchecked || 0}
-              canTick={isManager} onDone={load} />
-          ) : tab && <EmptyState title="要点卡里还没有验收标准">立项要点卡写明验收标准后，这里逐条对照。</EmptyState>}
-          <ClientFileBench code={p.code} kind="acceptance" title="验收单" onExport={() => api.acceptanceExport(p.code)} />
+          <ClientFileBench code={p.code} kind="acceptance" title="验收单" exportLabel="导出验收单"
+            onExport={() => api.acceptanceExport(p.code)} />
         </>
       )}
       {show("retro") && (
         <>
-          <h3 className="doc-h3">复盘与沉淀</h3>
+          {h3("复盘与沉淀")}
           {tab && <CloseRetro code={p.code} summary={list.retro_summary} revisit={list.revisit} onDone={load} />}
           {list.retro
-            ? <Retro code={p.code} retro={list.retro} summary={list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />
+            ? <Retro code={p.code} retro={list.retro} summary={tab ? null : list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />
             : <div className="sub">验收后进入复盘；复盘排在归档、数据处置之前（去标识候选要先从项目资料里取）。</div>}
         </>
       )}
       {show("archive") && (
         <>
-          <h3 className="doc-h3">归档</h3>
+          {h3("归档")}
           {tab && <Archive a={list.archive} />}
           <div className="sub">验收单与数据处置确认书的客户签收件都登记后，项目自动归档。</div>
           {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
@@ -275,8 +306,10 @@ export default function Closeout({ p, onChange, tab }) {
       )}
       {show("dispose") && (
         <>
-          <h3 className="doc-h3">数据处置</h3>
-          <ClientFileBench code={p.code} kind="disposal" title="数据处置确认书" onExport={() => api.disposalExport(p.code)} />
+          {h3("数据处置")}
+          {tab && <Disposal code={p.code} isManager={isManager} />}
+          <ClientFileBench code={p.code} kind="disposal" title="数据处置确认书" exportLabel="生成数据处置确认书"
+            onExport={() => api.disposalExport(p.code)} />
           {!tab && <ClosingDeletion code={p.code} isManager={isManager} />}
         </>
       )}

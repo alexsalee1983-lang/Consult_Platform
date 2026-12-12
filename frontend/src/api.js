@@ -401,6 +401,9 @@ export const api = {
   },
   acceptanceExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/acceptance-check/export`),
   disposalExport: (code) => download(`/api/projects/${encodeURIComponent(code)}/disposal/export`),
+  disposal: (code) => request(`/api/projects/${encodeURIComponent(code)}/disposal`),   // issue 1334 处置清单（类别、数量、处置方式）
+  disposalConfirm: (code, project_code) =>   // 项目经理确认处置清单（勾选确认删除 + 输代号）
+    request(`/api/projects/${encodeURIComponent(code)}/disposal/confirm`, { method: "POST", body: JSON.stringify({ delete_confirmed: true, project_code }) }),
   d2State: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2`),   // 五期 A58 D2 调研包页
   d2Pack: (code) => request(`/api/projects/${encodeURIComponent(code)}/survey/d2/pack`),   // 五期 A59 调研助手只用已发布 D2
   putD2Basis: (code, body) =>

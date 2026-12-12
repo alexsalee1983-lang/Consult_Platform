@@ -1,85 +1,76 @@
-// 六期 #1230（54-v4 收尾 › 复盘与沉淀）：人日累积线（计划 / 合同 + 变更 / 实际）+ 客户回访 5 维雷达，每张图旁一句结论；
-// 回访固定 5 题（D14，负责人 12-06“按照建议”、12-11 并入本单），交付总监电话回访后登记，只记评分与固定要点，不记客户原文。
+// 六期 #1230（54-v4 收尾 › 复盘与沉淀）；issue 1334 按底稿 f-retro 改：① 计划 vs 实际（数字卡）+ ③ 客户回访逐项评分，
+// 不再画人日累积线和 5 维雷达（底稿没有）。回访固定 5 题（D14，负责人 12-06“按照建议”、12-11 并入本单），
+// 交付总监电话回访后登记，只记评分与固定要点，不记客户原文。
 import { useState } from "react";
 import { api } from "../api.js";
-import { Radar } from "./charts.jsx";
 import { EmptyState } from "./kit.jsx";
 
-const W = 560, H = 170, PAD = 24;
-export const REVISIT_AXES = ["专业度", "能直接用", "响应沟通", "打扰少", "愿推荐"];
-const light = (v) => (v >= 80 ? "ok" : v >= 60 ? "y" : "r");
+const pct = (r) => `${Math.round(r * 100)}%`;
 
-// 人日累积：横轴周（0..weeks），纵轴人日；计划线 0 → 基准、合同 + 已生效变更为水平参考线、实际（接入后）为实线
-export function mandayLines(md) {
-  if (!md || !(md.base > 0)) return null;
-  const top = md.base + (md.changes || 0);
-  const actual = Array.isArray(md.actual) ? md.actual : null;
-  const ymax = Math.max(top, ...(actual || [0])) * 1.1;
-  const x = (w) => PAD + (w / md.weeks) * (W - 2 * PAD);
-  const y = (v) => H - PAD - (v / ymax) * (H - 2 * PAD);
-  const pts = (arr) => arr.map(([w, v]) => `${x(w).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  return {
-    plan: pts([[0, 0], [md.weeks, md.base]]),
-    contract: pts([[0, top], [md.weeks, top]]),
-    actual: actual ? pts(actual.map((v, i) => [i, v])) : null,
-    top,
-  };
+// ① 计划 vs 实际：只用结项清单 retro_summary 已有的数（人日、周期、签字前改动率、变更单），缺的项不出卡
+export function planActual(s) {
+  if (!s) return [];
+  const cards = [];
+  const md = s.mandays;
+  if (md && md.base > 0) {
+    const act = Array.isArray(md.actual) && md.actual.length ? md.actual[md.actual.length - 1] : null;
+    const chg = md.changes ? `已生效变更 +${md.changes}` : "没有生效的变更";
+    const over = act == null ? "实际人日确认接入后显示" : (() => {
+      const d = Math.round(((act - md.base) / md.base) * 100);
+      return d > 0 ? `超 ${d}%` : d < 0 ? `少 ${-d}%` : "与计划一致";
+    })();
+    cards.push({ cap: "人日", num: `${act ?? "—"} / ${md.base}`, sub: `${over}：${chg}` });
+  }
+  const c = s.cycle;
+  if (c) {
+    const delta = c.delta_days > 0 ? `超 ${c.delta_days} 天` : c.delta_days < 0 ? `提前 ${-c.delta_days} 天` : "按计划";
+    cards.push({ cap: "周期（天）", num: `${c.actual_days} / ${c.planned_days}`, sub: `${delta}${c.end_source === "today" ? "（未结项，算到今天）" : ""}` });
+  }
+  const er = s.edit_rate;
+  if (er) cards.push({ cap: "签字前改动率", num: er.rate == null ? "暂无" : pct(er.rate), sub: er.chapters ? `共 ${er.chapters} 章，进档位校准` : "还没有签字稿" });
+  const co = s.change_orders;
+  if (co) cards.push({ cap: "变更单", num: `${co.total}`, sub: `生效 ${co.effective}` });
+  return cards;
 }
 
-export function mandayConclusion(md) {
-  if (!md || !(md.base > 0)) return "";
-  const top = md.base + (md.changes || 0);
-  const chg = md.changes ? `，已生效变更 +${md.changes} 人日，合同 + 变更 ${top} 人日` : "，没有生效的变更";
-  if (!Array.isArray(md.actual) || !md.actual.length) return `计划 ${md.base} 人日${chg}；实际人日确认接入后在这里画实际线。`;
-  const act = md.actual[md.actual.length - 1];
-  const pct = Math.round(((act - md.base) / md.base) * 100);
-  return `实际 ${act} 人日，${pct > 0 ? `超计划 ${pct}%` : pct < 0 ? `比计划少 ${-pct}%` : "与计划一致"}${chg}。`;
-}
-
-export function revisitConclusion(rec) {
-  if (!rec) return "";
-  const full = REVISIT_AXES.filter((_, i) => rec.radar[i] === 100);
-  const low = REVISIT_AXES.map((a, i) => [a, rec.radar[i]]).filter(([, v]) => v < 80);
-  const parts = [full.length ? `${full.join("、")}满分` : "没有满分项"];
-  if (low.length) parts.push(`${low.map(([a, v]) => `“${a}”${v / 20} 分`).join("、")}要关注`);
-  parts.push(rec.points.length ? `改进要点 ${rec.points.length} 条，转变更评估或后续机会` : "没有改进要点");
-  return `${parts.join("；")}。`;
-}
-
-function MandayChart({ md }) {
-  const l = mandayLines(md);
+function PlanActual({ s }) {
+  const cards = planActual(s);
   return (
-    <section className="pnl pad f1 mw0" aria-label="人日累积">
-      <div className="row g14">
-        <b>人日累积（计划 / 合同 + 变更 / 实际）</b>
-        <span className="sub"><i className="od-lg" />计划 <i className="od-lg done" />实际</span>
-      </div>
-      {l ? (
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="人日累积线">
-          <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} stroke="var(--ln2)" />
-          <polyline points={l.contract} fill="none" stroke="var(--tx2)" strokeWidth="1.5" strokeDasharray="3 3" />
-          <polyline points={l.plan} fill="none" stroke="var(--tx3)" strokeWidth="2" strokeDasharray="6 4" />
-          {l.actual && <polyline points={l.actual} fill="none" stroke="var(--cyan)" strokeWidth="2.5" strokeLinejoin="round" />}
-        </svg>
-      ) : <EmptyState title="还没有人日数据">立项档位未定基准人日时不画线。</EmptyState>}
-      <div className="sub tx2">{mandayConclusion(md)}</div>
+    <section aria-label="计划 vs 实际">
+      <div className="cap mb8">① 计划 vs 实际</div>
+      {cards.length ? (
+        <div className="kpis">
+          {cards.map((k) => (
+            <div key={k.cap} className="pnl pad"><span className="cap">{k.cap}</span><span className="kpi-v">{k.num}</span>
+              <div className="sub">{k.sub}</div></div>
+          ))}
+        </div>
+      ) : <EmptyState title="还没有计划与实际数据">立项档位和计划周数定下后，这里出计划与实际对照。</EmptyState>}
     </section>
   );
 }
 
-function RevisitRadar({ rec }) {
+// ③ 客户回访：底稿逐项列评分（4 项 1～5 分 + 是否愿意推荐）
+function RevisitScores({ rv }) {
+  const rec = rv?.record;
   return (
-    <section className="pnl pad mw0" aria-label="客户回访 5 维">
-      <b>客户回访 5 维</b>
+    <section className="pnl pad mw0 f1" aria-label="客户回访">
+      <b>③ 客户回访（结项会“回收”里记录，交付总监复核）</b>
       {rec ? (
         <>
-          <div className="row jcc">
-            <Radar label="客户回访雷达" size={190} pad={34}
-              items={REVISIT_AXES.map((axis, i) => ({ axis, score: rec.radar[i], light: light(rec.radar[i]) }))} />
-          </div>
-          <div className="sub tx2">{revisitConclusion(rec)}</div>
+          <ul className="lst mt8" aria-label="回访评分">
+            {rv.questions.map((q) => (
+              <li key={q.key} className="sb"><span>{q.text}</span>
+                <b>{q.key === "recommend" ? (rec.recommend ? "是" : "否") : rec.scores[q.key]}</b></li>
+            ))}
+          </ul>
+          {rec.points.length > 0 && (
+            <div className="sub" aria-label="回访改进要点">
+              客户改进意见 {rec.points.length} 条：{rec.points.map((k) => rv.points.find((x) => x.key === k)?.text || k).join("；")} → 转变更评估或后续机会
+            </div>
+          )}
         </>
-      ) : <EmptyState title="还没有回访">结项会后交付总监电话回访 5 题，登记后这里出雷达。</EmptyState>}
+      ) : <EmptyState title="还没有回访">结项会后交付总监电话回访 5 题，登记后这里列出评分。</EmptyState>}
     </section>
   );
 }
@@ -139,18 +130,10 @@ function RevisitForm({ code, rv, onDone }) {
 }
 
 export default function CloseRetro({ code, summary, revisit, onDone }) {
-  const rec = revisit?.record;
   return (
     <>
-      <div className="row g14 mb12 ais">
-        <MandayChart md={summary?.mandays} />
-        <RevisitRadar rec={rec} />
-      </div>
-      {rec && rec.points.length > 0 && (
-        <ul className="lst sub" aria-label="回访改进要点">
-          {rec.points.map((k) => <li key={k}>{revisit.points.find((x) => x.key === k)?.text || k}</li>)}
-        </ul>
-      )}
+      <PlanActual s={summary} />
+      {revisit && <RevisitScores rv={revisit} />}
       {revisit?.can_edit && <RevisitForm code={code} rv={revisit} onDone={onDone} />}
     </>
   );
