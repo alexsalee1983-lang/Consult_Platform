@@ -1,4 +1,6 @@
 """登录、会话、CSRF、锁定、初始账号。对应 M1 验收“未登录不能访问任何接口”。"""
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -12,6 +14,8 @@ from app.main import app
 from app.models import AuditLog, User
 
 from .conftest import TEST_PASSWORD, TEST_USER, login, totp_code
+
+PUBLIC_PATHS_FOR_CSRF = {"/api/auth/login"}   # 登录前还没有会话和令牌
 
 # 所有业务接口：未登录一律 401。新增接口时加到这里。
 PROTECTED = [
@@ -517,11 +521,10 @@ def test_every_api_route_is_protected_or_public(client):
     """防止新增接口漏掉：除白名单外，所有 /api 路由都必须出现在 PROTECTED 里。"""
     from app.core.auth import PUBLIC_PATHS
 
-    import re
+    from .routes import all_routes
 
     listed = {p.split("?")[0] for _, p in PROTECTED}
-    for route in app.routes:
-        path = getattr(route, "path", "")
+    for path, _methods in all_routes(app):   # 不能直接遍历 app.routes（#1124 W-01：新版 FastAPI 下一条都取不到）
         if path.startswith("/api") and path not in PUBLIC_PATHS:
             # 路径参数（{code}、{dcode}、{qid}……）匹配任意一段，PROTECTED 里写具体值即可
             pattern = re.compile("^" + re.sub(r"\\{[^}]+\\}", "[^/]+", re.escape(path)) + "$")
@@ -627,6 +630,43 @@ def test_unsafe_requests_need_csrf_token(client, make_user):
     assert client.post("/api/auth/logout", headers={"X-CSRF-Token": "forged"}).status_code == 403
     assert client.get("/api/auth/me").status_code == 200  # 被拒绝的请求没有生效
     assert client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 204
+
+
+def test_non_ascii_csrf_header_is_403_not_500(make_user):
+    """#1124 白盒渗透 W-03：CSRF 头带非 ASCII 字节时 compare_digest 抛 TypeError，曾返回 500。"""
+    with TestClient(app, raise_server_exceptions=False) as c:
+        _login_ok(c, make_user())
+        r = c.post("/api/auth/logout", headers={"X-CSRF-Token": "été".encode("latin-1")})
+        assert r.status_code == 403
+        assert c.get("/api/auth/me").status_code == 200
+
+
+def test_non_ascii_digit_totp_is_401_not_500(make_user):
+    """#1124 白盒渗透 W-04：动态码填全角以外的其他 Unicode 数字（如阿拉伯-印度数字）时 isdigit 为真，
+    compare_digest 抛 TypeError，登录接口曾返回 500。"""
+    name, password, _secret = make_user()
+    with TestClient(app, raise_server_exceptions=False) as c:
+        r = c.post("/api/auth/login", json={"username": name, "password": password,
+                                            "totp": "١٢٣٤٥٦"})
+        assert r.status_code == 401
+
+
+def test_every_unsafe_route_requires_csrf(make_user):
+    """#1124 白盒渗透：逐个方法核对，所有修改类接口登录后不带 CSRF 令牌一律 403（不只抽查 logout）。"""
+    from .routes import all_routes
+
+    with TestClient(app, raise_server_exceptions=False) as c:
+        _login_ok(c, make_user())
+        missing = []
+        for path, methods in all_routes(app):
+            if not path.startswith("/api") or path in PUBLIC_PATHS_FOR_CSRF:
+                continue
+            url = re.sub(r"\{[^}]+\}", "1", path)
+            for m in sorted(methods & {"POST", "PUT", "PATCH", "DELETE"}):
+                if c.request(m, url, json={}).status_code != 403:
+                    missing.append(f"{m} {path}")
+        assert not missing, missing
+        assert c.get("/api/auth/me").status_code == 200   # 上面全被拒，会话还在
 
 
 def test_me_returns_csrf_for_page_reload(client, make_user):

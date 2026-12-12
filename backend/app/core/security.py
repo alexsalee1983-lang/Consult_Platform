@@ -81,7 +81,7 @@ def totp_uri(secret: str, username: str) -> str:
 def match_totp_step(secret: str, code: str, now: float | None = None) -> int | None:
     """动态码正确时返回它对应的时间步，否则返回 None。调用方负责拒绝已用过的时间步。"""
     code = code.strip()
-    if not (code.isdigit() and len(code) == 6):
+    if not (code.isascii() and code.isdigit() and len(code) == 6):   # 其他文字的数字 isdigit 也为真（#1124 W-04）
         return None
     now = time.time() if now is None else now
     totp = pyotp.TOTP(secret, interval=TOTP_INTERVAL)
