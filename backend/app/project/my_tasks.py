@@ -1111,7 +1111,7 @@ def _gateway_queue() -> list[Task]:
         return []
     wait = f"{int(oldest // 60)} 分钟" if oldest >= 60 else f"{int(oldest)} 秒"
     return [Task(kind="gateway_queue", ref_id=0, title=f"网关排队 {waiting} 个模型调用，最久已等 {wait}",
-                 link="/admin/status", impact=1.0 + min(waiting, 50) * 0.02, urgent=True,
+                 link="/kb/card/setting", impact=1.0 + min(waiting, 50) * 0.02, urgent=True,   # #1234 K2 ②：卡内改模型绑定
                  situation=f"排队 {waiting} 个（阈值 {st.llm_queue_alert}），最久已等 {wait}"
                            f"（阈值 {st.llm_queue_alert_seconds} 秒）；对话优先，交付链和知识后台在等",
                  supplement="看模型可用性和并发上限 LLM_MAX_CONCURRENCY；排队恢复正常后这张卡自动消失")]
@@ -1224,9 +1224,10 @@ def _delays(db: Session, managed: set[int], codes: dict[int, str]) -> list[Task]
             continue
         code = codes[pid]
         out.append(Task(kind="run_delay", ref_id=run.id, title=f"交付链第 {step['number']} 步 {step['name']} 延迟",
-                        link=f"/project/{code}/output", project_code=code, impact=1.0, created_ts=_ts(run.updated_at),
+                        link=f"/kb/card/stuck?ref={run.id}&project={code}", project_code=code,   # #1234 K2 ②：卡内处理
+                        impact=1.0, created_ts=_ts(run.updated_at),
                         situation="AI 处理已超过预计用时 2 倍", supplement=f"预计完成：{beijing(eta):%m-%d %H:%M}（北京时间）",
-                        impact_text="下游交付件会顺延；可在项目“交付管理”页暂停或重跑"))
+                        impact_text="下游交付件会顺延；可在卡里停止这次运行或暂停项目，重跑在项目“交付管理”页"))
     return out
 
 

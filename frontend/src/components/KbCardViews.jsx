@@ -1,6 +1,7 @@
 // 六期 #1234 K2（总成 2.3 任务卡 → 卡内处理）：超期汇总、来源确认、批次合并三类卡在单卡处理页里办完，
 // 不再落到旧审批队列八页签。只显示编号、标题、计数与派给谁，不含检索原文和交付件正文。
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import { EmptyState } from "./kit.jsx";
@@ -114,6 +115,111 @@ export function BatchView({ kind, batch, onAllDone }) {
     <section className="pnl pad g8" aria-label={`批次 ${batch}`}>
       <div className="sb"><h2 className="h2">批次 <span className="mono">{batch}</span></h2><span className="sub">还剩 {rest.length} 条</span></div>
       <ul className="lst">{rest.map((r) => <BatchRow key={r.id} row={r} kind={kind} onDone={finish} />)}</ul>
+    </section>
+  );
+}
+
+const RUN_STATUS = { queued: "排队中", running: "进行中", waiting: "等确认", done: "已完成", failed: "失败", cancelled: "已停止" };
+
+// 卡住任务（交付链延迟，项目经理）：卡里看卡在哪一步，停止这次运行或暂停项目；重跑在项目交付管理页发起。
+// 权限由后端把关（非项目经理 403、非成员 404），这里不再按全局角色拦。
+export function StuckView({ refId, project, onAllDone }) {
+  const load = useCallback(() => api.run(project, refId), [project, refId]);
+  const { data, error, run } = useLoad(load);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function act(fn) {
+    setBusy(true);
+    setErr("");
+    try {
+      await fn();
+      onAllDone();
+    } catch (e) {
+      setErr(e.message);
+      setBusy(false);
+    }
+  }
+  if (error) return <Fail error={error} onRetry={run} />;
+  if (data === null) return <Loading />;
+  const live = ["queued", "running", "waiting"].includes(data.status);
+  return (
+    <section className="pnl pad g8" aria-label="卡住任务">
+      <div className="sb"><h2 className="h2">{project} · 交付链运行 #{data.id}</h2><span className="sub">{RUN_STATUS[data.status] || data.status}</span></div>
+      <ol className="lst" aria-label="各步状态">
+        {(data.steps || []).map((s) => (
+          <li key={s.step}>{s.name} <span className="sub">· {RUN_STATUS[s.status] || s.status}</span></li>
+        ))}
+      </ol>
+      {data.error && <div className="sub">出错摘要：{data.error}</div>}
+      <div className="sub">已完成的步骤不受影响；停止后可在项目交付管理页重新发起。</div>
+      <textarea className="inp" rows={2} maxLength={500} aria-label="暂停理由" value={reason}
+        placeholder="暂停理由（暂停项目时必填，勿写客户原文）" onChange={(e) => setReason(e.target.value)} />
+      <div className="row g6">
+        {live && <button type="button" className="btnp sm" disabled={busy} onClick={() => act(() => api.cancelRun(project, refId))}>停止这次运行</button>}
+        <button type="button" className="btn sm" disabled={busy || reason.trim().length < 2}
+          onClick={() => act(() => api.pauseProject(project, reason.trim()))}>暂停项目</button>
+        <Link className="btn sm" to={`/project/${encodeURIComponent(project)}/output`}>去交付管理</Link>
+      </div>
+      {err && <div className="err" role="alert">{err}</div>}
+    </section>
+  );
+}
+
+// 修改设置（网关排队，系统管理员）：卡上带排队情况，卡里改模型绑定；理由必填，敏感项进负责人审批，批准前旧值继续生效。
+// 排队告警门槛 LLM_QUEUE_ALERT 在部署机 .env，不在页面改。
+export function SettingView({ can, onAllDone }) {
+  const load = useCallback(() => Promise.all([
+    api.myTasks().then((d) => (d.tasks || []).find((t) => t.kind === "gateway_queue") || false),
+    can ? api.configRegistry().then((r) => ((r.layers || []).find((l) => l.key === "runtime")?.items || [])
+      .filter((i) => i.key.startsWith("llm_model_"))) : Promise.resolve([]),
+  ]), [can]);
+  const { data, error, run } = useLoad(load);
+  const [key, setKey] = useState("");
+  const [value, setValue] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [notice, setNotice] = useState("");
+  if (error) return <Fail error={error} onRetry={run} />;
+  if (data === null) return <Loading />;
+  const [card, items] = data;
+  const item = items.find((i) => i.key === key) || items[0];
+  async function submit() {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await api.runtimeChange(reason.trim(), { [item.key]: value.trim() });
+      if (r?.status === "pending") setNotice("已提交，含敏感项，已生成负责人审批卡，批准前旧值继续生效");
+      else onAllDone();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="pnl pad g8" aria-label="修改设置">
+      <div className="sb"><h2 className="h2">{card ? card.title : "网关排队已恢复正常"}</h2>{card && <span className="sub">{card.situation}</span>}</div>
+      <div className="sub">排队告警门槛在部署机配置（LLM_QUEUE_ALERT），这里只改模型绑定。</div>
+      {!can ? <span className="sub">只读：设置由系统管理员修改。</span> : !item ? <EmptyState title="没有可改的模型绑定">请在平台设置的运行层配置里查看。</EmptyState> : (
+        <div className="col g6">
+          <div className="row g6">
+            <select className="inp" aria-label="设置项" value={item.key} onChange={(e) => setKey(e.target.value)}>
+              {items.map((i) => <option key={i.key} value={i.key}>{i.label}</option>)}
+            </select>
+            <input className="inp" aria-label="新值" value={value} placeholder={`当前 ${item.value || "未设"}`}
+              onChange={(e) => setValue(e.target.value)} />
+          </div>
+          <textarea className="inp" rows={2} maxLength={500} aria-label="理由" value={reason}
+            placeholder="理由（必填，审计只记哈希）" onChange={(e) => setReason(e.target.value)} />
+          <div className="row g6">
+            <button type="button" className="btnp sm" disabled={busy || !value.trim() || reason.trim().length < 2} onClick={submit}>提交</button>
+          </div>
+          {notice && <div className="sub" role="status">{notice}</div>}
+          {err && <div className="err" role="alert">{err}</div>}
+        </div>
+      )}
     </section>
   );
 }
