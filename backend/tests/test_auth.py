@@ -477,6 +477,7 @@ PROTECTED = [
     ("GET", "/api/kb/gaps/board"),             # 六期 A138 缺口与补齐
     ("POST", "/api/kb/health/link-pool/cards/1"),
     ("POST", "/api/kb/health/link-pool/items/1"),   # #911
+    ("POST", "/api/kb/health/link-pool/checks/SOC.X.p1"),   # #1238：知识管理员核对本体变更
     ("GET", "/api/kb/signoff"),                # #857 槽位认可、统一域复核
     ("POST", "/api/kb/signoff/cards/1"),
     ("POST", "/api/kb/signoff/domains"),

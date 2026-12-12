@@ -614,6 +614,7 @@ MATRIX = [
     (("GET", "/api/kb/gaps/board", None),               (403, 403, 403, 403, 403)),   # 六期 A138：业务负责人、知识管理员、知识专家
     (("POST", "/api/kb/health/link-pool/cards/1", {"decision": "dismiss"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/link-pool/items/1", {"control_ids": ["X"]}), (403, 403, 403, 403, 403)),   # #911：知识管理员、知识专家
+    (("POST", "/api/kb/health/link-pool/checks/SOC.X.p1", {"ok": True}), (403, 403, 403, 403, 403)),   # #1238：只限知识管理员
     (("GET", "/api/kb/signoff", None),                  (403, 403, 403, 403, 403)),   # #857：知识管理员、知识专家
     (("POST", "/api/kb/signoff/cards/1", {"items": [{"id": "x", "decision": "accept"}]}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/signoff/domains", {"items": []}), (403, 403, 403, 403, 403)),
@@ -765,13 +766,73 @@ def admin():
     c.__exit__(None, None, None)
 
 
-def test_sys_admin_grants_business_role_and_is_audited(admin):
+def _lead_client():
+    return logged_in_client(app, create_user(("project_lead",)))
+
+
+def _approve(card: int, ok: bool = True):
+    c = _lead_client()
+    try:
+        return c.post(f"/api/settings/approvals/{card}/{'approve' if ok else 'reject'}")
+    finally:
+        c.__exit__(None, None, None)
+
+
+def _user_roles(name: str) -> set[str]:
+    with SessionLocal() as db:
+        return roles_of(db, db.scalar(select(User).where(User.username == name)).id)
+
+
+def test_sys_admin_grants_business_role_after_lead_approval_and_is_audited(admin):
+    """#1238（总成 7.1）：授角色出业务负责人审批卡，批准前旧值生效，批准后才写入。"""
     name, *_ = create_user()
     r = admin.put(f"/api/admin/users/{name}/roles", json={"roles": ["consultant", "project_lead"]})
-    assert r.status_code == 200 and r.json()["roles"] == ["consultant", "project_lead"]
+    assert r.status_code == 200 and r.json()["roles"] == [] and r.json()["pending_roles"] == ["consultant", "project_lead"]
+    card = r.json()["pending_approval"]
+    assert _user_roles(name) == set()
+    c = _lead_client()
+    try:
+        cards = {x["id"]: x for x in c.get("/api/settings/approvals").json()["cards"]}
+        assert cards[card]["kind"] == "role" and cards[card]["items"][0]["sensitive"] is True
+    finally:
+        c.__exit__(None, None, None)
+    assert admin.post(f"/api/settings/approvals/{card}/approve").status_code == 403      # 系统管理员不是审批人
+    assert _approve(card).status_code == 200
+    assert _user_roles(name) == {"consultant", "project_lead"}
+    assert _approve(card).status_code == 409                                              # 已处理
     with SessionLocal() as db:
         row = db.scalars(select(AuditLog).where(AuditLog.action == "user.roles").order_by(AuditLog.id.desc())).first()
     assert row.result == "allowed" and name in row.detail
+
+
+def test_role_grant_rejected_keeps_old_roles_and_removal_is_immediate(admin):
+    name, *_ = create_user((CONSULTANT, "knowledge_expert"))
+    r = admin.put(f"/api/admin/users/{name}/roles", json={"roles": [CONSULTANT, "project_lead"]})
+    card = r.json()["pending_approval"]
+    assert _user_roles(name) == {CONSULTANT}                         # 减掉的立即生效，加的等审批
+    assert admin.put(f"/api/admin/users/{name}/roles", json={"roles": [CONSULTANT, "knowledge_admin"]}).status_code == 409
+    assert _approve(card, ok=False).status_code == 200
+    assert _user_roles(name) == {CONSULTANT}
+    r = admin.put(f"/api/admin/users/{name}/roles", json={"roles": []})
+    assert r.status_code == 200 and r.json()["roles"] == [] and r.json()["pending_roles"] is None
+
+
+def test_role_card_stale_after_roles_changed(admin):
+    name, *_ = create_user((CONSULTANT,))
+    card = admin.put(f"/api/admin/users/{name}/roles", json={"roles": [CONSULTANT, "project_lead"]}).json()["pending_approval"]
+    assert admin.put(f"/api/admin/users/{name}/roles", json={"roles": []}).status_code == 200
+    assert _approve(card).status_code == 409 and _user_roles(name) == set()
+
+
+def test_requester_cannot_approve_own_role_card():
+    from app.services import owner_gate
+
+    name, *_ = create_user()
+    with SessionLocal() as db:
+        v = owner_gate.propose_roles(db, "lead_self", name, set(), {CONSULTANT})
+        with pytest.raises(owner_gate.GateError) as e:
+            owner_gate.decide(db, "lead_self", v.id, True)
+    assert e.value.status == 403 and _user_roles(name) == set()
 
 
 def test_sys_admin_cannot_grant_auditor(admin):
@@ -809,7 +870,9 @@ def test_exclusive_roles_rejected(admin):
 
 def test_becoming_sys_admin_removes_project_memberships(admin):
     name, *_ = create_user((CONSULTANT,), {"MFG-C": "member"})
-    assert admin.put(f"/api/admin/users/{name}/roles", json={"roles": ["sys_admin"]}).status_code == 200
+    r = admin.put(f"/api/admin/users/{name}/roles", json={"roles": ["sys_admin"]})
+    assert r.status_code == 200 and _user_roles(name) == {CONSULTANT}          # 批准前原角色不动
+    assert _approve(r.json()["pending_approval"]).status_code == 200
     with SessionLocal() as db:
         u = db.scalar(select(User).where(User.username == name))
         assert db.scalar(select(ProjectMember).where(ProjectMember.user_id == u.id)) is None

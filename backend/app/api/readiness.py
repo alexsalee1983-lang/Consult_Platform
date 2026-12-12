@@ -124,6 +124,20 @@ def decide_ontology_change(ref_id: int, body: OntologyIn, db: Session = Depends(
         raise HTTPException(e.status, e.detail) from e
 
 
+class OntologyCheckIn(BaseModel):
+    ok: bool
+
+
+@router.post("/health/link-pool/checks/{checkpoint}", dependencies=[Depends(require_any(KNOWLEDGE_ADMIN))])
+def check_ontology_change(checkpoint: str, body: OntologyCheckIn, db: Session = Depends(get_db),
+                          user: User = Depends(current_user)) -> dict:
+    """#1238：知识管理员核对专家认可的本体变更（编号与资质边界用语）；作者不能自审。"""
+    try:
+        return link_pool.check(db, user, checkpoint, body.ok)
+    except link_pool.PoolError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
 # ---- 六期 B73：签字交付件校准（app/kb/sign_calibration.py）：知识管理员、知识专家看；只有知识专家能处理 ----
 @router.get("/health/calibration", dependencies=_KB)
 def get_calibration(db: Session = Depends(get_db)) -> dict:
