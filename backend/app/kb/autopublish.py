@@ -69,6 +69,8 @@ class PublishReport:
     skipped: list[str] = field(default_factory=list)       # 清单里跳过的行
     sampled: list[str] = field(default_factory=list)       # 抽检的 doc_id
     suspended: str = ""                                    # 暂停自动发布的原因
+    version_ids: list[int] = field(default_factory=list)   # 本批自动发布的版本（入库流水线回滚用）
+    sample_ids: list[int] = field(default_factory=list)    # 本批抽中的版本
 
     def to_json(self) -> dict:
         return {"docs": [d.__dict__ for d in self.docs], "skipped": self.skipped, "sampled": self.sampled,
@@ -168,23 +170,29 @@ def renamed_from(db: Session, d: sources.Doc, entries: list) -> str:
     return ""
 
 
-def _auto_publish(db: Session, user: User, v: KbVersion, comment: str = "") -> None:
+def _auto_publish(db: Session, user: User, v: KbVersion, batch: str = "", comment: str = "") -> None:
+    """batch 非空 = 入库流水线（#1222）：记入库批次、直接发布（不设候选观察期，以批次回滚代替）。"""
+    if batch:
+        v.batch_key = batch
     if v.status == "draft":
         v.status, v.submitted_by, v.submitted_at = "in_review", user.username, utcnow()
     db.add(KbReview(version_id=v.id, reviewer=PLATFORM, review_role=PLATFORM, decision="approve",
                     comment=comment or "平台核验：" + "、".join(sources.VERIFY_RULES.values())))
     v.auto_review = PLATFORM
     db.commit()
-    shadow = candidate.enabled()
+    shadow = candidate.enabled() and not batch
     if shadow:                       # 候选影子期（三期 B24①）：先当候选，达标后晋级
         candidate.stage(db, v, PLATFORM)
     else:
         rv.publish(db, v)
     audit.record(db, actor=PLATFORM, action="kb.auto_publish", result="allowed", doc_id=v.item.doc_id,
-                 version=v.version, operator=user.username, rules=list(sources.VERIFY_RULES), candidate=shadow)
+                 version=v.version, operator=user.username, rules=list(sources.VERIFY_RULES), candidate=shadow,
+                 **({"batch": batch} if batch else {}))
 
 
-def run(db: Session, user: User, manifest: Path, src_dir: Path) -> PublishReport:
+def run(db: Session, user: User, manifest: Path, src_dir: Path, *, batch: str = "",
+        sample: bool = True) -> PublishReport:
+    """batch：入库流水线的批次号（直接发布、记批次）；sample=False 时只标抽中、不排 Agent 抽检（由流水线评测通过后再排）。"""
     rv.require_knowledge(db, user)
     docs, skipped = sources.read_manifest(manifest.read_bytes())
     report = PublishReport(skipped=skipped, suspended=suspended(db))
@@ -220,33 +228,47 @@ def run(db: Session, user: User, manifest: Path, src_dir: Path) -> PublishReport
                     out.skipped.append(why)
                 continue
             if auto:
-                _auto_publish(db, user, v)
+                _auto_publish(db, user, v, batch)
                 (partial if rejected else published).append(v)
                 out.published += 1
             else:
                 if v.status == "draft":
                     rv.submit(db, user, v)
                 out.manual += 1
-    report.sampled = sample_batch(db, user.username, published, partial)
+    pick = _pick_samples(db, published, partial)
+    report.sampled = [v.item.doc_id for v in pick]
+    report.sample_ids = [v.id for v in pick]
+    if pick and sample:
+        from . import agent_sample        # 六期 #1173：开启时依据原文的抽检交知识审核 Agent（拿不准转人工）
+
+        agent_sample.enqueue(db, user.username, report.sample_ids)
     published += partial
+    report.version_ids = [v.id for v in published]
     audit.record(db, actor=user.username, action="kb.source_publish", result="allowed", docs=len(report.docs),
                  published=len(published), manual=sum(d.manual for d in report.docs), sampled=len(report.sampled),
                  suspended=bool(report.suspended))
     return report
 
 
-def sample_batch(db: Session, actor: str, published: list[KbVersion], partial: list[KbVersion] | None = None) -> list[str]:
-    """一批自动发布的版本按抽样量抽检（sample_state=pending），返回抽中的 doc_id。"""
+def _pick_samples(db: Session, published: list[KbVersion], partial: list[KbVersion] | None = None) -> list[KbVersion]:
+    """按抽样量抽中并标 sample_state=pending（不排 Agent 抽检）。"""
     pick: list[KbVersion] = []
     for group, is_partial in ((published, False), (partial or [], True)):
         n = batch_sample_count(len(group), is_partial)
         if n:
             pick += secrets.SystemRandom().sample(group, n)
+    if pick:
+        for v in pick:
+            v.sample_state = "pending"
+        db.commit()
+    return pick
+
+
+def sample_batch(db: Session, actor: str, published: list[KbVersion], partial: list[KbVersion] | None = None) -> list[str]:
+    """一批自动发布的版本按抽样量抽检（sample_state=pending），返回抽中的 doc_id。"""
+    pick = _pick_samples(db, published, partial)
     if not pick:
         return []
-    for v in pick:
-        v.sample_state = "pending"
-    db.commit()
     from . import agent_sample            # 六期 #1173：开启时依据原文的抽检交知识审核 Agent（拿不准转人工）
 
     agent_sample.enqueue(db, actor, [v.id for v in pick])
@@ -372,7 +394,10 @@ def sample_check(db: Session, user: User, v: KbVersion, decision: str, comment: 
                  version=v.version, decision=decision, sample=sample, recheck=recheck, candidate=shadow)
     if shadow and decision == "fail":                # 候选抽检不通过：不晋级，退回人工审核
         candidate.return_to_review(db, v, user.username, "sample_failed")
-    if current and decision == "fail":               # 四期 F3②：现行版本抽检不通过，程序自动登记质量事件
+    from . import ingest_run
+    if current and decision == "fail" and ingest_run.is_ingest(v):   # #1222 入库流水线发布的：单条撤回
+        ingest_run.withdraw(db, v, user.username, ingest_run.WITHDRAWN)
+    elif current and decision == "fail":             # 四期 F3②：现行版本抽检不通过，程序自动登记质量事件
         from ..services import quality_incidents
         quality_incidents.register_system(db, "kb.sample", category="fact_mismatch", ref_kind="kb_item",
                                           ref_id=v.item.doc_id, description=comment)
