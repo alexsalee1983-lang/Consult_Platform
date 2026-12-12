@@ -355,3 +355,21 @@ def test_ingest_exceptions_command(monkeypatch, capsys):
     assert cli.kb_ingest_exceptions(Namespace()) == 0
     out = capsys.readouterr().out
     assert "KB-1\tv2\tG-x" in out and "共 2 项" in out
+
+
+def test_my_tasks_ingest_exception_summary_card(tmp_path, monkeypatch):
+    """#1249：例外清单并入“我的任务”——知识管理员一张汇总卡（例外与处置），知识专家不推；卡上只给类别计数。"""
+    from app.core.permissions import KNOWLEDGE_ADMIN
+    from app.project import my_tasks as mt
+
+    op, _ = _users()
+    bad = f"示范条例{uuid.uuid4().hex[:6]}"
+    with SessionLocal() as db:
+        m, s = _batch(tmp_path / "bad", bad, LAW, sha="0" * 64)            # 核验失败 → 例外
+        assert ingest_run.publish(db, db.merge(op), m, s, "card", questions=None).manual
+    with SessionLocal() as db:
+        admin = db.scalar(select(User).where(User.username == create_user((KNOWLEDGE_ADMIN,))[0]))
+        cards = [t for t in mt.collect_items(db, admin) if t.kind == "ingest_exception"]
+        assert len(cards) == 1 and cards[0].group == "exception" and cards[0].domain == "knowledge"
+        assert "入库例外" in cards[0].title and "核验失败" in cards[0].situation and bad not in cards[0].situation
+        assert not [t for t in mt.collect_items(db, db.merge(op)) if t.kind == "ingest_exception"]
