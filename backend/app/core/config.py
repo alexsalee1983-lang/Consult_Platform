@@ -166,6 +166,12 @@ class Settings(BaseSettings):
     kb_sample_rate_compliance: float = 0.1
     kb_candidate_shadow: bool = True
     kb_candidate_days: int = 7
+    # 知识入库流水线（#1222，app/kb/ingest_run.py）：worker 每日扫 KB_INGEST_DIR 下的回传批次目录，以 KB_INGEST_USER 跑
+    # kb-ingest-run；两项都配了才跑。题集默认同回归评测门；比上一批下降超过 DROP_MAX 或低于 KB_EVAL_MIN_ACCURACY 整批撤回
+    kb_ingest_dir: str = ""
+    kb_ingest_user: str = ""
+    kb_ingest_eval_questions: str = ""
+    kb_ingest_eval_drop_max: float = 0.0
     # 有无知识库对比评测（二期 B1 补充）：kb-eval --compare 用知识库的准确率达标线；开启门禁时最近一次对比评测
     # 未达标就暂停自动发布（B10、B11 两级），直到再跑一次达标
     kb_eval_min_accuracy: float = 0.9

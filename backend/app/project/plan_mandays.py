@@ -122,7 +122,70 @@ def mandays(db: Session, project: Project, today: date | None = None) -> dict:
             + (f"，超出的 {_num(over)} 人日来自变更登记册" if over > 0 else "，在合同内"))
     return {"week": week.isoformat(), "contract_days": _num(contract), "used_days": _num(cum),
             "forecast_days": _num(forecast), "series": series, "rows": rows, "conclusion": text,
-            "note": "估算只看平台内的编辑记录，不装监控；以本人确认数为准"}
+            "note": "估算只看平台内的编辑记录，不装监控；以本人确认数为准",
+            "deviation": deviation(db, project, today)}
+
+
+# ---- issue 1298（#1240 二c）：人日偏差提醒 ----
+
+DEVIATION_LIMIT = 0.5
+
+
+def _window(db: Session, project: Project, today: date) -> tuple[date, date] | None:
+    """合同工期（开始, 预计结束）；缺开始或结束日期时 None。"""
+    from . import pm_line
+    pl = pm_line.plan(db, project, today)
+    if not pl["start"]:
+        return None
+    start = date.fromisoformat(pl["start"])
+    if pl["finish"]["planned"]:
+        end = date.fromisoformat(pl["finish"]["planned"])
+    elif project.total_weeks:
+        end = start + timedelta(weeks=project.total_weeks)
+    else:
+        return None
+    return (start, end) if end > start else None
+
+
+def deviation(db: Session, project: Project, today: date | None = None, entries_required: bool = True) -> dict | None:
+    """截至上周（本周一之前）本人确认的实际人日 − 计划人日（合同 + 已生效变更，按合同工期线性折算到本周一）。
+    本周没过完不计；没人确认过人日（entries_required）、缺工期或还没开工时 None，不打扰。"""
+    from . import requirements
+    today = today or date.today()
+    cut = monday(today)
+    actual = db.scalar(select(func.sum(MandayEntry.confirmed)).where(
+        MandayEntry.project_id == project.id, MandayEntry.confirmed.is_not(None), MandayEntry.week < cut))
+    if actual is None and entries_required:
+        return None
+    win = _window(db, project, today)
+    if win is None or cut <= win[0]:
+        return None
+    start, end = win
+    ch = requirements.summary(db, project, today)
+    total = float(ch["contract_days"]) + float(ch["days_effective"])
+    planned = total * min((cut - start).days / (end - start).days, 1.0)
+    dev = float(actual or 0) - planned
+    over = abs(dev) > DEVIATION_LIMIT
+    word = "超出" if dev > 0 else "少于"
+    text = (f"截至 {cut.isoformat()}：实际 {_num(float(actual or 0))} 人日，计划 {_num(planned)} 人日"
+            + (f"，{word}计划 {_num(abs(dev))} 天" if over else "，偏差在 0.5 天内"))
+    return {"week": cut.isoformat(), "actual": _num(float(actual or 0)), "planned": round(planned, 2),
+            "deviation": round(dev, 2), "over": over, "word": word, "text": text}
+
+
+def deviation_projects(db: Session, project_ids: set[int], today: date | None = None) -> list[tuple[Project, dict]]:
+    """我的任务用：项目经理名下偏差超过 0.5 天的项目。先一次查出有已确认人日的项目，其余不算（免 N+1）。"""
+    if not project_ids:
+        return []
+    cut = monday(today or date.today())
+    ids = set(db.scalars(select(MandayEntry.project_id).where(
+        MandayEntry.project_id.in_(project_ids), MandayEntry.confirmed.is_not(None),
+        MandayEntry.week < cut).distinct()))
+    out = []
+    for p in db.scalars(select(Project).where(Project.id.in_(ids), Project.deleted_at.is_(None)).order_by(Project.id)):
+        if (d := deviation(db, p, today)) and d["over"]:
+            out.append((p, d))
+    return out
 
 
 def confirm_manday(db: Session, user: User, project: Project, week: date, days: float) -> MandayEntry:
