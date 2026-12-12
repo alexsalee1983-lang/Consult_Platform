@@ -12,7 +12,7 @@ from sqlalchemy import select
 from app import cli
 from app.core.config import get_settings
 from app.core.db import SessionLocal
-from app.kb import agent_review, expert_ux, importer, prereview, sources
+from app.kb import agent_review, compliance_auto, expert_ux, importer, prereview, sources
 from app.kb import review as rv
 from app.models import AuditLog, Job, KbVersion
 
@@ -151,3 +151,25 @@ def test_public_bmk_autopublishes_without_expert(lib, model, monkeypatch):
         db.commit()
     assert meta.derive_kind("BMK", "public") == "" and meta.derive_kind("BMK", "expert") == "practice"
     assert "practice" in meta.EXPERT_ONLY_KINDS
+
+
+def _std(db, author, license: str, mode: str) -> KbVersion:
+    d = sources.Doc(file="g.txt", title=f"示范标准{uuid.uuid4().hex[:6]}", code="GB/T 99001-2030", version="2030",
+                    mode=mode, license=license)
+    e = sources.split_doc(d, "8.1.4.1 身份鉴别\n应对登录用户进行身份标识和鉴别。\n".encode())[0][0]
+    r = importer.import_entry(db, db.merge(author), e, submit=True)
+    return db.get(KbVersion, r.version_id)
+
+
+def test_licensed_gb_fulltext_not_copyright_flag(lib):
+    """#1287：按公司授权收录的国标全文（B44，带授权标记）不再报“国标只收条款目录”；未授权全文照报。"""
+    (author, *_), _law = lib
+    with SessionLocal() as db:
+        lic = _std(db, author, "公司授权 L-2030-01", "section")
+        assert sources.LICENSED_NOTE in lic.body
+        assert "copyright" not in compliance_auto.rule_exceptions(db, lic)
+        cat = _std(db, author, "", "catalog")
+        assert "copyright" not in compliance_auto.rule_exceptions(db, cat)
+        lic.body = lic.body.replace(sources.LICENSED_NOTE, "")                # 没有授权标记的全文
+        assert "copyright" in compliance_auto.rule_exceptions(db, lic)
+        db.rollback()
