@@ -61,7 +61,8 @@ def test_statutory_hold_permissions_and_validation(proj):
 
     with SessionLocal() as db:
         logs = db.scalars(select(AuditLog).where(AuditLog.project_code == code,
-                                                 AuditLog.action == "project.statutory_hold")).all()
+                                                 AuditLog.action == "project.statutory_hold")
+                          .order_by(AuditLog.id)).all()
     assert {a.result for a in logs} >= {"allowed", "denied"}
     assert all(BASIS not in (a.detail or "") for a in logs)
     ok = [json.loads(a.detail) for a in logs if a.result == "allowed"]
