@@ -1,6 +1,7 @@
 // 六期 A128：会议四页签通用组件（接口打桩，只用虚拟客户 BANK-A）
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const calls = [];
@@ -50,7 +51,7 @@ afterEach(() => { if (root) act(() => root.unmount()); el?.remove(); root = el =
 const btn = (t, scope = el) => [...scope.querySelectorAll("button")].find((b) => b.textContent.includes(t));
 const render = async (props = {}) => {
   el = document.body.appendChild(document.createElement("div"));
-  await act(async () => { root = createRoot(el); root.render(<MeetingTabs code="BANK-A" kind="kickoff" title="启动会" {...props} />); });
+  await act(async () => { root = createRoot(el); root.render(<MemoryRouter><MeetingTabs code="BANK-A" kind="kickoff" title="启动会" {...props} /></MemoryRouter>); });
 };
 const tab = async (name) => { await act(async () => { btn(name, el.querySelector('[role="tablist"]')).click(); }); };
 

@@ -3,17 +3,20 @@
 GET  /api/kb/gaps/board          六期 A138 缺口与补齐页（app/kb/gap_board.py）：业务负责人、知识管理员、知识专家；
                                   知识专家默认 mine=1“与我相关”（派给本人或本专业），可切全部
 POST /api/kb/gaps/{gap_id}/pass   我不熟，转给下一位做过同类项目的人（不是派给本人的 404）
+GET  /api/kb/gaps/purchase       #1234 K2：待决定采购的付费标准缺口（app/kb/gap_purchase.py），只给咨询业务负责人
+POST /api/kb/gaps/{gap_id}/purchase  同意采购（转需人工下载）/ 暂不采购（关缺口），只给咨询业务负责人
 回答走投料箱（/kb/intake），槽位补齐后缺口自动关闭，卡片随之消失。
 """
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..core.auth import current_user
 from ..core.db import get_db
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, require_any, require_business
-from ..kb import gap_board, gap_plan, link_pool
+from ..kb import gap_board, gap_plan, gap_purchase, link_pool
 from ..models import User
 
 router = APIRouter(prefix="/api/kb/gaps", tags=["kb"], dependencies=[Depends(require_business)])
@@ -33,4 +36,21 @@ def pass_on(gap_id: int, db: Session = Depends(get_db), user: User = Depends(cur
     try:
         return gap_plan.pass_on(db, user, gap_id)
     except gap_plan.GapPlanError as e:
+        raise HTTPException(e.status, e.detail) from e
+
+
+class PurchaseIn(BaseModel):
+    choice: str = Field(max_length=8)        # buy 同意采购 / skip 暂不采购
+
+
+@router.get("/purchase", dependencies=[Depends(require_any(PROJECT_LEAD))])
+def purchase_cards(db: Session = Depends(get_db)) -> dict:
+    return {"cards": gap_purchase.cards(db)}
+
+
+@router.post("/{gap_id}/purchase", dependencies=[Depends(require_any(PROJECT_LEAD))])
+def purchase(gap_id: int, body: PurchaseIn, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    try:
+        return gap_purchase.decide(db, user, gap_id, body.choice)
+    except gap_purchase.PurchaseError as e:
         raise HTTPException(e.status, e.detail) from e

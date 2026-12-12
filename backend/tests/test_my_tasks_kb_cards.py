@@ -125,3 +125,19 @@ def test_stage_rule():
     assert mt.remind_stage(now - timedelta(days=2), now) == 0
     assert mt.remind_stage(datetime(2026, 12, 4, 9, tzinfo=timezone.utc), now) == 1   # 上周五 → 3 个工作日
     assert mt.remind_stage(now - timedelta(days=7), now) == 2
+
+
+def test_conflict_card_says_arbitrate_and_opens_practice_card():
+    """K2 ②：知识审核 Agent 判“可能重复或冲突”的公司做法，卡上写“裁决冲突”，按钮“去裁决”，直达认可页（冲突题在卡内答）。"""
+    author, expert = _user(KNOWLEDGE_EXPERT), _user(KNOWLEDGE_EXPERT)
+    vid = _candidate(author, "TPL")
+    with SessionLocal() as db:
+        r = db.scalar(select(KbReview).where(KbReview.version_id == vid, KbReview.review_role == "agent"))
+        r.findings = {"checks": {"no_conflict": {"pass": False, "reason": "与已有做法分级口径不同"}}}
+        db.commit()
+    t = next(t for t in _mine(expert) if t.ref_id == vid and t.kind == "practice")
+    assert t.situation.startswith("裁决冲突") and t.action == "去裁决"
+    assert t.link == f"/kb/card/practice?v={vid}"
+    plain = _candidate(author, "TPL")                     # 没判冲突的照旧
+    t2 = next(t for t in _mine(expert) if t.ref_id == plain and t.kind == "practice")
+    assert not t2.situation.startswith("裁决冲突") and t2.action == "去认可"

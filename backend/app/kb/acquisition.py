@@ -33,7 +33,8 @@ DISPATCH_FORMAT = "kb-acquire/1"
 RETURN_MANIFEST = "manifest.json"
 # 需人工下载的原因类别（四期 B25）：采集机回传 manifest 的 failed[].reason 是原始状态串，只按关键字归类，不存原串
 MANUAL_REASONS = {"blocked": "网站拒绝脚本访问", "dns": "采集机解析不到域名", "timeout": "多次超时",
-                  "no_file": "只有网页、没有原件", "not_found": "官方来源未找到", "other": "其他"}
+                  "no_file": "只有网页、没有原件", "not_found": "官方来源未找到", "other": "其他",
+                  "purchase": "付费原件，负责人已同意采购"}   # #1234 K2：决定采购卡（app/kb/gap_purchase.py）
 _REASON_HINTS = (("blocked", ("403", "401", "forbidden", "denied", "captcha")),
                  ("dns", ("dns", "resolve", "name or service", "getaddrinfo", "nodename")),
                  ("timeout", ("timeout", "timed out", "超时")),

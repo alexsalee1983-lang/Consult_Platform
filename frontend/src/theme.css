@@ -172,6 +172,9 @@ textarea.inp { height: auto; padding: 8px 10px; line-height: 1.6; resize: vertic
 .strict-tx { color: var(--vio); }
 .note-amber { padding: 9px 12px; border-radius: var(--r-1); background: var(--amber-d); border-left: 2px solid var(--amber); font-size: var(--fs-5); color: var(--tx2); }
 .sbn { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 1px solid var(--vio); border-radius: var(--r-2); padding: 8px 12px; margin: 0 0 10px; background: var(--s1); }   /* issue 1223：54-v4 严格档提示条 */
+.raci { display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: 1px; background: var(--ln); border: 1px solid var(--ln); border-radius: var(--r-2); overflow: hidden; margin: 0 0 10px; }   /* issue 1233：54-v4 页头三格 */
+.raci > div { background: var(--s1); padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+.nr { border: 1px dashed var(--ln2); border-radius: var(--r-2); padding: 14px 18px; color: var(--tx2); margin: 0 0 10px; }   /* issue 1233：未就绪“还不能开始” */
 .vhead { padding: 14px 20px; border-bottom: 1px solid var(--ln); display: flex; flex-direction: column; gap: 8px; }
 .diff { border: 1px solid var(--ln); border-radius: var(--r-1); overflow: hidden; }
 .diff-h { padding: 8px 14px; background: var(--s2); }
@@ -592,3 +595,9 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .pf-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; color: inherit; text-decoration: none; }
 .pf-card[aria-disabled="true"] { opacity: .6; }
 .pf-card-b { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; }
+/* issue 1335（54-v4 m1-offline）：离线确认表逐项卡片，当前卡高亮；快捷键提示 */
+.fbc { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: start; padding: 10px 12px; margin-top: 8px; border: 1px solid var(--ln); border-radius: var(--r-1); background: var(--s2); }
+.fbc.cur { border-color: var(--cyan); }
+.fbc .fi { font-weight: 700; color: var(--cyan); }
+.fbc .imp { color: var(--amber); font-size: var(--fs-6); margin-top: 4px; }
+.fbc [data-kbd]::after { content: attr(data-kbd); display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 4px; border: 1px solid var(--ln2); border-radius: var(--r-1); font-size: var(--fs-6); color: var(--tx3); text-align: center; }

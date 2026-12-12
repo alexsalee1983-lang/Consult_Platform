@@ -67,9 +67,9 @@ export default function Retro({ code, retro, summary, isManager, onDone }) {
   const chosen = items ? items.filter((i) => i.on).length : 0;
 
   return (
-    <div className="sub col g6" aria-label="结项复盘">
+    <div className="sub col g6" aria-label="沉淀候选">
       <div className="sb">
-        <b>结项复盘</b>
+        <b>④ 沉淀候选（提交后进知识中心审核队列）</b>
         <span className={`chip ${cls}`}>{label}</span>
       </div>
       {summary && <Summary s={summary} />}
@@ -114,8 +114,9 @@ export default function Retro({ code, retro, summary, isManager, onDone }) {
               <button className="btn" disabled={busy} onClick={preview}>{items ? "重新预览" : "预览去标识结果"}</button>
             )}
             {retro.can_submit && items && !skipping && (
-              <button className="btnp" disabled={busy || (chosen === 0 && !note.trim())} onClick={submit}>
-                提交知识中心（{chosen} 条{note.trim() ? " + 心得" : ""}，我确认已去标识）
+              <button className="btnp" disabled={busy || (chosen === 0 && !note.trim())} onClick={submit}
+                title="我确认已去标识，提交知识中心审核">
+                提交（{chosen} 条{note.trim() ? " + 心得" : ""}）
               </button>
             )}
             {skipping ? (

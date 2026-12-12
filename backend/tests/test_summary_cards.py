@@ -78,7 +78,7 @@ def _agent_read(code: str, username: str, args: dict) -> dict:
 def test_consent_upload_read_withdraw_revoke(strict):
     code, c, pm, other, member = strict
     base = f"/api/projects/{code}"
-    assert c.post(f"{base}/summary-cards", json={"cards": GOOD}).status_code == 422          # 没有同意
+    assert c.post(f"{base}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": GOOD}).status_code == 422          # 没有同意
     assert c.post(f"{base}/consents", json=CONSENT).status_code == 403                        # 只有项目经理
     assert pm.post(f"{base}/consents", json={**CONSENT, "signed_on": "2999-01-01"}).status_code == 422
     assert pm.post(f"{base}/consents", json={**CONSENT, "doc_ref": "张经理同意函"}).status_code == 422
@@ -90,19 +90,19 @@ def test_consent_upload_read_withdraw_revoke(strict):
 
     bad = [GOOD[0], {**GOOD[1], "finding": "由李处长负责，日志在 10.1.1.8。"},
            {"item": "演练", "finding": "无", "client_reviewed_on": "2000-01-01", "onsite_refs": ["文件三"]}]
-    r = c.post(f"{base}/summary-cards", json={"cards": bad})
+    r = c.post(f"{base}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": bad})
     assert r.status_code == 422
     probs = r.json()["detail"]["problems"]
     assert {(p["card"], p["field"]) for p in probs} >= {(2, "finding"), (3, "client_reviewed_on"), (3, "onsite_refs")}
     assert {"人员姓名", "网络标识"} <= {k for p in probs if p["card"] == 2 for k in p["kinds"]}
     assert c.get(f"{base}/summary-cards").json() == []                                       # 整批没保存
 
-    r = c.post(f"{base}/summary-cards", json={"cards": GOOD})
+    r = c.post(f"{base}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": GOOD})
     assert r.status_code == 201, r.text
     assert [x["code"] for x in r.json()] == ["S-01", "S-02"] and r.json()[0]["onsite_refs"] == ["D-03", "I-02"]
-    dup = c.post(f"{base}/summary-cards", json={"cards": [{**GOOD[0], "finding": GOOD[0]["finding"] + "  "}]})
+    dup = c.post(f"{base}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": [{**GOOD[0], "finding": GOOD[0]["finding"] + "  "}]})
     assert dup.status_code == 409 and dup.json()["detail"]["duplicates"][0]["same_as"] == "S-01"
-    assert c.post(f"{base}/summary-cards", json={"cards": [GOOD[1], GOOD[1]]}).status_code == 409
+    assert c.post(f"{base}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": [GOOD[1], GOOD[1]]}).status_code == 409
 
     listed = _agent_read(code, member, {})
     assert [e["code"] for e in listed["evidences"]] == ["S-01", "S-02"] and "占位符" in listed["note"]
@@ -123,10 +123,10 @@ def test_consent_upload_read_withdraw_revoke(strict):
     assert pm.post(f"{base}/consents/{consent_id}/revoke", json=rv).status_code == 409
     assert all(x["withdrawn"] and x["finding"] == "" for x in c.get(f"{base}/summary-cards").json())
     assert _agent_read(code, member, {})["evidences"] == []
-    assert c.post(f"{base}/summary-cards", json={"cards": GOOD}).status_code == 422          # 撤回后不能上传
+    assert c.post(f"{base}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": GOOD}).status_code == 422          # 撤回后不能上传
 
     assert pm.post(f"{base}/consents", json={**CONSENT, "doc_ref": "数据处理计划-08"}).status_code == 201
-    r = c.post(f"{base}/summary-cards", json={"cards": GOOD})
+    r = c.post(f"{base}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": GOOD})
     assert [x["code"] for x in r.json()] == ["S-03", "S-04"]                                 # 编号不复用
 
     with SessionLocal() as db:
@@ -145,11 +145,11 @@ def test_standard_tier_refused_and_deletion_purges(strict):
     with logged_in_client(app, mgr) as s:
         assert s.post(f"/api/projects/{std}/consents", json=CONSENT).status_code == 422
         assert s.get(f"/api/projects/{std}/summary-cards/template").status_code == 422
-        assert s.post(f"/api/projects/{std}/summary-cards", json={"cards": GOOD}).status_code == 422
+        assert s.post(f"/api/projects/{std}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": GOOD}).status_code == 422
         assert "evidences" in _agent_read(std, mgr[0], {})          # 标准档照旧返回证据
 
     assert pm.post(f"/api/projects/{code}/consents", json=CONSENT).status_code == 201
-    assert c.post(f"/api/projects/{code}/summary-cards", json={"cards": GOOD}).status_code == 201
+    assert c.post(f"/api/projects/{code}/summary-cards", json={"sign_ref": "QZ-2026-031", "cards": GOOD}).status_code == 201
     with SessionLocal() as db:
         p = db.scalar(select(Project).where(Project.code == code))
         assert deletion.pending_counts(db, p)["summary_cards"] == 2
@@ -157,3 +157,30 @@ def test_standard_tier_refused_and_deletion_purges(strict):
         db.commit()
         assert counts["summary_cards"] == 2 and counts["consents"] == 1
         assert db.scalar(select(SummaryCard).where(SummaryCard.project_id == p.id)) is None
+
+
+@pytest.mark.parametrize("sign_ref", [None, "", "   ", "张经理签字", "QZ 2026 031", "QZ-2026-031<script>", "Q" * 65])
+def test_upload_requires_client_sign_ref(strict, sign_ref):
+    """六期 #1237 G2 第 6 条：整批上传必须写客户对接人签字的审签单编号，缺失、空白、格式不对 422，整批不保存。"""
+    code, c, pm, _, _ = strict
+    base = f"/api/projects/{code}"
+    assert pm.post(f"{base}/consents", json=CONSENT).status_code == 201
+    body = {"cards": GOOD} if sign_ref is None else {"sign_ref": sign_ref, "cards": GOOD}
+    assert c.post(f"{base}/summary-cards", json=body).status_code == 422
+    assert c.get(f"{base}/summary-cards").json() == []
+
+
+def test_upload_stores_client_sign_ref(strict):
+    code, c, pm, _, _ = strict
+    base = f"/api/projects/{code}"
+    assert pm.post(f"{base}/consents", json=CONSENT).status_code == 201
+    r = c.post(f"{base}/summary-cards", json={"sign_ref": " QZ-2026_031.a ", "cards": GOOD})
+    assert r.status_code == 201, r.text
+    assert [x["client_sign_ref"] for x in r.json()] == ["QZ-2026_031.a"] * 2
+    assert [x["client_sign_ref"] for x in c.get(f"{base}/summary-cards").json()] == ["QZ-2026_031.a"] * 2
+    assert any(f["key"] == "sign_ref" and f["required"] for f in c.get(f"{base}/summary-cards/template").json()["fields"])
+    with SessionLocal() as db:
+        logs = db.scalars(select(AuditLog).where(AuditLog.project_code == code,
+                                                 AuditLog.action == "project.summary_card")).all()
+    ok = [json.loads(a.detail) for a in logs if a.result == "allowed"]
+    assert ok and ok[0]["sign_ref_len"] == len("QZ-2026_031.a") and "QZ-2026_031.a" not in logs[-1].detail

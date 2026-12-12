@@ -8,6 +8,7 @@ import { useAuth } from "../auth.jsx";
 import { LoadFail, ProjectLoading, useFails } from "../components/common.jsx";
 import { PageHeader, RelLink } from "../components/kit.jsx";
 import CockpitDesk from "../components/CockpitDesk.jsx";
+import StepHead from "../components/StepHead.jsx";
 import { DocsTable } from "../components/DocsBoard.jsx";
 import Closeout, { closeTab } from "../components/Closeout.jsx";
 import Retention from "../components/Retention.jsx";
@@ -61,6 +62,8 @@ export function ProjectLayout() {
           这个项目还没有其他成员，<Link to={`${base(code)}/settings?new=1`}>先去设置里勾选项目成员</Link>，再开始启动包。
         </div>
       )}
+      {/* issue 1233：工序页横切页头（三态、页头三格、还不能开始、重新打开）；不是工序页不显示 */}
+      <StepHead code={code} seg={pathname.split("/")[3] || ""} />
       <Outlet />
     </div>
   );

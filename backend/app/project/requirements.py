@@ -236,14 +236,27 @@ def decide(db: Session, user: User, project: Project, o: ChangeOrder, decision: 
     return o
 
 
-def change_order_out(o: ChangeOrder) -> dict:
+def baseline_check(o: ChangeOrder, base: int | None = None) -> str:
+    """issue 1333（54-v4 f-change“对照基线”）：对照合同要点卡（范围基线）的一句话结论。"""
+    if o.commercial:
+        cur = o.baseline - 1 if o.baseline else base
+        return f"超出（范围基线 v{cur} 不含）" if cur else "超出（范围基线不含）"
+    if o.kind == "staff":
+        return "—"
+    if o.kind == "time":
+        return f"影响合同工期（+{o.weeks} 周）" if o.weeks else "合同未约定具体日期"
+    return "在档位范围内"
+
+
+def change_order_out(o: ChangeOrder, base: int | None = None) -> dict:
     return {"id": o.id, "code": f"CO-{o.id}", "reg_code": f"BG-{o.id:02d}", "request": o.request,
             "affects": o.affects, "weeks": o.weeks,
             "commercial": o.commercial, "source": o.source, "status": o.status, "status_name": STATUS_NAMES[o.status],
             "comment": o.comment, "customization_id": o.customization_id, "created_by": o.created_by,
             "created_at": o.created_at, "decided_by": o.decided_by, "decided_at": o.decided_at,
             "kind": o.kind, "kind_name": KINDS.get(o.kind, o.kind), "origin": o.origin, "days": o.days,
-            "verdict": o.verdict, "verdict_name": VERDICTS.get(o.verdict, ""), "baseline": o.baseline}
+            "verdict": o.verdict, "verdict_name": VERDICTS.get(o.verdict, ""), "baseline": o.baseline,
+            "baseline_check": baseline_check(o, base)}
 
 
 def _num(x: float) -> float | int:

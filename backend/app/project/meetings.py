@@ -321,6 +321,18 @@ def _final(i: MeetingItem) -> str:
     return i.value if i.result == "change" or i.category == "H" else i.suggested     # H：A109 现场记录，value 是现场结论
 
 
+def ref(kind: str, category: str, key: str) -> str:
+    """issue 1335：清单编号（如 C4 = 接口人第 4 项），按 CATALOG 顺序；不在清单里的项返回空。"""
+    keys = [s.key for s in CATALOG.get(kind, ()) if s.category == category]
+    return f"{category}{keys.index(key) + 1}" if key in keys else ""
+
+
+def impact(category: str) -> str:
+    """issue 1335（54-v4 m1-offline“将刷新：…”）：这一类确认项定下来后刷新哪些下游，与 _effects 同一张 TARGETS。"""
+    names = [TARGET_NAMES[t] for t in TARGETS.get(category, ())]
+    return "、".join(["范围相关交付件"] + names if category == "A" else names)
+
+
 def _effects(db: Session, project: Project, rows: list[MeetingItem]) -> list[dict]:
     """确认后将刷新的下游（不落库）。"""
     out: list[dict] = []

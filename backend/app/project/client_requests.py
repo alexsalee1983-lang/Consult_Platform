@@ -242,13 +242,18 @@ def access_summary(db: Session, user: User, p: Project, since: date | None = Non
             for (d, a, cat, den), n in sorted(c.items())]
 
 
+def _cell(v: str) -> str:
+    """CSV 单元格以 = + - @ 等开头时加单引号，防表格软件当公式执行（#1124 W-14）。"""
+    return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
+
 def access_csv(db: Session, user: User, p: Project, since: date | None = None, until: date | None = None) -> str:
     rows = access_summary(db, user, p, since, until)
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["项目代号", "日期（北京时间）", "账号", "操作类别", "是否被拒绝或拦截", "次数"])
     for r in rows:
-        w.writerow([p.code, r["date"], r["actor"], r["category"], "是" if r["denied"] else "否", r["count"]])
+        w.writerow([p.code, r["date"], _cell(r["actor"]), _cell(r["category"]), "是" if r["denied"] else "否", r["count"]])
     audit.record(db, actor=user.username, action="project.access_summary", result="allowed", project_code=p.code,
                  rows=len(rows), since=since.isoformat() if since else "", until=until.isoformat() if until else "")
     db.commit()

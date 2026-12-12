@@ -1,4 +1,4 @@
-// 四期 A38 结项复盘：预览后才出“提交知识中心”，取消勾选的不提交，改过的内容照改后提交；
+// 四期 A38 结项复盘：预览后才出“提交”，取消勾选的不提交，改过的内容照改后提交；
 // 无可沉淀须写理由；未同意经验积累只能选无可沉淀；非项目经理只看状态。接口一律打桩，只用虚拟客户。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -35,14 +35,14 @@ test("两步提交：预览后才可提交，取消勾选的不交，改过的�
   stub.retroSubmit = vi.fn(async () => ({ retro: { ...OPEN, state: "submitted" } }));
   const done = vi.fn();
   const c = await render(<Retro code="BANK-A" retro={OPEN} isManager onDone={done} />);
-  expect(btn(c, "提交知识中心")).toBeUndefined();
+  expect(btn(c, "提交")).toBeUndefined();
   await act(async () => btn(c, "预览去标识结果").click());
   const boxes = c.querySelectorAll('input[type="checkbox"]');
   expect(boxes.length).toBe(2);
   await act(async () => boxes[1].click());
   await act(async () => type(c.querySelector('textarea[aria-label="候选内容"]'), "- 初稿：a\n补充：夜班值守"));
-  expect(btn(c, "提交知识中心").textContent).toContain("1 条");
-  await act(async () => btn(c, "提交知识中心").click());
+  expect(btn(c, "提交").textContent).toContain("1 条");
+  await act(async () => btn(c, "提交").click());
   expect(stub.retroSubmit).toHaveBeenCalledWith("BANK-A",
     [{ title: "候选常见坑：《【客户】现状》", text: "- 初稿：a\n补充：夜班值守" }], "");
   expect(done).toHaveBeenCalled();
@@ -96,9 +96,9 @@ test("心得选填：只有心得也能提交，随提交一起送", async () =>
   stub.retroSubmit = vi.fn(async () => ({ retro: { ...OPEN, state: "submitted" } }));
   const c = await render(<Retro code="BANK-A" retro={OPEN} summary={SUMMARY} isManager onDone={() => {}} />);
   await act(async () => btn(c, "预览去标识结果").click());
-  expect(btn(c, "提交知识中心").disabled).toBe(true);
+  expect(btn(c, "提交").disabled).toBe(true);
   await act(async () => type(c.querySelector('[aria-label="一两句心得"]'), "夜班交接要提前一周约"));
-  expect(btn(c, "提交知识中心").disabled).toBe(false);
-  await act(async () => btn(c, "提交知识中心").click());
+  expect(btn(c, "提交").disabled).toBe(false);
+  await act(async () => btn(c, "提交").click());
   expect(stub.retroSubmit).toHaveBeenCalledWith("BANK-A", [], "夜班交接要提前一周约");
 });

@@ -10,6 +10,7 @@ import { delivTo } from "../cockpit/navTree.js";
 import { SlidesQa, TABS } from "./SlidesPage.jsx";
 
 const MISSING = "待补";
+const WHERE = { on: ["会上", "ok"], after: ["会后", "warn"] };   // issue 1335：在哪确认（产品基线默认；会后项会上点“待定”，进离线确认表）
 const FORMAT = { pptx: "PPT", docx: "Word", xlsx: "Excel" };
 const SINGLE = new Set(["confirm_sheet", "notice"]);   // 后端可单件下载的两件；PPT 在 D1 页预览导出，资料清单随 A107 版式接入
 
@@ -71,16 +72,17 @@ export default function KickoffPack({ code }) {
 
           <section className="pnl pad" aria-label="请您确认清单">
             <h2 className="h2">请您确认清单</h2>
-            <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。</div>
+            <div className="sub">平台预填建议值；这张清单就是启动会 PPT 的确认页，会后在回流页逐项确认或改写。会上确认 {d.confirm.filter((r) => r.where !== "after").length} · 会后确认 {d.confirm.filter((r) => r.where === "after").length}</div>
             <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>类别</th><th>确认事项</th><th>建议值</th><th>来源</th></tr></thead>
+              <thead><tr><th>类别</th><th>确认事项</th><th>建议值</th><th>在哪确认</th><th>来源</th></tr></thead>
               <tbody>
                 {d.confirm.map((r) => (
                   <tr key={r.key}>
                     <td>{r.category} {r.category_name}</td>
                     <td>{r.label}</td>
                     <td>{r.suggested || "—"}</td>
+                    <td><StatusChip tone={WHERE[r.where || "on"][1]}>{WHERE[r.where || "on"][0]}</StatusChip>{r.why && <div className="sub">{r.why}</div>}</td>
                     <td>{r.source === MISSING ? <StatusChip tone="warn">待补</StatusChip> : <span className="sub">{r.source}</span>}</td>
                   </tr>
                 ))}
