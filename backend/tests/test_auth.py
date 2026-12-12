@@ -288,6 +288,7 @@ PROTECTED = [
     ("POST", "/api/projects/BANK-A/deliverables/D4/signoff/merged"),
     ("GET", "/api/projects/BANK-A/deliverables/D4/revise"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/revise"),
+    ("POST", "/api/projects/BANK-A/deliverables/D4/reopen"),          # issue 1233 工序页重新打开
     ("POST", "/api/projects/BANK-A/deliverables/D4/client-feedback"),
     ("GET", "/api/deliverables/batch-sign"),
     ("GET", "/api/projects/BANK-A/gates/3/sign"),
