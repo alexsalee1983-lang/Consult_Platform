@@ -293,3 +293,24 @@ def test_run_gate_writes_summary_file_without_raw_text(gate, monkeypatch, tmp_pa
     assert cli.main(["eval-gate-summary", "--file", str(tmp_path / "none.json")]) == 0    # 文件没有就读最近一次审计
     text = capsys.readouterr().out
     assert "审计" in text and "r2" in text and "禁含命中" in text
+
+
+def test_kb_questions_default_prefers_formal_evalset(tmp_path, monkeypatch):
+    """#1212：REGRESSION_GATE_KB 留空时，部署机资料仓有正式题就用正式题，没有才退回平台样例（示范编号正式库查不到）。"""
+    from app.kb import ingest_run
+
+    s = get_settings()
+    monkeypatch.setattr(s, "regression_gate_kb", "")
+    monkeypatch.setattr(s, "kb_ingest_eval_questions", "")
+    monkeypatch.setattr(s, "kb_batch_dir", str(tmp_path / "downloads"))
+    assert eval_gate.kb_questions_path().name == "samples.yaml"
+    assert ingest_run.questions_path().name == "samples.yaml"
+    formal = tmp_path / "downloads" / "eval" / "formal.yaml"
+    formal.parent.mkdir(parents=True)
+    formal.write_text("[]", encoding="utf-8")
+    assert eval_gate.kb_questions_path() == formal
+    assert ingest_run.questions_path() == formal
+    monkeypatch.setattr(s, "regression_gate_kb", str(tmp_path / "other.yaml"))
+    assert eval_gate.kb_questions_path() == tmp_path / "other.yaml"
+    monkeypatch.setattr(s, "kb_ingest_eval_questions", str(tmp_path / "ingest.yaml"))
+    assert ingest_run.questions_path() == tmp_path / "ingest.yaml"
