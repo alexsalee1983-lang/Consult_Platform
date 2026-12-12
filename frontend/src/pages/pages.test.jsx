@@ -190,7 +190,8 @@ test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ①
   stub.members = async () => [{ username: "u1", display_name: "经理甲", project_role: "manager" }, { username: "u2", display_name: "顾问乙", project_role: "consultant" }];
   stub.keyPersons = async () => ({ persons: [{ id: 1, role: "科技部总经理", name: "联系人甲", status: "active", signer: true }, { id: 2, role: "旧接口人", name: "联系人乙", status: "left" }] });
   const c = await render(<Overview code="BANK-A" />);
-  expect(c.querySelector("h1").textContent).toBe("驾驶舱 · 安全运营中心建设");
+  expect(c.querySelector("h1").textContent).toBe("驾驶舱");   // issue 910 走查：页头标题按 54-v4 只写“驾驶舱”，服务名进 cap
+  expect(c.querySelector(".cap").textContent).toContain("安全运营中心建设");
   expect(c.textContent).toContain("当前为外部测试模型");
   const todo = c.querySelector('a[aria-label="本项目待办"]');
   expect(todo.getAttribute("href")).toBe("/my-tasks?project=BANK-A");

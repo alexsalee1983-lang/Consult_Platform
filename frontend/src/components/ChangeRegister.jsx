@@ -141,7 +141,7 @@ export default function ChangeRegister({ code }) {
       {items.length ? (
         <div className="tbl-wrap">
           <table className="tbl" aria-label="变更登记表">
-            <thead><tr><th>编号</th><th>内容</th><th>类型</th><th>来源</th><th>影响评估</th><th>判定</th><th>状态</th></tr></thead>
+            <thead><tr><th>编号</th><th>内容</th><th>类型</th><th>来源</th><th>影响（Agent 评估）</th><th>判定</th><th>状态</th></tr></thead>
             <tbody>{items.map((o) => {
               const judgeable = JUDGE.some((k) => can(o, k)) && o.status === "draft";
               return (

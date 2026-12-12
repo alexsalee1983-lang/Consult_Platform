@@ -82,7 +82,7 @@ test("issue 1230 归档页签按 54 列出归档包内容与不含项", async ()
   const c = await setup("archive");
   const t = c.querySelector('[aria-label="归档包内容"]').textContent;
   expect(t).toContain("终版交付件 7 / 8");
-  expect(t).toContain("签字页 5 份");
+  expect(t).toContain("签字页 5 份（确认单、授权书、验收单等");   // issue 910 走查：按 54-v4 归档清单文案
   expect(t).toContain("外发登记 41 条");
   expect(c.textContent).toContain("不含：访谈纪要、客户原始资料、内部记录");
   expect([...c.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["归档"]);

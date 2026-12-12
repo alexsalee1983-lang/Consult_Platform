@@ -43,6 +43,12 @@ test("非负责人只有项目列表，没有项目总览页签；?tab=overview 
   expect(el.textContent).not.toContain("GRID-B");
 });
 
+test("issue 910 走查：我的项目页头副标题按 54-v4", async () => {
+  auth = { user: { username: "c1", roles: ["consultant"] } };
+  await render("/projects");
+  expect(el.querySelector(".sub").textContent).toBe("只列你参与的项目；点进去落到驾驶舱（会议时间线）");
+});
+
 test("负责人两页签：项目列表（默认）/ 项目总览", async () => {
   auth = { user: { username: "l1", roles: ["project_lead"] } };
   await render("/projects");
