@@ -23,6 +23,7 @@ from .api import requirements as requirements_api   # 五期 A73 需求页后端
 from .api import materials as materials_api   # 六期 A108 资料与自评回收
 from .api import meetings as meetings_api   # 六期 A103 客户会议回流
 from .api import closing_report as closing_report_api   # 六期 A118 D8 结项汇报
+from .api import slides_qa as slides_qa_api   # 六期 #1231 汇报材料预判问答
 from .api import kickoff_pack as kickoff_pack_api   # 六期 A102 启动包会前版
 from .api import pm_line as pm_line_api   # 六期 A122 项目管理横线
 from .api import d4_midterm as d4_midterm_api   # 六期 A113 D4 工作页与中期汇报
@@ -39,6 +40,7 @@ from .api import client_docs as client_docs_api   # 四期 A42
 from .api import doc_templates as doc_templates_api   # 六期 A168 公司模板审批与客户模板
 from .api import comments as comments_api   # 五期 A22
 from .api import disposal as disposal_api   # 六期 A120
+from .api import client_requests as client_requests_api   # #1237 G2
 from .api import client_files as client_files_api   # 六期 D10
 from .core import audit as core_audit
 from .core.auth import authenticate
@@ -143,6 +145,7 @@ app.include_router(customizations_api.router)
 app.include_router(requirements_api.router)
 app.include_router(meetings_api.router)
 app.include_router(closing_report_api.router)
+app.include_router(slides_qa_api.router)
 app.include_router(materials_api.router)
 app.include_router(kickoff_pack_api.router)
 app.include_router(pm_line_api.router)
@@ -160,4 +163,5 @@ app.include_router(client_docs_api.router)
 app.include_router(doc_templates_api.router)
 app.include_router(comments_api.router)
 app.include_router(disposal_api.router)
+app.include_router(client_requests_api.router)
 app.include_router(client_files_api.router)

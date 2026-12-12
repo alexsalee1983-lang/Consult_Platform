@@ -53,6 +53,12 @@ def test_find_patterns():
     assert [(d, p) for d, _, p in std] == [("GB/T 99998-2029", "8-1-4-1")]       # 正文里的数字不算
 
 
+def test_find_part_number_not_split_into_clause():
+    """#1305：分部标准号 JR/T 0071.2-2020 不能拆成“JR/T 007”+ 条款 1.2。"""
+    body = "金融行业看 JR/T 0071.2-2020，证券期货看 JR/T 0060-2021；JR/T 0071.2-2020 6.1 另计。"
+    assert [(d, p) for d, _, p in citations.find(body)] == [("JR/T 0071.2-2020", "6-1")]
+
+
 @pytest.fixture()
 def library():
     people = _people()

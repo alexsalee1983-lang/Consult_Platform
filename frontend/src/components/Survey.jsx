@@ -151,6 +151,8 @@ export default function Survey({ code, tier }) {
             <button className="btn sm" disabled={busy || !!open} onClick={start}>开始现场填答</button>
             <span className="sub mono">调研包 {pub.code} · {pub.questions.length} 题
               {(packs || []).filter((k) => k.code === pub.code).map((k) => ` · 已回传 ${k.returned} 次`)}</span>
+            {/* 六期 A107（#1204）：交给客户的问卷 Excel（封面、进度页、分领域、下拉、隐藏编号），导回按隐藏编号对上 */}
+            {tier !== "strict" && <button type="button" className="btn sm" onClick={() => api.clientQuestionnaireXlsx(code, pub.code).catch((e) => setError(e.message || "下载失败"))}>下载给客户的问卷（Excel）</button>}
           </>
         )}
         {pub?.error && <span className="sub">{pub.error}</span>}

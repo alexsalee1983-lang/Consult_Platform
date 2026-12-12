@@ -16,7 +16,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: { username: "li", displayName: "李工", roles: ["consultant"] }, logout: async () => {} }),
 }));
 const { ApiError } = await import("../api.js");
-const { OutputPage, InputPage, SurveyFull } = await import("./ProjectPages.jsx");
+const { OutputPage, SurveyFull } = await import("./ProjectPages.jsx");
 const { default: ScopeAsks } = await import("../components/ScopeAsks.jsx");
 const { default: Overview } = await import("./Overview.jsx");
 const { default: Chat } = await import("./Chat.jsx");
@@ -60,18 +60,6 @@ test("输出页：outputs / gateSigns 失败显示“这部分没取到 · 重�
   expect(c.textContent).not.toContain("按阶段的交付清单：这部分没取到");
 });
 
-test("输入页：回收记录取数失败时显示重试，而不是“还没有收到资料”", async () => {
-  stub.project = async () => PROJECT;
-  stub.evidences = fail();
-  stub.intake = async () => ({ card: null, gate1: { missing: [] } });
-  stub.surveyPacks = async () => [];
-  stub.selfevalPacks = async () => [];
-  stub.d2Pack = async () => ({ error: "未发布" });
-  const c = await render(<InputPage code="BANK-A" />);
-  expect(c.textContent).toContain(`回收记录：${FAILED}`);
-  expect(c.textContent).not.toContain("还没有收到资料或纪要");
-});
-
 test("交付管理 › 变更：客户要求取数失败显示重试（需求页已删，issue 924）", async () => {
   stub.project = async () => PROJECT;
   stub.customizations = fail();
@@ -93,7 +81,7 @@ test("驾驶舱：全景取数失败显示重试", async () => {
   stub.kbPrecheck = async () => null;
   stub.health = async () => ({});
   const c = await render(<Overview code="BANK-A" />);
-  expect(c.textContent).toContain(`关口与待办全景：${FAILED}`);
+  expect(c.textContent).toContain(`工序与关口：${FAILED}`);
 });
 
 test("驾驶舱待办（useCockpit）：任务箱失败在“待你做”显示重试而非“没有待你做的事”", async () => {

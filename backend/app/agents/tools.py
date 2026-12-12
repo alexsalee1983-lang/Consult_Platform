@@ -19,7 +19,8 @@ deid.check（去标识检查，只检查不改数据：机密级命中退回、�
 help.why_blocked（为什么被拦）、help.my_tasks（我的待办）：顾问对话只读工具，调用平台同一套判断与我的任务查询（六期 A85，
 app/agents/chat_help.py）；help.guide（平台帮助）：检索使用者指导书答用法与规则口径（六期 A86，app/agents/chat_guide.py）；
 help.gaps（查缺口：客户提供 / 顾问或专家补 / Agent 自动补的输入清单与经验访谈题，六期 A87）；
-kb.stage_write 在 M2 后续接入，目前是占位实现。
+kb.stage_write（写待入库区，六期 G3 #1239）：收一份条目文件（--- 元数据头 + 正文，与 kb-import 同格式），只建草稿（暂存区），
+不提交、不发布，之后照常走提交与审核；只收公开资料，调用人须是知识专家或知识管理员；交付侧 Agent 由硬规则拦下。
 kb.search / basis.lookup 只查知识区已发布内容，受限条目按调用人的可见范围过滤（app/kb/search.py）。
 """
 from __future__ import annotations
@@ -34,6 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core import audit
+from ..core.db import utcnow
 from ..models import Agent, AgentToolGrant, Project, ProjectMember, Tool, User
 from ..schemas import PHASES
 from ..services.guard import check
@@ -282,10 +284,30 @@ def _gaps(ctx: ToolContext, args: dict) -> dict:
     return gaps(ctx.db, ctx.project, str(args.get("chapter") or "")[:40], str(args.get("deliverable") or "")[:8])
 
 
-def _placeholder(milestone: str, empty: dict) -> Callable[[ToolContext, dict], dict]:
-    def run(ctx: ToolContext, args: dict) -> dict:
-        return {**empty, "placeholder": True, "note": f"该工具在 {milestone} 接入，目前返回空结果"}
-    return run
+def _stage_write(ctx: ToolContext, args: dict) -> dict:
+    """写待入库区（G3 #1239）：条目文件 → 草稿。已有未完成草稿或待审版本的不覆盖（staged=False，返回原因）。"""
+    from ..kb import importer, poison
+    from ..kb import review as rv
+    from ..kb.files import EntryError, parse_entry
+
+    text = args.get("entry")
+    if not isinstance(text, str) or not text.strip():
+        raise ToolError("entry 必须是条目文件文本（--- 元数据头 + 正文）", status=422)
+    try:
+        e = parse_entry(text[:60_000])
+    except EntryError as ex:
+        raise ToolError(str(ex), status=422) from ex
+    if e.content.source_type != "public":
+        raise ToolError("写待入库区只收公开资料；其他来源请走投料箱并通过去标识", status=422)
+    try:
+        with poison.batch(f"A-{ctx.agent.code}-{utcnow():%Y%m%d}"):    # 四期 B42：同一 Agent 同一天一个批次，可一键清除
+            r = importer.import_entry(ctx.db, ctx.user, e, submit=False)
+    except rv.ReviewError as ex:
+        ctx.db.rollback()
+        raise ToolError(str(ex), status=ex.status) from ex
+    staged = r.action in ("created", "revised")
+    return {"staged": staged, "action": r.action, "doc_id": r.doc_id, "version_id": r.version_id,
+            "status": "draft" if staged else "", "message": r.message}
 
 
 IMPLEMENTATIONS: dict[str, Callable[[ToolContext, dict], dict]] = {
@@ -303,7 +325,7 @@ IMPLEMENTATIONS: dict[str, Callable[[ToolContext, dict], dict]] = {
     "help.my_tasks": _my_tasks,
     "help.guide": _guide,
     "help.gaps": _gaps,
-    "kb.stage_write": _placeholder("M2 投料", {"staged": False}),
+    "kb.stage_write": _stage_write,
 }
 NEEDS_PROJECT = frozenset({"project.read", "project.evidence", "doc.generate", "confirm.create", "agent.handoff",
                            "help.why_blocked", "help.gaps"})

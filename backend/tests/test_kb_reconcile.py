@@ -309,6 +309,7 @@ def test_repo_config_runs_and_overview_shape():
     assert ov["products"][0]["industry"] == "银行" and "trend" in ov and isinstance(ov["banners"], list)
     # A64 页面字段（frontend/src/kbHealth.js 接口约定）
     assert {"writable_rate", "writable_rate_all", "defined_rate", "combo", "filters", "applied", "cells"} <= set(ov)
+    assert ov["basis_target"] == 95                     # K3：依据层可用率常驻指标的门槛
     assert ov["cells"][0]["product"] == "SOC" and set(ov["cells"][0]["domains"]) == set(ov["heat"]["SOC"])
     assert "中国大陆" in ov["filters"]["regions"] and ov["applied"]["region"] == "中国大陆"
     assert set(ov["trend"]) == {"points", "eta", "target", "slowing"} and "outlook" in ov["trend_v33"]
@@ -444,3 +445,14 @@ def test_shadow_candidate_counted_apart_from_missing(rules):
     assert (r["basis_slots"], r["basis_ok"], r["basis_candidate"], r["basis_missing"]) == (2, 0, 1, 1)
     r = rc.reconcile(d, [_s(1, grade="usable")], "电力", "CN", _clauses, FWS, rules, lambda ref: "GOV")
     assert (r["basis_ok"], r["basis_candidate"], r["basis_missing"]) == (1, 0, 1)
+
+
+def test_k3_rule_constants_in_yaml(rules):
+    """K3（#1228，口径 K051～K054）：每卡估时 15 分钟、行业参考摘录上限 200 字、营销占比 40%、低置信标签阈值 0.8 在规则文件里。"""
+    assert (rules.card_minutes, rules.excerpt_max, rules.marketing_max, rules.label_confidence_min) == (15, 200, 40, 0.8)
+    base = {"version": "r1", "contexts": [{"industry": "银行", "jurisdiction": "CN"}],
+            "trusted_grades": {"依据": [], "方法": [], "实践": []}}
+    assert rc.parse_rules({"reconcile": base}).card_minutes == 15                       # 不写取缺省
+    with pytest.raises(ValueError, match="card_minutes.*industry_ref.*label_confidence_min"):
+        rc.parse_rules({"reconcile": {**base, "card_minutes": 0, "industry_ref": {"excerpt_max": -1},
+                                      "label_confidence_min": 1.5}})

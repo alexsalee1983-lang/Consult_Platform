@@ -79,6 +79,8 @@ MATRIX = [
     (("GET", "/api/my-tasks/group", None),              (403, 403, 403, 403, 403)),
     # 二轮渗透 R2-01：定位卡在谁那里只给业务角色；系统管理员、审计员、无角色 403（三权分立，不看知识侧待办标题）
     (("GET", "/api/my-tasks/locate?kind=kb_gap&ref_id=1", None), (200, 200, 403, 403, 403)),
+    # 白盒 W-06（#1218）：本周客户会只给业务角色；系统管理员、审计员 403（三权分立）
+    (("GET", "/api/my-tasks/meetings", None),           (200, 200, 403, 403, 403)),
     (("POST", "/api/my-tasks/return", {"kind": "confirmation", "ref_id": 999999, "reason": "依据不对"}),
                                                         (404, 404, 403, 403, 403)),
     # #791 排不上需取舍：只给咨询业务负责人（200、404 在 test_capacity_trade 里测）
@@ -108,6 +110,12 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/key-persons", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/key-persons", {"name": " "}), (422, 404, 403, 403, 403)),
     (("PATCH", "/api/projects/BANK-A/key-persons/999999", {"role": "x"}), (404, 404, 403, 403, 403)),
+    # #1237 G2：客户要求台账成员可看、项目经理登记与落实；改严格档、访问记录摘要只给项目经理；非成员 404
+    (("GET", "/api/projects/BANK-A/client-requests", None), (200, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/client-requests", {"kind": "bad", "ref": "x", "received_at": "2026-12-01T00:00:00+08:00"}), (422, 404, 403, 403, 403)),
+    (("POST", "/api/projects/BANK-A/client-requests/999999/done", {"done_ref": "x"}), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/tier", {"tier": "strict", "ref": "x"}), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/access-summary", None), (200, 404, 403, 403, 403)),
     # 网页立项（二期 A3）：要咨询业务负责人角色，顾问（含项目经理）403
     (("GET", "/api/catalog/products", None),            (200, 200, 403, 403, 403)),
     (("POST", "/api/projects", {"code": "QA-MTX", "tier": "standard", "product": "SOC", "industry": "其他"}),
@@ -142,6 +150,8 @@ MATRIX = [
     # 五期 A79：结项逐条对照合同验收标准（项目经理勾选；BANK-A 没有要点卡，任何条目都是 422）
     (("POST", "/api/projects/BANK-A/closeout/acceptance", {"item": "x", "checked": True}), (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/closeout/acceptance", {"item": "x", "checked": True}), (404, 404, 403, 403, 403)),
+    # #1230：客户回访交付总监或项目经理登记；member 是 BANK-A 项目经理，分数越界 → 422（不改 BANK-A）；非成员 404
+    (("POST", "/api/projects/BANK-A/closeout/revisit", {"scores": {"pro": 9}}), (422, 404, 403, 403, 403)),
     # 六期 A119：验收对照与验收单导出，成员可用，非成员 404
     (("GET", "/api/projects/BANK-A/acceptance-check", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/acceptance-check/export", None), (404, 404, 403, 403, 403)),
@@ -218,8 +228,6 @@ MATRIX = [
      (422, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/summary-cards/S-01/withdraw", None), (404, 404, 403, 403, 403)),
     # 调研助手（四期 E2①）：成员看题目、包、确认单 200；不存在的包 / 事实 404；GRID-B 非成员 404
-    (("GET", "/api/projects/BANK-A/automation", None), (200, 404, 403, 403, 403)),   # 四期 F5
-    (("GET", "/api/projects/GRID-B/automation", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/questions", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/packs", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/survey/facts", None), (200, 404, 403, 403, 403)),
@@ -460,6 +468,7 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/meetings", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/closing-report", None), (200, 404, 403, 403, 403)),    # 六期 A118
     (("GET", "/api/projects/GRID-B/closing-report", None), (404, 404, 403, 403, 403)),
+    (("POST", "/api/projects/GRID-B/slides-qa/draft", {"stage": "midterm"}), (404, 404, 403, 403, 403)),  # #1231
     (("GET", "/api/projects/GRID-B/meetings", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/meetings/999999", None), (404, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/meetings/999999/items/1", {"result": "confirm"}), (404, 404, 403, 403, 403)),
@@ -484,7 +493,6 @@ MATRIX = [
     # 目标方案与实施路线图（六期 A115）：成员可看可下载，非成员 404
     (("GET", "/api/projects/BANK-A/plan/workpage", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/workpage", None), (404, 404, 403, 403, 403)),
-    (("GET", "/api/projects/BANK-A/plan/roadmap", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/sections/D5/1/writable", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/export.docx", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/plan/review.pptx", None), (404, 404, 403, 403, 403)),
@@ -501,8 +509,6 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/kickoff-pack", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/kickoff-pack", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/kickoff-pack/notice", None), (200, 404, 403, 403, 403)),
-    (("GET", "/api/projects/BANK-A/meeting-events", None), (200, 404, 403, 403, 403)),
-    (("GET", "/api/projects/GRID-B/meeting-events", None), (404, 404, 403, 403, 403)),
     # 项目管理横线（六期 A122）：成员可看、可导出周报，非成员 404
     (("GET", "/api/projects/BANK-A/pm", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/pm", None), (404, 404, 403, 403, 403)),
@@ -564,8 +570,8 @@ MATRIX = [
     (("GET", "/api/kb/deid/weekly", None),              (403, 403, 403, 403, 403)),   # 六期 B62：咨询业务负责人、知识管理员
     (("GET", "/api/kb/items", None),                    (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/items/L4-NOPE/usage", None),      (403, 403, 403, 403, 403)),   # 引用计数只限知识专家、知识管理员（B4）
-    (("GET", "/api/projects/BANK-A/control-refs/C1", None), (200, 404, 403, 403, 403)),   # B67：只给项目成员
-    (("GET", "/api/projects/GRID-B/control-refs/C1", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/BANK-A/knowledge-updates", None), (200, 404, 403, 403, 403)),   # B4：只给项目成员
+    (("GET", "/api/projects/GRID-B/knowledge-updates", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/kb-line", None), (200, 404, 403, 403, 403)),                # 六期 A91：只给项目成员
     (("GET", "/api/projects/GRID-B/kb-line", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/kb-precheck", None), (200, 404, 403, 403, 403)),          # 六期 A101：只给项目成员
@@ -585,8 +591,6 @@ MATRIX = [
     (("GET", "/api/projects/BANK-A/assessment", None), (200, 404, 403, 403, 403)),        # A10：只给项目成员
     (("GET", "/api/projects/GRID-B/assessment", None), (404, 404, 403, 403, 403)),
     # 四期 A27：阶段、阶段包、本周简报只给项目成员
-    (("GET", "/api/projects/BANK-A/stages", None), (200, 404, 403, 403, 403)),
-    (("GET", "/api/projects/GRID-B/stages", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/stages/分析/pack", None), (200, 404, 403, 403, 403)),
     (("GET", "/api/kb/search?q=值班", None),            (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/sources", None),                  (403, 403, 403, 403, 403)),   # 来源登记表只限知识专家、知识管理员（B16）
@@ -616,6 +620,7 @@ MATRIX = [
     (("GET", "/api/kb/gaps/board", None),               (403, 403, 403, 403, 403)),   # 六期 A138：业务负责人、知识管理员、知识专家
     (("POST", "/api/kb/health/link-pool/cards/1", {"decision": "dismiss"}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/health/link-pool/items/1", {"control_ids": ["X"]}), (403, 403, 403, 403, 403)),   # #911：知识管理员、知识专家
+    (("POST", "/api/kb/health/link-pool/checks/SOC.X.p1", {"ok": True}), (403, 403, 403, 403, 403)),   # #1238：只限知识管理员
     (("GET", "/api/kb/signoff", None),                  (403, 403, 403, 403, 403)),   # #857：知识管理员、知识专家
     (("POST", "/api/kb/signoff/cards/1", {"items": [{"id": "x", "decision": "accept"}]}), (403, 403, 403, 403, 403)),   # 只限知识专家
     (("POST", "/api/kb/signoff/domains", {"items": []}), (403, 403, 403, 403, 403)),
@@ -767,13 +772,73 @@ def admin():
     c.__exit__(None, None, None)
 
 
-def test_sys_admin_grants_business_role_and_is_audited(admin):
+def _lead_client():
+    return logged_in_client(app, create_user(("project_lead",)))
+
+
+def _approve(card: int, ok: bool = True):
+    c = _lead_client()
+    try:
+        return c.post(f"/api/settings/approvals/{card}/{'approve' if ok else 'reject'}")
+    finally:
+        c.__exit__(None, None, None)
+
+
+def _user_roles(name: str) -> set[str]:
+    with SessionLocal() as db:
+        return roles_of(db, db.scalar(select(User).where(User.username == name)).id)
+
+
+def test_sys_admin_grants_business_role_after_lead_approval_and_is_audited(admin):
+    """#1238（总成 7.1）：授角色出业务负责人审批卡，批准前旧值生效，批准后才写入。"""
     name, *_ = create_user()
     r = admin.put(f"/api/admin/users/{name}/roles", json={"roles": ["consultant", "project_lead"]})
-    assert r.status_code == 200 and r.json()["roles"] == ["consultant", "project_lead"]
+    assert r.status_code == 200 and r.json()["roles"] == [] and r.json()["pending_roles"] == ["consultant", "project_lead"]
+    card = r.json()["pending_approval"]
+    assert _user_roles(name) == set()
+    c = _lead_client()
+    try:
+        cards = {x["id"]: x for x in c.get("/api/settings/approvals").json()["cards"]}
+        assert cards[card]["kind"] == "role" and cards[card]["items"][0]["sensitive"] is True
+    finally:
+        c.__exit__(None, None, None)
+    assert admin.post(f"/api/settings/approvals/{card}/approve").status_code == 403      # 系统管理员不是审批人
+    assert _approve(card).status_code == 200
+    assert _user_roles(name) == {"consultant", "project_lead"}
+    assert _approve(card).status_code == 409                                              # 已处理
     with SessionLocal() as db:
         row = db.scalars(select(AuditLog).where(AuditLog.action == "user.roles").order_by(AuditLog.id.desc())).first()
     assert row.result == "allowed" and name in row.detail
+
+
+def test_role_grant_rejected_keeps_old_roles_and_removal_is_immediate(admin):
+    name, *_ = create_user((CONSULTANT, "knowledge_expert"))
+    r = admin.put(f"/api/admin/users/{name}/roles", json={"roles": [CONSULTANT, "project_lead"]})
+    card = r.json()["pending_approval"]
+    assert _user_roles(name) == {CONSULTANT}                         # 减掉的立即生效，加的等审批
+    assert admin.put(f"/api/admin/users/{name}/roles", json={"roles": [CONSULTANT, "knowledge_admin"]}).status_code == 409
+    assert _approve(card, ok=False).status_code == 200
+    assert _user_roles(name) == {CONSULTANT}
+    r = admin.put(f"/api/admin/users/{name}/roles", json={"roles": []})
+    assert r.status_code == 200 and r.json()["roles"] == [] and r.json()["pending_roles"] is None
+
+
+def test_role_card_stale_after_roles_changed(admin):
+    name, *_ = create_user((CONSULTANT,))
+    card = admin.put(f"/api/admin/users/{name}/roles", json={"roles": [CONSULTANT, "project_lead"]}).json()["pending_approval"]
+    assert admin.put(f"/api/admin/users/{name}/roles", json={"roles": []}).status_code == 200
+    assert _approve(card).status_code == 409 and _user_roles(name) == set()
+
+
+def test_requester_cannot_approve_own_role_card():
+    from app.services import owner_gate
+
+    name, *_ = create_user()
+    with SessionLocal() as db:
+        v = owner_gate.propose_roles(db, "lead_self", name, set(), {CONSULTANT})
+        with pytest.raises(owner_gate.GateError) as e:
+            owner_gate.decide(db, "lead_self", v.id, True)
+    assert e.value.status == 403 and _user_roles(name) == set()
 
 
 def test_sys_admin_cannot_grant_auditor(admin):
@@ -811,7 +876,9 @@ def test_exclusive_roles_rejected(admin):
 
 def test_becoming_sys_admin_removes_project_memberships(admin):
     name, *_ = create_user((CONSULTANT,), {"MFG-C": "member"})
-    assert admin.put(f"/api/admin/users/{name}/roles", json={"roles": ["sys_admin"]}).status_code == 200
+    r = admin.put(f"/api/admin/users/{name}/roles", json={"roles": ["sys_admin"]})
+    assert r.status_code == 200 and _user_roles(name) == {CONSULTANT}          # 批准前原角色不动
+    assert _approve(r.json()["pending_approval"]).status_code == 200
     with SessionLocal() as db:
         u = db.scalar(select(User).where(User.username == name))
         assert db.scalar(select(ProjectMember).where(ProjectMember.user_id == u.id)) is None

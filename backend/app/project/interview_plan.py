@@ -8,6 +8,8 @@
 - 入参从 A103 启动会回流取（inputs_from_meeting）：现场窗口、客户不可用时段、受访角色与人员，解析不了的原样列 unparsed 给顾问补。
 - 保存（interview_schedules，迁移 0084）：顾问拖动后保存，与自动排基线对比的挪动 / 新增 / 删除计数作为 B73 候选记审计；
   一键发客户接口人确认（status sent），客户确认后回填主计划（plan_entries 给 A100 主计划 / A122 消费）；确认后再改回到草稿重新发。
+- 场次覆盖检查（#1297）：每张提纲卡算访谈问题对该角色待办控制项的覆盖（关键控制项全覆盖且比例不低于 COVERAGE_MIN
+  才算够）；日程按场对照，覆盖够的场自动通过，只把覆盖不足的场次推给人看。
 - 导出访谈计划与提纲 Word（利旧 export 的模板与版式）：一、访谈日程；二、访谈提纲按角色分节。
 不调模型；审计只记人数、场数、改动计数，不记姓名和题面。
 """
@@ -35,6 +37,8 @@ GAP_MINUTES = 15
 HALF_DAYS = ((time(9, 0), time(12, 0)), (time(14, 0), time(17, 30)))
 MANAGER_WORDS = ("负责人", "管理层", "主管", "经理", "总监", "领导", "主任", "CISO", "CIO")
 MAX_MAIN = 8
+COVERAGE_MIN = 0.8      # #1297：提纲问到的控制项占角色待办控制项的比例下限；关键控制项一个不漏
+MAX_MISSING = 20
 
 
 class PlanError(ValueError):
@@ -86,7 +90,8 @@ def outline(db, project: Project, extra_roles: list[str] | None = None) -> dict:
         card["derived_from"] = base
         cards.append(card)
     cards.sort(key=lambda c: (not c["manager"],))
-    return {"cards": cards, "counts": {"roles": len(cards), "derived": sum(1 for c in cards if c.get("derived_from"))}}
+    return {"cards": cards, "counts": {"roles": len(cards), "derived": sum(1 for c in cards if c.get("derived_from")),
+                                       "insufficient": sum(1 for c in cards if not c["coverage"]["ok"])}}
 
 
 def _card(role: str, persona: dict | None, items: dict | None) -> dict:
@@ -95,9 +100,59 @@ def _card(role: str, persona: dict | None, items: dict | None) -> dict:
     main = sorted(items["agenda"], key=lambda i: not i.get("key_control"))
     deep = [i for i in items["agenda"] + items["followup"] if i.get("key_control") or i.get("reason") == "conflict"]
     purpose = f"了解{'、'.join(focus)}的现状与差距" if focus else "了解该角色职责范围内的现状与差距"
-    return {"role": role, "manager": is_manager(role), "minutes": (persona or {}).get("minutes", DEFAULT_MINUTES),
+    card = {"role": role, "manager": is_manager(role), "minutes": (persona or {}).get("minutes", DEFAULT_MINUTES),
             "purpose": purpose, "main": _texts(main[:MAX_MAIN]), "followup": _texts(items["quick_confirm"]),
             "observe": _texts(items["followup"]), "deep_dive": _texts(deep), "derived_from": None}
+    card["coverage"] = coverage(items, card)
+    return card
+
+
+def coverage(items: dict, card: dict) -> dict:
+    """#1297：访谈问题对控制项的覆盖。待办控制项 = 角色议程三段里的控制项（去重，缺控制项按题号）；
+    问到 = 提纲各段题目所属的控制项。关键控制项全问到且比例不低于 COVERAGE_MIN 才算够。"""
+    need: dict[str, bool] = {}
+    for sec in ("agenda", "quick_confirm", "followup"):
+        for i in items.get(sec) or []:
+            c = str(i.get("control") or i["qid"])
+            need[c] = need.get(c, False) or bool(i.get("key_control"))
+    asked = {q["qid"] for k, _ in _SECTIONS for q in card[k]}
+    covered = {str(i.get("control") or i["qid"]) for sec in ("agenda", "quick_confirm", "followup")
+               for i in items.get(sec) or [] if i["qid"] in asked}
+    missing = [c for c in need if c not in covered]
+    missing_key = [c for c in missing if need[c]]
+    ratio = round(len(need.keys() & covered) / len(need), 3) if need else 0.0
+    if not need:
+        reason = "提纲没有待问的控制项，看这场是否还要访谈"
+    elif missing_key:
+        reason = f"关键控制项没问到 {len(missing_key)} 个"
+    elif ratio < COVERAGE_MIN:
+        reason = f"控制项覆盖 {round(ratio * 100)}%，低于 {round(COVERAGE_MIN * 100)}%"
+    else:
+        reason = ""
+    return {"ok": not reason, "controls": len(need), "covered": len(need.keys() & covered), "ratio": ratio,
+            "missing": missing[:MAX_MISSING], "missing_key": missing_key[:MAX_MISSING], "reason": reason}
+
+
+def review(cards: list[dict], sessions: list[dict]) -> dict:
+    """#1297：日程按场对照提纲覆盖。覆盖够的场自动通过，只返回覆盖不足的场次给人看。"""
+    by_role = {c["role"]: c.get("coverage") or {} for c in cards}
+    to_review: list[dict] = []
+    for s in sessions:
+        cov = by_role.get(s["role"])
+        if cov is None:
+            cov = {"reason": "没有该角色的访谈提纲", "missing": [], "missing_key": []}
+        if cov.get("ok"):
+            continue
+        to_review.append({**{k: s[k] for k in ("name", "role", "date", "start", "end")}, "reason": cov["reason"],
+                          "missing": cov.get("missing", []), "missing_key": cov.get("missing_key", [])})
+    return {"to_review": to_review, "counts": {"sessions": len(sessions), "auto_passed": len(sessions) - len(to_review),
+                                               "to_review": len(to_review)}}
+
+
+def review_saved(db: Session, project: Project, row: InterviewSchedule | None) -> dict:
+    sessions = (row.sessions if row else []) or []
+    cards = outline(db, project, [s["role"] for s in sessions])["cards"] if sessions else []
+    return review(cards, sessions)
 
 
 def _d(v: str | date) -> date:
@@ -319,8 +374,9 @@ def send(db: Session, user: User, project: Project) -> dict:
     if row.status == "confirmed":
         raise FlowError(409, "客户已确认这版日程；要改先改日程再重新发")
     row.status, row.sent_by, row.sent_at = "sent", user.username, utcnow()
+    rv = review_saved(db, project, row)["counts"]
     audit.record(db, actor=user.username, action="survey.interview_send", result="ok", project_code=project.code,
-                 sessions=len(row.sessions))
+                 sessions=len(row.sessions), coverage_auto_passed=rv["auto_passed"], coverage_to_review=rv["to_review"])
     db.commit()
     db.refresh(row)
     return saved_out(row) or {}
