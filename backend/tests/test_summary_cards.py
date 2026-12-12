@@ -183,4 +183,4 @@ def test_upload_stores_client_sign_ref(strict):
         logs = db.scalars(select(AuditLog).where(AuditLog.project_code == code,
                                                  AuditLog.action == "project.summary_card")).all()
     ok = [json.loads(a.detail) for a in logs if a.result == "allowed"]
-    assert ok and ok[0]["sign_ref"] == "QZ-2026_031.a"
+    assert ok and ok[0]["sign_ref_len"] == len("QZ-2026_031.a") and "QZ-2026_031.a" not in logs[-1].detail

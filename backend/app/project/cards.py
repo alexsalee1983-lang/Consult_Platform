@@ -17,7 +17,7 @@
   评估项只能取清单里的值（空白折叠后逐字比对），不在清单的记“评估项不在清单”；清单为空不限。模板带下清单，
   现场工具据此给候选值并自检。快照读不出来时拒收上传（503），模板照旧下载、清单为空并注明。
 
-审计只记项目、编号、张数、字数、命中类别和签字单编号（格式限定为编号，不含名称），不记卡片内容和同意文号。
+审计只记项目、编号、张数、字数、命中类别和签字单编号长度，不记卡片内容和同意文号。
 """
 from __future__ import annotations
 
@@ -378,7 +378,7 @@ def upload_cards(db: Session, user: User, project: Project, cards: list[CardIn],
         db.rollback()
         raise CardError(409, "摘要卡编号分配冲突，请重试") from e
     audit.record(db, actor=user.username, action=action, result="allowed", project_code=project.code,
-                 consent=consent.id, cards=len(out), codes=[c.code for c in out], sign_ref=sign_ref,
+                 consent=consent.id, cards=len(out), codes=[c.code for c in out], sign_ref_len=len(sign_ref),
                  chars=sum(c.char_count for c in out))
     return out
 
