@@ -8,7 +8,7 @@ import { Loading } from "./common.jsx";
 import ClosingDeletion from "./ClosingDeletion.jsx";
 import Disposal from "./Disposal.jsx";
 import { useAuth } from "../auth.jsx";
-import Retro from "./Retro.jsx";
+import RelLink from "./RelLink.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 项目驾驶舱的“结项清单”与“终止项目”（四期 A31 ⑦⑧）：成员可看清单；终止仅项目经理可见，需填原因并二次确认
@@ -28,7 +28,58 @@ export const CLOSE_HEAD = {
 };
 
 // 归档包（54-v4 收尾 › 归档）：终版交付件、签字页、外发登记和验收对照一次打包；只出数字
-function Archive({ a }) {
+// issue 1339：项目经理“生成归档包”（后台打包，存项目区、随项目删除），列最近几次并可下载
+const JOB_NAME = { queued: ["排队中", "c-a"], running: ["打包中", "c-a"], done: ["已生成", "c-g"], failed: ["失败", "c-r"] };
+
+function ArchiveJobs({ code, isManager, canMake }) {
+  const [info, setInfo] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const load = () => api.archiveJobs(code).then(setInfo).catch((e) => setError(e.message || "加载失败"));
+  useEffect(() => { load(); }, [code]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function run(fn) {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const items = info?.items || [];
+  return (
+    <div className="col g6 mt8" aria-label="归档包生成记录">
+      {isManager && canMake && (
+        <div className="row">
+          <button className="btnp" disabled={busy} onClick={() => run(async () => { await api.makeArchive(code); await load(); })}>生成归档包</button>
+          {items.length > 0 && <button className="btn sm" disabled={busy} onClick={() => run(load)}>刷新</button>}
+        </div>
+      )}
+      {items.length > 0 && (
+        <ul className="lst" aria-label="最近生成">
+          {items.map((j) => {
+            const [n, c] = JOB_NAME[j.status] || [j.status, "c-n"];
+            return (
+              <li key={j.job_id} className="sb">
+                <span>{j.at.slice(0, 16).replace("T", " ")} · {j.by}{j.error ? ` · ${j.error}` : ""}</span>
+                <span className="row"><span className={`chip ${c}`}>{n}</span>
+                  {isManager && j.status === "done" && (
+                    <button className="btn sm" disabled={busy} onClick={() => run(() => api.archiveDownload(code, j.job_id))}>下载</button>
+                  )}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {error && <div className="err" role="alert">{error}</div>}
+    </div>
+  );
+}
+
+function Archive({ a, code, isManager }) {
   if (!a || !a.deliverables_total) {
     return <EmptyState title="还没有可归档的交付件">交付件签署后，这里列出归档包内容。</EmptyState>;
   }
@@ -43,6 +94,7 @@ function Archive({ a }) {
       </ul>
       <div className="sub">不含：访谈纪要、客户原始资料、内部记录。</div>
       <div className="sub" role="note">终版交付件含客户信息，公司能否留存、留存多久要与告知书承诺一致（Q9 待法务）；在此之前，归档包同样受保留期和删除约定管理。</div>
+      <ArchiveJobs code={code} isManager={isManager} canMake={a.deliverables_signed > 0} />
     </section>
   );
 }
@@ -290,16 +342,17 @@ export default function Closeout({ p, onChange, tab }) {
       {show("retro") && (
         <>
           {h3("复盘与沉淀")}
-          {tab && <CloseRetro code={p.code} summary={list.retro_summary} revisit={list.revisit} onDone={load} />}
-          {list.retro
-            ? <Retro code={p.code} retro={list.retro} summary={tab ? null : list.retro_summary} isManager={isManager} onDone={() => { load(); onChange?.(); }} />
-            : <div className="sub">验收后进入复盘；复盘排在归档、数据处置之前（去标识候选要先从项目资料里取）。</div>}
+          {tab
+            ? <CloseRetro code={p.code} summary={list.retro_summary} revisit={list.revisit} retro={list.retro}
+              isManager={isManager} onDone={() => { load(); onChange?.(); }} />
+            : <div className="sub">复盘（三问、回访、沉淀候选、后续机会）在收尾页签里做。{" "}
+              <RelLink to={`/project/${encodeURIComponent(p.code)}/n5-close?tab=retro`}>收尾 · 复盘</RelLink></div>}{/* issue 1339：整页模式不再渲染旧复盘组件 */}
         </>
       )}
       {show("archive") && (
         <>
           {h3("归档")}
-          {tab && <Archive a={list.archive} />}
+          {tab && <Archive a={list.archive} code={p.code} isManager={isManager} />}
           <div className="sub">验收单与数据处置确认书的客户签收件都登记后，项目自动归档。</div>
           {!list.terminated_on && <SignProofs code={p.code} proofs={list.sign_proofs || []} onDone={load} />}
         </>

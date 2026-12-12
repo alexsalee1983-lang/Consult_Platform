@@ -493,6 +493,22 @@ export const api = {
   retroPreview: (code) => request(`/api/projects/${encodeURIComponent(code)}/retro/preview`, { method: "POST" }),
   retroSubmit: (code, items, note = "") =>
     request(`/api/projects/${encodeURIComponent(code)}/retro/submit`, { method: "POST", body: JSON.stringify({ items, note }) }),
+  // issue 1339：复盘 ② 三问 + 团队补充、⑤ 后续机会、归档包（后端 app/api/retro.py）
+  retroAnswers: (code) => request(`/api/projects/${encodeURIComponent(code)}/retro/answers`),
+  saveRetroAnswers: (code, body) =>
+    request(`/api/projects/${encodeURIComponent(code)}/retro/answers`, { method: "PUT", body: JSON.stringify(body) }),
+  saveRetroTeam: (code, text) =>
+    request(`/api/projects/${encodeURIComponent(code)}/retro/team`, { method: "PUT", body: JSON.stringify({ text }) }),
+  opportunities: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout/opportunities`),
+  addOpportunity: (code, name, scale) =>
+    request(`/api/projects/${encodeURIComponent(code)}/closeout/opportunities`, { method: "POST", body: JSON.stringify({ name, scale }) }),
+  handOverOpportunity: (code, id) =>
+    request(`/api/projects/${encodeURIComponent(code)}/closeout/opportunities/${id}/handover`, { method: "POST" }),
+  removeOpportunity: (code, id) =>
+    request(`/api/projects/${encodeURIComponent(code)}/closeout/opportunities/${id}`, { method: "DELETE" }),
+  archiveJobs: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout/archive`),
+  makeArchive: (code) => request(`/api/projects/${encodeURIComponent(code)}/closeout/archive`, { method: "POST" }),
+  archiveDownload: (code, jobId) => download(`/api/projects/${encodeURIComponent(code)}/closeout/archive/${jobId}/download`),
   retroSkip: (code, reason) =>
     request(`/api/projects/${encodeURIComponent(code)}/retro/skip`, { method: "POST", body: JSON.stringify({ reason }) }),
   projectDeletions: (code) => request(`/api/projects/${encodeURIComponent(code)}/deletions`),
