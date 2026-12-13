@@ -712,3 +712,39 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .cf-row:hover .sub { color: var(--tx2); }
 .lst > li[data-task] { transition: background .2s, border-color .2s; }
 @media (prefers-reduced-motion: reduce) { .greet, .breath, .tierbox .wk-arc, .lst > li[data-task] { animation: none !important; transition: none !important; } }
+
+/* 六期 A181：全平台风格统一的公共组件（设计稿 55-v3 D 页签），逐页替换旧 .btn/.btnp/.tabs/.chip，只改样式。
+   颜色沿用既有 .c-* 语义类，与 .u-chip 组合（紫仍只表示严格档）；选中态一律亮白（--tx），琥珀只表示“要你动手”，一屏最多一个 .u-btn.pri。 */
+.u-btn { height: var(--ctl-h); padding: 0 14px; border-radius: var(--r-1); border: 1px solid var(--ln2); background: var(--s2); color: var(--tx); font-size: var(--fs-5); display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); cursor: pointer; white-space: nowrap; text-decoration: none; transition: border-color var(--dur), transform .2s cubic-bezier(.2, .7, .2, 1), filter .2s; }
+.u-btn:hover { border-color: var(--tx3); }
+.u-btn:active:not(:disabled) { transform: scale(.95); filter: brightness(.9); }
+.u-btn:disabled { opacity: .45; cursor: not-allowed; }
+.u-btn svg { width: 15px; height: 15px; color: var(--tx2); }
+.u-btn.pri { background: var(--amber); border-color: var(--amber); color: var(--obs); font-weight: var(--fw-b); }
+.u-btn.pri svg { color: var(--obs); }
+.u-btn.ghost { background: none; border-color: transparent; color: var(--tx2); }
+.u-btn.danger { background: var(--crim-d); border-color: var(--crim-d); color: var(--crim); font-weight: var(--fw-m); }
+.u-btn.sm { height: var(--ctl-h-sm); padding: 0 10px; font-size: var(--fs-6); }
+.u-chip { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 var(--sp-2); border-radius: var(--r-1); font-size: var(--fs-6); font-weight: var(--fw-m); white-space: nowrap; background: var(--s3); color: var(--tx2); }
+.u-chip.o { background: none; border: 1px solid var(--ln2); }
+.u-tabs { display: flex; gap: var(--sp-4); border-bottom: 1px solid var(--ln); margin-bottom: var(--sp-3); }
+.u-tabs > button, .u-tabs > a, .u-tabs > span { border: 0; background: none; padding: var(--sp-2) 0; font-size: var(--fs-5); color: var(--tx3); border-bottom: 2px solid transparent; margin-bottom: -1px; text-decoration: none; cursor: pointer; transition: color var(--dur); }
+.u-tabs > button:hover, .u-tabs > a:hover { color: var(--tx2); }
+.u-tabs > .on { color: var(--tx); border-bottom-color: var(--tx); font-weight: var(--fw-m); }
+.u-seg { display: inline-flex; border: 1px solid var(--ln); border-radius: 999px; padding: 2px; gap: 2px; }
+.u-seg > button { border: 0; background: none; color: var(--tx2); border-radius: 999px; padding: 2px 10px; font-size: var(--fs-6); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.u-seg > .on { background: var(--s3); color: var(--tx); }
+.u-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-5); }
+.u-tbl th { text-align: left; font-weight: var(--fw-m); color: var(--tx3); font-size: var(--fs-6); letter-spacing: .06em; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--ln2); white-space: nowrap; }
+.u-tbl td { padding: 10px var(--sp-3); border-bottom: 1px solid var(--ln); color: var(--tx2); vertical-align: middle; }
+.u-tbl tr:hover td { background: var(--s2); }
+.u-tbl td.k { color: var(--tx); font-family: var(--lat); font-weight: var(--fw-b); letter-spacing: .02em; }
+.u-kpi .cap { display: block; }
+.u-kpi .n { font-family: var(--lat); font-size: var(--fs-1); font-weight: var(--fw-m); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.u-kpi .d { font-size: var(--fs-6); color: var(--tx3); }
+.dot.c { background: var(--cyan); }
+.bar6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; width: 120px; }
+.bar6 i { height: 5px; border-radius: 999px; background: var(--s3); }
+.bar6 i.d { background: var(--ok); } .bar6 i.c { background: var(--cyan); }
+.fw-b { font-weight: var(--fw-b); } .ml-3 { margin-left: var(--sp-3); } .mb-2 { margin-bottom: var(--sp-2); } .px-1 { padding: 0 var(--sp-1); } .p-1 { padding: var(--sp-1); }
+@media (prefers-reduced-motion: reduce) { .u-btn, .u-tabs > button, .u-tabs > a { transition: none; } .u-btn:active:not(:disabled) { transform: none; } }
