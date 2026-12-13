@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 test("登录 → 我的项目 → 驾驶舱", async ({ page }) => {
   const errors = [];
   await page.goto("/login");
-  await page.getByLabel("用户名").fill(process.env.E2E_USER);
+  await page.getByLabel("账号").fill(process.env.E2E_USER);
   await page.getByLabel("口令").fill(process.env.E2E_PASS);
   await page.getByLabel(/动态码/).fill(process.env.E2E_TOTP);
   await page.getByRole("button", { name: "登录" }).click();
@@ -37,6 +37,6 @@ test("CSP 头与 nonce、跨源隔离头", async ({ page }) => {
   expect(await page.locator('meta[name="csp-nonce"]').getAttribute("content")).toBe(nonce);
   expect(h["cross-origin-resource-policy"]).toBe("same-origin");
   expect(h["cross-origin-embedder-policy"]).toBe("require-corp");
-  await expect(page.getByLabel("用户名")).toBeVisible();
+  await expect(page.getByLabel("账号")).toBeVisible();
   expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
 });
