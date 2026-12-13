@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
+import { DraftNotice, useDraft } from "./useDraft.jsx";   // 六期 A184 本地草稿
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 四期 A32：合同要点卡（含授权台账），放在“输入”页最上面；新建项目第二、三步也在这里做。
@@ -33,6 +34,7 @@ const KV_FIRST = 7;
 export default function Intake({ code, step, onChange }) {
   const [st, setSt] = useState(null);
   const [vals, setVals] = useState(null);
+  const [base, setBase] = useState(undefined);   // 六期 A184：最后一次载入 / 保存的值，与 vals 比较判断未保存
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState(null);
@@ -43,11 +45,15 @@ export default function Intake({ code, step, onChange }) {
   const load = useCallback(() => api.intake(code).then((x) => {
     setSt(x);
     if (x.card && x.card.status !== "checked") {
-      setVals(Object.fromEntries(Object.entries(x.card.fields).map(([k, v]) => [k, { value: v.value, state: defaultState(v) }])));
-    } else setVals(null);
+      const v0 = Object.fromEntries(Object.entries(x.card.fields).map(([k, v]) => [k, { value: v.value, state: defaultState(v) }]));
+      setVals(v0);
+      setBase(v0);
+    } else { setVals(null); setBase(undefined); }
     return x;
   }).catch((e) => setError(e.message)), [code]);
   useEffect(() => { load(); }, [load]);
+  // 六期 A184：要点卡填写本机暂存（严格档不落盘），保存成功后与载入值一致即清除
+  const draft = useDraft(`intake:${code}`, vals, base, Boolean(st?.tier) && st.tier !== "strict");
   // 抽取中每 3 秒取一次结果（一次性后台任务，完成即停）
   useEffect(() => {
     if (st?.card?.status !== "extracting") return undefined;
@@ -63,9 +69,9 @@ export default function Intake({ code, step, onChange }) {
     setError("");
     try { await fn(); await load(); onChange?.(); } catch (e) { setError(typeof e.message === "string" ? e.message : "保存失败"); } finally { setBusy(false); }
   };
-  const save = (checked) => run(() => api.saveContractCard(code, vals, checked));
+  const save = (checked) => run(async () => { await api.saveContractCard(code, vals, checked); draft.clear(); });
   const upload = () => run(async () => { await api.uploadBasis(code, file, kind); setFile(null); });
-  const blank = () => setVals(Object.fromEntries(st.fields.map((f) => [f.key, { value: "", state: "unstated" }])));
+  const blank = () => { const v0 = Object.fromEntries(st.fields.map((f) => [f.key, { value: "", state: "unstated" }])); setVals(v0); setBase(v0); };
   const isManager = st.is_manager;
   const review = st.fields.filter((f) => needsReview(card, f.key));
   const passed = st.fields.filter((f) => !needsReview(card, f.key));
@@ -113,6 +119,7 @@ export default function Intake({ code, step, onChange }) {
       )}
       {st.gate1.missing.length > 0 && <div className="sub">关口 1 还差：{st.gate1.missing.join("、")}</div>}
       {error && <div className="err" role="alert">{error}</div>}
+      {vals && <DraftNotice draft={draft.pending} what="要点卡填写" onRestore={() => setVals(draft.pending.value)} onDiscard={draft.clear} />}
 
       {card?.status === "extracting" && <div className="sub">正在从{card.basis_name}抽取要点…</div>}
       {card?.status === "failed" && <div className="err">{card.error}</div>}
