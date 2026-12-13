@@ -28,7 +28,7 @@ function Findings({ f }) {
     <ul className="lst" aria-label="Agent 标出的问题">
       {failed.map(([k, c]) => <li key={k} className="sub">未过：{CHECK_LABEL[k] || k} · {c.reason}</li>)}
       {(f.issues || []).map((x, i) => (
-        <li key={`i${i}`} className="sub"><span className={`chip ${x.severity === "建议" ? "c-c" : "c-r"}`}>{x.severity}</span> {x.location}：{x.problem}{x.suggestion ? ` → ${x.suggestion}` : ""}</li>
+        <li key={`i${i}`} className="sub"><span className={`u-chip ${x.severity === "建议" ? "c-c" : "c-r"}`}>{x.severity}</span> {x.location}：{x.problem}{x.suggestion ? ` → ${x.suggestion}` : ""}</li>
       ))}
     </ul>
   );
@@ -59,8 +59,8 @@ export function SampleActions({ v, onDone }) {
       <textarea aria-label="核对意见" rows={2} placeholder="不通过时写明问题：哪一条、哪里与原件不一致" value={comment}
         onChange={(e) => setComment(e.target.value)} />
       <div className="row">
-        <button type="button" className="btnp" disabled={busy} onClick={() => act("pass")}>抽检通过</button>
-        <button type="button" className="btn" disabled={busy} onClick={() => act("fail")}>不通过</button>
+        <button type="button" className="u-btn pri" disabled={busy} onClick={() => act("pass")}>抽检通过</button>
+        <button type="button" className="u-btn" disabled={busy} onClick={() => act("fail")}>不通过</button>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
     </div>
@@ -117,8 +117,8 @@ function EditDraft({ v, onSaved, onSubmitted }) {
       </label>
       {error && <div className="err" role="alert">{error}</div>}
       <div className="row">
-        <button type="button" className="btn" disabled={busy} onClick={() => run(() => api.kbEditVersion(v.id, f))}>保存</button>
-        <button type="button" className="btnp" disabled={busy}
+        <button type="button" className="u-btn" disabled={busy} onClick={() => run(() => api.kbEditVersion(v.id, f))}>保存</button>
+        <button type="button" className="u-btn pri" disabled={busy}
           onClick={() => run(async () => { await api.kbEditVersion(v.id, f); await api.kbSubmit(v.id); }, onSubmitted || onSaved)}>保存并提交审核</button>
       </div>
     </section>
@@ -159,11 +159,11 @@ export function ReviewActions({ v, onDone }) {
       </label>
       {roles.map(([role, , label]) => (
         <div key={role} className="row">
-          <span className="sub" style={{ width: 64 }}>{label}</span>
-          {done.has(role) ? <span className="chip c-g">已有人通过</span> : (
+          <span className="sub w-64">{label}</span>
+          {done.has(role) ? <span className="u-chip c-g">已有人通过</span> : (
             <>
-              <button type="button" className="btn" disabled={busy} onClick={() => act(role, "approve")}>采纳</button>
-              <button type="button" className="btn" disabled={busy} onClick={() => act(role, "reject")}>退回</button>
+              <button type="button" className="u-btn" disabled={busy} onClick={() => act(role, "approve")}>采纳</button>
+              <button type="button" className="u-btn" disabled={busy} onClick={() => act(role, "reject")}>退回</button>
             </>
           )}
         </div>
@@ -192,13 +192,13 @@ function PublishedActions({ v, onDone }) {
   }
   return (
     <div className="row wrap">
-      <button type="button" className="btn" disabled={busy}
+      <button type="button" className="u-btn" disabled={busy}
         onClick={() => act(() => api.kbRevise(v.doc_id, { content: { title: v.title, source_type: v.source_type, source_detail: v.source_detail } }))}>修订（建新版本）</button>
       {hasRole(user, "knowledge_expert") && (
-        <button type="button" className="btn" disabled={busy} onClick={() => act(() => api.kbReconfirm(v.doc_id))}>复审确认仍有效</button>
+        <button type="button" className="u-btn" disabled={busy} onClick={() => act(() => api.kbReconfirm(v.doc_id))}>复审确认仍有效</button>
       )}
       {hasRole(user, "knowledge_admin") && (
-        <button type="button" className="btn" disabled={busy}
+        <button type="button" className="u-btn" disabled={busy}
           onClick={async () => { const r = await askConfirm({ title: "下线这份知识？", risk: "下线后检索不再命中，Agent 不再引用。", reason: "下线原因" }); if (r) act(() => api.kbRetire(v.doc_id, r)); }}>下线</button>
       )}
       {error && <div className="err" role="alert">{error}</div>}
@@ -253,8 +253,8 @@ function NewPublicItem({ onCreated, onCancel }) {
         </label>
         {error && <div className="err" role="alert">{error}</div>}
         <div className="row">
-          <button className="btnp" type="submit" disabled={busy || !c.title.trim() || !c.body.trim()}>{busy ? "创建中……" : "建草稿"}</button>
-          <button className="btn" type="button" onClick={onCancel}>取消</button>
+          <button className="u-btn pri" type="submit" disabled={busy || !c.title.trim() || !c.body.trim()}>{busy ? "创建中……" : "建草稿"}</button>
+          <button className="u-btn" type="button" onClick={onCancel}>取消</button>
         </div>
       </form>
     </section>
@@ -333,7 +333,7 @@ export default function KbReview() {
   useEffect(() => { loadV(selected); }, [selected, loadV]);
 
   const tabBar = (
-    <div className="tabs" role="tablist">
+    <div className="u-tabs" role="tablist">
       {TABS.map(([k, l]) => (
         <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined}
           onClick={() => { setTab(k); setParams({}); }}>{l}</button>
@@ -347,28 +347,28 @@ export default function KbReview() {
     <section className="pnl" aria-label="版本详情">
       <div className="vhead">
         <div className="row"><span className="mono sub">{v.doc_id} · v{v.version}</span><Chip map={VERSION_STATUS} value={v.status} /></div>
-        <h2 style={{ margin: 0, fontSize: "var(--fs-2)", fontWeight: 700 }}>{v.title}</h2>
+        <h2 className="vh-t">{v.title}</h2>
         <div className="row wrap g6">
-          <span className="chip c-c">来源：{{ public: "公开资料", expert: "专家萃取", project: "项目沉淀", internal: "内部制度改造" }[v.source_type] || v.source_type}</span>
-          <span className="chip c-n">去标识：{{ passed: "已通过", not_needed: "无需", virtual: "虚拟基线免去标识", pending: "未完成" }[v.deid_status] || v.deid_status}</span>
-          {v.applicability && <span className="chip c-n">适用：{v.applicability}</span>}
-          {v.ref_document && <span className="chip c-c">依据：{v.ref_document} {v.ref_version}</span>}
-          {v.review_date && <span className="chip c-n">复审 {v.review_date}</span>}
-          {v.single_review && <span className="chip c-a">单人发布 · 待补复审</span>}
-          {AUTO_LABEL[v.auto_review] && <span className="chip c-c">{AUTO_LABEL[v.auto_review]}</span>}
-          {SAMPLE_STATE[v.sample_state] && <span className={`chip ${SAMPLE_STATE[v.sample_state][0]}`}>{SAMPLE_STATE[v.sample_state][1]}</span>}
-          {RECHECK_STATE[v.recheck_state] && <span className={`chip ${RECHECK_STATE[v.recheck_state][0]}`}>{RECHECK_STATE[v.recheck_state][1]}</span>}
+          <span className="u-chip c-c">来源：{{ public: "公开资料", expert: "专家萃取", project: "项目沉淀", internal: "内部制度改造" }[v.source_type] || v.source_type}</span>
+          <span className="u-chip c-n">去标识：{{ passed: "已通过", not_needed: "无需", virtual: "虚拟基线免去标识", pending: "未完成" }[v.deid_status] || v.deid_status}</span>
+          {v.applicability && <span className="u-chip c-n">适用：{v.applicability}</span>}
+          {v.ref_document && <span className="u-chip c-c">依据：{v.ref_document} {v.ref_version}</span>}
+          {v.review_date && <span className="u-chip c-n">复审 {v.review_date}</span>}
+          {v.single_review && <span className="u-chip c-a">单人发布 · 待补复审</span>}
+          {AUTO_LABEL[v.auto_review] && <span className="u-chip c-c">{AUTO_LABEL[v.auto_review]}</span>}
+          {SAMPLE_STATE[v.sample_state] && <span className={`u-chip ${SAMPLE_STATE[v.sample_state][0]}`}>{SAMPLE_STATE[v.sample_state][1]}</span>}
+          {RECHECK_STATE[v.recheck_state] && <span className={`u-chip ${RECHECK_STATE[v.recheck_state][0]}`}>{RECHECK_STATE[v.recheck_state][1]}</span>}
         </div>
         <KbFlags key={v.id} docId={v.doc_id} versionId={v.id} singleSource={v.single_source}
           canCorroborate={hasRole(user, "knowledge_expert")} onChanged={refresh} />
         {v.recheck_reason && <div className="sub">{v.recheck_reason}。请按七项清单复查：通过清除标记；不通过写明问题，改出新版本或下线后移出队列。</div>}
       </div>
       <div className="pad g14">
-        {v.summary && <p style={{ margin: 0, color: "var(--tx2)", lineHeight: 1.75 }}>{v.summary}</p>}
+        {v.summary && <p className="vh-p">{v.summary}</p>}
         {v.change_note && <div className="sub">修订说明：{v.change_note}</div>}
         {v.diff.length > 0 && <Diff lines={v.diff} />}
         <details open={v.diff.length === 0}>
-          <summary className="cap" style={{ cursor: "pointer" }}>正文</summary>
+          <summary className="cap ptr">正文</summary>
           <div className="preview pre">{v.body}</div>
         </details>
       </div>
@@ -384,7 +384,7 @@ export default function KbReview() {
               <span>{r.reviewer}<span className="sub">（{ROLE_LABEL[r.review_role] || r.review_role}）</span>
                 {r.comment && <div className="sub">{r.comment}</div>}
                 {r.review_role === "agent" && r.findings && <Findings f={r.findings} />}</span>
-              <span className={`chip ${(DECISION[r.decision] || DECISION.reject)[0]}`}>{(DECISION[r.decision] || DECISION.reject)[1]}</span>
+              <span className={`u-chip ${(DECISION[r.decision] || DECISION.reject)[0]}`}>{(DECISION[r.decision] || DECISION.reject)[1]}</span>
             </li>
           ))}
           {v.reviews.length === 0 && <li><EmptyState title="还没有审核记录">在下方写意见，选“采纳”或“退回”。</EmptyState></li>}
@@ -403,11 +403,11 @@ export default function KbReview() {
               <li key={i} className="col g4">
                 <div className="sb">
                   <span>{c.document} <span className="mono">{c.clause}</span></span>
-                  {!c.found ? <span className="chip c-a">待核</span>
-                    : c.ref_status === "current" ? <span className="chip c-g">原文已核对</span>
-                      : <span className="chip c-a">{{ upcoming: "即将实施", repealed: "已废止", superseded: "已被替代" }[c.ref_status] || c.ref_status}</span>}
+                  {!c.found ? <span className="u-chip c-a">待核</span>
+                    : c.ref_status === "current" ? <span className="u-chip c-g">原文已核对</span>
+                      : <span className="u-chip c-a">{{ upcoming: "即将实施", repealed: "已废止", superseded: "已被替代" }[c.ref_status] || c.ref_status}</span>}
                 </div>
-                {c.found && !c.catalog && <div className="preview" style={{ maxHeight: 140 }}>{c.excerpt}</div>}
+                {c.found && !c.catalog && <div className="preview mh-140">{c.excerpt}</div>}
                 {c.found && c.catalog && <div className="sub">条款目录（标准原文不入库，请查阅原件）· {c.src_doc_id}</div>}
                 {!c.found && <div className="sub">{/* 核对结果，非空态 */}库里没有对应的依据原文或条款目录：先切条入库原文，或改正引用</div>}
               </li>
@@ -430,10 +430,10 @@ export default function KbReview() {
     return (
       <div className="col g12">
         <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 知识审批</>} title={v ? v.title : "知识审批"} />
-        {error && <section className="pnl pad err" role="alert">{error}<Link className="btn sm" to="/my-tasks">回我的任务</Link></section>}
+        {error && <section className="pnl pad err" role="alert">{error}<Link className="u-btn sm" to="/my-tasks">回我的任务</Link></section>}
         {!v && !error && <Loading />}
         {v && (
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 320px", gap: 14, alignItems: "start" }}>
+          <div className="grid-side w320 g14 ai-s">
             <div className="col g14 mw0">
               {detail}
               {v.status === "draft" && <EditDraft key={v.id} v={v} onSaved={refresh} onSubmitted={backToTasks} />}
@@ -447,7 +447,7 @@ export default function KbReview() {
   return (
     <>
       <PageHeader cap="知识中心 · 知识专家、知识管理员" title="审批队列" desc="双人审核：知识专家审内容，知识管理员审合规">
-        <button type="button" className="btnp" onClick={() => { setCreating(true); setSelected(null); }}>＋ 新建公开资料条目</button>
+        <button type="button" className="u-btn pri" onClick={() => { setCreating(true); setSelected(null); }}>＋ 新建公开资料条目</button>
       </PageHeader>
       {(tab === "confirm" || tab === "manual") && (
         <div className="col g12">
@@ -461,7 +461,7 @@ export default function KbReview() {
           {error && <div className="err">{error}</div>}
           {batch && (tab === "queue" || tab === "recheck" || tab === "sample") && (
             <div className="sub">只看批次 <span className="mono">{batch}</span>{" "}
-              <button type="button" className="btn sm" onClick={() => setBatch("")}>看全部</button></div>
+              <button type="button" className="u-btn sm" onClick={() => setBatch("")}>看全部</button></div>
           )}
           {tab === "sample" && stats && (
             <div className={stats.suspended || !stats.enabled ? "err" : "sub"}>
@@ -488,7 +488,7 @@ export default function KbReview() {
                 </button>
               </li>
             ))}
-            {more && <li><button type="button" className="btn" onClick={() => loadList(true)}>加载更多</button></li>}
+            {more && <li><button type="button" className="u-btn" onClick={() => loadList(true)}>加载更多</button></li>}
             {list.length === 0 && <li className="sub">没有{TABS.find(([k]) => k === tab)[1]}的版本</li>}
           </ul>
         </section>

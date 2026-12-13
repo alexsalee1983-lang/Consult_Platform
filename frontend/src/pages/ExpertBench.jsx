@@ -19,17 +19,17 @@ function Question({ q, a, onChange }) {
       <div className="sb g8">
         <span>
           {q.text}
-          {q.uncertain && !q.empty && <> <span className="chip c-a" title="Agent 拿不准">请核对</span></>}
+          {q.uncertain && !q.empty && <> <span className="u-chip c-a" title="Agent 拿不准">请核对</span></>}
         </span>
         <span className="row g4">
           {Object.entries(labels).map(([k, label]) => (
-            <button key={k} className={`btn sm${choice === k ? " on" : ""}`} aria-pressed={choice === k}
+            <button key={k} className={`u-btn sm${choice === k ? " on" : ""}`} aria-pressed={choice === k}
               onClick={() => onChange({ ...a, choice: k })}>{label}</button>
           ))}
         </span>
       </div>
       {(needValue || (q.kind === "keep" && choice === "no")) && (
-        <input aria-label="补充说明" className="inp" style={{ width: "100%", marginTop: 4 }} maxLength={500}
+        <input aria-label="补充说明" className="inp w-full mt4" maxLength={500}
           placeholder={q.kind === "keep" ? "为什么不收（选填，勿写客户原文）" : "写上对的（可直接贴）"}
           value={a?.value || ""} onChange={(e) => onChange({ ...a, value: e.target.value })} />
       )}
@@ -42,7 +42,7 @@ function FillCard({ template, fill, setFill }) {
     <div className="col g6 mt6">
       <span className="sub">按“{template.name}”填空改正文：不用写成文章，零散文字直接贴</span>
       {template.slots.map((s) => (
-        <label key={s.key} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <label key={s.key} className="col g2">
           <span>{s.label}{s.required ? "" : <span className="sub">（选填）</span>}</span>
           <textarea className="inp" rows={2} maxLength={2000} placeholder={s.hint}
             value={fill[s.key] || ""} onChange={(e) => setFill({ ...fill, [s.key]: e.target.value })} />
@@ -82,7 +82,7 @@ function DeidPreview({ preview, ack, setAck, onApply }) {
         {preview.hits.map((h) => <li key={h.placeholder}>{h.category} → <span className="mono">{h.placeholder}</span> ×{h.count}</li>)}
       </ul>
       <div className="row g6">
-        <button className="btnp sm" onClick={onApply}>换成占位符</button>
+        <button className="u-btn pri sm" onClick={onApply}>换成占位符</button>
         <label className="row g4">
           <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
           <span className="sub">这些不是客户信息，照原样交</span>
@@ -139,17 +139,17 @@ function BenchCard({ card, plain, onDone }) {
       <div className="sb">
         <h2 className="h2">{card.title} <span className="sub mono">{card.doc_id} v{card.version}</span></h2>
         <span className="row g6">
-          <span className="chip c-n">{card.kind_plain}</span>
-          <span className="chip c-n">{card.status_plain}</span>
+          <span className="u-chip c-n">{card.kind_plain}</span>
+          <span className="u-chip c-n">{card.status_plain}</span>
         </span>
       </div>
       <div className="sub">{plain.source_detail}：{card.source_detail || "没写"} · {card.confidence_plain}</div>
       {card.basis && <div className="sub">Agent 的看法：{card.basis}</div>}
       <KbFlags docId={card.doc_id} versionId={card.version_id} singleSource={card.single_source} canCorroborate />
       <div className="row g6 mt6">
-        <button className="btn sm" onClick={() => setShowBody((v) => !v)}>{showBody ? "收起正文" : "看正文"}</button>
-        <button className="btn sm" onClick={() => setShowCompare((v) => !v)}>{showCompare ? "收起对照" : "对照原文与 Agent 意见"}</button>
-        <button className="btn sm" onClick={() => setShowRevise((v) => !v)}>{showRevise ? "不改了" : "直接改正文并认可"}</button>
+        <button className="u-btn sm" onClick={() => setShowBody((v) => !v)}>{showBody ? "收起正文" : "看正文"}</button>
+        <button className="u-btn sm" onClick={() => setShowCompare((v) => !v)}>{showCompare ? "收起对照" : "对照原文与 Agent 意见"}</button>
+        <button className="u-btn sm" onClick={() => setShowRevise((v) => !v)}>{showRevise ? "不改了" : "直接改正文并认可"}</button>
       </div>
       {showCompare && <ComparePanel versionId={card.version_id} />}
       {showRevise && <ReviseBox card={card} onDone={onDone} />}
@@ -160,13 +160,13 @@ function BenchCard({ card, plain, onDone }) {
           <Question key={q.id} q={q} a={state[q.id]} onChange={(a) => setState({ ...state, [q.id]: a })} />
         ))}
       </ul>
-      <button className="btn sm" onClick={() => setShowFill((v) => !v)}>{showFill ? "不用填空卡" : "用填空卡改正文"}</button>
+      <button className="u-btn sm" onClick={() => setShowFill((v) => !v)}>{showFill ? "不用填空卡" : "用填空卡改正文"}</button>
       {showFill && <FillCard template={card.template} fill={fill} setFill={setFill} />}
       {todo.length > 0 && <ul className="sub mt6">{todo.map((t) => <li key={t}>{t}</li>)}</ul>}
       {preview && <DeidPreview preview={preview} ack={ack} setAck={setAck} onApply={applyIt} />}
       <div className="row g6 mt6">
-        <button className="btn sm" disabled={!Object.keys(texts).length} onClick={runPreview}>去标识预览</button>
-        <button className="btnp sm" disabled={busy || todo.length > 0} onClick={submit}>提交</button>
+        <button className="u-btn sm" disabled={!Object.keys(texts).length} onClick={runPreview}>去标识预览</button>
+        <button className="u-btn pri sm" disabled={busy || todo.length > 0} onClick={submit}>提交</button>
       </div>
       {err && <div className="err" role="alert">{err}</div>}
     </section>
@@ -186,7 +186,7 @@ export default function ExpertBench() {
   }, [focus]);
   useEffect(load, [load]);
   const cap = <><Link to="/my-tasks">我的任务</Link> / 审批与认可</>;
-  const toTasks = <Link className="btn sm" to="/my-tasks">回我的任务</Link>;
+  const toTasks = <Link className="u-btn sm" to="/my-tasks">回我的任务</Link>;
   if (view === "groups" || view === "profile") {
     return (
       <div className="col g12">
@@ -199,7 +199,7 @@ export default function ExpertBench() {
   if (!focus) return <Navigate to="/my-tasks" replace />;
   if (error) {
     return <><PageHeader cap={cap} title="认可 / 改稿" /><Loading error={error} />
-      <div className="row g6"><button type="button" className="btn sm" onClick={load}>重试</button>{toTasks}</div></>;
+      <div className="row g6"><button type="button" className="u-btn sm" onClick={load}>重试</button>{toTasks}</div></>;
   }
   if (!d) return <Loading />;
   // 六期 A97（总成 2.3）：从任务卡进来就是这一张卡的认可页，办完回我的任务（重算收卡）

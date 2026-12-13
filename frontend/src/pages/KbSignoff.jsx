@@ -60,7 +60,7 @@ function SlotCard({ card, canAct, onDone }) {
                   ? <input aria-label={`${s.id} 检索词`} defaultValue={s.query} onChange={(e) => set(s.id, { query: e.target.value })} />
                   : s.query}</td>
                 <td>{r.decision === "modify"
-                  ? <input aria-label={`${s.id} 需要条数`} type="number" min="1" max="20" defaultValue={s.need} style={{ width: 56 }}
+                  ? <input aria-label={`${s.id} 需要条数`} type="number" min="1" max="20" defaultValue={s.need} className="w-56"
                       onChange={(e) => set(s.id, { need: e.target.value })} />
                   : s.need}</td>
                 <td>{r.decision === "modify"
@@ -80,7 +80,7 @@ function SlotCard({ card, canAct, onDone }) {
       {err && <div className="err" role="alert">{err}</div>}
       {canAct && (
         <div className="sb"><span className="sub">已下结论 {picked.length} 条，可分几次提交</span>
-          <button className="btnp" disabled={busy || !picked.length} onClick={submit}>提交结论</button></div>
+          <button className="u-btn pri" disabled={busy || !picked.length} onClick={submit}>提交结论</button></div>
       )}
     </section>
   );
@@ -137,7 +137,7 @@ function DomainReview({ domains, onDone }) {
       </div>
       {err && <div className="err" role="alert">{err}</div>}
       {domains.mine && <div className="sb"><span className="sub">每个域都要给结论，一次提交；驳回须写理由，全部复核人提交后本体自动升版本</span>
-        <button className="btnp" disabled={busy || needNote} onClick={submit}>提交复核</button></div>}
+        <button className="u-btn pri" disabled={busy || needNote} onClick={submit}>提交复核</button></div>}
     </section>
   );
 }

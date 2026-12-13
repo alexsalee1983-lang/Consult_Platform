@@ -9,6 +9,9 @@ import RelLink from "../components/RelLink.jsx";
 import { BANNER_LINKS, CELL_STATES, FILL_LINKS, LAYERS, REASONS, SLOT_STATES, cellFraction, cellKey, cellReason, cellState, cellTitle, gapCellPath, mockCell, mockOverview,
   parseCellKey, rateTone, reasonText, trendText, versionMarks } from "../kbHealth.js";
 
+const SLOT_LT = { ok: "lt-ok", weak: "lt-y", missing: "lt-r" };
+const TONE_LT = { ok: "lt-ok", amber: "lt-y", crim: "lt-r" };
+
 // 六期 A64（含 A98）健康总览（docs/知识健康口径v3.3.md 第四节，示意 design/screens/32 A～C）：
 // 首屏一个数（可写率，按所选 产品 × 行业 × 地域，没选取默认组合，B78 口径 v3.4；旁附需求已定义率）+ 趋势（口径变更标记、预计日区间）+ 产品 × 12 域热力图 + 行业 / 地域 / 产品筛选；
 // 红线指标异常才出横幅；点格子开右侧抽屉看卡在哪、要人做的、依据条款清单 n/m 与槽位明细、去补。
@@ -45,12 +48,11 @@ function Trend({ trend }) {
   const marks = versionMarks(trend?.points);
   if (!trend?.points?.length) return null;
   return (
-    <div aria-label="趋势" style={{ position: "relative", height: 22, width: "min(420px, 100%)", margin: "4px 0 8px",
-      borderBottom: "1.5px solid var(--cyan)", background: "linear-gradient(90deg, transparent, var(--cyan-d))" }}>
+    <div aria-label="趋势" className="kb-trend">
       {marks.map((m) => (
-        <span key={m.date} title={m.note || undefined}>
-          <span style={{ position: "absolute", left: `${m.at * 100}%`, top: -4, bottom: -4, borderLeft: "1.5px dashed var(--tx3)" }} />
-          <span className="sub" style={{ position: "absolute", left: `calc(${m.at * 100}% + 4px)`, top: 2, color: "var(--tx3)", whiteSpace: "nowrap" }}>
+        <span key={m.date} title={m.note || undefined} style={{ "--x": m.at }}>
+          <span className="mk" />
+          <span className="sub mt">
             {mmdd(m.date)} 口径 {m.from}→{m.to}</span>
         </span>
       ))}
@@ -108,16 +110,17 @@ function CellDrawer({ title, c, onClose, fill }) {
           </ul>
         </section>
       )}
-      {c.platform_filling && <div className="sub" style={{ color: "var(--cyan)" }}>平台在补 {c.platform_filling.count} 项，预计 {c.platform_filling.eta} 前完成，不用管</div>}
+      {c.platform_filling && <div className="sub tx-c">平台在补 {c.platform_filling.count} 项，预计 {c.platform_filling.eta} 前完成，不用管</div>}
       {basis && (
         <details>
           <summary className="sub">依据条款清单 {basis.have}/{basis.need}
             {basis.need > basis.have && `（缺 ${basis.need - basis.have} 条${upcoming.length ? `，${upcoming.length} 条 ${upcoming[0].effective} 生效` : ""}）`}</summary>
           <ul className="lst" aria-label="依据条款清单">
             {basis.items.map((x) => {
-              const [label, color] = SLOT_STATES[x.state] || SLOT_STATES.missing;
+              const [label] = SLOT_STATES[x.state] || SLOT_STATES.missing;
+              const lt = SLOT_LT[x.state] || "lt-r";
               return <li key={x.clause} className="sb"><span>{x.clause}</span>
-                <span className="sub" style={{ color }}>{label}{x.state !== "ok" && x.reason ? ` · ${REASONS[x.reason] || x.reason}` : ""}{x.effective ? ` · ${x.effective} 生效` : ""}</span></li>;
+                <span className={`sub ${lt}`}>{label}{x.state !== "ok" && x.reason ? ` · ${REASONS[x.reason] || x.reason}` : ""}{x.effective ? ` · ${x.effective} 生效` : ""}</span></li>;
             })}
           </ul>
         </details>
@@ -127,9 +130,10 @@ function CellDrawer({ title, c, onClose, fill }) {
           <summary className="sub">槽位明细（{slotSum}）</summary>
           <ul className="lst" aria-label="槽位明细">
             {c.slots.map((x) => {
-              const [label, color] = SLOT_STATES[x.state] || SLOT_STATES.missing;
+              const [label] = SLOT_STATES[x.state] || SLOT_STATES.missing;
+              const lt = SLOT_LT[x.state] || "lt-r";
               return <li key={`${x.layer}-${x.title}`} className="sb"><span><span className="sub">{LAYERS[x.layer] || x.layer}</span> {x.title}</span>
-                <span className="sub" style={{ color }}>{label}{x.state !== "ok" && x.reason ? ` · ${REASONS[x.reason] || x.reason}` : ""}</span></li>;
+                <span className={`sub ${lt}`}>{label}{x.state !== "ok" && x.reason ? ` · ${REASONS[x.reason] || x.reason}` : ""}</span></li>;
             })}
           </ul>
         </details>
@@ -137,7 +141,7 @@ function CellDrawer({ title, c, onClose, fill }) {
       {fill && (c.fill || []).length > 0 && (
         <div className="row g6" aria-label="去补">
           <span className="sub">去补：</span>
-          {c.fill.map((k) => FILL_LINKS[k] && <Link key={k} className="btn sm" to={FILL_LINKS[k].to}>{FILL_LINKS[k].label}</Link>)}
+          {c.fill.map((k) => FILL_LINKS[k] && <Link key={k} className="u-btn sm" to={FILL_LINKS[k].to}>{FILL_LINKS[k].label}</Link>)}
         </div>
       )}
     </Drawer>
@@ -159,15 +163,15 @@ function GapFlow({ g, undefinedCells }) {
         <span className="sub">未关闭 {f.pool ?? human + platform} 项 · 与“缺口与补齐”同一份数据</span>
         <RelLink to="/kb/gaps">看补齐方案</RelLink>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 12 }}>
+      <div className="grid2">
         <div>
-          <div className="row" aria-label="去向占比" style={{ height: 8, gap: 0, background: "var(--s3)" }}>
-            <span style={{ width: `${(human * 100) / all}%`, background: "var(--amber)" }} />
-            <span style={{ width: `${(platform * 100) / all}%`, background: "var(--cyan)" }} />
+          <div className="kb-split" aria-label="去向占比">
+            <span className="bg-a" style={{ "--w": (human * 100) / all }} />
+            <span className="bg-c" style={{ "--w": (platform * 100) / all }} />
           </div>
           <div className="row sub g10 wrap mt8">
             <span className="legend hc-o">等人做 {human}{byWho && `（${byWho}）`}</span>
-            <span className="legend" style={{ color: "var(--cyan)" }}>平台在补 {platform}</span>
+            <span className="legend tx-c">平台在补 {platform}</span>
             <span>需求未定义 {undefinedCells} 格（Agent 起草槽位中）</span>
           </div>
         </div>
@@ -175,7 +179,7 @@ function GapFlow({ g, undefinedCells }) {
           <div className="cap">卡点</div>
           {stuck.length ? stuck.map((r) => (
             <div key={r.id} className="row g8 sub">
-              <b className="mono" style={{ color: "var(--amber)" }}>{r.waited_days} 天</b>
+              <b className="mono tx-a">{r.waited_days} 天</b>
               <span>{r.fix} · {r.who}</span><span className="mono">{r.cell || r.key}</span>
             </div>
           )) : <EmptyState title="没有卡住的缺口">新缺口会先由平台自动补，补不了的才排到人。</EmptyState>}
@@ -250,23 +254,23 @@ export default function KbHealthOverview({ fill = false }) {
   return (
     <>
       {(d.banners || []).map((b) => (
-        <div key={b.kind} role="alert" className="pnl pad row" style={{ borderColor: "var(--crim)", background: "var(--crim-d)", color: "var(--crim)", justifyContent: "space-between" }}>
+        <div key={b.kind} role="alert" className="pnl pad row alert-r">
           <span>⚠ {b.text}</span>{fill && (b.to || BANNER_LINKS[b.kind]) && <RelLink to={b.to || BANNER_LINKS[b.kind]}>去处理</RelLink>}
         </div>
       ))}
       <section className="pnl pad" aria-label="健康总览">
         <div className="sb wrap g8">
           <Filters d={d} q={q} set={update} />
-          {d.mock && <span className="chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
+          {d.mock && <span className="u-chip c-a" title="去掉地址里的 demo=1 看真实对账">演示数据 · 非真实对账</span>}
         </div>
         <div className="sub">可写率（{[combo.product, combo.industry, combo.region].filter(Boolean).join(" × ")}{combo.is_default ? "，默认组合" : ""}）</div>
-        <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }} aria-label="可写率">
-          <span className="kpi-v" style={{ fontSize: "var(--fs-1)", color: tone ? `var(--${tone})` : undefined }}>
+        <div className="row g12 ai-b wrap" aria-label="可写率">
+          <span className={`kpi-v ${TONE_LT[tone] || ""}`}>
             {d.writable_rate == null ? "—" : `${d.writable_rate}%`}</span>
-          <span style={{ color: "var(--tx2)" }}>{trendText(d.trend)}</span>
-          <span className="sub" style={{ borderLeft: "1px solid var(--ln2)", paddingLeft: 10 }}>需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>
-          <span className="sub" aria-label="依据层可用率" style={{ borderLeft: "1px solid var(--ln2)", paddingLeft: 10 }}>依据层可用率{" "}
-            <b style={{ color: d.basis_rate == null ? undefined : `var(--${d.basis_rate >= (d.basis_target ?? 95) ? "ok" : "crim"})` }}>
+          <span className="tx2">{trendText(d.trend)}</span>
+          <span className="sub sep-l">需求已定义 {d.defined_rate == null ? "—" : `${d.defined_rate}%`}</span>
+          <span className="sub sep-l" aria-label="依据层可用率">依据层可用率{" "}
+            <b className={d.basis_rate == null ? undefined : d.basis_rate >= (d.basis_target ?? 95) ? "lt-ok" : "lt-r"}>
               {d.basis_rate == null ? "—" : `${d.basis_rate}%`}</b> · 门槛 {d.basis_target ?? 95}%</span>
         </div>
         <Trend trend={d.trend} />

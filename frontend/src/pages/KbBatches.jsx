@@ -28,8 +28,8 @@ function Counts({ b }) {
   const c = b.counts || {};
   if (b.kind === "eval" && c.total !== undefined) {
     const acc = c.compare ? `用知识库 ${pct(c.accuracy_with_kb)} · 不用 ${pct(c.accuracy_no_kb)}` : `准确率 ${pct(c.accuracy)}`;
-    const verdict = c.demo ? <span className="chip c-n">演示模式不判</span>
-      : <span className={`chip ${c.passed ? "c-g" : "c-r"}`}>{c.passed ? "达标" : "未达标"}</span>;
+    const verdict = c.demo ? <span className="u-chip c-n">演示模式不判</span>
+      : <span className={`u-chip ${c.passed ? "c-g" : "c-r"}`}>{c.passed ? "达标" : "未达标"}</span>;
     return <span className="row g6"><span className="mono">{c.total} 题 · {acc}</span>{verdict}</span>;
   }
   const parts = Object.entries(c).filter(([k, v]) => COUNT_LABEL[k] && typeof v === "number" && (v || k === "total"))
@@ -90,8 +90,8 @@ function StartForm({ sources, onStarted }) {
         ? <label className="row sub g6"><input type="checkbox" checked={submit} onChange={(e) => setSubmit(e.target.checked)} />导入后一并提交审核</label>
         : <label className="row sub g6"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />有无知识库对比评测（经网关调模型）</label>}
       <div className="row g8">
-        <button className="btnp" type="submit" disabled={busy || !path}>{busy ? "提交中…" : "开始处理"}</button>
-        {msg && <span className="sub" style={{ color: msg.ok ? "var(--ok)" : "var(--crim)" }}>{msg.text}</span>}
+        <button className="u-btn pri" type="submit" disabled={busy || !path}>{busy ? "提交中…" : "开始处理"}</button>
+        {msg && <span className={`sub ${msg.ok ? "lt-ok" : "lt-r"}`}>{msg.text}</span>}
       </div>
       <div className="sub">只收公开资料；导入的条目仍经审核流程发布。评测结果只记题数、准确率和是否达标，不记题目和答案。</div>
     </form>
@@ -137,7 +137,7 @@ export default function KbBatches() {
   return (
     <>
       <PageHeader cap="知识中心 · 知识管理员" title="入库批次" desc="资料仓同步后自动导入，这里看结果；失败的可以重跑。">
-        <button className="btn sm" type="button" onClick={load}>刷新</button>
+        <button className="u-btn sm" type="button" onClick={load}>刷新</button>
       </PageHeader>
       {sourcesError && <div className="err" role="alert">可选资料目录与评测题集加载失败：{sourcesError}</div>}
       <div className="grid-main">
@@ -152,9 +152,9 @@ export default function KbBatches() {
                   const [label, cls] = STATUS[b.status] || [b.status, "c-n"];
                   return (
                     <tr key={b.job_id ? `job-${b.job_id}` : `cli-${i}`}>
-                      <td>{b.name}{b.source === "cli" && <span className="chip c-n ml6">命令行</span>}
+                      <td>{b.name}{b.source === "cli" && <span className="u-chip c-n ml6">命令行</span>}
 </td>
-                      <td><span className={`chip ${cls}`}>{label}</span>
+                      <td><span className={`u-chip ${cls}`}>{label}</span>
                         {b.error && <div className="sub err">{b.error}</div>}</td>
                       <td className="mono sub">{b.path || "—"}</td>
                       <td><Counts b={b} /></td>
@@ -162,7 +162,7 @@ export default function KbBatches() {
                       <td className="mono sub">{when(b.created_at)}</td>
                       <td className="mono sub">{when(b.finished_at)}</td>
                       <td>{b.status === "failed" && b.source === "page" && b.path && b.kind === "import"
-                        && <button className="btn sm" type="button" onClick={() => rerun(b)}>重跑</button>}</td>
+                        && <button className="u-btn sm" type="button" onClick={() => rerun(b)}>重跑</button>}</td>
                     </tr>
                   );
                 })}

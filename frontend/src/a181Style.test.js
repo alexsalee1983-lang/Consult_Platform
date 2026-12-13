@@ -59,3 +59,26 @@ test("驾驶舱与工序页：内联样式只留动画序号 --i，颜色与布�
   }
   for (const c of ['.tl6 > a[data-light="r"]', ".tx-a", ".lt-ok", ".fill-c"]) rule(c);
 });
+
+const KB = ["KbPanorama.jsx", "KbHealth.jsx", "KbHealthOverview.jsx", "KbHealthPlan.jsx", "KbOpsMetrics.jsx", "KbGaps.jsx", "KbIntake.jsx",
+  "KbReview.jsx", "KbCard.jsx", "KbBatches.jsx", "KbSources.jsx", "KbPoison.jsx", "KbSignoff.jsx", "KbRuleCards.jsx", "ExpertBench.jsx"];
+
+test("知识中心：按钮/标签/页签全换公共组件，筛选选中态亮白不用青色标签", () => {
+  for (const f of KB) {
+    const s = readFileSync(join(SRC, "pages", f), "utf8");
+    assert.doesNotMatch(s, /"(btn|btnp)( sm)?( on)?"|`btn |className="tabs"/, `${f} 仍用旧按钮/页签类`);
+    assert.doesNotMatch(s, /className=\{?[`"]chip /, `${f} 仍用旧 .chip`);
+  }
+  const gaps = readFileSync(join(SRC, "pages", "KbGaps.jsx"), "utf8");
+  assert.doesNotMatch(gaps, /\? "c-c" : ""/, "缺口筛选的选中态改 .u-btn.on（亮白）");
+});
+
+test("知识中心：内联样式只经自定义属性传数据几何，颜色与布局改类", () => {
+  for (const f of KB) {
+    const s = readFileSync(join(SRC, "pages", f), "utf8");
+    const bad = (s.match(/style=\{\{[^}]*\}\}/g) || []).filter((x) => !/^style=\{\{ "--[a-z]+": [^,]+ \}\}$/.test(x));
+    assert.deepEqual(bad, [], `${f} 还有内联样式`);
+  }
+  assert.match(rule(".rowsel[aria-selected=\"true\"]"), /var\(--s2\)/, "选中行底色走类");
+  for (const c of [".kb-trend .mk", ".kb-split > span", ".hm-c", ".alert-r", ".tx-c", ".grid-side"]) rule(c);
+});

@@ -58,7 +58,7 @@ function RegisterForm({ onDone }) {
       <label className="field"><span>备注</span>
         <textarea className="inp" rows={2} value={f.note} maxLength={2000} onChange={set("note")} /></label>
       {err && <div className="err" role="alert">{err}</div>}
-      <div className="row"><button type="submit" className="btnp" disabled={busy}>登记为候选</button></div>
+      <div className="row"><button type="submit" className="u-btn pri" disabled={busy}>登记为候选</button></div>
       <div className="sub">登记后为候选状态；采集机只抓试用、正式的来源。文字内容会过机密级检测，不要写口令、内网地址等。</div>
     </form>
   );
@@ -97,7 +97,7 @@ function Detail({ src, user, onChanged }) {
   const acts = sourceActions(src, user);
   return (
     <section className="pnl pad g10" aria-label="来源详情">
-      <div className="sb"><h2 className="h2">{src.name}</h2><span className={`chip ${st.cls}`}>{st.label}</span></div>
+      <div className="sb"><h2 className="h2">{src.name}</h2><span className={`u-chip ${st.cls}`}>{st.label}</span></div>
       <div className="sub mono">{src.code} · {src.host}</div>
       <div className="sb"><span className="sub">地址</span><span className="mono break-all">{src.url}</span></div>
       <div className="sb"><span className="sub">权威</span><span>{src.authority_kind} · {AUTHORITY_LEVEL_LABEL[src.authority_level] || src.authority_level}</span></div>
@@ -110,7 +110,7 @@ function Detail({ src, user, onChanged }) {
       <h2 className="h2 mt6">状态流转</h2>
       <div className="row wrap g6">
         {acts.map((a) => (
-          <button key={a.to} type="button" className={a.to === "active" ? "btnp" : "btn"}
+          <button key={a.to} type="button" className={a.to === "active" ? "u-btn pri" : "u-btn"}
             disabled={busy || a.disabled} title={a.hint || undefined}
             onClick={() => (a.needsReason ? (setPending(a), setReason("")) : go(a.to))}>{a.label}</button>
         ))}
@@ -121,9 +121,9 @@ function Detail({ src, user, onChanged }) {
           <label className="field"><span>{pending.label}理由 *</span>
             <input value={reason} maxLength={300} autoFocus onChange={(e) => setReason(e.target.value)} /></label>
           <div className="row g6">
-            <button type="button" className="btnp" disabled={busy || !reason.trim()}
+            <button type="button" className="u-btn pri" disabled={busy || !reason.trim()}
               onClick={() => go(pending.to, reason.trim())}>确认{pending.label}</button>
-            <button type="button" className="btn" disabled={busy} onClick={() => setPending(null)}>取消</button>
+            <button type="button" className="u-btn" disabled={busy} onClick={() => setPending(null)}>取消</button>
           </div>
         </div>
       )}
@@ -133,7 +133,7 @@ function Detail({ src, user, onChanged }) {
       {events === null ? <Loading inline /> : (
         <ul className="lst">
           {events.map((e, i) => (
-            <li key={i} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <li key={i} className="col g2">
               <span className="sb">
                 <span>{e.from_status ? `${SOURCE_STATUS[e.from_status]?.label || e.from_status} → ` : "登记为 "}
                   {SOURCE_STATUS[e.to_status]?.label || e.to_status}</span>
@@ -174,9 +174,9 @@ export function AlarmPanel() {
       <ul className="lst">
         {(list || []).map((a) => (
           <li key={a.id} className="sb">
-            <span><span className="chip c-r">{a.label}</span> 连续 {a.count} 批
+            <span><span className="u-chip c-r">{a.label}</span> 连续 {a.count} 批
               <span className="sub mono"> {(a.batches || []).join(" · ")}</span></span>
-            <button type="button" className="btn" onClick={() => resolve(a.id)}>已处理</button>
+            <button type="button" className="u-btn" onClick={() => resolve(a.id)}>已处理</button>
           </li>
         ))}
       </ul>
@@ -205,8 +205,8 @@ function CollectActions({ onImported }) {
   }
   return (
     <div className="row" aria-label="采集下发与回传">
-      <button type="button" className="btnp" disabled={busy} onClick={exportPkg}>导出下发包</button>
-      <label className="btn">导入回传批次
+      <button type="button" className="u-btn pri" disabled={busy} onClick={exportPkg}>导出下发包</button>
+      <label className="u-btn">导入回传批次
         <input type="file" accept=".zip" hidden disabled={busy} aria-label="回传批次 zip" onChange={importZip} />
       </label>
       {msg && <span className="sub" role="status">{msg}</span>}
@@ -234,8 +234,8 @@ function ReturnsPanel({ admin }) {
                   <td className="mono">{r.batch || "—"}</td>
                   <td className="mono">{r.files}</td>
                   <td className="mono">{r.closed}{r.manual ? ` · 转人工 ${r.manual}` : ""}</td>
-                  <td>{r.ok ? <span className="chip c-g">核对通过</span>
-                    : <span className="chip c-r">整批拒收 · {r.problems} 处问题</span>}</td>
+                  <td>{r.ok ? <span className="u-chip c-g">核对通过</span>
+                    : <span className="u-chip c-r">整批拒收 · {r.problems} 处问题</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -275,7 +275,7 @@ export default function KbSources() {
       <ReturnsPanel admin={hasRole(user, "knowledge_admin")} />
       <div className="grid-main">
         <section className="pnl pad g10" aria-label="来源列表">
-          <div className="tabs" role="tablist">
+          <div className="u-tabs" role="tablist">
             {FILTERS.map(([k, l]) => (
               <button key={k || "all"} type="button" role="tab" aria-selected={status === k}
                 className={status === k ? "on" : undefined} onClick={() => setStatus(k)}>{l}</button>
@@ -289,14 +289,13 @@ export default function KbSources() {
                   {list.map((s) => {
                     const st = SOURCE_STATUS[s.status] || { label: s.status, cls: "c-n" };
                     return (
-                      <tr key={s.code} onClick={() => setSel(s.code)} aria-selected={s.code === sel} tabIndex={0} onKeyDown={onEnter(() => setSel(s.code))}
-                        style={{ cursor: "pointer", background: s.code === sel ? "var(--s2)" : undefined }}>
+                      <tr key={s.code} onClick={() => setSel(s.code)} aria-selected={s.code === sel} tabIndex={0} onKeyDown={onEnter(() => setSel(s.code))} className="rowsel">
                         <td className="mono">{s.code}</td>
                         <td>{s.name}<div className="sub mono">{s.host}</div></td>
                         <td>{s.authority_kind}</td>
                         <td className="mono">{s.authority_level}</td>
                         <td className="sub">{s.license}</td>
-                        <td><span className={`chip ${st.cls}`}>{st.label}</span></td>
+                        <td><span className={`u-chip ${st.cls}`}>{st.label}</span></td>
                       </tr>
                     );
                   })}

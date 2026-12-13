@@ -19,7 +19,7 @@ export default function KbRuleCards() {
   return (
     <div className="pnl pad sb" aria-label="需求与规则校准">
       <span className="sub">需求与规则校准：{n} 张待认可</span>
-      <Link className="btn sm" to="/my-tasks">去我的任务</Link>
+      <Link className="u-btn sm" to="/my-tasks">去我的任务</Link>
     </div>
   );
 }
