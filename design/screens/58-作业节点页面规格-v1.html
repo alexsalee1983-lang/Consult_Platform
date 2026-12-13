@@ -112,7 +112,7 @@ var TIERS=[["lite","轻量档"],["std","标准档"],["deep","深度档"]];
 /* ===== 八种页面类型 ===== */
 var TYPES={
  check:{n:"核对卡",wb:"不用",d:"Agent 先抽取或汇总，人只看例外（低置信、冲突、不一致）；全部条目可展开但默认折叠。"},
- concl:{n:"结论页",wb:"不用",d:"全自动，人只看结论；没有编辑、没有定稿按钮；前置变了自动重跑。"},
+ concl:{n:"结论页",wb:"不用",d:"全自动，只有两个真实状态：未就绪 / 已出结论（首次、作业中、已完成是同一页，重开不存在）；前置变了自动重跑；唯一的人工例外进“我的任务”。"},
  form:{n:"表单",wb:"不用",d:"直接改、即时生效、留修改记录；不分版本，不需要重开。"},
  doc:{n:"文稿工作台",wb:"完整工作台",d:"目录 · 正文 · 右栏（审阅 / 依据 / 版本）；在线留痕、导入离线修改与客户批注、导出自动登记；有版本与定稿。"},
  meet:{n:"会议页",wb:"纪要用工作台",d:"按时间切主视图：会前（准备清单）→ 会上（会议模式投屏）→ 会后（纪要 · 回收 · 意见）；不是四个平级页签。"},
@@ -390,8 +390,10 @@ function head(o){
  var t=TYPES[o.type],r=REM[o.re.mode];
  var stc={todo:ch("未就绪","c-n"),first:ch("首次进入 · Agent 已起稿","c-a"),work:ch("作业中","c-c"),done:ch("已完成","c-g"),re:ch(r.n,r.c)}[ST];
  if(ST=="re"&&o.re.mode=="append")stc=ch("一直可改 · 无重开","c-g");
+ if(o.type=="concl"&&ST!="todo")stc=ch("已出结论 · 自动","c-g");
  var act="";
- if(ST=="first")act='<button class="btnp">看完了，进入作业</button>';
+ if(o.type=="concl")act="";
+ else if(ST=="first")act='<button class="btnp">看完了，进入作业</button>';
  else if(ST=="work")act=o.type=="concl"?'':o.type=="form"||o.type=="ledger"?'':'<button class="btnp">'+({doc:"提交内部评审",check:"确认",meet:"会议闭环",field:"现场完成",steps:"项目关闭"})[o.type]+'</button>';
  else if(ST=="done"){
   act=(o.type=="doc"||o.type=="meet"||o.type=="steps"?'<button class="btn">下载终版</button>':'');
@@ -462,10 +464,20 @@ function vRe(o){
  if(r.mode=="item")h+='<div class="pnl"><div class="row"><b>更正记录</b><span class="sp"></span><button class="btnp">提交更正</button></div>'+tb([["原内容（只读）","更正后","原因","需客户再确认"],["……","……","客户书面更正",ch("是","c-w")]])+'</div>';
  return h;}
 
+function vConcl(o){
+ return '<div class="pnl"><div class="row"><span class="l l-ok"></span><b>'+o.done.what+'</b><span class="xs t3">12-07 10:42 自动完成 · 用时 3 分钟</span></div><div class="kv">'+o.done.kv.map(function(x){return '<div><b>'+x[0]+'</b><span class="xs t3">'+x[1]+'</span></div>';}).join("")+'</div></div>'+
+ '<div class="pnl"><b>逐章可写状态</b>'+tb(o.rows,["交付件","范围","状态"])+'</div>'+
+ '<div class="pnl"><div class="h2">缺口与补齐（知识中心负责，本页只显示进度）</div>'+tb([["考核类制度模板","制度包起草 01-22","补齐期限 01-15",ch("补齐中","c-c")]],["缺口","哪天要用","期限","状态"])+'</div>'+
+ '<div class="note"><b>唯一要人的例外</b>：补齐期限晚于起草日时，项目经理在“我的任务”二选一——推迟起草 / 带缺口起草（交付件标注缺口）。本页只显示“例外待定”，不在本页作业。</div>'+
+ '<div class="pnl"><div class="h2">下游去向</div>'+ul(o.done.down.map(function(x){return '<a>→ '+x+'</a>';}))+'</div>';}
 function renderPage(id){
  var o=P[id];
- var body={todo:vTodo,first:vFirst,work:vWork,done:vDone,re:vRe}[ST](o);
- if(o.type=="concl"&&ST=="work")body='<div class="note">结论页没有“作业中”：Agent 跑完直接进入“已完成”。下面是跑的过程中你能看到的进度。</div>'+body;
+ var body;
+ if(o.type=="concl"&&ST!="todo"){
+  /* 结论页只有两个真实状态：未就绪 / 已出结论；首次、作业中、已完成是同一页，重开不存在 */
+  var nt={first:"结论页没有“首次进入”：要点卡一到 Agent 自动检查，几分钟后直接出结论，人不作业、不定稿。",work:"结论页没有“作业中”：检查期间只显示“检查中”进度条，完成即为下面的结论。",done:"",re:"结论页不存在“重开”：范围或产品变了自动重跑，新缺口自动进知识中心补齐单；人不能也不需要手动重开。"}[ST];
+  body=(nt?'<div class="warn">'+nt+'</div>':'')+vConcl(o);
+ }else body={todo:vTodo,first:vFirst,work:vWork,done:vDone,re:vRe}[ST](o);
  return head(o)+body+tierBox(o);}
 
 /* ===== 总览页 ===== */
