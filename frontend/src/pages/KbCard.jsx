@@ -136,8 +136,8 @@ function Decide({ spec, card, can, mine, onDone }) {
           onChange={(e) => setText(e.target.value)} />
       )}
       <div className="row g6">
-        <button type="button" className="btnp sm" disabled={busy || short} onClick={() => run("accept")}>{spec.yes}</button>
-        {spec.no && <button type="button" className="btn sm" disabled={busy || short} onClick={() => run("dismiss")}>{spec.no}</button>}
+        <button type="button" className="u-btn pri sm" disabled={busy || short} onClick={() => run("accept")}>{spec.yes}</button>
+        {spec.no && <button type="button" className="u-btn sm" disabled={busy || short} onClick={() => run("dismiss")}>{spec.no}</button>}
       </div>
       {err && <div className="err" role="alert">{err}</div>}
     </div>
@@ -182,7 +182,7 @@ export default function KbCard() {
     if (rest.length) setItems(rest);          // 一张卡含多条提议时逐条办，全部办完才回
     else back();
   };
-  const toTasks = <Link className="btn sm" to="/my-tasks">回我的任务</Link>;
+  const toTasks = <Link className="u-btn sm" to="/my-tasks">回我的任务</Link>;
   const header = <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title={spec?.title || "处理任务卡"} />;
   if (!spec) return <>{header}<EmptyState title="没有这类任务卡" action={toTasks} /></>;
   if (spec.Page) return <RequireKnowledge><spec.Page /></RequireKnowledge>;
@@ -198,7 +198,7 @@ export default function KbCard() {
   }
   if (error) {
     return <>{header}<Loading error={error} />
-      <div className="row g6"><button type="button" className="btn sm" onClick={load}>重试</button>{toTasks}</div></>;
+      <div className="row g6"><button type="button" className="u-btn sm" onClick={load}>重试</button>{toTasks}</div></>;
   }
   if (!items) return <>{header}<Loading /></>;
   const can = hasRole(user, spec.who);

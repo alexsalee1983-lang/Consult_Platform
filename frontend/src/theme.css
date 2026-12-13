@@ -755,4 +755,18 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .tx-a { color: var(--amber); } .tx-r { color: var(--crim); }
 .lt-ok { color: var(--ok); } .lt-y { color: var(--amber); } .lt-r { color: var(--crim); } .lt-g { color: var(--tx3); }
 .mr-2 { margin-right: var(--sp-2); } .mb-3 { margin-bottom: var(--sp-3); } .je { justify-content: flex-end; } .ai-s { align-items: flex-start; }
+/* 知识中心（A181 第 4 页）：静态内联样式换类；数据驱动的几何只经自定义属性 --w/--x/--p 传入，颜色仍取令牌 */
+.tx-c { color: var(--cyan); } .bg-a { background: var(--amber); } .bg-c { background: var(--cyan); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.grid-side { display: grid; grid-template-columns: minmax(0, 1fr) 300px; } .grid-side.w320 { grid-template-columns: minmax(0, 1fr) 320px; }
+.kb-split { display: flex; height: 8px; background: var(--s3); } .kb-split > span, .hbar > i[style] { width: calc(var(--w, 0) * 1%); }
+.kb-trend { position: relative; height: 22px; width: min(420px, 100%); margin: 4px 0 8px; border-bottom: 1.5px solid var(--cyan); background: linear-gradient(90deg, transparent, var(--cyan-d)); }
+.kb-trend .mk { position: absolute; left: calc(var(--x) * 100%); top: -4px; bottom: -4px; border-left: 1.5px dashed var(--tx3); }
+.kb-trend .mt { position: absolute; left: calc(var(--x) * 100% + 4px); top: 2px; color: var(--tx3); white-space: nowrap; }
+.alert-r { border-color: var(--crim); background: var(--crim-d); color: var(--crim); justify-content: space-between; }
+.ai-b { align-items: baseline; } .sep-l { border-left: 1px solid var(--ln2); padding-left: 10px; } .ul-in { margin: 4px 0 0; padding-left: 18px; }
+.hm-c { background: color-mix(in srgb, var(--cyan) var(--p, 0%), transparent); text-align: right; } .hm-c.ind { border-left: 1px dashed var(--ln2); border-right: 1px dashed var(--ln2); width: 72px; }
+.rowsel { cursor: pointer; } .rowsel[aria-selected="true"] { background: var(--s2); } .rowsel.dim { opacity: .4; }
+.mw-96 { min-width: 96px; } .w-64 { width: 64px; } .w-56 { width: 56px; } .w-full { width: 100%; } .mt4 { margin-top: 4px; } .g2 { gap: 2px; } .mh-140 { max-height: 140px; } .ptr { cursor: pointer; }
+.vh-t { margin: 0; font-size: var(--fs-2); font-weight: var(--fw-b); } .vh-p { margin: 0; color: var(--tx2); line-height: 1.75; }
 @media (prefers-reduced-motion: reduce) { .u-btn, .u-tabs > button, .u-tabs > a { transition: none; } .u-btn:active:not(:disabled) { transform: none; } }

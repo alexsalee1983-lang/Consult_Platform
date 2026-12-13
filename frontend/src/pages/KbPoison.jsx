@@ -66,7 +66,7 @@ function Detail({ id, user, onChanged }) {
       <ul className="lst">
         {(d.affected || []).map((a) => (
           <li key={a.doc_id} className="sb">
-            <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <label className="row g6">
               {d.status === "frozen" && <input type="checkbox" checked={picked.includes(a.doc_id)} onChange={() => toggle(a.doc_id)} />}
               <span className="mono">{a.doc_id}</span><span>{a.title}</span>
             </label>
@@ -83,7 +83,7 @@ function Detail({ id, user, onChanged }) {
           <div className="sub">部分清除只清勾选的条目；不勾选时清除、恢复对全部受影响条目生效。</div>
           <div className="row g6 wrap">
             {PROPOSALS.map(([k, l]) => (
-              <button key={k} type="button" className={k === "clear" ? "btnp" : "btn"}
+              <button key={k} type="button" className={k === "clear" ? "u-btn pri" : "u-btn"}
                 disabled={busy || (k === "partial" && picked.length === 0)}
                 onClick={() => act(() => api.kbPoisonPropose(d.id, k, k === "partial" ? picked : [], note.trim()))}>{l}</button>
             ))}
@@ -95,15 +95,15 @@ function Detail({ id, user, onChanged }) {
           <label className="field"><span>批注</span>
             <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></label>
           <div className="row g6">
-            <button type="button" className="btnp" disabled={busy} onClick={() => act(() => api.kbPoisonDecide(d.id, true, note.trim()))}>批准</button>
-            <button type="button" className="btn" disabled={busy} onClick={() => act(() => api.kbPoisonDecide(d.id, false, note.trim()))}>驳回</button>
+            <button type="button" className="u-btn pri" disabled={busy} onClick={() => act(() => api.kbPoisonDecide(d.id, true, note.trim()))}>批准</button>
+            <button type="button" className="u-btn" disabled={busy} onClick={() => act(() => api.kbPoisonDecide(d.id, false, note.trim()))}>驳回</button>
           </div>
         </>
       )}
       {d.status === "notice" && isLead && (
         <div className="row g6">
-          <button type="button" className="btn" disabled={busy} onClick={() => act(() => api.kbPoisonNotice(d.id, "dismiss"))}>关闭提醒</button>
-          <button type="button" className="btnp" disabled={busy} onClick={() => act(() => api.kbPoisonNotice(d.id, "freeze"))}>转为冻结</button>
+          <button type="button" className="u-btn" disabled={busy} onClick={() => act(() => api.kbPoisonNotice(d.id, "dismiss"))}>关闭提醒</button>
+          <button type="button" className="u-btn pri" disabled={busy} onClick={() => act(() => api.kbPoisonNotice(d.id, "freeze"))}>转为冻结</button>
         </div>
       )}
       {err && <div className="err" role="alert">{err}</div>}
@@ -143,7 +143,7 @@ export function ReportForm({ onDone }) {
         <textarea className="inp" rows={3} value={note} maxLength={500} placeholder="写疑点，勿贴客户原文"
           onChange={(e) => setNote(e.target.value)} /></label>
       <div className="row g6">
-        <button type="button" className="btnp sm" disabled={busy || !docId.trim() || !note.trim()} onClick={submit}>报告并冻结</button>
+        <button type="button" className="u-btn pri sm" disabled={busy || !docId.trim() || !note.trim()} onClick={submit}>报告并冻结</button>
         {msg && <span className="sub" role="status">{msg}</span>}
       </div>
       {err && <div className="err" role="alert">{err}</div>}
@@ -181,7 +181,7 @@ export default function KbPoison({ embedded = false }) {   // 六期 A143：embe
       {!embedded && <PageHeader cap="知识中心 · 知识管理员、负责人" title="投毒事件处置" desc="知识管理员核实并提处置意见，另一位咨询业务负责人批准后执行" />}
       <div className="grid-main">
         <section className="pnl pad g10" aria-label="事件列表">
-          <div className="tabs" role="tablist">
+          <div className="u-tabs" role="tablist">
             {FILTERS.map(([k, l]) => (
               <button key={k || "all"} type="button" role="tab" aria-selected={status === k}
                 className={status === k ? "on" : undefined} onClick={() => setStatus(k)}>{l}</button>
@@ -195,8 +195,7 @@ export default function KbPoison({ embedded = false }) {   // 六期 A143：embe
                 <thead><tr><th>编号</th><th>触发</th><th>范围</th><th>条目</th><th>状态</th><th>时间</th></tr></thead>
                 <tbody>
                   {list.map((i) => (
-                    <tr key={i.id} onClick={() => setSel(i.id)} aria-selected={i.id === sel} tabIndex={0} onKeyDown={onEnter(() => setSel(i.id))}
-                      style={{ cursor: "pointer", background: i.id === sel ? "var(--s2)" : undefined }}>
+                    <tr key={i.id} onClick={() => setSel(i.id)} aria-selected={i.id === sel} tabIndex={0} onKeyDown={onEnter(() => setSel(i.id))} className="rowsel">
                       <td className="mono">#{i.id}</td>
                       <td>{i.trigger_label}</td>
                       <td className="mono">{i.scope_label} · {i.scope_value}</td>

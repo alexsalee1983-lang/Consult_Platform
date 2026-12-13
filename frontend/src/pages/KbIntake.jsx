@@ -72,7 +72,7 @@ function Uploader({ onDone, gap, onClearGap, current }) {
         </div>
         {gap && (
           <div className="row sub" aria-label="补缺口">已预填：挂到 {gap.label}，拖入文件即可
-            <button type="button" className="btn sm" onClick={onClearGap}>不补了</button>
+            <button type="button" className="u-btn sm" onClick={onClearGap}>不补了</button>
           </div>)}
         <Steps upload={current} />
       </div>
@@ -90,7 +90,7 @@ function Wanted({ rows, selected, onPick }) {
         <div key={w.id} className="tk sb">
           <span title={w.key || undefined}><b>{w.label}</b>
             <div className="sub">缺{w.need}{w.demand ? ` · ${w.demand} 个项目要用` : ""}</div></span>
-          <button type="button" className="btn sm" disabled={selected === w.id} onClick={() => onPick(w)}>
+          <button type="button" className="u-btn sm" disabled={selected === w.id} onClick={() => onPick(w)}>
             {selected === w.id ? "已选，去投" : "补这个"}</button>
         </div>
       ))}
@@ -115,8 +115,8 @@ function TermsEditor({ onRun, busy }) {
         </div>
       ))}
       <div className="row">
-        <button type="button" className="btn sm" onClick={() => setRows((r) => [...r, { term: "", category: "客户名称" }])}>＋ 再加一个</button>
-        <button type="button" className="btn sm" disabled={!ready || busy}
+        <button type="button" className="u-btn sm" onClick={() => setRows((r) => [...r, { term: "", category: "客户名称" }])}>＋ 再加一个</button>
+        <button type="button" className="u-btn sm" disabled={!ready || busy}
           onClick={() => onRun(rows.filter((r) => r.term.trim()).map((r) => ({ term: r.term.trim(), category: r.category })))}>
           {busy ? "重跑中……" : "补充后重跑去标识"}
         </button>
@@ -160,9 +160,9 @@ function DeidReport({ upload, report, reload }) {
       <div className="sb">
         <h2 className="h2">去标识报告</h2>
         <span className="row g4">
-          <span className={`chip ${agentCls}`}>脱敏审查 Agent：{agentLabel}</span>
-          {report.conclusion && <span className={`chip ${report.conclusion === "退回" ? "c-r" : report.conclusion === "通过" ? "c-g" : "c-a"}`}>结论：{report.conclusion}</span>}
-          {report.risk_level && <span className="chip c-n">残余风险：{report.risk_level}</span>}
+          <span className={`u-chip ${agentCls}`}>脱敏审查 Agent：{agentLabel}</span>
+          {report.conclusion && <span className={`u-chip ${report.conclusion === "退回" ? "c-r" : report.conclusion === "通过" ? "c-g" : "c-a"}`}>结论：{report.conclusion}</span>}
+          {report.risk_level && <span className="u-chip c-n">残余风险：{report.risk_level}</span>}
         </span>
       </div>
       <div className="sub">共替换 {report.total} 处 · 去标识后文件名：<span className="mono">{report.safe_filename}</span>{report.agent_note ? ` · ${report.agent_note}` : ""}</div>
@@ -187,7 +187,7 @@ function DeidReport({ upload, report, reload }) {
       {report.manual_items.length > 0 && (
         <div className="note-amber">
           <b>需人工确认</b>
-          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{report.manual_items.map((m, i) => <li key={i}>{m}</li>)}</ul>
+          <ul className="ul-in">{report.manual_items.map((m, i) => <li key={i}>{m}</li>)}</ul>
         </div>
       )}
       <div>
@@ -205,10 +205,10 @@ function DeidReport({ upload, report, reload }) {
             <input value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} placeholder={canOwner ? "例如：同意，客户相关内容已泛化" : "例如：已逐段核对，无残留客户信息"} />
           </label>
           <div className="row">
-            <button type="button" className="btnp" disabled={busy || report.conclusion === "退回"}
+            <button type="button" className="u-btn pri" disabled={busy || report.conclusion === "退回"}
               onClick={async () => (await askConfirm({ title: "确认去标识通过？", risk: "通过后原件和未去标识的解析结果会被删除，不能恢复。" }))
                 && act(() => api.kbDeidDecide(upload.id, "pass", comment))}>{canOwner ? "批准通过" : "去标识通过"}</button>
-            <button type="button" className="btn" disabled={busy}
+            <button type="button" className="u-btn" disabled={busy}
               onClick={async () => (await askConfirm({ title: "退回这份资料？", risk: "原件和全部解析结果都会被删除，不能恢复。" }))
                 && act(() => api.kbDeidDecide(upload.id, "reject", comment))}>退回</button>
           </div>
@@ -253,10 +253,10 @@ function SourceFields({ upload, reload }) {
           <input className="inp" value={industry} maxLength={32} onChange={(e) => setIndustry(e.target.value)} placeholder="如 银行、电力" />
         </label>
       )}
-      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-        <button type="button" className="btnp" disabled={busy || (needIndustry && !industry.trim())}
+      <div className="row g8 mt8">
+        <button type="button" className="u-btn pri" disabled={busy || (needIndustry && !industry.trim())}
           onClick={() => send("allowed")}>我已核对：保密协议允许脱敏复用</button>
-        <button type="button" className="btn" disabled={busy}
+        <button type="button" className="u-btn" disabled={busy}
           onClick={async () => (await askConfirm({ title: "保密协议不允许复用？", risk: "这份投料起草的草稿将全部退回。" })) && send("denied")}>不允许复用，退回草稿</button>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
@@ -308,7 +308,7 @@ function CreateItem({ upload }) {
         <label className="field"><span>摘要</span><input value={c.summary} maxLength={1000} onChange={set("summary")} /></label>
         <label className="field"><span>适用条件</span><input value={c.applicability} maxLength={500} onChange={set("applicability")} placeholder="例如：有 7×24 值守的客户" /></label>
         {error && <div className="err" role="alert">{error}</div>}
-        <div className="row"><button className="btnp" type="submit" disabled={busy || !c.title.trim()}>{busy ? "创建中……" : "建草稿"}</button></div>
+        <div className="row"><button className="u-btn pri" type="submit" disabled={busy || !c.title.trim()}>{busy ? "创建中……" : "建草稿"}</button></div>
       </form>
     </section>
   );
@@ -316,8 +316,8 @@ function CreateItem({ upload }) {
 
 // #1129“我投的”状态：产出条目已发布显示“已发布”；退回带一句原因；其余照投料进度。
 function MineStatus({ u }) {
-  if (u.published) return <span className="chip c-g">已发布</span>;
-  if (u.status === "deid_rejected" && u.reject_reason) return <span className="chip c-r">退回 · {u.reject_reason}</span>;
+  if (u.published) return <span className="u-chip c-g">已发布</span>;
+  if (u.status === "deid_rejected" && u.reject_reason) return <span className="u-chip c-r">退回 · {u.reject_reason}</span>;
   return <Chip map={UPLOAD_STATUS} value={u.status} />;
 }
 

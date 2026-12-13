@@ -16,12 +16,11 @@ import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, sh
 // 负责人、专家、管理员跳缺口与补齐（#1150 D22），顾问、项目经理看不到缺口页，仍到健康总览看格子状态。
 // K3（#1228，54-v4 kpano）：“看缺口”放进每一格；“未挂 N”可点，到缺口与补齐的待挂载池；右栏补“引用 · 复用”表。
 const REF = "行业参考";
-const mix = (pct) => (pct ? `color-mix(in srgb, var(--cyan) ${pct}%, transparent)` : "transparent");
 const STEP = { 0: "全部", 1: "控制域", 2: "控制项" };
 
 function Cell({ n, max, industry, to }) {
   return (
-    <td style={{ background: mix(shade(n, max)), textAlign: "right", ...(industry ? { borderLeft: "1px dashed var(--ln2)", borderRight: "1px dashed var(--ln2)", width: 72 } : {}) }}>
+    <td className={industry ? "hm-c ind" : "hm-c"} style={{ "--p": `${shade(n, max) || 0}%` }}>
       <b>{n}</b>
       <div className="sub"><RelLink to={to} onClick={(e) => e.stopPropagation()}>看缺口</RelLink></div>
     </td>
@@ -55,8 +54,8 @@ function Side({ data }) {
         <div className="cap">按类型构成</div>
         {data.types.map((t) => (
           <div key={t.label} className="sb">
-            <span style={{ minWidth: 96 }}>{t.label}</span>
-            <span style={{ flex: 1, height: 6, background: "var(--s3)" }}><span style={{ display: "block", height: 6, width: `${(t.n * 100) / maxType}%`, background: "var(--cyan)" }} /></span>
+            <span className="mw-96">{t.label}</span>
+            <span className="hbar f1"><i className="bg-c" style={{ "--w": (t.n * 100) / maxType }} /></span>
             <span className="mono">{t.n}</span>
           </div>
         ))}
@@ -110,7 +109,7 @@ function Matrix({ data, onDomain }) {
         </thead>
         <tbody>
           {data.domains.map((d, i) => (
-            <tr key={d.key} onClick={() => onDomain(d.key)} tabIndex={0} onKeyDown={onEnter(() => onDomain(d.key))} style={{ cursor: "pointer", opacity: d.in_view === 0 ? 0.4 : 1 }}>
+            <tr key={d.key} onClick={() => onDomain(d.key)} tabIndex={0} onKeyDown={onEnter(() => onDomain(d.key))} className={d.in_view === 0 ? "rowsel dim" : "rowsel"}>
               <td><span className="mono">{String(i + 1).padStart(2, "0")}</span> {d.name}</td>
               <td className="mono">{d.controls} · {d.checkpoints}</td>
               {data.layers.map((l) => <Cell key={l} n={d.cells[l]} max={l === REF ? maxRef : max} industry={l === REF}
@@ -135,7 +134,7 @@ function DomainView({ d, onControl }) {
         <thead><tr><th>编号</th><th>控制项</th><th>产品</th><th>等保 · ISO · CSF</th><th>外部</th><th>方法</th><th>实践</th><th>参考</th><th>近 90 天引用</th></tr></thead>
         <tbody>
           {d.controls.map((c) => (
-            <tr key={c.id} onClick={() => onControl(c.id)} tabIndex={0} onKeyDown={onEnter(() => onControl(c.id))} style={{ cursor: "pointer" }}>
+            <tr key={c.id} onClick={() => onControl(c.id)} tabIndex={0} onKeyDown={onEnter(() => onControl(c.id))} className="rowsel">
               <td className="mono">{c.id}</td><td>{c.name}</td><td>{c.products.join(" ")}</td>
               <td className="mono">{["MLPS", "ISO", "CSF"].map((k) => c.clauses[k]?.[0] || "—").join(" · ")}</td>
               <td>{c.cells["外部公共"]}</td><td>{c.cells["公司方法"]}</td><td>{c.cells["公司实践"]}</td><td>{c.cells[REF]}</td>
@@ -209,7 +208,7 @@ export default function KbPanorama() {
   return (
     <>
       <PageHeader cap="知识中心 · 有什么" title="知识全景" desc="库里有什么、按什么组织、覆盖到哪些标准；能不能写看健康总览。">
-        <div className="tabs" role="tablist" aria-label="现状或对照某日">
+        <div className="u-tabs" role="tablist" aria-label="现状或对照某日">
           {[["now", "现状"], ["asof", "对照某日"]].map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={mode === k} className={mode === k ? "on" : undefined} onClick={() => setMode(k)}>{label}</button>
           ))}
@@ -218,7 +217,7 @@ export default function KbPanorama() {
       </PageHeader>
 
       <div className="row wrap">
-        <div className="tabs" role="tablist" aria-label="视图">
+        <div className="u-tabs" role="tablist" aria-label="视图">
           <button type="button" role="tab" aria-selected={view === "ontology"} className={view === "ontology" ? "on" : undefined} onClick={() => setView("ontology")}>统一本体</button>
           {data.options.products.map((p) => (
             <button key={p.code} type="button" role="tab" title={p.name} aria-selected={view === "product" && product === p.code}
@@ -227,7 +226,7 @@ export default function KbPanorama() {
         </div>
         <form onSubmit={find} className="row g4">
           <input className="inp" type="search" aria-label="反查" placeholder="找控制项、条目编号或标准条款（如 8.1.4.1）" value={q} onChange={(e) => setQ(e.target.value)} />
-          <button type="submit" className="btn">反查</button>
+          <button type="submit" className="u-btn">反查</button>
         </form>
         <select className="inp" aria-label="行业" value={industry} onChange={(e) => setIndustry(e.target.value)}>
           <option value="">行业 全部</option>{data.options.industries.map((x) => <option key={x}>{x}</option>)}
@@ -242,7 +241,7 @@ export default function KbPanorama() {
           <div className="cap">反查“{q}”：{hits.length} 处</div>
           <ul className="lst">
             {hits.map((h) => (
-              <li key={`${h.kind}-${h.control}`}><button type="button" className="btn" onClick={() => go({ domain: h.domain, control: h.control })}>{h.control} {h.name}</button> <span className="sub">{h.label}</span></li>
+              <li key={`${h.kind}-${h.control}`}><button type="button" className="u-btn" onClick={() => go({ domain: h.domain, control: h.control })}>{h.control} {h.name}</button> <span className="sub">{h.label}</span></li>
             ))}
           </ul>
         </section>
@@ -258,14 +257,14 @@ export default function KbPanorama() {
 
       {level > 0 && (
         <nav className="row sub" aria-label="下钻路径">
-          <button type="button" className="btn" onClick={() => go({})}>知识全景</button>
-          {dkey && <> › <button type="button" className="btn" onClick={() => go({ domain: dkey })}>{domain?.name || dkey}</button></>}
+          <button type="button" className="u-btn" onClick={() => go({})}>知识全景</button>
+          {dkey && <> › <button type="button" className="u-btn" onClick={() => go({ domain: dkey })}>{domain?.name || dkey}</button></>}
           {cid && <> › <span className="mono">{cid}</span></>}
           <span>（{STEP[level]}）</span>
         </nav>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 300px", gap: 12 }}>
+      <div className="grid-side g12">
         <div className="col g12">
           {level === 0 && <Matrix data={data} onDomain={(k) => go({ domain: k })} />}
           {level === 1 && domain && <DomainView d={domain} onControl={(c) => go({ domain: dkey, control: c })} />}

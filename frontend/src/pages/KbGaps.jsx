@@ -144,8 +144,8 @@ function GapAct({ r, onDone }) {
     body = admin ? (
       <div className="row g6 wrap">
         <span className="sub">来源 <span className="mono">{r.key}</span>：确认后进入采集；不采纳即关闭这条缺口。</span>
-        <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "approve"))}>确认来源</button>
-        <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "reject"))}>不采纳</button>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "approve"))}>确认来源</button>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.kbConfirmDecide([r.id], "reject"))}>不采纳</button>
       </div>
     ) : <span className="sub">等知识管理员确认来源。</span>;
   } else if (r.fix === "手动下载") {
@@ -154,14 +154,14 @@ function GapAct({ r, onDone }) {
         <input type="file" aria-label={`原件 ${r.id}`} accept=".pdf,.docx,.doc,.html,.htm,.txt" onChange={(e) => setFile(e.target.files?.[0] || null)} />
         <input className="inp sm" aria-label={`标题 ${r.id}`} maxLength={200} placeholder="标题（公开法规标准名）" value={title} onChange={(e) => setTitle(e.target.value)} />
         <input className="inp sm" aria-label={`下载网址 ${r.id}`} maxLength={500} placeholder="下载网址（编号类缺口必填）" value={url} onChange={(e) => setUrl(e.target.value)} />
-        <button type="button" className="btn sm" disabled={busy || !file} onClick={() => run(() => api.kbManualUpload(r.id, file, title.trim(), url.trim()))}>上传原件</button>
+        <button type="button" className="u-btn sm" disabled={busy || !file} onClick={() => run(() => api.kbManualUpload(r.id, file, title.trim(), url.trim()))}>上传原件</button>
       </div>
     ) : <span className="sub">等知识专家或知识管理员上传原件。</span>;
   } else if (r.who === user?.username) {
     body = (
       <div className="row g6 wrap">
-        <Link className="btn sm" to={`/kb/intake?gap=${r.id}`}>在投料箱回答</Link>
-        <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.kbGapPass(r.id))}>我不熟，转给下一位</button>
+        <Link className="u-btn sm" to={`/kb/intake?gap=${r.id}`}>在投料箱回答</Link>
+        <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.kbGapPass(r.id))}>我不熟，转给下一位</button>
       </div>
     );
   } else {
@@ -187,12 +187,12 @@ function GapRows({ rows, onDone }) {
               <tr>
                 <td><b>{r.cell ? r.cell.replace(":", " × ") : "—"}</b></td>
                 <td>{r.what.length ? r.what.join("、") : r.key}{r.layer && <span className="sub"> · {r.layer}</span>}</td>
-                <td><span className="chip c-a">{r.fix}</span></td>
+                <td><span className="u-chip c-a">{r.fix}</span></td>
                 <td>{r.who}</td>
                 <td style={r.waited_days >= 7 ? { color: "var(--crim)" } : undefined}>{r.waited_days} 天{r.waited_days >= 7 ? " 逾期" : ""}</td>
                 <td className="sub">{r.demand ? `${r.demand} 个项目要用` : "—"}{r.need_by ? ` · ${r.need_by.slice(5)} 前` : ""}</td>
                 <td>{unlockText(r)}</td>
-                <td><button type="button" className="btn sm" aria-expanded={open === r.id}
+                <td><button type="button" className="u-btn sm" aria-expanded={open === r.id}
                   onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "收起" : "去处理"}</button></td>
               </tr>
               {open === r.id && <GapAct r={r} onDone={() => { setOpen(null); onDone(); }} />}
@@ -218,8 +218,8 @@ function OntoCard({ c, expert, onDone }) {
         <div className="row g8 mt6 wrap">
           <input className="sm" aria-label="检查点目标" placeholder="检查点目标（认可时必填，至少 4 个字）" value={objective}
             onChange={(e) => setObjective(e.target.value)} className="w-l" />
-          <button type="button" className="btn sm" onClick={() => decide("accept")}>认可</button>
-          <button type="button" className="btn sm" onClick={() => decide("dismiss")}>不采纳</button>
+          <button type="button" className="u-btn sm" onClick={() => decide("accept")}>认可</button>
+          <button type="button" className="u-btn sm" onClick={() => decide("dismiss")}>不采纳</button>
         </div>
       ) : <div className="sub">等知识专家认可</div>}
       {err && <div role="alert" className="err">{err}</div>}
@@ -275,8 +275,8 @@ function ArchiveView({ admin }) {
       ) : <EmptyState title="没有归档候选">长期未被引用的条目会列到这里。</EmptyState>}
       {admin && d.items.length > 0 && (
         <div className="row g6 mt6">
-          <button type="button" className="btn sm" onClick={() => setPick(new Set(d.items.map((x) => x.doc_id)))}>全选</button>
-          <button type="button" className="btnp sm" disabled={busy || !pick.size} onClick={confirm}>确认归档所选（{pick.size}）</button>
+          <button type="button" className="u-btn sm" onClick={() => setPick(new Set(d.items.map((x) => x.doc_id)))}>全选</button>
+          <button type="button" className="u-btn pri sm" disabled={busy || !pick.size} onClick={confirm}>确认归档所选（{pick.size}）</button>
         </div>
       )}
       {!admin && <div className="sub mt6">归档由知识管理员按批确认。</div>}
@@ -307,8 +307,8 @@ function OntoChecks({ rows, admin, me, onDone }) {
                 {!admin ? <span className="sub">等知识管理员核对</span>
                   : x.author === me ? <span className="sub">作者不能自审，请另一位知识管理员核对</span> : (
                     <div className="row g6">
-                      <button type="button" className="btn sm" onClick={() => go(x, true)}>核对通过</button>
-                      <button type="button" className="btn sm" onClick={() => go(x, false)}>退回</button>
+                      <button type="button" className="u-btn sm" onClick={() => go(x, true)}>核对通过</button>
+                      <button type="button" className="u-btn sm" onClick={() => go(x, false)}>退回</button>
                     </div>
                   )}
               </td>
@@ -413,16 +413,16 @@ export default function KbGaps() {
               <span className="sub">类别</span>
               {GAP_KINDS.filter((k) => !k.knowledge || knowledge).map((k) => (
                 <button key={k.id || "human"} type="button" role="tab" aria-selected={kind === k.id}
-                  className={`chip ${kind === k.id ? "c-c" : ""}`} onClick={() => update("kind", k.id)}>{k.label}</button>
+                  className={`u-btn sm${kind === k.id ? " on" : ""}`} onClick={() => update("kind", k.id)}>{k.label}</button>
               ))}
               {expert && !isKnowledgeAdmin(user) && (
                 <>
                   <span className="sub ml10">范围</span>
-                  <button type="button" className={`chip ${mine ? "c-c" : ""}`} aria-pressed={mine} onClick={() => update("scope", "")}>与我相关</button>
-                  <button type="button" className={`chip ${!mine ? "c-c" : ""}`} aria-pressed={!mine} onClick={() => update("scope", "all")}>全部</button>
+                  <button type="button" className={`u-btn sm${mine ? " on" : ""}`} aria-pressed={mine} onClick={() => update("scope", "")}>与我相关</button>
+                  <button type="button" className={`u-btn sm${!mine ? " on" : ""}`} aria-pressed={!mine} onClick={() => update("scope", "all")}>全部</button>
                 </>
               )}
-              {cell && <><span className="chip c-a">只看 {cell.replace(":", " × ")}</span><button type="button" className="btn sm" onClick={() => update("cell", "")}>清除</button></>}
+              {cell && <><span className="u-chip c-a">只看 {cell.replace(":", " × ")}</span><button type="button" className="u-btn sm" onClick={() => update("cell", "")}>清除</button></>}
             </div>
             {kind === "archive" ? (
               knowledge ? <ArchiveView admin={isKnowledgeAdmin(user)} /> : <div className="sub">归档候选由知识管理员、知识专家处理。</div>

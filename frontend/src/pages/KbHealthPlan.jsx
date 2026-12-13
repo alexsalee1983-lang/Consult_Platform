@@ -22,7 +22,7 @@ function Adjust({ item, onDone }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>调优先级</button>;
+  if (!open) return <button type="button" className="u-btn" onClick={() => setOpen(true)}>调优先级</button>;
   const ok = Number(rank) >= 1 && reason.trim().length >= 2;
   async function save() {
     setBusy(true);
@@ -42,8 +42,8 @@ function Adjust({ item, onDone }) {
       <input className="inp" type="number" min={1} value={rank} onChange={(e) => setRank(e.target.value)} aria-label="排到第几位" />
       <input className="inp" maxLength={500} placeholder="理由（必填）" value={reason} onChange={(e) => setReason(e.target.value)}
         aria-label="调整理由" />
-      <button type="button" className="btnp" disabled={busy || !ok} onClick={save}>确定</button>
-      <button type="button" className="btn" onClick={() => setOpen(false)}>取消</button>
+      <button type="button" className="u-btn pri" disabled={busy || !ok} onClick={save}>确定</button>
+      <button type="button" className="u-btn" onClick={() => setOpen(false)}>取消</button>
       {error && <span className="err" role="alert">{error}</span>}
     </div>
   );
@@ -100,7 +100,7 @@ export function MonthPlan() {
                   const [label, tone] = GAP_STATUS[it.status] || [it.status, "muted"];
                   return (
                     <tr key={it.gap_id}>
-                      <td className="mono">{it.key || it.gap_id}{it.pinned && <span className="chip c-c">已置顶</span>}</td>
+                      <td className="mono">{it.key || it.gap_id}{it.pinned && <span className="u-chip c-c">已置顶</span>}</td>
                       <td>{it.tier}</td>
                       <td>{it.layer || "—"}</td>
                       <td>{it.week ? `第 ${it.week} 周` : "—"}</td>

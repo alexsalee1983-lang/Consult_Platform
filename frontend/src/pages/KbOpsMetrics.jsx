@@ -110,7 +110,7 @@ export default function KbOpsMetrics() {
         {total === 0 ? <EmptyState title="暂无已发布条目">条目发布后按来源在这里统计。</EmptyState> : Object.entries(s.by_source).map(([k, n]) => (
           <div key={k} className="mt6">
             <div className="sb"><span>{SOURCE_LABEL[k] || k}</span><span className="mono">{n}</span></div>
-            <div className="hbar"><i style={{ width: `${(n / total) * 100}%`, background: "var(--cyan)" }} /></div>
+            <div className="hbar"><i className="bg-c" style={{ "--w": (n / total) * 100 }} /></div>
           </div>
         ))}
         <div className="sub mt6">退役 {s.retired} 条</div>

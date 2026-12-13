@@ -28,7 +28,7 @@ export default function KbHealth() {
   return (
     <>
       <PageHeader cap="知识中心 · 所有人只读" title="健康总览" />
-      {tabs.length > 1 && <div className="tabs" role="tablist" aria-label="健康总览分页">
+      {tabs.length > 1 && <div className="u-tabs" role="tablist" aria-label="健康总览分页">
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : undefined}
             onClick={() => setParams(t.id === "ready" ? {} : { tab: t.id })}>{t.label}</button>
