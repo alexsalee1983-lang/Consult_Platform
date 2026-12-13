@@ -51,8 +51,7 @@ export default function Portfolio({ embedded = false }) {
           <div className="sub">不签合同就投入人力是商务风险，须由部门负责人确认；授权签署前项目不收客户资料。</div>
           <ul className="lst">
             {early.map((x) => (
-              <li key={x.code} className="sb" data-focus={focus === x.code || undefined}
-                style={focus === x.code ? { outline: "2px solid var(--amber)", outlineOffset: 2 } : undefined}>
+              <li key={x.code} className="sb" data-focus={focus === x.code || undefined}>
                 <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · 第 {x.days} 天
                   {x.overdue && <span className="u-chip c-r ml6">已满 {x.escalate_days} 天未签合同</span>}</span>
                 {x.approved ? <span className="u-chip c-g">已确认</span>
@@ -79,7 +78,7 @@ export default function Portfolio({ embedded = false }) {
                 const r = RETENTION[p.retention_state] || RETENTION.active;
                 const d = p.deletion_status && DELETION_STATUS[p.deletion_status];
                 return (
-                  <tr key={p.code} aria-disabled={!p.is_member || undefined} style={p.is_member ? undefined : { opacity: 0.5 }}>
+                  <tr key={p.code} aria-disabled={!p.is_member || undefined} className={p.is_member ? undefined : "op5"}>
                     <td className="mono">{p.code}{p.industry && <span className="sub"> · {p.industry}</span>}</td>
                     <td>{p.product_name}</td>
                     <td><span className={`u-chip ${t.cls}`}>{t.label}</span></td>
@@ -123,8 +122,7 @@ export function KbTradeoffs({ focus = "" }) {
       {err && <div className="err" role="alert">{err}</div>}
       <ul className="lst">
         {rows.map((x) => (
-          <li key={x.code} className="col g4" data-focus={focus === x.code || undefined}
-            style={focus === x.code ? { outline: "2px solid var(--amber)", outlineOffset: 2 } : undefined}>
+          <li key={x.code} className="col g4" data-focus={focus === x.code || undefined}>
             <div className="sb">
               <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · {x.blocked} 章不能写 ·
                 {x.expected_by ? ` 预计 ${x.expected_by} 补齐` : " 补齐日期未排"}
@@ -178,7 +176,7 @@ function PortfolioCard({ p }) {
           <div className="sub">进度</div>
           <div className="row">
             <span className="bar f1" role="meter" aria-label="进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.progress || 0}>
-              <i style={{ width: `${p.progress || 0}%` }} /></span>
+              <i className="wv bg-c" style={{ "--w": p.progress || 0 }} /></span>
             <b className="mono">{p.progress || 0}%</b>
           </div>
           <div className="sub">下一关口</div><div>{p.next_gate || "—"}</div>
