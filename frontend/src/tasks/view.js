@@ -87,3 +87,60 @@ export const TRADE_GO = { add: "去组合看板借调专家", delay: "去组合�
 export function tradeFollowup(choice) {
   return choice === "drop" ? "/projects" : "/portfolio";
 }
+
+// 六期 A180（55-v3 首页 C 页签）：首页一行问候 + 今天 / 本周 / 可以等计数 + 本周完成环 + 右侧窄栏（下次会议、按项目的待我确认）
+export function greeting(hour) {
+  return hour < 5 ? "夜深了" : hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
+}
+const WD = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+export const dayLabel = (d) => `${d.getMonth() + 1} 月 ${d.getDate()} 日 ${WD[d.getDay()]}`;
+const pad = (n) => String(n).padStart(2, "0");
+export const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// 本周一的日期作周键
+export function weekKey(d) {
+  const m = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  return isoDay(m);
+}
+
+export function layerCount(tasks) {
+  const out = { today: 0, week: 0, wait: 0 };
+  for (const t of filterTasks(tasks)) out[t.layer || "week"] = (out[t.layer || "week"] || 0) + 1;
+  return out;
+}
+
+// 本周完成环：现有接口不给“本人本周已办完”计数（不加后端），前端按周记下本周在本页出现过的卡键，
+// 现已不在清单里的算办完。只存卡键（类别:引用号），不存标题正文；换周清零。
+export function weekTally(prev, tasks, key) {
+  const now = filterTasks(tasks).map((t) => `${t.kind}:${t.ref_id}`);
+  const seen = prev?.week === key ? [...prev.seen] : [];
+  for (const k of now) if (!seen.includes(k)) seen.push(k);
+  const kept = seen.slice(-500);
+  const open = new Set(now);
+  return { week: key, seen: kept, done: kept.filter((k) => !open.has(k)).length, total: kept.length };
+}
+const TALLY = "cp.weekTally";
+export function loadTally(store = globalThis.localStorage) {
+  try { return JSON.parse(store?.getItem(TALLY) || "null"); } catch { return null; }
+}
+export function saveTally(t, store = globalThis.localStorage) {
+  try { store?.setItem(TALLY, JSON.stringify({ week: t.week, seen: t.seen })); } catch { /* 存不了就只显示本次 */ }
+}
+
+// 按项目的待我确认：签署与确认类、带项目代号的卡，按项目归并；标题去重，最多列 3 个
+export function confirmByProject(tasks) {
+  const by = new Map();
+  for (const t of filterTasks(tasks, "project", "sign")) {
+    if (!t.project_code) continue;
+    const g = by.get(t.project_code) || { code: t.project_code, n: 0, titles: [] };
+    g.n += 1;
+    if (!g.titles.includes(t.title) && g.titles.length < 3) g.titles.push(t.title);
+    by.set(t.project_code, g);
+  }
+  return [...by.values()].sort((a, b) => b.n - a.n || a.code.localeCompare(b.code));
+}
+
+// 下次会议：今天及以后的会，按日期；今天的标“临近”
+export function nextMeetings(items, today) {
+  return (items || []).filter((m) => m.date >= today).sort((a, b) => a.date.localeCompare(b.date))
+    .map((m) => ({ ...m, soon: m.date === today }));
+}
