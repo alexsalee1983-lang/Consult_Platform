@@ -140,7 +140,7 @@ export function DeliveryManagePage({ code }) {
             <>
               <AdjustPlan code={code} edit={can(p, "manage")} onSaved={() => setPlanKey((n) => n + 1)} />
               <Tabs label="计划与人日页签" items={PLAN_TABS} on={pn} to={(k) => `${base(code)}/plan?pn=${k}`} />
-              {pn === "gantt" && <PmLine key={planKey} code={code} part="plan" />}
+              {pn === "gantt" && <><PmLine key={planKey} code={code} part="plan" /><ClientMeetings key={`m${planKey}`} code={code} /></>}
               {pn === "cust" && <ClientSide code={code} />}
             </>
           )}
@@ -339,7 +339,7 @@ export function DeliverySettingsPage({ code }) {
               <FieldMatrix code={p.code} />
             </>
           )}
-          {tab === "custom" && <><TierBar p={p} /><ClientMeetings code={p.code} /><CustomDiff p={p} /></>}
+          {tab === "custom" && <><TierBar p={p} /><div className="sub"><RelLink to={`${base(p.code)}/plan`}>客户会议表已移至计划页</RelLink></div><CustomDiff p={p} /></>}
           {tab === "fmt" && <><OutFormat p={p} /><ClientTemplate code={p.code} /></>}
         </>
       )}

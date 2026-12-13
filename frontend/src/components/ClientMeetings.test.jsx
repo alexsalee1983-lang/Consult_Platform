@@ -1,4 +1,4 @@
-// #1363：交付设置“客户会议”表与团队转交（54-v4 f-settings / f-handover）。接口打桩，只用虚拟客户 BANK-A。
+// #1363：客户会议表（issue 1376 移到计划页，54-v4 P6.plan）与团队转交（54-v4 f-handover）。接口打桩，只用虚拟客户 BANK-A。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
