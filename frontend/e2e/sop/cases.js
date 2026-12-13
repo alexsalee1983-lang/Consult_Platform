@@ -35,14 +35,16 @@ export const CASES = {
       },
     },
     {
-      id: "G3", title: "项目卡进驾驶舱有工序树和当前关口；非成员显示不存在", anchors: ["/projects", "/project/:code"],
+      id: "G3", title: "项目卡进驾驶舱有工序树和当前节点；非成员显示不存在", anchors: ["/projects", "/project/:code"],
       async run({ page, expect, project, open, as, note }) {
         await open("/projects");
         await page.locator(`a.pjn[href="/project/${project}"]`).click();
         await expect(page.getByRole("heading", { level: 1 })).toContainText("驾驶舱");
         // 54-v4 驾驶舱（issue 1223）：工序灯在左栏工序树（nav 项目导航），关口在状态行；旧“工序条/下一个关口”区块已下线（#910 走测 G3）
         await expect(page.getByRole("navigation", { name: "项目导航" })).toBeVisible();
-        await expect(page.getByLabel("状态", { exact: true })).toContainText("关口");
+        // 首页（Overview）无“状态”行（状态行在分段驾驶舱页 CockpitDesk），按首页实有区块断言：② 当前节点、① 进度
+        await expect(page.getByRole("region", { name: "当前节点" })).toBeVisible();
+        await expect(page.getByRole("region", { name: "进度" })).toBeVisible();
         const other = await as("OUTSIDER");
         if (!other) return note("未配置 TEST_ACCOUNT_OUTSIDER_*，非成员一半未验");
         const r = await other.request.get(`/api/projects/${encodeURIComponent(project)}`);
