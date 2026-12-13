@@ -88,6 +88,17 @@ td{padding:6px 8px;border-bottom:1px solid var(--ln);vertical-align:top}
 .tag{font-size:11px;color:var(--tx3);border:1px solid var(--ln2);border-radius:3px;padding:0 4px}
 body:not(.spec-on) .spec{display:none}
 body:not(.spec-on) #rail .ty{display:none}
+.rebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--amber);border-radius:8px;padding:7px 12px;margin-bottom:12px;font-size:12.5px}
+.ftab{display:flex;gap:4px;flex-wrap:wrap}
+.ftab a{padding:3px 10px;border:1px solid var(--ln2);border-radius:6px;font-size:12.5px;color:var(--tx2);cursor:pointer}
+.ftab a.on{border-color:var(--cyan);color:var(--tx);background:var(--s3)}
+.ftab a .k{font-size:10.5px;color:var(--tx3);margin-left:4px}
+.thumbs div{display:flex;gap:6px;align-items:center}
+.thumbs i{display:inline-block;width:34px;height:19px;border:1px solid var(--ln2);border-radius:2px;background:var(--s2);font-style:normal;font-size:9px;color:var(--tx3);text-align:center;line-height:17px}
+.slide{aspect-ratio:16/9;max-width:560px;border:1px solid var(--ln2);border-radius:6px;background:var(--obs);padding:18px 22px;font-size:13px}
+.slide .st{font-size:16px;font-weight:700;margin-bottom:10px}
+.notes{max-width:560px;margin-top:8px;border-top:1px dashed var(--ln2);padding-top:6px;font-size:12px;color:var(--tx2)}
+.steps div[data-mph]{cursor:pointer}
 .diff td:first-child{white-space:nowrap;color:var(--tx2)}
 </style>
 </head>
@@ -109,7 +120,8 @@ function ul(a){return '<ul>'+a.map(function(x){return '<li>'+x+'</li>';}).join("
 function esc(s){return String(s);}
 
 var TIER="std", ST="work", CUR="ov-io";
-var STATES=[["todo","未就绪"],["work","作业中"],["done","已完成"],["re","重开 / 更正"]];
+var STATES=[["todo","未就绪"],["work","作业中"],["done","已完成"]];
+var REOPEN=false, MPH={}, FI={};
 var TIERS=[["lite","轻量档"],["std","标准档"],["deep","深度档"]];
 
 /* ===== 八种页面类型 ===== */
@@ -117,17 +129,17 @@ var TYPES={
  check:{n:"核对卡",wb:"不用",d:"Agent 先抽取或汇总，人只看例外（低置信、冲突、不一致）；全部条目可展开但默认折叠。"},
  concl:{n:"结论页",wb:"不用",d:"全自动，只有两个真实状态：未就绪 / 已出结论（首次、作业中、已完成是同一页，重开不存在）；前置变了自动重跑；唯一的人工例外进“我的任务”。"},
  form:{n:"表单",wb:"不用",d:"直接改、即时生效、留修改记录；不分版本，不需要重开。"},
- doc:{n:"文稿工作台",wb:"完整工作台",d:"目录 · 正文 · 右栏（审阅 / 依据 / 版本）；在线留痕、导入离线修改与客户批注、导出自动登记；有版本与定稿。"},
- meet:{n:"会议页",wb:"纪要用工作台",d:"按时间切主视图：会前（准备清单）→ 会上（会议模式投屏）→ 会后（纪要 · 回收 · 意见）；不是四个平级页签。"},
- field:{n:"现场采集",wb:"不用（记录表）",d:"场次列表 + 逐题 / 逐项记录表，可离线；记录是原件，受访人确认后只读；不是文稿，不进工作台。"},
+ doc:{n:"文稿工作台",wb:"完整工作台（可多文件）",d:"一个节点常是一包文件：顶部文件页签切换；文稿按章节、幻灯按页（缩略图 · 画布 · 演讲备注）、清单按行编辑；右栏审阅 / 依据 / 版本；在线留痕、导入离线修改与客户批注、导出自动登记；有版本与定稿。"},
+ meet:{n:"会议页",wb:"纪要用工作台（会上材料在材料页工作台）",d:"按时间切主视图：会前（准备清单）→ 会上（会议模式投屏）→ 会后（纪要 · 回收 · 意见）；不是四个平级页签。"},
+ field:{n:"现场采集",wb:"记录表；驻场日报用工作台",d:"场次列表 + 逐题 / 逐项记录表，可离线；记录是原件，受访人确认后只读；不是文稿，不进工作台。"},
  ledger:{n:"台账",wb:"不用",d:"回流基线清单：谁给、哪天、到没到；催办、导入、拦截；一直可追加，没有“定稿”。"},
- steps:{n:"步骤",wb:"两份文件用工作台",d:"顺序推进的几步；验收单、数据处置确认书是外发文件，嵌小工作台。"}
+ steps:{n:"步骤",wb:"验收单、处置确认书用工作台",d:"顺序推进的几步；验收单、数据处置确认书是外发文件，嵌小工作台。"}
 };
 /* 重开方式 */
 var REM={
  append:{n:"一直可改",c:"c-g",d:"没有“重新打开”按钮；随时追加或修改，留修改记录。"},
- item:{n:"单条更正",c:"c-c",d:"只改那一条；原件 / 原记录并列保留；客户已确认的须客户再确认；下游受影响处标“需更新”。"},
- ver:{n:"版本重开",c:"c-w",d:"起新版本草稿；只解锁受影响的章节 / 条目，其余只读，动了须写原因；定稿时与上一版对比；涉及范围先进变更登记册。"},
+ item:{n:"单条更正",c:"c-c",d:"点“更正一条”回到作业中页，只解锁那一条；原件 / 原记录并列保留；客户已确认的须客户再确认；下游受影响处标“需更新”。"},
+ ver:{n:"版本重开",c:"c-w",d:"点“重新打开”直接回到作业中页，起新版本草稿；只解锁受影响的章节 / 条目，其余加锁只读；定稿时与上一版对比；涉及范围先进变更登记册。"},
  none:{n:"不可重开",c:"c-r",d:"已发生的事实（会已开、处置已执行、外发已登记）不能重开；需要时走更正说明或新起一项。"}
 };
 
@@ -204,7 +216,7 @@ pg("n2-prep",{name:"访谈准备",type:"doc",owner:"林舟 · 12-14",
  outline:[["问卷对齐（9 处待确认）","y"],["S-07 科技部","ok"],["S-09 风险部","ok"],["S-10 开发中心","y"],["… 共 19 场",""],["观察清单","ok"],["日程","b"]],oi:3,
  body:'<b>S-10 开发中心 · 访谈提纲</b> '+ch("覆盖检查未过","c-w")+'<ol class="sm" style="margin-top:8px"><li>测试环境数据从哪里来？</li><li class="hl">测试数据是否脱敏？（与第 5 题重复）</li><li>生产取数审批流程？ <span class="ref">[本场先确认 · 问卷 Q5-3 与运营部矛盾]</span></li></ol>',
  done:{what:"访谈准备完成，离线包已导出",kv:[["19","场提纲"],["9","本场先确认"],["2","观察场次"]],down:["现场（访谈 · 观察）"]},
- re:{mode:"ver",trigger:"补场次或改提纲（BG-03 分行补 1 场）",can:["尚未进行场次的提纲","日程里未开始的场次","观察清单未执行项"],ro:["已进行场次的提纲（记录已按它采集）","已发客户的日程版本"]},
+ re:{mode:"ver",trigger:"补场次或改提纲（BG-03 分行补 1 场）",can:["尚未进行场次的提纲","日程里未开始的场次","观察清单未执行项"],lock:["问卷对齐","S-07","S-09"],ro:["已进行场次的提纲（记录已按它采集）","已发客户的日程版本"]},
  tier:[["轻量档","5 场；问卷按域粗颗粒（约 40 题）；无观察清单"],["标准档","19 场；160 题"],["深度档","26 场；另出“抽样清单”交给技术抽样验证"]]
 });
 pg("n2-run",{name:"现场（访谈 · 观察）",type:"field",owner:"12-15～12-24 驻场",
@@ -260,7 +272,7 @@ pg("n3-report",{name:"差距分析报告",type:"doc",owner:"许晴 / 周宁编�
  outline:[["1 概述","ok"],["… 6 共享","ok"],["7 出境","y"],["8 个人信息","b"],["9 技术措施","b"]],oi:2,
  body:'<b>7.2 出境评估</b><p class="sm">该行尚未提供出境自评估报告 <span class="ref">[F-44 缺证]</span>，<span class="hl">建议在方案阶段补做或列入下期专项</span>。本节为差距分析与整改建议，不构成测评或认证结论。</p>',
  done:{what:"差距分析报告 客户确认版 v1（01-16）",kv:[["118","判定项"],["9","专家审阅"],["5","管理层前 5 项"]],down:["中期汇报材料","方案与制度（取舍的输入）"]},
- re:{mode:"ver",trigger:"中期会异议：第 6 章措辞；或上游事实改动",can:["第 6 章（异议涉及）","被“需更新”标记的段落"],ro:["其他章节","客户确认版 v1（外发登记）"]},
+ re:{mode:"ver",trigger:"中期会异议：第 6 章措辞；或上游事实改动",can:["第 6 章（异议涉及）","被“需更新”标记的段落"],lock:["1 概述","8 ","9 "],ro:["其他章节","客户确认版 v1（外发登记）"]},
  tier:[["轻量档","5 章精简版；无专家审阅，签署人抽检"],["深度档","多“抽样发现”附录"]]
 });
 pg("n3-slides",{name:"中期汇报材料",type:"doc",owner:"许晴",
@@ -312,7 +324,7 @@ pg("n4-plan",{name:"方案与制度",type:"doc",owner:"林舟 · 周宁 · 许�
  outline:[["① 取舍 4 项","y"],["② 目标方案 · 9 域","b"],["③ 路线图","g"],["④ 制度包 8 份","g"]],oi:1,
  body:'<b>② 目标方案 · 4 分类分级</b><p class="sm">建立三级以上数据的访问控制联动 <span class="ref">[取舍 1 = B]</span>，2027 Q2 前完成核心系统 <span class="ref">[F-12]</span>。</p><div class="xs t3">页内四个对象各有自己的页面类型：取舍用决策卡（单选 + 自定义 + 客户定制，选中即生效），路线图用甘特视图，制度包每份一个文件。</div>',
  done:{what:"方案与制度定稿（目标方案 v1 · 路线图 v1 · 制度包 8 份）",kv:[["4","关键取舍"],["9","域"],["36","路线图任务"],["8","份制度"]],down:["方案评审材料","结项汇报材料"]},
- re:{mode:"ver",trigger:"方案评审会改选方向 B，或 BG-02 新增第 9 份制度",can:["受改选影响的域与路线图任务","新增的制度文件"],ro:["未受影响的域","已收到客户批注的制度原批注"]},
+ re:{mode:"ver",trigger:"方案评审会改选方向 B，或 BG-02 新增第 9 份制度",can:["受改选影响的域与路线图任务","新增的制度文件"],lock:["① 取舍"],ro:["未受影响的域","已收到客户批注的制度原批注"]},
  tier:[["轻量档","无此节点：结项汇报附“整改建议清单”代替方案"],["深度档","路线图 24 个月；制度包上限 12 份"]]
 });
 pg("n4-slides",{name:"方案评审材料",type:"doc",owner:"许晴",
@@ -378,6 +390,21 @@ pg("n5-close",{name:"收尾",type:"steps",owner:"林舟",
  tier:[["轻量档","复盘只一两句；无沉淀推荐"],["深度档","处置清单多“抽样记录”一类"]]
 });
 
+/* ===== 工作台文件包：要评审、编辑、外发的文件都在工作台 ===== */
+/* [文件名, 种类 ppt/doc/sheet, 说明, 内容] ；doc 种类内容为 null 时用页面自身的目录与正文 */
+function SL(list,cur,title,lines,note){return {slides:list,cur:cur,title:title,lines:lines,note:note};}
+var FILES={
+ "n1-mat":[["启动会幻灯","ppt","16 页 · 会上投屏",SL(["封面","项目目标与范围","方法与工序","日程与访谈安排","请您确认（会上项）","资料清单","授权与数据规则","团队与接口人","… 共 16 页"],3,"日程与访谈安排",["12-15～12-24 驻场，19 场访谈 + 2 场观察","<span class=\"hl\">分行是否纳入访谈：合同未写明，建议会上定</span>","受访人名单待客户提供（会上确认）"],"讲到这页先问分行，客户若要加场，按 BG-03 记为变更，不当场承诺。")],
+  ["请您确认清单","sheet","36 项 · 打标会上 / 会后",null],
+  ["资料清单","sheet","22 项 · 成为回流基线",tb([["R-07 数据安全管理制度","风险部","12-20"],["R-15 第三方共享协议清单","风险部","01-05"],["R-21 网络区域划分（<span class=\"hl\">提醒去除 IP 规划</span>）","科技部","12-24"]],["资料","提供人","截止"])],
+  ["授权书与确认单","doc","关口① 签署件 · 外发",'<b>授权书</b><p class="sm">兹授权项目组于 12-15～12-24 在我行开展数据安全差距分析访谈与观察……</p><b>确认单</b><p class="sm">范围、交付件清单、数据档位（<span class="hl">标准档</span>）、资料提供方式。</p>']],
+ "n2-prep":[["访谈提纲","doc","19 场 · 每场一份",null],["问卷对齐","sheet","9 处待确认",tb([["Q5-3 生产取数审批","科技部：有审批 / 运营部：无","放进 S-10 本场先确认"]],["题","矛盾","处理"])],["观察清单","sheet","2 场",tb([["机房出入登记","12-17"],["测试环境取数操作","12-18"]],["观察项","日期"])],["访谈日程","sheet","外发客户 · 导出登记",tb([["S-07","科技部","12-15 09:30"],["S-10","开发中心","12-16 14:00"]],["场次","部门","时间"])]],
+ "n3-slides":[["管理层版幻灯","ppt","12 页 · 上会",SL(["封面","总体情况","前 5 项风险","热力图","下一步","… 共 12 页"],2,"前 5 项风险",["1 个人信息出境未评估","2 测试环境使用生产数据未脱敏","3 第三方共享无清单","4 分类分级未落地","5 <span class=\"hl\">牵头部门未明确（排序待核）</span>"],"第 5 项客户敏感，讲法用“符合性初判”，不下结论。")],["部门版幻灯","ppt","28 页 · 会后发部门",SL(["封面","… 共 28 页"],0,"封面",["BANK-A 数据安全差距分析 · 中期汇报（部门版）"],"")],["请您确认清单","sheet","会上项 6 · 会后项 3",tb([["数据安全牵头部门","会上定"],["出境自评估补交时间","会后定"]],["确认项","打标"])]],
+ "n4-plan":[["目标方案","doc","9 域",null],["取舍决策卡","sheet","4 项 · 不用工作台正文",tb([["分级与访问控制联动","A / B / C","建议 B"]],["方向","选项","建议"])],["实施路线图","sheet","18 月 · 甘特",tb([["一期 0～6 月","分类分级 · 牵头部门"],["二期 7～12 月","访问控制联动"]],["阶段","内容"])],["制度包","doc","8 份（BG-02 后 9 份）",'<b>制度包</b><p class="sm">每份制度一个文件；客户批注导入后逐条合并。</p>']],
+ "n4-slides":[["方案评审幻灯","ppt","18 页 · 上会",SL(["封面","目标方案总览","取舍 1～3（请您定）","路线图","制度包","… 共 18 页"],2,"取舍：请您定",["1 分级与访问控制联动：A 全量 / B 三级以上 / C 自定义","2 牵头部门：风险部 / 科技部","3 <span class=\"hl\">出境评估本期补做（涉及变更，会上只记倾向）</span>"],"第 3 项会上不承诺，客户倾向记为变更。")],["取舍决策页","sheet","待客户定 3 项",null]],
+ "n5-slides":[["结项汇报幻灯","ppt","14 页 · 上会",SL(["封面","项目回顾","交付件清单","后续建议","… 共 14 页"],3,"后续建议",["整改第一季度重点：<span class=\"hl\">分类分级落地 + 出境评估</span>","第二季度：访问控制联动"],"只讲整改建议，不说“通过”“合规”。")],["交付件清单","sheet","7 类 14 份 · 会上确认",tb([["差距分析报告","客户确认版 v2"],["制度包","9 份"]],["交付件","版本"])]],
+ "n5-close":[["验收单","doc","关口③ 签署件 · 外发",'<b>验收单</b><p class="sm">交付件 7 类 14 份已全部交付（清单附后），请客户确认验收。</p>'],["数据处置确认书","doc","外发 · 兑现告知书承诺",'<b>数据处置确认书</b><p class="sm">项目资料 30 份，处置方式：<span class="hl">删除 / 返还（待你定）</span>，执行日期……</p>']]
+};
 /* ===== 各档左栏 ===== */
 var NODES={
  std:[["立项","12-07",["p0-contract","p0-team","p0-kb"]],["启动会","12-10",["n1-mat","n1-meet"]],["现场访谈","12-15",["n2-prep","n2-run","n2-back"]],["中期汇报","01-14",["n3-facts","n3-report","n3-slides","n3-meet"]],["方案评审","02-04",["n4-plan","n4-slides","n4-meet"]],["结项汇报","02-24",["n5-slides","n5-meet","n5-close"]]],
@@ -385,7 +412,7 @@ var NODES={
  deep:[["立项","12-07",["p0-contract","p0-team","p0-kb"]],["启动会","12-10",["n1-mat","n1-meet"]],["现场访谈","12-15",["n2-prep","n2-run","n2-verify","n2-back"]],["月度例会","每月",["mm"]],["中期汇报","01-14",["n3-facts","n3-report","n3-slides","n3-meet"]],["方案评审","02-04",["n4-plan","n4-slides","n4-meet"]],["结项汇报","02-24",["n5-slides","n5-meet","n5-close"]]]
 };
 var SHORT={"p0-contract":"合同","p0-team":"团队","p0-kb":"预检","n1-mat":"材料","n1-meet":"会议","n2-prep":"准备","n2-run":"现场","n2-verify":"验证","n2-back":"回收","n3-facts":"事实","n3-report":"报告","n3-slides":"材料","n3-meet":"会议","mm":"例会","n4-plan":"方案与制度","n4-slides":"材料","n4-meet":"会议","n5-slides":"材料","n5-meet":"会议","n5-close":"收尾"};
-var OV=[["ov-io","① 输入输出总表"],["ov-types","② 页面类型与工作台"],["ov-states","③ 状态规则（首次 · 重开 · 取消查看过程）"],["ov-tier","④ 档位差异"],["ov-chg","⑤ 相对 54-v4 改了什么"]];
+var OV=[["ov-io","① 输入输出总表"],["ov-types","② 页面类型与工作台"],["ov-states","③ 状态规则（首次并入作业中 · 重开回作业中）"],["ov-tier","④ 档位差异"],["ov-chg","⑤ 相对 54-v4 改了什么"]];
 
 /* ===== 渲染：通用部分 ===== */
 var SPEC=false;
@@ -397,12 +424,12 @@ function left(o){var n=0;(o.cond||[]).forEach(function(x){if(!x[1])n++;});return
 function head(o){
  var r=REM[o.re.mode],stc,act="";
  if(o.type=="concl")stc=ST=="todo"?ch("未就绪","c-n"):ch("已出结论 · 自动","c-g");
- else stc={todo:ch("未就绪","c-n"),work:ch("作业中","c-c"),done:ch("已完成","c-g"),re:o.re.mode=="append"?ch("一直可改","c-g"):ch(r.n,r.c)}[ST];
+ else stc={todo:ch("未就绪","c-n"),work:REOPEN?ch(o.re.mode=="item"?"作业中 · 更正":"作业中 · 重开 v1.1","c-w"):ch("作业中","c-c"),done:ch("已完成","c-g")}[ST];
  if(o.type!="concl"){
-  if(ST=="work"&&o.type!="form"&&o.type!="ledger")act='<button class="btnp"'+(left(o)?' disabled title="还差 '+left(o)+' 项"':'')+'>'+({doc:"提交内部评审",check:"确认",meet:"会议闭环",field:"现场完成",steps:"项目关闭"})[o.type]+'</button>';
-  if(ST=="done")act=(o.type=="doc"||o.type=="meet"||o.type=="steps"?'<button class="btn">下载终版</button>':'')+({ver:'<button class="btn">重新打开</button>',item:'<button class="btn">更正一条</button>'}[o.re.mode]||"");
+  if(ST=="work"&&o.type!="form"&&o.type!="ledger")act=REOPEN?'<button class="btnp">'+(o.re.mode=="item"?"提交更正":"重新定稿 v1.1")+'</button>':'<button class="btnp"'+(left(o)?' disabled title="还差 '+left(o)+' 项"':'')+'>'+({doc:"提交内部评审",check:"确认",meet:"会议闭环",field:"现场完成",steps:"项目关闭"})[o.type]+'</button>';
+  if(ST=="done")act=(o.type=="doc"||o.type=="meet"||o.type=="steps"?'<button class="btn">下载终版</button>':'')+({ver:'<button class="btn" data-reopen="1">重新打开</button>',item:'<button class="btn" data-reopen="1">更正一条</button>',append:'<button class="btn" data-reopen="0">继续追加</button>'}[o.re.mode]||"");
  }
- var guide=(ST=="work"||ST=="todo")?'<a class="sm" data-guide="1">首次作业指导</a>':'';
+ var guide=(ST=="work"&&!REOPEN||ST=="todo")?'<a class="sm" data-guide="1">首次作业指导</a>':'';
  return '<div class="row"><h1 class="h1">'+o.name+'</h1>'+stc+(o.deep?'<span class="dp">深度档</span>':'')+'<span class="xs t3">'+o.owner+'</span><span class="sp"></span>'+guide+act+'</div>'+
  '<div id="gd" class="coach" style="display:none;margin-top:10px"><b>首次作业指导 · '+o.name+'</b><div style="margin-top:4px">'+TIPS[o.type]+'</div><div class="xs t3" style="margin-top:4px">没有历史项目可参照时，模板来自知识中心的黄金样例。</div></div><div style="height:12px"></div>'+ioBox(o);}
 
@@ -415,17 +442,39 @@ function todoStrip(o){
  var n=o.look.length;
  return '<div class="pnl" style="padding:10px 14px"><div class="row"><b>待你处理 '+n+'</b><span class="xs t3">'+o.agent.split("：")[0].split("，")[0]+'；其余不用看</span><span class="sp"></span><a class="xs" data-fold="1">收起</a></div><div class="fold" style="margin-top:6px">'+
  o.look.map(function(x){return '<div class="row sm" style="padding:4px 0;border-top:1px solid var(--ln)">'+ch(x[1],x[2])+'<span>'+x[0]+'</span><span class="sp"></span><a class="xs">去处理</a></div>';}).join("")+'</div></div>';}
+/* 重开 = 回到作业中页：顶部一条细栏 + 受影响处解锁、其余加锁 */
+function reBar(o){var r=o.re;return '<div class="rebar">'+ch(r.mode=="item"?"更正":"重开 v1.1 草稿","c-w")+'<span>'+r.trigger+'</span><span class="sp"></span><span class="xs t3">解锁：'+r.can.join("、")+'</span>'+(r.mode=="ver"?'<a class="xs">与 v1 对比</a>':'')+'</div>';}
+function isOpen(o,name){if(!REOPEN||!o.re.lock)return true;return !o.re.lock.some(function(l){return name.indexOf(l)==0;});}
+function lockTag(o,name){return isOpen(o,name)?'':' <span class="xs t3">🔒</span>';}
+function wbDoc(o,outline,oi,body,title,ver){
+ return '<div class="wb"><div class="ol">'+outline.map(function(x,i){var lk=!isOpen(o,x[0]);return '<div class="'+(i==oi?"on":"")+(lk?" lk":"")+'">'+(x[1]?'<span class="l l-'+x[1]+'"></span> ':'')+x[0]+(lk?' 🔒':'')+'</div>';}).join("")+'</div><div class="ed">'+body+'</div>'+rpanel(o)+'</div>';}
+function rpanel(o){return '<div class="rp"><div class="seg" style="margin-bottom:8px"><button class="on">审阅</button><button>依据</button><button>版本</button></div><div class="sm">'+(REOPEN?"重开原因："+o.re.trigger:o.look[0][0])+'</div><div class="xs t3" style="margin-top:8px">陈岩：口径用“差距 / 符合性初判”，不写“不合规”。</div></div>';}
+function wbSlides(o,d){
+ return '<div class="wb"><div class="ol thumbs">'+d.slides.map(function(x,i){return '<div class="'+(i==d.cur?"on":"")+'"><i>'+(i+1)+'</i>'+x+'</div>';}).join("")+'</div><div class="ed"><div class="slide"><div class="st">'+d.title+'</div>'+ul(d.lines)+'</div>'+(d.note?'<div class="notes">演讲备注：'+d.note+'</div>':'')+'</div>'+rpanel(o)+'</div>';}
+/* 工作台：一个节点一包文件，顶部页签切换 */
+function workbench(o,files){
+ var fi=FI[o.id]||0;if(files&&fi>=files.length)fi=0;var f=files?files[fi]:null,kind=f?f[1]:"doc";
+ var h='<div class="pnl flat"><div class="wbt">'+(files?'<div class="ftab">'+files.map(function(x,i){return '<a data-file="'+i+'" class="'+(i==fi?"on":"")+'">'+x[0]+'<span class="k">'+x[2]+'</span></a>';}).join("")+'</div>':'<b>'+o.name+'</b>')+ch(REOPEN?"v1.1 草稿":"v0.3","c-n")+'<span class="sp"></span><button class="btn">导入</button><button class="btn">'+(kind=="ppt"?"导出 PPT / 预读版":"导出")+'</button></div>';
+ if(kind=="ppt")h+=wbSlides(o,f[3]);
+ else if(f&&f[3]!=null)h+='<div class="wb" style="grid-template-columns:1fr 250px"><div class="ed">'+(kind=="sheet"?'<b>'+f[0]+'</b>'+lockTag(o,f[0])+'<div style="margin-top:6px">'+f[3]+'</div>':f[3])+'</div>'+rpanel(o)+'</div>';
+ else if(f&&kind=="sheet")h+='<div class="wb" style="grid-template-columns:1fr 250px"><div class="ed">'+o.body+'</div>'+rpanel(o)+'</div>';
+ else h+=wbDoc(o,o.outline,o.oi,o.body);
+ return h+'</div>';}
+function miniWb(o,files){return '<div class="h2" style="margin:4px 0 6px">外发文件（工作台）</div>'+workbench(o,files);}
 function vWork(o){
- var t=o.type,h=todoStrip(o);
+ var t=o.type,h=REOPEN?reBar(o):todoStrip(o);
  if(t=="doc"){
-  h+='<div class="pnl flat"><div class="wbt"><b>'+o.name+'</b>'+ch("v0.3","c-n")+'<span class="xs t3">自动保存 10:12</span><span class="sp"></span><button class="btn">导入</button><button class="btn">导出</button></div>';
-  h+='<div class="wb"><div class="ol">'+o.outline.map(function(x,i){return '<div class="'+(i==o.oi?"on":"")+'">'+(x[1]?'<span class="l l-'+x[1]+'"></span> ':'')+x[0]+'</div>';}).join("")+'</div><div class="ed">'+o.body+'</div><div class="rp"><div class="seg" style="margin-bottom:8px"><button class="on">审阅</button><button>依据</button><button>版本</button></div><div class="sm">'+o.look[0][0]+'</div></div></div></div>';
+  h+=workbench(o,FILES[o.id]);
  }else if(t=="meet"){
-  h+='<div class="steps"><div class="ok">会前 ✓</div><div class="on">会上</div><div>会后</div></div>';
-  h+='<div class="pnl"><div class="row"><b>会上确认项</b><span class="sp"></span><button class="btnp">进入会议模式（投屏）</button></div>'+tb(o.live.map(function(x){return [x[0],'<span class="t2">'+x[1]+'</span>'];}))+'<div class="xs t3" style="margin-top:6px">开完会，本页自动切到“会后”：纪要（Agent 起草）· 回收 · 意见。</div></div>';
+  var ph=MPH[o.id]||"on";
+  h+='<div class="steps"><div data-mph="pre" class="'+(ph=="pre"?"on":"ok")+'">会前 ✓</div><div data-mph="on" class="'+(ph=="on"?"on":"")+'">会上</div><div data-mph="post" class="'+(ph=="post"?"on":"")+'">会后</div></div>';
+  if(ph=="pre")h+='<div class="pnl"><b>会前准备清单</b><div class="sm" style="margin-top:6px">'+o.agent+'</div>'+(o.id=="mm"?'<div class="xs t3" style="margin-top:6px">月度例会无会前材料，议题自动汇总。</div>':'<div style="margin-top:8px"><a data-go="'+o.id.replace("meet","mat").replace("n3-mat","n3-slides").replace("n4-mat","n4-slides").replace("n5-mat","n5-slides")+'">→ 会议材料在材料页工作台里评审、编辑</a></div>')+'</div>';
+  else if(ph=="on")h+='<div class="pnl"><div class="row"><b>会上确认项</b><span class="sp"></span><button class="btnp">进入会议模式（投屏）</button></div>'+tb(o.live.map(function(x){return [x[0],'<span class="t2">'+x[1]+'</span>'];}))+'<div class="xs t3" style="margin-top:6px">开完会，本页自动切到“会后”：纪要（Agent 起草）· 回收 · 意见。</div></div>';
+  else h+=workbench({id:o.id+"-min",name:"纪要",outline:o.minutes.map(function(x){return [x,""];}),oi:1,body:'<b>'+o.minutes[1]+'</b><p class="sm">Agent 已按会议模式记录起草；客户版只含会上已确认和会后待确认，内部记录另含口径与意见。</p>',look:[["客户版外发前须项目经理审"]],re:o.re},[["纪要 · 客户版","doc","外发 · 导出登记",null],["纪要 · 内部记录","doc","不外发",null]])+'<div class="pnl"><b>回收</b>'+tb(o.back,["回收项","提供人","截止","状态"])+'<b>意见</b>'+tb(o.ops,["意见","提出人","去向","状态"])+'</div>';
  }else if(t=="field"){
   h+='<div class="pnl"><div class="row"><b>'+(o.id=="n2-verify"?"抽样清单":"场次")+'</b><span class="sp"></span>'+ch("离线可用","c-n")+'</div>'+tb(o.rows,o.id=="n2-verify"?["控制点","方法","样本编号","结论（不存原文）","初判"]:["场次","受访","主问 / 记录","覆盖","状态"])+'</div>';
   if(o.id!="n2-verify")h+='<div class="pnl"><b>S-10 开发中心 · 记录表</b>'+tb([["Q1 测试环境数据从哪里来","从生产库每月全量拷贝"],["Q2 测试数据是否脱敏","部分脱敏，<span class=\"hl\">手机号字段未处理</span>"],["Q3 生产取数审批","<span class=\"t3\">未问 → 自动转访谈后待确认</span>"]])+'</div>';
+  h+=miniWb(o,o.id=="n2-verify"?[["抽样结论汇总","doc","并入差距分析报告附录 · 专家复核",'<b>抽样结论汇总</b><p class="sm">12 个控制点，样本只记编号与结论，不存原文；<span class="hl">2 项初判待专家复核</span>。</p>']]:[["驻场日报","doc","每日外发客户接口人",'<b>12-16 驻场日报</b><p class="sm">今日完成 S-09、S-10 两场；需客户协助：R-21 网络区域划分请去除 IP 规划后重交。</p>']]);
  }else if(t=="check"){
   h+='<div class="pnl"><div class="row"><b>全部条目</b><span class="sp"></span><div class="seg"><button class="on">只看例外</button><button>全部</button></div></div>'+tb(o.rows)+'</div>';
  }else if(t=="form"){
@@ -433,7 +482,7 @@ function vWork(o){
  }else if(t=="ledger"){
   h+='<div class="pnl"><div class="row"><div class="seg"><button class="on">资料</button><button>观察</button><button>访谈后待确认</button></div><span class="sp"></span><button class="btnp">导入回收</button></div>'+tb(o.rows,["回收项","来源","提供人","截止","状态"])+'</div>';
  }else if(t=="steps"){
-  h+='<div class="steps"><div class="ok">① 验收对照 ✓</div><div class="on">② 复盘与沉淀</div><div>③ 归档</div><div>④ 数据处置</div></div><div class="pnl">'+tb([["回流项","42"],["异议","5"],["返工轮次","报告 2 轮"],["延期天数","3"]])+'<div class="sm" style="margin-top:8px">一两句复盘：<span class="hl">（你来写）</span></div></div>';
+  h+='<div class="steps"><div class="ok">① 验收对照 ✓</div><div class="on">② 复盘与沉淀</div><div>③ 归档</div><div>④ 数据处置</div></div><div class="pnl">'+tb([["回流项","42"],["异议","5"],["返工轮次","报告 2 轮"],["延期天数","3"]])+'<div class="sm" style="margin-top:8px">一两句复盘：<span class="hl">（你来写）</span></div></div>'+miniWb(o,FILES[o.id]);
  }
  return h;}
 function vDone(o){
@@ -442,14 +491,6 @@ function vDone(o){
  if(o.type=="doc")h+='<div class="sm">'+o.body+'</div>';else if(o.type=="meet")h+=ul(o.minutes);else if(o.rows)h+=tb(o.rows.slice(0,3));else h+=ul(o.skel);
  h+='</div></div><div class="pnl sm"><div class="cap">版本</div><div class="t2" style="margin:4px 0 10px">'+(o.type=="doc"||o.type=="meet"?"v1 定稿 · 林舟<br>v0.3 审阅 3 条<br>v0.1 Agent 初稿":"修改记录 12 条")+'</div><div class="cap">去向</div>'+o.done.down.map(function(x){return '<div><a>→ '+x+'</a></div>';}).join("")+'</div></div>';
  return h;}
-function vRe(o){
- var r=o.re,m=REM[r.mode];
- var h='<div class="'+(r.mode=="none"?"warn":"note")+'"><b>'+m.n+'</b> · '+r.trigger+'</div>';
- if(r.mode=="none"&&!r.can.length)return h;
- h+='<div class="g2"><div class="pnl"><div class="h2">这次可改</div>'+(r.can.length?ul(r.can):'<div class="t3 sm">无</div>')+'</div><div class="pnl"><div class="h2">保持只读</div>'+ul(r.ro)+'</div></div>';
- if(r.mode=="ver")h+='<div class="row"><a>与 v1 对比差异</a><span class="sp"></span><button class="btnp">重新定稿 v1.1</button></div>';
- if(r.mode=="item")h+='<div class="row"><span class="sp"></span><button class="btnp">提交更正</button></div>';
- return h;}
 function vConcl(o){
  return '<div class="pnl"><div class="row"><span class="l l-ok"></span><b>'+o.done.what+'</b><span class="xs t3">12-07 10:42 自动完成</span></div><div class="kv">'+o.done.kv.map(function(x){return '<div><b>'+x[0]+'</b><span class="xs t3">'+x[1]+'</span></div>';}).join("")+'</div></div>'+
  '<div class="pnl">'+tb(o.rows,["交付件","范围","状态"])+'</div>'+
@@ -457,9 +498,9 @@ function vConcl(o){
 function renderPage(id){
  var o=P[id],body;
  if(o.type=="concl"&&ST!="todo"){
-  var nt={work:"结论页没有“作业中”：Agent 几分钟内自动出结论。",re:"结论页不存在“重开”：范围或产品变了自动重跑。"}[ST];
+  var nt={work:"结论页没有“作业中”，也没有“重新打开”：Agent 几分钟内自动出结论，范围或产品变了自动重跑。"}[ST];
   body=(nt?'<div class="spec warn">'+nt+'</div>':'')+vConcl(o);
- }else body={todo:vTodo,work:vWork,done:vDone,re:vRe}[ST](o);
+ }else body={todo:vTodo,work:vWork,done:vDone}[ST](o);
  return head(o)+body+tierBox(o);}
 
 /* ===== 总览页 ===== */
@@ -473,10 +514,10 @@ var OVR={
   var cnt={};allIds().forEach(function(id){var t=P[id].type;(cnt[t]=cnt[t]||[]).push(nodeName(id)+"·"+SHORT[id]);});
   return '<h1 class="h1">② 页面类型与工作台</h1><div class="sm t2" style="margin:6px 0 14px">每个节点的页面按“人在这里做什么”分 8 类，不再全部套同一个模板。<b>判断规则：要外发给客户、要版本和定稿的，用文稿工作台；记录原件用记录表；Agent 汇总的用核对卡；持续累积的用台账。</b></div>'+
   '<div class="pnl">'+tb(Object.keys(TYPES).map(function(k){var t=TYPES[k];return ['<b>'+t.n+'</b>',t.wb,'<span class="sm">'+t.d+'</span>','<span class="sm">'+(cnt[k]||[]).join("、")+'</span>'];}),["类型","工作台","页面形态","用在"])+'</div>'+
-  '<div class="warn">与 12-06 “工作台全覆盖”的关系（负责人 12-13 同意按类型区分）：外发的文件仍全部用工作台——纪要客户版、访谈日程、提纲、驻场日报、验收单、处置确认书、变更单；访谈记录、观察记录、抽样记录改为记录表（原件，确认后只读），不再用文稿工作台。</div>';},
+  '<div class="warn">与 12-06 “工作台全覆盖”的关系（负责人 12-13 同意按类型区分）：要人评审、编辑、外发的文件全部用工作台——启动会与各次汇报的幻灯和确认清单、授权书与确认单、资料清单、纪要客户版、访谈日程、提纲、驻场日报、抽样结论、验收单、处置确认书、变更单；访谈记录、观察记录、抽样记录改为记录表（原件，确认后只读），不再用文稿工作台。</div>';},
  "ov-states":function(){
   return '<h1 class="h1">③ 状态规则</h1>'+
-  '<div class="pnl"><div class="h2">四个状态（顶部切换；12-13 首次进入并入作业中）</div>'+tb([["未就绪","只显示在等什么 + 产出骨架；<b>不再灰显带示例数据的正文</b>"],["作业中（含首次）","Agent 前置完成即起稿；页面顶部一条“待你处理 N”（完成条件里还差的，逐条“去处理”，处理完收起），下面是按页面类型不同的作业区（见②）；新手说明收在页头“首次作业指导”链接里；会议页按会前 / 会上 / 会后切主视图"],["已完成","直接显示终版（只读）+ 版本与审阅记录 + 下游去向；<b>取消“查看过程”</b>"],["重开 / 更正","按对象分四种方式，见下表；不再每页都有“重新打开”"]],["状态","规则"])+'</div>'+
+  '<div class="pnl"><div class="h2">三个状态（顶部切换；12-13 首次进入并入作业中，重开回到作业中）</div>'+tb([["未就绪","只显示在等什么 + 产出骨架；<b>不再灰显带示例数据的正文</b>"],["作业中（含首次）","Agent 前置完成即起稿；页面顶部一条“待你处理 N”（完成条件里还差的，逐条“去处理”，处理完收起），下面是按页面类型不同的作业区（见②）；新手说明收在页头“首次作业指导”链接里；会议页按会前 / 会上 / 会后切主视图"],["已完成","直接显示终版（只读）+ 版本与审阅记录 + 下游去向；<b>取消“查看过程”</b>"],["（重开）","<b>不单设状态</b>：已完成页点“重新打开 / 更正一条”直接回到作业中页，顶部一条细栏写原因，受影响的章节 / 条目解锁，其余加锁 🔒；定稿时与上一版对比"]],["状态","规则"])+'</div>'+
   '<div class="pnl"><div class="h2">重开的四种方式</div>'+tb(Object.keys(REM).map(function(k){var m=REM[k];var u=allIds().filter(function(id){return P[id].re.mode==k;}).map(function(id){return nodeName(id)+"·"+SHORT[id];});return [ch(m.n,m.c),'<span class="sm">'+m.d+'</span>','<span class="sm">'+u.join("、")+'</span>'];}),["方式","规则","用在"])+'</div>'+
   '<div class="pnl"><div class="h2">通用约束（沿用 54-v4，不变）</div>'+ul(["已发给客户的版本永远只读；新版定稿后重新导出、自动登记","客户已确认、已签回的东西只读，只能追加更正，要改须客户再确认","导入的原件新版本并列保存，不覆盖","已执行的数据处置、外发登记、审计不可重开","下游已完成的节点不自动重开，只标“需更新”；涉及范围先进变更登记册","汇报材料：开会前可重开，开完会即为历史版本"])+'</div>'+
   '<div class="pnl"><div class="h2">为什么取消“查看过程”</div><div class="sm">54-v4 的“查看过程”是把作业中的整页灰显折叠在已完成页下面，信息和终版重复；顾问在已完成页真正要的是终版、谁改过什么（版本与审阅记录）、被谁引用（下游去向）。三者都已直接放在已完成页上。</div></div>';},
@@ -484,7 +525,7 @@ var OVR={
   return '<h1 class="h1">④ 档位差异</h1><div class="sm t2" style="margin:6px 0 14px">只标注标准档，开发者做不出深度档：深度档多两类页面，轻量档左栏结构也变了。因此档位做成可切换（顶部），深度档独有页完整画出，其余页每页底部有“档位差异”。</div>'+
   '<div class="pnl">'+tb([["左栏","4 节点：中期、方案并入结项；结项下挂 事实 / 报告 / 材料 / 会议 / 收尾","6 节点 20 子项","7 节点：现场访谈多“验证”；多一个“月度例会”节点"],["人日（合同）","32","96","168"],["访谈场次","5（多远程）","19","26 + 观察 4"],["问卷","按域粗颗粒 约 40 题","160 题","160 题 + 抽样清单"],["专家审阅","无，签署人抽检","中期、方案","中期、方案 + 抽样结论复核"],["方案","无，结项附整改建议清单","目标方案 9 域 · 路线图 18 月 · 制度 ≤ 8","路线图 24 月 · 制度 ≤ 12"],["独有页面","—","—","<a data-go=\"n2-verify\">技术抽样验证</a>（现场采集型）· <a data-go=\"mm\">月度例会</a>（轻会议页，议题自动汇总，无会前材料）"]],["项目","轻量档","标准档","深度档"])+'</div>';},
  "ov-chg":function(){
-  return '<h1 class="h1">⑤ 相对 54-v4 改了什么</h1><div class="pnl">'+tb([["1","页面模板","21 页同一模板 → 8 种页面类型，各自的作业中 / 已完成形态不同"],["2","首次与作业","合为一页：顶部“待你处理 N”（与完成条件合一），新手说明收为“首次作业指导”链接；未就绪只显示骨架；默认隐藏规格注释，页面只留用户要看的"],["3","重新打开","统一按钮 → 四种方式；团队、回收、意见无重开；会议、预检、处置不可重开；汇报材料会后只读；范围基线只能由变更触发"],["4","查看过程","取消；已完成页直接显示终版 + 版本记录 + 下游去向"],["5","工作台","按类型区分：访谈 / 观察 / 抽样记录改记录表；外发文件仍全部用工作台"],["6","会议页","四个平级页签 → 会前 / 会上 / 会后按时间切主视图；会前清单是首次进入"],["7","立项补缺","咨询档位 + 数据档 + 主计划的落点：合同页产出档位，主计划进底部“计划”"],["8","方案与制度","保持一个左栏项（54-v4 后定义为准），页内四个对象分用决策卡 / 文稿 / 甘特 / 多文件"],["9","档位","轻量、深度左栏与独有页完整可切换"]],["#","项","改动"])+'</div><div class="xs t3">本稿是规格演示，数字沿用 54-v4 的 BANK-A 虚拟数据；落进 54 基线须负责人确认。本平台只做差距分析、符合性初判与整改建议，不构成测评或认证结论。</div>';}
+  return '<h1 class="h1">⑤ 相对 54-v4 改了什么</h1><div class="pnl">'+tb([["1","页面模板","21 页同一模板 → 8 种页面类型，各自的作业中 / 已完成形态不同"],["2","首次与作业","合为一页：顶部“待你处理 N”（与完成条件合一），新手说明收为“首次作业指导”链接；未就绪只显示骨架；默认隐藏规格注释，页面只留用户要看的"],["3","重新打开","不单设页面，点了回到作业中页（细栏 + 加锁）；按对象四种方式；团队、回收、意见无重开；会议、预检、处置不可重开；汇报材料会后只读；范围基线只能由变更触发"],["4","查看过程","取消；已完成页直接显示终版 + 版本记录 + 下游去向"],["5","工作台","要评审、编辑、外发的都用工作台，一个节点一包文件：启动会材料 = 幻灯 + 请您确认清单 + 资料清单 + 授权书与确认单；各汇报材料 = 幻灯（缩略图 · 画布 · 演讲备注）+ 确认清单；会后纪要客户版 / 内部记录；驻场日报、抽样结论、验收单、处置确认书。只有访谈 / 观察 / 抽样原始记录用记录表"],["6","会议页","四个平级页签 → 会前 / 会上 / 会后按时间切主视图；会前清单是首次进入"],["7","立项补缺","咨询档位 + 数据档 + 主计划的落点：合同页产出档位，主计划进底部“计划”"],["8","方案与制度","保持一个左栏项（54-v4 后定义为准），页内四个对象分用决策卡 / 文稿 / 甘特 / 多文件"],["9","档位","轻量、深度左栏与独有页完整可切换"]],["#","项","改动"])+'</div><div class="xs t3">本稿是规格演示，数字沿用 54-v4 的 BANK-A 虚拟数据；落进 54 基线须负责人确认。本平台只做差距分析、符合性初判与整改建议，不构成测评或认证结论。</div>';}
 };
 
 /* ===== 框架 ===== */
@@ -502,6 +543,7 @@ function segs(){
  Q("#stSeg").innerHTML=STATES.map(function(x){return '<button data-st="'+x[0]+'" class="'+(ST==x[0]?"on":"")+'">'+x[1]+'</button>';}).join("");}
 function inTier(id){var ok=false;NODES[TIER].forEach(function(n){if(n[2].indexOf(id)>=0)ok=true;});return ok;}
 function go(id){
+ if(id!=CUR)REOPEN=false;
  CUR=id;
  if(P[id]&&!inTier(id)){Q("#main").innerHTML='<div class="warn">“'+P[id].name+'”不在'+({lite:"轻量档",std:"标准档",deep:"深度档"})[TIER]+'里。切到深度档查看。</div>';}
  else Q("#main").innerHTML=P[id]?renderPage(id):OVR[id]();
@@ -514,13 +556,18 @@ document.addEventListener("click",function(e){
  if(e.target.closest("[data-guide]")){var d=Q("#gd");d.style.display=d.style.display=="none"?"block":"none";return;}
  var fo=e.target.closest("[data-fold]");if(fo){var f=fo.closest(".pnl").querySelector(".fold");var hid=f.style.display=="none";f.style.display=hid?"block":"none";fo.textContent=hid?"收起":"展开";return;}
  if(e.target.id=="specT"){document.body.classList.toggle("spec-on",e.target.checked);return;}
- var s=e.target.closest("[data-st]");if(s){ST=s.getAttribute("data-st");if(!P[CUR]){var f=NODES[TIER][0][2][0];CUR=f;}go(CUR);return;}
+ var rp=e.target.closest("[data-reopen]");if(rp){REOPEN=rp.getAttribute("data-reopen")=="1";ST="work";go(CUR);return;}
+ var fl=e.target.closest("[data-file]");if(fl){var pid=CUR;if(MPH[CUR]=="post")pid=CUR+"-min";FI[pid]=+fl.getAttribute("data-file");go(CUR);return;}
+ var mp=e.target.closest("[data-mph]");if(mp){MPH[CUR]=mp.getAttribute("data-mph");go(CUR);return;}
+ var s=e.target.closest("[data-st]");if(s){REOPEN=false;ST=s.getAttribute("data-st");if(!P[CUR]){var f=NODES[TIER][0][2][0];CUR=f;}go(CUR);return;}
 });
 (function(){
- var q=location.search;var m=/tier=(\w+)/.exec(q);if(m&&NODES[m[1]])TIER=m[1];m=/st=(\w+)/.exec(q);if(m)ST=m[1];
+ var q=location.search;var m=/tier=(\w+)/.exec(q);if(m&&NODES[m[1]])TIER=m[1];m=/st=(\w+)/.exec(q);if(m)ST=m[1];if(/[?&]re=1/.test(q)){ST="work";REOPEN=true;}
  var h=location.hash.slice(1);if(P[h]||OVR[h])CUR=h;
  /* 自检：?selftest=1 */
- if(/selftest=1/.test(q)){var bad=[];["lite","std","deep"].forEach(function(tr){TIER=tr;NODES[tr].forEach(function(n){n[2].forEach(function(id){if(!P[id])bad.push("缺页 "+id);STATES.forEach(function(s){ST=s[0];try{renderPage(id);}catch(err){bad.push(id+" "+s[0]+" "+err);}});});});});
+ if(/selftest=1/.test(q)){var bad=[];["lite","std","deep"].forEach(function(tr){TIER=tr;NODES[tr].forEach(function(n){n[2].forEach(function(id){if(!P[id])bad.push("缺页 "+id);STATES.forEach(function(s){ST=s[0];try{renderPage(id);}catch(err){bad.push(id+" "+s[0]+" "+err);}});
+   ST="work";REOPEN=true;try{renderPage(id);}catch(err){bad.push(id+" reopen "+err);}REOPEN=false;
+   ["pre","on","post"].forEach(function(p){MPH[id]=p;(FILES[id]||[[0],[0]]).forEach(function(_,i){FI[id]=i;FI[id+"-min"]=i%2;try{renderPage(id);}catch(err){bad.push(id+" "+p+" f"+i+" "+err);}});});MPH={};FI={};});});});
   Object.keys(OVR).forEach(function(k){try{OVR[k]();}catch(err){bad.push(k+" "+err);}});
   TIER="std";ST="work";document.title=(bad.length?"SELFTEST FAIL ":"SELFTEST OK ")+document.title;if(bad.length)console.error(bad.join("\n"));}
  go(CUR);
