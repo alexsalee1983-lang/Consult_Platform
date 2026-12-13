@@ -41,7 +41,7 @@ export default function D3Facts({ code, tick, onChanged }) {
     <>
       <input aria-label="确认人角色" className="inp w-s" maxLength={32} placeholder="确认人角色" value={roles[f.id] || ""}
         onChange={(e) => setRoles({ ...roles, [f.id]: e.target.value })} />
-      <button className="btn sm" disabled={busy || !role(f)} onClick={() => run(() => api.confirmSurveyFact(code, f.id, role(f)))}>确认</button>
+      <button className="u-btn sm" disabled={busy || !role(f)} onClick={() => run(() => api.confirmSurveyFact(code, f.id, role(f)))}>确认</button>
     </>
   );
   return (
@@ -54,9 +54,9 @@ export default function D3Facts({ code, tick, onChanged }) {
       {todo.map((f) => (
         <div key={f.id} className="row wrap">
           <span className="sub">{f.respondent_role}：{f.label}</span>
-          {f.conflict && <span className="chip c-a">跨角色矛盾</span>}
+          {f.conflict && <span className="u-chip c-a">跨角色矛盾</span>}
           {confirmRow(f)}
-          <button className="btn sm" disabled={busy} onClick={() => run(() => api.needEvidence(code, f.id))}>向客户要补证</button>
+          <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.needEvidence(code, f.id))}>向客户要补证</button>
         </div>
       ))}
       {waiting.length > 0 && (
@@ -65,7 +65,7 @@ export default function D3Facts({ code, tick, onChanged }) {
           {waiting.map((f) => (
             <div key={f.id} className="row wrap">
               <span className="sub">{f.respondent_role}：{f.label}</span>
-              <span className="chip c-a">待补证</span>
+              <span className="u-chip c-a">待补证</span>
               {confirmRow(f)}
             </div>
           ))}
@@ -73,10 +73,10 @@ export default function D3Facts({ code, tick, onChanged }) {
       )}
       {spots.map((f) => (
         <div key={`s${f.id}`} className="row wrap">
-          <span className="chip">抽检</span>
+          <span className="u-chip">抽检</span>
           <span className="sub">{f.respondent_role}：{f.label}</span>
-          <button className="btn sm" disabled={busy} onClick={() => run(() => api.spotCheck(code, f.id, true))}>没问题</button>
-          <button className="btn sm" disabled={busy} onClick={() => run(() => api.spotCheck(code, f.id, false))}>有问题，退回重定</button>
+          <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.spotCheck(code, f.id, true))}>没问题</button>
+          <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.spotCheck(code, f.id, false))}>有问题，退回重定</button>
         </div>
       ))}
     </section>

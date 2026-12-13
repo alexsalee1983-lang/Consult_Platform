@@ -34,7 +34,7 @@ export function SourceCards({ refs, code, messageId }) {
 export function LandingCard({ x, onDecide, busy }) {
   const [summary, setSummary] = useState("");
   if (x.kind === "progress") {
-    return <div className="land"><Link to={x.link} className="btn sm">{x.label}</Link></div>;
+    return <div className="land"><Link to={x.link} className="u-btn sm">{x.label}</Link></div>;
   }
   const where = x.deliverable ? `${delivName(x.deliverable)}${x.section ? ` 第 ${x.section} 章` : ""} · ` : "";
   return (
@@ -51,9 +51,9 @@ export function LandingCard({ x, onDecide, busy }) {
       )}
       {x.status === "pending" && (
         <div className="row" style={{ gap: 6, marginTop: 4 }}>
-          <button type="button" className="btnp sm" disabled={busy || (x.needs_summary && !summary.trim())}
+          <button type="button" className="u-btn pri sm" disabled={busy || (x.needs_summary && !summary.trim())}
             onClick={() => onDecide(x, "confirm", x.needs_summary ? summary.trim() : undefined)}>确认</button>
-          <button type="button" className="btn sm" disabled={busy} onClick={() => onDecide(x, "dismiss")}>不用</button>
+          <button type="button" className="u-btn sm" disabled={busy} onClick={() => onDecide(x, "dismiss")}>不用</button>
         </div>
       )}
     </div>
@@ -83,7 +83,7 @@ function Composer({ onSend, sending, placeholder }) {
         <textarea rows={2} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }} />
       </label>
-      <button className="btnp" type="submit" disabled={sending || !text.trim()}>发送</button>
+      <button className="u-btn pri" type="submit" disabled={sending || !text.trim()}>发送</button>
     </form>
   );
 }

@@ -61,10 +61,10 @@ export default function ClosingDeletion({ code, isManager }) {
         {chips.map((s, i) => (
           <span key={s.name} className="row g6">
             {i > 0 && <span className="sub">→</span>}
-            <span className={`chip ${s.done ? "c-g" : s.state === "cur" ? "c-a" : "c-n"}`}>{s.name}{s.done ? " ✓" : ""}</span>
+            <span className={`u-chip ${s.done ? "c-g" : s.state === "cur" ? "c-a" : "c-n"}`}>{s.name}{s.done ? " ✓" : ""}</span>
           </span>
         ))}
-        {req && !req.certificate_no && <span className={`chip ${DELETION_STATUS[req.status]?.cls || "c-n"}`}>{DELETION_STATUS[req.status]?.label}</span>}
+        {req && !req.certificate_no && <span className={`u-chip ${DELETION_STATUS[req.status]?.cls || "c-n"}`}>{DELETION_STATUS[req.status]?.label}</span>}
         {countdown && <span className="sub" aria-label="保留期倒计时">{countdown}</span>}
         <span className="f1" />
         <label className="sub"><input type="checkbox" checked={!!demo} onChange={(e) => setDemo(e.target.checked ? 1 : 0)} /> 演示：已就绪</label>
@@ -74,12 +74,12 @@ export default function ClosingDeletion({ code, isManager }) {
         <span className="f1" />
         {dv ? (
           <>
-            {demo < 4 && <button className="btn" onClick={() => setDemo(demo + 1)}>完成{STEPS[demo - 1]}</button>}
-            <button className="btnp" disabled={demo !== 4} title={demo === 4 ? "演示不做真实删除" : "验收、复盘、归档完成后才能发起"}
+            {demo < 4 && <button className="u-btn" onClick={() => setDemo(demo + 1)}>完成{STEPS[demo - 1]}</button>}
+            <button className="u-btn pri" disabled={demo !== 4} title={demo === 4 ? "演示不做真实删除" : "验收、复盘、归档完成后才能发起"}
               onClick={() => setDemo(5)}>发起资料删除</button>
           </>
         ) : isManager && !pending && !req?.certificate_no
-          ? <button className="btnp" disabled={!st.ready} title={st.ready ? undefined : "验收、复盘、归档完成后才能发起"}
+          ? <button className="u-btn pri" disabled={!st.ready} title={st.ready ? undefined : "验收、复盘、归档完成后才能发起"}
             onClick={() => setOpen(true)}>发起资料删除</button>
           : <span className="sub">项目经理发起，咨询业务负责人终确认</span>}
       </div>
@@ -93,8 +93,8 @@ export default function ClosingDeletion({ code, isManager }) {
             text="本人确认验收、复盘、归档已完成，可以进入处置" />
           {error && <div className="err" role="alert">{error}</div>}
           <div className="row">
-            <button className="btnp" disabled={busy || !declared || typed.trim() !== code} onClick={start}>发起</button>
-            <button className="btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>取消</button>
+            <button className="u-btn pri" disabled={busy || !declared || typed.trim() !== code} onClick={start}>发起</button>
+            <button className="u-btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>取消</button>
           </div>
         </div>
       )}

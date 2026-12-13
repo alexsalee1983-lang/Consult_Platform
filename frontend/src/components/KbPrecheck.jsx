@@ -55,7 +55,7 @@ export default function KbPrecheck({ code }) {
               {/* K3（#1228，口径 K048）：立项当日的知识快照号，事后按它查当时的可写状态 */}
               <span aria-label="立项快照"> · 立项快照 <span className="mono">{pre.snapshot?.label || "无（立项当日还没有每日快照）"}</span></span></div>
           </div>
-          <button type="button" className="btnp" disabled={!pending}
+          <button type="button" className="u-btn pri" disabled={!pending}
             title={pending ? "把本项目的知识缺口按需要日期推入知识健康导入计划（项目经理）" : "缺口已全部推入导入计划"}
             onClick={() => run(() => api.kbPrecheckFill(code).then(setPre), "生成补齐计划失败")}>生成补齐计划</button>
         </div>
@@ -79,7 +79,7 @@ export default function KbPrecheck({ code }) {
           {d?.state === "pending" && (
             <div className="row mt8">
               {can(d, "decide") ? pre.tradeoff.options.map((o) => (
-                <button key={o.key} type="button" className="btn sm" title={o.hint}
+                <button key={o.key} type="button" className="u-btn sm" title={o.hint}
                   onClick={() => run(() => api.kbTradeoffDecide(code, o.key).then(() => { notifyTodos(); return load(); }), "决定失败")}>{o.label}</button>
               )) : <span className="sub">由业务负责人决定，已抄送项目经理</span>}
             </div>
@@ -89,7 +89,7 @@ export default function KbPrecheck({ code }) {
             <div className="row mt8">
               <input className="inp" aria-label="补充意见" maxLength={200} value={note} placeholder="补充一句意见给业务负责人（勿写客户原文）"
                 onChange={(e) => setNote(e.target.value)} />
-              <button type="button" className="btn sm" disabled={!note.trim()}
+              <button type="button" className="u-btn sm" disabled={!note.trim()}
                 onClick={() => run(() => api.kbTradeoffNote(code, note.trim()).then(() => { setNote(""); return load(); }), "补充意见失败")}>补充意见</button>
             </div>
           )}
@@ -104,7 +104,7 @@ export default function KbPrecheck({ code }) {
             <tbody>{rows.map((r) => (
               <tr key={r.key}>
                 <td>{r.name}</td>
-                <td><span className={`chip ${r.cls}`}>{r.label}</span></td>
+                <td><span className={`u-chip ${r.cls}`}>{r.label}</span></td>
                 <td className={r.missing === "—" ? "sub" : ""}>{r.missing}</td>
                 <td className="mono" title={r.needBy}>{mmdd(r.needBy)}</td>
                 <td className="sub">{r.way}</td>
@@ -117,7 +117,7 @@ export default function KbPrecheck({ code }) {
           placeholder="例：银行客户的跨境传输一般只涉及境外母行报送，可按报送场景写（勿写客户原文、口令、IP）"
           onChange={(e) => setTip(e.target.value)} />
         <div className="row mt8">
-          <button type="button" className="btn sm" disabled={!tip.trim()} onClick={sendTip}>提交到知识中心候选</button>
+          <button type="button" className="u-btn sm" disabled={!tip.trim()} onClick={sendTip}>提交到知识中心候选</button>
           <Link to={pre.intake_link} title="有资料文件，去投料箱（勿写客户原文）">去投料箱</Link>
           {tipMsg && <span className="sub" role="status">{tipMsg}</span>}
         </div>

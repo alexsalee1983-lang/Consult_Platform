@@ -51,13 +51,13 @@ export default function FieldMatrix({ code }) {
                         <input value={draft[f.key] ?? (f.current === "—" ? "" : f.current)} maxLength={128} disabled={busy}
                           onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))} />
                       </label>
-                      <button type="button" className="btn sm" disabled={busy} onClick={() => save(f)}>保存</button>
-                      {saved === f.key && <span className="chip c-g">已留痕</span>}
+                      <button type="button" className="u-btn sm" disabled={busy} onClick={() => save(f)}>保存</button>
+                      {saved === f.key && <span className="u-chip c-g">已留痕</span>}
                     </span>
                   ) : f.current}
                 </td>
                 <td>
-                  <span className={`chip ${CHIP[f.mode] || "c-n"}`}>{f.mode_name}</span>
+                  <span className={`u-chip ${CHIP[f.mode] || "c-n"}`}>{f.mode_name}</span>
                   <span className="sub ml6">{f.rule}</span>
                   {f.mode === "change" && <span className="ml6">{changeLink}</span>}
                 </td>

@@ -39,7 +39,7 @@ export default function D2Pack({ code, tick, onChanged }) {
   return (
     <>
       <section className="pnl pad" aria-label="现在要你做">
-        <div className="sb"><span className="cap">现在要你做</span><span className="chip c-n">{st.status}</span></div>
+        <div className="sb"><span className="cap">现在要你做</span><span className="u-chip c-n">{st.status}</span></div>
         <ul className="lst">
           {st.todo.map((t) => <li key={t}>{t}</li>)}
           {st.todo.length === 0 && <li className="sub">暂时没有要你做的事</li>}
@@ -61,7 +61,7 @@ export default function D2Pack({ code, tick, onChanged }) {
           ))}
           {st.strict && <div className="sub">严格档不填受访人，排期只写角色，人员在客户现场约定。</div>}
           <div className="row">
-            <button className="btn sm" disabled={busy} onClick={save}>保存依据</button>
+            <button className="u-btn sm" disabled={busy} onClick={save}>保存依据</button>
             {ok && <span className="sub">{ok}</span>}
           </div>
           {error && <div className="err">{error}</div>}

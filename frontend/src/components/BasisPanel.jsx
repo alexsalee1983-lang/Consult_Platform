@@ -41,7 +41,7 @@ export default function BasisPanel({ code, dcode, tick, onChanged }) {
       </div>
       <div className="sub">签署时锁定 {b.basis.length} 条知识条目版本，签后不随知识库变化。</div>
       {b.basis.length > 0 && (
-        <button className="btn" onClick={() => setOpen(!open)}>{open ? "收起依据清单" : "查看依据清单"}</button>
+        <button className="u-btn" onClick={() => setOpen(!open)}>{open ? "收起依据清单" : "查看依据清单"}</button>
       )}
       {open && (
         <ul className="lst">
@@ -59,7 +59,7 @@ export default function BasisPanel({ code, dcode, tick, onChanged }) {
       )}
       {error && <div className="err" role="alert">{error}</div>}
       {b.changes.length > 0 && b.status === "signed" && b.is_manager && (
-        <button className="btnp" disabled={busy} onClick={start}>{repair ? "生成更正版草稿" : "生成增量版草稿"}（只改受影响段落）</button>
+        <button className="u-btn pri" disabled={busy} onClick={start}>{repair ? "生成更正版草稿" : "生成增量版草稿"}（只改受影响段落）</button>
       )}
       {b.pending && (
         <div className="sub">{b.pending.name} {ver(b.pending.version)} 起草中：改写标“待更正”的段落、删去标记后，按原签署门禁重新评审、提交、签署。</div>

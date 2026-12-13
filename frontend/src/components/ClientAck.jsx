@@ -87,7 +87,7 @@ export function ClientAck({ code, dcode, tick, onChanged }) {
               onChange={(e) => setFile(e.target.files?.[0] || null)} />
           )}
           <div className="row">
-            <button className="btnp" disabled={busy || !ready} onClick={submit}>登记客户确认</button>
+            <button className="u-btn pri" disabled={busy || !ready} onClick={submit}>登记客户确认</button>
           </div>
         </>
       )}
