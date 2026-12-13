@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>知识本体刷新方案 v2（讨论稿 2026-12-13）</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2c; --panel2:#1c2538; --line:#2a3550;
+    --text:#e6ebf5; --muted:#93a0b8;
+    --keep:#4c8dff;  /* 现有保留 */
+    --add:#ff9f43;   /* 本次新增 */
+    --dim:#2ec4a6;   /* 维度 */
+    --evd:#f7d154;   /* 证据与度量 */
+    --basis:#a78bfa; /* 依据 */
+    --warn:#ff6b81;  /* 边界与约束 */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:13.5px/1.6 "PingFang SC","Microsoft YaHei",sans-serif;padding:26px;max-width:1500px}
+  h1{font-size:22px;margin:0 0 4px}
+  h2{font-size:16px;margin:26px 0 10px;padding-left:10px;border-left:4px solid var(--c,var(--text))}
+  .sub{color:var(--muted);margin-bottom:14px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-bottom:10px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+  .grid{display:grid;gap:10px}
+  .g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)} .g5{grid-template-columns:repeat(5,1fr)}
+  .card{background:var(--panel2);border:1px solid var(--line);border-top:3px solid var(--c,var(--line));border-radius:9px;padding:10px 12px}
+  .card b{display:block;margin-bottom:3px}
+  .card small{color:var(--muted);display:block;font-size:12px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--muted);font-weight:600}
+  td.c{text-align:center}
+  .add{color:var(--add)} .keep{color:var(--keep)} .muted{color:var(--muted)}
+  .tag{display:inline-block;font-size:11px;padding:0 7px;border-radius:9px;border:1px solid var(--c);color:var(--c);margin-right:4px}
+  /* 结构图 */
+  .struct{display:grid;grid-template-columns:1fr 150px 1fr;gap:10px;align-items:stretch}
+  .stack{display:flex;flex-direction:column;gap:6px}
+  .node{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:7px 10px}
+  .node small{color:var(--muted);display:block;font-size:11.5px}
+  .down{text-align:center;color:var(--muted);font-size:11px;line-height:1}
+  .slot{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:var(--panel2);border:1px solid var(--dim);border-radius:10px;padding:10px;color:var(--dim);font-weight:700}
+  .slot small{color:var(--muted);font-weight:400;font-size:11.5px;margin-top:6px}
+  .dimbar{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+  .dimbar .node{border-left-color:var(--dim)}
+  .dimbar .node.new{border-left-color:var(--add);border-style:dashed;border-left-style:solid}
+  .domains{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .dom{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font-size:12px}
+  .dom b{display:block}
+  .dom small{color:var(--muted);font-size:11px}
+  .dom.new{border:1px solid var(--add)}
+  .dom.chg{border-left:3px solid var(--add)}
+  .m3{color:var(--keep);font-weight:700} .m1{color:var(--muted)}
+  .note{color:var(--muted);font-size:12px;margin-top:6px}
+  .flowrow{display:flex;gap:6px;align-items:stretch}
+  .flowrow .card{flex:1}
+  .flowrow i{align-self:center;color:var(--muted);font-style:normal}
+</style>
+</head>
+<body>
+<h1>知识本体刷新方案 v2</h1>
+<div class="sub">讨论稿 · 2026-12-13 · 依据：12-13 产品框架讨论（大行首发、反欺诈不做、一次性与订阅并行、RES 首发、TPR 占位、海外先港澳和东南亚）· 只以 HTML 讨论，按 12-12“七期先不要动”不进仓库</div>
+<div class="legend">
+  <span style="--c:var(--keep)">现有保留</span><span style="--c:var(--add)">本次新增或调整</span><span style="--c:var(--dim)">维度</span>
+  <span style="--c:var(--evd)">证据与度量</span><span style="--c:var(--basis)">依据</span><span style="--c:var(--warn)">边界与约束</span>
+</div>
+
+<!-- 0 变更总览 -->
+<h2 style="--c:var(--add)">〇、相对现行本体（v1）改了什么</h2>
+<div class="grid g4">
+  <div class="card" style="--c:var(--add)"><b>控制域 12 → 14</b><small>新增“密码与量子”（CRY）、“AI 安全”（AIS）；不设“业务安全与反欺诈”。现有 8 个域增补候选控制项</small></div>
+  <div class="card" style="--c:var(--add)"><b>维度 2 → 5</b><small>行业、地域之外，新增威胁场景、重要业务服务、机构层级；全产品通用，用得深浅不同</small></div>
+  <div class="card" style="--c:var(--add)"><b>检查点下加“证据项”</b><small>一份证据对应多部依据的多个条款，落实一次取证、多处复用</small></div>
+  <div class="card" style="--c:var(--add)"><b>方法层新增 3 类条目</b><small>EVD 证据要求 · MAT 成熟度判据 · IND 指标定义，支撑度量闭环</small></div>
+  <div class="card" style="--c:var(--add)"><b>产品视图 5 → 7 + 4 个专项</b><small>新增 RES 运营韧性（首发）、TPR 第三方风险（占位）；专项：AI 安全、后量子、信创迁移、云与 API</small></div>
+  <div class="card" style="--c:var(--basis)"><b>依据框架扩充</b><small>国内银行依据包分三批，海外先做港澳和东南亚 5 国，共 7 个辖区</small></div>
+  <div class="card" style="--c:var(--evd)"><b>合规义务清单</b><small>按 机构类型 × 层级 × 业务特征 × 辖区 自动推出适用条款，再标“适用 / 不适用 / 待确认”</small></div>
+  <div class="card" style="--c:var(--keep)"><b>不变的</b><small>层级骨架、槽位 = 检查点 × 知识层、四个知识层、编号只增不改、审批权限、资质边界</small></div>
+</div>
+
+<!-- 1 结构 -->
+<h2 style="--c:var(--dim)">一、本体结构 v2</h2>
+<div class="panel">
+  <div class="struct">
+    <div class="stack">
+      <div class="muted" style="font-size:12px">需求侧：产品视图（写交付件需要什么）</div>
+      <div class="node" style="--c:var(--keep)"><b>产品 / 专项</b><small>NSG · ISO · DSM · SOC · IRE · <span class="add">RES · TPR（占位） · 4 个专项</span></small></div>
+      <div class="down">▼</div>
+      <div class="node" style="--c:var(--keep)"><b>交付件 D1～D8</b><small>交付形态分一次性项目包、年度订阅（订阅动作：季度复评、新规快评、年度演练、董事会报告）</small></div>
+      <div class="down">▼</div>
+      <div class="node" style="--c:var(--keep)"><b>章节</b></div>
+      <div class="down">▼</div>
+      <div class="node" style="--c:var(--keep)"><b>槽位</b><small>必填 / 可选；带行业、地域、<span class="add">机构层级</span>范围</small></div>
+    </div>
+    <div class="slot">槽位 =<br>检查点 × 知识层<small>知识层：依据 · 方法 · 实践 · 行业参考（不作依据）</small></div>
+    <div class="stack">
+      <div class="muted" style="font-size:12px">供给侧：统一控制库（全平台一套）</div>
+      <div class="node" style="--c:var(--keep)"><b>统一控制域</b><small>12 <span class="add">→ 14</span></small></div>
+      <div class="down">▼</div>
+      <div class="node" style="--c:var(--keep)"><b>控制项</b><small>只挂一个主域；编号只增不改；<span class="add">每项标机构层级深度</span></small></div>
+      <div class="down">▼</div>
+      <div class="node" style="--c:var(--keep)"><b>检查点</b><small>依据条款映射到这一层（等价 / 子集 / 超集 / 交集 + 强度）</small></div>
+      <div class="down">▼</div>
+      <div class="node" style="--c:var(--add)"><b>证据项（新）</b><small>一份证据 ↔ 多个检查点 ↔ 多部依据条款；知识区只存“证据要求”，客户证据本身在项目区</small></div>
+    </div>
+  </div>
+  <div class="dimbar">
+    <div class="node"><b>行业</b><small>现有：通用、银行、证券、保险、电力等</small></div>
+    <div class="node"><b>地域</b><small>现有：中国大陆；<span class="add">首发加港、澳、新、马、泰、印尼、越</span></small></div>
+    <div class="node new"><b>威胁场景（新）</b><small>挂在控制项上：防得住什么</small></div>
+    <div class="node new"><b>重要业务服务（新）</b><small>挂在控制项上：保的是哪条业务</small></div>
+    <div class="node new"><b>机构层级（新）</b><small>挂在控制项和槽位上：要做多深</small></div>
+  </div>
+</div>
+
+<!-- 2 十四域 -->
+<h2 style="--c:var(--add)">二、14 个统一控制域及调整</h2>
+<div class="domains">
+  <div class="dom chg"><b>GOV 治理与战略</b><small>增：集团穿透管控、海外分行合规管控、KRI 与董事会报告、量化风险</small></div>
+  <div class="dom"><b>PPL 人员与组织</b><small>不变；AI 钓鱼意识培训引用 AIS</small></div>
+  <div class="dom chg"><b>RSK 风险与合规</b><small>增：合规义务清单管理、新规影响分析、持续合规证据管理</small></div>
+  <div class="dom chg"><b>AST 资产与配置</b><small>增：AI 应用清单、密码资产清单（引用 CRY）</small></div>
+  <div class="dom chg"><b>NET 网络与边界</b><small>增：API 安全网关、云原生网络隔离</small></div>
+  <div class="dom chg"><b>HST 主机与应用</b><small>增：信创迁移安全衔接、容器与微服务基线</small></div>
+  <div class="dom"><b>IAM 身份与访问</b><small>不变；抗深度伪造由 AIS-13 引用本域鉴别检查点</small></div>
+  <div class="dom"><b>DAT 数据安全与个人信息</b><small>不变；被 AIS-04、CRY-05 引用；海外个人信息保护法挂本域</small></div>
+  <div class="dom chg"><b>MON 安全监测与运营</b><small>增：AI 辅助运营、检测覆盖度（按威胁场景）</small></div>
+  <div class="dom"><b>IRR 事件响应与报告</b><small>不变；多辖区报告时限挂本域</small></div>
+  <div class="dom chg"><b>BCR 业务连续性与恢复</b><small>增：重要业务服务识别、可容忍中断时间、严重但可能场景演练（RES 主域）</small></div>
+  <div class="dom chg"><b>SUP 供应链与外包</b><small>增：集中度风险、退出与替代预案、软件物料清单（TPR 主域）</small></div>
+  <div class="dom new"><b>CRY 密码与量子（新）</b><small>14 项：治理、清点、评估、敏捷性、路线图、供应商、试点、度量</small></div>
+  <div class="dom new"><b>AIS AI 安全（新）</b><small>15 项：治理、数据、模型与供应链、应用、运行、攻击方利用 AI、度量</small></div>
+</div>
+<div class="note">划界原则：密评技术检查点留在原域，CRY 只管密码治理、生命周期和量子迁移，通过引用关联；训练数据归 DAT，AIS 只引用。业务安全与反欺诈不建域。增补的控制项都是候选，与 #945 的 12 域专家复核合并进行。</div>
+
+<!-- 3 新域控制项 -->
+<h2 style="--c:var(--add)">三、两个新域的控制项</h2>
+<div class="grid g2">
+  <div class="panel">
+    <b>CRY 密码与量子</b>
+    <table style="margin-top:6px">
+      <tr><th>组</th><th>控制项</th></tr>
+      <tr><td>治理</td><td>01 量子风险纳入风险管理与规划 · 02 密码算法生命周期管理</td></tr>
+      <tr><td>清点</td><td>03 密码资产清单（范围到子公司和海外分行） · 04 清单持续更新</td></tr>
+      <tr><td>评估</td><td>05 数据保密年限分级 · 06 量子风险评估与排序</td></tr>
+      <tr><td>敏捷性</td><td>07 密码服务集中化 · 08 密钥与证书快速轮换</td></tr>
+      <tr><td>路线图</td><td>09 迁移路线图（混合过渡） · 10 对外互联协同</td></tr>
+      <tr><td>供应商</td><td>11 供应商后量子要求（与 TPR 共用）</td></tr>
+      <tr><td>试点</td><td>12 试点与回退（国内标准出台后） · 13 量子密钥分发应用评估（已部署才做）</td></tr>
+      <tr><td>度量</td><td>14 量子准备度指标</td></tr>
+    </table>
+  </div>
+  <div class="panel">
+    <b>AIS AI 安全</b>
+    <table style="margin-top:6px">
+      <tr><th>组</th><th>控制项</th></tr>
+      <tr><td>治理</td><td>01 治理架构与责任 · 02 AI 应用清单与分级 · 03 备案与合规义务</td></tr>
+      <tr><td>数据</td><td>04 训练与微调数据合规（引用 DAT） · 05 知识检索场景的权限穿透</td></tr>
+      <tr><td>模型与供应链</td><td>06 模型来源与供应链 · 07 上线前评测与准入</td></tr>
+      <tr><td>应用</td><td>08 提示词注入与越狱防护 · 09 智能体权限与工具调用 · 10 输出内容安全</td></tr>
+      <tr><td>运行</td><td>11 运行监测与审计 · 12 AI 安全事件响应</td></tr>
+      <tr><td>攻击方利用 AI</td><td>13 身份鉴别抗深度伪造（引用 IAM，不涉及反欺诈） · 14 AI 增强型钓鱼防护</td></tr>
+      <tr><td>度量</td><td>15 AI 风险指标</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- 4 维度结构 -->
+<h2 style="--c:var(--dim)">四、三个新维度的数据结构</h2>
+<table>
+  <tr><th style="width:11%">维度</th><th style="width:20%">取值从哪来</th><th style="width:20%">挂在哪</th><th style="width:22%">知识区存什么 / 不存什么</th><th>用途（按产品）</th></tr>
+  <tr><td><b>威胁场景</b></td>
+    <td>攻击手法库 ATT&amp;CK（企业版）+ ATLAS（AI 版）；外加金融典型场景约 20 个（勒索、供应链投毒、API 滥用、深度伪造核身、内部人员窃取数据等）</td>
+    <td>控制项 ↔ 场景，多对多；标作用（防护 / 检测 / 响应 / 恢复）和覆盖强度 1～10</td>
+    <td>存：场景定义、手法编号、控制项关联。<br>不存：可利用的漏洞细节（机密级红线）</td>
+    <td>SOC 检测覆盖度；NSG 规划优先级；ISO 风险评估选控制；AI 专项攻击面；TPR 供应链攻击</td></tr>
+  <tr><td><b>重要业务服务</b></td>
+    <td>银行业参考服务目录约 15 项（支付清算、存取款、对公结算、手机和网上银行、信用卡、跨境汇款等），作为行业参考，可按客户裁剪</td>
+    <td>参考服务 ↔ 控制项，标关键程度；链路模板：业务服务 → 支撑系统类型 → 第三方类型 → 数据类别</td>
+    <td>存：参考目录、链路模板、可容忍中断时间的口径方法。<br>不存：客户真实的系统、供应商和映射，这些属于项目区</td>
+    <td>RES 韧性映射（核心）；TPR 关键供应商识别；DSM 重要数据识别；NSG 量化风险口径</td></tr>
+  <tr><td><b>机构层级</b></td>
+    <td>两个子维度：机构类型（国有大行、股份行、城商行、农商行）；机构层级（集团总行、境内子公司、海外分行）</td>
+    <td>控制项和槽位，标深度：必做 / 建议 / 可选，以及基础 / 增强 / 领先三档</td>
+    <td>存：深度规则（一张规则表，改动走规则变更审批）</td>
+    <td>所有产品：立项时选好机构类型和层级，需求清单与可写率按它筛；合规义务清单按它推出适用条款</td></tr>
+</table>
+<div class="note">实现提示（解冻后）：三个维度都是“控制项上的关联表 + 一张取值表”，放知识区；不改槽位主键，现有对账和可写率按“行业 × 地域 × 机构层级”多筛一层。</div>
+
+<!-- 5 证据项 -->
+<h2 style="--c:var(--evd)">五、证据项：一次取证、多处复用</h2>
+<div class="flowrow">
+  <div class="card" style="--c:var(--evd)"><b>证据要求（EVD 条目，方法层）</b><small>例：“访问控制策略及年度评审记录”，写明应包含的要素、形式、更新周期</small></div><i>↔</i>
+  <div class="card" style="--c:var(--keep)"><b>检查点（多个）</b><small>IAM 若干检查点、RSK 制度评审检查点</small></div><i>↔</i>
+  <div class="card" style="--c:var(--basis)"><b>依据条款（多部）</b><small>等保、关基保护要求、金融监管规章、ISO 27001、海外辖区要求的对应条款</small></div><i>→</i>
+  <div class="card" style="--c:var(--evd)"><b>项目区：客户证据台账</b><small>客户交的是一份证据，平台自动标出它覆盖了哪几部依据的哪些条款；严格档只收摘要卡</small></div>
+</div>
+<div class="note">交付效果：按监管口径（等保、密评、数据安全检查、金融监管检查、海外辖区）分别出“证据覆盖视图”，迎检时直接用；结论一律写“符合性初判”。</div>
+
+<!-- 6 条目类型 -->
+<h2 style="--c:var(--evd)">六、知识层与条目类型</h2>
+<table>
+  <tr><th style="width:12%">知识层</th><th>现有条目类型</th><th style="width:38%">新增</th></tr>
+  <tr><td>依据</td><td>SRC 依据原文 · REF 依据解读 · ENF 执法案例</td><td class="muted">—（依据包扩充内容，不加类型）</td></tr>
+  <tr><td>方法</td><td>MTD 方法 · TPL 模板 · MAP 映射 · BMK 基准 · POL 制度母版 · RAR 参考架构 · GLS 术语</td><td class="add">EVD 证据要求 · MAT 成熟度判据（每个控制项 1～5 级描述） · IND 指标定义（KRI 与准备度指标的口径和计算）</td></tr>
+  <tr><td>实践</td><td>PIT 踩坑 · GLD 黄金样例 · CAS 案例 · OBJ 异议应答</td><td class="add">监管检查关注点（作为 CAS 的子类，不加新类型；只能来自项目沉淀并去标识）</td></tr>
+  <tr><td>行业参考</td><td colspan="2">同业做法、外资行对标；只作参考，不作依据，不计可写率</td></tr>
+</table>
+
+<!-- 7 产品视图矩阵 -->
+<h2 style="--c:var(--keep)">七、产品视图 × 14 域（<span class="m3">●</span> 主取 · <span class="m1">○</span> 辅取 · 建议值，待产品专家复核）</h2>
+<table>
+  <tr><th>产品 / 专项</th><th>GOV</th><th>PPL</th><th>RSK</th><th>AST</th><th>NET</th><th>HST</th><th>IAM</th><th>DAT</th><th>MON</th><th>IRR</th><th>BCR</th><th>SUP</th><th class="add">CRY</th><th class="add">AIS</th></tr>
+  <tr><td>NSG 治理规划</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td></tr>
+  <tr><td>ISO 体系</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m3">●</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c"></td></tr>
+  <tr><td>DSM 数据安全</td><td class="c m1">○</td><td class="c"></td><td class="c m1">○</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m3">●</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td></tr>
+  <tr><td>SOC 运营</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c"></td><td class="c m3">●</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td></tr>
+  <tr><td>IRE 事件后评估</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m3">●</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td></tr>
+  <tr><td class="add">RES 运营韧性（首发）</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m1">○</td><td class="c"></td><td class="c"></td></tr>
+  <tr><td class="add">TPR 第三方（占位）</td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m3">●</td><td class="c m1">○</td><td class="c m1">○</td></tr>
+  <tr><td class="add">专项 · AI 安全</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c"></td><td class="c m3">●</td></tr>
+  <tr><td class="add">专项 · 后量子</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m3">●</td><td class="c"></td></tr>
+  <tr><td class="add">专项 · 信创迁移</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m3">●</td><td class="c m3">●</td><td class="c m3">●</td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m1">○</td><td class="c"></td></tr>
+  <tr><td class="add">专项 · 云与 API</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m3">●</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m1">○</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td></tr>
+</table>
+
+<!-- 8 依据 -->
+<h2 style="--c:var(--basis)">八、依据框架（名称、编号入库时按官方原文核对）</h2>
+<div class="grid g4">
+  <div class="card" style="--c:var(--keep)"><b>已挂（现行映射）</b><small>网络安全法 · 数据安全法 · 关基条例 · 网络数据安全管理条例 · 等保 2.0 三级（通用、云、工控） · GB/T 39204 · 事件报告办法和应急预案 · 事件分类与演练国标 · 银行信息科技风险指引、业务连续性指引、外包办法、人民银行事件报告办法 · ISO 27001、CSF 2.0、SP 800-61（方法）</small></div>
+  <div class="card" style="--c:var(--basis)"><b>第一批：数据与个人信息</b><small>个人信息保护法 · 金融监管总局和人民银行的数据安全管理办法 · 金融数据安全分级、生命周期、个人金融信息保护等 JR/T · 核对 2009、2011 两份老规章的现行状态</small></div>
+  <div class="card" style="--c:var(--basis)"><b>第二批：密码与 AI</b><small>密码法 · 商用密码管理条例 · 密评基本要求 · 生成式 AI 管理办法、深度合成、内容标识 · 生成式 AI 安全国标 · AI 算法金融应用 JR/T · ISO 42001、NIST AI RMF（方法）</small></div>
+  <div class="card" style="--c:var(--basis)"><b>第三批：出境、供应链、云和 API</b><small>数据出境相关规定 · 个人信息保护合规审计办法 · ICT 供应链国标 · 金融云、商业银行 API 安全 JR/T · 操作风险管理办法</small></div>
+</div>
+<div class="grid g4" style="margin-top:10px">
+  <div class="card" style="--c:var(--basis)"><b>海外 · 香港 / 澳门</b><small>香港金管局 TM-G-1、OR-2、C-RAF 2.0，个人资料私隐条例；澳门金管局指引、网络安全法、个人资料保护法</small></div>
+  <div class="card" style="--c:var(--basis)"><b>海外 · 新加坡 / 马来西亚</b><small>新加坡金管局 TRM、Notice 655、外包、业务连续性指引，PDPA；马来西亚央行 RMiT、网络安全法 2024、PDPA</small></div>
+  <div class="card" style="--c:var(--basis)"><b>海外 · 泰国 / 印尼 / 越南</b><small>泰国央行 IT 风险规定、网络安全法、PDPA；印尼 OJK 银行 IT 规定、个人数据保护法；越南央行 09/2020 通知、网络安全法、个人数据保护法</small></div>
+  <div class="card" style="--c:var(--warn)"><b>采集前置</b><small>采集机白名单要新增上述官方域名，由管理员维护，加之前清单交负责人过目</small></div>
+</div>
+
+<!-- 9 边界与落地 -->
+<h2 style="--c:var(--warn)">九、边界、审批与落地顺序</h2>
+<div class="grid g3">
+  <div class="card" style="--c:var(--warn)"><b>红线与资质边界</b><small>知识区不存客户系统、供应商、证据原件，这些都在项目区；威胁场景不存可利用细节；映射只用于差距分析定位，结论写“符合性初判”</small></div>
+  <div class="card" style="--c:var(--warn)"><b>审批</b><small>增删域、本体大版本 v2：业务负责人批（方向已同意）；控制项、检查点、映射：知识专家认可；深度规则：规则变更审批</small></div>
+  <div class="card" style="--c:var(--warn)"><b>现状：七期冻结</b><small>本稿只在对话里讨论；负责人解冻后再登记编号、开单进仓库</small></div>
+</div>
+<div class="flowrow" style="margin-top:10px">
+  <div class="card"><b>① 解冻与登记</b><small>工作项编号；本稿转 docs</small></div><i>→</i>
+  <div class="card"><b>② 本体数据</b><small>domains_v2（14 域）+ 两个新域控制项 + 现有域增补；与 #945 合并做专家复核</small></div><i>→</i>
+  <div class="card"><b>③ 依据包</b><small>国内第一批 + 港澳，走采集机和入库流水线</small></div><i>→</i>
+  <div class="card"><b>④ 维度与证据项</b><small>知识区迁移：维度表、证据要求关联；对账加机构层级筛选</small></div><i>→</i>
+  <div class="card"><b>⑤ 产品视图</b><small>RES 产品配置，各产品视图选入新域</small></div><i>→</i>
+  <div class="card"><b>⑥ 界面联动</b><small>知识全景、热力图 12 → 14 列，合规义务清单页</small></div>
+</div>
+</body>
+</html>
