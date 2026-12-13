@@ -38,7 +38,7 @@ export function useTab(keys) {
 
 export function Tabs({ label, tabs, tab, onTab }) {
   return (
-    <div className="tabs" role="tablist" aria-label={label}>
+    <div className="u-tabs" role="tablist" aria-label={label}>
       {tabs.map(([k, n]) => (
         <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => onTab(k)}>{n}</button>
       ))}
@@ -237,7 +237,7 @@ function SampleResults({ samples, raw }) {
             <thead><tr><th align="left">控制点</th><th align="left">样本编号</th><th align="left">符合性初判</th></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.code}><td>{r.control || "—"}</td><td className="mono">{r.ids || "—"}</td>
-                <td>{r.verdict ? <span className={`chip ${VERDICT_CHIP[r.verdict]}`}>{r.verdict}</span> : <span className="sub">未写初判</span>}</td></tr>
+                <td>{r.verdict ? <span className={`u-chip ${VERDICT_CHIP[r.verdict]}`}>{r.verdict}</span> : <span className="sub">未写初判</span>}</td></tr>
             ))}</tbody>
           </table>
         </div>
@@ -392,7 +392,7 @@ function ExpertReview({ code, dcode, onOpen }) {
           ))}
         </ul>
       ) : <EmptyState title="还没有专家审阅意见">提交内部评审后，知识专家在“我的任务”里审阅，意见挂到对应段落。</EmptyState>}
-      {open > 0 && <div className="row mt8"><button type="button" className="btn sm" onClick={onOpen}>去工作台逐条处理</button></div>}
+      {open > 0 && <div className="row mt8"><button type="button" className="u-btn sm" onClick={onOpen}>去工作台逐条处理</button></div>}
     </section>
   );
 }

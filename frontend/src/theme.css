@@ -496,7 +496,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 
 /* issue 1223 驾驶舱（54-v4 P.home）：会议轴、两栏块、健康雷达 + 维度行 */
 .ck-todo { text-decoration: none; color: var(--tx); gap: 12px; }
-.tl6 { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 6px; }
+.tl6 { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .tl6 > a { display: block; padding: 8px 10px; border: 1px solid var(--ln); border-top: 3px solid var(--ln2); border-radius: var(--r-1); background: var(--s1); color: var(--tx); text-decoration: none; }
 .tl6 > a.on { background: var(--s3); }
 .ck2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
@@ -747,4 +747,12 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .bar6 i { height: 5px; border-radius: 999px; background: var(--s3); }
 .bar6 i.d { background: var(--ok); } .bar6 i.c { background: var(--cyan); }
 .fw-b { font-weight: var(--fw-b); } .ml-3 { margin-left: var(--sp-3); } .mb-2 { margin-bottom: var(--sp-2); } .px-1 { padding: 0 var(--sp-1); } .p-1 { padding: var(--sp-1); }
+.u-btn.on, .u-btn[aria-pressed="true"] { background: var(--s3); border-color: var(--tx); color: var(--tx); }
+/* 驾驶舱与工序页（A181 第 3 页）：静态内联样式换成类，颜色按灯号/语义取令牌 */
+.tl6 > a[data-light="ok"] { border-top-color: var(--ok); } .tl6 > a[data-light="b"] { border-top-color: var(--cyan); }
+.tl6 > a[data-light="y"] { border-top-color: var(--amber); } .tl6 > a[data-light="r"] { border-top-color: var(--crim); }
+svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
+.tx-a { color: var(--amber); } .tx-r { color: var(--crim); }
+.lt-ok { color: var(--ok); } .lt-y { color: var(--amber); } .lt-r { color: var(--crim); } .lt-g { color: var(--tx3); }
+.mr-2 { margin-right: var(--sp-2); } .mb-3 { margin-bottom: var(--sp-3); } .je { justify-content: flex-end; } .ai-s { align-items: flex-start; }
 @media (prefers-reduced-motion: reduce) { .u-btn, .u-tabs > button, .u-tabs > a { transition: none; } .u-btn:active:not(:disabled) { transform: none; } }

@@ -80,7 +80,7 @@ export function ContractLock({ code, onDone }) {
         <h2 className="h2">核对与锁定</h2>
         {locked ? <StatusChip tone="ok">已锁定为范围基线 v{card.version}</StatusChip>
           : st.is_manager && (
-            <button type="button" className="btnp sm" disabled={busy || card.status !== "checked" || open > 0}
+            <button type="button" className="u-btn pri sm" disabled={busy || card.status !== "checked" || open > 0}
               onClick={() => run(() => api.lockContract(code))}>核对完成并锁定</button>
           )}
       </div>
@@ -98,7 +98,7 @@ export function ContractLock({ code, onDone }) {
               <div className="sub">{r.sources.map((s) => `${s.basis_name}：${s.value || "未提及"}`).join(" · ")}</div>
               <div className="row wrap mt6">
                 {DECISION_ORDER.map((k) => (
-                  <button key={k} type="button" className={r.choice === k ? "btn sm on" : "btn sm"} aria-pressed={r.choice === k}
+                  <button key={k} type="button" className={r.choice === k ? "u-btn sm on" : "u-btn sm"} aria-pressed={r.choice === k}
                     disabled={busy || locked || !st.is_manager} onClick={() => run(() => api.decideContract(code, r.key, k))}>
                     {st.decision_choices?.[k] || k}
                   </button>
@@ -131,7 +131,7 @@ function ScopeBaseline({ code }) {
       <section className="pnl pad" aria-label="范围基线">
         <div className="sb">
           <h2 className="h2">范围基线{card && <span className="sub mono"> v{card.version}</span>}</h2>
-          {card && <span className={`chip ${locked ? "c-g" : "c-c"}`}>{locked ? "已锁定" : "草案"}</span>}
+          {card && <span className={`u-chip ${locked ? "c-g" : "c-c"}`}>{locked ? "已锁定" : "草案"}</span>}
         </div>
         {bad && <LoadFail what="范围基线" onRetry={() => setTick((t) => t + 1)} />}
         {!st && !bad && <Loading inline />}
@@ -147,7 +147,7 @@ function ScopeBaseline({ code }) {
                     <td>{names[k] || k}</td>
                     <td className="pre">{v.value}</td>
                     <td className="sub">{v.source || "—"}</td>
-                    <td>{locked ? <span className="chip c-g">锁定</span> : <span className="chip c-c">{st.states?.[v.state] || "草案"}</span>}</td>
+                    <td>{locked ? <span className="u-chip c-g">锁定</span> : <span className="u-chip c-c">{st.states?.[v.state] || "草案"}</span>}</td>
                   </tr>
                 );
               })}</tbody>
@@ -158,8 +158,8 @@ function ScopeBaseline({ code }) {
       <section className="pnl pad" aria-label="范围怎么改">
         <h2 className="h2">范围与人日怎么改</h2>
         <ul className="lst">
-          <li><span className="chip c-c">草案期</span> 项目经理“核对完成并锁定”之前：直接改要点卡、留版本，不算变更。</li>
-          <li><span className="chip c-g">锁定后</span> 任何改动先“记为变更”，Agent 对照基线算影响，再定：范围内澄清只记录；范围内调整由项目经理定；正式变更动人日、工期或交付件，要客户书面确认。</li>
+          <li><span className="u-chip c-c">草案期</span> 项目经理“核对完成并锁定”之前：直接改要点卡、留版本，不算变更。</li>
+          <li><span className="u-chip c-g">锁定后</span> 任何改动先“记为变更”，Agent 对照基线算影响，再定：范围内澄清只记录；范围内调整由项目经理定；正式变更动人日、工期或交付件，要客户书面确认。</li>
         </ul>
         <div className="row wrap mt8">
           <RelLink to={`${base(code)}/plan`}>交付管理 › 计划与人日</RelLink>
@@ -228,9 +228,9 @@ export function TeamPage({ code }) {
               <tbody>{keys.persons.map((k) => (
                 <tr key={k.id}>
                   <td>{k.role}</td>
-                  <td>{k.name}{k.signer && <span className="chip c-n ml6">授权书签字人</span>}</td>
+                  <td>{k.name}{k.signer && <span className="u-chip c-n ml6">授权书签字人</span>}</td>
                   <td className="sub">{k.signer ? "授权书签字 · 会议与催办对象" : "会议与催办对象"}</td>
-                  <td><span className={`chip ${k.status === "active" ? "c-g" : "c-n"}`}>{k.status_name}</span></td>
+                  <td><span className={`u-chip ${k.status === "active" ? "c-g" : "c-n"}`}>{k.status_name}</span></td>
                 </tr>
               ))}</tbody>
             </table></div>

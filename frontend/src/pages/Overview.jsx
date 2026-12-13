@@ -9,7 +9,7 @@ import { delivName } from "../delivNames.js";
 import Drawer from "../components/Drawer.jsx";
 import { precheckText, tradeoffText } from "../kbWritable.js";
 import KbLine from "../components/KbLine.jsx";
-import { LIGHT_COLOR, LIGHT_NAME, Legend, Radar, Ring } from "../components/charts.jsx";
+import { LIGHT_NAME, Legend, Radar, Ring } from "../components/charts.jsx";
 import { projectTally } from "../tasks/view.js";
 import { cockpitTodos, gates, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 import { delivTo, LIGHTS, nodesOf, stepLights, worst } from "../cockpit/navTree.js";
@@ -24,7 +24,6 @@ import { currentNode, daysTo, delivLamp, delivParts, findingParts, mmdd, nodeDat
 const LNAME = Object.fromEntries(LIGHTS);
 const Lamp = ({ l }) => <i className={`l l-${l}`} role="img" aria-label={LNAME[l] || LIGHT_NAME[l]} title={LNAME[l] || LIGHT_NAME[l]} />;
 const STEP_TXT = { ok: "完成", b: "进行中", y: "等我", r: "有逾期", g: "未就绪", x: "本项目不做" };
-const TOP_COLOR = { ok: "var(--ok)", b: "var(--cyan)", y: "var(--amber)", r: "var(--crim)", g: "var(--ln2)", x: "var(--ln2)" };
 const EVID = ["自述", "资料", "抽样"];
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -120,7 +119,7 @@ export default function Overview({ code, focus }) {
     <>
       <PageHeader cap={`${p.code} · ${p.service} · ${p.industry} · ${scope.name} · ${p.tier === "strict" ? "严格档" : "标准数据档"}`} title="驾驶舱"
         desc="首页只回答四件事：到哪了、现在做什么、健康不健康、在等谁">
-        <span className={`chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
+        <span className={`u-chip ${p.tier === "strict" ? "c-v" : "c-c"}`}>{p.tier === "strict" ? "资料不出场" : (external ? "当前为外部测试模型 · 只用虚拟数据" : "模型在公司内部")}</span>
       </PageHeader>
       {error && <div className="err">{error.message}</div>}
       {bad.pano && <LoadFail what="工序与关口" onRetry={loadPano} />}
@@ -136,9 +135,9 @@ export default function Overview({ code, focus }) {
 
       {/* 档位对照条（54-v4 TIERBAR）：本档位做什么、不做什么，证据强度 */}
       <section className="pnl pad mt8" aria-label="档位对照">
-        <div className="row g8"><b>本档位做什么、不做什么</b><span className="chip c-n">{scope.name}</span><span className="f1" />
+        <div className="row g8"><b>本档位做什么、不做什么</b><span className="u-chip c-n">{scope.name}</span><span className="f1" />
           <span className="sub">证据强度</span>
-          {EVID.map((x, i) => <span key={x} className={`chip ${i < scope.ev ? "c-c" : "c-n"}`}>{x}</span>)}</div>
+          {EVID.map((x, i) => <span key={x} className={`u-chip ${i < scope.ev ? "c-c" : "c-n"}`}>{x}</span>)}</div>
         <div className="ck2 mt6">
           <div className="sub"><span className="cap">做</span><br />{scope.yes}</div>
           <div className="sub"><span className="cap">不做</span><br />{scope.no}</div>
@@ -149,18 +148,18 @@ export default function Overview({ code, focus }) {
       <section className="pnl pad mt8" aria-label="进度">
         <div className="row g8"><b>① 进度</b>
           <span className="sub">第 {plan?.week ?? p.week}{p.total_weeks ? ` / ${p.total_weeks}` : ""} 周 · 今天 {mmdd(now)}</span>
-          <span className={`chip ${late ? "c-a" : "c-g"}`} title={sched.join("；") || undefined}>● {late ? "预警" : "按期"}</span>
+          <span className={`u-chip ${late ? "c-a" : "c-g"}`} title={sched.join("；") || undefined}>● {late ? "预警" : "按期"}</span>
           <span className="f1" />
-          <Link className="btn sm" to={`${base}/plan`}>调整会议（合并、跳过、加会）</Link>
+          <Link className="u-btn sm" to={`${base}/plan`}>调整会议（合并、跳过、加会）</Link>
         </div>
-        <div className="tl6 mt8" style={{ "--n": nodes.length }}>
+        <div className="tl6 mt8">
           {nodes.map(([id, name, kids]) => {
             const w = worst(kids.map(([s]) => lights[s]));
             const on = id === cur;
             return (
               <Link key={id} to={`${base}/${kids[0][0]}`} data-node={id} data-light={w} aria-current={on ? "step" : undefined}
-                style={{ borderTopColor: TOP_COLOR[w] }} className={on ? "on" : undefined}>
-                <b>{name}</b>{on && <> <span className="chip c-n">当前</span></>}
+                className={on ? "on" : undefined}>
+                <b>{name}</b>{on && <> <span className="u-chip c-n">当前</span></>}
                 <div className="sub mono">{mmdd(dates[id]) || "未排期"}</div>
                 <div className="sub">{STEP_TXT[w]}</div>
               </Link>
@@ -172,16 +171,16 @@ export default function Overview({ code, focus }) {
 
       <section className="pnl pad mt8" aria-label="当前节点">
         <div className="row g8"><b>② 当前：{curNode[1]} · 会前准备</b>
-          {curDate && <span className="chip c-a">{mmdd(curDate)} · {daysTo(curDate, now) >= 0 ? `还有 ${daysTo(curDate, now)} 天` : `已过 ${-daysTo(curDate, now)} 天`}</span>}
+          {curDate && <span className="u-chip c-a">{mmdd(curDate)} · {daysTo(curDate, now) >= 0 ? `还有 ${daysTo(curDate, now)} 天` : `已过 ${-daysTo(curDate, now)} 天`}</span>}
           <span className="f1" />
           {total > 0 && <span className="sub">会前就绪度 <b className="mono">{ready} / {total}</b></span>}
           <RelLink to={`${base}/${curNode[2][0][0]}`}>进入节点</RelLink>
         </div>
-        {total > 0 && <div className="bar mt6"><i style={{ width: `${Math.round((ready / total) * 100)}%`, background: "var(--cyan)" }} /></div>}
+        {total > 0 && <svg className="bar mt6" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect className="fill-c" width={Math.round((ready / total) * 100)} height="4" /></svg>}
         <ul className="lst g4 mt8">
           {left.map((r) => (
             <li key={r.id} className={focus === r.id ? "flash" : undefined} data-node={r.id}>
-              <Link to={r.target}>{r.id.startsWith("deliv:") ? delivName(r.id.slice(6)) : r.title}</Link> <span className={`chip ${r.blocked ? "c-r" : "c-n"}`}>{r.note}</span>
+              <Link to={r.target}>{r.id.startsWith("deliv:") ? delivName(r.id.slice(6)) : r.title}</Link> <span className={`u-chip ${r.blocked ? "c-r" : "c-n"}`}>{r.note}</span>
               <span className="sub"> 卡在：{r.who}</span>
             </li>
           ))}
@@ -196,7 +195,7 @@ export default function Overview({ code, focus }) {
         {/* 六期 #1147：预检与“是否等补齐”取舍卡在 立项 › 预检，驾驶舱只留摘要 */}
         {pre?.defined && (
           <div className="sub" aria-label="知识取舍">
-            {pre.tradeoff && pre.decision?.state === "pending" && <span style={{ color: pre.tradeoff.late ? "var(--crim)" : "var(--amber)" }}>{tradeoffText(pre)} · 是否等补齐待业务负责人决定 </span>}
+            {pre.tradeoff && pre.decision?.state === "pending" && <span className={pre.tradeoff.late ? "tx-r" : "tx-a"}>{tradeoffText(pre)} · 是否等补齐待业务负责人决定 </span>}
             {pre.decision?.state === "decided" && <>知识取舍：业务负责人 {pre.decision.by} 已决定「{pre.decision.choice_name}」 </>}
             <RelLink to={`${base}/p0-kb`}>立项 › 预检</RelLink>
           </div>
@@ -212,7 +211,7 @@ export default function Overview({ code, focus }) {
             <ul className="lst g4">
               {hl.lights.map((x) => (
                 <li key={x.axis}><Link to={linkOf(x.link)} className="row g8">
-                  <Lamp l={x.light} /><b>{x.axis}</b><span className="mono" style={{ color: LIGHT_COLOR[x.light] }}>{x.score}</span>
+                  <Lamp l={x.light} /><b>{x.axis}</b><span className={`mono lt-${x.light}`}>{x.score}</span>
                   <span className="sub">{x.why}</span></Link></li>
               ))}
             </ul>
@@ -222,7 +221,7 @@ export default function Overview({ code, focus }) {
 
       <div className="ck2 mt8">
         <section className="pnl pad" aria-label="关键发现">
-          <div className="row g8"><b>④ 关键发现（随时能讲的三句话）</b><span className="f1" /><span className="chip c-n">差距分析初判</span></div>
+          <div className="row g8"><b>④ 关键发现（随时能讲的三句话）</b><span className="f1" /><span className="u-chip c-n">差距分析初判</span></div>
           {fparts.length > 0 && (
             <div className="row g8 mt6">
               <Ring parts={fparts} center={fparts.reduce((s, x) => s + x.value, 0)} label="判定分布" />
@@ -255,7 +254,7 @@ export default function Overview({ code, focus }) {
         </section>
 
         <section className="pnl pad" aria-label="客户关键人">{/* issue 1332：54-v4 ⑥ 只放客户关键人表格；我方团队在交付设置 › 团队与转交 */}
-          <div className="row g8"><b>⑥ 客户关键人</b><span className="chip c-n">只读</span></div>
+          <div className="row g8"><b>⑥ 客户关键人</b><span className="u-chip c-n">只读</span></div>
           {persons.length > 0 && (
             <div className="mt6"><div className="tbl-wrap">
               <table className="tbl">

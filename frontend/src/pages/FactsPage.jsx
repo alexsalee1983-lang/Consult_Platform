@@ -73,7 +73,7 @@ export function MissingFacts({ code }) {
 
 function FileBtn({ label, disabled, onFile }) {
   return (
-    <label className="btn sm">{label}
+    <label className="u-btn sm">{label}
       <input type="file" accept=".xlsx" hidden disabled={disabled} aria-label={label}
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); }} />
     </label>
@@ -151,8 +151,8 @@ export function FactsPage({ code }) {
           <select className="sm" aria-label={`改 ${fno(f)}`} value={edit.value} onChange={(e) => setEdit({ ...edit, value: e.target.value })}>
             {(f.options || []).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
           </select>
-          <button type="button" className="btn sm" disabled={busy || !who || edit.value === f.value} onClick={() => saveEdit(f)}>保存</button>
-          <button type="button" className="btn sm" onClick={() => setEdit(null)}>取消</button>
+          <button type="button" className="u-btn sm" disabled={busy || !who || edit.value === f.value} onClick={() => saveEdit(f)}>保存</button>
+          <button type="button" className="u-btn sm" onClick={() => setEdit(null)}>取消</button>
         </span>
       );
     }
@@ -161,11 +161,11 @@ export function FactsPage({ code }) {
       <span className="row wrap">
         {refs && <span className="sub">{refs.length ? reportText(refs) : "差距判定已重算"}</span>}
         {(f.fact_status === "pending" || f.fact_status === "evidence") &&
-          <button type="button" className="btn sm" disabled={busy || !who} onClick={() => run(() => api.confirmSurveyFact(p.code, f.id, who))}>确认</button>}
+          <button type="button" className="u-btn sm" disabled={busy || !who} onClick={() => run(() => api.confirmSurveyFact(p.code, f.id, who))}>确认</button>}
         {f.fact_status === "pending" &&
-          <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.needEvidence(p.code, f.id), () => `${fno(f)} 已标缺证，进 现场访谈 › 回收`)}>标缺证</button>}
-        {locked.has(f.qid) ? <span className="chip c-n">客户已确认 · 只读</span>
-          : f.options?.length > 0 && <button type="button" className="btn sm" disabled={busy} onClick={() => setEdit({ id: f.id, value: f.value })}>改</button>}
+          <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.needEvidence(p.code, f.id), () => `${fno(f)} 已标缺证，进 现场访谈 › 回收`)}>标缺证</button>}
+        {locked.has(f.qid) ? <span className="u-chip c-n">客户已确认 · 只读</span>
+          : f.options?.length > 0 && <button type="button" className="u-btn sm" disabled={busy} onClick={() => setEdit({ id: f.id, value: f.value })}>改</button>}
       </span>
     );
   };
@@ -175,9 +175,9 @@ export function FactsPage({ code }) {
       <div className="pnl pad sb mb8" aria-label="事实状态">
         <span className="sub">高置信 {settledAt("高")} · 中置信 {settledAt("中")}（Agent 已审）· 低置信 {lowPending} 条待确认</span>
         <span className="row">
-          <span className={`chip ${pending ? "c-a" : "c-g"}`}>待你确认 {pending}</span>
-          <span className={`chip ${conflict ? "c-a" : "c-n"}`}>冲突 {conflict}</span>
-          <span className={`chip ${missing ? "c-r" : "c-n"}`}>缺证 {missing}</span>
+          <span className={`u-chip ${pending ? "c-a" : "c-g"}`}>待你确认 {pending}</span>
+          <span className={`u-chip ${conflict ? "c-a" : "c-n"}`}>冲突 {conflict}</span>
+          <span className={`u-chip ${missing ? "c-r" : "c-n"}`}>缺证 {missing}</span>
         </span>
       </div>
       {list.length > 0 && (() => {
@@ -191,7 +191,7 @@ export function FactsPage({ code }) {
         );
       })()}
       <ul className="pnl pad lst mb8" aria-label="条件">
-        {cond.map(([t, ok]) => <li key={t} className="row"><span className={`chip ${ok ? "c-g" : "c-a"}`}>{ok ? "已满足" : "待处理"}</span><span className="sub">{t}</span></li>)}
+        {cond.map(([t, ok]) => <li key={t} className="row"><span className={`u-chip ${ok ? "c-g" : "c-a"}`}>{ok ? "已满足" : "待处理"}</span><span className="sub">{t}</span></li>)}
       </ul>
       {st.key === "done" && <div className="pnl pad mb8" role="status">事实清单 v1 已确认（客户确认全部闭环）；新证据到后自动打开 v1.1 重新定稿。</div>}
       {st.key === "reopen" && (
@@ -202,12 +202,12 @@ export function FactsPage({ code }) {
       <div className="pnl pad sub mb8" role="note">差距判定的唯一输入：问卷、访谈、观察、资料 → 事实。你只确认低置信和冲突的；事实错了只在这里改，报告自动重算受影响段落。</div>
       <div className="pnl pad row wrap mb8" aria-label="事实清单 工作台">
         <b>事实清单</b>
-        <span className="chip c-n mono">{st.ver}</span>
-        <span className="chip c-c">表格视图</span>
+        <span className="u-chip c-n mono">{st.ver}</span>
+        <span className="u-chip c-c">表格视图</span>
         <span className="f1" />
         <FileBtn label="导入离线修改" disabled={busy || !cc?.round} onFile={doImport} />
         <FileBtn label="导入客户批注" disabled={busy || !cc?.round} onFile={doImport} />
-        <button type="button" className="btn sm" disabled={busy || !list.length}
+        <button type="button" className="u-btn sm" disabled={busy || !list.length}
           onClick={() => run(() => api.d3ConfirmExport(p.code), (r) => `已导出 ${r?.name || "事实清单客户确认版"}（自动登记轮次）；平台不发邮件，请经公司渠道交客户`)}>导出（自动登记）</button>
       </div>
       {msg && <div className="sub mb8" role="status">{msg}</div>}
@@ -219,13 +219,13 @@ export function FactsPage({ code }) {
           <nav className="pnl pad" aria-label="大纲">
             <div className="cap">大纲 · {domains.length} 域</div>
             <ul className="lst">
-              <li><button type="button" className={`btn sm${dom ? "" : " on"}`} aria-pressed={!dom} onClick={() => setDom("")}>全部</button></li>
+              <li><button type="button" className={`u-btn sm${dom ? "" : " on"}`} aria-pressed={!dom} onClick={() => setDom("")}>全部</button></li>
               {domains.map((d) => {
                 const open = list.some((f) => domainOf(f) === d && needsYou(f));
                 return (
                   <li key={d} className="sb">
-                    <button type="button" className={`btn sm${dom === d ? " on" : ""}`} aria-pressed={dom === d} onClick={() => setDom(d)}>{d}</button>
-                    <span className={`chip ${open ? "c-a" : "c-g"}`}>{open ? "待看" : "已定"}</span>
+                    <button type="button" className={`u-btn sm${dom === d ? " on" : ""}`} aria-pressed={dom === d} onClick={() => setDom(d)}>{d}</button>
+                    <span className={`u-chip ${open ? "c-a" : "c-g"}`}>{open ? "待看" : "已定"}</span>
                   </li>
                 );
               })}
@@ -235,7 +235,7 @@ export function FactsPage({ code }) {
             <div className="sb">
               <span className="row" role="group" aria-label="筛选">
                 {VIEWS.map(([k, n]) => (
-                  <button key={k} type="button" className={`btn sm${view === k ? " on" : ""}`} aria-pressed={view === k} onClick={() => setView(k)}>
+                  <button key={k} type="button" className={`u-btn sm${view === k ? " on" : ""}`} aria-pressed={view === k} onClick={() => setView(k)}>
                     {n}{k === "source" ? "" : ` ${views[k].length}`}
                   </button>
                 ))}
@@ -255,11 +255,11 @@ export function FactsPage({ code }) {
                           <td className="mono">{fno(f)}</td>
                           <td>
                             <button type="button" className="rowbtn" onClick={() => setSel(f.id)}>{f.respondent_role}：{f.label || f.text}</button>
-                            {f.channel === "revise" && <> <span className="chip c-a">已改</span></>}
+                            {f.channel === "revise" && <> <span className="u-chip c-a">已改</span></>}
                           </td>
                           <td className="sub">{sourceRefs(f, facts)}</td>
-                          <td><span className={`chip ${level(f) === "低" ? "c-a" : "c-c"}`}>{level(f)}</span></td>
-                          <td><span className={`chip ${tone}`}>{stt}</span>{f.conflict && <span className="chip c-a">冲突</span>}</td>
+                          <td><span className={`u-chip ${level(f) === "低" ? "c-a" : "c-c"}`}>{level(f)}</span></td>
+                          <td><span className={`u-chip ${tone}`}>{stt}</span>{f.conflict && <span className="u-chip c-a">冲突</span>}</td>
                           <td>{action(f)}</td>
                         </tr>
                       );
@@ -270,7 +270,7 @@ export function FactsPage({ code }) {
             )}
           </section>
           <aside className="pnl pad" aria-label="右栏">
-            <div className="tabs" role="tablist" aria-label="右栏页签">
+            <div className="u-tabs" role="tablist" aria-label="右栏页签">
               {SIDE.map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={side === k} className={side === k ? "on" : ""} onClick={() => setSide(k)}>{n}</button>)}
             </div>
             {side === "review" && (
@@ -279,13 +279,13 @@ export function FactsPage({ code }) {
                 {disputes.length > 0 && <div className="cap mt8">客户异议 {disputes.length}</div>}
                 {disputes.map((i) => (
                   <div key={i.id} className="mt8">
-                    <div className="sub">{i.fact}{i.value ? `（${i.value}）` : ""} <span className="chip c-a">{i.result_name}</span></div>
+                    <div className="sub">{i.fact}{i.value ? `（${i.value}）` : ""} <span className="u-chip c-a">{i.result_name}</span></div>
                     <input aria-label="修改后的事实" className="inp" maxLength={2000} placeholder="修改后的事实（选修改时填）" value={notes[i.id] || ""}
                       onChange={(e) => setNotes({ ...notes, [i.id]: e.target.value })} />
                     <span className="row wrap mt6">
-                      {i.result === "dispute" && <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.d3ConfirmResolve(p.code, i.id, "evidence"))}>补证</button>}
-                      <button type="button" className="btn sm" disabled={busy || !(notes[i.id] || "").trim()} onClick={() => run(() => api.d3ConfirmResolve(p.code, i.id, "change", notes[i.id]))}>修改</button>
-                      <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.d3ConfirmResolve(p.code, i.id, "accept"))}>认可</button>
+                      {i.result === "dispute" && <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.d3ConfirmResolve(p.code, i.id, "evidence"))}>补证</button>}
+                      <button type="button" className="u-btn sm" disabled={busy || !(notes[i.id] || "").trim()} onClick={() => run(() => api.d3ConfirmResolve(p.code, i.id, "change", notes[i.id]))}>修改</button>
+                      <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.d3ConfirmResolve(p.code, i.id, "accept"))}>认可</button>
                     </span>
                   </div>
                 ))}
@@ -293,8 +293,8 @@ export function FactsPage({ code }) {
                 {spots.map((f) => (
                   <div key={`s${f.id}`} className="row wrap mt6">
                     <span className="sub">{fno(f)} {f.respondent_role}：{f.label}</span>
-                    <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.spotCheck(p.code, f.id, true))}>没问题</button>
-                    <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.spotCheck(p.code, f.id, false))}>有问题，退回重定</button>
+                    <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.spotCheck(p.code, f.id, true))}>没问题</button>
+                    <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.spotCheck(p.code, f.id, false))}>有问题，退回重定</button>
                   </div>
                 ))}
               </div>
@@ -341,8 +341,8 @@ export function FactsPage({ code }) {
           {pending ? `还有 ${pending} 条待你确认` : "待你确认已清零，程序对全部评估项自动初判"}
           {missing ? ` · 缺证 ${missing} 条，报告写缺证说明` : ""}
         </span>
-        {pending || !facts ? <button type="button" className="btnp" disabled>确认并开始判定</button>
-          : <Link className="btnp" to={`${b}/n3-report?tab=judge`}>确认并开始判定</Link>}
+        {pending || !facts ? <button type="button" className="u-btn pri" disabled>确认并开始判定</button>
+          : <Link className="u-btn pri" to={`${b}/n3-report?tab=judge`}>确认并开始判定</Link>}
       </div>
       <div className="row mt8">
         <RelLink to={`${b}/n3-report?tab=judge`}>中期汇报 › 报告 › 判定例外</RelLink>

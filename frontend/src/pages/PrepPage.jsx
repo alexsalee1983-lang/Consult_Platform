@@ -198,7 +198,7 @@ function SurveyAlign({ code, strict }) {
       )}
       <div className="sb mb8">
         <div className="sub">你审阅问卷全景、标“访谈要追问”；对齐结论放进每场提纲开头的“本场先确认”。审阅完才能开始访谈。</div>
-        <button type="button" className="btnp" disabled={!agenda.d || rv.done} onClick={() => save({ ...rv, done: true })}>
+        <button type="button" className="u-btn pri" disabled={!agenda.d || rv.done} onClick={() => save({ ...rv, done: true })}>
           {rv.done ? "已审阅" : "审阅完成，注入提纲"}
         </button>
       </div>
@@ -223,7 +223,7 @@ function SurveyAlign({ code, strict }) {
                       <td><span className="mono">{q.qid}</span> {q.text}</td>
                       <td>{q.at.join("、")}</td>
                       <td><StatusChip tone={KINDS[q.reason][1]}>{KINDS[q.reason][0]}</StatusChip></td>
-                      <td><button type="button" className="btn sm" aria-pressed={ask.has(q.qid)} onClick={() => flip("ask", q.qid)}>
+                      <td><button type="button" className="u-btn sm" aria-pressed={ask.has(q.qid)} onClick={() => flip("ask", q.qid)}>
                         {ask.has(q.qid) ? "已标追问" : "标追问"}</button></td>
                     </tr>
                   ))}
@@ -348,8 +348,8 @@ function OfflinePack({ code, strict }) {
         <div className="row mt8">
           <span className="sub">{last ? `上次导出 ${last.at.slice(5, 16).replace("T", " ")} · v${last.version}` : "还没导出过"}</span>
           <span className="f1" />
-          <button type="button" className="btn sm" disabled={busy || strict} onClick={xlsx}>下载资料回收台账</button>
-          <button type="button" className="btnp" disabled={busy || strict} onClick={pack}>导出离线包</button>
+          <button type="button" className="u-btn sm" disabled={busy || strict} onClick={xlsx}>下载资料回收台账</button>
+          <button type="button" className="u-btn pri" disabled={busy || strict} onClick={pack}>导出离线包</button>
         </div>
         {strict && <div className="sub mt6" role="note">严格档资料不出现场，不导出离线包，用现场工具带回摘要卡。</div>}
         {msg.ok && <div className="sub ok-msg mt6" role="status">{msg.ok}</div>}
@@ -388,7 +388,7 @@ export function PrepPage({ code }) {
     <>
       <PageHeader cap={`${p.code} · ${p.industry} · 阶段 ${p.phase_name}`} title={`访谈准备 · ${p.service}`}
         desc="这次现场怎么问、怎么看：问卷对齐 → 提纲 → 观察清单 → 日程；离线包是导出动作">
-        <button type="button" className={pack ? "btn" : "btnp"} onClick={() => setPack(!pack)}>{pack ? "收起离线包" : "导出离线包"}</button>
+        <button type="button" className={pack ? "u-btn" : "u-btn pri"} onClick={() => setPack(!pack)}>{pack ? "收起离线包" : "导出离线包"}</button>
       </PageHeader>
       {pack && <div className="mb8"><OfflinePack code={p.code} strict={strict} /></div>}
       <Tabs label="访谈准备页签" tab={tab} onTab={setTab}

@@ -166,7 +166,7 @@ test("五期 A79：里程碑周次超期时进度栏显示“预警”，悬停�
   stubOverview();
   stub.panorama = async () => ({ ...PANO, schedule: { week: 4, late: true, reasons: ["启动阶段计划第 2 周结束，现在第 4 周仍未完成"] } });
   const c = await render(<Overview code="BANK-A" />);
-  const chip = c.querySelector('section[aria-label="进度"] .chip');
+  const chip = c.querySelector('section[aria-label="进度"] .u-chip');
   expect(chip.textContent).toContain("预警");
   expect(chip.getAttribute("title")).toContain("第 2 周结束");
 });

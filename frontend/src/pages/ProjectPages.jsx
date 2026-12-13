@@ -53,7 +53,7 @@ export function ProjectLayout() {
     <div className="proj-in">
       {strict && (
         <div className="sbn" role="note" aria-label="严格档提示">
-          <span className="chip c-v">严格档 · 只收摘要卡</span>
+          <span className="u-chip c-v">严格档 · 只收摘要卡</span>
           <span className="sub">资料不出客户现场；本页只显示客户书面同意后的去标识摘要卡内容，单位、部门、系统一律用占位符（【单位A】【部门1】【系统1】）</span>
         </div>
       )}
@@ -133,7 +133,7 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
         onSigned={() => { loadGates(); load(); loadOut(); notifyTodos(); }}
         records={{ title: "签署记录", n: signed.length, body: (
           <ul className="lst">
-            {signed.map((d) => <li key={d.code} className="sb"><span>{delivName(d.code, d.title)}</span><span className="chip c-g">已冻结</span></li>)}
+            {signed.map((d) => <li key={d.code} className="sb"><span>{delivName(d.code, d.title)}</span><span className="u-chip c-g">已冻结</span></li>)}
             {signed.length === 0 && <li><EmptyState title="还没有已签署的交付件">交付件过了质量门禁后，在上方签署。</EmptyState></li>}
           </ul>
         ) }}>
