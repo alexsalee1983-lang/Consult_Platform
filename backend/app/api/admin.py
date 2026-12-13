@@ -246,12 +246,10 @@ ALERT_LABELS = ("route", "service", "kind", "source")
 
 
 def prometheus_alerts(url: str) -> list[dict]:
-    import httpx
+    from ..services.gateway import prometheus_alerts_json
 
-    r = httpx.get(f"{url.rstrip('/')}/api/v1/alerts", timeout=3, trust_env=False)
-    r.raise_for_status()
     out = []
-    for a in r.json().get("data", {}).get("alerts", []):
+    for a in prometheus_alerts_json(url).get("data", {}).get("alerts", []):
         if a.get("state") != "firing":
             continue
         lb, an = a.get("labels", {}), a.get("annotations", {})
