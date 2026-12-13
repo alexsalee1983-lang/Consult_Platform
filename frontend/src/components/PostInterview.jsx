@@ -30,7 +30,7 @@ function Question({ code, q, onDone }) {
     <li className="card" aria-label={q.title}>
       <div>{q.title}</div>
       {q.detail && <div className="sub">{q.detail}</div>}
-      <div className="row" style={{ gap: 6, marginTop: 4, flexWrap: "wrap" }}>
+      <div className="row g6 mt4 wrap">
         {q.evidence.map((e) => <span key={e} className="u-chip c-n mono">{e}</span>)}
       </div>
       <div className="row g6 mt6 wrap">
@@ -40,7 +40,7 @@ function Question({ code, q, onDone }) {
         ))}
       </div>
       {NEEDS_TEXT.has(pick) && (
-        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+        <div className="d-g g6 mt6">
           <textarea aria-label="改后的内容" rows={2} value={value} onChange={(e) => setValue(e.target.value)} />
           <div><button className="u-btn pri" disabled={busy || !value.trim()} onClick={() => send(pick, value.trim())}>提交</button></div>
         </div>
@@ -68,7 +68,7 @@ export default function PostInterview({ code }) {
   const done = async () => { await load(); notifyTodos(); };
   const kinds = [...new Map(v.questions.map((q) => [q.kind, q.kind_name])).entries()];
   return (
-    <section className="pnl pad" aria-label="访谈后补充" style={{ marginBottom: 12 }}>
+    <section className="pnl pad mb12" aria-label="访谈后补充">
       <div className="sb"><span className="cap">访谈后补充 · <span className="mono">{v.open}</span></span>
         <span className="row g6"><span className="sub">只问访谈后才知道的，逐题点选，结果写进事实清单</span>
           <StatusChip tone={v.questions.length ? "warn" : "ok"}>已答 {v.history.length} / {v.history.length + v.questions.length}</StatusChip>

@@ -20,8 +20,8 @@ export function BasisChangedBar({ sections, onPick }) {
   const rows = basisSections(sections);
   if (!rows.length) return null;
   return (
-    <section className="pnl pad" aria-label="依据已换版" style={{ borderColor: "var(--amber)" }}>
-      <div className="row" style={{ flexWrap: "wrap" }}>
+    <section className="pnl pad bd-a" aria-label="依据已换版">
+      <div className="row wrap">
         <span className="u-chip c-a">依据已换版</span>
         <span className="sub">{rows.length} 章引用的依据已换新版，按新版核对表述：</span>
         {rows.map((r) => (
@@ -47,7 +47,7 @@ export function ErrataCard({ code, dcode, sections, revision, onPick }) {
     }
   }
   return (
-    <section className="pnl pad" aria-label="勘误卡" style={{ borderColor: "var(--amber)" }}>
+    <section className="pnl pad bd-a" aria-label="勘误卡">
       <div className="sb"><span className="cap">勘误卡</span><span className="u-chip c-a">只提示 · 不改已签内容</span></div>
       <div className="sub">已签署版本 v{revision} 保留不改。以下章节引用的知识有变化，判断是否需要勘误：</div>
       <ul className="lst">

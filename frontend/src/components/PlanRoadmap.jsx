@@ -10,13 +10,13 @@ const PHASE_COLOR = { 短期: "var(--cyan)", 中期: "var(--tx2)", 长期: "var(
 function Gantt({ rm }) {
   if (!rm.bars.length) return <EmptyState title="实施路线图还没有结构化措施">起草实施路线图后自动出图。</EmptyState>;
   const total = Math.max(rm.horizon, 6);
-  const pct = (m) => `${((m - 1) / total) * 100}%`;
+  const pct = (m) => (m - 1) / total;
   return (
     <div role="img" aria-label="实施路线图甘特图" className="col g4">
       <div className="row g12">
         {rm.phases.map((p) => (
           <span key={p.name} className="sub">
-            <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "var(--r-1)", background: PHASE_COLOR[p.name], marginRight: 4 }} />
+            <span className="rm-sq" style={{ "--c": PHASE_COLOR[p.name] }} />
             {p.name}（第 {p.start}～{p.end} 月）{p.count} 项
           </span>
         ))}
@@ -24,14 +24,13 @@ function Gantt({ rm }) {
       {rm.bars.map((b) => {
         const bad = b.missing.length > 0 || b.untraced.length > 0;
         return (
-          <div key={b.id} style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 8, alignItems: "center" }}>
-            <span className="sub" title={b.title} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: bad ? "var(--crim)" : undefined }}>
+          <div key={b.id} className="rm-row">
+            <span className={`sub ell${bad ? " tx-r" : ""}`} title={b.title}>
               <span className="mono">{b.id}</span> {b.title}
             </span>
-            <div style={{ position: "relative", height: 14, background: "var(--s2)", borderRadius: "var(--r-1)" }}>
+            <div className="rm-track">
               <div title={`第 ${b.start}～${b.end} 月 · 追溯 ${b.trace.join("、") || "—"}`}
-                style={{ position: "absolute", left: pct(b.start), width: `${((b.end - b.start + 1) / total) * 100}%`, top: 0, bottom: 0,
-                  background: PHASE_COLOR[b.phase], borderRadius: "var(--r-1)", outline: bad ? "2px solid var(--crim)" : "none" }} />
+                className={`rm-bar${bad ? " bad" : ""}`} style={{ "--x": pct(b.start), "--w": ((b.end - b.start + 1) / total) * 100, "--c": PHASE_COLOR[b.phase] }} />
             </div>
           </div>
         );
