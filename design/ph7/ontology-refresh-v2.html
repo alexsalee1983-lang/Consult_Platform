@@ -84,7 +84,7 @@
   <div class="struct">
     <div class="stack">
       <div class="muted" style="font-size:12px">需求侧：产品视图（写交付件需要什么）</div>
-      <div class="node" style="--c:var(--keep)"><b>产品 / 专项</b><small>NSG · ISO · DSM · SOC · IRE · <span class="add">RES · TPR（占位） · 4 个专项</span></small></div>
+      <div class="node" style="--c:var(--keep)"><b>产品 / 专项</b><small>NSG · CMP（原 ISO） · DSM · SOC · IRE · <span class="add">RES · TPR（占位） · 4 个专项</span></small></div>
       <div class="down">▼</div>
       <div class="node" style="--c:var(--keep)"><b>交付件 D1～D8</b><small>交付形态分一次性项目包、年度订阅（订阅动作：季度复评、新规快评、年度演练、董事会报告）</small></div>
       <div class="down">▼</div>
@@ -173,7 +173,7 @@
     <td>攻击手法库 ATT&amp;CK（企业版）+ ATLAS（AI 版）；外加金融典型场景约 20 个（勒索、供应链投毒、API 滥用、深度伪造核身、内部人员窃取数据等）</td>
     <td>控制项 ↔ 场景，多对多；标作用（防护 / 检测 / 响应 / 恢复）和覆盖强度 1～10</td>
     <td>存：场景定义、手法编号、控制项关联。<br>不存：可利用的漏洞细节（机密级红线）</td>
-    <td>SOC 检测覆盖度；NSG 规划优先级；ISO 风险评估选控制；AI 专项攻击面；TPR 供应链攻击</td></tr>
+    <td>SOC 检测覆盖度；NSG 规划优先级；CMP 风险评估选控制；AI 专项攻击面；TPR 供应链攻击</td></tr>
   <tr><td><b>重要业务服务</b></td>
     <td>银行业参考服务目录约 15 项（支付清算、存取款、对公结算、手机和网上银行、信用卡、跨境汇款等），作为行业参考，可按客户裁剪</td>
     <td>参考服务 ↔ 控制项，标关键程度；链路模板：业务服务 → 支撑系统类型 → 第三方类型 → 数据类别</td>
@@ -212,7 +212,7 @@
 <table>
   <tr><th>产品 / 专项</th><th>GOV</th><th>PPL</th><th>RSK</th><th>AST</th><th>NET</th><th>HST</th><th>IAM</th><th>DAT</th><th>MON</th><th>IRR</th><th>BCR</th><th>SUP</th><th class="add">CRY</th><th class="add">AIS</th></tr>
   <tr><td>NSG 治理规划</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td></tr>
-  <tr><td>ISO 体系</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m3">●</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c"></td></tr>
+  <tr><td>监管合规与管理体系</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m3">●</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m3">●</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c"></td></tr>
   <tr><td>DSM 数据安全</td><td class="c m1">○</td><td class="c"></td><td class="c m1">○</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m3">●</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td></tr>
   <tr><td>SOC 运营</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c m1">○</td><td class="c"></td><td class="c m3">●</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td></tr>
   <tr><td>IRE 事件后评估</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c m1">○</td><td class="c m3">●</td><td class="c m1">○</td><td class="c"></td><td class="c"></td><td class="c"></td></tr>
