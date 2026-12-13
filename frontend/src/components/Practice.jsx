@@ -45,7 +45,7 @@ export default function Practice() {
   const base = st.code ? `/project/${encodeURIComponent(st.code)}` : "";
 
   return (
-    <section className="pnl" aria-label="练习项目" style={{ marginTop: 14, borderColor: "var(--cyan)" }}>
+    <section aria-label="练习项目" className="pnl mt14 bd-cy">
       <div className="row wrap">
         <b>{st.label}</b>
         <span className="u-chip c-n">不计入组合、人日、指标</span>
@@ -57,16 +57,16 @@ export default function Practice() {
             </>
           : <button className="u-btn pri" disabled={busy} onClick={reset}>开始练习</button>}
       </div>
-      <div className="sub" style={{ marginTop: 8, lineHeight: 1.9 }}>
+      <div className="sub mt8 lh19">
         给新人和新功能试用：预置一套跑到“{st.preset}”的完整虚拟数据，带 8 步引导；做错可随时重置；只用虚拟客户，不接触真实数据。
       </div>
-      {msg && <div className="sub" role="status" style={{ marginTop: 6 }}>{msg}</div>}
+      {msg && <div className="sub mt6" role="status">{msg}</div>}
       {st.code && (
-        <div aria-label="8 步引导" style={{ marginTop: 8 }}>
+        <div aria-label="8 步引导" className="mt8">
           <div className="sub">已完成 {done.length} / {st.steps.length}</div>
-          <ol className="row wrap g12" style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+          <ol className="row wrap g12 prac-steps">
             {st.steps.map((s) => (
-              <li key={s.n} style={{ marginRight: 14 }}>
+              <li key={s.n}>
                 <label className="row g6">
                   <input type="checkbox" checked={done.includes(s.n)} onChange={() => toggle(s.n)} aria-label={`第 ${s.n} 步已完成`} />
                   <Link to={s.page ? `${base}/${s.page}` : base}>{s.name}</Link>

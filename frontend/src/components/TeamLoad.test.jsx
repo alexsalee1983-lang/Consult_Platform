@@ -41,8 +41,8 @@ test("负责人在我的项目页底部看到团队负载：估算口径、超�
   expect(panel.textContent).toContain("项目 2（任项目经理 1）");
   expect(panel.textContent).toContain("专家甲超过常值");
   const bars = [...panel.querySelectorAll('[role="meter"] > i')];
-  expect(bars.map((b) => b.style.width)).toEqual(["100%", "67%"]);
-  expect(bars[0].style.background).toBe("var(--crim)");
+  expect(bars.map((b) => b.style.getPropertyValue("--w"))).toEqual(["100", "67"]);
+  expect(bars[0].className).toContain("bg-r");
 });
 
 test("顾问看不到团队负载，也不请求接口", async () => {
