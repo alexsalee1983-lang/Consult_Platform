@@ -46,6 +46,8 @@ AUDIT_CHAIN_VERIFIED = Gauge("cp_audit_chain_verified_timestamp_seconds", "worke
 SELFCHECK_OK = Gauge("cp_selfcheck_ok", "worker 最近一次每日自检的结果（1 通过，0 失败）", registry=REGISTRY)
 SELFCHECK_DONE = Gauge("cp_selfcheck_timestamp_seconds", "worker 最近一次完成每日自检的时间（通过或失败）",
                        registry=REGISTRY)
+CLIENT_ERRORS = Counter("cp_client_errors_total", "前端出错次数（六期 A184：渲染错误、未捕获异常、未处理的 Promise 拒绝；不含原文）",
+                        ["kind"], registry=REGISTRY)
 LOGINS = Counter("cp_auth_logins_total", "登录结果（allowed 成功 / blocked 失败 / locked 失败并锁定）",
                  ["result"], registry=REGISTRY)
 

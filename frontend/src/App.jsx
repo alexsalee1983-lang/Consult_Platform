@@ -10,6 +10,7 @@ import Breadcrumb from "./components/Breadcrumb.jsx";
 import AdvisorDrawer from "./components/AdvisorDrawer.jsx";
 import SysTabs from "./components/SysTabs.jsx";
 import { ADMIN_TABS, AUDIT_TABS, KB_OPS_TABS } from "./systemTabs.js";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";   // 六期 A184 路由级错误边界
 import Login from "./pages/Login.jsx";
 import TaskBack from "./components/TaskBack.jsx";
 import { delivStep, delivTo, DM_TABS, LEGACY, MANAGE, NODES } from "./cockpit/navTree.js";
@@ -66,12 +67,13 @@ const Admin = ({ children }) => <SysTabs tabs={ADMIN_TABS} label="平台管理">
 
 // 左栏一栏到底（五期 A51 → 六期 A139 左栏 v3）；顶部一行：面包屑 + 全局搜索（六期 A127）+ 右上角顾问对话
 function Shell() {
+  const { pathname } = useLocation();
   return (
     <RequireAuth>
       <div className="layout">
         <Sidebar />
         {/* 六期 A139：顶部一行左边面包屑（只在项目里），右边全局搜索（A127）与固定顾问对话入口 */}
-        <main className="content"><div className="topline"><Breadcrumb /><GlobalSearch /></div><TaskBack /><Outlet /></main>
+        <main className="content"><div className="topline"><Breadcrumb /><GlobalSearch /></div><TaskBack /><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary></main>
       </div>
     </RequireAuth>
   );
