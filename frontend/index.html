@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- #1393：nginx 按请求把占位符换成 CSP nonce（frontend/nginx/app.inc），编辑器注入样式时带上 -->
+    <meta name="csp-nonce" content="__CSP_NONCE__" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>安全咨询 Agent 平台</title>

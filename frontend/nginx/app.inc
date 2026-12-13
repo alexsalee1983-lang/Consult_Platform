@@ -5,13 +5,17 @@ server_tokens off;
 
 # 安全响应头（等保自查 ②a，docs/等保三级技术控制自查.md）。
 # CSP：只加载本站脚本和样式，禁止被嵌入、禁止插件；页面不引用任何外部字体、脚本（内网部署）。
-# style-src 允许 'unsafe-inline'：界面组件用 style 属性排版；脚本仍只允许本站文件。
-add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+# style-src 不放 'unsafe-inline'（#1393 渗透 ZAP 10055）：React 的 style 属性走 CSSOM 不受 CSP 限制；
+# 编辑器（CodeMirror）注入的 <style> 带本次请求的 nonce（$request_id，index.html 里由 sub_filter 填入，见下方）。
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-$request_id'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 add_header X-Content-Type-Options nosniff always;
 add_header X-Frame-Options DENY always;
 add_header Referrer-Policy same-origin always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
 add_header Cross-Origin-Opener-Policy same-origin always;
+# 资源只给本站页面用；页面只加载本站资源（内网部署无跨域子资源），开启 COEP 不影响加载。
+add_header Cross-Origin-Resource-Policy same-origin always;
+add_header Cross-Origin-Embedder-Policy require-corp always;
 
 # 用 Docker 内置 DNS 每 10 秒重新解析 backend：后端容器重建换了 IP 后，不用重启前端也能连上。
 # proxy_pass 写成变量，nginx 才会在运行时按 resolver 解析（写死主机名只在启动时解析一次）。
@@ -40,4 +44,12 @@ location /api/ {
 
 location / {
     try_files $uri /index.html;
+}
+
+# index.html（含 try_files 回落和 / 的内部跳转）：填入 CSP nonce，且不缓存（nonce 每次请求不同）。
+# 这里不能写 add_header，否则 server 级安全头不再继承。
+location = /index.html {
+    sub_filter __CSP_NONCE__ $request_id;
+    sub_filter_once off;
+    expires -1;
 }
