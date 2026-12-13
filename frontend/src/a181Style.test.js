@@ -105,3 +105,18 @@ test("系统块：内联样式清零，颜色与布局改类", () => {
   for (const c of [".tx", ".bg-s2", ".brk", ".nw", ".ml-a", ".ai-e", ".fs0", ".ol-0", ".ta-72"]) rule(c);
   assert.match(rule(".tx"), /var\(--tx\)/);
 });
+
+const COMP = ["Intake.jsx", "Closeout.jsx", "Survey.jsx", "MeetingTabs.jsx", "ComponentEdit.jsx", "DirectionBar.jsx", "Evidence.jsx"];
+
+test("组件层（issue 1406 第三批）：按钮/标签/页签全换公共组件", () => {
+  for (const f of COMP) {
+    const s = readFileSync(join(SRC, "components", f), "utf8");
+    assert.doesNotMatch(s, /className=(\{[^}]*|"[^"]*)(?<![\w-])(btn|btnp|chip|tabs)(?![\w-])/, `${f} 仍用旧 .btn/.btnp/.chip/.tabs`);
+  }
+});
+
+test("u-chip 默认底色零优先级，组合 .c-* 时语义色生效；纸面预览覆盖到 u-*", () => {
+  assert.doesNotMatch(rule(".u-chip"), /background|color:/, ".u-chip 不直接定底色，免得压掉 .c-*");
+  assert.match(THEME, /:where\(\.u-chip\)\s*\{[^}]*var\(--s3\)/);
+  for (const c of [".paper .u-btn", ".paper .u-chip"]) rule(c);
+});
