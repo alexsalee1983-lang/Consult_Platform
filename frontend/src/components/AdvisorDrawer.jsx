@@ -17,7 +17,7 @@ function Todos({ items, onGo }) {
     <ul className="conv-list" aria-label="待我处理">
       {items.map((t) => (
         <li key={`${t.kind}:${t.ref_id}`}>
-          <Link to={t.link} onClick={onGo} className="row" style={{ gap: 6, flexWrap: "wrap", textDecoration: "none", color: "var(--tx)" }}>
+          <Link to={t.link} onClick={onGo} className="row g6 wrap lnk-tx">
             <span className="u-chip c-a">{t.kindName}</span>
             <span>{t.title}</span>
             {t.blocked && <span className="sub">卡在：{t.blocked}</span>}

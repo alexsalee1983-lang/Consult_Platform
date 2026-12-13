@@ -32,9 +32,9 @@ export default function PptReturn({ code, dcode, onChanged }) {
   const asks = (res?.items || []).filter((i) => i.options.length);
   const ready = asks.every((i) => pick[i.id]);
   return (
-    <div aria-label="下载改完传回" style={{ marginTop: 12, borderTop: "1px solid var(--ln2)", paddingTop: 8 }}>
+    <div aria-label="下载改完传回" className="mt12 bt-ln2">
       <div className="sub">本地改：下载 PPT（每页元素带隐藏编号）→ 在 Office 里改完 → 传回，平台逐页比对。</div>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6, flexWrap: "wrap" }}>
+      <div className="row g8 mt6 wrap">
         <button type="button" className="u-btn sm" onClick={download}>下载 PPT</button>
         <label className="u-btn sm">传回改好的 PPT
           <input type="file" aria-label="传回改好的 PPT" accept=".pptx" hidden disabled={busy}

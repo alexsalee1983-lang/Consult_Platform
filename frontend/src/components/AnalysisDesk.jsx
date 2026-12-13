@@ -63,7 +63,7 @@ function FindingJudge({ code, x, group, onDone }) {
         )}
       </div>
       {open && group === "priority" && (
-        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+        <div className="gstack g6 mt6">
           <label className="sub">优先级 <select className="sm" aria-label="优先级" value={pr} onChange={(e) => setPr(e.target.value)}>
             {["高", "中", "低"].map((v) => <option key={v} value={v}>{v}{v === x.rule_priority ? "（规则）" : ""}</option>)}
           </select></label>
@@ -73,7 +73,7 @@ function FindingJudge({ code, x, group, onDone }) {
         </div>
       )}
       {open && group === "wording" && (
-        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+        <div className="gstack g6 mt6">
           <textarea aria-label="现状（客户口径）" rows={2} value={cur} onChange={(e) => setCur(e.target.value)} />
           <textarea aria-label="整改建议（客户口径）" rows={2} value={rec} onChange={(e) => setRec(e.target.value)} />
           <div><button className="u-btn pri" disabled={busy || (cur === x.current && rec === x.recommendation)}

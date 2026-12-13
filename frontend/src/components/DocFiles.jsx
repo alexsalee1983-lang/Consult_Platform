@@ -67,7 +67,7 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
           <li key={f.file_key}>
             <span className="u-chip c-n">{f.tier || "文件"}</span> {f.title}
             <span className="sub"> {f.action}</span>
-            {f.custom && <span className="u-chip c-a" style={{ marginLeft: 4 }}>定制</span>}
+            {f.custom && <span className="u-chip c-a ml4">定制</span>}
             {adding && f.id && (
               <button type="button" className="u-btn sm ml6" disabled={busy}
                 onClick={() => change({ remove: [f.id] })}>去掉</button>
@@ -91,7 +91,7 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
         </details>
       )}
       {adding && (
-        <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap", borderTop: "1px solid var(--ln2)", paddingTop: 8 }}>
+        <div className="row g6 mt8 wrap bt-ln2">
           <input aria-label="增加的文件名" placeholder="文件名" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
           <input aria-label="层级" placeholder="层级（办法、规程…）" value={tier} maxLength={16} onChange={(e) => setTier(e.target.value)} className="w-s" />
           <select aria-label="处理" value={action} onChange={(e) => setAction(e.target.value)}>

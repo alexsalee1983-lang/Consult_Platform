@@ -24,7 +24,7 @@ export function ReviewList({ rl, onPick }) {
       <ul className="lst">
         {rl.items.map((x, i) => (
           <li key={`${x.seq}-${x.kind}-${i}`}>
-            <button className="u-btn sm" style={{ textAlign: "left", opacity: rl.round > 1 && !x.changed && x.rank > 0 ? 0.6 : 1 }}
+            <button className={`u-btn sm tal${rl.round > 1 && !x.changed && x.rank > 0 ? " op6" : ""}`}
               onClick={() => x.seq && onPick(x.seq)}>
               <span className={`u-chip ${KIND_CLS[x.kind] || ""}`}>{x.kind}</span> {x.seq ? `第 ${x.seq} 章` : "全件"} · {x.hint}
             </button>
