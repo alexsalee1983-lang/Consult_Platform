@@ -491,3 +491,20 @@ test("issue 1333 人日偏差超过 0.5 天只在“问题与风险”冒一行�
   expect(dv.textContent).toContain("超出计划 6 天");
   expect(c.querySelector('svg[aria-label="人日累积图"]')).toBeNull();
 });
+
+test("issue 1376 客户会议表在计划页（54-v4 主计划含会议），定制页只留一行跳转", async () => {
+  base();
+  stub.planVersions = async () => ({ current: 1, adjust_days: 0, items: [] });
+  stub.clientMeetings = async () => ({ can_edit: true, small_project: false, hint: "",
+    items: [{ name: "启动会", date: "2027-01-06", arrangement: "default", reason: "" }] });
+  let c = await MANAGE("/project/BANK-A/plan");
+  const s = c.querySelector('section[aria-label="客户会议"]');
+  expect(s.textContent).toContain("启动会");
+  expect(s.textContent).toContain("01-06");
+  act(() => root.unmount()); el.remove();
+  stub.customizations = async () => ({ items: [] });
+  c = await render(<Routes><Route path="/project/:code/settings" element={<DeliverySettingsPage code="BANK-A" />} /></Routes>, "/project/BANK-A/settings?tab=custom");
+  expect(c.querySelector('section[aria-label="客户会议"]')).toBeNull();
+  const a = [...c.querySelectorAll("a")].find((x) => x.textContent === "→ 客户会议表已移至计划页");
+  expect(a.getAttribute("href")).toBe("/project/BANK-A/plan");
+});

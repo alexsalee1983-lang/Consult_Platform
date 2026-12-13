@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { LoadFail } from "./common.jsx";
 
-// #1363 ①（54-v4 f-settings）：交付设置 › 定制 › 客户会议。每场会日期、与另一场合并、跳过、加一场会；
+// #1363 ①：客户会议表；issue 1376 按 54-v4 P6.plan（主计划含会议与里程碑）移到交付管理 › 计划 › 主计划与周报。每场会日期、与另一场合并、跳过、加一场会；
 // 项目经理改，每次写一句理由，改动记计划版本并标“需客户确认”。成员只看。
 const ACT_NAMES = { date: "改日期", merge: "合并", skip: "跳过", restore: "恢复默认" };
 const md = (d) => (d ? d.slice(5) : "待定");
