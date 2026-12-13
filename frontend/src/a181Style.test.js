@@ -1,0 +1,41 @@
+// 六期 A181：全平台风格统一（设计稿 55-v3 D 页签）——公共组件 .u-* 进 theme.css，再逐页替换，只改样式。
+// 选中态一律亮白（--tx），琥珀只表示“要你动手”；本文件随每页 PR 追加该页断言。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const SRC = dirname(fileURLToPath(import.meta.url));
+const THEME = readFileSync(join(SRC, "theme.css"), "utf8");
+const rule = (sel) => {
+  const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const m = THEME.match(new RegExp(`(^|\\n|,\\s*|\\}\\s*)${esc}\\s*[,{][^}]*\\}`));
+  assert.ok(m, `theme.css 缺 ${sel}`);
+  return m[0];
+};
+
+test("公共组件齐全：按钮、标签、页签、分段、表格、指标卡、阶段条、圆点", () => {
+  for (const c of [".u-btn", ".u-btn.pri", ".u-btn.ghost", ".u-btn.danger", ".u-btn.sm", ".u-chip", ".u-chip.o",
+    ".u-tabs", ".u-seg", ".u-tbl", ".u-kpi .n", ".bar6", ".bar6 i.d", ".bar6 i.c", ".dot.c"]) rule(c);
+  assert.match(rule(".u-btn"), /height:\s*var\(--ctl-h\)/);
+  assert.match(rule(".u-btn.sm"), /height:\s*var\(--ctl-h-sm\)/);
+  assert.match(rule(".u-btn.pri"), /background:\s*var\(--amber\)/, "主按钮 = 要你动手 = 琥珀");
+});
+
+test("选中态亮白不用琥珀：页签与分段的 .on 用 --tx", () => {
+  for (const sel of [".u-tabs > .on", ".u-seg > .on"]) {
+    const r = rule(sel);
+    assert.match(r, /var\(--tx\)/, `${sel} 应为亮白`);
+    assert.doesNotMatch(r, /--amber|--cyan/, `${sel} 不用琥珀/青`);
+  }
+});
+
+test("我的项目页：用公共组件，不再用旧按钮/页签类，且无内联样式", () => {
+  const s = readFileSync(join(SRC, "pages", "Projects.jsx"), "utf8");
+  assert.doesNotMatch(s, /className="(btn|btnp)"|className="tabs"/, "按钮改 .u-btn，页签改 .u-tabs");
+  assert.doesNotMatch(s, /className=\{?`?chip /, "标签改 .u-chip");
+  assert.match(s, /u-btn pri/);
+  assert.match(s, /className="u-tabs/);
+  assert.equal((s.match(/style=\{\{/g) || []).length, 0, "我的项目页内联样式清零（issue 1394 去 unsafe-inline）");
+});
