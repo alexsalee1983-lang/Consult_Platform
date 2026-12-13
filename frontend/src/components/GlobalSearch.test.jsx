@@ -53,3 +53,12 @@ test("全局搜索：知识专家搜不到我的项目页；系统管理员不�
   expect(hits).toContain("/admin/users");
   expect(c.textContent).not.toContain("在顾问对话里问");
 });
+
+test("issue 1406 搜索框按 57-v3：占位文案与 Ctrl K 提示，Ctrl K 聚焦", async () => {
+  const c = await render();
+  const box = c.querySelector("input.gsrch");
+  expect(box.getAttribute("placeholder")).toBe("搜索项目、交付件、知识条目");
+  expect(c.querySelector(".gsrch-k").textContent).toBe("Ctrl K");
+  await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true })));
+  expect(document.activeElement).toBe(box);
+});

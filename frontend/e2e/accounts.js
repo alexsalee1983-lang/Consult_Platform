@@ -78,7 +78,7 @@ export async function login(page, acct, expect) {
     const { code, step } = await freshCode(acct, from);
     from = step + 1;
     await page.goto("/login");
-    await page.getByLabel("用户名").fill(acct.user);
+    await page.getByLabel("账号").fill(acct.user);
     await page.getByLabel("口令").fill(acct.pass);
     await page.getByLabel(/动态码/).fill(code);
     await page.getByRole("button", { name: "登录" }).click();

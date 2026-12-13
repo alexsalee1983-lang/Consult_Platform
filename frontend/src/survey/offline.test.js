@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   cacheableResponse, clampInterval, precacheList, registerShell, reminderState, route, shellAllowed, staleCaches,
 } from "./offline.js";
-import { buildSw, stripExports } from "./swBuild.js";
+import { buildManifest, buildSw, MANIFEST, stripExports } from "./swBuild.js";
 import { saveDraft } from "./draft.js";
 
 const O = "https://cp.example";
@@ -115,4 +115,13 @@ test("生成的 sw.js 不拦截接口、只缓存静态资源", async () => {
 test("去 export 后不残留模块语法", () => {
   const src = stripExports(read("./offline.js"));
   assert.ok(!/^\s*(export|import)\s/m.test(src));
+});
+
+test("issue 1406 manifest：short_name 用平台全名，带图标，底色取 theme.css 的 --s1", () => {
+  assert.equal(MANIFEST.short_name, "安全咨询 Agent 平台");
+  assert.equal(MANIFEST.icons[0].src, "/favicon.svg");
+  const m = buildManifest(":root { --obs: x; --s1: abc123; --s2: y; }");
+  assert.equal(m.theme_color, "abc123");
+  assert.equal(m.background_color, "abc123");
+  assert.equal(buildManifest("").theme_color, undefined);
 });

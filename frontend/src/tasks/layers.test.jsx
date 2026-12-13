@@ -67,7 +67,7 @@ test("卡片带项目 / 知识标签，点“知识”只看知识卡；知识�
   expect(cards()).toHaveLength(2);
   expect(c.textContent).not.toContain("D4 现状评估报告");
   const types = c.querySelector('[role=group][aria-label="按类型筛选"]');
-  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("审批与认可")).click());
+  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("审批认可")).click());
   expect(cards()).toHaveLength(1);
 });
 
