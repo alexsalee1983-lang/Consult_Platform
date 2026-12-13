@@ -21,7 +21,7 @@ COPY backend/requirements.txt .
 # 国内网络可在构建时传入镜像源：--build-arg PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
 ARG PIP_INDEX_URL=https://pypi.org/simple
 # 基础镜像自带 pip 25.0.1 有 CVE-2025-8869 等（#1418），先升到固定版本再装依赖
-RUN pip install -i ${PIP_INDEX_URL} pip==25.3 \n && pip install -i ${PIP_INDEX_URL} -r requirements.txt
+RUN pip install -i ${PIP_INDEX_URL} pip==25.3 && pip install -i ${PIP_INDEX_URL} -r requirements.txt
 
 COPY backend/alembic.ini ./
 COPY backend/alembic ./alembic
