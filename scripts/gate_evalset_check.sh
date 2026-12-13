@@ -16,7 +16,8 @@ run() {  # $1 名称 $2 容器内题集路径
   if ! docker compose exec -T backend test -f "$2"; then echo "题集不存在：$2"; return; fi
   docker compose exec -T backend python -m app.cli kb-eval "$2" --as "$AS" --out "/tmp/gate1212_$1.json" >"$OUT/$1.txt" 2>&1
   echo "退出码 $?（0 = 准确率 ≥ 90%）"
-  docker compose cp "backend:/tmp/gate1212_$1.json" "$OUT/$1.json" >/dev/null 2>&1 || true
+  # /tmp 是内存盘（#1391），docker cp 读不到，用 exec cat 取
+  docker compose exec -T backend cat "/tmp/gate1212_$1.json" >"$OUT/$1.json" 2>/dev/null || true
   tail -15 "$OUT/$1.txt"
 }
 run samples /srv/knowledge/eval/samples.yaml
