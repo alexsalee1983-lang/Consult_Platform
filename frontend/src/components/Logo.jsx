@@ -32,11 +32,11 @@ export function LogoMark({ size = 32, anim = false }) {
   );
 }
 
-// 字标：“安全咨询”粗、“Agent”中粗 0.94 倍、“平台”常规次级色；不用空格排间距（flex 容器里空白不占位，读屏和复制仍是“安全咨询 Agent 平台”）
+// 字标：“安全咨询”粗、“Agent”中粗 0.94 倍、“平台”常规次级色；三段之间不放空格字符，间距只靠 .wm-en 的外边距（issue 1406，按 57-v3）
 export function Wordmark() {
   return (
     <span className="wm">
-      <span className="wm-b">安全咨询</span> <span className="wm-en">Agent</span> <span className="wm-r">平台</span>
+      <span className="wm-b">安全咨询</span><span className="wm-en">Agent</span><span className="wm-r">平台</span>
     </span>
   );
 }

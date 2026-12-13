@@ -61,7 +61,7 @@ test("从任务卡进入认可页：只显示这一张，面包屑回我的任�
   const c = await render("/kb/bench?v=8");
   expect(c.querySelectorAll("section[aria-label^='条目']").length).toBe(1);
   expect(c.textContent).toContain("条目8");
-  expect(c.textContent).toContain("我的任务 / 审批与认可");
+  expect(c.textContent).toContain("我的任务 / 审批认可");
   await act(async () => { [...c.querySelectorAll("button")].find((b) => b.textContent === "对").click(); });
   const submit = [...c.querySelectorAll("button")].find((b) => b.textContent === "提交");
   await act(async () => { submit.click(); });

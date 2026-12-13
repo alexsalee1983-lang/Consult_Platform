@@ -112,7 +112,8 @@ test("A124 项目内图标条：当前页所在的“我的项目”组常亮，
   const c = await render(<Sidebar />, "/project/BANK-A");
   const cur = [...c.querySelectorAll('.strip .gi[aria-current="true"]')].map((b) => b.getAttribute("aria-label"));
   expect(cur).toEqual(["我的项目"]);
-  expect(c.querySelector(".logo").textContent).toContain("内部 · 安全咨询");
+  expect(c.querySelector(".logo").textContent).not.toContain("内部 · 安全咨询");   // issue 1406：57-v3 去副标
+  expect(c.querySelector(".logo [style]")).toBeNull();
   expect(c.querySelector(".logo").textContent).not.toContain("ADVISORY");
 });
 
@@ -132,4 +133,16 @@ test("1198 质量事件未关闭数角标，系统块页签保持高亮", async 
   const c2 = await render(<Sidebar />, "/admin/models");
   const on = [...c2.querySelectorAll("nav a.on")].map((a) => a.textContent);
   expect(on).toEqual(["平台管理"]);
+});
+
+test("issue 1406 左栏可收起：« 收起后加 mini 类，» 展开还原", async () => {
+  stub.myTasks = async () => ({ tasks: [] });
+  const c = await render(<Sidebar />);
+  const btn = c.querySelector("button.side-fold");
+  expect(btn.getAttribute("aria-label")).toBe("收起左栏");
+  await act(async () => btn.click());
+  expect(c.querySelector("aside").classList.contains("mini")).toBe(true);
+  expect(btn.getAttribute("aria-label")).toBe("展开左栏");
+  await act(async () => btn.click());
+  expect(c.querySelector("aside").classList.contains("mini")).toBe(false);
 });

@@ -14,6 +14,8 @@ import Icon from "./Icon.jsx";
 import { LogoTile, Wordmark } from "./Logo.jsx";
 import ProjectRail from "./ProjectRail.jsx";
 
+const FOLD_KEY = "cp.sideMini";
+
 function statusText(v) {
   const s = String(v);
   if (s === "ok") return "正常";
@@ -157,21 +159,23 @@ export default function Sidebar() {
     return () => { mo.disconnect(); window.removeEventListener("resize", later); cancelAnimationFrame(raf); };
   }, [place]);
 
+  // issue 1406（57-v3）：左栏可收起，只留图形块与图标；记在本机浏览器
+  const [mini, setMini] = useState(() => globalThis.localStorage?.getItem(FOLD_KEY) === "1");
+  const fold = () => setMini((v) => { globalThis.localStorage?.setItem(FOLD_KEY, v ? "0" : "1"); return !v; });
   const groups = navGroups(user, todo, qOpen);
   const allItems = groups.flatMap((g) => g.items);
   const ok = health?.status === "ok";
   let n = 0;
 
   return (
-    <aside ref={aside} className="pnl side" aria-label="导航">
+    <aside ref={aside} className={`pnl side${mini ? " mini" : ""}`} aria-label="导航">
       <i ref={ind} className="nav-ind" aria-hidden="true" />
       <Link className="logo" to="/" aria-label="回到首页" title="回到首页">
         <LogoTile />
-        <div className="logo-t" style={{ lineHeight: 1.2 }}>
-          <div className="logo-name"><Wordmark /></div>
-          <div style={{ fontSize: "var(--fs-6)", letterSpacing: ".16em", color: "var(--tx3)" }}>内部 · 安全咨询</div>
-        </div>
+        <div className="logo-t logo-name"><Wordmark /></div>
       </Link>
+      <button type="button" className="side-fold" onClick={fold} aria-pressed={mini}
+        aria-label={mini ? "展开左栏" : "收起左栏"} title={mini ? "展开左栏" : "收起左栏"}>{mini ? "»" : "«"}</button>
 
       {code && business ? (
         <div className="side-proj" key={`p:${code}`}>

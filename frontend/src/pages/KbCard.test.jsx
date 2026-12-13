@@ -50,7 +50,7 @@ test("黄金样例：任务卡直达只显示这一张，认可后回我的任�
     { ref_id: 45, slot: "SOC.D4.ch4", score: 0.8, why: "x", title: "黄金样例认可：SOC.D4.ch4" }] }));
   stub.kbDecideGolden = vi.fn(async () => ({}));
   const c = await render("/kb/card/golden?ref=44");
-  expect(c.textContent).toContain("我的任务 / 审批与认可");
+  expect(c.textContent).toContain("我的任务 / 审批认可");
   expect(c.textContent).toContain("SOC.D4.ch3");
   expect(c.textContent).not.toContain("SOC.D4.ch4");
   await act(async () => btn(c, "认可").click());

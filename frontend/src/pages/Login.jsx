@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import { Navigate, useLocation } from "react-router";
 import { hasBusinessRole, isAuditor, isSysAdmin, useAuth } from "../auth.jsx";
+import { usePageTitle } from "../components/kit.jsx";
 import { LogoMark, Wordmark } from "../components/Logo.jsx";
 
 // 登录前想去的页面，新登录的账号有权限才回去，否则去首页（同一浏览器换了不同角色的账号时）
@@ -72,6 +73,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   // 试用机免动态码（决策记录 2026-12-03）：后端 /api/health 返回 login_totp_disabled 时不显示动态码输入框
   const [noTotp, setNoTotp] = useState(false);
+  usePageTitle("登录");
   const [up, setUp] = useState(false);
   useEffect(() => {
     api.health().then((h) => { setNoTotp(!!h?.login_totp_disabled); setUp(h?.status === "ok"); }).catch(() => {});
@@ -126,7 +128,7 @@ export default function Login() {
         <div className="sub">使用公司分配的平台账号</div>
 
         <label className="field">
-          <span>用户名</span>
+          <span>账号</span>
           <input autoComplete="username" value={form.username} onChange={set("username")} autoFocus required />
         </label>
         <label className="field">
@@ -145,7 +147,7 @@ export default function Login() {
           {busy ? "正在登录……" : "登录"}
         </button>
         <div className="sub">
-          {noTotp ? "试用环境已关闭动态码，只需用户名和口令。" : "过渡期使用本地账号 + 动态码，接入公司统一认证后改为单点登录。"}连续 5 次失败会临时锁定，30 分钟无操作自动退出。
+          {noTotp ? "试用环境已关闭动态码，只需账号和口令。" : "过渡期使用本地账号 + 动态码，接入公司统一认证后改为单点登录。"}连续 5 次失败会临时锁定，30 分钟无操作自动退出。忘记口令请联系管理员。
         </div>
         <div className="lg-legal">本平台仅供公司安全咨询团队内部使用。平台输出为差距分析、符合性初判与整改建议，不构成任何资质结论。客户资料按项目档位处理，详见告知条款。</div>
       </form>

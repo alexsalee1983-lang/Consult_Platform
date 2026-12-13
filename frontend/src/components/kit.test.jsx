@@ -69,3 +69,11 @@ test("Drawer 从公共组件导出，Esc 关闭", async () => {
   await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
   expect(onClose).toHaveBeenCalled();
 });
+
+test("issue 1406 PageHeader 同步浏览器标题“页名 · 安全咨询 Agent 平台”，离开页面还原", async () => {
+  const c = await render(<PageHeader title="交付管理" />);
+  expect(document.title).toBe("交付管理 · 安全咨询 Agent 平台");
+  expect(c.querySelector("h1").textContent).toBe("交付管理");
+  act(() => root.unmount());
+  expect(document.title).toBe("安全咨询 Agent 平台");
+});

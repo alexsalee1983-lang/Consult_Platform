@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { buildSw, MANIFEST } from "./src/survey/swBuild.js";
+import { buildManifest, buildSw } from "./src/survey/swBuild.js";
 
 // 四期 E2②b：构建时按产物清单生成离线壳 /sw.js 和 /manifest.webmanifest（只缓存静态资源，不缓存接口）
 function swPlugin() {
@@ -12,7 +12,7 @@ function swPlugin() {
       const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
       const { code } = buildSw(read("./src/survey/offline.js"), read("./src/survey/sw.template.js"), Object.keys(bundle));
       this.emitFile({ type: "asset", fileName: "sw.js", source: code });
-      this.emitFile({ type: "asset", fileName: "manifest.webmanifest", source: JSON.stringify(MANIFEST, null, 2) });
+      this.emitFile({ type: "asset", fileName: "manifest.webmanifest", source: JSON.stringify(buildManifest(read("./src/theme.css")), null, 2) });
     },
   };
 }
