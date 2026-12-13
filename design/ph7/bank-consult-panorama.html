@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>银行业综合安全咨询服务 · 框架全景图（讨论稿 v0.2）</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2c; --panel2:#1c2538; --line:#2a3550;
+    --text:#e6ebf5; --muted:#93a0b8;
+    --old:#4c8dff;   /* 现有产品 */
+    --new:#ff9f43;   /* 新增模块 */
+    --tech:#a78bfa;  /* 新技术专项 */
+    --base:#2ec4a6;  /* 底座与本体 */
+    --metric:#f7d154;/* 度量 */
+    --risk:#ff6b81;  /* 痛点 */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 "PingFang SC","Microsoft YaHei",sans-serif;padding:28px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);margin-bottom:20px}
+  .layer{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;position:relative}
+  .layer>.tag{position:absolute;left:-1px;top:-1px;font-size:12px;padding:2px 10px;border-radius:12px 0 10px 0;color:#0f1420;font-weight:700}
+  .layer h2{font-size:15px;margin:10px 0 10px 0}
+  .grid{display:grid;gap:10px}
+  .g7{grid-template-columns:repeat(7,1fr)}
+  .g5{grid-template-columns:repeat(5,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:1.2fr 1fr}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .card b{display:block;margin-bottom:4px}
+  .card small{color:var(--muted);display:block}
+  .risk{border-top:3px solid var(--risk)}
+  .col{border-top:3px solid var(--text)}
+  .chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;margin:3px 4px 0 0;border:1px solid}
+  .c-old{color:var(--old);border-color:var(--old)}
+  .c-new{color:var(--new);border-color:var(--new)}
+  .c-tech{color:var(--tech);border-color:var(--tech)}
+  .c-base{color:var(--base);border-color:var(--base)}
+  .c-metric{color:var(--metric);border-color:var(--metric)}
+  ul{margin:6px 0 0 16px;padding:0}
+  li{margin:2px 0}
+  .arrow{text-align:center;color:var(--muted);font-size:12px;margin:-4px 0 8px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-bottom:16px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+  .dims{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+  .dim{background:var(--panel2);border-left:3px solid var(--base);border-radius:8px;padding:8px 10px}
+  .dim.newdim{border-left-color:var(--new)}
+  .foot{color:var(--muted);font-size:12px;margin-top:16px}
+  .metric-flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .metric-flow .card{flex:1;min-width:150px;border-top:3px solid var(--metric)}
+  .metric-flow i{color:var(--metric);font-style:normal}
+</style>
+</head>
+<body>
+<h1>银行业综合安全咨询服务 · 框架全景图</h1>
+<div class="sub">讨论稿 v0.2（2026-12-13）· 首发对象：国有大行与股份制银行 · 业务安全与反欺诈不在范围内 · 交付形态：一次性项目包 / 年度订阅</div>
+<div class="legend">
+  <span style="--c:var(--risk)">客户痛点</span>
+  <span style="--c:var(--old)">现有产品（编号不变）</span>
+  <span style="--c:var(--new)">新增模块</span>
+  <span style="--c:var(--tech)">新技术专项</span>
+  <span style="--c:var(--metric)">度量闭环</span>
+  <span style="--c:var(--base)">底座与本体</span>
+</div>
+
+<!-- 目标 -->
+<div class="layer" style="text-align:center;border-color:var(--base)">
+  <div style="font-size:17px;font-weight:700">从“合规达标”走到“可证明的数字韧性”</div>
+  <div class="sub" style="margin:4px 0 0">对董事会：风险降了多少 · 对行领导：监管与问责有底 · 对 CISO：一次取证多处复用、投入有依据</div>
+</div>
+
+<!-- 痛点 -->
+<div class="layer">
+  <div class="tag" style="background:var(--risk)">① 痛点洞察</div>
+  <h2>大行未来 5 年七类风险</h2>
+  <div class="grid g7">
+    <div class="card risk"><b>合规叠加</b><small>多套检查重复取证；双罚追责到人；持续可证明</small></div>
+    <div class="card risk"><b>新技术</b><small>行内大模型应用安全；深度伪造冲击身份核验；云原生与 API 攻击面</small></div>
+    <div class="card risk"><b>信创与分布式核心</b><small>迁移期安全能力断档；新栈基线与监测不成熟</small></div>
+    <div class="card risk"><b>运营韧性</b><small>重要业务服务能否在可容忍中断时间内恢复；勒索</small></div>
+    <div class="card risk"><b>第三方与供应链</b><small>数百家外包、云、开源、信创厂商；退出能力弱</small></div>
+    <div class="card risk"><b>对抗升级</b><small>APT 与勒索盯金融；告警淹没真问题；攻防演练常态化</small></div>
+    <div class="card risk"><b>集团穿透与海外</b><small>子公司（理财子、金租、基金）管控；海外分行叠加当地监管</small></div>
+  </div>
+  <div class="card" style="margin-top:10px;border-top:3px solid var(--risk)"><b>贯穿性痛点：组织与投入效能</b><small>三道防线职责不清；董事会问“投了多少、降了多少”答不上来 → 由治理主线与度量闭环承接</small></div>
+</div>
+
+<div class="arrow">▼ 对准痛点</div>
+
+<!-- 入口与形态 -->
+<div class="layer">
+  <div class="tag" style="background:var(--text)">② 入口与交付形态</div>
+  <div class="grid g2" style="margin-top:10px">
+    <div class="grid g3">
+      <div class="card"><b>监管驱动</b><small>新规、检查前 → 专项差距分析（2～4 周）</small></div>
+      <div class="card"><b>事件驱动</b><small>出事、攻防失分 → 事后评估与整改</small></div>
+      <div class="card"><b>规划驱动</b><small>五年规划、新任 CISO → 安全战略规划</small></div>
+    </div>
+    <div class="grid g2" style="grid-template-columns:1fr 1fr">
+      <div class="card"><b>一次性项目包</b><small>每个模块都能独立报价、独立交付，有标准交付件</small></div>
+      <div class="card"><b>年度订阅</b><small>季度复评 · 新规快评 · 年度演练 · 董事会报告 · 海外合规跟踪</small></div>
+    </div>
+  </div>
+</div>
+
+<!-- 五条主线 -->
+<div class="layer">
+  <div class="tag" style="background:var(--old)">③ 五条主线</div>
+  <div class="grid g5" style="margin-top:12px">
+    <div class="card col"><b>治理与战略</b>
+      <span class="chip c-old">NSG 网络安全治理规划</span>
+      <ul><li>安全战略与五年规划</li><li>三道防线与职责</li><li>风险偏好与 KRI</li><li>董事会汇报</li><li class="c-new" style="color:var(--new)">集团穿透管控（子公司、海外）</li></ul></div>
+    <div class="card col"><b>合规与管理体系</b>
+      <span class="chip c-old">管理体系（ISO 27001，海外显性）</span>
+      <ul><li>一控多用的多标准合规</li><li>持续合规与证据管理</li><li>内外审与监管检查准备</li><li style="color:var(--new)">海外分行合规（DORA 及东南亚、港澳、非洲）</li></ul></div>
+    <div class="card col"><b>数据安全与 AI 治理</b>
+      <span class="chip c-old">DSM 数据安全管理</span>
+      <ul><li>分类分级与重要数据</li><li>数据出境</li><li>数据流通与共享</li><li style="color:var(--new)">AI 治理（模型与应用的管理制度）</li></ul></div>
+    <div class="card col"><b>威胁运营与韧性</b>
+      <span class="chip c-old">SOC 运营体系</span><span class="chip c-old">IRE 事件后评估整改</span><span class="chip c-new">RES 运营韧性（新）</span>
+      <ul><li>检测运营与 AI 辅助</li><li>事件响应与复盘</li><li style="color:var(--new)">重要业务服务映射</li><li style="color:var(--new)">可容忍中断、恢复演练</li></ul></div>
+    <div class="card col"><b>第三方与供应链</b>
+      <span class="chip c-new">TPR 第三方风险（新）</span>
+      <ul><li>供应商分级</li><li>准入、持续监测</li><li>集中度风险</li><li>退出与替代预案</li><li>开源与软件物料</li></ul></div>
+  </div>
+</div>
+
+<!-- 新技术专项 -->
+<div class="layer">
+  <div class="tag" style="background:var(--tech)">④ 新技术专项（按需插入任一主线）</div>
+  <div class="grid g4" style="margin-top:12px">
+    <div class="card" style="border-top:3px solid var(--tech)"><b>AI 应用安全评估</b><small>提示词注入、数据泄露、模型供应链、生成内容合规</small></div>
+    <div class="card" style="border-top:3px solid var(--tech)"><b>信创与分布式核心迁移安全</b><small>迁移期安全能力衔接、新栈基线与监测</small></div>
+    <div class="card" style="border-top:3px solid var(--tech)"><b>后量子密码迁移规划</b><small>密码资产清点、风险排序、迁移路线；衔接密评差距分析</small></div>
+    <div class="card" style="border-top:3px solid var(--tech)"><b>云原生与 API 安全</b><small>开放银行接口、容器与微服务、资产边界</small></div>
+  </div>
+</div>
+
+<!-- 度量 -->
+<div class="layer">
+  <div class="tag" style="background:var(--metric)">⑤ 度量闭环（每年复评）</div>
+  <div class="metric-flow" style="margin-top:12px">
+    <div class="card"><b>成熟度评分</b><small>按统一控制域打分，公开来源同业参照</small></div><i>→</i>
+    <div class="card"><b>关键风险指标 KRI</b><small>进入风险偏好，季度报董事会</small></div><i>→</i>
+    <div class="card"><b>量化风险</b><small>损失口径，回答“降了多少”</small></div><i>→</i>
+    <div class="card"><b>投入优先级</b><small>下一年专项与预算排序</small></div>
+  </div>
+</div>
+
+<!-- 底座 -->
+<div class="layer" style="border-color:var(--base)">
+  <div class="tag" style="background:var(--base)">⑥ 底座：统一控制库与本体（一控多用）</div>
+  <div style="margin-top:12px">
+    <b>标准映射：</b>
+    <span class="chip c-base">等保 2.0</span><span class="chip c-base">关基条例</span><span class="chip c-base">密码应用与密评</span><span class="chip c-base">数据安全法 / 个保法及配套</span><span class="chip c-base">金融监管总局、人民银行规章</span><span class="chip c-base">事件报告时限</span><span class="chip c-base">ISO 27001 / 27701 / 42001</span><span class="chip c-new">海外：DORA 及各地区规定</span>
+  </div>
+  <div style="margin-top:8px">
+    <b>控制域：</b>现有 12 域 + <span class="chip c-new">密码与量子</span><span class="chip c-new">AI 安全</span>（业务安全与反欺诈不纳入）
+  </div>
+  <div class="dims">
+    <div class="dim"><b>维度 1：控制</b><small>现有；回答“该做什么”</small></div>
+    <div class="dim newdim"><b>维度 2：威胁场景</b><small>控制 ↔ 攻击手法；回答“防得住什么”。全产品通用</small></div>
+    <div class="dim newdim"><b>维度 3：重要业务服务</b><small>业务 → 系统 → 第三方 → 数据；全产品可挂，韧性、第三方、数据主线用得最深</small></div>
+    <div class="dim newdim"><b>维度 4：行业与机构层级</b><small>同一控制在大行、股份行、城农商行做多深；全产品通用</small></div>
+  </div>
+</div>
+
+<div class="foot">
+  资质边界：本服务只做差距分析、符合性初判、整改建议，不出具等保测评、密评、认证结论。<br>
+  平台承接：知识中心维护统一控制库与多维本体；Agent 组按产品视图生成交付件；顾问负责客户访谈、判断与签署。
+</div>
+</body>
+</html>

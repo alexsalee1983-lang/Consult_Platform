@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>银行业综合安全咨询 · 服务产品目录与 SOW（讨论稿 2026-12-13）</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2c; --panel2:#1c2538; --line:#2a3550;
+    --text:#e6ebf5; --muted:#93a0b8;
+    --need:#ff6b81;   /* 客户需求 */
+    --old:#4c8dff;    /* 现有产品 */
+    --new:#ff9f43;    /* 新增产品 */
+    --tech:#a78bfa;   /* 新技术专项 */
+    --sub:#f7d154;    /* 订阅 */
+    --base:#2ec4a6;   /* 底座 */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:13.5px/1.6 "PingFang SC","Microsoft YaHei",sans-serif;padding:26px;max-width:1560px}
+  h1{font-size:22px;margin:0 0 4px}
+  h2{font-size:16px;margin:28px 0 10px;padding-left:10px;border-left:4px solid var(--c,var(--text))}
+  h3{font-size:14px;margin:18px 0 6px;color:var(--c)}
+  .sub{color:var(--muted);margin-bottom:12px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-bottom:12px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+  .goal{background:var(--panel);border:1px solid var(--base);border-radius:12px;padding:12px;text-align:center;margin-bottom:10px}
+  .goal b{font-size:17px}
+  .goal small{display:block;color:var(--muted)}
+  /* 全景行 */
+  .pano{display:grid;grid-template-columns:230px 1fr 190px;gap:8px}
+  .hd{color:var(--muted);font-size:12px;padding:0 4px}
+  .need{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--need);border-radius:8px;padding:8px 10px}
+  .need b{display:block}
+  .need small{color:var(--muted);font-size:12px}
+  .line{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:8px 10px}
+  .line .t{font-weight:700;margin-bottom:4px}
+  .line .t span{color:var(--muted);font-weight:400;font-size:12px;margin-left:6px}
+  .chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;margin:3px 4px 0 0;border:1px solid var(--c);color:var(--text);background:rgba(255,255,255,0.02)}
+  .chip.entry::after{content:" ★";color:var(--sub)}
+  .buyer{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--muted);font-size:12px}
+  .forms{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px;margin-top:10px}
+  .card{background:var(--panel2);border:1px solid var(--line);border-top:3px solid var(--c,var(--line));border-radius:9px;padding:10px 12px}
+  .card b{display:block;margin-bottom:3px}
+  .card small{color:var(--muted);display:block;font-size:12px}
+  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+  .tier{border:1px solid var(--sub);border-radius:7px;padding:6px 8px;font-size:12px}
+  .tier b{color:var(--sub)}
+  .base{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .base .card{--c:var(--base)}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--muted);font-weight:600;white-space:nowrap}
+  td.code{white-space:nowrap;font-weight:700}
+  td.code.old{color:var(--old)} td.code.new{color:var(--new)} td.code.tech{color:var(--tech)}
+  .muted{color:var(--muted)}
+  .note{color:var(--muted);font-size:12px;margin-top:6px}
+  .star{color:var(--sub)}
+</style>
+</head>
+<body>
+<h1>银行业综合安全咨询 · 服务产品目录与 SOW</h1>
+<div class="sub">讨论稿 v1 · 2026-12-13 · 首发对象：国有大行与股份制银行 · 不含业务安全与反欺诈 · 交付形态：一次性项目包与年度订阅 · 周期为参考值，待按公司报价口径校准 · 新产品编号为暂定，尚未登记</div>
+<div class="legend">
+  <span style="--c:var(--need)">客户需求子类</span><span style="--c:var(--old)">现有产品（编号不变，扩展子产品）</span>
+  <span style="--c:var(--new)">新增产品</span><span style="--c:var(--tech)">新技术专项</span><span style="--c:var(--sub)">订阅 / ★ 首单入口</span><span style="--c:var(--base)">底座</span>
+</div>
+
+<!-- ============ 全景图 ============ -->
+<h2 style="--c:var(--base)">一、整体框架全景图</h2>
+<div class="goal"><b>从“合规达标”走到“可证明的数字韧性”</b><small>只做差距分析、符合性初判、整改建议，不出具测评、密评、认证结论</small></div>
+
+<div class="pano">
+  <div class="hd">客户需求子类（大行）</div><div class="hd">产品线 → 子产品</div><div class="hd">主要采购部门</div>
+
+  <div class="need"><b>治理与投入效能</b><small>五年规划、三道防线、集团和海外管控、董事会问“降了多少”</small></div>
+  <div class="line" style="--c:var(--old)"><div class="t">① 治理与战略 · NSG<span>网络安全治理规划</span></div>
+    <span class="chip entry" style="--c:var(--old)">NSG-1 安全战略与五年规划</span><span class="chip" style="--c:var(--old)">NSG-2 治理架构与三道防线</span><span class="chip" style="--c:var(--new)">NSG-3 集团穿透与海外管控</span><span class="chip" style="--c:var(--new)">NSG-4 KRI 与董事会报告</span><span class="chip" style="--c:var(--new)">NSG-5 安全度量与量化风险</span></div>
+  <div class="buyer">信息科技部 / 金融科技部 · 风险管理部 · 董事会办公室</div>
+
+  <div class="need"><b>合规叠加</b><small>多套检查重复取证、新规密集、双罚追责、海外分行当地监管</small></div>
+  <div class="line" style="--c:var(--old)"><div class="t">② 监管合规与管理体系<span>以国内强制监管为主线；ISO 退为管理体系方法，只在海外显性</span></div>
+    <span class="chip" style="--c:var(--new)">CMP-1 合规义务清单与一控多用映射</span><span class="chip" style="--c:var(--new)">CMP-2 等保与关基差距分析、迎检准备</span><span class="chip entry" style="--c:var(--new)">CMP-3 金融监管专项差距分析</span><span class="chip" style="--c:var(--old)">CMP-4 管理体系建设与对标</span><span class="chip" style="--c:var(--new)">CMP-5 海外分行合规差距分析</span></div>
+  <div class="buyer">内控合规部 · 信息科技部 · 内审部 · 海外机构管理部</div>
+
+  <div class="need"><b>数据与 AI 治理</b><small>数据安全管理办法落地、分类分级、个人信息、数据出境、行内大模型治理</small></div>
+  <div class="line" style="--c:var(--old)"><div class="t">③ 数据安全与 AI 治理 · DSM<span>数据安全管理</span></div>
+    <span class="chip" style="--c:var(--old)">DSM-1 数据安全治理体系</span><span class="chip" style="--c:var(--old)">DSM-2 分类分级与重要数据识别</span><span class="chip" style="--c:var(--new)">DSM-3 个人信息保护合规</span><span class="chip" style="--c:var(--new)">DSM-4 数据出境合规</span><span class="chip" style="--c:var(--new)">DSM-5 AI 治理体系</span></div>
+  <div class="buyer">数据管理部 · 内控合规部 · 信息科技部</div>
+
+  <div class="need"><b>对抗升级与运营韧性</b><small>告警淹没真问题、事件讲不清影响、攻防常态化、重要业务能否按时恢复</small></div>
+  <div class="line" style="--c:var(--old)"><div class="t">④ 威胁运营与韧性 · SOC / IRE / RES<span>RES 首发</span></div>
+    <span class="chip" style="--c:var(--old)">SOC-1 SOC 运营体系设计</span><span class="chip" style="--c:var(--new)">SOC-2 检测覆盖度评估</span><span class="chip" style="--c:var(--new)">SOC-3 运营成效评估与优化</span><br>
+    <span class="chip entry" style="--c:var(--old)">IRE-1 事件后评估与整改</span><span class="chip" style="--c:var(--new)">IRE-2 应急响应体系与预案</span><span class="chip" style="--c:var(--new)">IRE-3 攻防演练复盘与整改</span><br>
+    <span class="chip" style="--c:var(--new)">RES-1 重要业务服务与韧性映射</span><span class="chip" style="--c:var(--new)">RES-2 韧性场景演练设计与评估</span></div>
+  <div class="buyer">信息科技部（安全处、运维、数据中心）· 风险管理部（业务连续性）</div>
+
+  <div class="need"><b>第三方与供应链</b><small>数百家外包、云、信创厂商；集中度风险；退出能力弱</small></div>
+  <div class="line" style="--c:var(--new)"><div class="t">⑤ 第三方与供应链 · TPR<span>先占位，二期推出</span></div>
+    <span class="chip" style="--c:var(--new)">TPR-1 第三方风险管理体系</span><span class="chip" style="--c:var(--new)">TPR-2 关键供应商与集中度评估</span><span class="chip" style="--c:var(--new)">TPR-3 退出与替代预案</span></div>
+  <div class="buyer">信息科技部 · 采购部 · 风险管理部</div>
+
+  <div class="need"><b>新技术挑战</b><small>行内大模型、深度伪造、后量子、信创与分布式核心、开放银行 API</small></div>
+  <div class="line" style="--c:var(--tech)"><div class="t">⑥ 新技术专项（可插入任一产品线）</div>
+    <span class="chip entry" style="--c:var(--tech)">AIS-1 AI 应用安全评估</span><span class="chip" style="--c:var(--tech)">AIS-2 大模型平台与智能体安全架构评审</span><span class="chip entry" style="--c:var(--tech)">PQC-1 密码资产清点与量子风险评估</span><span class="chip" style="--c:var(--tech)">PQC-2 密码敏捷性与迁移路线图</span><span class="chip" style="--c:var(--tech)">XCM-1 信创与分布式核心迁移安全评估</span><span class="chip" style="--c:var(--tech)">API-1 开放银行 API 与云原生安全评估</span></div>
+  <div class="buyer">金融科技部 · 信息科技部 · 数据管理部（AI）</div>
+</div>
+
+<div class="forms">
+  <div class="card" style="--c:var(--sub)"><b>三个入口 → ★ 首单产品</b><small>监管驱动：CMP-3 金融监管专项差距分析（2～4 周）<br>事件驱动：IRE-1 事件后评估与整改<br>规划驱动：NSG-1 安全战略与五年规划<br>新技术驱动：AIS-1、PQC-1</small></div>
+  <div class="card" style="--c:var(--old)"><b>一次性项目包</b><small>每个子产品独立报价、独立交付；可按部门单独采购，也可组合打包（例：NSG-1 + CMP-1 + RES-1）</small></div>
+  <div class="card" style="--c:var(--sub)"><b>年度订阅：持续合规与韧性服务</b>
+    <div class="tiers">
+      <div class="tier"><b>基础</b><br>季度复评 · 新规快评 · 迎检准备</div>
+      <div class="tier"><b>增强</b><br>基础 + 季度董事会报告 + 年度韧性演练</div>
+      <div class="tier"><b>领先</b><br>增强 + 海外合规跟踪 + 每年一个新技术专项</div>
+    </div></div>
+</div>
+
+<div class="base">
+  <div class="card"><b>统一控制库（14 域）</b><small>一控多用：等保、关基、密码、数据、金融监管、ISO、海外辖区映射到同一套控制项和证据项</small></div>
+  <div class="card"><b>五维本体</b><small>行业 · 地域 · 威胁场景 · 重要业务服务 · 机构层级</small></div>
+  <div class="card"><b>度量闭环</b><small>成熟度 → KRI → 量化风险 → 下一年投入优先级；每年复评</small></div>
+  <div class="card"><b>平台交付</b><small>知识中心 + Agent 组主笔 + 顾问审核署名；交付件骨架 D1～D8</small></div>
+</div>
+
+<!-- ============ SOW ============ -->
+<h2 style="--c:var(--old)">二、通用 SOW 骨架（所有子产品共用）</h2>
+<table>
+  <tr><th>条款</th><th>内容</th></tr>
+  <tr><td>标准交付件</td><td>D1 项目启动包（范围确认单、WBS、启动会材料）· D2 调研包（资料清单、访谈提纲）· D3 事实清单（带证据编号）· D4 现状评估与差距分析报告 · D5 方案设计 · D6 制度文件包 · D7 实施路线图 · D8 高层汇报材料。各子产品按需选用，下表只列差异部分</td></tr>
+  <tr><td>工作方法</td><td>资料审阅 + 关键角色访谈 + 现场核查（抽样）+ 依据映射 + 差距分析 + 方案设计 + 汇报确认</td></tr>
+  <tr><td>客户配合</td><td>指定对接人；按资料清单提供资料（机密级内容不收：口令、密钥、可利用漏洞细节、完整拓扑与 IP 规划、业务数据样本）；安排访谈；按期确认阶段成果</td></tr>
+  <tr><td>不包含</td><td>等保测评、密评、认证等结论；渗透测试和攻防实施（另行签约）；产品采购与系统实施；业务安全与反欺诈</td></tr>
+  <tr><td>验收</td><td>按交付件清单逐项确认；D4 每条差距有证据、依据和影响；D7 每条建议写明责任方、时间、资源、依赖</td></tr>
+  <tr><td>数据保护</td><td>按告知模板与合同条款：资料只用于本项目，结项后按保留期删除；严格档项目资料不出客户现场</td></tr>
+</table>
+
+<h2 style="--c:var(--old)">三、子产品 SOW 简表</h2>
+
+<h3 style="--c:var(--old)">① 治理与战略 · NSG</h3>
+<table>
+  <tr><th>编号</th><th>子产品</th><th>解决的需求</th><th>范围与关键活动</th><th>核心交付件</th><th>参考周期</th><th>形态</th></tr>
+  <tr><td class="code old">NSG-1 ★</td><td>安全战略与五年规划</td><td>十五五科技规划、新任 CISO</td><td>战略对齐（业务、科技、监管）；全域成熟度评估；公开来源同业参照；目标架构与重点工程</td><td>D4 成熟度评估报告 · D5 安全战略与目标架构 · D7 五年路线图与年度分解 · D8 董事会汇报</td><td>10～14 周</td><td>一次性</td></tr>
+  <tr><td class="code old">NSG-2</td><td>治理架构与三道防线</td><td>职责不清、多头管理</td><td>组织与职责诊断；三道防线职责矩阵；委员会机制；考核与问责</td><td>D4 · D5 治理架构方案 · D6 安全管理办法、职责矩阵</td><td>4～6 周</td><td>一次性</td></tr>
+  <tr><td class="code new">NSG-3</td><td>集团穿透与海外管控</td><td>子公司、海外分行管不住</td><td>集团管控模式；子公司与海外分行分级要求；报告线与检查机制</td><td>D4 · D5 集团管控方案 · D6 子公司与境外机构安全管理办法</td><td>6～8 周</td><td>一次性</td></tr>
+  <tr><td class="code new">NSG-4</td><td>KRI 与董事会报告</td><td>董事会看不懂安全</td><td>风险偏好陈述；KRI 指标库与阈值；董事会报告模板与首期报告</td><td>D5 KRI 体系 · D8 董事会报告</td><td>4～6 周</td><td>一次性；订阅含季度报告</td></tr>
+  <tr><td class="code new">NSG-5</td><td>安全度量与量化风险</td><td>“投了多少、降了多少”</td><td>度量体系设计；关键场景量化风险（损失口径）；投入优先级测算</td><td>D4 量化风险报告 · D5 度量体系 · D7 投入优先级</td><td>6～8 周</td><td>一次性；订阅年度复评</td></tr>
+</table>
+
+<h3 style="--c:var(--old)">② 监管合规与管理体系（平台内部产品编码仍为 iso，解冻后再定是否改）</h3>
+<table>
+  <tr><th>编号</th><th>子产品</th><th>解决的需求</th><th>范围与关键活动</th><th>核心交付件</th><th>参考周期</th><th>形态</th></tr>
+  <tr><td class="code new">CMP-1</td><td>合规义务清单与一控多用映射</td><td>多套检查重复取证</td><td>合规义务清单（按机构类型、层级、业务、辖区）；统一控制矩阵；证据要求与证据复用清单</td><td>合规义务清单 · 统一控制矩阵 · 证据复用清单 · D7</td><td>6～8 周</td><td>一次性；订阅维护</td></tr>
+  <tr><td class="code new">CMP-2</td><td>等保与关基差距分析、迎检准备</td><td>等保测评、关基检查前</td><td>等保 2.0 三级/四级、关基条例、GB/T 39204 差距分析；迎检材料与整改优先级（不出具测评结论）</td><td>D4 符合性初判与差距报告 · D7 整改计划</td><td>3～6 周</td><td>一次性；订阅含年度迎检准备</td></tr>
+  <tr><td class="code new">CMP-3 ★</td><td>金融监管专项差距分析</td><td>新规出台、监管检查前</td><td>选定一部或一组金融监管依据（信息科技风险、外包、业务连续性、两部数据安全管理办法、事件报告、操作风险）；差距分析与整改优先级</td><td>D4 符合性初判与差距报告 · D7 整改计划 · D8</td><td>2～4 周</td><td>一次性；订阅含新规快评</td></tr>
+  <tr><td class="code old">CMP-4</td><td>管理体系建设与对标</td><td>体系建立、换版、可选认证准备</td><td>ISO 27001/22301/42001 体系建设：范围界定；风险评估；适用性声明；文件体系；内审与管理评审辅导（只做认证准备）</td><td>D4 · D5 体系方案 · D6 体系文件包（手册、程序、记录表单）</td><td>12～16 周</td><td>一次性</td></tr>
+  <tr><td class="code new">CMP-5</td><td>海外分行合规差距分析</td><td>当地监管看不清</td><td>按辖区（首发港澳、新、马、泰、印尼、越）梳理义务，显性对标 ISO 27001/22301；与总行控制对照；差距与本地化要求</td><td>辖区义务清单 · D4 · D7</td><td>每辖区 4～6 周</td><td>一次性；订阅含海外跟踪</td></tr>
+</table>
+
+<h3 style="--c:var(--old)">③ 数据安全与 AI 治理 · DSM</h3>
+<table>
+  <tr><th>编号</th><th>子产品</th><th>解决的需求</th><th>范围与关键活动</th><th>核心交付件</th><th>参考周期</th><th>形态</th></tr>
+  <tr><td class="code old">DSM-1</td><td>数据安全治理体系</td><td>数据安全管理办法落地</td><td>组织与职责；制度体系；数据安全风险评估；技术能力规划</td><td>D4 · D5 体系方案 · D6 数据安全管理办法等 · D7</td><td>10～14 周</td><td>一次性</td></tr>
+  <tr><td class="code old">DSM-2</td><td>分类分级与重要数据识别</td><td>分级不清、重要数据目录</td><td>分类分级规则；样板业务域梳理；重要数据和核心数据识别方法</td><td>分类分级规范 · 样板目录 · D7 推广计划</td><td>6～10 周</td><td>一次性</td></tr>
+  <tr><td class="code new">DSM-3</td><td>个人信息保护合规</td><td>个保合规审计要求</td><td>个人信息处理活动梳理；差距分析；合规审计准备（不出审计结论）</td><td>处理活动清单 · D4 · D6 制度与告知文本 · D7</td><td>6～8 周</td><td>一次性；订阅年度复评</td></tr>
+  <tr><td class="code new">DSM-4</td><td>数据出境合规</td><td>海外分行与境外服务的数据流</td><td>出境场景梳理；路径判断（安全评估、标准合同、认证、豁免）；申报材料准备辅导</td><td>出境场景清单 · 路径判断 · D7</td><td>4～6 周</td><td>一次性</td></tr>
+  <tr><td class="code new">DSM-5</td><td>AI 治理体系</td><td>行内大模型应用快速增加</td><td>AI 治理架构；应用清单与分级；备案与标识义务；模型风险管理制度</td><td>D5 AI 治理方案 · D6 AI 应用管理办法 · 应用分级清单</td><td>6～8 周</td><td>一次性</td></tr>
+</table>
+
+<h3 style="--c:var(--old)">④ 威胁运营与韧性 · SOC / IRE / RES</h3>
+<table>
+  <tr><th>编号</th><th>子产品</th><th>解决的需求</th><th>范围与关键活动</th><th>核心交付件</th><th>参考周期</th><th>形态</th></tr>
+  <tr><td class="code old">SOC-1</td><td>SOC 运营体系设计</td><td>建设或重构 SOC</td><td>组织与人员；运营流程；告警分级；平台与数据源；度量指标</td><td>D4 · D5 运营体系方案 · D6 事件分级响应办法、监测处置规程、值班规程 · D7</td><td>8～12 周</td><td>一次性</td></tr>
+  <tr><td class="code new">SOC-2</td><td>检测覆盖度评估</td><td>“防得住什么”说不清</td><td>按金融威胁场景和 ATT&amp;CK 对照现有检测规则与数据源；覆盖热力图；补强优先级</td><td>覆盖度热力图 · D4 · D7</td><td>4～6 周</td><td>一次性；订阅年度复评</td></tr>
+  <tr><td class="code new">SOC-3</td><td>运营成效评估与优化</td><td>告警淹没、成效难证明</td><td>运营指标诊断；流程与人效分析；AI 辅助运营场景规划</td><td>D4 成效评估 · D5 优化方案 · D7</td><td>4～6 周</td><td>一次性</td></tr>
+  <tr><td class="code old">IRE-1 ★</td><td>事件后评估与整改</td><td>出了事件</td><td>事件全过程复盘；根因与影响分析；整改方案与跟踪</td><td>D3 事件事实清单 · D4 评估报告 · D7 整改计划 · D8</td><td>4～8 周</td><td>一次性</td></tr>
+  <tr><td class="code new">IRE-2</td><td>应急响应体系与预案</td><td>报告时限、预案不可用</td><td>应急组织；分级与报告流程（对齐国家和人民银行报告时限）；专项预案</td><td>D5 应急体系方案 · D6 总体与专项预案</td><td>6～8 周</td><td>一次性</td></tr>
+  <tr><td class="code new">IRE-3</td><td>攻防演练复盘与整改</td><td>演练失分</td><td>演练结果复盘（不含攻防实施）；暴露问题归因；整改与下次演练准备</td><td>D4 复盘报告 · D7 整改计划</td><td>3～5 周</td><td>一次性；订阅可年度</td></tr>
+  <tr><td class="code new">RES-1</td><td>重要业务服务与韧性映射</td><td>重要业务能否按时恢复</td><td>识别重要业务服务；映射 业务 → 系统 → 第三方 → 数据；设定可容忍中断时间；韧性差距</td><td>重要业务服务清单 · 韧性映射图 · D4 · D7</td><td>8～10 周</td><td>一次性</td></tr>
+  <tr><td class="code new">RES-2</td><td>韧性场景演练设计与评估</td><td>演练流于形式</td><td>设计严重但可能的场景（如勒索、核心系统故障、关键供应商中断）；桌面推演组织；评估与改进</td><td>场景剧本 · 演练评估报告 · D7</td><td>4～6 周</td><td>一次性；订阅年度演练</td></tr>
+</table>
+
+<h3 style="--c:var(--new)">⑤ 第三方与供应链 · TPR（占位，二期）</h3>
+<table>
+  <tr><th>编号</th><th>子产品</th><th>解决的需求</th><th>范围与关键活动</th><th>核心交付件</th><th>参考周期</th><th>形态</th></tr>
+  <tr><td class="code new">TPR-1</td><td>第三方风险管理体系</td><td>只在签合同时发问卷</td><td>分级准入、持续监测、合同条款、退出全生命周期</td><td>D5 · D6 第三方管理办法 · 分级标准</td><td>8～10 周</td><td>一次性</td></tr>
+  <tr><td class="code new">TPR-2</td><td>关键供应商与集中度评估</td><td>集中度风险不清</td><td>关键供应商识别（联动 RES-1）；集中度分析；重点供应商评估</td><td>D4 · 关键供应商清单</td><td>4～6 周</td><td>一次性；订阅年度</td></tr>
+  <tr><td class="code new">TPR-3</td><td>退出与替代预案</td><td>换不掉、退不出</td><td>关键服务退出方案与替代路径</td><td>退出预案</td><td>4～6 周</td><td>一次性</td></tr>
+</table>
+
+<h3 style="--c:var(--tech)">⑥ 新技术专项</h3>
+<table>
+  <tr><th>编号</th><th>子产品</th><th>解决的需求</th><th>范围与关键活动</th><th>核心交付件</th><th>参考周期</th><th>形态</th></tr>
+  <tr><td class="code tech">AIS-1 ★</td><td>AI 应用安全评估</td><td>大模型应用上线前后的安全</td><td>选定应用；按 AI 安全域 15 项控制评估：数据、模型供应链、提示词注入、输出安全、运行审计</td><td>D4 AI 安全差距报告 · D7 整改路线图</td><td>4～6 周</td><td>一次性</td></tr>
+  <tr><td class="code tech">AIS-2</td><td>大模型平台与智能体安全架构评审</td><td>智能体接入业务系统</td><td>架构评审：模型网关、权限与工具授权、知识检索权限、审计</td><td>架构评审报告 · 参考架构</td><td>3～4 周</td><td>一次性</td></tr>
+  <tr><td class="code tech">PQC-1 ★</td><td>密码资产清点与量子风险评估</td><td>量子威胁不知从何下手</td><td>密码资产清点（含子公司、海外分行）；数据保密年限；按“保密年限 + 迁移年限”排序；可与密评差距分析打包</td><td>密码资产清单 · 量子风险评估报告</td><td>6～8 周</td><td>一次性</td></tr>
+  <tr><td class="code tech">PQC-2</td><td>密码敏捷性与迁移路线图</td><td>不想再改一遍</td><td>密码服务集中化方案；混合过渡策略；对外互联协同；供应商要求</td><td>D5 敏捷性方案 · D7 迁移路线图</td><td>4～6 周</td><td>一次性；订阅年度准备度复评</td></tr>
+  <tr><td class="code tech">XCM-1</td><td>信创与分布式核心迁移安全评估</td><td>迁移期安全能力断档</td><td>迁移计划安全评审；新栈基线与监测衔接；过渡期风险控制</td><td>D4 · 过渡期安全方案 · D7</td><td>6～8 周</td><td>一次性</td></tr>
+  <tr><td class="code tech">API-1</td><td>开放银行 API 与云原生安全评估</td><td>API 成主要攻击面</td><td>API 资产梳理；接口安全管理对照金融行业规范；容器与微服务基线</td><td>API 资产清单 · D4 · D7</td><td>4～6 周</td><td>一次性</td></tr>
+</table>
+
+<h2 style="--c:var(--sub)">四、继承关系与推出节奏</h2>
+<table>
+  <tr><th>现有产品</th><th>刷新后</th><th>继承方式</th></tr>
+  <tr><td>NSG 网络安全治理规划</td><td>NSG-1～5</td><td>原产品即 NSG-1；新增 3 个子产品向董事会层延伸</td></tr>
+  <tr><td>ISO 27001 体系建设</td><td>CMP-1～5</td><td>原产品即 CMP-4；线改名“监管合规与管理体系”，以国内强制监管为主线，CMP-1 依托统一控制库</td></tr>
+  <tr><td>DSM 数据安全管理</td><td>DSM-1～5</td><td>原产品拆为 DSM-1、DSM-2；新增个人信息、出境、AI 治理</td></tr>
+  <tr><td>SOC 运营体系设计</td><td>SOC-1～3</td><td>原产品即 SOC-1；新增覆盖度和成效评估两个轻量切入口</td></tr>
+  <tr><td>IRE 事件后评估整改</td><td>IRE-1～3，衔接 RES</td><td>原产品即 IRE-1；向预案、演练复盘和韧性延伸</td></tr>
+</table>
+<div class="note">推出节奏建议：首发 = 现有 5 个产品的原子产品 + CMP-3、RES-1、AIS-1、PQC-1；第二批 = 其余新增子产品；TPR 二期。按 12-12“七期先不要动”，本目录只作讨论稿，编号未登记、不进仓库。</div>
+</body>
+</html>

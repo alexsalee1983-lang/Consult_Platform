@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>知识中心架构全景图（讨论稿 2026-12-13）</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2c; --panel2:#1c2538; --line:#2a3550;
+    --text:#e6ebf5; --muted:#93a0b8;
+    --use:#4c8dff;    /* 使用与界面 */
+    --onto:#2ec4a6;   /* 本体 */
+    --flow:#ff9f43;   /* 生产流水线 */
+    --qa:#f7d154;     /* 质量闭环 */
+    --tech:#a78bfa;   /* 技术底座 */
+    --sec:#ff6b81;    /* 安全边界 */
+    --plan:#93a0b8;   /* 规划中 */
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:13.5px/1.55 "PingFang SC","Microsoft YaHei",sans-serif;padding:26px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);margin-bottom:14px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-bottom:14px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+  .wrap{display:grid;grid-template-columns:1fr 230px;gap:12px}
+  .layer{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+  .layer h2{font-size:14.5px;margin:0 0 8px;color:var(--c)}
+  .grid{display:grid;gap:8px}
+  .g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)} .g5{grid-template-columns:repeat(5,1fr)} .g6{grid-template-columns:repeat(6,1fr)}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .card b{display:block;margin-bottom:3px}
+  .card small{color:var(--muted);display:block;font-size:12px}
+  .plan{border:1px dashed var(--plan)!important;opacity:.92}
+  .plan b::after{content:" · 规划中";color:var(--muted);font-weight:400;font-size:11px}
+  .chip{display:inline-block;font-size:11.5px;padding:0 7px;border-radius:9px;margin:3px 3px 0 0;border:1px solid var(--line);color:var(--muted)}
+  .flow{display:flex;align-items:stretch;gap:6px}
+  .flow .card{flex:1}
+  .flow i{align-self:center;color:var(--flow);font-style:normal}
+  .loop{display:flex;align-items:stretch;gap:6px}
+  .loop .card{flex:1}
+  .loop i{align-self:center;color:var(--qa);font-style:normal}
+  .side{background:var(--panel);border:1px solid var(--sec);border-radius:10px;padding:12px 14px;height:fit-content;position:sticky;top:10px}
+  .side h2{color:var(--sec);font-size:14.5px;margin:0 0 8px}
+  .side li{margin:5px 0;font-size:12.5px}
+  .side ul{padding-left:16px;margin:0}
+  .onto-core{display:grid;grid-template-columns:1fr 60px 1fr;gap:6px;align-items:center}
+  .eq{text-align:center;color:var(--onto);font-weight:700}
+  .domains{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:8px}
+  .d{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px;text-align:center}
+  .d.new{border:1px dashed var(--plan);color:var(--muted)}
+  .foot{color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>知识中心架构全景图</h1>
+<div class="sub">讨论稿（2026-12-13）· 依据：知识中心规划定稿、知识中心整体架构 v3.2、知识健康口径 v3.4、模块约定、平台整体设计总成 v2，并对照 backend/app/kb 代码核对 · 虚线框为本次本体刷新提议，尚未落地</div>
+<div class="legend">
+  <span style="--c:var(--use)">使用与界面</span><span style="--c:var(--onto)">本体</span><span style="--c:var(--flow)">生产流水线</span>
+  <span style="--c:var(--qa)">质量闭环</span><span style="--c:var(--tech)">技术底座</span><span style="--c:var(--sec)">安全边界</span><span style="--c:var(--plan)">规划中（虚线）</span>
+</div>
+
+<div class="wrap">
+<div>
+
+<!-- 1 使用 -->
+<div class="layer" style="--c:var(--use)">
+  <h2>① 使用层：谁用、怎么用</h2>
+  <div class="grid g4">
+    <div class="card"><b>交付侧 Agent（D1～D8）</b><small>只经 tools.invoke：kb.search · basis.lookup · kb.mapping；只读不写知识</small></div>
+    <div class="card"><b>交付链引用</b><small>章节槽位按控制项取知识；依据排序 法规 &gt; 标准 &gt; 参考；行业参考不进“依据”栏；签署前拦截过期引用</small></div>
+    <div class="card"><b>顾问</b><small>对话检索；引用可点回原文（kbRef 溯源）；手改、删除引用回流成“待复查”</small></div>
+    <div class="card"><b>标准换版联动</b><small>依据换版或废止时，在办章节自动标“需更新”</small></div>
+  </div>
+  <div class="grid g5" style="margin-top:8px">
+    <div class="card"><b>知识全景</b><small>有什么：12 域 × 4 层</small></div>
+    <div class="card"><b>健康总览</b><small>能不能写：可写率 + 热力图</small></div>
+    <div class="card"><b>缺口与补齐</b><small>怎么补：未补、卡在人身上、本周补齐</small></div>
+    <div class="card"><b>投料箱</b><small>我来补：现在最缺、我投的被引用次数</small></div>
+    <div class="card"><b>系统 › 知识运营</b><small>来源与采集、入库批次、投毒处置、运营指标</small></div>
+  </div>
+</div>
+
+<!-- 2 检索 -->
+<div class="layer" style="--c:var(--use)">
+  <h2>② 检索服务</h2>
+  <div class="flow">
+    <div class="card"><b>精确匹配</b><small>查询含标准号或条号时先查依据元数据</small></div><i>→</i>
+    <div class="card"><b>全文检索</b><small>zhparser 中文分词，取前 40</small></div><i>+</i>
+    <div class="card"><b>向量检索</b><small>bge-small-zh 512 维，HNSW，取前 40</small></div><i>→</i>
+    <div class="card"><b>RRF 融合</b><small>一条目留最高切片；本产品优先于通用</small></div><i>→</i>
+    <div class="card"><b>重排</b><small>bge-reranker-v2-m3；依据查询设门槛；不可用时退回</small></div><i>→</i>
+    <div class="card"><b>可见性过滤</b><small>只出已发布、现行、调用人可见的版本</small></div>
+  </div>
+</div>
+
+<!-- 3 本体 -->
+<div class="layer" style="--c:var(--onto)">
+  <h2>③ 本体：知识怎么组织（全平台一套，产品是它上面的视图）</h2>
+  <div class="onto-core">
+    <div class="card"><b>需求侧（产品视图）</b><small>产品（SOC / ISO / DSM / IRE / NSG + 通用）→ 交付件 D1～D8 → 章节 → 槽位（必填 / 可选，带行业、地域范围）</small></div>
+    <div class="eq">槽位 =<br>检查点 × 知识层</div>
+    <div class="card"><b>供给侧（统一控制库）</b><small>统一控制域 → 控制项（只挂一个主域，编号只增不改）→ 检查点</small></div>
+  </div>
+  <div class="domains">
+    <div class="d">治理与战略</div><div class="d">人员与组织</div><div class="d">风险与合规</div><div class="d">资产与配置</div><div class="d">网络与边界</div><div class="d">主机与应用</div><div class="d">身份与访问</div>
+    <div class="d">数据安全与个人信息</div><div class="d">安全监测与运营</div><div class="d">事件响应与报告</div><div class="d">业务连续性与恢复</div><div class="d">供应链与外包</div><div class="d new">＋密码与量子</div><div class="d new">＋AI 安全</div>
+  </div>
+  <div class="foot" style="margin-top:4px">12 域仍为草案，待专家复核（B76，#945）；增删域和本体大版本由业务负责人批，控制项级由知识专家认可</div>
+  <div class="grid g4" style="margin-top:8px">
+    <div class="card"><b>知识层</b><small>依据（外部公共：法规、标准、权威指南）· 方法（公司方法）· 实践（公司实践）· 行业参考（不作依据，不计可写率）</small></div>
+    <div class="card"><b>条目类型</b><small>依据：原文 / 解读 / 执法案例；方法：方法 / 模板 / 映射 / 基准 / 制度母版 / 参考架构 / 术语；实践：踩坑 / 黄金样例 / 案例 / 异议应答</small></div>
+    <div class="card"><b>映射中枢</b><small>标准条款 ↔ 控制项：等价 / 子集 / 超集 / 交集 + 强度；主轴为等保 + 行业监管，映射到 ISO 27001、NIST CSF、ATT&amp;CK、DSMM、法条</small></div>
+    <div class="card"><b>版本</b><small>条目编号 KB-xxxxxx 不带含义；内容变化建新版本；标准换版标“已替代”；本体每次批准发新版，自动重算需求、重挂条目</small></div>
+  </div>
+  <div class="grid g5" style="margin-top:8px">
+    <div class="card"><b>维度：行业</b><small>通用、银行、证券、保险、电力、制造、政务、医疗、运营商</small></div>
+    <div class="card"><b>维度：地域</b><small>中国大陆 + 海外地区（多语言）</small></div>
+    <div class="card plan"><b>维度：威胁场景</b><small>控制项 ↔ 攻击手法，回答“防得住什么”</small></div>
+    <div class="card plan"><b>维度：重要业务服务</b><small>业务 → 系统 → 第三方 → 数据，支撑韧性映射</small></div>
+    <div class="card plan"><b>维度：机构层级</b><small>集团总行 / 子公司 / 海外分行；大行、股份行、城农商行做多深</small></div>
+  </div>
+</div>
+
+<!-- 4 生产线 -->
+<div class="layer" style="--c:var(--flow)">
+  <h2>④ 生产流水线：知识从哪来、怎么进</h2>
+  <div class="grid g4">
+    <div class="card"><b>链路 A：公开资料采集机</b><small>缺口 → 来源推荐（平台内经网关）→ 下发包（只有网址）→ 独立采集机按本机白名单抓取 → 回传批次核哈希；来源分 S1 法规、S2 标准、S3 权威指南、S4 行业参考</small></div>
+    <div class="card"><b>链路 B：投料箱</b><small>顾问上传项目经验、模板；查授权台账 → 去标识（规则词库 → 脱敏 Agent → 管理员确认）→ 8 个标签自动打</small></div>
+    <div class="card"><b>Agent 起草</b><small>kb-builder 起草解读、映射、方法、异议应答，只能引用已入库条款，找不到原文的引用不能提交</small></div>
+    <div class="card"><b>项目沉淀</b><small>工作中留存、结项复盘带走（严格档不回流）</small></div>
+  </div>
+  <div class="flow" style="margin-top:8px">
+    <div class="card"><b>入口闸</b><small>机密级检测、AI 指令检测、实名批次</small></div><i>→</i>
+    <div class="card"><b>拆条与挂接</b><small>法规按条机械切分；控制项自动挂接（先映射后 Agent），挂不上进待挂载池 60 天</small></div><i>→</i>
+    <div class="card"><b>去重选优</b><small>权威 &gt; 新旧 &gt; 多项目验证 &gt; 完整度；真冲突出裁决卡</small></div><i>→</i>
+    <div class="card"><b>三级审核</b><small>一级 依据原文：程序核验自动发布；二级 公开加工：程序规则 + 两家模型审核；三级 经验：Agent 意见 + 非作者专家拍板</small></div><i>→</i>
+    <div class="card"><b>发布与回滚</b><small>按批次发布；评测或抽检不过则整批或单条撤回</small></div>
+  </div>
+</div>
+
+<!-- 5 质量 -->
+<div class="layer" style="--c:var(--qa)">
+  <h2>⑤ 质量闭环：缺什么、补什么、还准不准</h2>
+  <div class="loop">
+    <div class="card"><b>对账</b><small>纯程序：槽位 × 行业 × 地域 三态；原因四种（没有、过时、不可信、找不到）；章节四态 → 可写率</small></div><i>→</i>
+    <div class="card"><b>缺口池</b><small>按受益章节严重度 ÷ 工时排序；零命中检索聚类出新槽位提议</small></div><i>→</i>
+    <div class="card"><b>补齐路由</b><small>依据 → 采集机；方法 → Agent 起草 + 双模型审；实践 → 专家卡（每卡约 15 分钟，周上限 16 小时）</small></div><i>→</i>
+    <div class="card"><b>评测门</b><small>kb-eval 准确率 ≥ 0.9、编造 0、不低于不用知识库；未达标暂停自动发布</small></div><i>↺</i>
+  </div>
+  <div class="grid g4" style="margin-top:8px">
+    <div class="card"><b>抽检</b><small>统计抽样（缺陷上限 10%、置信 80%）；依据层 Agent 分层抽检；不抽自己的</small></div>
+    <div class="card"><b>保鲜</b><small>依据和基准 6 个月复审，其余 12 个月；无异常自动续期；换版当天降级</small></div>
+    <div class="card"><b>归档</b><small>180 天零引用转归档候选，只退出默认检索不删除</small></div>
+    <div class="card"><b>校准</b><small>签署交付件里专家的改动回挂槽位，为主；每月试写，为辅</small></div>
+  </div>
+</div>
+
+<!-- 6 技术 -->
+<div class="layer" style="--c:var(--tech)">
+  <h2>⑥ 技术底座（全部内网、不联网）</h2>
+  <div class="grid g6">
+    <div class="card"><b>PostgreSQL 16</b><small>自建镜像：pgvector 0.8 + zhparser 2.3</small></div>
+    <div class="card"><b>知识分库</b><small>独立库 consult_kb、独立账号，与项目库不能 JOIN；迁移链 alembic_kb</small></div>
+    <div class="card"><b>向量与重排</b><small>bge-small-zh-v1.5（512 维）+ bge-reranker-v2-m3，本地 CPU</small></div>
+    <div class="card"><b>模型网关</b><small>私有化白名单模型；向量化、重排、起草、审核全经 gateway</small></div>
+    <div class="card"><b>对象存储与队列</b><small>MinIO 经 storage.py；任务表 + worker，Redis 唤醒</small></div>
+    <div class="card"><b>本地 OCR</b><small>tesseract + pdftoppm</small></div>
+  </div>
+  <div class="grid g4" style="margin-top:8px">
+    <div class="card"><b>知识侧 Agent</b><small>kb-collector 初筛 · kb-builder 起草 · kb-reviewer 审核（不授权工具）· sanitizer 去标识</small></div>
+    <div class="card"><b>资料仓</b><small>Consult_Knowledge 私有仓存原件、清单、草稿、内容评测题；不进代码仓</small></div>
+    <div class="card"><b>命令行</b><small>kb-source-publish · kb-import · kb-ingest-run · kb-batch-rollback · kb-eval · kb-reembed</small></div>
+    <div class="card"><b>审计</b><small>audit.record 哈希链，每小时校验；只记编号、计数、哈希</small></div>
+  </div>
+</div>
+
+</div>
+
+<!-- 安全边界 -->
+<div class="side">
+  <h2>安全边界（贯穿全部层）</h2>
+  <ul>
+    <li><b>区隔离</b>：知识侧 Agent 读不到项目区；交付侧 Agent 写不了知识区</li>
+    <li><b>只收去标识内容</b>：严格档不回流、不收投料</li>
+    <li><b>机密级检测</b>：入口、向量化、发往模型前都要过 guard</li>
+    <li><b>模型只经网关</b>：外部模型只限开发测试和虚拟数据，生产开启即拒绝启动</li>
+    <li><b>采集机隔离</b>：不放平台密钥、不碰客户数据、不调用模型，白名单外整包拒收</li>
+    <li><b>投毒六层防护</b>：实名、指令检测、人投料不自动发布、事实核对、单一来源降权、处置流程</li>
+    <li><b>两人原则</b>：作者不能审自己；内容审核由知识专家，合规审核由知识管理员</li>
+    <li><b>日志不记原文</b></li>
+    <li><b>资质边界</b>：只出差距分析、符合性初判、整改建议</li>
+  </ul>
+</div>
+</div>
+</body>
+</html>
