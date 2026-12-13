@@ -27,6 +27,7 @@ import { RefreshPanel, ReviewList, useReviewList } from "../components/Rework.js
 import { FindingTable, SlideEditor } from "../components/ComponentEdit.jsx";
 import { modeOf, nowTodos, signConfirm, statusLabel } from "../delivModes.js";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
+import { DraftNotice, useDraft } from "../components/useDraft.jsx";   // 六期 A184 本地草稿
 import ExportDialog from "../components/ExportDialog.jsx";   // 六期 issue 1231：统一导出框
 import { noteAfterInsert, spliceText } from "../editor/assist.js";
 import { applyReplace } from "../editor/selectEdit.js";
@@ -146,7 +147,7 @@ export function withInserted(list, snippet) {
   return [...(list || []), t.slice(0, 20000)].slice(-50);
 }
 
-function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true, sections = [] }) {
+function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true, sections = [], persist = true }) {
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
   const [version, setVersion] = useState(null);       // null = 当前版本
@@ -160,6 +161,9 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   const areaRef = useRef(null);       // 文本框兜底
   const bodyRef = useRef("");
   bodyRef.current = edit?.body ?? "";
+  // 六期 A184：正文本机暂存（严格档不落盘），保存成功或取消清除；回来时提示恢复
+  const draft = useDraft(`sec:${code}:${dcode}:${seq}`, edit ? edit.body : null,
+    edit ? edit.base : s && s.version === s.current_version ? s.body : undefined, persist);
 
   // 写稿助手（A15②）：取选中文字、插入回复（来源标注原样保留），修改说明记一笔“含写稿助手插入内容”
   function selectionRange() {
@@ -233,6 +237,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
     setSaveError("");
     try {
       await api.putSection(code, dcode, seq, edit.body, edit.note.trim(), s.current_version || null, edit.inserted || []);
+      draft.clear();
       setEdit(null);
       setVersion(null);
       await load();
@@ -266,7 +271,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
               </select>
             )}
             {!isCurrent && <button className="u-btn sm" onClick={diff ? () => setDiff(null) : compare}>{diff ? "收起对比" : "与当前版本对比"}</button>}
-            {editable && isCurrent && !edit && <button className="u-btn sm" onClick={() => setEdit({ body: s.body, note: "" })}>{s.version ? "修改本章" : "写正文"}</button>}
+            {editable && isCurrent && !edit && <button className="u-btn sm" onClick={() => setEdit({ body: s.body, note: "", base: s.body })}>{s.version ? "修改本章" : "写正文"}</button>}
           </div>
         </div>
         <h2 className="h1">{s.title}</h2>
@@ -278,6 +283,8 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
       </div>
       <div className="doc-wrap">
         {error && <div className="err">{error.message}</div>}
+        {editable && isCurrent && <DraftNotice draft={draft.pending} what="正文修改"
+          onRestore={() => setEdit({ body: draft.pending.value, note: "", base: s.body })} onDiscard={draft.clear} />}
         {diff && <Diff lines={diff} />}
         {edit ? (
           <div className="assist-grid">
@@ -305,7 +312,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
             {saveError && <div className="err" role="alert">{saveError}</div>}
             <div className="row">
               <button className="u-btn pri" disabled={busy || !edit.body.trim()} onClick={save}>{busy ? "保存中…" : "保存为新版本"}</button>
-              <button className="u-btn" disabled={busy} onClick={() => setEdit(null)}>取消</button>
+              <button className="u-btn" disabled={busy} onClick={() => { draft.clear(); setEdit(null); }}>取消</button>
             </div>
           </div>
           <div className="col g14 mw0">
@@ -754,7 +761,7 @@ export default function Deliverable({ code, dcode }) {
             : t.view === "table" ? <TableNote tab={t} />
             : cur ? (
               <>
-                <Section key={`${dcode}-${cur}`} code={code} dcode={dcode} seq={cur} editable={editable} signed={signed} docClass={docClass}
+                <Section key={`${dcode}-${cur}`} code={code} dcode={dcode} seq={cur} editable={editable} signed={signed} docClass={docClass} persist={!strict}
                   onSaved={async () => { await load(); setIntentTick((n) => n + 1); }} sections={d.sections} />
                 {editable && <RefreshPanel code={code} dcode={dcode} seq={cur} rl={rl} editable={editable} intentTick={intentTick} onChanged={load} />}
               </>

@@ -96,7 +96,7 @@ test("授权签回：上传签字页核验，不过给原因；登记承诺签�
   const run = async (fn) => { await fn(); };
   const c = await render(<SignBack code="BANK-A" strict={false} promise={{ due: "2027-01-03", overdue: true }} run={run} />);
   expect(c.textContent).toContain("承诺签回 2027-01-03 · 已逾期");
-  expect(c.querySelector(".chip.c-r")).toBeTruthy();
+  expect(c.querySelector(".u-chip.c-r")).toBeTruthy();
   const up = btn(c, "上传签字页核验");
   expect(up.disabled).toBe(true);
   const fin = c.querySelector('input[aria-label="签字页"]');

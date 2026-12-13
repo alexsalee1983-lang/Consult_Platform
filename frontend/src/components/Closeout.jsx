@@ -55,8 +55,8 @@ function ArchiveJobs({ code, isManager, canMake }) {
     <div className="col g6 mt8" aria-label="归档包生成记录">
       {isManager && canMake && (
         <div className="row">
-          <button className="btnp" disabled={busy} onClick={() => run(async () => { await api.makeArchive(code); await load(); })}>生成归档包</button>
-          {items.length > 0 && <button className="btn sm" disabled={busy} onClick={() => run(load)}>刷新</button>}
+          <button className="u-btn pri" disabled={busy} onClick={() => run(async () => { await api.makeArchive(code); await load(); })}>生成归档包</button>
+          {items.length > 0 && <button className="u-btn sm" disabled={busy} onClick={() => run(load)}>刷新</button>}
         </div>
       )}
       {items.length > 0 && (
@@ -66,9 +66,9 @@ function ArchiveJobs({ code, isManager, canMake }) {
             return (
               <li key={j.job_id} className="sb">
                 <span>{fmtTime(j.at)} · {j.by}{j.error ? ` · ${j.error}` : ""}</span>
-                <span className="row"><span className={`chip ${c}`}>{n}</span>
+                <span className="row"><span className={`u-chip ${c}`}>{n}</span>
                   {isManager && j.status === "done" && (
-                    <button className="btn sm" disabled={busy} onClick={() => run(() => api.archiveDownload(code, j.job_id))}>下载</button>
+                    <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.archiveDownload(code, j.job_id))}>下载</button>
                   )}</span>
               </li>
             );
@@ -138,7 +138,7 @@ function SignProofs({ code, proofs, onDone }) {
         <input className="inp" type="date" aria-label="签字日期" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} />
         <input className="inp" type="number" min={1} max={200} aria-label="页数" value={pages} onChange={(e) => setPages(e.target.value)} />
         <input type="file" accept=".pdf,.docx,.jpg,.jpeg,.png" aria-label="签字页文件" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-        <button className="btn sm" disabled={busy || !file || !signedOn} onClick={submit}>登记签字页</button>
+        <button className="u-btn sm" disabled={busy || !file || !signedOn} onClick={submit}>登记签字页</button>
       </div>
       <div className="sub">只传签字页；平台只记“已签”、日期、页数和摘要哈希，文件和正文不保存。</div>
       {error && <div className="err" role="alert">{error}</div>}
@@ -223,8 +223,8 @@ function Pause({ p, onDone }) {
   if (p.paused_on) {
     return (
       <div className="row">
-        <span className="chip c-a">已于 {p.paused_on} 暂停：关口与提醒已冻结</span>
-        <button className="btn sm" disabled={busy} onClick={() => run(() => api.resumeProject(p.code))}>恢复项目</button>
+        <span className="u-chip c-a">已于 {p.paused_on} 暂停：关口与提醒已冻结</span>
+        <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.resumeProject(p.code))}>恢复项目</button>
         {error && <div className="err" role="alert">{error}</div>}
       </div>
     );
@@ -232,15 +232,15 @@ function Pause({ p, onDone }) {
   return (
     <div className="col g6">
       {!open
-        ? <div className="row"><button className="btn sm" onClick={() => setOpen(true)}>暂停项目</button></div>
+        ? <div className="row"><button className="u-btn sm" onClick={() => setOpen(true)}>暂停项目</button></div>
         : (
           <>
             <label className="sub">暂停原因（不写客户名称，最多 200 字）
               <input className="inp" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
             </label>
             <div className="row">
-              <button className="btnp" disabled={busy || !reason.trim()} onClick={() => run(() => api.pauseProject(p.code, reason.trim()))}>确认暂停</button>
-              <button className="btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>取消</button>
+              <button className="u-btn pri" disabled={busy || !reason.trim()} onClick={() => run(() => api.pauseProject(p.code, reason.trim()))}>确认暂停</button>
+              <button className="u-btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>取消</button>
             </div>
           </>
         )}
@@ -291,7 +291,7 @@ export default function Closeout({ p, onChange, tab }) {
     return (
       <section className="pnl pad" aria-label="结项清单">
         <div className="err" role="alert">结项清单加载失败：{loadErr}</div>
-        <div className="row"><button className="btn sm" onClick={load}>重试</button></div>
+        <div className="row"><button className="u-btn sm" onClick={load}>重试</button></div>
       </section>
     );
   }
@@ -313,12 +313,12 @@ export default function Closeout({ p, onChange, tab }) {
       <div className="sb">
         <div><h2 className="h2">{h1}</h2>{hsub && <div className="sub">{hsub}</div>}</div>
         {list.terminated_on
-          ? <span className="chip c-r">已于 {list.terminated_on} {KIND_NAME[list.terminate_kind] || "终止"}</span>
-          : <span className={`chip ${list.ready ? "c-g" : "c-a"}`}>{list.ready ? "可以结项" : "尚有未完成项"}</span>}
+          ? <span className="u-chip c-r">已于 {list.terminated_on} {KIND_NAME[list.terminate_kind] || "终止"}</span>
+          : <span className={`u-chip ${list.ready ? "c-g" : "c-a"}`}>{list.ready ? "可以结项" : "尚有未完成项"}</span>}
       </div>
       {tab && <ClosingDeletion code={p.code} isManager={isManager} />}{/* 收尾顺序条在页签之上，四页共用 */}
       {tab && (
-        <nav className="tabs" aria-label="收尾页签">
+        <nav className="u-tabs" aria-label="收尾页签">
           {CLOSE_TABS.map(([k, n]) => <Link key={k} to={{ search: `?tab=${k}` }} className={k === tab ? "on" : undefined}
             aria-current={k === tab ? "page" : undefined}>{n}</Link>)}
         </nav>
@@ -370,7 +370,7 @@ export default function Closeout({ p, onChange, tab }) {
       {show("dispose") && isManager && !list.terminated_on && step === 0 && (
         <div id="exc-pause" className="col g6">{/* #1175 D15：异常处理页顶“发起暂停 / 中止”定位到这里 */}
           <Pause p={p} onDone={() => { load(); onChange?.(); }} />
-          <div className="row"><button className="btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>
+          <div className="row"><button className="u-btn sm" onClick={() => setStep(1)}>终止或提前结项</button></div>
         </div>
       )}
       {isManager && step > 0 && (
@@ -395,9 +395,9 @@ export default function Closeout({ p, onChange, tab }) {
           {error && <div className="err" role="alert">{error}</div>}
           <div className="row">
             {step === 1
-              ? <button className="btnp" disabled={!reason.trim()} onClick={() => setStep(2)}>下一步</button>
-              : <button className="btnp" disabled={busy} onClick={terminate}>确认{KIND_NAME[kind]}</button>}
-            <button className="btn" disabled={busy} onClick={() => { setStep(0); setError(""); }}>取消</button>
+              ? <button className="u-btn pri" disabled={!reason.trim()} onClick={() => setStep(2)}>下一步</button>
+              : <button className="u-btn pri" disabled={busy} onClick={terminate}>确认{KIND_NAME[kind]}</button>}
+            <button className="u-btn" disabled={busy} onClick={() => { setStep(0); setError(""); }}>取消</button>
           </div>
         </div>
       )}
