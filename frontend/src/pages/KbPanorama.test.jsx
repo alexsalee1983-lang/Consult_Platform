@@ -31,6 +31,9 @@ vi.mock("../api.js", async (orig) => ({
     kbPanoramaControl: async () => ({ id: "SOC.MET.05", name: "告警分级与研判", domain: "MON", total: 1,
       checkpoints: [{ id: "SOC.MET.05.a", objective: "分级标准已书面化" }],
       items: [{ doc_id: "KB-000001", title: "虚拟告警分级锚定", layer: "公司方法", level: "公司实践", version: 3, review_date: "2027-06-01", citations: 4 }] }),
+    kbItem: async (doc) => ({ doc_id: doc, title: "虚拟告警分级锚定", layer: "L3", domain: "OPS", product: "SOC", products: ["SOC"], doc_type: "MTD",
+      stage: "通用", control_ids: ["SOC.MET.05"], retired: false, current: { id: 41, version: 3, review_date: "2027-06-01" } }),
+    kbVersion: async () => ({ id: 41, title: "虚拟告警分级锚定", summary: "告警按影响分四级。", body: "## 分级 虚拟正文。", ref_document: "虚拟标准" }),
     kbPanoramaFind: async () => ({ hits: [{ kind: "clause", control: "SOC.MET.05", name: "告警分级与研判", domain: "MON", label: "GB/T 22239 8.1.5.4" }] }),
   },
 }));
@@ -86,6 +89,35 @@ test("下钻：点域进控制项，点控制项见检查点与条目标题（�
   expect(el.textContent).toContain("分级标准已书面化");
   expect(el.textContent).toContain("KB-000001");
   expect(el.textContent).toContain("虚拟告警分级锚定");
+  expect(el.textContent).not.toContain("虚拟正文");
+});
+
+test("#1432 N-06：域、控制项、条目都是真链接；条目一跳进详情，可问顾问", async () => {
+  await render();
+  const dom = [...el.querySelectorAll("table[aria-label='知识全景矩阵'] tbody a")].find((a) => a.textContent === "安全监测与运营");
+  expect(dom.getAttribute("href")).toBe("/kb/panorama?domain=MON");
+  await act(async () => { dom.click(); });
+  const ctl = [...el.querySelectorAll("tbody a")].find((a) => a.textContent === "告警分级与研判");
+  expect(ctl.getAttribute("href")).toBe("/kb/panorama?domain=MON&control=SOC.MET.05");
+  await act(async () => { ctl.click(); });
+  const item = [...el.querySelectorAll("tbody a")].find((a) => a.textContent === "KB-000001");
+  expect(item.getAttribute("href")).toBe("/kb/panorama?domain=MON&control=SOC.MET.05&item=KB-000001");
+  await act(async () => { item.click(); });
+  const box = el.querySelector("[aria-label='条目详情']");
+  expect(box.textContent).toContain("虚拟正文");
+  expect(box.textContent).toContain("告警按影响分四级");
+  expect(el.querySelector("[aria-label='下钻路径']").textContent).toContain("条目");
+  const got = [];
+  const f = (e) => got.push(e.detail.ask);
+  window.addEventListener("advisor:open", f);
+  await clickText("button", "问顾问这一条");
+  window.removeEventListener("advisor:open", f);
+  expect(got).toEqual(["KB-000001 虚拟告警分级锚定："]);
+});
+
+test("#1432 从全局搜索直达条目详情（?item=）", async () => {
+  await render("/kb/panorama?item=KB-000001");
+  expect(el.querySelector("[aria-label='条目详情']").textContent).toContain("KB-000001");
 });
 
 test("对照某日：切换后请求带 as_of；反查按条款号找到控制项", async () => {

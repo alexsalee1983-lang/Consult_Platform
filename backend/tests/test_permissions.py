@@ -643,6 +643,8 @@ MATRIX = [
     (("GET", "/api/kb/panorama/domains/GOV", None),     (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/panorama/controls/SOC.ORG.01", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/panorama/find?q=SOC", None),      (200, 200, 403, 403, 403)),
+    # 六期 #1432 全局搜索：业务角色可用，结果只含本人项目（不越权断言在 test_global_search）
+    (("GET", "/api/search?q=BANK", None),               (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/overview", None),          (200, 200, 403, 403, 403)),   # 六期 A170（54-v4）：全体业务角色只读
     (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/discovery", None),         (403, 403, 403, 403, 403)),   # 六期 B72：知识管理员、知识专家

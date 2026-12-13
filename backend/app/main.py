@@ -9,6 +9,7 @@ from .api import (admin, agents, assist, audit, auth, cards, chat, conversations
                   tasks, kb, kb_batches, kb_feedback, kb_items, kb_panorama, kb_sources, projects, quality, quality_incidents, readiness, runs, survey)
 from .api import panorama   # 四期 A25①
 from .api import settings_rules   # 六期 C2
+from .api import search as search_api   # 六期 #1432 全局搜索
 from .api import survey_prep as survey_prep_api   # 六期 A105
 from .api import revision_mining as revision_mining_api   # 三期 F4
 from .api import revision_features as revision_features_api   # 四期 F4②
@@ -159,6 +160,7 @@ app.include_router(kb_gaps_api.router)   # 五期 B45 缺口萃取题、征集�
 app.include_router(readiness.router)
 app.include_router(kb_feedback.router)
 app.include_router(kb_panorama.router)   # 六期 A141 知识全景
+app.include_router(search_api.router)   # 六期 #1432 全局搜索
 app.include_router(quality_incidents.router)
 app.include_router(agent_md_api.router)
 app.include_router(kb_sources.router)

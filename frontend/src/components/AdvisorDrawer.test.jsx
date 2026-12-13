@@ -146,3 +146,18 @@ test("A63：严格档落地卡不显示原文，填去标识摘要后才能确�
   expect(decided).toEqual([[7, 6, "confirm", "【客户】认为留存 6 个月即可"]]);
   expect(el.textContent).toContain("✓ 已落地");
 });
+
+test("#1432：搜索或页面“问顾问”把问题文字带进输入框，不自动发送", async () => {
+  const asked = [];
+  stub.kbAsk = async (q) => { asked.push(q); return { answer: "答", references: [] }; };
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => {
+    root = createRoot(el);
+    root.render(<MemoryRouter initialEntries={[{ pathname: "/my-tasks", state: { openAdvisor: true, ask: "告警分级怎么定" } }]}><AdvisorDrawer /></MemoryRouter>);
+  });
+  expect(el.querySelector("textarea").value).toBe("告警分级怎么定");
+  expect(asked).toEqual([]);
+  const { askAdvisor } = await import("../cockpitDrawer.js");
+  await act(async () => { askAdvisor("KB-000001 虚拟告警分级锚定："); });
+  expect(el.querySelector("textarea").value).toBe("KB-000001 虚拟告警分级锚定：");
+});
