@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.db import Base, utcnow
@@ -97,3 +97,55 @@ class Handover(Base):
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ClientSideTask(Base):
+    """issue 1372（迁移 0101）：客户侧要做的事——部门 × 周 × 小时（估）。访谈、预读由平台按日程和预读说明现算，
+    这里只存项目经理补的事（资料补交、待确认、关口签字、会后确认、会务等）；采纳 Agent 调整建议即改 week。
+    规则只在 app/project/client_side.py。"""
+
+    __tablename__ = "client_side_tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    dept: Mapped[str] = mapped_column(String(32))
+    week: Mapped[date] = mapped_column(Date)
+    hours: Mapped[float] = mapped_column(Float, default=0)
+    label: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(16), default="other")
+    created_by: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ClientPreread(Base):
+    """issue 1372（迁移 0101）：会前预读说明——一场会 × 一个部门一行：读什么、约几分钟、会上要做的决定、谁必须到。
+    已过机密级检测，只存库不进审计。"""
+
+    __tablename__ = "client_prereads"
+    __table_args__ = (UniqueConstraint("project_id", "meeting", "dept"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    meeting: Mapped[str] = mapped_column(String(32))
+    dept: Mapped[str] = mapped_column(String(32))
+    material: Mapped[str] = mapped_column(String(200), default="")
+    minutes: Mapped[int] = mapped_column(Integer, default=0)
+    decision: Mapped[str] = mapped_column(String(200), default="")
+    attendees: Mapped[str] = mapped_column(String(100), default="")
+    updated_by: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ClientProfile(Base):
+    """issue 1372（迁移 0101）：客户侧约定与对外格式——每项目一行。weekly_limit 启动会约定的客户每部门每周小时上限；
+    language 交付语言、co_sign 联合署名、term_map 术语映射 [{ours, theirs}]（我方用词 → 客户叫法）。"""
+
+    __tablename__ = "client_profiles"
+
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    weekly_limit: Mapped[float] = mapped_column(Float, default=4)
+    language: Mapped[str] = mapped_column(String(16), default="中文")
+    co_sign: Mapped[str] = mapped_column(String(64), default="")
+    term_map: Mapped[list] = mapped_column(JSON, default=list)
+    updated_by: Mapped[str] = mapped_column(String(64), default="")
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

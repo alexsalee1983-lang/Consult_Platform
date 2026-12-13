@@ -9,6 +9,7 @@ POST /api/settings/templates/{vid}/reject       退回（json：reason 必填）
 GET    /api/projects/{code}/client-template     客户模板状态（项目成员；非成员 404）
 POST   /api/projects/{code}/client-template     上传客户模板（multipart：file），仅本项目项目经理
 DELETE /api/projects/{code}/client-template     删除客户模板，仅本项目项目经理
+PUT    /api/projects/{code}/client-template/format  对外格式字段（交付语言、联合署名、术语映射），仅本项目项目经理（issue 1372）
 
 规则见 app/project/doc_templates.py。系统管理员只管存储与备份，不进这些接口。
 """
@@ -16,6 +17,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -25,7 +27,8 @@ from ..core.permissions import (KNOWLEDGE_ADMIN, PROJECT_LEAD, PROJECT_MANAGER, 
                                 require_business, user_roles)
 from ..models import ProjectMember, User
 from ..project import doc_templates as svc
-from ..project import consistency
+from ..project import client_side, consistency
+from ..project.plan_mandays import PlanError
 from ..project.export import MIME, level_text
 
 router = APIRouter(tags=["doc-templates"])
@@ -125,8 +128,32 @@ def client_template(code: str, db: Session = Depends(get_db), user: User = Depen
     # 六期 #1149 D17：对外格式并入密级标注（程序锁定区）与术语口径（D1/D3 自动建，只给条数和前几个名称）
     rows = consistency.table(db, p)
     terms = [r.name for r in rows if r.kind == "term"]
+    fmt = client_side.format_out(db, p)    # issue 1372：交付语言、联合署名、术语映射与封面预览
     return {**svc.client_state(p), "level": level_text(p),
-            "terms": {"term": len(terms), "number": len(rows) - len(terms), "sample": terms[:5]}}
+            "terms": {"term": len(terms), "number": len(rows) - len(terms), "sample": terms[:5]},
+            "format": fmt, "cover": client_side.cover(p, fmt, level_text(p))}
+
+
+class TermIn(BaseModel):
+    ours: str = Field(default="", max_length=32)
+    theirs: str = Field(default="", max_length=32)
+
+
+class FormatIn(BaseModel):
+    language: str = Field(default="中文", max_length=16)
+    co_sign: str = Field(default="", max_length=64)
+    term_map: list[TermIn] = Field(default_factory=list)
+
+
+@router.put("/api/projects/{code}/client-template/format", dependencies=[Depends(require_business)])
+def put_client_format(code: str, body: FormatIn, db: Session = Depends(get_db),
+                      user: User = Depends(current_user)) -> dict:
+    p = project_for_member(db, code, user)
+    try:
+        client_side.set_format(db, user, p, body.language, body.co_sign, [t.model_dump() for t in body.term_map])
+    except PlanError as e:
+        raise HTTPException(e.status, e.detail) from e
+    return client_template(code, db, user)
 
 
 @router.post("/api/projects/{code}/client-template", status_code=201, dependencies=[Depends(require_business)])

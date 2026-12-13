@@ -360,6 +360,12 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/plan/versions"),
     ("POST", "/api/projects/BANK-A/plan/versions"),
     ("GET", "/api/projects/BANK-A/client-schedule"),
+    ("POST", "/api/projects/BANK-A/client-schedule/tasks"),             # issue 1372 客户侧安排
+    ("DELETE", "/api/projects/BANK-A/client-schedule/tasks/1"),
+    ("POST", "/api/projects/BANK-A/client-schedule/adopt"),
+    ("POST", "/api/projects/BANK-A/client-schedule/limit"),
+    ("PUT", "/api/projects/BANK-A/client-schedule/prereads"),
+    ("DELETE", "/api/projects/BANK-A/client-schedule/prereads/1"),
     ("GET", "/api/projects/BANK-A/client-meetings"),
     ("POST", "/api/projects/BANK-A/client-meetings"),
     ("POST", "/api/projects/BANK-A/client-meetings/启动会"),
@@ -406,6 +412,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/client-template"),               # 六期 A168 客户模板（对外格式）
     ("POST", "/api/projects/BANK-A/client-template"),
     ("DELETE", "/api/projects/BANK-A/client-template"),
+    ("PUT", "/api/projects/BANK-A/client-template/format"),        # issue 1372 对外格式字段
     ("GET", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/deliverables/D4/client-acks"),
     ("POST", "/api/projects/BANK-A/retro/preview"),
