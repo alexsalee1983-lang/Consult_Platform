@@ -72,23 +72,36 @@ def test_multiprocess_metrics_aggregate(tmp_path: Path) -> None:
     assert re.search(r'cp_http_requests_total\{[^}]*route="/api/x"[^}]*\} 2\.0', r.stdout), r.stdout[-2000:]
 
 
-def test_startup_lock_serializes_on_postgres() -> None:
-    import pytest
-    from sqlalchemy import text
+def test_workers_skip_init_when_entry_did_it(monkeypatch) -> None:
+    """#1450：多进程时入口先跑 python -m app.startup，worker 带 APP_INIT_DONE=1 只同步配置、不再初始化。"""
+    import asyncio
 
-    from app.core.db import engine
-    from app.core.migrate import _STARTUP_LOCK_ID, startup_lock
+    from app import main
+    from app.services import runtime_config
 
-    if engine.dialect.name != "postgresql":
-        with startup_lock():  # SQLite 不加锁，直接通过
+    called: list[str] = []
+    monkeypatch.setattr(main, "init_once", lambda: called.append("init"))
+    monkeypatch.setattr(runtime_config, "sync", lambda db: called.append("sync"))  # noqa: ARG005
+    monkeypatch.setattr(main, "start_server", lambda port: None)  # noqa: ARG005
+
+    async def run(flag: str | None) -> None:
+        if flag is None:
+            monkeypatch.delenv("APP_INIT_DONE", raising=False)
+        else:
+            monkeypatch.setenv("APP_INIT_DONE", flag)
+        async with main.lifespan(main.app):
             pass
-        pytest.skip("咨询锁只在 PostgreSQL 上（CI 设 TEST_DATABASE_URL）")
-    with startup_lock(), engine.connect() as other:
-        got = other.execute(text("SELECT pg_try_advisory_lock(:id)"), {"id": _STARTUP_LOCK_ID}).scalar()
-        assert got is False
-    with engine.connect() as other:
-        assert other.execute(text("SELECT pg_try_advisory_lock(:id)"), {"id": _STARTUP_LOCK_ID}).scalar() is True
-        other.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": _STARTUP_LOCK_ID})
+
+    asyncio.run(run("1"))
+    assert called == ["sync"]
+    called.clear()
+    asyncio.run(run(None))
+    assert called == ["init"]
+
+
+def test_dockerfile_inits_once_before_workers() -> None:
+    text = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+    assert "python -m app.startup && APP_INIT_DONE=1 exec uvicorn app.main:app" in text
 
 
 def test_runtime_config_follow_syncs_periodically(monkeypatch) -> None:

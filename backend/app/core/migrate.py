@@ -23,8 +23,6 @@ alembic.ini 只能写 ASCII 字符：Windows 上 Alembic 按系统代码页读�
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 from alembic import command
@@ -40,7 +38,6 @@ KB_BASELINE = "k0001_kb_baseline"
 KB_TABLES = ("kb_health_snapshots", "kb_poison_incidents", "kb_alarms", "kb_review_assignments", "kb_expert_profiles", "kb_gaps", "kb_practice_decisions", "kb_source_events", "kb_sources", "kb_control_mappings", "kb_control_checkpoints", "kb_controls", "kb_frameworks", "kb_item_labels", "kb_item_aliases", "kb_mappings", "kb_reviews", "kb_chunks", "kb_versions", "kb_deid_reports", "kb_uploads", "kb_items")  # 可按此顺序删
 _ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 _LOCK_ID = 774_201_001  # 迁移专用的 advisory lock 编号，与审计链的锁区分
-_STARTUP_LOCK_ID = 774_201_002  # 启动初始化（迁移+建初始账号+演示数据+配置回填）整段串行，G11 #1423
 log = logging.getLogger(__name__)
 
 
@@ -100,28 +97,6 @@ def _unlock(conn: Connection) -> None:
         conn.rollback()
         conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": _LOCK_ID})
         conn.commit()
-
-
-@contextmanager
-def startup_lock(engine: Engine | None = None) -> Iterator[None]:
-    """后端多进程（uvicorn --workers）同时启动时，启动初始化整段一个进程一个进程地做（PostgreSQL 咨询锁）。
-
-    迁移本身另有 _LOCK_ID；这里管的是迁移之后的建初始账号、演示数据、配置回填，避免并发插入撞唯一约束。
-    SQLite（单元测试）不加锁。
-    """
-    eng = engine or default_engine
-    if eng.dialect.name != "postgresql":
-        yield
-        return
-    with eng.connect() as conn:
-        conn.execute(text("SELECT pg_advisory_lock(:id)"), {"id": _STARTUP_LOCK_ID})
-        conn.commit()
-        try:
-            yield
-        finally:
-            conn.rollback()
-            conn.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": _STARTUP_LOCK_ID})
-            conn.commit()
 
 
 def upgrade_to_head(engine: Engine | None = None, kb_engine: Engine | None = None) -> None:

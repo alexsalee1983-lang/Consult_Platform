@@ -49,15 +49,13 @@ from .api import client_files as client_files_api   # 六期 D10
 from .api import practice as practice_api   # 六期 #1251 练习项目
 from .core import audit as core_audit
 from .core.auth import authenticate
-from .core.bootstrap import check_db_accounts, check_settings, encrypt_plaintext_rows, ensure_initial_users, ensure_test_memberships
+from .core.bootstrap import check_settings
 from .core.config import get_settings
-from .core.db import SessionLocal, engine, kb_engine
+from .core.db import SessionLocal
 from .core.errors import out_of_range_handler, reject_control_chars, validation_error_handler
 from .core.metrics import MetricsMiddleware, register_state_collector, start_server
-from .core.migrate import startup_lock, upgrade_to_head
 from .services import jobs, runtime_config, storage
-from .project import configs as project_configs
-from .seed import seed, seed_signed_sample
+from .startup import init_once
 
 _settings = get_settings()
 check_settings(_settings)  # 配置不安全时直接拒绝启动
@@ -66,18 +64,11 @@ check_settings(_settings)  # 配置不安全时直接拒绝启动
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     jobs.validate_handlers()   # 处理器签名不一致直接拒绝启动（四期 G7）
-    check_db_accounts(_settings, [engine, kb_engine])  # 生产不用超级用户连库，迁移之前检查
-    with startup_lock():  # 多进程启动时整段串行（G11 #1423）
-        upgrade_to_head()
+    if os.environ.get("APP_INIT_DONE") == "1":  # 多进程：入口已在起 worker 前做过初始化（G11 #1423）
         with SessionLocal() as db:
-            encrypt_plaintext_rows(db)
-            ensure_initial_users(db, _settings)
-            if _settings.seed_demo_data:
-                seed(db)
-                seed_signed_sample(db)
-            ensure_test_memberships(db, _settings)
-            project_configs.backfill(db)
-            runtime_config.sync(db)   # 四期 G3②：页面改过的运行层配置覆盖 .env
+            runtime_config.sync(db)   # 本进程的 settings 追到库里最新的运行层配置
+    else:
+        init_once()
     if storage.enabled():
         try:
             storage.ensure_buckets()
