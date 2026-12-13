@@ -177,16 +177,26 @@ def remind(db: Session, now: datetime | None = None) -> int:
     return n
 
 
-def tasks(db: Session, user: User, roles: set[str]) -> list[dict]:
-    """我的任务：派给本人的萃取题、征集卡；知识管理员另看已升级的。"""
+def open_assigned(db: Session) -> list[KbGap]:
+    """派出未结的萃取题、征集卡（#1403：负责人取舍卡逐位专家收集待办时共用一次读取）。"""
+    return list(db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(ASSIGNED), KbGap.assignee != "")))
+
+
+def tasks(db: Session, user: User, roles: set[str], pool: list[KbGap] | None = None) -> list[dict]:
+    """我的任务：派给本人的萃取题、征集卡；知识管理员另看已升级的。pool：已读好的 open_assigned（不传则按人查）。"""
     from ..core.permissions import KNOWLEDGE_ADMIN
 
-    cond = KbGap.assignee == user.username
-    if KNOWLEDGE_ADMIN in roles:
-        cond = cond | (KbGap.remind_stage >= 2)
+    admin = KNOWLEDGE_ADMIN in roles
+    if pool is None:
+        cond = KbGap.assignee == user.username
+        if admin:
+            cond = cond | (KbGap.remind_stage >= 2)
+        pool = list(db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(ASSIGNED),
+                                                   KbGap.assignee != "", cond)))
+    else:
+        pool = [g for g in pool if g.assignee == user.username or (admin and g.remind_stage >= 2)]
     rows = []
-    for g in sorted(db.scalars(select(KbGap).where(KbGap.status == "open", KbGap.route.in_(ASSIGNED),
-                                                   KbGap.assignee != "", cond)), key=_order):
+    for g in sorted(pool, key=_order):
         mine = g.assignee == user.username
         rows.append({"ref_id": g.id, "title": f"{ROUTES[g.route]}：{g.gap_key}{REMIND_TEXT.get(g.remind_stage, '')}",
                      "link": f"/kb/intake?gap={g.id}", "act": "", "mine": mine, "need_by": g.need_by,

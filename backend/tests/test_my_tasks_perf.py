@@ -197,8 +197,49 @@ def test_summary_and_group_skip_body_and_read_pending_once(big):
                 fn()
             assert not [s for s in stmts if "kb_versions.body" in s and "LIMIT" not in s], "整表读待审 / 已发布不带正文"
             pending = [s for s in stmts if s.startswith("SELECT kb_versions.id")
-                       and " ".join(s.split()).endswith("FROM kb_versions WHERE kb_versions.status = ?")]   # 整表读待审版本
+                       and " ".join(s.split()).endswith(("FROM kb_versions WHERE kb_versions.status = ?",
+                                                        "FROM kb_versions WHERE kb_versions.status = ?)"))]   # 整表读待审版本
             assert len(pending) <= 1, pending
+
+
+def test_summary_and_group_build_no_orm_rows_per_version(big):
+    """#1403 第二批：放大一档 1.2 万版本逐行建 ORM 实例（含条目、审核记录）占 summary / 全组大头。
+    整表读的待审、抽检、复审一律用只读行，ORM 实例只剩限条数的小查询（超期明细最多 OVERDUE_ROWS 条）。"""
+    from app.models import KbReview
+
+    loaded: list[object] = []
+
+    def hook(target, context) -> None:
+        loaded.append(target)
+
+    with SessionLocal() as db:
+        user = db.merge(big)
+        for fn in (lambda: mt.summary(db, user), lambda: mt.group(db)):
+            for m in (KbVersion, KbItem, KbReview):
+                event.listen(m, "load", hook)
+            try:
+                loaded.clear()
+                fn()
+            finally:
+                for m in (KbVersion, KbItem, KbReview):
+                    event.remove(m, "load", hook)
+            assert not loaded, f"建了 {len(loaded)} 个 ORM 实例"
+
+
+def test_summary_sql_not_growing_with_experts(big):
+    """#1403：负责人取舍卡逐位专家收集待办，原来每位专家另查角色、项目、派单缺口、投料草稿、投毒卡角色 5 条；
+    改为一次读齐后，知识专家人数增加时 summary 的 SQL 条数不变（试用机剖析首要 N+1）。"""
+    def count() -> int:
+        with SessionLocal() as db:
+            user = db.merge(big)
+            with _count_sql(db) as stmts:
+                mt.summary(db, user)
+        return len(stmts)
+
+    before = count()
+    for _ in range(8):
+        create_user(("knowledge_expert",))
+    assert count() <= before, "SQL 条数随专家人数增长"
 
 
 def test_group_api_limited_with_total(big):
@@ -223,3 +264,15 @@ def test_split_parts_carry_detail_rows_once():
     parts = mt.split_long([t])
     assert len(parts) > 1
     assert parts[0].items == rows and all(p.items == [] for p in parts[1:])
+
+
+def test_capacity_trade_skips_card_fields(big, monkeypatch):
+    """#1403：负责人取舍卡逐位专家只算排不上的卡数与工时，知识卡不组装预填字段（放大一档每位专家上万张）。"""
+    from app.project import capacity_trade
+
+    calls: list[str] = []
+    real = mt._field
+    monkeypatch.setattr(mt, "_field", lambda name, *a, **k: calls.append(name) or real(name, *a, **k))
+    with SessionLocal() as db:
+        capacity_trade.pending(db)
+    assert not [c for c in calls if c in dict(mt.KB_FIELDS)], "取舍卡给知识卡组装了预填字段"

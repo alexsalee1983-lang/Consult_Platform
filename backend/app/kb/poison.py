@@ -594,9 +594,10 @@ def detail(db: Session, user: User, inc_id: int) -> dict:
     return out(db, _get(db, inc_id), detail=True)
 
 
-def tasks(db: Session, user: User) -> list[dict]:
-    """我的任务里的投毒卡（置顶）：知识管理员看待核实的；负责人看待批准、提交过快提醒和超时升级的。"""
-    roles = roles_of(db, user.id)
+def tasks(db: Session, user: User, roles: set[str] | None = None) -> list[dict]:
+    """我的任务里的投毒卡（置顶）：知识管理员看待核实的；负责人看待批准、提交过快提醒和超时升级的。
+    roles：调用方已读过的本人角色（#1403 我的任务不重复读）。"""
+    roles = roles_of(db, user.id) if roles is None else roles
     if not roles & VIEW_ROLES:
         return []
     rows = []
