@@ -12,8 +12,10 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
+import logging
 from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
@@ -107,6 +109,25 @@ def sync(db: Session) -> None:
     _apply(_overrides(db))
     rule_set.refresh(db)
     _synced_version = latest
+
+
+async def follow(interval: float) -> None:
+    """后端多进程（G11 #1423）：每 interval 秒追一次库里最新版本，别的进程改过的配置在本进程也生效。
+
+    只查一次最大版本号，没变化不做事；出错只记类别，不中断循环。lifespan 里起、关停时取消。
+    """
+    from ..core.db import SessionLocal
+
+    def _once() -> None:
+        with SessionLocal() as db:
+            sync(db)
+
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            await asyncio.to_thread(_once)
+        except Exception as e:  # noqa: BLE001  数据库暂时不可用时下一轮再追
+            logging.getLogger(__name__).warning("运行层配置追版本失败：%s", type(e).__name__)
 
 
 def reset_process_state() -> None:

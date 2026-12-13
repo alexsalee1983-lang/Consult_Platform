@@ -104,7 +104,7 @@ test("theme.css 的字号只用 --fs-* 令牌、圆角只用 --r-* 令牌（0 �
   const fs = [...body.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => !/^var\(--fs-([1-6]|d[12]|wm-en)\)$/.test(v) && v !== "inherit");
   assert.deepEqual(fs, [], `字号未用令牌：${fs.join("，")}`);
   const rs = [...body.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim())
-    .filter((v) => !v.split(/\s+/).every((x) => x === "0" || x === "50%" || x === "999px" || /^var\(--r-[12]\)$/.test(x)));
+    .filter((v) => !v.split(/\s+/).every((x) => x === "0" || x === "50%" || /^var\(--r-([12]|pill)\)$/.test(x)));
   assert.deepEqual(rs, [], `圆角未用令牌：${rs.join("，")}`);
 });
 
