@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import Drawer from "./Drawer.jsx";
+import { bjDay } from "../localDate.js";
 
 export default function ExtractionDrawer({ id, onClose, onDone }) {
   const [d, setD] = useState(null);
@@ -29,7 +30,7 @@ export default function ExtractionDrawer({ id, onClose, onDone }) {
     <Drawer title={q?.candidate ? "认可候选做法" : "补经验"} onClose={onClose}>
       {!d ? <div className="sub">{err || <Loading inline />}</div> : !q ? <div className="sub">这道题已处理或不是派给你的。</div> : <>
         <div>{q.signal_name}：{q.topic}</div>
-        <div className="sub mono">{q.projects} 个项目 · {q.count} 次{q.due_at ? ` · 到期 ${String(q.due_at).slice(0, 10)}` : ""}</div>
+        <div className="sub mono">{q.projects} 个项目 · {q.count} 次{q.due_at ? ` · 到期 ${bjDay(q.due_at)}` : ""}</div>
         <div className="mt8 prew">{q.question}</div>
         {q.candidate && <>
           <div className="cap mt12">候选做法（Agent 已起草）</div>

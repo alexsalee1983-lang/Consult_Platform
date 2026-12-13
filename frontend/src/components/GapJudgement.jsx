@@ -58,7 +58,7 @@ export default function GapJudgement({ code }) {
       // 理由后台补：有需你看、还没补过就静默发起一次，失败不打扰（程序理由兜底）
       if (!asked.current && d.needs_review && !d.reasons_job?.status) {
         asked.current = true;
-        api.gapReasons(code).catch(() => {});
+        api.gapReasons(code).catch(() => {});   // 可忽略：后台补理由，失败时页面照常用程序理由兜底，下次进页再发起
       }
     } catch (e) {
       setError(e.message);

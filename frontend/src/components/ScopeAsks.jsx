@@ -15,7 +15,7 @@ export default function ScopeAsks({ code }) {
   const [msg, setMsg] = useState("");
   const { bad, load: track } = useFails();
   const load = useCallback(() => {
-    track("cust", api.customizations(code), (d) => setCust(d.items || []));
+    track("cust", () => api.customizations(code), (d) => setCust(d.items || []));
   }, [code, track]);
   useEffect(load, [load]);
   const run = (fn) => {

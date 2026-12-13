@@ -5,6 +5,7 @@ import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import PoolEntry from "../components/PoolEntry.jsx";
+import { bjDay } from "../localDate.js";
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
 // 顶部四数（未补缺口 · 卡在人身上 · 本周补齐 · 平均补齐时长，负责人 12-08 定）+ 产品 / 行业 / 地区筛选整页联动；
@@ -266,7 +267,7 @@ function ArchiveView({ admin }) {
                   <td>{x.title}<div className="sub mono">{x.doc_id}</div></td>
                   <td>{x.layer}</td>
                   <td>{x.citations}</td>
-                  <td className="sub">{x.last_cited ? x.last_cited.slice(0, 10) : "从未被引用"}</td>
+                  <td className="sub">{x.last_cited ? bjDay(x.last_cited) : "从未被引用"}</td>
                 </tr>
               ))}
             </tbody>

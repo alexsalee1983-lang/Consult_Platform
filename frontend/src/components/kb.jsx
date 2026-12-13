@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { fmtTime } from "../localDate.js";
 
 // 投料状态
 export const UPLOAD_STATUS = {
@@ -29,7 +30,7 @@ export function Chip({ map, value }) {
 }
 
 export function fmtDate(at) {
-  return at ? new Date(at).toLocaleString("zh-CN", { hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  return fmtTime(at, { short: true, empty: "—" });
 }
 
 export function fmtSize(n) {
@@ -56,7 +57,7 @@ let metaCache = null;
 export function useKbMeta() {
   const [meta, setMeta] = useState(metaCache);
   useEffect(() => {
-    if (!metaCache) api.kbMeta().then((m) => { metaCache = m; setMeta(m); }).catch(() => {});
+    if (!metaCache) api.kbMeta().then((m) => { metaCache = m; setMeta(m); }).catch(() => {});   // 可忽略：只是下拉取值表，失败不缓存、下次进页重取，提交时后端照样校验取值
   }, []);
   return meta;
 }
