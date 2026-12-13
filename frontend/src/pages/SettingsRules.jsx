@@ -443,7 +443,7 @@ export default function SettingsRules() {
       <div className="u-tabs mb12" role="tablist" aria-label="规则与阈值">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined}
-            onClick={() => { const q = new URLSearchParams(params); q.set("tab", k); setParams(q, { replace: true }); }}>{label}</button>
+            onClick={() => { const q = new URLSearchParams(params); q.set("tab", k); setParams(q); }}>{label}</button>
         ))}
       </div>
       {body}
