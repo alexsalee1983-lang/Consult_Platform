@@ -3,6 +3,13 @@ root /usr/share/nginx/html;
 client_max_body_size 50m;
 server_tokens off;
 
+# 压缩（G11 #1423，走查 R9）：接口 JSON、脚本、样式超过 1KB 就 gzip；内网带宽够，压缩级别取中等省 CPU。
+gzip on;
+gzip_types application/json application/javascript text/css;
+gzip_min_length 1024;
+gzip_comp_level 5;
+gzip_vary on;
+
 # 安全响应头（等保自查 ②a，docs/等保三级技术控制自查.md）。
 # CSP：只加载本站脚本和样式，禁止被嵌入、禁止插件；页面不引用任何外部字体、脚本（内网部署）。
 # style-src 不放 'unsafe-inline'（#1393 渗透 ZAP 10055）：React 的 style 属性走 CSSOM 不受 CSP 限制；
@@ -44,6 +51,21 @@ location /api/ {
 
 location / {
     try_files $uri /index.html;
+}
+
+# 打包产物（文件名带内容哈希）一年长缓存（G11 #1423）；index.html、sw.js 不在 /assets 下，照旧不缓存。
+# location 里写了 add_header，server 级安全头不再继承，下面逐条重复（tests/test_perf_g11.py 核对与 server 级一致）。
+location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-$request_id'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Cross-Origin-Embedder-Policy require-corp always;
 }
 
 # index.html（含 try_files 回落和 / 的内部跳转）：填入 CSP nonce，且不缓存（nonce 每次请求不同）。
