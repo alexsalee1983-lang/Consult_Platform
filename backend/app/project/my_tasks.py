@@ -1047,7 +1047,8 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                                           v.recheck_at or v.published_at))
     from ..kb import poison                             # 四期 B42：投毒处置卡，影响最高，置顶
 
-    for p in poison.tasks(db, user, roles):
+    incs = _once(db, "poison", lambda: poison.open_incidents(db)) if roles & poison.VIEW_ROLES else []
+    for p in poison.tasks(db, user, roles, incs):
         tasks.append(Task(kind="poison", ref_id=p["ref_id"], title=p["title"], link=f"/kb/poison?id={p['ref_id']}", impact=5.0,
                           blocked=p["blocked"], created_ts=_ts(poison._aware(p["created_at"]))))
     if PROJECT_LEAD in roles:                           # #1237 G2：客户承诺超期升级，只给类别和期限，不给文号
@@ -1170,24 +1171,34 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
 
     owner_q = _once(db, "owner_q", lambda: deid_flow.owner_pending_ids(db)) if roles & {KNOWLEDGE_ADMIN, PROJECT_LEAD} else set()
     if PROJECT_LEAD in roles and owner_q:
-        for u in db.scalars(select(KbUpload).where(KbUpload.id.in_(owner_q), KbUpload.status == "deid_pending")):
-            rep = deid_flow.latest_report(db, u.id)
+        ups = list(db.scalars(select(KbUpload).where(KbUpload.id.in_(owner_q), KbUpload.status == "deid_pending")))
+        reps = deid_flow.latest_reports(db, [u.id for u in ups])
+        for u in ups:
+            rep = reps.get(u.id)
             tasks.append(Task(kind="deid", ref_id=u.id, title="上传：去标识例外涉及客户，待批准",
                               link=f"/kb/intake?id={u.id}", impact=1.0, created_ts=_ts(u.created_at),
                               blocked="你是上传者或已确认的知识管理员，需另一位咨询业务负责人批准"
                               if me in (u.uploaded_by, rep.reviewed_by if rep else "") else ""))
     lead_q = _once(db, "deid_to_lead", lambda: deid_flow.to_lead_ids(db)) if PROJECT_LEAD in roles else set()
     if lead_q:                                          # #969 AD33：无第二位知识管理员，转负责人确认
-        for u in db.scalars(select(KbUpload).where(KbUpload.id.in_(lead_q))):
+        ups = list(db.scalars(select(KbUpload).where(KbUpload.id.in_(lead_q))))
+        reps = deid_flow.latest_reports(db, [u.id for u in ups])
+        for u in ups:
             tasks.append(Task(kind="deid", ref_id=u.id, title="上传：去标识待确认（无其他知识管理员）",
                               link=f"/kb/intake?id={u.id}", impact=1.0, created_ts=_ts(u.created_at),
-                              situation=deid_flow.pending_reason(u, deid_flow.latest_report(db, u.id)),
+                              situation=deid_flow.pending_reason(u, reps.get(u.id)),
                               blocked="你是上传者，需另一位咨询业务负责人确认" if u.uploaded_by == me else ""))
     if KNOWLEDGE_ADMIN in roles:
-        for u in db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending", KbUpload.id.not_in(owner_q))):
+        def _deid_admin() -> list[tuple[KbUpload, str]]:
+            ups = list(db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending", KbUpload.id.not_in(owner_q))))
+            reps = deid_flow.latest_reports(db, [u.id for u in ups])
+            return [(u, deid_flow.pending_reason(u, reps.get(u.id))) for u in ups]
+
+        deid_q = _once(db, "deid_admin", _deid_admin)
+        for u, reason in deid_q:
             tasks.append(Task(kind="deid", ref_id=u.id, title="上传：去标识待确认", link=f"/kb/intake?id={u.id}",
                               impact=1.0, created_ts=_ts(u.created_at),     # #906：卡上写明为什么没自动通过
-                              situation=deid_flow.pending_reason(u, deid_flow.latest_report(db, u.id)),
+                              situation=reason,
                               blocked="你是上传者，需另一位知识管理员确认" if u.uploaded_by == me else ""))
         from ..models import KbAlarm
 
@@ -1220,7 +1231,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             tasks.append(Task(kind="ingest_exception", ref_id=0, title=f"入库例外 {len(exc)} 项待处理",
                               link="/kb/card/version", impact=1.0 + min(len(exc), 20) * 0.05,
                               situation="、".join(f"{k} {n}" for k, n in by.most_common())))
-        for a in db.scalars(select(KbAlarm).where(KbAlarm.status == "open")):
+        for a in _once(db, "kb_alarm", lambda: list(db.scalars(select(KbAlarm).where(KbAlarm.status == "open")))):
             tasks.append(Task(kind="kb_alarm", ref_id=a.id, title=f"入库报警 #{a.id}（{a.count} 批）",
                               link="/kb/sources", impact=1.0, created_ts=_ts(a.created_at)))
     if SYS_ADMIN in roles:                              # 六期 #922：网关排队超过阈值，恢复正常后卡自动消失

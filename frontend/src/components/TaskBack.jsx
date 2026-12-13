@@ -13,7 +13,7 @@ export default function TaskBack() {
   useEffect(() => { setBack(taskBack()); }, [pathname]);
   useEffect(() => {
     if (!back) return undefined;
-    const f = () => api.myTasks().then((d) => {
+    const f = () => api.myTasks({ brief: true }).then((d) => {
       if (stillOpen(d.tasks, back)) return;
       clearTaskBack();
       navigate("/my-tasks?done=1");

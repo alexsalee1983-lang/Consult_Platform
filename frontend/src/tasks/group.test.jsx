@@ -52,7 +52,7 @@ test("知识专家切到全组：表格列出派给谁、等了几天、超时�
   expect(cells).toEqual(["知识缺口", "萃取题：k-x", "专家甲", "4 天", "已提醒", "去看"]);
 });
 
-test("#1403 全组超过上限只给前 N 条：表头写“显示前 N 条 / 共 M 条”", async () => {
+test("全组超过上限只给前 N 条：表头写“显示前 N 条 / 共 M 条”（单 1403）", async () => {
   roles = ["knowledge_admin"];
   const g = vi.fn(() => Promise.resolve({ ...GROUP, total: 18000, limit: 200 }));
   Object.assign(stub, { myTasks: () => Promise.resolve(MINE), myTasksGroup: g });

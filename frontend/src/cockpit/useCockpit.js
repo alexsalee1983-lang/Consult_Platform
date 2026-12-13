@@ -22,7 +22,7 @@ export function useCockpit(code, dep, own = {}) {
     track("p", api.project(code), put("p"));
     track("pano", api.panorama(code), put("pano"));
     track("cust", api.customizations(code), (r) => put("cust")(r.items));
-    track("tasks", api.myTasks(), (r) => put("tasks")(r.tasks));   // 六期 A75：任务箱按项目筛选
+    track("tasks", api.myTasks({ brief: true }), (r) => put("tasks")(r.tasks));   // 六期 A75：任务箱按项目筛选
     if (!own.desk) track("desk", api.analysisDesk(code), put("desk"));
     // A73（#668）变更单与修订指令
     if (!own.orders) track("orders", api.changeOrders(code), (r) => put("orders")(r.items));

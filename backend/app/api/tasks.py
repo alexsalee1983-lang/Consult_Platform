@@ -1,6 +1,6 @@
 """三期 B17②“我的任务”接口（规则见 app/project/my_tasks.py）。业务角色可用。
 
-GET  /api/my-tasks          各类待办合一（业务角色；六期 #922 起系统管理员也可，只有“网关排队”卡）（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
+GET  /api/my-tasks          （?brief=true 只给条目与计数，#1403）各类待办合一（业务角色；六期 #922 起系统管理员也可，只有“网关排队”卡）（原工作台已并入）；五期 A84 按急缓分层、按事情类型分类，
                             排序值 = 紧迫度 ÷ 预估工时（项目、知识同一口径），超出每日额度的折叠
 GET  /api/my-tasks/meetings  六期 A174：本周客户会（本人所在项目、主计划会议节点预计日落在本周），点项进对应会议节点
 GET  /api/my-tasks/locate   六期 F2（F10）：不在本人清单里的卡在谁那里（只答知识侧派给谁的显示名，项目卡不外露；只给业务角色）
@@ -147,19 +147,21 @@ class ReturnOut(BaseModel):
 
 
 @router.get("", response_model=MyTasksOut, dependencies=[Depends(require_any(*BUSINESS_ROLES, SYS_ADMIN))])
-def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) -> MyTasksOut:
+def my_tasks(brief: bool = Query(False), db: Session = Depends(get_db),
+             user: User = Depends(current_user)) -> MyTasksOut:
+    """brief=true（#1403 计数参数）：左栏角标、顾问抽屉、驾驶舱只要条目与计数，不带卡内预填字段、知识卡 5 项、超期明细。"""
     s = mt.summary(db, user)
     today = date.today()
     tasks = [TaskOut(kind=t.kind, ref_id=t.ref_id, title=t.title, link=t.link, project_code=t.project_code,
                      impact=t.impact, uncertainty=t.uncertainty, score=t.score, blocked=t.blocked, folded=t.folded,
                      returnable=t.kind in mt.RETURNABLE and not t.blocked and t.count == 1 and not t.part,
-                     fields=[FieldOut(**f) for f in t.fields], situation=t.situation, supplement=t.supplement,
+                     fields=[] if brief else [FieldOut(**f) for f in t.fields], situation=t.situation, supplement=t.supplement,
                      action=t.action, impact_text=t.impact_text, minutes=t.minutes, layer=t.layer, group=t.group,
                      domain=t.domain, priority=t.priority, know_type=t.know_type,
-                     card=[CardItem(**x) for x in t.card()], count=t.count, batch=t.batch,
+                     card=[] if brief else [CardItem(**x) for x in t.card()], count=t.count, batch=t.batch,
                      refs=list(t.refs) or [t.ref_id],
                      overdue=t.overdue_on(today), part=t.part,
-                     items=[OverdueRow(**x) for x in t.items]) for t in s["tasks"]]
+                     items=[] if brief else [OverdueRow(**x) for x in t.items]) for t in s["tasks"]]
     return MyTasksOut(quota=s["quota"], folded=s["folded"], weights=s["weights"],
                       kinds={k: KindOut(**v) for k, v in s["kinds"].items()}, tasks=tasks,
                       member_projects=s["member_projects"], pending=s["pending"], minutes=s["minutes"],

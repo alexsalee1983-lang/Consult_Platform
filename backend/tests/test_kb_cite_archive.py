@@ -172,7 +172,7 @@ def test_archive_candidates_card_for_knowledge_admin(people):  # noqa: F811
 def test_candidate_count_same_as_candidates(people):  # noqa: F811
     """#1403：我的任务、指标看板只取候选数（窗口内引用、只读编号与建条时间），与候选清单同口径。"""
     tag = secrets.token_hex(4)
-    old, used, chat, young = (_publish(people, f"C1403{tag} {k}") for k in ("old", "used", "chat", "young"))
+    old, used, chat, young = (_publish(people, f"候选{tag} {k}") for k in ("old", "used", "chat", "young"))
     for x in (old, used, chat):
         _age(x, 200)
     code, member = _project()

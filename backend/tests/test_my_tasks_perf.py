@@ -237,8 +237,10 @@ def test_summary_sql_not_growing_with_experts(big):
         return len(stmts)
 
     before = count()
-    for _ in range(8):
+    for _ in range(4):
         create_user(("knowledge_expert",))
+    for _ in range(4):                               # 兼知识管理员的专家：投毒、去标识、入库报警也只读一次
+        create_user(("knowledge_expert", "knowledge_admin"))
     assert count() <= before, "SQL 条数随专家人数增长"
 
 
@@ -276,3 +278,50 @@ def test_capacity_trade_skips_card_fields(big, monkeypatch):
     with SessionLocal() as db:
         capacity_trade.pending(db)
     assert not [c for c in calls if c in dict(mt.KB_FIELDS)], "取舍卡给知识卡组装了预填字段"
+
+
+def test_summary_sql_not_growing_with_deid_uploads(big):
+    """#1403：全量套件残留几十份去标识待确认投料时 summary 210 条 SQL——每份投料另查一次最近报告。改为一次读齐。"""
+    from app.models import KbDeidReport, KbUpload
+
+    def count() -> int:
+        with SessionLocal() as db:
+            user = db.merge(big)
+            with _count_sql(db) as stmts:
+                mt.summary(db, user)
+        return len(stmts)
+
+    before = count()
+    with SessionLocal() as db:
+        ups = [KbUpload(object_key=f"perf1403/{secrets.token_hex(6)}", filename="x.md", sha256="0" * 64,
+                        status="deid_pending", uploaded_by="perf") for _ in range(6)]
+        db.add_all(ups)
+        db.flush()
+        ids = [u.id for u in ups]
+        db.add_all([KbDeidReport(upload_id=i, status="pending", created_by="perf") for i in ids])
+        db.commit()
+    try:
+        assert count() <= before + 2, "SQL 条数随去标识待确认份数增长"
+    finally:
+        with SessionLocal() as db:
+            db.execute(delete(KbDeidReport).where(KbDeidReport.upload_id.in_(ids)))
+            db.execute(delete(KbUpload).where(KbUpload.id.in_(ids)))
+            db.commit()
+
+
+def test_brief_drops_card_detail(big):
+    """#1403 计数参数：左栏、抽屉、驾驶舱用 ?brief=true，条目与计数同完整版，不带预填字段、知识卡 5 项、超期明细。"""
+    from app.main import app
+
+    from .conftest import logged_in_client
+
+    c = logged_in_client(app, create_user(("knowledge_expert", "knowledge_admin", "project_lead")))
+    full = c.get("/api/my-tasks").json()
+    r = c.get("/api/my-tasks?brief=true")
+    c.close()
+    brief = r.json()
+    assert r.status_code == 200 and brief["pending"] == full["pending"]
+    assert [(t["kind"], t["ref_id"], t["refs"]) for t in brief["tasks"]] == [(t["kind"], t["ref_id"], t["refs"]) for t in full["tasks"]]
+    assert any(t["card"] or t["fields"] or t["items"] for t in full["tasks"])
+    assert all(not (t["card"] or t["fields"] or t["items"]) for t in brief["tasks"])
+    assert len(r.content) < len(json.dumps(full, ensure_ascii=False).encode())

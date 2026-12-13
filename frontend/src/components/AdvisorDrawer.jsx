@@ -39,7 +39,7 @@ export default function AdvisorDrawer({ code = null }) {
   useEffect(() => {
     if (!code) return;
     setTodos(null);
-    api.myTasks().then((d) => setTodos(projectTodos(d, code))).catch(() => setTodos([]));
+    api.myTasks({ brief: true }).then((d) => setTodos(projectTodos(d, code))).catch(() => setTodos([]));
   }, [code, pathname]);
 
   // 切项目时重新取会话；同一项目里切页不换会话

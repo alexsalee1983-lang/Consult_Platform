@@ -118,7 +118,7 @@ export default function Sidebar() {
   useEffect(() => {      // 我的任务角标：本人能处理的待办数（与“我的任务”同一口径），换页时刷新
     if (!business && !sa) return;
     // 六期 C3：角标只算推送给本人的卡（默认今天必须与超时），其余进每日汇总
-    api.myTasks().then((d) => setTodo(notifySplit(d.tasks, user?.prefs))).catch(() => setTodo(null));
+    api.myTasks({ brief: true }).then((d) => setTodo(notifySplit(d.tasks, user?.prefs))).catch(() => setTodo(null));
   }, [business, sa, pathname, tick, user?.prefs]);
   // #1198：质量事件未关闭数角标（总成 v2），业务负责人才取，换页时刷新
   const lead = canSee(user, "quality");
