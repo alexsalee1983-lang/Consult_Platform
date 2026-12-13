@@ -50,7 +50,7 @@ function Meter({ t }) {
   return (
     <div aria-label="会上进度" className="mw-m">
       <div className="bar mbar">
-        {seg.map(([k, v, c]) => v > 0 && <i key={k} title={`${k} ${v}`} style={{ width: `${(v / (t.total || 1)) * 100}%`, background: c }} />)}
+        {seg.map(([k, v, c]) => v > 0 && <i key={k} title={`${k} ${v}`} className="wv wc" style={{ "--w": (v / (t.total || 1)) * 100, "--c": c }} />)}
       </div>
       <div className="sub mt6">已定 {t.done} · 待定 {t.pending} · 未点 {t.open} / 共 {t.total}</div>
     </div>
@@ -78,7 +78,7 @@ function EditDialog({ it, mode, onMark, onClose }) {
         <button type="button" className={after ? "" : "on"} onClick={() => setAfter(false)}>会上确认</button>
         <button type="button" className={after ? "on" : ""} onClick={() => setAfter(true)}>会后确认（进回收）</button>
       </div>
-      <div className="row" style={{ justifyContent: "flex-end" }}>
+      <div className="row je">
         <button type="button" className="u-btn" onClick={onClose}>取消</button>
         <button type="button" className="u-btn confirm-ok" disabled={!after && !val.trim()} onClick={save}>保存</button>
       </div>
@@ -90,16 +90,16 @@ function ItemRow({ it, big, locked, onMark, choices = CHOICES }) {
   const [edit, setEdit] = useState("");
   const shown = it.value && it.result !== "confirm" ? it.value : it.suggested;
   return (
-    <li data-item={it.id} style={{ display: "grid", gridTemplateColumns: "90px 1fr auto", gap: 10, alignItems: "start", fontSize: big ? "var(--fs-3)" : undefined }}>
+    <li data-item={it.id} className={big ? "mt-item fs3" : "mt-item"}>
       <span className="u-chip c-n">{it.category} {it.category_name}</span>
       <div>
         <b>{it.label}</b>{it.draft && <> <StatusChip tone="meeting" title="Agent 从纪要预填，点一次即核对">◆ 待核对</StatusChip></>}
-        <div style={{ marginTop: 2 }}>{shown || <span className="sub">（无建议值）</span>}</div>
+        <div className="mt2">{shown || <span className="sub">（无建议值）</span>}</div>
         <div className="sub">{it.source ? `来源：${it.source}` : "待补来源"}{it.result && ` · ${it.result_name}`}</div>
         {edit && <EditDialog it={it} mode={edit} onMark={onMark} onClose={() => setEdit("")} />}
       </div>
       {!locked && (
-        <span style={{ display: "flex", gap: 4 }}>
+        <span className="d-f g4">
           {choices.map(([r, label, needs]) => (
             <button key={r} type="button" className={`u-btn sm${it.result === r && !it.draft ? " on" : ""}`}
               onClick={() => (needs ? setEdit(r) : onMark(it, r))}>{label}</button>
@@ -232,7 +232,7 @@ function Baseline({ code, m, items, onTab, onReturned }) {
       <div className="sb"><b>回流基线清单</b><span className="sub">回流基线 {b.rows.length} 项 · 已回流 {b.ok} · 逾期 {b.late} · 未回流 {b.wait}{fixed.length > 0 && ` · 固定回流材料 ${fixed.length} 项（已回流 ${fixed.filter((r) => r.state === "ok").length}）`}</span></div>
       {b.rows.length > 0 && (
         <div className="bar mbar mt8 mb8">
-          {seg.map(([k, v, c]) => v > 0 && <i key={k} title={`${k} ${v}`} style={{ width: `${(v / b.rows.length) * 100}%`, background: c }} />)}
+          {seg.map(([k, v, c]) => v > 0 && <i key={k} title={`${k} ${v}`} className="wv wc" style={{ "--w": (v / b.rows.length) * 100, "--c": c }} />)}
         </div>
       )}
       <div className="tbl-wrap">
@@ -274,12 +274,12 @@ function Corrections({ m, fixes, onCorrect }) {
   };
   return (
     <>
-      <h4 style={{ margin: "10px 0 4px" }}>三、追加更正（{fixes.length}）</h4>
+      <h4 className="h4-sec">三、追加更正（{fixes.length}）</h4>
       <ul className="lst" aria-label="更正记录">
         {fixes.map((i) => <li key={i.id}><b>{i.label}</b>：{i.value}<span className="sub"> · {i.decided_by}</span></li>)}
         {!fixes.length && <li className="sub">没有更正</li>}
       </ul>
-      <div aria-label="追加更正" style={{ display: "flex", gap: 6, alignItems: "flex-start", marginTop: 6, flexWrap: "wrap" }}>
+      <div aria-label="追加更正" className="d-f g6 ai-s wrap mt6">
         <select className="inp" value={target} aria-label="更正哪一项" onChange={(e) => setTarget(e.target.value)}>
           <option value="">纪要整体</option>
           {m.items.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
@@ -316,12 +316,12 @@ function Minutes({ code, m, t, locked, setErr, fixes, onCorrect, generic }) {
       </div>
       {job?.status && <div className={job.status === "failed" ? "note-amber" : "sub"}>纪要预填：{JOB[job.status] || job.status}{job.error && ` · ${job.error}`}</div>}
       {t.drafts > 0 && <div className="note-amber mt6 mb8">◆ 待核对 {t.drafts} 项：回“会议模式”逐项点一次即核对。</div>}
-      <h4 style={{ margin: "10px 0 4px" }}>一、会上已确认（{done.length}）</h4>
+      <h4 className="h4-sec">一、会上已确认（{done.length}）</h4>
       <ul className="lst" aria-label="纪要骨架">
         {done.map((i) => <li key={i.id}><b>{i.label}</b>：{i.result === "confirm" || !i.value ? i.suggested : i.value}{i.result !== "confirm" && <span className="sub">（{i.result_name || "会上改"}）</span>}</li>)}
         {!done.length && <li><EmptyState title="会上还没有确认项">回“会议模式”逐项点“确认”或“改为…”。</EmptyState></li>}
       </ul>
-      <h4 style={{ margin: "10px 0 4px" }}>二、会后确认事项（{after.length}）</h4>
+      <h4 className="h4-sec">二、会后确认事项（{after.length}）</h4>
       <ul className="lst" aria-label="会后确认事项">
         {after.map((i) => <li key={i.id}><b>{i.label}</b><span className="sub"> · 会后由客户书面确认，进回收</span></li>)}
         {!after.length && <li className="sub">没有待定项</li>}
@@ -375,11 +375,11 @@ function Opinions({ m, pv }) {
   if (!rows.length) return <EmptyState title="客户没有提出修改或待定意见">逐项都已认可，回“回收”页签确认即可。</EmptyState>;
   return (
     <div className="tbl-wrap">
-    <table aria-label="意见去向" style={{ width: "100%", borderCollapse: "collapse" }}>
+    <table aria-label="意见去向" className="w100 bc">
       <thead><tr><th align="left">意见</th><th align="left">内容</th><th align="left">去向</th></tr></thead>
       <tbody>
         {rows.map((i) => (
-          <tr key={i.id} style={{ borderTop: "1px solid var(--ln)" }}>
+          <tr key={i.id} className="bt-ln">
             <td>{i.label}</td>
             <td>{i.category === "R" ? i.suggested : i.value || <span className="sub">{i.result_name || "待定"}</span>}</td>
             <td>{fx(i).map((e, n) => <div key={n}><StatusChip tone={e.kind === "change_order" ? "warn" : "info"}>{EFFECT[e.kind] || "下游"}</StatusChip> <span className="sub">{e.text}</span></div>)}
@@ -448,7 +448,7 @@ function AddOpinion({ onAdd, targets = [] }) {
   const [target, setTarget] = useState("");
   const add = async () => { if (await onAdd(text.trim(), target.trim())) { setText(""); setTarget(""); } };
   return (
-    <div aria-label="录入评审意见" style={{ display: "flex", gap: 6, alignItems: "flex-start", flexWrap: "wrap", marginBottom: 8 }}>
+    <div aria-label="录入评审意见" className="d-f g6 ai-s wrap mb8">
       <select className="inp" value={target} title="涉及：方案、制度包、路线图的整件或某一章，或路线图措施" aria-label="涉及" onChange={(e) => setTarget(e.target.value)}>
         <option value="">{targets.length ? "选涉及的交付件或章" : "还没有可选的交付件或章"}</option>
         {groups.map((g) => (

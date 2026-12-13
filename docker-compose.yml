@@ -150,6 +150,10 @@ services:
       RERANK_BASE_URL: ${RERANK_BASE_URL-http://rerank:8000/v1}
       METRICS_PORT: 9100              # 运行指标（docs/监控.md），只在内部网络，不映射
       PROMETHEUS_URL: http://prometheus:9090   # 六期 G12：运行状况页读正在触发的告警（monitoring profile 没开时页面显示“连不上”）
+      # 后端多进程（G11 #1423）：uvicorn 按 WEB_CONCURRENCY 开 worker 进程数，默认 2，按核数在 .env 调 BACKEND_WORKERS；
+      # 多进程时指标按进程写到内存盘目录再汇总（core/metrics.py），启动初始化由镜像入口在起 worker 前跑一次（app/startup.py）
+      WEB_CONCURRENCY: ${BACKEND_WORKERS:-2}
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
       # 内部服务一律直连：宿主机若在 ~/.docker/config.json 配了代理，Docker 会把 HTTP_PROXY 注入容器，
       # 不列在这里的内部地址会被绕到外部代理上。新增内部服务时同步加到这里。
       NO_PROXY: localhost,127.0.0.1,postgres,redis,minio,embed,rerank,mock-llm,backend,worker,frontend,prometheus,grafana
