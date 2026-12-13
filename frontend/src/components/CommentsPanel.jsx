@@ -58,7 +58,7 @@ function Item({ it, onDispose }) {
   return (
     <div className="kb-hit" aria-label={`意见 ${it.key}`}>
       <div className="sb">
-        <span><span className={`chip ${TONE[it.source] || "c-n"}`}>{it.source_name}</span>
+        <span><span className={`u-chip ${TONE[it.source] || "c-n"}`}>{it.source_name}</span>
           {it.severity && <span className="sub"> {it.severity}</span>}</span>
         {it.status !== "open" && <span className="sub">{STATUS[it.status]}</span>}
       </div>
@@ -67,16 +67,16 @@ function Item({ it, onDispose }) {
       {it.status !== "open" && it.status !== "adopted" && it.reason && <div className="sub">{ASK[it.status === "declined" ? "decline" : "partial"][3]}：{it.reason}</div>}
       {it.status === "open" && !asking && (
         <div className="row">
-          <button className="btn sm" disabled={busy} onClick={() => go("adopt")}>采纳</button>
-          {it.source === "client" && <button className="btn sm" disabled={busy} onClick={() => setAsking("partial")}>部分采纳</button>}
-          <button className="btn sm" disabled={busy} onClick={() => setAsking("decline")}>不采纳</button>
+          <button className="u-btn sm" disabled={busy} onClick={() => go("adopt")}>采纳</button>
+          {it.source === "client" && <button className="u-btn sm" disabled={busy} onClick={() => setAsking("partial")}>部分采纳</button>}
+          <button className="u-btn sm" disabled={busy} onClick={() => setAsking("decline")}>不采纳</button>
         </div>
       )}
       {it.status === "open" && asking && (
         <div className="row">
           <input aria-label={ASK[asking][1].replace(/（.*）/, "")} className="inp" maxLength={500} value={reason} placeholder={ASK[asking][1]} onChange={(e) => setReason(e.target.value)} />
-          <button className="btn sm" disabled={busy || !reason.trim()} onClick={() => go(asking)}>{ASK[asking][2]}</button>
-          <button className="btn sm" disabled={busy} onClick={() => setAsking("")}>取消</button>
+          <button className="u-btn sm" disabled={busy || !reason.trim()} onClick={() => go(asking)}>{ASK[asking][2]}</button>
+          <button className="u-btn sm" disabled={busy} onClick={() => setAsking("")}>取消</button>
         </div>
       )}
       {error && <div className="err" role="alert">{error}</div>}

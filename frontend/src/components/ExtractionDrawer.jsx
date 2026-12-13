@@ -40,11 +40,11 @@ export default function ExtractionDrawer({ id, onClose, onDone }) {
           placeholder={q.candidate ? "要改就写改后的做法（勿写客户原文）" : "写一句你的经验（勿写客户原文）"} />
         <div className="row g6 mt8">
           {q.candidate && (
-            <button type="button" className="btnp sm" disabled={busy} onClick={() => run(() => api.extractionEndorse(q.id))}>一键认可</button>
+            <button type="button" className="u-btn pri sm" disabled={busy} onClick={() => run(() => api.extractionEndorse(q.id))}>一键认可</button>
           )}
-          <button type="button" className={q.candidate ? "btn sm" : "btnp sm"} disabled={busy || !body.trim()}
+          <button type="button" className={q.candidate ? "u-btn sm" : "u-btn pri sm"} disabled={busy || !body.trim()}
             onClick={() => run(() => api.extractionAnswer(q.id, body.trim()))}>{q.candidate ? "改后交上去" : "交上去"}</button>
-          <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.extractionSkip(q.id))}>
+          <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.extractionSkip(q.id))}>
             {q.candidate ? "不认可，跳过" : "跳过"}</button>
         </div>
         <div className="sub mt8">认可后进公司做法确认，写稿时优先用；每人每周最多 {d.weekly_cap} 题。</div>

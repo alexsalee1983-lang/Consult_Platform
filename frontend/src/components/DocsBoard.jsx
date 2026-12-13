@@ -43,7 +43,7 @@ export function DocsTable({ p, out, msg, onExportStage }) {
                 <tr key={d.code}>
                   <td><Link to={delivTo(p.code, d.code)}>{delivName(d.code, d.title)}</Link></td>
                   <td className="sub">{docKind(comps[d.code])}</td>
-                  <td><span className={`chip ${r.cls}`}>{r.state}</span></td>
+                  <td><span className={`u-chip ${r.cls}`}>{r.state}</span></td>
                   <td className="mono">{r.internal}</td>
                   <td className="sub">{r.client}</td>
                   <td className="sub">{r.next}</td>
@@ -55,7 +55,7 @@ export function DocsTable({ p, out, msg, onExportStage }) {
       </div>
       {stages.length > 0 && (
         <div className="row wrap mt8" aria-label="阶段包">
-          {stages.map((s) => <button key={s} type="button" className="btn" onClick={() => onExportStage(s)}>导出阶段包 · {s}</button>)}
+          {stages.map((s) => <button key={s} type="button" className="u-btn" onClick={() => onExportStage(s)}>导出阶段包 · {s}</button>)}
           <span className="sub">未签署的带“草稿”页眉</span>
         </div>
       )}
@@ -68,7 +68,7 @@ export function DocsTable({ p, out, msg, onExportStage }) {
               {outFiles(files).map((f) => (
                 <tr key={f.kind}>
                   <td>{f.name}</td><td className="sub">{f.type}</td>
-                  <td><span className={`chip ${f.exported ? "c-g" : "c-n"}`}>{f.exported ? "已导出" : "未导出"}</span></td>
+                  <td><span className={`u-chip ${f.exported ? "c-g" : "c-n"}`}>{f.exported ? "已导出" : "未导出"}</span></td>
                   <td className="mono">{f.version}</td>
                   <td className="sub">{f.client}</td>
                   <td className="sub">{f.exported ? "—" : "需要时在所属工作台导出（自动登记）"}</td>
@@ -104,8 +104,8 @@ export function MaterialLedger({ code }) {
                     <td>{x.code} {x.name}</td>
                     <td className="sub">{x.provider || "—"}</td>
                     <td>
-                      <span className={`chip ${MAT_CLS[x.status] || "c-n"}`}>{x.status_name}</span>
-                      {x.overdue && <span className="chip c-r">逾期 · 约定 {x.due_on}</span>}
+                      <span className={`u-chip ${MAT_CLS[x.status] || "c-n"}`}>{x.status_name}</span>
+                      {x.overdue && <span className="u-chip c-r">逾期 · 约定 {x.due_on}</span>}
                     </td>
                     <td className="sub">{x.evidence_code || x.note || "—"}</td>
                   </tr>

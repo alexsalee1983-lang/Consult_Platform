@@ -94,7 +94,7 @@ function Weekly({ code }) {
       <ClientFileBench code={code} kind="weekly" title="周报" base={text} onAdopt={setText}
         onEdit={() => document.querySelector("textarea[aria-label='周报正文']")?.focus()}
         exportLabel={draft.auto_final ? "已自动定稿，直接导出（自动登记）" : `看过例外（${draft.exceptions ?? 0} 项），导出（自动登记）`} onExport={() => api.pmWeeklyExport(code, text)}>
-        <button className="btn sm" type="button" onClick={() => setText(draft.text)}>恢复平台草稿</button>
+        <button className="u-btn sm" type="button" onClick={() => setText(draft.text)}>恢复平台草稿</button>
       </ClientFileBench>
     </div>
   );
@@ -140,14 +140,14 @@ export default function PmLine({ code, part = "all" }) {
   const issuePanel = (
     <Panel title="问题与风险" n={issues.items.length}>
       {issues.items.length ? <ul className="lst">{issues.items.map((x, i) => (
-        <li key={i}><span className="chip" style={{ background: x.kind === "risk" ? "var(--crim-d)" : "var(--amber-d)", color: x.kind === "risk" ? "var(--crim)" : "var(--amber)" }}>
+        <li key={i}><span className="u-chip" style={{ background: x.kind === "risk" ? "var(--crim-d)" : "var(--amber-d)", color: x.kind === "risk" ? "var(--crim)" : "var(--amber)" }}>
           {x.kind === "risk" ? "风险" : "问题"}</span> {x.text}</li>))}</ul> : <EmptyState title="没有问题与风险">访谈、会议里提出的问题和风险会自动记到这里。</EmptyState>}
     </Panel>
   );
   const changePanel = (
     <Panel title="变更单候选" n={<Link to={`/project/${encodeURIComponent(code)}/change`}>去确认（交付管理 › 变更）</Link>}>
       {co.items.length ? <ul className="lst">{co.items.map((x) => (
-        <li key={x.id}><span className="chip c-c">{x.status_name}</span> {x.request}
+        <li key={x.id}><span className="u-chip c-c">{x.status_name}</span> {x.request}
           <span className="sub"> · {x.source}{x.weeks ? ` · +${x.weeks} 周` : ""}</span></li>))}</ul> : <EmptyState title="没有变更单候选">客户提出超出合同范围的要求时，平台会生成候选，在 交付管理 › 变更 确认。</EmptyState>}
       <div className="sub">{co.note}</div>
     </Panel>

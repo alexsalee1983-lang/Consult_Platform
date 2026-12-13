@@ -81,7 +81,7 @@ export default function Password() {
           {error && <div className="err" role="alert">{error}</div>}
           {done && <div role="status" className="ok-msg">口令已修改。其他设备上的登录已失效，需要重新登录。</div>}
           <div className="row">
-            <button className="btnp" type="submit" disabled={!ready || busy} style={{ height: 36 }}>
+            <button className="u-btn pri" type="submit" disabled={!ready || busy} style={{ height: 36 }}>
               {busy ? "正在修改……" : "修改口令"}
             </button>
           </div>

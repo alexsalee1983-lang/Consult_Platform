@@ -102,7 +102,7 @@ export default function Assessment({ code }) {
         <h2 className="h2">成熟度与符合性</h2>
         <span className="sub">{a.scores_source === "D4" ? "分数取自已签署的差距分析报告" : "取自最近一次差距分析"} · 初判，非测评结论</span>
       </div>
-      <div className="tabs">
+      <div className="u-tabs">
         {tabs.map(([k, n]) => <button key={k} className={cur === k ? "on" : ""} onClick={() => setTab(k)}>{n}</button>)}
       </div>
       {cur === "scores" && (a.scores.length ? <Scores scores={a.scores} /> : <span className="sub">差距分析里没有{a.scores_label}表</span>)}

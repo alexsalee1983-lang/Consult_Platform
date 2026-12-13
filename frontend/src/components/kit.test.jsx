@@ -25,8 +25,8 @@ test("PageHeader：眉题、标题、说明、操作区", async () => {
 test("StatusChip：语义色只映射到令牌类，未知语义按中性", async () => {
   expect(TONES).toEqual({ ok: "c-g", warn: "c-a", danger: "c-r", info: "c-c", meeting: "c-c", muted: "c-n" });
   const c = await render(<><StatusChip tone="danger">已冻结</StatusChip><StatusChip tone="乱写">其他</StatusChip><StatusChip>默认</StatusChip></>);
-  const chips = [...c.querySelectorAll(".chip")];
-  expect(chips.map((x) => x.className)).toEqual(["chip c-r", "chip c-n", "chip c-n"]);
+  const chips = [...c.querySelectorAll(".u-chip")];
+  expect(chips.map((x) => x.className)).toEqual(["u-chip c-r", "u-chip c-n", "u-chip c-n"]);
   expect(chips.every((x) => !x.getAttribute("style"))).toBe(true);   // 不写硬编码颜色
 });
 
@@ -45,7 +45,7 @@ test("TaskCard：状态、标题、元信息、主操作链接和受阻提示", 
       action="去审批" blocked="你提出了处置意见，需另一位咨询业务负责人批准">补充说明</TaskCard></ul>);
   const li = c.querySelector("li.task-card");
   expect(li.getAttribute("aria-label")).toBe("任务卡");
-  expect(li.querySelector(".chip").className).toBe("chip c-a");
+  expect(li.querySelector(".u-chip").className).toBe("u-chip c-a");
   expect(li.textContent).toContain("投毒事件 #9 待批准");
   expect(li.textContent).toContain("BANK-A · 约 5 分钟");
   expect(li.textContent).toContain("补充说明");

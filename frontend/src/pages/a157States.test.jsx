@@ -147,7 +147,7 @@ test("回到来源页时带 openAdvisor 状态，顾问抽屉自动打开", asyn
     root.render(<MemoryRouter initialEntries={[{ pathname: "/project/BANK-A/docs", state: { openAdvisor: true } }]}><AdvisorDrawer code="BANK-A" /></MemoryRouter>);
   });
   await act(async () => {});
-  expect(el.querySelector('[aria-label="待我处理"], .tabs')).toBeTruthy();
+  expect(el.querySelector('[aria-label="待我处理"], .u-tabs')).toBeTruthy();
   expect(el.textContent).toContain("当前页");
 });
 

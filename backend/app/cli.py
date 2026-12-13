@@ -1831,7 +1831,7 @@ def kb_eval(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m app.cli", description="安全咨询平台运维命令")
+    p = argparse.ArgumentParser(prog="python -m app.cli", description="安全咨询 Agent 平台运维命令")
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("create-user", help="创建本地账号（交互输入口令，生成 TOTP 密钥）")
     c.add_argument("--username", required=True)

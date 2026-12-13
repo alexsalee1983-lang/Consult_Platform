@@ -50,19 +50,19 @@ export default function ClientMeetings({ code }) {
         <tbody>
           {d.items.map((m) => (
             <tr key={m.name}>
-              <td>{m.name}{m.custom && <span className="chip ml6">加的会</span>}</td>
+              <td>{m.name}{m.custom && <span className="u-chip ml6">加的会</span>}</td>
               <td>{arrangeText(m)}</td>
               <td className="sub">{m.reason}</td>
               {d.can_edit && (
                 <td>
                   {["date", "merge", "skip"].map((a) => (
-                    <button key={a} type="button" className="btn sm" disabled={busy}
+                    <button key={a} type="button" className="u-btn sm" disabled={busy}
                       onClick={() => setEdit({ name: m.name, action: a, date: m.date || "", into: "", reason: "" })}>
                       {ACT_NAMES[a]}
                     </button>
                   ))}
                   {m.changed && !m.custom && (
-                    <button type="button" className="btn sm" disabled={busy}
+                    <button type="button" className="u-btn sm" disabled={busy}
                       onClick={() => setEdit({ name: m.name, action: "restore", reason: "" })}>恢复默认</button>
                   )}
                 </td>
@@ -72,7 +72,7 @@ export default function ClientMeetings({ code }) {
         </tbody>
       </table></div>
       {d.can_edit && !edit && (
-        <button type="button" className="btn sm" onClick={() => setEdit({ add: true, name: "", date: "", reason: "" })}>加一场会</button>
+        <button type="button" className="u-btn sm" onClick={() => setEdit({ add: true, name: "", date: "", reason: "" })}>加一场会</button>
       )}
       {edit && (
         <div className="row wrap mt8" role="group" aria-label="改客户会议">
@@ -87,8 +87,8 @@ export default function ClientMeetings({ code }) {
             </select>
           )}
           <input aria-label="理由" placeholder="写一句理由" value={edit.reason} onChange={set("reason")} maxLength={200} />
-          <button type="button" className="btn sm" disabled={busy || !ready} onClick={save}>确定</button>
-          <button type="button" className="btn sm" onClick={() => setEdit(null)}>取消</button>
+          <button type="button" className="u-btn sm" disabled={busy || !ready} onClick={save}>确定</button>
+          <button type="button" className="u-btn sm" onClick={() => setEdit(null)}>取消</button>
         </div>
       )}
       {d.small_project && <div className="sub mt8">{d.hint}</div>}

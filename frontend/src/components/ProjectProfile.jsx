@@ -42,7 +42,7 @@ export default function ProjectProfile({ code, dcode = "", readOnly = false, onM
     <section className="pnl pad col g10" aria-label="只有你知道的">
       <div className="sb">
         <h2 className="h2">只有你知道的</h2>
-        {data.missing.length > 0 && <span className="chip c-a">缺 {data.missing.length} 项必填</span>}
+        {data.missing.length > 0 && <span className="u-chip c-a">缺 {data.missing.length} 项必填</span>}
       </div>
       <div className="sub">{shared ? "项目画像：在这里一次填好，目标方案、实施路线图、结项汇报起草时自动带入，有变化再回来改。" : "已在立项或启动包填过的项自动带入；改了会同步到用到它的交付件。"}</div>
       {data.fields.map((f) => (
@@ -54,7 +54,7 @@ export default function ProjectProfile({ code, dcode = "", readOnly = false, onM
       ))}
       {!readOnly && (
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <button className="btnp" disabled={busy || !dirty} onClick={save}>{busy ? "保存中…" : "保存"}</button>
+          <button className="u-btn pri" disabled={busy || !dirty} onClick={save}>{busy ? "保存中…" : "保存"}</button>
           {msg && <span className="sub" role="status">{msg}</span>}
         </div>
       )}

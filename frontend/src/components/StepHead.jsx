@@ -59,8 +59,8 @@ export default function StepHead({ code, seg }) {
     <>
       {failed && <LoadFail what="工序状态与分工" onRetry={retry} />}
       {(st || msg) && <div className="row g8 mb8" aria-label="工序状态">
-        {st && <span className={`chip ${STATE_CLS[st]}`}>{STATE_NAME[st]}</span>}
-        {signed.length > 0 && isPm && <button type="button" className="btn sm" disabled={busy} onClick={reopen}>重新打开</button>}
+        {st && <span className={`u-chip ${STATE_CLS[st]}`}>{STATE_NAME[st]}</span>}
+        {signed.length > 0 && isPm && <button type="button" className="u-btn sm" disabled={busy} onClick={reopen}>重新打开</button>}
         {signed.length > 0 && !isPm && <span className="sub">要改先请项目经理重新打开</span>}
         {msg && <span className="sub" role="status">{msg}</span>}
       </div>}
