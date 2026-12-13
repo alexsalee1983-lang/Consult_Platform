@@ -8,7 +8,7 @@ POST /api/conversations/{id}/messages            发一条消息，SSE 流式返
 POST /api/conversations/{id}/handoff             按某条回复里的交接信息转交专业 Agent（二期 C2，app/agents/handoff.py）
 POST /api/conversations/{id}/landings/{lid}      落地卡：确认落地 / 不用（五期 A63，app/project/landing.py）
 GET  /api/projects/{code}/landings[?kind=]        本项目对话里落地的事（kind=objection 即项目材料里的客户异议应答）
-五期 A63：新建对话可不带 agent_code，由平台按 page 路由（app/agents/route.py）；严格档项目只用项目卡（摘要卡）和
+五期 A63：新建对话可不带 agent_code，由平台按 page 路由（app/agents/route.py）；严格保护项目只用项目卡（摘要卡）和
 公司知识库，不开放其他工具调用。
 
 被机密级拦截的消息不存，只记审计（不含原文）；通过拦截的提问和 Agent 回复存入项目区。
@@ -47,7 +47,7 @@ class ConversationIn(BaseModel):
 
 class LandingIn(BaseModel):
     decision: str = Field(max_length=16)               # confirm / dismiss
-    summary: str | None = Field(None, max_length=2000)  # 严格档：确认落地须填的去标识摘要（占位符）
+    summary: str | None = Field(None, max_length=2000)  # 严格保护：确认落地须填的去标识摘要（占位符）
 
 
 class MessageIn(BaseModel):
@@ -192,7 +192,7 @@ def send(cid: int, body: MessageIn, db: Session = Depends(get_db), user: User = 
     username, agent_code, conv_id, version = user.username, c.agent_code, c.id, doc.version
     refs: list[dict] = []
     used: list[str] = []
-    # A63：严格档只基于摘要卡（项目卡）与公司知识库，不开放读项目资料的工具调用
+    # A63：严格保护只基于摘要卡（项目卡）与公司知识库，不开放读项目资料的工具调用
     strict = project.tier == "strict"
     offered = chat_tools.available(db, agent_code) if get_settings().llm_tool_calling and not strict else []
     if offered:

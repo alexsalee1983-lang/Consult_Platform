@@ -10,7 +10,7 @@ import { useKbMeta } from "../components/kb.jsx";
 import { REASON_MAX, canDecide } from "../runtimeConfig.js";
 
 // 六期 C2（#917，平台整体设计总成 3.3、建议 1、2；54-v4 定稿）：账户区 › 规则与阈值，五个页签：
-// 产品与模块配置 / 交付规则 / 知识规则 / 公司模板 / 版本与审批。项目经理只读、知识管理员提议、咨询业务负责人审批。
+// 产品与模块配置 / 交付规则 / 知识规则 / 公司模板 / 版本与审批。项目经理只读、知识管理员提议、业务负责人审批。
 // 规则集只有 r# 版本，单项只显示“自 r# 起”；改动须写理由，一次提议一张负责人审批卡，批准前旧值继续生效；
 // 回退走同一套审批。运行层敏感项（原“二次确认”）也在审批卡上批。可写率默认组合由负责人设定（X21）。
 
@@ -152,7 +152,7 @@ function Products() {
 const DELIVERY = [
   ["质量门", "签署前必过；勉强的段落只提示，不能写的段落要写理由", false],
   ["资质边界", "只出差距分析、符合性初判、整改建议", true],
-  ["严格档", "资料不出客户现场，只收客户书面同意后的去标识摘要卡", true],
+  ["严格保护", "资料不出客户现场，只收客户书面同意后的去标识摘要卡", true],
   ["节点编号", "顾问界面不显示；导出件、审计、依据清单保留", false],
 ];
 
@@ -247,7 +247,7 @@ function WritableDefault({ view, onDone }) {
   return (
     <section className="pnl pad" aria-label="可写率默认组合">
       <h2 className="h2">可写率默认组合</h2>
-      <div className="sub">健康总览首屏的可写率按这个组合计算；由咨询业务负责人设定。当前：<b>{text}</b></div>
+      <div className="sub">健康总览首屏的可写率按这个组合计算；由业务负责人设定。当前：<b>{text}</b></div>
       {edit && (
         <>
           <div className="row g6 wrap mt8">
@@ -277,7 +277,7 @@ function WritableDefault({ view, onDone }) {
 function Template() {
   return (
     <div className="col g8">
-      <div className="sub">Word 报告母版等公司模板由知识管理员维护，咨询业务负责人审批后生效；项目经理只读。导出时显示“本次用模板”。</div>
+      <div className="sub">Word 报告母版等公司模板由知识管理员维护，业务负责人审批后生效；项目经理只读。导出时显示“本次用模板”。</div>
       <CompanyTemplates />
     </div>
   );
@@ -309,7 +309,7 @@ export default function SettingsRules() {
   if (denied) {
     return (
       <section className="pnl pad" aria-label="无权限">
-        <h1 className="h1">只有项目经理（只读）、知识管理员、咨询业务负责人能使用这个页面</h1>
+        <h1 className="h1">只有项目经理（只读）、知识管理员、业务负责人能使用这个页面</h1>
       </section>
     );
   }

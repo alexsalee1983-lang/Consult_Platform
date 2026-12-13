@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { fmtTime } from "../dates.js";
 
 // 投料状态
 export const UPLOAD_STATUS = {
@@ -29,7 +30,7 @@ export function Chip({ map, value }) {
 }
 
 export function fmtDate(at) {
-  return at ? new Date(at).toLocaleString("zh-CN", { hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  return fmtTime(at, { short: true });
 }
 
 export function fmtSize(n) {

@@ -2,7 +2,7 @@
 
 1. 机密级拦截：发往模型前再检查一次，命中即拒绝。
 2. 按能力等级路由到公司白名单模型（推理 / 标准 / 轻量）。OpenAI 兼容接口（/chat/completions、/models）。
-3. 按项目档位加系统提示：严格档一律用占位符，不补充摘要卡以外的客户事实。
+3. 按项目档位加系统提示：严格保护一律用占位符，不补充摘要卡以外的客户事实。
 4. 超时与重试：连接失败、超时、429、5xx 按指数退避重试；流式只在开始输出前重试，已输出的内容不重发。
 5. 流式输出：stream() 逐段产出文本，最后产出用量。
 6. 可用性检查：GET /models，结果缓存一段时间，供健康检查和界面状态使用。
@@ -41,7 +41,7 @@ SYSTEM_BASE = (
     "整改建议必须写明优先级、责任部门、周期、验收标准。"
 )
 SYSTEM_STRICT = (
-    "本项目为严格档：只能使用客户画像和去标识摘要卡，输出一律用占位符"
+    "本项目为严格保护：只能使用客户画像和去标识摘要卡，输出一律用占位符"
     "（如【客户】【信息科技部负责人】【系统 A】），缺少的事实写“待现场补充”。"
 )
 DEMO_TEXT = ("【演示回复】模型地址尚未配置（.env 中的 LLM_BASE_URL）。"
@@ -57,7 +57,7 @@ class BlockedError(Exception):
 
 
 class ExternalModelForbidden(Exception):
-    """当前接的是外部模型，而这次调用不允许发给外部（严格档项目）。"""
+    """当前接的是外部模型，而这次调用不允许发给外部（严格保护项目）。"""
 
 
 class GatewayError(Exception):
@@ -181,7 +181,7 @@ def model_for(level: str) -> str:
 def build_messages(message: str, tier: str, project_code: str, system: str | None = None,
                    history: list[dict] | None = None) -> list[dict]:
     """system 为 Agent 运行时组装的系统提示（公共规范 + 角色 md + 项目卡）；不传时用平台默认提示。
-    严格档的占位符要求无论用哪种系统提示都追加一次。history 为之前的 user / assistant 消息。"""
+    严格保护的占位符要求无论用哪种系统提示都追加一次。history 为之前的 user / assistant 消息。"""
     base = system if system is not None else SYSTEM_BASE + f"当前项目代号：{project_code}。"
     if tier == "strict":
         base += "\n\n" + SYSTEM_STRICT
@@ -201,12 +201,12 @@ def _prepare(message: str, tier: str, project_code: str, level: str, terms: dict
              stream: bool, system: str | None = None, history: list[dict] | None = None) -> _Prepared:
     s = get_settings()
     if tier == "strict" and uses_external_model():
-        # 严格档承诺“不发送给任何外部人工智能服务”（客户告知模板），在发出任何请求前拒绝
-        raise ExternalModelForbidden("严格档项目不得使用外部模型；当前平台接的是外部测试模型")
+        # 严格保护承诺“不发送给任何外部人工智能服务”（客户告知模板），在发出任何请求前拒绝
+        raise ExternalModelForbidden("严格保护项目不得使用外部模型；当前平台接的是外部测试模型")
     result = check(message)
     if result.blocked:
         raise BlockedError(result)
-    # 外部模型强制假名化（决策记录：接入云端模型时标准档必须开启）
+    # 外部模型强制假名化（决策记录：接入云端模型时标准保护必须开启）
     pseudonymize = s.llm_pseudonymize or uses_external_model()
     pseudo = Pseudonymizer.from_terms(terms) if pseudonymize and terms else None
     text = pseudo.apply(message) if pseudo else message

@@ -1,3 +1,4 @@
+import { DELIV_STATUS } from "./api.js";
 // 六期 A171 项目栏“项目管理”两页（设计基线 design/screens/54-全平台规划设计演示-v4.html）：
 // 交付管理一页四页签（页签在面包屑下）、交付设置三页签、驾驶舱 ⑧ 交付管理三页签摘要（只读，维护在两页）。纯函数，便于 node --test。
 export const MANAGE_TABS = [["docs", "交付件"], ["plan", "计划与人日"], ["change", "变更"], ["exc", "异常处理"]];
@@ -95,10 +96,10 @@ export function docRow(d, ack) {
   const internal = d.revision ? `v${d.revision}` : "—";
   const client = !need ? "—（内部）" : last ? `已确认 · ${last}` : "未发";
   if (d.status === "signed" && need && !ack.confirmed) return { state: "客户确认中", cls: "c-a", internal, client, next: "登记客户确认凭证" };
-  if (d.status === "signed") return { state: "定稿", cls: "c-g", internal, client, next: "—" };
-  if (d.status === "review") return { state: "内部评审", cls: "c-c", internal, client, next: "过质量门禁后签署" };
-  if (d.status === "drafting") return { state: "起草中", cls: "c-c", internal, client, next: "写完提交内部评审" };
-  return { state: "未开始", cls: "c-n", internal, client, next: "待前序交付件定稿后起草" };
+  if (d.status === "signed") return { state: DELIV_STATUS.signed.label, cls: "c-g", internal, client, next: "—" };
+  if (d.status === "review") return { state: DELIV_STATUS.review.label, cls: "c-c", internal, client, next: "过质量门禁后签署" };
+  if (d.status === "drafting") return { state: DELIV_STATUS.drafting.label, cls: "c-c", internal, client, next: "写完提交内部评审" };
+  return { state: DELIV_STATUS.not_started.label, cls: "c-n", internal, client, next: "待前序交付件定稿后起草" };
 }
 // 对外文件（外发登记）：每类取最近一次导出的版本与日期
 export function outFiles(ledger) {

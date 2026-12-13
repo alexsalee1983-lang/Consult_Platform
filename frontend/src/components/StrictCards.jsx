@@ -19,7 +19,7 @@ function download(name, text) {
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
 }
 
-// 严格档项目驾驶舱：客户书面同意记录 + 去标识摘要卡（M4 ④⑥）。
+// 严格保护项目驾驶舱：客户书面同意记录 + 去标识摘要卡（M4 ④⑥）。
 // 摘要卡在现场用离线现场工具填写、自检、加密导出（.cpcard）；这里在浏览器里解密后整批上传，口令不发给服务器。
 export default function StrictCards({ code, onChange }) {
   const { user } = useAuth();

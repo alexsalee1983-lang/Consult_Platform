@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
+import { fmtTime } from "../dates.js";
 
 // 入库批次（三期 B18①；#978 改为只看结果与重跑）：资料仓同步后由定时任务自动导入（scripts/kb_acquire_sync.sh），
 // 这里列出切条、导入、起草、评测、依据核对等批次的结果；失败的页面批次可重跑，手动发起降为兜底。
@@ -40,7 +41,7 @@ function Counts({ b }) {
 }
 
 function when(t) {
-  return t ? new Date(t).toLocaleString("zh-CN", { hour12: false }) : "—";
+  return fmtTime(t, { sec: true });
 }
 
 function StartForm({ sources, onStarted }) {

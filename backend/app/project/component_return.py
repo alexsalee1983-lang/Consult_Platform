@@ -12,7 +12,7 @@
    结构要选 apply / skip，apply 只有项目经理能选（否则 403）。还有没选的，返回 needs_decision、一处不写；
    文件不保存，界面带着选择把同一个文件再传一次（无状态，不加表）。
 4. 写入只经 deliverables.write_section（机密级检测、来源核对、版本只追加、顾问手改即人工定稿），修改说明记
-   “PPT 传回（导出编号）”；导出后平台里改过同一章的报冲突（409，一章都不写）；严格档拒收、已签署 409。
+   “PPT 传回（导出编号）”；导出后平台里改过同一章的报冲突（409，一章都不写）；严格保护拒收、已签署 409。
    写完自动发起质量评审（同 Word 回传）。审计 deliverable.component_return 只记导出编号、章号、各类改动计数。
 Word 组件的逐章回传沿用 word_return.py（A32①）；Excel 发现表的导出与传回是下一步。
 """
@@ -373,7 +373,7 @@ def apply(db: Session, user: User, project: Project, d: Deliverable, data: bytes
     meta = {"size": len(data), "file_sha": hashlib.sha256(data).hexdigest()[:16]}
     if project.tier == "strict":
         _refuse(db, user, project, d, "strict", 422,
-                "严格档项目不收传回的文件：导出稿带回现场回填后不再进入平台，修改请在平台里按占位符写", **meta)
+                "严格保护项目不收传回的文件：导出稿带回现场回填后不再进入平台，修改请在平台里按占位符写", **meta)
     if d.status == "signed":
         _refuse(db, user, project, d, "signed", 409, f"{d.code} 已签署，不能再修改", **meta)
     prs = _open(data)

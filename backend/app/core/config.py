@@ -46,10 +46,10 @@ class Settings(BaseSettings):
     llm_max_continuations: int = 3                # 输出被截断（finish_reason=length）时最多续写几次，仍不完整按失败处理
     llm_health_ttl_seconds: int = 30              # 模型可用性检查结果缓存时间
     # 自动假名化：把项目卡中登记的客户名、人名、系统名替换成占位符再发给模型，回复里再换回来。
-    # 模型为公司私有化部署，默认关闭；以后接入云端模型时，标准档必须开启（决策记录 2026-11-07）。
+    # 模型为公司私有化部署，默认关闭；以后接入云端模型时，标准保护必须开启（决策记录 2026-11-07）。
     llm_pseudonymize: bool = False
     # 外部模型（公司外部的云端服务，如 DeepSeek 官方 API）。决策记录 2026-11-08：只允许在开发和测试环境、
-    # 只处理虚拟客户数据时使用。开启后：严格档项目一律拒绝调用；自动假名化强制开启；审计标记 external；
+    # 只处理虚拟客户数据时使用。开启后：严格保护项目一律拒绝调用；自动假名化强制开启；审计标记 external；
     # 界面提示“勿输入真实客户信息”；生产环境（APP_ENV=prod）开启则拒绝启动。
     llm_external: bool = False
     # 登录免动态码（决策记录 2026-12-03，负责人：“只是在试用期上面关掉”）：只在试用机打开，测试机与生产保持双因素。
@@ -95,7 +95,7 @@ class Settings(BaseSettings):
     kb_deid_auto_pass: bool = True            # 六期 B52：去标识结论干净（通过/低、无人工项）自动通过，只推例外卡
     kb_deid_sample_rate: float = 0.2          # 六期 B52：干净的也按此比例抽检留人工确认（负责人 2026-12-05“按建议”：20%）
     kb_deid_sample_keep_days: int = 7          # 抽中件原件最多留几天，超时按机器结论通过并删原件（负责人 2026-12-05）
-    kb_intake_auto_draft: bool = True        # 六期 B52②：去标识通过后知识库建设 Agent 自动拆条目建草稿（不提交、不发布）
+    kb_intake_auto_draft: bool = True        # 六期 B52②：去标识通过后知识建设与萃取 Agent 自动拆条目建草稿（不提交、不发布）
     # 起草引用校验（二期 B8）：解读、映射、案例、异议应答引用的“文件 + 条款号”在库里找不到依据原文时不能提交审核。
     # 关掉只显示“待核”、不拦提交（例如依据原文还没切条入库的过渡期）。
     kb_citation_gate: bool = True
@@ -217,7 +217,7 @@ class Settings(BaseSettings):
     kb_basis_min_rerank: float = 0.05
     # 交付流程自动推进（二期 C5，app/project/autoflow.py）：自动发起交付链、自动评审、门禁通过自动提交签署
     auto_flow: bool = True
-    early_start_escalate_days: int = 30     # 四期 A32：先行启动满这么多天合同仍未签，升级提醒部门负责人（咨询业务负责人）
+    early_start_escalate_days: int = 30     # 四期 A32：先行启动满这么多天合同仍未签，升级提醒部门负责人（业务负责人）
     auto_run_quiet_hours: float = 2       # 最近一条证据之后这么久没有新证据才自动发起交付链
     # 判断数据埋点（顾问改 Agent 稿的幅度、确认卡选择）：只记计数和类别；等法务意见，默认关（决策记录 2026-11-18）
     judgment_capture: bool = False

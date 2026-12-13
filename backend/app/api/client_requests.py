@@ -3,7 +3,7 @@
 GET  /api/projects/{code}/client-requests                    台账（项目成员；非成员 404）
 POST /api/projects/{code}/client-requests                    登记客户书面要求或安全事件（项目经理）
 POST /api/projects/{code}/client-requests/{id}/done          登记落实 / 已通知客户（项目经理）
-POST /api/projects/{code}/tier                               改为严格档（项目经理，写客户通知文号，即时生效）
+POST /api/projects/{code}/tier                               改为严格保护（项目经理，写客户通知文号，即时生效）
 GET  /api/projects/{code}/access-summary[?since=&until=&format=csv]
                                                              本项目访问记录摘要（项目经理）：日期 × 账号 × 操作 计数，不含原文
 """

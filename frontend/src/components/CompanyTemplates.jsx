@@ -1,5 +1,5 @@
 // 六期 A168（#985）：规则与阈值 › 公司模板。知识管理员上传新版本（写修订说明），可试导出样张、与生效版对比；
-// 咨询业务负责人审批后生效（批准前旧版继续用，不需要专家认可）；项目经理只读。
+// 业务负责人审批后生效（批准前旧版继续用，不需要专家认可）；项目经理只读。
 // 程序锁定区（资质边界页脚、密级标识、修订说明位）缺一项即拒收。系统管理员只管存储与备份，不在这里。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
@@ -127,7 +127,7 @@ export default function CompanyTemplates() {
   );
 }
 
-// 项目 设置 › 对外格式：客户指定模板。项目经理上传或删除；严格档不收。
+// 项目 设置 › 对外格式：客户指定模板。项目经理上传或删除；严格保护不收。
 export function ClientTemplate({ code }) {
   const { user } = useAuth();
   const [isManager, setIsManager] = useState(false);
@@ -158,7 +158,7 @@ export function ClientTemplate({ code }) {
         {t ? <>导出使用客户指定模板（{t.uploaded_by} 上传）。</> : <>未上传客户模板，导出使用生效中的公司模板。</>}
         客户模板属于客户资料，随项目资料删除；须保留程序锁定区（资质边界页脚、密级标识、修订说明位）。
       </div>
-      {st.strict && <div className="sub" role="status">严格档项目资料不出客户现场，不接收客户模板。</div>}
+      {st.strict && <div className="sub" role="status">严格保护项目资料不出客户现场，不接收客户模板。</div>}
       {isManager && st.storage && !st.strict && (
         <div className="row mt8 g6">
           <input type="file" accept=".docx" aria-label="客户模板文件" onChange={(e) => setFile(e.target.files?.[0] || null)} />

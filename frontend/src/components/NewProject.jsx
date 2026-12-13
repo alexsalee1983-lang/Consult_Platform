@@ -15,13 +15,13 @@ const ORG_TYPES = [["central_soe", "央企"], ["local_soe", "地方国企"], ["p
 const BASIS_EARLY = [["award", "中标通知书"], ["letter", "委托函"], ["proposal", "建议书"], ["presales", "售前沟通纪要"],
   ["email", "客户确认范围的邮件"], ["contract", "合同"]];
 
-// 咨询档位卡（54-v4 M6.new）：只出标准 / 深度（负责人 12-11 #1228 Q2：轻量档不做）
+// 咨询档位卡（54-v4 M6.new）：只出标准 / 深度（负责人 12-11 #1228 Q2：轻量不做）
 export const DEPTH_CARDS = {
   standard: ["标准 · 建体系", "回答“差在哪、改成什么样、按什么顺序”", "约 12 周 · 控制项 · 访谈 12～20 场 + 资料 + 观察 · 报告、方案、路线图、制度包 · 5 场会"],
   deep: ["深度 · 证据充分", "回答“证实差在哪，整改可落地”", "16～24 周 · 控制点附证据 · 25 场以上 + 技术抽样验证 · 全套，路线图到周 · 5 场会 + 月度例会"],
 };
 
-// 网页立项（二期 A3）：咨询业务负责人选产品、勾模块、定档、指定首位项目经理（默认本人）。规则见 app/project/configs.py
+// 网页立项（二期 A3）：业务负责人选产品、勾模块、定档、指定首位项目经理（默认本人）。规则见 app/project/configs.py
 export default function NewProject({ onClose }) {
   const { user } = useAuth();
   const nav = useNavigate();
@@ -87,9 +87,9 @@ export default function NewProject({ onClose }) {
       )}
       {prod && <div className="sub">交付件：{prod.deliverables.map((d) => delivName(d.code, d.title)).join("、")}</div>}
       <div className="sub col g4">
-        <span>档位（必须选；拿不准时按严格档）</span>
-        <label className="row"><input type="radio" name="tier" checked={f.tier === "standard"} onChange={() => setF({ ...f, tier: "standard" })} />标准档：客户资料可进入平台</label>
-        <label className="row"><input type="radio" name="tier" checked={f.tier === "strict"} onChange={() => setF({ ...f, tier: "strict" })} />严格档：资料不出客户现场，只收客户书面同意后的去标识摘要卡</label>
+        <span>档位（必须选；拿不准时按严格保护）</span>
+        <label className="row"><input type="radio" name="tier" checked={f.tier === "standard"} onChange={() => setF({ ...f, tier: "standard" })} />标准保护：客户资料可进入平台</label>
+        <label className="row"><input type="radio" name="tier" checked={f.tier === "strict"} onChange={() => setF({ ...f, tier: "strict" })} />严格保护：资料不出客户现场，只收客户书面同意后的去标识摘要卡</label>
       </div>
       <div className="sub col g4" role="radiogroup" aria-label="咨询档位">
         <span>咨询档位（项目经理定；立项后改档走 交付管理 › 变更）</span>
@@ -111,7 +111,7 @@ export default function NewProject({ onClose }) {
         <label className="row"><input type="checkbox" checked={f.early_start}
           onChange={(e) => { setF({ ...f, early_start: e.target.checked }); setBasis({ ...basis, kind: e.target.checked ? "award" : "contract" }); }} />
           合同未签，先行启动（须部门负责人确认；授权签署前不收客户资料）</label>
-        {f.tier === "strict" ? <span>严格档不上传合同，立项后手填合同要点卡。</span> : (
+        {f.tier === "strict" ? <span>严格保护不上传合同，立项后手填合同要点卡。</span> : (
           <div className="row">
             <select className="inp" aria-label="依据类型" value={basis.kind} onChange={(e) => setBasis({ ...basis, kind: e.target.value })}>
               {(f.early_start ? BASIS_EARLY : [["contract", "合同"]]).map(([k, n]) => <option key={k} value={k}>{n}</option>)}

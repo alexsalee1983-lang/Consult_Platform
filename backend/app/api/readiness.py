@@ -150,7 +150,7 @@ def decide_calibration(ref_id: int, body: ProposalIn, db: Session = Depends(get_
     return _run(lambda: sign_calibration.decide(db, user, ref_id, body.decision))
 
 
-# ---- 六期 B57：月度试写校准（app/kb/trial_calibration.py）：看同健康总览；规则变更待审卡只有咨询业务负责人能批 ----
+# ---- 六期 B57：月度试写校准（app/kb/trial_calibration.py）：看同健康总览；规则变更待审卡只有业务负责人能批 ----
 @router.get("/health/trial", dependencies=_V33)
 def get_trial_calibration(db: Session = Depends(get_db)) -> dict:
     return trial_calibration.listing(db)

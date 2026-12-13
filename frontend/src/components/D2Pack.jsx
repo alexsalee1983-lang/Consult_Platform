@@ -59,7 +59,7 @@ export default function D2Pack({ code, tick, onChanged }) {
               <input value={form.interviewees[r] || ""} maxLength={20} placeholder="待填" onChange={(e) => setName(r, e.target.value)} />
             </label>
           ))}
-          {st.strict && <div className="sub">严格档不填受访人，排期只写角色，人员在客户现场约定。</div>}
+          {st.strict && <div className="sub">严格保护不填受访人，排期只写角色，人员在客户现场约定。</div>}
           <div className="row">
             <button className="u-btn sm" disabled={busy} onClick={save}>保存依据</button>
             {ok && <span className="sub">{ok}</span>}

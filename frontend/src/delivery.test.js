@@ -40,12 +40,12 @@ test("issue 1229 交付件总表：四态 + 未开始，客户版取客户确认
   const ack = (confirmed, acks = []) => ({ applies: true, confirmed, acks });
   assert.equal(docRow({ status: "not_started" }).state, "未开始");
   assert.equal(docRow({ status: "drafting", revision: 3 }).internal, "v3");
-  assert.equal(docRow({ status: "review" }).state, "内部评审");
+  assert.equal(docRow({ status: "review" }).state, "待签署");
   const pending = docRow({ status: "signed", revision: 5 }, ack(false));
   assert.deepEqual([pending.state, pending.client, pending.next], ["客户确认中", "未发", "登记客户确认凭证"]);
   const done = docRow({ status: "signed" }, ack(true, [{ confirmed_on: "2027-01-02" }, { confirmed_on: "2027-01-09" }]));
-  assert.deepEqual([done.state, done.client], ["定稿", "已确认 · 2027-01-09"]);
-  assert.deepEqual([docRow({ status: "signed" }, { applies: false }).state, docRow({ status: "signed" }).client], ["定稿", "—（内部）"]);
+  assert.deepEqual([done.state, done.client], ["已签署", "已确认 · 2027-01-09"]);
+  assert.deepEqual([docRow({ status: "signed" }, { applies: false }).state, docRow({ status: "signed" }).client], ["已签署", "—（内部）"]);
   assert.equal(docKind([{ format: "docx" }, { format: "xlsx" }, { format: "docx" }]), "Word · Excel");
   assert.equal(docKind([]), "—");
   assert.equal(docTab("ledger"), "ledger");

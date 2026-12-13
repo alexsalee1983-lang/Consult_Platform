@@ -4,7 +4,7 @@ import { api } from "../api.js";
 const STATE = { submitted: ["已提交知识中心", "c-g"], skipped: ["本项目无可沉淀", "c-g"], "": ["待复盘", "c-a"] };
 
 // 结项复盘 ④ 沉淀候选（四期 A38，方案 8.3）：两步提交——预览去标识结果（可改、可取消勾选）→ 提交知识中心；
-// “本项目无可沉淀”单独按钮、须写理由。只有项目经理能操作；未同意经验积累或严格档时只能选无可沉淀。
+// “本项目无可沉淀”单独按钮、须写理由。只有项目经理能操作；未同意经验积累或严格保护时只能选无可沉淀。
 // issue 1339：原 Retro.jsx 下线改名；① 计划 vs 实际挪到 CloseRetro，一两句心得改为 ② 三问（RetroAnswers），
 // 三问与团队补充由后端随提交一并拼进投料，所以只填了三问也能提交（hasAnswers）。
 export default function RetroCandidates({ code, retro, hasAnswers, isManager, onDone }) {
@@ -54,7 +54,7 @@ export default function RetroCandidates({ code, retro, hasAnswers, isManager, on
       {isManager && !retro.state && (
         <>
           {!retro.can_submit && (
-            <div className="tx-amber">客户未同意去标识经验积累（或为严格档），只能选“本项目无可沉淀”。</div>
+            <div className="tx-amber">客户未同意去标识经验积累（或为严格保护），只能选“本项目无可沉淀”。</div>
           )}
           {items && (
             <ul className="lst" aria-label="去标识候选">

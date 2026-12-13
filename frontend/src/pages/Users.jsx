@@ -4,6 +4,7 @@ import { ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
+import { fmtTime } from "../dates.js";
 
 // 网页上能授予的角色：安全审计员由单独任命，只能在服务器命令行授予（三权分立）
 const BUSINESS = ["consultant", "project_lead", "knowledge_expert", "knowledge_admin"];
@@ -12,11 +13,11 @@ const AUDITOR = "security_auditor";
 const USERNAME_RE = /^[A-Za-z][A-Za-z0-9_.-]{1,63}$/;
 
 function fmt(at) {
-  return at ? new Date(at).toLocaleString("zh-CN", { hour12: false }) : "从未登录";
+  return fmtTime(at, { empty: "从未登录" });
 }
 
 // 系统管理员与其他角色互斥：勾选系统管理员时清掉业务角色，反之亦然
-// #1238（总成 7.1）：授角色出咨询业务负责人审批卡，批准后才生效；批准前旧角色继续生效
+// #1238（总成 7.1）：授角色出业务负责人审批卡，批准后才生效；批准前旧角色继续生效
 export function PendingRoles({ u }) {
   const add = (u.pending_roles || []).filter((r) => !u.roles.includes(r));
   return (
@@ -237,7 +238,7 @@ export default function Users() {
       <section className="pnl pad" aria-label="用户列表">
         <div className="sub">
           系统管理员只管账号和角色，看不到项目和对话；安全审计员由单独任命，只能在服务器命令行授予，这里不能修改审计员账号。
-          你不能修改自己的角色或停用自己。给人加角色（含新建用户时选的角色）会出咨询业务负责人审批卡，批准后才生效；减角色立即生效。所有操作都写入审计日志。
+          你不能修改自己的角色或停用自己。给人加角色（含新建用户时选的角色）会出业务负责人审批卡，批准后才生效；减角色立即生效。所有操作都写入审计日志。
         </div>
         {error && <div className="err" role="alert">{error}</div>}
         {users?.length > 0 && (

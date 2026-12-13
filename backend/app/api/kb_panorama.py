@@ -1,7 +1,7 @@
 """知识全景接口（六期 A141，app/kb/panorama.py；docs/知识中心整体架构.md 第三屏）。全部业务角色只读：
 
 - GET /api/kb/panorama?view=ontology|product&product=&industry=&region=&as_of=：12 域 × 4 层、控制项·检查点、近 30 天新增、
-  映射覆盖、类型构成、90 天累计、引用 · 复用（按累计引用取前 5 条与最后引用日、零引用条数，K3）；totals.unmounted（未挂载数）只给咨询业务负责人、知识专家、知识管理员，顾问不返回；
+  映射覆盖、类型构成、90 天累计、引用 · 复用（按累计引用取前 5 条与最后引用日、零引用条数，K3）；totals.unmounted（未挂载数）只给业务负责人、知识专家、知识管理员，顾问不返回；
 - GET /api/kb/panorama/domains/{key}：域下控制项（各层条数、对应条款、用到的产品、近 90 天引用数）；
 - GET /api/kb/panorama/controls/{id}：检查点与条目（编号、标题、层、来源级别、版本、复审日、引用数；不含正文）；
 - GET /api/kb/panorama/find?q=：按控制项、条目编号、标准条款号反查。

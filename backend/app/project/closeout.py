@@ -6,7 +6,7 @@
 
 四期 A38 结项复盘（docs/交付链输入输出方案.md 8.3，两步提交，与结项分开），都只有项目经理能做：
 1. 预览去标识结果 preview()：从已签署交付件的改稿差异（revision_mining.collect，项目代号已换【客户】、已过机密级检测）
-   列出将交给知识中心的候选，界面上可改、可取消勾选；不同意经验积累（flowback_allowed=False）或严格档时不可用。
+   列出将交给知识中心的候选，界面上可改、可取消勾选；不同意经验积累（flowback_allowed=False）或严格保护时不可用。
 2. 提交知识中心 submit()：预览后才可点；送来的条目再换一次项目代号、过 guard，拼成一份 Markdown 经投料箱以项目沉淀投料
    （之后照常走解析、去标识、起草、审核，不绕过）；确认去标识由项目经理担责，审计记 deid_confirmed_by。
 3. 本项目无可沉淀 skip()：须写理由（计入跳过率，审计 project.retro_skip 只记理由长度）。
@@ -273,7 +273,7 @@ def revisit_info(db: Session, p: Project, user: User | None = None) -> dict:
 
 def record_revisit(db: Session, user: User, p: Project, scores: dict[str, int], recommend: bool,
                    points: list[str]) -> dict:
-    """交付总监（咨询业务负责人角色）或项目经理登记回访；只记评分与固定选项。"""
+    """交付总监（业务负责人角色）或项目经理登记回访；只记评分与固定选项。"""
     if not _can_revisit(db, user, p):
         audit.record(db, actor=user.username, action=REVISIT_ACTION, result="denied", project_code=p.code,
                      reason="not_allowed")
@@ -332,7 +332,7 @@ def _require_manager(db: Session, user: User, p: Project, action: str) -> None:
 
 def _require_consent(p: Project) -> None:
     if p.tier == "strict":
-        raise CloseoutError(409, "严格档资料不出现场，只能选“本项目无可沉淀”")
+        raise CloseoutError(409, "严格保护资料不出现场，只能选“本项目无可沉淀”")
     if not p.flowback_allowed:
         raise CloseoutError(409, "客户未同意或已撤回去标识经验积累，只能选“本项目无可沉淀”")
 

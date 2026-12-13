@@ -34,6 +34,7 @@ import { applyReplace } from "../editor/selectEdit.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 import { delivTo } from "../cockpit/navTree.js";
+import { fmtTime } from "../dates.js";
 
 // A15：新编辑器按需加载；新旧并存一个关口，新编辑器默认开启（决策记录 2026-11-21 ⑦），可一键切回文本框
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
@@ -57,7 +58,7 @@ function useNewEditor() {
 // 由产品配置驱动的同一个页面，不为每个 D 写一页；规则都在后端，界面只按接口返回显示和操作。
 
 function fmt(t) {
-  return t ? new Date(t).toLocaleString("zh-CN", { hour12: false }).replace(/:\d{2}$/, "") : "";
+  return fmtTime(t, { empty: "" });
 }
 
 export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, onContract, docClass = true, kbw = null }) {
@@ -160,7 +161,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   const areaRef = useRef(null);       // 文本框兜底
   const bodyRef = useRef("");
   bodyRef.current = edit?.body ?? "";
-  // 六期 A184：正文本机暂存（严格档不落盘），保存成功或取消清除；回来时提示恢复
+  // 六期 A184：正文本机暂存（严格保护不落盘），保存成功或取消清除；回来时提示恢复
   const draft = useDraft(`sec:${code}:${dcode}:${seq}`, edit ? edit.body : null,
     edit ? edit.base : s && s.version === s.current_version ? s.body : undefined, persist);
 
@@ -696,8 +697,8 @@ export default function Deliverable({ code, dcode }) {
       )}
       {error && <div className="err">{error.message}</div>}
       {strict && (
-        <div className="note-vio" role="note" aria-label="严格档">
-          严格档项目：只写占位符版本，不写真名、IP、产品名和原话。
+        <div className="note-vio" role="note" aria-label="严格保护">
+          严格保护项目：只写占位符版本，不写真名、IP、产品名和原话。
           <details className="mt6">
             <summary>详情</summary>
             占位符如【客户】【系统A】【人员1】，来源标 [S-xx]，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。

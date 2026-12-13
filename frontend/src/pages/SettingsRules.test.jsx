@@ -65,7 +65,7 @@ test("知识管理员：看到规则集版本和“自 r# 起”，不填理由�
   expect(c.textContent).toContain("负责人审批卡");
 });
 
-test("咨询业务负责人：审批卡含规则和运行层，发起人不能批自己的", async () => {
+test("业务负责人：审批卡含规则和运行层，发起人不能批自己的", async () => {
   roles = ["project_lead"];
   stub.settingsRules = vi.fn(async () => ({ ...VIEW, mode: "approve", can_propose: false, can_approve: true, can_set_default: true }));
   stub.approvals = vi.fn(async () => ({ cards: [
@@ -98,7 +98,7 @@ test("顾问没有权限（后端 403）", async () => {
   roles = ["consultant"];
   stub.settingsRules = vi.fn(async () => { const e = new Error("无权限"); e.status = 403; throw e; });
   const c = await render();
-  expect(c.textContent).toContain("只有项目经理（只读）、知识管理员、咨询业务负责人");
+  expect(c.textContent).toContain("只有项目经理（只读）、知识管理员、业务负责人");
 });
 
 test("54-v4：五个页签，默认知识规则；项目经理只读，没有输入框和提交", async () => {
@@ -115,8 +115,8 @@ test("54-v4：五个页签，默认知识规则；项目经理只读，没有输
   expect(c.textContent).toContain("SOC × 近期涉及的行业 × 近期涉及的地域");
   expect(btn(c, "设定默认组合")).toBeUndefined();
   await act(async () => btn(c, "公司模板").click());
-  expect(c.textContent).toContain("知识管理员维护，咨询业务负责人审批");
-  expect(c.textContent).not.toMatch(/近期可写率|商机|⛔|够写|有短板|把握不大|够不够|D1～D8/);
+  expect(c.textContent).toContain("知识管理员维护，业务负责人审批");
+  expect(c.textContent).not.toMatch(/可写率|商机|⛔|够写|有短板|把握不大|够不够|D1～D8/);
 });
 
 test("X21：负责人设定可写率默认组合，须写理由", async () => {

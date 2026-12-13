@@ -358,8 +358,8 @@ function Back({ code, m, all, t, pv, locked, onConfirm, canConfirm, generic, str
         </div>
       ))}
       {strict && (
-        <div className="mt6" aria-label="严格档摘要卡导入">
-          <div className="sub">严格档：会上资料不出客户现场，摘要卡在这里导入（与 现场访谈 › 准备 第 2 层同一入口）。</div>
+        <div className="mt6" aria-label="严格保护摘要卡导入">
+          <div className="sub">严格保护：会上资料不出客户现场，摘要卡在这里导入（与 现场访谈 › 准备 第 2 层同一入口）。</div>
           <StrictCards code={code} onChange={onChanged} />
         </div>
       )}

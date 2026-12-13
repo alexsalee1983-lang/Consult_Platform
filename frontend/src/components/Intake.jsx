@@ -7,7 +7,7 @@ import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中
 
 // 四期 A32：合同要点卡（含授权台账），放在“输入”页最上面；新建项目第二、三步也在这里做。
 // 规则见 app/project/intake.py：字段状态四选一；已核对的卡不改（补充协议或合同到达上传出新版本）；
-// 附件一、附件三（严格档附件二）签署前客户资料一律拒收。只放人要做的事（负责人 11-27），后台抽取不展示过程。
+// 附件一、附件三（严格保护附件二）签署前客户资料一律拒收。只放人要做的事（负责人 11-27），后台抽取不展示过程。
 const STATE_CLS = { verified: "c-g", unstated: "c-n", clarify: "c-a", extra: "c-c" };
 const UPLOAD_KINDS = ["contract", "supplement", "award", "letter", "proposal", "presales", "email"];
 
@@ -52,7 +52,7 @@ export default function Intake({ code, step, onChange }) {
     return x;
   }).catch((e) => setError(e.message)), [code]);
   useEffect(() => { load(); }, [load]);
-  // 六期 A184：要点卡填写本机暂存（严格档不落盘），保存成功后与载入值一致即清除
+  // 六期 A184：要点卡填写本机暂存（严格保护不落盘），保存成功后与载入值一致即清除
   const draft = useDraft(`intake:${code}`, vals, base, Boolean(st?.tier) && st.tier !== "strict");
   // 抽取中每 3 秒取一次结果（一次性后台任务，完成即停）
   useEffect(() => {
@@ -136,7 +136,7 @@ export default function Intake({ code, step, onChange }) {
         </div>
       )}
       {isManager && strict && !card && !vals && (
-        <div className="row"><span className="sub">严格档不上传合同，由项目经理手填要点卡。</span>
+        <div className="row"><span className="sub">严格保护不上传合同，由项目经理手填要点卡。</span>
           <button className="u-btn sm" onClick={blank}>开始手填</button></div>
       )}
 
@@ -204,7 +204,7 @@ export default function Intake({ code, step, onChange }) {
             </tr>
           ))}
           {strict && (
-            <tr><td>严格档摘要卡书面同意</td>
+            <tr><td>严格保护摘要卡书面同意</td>
               <td>{st.strict_consent ? <span className="u-chip c-g">已签</span> : <span className="sub">在摘要卡页登记</span>}</td>
               <td className="mono">{st.strict_consent?.doc_ref || ""}</td><td className="mono">{st.strict_consent?.signed_on || ""}</td><td /></tr>
           )}
@@ -233,7 +233,7 @@ export default function Intake({ code, step, onChange }) {
 }
 
 // 六期 #1232（收口 #1204 A104）：授权签回——上传签字页由 Agent 核验（不过给原因），或登记客户承诺签回日期
-// （到期前一天起“我的任务”出提醒卡）。严格档签字页留在客户现场不上传，只登记承诺日期与手工台账。
+// （到期前一天起“我的任务”出提醒卡）。严格保护签字页留在客户现场不上传，只登记承诺日期与手工台账。
 export function SignBack({ code, strict, promise, run }) {
   const [file, setFile] = useState(null);
   const [due, setDue] = useState("");

@@ -17,7 +17,7 @@ const TABS = [
 ];
 const ROLE_LABEL = { content: "内容", compliance: "合规", platform: "平台核验", sample: "抽检", agent: "知识审核 Agent", sample_agent: "Agent 抽检" };
 const DECISION = { approve: ["c-g", "采纳"], reject: ["c-r", "退回"], flag: ["c-a", "存疑"] };
-const AUTO_LABEL = { platform: "平台核验发布", agent: "Agent 审核发布" };
+const AUTO_LABEL = { platform: "平台核验发布", agent: "Agent 审核后发布" };
 const CHECK_LABEL = { faithful: "忠于原文", no_addition: "不添加要求", citation_fit: "引用对得上", boundary: "资质边界",
   confidential: "无客户与机密信息", no_conflict: "不重复、不冲突", applicability: "适用条件清楚" };
 

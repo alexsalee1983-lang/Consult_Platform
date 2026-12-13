@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../api.js";
-import { hasRole, RequireKnowledge, useAuth } from "../auth.jsx";
+import { hasRole, RequireKnowledge, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import Drawer from "../components/Drawer.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
@@ -13,7 +13,7 @@ import KbSignoff from "./KbSignoff.jsx";
 // 六期 A156（总成 2.3“从任务卡进来就是这张卡的处理页”；走查 EX1、EX2、EX3、LD1）：知识侧单卡处理页。
 // 我的任务里的新增槽位提议、槽位删减 / 降级、规则校准、黄金样例认可、本体变更、试写校准规则变更待审卡直达这里，
 // 办完回我的任务并提示“已收 1 张”；健康总览只留计数，不再承担处理。只显示编号、计数与状态，不含检索原文和交付件正文。
-// 试写校准规则变更只给咨询业务负责人批（审批抽屉：批准 / 驳回 + 理由）；本体变更核对只给知识管理员且作者不能自审（#1264）；其余只给知识专家，别人只读。
+// 试写校准规则变更只给业务负责人批（审批抽屉：批准 / 驳回 + 理由）；本体变更核对只给知识管理员且作者不能自审（#1264）；其余只给知识专家，别人只读。
 export const DONE_NOTICE = "已收 1 张";
 const slotText = (s) => (s ? `need ${s.need}${s.required ? " · 必需" : ""}` : "已删除");
 const sameRef = (ref) => (c) => String(c.ref_id) === ref;
@@ -107,7 +107,7 @@ export const CARD_KINDS = {
   },
 };
 
-const WHO = { project_lead: "咨询业务负责人", knowledge_admin: "知识管理员", knowledge_expert: "知识专家" };
+const WHO = ROLE_NAMES;   // A194：角色名唯一定义在 auth.jsx
 
 function Decide({ spec, card, can, mine, onDone }) {
   const [text, setText] = useState("");

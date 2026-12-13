@@ -298,7 +298,7 @@ SOURCES = {PLATFORM_REVIEWER: "lifecycle", bc.PLATFORM_REVIEWER: "basis-check"}
 def changes_since(db: Session, since: datetime) -> list[dict]:
     """依据变更结果（五期 B31，供 A21 基线包增量版、更正版使用）：since 之后发布的 L4 新版本里，现行状态、
     替代文件或版本与上一版不同的，按发布时间排。每项：doc_id、version、old_status、new_status、replaced_by、
-    old_ref_version、ref_version、at、source（lifecycle 到日切换 / basis-check 清单登记 / review 人工审核发布）。
+    old_ref_version、ref_version、at、source（lifecycle 到日切换 / basis-check 清单登记 / review 人工审核后发布）。
     只返回编号和元数据，不含正文。"""
     from ..models import KbReview
 

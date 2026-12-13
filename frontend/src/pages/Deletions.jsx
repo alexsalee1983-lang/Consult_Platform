@@ -93,7 +93,7 @@ function Detail({ id, onChange, readOnly }) {
     <div className="col g8 mt8">
       {d.status === "pending" && readOnly && (
         <>
-          <div className="sub">待咨询业务负责人终确认。将删除：</div>
+          <div className="sub">待业务负责人终确认。将删除：</div>
           <Counts counts={d.pending_counts} />
         </>
       )}
@@ -177,7 +177,7 @@ export function ExportButton({ code }) {
   );
 }
 
-// 咨询业务负责人：项目资料删除确认队列（M4 ②）；六期 A166 安全审计员只读（readOnly）
+// 业务负责人：项目资料删除确认队列（M4 ②）；六期 A166 安全审计员只读（readOnly）
 export default function Deletions({ embedded = false, readOnly = false }) {
   const [filter, setFilter] = useState("open");
   const [rows, setRows] = useState(null);
@@ -196,9 +196,9 @@ export default function Deletions({ embedded = false, readOnly = false }) {
       {embedded ? (
         <div className="row">{filterBtns}</div>
       ) : (
-        <PageHeader cap={readOnly ? "系统 · 只读" : "咨询业务负责人"} title="资料删除">{filterBtns}</PageHeader>
+        <PageHeader cap={readOnly ? "系统 · 只读" : "业务负责人"} title="资料删除">{filterBtns}</PageHeader>
       )}
-      <div className="sub">兑现告知书承诺：项目经理在收尾“处置”节点发起（输项目代号）→ 咨询业务负责人在这里终确认（再输代号 + 确认声明）→ 生成删除确认书交客户签收{readOnly ? "；审计员只读" : ""}。保留期到期由平台自动发起，客户书面要求提前删除 10 个工作日内完成；发起人不能自己确认。审计只记份数与哈希，不记原文。</div>
+      <div className="sub">兑现告知书承诺：项目经理在收尾“处置”节点发起（输项目代号）→ 业务负责人在这里终确认（再输代号 + 确认声明）→ 生成删除确认书交客户签收{readOnly ? "；审计员只读" : ""}。保留期到期由平台自动发起，客户书面要求提前删除 10 个工作日内完成；发起人不能自己确认。审计只记份数与哈希，不记原文。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {!rows && !error && <Loading inline />}
       {want && rows && filter === "open" && !rows.some((d) => d.id === want) && (

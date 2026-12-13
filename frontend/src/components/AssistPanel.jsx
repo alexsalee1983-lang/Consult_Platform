@@ -12,7 +12,7 @@ import { WORKFLOWS, findingsLine, sourcesLine, workflowTarget } from "../editor/
 import { diffStats, lostRefs, wordDiff } from "../editor/selectEdit.js";
 
 const MODES = [["ask", "问"], ["edit", "改"], ["options", "几种改法"]];
-const SPEEDS = [["fast", "快"], ["deep", "深"]];
+const SPEEDS = [["fast", "快速"], ["deep", "细致"]];
 
 function Seg({ items, value, onChange, label, disabled }) {
   return (
@@ -141,7 +141,7 @@ export default function AssistPanel({ code, dcode, seq, getContext, getRange, on
           ? <button className="u-btn" onClick={stop}>停止</button>
           : <button className="u-btn pri" disabled={!prompt.trim() || (mode === "options" && !(target || getRange())?.text)}
             onClick={() => send()}>{mode === "ask" ? "提问" : mode === "options" ? "给几种改法" : "改写"}</button>}
-        <span className="sub">{speed === "fast" ? "快档：轻量模型，先出结果" : "深档：推理模型，更慢更细"}</span>
+        <span className="sub">{speed === "fast" ? "快速（轻量模型）：先出结果" : "细致（推理模型）：更慢更细"}</span>
       </div>
       <div className="row" role="group" aria-label="一键工作流">
         {WORKFLOWS.map(([k, name]) => (

@@ -87,7 +87,7 @@ export function useAuth() {
 
 // 与后端 app/core/permissions.py 一致
 export const ROLE_NAMES = {
-  consultant: "顾问", project_lead: "咨询业务负责人", knowledge_expert: "知识专家",
+  consultant: "顾问", project_lead: "业务负责人", knowledge_expert: "知识专家",
   knowledge_admin: "知识管理员", sys_admin: "系统管理员", security_auditor: "安全审计员",
 };
 const BUSINESS_ROLES = ["consultant", "project_lead", "knowledge_expert", "knowledge_admin"];
@@ -174,13 +174,13 @@ export function RequireKbAdmin({ children }) {
   );
 }
 
-// 咨询业务负责人：确认项目资料删除（M4 ②）
+// 业务负责人：确认项目资料删除（M4 ②）
 export function RequireLead({ children }) {
   const { user } = useAuth();
   if (hasRole(user, "project_lead")) return children;
   return (
     <section className="pnl pad" aria-label="无权限">
-      <h1 className="h1">只有咨询业务负责人能使用这个页面</h1>
+      <h1 className="h1">只有业务负责人能使用这个页面</h1>
       <div className="sub">客户要求的提前删除由项目经理在项目的“结项汇报 › 收尾”里发起。</div>
     </section>
   );

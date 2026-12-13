@@ -1,6 +1,6 @@
 """交付链运行记录（M3 ④ Agent 编排，迁移 0020）。
 
-- AgentRun：一次交付链运行（标准档 3→4→7：纪要 → D3 事实清单 → 差距分析 → D4 现状评估报告初稿）。
+- AgentRun：一次交付链运行（标准保护 3→4→7：纪要 → D3 事实清单 → 差距分析 → D4 现状评估报告初稿）。
   平台自写流程控制（决策记录 2026-11-10，不用 LangGraph）：每一步是后台任务，状态和进度都在这张表里。
   Agent 发了确认卡就停在 waiting，顾问处理完这些卡后自动继续。
 - AgentRunStep：每一步的执行记录（哪个 Agent、提示词版本、模型、用量、产出引用）。
@@ -43,7 +43,7 @@ class AgentRunStep(Base):
     run_id: Mapped[int] = mapped_column(ForeignKey("agent_runs.id"), index=True)
     step: Mapped[str] = mapped_column(String(16))                # facts / gap / draft
     agent_code: Mapped[str] = mapped_column(String(32))
-    status: Mapped[str] = mapped_column(String(16))              # done / waiting（停下来等补证）/ cancelled（本步执行中被取消）
+    status: Mapped[str] = mapped_column(String(16))              # done / waiting（停下来等补证）/ cancelled（本步运行中被取消）
     output: Mapped[str] = mapped_column(Text, default="")        # 不写交付件的步骤的产出（差距分析）
     refs: Mapped[dict] = mapped_column(JSON, default=dict)       # 产出引用：交付件、章节版本、确认卡编号
     prompt_version: Mapped[str] = mapped_column(String(64), default="")

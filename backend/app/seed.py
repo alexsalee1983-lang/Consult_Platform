@@ -29,12 +29,12 @@ def seed(db: Session) -> None:
     mfg = _project("MFG-C", "SOC 运营体系设计", "制造", "standard", 0, 1, 12, 52, "11 月 21 日 签范围确认单",
                    ["drafting", ns, ns, ns, ns, ns, ns, ns])
     bank.confirmations = [
-        Confirmation(kind="方案取舍", title="一期人力模型选哪一种？", agent="方案设计 Agent"),
+        Confirmation(kind="方案取舍", title="一期人力模型选哪一种？", agent="方案与制度设计 Agent"),
         Confirmation(kind="来源冲突", title="一级事件响应时限不一致", agent="依据与差距分析 Agent"),
         Confirmation(kind="证据不足", title="缺少近 3 个月的值班记录", agent="质量评审 Agent"),
     ]
     grid.confirmations = [Confirmation(kind="范围确认", title="摘要卡模板是否需要增加生产控制区专项", agent="调研访谈 Agent")]
-    mfg.confirmations = [Confirmation(kind="范围确认", title="客户希望顺带评估云上日志，是否纳入本期？", agent="项目交付管理 Agent")]
+    mfg.confirmations = [Confirmation(kind="范围确认", title="客户希望顺带评估云上日志，是否纳入本期？", agent="咨询协调 Agent")]
     db.add_all([bank, grid, mfg])
     db.commit()
 

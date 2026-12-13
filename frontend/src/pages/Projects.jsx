@@ -98,7 +98,7 @@ function ProjectList() {
         {lead && <Link className="u-btn" to="/portfolio">项目总览</Link>}
         {lead
           ? <button className="u-btn pri" disabled={creating} onClick={() => setCreating(true)}>＋ 新建项目</button>
-          : <button className="u-btn pri" disabled title="立项需要“咨询业务负责人”角色">＋ 新建项目</button>}
+          : <button className="u-btn pri" disabled title="立项需要“业务负责人”角色">＋ 新建项目</button>}
       </PageHeader>
       <div className="col g12 mw0">
         {creating && <NewProject onClose={() => { setCreating(false); load(); }} />}
@@ -106,11 +106,11 @@ function ProjectList() {
           ? <div className="sb sub px-1"><span>项目 · 五灯 · 主要问题（有红灯的排在前面）</span><span>点击进入项目驾驶舱</span></div>
           : lead
             ? <EmptyState title="还没有项目" action={!creating && <button className="u-btn" onClick={() => setCreating(true)}>＋ 新建项目</button>}>
-                你是咨询业务负责人，可以立项；立项后把项目经理和顾问加入项目。
+                你是业务负责人，可以立项；立项后把项目经理和顾问加入项目。
               </EmptyState>
             : <EmptyState title="你还不是任何项目的成员，请项目经理把你加入">加入后项目会出现在这里，点进去就是项目驾驶舱。</EmptyState>}
         {projects.map((p) => <ProjectCard key={p.code} p={p} />)}
-        <div className="sub p-1">严格档项目的资料不出客户现场，平台只接收客户书面同意后的去标识摘要卡。</div>
+        <div className="sub p-1">严格保护项目的资料不出客户现场，平台只接收客户书面同意后的去标识摘要卡。</div>
       </div>
       {canSee(user, "teamLoad") && <TeamLoad />}
       <Practice />
@@ -118,7 +118,7 @@ function ProjectList() {
   );
 }
 
-// 六期 A140：我的项目两页签。项目总览只给咨询业务负责人，资料删除记录是项目总览里的子页签；
+// 六期 A140：我的项目两页签。项目总览只给业务负责人，资料删除记录是项目总览里的子页签；
 // 旧地址 /portfolio、/deletions 由 App.jsx 转到 ?tab=overview、?tab=deletions
 export default function Projects() {
   const { user } = useAuth();

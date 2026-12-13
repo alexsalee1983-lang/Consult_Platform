@@ -1,9 +1,9 @@
 """六期 #1234 K2 ②：“决定采购”卡（54-v4 K_MD.buy；总成 2.3 负责人“采购、取舍、规则冲突”）。
 
 - 出卡：缺口池里缺的是标准（need=标准，或缺口键是 GB 编号）、采集机获取失败满 3 次标“暂无可用来源”的
-  （app/kb/gap_pool.py note_failure）——付费标准，采集机拿不到原件。每个缺口一张卡给咨询业务负责人。
+  （app/kb/gap_pool.py note_failure）——付费标准，采集机拿不到原件。每个缺口一张卡给业务负责人。
 - 同意采购：缺口转“需人工下载”（plan=manual，原因 purchase），买到后由知识专家、知识管理员在缺口页上传原件，
-  按回传批次同一口径核对后自动审核发布（app/kb/gap_manual.py），通过才关缺口。
+  按回传批次同一口径核对后自动审核后发布（app/kb/gap_manual.py），通过才关缺口。
 - 暂不采购：缺口关闭（dropped），依据层该条款只能引用摘录；以后有新信号会重新打开。
 - 无迁移：manual_reason 新增类别 purchase；决定记审计 kb.gap.purchase，只记缺口编号与选项。
 """
@@ -25,7 +25,7 @@ KIND = "kb_purchase"
 LINK = "/kb/card/buy?ref={ref}"
 REASON = "purchase"
 CHOICES = {"buy": "同意采购", "skip": "暂不采购"}
-IMPACT = "不买：依据层该条款只能引用摘录；买：上传原件后自动审核发布"
+IMPACT = "不买：依据层该条款只能引用摘录；买：上传原件后自动审核后发布"
 
 
 class PurchaseError(Exception):
@@ -62,7 +62,7 @@ def decide(db: Session, user: User, gap_id: int, choice: str) -> dict[str, Any]:
     if choice not in CHOICES:
         raise PurchaseError(422, "只能选同意采购或暂不采购")
     if PROJECT_LEAD not in roles_of(db, user.id):
-        raise PurchaseError(403, "只有咨询业务负责人能决定采购")
+        raise PurchaseError(403, "只有业务负责人能决定采购")
     row = db.get(KbGap, gap_id)
     if row is None or row.status != "open" or row.plan != gap_pool.UNAVAILABLE or not is_standard(row):
         raise PurchaseError(404, "没有这张采购卡")

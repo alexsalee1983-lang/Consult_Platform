@@ -87,7 +87,7 @@ test("issue 1373 定制：数据档位条在页首，申请切换走变更（须
   base();
   const c = await SETTINGS("?tab=custom");
   const bar = c.querySelector('[aria-label="数据档位"]');
-  expect(bar.textContent).toContain("标准数据档");
+  expect(bar.textContent).toContain("标准保护");
   const first = [...c.querySelectorAll("section")].find((s) => !s.closest("nav") && s.getAttribute("aria-label"));
   expect(first).toBe(bar);
   const a = [...bar.querySelectorAll("a")].find((x) => x.textContent.includes("申请切换"));

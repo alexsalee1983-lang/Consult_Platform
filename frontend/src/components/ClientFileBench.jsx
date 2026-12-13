@@ -76,7 +76,7 @@ export default function ClientFileBench({ code, kind, title, fileRef = "", onExp
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState(false);          // 外发登记没取到：不能当成“未导出”
   const load = useCallback(() => {
-    // loadLedger：非项目成员的页面（资料删除页的咨询业务负责人）改读自己有权看的外发登记
+    // loadLedger：非项目成员的页面（资料删除页的业务负责人）改读自己有权看的外发登记
     Promise.resolve().then(() => (loadLedger ? loadLedger() : api.clientFiles(code)))
       .then((b) => { setBad(false); setLast(latestExport(b?.exports, kind, fileRef)); }).catch(() => setBad(true));
   }, [code, kind, fileRef, loadLedger]);

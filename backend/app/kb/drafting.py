@@ -1,6 +1,6 @@
 """Agent 起草知识条目（python -m app.cli kb-draft --source <资料文件> --out <目录> --as <用户>）。
 
-决策记录 2026-11-09：业界知识由知识库建设 Agent 从专家提供的公开资料原文起草，经专家双人审核后入库；
+决策记录 2026-11-09：业界知识由知识建设与萃取 Agent 从专家提供的公开资料原文起草，经专家双人审核后入库；
 测试环境可用外部模型（经网关，LLM_EXTERNAL=true）。
 
 - 输入只能是公开资料（法律法规、允许使用的标准章节等），先过机密级检测，命中则不发给模型。
@@ -122,7 +122,7 @@ def check_clauses(e: Entry, source: str) -> str | None:
 
 def run_segments(db: Session, actor: str, md: AgentDoc, segments: list[str], *, source_type: str, source_detail: str,
                  extra: str, defaults: dict | None = None) -> DraftReport:
-    """逐段交知识库建设 Agent 起草并逐条校验（公开资料起草与六期 B52 投料自动起草共用）；模型失败抛 GatewayError。"""
+    """逐段交知识建设与萃取 Agent 起草并逐条校验（公开资料起草与六期 B52 投料自动起草共用）；模型失败抛 GatewayError。"""
     report = DraftReport()
     for seg in segments:
         prompt = f"资料来源：{source_detail}\n\n以下是资料原文片段：\n\n{seg}"
@@ -171,7 +171,7 @@ def draft(db: Session, user: User, filename: str, data: bytes, *, source_detail:
     try:
         md = call.load(db, AGENT)
     except call.AgentUnavailable as e:
-        raise DraftError("知识库建设 Agent 未登记、已停用或 md 缺失") from e
+        raise DraftError("知识建设与萃取 Agent 未登记、已停用或 md 缺失") from e
     try:
         report = run_segments(db, user.username, md, _segments(doc.sections), source_type="public",
                               source_detail=source_detail, extra=RULES, defaults=defaults)

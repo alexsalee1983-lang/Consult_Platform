@@ -1,4 +1,4 @@
-// #969 AD33：没有第二位知识管理员时，去标识确认转咨询业务负责人，负责人从我的任务进 /kb/intake?id=编号。
+// #969 AD33：没有第二位知识管理员时，去标识确认转业务负责人，负责人从我的任务进 /kb/intake?id=编号。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -43,7 +43,7 @@ test("无第二位知识管理员时负责人能确认去标识", async () => {
   Object.assign(stub, { projects: () => Promise.resolve([]), kbUploads: () => Promise.resolve([UP]),
     kbUpload1: () => Promise.resolve(UP), kbDeid: () => Promise.resolve(PEND), kbDeidDecide: decide });
   const panel = await open();
-  expect(panel.textContent).toContain("已转咨询业务负责人确认");
+  expect(panel.textContent).toContain("已转业务负责人确认");
   const btn = [...panel.querySelectorAll("button")].find((b) => b.textContent === "去标识通过");
   await act(async () => btn.click());
   await act(async () => [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认").click());

@@ -208,7 +208,7 @@ test("issue 1223 驾驶舱（54-v4）：一行待办数 → 档位对照 → ①
   const now = c.querySelector('section[aria-label="当前节点"]');
   expect(now.textContent).toContain("② 当前：现场访谈 · 会前准备");
   expect(now.textContent).toContain("01-12 · 还有 4 天");
-  expect(now.textContent).toContain("会前就绪度 0 / 1");
+  expect(now.textContent).toContain("会前待办完成度 0 / 1");
   expect(now.textContent).toContain("卡在：顾问");
   const hl = c.querySelector('section[aria-label="项目健康"]');
   expect([...hl.querySelectorAll("svg text")].map((t) => t.textContent)).toEqual(["进度", "范围", "证据", "客户", "投入"]);
@@ -267,7 +267,7 @@ test("项目栏（六期 A127，示意 47；X15 修订按示意 49）：档位�
   expect(rail.querySelector(".pcard")).toBeNull();                          // X15：去掉项目信息胶囊
   expect(rail.querySelector('a[href="/projects?new=1"]')).toBeNull();       // 新建项目在“我的项目”页
   expect(rail.querySelector('a.rail-back[href="/projects"]')).toBeTruthy();  // 六期 A139：顶部固定“← 我的项目”
-  expect(rail.querySelector(".pjt").textContent).toBe("标准档 · 标准数据档");   // issue 1223：咨询档 · 数据档
+  expect(rail.querySelector(".pjt").textContent).toBe("标准 · 标准保护");   // issue 1223：咨询档 · 数据档
   expect(rail.querySelector('a[href="/project/BANK-A"]').textContent).toBe("驾驶舱4");   // A75：待办总数（定制项 1 + 确认卡 2 + 待签署 1）
   expect(rail.querySelector('a[href="/chat/BANK-A"]')).toBeNull();          // A63：顾问对话只在右侧一个入口
   expect(rail.querySelector('[aria-label="交付链"]')).toBeNull();
@@ -308,7 +308,7 @@ test("issue 1223 项目栏：节点后带会议日期（从主计划来），切
     <Routes><Route path="/project/:code/*" element={<ProjectRail code="BANK-A" />} /></Routes>, "/project/BANK-A/n3-facts");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const rail = c.querySelector('nav[aria-label="项目导航"]');
-  expect(rail.querySelector(".pjt").textContent).toBe("深度档 · 严格档");
+  expect(rail.querySelector(".pjt").textContent).toBe("深度 · 严格保护");
   const nodes = [...rail.querySelectorAll('[aria-label="工序"] button.nd')];
   expect(nodes.map((b) => b.querySelector(".w")?.textContent || "")).toEqual(["12-07", "12-10", "01-12", "01-14", "", "", ""]);
   expect(nodes.filter((b) => b.getAttribute("aria-expanded") === "true").map((b) => b.querySelector(".lbl").textContent)).toEqual(["中期汇报"]);
@@ -389,7 +389,7 @@ function stubDeliverable(d, so) {
 test("交付件页 ③ 定稿签署：写签分离时签署按钮禁用并给出中文原因", async () => {
   stubDeliverable(DELIV, SO);
   const c = await render(<Deliverable code="BANK-A" dcode="D4" />);
-  expect(c.querySelector('[aria-label="状态"]').textContent).toBe("待项目经理签署");
+  expect(c.querySelector('[aria-label="状态"]').textContent).toBe("待签署");
   expect(c.querySelector('[aria-label="交付件模式"]')).toBeNull();   // A55：一个状态，不再列模式条
   expect(c.textContent).toContain("不能签署自己写的对客户交付件");
   const sign = [...c.querySelectorAll("button")].find((b) => b.textContent === "签署");
@@ -435,9 +435,9 @@ test("A83 按章复核：等你复核的章看修订痕迹后复核通过；写�
     .some((x) => x.key === "sep" || x.act === "section-review")).toBe(false);   // 非项目经理不显示
 });
 
-test("六期 1133 深度档：知识专家看到审阅行，项目经理签署被专家审阅拦住，成员看到等专家", () => {
+test("六期 1133 深度交付：知识专家看到审阅行，项目经理签署被专家审阅拦住，成员看到等专家", () => {
   const d = { sections: [{ seq: 1 }] };
-  const so = { status: "review", gate: true, reasons: [], expert_required: true, expert_block: "深度档：须经知识专家审阅通过后才能签署" };
+  const so = { status: "review", gate: true, reasons: [], expert_required: true, expert_block: "深度交付：须经知识专家审阅通过后才能签署" };
   expect(nowTodos({ d, so: { ...so, can_expert_review: true } }).map((x) => x.act)).toContain("expert");
   const sign = nowTodos({ d, so, isManager: true }).find((x) => x.key === "sign");
   expect(sign.hint).toContain("知识专家审阅");
@@ -625,21 +625,21 @@ test("issue 976（54-v4 定稿）：项目页头入口统一叫“交付管理�
   expect(c.querySelector('[aria-label="项目管理"]').textContent).not.toContain("项目管理");
 });
 
-test("issue 1223（54-v4 STRICTBAR）：严格档项目各页页头下一条“严格档 · 只收摘要卡”提示条，标准档不出", async () => {
+test("issue 1223（54-v4 STRICTBAR）：严格保护项目各页页头下一条“严格保护 · 只收摘要卡”提示条，标准保护不出", async () => {
   stub.members = async () => [];
   stub.project = async () => ({ ...PROJECT, code: "GRID-B", tier: "strict" });
   let c = await LAYOUT("/project/GRID-B/settings");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  const bar = c.querySelector('[aria-label="严格档提示"]');
+  const bar = c.querySelector('[aria-label="严格保护提示"]');
   expect(bar?.className).toContain("sbn");
-  expect(bar.textContent).toContain("严格档 · 只收摘要卡");
+  expect(bar.textContent).toContain("严格保护 · 只收摘要卡");
   expect(bar.textContent).toContain("资料不出客户现场");
   expect(bar.textContent).toContain("【单位A】");
   act(() => root.unmount()); el.remove();
   stub.project = async () => ({ ...PROJECT, tier: "standard" });
   c = await LAYOUT("/project/BANK-A");
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  expect(c.querySelector('[aria-label="严格档提示"]')).toBeNull();
+  expect(c.querySelector('[aria-label="严格保护提示"]')).toBeNull();
 });
 
 test("配人提示：项目经理进项目时项目里只有他一人，顶部提示去设置加成员（项目经理是别人立的项也一样）", async () => {
@@ -686,9 +686,9 @@ test("写大纲那一行右边直接并排“按表单成稿”“按合同生�
 // ---- 五期 A55 交付件页四样统一：现在要你做 / 预览页签 / 待确认卡 / 一个状态；工具类只读、文稿类标人工定稿 ----
 test("A55 一个状态 + 现在要你做：一行一件，核对通过不显示，做完消失", () => {
   const sec = [{ seq: 1, title: "现状", current_version: 1, unresolved: [], knowledge_updates: [] }];
-  expect(statusLabel({ sections: [] }, { status: "drafting" })).toBe("草稿 · 顾问审核");
-  expect(statusLabel({ sections: [] }, { status: "not_started" })).toBe("等待起草");
-  expect(statusLabel({}, { status: "review" })).toBe("待项目经理签署");
+  expect(statusLabel({ sections: [] }, { status: "drafting" })).toBe("起草中");
+  expect(statusLabel({ sections: [] }, { status: "not_started" })).toBe("未开始");
+  expect(statusLabel({}, { status: "review" })).toBe("待签署");
   expect(statusLabel({}, { status: "signed" })).toBe("已签署");
   // 没正文：只有一行“等待起草”
   expect(nowTodos({ d: { sections: [] }, so: { status: "not_started" } }).map((x) => x.text)).toEqual(["等待起草"]);

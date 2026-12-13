@@ -50,7 +50,7 @@ CATEGORIES = {"A": "范围", "B": "周期", "C": "接口人", "D": "调研", "E"
               "G": "沟通机制", "H": "现场访谈",
               "K": "发现", "L": "新增章节", "M": "口径",     # K～M：⑬ 中期汇报回流（A113，app/project/d4_midterm.py）；H 已给 A109 现场访谈
               "R": "评审意见",                                # R：⑰ 方案评审回流（A117，app/project/plan_review.py）
-              "S": "结项", "N": "例会",                       # S、N：#1146 结项汇报会、月度例会（深度档）
+              "S": "结项", "N": "例会",                       # S、N：#1146 结项汇报会、月度例会（深度交付）
               "W": "会上记录",                                # W：issue 1231 会上记录（我方笔记本，不投屏、不算确认项）
               "Z": "追加更正"}                                # Z：A167 已开的会只读，纪要只能追加更正（correct()）
 CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
@@ -92,7 +92,7 @@ CATALOG: dict[str, tuple[Spec, ...]] = {"kickoff": (
     Spec("S", "next_steps", "后续建议（整改第一季度）"),
     Spec("S", "acceptance_sheet", "关口③ 验收单签回"),
     Spec("F", "extra_requests", "合同外额外需求"),
-), "monthly": (                         # #1146 月度例会（深度档，54-v4 mm）：议题 = 进展、逾期回收、变更、下月客户会
+), "monthly": (                         # #1146 月度例会（深度交付，54-v4 mm）：议题 = 进展、逾期回收、变更、下月客户会
     Spec("N", "progress", "本月节点进展与风险"),
     Spec("D", "overdue", "逾期回收（客户答应补的资料）"),
     Spec("N", "changes", "本月变更"),
@@ -105,7 +105,7 @@ CORRECTION, CORRECTION_KEY = "Z", "correction"
 NOTE, NOTE_KEY = "W", "note"
 RESULT_NAMES = {**RESULTS, "correction": "追加更正", "note": "会上记录"}
 MISSING, CARD_SOURCE, PROJECT_SOURCE = "待补", "合同要点卡", "立项"
-TIER_NAMES = {"standard": "标准档", "strict": "严格档"}
+TIER_NAMES = {"standard": "标准保护", "strict": "严格保护"}
 # 确认（或改）后写刷新事件给谁；A 范围走“需更新”，F 合同外需求走变更单候选，待定项一律进问题清单
 TARGETS = {"B": ("plan",), "C": ("directory", "collection"), "D": ("plan", "collection"), "E": ("auth_ledger",),
            "G": ("plan",), "N": ("plan",)}

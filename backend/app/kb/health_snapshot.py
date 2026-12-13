@@ -3,7 +3,7 @@
 - worker 每天（_daily）调 take() 存一份；一天一份（UTC 日期，snap_date 唯一）：同日重跑不覆盖，返回已有那份（可重复执行）；
   应急 python -m app.cli kb-health-snapshot。只存数值、编号与状态，不存条目正文与客户信息。
 - 口径只有 B70 对账（reconcile.snapshot_data：每产品可写率、需求已定义率、依据层可用率与热力图三态格，规则版本 reconcile.version），
-  存在 cells 的保留键 __v33__；writable 列另存每产品近期可写率。v3.3 第 4 波起旧三维健康度（health_dims）已下线，
+  存在 cells 的保留键 __v33__；writable 列另存每产品可写率。v3.3 第 4 波起旧三维健康度（health_dims）已下线，
   不再存旧格子；早先快照里的旧格子留着不读。
 - 本体版本（B76）：take() 记当时的本体版本（expert_signoff.ontology_version，12 统一域复核关闭时自动 +1）；
   趋势里相邻两点本体版本不同（前一点非空）标 ontology_changed，页面与规则变更一样画口径变更标记。

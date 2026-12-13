@@ -6,8 +6,8 @@
      不含机密、矛盾、缺正文、只有推断这类须人定夺的）；
   ② 第 1 轮另加：已采纳、还没修订过的客户意见（确认卡 kind=客户意见，选 A）和引用知识条目已更新 / 已下线的章
      （影响面，kb_impact）。
-- 每章经报告与汇报 Agent（report-writer，沿用读项目区、知识检索授权，不新增工具授权）改一次，模型只经 agents/call.py；
-  写入只经 deliverables.write_section（机密级检测、严格档占位符、来源核对照旧），修改说明记“一键修订第 N 轮”。
+- 每章经报告与客户沟通 Agent（report-writer，沿用读项目区、知识检索授权，不新增工具授权）改一次，模型只经 agents/call.py；
+  写入只经 deliverables.write_section（机密级检测、严格保护占位符、来源核对照旧），修改说明记“一键修订第 N 轮”。
 - 每轮写完立即复查（quality.execute_review）；最多 REVISE_MAX_ROUNDS 轮（负责人 2026-11-25 定 2 轮），
   仍有机械问题的转人工：状态接口给出剩余条数 handoff，界面提示顾问逐条处理。内容取舍、签署仍由人做。
 客户意见回路 v1：顾问录入客户意见（confirmations.create_feedback，每条一张确认卡）→ 逐条采纳 / 不采纳 →
