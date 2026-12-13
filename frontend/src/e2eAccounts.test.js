@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { account, claimStep, totp } from "../e2e/accounts.js";
+import { account, claimStep, totp, usableAt } from "../e2e/accounts.js";
 
 const SECRET = "JBSWY3DPEHPK3PXP";
 const env = { TEST_ACCOUNT_PM_USERNAME: "soppm", TEST_ACCOUNT_PM_PASSWORD: "x", TEST_ACCOUNT_PM_TOTP_SECRET: SECRET };
@@ -25,15 +25,25 @@ test("account 不在加载时算码，只存密钥", () => {
   assert.equal(account("PM", { ...env, TEST_ACCOUNT_PM_TOTP_SECRET: "", TEST_ACCOUNT_PM_TOTP: "123456" }).code, "123456");
 });
 
-test("同一账号同一时间步只领一次，第二次领下一步", () => {
+test("从当前步 + 1 起领：测试机实测当前步常已被用掉，后端接受 +1 步", () => {
   const dir = mkdtempSync(join(tmpdir(), "e2e-totp-"));
-  const now = 1_000_000 * 30_000 + 1_000; // 时间步开头
-  assert.equal(claimStep("soppm", now, dir), 1_000_000);
+  const now = 1_000_000 * 30_000 + 1_000;
   assert.equal(claimStep("soppm", now, dir), 1_000_001);
-  assert.equal(claimStep("sopother", now, dir), 1_000_000);
+  assert.equal(usableAt(1_000_001) <= now, true); // 不用等
 });
 
-test("时间步剩不到 5 秒就领下一步，免得请求晚到被后发的下一步顶成重放", () => {
+test("同一账号同一时间步只领一次，第二次领下一步且要等后端能收", () => {
   const dir = mkdtempSync(join(tmpdir(), "e2e-totp-"));
-  assert.equal(claimStep("soppm", 1_000_000 * 30_000 + 26_000, dir), 1_000_001);
+  const now = 1_000_000 * 30_000 + 1_000;
+  assert.equal(claimStep("soppm", now, dir), 1_000_001);
+  assert.equal(claimStep("soppm", now, dir), 1_000_002);
+  assert.equal(usableAt(1_000_002), 1_000_001 * 30_000);
+  assert.equal(claimStep("sopother", now, dir), 1_000_001);
+});
+
+test("被拒后从更大的步领（from），不回头用已拒的步", () => {
+  const dir = mkdtempSync(join(tmpdir(), "e2e-totp-"));
+  const now = 1_000_000 * 30_000 + 1_000;
+  assert.equal(claimStep("soppm", now, dir, 1_000_005), 1_000_005);
+  assert.equal(claimStep("soppm", now, dir, 0), 1_000_001);
 });
