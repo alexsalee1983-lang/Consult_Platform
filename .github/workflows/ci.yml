@@ -385,6 +385,9 @@ jobs:
           img=$(docker compose config --format json | jq -r '.name as $p | .services.backend.image // ($p + "-backend")')
           ./trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --format json -o /tmp/backend_vulns.json "$img"
           bash scripts/trivy_inventory.sh /tmp/backend_vulns.json "$img" | tee -a "$GITHUB_STEP_SUMMARY"
+          # 按 .trivyignore.yaml 风险接受清单扣除后剩下的（应只剩运行时可达、等上游修复的包）
+          ./trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml --format json -o /tmp/backend_vulns_residual.json "$img"
+          { echo; echo "### 扣除风险接受清单（.trivyignore.yaml）后"; bash scripts/trivy_inventory.sh /tmp/backend_vulns_residual.json | tail -n +3; } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: 上传后端镜像漏洞全量清单
         if: always()
         continue-on-error: true

@@ -20,6 +20,7 @@ import json
 import re
 import zipfile
 from xml.etree import ElementTree as ET
+from xml.parsers import expat
 from html.parser import HTMLParser
 from dataclasses import asdict, dataclass, field, replace
 
@@ -486,9 +487,28 @@ def _xml(z: zipfile.ZipFile, name: str) -> ET.Element | None:
         return None
     raw = z.read(name)
     head = raw.upper()
-    if b"<!DOCTYPE" in head or b"<!ENTITY" in head:
+    if b"<!DOCTYPE" in head or b"<!ENTITY" in head or _has_dtd(raw):
         raise ParseError("文件含不安全的 XML 声明，已拒收")
     return ET.fromstring(raw)  # nosec B314  上一行已整段拒收 DOCTYPE/ENTITY，无实体扩展、外部实体可用
+
+
+def _has_dtd(raw: bytes) -> bool:
+    """按文件自身编码查 DOCTYPE（UTF-16 按字节查不到）；在进入 DTD 内部子集前就停（#1388，expat 的 DTD 类漏洞走不到）。"""
+    class _Dtd(Exception):
+        pass
+
+    def stop(*_: object) -> None:
+        raise _Dtd
+
+    p = expat.ParserCreate()
+    p.StartDoctypeDeclHandler = stop
+    try:
+        p.Parse(raw, True)
+    except _Dtd:
+        return True
+    except expat.ExpatError:
+        return False  # 不是合法 XML，交给 ET.fromstring 照原样报错
+    return False
 
 
 def _xlsx(data: bytes) -> ParsedDoc:

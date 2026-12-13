@@ -163,3 +163,139 @@ vulnerabilities:
     paths: ["usr/local/bin/minio"]
     statement: 拒绝服务类；MinIO 只在内网且只有后端访问，影响限于暂时不可用；等上游发版升级
     expired_at: 2027-01-15
+
+  # ── #1388 后端镜像系统包：暂无修复版本、运行时不可达，按风险接受（清单经负责人过目）──
+  # 依据：CI“后端镜像漏洞全量清单”（Debian 13.8，86 条：高危 85、严重 1）；libexpat1 5 条可达（上传 docx/xlsx 解析），不忽略，见 docs/安全扫描.md。
+  # 每次构建先 apt-get upgrade，每周一定时重建；复查日到期自动失效、重新报出。
+  # libxml2（libxml2）：系统 libxml2 由 tesseract→libtesseract5→libarchive13 带入，libarchive 只在 XAR 归档用它，tesseract 只读镜像内语言包；后端不装 libxml2 的 Python 绑定，lxml（python-docx 依赖）用 wheel 自带静态编译的 libxml2，不加载系统这份；上传资料不经过系统 libxml2
+  - id: CVE-2026-6653
+    purls: ["pkg:deb/debian/libxml2"]
+    statement: 运行时不可达（libxml2，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-74860
+    purls: ["pkg:deb/debian/libxml2"]
+    statement: 运行时不可达（libxml2，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-86138
+    purls: ["pkg:deb/debian/libxml2"]
+    statement: 运行时不可达（libxml2，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-86140
+    purls: ["pkg:deb/debian/libxml2"]
+    statement: 运行时不可达（libxml2，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-86142
+    purls: ["pkg:deb/debian/libxml2"]
+    statement: 运行时不可达（libxml2，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-86143
+    purls: ["pkg:deb/debian/libxml2"]
+    statement: 运行时不可达（libxml2，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-86144
+    purls: ["pkg:deb/debian/libxml2"]
+    statement: 运行时不可达（libxml2，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # tesseract（libtesseract5、tesseract-ocr）：均为加载恶意 .traineddata 模型触发；平台只加载镜像内自带、root 所有只读的语言包，上传资料（只收 PNG/JPEG 与 PDF 转出的 PNG）不能替换模型；OCR 另经 #1390 子进程隔离
+  - id: CVE-2026-73066
+    purls: ["pkg:deb/debian/libtesseract5", "pkg:deb/debian/tesseract-ocr"]
+    statement: 运行时不可达（tesseract，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-88047
+    purls: ["pkg:deb/debian/libtesseract5", "pkg:deb/debian/tesseract-ocr"]
+    statement: 运行时不可达（tesseract，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-88048
+    purls: ["pkg:deb/debian/libtesseract5", "pkg:deb/debian/tesseract-ocr"]
+    statement: 运行时不可达（tesseract，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-88051
+    purls: ["pkg:deb/debian/libtesseract5", "pkg:deb/debian/tesseract-ocr"]
+    statement: 运行时不可达（tesseract，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-88052
+    purls: ["pkg:deb/debian/libtesseract5", "pkg:deb/debian/tesseract-ocr"]
+    statement: 运行时不可达（tesseract，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-88053
+    purls: ["pkg:deb/debian/libtesseract5", "pkg:deb/debian/tesseract-ocr"]
+    statement: 运行时不可达（tesseract，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # util-linux（bsdutils、libblkid1、liblastlog2-2、libmount1、libsmartcols1、libuuid1、login、mount、util-linux）：均在 mount 外部助手、受限绑定挂载、nsenter 里，需本地用户调用 SUID mount 或 nsenter；容器以非 root 用户运行，应用不调用这些命令，无交互登录
+  - id: CVE-2026-76642
+    purls: ["pkg:deb/debian/bsdutils", "pkg:deb/debian/libblkid1", "pkg:deb/debian/liblastlog2-2", "pkg:deb/debian/libmount1", "pkg:deb/debian/libsmartcols1", "pkg:deb/debian/libuuid1", "pkg:deb/debian/login", "pkg:deb/debian/mount", "pkg:deb/debian/util-linux"]
+    statement: 运行时不可达（util-linux，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-78408
+    purls: ["pkg:deb/debian/bsdutils", "pkg:deb/debian/libblkid1", "pkg:deb/debian/liblastlog2-2", "pkg:deb/debian/libmount1", "pkg:deb/debian/libsmartcols1", "pkg:deb/debian/libuuid1", "pkg:deb/debian/login", "pkg:deb/debian/mount", "pkg:deb/debian/util-linux"]
+    statement: 运行时不可达（util-linux，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-78409
+    purls: ["pkg:deb/debian/bsdutils", "pkg:deb/debian/libblkid1", "pkg:deb/debian/liblastlog2-2", "pkg:deb/debian/libmount1", "pkg:deb/debian/libsmartcols1", "pkg:deb/debian/libuuid1", "pkg:deb/debian/login", "pkg:deb/debian/mount", "pkg:deb/debian/util-linux"]
+    statement: 运行时不可达（util-linux，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-78410
+    purls: ["pkg:deb/debian/bsdutils", "pkg:deb/debian/libblkid1", "pkg:deb/debian/liblastlog2-2", "pkg:deb/debian/libmount1", "pkg:deb/debian/libsmartcols1", "pkg:deb/debian/libuuid1", "pkg:deb/debian/login", "pkg:deb/debian/mount", "pkg:deb/debian/util-linux"]
+    statement: 运行时不可达（util-linux，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # gnupg（dirmngr、gnupg、gnupg-l10n、gpg、gpg-agent、gpgconf、gpgsm）：漏洞在 tpm2daemon；gnupg 由 poppler 的 gpgme 依赖带入，pdftoppm 不验签，容器内不启动 gpg-agent/tpm2daemon，应用不调用 gpg
+  - id: CVE-2026-24882
+    purls: ["pkg:deb/debian/dirmngr", "pkg:deb/debian/gnupg", "pkg:deb/debian/gnupg-l10n", "pkg:deb/debian/gpg", "pkg:deb/debian/gpg-agent", "pkg:deb/debian/gpgconf", "pkg:deb/debian/gpgsm"]
+    statement: 运行时不可达（gnupg，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # curl（libcurl4t64、libcurl3t64-gnutls）：分别在 curl 命令行 SFTP/SCP 与 Negotiate 认证连接复用；libcurl 由 tesseract、poppler 带入，平台只传本地临时文件路径，不让它们访问网址，不用 Negotiate
+  - id: CVE-2026-12064
+    purls: ["pkg:deb/debian/libcurl4t64", "pkg:deb/debian/libcurl3t64-gnutls"]
+    statement: 运行时不可达（curl，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-8458
+    purls: ["pkg:deb/debian/libcurl4t64", "pkg:deb/debian/libcurl3t64-gnutls"]
+    statement: 运行时不可达（curl，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # sqlite（libsqlite3-0）：在 FTS5 与 session 扩展；生产与测试机用 PostgreSQL，SQLite 只在开发单测，平台不打开外来数据库文件、不用 FTS5/changeset
+  - id: CVE-2026-119373
+    purls: ["pkg:deb/debian/libsqlite3-0"]
+    statement: 运行时不可达（sqlite，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-119374
+    purls: ["pkg:deb/debian/libsqlite3-0"]
+    statement: 运行时不可达（sqlite，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-119379
+    purls: ["pkg:deb/debian/libsqlite3-0"]
+    statement: 运行时不可达（sqlite，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # systemd（libsystemd0、libudev1）：在 systemd-homed；容器内不运行 systemd，只有链接库
+  - id: CVE-2026-16742
+    purls: ["pkg:deb/debian/libsystemd0", "pkg:deb/debian/libudev1"]
+    statement: 运行时不可达（systemd，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # acl（libacl1）：需本地攻击者替换路径并由特权进程调用 acl_* 函数；应用不调用 ACL 接口，容器非 root
+  - id: CVE-2026-54369
+    purls: ["pkg:deb/debian/libacl1"]
+    statement: 运行时不可达（acl，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # ncurses（libncursesw6、libtinfo6、ncurses-base、ncurses-bin）：在 infocmp 命令行工具；应用不调用
+  - id: CVE-2025-69720
+    purls: ["pkg:deb/debian/libncursesw6", "pkg:deb/debian/libtinfo6", "pkg:deb/debian/ncurses-base", "pkg:deb/debian/ncurses-bin"]
+    statement: 运行时不可达（ncurses，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # libtiff（libtiff6）：在 tiffcrop 命令行工具；应用不调用，上传图片只收 PNG/JPEG（按文件头核对）
+  - id: CVE-2026-52490
+    purls: ["pkg:deb/debian/libtiff6"]
+    statement: 运行时不可达（libtiff，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # x11（libx11-6、libx11-data、libxrender1）：需连接恶意 X 服务器；由 poppler-utils 的 cairo 带入，容器内无 X 连接
+  - id: CVE-2026-88806
+    purls: ["pkg:deb/debian/libx11-6", "pkg:deb/debian/libx11-data"]
+    statement: 运行时不可达（x11，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  - id: CVE-2026-88807
+    purls: ["pkg:deb/debian/libxrender1"]
+    statement: 运行时不可达（x11，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
+  # perl（perl-base）：在 Archive::Tar；Debian 基础包，应用不调用 perl
+  - id: CVE-2026-9538
+    purls: ["pkg:deb/debian/perl-base"]
+    statement: 运行时不可达（perl，#1388 逐包判断，见 docs/安全扫描.md）
+    expired_at: 2027-03-13
