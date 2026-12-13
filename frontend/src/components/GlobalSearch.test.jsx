@@ -75,7 +75,7 @@ test("issue 1406 搜索框按 57-v3：占位文案与 Ctrl K 提示，Ctrl K 聚
 const wait = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const key = (k) => act(async () => { document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); });
 
-test("#1432 搜索命中交付件、证据、知识条目，各自一跳到页", async () => {
+test("工作项 1432 搜索命中交付件、证据、知识条目，各自一跳到页", async () => {
   const c = await render("/my-tasks");
   await type(c, "告警");
   await wait(300);
@@ -86,7 +86,7 @@ test("#1432 搜索命中交付件、证据、知识条目，各自一跳到页",
   for (const k of ["交付件", "证据", "条目"]) expect(c.textContent).toContain(k);
 });
 
-test("#1432 “问顾问”把问题文字带进顾问对话", async () => {
+test("工作项 1432 “问顾问”把问题文字带进顾问对话", async () => {
   const c = await render("/kb/panorama");
   await type(c, "告警分级");
   const a = [...c.querySelectorAll('[aria-label="搜索结果"] a')].find((x) => x.textContent.includes("在顾问对话里问"));
@@ -95,7 +95,7 @@ test("#1432 “问顾问”把问题文字带进顾问对话", async () => {
   expect(loc.state).toEqual({ openAdvisor: true, ask: "告警分级" });
 });
 
-test("#1432 命令面板：Ctrl K 不输入即列动作与页面，↑↓ 选、Enter 去，Esc 收起", async () => {
+test("工作项 1432 命令面板：Ctrl K 不输入即列动作与页面，↑↓ 选、Enter 去，Esc 收起", async () => {
   const c = await render("/my-tasks");
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true })));
   const panel = c.querySelector('[aria-label="命令面板"]');

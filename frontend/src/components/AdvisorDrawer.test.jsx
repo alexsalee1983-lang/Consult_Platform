@@ -147,7 +147,7 @@ test("A63：严格档落地卡不显示原文，填去标识摘要后才能确�
   expect(el.textContent).toContain("✓ 已落地");
 });
 
-test("#1432：搜索或页面“问顾问”把问题文字带进输入框，不自动发送", async () => {
+test("工作项 1432：搜索或页面“问顾问”把问题文字带进输入框，不自动发送", async () => {
   const asked = [];
   stub.kbAsk = async (q) => { asked.push(q); return { answer: "答", references: [] }; };
   el = document.body.appendChild(document.createElement("div"));

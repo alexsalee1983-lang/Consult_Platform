@@ -92,7 +92,7 @@ test("下钻：点域进控制项，点控制项见检查点与条目标题（�
   expect(el.textContent).not.toContain("虚拟正文");
 });
 
-test("#1432 N-06：域、控制项、条目都是真链接；条目一跳进详情，可问顾问", async () => {
+test("工作项 1432 N-06：域、控制项、条目都是真链接；条目一跳进详情，可问顾问", async () => {
   await render();
   const dom = [...el.querySelectorAll("table[aria-label='知识全景矩阵'] tbody a")].find((a) => a.textContent === "安全监测与运营");
   expect(dom.getAttribute("href")).toBe("/kb/panorama?domain=MON");
@@ -115,7 +115,7 @@ test("#1432 N-06：域、控制项、条目都是真链接；条目一跳进详�
   expect(got).toEqual(["KB-000001 虚拟告警分级锚定："]);
 });
 
-test("#1432 从全局搜索直达条目详情（?item=）", async () => {
+test("工作项 1432 从全局搜索直达条目详情（?item=）", async () => {
   await render("/kb/panorama?item=KB-000001");
   expect(el.querySelector("[aria-label='条目详情']").textContent).toContain("KB-000001");
 });
