@@ -75,7 +75,7 @@ button { font: inherit; cursor: pointer; }
 .logo-name { font-size: var(--fs-4); }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-1); color: var(--tx2); text-decoration: none; font-size: var(--fs-4); }
-.nav a.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--amber); }
+.nav a.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--tx); }   /* A180：选中态亮白，琥珀只表示“要你动手” */
 .nav .n { margin-left: auto; font-family: "JetBrains Mono", monospace; font-size: var(--fs-6); color: var(--amber); }
 
 .content, .proj-in { display: flex; flex-direction: column; gap: 14px; min-width: 0; }   /* A163：项目页内层用 .proj-in，不再套第二层 .content */
@@ -164,7 +164,7 @@ button { font: inherit; cursor: pointer; }
 .conv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 300px); overflow-y: auto; }
 .conv-list button { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--tx2); }
 .conv-list button:hover { background: var(--s2); }
-.conv-list button.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--amber); }
+.conv-list button.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--tx); }
 .conv-list .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-5); line-height: 1.4; }
 @media (max-width: 1100px) { .chat-layout { grid-template-columns: minmax(0, 1fr); } .chat-side { position: static; } }
 
@@ -236,11 +236,11 @@ textarea.inp { height: auto; padding: 8px 10px; line-height: 1.6; resize: vertic
 .pick { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 260px); overflow-y: auto; }
 .pick button { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 3px; padding: 8px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--tx2); }
 .pick button:hover { background: var(--s2); }
-.pick button.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--amber); }
+.pick button.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--tx); }
 .pick .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-5); min-width: 0; }
 .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--ln); }
 .tabs button { border: 0; background: transparent; color: var(--tx3); padding: 6px 8px; font-size: var(--fs-5); border-bottom: 2px solid transparent; }
-.tabs button.on { color: var(--tx); border-bottom-color: var(--amber); }
+.tabs button.on { color: var(--tx); border-bottom-color: var(--tx); }
 .preview { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; padding: 10px 12px; border: 1px solid var(--ln); border-radius: var(--r-1); background: var(--s2); color: var(--tx2); line-height: 1.7; }
 .note-vio { padding: 9px 12px; border-radius: var(--r-1); background: var(--vio-d); border-left: 2px solid var(--vio); font-size: var(--fs-5); color: var(--tx2); }
 .strict-tx { color: var(--vio); }
@@ -272,7 +272,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .toc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .toc button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 7px 8px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--tx2); font-size: var(--fs-4); }
 .toc button:hover { background: var(--s2); }
-.toc button.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--amber); font-weight: 600; }
+.toc button.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--tx); font-weight: 600; }
 .toc .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .srcbar { display: flex; gap: 2px; height: 5px; border-radius: var(--r-1); overflow: hidden; background: var(--s3); }
 .doc-pnl { overflow: hidden; }
@@ -525,7 +525,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
   .paper { position: absolute; left: 0; top: 0; width: 100%; border-radius: 0; box-shadow: none; aspect-ratio: auto; overflow: visible; }
 }
 /* 六期 A163 CX16：切换按钮的选中态（不占用琥珀主按钮） */
-.btn.on, .btn[aria-pressed="true"] { background: var(--s3); border-color: var(--cyan); color: var(--tx); }
+.btn.on, .btn[aria-pressed="true"] { background: var(--s3); border-color: var(--tx); color: var(--tx); }
 /* 六期 A163 CX34：固定宽度类，窄屏下撑满一行 */
 .w-fill { flex: 1; min-width: 160px; }
 .w-s { width: 140px; }
@@ -683,3 +683,32 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .heat.h3 { background: color-mix(in srgb, var(--cyan) 34%, transparent); } .heat.h4 { background: color-mix(in srgb, var(--cyan) 46%, transparent); }
 .heat.over { border-color: var(--crim); }
 .cover { min-height: 200px; display: flex; flex-direction: column; justify-content: center; text-align: center; gap: 6px; padding: 24px; }
+
+/* 六期 A180（55-v3 首页 C 页签）：我的任务升级为首页——问候、三层计数、本周完成环、可以等收起、右侧窄栏（下次会议、待我确认） */
+.greet { display: grid; grid-template-columns: 1fr auto; gap: 14px 28px; align-items: center; animation: lg-rise .5s cubic-bezier(.2,.7,.2,1) both; }
+.greet .h1 { font-size: var(--fs-1); }
+.greet .greet-d { font-weight: var(--fw-r); margin-left: 12px; }
+.tiers { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+.tierbox { min-width: 96px; padding: 10px 14px; border-radius: var(--r-2); border: 1px solid var(--ln); background: var(--s1); }
+.tierbox .n { font-family: var(--lat); font-size: var(--fs-1); font-weight: var(--fw-m); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tierbox .n.fs3 { font-size: var(--fs-3); }
+.tierbox .n.crim { color: var(--crim); } .tierbox .n.dim { color: var(--tx2); }
+.tierbox .k { font-size: var(--fs-6); color: var(--tx3); display: flex; align-items: center; gap: 6px; }
+.tierbox .wk-arc { transition: stroke-dasharray .8s cubic-bezier(.2,.7,.2,1); }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--tx3); flex: none; }
+.dot.r { background: var(--crim); } .dot.a { background: var(--amber); } .dot.g { background: var(--ok); } .dot.n { background: var(--tx3); }
+.later { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed var(--ln2); border-radius: var(--r-2); font-size: var(--fs-6); color: var(--tx3); }
+.later .btn { margin-left: auto; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
+@media (max-width: 960px) { .home-grid { grid-template-columns: 1fr; } }
+.mtg { display: grid; grid-template-columns: 46px 1fr; gap: 10px; align-items: center; }
+.mtg-d { text-align: center; border: 1px solid var(--ln2); border-radius: var(--r-1); padding: 3px 0; line-height: 1.15; }
+.mtg-d b { display: block; font-size: var(--fs-3); }
+.mtg-d span { font-size: var(--fs-6); color: var(--tx3); }
+.mtg-d.today { border-color: var(--cyan); } .mtg-d.today span { color: var(--cyan); }
+.breath { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); margin-right: 7px; vertical-align: 1px; animation: breath 2.4s ease-in-out infinite; }
+@keyframes breath { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cyan) 55%, transparent); opacity: 1; } 50% { box-shadow: 0 0 0 6px transparent; opacity: .55; } }
+.cf-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; color: var(--tx); text-decoration: none; padding: 4px 0; }
+.cf-row:hover .sub { color: var(--tx2); }
+.lst > li[data-task] { transition: background .2s, border-color .2s; }
+@media (prefers-reduced-motion: reduce) { .greet, .breath, .tierbox .wk-arc, .lst > li[data-task] { animation: none !important; transition: none !important; } }
