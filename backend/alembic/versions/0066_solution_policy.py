@@ -39,5 +39,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute(f"DELETE FROM agent_tool_grants WHERE agent_code = '{CODE}'")
-    op.execute(f"DELETE FROM agents WHERE code = '{CODE}'")
+    op.execute(sa.text("DELETE FROM agent_tool_grants WHERE agent_code = :c").bindparams(c=CODE))
+    op.execute(sa.text("DELETE FROM agents WHERE code = :c").bindparams(c=CODE))

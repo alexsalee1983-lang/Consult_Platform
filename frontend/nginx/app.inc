@@ -23,6 +23,7 @@ set $backend_upstream http://backend:8000;
 location = /api/auth/login {
     limit_req zone=login_per_ip burst=__LOGIN_RATE_BURST__ nodelay;
     proxy_pass $backend_upstream;
+    proxy_hide_header X-Content-Type-Options;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -30,6 +31,7 @@ location = /api/auth/login {
 
 location /api/ {
     proxy_pass $backend_upstream;
+    proxy_hide_header X-Content-Type-Options;   # 后端直连也加（#1388），这里用 nginx 统一加的那份，不重复
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
