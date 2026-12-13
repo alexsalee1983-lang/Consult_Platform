@@ -2,8 +2,11 @@
 2000 条待审版本 + 1000 条控制项挂载低置信判断 + 专家档案 + 几千条检索审计 + 在办项目章节引用，多角色用户（知识专家 + 知识管理员 + 咨询业务负责人）
 取 summary，SQL 次数不随条目数线性增长、耗时有上限；读路径不写库（派单由写入时 / worker 做）。"""
 import json
+import os
 import secrets
 import time
+import traceback
+from collections import Counter
 from datetime import timedelta
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -118,6 +121,17 @@ def big() -> Iterator[User]:
         db.commit()
 
 
+def _top_sql(stmts: list[str], n: int = 6) -> list[tuple[str, int]]:
+    """超预算时在失败信息里列出重复最多的语句，CI 上直接看出是哪条 N+1（前面用例留下的数据本机不易复现）。"""
+    return Counter(" ".join(s.split())[:140] for s in stmts).most_common(n)
+
+
+def _app_caller() -> str:
+    """建 ORM 实例的平台代码调用点（最内两层 app 帧）。"""
+    frames = [f for f in traceback.extract_stack() if f"{os.sep}app{os.sep}" in f.filename and "site-packages" not in f.filename]
+    return " <- ".join(f"{f.filename.rsplit(os.sep + 'app' + os.sep, 1)[-1]}:{f.lineno}" for f in frames[-2:][::-1])
+
+
 @contextmanager
 def _count_sql(db) -> Iterator[list[str]]:
     stmts: list[str] = []
@@ -146,7 +160,7 @@ def test_summary_fast_and_sql_bounded_with_2000_pending(big):
     print(f"\n#902 summary: {took:.2f}s, {len(stmts)} SQL, {len(writes)} writes, {out['pending']} cards")
     assert out["pending"] > 0
     assert not writes, "读路径不写库"
-    assert len(stmts) <= MAX_SQL, f"SQL {len(stmts)} 次"
+    assert len(stmts) <= MAX_SQL, f"SQL {len(stmts)} 次，重复最多的：{_top_sql(stmts)}"
     assert took < MAX_SECONDS, f"summary {took:.2f}s"
 
 
@@ -210,7 +224,7 @@ def test_summary_and_group_build_no_orm_rows_per_version(big):
     loaded: list[object] = []
 
     def hook(target, context) -> None:
-        loaded.append(target)
+        loaded.append(f"{type(target).__name__}@{_app_caller()}")
 
     with SessionLocal() as db:
         user = db.merge(big)
@@ -223,7 +237,7 @@ def test_summary_and_group_build_no_orm_rows_per_version(big):
             finally:
                 for m in (KbVersion, KbItem, KbReview):
                     event.remove(m, "load", hook)
-            assert not loaded, f"建了 {len(loaded)} 个 ORM 实例"
+            assert not loaded, f"建了 {len(loaded)} 个 ORM 实例：{Counter(loaded).most_common(5)}"
 
 
 def test_summary_sql_not_growing_with_experts(big):
