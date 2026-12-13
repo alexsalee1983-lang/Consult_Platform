@@ -74,3 +74,24 @@ def test_engine_child_has_resource_limits():
     assert out[2] != "unlimited"
     assert "OMP_THREAD_LIMIT=1" in out
     assert not any(line.startswith("DATABASE_URL=") for line in out)
+
+
+def _jpeg_header(w: int, h: int) -> bytes:
+    app0 = b"\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00" + b"\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+    sof0 = b"\xff\xc0" + struct.pack(">HBHH", 11, 8, h, w) + b"\x01\x01\x11\x00"
+    return b"\xff\xd8" + app0 + sof0 + b"\x00" * 16
+
+
+def test_jpeg_pixel_bomb_rejected_before_engine(no_engine):
+    with pytest.raises(ocr.OcrError, match="尺寸超限"):
+        ocr.image_bytes(_jpeg_header(20000, 20000), ".jpg")
+    assert no_engine == []
+
+
+def test_jpeg_normal_size_passes_check():
+    assert ocr._image_size(_jpeg_header(800, 600)) == (800, 600)
+    assert ocr.check_image(_jpeg_header(800, 600)) == ".jpg"
+
+
+def test_jpeg_without_sof_size_unknown():
+    assert ocr._image_size(b"\xff\xd8" + b"\x00" * 20) is None
