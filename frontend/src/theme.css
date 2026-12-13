@@ -698,7 +698,19 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--tx3); flex: none; }
 .dot.r { background: var(--crim); } .dot.a { background: var(--amber); } .dot.g { background: var(--ok); } .dot.n { background: var(--tx3); }
 .later { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed var(--ln2); border-radius: var(--r-2); font-size: var(--fs-6); color: var(--tx3); }
-.later .btn { margin-left: auto; }
+.later .btn, .later .u-btn { margin-left: auto; }
+/* 首页“待办”单面板（57-v3 C 页）：表头 + 分段筛选，急缓分层用细标题，不再一层一个面板 */
+.greet-sum { margin-top: var(--sp-1); }
+.todo > .hd { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--ln); }
+.todo > .hd h2 { margin: 0; font-size: var(--fs-4); font-weight: var(--fw-b); }
+.todo > .hd .more { margin-left: auto; font-size: var(--fs-6); color: var(--tx3); }
+.todo > .bd { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.todo .tier { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-4) 0 var(--sp-1); font-size: var(--fs-6); font-weight: var(--fw-m); color: var(--tx3); letter-spacing: .06em; }
+.todo .tier-sec:first-child .tier { margin-top: 0; }
+.todo .tier .cnt { color: var(--tx2); }
+.todo .tier .min { margin-left: auto; font-weight: var(--fw-r); letter-spacing: 0; }
+.u-seg > button svg { width: 13px; height: 13px; }
+.u-seg > button em { font-style: normal; color: var(--tx3); }
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
 @media (max-width: 960px) { .home-grid { grid-template-columns: 1fr; } }
 .mtg { display: grid; grid-template-columns: 46px 1fr; gap: 10px; align-items: center; }
