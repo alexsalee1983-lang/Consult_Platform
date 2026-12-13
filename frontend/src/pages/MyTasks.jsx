@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
@@ -7,8 +7,9 @@ import { EmptyState, PageHeader } from "../components/kit.jsx";
 import AskNowDrawer from "../components/AskNowDrawer.jsx";
 import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
+import { ADVISOR_OPEN } from "../cockpitDrawer.js";
 import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, filterTasks, findFocus, fromTasks, GROUPS, layerSections, startTask, taskKey,
-  toggleFilter } from "../tasks/view.js";
+  toggleFilter, confirmByProject, dayLabel, greeting, isoDay, layerCount, loadTally, nextMeetings, saveTally, weekKey, weekTally } from "../tasks/view.js";
 
 // 我的任务（三期 B17②；四期试用反馈 11-25 并入原工作台）：平台唯一的待办入口。
 // 各类待办合一，按影响 × 不确定度排好；超出每日额度的折叠；拿不准的字段标黄；可退回由 Agent 重写；
@@ -21,6 +22,8 @@ import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, fi
 // 卡片按库里实况生成，处理完回到本页即重算收卡。
 // 六期 F2（走查 14 条）：“去处理”深链直达那一项，办完自动回到这里（components/TaskBack.jsx）；?project= 只看该项目
 // （驾驶舱“本项目待办 · 逾期”跳来）；?focus=类别:引用号 定位并高亮那张卡，不在本人清单里的提示在谁那里。
+// 六期 A180（55-v3 首页 C 页签，负责人 12-13）：仍是唯一待办入口兼默认首页——一行问候；今天 / 本周 / 可以等计数滚动 + 本周完成环；
+// 三个快捷入口（新建项目只给有立项权限的）；今天 / 本周分组、可以等收起，筛选平滑重排；右侧窄栏只放下次会议与按项目的待我确认。首页不放图表。
 
 function Fields({ fields }) {
   if (!fields?.length) return null;
@@ -395,32 +398,132 @@ function GroupQueue() {
   );
 }
 
-// 六期 A174（拍板 10，54-v4 我的任务右栏）：本周客户会——本人所在项目主计划里落在本周的会议节点，点项进对应会议节点。
+// 六期 A174（拍板 10）→ A180（55-v3）：下次会议——本人所在项目主计划里本周今天及以后的会议节点，今天的有呼吸点；点项进对应会议节点。
 // 只列会名与项目代号，不显示节点编号与交付件编号；接口失败不挡任务列表。
 const WEEKDAY = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-const md = (iso) => iso.slice(5);
-function WeekMeetings() {
+function NextMeetings({ today }) {
   const [w, setW] = useState(null);
   useEffect(() => { api.myMeetings().then(setW).catch(() => setW(null)); }, []);
   if (!w) return null;
+  const items = nextMeetings(w.items, today);
   return (
-    <aside className="pnl pad col g4" aria-label="本周客户会">
-      <h2 className="h2">本周客户会 <span className="sub mono">{md(w.from)}～{md(w.to)}</span></h2>
-      {w.items.length ? (
+    <aside className="pnl pad col g4" aria-label="下次会议">
+      <div className="sb"><h2 className="h2">下次会议</h2><span className="sub">我参与的项目</span></div>
+      {items.length ? (
         <ul className="lst">
-          {w.items.map((m) => (
-            <li key={`${m.project_code}-${m.stage}-${m.date}`}>
-              <div className="sub mono">{md(m.date)} {WEEKDAY[new Date(`${m.date}T00:00:00`).getDay()]}</div>
-              <Link to={m.link}><b>{m.project_code} {m.name}</b></Link>
-              {(m.strict || m.slip_days > 0) && (
-                <div className="sub">{[m.strict && "严格档", m.slip_days > 0 && `顺延 ${m.slip_days} 天`].filter(Boolean).join(" · ")}</div>
-              )}
+          {items.map((m) => (
+            <li key={`${m.project_code}-${m.stage}-${m.date}`} className="mtg">
+              <span className={`mtg-d${m.soon ? " today" : ""}`}>
+                <b className="mono">{m.date.slice(8)}</b><span>{m.soon ? "今天" : WEEKDAY[new Date(`${m.date}T00:00:00`).getDay()]}</span>
+              </span>
+              <span className="mw0">
+                <Link to={m.link}>{m.soon && <i className="breath" title="会议临近" />}<b>{m.project_code} {m.name}</b></Link>
+                <div className="sub mono">{m.date.slice(5)}{[m.strict && " · 严格档", m.slip_days > 0 && ` · 顺延 ${m.slip_days} 天`].filter(Boolean).join("")}</div>
+              </span>
             </li>
           ))}
         </ul>
       ) : <span className="sub">本周没有客户会。</span>}
     </aside>
   );
+}
+
+// A180：按项目的待我确认（签署与确认类），点项进项目
+function ConfirmRail({ tasks }) {
+  const rows = confirmByProject(tasks);
+  if (!rows.length) return null;
+  return (
+    <aside className="pnl pad col g4" aria-label="待我确认">
+      <div className="sb"><h2 className="h2">待我确认</h2><span className="sub">按项目</span></div>
+      <ul className="lst">
+        {rows.map((r) => (
+          <li key={r.code}>
+            <Link className="cf-row" to={`/project/${encodeURIComponent(r.code)}`}>
+              <span className="mono">{r.code}</span><span className="sub mw0 ell">{r.titles.join("、")}</span><b className="mono">{r.n}</b>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+// A180：计数滚动（约 0.7 秒缓出；减少动效或不支持时直接显示终值）
+const calm = () => typeof window === "undefined" || !window.matchMedia || !window.requestAnimationFrame
+  || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function CountUp({ to }) {
+  const [n, setN] = useState(() => (calm() ? to : 0));
+  useEffect(() => {
+    if (calm()) { setN(to); return undefined; }
+    let raf = 0;
+    const t0 = performance.now();
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / 700);
+      setN(Math.round((1 - (1 - k) ** 3) * to));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return <>{n}</>;
+}
+
+// A180：首页顶部——问候、三层计数、本周完成环
+const TIERS = [["today", "今天必须", "r"], ["week", "本周", "a"], ["wait", "可以等", "n"]];
+function Greet({ user, tasks, now }) {
+  const counts = layerCount(tasks);
+  const [tally, setTally] = useState(null);
+  useEffect(() => {
+    const t = weekTally(loadTally(), tasks, weekKey(now));
+    saveTally(t);
+    setTally(t);
+  }, [tasks, now]);
+  const pct = tally?.total ? (tally.done / tally.total) * 100 : 0;
+  return (
+    <div className="greet">
+      <h1 className="h1">{greeting(now.getHours())}，{user?.displayName || user?.username || "你好"}<span className="sub greet-d">{dayLabel(now)}</span></h1>
+      <div className="tiers" aria-label="待办计数">
+        {TIERS.map(([k, label, dot]) => (
+          <div key={k} className="tierbox" data-tier={k}>
+            <div className={`n${k === "today" && counts.today ? " crim" : k === "wait" ? " dim" : ""}`}><CountUp to={counts[k]} /></div>
+            <div className="k"><i className={`dot ${dot}`} />{label}</div>
+          </div>
+        ))}
+        <div className="tierbox row g10" aria-label="本周完成">
+          <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+            <circle cx="22" cy="22" r="19.5" fill="none" stroke="var(--s3)" strokeWidth="5" />
+            <circle className="wk-arc" cx="22" cy="22" r="19.5" fill="none" stroke="var(--ok)" strokeWidth="5" strokeLinecap="round"
+              pathLength="100" strokeDasharray={`${pct} 100`} transform="rotate(-90 22 22)" />
+          </svg>
+          <div><div className="n fs3"><CountUp to={tally?.done || 0} />/{tally?.total || 0}</div>
+            <div className="k"><i className="dot g" />本周已完成</div></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// A180：筛选平滑重排（FLIP，原生 Web Animations；减少动效或不支持时不动）
+function useFlip(box, deps) {
+  const first = useRef(null);
+  const snap = () => {
+    if (calm() || !box.current) return;
+    first.current = new Map([...box.current.querySelectorAll("[data-task]")].map((x) => [x.dataset.task, x.getBoundingClientRect().top]));
+  };
+  useLayoutEffect(() => {
+    const m = first.current;
+    first.current = null;
+    if (!m || !box.current) return;
+    for (const x of box.current.querySelectorAll("[data-task]")) {
+      if (!x.animate) continue;
+      const top = x.getBoundingClientRect().top;
+      if (m.has(x.dataset.task)) {
+        const dy = m.get(x.dataset.task) - top;
+        if (dy) x.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.7,.2,1)" });
+      } else x.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 280, delay: 60, easing: "ease-out", fill: "backwards" });
+    }
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  return snap;
 }
 
 export default function MyTasks() {
@@ -431,6 +534,10 @@ export default function MyTasks() {
   const [domain, setDomain] = useState("");
   const [group, setGroup] = useState("");
   const [scope, setScope] = useState("mine");
+  const [showWait, setShowWait] = useState(false);
+  const [now] = useState(() => new Date());
+  const box = useRef(null);
+  const flip = useFlip(box, [domain, group, showWait]);
   const [params, setParams] = useSearchParams();
   const notice = useLocation().state?.notice;      // 六期 A156：单卡页办完回来提示“已收 1 张”
   const project = params.get("project") || "";
@@ -480,7 +587,10 @@ export default function MyTasks() {
   const domainCount = countBy(all, "domain");
   const groupCount = countBy(inDomain, "group");
   const roles = (user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、");
-  const side = d.member_projects > 0;     // A174：项目成员右栏放本周客户会
+  const side = d.member_projects > 0;     // A174：项目成员右栏放下次会议
+  const confirms = confirmByProject(inDomain).length > 0;
+  const rail = side || d.week || confirms;
+  const canCreate = hasRole(user, "project_lead");   // 立项需要“咨询业务负责人”角色（与我的项目页同口径）
   const trade = tradeId ? d.tasks.find((t) => t.kind === "capacity_trade" && t.ref_id === tradeId) : null;
   const list = (rows) => (
     <ul className="lst">{rows.map((t) => <TaskRow key={taskKey(t)} t={t} kindName={name(t.kind)} onReturned={load} hl={t === hit}
@@ -489,7 +599,13 @@ export default function MyTasks() {
   );
   return (
     <div className="col g12">
-      <PageHeader cap={`任务 · ${roles || "本人"}`} title="我的任务" desc="先按急缓分层，层内越急、越省事的越靠前" />
+      <div className="cap">我的任务 · {roles || "本人"}</div>
+      <Greet user={user} tasks={pool} now={now} />
+      <div className="row g10 wrap" aria-label="快捷入口">
+        {canCreate && <Link className="btn" to="/projects?new=1">＋ 新建项目</Link>}
+        <button type="button" className="btn" onClick={() => window.dispatchEvent(new Event(ADVISOR_OPEN))}>问顾问助手</button>
+        <Link className="btn" to="/kb/intake">投料</Link>
+      </div>
       {notice && <div className="pnl pad sub" role="status">{notice}</div>}
       {hasRole(user, "knowledge_expert") && (
         <div className="row g6">
@@ -505,8 +621,8 @@ export default function MyTasks() {
           ))}
         </div>
       )}
-      {scope === "group" ? <GroupQueue /> : <div style={d.week || side ? { display: "grid", gridTemplateColumns: "1fr 240px", gap: 12, alignItems: "start" } : undefined}>
-      <div className="col g12">
+      {scope === "group" ? <GroupQueue /> : <div className={rail ? "home-grid" : undefined}>
+      <div className="col g12" ref={box}>
       <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
         <span>待处理 <b className="mono">{d.pending}</b> 项</span>
         <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
@@ -528,7 +644,7 @@ export default function MyTasks() {
         <div className="row g6" role="group" aria-label="项目 / 知识">
           {DOMAINS.map(([k, label]) => (
             <button key={k || "all"} type="button" className={`btn sm${domain === k ? " on" : ""}`} aria-pressed={domain === k}
-              onClick={() => { setDomain(k); setGroup(""); }}>
+              onClick={() => { flip(); setDomain(k); setGroup(""); }}>
               {label} <span className="mono">{k ? domainCount[k] || 0 : all.length}</span>
             </button>
           ))}
@@ -536,7 +652,7 @@ export default function MyTasks() {
         <div className="row g6 wrap" role="group" aria-label="按类型筛选">
           {GROUPS.map(([k, label]) => (
             <button key={k} type="button" className={`btn sm${group === k ? " on" : ""}`} aria-pressed={group === k}
-              onClick={() => setGroup((g) => toggleFilter(g, k))}>
+              onClick={() => { flip(); setGroup((g) => toggleFilter(g, k)); }}>
               {label} <span className="mono">{groupCount[k] || 0}</span>
             </button>
           ))}
@@ -554,7 +670,10 @@ export default function MyTasks() {
         <section key={L.key} className="pnl pad" data-layer={L.key} aria-label={L.name}>
           <div className="sb"><h2 className="h2" style={{ color: L.color }}>{L.name} <span className="sub mono">{L.count}</span></h2>
             {L.count > 0 && <span className="sub">约 {L.minutes} 分钟</span>}</div>
-          {L.groups.length ? L.groups.map((g) => (
+          {L.key === "wait" && L.count > 0 && !showWait ? (
+            <div className="later"><i className="dot n" />可以等 {L.count} 件已收起，每日汇总提醒
+              <button type="button" className="btn sm" onClick={() => { flip(); setShowWait(true); }}>展开</button></div>
+          ) : L.groups.length ? L.groups.map((g) => (
             <div key={g.key} className="mt8">
               <h3 className="cap">{g.name} <span className="mono">{g.rows.length}</span></h3>
               {list(g.rows)}
@@ -572,8 +691,9 @@ export default function MyTasks() {
         </div>
       )}
       </div>
-      {(d.week || side) && <div className="col g12">
-        {side && <WeekMeetings />}
+      {rail && <div className="col g12">
+        {side && <NextMeetings today={isoDay(now)} />}
+        <ConfirmRail tasks={inDomain} />
         {d.week && <WeekHours week={d.week} />}
       </div>}
       </div>}

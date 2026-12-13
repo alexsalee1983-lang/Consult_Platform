@@ -1,4 +1,4 @@
-// 六期 A174（拍板 10，54-v4 我的任务右栏）：本周客户会——跨项目列本人所在项目本周的会，点项进对应会议节点；
+// 六期 A174（拍板 10，54-v4 我的任务右栏）→ A180（55-v3）改名“下次会议”：本周客户会——跨项目列本人所在项目本周的会，点项进对应会议节点；
 // v4 自检：本周会议数与项目会议节点一致（条数 = 接口 items 条数）；顾问界面不显示节点编号与 D1～D8
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -45,14 +45,14 @@ test("本周客户会：条数与接口会议节点一致，标日期、周几�
   stub.myTasks = () => Promise.resolve(MINE);
   stub.myMeetings = () => Promise.resolve(WEEK);
   const c = await render();
-  const w = c.querySelector('[aria-label="本周客户会"]');
-  expect(w.textContent).toContain("01-11～01-17");
+  const w = c.querySelector('[aria-label="下次会议"]');
+  expect(w.textContent).toContain("我参与的项目");
   const rows = w.querySelectorAll("li");
   expect(rows.length).toBe(WEEK.items.length);
-  expect(rows[0].textContent).toContain("01-11 周一");
+  expect(rows[0].textContent).toMatch(/11周一.*01-11/);
   expect(rows[0].textContent).toContain("GRID-B 启动会");
   expect(rows[0].textContent).toContain("严格档");
-  expect(rows[1].textContent).toContain("01-14 周四");
+  expect(rows[1].textContent).toMatch(/14周四.*01-14/);
   expect(rows[1].textContent).toContain("顺延 3 天");
   expect(w.textContent).not.toMatch(BANNED);
 });
@@ -61,7 +61,7 @@ test("点一场会进对应会议节点", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   stub.myMeetings = () => Promise.resolve(WEEK);
   const c = await render();
-  const a = c.querySelector('[aria-label="本周客户会"] a');
+  const a = c.querySelector('[aria-label="下次会议"] a');
   expect(a.getAttribute("href")).toBe("/project/GRID-B/kickoff");
   await act(async () => { a.click(); });
   expect(c.textContent).toContain("会议节点页");
@@ -71,9 +71,9 @@ test("本周没有客户会：写明“本周没有客户会”；不是任何�
   stub.myTasks = () => Promise.resolve(MINE);
   stub.myMeetings = () => Promise.resolve({ ...WEEK, items: [] });
   let c = await render();
-  expect(c.querySelector('[aria-label="本周客户会"]').textContent).toContain("本周没有客户会");
+  expect(c.querySelector('[aria-label="下次会议"]').textContent).toContain("本周没有客户会");
   act(() => root.unmount()); el.remove();
   stub.myTasks = () => Promise.resolve({ ...MINE, member_projects: 0 });
   c = await render();
-  expect(c.querySelector('[aria-label="本周客户会"]')).toBeNull();
+  expect(c.querySelector('[aria-label="下次会议"]')).toBeNull();
 });
