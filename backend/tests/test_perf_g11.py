@@ -113,3 +113,26 @@ def test_runtime_config_follow_syncs_periodically(monkeypatch) -> None:
 
     asyncio.run(run())
     assert len(calls) >= 3
+
+
+def test_runtime_config_follow_syncs_and_survives_errors(monkeypatch) -> None:
+    """多进程：每个进程定时追库里最新的运行层配置；出错只记日志、下一轮再追。"""
+    import asyncio
+
+    import pytest
+
+    from app.services import runtime_config
+
+    calls: list[int] = []
+
+    def fake_sync(db) -> None:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("db down")
+        if len(calls) >= 3:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(runtime_config, "sync", fake_sync)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(runtime_config.follow(0))
+    assert len(calls) == 3
