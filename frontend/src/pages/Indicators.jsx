@@ -34,7 +34,7 @@ function V4({ v4 }) {
       <h2 className="h2">v4.0 验收口径</h2>
       <div className="sub">
         经验萃取跳过率 <span className="mono">{pct(s.value)}</span>（已答 {s.answered}、跳过 {s.skipped}，阈值 30%）{" "}
-        <span className={`chip ${st.cls}`}>{s.status === "breach" ? "超阈值" : st.label}</span>
+        <span className={`u-chip ${st.cls}`}>{s.status === "breach" ? "超阈值" : st.label}</span>
       </div>
       <div className="tbl-wrap">
       <table className="tbl">
@@ -80,7 +80,7 @@ function Automation({ a }) {
                 <td>{m.label}</td>
                 <td className="mono">{v}</td>
                 <td className="sub">{goal}</td>
-                <td><span className={`chip ${st.cls}`}>{st.label}</span></td>
+                <td><span className={`u-chip ${st.cls}`}>{st.label}</span></td>
               </tr>
             );
           })}
@@ -135,8 +135,8 @@ export function QuarterReview({ q, onArchive }) {
       <div className="row">
         <h2 className="h2">季度评审 · 知识与交付效率（{q.label}）</h2>
         <span className="f1" />
-        {q.archived ? <span className="chip c-g">已存档</span>
-          : <button className="btn sm" onClick={onArchive}>存档</button>}
+        {q.archived ? <span className="u-chip c-g">已存档</span>
+          : <button className="u-btn sm" onClick={onArchive}>存档</button>}
       </div>
       <div className="tbl-wrap">
         <table className="tbl">
@@ -186,7 +186,7 @@ function Basis({ metrics }) {
                 <td>{m.name}</td>
                 <td className="mono">{show(m)}</td>
                 <td className="sub">{m.target}</td>
-                <td><span className={`chip ${s.cls}`}>{s.label}</span></td>
+                <td><span className={`u-chip ${s.cls}`}>{s.label}</span></td>
                 <td className="sub">{m.basis}{m.note && `。${m.note}`}{extra && <div className="mono">{extra}</div>}</td>
               </tr>
             );
@@ -360,7 +360,7 @@ export default function Indicators() {
     <div className="col g12">
       <PageHeader cap="咨询业务负责人 · 仅负责人" title="指标看板" />
       <div className="row g14 wrap">
-        <div className="tabs" role="tablist" aria-label="时间窗">
+        <div className="u-tabs" role="tablist" aria-label="时间窗">
           {WINDOWS.map(([d, label]) => (
             <button key={d} type="button" role="tab" aria-selected={d === days} className={d === days ? "on" : undefined}
               onClick={() => setDays(d)}>{label}</button>

@@ -28,7 +28,7 @@ export function platformSettingsFor(user) {
 function Item({ p }) {
   return (
     <li className="sb">
-      {p.to ? <Link to={p.to} style={{ color: "var(--tx)" }}>{p.label}</Link> : <span className="row g6">{p.label}<StatusChip>只读</StatusChip></span>}
+      {p.to ? <Link to={p.to} className="tx">{p.label}</Link> : <span className="row g6">{p.label}<StatusChip>只读</StatusChip></span>}
       <span className="sub">{p.desc}</span>
     </li>
   );
@@ -50,8 +50,8 @@ function Prefs() {
   };
   return (
     <>
-      <fieldset aria-label="通知" style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-        <legend style={{ color: "var(--tx)" }}>通知</legend>
+      <fieldset aria-label="通知" className="fs0 col g6">
+        <legend className="tx">通知</legend>
         {NOTIFY_MODES.map((m) => (
           <label key={m.key} className="row g6">
             <input type="radio" name="notify_mode" value={m.key} checked={p.notify_mode === m.key}
@@ -66,7 +66,7 @@ function Prefs() {
       </fieldset>
       {p.home_options.length > 0 && (
         <label className="row" aria-label="默认首页">
-          <span style={{ color: "var(--tx)" }}>默认首页</span>
+          <span className="tx">默认首页</span>
           <select className="sm" value={p.home_page}
             onChange={(e) => save({ home_page: e.target.value })}>
             {p.home_options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
@@ -88,7 +88,7 @@ export default function Settings() {
       <section className="pnl pad" aria-label="个人设置">
         <h2 className="h2">个人设置</h2>
         <ul className="lst">{PERSONAL_SETTINGS.map((p) => <Item key={p.label} p={p} />)}</ul>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}><Prefs /></div>
+        <div className="col g12 mt12"><Prefs /></div>
       </section>
       {platform.length > 0 && (
         <section className="pnl pad" aria-label="平台设置">

@@ -63,11 +63,11 @@ function fmt(t) {
 function Summary({ s }) {
   if (!s) return null;
   return (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <span className="chip c-c">未关闭 {s.open}</span>
-      {LEVELS.map((lv) => <span key={lv} className={`chip ${LEVEL_CLS[lv]}`}>{lv} {s.by_level?.[lv] ?? 0}</span>)}
-      <span className="chip c-n">未分级 {s.by_level?.ungraded ?? 0}</span>
-      <span className={`chip ${s.overdue ? "c-r" : "c-g"}`}>遏制超时 {s.overdue}</span>
+    <div className="row wrap">
+      <span className="u-chip c-c">未关闭 {s.open}</span>
+      {LEVELS.map((lv) => <span key={lv} className={`u-chip ${LEVEL_CLS[lv]}`}>{lv} {s.by_level?.[lv] ?? 0}</span>)}
+      <span className="u-chip c-n">未分级 {s.by_level?.ungraded ?? 0}</span>
+      <span className={`u-chip ${s.overdue ? "c-r" : "c-g"}`}>遏制超时 {s.overdue}</span>
     </div>
   );
 }
@@ -102,8 +102,8 @@ function AgentRollback({ agent, version, onChange }) {
   };
   const targets = rollbackVersions(h);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6, width: "100%" }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+    <div className="col g6 w-full">
+      <div className="row wrap">
         <select className="inp" aria-label="回滚的 Agent" value={agent}
           onChange={(e) => onChange({ agent: e.target.value, version: "" })}>
           <option value="">选 Agent</option>
@@ -126,10 +126,10 @@ function AgentRollback({ agent, version, onChange }) {
         </div>
       )}
       {h?.pinned && (
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <div className="row wrap">
           <input className="inp" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)}
             placeholder="撤销理由（只记长度）" aria-label="撤销理由" />
-          <button type="button" className="btn" disabled={busy || !reason.trim()} onClick={unpin}>撤销回滚</button>
+          <button type="button" className="u-btn" disabled={busy || !reason.trim()} onClick={unpin}>撤销回滚</button>
         </div>
       )}
       {msg && <span className="sub" role="status">{msg}</span>}
@@ -162,7 +162,7 @@ function EventForm({ inc, onDone }) {
   };
   return (
     <div className="col g8">
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div className="row wrap">
         <select className="inp" aria-label="处置步骤" value={f.step} onChange={set("step")}>
           {STEPS.slice(1).map((s) => (
             <option key={s.key} value={s.key}>{s.label}{s.key === suggested ? "（建议）" : ""}</option>
@@ -190,10 +190,10 @@ function EventForm({ inc, onDone }) {
           </select>
         )}
       </div>
-      <textarea aria-label="处置说明" className="inp" style={{ height: 72, padding: 8 }} maxLength={NOTE_MAX} value={f.note}
+      <textarea aria-label="处置说明" className="inp ta-72" maxLength={NOTE_MAX} value={f.note}
         onChange={set("note")} placeholder="处置说明（只存长度与摘要哈希，不存原文；不要写客户原文和机密级内容）" />
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <button className="btnp" disabled={busy} onClick={submit}>追加处置</button>
+      <div className="row">
+        <button className="u-btn pri" disabled={busy} onClick={submit}>追加处置</button>
         {error && <span className="err" role="alert">{error}</span>}
       </div>
     </div>
@@ -212,12 +212,12 @@ function Detail({ id, onChanged }) {
   if (!d) return <Loading />;
   return (
     <section className="pnl pad col g10">
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <div className="row wrap">
         <b>事件 {d.no || `#${d.id}`}</b>
-        <span className="chip c-n">{d.category_label || CATEGORIES[d.category] || d.category}</span>
-        {d.level ? <span className={`chip ${LEVEL_CLS[d.level]}`}>{d.level}</span> : <span className="chip c-n">未分级</span>}
-        <span className={`chip ${d.status === "closed" ? "c-g" : "c-a"}`}>{statusLabel(d.status)}</span>
-        <span className={`chip ${d.overdue ? "c-r" : "c-n"}`}>{dueText(d)}</span>
+        <span className="u-chip c-n">{d.category_label || CATEGORIES[d.category] || d.category}</span>
+        {d.level ? <span className={`u-chip ${LEVEL_CLS[d.level]}`}>{d.level}</span> : <span className="u-chip c-n">未分级</span>}
+        <span className={`u-chip ${d.status === "closed" ? "c-g" : "c-a"}`}>{statusLabel(d.status)}</span>
+        <span className={`u-chip ${d.overdue ? "c-r" : "c-n"}`}>{dueText(d)}</span>
       </div>
       <div className="sub">
         挂在 {REF_KINDS[d.ref_kind] || d.ref_kind} <span className="mono">{d.ref_id}</span>
@@ -227,7 +227,7 @@ function Detail({ id, onChanged }) {
       <div>
         <div className="sub">影响面</div>
         {d.impact?.length ? d.impact.map((x) => (
-          <Link key={`${x.project}/${x.deliverable}`} className="mono" style={{ marginRight: 12 }}
+          <Link key={`${x.project}/${x.deliverable}`} className="mono mr-3"
             to={delivTo(x.project, x.deliverable)}>
             {x.project} · {delivName(x.deliverable)}
           </Link>
@@ -272,9 +272,9 @@ function Incidents({ initialId }) {
       <div className="sub">按八步处置：登记 → 分级 → 遏制 → 影响评估 → 纠正 → 根因 → 预防 → 复盘关闭。P1 4 小时内遏制，P2 1 个工作日；遏制超时标红并进“我的任务”。处置记录只追加。</div>
       {data && <Board items={data.items} />}
       <Summary s={data?.summary} />
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div className="row wrap">
         {STATUS_FILTER.map(([v, label]) => (
-          <button key={v || "all"} className="btn sm" disabled={v === status} onClick={() => setStatus(v)}>{label}</button>
+          <button key={v || "all"} className={`u-btn sm${v === status ? " on" : ""}`} aria-pressed={v === status} onClick={() => setStatus(v)}>{label}</button>
         ))}
         <select className="inp" aria-label="按分级过滤" value={level} onChange={(e) => setLevel(e.target.value)}>
           <option value="">全部分级</option>
@@ -291,9 +291,9 @@ function Incidents({ initialId }) {
               <thead><tr><th>编号</th><th>分级</th><th>类别</th><th>挂在</th><th>项目</th><th>遏制时限</th><th>进度</th><th>卡在</th><th>登记</th></tr></thead>
               <tbody>
                 {items.map((i) => (
-                  <tr key={i.id} onClick={() => setSel(i.id)} style={{ cursor: "pointer" }} aria-selected={sel === i.id} tabIndex={0} onKeyDown={onEnter(() => setSel(i.id))}>
+                  <tr key={i.id} onClick={() => setSel(i.id)} className="ptr" aria-selected={sel === i.id} tabIndex={0} onKeyDown={onEnter(() => setSel(i.id))}>
                     <td className="mono">{i.no || `#${i.id}`}</td>
-                    <td>{i.level ? <span className={`chip ${LEVEL_CLS[i.level]}`}>{i.level}</span> : <span className="sub">未分级</span>}</td>
+                    <td>{i.level ? <span className={`u-chip ${LEVEL_CLS[i.level]}`}>{i.level}</span> : <span className="sub">未分级</span>}</td>
                     <td>{i.category_label || CATEGORIES[i.category] || i.category}</td>
                     <td>{REF_KINDS[i.ref_kind] || i.ref_kind} <span className="mono">{i.ref_id}</span></td>
                     <td className="mono">{i.project || "—"}</td>
@@ -326,11 +326,11 @@ export default function QualityIncidents() {
   return (
     <div className="col g12">
       <PageHeader cap="咨询业务负责人 · 仅负责人" title="AI 质量事件" />
-      <div className="tabs" role="tablist">
+      <div className="u-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "incidents"} className={tab === "incidents" ? "on" : undefined}
           onClick={() => go("incidents")}>质量事件</button>
         <button type="button" role="tab" aria-selected={tab === "poison"} className={tab === "poison" ? "on" : undefined}
-          onClick={() => go("poison")}>投毒处置{poisonOpen > 0 && <span className="chip c-a ml6">{poisonOpen}</span>}</button>
+          onClick={() => go("poison")}>投毒处置{poisonOpen > 0 && <span className="u-chip c-a ml6">{poisonOpen}</span>}</button>
       </div>
       {tab === "poison" ? <KbPoison embedded /> : <Incidents initialId={Number(params.get("id")) || null} />}
     </div>

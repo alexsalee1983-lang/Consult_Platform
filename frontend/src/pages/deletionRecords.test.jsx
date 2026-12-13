@@ -35,9 +35,9 @@ test("删除页：加载中、档位色复用 TIER、已删除的可导出删除
   stub.exportDeletions = vi.fn(async () => ({ name: "删除记录-BANK-A.docx" }));
   const c2 = await render(<Deletions />);
   expect(c2.textContent).not.toContain("加载中…");
-  const chips = [...c2.querySelectorAll(".chip")].map((x) => `${x.className}|${x.textContent}`);
-  expect(chips).toContain("chip c-v|严格档");
-  expect(chips).toContain("chip c-c|标准档");
+  const chips = [...c2.querySelectorAll(".u-chip")].map((x) => `${x.className}|${x.textContent}`);
+  expect(chips).toContain("u-chip c-v|严格档");
+  expect(chips).toContain("u-chip c-c|标准档");
   const exports = [...c2.querySelectorAll("button")].filter((b) => b.textContent === "导出删除记录");
   expect(exports).toHaveLength(1);                               // 只有已删除的那条
   await act(async () => exports[0].click());
@@ -56,10 +56,10 @@ test("审计员删除记录：逾期标红、发起人=确认人标注、不显�
   ]);
   const c = await render(<AuditDeletions />);
   const r1 = c.querySelector('[aria-label="删除记录 1"]'), r2 = c.querySelector('[aria-label="删除记录 2"]');
-  expect(r1.querySelector(".chip.c-r").textContent).toBe("逾期");
+  expect(r1.querySelector(".u-chip.c-r").textContent).toBe("逾期");
   expect(r1.textContent).toContain("平台");
-  expect(r2.querySelector(".chip.c-r")).toBeNull();
-  expect(r2.querySelector(".chip.c-a").textContent).toBe("发起人=确认人");
+  expect(r2.querySelector(".u-chip.c-r")).toBeNull();
+  expect(r2.querySelector(".u-chip.c-a").textContent).toBe("发起人=确认人");
   expect(r2.textContent).toContain("2026-12-10");
   expect(c.querySelectorAll("button")).toHaveLength(0);         // 只读
 });

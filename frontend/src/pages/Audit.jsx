@@ -87,14 +87,13 @@ function VerifyPanel({ status, onDone }) {
             {heads.map((h) => <option key={h.head_hash} value={h.head_hash}>备份 {h.stamp} · 链头 #{h.head_id ?? "—"}</option>)}
           </select>
         </label>
-        <button className="btnp" type="button" onClick={run} disabled={busy || (expect && !/^[0-9a-f]{64}$/.test(expect))}
-          style={{ alignSelf: "flex-end", height: 36 }}>{busy ? "校验中……" : "校验"}</button>
+        <button className="u-btn pri as-e" type="button" onClick={run} disabled={busy || (expect && !/^[0-9a-f]{64}$/.test(expect))}>{busy ? "校验中……" : "校验"}</button>
       </div>
       <details>
         <summary className="sub">高级：手填链头哈希</summary>
         <label className="field">
           <span>链头哈希（64 位十六进制）</span>
-          <input className="mono" style={{ letterSpacing: 0 }} value={expect} placeholder="64 位十六进制"
+          <input className="mono ls0" value={expect} placeholder="64 位十六进制"
             onChange={(e) => setExpect(e.target.value.trim().toLowerCase())} />
         </label>
       </details>
@@ -104,7 +103,7 @@ function VerifyPanel({ status, onDone }) {
           {!result.ok && <div className="err">{result.error}{result.error_id ? `（记录 #${result.error_id}）` : ""}</div>}
           <div className="sub">链上记录 {result.checked} 条 · 链启用前的旧记录 {result.legacy} 条</div>
           {result.head_hash && (
-            <div className="sub">本次链头：#{result.head_id}　<span className="mono" style={{ color: "var(--tx2)", wordBreak: "break-all" }}>{result.head_hash}</span></div>
+            <div className="sub">本次链头：#{result.head_id}　<span className="mono tx2 brk">{result.head_hash}</span></div>
           )}
         </div>
       )}
@@ -183,7 +182,7 @@ export default function Audit() {
       <ChainAlert alert={status?.alert} />
       <VerifyPanel status={status} onDone={loadStatus} />
       <section className="pnl pad" aria-label="审计记录">
-        <form className="row" style={{ flexWrap: "wrap", alignItems: "flex-end" }} onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); }}>
+        <form className="row wrap ai-e" onSubmit={(e) => { e.preventDefault(); setFilters({ ...draft }); }}>
           <label className="field"><span>起</span><input type="date" value={draft.from} max={draft.to || undefined} onChange={pick("from")} /></label>
           <label className="field"><span>止</span><input type="date" value={draft.to} min={draft.from || undefined} onChange={pick("to")} /></label>
           <label className="field"><span>操作人</span><input value={draft.actor} onChange={set("actor")} /></label>
@@ -200,8 +199,8 @@ export default function Audit() {
             </select>
           </label>
           <label className="field"><span>项目代号</span><input value={draft.project_code} onChange={set("project_code")} /></label>
-          <button className="btn" type="submit" style={{ height: 36 }}>查询</button>
-          <button className="btn" type="button" style={{ height: 36 }} disabled={exporting} onClick={exportCsv}
+          <button className="u-btn" type="submit">查询</button>
+          <button className="u-btn" type="button" disabled={exporting} onClick={exportCsv}
             title="按当前筛选导出，字段同列表，不含原文；导出本身记审计">{exporting ? "导出中……" : "导出 CSV"}</button>
         </form>
         {error && <div className="err" role="alert">{error}</div>}
@@ -219,7 +218,7 @@ export default function Audit() {
                   return (
                     <tr key={r.id}>
                       <td className="mono">{r.id}</td>
-                      <td style={{ whiteSpace: "nowrap" }}>{fmt(r.at)}</td>
+                      <td className="nw">{fmt(r.at)}</td>
                       <td>{r.actor}</td>
                       <td title={r.action}>{names[r.action] || r.action}</td>
                       <td><StatusChip tone={res?.tone} title={r.result}>
@@ -235,7 +234,7 @@ export default function Audit() {
           </div>
         )}
         <div className="row">
-          {more && <button type="button" className="btn" disabled={loading} onClick={() => load(rows[rows.length - 1]?.id)}>加载更早的记录</button>}
+          {more && <button type="button" className="u-btn" disabled={loading} onClick={() => load(rows[rows.length - 1]?.id)}>加载更早的记录</button>}
           {loading && rows !== null && <Loading inline />}
         </div>
       </section>

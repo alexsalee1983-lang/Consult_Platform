@@ -32,12 +32,12 @@ export default function AuditDeletions() {
                   <td className="mono">#{d.id}</td>
                   <td className="mono">{d.project_code}</td>
                   <td>{d.kind_name}</td>
-                  <td>{d.status_name}{d.overdue && <> <span className="chip c-r">逾期</span></>}</td>
+                  <td>{d.status_name}{d.overdue && <> <span className="u-chip c-r">逾期</span></>}</td>
                   <td>{d.requested_on || "—"}</td>
                   <td>{d.due_by}</td>
                   <td>{d.completed_on || "—"}</td>
                   <td>{who(d.requested_by)}</td>
-                  <td>{who(d.confirmed_by)}{d.same_person && <> <span className="chip c-a">发起人=确认人</span></>}</td>
+                  <td>{who(d.confirmed_by)}{d.same_person && <> <span className="u-chip c-a">发起人=确认人</span></>}</td>
                   <td>{d.backups_purged_by || "—"}</td>
                 </tr>
               ))}

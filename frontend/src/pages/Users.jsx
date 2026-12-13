@@ -20,7 +20,7 @@ function fmt(at) {
 export function PendingRoles({ u }) {
   const add = (u.pending_roles || []).filter((r) => !u.roles.includes(r));
   return (
-    <span className="chip c-a" title={`审批卡 #${u.pending_approval}：批准后角色为 ${(u.pending_roles || []).map((r) => ROLE_NAMES[r] || r).join("、") || "无"}`}>
+    <span className="u-chip c-a" title={`审批卡 #${u.pending_approval}：批准后角色为 ${(u.pending_roles || []).map((r) => ROLE_NAMES[r] || r).join("、") || "无"}`}>
       待业务负责人审批：{add.map((r) => ROLE_NAMES[r] || r).join("、") || "调整角色"}
     </span>
   );
@@ -41,7 +41,7 @@ function RolePicker({ value, onChange, idPrefix }) {
           {ROLE_NAMES[code]}
         </label>
       ))}
-      <label className="chk" title="安全审计员只能在服务器命令行任命" style={{ opacity: 0.5 }}>
+      <label className="chk op5" title="安全审计员只能在服务器命令行任命">
         <input type="checkbox" disabled checked={false} readOnly aria-label={`${ROLE_NAMES[AUDITOR]}（只能在服务器命令行任命）`} />{ROLE_NAMES[AUDITOR]}（命令行任命）
       </label>
     </fieldset>
@@ -61,9 +61,9 @@ function Copyable({ label, value }) {
   }
   return (
     <div className="cred-row">
-      <span className="sub" style={{ width: 84, flex: "none" }}>{label}</span>
+      <span className="sub w-84">{label}</span>
       <span className="mono cred-v">{value}</span>
-      <button type="button" className="btn" style={{ height: 26, padding: "0 8px", flex: "none" }} onClick={copy}>{copied ? "已复制" : "复制"}</button>
+      <button type="button" className="u-btn sm fn" onClick={copy}>{copied ? "已复制" : "复制"}</button>
     </div>
   );
 }
@@ -76,7 +76,7 @@ function Credentials({ cred, onClose }) {
     <section className="pnl pad cred" role="alert" aria-label="一次性凭据">
       <div className="sb">
         <h2 className="h2">{{ create: "账号已创建", password: "口令已重置", totp: "动态码已重置" }[kind]} · {user.display_name}（{user.username}）</h2>
-        <span className="chip c-a">只显示这一次</span>
+        <span className="u-chip c-a">只显示这一次</span>
       </div>
       <div className="sub">
         请当面或通过公司内部渠道交给本人，不要发到外部聊天工具或邮件；关闭后无法再次查看，只能重新生成。{kind !== "create" && "该账号原来的登录已全部失效。"}
@@ -85,12 +85,12 @@ function Credentials({ cred, onClose }) {
       {pw && <Copyable label="初始口令" value={pw} />}
       {secret && <Copyable label="动态码密钥" value={grouped} />}
       {uri && <Copyable label="导入链接" value={uri} />}
-      <ol className="sub" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+      <ol className="sub ol-0">
         {secret && <li>本人在手机动态码应用（如 Microsoft Authenticator、Google Authenticator）里选“手动输入密钥”，账户名填用户名，密钥填上面的动态码密钥，类型选“基于时间”。</li>}
         {pw && <li>本人用初始口令和动态码登录后，平台会要求先改口令。</li>}
         {!pw && <li>口令不变，用新的动态码登录。</li>}
       </ol>
-      <div className="row"><button type="button" className="btnp" onClick={onClose}>已转交，关闭</button></div>
+      <div className="row"><button type="button" className="u-btn pri" onClick={onClose}>已转交，关闭</button></div>
     </section>
   );
 }
@@ -119,7 +119,7 @@ function CreateForm({ onCreated, onCancel }) {
     <section className="pnl pad" aria-label="新建用户">
       <h2 className="h2">新建用户</h2>
       <form onSubmit={submit} className="col g10">
-        <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-start" }}>
+        <div className="row wrap ai-s">
           <label className="field mw-m">
             <span>用户名（字母开头，可含数字 . _ -）</span>
             <input value={form.username} onChange={(e) => setForm((f) => ({ ...f, username: e.target.value.trim() }))} autoFocus required />
@@ -134,8 +134,8 @@ function CreateForm({ onCreated, onCancel }) {
         <div className="sub">平台会生成一次性初始口令和动态码密钥，创建后只显示一次。项目成员由各项目的项目经理在项目驾驶舱里添加。</div>
         {error && <div className="err" role="alert">{error}</div>}
         <div className="row">
-          <button className="btnp" type="submit" disabled={!validName || busy}>{busy ? "创建中……" : "创建"}</button>
-          <button className="btn" type="button" onClick={onCancel}>取消</button>
+          <button className="u-btn pri" type="submit" disabled={!validName || busy}>{busy ? "创建中……" : "创建"}</button>
+          <button className="u-btn" type="button" onClick={onCancel}>取消</button>
         </div>
       </form>
     </section>
@@ -145,11 +145,11 @@ function CreateForm({ onCreated, onCancel }) {
 function Status({ u }) {
   return (
     <span className="row g4 wrap">
-      <span className={`chip ${u.is_active ? "c-g" : "c-n"}`}>{u.is_active ? "启用" : "已停用"}</span>
-      {u.locked && <span className="chip c-r">已锁定</span>}
-      {u.must_change_password && <span className="chip c-a">待改初始口令</span>}
-      {!u.must_change_password && u.password_expired && <span className="chip c-a">口令已过期</span>}
-      {u.inactive && <span className="chip c-a" title="长期没有登录：其他账号由平台每天自动停用，系统管理员账号不自动停用，确认不再使用的请停用">长期未登录</span>}
+      <span className={`u-chip ${u.is_active ? "c-g" : "c-n"}`}>{u.is_active ? "启用" : "已停用"}</span>
+      {u.locked && <span className="u-chip c-r">已锁定</span>}
+      {u.must_change_password && <span className="u-chip c-a">待改初始口令</span>}
+      {!u.must_change_password && u.password_expired && <span className="u-chip c-a">口令已过期</span>}
+      {u.inactive && <span className="u-chip c-a" title="长期没有登录：其他账号由平台每天自动停用，系统管理员账号不自动停用，确认不再使用的请停用">长期未登录</span>}
     </span>
   );
 }
@@ -227,7 +227,7 @@ export default function Users() {
   return (
     <>
       <PageHeader cap="系统 · 系统管理员" title="用户与权限" desc="账号管理，三权分立">
-        {!creating && <button type="button" className="btnp" onClick={() => { setCreating(true); setCred(null); }}>＋ 新建用户</button>}
+        {!creating && <button type="button" className="u-btn pri" onClick={() => { setCreating(true); setCred(null); }}>＋ 新建用户</button>}
       </PageHeader>
       {cred && <Credentials cred={cred} onClose={() => setCred(null)} />}
       {creating && (
@@ -257,7 +257,7 @@ export default function Users() {
         {loadError && (
           <div className="err row" role="alert">
             用户列表加载失败：{loadError}
-            <button type="button" className="btn sm" onClick={retry}>重试</button>
+            <button type="button" className="u-btn sm" onClick={retry}>重试</button>
           </div>
         )}
         {!users && !loadError && <Loading />}
@@ -282,34 +282,34 @@ export default function Users() {
                     <td>{u.display_name}</td>
                     <td>
                       <span className="row g4 wrap">
-                        {u.roles.map((r) => <span key={r} className={`chip ${r === AUDITOR || r === SYS_ADMIN ? "c-n" : "c-c"}`}>{ROLE_NAMES[r] || r}</span>)}
+                        {u.roles.map((r) => <span key={r} className={`u-chip ${r === AUDITOR || r === SYS_ADMIN ? "c-n" : "c-c"}`}>{ROLE_NAMES[r] || r}</span>)}
                         {u.roles.length === 0 && !u.pending_roles && <span className="sub">未分配</span>}
                         {u.pending_roles && <PendingRoles u={u} />}
                       </span>
                     </td>
                     <td><Status u={u} /></td>
-                    <td style={{ whiteSpace: "nowrap" }}>{fmt(u.last_login_at)}</td>
+                    <td className="nw">{fmt(u.last_login_at)}</td>
                     <td>
                       <span className="row g4 wrap" title={why}>
-                        <button type="button" className="btn sm" disabled={locked || isBusy}
+                        <button type="button" className="u-btn sm" disabled={locked || isBusy}
                           onClick={() => setEditing(isEditing ? null : { username: u.username, roles: u.roles })}>角色</button>
                         {u.is_active
-                          ? <button type="button" className="btn sm" disabled={locked || isBusy} onClick={() => act(u, "disable")}>停用</button>
-                          : <button type="button" className="btn sm" disabled={locked || isBusy} onClick={() => act(u, "enable")}>启用</button>}
-                        {u.locked && <button type="button" className="btn sm" disabled={locked || isBusy} onClick={() => act(u, "unlock")}>解锁</button>}
-                        <button type="button" className="btn sm" disabled={locked || isBusy} onClick={() => act(u, "reset-password")}>重置口令</button>
-                        <button type="button" className="btn sm" disabled={locked || isBusy} onClick={() => act(u, "reset-totp")}>重置动态码</button>
+                          ? <button type="button" className="u-btn sm" disabled={locked || isBusy} onClick={() => act(u, "disable")}>停用</button>
+                          : <button type="button" className="u-btn sm" disabled={locked || isBusy} onClick={() => act(u, "enable")}>启用</button>}
+                        {u.locked && <button type="button" className="u-btn sm" disabled={locked || isBusy} onClick={() => act(u, "unlock")}>解锁</button>}
+                        <button type="button" className="u-btn sm" disabled={locked || isBusy} onClick={() => act(u, "reset-password")}>重置口令</button>
+                        <button type="button" className="u-btn sm" disabled={locked || isBusy} onClick={() => act(u, "reset-totp")}>重置动态码</button>
                       </span>
                     </td>
                   </tr>,
                   isEditing && (
                     <tr key={`${u.username}-roles`}>
-                      <td colSpan={6} style={{ background: "var(--s2)" }}>
-                        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "4px 0" }}>
+                      <td colSpan={6} className="bg-s2">
+                        <div className="col g8 py-1">
                           <RolePicker value={editing.roles} onChange={(roles) => setEditing((x) => ({ ...x, roles }))} idPrefix={`edit-${u.username}`} />
                           <div className="row">
-                            <button type="button" className="btnp" disabled={isBusy} onClick={saveRoles}>保存角色</button>
-                            <button type="button" className="btn" onClick={() => setEditing(null)}>取消</button>
+                            <button type="button" className="u-btn pri" disabled={isBusy} onClick={saveRoles}>保存角色</button>
+                            <button type="button" className="u-btn" onClick={() => setEditing(null)}>取消</button>
                             <span className="sub">去掉全部业务角色后，该账号看不到任何项目。</span>
                           </div>
                         </div>

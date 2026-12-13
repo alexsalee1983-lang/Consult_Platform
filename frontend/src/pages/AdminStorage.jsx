@@ -18,7 +18,7 @@ export default function StorageBackup() {
     <>
         <section className="pnl pad" aria-label="备份">
           <h2 className="h2">备份</h2>
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row">
             <StatusChip tone={b.overdue ? "danger" : "ok"}>{b.overdue ? "超时" : "正常"}</StatusChip>
             <span>{b.last_success ? `最近成功 ${fmtDate(b.last_success)}` : "还没有成功备份过"}</span>
             <span className="sub">每日备份，保留 {b.keep_days} 天；超过 {b.stale_hours} 小时没有成功备份即出例外卡</span>

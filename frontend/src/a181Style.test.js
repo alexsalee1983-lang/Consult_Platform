@@ -82,3 +82,26 @@ test("知识中心：内联样式只经自定义属性传数据几何，颜色�
   assert.match(rule(".rowsel[aria-selected=\"true\"]"), /var\(--s2\)/, "选中行底色走类");
   for (const c of [".kb-trend .mk", ".kb-split > span", ".hm-c", ".alert-r", ".tx-c", ".grid-side"]) rule(c);
 });
+
+const SYS = ["Indicators.jsx", "QualityIncidents.jsx", "Audit.jsx", "AuditDeletions.jsx", "Deletions.jsx", "Users.jsx", "Models.jsx",
+  "RuntimeConfig.jsx", "AdminStatus.jsx", "AdminStorage.jsx", "Settings.jsx", "SettingsRules.jsx"];
+
+test("系统块：按钮/标签/页签全换公共组件，状态筛选选中态亮白不靠禁用", () => {
+  for (const f of SYS) {
+    const s = readFileSync(join(SRC, "pages", f), "utf8");
+    assert.doesNotMatch(s, /"(btn|btnp)( sm)?( on| mt6)?"|`btn |className="tabs/, `${f} 仍用旧按钮/页签类`);
+    assert.doesNotMatch(s, /className=\{?[`"]chip[ "]/, `${f} 仍用旧 .chip`);
+  }
+  const qi = readFileSync(join(SRC, "pages", "QualityIncidents.jsx"), "utf8");
+  assert.doesNotMatch(qi, /disabled=\{v === status\}/, "质量事件状态筛选选中态改 .u-btn.on");
+  assert.match(qi, /aria-pressed=\{v === status\}/);
+});
+
+test("系统块：内联样式清零，颜色与布局改类", () => {
+  for (const f of SYS) {
+    const s = readFileSync(join(SRC, "pages", f), "utf8");
+    assert.equal((s.match(/style=\{\{/g) || []).length, 0, `${f} 还有内联样式`);
+  }
+  for (const c of [".tx", ".bg-s2", ".brk", ".nw", ".ml-a", ".ai-e", ".fs0", ".ol-0", ".ta-72"]) rule(c);
+  assert.match(rule(".tx"), /var\(--tx\)/);
+});
