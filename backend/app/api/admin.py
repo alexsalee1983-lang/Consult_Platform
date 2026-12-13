@@ -240,6 +240,39 @@ class JobOut(BaseModel):
     finished_at: datetime | None
 
 
+# 六期 G12（BS29）：运行状况页显示 Prometheus 正在触发的告警。只读内部网络的 Prometheus（不接外部服务），
+# 只取告警名、级别、说明、路由模板标签和开始时间（指标标签本来就不含客户内容，docs/监控.md）；连不上不报错，页面显示原因。
+ALERT_LABELS = ("route", "service", "kind", "source")
+
+
+def prometheus_alerts(url: str) -> list[dict]:
+    import httpx
+
+    r = httpx.get(f"{url.rstrip('/')}/api/v1/alerts", timeout=3, trust_env=False)
+    r.raise_for_status()
+    out = []
+    for a in r.json().get("data", {}).get("alerts", []):
+        if a.get("state") != "firing":
+            continue
+        lb, an = a.get("labels", {}), a.get("annotations", {})
+        out.append({"name": lb.get("alertname", ""), "severity": lb.get("severity", ""),
+                    "summary": an.get("summary", ""), "active_at": a.get("activeAt", ""),
+                    "labels": {k: lb[k] for k in ALERT_LABELS if k in lb}})
+    out.sort(key=lambda x: (x["severity"] != "critical", x["name"]))
+    return out
+
+
+@router.get("/alerts")
+def firing_alerts() -> dict:
+    url = get_settings().prometheus_url
+    if not url:
+        return {"configured": False, "available": False, "alerts": []}
+    try:
+        return {"configured": True, "available": True, "alerts": prometheus_alerts(url)}
+    except Exception as e:  # noqa: BLE001
+        return {"configured": True, "available": False, "error": type(e).__name__, "alerts": []}
+
+
 @router.get("/jobs")
 def list_jobs(db: Session = Depends(get_db)) -> dict:
     from ..models import Job

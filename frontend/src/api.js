@@ -145,6 +145,7 @@ export const api = {
   logout: () => request("/api/auth/logout", { method: "POST", skipAuthRedirect: true }),
   me: () => request("/api/auth/me", { skipAuthRedirect: true }),
   health: () => request("/api/health"),
+  version: () => request("/api/version"),   // 六期 G12 版本自证：后端提交号与构建时间
   projects: () => request("/api/projects"),
   projectHealth: (code) => request(`/api/projects/${encodeURIComponent(code)}/health`),   // 六期 #1149 D13：项目卡五灯与主要问题
   // 网页立项（二期 A3）：可选的产品和模块；咨询业务负责人立项
@@ -612,6 +613,7 @@ export const api = {
   adminUsers: () => request("/api/admin/users"),
   adminModels: () => request("/api/admin/models"),
   adminJobs: () => request("/api/admin/jobs"),   // #968 平台管理 · 运行状况
+  adminAlerts: () => request("/api/admin/alerts"),   // 六期 G12：Prometheus 正在触发的告警
   adminSelfcheck: () => request("/api/admin/jobs/selfcheck", { method: "POST" }),   // #1152 D39
   adminRetryJob: (id) => request(`/api/admin/jobs/${id}/retry`, { method: "POST" }),
   adminStorage: () => request("/api/admin/storage"),   // #1152 D39 模板文件与备份

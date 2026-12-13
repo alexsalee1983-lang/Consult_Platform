@@ -130,6 +130,7 @@ services:
       dockerfile: backend/Dockerfile
       args:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        GIT_SHA: ${GIT_SHA:-unknown}   # 六期 G12 版本自证：GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build
     # 根文件系统只读（#1391，#1388 3c 续）：应用账号本来只能写 /tmp（代码与 md 归 root，资料目录只读挂载，文件走 MinIO），
     # /tmp 改为内存盘：上传暂存、OCR 中间图片、回传包解压、评测门摘要、worker 心跳都在这里，容器重建即清空。
     # 内存盘占容器内存，大小用 BACKEND_TMP_SIZE 调（默认 1g）；docker cp 读不到内存盘，取命令行输出文件用 exec cat。
@@ -148,6 +149,7 @@ services:
       EMBED_BASE_URL: ${EMBED_BASE_URL-http://embed:8000/v1}
       RERANK_BASE_URL: ${RERANK_BASE_URL-http://rerank:8000/v1}
       METRICS_PORT: 9100              # 运行指标（docs/监控.md），只在内部网络，不映射
+      PROMETHEUS_URL: http://prometheus:9090   # 六期 G12：运行状况页读正在触发的告警（monitoring profile 没开时页面显示“连不上”）
       # 内部服务一律直连：宿主机若在 ~/.docker/config.json 配了代理，Docker 会把 HTTP_PROXY 注入容器，
       # 不列在这里的内部地址会被绕到外部代理上。新增内部服务时同步加到这里。
       NO_PROXY: localhost,127.0.0.1,postgres,redis,minio,embed,rerank,mock-llm,backend,worker,frontend,prometheus,grafana
@@ -179,6 +181,7 @@ services:
       dockerfile: backend/Dockerfile
       args:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        GIT_SHA: ${GIT_SHA:-unknown}   # 六期 G12 版本自证：GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build
     # 根文件系统只读（#1391，#1388 3c 续）：应用账号本来只能写 /tmp（代码与 md 归 root，资料目录只读挂载，文件走 MinIO），
     # /tmp 改为内存盘：上传暂存、OCR 中间图片、回传包解压、评测门摘要、worker 心跳都在这里，容器重建即清空。
     # 内存盘占容器内存，大小用 BACKEND_TMP_SIZE 调（默认 1g）；docker cp 读不到内存盘，取命令行输出文件用 exec cat。
@@ -221,6 +224,7 @@ services:
       context: ./frontend
       args:
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+        GIT_SHA: ${GIT_SHA:-unknown}
     restart: unless-stopped
     depends_on:
       backend:
