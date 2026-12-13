@@ -274,7 +274,8 @@ jobs:
       - name: 压测脚本可用（Locust 5 人 60 秒，模拟模型；正式压测在测试机按 docs/压测方案.md 执行）
         run: |
           docker compose exec -T backend python -m app.cli loadtest-accounts --count 5 --out /tmp/lt.json
-          docker compose cp backend:/tmp/lt.json loadtest/accounts.json
+          # /tmp 是内存盘（#1391），docker cp 读不到，用 exec cat 取
+          (umask 077; docker compose exec -T backend cat /tmp/lt.json > loadtest/accounts.json)
           docker compose exec -T backend rm -f /tmp/lt.json
           python3 -m venv /tmp/lt-venv && /tmp/lt-venv/bin/pip install -q -r loadtest/requirements.txt
           # 共享运行器 p95 波动（纯文档提交也会到 1.1～1.4 秒），未达标重跑一次；阈值不放宽，正式压测在测试机

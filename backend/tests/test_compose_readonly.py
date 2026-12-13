@@ -37,7 +37,8 @@ def test_known_write_paths_under_tmp():
 def test_no_docker_cp_from_container_tmp():
     """docker cp 读不到 tmpfs 里的文件：脚本和文档不得再用 compose cp backend:/tmp/...。"""
     bad = []
-    for p in [*REPO.joinpath("scripts").rglob("*.sh"), *REPO.joinpath("docs").rglob("*.md")]:
+    for p in [*REPO.joinpath("scripts").rglob("*.sh"), *REPO.joinpath("docs").rglob("*.md"),
+              *REPO.joinpath(".github").rglob("*.yml")]:
         text = p.read_text(encoding="utf-8", errors="ignore")
         if re.search(r"(compose|docker) cp\s+\S*(backend|worker)\S*:/tmp/", text):
             bad.append(p.relative_to(REPO).as_posix())
