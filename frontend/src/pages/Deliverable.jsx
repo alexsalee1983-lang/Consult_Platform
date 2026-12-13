@@ -84,7 +84,7 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
       <div className="sb"><span className="cap">目录</span>
         {editable && !editing && (
           <span className="row">
-            <button className="btn sm" onClick={() => { setText(d.sections.map((s) => s.title).join("\n")); setEditing(true); }}>{d.sections.length ? "改大纲" : "写大纲"}</button>
+            <button className="u-btn sm" onClick={() => { setText(d.sections.map((s) => s.title).join("\n")); setEditing(true); }}>{d.sections.length ? "改大纲" : "写大纲"}</button>
             <StartChoices form={form} onForm={onForm} onContract={onContract} />
           </span>
         )}
@@ -95,8 +95,8 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
           <div className="sub">按位置对应：改了标题的章节，正文留在原位置。</div>
           {error && <div className="err" role="alert">{error}</div>}
           <div className="row">
-            <button className="btnp" disabled={busy || !text.trim()} onClick={save}>保存大纲</button>
-            <button className="btn" disabled={busy} onClick={() => setEditing(false)}>取消</button>
+            <button className="u-btn pri" disabled={busy || !text.trim()} onClick={save}>保存大纲</button>
+            <button className="u-btn" disabled={busy} onClick={() => setEditing(false)}>取消</button>
           </div>
         </>
       ) : (
@@ -110,9 +110,9 @@ export function Toc({ d, seq, onPick, editable, onOutline, form = null, onForm, 
                 {dot && <i role="img" aria-label={dot.title} title={dot.title}
                   className={`toc-dot ${dot.cls}`} />}
                 <span className="t">{s.title}</span>
-                {s.current_version === 0 ? <span className="chip c-n">无正文</span>
-                  : s.stale ? <span className="chip c-a">需更新</span>
-                  : s.human_final && docClass ? <span className="chip c-n">人工定稿</span> : null}
+                {s.current_version === 0 ? <span className="u-chip c-n">无正文</span>
+                  : s.stale ? <span className="u-chip c-a">需更新</span>
+                  : s.human_final && docClass ? <span className="u-chip c-n">人工定稿</span> : null}
               </button>
             </li>
             );
@@ -252,8 +252,8 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
       <div className="vhead">
         <div className="sb wrap g8">
           <span className="mono sub">{delivName(dcode)} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
-          {s.version > 0 && !s.agent_code && docClass && <span className="chip c-g">人工定稿</span>}
-          {mark?.chip && <span className={`chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
+          {s.version > 0 && !s.agent_code && docClass && <span className="u-chip c-g">人工定稿</span>}
+          {mark?.chip && <span className={`u-chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
           <div className="row">
             {s.versions.length > 1 && (
               <select className="sm" aria-label="版本" value={version ?? ""} onChange={(e) => setVersion(e.target.value ? Number(e.target.value) : null)}>
@@ -263,14 +263,14 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
                 ))}
               </select>
             )}
-            {!isCurrent && <button className="btn sm" onClick={diff ? () => setDiff(null) : compare}>{diff ? "收起对比" : "与当前版本对比"}</button>}
-            {editable && isCurrent && !edit && <button className="btn sm" onClick={() => setEdit({ body: s.body, note: "" })}>{s.version ? "修改本章" : "写正文"}</button>}
+            {!isCurrent && <button className="u-btn sm" onClick={diff ? () => setDiff(null) : compare}>{diff ? "收起对比" : "与当前版本对比"}</button>}
+            {editable && isCurrent && !edit && <button className="u-btn sm" onClick={() => setEdit({ body: s.body, note: "" })}>{s.version ? "修改本章" : "写正文"}</button>}
           </div>
         </div>
-        <h2 className="h1" style={{ fontSize: "var(--fs-2)" }}>{s.title}</h2>
+        <h2 className="h1">{s.title}</h2>
         {mark?.weakRefs.length > 0 && (
           <div className="sub" aria-label="勉强的引用">勉强的引用：{mark.weakRefs.map((x) => (
-            <span key={x.ref} className="chip c-a mono" style={{ marginRight: 6 }} title={x.why}>{x.ref} · {x.why}</span>
+            <span key={x.ref} className="u-chip c-a mono mr-2" title={x.why}>{x.ref} · {x.why}</span>
           ))}</div>
         )}
       </div>
@@ -280,8 +280,8 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
         {edit ? (
           <div className="assist-grid">
           <div className="col g8 mw0">
-            <div className="row" style={{ justifyContent: "flex-end" }}>
-              <button className="btn sm" onClick={toggleEditor}>{newEditor ? "切回文本框" : "用新编辑器"}</button>
+            <div className="row je">
+              <button className="u-btn sm" onClick={toggleEditor}>{newEditor ? "切回文本框" : "用新编辑器"}</button>
             </div>
             {newEditor ? (
               <Suspense fallback={<Loading inline what="编辑器" />}>
@@ -301,8 +301,8 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
             <div className="sub">保存会新建一个版本，旧版本保留。正文先过机密级检测，命中不保存。{signed ? "" : "待签署时修改会退回起草中。"}</div>
             {saveError && <div className="err" role="alert">{saveError}</div>}
             <div className="row">
-              <button className="btnp" disabled={busy || !edit.body.trim()} onClick={save}>{busy ? "保存中…" : "保存为新版本"}</button>
-              <button className="btn" disabled={busy} onClick={() => setEdit(null)}>取消</button>
+              <button className="u-btn pri" disabled={busy || !edit.body.trim()} onClick={save}>{busy ? "保存中…" : "保存为新版本"}</button>
+              <button className="u-btn" disabled={busy} onClick={() => setEdit(null)}>取消</button>
             </div>
           </div>
           <div className="col g14 mw0">
@@ -341,15 +341,15 @@ function Waive({ code, dcode, rid, issue, onDone }) {
     }
   }
   const short = reason.replace(/\s/g, "").length < MIN_WAIVE_REASON;
-  if (!open) return <button className="btn sm" onClick={() => setOpen(true)}>驳回</button>;
+  if (!open) return <button className="u-btn sm" onClick={() => setOpen(true)}>驳回</button>;
   return (
     <div className="col g6">
       <textarea className="inp" rows={2} maxLength={2000} aria-label="驳回理由" value={reason} placeholder={`驳回理由（必填，至少 ${MIN_WAIVE_REASON} 字，记入签署记录）`}
         onChange={(e) => setReason(e.target.value)} />
       {error && <div className="err" role="alert">{error}</div>}
       <div className="row">
-        <button className="btnp" disabled={busy || short} onClick={submit}>确认驳回</button>
-        <button className="btn" disabled={busy} onClick={() => setOpen(false)}>取消</button>
+        <button className="u-btn pri" disabled={busy || short} onClick={submit}>确认驳回</button>
+        <button className="u-btn" disabled={busy} onClick={() => setOpen(false)}>取消</button>
       </div>
     </div>
   );
@@ -412,7 +412,7 @@ function SectionReview({ code, dcode, seq, version, onChanged }) {
     <div className="col g6" aria-label={`复核第 ${seq} 章`}>
       {lines && <Diff lines={lines} />}
       {body !== null && <div className="mono diff-b"><div className="ctx">{body}</div></div>}
-      <div className="row"><button className="btnp" disabled={busy || (lines === null && body === null)} onClick={pass}>复核通过</button></div>
+      <div className="row"><button className="u-btn pri" disabled={busy || (lines === null && body === null)} onClick={pass}>复核通过</button></div>
       {error && <div className="err" role="alert">{error}</div>}
     </div>
   );
@@ -463,24 +463,24 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
       )}
       <ul className="lst">
         {rows.map((t, i) => (
-          <li key={t.key} className="todo" style={{ "--i": i, alignItems: "flex-start" }}>
-            <span className={`chip ${t.wait ? "c-n" : "c-a"}`} aria-hidden="true">{t.wait ? "·" : i + 1}</span>
+          <li key={t.key} className="todo ai-s" style={{ "--i": i }}>
+            <span className={`u-chip ${t.wait ? "c-n" : "c-a"}`} aria-hidden="true">{t.wait ? "·" : i + 1}</span>
             <div className="col f1 mw0 g4">
               <span>{t.text}</span>
               {t.hint && <span className="sub">{t.hint}</span>}
               {t.act && (
                 <div className="row wrap">
-                  <button className={["blocking", "section-review", "accept-all"].includes(t.act) ? "btn sm" : "btnp"} disabled={disabled(t.act)} onClick={() => act(t.act, "", t)}>
+                  <button className={["blocking", "section-review", "accept-all"].includes(t.act) ? "u-btn sm" : "u-btn pri"} disabled={disabled(t.act)} onClick={() => act(t.act, "", t)}>
                     {(t.act === "blocking" && showBlocking) || (t.act === "section-review" && reviewing === t.seq) || (t.act === "expert" && expertOpen) ? "收起" : ACT_LABEL[t.act]}</button>
-                  {t.act === "sign" && isManager && !returning && <button className="btn sm" disabled={busy} onClick={() => setReturning(true)}>退回修改</button>}
+                  {t.act === "sign" && isManager && !returning && <button className="u-btn sm" disabled={busy} onClick={() => setReturning(true)}>退回修改</button>}
                 </div>
               )}
               {t.act === "sign" && returning && (
                 <div className="col g6">
                   <textarea className="inp" rows={3} maxLength={2000} aria-label="退回理由" value={comment} placeholder="退回理由（必填）" onChange={(e) => setComment(e.target.value)} />
                   <div className="row">
-                    <button className="btnp" disabled={busy || !comment.trim()} onClick={() => act("return", comment.trim())}>确认退回</button>
-                    <button className="btn" disabled={busy} onClick={() => setReturning(false)}>取消</button>
+                    <button className="u-btn pri" disabled={busy || !comment.trim()} onClick={() => act("return", comment.trim())}>确认退回</button>
+                    <button className="u-btn" disabled={busy} onClick={() => setReturning(false)}>取消</button>
                   </div>
                 </div>
               )}
@@ -488,8 +488,8 @@ function NowTodo({ code, dcode, so, rows, isManager, onChanged }) {
                 <div className="col g6">
                   <textarea className="inp" rows={3} maxLength={2000} aria-label="审阅意见" value={comment} placeholder="审阅意见（驳回必填）" onChange={(e) => setComment(e.target.value)} />
                   <div className="row">
-                    <button className="btnp" disabled={busy} onClick={() => act("expert-approve", comment.trim())}>审阅通过</button>
-                    <button className="btn" disabled={busy || !comment.trim()} onClick={() => act("expert-return", comment.trim())}>驳回，回到起草</button>
+                    <button className="u-btn pri" disabled={busy} onClick={() => act("expert-approve", comment.trim())}>审阅通过</button>
+                    <button className="u-btn" disabled={busy || !comment.trim()} onClick={() => act("expert-return", comment.trim())}>驳回，回到起草</button>
                   </div>
                 </div>
               )}
@@ -646,17 +646,17 @@ export default function Deliverable({ code, dcode }) {
   return (
     <>
       <PageHeader cap={p.code} title={d.title}>
-        <span className={`chip ${dropped ? "c-n" : signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{dropped ? "已去掉" : statusLabel(d, so)}</span>
-        {fromTasks && <Link className="btn sm" to="/my-tasks">回到我的任务</Link>}
+        <span className={`u-chip ${dropped ? "c-n" : signed ? "c-g" : so.status === "review" ? "c-a" : "c-c"}`} aria-label="状态">{dropped ? "已去掉" : statusLabel(d, so)}</span>
+        {fromTasks && <Link className="u-btn sm" to="/my-tasks">回到我的任务</Link>}
         <select className="sm" aria-label="切换交付件" value={d.code} onChange={(e) => navigate(delivTo(code, e.target.value))}>
           {p.deliverables.map((x) => <option key={x.code} value={x.code}>{x.code} {x.title}</option>)}
         </select>
-        <button className="btn" disabled={exporting || !d.sections.length} onClick={() => setExportOpen(true)}>{exporting ? "导出中…" : "导出"}</button>
+        <button className="u-btn" disabled={exporting || !d.sections.length} onClick={() => setExportOpen(true)}>{exporting ? "导出中…" : "导出"}</button>
         {exportOpen && <ExportDialog title={d.title} hasPpt={hasPpt} busy={exporting} precheck={precheck} onClose={() => setExportOpen(false)}
           onExport={(fmt, edition) => exportFile(fmt === "pptx" ? api.exportPpt : api.exportWord, edition)} />}
         {editable && !strict && d.sections.length > 0 && (
           <>
-            <button className="btn" disabled={exporting} title="上传在 Word 里改好的本平台导出文件" onClick={() => wrInput.current?.click()}>改完传回</button>
+            <button className="u-btn" disabled={exporting} title="上传在 Word 里改好的本平台导出文件" onClick={() => wrInput.current?.click()}>改完传回</button>
             <input ref={wrInput} type="file" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               aria-label="回传 Word 文件" onChange={(e) => returnWord(e.target.files?.[0])} />
           </>
@@ -669,14 +669,14 @@ export default function Deliverable({ code, dcode }) {
         return (
           <div className="pnl pad row" role="status" aria-label="提交后下一步">
             <span>已提交，等项目经理签署。</span>
-            {next && <Link className="btn sm" to={delivTo(code, next.code)}>接着写 {next.code} {next.title}</Link>}
-            <Link className="btn sm" to={`/project/${encodeURIComponent(code)}`}>回驾驶舱</Link>
+            {next && <Link className="u-btn sm" to={delivTo(code, next.code)}>接着写 {next.code} {next.title}</Link>}
+            <Link className="u-btn sm" to={`/project/${encodeURIComponent(code)}`}>回驾驶舱</Link>
           </div>
         );
       })()}
       {wr && (
         <section className="pnl pad" aria-label="Word 回传修订痕迹">
-          <div className="sb"><span className="cap">改完传回 · 修订痕迹</span><button className="btn sm" onClick={() => setWr(null)}>收起</button></div>
+          <div className="sb"><span className="cap">改完传回 · 修订痕迹</span><button className="u-btn sm" onClick={() => setWr(null)}>收起</button></div>
           {wr.missing.length > 0 && <div className="sub">Word 里没找到第 {wr.missing.join("、")} 章，未改动。</div>}
           <KeptRefs kept={wr.kept_refs} />
           {wr.changed.map((x) => (
@@ -734,14 +734,14 @@ export default function Deliverable({ code, dcode }) {
         </div>
         <div className="mw0">
           {d.sections.length > 0 && !formOpen && (
-            <div role="tablist" aria-label="组件切换" style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
+            <div role="tablist" aria-label="组件切换" className="row wrap mb-3">
               {tabs.map((x, i) => (
-                <button key={x.format} type="button" role="tab" aria-selected={x === t} className={`btn sm${x === t ? " on" : ""}`}
+                <button key={x.format} type="button" role="tab" aria-selected={x === t} className={`u-btn sm${x === t ? " on" : ""}`}
                   onClick={() => setTab(i)}>{x.label}</button>
               ))}
             </div>
           )}
-          {!docClass && d.sections.length > 0 && <div className="sub" style={{ marginBottom: 8 }}>只读：由程序按依据生成。要改就改生成依据或处理右边的卡片，再重新生成。</div>}
+          {!docClass && d.sections.length > 0 && <div className="sub mb-2">只读：由程序按依据生成。要改就改生成依据或处理右边的卡片，再重新生成。</div>}
           {formOpen && form ? <DeliverableForm code={code} dcode={dcode} form={form} initialFile={contractFile}
             onCancel={() => { setFormOpen(false); setContractFile(null); }}
             onDone={async () => { setFormOpen(false); setContractFile(null); setNotice("已按表单成稿"); await load(); loadForm(); }} />
@@ -760,7 +760,7 @@ export default function Deliverable({ code, dcode }) {
         </div>
         <div className="col g14 mw0">
           <section className="pnl pad" aria-label="待你确认">
-            <div className="sb"><span className="cap">待你定</span><span className="mono" style={{ color: "var(--amber)" }}>{cards.length}</span></div>
+            <div className="sb"><span className="cap">待你定</span><span className="mono tx-a">{cards.length}</span></div>
             <ul className="lst">
               {cards.map((c) => <ConfirmCard key={c.id} c={c} onDone={load} />)}
               {cards.length === 0 && <li className="sub">本交付件没有待确认事项。<Link to={`/project/${encodeURIComponent(code)}`}>回驾驶舱</Link></li>}
@@ -779,7 +779,7 @@ export function KeptRefs({ kept }) {
   return (
     <div className="sub" role="status" aria-label="离线删引用">
       离线稿删掉的事实引用已保留、转成批注，请在评审意见里确认：
-      {rows.map(([seq, refs]) => <span key={seq} className="chip c-a">第 {seq} 章 {refs.join(" ")}</span>)}
+      {rows.map(([seq, refs]) => <span key={seq} className="u-chip c-a">第 {seq} 章 {refs.join(" ")}</span>)}
     </div>
   );
 }

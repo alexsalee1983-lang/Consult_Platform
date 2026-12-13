@@ -34,7 +34,7 @@ export function Crumb({ code, name }) {
 
 export function Tabs({ label, items, on, to }) {
   return (
-    <nav className="tabs" aria-label={label}>
+    <nav className="u-tabs" aria-label={label}>
       {items.map(([k, n]) => <Link key={k} to={to(k)} className={k === on ? "on" : undefined} aria-current={k === on ? "page" : undefined}>{n}</Link>)}
     </nav>
   );
@@ -63,10 +63,10 @@ function CurrentExc({ code }) {
   return (
     <>
       <section className="pnl pad" aria-label="本项目当前异常">
-        <div className="row"><b>本项目当前异常</b>{rows.length > 0 && <span className="chip c-r">{rows.length}</span>}</div>
+        <div className="row"><b>本项目当前异常</b>{rows.length > 0 && <span className="u-chip c-r">{rows.length}</span>}</div>
         {rows.length ? (
           <ul className="lst">{rows.map((x, i) => (
-            <li key={i}><b>{x.title}</b> <span className="chip c-n">自动触发</span><div className="sub">{x.detail}</div>
+            <li key={i}><b>{x.title}</b> <span className="u-chip c-n">自动触发</span><div className="sub">{x.detail}</div>
               {x.level && <div className="sub">{x.level}</div>}
               {x.code && <SignActions code={code} dcode={x.code} onDone={() => setTick((n) => n + 1)} />}
             </li>))}
@@ -79,8 +79,8 @@ function CurrentExc({ code }) {
           <table className="tbl">
           <thead><tr><th>情况</th><th>触发</th><th>本项目</th></tr></thead>
           <tbody>
-            <tr><td>关口拒签 / 迟签</td><td>客户在确认卡选“不同意”或超过约定日期</td><td>{late ? <span className="chip c-r">拒签 / 迟签 {late}</span> : <span className="chip c-n">无</span>}</td></tr>
-            <tr><td>Agent 不可用</td><td>网关健康检查失败；工作台、确认卡、导出照常，Agent 项标“未检查”</td><td>{down ? <span className="chip c-r">不可用</span> : <span className="chip c-n">正常</span>}</td></tr>
+            <tr><td>关口拒签 / 迟签</td><td>客户在确认卡选“不同意”或超过约定日期</td><td>{late ? <span className="u-chip c-r">拒签 / 迟签 {late}</span> : <span className="u-chip c-n">无</span>}</td></tr>
+            <tr><td>Agent 不可用</td><td>网关健康检查失败；工作台、确认卡、导出照常，Agent 项标“未检查”</td><td>{down ? <span className="u-chip c-r">不可用</span> : <span className="u-chip c-n">正常</span>}</td></tr>
           </tbody>
         </table></div>
       </section>
@@ -106,9 +106,9 @@ function ExcActions({ code, onDispute }) {
   };
   return (
     <div className="row g6" aria-label="异常发起">
-      <button className="btn sm" onClick={pause}>发起暂停 / 中止</button>
+      <button className="u-btn sm" onClick={pause}>发起暂停 / 中止</button>
       <RelLink to={`${base(code)}/settings?tab=team`}>登记客户换人</RelLink>
-      <button className="btn sm" onClick={() => { setMsg(""); onDispute(); }}>记录结论异议</button>
+      <button className="u-btn sm" onClick={() => { setMsg(""); onDispute(); }}>记录结论异议</button>
       {msg && <span className="sub">{msg}</span>}
     </div>
   );
@@ -182,7 +182,7 @@ function CustomDiff({ p }) {
   return (
     <>
       <section className="pnl pad" aria-label="与默认不同的项">
-        <div className="sb"><span className="row"><b>与默认不同的项</b><span className="chip c-n">{rows.length}</span></span>
+        <div className="sb"><span className="row"><b>与默认不同的项</b><span className="u-chip c-n">{rows.length}</span></span>
           <span className="sub">其余与产品默认一致，不列出</span></div>
         {rows.length ? (
           <div className="tbl-wrap">
@@ -194,7 +194,7 @@ function CustomDiff({ p }) {
                 <td><b>{x.text}</b>{x.one_time ? <span className="sub">（一次性）</span> : null}</td>
                 <td className="sub">产品默认{x.layer ? `（本条按“${x.layer}”生效）` : ""}</td>
                 <td>{[x.decided_by, x.reason].filter(Boolean).join(" · ") || "—"}</td>
-                <td>{edit && x.status === "active" ? <button className="btn sm" onClick={() => restore(x)}>恢复默认</button> : null}</td>
+                <td>{edit && x.status === "active" ? <button className="u-btn sm" onClick={() => restore(x)}>恢复默认</button> : null}</td>
               </tr>))}
             </tbody>
           </table></div>
@@ -224,7 +224,7 @@ function TierBar({ p }) {
   return (
     <section className="pnl pad row g8 wrap" aria-label="数据档位">
       <b>数据档位</b>
-      <span className={`chip ${strict ? "c-v" : "c-n"}`}>{TIER_NAME[p.tier] || p.tier || "—"}</span>
+      <span className={`u-chip ${strict ? "c-v" : "c-n"}`}>{TIER_NAME[p.tier] || p.tier || "—"}</span>
       <span className="sub">{strict ? "资料不出客户现场，只收客户书面同意后的去标识摘要卡；交付件一律占位符" : "立项后只读"}</span>
       <span className="f1" />
       {can(p, "manage") && <RelLink to={`${base(p.code)}/change`}>申请切换（须客户书面同意，走变更）</RelLink>}
@@ -282,11 +282,11 @@ function OutFormat({ p }) {
         onBlur={(e) => e.target.value !== f.co_sign_name && save({ co_sign_name: e.target.value }, "已保存联合署名单位")} />
         : f.co_sign && f.co_sign_name ? <b>{f.co_sign_name}</b> : null}</span>, "客户级"],
     ["术语映射", <span key="tm">
-      {f.term_map.length ? f.term_map.map((m) => <span key={m.ours} className="chip c-n ml6">我方“{m.ours}”＝客户“{m.theirs}”</span>) : <span className="sub">还没有客户叫法映射</span>}
+      {f.term_map.length ? f.term_map.map((m) => <span key={m.ours} className="u-chip c-n ml6">我方“{m.ours}”＝客户“{m.theirs}”</span>) : <span className="sub">还没有客户叫法映射</span>}
       {edit && <span className="row g6 mt6">
         <input className="in" aria-label="我方用语" value={term.ours} placeholder="我方用语" onChange={(e) => setTerm({ ...term, ours: e.target.value })} />
         <input className="in" aria-label="客户叫法" value={term.theirs} placeholder="客户叫法" onChange={(e) => setTerm({ ...term, theirs: e.target.value })} />
-        <button type="button" className="btn sm" disabled={!term.ours.trim() || !term.theirs.trim()} onClick={addTerm}>＋ 新增</button></span>}
+        <button type="button" className="u-btn sm" disabled={!term.ours.trim() || !term.theirs.trim()} onClick={addTerm}>＋ 新增</button></span>}
     </span>, "客户级 + 公司级"],
   ];
   return (

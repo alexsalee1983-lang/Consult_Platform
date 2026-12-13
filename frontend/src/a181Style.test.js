@@ -39,3 +39,23 @@ test("我的项目页：用公共组件，不再用旧按钮/页签类，且无�
   assert.match(s, /className="u-tabs/);
   assert.equal((s.match(/style=\{\{/g) || []).length, 0, "我的项目页内联样式清零（issue 1394 去 unsafe-inline）");
 });
+
+const COCKPIT = ["Overview.jsx", "ProjectPages.jsx", "StepPages2.jsx", "PrepPage.jsx", "FactsPage.jsx", "Delivery.jsx", "Deliverable.jsx", "InitPages.jsx"];
+
+test("驾驶舱与项目内工序页：按钮/标签/页签全换公共组件", () => {
+  for (const f of COCKPIT) {
+    const s = readFileSync(join(SRC, "pages", f), "utf8");
+    assert.doesNotMatch(s, /"(btn|btnp)( sm)?( on)?"|`btn |className="tabs"/, `${f} 仍用旧按钮/页签类`);
+    assert.doesNotMatch(s, /className=\{?[`"]chip /, `${f} 仍用旧 .chip`);
+  }
+  assert.match(rule('.u-btn.on'), /border-color:\s*var\(--tx\)/, "切换按钮选中态亮白");
+});
+
+test("驾驶舱与工序页：内联样式只留动画序号 --i，颜色与布局改类", () => {
+  for (const f of COCKPIT) {
+    const s = readFileSync(join(SRC, "pages", f), "utf8");
+    const bad = (s.match(/style=\{\{[^}]*\}\}/g) || []).filter((x) => !/^style=\{\{ "--i": i \}\}$/.test(x));
+    assert.deepEqual(bad, [], `${f} 还有内联样式`);
+  }
+  for (const c of ['.tl6 > a[data-light="r"]', ".tx-a", ".lt-ok", ".fill-c"]) rule(c);
+});
