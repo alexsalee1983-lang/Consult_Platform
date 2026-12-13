@@ -1,0 +1,1071 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>57 · 首页与品牌 v3 · 安全咨询 Agent 平台</title>
+<style>
+/* ============================================================
+   颜色：逐字照抄 frontend/src/theme.css 暗色版令牌 + 纸面令牌（纸面只用于浅底展示）。
+   新增颜色只有一个：--brand「信标蓝」（负责人 12-12 按建议同意），
+   只许用在 Logo 高亮点和登录页光效，工作页面不用。
+   本文件 :root 之外不写任何颜色字面量。
+   ============================================================ */
+:root {
+  --obs: #0a0d12; --s1: #10151c; --s2: #161d27; --s3: #1d2633;
+  --ln: #232d3b; --ln2: #2e3a4b;
+  --tx: #e6ebf2; --tx2: #a3aebe; --tx3: #838fa2;
+  --amber: #f5a524; --amber-d: rgba(245,165,36,.12); --amber-l: rgba(245,165,36,.4); --amber-2: #c9781a;
+  --crim: #f0454f; --crim-d: rgba(240,69,79,.13);
+  --cyan: #22d3ee; --cyan-d: rgba(34,211,238,.10);
+  --ok: #3dd68c; --ok-d: rgba(61,214,140,.12);
+  --vio: #b49cff; --vio-d: rgba(180,156,255,.12);
+  --glow: #122030; --shadow: rgba(0,0,0,.45);
+  --paper: #f5f3ee; --paper-tx: #1d2127; --paper-tx2: #5a6270;
+  --paper-ln: #dcd7cd; --paper-th: #ebe7df; --paper-ac: #0e7490;
+  --brand: #5b7cfa;   /* 【新增品牌色 · 信标蓝】只用于 Logo 高亮点、登录页光效 */
+
+  /* theme.css 已有的非颜色令牌 */
+  --fs-1: 28px; --fs-2: 21px; --fs-3: 16px; --fs-4: 14px; --fs-5: 13px; --fs-6: 12px; --r-1: 6px; --r-2: 10px;
+  /* 【统一方案新增 · 非颜色令牌】见“全平台风格统一”页签 */
+  --r-3: 14px; --r-pill: 999px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --fw-r: 400; --fw-m: 600; --fw-b: 700;
+  --ctl-h: 32px; --ctl-h-sm: 26px;
+  --sh-1: inset 0 1px 0 var(--ln2);
+  --sh-2: 0 12px 28px var(--shadow);
+  --sh-3: 0 30px 70px var(--shadow);
+  --dur: .16s;
+  --cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+  --lat: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial, var(--cjk);
+  --mono: "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --acc: var(--brand);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--cjk); color: var(--tx); font-size: var(--fs-4); line-height: 1.6;
+  background: radial-gradient(1200px 600px at 60% -10%, var(--glow) 0%, var(--obs) 55%) fixed, var(--obs); }
+a { color: var(--cyan); text-decoration: none; cursor: pointer; }
+button { font-family: inherit; }
+
+.doc-top { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 18px; padding: 10px 28px;
+  background: color-mix(in srgb, var(--obs) 84%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--ln); }
+.doc-top .t { font-weight: var(--fw-b); white-space: nowrap; display: flex; align-items: center; gap: 10px; }
+.doc-top .t small { color: var(--tx3); font-weight: var(--fw-r); }
+.doc-top .t svg { width: 22px; height: 22px; }
+.dtabs { display: flex; gap: 2px; background: var(--s1); border: 1px solid var(--ln); border-radius: var(--r-pill); padding: 3px; }
+.dtabs button { border: 0; background: none; color: var(--tx2); padding: 5px 14px; border-radius: var(--r-pill); cursor: pointer; font-size: var(--fs-5); }
+.dtabs button.on { background: var(--s3); color: var(--tx); }
+.page { display: none; padding: 34px 28px 80px; max-width: 1360px; margin: 0 auto; }
+.page.on { display: block; }
+.ph { margin-bottom: 22px; }
+.ph h1 { margin: 0; font-size: var(--fs-1); font-weight: var(--fw-b); }
+.ph p { margin: 6px 0 0; color: var(--tx2); max-width: 820px; }
+.note { font-size: var(--fs-6); color: var(--tx3); }
+.cap { font-size: var(--fs-6); letter-spacing: .12em; color: var(--tx3); font-weight: var(--fw-m); }
+.card { background: var(--s1); border: 1px solid var(--ln); border-radius: var(--r-3); padding: 20px 22px; min-width: 0; }
+.card h3 { margin: 0 0 12px; font-size: var(--fs-3); }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.mt { margin-top: 18px; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; background: var(--s3); border: 1px solid var(--ln2); color: var(--tx); padding: 8px 16px; border-radius: var(--r-2); box-shadow: var(--sh-2); font-size: var(--fs-5); transition: all .25s; z-index: 99; }
+.toast.on { opacity: 1; transform: translateX(-50%); }
+
+/* ===================== 字标 ===================== */
+.wm { display: inline-flex; align-items: baseline; white-space: nowrap; line-height: 1; font-size: 22px; }
+.wm .zh { font-family: var(--cjk); }
+.wm .b { font-weight: var(--fw-b); letter-spacing: .06em; }
+.wm .en { font-family: var(--lat); font-weight: var(--fw-m); font-size: .94em; letter-spacing: -.005em; margin: 0 .32em 0 .26em; }
+.wm .r { font-weight: var(--fw-r); letter-spacing: .06em; color: var(--tx2); }
+.light .wm .r, .wm.on-light .r { color: var(--paper-tx2); }
+.lock { display: inline-flex; align-items: center; gap: .55em; font-size: 22px; }
+.lock > svg { width: 1.55em; height: 1.55em; flex: none; }
+
+/* ===================== A · 品牌 ===================== */
+.hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; }
+.mk-big { display: grid; place-items: center; min-height: 360px; border-radius: var(--r-3); border: 1px solid var(--ln); position: relative; overflow: hidden;
+  background: radial-gradient(420px 260px at 30% 0%, var(--glow), var(--obs) 70%); }
+.mk-big .tile { width: 168px; height: 168px; border-radius: 40px; display: grid; place-items: center;
+  background: linear-gradient(160deg, var(--s3), var(--s1)); border: 1px solid var(--ln2); box-shadow: var(--sh-3), var(--sh-1); }
+.mk-big .tile svg { width: 104px; height: 104px; }
+.mk-big .lbl, .stage .lbl { position: absolute; top: 12px; left: 16px; font-size: 11px; letter-spacing: .1em; color: var(--tx3); }
+.construct { display: grid; place-items: center; min-height: 360px; border-radius: var(--r-3); border: 1px solid var(--ln); background: var(--s1); position: relative; }
+.construct svg { width: 300px; height: 300px; overflow: visible; }
+.construct .legend { position: absolute; bottom: 12px; left: 16px; right: 16px; }
+.idea { margin-top: 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.idea div { padding: 16px 18px; border-left: 2px solid var(--ln2); }
+.idea b { display: block; margin-bottom: 4px; }
+.idea span { color: var(--tx2); font-size: var(--fs-5); }
+
+.stages { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--ln); border-radius: var(--r-3); overflow: hidden; margin-top: 18px; }
+.stage { position: relative; padding: 46px 30px 26px; display: flex; flex-direction: column; gap: 26px; }
+.stage.dark { background: radial-gradient(420px 220px at 20% 0%, var(--glow), var(--obs) 70%); color: var(--tx); }
+.stage.light { background: var(--paper); color: var(--paper-tx); }
+.stage.light .lbl { color: var(--paper-tx2); }
+.row-sz { display: flex; align-items: flex-end; gap: 26px; flex-wrap: wrap; }
+.sz { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 11px; }
+.sz span { opacity: .6; }
+.sidetile { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; }
+.dark .sidetile { background: var(--s3); border: 1px solid var(--ln2); }
+.light .sidetile { background: var(--paper-th); border: 1px solid var(--paper-ln); }
+.sidetile svg { width: 19px; height: 19px; }
+.fav-tile { display: grid; place-items: center; border-radius: 22%; background: var(--s1); color: var(--tx); }
+.light .fav-tile { background: var(--paper-tx); color: var(--paper); }
+.btab { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 8px; border-radius: 8px 8px 0 0; font-size: 12px; min-width: 210px; }
+.dark .btab { background: var(--s2); border: 1px solid var(--ln); border-bottom: 0; }
+.light .btab { background: var(--paper-th); border: 1px solid var(--paper-ln); border-bottom: 0; }
+.btab .x { margin-left: auto; opacity: .5; }
+.pix { position: relative; width: 96px; height: 96px; }
+.pix svg { width: 96px; height: 96px; position: relative; }
+.pix::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(color-mix(in srgb, currentColor 14%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, currentColor 14%, transparent) 1px, transparent 1px); background-size: 6px 6px; }
+.sbar-demo { display: flex; gap: 18px; align-items: flex-start; }
+.sbar { width: 196px; border-radius: var(--r-2); padding: 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+.dark .sbar { background: var(--s1); border: 1px solid var(--ln); }
+.light .sbar { background: var(--paper-th); border: 1px solid var(--paper-ln); }
+.sbar.mini { width: 54px; align-items: center; }
+.sbar .lk { padding: 2px 4px 10px; font-size: 14.5px; gap: 9px; }
+.sbar .lk > svg { display: none; }
+.sbar i.ph { display: block; height: 8px; border-radius: 4px; background: currentColor; opacity: .1; margin: 6px 4px; }
+.sbar.mini i.ph { width: 22px; }
+
+.spec-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; margin-top: 18px; }
+.base-demo { position: relative; padding: 52px 28px 40px; background: var(--obs); border: 1px solid var(--ln); border-radius: var(--r-2); overflow: hidden; }
+.base-demo .lock { font-size: 48px; position: relative; z-index: 1; }
+.base-demo .lock .wm { font-size: 48px; }
+.gl { position: absolute; left: 0; right: 0; border-top: 1px dashed; z-index: 0; }
+.gl b { position: absolute; right: 10px; top: -16px; font-size: 10px; font-weight: var(--fw-r); }
+.gl.c { border-color: var(--cyan); color: var(--cyan); } .gl.v { border-color: var(--vio); color: var(--vio); } .gl.n { border-color: var(--tx3); color: var(--tx3); }
+.dim { position: absolute; z-index: 2; font-size: 10px; color: var(--tx3); border: 1px solid var(--ln2); border-top: 0; height: 6px; text-align: center; line-height: 22px; }
+.spec { width: 100%; border-collapse: collapse; font-size: var(--fs-5); }
+.spec td { padding: 8px 0; border-bottom: 1px solid var(--ln); vertical-align: top; }
+.spec td:first-child { color: var(--tx3); width: 96px; }
+.spec code { font-family: var(--mono); font-size: 11.5px; color: var(--tx2); background: var(--s2); padding: 0 5px; border-radius: 4px; }
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.sw { border-radius: var(--r-2); padding: 18px 14px 12px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--ln); }
+.sw .lock { font-size: 13px; }
+.sw small { font-size: 11px; opacity: .7; line-height: 1.5; }
+.dont { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.dn { border: 1px solid var(--ln); border-radius: var(--r-2); overflow: hidden; background: var(--s1); }
+.dn .v { height: 96px; display: grid; place-items: center; background: var(--obs); font-size: 13px; overflow: hidden; }
+.dn .v .lock { font-size: 13px; }
+.dn .c { padding: 8px 10px; font-size: var(--fs-6); color: var(--tx2); display: flex; gap: 6px; align-items: flex-start; }
+.dn .c b { color: var(--crim); flex: none; }
+
+/* ===================== B · 登录 ===================== */
+.frame { border: 1px solid var(--ln2); border-radius: var(--r-3); overflow: hidden; box-shadow: var(--sh-3); }
+.chrome { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; background: var(--s2); border-bottom: 1px solid var(--ln); }
+.chrome i { width: 10px; height: 10px; border-radius: 50%; background: var(--ln2); }
+.chrome .url { margin-left: 14px; flex: 0 1 380px; height: 22px; border-radius: var(--r-1); background: var(--s1); border: 1px solid var(--ln); font-size: 11px; color: var(--tx3); display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+.chrome .url svg { width: 12px; height: 12px; }
+.login { position: relative; min-height: 680px; display: grid; grid-template-columns: 1.2fr 420px; gap: 60px; padding: 56px 72px; overflow: hidden; background: var(--obs); isolation: isolate; }
+.login::before { content: ""; position: absolute; inset: 0; z-index: -2;
+  background-image: linear-gradient(var(--ln) 1px, transparent 1px), linear-gradient(90deg, var(--ln) 1px, transparent 1px); background-size: 44px 44px; opacity: .45;
+  -webkit-mask-image: radial-gradient(ellipse 70% 65% at 35% 40%, var(--obs) 0%, transparent 75%); mask-image: radial-gradient(ellipse 70% 65% at 35% 40%, var(--obs) 0%, transparent 75%); }
+.login::after { content: ""; position: absolute; z-index: -1; width: 900px; height: 900px; left: -160px; top: -420px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 26%, transparent), transparent 70%); filter: blur(10px); animation: drift 14s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(120px, 40px) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .login::after, .pulse { animation: none !important; } }
+.lg-l { display: flex; flex-direction: column; }
+.lg-l > .lock { margin-bottom: 70px; font-size: 24px; }
+.lg-l > .lock .wm { font-size: 24px; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-6); color: var(--tx2); border: 1px solid var(--ln2); background: color-mix(in srgb, var(--s2) 70%, transparent); padding: 4px 12px 4px 6px; border-radius: var(--r-pill); width: max-content; }
+.eyebrow b { background: var(--s3); color: var(--tx); padding: 1px 8px; border-radius: var(--r-pill); font-weight: var(--fw-m); }
+.lg-h { font-size: 46px; line-height: 1.18; font-weight: var(--fw-b); letter-spacing: .01em; margin: 18px 0 14px;
+  background: linear-gradient(180deg, var(--tx) 30%, color-mix(in srgb, var(--tx) 55%, var(--obs))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lg-sub { color: var(--tx2); font-size: var(--fs-3); max-width: 540px; margin: 0 0 40px; }
+.vals { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 620px; }
+.val { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--ln); border-radius: var(--r-3); background: color-mix(in srgb, var(--s1) 70%, transparent); backdrop-filter: blur(4px); }
+.val svg { width: 22px; height: 22px; flex: none; color: var(--tx2); margin-top: 2px; }
+.val b { display: block; }
+.val span { font-size: var(--fs-6); color: var(--tx3); }
+.lg-foot { margin-top: auto; padding-top: 40px; display: flex; gap: 20px; font-size: var(--fs-6); color: var(--tx3); }
+.lg-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); animation: pl 2.4s infinite; }
+@keyframes pl { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.lg-card { align-self: center; position: relative; padding: 34px 32px 28px; border-radius: 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--s2) 92%, transparent), color-mix(in srgb, var(--s1) 92%, transparent));
+  border: 1px solid var(--ln2); box-shadow: var(--sh-3), inset 0 1px 0 color-mix(in srgb, var(--tx) 8%, transparent); }
+.lg-card h2 { margin: 0 0 4px; font-size: var(--fs-2); }
+.lg-card .sub { color: var(--tx3); font-size: var(--fs-5); margin-bottom: 24px; }
+.fld { display: block; margin-bottom: 16px; }
+.fld span { display: block; font-size: var(--fs-6); color: var(--tx2); margin-bottom: 6px; }
+.fld div { height: 42px; border-radius: 9px; border: 1px solid var(--ln2); background: var(--obs); display: flex; align-items: center; padding: 0 12px; color: var(--tx3); font-size: var(--fs-5); gap: 8px; }
+.fld div.focus { border-color: var(--cyan); box-shadow: 0 0 0 3px var(--cyan-d); color: var(--tx); }
+.fld div svg { width: 15px; height: 15px; }
+.btn-main { width: 100%; height: 44px; border: 0; border-radius: 9px; background: var(--tx); color: var(--obs); font-weight: var(--fw-b); font-size: var(--fs-4); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
+.btn-main svg { width: 16px; height: 16px; }
+.lg-row { display: flex; justify-content: space-between; font-size: var(--fs-6); color: var(--tx3); margin: 2px 0 6px; }
+.lg-legal { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--ln); font-size: 11.5px; color: var(--tx3); line-height: 1.7; }
+
+/* ===================== 统一组件（C、D 共用） ===================== */
+.pnl { background: var(--s1); border: 1px solid var(--ln); border-radius: var(--r-3); min-width: 0; }
+.pnl > .hd { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-4) 0; }
+.pnl > .hd h3 { margin: 0; font-size: var(--fs-4); font-weight: var(--fw-b); }
+.pnl > .hd .more { margin-left: auto; font-size: var(--fs-6); color: var(--tx3); }
+.pnl > .bd { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.u-btn { height: var(--ctl-h); padding: 0 14px; border-radius: var(--r-1); border: 1px solid var(--ln2); background: var(--s2); color: var(--tx); font-size: var(--fs-5); display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; white-space: nowrap; transition: border-color var(--dur); }
+.u-btn:hover { border-color: var(--tx3); }
+.u-btn svg { width: 15px; height: 15px; color: var(--tx2); }
+.u-btn.pri { background: var(--amber); border-color: var(--amber); color: var(--obs); font-weight: var(--fw-b); }
+.u-btn.pri svg { color: var(--obs); }
+.u-btn.ghost { background: none; border-color: transparent; color: var(--tx2); }
+.u-btn.danger { background: var(--crim-d); border-color: var(--crim-d); color: var(--crim); font-weight: var(--fw-m); }
+.u-btn.sm { height: var(--ctl-h-sm); padding: 0 10px; font-size: var(--fs-6); }
+.u-btn .kbd { margin-left: 6px; }
+.kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--ln2); border-radius: 4px; padding: 0 5px; color: var(--tx3); }
+.u-chip { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: var(--r-1); font-size: var(--fs-6); font-weight: var(--fw-m); white-space: nowrap; background: var(--s3); color: var(--tx2); }
+.u-chip.a { background: var(--amber-d); color: var(--amber); } .u-chip.r { background: var(--crim-d); color: var(--crim); }
+.u-chip.c { background: var(--cyan-d); color: var(--cyan); } .u-chip.g { background: var(--ok-d); color: var(--ok); } .u-chip.v { background: var(--vio-d); color: var(--vio); }
+.u-chip.o { background: none; border: 1px solid var(--ln2); }
+.u-tabs { display: flex; gap: var(--sp-4); border-bottom: 1px solid var(--ln); }
+.u-tabs span { padding: 8px 0; font-size: var(--fs-5); color: var(--tx3); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.u-tabs span.on { color: var(--tx); border-bottom-color: var(--tx); font-weight: var(--fw-m); }
+.u-seg { display: inline-flex; border: 1px solid var(--ln); border-radius: var(--r-pill); padding: 2px; gap: 2px; }
+.u-seg button { border: 0; background: none; color: var(--tx2); border-radius: var(--r-pill); padding: 2px 10px; font-size: var(--fs-6); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.u-seg button svg { width: 13px; height: 13px; }
+.u-seg button em { font-style: normal; color: var(--tx3); }
+.u-seg button.on { background: var(--s3); color: var(--tx); }
+.u-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-5); }
+.u-tbl th { text-align: left; font-weight: var(--fw-m); color: var(--tx3); font-size: var(--fs-6); letter-spacing: .06em; padding: 8px 12px; border-bottom: 1px solid var(--ln2); white-space: nowrap; }
+.u-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--ln); color: var(--tx2); vertical-align: middle; }
+.u-tbl tr:hover td { background: var(--s2); }
+.u-tbl td.k { color: var(--tx); font-family: var(--lat); font-weight: var(--fw-b); letter-spacing: .02em; }
+.u-kpi .cap { display: block; }
+.u-kpi .n { font-family: var(--lat); font-size: var(--fs-1); font-weight: var(--fw-m); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.u-kpi .d { font-size: var(--fs-6); color: var(--tx3); }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.r { background: var(--crim); } .dot.a { background: var(--amber); } .dot.n { background: var(--tx3); } .dot.g { background: var(--ok); } .dot.c { background: var(--cyan); } .dot.v { background: var(--vio); } .dot.b { background: var(--brand); }
+.bar6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; width: 120px; }
+.bar6 i { height: 5px; border-radius: 3px; background: var(--s3); }
+.bar6 i.d { background: var(--ok); } .bar6 i.c { background: var(--cyan); }
+
+/* ===================== C · 首页（我的任务） ===================== */
+.app { display: grid; grid-template-columns: 232px 1fr; min-height: 860px; background: var(--obs); transition: grid-template-columns .25s; }
+.app.mini-nav { grid-template-columns: 60px 1fr; }
+.side { border-right: 1px solid var(--ln); background: var(--s1); padding: 14px 10px 10px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.side .brandrow { display: flex; align-items: center; gap: 10px; padding: 2px 6px 16px; }
+.side .lock { font-size: 14.5px; gap: 10px; }
+.side .lock > svg { display: none; }
+.stile { width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--s3); border: 1px solid var(--ln2); display: grid; place-items: center; color: var(--tx); }
+.stile svg { width: 19px; height: 19px; }
+.sc { font-size: 11px; color: var(--tx3); letter-spacing: .1em; padding: 14px 10px 4px; white-space: nowrap; }
+.sc-line { display: none; height: 1px; background: var(--ln); margin: 10px 6px; }
+.ri { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; color: var(--tx2); font-size: var(--fs-5); white-space: nowrap; cursor: pointer; position: relative; }
+.ri:hover { background: var(--s2); color: var(--tx); }
+.ri.on { background: var(--s3); color: var(--tx); }
+.ri.on::before { content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--tx); }
+.ri svg { width: 17px; height: 17px; flex: none; }
+.ri .bdg { margin-left: auto; font-size: 11px; font-weight: var(--fw-b); min-width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; padding: 0 5px; }
+.bdg.a { background: var(--amber-d); color: var(--amber); } .bdg.r { background: var(--crim-d); color: var(--crim); }
+.acc { margin-top: auto; border-top: 1px solid var(--ln); padding-top: 8px; }
+.acc .me { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 8px; background: var(--s2); white-space: nowrap; }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--s3); display: grid; place-items: center; font-weight: var(--fw-b); font-size: var(--fs-6); flex: none; border: 1px solid var(--ln2); }
+.acc .who { flex: 1; line-height: 1.25; font-size: var(--fs-5); } .acc .who span { display: block; font-size: 11px; color: var(--tx3); }
+.acc svg { width: 16px; height: 16px; color: var(--tx3); flex: none; }
+.app.mini-nav .side .lock, .app.mini-nav .ri .lb, .app.mini-nav .ri .bdg, .app.mini-nav .sc, .app.mini-nav .acc .who, .app.mini-nav .acc .gear { display: none; }
+.app.mini-nav .ri { justify-content: center; padding: 9px 0; }
+.app.mini-nav .side .brandrow { justify-content: center; padding: 2px 0 16px; }
+.app.mini-nav .sc-line { display: block; }
+.app.mini-nav .acc .me { justify-content: center; background: none; padding: 6px 0; }
+.main { min-width: 0; display: flex; flex-direction: column; background: radial-gradient(900px 380px at 70% -8%, var(--glow), var(--obs) 60%); }
+.topb { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 26px; border-bottom: 1px solid var(--ln); }
+.topb .crumb { font-size: var(--fs-5); color: var(--tx2); }
+.ic-btn { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; border: 1px solid var(--ln); background: none; color: var(--tx3); cursor: pointer; }
+.ic-btn svg { width: 16px; height: 16px; }
+.search { flex: 0 1 380px; margin-left: auto; height: 32px; border: 1px solid var(--ln); background: var(--s1); border-radius: 8px; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--tx3); font-size: var(--fs-5); }
+.search svg { width: 15px; height: 15px; }
+.search .kbd { margin-left: auto; }
+.home { padding: 26px 26px 36px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+.greet { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 18px 28px; align-items: center; }
+.greet h1 { margin: 0; font-size: 26px; font-weight: var(--fw-b); }
+.greet .d { color: var(--tx3); font-size: var(--fs-5); margin-top: 4px; }
+.greet .d b { color: var(--tx); font-weight: var(--fw-m); }
+.tiers { display: flex; gap: 10px; align-items: stretch; }
+.tierbox { min-width: 96px; padding: 10px 14px; border-radius: var(--r-2); border: 1px solid var(--ln); background: var(--s1); }
+.tierbox .n { font-family: var(--lat); font-size: 26px; font-weight: var(--fw-m); line-height: 1.1; }
+.tierbox .k { font-size: var(--fs-6); color: var(--tx3); display: flex; align-items: center; gap: 6px; }
+.qa { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; }
+.qa .note { margin-left: auto; }
+.tier { display: flex; align-items: center; gap: 8px; font-size: var(--fs-6); color: var(--tx3); font-weight: var(--fw-m); letter-spacing: .06em; margin: 14px 0 4px; }
+.tier:first-child { margin-top: 0; }
+.tier .cnt { color: var(--tx2); }
+.tk { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 9px 10px; border-radius: 9px; border: 1px solid transparent; }
+.tk:hover { background: var(--s2); border-color: var(--ln); }
+.tk .ico { width: 30px; height: 30px; border-radius: 8px; background: var(--s2); border: 1px solid var(--ln); display: grid; place-items: center; color: var(--tx2); }
+.tk .ico svg { width: 16px; height: 16px; }
+.tk .tt { font-size: var(--fs-5); font-weight: var(--fw-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk .mt2 { font-size: var(--fs-6); color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk .due { font-size: var(--fs-6); color: var(--tx3); white-space: nowrap; }
+.tk .due.r { color: var(--crim); }
+.tk.hidden, .tier.hidden { display: none; }
+.later { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--ln2); border-radius: 9px; font-size: var(--fs-6); color: var(--tx3); display: flex; align-items: center; gap: 8px; }
+.rail { display: flex; flex-direction: column; gap: 18px; }
+.mtg { display: grid; grid-template-columns: 46px 1fr; gap: 10px; padding: 8px 8px; border-radius: 9px; cursor: pointer; align-items: center; }
+.mtg:hover { background: var(--s2); }
+.mtg .dt { text-align: center; border: 1px solid var(--ln2); border-radius: 8px; padding: 3px 0; line-height: 1.15; }
+.mtg .dt b { display: block; font-family: var(--lat); font-size: 17px; }
+.mtg .dt span { font-size: 10px; color: var(--tx3); }
+.mtg .dt.today { border-color: var(--cyan); }
+.mtg .dt.today span { color: var(--cyan); }
+.mtg .w { min-width: 0; }
+.mtg .w div { font-size: var(--fs-5); font-weight: var(--fw-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mtg .w span { font-size: var(--fs-6); color: var(--tx3); }
+.cf { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 9px; cursor: pointer; }
+.cf:hover { background: var(--s2); }
+.cf .code { font-family: var(--lat); font-weight: var(--fw-b); font-size: var(--fs-5); width: 62px; }
+.cf .w { flex: 1; font-size: var(--fs-6); color: var(--tx3); min-width: 0; }
+.cf .num { font-family: var(--lat); font-weight: var(--fw-b); color: var(--amber); font-size: var(--fs-3); }
+.cf svg { width: 14px; height: 14px; color: var(--tx3); }
+.colors { margin: 0 26px 26px; padding: 12px 16px; border: 1px dashed var(--ln2); border-radius: var(--r-2); display: flex; gap: 22px; flex-wrap: wrap; font-size: var(--fs-6); color: var(--tx3); }
+.colors span { display: inline-flex; align-items: center; gap: 6px; }
+.colors b { color: var(--tx2); }
+.role-ctl { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-6); color: var(--tx3); margin-top: 8px; }
+.app.other-role .only-pm { display: none; }
+
+/* ===================== D · 统一 ===================== */
+.tok { width: 100%; border-collapse: collapse; font-size: var(--fs-5); }
+.tok th { text-align: left; color: var(--tx3); font-size: var(--fs-6); font-weight: var(--fw-m); letter-spacing: .06em; padding: 6px 10px; border-bottom: 1px solid var(--ln2); }
+.tok td { padding: 8px 10px; border-bottom: 1px solid var(--ln); color: var(--tx2); vertical-align: middle; }
+.tok td:first-child { font-family: var(--mono); font-size: 12px; color: var(--tx); white-space: nowrap; }
+.tok .new { font-family: var(--cjk); font-size: 10.5px; color: var(--tx3); border: 1px solid var(--ln2); border-radius: 4px; padding: 0 4px; margin-left: 6px; }
+.swc { display: inline-block; width: 18px; height: 18px; border-radius: 5px; vertical-align: middle; margin-right: 8px; border: 1px solid var(--ln2); }
+.sem { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.sem div { border: 1px solid var(--ln); border-radius: var(--r-2); padding: 12px; background: var(--s1); }
+.sem i { display: block; height: 30px; border-radius: var(--r-1); margin-bottom: 8px; }
+.sem b { display: block; font-size: var(--fs-5); }
+.sem span { font-size: var(--fs-6); color: var(--tx3); }
+.typo-scale div { display: flex; align-items: baseline; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--ln); }
+.typo-scale code { font-family: var(--mono); font-size: 11px; color: var(--tx3); width: 150px; flex: none; }
+.comp-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.sp-demo { display: flex; align-items: flex-end; gap: 14px; }
+.sp-demo div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; color: var(--tx3); }
+.sp-demo i { display: block; background: var(--cyan-d); border: 1px solid var(--cyan); }
+.sh-demo { display: flex; gap: 18px; }
+.sh-demo div { width: 110px; height: 64px; border-radius: var(--r-3); background: var(--s2); border: 1px solid var(--ln); display: grid; place-items: center; font-size: var(--fs-6); color: var(--tx3); }
+.rules li { margin-bottom: 6px; color: var(--tx2); font-size: var(--fs-5); }
+.rules b { color: var(--tx); }
+.ba { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--ln); border-radius: var(--r-3); overflow: hidden; margin-top: 18px; }
+.ba > div { padding: 18px 20px; min-width: 0; position: relative; }
+.ba .before { background: var(--obs); border-right: 1px solid var(--ln); }
+.ba .after { background: radial-gradient(500px 200px at 80% 0%, var(--glow), var(--obs) 70%); }
+.ba .tag { display: inline-block; font-size: 11px; letter-spacing: .1em; color: var(--tx3); margin-bottom: 12px; }
+.ba-title { display: flex; align-items: baseline; gap: 12px; margin: 26px 0 0; }
+.ba-title h3 { margin: 0; font-size: var(--fs-3); }
+.issues { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.issues li { font-size: var(--fs-6); color: var(--tx3); display: flex; gap: 6px; }
+.issues li b { font-family: var(--lat); color: var(--tx2); width: 14px; flex: none; }
+.mk { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: var(--s3); border: 1px solid var(--tx3); color: var(--tx2); font-size: 10px; font-family: var(--lat); display: grid; place-items: center; z-index: 2; }
+/* 现状示意：按现行 theme.css 规则还原（琥珀用于选中态、6/10 圆角混用、内边距随页面写） */
+.old-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--ln); }
+.old-tabs span { padding: 6px 8px; font-size: var(--fs-5); color: var(--tx3); border-bottom: 2px solid transparent; }
+.old-tabs span.on { color: var(--tx); border-bottom-color: var(--amber); }
+.old-pnl { background: var(--s1); border: 1px solid var(--ln); border-radius: var(--r-2); }
+.old-btnp { height: 32px; padding: 0 14px; border: 0; border-radius: var(--r-1); background: var(--amber); color: var(--obs); font-size: var(--fs-5); font-weight: 700; }
+.old-row { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-bottom: 1px solid var(--ln); font-size: var(--fs-5); color: var(--tx2); }
+.old-row.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--amber); }
+.hm { display: grid; grid-template-columns: 92px repeat(4, 1fr); gap: 4px; font-size: 11px; }
+.hm .hl { color: var(--tx3); display: flex; align-items: center; }
+.hm .hc { text-align: center; color: var(--tx3); }
+.hm .cell { height: 20px; border-radius: 4px; display: grid; place-items: center; color: var(--tx3); font-size: 10px; }
+.hm .cell.gap { border: 1px dashed var(--ln2); background: var(--s2); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: var(--fs-6); color: var(--tx3); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ===================== E · 待拍板 ===================== */
+.ref { width: 100%; border-collapse: collapse; font-size: var(--fs-5); }
+.ref th { text-align: left; color: var(--tx3); font-weight: var(--fw-m); font-size: var(--fs-6); letter-spacing: .06em; padding: 8px 12px; border-bottom: 1px solid var(--ln2); }
+.ref td { padding: 11px 12px; border-bottom: 1px solid var(--ln); vertical-align: top; color: var(--tx2); }
+.ref td:first-child { color: var(--tx); font-weight: var(--fw-m); white-space: nowrap; font-family: var(--lat); }
+.qs { counter-reset: q; display: grid; gap: 12px; }
+.q { counter-increment: q; display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 16px 18px; border: 1px solid var(--ln); border-radius: var(--r-3); background: var(--s1); }
+.q::before { content: counter(q, decimal-leading-zero); font-family: var(--lat); font-size: 22px; font-weight: 300; color: var(--tx3); }
+.q b { display: block; margin-bottom: 4px; }
+.q p { margin: 0; color: var(--tx2); font-size: var(--fs-5); }
+.q .opt { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.q .opt span { font-size: var(--fs-6); padding: 2px 10px; border: 1px solid var(--ln2); border-radius: var(--r-pill); color: var(--tx2); }
+.q .opt span.rec { border-color: var(--tx2); color: var(--tx); }
+.done { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 26px; }
+.done div { padding: 12px 14px; border: 1px solid var(--ln); border-radius: var(--r-2); font-size: var(--fs-5); color: var(--tx2); display: flex; gap: 8px; }
+.done div::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-top: 7px; flex: none; }
+
+/* ===================== v3 · 动效（纯 CSS / 原生 JS；减少动效时全部关闭） ===================== */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.page.play .rise { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0s); }
+.page.play .tk { animation: rise .4s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(.26s + var(--i, 0) * 45ms); }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes dotin { 0% { opacity: 0; transform: scale(0); } 60% { opacity: 1; transform: scale(1.35); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes halo { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
+.mark-anim path { stroke-dasharray: 1 1; }
+.mark-anim .s3, .mark-anim .s4 { transform-box: fill-box; transform-origin: center; }
+.mark-anim .s4 { opacity: 0; }
+.page.play .mark-anim .s1 { animation: draw .5s cubic-bezier(.6,0,.2,1) both; }
+.page.play .mark-anim .s2 { animation: draw .6s cubic-bezier(.6,0,.2,1) .2s both; }
+.page.play .mark-anim .s3 { animation: dotin .4s cubic-bezier(.2,.7,.2,1) .72s both; }
+.page.play .mark-anim .s4 { animation: halo .45s ease-out .75s both; }
+.net { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: .8;
+  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 32% 45%, var(--obs) 0%, transparent 80%); mask-image: radial-gradient(ellipse 70% 80% at 32% 45%, var(--obs) 0%, transparent 80%); }
+.lg-l > .lock { margin-bottom: 64px; }
+.lg-h { font-size: 40px; margin: 0 0 10px; }
+.lg-sub { margin: 0 0 28px; }
+.tags { display: flex; gap: 10px; flex-wrap: wrap; }
+.tags span { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 10px; border: 1px solid var(--ln2); border-radius: var(--r-pill); background: color-mix(in srgb, var(--s1) 70%, transparent); font-size: var(--fs-5); color: var(--tx2); }
+.tags svg { width: 15px; height: 15px; color: var(--tx); }
+.lg-card { transition: box-shadow .3s, border-color .3s; }
+.lg-card:focus-within { border-color: color-mix(in srgb, var(--brand) 45%, var(--ln2)); box-shadow: var(--sh-3), 0 0 0 4px color-mix(in srgb, var(--brand) 10%, transparent), 0 0 60px color-mix(in srgb, var(--brand) 16%, transparent); }
+.fld div { transition: border-color .2s, box-shadow .2s; }
+.fld div:focus-within { border-color: var(--cyan); box-shadow: 0 0 0 3px var(--cyan-d); color: var(--tx); }
+.fld input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--tx); font: inherit; }
+.fld input::placeholder { color: var(--tx3); }
+.greet h1 .d { font-size: var(--fs-5); font-weight: var(--fw-r); margin-left: 12px; }
+.tierbox .n { font-variant-numeric: tabular-nums; }
+.tk { transition: transform .2s cubic-bezier(.2,.7,.2,1), box-shadow .2s, background .2s, border-color .2s; }
+.tk:hover { transform: translateY(-2px); background: var(--s2); border-color: var(--ln2); box-shadow: 0 8px 20px var(--shadow), inset 0 1px 0 color-mix(in srgb, var(--tx) 10%, transparent); }
+.u-btn { transition: border-color var(--dur), transform .2s cubic-bezier(.2,.7,.2,1), filter .2s; }
+.u-btn:active { transform: scale(.95); filter: brightness(.9); }
+.breath { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); margin-right: 7px; vertical-align: 1px; animation: breath 2.4s ease-in-out infinite; }
+@keyframes breath { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cyan) 55%, transparent); opacity: 1; } 50% { box-shadow: 0 0 0 6px transparent; opacity: .55; } }
+.idea div { border-left: 0; display: flex; align-items: center; gap: 14px; padding: 12px 4px; }
+.idea svg { width: 56px; height: 56px; flex: none; }
+.idea b { margin: 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- 标准图形「对话之盾」（32 单位网格）：左上直角引号「 + 右侧收成盾尖的一笔 + 中心高亮点 -->
+    <symbol id="m1" viewBox="0 0 32 32">
+      <path d="M7 17.5V6.5h10" fill="none" stroke="currentColor" style="stroke-width:var(--sw,3)" stroke-linecap="square" stroke-linejoin="miter"/>
+      <path d="M25 11.5v6.2c0 5.4-3.9 9.1-9 11.3-2.6-1.1-4.8-2.6-6.4-4.6" fill="none" stroke="currentColor" style="stroke-width:var(--sw,3)" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="16.5" cy="16" r="2.6" style="fill:var(--acc)"/>
+    </symbol>
+    <!-- 小尺寸专用版（16 单位网格，≤20 像素时使用）：笔画对齐整像素、加粗、高亮点放大 -->
+    <symbol id="m1s" viewBox="0 0 16 16">
+      <path d="M3 9V3h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+      <path d="M13 6v3c0 2.7-2 4.4-5 5.6-1.3-.6-2.4-1.3-3.3-2.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="8.5" cy="8.5" r="1.9" style="fill:var(--acc)"/>
+    </symbol>
+    <!-- 界面线性图标（一图一义） -->
+    <symbol id="i-task" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></g></symbol>
+    <symbol id="i-proj" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></g></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6" cy="7" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="13" r="2.2"/><circle cx="7" cy="19" r="2"/><circle cx="18" cy="18" r="2"/><path d="m7.6 8.3 2.9 3.2M16.5 7.4l-3.1 3.9M10.4 14.4l-2.3 3M13.8 14.2l2.6 2.5"/></g></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h7M4 12h4M4 18h7M15 6h5M13 12h7M15 18h5"/><path d="M9.5 12h2" stroke-dasharray="1 2"/></g></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5 6.5 5h11l2.5 8.5V19H4z"/><path d="M4 13.5h4.5l1.2 2h4.6l1.2-2H20M12 3v6.5m-2.5-2 2.5 2.5 2.5-2.5"/></g></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></g></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21V4.5M5.5 4.5h11l-2 4 2 4h-11"/></g></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></g></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4.5 3.5v-3.5a2 2 0 0 1-2-2z"/><path d="M8.5 10.5h7"/></g></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6" stroke-linecap="round"/></g></symbol>
+    <symbol id="i-sign" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c3-.3 4.5-2 5.5-5 .8-2.6 2.5-3.8 3.6-2.6 1.4 1.5-2.2 4.6-.6 5.3 1.1.5 2.4-1.4 3.4-1.4.8 0 .6 1.4 1.6 1.6.7.1 1.5-.4 2.5-1"/><path d="M4 21.5h16" opacity=".5"/></g></symbol>
+    <symbol id="i-approve" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 19 6.5v5c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9v-5z"/><path d="m9 12 2.2 2.2L15.5 10"/></g></symbol>
+    <symbol id="i-exc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4.2M12 17v.1"/></g></symbol>
+    <symbol id="i-fill" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M12 11.5v5M9.5 14h5"/></g></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></g></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-side" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></g></symbol>
+    <symbol id="i-lockline" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></g></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4-5.4 7.5-5.4s6.2 1.8 7.5 5.4"/></g></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6.5C10 5 7.5 4.5 4.5 4.8v13.5c3-.3 5.5.2 7.5 1.7 2-1.5 4.5-2 7.5-1.7V4.8c-3-.3-5.5.2-7.5 1.7zM12 6.5V20"/></g></symbol>
+    <symbol id="i-house" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8 20h8M12 16v4"/></g></symbol>
+    <symbol id="i-team" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3 19c.8-3 2.8-4.6 5-4.6s4.2 1.6 5 4.6M14.5 15.2c.8-.5 1.6-.7 2.5-.7 2 0 3.4 1.4 4 4"/></g></symbol>
+  </defs>
+</svg>
+
+<header class="doc-top">
+  <div class="t"><svg><use href="#m1"/></svg>57 · 首页与品牌 v3<small>加动效、精简文字 · 讨论稿，不进仓库</small></div>
+  <nav class="dtabs">
+    <button class="on" data-p="pA">A · 品牌标识</button>
+    <button data-p="pB">B · 登录页</button>
+    <button data-p="pC">C · 首页（我的任务）</button>
+    <button data-p="pD">D · 全平台风格统一</button>
+    <button data-p="pE">E · 待拍板</button>
+  </nav>
+</header>
+
+<!-- ======================================== A ======================================== -->
+<section class="page on" id="pA">
+  <div class="ph"><h1>品牌标识 · 对话之盾（定稿候选）</h1><p>直角引号「 + 盾尖 + 信标点：有依据的对话，Agent 居中。</p></div>
+
+  <div class="hero">
+    <div class="mk-big"><span class="lbl">标准图形</span><div class="tile"><svg><use href="#m1"/></svg></div></div>
+    <div class="construct"><span class="lbl" style="position:absolute;top:12px;left:16px;font-size:11px;letter-spacing:.1em;color:var(--tx3)">构成网格 · 32 单位</span>
+      <svg id="cons" viewBox="0 0 32 32"></svg>
+      <div class="legend"><span><i class="dot n"></i>1 单位网格</span><span><i class="dot c"></i>关键线：笔画宽 3、引号臂长 10</span><span><i class="dot v"></i>保护区 = 高亮点直径 × 2</span><span><i class="dot b"></i>高亮点 r = 2.6（信标蓝）</span></div>
+    </div>
+  </div>
+  <div class="idea">
+    <div><svg viewBox="0 0 32 32"><path d="M7 17.5V6.5h10" fill="none" style="stroke:var(--tx);stroke-width:3" stroke-linecap="square"/><path d="M25 11.5v6.2c0 5.4-3.9 9.1-9 11.3-2.6-1.1-4.8-2.6-6.4-4.6" fill="none" style="stroke:var(--ln2);stroke-width:3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="16" r="2.6" style="fill:var(--ln2)"/></svg><b>引号 · 对话</b></div>
+    <div><svg viewBox="0 0 32 32"><path d="M7 17.5V6.5h10" fill="none" style="stroke:var(--ln2);stroke-width:3" stroke-linecap="square"/><path d="M25 11.5v6.2c0 5.4-3.9 9.1-9 11.3-2.6-1.1-4.8-2.6-6.4-4.6" fill="none" style="stroke:var(--tx);stroke-width:3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="16" r="2.6" style="fill:var(--ln2)"/></svg><b>盾尖 · 防护</b></div>
+    <div><svg viewBox="0 0 32 32"><path d="M7 17.5V6.5h10" fill="none" style="stroke:var(--ln2);stroke-width:3" stroke-linecap="square"/><path d="M25 11.5v6.2c0 5.4-3.9 9.1-9 11.3-2.6-1.1-4.8-2.6-6.4-4.6" fill="none" style="stroke:var(--ln2);stroke-width:3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="16" r="2.6" style="fill:var(--brand)"/></svg><b>信标点 · Agent</b></div>
+  </div>
+
+  <div class="stages">
+    <div class="stage dark"><span class="lbl">暗底 · 平台界面</span>
+      <div class="lock"><svg><use href="#m1"/></svg><span class="wm"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></div>
+      <div class="sbar-demo">
+        <div class="sbar"><div class="lock lk"><span class="sidetile"><svg><use href="#m1"/></svg></span><span class="wm" style="font-size:14.5px"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></div><i class="ph"></i><i class="ph"></i><i class="ph" style="width:70%"></i></div>
+        <div class="sbar mini"><span class="sidetile" style="margin-bottom:10px"><svg><use href="#m1"/></svg></span><i class="ph"></i><i class="ph"></i><i class="ph"></i></div>
+        <div class="note" style="align-self:center">左栏展开 / 收起<br>收起时只留 32 像素图形块</div>
+      </div>
+      <div class="row-sz">
+        <div class="sz"><svg width="64" height="64"><use href="#m1"/></svg><span>64</span></div>
+        <div class="sz"><svg width="48" height="48"><use href="#m1"/></svg><span>48</span></div>
+        <div class="sz"><svg width="32" height="32"><use href="#m1"/></svg><span>32</span></div>
+        <div class="sz"><svg width="20" height="20"><use href="#m1s"/></svg><span>20 小版</span></div>
+        <div class="sz"><svg width="16" height="16"><use href="#m1s"/></svg><span>16 小版</span></div>
+        <div class="sz"><div class="pix"><svg><use href="#m1s"/></svg></div><span>16 小版 × 6 放大</span></div>
+      </div>
+      <div class="row-sz">
+        <div class="sz"><div class="fav-tile" style="width:32px;height:32px"><svg width="22" height="22"><use href="#m1s"/></svg></div><span>favicon 32</span></div>
+        <div class="sz"><div class="fav-tile" style="width:16px;height:16px"><svg width="12" height="12"><use href="#m1s"/></svg></div><span>favicon 16</span></div>
+        <div class="sz"><div class="btab"><span class="fav-tile" style="width:16px;height:16px"><svg width="12" height="12"><use href="#m1s"/></svg></span>我的任务 · 安全咨询 Agent 平台<span class="x">×</span></div><span>浏览器标签页</span></div>
+      </div>
+    </div>
+    <div class="stage light"><span class="lbl">浅底 · 纸面（交付件封面、投屏、打印）</span>
+      <div class="lock"><svg><use href="#m1"/></svg><span class="wm on-light"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></div>
+      <div class="sbar-demo">
+        <div class="sbar"><div class="lock lk"><span class="sidetile"><svg><use href="#m1"/></svg></span><span class="wm on-light" style="font-size:14.5px"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></div><i class="ph"></i><i class="ph"></i><i class="ph" style="width:70%"></i></div>
+        <div class="sbar mini"><span class="sidetile" style="margin-bottom:10px"><svg><use href="#m1"/></svg></span><i class="ph"></i><i class="ph"></i><i class="ph"></i></div>
+        <div class="note" style="align-self:center;color:var(--paper-tx2)">浅色投屏模式下的左栏</div>
+      </div>
+      <div class="row-sz">
+        <div class="sz"><svg width="64" height="64"><use href="#m1"/></svg><span>64</span></div>
+        <div class="sz"><svg width="48" height="48"><use href="#m1"/></svg><span>48</span></div>
+        <div class="sz"><svg width="32" height="32"><use href="#m1"/></svg><span>32</span></div>
+        <div class="sz"><svg width="20" height="20"><use href="#m1s"/></svg><span>20 小版</span></div>
+        <div class="sz"><svg width="16" height="16"><use href="#m1s"/></svg><span>16 小版</span></div>
+        <div class="sz"><div class="pix"><svg><use href="#m1s"/></svg></div><span>16 小版 × 6 放大</span></div>
+      </div>
+      <div class="row-sz">
+        <div class="sz"><div class="fav-tile" style="width:32px;height:32px"><svg width="22" height="22"><use href="#m1s"/></svg></div><span>favicon 32</span></div>
+        <div class="sz"><div class="fav-tile" style="width:16px;height:16px"><svg width="12" height="12"><use href="#m1s"/></svg></div><span>favicon 16</span></div>
+        <div class="sz"><div class="btab"><span class="fav-tile" style="width:16px;height:16px"><svg width="12" height="12"><use href="#m1s"/></svg></span>我的任务 · 安全咨询 Agent 平台<span class="x">×</span></div><span>浏览器标签页</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">≤ 20 像素换小版；favicon = 深色圆角底 + 小版。</p>
+
+  <h2 style="font-size:var(--fs-2);margin:34px 0 0">字标规范</h2>
+  <div class="spec-grid">
+    <div class="card">
+      <h3>中英混排比例与基线</h3>
+      <div class="base-demo">
+        <div class="gl v" style="top:58px"><b>汉字字面上沿 = Agent 大写 A 顶线</b></div>
+        <div class="gl n" style="top:72px"><b>小写 x 字高</b></div>
+        <div class="gl c" style="top:96px"><b>共用基线</b></div>
+        <div class="lock"><svg><use href="#m1"/></svg><span class="wm"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></div>
+      </div>
+      <p class="note" style="margin:10px 0 0">苹方、微软雅黑各校一次；用 CSS 实现，不切图。</p>
+    </div>
+    <div class="card">
+      <h3>规则</h3>
+      <table class="spec">
+        <tr><td>写法</td><td>固定为“安全咨询 Agent 平台”；Agent 首字母大写，不写 AGENT、agent</td></tr>
+        <tr><td>三段层次</td><td>“安全咨询”粗体 <code>--fw-b</code> 字距 0.06em；“Agent”中粗 <code>--fw-m</code>；“平台”常规 <code>--fw-r</code>、次级文字色</td></tr>
+        <tr><td>中英比例</td><td>Agent 字号 = 中文 × 0.94，使大写 A 与汉字字面等高</td></tr>
+        <tr><td>中英间距</td><td>不用空格字符，Agent 左 0.26em、右 0.32em 外边距</td></tr>
+        <tr><td>基线</td><td>整行按基线对齐（baseline），不按垂直居中</td></tr>
+        <tr><td>图文组合</td><td>图形高 = 字号 × 1.55；图形与字间距 = 字号 × 0.55</td></tr>
+        <tr><td>最小尺寸</td><td>横版组合字号 ≥ 13 像素；图形 ≥ 16 像素；20 像素及以下用小版</td></tr>
+        <tr><td>保护区</td><td>四周留白 ≥ 高亮点直径 × 2，不与其他元素贴边</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card mt">
+    <h3>配色</h3>
+    <div class="swatches">
+      <div class="sw stage dark" style="padding:18px 14px 12px"><div class="lock"><svg><use href="#m1"/></svg><span class="wm" style="font-size:13px"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></div><small>标准 · 暗底<br>线条与字 --tx，“平台” --tx2，高亮点 --brand</small></div>
+      <div class="sw stage light" style="padding:18px 14px 12px"><div class="lock"><svg><use href="#m1"/></svg><span class="wm on-light" style="font-size:13px"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></div><small>标准 · 浅底<br>线条与字 --paper-tx，“平台” --paper-tx2，高亮点 --brand</small></div>
+      <div class="sw stage dark" style="padding:18px 14px 12px;--acc:currentColor"><div class="lock"><svg><use href="#m1"/></svg><span class="wm" style="font-size:13px"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></div><small>单色 · 暗底<br>只有一种颜色可用时（导出、灰度投屏）</small></div>
+      <div class="sw stage light" style="padding:18px 14px 12px;--acc:currentColor"><div class="lock"><svg><use href="#m1"/></svg><span class="wm on-light" style="font-size:13px"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></div><small>单色 · 浅底<br>黑白打印、传真件、盖章旁</small></div>
+    </div>
+  </div>
+
+  <div class="card mt">
+    <h3>禁用示例</h3>
+    <div class="dont">
+      <div class="dn"><div class="v"><span class="lock" style="transform:scaleX(1.45)"><svg><use href="#m1"/></svg></span></div><div class="c"><b>✕</b>拉伸或压扁图形</div></div>
+      <div class="dn"><div class="v" style="color:var(--amber)"><span class="lock" style="--acc:var(--amber)"><svg><use href="#m1"/></svg><span class="wm" style="font-size:13px"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r" style="color:var(--amber)">平台</span></span></span></div><div class="c"><b>✕</b>用琥珀等语义色（琥珀只表示“要你动手”）</div></div>
+      <div class="dn"><div class="v"><span class="lock"><svg><use href="#m1"/></svg><span class="wm" style="font-size:13px"><span class="zh b">安全咨询</span><span class="en" style="text-transform:uppercase;letter-spacing:.1em">Agent</span><span class="zh r">平台</span></span></span></div><div class="c"><b>✕</b>Agent 写成全大写或改字体</div></div>
+      <div class="dn"><div class="v"><span class="lock" style="filter:drop-shadow(0 3px 2px var(--shadow)) drop-shadow(0 0 6px var(--cyan))"><svg><use href="#m1"/></svg><span class="wm" style="font-size:13px"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></span></div><div class="c"><b>✕</b>加发光、投影、描边</div></div>
+      <div class="dn"><div class="v"><span class="lock" style="flex-direction:row-reverse"><svg style="width:.9em;height:.9em"><use href="#m1"/></svg><span class="wm" style="font-size:16px"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></span></div><div class="c"><b>✕</b>改变图文位置或比例</div></div>
+      <div class="dn"><div class="v" style="background:conic-gradient(from 30deg, var(--vio), var(--cyan), var(--ok), var(--amber), var(--vio))"><span class="lock" style="color:var(--tx)"><svg><use href="#m1"/></svg></span></div><div class="c"><b>✕</b>放在花哨或高对比背景上</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================== B ======================================== -->
+<section class="page" id="pB">
+  <div class="ph"><h1>登录页</h1><p>一句标语、三个标签；Logo 逐笔画出，背后光效与知识网络缓慢流动。</p></div>
+  <div class="frame">
+    <div class="chrome"><i></i><i></i><i></i><div class="url"><svg><use href="#i-lockline"/></svg>consult.内网 / 登录</div></div>
+    <div class="login"><svg class="net" id="net" aria-hidden="true"></svg>
+      <div class="lg-l">
+        <div class="lock rise" style="--d:0s"><svg class="mark-anim" viewBox="0 0 32 32"><path class="s1" pathLength="1" d="M7 17.5V6.5h10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/><path class="s2" pathLength="1" d="M25 11.5v6.2c0 5.4-3.9 9.1-9 11.3-2.6-1.1-4.8-2.6-6.4-4.6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle class="s4" cx="16.5" cy="16" r="2.6" style="fill:var(--brand)"/><circle class="s3" cx="16.5" cy="16" r="2.6" style="fill:var(--brand)"/></svg><span class="wm"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></div>
+        <div class="lg-h rise" style="--d:.35s">让每一份咨询交付件都有据可依</div>
+        <p class="lg-sub rise" style="--d:.45s">Agent 起草，顾问把关，判断回链条款原文。</p>
+        <div class="tags">
+          <span class="rise" style="--d:.55s"><svg><use href="#i-book"/></svg>依据可追溯</span>
+          <span class="rise" style="--d:.62s"><svg><use href="#i-team"/></svg>顾问把关</span>
+          <span class="rise" style="--d:.69s"><svg><use href="#i-lockline"/></svg>资料不出内网</span>
+        </div>
+        <div class="lg-foot rise" style="--d:.7s"><span><i class="pulse"></i>平台运行正常</span><span>所有操作留审计</span></div>
+      </div>
+      <div class="lg-card rise" style="--d:.25s">
+        <h2>登录</h2>
+        <div class="sub">使用公司分配的平台账号</div>
+        <label class="fld"><span>账号</span><div><svg><use href="#i-user"/></svg><input value="lin.zhou" autocomplete="off" aria-label="账号"></div></label>
+        <label class="fld"><span>口令</span><div><svg><use href="#i-lockline"/></svg><input type="password" placeholder="输入口令" autocomplete="off" aria-label="口令"></div></label>
+        <div class="lg-row"><span>连续 5 次错误将临时锁定</span><span>忘记口令请联系管理员</span></div>
+        <button class="btn-main" type="button" onclick="go('pC')">登录<svg><use href="#i-arrow"/></svg></button>
+        <div class="lg-legal">本平台仅供公司安全咨询团队内部使用。平台输出为差距分析、符合性初判与整改建议，不构成任何资质结论。客户资料按项目档位处理，详见告知条款。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================== C ======================================== -->
+<section class="page" id="pC">
+  <div class="ph"><h1>首页 · 升级后的“我的任务”</h1><p>唯一待办入口兼默认首页，只回答“我现在该做什么”。</p>
+    <div class="role-ctl">演示角色 <span class="u-seg" id="roleSeg"><button class="on" data-r="pm">顾问 / 项目经理</button><button data-r="other">其他角色</button></span> 其他角色无“新建项目”。</div>
+  </div>
+  <div class="frame">
+    <div class="chrome"><i></i><i></i><i></i><div class="url"><svg><use href="#i-lockline"/></svg>consult.内网 / 我的任务</div></div>
+    <div class="app" id="app">
+      <aside class="side">
+        <div class="brandrow"><span class="stile"><svg><use href="#m1"/></svg></span><span class="lock"><span class="wm" style="font-size:14.5px"><span class="zh b">安全咨询</span><span class="en">Agent</span><span class="zh r">平台</span></span></span></div>
+        <div class="ri on"><svg><use href="#i-task"/></svg><span class="lb">我的任务</span><span class="bdg a">3</span></div>
+        <div class="ri"><svg><use href="#i-proj"/></svg><span class="lb">我的项目</span></div>
+        <div class="sc">知识中心</div><div class="sc-line"></div>
+        <div class="ri"><svg><use href="#i-map"/></svg><span class="lb">知识全景</span></div>
+        <div class="ri"><svg><use href="#i-pulse"/></svg><span class="lb">健康总览</span></div>
+        <div class="ri"><svg><use href="#i-gap"/></svg><span class="lb">缺口与补齐</span></div>
+        <div class="ri"><svg><use href="#i-inbox"/></svg><span class="lb">投料箱</span></div>
+        <div class="sc">系统</div><div class="sc-line"></div>
+        <div class="ri"><svg><use href="#i-chart"/></svg><span class="lb">指标看板</span></div>
+        <div class="ri"><svg><use href="#i-flag"/></svg><span class="lb">质量事件</span><span class="bdg r">1</span></div>
+        <div class="acc"><div class="me"><div class="av">林</div><div class="who">林舟<span>项目经理</span></div><svg class="gear"><use href="#i-gear"/></svg></div></div>
+      </aside>
+      <div class="main">
+        <div class="topb">
+          <button class="ic-btn" onclick="document.getElementById('app').classList.toggle('mini-nav')" title="收起 / 展开左栏"><svg><use href="#i-side"/></svg></button>
+          <span class="crumb">我的任务</span>
+          <div class="search"><svg><use href="#i-search"/></svg>搜索项目、交付件、知识条目<span class="kbd">Ctrl K</span></div>
+        </div>
+        <div class="home">
+          <div class="greet rise" style="--d:0s">
+            <div><h1>早上好，林舟<span class="d">1 月 8 日 周五</span></h1></div>
+            <div class="tiers">
+              <div class="tierbox"><div class="n" data-to="3" style="color:var(--crim)">3</div><div class="k"><i class="dot r"></i>今天必须</div></div>
+              <div class="tierbox"><div class="n" data-to="4">4</div><div class="k"><i class="dot a"></i>本周</div></div>
+              <div class="tierbox"><div class="n" data-to="5" style="color:var(--tx2)">5</div><div class="k"><i class="dot n"></i>可以等</div></div>
+              <div class="tierbox" style="display:flex;gap:10px;align-items:center"><svg width="44" height="44" id="weekDonut"></svg><div><div class="n" style="font-size:18px"><span data-to="9">9</span>/16</div><div class="k"><i class="dot g"></i>本周已完成</div></div></div>
+            </div>
+          </div>
+          <div class="qa rise" style="--d:.1s">
+            <button class="u-btn only-pm" onclick="toast('打开“新建项目”弹框')"><svg><use href="#i-plus"/></svg>新建项目</button>
+            <button class="u-btn" onclick="toast('打开顾问助手对话')"><svg><use href="#i-chat"/></svg>问顾问助手<span class="kbd">/</span></button>
+            <button class="u-btn" onclick="toast('打开投料箱')"><svg><use href="#i-inbox"/></svg>投料</button>
+          </div>
+
+          <div class="pnl rise" style="--d:.18s">
+            <div class="hd"><h3>待办</h3>
+              <span class="u-seg" id="filt">
+                <button class="on" data-c="all">全部 <em>12</em></button>
+                <button data-c="sign"><svg><use href="#i-sign"/></svg>签署与确认 <em>5</em></button>
+                <button data-c="appr"><svg><use href="#i-approve"/></svg>审批认可 <em>3</em></button>
+                <button data-c="exc"><svg><use href="#i-exc"/></svg>例外与处置 <em>2</em></button>
+                <button data-c="fill"><svg><use href="#i-fill"/></svg>补资料 <em>2</em></button>
+              </span>
+              <span class="more">其余进每日汇总（08:30）</span>
+            </div>
+            <div class="bd" id="tasks">
+              <div class="tier"><i class="dot r"></i>今天必须 <span class="cnt">3</span></div>
+              <div class="tk" data-c="sign"><div class="ico"><svg><use href="#i-sign"/></svg></div><div style="min-width:0"><div class="tt">差距分析报告：内部评审意见 3 条待处理</div><div class="mt2">BANK-A · 中期汇报会前 · 专家评审提出</div></div><span class="due r">今天 18:00</span><button class="u-btn sm pri" onclick="toast('直达：BANK-A 差距分析报告 · 评审意见')">去处理</button></div>
+              <div class="tk" data-c="sign"><div class="ico"><svg><use href="#i-sign"/></svg></div><div style="min-width:0"><div class="tt">事实清单：6 条低置信事实待你确认</div><div class="mt2">BANK-A · 确认后才开始差距判定</div></div><span class="due r">今天</span><button class="u-btn sm pri" onclick="toast('直达：BANK-A 事实清单')">去处理</button></div>
+              <div class="tk" data-c="exc"><div class="ico"><svg><use href="#i-exc"/></svg></div><div style="min-width:0"><div class="tt">资料回流：2 项逾期未回流</div><div class="mt2">BANK-A · 现场访谈资料基线 R-15、R-18 · 客户接口人已催 2 次</div></div><span class="due r">逾期 1 天</span><button class="u-btn sm pri" onclick="toast('直达：BANK-A 会后回流')">去处理</button></div>
+              <div class="tier"><i class="dot a"></i>本周 <span class="cnt">4</span></div>
+              <div class="tk" data-c="sign"><div class="ico"><svg><use href="#i-sign"/></svg></div><div style="min-width:0"><div class="tt">中期汇报材料：选汇报版本并提交内部评审</div><div class="mt2">BANK-A · 内部评审截止（会前 3 个工作日）</div></div><span class="due">01-11</span><button class="u-btn sm" onclick="toast('直达：BANK-A 中期汇报材料')">去处理</button></div>
+              <div class="tk" data-c="appr"><div class="ico"><svg><use href="#i-approve"/></svg></div><div style="min-width:0"><div class="tt">知识条目：数据分类分级方法 v2 待认可</div><div class="mt2">知识中心 · 方法层 · 初审已通过</div></div><span class="due">01-12</span><button class="u-btn sm" onclick="toast('直达：知识认可卡')">去处理</button></div>
+              <div class="tk" data-c="fill"><div class="ico"><svg><use href="#i-fill"/></svg></div><div style="min-width:0"><div class="tt">启动会材料：补充客户接口人名单</div><div class="mt2">MFG-C · 只有你知道的信息</div></div><span class="due">01-12</span><button class="u-btn sm" onclick="toast('直达：MFG-C 启动会材料')">去处理</button></div>
+              <div class="tk" data-c="appr"><div class="ico"><svg><use href="#i-approve"/></svg></div><div style="min-width:0"><div class="tt">项目变更：访谈场次由 8 场调整为 10 场</div><div class="mt2">GRID-B · 严格档 · 需项目经理审批</div></div><span class="due">01-14</span><button class="u-btn sm" onclick="toast('直达：GRID-B 变更审批')">去处理</button></div>
+              <div class="later" id="later"><i class="dot n"></i>可以等 5 件已收起（含 1 件补资料、1 件签署与确认），每日 08:30 汇总提醒 · <a onclick="toast('展开“可以等”')">展开</a></div>
+            </div>
+          </div>
+
+          <div class="rail">
+            <div class="pnl rise" style="--d:.28s">
+              <div class="hd"><h3>下次会议</h3><span class="more">我参与的项目</span></div>
+              <div class="bd" style="padding-top:8px">
+                <div class="mtg" onclick="toast('进入 BANK-A 驾驶舱')"><div class="dt today"><b>08</b><span>今天</span></div><div class="w"><div><i class="breath" title="会议临近"></i>BANK-A · 中期汇报预备会</div><span>14:00 · 40 分钟后开始</span></div></div>
+                <div class="mtg" onclick="toast('进入 GRID-B 驾驶舱')"><div class="dt"><b>09</b><span>周六</span></div><div class="w"><div>GRID-B · 第 6 场访谈</div><span>10:00 · 客户现场 · 严格档</span></div></div>
+                <div class="mtg" onclick="toast('进入 MFG-C 驾驶舱')"><div class="dt"><b>12</b><span>周二</span></div><div class="w"><div>MFG-C · 启动会</div><span>09:30 · 客户会议室</span></div></div>
+                <div class="mtg" onclick="toast('进入 BANK-A 驾驶舱')"><div class="dt"><b>14</b><span>周四</span></div><div class="w"><div>BANK-A · 中期汇报会</div><span>14:30 · 客户管理层</span></div></div>
+              </div>
+            </div>
+            <div class="pnl rise" style="--d:.36s">
+              <div class="hd"><h3>待我确认</h3><span class="more">按项目</span></div>
+              <div class="bd" style="padding-top:8px">
+                <div class="cf" onclick="toast('进入 BANK-A，定位到待确认')"><span class="code">BANK-A</span><span class="w">评审意见、事实清单、汇报版本</span><span class="num">3</span><svg><use href="#i-arrow"/></svg></div>
+                <div class="cf" onclick="toast('进入 MFG-C，定位到待确认')"><span class="code">MFG-C</span><span class="w">接口人名单</span><span class="num">1</span><svg><use href="#i-arrow"/></svg></div>
+                <div class="cf" onclick="toast('进入 GRID-B，定位到待确认')"><span class="code">GRID-B</span><span class="w">变更审批</span><span class="num">1</span><svg><use href="#i-arrow"/></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="colors"><b>本页颜色：</b><span><i class="dot r"></i>红 = 逾期或今天必须</span><span><i class="dot a"></i>琥珀 = 要你动手</span><span><i class="dot c"></i>青 = 当前（今天）</span><span><i class="dot g"></i>绿 = 已完成</span><span>灰 = 背景信息</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================== D ======================================== -->
+<section class="page" id="pD">
+  <div class="ph"><h1>全平台风格统一</h1><p>颜色全部沿用 theme.css，只新增非颜色令牌与 --brand；下附三组前后对比。</p></div>
+
+  <h2 style="font-size:var(--fs-2);margin:0 0 12px">一 · 令牌</h2>
+  <div class="card">
+    <h3>颜色语义（全部沿用 theme.css，不新增业务色）</h3>
+    <div class="sem">
+      <div><i style="background:var(--crim)"></i><b>红 --crim</b><span>逾期、例外、阻断</span></div>
+      <div><i style="background:var(--amber)"></i><b>琥珀 --amber</b><span>要你动手：主按钮、待办角标、低于门槛</span></div>
+      <div><i style="background:var(--cyan)"></i><b>青 --cyan</b><span>当前、进行中、链接、焦点</span></div>
+      <div><i style="background:var(--ok)"></i><b>绿 --ok</b><span>已完成、达标</span></div>
+      <div><i style="background:var(--vio)"></i><b>紫 --vio</b><span>知识</span></div>
+      <div><i style="background:var(--tx)"></i><b>亮白 --tx</b><span>选中态、正文、品牌页按钮</span></div>
+      <div><i style="background:var(--brand)"></i><b>信标蓝 --brand</b><span>仅 Logo 高亮点、登录页光效</span></div>
+    </div>
+    <p class="note" style="margin:12px 0 0">面层级：--obs 页面底 → --s1 卡片 → --s2 悬停 / 输入 → --s3 选中 / 标签底；线：--ln 分隔、--ln2 控件边框；文字：--tx 正文、--tx2 次级、--tx3 说明。</p>
+  </div>
+
+  <div class="g2 mt">
+    <div class="card">
+      <h3>非颜色令牌</h3>
+      <table class="tok">
+        <tr><th>令牌</th><th>值</th><th>用在哪</th></tr>
+        <tr><td>--sp-1…6</td><td>4 / 8 / 12 / 16 / 24 / 32</td><td>全部内外边距只取这六档<span class="new">新增</span></td></tr>
+        <tr><td>--r-1</td><td>6</td><td>按钮、输入框、标签</td></tr>
+        <tr><td>--r-2</td><td>10</td><td>列表行、小卡、弹出菜单</td></tr>
+        <tr><td>--r-3</td><td>14</td><td>面板卡片、弹框<span class="new">新增</span></td></tr>
+        <tr><td>--r-pill</td><td>999</td><td>分段筛选、计数胶囊<span class="new">新增</span></td></tr>
+        <tr><td>--sh-1</td><td>内高光 1px</td><td>浮起的卡片顶边<span class="new">新增</span></td></tr>
+        <tr><td>--sh-2</td><td>0 12 28 --shadow</td><td>弹出菜单、提示<span class="new">新增</span></td></tr>
+        <tr><td>--sh-3</td><td>0 30 70 --shadow</td><td>弹框、抽屉<span class="new">新增</span></td></tr>
+        <tr><td>--fw-r / m / b</td><td>400 / 600 / 700</td><td>只用这三档字重<span class="new">新增</span></td></tr>
+        <tr><td>--ctl-h / -sm</td><td>32 / 26</td><td>按钮、输入框、分段控件高度<span class="new">新增</span></td></tr>
+        <tr><td>--dur</td><td>160ms</td><td>悬停、展开的过渡时长<span class="new">新增</span></td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>标题层级与字重</h3>
+      <div class="typo-scale">
+        <div><code>页面标题 fs-2 · b</code><span style="font-size:var(--fs-2);font-weight:var(--fw-b)">我的项目</span></div>
+        <div><code>区块标题 fs-4 · b</code><span style="font-size:var(--fs-4);font-weight:var(--fw-b)">交付件</span></div>
+        <div><code>行标题 fs-5 · m</code><span style="font-size:var(--fs-5);font-weight:var(--fw-m)">差距分析报告 · 第 3 稿</span></div>
+        <div><code>正文 fs-4 · r</code><span>每一条判断都回链到条款原文。</span></div>
+        <div><code>说明 fs-6 · r · tx3</code><span class="note">更新于 01-08 09:40</span></div>
+        <div><code>小标 fs-6 · m · 字距</code><span class="cap">知识中心</span></div>
+        <div><code>数字 lat · m · 等宽数</code><span style="font-family:var(--lat);font-size:var(--fs-1);font-weight:var(--fw-m)">87%</span></div>
+      </div>
+      <h3 style="margin-top:18px">间距与阴影</h3>
+      <div class="sp-demo"><div><i style="width:4px;height:4px"></i>4</div><div><i style="width:8px;height:8px"></i>8</div><div><i style="width:12px;height:12px"></i>12</div><div><i style="width:16px;height:16px"></i>16</div><div><i style="width:24px;height:24px"></i>24</div><div><i style="width:32px;height:32px"></i>32</div>
+        <div class="sh-demo" style="margin-left:24px"><div style="box-shadow:var(--sh-1)">sh-1</div><div style="box-shadow:var(--sh-2)">sh-2</div><div style="box-shadow:var(--sh-3)">sh-3</div></div></div>
+    </div>
+  </div>
+
+  <h2 style="font-size:var(--fs-2);margin:30px 0 12px">二 · 组件</h2>
+  <div class="g2">
+    <div class="card">
+      <h3>按钮 · 标签 · 页签 · 分段</h3>
+      <div class="comp-row"><button class="u-btn pri">提交内部评审</button><button class="u-btn">导出</button><button class="u-btn ghost">取消</button><button class="u-btn danger">确认删除</button><button class="u-btn sm">去处理</button><button class="u-btn sm pri">去处理</button></div>
+      <p class="note" style="margin:-6px 0 14px">一屏最多一个琥珀主按钮（这屏上“要你动手”的那件事）；登录页属品牌页，用亮白按钮。</p>
+      <div class="comp-row"><span class="u-chip r">逾期</span><span class="u-chip a">待你确认</span><span class="u-chip c">进行中</span><span class="u-chip g">已签署</span><span class="u-chip v">知识</span><span class="u-chip">标准档</span><span class="u-chip o">严格档</span></div>
+      <div class="comp-row" style="display:block"><div class="u-tabs"><span class="on">交付件</span><span>计划</span><span>变更</span><span>设置</span></div></div>
+      <div class="comp-row"><span class="u-seg"><button class="on">全部</button><button>项目</button><button>知识</button></span><span class="note">选中态一律用亮白，不用琥珀</span></div>
+    </div>
+    <div class="card">
+      <h3>表格 · 指标 · 图表配色规则</h3>
+      <table class="u-tbl"><tr><th>项目</th><th>阶段</th><th>状态</th></tr><tr><td class="k">BANK-A</td><td><span class="bar6"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i></span></td><td><span class="u-chip a">待你确认 3</span></td></tr></table>
+      <div class="g3" style="margin:14px 0">
+        <div class="u-kpi"><span class="cap">进行中项目</span><div class="n">3</div><div class="d">本月新增 1</div></div>
+        <div class="u-kpi"><span class="cap">交付件签署率</span><div class="n" style="color:var(--ok)">82%</div><div class="d">门槛 80%</div></div>
+        <div class="u-kpi"><span class="cap">逾期事项</span><div class="n" style="color:var(--crim)">2</div><div class="d">BANK-A 回流</div></div>
+      </div>
+      <ul class="rules" style="padding-left:18px;margin:0">
+        <li><b>一图最多一种强调色</b>，其余序列用 --tx / --tx2 / --tx3 灰阶</li>
+        <li><b>实际 / 当前</b> = 青实线；<b>计划 / 门槛</b> = --tx3 虚线</li>
+        <li><b>低于门槛的点</b> = 琥珀；<b>逾期</b> = 红；<b>达标</b> = 绿</li>
+        <li><b>热力图</b>单色深浅（绿 = 覆盖），缺口用虚线空格，不用红</li>
+        <li>图例紧贴图表，数字用 --lat 字体等宽数字</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 style="font-size:var(--fs-2);margin:30px 0 0">三 · 前后对比</h2>
+
+  <div class="ba-title"><h3>① 我的项目列表</h3><span class="note">同一套表格、标签、阶段条</span></div>
+  <div class="ba">
+    <div class="before"><span class="tag">现状示意（按现行 theme.css 规则还原）</span>
+      <div class="old-pnl" style="position:relative">
+        <span class="mk" style="right:-6px;top:-6px">1</span>
+        <div class="old-row on"><b style="width:70px">BANK-A</b><span style="flex:1">数据安全管理体系 · 中期汇报</span><span style="color:var(--amber)">待处理</span></div>
+        <div class="old-row"><b style="width:70px">GRID-B</b><span style="flex:1">网络安全治理规划 · 现场访谈 · 严格档</span><span>进行中</span></div>
+        <div class="old-row" style="padding:6px 8px"><b style="width:70px">MFG-C</b><span style="flex:1">SOC 运营体系设计 · 启动会</span><span style="color:var(--cyan)">进行中</span><span class="mk" style="position:static;margin-left:6px">2</span></div>
+      </div>
+      <ul class="issues"><li><b>1</b>选中行用琥珀竖条，和“待处理”琥珀字同色不同义</li><li><b>2</b>状态有时是纯字、有时带色，行高随写法不同</li><li><b>·</b>阶段只有文字，看不出走到哪一步</li></ul>
+    </div>
+    <div class="after"><span class="tag">统一后</span>
+      <table class="u-tbl">
+        <tr><th>项目</th><th>名称</th><th>阶段</th><th>档位</th><th>待我确认</th><th>下次会议</th></tr>
+        <tr><td class="k">BANK-A</td><td>数据安全管理体系</td><td><span class="bar6"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i></span></td><td><span class="u-chip">标准档</span></td><td><span class="u-chip a">3</span></td><td>01-08 14:00</td></tr>
+        <tr><td class="k">GRID-B</td><td>网络安全治理规划</td><td><span class="bar6"><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i></span></td><td><span class="u-chip o">严格档</span></td><td><span class="u-chip a">1</span></td><td>01-09 10:00</td></tr>
+        <tr><td class="k">MFG-C</td><td>SOC 运营体系设计</td><td><span class="bar6"><i class="d"></i><i class="c"></i><i></i><i></i><i></i><i></i></span></td><td><span class="u-chip">标准档</span></td><td><span class="u-chip a">1</span></td><td>01-12 09:30</td></tr>
+      </table>
+      <div class="legend" style="margin-top:10px"><span><i class="dot g"></i>已过节点</span><span><i class="dot c"></i>当前节点</span><span><i class="dot a"></i>要你动手</span></div>
+    </div>
+  </div>
+
+  <div class="ba-title"><h3>② 项目驾驶舱一角</h3><span class="note">同一套页签、指标卡、按钮</span></div>
+  <div class="ba">
+    <div class="before"><span class="tag">现状示意</span>
+      <div class="old-tabs" style="position:relative"><span class="on">驾驶舱</span><span>交付管理</span><span>交付设置</span><span class="mk" style="right:0;top:-4px">1</span></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;position:relative">
+        <div class="old-pnl" style="padding:14px 16px"><div class="note">交付件</div><div style="font-size:var(--fs-1);font-weight:700">8</div></div>
+        <div class="old-pnl" style="padding:10px 12px;border-radius:var(--r-1)"><div class="note">待确认</div><div style="font-size:var(--fs-2);font-weight:600;color:var(--amber)">3</div></div>
+        <div class="old-pnl" style="padding:14px 16px"><div class="note">逾期</div><div style="font-size:var(--fs-1);font-weight:700">2</div></div>
+        <span class="mk" style="left:calc(33% + 4px);top:-6px">2</span>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px"><button class="old-btnp">提交内部评审</button><button class="old-btnp">导出</button><span class="mk" style="position:static">3</span></div>
+      <ul class="issues"><li><b>1</b>页签下划线用琥珀，表示的是“选中”不是“要你动手”</li><li><b>2</b>三张指标卡的内边距、圆角、字号各不相同；“逾期”没有用红</li><li><b>3</b>两个琥珀主按钮并排，看不出哪件是最该做的</li></ul>
+    </div>
+    <div class="after"><span class="tag">统一后</span>
+      <div class="u-tabs"><span class="on">驾驶舱</span><span>交付管理</span><span>交付设置</span></div>
+      <div class="g3" style="margin-top:12px;gap:12px">
+        <div class="pnl" style="padding:var(--sp-3) var(--sp-4)"><div class="u-kpi"><span class="cap">交付件</span><div class="n">8</div><div class="d">已签署 5</div></div></div>
+        <div class="pnl" style="padding:var(--sp-3) var(--sp-4)"><div class="u-kpi"><span class="cap">待你确认</span><div class="n" style="color:var(--amber)">3</div><div class="d">最早今天 18:00</div></div></div>
+        <div class="pnl" style="padding:var(--sp-3) var(--sp-4)"><div class="u-kpi"><span class="cap">逾期</span><div class="n" style="color:var(--crim)">2</div><div class="d">资料回流 R-15、R-18</div></div></div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px"><button class="u-btn pri">提交内部评审</button><button class="u-btn">导出</button></div>
+    </div>
+  </div>
+
+  <div class="ba-title"><h3>③ 知识健康总览一角</h3><span class="note">同一套面板、热力图、图例</span></div>
+  <div class="ba">
+    <div class="before"><span class="tag">现状示意</span>
+      <div class="old-pnl" style="padding:14px 16px;position:relative"><span class="mk" style="right:-6px;top:-6px">1</span>
+        <div style="font-weight:700;margin-bottom:6px">健康总览</div>
+        <div style="font-size:var(--fs-5);color:var(--tx2);line-height:1.9">有效条目 1,284 条，占 87%；专家认可 64%。<br>数据安全：法规 95%、标准 90%、方法 78%、实践 60%。<br>网络安全：法规 92%、标准 88%、方法 70%、实践 52%。<br>个人信息保护：法规 90%、标准 72%、方法 55%、实践 30%。<br>关基保护：法规 85%、标准 80%、方法 40%、实践 <span style="color:var(--amber)">缺</span>。</div>
+      </div>
+      <ul class="issues"><li><b>1</b>文字墙：读完才知道哪里薄弱；缺口用琥珀，与“要你动手”混用</li></ul>
+    </div>
+    <div class="after"><span class="tag">统一后</span>
+      <div style="display:grid;grid-template-columns:120px 1fr;gap:18px;align-items:center">
+        <svg id="kRing" width="120" height="120" viewBox="0 0 132 132"></svg>
+        <div class="hm" id="heat"></div>
+      </div>
+      <div class="legend" style="margin-top:10px"><span><i class="dot g"></i>有效 / 覆盖（越深越全）</span><span><i class="dot v"></i>专家认可</span><span><i style="width:12px;height:10px;border:1px dashed var(--ln2);border-radius:2px;display:inline-block"></i>缺口</span></div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:14px">落地：令牌与 .u-* 组件先进 theme.css，再逐页替换，只改样式。</p>
+</section>
+
+<!-- ======================================== E ======================================== -->
+<section class="page" id="pE">
+  <div class="ph"><h1>已定事项与待拍板</h1></div>
+  <div class="done">
+    <div>Logo 定方向一“对话之盾”，另外两个方向作废</div>
+    <div>新增品牌色“信标蓝”，只用于 Logo 高亮与登录页光效</div>
+    <div>登录页保留光效、去掉扫描线</div>
+    <div>不新增工作台；首页就是升级后的“我的任务”</div>
+    <div>首页不放质量雷达、知识热力、交付累积线</div>
+    <div>首页先给顾问与项目经理；其他角色同页、无“新建项目”</div>
+    <div>登录页与首页加克制动效，减少动效时直接显示终态</div>
+    <div>介绍文字压缩到每处两行以内</div>
+    <div>登录页改为一句标语 + 三个短标签</div>
+  </div>
+  <h2 style="font-size:var(--fs-3);margin:0 0 12px">还需负责人拍板</h2>
+  <div class="qs">
+    <div class="q"><div><b>选中态从琥珀改为亮白，是否同意全平台执行？</b><p>琥珀现有 5 处表示选中，与“要你动手”冲突；改后选中一律亮白。</p>
+      <div class="opt"><span class="rec">同意，随风格统一一起改（建议）</span><span>保持现状</span></div></div></div>
+    <div class="q"><div><b>风格统一怎么落地？</b><p>先加令牌与组件进 theme.css，再按 我的任务 → 项目 → 驾驶舱 → 知识中心 → 系统 逐页 PR。</p>
+      <div class="opt"><span class="rec">一个工作项、逐页 PR、线 4 负责（建议）</span><span>一次性大改</span><span>只在新页面上用</span></div></div></div>
+    <div class="q"><div><b>信标蓝色值是否就用 #5b7cfa？</b><p>暗底与青、紫可分，浅底清楚；写进 theme.css 与 favicon 后不再改。</p>
+      <div class="opt"><span class="rec">就用 #5b7cfa（建议）</span><span>再给两档备选</span></div></div></div>
+  </div>
+  <h2 style="font-size:var(--fs-3);margin:30px 0 12px">参考（沿用第一版结论）</h2>
+  <div class="card"><table class="ref">
+    <tr><th>参考</th><th>借鉴</th><th>不借鉴</th></tr>
+    <tr><td>Linear</td><td>登录页暗色网格 + 单点光源；“我的事”按紧急程度分段；Ctrl K；左栏可收起</td><td>极简到只有列表</td></tr>
+    <tr><td>Vercel</td><td>品牌页亮白主按钮、细描边高光</td><td>大面积黑白与英文排版习惯</td></tr>
+    <tr><td>Wiz / Datadog</td><td>图表配色克制、一图一个重点（用在指标看板、健康总览）</td><td>首页铺满图表和后台状态</td></tr>
+    <tr><td>Notion</td><td>问候 + 日期开场，快捷入口紧跟其后</td><td>可编辑首页块</td></tr>
+  </table></div>
+  <p class="note" style="margin-top:18px">客户均为虚拟（BANK-A、GRID-B、MFG-C），数据为示意；唯一新增颜色为 --brand。</p>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var NS = document.querySelector("svg").namespaceURI;
+  var CSSP = { fill: 1, stroke: 1, "stroke-width": 1, "font-family": 1 };
+  function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) { if (CSSP[k]) e.style.setProperty(k, String(attrs[k])); else e.setAttribute(k, attrs[k]); } if (parent) parent.appendChild(e); return e; }
+
+  window.go = function (id) {
+    document.querySelectorAll(".page").forEach(function (p) { p.classList.toggle("on", p.id === id); });
+    document.querySelectorAll(".dtabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.p === id); });
+    window.scrollTo(0, 0); play(id);
+  };
+  document.querySelectorAll(".dtabs button").forEach(function (b) { b.onclick = function () { go(b.dataset.p); }; });
+  var tt;
+  window.toast = function (m) { var t = document.getElementById("toast"); t.textContent = m + "（演示）"; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove("on"); }, 1600); };
+
+  /* 构成网格 */
+  (function () {
+    var s = document.getElementById("cons");
+    for (var i = 0; i <= 32; i++) {
+      el("line", { x1: i, y1: 0, x2: i, y2: 32, stroke: "var(--ln)", "stroke-width": i % 8 ? 0.05 : 0.12 }, s);
+      el("line", { x1: 0, y1: i, x2: 32, y2: i, stroke: "var(--ln)", "stroke-width": i % 8 ? 0.05 : 0.12 }, s);
+    }
+    el("circle", { cx: 16.5, cy: 16, r: 5.2, fill: "none", stroke: "var(--vio)", "stroke-width": 0.1, "stroke-dasharray": "0.4 0.3" }, s);
+    el("line", { x1: 7, y1: 4.2, x2: 17, y2: 4.2, stroke: "var(--cyan)", "stroke-width": 0.1 }, s);
+    var t = el("text", { x: 12, y: 3.6, "text-anchor": "middle", fill: "var(--cyan)", "font-size": 1.3 }, s); t.textContent = "10";
+    el("line", { x1: 4.4, y1: 6.5, x2: 4.4, y2: 17.5, stroke: "var(--cyan)", "stroke-width": 0.1 }, s);
+    var t2 = el("text", { x: 3.6, y: 12.4, "text-anchor": "end", fill: "var(--cyan)", "font-size": 1.3 }, s); t2.textContent = "11";
+    var u = el("use", { href: "#m1" }, s); u.style.color = "var(--tx)";
+  })();
+
+  /* 首页：筛选、角色 */
+  document.querySelectorAll("#filt button").forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll("#filt button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      document.querySelectorAll("#tasks .tk").forEach(function (t) { t.classList.toggle("hidden", b.dataset.c !== "all" && t.dataset.c !== b.dataset.c); });
+      document.querySelectorAll("#tasks .tier").forEach(function (h) {
+        var n = h.nextElementSibling, any = false;
+        while (n && n.classList.contains("tk")) { if (!n.classList.contains("hidden")) any = true; n = n.nextElementSibling; }
+        h.classList.toggle("hidden", !any);
+      });
+    };
+  });
+  document.querySelectorAll("#roleSeg button").forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll("#roleSeg button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      document.getElementById("app").classList.toggle("other-role", b.dataset.r === "other");
+      document.querySelector("#app .who span").textContent = b.dataset.r === "other" ? "知识审核专家" : "项目经理";
+    };
+  });
+
+  /* 本周完成环 */
+  (function () {
+    var s = document.getElementById("weekDonut");
+    el("circle", { cx: 22, cy: 22, r: 19.5, fill: "none", stroke: "var(--s3)", "stroke-width": 5 }, s);
+    el("circle", { cx: 22, cy: 22, r: 19.5, fill: "none", stroke: "var(--ok)", "stroke-width": 5, "stroke-linecap": "round", pathLength: 100, "stroke-dasharray": (9 / 16 * 100) + " 100", transform: "rotate(-90 22 22)", id: "wkArc" }, s);
+  })();
+
+  /* 统一后：知识健康 */
+  (function () {
+    var s = document.getElementById("kRing");
+    el("circle", { cx: 66, cy: 66, r: 54, fill: "none", stroke: "var(--s3)", "stroke-width": 10 }, s);
+    el("circle", { cx: 66, cy: 66, r: 54, fill: "none", stroke: "var(--ok)", "stroke-width": 10, "stroke-linecap": "round", pathLength: 100, "stroke-dasharray": "87 100", transform: "rotate(-90 66 66)" }, s);
+    el("circle", { cx: 66, cy: 66, r: 41, fill: "none", stroke: "var(--s3)", "stroke-width": 4 }, s);
+    el("circle", { cx: 66, cy: 66, r: 41, fill: "none", stroke: "var(--vio)", "stroke-width": 4, "stroke-linecap": "round", pathLength: 100, "stroke-dasharray": "64 100", transform: "rotate(-90 66 66)" }, s);
+    var t = el("text", { x: 66, y: 70, "text-anchor": "middle", fill: "var(--tx)", "font-size": 26, "font-weight": 600, "font-family": "var(--lat)" }, s); t.textContent = "87%";
+    var t2 = el("text", { x: 66, y: 88, "text-anchor": "middle", fill: "var(--vio)", "font-size": 10.5 }, s); t2.textContent = "认可 64%";
+    var rows = ["数据安全", "网络安全", "个人信息保护", "关基保护"], cols = ["法规", "标准", "方法", "实践"];
+    var v = [[95, 90, 78, 60], [92, 88, 70, 52], [90, 72, 55, 30], [85, 80, 40, 0]];
+    var h = "<div></div>" + cols.map(function (c) { return '<div class="hc">' + c + "</div>"; }).join("");
+    rows.forEach(function (r, i) {
+      h += '<div class="hl">' + r + "</div>";
+      v[i].forEach(function (x) { h += x < 25 ? '<div class="cell gap">缺</div>' : '<div class="cell" title="覆盖 ' + x + '%" style="background:color-mix(in srgb, var(--ok) ' + Math.round(x * 0.72) + '%, var(--s2))"></div>'; });
+    });
+    document.getElementById("heat").innerHTML = h;
+  })();
+
+  /* ===== v3 动效 ===== */
+  var RM = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelectorAll("#tasks .tk").forEach(function (t, i) { t.style.setProperty("--i", i); });
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+  function runHome() {
+    var nums = document.querySelectorAll("#pC [data-to]"), arc = document.getElementById("wkArc"), FINAL = (9 / 16 * 100) + " 100";
+    if (RM) { nums.forEach(function (n) { n.textContent = n.dataset.to; }); arc.style.strokeDasharray = FINAL; return; }
+    nums.forEach(function (n) { n.textContent = "0"; });
+    arc.style.transition = "none"; arc.style.strokeDasharray = "0 100"; arc.getBoundingClientRect();
+    setTimeout(function () {
+      arc.style.transition = "stroke-dasharray .8s cubic-bezier(.2,.7,.2,1)"; arc.style.strokeDasharray = FINAL;
+      var t0 = performance.now();
+      (function step() {
+        var k = Math.max(0, Math.min(1, (performance.now() - t0) / 700));
+        nums.forEach(function (n) { n.textContent = Math.round(ease(k) * +n.dataset.to); });
+        if (k < 1) requestAnimationFrame(step);
+      })();
+      setTimeout(function () { nums.forEach(function (n) { n.textContent = n.dataset.to; }); }, 760);
+    }, 200);
+  }
+  /* 筛选：FLIP 平滑重排（Web Animations，原生） */
+  document.querySelectorAll("#filt button").forEach(function (b) {
+    var orig = b.onclick;
+    b.onclick = function () {
+      var items = Array.prototype.slice.call(document.querySelectorAll("#tasks .tk, #tasks .tier"));
+      var first = new Map();
+      items.forEach(function (x) { if (x.offsetParent) first.set(x, x.getBoundingClientRect().top); });
+      orig.call(b);
+      if (RM) return;
+      items.forEach(function (x) {
+        if (!x.offsetParent) return;
+        x.style.animation = "none";
+        var top = x.getBoundingClientRect().top;
+        if (first.has(x)) { var dy = first.get(x) - top; if (dy) x.animate([{ transform: "translateY(" + dy + "px)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.7,.2,1)" }); }
+        else x.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 280, delay: 60, easing: "ease-out", fill: "backwards" });
+      });
+    };
+  });
+  /* 登录页：知识节点网络，缓慢漂移、就近连线 */
+  var netOn = false;
+  function startNet() {
+    var s = document.getElementById("net"), W = 1000, H = 680;
+    if (!s.dataset.ready) {
+      s.setAttribute("viewBox", "0 0 " + W + " " + H); s.setAttribute("preserveAspectRatio", "xMidYMid slice");
+      var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+      s.nodes = []; s.lines = [];
+      var gl = el("g", {}, s), gn = el("g", {}, s);
+      for (var i = 0; i < 34; i++) {
+        var n = { x: rnd() * W, y: rnd() * H, vx: (rnd() - .5) * .22, vy: (rnd() - .5) * .22 };
+        n.c = el("circle", { r: i % 6 ? 1.8 : 2.6, fill: i % 6 ? "var(--tx3)" : "var(--brand)" }, gn);
+        s.nodes.push(n);
+      }
+      for (var a = 0; a < 34; a++) for (var b2 = a + 1; b2 < 34; b2++) s.lines.push({ a: s.nodes[a], b: s.nodes[b2], e: el("line", { stroke: "var(--tx3)", "stroke-width": .7 }, gl) });
+      s.dataset.ready = 1;
+    }
+    function draw() {
+      s.nodes.forEach(function (n) { n.c.setAttribute("cx", n.x.toFixed(1)); n.c.setAttribute("cy", n.y.toFixed(1)); });
+      s.lines.forEach(function (l) {
+        var d = Math.hypot(l.a.x - l.b.x, l.a.y - l.b.y), o = d < 160 ? (1 - d / 160) * .5 : 0;
+        l.e.setAttribute("opacity", o.toFixed(2));
+        if (o) { l.e.setAttribute("x1", l.a.x.toFixed(1)); l.e.setAttribute("y1", l.a.y.toFixed(1)); l.e.setAttribute("x2", l.b.x.toFixed(1)); l.e.setAttribute("y2", l.b.y.toFixed(1)); }
+      });
+    }
+    draw();
+    if (RM || netOn) return;
+    netOn = true;
+    (function loop() {
+      if (!document.getElementById("pB").classList.contains("on")) { netOn = false; return; }
+      s.nodes.forEach(function (n) { n.x += n.vx; n.y += n.vy; if (n.x < 0 || n.x > W) n.vx *= -1; if (n.y < 0 || n.y > H) n.vy *= -1; });
+      draw(); requestAnimationFrame(loop);
+    })();
+  }
+  function play(id) {
+    var p = document.getElementById(id);
+    p.classList.remove("play"); void p.offsetWidth; p.classList.add("play");
+    if (id === "pC") runHome();
+    if (id === "pB") startNet();
+  }
+  var h0 = location.hash.slice(1);
+  if (h0 && document.getElementById(h0)) go(h0);
+})();
+</script>
+</body>
+</html>
