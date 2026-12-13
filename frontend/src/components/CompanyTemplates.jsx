@@ -70,12 +70,12 @@ export default function CompanyTemplates() {
                   <td>{v.note}{v.reject_reason ? `（退回理由：${v.reject_reason}）` : ""}</td>
                   <td className="t3">{v.uploaded_by}</td>
                   <td className="row g6">
-                    {mode !== "readonly" && <button className="btn sm" onClick={() => api.companyTemplateTrial(v.id).catch((e) => setMsg(errText(e)))}>试导出</button>}
-                    <button className="btn sm" onClick={() => api.companyTemplateCompare(v.id).then(setCmp).catch((e) => setMsg(errText(e)))}>对比</button>
+                    {mode !== "readonly" && <button className="u-btn sm" onClick={() => api.companyTemplateTrial(v.id).catch((e) => setMsg(errText(e)))}>试导出</button>}
+                    <button className="u-btn sm" onClick={() => api.companyTemplateCompare(v.id).then(setCmp).catch((e) => setMsg(errText(e)))}>对比</button>
                     {mode === "approve" && v.status === "pending" && (
                       <>
-                        <button className="btnp sm" disabled={busy} onClick={() => run(() => api.approveCompanyTemplate(v.id), `${v.label} 已批准，新导出起用这一版`)}>批准</button>
-                        <button className="btn sm" disabled={busy} onClick={() => { setRejecting(v.id); setReason(""); }}>退回</button>
+                        <button className="u-btn pri sm" disabled={busy} onClick={() => run(() => api.approveCompanyTemplate(v.id), `${v.label} 已批准，新导出起用这一版`)}>批准</button>
+                        <button className="u-btn sm" disabled={busy} onClick={() => { setRejecting(v.id); setReason(""); }}>退回</button>
                       </>
                     )}
                   </td>
@@ -88,14 +88,14 @@ export default function CompanyTemplates() {
       {rejecting && (
         <div className="row mt8 g6">
           <input aria-label="退回理由" placeholder="退回理由（必填）" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button className="btnp sm" disabled={busy || !reason.trim()}
+          <button className="u-btn pri sm" disabled={busy || !reason.trim()}
             onClick={() => run(() => api.rejectCompanyTemplate(rejecting, reason.trim()), "已退回").then(() => setRejecting(null))}>确认退回</button>
-          <button className="btn sm" onClick={() => setRejecting(null)}>取消</button>
+          <button className="u-btn sm" onClick={() => setRejecting(null)}>取消</button>
         </div>
       )}
       {cmp && (
         <div className="pnl flat mt8" aria-label="版本对比">
-          <div className="row"><b className="sm">对比 · {cmp.version} 与 {cmp.base}</b><span className="sp" /><button className="btn sm" onClick={() => setCmp(null)}>关闭</button></div>
+          <div className="row"><b className="sm">对比 · {cmp.version} 与 {cmp.base}</b><span className="sp" /><button className="u-btn sm" onClick={() => setCmp(null)}>关闭</button></div>
           <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>部位</th><th /></tr></thead>
@@ -113,7 +113,7 @@ export default function CompanyTemplates() {
         <div className="row mt12 g6 wrap">
           <input type="file" accept=".docx" aria-label="模板文件" onChange={(e) => setFile(e.target.files?.[0] || null)} />
           <input aria-label="修订说明" placeholder="修订说明：这一版改了什么" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button className="btnp sm" disabled={busy || !file || !note.trim()}
+          <button className="u-btn pri sm" disabled={busy || !file || !note.trim()}
             onClick={() => run(() => api.uploadCompanyTemplate(file, note.trim()), "已上传，锁定区检查通过，等业务负责人审批").then(() => setNote(""))}>上传新版本</button>
         </div>
       )}
@@ -162,8 +162,8 @@ export function ClientTemplate({ code }) {
       {isManager && st.storage && !st.strict && (
         <div className="row mt8 g6">
           <input type="file" accept=".docx" aria-label="客户模板文件" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-          <button className="btnp sm" disabled={busy || !file} onClick={() => run(() => api.uploadClientTemplate(code, file), "已上传，新导出起用客户模板")}>上传客户模板</button>
-          {t && <button className="btn sm" disabled={busy} onClick={() => run(() => api.deleteClientTemplate(code), "已删除，导出改用公司模板")}>删除</button>}
+          <button className="u-btn pri sm" disabled={busy || !file} onClick={() => run(() => api.uploadClientTemplate(code, file), "已上传，新导出起用客户模板")}>上传客户模板</button>
+          {t && <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.deleteClientTemplate(code), "已删除，导出改用公司模板")}>删除</button>}
         </div>
       )}
       {msg && <div className="sub" role="status">{msg}</div>}

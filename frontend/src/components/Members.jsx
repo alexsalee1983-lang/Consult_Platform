@@ -80,10 +80,10 @@ export default function Members({ code }) {
                     {Object.entries(PROJECT_ROLES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </label>
-                <button type="button" className="btn sm" disabled={busy} onClick={() => remove(m)} aria-label={`移出 ${m.display_name}`}>移出</button>
+                <button type="button" className="u-btn sm" disabled={busy} onClick={() => remove(m)} aria-label={`移出 ${m.display_name}`}>移出</button>
               </span>
             ) : (
-              <span className={`chip ${m.project_role === "manager" ? "c-a" : "c-n"}`}>{PROJECT_ROLES[m.project_role] || m.project_role}</span>
+              <span className={`u-chip ${m.project_role === "manager" ? "c-a" : "c-n"}`}>{PROJECT_ROLES[m.project_role] || m.project_role}</span>
             )}
           </li>
         ))}
@@ -113,7 +113,7 @@ export default function Members({ code }) {
                 {Object.entries(PROJECT_ROLES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </label>
-            <button type="button" className="btnp" disabled={busy || chosen.length === 0} onClick={add}>
+            <button type="button" className="u-btn pri" disabled={busy || chosen.length === 0} onClick={add}>
               添加选中的 {chosen.length} 人为{PROJECT_ROLES[role]}
             </button>
           </div>

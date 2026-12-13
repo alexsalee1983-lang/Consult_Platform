@@ -39,16 +39,16 @@ export function FeedbackKeys({ docId, fb }) {
   return (
     <span className="row g4 wrap" aria-label={`反馈 ${docId}`}>
       {KEYS.map(([k, label, color]) => (
-        <button key={k} type="button" className="btn sm" aria-pressed={chosen === k}
+        <button key={k} type="button" className="u-btn sm" aria-pressed={chosen === k}
           style={chosen === k ? { borderColor: color, color } : undefined}
           onClick={() => fb.pick(docId, k)}>{label}</button>
       ))}
-      {chosen && note === null && <button type="button" className="btn sm" onClick={() => setNote("")}>加一句</button>}
+      {chosen && note === null && <button type="button" className="u-btn sm" onClick={() => setNote("")}>加一句</button>}
       {note !== null && (
         <>
           <input aria-label="一句话说明" className="inp w-m" style={{ height: 26 }} maxLength={200} value={note}
             placeholder="一句话说明（不写客户信息）" onChange={(e) => setNote(e.target.value)} />
-          <button type="button" className="btn sm" disabled={!note.trim()}
+          <button type="button" className="u-btn sm" disabled={!note.trim()}
             onClick={async () => { if (await fb.pick(docId, chosen, note.trim())) setNote(null); }}>提交</button>
         </>
       )}

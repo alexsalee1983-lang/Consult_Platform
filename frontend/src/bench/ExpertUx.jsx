@@ -32,7 +32,7 @@ export function ComparePanel({ versionId }) {
           <div className="sub">条目里写的</div><div className="sub">依据原文</div>
           {d.citations.map((c, i) => [
             <div key={`e${i}`} style={c.flag ? FLAG : undefined}>
-              <div className="mono sub">{c.document} {c.clause}{c.flag && <> <span className="chip c-a">{c.flag}</span></>}</div>
+              <div className="mono sub">{c.document} {c.clause}{c.flag && <> <span className="u-chip c-a">{c.flag}</span></>}</div>
               <div className="pre"><Segs segs={c.entry_segments} /></div>
             </div>,
             <div key={`s${i}`}>
@@ -88,7 +88,7 @@ export function ReviseBox({ card, onDone }) {
           <span className="sub">我改的文字不是客户信息，照原样交</span>
         </label>
       )}
-      <div className="row"><button className="btnp sm" disabled={busy || body.trim() === card.body.trim()} onClick={submit}>改完即认可</button></div>
+      <div className="row"><button className="u-btn pri sm" disabled={busy || body.trim() === card.body.trim()} onClick={submit}>改完即认可</button></div>
       {err && <div className="err" role="alert">{err}</div>}
     </div>
   );
@@ -131,8 +131,8 @@ export function GroupView({ onChanged }) {
             <div className="sb">
               <h2 className="h2">{g.label} <span className="sub mono">{g.count} 条 · 可成批 {g.clean}</span></h2>
               <span className="row g6">
-                {g.gain > 0 && <span className="chip c-n">补缺口紧迫度 {g.gain}</span>}
-                <button className="btnp sm" disabled={!n || n > d.batch_max} onClick={() => approve(g)}>认可选中的 {n} 条</button>
+                {g.gain > 0 && <span className="u-chip c-n">补缺口紧迫度 {g.gain}</span>}
+                <button className="u-btn pri sm" disabled={!n || n > d.batch_max} onClick={() => approve(g)}>认可选中的 {n} 条</button>
               </span>
             </div>
             <ul className="lst">
@@ -141,9 +141,9 @@ export function GroupView({ onChanged }) {
                   <input type="checkbox" disabled={i.flagged} checked={!!picked[i.version_id]}
                     onChange={(e) => setPicked({ ...picked, [i.version_id]: e.target.checked })} aria-label={i.title} />
                   <span className="mono sub">{i.doc_id} v{i.version}</span> {i.title}
-                  <span className="chip c-n">{i.kind_plain}</span>
+                  <span className="u-chip c-n">{i.kind_plain}</span>
                   {i.gain > 0 && <span className="sub">紧迫度 {i.gain}</span>}
-                  {i.flagged && <span className="chip c-a">{i.flag_count} 处存疑</span>}
+                  {i.flagged && <span className="u-chip c-a">{i.flag_count} 处存疑</span>}
                   {i.assigned && <span className="sub">按专长派给你</span>}
                 </li>
               ))}
@@ -189,7 +189,7 @@ export function ProfilePanel() {
           </label>
         ))}
       </div>
-      <div className="row g6"><button className="btnp sm" onClick={save}>保存</button>
+      <div className="row g6"><button className="u-btn pri sm" onClick={save}>保存</button>
         {msg && <span className="sub" role="status">{msg}</span>}</div>
       <div className="sub">
         各位专家手上的待审：{d.experts.map((x) => `${x.username} ${x.load}`).join("，") || "暂无"}；

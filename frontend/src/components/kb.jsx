@@ -25,7 +25,7 @@ export const DEID_CATEGORIES = ["客户名称", "人名", "系统名称", "网�
 
 export function Chip({ map, value }) {
   const s = map[value] || { label: value, cls: "c-n" };
-  return <span className={`chip ${s.cls}`}>{s.label}</span>;
+  return <span className={`u-chip ${s.cls}`}>{s.label}</span>;
 }
 
 export function fmtDate(at) {

@@ -19,7 +19,7 @@ function useLoad(load) {
 }
 
 function Fail({ error, onRetry }) {
-  return <><Loading error={error} /><button type="button" className="btn sm" onClick={onRetry}>重试</button></>;
+  return <><Loading error={error} /><button type="button" className="u-btn sm" onClick={onRetry}>重试</button></>;
 }
 
 // 超期汇总（咨询业务负责人督办）：卡上带明细，按已等天数排
@@ -85,7 +85,7 @@ function BatchRow({ row, kind, onDone }) {
     <li className="col g6">
       <div className="sb">
         <span><span className="mono sub">{row.doc_id}</span> {row.title}</span>
-        <button type="button" className="btn sm" aria-expanded={open} onClick={toggle}>{open ? "收起" : "逐条审"}</button>
+        <button type="button" className="u-btn sm" aria-expanded={open} onClick={toggle}>{open ? "收起" : "逐条审"}</button>
       </div>
       {open && (error ? <Loading error={error} /> : !v ? <Loading /> : (
         <div className="col g6">
@@ -157,10 +157,10 @@ export function StuckView({ refId, project, onAllDone }) {
       <textarea className="inp" rows={2} maxLength={500} aria-label="暂停理由" value={reason}
         placeholder="暂停理由（暂停项目时必填，勿写客户原文）" onChange={(e) => setReason(e.target.value)} />
       <div className="row g6">
-        {live && <button type="button" className="btnp sm" disabled={busy} onClick={() => act(() => api.cancelRun(project, refId))}>停止这次运行</button>}
-        <button type="button" className="btn sm" disabled={busy || reason.trim().length < 2}
+        {live && <button type="button" className="u-btn pri sm" disabled={busy} onClick={() => act(() => api.cancelRun(project, refId))}>停止这次运行</button>}
+        <button type="button" className="u-btn sm" disabled={busy || reason.trim().length < 2}
           onClick={() => act(() => api.pauseProject(project, reason.trim()))}>暂停项目</button>
-        <Link className="btn sm" to={`/project/${encodeURIComponent(project)}/output`}>去交付管理</Link>
+        <Link className="u-btn sm" to={`/project/${encodeURIComponent(project)}/output`}>去交付管理</Link>
       </div>
       {err && <div className="err" role="alert">{err}</div>}
     </section>
@@ -215,7 +215,7 @@ export function SettingView({ can, onAllDone }) {
           <textarea className="inp" rows={2} maxLength={500} aria-label="理由" value={reason}
             placeholder="理由（必填，审计只记哈希）" onChange={(e) => setReason(e.target.value)} />
           <div className="row g6">
-            <button type="button" className="btnp sm" disabled={busy || !value.trim() || reason.trim().length < 2} onClick={submit}>提交</button>
+            <button type="button" className="u-btn pri sm" disabled={busy || !value.trim() || reason.trim().length < 2} onClick={submit}>提交</button>
           </div>
           {notice && <div className="sub" role="status">{notice}</div>}
           {err && <div className="err" role="alert">{err}</div>}

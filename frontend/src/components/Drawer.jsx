@@ -13,7 +13,7 @@ export default function Drawer({ title, onClose, more, children }) {
     <dialog open className="drawer pnl pad" aria-label={title}>
       <div className="sb">
         <h2 className="h2">{title}</h2>
-        <button type="button" className="btn sm" aria-label="关闭" onClick={onClose}>✕</button>
+        <button type="button" className="u-btn sm" aria-label="关闭" onClick={onClose}>✕</button>
       </div>
       <div className="drawer-body">{children}</div>
       {more && <div><RelLink to={more.to} onClick={onClose}>{more.label}</RelLink></div>}

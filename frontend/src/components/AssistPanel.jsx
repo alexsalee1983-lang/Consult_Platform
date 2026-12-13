@@ -18,7 +18,7 @@ function Seg({ items, value, onChange, label, disabled }) {
   return (
     <div className="row assist-seg" role="radiogroup" aria-label={label}>
       {items.map(([k, name]) => (
-        <button key={k} type="button" role="radio" aria-checked={value === k} className={`btn sm${value === k ? " on" : ""}`}
+        <button key={k} type="button" role="radio" aria-checked={value === k} className={`u-btn sm${value === k ? " on" : ""}`}
           disabled={disabled} onClick={() => onChange(k)}>{name}</button>
       ))}
     </div>
@@ -138,14 +138,14 @@ export default function AssistPanel({ code, dcode, seq, getContext, getRange, on
         onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && prompt.trim() && !running) send(); }} />
       <div className="row">
         {running
-          ? <button className="btn" onClick={stop}>停止</button>
-          : <button className="btnp" disabled={!prompt.trim() || (mode === "options" && !(target || getRange())?.text)}
+          ? <button className="u-btn" onClick={stop}>停止</button>
+          : <button className="u-btn pri" disabled={!prompt.trim() || (mode === "options" && !(target || getRange())?.text)}
             onClick={() => send()}>{mode === "ask" ? "提问" : mode === "options" ? "给几种改法" : "改写"}</button>}
         <span className="sub">{speed === "fast" ? "快档：轻量模型，先出结果" : "深档：推理模型，更慢更细"}</span>
       </div>
       <div className="row" role="group" aria-label="一键工作流">
         {WORKFLOWS.map(([k, name]) => (
-          <button key={k} type="button" className="btn sm" disabled={running} onClick={() => send(k)}>{name}</button>
+          <button key={k} type="button" className="u-btn sm" disabled={running} onClick={() => send(k)}>{name}</button>
         ))}
       </div>
       <div className="sub">一键工作流对选中文字或本章生效，要求框可空（填了算补充要求）。</div>
@@ -160,7 +160,7 @@ export default function AssistPanel({ code, dcode, seq, getContext, getRange, on
               <li key={i}>
                 <div className="mono assist-text">{t}</div>
                 <div className="row">
-                  <button className="btn sm" onClick={() => accept(t)}>选用改法 {i + 1}</button>
+                  <button className="u-btn sm" onClick={() => accept(t)}>选用改法 {i + 1}</button>
                   <span className="sub">删 {st.removed} 字 · 增 {st.added} 字</span>
                   {gone.length > 0 && <span className="assist-bad">去掉了来源标注：{gone.join("、")}</span>}
                 </div>
@@ -180,13 +180,13 @@ export default function AssistPanel({ code, dcode, seq, getContext, getRange, on
           {done?.demo && <div className="sub">演示模式：未接入模型，以上为示例文字。</div>}
           {segs ? (
             <div className="row">
-              <button className="btnp" disabled={!canInsert} onClick={accept}>接受改写</button>
-              <button className="btn sm" onClick={discard}>放弃</button>
+              <button className="u-btn pri" disabled={!canInsert} onClick={accept}>接受改写</button>
+              <button className="u-btn sm" onClick={discard}>放弃</button>
               <span className="sub">接受后保存为新版本，签署前照样过质量门禁。</span>
             </div>
           ) : (
             <div className="row">
-              <button className="btn sm" disabled={!canInsert} onClick={() => onInsert(mode === "summary" ? `\n\n${reply.trim()}\n\n` : reply)}>
+              <button className="u-btn sm" disabled={!canInsert} onClick={() => onInsert(mode === "summary" ? `\n\n${reply.trim()}\n\n` : reply)}>
                 {mode === "edit" ? "替换选区 / 插入光标处" : mode === "summary" ? "作为新段落插入光标处" : "插入光标处"}
               </button>
               <span className="sub">插入后保存为新版本，签署前照样过质量门禁。</span>
@@ -197,7 +197,7 @@ export default function AssistPanel({ code, dcode, seq, getContext, getRange, on
       {applied && (
         <div className="row">
           <span className="sub">已替换选中的文字。</span>
-          <button className="btn sm" onClick={revert}>回退这次改写</button>
+          <button className="u-btn sm" onClick={revert}>回退这次改写</button>
         </div>
       )}
     </aside>
