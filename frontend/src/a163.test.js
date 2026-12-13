@@ -98,9 +98,10 @@ test("theme.css 定义字号 6 个令牌、圆角 2 个令牌，取值按 v1.2 �
   for (const [k, v] of Object.entries({ ...FS, ...RADIUS })) assert.match(THEME, new RegExp(`${k}: *${v}`), `${k} 应为 ${v}`);
 });
 
+// 六期 A179：品牌元素另有展示字号令牌 --fs-d1/--fs-d2 与字标比例 --fs-wm-en（设计稿 55-v3），同样只经令牌
 test("theme.css 的字号只用 --fs-* 令牌、圆角只用 --r-* 令牌（0 和 50% 除外）", () => {
   const body = THEME.replace(/:root\s*\{[\s\S]*?\}/g, "");
-  const fs = [...body.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => !/^var\(--fs-[1-6]\)$/.test(v) && v !== "inherit");
+  const fs = [...body.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => !/^var\(--fs-([1-6]|d[12]|wm-en)\)$/.test(v) && v !== "inherit");
   assert.deepEqual(fs, [], `字号未用令牌：${fs.join("，")}`);
   const rs = [...body.matchAll(/border-radius:\s*([^;}]+)/g)].map((m) => m[1].trim())
     .filter((v) => !v.split(/\s+/).every((x) => x === "0" || x === "50%" || x === "999px" || /^var\(--r-[12]\)$/.test(x)));

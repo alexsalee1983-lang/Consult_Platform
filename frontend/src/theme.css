@@ -12,7 +12,22 @@
   /* 六期 A126 浅色纸面 / 投屏：只给 .paper 容器用（交付件预览、汇报投屏、打印），取值见示意 39 */
   --paper: #f5f3ee; --paper-tx: #1d2127; --paper-tx2: #5a6270;
   --paper-ln: #dcd7cd; --paper-th: #ebe7df; --paper-ac: #0e7490;
+  --brand: #5b7cfa;   /* 六期 A179 信标蓝：只用于 Logo 高亮点与登录页光效，工作页面不用（设计稿 55-v3，负责人 2026-12-13） */
   color-scheme: dark;
+}
+/* 六期 A179：非颜色公共令牌（设计稿 55-v3“全平台风格统一”，只加不删；旧令牌照用） */
+:root {
+  --r-3: 14px; --r-pill: 999px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --fw-r: 400; --fw-m: 600; --fw-b: 700;
+  --ctl-h: 32px; --ctl-h-sm: 26px;
+  --sh-1: inset 0 1px 0 var(--ln2); --sh-2: 0 12px 28px var(--shadow); --sh-3: 0 30px 70px var(--shadow);
+  --dur: .16s;
+  --fs-d1: 40px; --fs-d2: 24px; --fs-wm-en: .94em;   /* 品牌页展示字号（登录页主标语、登录页 Logo 字标）与字标 Agent 比例，只给品牌元素用 */
+  --cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+  --lat: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial, var(--cjk);
+  --mono: "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --acc: var(--brand);   /* Logo 信标点颜色；单色场合（导出、灰度）设为 currentColor */
 }
 /* 六期 A163：版式令牌——字号 6 级、圆角 2 级（设计规范 v1.2） */
 :root { --fs-1: 28px; --fs-2: 21px; --fs-3: 16px; --fs-4: 14px; --fs-5: 13px; --fs-6: 12px; --r-1: 6px; --r-2: 10px; }
@@ -51,6 +66,13 @@ button { font: inherit; cursor: pointer; }
 .side > * { flex-shrink: 0; }   /* 矮屏整体滚动：logo、导航、系统状态都不被压缩或裁切 */
 .logo { display: flex; align-items: center; gap: 10px; padding: 0 4px; color: inherit; text-decoration: none; cursor: pointer; }   /* 点标志回首页 */
 .logo-mark { width: 30px; height: 30px; border-radius: var(--r-1); background: var(--s3); border: 1px solid var(--ln2); color: var(--tx); display: flex; align-items: center; justify-content: center; }   /* 六期 A124：Logo 用中性色，琥珀只表示“要你动手” */
+/* 六期 A179 Logo「对话之盾」：线条跟文字色，信标点 --acc；字标三段层次与中英比例按 55-v3 字标规范 */
+.logo-dot { fill: var(--acc); }
+.wm { display: inline-flex; align-items: baseline; white-space: nowrap; line-height: 1; }
+.wm-b { font-family: var(--cjk); font-weight: var(--fw-b); letter-spacing: .06em; }
+.wm-en { font-family: var(--lat); font-weight: var(--fw-m); font-size: var(--fs-wm-en); letter-spacing: -.005em; margin: 0 .32em 0 .26em; }
+.wm-r { font-family: var(--cjk); font-weight: var(--fw-r); letter-spacing: .06em; color: var(--tx2); }
+.logo-name { font-size: var(--fs-4); }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-1); color: var(--tx2); text-decoration: none; font-size: var(--fs-4); }
 .nav a.on { background: var(--s3); color: var(--tx); box-shadow: inset 2px 0 0 var(--amber); }
@@ -77,8 +99,60 @@ button { font: inherit; cursor: pointer; }
 .composer textarea { flex: 1; min-width: 0; resize: none; border: 0; background: transparent; color: var(--tx); font: inherit; outline: none; padding: 6px 0; }
 .err { color: var(--crim); } .ok-msg { color: var(--ok); }
 
-.login { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
-.login-card { width: 100%; max-width: 380px; padding: 24px; gap: 14px; }
+.login { min-height: 100%; }
+/* 六期 A179 登录页（设计稿 55-v3 B）：暗网格 + 单点信标蓝光晕 + 知识节点网络；Logo 逐笔画出；减少动效时全部直接显示终态 */
+.login-b { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 400px); gap: 60px; align-items: center; padding: 56px 72px; background: var(--obs); }
+.login-b::before { content: ""; position: absolute; inset: 0; z-index: -3; background-image: linear-gradient(var(--ln) 1px, transparent 1px), linear-gradient(90deg, var(--ln) 1px, transparent 1px); background-size: 44px 44px; opacity: .45;
+  -webkit-mask-image: radial-gradient(ellipse 70% 65% at 35% 40%, var(--obs) 0%, transparent 75%); mask-image: radial-gradient(ellipse 70% 65% at 35% 40%, var(--obs) 0%, transparent 75%); }
+.login-b::after { content: ""; position: absolute; z-index: -2; width: 900px; height: 900px; left: -160px; top: -420px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 26%, transparent), transparent 70%); filter: blur(10px); animation: lg-drift 14s ease-in-out infinite alternate; }
+@keyframes lg-drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(120px, 40px) scale(1.08); } }
+.login-net { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: .8;
+  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 32% 45%, var(--obs) 0%, transparent 80%); mask-image: radial-gradient(ellipse 70% 80% at 32% 45%, var(--obs) 0%, transparent 80%); }
+.login-net line { stroke: var(--tx3); stroke-width: .7; }
+.login-net circle { fill: var(--tx3); }
+.login-net circle.net-hi { fill: var(--brand); }
+.net-l1 { animation: lg-float 26s ease-in-out infinite alternate; }
+.net-l2 { animation: lg-float 34s ease-in-out infinite alternate-reverse; }
+@keyframes lg-float { from { transform: translate(0, 0); } to { transform: translate(-36px, 22px); } }
+.lg-l { display: flex; flex-direction: column; min-width: 0; }
+.lg-lock { display: inline-flex; align-items: center; gap: 13px; font-size: var(--fs-d2); margin-bottom: 64px; color: var(--tx); }
+.lg-h { font-size: var(--fs-d1); line-height: 1.18; font-weight: var(--fw-b); letter-spacing: .01em; margin: 0 0 10px;
+  background: linear-gradient(180deg, var(--tx) 30%, color-mix(in srgb, var(--tx) 55%, var(--obs))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lg-sub { color: var(--tx2); font-size: var(--fs-3); max-width: 540px; margin: 0 0 28px; }
+.lg-tags { display: flex; gap: 10px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.lg-tags li { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 10px; border: 1px solid var(--ln2); border-radius: 999px; background: color-mix(in srgb, var(--s1) 70%, transparent); font-size: var(--fs-5); color: var(--tx2); }
+.lg-tags svg { color: var(--tx); flex: none; }
+.lg-foot { margin-top: 56px; display: flex; gap: 20px; font-size: var(--fs-6); color: var(--tx3); }
+.lg-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.lg-pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); animation: lg-pl 2.4s infinite; }
+@keyframes lg-pl { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 50%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.lg-card { display: flex; flex-direction: column; gap: 14px; padding: 34px 32px 28px; border-radius: var(--r-2); border: 1px solid var(--ln2);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--s2) 92%, transparent), color-mix(in srgb, var(--s1) 92%, transparent));
+  box-shadow: var(--sh-3), inset 0 1px 0 color-mix(in srgb, var(--tx) 8%, transparent); transition: box-shadow .3s, border-color .3s; }
+.lg-card:focus-within { border-color: color-mix(in srgb, var(--brand) 45%, var(--ln2)); box-shadow: var(--sh-3), 0 0 0 4px color-mix(in srgb, var(--brand) 10%, transparent), 0 0 60px color-mix(in srgb, var(--brand) 16%, transparent); }
+.lg-card > .sub:first-of-type { margin-top: -10px; }
+.lg-btn { height: 44px; border: 0; border-radius: var(--r-1); background: var(--tx); color: var(--obs); font-weight: var(--fw-b); font-size: var(--fs-4); }   /* 品牌页用亮白主按钮，琥珀只表示“要你动手” */
+.lg-btn:disabled { opacity: .5; cursor: not-allowed; }
+.lg-legal { padding-top: 14px; border-top: 1px solid var(--ln); font-size: var(--fs-6); color: var(--tx3); line-height: 1.7; }
+@keyframes lg-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.login-b .rise { animation: lg-rise .5s cubic-bezier(.2,.7,.2,1) both; }
+.login-b .lg-card { animation-delay: .25s; } .login-b .lg-h { animation-delay: .35s; } .login-b .lg-sub { animation-delay: .45s; }
+.login-b .lg-tags li:nth-child(1) { animation-delay: .55s; } .login-b .lg-tags li:nth-child(2) { animation-delay: .62s; } .login-b .lg-tags li:nth-child(3) { animation-delay: .69s; } .login-b .lg-foot { animation-delay: .7s; }
+@keyframes lg-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes lg-dot { 0% { opacity: 0; transform: scale(0); } 60% { opacity: 1; transform: scale(1.35); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes lg-halo { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
+.mark-anim path { stroke-dasharray: 1 1; }
+.mark-anim .s3, .mark-anim .s4 { transform-box: fill-box; transform-origin: center; }
+.mark-anim .s4 { opacity: 0; }
+.mark-anim .s1 { animation: lg-draw .5s cubic-bezier(.6,0,.2,1) both; }
+.mark-anim .s2 { animation: lg-draw .6s cubic-bezier(.6,0,.2,1) .2s both; }
+.mark-anim .s3 { animation: lg-dot .4s cubic-bezier(.2,.7,.2,1) .72s both; }
+.mark-anim .s4 { animation: lg-halo .45s ease-out .75s both; }
+/* 减少动效：不播动画，直接显示终态（Logo 画完、文字就位、网络静止） */
+.login-b.still, .login-b.still *, .login-b.still::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .login-b, .login-b *, .login-b::after { animation: none !important; transition: none !important; } }
+@media (max-width: 900px) { .login-b { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 32px 20px; } .lg-lock { margin-bottom: 28px; } .lg-h { font-size: var(--fs-1); } .lg-foot { margin-top: 24px; } }
 .field { display: flex; flex-direction: column; gap: 5px; font-size: var(--fs-5); color: var(--tx2); }
 .field input { height: 36px; padding: 0 12px; border: 1px solid var(--ln2); border-radius: var(--r-1); background: var(--s2); color: var(--tx); font: inherit; font-size: var(--fs-4); outline: none; }
 .field input:focus { border-color: var(--amber); }
