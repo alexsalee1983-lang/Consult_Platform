@@ -788,3 +788,11 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .side.mini .logo-t, .side.mini .lbl, .side.mini .cap, .side.mini .n, .side.mini .sys-hd > span:not(.live), .side.mini .sb, .side.mini .side-proj .rail { display: none; }
 .side.mini .side-fold { position: static; }
 .side.mini .nav a { justify-content: center; padding: 7px 0; }
+/* issue 1406 第五批：项目总览、修改口令、首页的内联样式收进类（57-v3 统一外壳） */
+[data-focus] { outline: 2px solid var(--amber); outline-offset: 2px; }
+.bar > i.wv { width: calc(var(--w, 0) * 1%); }
+.bg-ok { background: var(--ok); } .bg-r { background: var(--crim); } .mt2 { margin-top: 2px; }
+.dl-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: var(--sp-1) 0 0; } .dl-kv > div { display: contents; } .dl-kv dd { margin: 0; }
+.lbl-blk { display: block; padding: var(--sp-1) 0; }
+.g2c { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
+.deid-split { display: flex; height: 8px; border-radius: var(--r-1); overflow: hidden; } .deid-split > span { flex: var(--w, 0); height: 100%; }
