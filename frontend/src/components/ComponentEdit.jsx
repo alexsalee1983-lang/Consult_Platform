@@ -15,7 +15,7 @@ export function ComponentSwitch({ value, onChange }) {
   return (
     <div role="tablist" aria-label="组件切换" style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
       {COMPONENTS.map(([k, name]) => (
-        <button key={k} type="button" role="tab" aria-selected={value === k} className={`btn sm${value === k ? " on" : ""}`}
+        <button key={k} type="button" role="tab" aria-selected={value === k} className={`u-btn sm${value === k ? " on" : ""}`}
           onClick={() => onChange(k)}>{name}</button>
       ))}
       <span className="sub" style={{ alignSelf: "center" }}>三个组件同一份数据；先点组件，再在组件里选要改的位置</span>
@@ -59,9 +59,9 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
         <ul className="lst" aria-label="页缩略图">
           {data.pages.map((p) => (
             <li key={p.no}>
-              <button type="button" className={`btn sm${p.no === page.no ? " on" : ""}`} style={{ textAlign: "left", width: "100%" }}
+              <button type="button" className={`u-btn sm${p.no === page.no ? " on" : ""}`} style={{ textAlign: "left", width: "100%" }}
                 onClick={() => { setNo(p.no); setEl(null); setMsg(""); setErr(""); }}>
-                {p.no}. {p.title} {p.status && <span className={`chip ${STATUS_CLS[p.status] || ""}`}>{p.status}</span>}
+                {p.no}. {p.title} {p.status && <span className={`u-chip ${STATUS_CLS[p.status] || ""}`}>{p.status}</span>}
               </button>
             </li>
           ))}
@@ -69,28 +69,28 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
         <div className="mw0">
           <div aria-label="当前页" className="paper slide">
             {page.elements.map((e) => (
-              <button key={`${e.kind}-${e.index}`} type="button" className={`btn sm${el && el.kind === e.kind && el.index === e.index ? " on" : ""}`}
+              <button key={`${e.kind}-${e.index}`} type="button" className={`u-btn sm${el && el.kind === e.kind && el.index === e.index ? " on" : ""}`}
                 style={{ display: "block", textAlign: "left", width: "100%", marginBottom: 4 }}
                 onClick={() => { setEl(e); setText(e.text); setMsg(""); setErr(""); }}>
-                <span className="chip">{KIND_NAME[e.kind]}</span> {e.text}
+                <span className="u-chip">{KIND_NAME[e.kind]}</span> {e.text}
               </button>
             ))}
           </div>
           {editable && textEl && (
             <div style={row}>
               <input aria-label="改后的文字" value={text} onChange={(e) => setText(e.target.value)} className="w-fill" />
-              <button type="button" className="btn sm" onClick={() => act({ action: "edit", element: el.kind, index: el.index, text })}>改这一处</button>
+              <button type="button" className="u-btn sm" onClick={() => act({ action: "edit", element: el.kind, index: el.index, text })}>改这一处</button>
             </div>
           )}
           {el && el.kind === "chart" && <div className="sub mt8">{el.hint}；切到“Excel 发现表”改对应的发现。</div>}
           {el && (el.kind === "footnote" || el.kind === "notes") && <div className="sub mt8">脚注和讲稿随正文生成，在 Word 报告里改或补来源。</div>}
           {editable && (
             <div style={row} aria-label="整页动作">
-              <button type="button" className="btn sm" onClick={() => act({ action: "move", dir: -1 })}>上移</button>
-              <button type="button" className="btn sm" onClick={() => act({ action: "move", dir: 1 })}>下移</button>
-              <button type="button" className="btn sm" onClick={() => act({ action: "split" })}>拆页</button>
-              <button type="button" className="btn sm" onClick={() => act({ action: "merge" })}>与下一页合并</button>
-              <button type="button" className="btn sm" onClick={() => act({ action: "delete" })}>删除本页</button>
+              <button type="button" className="u-btn sm" onClick={() => act({ action: "move", dir: -1 })}>上移</button>
+              <button type="button" className="u-btn sm" onClick={() => act({ action: "move", dir: 1 })}>下移</button>
+              <button type="button" className="u-btn sm" onClick={() => act({ action: "split" })}>拆页</button>
+              <button type="button" className="u-btn sm" onClick={() => act({ action: "merge" })}>与下一页合并</button>
+              <button type="button" className="u-btn sm" onClick={() => act({ action: "delete" })}>删除本页</button>
               <span className="sub">整页重写：切回 Word 报告，选中这一页的文字用“几种改法”。</span>
             </div>
           )}
@@ -151,20 +151,20 @@ export function FindingTable({ code, editable, onChanged }) {
               {data.priorities.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
             <input aria-label="改优先级的理由" placeholder="改优先级须写理由" value={reason} onChange={(e) => setReason(e.target.value)} className="w-fill" />
-            <button type="button" className="btn sm" disabled={!pr || reason.trim().length < 4}
+            <button type="button" className="u-btn sm" disabled={!pr || reason.trim().length < 4}
               onClick={() => act({ action: "priority", priority: pr, reason })}>改优先级</button>
           </div>
           <div style={row}>
             <input aria-label="现状" value={cur} onChange={(e) => setCur(e.target.value)} className="w-fill" />
-            <button type="button" className="btn sm" onClick={() => act({ action: "edit", fields: { current: cur } })}>保存现状</button>
+            <button type="button" className="u-btn sm" onClick={() => act({ action: "edit", fields: { current: cur } })}>保存现状</button>
           </div>
           <div style={row}>
             <select aria-label="合并到" value={into} onChange={(e) => setInto(e.target.value)}>
               <option value="">合并到…</option>
               {data.rows.filter((r) => r.fid !== fid && r.editable).map((r) => <option key={r.fid} value={r.fid}>{r.fid}</option>)}
             </select>
-            <button type="button" className="btn sm" disabled={!into} onClick={() => act({ action: "merge", into })}>合并</button>
-            <button type="button" className="btn sm" onClick={() => act({ action: "reject" })}>驳回（不算发现）</button>
+            <button type="button" className="u-btn sm" disabled={!into} onClick={() => act({ action: "merge", into })}>合并</button>
+            <button type="button" className="u-btn sm" onClick={() => act({ action: "reject" })}>驳回（不算发现）</button>
           </div>
         </div>
       )}
