@@ -43,10 +43,10 @@ test("顾问看知识健康：只有健康总览一页，没有覆盖与缺口�
   expect(c.textContent).not.toContain("贡献统计");
 });
 
-test("A141：知识专家看知识健康只剩健康总览；旧库存统计、使用与反馈页签跳到知识全景", async () => {
+test("A141：知识专家看知识健康只剩健康总览（A191 加回月度计划页签）；旧库存统计、使用与反馈页签跳到知识全景", async () => {
   roles = ["knowledge_expert"];
   const c = await render(<KbHealth />, "/kb/health");
-  expect(texts(c, "[role=tab]")).toEqual([]);
+  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "月度计划"])   // A191：月度计划页签接回;
   expect(c.textContent).not.toContain("贡献统计");
 });
 
@@ -109,8 +109,10 @@ const OVERVIEW = { rules_version: "r2", updated_at: "每日 06:00",
   trend: { points: [{ date: "2026-11-05", rate: 53, rules_version: "r1" }, { date: "2026-11-28", rate: 58, rules_version: "r2" },
     { date: "2026-12-05", rate: 62, rules_version: "r2" }], eta: "1 月中下旬", target: 70 },
   domains: DOMAINS,
-  cells: [{ product: "SOC", rate: 75, domains: { GOV: { writable: 1, blocked: 1, reasons: { missing: 2 } }, IAM: { undefined: 2 }, MON: { writable: 3 } } },
-    { product: "IRE", rate: 50, domains: { GOV: { writable: 1, weak: 1, reasons: { stale: 1 } }, IAM: { undefined: 1 }, MON: { writable: 2 } } }] };
+  cells: [{ product: "SOC", rate: 75, domains: { GOV: { writable: 1, blocked: 1, reasons: { missing: 2 } }, IAM: { undefined: 2 }, MON: { writable: 3 } },
+    domain_rates: { GOV: 50, IAM: null, MON: 100 } },
+    { product: "IRE", rate: 50, domains: { GOV: { writable: 1, weak: 1, reasons: { stale: 1 } }, IAM: { undefined: 1 }, MON: { writable: 2 } },
+      domain_rates: { GOV: 50, IAM: null, MON: 100 } }] };
 const CELL = { product: "SOC", domain: "GOV", scope: "银行 · 中国大陆", state: "blocked", chapters: ["D4 第 3 章", "D5 第 2 章"],
   needed_by: "BANK-A 12-15 立项要用", reasons: { missing: 2, untrusted: 1, upcoming: 1 },
   other_scopes: [{ scope: "电力 · 中国大陆", state: "weak", note: "GRID-B 业务机会" }],
@@ -129,7 +131,7 @@ test("六期 A64 健康总览首屏：一个数 + 需求已定义率 + 趋势与
   Object.assign(stub, { kbHealthOverview: ov });
   const c = await render(<KbHealth />, "/kb/health");
   await tick();
-  expect(texts(c, "[role=tab]")).toEqual([]);   // A141 后只剩健康总览一页，不出页签条
+  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "月度计划"]);   // A141 后只剩健康总览；A191 月度计划页签接回
   const big = c.querySelector('[aria-label="可写率"]').textContent;
   expect(big).toContain("62%");
   expect(big).toContain("30 天 ↑ 9 · 趋势向好，预计 1 月中下旬到 70%");
@@ -265,7 +267,7 @@ test("六期 A64 抽屉（地址带 cell 开）：三态与原因、要人做的
   expect(c.querySelector("dialog")).toBeNull();
 });
 
-test("六期 A64/A98 联调：接口报错不再回落示意数据；只有 ?demo=1 演示模式用示意数据并标明，地址带 cell 直接开抽屉", async () => {
+test("A191 D-01：接口报错照实显示错误，不回落示意数据；?demo=1 不再有演示模式，照样取真实对账", async () => {
   roles = ["knowledge_admin"];
   const err = () => Promise.reject(Object.assign(new Error("HTTP 404"), { status: 404 }));
   Object.assign(stub, { kbHealthOverview: vi.fn(err), kbHealthCell: vi.fn(err) });
@@ -274,12 +276,60 @@ test("六期 A64/A98 联调：接口报错不再回落示意数据；只有 ?dem
   expect(c.textContent).not.toContain("示意");
   expect(c.querySelector('[aria-label="知识健康热力图"]')).toBeNull();
   stub.kbHealthOverview.mockClear();
-  c = await render(<KbHealth />, "/kb/health?demo=1&cell=SOC:GOV");
-  await tick(); await tick();
-  expect(stub.kbHealthOverview).not.toHaveBeenCalled();
-  expect(c.textContent).toContain("演示数据");
-  expect(c.querySelectorAll('[aria-label="知识健康热力图"] tbody tr').length).toBe(5);
-  expect(c.querySelector('dialog[aria-label="SOC × 治理与战略"]').textContent).toContain("依据条款清单 5/7");
+  act(() => root.unmount()); el.remove();
+  stub.kbHealthOverview = vi.fn(() => Promise.resolve(OVERVIEW));
+  c = await render(<KbHealth />, "/kb/health?demo=1");
+  await tick();
+  expect(stub.kbHealthOverview).toHaveBeenCalledTimes(1);
+  expect(c.textContent).not.toContain("演示数据");
+  expect(c.querySelectorAll('[aria-label="知识健康热力图"] tbody tr').length).toBe(2);
+});
+
+test("A191：健康总览四类图表——三环、30 天走势、各域可写率雷达、逐产品可写率，数字全取接口", async () => {
+  roles = ["knowledge_admin"];
+  Object.assign(stub, { kbHealthOverview: () => Promise.resolve({ ...OVERVIEW, basis_rate: 91, basis_target: 95 }) });
+  const c = await render(<KbHealth />, "/kb/health");
+  await tick();
+  const rings = c.querySelectorAll('[aria-label="三环"] svg[role=img]:not(.spark)');
+  expect([...rings].map((r) => r.getAttribute("aria-label"))).toEqual(["可写率 62%", "需求已定义率 74%", "依据层可用率 91%"]);
+  expect(rings[2].innerHTML).toContain("var(--crim)");        // 低于门槛红，一色一义
+  expect(rings[0].innerHTML).toContain("var(--amber)");       // 62%：50～80 琥珀
+  const tr = c.querySelector('[aria-label="30 天走势"]');
+  expect(tr.querySelector("svg polyline").getAttribute("points").split(" ")).toHaveLength(3);
+  const rd = c.querySelector('[aria-label="各域可写率"]');
+  expect(rd.textContent).toContain("SOC");
+  expect(texts(rd, "svg text")).toEqual(["治理与战略", "身份与访问", "安全监测与运营"]);
+  expect([...rd.querySelectorAll("circle[data-light]")].map((x) => x.dataset.light)).toEqual(["y", "g", "ok"]);
+  const bars = c.querySelector('[aria-label="逐产品可写率"]');
+  expect(texts(bars, ".sb")).toEqual(["SOC75%", "IRE50%"]);
+  expect([...bars.querySelectorAll(".hbar > i")].map((x) => x.className)).toEqual(["bg-a", "bg-a"]);   // 75%、50%：同 rateTone，琥珀
+  expect(c.textContent).not.toContain("演示数据");
+});
+
+test("A191 perf：试写校准、缺口去向与对账并发取，不等对账返回", async () => {
+  roles = ["knowledge_admin"];
+  const trial = vi.fn(() => new Promise(() => {}));
+  const board = vi.fn(() => new Promise(() => {}));
+  Object.assign(stub, { kbHealthOverview: () => new Promise(() => {}), kbTrialCalibration: trial, kbGapBoard: board });
+  await render(<KbHealth />, "/kb/health");
+  expect(trial).toHaveBeenCalledTimes(1);
+  expect(board).toHaveBeenCalledTimes(1);
+});
+
+test("A191 第五节 #9：月度计划作为健康总览页签接回，只给能处理的角色；顾问不出页签", async () => {
+  roles = ["knowledge_admin"];
+  const plan = vi.fn(() => new Promise(() => {}));
+  Object.assign(stub, { kbHealthOverview: () => new Promise(() => {}), kbMonthPlan: plan, kbRevisionMonthly: plan });
+  const c = await render(<KbHealth />, "/kb/health?tab=plan");
+  expect(texts(c, "[role=tab]")).toEqual(["健康总览", "月度计划"]);
+  expect(c.querySelector('[role=tab][aria-selected="true"]').textContent).toBe("月度计划");
+  expect(plan).toHaveBeenCalledTimes(2);
+  act(() => root.unmount()); el.remove();
+  roles = ["consultant"];
+  plan.mockClear();
+  const c2 = await render(<KbHealth />, "/kb/health?tab=plan");
+  expect(texts(c2, "[role=tab]")).toEqual([]);
+  expect(plan).not.toHaveBeenCalled();
 });
 
 test("六期 B57 健康总览只加一行试写校准入口：上次校准日期 · 偏差 n 格 · 待审建议（去我的任务）", async () => {
@@ -307,7 +357,8 @@ test("六期 B57 尚未校准、无待审建议时只显示状态，不给入口
 test("六期 A91（F11/F12）：顾问、项目经理从项目行点开只到格子状态抽屉，不出采集、投料箱等去补链接", async () => {
   for (const [r, links] of [[["consultant"], 0], [["knowledge_admin"], 1]]) {
     roles = r;
-    const c = await render(<KbHealth />, "/kb/health?demo=1&cell=SOC:GOV");
+    Object.assign(stub, { kbHealthOverview: () => Promise.resolve(OVERVIEW), kbHealthCell: () => Promise.resolve(CELL) });
+    const c = await render(<KbHealth />, "/kb/health?cell=SOC:GOV");
     await tick(); await tick();
     const dr = c.querySelector('dialog[aria-label="SOC × 治理与战略"]');
     // 54-v4 F11/F12：顾问、项目经理只看状态与受影响章节，不出条款与槽位明细

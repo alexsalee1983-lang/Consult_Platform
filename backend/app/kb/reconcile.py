@@ -513,7 +513,9 @@ def overview(db: Session, product: str | None = None, industry: str | None = Non
             "filters": _filters(eng, combo),
             "applied": {"industry": ind, "region": region_name(jur),
                         "product": product.upper() if product else "全部"},
-            "cells": [{"product": p, "rate": r["rate"], "domains": {k: _chapter_counts(v) for k, v in heat[p].items()}}
+            # A191（#1433）：domain_rates 给健康总览雷达，按格 可写章节 / 影响章节，前端不另算
+            "cells": [{"product": p, "rate": r["rate"], "domains": {k: _chapter_counts(v) for k, v in heat[p].items()},
+                       "domain_rates": {k: _domain_rate(v) for k, v in heat[p].items()}}
                       for p, r in zip(prods, rows, strict=True)]}
 
 
@@ -543,6 +545,15 @@ def _chapter_counts(h: Mapping[str, Any]) -> dict[str, int]:
     why = h.get("reasons") or {}
     return {"writable": ch.get("writable", 0), "weak": ch.get("weak", 0), "blocked": ch.get("blocked", 0),
             "reasons": {PAGE_REASON[k]: why[k] for k in REASONS if why.get(k)}}
+
+
+def _domain_rate(h: Mapping[str, Any]) -> int | None:
+    """各域可写率（A191）：该格 可写章节 / 影响章节，与热力图格大字同源；灰格、没有影响章节为 None。"""
+    if h.get("status") == "grey":
+        return None
+    ch = h.get("chapters") or {}
+    n = sum(ch.get(k, 0) for k in CHAPTER[:3])
+    return round(100 * ch.get("writable", 0) / n) if n else None
 
 
 def _page_trend(trend: Mapping[str, Any]) -> dict[str, Any]:

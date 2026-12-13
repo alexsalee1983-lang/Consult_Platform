@@ -164,6 +164,6 @@ describe("一数一源", () => {
     expect(tradeoffText({ writable_rate: 54, tradeoff: { blocked: 2, expected_by: null } })).toMatch(/^可写率 54% · /);
     expect(kbLineText({ defined: true, knowledge_blocked: 2, client_missing: 3 })).toBe("知识：2 章不能写 · 客户资料：3 项未到");
     const rateCalc = FILES.filter(([, s]) => /writable_rate\s*=(?!=)|writable_rate:\s*Math\./.test(s)).map(([f]) => f);
-    expect(rateCalc.filter((f) => f !== "kbHealth.js")).toEqual([]);   // kbHealth.js 只有 ?demo=1 的示意数据
+    expect(rateCalc.filter((f) => f !== "kbHealth.js")).toEqual([]);   // A191 起 kbHealth.js 也不带示意数据
   });
 });
