@@ -78,3 +78,42 @@ def test_compose_passes_thresholds() -> None:
     text = COMPOSE.read_text(encoding="utf-8")
     assert "LOGIN_RATE_PER_MIN: ${LOGIN_RATE_PER_MIN:-20}" in text
     assert "LOGIN_RATE_BURST: ${LOGIN_RATE_BURST:-20}" in text
+
+
+# ---- #1393 渗透修复：CSP 去 style-src 'unsafe-inline'，补 CORP/COEP ----
+INDEX_HTML = NGINX.parent / "index.html"
+
+
+def _csp(app: str) -> str:
+    m = re.search(r'add_header Content-Security-Policy "([^"]+)" always;', app)
+    assert m, "缺 CSP 头"
+    return m.group(1)
+
+
+def test_csp_style_src_no_unsafe_inline() -> None:
+    app = (NGINX / "app.inc").read_text(encoding="utf-8")
+    csp = _csp(app)
+    assert "unsafe-inline" not in csp and "unsafe-eval" not in csp
+    style = re.search(r"style-src ([^;]+)", csp)
+    assert style and style.group(1).split() == ["'self'", "'nonce-$request_id'"]
+    assert re.search(r"script-src 'self';", csp)
+
+
+def test_cross_origin_isolation_headers() -> None:
+    app = (NGINX / "app.inc").read_text(encoding="utf-8")
+    assert "add_header Cross-Origin-Resource-Policy same-origin always;" in app
+    assert "add_header Cross-Origin-Embedder-Policy require-corp always;" in app
+    assert "add_header Cross-Origin-Opener-Policy same-origin always;" in app
+
+
+def test_index_html_gets_request_nonce() -> None:
+    """nonce 只能按请求生成：index.html 占位符由 nginx sub_filter 换成 $request_id，且 index.html 不缓存。"""
+    app = (NGINX / "app.inc").read_text(encoding="utf-8")
+    block = re.search(r"location = /index\.html \{(.*?)\n\}", app, re.S)
+    assert block, "缺 location = /index.html"
+    body = block.group(1)
+    assert "sub_filter __CSP_NONCE__ $request_id;" in body and "sub_filter_once off;" in body
+    assert "expires -1;" in body
+    assert "add_header" not in body, "location 内写 add_header 会让 server 级安全头全部失效"
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    assert '<meta name="csp-nonce" content="__CSP_NONCE__" />' in html

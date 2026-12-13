@@ -21,3 +21,22 @@ test("登录 → 我的项目 → 驾驶舱", async ({ page }) => {
   await page.waitForTimeout(3000);   // 等驾驶舱各面板的接口都回来
   expect(errors).toEqual([]);
 });
+
+// #1393：CSP 不放 style-src 'unsafe-inline'；index.html 的 nonce 与本次响应头一致；页面无 CSP 违规
+test("CSP 头与 nonce、跨源隔离头", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__cspViolations = [];
+    document.addEventListener("securitypolicyviolation", (e) => window.__cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  const resp = await page.goto("/login");
+  const h = resp.headers();
+  const csp = h["content-security-policy"];
+  expect(csp).not.toContain("unsafe-inline");
+  const nonce = /style-src 'self' 'nonce-([0-9a-f]{32})'/.exec(csp)?.[1];
+  expect(nonce).toBeTruthy();
+  expect(await page.locator('meta[name="csp-nonce"]').getAttribute("content")).toBe(nonce);
+  expect(h["cross-origin-resource-policy"]).toBe("same-origin");
+  expect(h["cross-origin-embedder-policy"]).toBe("require-corp");
+  await expect(page.getByLabel("用户名")).toBeVisible();
+  expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+});

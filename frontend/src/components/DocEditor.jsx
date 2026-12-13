@@ -8,6 +8,7 @@ import { GFM, parser as mdParser } from "@lezer/markdown";
 import { EditorView, keymap, placeholder as placeholderExt, drawSelection } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { buildCandidates, mentionComplete, refreshMention } from "../editor/mention.js";
+import { cspNonce } from "../cspNonce.js";
 import { External, createState, docText, insertWithSources, refDecorations, replaceRangeIfUnchanged, selectionAsk } from "../editor/core.js";
 
 // 只取 @lezer/markdown 语法树做高亮：@codemirror/lang-markdown 会静态拉入 lang-html/css/javascript（嵌套代码高亮用），
@@ -100,6 +101,7 @@ const DocEditor = forwardRef(function DocEditor({ value, onChange, placeholder =
         refDecorations(unresolved || new Set()),
         selectionAsk((r) => onAskRef.current?.(r)),
         mentionComplete(() => candRef.current, (kind, q) => onQueryRef.current?.(kind, q)),
+        EditorView.cspNonce.of(cspNonce()),
         EditorView.contentAttributes.of({ "aria-label": ariaLabel, spellcheck: "false" }),
         EditorView.updateListener.of((u) => {
           if (u.docChanged && !u.transactions.some((t) => t.annotation(External))) onChangeRef.current(docText(u.state));
