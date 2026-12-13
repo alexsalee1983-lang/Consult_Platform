@@ -127,7 +127,7 @@ def test_runtime_failures_carry_troubleshoot_hints(tmp_path: Path) -> None:
     for name in ("docker", "crontab"):
         f = stub / name
         f.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8", newline="\n")
-        os.chmod(f, 0o755)
+        os.chmod(f, 0o700)  # 桩脚本只需属主可执行
     env_file = tmp_path / "env"
     env_file.write_text(PROD_OK, encoding="utf-8", newline="\n")
     cmd = (f'PATH="{stub.as_posix()}:$PATH" "$BASH" "$0" --env-file "{env_file.as_posix()}"'

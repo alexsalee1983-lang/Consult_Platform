@@ -24,14 +24,14 @@ def test_backend_and_worker_rootfs_readonly_with_tmp_tmpfs():
         svc = services[name]
         assert svc.get("read_only") is True, name
         tmpfs = svc.get("tmpfs") or []
-        assert any(t.split(":", 1)[0] == "/tmp" for t in tmpfs), name
+        assert any(t.split(":", 1)[0] == "/tmp" for t in tmpfs), name  # nosec B108  只核对 compose 配置里的 tmpfs 挂载点，不读写文件
 
 
 def test_known_write_paths_under_tmp():
     # worker 心跳文件（容器健康检查读它）
-    assert worker.ALIVE_FILE.as_posix().startswith("/tmp/")
+    assert worker.ALIVE_FILE.as_posix().startswith("/tmp/")  # nosec B108  断言路径前缀，不读写文件
     hc = " ".join(_compose()["services"]["worker"]["healthcheck"]["test"])
-    assert "/tmp/worker.alive" in hc
+    assert "/tmp/worker.alive" in hc  # nosec B108  断言健康检查命令文本，不读写文件
 
 
 def test_no_docker_cp_from_container_tmp():

@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { hasRole, ROLE_NAMES, useAuth } from "../auth.jsx";
 import { LoadFail, Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
+import Icon from "../components/Icon.jsx";
 import AskNowDrawer from "../components/AskNowDrawer.jsx";
 import ExtractionDrawer from "../components/ExtractionDrawer.jsx";
 import Drawer from "../components/Drawer.jsx";
@@ -470,7 +471,14 @@ function CountUp({ to }) {
 
 // A180：首页顶部——问候、三层计数、本周完成环
 const TIERS = [["today", "今天必须", "r"], ["week", "本周", "a"], ["wait", "可以等", "n"]];
-function Greet({ user, tasks, now }) {
+const GROUP_ICON = { sign: "sign", approve: "approve", exception: "exc", material: "fill" };
+
+// #1406（57-v3）：“可以等”收起行写明含哪几类、几点汇总提醒
+export function waitLine(L) {
+  const parts = L.groups.map((g) => `${g.rows.length} 件${g.name}`);
+  return `可以等 ${L.count} 件已收起${parts.length ? `（含 ${parts.join("、")}）` : ""}，每日 08:30 汇总提醒`;
+}
+function Greet({ user, tasks, now, sum }) {
   const counts = layerCount(tasks);
   const [tally, setTally] = useState(null);
   useEffect(() => {
@@ -481,7 +489,8 @@ function Greet({ user, tasks, now }) {
   const pct = tally?.total ? (tally.done / tally.total) * 100 : 0;
   return (
     <div className="greet">
-      <h1 className="h1">{greeting(now.getHours())}，{user?.displayName || user?.username || "你好"}<span className="sub greet-d">{dayLabel(now)}</span></h1>
+      <div><h1 className="h1">{greeting(now.getHours())}，{user?.displayName || user?.username || "你好"}<span className="sub greet-d">{dayLabel(now)}</span></h1>
+        {sum && <div className="sub greet-sum" aria-label="任务概况">待处理 <b className="mono">{sum.pending}</b> 项 · 预计 <b className="mono">{sum.minutes}</b> 分钟 · 每日额度 <span className="mono">{sum.quota}</span> 项</div>}</div>
       <div className="tiers" aria-label="待办计数">
         {TIERS.map(([k, label, dot]) => (
           <div key={k} className="tierbox" data-tier={k}>
@@ -555,6 +564,15 @@ export default function MyTasks() {
   const load = useCallback(() => { api.myTasks().then((r) => { setError(null); setD(r); }).catch((e) => setError(e.message || "failed")); }, []);
   useEffect(load, [load]);
   useEffect(clearTaskBack, []);                    // 回到本页即结束“办完自动回”
+  useEffect(() => {                                // #1406（57-v3）：首页按“/”问顾问助手（输入框里不拦）
+    const f = (e) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      window.dispatchEvent(new Event(ADVISOR_OPEN));
+    };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, []);
   const hit = d && focus ? findFocus(d.tasks, focus) : null;
   useEffect(() => {
     setWhere(null);
@@ -586,7 +604,6 @@ export default function MyTasks() {
   const hidden = filterTasks(pool, domain, group).filter((t) => t.folded && t !== hit).length;
   const domainCount = countBy(all, "domain");
   const groupCount = countBy(inDomain, "group");
-  const roles = (user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、");
   const side = d.member_projects > 0;     // A174：项目成员右栏放下次会议
   const confirms = confirmByProject(inDomain).length > 0;
   const rail = side || d.week || confirms;
@@ -599,38 +616,33 @@ export default function MyTasks() {
   );
   return (
     <div className="col g12">
-      <div className="cap">我的任务 · {roles || "本人"}</div>
-      <Greet user={user} tasks={pool} now={now} />
+      <Greet user={user} tasks={pool} now={now} sum={d} />
       <div className="row g10 wrap" aria-label="快捷入口">
-        {canCreate && <Link className="btn" to="/projects?new=1">＋ 新建项目</Link>}
-        <button type="button" className="btn" onClick={() => window.dispatchEvent(new Event(ADVISOR_OPEN))}>问顾问助手</button>
-        <Link className="btn" to="/kb/intake">投料</Link>
+        {canCreate && <Link className="u-btn" to="/projects?new=1"><Icon name="plus" />新建项目</Link>}
+        <button type="button" className="u-btn" onClick={() => window.dispatchEvent(new Event(ADVISOR_OPEN))}><Icon name="chat" />问顾问助手<span className="kbd">/</span></button>
+        <Link className="u-btn" to="/kb/intake"><Icon name="inbox" />投料</Link>
       </div>
       {notice && <div className="pnl pad sub" role="status">{notice}</div>}
       {hasRole(user, "knowledge_expert") && (
         <div className="row g6">
-          {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="btn sm" to="/kb/card/practice?view=groups">知识内容按组成批认可</Link>}
-          <Link className="btn sm" to="/kb/card/practice?view=profile">我的专长</Link>
+          {d.tasks.some((t) => ["kb_content", "practice", "benchmark"].includes(t.kind)) && <Link className="u-btn sm" to="/kb/card/practice?view=groups">知识内容按组成批认可</Link>}
+          <Link className="u-btn sm" to="/kb/card/practice?view=profile">我的专长</Link>
         </div>
       )}
       {canGroup && (
-        <div className="row g6" role="tablist" aria-label="我的 / 全组">
+        <div className="u-seg" role="tablist" aria-label="我的 / 全组">
           {[["mine", "我的"], ["group", "全组"]].map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={scope === k} className={`btn sm${scope === k ? " on" : ""}`}
+            <button key={k} type="button" role="tab" aria-selected={scope === k} className={scope === k ? "on" : undefined}
               onClick={() => setScope(k)}>{label}</button>
           ))}
         </div>
       )}
       {scope === "group" ? <GroupQueue /> : <div className={rail ? "home-grid" : undefined}>
       <div className="col g12" ref={box}>
-      <div className="row" aria-label="任务概况" style={{ gap: 16, flexWrap: "wrap" }}>
-        <span>待处理 <b className="mono">{d.pending}</b> 项</span>
-        <span>预计 <b className="mono">{d.minutes}</b> 分钟 · 每日额度 <span className="mono">{d.quota}</span> 项</span>
-      </div>
       {hasRole(user, "project_lead") && <DeidWeekly />}
       {(project || focus || done || (tradeId > 0 && !trade)) && (
         <div className="row g8 wrap" role="status" aria-label="定位">
-          {project && <><span className="chip c-a">只看 {project}</span><button type="button" className="btn sm" onClick={() => drop("project")}>清除</button></>}
+          {project && <><span className="u-chip">只看 {project}</span><button type="button" className="u-btn ghost sm" onClick={() => drop("project")}>清除</button></>}
           {tradeId > 0 && !trade && <span className="sub">这张取舍卡已处理</span>}
           {done && <span className="sub ok-msg">刚办完的那一项已收卡</span>}
           {focus && !hit && where && (
@@ -640,24 +652,6 @@ export default function MyTasks() {
           )}
         </div>
       )}
-      <div className="row g12 wrap">
-        <div className="row g6" role="group" aria-label="项目 / 知识">
-          {DOMAINS.map(([k, label]) => (
-            <button key={k || "all"} type="button" className={`btn sm${domain === k ? " on" : ""}`} aria-pressed={domain === k}
-              onClick={() => { flip(); setDomain(k); setGroup(""); }}>
-              {label} <span className="mono">{k ? domainCount[k] || 0 : all.length}</span>
-            </button>
-          ))}
-        </div>
-        <div className="row g6 wrap" role="group" aria-label="按类型筛选">
-          {GROUPS.map(([k, label]) => (
-            <button key={k} type="button" className={`btn sm${group === k ? " on" : ""}`} aria-pressed={group === k}
-              onClick={() => { flip(); setGroup((g) => toggleFilter(g, k)); }}>
-              {label} <span className="mono">{groupCount[k] || 0}</span>
-            </button>
-          ))}
-        </div>
-      </div>
       {!d.member_projects && (hasRole(user, "consultant") || hasRole(user, "project_lead")) && (   // F2（EX6）：纯知识专家不提示
         <section className="pnl pad">
           {hasRole(user, "project_lead")
@@ -666,28 +660,46 @@ export default function MyTasks() {
             : <span className="sub">你还不是任何项目的成员，请项目经理把你加入项目；公司知识问答和投料箱不需要项目。</span>}
         </section>
       )}
-      {d.tasks.length === 0 ? <EmptyState title="现在没有待办">新的任务出现时会在这里列出。</EmptyState> : layerSections(rows).map((L) => (
-        <section key={L.key} className="pnl pad" data-layer={L.key} aria-label={L.name}>
-          <div className="sb"><h2 className="h2" style={{ color: L.color }}>{L.name} <span className="sub mono">{L.count}</span></h2>
-            {L.count > 0 && <span className="sub">约 {L.minutes} 分钟</span>}</div>
-          {L.key === "wait" && L.count > 0 && !showWait ? (
-            <div className="later"><i className="dot n" />可以等 {L.count} 件已收起，每日汇总提醒
-              <button type="button" className="btn sm" onClick={() => { flip(); setShowWait(true); }}>展开</button></div>
-          ) : L.groups.length ? L.groups.map((g) => (
-            <div key={g.key} className="mt8">
-              <h3 className="cap">{g.name} <span className="mono">{g.rows.length}</span></h3>
-              {list(g.rows)}
+      <section className="pnl todo" aria-label="待办">
+        <div className="hd"><h2>待办</h2>
+          <div className="u-seg" role="group" aria-label="项目 / 知识">
+            {DOMAINS.map(([k, label]) => (
+              <button key={k || "all"} type="button" className={domain === k ? "on" : undefined} aria-pressed={domain === k}
+                onClick={() => { flip(); setDomain(k); setGroup(""); }}>
+                {label} <em>{k ? domainCount[k] || 0 : all.length}</em>
+              </button>
+            ))}
+          </div>
+          <div className="u-seg" role="group" aria-label="按类型筛选">
+            {GROUPS.map(([k, label]) => (
+              <button key={k} type="button" className={group === k ? "on" : undefined} aria-pressed={group === k}
+                onClick={() => { flip(); setGroup((g) => toggleFilter(g, k)); }}>
+                <Icon name={GROUP_ICON[k]} />{label} <em>{groupCount[k] || 0}</em>
+              </button>
+            ))}
+          </div>
+          <span className="more">其余进每日汇总（08:30）</span>
+        </div>
+        <div className="bd">
+          {d.tasks.length === 0 ? <EmptyState title="现在没有待办">新的任务出现时会在这里列出。</EmptyState> : layerSections(rows).map((L) => (
+            <div key={L.key} className="tier-sec" data-layer={L.key} aria-label={L.name}>
+              <h3 className="tier"><i className={`dot ${TIERS.find((x) => x[0] === L.key)?.[2] || "n"}`} />{L.name} <span className="cnt mono">{L.count}</span>
+                {L.count > 0 && <span className="min">约 {L.minutes} 分钟</span>}</h3>
+              {L.key === "wait" && L.count > 0 && !showWait ? (
+                <div className="later"><i className="dot n" />{waitLine(L)}
+                  <button type="button" className="u-btn ghost sm" onClick={() => { flip(); setShowWait(true); }}>展开</button></div>
+              ) : L.groups.length ? list(L.groups.flatMap((g) => g.rows)) : <div className="sub">这一层没有待办。</div>}
             </div>
-          )) : <div className="sub">这一层没有待办。</div>}
-        </section>
-      ))}
+          ))}
+        </div>
+      </section>
       {d.queued > 0 && domain !== "project" && (
         <div className="sub" aria-label="已排队">另有 <b className="mono">{d.queued}</b> 条知识任务已排队，由平台按序派发</div>
       )}
       {(hidden > 0 || showFolded) && (
         <div className="row g8">
           <span className="sub">每日额度 {d.quota} 项{hidden > 0 ? `，另有 ${hidden} 项超出今日额度已折叠` : ""}</span>
-          <button className="btn sm" onClick={() => setShowFolded((v) => !v)}>{showFolded ? "收起" : "展开"}</button>
+          <button type="button" className="u-btn ghost sm" onClick={() => setShowFolded((v) => !v)}>{showFolded ? "收起" : "展开"}</button>
         </div>
       )}
       </div>

@@ -173,7 +173,7 @@ def _fake_vector(t: str) -> list[float]:
     """按二字词哈希到 512 维再归一化：有共同二字词的文本向量相近。"""
     v = [0.0] * gateway.EMBED_DIM
     for i in range(len(t) - 1):
-        v[int(hashlib.md5(t[i:i + 2].encode()).hexdigest(), 16) % gateway.EMBED_DIM] += 1.0
+        v[int(hashlib.md5(t[i:i + 2].encode(), usedforsecurity=False).hexdigest(), 16) % gateway.EMBED_DIM] += 1.0
     n = math.sqrt(sum(x * x for x in v)) or 1.0
     return [x / n for x in v]
 

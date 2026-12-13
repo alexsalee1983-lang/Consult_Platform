@@ -74,13 +74,13 @@ function EditDialog({ it, mode, onMark, onClose }) {
         <textarea className="inp" rows={3} value={val} placeholder="会上改为…" aria-label={`改为：${it.label}`} autoFocus
           onChange={(e) => setVal(e.target.value)} />
       </label>
-      <div className="tabs mt10 mb8" role="group" aria-label="处理">
+      <div className="u-tabs mt10 mb8" role="group" aria-label="处理">
         <button type="button" className={after ? "" : "on"} onClick={() => setAfter(false)}>会上确认</button>
         <button type="button" className={after ? "on" : ""} onClick={() => setAfter(true)}>会后确认（进回收）</button>
       </div>
       <div className="row" style={{ justifyContent: "flex-end" }}>
-        <button type="button" className="btn" onClick={onClose}>取消</button>
-        <button type="button" className="btn confirm-ok" disabled={!after && !val.trim()} onClick={save}>保存</button>
+        <button type="button" className="u-btn" onClick={onClose}>取消</button>
+        <button type="button" className="u-btn confirm-ok" disabled={!after && !val.trim()} onClick={save}>保存</button>
       </div>
     </dialog>
   );
@@ -91,7 +91,7 @@ function ItemRow({ it, big, locked, onMark, choices = CHOICES }) {
   const shown = it.value && it.result !== "confirm" ? it.value : it.suggested;
   return (
     <li data-item={it.id} style={{ display: "grid", gridTemplateColumns: "90px 1fr auto", gap: 10, alignItems: "start", fontSize: big ? "var(--fs-3)" : undefined }}>
-      <span className="chip c-n">{it.category} {it.category_name}</span>
+      <span className="u-chip c-n">{it.category} {it.category_name}</span>
       <div>
         <b>{it.label}</b>{it.draft && <> <StatusChip tone="meeting" title="Agent 从纪要预填，点一次即核对">◆ 待核对</StatusChip></>}
         <div style={{ marginTop: 2 }}>{shown || <span className="sub">（无建议值）</span>}</div>
@@ -101,7 +101,7 @@ function ItemRow({ it, big, locked, onMark, choices = CHOICES }) {
       {!locked && (
         <span style={{ display: "flex", gap: 4 }}>
           {choices.map(([r, label, needs]) => (
-            <button key={r} type="button" className={`btn sm${it.result === r && !it.draft ? " on" : ""}`}
+            <button key={r} type="button" className={`u-btn sm${it.result === r && !it.draft ? " on" : ""}`}
               onClick={() => (needs ? setEdit(r) : onMark(it, r))}>{label}</button>
           ))}
         </span>
@@ -159,7 +159,7 @@ function Notes({ name, notes, locked, onNote }) {
           <div className="row g6 mt6">
             <textarea className="inp f1" rows={2} value={text} placeholder="客户原话要点、分歧、要会后跟进的事（勿填口令、IP、个人信息）"
               aria-label="记一条会上记录" onChange={(e) => setText(e.target.value)} />
-            <button type="button" className="btn sm" disabled={!text.trim()} onClick={add}>记一条</button>
+            <button type="button" className="u-btn sm" disabled={!text.trim()} onClick={add}>记一条</button>
           </div>
         )}
       </div>
@@ -174,7 +174,7 @@ function Live({ name, m, t, notes, locked, onMark, onNote, choices, extra }) {
   return (
     <>
       <div className="sub mb8">各场会同一骨架：请您确认（会上 / 会后打标）｜议程投屏｜会上记录</div>
-      <div className="tabs mb12" role="group" aria-label="会议模式">
+      <div className="u-tabs mb12" role="group" aria-label="会议模式">
         {LIVE_TABS.map(([k]) => (
           <button key={k} type="button" aria-pressed={sub === k} className={sub === k ? "on" : ""} onClick={() => setSub(k)}>{label[k]}</button>
         ))}
@@ -187,7 +187,7 @@ function Live({ name, m, t, notes, locked, onMark, onNote, choices, extra }) {
             <Meter t={t} />
             <span className="sub">会上点过确认的只进纪要；打“会后”（待定）的自动进本会回收基线。</span>
             <span className="f1" />
-            <button type="button" className="btn sm" onClick={() => setBig(!big)}>{big ? "字号 A−" : "字号 A+"}</button>
+            <button type="button" className="u-btn sm" onClick={() => setBig(!big)}>{big ? "字号 A−" : "字号 A+"}</button>
           </div>
           {!locked && extra}
           <ul className="lst" aria-label="请您确认">
@@ -225,7 +225,7 @@ function Baseline({ code, m, items, onTab, onReturned }) {
   if (!b.rows.length && !fixed.length) return null;
   const seg = [["已回流", b.ok, "var(--ok)"], ["逾期", b.late, "var(--crim)"], ["未回流", b.wait, "var(--ln2)"]];
   const go = (to, label) => to.startsWith("tab:")
-    ? <button type="button" className="btn sm" onClick={() => onTab(to.slice(4))}>{label}</button>
+    ? <button type="button" className="u-btn sm" onClick={() => onTab(to.slice(4))}>{label}</button>
     : <RelLink to={`/project/${encodeURIComponent(code)}/${to}`}>{label}</RelLink>;
   return (
     <div className="pnl pad mb12" aria-label="会后回流">
@@ -245,7 +245,7 @@ function Baseline({ code, m, items, onTab, onReturned }) {
                 <td><StatusChip tone={BASE_STATE[r.state][1]}>{BASE_STATE[r.state][0]}</StatusChip>{r.returned_by && <span className="sub"> · {r.returned_by}</span>}</td>
                 <td className="row g8">
                   {r.to && go(r.to, r.label || "去处理")}
-                  <button type="button" className="btn sm" disabled={busy === r.key} onClick={() => toggle(r)}>{r.state === "ok" ? "撤销回流" : "已回流"}</button>
+                  <button type="button" className="u-btn sm" disabled={busy === r.key} onClick={() => toggle(r)}>{r.state === "ok" ? "撤销回流" : "已回流"}</button>
                 </td>
               </tr>
             ))}
@@ -286,7 +286,7 @@ function Corrections({ m, fixes, onCorrect }) {
         </select>
         <textarea className="inp w-l" rows={2} value={text} placeholder="会已开完，确认项只读；有出入在这里追加更正"
           aria-label="更正内容" onChange={(e) => setText(e.target.value)} />
-        <button type="button" className="btn sm" disabled={!text.trim()} onClick={add}>追加更正</button>
+        <button type="button" className="u-btn sm" disabled={!text.trim()} onClick={add}>追加更正</button>
       </div>
     </>
   );
@@ -309,7 +309,7 @@ function Minutes({ code, m, t, locked, setErr, fixes, onCorrect, generic }) {
         <span className="sub">会上已定的自动成纪要骨架；有手记或客户纪要可导入，Agent 预填的项标 ◆ 待核对。</span>
         <span className="f1" />
         {!locked && generic && (
-          <label className="btn sm">导入会议纪要
+          <label className="u-btn sm">导入会议纪要
             <input type="file" hidden accept=".docx,.txt,.md,.pdf" aria-label="导入会议纪要" onChange={(e) => upload(e.target.files?.[0])} />
           </label>
         )}
@@ -343,7 +343,7 @@ function Back({ code, m, all, t, pv, locked, onConfirm, canConfirm, generic, str
         {locked
           ? <StatusChip tone="ok">已确认{m.confirmed_by && ` · ${m.confirmed_by}`}</StatusChip>
           : canConfirm
-            ? <button type="button" className="btnp" disabled={blocked} onClick={onConfirm}>确认并刷新下游</button>
+            ? <button type="button" className="u-btn pri" disabled={blocked} onClick={onConfirm}>确认并刷新下游</button>
             : <StatusChip tone="info">{blocked ? "只有项目经理能确认" : "已点完，等项目经理确认"}</StatusChip>}
       </div>
       <Baseline code={code} m={m} items={all} onTab={onTab} onReturned={onReload} />
@@ -458,7 +458,7 @@ function AddOpinion({ onAdd, targets = [] }) {
         ))}
       </select>
       <textarea className="inp w-l" rows={2} value={text} placeholder="会上或批注里的评审意见" aria-label="评审意见" onChange={(e) => setText(e.target.value)} />
-      <button type="button" className="btn sm" disabled={!text.trim() || !target.trim()} onClick={add}>记一条</button>
+      <button type="button" className="u-btn sm" disabled={!text.trim() || !target.trim()} onClick={add}>记一条</button>
     </div>
   );
 }
@@ -526,7 +526,7 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
   if (m === undefined) return err ? <LoadFail what={name} onRetry={() => { setErr(""); load(); }} /> : <Loading inline />;
   if (m === null) {
     return (
-      <EmptyState title={`还没有${name}`} action={<button type="button" className="btnp" onClick={start}>开始会议</button>}>
+      <EmptyState title={`还没有${name}`} action={<button type="button" className="u-btn pri" onClick={start}>开始会议</button>}>
         开会时在“会议模式”投屏逐项确认，会后在“回收”确认并刷新下游。{err && <div className="note-amber">{err}</div>}
       </EmptyState>
     );
@@ -544,7 +544,7 @@ export default function MeetingTabs({ code, kind, title, onChanged, src: given, 
         <b>{name}</b>
         <StatusChip tone={locked ? "ok" : "meeting"}>{locked ? "已确认" : "回流中"}</StatusChip>
       </div>
-      <div className="tabs mb12" role="tablist">
+      <div className="u-tabs mb12" role="tablist">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
             {label} <span className="sub">{count[k]}</span>
