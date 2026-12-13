@@ -100,7 +100,7 @@ test("我的项目 A91：卡片一行知识可写率与不能写章数，点开�
 test("工作项1149 D13 我的项目卡：五灯小雷达按灯色描点，主要问题按客户 / 我方 / 知识分，点一条直达处理页", async () => {
   stub.projects = async () => [PROJECT];
   stub.projectsHealth = async () => ({ "BANK-A": PJ_HEALTH });
-  stub.projectHealth = async () => { throw new Error("#1422：我的项目页不再逐卡取健康"); };
+  stub.projectHealth = async () => { throw new Error("工作项1422：我的项目页不再逐卡取健康"); };
   const c = await render(<Projects />);
   const card = c.querySelector('[aria-label="项目 BANK-A"]');
   const radar = card.querySelector('svg[role="img"]');
