@@ -10,7 +10,8 @@ import { notifySplit } from "../tasks/view.js";
 import { canSee } from "../visibility.js";
 import AccountMenu from "./AccountMenu.jsx";
 import { PROJECT_GONE } from "./common.jsx";
-import Icon, { BrandMark } from "./Icon.jsx";
+import Icon from "./Icon.jsx";
+import { LogoTile, Wordmark } from "./Logo.jsx";
 import ProjectRail from "./ProjectRail.jsx";
 
 function statusText(v) {
@@ -165,9 +166,9 @@ export default function Sidebar() {
     <aside ref={aside} className="pnl side" aria-label="导航">
       <i ref={ind} className="nav-ind" aria-hidden="true" />
       <Link className="logo" to="/" aria-label="回到首页" title="回到首页">
-        <BrandMark />
+        <LogoTile />
         <div className="logo-t" style={{ lineHeight: 1.2 }}>
-          <div style={{ fontWeight: 700, fontSize: "var(--fs-4)" }}>安全咨询 Agent 平台</div>
+          <div className="logo-name"><Wordmark /></div>
           <div style={{ fontSize: "var(--fs-6)", letterSpacing: ".16em", color: "var(--tx3)" }}>内部 · 安全咨询</div>
         </div>
       </Link>

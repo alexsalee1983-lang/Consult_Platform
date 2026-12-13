@@ -35,15 +35,3 @@ export default function Icon({ name }) {
     </svg>
   );
 }
-
-// Logo 标记：盾牌加书页（知识与咨询），不带对勾，避免暗示测评或认证“通过”（资质边界）；中性色，左栏与登录页共用
-export function BrandMark({ size = 17 }) {
-  return (
-    <div className="logo-mark">
-      <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />
-        <path d="M9 9.5h6M9 12.5h6M9 15.5h4" />
-      </svg>
-    </div>
-  );
-}
