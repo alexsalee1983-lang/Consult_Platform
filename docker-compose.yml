@@ -130,6 +130,12 @@ services:
       dockerfile: backend/Dockerfile
       args:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    # 根文件系统只读（#1391，#1388 3c 续）：应用账号本来只能写 /tmp（代码与 md 归 root，资料目录只读挂载，文件走 MinIO），
+    # /tmp 改为内存盘：上传暂存、OCR 中间图片、回传包解压、评测门摘要、worker 心跳都在这里，容器重建即清空。
+    # 内存盘占容器内存，大小用 BACKEND_TMP_SIZE 调（默认 1g）；docker cp 读不到内存盘，取命令行输出文件用 exec cat。
+    read_only: true
+    tmpfs:
+      - /tmp:size=${BACKEND_TMP_SIZE:-1g},mode=1777
     restart: unless-stopped
     env_file: .env
     environment:
@@ -173,6 +179,12 @@ services:
       dockerfile: backend/Dockerfile
       args:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    # 根文件系统只读（#1391，#1388 3c 续）：应用账号本来只能写 /tmp（代码与 md 归 root，资料目录只读挂载，文件走 MinIO），
+    # /tmp 改为内存盘：上传暂存、OCR 中间图片、回传包解压、评测门摘要、worker 心跳都在这里，容器重建即清空。
+    # 内存盘占容器内存，大小用 BACKEND_TMP_SIZE 调（默认 1g）；docker cp 读不到内存盘，取命令行输出文件用 exec cat。
+    read_only: true
+    tmpfs:
+      - /tmp:size=${BACKEND_TMP_SIZE:-1g},mode=1777
     restart: unless-stopped
     env_file: .env
     environment:
