@@ -107,6 +107,9 @@ export const CASES = {
       id: "P3", title: "立项 › 合同可达", anchors: ["/project/:code/p0-contract"],
       async run({ page, expect, project, open }) {
         await open(`/project/${encodeURIComponent(project)}/p0-contract`);
+        // 54-v4：要点卡 ｜ 范围基线两页签互斥渲染，“范围怎么改”只在范围基线页签下
+        await page.getByRole("tablist", { name: "合同页签" }).getByRole("tab", { name: "范围基线" }).click();
+        await expect(page.getByRole("region", { name: "范围基线" })).toBeVisible();
         await expect(page.getByRole("region", { name: "范围怎么改" })).toBeVisible();
       },
     },
