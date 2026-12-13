@@ -39,7 +39,7 @@ function QueueAndJobs() {
   const selfcheck = () => run(api.adminSelfcheck(), (r) => `已排自检任务 #${r.job_id}，完成后在下面的后台任务计数里看结果`);
   const retry = (id) => run(api.adminRetryJob(id), () => `已重新排队 #${id}`);
   if (error) return (
-    <div className="pnl pad err" role="alert">排队与后台任务加载失败：{error} <button type="button" className="btn sm" onClick={load}>重试</button></div>
+    <div className="pnl pad err" role="alert">排队与后台任务加载失败：{error} <button type="button" className="u-btn sm" onClick={load}>重试</button></div>
   );
   if (!d) return <Loading what="排队与后台任务" />;
   const q = d.queue || { waiting: 0, oldest_seconds: 0, alert: 0, alert_seconds: 0 };
@@ -50,17 +50,17 @@ function QueueAndJobs() {
     <>
       <section className="pnl pad" aria-label="网关排队">
         <h2 className="h2">网关排队</h2>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row">
           <b className="mono">{q.waiting} / {q.alert}</b>
           <StatusChip tone={over ? "danger" : "ok"}>{over ? "超阈值" : "正常"}</StatusChip>
           <span className="sub">{q.waiting ? `最久已等 ${secs(q.oldest_seconds)}（阈值 ${q.alert_seconds} 秒）` : "没有排队"}</span>
-          <button type="button" className="btn sm" onClick={load}>刷新</button>
+          <button type="button" className="u-btn sm" onClick={load}>刷新</button>
         </div>
       </section>
       <section className="pnl pad" aria-label="后台任务">
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row">
           <h2 className="h2">后台任务</h2>
-          <button type="button" className="btn sm" style={{ marginLeft: "auto" }} onClick={selfcheck}>自检</button>
+          <button type="button" className="u-btn sm ml-a" onClick={selfcheck}>自检</button>
         </div>
         {msg && <p className="sub" role="status">{msg}</p>}
         {kinds.length === 0 ? <EmptyState title="还没有后台任务">解析、向量化、删除等任务运行后在这里计数</EmptyState> : (
@@ -94,7 +94,7 @@ function QueueAndJobs() {
                   <td className="mono">{j.kind}</td>
                   <td className="mono">{j.attempts} / {j.max_attempts}</td>
                   <td>{j.last_error || "—"}</td>
-                  <td><button type="button" className="btn sm" onClick={() => retry(j.id)}>重试</button></td>
+                  <td><button type="button" className="u-btn sm" onClick={() => retry(j.id)}>重试</button></td>
                 </tr>
               ))}
             </tbody>
@@ -114,7 +114,7 @@ export default function AdminStatus() {
   return (
     <>
       <PageHeader cap="平台管理 · 系统管理员" title="运行状况" desc={h.status === "ok" ? "全部组件正常" : "有组件异常，请按运维手册排查"} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="col g12">
       <div className="tbl-wrap">
       <table className="tbl" aria-label="组件状况">
         <thead><tr><th>组件</th><th>状态</th></tr></thead>

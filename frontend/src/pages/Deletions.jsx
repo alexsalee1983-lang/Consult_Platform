@@ -15,7 +15,7 @@ function Counts({ counts }) {
   if (!rows.length) return <div className="sub">没有要删除的内容。</div>;
   return (
     <div className="row wrap g6">
-      {rows.map(([k, name]) => <span key={k} className="chip c-n">{name} {counts[k]}</span>)}
+      {rows.map(([k, name]) => <span key={k} className="u-chip c-n">{name} {counts[k]}</span>)}
     </div>
   );
 }
@@ -23,7 +23,7 @@ function Counts({ counts }) {
 // 可交给客户的删除记录：只有编号、日期、计数和回流情况，不含客户内容
 function Record({ rec }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }} className="sub">
+    <div className="col g4 sub">
       <span>删除记录 #{rec.deletion_id} · 项目 <span className="mono">{rec.project_code}</span> · {rec.kind_name}</span>
       {rec.certificate_no && <span>删除确认书 <span className="mono">{rec.certificate_no}</span> · {rec.certificate_status}</span>}
       {rec.request_ref && <span>客户书面要求 {rec.request_ref} · 收到日 {rec.received_on}</span>}
@@ -119,7 +119,7 @@ function Detail({ id, onChange, readOnly }) {
           <DeclareInputs code={d.project_code} value={typed} setValue={setTyped} declared={declared} setDeclared={setDeclared}
             text="本人已核对删除清单，确认按告知书承诺删除并对此负责" />
           <div className="row">
-            <button className="btnp" disabled={busy || !flowback || !refsOk || !declared || typed.trim() !== d.project_code || !can(d, "confirm")}
+            <button className="u-btn pri" disabled={busy || !flowback || !refsOk || !declared || typed.trim() !== d.project_code || !can(d, "confirm")}
               title={blockedReason(d, "confirm")}
               onClick={() => act(() => api.confirmDeletion(d.id, flowback, flowback === "done" ? refList : [], typed.trim(), declared))}>
               终确认删除
@@ -130,7 +130,7 @@ function Detail({ id, onChange, readOnly }) {
             <div className="row">
               <input aria-label="撤销理由" className="inp f1" maxLength={200} value={reason}
                 placeholder="撤销理由（如客户书面撤回），不写客户名称" onChange={(e) => setReason(e.target.value)} />
-              <button className="btn" disabled={busy || reason.trim().length < 4}
+              <button className="u-btn" disabled={busy || reason.trim().length < 4}
                 onClick={() => act(() => api.cancelDeletion(d.id, reason.trim()))}>撤销申请</button>
             </div>
           )}
@@ -171,7 +171,7 @@ export function ExportButton({ code }) {
   }
   return (
     <>
-      <button className="btn sm" disabled={busy} onClick={run}>{busy ? "导出中…" : "导出删除记录"}</button>
+      <button className="u-btn sm" disabled={busy} onClick={run}>{busy ? "导出中…" : "导出删除记录"}</button>
       {msg && <span className="sub" role="status">{msg}</span>}
     </>
   );
@@ -190,7 +190,7 @@ export default function Deletions({ embedded = false, readOnly = false }) {
   useEffect(() => { setRows(null); setError(""); load(); }, [load]);   // 切换筛选时显示加载态
 
   const filterBtns = FILTERS.map(([k, v]) => (
-    <button key={k} className={`btn sm${k === filter ? " on" : ""}`} onClick={() => setFilter(k)}>{v}</button>));
+    <button key={k} className={`u-btn sm${k === filter ? " on" : ""}`} onClick={() => setFilter(k)}>{v}</button>));
   return (
     <div className="col g12">
       {embedded ? (
@@ -212,17 +212,17 @@ export default function Deletions({ embedded = false, readOnly = false }) {
             <div className="sb">
               <div className="row wrap">
                 <span className="mono">{d.project_code}</span>
-                <span className={`chip ${st.cls}`}>{st.label}</span>
-                <span className={`chip ${tier.cls}`}>{tier.label}</span>
+                <span className={`u-chip ${st.cls}`}>{st.label}</span>
+                <span className={`u-chip ${tier.cls}`}>{tier.label}</span>
                 <span className="sub">{DELETION_KIND[d.kind]} · 发起 {d.requested_by === "platform" ? "平台" : d.requested_by}
                   · 应完成 {d.due_by}</span>
-                {d.certificate_no && <span className="chip c-g">确认书 {d.certificate_no}</span>}
-                {d.overdue && <span className="chip c-r">已逾期</span>}
-                {!d.flowback_allowed && <span className="chip c-n">客户不同意回流</span>}
+                {d.certificate_no && <span className="u-chip c-g">确认书 {d.certificate_no}</span>}
+                {d.overdue && <span className="u-chip c-r">已逾期</span>}
+                {!d.flowback_allowed && <span className="u-chip c-n">客户不同意回流</span>}
               </div>
               <div className="row">
                 {d.status === "done" && !readOnly && <ExportButton code={d.project_code} />}
-                <button className="btn sm" onClick={() => setOpenId(openId === d.id ? null : d.id)}>
+                <button className="u-btn sm" onClick={() => setOpenId(openId === d.id ? null : d.id)}>
                   {openId === d.id ? "收起" : "查看"}
                 </button>
               </div>

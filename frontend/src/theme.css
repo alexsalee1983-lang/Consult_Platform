@@ -769,4 +769,9 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .rowsel { cursor: pointer; } .rowsel[aria-selected="true"] { background: var(--s2); } .rowsel.dim { opacity: .4; }
 .mw-96 { min-width: 96px; } .w-64 { width: 64px; } .w-56 { width: 56px; } .w-full { width: 100%; } .mt4 { margin-top: 4px; } .g2 { gap: 2px; } .mh-140 { max-height: 140px; } .ptr { cursor: pointer; }
 .vh-t { margin: 0; font-size: var(--fs-2); font-weight: var(--fw-b); } .vh-p { margin: 0; color: var(--tx2); line-height: 1.75; }
+/* 系统块（A181 第 5 页）：静态内联样式换类，颜色只取令牌 */
+.tx { color: var(--tx); } .bg-s2 { background: var(--s2); } .brk { word-break: break-all; } .nw { white-space: nowrap; } .ls0 { letter-spacing: 0; }
+.ml-a { margin-left: auto; } .mr-3 { margin-right: var(--sp-3); } .as-e { align-self: flex-end; } .ai-e { align-items: flex-end; } .fn { flex: none; }
+.w-90 { width: 90px; } .w-84 { width: 84px; flex: none; } .op5 { opacity: .5; } .py-1 { padding: var(--sp-1) 0; } .ta-72 { height: 72px; padding: var(--sp-2); }
+.fs0 { border: 0; padding: 0; margin: 0; } .ol-0 { margin: 0; padding-left: 18px; line-height: 1.7; }
 @media (prefers-reduced-motion: reduce) { .u-btn, .u-tabs > button, .u-tabs > a { transition: none; } .u-btn:active:not(:disabled) { transform: none; } }

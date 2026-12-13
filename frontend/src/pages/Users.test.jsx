@@ -19,5 +19,5 @@ test("待审批的角色卡只列新增的角色，提示卡号", () => {
   const t = render({ roles: ["consultant"], pending_roles: ["consultant", "project_lead"], pending_approval: 7 });
   expect(t).toContain("待业务负责人审批：咨询业务负责人");
   expect(t).not.toContain("顾问");
-  expect(el.querySelector(".chip").getAttribute("title")).toContain("#7");
+  expect(el.querySelector(".u-chip").getAttribute("title")).toContain("#7");
 });

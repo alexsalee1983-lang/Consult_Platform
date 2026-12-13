@@ -79,9 +79,9 @@ function ApprovalCards({ me, focus, onDone }) {
               <Changes items={c.items} />
               <div className="sub">理由：{c.reason}　发起人：{c.requested_by}</div>
               <div className="row g6">
-                <button type="button" className="btn sm" disabled={busy || !ok} title={ok ? "" : "发起人不能审批自己提的改动"}
+                <button type="button" className="u-btn sm" disabled={busy || !ok} title={ok ? "" : "发起人不能审批自己提的改动"}
                   onClick={() => decide(c.id, true)}>批准</button>
-                <button type="button" className="btn sm" disabled={busy || !ok} title={ok ? "" : "发起人不能审批自己提的改动"}
+                <button type="button" className="u-btn sm" disabled={busy || !ok} title={ok ? "" : "发起人不能审批自己提的改动"}
                   onClick={() => decide(c.id, false)}>驳回</button>
               </div>
             </li>
@@ -96,7 +96,7 @@ function ApprovalCards({ me, focus, onDone }) {
 function Readiness({ r, open, onToggle }) {
   const tone = !r.required_ok ? "danger" : r.passed < r.total ? "warn" : "ok";
   return (
-    <button type="button" className={`chip ${TONES[tone]}`} aria-expanded={open} disabled={!r.missing.length}
+    <button type="button" className={`u-chip ${TONES[tone]}`} aria-expanded={open} disabled={!r.missing.length}
       title={r.required_ok ? "必需项全部通过" : "必需项未通过"} onClick={onToggle}>{r.passed}/{r.total}</button>
   );
 }
@@ -142,7 +142,7 @@ function Products() {
       <div className="sub mt8">就绪：产品就绪自检通过项 / 总项（必需项缺了会静默降级，建议项是运行层配置），点开看缺什么。</div>
       <div className="sub mt8">产品级流程模板（工序、会议、章节、内部评审链）随产品配置版本，立项时按产品带入，项目里只改与默认不同的项。</div>
       {meta && <div className="row g6 wrap mt8">
-        {(meta.industries || []).map((i) => <span key={i} className="chip">{i}</span>)}</div>}
+        {(meta.industries || []).map((i) => <span key={i} className="u-chip">{i}</span>)}</div>}
     </section>
   );
 }
@@ -204,11 +204,11 @@ function Delivery({ view, onDone }) {
       {propose && (
         <div className="mt8">
           <div className="row g6 wrap">
-            <input className="inp mono" style={{ width: 90 }} aria-label="默认保留期改为（月）" placeholder="月数"
+            <input className="inp mono w-90" aria-label="默认保留期改为（月）" placeholder="月数"
               value={draft} onChange={(e) => setDraft(e.target.value)} />
-            <input className="inp" aria-label="保留期改动理由" placeholder="理由（必填，进审计只记长度和哈希）"
-              maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} style={{ flex: 1 }} />
-            <button type="button" className="btn sm" disabled={busy || !!bad} title={bad} onClick={save}>提交审批</button>
+            <input className="inp f1" aria-label="保留期改动理由" placeholder="理由（必填，进审计只记长度和哈希）"
+              maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <button type="button" className="u-btn sm" disabled={busy || !!bad} title={bad} onClick={save}>提交审批</button>
           </div>
           <div className="sub mt6">保留期是对客户的承诺：缩短须业务负责人批准，批准后只对新立项的项目生效，已立项的不变。</div>
         </div>
@@ -262,9 +262,9 @@ function WritableDefault({ view, onDone }) {
             <input className="inp" aria-label="默认地域" placeholder="近期涉及的地域" maxLength={32} value={combo.region}
               onChange={(e) => setCombo({ ...combo, region: e.target.value })} />
           </div>
-          <input className="inp" aria-label="默认组合理由" placeholder="理由（必填）" maxLength={REASON_MAX} value={reason}
-            onChange={(e) => setReason(e.target.value)} style={{ marginTop: 6, width: "100%" }} />
-          <button type="button" className="btn sm mt6" disabled={busy || !reason.trim()}
+          <input className="inp mt6 w-full" aria-label="默认组合理由" placeholder="理由（必填）" maxLength={REASON_MAX} value={reason}
+            onChange={(e) => setReason(e.target.value)} />
+          <button type="button" className="u-btn sm mt6" disabled={busy || !reason.trim()}
             title={reason.trim() ? "" : "必须填写理由"} onClick={save}>设定默认组合</button>
         </>
       )}
@@ -355,7 +355,7 @@ export default function SettingsRules() {
                 <td className="mono">{show(it.value)}</td>
                 <td className="mono">{show(it.default)}</td>
                 <td className="sub">{it.since ? `自 ${it.since} 起` : `文件 ${view.file_version}`}</td>
-                {propose && <td><input className="inp mono" style={{ width: 90 }} aria-label={it.label} value={drafts[it.key] ?? ""}
+                {propose && <td><input className="inp mono w-90" aria-label={it.label} value={drafts[it.key] ?? ""}
                   onChange={(e) => setDrafts({ ...drafts, [it.key]: e.target.value })} /></td>}
               </tr>
             ))}
@@ -368,7 +368,7 @@ export default function SettingsRules() {
             <textarea id="rules-reason" className="inp" rows={2} maxLength={REASON_MAX} value={reason}
               onChange={(e) => setReason(e.target.value)} />
             <div className="row g6">
-              <button type="button" className="btn" disabled={busy || !!blocker} title={blocker}
+              <button type="button" className="u-btn" disabled={busy || !!blocker} title={blocker}
                 onClick={() => submit(() => api.proposeRules(why, values), `已提交 ${n} 项改动`)}>提交审批</button>
               {blocker && n > 0 && <span className="sub">{blocker}</span>}
             </div>
@@ -417,7 +417,7 @@ export default function SettingsRules() {
             </select>
             <input className="inp" aria-label="回退理由" placeholder="回退理由（必填）" maxLength={REASON_MAX} value={rbReason}
               onChange={(e) => setRbReason(e.target.value)} />
-            <button type="button" className="btn sm" disabled={busy || rollbackTo === "" || !rbReason.trim()}
+            <button type="button" className="u-btn sm" disabled={busy || rollbackTo === "" || !rbReason.trim()}
               title={!rbReason.trim() ? "回退须填写理由" : ""}
               onClick={() => submit(() => api.rollbackRules(rbReason.trim(), Number(rollbackTo)), "已提交回退")}>提交回退审批</button>
           </div>
@@ -440,7 +440,7 @@ export default function SettingsRules() {
       </PageHeader>
       {error && view && <div className="err" role="alert">{error}</div>}
       {notice && <div className="note-amber" role="status">{notice}</div>}
-      <div className="tabs mb12" role="tablist" aria-label="规则与阈值">
+      <div className="u-tabs mb12" role="tablist" aria-label="规则与阈值">
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined}
             onClick={() => { const q = new URLSearchParams(params); q.set("tab", k); setParams(q, { replace: true }); }}>{label}</button>

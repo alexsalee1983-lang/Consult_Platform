@@ -80,7 +80,7 @@ export default function RuntimeConfig() {
   return (
     <>
       <PageHeader cap="系统 · 系统管理员" title="运行配置" desc="改动须填理由">
-        <button type="button" className="btn" disabled={busy} onClick={load}>刷新</button>
+        <button type="button" className="u-btn" disabled={busy} onClick={load}>刷新</button>
       </PageHeader>
       <div className="sub">
         只能改运行层配置；锁定层（数据保护开关、密钥、模型地址）仍只在部署机 .env 里改。每次改动、回滚都要填理由并记审计（只记长度和哈希）。
@@ -122,7 +122,7 @@ export default function RuntimeConfig() {
             <tbody>
               {items.map((it) => (
                 <tr key={it.key}>
-                  <td title={it.key}>{it.label || it.key} {it.confirm && <span className="chip c-a">须确认</span>}</td>
+                  <td title={it.key}>{it.label || it.key} {it.confirm && <span className="u-chip c-a">须确认</span>}</td>
                   <td className="sub">{it.desc}{it.range ? `（${it.range}）` : ""}</td>
                   <td className="mono">{valueText(it.value)}</td>
                   <td>{it.source}</td>
@@ -141,12 +141,12 @@ export default function RuntimeConfig() {
             <textarea className="inp" rows={2} maxLength={REASON_MAX} value={reason}
               onChange={(e) => setReason(e.target.value)} />
           </label>
-          <div className="row" style={{ gap: 8 }}>
-            <button type="button" className="btnp" disabled={busy || !!changeErr || Object.keys(errors).length > 0}
+          <div className="row">
+            <button type="button" className="u-btn pri" disabled={busy || !!changeErr || Object.keys(errors).length > 0}
               title={changeErr || ""} onClick={() => act(() => api.runtimeChange(reason.trim(), values), "改动已提交")}>
               提交改动{Object.keys(values).length ? `（${Object.keys(values).length} 项）` : ""}
             </button>
-            {sensitiveChanged && <span className="chip c-a">含须确认项</span>}
+            {sensitiveChanged && <span className="u-chip c-a">含须确认项</span>}
             {changeErr && reason && <span className="sub">{changeErr}</span>}
           </div>
         </section>
@@ -155,12 +155,12 @@ export default function RuntimeConfig() {
       <section className="pnl pad" aria-label="版本历史">
         <div className="sb">
           <h2 className="h2">版本历史</h2>
-          <div className="row" style={{ gap: 6 }}>
+          <div className="row g6">
             <select className="inp" value={rollbackTo} onChange={(e) => setRollbackTo(e.target.value)} aria-label="回滚到">
               <option value="">回滚到……</option>
               {targets.map((t) => <option key={t} value={t}>{t === 0 ? "全部恢复 .env" : `版本 ${t} 之后的状态`}</option>)}
             </select>
-            <button type="button" className="btn" disabled={busy || rollbackTo === "" || !reason.trim()}
+            <button type="button" className="u-btn" disabled={busy || rollbackTo === "" || !reason.trim()}
               title={reason.trim() ? "" : "先在上方填写理由"}
               onClick={async () => {
                 const to = Number(rollbackTo);
@@ -177,7 +177,7 @@ export default function RuntimeConfig() {
               {versions.map((v) => (
                 <tr key={v.id}>
                   <td>{versionTitle(v)}</td>
-                  <td><span className={`chip ${STATUS_CLS[v.status] || "c-n"}`}>{STATUS[v.status] || v.status}</span></td>
+                  <td><span className={`u-chip ${STATUS_CLS[v.status] || "c-n"}`}>{STATUS[v.status] || v.status}</span></td>
                   <td><Items items={v.items} /></td>
                   <td>{v.reason}</td>
                   <td>{v.requested_by}{v.decided_by && v.decided_by !== v.requested_by ? ` / ${v.decided_by}` : ""}</td>
