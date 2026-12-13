@@ -13,7 +13,7 @@ from datetime import date, timedelta
 
 import pytest
 import xlsxwriter
-from Crypto.Cipher import AES
+from Crypto.Cipher import AES  # nosec B413  用的是 pycryptodome（持续维护），不是已停维护的 pycrypto
 from sqlalchemy import select
 
 from app.core.config import get_settings

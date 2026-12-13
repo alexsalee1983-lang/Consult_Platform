@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, inspect, select, text
+from sqlalchemy import column, create_engine, insert, inspect, select, table, text
 
 from app.core.db import SessionLocal
 from app.core.migrate import alembic_config, upgrade_to_head
@@ -138,7 +138,7 @@ def _insert_item(conn, doc_id: str, **cols) -> int:
            "capabilities": '["运营"]', "industries": '["银行", " 电力 ", "银行"]', "tags": '["等保"]',
            "control_ids": '["SOC-01"]', "classification": "internal", "visible_roles": '["consultant"]',
            "owner": "", "retired": False, "created_by": "t", "created_at": now, "updated_at": now, **cols}
-    conn.execute(text(f"INSERT INTO kb_items ({', '.join(row)}) VALUES ({', '.join(':' + k for k in row)})"), row)
+    conn.execute(insert(table("kb_items", *(column(k) for k in row))), row)
     return conn.execute(text("SELECT id FROM kb_items WHERE doc_id = :d"), {"d": doc_id}).scalar_one()
 
 
