@@ -58,6 +58,8 @@ def test_version_reads_build_file(client_of, monkeypatch, tmp_path):
 def test_version_file_path_matches_dockerfile():
     """Dockerfile 写 /srv/VERSION，代码在 /srv/app：两边路径要对上。"""
     df = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+    # printf 的换行转义要原样写成反斜杠 n；写成真实换行会让 Dockerfile 语法错、镜像构建失败（PR #1456 CI upgrade 红）
+    assert r"RUN printf '%s\n%s\n'" in df
     assert "ARG GIT_SHA" in df and "> /srv/VERSION" in df
     assert health.VERSION_FILE.parent == Path(health.__file__).resolve().parents[2]
     assert "ARG GIT_SHA" in (ROOT / "frontend" / "Dockerfile").read_text(encoding="utf-8")

@@ -41,9 +41,7 @@ COPY docs/作业指导书/作业指导书.md ./help/
 # 六期 G12（BS28）版本自证：构建时传 --build-arg GIT_SHA=$(git rev-parse --short HEAD)（compose 读 .env 或环境变量 GIT_SHA），
 # 写入 /srv/VERSION（提交号、构建时间），GET /api/version 返回；放在最后，只有这一层随提交号重建
 ARG GIT_SHA=unknown
-RUN printf '%s
-%s
-' "${GIT_SHA}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /srv/VERSION
+RUN printf '%s\n%s\n' "${GIT_SHA}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /srv/VERSION
 # 代码和 md 归 root 所有，应用用户只读
 RUN useradd -r -u 10001 app
 USER app
