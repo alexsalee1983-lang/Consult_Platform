@@ -18,9 +18,9 @@ function Candidate({ q, o, chosen, onPick, picked }) {
   return (
     <div className={`pnl pad${chosen ? " picked" : ""}`} aria-label={`候选 ${o.key}`}>
       <div className="sb">
-        <b>{o.key} · {o.text}{q.recommendation === o.key && <> <span className="chip c-n">推荐</span></>}</b>
-        {chosen ? <span className="chip c-g">已选</span>
-          : <button className="btn sm" aria-pressed={picked} onClick={onPick}>选这个</button>}
+        <b>{o.key} · {o.text}{q.recommendation === o.key && <> <span className="u-chip c-n">推荐</span></>}</b>
+        {chosen ? <span className="u-chip c-g">已选</span>
+          : <button className="u-btn sm" aria-pressed={picked} onClick={onPick}>选这个</button>}
       </div>
       <div className="sub">利：{o.pros || "—"}　弊：{o.cons || "—"}</div>
       {TARGETS.some(([t]) => o.impact?.[t]) && (
@@ -55,13 +55,13 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
   return (
     <Drawer title={`方向 ${d.no} · ${d.title}`} onClose={onClose}>
       <div className="row sub"><span className={`l l-${dirLight(d)}`} /> {dirLabel(d)}
-        {d.stale.length > 0 && <span className="chip c-a">{staleText(d)}需更新</span>}</div>
+        {d.stale.length > 0 && <span className="u-chip c-a">{staleText(d)}需更新</span>}</div>
       {q.reason && <div className="sub">推荐理由：{q.reason}</div>}
       <section aria-label="客户约束">
         <div className="cap">客户约束</div>
         {constraints.length === 0 ? <div className="sub">还没有约束；启动会、中期汇报回流定下的会列在这里。</div> : (
           <div className="row wrap g6">
-            {constraints.map((c, i) => <span key={i} className={`chip ${c.pending ? "c-a" : "c-n"}`} title={c.source}>
+            {constraints.map((c, i) => <span key={i} className={`u-chip ${c.pending ? "c-a" : "c-n"}`} title={c.source}>
               {c.label}：{c.pending ? "待定" : c.value}</span>)}
           </div>
         )}
@@ -74,7 +74,7 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
         ))}
         {d.state === "custom" && (
           <div className="pnl pad picked" aria-label="自定义方案">
-            <div className="sb"><b>自定义</b><span className="chip c-g">已选</span></div>
+            <div className="sb"><b>自定义</b><span className="u-chip c-g">已选</span></div>
             <div className="sub">{d.custom}</div>
           </div>
         )}
@@ -85,7 +85,7 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
           <div className="sub">候选只是起点。客户要的组合不在候选里时，在这里写；超出合同范围的走“记为变更”。</div>
           <textarea aria-label="自定义方案" rows={3} value={text} onChange={(e) => setText(e.target.value)}
             placeholder="写下自定义方案（一句话，不写口令、IP、人名）" />
-          <div><button className="btnp" disabled={busy || !text.trim()} onClick={submit}>
+          <div><button className="u-btn pri" disabled={busy || !text.trim()} onClick={submit}>
             {change ? "改选" : `作为第 ${q.options.length + 1} 个选项加入`}</button></div>
         </section>
       )}
@@ -93,14 +93,14 @@ function DirectionDrawer({ code, d, q, constraints, onClose, onDone }) {
         <div className="col g6">
           <textarea aria-label="一句理由" rows={2} value={text} onChange={(e) => setText(e.target.value)}
             placeholder={must ? "没有选推荐，请写一句理由" : "可写一句理由（选填）"} />
-          <div><button className="btnp" disabled={busy || (must && !text.trim())} onClick={submit}>{change ? "改选" : "选定"}</button></div>
+          <div><button className="u-btn pri" disabled={busy || (must && !text.trim())} onClick={submit}>{change ? "改选" : "选定"}</button></div>
         </div>
       )}
       {error && <div className="sub err" role="alert">{error}</div>}
       <div className="row wrap g6">
-        <button className="btn sm" aria-pressed={custom} onClick={() => { setPick(custom ? "" : "custom"); setError(""); }}>＋ 自定义</button>
-        <button className="btn sm" aria-pressed={chg} onClick={() => setChg(!chg)}>客户定制要求 → 记为变更</button>
-        {d.state === "pending" && <button className="btn sm" onClick={() => onClose("已列入方案评审材料“待您决定的取舍点”")}>带到评审会让客户定</button>}
+        <button className="u-btn sm" aria-pressed={custom} onClick={() => { setPick(custom ? "" : "custom"); setError(""); }}>＋ 自定义</button>
+        <button className="u-btn sm" aria-pressed={chg} onClick={() => setChg(!chg)}>客户定制要求 → 记为变更</button>
+        {d.state === "pending" && <button className="u-btn sm" onClick={() => onClose("已列入方案评审材料“待您决定的取舍点”")}>带到评审会让客户定</button>}
       </div>
       {chg && <ChangeForm code={code} origin={`方案取舍 · 方向 ${d.no}`} onCancel={() => setChg(false)} onDone={(m) => onClose(m)} />}
       <div className="sub">选定后结果带入目标方案和路线图；改选时受影响的地方标“需更新”。</div>
@@ -150,8 +150,8 @@ export default function DirectionBar({ code, onChanged }) {
   return (
     <section aria-label="关键方向" className="mb12">
       <div className="sb">
-        <span className="row"><b>关键方向</b><span className={`chip ${s.pending ? "c-a" : "c-g"}`}>已定 {s.decided} / {s.total} 方向</span></span>
-        <button className="btn sm" disabled={running} onClick={generate}>{running ? "Agent 出题中…" : dirs.length ? "请 Agent 补充方向" : "请 Agent 出题"}</button>
+        <span className="row"><b>关键方向</b><span className={`u-chip ${s.pending ? "c-a" : "c-g"}`}>已定 {s.decided} / {s.total} 方向</span></span>
+        <button className="u-btn sm" disabled={running} onClick={generate}>{running ? "Agent 出题中…" : dirs.length ? "请 Agent 补充方向" : "请 Agent 出题"}</button>
       </div>
       {dirs.length === 0 ? (
         <EmptyState title="还没有关键方向">Agent 按客户约束和差距分析找出要拍板的方向，每个方向给 2～3 个候选。</EmptyState>
@@ -163,7 +163,7 @@ export default function DirectionBar({ code, onChanged }) {
               <div className="sub">方向 {d.no}</div>
               <b className="sm">{d.title}</b>
               <div className="row sub"><span className={`l l-${dirLight(d)}`} /> {dirLabel(d)}
-                {d.stale.length > 0 && <span className="chip c-a">需更新</span>}</div>
+                {d.stale.length > 0 && <span className="u-chip c-a">需更新</span>}</div>
               <div className="sub">{dirBrief(d)}</div>
             </button>
           ))}
@@ -171,7 +171,7 @@ export default function DirectionBar({ code, onChanged }) {
       )}
       {s.stale > 0 && (
         <div className="sub mt8" role="status">
-          <span className="chip c-a">需更新</span> 方向改选后，{dirs.filter((d) => d.stale.length).map((d) => `方向 ${d.no}（${staleText(d)}）`).join("、")}要按新取舍更新。
+          <span className="u-chip c-a">需更新</span> 方向改选后，{dirs.filter((d) => d.stale.length).map((d) => `方向 ${d.no}（${staleText(d)}）`).join("、")}要按新取舍更新。
         </div>
       )}
       {s.pending > 0 && (
