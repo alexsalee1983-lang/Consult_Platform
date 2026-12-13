@@ -150,3 +150,24 @@ test("外壳（issue 1406 第五批）：项目总览、方案与制度、修改
   for (const c of [".bar > i.wv", ".dl-kv", ".deid-split > span", ".tx-ok", ".tx-a", ".op5", ".fw-b", ".lbl-blk", ".mt2", ".g2c", ".bg-ok", ".bg-r"]) rule(c);
   assert.match(rule(".bar > i.wv"), /var\(--w/);
 });
+
+test("令牌落地（issue 1406 第六批）：theme.css 间距、字重、胶囊圆角、短过渡都用令牌", () => {
+  const body = THEME.replace(/:root\s*\{[^}]*\}/g, "");
+  assert.doesNotMatch(body, /font-weight:\s*\d/, "字重用 --fw-*");
+  assert.doesNotMatch(body, /999px/, "胶囊圆角用 --r-pill");
+  const raw = [...body.matchAll(/(?<![\w-])(gap|row-gap|column-gap|padding(?:-\w+)?|margin(?:-\w+)?):\s*([^;}]+)/g)]
+    .filter((m) => /(?<![-\d.])(4|8|12|16|24|32)px/.test(m[2])).map((m) => m[0]);
+  assert.deepEqual(raw, [], "4/8/12/16/24/32px 间距用 --sp-*");
+  const tr = [...body.matchAll(/transition:\s*([^;}]+)/g)].map((m) => m[1]).filter((v) => !/cubic-bezier|none|\.3s/.test(v));
+  for (const v of tr) assert.doesNotMatch(v, /\d?\.\d+s/, `短过渡用 --dur：${v}`);
+});
+
+const COMP6 = ["MeetingTabs.jsx", "Assessment.jsx", "AdvisorChat.jsx"];
+
+test("组件内联样式（issue 1406 第六批）：会议页签、评估、顾问对话只经自定义属性传数据", () => {
+  for (const f of COMP6) {
+    const s = readFileSync(join(SRC, "components", f), "utf8");
+    const bad = (s.match(/style=\{[^}]*\}\}?/g) || []).filter((x) => !/^style=\{\{ "--[a-z]+": [^,]+(, "--[a-z]+": [^,]+)* \}\}$/.test(x));
+    assert.deepEqual(bad, [], `${f} 还有内联样式`);
+  }
+});
