@@ -33,6 +33,8 @@ import { applyReplace } from "../editor/selectEdit.js";
 import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 import { delivTo } from "../cockpit/navTree.js";
+import { useDoneBack } from "../components/FromBack.jsx";
+import { readFrom } from "../fromBack.js";
 
 // A15：新编辑器按需加载；新旧并存一个关口，新编辑器默认开启（决策记录 2026-11-21 ⑦），可一键切回文本框
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
@@ -521,7 +523,8 @@ function TableNote({ tab }) {
 export default function Deliverable({ code, dcode }) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const fromTasks = useSearchParams()[0].get("from") === "tasks";   // 六期 #919：从任务卡进来，签完或退回后回我的任务
+  const fromTasks = Boolean(readFrom(useSearchParams()[0].toString()));   // 六期 #919 / A186：带来源进来的，签完或退回后 replace 回来源
+  const done = useDoneBack();
   const [p, setP] = useState(null);
   const [d, setD] = useState(null);
   const [so, setSo] = useState(null);
@@ -704,7 +707,7 @@ export default function Deliverable({ code, dcode }) {
           {!dropped && signed && <ErrataCard code={code} dcode={dcode} sections={d.sections} revision={d.revision}
             onPick={(n) => { setSeq(n); setTab(docTab); }} />}
           {!dropped && <NowTodo code={code} dcode={dcode} so={so} rows={rows} isManager={isManager}
-            onChanged={(a) => { if (a === "submit") setSubmitted(true); return fromTasks && ["sign", "merged", "return"].includes(a) ? navigate("/my-tasks") : load(); }} />}
+            onChanged={(a) => { if (a === "submit") setSubmitted(true); return fromTasks && ["sign", "merged", "return"].includes(a) ? done() : load(); }} />}
           {mode === 1 && editable && <RevisePanel code={code} dcode={dcode} rv={rv} editable={editable} onChanged={load} />}
           {mode === 3 && !so.merged && <ClientFeedback code={code} dcode={dcode} sections={d.sections} strict={strict}
             onChanged={async () => { await load(); setCmtTick((t) => t + 1); }} />}
