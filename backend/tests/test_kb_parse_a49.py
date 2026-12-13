@@ -158,3 +158,13 @@ def test_xlsx_with_doctype_rejected():
         z.writestr("xl/workbook.xml", '<!DOCTYPE x [<!ENTITY a "aaaa">]><workbook/>')
     with pytest.raises(parse.ParseError, match="不安全"):
         parse.parse("a.xlsx", buf.getvalue())
+
+
+def test_xlsx_with_utf16_doctype_rejected():
+    """#1388：UTF-16 编码的 DOCTYPE 按字节查不到，须按文件自身编码拒收（expat 的 DTD 类拒绝服务漏洞走不到）。"""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        xml = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE x [<!ENTITY a "aaaa">]><workbook>&a;</workbook>'
+        z.writestr("xl/workbook.xml", xml.encode("utf-16"))
+    with pytest.raises(parse.ParseError, match="不安全"):
+        parse.parse("a.xlsx", buf.getvalue())

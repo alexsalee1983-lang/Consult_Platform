@@ -40,10 +40,10 @@ def _agg(dialect: str) -> str:
 
 def _view_sql(dialect: str) -> str:
     cols = ",\n  ".join(
-        f"(SELECT {_agg(dialect)} FROM kb_item_labels l WHERE l.item_id = i.id AND l.kind = '{kind}') AS {name}"
+        f"(SELECT {_agg(dialect)} FROM kb_item_labels l WHERE l.item_id = i.id AND l.kind = '{kind}') AS {name}"  # nosec B608  只拼本文件常量（代号、类型清单），无外部输入
         for name, kind in _FACETS)
-    return f"CREATE VIEW kb_v_item_facets AS SELECT\n  i.id AS item_id, i.doc_id, i.layer, i.doc_type,\n  {cols}\n" \
-           "FROM kb_items i"
+    return (f"CREATE VIEW kb_v_item_facets AS SELECT\n  i.id AS item_id, i.doc_id, i.layer, i.doc_type,\n  {cols}\n"  # nosec B608  只拼本文件常量（代号、类型清单），无外部输入
+            "FROM kb_items i")
 
 
 def upgrade() -> None:

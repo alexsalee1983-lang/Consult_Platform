@@ -22,8 +22,8 @@ OLD = "('consultant-lead', 'delivery-pm')"
 
 
 def upgrade() -> None:
-    op.execute(f"UPDATE agents SET enabled = false WHERE code IN {OLD}")
+    op.execute(f"UPDATE agents SET enabled = false WHERE code IN {OLD}")  # nosec B608  只拼本文件常量（代号、类型清单），无外部输入
 
 
 def downgrade() -> None:
-    op.execute(f"UPDATE agents SET enabled = true WHERE code IN {OLD}")
+    op.execute(f"UPDATE agents SET enabled = true WHERE code IN {OLD}")  # nosec B608  只拼本文件常量（代号、类型清单），无外部输入

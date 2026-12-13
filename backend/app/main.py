@@ -102,6 +102,30 @@ app.add_exception_handler(DataError, out_of_range_handler)
 # 审计记录来源地址（core/audit.py）
 app.add_middleware(core_audit.ClientIPMiddleware)
 app.add_middleware(MetricsMiddleware)  # 只记路由模板、方法、状态码和耗时（core/metrics.py）
+
+
+class NoSniffMiddleware:
+    """纯 ASGI 中间件：所有响应带 X-Content-Type-Options: nosniff（#1388，直连 8000 端口时 ZAP 低危）。
+    经前端 nginx 访问时 nginx 也加同名头，app.inc 用 proxy_hide_header 隐藏上游这份，不重复。"""
+
+    def __init__(self, app) -> None:  # noqa: ANN001
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:  # noqa: ANN001
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_header(message) -> None:  # noqa: ANN001
+            if message["type"] == "http.response.start":
+                headers = [(k, v) for k, v in message.get("headers", []) if k.lower() != b"x-content-type-options"]
+                message = {**message, "headers": [*headers, (b"x-content-type-options", b"nosniff")]}
+            await send(message)
+
+        await self.app(scope, receive, send_with_header)
+
+
+app.add_middleware(NoSniffMiddleware)  # 最外层，异常处理器、404、401 的响应也带上
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(projects.router)

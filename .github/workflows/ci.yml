@@ -7,6 +7,8 @@ on:
   pull_request:
   schedule:
     - cron: "0 1 * * *"   # 每天 09:00（北京时间）严格扫 main：及时发现新公布的依赖和镜像漏洞，镜像有问题自动开 issue（四期 G8）
+    # 每周一 10:00（北京时间）重建镜像（runner 无缓存，按 Dockerfile 拉最新基础镜像和系统包）并出含“暂无修复版本”的全量清单（#1388）
+    - cron: "0 2 * * 1"
 
 permissions:
   contents: read
@@ -374,6 +376,26 @@ jobs:
           # 模拟模型只用于 CI 和测试机，不扫；误报或暂无法修复的写进 .trivyignore.yaml 并注明理由（docs/安全扫描.md）
           bash -n scripts/trivy_tiered.sh
           bash scripts/trivy_tiered.sh
+      # #1388：后端镜像全量清单（含暂无修复版本，按包统计），只统计不阻断；数字写进运行摘要，清单留作 .trivyignore.yaml 复查依据
+      - name: 后端镜像漏洞全量清单（含暂无修复版本，只统计）
+        if: always()
+        continue-on-error: true
+        run: |
+          test -x ./trivy || exit 0
+          img=$(docker compose config --format json | jq -r '.name as $p | .services.backend.image // ($p + "-backend")')
+          ./trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --format json -o /tmp/backend_vulns.json "$img"
+          bash scripts/trivy_inventory.sh /tmp/backend_vulns.json "$img" | tee -a "$GITHUB_STEP_SUMMARY"
+          # 按 .trivyignore.yaml 风险接受清单扣除后剩下的（应只剩运行时可达、等上游修复的包）
+          ./trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml --format json -o /tmp/backend_vulns_residual.json "$img"
+          { echo; echo "### 扣除风险接受清单（.trivyignore.yaml）后"; bash scripts/trivy_inventory.sh /tmp/backend_vulns_residual.json | tail -n +3; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 上传后端镜像漏洞全量清单
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-vuln-inventory
+          path: /tmp/backend_vulns.json
+          if-no-files-found: ignore
       - name: 每日扫描：镜像有可修复高危、严重漏洞时开或更新 issue，清零后关闭
         if: always() && github.event_name == 'schedule'
         env:
@@ -442,7 +464,7 @@ jobs:
       - name: Python 代码静态检查（bandit，中危及以上即失败）
         run: |
           pip install bandit==1.9.4
-          bandit -q -r backend/app -ll
+          bandit -q -r backend/app backend/alembic backend/alembic_kb -ll   # 迁移脚本也扫（#1388）
 
       - name: 前端依赖漏洞扫描（npm audit，生产依赖，阻断）
         working-directory: frontend

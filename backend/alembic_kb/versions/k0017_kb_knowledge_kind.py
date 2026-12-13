@@ -31,7 +31,7 @@ def upgrade() -> None:
     op.execute("UPDATE kb_items SET knowledge_kind = 'golden' WHERE doc_type = 'GLD'")
     types = ", ".join(f"'{t}'" for t in PRACTICE_TYPES)
     op.execute(
-        "UPDATE kb_items SET knowledge_kind = 'practice' WHERE doc_type IN (" + types + ") AND EXISTS ("
+        "UPDATE kb_items SET knowledge_kind = 'practice' WHERE doc_type IN (" + types + ") AND EXISTS ("  # nosec B608  只拼本文件常量（代号、类型清单），无外部输入
         "SELECT 1 FROM kb_versions v WHERE v.item_id = kb_items.id AND v.source_type <> 'public' AND v.version = ("
         "SELECT MAX(v2.version) FROM kb_versions v2 WHERE v2.item_id = kb_items.id))")
 
