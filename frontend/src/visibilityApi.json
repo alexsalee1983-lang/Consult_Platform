@@ -1,0 +1,26 @@
+{
+  "_说明": "六期 A189 前后端权限对拍表。roles：前端 visibility.js 给该页面键可见的单一角色，后端该接口对这些角色不返回 403；其余角色前端不可见、后端 403。wider：后端放行但前端不给入口的角色（接口被别的页复用），须写理由。前端 visibilityApi.test.js 与后端 tests/test_visibility_api.py 都读这张表。",
+  "pages": {
+    "tasks":      {"api": "/api/my-tasks", "roles": ["consultant", "project_lead", "knowledge_expert", "knowledge_admin", "sys_admin"]},
+    "projects":   {"api": "/api/projects", "roles": ["consultant", "project_lead"], "wider": ["knowledge_expert", "knowledge_admin"], "理由": "知识角色被拉进项目时可从任务卡进项目，接口只返回本人所在项目"},
+    "portfolio":  {"api": "/api/portfolio", "roles": ["project_lead"]},
+    "teamLoad":   {"api": "/api/portfolio/team-load", "roles": ["project_lead"]},
+    "deletions":  {"api": "/api/deletions", "roles": ["project_lead", "security_auditor"]},
+    "panorama":   {"api": "/api/kb/panorama", "roles": ["consultant", "project_lead", "knowledge_expert", "knowledge_admin"]},
+    "health":     {"api": "/api/kb/health/overview", "roles": ["consultant", "project_lead", "knowledge_expert", "knowledge_admin"]},
+    "gaps":       {"api": "/api/kb/gaps/board", "roles": ["project_lead", "knowledge_expert", "knowledge_admin"]},
+    "linkPool":   {"api": "/api/kb/health/link-pool", "roles": ["knowledge_expert", "knowledge_admin"]},
+    "intake":     {"api": "/api/kb/intake", "roles": ["consultant", "project_lead", "knowledge_expert", "knowledge_admin"]},
+    "rules":      {"api": "/api/settings/rules", "roles": ["project_lead", "knowledge_admin"]},
+    "indicators": {"api": "/api/indicators", "roles": ["project_lead"]},
+    "quality":    {"api": "/api/quality-incidents", "roles": ["project_lead"]},
+    "kbOps":      {"api": "/api/kb/batches", "roles": ["knowledge_admin"]},
+    "kbSources":  {"api": "/api/kb/sources", "roles": ["knowledge_expert", "knowledge_admin"]},
+    "kbBatches":  {"api": "/api/kb/batches", "roles": ["knowledge_admin"]},
+    "kbPoison":   {"api": "/api/kb/poison", "roles": ["project_lead", "knowledge_admin"], "report": ["knowledge_expert"], "理由": "专家只用报告接口 POST /api/kb/poison/report，列表 403"},
+    "kbMetrics":  {"api": "/api/kb/stats", "roles": ["knowledge_admin"], "wider": ["consultant", "project_lead", "knowledge_expert"], "理由": "运营指标复用库存统计接口，健康总览等页也读"},
+    "kbReview":   {"api": "/api/kb/review-queue", "roles": ["knowledge_expert", "knowledge_admin"]},
+    "platform":   {"api": "/api/admin/users", "roles": ["sys_admin"]},
+    "audit":      {"api": "/api/audit", "roles": ["security_auditor"]}
+  }
+}

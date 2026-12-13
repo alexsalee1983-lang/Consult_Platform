@@ -92,7 +92,9 @@ const MATRIX = [
   ["ld", "/settings/rules", true], ["ld", "/kb/health", true], ["ld", "/audit", false], ["ld", "/admin/users", false],
   ["ex", "/kb/review", true], ["ex", "/kb/sources", true], ["ex", "/kb/health", true],
   ["km", "/kb/review", true], ["km", "/kb/card/signoff", true],
-  ["gw", "/kb/poison", true], ["au", "/kb/poison", false], ["sa", "/kb/poison", false],   // 六期 #1134 D33：投毒页与后端 require_business 一致
+  // 六期 A189：投毒页按 visibility.js kbPoison——顾问后端列表与报告都 403，不给入口；专家只报告
+  ["gw", "/kb/poison", false], ["ex", "/kb/poison", true], ["ld", "/kb/poison", true], ["au", "/kb/poison", false], ["sa", "/kb/poison", false],
+  ["ex", "/kb/ops/metrics", false], ["km", "/kb/ops/metrics", true], ["ex", "/kb/batches", false], ["gw", "/kb/sources", false],
   ["sa", "/my-tasks", true], ["sa", "/kb/health", false], ["sa", "/projects", false], ["sa", "/admin/users", true], ["sa", "/audit", false],
   ["au", "/my-tasks", false], ["au", "/kb/health", false], ["au", "/projects", false], ["au", "/audit", true], ["au", "/admin/users", false],
 ];
@@ -131,7 +133,7 @@ describe("项目总览与删除记录（我的项目页签）", () => {
 describe("旧路由改道（F01/F02 旧入口不留死链）", () => {
   test.each([
     ["/workbench", "/my-tasks"], ["/kb/search", "/my-tasks"], ["/kb/map", "/my-tasks"],
-    ["/kb/readiness", "/my-tasks"], ["/kb/usage", "/my-tasks"], ["/no-such-page", "/my-tasks"],
+    ["/kb/readiness", "/my-tasks"], ["/kb/usage", "/my-tasks"],
   ])("%s → %s", async (from, to) => {
     await open("ld", from);
     expect(where).toBe(to);
@@ -165,5 +167,38 @@ describe("一数一源", () => {
     expect(kbLineText({ defined: true, knowledge_blocked: 2, client_missing: 3 })).toBe("知识：2 章不能写 · 客户资料：3 项未到");
     const rateCalc = FILES.filter(([, s]) => /writable_rate\s*=(?!=)|writable_rate:\s*Math\./.test(s)).map(([f]) => f);
     expect(rateCalc.filter((f) => f !== "kbHealth.js")).toEqual([]);   // kbHealth.js 只有 ?demo=1 的示意数据
+  });
+});
+
+// ---------- 六期 A189：404 页、统一无权限、/audit/chain ----------
+describe("A189 404 与无权限出口", () => {
+  test.each([["ld", "/no-such-page"], ["ld", "/project/BANK-A/no-such-step"], ["au", "/kb/nope"]])("%s 打开未知地址 %s：出 404 带回首页", async (role, path) => {
+    const c = await open(role, path);
+    expect(where).toBe(path);
+    // 项目框架是按需加载的，等它出来
+    for (let i = 0; i < 50 && !c.querySelector('main [aria-label="找不到页面"]'); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
+    const nf = c.querySelector('main [aria-label="找不到页面"]');
+    expect(nf).not.toBeNull();
+    expect(nf.querySelector("a").getAttribute("href")).toBe(role === "au" ? "/audit" : "/my-tasks");
+  });
+  test.each([["gw", "/indicators", "/my-tasks"], ["ex", "/kb/batches", "/my-tasks"], ["ld", "/audit", "/my-tasks"], ["au", "/admin/users", "/audit"], ["sa", "/audit", "/my-tasks"]])(
+    "%s 打开 %s：统一无权限面板带回首页 %s", async (role, path, home) => {
+      const c = await open(role, path);
+      const box = c.querySelector('main [aria-label="无权限"]');
+      expect(box).not.toBeNull();
+      expect([...box.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toContain(home);
+    });
+  test.each([["au", "/audit"], ["ld", "/my-tasks"]])("%s 打开旧址 /audit/chain → %s（审计员不落无权限页）", async (role, to) => {
+    const c = await open(role, "/audit/chain");
+    expect(where).toBe(to);
+    expect(denied(c)).toBe(false);
+  });
+  test("界面源码只有 NoPermission 一处写“无权限”面板", () => {
+    const hits = FILES.filter(([f, s]) => f !== "auth.jsx" && /aria-label="无(业务)?权限"/.test(s)).map(([f]) => f);
+    expect(hits).toEqual([]);
+  });
+  test("站内链接不再用已下线旧址 /portfolio、/deletions、/audit/chain", () => {
+    const hits = FILES.filter(([f]) => f !== "App.jsx").filter(([, s]) => /["'`]\/(portfolio|deletions|audit\/chain)["'`?]/.test(s)).map(([f]) => f);
+    expect(hits).toEqual([]);
   });
 });

@@ -130,20 +130,36 @@ export function HomeRedirect() {
   return <Navigate to={homePath(user)} replace />;
 }
 
-// 统一的无权限面板（#978 CX21：路由守卫共用，页面不再自写）
-export function NoPermission({ title, children }) {
+// 六期 A189（N-09）：全平台唯一的无权限面板。路由守卫、页面内 403 都用它，带“回首页”出口（按角色首页，
+// 首页就是本页时不给，免得原地打转）。看不到的原因写在 title，去处写在 children。
+export function NoPermission({ title, children, label = "无权限" }) {
+  const { user } = useAuth() || {};
+  const { pathname } = useLocation();
+  const home = homePath(user);
   return (
-    <section className="pnl pad" aria-label="无权限">
+    <section className="pnl pad" aria-label={label}>
       <h1 className="h1">{title}</h1>
-      {children && <div className="sub">{children}</div>}
+      <div className="sub">
+        {children}
+        {home !== pathname && <>{children ? " " : ""}<Link to={home}>回首页</Link></>}
+      </div>
     </section>
   );
 }
 
-// 六期 A170（54-v4 可见性）：按 visibility.js 的页面键守路由；看不到的给统一无权限页（后端照样 403/404）
+// 六期 A170 / A189：路由守卫只有这一个，按 visibility.js 的页面键判断；看不到的给统一无权限页（后端照样 403/404）
 const PAGE_DENY = {
   gaps: ["只有知识专家、知识管理员、业务负责人能看缺口与补齐", "顾问在立项预检里看本项目相关的缺口；健康总览所有业务角色都能只读。"],
   rules: ["只有业务负责人、知识管理员和项目经理能看规则与阈值", "项目经理只读；知识管理员提议、业务负责人审批。"],
+  indicators: ["只有咨询业务负责人能看指标看板", "项目上的事在“我的项目”和“我的任务”里处理。"],
+  quality: ["只有咨询业务负责人能看质量事件台账", "发现 AI 质量问题，在项目里登记，负责人会收到。"],
+  kbReview: ["只有知识专家、知识管理员能使用这个页面", "顾问可以在“投料箱”提交资料，在顾问对话里问公司知识（答案带依据原文卡）。"],
+  kbSources: ["只有知识专家、知识管理员能使用这个页面", "顾问可以在“投料箱”提交资料。"],
+  kbBatches: ["只有知识管理员能使用入库批次", "导入后需要知识专家认可的条目会出现在他们的“我的任务”里。"],
+  kbPoison: ["只有知识管理员、咨询业务负责人能处置投毒", "知识专家可以在这里报告疑似投毒；顾问发现可疑内容请在顾问对话里反馈。"],
+  kbMetrics: ["只有知识管理员能看运营指标", ""],
+  platform: ["只有系统管理员能管理账号和角色", "需要开通账号、调整角色或重置口令，请联系系统管理员。"],
+  audit: ["只有安全审计员能查看审计日志", "审计员由单独任命，在服务器上授予。"],
 };
 
 export function RequirePage({ page, children }) {
@@ -153,86 +169,35 @@ export function RequirePage({ page, children }) {
   return <NoPermission title={title}>{hint}</NoPermission>;
 }
 
-export function RequireKnowledge({ children }) {
-  const { user } = useAuth();
-  if (isKnowledge(user)) return children;
-  return (
-    <NoPermission title="只有知识专家、知识管理员能使用这个页面">
-      顾问可以在“投料箱”提交资料，在“顾问对话”里问公司知识（答案带依据原文卡）。
-    </NoPermission>
-  );
-}
-
-// 入库批次只限知识管理员（与后端 /api/kb/batches 一致）
-export function RequireKbAdmin({ children }) {
-  const { user } = useAuth();
-  if (hasRole(user, "knowledge_admin")) return children;
-  return (
-    <NoPermission title="只有知识管理员能使用入库批次">
-      导入后需要知识专家认可的条目会出现在他们的“我的任务”里。
-    </NoPermission>
-  );
-}
-
-// 咨询业务负责人：确认项目资料删除（M4 ②）
-export function RequireLead({ children }) {
-  const { user } = useAuth();
-  if (hasRole(user, "project_lead")) return children;
-  return (
-    <section className="pnl pad" aria-label="无权限">
-      <h1 className="h1">只有咨询业务负责人能使用这个页面</h1>
-      <div className="sub">客户要求的提前删除由项目经理在项目的“结项汇报 › 收尾”里发起。</div>
-    </section>
-  );
-}
-
-export function RequireSysAdmin({ children }) {
-  const { user } = useAuth();
-  if (isSysAdmin(user)) return children;
-  return (
-    <section className="pnl pad" aria-label="无权限">
-      <h1 className="h1">只有系统管理员能管理账号和角色</h1>
-      <div className="sub">需要开通账号、调整角色或重置口令，请联系系统管理员。</div>
-    </section>
-  );
-}
-
-export function RequireAuditor({ children }) {
-  const { user } = useAuth();
-  if (isAuditor(user)) return children;
-  return (
-    <section className="pnl pad" aria-label="无权限">
-      <h1 className="h1">只有安全审计员能查看审计日志</h1>
-      <div className="sub">审计员由单独任命，在服务器上授予。</div>
-    </section>
-  );
-}
-
 // 业务页面：系统管理员、安全审计员、未分配角色的账号看到说明，而不是报错
 export function RequireBusiness({ children }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
   if (hasBusinessRole(user)) return children;
-  // 54-v4 P21（#962）：审计员没有“我的任务”，给按页名的无权限页并指回审计日志
+  // 54-v4 P21（#962）：审计员没有“我的任务”，给按页名的无权限页，出口是审计日志（审计员首页）
   if (isAuditor(user) && pathname === "/my-tasks") return (
-    <section className="pnl pad" aria-label="无权限">
-      <h1 className="h1">我的任务</h1>
-      <div className="sub">
-        这个角色看不到本页（《平台整体设计总成》2.1 左栏按角色）。安全审计员不承接业务任务，审计事项在“审计日志”里查看。
-        {" "}<Link to="/audit">去审计日志</Link>
-      </div>
-    </section>
+    <NoPermission title="我的任务">
+      这个角色看不到本页（《平台整体设计总成》2.1 左栏按角色）。安全审计员不承接业务任务，审计事项在“审计日志”里查看。
+    </NoPermission>
   );
   const roles = (user?.roles || []).map((r) => ROLE_NAMES[r] || r).join("、");
   return (
-    <section className="pnl pad" aria-label="无业务权限">
-      <h1 className="h1">没有业务数据访问权限</h1>
-      <div className="sub">
-        {roles
-          ? `你的账号是${roles}。按三权分立要求，系统管理员和安全审计员看不到项目、对话等业务数据。`
-          : "你的账号还没有分配角色，请联系系统管理员。"}
-        {isSysAdmin(user) ? "请在“用户与权限”页管理账号。" : ""}
-      </div>
+    <NoPermission title="没有业务数据访问权限" label="无业务权限">
+      {roles
+        ? `你的账号是${roles}。按三权分立要求，系统管理员和安全审计员看不到项目、对话等业务数据。`
+        : "你的账号还没有分配角色，请联系系统管理员。"}
+      {isSysAdmin(user) ? "请在“用户与权限”页管理账号。" : ""}
+    </NoPermission>
+  );
+}
+
+// 六期 A189（N-08）：未知地址出 404，不再静默回首页
+export function NotFound() {
+  const { user } = useAuth();
+  return (
+    <section className="pnl pad" aria-label="找不到页面">
+      <h1 className="h1">找不到这个页面</h1>
+      <div className="sub">地址可能拼错了，或者页面已经下线。 <Link to={homePath(user)}>回首页</Link></div>
     </section>
   );
 }

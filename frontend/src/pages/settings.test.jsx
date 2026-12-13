@@ -64,7 +64,7 @@ test("A88 设置页：咨询业务负责人看到保留期只读说明，资料�
   const c = await render(<Settings />, "/settings");
   const pf = c.querySelector('[aria-label="平台设置"]');
   const links = [...pf.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-  expect(links).toEqual([["资料删除", "/deletions"]]);   // 保留期不再落到删除队列
+  expect(links).toEqual([["资料删除", "/projects?tab=deletions"]]);   // 保留期不再落到删除队列
   expect(pf.textContent).toContain("保留期只读");
 });
 

@@ -124,7 +124,7 @@ test("取舍卡不预选；选定记下后给落实入口；?trade= 找不到卡
   await tick();
   expect(decided).toEqual([[4, "add"]]);
   const go = [...document.querySelectorAll("a")].find((a) => a.textContent === "去组合看板借调专家");
-  expect(go.getAttribute("href")).toBe("/portfolio");
+  expect(go.getAttribute("href")).toBe("/projects?tab=overview");
   act(() => root.unmount()); el.remove();
   stub.myTasks = () => Promise.resolve(MINE([]));
   const c2 = await render("/my-tasks?trade=4");
