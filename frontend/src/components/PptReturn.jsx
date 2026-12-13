@@ -35,8 +35,8 @@ export default function PptReturn({ code, dcode, onChanged }) {
     <div aria-label="下载改完传回" style={{ marginTop: 12, borderTop: "1px solid var(--ln2)", paddingTop: 8 }}>
       <div className="sub">本地改：下载 PPT（每页元素带隐藏编号）→ 在 Office 里改完 → 传回，平台逐页比对。</div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6, flexWrap: "wrap" }}>
-        <button type="button" className="btn sm" onClick={download}>下载 PPT</button>
-        <label className="btn sm">传回改好的 PPT
+        <button type="button" className="u-btn sm" onClick={download}>下载 PPT</button>
+        <label className="u-btn sm">传回改好的 PPT
           <input type="file" aria-label="传回改好的 PPT" accept=".pptx" hidden disabled={busy}
             onChange={(e) => choose(e.target.files?.[0] || null)} />
         </label>
@@ -46,13 +46,13 @@ export default function PptReturn({ code, dcode, onChanged }) {
         <ul className="lst mt6" aria-label="传回改动">
           {res.items.map((i) => (
             <li key={i.id}>
-              <span className={`chip ${CAT_CLS[i.category] || ""}`}>{i.category}{i.kind ? ` · ${i.kind}` : ""}</span>{" "}
+              <span className={`u-chip ${CAT_CLS[i.category] || ""}`}>{i.category}{i.kind ? ` · ${i.kind}` : ""}</span>{" "}
               第 {i.no} 页：{i.old && <s>{i.old}</s>} {i.new}
               {i.hint && <span className="sub"> {i.hint}</span>}
               {i.options.length > 0 && res.needs_decision && (
                 <span className="ml6">
                   {i.options.map((o) => (
-                    <button key={o} type="button" className={`btn sm${pick[i.id] === o ? " on" : ""}`}
+                    <button key={o} type="button" className={`u-btn sm${pick[i.id] === o ? " on" : ""}`}
                       onClick={() => setPick({ ...pick, [i.id]: o })}>{OPTION_NAME[o]}</button>
                   ))}
                 </span>
@@ -62,7 +62,7 @@ export default function PptReturn({ code, dcode, onChanged }) {
         </ul>
       )}
       {res?.needs_decision && (
-        <button type="button" className="btn sm" disabled={!ready || busy} onClick={() => send(file, pick)}>按所选处理并保存</button>
+        <button type="button" className="u-btn sm" disabled={!ready || busy} onClick={() => send(file, pick)}>按所选处理并保存</button>
       )}
       {res && !res.needs_decision && (
         <div className="sub mt6">

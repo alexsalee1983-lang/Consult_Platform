@@ -36,8 +36,8 @@ export function ConfirmDialog({ title, risk, reason, code, okText = "确认", on
         </label>
       )}
       <div className="row" style={{ justifyContent: "flex-end" }}>
-        <button type="button" className="btn" onClick={() => onDone(false)}>取消</button>
-        <button type="button" className="btn confirm-ok" disabled={!reasonOk || !codeOk} onClick={ok}>{okText}</button>
+        <button type="button" className="u-btn" onClick={() => onDone(false)}>取消</button>
+        <button type="button" className="u-btn confirm-ok" disabled={!reasonOk || !codeOk} onClick={ok}>{okText}</button>
       </div>
     </dialog>
   );

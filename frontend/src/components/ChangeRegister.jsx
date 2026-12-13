@@ -102,9 +102,9 @@ function Judge({ code, o, onClose, onDone }) {
       <textarea aria-label="判定意见" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="可写一句意见（选填）" />
       {error && <div className="sub err" role="alert">{error}</div>}
       <div className="row g6">
-        <button className="btnp" disabled={busy} onClick={() => go(pick)}>确定</button>
-        <button className="btn sm" onClick={onClose}>稍后</button>
-        {can(o, "reject") && <button className="btn sm" disabled={busy} onClick={() => go("reject")}>不通过</button>}
+        <button className="u-btn pri" disabled={busy} onClick={() => go(pick)}>确定</button>
+        <button className="u-btn sm" onClick={onClose}>稍后</button>
+        {can(o, "reject") && <button className="u-btn sm" disabled={busy} onClick={() => go("reject")}>不通过</button>}
       </div>
     </Drawer>
   );
@@ -133,8 +133,8 @@ export default function ChangeRegister({ code }) {
   return (
     <section className="pnl pad mb12" aria-label="变更登记册">
       <div className="sb">
-        <span className="row g6"><b>变更登记册</b><span className="chip c-n">范围基线 v{s.baseline || 1}</span></span>
-        <button className="btnp" onClick={() => setAdding(true)}>＋ 记为变更</button>
+        <span className="row g6"><b>变更登记册</b><span className="u-chip c-n">范围基线 v{s.baseline || 1}</span></span>
+        <button className="u-btn pri" onClick={() => setAdding(true)}>＋ 记为变更</button>
       </div>
       <div className="sub">客户额外需求、范围、时间、人员变化都记在这里；任何页面点“记为变更”即可。锁定后的改动由项目经理三选一判定。</div>
       {msg && <div className="sub" role="status">{msg}</div>}
@@ -150,13 +150,13 @@ export default function ChangeRegister({ code }) {
                   <td>{o.reg_code}</td><td>{o.request}</td><td>{o.kind_name}</td><td>{o.origin || o.source}</td>
                   <td>{o.baseline_check || "—"}</td><td>{impactText(o)}</td>
                   <td>{o.status === "draft"
-                    ? <span className="row g6"><span className="chip c-a">待项目经理评估</span>
+                    ? <span className="row g6"><span className="u-chip c-a">待项目经理评估</span>
                       <span className="sub">建议：{o.commercial ? "正式变更" : "范围内调整"}</span>
-                      {judgeable ? <button className="btnp" onClick={() => setJudge(o)}>去判定</button>
+                      {judgeable ? <button className="u-btn pri" onClick={() => setJudge(o)}>去判定</button>
                         : <span className="sub" role="note">待项目经理判定 · {blockedReason(o, "formal")}</span>}</span>
-                    : <span className="row g6">{o.verdict && <span className={`chip ${VERDICT_TONE[o.verdict]}`}>{o.verdict_name}</span>}
-                      <span className={`chip ${o.status === "effective" || o.status === "recorded" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span>
-                      {o.status === "agreement" && can(o, "agreement_signed") && <button className="btn sm" onClick={() => signed(o)}>客户已签回</button>}</span>}</td>
+                    : <span className="row g6">{o.verdict && <span className={`u-chip ${VERDICT_TONE[o.verdict]}`}>{o.verdict_name}</span>}
+                      <span className={`u-chip ${o.status === "effective" || o.status === "recorded" ? "c-g" : o.status === "rejected" ? "c-n" : "c-a"}`}>{o.status_name}</span>
+                      {o.status === "agreement" && can(o, "agreement_signed") && <button className="u-btn sm" onClick={() => signed(o)}>客户已签回</button>}</span>}</td>
                 </tr>);
             })}</tbody>
           </table>

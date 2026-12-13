@@ -68,7 +68,7 @@ export default function ClosingReport({ code, strict, onChanged }) {
         </label>
       </div>
       <div className="row">
-        <button className="btn sm" disabled={busy || !v || (!v.counts.gap && !v.counts.plan)} onClick={draft}>{dr ? "重新起草" : "起草结论与预判问答"}</button>
+        <button className="u-btn sm" disabled={busy || !v || (!v.counts.gap && !v.counts.plan)} onClick={draft}>{dr ? "重新起草" : "起草结论与预判问答"}</button>
         <span className="sub">结论先行；要点只取客户确认版，用语只用差距分析、符合性初判、整改建议。</span>
       </div>
       {dr && (
@@ -84,7 +84,7 @@ export default function ClosingReport({ code, strict, onChanged }) {
             </div>
           ))}
           {dr.removed > 0 && <div className="sub">按回避话题已剔除 {dr.removed} 条。</div>}
-          <div className="row"><button className="btnp" disabled={busy || !dr.conclusion.trim()} onClick={write}>写入结项汇报四章</button></div>
+          <div className="row"><button className="u-btn pri" disabled={busy || !dr.conclusion.trim()} onClick={write}>写入结项汇报四章</button></div>
         </div>
       )}
       {msg && <div className="ok-msg" role="status">{msg}</div>}

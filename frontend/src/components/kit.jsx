@@ -11,7 +11,7 @@ export { ConfirmDialog, askConfirm } from "./ConfirmDialog.jsx";
 export const TONES = { ok: "c-g", warn: "c-a", danger: "c-r", info: "c-c", meeting: "c-c", muted: "c-n" };
 
 export function StatusChip({ tone = "muted", title, children }) {
-  return <span className={`chip ${TONES[tone] || TONES.muted}`} title={title}>{children}</span>;
+  return <span className={`u-chip ${TONES[tone] || TONES.muted}`} title={title}>{children}</span>;
 }
 
 // 页头：眉题 + 标题（+ 一行说明），右侧放操作；全站唯一页头（A163 删了旧别名）
@@ -65,7 +65,7 @@ export function TaskCard({ title, status, tone = "warn", meta, to, action = "去
       {blocked && <div className="sub task-blocked">受阻：{blocked}</div>}
       {(to || extra) && (
         <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
-          {to && <Link className="btnp sm" to={to}>{action}</Link>}
+          {to && <Link className="u-btn pri sm" to={to}>{action}</Link>}
           {extra}
         </div>
       )}

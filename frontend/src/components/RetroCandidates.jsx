@@ -47,7 +47,7 @@ export default function RetroCandidates({ code, retro, hasAnswers, isManager, on
     <div className="sub col g6" aria-label="沉淀候选">
       <div className="sb">
         <b>④ 沉淀候选（提交后进知识中心审核队列）</b>
-        <span className={`chip ${cls}`}>{label}</span>
+        <span className={`u-chip ${cls}`}>{label}</span>
       </div>
       {retro.state === "skipped" && retro.reason && <div>理由：{retro.reason}</div>}
       {retro.state === "submitted" && retro.upload_id && <div>已交知识审核，投料编号 {retro.upload_id}</div>}
@@ -81,20 +81,20 @@ export default function RetroCandidates({ code, retro, hasAnswers, isManager, on
           {error && <div className="err" role="alert">{error}</div>}
           <div className="row">
             {retro.can_submit && !skipping && (
-              <button className="btn" disabled={busy} onClick={preview}>{items ? "重新预览" : "预览去标识结果"}</button>
+              <button className="u-btn" disabled={busy} onClick={preview}>{items ? "重新预览" : "预览去标识结果"}</button>
             )}
             {retro.can_submit && items && !skipping && (
-              <button className="btnp" disabled={busy || (chosen === 0 && !hasAnswers)} onClick={submit}
+              <button className="u-btn pri" disabled={busy || (chosen === 0 && !hasAnswers)} onClick={submit}
                 title="我确认已去标识，提交知识中心审核">
                 提交（{chosen} 条{hasAnswers ? " + 三问" : ""}）
               </button>
             )}
             {skipping ? (
               <>
-                <button className="btnp" disabled={busy || !reason.trim()} onClick={skip}>确认无可沉淀</button>
-                <button className="btn" disabled={busy} onClick={() => setSkipping(false)}>取消</button>
+                <button className="u-btn pri" disabled={busy || !reason.trim()} onClick={skip}>确认无可沉淀</button>
+                <button className="u-btn" disabled={busy} onClick={() => setSkipping(false)}>取消</button>
               </>
-            ) : <button className="btn" disabled={busy} onClick={() => setSkipping(true)}>本项目无可沉淀</button>}
+            ) : <button className="u-btn" disabled={busy} onClick={() => setSkipping(true)}>本项目无可沉淀</button>}
           </div>
         </>
       )}

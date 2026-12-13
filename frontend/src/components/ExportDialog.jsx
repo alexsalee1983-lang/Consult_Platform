@@ -9,7 +9,7 @@ const EDITIONS = [
   ["internal", "内部版", "页眉标“公司内部 · 不对外”，文件名带“内部版”，只在公司内部流转"],
 ];
 
-const LEVELS = { ok: ["通过", "chip c-g"], warn: ["提示", "chip c-a"], block: ["不能导出", "chip c-r"], na: ["不适用", "chip"] };
+const LEVELS = { ok: ["通过", "u-chip c-g"], warn: ["提示", "u-chip c-a"], block: ["不能导出", "u-chip c-r"], na: ["不适用", "u-chip"] };
 
 function Checks({ check, failed }) {
   if (failed) return <div className="err" role="status">导出前检查没取到，暂不能导出；关闭后重试</div>;
@@ -92,8 +92,8 @@ export default function ExportDialog({ title, hasPpt = false, busy = false, prec
       <div className="sub" role="note">外发登记：导出即自动登记（文件、版本、哈希、操作人、时间）；平台不发邮件，由你自行交给客户。</div>
       <div className="row">
         <span className="f1" />
-        <button type="button" className="btn" onClick={onClose}>取消</button>
-        <button type="button" className="btnp" disabled={busy || !ready} onClick={() => onExport(format, edition)}>{busy ? "导出中…" : "导出"}</button>
+        <button type="button" className="u-btn" onClick={onClose}>取消</button>
+        <button type="button" className="u-btn pri" disabled={busy || !ready} onClick={() => onExport(format, edition)}>{busy ? "导出中…" : "导出"}</button>
       </div>
     </dialog>
   );

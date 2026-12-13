@@ -34,12 +34,12 @@ function TableField({ f, value, onChange }) {
                   onChange={(e) => update(rows.map((r, k) => (k === i ? r.map((x, m) => (m === j ? e.target.value : x)) : r)))} />
               </td>
             ))}
-            <td><button type="button" className="btn sm" onClick={() => update(rows.filter((_, k) => k !== i))}>删除</button></td>
+            <td><button type="button" className="u-btn sm" onClick={() => update(rows.filter((_, k) => k !== i))}>删除</button></td>
           </tr>
         ))}
       </tbody>
       <tfoot><tr><td colSpan={n + 1}>
-        <button type="button" className="btn sm" onClick={() => update([...rows, Array(n).fill("")])}>加一行</button>
+        <button type="button" className="u-btn sm" onClick={() => update([...rows, Array(n).fill("")])}>加一行</button>
       </td></tr></tfoot>
     </table>
     </div>
@@ -58,9 +58,9 @@ export function StartChoices({ form, onForm, onContract }) {
   }
   return (
     <span className="row" aria-label="成稿方式">
-      <button className="btn sm" onClick={onForm} title="直接填表，平台按模板成稿">按表单成稿</button>
+      <button className="u-btn sm" onClick={onForm} title="直接填表，平台按模板成稿">按表单成稿</button>
       {form.code === "D1" && onContract && !form.card && (   // A70：严格档不传 onContract；A77：有已核对要点卡时按卡预填，不再导入
-        <label className="btn sm" title="上传合同，Agent 抽取要点回填表单，核对后成稿">
+        <label className="u-btn sm" title="上传合同，Agent 抽取要点回填表单，核对后成稿">
           按合同生成
           <input type="file" hidden accept=".docx,.pdf,.md,.txt" aria-label="合同文件"
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onContract(f); }} />
@@ -132,7 +132,7 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
     <section className="pnl pad dform" aria-label="按表单成稿">
       <div className="sb">
         <span className="cap">按表单成稿 · {delivName(form.code, form.title)}</span>
-        <button className="btn sm" onClick={onCancel} disabled={busy}>收起</button>
+        <button className="u-btn sm" onClick={onCancel} disabled={busy}>收起</button>
       </div>
       {form.code === "D1" && form.card && (   // A77：要点卡驱动预填，每项来源见输入框下方说明
         <p className="sub" aria-label="预填来源">
@@ -142,7 +142,7 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
       )}
       {form.code === "D1" && !form.card && (
         <div className="sb" style={{ marginBottom: 8 }}>
-          <label className="btn sm" aria-disabled={imp.busy}>
+          <label className="u-btn sm" aria-disabled={imp.busy}>
             {imp.busy ? "抽取中…" : "按合同生成（重新导入）"}
             <input type="file" hidden disabled={imp.busy || busy} onChange={importContract} accept=".docx,.pdf,.md,.txt" aria-label="合同文件" />
           </label>
@@ -197,7 +197,7 @@ export default function DeliverableForm({ code, dcode, form, onDone, onCancel, i
       })}
       {error && <div className="err" role="alert">{error}</div>}
       <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-        <button className="btnp" onClick={submit} disabled={busy || (touched && bad)}>{busy ? "成稿中…" : "按表单成稿"}</button>
+        <button className="u-btn pri" onClick={submit} disabled={busy || (touched && bad)}>{busy ? "成稿中…" : "按表单成稿"}</button>
         {touched && bad && <span className="err">还有 {Object.keys(errors).length} 项未通过检查</span>}
       </div>
     </section>
