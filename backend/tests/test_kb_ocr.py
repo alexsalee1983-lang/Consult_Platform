@@ -225,7 +225,7 @@ def _fake_tesseract(monkeypatch, conf_by_langs: dict[str, float]) -> list[str]:
     """替身 tesseract：按 -l 参数返回不同置信度，记下每次用的语种。"""
     calls: list[str] = []
 
-    def run(args, timeout=ocr.PAGE_TIMEOUT):
+    def run(args, timeout=ocr.PAGE_TIMEOUT, cwd=None):
         lang = args[args.index("-l") + 1]
         calls.append(lang)
         tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
