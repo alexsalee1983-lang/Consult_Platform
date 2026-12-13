@@ -20,7 +20,8 @@ WORKDIR /srv
 COPY backend/requirements.txt .
 # 国内网络可在构建时传入镜像源：--build-arg PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
 ARG PIP_INDEX_URL=https://pypi.org/simple
-RUN pip install -i ${PIP_INDEX_URL} -r requirements.txt
+# 基础镜像自带 pip 25.0.1 有 CVE-2025-8869 等（#1418），先升到固定版本再装依赖
+RUN pip install -i ${PIP_INDEX_URL} pip==25.3 && pip install -i ${PIP_INDEX_URL} -r requirements.txt
 
 COPY backend/alembic.ini ./
 COPY backend/alembic ./alembic
@@ -44,4 +45,5 @@ USER app
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=4).status==200 else 1)"
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# 先单进程做一次启动初始化（迁移、初始账号等），再起 uvicorn 多 worker，worker 不再各自初始化（G11 #1423、#1450）
+CMD ["sh", "-c", "python -m app.startup && APP_INIT_DONE=1 exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]

@@ -5,19 +5,29 @@
 
 指标单独开一个端口（METRICS_PORT，容器里 9100），只在 docker 内部网络上，不映射到宿主机；
 业务端口上没有 /metrics，登录检查和权限矩阵不受影响。METRICS_PORT=0（默认，单元测试）不开端口。
+
+多进程（G11 #1423）：后端 uvicorn 开多个 worker 时（compose 设 WEB_CONCURRENCY），同时设 PROMETHEUS_MULTIPROC_DIR，
+各进程把计数写到该目录（容器里在 /tmp 内存盘，容器重建即清空），指标端口由先抢到端口的那个进程开，
+输出时按目录汇总所有进程；进程级指标（CPU、内存）多进程下不输出。worker 容器是单进程，不设该变量。
 """
 from __future__ import annotations
 
 import logging
+import os
 import time
 from collections.abc import Iterator
 
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, PlatformCollector, ProcessCollector
+from prometheus_client.multiprocess import MultiProcessCollector
 from prometheus_client import start_http_server as _start
 from prometheus_client.core import GaugeMetricFamily
 from prometheus_client.registry import Collector
 
 log = logging.getLogger(__name__)
+
+_MULTIPROC_DIR = os.environ.get("PROMETHEUS_MULTIPROC_DIR", "")
+if _MULTIPROC_DIR:
+    os.makedirs(_MULTIPROC_DIR, exist_ok=True)  # 指标对象创建时就要写文件，目录须先在
 
 REGISTRY = CollectorRegistry()
 ProcessCollector(registry=REGISTRY)
@@ -46,6 +56,8 @@ AUDIT_CHAIN_VERIFIED = Gauge("cp_audit_chain_verified_timestamp_seconds", "worke
 SELFCHECK_OK = Gauge("cp_selfcheck_ok", "worker 最近一次每日自检的结果（1 通过，0 失败）", registry=REGISTRY)
 SELFCHECK_DONE = Gauge("cp_selfcheck_timestamp_seconds", "worker 最近一次完成每日自检的时间（通过或失败）",
                        registry=REGISTRY)
+CLIENT_ERRORS = Counter("cp_client_errors_total", "前端出错次数（六期 A184：渲染错误、未捕获异常、未处理的 Promise 拒绝；不含原文）",
+                        ["kind"], registry=REGISTRY)
 LOGINS = Counter("cp_auth_logins_total", "登录结果（allowed 成功 / blocked 失败 / locked 失败并锁定）",
                  ["result"], registry=REGISTRY)
 
@@ -109,15 +121,29 @@ def register_state_collector() -> None:
         _state_registered = True
 
 
+def exposition_registry() -> CollectorRegistry:
+    """指标端口输出用的登记表：单进程就是 REGISTRY；多进程按目录汇总各进程的计数，再加状态量。"""
+    if not _MULTIPROC_DIR:
+        return REGISTRY
+    reg = CollectorRegistry()
+    MultiProcessCollector(reg, path=_MULTIPROC_DIR)
+    if _state_registered:
+        reg.register(_StateCollector())
+    return reg
+
+
 def start_server(port: int) -> None:
     """开指标端口（0 不开）。端口被占用只记日志，不影响业务。"""
     if port <= 0:
         return
     try:
-        _start(port, addr="0.0.0.0", registry=REGISTRY)  # nosec B104  只在 docker 内部网络，compose 不映射此端口
+        _start(port, addr="0.0.0.0", registry=exposition_registry())  # nosec B104  只在 docker 内部网络，compose 不映射此端口
         log.info("指标端口 %s 已开启", port)
     except OSError as e:
-        log.warning("指标端口 %s 开启失败：%s", port, type(e).__name__)
+        if _MULTIPROC_DIR:  # 多进程：端口已由另一个 worker 进程开，汇总输出含本进程
+            log.info("指标端口 %s 由其他进程提供", port)
+        else:
+            log.warning("指标端口 %s 开启失败：%s", port, type(e).__name__)
 
 
 class MetricsMiddleware:
