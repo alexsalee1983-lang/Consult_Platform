@@ -24,6 +24,7 @@ PROTECTED = [
     ("GET", "/api/portfolio/team-load"),
     ("GET", "/api/practice"),                                     # 六期 #1251 练习项目
     ("POST", "/api/practice/reset"),
+    ("POST", "/api/client-errors"),                               # 六期 A184 前端错误上报
     ("GET", "/api/projects/BANK-A/intake"),                       # 四期 A32 立项与合同要点卡
     ("POST", "/api/projects/BANK-A/intake/basis"),
     ("PUT", "/api/projects/BANK-A/intake/card"),
