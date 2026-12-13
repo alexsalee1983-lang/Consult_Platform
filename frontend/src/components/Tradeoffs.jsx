@@ -30,9 +30,9 @@ function Question({ code, q, onDone }) {
     <li className="card" aria-label={q.title}>
       <div>{q.title}</div>
       {q.reason && <div className="sub">推荐理由：{q.reason}</div>}
-      <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+      <div className="d-g g6 mt6">
         {q.options.map((o) => (
-          <button key={o.key} className="u-btn sm" style={{ textAlign: "left" }} disabled={busy}
+          <button key={o.key} className="u-btn sm tal" disabled={busy}
             aria-pressed={pick === o.key} onClick={() => setPick(pick === o.key ? "" : o.key)}>
             {o.key} {o.text}{q.recommendation === o.key && <> <span className="u-chip c-g">推荐</span></>}
             <div className="sub">利：{o.pros || "—"}　弊：{o.cons || "—"}</div>
@@ -40,7 +40,7 @@ function Question({ code, q, onDone }) {
         ))}
       </div>
       {chosen && (
-        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+        <div className="d-g g6 mt6">
           <ul className="lst" aria-label="影响预览">
             {TARGETS.filter(([t]) => chosen.impact[t]).map(([t, name]) => <li key={t} className="sub">{name}：{chosen.impact[t]}</li>)}
           </ul>

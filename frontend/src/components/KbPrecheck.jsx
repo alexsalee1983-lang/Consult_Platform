@@ -12,7 +12,6 @@ import { EmptyState } from "./kit.jsx";
 
 // issue 1362：“补一句经验”复用投料箱接口（POST /api/kb/intake，来源项目 = 本项目），走机密级检测、去标识与知识审核后才入库
 // 四卡数字一色一义：短板 = 琥珀，无知识 = 猩红（同逐章表状态标签）
-const NUM_COLOR = { weak: "var(--amber)", blocked: "var(--crim)" };
 const tipFile = (code, text) => new File([text], `经验-${code}.txt`, { type: "text/plain" });
 
 export default function KbPrecheck({ code }) {
@@ -61,8 +60,8 @@ export default function KbPrecheck({ code }) {
         </div>
         <div className="kpis mt8" aria-label="预检四卡">
           <div className="pnl pad"><span className="cap">可写章节</span><span className="kpi-v">{k.writable}</span><div className="sub">共 {k.total} 章</div></div>
-          <div className="pnl pad"><span className="cap">短板</span><span className="kpi-v" style={{ color: NUM_COLOR.weak }}>{k.weak}</span><div className="sub">起草前需补齐</div></div>
-          <div className="pnl pad"><span className="cap">无知识</span><span className="kpi-v" style={{ color: NUM_COLOR.blocked }}>{k.blocked}</span><div className="sub">只能出骨架</div></div>
+          <div className="pnl pad"><span className="cap">短板</span><span className="kpi-v tx-a">{k.weak}</span><div className="sub">起草前需补齐</div></div>
+          <div className="pnl pad"><span className="cap">无知识</span><span className="kpi-v tx-r">{k.blocked}</span><div className="sub">只能出骨架</div></div>
           <div className="pnl pad" title={k.earliestOf ? `${k.earliestOf} 起草要用` : pre.need_by_note}><span className="cap">最早要用</span>
             <span className="kpi-v">{mmdd(k.earliest)}</span><div className="sub">{k.earliestOf ? `${k.earliestOf.split(" · ")[0]}起草日` : "按立项日期估算"}</div></div>
         </div>
@@ -73,7 +72,7 @@ export default function KbPrecheck({ code }) {
       {pre.tradeoff && (
         <section className="pnl pad mb12" role="group" aria-label="知识取舍" title={pre.tradeoff.note}>
           <h2 className="h2">是否等补齐 <span className="sub">发给{pre.tradeoff.to} · 抄送{pre.tradeoff.cc} · {pre.tradeoff.note}</span></h2>
-          <div style={{ color: pre.tradeoff.late ? "var(--crim)" : "var(--amber)" }}>{tradeoffText(pre)}</div>
+          <div className={pre.tradeoff.late ? "tx-r" : "tx-a"}>{tradeoffText(pre)}</div>
           <div className="sub">{pre.tradeoff.question}</div>
           {d?.state === "decided" && <div className="mt8">业务负责人 {d.by} 已决定「{d.choice_name}」</div>}
           {d?.state === "pending" && (

@@ -80,7 +80,7 @@ export default function Intake({ code, step, onChange }) {
               {card?.fields?.[f.key]?.confidence === "low" && <span className="u-chip c-a">低置信</span>}</td>
             <td>{f.key === "experience"
               ? <span className="sub">{card?.fields?.experience?.value || "授权台账未登记"}（以授权台账为准，在下方登记）</span>
-              : <textarea className="inp" aria-label={f.name} rows={2} style={{ width: "100%" }} maxLength={2000}
+              : <textarea aria-label={f.name} rows={2} className="inp w-full" maxLength={2000}
                 value={vals[f.key]?.value || ""} onChange={(e) => setVals({ ...vals, [f.key]: { ...vals[f.key], value: e.target.value } })} />}</td>
             <td><select className="inp" aria-label={`${f.name}状态`} value={vals[f.key]?.state || ""}
               onChange={(e) => setVals({ ...vals, [f.key]: { ...vals[f.key], state: e.target.value } })}>
@@ -102,8 +102,8 @@ export default function Intake({ code, step, onChange }) {
     <section className="pnl pad col g10" aria-label="合同要点卡">
       <div className="sb">
         <h2 className="h2">合同要点卡{card && <span className="sub mono"> v{card.version}</span>}
-          {card?.provisional && <span className="u-chip c-a" style={{ marginLeft: 8 }}>先行启动 · 待合同确认</span>}
-          {card?.status === "checked" && <span className="u-chip c-g" style={{ marginLeft: 8 }}>已核对</span>}
+          {card?.provisional && <span className="u-chip c-a ml8">先行启动 · 待合同确认</span>}
+          {card?.status === "checked" && <span className="u-chip c-g ml8">已核对</span>}
         </h2>
       </div>
       {es && !es.contract_signed && (
