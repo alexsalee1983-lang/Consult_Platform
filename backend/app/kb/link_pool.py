@@ -79,12 +79,12 @@ def _aware(dt: datetime) -> datetime:
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
 
 
-def _split(db: Session, now: datetime | None = None) -> tuple[list[KbReview], list[KbReview]]:
-    """(60 天内的池条目, 满 60 天降为普通参考的)。"""
+def _split(db: Session, now: datetime | None = None, body: bool = False) -> tuple[list[KbReview], list[KbReview]]:
+    """(60 天内的池条目, 满 60 天降为普通参考的)。body：要不要带版本正文（只有重新匹配挂点要）。"""
     cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=POOL_DAYS)
     live: list[KbReview] = []
     old: list[KbReview] = []
-    for r in control_link.exceptions(db, POOL_LIMIT):
+    for r in control_link.exceptions(db, POOL_LIMIT, body=body):
         (old if _aware(r.created_at) <= cutoff else live).append(r)
     return live, old
 
@@ -366,7 +366,7 @@ def relink(db: Session, *, base: Path | None = None, actor: str = "system", forc
             cleared += 1
             _stale(db, v.id)                            # 让 Agent 按新清单重判
     reset = pool_linked = 0
-    live, _old = _split(db)
+    live, _old = _split(db, body=True)
     for r in live:                                      # B83：入池 60 天内遇匹配挂点自动挂
         v, item = r.version, r.version.item
         new = control_link.suggest(v.title, v.body, ref_document=v.ref_document, ref_code=v.ref_code,

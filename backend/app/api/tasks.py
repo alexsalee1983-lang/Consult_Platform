@@ -128,8 +128,10 @@ class GroupRow(BaseModel):
 
 
 class GroupOut(BaseModel):
-    rows: list[GroupRow]
-    kinds: dict[str, int]
+    rows: list[GroupRow]       # #1403：按排序只给前 limit 条（试用机放大一档 1.8 万行）
+    kinds: dict[str, int]      # 各类条数按全部计
+    total: int = 0             # 全组共多少条
+    limit: int = 0
 
 
 class ReturnIn(BaseModel):
@@ -166,14 +168,17 @@ def my_tasks(db: Session = Depends(get_db), user: User = Depends(current_user)) 
                       queued=s["queued"], week=s["week"])
 
 
+GROUP_LIMIT = 200                                      # #1403：全组表默认只给前 200 条
+
+
 @router.get("/group", response_model=GroupOut,
             dependencies=[Depends(require_any(KNOWLEDGE_EXPERT, KNOWLEDGE_ADMIN))])
-def group_tasks(db: Session = Depends(get_db)) -> GroupOut:
-    rows = [GroupRow(**r) for r in mt.group(db)]
+def group_tasks(limit: int = Query(GROUP_LIMIT, ge=1, le=1000), db: Session = Depends(get_db)) -> GroupOut:
+    rows = mt.group(db)
     kinds: dict[str, int] = {}
     for r in rows:
-        kinds[r.kind] = kinds.get(r.kind, 0) + 1
-    return GroupOut(rows=rows, kinds=kinds)
+        kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
+    return GroupOut(rows=[GroupRow(**r) for r in rows[:limit]], kinds=kinds, total=len(rows), limit=limit)
 
 
 class LocateOut(BaseModel):

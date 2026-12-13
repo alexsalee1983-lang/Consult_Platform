@@ -186,3 +186,40 @@ def test_reads_do_not_write_but_assign_pending_persists(big):
         amap = expert_ux.assignee_map(db)
         stored = dict(db.execute(select(KbReviewAssignment.version_id, KbReviewAssignment.assignee)).all())
         assert amap and all(stored.get(v) == u for v, u in amap.items())
+
+
+def test_summary_and_group_skip_body_and_read_pending_once(big):
+    """#1403：试用机“我的任务”30 秒——整表读版本不带知识正文（限条数的小查询不管）；待审版本一次请求只读一次（待审路由、派单、全组共用）。"""
+    with SessionLocal() as db:
+        user = db.merge(big)
+        for fn in (lambda: mt.summary(db, user), lambda: mt.group(db)):
+            with _count_sql(db) as stmts:
+                fn()
+            assert not [s for s in stmts if "kb_versions.body" in s and "LIMIT" not in s], "整表读待审 / 已发布不带正文"
+            pending = [s for s in stmts if s.startswith("SELECT kb_versions.id")
+                       and " ".join(s.split()).endswith("FROM kb_versions WHERE kb_versions.status = ?")]   # 整表读待审版本
+            assert len(pending) <= 1, pending
+
+
+def test_group_api_limited_with_total(big):
+    """#1403：全组表默认只给前 200 条并给总数（放大一档 1.8 万行）；各类计数按全部。"""
+    from app.main import app
+
+    from .conftest import logged_in_client
+
+    c = logged_in_client(app, create_user(("knowledge_admin",)))
+    r = c.get("/api/my-tasks/group").json()
+    assert len(r["rows"]) == 200 and r["limit"] == 200 and r["total"] >= N_VERSIONS
+    assert sum(r["kinds"].values()) == r["total"]
+    assert len(c.get("/api/my-tasks/group?limit=5").json()["rows"]) == 5
+    assert c.get("/api/my-tasks/group?limit=0").status_code == 422
+    c.close()
+
+
+def test_split_parts_carry_detail_rows_once():
+    """#1403：试用机 /api/my-tasks 2.6MB——超期汇总卡拆成几十份，每份都带 100 行明细。明细只随第 1 份下发。"""
+    rows = [{"kind": "kb_content", "kind_name": "待内容审核", "title": f"t{i}", "assignee": "", "days": 9} for i in range(50)]
+    t = mt.Task(kind="kb_overdue", ref_id=0, title="知识待办超 7 天未处理 600 条", link="/kb/card/overdue", count=600, items=rows)
+    parts = mt.split_long([t])
+    assert len(parts) > 1
+    assert parts[0].items == rows and all(p.items == [] for p in parts[1:])

@@ -167,3 +167,21 @@ def test_archive_candidates_card_for_knowledge_admin(people):  # noqa: F811
     admin.post("/api/kb/archive", json={"doc_ids": sorted(_cands())})
     assert not _cands() and not cards(people["admin"])               # 处理完卡自动消失
     assert not [t for t in admin.get("/api/my-tasks").json()["tasks"] if t["kind"] == "kb_archive"]
+
+
+def test_candidate_count_same_as_candidates(people):  # noqa: F811
+    """#1403：我的任务、指标看板只取候选数（窗口内引用、只读编号与建条时间），与候选清单同口径。"""
+    tag = secrets.token_hex(4)
+    old, used, chat, young = (_publish(people, f"C1403{tag} {k}") for k in ("old", "used", "chat", "young"))
+    for x in (old, used, chat):
+        _age(x, 200)
+    code, member = _project()
+    _write(code, member, 1, f"现状 [{used}]。", agent="report-writer")
+    _message(code, member, [chat])
+    with SessionLocal() as db:
+        for now in (None, utcnow() + timedelta(days=10), utcnow() + timedelta(days=181), utcnow() + timedelta(days=400)):
+            cands = {c["doc_id"] for c in ca.candidates(db, now)}
+            assert ca.candidate_count(db, now) == len(cands), now
+            assert ca.summary(db, now)["candidates"] == len(cands)
+        cands = {c["doc_id"] for c in ca.candidates(db)}
+        assert old in cands and used not in cands and chat not in cands and young not in cands

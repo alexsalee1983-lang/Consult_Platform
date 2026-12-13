@@ -24,8 +24,24 @@ export class ApiError extends Error {
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+// #1403：“我的任务”同一页侧栏、页面、驾驶舱、抽屉各取一次（试用机每次 30 秒、2.6MB）→ 在途时共用同一个请求，
+// 返回后 MY_TASKS_SHARE_MS 内再取仍用这份结果；任何修改类请求（退回、取舍、审批……）都作废，下次重取。
+export const MY_TASKS_SHARE_MS = 3000;
+let myTasksShared = null;
+
+function sharedMyTasks() {
+  if (myTasksShared && Date.now() - myTasksShared.at < MY_TASKS_SHARE_MS) return myTasksShared.p;
+  const entry = { at: Infinity };
+  entry.p = request("/api/my-tasks").then(
+    (d) => { entry.at = Date.now(); return d; },
+    (e) => { if (myTasksShared === entry) myTasksShared = null; throw e; });
+  myTasksShared = entry;
+  return entry.p;
+}
+
 async function request(path, options = {}) {
   const method = (options.method || "GET").toUpperCase();
+  if (UNSAFE.has(method)) myTasksShared = null;
   // 上传文件（FormData）时由浏览器自动设置 multipart 边界，不能写死 JSON
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = { ...(isForm ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
@@ -563,7 +579,7 @@ export const api = {
   agentMdVersions: (code) => request(`/api/agent-md/${encodeURIComponent(code)}/versions`),
   agentMdUnpin: (code, reason) =>
     request(`/api/agent-md/${encodeURIComponent(code)}/unpin`, { method: "POST", body: JSON.stringify({ reason }) }),
-  myTasks: () => request("/api/my-tasks"),
+  myTasks: () => sharedMyTasks(),                          // #1403：同页共用一次请求
   myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
   locateTask: (kind, refId) =>                                   // 六期 F2：不在本人清单里的卡在谁那里

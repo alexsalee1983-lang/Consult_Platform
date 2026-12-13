@@ -49,7 +49,7 @@ from typing import TypeVar
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, defer, selectinload
 
 from ..core import audit
 from ..core.config import get_settings
@@ -347,7 +347,8 @@ def split_long(tasks: list[Task]) -> list[Task]:
         start = 0
         for i, n in enumerate(sizes, 1):
             out.append(replace(t, count=n, part=i, title=f"{t.title}（第 {i}/{len(sizes)} 份，{n} 条）",
-                               fields=list(t.fields), refs=t.refs[start:start + n]))   # A173：各份只带自己那几条
+                               fields=list(t.fields), refs=t.refs[start:start + n],   # A173：各份只带自己那几条
+                               items=t.items if i == 1 else []))   # #1403：卡内明细只随第 1 份下发（试用机每份 14KB × 几十份）
             start += n
     return out
 
@@ -530,13 +531,10 @@ def _overdue_items(db: Session, now: datetime, cut: datetime) -> list[dict]:
     """#1234 K2：超期汇总卡卡内督办的明细，与卡上条数同口径（待审版本 + 来源确认）；只给标题、派给谁、已等几天。"""
     from ..kb import gap_pool
 
-    from ..kb.expert_ux import assignee_map
-
     pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
     late = db.scalars(select(KbVersion).where(KbVersion.status == "in_review", KbVersion.submitted_at <= cut)
-                      .options(selectinload(KbVersion.item), selectinload(KbVersion.reviews))
-                      .order_by(KbVersion.submitted_at).limit(OVERDUE_ROWS)).all()   # 只取最老的一批，不整表算全组队列
-    assigned = _once(db, "assigned", lambda: assignee_map(db)) if late else {}   # 与知识专家待审路由共用一次派单结果
+                      .options(*KB_OPTS).order_by(KbVersion.submitted_at).limit(OVERDUE_ROWS)).all()   # 只取最老的一批
+    assigned = assigned_map(db) if late else {}       # 与知识专家待审路由共用一次派单结果
     rows = []
     for v in late:
         done = {r.review_role for r in v.reviews if r.decision == "approve"}
@@ -660,6 +658,22 @@ def holders(db: Session, role: str) -> list[str]:
     return _once(db, ("holders", role), lambda: _holders(db, role))
 
 
+KB_OPTS = (defer(KbVersion.body), selectinload(KbVersion.item), selectinload(KbVersion.reviews))   # #1403：卡片不用正文
+
+
+def in_review(db: Session) -> list[KbVersion]:
+    """#1403：待审版本（带条目、审核记录，不带正文）一次请求只读一次，待审路由、派单、超期明细、全组表共用。"""
+    return _once(db, "in_review", lambda: list(db.scalars(
+        select(KbVersion).where(KbVersion.status == "in_review").options(*KB_OPTS))))
+
+
+def assigned_map(db: Session) -> dict[int, str]:
+    """按专长派单结果（只读），用上面同一批待审版本，不再另查。"""
+    from ..kb.expert_ux import assignee_map, pending_of
+
+    return _once(db, "assigned", lambda: assignee_map(db, pending_of(in_review(db))))
+
+
 def _holders(db: Session, role: str) -> list[str]:
     from ..models import UserRole
 
@@ -752,11 +766,11 @@ def _group_kb(tasks: list[Task]) -> list[Task]:
     return out
 
 
-def _review_routes(db: Session, opts: tuple, assigned: dict[int, str], pools: dict[str, list[str]]
+def _review_routes(db: Session, assigned: dict[int, str], pools: dict[str, list[str]]
                    ) -> list[tuple[KbVersion, set[str], bool, list[tuple[str, str, str]]]]:
     """#982：待审版本逐条的作者、是否允许自审、还差哪些角色审及轮转到谁；与看的人无关，shared_reads 里多人共用一次。"""
     out = []
-    for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
+    for v in in_review(db):
         done = {r.review_role for r in v.reviews if r.decision == "approve"}
         authors = rv._authors(v)
         todo = [(role, need, (assigned.get(v.id) if role == "content" else "") or pick(v.id, authors, pools[need]))
@@ -899,14 +913,13 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
 
     if roles & rv.KNOWLEDGE_ROLES:
         usage = _once(db, "usage", lambda: _live_usage(db))
-        opts = (selectinload(KbVersion.item), selectinload(KbVersion.reviews))
+        opts = KB_OPTS
         from ..kb import approval_sample
-        from ..kb.expert_ux import assignee_map    # 四期 B44④：按专长派给别人的内容审核卡不进本人待办
 
-        assigned = _once(db, "assigned", lambda: assignee_map(db)) if KNOWLEDGE_EXPERT in roles else {}
+        assigned = assigned_map(db) if KNOWLEDGE_EXPERT in roles else {}   # 四期 B44④：按专长派给别人的内容审核卡不进本人待办
         pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
         routes = _once(db, ("in_review_routes", bool(assigned)), lambda: _review_routes(
-            db, opts, assigned, pools))             # #982：每条待审的作者、待办角色、轮转人与人无关，只算一次
+            db, assigned, pools))             # #982：每条待审的作者、待办角色、轮转人与人无关，只算一次
         submitted = [v.submitted_at for v, *_ in routes]
         for v, authors, self_ok, todo in routes:
             mine = me in authors and not self_ok
@@ -1096,9 +1109,9 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         tasks.extend(_source_confirm(db, holders(db, KNOWLEDGE_ADMIN), me, routed))
         from ..kb import cite_archive                  # #1150 D24：归档候选只出一张批卡，派给一位知识管理员
 
-        arc = _once(db, "kb_archive", lambda: cite_archive.summary(db))
-        if arc["candidates"] and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
-            tasks.append(Task(kind="kb_archive", ref_id=0, title=f"归档候选 {arc['candidates']} 条待确认",
+        arc = _once(db, "kb_archive", lambda: cite_archive.candidate_count(db))   # #1403：只要条数
+        if arc and (not routed or pick(0, set(), holders(db, KNOWLEDGE_ADMIN)) == me):
+            tasks.append(Task(kind="kb_archive", ref_id=0, title=f"归档候选 {arc} 条待确认",
                               link="/kb/gaps?kind=archive", impact=1.0))
         from ..kb import ingest_run                    # #1249：入库流水线例外清单只出一张汇总卡，派给一位知识管理员
 
@@ -1211,15 +1224,19 @@ GROUP_STAGE = {1: "已提醒", 2: "已升级"}
 def group(db: Session) -> list[dict]:
     """五期 A64③“全组”：知识侧同一批待办的全组表（25 号示意“知识工作队列 · 全组”），供知识专家 / 管理员看派给谁、
     卡在哪；只读，不含正文。待审（内容 / 合规）、抽检、复审、派出的萃取题和征集卡；按排序值（紧迫度 ÷ 预估工时）排，同值先来的在前。"""
+    with shared_reads():                               # #1403：待审版本与派单结果只读一次
+        return _group(db)
+
+
+def _group(db: Session) -> list[dict]:
     from ..kb import gap_plan
-    from ..kb.expert_ux import assignee_map
 
     usage = _live_usage(db)
-    opts = (selectinload(KbVersion.item), selectinload(KbVersion.reviews))
-    assigned = assignee_map(db)
+    opts = KB_OPTS
+    assigned = assigned_map(db)
     pools = {KNOWLEDGE_EXPERT: holders(db, KNOWLEDGE_EXPERT), KNOWLEDGE_ADMIN: holders(db, KNOWLEDGE_ADMIN)}
     rows: list[tuple[Task, str, int]] = []
-    for v in db.scalars(select(KbVersion).where(KbVersion.status == "in_review").options(*opts)):
+    for v in in_review(db):
         done = {r.review_role for r in v.reviews if r.decision == "approve"}
         for role, need in rv.ROLE_OF.items():
             if role in rv.required_roles(v) and role not in done:
