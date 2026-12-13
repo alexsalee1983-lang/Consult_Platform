@@ -202,12 +202,7 @@ function CustomDiff({ p }) {
         {msg && <div className="sub" role="status">{msg}</div>}
       </section>
       {pending > 0 && <div className="sub">另有 {pending} 项待确认，<RelLink to={`${base(code)}/change`}>去 交付管理 › 变更 确认</RelLink></div>}
-      <section className="pnl pad" aria-label="数据档位">
-        <div className="tbl-wrap">
-          <table className="tbl"><tbody>
-          <tr><td>数据档位</td><td><b>{TIER_NAME[p.tier] || p.tier || "—"}</b></td><td className="sub">立项后只读；数据档位、范围、交付件清单不在这里改，经变更登记改（升严格档另需客户书面同意）</td><td><RelLink to={`${base(code)}/change`}>记为变更</RelLink></td></tr>
-        </tbody></table></div>
-      </section>
+      <div className="pnl pad sub">范围、交付件清单不在这里改：<RelLink to={`${base(code)}/change`}>记为变更</RelLink></div>
       <details aria-label="继承自"><summary>继承自（只读）</summary>
         <div className="tbl-wrap">
           <table className="tbl">
@@ -223,10 +218,30 @@ function CustomDiff({ p }) {
   );
 }
 
+// issue 1373（54-v4 CUST12）：数据档位条放定制页首；切换档位须客户书面同意，走变更登记
+function TierBar({ p }) {
+  const strict = p.tier === "strict";
+  return (
+    <section className="pnl pad row g8 wrap" aria-label="数据档位">
+      <b>数据档位</b>
+      <span className={`chip ${strict ? "c-v" : "c-n"}`}>{TIER_NAME[p.tier] || p.tier || "—"}</span>
+      <span className="sub">{strict ? "资料不出客户现场，只收客户书面同意后的去标识摘要卡；交付件一律占位符" : "立项后只读"}</span>
+      <span className="f1" />
+      {can(p, "manage") && <RelLink to={`${base(p.code)}/change`}>申请切换（须客户书面同意，走变更）</RelLink>}
+    </section>
+  );
+}
+
 // 对外格式：本项目导出时用的版式（现有平台能力，只读）；六期 #1149 D17 并入密级标注与术语口径（后端 client-template 一并给）
+// issue 1373（54-v4 P.settings fmt）：交付语言下拉、联合署名、术语映射新增、封面预览；字段由后端 client-template 的 format 给（issue 1372）
+const LANGS = [["zh", "中文"], ["zh-en", "中英对照"], ["en", "英文"]];
+const LANG_NAME = Object.fromEntries(LANGS);
+const FMT_DEFAULT = { language: "zh", co_sign: false, co_sign_name: "", term_map: [], cover_title: "" };
 function OutFormat({ p }) {
   const strict = p.tier === "strict";
   const [ct, setCt] = useState(null);
+  const [msg, setMsg] = useState("");
+  const [term, setTerm] = useState({ ours: "", theirs: "" });
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -244,19 +259,54 @@ function OutFormat({ p }) {
     ["术语与口径", pending || (!t ? "从启动包、调研事实清单自动建" : (t.term || t.number)
       ? `术语 ${t.term} 条、关键数字 ${t.number} 条${t.sample.length ? `（${t.sample.join("、")}${t.term > t.sample.length ? " 等" : ""}）` : ""}；起草统一用语，签署前比对`
       : "还没有：启动包、调研事实清单定稿后自动建"), "本项目 · 自动"],
-    ["交付语言", "中文（客户未另行约定时的默认）", "客户级"],
     ["交付件文字", strict ? "严格档：一律用占位符，不出现客户真名" : "标准数据档：按项目资料起草", "随数据档位"],
     ["草稿标记", "未签署的交付件导出带“草稿”页眉，导出自动留痕", "公司级 · 只读"],
     ["阶段包", "交付管理 › 交付件 里按阶段一键导出", "公司级 · 只读"],
   ];
+  const f = { ...FMT_DEFAULT, ...ct?.format };
+  const edit = can(p, "manage") && !!ct;
+  const save = (patch, ok) => api.saveClientFormat(p.code, patch).then((r) => { setCt({ ...ct, format: { ...f, ...r } }); setMsg(ok); return true; },
+    (e) => { setMsg(e?.message || "没有保存"); return false; });
+  const addTerm = () => save({ term_map: [...f.term_map, { ours: term.ours.trim(), theirs: term.theirs.trim() }] }, "已新增一条映射（留痕）")
+    .then((ok) => ok && setTerm({ ours: "", theirs: "" }));
+  const client = strict ? "【客户】" : p.code;
+  const own = [
+    ["交付语言", edit
+      ? <select className="in" aria-label="交付语言" value={f.language} onChange={(e) => save({ language: e.target.value }, "已改交付语言（留痕）")}>
+        {LANGS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+      : LANG_NAME[f.language] || f.language, "客户级"],
+    ["联合署名", <span key="co" className="row g6 wrap">
+      <label className="sub"><input type="checkbox" aria-label="封面加客户联合署名" disabled={!edit} checked={!!f.co_sign}
+        onChange={(e) => save({ co_sign: e.target.checked }, e.target.checked ? "封面加客户联合署名" : "已取消联合署名")} /> 封面加客户联合署名</label>
+      {edit && f.co_sign ? <input className="in" aria-label="联合署名单位" defaultValue={f.co_sign_name} placeholder={strict ? "【客户牵头部门】" : "客户牵头部门"}
+        onBlur={(e) => e.target.value !== f.co_sign_name && save({ co_sign_name: e.target.value }, "已保存联合署名单位")} />
+        : f.co_sign && f.co_sign_name ? <b>{f.co_sign_name}</b> : null}</span>, "客户级"],
+    ["术语映射", <span key="tm">
+      {f.term_map.length ? f.term_map.map((m) => <span key={m.ours} className="chip c-n ml6">我方“{m.ours}”＝客户“{m.theirs}”</span>) : <span className="sub">还没有客户叫法映射</span>}
+      {edit && <span className="row g6 mt6">
+        <input className="in" aria-label="我方用语" value={term.ours} placeholder="我方用语" onChange={(e) => setTerm({ ...term, ours: e.target.value })} />
+        <input className="in" aria-label="客户叫法" value={term.theirs} placeholder="客户叫法" onChange={(e) => setTerm({ ...term, theirs: e.target.value })} />
+        <button type="button" className="btn sm" disabled={!term.ours.trim() || !term.theirs.trim()} onClick={addTerm}>＋ 新增</button></span>}
+    </span>, "客户级 + 公司级"],
+  ];
   return (
     <section className="pnl pad" aria-label="对外格式">
       {failed && <LoadFail what="密级标注与术语口径" onRetry={() => setTick((x) => x + 1)} />}
-      <div className="tbl-wrap">
-        <table className="tbl">
-        <thead><tr><th>项</th><th>本项目</th><th>层级</th></tr></thead>
-        <tbody>{rows.map(([a, b, c]) => <tr key={a}><td>{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>
-      </table></div>
+      <div className="grid-main">
+        <div className="tbl-wrap">
+          <table className="tbl">
+          <thead><tr><th>项</th><th>本项目</th><th>层级</th></tr></thead>
+          <tbody>{[...rows.slice(0, 3), ...own, ...rows.slice(3)].map(([a, b, c]) => <tr key={a}><td>{a}</td><td>{b}</td><td>{c}</td></tr>)}</tbody>
+        </table></div>
+        <div className="paper cover" aria-label="封面预览">
+          <div className="sub">预览 · 封面</div>
+          <b>{f.cover_title || `${client} ${p.service || ""}报告`}</b>
+          {f.co_sign && <div>{f.co_sign_name || (strict ? "【客户牵头部门】" : "客户牵头部门")} · 联合署名</div>}
+          <div className="sub">{ct ? ct.level || "密级随数据档位自动标注" : "—"}</div>
+          <div className="sub">{LANG_NAME[f.language] || f.language} · 版本页：版本 · 日期 · 编写 · 审核 · 密级（自动填）</div>
+        </div>
+      </div>
+      {msg && <div className="sub" role="status">{msg}</div>}
       <div className="sub">客户指定模板在下面上传；客户级设置属客户资料，随项目删除。</div>
     </section>
   );
@@ -289,7 +339,7 @@ export function DeliverySettingsPage({ code }) {
               <FieldMatrix code={p.code} />
             </>
           )}
-          {tab === "custom" && <><ClientMeetings code={p.code} /><CustomDiff p={p} /></>}
+          {tab === "custom" && <><TierBar p={p} /><ClientMeetings code={p.code} /><CustomDiff p={p} /></>}
           {tab === "fmt" && <><OutFormat p={p} /><ClientTemplate code={p.code} /></>}
         </>
       )}

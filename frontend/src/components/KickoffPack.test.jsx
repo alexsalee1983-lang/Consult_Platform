@@ -86,9 +86,9 @@ test("issue 1231：两页签“材料 / 预判问答”；预判问答由 Agent 
   stub.slidesQa = vi.fn(async () => ({ stage: "kickoff", points: 7, qa: [{ q: "会出测评结论吗？", a: "不会，只做差距分析。" }], demo: false }));
   const c = await render(<KickoffPack code="BANK-A" />);
   const tabs = [...c.querySelectorAll("[role='tab']")].map((t) => t.textContent);
-  expect(tabs).toEqual(["材料", "预判问答"]);
+  expect(tabs).toEqual(["工作台", "材料", "预判问答"]);
   expect(c.textContent).toContain("四件清单");
-  await act(async () => { [...c.querySelectorAll("[role='tab']")][1].click(); });
+  await act(async () => { [...c.querySelectorAll("[role='tab']")][2].click(); });
   expect(c.textContent).not.toContain("四件清单");
   await act(async () => { btn(c, "Agent 起草预判问答").click(); });
   expect(stub.slidesQa).toHaveBeenCalledWith("BANK-A", "kickoff");
@@ -133,4 +133,13 @@ test("issue 1342 启动会已开：在哪确认只读，不出“改”按钮", 
   const sec = c.querySelector("[aria-label='请您确认清单']");
   expect(sec.querySelector("[aria-label='组织范围改到会后']")).toBeNull();
   expect(sec.textContent).toContain("启动会已开");
+});
+
+test("issue 1373（54-v4 n1-mat）：“工作台”页签给启动会材料统一工作台入口", async () => {
+  stub.kickoffPack = async () => pack();
+  const c = await render(<KickoffPack code="BANK-A" />);
+  await act(async () => { [...c.querySelectorAll("[role='tab']")][0].click(); });
+  const wb = c.querySelector('[aria-label="工作台入口"]');
+  expect(wb.querySelector("a").getAttribute("href")).toBe("/project/BANK-A/n1-mat?d=D1");
+  expect(c.textContent).not.toContain("四件清单");
 });

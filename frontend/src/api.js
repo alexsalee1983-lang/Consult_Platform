@@ -506,6 +506,7 @@ export const api = {
     return request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "POST", body: fd });
   },
   deleteClientTemplate: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-template`, { method: "DELETE" }),
+  saveClientFormat: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/client-template/format`, { method: "PUT", body: JSON.stringify(body) }),   // issue 1372 / 1373：交付语言、联合署名、术语映射
   addSignProof: (code, kind, signedOn, pages, file) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -938,6 +939,7 @@ export const api = {
   planVersions: (code) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`),
   adjustPlan: (code, body) => request(`/api/projects/${encodeURIComponent(code)}/plan/versions`, { method: "POST", body: JSON.stringify(body) }),
   clientSchedule: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-schedule`),
+  applyClientSuggestion: (code) => request(`/api/projects/${encodeURIComponent(code)}/client-schedule/apply-suggestion`, { method: "POST" }),   // issue 1372 / 1373
   setSignoff: (code, dcode, body) => request(`/api/projects/${encodeURIComponent(code)}/gate-signoffs/${encodeURIComponent(dcode)}`, { method: "POST", body: JSON.stringify(body) }),
   signoffReminder: (code, dcode) => request(`/api/projects/${encodeURIComponent(code)}/gate-signoffs/${encodeURIComponent(dcode)}/reminder`),
   pmWeekly: (code) => request(`/api/projects/${encodeURIComponent(code)}/pm/weekly-report`),

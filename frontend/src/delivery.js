@@ -105,5 +105,6 @@ export function outFiles(ledger) {
   const last = {};
   for (const x of ledger?.exports || []) if (!last[x.kind] || x.at > last[x.kind].at) last[x.kind] = x;
   return (ledger?.kinds || []).map((k) => ({ kind: k.kind, name: k.name, type: FMT[k.format] || k.format,
-    client: last[k.kind] ? `v${last[k.kind].version} · ${last[k.kind].at.slice(0, 10)}` : "未导出", exported: !!last[k.kind] }));
+    version: last[k.kind] ? `v${last[k.kind].version}` : "—",
+    client: last[k.kind] ? `v${last[k.kind].version} · ${last[k.kind].at.slice(0, 10)}` : "未发", exported: !!last[k.kind] }));
 }

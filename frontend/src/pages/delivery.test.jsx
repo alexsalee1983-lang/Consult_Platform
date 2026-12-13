@@ -346,7 +346,7 @@ test("issue 1229 驾驶舱 ⑧ 风险与变更页签：维护去变更，另有�
   expect(s.querySelector('a[href="/project/BANK-A/exc"]').textContent).toBe("→ 异常处理");
 });
 
-test("issue 1229 交付件：总表五列（类型 / 四态 / 内部版 / 客户版 / 下一步）+ 对外文件，旧按阶段列表下线，阶段包导出保留", async () => {
+test("issue 1229 交付件：总表（视图 / 四态 / 当前版本 / 客户手里 / 下一步，issue 1373 按 54-v4 改列名）+ 对外文件，旧按阶段列表下线，阶段包导出保留", async () => {
   base();
   stub.project = async () => ({ ...PROJECT, deliverables: [{ code: "D1", title: "现状差距分析", status: "signed", revision: 4 },
     { code: "D2", title: "调研事实清单", status: "review", revision: 2 }] });
@@ -358,7 +358,7 @@ test("issue 1229 交付件：总表五列（类型 / 四态 / 内部版 / 客户
   expect([...sub.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.textContent])).toEqual([
     ["/project/BANK-A/docs?dc=list", "交付件总表"], ["/project/BANK-A/docs?dc=ledger", "资料台账"]]);
   const t = c.querySelector('table[aria-label="交付件总表"]');
-  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["交付件", "类型", "状态", "内部版", "客户版", "下一步"]);
+  expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["交付件", "视图", "状态", "当前版本", "客户手里", "下一步"]);
   const rows = [...t.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((x) => x.textContent));
   expect(rows).toEqual([["现状差距分析", "Word", "客户确认中", "v4", "未发", "登记客户确认凭证"],
     ["调研事实清单", "—", "内部评审", "v2", "—（内部）", "过质量门禁后签署"]]);
