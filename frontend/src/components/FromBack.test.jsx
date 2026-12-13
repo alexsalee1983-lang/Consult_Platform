@@ -49,7 +49,7 @@ test("54-v4 P08：业务负责人顶部图标条含系统菜单", async () => {
 test("跨页关联链接自动带来源，目标页显示“来自… ｜处理完回到… ←”", async () => {
   const c = await render(["/project/BANK-A"]);
   const a = c.querySelector("a.rel");
-  expect(a.getAttribute("href")).toBe("/kb/gaps?from=%2Fproject%2FBANK-A");
+  expect(a.getAttribute("href")).toBe("/kb/gaps");   // 链接地址不变，来源经路由 state 带
   await act(async () => { a.click(); });
   const bar = c.querySelector('[aria-label="来源回跳"]');
   expect(bar.textContent).toContain("来自：BANK-A › 驾驶舱｜处理完回到");

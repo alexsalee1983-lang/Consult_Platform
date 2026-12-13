@@ -1,11 +1,11 @@
 // 六期 A186（issue 1428，54-v4“12 跳转”）：统一来源回跳，合并原 TaskBack（六期 F2）。
-// 跨页跳转带 from（RelLink 自动带；任务卡“去处理”记在 sessionStorage），目标页页顶一行“来自：… ｜处理完回到 … ←”；
+// 跨页跳转带 from（地址上的 ?from= 或 RelLink 经路由 state 自动带；任务卡“去处理”记在 sessionStorage），目标页页顶一行“来自：… ｜处理完回到 … ←”；
 // 办完一律 replace 回来源，后退不回到已办页。从任务卡出来的，待办变化后这张卡不在清单里了就自动回去。
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { api } from "../api.js";
 import { TODOS_EVENT } from "../cockpit/view.js";
-import { fromLabel, readFrom } from "../fromBack.js";
+import { fromLabel, fromOf } from "../fromBack.js";
 import { clearTaskBack, stillOpen, taskBack } from "../tasks/view.js";
 
 const TASKS = "/my-tasks";
@@ -14,19 +14,21 @@ const same = (a, b) => a.split(/[?#]/)[0] === b.split(/[?#]/)[0];
 // 页面“办完”时调：回到来源（没有来源回我的任务），replace 掉已办页；state 可带提示（如“已收 1 张”）
 export function useDoneBack(fallback = TASKS) {
   const navigate = useNavigate();
-  const { search } = useLocation();
+  const loc = useLocation();
+  const src = fromOf(loc);
   return useCallback((state) => {
     clearTaskBack();
-    navigate(readFrom(search) || fallback, state ? { replace: true, state } : { replace: true });
-  }, [navigate, search, fallback]);
+    navigate(src || fallback, state ? { replace: true, state } : { replace: true });
+  }, [navigate, src, fallback]);
 }
 
 export default function FromBack() {
-  const { pathname, search } = useLocation();
+  const loc = useLocation();
+  const { pathname } = loc;
   const navigate = useNavigate();
   const [task, setTask] = useState(() => taskBack());
   useEffect(() => { setTask(taskBack()); }, [pathname]);
-  const target = readFrom(search) || (task ? TASKS : null);
+  const target = fromOf(loc) || (task ? TASKS : null);
   useEffect(() => {
     if (!task) return undefined;
     const f = () => api.myTasks().then((d) => {

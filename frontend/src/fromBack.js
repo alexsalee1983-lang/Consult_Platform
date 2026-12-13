@@ -6,11 +6,18 @@ import { accountItems, crumbs, navGroups } from "./nav.js";
 const ALIAS = { tasks: "/my-tasks" };
 
 // 只认站内地址：以 / 开头、不是 //（协议相对地址）、不带反斜杠，防止 from 被拿来跳到站外
+function safe(v) {
+  if (typeof v !== "string" || !v) return null;
+  const p = ALIAS[v] || v;
+  return /^\/(?![/\\])[^\\\s]*$/.test(p) ? p : null;
+}
 export function readFrom(search) {
-  let v = new URLSearchParams(search || "").get("from");
-  if (!v) return null;
-  v = ALIAS[v] || v;
-  return /^\/(?![/\\])[^\\\s]*$/.test(v) ? v : null;
+  return safe(new URLSearchParams(search || "").get("from"));
+}
+
+// 来源：地址上的 from（任务卡深链，可收藏）优先；其次页内关联链接经路由 state 带来的 from（不改链接地址）
+export function fromOf(location) {
+  return readFrom(location?.search) || safe(location?.state?.from);
 }
 
 // 当前地址去掉 from（来源链只记一跳，免得地址越滚越长）
@@ -55,4 +62,9 @@ export function fromLabel(path) {
 const SHORT = { task: "任务", proj: "项目", kb: "知识", sys: "系统" };
 export function topGroups(user, todo, qualityOpen = 0) {
   return navGroups(user, todo, qualityOpen).map((g) => ({ ...g, short: SHORT[g.key] || g.name }));
+}
+
+// 关联链接带来源用路由 state（链接地址不变，复制出去也干净）；与 withFrom 同口径：同页、站外、已带 from 不带
+export function fromState(to, here) {
+  return withFrom(to, here) === to ? undefined : { from: stripFrom(here) };
 }

@@ -1,7 +1,7 @@
 // 六期 A186（issue 1428）：来源回跳与顶部全局图标条的纯逻辑
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromLabel, readFrom, stripFrom, topGroups, withFrom } from "./fromBack.js";
+import { fromLabel, fromOf, fromState, readFrom, stripFrom, topGroups, withFrom } from "./fromBack.js";
 
 const u = (...roles) => ({ username: "u1", roles });
 
@@ -51,4 +51,14 @@ test("54-v4 P08 顶部图标条按角色：项目经理（顾问）≥2 组无�
   const sys = ld.find((g) => g.short === "系统");
   assert.ok(sys && sys.items.length > 0);
   assert.deepEqual(topGroups(u("security_auditor")).map((g) => g.short), ["系统"]);
+});
+
+test("fromOf / fromState：地址上的 from 优先，其次路由 state；state 里的站外地址不认", () => {
+  assert.equal(fromOf({ search: "?from=tasks", state: { from: "/kb/gaps" } }), "/my-tasks");
+  assert.equal(fromOf({ search: "", state: { from: "/project/BANK-A" } }), "/project/BANK-A");
+  assert.equal(fromOf({ search: "", state: { from: "//evil.invalid" } }), null);
+  assert.equal(fromOf({ search: "", state: null }), null);
+  assert.deepEqual(fromState("/kb/gaps", "/project/BANK-A?from=%2Fmy-tasks"), { from: "/project/BANK-A" });
+  assert.equal(fromState("/my-tasks?project=BANK-A", "/my-tasks"), undefined);
+  assert.equal(fromState("https://example.invalid/x", "/my-tasks"), undefined);
 });

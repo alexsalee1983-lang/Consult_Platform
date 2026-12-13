@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { api } from "../api.js";
 import { BasisChangedBar, ErrataCard } from "../components/BasisChanged.jsx";
 import { useAuth } from "../auth.jsx";
@@ -34,7 +34,7 @@ import { EmptyState } from "../components/kit.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 import { delivTo } from "../cockpit/navTree.js";
 import { useDoneBack } from "../components/FromBack.jsx";
-import { readFrom } from "../fromBack.js";
+import { fromOf } from "../fromBack.js";
 
 // A15：新编辑器按需加载；新旧并存一个关口，新编辑器默认开启（决策记录 2026-11-21 ⑦），可一键切回文本框
 const DocEditor = lazy(() => import("../components/DocEditor.jsx"));
@@ -523,7 +523,7 @@ function TableNote({ tab }) {
 export default function Deliverable({ code, dcode }) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const fromTasks = Boolean(readFrom(useSearchParams()[0].toString()));   // 六期 #919 / A186：带来源进来的，签完或退回后 replace 回来源
+  const fromTasks = Boolean(fromOf(useLocation()));   // 六期 #919 / A186：带来源进来的，签完或退回后 replace 回来源
   const done = useDoneBack();
   const [p, setP] = useState(null);
   const [d, setD] = useState(null);
