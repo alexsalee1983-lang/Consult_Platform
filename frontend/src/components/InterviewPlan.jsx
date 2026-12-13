@@ -86,10 +86,10 @@ export default function InterviewPlan({ code, view }) {
     <section className="pnl pad g8" aria-label="访谈">
       <div className="sb">
         <h2 className="h2">{view === "outline" ? `访谈提纲${outline?.counts?.roles ? `（${outline.counts.roles} 个角色）` : ""}` : view === "schedule" ? "访谈日程" : "访谈"}</h2>
-        {saved && <span className={`chip ${st === "confirmed" ? "c-g" : st === "sent" ? "c-c" : ""}`}>{saved.status_name}</span>}
+        {saved && <span className={`u-chip ${st === "confirmed" ? "c-g" : st === "sent" ? "c-c" : ""}`}>{saved.status_name}</span>}
       </div>
       {!view && (
-        <div className="tabs">
+        <div className="u-tabs">
           <button className={tab === "schedule" ? "on" : ""} onClick={() => setTab("schedule")}>日程</button>
           <button className={tab === "outline" ? "on" : ""} onClick={() => setTab("outline")}>提纲 {outline?.counts?.roles ?? ""}</button>
         </div>
@@ -110,7 +110,7 @@ export default function InterviewPlan({ code, view }) {
               ～
               <input className="inp" type="date" aria-label="现场窗口结束" value={win.end || ""} onChange={(e) => setWin({ ...win, end: e.target.value })} />
             </label>
-            <button className="btn sm" disabled={busy} onClick={autoPlan}>自动排{work.length ? "（覆盖当前）" : ""}</button>
+            <button className="u-btn sm" disabled={busy} onClick={autoPlan}>自动排{work.length ? "（覆盖当前）" : ""}</button>
           </div>
           {(inputs?.unparsed || []).length > 0 && (
             <div className="sub">启动会名单里这些行认不出“姓名 · 角色”，没有排：{inputs.unparsed.join("、")}</div>
@@ -156,12 +156,12 @@ export default function InterviewPlan({ code, view }) {
           {dirty && <div className="sub">有未保存的改动{st && st !== "draft" ? "：保存后回到草稿，需要重新发客户接口人确认" : ""}</div>}
 
           <div className="row wrap">
-            <button className="btnp sm" disabled={busy || !dirty} onClick={save}>保存</button>
-            <button className="btn sm" disabled={busy || dirty || !saved?.sessions?.length || st === "confirmed"} onClick={send}>
+            <button className="u-btn pri sm" disabled={busy || !dirty} onClick={save}>保存</button>
+            <button className="u-btn sm" disabled={busy || dirty || !saved?.sessions?.length || st === "confirmed"} onClick={send}>
               {st === "sent" ? "重新" : ""}发客户接口人确认
             </button>
             {st === "sent" && (
-              <button className="btn sm" disabled={busy} onClick={confirm}>登记客户已确认{dirty ? "（按客户调整后的日程）" : ""}</button>
+              <button className="u-btn sm" disabled={busy} onClick={confirm}>登记客户已确认{dirty ? "（按客户调整后的日程）" : ""}</button>
             )}
           </div>
           <ClientFileBench code={code} kind="interview" title="访谈日程" disabled={busy || !saved}
@@ -181,7 +181,7 @@ export default function InterviewPlan({ code, view }) {
               </div>
               {c.coverage && (
                 <div className="row wrap">
-                  <span className={`chip ${c.coverage.ok ? "c-g" : "c-a"}`}>覆盖 {c.coverage.covered}/{c.coverage.controls}</span>
+                  <span className={`u-chip ${c.coverage.ok ? "c-g" : "c-a"}`}>覆盖 {c.coverage.covered}/{c.coverage.controls}</span>
                   {!c.coverage.ok && <span className="sub">{c.coverage.reason}{c.coverage.missing.length ? `：${c.coverage.missing.join("、")}` : ""}</span>}
                 </div>
               )}

@@ -66,10 +66,10 @@ export default function OnsiteDaily({ code, base }) {
         <b>驻场日报 · {d.date.slice(5)} {d.weekday}</b>
         <span className="sub">每天程序汇总，驻场期间替代周报；项目组内部看</span>
         <span className="f1" />
-        <button type="button" className="btn sm" onClick={() => setDay(d.prev)}>上一天</button>
-        <button type="button" className="btn sm" onClick={() => setDay(d.next)}>下一天</button>
-        {day && <button type="button" className="btn sm" onClick={() => setDay("")}>回到今天</button>}
-        <button type="button" className="btnp sm" disabled={busy} onClick={push}>发项目组</button>
+        <button type="button" className="u-btn sm" onClick={() => setDay(d.prev)}>上一天</button>
+        <button type="button" className="u-btn sm" onClick={() => setDay(d.next)}>下一天</button>
+        {day && <button type="button" className="u-btn sm" onClick={() => setDay("")}>回到今天</button>}
+        <button type="button" className="u-btn pri sm" disabled={busy} onClick={push}>发项目组</button>
       </div>
       {(sent || d.pushed) && (
         <div className="sub mb12" role="status">{sent || `已发项目组 ${d.pushed.recipients} 人 · ${d.pushed.sent_by}`}</div>
@@ -92,7 +92,7 @@ export default function OnsiteDaily({ code, base }) {
           ) : <div className="sub">日程里后面没有访谈了</div>}
         </section>
         <section className="pnl pad f1 mw0" aria-label="还缺的资料">
-          <div className="row g14"><b>还缺的资料</b><span className="f1" /><Link className="btn sm" to={`${base}/n2-back`}>资料回流基线</Link></div>
+          <div className="row g14"><b>还缺的资料</b><span className="f1" /><Link className="u-btn sm" to={`${base}/n2-back`}>资料回流基线</Link></div>
           {d.missing.items.length ? (
             <div className="tbl-wrap">
               <table aria-label="还缺的资料清单" className="tbl">

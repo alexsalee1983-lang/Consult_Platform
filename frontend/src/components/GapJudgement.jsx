@@ -28,17 +28,17 @@ function Item({ code, x, onDone }) {
       <div className="sb">
         <span><span className="mono">{x.fid}</span> {x.domain} · {x.item}</span>
         <span className="row g6">
-          <span className="chip c-n">初判：{x.conclusion_label}{x.score != null ? `（${x.score}）` : ""}</span>
-          {x.reason_labels.map((r) => <span key={r} className="chip c-a">{r}</span>)}
-          {x.pending_check && <span className="chip c-a">待核对</span>}
+          <span className="u-chip c-n">初判：{x.conclusion_label}{x.score != null ? `（${x.score}）` : ""}</span>
+          {x.reason_labels.map((r) => <span key={r} className="u-chip c-a">{r}</span>)}
+          {x.pending_check && <span className="u-chip c-a">待核对</span>}
         </span>
       </div>
       <div className="sub">{x.reason_text}</div>
       <div className="row g6 mt6 wrap">
         {JUDGE.map(([k, label]) => (
-          <button key={k} className="btn sm" disabled={busy} onClick={() => send({ action: "judge", conclusion: k })}>{label}</button>
+          <button key={k} className="u-btn sm" disabled={busy} onClick={() => send({ action: "judge", conclusion: k })}>{label}</button>
         ))}
-        <button className="btn sm" disabled={busy} onClick={() => send({ action: "evidence" })}>再补证</button>
+        <button className="u-btn sm" disabled={busy} onClick={() => send({ action: "evidence" })}>再补证</button>
       </div>
       {error && <div className="sub err" role="alert">{error}</div>}
     </li>
@@ -87,8 +87,8 @@ export default function GapJudgement({ code }) {
               <div className="sb">
                 <span><span className="mono">{k.fid}</span> {k.domain} · {k.gap}</span>
                 <span className="row g6">
-                  <span className="chip c-n">{k.conclusion_label}</span>
-                  {k.risk_level && <span className="chip c-a">风险{k.risk_level}</span>}
+                  <span className="u-chip c-n">{k.conclusion_label}</span>
+                  {k.risk_level && <span className="u-chip c-a">风险{k.risk_level}</span>}
                 </span>
               </div>
               <div className="sub">现状：{k.current || "—"} · 依据：{k.basis || "—"}</div>
@@ -96,7 +96,7 @@ export default function GapJudgement({ code }) {
             </li>
           ))}
         </ul>
-        <Link className="btn sm" to={delivTo(code, "D4")}>去差距分析报告发现表</Link>
+        <Link className="u-btn sm" to={delivTo(code, "D4")}>去差距分析报告发现表</Link>
       </details>
     </section>
   );

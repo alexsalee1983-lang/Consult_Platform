@@ -183,7 +183,7 @@ export default function KbCard() {
     else back();
   };
   const toTasks = <Link className="u-btn sm" to="/my-tasks">回我的任务</Link>;
-  const header = <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 审批与认可</>} title={spec?.title || "处理任务卡"} />;
+  const header = <PageHeader cap={<><Link to="/my-tasks">我的任务</Link> / 审批认可</>} title={spec?.title || "处理任务卡"} />;
   if (!spec) return <>{header}<EmptyState title="没有这类任务卡" action={toTasks} /></>;
   if (spec.Page) return <RequireKnowledge><spec.Page /></RequireKnowledge>;
   if (spec.View) {

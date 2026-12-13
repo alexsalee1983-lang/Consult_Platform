@@ -28,7 +28,7 @@ test("A179 登录页：一句主标语、一行副标语、三个短标签、Log
   expect(c.querySelector("h1").textContent).toBe("让每一份咨询交付件都有据可依");
   expect(c.querySelector(".lg-sub").textContent).toBe("Agent 起草，顾问把关，判断回链条款原文。");
   expect([...c.querySelectorAll(".lg-tags li")].map((li) => li.textContent)).toEqual(["依据可追溯", "顾问把关", "资料不出内网"]);
-  expect(c.querySelector(".lg-lock .wm").textContent).toBe("安全咨询 Agent 平台");
+  expect(c.querySelector(".lg-lock .wm").textContent).toBe("安全咨询Agent平台");
   expect(c.textContent).toContain("平台运行正常");
   expect(c.textContent).toContain("不构成任何资质结论");
   expect(c.textContent).not.toMatch(/测评结论|认证通过|密评结论/);
@@ -60,11 +60,11 @@ test("A179 theme.css：系统减少动效时登录页动画全部关闭", async 
   expect(css).toMatch(/\.login-b\.still, \.login-b\.still \*/);
 });
 
-test("A179 表单不变：用户名、口令、动态码三项都填才能点登录；接口未就绪时不显示运行正常", async () => {
+test("A179 表单不变：账号、口令、动态码三项都填才能点登录；接口未就绪时不显示运行正常", async () => {
   stub.health = () => new Promise(() => {});
   const c = await render();
   const labels = [...c.querySelectorAll("label.field > span")].map((s) => s.textContent);
-  expect(labels).toEqual(["用户名", "口令", "动态码（认证器中的 6 位数字）"]);
+  expect(labels).toEqual(["账号", "口令", "动态码（认证器中的 6 位数字）"]);
   const btn = c.querySelector("button[type=submit]");
   expect(btn.textContent).toBe("登录");
   expect(btn.disabled).toBe(true);

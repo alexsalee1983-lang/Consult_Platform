@@ -69,7 +69,7 @@ export default function Retention({ p, onChange }) {
 
   return (
     <section className="pnl pad" aria-label="保留期与删除">
-      <div className="sb"><b>保留期与删除</b><span className={`chip ${st.cls}`}>{st.label}</span></div>
+      <div className="sb"><b>保留期与删除</b><span className={`u-chip ${st.cls}`}>{st.label}</span></div>
       {p.accepted_on ? (
         <div className="sub col g4">
           <span>验收日 {p.accepted_on} · 保留 {p.retention_months} 个月</span>
@@ -84,16 +84,16 @@ export default function Retention({ p, onChange }) {
         <div className="sub">项目验收后登记验收日，平台按保留期（默认 6 个月）计算到期日，到期前 30 天提醒。</div>
       )}
       {isManager && !open && (
-        <div className="row"><button className="btn sm" onClick={() => setOpen(true)}>{p.accepted_on ? "更正" : "登记验收"}</button></div>
+        <div className="row"><button className="u-btn sm" onClick={() => setOpen(true)}>{p.accepted_on ? "更正" : "登记验收"}</button></div>
       )}
       {p.flowback_allowed === false && <div className="sub">客户不同意回流：本项目的做法不回流到知识库。</div>}
       {dels.map((d) => {
         const st = DELETION_STATUS[d.status] || DELETION_STATUS.pending;
         return (
           <div key={d.id} className="sub row wrap">
-            <span className={`chip ${st.cls}`}>删除 · {st.label}</span>
+            <span className={`u-chip ${st.cls}`}>删除 · {st.label}</span>
             <span>{DELETION_KIND[d.kind]}{d.request_ref ? `（${d.request_ref}）` : ""} · 应完成 {d.due_by}</span>
-            {d.overdue && <span className="chip c-r">已逾期</span>}
+            {d.overdue && <span className="u-chip c-r">已逾期</span>}
             {d.flowback && <span>经验回流：{FLOWBACK[d.flowback]}</span>}
             {d.status === "cancelled" && <span>已撤销</span>}
           </div>
@@ -104,10 +104,10 @@ export default function Retention({ p, onChange }) {
       )}
       {isManager && !open && !early && (
         <div className="row">
-          <button className="btn sm" disabled={busy} onClick={() => run(() => api.setFlowback(p.code, p.flowback_allowed === false))}>
+          <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.setFlowback(p.code, p.flowback_allowed === false))}>
             {p.flowback_allowed === false ? "取消“客户不同意回流”" : "标记客户不同意回流"}
           </button>
-          {!openDel && <button className="btn sm" onClick={() => setEarly(true)}>客户要求提前删除</button>}
+          {!openDel && <button className="u-btn sm" onClick={() => setEarly(true)}>客户要求提前删除</button>}
         </div>
       )}
       {isManager && early && (
@@ -120,9 +120,9 @@ export default function Retention({ p, onChange }) {
             <input className="inp" type="date" max={today()} value={received} onChange={(e) => setReceived(e.target.value)} />
           </label>
           <div className="row">
-            <button className="btnp" disabled={busy || !ref.trim() || !received}
+            <button className="u-btn pri" disabled={busy || !ref.trim() || !received}
               onClick={() => run(() => api.requestEarlyDeletion(p.code, ref.trim(), received))}>提交</button>
-            <button className="btn" disabled={busy} onClick={() => setEarly(false)}>取消</button>
+            <button className="u-btn" disabled={busy} onClick={() => setEarly(false)}>取消</button>
           </div>
         </div>
       )}
@@ -140,8 +140,8 @@ export default function Retention({ p, onChange }) {
           </label>
           {error && <div className="err" role="alert">{error}</div>}
           <div className="row">
-            <button className="btnp" disabled={busy || !date} onClick={submit}>保存</button>
-            <button className="btn" disabled={busy} onClick={() => setOpen(false)}>取消</button>
+            <button className="u-btn pri" disabled={busy || !date} onClick={submit}>保存</button>
+            <button className="u-btn" disabled={busy} onClick={() => setOpen(false)}>取消</button>
           </div>
         </div>
       )}

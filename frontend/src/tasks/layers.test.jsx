@@ -41,14 +41,15 @@ const TASKS = [
 const MINE = { tasks: TASKS, kinds: {}, quota: 10, folded: 0, pending: 3, minutes: 25, auto_done: 0, member_projects: 1,
   layers: {}, groups: {}, domains: { project: 1, knowledge: 2 } };
 
-test("三层按急缓、层内按四类；空层写“这一层没有待办”", async () => {
+test("三层按急缓、层内按四类顺序排（57-v3：同一个“待办”面板里分层，不再一层一个面板）；空层写“这一层没有待办”", async () => {
   stub.myTasks = () => Promise.resolve(MINE);
   const c = await render();
-  const layers = [...c.querySelectorAll("section[data-layer]")];
-  expect(layers.map((s) => s.querySelector("h2").textContent)).toEqual([expect.stringContaining("今天必须"),
+  const todo = c.querySelector('section.pnl[aria-label="待办"]');
+  expect(c.querySelectorAll("section[data-layer]")).toHaveLength(0);
+  const layers = [...todo.querySelectorAll("[data-layer]")];
+  expect(layers.map((s) => s.querySelector(".tier").textContent)).toEqual([expect.stringContaining("今天必须"),
     expect.stringContaining("本周"), expect.stringContaining("可以等")]);
-  expect([...layers[0].querySelectorAll("h3")].map((h) => h.textContent)).toEqual([expect.stringContaining("签署与确认"),
-    expect.stringContaining("例外与处置")]);
+  expect(layers[0].textContent.indexOf("D4 现状评估报告")).toBeLessThan(layers[0].textContent.indexOf("投毒事件"));
   expect(layers[0].textContent).toContain("投毒事件");
   expect(layers[2].textContent).toContain("这一层没有待办");
 });
@@ -67,7 +68,7 @@ test("卡片带项目 / 知识标签，点“知识”只看知识卡；知识�
   expect(cards()).toHaveLength(2);
   expect(c.textContent).not.toContain("D4 现状评估报告");
   const types = c.querySelector('[role=group][aria-label="按类型筛选"]');
-  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("审批与认可")).click());
+  await act(async () => [...types.querySelectorAll("button")].find((b) => b.textContent.startsWith("审批认可")).click());
   expect(cards()).toHaveLength(1);
 });
 

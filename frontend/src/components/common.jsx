@@ -27,7 +27,7 @@ export function LoadFail({ what = "", onRetry }) {
   return (
     <div className="pnl pad err" role="alert">
       {what ? `${what}：` : ""}这部分没取到{" "}
-      {onRetry && <button type="button" className="btn sm" onClick={onRetry}>重试</button>}
+      {onRetry && <button type="button" className="u-btn sm" onClick={onRetry}>重试</button>}
     </div>
   );
 }
@@ -58,7 +58,7 @@ export function ProjectLoading({ code, error, onRetry }) {
   return (
     <>
       <Loading error={error} />
-      {onRetry && <div className="row"><button type="button" className="btn sm" onClick={onRetry}>重试</button></div>}
+      {onRetry && <div className="row"><button type="button" className="u-btn sm" onClick={onRetry}>重试</button></div>}
     </>
   );
 }

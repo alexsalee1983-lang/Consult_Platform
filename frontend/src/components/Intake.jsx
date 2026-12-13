@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
+import { DraftNotice, useDraft } from "./useDraft.jsx";   // 六期 A184 本地草稿
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 
 // 四期 A32：合同要点卡（含授权台账），放在“输入”页最上面；新建项目第二、三步也在这里做。
@@ -33,6 +34,7 @@ const KV_FIRST = 7;
 export default function Intake({ code, step, onChange }) {
   const [st, setSt] = useState(null);
   const [vals, setVals] = useState(null);
+  const [base, setBase] = useState(undefined);   // 六期 A184：最后一次载入 / 保存的值，与 vals 比较判断未保存
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState(null);
@@ -43,11 +45,15 @@ export default function Intake({ code, step, onChange }) {
   const load = useCallback(() => api.intake(code).then((x) => {
     setSt(x);
     if (x.card && x.card.status !== "checked") {
-      setVals(Object.fromEntries(Object.entries(x.card.fields).map(([k, v]) => [k, { value: v.value, state: defaultState(v) }])));
-    } else setVals(null);
+      const v0 = Object.fromEntries(Object.entries(x.card.fields).map(([k, v]) => [k, { value: v.value, state: defaultState(v) }]));
+      setVals(v0);
+      setBase(v0);
+    } else { setVals(null); setBase(undefined); }
     return x;
   }).catch((e) => setError(e.message)), [code]);
   useEffect(() => { load(); }, [load]);
+  // 六期 A184：要点卡填写本机暂存（严格档不落盘），保存成功后与载入值一致即清除
+  const draft = useDraft(`intake:${code}`, vals, base, Boolean(st?.tier) && st.tier !== "strict");
   // 抽取中每 3 秒取一次结果（一次性后台任务，完成即停）
   useEffect(() => {
     if (st?.card?.status !== "extracting") return undefined;
@@ -63,9 +69,9 @@ export default function Intake({ code, step, onChange }) {
     setError("");
     try { await fn(); await load(); onChange?.(); } catch (e) { setError(typeof e.message === "string" ? e.message : "保存失败"); } finally { setBusy(false); }
   };
-  const save = (checked) => run(() => api.saveContractCard(code, vals, checked));
+  const save = (checked) => run(async () => { await api.saveContractCard(code, vals, checked); draft.clear(); });
   const upload = () => run(async () => { await api.uploadBasis(code, file, kind); setFile(null); });
-  const blank = () => setVals(Object.fromEntries(st.fields.map((f) => [f.key, { value: "", state: "unstated" }])));
+  const blank = () => { const v0 = Object.fromEntries(st.fields.map((f) => [f.key, { value: "", state: "unstated" }])); setVals(v0); setBase(v0); };
   const isManager = st.is_manager;
   const review = st.fields.filter((f) => needsReview(card, f.key));
   const passed = st.fields.filter((f) => !needsReview(card, f.key));
@@ -77,7 +83,7 @@ export default function Intake({ code, step, onChange }) {
         {rows.map((f) => (
           <tr key={f.key}>
             <td>{f.name}<div className="sub">{f.drives}</div>
-              {card?.fields?.[f.key]?.confidence === "low" && <span className="chip c-a">低置信</span>}</td>
+              {card?.fields?.[f.key]?.confidence === "low" && <span className="u-chip c-a">低置信</span>}</td>
             <td>{f.key === "experience"
               ? <span className="sub">{card?.fields?.experience?.value || "授权台账未登记"}（以授权台账为准，在下方登记）</span>
               : <textarea className="inp" aria-label={f.name} rows={2} style={{ width: "100%" }} maxLength={2000}
@@ -102,17 +108,18 @@ export default function Intake({ code, step, onChange }) {
     <section className="pnl pad col g10" aria-label="合同要点卡">
       <div className="sb">
         <h2 className="h2">合同要点卡{card && <span className="sub mono"> v{card.version}</span>}
-          {card?.provisional && <span className="chip c-a" style={{ marginLeft: 8 }}>先行启动 · 待合同确认</span>}
-          {card?.status === "checked" && <span className="chip c-g" style={{ marginLeft: 8 }}>已核对</span>}
+          {card?.provisional && <span className="u-chip c-a" style={{ marginLeft: 8 }}>先行启动 · 待合同确认</span>}
+          {card?.status === "checked" && <span className="u-chip c-g" style={{ marginLeft: 8 }}>已核对</span>}
         </h2>
       </div>
       {es && !es.contract_signed && (
-        <div className={`chip ${es.overdue ? "c-r" : "c-a"}`} role="status">
+        <div className={`u-chip ${es.overdue ? "c-r" : "c-a"}`} role="status">
           先行启动第 {es.days} 天 · 合同未签{es.approved ? "" : " · 待部门负责人确认"}{es.overdue ? ` · 已满 ${es.escalate_days} 天，已提醒部门负责人` : ""}
         </div>
       )}
       {st.gate1.missing.length > 0 && <div className="sub">关口 1 还差：{st.gate1.missing.join("、")}</div>}
       {error && <div className="err" role="alert">{error}</div>}
+      {vals && <DraftNotice draft={draft.pending} what="要点卡填写" onRestore={() => setVals(draft.pending.value)} onDiscard={draft.clear} />}
 
       {card?.status === "extracting" && <div className="sub">正在从{card.basis_name}抽取要点…</div>}
       {card?.status === "failed" && <div className="err">{card.error}</div>}
@@ -124,13 +131,13 @@ export default function Intake({ code, step, onChange }) {
             {kinds.map((k) => <option key={k} value={k}>{st.basis_kinds[k]}</option>)}
           </select>
           <input type="file" aria-label="依据文件" accept=".docx,.pdf,.md,.txt" onChange={(e) => setFile(e.target.files[0] || null)} />
-          <button className="btn sm" disabled={busy || !file} onClick={upload}>上传并抽取</button>
-          {!card && <button className="btn sm" disabled={busy} onClick={blank}>没有文件，手填</button>}
+          <button className="u-btn sm" disabled={busy || !file} onClick={upload}>上传并抽取</button>
+          {!card && <button className="u-btn sm" disabled={busy} onClick={blank}>没有文件，手填</button>}
         </div>
       )}
       {isManager && strict && !card && !vals && (
         <div className="row"><span className="sub">严格档不上传合同，由项目经理手填要点卡。</span>
-          <button className="btn sm" onClick={blank}>开始手填</button></div>
+          <button className="u-btn sm" onClick={blank}>开始手填</button></div>
       )}
 
       {vals && isManager && (
@@ -144,8 +151,8 @@ export default function Intake({ code, step, onChange }) {
             </details>
           )}
           <div className="row">
-            <button className="btnp" disabled={busy} onClick={() => save(true)}>核对完成</button>
-            <button className="btn sm" disabled={busy} onClick={() => save(false)}>先存草稿</button>
+            <button className="u-btn pri" disabled={busy} onClick={() => save(true)}>核对完成</button>
+            <button className="u-btn sm" disabled={busy} onClick={() => save(false)}>先存草稿</button>
             <span className="sub">出现测评、认证、密评结论用语的不能保存，请改为差距分析、符合性初判口径。</span>
           </div>
         </>
@@ -158,7 +165,7 @@ export default function Intake({ code, step, onChange }) {
             const v = card.fields[f.key];
             return (
               <div key={f.key} className="in-kv-tile">
-                <div className="sb"><span className="sub">{f.name}</span><span className={`chip ${STATE_CLS[v.state] || "c-n"}`}>{st.states[v.state] || "未标"}</span></div>
+                <div className="sb"><span className="sub">{f.name}</span><span className={`u-chip ${STATE_CLS[v.state] || "c-n"}`}>{st.states[v.state] || "未标"}</span></div>
                 <div className="in-kv-v">{v.value || <span className="sub">—</span>}</div>
                 {v.source && <div className="sub">来源：{v.source}</div>}
               </div>
@@ -166,7 +173,7 @@ export default function Intake({ code, step, onChange }) {
           })}
         </div>
         {st.fields.length > KV_FIRST && (
-          <button type="button" className="btn sm" onClick={() => setAllKv((v) => !v)}>
+          <button type="button" className="u-btn sm" onClick={() => setAllKv((v) => !v)}>
             {allKv ? "收起" : `显示其余 ${st.fields.length - KV_FIRST} 项`}</button>
         )}
         </>
@@ -176,13 +183,13 @@ export default function Intake({ code, step, onChange }) {
       <ContractOutputs st={st} />
       {step > 0 && isManager && card?.status === "checked" && (
         <div className="row wrap">
-          <Link className="btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>定项目经理与成员</Link>
-          <Link className="btnp lnkb" to={`/project/${encodeURIComponent(code)}`}>核对完成，进入项目</Link>
+          <Link className="u-btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>定项目经理与成员</Link>
+          <Link className="u-btn pri lnkb" to={`/project/${encodeURIComponent(code)}`}>核对完成，进入项目</Link>
         </div>
       )}
 
       <h3 className="h2 fs3">授权与同意（授权台账）</h3>
-      {st.data_refusal && <div className="chip c-a" role="status">{st.data_refusal}</div>}
+      {st.data_refusal && <div className="u-chip c-a" role="status">{st.data_refusal}</div>}
       <div className="tbl-wrap">
       <table className="tbl">
         <thead><tr><th>授权</th><th>状态</th><th>版本</th><th>签署日期</th><th>记录人</th></tr></thead>
@@ -190,7 +197,7 @@ export default function Intake({ code, step, onChange }) {
           {st.ledger.map((x) => (
             <tr key={x.kind}>
               <td>{x.name}{x.required && <span className="sub"> · 关口 1 必需</span>}</td>
-              <td>{x.current ? <span className={`chip ${x.current.status === "signed" ? "c-g" : "c-r"}`}>{x.current.status_name}</span> : <span className="sub">未登记</span>}</td>
+              <td>{x.current ? <span className={`u-chip ${x.current.status === "signed" ? "c-g" : "c-r"}`}>{x.current.status_name}</span> : <span className="sub">未登记</span>}</td>
               <td className="mono">{x.current?.version || ""}</td>
               <td className="mono">{x.current?.signed_on || ""}</td>
               <td>{x.current?.recorded_by || ""}</td>
@@ -198,7 +205,7 @@ export default function Intake({ code, step, onChange }) {
           ))}
           {strict && (
             <tr><td>严格档摘要卡书面同意</td>
-              <td>{st.strict_consent ? <span className="chip c-g">已签</span> : <span className="sub">在摘要卡页登记</span>}</td>
+              <td>{st.strict_consent ? <span className="u-chip c-g">已签</span> : <span className="sub">在摘要卡页登记</span>}</td>
               <td className="mono">{st.strict_consent?.doc_ref || ""}</td><td className="mono">{st.strict_consent?.signed_on || ""}</td><td /></tr>
           )}
         </tbody>
@@ -215,8 +222,8 @@ export default function Intake({ code, step, onChange }) {
           </select>
           <input className="inp" aria-label="版本" placeholder="版本，如 v2026.1" maxLength={32} value={auth.version} onChange={(e) => setAuth({ ...auth, version: e.target.value })} />
           <input className="inp" type="date" aria-label="签署日期" value={auth.signed_on} onChange={(e) => setAuth({ ...auth, signed_on: e.target.value })} />
-          <button className="btn sm" disabled={busy || !auth.signed_on} onClick={() => run(() => api.recordAuthorization(code, auth))}>登记</button>
-          <Link className="btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>配置成员</Link>
+          <button className="u-btn sm" disabled={busy || !auth.signed_on} onClick={() => run(() => api.recordAuthorization(code, auth))}>登记</button>
+          <Link className="u-btn sm lnkb" to={`/project/${encodeURIComponent(code)}/settings?new=1`}>配置成员</Link>
         </div>
       )}
       {isManager && st.data_refusal && <SignBack code={code} strict={strict} promise={st.promise} run={run} />}
@@ -235,20 +242,20 @@ export function SignBack({ code, strict, promise, run }) {
   return (
     <div className="pnl pad" aria-label="授权签回">
       <div className="sb"><b>授权签回</b>
-        {promise && <span className={`chip ${promise.overdue ? "c-r" : "c-a"}`}>承诺签回 {promise.due}{promise.overdue ? " · 已逾期" : ""}</span>}</div>
+        {promise && <span className={`u-chip ${promise.overdue ? "c-r" : "c-a"}`}>承诺签回 {promise.due}{promise.overdue ? " · 已逾期" : ""}</span>}</div>
       {!strict && (
         <div className="row wrap mt6">
           <input className="inp" type="file" aria-label="签字页" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-          <button type="button" className="btnp" disabled={!file} onClick={upload}>上传签字页核验</button>
+          <button type="button" className="u-btn pri" disabled={!file} onClick={upload}>上传签字页核验</button>
         </div>
       )}
       {res && (res.passed
-        ? <div className="chip c-g mt6" role="status">核验通过，签署日期 {res.signed_on}，授权台账已登记</div>
+        ? <div className="u-chip c-g mt6" role="status">核验通过，签署日期 {res.signed_on}，授权台账已登记</div>
         : <div className="mt6" role="alert"><b>核验未通过：</b>{res.reasons.join("；")}</div>)}
       <div className="row wrap mt6">
         <span className="sub">客户还没签回？登记承诺签回日期</span>
         <input className="inp" type="date" aria-label="承诺签回日期" value={due} onChange={(e) => setDue(e.target.value)} />
-        <button type="button" className="btn sm" disabled={!due} onClick={() => run(() => api.setSignPromise(code, due))}>登记承诺日期</button>
+        <button type="button" className="u-btn sm" disabled={!due} onClick={() => run(() => api.setSignPromise(code, due))}>登记承诺日期</button>
       </div>
     </div>
   );
@@ -273,7 +280,7 @@ export function ContractOutputs({ st }) {
                 <tr key={x.name}>
                   <td>{x.name}</td>
                   <td>{x.acceptance || <span className="sub">未写</span>}</td>
-                  <td>{x.pm_task ? <span className="chip c-a">平台无对应，标为项目管理任务</span> : <span title={x.titles.join("、")}>{x.mapped_to}</span>}</td>
+                  <td>{x.pm_task ? <span className="u-chip c-a">平台无对应，标为项目管理任务</span> : <span title={x.titles.join("、")}>{x.mapped_to}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -283,7 +290,7 @@ export function ContractOutputs({ st }) {
         </>
       )}
       {conf.length > 0 && (
-        <div className="chip c-a" role="status" aria-label="存疑">
+        <div className="u-chip c-a" role="status" aria-label="存疑">
           存疑 {conf.length} 处，已加入启动会“请您确认”A 类：{conf.map((x) => `${x.item}（${x.suggestion}）`).join("；")}
         </div>
       )}
@@ -313,8 +320,8 @@ export function QuoteBlock({ q }) {
     <div className="card" aria-label="报价估算">
       <div className="row wrap">
         <b>报价估算</b>
-        <span className="chip c-n">咨询档位 {q.tier_name}</span>
-        <span className={q.alert ? "chip c-a" : "sub"} role={q.alert ? "alert" : undefined}>{q.text}</span>
+        <span className="u-chip c-n">咨询档位 {q.tier_name}</span>
+        <span className={q.alert ? "u-chip c-a" : "sub"} role={q.alert ? "alert" : undefined}>{q.text}</span>
       </div>
       <div className="sub">档位基准 {q.base_days} 人日 × 规模系数 {q.factor}；偏差超 {Math.round(q.threshold * 100)}% 会提示。{q.note}</div>
     </div>
