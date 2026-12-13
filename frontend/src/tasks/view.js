@@ -2,7 +2,7 @@
 // 五期 A84（负责人 12-04）：第一层按急缓（今天必须 / 本周 / 可以等），第二层按事情类型（四类）；
 // 每张卡带“项目 / 知识”标签可一键筛选；层内顺序沿用后端排序值（紧迫度 ÷ 预估工时），这里不重排。
 export const LAYERS = [["today", "今天必须", "var(--crim)"], ["week", "本周", "var(--amber)"], ["wait", "可以等", "var(--tx3)"]];
-export const GROUPS = [["sign", "签署与确认"], ["approve", "审批与认可"], ["exception", "例外与处置"], ["material", "补资料"]];
+export const GROUPS = [["sign", "签署与确认"], ["approve", "审批认可"], ["exception", "例外与处置"], ["material", "补资料"]];
 export const DOMAINS = [["", "全部"], ["project", "项目"], ["knowledge", "知识"]];
 
 // 本人可处理数 = 侧栏角标

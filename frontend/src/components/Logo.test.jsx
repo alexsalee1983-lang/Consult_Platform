@@ -34,7 +34,7 @@ test("A179 描画版：两笔 pathLength=1、带光晕点；静态版没有光�
 test("A179 字标：写法固定“安全咨询 Agent 平台”，三段层次", () => {
   const el = document.createElement("div");
   el.innerHTML = renderToStaticMarkup(<Wordmark />);
-  expect(el.textContent).toBe("安全咨询 Agent 平台");
+  expect(el.textContent).toBe("安全咨询Agent平台");   // issue 1406：三段之间不放空格字符，间距走样式
   expect(el.querySelector(".wm-b").textContent).toBe("安全咨询");
   expect(el.querySelector(".wm-en").textContent).toBe("Agent");
   expect(el.querySelector(".wm-r").textContent).toBe("平台");

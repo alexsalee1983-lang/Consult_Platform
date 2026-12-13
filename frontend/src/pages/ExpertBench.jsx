@@ -185,7 +185,7 @@ export default function ExpertBench() {
     if (focus > 0) api.benchCards().then(setD).catch(setError);
   }, [focus]);
   useEffect(load, [load]);
-  const cap = <><Link to="/my-tasks">我的任务</Link> / 审批与认可</>;
+  const cap = <><Link to="/my-tasks">我的任务</Link> / 审批认可</>;
   const toTasks = <Link className="u-btn sm" to="/my-tasks">回我的任务</Link>;
   if (view === "groups" || view === "profile") {
     return (

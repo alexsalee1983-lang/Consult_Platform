@@ -16,6 +16,14 @@ export default function GlobalSearch() {
   const [projects, setProjects] = useState(null);
   const box = useRef(null);
   useEffect(() => setQ(""), [pathname]);
+  // issue 1406（57-v3）：Ctrl K（苹果机 ⌘K）任何页面直接聚焦搜索框
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); box.current?.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const business = hasBusinessRole(user);
   const load = () => {
     if (projects === null && business) api.projects().then(setProjects).catch(() => setProjects([]));
@@ -31,9 +39,11 @@ export default function GlobalSearch() {
   const go = (r) => { setQ(""); box.current?.blur(); nav(r.to, r.state ? { state: r.state } : undefined); };
   return (
     <div className="gsrch-w">
-      <input ref={box} className="gsrch" type="search" aria-label="全局搜索" placeholder="全局搜索：项目、页面、知识"
+      <input ref={box} className="gsrch" type="search" aria-label="全局搜索" placeholder="搜索项目、交付件、知识条目"
         value={q} onFocus={load} onChange={(e) => setQ(e.target.value)}
+        aria-keyshortcuts="Control+K"
         onKeyDown={(e) => { if (e.key === "Enter" && results[0]) go(results[0]); if (e.key === "Escape") setQ(""); }} />
+      {!q && <span className="kbd gsrch-k" aria-hidden="true">Ctrl K</span>}
       {results.length > 0 && (
         <ul className="fly gsrch-r" role="listbox" aria-label="搜索结果">
           {results.map((r) => (
