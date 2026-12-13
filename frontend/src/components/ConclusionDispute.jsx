@@ -45,7 +45,7 @@ export default function ConclusionDispute({ p, openSignal = 0 }) {
   return (
     <section ref={at} className="pnl pad col g6" aria-label="结论异议">
       <div className="row">
-        <button className="btn sm" disabled={!ds.length} onClick={() => { setOpen(true); setDone(""); }}>记录结论异议</button>
+        <button className="u-btn sm" disabled={!ds.length} onClick={() => { setOpen(true); setDone(""); }}>记录结论异议</button>
         <span className="sub">客户不认同某条结论时登记；处理留痕，结论不靠口头改。</span>
       </div>
       {open && (
@@ -66,12 +66,12 @@ export default function ConclusionDispute({ p, openSignal = 0 }) {
           </label>
           <div className="row" role="group" aria-label="处理级别">
             <span className="sub">处理级别</span>
-            {LEVELS.map((x, i) => <button key={x} className="btn sm" aria-pressed={level === i} onClick={() => setLevel(i)}>{x}</button>)}
+            {LEVELS.map((x, i) => <button key={x} className="u-btn sm" aria-pressed={level === i} onClick={() => setLevel(i)}>{x}</button>)}
           </div>
           <div className="note-amber">仍不一致时，报告保留该差距项并加“客户意见”栏列出双方说法；用语只用差距分析、符合性初判、整改建议。</div>
           <div className="row">
-            <button className="btnp" disabled={busy || !dcode || !what.trim() || !said.trim()} onClick={submit}>记为客户意见</button>
-            <button className="btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>取消</button>
+            <button className="u-btn pri" disabled={busy || !dcode || !what.trim() || !said.trim()} onClick={submit}>记为客户意见</button>
+            <button className="u-btn" disabled={busy} onClick={() => { setOpen(false); setError(""); }}>取消</button>
           </div>
         </div>
       )}

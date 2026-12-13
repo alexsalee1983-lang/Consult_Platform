@@ -31,7 +31,7 @@ export default function AskNowDrawer({ id, onClose, onDone }) {
         {q.status === "asked" ? (
           <div className="col g6">
             {q.options.map((o, i) => (
-              <button key={o} type="button" className={i === q.options.length - 1 ? "btn sm" : "btnp sm"} disabled={busy}
+              <button key={o} type="button" className={i === q.options.length - 1 ? "u-btn sm" : "u-btn pri sm"} disabled={busy}
                 onClick={() => pick(i)}>{o}</button>
             ))}
           </div>

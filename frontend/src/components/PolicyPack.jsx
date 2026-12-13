@@ -34,18 +34,18 @@ function FileRow({ code, f, onDone, setError }) {
       <tr>
         <td>{f.title}<div className="sub">{f.tier}{f.action && ` · ${f.action}`}</div></td>
         <td className="sub">{f.source}</td>
-        <td><span className={`chip ${STATE_CLS[f.status] || "c-n"}`}>{f.status_name || "待起草"}</span></td>
+        <td><span className={`u-chip ${STATE_CLS[f.status] || "c-n"}`}>{f.status_name || "待起草"}</span></td>
         <td className="sub">{f.comments.total ? `${f.comments.total} 条${f.comments.conflict ? ` · 冲突 ${f.comments.conflict}` : ""}` : "—"}</td>
         <td className="sub">{!fp || !fp.required ? "—" : fp.ok ? "齐" : `缺 ${fp.missing.join("、")}`}</td>
         <td>
           {f.id ? (
             <span className="row">
-              {f.status === "revised" && <button className="btn sm" disabled={busy}
+              {f.status === "revised" && <button className="u-btn sm" disabled={busy}
                 onClick={() => run(() => api.policyPackFile(code, f.id, "mark", { state: "reviewed" }))}>回改已审</button>}
-              {f.status !== "client_ok" && <button className="btn sm" disabled={busy}
+              {f.status !== "client_ok" && <button className="u-btn sm" disabled={busy}
                 onClick={() => run(() => api.policyPackFile(code, f.id, "mark", { state: "client_ok" }))}>客户已认可</button>}
-              <button className="btn sm" disabled={busy} onClick={() => { setMode("rename"); setText(f.title); }}>改名</button>
-              <button className="btn sm" disabled={busy} onClick={() => { setMode("remove"); setText(""); }}>删</button>
+              <button className="u-btn sm" disabled={busy} onClick={() => { setMode("rename"); setText(f.title); }}>改名</button>
+              <button className="u-btn sm" disabled={busy} onClick={() => { setMode("remove"); setText(""); }}>删</button>
             </span>
           ) : <span className="sub">起草后可改</span>}
         </td>
@@ -57,10 +57,10 @@ function FileRow({ code, f, onDone, setError }) {
               <input aria-label={mode === "remove" ? "删除理由" : "新名称"} value={text} className="w-fill"
                 placeholder={mode === "remove" ? "删掉这份制度的理由（必填，项目经理确认后生效）" : "新名称"}
                 onChange={(e) => setText(e.target.value)} />
-              <button className="btnp" disabled={busy || !text.trim()} onClick={() => run(() =>
+              <button className="u-btn pri" disabled={busy || !text.trim()} onClick={() => run(() =>
                 api.policyPackFile(code, f.id, mode, mode === "remove" ? { reason: text.trim() } : { title: text.trim() }))}>
                 {mode === "remove" ? "提交删除" : "保存"}</button>
-              <button className="btn sm" disabled={busy} onClick={() => setMode("")}>取消</button>
+              <button className="u-btn sm" disabled={busy} onClick={() => setMode("")}>取消</button>
             </span>
           </td>
         </tr>
@@ -69,11 +69,11 @@ function FileRow({ code, f, onDone, setError }) {
         <tr key={c.id}>
           <td colSpan={6}>
             <span className="row">
-              <span className="chip c-a">批注待你定</span>
+              <span className="u-chip c-a">批注待你定</span>
               <span className="w-fill">{c.text}
                 {c.conflict && <span className="sub">（与 {c.conflict.deliverable} 冲突：现写 {c.conflict.current}，客户要 {c.conflict.ask}）</span>}</span>
               {Object.entries(SYNC).map(([k, name]) => (
-                <button key={k} className="btn sm" disabled={busy}
+                <button key={k} className="u-btn sm" disabled={busy}
                   onClick={() => run(() => api.policyPackDecide(code, f.id, c.id, k))}>{name}</button>
               ))}
             </span>
@@ -122,8 +122,8 @@ export default function PolicyPack({ code }) {
     <section className="pnl pad mb12" aria-label="制度包清单">
       <div className="sb"><span className="cap">制度包 · <span className="mono">{v.files.length}</span> 份
         {k.limit != null && <span className="sub">（合同约定 {k.limit} 份）</span>}</span>
-        <Link className="btn sm" to={delivTo(code, "D6")}>去制度包工作台</Link></div>
-      {k.over && <div className="sub mt8" role="status"><span className="chip c-a">超合同份数</span> {k.text}</div>}
+        <Link className="u-btn sm" to={delivTo(code, "D6")}>去制度包工作台</Link></div>
+      {k.over && <div className="sub mt8" role="status"><span className="u-chip c-a">超合同份数</span> {k.text}</div>}
       {!v.built && <div className="sub mt8">清单按当前条件预览，起草后逐份生效。</div>}
       {v.files.length === 0 ? <EmptyState title="还没有制度">从下面的制度库加，或自定文件名加。</EmptyState> : (
         <div className="mt8"><div className="tbl-wrap">
@@ -145,9 +145,9 @@ export default function PolicyPack({ code }) {
           </select>
         )}
         <input aria-label="自定文件名" placeholder="自定文件名加" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <button className="btn sm" disabled={busy || !title.trim()}
+        <button className="u-btn sm" disabled={busy || !title.trim()}
           onClick={() => act(() => api.policyPackAdd(code, { title: title.trim() }), (r) => { setTitle(""); return queued(r); })}>加</button>
-        <label className="btn sm">导入客户批注 Word
+        <label className="u-btn sm">导入客户批注 Word
           <input type="file" accept=".docx" hidden aria-label="导入客户批注 Word" disabled={busy}
             onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) act(() => api.policyPackComments(code, file),
               (r) => `读到批注 ${r.comments} 条，涉及 ${r.files} 份；Agent 回改 ${r.queued} 份，待你定 ${r.conflicts} 条${r.unmatched ? `，未对上 ${r.unmatched} 条` : ""}`); }} />

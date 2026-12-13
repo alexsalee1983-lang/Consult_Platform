@@ -36,7 +36,7 @@ export function ChangeForm({ code, origin, onDone, onCancel }) {
       <div className="sub">来源：{origin}</div>
       <div className="row wrap g6" role="group" aria-label="类型">
         {CHANGE_KINDS.map(([k, n]) => (
-          <button key={k} type="button" className="btn sm" aria-pressed={kind === k} onClick={() => setKind(k)}>{n}</button>))}
+          <button key={k} type="button" className="u-btn sm" aria-pressed={kind === k} onClick={() => setKind(k)}>{n}</button>))}
       </div>
       <textarea aria-label="变更说明" rows={3} value={text} onChange={(e) => setText(e.target.value)}
         placeholder="一句话写清客户要什么（不写口令、IP、人名）" />
@@ -47,8 +47,8 @@ export function ChangeForm({ code, origin, onDone, onCancel }) {
       <label className="row g6"><input type="checkbox" checked={over} onChange={(e) => setOver(e.target.checked)} />超出合同：需客户签变更单</label>
       {error && <div className="sub err" role="alert">{error}</div>}
       <div className="row g6">
-        <button type="submit" className="btnp" disabled={busy || !text.trim()}>提交项目经理审批</button>
-        {onCancel && <button type="button" className="btn sm" onClick={onCancel}>取消</button>}
+        <button type="submit" className="u-btn pri" disabled={busy || !text.trim()}>提交项目经理审批</button>
+        {onCancel && <button type="button" className="u-btn sm" onClick={onCancel}>取消</button>}
       </div>
     </form>
   );

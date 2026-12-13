@@ -2,7 +2,7 @@
 // 选中态一律亮白（--tx），琥珀只表示“要你动手”；本文件随每页 PR 追加该页断言。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -119,4 +119,34 @@ test("u-chip 默认底色零优先级，组合 .c-* 时语义色生效；纸面�
   assert.doesNotMatch(rule(".u-chip"), /background|color:/, ".u-chip 不直接定底色，免得压掉 .c-*");
   assert.match(THEME, /:where\(\.u-chip\)\s*\{[^}]*var\(--s3\)/);
   for (const c of [".paper .u-btn", ".paper .u-chip"]) rule(c);
+});
+
+test("全站（issue 1406 第四批）：源码不再用旧 .btn/.btnp/.chip/.tabs，theme.css 删掉旧类定义", () => {
+  const bad = [];
+  const walk = (d) => {
+    for (const f of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, f.name);
+      if (f.isDirectory()) walk(p);
+      else if (/\.(jsx|js)$/.test(f.name) && !/\.test\./.test(f.name)) {
+        const s = readFileSync(p, "utf8");
+        if (/className=(\{[^}]*|"[^"]*)(?<![\w$.-])(btn|btnp|chip|tabs)(?![\w$.[-])/.test(s) || /["'`](btn|btnp|chip|tabs)( [\w -]*)?["'`]/.test(s)) bad.push(f.name);
+      }
+    }
+  };
+  walk(SRC);
+  assert.deepEqual(bad, [], `仍用旧类：${bad.join("、")}`);
+  assert.doesNotMatch(THEME, /(^|[\s,}])\.(btn|btnp|chip|tabs)(?![\w-])[^{\n]*\{/m, "theme.css 仍定义旧 .btn/.btnp/.chip/.tabs");
+});
+
+const SHELL = ["Portfolio.jsx", "PlanPolicy.jsx", "Password.jsx", "MyTasks.jsx"];
+
+test("外壳（issue 1406 第五批）：项目总览、方案与制度、修改口令、首页内联样式只经自定义属性传数据", () => {
+  for (const f of SHELL) {
+    const s = readFileSync(join(SRC, "pages", f), "utf8");
+    const bad = (s.match(/style=\{[^}]*\}\}?/g) || []).filter((x) => !/^style=\{\{ "--[a-z]+": [^,]+ \}\}$/.test(x));
+    assert.deepEqual(bad, [], `${f} 还有内联样式`);
+  }
+  assert.match(rule("[data-focus]"), /outline:\s*2px solid var\(--amber\)/, "定位高亮走属性选择器");
+  for (const c of [".bar > i.wv", ".dl-kv", ".deid-split > span", ".tx-ok", ".tx-a", ".op5", ".fw-b", ".lbl-blk", ".mt2", ".g2c", ".bg-ok", ".bg-r"]) rule(c);
+  assert.match(rule(".bar > i.wv"), /var\(--w/);
 });

@@ -51,12 +51,11 @@ export default function Portfolio({ embedded = false }) {
           <div className="sub">不签合同就投入人力是商务风险，须由部门负责人确认；授权签署前项目不收客户资料。</div>
           <ul className="lst">
             {early.map((x) => (
-              <li key={x.code} className="sb" data-focus={focus === x.code || undefined}
-                style={focus === x.code ? { outline: "2px solid var(--amber)", outlineOffset: 2 } : undefined}>
+              <li key={x.code} className="sb" data-focus={focus === x.code || undefined}>
                 <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · 第 {x.days} 天
-                  {x.overdue && <span className="chip c-r ml6">已满 {x.escalate_days} 天未签合同</span>}</span>
-                {x.approved ? <span className="chip c-g">已确认</span>
-                  : can(x, "approve") ? <button className="btn sm" onClick={() => approve(x)}>确认先行启动</button>
+                  {x.overdue && <span className="u-chip c-r ml6">已满 {x.escalate_days} 天未签合同</span>}</span>
+                {x.approved ? <span className="u-chip c-g">已确认</span>
+                  : can(x, "approve") ? <button className="u-btn sm" onClick={() => approve(x)}>确认先行启动</button>
                     : <span className="sub" role="note">{blockedReason(x, "approve")}</span>}
               </li>
             ))}
@@ -79,17 +78,17 @@ export default function Portfolio({ embedded = false }) {
                 const r = RETENTION[p.retention_state] || RETENTION.active;
                 const d = p.deletion_status && DELETION_STATUS[p.deletion_status];
                 return (
-                  <tr key={p.code} aria-disabled={!p.is_member || undefined} style={p.is_member ? undefined : { opacity: 0.5 }}>
+                  <tr key={p.code} aria-disabled={!p.is_member || undefined} className={p.is_member ? undefined : "op5"}>
                     <td className="mono">{p.code}{p.industry && <span className="sub"> · {p.industry}</span>}</td>
                     <td>{p.product_name}</td>
-                    <td><span className={`chip ${t.cls}`}>{t.label}</span></td>
+                    <td><span className={`u-chip ${t.cls}`}>{t.label}</span></td>
                     <td>{p.deleted ? "—" : `${p.phase_name || ""} 第 ${p.week}/${p.total_weeks} 周`}</td>
                     <td>{p.managers.join("、") || <span className="sub">未指定</span>}</td>
                     <td className="mono">{p.member_count}</td>
                     <td className="sub">{DSTAT.filter(([k]) => p.deliverables[k]).map(([k, n]) => `${n} ${p.deliverables[k]}`).join(" · ") || "—"}</td>
-                    <td><span className={`chip ${r.cls}`}>{r.label}</span>{p.deletion_due_on && <span className="sub mono"> {p.deletion_due_on}</span>}</td>
-                    <td>{d ? <span className={`chip ${d.cls}`}>{d.label}</span> : <span className="sub">—</span>}</td>
-                    <td>{p.is_member && !p.deleted ? <Link className="btn sm" to={`/project/${encodeURIComponent(p.code)}`}>进入</Link> : <span className="sub">非成员</span>}</td>
+                    <td><span className={`u-chip ${r.cls}`}>{r.label}</span>{p.deletion_due_on && <span className="sub mono"> {p.deletion_due_on}</span>}</td>
+                    <td>{d ? <span className={`u-chip ${d.cls}`}>{d.label}</span> : <span className="sub">—</span>}</td>
+                    <td>{p.is_member && !p.deleted ? <Link className="u-btn sm" to={`/project/${encodeURIComponent(p.code)}`}>进入</Link> : <span className="sub">非成员</span>}</td>
                   </tr>
                 );
               })}
@@ -123,14 +122,13 @@ export function KbTradeoffs({ focus = "" }) {
       {err && <div className="err" role="alert">{err}</div>}
       <ul className="lst">
         {rows.map((x) => (
-          <li key={x.code} className="col g4" data-focus={focus === x.code || undefined}
-            style={focus === x.code ? { outline: "2px solid var(--amber)", outlineOffset: 2 } : undefined}>
+          <li key={x.code} className="col g4" data-focus={focus === x.code || undefined}>
             <div className="sb">
               <span><span className="mono">{x.code}</span> · {x.service} · 项目经理 {x.manager || "未指定"} · {x.blocked} 章不能写 ·
                 {x.expected_by ? ` 预计 ${x.expected_by} 补齐` : " 补齐日期未排"}
-                {x.late && <span className="chip c-r ml6">晚于需要日期</span>}</span>
+                {x.late && <span className="u-chip c-r ml6">晚于需要日期</span>}</span>
               {can(x, "decide") ? (
-                <span>{x.options.map((o) => <button key={o.key} type="button" className="btn sm ml6" onClick={() => decide(x, o)}>{o.label}</button>)}</span>
+                <span>{x.options.map((o) => <button key={o.key} type="button" className="u-btn sm ml6" onClick={() => decide(x, o)}>{o.label}</button>)}</span>
               ) : <span className="sub" role="note">{blockedReason(x, "decide")}</span>}
             </div>
             {x.notes.map((n, i) => <div key={i} className="sub">项目经理 {n.by} 补充：{n.text}</div>)}
@@ -171,14 +169,14 @@ function PortfolioCard({ p }) {
   const body = (
     <>
       <div className="row"><b className="mono">{p.code}</b><span className="sub">{p.product_name}</span><span className="f1" />
-        {reds > 0 && <span className="chip c-r">红灯 {reds}</span>}</div>
+        {reds > 0 && <span className="u-chip c-r">红灯 {reds}</span>}</div>
       <div className="pf-card-b">
         {radar.length ? <Radar items={radar} label={label} /> : <div className="sub">五维计算中</div>}
         <div className="col g4">
           <div className="sub">进度</div>
           <div className="row">
             <span className="bar f1" role="meter" aria-label="进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.progress || 0}>
-              <i style={{ width: `${p.progress || 0}%` }} /></span>
+              <i className="wv bg-c" style={{ "--w": p.progress || 0 }} /></span>
             <b className="mono">{p.progress || 0}%</b>
           </div>
           <div className="sub">下一关口</div><div>{p.next_gate || "—"}</div>
@@ -202,8 +200,8 @@ function KbRow({ p }) {
       <td>{p.product_name}</td>
       <td>{kb.defined
         ? <Link to={kbLineLink(kb)} title="按本项目产品、行业、地域对账，点开到健康总览对应格子">
-          <span className={`chip ${kb.knowledge_blocked ? "c-a" : "c-g"}`}>可写 {ok} / {kb.chapters} 章</span></Link>
-        : <span className="chip c-n">需求未定义</span>}</td>
+          <span className={`u-chip ${kb.knowledge_blocked ? "c-a" : "c-g"}`}>可写 {ok} / {kb.chapters} 章</span></Link>
+        : <span className="u-chip c-n">需求未定义</span>}</td>
       <td className="sub">{[p.tier === "strict" ? "严格档 · 不回流知识" : "", kb.knowledge_blocked ? `${kb.knowledge_blocked} 章不能写` : "",
         kb.client_missing ? `客户资料 ${kb.client_missing} 项未到` : ""].filter(Boolean).join(" · ") || "—"}</td>
     </tr>

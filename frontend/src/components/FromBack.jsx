@@ -43,7 +43,7 @@ export default function FromBack() {
   const name = fromLabel(target);
   return (
     <div className="row sub from-back" role="navigation" aria-label="来源回跳">
-      <span className="chip c-c">来自：{name}｜处理完回到
+      <span className="u-chip c-c">来自：{name}｜处理完回到
         <Link to={target} replace onClick={clearTaskBack}>{name.split(" › ").pop()} ←</Link></span>
       {task && <span>办完这一项会自动回去</span>}
     </div>

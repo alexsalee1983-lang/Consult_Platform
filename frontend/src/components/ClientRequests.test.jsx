@@ -43,7 +43,7 @@ test("成员只看：没有登记、改档、导出、落实控件；超期标�
   stub.clientRequests = async () => data({ manager: false, requests: [ROW({ kind: "opt_out", kind_name: KINDS.opt_out, overdue: true })] });
   const n = await render(<ClientRequests code="BANK-A" />);
   expect(n.querySelectorAll("button").length).toBe(0);
-  expect(n.querySelector(".chip.c-r").textContent).toBe("已超期");
+  expect(n.querySelector(".u-chip.c-r").textContent).toBe("已超期");
 });
 
 test("严格档且服务器上还有原件：提示逐份标仅现场使用，不再出改档按钮", async () => {

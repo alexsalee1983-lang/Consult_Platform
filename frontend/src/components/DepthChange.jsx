@@ -29,7 +29,7 @@ export default function DepthChange({ code, onChange }) {
           <div className="row">
             <input className="inp" aria-label="改档理由" maxLength={200} value={reason} placeholder="改档理由（必填，勿写客户原文）"
               onChange={(e) => setReason(e.target.value)} />
-            <button type="button" className="btn sm" disabled={to === v.depth || !reason.trim()} onClick={submit}>提交改档</button>
+            <button type="button" className="u-btn sm" disabled={to === v.depth || !reason.trim()} onClick={submit}>提交改档</button>
           </div>
         </div>
       ) : <div className="sub" role="note">{blockedReason(v, "change")}</div>}

@@ -28,8 +28,8 @@ function TeamLine({ a }) {
     <div className="sub mt8" aria-label="团队补充">
       团队补充：{a.team.map((t, i) => (
         <span key={t.username}>{i > 0 && " · "}{t.username}{" "}
-          {t.done ? <span className="chip c-g">已补</span>
-            : <span className="chip c-a">待填{a.started && !a.closed ? " · 已进其“我的任务”" : ""}</span>}
+          {t.done ? <span className="u-chip c-g">已补</span>
+            : <span className="u-chip c-a">待填{a.started && !a.closed ? " · 已进其“我的任务”" : ""}</span>}
         </span>
       ))}
     </div>
@@ -61,9 +61,9 @@ function Mine({ code, a, onDone }) {
       </label>
       {error && <div className="err" role="alert">{error}</div>}
       <div className="row">
-        <button className="btnp" disabled={busy || !text.trim() || text.trim() === a.mine} onClick={() => save(text.trim())}>
+        <button className="u-btn pri" disabled={busy || !text.trim() || text.trim() === a.mine} onClick={() => save(text.trim())}>
           {a.mine ? "保存修改" : "提交我的一条"}</button>
-        {a.mine && <button className="btn" disabled={busy} onClick={() => save("")}>撤回</button>}
+        {a.mine && <button className="u-btn" disabled={busy} onClick={() => save("")}>撤回</button>}
       </div>
     </div>
   );
@@ -107,7 +107,7 @@ export function RetroAnswers({ code, onLoaded }) {
           ))}
           {a.can_edit && (
             <div className="row mt8">
-              <button className="btnp" disabled={busy} onClick={save}>保存三问</button>
+              <button className="u-btn pri" disabled={busy} onClick={save}>保存三问</button>
               {saved && <span className="sub tx-ok">已保存；未补的成员已收到“我的任务”</span>}
             </div>
           )}
@@ -157,11 +157,11 @@ export function Opportunities({ code }) {
                 <li key={x.id} className="sb">
                   <span>{x.name}{x.scale ? `（${x.scale}）` : ""}</span>
                   <span className="row">
-                    <span className={`chip ${x.status === "handed" ? "c-g" : "c-a"}`}>{x.status_name}</span>
+                    <span className={`u-chip ${x.status === "handed" ? "c-g" : "c-a"}`}>{x.status_name}</span>
                     {o.can_edit && x.status !== "handed" && (
                       <>
-                        <button className="btn sm" disabled={busy} onClick={() => run(() => api.handOverOpportunity(code, x.id))}>确认转商务</button>
-                        <button className="btn sm" disabled={busy} onClick={() => run(() => api.removeOpportunity(code, x.id))}>删除</button>
+                        <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.handOverOpportunity(code, x.id))}>确认转商务</button>
+                        <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.removeOpportunity(code, x.id))}>删除</button>
                       </>
                     )}
                   </span>
@@ -175,7 +175,7 @@ export function Opportunities({ code }) {
                 onChange={(e) => setName(e.target.value)} />
               <input className="inp" aria-label="规模" placeholder="规模，如 约 60 人日" maxLength={50} value={scale}
                 onChange={(e) => setScale(e.target.value)} />
-              <button className="btn sm" disabled={busy || !name.trim()} onClick={add}>登记机会</button>
+              <button className="u-btn sm" disabled={busy || !name.trim()} onClick={add}>登记机会</button>
             </div>
           )}
           {error && <div className="err" role="alert">{error}</div>}

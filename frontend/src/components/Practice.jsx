@@ -48,14 +48,14 @@ export default function Practice() {
     <section className="pnl" aria-label="练习项目" style={{ marginTop: 14, borderColor: "var(--cyan)" }}>
       <div className="row wrap">
         <b>{st.label}</b>
-        <span className="chip c-n">不计入组合、人日、指标</span>
+        <span className="u-chip c-n">不计入组合、人日、指标</span>
         <span className="f1" />
         {st.code
           ? <>
-              <button className="btn" disabled={busy} onClick={reset}>重置</button>
-              <Link className="btnp" to={base}>进入练习</Link>
+              <button className="u-btn" disabled={busy} onClick={reset}>重置</button>
+              <Link className="u-btn pri" to={base}>进入练习</Link>
             </>
-          : <button className="btnp" disabled={busy} onClick={reset}>开始练习</button>}
+          : <button className="u-btn pri" disabled={busy} onClick={reset}>开始练习</button>}
       </div>
       <div className="sub" style={{ marginTop: 8, lineHeight: 1.9 }}>
         给新人和新功能试用：预置一套跑到“{st.preset}”的完整虚拟数据，带 8 步引导；做错可随时重置；只用虚拟客户，不接触真实数据。
