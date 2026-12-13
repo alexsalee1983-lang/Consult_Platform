@@ -16,7 +16,8 @@ from .test_n1_probe import LARGE, SMALL, _add_projects
 SLACK = 3   # 允许的常数差（与项目数无关的分支，如首次出现某类卡）
 
 
-@pytest.mark.parametrize("path", ["/api/projects", "/api/my-tasks", "/api/portfolio"])
+@pytest.mark.parametrize("path", ["/api/projects", "/api/my-tasks", "/api/portfolio",
+                                  "/api/projects/health", "/api/my-tasks/meetings"])
 def test_statement_count_bounded(count_sql, path):
     lead, expert = create_user({PROJECT_LEAD}), create_user({KNOWLEDGE_EXPERT})
     client = logged_in_client(app, lead)
