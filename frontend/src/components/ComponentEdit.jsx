@@ -13,12 +13,12 @@ const KIND_NAME = { title: "标题", point: "要点", chart: "图表", footnote:
 
 export function ComponentSwitch({ value, onChange }) {
   return (
-    <div role="tablist" aria-label="组件切换" style={{ display: "flex", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
+    <div role="tablist" aria-label="组件切换" className="ce-tabs">
       {COMPONENTS.map(([k, name]) => (
         <button key={k} type="button" role="tab" aria-selected={value === k} className={`u-btn sm${value === k ? " on" : ""}`}
           onClick={() => onChange(k)}>{name}</button>
       ))}
-      <span className="sub" style={{ alignSelf: "center" }}>三个组件同一份数据；先点组件，再在组件里选要改的位置</span>
+      <span className="sub as-c">三个组件同一份数据；先点组件，再在组件里选要改的位置</span>
     </div>
   );
 }
@@ -31,7 +31,6 @@ function useLoad(fn) {
   return [data, load, err, setErr];
 }
 
-const row = { display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap", alignItems: "center" };
 
 export function SlideEditor({ code, dcode, editable, onChanged }) {
   const fetchPages = useCallback(() => api.slidePages(code, dcode), [code, dcode]);
@@ -55,11 +54,11 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
   return (
     <section className="pnl pad" aria-label="PPT 汇报">
       <div className="sub">改 PPT：① 左边点哪一页 → ② 点页上要改的元素（标题、要点、图表），或用整页动作 → ③ 按选中对象改。</div>
-      <div style={{ display: "grid", gridTemplateColumns: "200px 1fr", gap: 12, marginTop: 8 }}>
+      <div className="ce-ppt">
         <ul className="lst" aria-label="页缩略图">
           {data.pages.map((p) => (
             <li key={p.no}>
-              <button type="button" className={`u-btn sm${p.no === page.no ? " on" : ""}`} style={{ textAlign: "left", width: "100%" }}
+              <button type="button" className={`u-btn sm tl${p.no === page.no ? " on" : ""}`}
                 onClick={() => { setNo(p.no); setEl(null); setMsg(""); setErr(""); }}>
                 {p.no}. {p.title} {p.status && <span className={`u-chip ${STATUS_CLS[p.status] || ""}`}>{p.status}</span>}
               </button>
@@ -69,15 +68,14 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
         <div className="mw0">
           <div aria-label="当前页" className="paper slide">
             {page.elements.map((e) => (
-              <button key={`${e.kind}-${e.index}`} type="button" className={`u-btn sm${el && el.kind === e.kind && el.index === e.index ? " on" : ""}`}
-                style={{ display: "block", textAlign: "left", width: "100%", marginBottom: 4 }}
+              <button key={`${e.kind}-${e.index}`} type="button" className={`u-btn sm tl d-b mb4${el && el.kind === e.kind && el.index === e.index ? " on" : ""}`}
                 onClick={() => { setEl(e); setText(e.text); setMsg(""); setErr(""); }}>
                 <span className="u-chip">{KIND_NAME[e.kind]}</span> {e.text}
               </button>
             ))}
           </div>
           {editable && textEl && (
-            <div style={row}>
+            <div className="ce-row">
               <input aria-label="改后的文字" value={text} onChange={(e) => setText(e.target.value)} className="w-fill" />
               <button type="button" className="u-btn sm" onClick={() => act({ action: "edit", element: el.kind, index: el.index, text })}>改这一处</button>
             </div>
@@ -85,7 +83,7 @@ export function SlideEditor({ code, dcode, editable, onChanged }) {
           {el && el.kind === "chart" && <div className="sub mt8">{el.hint}；切到“Excel 发现表”改对应的发现。</div>}
           {el && (el.kind === "footnote" || el.kind === "notes") && <div className="sub mt8">脚注和讲稿随正文生成，在 Word 报告里改或补来源。</div>}
           {editable && (
-            <div style={row} aria-label="整页动作">
+            <div className="ce-row" aria-label="整页动作">
               <button type="button" className="u-btn sm" onClick={() => act({ action: "move", dir: -1 })}>上移</button>
               <button type="button" className="u-btn sm" onClick={() => act({ action: "move", dir: 1 })}>下移</button>
               <button type="button" className="u-btn sm" onClick={() => act({ action: "split" })}>拆页</button>
@@ -133,8 +131,7 @@ export function FindingTable({ code, editable, onChanged }) {
         <thead><tr><th>编号</th><th>能力域</th><th>发现</th><th>优先级</th><th>在哪</th></tr></thead>
         <tbody>
           {data.rows.map((r) => (
-            <tr key={r.fid} aria-selected={r.fid === fid} onClick={() => pick(r)} tabIndex={0} onKeyDown={onEnter(() => pick(r))}
-              style={{ cursor: "pointer", background: r.fid === fid ? "var(--cyan-d)" : undefined }}>
+            <tr key={r.fid} aria-selected={r.fid === fid} onClick={() => pick(r)} tabIndex={0} onKeyDown={onEnter(() => pick(r))} className="rowsel cy">
               <td className="mono">{r.fid}</td><td>{r.domain}</td><td>{r.current || r.item}</td><td>{r.priority}</td>
               <td className="sub">{r.places.map((p) => `${delivName(p.deliverable)} 第 ${p.seq} 章 · PPT 第 ${p.pages.join("、")} 页`).join("；") || "—"}</td>
             </tr>
@@ -146,7 +143,7 @@ export function FindingTable({ code, editable, onChanged }) {
       {sel && !sel.editable && <div className="sub mt8">{sel.fid} 已签署，不能再改；整改进展用状态推进。</div>}
       {sel && sel.editable && editable && (
         <div aria-label="行上改法">
-          <div style={row}>
+          <div className="ce-row">
             <select aria-label="优先级" value={pr} onChange={(e) => setPr(e.target.value)}>
               {data.priorities.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
@@ -154,11 +151,11 @@ export function FindingTable({ code, editable, onChanged }) {
             <button type="button" className="u-btn sm" disabled={!pr || reason.trim().length < 4}
               onClick={() => act({ action: "priority", priority: pr, reason })}>改优先级</button>
           </div>
-          <div style={row}>
+          <div className="ce-row">
             <input aria-label="现状" value={cur} onChange={(e) => setCur(e.target.value)} className="w-fill" />
             <button type="button" className="u-btn sm" onClick={() => act({ action: "edit", fields: { current: cur } })}>保存现状</button>
           </div>
-          <div style={row}>
+          <div className="ce-row">
             <select aria-label="合并到" value={into} onChange={(e) => setInto(e.target.value)}>
               <option value="">合并到…</option>
               {data.rows.filter((r) => r.fid !== fid && r.editable).map((r) => <option key={r.fid} value={r.fid}>{r.fid}</option>)}

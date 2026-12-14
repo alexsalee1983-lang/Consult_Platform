@@ -38,6 +38,10 @@ COPY knowledge ./knowledge
 # 使用者指导书（六期 A86 顾问对话“平台帮助”检索用；运维、部署手册不打进镜像）
 COPY docs/*指导书*.md ./help/
 COPY docs/作业指导书/作业指导书.md ./help/
+# 六期 G12（BS28）版本自证：构建时传 --build-arg GIT_SHA=$(git rev-parse --short HEAD)（compose 读 .env 或环境变量 GIT_SHA），
+# 写入 /srv/VERSION（提交号、构建时间），GET /api/version 返回；放在最后，只有这一层随提交号重建
+ARG GIT_SHA=unknown
+RUN printf '%s\n%s\n' "${GIT_SHA}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /srv/VERSION
 # 代码和 md 归 root 所有，应用用户只读
 RUN useradd -r -u 10001 app
 USER app
