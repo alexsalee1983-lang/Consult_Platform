@@ -89,24 +89,43 @@ def _split(db: Session, now: datetime | None = None, body: bool = False) -> tupl
     return live, old
 
 
-def _entry(r: KbReview) -> dict[str, Any]:
-    item = r.version.item
-    return {"version_id": r.version_id, "doc_id": item.doc_id, "product": item.product,
-            "title": r.version.title, "candidates": _cands(r), "since": r.created_at}
+def _entries(db: Session, now: datetime | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """只读路径的 (池条目, 降级条目)：与 _split 同口径，只取列不建 ORM（#1403：全量套件遗留几十条时 summary 逐条建实例）。"""
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=POOL_DAYS)
+    rows = db.execute(select(KbReview.version_id, KbReview.created_at, KbReview.findings, KbItem.doc_id, KbItem.product,
+                             KbItem.control_ids, KbVersion.title)
+                      .join(KbVersion, KbVersion.id == KbReview.version_id)
+                      .join(KbItem, (KbItem.id == KbVersion.item_id) & (KbItem.current_version_id == KbVersion.id))
+                      .where(KbReview.reviewer == control_link.REVIEWER, KbReview.review_role == control_link.ROLE,
+                             KbReview.decision == "flag", KbItem.retired.is_(False))
+                      .order_by(KbReview.id))
+    live: list[dict[str, Any]] = []
+    old: list[dict[str, Any]] = []
+    n = 0
+    for r in rows:
+        if r.control_ids:
+            continue
+        e = {"version_id": r.version_id, "doc_id": r.doc_id, "product": r.product, "title": r.title,
+             "candidates": _cands(r), "since": r.created_at}   # type: ignore[arg-type]
+        (old if _aware(r.created_at) <= cutoff else live).append(e)
+        n += 1
+        if n >= POOL_LIMIT:
+            break
+    return live, old
 
 
 def pool(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
     """待挂载池（入池 60 天内）：(条目, 版本, 候选控制项)；只编号与候选，不含正文。"""
-    return [_entry(r) for r in _split(db, now)[0]]
+    return _entries(db, now)[0]
 
 
 def expired(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
     """B83：满 60 天仍没挂上、已降为普通参考的条目（检索可见，不计健康度）。"""
-    return [_entry(r) for r in _split(db, now)[1]]
+    return _entries(db, now)[1]
 
 
 def expired_versions(db: Session, now: datetime | None = None) -> set[int]:
-    return {r.version_id for r in _split(db, now)[1]}
+    return {e["version_id"] for e in _entries(db, now)[1]}
 
 
 def expire(db: Session, now: datetime | None = None, actor: str = "system") -> int:
@@ -173,8 +192,7 @@ def tasks(db: Session) -> list[dict[str, Any]]:
 
 
 def summary(db: Session) -> dict[str, Any]:
-    live, old = _split(db)
-    rows = [_entry(r) for r in live]
+    rows, old = _entries(db)
     return {"count": len(rows), "by_product": dict(sorted(Counter(e["product"] for e in rows).items())),
             "oldest": min((e["since"] for e in rows), default=None), "reference": len(old)}
 

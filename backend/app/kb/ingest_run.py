@@ -27,6 +27,7 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -262,22 +263,26 @@ def exceptions(db: Session, limit: int = 500) -> list[dict]:
     from . import agent_sample
 
     out: list[dict] = []
-    rows = db.scalars(select(KbVersion).join(KbItem, KbItem.id == KbVersion.item_id)
+    cols = (KbVersion.id, KbVersion.version, KbVersion.batch_key, KbVersion.candidate_result, KbItem.doc_id)
+    verified = (select(KbReview.id).where(KbReview.version_id == KbVersion.id, KbReview.reviewer == autopublish.PLATFORM)
+                .exists())   # #1403：只取列，平台核验记录用 EXISTS，不逐条懒加载审核记录与条目
+    rows = db.execute(select(*cols, verified.label("verified")).join(KbItem, KbItem.id == KbVersion.item_id)
                       .where(KbItem.retired.is_(False), KbItem.import_key.like("src-%"),
                              KbVersion.status == "in_review").order_by(KbVersion.id.desc()).limit(limit))
     for v in rows:
         if v.candidate_result in (ROLLED_BACK, WITHDRAWN, "returned"):
             kind = ROLLED_BACK if v.candidate_result == ROLLED_BACK else WITHDRAWN
-        elif not any(r.reviewer == autopublish.PLATFORM for r in v.reviews):
+        elif not v.verified:
             kind = "verify_failed"
         else:
             continue
         out.append(_row(kind, v))
-    unsure = db.scalars(select(KbVersion).join(KbReview, KbReview.version_id == KbVersion.id)
-                        .where(KbVersion.status == "published", KbVersion.sample_state == "pending",
-                               KbReview.review_role == agent_sample.ROLE, KbReview.decision == "flag")
+    flagged = (select(KbReview.id).where(KbReview.version_id == KbVersion.id, KbReview.review_role == agent_sample.ROLE,
+                                         KbReview.decision == "flag").exists())
+    unsure = db.execute(select(*cols).join(KbItem, KbItem.id == KbVersion.item_id)
+                        .where(KbVersion.status == "published", KbVersion.sample_state == "pending", flagged)
                         .order_by(KbVersion.id.desc()).limit(limit))
-    out += [_row("unsure", v) for v in dict.fromkeys(unsure)]
+    out += [_row("unsure", v) for v in unsure]
     since = utcnow() - timedelta(days=REJECTED_DAYS)
     for a in db.scalars(select(AuditLog).where(AuditLog.action == ACTION, AuditLog.result == "blocked",
                                                AuditLog.at >= since).order_by(AuditLog.id.desc()).limit(50)):
@@ -286,8 +291,9 @@ def exceptions(db: Session, limit: int = 500) -> list[dict]:
     return out
 
 
-def _row(kind: str, v: KbVersion) -> dict:
-    return {"kind": kind, "label": EXCEPTION_KINDS[kind], "doc_id": v.item.doc_id, "version": v.version,
+def _row(kind: str, v: Any) -> dict:
+    """v：只读行（版本编号、版本号、批次、条目编号）。"""
+    return {"kind": kind, "label": EXCEPTION_KINDS[kind], "doc_id": v.doc_id, "version": v.version,
             "version_id": v.id, "batch": v.batch_key or ""}
 
 

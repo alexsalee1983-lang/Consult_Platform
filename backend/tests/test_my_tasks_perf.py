@@ -12,11 +12,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import pytest
-from sqlalchemy import delete, event, select
+from sqlalchemy import delete, event, select, update
 
 from app.core import audit
 from app.core.db import SessionLocal, utcnow
 from app.kb import control_link
+from app.kb.ingest_run import WITHDRAWN
 from app.models import (AuditLog, Deliverable, KbExpertProfile, KbItem, KbReview, KbReviewAssignment, KbVersion,
                         Project, User)
 from app.models.deliverable import DeliverableSection, SectionVersion
@@ -121,9 +122,13 @@ def big() -> Iterator[User]:
         db.commit()
 
 
-def _top_sql(stmts: list[str], n: int = 6) -> list[tuple[str, int]]:
+_CALLERS: dict[str, str] = {}   # 语句 → 最后一次发出它的平台代码调用点
+
+
+def _top_sql(stmts: list[str], n: int = 6) -> list[tuple[str, int, str]]:
     """超预算时在失败信息里列出重复最多的语句，CI 上直接看出是哪条 N+1（前面用例留下的数据本机不易复现）。"""
-    return Counter(" ".join(s.split())[:140] for s in stmts).most_common(n)
+    top = Counter(stmts).most_common(n)
+    return [(" ".join(s.split())[:100], k, _CALLERS.get(s, "")) for s, k in top]   # type: ignore[misc]
 
 
 def _app_caller() -> str:
@@ -138,6 +143,7 @@ def _count_sql(db) -> Iterator[list[str]]:
 
     def hook(conn, cursor, statement, *args) -> None:
         stmts.append(statement)
+        _CALLERS[statement] = _app_caller()
 
     binds = {db.get_bind(), db.get_bind(KbVersion)}
     for b in binds:
@@ -339,3 +345,60 @@ def test_brief_drops_card_detail(big):
     assert any(t["card"] or t["fields"] or t["items"] for t in full["tasks"])
     assert all(not (t["card"] or t["fields"] or t["items"]) for t in brief["tasks"])
     assert len(r.content) < len(json.dumps(full, ensure_ascii=False).encode())
+
+
+def test_summary_no_orm_rows_for_link_pool_and_ingest_exceptions(big):
+    """#1403 CI 全量：前面用例留下的待挂载池条目（当前版本带低置信挂载判断）与入库例外（src- 待审版本）
+    使 summary 逐条建 ORM、懒加载条目与审核记录（SQL 202、ORM 291）。改为只取列后条数不随这两类条目增长。"""
+    tag = secrets.token_hex(3).upper()
+
+    def measure() -> tuple[int, list[str]]:
+        loaded: list[str] = []
+
+        def hook(target, context) -> None:
+            loaded.append(f"{type(target).__name__}@{_app_caller()}")
+
+        with SessionLocal() as db:
+            user = db.merge(big)
+            for m in (KbVersion, KbItem, KbReview):
+                event.listen(m, "load", hook)
+            try:
+                with _count_sql(db) as stmts:
+                    mt.summary(db, user)
+            finally:
+                for m in (KbVersion, KbItem, KbReview):
+                    event.remove(m, "load", hook)
+        return len(stmts), loaded
+
+    before, _ = measure()
+    ids: list[int] = []
+    with SessionLocal() as db:
+        for i in range(30):
+            item = KbItem(doc_id=f"L2-OPS-SOC-TPL-LP{tag}{i:03d}", layer="L2", domain="OPS", product="SOC", doc_type="TPL",
+                          stage="S3", classification="internal", owner="seed", industries=["通用"],
+                          import_key=f"src-{tag}-{i}" if i % 2 else None)
+            db.add(item)
+            db.flush()
+            ids.append(item.id)
+            v = KbVersion(item_id=item.id, version=1, title=f"遗留{tag}{i}", body="正文",
+                          status="in_review" if i % 2 else "published", source_type="public", created_by="seed",
+                          submitted_by="seed", submitted_at=utcnow(), candidate_result=WITHDRAWN if i % 4 == 1 else "")
+            db.add(v)
+            db.flush()
+            if not i % 2:                            # 待挂载池：当前版本 + 低置信挂载判断
+                item.current_version_id = v.id
+                db.add(KbReview(version_id=v.id, reviewer=control_link.REVIEWER, review_role=control_link.ROLE,
+                                decision="flag", comment="", findings={"candidates": [{"id": "X-1", "confidence": "低"}]}))
+        db.commit()
+    try:
+        after, loaded = measure()
+        assert not loaded, f"建了 {len(loaded)} 个 ORM 实例：{Counter(loaded).most_common(5)}"
+        assert after <= before + 2, f"SQL {before}→{after}"
+    finally:
+        with SessionLocal() as db:
+            vids = list(db.scalars(select(KbVersion.id).where(KbVersion.item_id.in_(ids))))
+            db.execute(update(KbItem).where(KbItem.id.in_(ids)).values(current_version_id=None))
+            db.execute(delete(KbReview).where(KbReview.version_id.in_(vids)))
+            db.execute(delete(KbVersion).where(KbVersion.id.in_(vids)))
+            db.execute(delete(KbItem).where(KbItem.id.in_(ids)))
+            db.commit()
