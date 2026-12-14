@@ -154,6 +154,7 @@ def test_times_shown_in_beijing_time():
     assert f"{mt.beijing(datetime(2026, 12, 7, 1, 0, tzinfo=timezone.utc)):%H:%M}" == "09:00"
 
 
+# 结构守卫（A196 #1440 核对）：按源码文本断言是有意的（跨文件/跨语言契约），行为测试替代不了。
 def test_every_task_link_is_a_frontend_route_with_contract_params():
     """契约：任务卡 link 的路径都在 App.jsx 路由内，查询参数只用落点页会读的那几个（不留死参数）。"""
     import re
@@ -191,6 +192,7 @@ def test_every_task_link_is_a_frontend_route_with_contract_params():
             assert kv.split("=")[0] in allowed, raw
 
 
+# 结构守卫（A196 #1440 核对）：按源码文本断言是有意的（跨文件/跨语言契约），行为测试替代不了。
 def test_selfeval_task_lands_on_prep_survey_tab():
     """issue 924：四期输入页已删，自评包催办落到 现场访谈 › 准备 › 问卷对齐（自评包在这一页签）。"""
     import inspect
@@ -199,6 +201,7 @@ def test_selfeval_task_lands_on_prep_survey_tab():
     assert "#stage-prep" not in src
 
 
+# 结构守卫（A196 #1440 核对）：按源码文本断言是有意的（跨文件/跨语言契约），行为测试替代不了。
 def test_no_task_card_links_to_retired_kb_pages():
     """#1234 K2：旧审批页 /kb/review、/kb/bench、/kb/signoff 已下线（只剩跳转），任务卡不再链过去（含条件表达式的另一支）。"""
     import re

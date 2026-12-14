@@ -17,19 +17,16 @@ from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.kb import embed_compare, importer
 from app.kb import review as rv
-from app.models import AuditLog, KbItem, User
+from app.models import AuditLog, KbItem
 from app.services import gateway
 
-from .conftest import create_user
+from .conftest import user_row
 
 SAMPLES = Path(__file__).resolve().parents[2] / "knowledge" / "samples"
 WORDS = ["日志", "留存", "应急", "预案", "等级保护", "个人信息", "密码", "数据"]
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 def _publish(tmp_path) -> str:

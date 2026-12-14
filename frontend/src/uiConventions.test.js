@@ -1,4 +1,5 @@
 // 六期 A159：界面约定的 lint 式检查（node --test）。
+// 结构守卫（A196 #1440 核对）：全仓界面约定 lint 式扫描；按源码文本断言是有意的，行为测试替代不了。
 // 1) 不用浏览器原生 window.confirm / prompt，改用 kit 的 askConfirm（ConfirmDialog）。
 // 2) EmptyState 必须写出下一步：要么有正文（children），要么带 action。
 // 3) 加载态统一用 <Loading/>，不再自写“加载中…”。

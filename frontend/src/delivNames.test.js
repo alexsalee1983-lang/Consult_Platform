@@ -1,4 +1,5 @@
 // 六期 #920：界面文案不出现 D1～D8（对应 #910 第 13 项）。扫 src 下非测试源码，去注释后找紧挨中文的 D1～D8。
+// 结构守卫（A196 #1440 核对）：全仓文案扫描（D1～D8）；按源码文本断言是有意的，行为测试替代不了。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";

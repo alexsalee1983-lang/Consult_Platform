@@ -1,4 +1,5 @@
 // 六期 去老代码①（#912，对应 #910 第 4 项）：无人调用的前端封装、死组件和“审批队列 / 两人审核”旧文案不得回来。
+// 结构守卫（A196 #1440 核对）：已删代码与旧文案不得回来（文件存在性、源码扫描）；按源码文本断言是有意的，行为测试替代不了。
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
@@ -47,8 +48,6 @@ test("去老代码⑥第二批（issue 924）：四期需求页已删，启动�
   expect(pages.RequirementsPage).toBeUndefined();
   expect(pages.reqStages).toBeUndefined();
   for (const k of ["contractCheck", "clarifyDocx", "importMinutes", "minutes"]) expect(api[k], k).toBeUndefined();
-  const app = readFileSync(here("./App.jsx"), "utf8");
-  expect(app).toMatch(/"n1-meet": Meeting,/);
   expect(readFileSync(here("./pages/Delivery.jsx"), "utf8")).toContain("<ScopeAsks");
   for (const f of ["./components/FieldMatrix.jsx", "./components/KeyPersons.jsx", "./pages/Delivery.jsx", "./cockpit/view.js"]) {
     expect(readFileSync(here(f), "utf8"), f).not.toMatch(/\/requirements`|n1-meet#stage-/);
@@ -61,9 +60,7 @@ test("去老代码⑥第四批（issue 924）：四期输入页、分析页已�
   const view = await import("./cockpit/view.js");
   expect(view.inputCounts).toBeUndefined();
   expect(readFileSync(here("./cockpit/view.js"), "utf8")).not.toContain("#stage-prep");   // 自评包催办落到 准备 › 问卷对齐
-  const app = readFileSync(here("./App.jsx"), "utf8");
-  expect(app).toMatch(/"n2-prep": Prep,/);
-  expect(app).toMatch(/"n3-facts": Facts,/);
+  // 工序路由落哪一页见 stepRoutes.test.jsx（渲染断言）
   const css = readFileSync(here("./theme.css"), "utf8");
   for (const sel of [".in-flow", ".in-stage"]) expect(css, sel).not.toContain(sel);
 });

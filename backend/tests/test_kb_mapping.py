@@ -11,9 +11,9 @@ from app.core.db import SessionLocal
 from app.kb import files, mapping, meta
 from app.kb import review as rv
 from app.kb.items import ItemMeta, VersionContent
-from app.models import AuditLog, KbItem, KbMapping, KbVersion, User
+from app.models import AuditLog, KbItem, KbMapping, KbVersion
 
-from .conftest import create_user
+from .conftest import user_row
 
 SRC, DST = "ISO/IEC 27001:2022", "GB/T 22239-2019"
 NOTE = "映射测试说明：方针与制度"
@@ -31,10 +31,7 @@ BODY = f"""## 映射：{SRC} → {DST}
 """
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 @pytest.fixture(scope="module")

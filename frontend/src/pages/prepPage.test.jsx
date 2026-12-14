@@ -3,8 +3,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 vi.stubGlobal("localStorage", globalThis.jsdom.window.localStorage);
 const stub = {};   // 未填的接口一直挂起
@@ -216,10 +214,4 @@ test("导出离线包：下载访谈计划与提纲（含各场现场要看）�
   await click([...c.querySelectorAll("button")].find((b) => b.textContent === "导出离线包"));
   expect(stub.interviewExport).toHaveBeenCalledWith("BANK-A");
   expect(c.textContent).toContain("已导出 BANK-A-访谈计划与提纲.docx");
-});
-
-test("App 的 n2-prep 挂访谈准备页，不再挂四期输入页", () => {
-  const app = readFileSync(join(process.cwd(), "src", "App.jsx"), "utf8");
-  expect(app).toMatch(/"n2-prep": Prep\b/);
-  expect(app).not.toMatch(/"n2-prep": Input\b/);
 });
