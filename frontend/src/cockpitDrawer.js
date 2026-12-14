@@ -11,6 +11,8 @@ const clean = (s) => (s || "").replace(/[^\p{L}\p{N}_ /·～-]/gu, "").replace(/
 
 // 项目左栏“对话”入口打开本页右侧顾问对话抽屉（X15）
 export const ADVISOR_OPEN = "advisor:open";
+// #1432：页面上“问顾问”——打开本页右侧顾问对话抽屉，把问题文字填进输入框（不自动发送）
+export const askAdvisor = (text) => window.dispatchEvent(new CustomEvent(ADVISOR_OPEN, { detail: { ask: text } }));
 
 export function pageContext(pathname, title = "") {
   const [, , , seg = "", sub = ""] = pathname.split("/");

@@ -688,6 +688,8 @@ export const api = {
   kbPanoramaDomain: (key, qs = "") => request(`/api/kb/panorama/domains/${encodeURIComponent(key)}?${qs}`),
   kbPanoramaControl: (cid) => request(`/api/kb/panorama/controls/${encodeURIComponent(cid)}`),
   kbPanoramaFind: (q) => request(`/api/kb/panorama/find?${new URLSearchParams({ q })}`),
+  globalSearch: (q) => request(`/api/search?${new URLSearchParams({ q })}`),   // #1432 交付件、证据、知识条目（只含本人项目）
+  kbItem: (docId) => request(`/api/kb/items/${encodeURIComponent(docId)}`),   // #1432 全景条目详情
   kbBatches: () => request("/api/kb/batches"),
   kbBatchSources: () => request("/api/kb/batches/sources"),
   kbBatchStart: (body) => request("/api/kb/batches", { method: "POST", body: JSON.stringify(body) }),

@@ -6,8 +6,9 @@ import { api } from "./api.js";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
+// #1432：kbItem 由知识全景条目详情重新调用，移出本清单
 test("api.js 不再保留没人调用的封装（后端接口保留给 CLI、Agent）", () => {
-  for (const k of ["runs", "chain", "startRun", "cards", "projectLandings", "handoff", "kbItems", "kbItem", "kbBasis", "reviews",
+  for (const k of ["runs", "chain", "startRun", "cards", "projectLandings", "handoff", "kbItems", "kbBasis", "reviews",
     "kbStats", "kbUsage", "kbDue"]) {
     expect(api[k], k).toBeUndefined();
   }

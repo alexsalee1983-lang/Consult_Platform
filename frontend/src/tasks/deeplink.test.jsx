@@ -16,7 +16,7 @@ vi.mock("../auth.jsx", async (orig) => ({
   useAuth: () => ({ status: "ok", user: me }),
 }));
 const { default: MyTasks } = await import("../pages/MyTasks.jsx");
-const { default: TaskBack } = await import("../components/TaskBack.jsx");
+const { default: TaskBack } = await import("../components/FromBack.jsx");   // 六期 A186：TaskBack 并入 FromBack
 const { notifyTodos } = await import("../cockpit/view.js");
 const { startTask } = await import("./view.js");
 
@@ -75,7 +75,7 @@ test("去处理出去后页顶可回我的任务；办完这张卡不在了就�
   let open = true;
   stub.myTasks = () => Promise.resolve(MINE(open ? [card] : []));
   const c = await render("/project/BANK-A?focus=card:5");
-  expect(c.querySelector('[aria-label="回到我的任务"]')).not.toBeNull();
+  expect(c.querySelector('[aria-label="来源回跳"]')).not.toBeNull();
   await act(async () => { notifyTodos(); });
   await tick();
   expect(c.querySelector('[data-testid="where"]').textContent).toBe("/project/BANK-A?focus=card:5");   // 还没办完，不走
@@ -84,7 +84,7 @@ test("去处理出去后页顶可回我的任务；办完这张卡不在了就�
   await tick();
   expect(c.querySelector('[data-testid="where"]').textContent).toBe("/my-tasks?done=1");
   expect(c.textContent).toContain("刚办完的那一项已收卡");
-  expect(c.querySelector('[aria-label="回到我的任务"]')).toBeNull();
+  expect(c.querySelector('[aria-label="来源回跳"]')).toBeNull();
 });
 
 test("卡上不显示排序值和“AI 已自动办完”，排序值收进 title", async () => {

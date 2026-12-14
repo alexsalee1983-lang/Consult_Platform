@@ -111,6 +111,20 @@ describe("各角色可见页 / 无权限页", () => {
     });
 });
 
+// 六期 A186（issue 1428）：54-v4 P08 顶部全局图标条（自检“P08 pm 顶部图标条”“P08 ld 顶部图标条含系统菜单”）
+describe("P08 顶部全局图标条", () => {
+  const groups = (c) => [...c.querySelectorAll('nav[aria-label="全局图标条"] .tb-g')].map((g) => g.dataset.tb);
+  test("gw（项目经理）≥2 组且无系统", async () => {
+    const c = await open("gw", "/my-tasks");
+    expect(groups(c).length).toBeGreaterThanOrEqual(2);
+    expect(groups(c)).not.toContain("系统");
+  });
+  test("ld 含系统菜单", async () => {
+    const c = await open("ld", "/my-tasks");
+    expect(c.querySelectorAll('nav[aria-label="全局图标条"] [data-tb="系统"] [role="menuitem"]').length).toBeGreaterThan(0);
+  });
+});
+
 // 六期 A140：项目总览、删除记录并入“我的项目”页签；旧地址转到页签，非负责人只有项目列表
 describe("项目总览与删除记录（我的项目页签）", () => {
   test.each([["/portfolio", "/projects?tab=overview"], ["/deletions", "/projects?tab=deletions"]])("负责人 %s → %s", async (from, to) => {

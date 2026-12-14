@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, RequirePage, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
@@ -9,6 +9,7 @@ import { BatchView, LowView, OverdueView, SettingView, SourceView, StuckView } f
 import ExpertBench from "./ExpertBench.jsx";
 import KbReview from "./KbReview.jsx";
 import KbSignoff from "./KbSignoff.jsx";
+import { useDoneBack } from "../components/FromBack.jsx";
 
 // 六期 A156（总成 2.3“从任务卡进来就是这张卡的处理页”；走查 EX1、EX2、EX3、LD1）：知识侧单卡处理页。
 // 我的任务里的新增槽位提议、槽位删减 / 降级、规则校准、黄金样例认可、本体变更、试写校准规则变更待审卡直达这里，
@@ -165,7 +166,6 @@ export default function KbCard() {
   const { kind } = useParams();
   const [params] = useSearchParams();
   const { user } = useAuth();
-  const navigate = useNavigate();
   const spec = CARD_KINDS[kind];
   const ref = params.get("ref") || "";
   const product = params.get("product") || "";
@@ -176,7 +176,8 @@ export default function KbCard() {
     if (spec?.load) spec.load(ref, product).then(setItems).catch(setError);
   }, [spec, ref, product]);
   useEffect(load, [load]);
-  const back = () => navigate("/my-tasks", { state: { notice: DONE_NOTICE } });
+  const done = useDoneBack();   // 六期 A186：办完 replace 回来源（默认我的任务），后退不回已办页
+  const back = () => done({ notice: DONE_NOTICE });
   const finished = (card) => {
     const rest = items.filter((x) => x.ref_id !== card.ref_id);
     if (rest.length) setItems(rest);          // 一张卡含多条提议时逐条办，全部办完才回
@@ -208,7 +209,7 @@ export default function KbCard() {
   return (
     <div className="col g12">
       {header}
-      {spec.drawer ? <Drawer title={spec.title} onClose={() => navigate("/my-tasks")}>{list}</Drawer> : list}
+      {spec.drawer ? <Drawer title={spec.title} onClose={() => done()}>{list}</Drawer> : list}
     </div>
   );
 }

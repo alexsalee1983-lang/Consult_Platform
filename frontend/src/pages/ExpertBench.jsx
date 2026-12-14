@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { PageHeader } from "../components/kit.jsx";
 import { applyPreview, buildAnswer, CHOICE_LABELS, previewTexts, problems } from "../bench/answers.js";
 import { ComparePanel, GroupView, ProfilePanel, ReviseBox } from "../bench/ExpertUx.jsx";
 import KbFlags from "../components/KbFlags.jsx";
+import { useDoneBack } from "../components/FromBack.jsx";
 
 // 专家工作台（四期 B23①②）：审核问答化 + 按类型填空卡 + 大白话 + 冲突处理卡 + 去标识预览。只给知识专家；回答换成审核决定，规则以后端为准。
 // 六期 A156（走查 EX5）：只经“我的任务”进入——?v= 是这一张卡的认可页，办完回我的任务；?view=groups 是我的任务里的“按组成批认可”批量操作；
@@ -177,7 +178,7 @@ export default function ExpertBench() {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [params] = useSearchParams();
-  const navigate = useNavigate();
+  const done = useDoneBack();   // 六期 A186：办完 replace 回来源，后退不回已办页
   const focus = Number(params.get("v")) || 0;
   const view = params.get("view");
   const load = useCallback(() => {
@@ -209,7 +210,7 @@ export default function ExpertBench() {
       <PageHeader cap={cap} title="认可 / 改稿" />
       {picked.length
         ? picked.map((c) => <BenchCard key={c.version_id} card={c} plain={d.plain}
-          onDone={() => navigate("/my-tasks", { state: { notice: "已收 1 张" } })} />)
+          onDone={() => done({ notice: "已收 1 张" })} />)
         : <section className="pnl pad sub">这条已处理或已不在你的待审里。{toTasks}</section>}
     </div>
   );
