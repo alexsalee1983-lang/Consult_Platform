@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
-import { Loading } from "../components/common.jsx";
 import { fmtTime } from "../localDate.js";
+import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
 import StorageBackup from "./AdminStorage.jsx";   // #1236：模板文件与备份并入本页
 
@@ -24,8 +24,8 @@ export function checkState(v) {
 
 // 六期 G12（BS29）：Prometheus 正在触发的告警（后端经内部网络读，只有告警名、级别、说明和路由模板）。没开 monitoring 时说明原因，不挡住下面
 const SEVERITY = { critical: ["严重", "danger"], warning: ["警告", "warn"] };
-// 告警时间统一北京时间（A185 守卫：不用 new Date().toLocaleString）
-const fmtDate = (at) => fmtTime(at, { short: true, empty: "—" });
+// 不引 components/kb.jsx 的 fmtDate：那个模块较重，引进来会拖慢首屏（selftest54 页签断言会超时）
+const fmtDate = (at) => fmtTime(at, { short: true, empty: "—" });   // A185：统一北京时间
 const ALERT_LABEL_NAMES = { route: "接口", service: "上游", kind: "类型", source: "来源" };
 
 function FiringAlerts() {

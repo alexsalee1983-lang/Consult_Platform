@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
+import { useDoneBack } from "../components/FromBack.jsx";
 
 // #857 知识补齐③：槽位认可、12 统一域复核。我的任务里的“槽位认可”“统一域复核”卡点进来。
 // 专家逐条采纳、修改（need、required、检索词）或驳回；平台只记结论，配置由开发线 2 按导出改 yaml 升版本。
@@ -149,11 +150,11 @@ export default function KbSignoff() {
   const [error, setError] = useState(null);
   const canAct = (user?.roles || []).includes("knowledge_expert");
   const only = params.get("card");
-  const navigate = useNavigate();
   const load = useCallback(() => api.kbSignoff().then(setD).catch(setError), []);
   useEffect(() => { load(); }, [load]);
   // 六期 A156（走查 EX3）：从任务卡单卡进来的，这张卡办完（槽位全部有结论 / 统一域已提交）回我的任务并提示已收
-  const back = () => navigate("/my-tasks", { state: { notice: "已收 1 张" } });
+  const done = useDoneBack();   // 六期 A186：办完 replace 回来源，后退不回已办页
+  const back = () => done({ notice: "已收 1 张" });
   const slotDone = () => api.kbSignoff().then((nd) => {
     if (only && !nd.cards.some((c) => String(c.ref_id) === only)) back();
     else setD(nd);
