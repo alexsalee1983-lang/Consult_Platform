@@ -8,6 +8,7 @@ import { EmptyState, PageHeader } from "../components/kit.jsx";
 import { BatchBar, ListBar, PickAll, PickOne, useSelection } from "../components/ListTools.jsx";
 import PoolEntry from "../components/PoolEntry.jsx";
 import { bjDay } from "../localDate.js";
+import { GAP_INTRO, GAP_KIND_TEXT, GAP_ORIGINS, GAP_REASONS } from "../kbGapCopy.js";
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
 // 顶部四数（未补缺口 · 卡在人身上 · 本周补齐 · 平均补齐时长，负责人 12-08 定）+ 产品 / 行业 / 地区筛选整页联动；
@@ -33,6 +34,22 @@ export function canSeeGaps(user) {   // 六期 A189：查 visibility.js 唯一�
 export function unlockText(r) {
   if (r.remaining > 0) return `离解锁还差 ${r.remaining} 项`;
   return r.chapters > 0 ? `补完解锁 ${r.chapters} 章` : "补完即重算格子";
+}
+
+// 六期 A192（#1435）：顶部“缺口怎么来的”三句说明 + 来源 / 原因分类标签（文案取 C26 kbGapCopy.js，悬停看说明）
+function GapIntro() {
+  return (
+    <section className="pnl pad mb8" aria-label="缺口怎么来的">
+      <b>缺口怎么来的</b>
+      <ol className="gap-intro sub">
+        {GAP_INTRO.map((s) => <li key={s.label}><b>{s.label}</b>：{s.text}</li>)}
+      </ol>
+      <div className="row g6 wrap"><span className="sub">来源</span>
+        {GAP_ORIGINS.map((o) => <span key={o.id} className="u-chip c-n" title={o.text}>{o.label}</span>)}</div>
+      <div className="row g6 wrap mt6"><span className="sub">原因</span>
+        {GAP_REASONS.map((o) => <span key={o.id} className="u-chip c-a" title={o.text}>{o.label}</span>)}</div>
+    </section>
+  );
 }
 
 function Kpis({ k }) {
@@ -425,6 +442,7 @@ export default function KbGaps() {
   return (
     <>
       <PageHeader cap="知识中心 · 业务负责人、知识管理员、知识专家" title="缺口与补齐" />
+      <GapIntro />
       {!d ? <Loading error={error} /> : (
         <>
           <ListBar page="kb-gaps" keys={GAP_VIEW_KEYS} />
@@ -459,6 +477,7 @@ export default function KbGaps() {
               )}
               {cell && <><span className="u-chip c-a">只看 {cell.replace(":", " × ")}</span><button type="button" className="u-btn sm" onClick={() => update("cell", "")}>清除</button></>}
             </div>
+            {GAP_KIND_TEXT[kind] && <div className="sub mt6">{GAP_KIND_TEXT[kind]}</div>}
             {kind === "archive" ? (
               knowledge ? <ArchiveView admin={isKnowledgeAdmin(user)} /> : <div className="sub">归档候选由知识管理员、知识专家处理。</div>
             ) : kind === "pool" || kind === "onto" ? (
