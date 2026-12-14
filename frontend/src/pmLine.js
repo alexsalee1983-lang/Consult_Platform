@@ -1,4 +1,5 @@
 // 六期 A122 项目管理横线：关口预测时间线的几何与配色（纯函数，便于 node --test）。一色一义：
+import { bjDay } from "./localDate.js";
 // 灰 = 计划、青 = 按期预测、琥珀 = 顺延、红 = 落后、绿 = 已完成。
 const DAY = 86400000;
 const ms = (iso) => Date.parse(`${iso}T00:00:00Z`);
@@ -20,7 +21,7 @@ export function timeline(plan, width = 640, pad = 24) {
     tone: tone(m), slip: m.slip_days, label: m.predicted, reason: m.reason }));
   const ticks = [];
   for (let t = lo; t <= hi; t += 7 * DAY * Math.max(1, Math.ceil((hi - lo) / (7 * DAY) / 8))) {
-    ticks.push({ x: Math.round(pad + ((t - lo) / (hi - lo)) * (width - 2 * pad)), label: new Date(t).toISOString().slice(5, 10) });
+    ticks.push({ x: Math.round(pad + ((t - lo) / (hi - lo)) * (width - 2 * pad)), label: bjDay(t).slice(5) });
   }
   return { points, today: plan.today ? x(plan.today) : null, ticks };
 }

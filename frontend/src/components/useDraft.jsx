@@ -4,6 +4,7 @@
 //   编辑中且与 base 不同 → 写本机草稿并登记“未保存”；回到与 base 相同 → 清掉；保存成功或主动取消后调 clear()
 //   pending：本机有上次没保存的草稿（且本次还没改过）→ 用 <DraftNotice> 提示恢复
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { fmtTime } from "../localDate.js";
 import { clearLocalDraft, loadLocalDraft, sameValue, saveLocalDraft, setDirty } from "../resilience.js";
 
 export function useDraft(key, value, base, persist = true) {
@@ -32,14 +33,13 @@ export function useDraft(key, value, base, persist = true) {
   return { pending, clear, dirty: changed };
 }
 
-const hm = (at) => new Date(at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export function DraftNotice({ draft, onRestore, onDiscard, what = "修改" }) {
   if (!draft) return null;
   return (
     <div className="row wrap g8 sub" role="status" aria-label="未保存的草稿">
       <span className="u-chip c-a">本机草稿</span>
-      <span>{hm(draft.at)} 有一份未保存的{what}暂存在本机。</span>
+      <span>{fmtTime(draft.at, { short: true })} 有一份未保存的{what}暂存在本机。</span>
       <button type="button" className="u-btn sm pri" onClick={onRestore}>恢复继续编辑</button>
       <button type="button" className="u-btn sm" onClick={onDiscard}>丢弃</button>
     </div>

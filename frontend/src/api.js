@@ -25,13 +25,52 @@ export class ApiError extends Error {
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+// issue 1426（A185 BS03/BS09）：取数请求默认 20 秒超时；可取消（页面卸载时 abort，见 common.jsx useFails）；
+// 网络不通、超时都转成中文 ApiError(0)，并广播连接状态（NetBanner 显示断网提示条）。
+// 修改类请求不设超时：服务端可能仍在执行，前端超时报错会引来重复提交。
+export const GET_TIMEOUT_MS = 20000;
+export const NET_EVENT = "api-net";
+const netState = (ok) => globalThis.window?.dispatchEvent?.(new CustomEvent(NET_EVENT, { detail: { ok } }));
+
+// 同步作用域里的取消信号：withSignal(signal, () => api.xxx()) 让这一次调用带上 signal（api.xxx 同步进入 request）
+let scopeSignal = null;
+export function withSignal(signal, fn) {
+  const prev = scopeSignal;
+  scopeSignal = signal;
+  try { return fn(); } finally { scopeSignal = prev; }
+}
+
+export function isCancelled(e) {
+  return !!e?.cancelled;
+}
+
 async function request(path, options = {}) {
   const method = (options.method || "GET").toUpperCase();
   // 上传文件（FormData）时由浏览器自动设置 multipart 边界，不能写死 JSON
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = { ...(isForm ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
   if (UNSAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
-  const res = await fetch(path, { ...options, method, headers, credentials: "same-origin" });
+  const outer = options.signal || scopeSignal;
+  const ctl = new AbortController();
+  let timedOut = false;
+  const ms = options.timeout ?? (method === "GET" ? GET_TIMEOUT_MS : 0);
+  const timer = ms ? setTimeout(() => { timedOut = true; ctl.abort(); }, ms) : null;
+  const relay = () => ctl.abort();
+  if (outer?.aborted) ctl.abort();
+  else outer?.addEventListener("abort", relay, { once: true });
+  let res;
+  try {
+    res = await fetch(path, { ...options, method, headers, credentials: "same-origin", signal: ctl.signal });
+  } catch (e) {
+    if (timedOut) throw new ApiError(0, `网络慢，${ms / 1000} 秒没有响应，请稍后重试`);
+    if (ctl.signal.aborted) throw Object.assign(new ApiError(0, "已取消"), { cancelled: true });
+    netState(false);
+    throw Object.assign(new ApiError(0, "网络不通，连不上平台，请检查网络后重试"), { cause: e });
+  } finally {
+    if (timer) clearTimeout(timer);
+    outer?.removeEventListener("abort", relay);
+  }
+  netState(res.status < 502 || res.status > 504);   // 网关 502～504：后端重启中，同样算连接中断
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401 && !options.skipAuthRedirect && !options.replayed && await onUnauthorized()) {
@@ -157,6 +196,7 @@ export const api = {
   version: () => request("/api/version"),   // 六期 G12 版本自证：后端提交号与构建时间
   projects: () => request("/api/projects"),
   projectHealth: (code) => request(`/api/projects/${encodeURIComponent(code)}/health`),   // 六期 #1149 D13：项目卡五灯与主要问题
+  projectsHealth: () => request("/api/projects/health"),   // #1422：我的项目页各卡健康一次取齐 {代号: 健康卡}
   // 网页立项（二期 A3）：可选的产品和模块；咨询业务负责人立项
   catalogProducts: () => request("/api/catalog/products"),
   createProject: (body) => request("/api/projects", { method: "POST", body: JSON.stringify(body) }),

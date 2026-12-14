@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, StatusChip } from "../components/kit.jsx";
+import { fmtTime } from "../localDate.js";
 
 // #1205（#1196 拆单）：平台管理 › 运行配置页接上两块只读后端（系统管理员）——
 // ① 五期 F7 回归评测门（/api/admin/config-registry/eval-gate）：门开没开、上一基线、最近 10 次结论（只有指标、题号与理由）；
@@ -9,7 +10,7 @@ import { EmptyState, StatusChip } from "../components/kit.jsx";
 const VERDICT = { passed: ["通过", "ok"], regressed: ["退化", "danger"], skipped: ["跳过", "muted"], error: ["出错", "warn"] };
 const TRIGGER = { change: "知识或提示词变更", runtime: "运行配置改动" };
 const pct = (v) => (v == null ? "—" : `${Math.round(v * 1000) / 10}%`);
-const when = (s) => (s || "").replace("T", " ").slice(0, 16);
+const when = (s) => fmtTime(s);
 const SIDE = { delivery: "交付侧", knowledge: "知识侧" };
 
 function useLoad(fn) {

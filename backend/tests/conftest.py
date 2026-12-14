@@ -134,7 +134,11 @@ def _app_started():
     from fastapi.testclient import TestClient
 
     from app.main import app
+    from app.api import health as health_api
+    from app.products import config as product_config
 
+    product_config.STAMP_TTL = 0   # 测试里会改配置文件后立即读，关掉指纹限频；限频本身由 test_perf_dedupe 单测
+    health_api.HEALTH_TTL = 0      # 同上：各测试改探测状态后立即查 /api/health
     with TestClient(app):
         pass
 

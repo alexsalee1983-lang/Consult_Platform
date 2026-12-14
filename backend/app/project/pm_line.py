@@ -28,14 +28,14 @@ from typing import Any
 from docx import Document
 from docx.shared import Pt
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..core import audit
 from ..core.db import utcnow
 from ..models import ClientAck, Project, ProjectMember, SelfEvalPack, User
 from ..schemas import PHASES
 from ..services import guard
-from . import bulk, client_meetings, intake, meetings, plan_mandays, requirements, selfeval, stages
+from . import bulk, client_meetings, configs, intake, meetings, plan_mandays, requirements, selfeval, stages
 from .export import STATUS_NAMES, TZ
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -263,10 +263,14 @@ def week_meetings(db: Session, user: User, today: date | None = None) -> dict:
     sun = mon + timedelta(days=6)
     projects = db.scalars(select(Project).join(ProjectMember, ProjectMember.project_id == Project.id)
                           .where(ProjectMember.user_id == user.id, Project.deleted_at.is_(None), practice.real())
+                          .options(selectinload(Project.deliverables))
                           .order_by(Project.code)).all()            # 练习项目不进“本周客户会”
     items = []
-    for p in projects:
-        for m in client_meetings.live(db, p, today):     # issue 1363：跳过、已合并的不列，改过的日期为准，加的会列入
+    configs.prefetch(db, [p.id for p in projects])
+    with bulk.scope(db, [p.id for p in projects]):       # #1422：各项目的计划所需各表一次取齐，免 N+1
+        lives = [(p, client_meetings.live(db, p, today)) for p in projects]
+    for p, ms in lives:
+        for m in ms:     # issue 1363：跳过、已合并的不列，改过的日期为准，加的会列入
             d = _d(m["date"] or "")
             if d is None or not mon <= d <= sun:
                 continue

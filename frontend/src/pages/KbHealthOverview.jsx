@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { hasRole, isKnowledge, useAuth } from "../auth.jsx";
 import { api } from "../api.js";
-import { Loading } from "../components/common.jsx";
+import { LoadFail, Loading } from "../components/common.jsx";
 import { EmptyState } from "../components/kit.jsx";
 import Drawer from "../components/Drawer.jsx";
 import RelLink from "../components/RelLink.jsx";
@@ -273,6 +273,8 @@ export default function KbHealthOverview({ fill = false }) {
   const [cell, setCell] = useState(null);
   const [trial, setTrial] = useState(null);
   const [gaps, setGaps] = useState(null);
+  const [sideFail, setSideFail] = useState({});
+  const [retry, setRetry] = useState(0);   // issue 1426（BS06）：试写校准、缺口去向取数失败显示“没取到”，不当成“没有”
   const sel = parseCellKey(params.get("cell"));
   const selKey = sel ? cellKey(...sel) : "";
 
@@ -281,9 +283,9 @@ export default function KbHealthOverview({ fill = false }) {
     // 六期 A170：健康总览对全体业务角色只读；试写校准只给能去处理的人取，顾问不再白吃一次 403
     // K3：缺口去向只给能去处理的人（知识专家、知识管理员、咨询业务负责人）；取不到就不出这一块
     if (!fill) return;
-    api.kbTrialCalibration().then(setTrial).catch(() => setTrial(null));
-    api.kbGapBoard().then(setGaps).catch(() => setGaps(null));
-  }, [fill]);
+    api.kbTrialCalibration().then((v) => { setTrial(v); setSideFail((o) => ({ ...o, trial: false })); }, () => { setTrial(null); setSideFail((o) => ({ ...o, trial: true })); });
+    api.kbGapBoard().then((v) => { setGaps(v); setSideFail((o) => ({ ...o, gaps: false })); }, () => { setGaps(null); setSideFail((o) => ({ ...o, gaps: true })); });
+  }, [fill, retry]);
   useEffect(() => {
     api.kbHealthOverview(JSON.parse(qKey)).then(setD).catch(setError);
   }, [qKey]);
@@ -339,6 +341,7 @@ export default function KbHealthOverview({ fill = false }) {
         <Trend trend={d.trend} />
       </section>
       {fill && gaps && <GapFlow g={gaps} undefinedCells={undefinedCells} />}
+      {fill && sideFail.gaps && <LoadFail what="缺口去向" onRetry={() => setRetry((n) => n + 1)} />}
       <section className="pnl pad" aria-label="热力图">
         <div className="tbl-wrap">
           <table className="hm" aria-label="知识健康热力图">
@@ -383,6 +386,7 @@ export default function KbHealthOverview({ fill = false }) {
         <div className="sub">点格子看卡在哪 · 规则 <span className="mono">{d.rules_version}</span>{d.updated_at ? ` · ${d.updated_at}更新` : ""} ·
           可写率只算知识这一侧，客户资料未到的在项目页单列；只说明知识能否支撑差距分析与整改建议。</div>
         <TrialLine t={trial} />
+        {sideFail.trial && <LoadFail what="试写校准" onRetry={() => setRetry((n) => n + 1)} />}
       </section>
       <div className="grid2">
         <DomainRadar d={d} />

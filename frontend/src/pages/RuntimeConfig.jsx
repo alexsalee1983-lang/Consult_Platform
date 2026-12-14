@@ -6,6 +6,7 @@ import { STATUS, STATUS_CLS, REASON_MAX, buildChanges, validateChange, rollbackT
   valueText } from "../runtimeConfig.js";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import { AgentGrants, EvalGate } from "./AdminRegistry.jsx";
+import { fmtTime } from "../localDate.js";
 
 // 运行层配置编辑（系统管理员；#969 AD20 主显中文名，键名放悬停）：改值须填理由；切模型、开自动发布等敏感项进待审批，生成负责人审批卡（六期 C2，设置 · 规则与阈值），咨询业务负责人批准后生效，旧值在批准前保持。
 function ValueInput({ item, draft, onChange }) {
@@ -181,7 +182,7 @@ export default function RuntimeConfig() {
                   <td><Items items={v.items} /></td>
                   <td>{v.reason}</td>
                   <td>{v.requested_by}{v.decided_by && v.decided_by !== v.requested_by ? ` / ${v.decided_by}` : ""}</td>
-                  <td className="sub">{(v.decided_at || v.created_at || "").replace("T", " ").slice(0, 16)}</td>
+                  <td className="sub">{fmtTime(v.decided_at || v.created_at)}</td>
                 </tr>
               ))}
             </tbody>
