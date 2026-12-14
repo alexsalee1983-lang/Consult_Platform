@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
@@ -10,6 +10,7 @@ import SourceConfirm from "../components/SourceConfirm.jsx";
 import KbFlags from "../components/KbFlags.jsx";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { EmptyState } from "../components/kit.jsx";
+import { useDoneBack } from "../components/FromBack.jsx";
 
 const PAGE = 100;
 const TABS = [
@@ -283,11 +284,11 @@ export function ImpactPanel({ docId }) {
 
 export default function KbReview() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   // 六期 A97 续（#916，总成 2.2 / 54-v4）：从任务卡带 version 进来就是这一张卡的工作页，办完回我的任务（重算收卡）
   const [single] = useState(() => Boolean(params.get("version")));
-  const backToTasks = () => navigate("/my-tasks");
+  const done = useDoneBack();   // 六期 A186：办完 replace 回来源
+  const backToTasks = () => done();
   const urlTab = params.get("tab");
   const [tab, setTab] = useState(TABS.some(([k]) => k === urlTab) ? urlTab : params.get("version") ? "draft" : "queue");
   const [total, setTotal] = useState(null);
