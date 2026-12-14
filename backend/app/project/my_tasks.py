@@ -1279,6 +1279,7 @@ def _src_tpl_approval(c: Ctx) -> list[Task]:
     tasks: list[Task] = []
     from . import doc_templates
 
+    task_store.note({doc_templates.TASKS_DEP})      # 索引在对象存储，不是表：上传、审批时 bump 这个名字
     for d in _once(db, "tpl_approval", doc_templates.approval_tasks):
         if d["uploaded_by"] == me:
             continue

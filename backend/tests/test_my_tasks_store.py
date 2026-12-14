@@ -141,3 +141,26 @@ def test_api_pages_tasks_but_counts_cover_all():
     assert full["total"] == page["total"] == len(full["tasks"]) >= 3
     assert [t["ref_id"] for t in page["tasks"]] == [full["tasks"][1]["ref_id"]]
     assert page["pending"] == full["pending"]
+
+
+def test_audit_reads_depend_on_action_and_storage_index_on_ext_name():
+    """审计表按动作记依赖（季度评审存档要让卡消失，别的审计不打扰）；对象存储里的模板索引靠 ext 名失效。"""
+    from app.core import audit
+    from app.project import doc_templates
+    from app.services import quarter_review
+
+    name, _, _ = create_user(roles=("consultant", "project_lead"), projects={})
+    with SessionLocal() as db:
+        u = db.scalar(select(User).where(User.username == name))
+        mt.summary(db, u)
+        have = task_store.rows(db, u.id)
+        deps = mt.json.loads(have["quarter"].deps)
+        assert task_store.audit_dep(quarter_review.ACTION) in deps and "audit_logs" not in deps
+        assert doc_templates.TASKS_DEP in mt.json.loads(have["tpl_approval"].deps)
+
+        audit.record(db, actor="t", action="auth.login", result="ok")               # 无关审计：不过期
+        assert "quarter" not in mt._stale(task_store.rows(db, u.id), task_store.versions(db), task_store.stamp())
+        audit.record(db, actor="t", action=quarter_review.ACTION, result="noop")      # 同动作：过期
+        task_store.bump({doc_templates.TASKS_DEP})
+        stale = mt._stale(task_store.rows(db, u.id), task_store.versions(db), task_store.stamp())
+        assert {"quarter", "tpl_approval"} <= stale

@@ -2,6 +2,7 @@
 
 - 写入：每人每个来源（my_tasks.SOURCES）一行，payload 为该来源算出的待办，deps 为计算时读到的各表及其版本号。
   读到哪些表不手工登记：计算时挂在连接上记下 SELECT 涉及的表（_once 共用的读取也回放它的表）。
+  审计表按动作记（ext:audit:<动作>，按 action = / IN 过滤时）；对象存储等不在库里的数据用 ext:<名>，写的一方 bump 同名。
 - 过期：任一依赖表的版本变了（业务会话提交后按改动的表加 1）、北京日期变了、设置变了、或超过兜底时长（tasks_store_ttl_seconds）。
 - 增量：worker 每轮扫描发现表版本变了，经 jobs.enqueue() 排一个 tasks.refresh，只重算过期的来源；兜底时长到了也排一次（定时全量兜底）。
 - 读路径（summary）：只查待办表；个别来源还没被 worker 刷到时当场只重算这几类再写回，口径与现算一致。
@@ -30,9 +31,11 @@ from ..services import jobs
 log = logging.getLogger(__name__)
 
 REFRESH_JOB = "tasks.refresh"
-IGNORE = frozenset({"audit_logs", "jobs", "llm_usage", "task_items", "task_table_versions", "task_returns", "alembic_version"})
+IGNORE = frozenset({"jobs", "llm_usage", "task_items", "task_table_versions", "task_returns", "alembic_version"})
 _DIRTY = "task_store_dirty"
 _TABLE_RE = re.compile(r'\b(?:FROM|JOIN)\s+"?([A-Za-z_][A-Za-z0-9_]*)"?', re.I)
+_AUDIT_BY_ACTION = re.compile(r"audit_logs\.action\s*(?:=|IN\b)", re.I)
+_AUDIT_LOOSE = re.compile(r"audit_logs\.action\s*(?:!=|<>|NOT\b|LIKE\b)", re.I)
 _CAPTURE: ContextVar[set[str] | None] = ContextVar("task_store_capture", default=None)
 
 
@@ -42,7 +45,25 @@ _CAPTURE: ContextVar[set[str] | None] = ContextVar("task_store_capture", default
 def _seen(conn, cursor, statement, parameters, context, executemany) -> None:  # noqa: ANN001, ARG001
     s = _CAPTURE.get()
     if s is not None:
-        s.update(_TABLE_RE.findall(statement))
+        tables = set(_TABLE_RE.findall(statement))
+        if AUDIT in tables:                          # 审计表每个请求都在写：按动作记依赖，只认这几类动作的新记录
+            acts = _audit_actions(statement, context)
+            if acts:
+                tables.discard(AUDIT)
+                tables.update(audit_dep(a) for a in acts)
+        s.update(tables)
+
+
+def _audit_actions(statement: str, context) -> set[str]:  # noqa: ANN001
+    """读审计表时按 action = / IN 过滤的动作名；有 !=、NOT、LIKE 或取不到参数的，按整表算（返回空）。"""
+    if not _AUDIT_BY_ACTION.search(statement) or _AUDIT_LOOSE.search(statement):
+        return set()
+    acts: set[str] = set()
+    for params in getattr(context, "compiled_parameters", None) or ():
+        for k, v in params.items():
+            if re.fullmatch(r"action(?:_\d+)+", k):
+                acts.update(x for x in (v if isinstance(v, (list, tuple)) else [v]) if isinstance(x, str))
+    return acts
 
 
 @contextmanager
@@ -66,8 +87,16 @@ def note(tables: Iterable[str]) -> None:
         s.update(tables)
 
 
+EXT = "ext:"   # 不在数据库里的数据（对象存储里的索引等）：读的来源 note(EXT+名)，写的一方提交后 bump 同名
+AUDIT = "audit_logs"
+
+
+def audit_dep(action: str) -> str:
+    return f"{EXT}audit:{action}"
+
+
 def _deps(seen: set[str]) -> set[str]:
-    return {t for t in seen if t in Base.metadata.tables and t not in IGNORE}
+    return {t for t in seen if (t in Base.metadata.tables or t.startswith(EXT)) and t not in IGNORE}
 
 
 # ---------- 写了哪些表 ----------
@@ -80,6 +109,7 @@ def _mark(session: Session, names: Iterable[str]) -> None:
 def _flushed(session: Session, flush_context) -> None:  # noqa: ANN001, ARG001
     changed = [*session.new, *session.deleted, *(o for o in session.dirty if session.is_modified(o, include_collections=False))]
     _mark(session, {o.__table__.name for o in changed if getattr(o, "__table__", None) is not None})   # merge 等无实际改动的不算
+    _mark(session, {audit_dep(o.action) for o in session.new if getattr(o, "__tablename__", None) == AUDIT})
 
 
 @event.listens_for(Session, "do_orm_execute")
