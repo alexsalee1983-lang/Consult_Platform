@@ -17,7 +17,7 @@ export default function TaskBack() {
       if (stillOpen(d.tasks, back)) return;
       clearTaskBack();
       navigate("/my-tasks?done=1");
-    }).catch(() => {});
+    }).catch(() => {});   // 可忽略：只决定办完后是否自动回我的任务，取不到就留在本页，下次待办变化再判
     window.addEventListener(TODOS_EVENT, f);
     return () => window.removeEventListener(TODOS_EVENT, f);
   }, [back, navigate]);

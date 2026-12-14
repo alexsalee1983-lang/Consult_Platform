@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { canSee } from "../visibility.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, onEnter, PageHeader } from "../components/kit.jsx";
 import RelLink from "../components/RelLink.jsx";
 import { useAuth } from "../auth.jsx";
+import { askAdvisor } from "../cockpitDrawer.js";
 import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, shade } from "../kbPanorama.js";
 
 // 六期 A141 知识全景（docs/知识中心整体架构.md 第三屏，示意 design/screens/53）：回答“库里有什么”。
@@ -16,7 +17,19 @@ import { gapsLink, healthLink, linePoints, NO_BASIS, panoramaQuery, ringDash, sh
 // 负责人、专家、管理员跳缺口与补齐（#1150 D22），顾问、项目经理看不到缺口页，仍到健康总览看格子状态。
 // K3（#1228，54-v4 kpano）：“看缺口”放进每一格；“未挂 N”可点，到缺口与补齐的待挂载池；右栏补“引用 · 复用”表。
 const REF = "行业参考";
-const STEP = { 0: "全部", 1: "控制域", 2: "控制项" };
+const STEP = { 0: "全部", 1: "控制域", 2: "控制项", 3: "条目" };
+// #1432（A190 N-06）：域、控制项、条目都是真链接（可新开、可复制地址）；条目进 ?item= 详情
+// A187：下钻链接保留地址里的视图、筛选与对照日期，只替换 domain/control/item
+function useHref() {
+  const [p] = useSearchParams();
+  return (o) => {
+    const n = new URLSearchParams(p);
+    for (const k of ["domain", "control", "item"]) n.delete(k);
+    for (const [k, v] of Object.entries(o)) if (v) n.set(k, v);
+    return `?${n}`;
+  };
+}
+const stop = (e) => e.stopPropagation();
 
 function Cell({ n, max, industry, to }) {
   const p = shade(n, max) || 0;
@@ -92,6 +105,7 @@ function Side({ data }) {
 }
 
 function Matrix({ data, onDomain }) {
+  const href = useHref();
   const { user } = useAuth();
   const gaps = canSee(user, "gaps");
   const max = Math.max(1, ...data.domains.flatMap((d) => data.layers.filter((l) => l !== REF).map((l) => d.cells[l])));
@@ -111,7 +125,7 @@ function Matrix({ data, onDomain }) {
         <tbody>
           {data.domains.map((d, i) => (
             <tr key={d.key} onClick={() => onDomain(d.key)} tabIndex={0} onKeyDown={onEnter(() => onDomain(d.key))} className={d.in_view === 0 ? "rowsel dim" : "rowsel"}>
-              <td><span className="mono">{String(i + 1).padStart(2, "0")}</span> {d.name}</td>
+              <td><span className="mono">{String(i + 1).padStart(2, "0")}</span> <Link to={href({ domain: d.key })} onClick={stop}>{d.name}</Link></td>
               <td className="mono">{d.controls} · {d.checkpoints}</td>
               {data.layers.map((l) => <Cell key={l} n={d.cells[l]} max={l === REF ? maxRef : max} industry={l === REF}
                 to={(gaps ? gapsLink : healthLink)(data.view, data.product, d.key)} />)}
@@ -126,7 +140,8 @@ function Matrix({ data, onDomain }) {
   );
 }
 
-function DomainView({ d, onControl }) {
+function DomainView({ d, dkey, onControl }) {
+  const href = useHref();
   return (
     <section className="pnl pad" aria-label="控制项">
       <div className="cap">{d.controls.length} · {d.checkpoints} 控制项 · 检查点 · {d.items} 条目 · 用到的产品 {d.products.join(" · ") || "—"}</div>
@@ -136,7 +151,7 @@ function DomainView({ d, onControl }) {
         <tbody>
           {d.controls.map((c) => (
             <tr key={c.id} onClick={() => onControl(c.id)} tabIndex={0} onKeyDown={onEnter(() => onControl(c.id))} className="rowsel">
-              <td className="mono">{c.id}</td><td>{c.name}</td><td>{c.products.join(" ")}</td>
+              <td className="mono">{c.id}</td><td><Link to={href({ domain: dkey, control: c.id })} onClick={stop}>{c.name}</Link></td><td>{c.products.join(" ")}</td>
               <td className="mono">{["MLPS", "ISO", "CSF"].map((k) => c.clauses[k]?.[0] || "—").join(" · ")}</td>
               <td>{c.cells["外部公共"]}</td><td>{c.cells["公司方法"]}</td><td>{c.cells["公司实践"]}</td><td>{c.cells[REF]}</td>
               <td className="mono">{c.citations}</td>
@@ -149,7 +164,8 @@ function DomainView({ d, onControl }) {
   );
 }
 
-function ControlView({ c }) {
+function ControlView({ c, dkey }) {
+  const href = useHref();
   return (
     <section className="pnl pad" aria-label="检查点与条目">
       <div className="cap">{c.id} {c.name} › 检查点 {c.checkpoints.length} · 条目 {c.total}（到条目标题为止，正文进条目详情）</div>
@@ -159,7 +175,8 @@ function ControlView({ c }) {
         <thead><tr><th>条目</th><th>标题</th><th>层</th><th>来源级别</th><th>版本</th><th>复审日</th><th>引用</th></tr></thead>
         <tbody>
           {c.items.map((x) => (
-            <tr key={x.doc_id}><td className="mono">{x.doc_id}</td><td>{x.title}</td><td>{x.layer}</td><td>{x.level}</td><td>v{x.version}</td><td>{x.review_date || "—"}</td><td className="mono">{x.citations}</td></tr>
+            <tr key={x.doc_id}><td className="mono"><Link to={href({ domain: dkey, control: c.id, item: x.doc_id })}>{x.doc_id}</Link></td>
+              <td><Link to={href({ domain: dkey, control: c.id, item: x.doc_id })}>{x.title}</Link></td><td>{x.layer}</td><td>{x.level}</td><td>v{x.version}</td><td>{x.review_date || "—"}</td><td className="mono">{x.citations}</td></tr>
           ))}
         </tbody>
       </table>
@@ -169,8 +186,42 @@ function ControlView({ c }) {
   );
 }
 
+// #1432：条目详情（GET /api/kb/items/{编号} + 现行版本），后端按 can_view 过滤，看不到的 404
+function ItemView({ doc }) {
+  const [it, setIt] = useState(null);
+  const [v, setV] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => {
+    setIt(null); setV(null); setErr(null);
+    api.kbItem(doc).then((x) => { setIt(x); if (x.current) return api.kbVersion(x.current.id).then(setV); return null; }).catch(setErr);
+  }, [doc]);
+  if (!it) return <Loading inline={!err} error={err} />;
+  return (
+    <section className="pnl pad" aria-label="条目详情">
+      <div className="row wrap">
+        <span className="mono">{it.doc_id}</span><b>{it.title || v?.title}</b>
+        {it.current && <span className="sub">v{it.current.version}{it.current.review_date ? ` · 复审日 ${it.current.review_date}` : ""}</span>}
+        <button type="button" className="u-btn sm" onClick={() => askAdvisor(`${it.doc_id} ${it.title || ""}：`)}>问顾问这一条</button>
+      </div>
+      <div className="sub">{[it.layer, it.domain, (it.products?.length ? it.products : [it.product]).join(" · "), it.doc_type, it.stage].filter(Boolean).join(" · ")}
+        {it.control_ids?.length > 0 && <> · 控制项 <span className="mono">{it.control_ids.join(" ")}</span></>}</div>
+      {it.retired && <div className="sub" role="note">该条目已下线。</div>}
+      {v && (
+        <>
+          {v.ref_document && <div className="sub">出处：{v.ref_document}{v.ref_version ? ` ${v.ref_version}` : ""}{v.ref_code ? ` · ${v.ref_code}` : ""}</div>}
+          {v.summary && <p>{v.summary}</p>}
+          <div className="body pre">{v.body}</div>
+          {v.applicability && <div className="sub">适用：{v.applicability}</div>}
+        </>
+      )}
+      {!it.current && <EmptyState title="该条目还没有发布的版本">发布后这里显示正文；回控制项看同组条目。</EmptyState>}
+    </section>
+  );
+}
+
 export default function KbPanorama() {
   const [params, setParams] = useSearchParams();
+  const href = useHref();
   // A187：视图、产品、行业、地区、现状/对照日期都记在地址里，刷新和复制链接还原同一状态；切页签 push，改筛选 replace
   const mode = params.get("mode") === "asof" ? "asof" : "now";
   const asOf = params.get("as_of") || "";
@@ -194,7 +245,7 @@ export default function KbPanorama() {
   const [control, setControl] = useState(null);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState(null);
-  const dkey = params.get("domain"), cid = params.get("control");
+  const dkey = params.get("domain"), cid = params.get("control"), doc = params.get("item");
   const query = { view, product, industry, region, asOf: mode === "asof" ? asOf : "" };
   const qs = panoramaQuery(query);
 
@@ -209,8 +260,8 @@ export default function KbPanorama() {
   }, [cid]);
 
   if (!data) return <Loading error={error} />;
-  const go = (next) => setP({ domain: "", control: "", ...next });   // 下钻 push，保留视图与筛选
-  const level = cid ? 2 : dkey ? 1 : 0;
+  const go = (next) => setP({ domain: "", control: "", item: "", ...next });   // 下钻 push，保留视图与筛选
+  const level = doc ? 3 : cid ? 2 : dkey ? 1 : 0;
   const t = data.totals;
   const find = (e) => {
     e.preventDefault();
@@ -253,9 +304,10 @@ export default function KbPanorama() {
           <div className="cap">反查“{q}”：{hits.length} 处</div>
           <ul className="lst">
             {hits.map((h) => (
-              <li key={`${h.kind}-${h.control}`}><button type="button" className="u-btn" onClick={() => go({ domain: h.domain, control: h.control })}>{h.control} {h.name}</button> <span className="sub">{h.label}</span></li>
+              <li key={`${h.kind}-${h.control}`}><Link className="u-btn" to={href({ domain: h.domain, control: h.control })}>{h.control} {h.name}</Link> <span className="sub">{h.label}</span></li>
             ))}
           </ul>
+          <button type="button" className="u-btn sm" onClick={() => askAdvisor(q.trim())}>在顾问对话里问“{q.trim()}”</button>
         </section>
       )}
 
@@ -271,7 +323,8 @@ export default function KbPanorama() {
         <nav className="row sub" aria-label="下钻路径">
           <button type="button" className="u-btn" onClick={() => go({})}>知识全景</button>
           {dkey && <> › <button type="button" className="u-btn" onClick={() => go({ domain: dkey })}>{domain?.name || dkey}</button></>}
-          {cid && <> › <span className="mono">{cid}</span></>}
+          {cid && <> › {doc ? <Link className="u-btn" to={href({ domain: dkey, control: cid })}>{cid}</Link> : <span className="mono">{cid}</span>}</>}
+          {doc && <> › <span className="mono">{doc}</span></>}
           <span>（{STEP[level]}）</span>
         </nav>
       )}
@@ -279,8 +332,9 @@ export default function KbPanorama() {
       <div className="grid-side g12">
         <div className="col g12">
           {level === 0 && <Matrix data={data} onDomain={(k) => go({ domain: k })} />}
-          {level === 1 && domain && <DomainView d={domain} onControl={(c) => go({ domain: dkey, control: c })} />}
-          {level === 2 && control && <ControlView c={control} />}
+          {level === 1 && domain && <DomainView d={domain} dkey={dkey} onControl={(c) => go({ domain: dkey, control: c })} />}
+          {level === 2 && control && <ControlView c={control} dkey={dkey} />}
+          {level === 3 && <ItemView doc={doc} />}
         </div>
         <Side data={data} />
       </div>

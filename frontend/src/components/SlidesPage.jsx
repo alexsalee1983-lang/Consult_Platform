@@ -150,16 +150,17 @@ function PreCheck({ code, dcode }) {
 function Attachments({ code }) {
   const [n, setN] = useState({});
   useEffect(() => {
-    api.surveyFacts(code).then((r) => setN((x) => ({ ...x, facts: (r || []).length }))).catch(() => {});
-    api.findingRows(code).then((r) => setN((x) => ({ ...x, findings: (r?.rows || []).length }))).catch(() => {});
+    api.surveyFacts(code).then((r) => setN((x) => ({ ...x, facts: (r || []).length }))).catch(() => setN((x) => ({ ...x, facts: false })));
+    api.findingRows(code).then((r) => setN((x) => ({ ...x, findings: (r?.rows || []).length }))).catch(() => setN((x) => ({ ...x, findings: false })));
   }, [code]);
-  const cnt = (k) => (n[k] === undefined ? "…" : n[k]);
+  // issue 1426：取数失败写“没取到”，不和 0 条混在一起
+  const cnt = (k) => (n[k] === undefined ? "…" : n[k] === false ? "没取到" : `${n[k]} 条`);
   return (
     <section aria-label="附件">
       <div className="cap">附件</div>
       <ul className="lst">
-        <li>事实清单客户版 · {cnt("facts")} 条</li>
-        <li>发现表 · {cnt("findings")} 条</li>
+        <li>事实清单客户版 · {cnt("facts")}</li>
+        <li>发现表 · {cnt("findings")}</li>
       </ul>
     </section>
   );

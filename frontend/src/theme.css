@@ -584,7 +584,8 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 .gsrch { width: 260px; height: 32px; padding: 0 var(--sp-3); border: 1px solid var(--ln2); border-radius: var(--r-1); background: var(--s2); color: var(--tx); font: inherit; font-size: var(--fs-5); }
 .gsrch-r { position: absolute; top: 38px; right: 0; width: 320px; margin: 0; list-style: none; }
 .gsrch-r a { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: 7px 10px; border-radius: var(--r-1); color: var(--tx2); font-size: var(--fs-5); text-decoration: none; }
-.gsrch-r a:hover { background: var(--s3); color: var(--tx); }
+.gsrch-r a:hover, .gsrch-r li.on a { background: var(--s3); color: var(--tx); }
+.gsrch-r { max-height: 60vh; overflow-y: auto; }   /* issue 1432：命令面板列全部可进页面 */
 .pjt { padding: 0 10px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail .rsep { height: 1px; margin: var(--sp-2) 10px 2px; background: var(--ln); }
 .pm2 { display: flex; flex-direction: column; gap: 2px; }

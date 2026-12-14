@@ -85,5 +85,8 @@ test("约定：切页签 push、改筛选 replace（useTab、规则与阈值页�
   expect(src("pages/SettingsRules.jsx")).not.toMatch(/q\.set\("tab", k\); setParams\(q, \{ replace: true \}\)/);
   expect(src("pages/KbGaps.jsx")).toContain('update("kind", k.id, true)');
   expect(src("pages/KbPanorama.jsx")).not.toMatch(/useState\("(now|ontology)"\)/);
+  // 知识全景下钻链接（域、控制项、条目）保留视图与筛选：经 useHref 合并当前地址，不再用只拼下钻键的模块级 href
+  expect(src("pages/KbPanorama.jsx")).toMatch(/function useHref\(\)/);
+  expect(src("pages/KbPanorama.jsx")).not.toMatch(/^const href = /m);
   expect(readFileSync(join(here, "../../docs/模块约定.md"), "utf-8")).toMatch(/切页签.*push.*改筛选.*replace/);
 });

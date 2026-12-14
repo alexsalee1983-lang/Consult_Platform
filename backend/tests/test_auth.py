@@ -355,6 +355,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/pm"),                          # 六期 A122 项目管理横线
     ("GET", "/api/projects/BANK-A/pm/weekly-report"),
     ("GET", "/api/projects/BANK-A/health"),                      # 六期 #1149 D13 项目卡五灯
+    ("GET", "/api/projects/health"),                             # #1422 我的项目卡批量健康
     ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
     ("GET", "/api/projects/BANK-A/mandays"),
     ("POST", "/api/projects/BANK-A/mandays"),
@@ -517,6 +518,7 @@ PROTECTED = [
     ("GET", "/api/kb/panorama/domains/GOV"),
     ("GET", "/api/kb/panorama/controls/SOC.ORG.01"),
     ("GET", "/api/kb/panorama/find?q=SOC"),
+    ("GET", "/api/search?q=SOC"),   # 六期 #1432 全局搜索
     ("GET", "/api/kb/archive/candidates"),       # 六期 B80
     ("GET", "/api/kb/archive"),
     ("POST", "/api/kb/archive"),

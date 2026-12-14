@@ -23,7 +23,7 @@ export function DocsTable({ p, out, msg, onExportStage }) {
     for (const c of codes ? codes.split(",") : []) api.clientAcks(p.code, c).then((a) => setAcks((o) => ({ ...o, [c]: a })), () => {});
   }, [p.code, codes]);
   useEffect(loadAcks, [loadAcks]);
-  const loadFiles = useCallback(() => { load("files", api.clientFiles(p.code), setFiles); }, [p.code, load]);
+  const loadFiles = useCallback(() => { load("files", () => api.clientFiles(p.code), setFiles); }, [p.code, load]);
   useEffect(loadFiles, [loadFiles]);
   const comps = {};
   for (const st of out?.stages || []) for (const d of st.deliverables || []) comps[d.code] = d.components || [];
@@ -87,7 +87,7 @@ const MAT_CLS = { stored: "c-g", offline: "c-c", substitute: "c-n", missing: "c-
 export function MaterialLedger({ code }) {
   const [v, setV] = useState(null);
   const { bad, load } = useFails();
-  const reload = useCallback(() => { load("m", api.materials(code), setV); }, [code, load]);
+  const reload = useCallback(() => { load("m", () => api.materials(code), setV); }, [code, load]);
   useEffect(reload, [reload]);
   const b = base(code);
   return (

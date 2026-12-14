@@ -105,7 +105,7 @@ def view_controls(product: str, onto: ontology.Ontology) -> set[str]:
     """产品视图选中的控制项；没有这个产品时抛 KeyError。"""
     from ..products import config
 
-    prod = config.load().products[product]
+    prod = config.catalog().products[product]
     return {s.id for s in ontology.view_of(prod, onto).controls}
 
 
@@ -113,7 +113,7 @@ def products_using(onto: ontology.Ontology) -> dict[str, list[str]]:
     from ..products import config
 
     out: dict[str, set[str]] = {}
-    for code, prod in config.load().products.items():
+    for code, prod in config.catalog().products.items():
         try:
             ids = {s.id for s in ontology.view_of(prod, onto).controls}
         except ValueError:

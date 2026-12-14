@@ -546,6 +546,7 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/pm", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/health", None), (200, 404, 403, 403, 403)),   # 六期 #1149 D13 项目卡五灯
     (("GET", "/api/projects/GRID-B/health", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/health", None), (200, 200, 403, 403, 403)),   # #1422 批量健康：只含本人所在项目，同项目列表
     (("GET", "/api/projects/BANK-A/pm/weekly-report", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/pm/weekly-report/export", {}), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/pm/weekly-report/export", {}), (404, 404, 403, 403, 403)),
@@ -643,6 +644,8 @@ MATRIX = [
     (("GET", "/api/kb/panorama/domains/GOV", None),     (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/panorama/controls/SOC.ORG.01", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/panorama/find?q=SOC", None),      (200, 200, 403, 403, 403)),
+    # 六期 #1432 全局搜索：业务角色可用，结果只含本人项目（不越权断言在 test_global_search）
+    (("GET", "/api/search?q=BANK", None),               (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/overview", None),          (200, 200, 403, 403, 403)),   # 六期 A170（54-v4）：全体业务角色只读
     (("GET", "/api/kb/health/cell?product=SOC&domain=GOV", None), (200, 200, 403, 403, 403)),
     (("GET", "/api/kb/health/discovery", None),         (403, 403, 403, 403, 403)),   # 六期 B72：知识管理员、知识专家

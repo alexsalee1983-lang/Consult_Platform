@@ -7,12 +7,13 @@ import {
   AUTHORITY_KINDS, AUTHORITY_LEVEL_LABEL, SOURCE_STATUS, sourceActions, validateSource,
 } from "../sourceRegistry.js";
 import { EmptyState } from "../components/kit.jsx";
+import { fmtTime } from "../localDate.js";
 
 // 三期 B16②：来源与采集页面（#978 起页名统一为“来源与采集”，补最近采集批次只读块；登记表单降为兜底，
 // 主路径是缺口与补齐里来源确认时勾“确认时登记为候选来源”）。候选 → 试用 → 正式 → 降级 → 停用；转正式在页面上由知识管理员批准。
 const FILTERS = [["", "全部"], ...Object.entries(SOURCE_STATUS).map(([k, v]) => [k, v.label])];
 const EMPTY = { name: "", url: "", license: "", authority_kind: "", publisher: "", note: "" };
-const fmt = (t) => (t ? String(t).slice(0, 16).replace("T", " ") : "—");
+const fmt = (t) => fmtTime(t, { empty: "—" });
 
 function RegisterForm({ onDone }) {
   const [f, setF] = useState(EMPTY);
