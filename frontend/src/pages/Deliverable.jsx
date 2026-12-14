@@ -722,7 +722,7 @@ export default function Deliverable({ code, dcode }) {
               {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
             </div>
           </details>
-          <Timeline code={code} deliverable={dcode} title="本交付件动态" />
+          <Timeline key={`${code}/${dcode}`} code={code} deliverable={dcode} title="本交付件动态" />
         </div>
         <div className="mw0">
           {d.sections.length > 0 && !formOpen && (

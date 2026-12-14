@@ -80,12 +80,59 @@ def test_human_and_agent_sources_and_display_name(client):
 def test_read_only_blocked_and_tool_calls_hidden(client):
     obj = _obj()
     _rec("u1", "tool.call", deliverable=obj)
-    _rec("u1", "deliverable.export", deliverable=obj)
-    _rec("u1", "project.stage_pack", deliverable=obj)
+    _rec("u1", "project.read", deliverable=obj)
+    _rec("u1", "kb.search", deliverable=obj)
     _rec("u1", "deliverable.write", "blocked", deliverable=obj)
     _rec("u1", "deliverable.write", deliverable=obj)
     items = _get(client, obj)["items"]
     assert [i["action"] for i in items] == ["deliverable.write"]
+
+
+def test_exports_packs_and_opens_are_events(client):
+    """#1478：只读按显式清单判断，导出、打包、发起回流不再被词根正则误伤。"""
+    obj = _obj()
+    acts = ["deliverable.export", "project.stage_pack", "survey.selfeval_pack", "plan.review_open",
+            "kb.poison_open", "d4.midterm_export"]
+    for a in acts:
+        _rec("u1", a, deliverable=obj)
+    assert [i["action"] for i in _get(client, obj)["items"]] == acts[::-1]
+
+
+def test_read_only_list_registered():
+    for a in timeline.READ_ONLY:
+        assert a in audit_names.NAMES, a
+
+
+def test_last_page_has_no_next_before(client):
+    """#1478：恰好整页时多取一条判断，末页不给 next_before，不会翻出空页。"""
+    obj = _obj()
+    for n in range(4):
+        _rec("platform", "survey.auto_confirm", "ok", deliverable=obj, n=n)
+    first = _get(client, obj, limit=2)
+    assert len(first["items"]) == 2 and first["next_before"] == first["items"][-1]["id"]
+    second = _get(client, obj, limit=2, before=first["next_before"])
+    assert len(second["items"]) == 2 and second["next_before"] is None
+    whole = _get(client, obj, limit=4)
+    assert len(whole["items"]) == 4 and whole["next_before"] is None
+
+
+def test_object_scan_window_continues(client, monkeypatch):
+    """#1478：按对象过滤只扫最近 OBJ_SCAN_MAX 条，窗口外的从下界接着翻，不丢。"""
+    obj = _obj()
+    _rec("u1", "deliverable.write", deliverable=obj)
+    for n in range(3):
+        _rec("u1", "deliverable.write", deliverable=_obj(), n=n)
+    monkeypatch.setattr(timeline, "OBJ_SCAN_MAX", 2)
+    first = _get(client, obj)
+    assert first["items"] == [] and first["next_before"]
+    seen, before = [], first["next_before"]
+    for _ in range(5):
+        d = _get(client, obj, before=before)
+        seen += d["items"]
+        before = d["next_before"]
+        if seen:
+            break
+    assert [i["object"] for i in seen] == [obj]
 
 
 def test_pages_chain_without_gaps(client):
@@ -108,6 +155,8 @@ def test_project_level_and_bad_object(client):
     d = client.get("/api/projects/BANK-A/timeline?limit=5").json()
     assert 0 < len(d["items"]) <= 5
     assert client.get("/api/projects/BANK-A/timeline?deliverable=D1%22x").status_code == 422
+    for bad in ("Ｄ１", "交付件", "D1²"):       # 全角、中文、上标数字：isalnum 认、编号规则不认（#1478）
+        assert client.get("/api/projects/BANK-A/timeline", params={"deliverable": bad}).status_code == 422
 
 
 def test_budget_sql_and_size(client, count_sql):
@@ -134,6 +183,32 @@ def test_section_marks():
     bad = {"counts": {"evidence": 1, "knowledge": 0, "inferred": 2}, "unresolved": ["I-99"]}
     assert timeline.section_marks("", bad, False) == {"source": "human", "basis": "missing"}
     assert timeline.section_marks("", {"counts": {"inferred": 3}}, False)["basis"] == "missing"
+
+
+def test_signed_version_only_marks_signed_snapshot(client):
+    """#1478：已签署交付件只有签署时那一版标“已人工确认”；未签署、历史版本、签后草稿不标。"""
+    from sqlalchemy import select
+
+    from app.models import Deliverable, Project, SignOff
+    with SessionLocal() as db:
+        p = db.scalar(select(Project).where(Project.code == "BANK-A"))
+        d = Deliverable(project_id=p.id, code="TX", title="时间线测试", status="review")
+        db.add(d)
+        db.flush()
+        db.add(SignOff(project_id=p.id, deliverable_id=d.id, action="submit", revision=1, versions={"1": 2},
+                       actor="u1"))
+        db.flush()
+        assert timeline.signed_version(db, d, 1) is None                   # 未签署
+        db.add_all([SignOff(project_id=p.id, deliverable_id=d.id, action="sign", revision=1, versions={"1": 1},
+                            actor="u1"),
+                    SignOff(project_id=p.id, deliverable_id=d.id, action="sign", revision=2,
+                            versions={"1": 3, "2": 1}, actor="u1")])
+        d.status = "signed"
+        db.flush()
+        assert timeline.signed_version(db, d, 1) == 3                      # 取最近一次签署
+        assert timeline.signed_version(db, d, 2) == 1
+        assert timeline.signed_version(db, d, 9) is None                   # 签后新增章节
+        db.rollback()
 
 
 def test_marks_dictionary_matches_frontend():

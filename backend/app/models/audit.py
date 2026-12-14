@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, Text
+from sqlalchemy import DateTime, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.db import Base, utcnow
@@ -15,6 +15,8 @@ class AuditLog(Base):
     """
 
     __tablename__ = "audit_logs"
+    # 项目动态时间线按项目倒序翻页（六期 A197 跟进 #1478，迁移 0104）
+    __table_args__ = (Index("ix_audit_logs_project_id", "project_code", "id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

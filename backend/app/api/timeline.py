@@ -3,6 +3,8 @@
 规则只在 app/project/timeline.py；权限同项目可见性：业务角色可用，非项目成员 404。
 deliverable 给交付件编号时只出该对象的动态；before 取上一页的 next_before 往更早翻。
 """
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
@@ -20,6 +22,6 @@ def project_timeline(code: str, deliverable: str = "", before: int | None = Quer
                      limit: int = Query(30, ge=1, le=svc.MAX_LIMIT),
                      db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     p = project_for_member(db, code, user)
-    if deliverable and not deliverable.isalnum():
+    if deliverable and not re.fullmatch(r"[A-Za-z0-9]+", deliverable):
         raise HTTPException(422, "交付件编号不对")
     return svc.timeline(db, p.code, obj=deliverable, before=before, limit=limit)
