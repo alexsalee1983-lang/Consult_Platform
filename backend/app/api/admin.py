@@ -280,6 +280,42 @@ def list_jobs(db: Session = Depends(get_db)) -> dict:
             "recent": [JobOut.model_validate(j, from_attributes=True).model_dump(mode="json") for j in recent]}
 
 
+# 六期 A192（#1435，54-v4 平台管理 › 运行状况）：计数与近 7 天小趋势（北京时间按天）。
+# 每项一条条件聚合查询，不取明细、不含业务原文；机密级拦截 = 审计里被 guard 拦下的（带命中类别或 reason=guard）。
+BJ = timedelta(hours=8)
+
+
+def _daily(db: Session, col, starts: list[datetime], *where) -> list[int]:
+    from sqlalchemy import case, func
+
+    ends = starts[1:] + [starts[-1] + timedelta(days=1)]
+    cols = [func.coalesce(func.sum(case(((col >= a) & (col < b), 1), else_=0)), 0) for a, b in zip(starts, ends)]
+    row = db.execute(select(*cols).where(col >= starts[0], *where)).one()
+    return [int(x) for x in row]
+
+
+@router.get("/status-trend")
+def status_trend(db: Session = Depends(get_db)) -> dict:
+    from sqlalchemy import or_
+
+    from ..models import AuditLog, Job
+    from ..models.usage import LlmUsage
+
+    today = (utcnow() + BJ).replace(hour=0, minute=0, second=0, microsecond=0) - BJ
+    starts = [today - timedelta(days=6 - i) for i in range(7)]
+    s = get_settings()
+    waiting, _ = gateway.queue_state()
+    guard = or_(AuditLog.action == "guard.check", AuditLog.detail.like('%"kinds"%'),
+                AuditLog.detail.like('%"reason": "guard"%'))
+    return {
+        "days": [(d + BJ).strftime("%m-%d") for d in starts],
+        "queue": {"waiting": waiting, "alert": s.llm_queue_alert},
+        "llm_calls": _daily(db, LlmUsage.at, starts),
+        "guard_blocks": _daily(db, AuditLog.at, starts, AuditLog.result == "blocked", guard),
+        "job_failed": _daily(db, Job.finished_at, starts, Job.status == "failed"),
+    }
+
+
 @router.post("/jobs/selfcheck", status_code=202)
 def enqueue_selfcheck(db: Session = Depends(get_db), admin: User = Depends(current_user)) -> dict:
     """排一个 worker 自检任务（连数据库、在项目区写读删一个测试对象），用于部署后确认后台任务链路。"""
