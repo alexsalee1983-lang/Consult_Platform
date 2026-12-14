@@ -29,8 +29,15 @@ def _literals(path: Path) -> list[tuple[int, str]]:
         if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
         and n.body and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)
     }
+    # LEGACY_* 常量是“照认旧写法”的输入兼容表（如旧版签字页印的“标准档”），不对用户显示，不扫
+    legacy = {
+        id(c)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("LEGACY_") for t in n.targets)
+        for c in ast.walk(n.value)
+    }
     return [(n.lineno, n.value) for n in ast.walk(tree)
-            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs]
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs | legacy]
 
 
 def _strip(s: str) -> str:
@@ -48,7 +55,7 @@ def test_backend_strings_use_glossary_terms() -> None:
 
 def test_scan_catches_old_words(tmp_path: Path) -> None:
     f = tmp_path / "x.py"
-    f.write_text('"""严格档 文档字符串不扫"""\n# 严格档 注释不扫\nMSG = "严格档项目不收"\n', encoding="utf-8")
+    f.write_text('"""严格档 文档字符串不扫"""\n# 严格档 注释不扫\nMSG = "严格档项目不收"\nLEGACY_X = {"严格档": "严格保护"}\n', encoding="utf-8")
     assert [(line, s) for line, s in _literals(f) if any(w in s for w in _banned())] == [(3, "严格档项目不收")]
 
 
