@@ -77,6 +77,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A"),
     ("GET", "/api/projects/BANK-A/panorama"),
     ("GET", "/api/projects/BANK-A/cockpit"),   # 六期 A183 续驾驶舱首屏聚合
+    ("GET", "/api/projects/BANK-A/timeline"),   # 六期 A197 动态时间线
     ("POST", "/api/projects"),
     ("GET", "/api/catalog/products"),
     ("GET", "/api/confirmations"),

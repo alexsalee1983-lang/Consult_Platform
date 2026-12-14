@@ -1,0 +1,15 @@
+{
+  "source": {
+    "agent": { "label": "Agent 产出", "tone": "c-v", "hint": "由 Agent 起草或生成，未经人工改写" },
+    "platform": { "label": "平台规则", "tone": "c-c", "hint": "平台按已登记的规则自动完成" },
+    "human": { "label": "人工", "tone": "c-n", "hint": "由人撰写或操作" }
+  },
+  "basis": {
+    "cited": { "label": "有依据", "tone": "c-n", "hint": "引用了项目证据或知识条目，且都核对得上" },
+    "missing": { "label": "缺依据", "tone": "c-a", "hint": "没有引用证据或知识条目，或有引用核对不上" }
+  },
+  "confirm": {
+    "pending": { "label": "待人确认", "tone": "c-a", "hint": "Agent 产出，交付件签署前须由人核过" },
+    "done": { "label": "已人工确认", "tone": "c-g", "hint": "所在交付件已签署" }
+  }
+}

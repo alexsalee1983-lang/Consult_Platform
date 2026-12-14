@@ -1,10 +1,12 @@
 // 驾驶舱四页统一版式（五期 A75，示意 design/screens/26）：输入、需求、分析、输出四页共用。
 // ① 状态一行：当前关口 + 待确认 / 已确认 / 需更新 / 已冻结计数；② 待你做：只放专家要做的事，条目与左栏待办数、
 // 全景“待我处理”同一来源（cockpit/view.js cockpitTodos）；③ 页面正文；④ 记录区默认折叠。Agent 与后台过程不上页面。
+// 六期 A197：⑤ 项目动态默认折叠，只出结果与自动推进的规则、原因（不出 Agent 内部过程）。
 import { Link } from "react-router";
 import { groupSign, pmGates, segTodos, STATES } from "../cockpit/view.js";
 import { LoadFail } from "./common.jsx";
 import GateSign from "./GateSign.jsx";
+import Timeline from "./Timeline.jsx";
 import { useCockpit } from "../cockpit/useCockpit.js";
 
 // 全景里的确认卡在全景抽屉里办：带 focus 回全景直接打开
@@ -59,6 +61,8 @@ export default function CockpitDesk({ code, seg, counts, queue, records, desk, o
           {records.body}
         </details>
       )}
+
+      <Timeline code={code} title="项目动态" />
     </div>
   );
 }

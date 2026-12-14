@@ -44,6 +44,9 @@ MATRIX = [
     # 驾驶舱首屏聚合（六期 A183 续）：同项目可见性，成员 200、非成员 404
     (("GET", "/api/projects/BANK-A/cockpit", None),     (200, 404, 403, 403, 403)),
     (("GET", "/api/projects/GRID-B/cockpit", None),     (404, 404, 403, 403, 403)),
+    # 动态时间线（六期 A197）：同项目可见性，成员 200、非成员 404
+    (("GET", "/api/projects/BANK-A/timeline", None),    (200, 404, 403, 403, 403)),
+    (("GET", "/api/projects/GRID-B/timeline?deliverable=D1", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/agent-activity/knowledge", None),    (404, 404, 404, 404, 404)),
     (("POST", "/api/agent-activity/knowledge/jobs/999999/retry", None), (404, 404, 404, 404, 404)),
     (("GET", "/api/agent-activity/projects", None),     (404, 404, 404, 404, 404)),

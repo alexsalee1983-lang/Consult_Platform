@@ -409,6 +409,11 @@ export const api = {
   project: (code) => request(`/api/projects/${encodeURIComponent(code)}`),
   assessment: (code) => request(`/api/projects/${encodeURIComponent(code)}/assessment`),
   cockpit: prefetchCockpit,   // issue 1462：驾驶舱首屏聚合，只预取进共用表，不返回数据
+  // 六期 A197（#1441）：项目与对象动态时间线；deliverable 给编号只出该交付件的，before 取上一页 next_before
+  timeline: (code, { deliverable = "", before = null, limit = 30 } = {}) => {
+    const q = new URLSearchParams({ limit: String(limit), ...(deliverable ? { deliverable } : {}), ...(before ? { before: String(before) } : {}) });
+    return request(`/api/projects/${encodeURIComponent(code)}/timeline?${q}`);
+  },
   panorama: (code, runs = false) =>   // 四期 A25① 全景；A29 runs = 多出“Agent 运行”一行
     request(`/api/projects/${encodeURIComponent(code)}/panorama${runs ? "?runs=1" : ""}`),
   // 处理确认卡：选一个选项（choice）或写意见（resolution），或两者都有
