@@ -21,13 +21,13 @@
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import (AgentRun, Deliverable, DeliverableSection, Evidence, Project, ProjectMember, QualityReview,
                       SectionVersion, SummaryCard, User)
@@ -41,10 +41,6 @@ PLATFORM = "platform"
 
 def enabled() -> bool:
     return get_settings().auto_flow
-
-
-def _aware(t: datetime) -> datetime:
-    return t.replace(tzinfo=UTC) if t.tzinfo is None else t
 
 
 def _member(db: Session, project: Project, username: str) -> User | None:
@@ -86,8 +82,8 @@ def _evidence_ready(db: Session, project: Project) -> tuple[str, datetime] | Non
             rows.append((e.created_by, e.created_at))
     if not rows:
         return None
-    by, at = max(rows, key=lambda r: _aware(r[1]))
-    return by, _aware(at)
+    by, at = max(rows, key=lambda r: aware(r[1]))
+    return by, aware(at)
 
 
 def scan_runs(db: Session, project: Project | None = None, now: datetime | None = None) -> list[str]:
@@ -146,7 +142,7 @@ def _review_rule(db: Session, d: Deliverable, now: datetime) -> str:
     if last.agent_code:
         return RULE_REVIEW_CHAIN
     idle = timedelta(hours=get_settings().auto_review_idle_hours)
-    return RULE_REVIEW_IDLE if now - _aware(last.created_at) >= idle else ""
+    return RULE_REVIEW_IDLE if now - aware(last.created_at) >= idle else ""
 
 
 def scan_reviews(db: Session, project: Project | None = None, now: datetime | None = None) -> list[str]:

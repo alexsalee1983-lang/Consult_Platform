@@ -6,6 +6,7 @@ FastAPI 默认把出错字段的原始输入（input）和校验上下文（ctx�
 """
 import json
 import re
+from typing import Any
 
 from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -62,3 +63,25 @@ async def reject_control_chars(request: Request) -> None:
                 return   # 不是合法 JSON：交给 FastAPI 按 422 处理
     if bad:
         raise HTTPException(422, "内容含有不允许的控制字符")
+
+
+class ServiceError(Exception):
+    """业务异常基类（A196 CQ-04）：status 为 HTTP 状态码，detail 原样作为响应体的 detail（字符串或结构化对象）。
+
+    各模块原先各写一份同形异常类（约 80 份），现统一继承它并保留各自类名，接口层原有的
+    `except svc.XxxError as e: raise HTTPException(e.status, e.detail)` 照旧有效；漏写 try 的接口由
+    service_error_handler 转成同样的 {"detail": ...} 响应，不再变成 500。
+    """
+
+    summary: str | None = None  # detail 不是字符串时 str(e) 用它，免得把结构化 detail 整个塞进异常消息
+
+    def __init__(self, status: int, detail: Any) -> None:
+        super().__init__(detail if isinstance(detail, str) else (self.summary or str(detail)))
+        self.status = status
+        self.detail = detail
+
+
+async def service_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """未被接口捕获的业务异常：与 HTTPException(status, detail) 返回形状一致。"""
+    assert isinstance(exc, ServiceError)
+    return JSONResponse(status_code=exc.status, content={"detail": exc.detail})

@@ -31,6 +31,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..models import InterviewSchedule, Meeting, MeetingItem, Project, User
 from ..products.config import catalog_dir
+from ..core.errors import ServiceError
 
 DEFAULT_MINUTES = 60
 GAP_MINUTES = 15
@@ -341,10 +342,8 @@ def saved_out(row: InterviewSchedule | None) -> dict | None:
             "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None}
 
 
-class FlowError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class FlowError(ServiceError):
+    pass
 
 
 def save(db: Session, user: User, project: Project, sessions: list[dict], auto: list[dict] | None = None) -> dict:

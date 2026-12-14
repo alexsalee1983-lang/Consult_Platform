@@ -35,6 +35,7 @@ from ..models import (
     User,
 )
 from ..services import guard
+from ..core.errors import ServiceError
 
 ACK_CODES = ("D4", "D5")
 DEFAULT_SIGN_DAYS = 3
@@ -44,10 +45,8 @@ ROUTES = {"content": "内容问题 → 交付件批注", "scope": "范围问题 
 NOT_MANAGER = "只有本项目项目经理能做"
 
 
-class PlanError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class PlanError(ServiceError):
+    pass
 
 
 def _num(x: float) -> float | int:

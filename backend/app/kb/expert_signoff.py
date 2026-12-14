@@ -31,6 +31,7 @@ from app.core.yamlx import yaml_load
 from ..core import audit
 from ..core.config import get_settings
 from ..models import AuditLog, User
+from ..core.errors import ServiceError
 
 SLOT_ACTION = "kb.slot_signoff"
 DOMAIN_ACTION = "kb.domain_review"
@@ -43,10 +44,8 @@ LINK = "/kb/card/signoff"                     # #1234 K2：卡内处理，旧地
 MAX_QUERY, MAX_NAME, MAX_NOTE, MAX_NEED = 200, 16, 500, 20
 
 
-class SignoffError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class SignoffError(ServiceError):
+    pass
 
 
 def _sha(obj: Any) -> str:

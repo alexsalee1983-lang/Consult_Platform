@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from ..models import Finding, Project
 from ..services import guard
 from . import assessment, judgment
+from ..core.errors import ServiceError
 
 STATUSES = ("draft", "confirmed", "signed", "remediating", "verified")
 CONCLUSIONS = ("met", "partial", "unmet", "insufficient", "na")
@@ -36,11 +37,8 @@ SCORE_FIELDS = ("current_score", "target_score")
 EMPTY = ("—", "-", "无", "")
 
 
-class FindingError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class FindingError(ServiceError, ValueError):
+    pass
 
 
 def _key(control_code: str, item: str) -> str:

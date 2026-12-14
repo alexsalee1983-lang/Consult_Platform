@@ -34,6 +34,7 @@ from ..core.permissions import membership
 from ..models import Meeting, MeetingEvent, MeetingItem, Project, User
 from ..services import gateway, guard, jobs, storage
 from . import bulk, contract_checks, evidence, loops, requirements
+from ..core.errors import ServiceError
 
 
 @dataclass(frozen=True)
@@ -134,10 +135,8 @@ AGENT = contract_checks.AGENT
 _DCODE = re.compile(r"D\d+")
 
 
-class MeetingError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class MeetingError(ServiceError):
+    pass
 
 
 # ---- 建会与查询 ----

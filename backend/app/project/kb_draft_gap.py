@@ -22,6 +22,7 @@ from ..kb import acquisition as acq
 from ..kb import gap_loop, gap_pool, reconcile
 from ..models import Deliverable, KbGap, Project, User
 from . import deliverables, kb_precheck, kb_writable
+from ..core.errors import ServiceError
 
 KIND = "draft"
 LABEL = {"ok": "可写", "weak": "勉强", "blocked": "不能写"}
@@ -30,10 +31,8 @@ NOT_FOUND = "找不到"
 NO_MAPPING = "依据缺映射，由知识侧补映射后自动出缺口"
 
 
-class DraftGapError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class DraftGapError(ServiceError):
+    pass
 
 
 def slot_state(s: dict[str, Any]) -> str:

@@ -25,6 +25,7 @@ from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import KbSource, KbSourceEvent, User
 from ..services import guard
 from . import authority
+from ..core.errors import ServiceError
 
 STATUSES = ("candidate", "trial", "active", "demoted", "retired")
 STATUS_LABELS = {"candidate": "候选", "trial": "试用", "active": "正式", "demoted": "降级", "retired": "停用"}
@@ -45,11 +46,8 @@ TEXT_FIELDS = ("name", "publisher", "license", "note")
 EDITABLE = ("name", "url", "license", "authority_kind", "publisher", "note")
 
 
-class SourceError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class SourceError(ServiceError):
+    pass
 
 
 def _host(url: str) -> str:

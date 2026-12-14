@@ -25,6 +25,7 @@ from ..core.db import utcnow
 from ..models import Confirmation, Deliverable, Project, ReviewWaiver, User
 from ..services import guard
 from . import confirmations, deliverables, quality, review_issues, revise, revision_features
+from ..core.errors import ServiceError
 
 SUGGEST_KIND = "改稿建议"            # 五期 A63：顾问对话确认落地的改稿建议卡（app/project/landing.py 生成）
 PROCESS_KIND = "意见处理"            # 不在 confirmations.KINDS 里：Agent 不能发，只由写稿页处理时生成，生成即已处理
@@ -43,10 +44,8 @@ _PARA_NO = re.compile(r"第\s*(\d{1,3})\s*段")
 MIN_SHARED = 3                       # 字面重合：至少共有 3 个相邻二字组才算指到这一段
 
 
-class CommentError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class CommentError(ServiceError):
+    pass
 
 
 @dataclass

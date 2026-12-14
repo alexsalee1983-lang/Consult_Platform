@@ -35,6 +35,7 @@ from ..models import Confirmation, Project, User
 from ..products import config
 from ..services import guard
 from . import configs, evidence, requirements
+from ..core.errors import ServiceError
 
 UNWRITTEN = ("合同未写明", "待澄清")
 GATES = ("启动", "调研", "分析", "设计", "验收")
@@ -55,10 +56,8 @@ _FOREVER = re.compile(r"永久|无限期|长期保存|不予删除|不删除|不
 _COMMERCIAL = re.compile(r"费用|报价|价格|金额|付款|追加|合同条款")
 
 
-class ContractError(ValueError):
-    def __init__(self, status: int, detail: object):
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class ContractError(ServiceError, ValueError):
+    pass
 
 
 # ---- 配置 ----

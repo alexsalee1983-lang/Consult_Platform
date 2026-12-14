@@ -27,6 +27,7 @@ from ..models import Confirmation, Meeting, MeetingEvent, MeetingItem, Project, 
 from ..services import guard
 from . import analysis_desk, customizations, findings, gap_judgement, meetings
 from . import survey as ssvc
+from ..core.errors import ServiceError
 
 KIND = "访谈后补充"
 AGENT = "访谈后补充"
@@ -37,11 +38,8 @@ CUSTOM_CATEGORIES = ("F",)   # 期望与约束：定为“改为…”同步成 
 MAX_HISTORY = 50
 
 
-class PostInterviewError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class PostInterviewError(ServiceError, ValueError):
+    pass
 
 
 def _answers(db: Session, project: Project) -> dict[str, list[SurveyAnswer]]:

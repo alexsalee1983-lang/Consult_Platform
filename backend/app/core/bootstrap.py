@@ -76,6 +76,12 @@ def check_settings(s: Settings) -> None:
         raise BootstrapError("生产环境不得关闭登录动态码（LOGIN_TOTP_DISABLED=true 只允许试用机，决策记录 2026-12-03）")
     if s.is_prod and s.rerank_external:
         raise BootstrapError("生产环境不得使用外部重排服务（RERANK_EXTERNAL=true 只允许开发和测试环境，决策记录 2026-11-14）")
+    if s.kb_candidate_days < 0:
+        raise BootstrapError(f"候选观察期天数不能为负数（KB_CANDIDATE_DAYS={s.kb_candidate_days}）")
+    if s.is_prod and s.kb_candidate_days == 0 and not (s.kb_ingest_dir and s.kb_ingest_user):
+        # 生产不设观察期时靠入库流水线评测退化整批撤回兜底（部署手册上线前检查第 15 项，#1228 Q1），两者缺一不可（A196）
+        raise BootstrapError("生产环境 KB_CANDIDATE_DAYS=0 时必须启用知识入库流水线（KB_INGEST_DIR、KB_INGEST_USER），"
+                             "否则候选不经观察也无整批撤回兜底")
     if s.is_prod and s.seed_demo_data:
         raise BootstrapError("生产环境不得写入演示数据（SEED_DEMO_DATA 要设为 false，见 docs/部署手册.md）")
     if s.is_prod:

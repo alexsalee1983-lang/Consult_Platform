@@ -22,7 +22,7 @@ from ..core import audit, sessions
 from ..services import config_registry, eval_gate, gateway, jobs, ops, owner_gate, runtime_config, usage
 from ..core.auth import current_user, password_expired
 from ..core.config import get_settings
-from ..core.db import get_db, utcnow
+from ..core.db import aware, get_db, utcnow
 from ..core.permissions import (
     EXCLUSIVE_ROLES,
     ROLE_NAMES,
@@ -75,12 +75,8 @@ class Credentials(BaseModel):
     totp_uri: str = ""
 
 
-def _aware(dt: datetime | None) -> datetime | None:
-    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=utcnow().tzinfo)  # SQLite 读回不带时区
-
-
 def _out(db: Session, u: User, pending: dict[str, dict[str, Any]] | None = None) -> UserOut:
-    lu = _aware(u.locked_until)
+    lu = aware(u.locked_until)
     locked = bool(lu and lu > utcnow())
     seen = ops.last_seen(u)
     days = get_settings().inactive_account_days

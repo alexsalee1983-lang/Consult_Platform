@@ -19,21 +19,19 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import KbItem, KbVersion, Message, User
 from ..models.deliverable import SectionVersion
-from . import labels, recheck
+from . import labels
 from . import refs as kb_refs
+from ..core.errors import ServiceError
 
 ARCHIVE_DAYS = 180
-_aware = recheck._aware
 
 
-class ArchiveError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
+class ArchiveError(ServiceError, ValueError):
+    pass
 
 
 @dataclass
@@ -43,7 +41,7 @@ class Cite:
 
     def hit(self, at: datetime | None) -> None:
         self.count += 1
-        at = _aware(at)
+        at = aware(at)
         if at is not None and (self.last is None or at > self.last):
             self.last = at
 
@@ -59,7 +57,7 @@ def citations(db: Session) -> dict[str, Cite]:
         for k in (src or {}).get("knowledge", []):
             if k.get("found") and k.get("ref"):
                 key = (str(canon.get(k["ref"]) or k["ref"]), section_id)
-                prev, at_ = last_in_section.get(key), _aware(at)
+                prev, at_ = last_in_section.get(key), aware(at)
                 if key not in last_in_section or (at_ is not None and (prev is None or at_ > prev)):
                     last_in_section[key] = at_
     out: dict[str, Cite] = defaultdict(Cite)
@@ -90,7 +88,7 @@ def candidates(db: Session, now: datetime | None = None, days: int = ARCHIVE_DAY
     out = []
     for item, v in _live(db):
         c = cites.get(item.doc_id)
-        created = _aware(item.created_at)
+        created = aware(item.created_at)
         if item.id in archived or (created is not None and created > cutoff):
             continue
         if c is None or c.last is None or c.last < cutoff:
@@ -160,13 +158,13 @@ def _cited_since(db: Session, cutoff: datetime) -> set[str]:
     rows = [(src, at) for src, at in db.execute(
         select(SectionVersion.sources, SectionVersion.created_at)
         .where(SectionVersion.agent_code != "", SectionVersion.created_at >= lo)).tuples()
-        if (a := _aware(at)) is not None and a >= cutoff]
+        if (a := aware(at)) is not None and a >= cutoff]
     raw = {k["ref"] for src, _ in rows for k in (src or {}).get("knowledge", []) if k.get("found") and k.get("ref")}
     canon = kb_refs.canonical(db, raw) if raw else {}
     out = {str(canon.get(r) or r) for r in raw}
     for refs, at in db.execute(select(Message.kb_refs, Message.created_at)
                                .where(Message.role == "assistant", Message.created_at >= lo)).tuples():
-        if (a := _aware(at)) is not None and a >= cutoff:
+        if (a := aware(at)) is not None and a >= cutoff:
             out |= {r.get("doc_id", "") for r in (refs or []) if isinstance(r, dict) and r.get("doc_id")}
     return out
 
@@ -180,7 +178,7 @@ def candidate_count(db: Session, now: datetime | None = None, days: int = ARCHIV
                       .join(KbVersion, KbVersion.id == KbItem.current_version_id)
                       .where(KbItem.retired.is_(False), KbVersion.status == "published",
                              or_(KbItem.created_at.is_(None), KbItem.created_at <= cutoff + _SLACK))).tuples()
-    old = [(i, d) for i, d, at in live if i not in archived and ((a := _aware(at)) is None or a <= cutoff)]
+    old = [(i, d) for i, d, at in live if i not in archived and ((a := aware(at)) is None or a <= cutoff)]
     if not old:
         return 0
     cited = _cited_since(db, cutoff)

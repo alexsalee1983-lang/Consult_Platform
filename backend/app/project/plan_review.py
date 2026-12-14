@@ -36,6 +36,7 @@ from ..services import gateway, guard, jobs
 from . import contract_checks, loops, plan_d5d7, requirements, revise, structured
 from . import deliverables as dsvc
 from . import meetings as mt
+from ..core.errors import ServiceError
 
 KIND = "review"
 CATEGORY = "R"
@@ -54,10 +55,8 @@ _MEASURE = re.compile(r"^RM:([A-Za-z0-9._-]{1,16})$")
 _MOVE = re.compile(r"^(\d{1,2})\+(\d{1,2})$")
 
 
-class ReviewError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class ReviewError(ServiceError):
+    pass
 
 
 # ---- 查询 ----

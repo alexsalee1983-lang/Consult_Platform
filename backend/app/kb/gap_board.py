@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import KbGap
 from . import gap_pool, health_snapshot, reconcile
 
@@ -72,12 +72,8 @@ def _match(info: Mapping[str, Any] | None, product: str | None, industry: str | 
                for p, i, j in info["scopes"])
 
 
-def _aware(dt: datetime | None) -> datetime | None:
-    return gap_pool._aware(dt)
-
-
 def _row(g: KbGap, info: Mapping[str, Any] | None, others: int, now: datetime) -> dict[str, Any]:
-    since = _aware(g.routed_at) or _aware(g.opened_at) or now
+    since = aware(g.routed_at) or aware(g.opened_at) or now
     chapters = len(info["chapters"]) if info else 0
     fix = HUMAN_PLANS.get(g.plan) or HUMAN_ROUTES.get(g.route) or FIX.get(g.route, "采集")
     return {"id": g.id, "key": g.gap_key[:200], "need": g.need, "layer": info["layer"] if info else "",
@@ -124,9 +120,9 @@ def board(db: Session, *, product: str | None = None, industry: str | None = Non
     closed = [g for g in db.scalars(select(KbGap).where(KbGap.status == "closed", KbGap.close_reason.in_(DONE),
                                                         KbGap.closed_at.is_not(None)))
               if _match(info.get(g.gap_key), product, industry, region, cell)]
-    week = [g for g in closed if _aware(g.closed_at) >= now - timedelta(days=7)]  # type: ignore[operator]
-    month = [g for g in closed if _aware(g.closed_at) >= now - timedelta(days=30)]  # type: ignore[operator]
-    spans = [(_aware(g.closed_at) - _aware(g.opened_at)).total_seconds() / 86400 for g in month]  # type: ignore[operator]
+    week = [g for g in closed if aware(g.closed_at) >= now - timedelta(days=7)]  # type: ignore[operator]
+    month = [g for g in closed if aware(g.closed_at) >= now - timedelta(days=30)]  # type: ignore[operator]
+    spans = [(aware(g.closed_at) - aware(g.opened_at)).total_seconds() / 86400 for g in month]  # type: ignore[operator]
 
     trend = reconcile._page_trend(health_snapshot.trend_v33(db, 90, end=now.date(), product=product))
     return {"filter": {"product": product or "", "industry": industry or "", "region": region or "", "cell": cell or "",

@@ -27,11 +27,12 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import Conversation, KnowledgeFeedback, KbItem, KbVersion, Message, Project, SectionVersion, User
 from ..services import guard
 from . import authority, gap_pool, recheck
 from .acquisition import Signal
+from ..core.errors import ServiceError
 
 RATINGS = {"useful": "有用", "outdated": "过时", "wrong": "不对"}
 FLAGS = ("outdated", "wrong")
@@ -43,10 +44,8 @@ HEALTH_TOP = 10
 FEEDBACK_REASON = "使用反馈："    # mark_flagged 写的 recheck_reason 前缀
 
 
-class FeedbackError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
+class FeedbackError(ServiceError, ValueError):
+    pass
 
 
 @dataclass
@@ -191,12 +190,12 @@ def mark_flagged(db: Session, doc_id: str, actor: str = "platform") -> bool:
     v = _live(db, doc_id)
     if v is None or v.recheck_state in recheck.OPEN_STATES:
         return False
-    times = [t for t in (recheck._aware(v.published_at), recheck._aware(v.recheck_at)) if t is not None]
+    times = [t for t in (aware(v.published_at), aware(v.recheck_at)) if t is not None]
     cutoff = max(times) if times else None
     counts = dict.fromkeys(FLAGS, 0)
     for rating, at in db.execute(select(KnowledgeFeedback.rating, KnowledgeFeedback.updated_at)
                                  .where(KnowledgeFeedback.doc_id == doc_id, KnowledgeFeedback.rating.in_(FLAGS))).tuples():
-        if cutoff is None or recheck._aware(at) >= cutoff:
+        if cutoff is None or aware(at) >= cutoff:
             counts[rating] += 1
     if sum(counts.values()) < MIN_FLAGS:
         return False

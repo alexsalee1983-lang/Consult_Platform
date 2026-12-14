@@ -34,11 +34,12 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.audit_names import name as action_name
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import AuditLog, ClientRequest, Evidence, Project, ProjectDocument, User
 from ..services import guard
 from .deletion import add_working_days
+from ..core.errors import ServiceError
 
 BJ = timezone(timedelta(hours=8))
 WORKING_DAYS = 5
@@ -56,14 +57,8 @@ OPEN, DONE = "open", "done"
 REF_MAX = 64
 
 
-class RequestError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
-
-
-def aware(t: datetime) -> datetime:
-    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+class RequestError(ServiceError):
+    pass
 
 
 def due_of(kind: str, received_at: datetime) -> datetime:

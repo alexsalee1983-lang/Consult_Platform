@@ -26,6 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Deliverable, DeliverableSection, Project, SectionVersion
+from ..core.errors import ServiceError
 
 _EVIDENCE = re.compile(r"^(?:(?:I|D|O|S)-\d{2,4}(?:-\d{1,3})?|[A-Z]{2,8}-[A-Z]{2,8}-\d{3})$")   # A80：答案池题号
 MAX_ITEMS = 300
@@ -34,10 +35,8 @@ LEVELS = ("高", "中", "低")
 PHASES = {"短期": (1, 6), "中期": (7, 18), "长期": (19, 36)}
 
 
-class StructuredError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class StructuredError(ServiceError, ValueError):
+    pass
 
 
 class _Strict(BaseModel):

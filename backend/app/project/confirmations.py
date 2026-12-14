@@ -24,6 +24,7 @@ from ..models import Agent, Confirmation, Project, User
 from ..services import guard
 from . import card_cap, card_model, deliverables, judgment
 from . import cards as summary_cards
+from ..core.errors import ServiceError
 
 KINDS = ("方案取舍", "来源冲突", "证据不足", "范围确认", "入库确认", "知识不足",   # 知识不足：三期 A12，平台按槽位发
          "发现表确认")                                                     # 四期 D4：差距分析后平台发（runs）
@@ -35,11 +36,8 @@ MAX_RESOLUTION = 2000
 _KEY_PREFIX = re.compile(r"^\s*([A-Fa-f])(?:\s*[.．、:：)）]\s*|\s+)")   # “A ”“B．”“C）”这类选项字母前缀
 
 
-class ConfirmationError(ValueError):
-    def __init__(self, status: int, detail):
-        super().__init__(detail if isinstance(detail, str) else "被拒绝")
-        self.status = status
-        self.detail = detail
+class ConfirmationError(ServiceError, ValueError):
+    summary = "被拒绝"
 
 
 def _guard(db: Session, user: User, project: Project, action: str, text: str, **meta) -> None:
