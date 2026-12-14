@@ -31,7 +31,7 @@ export default function FromBack() {
   const target = fromOf(loc) || (task ? TASKS : null);
   useEffect(() => {
     if (!task) return undefined;
-    const f = () => api.myTasks().then((d) => {
+    const f = () => api.myTasks({ brief: true }).then((d) => {
       if (stillOpen(d.tasks, task)) return;
       clearTaskBack();
       navigate(`${TASKS}?done=1`, { replace: true });
