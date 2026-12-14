@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
@@ -48,15 +50,13 @@ from .api import practice as practice_api   # 六期 #1251 练习项目
 from .api import client_errors as client_errors_api   # 六期 A184 前端错误上报
 from .core import audit as core_audit
 from .core.auth import authenticate
-from .core.bootstrap import check_db_accounts, check_settings, encrypt_plaintext_rows, ensure_initial_users, ensure_test_memberships
+from .core.bootstrap import check_settings
 from .core.config import get_settings
-from .core.db import SessionLocal, engine, kb_engine
+from .core.db import SessionLocal
 from .core.errors import out_of_range_handler, reject_control_chars, validation_error_handler
 from .core.metrics import MetricsMiddleware, register_state_collector, start_server
-from .core.migrate import upgrade_to_head
 from .services import jobs, runtime_config, storage
-from .project import configs as project_configs
-from .seed import seed, seed_signed_sample
+from .startup import init_once
 
 _settings = get_settings()
 check_settings(_settings)  # 配置不安全时直接拒绝启动
@@ -65,17 +65,11 @@ check_settings(_settings)  # 配置不安全时直接拒绝启动
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     jobs.validate_handlers()   # 处理器签名不一致直接拒绝启动（四期 G7）
-    check_db_accounts(_settings, [engine, kb_engine])  # 生产不用超级用户连库，迁移之前检查
-    upgrade_to_head()
-    with SessionLocal() as db:
-        encrypt_plaintext_rows(db)
-        ensure_initial_users(db, _settings)
-        if _settings.seed_demo_data:
-            seed(db)
-            seed_signed_sample(db)
-        ensure_test_memberships(db, _settings)
-        project_configs.backfill(db)
-        runtime_config.sync(db)   # 四期 G3②：页面改过的运行层配置覆盖 .env
+    if os.environ.get("APP_INIT_DONE") == "1":  # 多进程：入口已在起 worker 前做过初始化（G11 #1423）
+        with SessionLocal() as db:
+            runtime_config.sync(db)   # 本进程的 settings 追到库里最新的运行层配置
+    else:
+        init_once()
     if storage.enabled():
         try:
             storage.ensure_buckets()
@@ -83,7 +77,12 @@ async def lifespan(app: FastAPI):
             logging.getLogger(__name__).warning("对象存储建桶失败：%s", type(e).__name__)
     register_state_collector()
     start_server(_settings.metrics_port)
+    follower = None
+    if int(os.environ.get("WEB_CONCURRENCY", "1") or 1) > 1:  # 多进程：定时追别的进程改过的运行层配置（G11 #1423）
+        follower = asyncio.create_task(runtime_config.follow(10))
     yield
+    if follower:
+        follower.cancel()
 
 
 # 默认所有接口都要登录（authenticate 内有公开接口白名单），各路由再按角色和项目成员检查；

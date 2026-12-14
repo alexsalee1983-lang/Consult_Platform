@@ -12,10 +12,11 @@ const W = 640, H = 92;
 const LEGEND = [["var(--tx3)", "计划"], ["var(--cyan)", "按期"], ["var(--amber)", "顺延"], ["var(--crim)", "落后"], ["var(--ok)", "已完成"]];
 
 function Kpi({ label, value, tone }) {
+  const c = tone ? `var(--${tone})` : undefined;
   return (
-    <div className="pnl pad" style={{ gap: 2 }}>
+    <div className="pnl pad g2">
       <span className="cap">{label}</span>
-      <span className="kpi-v" style={{ color: tone ? `var(--${tone})` : undefined }}>{value}</span>
+      <span className={`kpi-v${tone ? " tx-c" : ""}`} style={{ "--c": c }}>{value}</span>
     </div>
   );
 }
@@ -25,7 +26,7 @@ export function Forecast({ plan }) {
   const t = timeline(plan, W);
   if (!t.points.length) return <EmptyState title="还没有带日期的里程碑">在启动包或合同要点卡写明周期与里程碑后自动出预测。</EmptyState>;
   return (
-    <figure style={{ margin: 0 }} aria-label="关口预测时间线">
+    <figure className="m0" aria-label="关口预测时间线">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img">
         <line x1={0} x2={W} y1={46} y2={46} stroke="var(--ln2)" />
         {t.ticks.map((k) => (
@@ -45,7 +46,7 @@ export function Forecast({ plan }) {
         ))}
       </svg>
       <figcaption className="row sub wrap g12">
-        {LEGEND.map(([c, n]) => <span key={n} className="row g4"><i style={{ width: 8, height: 8, borderRadius: "var(--r-1)", background: c, display: "inline-block" }} />{n}</span>)}
+        {LEGEND.map(([c, n]) => <span key={n} className="row g4"><i className="lg-sq" style={{ "--c": c }} />{n}</span>)}
         {plan.blackouts?.length > 0 && <span>已避开客户不可用时段 {plan.blackouts.map((b) => `${b.from}～${b.to}`).join("、")}</span>}
       </figcaption>
     </figure>
@@ -87,9 +88,8 @@ function Weekly({ code }) {
   }, [code]);
   if (!draft) return <Loading error={error} />;
   return (
-    <div className="pad" style={{ padding: 0 }}>
-      <textarea aria-label="周报正文" value={text} onChange={(e) => setText(e.target.value)} rows={14}
-        style={{ width: "100%", background: "var(--s2)", color: "var(--tx)", border: "1px solid var(--ln2)", borderRadius: "var(--r-1)", padding: 10, font: "inherit", fontSize: "var(--fs-5)" }} />
+    <div>
+      <textarea aria-label="周报正文" value={text} onChange={(e) => setText(e.target.value)} rows={14} className="ta-full" />
       <div className="sub">{draft.note}</div>
       <ClientFileBench code={code} kind="weekly" title="周报" base={text} onAdopt={setText}
         onEdit={() => document.querySelector("textarea[aria-label='周报正文']")?.focus()}
@@ -103,7 +103,7 @@ function Weekly({ code }) {
 function Panel({ title, n, children }) {
   return (
     <section className="pnl pad">
-      <div className="row"><span className="cap">{title}</span>{n != null && <span className="sub" style={{ marginLeft: "auto" }}>{n}</span>}</div>
+      <div className="row"><span className="cap">{title}</span>{n != null && <span className="sub ml-a">{n}</span>}</div>
       {children}
     </section>
   );
@@ -129,7 +129,7 @@ export default function PmLine({ code, part = "all" }) {
         <div key={g.kind}>
           <div className="row"><b>{g.kind}</b><span className="sub">{g.items.length} 项{g.overdue ? `，逾期 ${g.overdue}` : ""}</span></div>
           <ul className="lst">{g.items.map((x, i) => (
-            <li key={i} style={{ color: x.overdue ? "var(--crim)" : undefined }}>
+            <li key={i} className={x.overdue ? "tx-r" : undefined}>
               {x.what}{x.due && <span className="sub"> · {x.due}{x.overdue ? " 已逾期" : " 到期"}</span>}
             </li>))}
           </ul>
@@ -140,7 +140,7 @@ export default function PmLine({ code, part = "all" }) {
   const issuePanel = (
     <Panel title="问题与风险" n={issues.items.length}>
       {issues.items.length ? <ul className="lst">{issues.items.map((x, i) => (
-        <li key={i}><span className="u-chip" style={{ background: x.kind === "risk" ? "var(--crim-d)" : "var(--amber-d)", color: x.kind === "risk" ? "var(--crim)" : "var(--amber)" }}>
+        <li key={i}><span className={`u-chip ${x.kind === "risk" ? "c-r" : "c-a"}`}>
           {x.kind === "risk" ? "风险" : "问题"}</span> {x.text}</li>))}</ul> : <EmptyState title="没有问题与风险">访谈、会议里提出的问题和风险会自动记到这里。</EmptyState>}
     </Panel>
   );

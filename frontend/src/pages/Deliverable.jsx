@@ -708,7 +708,7 @@ export default function Deliverable({ code, dcode }) {
         </div>
       )}
       {dropped && <div className="pnl pad sub" role="note" aria-label="已去掉">按定制项 C-{d.dropped} 整份去掉，项目经理已确认：驾驶舱不再等它，下游交付件不引用。撤回该定制项即恢复。</div>}
-      <div className="kb3" style={dropped ? { opacity: 0.5 } : undefined}>
+      <div className={`kb3${dropped ? " op5" : ""}`}>
         <div className="col g14 mw0">
           {!dropped && !signed && <BasisChangedBar sections={d.sections} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
           {!dropped && signed && <ErrataCard code={code} dcode={dcode} sections={d.sections} revision={d.revision}

@@ -3,12 +3,10 @@ import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 
 // 四期 B44：知识专家便利性——对照审核、改完即认可、分组成批认可、我的专长。规则以后端 app/kb/expert_ux.py 为准
-const DIFF = { background: "var(--amber-d)", color: "var(--amber)", borderRadius: "var(--r-1)" };
-const FLAG = { borderLeft: "3px solid var(--amber)", paddingLeft: 8 };
 
 function Segs({ segs }) {
   return segs.map((s, i) => (s.same ? <span key={i}>{s.text}</span>
-    : <mark key={i} style={DIFF} title="与另一侧不一致">{s.text}</mark>));
+    : <mark key={i} className="ex-diff" title="与另一侧不一致">{s.text}</mark>));
 }
 
 // 对照审核：条目段落与所引依据原文并排，出入处高亮；Agent 意见并列，存疑处标出
@@ -24,14 +22,14 @@ export function ComparePanel({ versionId }) {
       {d.flags.length ? (
         <div>
           <div className="sub">只看这 {d.flags.length} 处标出的地方：</div>
-          <ul className="lst">{d.flags.map((f) => <li key={f.where} style={FLAG}>{f.reason}</li>)}</ul>
+          <ul className="lst">{d.flags.map((f) => <li key={f.where} className="ex-flag">{f.reason}</li>)}</ul>
         </div>
       ) : <div className="sub">没有标出的地方：引用与原文对得上，Agent 也没提问题，扫一眼即可。</div>}
       {d.citations.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <div className="grid2 g8">
           <div className="sub">条目里写的</div><div className="sub">依据原文</div>
           {d.citations.map((c, i) => [
-            <div key={`e${i}`} style={c.flag ? FLAG : undefined}>
+            <div key={`e${i}`} className={c.flag ? "ex-flag" : undefined}>
               <div className="mono sub">{c.document} {c.clause}{c.flag && <> <span className="u-chip c-a">{c.flag}</span></>}</div>
               <div className="pre"><Segs segs={c.entry_segments} /></div>
             </div>,
@@ -49,7 +47,7 @@ export function ComparePanel({ versionId }) {
         {a.reviewed ? (
           <>
             {a.basis && <div>{a.basis}</div>}
-            {a.issues.length > 0 && <ul className="lst">{a.issues.map((x) => <li key={x} style={FLAG}>{x}</li>)}</ul>}
+            {a.issues.length > 0 && <ul className="lst">{a.issues.map((x) => <li key={x} className="ex-flag">{x}</li>)}</ul>}
           </>
         ) : <div className="sub">Agent 还没出意见。</div>}
       </div>

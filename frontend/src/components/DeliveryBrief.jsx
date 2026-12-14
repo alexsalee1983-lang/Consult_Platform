@@ -97,7 +97,7 @@ function Burn({ b, kpi }) {
   const tone = kpi.over > 0 ? "var(--crim)" : "var(--cyan)";
   const step = Math.max(1, Math.ceil(b.weeks / 10));
   return (
-    <figure style={{ margin: 0 }} aria-label="累计人日">
+    <figure className="m0" aria-label="累计人日">
       <svg viewBox={`0 0 ${BW} ${BH}`} width="100%" role="img">
         <line x1={PADL} x2={BW - 8} y1={BH - PADB} y2={BH - PADB} stroke="var(--ln2)" />
         {Array.from({ length: b.weeks + 1 }, (_, w) => w).filter((w) => w > 0 && w % step === 0).map((w) => (
@@ -111,7 +111,7 @@ function Burn({ b, kpi }) {
         <circle cx={x(b.weeks)} cy={y(kpi.predicted)} r={3.5} fill={tone}><title>{`预测 ${kpi.predicted} 人日`}</title></circle>
       </svg>
       <figcaption className="row sub wrap g12">
-        <span>灰虚线 计划</span><span style={{ color: tone }}>预测 {kpi.predicted}</span><span>点线 估算 {kpi.est} 人日</span>
+        <span>灰虚线 计划</span><span className="tx-c" style={{ "--c": tone }}>预测 {kpi.predicted}</span><span>点线 估算 {kpi.est} 人日</span>
         <span>实际（已确认）人日待按人记录后补线</span>
       </figcaption>
     </figure>

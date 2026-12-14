@@ -35,7 +35,7 @@ export function ConfirmDialog({ title, risk, reason, code, okText = "确认", on
           <input className="inp" aria-label="输入代号确认" value={typed} onChange={(e) => setTyped(e.target.value)} />
         </label>
       )}
-      <div className="row" style={{ justifyContent: "flex-end" }}>
+      <div className="row je">
         <button type="button" className="u-btn" onClick={() => onDone(false)}>取消</button>
         <button type="button" className="u-btn confirm-ok" disabled={!reasonOk || !codeOk} onClick={ok}>{okText}</button>
       </div>

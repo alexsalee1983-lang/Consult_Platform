@@ -246,7 +246,7 @@ export default function StrictCards({ code, onChange }) {
         {shown.map((c) => (
           <li key={c.code}>
             <div className="sb">
-              <span><span className="mono" style={{ marginRight: 8 }}>{c.code}</span>{c.withdrawn ? <span className="sub">（已撤下）</span> : c.item}</span>
+              <span><span className="mono mr-2">{c.code}</span>{c.withdrawn ? <span className="sub">（已撤下）</span> : c.item}</span>
               {!c.withdrawn && (isManager || c.uploaded_by === user?.username) && (
                 <button className="u-btn sm" disabled={busy}
                   onClick={async () => (await askConfirm({ title: `撤下 ${c.code}？`, risk: `内容立即清空，不能恢复；交付件里引用 [${c.code}] 的地方会核对不上。` }))
