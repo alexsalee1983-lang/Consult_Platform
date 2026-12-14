@@ -146,3 +146,14 @@ test("K3：右栏“引用 · 复用”表——条目、引用次数、最后�
   expect([...r.querySelectorAll("tbody td")].map((x) => x.textContent)).toEqual(["虚拟告警分级模板", "37", "12-07"]);
   expect(r.textContent).toContain("零引用 3 条");
 });
+
+test("A187：视图、产品、行业、对照日期从地址还原（刷新/复制链接同一状态），切页签与下钻保留筛选", async () => {
+  await render("/kb/panorama?view=product&product=SOC&industry=银行&mode=asof&as_of=2026-12-01");
+  expect(calls.at(-1)).toBe("view=product&product=SOC&industry=%E9%93%B6%E8%A1%8C&as_of=2026-12-01");
+  expect(el.querySelector("input[aria-label='对照日期']").value).toBe("2026-12-01");
+  expect(el.querySelector("select[aria-label='行业']").value).toBe("银行");
+  await clickText("button[role=tab]", "统一本体");
+  expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C&as_of=2026-12-01");
+  await clickText("button[role=tab]", "现状");
+  expect(calls.at(-1)).toBe("view=ontology&industry=%E9%93%B6%E8%A1%8C");
+});
