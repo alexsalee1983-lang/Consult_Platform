@@ -1,7 +1,7 @@
 ---
 name: consult-coordinator
 display_name: 咨询协调 Agent（主入口）
-version: 0.1  # 2026-11-23 三期 C6①：咨询师（consultant-lead 0.4）+ 项目交付管理（delivery-pm 0.1）合并，Agent 收敛为 9 个的样板
+version: 0.2  # 0.2：2026-12-14 工序 v2（负责人“同意所有”，PR #1473）：变更改工期/交付件影响、会后只给建议去向；0.1： 2026-11-23 三期 C6①：咨询师（consultant-lead 0.4）+ 项目交付管理（delivery-pm 0.1）合并，Agent 收敛为 9 个的样板
 phase: 三期
 primary_users: 交付顾问、项目经理
 model_tier: 标准

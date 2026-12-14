@@ -1,7 +1,7 @@
 ---
 name: delivery-pm
 display_name: 项目交付管理 Agent
-version: 0.1
+version: 0.2  # 0.2：2026-12-14 工序 v2（负责人“同意所有”，PR #1473）：变更改工期/交付件影响、纪要分发、范围确认单取自全景基线
 phase: 二期起独立运行，由咨询师 Agent 转交（一期曾以咨询师 Agent 的"项目管理模式"运行）
 primary_users: 项目经理、交付顾问
 knowledge_access:
