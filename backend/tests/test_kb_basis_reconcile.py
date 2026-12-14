@@ -13,9 +13,9 @@ from app.kb import basis_reconcile as br
 from app.kb import reg_lifecycle as rl
 from app.kb import review as rv
 from app.kb.items import ItemMeta, VersionContent
-from app.models import AuditLog, KbGap, KbItem, KbVersion, User
+from app.models import AuditLog, KbGap, KbItem, KbVersion
 
-from .conftest import create_user
+from .conftest import user_row
 
 TAG = uuid.uuid4().hex[:6].upper()
 STD = f"GB/T 8{TAG[:4]}"
@@ -28,10 +28,7 @@ VAGUE = f"示范多版本指引{TAG}"
 DAY = date(2032, 2, 1)
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 @pytest.fixture(scope="module")

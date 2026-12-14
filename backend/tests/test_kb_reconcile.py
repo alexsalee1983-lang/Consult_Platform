@@ -374,6 +374,7 @@ def test_api_roles():
     assert cons.get("/api/kb/health/overview").status_code == 200                       # 六期 A170：业务角色只读
 
 
+# 结构守卫（A196 #1440 核对）：按源码文本断言是有意的（跨文件/跨语言契约），行为测试替代不了。
 def test_agent_md_take_b70_shape():
     """同 PR 改 kb-builder 模式 H / F 输入取对账结果、compliance-basis 依据库缺口格式与对账一致（负责人 12-05“ok”）。"""
     from pathlib import Path

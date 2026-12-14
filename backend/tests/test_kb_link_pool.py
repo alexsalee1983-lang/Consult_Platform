@@ -379,6 +379,7 @@ def test_expire_name_registered():
     assert link_pool.EXPIRE_ACTION in NAMES
 
 
+# 结构守卫（A196 #1440 核对）：按源码文本断言是有意的（跨文件/跨语言契约），行为测试替代不了。
 def test_pool_summary_card_opens_low_confidence_card():
     """K2 ②：待挂载池汇总卡（确认低置信标签）直达 /kb/card/low 卡内逐条挂，不再落缺口页。"""
     assert link_pool.LOW_LINK == "/kb/card/low"

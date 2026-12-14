@@ -19,15 +19,12 @@ from app.kb.items import ItemMeta, VersionContent
 from app.models import AuditLog, KbItem, KbVersion, User  # noqa: F401
 from app.services import gateway, jobs
 
-from .conftest import create_user, on_postgres
+from .conftest import create_user, on_postgres, user_row
 
 TAG = "检索测试"
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 @pytest.fixture(scope="module")

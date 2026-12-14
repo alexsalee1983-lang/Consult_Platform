@@ -1,4 +1,5 @@
 // 六期 A187：状态进地址——登录前的完整地址（?query#hash）登录后还原、#锚点滚动生效、面包屑认深度档专有段、
+// 结构守卫（A196 #1440 核对）：末条约定断言（push/replace 写法与模块约定文档），其余用例是渲染断言；按源码文本断言是有意的，行为测试替代不了。
 // 页签切换 push / 筛选 replace 的约定。接口打桩，只用虚拟数据。
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

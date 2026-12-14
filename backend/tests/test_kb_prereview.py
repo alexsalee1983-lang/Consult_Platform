@@ -104,7 +104,7 @@ def test_src_rules_prereview_on_submit(lib):
 
 def test_backfill_prereviews_backlog(lib, model, monkeypatch, capsys):
     (author, *_), law = lib
-    monkeypatch.setattr(cli, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(cli.kb, "SessionLocal", SessionLocal)
     monkeypatch.setattr(get_settings(), "kb_prereview_auto_publish", False)   # #1275 起默认开；本测试看“只出意见”档
     monkeypatch.setattr(get_settings(), "kb_compliance_auto", False)
     with SessionLocal() as db:

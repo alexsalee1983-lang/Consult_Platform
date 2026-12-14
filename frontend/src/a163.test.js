@@ -1,4 +1,5 @@
 // 六期 A163：视觉与可访问性细节——次要文字对比度、表格横向滚动容器、可点击行键盘可达、页头统一、链接编码。
+// 结构守卫（A196 #1440 核对）：配色令牌与页面结构的全仓扫描；按源码文本断言是有意的，行为测试替代不了。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";

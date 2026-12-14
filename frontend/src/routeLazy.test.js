@@ -1,4 +1,5 @@
 // #1195：路由页按需加载。App.jsx 只静态导入外壳（左栏、面包屑、搜索、顾问抽屉）和登录页，
+// 结构守卫（A196 #1440 核对）：App.jsx 拆包方式（静态导入与 lazyPage），属构建约定；按源码文本断言是有意的，行为测试替代不了。
 // 其余路由页一律经 lazyPage(() => import(...)) 拆包，免得主包又涨回 1.2MB。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

@@ -1,4 +1,5 @@
 // A188（#1430）：同一数字同源——项目待办数只取 /api/my-tasks（tasks/view.js projectTally），项目健康灯只取 health5 卡。
+// 结构守卫（A196 #1440 核对）：同源约定（取数函数与接口），projectTally 本身另有行为断言；按源码文本断言是有意的，行为测试替代不了。
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

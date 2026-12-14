@@ -511,11 +511,8 @@ def _advise(db: Session, v: KbVersion, failed: list[str], status: str, findings:
     return Outcome("manual", rules_failed=failed, agent=status, note=findings.get("note", ""))
 
 
-@jobs.handler("kb.agent_review")
-def _job(payload: dict, ctx: jobs.JobContext) -> None:
-    from ..core.db import SessionLocal
-
-    with SessionLocal() as db:
-        v = db.get(KbVersion, int(payload["version_id"]))
-        if v is not None:
-            run(db, v, rerun=bool(payload.get("rerun")))
+@jobs.handler("kb.agent_review", with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
+    v = db.get(KbVersion, int(payload["version_id"]))
+    if v is not None:
+        run(db, v, rerun=bool(payload.get("rerun")))

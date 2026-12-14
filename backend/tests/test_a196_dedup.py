@@ -28,7 +28,7 @@ def test_no_local_aware_copies_left() -> None:
     left = []
     for p in APP.rglob("*.py"):
         for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.FunctionDef) and node.name in {"_aware", "aware"} and p.name != "db.py":
+            if isinstance(node, ast.FunctionDef) and node.name in {"_aware", "aware", "_as_aware"} and p.name != "db.py":
                 left.append(f"{p.relative_to(APP)}:{node.name}")
     assert left == []
 
@@ -114,3 +114,48 @@ def test_run_start_by_member_now_audited() -> None:
     with SessionLocal() as db:
         rows = db.scalars(select(AuditLog).where(AuditLog.project_code == code, AuditLog.action == "run.start")).all()
         assert [(r.result, r.actor) for r in rows] == [("denied", account[0])]
+
+
+def test_job_handler_with_db_opens_and_closes_session(monkeypatch) -> None:
+    """CQ-06：jobs.handler(kind, with_db=True) 由框架开关会话并注入 db；对外仍是 fn(payload, ctx)，可直接调用。"""
+    from app.core import db as core_db
+    from app.services import jobs
+
+    opened: list[str] = []
+
+    class FakeSession:
+        def __enter__(self):
+            opened.append("open")
+            return self
+
+        def __exit__(self, *exc):
+            opened.append("close")
+            return False
+
+    monkeypatch.setattr(core_db, "SessionLocal", FakeSession)
+    seen = {}
+    kind = "a196.test.with_db"
+    monkeypatch.setattr(jobs, "_handlers", dict(jobs._handlers))
+
+    @jobs.handler(kind, with_db=True)
+    def _job(db, payload: dict, ctx) -> None:
+        seen.update(db=db, payload=payload, ctx=ctx)
+
+    _job({"x": 1}, None)
+    assert isinstance(seen["db"], FakeSession) and seen["payload"] == {"x": 1} and seen["ctx"] is None
+    assert opened == ["open", "close"]
+    assert jobs._handlers[kind] is _job
+    jobs.validate_handlers()                       # 签名仍符合 fn(payload, ctx)
+
+
+def test_simple_jobs_use_with_db_handler() -> None:
+    """CQ-06：开场只有“开会话”样板的处理器改用 with_db=True，不再自己 with SessionLocal()。"""
+    simple = ["kb/agent_review.py", "kb/agent_sample.py", "kb/basis_downgrade.py", "kb/candidate.py",
+              "kb/control_link.py", "kb/ingest_run.py", "kb/reconfirm_agent.py", "kb/revision_monthly.py",
+              "kb/trial_calibration.py", "project/extraction_trigger.py", "kb/month_plan.py"]
+    left = []
+    for rel in simple:
+        for node in ast.walk(ast.parse((APP / rel).read_text(encoding="utf-8"))):
+            if isinstance(node, ast.FunctionDef) and node.name == "_job" and "SessionLocal" in ast.unparse(node):
+                left.append(rel)
+    assert left == []
