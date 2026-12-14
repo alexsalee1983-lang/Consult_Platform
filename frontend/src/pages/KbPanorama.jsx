@@ -19,8 +19,9 @@ const REF = "行业参考";
 const STEP = { 0: "全部", 1: "控制域", 2: "控制项" };
 
 function Cell({ n, max, industry, to }) {
+  const p = shade(n, max) || 0;
   return (
-    <td className={industry ? "hm-c ind" : "hm-c"} style={{ "--p": `${shade(n, max) || 0}%` }}>
+    <td className={industry ? "hm-c ind" : "hm-c"} style={{ "--p": p }}>
       <b>{n}</b>
       <div className="sub"><RelLink to={to} onClick={(e) => e.stopPropagation()}>看缺口</RelLink></div>
     </td>
@@ -103,7 +104,7 @@ function Matrix({ data, onDomain }) {
         <thead>
           <tr>
             <th>控制域</th><th>控制项 · 检查点</th>
-            {data.layers.map((l) => <th key={l} style={l === REF ? { borderLeft: "1px dashed var(--ln2)", borderRight: "1px dashed var(--ln2)" } : undefined}>{l}{l === REF && <div className="sub">{NO_BASIS}</div>}</th>)}
+            {data.layers.map((l) => <th key={l} className={l === REF ? "th-ref" : undefined}>{l}{l === REF && <div className="sub">{NO_BASIS}</div>}</th>)}
             <th>30 天</th>
           </tr>
         </thead>

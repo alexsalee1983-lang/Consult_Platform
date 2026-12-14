@@ -61,9 +61,9 @@ test("知识可写情况：每项目一行，可写章数 / 总章数，需求�
   const rows = [...sec.querySelectorAll("tbody tr")];
   expect(rows.map((r) => r.querySelector("td").textContent)).toEqual(["BANK-A", "GRID-B"]);
   expect(rows[0].textContent).toContain("可写 41 / 46 章");
-  expect(rows[0].querySelector(".chip.c-a")).toBeTruthy();
+  expect(rows[0].querySelector(".u-chip.c-a")).toBeTruthy();
   expect(rows[0].textContent).toContain("5 章不能写");
   expect(rows[0].querySelector("a").getAttribute("href")).toContain("/kb/health?product=SOC");
   expect(rows[1].textContent).toContain("需求未定义");
-  expect(rows[1].querySelector(".chip.c-n")).toBeTruthy();
+  expect(rows[1].querySelector(".u-chip.c-n")).toBeTruthy();
 });

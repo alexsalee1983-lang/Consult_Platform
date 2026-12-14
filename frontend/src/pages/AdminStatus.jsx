@@ -21,6 +21,58 @@ export function checkState(v) {
   return ["异常", "danger"];
 }
 
+// 六期 G12（BS29）：Prometheus 正在触发的告警（后端经内部网络读，只有告警名、级别、说明和路由模板）。没开 monitoring 时说明原因，不挡住下面
+const SEVERITY = { critical: ["严重", "danger"], warning: ["警告", "warn"] };
+// 不引 components/kb.jsx 的 fmtDate：那个模块较重，引进来会拖慢首屏（selftest54 页签断言会超时）
+const fmtDate = (at) => (at ? new Date(at).toLocaleString("zh-CN", { hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
+const ALERT_LABEL_NAMES = { route: "接口", service: "上游", kind: "类型", source: "来源" };
+
+function FiringAlerts() {
+  const [d, setD] = useState(null);
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    setError("");
+    setD(null);
+    api.adminAlerts().then(setD).catch((e) => setError(e.message || String(e)));
+  }, []);
+  useEffect(load, [load]);
+  if (error) return <div className="pnl pad err" role="alert">告警加载失败：{error} <button type="button" className="u-btn sm" onClick={load}>重试</button></div>;
+  if (!d) return <Loading what="正在触发的告警" />;
+  const alerts = d.alerts || [];
+  return (
+    <section className="pnl pad" aria-label="正在触发的告警">
+      <div className="row">
+        <h2 className="h2">正在触发的告警</h2>
+        {d.available && <StatusChip tone={alerts.length ? "danger" : "ok"}>{alerts.length ? `${alerts.length} 条` : "没有"}</StatusChip>}
+        <button type="button" className="u-btn sm ml-a" onClick={load}>刷新</button>
+      </div>
+      {!d.available ? (
+        <p className="sub">{d.configured ? `监控连不上（${d.error || "未知原因"}），按 docs/监控.md 检查 prometheus 容器` : "未接入监控：部署机 .env 设 COMPOSE_PROFILES=monitoring 后重启"}</p>
+      ) : alerts.length === 0 ? <p className="sub">没有正在触发的告警</p> : (
+        <div className="tbl-wrap">
+        <table className="tbl">
+          <thead><tr><th>告警</th><th>级别</th><th>说明</th><th>对象</th><th>开始时间</th></tr></thead>
+          <tbody>
+            {alerts.map((a, i) => {
+              const [sev, tone] = SEVERITY[a.severity] || [a.severity || "—", "muted"];
+              return (
+                <tr key={`${a.name}:${i}`}>
+                  <td>{a.name}</td>
+                  <td><StatusChip tone={tone}>{sev}</StatusChip></td>
+                  <td>{a.summary || "—"}</td>
+                  <td className="mono">{Object.entries(a.labels || {}).map(([k, v]) => `${ALERT_LABEL_NAMES[k] || k} ${v}`).join("；") || "—"}</td>
+                  <td className="mono">{fmtDate(a.active_at)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 // 网关排队与后台任务：两个接口一起取，失败给原因和重试，不挡住上面的组件状况
 // #1152 D39：“自检”排一个 system.selfcheck 任务；失败任务逐条“重试”（原命令行可做，界面补上）
 function QueueAndJobs() {
@@ -72,7 +124,7 @@ function QueueAndJobs() {
                 <tr key={kind}>
                   <td className="mono">{kind}</td>
                   {Object.keys(JOB_STATUS).map((k) => (
-                    <td key={k} className="mono" style={k === "failed" && s[k] ? { color: "var(--crim)" } : undefined}>{s[k] || 0}</td>
+                    <td key={k} className={`mono${k === "failed" && s[k] ? " tx-r" : ""}`}>{s[k] || 0}</td>
                   ))}
                 </tr>
               ))}
@@ -126,6 +178,7 @@ export default function AdminStatus() {
         </tbody>
       </table>
       </div>
+      <FiringAlerts />
       <QueueAndJobs />
       <StorageBackup />
       </div>

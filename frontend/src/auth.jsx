@@ -242,7 +242,7 @@ export const PASSWORD_PATH = "/account/password";
 export function RequireAuth({ children }) {
   const { status, user } = useAuth();
   const location = useLocation();
-  if (status === "loading") return <div className="pnl pad sub" style={{ margin: 14 }}>正在检查登录状态……</div>;
+  if (status === "loading") return <div className="pnl pad sub m14">正在检查登录状态……</div>;
   if (status === "anon") return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />;
   // 初始口令或被重置的口令：先改口令，其他接口服务端也会拒绝
   if (user?.mustChangePassword && location.pathname !== PASSWORD_PATH) return <Navigate to={PASSWORD_PATH} replace />;

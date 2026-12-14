@@ -75,31 +75,31 @@ export default function KeyPersons({ code }) {
                       {edit && k.can_rename
                         ? <Inp label="姓名" value={val(k, "name")} disabled={busy} onChange={(v) => set(k, "name", v)} />
                         : k.name}
-                      {k.signer && <span className="chip c-n ml6">授权书签字人</span>}
-                      {k.signed && !k.signer && <span className="chip c-n ml6">已在签回文件</span>}
+                      {k.signer && <span className="u-chip c-n ml6">授权书签字人</span>}
+                      {k.signed && !k.signer && <span className="u-chip c-n ml6">已在签回文件</span>}
                     </td>
                     <td>{edit ? <Inp label="联系方式" value={val(k, "contact")} disabled={busy} onChange={(v) => set(k, "contact", v)} /> : k.contact}</td>
                     {EXTRA.map(([f, l]) => (
                       <td key={f}>{edit ? <Inp label={l} value={val(k, f) ?? ""} disabled={busy} onChange={(v) => set(k, f, v)} /> : (k[f] || "—")}</td>
                     ))}
-                    <td><span className={`chip ${k.status === "active" ? "c-g" : "c-n"}`}>{k.status_name}</span></td>
+                    <td><span className={`u-chip ${k.status === "active" ? "c-g" : "c-n"}`}>{k.status_name}</span></td>
                     <td>
                       <span className="sub">{k.rule}</span>
                       {k.signer && k.status === "active" && <span className="ml6">{changeLink}</span>}
                       {edit && (
                         <span className="row g4">
-                          <button type="button" className="btn sm" disabled={busy} onClick={() => save(k)}>保存</button>
+                          <button type="button" className="u-btn sm" disabled={busy} onClick={() => save(k)}>保存</button>
                           {!k.signed && !k.signer && (
-                            <button type="button" className="btn sm" disabled={busy}
+                            <button type="button" className="u-btn sm" disabled={busy}
                               onClick={() => run(() => api.editKeyPerson(code, k.id, { signed: true }), () => "已标记：已在签回文件")}>
                               标记已签回</button>
                           )}
                           {k.can_delete && (
-                            <button type="button" className="btn sm" disabled={busy}
+                            <button type="button" className="u-btn sm" disabled={busy}
                               onClick={() => run(() => api.deleteKeyPerson(code, k.id), () => "已删除")}>删除</button>
                           )}
                           {k.can_leave && k.signed && (
-                            <button type="button" className="btn sm" disabled={busy} onClick={() => setSwap({ id: k.id, name: "" })}>
+                            <button type="button" className="u-btn sm" disabled={busy} onClick={() => setSwap({ id: k.id, name: "" })}>
                               标离任 / 换人</button>
                           )}
                         </span>
@@ -108,12 +108,12 @@ export default function KeyPersons({ code }) {
                         <span className="row g4" aria-label="标离任或换人">
                           <Inp label="接任人姓名（不填只标离任）" value={swap.name} disabled={busy}
                             onChange={(v) => setSwap({ ...swap, name: v })} />
-                          <button type="button" className="btn sm" disabled={busy} onClick={async () => {
+                          <button type="button" className="u-btn sm" disabled={busy} onClick={async () => {
                             const name = swap.name.trim();
                             if (await run(() => api.leaveKeyPerson(code, k.id, name ? { name } : null),
                               () => (name ? "已换人：原人标离任，新人待补签" : "已标离任"))) setSwap(null);
                           }}>确认</button>
-                          <button type="button" className="btn sm" disabled={busy} onClick={() => setSwap(null)}>取消</button>
+                          <button type="button" className="u-btn sm" disabled={busy} onClick={() => setSwap(null)}>取消</button>
                         </span>
                       )}
                     </td>
@@ -130,7 +130,7 @@ export default function KeyPersons({ code }) {
             <Inp key={f} label={l} value={adding[f]} disabled={busy}
               onChange={(v) => setAdding((a) => ({ ...a, [f]: v }))} />
           ))}
-          <button type="button" className="btn sm" disabled={busy || !adding.name.trim()} onClick={async () => {
+          <button type="button" className="u-btn sm" disabled={busy || !adding.name.trim()} onClick={async () => {
             if (await run(() => api.addKeyPerson(code, adding), () => "已新增，已留痕")) setAdding(EMPTY);
           }}>＋ 新增关键人</button>
         </div>

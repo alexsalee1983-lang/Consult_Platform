@@ -29,9 +29,9 @@ import { byProject, clearTaskBack, TRADE_GO, tradeFollowup, countBy, DOMAINS, fi
 function Fields({ fields }) {
   if (!fields?.length) return null;
   return (
-    <div className="row g6 wrap" style={{ marginTop: 4 }}>
+    <div className="row g6 wrap mt4">
       {fields.map((f) => (
-        <span key={f.name} className={`chip ${f.uncertain ? "c-a" : "c-n"}`} title={f.uncertain ? "拿不准，请核对" : undefined}>
+        <span key={f.name} className={`u-chip ${f.uncertain ? "c-a" : "c-n"}`} title={f.uncertain ? "拿不准，请核对" : undefined}>
           {f.label}：{f.value || "待补"}
         </span>
       ))}
@@ -41,10 +41,10 @@ function Fields({ fields }) {
 
 function KnowCard({ card }) {
   return (
-    <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 10px", margin: "4px 0 0" }}>
+    <dl className="dl-kv">
       {card.map((x) => (
-        <div key={x.name} style={{ display: "contents" }}>
-          <dt className="cap">{x.label}</dt><dd className="sub" style={{ margin: 0 }}>{x.value}</dd>
+        <div key={x.name}>
+          <dt className="cap">{x.label}</dt><dd className="sub">{x.value}</dd>
         </div>
       ))}
     </dl>
@@ -77,7 +77,7 @@ function TradeDrawer({ t, onClose, onDone }) {
       <div className="sub">{t.impact_text}</div>
       <div className="cap mt12">选一项（Agent 已列选项）</div>
       {TRADE.map(([k, label]) => (
-        <label key={k} style={{ display: "block", padding: "4px 0" }}>
+        <label key={k} className="lbl-blk">
           <input type="radio" name="trade" value={k} checked={choice === k} onChange={() => setChoice(k)} /> {label}
         </label>
       ))}
@@ -85,9 +85,9 @@ function TradeDrawer({ t, onClose, onDone }) {
       {done ? (
         <div className="row mt12" role="status">
           <span className="sub">已记下决定。</span>
-          <Link className="btnp sm" to={tradeFollowup(done)}>{TRADE_GO[done]}</Link>
+          <Link className="u-btn pri sm" to={tradeFollowup(done)}>{TRADE_GO[done]}</Link>
         </div>
-      ) : <div className="mt12"><button className="btnp sm" disabled={busy || !choice} onClick={submit}>确定</button></div>}
+      ) : <div className="mt12"><button className="u-btn pri sm" disabled={busy || !choice} onClick={submit}>确定</button></div>}
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );
@@ -126,7 +126,7 @@ function InterviewDrawer({ id, onClose, onDone }) {
             placeholder="贴访谈转写稿（勿写客户名称、项目代号和客户原文；会先过机密级检测）"
             onChange={(e) => setText(e.target.value)} />
           <div className="mt8">
-            <button className="btnp sm" disabled={busy || !text.trim()}
+            <button className="u-btn pri sm" disabled={busy || !text.trim()}
               onClick={() => run(() => api.interviewTranscript(id, text.trim()))}>上传转写稿</button>
           </div>
           <div className="sub">上传后由受访人确认，确认后才自动拆成候选条目进审核。</div>
@@ -135,8 +135,8 @@ function InterviewDrawer({ id, onClose, onDone }) {
           <div className="cap mt12">待你确认的转写稿</div>
           <pre className="sub prew">{iv.transcript}</pre>
           <div className="row g6 mt8">
-            <button className="btnp sm" disabled={busy} onClick={() => run(() => api.extractionInterviewConfirm(id))}>确认，拆条目进审核</button>
-            <button className="btn sm" disabled={busy} onClick={() => run(() => api.interviewReturn(id))}>退回重传</button>
+            <button className="u-btn pri sm" disabled={busy} onClick={() => run(() => api.extractionInterviewConfirm(id))}>确认，拆条目进审核</button>
+            <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.interviewReturn(id))}>退回重传</button>
           </div>
         </>}
         <div className="sub mt12" aria-label="我的贡献">
@@ -217,7 +217,7 @@ function SpotDrawer({ t, onClose, onDone }) {
           </table>
         </div></div>
       )}
-      <div className="mt12"><button className="btnp sm" disabled={busy || !rows?.length} onClick={submit}>提交</button></div>
+      <div className="mt12"><button className="u-btn pri sm" disabled={busy || !rows?.length} onClick={submit}>提交</button></div>
       {err && <div className="err" role="alert">{err}</div>}
     </Drawer>
   );
@@ -241,7 +241,7 @@ function IngestDrawer({ t, onClose }) {
             <tbody>
               {rows.map((r, i) => (
                 <tr key={`${r.kind}-${r.version_id || r.batch}-${i}`}>
-                  <td><span className="chip c-n">{r.label}</span></td>
+                  <td><span className="u-chip c-n">{r.label}</span></td>
                   <td>{r.version_id
                     ? <Link to={fromTasks(`/kb/card/version?version=${r.version_id}`)} className="mono">{r.doc_id} v{r.version}</Link>
                     : <span className="sub">—</span>}</td>
@@ -277,20 +277,20 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onIngest, onIntervi
   };
   return (
     <li aria-label="任务卡" data-task={taskKey(t)} className={hl ? "flash" : undefined}
-      style={hl ? { outline: "2px solid var(--amber)", outlineOffset: 2 } : undefined}>
+      data-focus={hl || undefined}>
       <div className="sb">
         <span>
-          <span className={`chip ${t.domain === "knowledge" ? "c-n" : "c-c"}`}>{t.domain === "knowledge" ? "知识" : "项目"}</span>{" "}
-          <span className="chip c-n">{t.know_type || kindName}</span>{" "}
+          <span className={`u-chip ${t.domain === "knowledge" ? "c-n" : "c-c"}`}>{t.domain === "knowledge" ? "知识" : "项目"}</span>{" "}
+          <span className="u-chip c-n">{t.know_type || kindName}</span>{" "}
           {t.project_code && <span className="mono sub">{t.project_code} · </span>}{t.title}
-          {t.uncertainty > 0 && <> <span className="chip c-a">存疑</span></>}
-          {t.overdue && <> <span className="chip c-r">逾期</span></>}
+          {t.uncertainty > 0 && <> <span className="u-chip c-a">存疑</span></>}
+          {t.overdue && <> <span className="u-chip c-r">逾期</span></>}
         </span>
         <span className="sub mono" title={`排序值 ${t.priority} = 紧迫度 ${t.score} ÷ 预估工时 ${(t.minutes / 60).toFixed(2)} 小时`}>
           约 {t.minutes} 分钟</span>
       </div>
       {t.card?.length ? <KnowCard card={t.card} /> : (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 4 }}>
+        <div className="g2c mt4">
           <div><div className="cap">情况</div><div className="sub">{t.situation || "—"}</div></div>
           <div><div className="cap">补充</div><div className="sub">{t.supplement || "—"}</div></div>
         </div>
@@ -300,21 +300,21 @@ function TaskRow({ t, kindName, onReturned, onTrade, onSpot, onIngest, onIntervi
         <span className="sub">{t.impact_text}</span>
         <span className="row g6">
           {t.kind === "capacity_trade"
-            ? <button className="btn sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
-            : t.kind === "sample" ? <button className="btn sm" onClick={() => onSpot(t)}>{t.action || "去抽检"}</button>
-            : t.kind === "ingest_exception" ? <button className="btn sm" onClick={() => onIngest(t)}>{t.action || "去查看"}</button>
-            : t.kind === "interview" ? <button className="btn sm" onClick={() => onInterview(t)}>{t.action || "去处理"}</button>
-            : t.kind === "ask_now" ? <button className="btn sm" onClick={() => onAsk(t)}>{t.action || "去回答"}</button>
-            : t.kind === "extraction" ? <button className="btn sm" onClick={() => onExtract(t)}>{t.action || "去回答"}</button>
-            : t.link ? <Link className="btn sm" to={fromTasks(t.link)} onClick={() => startTask(t)}>{t.action || "去处理"}</Link> : null}
-          {t.returnable && <button className="btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
+            ? <button className="u-btn sm" onClick={() => onTrade(t)}>{t.action || "去取舍"}</button>
+            : t.kind === "sample" ? <button className="u-btn sm" onClick={() => onSpot(t)}>{t.action || "去抽检"}</button>
+            : t.kind === "ingest_exception" ? <button className="u-btn sm" onClick={() => onIngest(t)}>{t.action || "去查看"}</button>
+            : t.kind === "interview" ? <button className="u-btn sm" onClick={() => onInterview(t)}>{t.action || "去处理"}</button>
+            : t.kind === "ask_now" ? <button className="u-btn sm" onClick={() => onAsk(t)}>{t.action || "去回答"}</button>
+            : t.kind === "extraction" ? <button className="u-btn sm" onClick={() => onExtract(t)}>{t.action || "去回答"}</button>
+            : t.link ? <Link className="u-btn sm" to={fromTasks(t.link)} onClick={() => startTask(t)}>{t.action || "去处理"}</Link> : null}
+          {t.returnable && <button className="u-btn sm" onClick={() => setOpen((v) => !v)}>退回</button>}
         </span>
       </div>
       {open && (
         <div className="row g6 mt6">
           <input aria-label="退回意见" className="inp f1" maxLength={200} placeholder="退回意见（交 Agent 重写，勿写客户原文）"
             value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button className="btnp sm" disabled={busy || !reason.trim()} onClick={submit}>确认退回</button>
+          <button className="u-btn pri sm" disabled={busy || !reason.trim()} onClick={submit}>确认退回</button>
         </div>
       )}
       {err && <div className="err" role="alert">{err}</div>}
@@ -331,15 +331,15 @@ function WeekHours({ week }) {
       <h2 className="h2">本周工时</h2>
       <div className="sb"><span className="sub">可用（负责人设定）</span><b className="mono">{hours(week.cap_minutes)}</b></div>
       <div className="sb"><span className="sub">已排</span>
-        <b className="mono" style={full ? { color: "var(--amber)" } : undefined}>{hours(week.planned_minutes)}{full ? " · 已满" : ""}</b></div>
+        <b className={full ? "mono tx-a" : "mono"}>{hours(week.planned_minutes)}{full ? " · 已满" : ""}</b></div>
       <span className="sub">超出的排队，由平台按序派发。</span>
     </aside>
   );
 }
 
 // 六期 #922（建议 4 / B62）：去标识周汇总，只给负责人看计数（低风险例外由管理员一步处置，负责人按周看）
-const DEID_PARTS = [["auto", "自动通过", "var(--ok)"], ["one_step", "管理员一步", "var(--cyan)"],
-  ["two_step", "转负责人批准", "var(--amber)"], ["rejected", "退回", "var(--crim)"]];
+const DEID_PARTS = [["auto", "自动通过", "ok"], ["one_step", "管理员一步", "c"],
+  ["two_step", "转负责人批准", "a"], ["rejected", "退回", "r"]];
 
 function DeidWeekly() {
   const [w, setW] = useState(null);
@@ -353,12 +353,12 @@ function DeidWeekly() {
     <section className="pnl pad col g6" aria-label="去标识周汇总">
       <div className="sb"><h2 className="h2">去标识周汇总</h2>
         <span className="sub">近 {w.days} 天处置 <b className="mono">{w.total}</b> 件</span></div>
-      <div className="row" role="img" aria-label="处置方式占比" style={{ gap: 0, height: 8, borderRadius: "var(--r-1)", overflow: "hidden" }}>
-        {DEID_PARTS.map(([k, , color]) => w[k] > 0 && <span key={k} style={{ flex: w[k], background: color, height: "100%" }} />)}
+      <div className="deid-split" role="img" aria-label="处置方式占比">
+        {DEID_PARTS.map(([k, , color]) => w[k] > 0 && <span key={k} className={`bg-${color}`} style={{ "--w": w[k] }} />)}
       </div>
       <div className="row g12 wrap">
         {DEID_PARTS.map(([k, label, color]) => (
-          <span key={k} className="sub"><span style={{ color }}>●</span> {label} <b className="mono">{w[k] || 0}</b></span>))}
+          <span key={k} className="sub"><span className={`tx-${color}`}>●</span> {label} <b className="mono">{w[k] || 0}</b></span>))}
       </div>
       {cats.length > 0 && <div className="sub">替换类别：{cats.map(([k, n]) => `${k} ${n}`).join("、")}</div>}
     </section>
@@ -387,8 +387,8 @@ function GroupQueue() {
               <td>{r.title}</td>
               <td>{r.assignee || "待派"}</td>
               <td className="mono">{r.days} 天</td>
-              <td style={r.overdue ? { color: "var(--amber)" } : undefined}>{r.overdue}</td>
-              <td><Link className="btn sm" to={r.link}>去看</Link></td>
+              <td className={r.overdue ? "tx-a" : undefined}>{r.overdue}</td>
+              <td><Link className="u-btn sm" to={r.link}>去看</Link></td>
             </tr>
           ))}
           {g.rows.length === 0 && <tr><td colSpan={6} className="sub">全组没有等人处理的知识事项。</td></tr>}
@@ -656,7 +656,7 @@ export default function MyTasks() {
         <section className="pnl pad">
           {hasRole(user, "project_lead")
             ? <div className="row"><span className="sub">你还不是任何项目的成员。立项时把自己指定为项目经理，或请项目经理把你加入项目。</span>
-                <Link className="btnp sm" to="/projects">新建项目</Link></div>
+                <Link className="u-btn pri sm" to="/projects">新建项目</Link></div>
             : <span className="sub">你还不是任何项目的成员，请项目经理把你加入项目；公司知识问答和投料箱不需要项目。</span>}
         </section>
       )}

@@ -154,8 +154,8 @@ function NoteForm({ code, onSaved, onCancel }) {
         value={f.content} onChange={set("content")} />
       {note && <div className="sub">{note}</div>}
       {error && <div className="err sub">{error.message}</div>}
-      <div className="row" style={{ justifyContent: "flex-end" }}>
-        <button className="u-btn sm" disabled={busy} onClick={() => fileRef.current?.click()} style={{ marginRight: "auto" }}>从文件导入</button>
+      <div className="row je">
+        <button className="u-btn sm mr-auto" disabled={busy} onClick={() => fileRef.current?.click()}>从文件导入</button>
         <input ref={fileRef} type="file" hidden onChange={importFile} accept=".docx,.txt,.md" />
         <button className="u-btn sm" onClick={onCancel}>取消</button>
         <button className="u-btn pri" disabled={!ok || busy} onClick={save}>{busy ? "保存中…" : "保存"}</button>
@@ -189,7 +189,7 @@ export default function Evidence({ code, strict, items, onChange, only }) {
           onDone={() => onChange()} doneText={(ev) => `编号 ${ev.code}，正在后台解析`} />
       )}
       {strict && <div className="sub">严格档：资料不出客户现场，平台不收客户资料和纪要，只收去标识摘要卡。</div>}
-      {msg && <div className={msg.err ? "err sub" : "sub"} style={msg.ok ? { color: "var(--ok)" } : undefined}>{msg.err || msg.ok}</div>}
+      {msg && <div className={`${msg.err ? "err sub" : "sub"}${msg.ok ? " tx-ok" : ""}`}>{msg.err || msg.ok}</div>}
       {mode === "note" && (
         <NoteForm code={code} onCancel={() => setMode(null)}
           onSaved={(ev) => { setMode(null); setMsg({ ok: `已保存，编号 ${ev.code}` }); onChange(); }} />

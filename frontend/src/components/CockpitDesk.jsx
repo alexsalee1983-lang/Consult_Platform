@@ -25,9 +25,9 @@ export default function CockpitDesk({ code, seg, counts, queue, records, desk, o
         </span>
         <span className="row g6 wrap">
           {STATES.map(([k, label, cls]) => (
-            <span key={k} className={`chip ${cls}`} data-count={k}>{label} <span className="mono">{counts?.[k] || 0}</span></span>
+            <span key={k} className={`u-chip ${cls}`} data-count={k}>{label} <span className="mono">{counts?.[k] || 0}</span></span>
           ))}
-          {waiting.map((g) => <span key={g.phase} className="chip c-n" data-wait-gate={g.phase}>关口 {g.phase + 1} 待项目经理签署</span>)}
+          {waiting.map((g) => <span key={g.phase} className="u-chip c-n" data-wait-gate={g.phase}>关口 {g.phase + 1} 待项目经理签署</span>)}
         </span>
       </div>
 
@@ -41,9 +41,9 @@ export default function CockpitDesk({ code, seg, counts, queue, records, desk, o
           <ol className="lst g6">
             {groupSign(mine, gates).map(({ t, g }, i) => g ? <GateSign key={`gate:${g.phase}`} code={code} g={g} i={i} onSigned={onSigned} /> : (
               <li key={t.id} className="todo" style={{ "--i": i }}>
-                <span className="chip c-a">{t.card_type || "待办"}</span>
+                <span className="u-chip c-a">{t.card_type || "待办"}</span>
                 <span className="f1">{t.title}</span>
-                <Link className="btn sm" to={href(base, t)}>去处理</Link>
+                <Link className="u-btn sm" to={href(base, t)}>去处理</Link>
               </li>
             ))}
             {mine.length === 0 && failed.length === 0 && <li className="sub">这一页没有待你做的事</li>}

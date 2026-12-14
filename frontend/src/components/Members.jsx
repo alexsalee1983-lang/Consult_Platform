@@ -69,21 +69,21 @@ export default function Members({ code }) {
       <ul className="lst">
         {members.map((m) => (
           <li key={m.username} className="sb g6">
-            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+            <span className="mw0 ov-e">
               {m.display_name}<span className="sub mono ml6">{m.username}</span>
             </span>
             {isManager ? (
-              <span className="row" style={{ gap: 4, flex: "none" }}>
+              <span className="row g4 fn">
                 <label className="field">
                   <span className="sr">{m.display_name} 的项目身份</span>
                   <select className="sm" value={m.project_role} disabled={busy} onChange={(e) => change(m, e.target.value)}>
                     {Object.entries(PROJECT_ROLES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </label>
-                <button type="button" className="btn sm" disabled={busy} onClick={() => remove(m)} aria-label={`移出 ${m.display_name}`}>移出</button>
+                <button type="button" className="u-btn sm" disabled={busy} onClick={() => remove(m)} aria-label={`移出 ${m.display_name}`}>移出</button>
               </span>
             ) : (
-              <span className={`chip ${m.project_role === "manager" ? "c-a" : "c-n"}`}>{PROJECT_ROLES[m.project_role] || m.project_role}</span>
+              <span className={`u-chip ${m.project_role === "manager" ? "c-a" : "c-n"}`}>{PROJECT_ROLES[m.project_role] || m.project_role}</span>
             )}
           </li>
         ))}
@@ -98,7 +98,7 @@ export default function Members({ code }) {
           <ul className="lst pick" aria-label="可添加的同事">
             {found.map((u) => (
               <li key={u.username}>
-                <label className="row" style={{ gap: 8, cursor: "pointer" }}>
+                <label className="row g8 ptr">
                   <input type="checkbox" checked={picked.has(u.username)} onChange={() => toggle(u.username)} />
                   <span>{u.display_name}<span className="sub mono ml6">{u.username}</span></span>
                 </label>
@@ -113,7 +113,7 @@ export default function Members({ code }) {
                 {Object.entries(PROJECT_ROLES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </label>
-            <button type="button" className="btnp" disabled={busy || chosen.length === 0} onClick={add}>
+            <button type="button" className="u-btn pri" disabled={busy || chosen.length === 0} onClick={add}>
               添加选中的 {chosen.length} 人为{PROJECT_ROLES[role]}
             </button>
           </div>

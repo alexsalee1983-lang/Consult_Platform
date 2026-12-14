@@ -59,17 +59,17 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
     <section className="pnl pad" aria-label="本次文件清单">
       <div className="sb">
         <span className="cap">本次文件清单（{data.count} 份）</span>
-        {editable && <button type="button" className="btn sm" onClick={() => setAdding(!adding)}>增减</button>}
+        {editable && <button type="button" className="u-btn sm" onClick={() => setAdding(!adding)}>增减</button>}
       </div>
       <div className="sub">按公司文件基线（{data.baseline}）和本项目条件预填；增减记为定制项，项目经理确认后生效。</div>
       <ul className="lst mt6" aria-label="出的文件">
         {on.map((f) => (
           <li key={f.file_key}>
-            <span className="chip c-n">{f.tier || "文件"}</span> {f.title}
+            <span className="u-chip c-n">{f.tier || "文件"}</span> {f.title}
             <span className="sub"> {f.action}</span>
-            {f.custom && <span className="chip c-a" style={{ marginLeft: 4 }}>定制</span>}
+            {f.custom && <span className="u-chip c-a ml4">定制</span>}
             {adding && f.id && (
-              <button type="button" className="btn sm ml6" disabled={busy}
+              <button type="button" className="u-btn sm ml6" disabled={busy}
                 onClick={() => change({ remove: [f.id] })}>去掉</button>
             )}
           </li>
@@ -91,19 +91,19 @@ export default function DocFiles({ code, dcode, editable, onChanged }) {
         </details>
       )}
       {adding && (
-        <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap", borderTop: "1px solid var(--ln2)", paddingTop: 8 }}>
+        <div className="row g6 mt8 wrap bt-ln2">
           <input aria-label="增加的文件名" placeholder="文件名" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
           <input aria-label="层级" placeholder="层级（办法、规程…）" value={tier} maxLength={16} onChange={(e) => setTier(e.target.value)} className="w-s" />
           <select aria-label="处理" value={action} onChange={(e) => setAction(e.target.value)}>
             <option>新建</option><option>修订</option>
           </select>
-          <button type="button" className="btn sm" disabled={busy || !title.trim()}
+          <button type="button" className="u-btn sm" disabled={busy || !title.trim()}
             onClick={() => change({ add: [{ title: title.trim(), tier: tier.trim(), action }] })}>增加</button>
         </div>
       )}
       {data.drafted > 0 && (
         <div className="mt8">
-          <button type="button" className="btn sm" disabled={exporting} onClick={exportAll}>
+          <button type="button" className="u-btn sm" disabled={exporting} onClick={exportAll}>
             {exporting ? "正在打包…" : "导出全部"}
           </button>
           <span className="sub"> 每份文件一个 Word，配套表单与对照一个 Word，打成一个 zip</span>

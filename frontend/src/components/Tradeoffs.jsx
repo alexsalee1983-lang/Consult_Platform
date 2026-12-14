@@ -30,23 +30,23 @@ function Question({ code, q, onDone }) {
     <li className="card" aria-label={q.title}>
       <div>{q.title}</div>
       {q.reason && <div className="sub">推荐理由：{q.reason}</div>}
-      <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+      <div className="d-g g6 mt6">
         {q.options.map((o) => (
-          <button key={o.key} className="btn sm" style={{ textAlign: "left" }} disabled={busy}
+          <button key={o.key} className="u-btn sm tal" disabled={busy}
             aria-pressed={pick === o.key} onClick={() => setPick(pick === o.key ? "" : o.key)}>
-            {o.key} {o.text}{q.recommendation === o.key && <> <span className="chip c-g">推荐</span></>}
+            {o.key} {o.text}{q.recommendation === o.key && <> <span className="u-chip c-g">推荐</span></>}
             <div className="sub">利：{o.pros || "—"}　弊：{o.cons || "—"}</div>
           </button>
         ))}
       </div>
       {chosen && (
-        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+        <div className="d-g g6 mt6">
           <ul className="lst" aria-label="影响预览">
             {TARGETS.filter(([t]) => chosen.impact[t]).map(([t, name]) => <li key={t} className="sub">{name}：{chosen.impact[t]}</li>)}
           </ul>
           <textarea aria-label="一句理由" rows={2} placeholder="可写一句理由（选填）" value={reason}
             onChange={(e) => setReason(e.target.value)} />
-          <div><button className="btnp" disabled={busy} onClick={choose}>选定</button></div>
+          <div><button className="u-btn pri" disabled={busy} onClick={choose}>选定</button></div>
         </div>
       )}
       {error && <div className="sub err" role="alert">{error}</div>}
@@ -80,14 +80,14 @@ export default function Tradeoffs({ code }) {
   return (
     <section className="pnl pad mb12" aria-label="方案取舍">
       <div className="sb"><span className="cap">方案取舍 · <span className="mono">{v.questions.length}</span></span>
-        <button className="btn sm" disabled={running} onClick={generate}>{running ? "Agent 出题中…" : "请 Agent 出题"}</button></div>
+        <button className="u-btn sm" disabled={running} onClick={generate}>{running ? "Agent 出题中…" : "请 Agent 出题"}</button></div>
       <section aria-label="已知约束" className="mt10">
         <div className="cap">已知约束</div>
         {v.constraints.length === 0 && <EmptyState title="还没有约束">启动会、中期汇报回流和访谈定下的约束会自动列在这里。</EmptyState>}
         <ul className="lst">
           {v.constraints.map((c, i) => (
-            <li key={i} className="sb"><span><span className="chip c-n">{c.source}</span> {c.label}</span>
-              <span className="sub">{c.pending ? <span className="chip c-a">待定</span> : c.value}</span></li>
+            <li key={i} className="sb"><span><span className="u-chip c-n">{c.source}</span> {c.label}</span>
+              <span className="sub">{c.pending ? <span className="u-chip c-a">待定</span> : c.value}</span></li>
           ))}
         </ul>
       </section>

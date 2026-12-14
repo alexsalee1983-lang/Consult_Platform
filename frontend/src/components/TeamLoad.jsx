@@ -17,22 +17,22 @@ export default function TeamLoad() {
   const { rows, normal } = data;
   const over = rows.filter((r) => r.over);
   return (
-    <section className="pnl" aria-label="团队负载" style={{ marginTop: 14 }}>
+    <section className="pnl mt14" aria-label="团队负载">
       <div className="row">
         <b>团队负载（本周）</b><span className="sp" />
         <span className="xs t3">按平台内记录估算，以本人确认数为准</span>
       </div>
       {rows.length === 0 && <div className="sub mt6">暂无进行中的项目或本周审阅记录。</div>}
       {rows.map((r) => (
-        <div key={r.name} className="row xs" style={{ margin: "6px 0" }}>
-          <span style={{ width: 96 }} className="mw0">{r.name}</span>
+        <div key={r.name} className="row xs tl-row">
+          <span className="mw0 tl-name">{r.name}</span>
           <div className="bar team-load" role="meter" aria-valuenow={r.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} 负载`}>
-            <i style={{ width: `${r.pct}%`, background: r.over ? "var(--crim)" : "var(--cyan)" }} />
+            <i className={`wv ${r.over ? "bg-r" : "bg-cy"}`} style={{ "--w": r.pct }} />
           </div>
           <span className="t2 num">{detail(r)}{r.over && "（超常值）"}</span>
         </div>
       ))}
-      <div className="xs t3" style={{ marginTop: 4 }}>
+      <div className="xs t3 mt4">
         {over.length
           ? `${over.map((r) => r.name).join("、")}超过常值（${normal.projects} 个项目或每周审阅 ${normal.reviews} 份），建议把新项目或审阅分给负载低的同事`
           : `常值：${normal.projects} 个进行中项目或每周审阅 ${normal.reviews} 份`}

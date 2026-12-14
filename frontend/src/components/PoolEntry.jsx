@@ -15,7 +15,7 @@ export default function PoolEntry({ e, onDone }) {
         </select>
       </td>
       <td>
-        <button type="button" className="btn sm" disabled={!pick}
+        <button type="button" className="u-btn sm" disabled={!pick}
           onClick={() => api.kbLinkPoolItem(e.version_id, [pick]).then(onDone).catch((x) => setErr(x.message || "提交失败"))}>挂上</button>
         {err && <div role="alert" className="err">{err}</div>}
       </td>
