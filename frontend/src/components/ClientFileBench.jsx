@@ -4,6 +4,7 @@
 // 六期 issue 1231（54-v4 MD.diff）：离线稿逐条比对，每处改动选采纳 / 不采纳，“合并为新版本”后回到编辑处再导出。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { fmtTime } from "../localDate.js";
 
 export function latestExport(exports, kind, fileRef = "") {
   return (exports || []).find((e) => e.kind === kind && String(e.ref || "") === String(fileRef || "")) || null;
@@ -104,7 +105,7 @@ export default function ClientFileBench({ code, kind, title, fileRef = "", onExp
         {bad
           ? <span className="err" role="alert">外发登记没取到 <button type="button" className="u-btn sm" onClick={load}>重试</button></span>
           : <span className="u-chip c-n mono">{last ? `v${last.version}` : "未导出"}</span>}
-        {last && <span className="sub">最近导出 {last.at.slice(0, 16).replace("T", " ")} · {last.actor} · 哈希 {last.sha256.slice(0, 8)}</span>}
+        {last && <span className="sub">最近导出 {fmtTime(last.at)} · {last.actor} · 哈希 {last.sha256.slice(0, 8)}</span>}
         <span className="f1" />
         {onEdit && <button type="button" className="u-btn sm" disabled={off} onClick={onEdit}>{editLabel}</button>}
         {importable && <>

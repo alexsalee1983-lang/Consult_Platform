@@ -195,7 +195,7 @@ test("离线包页签（issue 1336，f-m2-pack）：内容/格式/数量、上�
   expect(t).toContain("访谈日程与提纲");
   expect(t).toContain(`${OUTLINE.cards.length} 场`);
   expect(t).toContain("资料回收台账");
-  expect(c.textContent).toContain("上次导出 12-15 08:05 · v2");
+  expect(c.textContent).toContain("上次导出 12-15 16:05 · v2");   // issue 1426：UTC 08:05 按北京时间显示
   const modes = c.querySelector('[aria-label="现场模式"]').textContent;
   for (const m of ["在线", "离线包", "严格保护现场工具"]) expect(modes).toContain(m);
   expect(c.textContent).toContain("已查看，未记录");

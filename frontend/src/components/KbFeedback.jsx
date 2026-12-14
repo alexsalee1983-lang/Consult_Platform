@@ -16,7 +16,7 @@ export function useKbFeedback(code, target) {
     setItems({});
     setError("");
     if (!code || !target) return;
-    api.kbFeedback(code, target).then((r) => { setMine(r.mine || {}); setItems(itemsById(r.items)); }).catch(() => {});
+    api.kbFeedback(code, target).then((r) => { setMine(r.mine || {}); setItems(itemsById(r.items)); }).catch((e) => setError(`反馈状态没取到：${e.message}`));
   }, [code, key]); // eslint-disable-line react-hooks/exhaustive-deps
   async function pick(doc_id, rating, note = "") {
     setError("");
@@ -43,6 +43,7 @@ export function FeedbackKeys({ docId, fb }) {
           style={{ "--c": color }}
           onClick={() => fb.pick(docId, k)}>{label}</button>
       ))}
+      {fb.error && <span className="err sub" role="alert">{fb.error}</span>}
       {chosen && note === null && <button type="button" className="u-btn sm" onClick={() => setNote("")}>加一句</button>}
       {note !== null && (
         <>

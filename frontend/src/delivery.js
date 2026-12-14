@@ -1,5 +1,6 @@
 import { DELIV_STATUS } from "./api.js";
 // 六期 A171 项目栏“项目管理”两页（设计基线 design/screens/54-全平台规划设计演示-v4.html）：
+import { bjDay } from "./localDate.js";
 // 交付管理一页四页签（页签在面包屑下）、交付设置三页签、驾驶舱 ⑧ 交付管理三页签摘要（只读，维护在两页）。纯函数，便于 node --test。
 export const MANAGE_TABS = [["docs", "交付件"], ["plan", "计划与人日"], ["change", "变更"], ["exc", "异常处理"]];
 export const SETTING_TABS = [["team", "团队与转交"], ["custom", "定制"], ["fmt", "对外格式"]];
@@ -107,5 +108,5 @@ export function outFiles(ledger) {
   for (const x of ledger?.exports || []) if (!last[x.kind] || x.at > last[x.kind].at) last[x.kind] = x;
   return (ledger?.kinds || []).map((k) => ({ kind: k.kind, name: k.name, type: FMT[k.format] || k.format,
     version: last[k.kind] ? `v${last[k.kind].version}` : "—",
-    client: last[k.kind] ? `v${last[k.kind].version} · ${last[k.kind].at.slice(0, 10)}` : "未发", exported: !!last[k.kind] }));
+    client: last[k.kind] ? `v${last[k.kind].version} · ${bjDay(last[k.kind].at)}` : "未发", exported: !!last[k.kind] }));
 }

@@ -3,12 +3,13 @@ import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, onEnter, PageHeader, StatusChip } from "../components/kit.jsx";
+import { fmtTime } from "../localDate.js";
 
 // 五期 #632：投毒事件处置页（四期 B42 接口）。我的任务里的投毒卡点进来。
 // 知识管理员核实并提处置意见；业务负责人批准或驳回、处理提交过快提醒。权限与写签分离由后端判，界面只按角色出按钮、原样显示后端提示。
 const FILTERS = [["", "全部"], ["frozen", "待核实"], ["proposed", "待批准"], ["notice", "提交过快提醒"], ["closed", "已关闭"]];
 const PROPOSALS = [["clear", "提议清除"], ["partial", "提议部分清除"], ["restore", "提议恢复"]];
-const fmt = (t) => (t ? String(t).slice(0, 16).replace("T", " ") : "—");
+const fmt = (t) => fmtTime(t, { empty: "—" });
 const tone = (s) => ({ frozen: "danger", proposed: "warn", notice: "warn", closed: "muted" }[s] || "muted");   // 六期 A89 状态签
 
 function Detail({ id, user, onChanged }) {

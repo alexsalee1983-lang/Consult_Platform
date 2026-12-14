@@ -14,6 +14,7 @@ import { projectTally } from "../tasks/view.js";
 import { cockpitTodos, gates, notifyTodos, remaining, TODOS_EVENT } from "../cockpit/view.js";
 import { delivTo, LIGHTS, nodesOf, stepLights, worst } from "../cockpit/navTree.js";
 import { currentNode, daysTo, delivLamp, delivParts, findingParts, mmdd, nodeDates, scopeOf, topFindings } from "../cockpit/home.js";
+import { bjToday } from "../localDate.js";
 
 // 驾驶舱（issue 1223，设计基线 54-v4 P.home，负责人 12-11“请所有都按照54演示v4的规划来”）：首页只回答四件事——到哪了、现在做什么、
 // 健康不健康、在等谁。顶部一行“本项目待办 N · 逾期 M →”（待办只在“我的任务”处理，驾驶舱不列待办，54-v4 规则 7）；
@@ -25,14 +26,13 @@ const LNAME = Object.fromEntries(LIGHTS);
 const Lamp = ({ l }) => <i className={`l l-${l}`} role="img" aria-label={LNAME[l] || LIGHT_NAME[l]} title={LNAME[l] || LIGHT_NAME[l]} />;
 const STEP_TXT = { ok: "完成", b: "进行中", y: "等我", r: "有逾期", g: "未就绪", x: "本项目不做" };
 const EVID = ["自述", "资料", "抽样"];
-const today = () => new Date().toISOString().slice(0, 10);
 
 export default function Overview({ code, focus }) {
   const [p, setP] = useState(null);
   const [error, setError] = useState(null);
   const [external, setExternal] = useState(false);   // 当前接的是外部测试模型
   // 可忽略：只决定标题旁“外部测试模型”提示，取不到按内部模型显示（生产不会开外部模型）
-  useEffect(() => { api.health().then((h) => setExternal(Boolean(h.llm_external))).catch(() => {}); }, []);
+  useEffect(() => { api.health().then((h) => setExternal(Boolean(h.llm_external))).catch(() => {}); }, []);   // 可忽略：见上一行
 
   const [pano, setPano] = useState(null);
   const [members, setMembers] = useState(null);
@@ -41,16 +41,16 @@ export default function Overview({ code, focus }) {
   const [side, setSide] = useState({});           // pm 主计划、health 五灯、gj 差距判定、kp 客户关键人
   const [drawer, setDrawer] = useState(focus?.startsWith("card:") ? `drawer:${focus}` : null);   // "drawer:card:{id}"
   const { bad, load: track } = useFails();   // 六期 A157（CX28）：取数失败在对应卡片提示重试，不当成“空”
-  const loadPano = useCallback(() => { track("pano", api.panorama(code), setPano); }, [code, track]);
+  const loadPano = useCallback(() => { track("pano", () => api.panorama(code), setPano); }, [code, track]);
   const loadSide = useCallback(() => {
     const put = (k) => (v) => setSide((o) => ({ ...o, [k]: v }));
-    track("members", api.members(code), setMembers);
-    track("kbline", api.kbLine(code), setKbLine);   // 六期 A91
-    track("pre", api.kbPrecheck(code), setPre);     // 六期 A101
-    track("pm", api.pm(code), put("pm"));
-    track("health", api.projectHealth(code), put("health"));
-    track("gj", api.gapJudgement(code, true), put("gj"));
-    track("kp", api.keyPersons(code), put("kp"));
+    track("members", () => api.members(code), setMembers);
+    track("kbline", () => api.kbLine(code), setKbLine);   // 六期 A91
+    track("pre", () => api.kbPrecheck(code), setPre);     // 六期 A101
+    track("pm", () => api.pm(code), put("pm"));
+    track("health", () => api.projectHealth(code), put("health"));
+    track("gj", () => api.gapJudgement(code, true), put("gj"));
+    track("kp", () => api.keyPersons(code), put("kp"));
   }, [code, track]);
   const load = useCallback(() => {
     setError(null);
@@ -71,11 +71,11 @@ export default function Overview({ code, focus }) {
   useEffect(() => {
     let live = true;
     const put = (k) => (v) => live && setExtra((o) => ({ ...o, [k]: v }));
-    track("cust", api.customizations(code), (r) => put("cust")(r.items));
-    track("desk", api.analysisDesk(code), put("desk"));
-    track("orders", api.changeOrders(code), (r) => put("orders")(r.items));   // A73
-    track("revs", api.revisionInstructions(code), put("revs"));
-    track("box", api.myTasks(), (r) => { if (live) { setBox(r.tasks); put("tasks")(r.tasks); } });   // 六期 F2：本项目待办 · 逾期，与我的任务同口径
+    track("cust", () => api.customizations(code), (r) => put("cust")(r.items));
+    track("desk", () => api.analysisDesk(code), put("desk"));
+    track("orders", () => api.changeOrders(code), (r) => put("orders")(r.items));   // A73
+    track("revs", () => api.revisionInstructions(code), put("revs"));
+    track("box", () => api.myTasks(), (r) => { if (live) { setBox(r.tasks); put("tasks")(r.tasks); } });   // 六期 F2：本项目待办 · 逾期，与我的任务同口径
     return () => { live = false; };
   }, [code, tick, track]);
   const close = useCallback(() => setDrawer(null), []);
@@ -92,7 +92,7 @@ export default function Overview({ code, focus }) {
   const lights = stepLights(p, pano, items, depth);
   const plan = side.pm?.plan;
   const dates = nodeDates(plan, depth);
-  const now = plan?.today || today();
+  const now = plan?.today || bjToday();
   const cur = currentNode(p, depth);
   const curNode = nodes.find(([id]) => id === cur) || nodes[0];
   const curDate = dates[cur];

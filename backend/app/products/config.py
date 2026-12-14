@@ -18,6 +18,7 @@ import json
 import re
 import string
 import threading
+import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -831,13 +832,22 @@ class CatalogError(RuntimeError):
 
 _lock = threading.Lock()
 _cache: tuple[tuple, Catalog] | None = None
+STAMP_TTL = 3.0   # 秒；TTL 内不再 glob+stat 配置目录（#1422 走查 R4），按文件指纹判断变更的语义不变
+_stamp_memo: tuple[str, float, tuple] | None = None
 
 
 def _stamp(base: Path) -> tuple:
+    global _stamp_memo
+    now = time.monotonic()
+    memo = _stamp_memo
+    if STAMP_TTL > 0 and memo is not None and memo[0] == str(base) and now - memo[1] < STAMP_TTL:
+        return memo[2]
     files = [*sorted((base / "products").glob("*.yaml")), *sorted((base / "modules").glob("*.yaml")),
              *sorted((base / "industries").glob("*.yaml")),
              *sorted((base / "products" / RULES_DIR).glob("*"))]
-    return (str(base), *((f.name, f.stat().st_mtime_ns, f.stat().st_size) for f in files))
+    stamp = (str(base), *((f.name, (st := f.stat()).st_mtime_ns, st.st_size) for f in files))
+    _stamp_memo = (str(base), now, stamp)
+    return stamp
 
 
 def catalog() -> Catalog:

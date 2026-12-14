@@ -47,7 +47,7 @@ export function makeReporter(send, limit = 20) {
     const k = `${body.kind}|${body.message_hash}|${body.route}`;
     if (seen.has(k) || seen.size >= limit) return false;
     seen.add(k);
-    Promise.resolve().then(() => send(body)).catch(() => {});
+    Promise.resolve().then(() => send(body)).catch(() => {});   // 可忽略：错误上报本身失败不再上报，避免循环
     return true;
   };
 }

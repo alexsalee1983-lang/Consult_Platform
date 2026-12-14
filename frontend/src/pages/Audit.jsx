@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { EmptyState, PageHeader, StatusChip } from "../components/kit.jsx";
 import { Loading } from "../components/common.jsx";
-import { fmtTime } from "../dates.js";
+import { fmtTime } from "../localDate.js";
 
 const PAGE = 50;
 const DAY = 86400000;

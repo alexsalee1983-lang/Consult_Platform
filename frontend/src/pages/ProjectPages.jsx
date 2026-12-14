@@ -45,7 +45,7 @@ export function ProjectLayout() {
   useEffect(() => {
     let live = true;
     setStrict(false);
-    api.project(code).then((p) => { if (live) setStrict(p?.tier === "strict"); }).catch(() => {});
+    api.project(code).then((p) => { if (live) setStrict(p?.tier === "strict"); }).catch(() => {});   // 可忽略：只是严格档提示条，各页自己的严格档拦截照旧
     return () => { live = false; };
   }, [code]);
   const onSettings = pathname.endsWith("/settings");
@@ -113,10 +113,10 @@ export function OutputPage({ code, bare = false }) {   // bare：嵌在交付管
   const [out, setOut] = useState(null);
   const [msg, setMsg] = useState("");
   const { bad, load: track } = useFails();
-  const loadOut = useCallback(() => { track("out", api.outputs(code), setOut); }, [code, track]);
+  const loadOut = useCallback(() => { track("out", () => api.outputs(code), setOut); }, [code, track]);
   useEffect(loadOut, [loadOut]);
   const [gates, setGates] = useState([]);   // 五期 A76：按关口合签
-  const loadGates = useCallback(() => { track("gates", api.gateSigns(code), (r) => setGates(r.gates || [])); }, [code, track]);
+  const loadGates = useCallback(() => { track("gates", () => api.gateSigns(code), (r) => setGates(r.gates || [])); }, [code, track]);
   useEffect(loadGates, [loadGates]);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const signed = p.deliverables.filter((d) => d.status === "signed" && !d.dropped);

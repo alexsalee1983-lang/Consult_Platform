@@ -18,6 +18,7 @@ import StrictCards from "../components/StrictCards.jsx";
 import { useProject } from "./ProjectPages.jsx";
 import { Tabs, useTab } from "./StepPages2.jsx";
 import { delivTo } from "../cockpit/navTree.js";
+import { fmtTime } from "../localDate.js";
 
 const base = (code) => `/project/${encodeURIComponent(code)}`;
 const KINDS = { conflict: ["部门矛盾", "warn"], insufficient: ["无证据", "danger"], open: ["开放题", "muted"] };
@@ -346,7 +347,7 @@ function OfflinePack({ code, strict }) {
         </div>
         <div className="sub mt8">每个文件带隐藏编号，回流按编号对位；改了文件名也能识别。</div>
         <div className="row mt8">
-          <span className="sub">{last ? `上次导出 ${last.at.slice(5, 16).replace("T", " ")} · v${last.version}` : "还没导出过"}</span>
+          <span className="sub">{last ? `上次导出 ${fmtTime(last.at, { short: true })} · v${last.version}` : "还没导出过"}</span>
           <span className="f1" />
           <button type="button" className="u-btn sm" disabled={busy || strict} onClick={xlsx}>下载资料回收台账</button>
           <button type="button" className="u-btn pri" disabled={busy || strict} onClick={pack}>导出离线包</button>

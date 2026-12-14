@@ -55,7 +55,7 @@ def get_panorama(view: str = Query("ontology", pattern="^(ontology|product)$"), 
     ref = as_of or utcnow().date()
     out["reuse"] = pn.reuse([r for r in rows if r.created <= ref and (in_view is None or set(pn.mounted(r, onto)) & in_view)],
                             cite_archive.citations(db), knowledge=rv.is_knowledge_user(db, user))
-    cat = config.load()
+    cat = config.catalog()
     return {**out, "view": view, "product": product if view == "product" else None,
             "filters": {"industry": industry, "region": region},
             "options": {"products": [{"code": p.code, "name": p.name} for p in cat.products.values()],

@@ -13,7 +13,7 @@ import {
 } from "../qualityIncidents.js";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
 import { delivTo } from "../cockpit/navTree.js";
-import { fmtTime } from "../dates.js";
+import { fmtTime } from "../localDate.js";
 
 // AI 质量事件台账与处置（四期 F3②）：只给业务负责人。描述与处置说明只记长度和摘要哈希，页面不回显原文。
 // 六期 A143（示意 54）：投毒处置并入为页签（/kb/poison 路由保留）；P1～P3 未关闭计数带遏制倒计时、近 90 天根因环形、
@@ -58,7 +58,7 @@ function Board({ items }) {
 }
 
 function fmt(t) {
-  return fmtTime(t, { sec: true });
+  return fmtTime(t, { sec: true, empty: "—" });
 }
 
 function Summary({ s }) {
