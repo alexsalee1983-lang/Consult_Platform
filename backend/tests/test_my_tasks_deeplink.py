@@ -169,6 +169,8 @@ def test_every_task_link_is_a_frontend_route_with_contract_params():
     routes |= {f"/project/:code/{k}" for k in re.findall(r'\["([a-z0-9]+-[a-z0-9-]+)", "', nav_tree)}   # 工序树子项路由（STEP_SEGS，如 p0-contract）
     dm = re.search(r"DM_TABS = \[(.*?)\];", nav_tree)
     routes |= {f"/project/:code/{k}" for k in re.findall(r'\["([a-z]+)", "', dm.group(1))} if dm else set()   # 交付管理四页签（docs/plan/change/exc，A171）
+    meet = re.search(r"const MEET_PAGES = Object.fromEntries\(\[([^\]]*)\]", app_jsx)
+    routes |= {f"/project/:code/{k}" for k in re.findall(r'"([a-z0-9-]+)"', meet.group(1))} if meet else set()   # 会议页段（含 mm 月度例会）
     pats = [re.compile("^" + re.sub(r":\w+", r"[^/]+", r) + "$") for r in routes]
     allowed = {"focus", "id", "trade", "tab", "batch", "gap", "fill", "q", "topic",
                "trial", "pool", "golden", "discovery", "calibration", "domains", "card", "approval",
@@ -178,6 +180,9 @@ def test_every_task_link_is_a_frontend_route_with_contract_params():
                   ("project/my_tasks.py", "project/capacity_trade.py", "agents/chat_help.py"))
     links = re.findall(r'link=f?"(/[^"]*)"', src) + re.findall(r'"link": f?"(/[^"]*)"', src)
     assert len(links) >= 10
+    from app.project import meetings
+    links = [raw.replace("{page}", seg) for raw in links          # A188：会议卡按会议类别落页，逐个类别核路由
+             for seg in ({*meetings.PAGES.values(), meetings.page(""), "n2-back"} if "{page}" in raw else {""})]
     for raw in links:
         path, _, query = re.sub(r"\{[^}]*\}", "X", raw).partition("?")
         path = path.split("#")[0]

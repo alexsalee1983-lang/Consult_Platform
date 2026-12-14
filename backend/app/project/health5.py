@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from ..models import Project
-from . import card_model, depth, kb_writable, pm_line, quote, requirements, stages
+from . import card_model, depth, kb_writable, pm_line, quote, requirements
 
 AXES = ("进度", "范围", "证据", "客户", "投入")
 # 每个维度 (黄灯起点, 红灯起点)；进度按天、投入按百分比、其余按条数。待专家复核（决策记录 D12）。
@@ -92,6 +92,6 @@ def card(db: Session, p: Project, today: date | None = None) -> dict[str, Any]:
                        {"group": "知识", "items": _top(know)}],
             "phase": pl["phase"], "next_gate": ({"stage": nxt["stage"], "predicted": nxt["predicted"]} if nxt else None),
             "next_meeting": ({"name": pm_line.meeting_name(meet["what"]), "date": meet["predicted"],
-                              "stage": meet["stage"], "page": "n1-meet" if stages.phase_index(meet["stage"]) == 0 else "plan"}
+                              "stage": meet["stage"], "page": pm_line.meeting_page(pm_line.meeting_name(meet["what"]), meet["stage"])}
                              if meet else None),
             "kb": kb, "progress": progress}

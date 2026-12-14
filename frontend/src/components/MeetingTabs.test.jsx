@@ -1,7 +1,7 @@
 // 六期 A128：会议四页签通用组件（接口打桩，只用虚拟客户 BANK-A）
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
 const calls = [];
@@ -69,6 +69,21 @@ test("固定四页签，默认会议模式；同一组件按 kind 复用", async
   expect(el.textContent).toContain("启动会");
   expect(el.textContent).toContain("待补来源");          // 没有来源的项明示
   expect(el.textContent).toContain("待核对");            // Agent 预填的 ◆
+});
+
+test("A188（N-01）：页签进地址——?tab=back 直达回收，切页签写回 ?tab=", async () => {
+  state = fresh();
+  let loc;
+  const Spy = () => { loc = useLocation(); return null; };
+  el = document.body.appendChild(document.createElement("div"));
+  await act(async () => {
+    root = createRoot(el);
+    root.render(<MemoryRouter initialEntries={["/project/BANK-A/n1-meet?tab=back"]}><Spy /><MeetingTabs code="BANK-A" kind="kickoff" title="启动会" /></MemoryRouter>);
+  });
+  expect(el.querySelector('[role="tab"][aria-selected="true"]').textContent).toContain("回收");
+  await tab("纪要");
+  expect(el.querySelector('[role="tab"][aria-selected="true"]').textContent).toContain("纪要");
+  expect(loc.search).toBe("?tab=min");
 });
 
 test("没开过会：点“开始会议”按 kind 建会", async () => {

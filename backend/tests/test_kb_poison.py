@@ -219,7 +219,7 @@ def test_escalation_after_two_days_and_tasks(people, author):
         db.commit()
     cards = people["lead"].get("/api/my-tasks").json()["tasks"]
     assert any(t["kind"] == "poison" and t["ref_id"] == pid and "升级" in t["title"]
-               and t["link"] == f"/kb/poison?id={pid}" for t in cards)                # A92 负责人从任务卡直达审批
+               and t["link"] == f"/quality-incidents?tab=poison&id={pid}" for t in cards)   # A188（N-02）：负责人落 质量事件 › 投毒处置
     assert people["lead"].post(f"/api/kb/poison/{pid}/propose", json={"decision": "clear"}).status_code == 200
     assert people["lead"].post(f"/api/kb/poison/{pid}/decide", json={"approve": True}).status_code == 403
     assert people["lead2"].post(f"/api/kb/poison/{pid}/decide", json={"approve": True}).status_code == 200

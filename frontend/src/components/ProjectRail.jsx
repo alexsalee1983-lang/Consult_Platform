@@ -10,6 +10,7 @@ import { api } from "../api.js";
 import { LIGHTS, locate, MANAGE, manageOf, nodesOf, stepLights, worst } from "../cockpit/navTree.js";
 import { useCockpit } from "../cockpit/useCockpit.js";
 import { currentNode, mmdd, nodeDates, railTier } from "../cockpit/home.js";
+import { projectTally } from "../tasks/view.js";
 import { RAIL_ICONS } from "../nav.js";
 import Icon from "./Icon.jsx";
 
@@ -22,7 +23,7 @@ export default function ProjectRail({ code }) {
   // issue 1462：在驾驶舱首页时先发首屏聚合（排在下面各取数之前），项目、全景、主计划等随后的取数都共用它
   const atHome = pathname.replace(/\/$/, "") === `/project/${encodeURIComponent(code)}`;
   useEffect(() => { if (atHome) api.cockpit(code); }, [code, atHome]);
-  const { p, pano, items } = useCockpit(code, pathname);   // 取数失败时灯与计数只是不亮：具体的“没取到，重试”由各页卡片显示（六期 A157）； 换页或办完待办时刷新灯与待办数（五期 A75 与各页同源）
+  const { p, pano, items, tasks } = useCockpit(code, pathname);   // 取数失败时灯与计数只是不亮：具体的“没取到，重试”由各页卡片显示（六期 A157）； 换页或办完待办时刷新灯与待办数（五期 A75 与各页同源）
   const depth = p?.depth;
   const here = locate(pathname, depth);
   // issue 1223（54-v4 openNode）：工序树只展开一个节点——当前页所在节点，不在工序里时为项目当前节点；点别的节点换成它，再点收起
@@ -42,7 +43,7 @@ export default function ProjectRail({ code }) {
 
   const base = `/project/${encodeURIComponent(code)}`;
   const lights = stepLights(p, pano, items, depth);
-  const todo = items.length;
+  const todo = projectTally(tasks, code).n;   // A188：与驾驶舱“本项目待办 N”、我的任务?project= 同一口径（/api/my-tasks）
   const chg = items.filter((t) => t.type === "change" || t.type === "cust").length;   // 交付管理角标：变更待判定（定制项、变更单）
   let i = 0;
   return (

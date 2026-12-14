@@ -72,3 +72,16 @@ def test_api_member_only():
     assert set(r.json()) >= {"lights", "issues", "next_meeting", "next_gate", "kb", "light"}
     other = logged_in_client(app, create_user(("consultant",), {}))
     assert other.get(f"/api/projects/{code}/health").status_code == 404
+
+
+def test_health_light_single_source():
+    """A188：项目健康灯只有一个来源（health5.card）——单卡、我的项目整页、项目总览雷达同一项目同一组灯。"""
+    code = _new_project()
+    _store(code, _card(period=PERIOD, milestones=MILESTONES))
+    lead = logged_in_client(app, create_user(("project_lead",), {code: "member"}))
+    one = lead.get(f"/api/projects/{code}/health").json()
+    bulk = lead.get("/api/projects/health").json()[code]
+    port = next(x for x in lead.get("/api/portfolio").json() if x["code"] == code)
+    trio = lambda xs: [(x["axis"], x["light"], x["score"]) for x in xs]   # noqa: E731
+    assert trio(one["lights"]) == trio(bulk["lights"]) == trio(port["radar"])
+    assert one["light"] == bulk["light"]
