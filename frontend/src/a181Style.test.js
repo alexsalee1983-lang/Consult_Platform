@@ -181,3 +181,19 @@ test("组件内联样式（issue 1406 第七批）：项目管理横线、左栏
     assert.deepEqual(bad, [], `${f} 还有内联样式`);
   }
 });
+
+const COMP8 = ["PlanRoadmap.jsx", "kb.jsx", "KbLine.jsx", "AccountMenu.jsx", "Tradeoffs.jsx", "PostInterview.jsx", "Members.jsx", "KbPrecheck.jsx", "Intake.jsx", "BasisChanged.jsx"];
+
+test("组件内联样式（issue 1406 第八批）：路线图、知识可写小条、账户菜单、取舍、成员、知识预检、材料导入、依据换版只经自定义属性传数据", () => {
+  for (const f of COMP8) {
+    const s = readFileSync(join(SRC, "components", f), "utf8");
+    const bad = (s.match(/style=\{[^}]*\}\}?/g) || []).filter((x) => !/^style=\{\{ "--[a-z]+": [^,]+(, "--[a-z]+": [^,]+)* \}\}$/.test(x));
+    assert.deepEqual(bad, [], `${f} 还有内联样式`);
+  }
+});
+
+test("tx-c 未传 --c 时回落青色（知识健康总览“平台在补”仍是青色）", () => {
+  const css = readFileSync(join(SRC, "theme.css"), "utf8");
+  const defs = [...css.matchAll(/\.tx-c \{ color: ([^;]+); \}/g)].map((m) => m[1]);
+  assert.equal(defs.at(-1), "var(--c, var(--cyan))");
+});
