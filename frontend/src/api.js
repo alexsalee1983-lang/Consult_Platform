@@ -44,38 +44,72 @@ export function isCancelled(e) {
   return !!e?.cancelled;
 }
 
-// #1403：“我的任务”同一页侧栏、页面、驾驶舱、抽屉各取一次（试用机每次 30 秒、2.6MB）→ 在途时共用同一个请求，
-// 返回后 MY_TASKS_SHARE_MS 内再取仍用这份结果；任何修改类请求（退回、取舍、审批……）都作废，下次重取。
-export const MY_TASKS_SHARE_MS = 3000;
-let myTasksShared = null;      // 完整版（我的任务页、知识卡视图）
-let myTasksBrief = null;       // #1403 计数参数 ?brief=true：左栏角标、顾问抽屉、驾驶舱、返回条只要条目与计数
+// A183（issue 1424）：取数请求在通用层共用——同一路径的 GET 在途时只发一次，各调用方拿同一份结果；
+// 发出后 GET_SHARE_MS 内再取仍用这份（侧栏、页面、驾驶舱、抽屉同一轮各取一次只发一次）；
+// 项目数据（项目、成员、主计划、定制项、分析判断台、变更单、修订指令、全景、健康）共用 PROJECT_SHARE_MS，换页签不重拉。
+// 任何修改类请求（含上传、导出类 POST）都作废全部共用结果，下次重取；时长从发出算，3 秒一次的轮询每次都会真取。
+export const GET_SHARE_MS = 2500;
+export const PROJECT_SHARE_MS = 15000;
+export const MY_TASKS_SHARE_MS = GET_SHARE_MS;   // #1403 起的口径，测试沿用
+const PROJECT_DATA = /^\/api\/projects\/[^/?]+(\/(members|pm|customizations|analysis-desk|change-orders|revision-instructions|panorama|health))?(\?|$)/;
+const shared = new Map();   // 路径 → { at 发出时刻, p 结果 }
 
-const fresh = (e) => e && Date.now() - e.at < MY_TASKS_SHARE_MS;
-
-function shareGet(path, get, set) {
-  if (fresh(get())) return get().p;
-  const entry = { at: Infinity };
-  // 共用的请求不随某一个调用方卸载而取消（其他调用方还在等），只受超时约束
-  entry.p = withSignal(null, () => request(path)).then(
-    (d) => { entry.at = Date.now(); return d; },
-    (e) => { if (get() === entry) set(null); throw e; });
-  set(entry);
-  return entry.p;
+export function dropShared() {
+  shared.clear();
 }
 
-function sharedMyTasks() {
-  return shareGet("/api/my-tasks", () => myTasksShared, (e) => { myTasksShared = e; });
+const shareMs = (path) => (PROJECT_DATA.test(path) ? PROJECT_SHARE_MS : GET_SHARE_MS);
+const live = (path) => {
+  const e = shared.get(path);
+  return e && Date.now() - e.at < shareMs(path) ? e : null;
+};
+
+// 调用方自己的取消信号只取消它自己的等待；所有等待方都取消（页面卸载）且还没返回时，才真取消这次请求（A185）
+function follow(e, signal) {
+  const cancelled = () => Object.assign(new ApiError(0, "已取消"), { cancelled: true });
+  if (signal?.aborted) return Promise.reject(cancelled());
+  e.n += 1;
+  if (!signal) return e.p;
+  return new Promise((resolve, reject) => {
+    const off = () => {
+      e.n -= 1;
+      if (!e.n && !e.done) { if (shared.get(e.path) === e) shared.delete(e.path); e.ctl.abort(); }
+      reject(cancelled());
+    };
+    signal.addEventListener("abort", off, { once: true });
+    e.p.then((d) => { signal.removeEventListener("abort", off); resolve(d); },
+      (err) => { signal.removeEventListener("abort", off); reject(err); });
+  });
 }
 
-// 精简版先让同一轮渲染里的完整版请求登记（子组件、侧栏的 effect 同一轮执行），有完整版就共用，不再另取
-function briefMyTasks() {
-  return Promise.resolve().then(() => (fresh(myTasksShared) ? myTasksShared.p
-    : shareGet("/api/my-tasks?brief=true", () => myTasksBrief, (e) => { myTasksBrief = e; })));
-}
-
-async function request(path, options = {}) {
+function request(path, options = {}) {
   const method = (options.method || "GET").toUpperCase();
-  if (UNSAFE.has(method)) { myTasksShared = null; myTasksBrief = null; }
+  if (method !== "GET" || Object.keys(options).some((k) => k !== "signal")) return send(path, options);
+  let e = live(path);
+  if (!e) {
+    const entry = { path, at: Date.now(), n: 0, done: false, ctl: new AbortController() };
+    entry.p = send(path, { signal: entry.ctl.signal }).then((d) => { entry.done = true; return d; }, (err) => {
+      if (shared.get(path) === entry) shared.delete(path);   // 失败不留，重试时真取
+      throw err;
+    });
+    entry.p.catch(() => {});   // 可忽略：全部等待方已取消时没人接这个拒绝，各等待方自己另接
+    shared.set(path, entry);
+    e = entry;
+  }
+  return follow(e, options.signal || scopeSignal);
+}
+
+// #1403 计数参数 ?brief=true：左栏角标、顾问抽屉、驾驶舱、返回条只要条目与计数。
+// 先让同一轮渲染里的完整版请求登记（子组件、侧栏的 effect 同一轮执行），有完整版就共用，不再另取
+function briefMyTasks() {
+  const signal = scopeSignal;
+  return Promise.resolve().then(() => (live("/api/my-tasks")
+    ? follow(live("/api/my-tasks"), signal) : request("/api/my-tasks?brief=true", { signal })));
+}
+
+async function send(path, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
+  if (UNSAFE.has(method)) dropShared();
   // 上传文件（FormData）时由浏览器自动设置 multipart 边界，不能写死 JSON
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = { ...(isForm ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
@@ -104,7 +138,7 @@ async function request(path, options = {}) {
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401 && !options.skipAuthRedirect && !options.replayed && await onUnauthorized()) {
-      return request(path, { ...options, replayed: true });
+      return send(path, { ...options, replayed: true });
     }
     throw new ApiError(res.status, data?.detail ?? data);
   }
@@ -114,6 +148,7 @@ async function request(path, options = {}) {
 // 上传文件并回报进度（五期 A23）：fetch 拿不到上传进度，改用 XMLHttpRequest；
 // CSRF、401 跳登录、出错抛 ApiError 与 request() 一致；网络中断抛 status 0
 function uploadForm(path, fd, onProgress, replayed = false) {
+  dropShared();
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", path);
@@ -195,6 +230,7 @@ function dpath(code, dcode) {
 // init：POST 导出（五期 A72 澄清清单）时带 JSON 请求体，补 CSRF
 async function download(path, init = {}, replayed = false) {
   const method = (init.method || "GET").toUpperCase();
+  if (UNSAFE.has(method)) dropShared();
   const headers = init.body ? { "Content-Type": "application/json" } : {};
   if (UNSAFE.has(method) && csrfToken) headers["X-CSRF-Token"] = csrfToken;
   const res = await fetch(path, { ...init, method, headers, credentials: "same-origin" });
@@ -643,7 +679,7 @@ export const api = {
   agentMdUnpin: (code, reason) =>
     request(`/api/agent-md/${encodeURIComponent(code)}/unpin`, { method: "POST", body: JSON.stringify({ reason }) }),
   // #1403：同页共用一次请求；{ brief: true } 只要条目与计数（不带卡内明细），左栏、抽屉、驾驶舱、返回条用
-  myTasks: (o) => (o?.brief ? briefMyTasks() : sharedMyTasks()),
+  myTasks: (o) => (o?.brief ? briefMyTasks() : request("/api/my-tasks")),
   myMeetings: () => request("/api/my-tasks/meetings"),  // 六期 A174：本周客户会（跨项目）
   myTasksGroup: () => request("/api/my-tasks/group"),     // 五期 A64③ 全组：知识专家 / 知识管理员
   locateTask: (kind, refId) =>                                   // 六期 F2：不在本人清单里的卡在谁那里
