@@ -1,4 +1,5 @@
 // 六期 A181：全平台风格统一（设计稿 55-v3 D 页签）——公共组件 .u-* 进 theme.css，再逐页替换，只改样式。
+// 结构守卫（A196 #1440 核对）：全仓样式与令牌扫描；按源码文本断言是有意的，行为测试替代不了。
 // 选中态一律亮白（--tx），琥珀只表示“要你动手”；本文件随每页 PR 追加该页断言。
 import { test } from "node:test";
 import assert from "node:assert/strict";

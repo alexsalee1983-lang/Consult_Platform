@@ -332,10 +332,7 @@ def run_pending(db: Session) -> list[IngestResult]:
     return [run(db, user, d, questions=questions_path()) for d in pending_dirs(db)]
 
 
-@jobs.handler(JOB)
-def _job(payload: dict, ctx: jobs.JobContext) -> None:  # noqa: ARG001
-    from ..core.db import SessionLocal
-
-    with SessionLocal() as db:
-        for r in run_pending(db):
-            log.info("入库批次 %s：%s，发布 %d、转人工 %d", r.batch, r.status, r.published, r.manual)
+@jobs.handler(JOB, with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:  # noqa: ARG001
+    for r in run_pending(db):
+        log.info("入库批次 %s：%s，发布 %d、转人工 %d", r.batch, r.status, r.published, r.manual)

@@ -170,7 +170,7 @@ def test_rerun_backlog(lib, model, monkeypatch, no_gate, capsys):
         db.commit()
         vid = v.id
     _similar(monkeypatch, old)
-    monkeypatch.setattr(cli, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(cli.kb, "SessionLocal", SessionLocal)
     assert cli.kb_agent_review_rerun(argparse.Namespace(limit=None, dry_run=True)) == 0
     out = capsys.readouterr().out
     assert "pass" in out and "different_clause" in out

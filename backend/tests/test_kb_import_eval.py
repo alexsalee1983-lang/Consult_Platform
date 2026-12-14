@@ -13,20 +13,17 @@ from app.core.db import SessionLocal
 from app.kb import drafting, evaluate, importer
 from app.kb import review as rv
 from app.kb.files import EntryError, format_entry, parse_entry
-from app.models import AuditLog, KbItem, User
+from app.models import AuditLog, KbItem
 from app.services import gateway
 
-from .conftest import create_user
+from .conftest import user_row
 
 REPO = Path(__file__).resolve().parents[2]
 SAMPLES = REPO / "knowledge" / "samples"
 QUESTIONS = REPO / "knowledge" / "eval" / "samples.yaml"
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 def _entry(key="t-entry", layer="L2", body="## 做法\n\n交接班核对未闭环事件。", **extra):

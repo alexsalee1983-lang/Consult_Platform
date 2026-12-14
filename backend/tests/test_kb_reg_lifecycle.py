@@ -12,9 +12,9 @@ from app.core.db import SessionLocal
 from app.kb import reg_lifecycle as rl
 from app.kb import review as rv
 from app.kb.items import ItemMeta, VersionContent
-from app.models import AuditLog, KbItem, KbReview, KbVersion, User
+from app.models import AuditLog, KbItem, KbReview, KbVersion
 
-from .conftest import create_user
+from .conftest import user_row
 
 TAG = uuid.uuid4().hex[:6].upper()
 OLD = f"示范数据安全办法{TAG}"
@@ -24,10 +24,7 @@ AMENDED = f"示范管理规定{TAG}"
 D0, D1 = date(2031, 3, 1), date(2031, 6, 1)
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 @pytest.fixture(scope="module")

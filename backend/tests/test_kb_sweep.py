@@ -11,18 +11,15 @@ from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.kb import importer, sweep
 from app.kb import review as rv
-from app.models import AuditLog, KbItem, User
+from app.models import AuditLog, KbItem
 from app.services import gateway
 
-from .conftest import create_user
+from .conftest import user_row
 
 SAMPLES = Path(__file__).resolve().parents[2] / "knowledge" / "samples"
 
 
-def _user(roles):
-    name, *_ = create_user(roles)
-    with SessionLocal() as db:
-        return db.scalar(select(User).where(User.username == name))
+_user = user_row
 
 
 def _publish(tmp_path):

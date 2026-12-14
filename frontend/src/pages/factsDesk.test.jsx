@@ -1,6 +1,5 @@
 // 六期 #1180：中期汇报 › 事实 = 事实清单工作台（54-v4 n3-facts），替换四期分析页；
 // 专家判断台并入 报告 › 判定例外，方案取舍并入 方案与制度 › 目标方案。接口打桩，只用虚拟客户。
-import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -46,12 +45,6 @@ const FACTS = [
   F(4, { domain: "数据出境", label: "已完成出境备案", fact_status: "evidence", source: "self", credibility: 1 }),
   F(5, { domain: "数据共享", label: "旧答案", fact_status: "superseded" }),
 ];
-
-test("n3-facts 挂事实清单工作台，不再挂四期分析页", () => {
-  const app = readFileSync("src/App.jsx", "utf8");
-  expect(app).toMatch(/"n3-facts": Facts\b/);
-  expect(app).not.toMatch(/"n3-facts": Analysis\b/);
-});
 
 test("事实清单：按域大纲、置信计数口径；F 编号与来源列；默认低置信视图与四档筛选；依据栏；待确认清零前不能提交", async () => {
   stub.project = async () => PROJECT;

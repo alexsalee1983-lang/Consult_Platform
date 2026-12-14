@@ -178,6 +178,18 @@ def make_user():
     return create_user
 
 
+def user_row(roles=(), projects=None):
+    """建用户并返回库里的 User 行（A196：替代各测试文件自写的 _user）。"""
+    from sqlalchemy import select
+
+    from app.core.db import SessionLocal
+    from app.models import User
+
+    name = create_user(roles, projects)[0]
+    with SessionLocal() as db:
+        return db.scalar(select(User).where(User.username == name))
+
+
 def logged_in_client(app, user):
     """登录后的 TestClient（已带 CSRF 头）。调用方负责 close。"""
     from fastapi.testclient import TestClient

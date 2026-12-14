@@ -61,7 +61,7 @@ def test_clean_title_and_agency():
 
 def test_cli_dry_run_then_apply(lib, model, tmp_path, monkeypatch, capsys):
     (author, _expert, admin), _law = lib
-    monkeypatch.setattr(cli, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(cli.kb, "SessionLocal", SessionLocal)
     monkeypatch.setattr(get_settings(), "kb_src_auto_publish", True)
     monkeypatch.setattr(get_settings(), "kb_candidate_shadow", False)
     tag = uuid.uuid4().hex[:4]

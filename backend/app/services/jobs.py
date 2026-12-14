@@ -9,13 +9,14 @@
 """
 from __future__ import annotations
 
+import functools
 import inspect
 import json
 import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
@@ -53,12 +54,23 @@ class JobContext:
     created_by: str
 
 
-def handler(kind: str):
+def handler(kind: str, *, with_db: bool = False):
+    """注册处理器。with_db=True（A196 CQ-06）：处理器写成 fn(db, payload, ctx)，由这里开关数据库会话；
+    注册和返回的都是 fn(payload, ctx) 形状，worker 与测试照旧直接调用。提交仍由处理器自己决定，异常照旧交 run() 记失败并重试。"""
     def deco(fn):
         if kind in _handlers:
             raise ValueError(f"任务种类重复注册：{kind}")
-        _handlers[kind] = fn
-        return fn
+        target = fn
+        if with_db:
+            @functools.wraps(fn)
+            def target(payload: dict, ctx: JobContext | None) -> None:
+                from ..core import db as core_db   # 调用时再取，测试替换 core.db.SessionLocal 照样生效
+
+                with core_db.SessionLocal() as db:
+                    fn(db, payload, ctx)
+            del target.__wrapped__              # validate_handlers 按外层 (payload, ctx) 校验签名
+        _handlers[kind] = target
+        return target
     return deco
 
 
@@ -78,10 +90,6 @@ def validate_handlers() -> None:
             bad.append(f"{kind}：{e}")
     if bad:
         raise RuntimeError("后台任务处理器签名与调用约定 fn(payload, ctx) 不一致：" + "；".join(bad))
-
-
-def _as_aware(dt: datetime | None) -> datetime | None:
-    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=utcnow().tzinfo)
 
 
 def _wake() -> None:

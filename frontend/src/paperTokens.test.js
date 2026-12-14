@@ -1,4 +1,5 @@
 // 六期 A126：浅色纸面 / 投屏令牌（取值以示意 39 为准），以及“除 theme.css 外不写十六进制色值”的检查。
+// 结构守卫（A196 #1440 核对）：theme.css 令牌取值断言；按源码文本断言是有意的，行为测试替代不了。
 // JS/JSX 里的色值已由 eslint.config.js 的 no-restricted-syntax 规则拦（npm run lint，CI 跑）；这里补 CSS 文件，并防该规则被删。
 import { test } from "node:test";
 import assert from "node:assert/strict";

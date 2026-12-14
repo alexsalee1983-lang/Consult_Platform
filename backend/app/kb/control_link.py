@@ -330,11 +330,8 @@ def enqueue_agent(db: Session, created_by: str = "platform") -> int | None:
     return jobs.enqueue(db, KIND, {}, created_by=created_by, max_attempts=3)
 
 
-@jobs.handler(KIND)
-def _job(payload: dict, ctx: jobs.JobContext) -> None:
-    from ..core.db import SessionLocal
-
-    with SessionLocal() as db:
-        r = agent_batch(db)
-        if r["left"] and r["skipped"] == 0:
-            jobs.enqueue(db, KIND, {}, created_by="platform", max_attempts=3)   # 续跑下一批
+@jobs.handler(KIND, with_db=True)
+def _job(db: Session, payload: dict, ctx: jobs.JobContext) -> None:
+    r = agent_batch(db)
+    if r["left"] and r["skipped"] == 0:
+        jobs.enqueue(db, KIND, {}, created_by="platform", max_attempts=3)   # 续跑下一批

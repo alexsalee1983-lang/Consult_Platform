@@ -1,4 +1,5 @@
 // 六期 A179（设计稿 55-v3 A）：Logo「对话之盾」标准版与小版、字标三段、颜色只用令牌、不带对勾；信标蓝只在 Logo 与登录页
+// 结构守卫（A196 #1440 核对）：品牌令牌、favicon 的全仓扫描，其余用例是渲染断言；按源码文本断言是有意的，行为测试替代不了。
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";

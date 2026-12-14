@@ -35,7 +35,7 @@ def _agent_jobs(db, vid: int) -> int:
 
 def test_backfill_compliance_auto_and_exceptions(lib, model, monkeypatch, capsys):
     (author, _, _), law = lib
-    monkeypatch.setattr(cli, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(cli.kb, "SessionLocal", SessionLocal)
     monkeypatch.setattr(get_settings(), "kb_agent_auto_publish", False)
     monkeypatch.setattr(get_settings(), "kb_compliance_auto", False)
     with SessionLocal() as db:
@@ -65,7 +65,7 @@ def test_backfill_compliance_auto_and_exceptions(lib, model, monkeypatch, capsys
 
 def test_backfill_enqueues_agent_once(lib, model, monkeypatch):
     (author, _, _), law = lib
-    monkeypatch.setattr(cli, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(cli.kb, "SessionLocal", SessionLocal)
     monkeypatch.setattr(get_settings(), "kb_agent_auto_publish", False)
     monkeypatch.setattr(get_settings(), "kb_compliance_auto", False)
     with SessionLocal() as db:
