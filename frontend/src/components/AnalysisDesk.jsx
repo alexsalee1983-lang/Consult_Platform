@@ -41,42 +41,42 @@ function FindingJudge({ code, x, group, onDone }) {
       <div className="sb">
         <span><span className="mono">{x.fid}</span> {x.domain} · {x.item}</span>
         <span className="row g6">
-          <span className="chip c-n">{CONCL[x.conclusion] || x.conclusion || "—"}</span>
-          {x.priority && <span className="chip c-a">优先级{x.priority}</span>}
-          {x.doubt && <span className="chip c-a">勉强</span>}
+          <span className="u-chip c-n">{CONCL[x.conclusion] || x.conclusion || "—"}</span>
+          {x.priority && <span className="u-chip c-a">优先级{x.priority}</span>}
+          {x.doubt && <span className="u-chip c-a">勉强</span>}
         </span>
       </div>
       <div className="sub">现状：{x.current || "—"}</div>
       {group === "priority" && <div className="sub">规则优先级（影响 × 可能性）：{x.rule_priority}，当前标为 {x.priority}</div>}
       {group === "unsure" && <div className="sub">{x.doubt ? "所依事实还在等客户补证" : "没有证据编号"}</div>}
       <div className="row g6 mt6 wrap">
-        {group === "evidence" && <Link className="btn sm" to={dpage(code, "D3")}>补证</Link>}
+        {group === "evidence" && <Link className="u-btn sm" to={dpage(code, "D3")}>补证</Link>}
         {(group === "unsure" || (group === "evidence" && draft)) && (
-          <button className="btn sm" disabled={busy || !draft} onClick={() => send({ action: "confirm" })}>认可</button>
+          <button className="u-btn sm" disabled={busy || !draft} onClick={() => send({ action: "confirm" })}>认可</button>
         )}
-        {group === "priority" && <button className="btn sm" aria-expanded={open} onClick={() => setOpen(!open)}>例外说明</button>}
+        {group === "priority" && <button className="u-btn sm" aria-expanded={open} onClick={() => setOpen(!open)}>例外说明</button>}
         {group === "wording" && (
           <>
-            <button className="btn sm" aria-expanded={open} onClick={() => setOpen(!open)}>改口径</button>
-            <button className="btn sm" disabled={busy} onClick={() => send({ action: "wording", keep: true })}>保持原文</button>
+            <button className="u-btn sm" aria-expanded={open} onClick={() => setOpen(!open)}>改口径</button>
+            <button className="u-btn sm" disabled={busy} onClick={() => send({ action: "wording", keep: true })}>保持原文</button>
           </>
         )}
       </div>
       {open && group === "priority" && (
-        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+        <div className="gstack g6 mt6">
           <label className="sub">优先级 <select className="sm" aria-label="优先级" value={pr} onChange={(e) => setPr(e.target.value)}>
             {["高", "中", "低"].map((v) => <option key={v} value={v}>{v}{v === x.rule_priority ? "（规则）" : ""}</option>)}
           </select></label>
           <textarea aria-label="例外理由" rows={2} placeholder="为什么与规则不同（4～200 字）" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <div><button className="btnp" disabled={busy || reason.trim().length < 4}
+          <div><button className="u-btn pri" disabled={busy || reason.trim().length < 4}
             onClick={() => send({ action: "exception", reason, priority: pr })}>提交例外说明</button></div>
         </div>
       )}
       {open && group === "wording" && (
-        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+        <div className="gstack g6 mt6">
           <textarea aria-label="现状（客户口径）" rows={2} value={cur} onChange={(e) => setCur(e.target.value)} />
           <textarea aria-label="整改建议（客户口径）" rows={2} value={rec} onChange={(e) => setRec(e.target.value)} />
-          <div><button className="btnp" disabled={busy || (cur === x.current && rec === x.recommendation)}
+          <div><button className="u-btn pri" disabled={busy || (cur === x.current && rec === x.recommendation)}
             onClick={() => send({ action: "wording", fields: { current: cur, recommendation: rec } })}>保存口径</button></div>
         </div>
       )}
@@ -91,7 +91,7 @@ function Item({ code, x, group, evidence, onDone }) {
     return (
       <li className="card sb" aria-label="事实">
         <span>{x.text}</span>
-        <Link className="btn sm" to={dpage(code, "D3")}>{group === "unsure" ? "确认" : group === "conflict" ? "定案" : "补证"}</Link>
+        <Link className="u-btn sm" to={dpage(code, "D3")}>{group === "unsure" ? "确认" : group === "conflict" ? "定案" : "补证"}</Link>
       </li>
     );
   }
@@ -132,7 +132,7 @@ export default function AnalysisDesk({ code }) {
       )}
       <div className="row g8 mt12 wrap" aria-label="签署">
         {v.sign.filter((s) => s.exists).map((s) => (
-          <Link key={s.code} className={`${s.blocking || s.status === "signed" ? "btn" : "btnp"} lnkb`} to={dpage(code, s.code)}>
+          <Link key={s.code} className={`${s.blocking || s.status === "signed" ? "u-btn" : "u-btn pri"} lnkb`} to={dpage(code, s.code)}>
             {s.status === "signed" ? `查看已签的${delivName(s.code, s.title)}` : `签${delivName(s.code, s.title)}`}{s.blocking && s.status !== "signed" ? `（还有 ${s.blocking} 项判断）` : ""}
           </Link>
         ))}
@@ -142,7 +142,7 @@ export default function AnalysisDesk({ code }) {
   const history = (
     <ul className="lst">
       {v.history.map((h) => (
-        <li key={h.id} className="sb"><span><span className="chip c-n">{h.kind}</span> {h.title}</span>
+        <li key={h.id} className="sb"><span><span className="u-chip c-n">{h.kind}</span> {h.title}</span>
           <span className="sub">{h.choice_text || h.choice || "已写意见"}{h.auto ? " · 平台按推荐处理" : ""}</span></li>
       ))}
       {v.history.length === 0 && <li><EmptyState title="还没有判断记录">在上方逐题给出判断，记录会列在这里。</EmptyState></li>}

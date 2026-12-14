@@ -34,7 +34,7 @@ export default function KbSidebar({ code, dcode, seq, onInsert }) {
       <div className="row">
         <input aria-label="补充检索词" className="inp" maxLength={100} value={q} placeholder="补充检索词（可空）" onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") load(q.trim()); }} />
-        <button className="btn sm" disabled={busy} onClick={() => load(q.trim())}>{busy ? "检索中…" : "检索"}</button>
+        <button className="u-btn sm" disabled={busy} onClick={() => load(q.trim())}>{busy ? "检索中…" : "检索"}</button>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
       {empty && <div className="sub">没有找到相关知识</div>}
@@ -43,9 +43,9 @@ export default function KbSidebar({ code, dcode, seq, onInsert }) {
           <div className="cap">{label}</div>
           {data[k].map((x) => (
             <div key={x.doc_id} className="kb-hit">
-              <div className="sb"><span className="mono" style={{ color: "var(--cyan)" }}>{x.doc_id}</span>
-                <button className="btn sm" onClick={() => onInsert(x.insert)}>插入</button></div>
-              <div style={{ fontWeight: 600 }}>{x.title}{x.heading ? ` / ${x.heading}` : ""}</div>
+              <div className="sb"><span className="mono tx-c">{x.doc_id}</span>
+                <button className="u-btn sm" onClick={() => onInsert(x.insert)}>插入</button></div>
+              <div className="fw6">{x.title}{x.heading ? ` / ${x.heading}` : ""}</div>
               {x.authority_label && <div className="sub">{x.authority_label}</div>}
               <div className="sub">{x.excerpt}</div>
             </div>
@@ -96,11 +96,11 @@ function SlotGrid({ code, dcode, seq }) {
             <span className="sub">{r.layer} · {(r.reasons || []).join("、")}</span>
           </span>
           {r.action === "push" ? (
-            <button className="btn sm" disabled={!!busy} onClick={() => push(r.slot)}>{busy === r.slot ? "转交中…" : "缺口转知识任务"}</button>
+            <button className="u-btn sm" disabled={!!busy} onClick={() => push(r.slot)}>{busy === r.slot ? "转交中…" : "缺口转知识任务"}</button>
           ) : r.action === "note" ? (
             <span className="sub" title={r.note}>待补映射</span>
           ) : (
-            <span className={`chip ${r.action === "closed" ? "c-g" : "c-c"}`}>{r.task_label}</span>
+            <span className={`u-chip ${r.action === "closed" ? "c-g" : "c-c"}`}>{r.task_label}</span>
           )}
         </div>
       ))}

@@ -24,9 +24,9 @@ export function ReviewList({ rl, onPick }) {
       <ul className="lst">
         {rl.items.map((x, i) => (
           <li key={`${x.seq}-${x.kind}-${i}`}>
-            <button className="btn sm" style={{ textAlign: "left", opacity: rl.round > 1 && !x.changed && x.rank > 0 ? 0.6 : 1 }}
+            <button className={`u-btn sm tal${rl.round > 1 && !x.changed && x.rank > 0 ? " op6" : ""}`}
               onClick={() => x.seq && onPick(x.seq)}>
-              <span className={`chip ${KIND_CLS[x.kind] || ""}`}>{x.kind}</span> {x.seq ? `第 ${x.seq} 章` : "全件"} · {x.hint}
+              <span className={`u-chip ${KIND_CLS[x.kind] || ""}`}>{x.kind}</span> {x.seq ? `第 ${x.seq} 章` : "全件"} · {x.hint}
             </button>
           </li>
         ))}
@@ -83,27 +83,27 @@ export function RefreshPanel({ code, dcode, seq, rl, editable, intentTick, onCha
         <div className="note-amber" role="status">
           这处改的是口径，全项目都这样改？
           <div className="row g6 mt6">
-            <button className="btn sm" disabled={busy} onClick={projectWide}>全项目都改</button>
-            <button className="btn sm" onClick={() => setIntent(null)}>只改这一处</button>
+            <button className="u-btn sm" disabled={busy} onClick={projectWide}>全项目都改</button>
+            <button className="u-btn sm" onClick={() => setIntent(null)}>只改这一处</button>
           </div>
         </div>
       )}
       {rl.refresh.status === "failed" && <div className="err">上次刷新没有完成：{rl.refresh.error}</div>}
       {!open ? (
         <div className="row g6">
-          <button className="btn" disabled={busy || running} onClick={() => { setOpen(true); setMsg(""); }}>不满意，刷新</button>
+          <button className="u-btn" disabled={busy || running} onClick={() => { setOpen(true); setMsg(""); }}>不满意，刷新</button>
           {cur?.refresh_rounds > 0 && cur.version > 1 && (
-            <button className="btn sm" disabled={busy || running} onClick={() => act(() => api.rollbackSection(code, dcode, seq, cur.version - 1), (r) => `已回退，第 ${seq} 章现为 v${r.version}（人工定稿）`)}>回退到上一版</button>
+            <button className="u-btn sm" disabled={busy || running} onClick={() => act(() => api.rollbackSection(code, dcode, seq, cur.version - 1), (r) => `已回退，第 ${seq} 章现为 v${r.version}（人工定稿）`)}>回退到上一版</button>
           )}
         </div>
       ) : (
         <div className="col g6">
           <div className="sub">先说哪里不满意：</div>
           {rl.reasons.map((r) => (
-            <button key={r.reason} className="btn sm" disabled={busy} title={r.hint} onClick={() => refresh(r.reason, false)}>{r.reason}{r.action === "redraft" ? `（第 ${seq} 章）` : ""}</button>
+            <button key={r.reason} className="u-btn sm" disabled={busy} title={r.hint} onClick={() => refresh(r.reason, false)}>{r.reason}{r.action === "redraft" ? `（第 ${seq} 章）` : ""}</button>
           ))}
-          <button className="btn sm" disabled={busy} onClick={() => refresh("写得不好", true)}>写得不好（整件，跳过人工定稿）</button>
-          <button className="btn sm" onClick={() => setOpen(false)}>取消</button>
+          <button className="u-btn sm" disabled={busy} onClick={() => refresh("写得不好", true)}>写得不好（整件，跳过人工定稿）</button>
+          <button className="u-btn sm" onClick={() => setOpen(false)}>取消</button>
         </div>
       )}
       {msg && <div className="sub" role="status">{msg}</div>}

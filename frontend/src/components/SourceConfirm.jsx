@@ -93,16 +93,16 @@ export function Group({ g, canDecide, onDone }) {
       )}
       <ul className="lst">
         {g.items.map((x) => (
-          <li key={x.id} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+          <li key={x.id} className="row g8 ai-s">
             {canDecide && <input type="checkbox" checked={picked.has(x.id)} onChange={() => toggle(x.id)} aria-label={`选择 ${x.gap_key}`} />}
             <div className="col g4 mw0">
-              <span className="mono" style={{ overflowWrap: "anywhere" }}>{x.gap_key}</span>
+              <span className="mono aw">{x.gap_key}</span>
               <span className="row wrap g6">
-                {Object.entries(x.kinds || {}).map(([k, n]) => <span key={k} className="chip c-c">{KIND_LABELS[k] || k} ×{n}</span>)}
-                <span className="chip c-n">得分 {Number(x.score).toFixed(2)}</span>
-                <span className="chip c-n">影响 {x.impact}</span>
-                <span className="chip c-n">权威等级 {x.authority}</span>
-                {x.due && <span className="chip c-a">期限 {x.due}</span>}
+                {Object.entries(x.kinds || {}).map(([k, n]) => <span key={k} className="u-chip c-c">{KIND_LABELS[k] || k} ×{n}</span>)}
+                <span className="u-chip c-n">得分 {Number(x.score).toFixed(2)}</span>
+                <span className="u-chip c-n">影响 {x.impact}</span>
+                <span className="u-chip c-n">权威等级 {x.authority}</span>
+                {x.due && <span className="u-chip c-a">期限 {x.due}</span>}
               </span>
               <span className="sub">发现于 {fmtDate(x.opened_at)}</span>
             </div>
@@ -116,8 +116,8 @@ export function Group({ g, canDecide, onDone }) {
       {error && <div className="err" role="alert">{error}</div>}
       {canDecide && (
         <div className="row">
-          <button type="button" className="btnp" disabled={busy || !ids.length || !sourceOk} onClick={() => decide("approve")}>确认（{ids.length}）</button>
-          <button type="button" className="btn" disabled={busy || !ids.length} onClick={() => decide("reject")}>不做</button>
+          <button type="button" className="u-btn pri" disabled={busy || !ids.length || !sourceOk} onClick={() => decide("approve")}>确认（{ids.length}）</button>
+          <button type="button" className="u-btn" disabled={busy || !ids.length} onClick={() => decide("reject")}>不做</button>
         </div>
       )}
     </section>

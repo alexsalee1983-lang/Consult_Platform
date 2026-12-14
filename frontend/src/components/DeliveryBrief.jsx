@@ -32,9 +32,9 @@ export default function DeliveryBrief({ code }) {
   const burn = burnLines(pm?.plan, kpi);
   return (
     <section className="pnl pad" aria-label="交付管理摘要">
-      <div className="sb"><span className="row"><b>⑧ 交付管理</b><span className="chip c-n">只读</span></span>
+      <div className="sb"><span className="row"><b>⑧ 交付管理</b><span className="u-chip c-n">只读</span></span>
         <span className="row">{tab === "risk" && <RelLink to={`${base}/exc`}>异常处理</RelLink>}<RelLink to={`${base}/${maintainSeg(tab)}`}>维护</RelLink></span></div>
-      <div className="tabs" role="tablist">
+      <div className="u-tabs" role="tablist">
         {COCKPIT_TABS.map(([k, n]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{n}</button>
         ))}
@@ -63,7 +63,7 @@ export default function DeliveryBrief({ code }) {
                 <thead><tr><th>项</th><th>挂在</th><th>状态</th></tr></thead>
                 <tbody>
                   <tr><td>合同金额</td><td>{amount ? `${amount} · 立项后只读` : "合同要点卡未写明"}</td><td>—</td></tr>
-                  {nodes.map((x, i) => <tr key={i}><td>{x.name}</td><td>{x.at}</td><td><span className="chip c-n">未登记到账</span></td></tr>)}
+                  {nodes.map((x, i) => <tr key={i}><td>{x.name}</td><td>{x.at}</td><td><span className="u-chip c-n">未登记到账</span></td></tr>)}
                   {!nodes.length && <tr><td>付款节点</td><td>合同要点卡未写明</td><td>—</td></tr>}
                 </tbody>
               </table></div>
@@ -72,11 +72,11 @@ export default function DeliveryBrief({ code }) {
           )}
           {tab === "risk" && (
             <>
-              {chg?.baseline != null && <div className="sub"><span className="chip c-g">范围基线 v{chg.baseline}</span></div>}
+              {chg?.baseline != null && <div className="sub"><span className="u-chip c-g">范围基线 v{chg.baseline}</span></div>}
               <div className="sub">变更单候选 {pm.summary.change_candidates} · 风险 {pm.summary.risks} · 问题 {pm.summary.issues}</div>
               <ul className="lst">
-                {risks.map((x, i) => <li key={i}><span className="chip c-r">风险</span> {x.text}</li>)}
-                {(pm.change_orders?.items || []).slice(0, 3).map((x) => <li key={x.id}><span className="chip c-c">{x.status_name}</span> {x.request}</li>)}
+                {risks.map((x, i) => <li key={i}><span className="u-chip c-r">风险</span> {x.text}</li>)}
+                {(pm.change_orders?.items || []).slice(0, 3).map((x) => <li key={x.id}><span className="u-chip c-c">{x.status_name}</span> {x.request}</li>)}
                 {risks.length === 0 && !(pm.change_orders?.items || []).length && <li className="sub">暂无风险与变更</li>}
               </ul>
             </>
@@ -97,7 +97,7 @@ function Burn({ b, kpi }) {
   const tone = kpi.over > 0 ? "var(--crim)" : "var(--cyan)";
   const step = Math.max(1, Math.ceil(b.weeks / 10));
   return (
-    <figure style={{ margin: 0 }} aria-label="累计人日">
+    <figure className="m0" aria-label="累计人日">
       <svg viewBox={`0 0 ${BW} ${BH}`} width="100%" role="img">
         <line x1={PADL} x2={BW - 8} y1={BH - PADB} y2={BH - PADB} stroke="var(--ln2)" />
         {Array.from({ length: b.weeks + 1 }, (_, w) => w).filter((w) => w > 0 && w % step === 0).map((w) => (
@@ -111,7 +111,7 @@ function Burn({ b, kpi }) {
         <circle cx={x(b.weeks)} cy={y(kpi.predicted)} r={3.5} fill={tone}><title>{`预测 ${kpi.predicted} 人日`}</title></circle>
       </svg>
       <figcaption className="row sub wrap g12">
-        <span>灰虚线 计划</span><span style={{ color: tone }}>预测 {kpi.predicted}</span><span>点线 估算 {kpi.est} 人日</span>
+        <span>灰虚线 计划</span><span className="tx-c" style={{ "--c": tone }}>预测 {kpi.predicted}</span><span>点线 估算 {kpi.est} 人日</span>
         <span>实际（已确认）人日待按人记录后补线</span>
       </figcaption>
     </figure>

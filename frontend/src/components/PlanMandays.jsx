@@ -37,8 +37,8 @@ export function ClientSide({ code }) {
             <thead><tr><th>客户角色</th>{d.weeks.map((w) => <th key={w}>{w.slice(5)} 周</th>)}<th>提示</th></tr></thead>
             <tbody>{d.rows.map((r) => (
               <tr key={r.role}><td>{r.role}</td>
-                {r.counts.map((n, i) => <td key={i}><span className={`chip ${n >= d.overload_at ? "c-r" : n ? "c-c" : "c-n"}`}>{n}</span></td>)}
-                <td>{r.overload ? <span className="chip c-r">超负荷</span> : "—"}</td></tr>))}
+                {r.counts.map((n, i) => <td key={i}><span className={`u-chip ${n >= d.overload_at ? "c-r" : n ? "c-c" : "c-n"}`}>{n}</span></td>)}
+                <td>{r.overload ? <span className="u-chip c-r">超负荷</span> : "—"}</td></tr>))}
             </tbody>
           </table></div>
       ) : <div className="sub">访谈日程还没排；在 访谈准备 › 日程 排好后这里按周排开。</div>}
@@ -63,7 +63,7 @@ export function ClientSide({ code }) {
         {d.suggestion && (
           <div className="blocked row g8 mt8" aria-label="调整建议">
             <span className="f1">{d.suggestion.text}</span>
-            <button type="button" className="btn sm" onClick={adopt}>按建议调整</button>
+            <button type="button" className="u-btn sm" onClick={adopt}>按建议调整</button>
           </div>
         )}
         {msg && <div className="sub" role="status">{msg}</div>}
@@ -99,7 +99,7 @@ export function AdjustPlan({ code, edit = true, onSaved }) {
     <div aria-label="调整计划">
       <div className="row g6">
         <span className="sub">计划 v{d?.current ?? 1}{d?.adjust_days ? ` · 结项累计推迟 ${d.adjust_days} 天` : ""}</span>
-        {edit && <button className="btnp sm" onClick={() => { setMsg(""); setOpen(true); }}>调整计划</button>}
+        {edit && <button className="u-btn pri sm" onClick={() => { setMsg(""); setOpen(true); }}>调整计划</button>}
         {msg && <span className="sub">{msg}</span>}
       </div>
       {open && (
@@ -111,8 +111,8 @@ export function AdjustPlan({ code, edit = true, onSaved }) {
           <label className="sub"><input type="checkbox" aria-label="改动客户会议" checked={f.client_meeting} onChange={set("client_meeting")} /> 改动客户会议日期</label>
           <div className="sub">客户会议日期不变 → 项目经理可直接定；改动客户会议 → 需客户确认；超合同工期 → 自动登记变更。</div>
           <div className="row g6"><span className="sp" />
-            <button className="btn sm" onClick={() => setOpen(false)}>取消</button>
-            <button className="btnp sm" onClick={save} disabled={!f.summary.trim()}>保存（版本 +1，通知相关人）</button>
+            <button className="u-btn sm" onClick={() => setOpen(false)}>取消</button>
+            <button className="u-btn pri sm" onClick={save} disabled={!f.summary.trim()}>保存（版本 +1，通知相关人）</button>
           </div>
         </div>
       )}
@@ -147,28 +147,28 @@ export function SignActions({ code, dcode, onDone }) {
   return (
     <div className="desk">
       <div className="row g6">
-        <button className="btn sm" onClick={remind}>生成提醒文本</button>
-        <button className="btn sm" onClick={() => setMode("due")}>改约定日期</button>
-        <button className="btn sm" onClick={() => setMode("refuse")}>登记拒签</button>
+        <button className="u-btn sm" onClick={remind}>生成提醒文本</button>
+        <button className="u-btn sm" onClick={() => setMode("due")}>改约定日期</button>
+        <button className="u-btn sm" onClick={() => setMode("refuse")}>登记拒签</button>
         {msg && <span className="sub">{msg}</span>}
       </div>
       {mode === "remind" && (
         <div aria-label="迟签提醒">
           <div className="sub">平台只生成文本，由你发出。</div>
           <textarea className="in" rows={4} aria-label="提醒文本" value={text} onChange={(e) => setText(e.target.value)} />
-          <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(text); setMsg("已复制"); }}>复制</button>
+          <button className="u-btn sm" onClick={() => { navigator.clipboard?.writeText(text); setMsg("已复制"); }}>复制</button>
         </div>
       )}
       {mode === "due" && (
         <div className="row g6"><input className="in" type="date" aria-label="约定签回日期" value={due} onChange={(e) => setDue(e.target.value)} />
-          <button className="btnp sm" disabled={!due} onClick={saveDue}>保存</button></div>
+          <button className="u-btn pri sm" disabled={!due} onClick={saveDue}>保存</button></div>
       )}
       {mode === "refuse" && (
         <div aria-label="登记拒签">
           <select className="in" aria-label="分流" value={route} onChange={(e) => setRoute(e.target.value)}>
             {ROUTES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
           <textarea className="in" rows={2} aria-label="拒签原因" value={reason} placeholder="客户写的不同意原因" onChange={(e) => setReason(e.target.value)} />
-          <button className="btnp sm" disabled={!reason.trim()} onClick={refuse}>登记</button>
+          <button className="u-btn pri sm" disabled={!reason.trim()} onClick={refuse}>登记</button>
         </div>
       )}
     </div>

@@ -25,11 +25,11 @@ function statusText(v) {
   return "异常";
 }
 
-function statusColor(v) {
+function statusCls(v) {
   const s = String(v);
-  if (s === "ok" || s === "configured") return "var(--ok)";
-  if (s.startsWith("down")) return "var(--crim)";
-  return "var(--tx3)";
+  if (s === "ok" || s === "configured") return "tx-ok";
+  if (s.startsWith("down")) return "tx-r";
+  return "tx-3";
 }
 
 const CHECKS = { database: "数据库", kb_database: "知识区数据库", redis: "缓存", object_storage: "对象存储", worker: "后台任务", llm: "大模型", embedding: "向量服务", rerank: "重排服务" };
@@ -83,7 +83,7 @@ function Strip({ groups }) {
         ))}
       </div>
       {g && (
-        <div className="fly nav" role="menu" aria-label={g.name} style={{ top: open.top, left: open.left }}
+        <div className="fly nav at" role="menu" aria-label={g.name} style={{ "--ft": open.top + "px", "--fl": open.left + "px" }}
           onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={hide}>
           <div className="cap nav-group">{g.name}</div>
           {g.items.map((it) => <Item key={it.label} it={it} all={g.items} />)}
@@ -195,12 +195,12 @@ export default function Sidebar() {
         <button type="button" className="sys-hd" aria-expanded={sysOpen} onClick={() => setSysOpen((v) => !v)}>
           <span className={`live ${health ? (ok ? "ok" : "bad") : ""}`} aria-hidden="true" />
           <span>{health ? (ok ? "系统正常" : "系统异常") : "检查中"}</span>
-          <span className="sub" style={{ marginLeft: "auto" }}>{sysOpen ? "收起" : "明细"}</span>
+          <span className="sub ml-a">{sysOpen ? "收起" : "明细"}</span>
         </button>
         {sysOpen && health && Object.entries(health.checks || {}).map(([k, v]) => (
           <div key={k} className="sb sub">
             <span>{CHECKS[k] || k}</span>
-            <span style={{ color: statusColor(v) }}>{statusText(v)}</span>
+            <span className={statusCls(v)}>{statusText(v)}</span>
           </div>
         ))}
       </section>

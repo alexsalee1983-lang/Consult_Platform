@@ -4,10 +4,9 @@ import { PHASES } from "../api.js";
 
 export function PhaseBar({ phase }) {
   return (
-    <div aria-label={`阶段：${PHASES[phase]}`} style={{ display: "flex", gap: 3 }}>
+    <div aria-label={`阶段：${PHASES[phase]}`} className="ph-bar">
       {PHASES.map((name, i) => (
-        <i key={name} title={name} style={{ flex: 1, height: 4, borderRadius: "var(--r-1)",
-          background: i < phase ? "var(--ok)" : i === phase ? "var(--amber)" : "var(--s3)" }} />
+        <i key={name} title={name} className={i < phase ? "bg-ok" : i === phase ? "bg-a" : undefined} />
       ))}
     </div>
   );
@@ -27,7 +26,7 @@ export function LoadFail({ what = "", onRetry }) {
   return (
     <div className="pnl pad err" role="alert">
       {what ? `${what}：` : ""}这部分没取到{" "}
-      {onRetry && <button type="button" className="btn sm" onClick={onRetry}>重试</button>}
+      {onRetry && <button type="button" className="u-btn sm" onClick={onRetry}>重试</button>}
     </div>
   );
 }
@@ -58,7 +57,7 @@ export function ProjectLoading({ code, error, onRetry }) {
   return (
     <>
       <Loading error={error} />
-      {onRetry && <div className="row"><button type="button" className="btn sm" onClick={onRetry}>重试</button></div>}
+      {onRetry && <div className="row"><button type="button" className="u-btn sm" onClick={onRetry}>重试</button></div>}
     </>
   );
 }

@@ -30,19 +30,19 @@ function Question({ code, q, onDone }) {
     <li className="card" aria-label={q.title}>
       <div>{q.title}</div>
       {q.detail && <div className="sub">{q.detail}</div>}
-      <div className="row" style={{ gap: 6, marginTop: 4, flexWrap: "wrap" }}>
-        {q.evidence.map((e) => <span key={e} className="chip c-n mono">{e}</span>)}
+      <div className="row g6 mt4 wrap">
+        {q.evidence.map((e) => <span key={e} className="u-chip c-n mono">{e}</span>)}
       </div>
       <div className="row g6 mt6 wrap">
         {q.options.map((o) => (
-          <button key={o.key} className="btn sm" disabled={busy} aria-pressed={pick === o.key}
+          <button key={o.key} className="u-btn sm" disabled={busy} aria-pressed={pick === o.key}
             onClick={() => (NEEDS_TEXT.has(o.key) ? setPick(pick === o.key ? "" : o.key) : send(o.key))}>{o.text}</button>
         ))}
       </div>
       {NEEDS_TEXT.has(pick) && (
-        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+        <div className="d-g g6 mt6">
           <textarea aria-label="改后的内容" rows={2} value={value} onChange={(e) => setValue(e.target.value)} />
-          <div><button className="btnp" disabled={busy || !value.trim()} onClick={() => send(pick, value.trim())}>提交</button></div>
+          <div><button className="u-btn pri" disabled={busy || !value.trim()} onClick={() => send(pick, value.trim())}>提交</button></div>
         </div>
       )}
       {error && <div className="sub err" role="alert">{error}</div>}
@@ -68,7 +68,7 @@ export default function PostInterview({ code }) {
   const done = async () => { await load(); notifyTodos(); };
   const kinds = [...new Map(v.questions.map((q) => [q.kind, q.kind_name])).entries()];
   return (
-    <section className="pnl pad" aria-label="访谈后补充" style={{ marginBottom: 12 }}>
+    <section className="pnl pad mb12" aria-label="访谈后补充">
       <div className="sb"><span className="cap">访谈后补充 · <span className="mono">{v.open}</span></span>
         <span className="row g6"><span className="sub">只问访谈后才知道的，逐题点选，结果写进事实清单</span>
           <StatusChip tone={v.questions.length ? "warn" : "ok"}>已答 {v.history.length} / {v.history.length + v.questions.length}</StatusChip>
@@ -84,7 +84,7 @@ export default function PostInterview({ code }) {
         <summary className="sub">决定记录 · {v.history.length}</summary>
         <ul className="lst">
           {v.history.map((h) => (
-            <li key={h.id} className="sb"><span><span className="chip c-n">{h.kind}</span> {h.title}</span>
+            <li key={h.id} className="sb"><span><span className="u-chip c-n">{h.kind}</span> {h.title}</span>
               <span className="sub">{h.resolution || h.choice}</span></li>
           ))}
         </ul>

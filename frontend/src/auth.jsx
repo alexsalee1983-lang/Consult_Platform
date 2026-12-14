@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { api, setCsrfToken, setUnauthorizedHandler } from "./api.js";
+import ReloginDialog from "./components/ReloginDialog.jsx";
+import { clearAllLocalDrafts, clearDirty } from "./resilience.js";
 import { canSee } from "./visibility.js";
 
 const AuthContext = createContext(null);
@@ -25,8 +27,30 @@ export function AuthProvider({ children }) {
     setState({ status: "anon", user: null });
   }, []);
 
+  // 六期 A184（BS01）：已登录时接口返回 401（会话超时等）不整页跳登录，弹层重新登录；并发的 401 共用同一个弹层，
+  // 登录成功后各自重放原请求。未登录（首次检查）照旧回登录页。
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const pending = useRef(null);   // {promise, resolve}
+  const [reauth, setReauth] = useState(false);
+  const settle = useCallback((ok) => {
+    const p = pending.current;
+    pending.current = null;
+    setReauth(false);
+    p?.resolve(ok);
+  }, []);
+
   useEffect(() => {
-    setUnauthorizedHandler(signedOut); // 任何接口返回 401（会话超时等）都回到登录页
+    setUnauthorizedHandler(() => {
+      if (stateRef.current.status !== "authed") { signedOut(); return Promise.resolve(false); }
+      if (!pending.current) {
+        let resolve;
+        const promise = new Promise((r) => { resolve = r; });
+        pending.current = { promise, resolve };
+        setReauth(true);
+      }
+      return pending.current.promise;
+    });
     api.me().then(signedIn).catch(signedOut);
   }, [signedIn, signedOut]);
 
@@ -38,11 +62,23 @@ export function AuthProvider({ children }) {
     refresh: () => api.me().then(signedIn),   // 取数失败后的重试（个人设置偏好等）
     savePrefs: async (prefs) => signedIn(await api.savePrefs(prefs)),   // 六期 C3
     logout: async () => {
-      try { await api.logout(); } finally { signedOut(); }
+      // 主动退出：清掉本机草稿与未保存登记（共用电脑不留稿）
+      try { await api.logout(); } finally { clearAllLocalDrafts(); clearDirty(); signedOut(); }
     },
   }), [state, signedIn, signedOut]);
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  const relogin = async (username, password, totp) => {
+    signedIn(await api.login(username, password, totp));
+    settle(true);
+  };
+  const quit = () => { settle(false); signedOut(); };
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {reauth && state.user && <ReloginDialog username={state.user.username} onLogin={relogin} onQuit={quit} />}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
@@ -206,7 +242,7 @@ export const PASSWORD_PATH = "/account/password";
 export function RequireAuth({ children }) {
   const { status, user } = useAuth();
   const location = useLocation();
-  if (status === "loading") return <div className="pnl pad sub" style={{ margin: 14 }}>正在检查登录状态……</div>;
+  if (status === "loading") return <div className="pnl pad sub m14">正在检查登录状态……</div>;
   if (status === "anon") return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   // 初始口令或被重置的口令：先改口令，其他接口服务端也会拒绝
   if (user?.mustChangePassword && location.pathname !== PASSWORD_PATH) return <Navigate to={PASSWORD_PATH} replace />;

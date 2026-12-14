@@ -137,7 +137,7 @@ export default function StrictCards({ code, onChange }) {
     <section className="pnl pad" aria-label="客户同意与摘要卡">
       <div className="sb">
         <h2 className="h2">客户同意与摘要卡</h2>
-        <span className={`chip ${active ? "c-g" : "c-r"}`}>{active ? "客户已书面同意" : "没有有效同意"}</span>
+        <span className={`u-chip ${active ? "c-g" : "c-r"}`}>{active ? "客户已书面同意" : "没有有效同意"}</span>
       </div>
       <div className="sub">
         资料不出客户现场。顾问在现场用离线现场工具填写去标识摘要卡，客户对接人逐份审阅签字后导出加密上传包，离场后在这里上传。
@@ -157,8 +157,8 @@ export default function StrictCards({ code, onChange }) {
 
       {isManager && !form && (
         <div className="row">
-          {!active && <button className="btn sm" onClick={() => setForm({ mode: "consent", ref: "", date: today() })}>登记客户书面同意</button>}
-          {active && <button className="btn sm" onClick={() => setForm({ mode: "revoke", ref: "", date: today() })}>客户书面撤回同意</button>}
+          {!active && <button className="u-btn sm" onClick={() => setForm({ mode: "consent", ref: "", date: today() })}>登记客户书面同意</button>}
+          {active && <button className="u-btn sm" onClick={() => setForm({ mode: "revoke", ref: "", date: today() })}>客户书面撤回同意</button>}
         </div>
       )}
       {form && (
@@ -173,17 +173,17 @@ export default function StrictCards({ code, onChange }) {
             <input className="inp" type="date" max={today()} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
           </label>
           <div className="row">
-            <button className="btnp" disabled={busy || !form.ref.trim() || !form.date}
+            <button className="u-btn pri" disabled={busy || !form.ref.trim() || !form.date}
               onClick={async () => (form.mode === "consent" || await askConfirm({ title: "确认登记撤回？", risk: "清空的内容不能恢复。" })) && submitForm()}>
               {form.mode === "consent" ? "登记" : "确认撤回"}
             </button>
-            <button className="btn" disabled={busy} onClick={() => setForm(null)}>取消</button>
+            <button className="u-btn" disabled={busy} onClick={() => setForm(null)}>取消</button>
           </div>
         </div>
       )}
 
       <div className="row wrap">
-        <button className="btn sm" onClick={template}>下载空白模板（离场前，供现场工具导入）</button>
+        <button className="u-btn sm" onClick={template}>下载空白模板（离场前，供现场工具导入）</button>
       </div>
 
       {active && (
@@ -193,14 +193,14 @@ export default function StrictCards({ code, onChange }) {
             <div className="row wrap">
               <input aria-label="上传包口令" className="inp w-m" type="password" autoComplete="off" placeholder="上传包口令" value={pass}
                 onChange={(e) => setPass(e.target.value)} />
-              <button className="btn sm" disabled={busy || !pass} onClick={() => fileRef.current?.click()}>{busy ? "解密中…" : "选择上传包（.cpcard）"}</button>
+              <button className="u-btn sm" disabled={busy || !pass} onClick={() => fileRef.current?.click()}>{busy ? "解密中…" : "选择上传包（.cpcard）"}</button>
               <input ref={fileRef} type="file" hidden accept=".cpcard,application/json" onChange={openFile} />
             </div>
           ) : (
             <>
               <div className="sub">当前页面不是 HTTPS，浏览器不能解密上传包。请在现场工具“查看加密包”解密，把显示的内容粘贴到下面。</div>
               <textarea aria-label="解密后的内容" className="inp" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{"project_code": "...", "cards": [...]}' />
-              <div className="row"><button className="btn sm" disabled={!pasted.trim()} onClick={readPasted}>读取</button></div>
+              <div className="row"><button className="u-btn sm" disabled={!pasted.trim()} onClick={readPasted}>读取</button></div>
             </>
           )}
           <div className="sub">口令只在本机浏览器里用于解密，不发给服务器。</div>
@@ -227,8 +227,8 @@ export default function StrictCards({ code, onChange }) {
               onChange={(e) => setSignRef(e.target.value)} placeholder="QZ-2026-031" />
           </label>
           <div className="row">
-            <button className="btnp" disabled={busy || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(signRef.trim())} onClick={upload}>上传</button>
-            <button className="btn" disabled={busy} onClick={() => { setPending(null); setProblems([]); }}>放弃</button>
+            <button className="u-btn pri" disabled={busy || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(signRef.trim())} onClick={upload}>上传</button>
+            <button className="u-btn" disabled={busy} onClick={() => { setPending(null); setProblems([]); }}>放弃</button>
           </div>
         </div>
       )}
@@ -239,16 +239,16 @@ export default function StrictCards({ code, onChange }) {
       <div className="sb">
         <span className="cap">摘要卡 {live.length} 张</span>
         {(cards || []).length > live.length && (
-          <button className="btn sm" onClick={() => setShowAll(!showAll)}>{showAll ? "只看可用的" : "含已撤下的"}</button>
+          <button className="u-btn sm" onClick={() => setShowAll(!showAll)}>{showAll ? "只看可用的" : "含已撤下的"}</button>
         )}
       </div>
       <ul className="lst">
         {shown.map((c) => (
           <li key={c.code}>
             <div className="sb">
-              <span><span className="mono" style={{ marginRight: 8 }}>{c.code}</span>{c.withdrawn ? <span className="sub">（已撤下）</span> : c.item}</span>
+              <span><span className="mono mr-2">{c.code}</span>{c.withdrawn ? <span className="sub">（已撤下）</span> : c.item}</span>
               {!c.withdrawn && (isManager || c.uploaded_by === user?.username) && (
-                <button className="btn sm" disabled={busy}
+                <button className="u-btn sm" disabled={busy}
                   onClick={async () => (await askConfirm({ title: `撤下 ${c.code}？`, risk: `内容立即清空，不能恢复；交付件里引用 [${c.code}] 的地方会核对不上。` }))
                     && run(() => api.withdrawCard(code, c.code), `已撤下 ${c.code}`)}>撤下</button>
               )}

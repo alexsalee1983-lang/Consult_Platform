@@ -17,8 +17,8 @@ function Todos({ items, onGo }) {
     <ul className="conv-list" aria-label="待我处理">
       {items.map((t) => (
         <li key={`${t.kind}:${t.ref_id}`}>
-          <Link to={t.link} onClick={onGo} className="row" style={{ gap: 6, flexWrap: "wrap", textDecoration: "none", color: "var(--tx)" }}>
-            <span className="chip c-a">{t.kindName}</span>
+          <Link to={t.link} onClick={onGo} className="row g6 wrap lnk-tx">
+            <span className="u-chip c-a">{t.kindName}</span>
             <span>{t.title}</span>
             {t.blocked && <span className="sub">卡在：{t.blocked}</span>}
           </Link>
@@ -70,14 +70,14 @@ export default function AdvisorDrawer({ code = null }) {
   return (
     <>
       {/* 六期 A139：右上角固定，所有页面都有 */}
-      <button type="button" className="btnp adv-fab" aria-label="打开顾问对话" onClick={() => setOpen(true)}>
-        顾问对话{n > 0 && <span className="chip c-a ml6">待我处理 {n}</span>}
+      <button type="button" className="u-btn pri adv-fab" aria-label="打开顾问对话" onClick={() => setOpen(true)}>
+        顾问对话{n > 0 && <span className="u-chip c-a ml6">待我处理 {n}</span>}
       </button>
       {open && (
         <Drawer title="顾问对话" onClose={close}>
           {!code ? <KbAsk draft={draft} /> : (
             <>
-              <nav className="tabs" aria-label="抽屉分类">
+              <nav className="u-tabs" aria-label="抽屉分类">
                 <button type="button" className={tab === "chat" ? "on" : undefined} onClick={() => setTab("chat")}>对话</button>
                 <button type="button" className={tab === "todo" ? "on" : undefined} onClick={() => setTab("todo")}>待我处理（{n}）</button>
               </nav>
