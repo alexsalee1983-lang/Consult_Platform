@@ -456,3 +456,18 @@ def test_k3_rule_constants_in_yaml(rules):
     with pytest.raises(ValueError, match="card_minutes.*industry_ref.*label_confidence_min"):
         rc.parse_rules({"reconcile": {**base, "card_minutes": 0, "industry_ref": {"excerpt_max": -1},
                                       "label_confidence_min": 1.5}})
+
+
+def test_domain_rate_same_source_as_cell_fraction():
+    """A191（#1433）：各域可写率 = 该格 可写章节 / 影响章节（与热力图格大字同源），灰格与没有影响章节的格为 None。"""
+    assert rc._domain_rate({"status": "grey"}) is None
+    assert rc._domain_rate({"status": "weak", "chapters": {"writable": 1, "weak": 2, "blocked": 1}}) == 25
+    assert rc._domain_rate({"status": "ok", "chapters": {"writable": 0, "weak": 0, "blocked": 0}}) is None
+    with SessionLocal() as db:
+        ov = rc.overview(db, product="SOC", industry="银行", region="CN")
+    row = ov["cells"][0]
+    assert set(row["domain_rates"]) == set(row["domains"])
+    for k, counts in row["domains"].items():
+        n = sum(counts.get(s, 0) for s in ("writable", "weak", "blocked"))
+        want = round(100 * counts["writable"] / n) if "undefined" not in counts and n else None
+        assert row["domain_rates"][k] == want

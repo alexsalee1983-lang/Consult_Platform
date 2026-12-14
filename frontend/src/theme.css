@@ -757,7 +757,8 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .lt-ok { color: var(--ok); } .lt-y { color: var(--amber); } .lt-r { color: var(--crim); } .lt-g { color: var(--tx3); }
 .mr-2 { margin-right: var(--sp-2); } .mb-3 { margin-bottom: var(--sp-3); } .je { justify-content: flex-end; } .ai-s { align-items: flex-start; }
 /* 知识中心（A181 第 4 页）：静态内联样式换类；数据驱动的几何只经自定义属性 --w/--x/--p 传入，颜色仍取令牌 */
-.tx-c { color: var(--cyan); } .bg-a { background: var(--amber); } .bg-c { background: var(--cyan); }
+.tx-c { color: var(--cyan); } .bg-a { background: var(--amber); } .bg-c { background: var(--cyan); } .bg-ok { background: var(--ok); } .bg-r { background: var(--crim); }
+.kb-trend30 { flex: 1; min-width: 220px; max-width: 420px; }   /* A191 健康总览 30 天走势 */
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-3); }
 .grid-side { display: grid; grid-template-columns: minmax(0, 1fr) 300px; } .grid-side.w320 { grid-template-columns: minmax(0, 1fr) 320px; }
 .kb-split { display: flex; height: 8px; background: var(--s3); } .kb-split > span, .hbar > i[style] { width: calc(var(--w, 0) * 1%); }
