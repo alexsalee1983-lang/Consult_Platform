@@ -69,8 +69,7 @@ function ApprovalCards({ me, focus, onDone }) {
         {cards.map((c) => {
           const ok = canDecide({ status: "pending", requested_by: c.requested_by }, me);
           return (
-            <li key={c.id} className="sb" aria-current={String(c.id) === focus ? "true" : undefined}
-              style={String(c.id) === focus ? { borderLeft: "3px solid var(--amber)" } : undefined}>
+            <li key={c.id} className={`sb${String(c.id) === focus ? " bl-a" : ""}`} aria-current={String(c.id) === focus ? "true" : undefined}>
               <div className="row g6">
                 <b>{c.title}</b>
                 <StatusChip tone={c.kind === "rules" ? "info" : "warn"}>{c.kind === "rules" ? "规则与阈值" : "运行层"}</StatusChip>

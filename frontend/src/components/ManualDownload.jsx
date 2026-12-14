@@ -33,7 +33,7 @@ function Item({ x, onDone }) {
 
   return (
     <li className="col g6">
-      <span className="mono" style={{ overflowWrap: "anywhere" }}>{x.gap_key}</span>
+      <span className="mono aw">{x.gap_key}</span>
       <span className="row wrap g6">
         <span className="u-chip c-a">{x.reason_label || "原因未记"}</span>
         {uploading ? <span className="u-chip c-c">已上传，处理中</span>

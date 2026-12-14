@@ -76,7 +76,7 @@ export default function KickoffPack({ code }) {
         <div className="desk">
           <section className="pnl pad" aria-label="四件清单">
             <h2 className="h2">四件清单</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
+            <div className="kick-grid">
               {d.items.map((it) => (
                 <div key={it.key} className="pnl pad" aria-label={it.name}>
                   <div className="sb"><b>{it.name}</b><StatusChip tone="info">{FORMAT[it.format] || it.format}</StatusChip></div>

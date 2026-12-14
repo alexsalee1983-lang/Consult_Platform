@@ -42,7 +42,7 @@ function Kpis({ k }) {
     <div className="kpis" aria-label="缺口四数">
       {cells.map(([label, v, color]) => (
         <div key={label} className="pnl pad">
-          <div className="kpi-v" style={color ? { color } : undefined}>{v}</div>
+          <div className={color ? "kpi-v tx-c" : "kpi-v"} style={{ "--c": color }}>{v}</div>
           <div className="sub">{label}</div>
         </div>
       ))}
@@ -189,7 +189,7 @@ function GapRows({ rows, onDone }) {
                 <td>{r.what.length ? r.what.join("、") : r.key}{r.layer && <span className="sub"> · {r.layer}</span>}</td>
                 <td><span className="u-chip c-a">{r.fix}</span></td>
                 <td>{r.who}</td>
-                <td style={r.waited_days >= 7 ? { color: "var(--crim)" } : undefined}>{r.waited_days} 天{r.waited_days >= 7 ? " 逾期" : ""}</td>
+                <td className={r.waited_days >= 7 ? "tx-r" : undefined}>{r.waited_days} 天{r.waited_days >= 7 ? " 逾期" : ""}</td>
                 <td className="sub">{r.demand ? `${r.demand} 个项目要用` : "—"}{r.need_by ? ` · ${r.need_by.slice(5)} 前` : ""}</td>
                 <td>{unlockText(r)}</td>
                 <td><button type="button" className="u-btn sm" aria-expanded={open === r.id}

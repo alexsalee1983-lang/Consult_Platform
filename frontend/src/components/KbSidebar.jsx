@@ -43,9 +43,9 @@ export default function KbSidebar({ code, dcode, seq, onInsert }) {
           <div className="cap">{label}</div>
           {data[k].map((x) => (
             <div key={x.doc_id} className="kb-hit">
-              <div className="sb"><span className="mono" style={{ color: "var(--cyan)" }}>{x.doc_id}</span>
+              <div className="sb"><span className="mono tx-c">{x.doc_id}</span>
                 <button className="u-btn sm" onClick={() => onInsert(x.insert)}>插入</button></div>
-              <div style={{ fontWeight: 600 }}>{x.title}{x.heading ? ` / ${x.heading}` : ""}</div>
+              <div className="fw6">{x.title}{x.heading ? ` / ${x.heading}` : ""}</div>
               {x.authority_label && <div className="sub">{x.authority_label}</div>}
               <div className="sub">{x.excerpt}</div>
             </div>

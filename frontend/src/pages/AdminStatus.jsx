@@ -124,7 +124,7 @@ function QueueAndJobs() {
                 <tr key={kind}>
                   <td className="mono">{kind}</td>
                   {Object.keys(JOB_STATUS).map((k) => (
-                    <td key={k} className="mono" style={k === "failed" && s[k] ? { color: "var(--crim)" } : undefined}>{s[k] || 0}</td>
+                    <td key={k} className={`mono${k === "failed" && s[k] ? " tx-r" : ""}`}>{s[k] || 0}</td>
                   ))}
                 </tr>
               ))}
