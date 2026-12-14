@@ -117,7 +117,6 @@ function ProjectList() {
 }
 
 // 六期 A140：我的项目两页签。项目总览只给咨询业务负责人，资料删除记录是项目总览里的子页签；
-// 旧地址 /portfolio、/deletions 由 App.jsx 转到 ?tab=overview、?tab=deletions
 export default function Projects() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();

@@ -44,7 +44,10 @@ test("界面文案不再提审批队列和两人（双人）审核", () => {
 
 test("去老代码③：旧跳转路由（工作台、知识检索、知识地图、就绪度、使用情况）已删，旧地址落到兜底首页", () => {
   const s = readFileSync(here("./App.jsx"), "utf8");
-  for (const p of ["/workbench", "/kb/search", "/kb/map", "/kb/readiness", "/kb/usage"]) {
+  for (const p of ["/workbench", "/kb/search", "/kb/map", "/kb/readiness", "/kb/usage",
+    // A193：旧地址兼容跳转全部下线
+    "/portfolio", "/deletions", "/advisor", "/chat/:code", "/kb/review", "/kb/bench", "/kb/signoff", "/kb/rules", "/kb/ops",
+    "/settings/templates", "/audit/chain", "/admin", "/admin/storage", "deliverables/:dcode"]) {
     expect(s, p).not.toContain(`path="${p}"`);
   }
 });

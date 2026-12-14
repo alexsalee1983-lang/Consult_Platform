@@ -87,11 +87,11 @@ const denied = (c) => !!c.querySelector('main [aria-label="无权限"], main [ar
 const MATRIX = [
   ["gw", "/my-tasks", true], ["gw", "/projects", true], ["gw", "/kb/health", true], ["gw", "/kb/intake", true],
   ["gw", "/indicators", false], ["gw", "/quality-incidents", false],
-  ["gw", "/settings/rules", false], ["gw", "/kb/review", false], ["gw", "/audit", false], ["gw", "/admin/users", false],
+  ["gw", "/settings/rules", false], ["gw", "/kb/card/version", false], ["gw", "/audit", false], ["gw", "/admin/users", false],
   ["ld", "/indicators", true], ["ld", "/quality-incidents", true],
   ["ld", "/settings/rules", true], ["ld", "/kb/health", true], ["ld", "/audit", false], ["ld", "/admin/users", false],
-  ["ex", "/kb/review", true], ["ex", "/kb/sources", true], ["ex", "/kb/health", true],
-  ["km", "/kb/review", true], ["km", "/kb/card/signoff", true],
+  ["ex", "/kb/card/version", true], ["ex", "/kb/sources", true], ["ex", "/kb/health", true],
+  ["km", "/kb/card/version", true], ["km", "/kb/card/signoff", true],
   // 六期 A189：投毒页按 visibility.js kbPoison——顾问后端列表与报告都 403，不给入口；专家只报告
   ["gw", "/kb/poison", false], ["ex", "/kb/poison", true], ["ld", "/kb/poison", true], ["au", "/kb/poison", false], ["sa", "/kb/poison", false],
   ["ex", "/kb/ops/metrics", false], ["km", "/kb/ops/metrics", true], ["ex", "/kb/batches", false], ["gw", "/kb/sources", false],
@@ -102,6 +102,8 @@ describe("各角色可见页 / 无权限页", () => {
   test.each(MATRIX)("%s 打开 %s：能看 %s", async (role, path, ok) => {
     const c = await open(role, path);
     expect(where).toBe(path);
+    // 按需加载的页（如 /kb/card/:kind）等它出来再判
+    for (let i = 0; !ok && i < 50 && !denied(c); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
     expect(denied(c)).toBe(!ok);
   });
   test.each([["gw", "/my-tasks"], ["ld", "/my-tasks"], ["ex", "/my-tasks"], ["sa", "/my-tasks"], ["au", "/audit"]])(
@@ -125,32 +127,30 @@ describe("P08 顶部全局图标条", () => {
   });
 });
 
-// 六期 A140：项目总览、删除记录并入“我的项目”页签；旧地址转到页签，非负责人只有项目列表
+// 六期 A140：项目总览、删除记录并入“我的项目”页签，非负责人只有项目列表（A193：旧地址 /portfolio、/deletions 已下线）
 describe("项目总览与删除记录（我的项目页签）", () => {
-  test.each([["/portfolio", "/projects?tab=overview"], ["/deletions", "/projects?tab=deletions"]])("负责人 %s → %s", async (from, to) => {
-    const c = await open("ld", from);
-    expect(where).toBe(to);
+  test.each([["/projects?tab=overview"], ["/projects?tab=deletions"]])("负责人 %s 有项目总览页签", async (path) => {
+    const c = await open("ld", path);
+    expect(where).toBe(path);
     expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toContain("项目总览");
   });
-  test.each([["/portfolio?focus=early:BANK-A", "/projects?tab=overview&focus=early:BANK-A"], ["/deletions?id=7", "/projects?tab=deletions&id=7"]])(
-    "六期 1134 D34：任务卡深链 %s 转页签时保留参数 → %s", async (from, to) => {
-      await open("ld", from);
-      expect(where).toBe(to);
-    });
-  test.each([["gw", "/projects?tab=overview"], ["gw", "/projects?tab=deletions"], ["ex", "/portfolio"], ["km", "/deletions"]])("%s 打开 %s：看不到项目总览", async (role, path) => {
+  test.each([["gw", "/projects?tab=overview"], ["gw", "/projects?tab=deletions"], ["ex", "/projects?tab=overview"], ["km", "/projects?tab=deletions"]])("%s 打开 %s：看不到项目总览", async (role, path) => {
     const c = await open(role, path);
     expect([...c.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).not.toContain("项目总览");
   });
 });
 
-// #913 已下线旧跳转路由：旧入口不再逐个改道，统一落回首页（仍不留死链）。
-describe("旧路由改道（F01/F02 旧入口不留死链）", () => {
+// A193：旧地址兼容跳转全部下线（站内链接已改新址，后端待办链接实时生成、不落库），旧书签出 404 带回首页
+describe("旧地址下线（A193）", () => {
   test.each([
-    ["/workbench", "/my-tasks"], ["/kb/search", "/my-tasks"], ["/kb/map", "/my-tasks"],
-    ["/kb/readiness", "/my-tasks"], ["/kb/usage", "/my-tasks"],
-  ])("%s → %s", async (from, to) => {
-    await open("ld", from);
-    expect(where).toBe(to);
+    "/workbench", "/kb/search", "/kb/map", "/kb/readiness", "/kb/usage", "/portfolio", "/deletions", "/advisor", "/chat/BANK-A",
+    "/kb/review", "/kb/bench", "/kb/signoff", "/kb/rules", "/kb/ops", "/settings/templates", "/audit/chain", "/admin/storage",
+    "/project/BANK-A/output", "/project/BANK-A/input", "/project/BANK-A/deliverables/D3",
+  ])("%s 出 404", async (path) => {
+    const c = await open("ld", path);
+    expect(where).toBe(path);
+    for (let i = 0; i < 50 && !c.querySelector('main [aria-label="找不到页面"]'); i++) await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(c.querySelector('main [aria-label="找不到页面"]')).not.toBeNull();
   });
 });
 
@@ -202,11 +202,6 @@ describe("A189 404 与无权限出口", () => {
       expect(box).not.toBeNull();
       expect([...box.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toContain(home);
     });
-  test.each([["au", "/audit"], ["ld", "/my-tasks"]])("%s 打开旧址 /audit/chain → %s（审计员不落无权限页）", async (role, to) => {
-    const c = await open(role, "/audit/chain");
-    expect(where).toBe(to);
-    expect(denied(c)).toBe(false);
-  });
   test("界面源码只有 NoPermission 一处写“无权限”面板", () => {
     const hits = FILES.filter(([f, s]) => f !== "auth.jsx" && /aria-label="无(业务)?权限"/.test(s)).map(([f]) => f);
     expect(hits).toEqual([]);

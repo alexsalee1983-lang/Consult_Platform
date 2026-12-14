@@ -45,7 +45,7 @@ export function withFrom(to, here) {
 // 来源页名：项目里按面包屑（“BANK-A › 驾驶舱”），项目外按左栏与账户区入口名，认不出写“上一页”
 const ALL = { username: "", managesProjects: true,
   roles: ["consultant", "project_lead", "knowledge_expert", "knowledge_admin", "sys_admin", "security_auditor"] };
-const EXTRA = [{ to: "/kb/review", label: "知识审核" }];
+const EXTRA = [{ to: "/kb/card/version", label: "知识审核" }];
 let pages = null;
 const known = () => (pages ||= [...navGroups(ALL, null).flatMap((g) => g.items), ...accountItems(ALL), ...EXTRA]
   .map(({ to, label }) => ({ to: to.split("?")[0], label })));

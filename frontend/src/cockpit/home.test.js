@@ -22,10 +22,10 @@ test("issue 1223 会议轴：每个节点带会议日期（会名优先，其次
   assert.equal(mmdd(""), "");
 });
 
-test("issue 1223 当前节点：按项目阶段落到工序节点，轻量档分析阶段落到结项汇报", () => {
+test("issue 1223 当前节点：按项目阶段落到工序节点（轻量档已删，未知档位按标准档）", () => {
   assert.equal(currentNode({ phase: 0 }, "standard"), "n1");
   assert.equal(currentNode({ phase: 2 }, "standard"), "n3");
-  assert.equal(currentNode({ phase: 2 }, "lite"), "n5");
+  assert.equal(currentNode({ phase: 2 }, "lite"), "n3");
   assert.equal(currentNode({ phase: 5 }, "deep"), "n5");
   assert.equal(currentNode(null, "standard"), "n0");
   assert.equal(daysTo("2027-01-14", "2027-01-08"), 6);

@@ -3,14 +3,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pageContext, pickConversation, projectTodos } from "./cockpitDrawer.js";
 
-test("当前页：工序树各页、项目管理页、旧路由与交付件页（六期 A127）", () => {
+test("当前页：工序树各页、项目管理页、交付件页（六期 A127）", () => {
   assert.equal(pageContext("/project/BANK-A"), "驾驶舱");
   assert.equal(pageContext("/project/BANK-A/"), "驾驶舱");
   assert.equal(pageContext("/project/BANK-A/n2-run"), "现场访谈 · 现场");
-  assert.equal(pageContext("/project/BANK-A/input"), "现场访谈 · 准备");
-  assert.equal(pageContext("/project/BANK-A/requirements"), "交付管理 · 变更");   // 需求页已删（issue 924），旧链接落到变更
-  assert.equal(pageContext("/project/BANK-A/analysis"), "中期汇报 · 事实");
-  assert.equal(pageContext("/project/BANK-A/output"), "交付管理 · 交付件");
+  assert.equal(pageContext("/project/BANK-A/n3-facts"), "中期汇报 · 事实");
+  assert.equal(pageContext("/project/BANK-A/output"), "驾驶舱");   // A193：旧段已删，不再映射
   assert.equal(pageContext("/project/BANK-A/settings"), "交付设置");
   assert.equal(pageContext("/project/BANK-A/deliverables"), "交付管理 · 交付件");
   assert.equal(pageContext("/project/BANK-A/deliverables/D4"), "交付管理 · 交付件");

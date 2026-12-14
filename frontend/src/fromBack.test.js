@@ -38,7 +38,7 @@ test("fromLabel：项目里按面包屑，项目外按入口名，认不出写�
   assert.equal(fromLabel("/project/BANK-A"), "BANK-A › 驾驶舱");
   assert.equal(fromLabel("/kb/health"), "健康总览");
   assert.equal(fromLabel("/audit/deletions"), "资料删除（只读）");
-  assert.equal(fromLabel("/kb/review?version=3"), "知识审核");
+  assert.equal(fromLabel("/kb/card/version?version=3"), "知识审核");
   assert.equal(fromLabel("/nowhere"), "上一页");
 });
 

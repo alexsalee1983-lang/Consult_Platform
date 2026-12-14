@@ -160,7 +160,7 @@ export function StuckView({ refId, project, onAllDone }) {
         {live && <button type="button" className="u-btn pri sm" disabled={busy} onClick={() => act(() => api.cancelRun(project, refId))}>停止这次运行</button>}
         <button type="button" className="u-btn sm" disabled={busy || reason.trim().length < 2}
           onClick={() => act(() => api.pauseProject(project, reason.trim()))}>暂停项目</button>
-        <Link className="u-btn sm" to={`/project/${encodeURIComponent(project)}/output`}>去交付管理</Link>
+        <Link className="u-btn sm" to={`/project/${encodeURIComponent(project)}/docs`}>去交付管理</Link>
       </div>
       {err && <div className="err" role="alert">{err}</div>}
     </section>
