@@ -262,9 +262,8 @@ function SurveyAlign({ code, strict }) {
   );
 }
 
-function ObsChecklist({ code, depth }) {
+function ObsChecklist({ code }) {
   const outline = useLoad(useCallback(() => api.interviewOutline(code), [code]));
-  if (depth === "lite") return <EmptyState title="轻量档不做现场观察">本档只做访谈；需要现场观察时由项目经理调整档位。</EmptyState>;
   if (outline.bad) return <LoadFail what="观察清单" onRetry={outline.load} />;
   if (!outline.d) return <Loading inline />;
   const rows = obsList(outline.d);
@@ -396,7 +395,7 @@ export function PrepPage({ code }) {
         tabs={[["survey", "问卷对齐"], ["outline", "提纲"], ["obsl", "观察清单"], ["sched", "日程"]]} />
       {tab === "survey" && <SurveyAlign code={p.code} strict={strict} />}
       {tab === "outline" && <InterviewPlan code={p.code} view="outline" />}
-      {tab === "obsl" && <ObsChecklist code={p.code} depth={p.depth} />}
+      {tab === "obsl" && <ObsChecklist code={p.code} />}
       {tab === "sched" && (
         <>
           <InterviewPlan code={p.code} view="schedule" />

@@ -149,7 +149,7 @@ function InterviewDrawer({ id, onClose, onDone }) {
 }
 
 // 六期 A173（54-v4 我的任务›专家抽检卡）：知识运营按规则抽样派给专家，抽检卡就地弹框逐条通过 / 不通过；
-// 不通过必填理由（后端同口径至少 5 个字），退回起草并计入抽检不通过率。对照原件仍可去审批队列“抽检”页签。
+// 不通过必填理由（后端同口径至少 5 个字），退回起草并计入抽检不通过率。对照原件仍可去知识审核“抽检”页签。
 const REASON_MIN = 5;
 function SpotDrawer({ t, onClose, onDone }) {
   const [rows, setRows] = useState(null);
@@ -186,7 +186,7 @@ function SpotDrawer({ t, onClose, onDone }) {
     setErr(errs.join("；"));
   };
   return (
-    <Drawer title="抽检" onClose={onClose} more={{ to: t.link, label: "到审批队列对照原件" }}>
+    <Drawer title="抽检" onClose={onClose} more={{ to: t.link, label: "到知识审核对照原件" }}>
       <div>{t.title}</div>
       <div className="sub">逐条核对：通过，或不通过并写明问题；不通过的退回起草，计入抽检不通过率。</div>
       {rows === null && !err && <Loading inline />}
@@ -224,15 +224,15 @@ function SpotDrawer({ t, onClose, onDone }) {
 }
 
 // #1249：入库流水线例外清单（唯一的人工入口：核验失败、Agent 拿不准、整批 / 单条撤回、整批拒收）并入我的任务；
-// 只列类别、条目编号和批次号，条目链到审批队列处理。
+// 只列类别、条目编号和批次号，条目链到知识审核处理。
 function IngestDrawer({ t, onClose }) {
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState("");
   useEffect(() => { api.kbIngestExceptions().then((d) => setRows(d.items)).catch((e) => setErr(e.message)); }, []);
   return (
-    <Drawer title="入库例外" onClose={onClose} more={{ to: t.link, label: "到审批队列处理" }}>
+    <Drawer title="入库例外" onClose={onClose} more={{ to: t.link, label: "到知识审核处理" }}>
       <div>{t.title}</div>
-      <div className="sub">入库流水线自动处理不了的事项：核验失败、Agent 拿不准、整批或单条撤回的条目到审批队列处理；整批拒收的批次请核对采集机回传。</div>
+      <div className="sub">入库流水线自动处理不了的事项：核验失败、Agent 拿不准、整批或单条撤回的条目到知识审核处理；整批拒收的批次请核对采集机回传。</div>
       {rows === null && !err && <Loading inline />}
       {rows && (
         <div className="mt8"><div className="tbl-wrap">

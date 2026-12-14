@@ -11,18 +11,6 @@ export const COMPONENTS = [["word", "Word 报告"], ["pptx", "PPT 汇报"], ["xl
 const STATUS_CLS = { 需更新: "c-a", 人工定稿: "c-g" };
 const KIND_NAME = { title: "标题", point: "要点", chart: "图表", footnote: "脚注", notes: "讲稿" };
 
-export function ComponentSwitch({ value, onChange }) {
-  return (
-    <div role="tablist" aria-label="组件切换" className="ce-tabs">
-      {COMPONENTS.map(([k, name]) => (
-        <button key={k} type="button" role="tab" aria-selected={value === k} className={`u-btn sm${value === k ? " on" : ""}`}
-          onClick={() => onChange(k)}>{name}</button>
-      ))}
-      <span className="sub as-c">三个组件同一份数据；先点组件，再在组件里选要改的位置</span>
-    </div>
-  );
-}
-
 function useLoad(fn) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "../api.js";
 import { hasRole, RequirePage, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
@@ -153,13 +153,6 @@ function CardItem({ spec, card, can, mine, onDone }) {
       <Decide spec={spec} card={card} can={can} mine={mine} onDone={onDone} />
     </section>
   );
-}
-
-// 旧地址跳到单卡处理页，查询串原样带上；/kb/review 不带 version 也跳（旧页下线，审批队列只留在 /kb/card/version 下）。
-// 知识角色由 RequirePage page="kbReview"（visibility.js）把关
-export function LegacyKbPage({ to }) {
-  const { search } = useLocation();
-  return <Navigate to={`/kb/card/${to}${search}`} replace />;
 }
 
 export default function KbCard() {

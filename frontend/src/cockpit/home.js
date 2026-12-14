@@ -4,7 +4,7 @@ import { nodesOf } from "./navTree.js";
 
 // 阶段 → 工序节点（启动会、现场访谈、中期汇报、方案评审、结项汇报）；会名优先于阶段
 const STAGE_NODE = { 启动: "n1", 调研: "n2", 分析: "n3", 设计: "n4", 汇报: "n5", 落地辅导: "n5", 验收: "n5" };
-// 与 api.js PHASES 同序（这里不引 api.js，便于 node --test）
+// 项目阶段（projects.phase 0～5）
 const PHASES = ["启动", "调研", "分析", "设计", "汇报", "验收"];
 const MEET_NODE = [[/启动/, "n1"], [/中期/, "n3"], [/例会/, "n3m"], [/评审/, "n4"], [/结项|验收/, "n5"]];
 
@@ -29,7 +29,7 @@ export function nodeDates(plan, depth) {
   return out;
 }
 
-// 当前节点：项目阶段落到工序节点；本档位没有该节点（轻量档没有中期、方案评审）时落到其后第一个
+// 当前节点：项目阶段落到工序节点；本档位没有该节点时落到其后第一个
 export function currentNode(p, depth) {
   if (!p || p.phase === undefined || p.phase === null) return "n0";
   const order = nodesOf(depth).map(([id]) => id);
@@ -61,7 +61,6 @@ export function delivParts(ds) {
 
 // 档位：咨询档（做多深）· 数据档（资料能否出现场）。对照条“本档位做什么、不做什么”（54-v4 TIERBAR）
 export const TIER_SCOPE = {
-  lite: { name: "轻量档", ev: 1, yes: "问卷到控制域 · 访谈不超过 5 场 · 差距初判与整改建议合一份 · 2 场会", no: "现场观察、技术抽样、目标方案、路线图、制度包" },
   standard: { name: "标准档", ev: 2, yes: "控制项问卷 · 访谈 12～20 场 + 资料 + 观察 · 报告、方案、路线图、制度包 · 5 场会", no: "技术抽样验证、月度例会" },
   deep: { name: "深度档", ev: 3, yes: "控制点附证据 · 访谈 25～30 场 + 技术抽样验证 · 全套，路线图到周 · 5 场会 + 月度例会", no: "全做" },
 };

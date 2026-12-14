@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { isCancelled, NET_EVENT, PHASES, withSignal } from "../api.js";
-
-export function PhaseBar({ phase }) {
-  return (
-    <div aria-label={`阶段：${PHASES[phase]}`} className="ph-bar">
-      {PHASES.map((name, i) => (
-        <i key={name} title={name} className={i < phase ? "bg-ok" : i === phase ? "bg-a" : undefined} />
-      ))}
-    </div>
-  );
-}
+import { isCancelled, NET_EVENT, withSignal } from "../api.js";
 
 // 六期 A159：全站加载态只用这里；inline 用在行内、表格格子、抽屉里，what 写“编辑器”“对照”等前缀
 export const LOADING_TEXT = "加载中……";

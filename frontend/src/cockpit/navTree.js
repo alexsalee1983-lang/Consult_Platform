@@ -2,7 +2,7 @@
 // 另有“项目管理”组（跨节点汇总）。纯函数，便于 node --test；灯只由已有数据算（GET /api/projects/{code}、.../panorama、
 // 驾驶舱待办），不写死。各子项的独立页面由 A128 起陆续上线，这里先定路由段。
 
-// 节点：[id, 名称, 子项[[路由段, 名称]]]。按档位三套（轻量 / 标准 / 深度），后端没有档位字段时用标准档。
+// 节点：[id, 名称, 子项[[路由段, 名称]]]。按档位两套（标准 / 深度，#1228 Q2 轻量不做），后端没有档位字段时用标准档。
 const STD = [
   ["n0", "立项", [["p0-contract", "合同"], ["p0-team", "团队"], ["p0-kb", "预检"]]],
   ["n1", "启动会", [["n1-mat", "材料"], ["n1-meet", "会议"]]],
@@ -11,13 +11,9 @@ const STD = [
   ["n4", "方案评审", [["n4-plan", "方案与制度"], ["n4-slides", "材料"], ["n4-meet", "会议"]]],
   ["n5", "结项汇报", [["n5-slides", "材料"], ["n5-meet", "会议"], ["n5-close", "收尾"]]],
 ];
-const LITE = [
-  ...STD.slice(0, 3),
-  ["n5", "结项汇报", [["n3-facts", "事实"], ["n3-report", "报告"], ["n5-slides", "材料"], ["n5-meet", "会议"], ["n5-close", "收尾"]]],
-];
 const DEEP = STD.map(([id, name, kids]) => [id, name, id === "n2" ? [...kids.slice(0, 2), ["n2-verify", "验证"], kids[2]] : kids]);
 DEEP.splice(4, 0, ["n3m", "月度例会", [["mm", "例会"]]]);
-export const NODES = { lite: LITE, std: STD, standard: STD, deep: DEEP };   // 后端档位键 standard / deep（#1128）
+export const NODES = { standard: STD, deep: DEEP };   // 后端档位键 standard / deep（#1128）
 // 立项可选的咨询档位与对照条（#1128，总成 5.7 第 6 条：只说本档位做什么、不做什么；文案与 backend/app/project/depth.py 一致）
 export const DEPTHS = [
   ["standard", "标准档", "现场访谈、中期汇报、方案评审、结项汇报；不做整改验证与月度例会"],
@@ -43,7 +39,6 @@ const GATE = { n1: 0, n2: 1, n3: 2, n3m: 2, n4: 3, n5: 4 };
 const SEG_STEP = { input: "n2-prep", analysis: "n3-facts", output: "n3-report" };
 
 // 旧路由（四期交付链）→ 新路由段；旧链接（任务箱、通知里存的）照样能打开。需求页已删（issue 924），待确认的要求与变更单在 交付管理 › 变更
-export const LEGACY = { kickoff: "n1-mat", requirements: "change", input: "n2-prep", analysis: "n3-facts", output: "docs", pm: "plan", survey: "n2-run" };   // survey：调研助手全屏页并入 现场访谈 › 现场（#1236）
 
 // 子项关联的交付件（内部编号，只用来取状态，界面不显示；吸收 PR #929 A99 的节点状态推导）
 export const STEP_DELIV = { "n1-mat": ["D1"], "n2-prep": ["D2"], "n3-facts": ["D3"], "n3-report": ["D4"], "n4-plan": ["D5", "D6", "D7"], "n5-slides": ["D8"] };
@@ -99,7 +94,7 @@ export function worst(lights) {
 // 当前路径落在哪个节点（展开它）；交付件工作台算在“项目管理 › 交付件”
 export function locate(pathname, depth) {
   const seg = pathname.split("/")[3] || "";
-  const s = LEGACY[seg] || (seg === "deliverables" ? "docs" : seg);
+  const s = seg === "deliverables" ? "docs" : seg;
   const node = nodesOf(depth).find(([, , kids]) => kids.some(([k]) => k === s));
   return { seg: s, node: node?.[0] || "" };
 }

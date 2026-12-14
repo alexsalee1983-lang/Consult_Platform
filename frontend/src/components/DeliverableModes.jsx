@@ -1,20 +1,8 @@
 // 四期 A26 交付件页：模式条、一键修订、客户意见录入、D3 批量签。复用交付件页的面板样式和确认卡。
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { MODES, reviseNote } from "../delivModes.js";
+import { reviseNote } from "../delivModes.js";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
-
-export function ModeBar({ mode }) {
-  return (
-    <nav className="u-tabs" aria-label="交付件模式">
-      {MODES.map((m, i) => (
-        <button key={m} type="button" className={i === mode ? "on" : undefined} aria-current={i === mode ? "step" : undefined} disabled={i !== mode}>
-          {"①②③④"[i]} {m}
-        </button>
-      ))}
-    </nav>
-  );
-}
 
 export function RevisePanel({ code, dcode, rv, editable, onChanged }) {
   const [busy, setBusy] = useState(false);
