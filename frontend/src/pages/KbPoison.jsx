@@ -4,6 +4,7 @@ import { useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, onEnter, PageHeader, StatusChip } from "../components/kit.jsx";
 import { fmtTime } from "../localDate.js";
+import { POISON_STEPS, poisonStep } from "../kbGapCopy.js";
 
 // 五期 #632：投毒事件处置页（四期 B42 接口）。我的任务里的投毒卡点进来。
 // 知识管理员核实并提处置意见；咨询业务负责人批准或驳回、处理提交过快提醒。权限与写签分离由后端判，界面只按角色出按钮、原样显示后端提示。
@@ -11,6 +12,21 @@ const FILTERS = [["", "全部"], ["frozen", "待核实"], ["proposed", "待批�
 const PROPOSALS = [["clear", "提议清除"], ["partial", "提议部分清除"], ["restore", "提议恢复"]];
 const fmt = (t) => fmtTime(t, { empty: "—" });
 const tone = (s) => ({ frozen: "danger", proposed: "warn", notice: "warn", closed: "muted" }[s] || "muted");   // 六期 A89 状态签
+
+// 六期 A192（#1435，54-v4 投毒处置）：5 步流程条（发现 → 冻结 → 核实处置 → 审批 → 记入质量事件），文案取 C26；
+// 没选事件时只看流程，选了事件按状态标到哪一步（poisonStep 与后端 poison.py 状态对齐）
+export function PoisonSteps({ status }) {
+  const at = status ? poisonStep(status) : -1;
+  return (
+    <ol className="pnl pad pflow" aria-label="投毒处置流程">
+      {POISON_STEPS.map((s, i) => (
+        <li key={s.id} data-done={i < at ? "1" : "0"} aria-current={i === at ? "step" : undefined} title={s.text}>
+          <span className={`u-chip ${i < at ? "c-g" : i === at ? "c-a" : "c-n"}`}>{s.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function Detail({ id, user, onChanged }) {
   const [d, setD] = useState(null);
@@ -180,6 +196,7 @@ export default function KbPoison({ embedded = false }) {   // 六期 A143：embe
   return (
     <>
       {!embedded && <PageHeader cap="知识中心 · 知识管理员、负责人" title="投毒事件处置" desc="知识管理员核实并提处置意见，另一位咨询业务负责人批准后执行" />}
+      <PoisonSteps status={list?.find((i) => i.id === sel)?.status} />
       <div className="grid-main">
         <section className="pnl pad g10" aria-label="事件列表">
           <div className="u-tabs" role="tablist">

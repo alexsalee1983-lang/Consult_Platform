@@ -874,3 +874,10 @@ svg.bar { display: block; width: 100%; } .fill-c { fill: var(--cyan); }
 .chart-legend i { background: var(--c); }
 .ex-diff { background: var(--amber-d); color: var(--amber); border-radius: var(--r-1); } .ex-flag { border-left: 3px solid var(--amber); padding-left: var(--sp-2); }
 .op5 { opacity: .5; } .th-ref { border-left: 1px dashed var(--ln2); border-right: 1px dashed var(--ln2); } .bl-a { border-left: 3px solid var(--amber); } .u-btn.fb-on { border-color: var(--c); color: var(--c); }
+
+/* 六期 A192（issue 1435）：缺口说明列表、投毒处置 5 步流程条、运行状况琥珀边框与小趋势宽度 */
+.gap-intro { margin: 6px 0 10px; padding-left: 20px; line-height: 1.9; }
+.pflow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; list-style: none; margin: 0 0 var(--sp-3); }
+.pflow li + li::before { content: "→"; color: var(--tx3); margin-right: 6px; }
+.bd-a .kpi-v { color: var(--amber); }
+.w-spark { width: 110px; }

@@ -463,6 +463,7 @@ PROTECTED = [
     ("GET", "/api/users/lookup"),
     ("GET", "/api/admin/jobs"),
     ("GET", "/api/admin/alerts"),               # 六期 G12 运行状况：正在触发的告警
+    ("GET", "/api/admin/status-trend"),         # 六期 A192 运行状况：计数与小趋势
     ("GET", "/api/version"),                    # 六期 G12 版本自证
     ("POST", "/api/admin/jobs/selfcheck"),
     ("POST", "/api/admin/jobs/1/retry"),

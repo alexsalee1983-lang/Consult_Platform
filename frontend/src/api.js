@@ -729,6 +729,7 @@ export const api = {
   adminModels: () => request("/api/admin/models"),
   adminJobs: () => request("/api/admin/jobs"),   // #968 平台管理 · 运行状况
   adminAlerts: () => request("/api/admin/alerts"),   // 六期 G12：Prometheus 正在触发的告警
+  adminStatusTrend: () => request("/api/admin/status-trend"),   // 六期 A192：运行状况计数与近 7 天小趋势
   adminSelfcheck: () => request("/api/admin/jobs/selfcheck", { method: "POST" }),   // #1152 D39
   adminRetryJob: (id) => request(`/api/admin/jobs/${id}/retry`, { method: "POST" }),
   adminStorage: () => request("/api/admin/storage"),   // #1152 D39 模板文件与备份
