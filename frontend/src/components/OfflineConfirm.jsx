@@ -66,7 +66,7 @@ export default function OfflineConfirm({ code, mid }) {
       </div>
       <ClientFileBench code={code} kind="offline" title="离线确认表" fileRef={mid} importable={false}
         disabled={busy || !v.items.length} exportLabel="导出 Excel（自动登记）" onExport={() => api.meetingOfflineExcel(code, mid)}>
-        <label className="btn sm">
+        <label className="u-btn sm">
           导入回填表
           <input type="file" accept=".xlsx" hidden disabled={busy || !v.items.length} aria-label="导入客户回填的离线确认表" onChange={onFile} />
         </label>
@@ -109,7 +109,7 @@ export default function OfflineConfirm({ code, mid }) {
                   </div>
                   <div className="row g14" role="group" aria-label={`处理：${x.label}`}>
                     {choicesOf(x).map(([k, label]) => (
-                      <button key={k} type="button" className={`btn sm${d.choice === k ? " on" : ""}`} aria-pressed={d.choice === k}
+                      <button key={k} type="button" className={`u-btn sm${d.choice === k ? " on" : ""}`} aria-pressed={d.choice === k}
                         data-kbd={CHOICES.findIndex(([c]) => c === k) + 1} onClick={() => set(x.item_id, { choice: k })}>{label}</button>
                     ))}
                   </div>
@@ -120,8 +120,8 @@ export default function OfflineConfirm({ code, mid }) {
           <div className="row g14 mt6">
             <span className="sub">点卡片或 J / K 选中，1 / 2 / 3 选处理</span>
             <span className="f1" />
-            <button type="button" className="btn sm" onClick={() => { setBack(null); setDec({}); }}>放弃本次导入</button>
-            <button type="button" className="btnp" disabled={busy || !back.items.length} onClick={apply}>应用回流</button>
+            <button type="button" className="u-btn sm" onClick={() => { setBack(null); setDec({}); }}>放弃本次导入</button>
+            <button type="button" className="u-btn pri" disabled={busy || !back.items.length} onClick={apply}>应用回流</button>
           </div>
         </>
       )}

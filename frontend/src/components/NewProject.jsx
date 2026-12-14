@@ -65,7 +65,7 @@ export default function NewProject({ onClose }) {
 
   return (
     <section className="pnl pad col g8" aria-label="新建项目">
-      <div className="sb"><h2 className="h2">新建项目</h2><button className="btn sm" onClick={onClose}>取消</button></div>
+      <div className="sb"><h2 className="h2">新建项目</h2><button className="u-btn sm" onClick={onClose}>取消</button></div>
       <div className="sub">一步：放合同包、选档位，创建后直接进入项目，在“立项”节点核对合同要点。</div>
       {products && !products.some((p) => p.ready) && <div className="sub err">没有可立项的服务产品（配置有问题时不能立项，请联系系统管理员）。</div>}
       <label className="sub">项目代号（只用客户代号，如 BANK-D，不写客户真实名称）
@@ -145,7 +145,7 @@ export default function NewProject({ onClose }) {
         <label className="sub">计划周数<input className="inp" type="number" min={1} max={104} value={f.weeks} onChange={set("weeks")} /></label>
       </div>
       {error && <div className="sub err">{error}</div>}
-      <div className="row"><button className="btnp" disabled={busy || !f.code.trim() || !prod?.ready || !f.tier || !f.industry} onClick={submit}>创建并进入项目</button>
+      <div className="row"><button className="u-btn pri" disabled={busy || !f.code.trim() || !prod?.ready || !f.tier || !f.industry} onClick={submit}>创建并进入项目</button>
         <span className="sub">立项后产品和模块不能再改；配置改版只影响之后立项的项目。</span></div>
     </section>
   );

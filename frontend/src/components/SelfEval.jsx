@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { canDecrypt, decryptPackage } from "../fieldPackage.js";
 import { confirmText, importBody, importSummary, REMIND_TEXT, SELFEVAL_STATUS } from "../survey/selfeval.js";
+import { bjDayAfter } from "../localDate.js";
 
-const inDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
 function saveText(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/html;charset=utf-8" }));
@@ -18,7 +18,7 @@ function saveText(name, text) {
 // 交回的加密答卷在本机解密（口令不上传）后导入答案池；未答过半、与资料大面积不一致时先确认；可撤销本次导入。严格档不在这里做。
 export default function SelfEval({ code, packs }) {
   const [list, setList] = useState([]);
-  const [form, setForm] = useState({ pack: "", respondent_role: "", due_date: inDays(7) });
+  const [form, setForm] = useState({ pack: "", respondent_role: "", due_date: bjDayAfter(7) });
   const [made, setMade] = useState(null);          // 生成结果（含口令，只在内存，收起即丢）
   const [imp, setImp] = useState(null);            // {code, file, pass, xlsx}
   const [pending, setPending] = useState(null);    // 需确认：{text, retry}
@@ -122,7 +122,7 @@ export default function SelfEval({ code, packs }) {
           <label className="sub">截止日
             <input className="inp" type="date" value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} />
           </label>
-          <button className="btn sm" disabled={busy || !form.respondent_role.trim() || !form.due_date} onClick={create}>生成客户自评包</button>
+          <button className="u-btn sm" disabled={busy || !form.respondent_role.trim() || !form.due_date} onClick={create}>生成客户自评包</button>
         </div>
       )}
 
@@ -130,13 +130,13 @@ export default function SelfEval({ code, packs }) {
         <div className="pnl pad g6">
           <div className="sb">
             <span className="h2">{made.code} 第 {made.version} 版已生成</span>
-            <button className="btn sm" onClick={() => setMade(null)}>我已记下口令，收起</button>
+            <button className="u-btn sm" onClick={() => setMade(null)}>我已记下口令，收起</button>
           </div>
           <div className="sub">打开口令（只显示这一次，平台不保存；收起后无法再看，丢了只能重新生成新版本）：</div>
           <div className="mono fs3">{made.password}</div>
           <div className="row wrap">
-            <button className="btn sm" onClick={() => saveText(made.filename, made.html)}>再次下载离线网页</button>
-            <button className="btn sm" onClick={() => run(() => api.selfevalTemplate(code, made.code))}>下载 Excel 模板</button>
+            <button className="u-btn sm" onClick={() => saveText(made.filename, made.html)}>再次下载离线网页</button>
+            <button className="u-btn sm" onClick={() => run(() => api.selfevalTemplate(code, made.code))}>下载 Excel 模板</button>
           </div>
           <label className="sub">邮件正文（复制到公司邮箱）
             <textarea className="inp" rows={6} readOnly value={made.mail_text} />
@@ -148,21 +148,21 @@ export default function SelfEval({ code, packs }) {
         const [label, cls] = SELFEVAL_STATUS[sp.status] || [sp.status, ""];
         const open = sp.status === "issued" || sp.status === "sent";
         return (
-          <div key={sp.code} style={{ display: "grid", gap: 4 }}>
+          <div key={sp.code} className="gstack g4">
             <div className="row wrap">
               <span className="mono sub">{sp.code} v{sp.version}</span>
               <span className="sub">{sp.pack} · {sp.respondent_role} · {sp.questions} 题 · 截止 {sp.due_date}</span>
-              <span className={`chip ${cls}`}>{label}</span>
-              {open && sp.remind_stage > 0 && <span className={`chip ${sp.remind_stage === 3 ? "c-r" : "c-a"}`}>{REMIND_TEXT[sp.remind_stage]}</span>}
+              <span className={`u-chip ${cls}`}>{label}</span>
+              {open && sp.remind_stage > 0 && <span className={`u-chip ${sp.remind_stage === 3 ? "c-r" : "c-a"}`}>{REMIND_TEXT[sp.remind_stage]}</span>}
               {sp.status === "imported" && <span className="sub">导入答案 {sp.answers} 条</span>}
               {open && (
                 <>
-                  <button className="btn sm" disabled={busy} onClick={() => run(() => api.selfevalTemplate(code, sp.code))}>Excel 模板</button>
-                  {sp.status === "issued" && <button className="btn sm" disabled={busy} onClick={() => run(async () => { await api.selfevalSent(code, sp.code); load(); })}>已发出</button>}
-                  <button className="btn sm" disabled={busy} onClick={() => setImp({ code: sp.code, file: null, pass: "", xlsx: false })}>导入答卷</button>
+                  <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.selfevalTemplate(code, sp.code))}>Excel 模板</button>
+                  {sp.status === "issued" && <button className="u-btn sm" disabled={busy} onClick={() => run(async () => { await api.selfevalSent(code, sp.code); load(); })}>已发出</button>}
+                  <button className="u-btn sm" disabled={busy} onClick={() => setImp({ code: sp.code, file: null, pass: "", xlsx: false })}>导入答卷</button>
                 </>
               )}
-              {sp.status === "imported" && <button className="btn sm" disabled={busy} onClick={() => undo(sp)}>撤销本次导入</button>}
+              {sp.status === "imported" && <button className="u-btn sm" disabled={busy} onClick={() => undo(sp)}>撤销本次导入</button>}
             </div>
             {imp?.code === sp.code && (
               <div className="row wrap">
@@ -175,16 +175,16 @@ export default function SelfEval({ code, packs }) {
                   <input aria-label="答卷口令" className="inp w-m" type="password" autoComplete="off" placeholder="答卷口令（只在本机解密）"
                     value={imp.pass} onChange={(e) => setImp({ ...imp, pass: e.target.value })} />
                 )}
-                <button className="btnp sm" disabled={busy || !imp.file || (!imp.xlsx && (!imp.pass || !canDecrypt()))}
+                <button className="u-btn pri sm" disabled={busy || !imp.file || (!imp.xlsx && (!imp.pass || !canDecrypt()))}
                   onClick={() => (imp.xlsx ? importXlsx(sp) : importPage(sp))}>导入</button>
-                <button className="btn sm" onClick={() => { setImp(null); setPending(null); }}>取消</button>
+                <button className="u-btn sm" onClick={() => { setImp(null); setPending(null); }}>取消</button>
                 {!imp.xlsx && !canDecrypt() && <span className="sub">当前页面不是 HTTPS，浏览器不能解密；请改用 Excel 答卷</span>}
               </div>
             )}
             {pending?.code === sp.code && (
               <div className="row wrap">
-                <span className="chip c-a">{pending.text}</span>
-                <button className="btnp sm" disabled={busy} onClick={pending.retry}>已核对，确认导入</button>
+                <span className="u-chip c-a">{pending.text}</span>
+                <button className="u-btn pri sm" disabled={busy} onClick={pending.retry}>已核对，确认导入</button>
               </div>
             )}
           </div>

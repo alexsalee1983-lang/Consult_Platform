@@ -4,6 +4,7 @@ import { ROLE_NAMES, useAuth } from "../auth.jsx";
 import { Loading } from "../components/common.jsx";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
+import { fmtTime } from "../localDate.js";
 
 // 网页上能授予的角色：安全审计员由单独任命，只能在服务器命令行授予（三权分立）
 const BUSINESS = ["consultant", "project_lead", "knowledge_expert", "knowledge_admin"];
@@ -12,7 +13,7 @@ const AUDITOR = "security_auditor";
 const USERNAME_RE = /^[A-Za-z][A-Za-z0-9_.-]{1,63}$/;
 
 function fmt(at) {
-  return at ? new Date(at).toLocaleString("zh-CN", { hour12: false }) : "从未登录";
+  return fmtTime(at, { sec: true, empty: "从未登录" });
 }
 
 // 系统管理员与其他角色互斥：勾选系统管理员时清掉业务角色，反之亦然

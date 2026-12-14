@@ -15,7 +15,7 @@ export default function ScopeAsks({ code }) {
   const [msg, setMsg] = useState("");
   const { bad, load: track } = useFails();
   const load = useCallback(() => {
-    track("cust", api.customizations(code), (d) => setCust(d.items || []));
+    track("cust", () => api.customizations(code), (d) => setCust(d.items || []));
   }, [code, track]);
   useEffect(load, [load]);
   const run = (fn) => {
@@ -27,15 +27,15 @@ export default function ScopeAsks({ code }) {
   return (
     <div className="mb12">
       <section className="pnl pad" aria-label="待你确认">
-        <h3 className="rq-h">待你确认 <span className="chip c-a">{waiting.length}</span></h3>
+        <h3 className="rq-h">待你确认 <span className="u-chip c-a">{waiting.length}</span></h3>
         {msg && <div className="sub" role="status">{msg}</div>}
         {bad.cust ? <LoadFail what="客户要求" onRetry={load} /> : !cust ? <Loading /> : waiting.length ? waiting.map((i) => (
           <div key={i.id} className="rq-item rq-ask">
             <span>{i.text}</span>
             <span className="sub">{i.status_name} · 来自 {i.source_name}{i.deliverable ? ` · ${delivName(i.deliverable)}` : ""}</span>
             {i.card_id && <div className="row">
-              <button className="btnp" disabled={busy} onClick={() => run(() => api.resolve(i.card_id, { choice: "A" }))}>确认</button>
-              <button className="btn sm" disabled={busy} onClick={() => run(() => api.resolve(i.card_id, { choice: "B" }))}>不采纳</button>
+              <button className="u-btn pri" disabled={busy} onClick={() => run(() => api.resolve(i.card_id, { choice: "A" }))}>确认</button>
+              <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.resolve(i.card_id, { choice: "B" }))}>不采纳</button>
             </div>}
           </div>
         )) : <EmptyState title="没有待你确认的">客户在会上、对话或改稿时提出的要求，确认后才生效。</EmptyState>}

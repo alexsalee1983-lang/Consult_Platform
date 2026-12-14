@@ -15,10 +15,10 @@ export function SourceCards({ refs, code, messageId }) {
   const fb = useKbFeedback(code, code && messageId && refs?.length ? { message_id: messageId } : null);
   if (!refs || refs.length === 0) return null;
   return (
-    <details className="refs" aria-label="依据原文卡" style={{ display: "block" }}>
+    <details className="refs refs-c" aria-label="依据原文卡">
       <summary className="sub">依据 {refs.length} 条（点开看原文出处）</summary>
       {refs.map((r) => (
-        <div key={r.doc_id} className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+        <div key={r.doc_id} className="row g6 wrap mt4">
           <span className="ref" title={r.heading || r.title}>
             <span className="mono">{r.doc_id}</span>{r.version ? ` v${r.version}` : ""} {r.title}{r.heading ? ` · ${r.heading}` : ""}
           </span>
@@ -34,26 +34,26 @@ export function SourceCards({ refs, code, messageId }) {
 export function LandingCard({ x, onDecide, busy }) {
   const [summary, setSummary] = useState("");
   if (x.kind === "progress") {
-    return <div className="land"><Link to={x.link} className="btn sm">{x.label}</Link></div>;
+    return <div className="land"><Link to={x.link} className="u-btn sm">{x.label}</Link></div>;
   }
   const where = x.deliverable ? `${delivName(x.deliverable)}${x.section ? ` 第 ${x.section} 章` : ""} · ` : "";
   return (
     <div className="land pnl pad mt6" aria-label="落地卡">
-      <div className="sub" style={{ color: x.status === "pending" ? "var(--amber)" : "var(--tx3)" }}>
+      <div className={x.status === "pending" ? "sub tx-a" : "sub"}>
         {x.status === "landed" ? "✓ 已落地" : x.status === "dismissed" ? "不用" : "要你确认才落地"}
       </div>
       <div>{x.kind_name}：{where}{x.needs_summary ? "（严格档：对话原文不保存）" : (x.text || "").slice(0, 60)}</div>
       {x.dest && <div className="sub">{x.dest}</div>}
       {x.status === "pending" && x.needs_summary && (
-        <label className="sub" style={{ display: "block", marginTop: 4 }}>去标识摘要（用【客户】【系统A】等占位符，不写真名、IP、原话）
-          <textarea rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} style={{ width: "100%" }} />
+        <label className="sub d-b mt4">去标识摘要（用【客户】【系统A】等占位符，不写真名、IP、原话）
+          <textarea rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} className="w100" />
         </label>
       )}
       {x.status === "pending" && (
-        <div className="row" style={{ gap: 6, marginTop: 4 }}>
-          <button type="button" className="btnp sm" disabled={busy || (x.needs_summary && !summary.trim())}
+        <div className="row g6 mt4">
+          <button type="button" className="u-btn pri sm" disabled={busy || (x.needs_summary && !summary.trim())}
             onClick={() => onDecide(x, "confirm", x.needs_summary ? summary.trim() : undefined)}>确认</button>
-          <button type="button" className="btn sm" disabled={busy} onClick={() => onDecide(x, "dismiss")}>不用</button>
+          <button type="button" className="u-btn sm" disabled={busy} onClick={() => onDecide(x, "dismiss")}>不用</button>
         </div>
       )}
     </div>
@@ -78,18 +78,18 @@ function Composer({ onSend, sending, placeholder }) {
   const go = () => { const t = text.trim(); if (t && !sending) { setText(""); onSend(t); } };
   return (
     <form className="composer" onSubmit={(e) => { e.preventDefault(); go(); }}>
-      <label style={{ flex: 1, display: "flex", minWidth: 0 }}>
-        <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>提问</span>
+      <label className="d-f f1 mw0">
+        <span className="sr-only">提问</span>
         <textarea rows={2} value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }} />
       </label>
-      <button className="btnp" type="submit" disabled={sending || !text.trim()}>发送</button>
+      <button className="u-btn pri" type="submit" disabled={sending || !text.trim()}>发送</button>
     </form>
   );
 }
 
 function Bubble({ m, code, children }) {
-  if (m.role === "user") return <div style={{ alignSelf: "flex-end" }} className="msg-user">{m.content}</div>;
+  if (m.role === "user") return <div className="msg-user">{m.content}</div>;
   if (m.role === "blocked") return <div className="blocked">已拦截：{m.content}（没有发给大模型，也没有保存）</div>;
   if (m.role === "error") return <div className="err">请求失败：{m.content}</div>;
   return (
@@ -170,7 +170,7 @@ export default function AdvisorChat({ code, page, convId, onConv, full = false, 
   const byMsg = (id) => landings.filter((x) => x.message_id === id);
   const chat = (
     <>
-      <div ref={scrollerRef} style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: height, overflowY: "auto" }}>
+      <div ref={scrollerRef} className="col g10 chat-scroll" style={{ "--mh": height }}>
         {messages.length === 0 && <div className="sub">问依据、问做法、办小事、查项目卡在哪。发送前先过机密级检测，命中即拦截、不发给模型、不保存；回复均为草稿，对话不直接改交付件。</div>}
         {messages.map((m, i) => (
           <Bubble key={i} m={m} code={code}>
@@ -189,7 +189,7 @@ export default function AdvisorChat({ code, page, convId, onConv, full = false, 
   const list = <LandingList items={landings} onDecide={decide} busy={busy} />;
   if (!full) return <>{chat}<div className="mt10">{list}</div></>;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 16 }}>
+    <div className="grid-side g16">
       <div>{chat}</div>
       <aside className="pnl pad">{list}</aside>
     </div>
@@ -218,7 +218,7 @@ export function KbAsk({ height = "55vh" }) {
   return (
     <>
       <div className="sub" role="status">公司知识问答：只用公司知识库，不带任何项目资料</div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: height, overflowY: "auto" }}>
+      <div className="col g10 chat-scroll" style={{ "--mh": height }}>
         {items.length === 0 && <div className="sub">问公司做法、法规标准条款、方法模板。答案附依据原文卡（条目编号、版本、出处）。</div>}
         {items.map((m, i) => <Bubble key={i} m={m} code={null} />)}
         {sending && <div className="sub">正在检索公司知识库……</div>}

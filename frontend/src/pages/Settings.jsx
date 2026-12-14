@@ -43,7 +43,7 @@ function Prefs() {
   const { user, savePrefs, refresh } = useAuth();
   const [msg, setMsg] = useState("");
   const p = user?.prefs;
-  if (!p) return <LoadFail what="个人偏好" onRetry={() => refresh?.().catch(() => {})} />;
+  if (!p) return <LoadFail what="个人偏好" onRetry={() => refresh?.().catch(() => {})} />;   // 可忽略：重试失败时仍停在本提示，可再点重试
   const save = async (change) => {
     setMsg("保存中…");
     try { await savePrefs(change); setMsg("已保存"); } catch (e) { setMsg(e.message || "保存失败"); }

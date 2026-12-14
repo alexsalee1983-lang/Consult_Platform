@@ -117,7 +117,7 @@ test("A169 收尾四节点按后端顺序显示，处置节点带保留期倒计
     { id: "dispose", name: "处置", done: false, state: "todo", due_on: "2027-07-15", days_left: 180 }];
   stub.closingDeletion = vi.fn(async () => ({ ...state(false), nodes }));
   const c = await render(<ClosingDeletion code="BANK-A" isManager />);
-  const chips = [...c.querySelectorAll('[aria-label="收尾顺序"] .chip')].map((x) => x.textContent);
+  const chips = [...c.querySelectorAll('[aria-label="收尾顺序"] .u-chip')].map((x) => x.textContent);
   expect(chips).toEqual(["验收 ✓", "复盘", "归档", "处置"]);
   expect(c.querySelector('[aria-label="保留期倒计时"]').textContent).toBe("保留期还剩 180 天（2027-07-15 到期）");
   expect(c.textContent).not.toMatch(BANNED);

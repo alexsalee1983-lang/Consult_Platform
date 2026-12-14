@@ -74,12 +74,12 @@ export default function ClientRequests({ code, onChange }) {
         <span className="sub">客户书面要求 5 个工作日内落实；安全事件发现后 24 小时内通知客户；超期自动升级咨询业务负责人。提前删除走收尾 › 处置</span>
       </div>
       <div className="row wrap">
-        <span className={`chip ${d.tier === "strict" ? "c-v" : "c-n"}`}>{d.tier === "strict" ? "严格档" : "标准档"}</span>
-        <span className="chip c-n">待落实 {open}</span>
+        <span className={`u-chip ${d.tier === "strict" ? "c-v" : "c-n"}`}>{d.tier === "strict" ? "严格档" : "标准档"}</span>
+        <span className="u-chip c-n">待落实 {open}</span>
         {d.tier === "strict" && d.documents_on_server > 0 && (
-          <span className="chip c-r">服务器上还有 {d.documents_on_server} 份资料原件，须逐份标“仅现场使用”</span>
+          <span className="u-chip c-r">服务器上还有 {d.documents_on_server} 份资料原件，须逐份标“仅现场使用”</span>
         )}
-        {pm && <button type="button" className="btn sm" disabled={busy}
+        {pm && <button type="button" className="u-btn sm" disabled={busy}
           onClick={() => run(() => api.accessSummaryCsv(code), () => "已导出访问记录摘要（只含日期、账号、操作和次数）")}>导出访问记录摘要</button>}
       </div>
       {pm && d.tier === "standard" && (
@@ -88,7 +88,7 @@ export default function ClientRequests({ code, onChange }) {
             <span className="sr">改严格档的客户通知文号</span>
             <input value={tierRef} maxLength={64} disabled={busy} placeholder="客户通知文号（改严格档）" onChange={(e) => setTierRef(e.target.value)} />
           </label>
-          <button type="button" className="btn sm" disabled={busy || !tierRef.trim()} onClick={toStrict}>改为严格档</button>
+          <button type="button" className="u-btn sm" disabled={busy || !tierRef.trim()} onClick={toStrict}>改为严格档</button>
           <span className="sub">即时生效，不能改回；同时关闭经验回流，届时双方签署《数据处理计划》</span>
         </div>
       )}
@@ -110,7 +110,7 @@ export default function ClientRequests({ code, onChange }) {
             <input type="datetime-local" value={form.received_at} disabled={busy}
               onChange={(e) => setForm({ ...form, received_at: e.target.value })} />
           </label>
-          <button type="button" className="btn sm" disabled={busy || !form.ref.trim() || !form.received_at} onClick={add}>登记</button>
+          <button type="button" className="u-btn sm" disabled={busy || !form.ref.trim() || !form.received_at} onClick={add}>登记</button>
         </div>
       )}
       {d.requests.length === 0 && <div className="sub mt8">还没有客户要求或安全事件。</div>}
@@ -127,7 +127,7 @@ export default function ClientRequests({ code, onChange }) {
                     <td>{r.ref}</td>
                     <td>{bj(r.received_at)}</td>
                     <td>{bj(r.due_at)}</td>
-                    <td><span className={`chip ${tone}`}>{label}</span></td>
+                    <td><span className={`u-chip ${tone}`}>{label}</span></td>
                     <td>
                       {r.status === "done" ? `${r.done_by} · ${r.done_ref}` : pm ? (
                         <span className="row">
@@ -137,7 +137,7 @@ export default function ClientRequests({ code, onChange }) {
                               placeholder={H24.has(r.kind) ? "通知方式与凭证编号" : "落实凭证编号"}
                               onChange={(e) => setDoneRef({ ...doneRef, [r.id]: e.target.value })} />
                           </label>
-                          <button type="button" className="btn sm" disabled={busy || !(doneRef[r.id] || "").trim()}
+                          <button type="button" className="u-btn sm" disabled={busy || !(doneRef[r.id] || "").trim()}
                             onClick={() => run(() => api.doneClientRequest(code, r.id, doneRef[r.id]), () => "已登记落实")}>
                             {r.kind === "incident" ? "已通知客户" : r.kind === "misfiled" ? "已告知客户" : "已落实"}
                           </button>

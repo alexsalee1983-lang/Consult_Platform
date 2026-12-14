@@ -4,6 +4,7 @@
 // 六期 issue 1231（54-v4 MD.diff）：离线稿逐条比对，每处改动选采纳 / 不采纳，“合并为新版本”后回到编辑处再导出。
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { fmtTime } from "../localDate.js";
 
 export function latestExport(exports, kind, fileRef = "") {
   return (exports || []).find((e) => e.kind === kind && String(e.ref || "") === String(fileRef || "")) || null;
@@ -24,10 +25,10 @@ function Offline({ r, mode, onAdopt, onClose }) {
         <b>{mode === "comments" ? `客户批注 ${r.comments.length} 条` : `离线修改：新增 ${r.added.length} 段，删去 ${r.removed.length} 段`}</b>
         <span className="sub">{merge ? "逐条选采纳或不采纳，合并为新版本后回到编辑处，审一下再导出" : "只是对照，不会自动改动；在上面的编辑处采用后再导出"}</span>
         <span className="f1" />
-        {merge && changes.length > 0 && <button type="button" className="btn sm" onClick={() => onAdopt(mergeHunks(r.hunks, keep))}>
+        {merge && changes.length > 0 && <button type="button" className="u-btn sm" onClick={() => onAdopt(mergeHunks(r.hunks, keep))}>
           合并为新版本（采纳 {keep.filter(Boolean).length} / {changes.length} 处）</button>}
-        {mode === "offline" && onAdopt && !r.hunks && <button type="button" className="btn sm" onClick={() => onAdopt(r.text)}>采用离线稿</button>}
-        <button type="button" className="btn sm" onClick={onClose}>收起</button>
+        {mode === "offline" && onAdopt && !r.hunks && <button type="button" className="u-btn sm" onClick={() => onAdopt(r.text)}>采用离线稿</button>}
+        <button type="button" className="u-btn sm" onClick={onClose}>收起</button>
       </div>
       {mode === "offline" && !r.added.length && !r.removed.length && <div className="sub">与当前版本一致，没有改动。</div>}
       {merge && changes.length > 0 && (
@@ -38,12 +39,12 @@ function Offline({ r, mode, onAdopt, onClose }) {
               {changes.map((h, i) => (
                 <tr key={i}>
                   <td>{i + 1}</td>
-                  <td>{h.removed.length ? h.removed.map((t, j) => <div key={j}><span className="chip c-r">删去</span> {t}</div>) : <span className="sub">（无）</span>}</td>
-                  <td>{h.added.length ? h.added.map((t, j) => <div key={j}><span className="chip c-g">新增</span> {t}</div>) : <span className="sub">（无）</span>}</td>
+                  <td>{h.removed.length ? h.removed.map((t, j) => <div key={j}><span className="u-chip c-r">删去</span> {t}</div>) : <span className="sub">（无）</span>}</td>
+                  <td>{h.added.length ? h.added.map((t, j) => <div key={j}><span className="u-chip c-g">新增</span> {t}</div>) : <span className="sub">（无）</span>}</td>
                   <td>
                     <div className="row" role="group" aria-label={`第 ${i + 1} 处处理`}>
                       {[[true, "采纳"], [false, "不采纳"]].map(([v, t]) => (
-                        <button key={t} type="button" className={`btn sm${keep[i] === v ? " on" : ""}`} aria-pressed={keep[i] === v}
+                        <button key={t} type="button" className={`u-btn sm${keep[i] === v ? " on" : ""}`} aria-pressed={keep[i] === v}
                           onClick={() => setKeep((ks) => ks.map((x, j) => (j === i ? v : x)))}>{t}</button>
                       ))}
                     </div>
@@ -56,8 +57,8 @@ function Offline({ r, mode, onAdopt, onClose }) {
       )}
       {mode === "offline" && !merge && (
         <ul className="lst">
-          {r.removed.map((t, i) => <li key={`d${i}`}><span className="chip c-r">删去</span> {t}</li>)}
-          {r.added.map((t, i) => <li key={`a${i}`}><span className="chip c-g">新增</span> {t}</li>)}
+          {r.removed.map((t, i) => <li key={`d${i}`}><span className="u-chip c-r">删去</span> {t}</li>)}
+          {r.added.map((t, i) => <li key={`a${i}`}><span className="u-chip c-g">新增</span> {t}</li>)}
         </ul>
       )}
       {mode === "comments" && (r.comments.length
@@ -102,21 +103,21 @@ export default function ClientFileBench({ code, kind, title, fileRef = "", onExp
       <div className="row g14 wrap">
         <b>{title}</b>
         {bad
-          ? <span className="err" role="alert">外发登记没取到 <button type="button" className="btn sm" onClick={load}>重试</button></span>
-          : <span className="chip c-n mono">{last ? `v${last.version}` : "未导出"}</span>}
-        {last && <span className="sub">最近导出 {last.at.slice(0, 16).replace("T", " ")} · {last.actor} · 哈希 {last.sha256.slice(0, 8)}</span>}
+          ? <span className="err" role="alert">外发登记没取到 <button type="button" className="u-btn sm" onClick={load}>重试</button></span>
+          : <span className="u-chip c-n mono">{last ? `v${last.version}` : "未导出"}</span>}
+        {last && <span className="sub">最近导出 {fmtTime(last.at)} · {last.actor} · 哈希 {last.sha256.slice(0, 8)}</span>}
         <span className="f1" />
-        {onEdit && <button type="button" className="btn sm" disabled={off} onClick={onEdit}>{editLabel}</button>}
+        {onEdit && <button type="button" className="u-btn sm" disabled={off} onClick={onEdit}>{editLabel}</button>}
         {importable && <>
-          <label className="btn sm">导入离线修改
+          <label className="u-btn sm">导入离线修改
             <input type="file" accept=".docx" hidden disabled={off} aria-label={`导入离线修改：${title}`} onChange={onFile("offline")} />
           </label>
-          <label className="btn sm">导入客户批注
+          <label className="u-btn sm">导入客户批注
             <input type="file" accept=".docx" hidden disabled={off} aria-label={`导入客户批注：${title}`} onChange={onFile("comments")} />
           </label>
         </>}
         {children}
-        <button type="button" className="btn sm" disabled={off || !onExport} onClick={doExport}>{exportLabel}</button>
+        <button type="button" className="u-btn sm" disabled={off || !onExport} onClick={doExport}>{exportLabel}</button>
       </div>
       {msg && <div className="sub mt6" role="status">{msg}</div>}
       {err && <div className="err mt6" role="alert">{err}</div>}

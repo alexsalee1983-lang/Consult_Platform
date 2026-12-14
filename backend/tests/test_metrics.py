@@ -137,3 +137,36 @@ def test_single_process_metrics_filtered_by_job():
         assert uses, name
         for sel in uses:
             assert f'job="{job}"' in sel, (name, sel)
+
+
+def test_multiprocess_registry_aggregates_dir(monkeypatch, tmp_path):
+    """G11 #1423：设了 PROMETHEUS_MULTIPROC_DIR 时，输出按目录汇总，并带状态量。"""
+    monkeypatch.setattr(metrics, "_MULTIPROC_DIR", str(tmp_path))
+    monkeypatch.setattr(metrics, "_state_registered", True)
+    reg = metrics.exposition_registry()
+    assert reg is not metrics.REGISTRY
+    monkeypatch.setattr(metrics, "_MULTIPROC_DIR", "")
+    assert metrics.exposition_registry() is metrics.REGISTRY
+
+
+def test_start_server_port_taken(monkeypatch, tmp_path, caplog):
+    """端口被占用：多进程记“由其他进程提供”，单进程记失败，都不抛错；端口 0 不开。"""
+    calls: list[int] = []
+
+    def busy(port, addr, registry):
+        calls.append(port)
+        raise OSError("in use")
+
+    monkeypatch.setattr(metrics, "_start", busy)
+    metrics.start_server(0)
+    assert calls == []
+    caplog.set_level("INFO", logger=metrics.log.name)
+    monkeypatch.setattr(metrics, "_MULTIPROC_DIR", str(tmp_path))
+    metrics.start_server(9999)
+    assert "由其他进程提供" in caplog.text
+    monkeypatch.setattr(metrics, "_MULTIPROC_DIR", "")
+    metrics.start_server(9999)
+    assert "开启失败" in caplog.text
+    monkeypatch.setattr(metrics, "_start", lambda port, addr, registry: calls.append(port))
+    metrics.start_server(9998)
+    assert calls == [9999, 9999, 9998]

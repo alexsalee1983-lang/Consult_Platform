@@ -13,20 +13,19 @@ export default function KbLine({ line, inCard = false }) {
   const body = (
     <>
       {rate ? rate.text : "知识：需求未定义"}
-      {line.defined && line.knowledge_blocked > 0 && <> <span className="chip c-r">{line.knowledge_blocked} 章不能写</span></>}
+      {line.defined && line.knowledge_blocked > 0 && <> <span className="u-chip c-r">{line.knowledge_blocked} 章不能写</span></>}
     </>
   );
   const go = (e) => { e.preventDefault(); e.stopPropagation(); nav(to); };
   return (
-    <span aria-label="知识可写" className="row" style={{ gap: 8, flexWrap: "wrap", display: "inline-flex", alignItems: "center" }}>
+    <span aria-label="知识可写" className="row g8 wrap d-if">
       {rate && (
-        <span className="bar" role="meter" aria-label="知识可写率" aria-valuemin={0} aria-valuemax={100} aria-valuenow={rate.pct}
-          style={{ width: 64, display: "inline-block" }}>
-          <i style={{ width: `${rate.pct}%`, background: rate.color }} />
+        <span className="bar w-64 d-ib" role="meter" aria-label="知识可写率" aria-valuemin={0} aria-valuemax={100} aria-valuenow={rate.pct}>
+          <i className="wv wc" style={{ "--w": rate.pct, "--c": rate.color }} />
         </span>
       )}
       {inCard
-        ? <span role="link" tabIndex={0} data-to={to} title={tip} style={{ color: "var(--tx2)", cursor: "pointer" }}
+        ? <span role="link" tabIndex={0} data-to={to} title={tip} className="tx2 ptr"
           onClick={go} onKeyDown={(e) => { if (e.key === "Enter") go(e); }}>{body}</span>
         : <Link to={to} title={tip}>{body}</Link>}
       <span className="sub">· 客户资料：{line.client_missing} 项未到</span>

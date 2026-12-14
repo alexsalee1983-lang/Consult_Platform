@@ -69,7 +69,7 @@ export default function SlidesPage({ code, seg }) {
 
   return (
     <section className="desk" aria-label={c.title}>
-      <div className="tabs" role="tablist" aria-label={`${c.title}页签`}>
+      <div className="u-tabs" role="tablist" aria-label={`${c.title}页签`}>
         {TABS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
         ))}
@@ -83,7 +83,7 @@ export default function SlidesPage({ code, seg }) {
               {c.versions && (
                 <div className="row" aria-label="汇报版本">
                   {Object.entries(c.versions).map(([k, [name]]) => (
-                    <button key={k} type="button" className={`btn sm${ver === k ? " on" : ""}`} aria-pressed={ver === k} onClick={() => setVer(k)}>{name}</button>
+                    <button key={k} type="button" className={`u-btn sm${ver === k ? " on" : ""}`} aria-pressed={ver === k} onClick={() => setVer(k)}>{name}</button>
                   ))}
                 </div>
               )}
@@ -102,7 +102,7 @@ export default function SlidesPage({ code, seg }) {
             <div className="cap">生成 → 内部评审 → 导出</div>
             <div className="sub">{c.desc}</div>
             <div className="sub">内容来源：{delivName(c.from)}{c.from === "D5" ? "、实施路线图" : ""}。改内容在来源交付件里改，材料重新生成即同步。</div>
-            <button type="button" className="btnp" disabled={busy} onClick={exportPpt}>{c.label}</button>
+            <button type="button" className="u-btn pri" disabled={busy} onClick={exportPpt}>{c.label}</button>
             <RelLink to={deliv(code, c.from)}>{delivName(c.from)} · 内部评审与签字</RelLink>
             <PreCheck code={code} dcode={c.from} />
             {c.attach && <Attachments code={code} />}
@@ -150,16 +150,17 @@ function PreCheck({ code, dcode }) {
 function Attachments({ code }) {
   const [n, setN] = useState({});
   useEffect(() => {
-    api.surveyFacts(code).then((r) => setN((x) => ({ ...x, facts: (r || []).length }))).catch(() => {});
-    api.findingRows(code).then((r) => setN((x) => ({ ...x, findings: (r?.rows || []).length }))).catch(() => {});
+    api.surveyFacts(code).then((r) => setN((x) => ({ ...x, facts: (r || []).length }))).catch(() => setN((x) => ({ ...x, facts: false })));
+    api.findingRows(code).then((r) => setN((x) => ({ ...x, findings: (r?.rows || []).length }))).catch(() => setN((x) => ({ ...x, findings: false })));
   }, [code]);
-  const cnt = (k) => (n[k] === undefined ? "…" : n[k]);
+  // issue 1426：取数失败写“没取到”，不和 0 条混在一起
+  const cnt = (k) => (n[k] === undefined ? "…" : n[k] === false ? "没取到" : `${n[k]} 条`);
   return (
     <section aria-label="附件">
       <div className="cap">附件</div>
       <ul className="lst">
-        <li>事实清单客户版 · {cnt("facts")} 条</li>
-        <li>发现表 · {cnt("findings")} 条</li>
+        <li>事实清单客户版 · {cnt("facts")}</li>
+        <li>发现表 · {cnt("findings")}</li>
       </ul>
     </section>
   );
@@ -176,12 +177,12 @@ function QaList({ qa, setQa, max = 8 }) {
           <div className="row">
             <textarea aria-label={`问 ${i + 1}`} value={x.q} onChange={(e) => set(i, "q", e.target.value)} />
             <textarea aria-label={`答 ${i + 1}`} placeholder="答（建议口径）" value={x.a} onChange={(e) => set(i, "a", e.target.value)} />
-            <button type="button" className="btn sm" onClick={() => setQa(qa.filter((_, j) => j !== i))}>删</button>
+            <button type="button" className="u-btn sm" onClick={() => setQa(qa.filter((_, j) => j !== i))}>删</button>
           </div>
         </details>
       ))}
       <div className="row">
-        <button type="button" className="btn sm" disabled={qa.length >= max} onClick={() => setQa([...qa, { q: "", a: "" }])}>加一问</button>
+        <button type="button" className="u-btn sm" disabled={qa.length >= max} onClick={() => setQa([...qa, { q: "", a: "" }])}>加一问</button>
       </div>
     </div>
   );
@@ -203,7 +204,7 @@ export function SlidesQa({ code, stage, title }) {
   return (
     <section className="pnl pad" aria-label={`${title} · 预判问答`}>
       <div className="sub">按事实和口径敏感点起草，你改后会前自用；问答不进客户材料。</div>
-      <button type="button" className="btn" disabled={busy} onClick={draft}>{qa ? "重新起草" : "Agent 起草预判问答"}</button>
+      <button type="button" className="u-btn" disabled={busy} onClick={draft}>{qa ? "重新起草" : "Agent 起草预判问答"}</button>
       {note && <div className="sub" role="status">{note}</div>}
       {qa && <QaList qa={qa} setQa={setQa} />}
     </section>
@@ -279,14 +280,14 @@ function ClosingDraft({ code, busy, run, tab }) {
         <label>回避话题 <input placeholder="用顿号分隔，不进材料" value={avoid} onChange={(e) => setAvoid(e.target.value)} /></label>
       </div>
       {none ? <EmptyState title="还没有可取的要点">差距分析报告客户确认版签字或方案定稿签字后再起草。</EmptyState> : (
-        <button type="button" className="btn" disabled={busy} onClick={draft}>{d ? "重新起草" : "Agent 起草结论与预判问答"}</button>
+        <button type="button" className="u-btn" disabled={busy} onClick={draft}>{d ? "重新起草" : "Agent 起草结论与预判问答"}</button>
       )}
       {d && (
         <div className="desk mt8" aria-label="草稿">
           <div className="sub">约 {d.pages} 页；差距要点 {d.gap.length} 条、方案要点 {d.plan.length} 条、预判问答 {d.qa.length} 条（在“预判问答”页签改）{d.removed ? `；按回避话题剔除 ${d.removed} 条` : ""}</div>
           <label>结论（先行，一到三句）<textarea aria-label="结论" value={d.conclusion} onChange={(e) => setD({ ...d, conclusion: e.target.value })} /></label>
           <div className="row">
-            <button type="button" className="btnp" disabled={busy || !d.conclusion.trim()} onClick={write}>写入结项汇报</button>
+            <button type="button" className="u-btn pri" disabled={busy || !d.conclusion.trim()} onClick={write}>写入结项汇报</button>
           </div>
         </div>
       )}

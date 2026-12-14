@@ -3,12 +3,10 @@ import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 
 // 四期 B44：知识专家便利性——对照审核、改完即认可、分组成批认可、我的专长。规则以后端 app/kb/expert_ux.py 为准
-const DIFF = { background: "var(--amber-d)", color: "var(--amber)", borderRadius: "var(--r-1)" };
-const FLAG = { borderLeft: "3px solid var(--amber)", paddingLeft: 8 };
 
 function Segs({ segs }) {
   return segs.map((s, i) => (s.same ? <span key={i}>{s.text}</span>
-    : <mark key={i} style={DIFF} title="与另一侧不一致">{s.text}</mark>));
+    : <mark key={i} className="ex-diff" title="与另一侧不一致">{s.text}</mark>));
 }
 
 // 对照审核：条目段落与所引依据原文并排，出入处高亮；Agent 意见并列，存疑处标出
@@ -24,15 +22,15 @@ export function ComparePanel({ versionId }) {
       {d.flags.length ? (
         <div>
           <div className="sub">只看这 {d.flags.length} 处标出的地方：</div>
-          <ul className="lst">{d.flags.map((f) => <li key={f.where} style={FLAG}>{f.reason}</li>)}</ul>
+          <ul className="lst">{d.flags.map((f) => <li key={f.where} className="ex-flag">{f.reason}</li>)}</ul>
         </div>
       ) : <div className="sub">没有标出的地方：引用与原文对得上，Agent 也没提问题，扫一眼即可。</div>}
       {d.citations.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <div className="grid2 g8">
           <div className="sub">条目里写的</div><div className="sub">依据原文</div>
           {d.citations.map((c, i) => [
-            <div key={`e${i}`} style={c.flag ? FLAG : undefined}>
-              <div className="mono sub">{c.document} {c.clause}{c.flag && <> <span className="chip c-a">{c.flag}</span></>}</div>
+            <div key={`e${i}`} className={c.flag ? "ex-flag" : undefined}>
+              <div className="mono sub">{c.document} {c.clause}{c.flag && <> <span className="u-chip c-a">{c.flag}</span></>}</div>
               <div className="pre"><Segs segs={c.entry_segments} /></div>
             </div>,
             <div key={`s${i}`}>
@@ -49,7 +47,7 @@ export function ComparePanel({ versionId }) {
         {a.reviewed ? (
           <>
             {a.basis && <div>{a.basis}</div>}
-            {a.issues.length > 0 && <ul className="lst">{a.issues.map((x) => <li key={x} style={FLAG}>{x}</li>)}</ul>}
+            {a.issues.length > 0 && <ul className="lst">{a.issues.map((x) => <li key={x} className="ex-flag">{x}</li>)}</ul>}
           </>
         ) : <div className="sub">Agent 还没出意见。</div>}
       </div>
@@ -88,7 +86,7 @@ export function ReviseBox({ card, onDone }) {
           <span className="sub">我改的文字不是客户信息，照原样交</span>
         </label>
       )}
-      <div className="row"><button className="btnp sm" disabled={busy || body.trim() === card.body.trim()} onClick={submit}>改完即认可</button></div>
+      <div className="row"><button className="u-btn pri sm" disabled={busy || body.trim() === card.body.trim()} onClick={submit}>改完即认可</button></div>
       {err && <div className="err" role="alert">{err}</div>}
     </div>
   );
@@ -131,8 +129,8 @@ export function GroupView({ onChanged }) {
             <div className="sb">
               <h2 className="h2">{g.label} <span className="sub mono">{g.count} 条 · 可成批 {g.clean}</span></h2>
               <span className="row g6">
-                {g.gain > 0 && <span className="chip c-n">补缺口紧迫度 {g.gain}</span>}
-                <button className="btnp sm" disabled={!n || n > d.batch_max} onClick={() => approve(g)}>认可选中的 {n} 条</button>
+                {g.gain > 0 && <span className="u-chip c-n">补缺口紧迫度 {g.gain}</span>}
+                <button className="u-btn pri sm" disabled={!n || n > d.batch_max} onClick={() => approve(g)}>认可选中的 {n} 条</button>
               </span>
             </div>
             <ul className="lst">
@@ -141,9 +139,9 @@ export function GroupView({ onChanged }) {
                   <input type="checkbox" disabled={i.flagged} checked={!!picked[i.version_id]}
                     onChange={(e) => setPicked({ ...picked, [i.version_id]: e.target.checked })} aria-label={i.title} />
                   <span className="mono sub">{i.doc_id} v{i.version}</span> {i.title}
-                  <span className="chip c-n">{i.kind_plain}</span>
+                  <span className="u-chip c-n">{i.kind_plain}</span>
                   {i.gain > 0 && <span className="sub">紧迫度 {i.gain}</span>}
-                  {i.flagged && <span className="chip c-a">{i.flag_count} 处存疑</span>}
+                  {i.flagged && <span className="u-chip c-a">{i.flag_count} 处存疑</span>}
                   {i.assigned && <span className="sub">按专长派给你</span>}
                 </li>
               ))}
@@ -189,7 +187,7 @@ export function ProfilePanel() {
           </label>
         ))}
       </div>
-      <div className="row g6"><button className="btnp sm" onClick={save}>保存</button>
+      <div className="row g6"><button className="u-btn pri sm" onClick={save}>保存</button>
         {msg && <span className="sub" role="status">{msg}</span>}</div>
       <div className="sub">
         各位专家手上的待审：{d.experts.map((x) => `${x.username} ${x.load}`).join("，") || "暂无"}；

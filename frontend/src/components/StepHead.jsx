@@ -28,9 +28,9 @@ export default function StepHead({ code, seg }) {
     if (!step) return undefined;
     let live = true;
     const put = (k) => (v) => live && setD((o) => ({ ...o, [k]: v }));
-    load("p", api.project(code), put("p"));
-    load("pano", api.panorama(code), put("pano"));
-    load("ms", api.members(code), put("ms"));
+    load("p", () => api.project(code), put("p"));
+    load("pano", () => api.panorama(code), put("pano"));
+    load("ms", () => api.members(code), put("ms"));
     return () => { live = false; };
   }, [code, step, tick, load]);
   const retry = useCallback(() => setTick((t) => t + 1), []);
@@ -59,8 +59,8 @@ export default function StepHead({ code, seg }) {
     <>
       {failed && <LoadFail what="工序状态与分工" onRetry={retry} />}
       {(st || msg) && <div className="row g8 mb8" aria-label="工序状态">
-        {st && <span className={`chip ${STATE_CLS[st]}`}>{STATE_NAME[st]}</span>}
-        {signed.length > 0 && isPm && <button type="button" className="btn sm" disabled={busy} onClick={reopen}>重新打开</button>}
+        {st && <span className={`u-chip ${STATE_CLS[st]}`}>{STATE_NAME[st]}</span>}
+        {signed.length > 0 && isPm && <button type="button" className="u-btn sm" disabled={busy} onClick={reopen}>重新打开</button>}
         {signed.length > 0 && !isPm && <span className="sub">要改先请项目经理重新打开</span>}
         {msg && <span className="sub" role="status">{msg}</span>}
       </div>}

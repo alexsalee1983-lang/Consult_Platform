@@ -36,15 +36,15 @@ export default function ConfirmCard({ c, onDone, showProject = false, evidence =
   const where = [showProject && c.project_code, dcode, seq && `第 ${seq} 章`].filter(Boolean).join(" · ");
   return (
     <li className="card" aria-label={`确认卡：${c.title}`}>
-      <div className="sb"><span className="row g6">{c.type && c.type !== c.kind && <span className="chip c-n">{c.type}</span>}<span className={`chip ${KIND_CLS[c.kind] || "c-n"}`}>{c.kind}</span>{c.gate && <span className="chip c-r">卡门禁</span>}</span><span className="sub">{c.agent}</span></div>
-      <div style={{ fontWeight: 600 }}>{c.title}</div>
+      <div className="sb"><span className="row g6">{c.type && c.type !== c.kind && <span className="u-chip c-n">{c.type}</span>}<span className={`u-chip ${KIND_CLS[c.kind] || "c-n"}`}>{c.kind}</span>{c.gate && <span className="u-chip c-r">卡门禁</span>}</span><span className="sub">{c.agent}</span></div>
+      <div className="fw6">{c.title}</div>
       {where && <div className="sub mono">{where}</div>}
       {options.length > 0 && (
         <div className="opts">
           {options.map((o) => (
             <div key={o.key} className={`opt${o.key === c.recommendation ? " rec" : ""}`}>
               <span className="mono">{o.key}</span><span>{o.text}</span>
-              {o.key === c.recommendation && <span className="chip c-a">推荐</span>}
+              {o.key === c.recommendation && <span className="u-chip c-a">推荐</span>}
             </div>
           ))}
         </div>
@@ -60,19 +60,19 @@ export default function ConfirmCard({ c, onDone, showProject = false, evidence =
           <textarea className="inp" rows={3} maxLength={2000} value={text} aria-label={overriding ? "推翻推荐的理由" : "意见"}
             placeholder={overriding ? `没有选推荐的 ${c.recommendation}，写下选 ${overriding} 的理由` : "写下你的意见或改写后的做法"} onChange={(e) => setText(e.target.value)} />
           <div className="row">
-            <button className="btnp" disabled={busy || !text.trim()} onClick={() => submit(overriding, text.trim())}>{overriding ? `选 ${overriding} 并提交理由` : "提交意见"}</button>
-            <button className="btn" disabled={busy} onClick={() => { setWriting(false); setOverriding(""); }}>取消</button>
+            <button className="u-btn pri" disabled={busy || !text.trim()} onClick={() => submit(overriding, text.trim())}>{overriding ? `选 ${overriding} 并提交理由` : "提交意见"}</button>
+            <button className="u-btn" disabled={busy} onClick={() => { setWriting(false); setOverriding(""); }}>取消</button>
           </div>
         </div>
       ) : (
         <div className="row wrap">
           {options.map((o) => (
-            <button key={o.key} className={o.key === c.recommendation ? "btnp" : "btn"} disabled={busy} onClick={() => (c.recommendation && o.key !== c.recommendation ? setOverriding(o.key) : submit(o.key, ""))}>
+            <button key={o.key} className={o.key === c.recommendation ? "u-btn pri" : "u-btn"} disabled={busy} onClick={() => (c.recommendation && o.key !== c.recommendation ? setOverriding(o.key) : submit(o.key, ""))}>
               {o.key === c.recommendation ? `采纳 ${o.key}` : `选 ${o.key}`}
             </button>
           ))}
-          <button className="btn" disabled={busy} onClick={() => setWriting(true)}>{options.length ? "我来改写" : "写意见"}</button>
-          {!options.length && <button className="btn" disabled={busy} onClick={() => submit("", "已确认")}>确认</button>}
+          <button className="u-btn" disabled={busy} onClick={() => setWriting(true)}>{options.length ? "我来改写" : "写意见"}</button>
+          {!options.length && <button className="u-btn" disabled={busy} onClick={() => submit("", "已确认")}>确认</button>}
         </div>
       )}
     </li>

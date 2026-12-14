@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { StatusChip } from "./kit.jsx";
+import { bjToday } from "../localDate.js";
 
 // 六期 #1232 第三批（收口 #1204 A109/C11 项目侧）：现场 › 访谈记录 在线记录本场。
 // 受访写角色不写姓名；开始先取记录锁（同一场同一时刻只一人记录，心跳续锁），别人持锁时只能“离线后重新上线接管”并提示合并；
@@ -10,7 +11,7 @@ const msg = (e, d) => (typeof e?.message === "string" && e.message) || d;
 
 export default function OnsiteRecord({ code, today, onDone }) {
   const [role, setRole] = useState("");
-  const [day, setDay] = useState(today || new Date().toISOString().slice(0, 10));
+  const [day, setDay] = useState(today || bjToday());
   const [s, setS] = useState(null);         // { view, lock }
   const [picks, setPicks] = useState({});   // qid → { pick, note }
   const [obs, setObs] = useState("");
@@ -25,8 +26,8 @@ export default function OnsiteRecord({ code, today, onDone }) {
     if (!s) return undefined;
     const { r, d } = { r: s.view.role, d: day };
     live.current = { r, d };
-    const t = setInterval(() => { api.onsiteLock(code, { role: r, day: d, resume: false }).catch(() => {}); }, HEARTBEAT_MS);
-    return () => { clearInterval(t); if (live.current) api.onsiteUnlock(code, r, d).catch(() => {}); };
+    const t = setInterval(() => { api.onsiteLock(code, { role: r, day: d, resume: false }).catch(() => {}); }, HEARTBEAT_MS);   // 可忽略：锁心跳，下一拍再续；锁真被别人拿走时保存会报冲突
+    return () => { clearInterval(t); if (live.current) api.onsiteUnlock(code, r, d).catch(() => {}); };   // 可忽略：离开页面时释放锁，失败由锁超时自动释放
   }, [s, code, day]);
   const run = async (fn, d) => {
     setBusy(true); setErr("");
@@ -67,8 +68,8 @@ export default function OnsiteRecord({ code, today, onDone }) {
         <div className="row wrap mt8">
           <input aria-label="受访角色" placeholder="受访角色（如 风险部负责人）" maxLength={32} value={role} onChange={(e) => setRole(e.target.value)} />
           <input type="date" aria-label="访谈日期" value={day} onChange={(e) => setDay(e.target.value)} />
-          <button type="button" className="btnp" disabled={busy || !role.trim() || !day} onClick={() => start(false)}>开始记录</button>
-          {held && <button type="button" className="btn sm" disabled={busy} onClick={() => start(true)}>离线后重新上线接管</button>}
+          <button type="button" className="u-btn pri" disabled={busy || !role.trim() || !day} onClick={() => start(false)}>开始记录</button>
+          {held && <button type="button" className="u-btn sm" disabled={busy} onClick={() => start(true)}>离线后重新上线接管</button>}
         </div>
       )}
       {err && <div className="err mt6" role="alert">{err}</div>}
@@ -110,10 +111,10 @@ export default function OnsiteRecord({ code, today, onDone }) {
           <textarea className="mt8" aria-label="其他要点" rows={3} placeholder="其他要点（可先打码检查）" value={extra} onChange={(e) => { setExtra(e.target.value); setMasked(null); }} />
           {masked && <div className="sub mt6">{masked.length ? `已打码：${masked.join("、")}` : "未命中机密级内容"}</div>}
           <div className="row mt8">
-            <button type="button" className="btn sm" disabled={busy || !extra.trim()} onClick={mask}>打码检查</button>
+            <button type="button" className="u-btn sm" disabled={busy || !extra.trim()} onClick={mask}>打码检查</button>
             <span className="f1" />
             <span className="sub">已点选 {chosen.length} / {s.view.questions.length}</span>
-            <button type="button" className="btnp" disabled={busy || !chosen.length} onClick={finish}>结束本场</button>
+            <button type="button" className="u-btn pri" disabled={busy || !chosen.length} onClick={finish}>结束本场</button>
           </div>
         </>
       )}

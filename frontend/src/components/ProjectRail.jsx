@@ -32,7 +32,7 @@ export default function ProjectRail({ code }) {
   const [plan, setPlan] = useState(null);
   useEffect(() => {
     let live = true;
-    api.pm(code).then((d) => live && setPlan(d.plan)).catch(() => {});
+    api.pm(code).then((d) => live && setPlan(d.plan)).catch(() => {});   // 可忽略：只是节点后的会议日期，取不到不显示日期，工序树和状态灯照常
     return () => { live = false; };
   }, [code]);
   const dates = nodeDates(plan, depth);

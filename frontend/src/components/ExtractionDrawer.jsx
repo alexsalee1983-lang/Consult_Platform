@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Loading } from "./common.jsx";
 import Drawer from "./Drawer.jsx";
+import { bjDay } from "../localDate.js";
 
 export default function ExtractionDrawer({ id, onClose, onDone }) {
   const [d, setD] = useState(null);
@@ -29,7 +30,7 @@ export default function ExtractionDrawer({ id, onClose, onDone }) {
     <Drawer title={q?.candidate ? "认可候选做法" : "补经验"} onClose={onClose}>
       {!d ? <div className="sub">{err || <Loading inline />}</div> : !q ? <div className="sub">这道题已处理或不是派给你的。</div> : <>
         <div>{q.signal_name}：{q.topic}</div>
-        <div className="sub mono">{q.projects} 个项目 · {q.count} 次{q.due_at ? ` · 到期 ${String(q.due_at).slice(0, 10)}` : ""}</div>
+        <div className="sub mono">{q.projects} 个项目 · {q.count} 次{q.due_at ? ` · 到期 ${bjDay(q.due_at)}` : ""}</div>
         <div className="mt8 prew">{q.question}</div>
         {q.candidate && <>
           <div className="cap mt12">候选做法（Agent 已起草）</div>
@@ -39,11 +40,11 @@ export default function ExtractionDrawer({ id, onClose, onDone }) {
           placeholder={q.candidate ? "要改就写改后的做法（勿写客户原文）" : "写一句你的经验（勿写客户原文）"} />
         <div className="row g6 mt8">
           {q.candidate && (
-            <button type="button" className="btnp sm" disabled={busy} onClick={() => run(() => api.extractionEndorse(q.id))}>一键认可</button>
+            <button type="button" className="u-btn pri sm" disabled={busy} onClick={() => run(() => api.extractionEndorse(q.id))}>一键认可</button>
           )}
-          <button type="button" className={q.candidate ? "btn sm" : "btnp sm"} disabled={busy || !body.trim()}
+          <button type="button" className={q.candidate ? "u-btn sm" : "u-btn pri sm"} disabled={busy || !body.trim()}
             onClick={() => run(() => api.extractionAnswer(q.id, body.trim()))}>{q.candidate ? "改后交上去" : "交上去"}</button>
-          <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api.extractionSkip(q.id))}>
+          <button type="button" className="u-btn sm" disabled={busy} onClick={() => run(() => api.extractionSkip(q.id))}>
             {q.candidate ? "不认可，跳过" : "跳过"}</button>
         </div>
         <div className="sub mt8">认可后进公司做法确认，写稿时优先用；每人每周最多 {d.weekly_cap} 题。</div>

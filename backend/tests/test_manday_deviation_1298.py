@@ -11,16 +11,25 @@ from sqlalchemy import select
 
 from app.core.db import SessionLocal
 from app.models import MandayEntry, Project
-from app.project import plan_mandays
+from app.project import my_tasks, plan_mandays
 
 from .test_requirements_a73 import _clients
 
 MON = date.today() - timedelta(days=date.today().weekday())
+TODAY = MON + timedelta(days=2)       # issue 1459：固定“今天”为本周三，导入与执行跨零点（周日→周一）也不错位
+
+
+class _FixedDate(date):
+    @classmethod
+    def today(cls) -> date:
+        return TODAY
 
 
 @pytest.fixture
 def window(monkeypatch):
-    """合同工期 10 周、已过 4 周：计划人日 = 合同 × 0.4。"""
+    """合同工期 10 周、已过 4 周：计划人日 = 合同 × 0.4；规则里的 date.today() 固定为 TODAY。"""
+    monkeypatch.setattr(plan_mandays, "date", _FixedDate)
+    monkeypatch.setattr(my_tasks, "date", _FixedDate)          # “我的任务”取 today 后传给 deviation_projects
     monkeypatch.setattr(plan_mandays, "_window", lambda db, p, today: (MON - timedelta(weeks=4), MON + timedelta(weeks=6)))
 
 

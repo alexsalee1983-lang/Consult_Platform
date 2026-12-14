@@ -355,6 +355,7 @@ PROTECTED = [
     ("GET", "/api/projects/BANK-A/pm"),                          # 六期 A122 项目管理横线
     ("GET", "/api/projects/BANK-A/pm/weekly-report"),
     ("GET", "/api/projects/BANK-A/health"),                      # 六期 #1149 D13 项目卡五灯
+    ("GET", "/api/projects/health"),                             # #1422 我的项目卡批量健康
     ("POST", "/api/projects/BANK-A/pm/weekly-report/export"),
     ("GET", "/api/projects/BANK-A/mandays"),
     ("POST", "/api/projects/BANK-A/mandays"),
@@ -463,6 +464,8 @@ PROTECTED = [
     ("PUT", "/api/auth/prefs"),                                     # 六期 C3 个人设置
     ("GET", "/api/users/lookup"),
     ("GET", "/api/admin/jobs"),
+    ("GET", "/api/admin/alerts"),               # 六期 G12 运行状况：正在触发的告警
+    ("GET", "/api/version"),                    # 六期 G12 版本自证
     ("POST", "/api/admin/jobs/selfcheck"),
     ("POST", "/api/admin/jobs/1/retry"),
     ("GET", "/api/admin/storage"),                                  # #1152 D39 模板文件存储与备份

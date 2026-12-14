@@ -6,7 +6,7 @@ import { failReason, preCheck } from "../uploadQueue.js";
 // send(file, onProgress) 返回 Promise；onDone(result, file) 每成功一个调用一次；doneText(result) 成功后的说明。
 let seq = 0;
 const STATE = {
-  queued: ["等待", "chip c-n"], uploading: ["上传中", "chip c-a"], done: ["已收到", "chip c-g"], failed: ["失败", "chip c-r"],
+  queued: ["等待", "u-chip c-n"], uploading: ["上传中", "u-chip c-a"], done: ["已收到", "u-chip c-g"], failed: ["失败", "u-chip c-r"],
 };
 
 export default function BatchUpload({ accept, maxBytes, send, onDone, doneText, disabled, compact, icon, label = "拖入文件，或点击选择（可多选）", children }) {
@@ -45,13 +45,13 @@ export default function BatchUpload({ accept, maxBytes, send, onDone, doneText, 
   return (
     <div className="upq">
       {compact ? (
-        <button type="button" className="btn sm" disabled={disabled} onClick={() => input.current?.click()}>{label}</button>
+        <button type="button" className="u-btn sm" disabled={disabled} onClick={() => input.current?.click()}>{label}</button>
       ) : (
         <label className={`drop${disabled ? " busy" : ""}`}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); if (!disabled) add(e.dataTransfer.files); }}>
           {icon && <span className="drop-ic" aria-hidden="true">{icon}</span>}
-          <span style={{ fontWeight: 700 }}>{label}</span>
+          <span className="fw7">{label}</span>
           {children}
         </label>
       )}
@@ -63,8 +63,8 @@ export default function BatchUpload({ accept, maxBytes, send, onDone, doneText, 
             <span className="sub" role="status">
               共 {items.length} 个 · 已收到 {done}{failed ? ` · 失败 ${failed}` : ""}{busy ? " · 上传中…" : ""}
             </span>
-            {retryable.length > 1 && <button type="button" className="btn sm" onClick={() => retryable.forEach((x) => retry(x.id))}>全部重试（{retryable.length}）</button>}
-            {!busy && <button type="button" className="btn sm" onClick={() => setItems([])}>清空列表</button>}
+            {retryable.length > 1 && <button type="button" className="u-btn sm" onClick={() => retryable.forEach((x) => retry(x.id))}>全部重试（{retryable.length}）</button>}
+            {!busy && <button type="button" className="u-btn sm" onClick={() => setItems([])}>清空列表</button>}
           </div>
           <ul className="lst upq-lst">
             {items.map((x) => {
@@ -74,9 +74,9 @@ export default function BatchUpload({ accept, maxBytes, send, onDone, doneText, 
                   <div className="row">
                     <span className="upq-name">{x.file.name}</span>
                     <span className={cls}>{x.status === "uploading" ? `${name} ${Math.round(x.progress * 100)}%` : name}</span>
-                    {x.status === "failed" && x.fail?.retry && <button type="button" className="btn sm" onClick={() => retry(x.id)}>重试</button>}
+                    {x.status === "failed" && x.fail?.retry && <button type="button" className="u-btn sm" onClick={() => retry(x.id)}>重试</button>}
                   </div>
-                  {x.status === "uploading" && <div className="bar"><i style={{ width: `${Math.round(x.progress * 100)}%`, background: "var(--amber)" }} /></div>}
+                  {x.status === "uploading" && <div className="bar"><i className="wv bg-a" style={{ "--w": Math.round(x.progress * 100) }} /></div>}
                   {x.status === "done" && x.note && <div className="sub">{x.note}</div>}
                   {x.status === "failed" && x.fail && (
                     <div className="sub" role="alert">

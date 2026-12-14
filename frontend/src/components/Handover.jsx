@@ -47,7 +47,7 @@ export default function Handover({ code }) {
       {manager && !draft && (
         <div className="row wrap mt8">
           {pickSel("from_user", "交出人")}{pickSel("to_user", "接手人")}
-          <button type="button" className="btn sm" disabled={busy || !pick.from_user || !pick.to_user || pick.from_user === pick.to_user}
+          <button type="button" className="u-btn sm" disabled={busy || !pick.from_user || !pick.to_user || pick.from_user === pick.to_user}
             onClick={start}>生成交接摘要</button>
         </div>
       )}
@@ -57,8 +57,8 @@ export default function Handover({ code }) {
           <textarea aria-label="交接摘要正文" rows={4} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
           <div className="sub mt8">一并转交：待办 {draft.counts.todos} 条 · 交付件主写 {draft.counts.deliverables} 份 · 访谈场次 {draft.counts.interviews}</div>
           <div className="row wrap mt8">
-            <button type="button" className="btn sm" disabled={busy || !text.trim()} onClick={confirm}>确认转交</button>
-            <button type="button" className="btn sm" onClick={() => setDraft(null)}>取消</button>
+            <button type="button" className="u-btn sm" disabled={busy || !text.trim()} onClick={confirm}>确认转交</button>
+            <button type="button" className="u-btn sm" onClick={() => setDraft(null)}>取消</button>
           </div>
         </div>
       )}
