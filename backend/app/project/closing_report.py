@@ -23,6 +23,7 @@ from ..core import audit
 from ..models import Meeting, MeetingItem, Project, User
 from ..services import gateway, guard
 from . import briefing, deliverables
+from ..core.errors import ServiceError
 
 AGENT = "report-writer"
 DELIVERABLE = "D8"
@@ -37,10 +38,8 @@ MAX_TEXT = 300
 DEFAULT_MINUTES = 30
 
 
-class ClosingError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class ClosingError(ServiceError):
+    pass
 
 
 def pages_for(minutes: int) -> int:

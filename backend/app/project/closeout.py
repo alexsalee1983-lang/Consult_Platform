@@ -37,10 +37,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, roles_of
+from ..core.permissions import PROJECT_LEAD, PROJECT_MANAGER, membership, require_manager, roles_of
 from ..models import AuditLog, Confirmation, Customization, Deliverable, DeliverableSection, Project, User
 from ..services import guard
 from . import retention
+from ..core.errors import ServiceError
 
 TERMINATED_NOTE = "项目终止，自动关闭"
 OPEN_CUSTOMIZATION = ("proposed", "pending_pm")       # 未处理的修订指令 / 定制项
@@ -48,10 +49,8 @@ RETRO_FILE = "结项复盘候选.md"
 ITEM_TITLE_MAX, ITEM_TEXT_MAX, ITEMS_MAX, NOTE_MAX = 200, 4000, 50, 200
 
 
-class CloseoutError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class CloseoutError(ServiceError):
+    pass
 
 
 ACCEPT_ACTION = "closeout.acceptance"
@@ -318,12 +317,7 @@ def retro_info(p: Project) -> dict:
 
 
 def _require_manager(db: Session, user: User, p: Project, action: str) -> None:
-    m = membership(db, p.id, user.id)
-    if m is None or m.project_role != PROJECT_MANAGER:
-        audit.record(db, actor=user.username, action=action, result="denied", project_code=p.code,
-                     reason="not_manager")
-        db.commit()
-        raise CloseoutError(403, "只有本项目的项目经理能做结项复盘")
+    require_manager(db, user, p, "只有本项目的项目经理能做结项复盘", err=CloseoutError, action=action, commit=True)
     if p.deleted_at is not None:
         raise CloseoutError(409, "项目资料已删除")
     if p.retro_state:

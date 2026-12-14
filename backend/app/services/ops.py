@@ -13,14 +13,14 @@
 """
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..core import audit, sessions
 from ..core.config import get_settings
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..core.permissions import SYS_ADMIN, roles_of
 from ..models import AuditLog, User
 
@@ -28,13 +28,9 @@ RULE_INACTIVE = "auto:inactive"
 PLATFORM = "platform"
 
 
-def _aware(t: datetime | None) -> datetime | None:
-    return t.replace(tzinfo=UTC) if t is not None and t.tzinfo is None else t
-
-
 def last_seen(u: User) -> datetime | None:
     """最近一次登录（从没登录过按建号时间）和最近一次被启用，取晚的。"""
-    times = [t for t in (_aware(u.last_login_at or u.created_at), _aware(u.enabled_at)) if t is not None]
+    times = [t for t in (aware(u.last_login_at or u.created_at), aware(u.enabled_at)) if t is not None]
     return max(times) if times else None
 
 
@@ -75,7 +71,7 @@ def deletion_counts(db: Session, today: date | None = None) -> tuple[int, int]:
 
 def last_backup(db: Session) -> datetime | None:
     """O8：最近一次备份成功（backup.create 审计）的时间；从没备份过返回 None。"""
-    return _aware(db.scalar(select(AuditLog.at).where(AuditLog.action == "backup.create", AuditLog.result == "allowed")
+    return aware(db.scalar(select(AuditLog.at).where(AuditLog.action == "backup.create", AuditLog.result == "allowed")
                             .order_by(AuditLog.id.desc()).limit(1)))
 
 
@@ -92,7 +88,7 @@ def backup_state(db: Session, now: datetime | None = None) -> dict:
     """平台管理 › 模板文件与备份、系统管理员“我的任务”例外卡共用；只有时间和天数。"""
     now = now or utcnow()
     last = last_backup(db)
-    since = None if last else _aware(db.scalar(select(func.min(AuditLog.at))))
+    since = None if last else aware(db.scalar(select(func.min(AuditLog.at))))
     return {"last_success": last, "overdue": backup_overdue(last, since, now),
             "keep_days": get_settings().backup_keep_days, "stale_hours": BACKUP_STALE_HOURS}
 
@@ -104,13 +100,13 @@ def monthly_deletions(db: Session) -> list[dict]:
     today = utcnow().date()
     rows: dict[str, dict] = {}
     for d in db.scalars(select(ProjectDeletion).order_by(ProjectDeletion.id)):
-        month = _aware(d.requested_at).strftime("%Y-%m")
+        month = aware(d.requested_at).strftime("%Y-%m")
         r = rows.setdefault(month, {"month": month, "requested": 0, "done": 0, "on_time": 0, "cancelled": 0,
                                     "open": 0, "overdue": 0})
         r["requested"] += 1
         if d.status == DONE:
             r["done"] += 1
-            if d.completed_at is not None and _aware(d.completed_at).date() <= d.due_by:
+            if d.completed_at is not None and aware(d.completed_at).date() <= d.due_by:
                 r["on_time"] += 1
         elif d.status == CANCELLED:
             r["cancelled"] += 1

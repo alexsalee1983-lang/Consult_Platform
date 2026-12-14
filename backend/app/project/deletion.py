@@ -65,6 +65,7 @@ from ..models import (
 from ..kb import feedback as kb_feedback
 from ..services import guard, jobs, storage
 from . import consistency, customizations, findings, judgment, my_tasks, retention, survey
+from ..core.errors import ServiceError
 
 JOB_KIND = "project.delete"
 PLATFORM = "platform"
@@ -90,11 +91,8 @@ KEPT = ("项目代号、档位、验收日和保留期", "本删除记录", "审
 STATUTORY_BASIS_MAX = 200
 
 
-class DeletionError(Exception):
-    def __init__(self, status: int, detail):
-        super().__init__(str(detail))
-        self.status = status
-        self.detail = detail
+class DeletionError(ServiceError):
+    pass
 
 
 def add_working_days(d: date, n: int) -> date:

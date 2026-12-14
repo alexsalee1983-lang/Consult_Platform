@@ -39,13 +39,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..core.permissions import KNOWLEDGE_EXPERT
 from ..kb import intake
 from ..models import (Confirmation, ExtractionQuestion, JudgmentEvent, KbItem, KbPracticeDecision, KbVersion,
                       KnowledgeFeedback, Project, QualityIncident, RevisionFeature, SurveyAnswer, User, UserRole)
 from ..services import guard, jobs
 from .revision_mining import enabled
+from ..core.errors import ServiceError
 
 SIGNALS = ("knowledge_gap", "revision_cluster", "review_waiver",
            "quality_incident", "feedback_wrong", "practice_reject", "card_override", "survey_conflict")
@@ -68,10 +69,8 @@ ANSWER_MAX = 8000
 JOB_KIND = "f4.extraction_week"
 
 
-class ExtractionError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
+class ExtractionError(ServiceError):
+    pass
 
 
 @dataclass
@@ -84,13 +83,6 @@ class Signal:
     @property
     def score(self) -> float:
         return round(0.5 * min(1.0, self.projects / 3) + 0.5 * min(1.0, self.count / 5), 2)
-
-
-def _aware(dt: datetime) -> datetime:
-    """SQLite 读回的时间不带时区（按 UTC 存），统一补成 UTC 再比较，免得随机器时区变。"""
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt
 
 
 def _gap_slots(title: str) -> list[str]:
@@ -173,7 +165,7 @@ def _known(db: Session) -> set[str]:
 def _recent(db: Session, now: datetime) -> set[tuple[str, str]]:
     since = now - timedelta(days=RECENT_DAYS)
     rows = db.execute(select(ExtractionQuestion.signal, ExtractionQuestion.topic, ExtractionQuestion.created_at))
-    return {(s, t) for s, t, at in rows if _aware(at) >= since}
+    return {(s, t) for s, t, at in rows if aware(at) >= since}
 
 
 def _experts(db: Session) -> list[int]:
@@ -192,7 +184,7 @@ def expire(db: Session, now: datetime) -> int:
     """已派题过期未答 → skipped（timeout）。不提交。"""
     n = 0
     for q in db.scalars(select(ExtractionQuestion).where(ExtractionQuestion.status == "asked")):
-        if q.due_at is not None and _aware(q.due_at) <= now:
+        if q.due_at is not None and aware(q.due_at) <= now:
             q.status, q.skip_reason, q.closed_at = "skipped", "timeout", now
             n += 1
     db.flush()
@@ -208,7 +200,7 @@ def assign(db: Session, now: datetime) -> int:
     load = dict.fromkeys(experts, 0)
     for uid, at in db.execute(select(ExtractionQuestion.assignee_id, ExtractionQuestion.asked_at)
                               .where(ExtractionQuestion.assignee_id.in_(experts))):
-        if at is not None and _aware(at) >= start:
+        if at is not None and aware(at) >= start:
             load[uid] += 1
     pending = sorted(db.scalars(select(ExtractionQuestion).where(ExtractionQuestion.status == "pending")),
                      key=lambda q: (-q.score, PRIORITY.get(q.signal, 9), q.id))

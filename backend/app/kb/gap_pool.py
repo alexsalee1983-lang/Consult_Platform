@@ -23,7 +23,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.config import get_settings
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, roles_of
 from ..models import AuditLog, KbGap, KbSource, User
 from ..services import jobs
@@ -51,12 +51,6 @@ UNAVAILABLE = "unavailable"      # 暂无可用来源：获取失败满 MAX_ATTE
 HELD = (MANUAL, UPLOADED, UNAVAILABLE)   # 每周计划不再重排这几类
 MAX_ATTEMPTS = 3
 DECISIONS = ("approve", "reject")
-
-
-def _aware(dt: datetime | None) -> datetime | None:
-    if dt is not None and dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt
 
 
 def record(db: Session, signals: list[acq.Signal]) -> list[KbGap]:
@@ -167,7 +161,7 @@ def stats(db: Session) -> dict:
     """关闭率 = 已关闭 / 全部；平均关闭时长按天，只算已关闭的。"""
     rows = list(db.scalars(select(KbGap)))
     closed = [r for r in rows if r.status == "closed" and r.closed_at is not None]
-    days = [(_aware(r.closed_at) - _aware(r.opened_at)).total_seconds() / 86400 for r in closed]  # type: ignore[operator]
+    days = [(aware(r.closed_at) - aware(r.opened_at)).total_seconds() / 86400 for r in closed]  # type: ignore[operator]
     by_reason: dict[str, int] = {}
     for r in closed:
         by_reason[r.close_reason] = by_reason.get(r.close_reason, 0) + 1

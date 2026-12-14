@@ -17,13 +17,13 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import KbItem, KbVersion
 from ..models.deliverable import DeliverableSection, SectionVersion
 from ..models.project import Deliverable
@@ -53,10 +53,6 @@ class Usage:
         return {p for s, p in self.section_project.items() if s not in self.removed and s not in self.rewritten}
 
 
-def _aware(t: datetime | None) -> datetime | None:
-    return t.replace(tzinfo=UTC) if t is not None and t.tzinfo is None else t
-
-
 def _raw_refs(sv: SectionVersion) -> set[str]:
     return {k["ref"] for k in (sv.sources or {}).get("knowledge", []) if k.get("found") and k.get("ref")}
 
@@ -83,7 +79,7 @@ def usage(db: Session, since: datetime, cutoffs: dict[str, datetime] | None = No
     canon = kb_refs.canonical(db, {r for sv in versions for r in _raw_refs(sv)})
     prev: SectionVersion | None = None
     for sv in versions:
-        at = _aware(sv.created_at)
+        at = aware(sv.created_at)
         if sv.agent_code and at >= since:
             for ref in _refs(sv, canon):
                 if at >= cutoffs.get(ref, since):
@@ -93,11 +89,11 @@ def usage(db: Session, since: datetime, cutoffs: dict[str, datetime] | None = No
                 and at >= since:
             before, after = _refs(prev, canon), _refs(sv, canon)
             for ref in before - after:
-                if at >= cutoffs.get(ref, since) and _aware(prev.created_at) >= cutoffs.get(ref, since):
+                if at >= cutoffs.get(ref, since) and aware(prev.created_at) >= cutoffs.get(ref, since):
                     out[ref].removed.add(sv.section_id)
                     out[ref].projects.add(project_of[sv.section_id])
             kept = [r for r in before & after
-                    if at >= cutoffs.get(r, since) and _aware(prev.created_at) >= cutoffs.get(r, since)]
+                    if at >= cutoffs.get(r, since) and aware(prev.created_at) >= cutoffs.get(r, since)]
             if kept and magnitude(prev.body or "", sv.body or "") >= REWRITE_MAGNITUDE:
                 for ref in kept:
                     out[ref].rewritten.add(sv.section_id)
@@ -124,7 +120,7 @@ def scan(db: Session, actor: str = "platform") -> list[str]:
         .where(KbItem.retired.is_(False), KbVersion.status == "published")).tuples()}
     if not live:
         return []
-    cutoffs = {d: max(t for t in (since, _aware(v.published_at), _aware(v.recheck_at)) if t is not None)
+    cutoffs = {d: max(t for t in (since, aware(v.published_at), aware(v.recheck_at)) if t is not None)
                for d, v in live.items()}
     marked: list[str] = []
     for doc_id, u in sorted(usage(db, since, cutoffs).items()):

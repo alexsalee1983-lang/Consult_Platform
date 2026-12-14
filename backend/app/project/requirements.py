@@ -29,10 +29,10 @@ from sqlalchemy.orm import Session
 
 from ..core import allowed, audit
 from ..core.db import utcnow
-from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import ChangeOrder, Confirmation, Customization, Deliverable, Project, SignOff, User
 from ..services import guard
 from . import bulk, comments, confirmations, customizations, loops
+from ..core.errors import ServiceError
 
 STATUS_NAMES = {"draft": "待项目经理确认", "agreement": "已确认，待补充协议", "effective": "已生效",
                 "rejected": "未通过", "recorded": "已记录（范围内澄清）"}
@@ -49,10 +49,8 @@ MAX_REQUEST, MAX_ORIGIN, MAX_DAYS, MAX_WEEKS = 500, 64, 999.0, 52
 ROUTES = {"return": "签署人退回", "feedback": "客户意见", "upstream": "上游变更", "chat": "顾问对话"}
 
 
-class RequirementError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class RequirementError(ServiceError):
+    pass
 
 
 # ---- 变更单 ----
@@ -84,11 +82,6 @@ def list_change_orders(db: Session, project: Project) -> list[ChangeOrder]:
 def get_change_order(db: Session, project: Project, oid: int) -> ChangeOrder | None:
     o = db.get(ChangeOrder, oid)
     return o if o is not None and o.project_id == project.id else None
-
-
-def _is_manager(db: Session, project: Project, user: User) -> bool:
-    m = membership(db, project.id, user.id)
-    return m is not None and m.project_role == PROJECT_MANAGER
 
 
 DECIDE_STATES = {"confirm": ("draft",), "clarify": ("draft",), "adjust": ("draft",), "formal": ("draft",),

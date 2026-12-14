@@ -15,14 +15,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from ..core import audit
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..models import Deliverable, Project, User
 from .demand_discovery import DiscoveryError, _details, _ref
 
@@ -116,12 +116,8 @@ def _window(db: Session, base: Path | None, start: datetime | None = None,
     cal = load_rules(base).calibration
     end = end or utcnow()
     start = start or end - timedelta(days=int(cal["window_days"]))
-    rows = [(at, x) for at, x in _details(db, (ACTION,), start, "recorded") if _aware(at) <= _aware(end)]
+    rows = [(at, x) for at, x in _details(db, (ACTION,), start, "recorded") if aware(at) <= aware(end)]
     return aggregate(_latest(rows), cal), cal
-
-
-def _aware(at: datetime) -> datetime:
-    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
 
 
 def cards(db: Session, base: Path | None = None) -> list[dict[str, Any]]:

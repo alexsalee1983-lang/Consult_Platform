@@ -19,7 +19,6 @@
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import select
@@ -27,11 +26,12 @@ from sqlalchemy.orm import Session
 
 from ..agents import call
 from ..core import audit
-from ..core.db import SessionLocal, utcnow
+from ..core.db import SessionLocal, aware, utcnow
 from ..core.permissions import membership
 from ..models import Confirmation, Job, Meeting, MeetingItem, Project, User
 from ..services import gateway, guard, jobs
 from . import card_model, confirmations, customizations, findings, meetings
+from ..core.errors import ServiceError
 
 KIND = "方案取舍"
 AGENT = "solution-policy-designer"
@@ -50,10 +50,8 @@ CUSTOM = "自"                                # decided() 里自定义方案的�
 PLAN_CODES = ("D5", "D7")                   # 方向改选后可能需更新的：目标方案、实施路线图
 
 
-class TradeoffError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class TradeoffError(ServiceError):
+    pass
 
 
 # ---- 已知约束 ----
@@ -119,18 +117,14 @@ def decided(db: Session, project: Project) -> list[dict]:
 
 # ---- A129 关键方向条 ----
 
-def _utc(t: datetime | None) -> datetime | None:
-    return t.replace(tzinfo=timezone.utc) if t is not None and t.tzinfo is None else t
-
-
 def directions(db: Session, project: Project) -> list[dict]:
     """每道取舍题一个关键方向：状态、所选、候选、需更新的计划件（改选晚于 D5 / D7 最近写入）。"""
-    written = {d.code: _utc(d.updated_at) for d in project.deliverables if d.code in PLAN_CODES}
+    written = {d.code: aware(d.updated_at) for d in project.deliverables if d.code in PLAN_CODES}
     out = []
     for no, c in enumerate(_cards(db, project), 1):
         o = next((o for o in (c.options or []) if o.get("key") == c.choice), None)
         state = "pending" if c.status != "resolved" else "decided" if o is not None else "custom"
-        at = _utc(c.resolved_at)
+        at = aware(c.resolved_at)
         stale = [k for k in PLAN_CODES if state != "pending" and at is not None and (w := written.get(k)) is not None
                  and at > w]
         out.append({"no": no, "id": c.id, "title": c.title, "state": state, "choice": c.choice if o else "",

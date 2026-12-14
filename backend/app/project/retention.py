@@ -25,6 +25,7 @@ from ..core import audit
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import Project, User
 from ..schemas import PHASES
+from ..core.errors import ServiceError
 
 DEFAULT_MONTHS = 6
 MAX_MONTHS = 24
@@ -57,11 +58,8 @@ def contract_months(db: Session, p: Project) -> int | None:
     return card_months(str(((c.fields or {}).get("retention") or {}).get("value", ""))) if c is not None else None
 
 
-class RetentionError(Exception):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class RetentionError(ServiceError):
+    pass
 
 
 def add_months(d: date, months: int) -> date:

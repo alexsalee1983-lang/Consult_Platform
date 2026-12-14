@@ -14,7 +14,7 @@ from __future__ import annotations
 import email
 import hashlib
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from email import policy
 
 from sqlalchemy import delete, select
@@ -24,6 +24,8 @@ from ..core import audit
 from ..models import ClientAck, Deliverable, Project, SignOff, SummaryCard, User
 from ..services import guard, storage
 from . import cards, client_docs
+from ..core.db import aware
+from ..core.errors import ServiceError
 
 AREA = "project"
 CODES = ("D4", "D5")
@@ -34,10 +36,8 @@ MAX_BYTES = 10 * 1024 * 1024
 EXT = (".pdf", ".docx", ".eml", ".txt", ".jpg", ".jpeg", ".png")
 
 
-class ClientAckError(Exception):
-    def __init__(self, status: int, detail: object) -> None:
-        super().__init__(str(detail))
-        self.status, self.detail = status, detail
+class ClientAckError(ServiceError):
+    pass
 
 
 def out(x: ClientAck) -> dict:
@@ -52,12 +52,8 @@ def list_for(db: Session, p: Project, dcode: str) -> list[ClientAck]:
                            .order_by(ClientAck.id)))
 
 
-def _aware(t: datetime | None) -> datetime | None:
-    return t.replace(tzinfo=timezone.utc) if t is not None and t.tzinfo is None else t
-
-
 def _last_signed(db: Session, d: Deliverable) -> datetime | None:
-    return _aware(db.scalar(select(SignOff.created_at).where(SignOff.deliverable_id == d.id, SignOff.action == "sign")
+    return aware(db.scalar(select(SignOff.created_at).where(SignOff.deliverable_id == d.id, SignOff.action == "sign")
                             .order_by(SignOff.id.desc()).limit(1)))
 
 
@@ -66,7 +62,7 @@ def confirmed(db: Session, p: Project, d: Deliverable) -> bool:
     since = _last_signed(db, d)
     if since is None:
         return False
-    return any((_aware(x.created_at) or since) >= since for x in list_for(db, p, d.code))
+    return any((aware(x.created_at) or since) >= since for x in list_for(db, p, d.code))
 
 
 def required(db: Session, p: Project, d: Deliverable) -> bool:

@@ -31,14 +31,14 @@ import statistics
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..core import audit
 from ..core.config import get_settings
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..core.permissions import KNOWLEDGE_ADMIN, KNOWLEDGE_EXPERT, PROJECT_LEAD, roles_of
 from ..models import KbChunk, KbItem, KbUpload, KbVersion, User
 from ..models.kb import KbPoisonIncident
@@ -72,10 +72,6 @@ class PoisonError(Exception):
     def __init__(self, status: int, msg: str):
         super().__init__(msg)
         self.status = status
-
-
-def _aware(t: datetime) -> datetime:
-    return t.replace(tzinfo=UTC) if t.tzinfo is None else t
 
 
 # ---- ① 批次 ----
@@ -387,7 +383,7 @@ def _get(db: Session, inc_id: int) -> KbPoisonIncident:
 def escalated(inc: KbPoisonIncident, now: datetime | None = None) -> bool:
     """知识管理员缺位：冻结超过 ESCALATE_DAYS 天还没有处置意见，升级到业务负责人。"""
     now = now or utcnow()
-    return inc.status == "frozen" and now - _aware(inc.created_at) > timedelta(days=ESCALATE_DAYS)
+    return inc.status == "frozen" and now - aware(inc.created_at) > timedelta(days=ESCALATE_DAYS)
 
 
 def propose(db: Session, user: User, inc_id: int, decision: str, doc_ids: list[str], note: str) -> KbPoisonIncident:
@@ -559,9 +555,9 @@ def out(db: Session, inc: KbPoisonIncident, detail: bool = False) -> dict:
          "reported_by": inc.reported_by, "note_len": inc.note_len, "note_sha": inc.note_sha,
          "proposal": inc.proposal, "proposal_label": PROPOSALS.get(inc.proposal, ""),
          "proposal_items": inc.proposal_items or [], "proposed_by": inc.proposed_by,
-         "proposed_at": _aware(inc.proposed_at) if inc.proposed_at else None, "decided_by": inc.decided_by,
-         "decided_at": _aware(inc.decided_at) if inc.decided_at else None, "result": inc.result,
-         "quality_incident_id": inc.quality_incident_id, "created_at": _aware(inc.created_at)}
+         "proposed_at": aware(inc.proposed_at) if inc.proposed_at else None, "decided_by": inc.decided_by,
+         "decided_at": aware(inc.decided_at) if inc.decided_at else None, "result": inc.result,
+         "quality_incident_id": inc.quality_incident_id, "created_at": aware(inc.created_at)}
     if detail:
         from ..project import kb_impact
 

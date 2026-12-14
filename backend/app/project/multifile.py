@@ -20,6 +20,7 @@
 """
 from __future__ import annotations
 
+import logging
 import hashlib
 import io
 import re
@@ -38,6 +39,9 @@ from ..products import config as product_config
 from ..services import gateway, guard, injection, jobs, storage
 from . import configs, consistency, customizations, deliverables
 from .node_names import file_label
+from ..core.errors import ServiceError
+
+logger = logging.getLogger(__name__)
 
 JOB_DRAFT = "multifile.draft"
 JOB_EXPORT = "multifile.export"
@@ -69,10 +73,8 @@ FILE_RULES = (
 )
 
 
-class FilesError(ValueError):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class FilesError(ServiceError, ValueError):
+    pass
 
 
 # ---- 基线（产品配置） ----
@@ -460,8 +462,8 @@ def _inputs(db: Session, project: Project, run: AgentRun | None, step) -> str:
     if run is not None and step is not None:
         try:
             return runs._step_inputs(db, project, run, step)[0]
-        except runs.StepFailed:
-            pass
+        except runs.StepFailed as e:  # 步骤输入取不到时退回按当前版本拼输入，记一笔便于排查（A196 CQ-19，不记原文）
+            logger.warning("多文件输入退回当前版本：%s", type(e).__name__)
     blocks = [f"# {c}（当前版本）\n\n{t}" for c in ("D5", "D3", "D4") if (t := runs._deliverable_text(db, project, c))]
     return "\n\n".join(blocks)[:INPUT_CHARS * 2]
 

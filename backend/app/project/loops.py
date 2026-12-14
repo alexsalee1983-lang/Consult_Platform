@@ -32,6 +32,7 @@ from ..models import AgentRun, Confirmation, Deliverable, DeliverableSection, Pr
 from ..models.survey import SelfEvalPack
 from ..services import guard, injection
 from . import deliverables, kb_impact
+from ..core.errors import ServiceError
 
 INJECTION, ERRATA, STUCK, CONFLICT = "注入命中确认", "勘误确认", "系统卡住", "修订冲突"
 PLATFORM_KINDS = (INJECTION, ERRATA, STUCK, CONFLICT)
@@ -43,10 +44,8 @@ CONFLICT_STALE = "修订冲突待合并"
 DIFF_LINES = 80
 
 
-class LoopError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class LoopError(ServiceError):
+    pass
 
 
 # ---- 公共 ----

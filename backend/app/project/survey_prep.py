@@ -29,6 +29,7 @@ from ..models import Project, User
 from ..models.survey import SurveyAnswer, SurveyPrepChange, SurveyPrepItem, SurveyQuestion
 from ..services import gateway, guard, jobs
 from . import survey
+from ..core.errors import ServiceError
 
 AGENT = "research-interview"
 JOB_KIND = "project.survey_prep_rewrite"
@@ -52,10 +53,8 @@ SENSITIVE_ASK = re.compile(_ASK + r"[^。；;？?\n]{0,12}?" + _OBJ + _NOT_ASK, 
 ROUTE = {"self": "客户自评", "prefill": "资料预填", "onsite": "现场访谈", "discussion": "现场讨论（访谈纪要）"}
 
 
-class PrepError(ValueError):
-    def __init__(self, status: int, detail: str):
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class PrepError(ServiceError, ValueError):
+    pass
 
 
 def _hash(text: str) -> str:

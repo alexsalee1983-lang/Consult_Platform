@@ -19,13 +19,13 @@
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..core.db import utcnow
+from ..core.db import aware, utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import AgentRun, AgentRunStep, Confirmation, Deliverable, Evidence, Project, User
 from . import card_model, configs, customizations, deletion
@@ -45,24 +45,20 @@ DEFAULT_STEP_MINUTES = 10
 LATE_FACTOR = 2
 
 
-def _aware(dt: datetime) -> datetime:
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-
-
 def step_minutes(db: Session, step: str) -> float:
     """某步骤的预计用时（分钟）：最近 20 条完成记录的平均用时，没有记录按默认值。"""
     rows = db.execute(select(AgentRunStep.started_at, AgentRunStep.finished_at)
                       .where(AgentRunStep.step == step, AgentRunStep.status == "done",
                              AgentRunStep.finished_at.is_not(None))
                       .order_by(AgentRunStep.id.desc()).limit(20)).all()
-    spans = [(_aware(f) - _aware(s)).total_seconds() / 60 for s, f in rows if f and s]
+    spans = [(aware(f) - aware(s)).total_seconds() / 60 for s, f in rows if f and s]
     spans = [x for x in spans if x > 0]
     return max(sum(spans) / len(spans), 1.0) if spans else float(DEFAULT_STEP_MINUTES)
 
 
 def run_eta(db: Session, run: AgentRun, step: str) -> tuple[datetime, bool]:
     """正在跑的一步：(预计完成时间, 是否已超过预计用时 2 倍)。起点 = 运行最近一次推进的时间。"""
-    since = _aware(run.updated_at or run.created_at)
+    since = aware(run.updated_at or run.created_at)
     minutes = step_minutes(db, step)
     return since + timedelta(minutes=minutes), utcnow() - since > timedelta(minutes=minutes * LATE_FACTOR)
 

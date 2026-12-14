@@ -47,6 +47,7 @@ from ..models.survey import (
 )
 from ..services import guard
 from . import cards
+from ..core.errors import ServiceError
 
 QID_RE = re.compile(r"[A-Z]{2,8}-[A-Z]{2,8}-\d{3}")
 UNCLEAR = "X"                     # E1 题库约定：选项 X = 不清楚，平台加进调研包、只计数不成事实
@@ -80,11 +81,8 @@ PREFILL_KEYWORDS: dict[str, tuple[str, ...]] = {
 }
 
 
-class SurveyError(ValueError):
-    def __init__(self, status: int, detail: str | dict):
-        super().__init__(detail)
-        self.status = status
-        self.detail = detail
+class SurveyError(ServiceError, ValueError):
+    pass
 
 
 @dataclass

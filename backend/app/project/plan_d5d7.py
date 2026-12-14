@@ -36,6 +36,7 @@ from . import d4_midterm, findings, gap_judgement, multifile, outward, structure
 from . import deliverables as dsvc
 from . import export as ex
 from .export import ExportResult
+from ..core.errors import ServiceError
 
 CODES = ("D5", "D7")
 NAME = "目标方案与实施路线图"
@@ -49,10 +50,8 @@ REVIEW_POINTS = (
 )
 
 
-class PlanError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class PlanError(ServiceError):
+    pass
 
 
 def _deliverable(project: Project, code: str) -> Deliverable | None:

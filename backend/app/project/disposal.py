@@ -28,6 +28,7 @@ from ..core import audit
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import AuditLog, Project, User
 from . import client_docs, deletion, intake
+from ..core.errors import ServiceError
 
 CONFIRM_ACTION, EXPORT_ACTION, ARCHIVE_ACTION = "disposal.confirm", "disposal.export", "project.archive"
 GATE_KINDS = ("acceptance", "disposal")          # 结项关口两份：验收单（A119）、数据处置确认书（A120）
@@ -51,10 +52,8 @@ CATEGORIES = (
 )
 
 
-class DisposalError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.detail = status, detail
+class DisposalError(ServiceError):
+    pass
 
 
 def _items(db: Session, p: Project) -> list[dict]:
