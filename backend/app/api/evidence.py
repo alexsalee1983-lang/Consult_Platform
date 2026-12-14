@@ -3,10 +3,10 @@
 GET  /api/projects/{code}/evidences              证据清单（D-xx 客户资料、I-xx 访谈纪要、O-xx 现场观察）
 GET  /api/projects/{code}/evidences/{evidence}   证据详情：纪要 / 观察带正文；资料带解析状态和前 20 节预览
 POST /api/projects/{code}/documents              上传客户资料（multipart：file，可选 title），分配 D-xx；
-                                                 机密级命中 422（不保存）、重复 409、严格档 422
+                                                 机密级命中 422（不保存）、重复 409、严格保护 422
 POST /api/projects/{code}/notes                  录入访谈纪要 / 现场观察（JSON），分配 I-xx / O-xx
 POST /api/projects/{code}/notes/extract          纪要文件（multipart：file，.docx/.md/.txt ≤2MB）→ 正文，填进录入框；
-                                                 不保存文件、不分配编号；机密级命中 422、严格档 422
+                                                 不保存文件、不分配编号；机密级命中 422、严格保护 422
 POST /api/projects/{code}/evidences/{evidence}/local-only
                                                  把资料标为仅现场使用（项目经理，写客户通知文号）：删除原件和
                                                  解析结果，不可撤销；同一文件再上传 422

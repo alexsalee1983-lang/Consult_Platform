@@ -1,4 +1,4 @@
-// 六期 #1147 第二批：现场访谈 › 回收、验证（深度档），中期汇报 › 报告 替换占位页。接口打桩，只用虚拟客户
+// 六期 #1147 第二批：现场访谈 › 回收、验证（深度交付），中期汇报 › 报告 替换占位页。接口打桩，只用虚拟客户
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -65,16 +65,16 @@ test("回收：三页签；资料页签有还缺的资料（逾期标红）与�
   expect(c.textContent).toContain("矛盾定案");
 });
 
-test("回收：严格档资料页签是摘要卡，纪要与观察不收", async () => {
+test("回收：严格保护资料页签是摘要卡，纪要与观察不收", async () => {
   stub.project = async () => ({ ...PROJECT, tier: "strict" });
   stub.evidences = async () => [];
   const c = await render(<BackPage code="BANK-A" />, "/project/BANK-A/n2-back?tab=obs");
   expect(tab(c, "摘要卡")).toBeTruthy();
-  expect(c.textContent).toContain("严格档不录纪要与观察");
+  expect(c.textContent).toContain("严格保护不录纪要与观察");
   expect(c.querySelector('[aria-label="访谈纪要与现场观察"]')).toBeNull();
 });
 
-test("验证：深度档只列抽样记录，提示只记结论与样本编号；标准档提示不做", async () => {
+test("验证：深度交付只列抽样记录，提示只记结论与样本编号；标准保护提示不做", async () => {
   stub.project = async () => ({ ...PROJECT, depth: "deep" });
   stub.evidences = async () => EVS;
   let c = await render(<VerifyPage code="BANK-A" />, "/project/BANK-A/n2-verify");

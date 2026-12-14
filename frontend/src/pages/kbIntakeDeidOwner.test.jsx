@@ -1,4 +1,4 @@
-// 六期 B62：例外涉及客户/机构时，知识管理员通过后转咨询业务负责人批准；负责人从我的任务进 /kb/intake?id=编号。
+// 六期 B62：例外涉及客户/机构时，知识管理员通过后转业务负责人批准；负责人从我的任务进 /kb/intake?id=编号。
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -35,12 +35,12 @@ async function open() {
   return el.querySelector('[aria-label="去标识报告"]');
 }
 
-test("负责人看到“待咨询业务负责人批准”并能批准通过", async () => {
+test("负责人看到“待业务负责人批准”并能批准通过", async () => {
   const decide = vi.fn(() => Promise.resolve({ ...REP, status: "passed" }));
   Object.assign(stub, { projects: () => Promise.resolve([]), kbUploads: () => Promise.resolve([UP]),
     kbUpload1: () => Promise.resolve(UP), kbDeid: () => Promise.resolve(REP), kbDeidDecide: decide });
   const panel = await open();
-  expect(panel.textContent).toContain("待咨询业务负责人批准");
+  expect(panel.textContent).toContain("待业务负责人批准");
   const btn = [...panel.querySelectorAll("button")].find((b) => b.textContent === "批准通过");
   await act(async () => btn.click());
   await act(async () => [...document.querySelectorAll("dialog.confirm-dlg button")].find((b) => b.textContent === "确认").click());   // A159：确认弹窗

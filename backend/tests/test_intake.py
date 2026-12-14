@@ -147,7 +147,7 @@ def test_strict_manual_card_and_annex2(lead):
     code = _new(lead, tier="strict")
     st = lead.get(f"/api/projects/{code}/intake").json()
     assert st["gate1"]["missing"] == ["合同要点卡未核对"]          # 六期 A104：授权签回不卡开工
-    assert "附件三合同条款、附件二（严格档）" in st["data_refusal"]
+    assert "附件三合同条款、附件二（严格保护）" in st["data_refusal"]
     assert {x["kind"] for x in st["ledger"]} >= {"annex2", "deid_consent"} and "annex1" not in {x["kind"] for x in st["ledger"]}
     assert _upload(lead, code).status_code == 422                          # 严格档不上传合同
     fields = {k: {"value": "", "state": "unstated"} for k in intake.FIELD_KEYS}
@@ -320,7 +320,7 @@ def test_approve_early_start_rejects_non_lead_with_role_name(lead):
         p = db.scalar(select(Project).where(Project.code == code))
         with pytest.raises(intake.IntakeError) as e:
             intake.approve_early_start(db, user, p)
-        assert e.value.status == 403 and "咨询业务负责人" in str(e.value.detail)
+        assert e.value.status == 403 and "业务负责人" in str(e.value.detail)
         assert db.scalar(select(AuditLog).where(AuditLog.action == "project.early_start.approve",
                                                 AuditLog.actor == name, AuditLog.result == "denied")) is not None
 

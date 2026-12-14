@@ -3,8 +3,8 @@
 GET  /api/kb/gaps/board          六期 A138 缺口与补齐页（app/kb/gap_board.py）：业务负责人、知识管理员、知识专家；
                                   知识专家默认 mine=1“与我相关”（派给本人或本专业），可切全部
 POST /api/kb/gaps/{gap_id}/pass   我不熟，转给下一位做过同类项目的人（不是派给本人的 404）
-GET  /api/kb/gaps/purchase       #1234 K2：待决定采购的付费标准缺口（app/kb/gap_purchase.py），只给咨询业务负责人
-POST /api/kb/gaps/{gap_id}/purchase  同意采购（转需人工下载）/ 暂不采购（关缺口），只给咨询业务负责人
+GET  /api/kb/gaps/purchase       #1234 K2：待决定采购的付费标准缺口（app/kb/gap_purchase.py），只给业务负责人
+POST /api/kb/gaps/{gap_id}/purchase  同意采购（转需人工下载）/ 暂不采购（关缺口），只给业务负责人
 回答走投料箱（/kb/intake），槽位补齐后缺口自动关闭，卡片随之消失。
 """
 from __future__ import annotations

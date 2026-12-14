@@ -81,7 +81,7 @@ def test_kickoff_lists_a_to_g_with_card_suggestions(proj):
     assert len(m["items"]) == len(mt.CATALOG["kickoff"])
     org = _item(m, "scope_org")
     assert org["suggested"] == SCOPE and org["source"] == "合同要点卡"
-    assert _item(m, "tier")["suggested"] == "标准档" and _item(m, "tier")["source"] == "立项"
+    assert _item(m, "tier")["suggested"] == "标准保护" and _item(m, "tier")["source"] == "立项"
     blank = _item(m, "escalation")
     assert blank["suggested"] == "" and blank["source"] == mt.MISSING
     assert _open(member, code)["id"] == m["id"]                  # 同类会议未确认前不重复建

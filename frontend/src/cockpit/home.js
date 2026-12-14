@@ -1,6 +1,7 @@
 // 驾驶舱六块 + 项目栏的纯计算（issue 1223，设计基线 54-v4 P.home / railProj）：会议轴日期、当前节点、关键发现、交付件环、档位行。
 // 只用已有接口：主计划（GET .../pm 的 plan）、差距判定（GET .../gap-judgement?all=true）、项目详情。纯函数，便于 node --test。
 import { nodesOf } from "./navTree.js";
+import { DELIV_STATUS } from "../api.js";
 
 // 阶段 → 工序节点（启动会、现场访谈、中期汇报、方案评审、结项汇报）；会名优先于阶段
 const STAGE_NODE = { 启动: "n1", 调研: "n2", 分析: "n3", 设计: "n4", 汇报: "n5", 落地辅导: "n5", 验收: "n5" };
@@ -51,7 +52,7 @@ export function topFindings(gj, n = 3) {
 }
 
 // ⑦ 交付件环：签署 = 已完成，起草中 = 进行中，待签署 = 等我，未开始 = 未就绪；去掉的不算
-const DSTATE = [["signed", "已完成", "var(--ok)"], ["drafting", "进行中", "var(--cyan)"], ["review", "等我", "var(--amber)"], ["not_started", "未就绪", "var(--tx3)"]];
+const DSTATE = [["signed", "var(--ok)"], ["drafting", "var(--cyan)"], ["review", "var(--amber)"], ["not_started", "var(--tx3)"]].map(([k, c]) => [k, DELIV_STATUS[k].label, c]);   // A194：文案取唯一定义
 export const delivLamp = (st) => ({ signed: "ok", drafting: "b", review: "y" })[st] || "g";
 export function delivParts(ds) {
   const live = (ds || []).filter((d) => !d.dropped);
@@ -61,8 +62,8 @@ export function delivParts(ds) {
 
 // 档位：咨询档（做多深）· 数据档（资料能否出现场）。对照条“本档位做什么、不做什么”（54-v4 TIERBAR）
 export const TIER_SCOPE = {
-  standard: { name: "标准档", ev: 2, yes: "控制项问卷 · 访谈 12～20 场 + 资料 + 观察 · 报告、方案、路线图、制度包 · 5 场会", no: "技术抽样验证、月度例会" },
-  deep: { name: "深度档", ev: 3, yes: "控制点附证据 · 访谈 25～30 场 + 技术抽样验证 · 全套，路线图到周 · 5 场会 + 月度例会", no: "全做" },
+  standard: { name: "标准", ev: 2, yes: "控制项问卷 · 访谈 12～20 场 + 资料 + 观察 · 报告、方案、路线图、制度包 · 5 场会", no: "技术抽样验证、月度例会" },
+  deep: { name: "深度", ev: 3, yes: "控制点附证据 · 访谈 25～30 场 + 技术抽样验证 · 全套，路线图到周 · 5 场会 + 月度例会", no: "全做" },
 };
 export const scopeOf = (depth) => TIER_SCOPE[depth] || TIER_SCOPE.standard;
-export const railTier = (p) => `${scopeOf(p?.depth).name} · ${p?.tier === "strict" ? "严格档" : "标准数据档"}`;
+export const railTier = (p) => `${scopeOf(p?.depth).name} · ${p?.tier === "strict" ? "严格保护" : "标准保护"}`;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { notifyTodos } from "../cockpit/view.js";
-import { api, DELETION_STATUS, RETENTION, TIER } from "../api.js";
+import { api, DELETION_STATUS, DELIV_STATUS, RETENTION, TIER } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import { askConfirm } from "../components/ConfirmDialog.jsx";
@@ -9,9 +9,9 @@ import { blockedReason, can } from "../allowed.js";
 import { LIGHT_NAME, Radar } from "../components/charts.jsx";
 import { kbLineLink } from "../kbWritable.js";
 
-const DSTAT = [["signed", "已签署"], ["review", "待签署"], ["drafting", "编写中"], ["not_started", "未开始"]];
+const DSTAT = Object.entries(DELIV_STATUS).map(([k, v]) => [k, v.label]);   // A194：交付件状态唯一定义在 api.js
 
-// 咨询业务负责人项目总览（决策记录 2026-11-15 方案 A）：只看全部项目的元数据，不看证据、交付件正文和对话；
+// 业务负责人项目总览（决策记录 2026-11-15 方案 A）：只看全部项目的元数据，不看证据、交付件正文和对话；
 // 只有本人是成员的项目可以进入驾驶舱
 export default function Portfolio({ embedded = false }) {
   const [rows, setRows] = useState(null);
@@ -38,7 +38,7 @@ export default function Portfolio({ embedded = false }) {
   };
   return (
     <div className="col g12">
-      {!embedded && <PageHeader cap="咨询业务负责人 · 仅负责人" title="项目总览" />}
+      {!embedded && <PageHeader cap="业务负责人 · 仅负责人" title="项目总览" />}
       <div className="sub">全部项目的进度、交付件状态、保留期和删除情况（只有元数据）。项目内容只对项目成员开放；需要查看时请项目经理把你加入项目。</div>
       {error && <div className="err" role="alert">{error}</div>}
       {earlyError && <div className="err" role="alert">先行启动清单加载失败：{earlyError}</div>}
@@ -202,7 +202,7 @@ function KbRow({ p }) {
         ? <Link to={kbLineLink(kb)} title="按本项目产品、行业、地域对账，点开到健康总览对应格子">
           <span className={`u-chip ${kb.knowledge_blocked ? "c-a" : "c-g"}`}>可写 {ok} / {kb.chapters} 章</span></Link>
         : <span className="u-chip c-n">需求未定义</span>}</td>
-      <td className="sub">{[p.tier === "strict" ? "严格档 · 不回流知识" : "", kb.knowledge_blocked ? `${kb.knowledge_blocked} 章不能写` : "",
+      <td className="sub">{[p.tier === "strict" ? "严格保护 · 不回流知识" : "", kb.knowledge_blocked ? `${kb.knowledge_blocked} 章不能写` : "",
         kb.client_missing ? `客户资料 ${kb.client_missing} 项未到` : ""].filter(Boolean).join(" · ") || "—"}</td>
     </tr>
   );

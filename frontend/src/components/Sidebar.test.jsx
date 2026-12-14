@@ -38,7 +38,7 @@ test("A139 左栏五块：我的任务、我的项目、知识中心 4 项、系
   expect(caps).toEqual(["知识中心", "系统"]);
   const acct = c.querySelector('[aria-label="账户"]');
   expect(acct.textContent).toContain("李工");
-  expect(acct.textContent).toContain("咨询业务负责人");
+  expect(acct.textContent).toContain("业务负责人");
   expect(c.querySelector('[role="menu"][aria-label="账户菜单"]')).toBeNull();
   await act(async () => acct.querySelector("button[aria-haspopup]").click());
   const menu = c.querySelector('[role="menu"][aria-label="账户菜单"]');
@@ -58,7 +58,7 @@ test("A136 账户菜单：头部姓名角色、帮助与快捷键、退出登录
   const menu = c.querySelector('[role="menu"][aria-label="账户菜单"]');
   const head = menu.querySelector(".acct-head");
   expect(head.textContent).toContain("李工");
-  expect(head.textContent).toContain("咨询业务负责人");
+  expect(head.textContent).toContain("业务负责人");
   const items = [...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent);
   expect(items.slice(-2).map((t) => t.replace(/\s/g, ""))).toEqual(["帮助与快捷键", "退出登录"]);
   expect(menu.querySelector('[aria-label="快捷键"]')).toBeNull();

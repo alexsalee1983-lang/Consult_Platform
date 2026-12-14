@@ -14,7 +14,7 @@
 
 边界：
 - 不存正文和标题：只存章节键（交付件代号.章节序号）、计数、改动幅度均值和摘录哈希（audit.digest，16 位）。
-- 开关沿用 settings.f4_revision_mining（生产不开）；严格档、客户不同意回流的项目不写。
+- 开关沿用 settings.f4_revision_mining（生产不开）；严格保护、客户不同意回流的项目不写。
 - 审计只记计数（mine 的审计里记 features 行数）。
 
 五期 C17 改稿蒸馏规则：从上面特征归纳的规则写在 products/revision_rules/<产品>.yaml（开发线 2 起草，标“待专家认可”），
@@ -81,7 +81,7 @@ def record_revision(db: Session, project: Project, d: Deliverable,
 
 
 def record_waiver(db: Session, project: Project, d: Deliverable, issue: dict) -> bool:
-    """项目经理驳回一条评审阻断问题时写一行评审驳回特征。开关关、严格档、不同意回流时不写。不提交。"""
+    """项目经理驳回一条评审阻断问题时写一行评审驳回特征。开关关、严格保护、不同意回流时不写。不提交。"""
     if not _eligible(project):
         return False
     titles = {str(s.seq): s.title for s in d.sections}
@@ -96,7 +96,7 @@ def record_waiver(db: Session, project: Project, d: Deliverable, issue: dict) ->
 
 def record_rework(db: Session, project: Project, d: Deliverable, seq: int, intent: str,
                   before: str, after: str, ratio: float) -> bool:
-    """在线改稿一次人工修改写一行特征（同一改动不重复写）。开关关、严格档、不同意回流时不写。不提交。"""
+    """在线改稿一次人工修改写一行特征（同一改动不重复写）。开关关、严格保护、不同意回流时不写。不提交。"""
     if not _eligible(project) or intent not in INTENT_KIND:
         return False
     key, h = f"{d.code}.{seq}", _hash((before, after), project.code)
@@ -112,7 +112,7 @@ def record_rework(db: Session, project: Project, d: Deliverable, seq: int, inten
 
 def record_comment(db: Session, project: Project, d: Deliverable, seq: int | None, source: str, decision: str,
                    text: str) -> bool:
-    """写稿页处理一条意见（采纳 / 不采纳）写一行特征。开关关、严格档、不同意回流时不写。不提交。"""
+    """写稿页处理一条意见（采纳 / 不采纳）写一行特征。开关关、严格保护、不同意回流时不写。不提交。"""
     if not _eligible(project):
         return False
     db.add(RevisionFeature(project_id=project.id, deliverable_id=d.id,

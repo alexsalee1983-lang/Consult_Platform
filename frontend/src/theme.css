@@ -236,7 +236,7 @@ textarea.inp { height: auto; padding: var(--sp-2) 10px; line-height: 1.6; resize
 .note-vio { padding: 9px var(--sp-3); border-radius: var(--r-1); background: var(--vio-d); border-left: 2px solid var(--vio); font-size: var(--fs-5); color: var(--tx2); }
 .strict-tx { color: var(--vio); }
 .note-amber { padding: 9px var(--sp-3); border-radius: var(--r-1); background: var(--amber-d); border-left: 2px solid var(--amber); font-size: var(--fs-5); color: var(--tx2); }
-.sbn { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 1px solid var(--vio); border-radius: var(--r-2); padding: var(--sp-2) var(--sp-3); margin: 0 0 10px; background: var(--s1); }   /* issue 1223：54-v4 严格档提示条 */
+.sbn { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 1px solid var(--vio); border-radius: var(--r-2); padding: var(--sp-2) var(--sp-3); margin: 0 0 10px; background: var(--s1); }   /* issue 1223：54-v4 严格保护提示条 */
 .raci { display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: 1px; background: var(--ln); border: 1px solid var(--ln); border-radius: var(--r-2); overflow: hidden; margin: 0 0 10px; }   /* issue 1233：54-v4 页头三格 */
 .raci > div { background: var(--s1); padding: var(--sp-2) var(--sp-3); display: flex; flex-direction: column; gap: 2px; }
 .nr { border: 1px dashed var(--ln2); border-radius: var(--r-2); padding: 14px 18px; color: var(--tx2); margin: 0 0 10px; }   /* issue 1233：未就绪“还不能开始” */
@@ -738,7 +738,7 @@ select.sm { height: 28px; padding: 0 6px; border: 1px solid var(--ln2); border-r
 @media (prefers-reduced-motion: reduce) { .greet, .breath, .tierbox .wk-arc, .lst > li[data-task] { animation: none !important; transition: none !important; } }
 
 /* 六期 A181：全平台风格统一的公共组件（设计稿 55-v3 D 页签），已全站替换旧按钮、标签、页签类并删除其定义（issue 1406），只改样式。
-   颜色沿用既有 .c-* 语义类，与 .u-chip 组合（紫仍只表示严格档）；选中态一律亮白（--tx），琥珀只表示“要你动手”，一屏最多一个 .u-btn.pri。 */
+   颜色沿用既有 .c-* 语义类，与 .u-chip 组合（紫仍只表示严格保护）；选中态一律亮白（--tx），琥珀只表示“要你动手”，一屏最多一个 .u-btn.pri。 */
 .u-btn { height: var(--ctl-h); padding: 0 14px; border-radius: var(--r-1); border: 1px solid var(--ln2); background: var(--s2); color: var(--tx); font-size: var(--fs-5); display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); cursor: pointer; white-space: nowrap; text-decoration: none; transition: border-color var(--dur), transform .2s cubic-bezier(.2, .7, .2, 1), filter .2s; }
 .u-btn:hover { border-color: var(--tx3); }
 .u-btn:active:not(:disabled) { transform: scale(.95); filter: brightness(.9); }

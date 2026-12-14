@@ -12,7 +12,7 @@ export function demoView(d) {
 }
 
 // 六期 A166 收尾“处置”节点（54-v4）：验收 → 复盘 → 归档 完成后，项目经理发起资料删除（输代号 + 勾声明），
-// 咨询业务负责人在“资料删除”页终确认后生成删除确认书（DC-编号）待客户签收。只有发起和终确认由人做。
+// 业务负责人在“资料删除”页终确认后生成删除确认书（DC-编号）待客户签收。只有发起和终确认由人做。
 export default function ClosingDeletion({ code, isManager }) {
   const [st, setSt] = useState(null);
   const [open, setOpen] = useState(false);
@@ -45,7 +45,7 @@ export default function ClosingDeletion({ code, isManager }) {
   const req = st.request;
   const pending = req && (req.status === "pending" || req.status === "confirmed");
   const msg = req?.certificate_no ? `已删除 · 删除确认书 ${req.certificate_no} 待客户签收`
-    : req?.status === "pending" ? "已发起，等咨询业务负责人终确认"
+    : req?.status === "pending" ? "已发起，等业务负责人终确认"
       : st.ready ? "可以发起资料删除" : st.blocked_reason;
   // 六期 A169：节点状态由后端统一推导（与工序树同源）；处置节点按保留期倒计时
   const real = st.nodes || [...st.steps, { name: "处置", done: !!req?.certificate_no }];
@@ -81,14 +81,14 @@ export default function ClosingDeletion({ code, isManager }) {
         ) : isManager && !pending && !req?.certificate_no
           ? <button className="u-btn pri" disabled={!st.ready} title={st.ready ? undefined : "验收、复盘、归档完成后才能发起"}
             onClick={() => setOpen(true)}>发起资料删除</button>
-          : <span className="sub">项目经理发起，咨询业务负责人终确认</span>}
+          : <span className="sub">项目经理发起，业务负责人终确认</span>}
       </div>
       <ol className="lst sub mt8" aria-label="处置分工">
         {st.chain.map((c) => <li key={c.step}><b>{c.step}</b> · {c.by}：{c.what}</li>)}
       </ol>
       {open && (
         <div className="col g6 mt8">
-          <div className="sub">保留期到期后删除本项目客户资料；发起后由咨询业务负责人终确认。客户签回的验收单、删除确认书不在删除范围。</div>
+          <div className="sub">保留期到期后删除本项目客户资料；发起后由业务负责人终确认。客户签回的验收单、删除确认书不在删除范围。</div>
           <DeclareInputs code={code} value={typed} setValue={setTyped} declared={declared} setDeclared={setDeclared}
             text="本人确认验收、复盘、归档已完成，可以进入处置" />
           {error && <div className="err" role="alert">{error}</div>}

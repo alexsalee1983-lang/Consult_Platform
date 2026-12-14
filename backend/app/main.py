@@ -10,6 +10,7 @@ from sqlalchemy.exc import DataError
 from .api import (admin, agents, assist, audit, auth, cards, chat, conversations, deletions, deliverables, directory, evidence, expert_bench, health, indicators, portfolio,
                   tasks, kb, kb_batches, kb_feedback, kb_items, kb_panorama, kb_sources, projects, quality, quality_incidents, kb_health, runs, survey)
 from .api import panorama   # 四期 A25①
+from .api import cockpit   # 六期 A183 续（issue 1462）驾驶舱首屏聚合
 from .api import settings_rules   # 六期 C2
 from .api import search as search_api   # 六期 #1432 全局搜索
 from .api import survey_prep as survey_prep_api   # 六期 A105
@@ -146,6 +147,7 @@ app.include_router(projects.router)
 app.include_router(portfolio.router)
 app.include_router(indicators.router)
 app.include_router(panorama.router)
+app.include_router(cockpit.router)
 app.include_router(deletions.router)
 app.include_router(evidence.router)
 app.include_router(cards.router)

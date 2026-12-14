@@ -93,7 +93,7 @@ def test_strict_tier_refused(fake_store, fake_agent):
     code, c = _client("strict")
     with c:
         r = c.post(f"{_base(code, 'D1')}/form/import", files={"file": ("合同.txt", CONTRACT.encode(), "text/plain")})
-    assert r.status_code == 422 and "严格档" in r.text
+    assert r.status_code == 422 and "严格保护" in r.text
     assert not fake_store and not fake_agent
 
 

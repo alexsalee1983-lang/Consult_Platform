@@ -2,10 +2,10 @@
 
 1. 处置清单 inventory()：按授权台账（A104 / A79，只读）与保留承诺列客户资料类别、数量与处置方式：
    - 删除：客户资料原件、证据、摘要卡、章节版本、对话、运行记录——走删除约定（app/project/deletion.py，
-     保留期到期由平台发起、咨询业务负责人确认；客户书面要求可提前删除），凭证为删除记录；本模块不直接删数据；
-   - 按合同归档：已签字交付件（严格档只归档占位符版本）；
+     保留期到期由平台发起、业务负责人确认；客户书面要求可提前删除），凭证为删除记录；本模块不直接删数据；
+   - 按合同归档：已签字交付件（严格保护只归档占位符版本）；
    - 保留：审计日志（只有编号、计数和哈希，不含客户原文）；
-   - 严格档另列“现场设备上的客户资料”（平台未接收），现场删除并由客户对接人确认。
+   - 严格保护另列“现场设备上的客户资料”（平台未接收），现场删除并由客户对接人确认。
    计数只取 deletion.pending_counts 同一套口径，清单不含任何正文。
 2. 确认 confirm()：只有项目经理；删除项须二次确认（勾选“确认删除” + 输入项目代号）；审计 disposal.confirm 记清单哈希与计数，
    清单（计数）变了旧确认自动失效，须重新确认。
@@ -32,7 +32,7 @@ from . import client_docs, deletion, intake
 CONFIRM_ACTION, EXPORT_ACTION, ARCHIVE_ACTION = "disposal.confirm", "disposal.export", "project.archive"
 GATE_KINDS = ("acceptance", "disposal")          # 结项关口两份：验收单（A119）、数据处置确认书（A120）
 METHODS = {
-    "delete": "删除（按删除约定：保留期到期由平台发起、咨询业务负责人确认；客户书面要求可提前删除）",
+    "delete": "删除（按删除约定：保留期到期由平台发起、业务负责人确认；客户书面要求可提前删除）",
     "archive": "按合同归档（签字版随项目档案归档，平台副本随删除一并删除）",
     "retain": "保留（审计日志只有编号、计数和哈希，不含客户原文）",
     "onsite": "现场删除，由客户对接人现场确认（验收后 5 个工作日内）",
@@ -43,7 +43,7 @@ PROOF_OF = {"delete": "删除记录（编号、日期、计数、确认人）", 
 CATEGORIES = (
     ("documents", "客户资料原件与解析结果", "delete"),
     ("evidences", "证据（资料、访谈纪要、现场观察）", "delete"),
-    ("summary_cards", "严格档摘要卡", "delete"),
+    ("summary_cards", "严格保护摘要卡", "delete"),
     ("section_versions", "交付件章节版本与过程稿", "delete"),
     ("conversations", "顾问与 Agent 的对话", "delete"),
     ("runs", "交付链运行记录", "delete"),

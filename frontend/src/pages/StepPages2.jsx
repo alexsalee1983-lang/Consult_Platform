@@ -1,6 +1,6 @@
-// 六期 #1147 第二批：现场访谈 › 回收、验证（深度档），中期汇报 › 报告（总成 5.3，示意 54 v4 `#n2-back` `#n2-verify` `#n3-report`）。
+// 六期 #1147 第二批：现场访谈 › 回收、验证（深度交付），中期汇报 › 报告（总成 5.3，示意 54 v4 `#n2-back` `#n2-verify` `#n3-report`）。
 // 只复用已有接口与组件，不加接口、不加迁移：
-// 回收 = 资料（还缺的资料取驻场日报 GET /onsite/daily；严格档为摘要卡）｜纪要与观察（证据）｜访谈后待确认（PostInterview，从 中期汇报 › 事实 搬来）；
+// 回收 = 资料（还缺的资料取驻场日报 GET /onsite/daily；严格保护为摘要卡）｜纪要与观察（证据）｜访谈后待确认（PostInterview，从 中期汇报 › 事实 搬来）；
 // 验证 = 抽样记录按现场观察录入，只记结论与样本编号、不存配置原文，结论进事实清单；
 // 报告 = 差距分析报告一个交付件三侧面：工作台（交付件页）｜判定例外（差距判定清单，从 事实 搬来）｜专家审阅（评审意见里专家来源的）。
 import { useCallback, useEffect, useState } from "react";
@@ -133,7 +133,7 @@ export function BackPage({ code }) {
   const [tab, setTab] = useTab(["docs", "obs", "follow"]);
   if (!p) return <ProjectLoading code={code} error={error} onRetry={load} />;
   const strict = p.tier === "strict";
-  // 抽样记录（深度档 验证 页）不在这里重复列
+  // 抽样记录（深度交付 验证 页）不在这里重复列
   const items = (kinds) => (evs || []).filter((e) => kinds.includes(e.kind) && !(e.kind === "observation" && e.title?.startsWith(SAMPLE_PREFIX)));
   const reload = () => { load(); loadEvs(); };
   const b = base(p.code);
@@ -152,7 +152,7 @@ export function BackPage({ code }) {
         </>
       ))}
       {tab === "obs" && (strict
-        ? <div className="pnl pad sub" role="note">严格档不录纪要与观察，现场记录在客户现场去标识后按摘要卡提交。</div>
+        ? <div className="pnl pad sub" role="note">严格保护不录纪要与观察，现场记录在客户现场去标识后按摘要卡提交。</div>
         : <Evidence code={p.code} strict={false} only="note" items={evs && items(["interview", "observation"])} onChange={reload} />)}
       {tab === "follow" && (
         <>
@@ -170,7 +170,7 @@ export function BackPage({ code }) {
   );
 }
 
-// 现场访谈 › 验证（深度档）：按控制点抽样，只记结论与样本编号，不存配置原文；结论进事实清单，只做符合性初判
+// 现场访谈 › 验证（深度交付）：按控制点抽样，只记结论与样本编号，不存配置原文；结论进事实清单，只做符合性初判
 export function VerifyPage({ code }) {
   const { p, error, load } = useProject(code);
   const { evs, bad, load: loadEvs } = useEvidences(code);
@@ -181,7 +181,7 @@ export function VerifyPage({ code }) {
     return (
       <>
         {head(p, title)}
-        <EmptyState title="本项目不做技术抽样验证">验证只在深度档有；标准档的现场核对在 现场访谈 › 现场 和 回收 里完成。</EmptyState>
+        <EmptyState title="本项目不做技术抽样验证">验证只在深度交付有；标准深度的现场核对在 现场访谈 › 现场 和 回收 里完成。</EmptyState>
       </>
     );
   }
@@ -192,7 +192,7 @@ export function VerifyPage({ code }) {
       <section className="pnl pad" aria-label="抽样怎么记">
         <h2 className="h2">抽样怎么记</h2>
         <ol className="lst">
-          <li>客户同意抽样范围后开始；样本数在深度档上限内，不登记变更。</li>
+          <li>客户同意抽样范围后开始；样本数在深度交付上限内，不登记变更。</li>
           <li>点“录入纪要 / 观察”，类别选“现场观察”，标题写“{SAMPLE_PREFIX} · 控制点 · 样本编号 · 初判”（如 {SAMPLE_PREFIX} · 生产取数审批 · SMP-01～08 · 不符合）。</li>
           <li>正文只写抽样方法和结论（如“抽 8 张，6 张无审批记录”），不贴配置原文、截图、IP、账号。</li>
           <li>结论进事实清单（来源标“抽样”），只做符合性初判，不做测评结论。</li>
@@ -201,7 +201,7 @@ export function VerifyPage({ code }) {
       {bad && <LoadFail what="抽样记录" onRetry={loadEvs} />}
       {evs && p.tier !== "strict" && <SampleResults samples={samples} raw={(evs || []).filter((e) => e.kind === "document" && e.status !== "deleted" && e.title?.startsWith(SAMPLE_PREFIX)).length} />}
       {p.tier === "strict"
-        ? <div className="pnl pad sub" role="note">严格档抽样结论在客户现场去标识后按摘要卡提交，见 回收 › 摘要卡。</div>
+        ? <div className="pnl pad sub" role="note">严格保护抽样结论在客户现场去标识后按摘要卡提交，见 回收 › 摘要卡。</div>
         : <Evidence code={p.code} strict={false} only="note" items={evs && samples} onChange={() => { load(); loadEvs(); }} />}
       <div className="row mt8">
         <RelLink to={`${b}/n3-facts`}>中期汇报 › 事实（来源 抽样）</RelLink>
@@ -352,7 +352,7 @@ export function OnsiteRunPage({ code }) {
         </>
       )}
       {(tab === "rec" || tab === "obs") && (strict
-        ? <div className="pnl pad sub" role="note">严格档不录纪要与观察，现场记录在客户现场去标识后按摘要卡提交。</div>
+        ? <div className="pnl pad sub" role="note">严格保护不录纪要与观察，现场记录在客户现场去标识后按摘要卡提交。</div>
         : <>
           {tab === "rec" && <OnsiteRecord code={p.code} onDone={reload} />}
           <Evidence code={p.code} strict={false} only="note" items={evs && (tab === "rec" ? recs : obs)} onChange={reload} />

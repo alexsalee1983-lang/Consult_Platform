@@ -1,7 +1,7 @@
 // 六期 #1179（#924 前置①）：现场访谈 › 准备 = 访谈准备页（总成 5.3，示意 54 v4 `#n2-prep`），替换四期“输入”页。
 // 一个对象“这次现场怎么问、怎么看”：问卷对齐 → 提纲 → 观察清单 → 日程；离线包是导出动作。
 // 只复用已有接口，不加接口、不加迁移：
-// 问卷对齐 = 调研包发布状态（survey/d2/pack）+ 客户自评包（survey/selfeval；严格档为摘要卡导入，D09 #1169 保持在准备层）
+// 问卷对齐 = 调研包发布状态（survey/d2/pack）+ 客户自评包（survey/selfeval；严格保护为摘要卡导入，D09 #1169 保持在准备层）
 //            + 现场议程里需当场确认的题（survey/agenda：来源冲突、证据不足、开放题，按题去重合并到场次）；
 // 提纲 / 日程 = 访谈计划（A106 InterviewPlan，survey/interview-plan*）各一面；
 // 观察清单 = 各场提纲里“现场要看”的题按题去重（议程里现场核验类题，来源调研包）；
@@ -61,7 +61,7 @@ export function obsList(outline) {
   return [...by.values()];
 }
 
-// 六期 issue 1360（54 v4 f-m2-survey）：问卷全景。自评三档按题选项的成熟度顺序判（选项从低到高排，“不清楚”不计）：
+// 六期 issue 1360（54 v4 f-m2-survey）：问卷全景。自评三级按题选项的成熟度顺序判（选项从低到高排，“不清楚”不计）：
 // 最高一档 = 已具备，最低一档 = 未具备，其余 = 部分；作废的答案不计。
 export function selfLevel(f) {
   const i = (f.options || []).findIndex((o) => o.key === f.value);
@@ -253,7 +253,7 @@ function SurveyAlign({ code, strict }) {
       </div>
       {strict ? (
         <>
-          <div className="pnl pad sub mt8" role="note">严格档不发客户自评包：客户在现场去标识后按摘要卡提交，先登记书面同意再导入。</div>
+          <div className="pnl pad sub mt8" role="note">严格保护不发客户自评包：客户在现场去标识后按摘要卡提交，先登记书面同意再导入。</div>
           <StrictCards code={code} />
         </>
       ) : packs.bad ? <LoadFail what="调研包与客户自评" onRetry={packs.load} />
@@ -296,7 +296,7 @@ function ObsChecklist({ code }) {
 const MODES = [
   ["online", "在线", "现场能连公司网络时直接用平台"],
   ["offline", "离线包", "带 Word / Excel，回公司导入（资料回流）"],
-  ["strict", "严格档现场工具", "资料不出现场，只带回摘要卡"],
+  ["strict", "严格保护现场工具", "资料不出现场，只带回摘要卡"],
 ];
 
 export function lastExport(files) {
@@ -351,7 +351,7 @@ function OfflinePack({ code, strict }) {
           <button type="button" className="u-btn sm" disabled={busy || strict} onClick={xlsx}>下载资料回收台账</button>
           <button type="button" className="u-btn pri" disabled={busy || strict} onClick={pack}>导出离线包</button>
         </div>
-        {strict && <div className="sub mt6" role="note">严格档资料不出现场，不导出离线包，用现场工具带回摘要卡。</div>}
+        {strict && <div className="sub mt6" role="note">严格保护资料不出现场，不导出离线包，用现场工具带回摘要卡。</div>}
         {msg.ok && <div className="sub ok-msg mt6" role="status">{msg.ok}</div>}
         {msg.err && <div className="err sub mt6" role="alert">{msg.err}</div>}
       </section>

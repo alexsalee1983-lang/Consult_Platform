@@ -4,8 +4,8 @@ GET  /api/settings/rules                  当前规则集 r#、每项现值与�
 POST /api/settings/rules                  提议改规则（必须写理由），一次提议只出一张负责人审批卡；知识管理员
 POST /api/settings/rules/rollback         回退到某次已生效改动之后（0 = 文件值），同样走审批
 POST /api/settings/rules/writable-default 可写率默认组合（产品 × 行业 × 地域）；业务负责人写理由直接设定，升 r#
-54-v4（#917 分诊）：项目经理只读可进；知识管理员提议；咨询业务负责人审批（不直接提议）。
-GET  /api/settings/approvals              负责人审批卡：规则改动 + 运行层敏感项（原“二次确认”并入）；只给咨询业务负责人
+54-v4（#917 分诊）：项目经理只读可进；知识管理员提议；业务负责人审批（不直接提议）。
+GET  /api/settings/approvals              负责人审批卡：规则改动 + 运行层敏感项（原“二次确认”并入）；只给业务负责人
 POST /api/settings/approvals/{id}/approve 批准生效；发起人不能批自己的
 POST /api/settings/approvals/{id}/reject  驳回，旧值继续生效
 """
@@ -83,7 +83,7 @@ def rules_view(db: Session = Depends(get_db), user: User = Depends(current_user)
     pm = db.scalar(select(ProjectMember.user_id).where(ProjectMember.user_id == user.id,
                                                        ProjectMember.project_role == PROJECT_MANAGER).limit(1))
     if not (lead or km or pm is not None):
-        raise HTTPException(403, "规则与阈值只给项目经理（只读）、知识管理员、咨询业务负责人")
+        raise HTTPException(403, "规则与阈值只给项目经理（只读）、知识管理员、业务负责人")
     mode = "approve" if lead else "propose" if km else "readonly"
     return {**rule_set.view(db), "mode": mode, "can_propose": km, "can_approve": lead, "can_set_default": lead,
             "me": user.username}

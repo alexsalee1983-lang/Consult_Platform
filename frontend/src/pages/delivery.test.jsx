@@ -185,7 +185,7 @@ test("项目栏：项目管理组下两项——交付管理（四页签任一�
   expect(g.querySelector("a.on").textContent).toBe("交付管理1");
 });
 
-// 六期 #1149 D15：异常处理加“记录结论异议”——存为该交付件的客户意见卡（走机密级检测、严格档占位符、审计不记原文）
+// 六期 #1149 D15：异常处理加“记录结论异议”——存为该交付件的客户意见卡（走机密级检测、严格保护占位符、审计不记原文）
 function typeIn(node, text) {
   const proto = node.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   act(() => {
@@ -311,7 +311,7 @@ test("issue 1229 定制：默认值列、恢复默认（撤回留痕）、数据
   expect(btns.length).toBe(1);                         // 一次性且已用过的不能恢复
   await act(async () => btns[0].click());
   expect(calls).toEqual([["BANK-A", 1]]);
-  expect(c.querySelector('[aria-label="数据档位"]').textContent).toContain("标准数据档");
+  expect(c.querySelector('[aria-label="数据档位"]').textContent).toContain("标准保护");
   const inh = c.querySelector('[aria-label="继承自"]');
   expect(inh.textContent).toContain("公司模板");
   expect(inh.textContent).toContain("产品级流程模板");
@@ -361,7 +361,7 @@ test("issue 1229 交付件：总表（视图 / 四态 / 当前版本 / 客户手
   expect([...t.querySelectorAll("th")].map((x) => x.textContent)).toEqual(["交付件", "视图", "状态", "当前版本", "客户手里", "下一步"]);
   const rows = [...t.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((x) => x.textContent));
   expect(rows).toEqual([["现状差距分析", "Word", "客户确认中", "v4", "未发", "登记客户确认凭证"],
-    ["调研事实清单", "—", "内部评审", "v2", "—（内部）", "过质量门禁后签署"]]);
+    ["调研事实清单", "—", "待签署", "v2", "—（内部）", "过质量门禁后签署"]]);
   const o = c.querySelector('table[aria-label="对外文件"]');
   expect(o.textContent).toContain("周报");
   expect(o.textContent).toContain("v2 · 2027-01-10");

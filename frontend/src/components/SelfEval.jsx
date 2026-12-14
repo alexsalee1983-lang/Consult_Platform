@@ -15,7 +15,7 @@ function saveText(name, text) {
 }
 
 // 四期 E3②：客户自评包。从调研包按受访角色生成加密离线网页 + Excel 模板；顾问用公司邮箱发出，平台只记发出时间并到期提醒。
-// 交回的加密答卷在本机解密（口令不上传）后导入答案池；未答过半、与资料大面积不一致时先确认；可撤销本次导入。严格档不在这里做。
+// 交回的加密答卷在本机解密（口令不上传）后导入答案池；未答过半、与资料大面积不一致时先确认；可撤销本次导入。严格保护不在这里做。
 export default function SelfEval({ code, packs }) {
   const [list, setList] = useState([]);
   const [form, setForm] = useState({ pack: "", respondent_role: "", due_date: bjDayAfter(7) });

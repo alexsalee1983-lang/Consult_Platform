@@ -9,9 +9,9 @@
 
 会后离线确认表（offline_*）：只含已确认会议里会上标“待定”的项（会前打“会后确认”的项在会上也落为待定）。
 - 导出：复用 A107 交给客户的 Excel 版式（client_excel.build，kind=confirm，包号 MT-<会议号>），每项一行、下拉
-  “确认 / 按备注修改 / 仍待定”；严格档建议值不导出，用占位符。
+  “确认 / 按备注修改 / 仍待定”；严格保护建议值不导出，用占位符。
 - 导入：client_excel.read_back 按隐藏编号逐项对上、整份过机密级检测；只返回逐项建议（按建议确认 / 按回填 / 仍待定），
-  不落库，顾问逐项核对后再应用。严格档不收客户回填原文：备注一律丢弃，也不能“按回填”。
+  不落库，顾问逐项核对后再应用。严格保护不收客户回填原文：备注一律丢弃，也不能“按回填”。
 - 应用：已确认的会议只读（A167），每项经 meetings.correct() 追加一条更正（挂在该项上，过机密级检测）；
   追加过更正的待定项即视为已处理，不再进离线确认表。
 审计只记会议号、条数、计数和哈希，不记建议值、回填和备注原文。
@@ -38,7 +38,7 @@ from . import meetings as mt
 WEEKDAYS = "一二三四五六日"
 CHOICES = {"confirm": "确认", "follow": "按备注修改", "pending": "仍待定"}
 CHOICE_OF = {v: k for k, v in CHOICES.items()}
-STRICT_HINT = "建议：【严格档占位符，现场对照工作文件】"
+STRICT_HINT = "建议：【严格保护占位符，现场对照工作文件】"
 MISSING = ("missing", "blocked")
 MAX_MISSING = 10
 MAX_DECISIONS = 200
@@ -246,7 +246,7 @@ def offline_export(db: Session, user: User, project: Project, m: Meeting) -> tup
 
 
 def proposal(answer: str, note: str, strict: bool, has_suggestion: bool = True) -> str:
-    """客户回填 → 建议处理（纯函数）：选“确认”按建议确认（会上没给建议值的仍待定）；选“按备注修改”且写了备注按回填（严格档不收回填，留待定）；其余仍待定。"""
+    """客户回填 → 建议处理（纯函数）：选“确认”按建议确认（会上没给建议值的仍待定）；选“按备注修改”且写了备注按回填（严格保护不收回填，留待定）；其余仍待定。"""
     key = CHOICE_OF.get(answer.strip(), "")
     if key == "confirm" and has_suggestion:
         return "confirm"
@@ -305,7 +305,7 @@ def offline_apply(db: Session, user: User, project: Project, m: Meeting, decisio
             raise OfflineError(422, "只能选：按建议确认 / 按回填 / 仍待定")
         if choice == "follow":
             if _strict(project):
-                raise OfflineError(422, "严格档不收客户回填原文，只能按建议确认或仍待定")
+                raise OfflineError(422, "严格保护不收客户回填原文，只能按建议确认或仍待定")
             if not value:
                 raise OfflineError(422, f"“{r.label}”按回填须写改后内容")
             plan.append((r, f"离线确认：按客户回填改为 {value}"))

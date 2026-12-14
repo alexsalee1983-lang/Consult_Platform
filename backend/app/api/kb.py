@@ -10,12 +10,12 @@ GET  /api/kb/intake/{id}     投料详情，附前 20 个片段预览（去标�
 GET  /api/kb/intake/{id}/deid           去标识报告（不含原文）+ 去标识后预览
 POST /api/kb/intake/{id}/deid/rerun     带补充词重跑去标识（知识专家、知识管理员；补充词不保存）
 POST /api/kb/intake/{id}/deid/decision  确认去标识结果：pass / reject（知识管理员，不能是上传者本人；
-                                        B62 涉及客户/机构的例外再由咨询业务负责人批准）
-GET  /api/kb/deid/weekly                去标识处置周汇总（B62：咨询业务负责人、知识管理员；只有计数）
+                                        B62 涉及客户/机构的例外再由业务负责人批准）
+GET  /api/kb/deid/weekly                去标识处置周汇总（B62：业务负责人、知识管理员；只有计数）
 POST /api/kb/intake/{id}/source-fields  上传人补齐自动起草草稿的待补来源字段（#746）：
                              {"industry": 来源行业, "reuse": "allowed" | "denied"}；不是上传人 403，没有待补 409
 
-顾问也可以投料（架构设计：交付顾问“可以投料和反馈”）。投料只是原料，进入知识库还要去标识和双人审核。
+顾问也可以投料（架构设计：顾问“可以投料和反馈”）。投料只是原料，进入知识库还要去标识和双人审核。
 """
 from datetime import datetime
 
@@ -170,7 +170,7 @@ class DeidReportOut(BaseModel):
     reviewed_at: datetime | None
     comment: str
     preview: list[dict] = []
-    to_lead: bool = False           # AD33：无第二位知识管理员，已转咨询业务负责人确认
+    to_lead: bool = False           # AD33：无第二位知识管理员，已转业务负责人确认
 
 
 class TermIn(BaseModel):
@@ -246,7 +246,7 @@ def decide_deid(upload_id: int, body: DecisionIn, db: Session = Depends(get_db),
 @router.get("/deid/weekly")
 def deid_weekly(db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     if not roles_of(db, user.id) & {PROJECT_LEAD, KNOWLEDGE_ADMIN}:
-        raise HTTPException(403, "去标识周汇总只给咨询业务负责人、知识管理员")
+        raise HTTPException(403, "去标识周汇总只给业务负责人、知识管理员")
     return deid_flow.weekly(db)
 
 

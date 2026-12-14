@@ -6,7 +6,7 @@
 规则：
 1. 校验只报问题清单，不抛到一半；`validate()` 返回空列表才算通过（CI：tests/test_product_config.py）。
 2. 门禁规则只能从 GATE_KINDS 里选类型、填参数，配置里不能写代码。
-3. 提示词模板只允许 TEMPLATE_VARS 里的变量，平台固定的输出规则、严格档规则、资质边界说明不进配置。
+3. 提示词模板只允许 TEMPLATE_VARS 里的变量，平台固定的输出规则、严格保护规则、资质边界说明不进配置。
 4. 配置里的文字都要过机密级检测（`guard.check`）：配置进仓库，不得含口令、IP 等机密级内容，也不写客户信息。
 5. 配置版本 = 解析后内容规范化 JSON 的 sha256 前 12 位（改注释、空行不改版本）。
 """
@@ -167,7 +167,7 @@ class Industry:
     threats: tuple[str, ...]          # 威胁画像
     instructions: dict[str, str]      # 按步骤键追加的行业说明
     gates: tuple[Gate, ...]
-    tier_hint: str                    # 立项提示（如“涉及生产控制区时建议严格档”）
+    tier_hint: str                    # 立项提示（如“涉及生产控制区时建议严格保护”）
     version: str
     raw: dict[str, Any]
     expert_review: str = "pending"

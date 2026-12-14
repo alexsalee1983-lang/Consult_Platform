@@ -4,7 +4,7 @@
   单个离线网页（selfeval_page.html，CSP 禁止一切网络请求）内嵌加密题单，加密格式同现场工具
   （field-tool/README.md：PBKDF2-SHA256 60 万次 → AES-256-GCM，AAD = cp-field-package:1:selfeval）；
   随机口令只在生成响应里返回一次，不落库、不进审计和日志，由顾问另行告知客户。Excel 模板兜底（XlsxWriter，已装）。
-  同一调研包同一角色重新生成 → 版本 +1，未导入的旧版本作废（superseded）。严格档不在平台生成（在现场工具里导入）。
+  同一调研包同一角色重新生成 → 版本 +1，未导入的旧版本作废（superseded）。严格保护不在平台生成（在现场工具里导入）。
 - 导入：客户导出的加密答卷（kind = selfeval-answers）在浏览器本机解密，口令不上传；平台收到的是解密后的答案。
   校验包号与版本、包哈希、题号属于本包、重复导入、机密级（备注和表外内容过 guard，命中整批拒收）；
   全过直接进答案池（渠道 self_assess、来源 self，走 E3① 可信度与自动确认规则）；未答过半、与资料大面积不一致时
@@ -128,7 +128,7 @@ def mail_text(sp: SelfEvalPack) -> str:
 
 def generate(db: Session, user: User, project: Project, pack_code: str, role: str, due: date) -> dict:
     if project.tier == "strict":
-        raise SurveyError(422, "严格档的客户自评在现场工具里导入，平台只收摘要卡")
+        raise SurveyError(422, "严格保护的客户自评在现场工具里导入，平台只收摘要卡")
     pack = db.scalar(select(SurveyPack).where(SurveyPack.project_id == project.id, SurveyPack.code == pack_code))
     if pack is None:
         raise SurveyError(404, "调研包不存在")
@@ -230,7 +230,7 @@ def import_answers(db: Session, user: User, project: Project, sp: SelfEvalPack, 
                    answers: list[Answer], extras: list[dict], confirm: bool = False, via: str = "page") -> dict:
     """extras：表外内容（Excel 多出的题、认不出的回答等），和备注一起过 guard、列出给顾问，不入池。"""
     if project.tier == "strict":
-        raise SurveyError(422, "严格档的客户自评在现场工具里导入，平台只收摘要卡")
+        raise SurveyError(422, "严格保护的客户自评在现场工具里导入，平台只收摘要卡")
     from . import intake
     why = intake.data_refusal(db, project)        # 四期 A32 授权不先行
     if why:

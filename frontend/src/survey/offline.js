@@ -1,6 +1,6 @@
-// 四期 E2②b：调研助手现场端的离线壳与严格档定时导出提醒（纯逻辑，node --test 覆盖）。
+// 四期 E2②b：调研助手现场端的离线壳与严格保护定时导出提醒（纯逻辑，node --test 覆盖）。
 // 离线壳只缓存前端静态资源与页面壳（index.html、/assets/*、manifest）；接口响应、答卷内容一律不进缓存。
-// 普通档答卷草稿仍按 E2②a 存浏览器本地（draft.js）；严格档只在内存，不写 storage、不写 cache（决策记录 2026-11-24）。
+// 普通档答卷草稿仍按 E2②a 存浏览器本地（draft.js）；严格保护只在内存，不写 storage、不写 cache（决策记录 2026-11-24）。
 // 本文件同时被打进 /sw.js（vite.config.js 的 swPlugin 去掉 export 后拼接），所以不能 import 别的模块。
 
 export const CACHE_PREFIX = "cp-shell-";
@@ -53,7 +53,7 @@ export function precacheList(files) {
   return [...SHELL_PATHS, ...[...new Set(assets)].sort()];
 }
 
-// 是否注册离线壳：只给普通档；严格档不注册（现场端不留任何本机副本）
+// 是否注册离线壳：只给普通档；严格保护不注册（现场端不留任何本机副本）
 export const shellAllowed = (tier) => Boolean(tier) && tier !== "strict";
 
 export async function registerShell(nav, tier) {
@@ -62,7 +62,7 @@ export async function registerShell(nav, tier) {
   return true;
 }
 
-// —— 严格档定时导出摘要卡提醒（只在内存计时，不落盘）——
+// —— 严格保护定时导出摘要卡提醒（只在内存计时，不落盘）——
 export const REMIND_DEFAULT_MIN = 20;
 export const REMIND_MIN = 5;
 export const REMIND_MAX = 120;

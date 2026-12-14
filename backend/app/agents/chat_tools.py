@@ -50,7 +50,7 @@ SPECS: dict[str, tuple[str, dict[str, Any]]] = {
                        "query": {"type": "string", "description": "可选：按说明里的词过滤"},
                        "limit": _LIMIT}, "required": ["source"]}),
     "project.read": ("读当前项目的画像、交付件进度和待确认事项。", {"type": "object", "properties": {}}),
-    "project.evidence": ("读当前项目的证据：不带 code 返回证据清单；带 code（如 I-01、D-03、O-02，严格档为 S-01）"
+    "project.evidence": ("读当前项目的证据：不带 code 返回证据清单；带 code（如 I-01、D-03、O-02，严格保护为 S-01）"
                          "返回该证据正文，长的分段，用 offset 续读。引用事实时注明证据编号。",
                          {"type": "object", "properties": {
                              "code": {"type": "string", "description": "可选：证据编号"},
@@ -70,7 +70,7 @@ SPECS: dict[str, tuple[str, dict[str, Any]]] = {
     "help.my_tasks": ("查本人的待办（与“我的任务”页同一清单、同一排序）：待签、待复核、确认卡、知识任务卡、例外卡及截止。"
                       "用户问“我该做什么 / 有什么待办”时用；只给入口，不代办。",
                       {"type": "object", "properties": {"limit": _LIMIT}}),
-    "help.gaps": ("查当前项目按产品和章节的缺口与输入清单：客户提供（严格档只列摘要卡评估项）、顾问或专家补"
+    "help.gaps": ("查当前项目按产品和章节的缺口与输入清单：客户提供（严格保护只列摘要卡评估项）、顾问或专家补"
                   "（只有你知道的项、等专家 / 等成稿 / 等项目沉淀的知识缺格）、Agent 自动补（只给条数，不列）；"
                   "另给公司经验访谈题。用户问“还缺什么 / 要客户给什么 / 我能补什么”时用。经验访谈时一次只问一题，"
                   "答完再问下一题，全部答完把要点整理成一段，请用户到投料箱提交；对话里不执行写入。",

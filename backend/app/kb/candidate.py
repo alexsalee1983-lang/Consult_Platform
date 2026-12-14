@@ -2,7 +2,7 @@
 
 - 进入候选：B10（autopublish）、B11（agent_review）自动发布通过时，KB_CANDIDATE_SHADOW 开启（默认）就调 stage()：
   切好检索切片、排向量化，status=candidate、记 candidate_since；不改条目的 current_version_id，
-  交付侧（search 默认、工具、导出）继续用旧的已发布版本（若有）。人工审核发布不经这里，照旧直接发布。
+  交付侧（search 默认、工具、导出）继续用旧的已发布版本（若有）。人工审核后发布不经这里，照旧直接发布。
 - 晋级：promote_due()（worker 每日排 kb.candidate_promote 任务；应急 python -m app.cli kb-candidate-promote [--dry-run]）
   逐个看候选：抽检判不通过 → 退回人工审核（return_to_review）；抽检还没判 → 等；
   满 KB_CANDIDATE_DAYS 天、自动发布未暂停 → 晋级（review.publish，切换现行版本、旧版本已替代）。

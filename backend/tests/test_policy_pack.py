@@ -126,7 +126,7 @@ def test_non_member_404_and_strict_refused(proj):
     with logged_in_client(app, u) as c3:
         r = c3.post(f"/api/projects/{strict}/policy-pack/comments",
                     files={"file": ("x.docx", _comment_docx([("1　安全运营管理办法", ["改一下"])]))})
-        assert r.status_code == 422 and "严格档" in r.json()["detail"]
+        assert r.status_code == 422 and "严格保护" in r.json()["detail"]
 
 
 def test_add_from_library_over_contract_makes_change_order(proj, model):  # noqa: F811

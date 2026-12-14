@@ -46,15 +46,15 @@ test("issue 1223 关键发现：判定分布按符合 / 部分符合 / 不符合
   assert.deepEqual(findingParts(null), []);
 });
 
-test("issue 1223 交付件环：已完成 / 进行中 / 等我 / 未就绪，去掉的不算", () => {
+test("issue 1223 交付件环：状态文案取 DELIV_STATUS（A194），去掉的不算", () => {
   const ds = [{ code: "D1", status: "signed" }, { code: "D2", status: "drafting" }, { code: "D3", status: "review" },
     { code: "D4", status: "not_started" }, { code: "D5", status: "drafting", dropped: true }];
-  assert.deepEqual(delivParts(ds).map((p) => [p.label, p.value]), [["已完成", 1], ["进行中", 1], ["等我", 1], ["未就绪", 1]]);
+  assert.deepEqual(delivParts(ds).map((p) => [p.label, p.value]), [["已签署", 1], ["起草中", 1], ["待签署", 1], ["未开始", 1]]);
 });
 
-test("issue 1223 项目栏档位行：咨询档 · 数据档", () => {
-  assert.equal(railTier({ depth: "standard", tier: "standard" }), "标准档 · 标准数据档");
-  assert.equal(railTier({ depth: "deep", tier: "strict" }), "深度档 · 严格档");
-  assert.equal(railTier({ tier: "standard" }), "标准档 · 标准数据档");
+test("issue 1223 项目栏档位行：交付深度 · 数据保护（术语表 T01/T02）", () => {
+  assert.equal(railTier({ depth: "standard", tier: "standard" }), "标准 · 标准保护");
+  assert.equal(railTier({ depth: "deep", tier: "strict" }), "深度 · 严格保护");
+  assert.equal(railTier({ tier: "standard" }), "标准 · 标准保护");
   assert.ok(TIER_SCOPE.standard.no.includes("月度例会"));
 });

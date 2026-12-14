@@ -83,7 +83,7 @@ SOURCE_TYPES = {
 # 脱敏状态
 DEID_STATUSES = {"pending": "未脱敏", "passed": "已脱敏", "not_needed": "无需脱敏"}
 # 可见角色（第一期售前只定义，不开放）
-VISIBLE_ROLES = {"consultant": "交付顾问", "presales": "售前", "admin": "管理员"}
+VISIBLE_ROLES = {"consultant": "顾问", "presales": "售前", "admin": "管理员"}
 # 依据（L4）的生效状态
 REF_STATUSES = {"current": "现行", "upcoming": "即将实施", "repealed": "已废止", "superseded": "已被替代"}
 
@@ -176,7 +176,7 @@ def check_tags(stage: str, capabilities: list[str], industries: list[str]) -> No
 def check_source(source_type: str, source_detail: str) -> None:
     if source_type not in SOURCE_TYPES:
         raise MetaError(f"来源取值不对：{source_type!r}，可选 {', '.join(SOURCE_TYPES)}")
-    # 六期 A96（负责人 2026-12-04）：内部资料整体授权，测试期不卡、不逐份填授权编号；客户撤回与严格档另由台账照拦
+    # 六期 A96（负责人 2026-12-04）：内部资料整体授权，测试期不卡、不逐份填授权编号；客户撤回与严格保护另由台账照拦
 
 
 def check_reference(layer: str, ref_document: str, ref_version: str, ref_status: str) -> None:

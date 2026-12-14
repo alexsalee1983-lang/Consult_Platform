@@ -9,7 +9,7 @@
 答案按“触发 + 主题”汇进萃取问题（signal=ask_now，复用 F4 派题与 B46 一键认可），证据只写项目数、产品、章节，
 由知识专家一键认可 / 改 / 不认。
 封顶：每人每周（周一起，UTC）最多 settings.ask_now_weekly_cap 题（规则配置，默认 3），同一人同触发同主题
-RECENT_DAYS 天内不重问；严格档、未同意回流的项目不问。开关跟 B46 静默萃取（SILENT_MINING），生产一律不生效。
+RECENT_DAYS 天内不重问；严格保护、未同意回流的项目不问。开关跟 B46 静默萃取（SILENT_MINING），生产一律不生效。
 审计只记编号、触发、选项序号，不记原文。
 """
 from __future__ import annotations

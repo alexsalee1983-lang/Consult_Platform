@@ -1,3 +1,4 @@
+import { DELIV_STATUS } from "./api.js";
 // 四期 A26 交付件页四个模式：① 起草 ② 评审与修订 ③ 定稿签署 ④ 客户确认。模式由状态推出，不单独存。
 
 // d：交付件；so：签署状态（signoff）；rv：一键修订状态（revise，可缺）
@@ -29,10 +30,8 @@ export function reviseNote(rv) {
 // 五期 A55 交付件页“一个状态”：只给一个状态标签，不再列模式条和签署流程步骤（docs/交付链人机分工与页面.md 第一节）
 export function statusLabel(d, so) {
   const status = so?.status || d?.status;
-  if (status === "signed") return "已签署";
-  if (status === "review") return "待项目经理签署";
-  if (status === "drafting" || d?.sections?.length) return "草稿 · 顾问审核";
-  return "等待起草";
+  if (status === "signed" || status === "review") return DELIV_STATUS[status].label;   // A194：交付件状态唯一定义在 api.js
+  return DELIV_STATUS[status === "drafting" || d?.sections?.length ? "drafting" : "not_started"].label;
 }
 
 // 五期 A55“现在要你做”：一行一件，做完消失。程序核对没过、该提交、该签署都变成这里的一行；
@@ -77,12 +76,12 @@ export function nowTodos({ d, so, cards = 0, isManager = false, edit = "doc", fo
     }
   }
   if (status === "review") {
-    // 六期 #1133：深度档签署链 起草 → 项目经理复核 → 知识专家审阅 → 签署
-    if (so?.can_expert_review) out.push({ key: "expert", act: "expert", text: "知识专家审阅", hint: "深度档：审阅通过后项目经理才能签；驳回回到起草" });
+    // 六期 #1133：深度交付签署链 起草 → 项目经理复核 → 知识专家审阅 → 签署
+    if (so?.can_expert_review) out.push({ key: "expert", act: "expert", text: "知识专家审阅", hint: "深度交付：审阅通过后项目经理才能签；驳回回到起草" });
     const dflt = so?.defaulted > 0
       ? `其中 ${so.defaulted} 处按默认写法${so.defaulted_sections?.length ? `（第 ${so.defaulted_sections.join("、")} 章）` : ""}；` : "";
     if (isManager) out.push({ key: "sign", act: "sign", text: "签署", hint: dflt + (so?.sign_block || so?.expert_block || separationNote(so) || "签署后正文只读") });
-    else if (so?.expert_block && !so?.can_expert_review) out.push({ key: "sign", wait: true, text: "等知识专家审阅", hint: "深度档：审阅通过后由项目经理签署" });
+    else if (so?.expert_block && !so?.can_expert_review) out.push({ key: "sign", wait: true, text: "等知识专家审阅", hint: "深度交付：审阅通过后由项目经理签署" });
     else out.push({ key: "sign", wait: true, text: "等项目经理签署", hint: separationNote(so) || "写签分离：另一位项目经理签" });
     return out;
   }

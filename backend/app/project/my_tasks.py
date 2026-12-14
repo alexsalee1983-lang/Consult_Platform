@@ -5,7 +5,7 @@
 以及抽检、公司做法确认、来源确认、客户自评（四期 E3②：自评包到期前一天、当天提醒发包人，逾期 2 天升级项目经理，
 阶段由 worker 的 selfeval.scan_reminders 推进）。
 - 只列本人有权处理的（项目类只看本人是成员的项目；待签署只给项目经理；知识类按知识角色；
-  去标识给知识管理员；资料删除给咨询业务负责人，不必是成员，只给项目代号）；
+  去标识给知识管理员；资料删除给业务负责人，不必是成员，只给项目代号）；
   本人按规则不能处理的（作者不能审自己的版本、上传者不能确认去标识、发起人不能确认删除）照样列出、
   写明要谁处理，排在最后，不占额度。
 - 知识审核按角色拆成内容审核（知识专家，一键进专家工作台对应卡）和合规审核（知识管理员）；
@@ -13,7 +13,7 @@
 - #1151 D30/D32：待内容审核的公司做法候选出“公司做法确认”卡、基准数据（BMK）出“基准数据认可”卡（进专家工作台）；
   来源确认按网站聚成一张卡给知识管理员（审批队列“来源确认”页签）。
 - #1151 D31：知识审批卡（内容 / 合规审核、公司做法、基准数据、来源确认）3 个工作日未处理标已提醒、排今天必须，
-  7 天未处理升级：咨询业务负责人收一张“知识待办超时”汇总卡（只给条数）；规则同确认卡（loops.REMIND_WORKDAYS / ESCALATE_DAYS）。
+  7 天未处理升级：业务负责人收一张“知识待办超时”汇总卡（只给条数）；规则同确认卡（loops.REMIND_WORKDAYS / ESCALATE_DAYS）。
 - 影响 = 引用该对象的在办项目数 + 交付件数（未删除、未验收）；不确定度 = Agent 置信度的补数或“存疑”标记，
   拿不到的按 0。分数 = (1 + 影响权重 × 影响) × (1 + 不确定度权重 × 不确定度)；同分按创建时间从早到晚。
 - 每日额度：前 N 项（不含被拦的）当天处理，超出的折叠（folded）。权重和额度在配置里（TASKS_*）。
@@ -67,7 +67,7 @@ from .loops import REMIND_TEXT
 KINDS: dict[str, str] = {
     "confirmation": "确认卡",
     "deliverable_review": "待签署",
-    "expert_review": "专家审阅",                         # 六期 #1133：深度档签署前知识专家审阅（app/project/quality.py）
+    "expert_review": "专家审阅",                         # 六期 #1133：深度交付签署前知识专家审阅（app/project/quality.py）
     "kb_content": "知识内容审核",
     "kb_compliance": "知识合规审核",
     "recheck": "待复审",
@@ -77,20 +77,20 @@ KINDS: dict[str, str] = {
     "practice": "公司做法确认",
     "source_confirm": "来源确认",
     "benchmark": "基准数据认可",                       # #1151 D32：BMK 条目单列，专家认可
-    "kb_overdue": "知识待办超时",                     # #1151 D31：知识审批卡 7 天未处理，升级给咨询业务负责人
+    "kb_overdue": "知识待办超时",                     # #1151 D31：知识审批卡 7 天未处理，升级给业务负责人
     "selfeval": "客户自评",
-    "poison": "疑似投毒处置",                           # 四期 B42：知识管理员核实、咨询业务负责人批准
+    "poison": "疑似投毒处置",                           # 四期 B42：知识管理员核实、业务负责人批准
     "run_delay": "交付链延迟",
-    "incident_contain": "质量事件遏制超时",              # 六期 A143：P1 4 小时、P2 1 个工作日内没遏制，给咨询业务负责人
+    "incident_contain": "质量事件遏制超时",              # 六期 A143：P1 4 小时、P2 1 个工作日内没遏制，给业务负责人
     "early_start": "先行启动确认",                     # 六期 F2（LD5）：合同未签先行启动，待部门负责人确认（app/project/intake.py）
-    "kb_tradeoff": "知识取舍",                         # #1128：是否等补齐，给咨询业务负责人、抄送项目经理（app/project/depth.py）
+    "kb_tradeoff": "知识取舍",                         # #1128：是否等补齐，给业务负责人、抄送项目经理（app/project/depth.py）
     "kb_gap": "知识缺口",                               # 五期 B45：萃取题、征集卡（app/kb/gap_plan.py）
     "kb_alarm": "入库报警",                             # 四期 B41⑥：采集回传入库数为 0 或正文率低（app/kb/gap_loop.py）
     "extraction": "补经验：回答与认可",               # 六期 F2（EX7）卡名与页标题一致；#696：F4 萃取题、B46 静默萃取候选做法（app/project/extraction_trigger.py）
     "slot_proposal": "新增槽位提议",                    # 六期 B72：零命中聚类（app/kb/demand_discovery.py）
     "slot_change": "槽位删减待认可",                    # 六期 B72：防刷绿，删减或降级须知识专家认可
     "rule_calibration": "规则校准",                     # 六期 B73：签字交付件校准背离（app/kb/sign_calibration.py）
-    "rule_change": "规则变更待审",                      # 六期 B57：月度试写校准的阈值调整建议，给咨询业务负责人（app/kb/trial_calibration.py）
+    "rule_change": "规则变更待审",                      # 六期 B57：月度试写校准的阈值调整建议，给业务负责人（app/kb/trial_calibration.py）
     "golden_nominate": "黄金样例认可",                  # 六期 B61：签署终版且客户验收后自动提名（app/kb/golden_nominate.py）
     "capacity_trade": "排不上，需取舍",                 # #791：专家本周工时排满，给负责人（app/project/capacity_trade.py）
     "ingest_exception": "入库例外",                     # #1249：入库流水线例外清单（app/kb/ingest_run.py exceptions），一张汇总卡给知识管理员
@@ -104,18 +104,18 @@ KINDS: dict[str, str] = {
     "manday_deviation": "人日偏差提醒",                # issue 1298：实际与计划人日差超过 0.5 天（app/project/plan_mandays.py）                  # 六期 A104：承诺签回日期到了还没签回（app/project/intake.py）
     "slot_signoff": "槽位认可",                         # #857：v0 槽位待产品专家认可（app/kb/expert_signoff.py）
     "domain_review": "统一域复核",                      # #857：12 统一控制域草案待专家复核
-    "quarter_review": "季度评审",                       # 六期 A175：给咨询业务负责人（app/services/quarter_review.py）
+    "quarter_review": "季度评审",                       # 六期 A175：给业务负责人（app/services/quarter_review.py）
     "interview": "萃取访谈",                            # 六期 B49④：受访人、知识专家（app/project/interview.py）
     "ask_now": "补经验",                                # 六期 B49②：签署、结项、没按推荐选后的一句话问题（app/project/ask_now.py）
     "approval": "负责人审批",                           # 六期 C2：规则与阈值、运行层敏感项改动（app/services/rule_set.py）
     "gateway_queue": "网关排队",                        # 六期 #922：网关排队超过阈值，给系统管理员（总成 2.3）
     "backup_overdue": "备份超时",                       # #1152 D39：超过 26 小时没有成功备份，给系统管理员
-    "audit_chain": "审计哈希链校验失败",                # 六期 A152：给咨询业务负责人（审计员没有“我的任务”）
-    "template_approval": "公司模板审批",                # #1150 D20：知识管理员上传的新版本，给咨询业务负责人（app/project/doc_templates.py）
+    "audit_chain": "审计哈希链校验失败",                # 六期 A152：给业务负责人（审计员没有“我的任务”）
+    "template_approval": "公司模板审批",                # #1150 D20：知识管理员上传的新版本，给业务负责人（app/project/doc_templates.py）
     "kb_archive": "归档候选",                           # #1150 D24：180 天零引用归档候选批卡，给知识管理员（app/kb/cite_archive.py）
-    "kb_purchase": "决定采购",                          # #1234 K2：付费标准采集机拿不到原件，给咨询业务负责人（app/kb/gap_purchase.py）
+    "kb_purchase": "决定采购",                          # #1234 K2：付费标准采集机拿不到原件，给业务负责人（app/kb/gap_purchase.py）
     "client_request": "客户承诺待落实",                 # #1237 G2：客户书面要求 5 个工作日、安全事件 24 小时通知，给项目经理
-    "client_overdue": "客户承诺超期",                   # #1237 G2：超过期限未落实，升级给咨询业务负责人（app/project/client_requests.py）
+    "client_overdue": "客户承诺超期",                   # #1237 G2：超过期限未落实，升级给业务负责人（app/project/client_requests.py）
     "daily_report": "驻场日报",                         # issue 1345：日报“发项目组”，给其他项目成员，看过即收（app/project/onsite_daily.py）
 }
 # 统一卡片格式：推荐处理按钮文字、预计分钟数、情况栏缺省说明（按类别）
@@ -137,7 +137,7 @@ MINUTES = {"confirmation": 2, "early_start": 2, "kb_tradeoff": 3, "deliverable_r
            "template_approval": 5, "kb_archive": 10, "client_request": 10, "client_overdue": 3,
            "daily_report": 3, "kb_purchase": 3}         # #857：按条数乘（count），SOC / IRE 各约 1 人天、统一域约 0.5 人天
 SITUATION = {"deliverable_review": "交付件已提交，等你签署",
-             "expert_review": "深度档交付件经项目经理复核，等你审阅后才能签署", "kb_content": "知识条目待内容审核",
+             "expert_review": "深度交付的交付件经项目经理复核，等你审阅后才能签署", "kb_content": "知识条目待内容审核",
              "kb_compliance": "知识条目待合规审核", "recheck": "已发布条目待复审", "deid": "上传资料去标识待确认",
              "deletion": "项目资料删除申请待确认", "sample": "已发布条目待抽检", "practice": "公司做法待认可", "benchmark": "基准数据待认可",
              "kb_overdue": "知识审批卡超过 7 天没人处理",
@@ -485,7 +485,7 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-KB_REMIND_TEXT = {1: "（已 3 个工作日未处理）", 2: "（已 7 天未处理，已升级咨询业务负责人）"}
+KB_REMIND_TEXT = {1: "（已 3 个工作日未处理）", 2: "（已 7 天未处理，已升级业务负责人）"}
 
 
 def _remind(tasks: list[Task], now: datetime) -> None:
@@ -506,7 +506,7 @@ def _confirm_queue(db: Session) -> list[dict]:
 
 
 def _kb_overdue(db: Session, now: datetime, submitted: list[datetime | None] | None = None) -> list[Task]:
-    """#1151 D31：超 7 天没人处理的知识待审版本与来源确认缺口，只给条数，咨询业务负责人督办。
+    """#1151 D31：超 7 天没人处理的知识待审版本与来源确认缺口，只给条数，业务负责人督办。
     submitted：本次已读过的待审版本提交时间（知识角色的待审路由），没有才另查一次。"""
     from ..kb import gap_pool
     from .loops import ESCALATE_DAYS
@@ -997,7 +997,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             tasks.append(Task(kind="retro_team", ref_id=pid, project_code=code, link=f"/project/{code}/n5-close?tab=retro",
                               title="结项复盘：补一条你的经验", impact=1.0,
                               situation="项目经理已填复盘三问，团队每人补一条，提交知识中心时一并去标识"))
-    if codes and KNOWLEDGE_EXPERT in roles:                  # 六期 #1133：深度档待知识专家审阅
+    if codes and KNOWLEDGE_EXPERT in roles:                  # 六期 #1133：深度交付待知识专家审阅
         from . import quality
 
         from . import configs, depth
@@ -1005,7 +1005,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
         ds = list(db.scalars(select(Deliverable).where(Deliverable.status == "review",
                                                        Deliverable.project_id.in_(codes))))
         ids = sorted({d.project_id for d in ds})
-        configs.prefetch(db, ids)                        # 档位一次取齐，深度档以外的整项目跳过（免 N+1）
+        configs.prefetch(db, ids)                        # 档位一次取齐，深度交付以外的整项目跳过（免 N+1）
         deep = {pj.id: pj for pj in db.scalars(select(Project).where(Project.id.in_(ids)))
                 if depth.get(db, pj) == "deep"}
         for d in ds:
@@ -1182,7 +1182,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             rep = reps.get(u.id)
             tasks.append(Task(kind="deid", ref_id=u.id, title="上传：去标识例外涉及客户，待批准",
                               link=f"/kb/intake?id={u.id}", impact=1.0, created_ts=_ts(u.created_at),
-                              blocked="你是上传者或已确认的知识管理员，需另一位咨询业务负责人批准"
+                              blocked="你是上传者或已确认的知识管理员，需另一位业务负责人批准"
                               if me in (u.uploaded_by, rep.reviewed_by if rep else "") else ""))
     lead_q = _once(db, "deid_to_lead", lambda: deid_flow.to_lead_ids(db)) if PROJECT_LEAD in roles else set()
     if lead_q:                                          # #969 AD33：无第二位知识管理员，转负责人确认
@@ -1192,7 +1192,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
             tasks.append(Task(kind="deid", ref_id=u.id, title="上传：去标识待确认（无其他知识管理员）",
                               link=f"/kb/intake?id={u.id}", impact=1.0, created_ts=_ts(u.created_at),
                               situation=deid_flow.pending_reason(u, reps.get(u.id)),
-                              blocked="你是上传者，需另一位咨询业务负责人确认" if u.uploaded_by == me else ""))
+                              blocked="你是上传者，需另一位业务负责人确认" if u.uploaded_by == me else ""))
     if KNOWLEDGE_ADMIN in roles:
         def _deid_admin() -> list[tuple[KbUpload, str]]:
             ups = list(db.scalars(select(KbUpload).where(KbUpload.status == "deid_pending", KbUpload.id.not_in(owner_q))))
@@ -1242,7 +1242,7 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
     if SYS_ADMIN in roles:                              # 六期 #922：网关排队超过阈值，恢复正常后卡自动消失
         tasks.extend(_gateway_queue())
         tasks.extend(_backup_overdue(db))               # #1152 D39：备份超时，下一次备份成功后卡自动消失
-    if PROJECT_LEAD in roles:                           # #1151 D31：知识审批卡 7 天未处理，升级给咨询业务负责人
+    if PROJECT_LEAD in roles:                           # #1151 D31：知识审批卡 7 天未处理，升级给业务负责人
         tasks.extend(_once(db, "kb_overdue", lambda: _kb_overdue(db, _utcnow(), submitted)))
     if PROJECT_LEAD in roles:                           # 六期 A152：审计哈希链校验失败，下一次校验通过后卡自动消失
         tasks.extend(_audit_chain(db))
@@ -1251,13 +1251,13 @@ def collect_items(db: Session, user: User, routed: bool = False) -> list[Task]:
                             .options(selectinload(ProjectDeletion.project))):
             tasks.append(Task(kind="deletion", ref_id=d.id, title=f"删除终确认：{d.project.code}", project_code=d.project.code,
                               link=f"/projects?tab=deletions&id={d.id}", impact=1.0, created_ts=_ts(d.requested_at),
-                              blocked="你是发起人，需另一位咨询业务负责人确认" if d.requested_by == me else ""))
+                              blocked="你是发起人，需另一位业务负责人确认" if d.requested_by == me else ""))
         from ..services import rule_set                # 六期 C2：负责人审批卡（规则与阈值、运行层敏感项）
 
         for c in rule_set.pending_cards(db):
             tasks.append(Task(kind="approval", ref_id=c["id"], title=f"{c['title']} #{c['id']}",
                               link=f"/settings/rules?approval={c['id']}", impact=1.0, created_ts=_ts(c["created_at"]),
-                              blocked="你是发起人，需另一位咨询业务负责人审批" if c["requested_by"] == me else ""))
+                              blocked="你是发起人，需另一位业务负责人审批" if c["requested_by"] == me else ""))
     if PROJECT_LEAD in roles:                          # 六期 F2（LD5）：先行启动待部门负责人确认，开工阻断项出卡
         from .intake import pending_early_starts
 
@@ -1321,7 +1321,7 @@ def _backup_overdue(db: Session) -> list[Task]:
 
 
 def _audit_chain(db: Session) -> list[Task]:
-    """审计哈希链最近一次校验失败（worker 每小时或审计员手动）：推卡给咨询业务负责人，请其指定调查人、决定是否通报。"""
+    """审计哈希链最近一次校验失败（worker 每小时或审计员手动）：推卡给业务负责人，请其指定调查人、决定是否通报。"""
     row = _once(db, "audit_chain", lambda: audit.chain_alert(db))
     if row is None:
         return []
@@ -1435,7 +1435,7 @@ def _client_requests(db: Session, managed: set[int], codes: dict[int, str]) -> l
                         situation=("客户误交资料已删除：24 小时内告知客户" if r.kind == "misfiled"
                                    else "安全事件：发现后 24 小时内通知客户" if incident else "客户书面要求：5 个工作日内落实"),
                         supplement=f"期限：{beijing(due):%m-%d %H:%M}（北京时间）",
-                        impact_text="超期会升级给咨询业务负责人；这是对客户的合同承诺"))
+                        impact_text="超期会升级给业务负责人；这是对客户的合同承诺"))
     return out
 
 

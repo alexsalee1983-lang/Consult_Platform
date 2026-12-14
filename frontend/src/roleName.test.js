@@ -27,7 +27,7 @@ test("前端源码（含注释）不出现“项目负责人”", () => {
   assert.deepEqual(bad, []);
 });
 
-test("project_lead 角色显示名为“咨询业务负责人”", () => {
+test("project_lead 角色显示名为“业务负责人”（术语表 T12）", () => {
   const auth = readFileSync(join(SRC, "auth.jsx"), "utf8");
-  assert.match(auth, /project_lead:\s*"咨询业务负责人"/);
+  assert.match(auth, /project_lead:\s*"业务负责人"/);
 });

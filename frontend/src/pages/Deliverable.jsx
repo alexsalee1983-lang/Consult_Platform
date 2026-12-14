@@ -149,7 +149,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
   const editorRef = useRef(null);     // 编辑器：range() / insert()；未加载完时按正文末尾处理
   const bodyRef = useRef("");
   bodyRef.current = edit?.body ?? "";
-  // 六期 A184：正文本机暂存（严格档不落盘），保存成功或取消清除；回来时提示恢复
+  // 六期 A184：正文本机暂存（严格保护不落盘），保存成功或取消清除；回来时提示恢复
   const draft = useDraft(`sec:${code}:${dcode}:${seq}`, edit ? edit.body : null,
     edit ? edit.base : s && s.version === s.current_version ? s.body : undefined, persist);
 
@@ -677,8 +677,8 @@ export default function Deliverable({ code, dcode }) {
       )}
       {error && <div className="err">{error.message}</div>}
       {strict && (
-        <div className="note-vio" role="note" aria-label="严格档">
-          严格档项目：只写占位符版本，不写真名、IP、产品名和原话。
+        <div className="note-vio" role="note" aria-label="严格保护">
+          严格保护项目：只写占位符版本，不写真名、IP、产品名和原话。
           <details className="mt6">
             <summary>详情</summary>
             占位符如【客户】【系统A】【人员1】，来源标 [S-xx]，平台写入时检查。导出的 Word 带回现场，用现场工具按对照表回填成正式稿。
