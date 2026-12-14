@@ -546,6 +546,7 @@ MATRIX = [
     (("GET", "/api/projects/GRID-B/pm", None), (404, 404, 403, 403, 403)),
     (("GET", "/api/projects/BANK-A/health", None), (200, 404, 403, 403, 403)),   # 六期 #1149 D13 项目卡五灯
     (("GET", "/api/projects/GRID-B/health", None), (404, 404, 403, 403, 403)),
+    (("GET", "/api/projects/health", None), (200, 200, 403, 403, 403)),   # #1422 批量健康：只含本人所在项目，同项目列表
     (("GET", "/api/projects/BANK-A/pm/weekly-report", None), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/BANK-A/pm/weekly-report/export", {}), (200, 404, 403, 403, 403)),
     (("POST", "/api/projects/GRID-B/pm/weekly-report/export", {}), (404, 404, 403, 403, 403)),

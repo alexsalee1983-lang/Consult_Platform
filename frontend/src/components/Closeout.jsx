@@ -10,6 +10,7 @@ import Disposal from "./Disposal.jsx";
 import { useAuth } from "../auth.jsx";
 import RelLink from "./RelLink.jsx";
 import { delivName } from "../delivNames.js";   // 六期 #920：界面只写中文名
+import { fmtTime } from "../localDate.js";
 
 // 项目驾驶舱的“结项清单”与“终止项目”（四期 A31 ⑦⑧）：成员可看清单；终止仅项目经理可见，需填原因并二次确认
 // 四期 A38：清单加未处理修订指令与结项复盘；六期 A169 起收尾顺序为 验收 → 复盘 → 归档 → 处置，验收不再等复盘
@@ -64,7 +65,7 @@ function ArchiveJobs({ code, isManager, canMake }) {
             const [n, c] = JOB_NAME[j.status] || [j.status, "c-n"];
             return (
               <li key={j.job_id} className="sb">
-                <span>{j.at.slice(0, 16).replace("T", " ")} · {j.by}{j.error ? ` · ${j.error}` : ""}</span>
+                <span>{fmtTime(j.at)} · {j.by}{j.error ? ` · ${j.error}` : ""}</span>
                 <span className="row"><span className={`u-chip ${c}`}>{n}</span>
                   {isManager && j.status === "done" && (
                     <button className="u-btn sm" disabled={busy} onClick={() => run(() => api.archiveDownload(code, j.job_id))}>下载</button>

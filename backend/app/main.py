@@ -62,6 +62,18 @@ _settings = get_settings()
 check_settings(_settings)  # 配置不安全时直接拒绝启动
 
 
+def _warm_caches() -> None:
+    """#1422：启动时先读一遍服务产品配置和控制项本体，首个请求不再冷启动 5～7 秒；读不到不阻止启动（catalog-check 报问题）。"""
+    from .kb import ontology
+    from .products import config as product_config
+
+    try:
+        product_config.catalog()
+        ontology.load()
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger(__name__).warning("配置预热失败：%s", type(e).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     jobs.validate_handlers()   # 处理器签名不一致直接拒绝启动（四期 G7）
@@ -75,6 +87,7 @@ async def lifespan(app: FastAPI):
             storage.ensure_buckets()
         except Exception as e:  # noqa: BLE001  对象存储暂时不可用不阻止启动，健康检查会显示 down，首次使用时再建桶
             logging.getLogger(__name__).warning("对象存储建桶失败：%s", type(e).__name__)
+    _warm_caches()
     register_state_collector()
     start_server(_settings.metrics_port)
     follower = None

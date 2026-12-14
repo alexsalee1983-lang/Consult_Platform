@@ -35,7 +35,7 @@ export default function Survey({ code, tier }) {
 
   // 普通档注册离线壳（只缓存页面壳与静态资源，不缓存接口和答卷）；严格档不注册。开发模式没有 /sw.js，跳过
   useEffect(() => {
-    if (import.meta.env?.PROD) registerShell(globalThis.navigator, tier).catch(() => {});
+    if (import.meta.env?.PROD) registerShell(globalThis.navigator, tier).catch(() => {});   // 可忽略：离线壳注册失败只影响断网打开，在线答卷不受影响
   }, [tier]);
   useEffect(() => {
     if (persist || !open) return undefined;
@@ -47,9 +47,9 @@ export default function Survey({ code, tier }) {
 
   const { bad, load: track } = useFails();
   const load = useCallback(() => {
-    track("packs", api.surveyPacks(code), setPacks);
+    track("packs", () => api.surveyPacks(code), setPacks);
     api.d2Pack(code).then(setPub).catch((e) => setPub({ error: e.message }));   // 失败原因显示在下方“开始现场填答”一行
-    track("agenda", api.surveyAgenda(code), setAgenda);
+    track("agenda", () => api.surveyAgenda(code), setAgenda);
     if (persist) setDrafts(listDrafts(store(), code));
   }, [code, persist, track]);
   useEffect(load, [load]);
@@ -214,7 +214,7 @@ export default function Survey({ code, tier }) {
             const prior = (item?.answers || []).find((x) => x.value);
             const clash = q.kind === "closed" ? clashes(item, a.value) : [];
             return (
-              <div key={q.qid} style={{ display: "grid", gap: 4 }}>
+              <div key={q.qid} className="gstack g4">
                 <div className="sub">
                   <span className="mono">{q.qid}</span> {q.text}
                   {item?.reason && <span className="u-chip">{REASONS[item.reason] || item.reason}</span>}

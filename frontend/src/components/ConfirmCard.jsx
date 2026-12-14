@@ -37,7 +37,7 @@ export default function ConfirmCard({ c, onDone, showProject = false, evidence =
   return (
     <li className="card" aria-label={`确认卡：${c.title}`}>
       <div className="sb"><span className="row g6">{c.type && c.type !== c.kind && <span className="u-chip c-n">{c.type}</span>}<span className={`u-chip ${KIND_CLS[c.kind] || "c-n"}`}>{c.kind}</span>{c.gate && <span className="u-chip c-r">卡门禁</span>}</span><span className="sub">{c.agent}</span></div>
-      <div style={{ fontWeight: 600 }}>{c.title}</div>
+      <div className="fw6">{c.title}</div>
       {where && <div className="sub mono">{where}</div>}
       {options.length > 0 && (
         <div className="opts">

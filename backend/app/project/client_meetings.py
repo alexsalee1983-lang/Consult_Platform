@@ -20,7 +20,7 @@ from ..core import audit
 from ..core.db import utcnow
 from ..core.permissions import PROJECT_MANAGER, membership
 from ..models import ClientMeetingPlan, Project, User
-from . import plan_mandays
+from . import bulk, plan_mandays
 from .plan_mandays import PlanError
 
 FALLBACK = ("启动会", "中期汇报", "方案评审", "结项汇报")
@@ -58,8 +58,12 @@ def small(p: Project) -> bool:
 
 
 def _overrides(db: Session, p: Project) -> dict[str, ClientMeetingPlan]:
-    rows = db.scalars(select(ClientMeetingPlan).where(ClientMeetingPlan.project_id == p.id)
-                      .order_by(ClientMeetingPlan.id)).all()
+    rows = bulk.rows(db, "client_meeting_plans", p.id, lambda ids: bulk.group(db.scalars(   # #1422 跨项目一次取齐
+        select(ClientMeetingPlan).where(ClientMeetingPlan.project_id.in_(ids)).order_by(ClientMeetingPlan.id)),
+        lambda r: r.project_id))
+    if rows is None:
+        rows = db.scalars(select(ClientMeetingPlan).where(ClientMeetingPlan.project_id == p.id)
+                          .order_by(ClientMeetingPlan.id)).all()
     return {r.name: r for r in rows}
 
 

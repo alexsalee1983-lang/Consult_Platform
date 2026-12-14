@@ -12,10 +12,10 @@ export default function EvidencePair({ items }) {
       {items.map((x) => (
         <div key={x.code} className="ev-cell">
           <div className="sb">
-            <span className="mono" style={{ color: "var(--cyan)" }}>{x.ref}</span>
+            <span className="mono tx-c">{x.ref}</span>
             <span className="sub">{KIND[x.kind] || "证据"}</span>
           </div>
-          {x.title && <div style={{ fontWeight: 600 }}>{x.title}{x.interviewee_role ? `（${x.interviewee_role}）` : ""}</div>}
+          {x.title && <div className="fw6">{x.title}{x.interviewee_role ? `（${x.interviewee_role}）` : ""}</div>}
           {x.found ? (
             <>
               <div className="sub mono">{where(x)}</div>

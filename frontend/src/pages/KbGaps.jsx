@@ -5,6 +5,7 @@ import { api } from "../api.js";
 import { Loading } from "../components/common.jsx";
 import { EmptyState, PageHeader } from "../components/kit.jsx";
 import PoolEntry from "../components/PoolEntry.jsx";
+import { bjDay } from "../localDate.js";
 
 // 六期 A138 缺口与补齐（#990，54-v4 知识中心 › 缺口与补齐；规格 #952 第三节）：
 // 顶部四数（未补缺口 · 卡在人身上 · 本周补齐 · 平均补齐时长，负责人 12-08 定）+ 产品 / 行业 / 地区筛选整页联动；
@@ -42,7 +43,7 @@ function Kpis({ k }) {
     <div className="kpis" aria-label="缺口四数">
       {cells.map(([label, v, color]) => (
         <div key={label} className="pnl pad">
-          <div className="kpi-v" style={color ? { color } : undefined}>{v}</div>
+          <div className={color ? "kpi-v tx-c" : "kpi-v"} style={{ "--c": color }}>{v}</div>
           <div className="sub">{label}</div>
         </div>
       ))}
@@ -189,7 +190,7 @@ function GapRows({ rows, onDone }) {
                 <td>{r.what.length ? r.what.join("、") : r.key}{r.layer && <span className="sub"> · {r.layer}</span>}</td>
                 <td><span className="u-chip c-a">{r.fix}</span></td>
                 <td>{r.who}</td>
-                <td style={r.waited_days >= 7 ? { color: "var(--crim)" } : undefined}>{r.waited_days} 天{r.waited_days >= 7 ? " 逾期" : ""}</td>
+                <td className={r.waited_days >= 7 ? "tx-r" : undefined}>{r.waited_days} 天{r.waited_days >= 7 ? " 逾期" : ""}</td>
                 <td className="sub">{r.demand ? `${r.demand} 个项目要用` : "—"}{r.need_by ? ` · ${r.need_by.slice(5)} 前` : ""}</td>
                 <td>{unlockText(r)}</td>
                 <td><button type="button" className="u-btn sm" aria-expanded={open === r.id}
@@ -266,7 +267,7 @@ function ArchiveView({ admin }) {
                   <td>{x.title}<div className="sub mono">{x.doc_id}</div></td>
                   <td>{x.layer}</td>
                   <td>{x.citations}</td>
-                  <td className="sub">{x.last_cited ? x.last_cited.slice(0, 10) : "从未被引用"}</td>
+                  <td className="sub">{x.last_cited ? bjDay(x.last_cited) : "从未被引用"}</td>
                 </tr>
               ))}
             </tbody>

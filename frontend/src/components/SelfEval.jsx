@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { canDecrypt, decryptPackage } from "../fieldPackage.js";
 import { confirmText, importBody, importSummary, REMIND_TEXT, SELFEVAL_STATUS } from "../survey/selfeval.js";
+import { bjDayAfter } from "../localDate.js";
 
-const inDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
 function saveText(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/html;charset=utf-8" }));
@@ -18,7 +18,7 @@ function saveText(name, text) {
 // 交回的加密答卷在本机解密（口令不上传）后导入答案池；未答过半、与资料大面积不一致时先确认；可撤销本次导入。严格档不在这里做。
 export default function SelfEval({ code, packs }) {
   const [list, setList] = useState([]);
-  const [form, setForm] = useState({ pack: "", respondent_role: "", due_date: inDays(7) });
+  const [form, setForm] = useState({ pack: "", respondent_role: "", due_date: bjDayAfter(7) });
   const [made, setMade] = useState(null);          // 生成结果（含口令，只在内存，收起即丢）
   const [imp, setImp] = useState(null);            // {code, file, pass, xlsx}
   const [pending, setPending] = useState(null);    // 需确认：{text, retry}
@@ -148,7 +148,7 @@ export default function SelfEval({ code, packs }) {
         const [label, cls] = SELFEVAL_STATUS[sp.status] || [sp.status, ""];
         const open = sp.status === "issued" || sp.status === "sent";
         return (
-          <div key={sp.code} style={{ display: "grid", gap: 4 }}>
+          <div key={sp.code} className="gstack g4">
             <div className="row wrap">
               <span className="mono sub">{sp.code} v{sp.version}</span>
               <span className="sub">{sp.pack} · {sp.respondent_role} · {sp.questions} 题 · 截止 {sp.due_date}</span>

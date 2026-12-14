@@ -28,9 +28,9 @@ export default function StepHead({ code, seg }) {
     if (!step) return undefined;
     let live = true;
     const put = (k) => (v) => live && setD((o) => ({ ...o, [k]: v }));
-    load("p", api.project(code), put("p"));
-    load("pano", api.panorama(code), put("pano"));
-    load("ms", api.members(code), put("ms"));
+    load("p", () => api.project(code), put("p"));
+    load("pano", () => api.panorama(code), put("pano"));
+    load("ms", () => api.members(code), put("ms"));
     return () => { live = false; };
   }, [code, step, tick, load]);
   const retry = useCallback(() => setTick((t) => t + 1), []);

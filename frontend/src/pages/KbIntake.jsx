@@ -345,7 +345,7 @@ export default function KbIntake() {
     if (!id) return;
     const d = await api.kbUpload1(id);
     setDetail(d);
-    setReport(d.status.startsWith("deid_") ? await api.kbDeid(id).catch(() => null) : null);
+    setReport(d.status.startsWith("deid_") ? await api.kbDeid(id).catch((e) => { setError(`去标识报告没取到：${e.message}`); return null; }) : null);
   }, []);
 
   useEffect(() => { loadList(); }, [loadList]);

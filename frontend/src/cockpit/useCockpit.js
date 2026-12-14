@@ -19,14 +19,14 @@ export function useCockpit(code, dep, own = {}) {
     let live = true;
     // 六期 A157（CX28）：失败只记在 bad 里，由卡片显示“这部分没取到，重试”；数据保持“未取到”，不再冒充为空
     const put = (k) => (v) => live && setD((o) => ({ ...o, [k]: v }));
-    track("p", api.project(code), put("p"));
-    track("pano", api.panorama(code), put("pano"));
-    track("cust", api.customizations(code), (r) => put("cust")(r.items));
-    track("tasks", api.myTasks({ brief: true }), (r) => put("tasks")(r.tasks));   // 六期 A75：任务箱按项目筛选
-    if (!own.desk) track("desk", api.analysisDesk(code), put("desk"));
+    track("p", () => api.project(code), put("p"));
+    track("pano", () => api.panorama(code), put("pano"));
+    track("cust", () => api.customizations(code), (r) => put("cust")(r.items));
+    track("tasks", () => api.myTasks({ brief: true }), (r) => put("tasks")(r.tasks));   // 六期 A75：任务箱按项目筛选
+    if (!own.desk) track("desk", () => api.analysisDesk(code), put("desk"));
     // A73（#668）变更单与修订指令
-    if (!own.orders) track("orders", api.changeOrders(code), (r) => put("orders")(r.items));
-    if (!own.revs) track("revs", api.revisionInstructions(code), put("revs"));
+    if (!own.orders) track("orders", () => api.changeOrders(code), (r) => put("orders")(r.items));
+    if (!own.revs) track("revs", () => api.revisionInstructions(code), put("revs"));
     return () => { live = false; };
   }, [code, dep, tick, track, !own.desk, !own.orders, !own.revs]);   // eslint-disable-line react-hooks/exhaustive-deps
   const base = `/project/${encodeURIComponent(code)}`;

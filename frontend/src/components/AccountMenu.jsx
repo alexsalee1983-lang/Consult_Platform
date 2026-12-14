@@ -37,7 +37,7 @@ export default function AccountMenu() {
         <div className="acct-menu" role="menu" aria-label="账户菜单">
           <div className="acct-head">
             <span aria-hidden="true" className="avatar">{name.slice(0, 1)}</span>
-            <span style={{ minWidth: 0 }}><b style={{ display: "block" }}>{name}</b><span className="sub">{roles}</span></span>
+            <span className="mw0"><b className="d-b">{name}</b><span className="sub">{roles}</span></span>
           </div>
           {accountItems(user).map((it) => (
             <Link key={it.label} role="menuitem" to={it.to}>
@@ -60,9 +60,9 @@ export default function AccountMenu() {
       )}
       <button type="button" className="row me" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span aria-hidden="true" className="avatar">{name.slice(0, 1)}</span>
-        <span className="who" style={{ lineHeight: 1.3, minWidth: 0, flex: 1, textAlign: "left" }}>
-          <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
-          <span className="sub" style={{ display: "block" }}>{roles}</span>
+        <span className="who acct-who">
+          <span className="d-b ell">{name}</span>
+          <span className="sub d-b">{roles}</span>
         </span>
         {stale && <span role="status" title="平台已升级，刷新页面后再继续"><StatusChip tone="warn">请刷新</StatusChip></span>}
         <span className="sub" aria-hidden="true"><Icon name={ACCOUNT_ICON} /></span>

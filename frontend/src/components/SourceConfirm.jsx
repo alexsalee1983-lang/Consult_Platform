@@ -93,10 +93,10 @@ export function Group({ g, canDecide, onDone }) {
       )}
       <ul className="lst">
         {g.items.map((x) => (
-          <li key={x.id} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+          <li key={x.id} className="row g8 ai-s">
             {canDecide && <input type="checkbox" checked={picked.has(x.id)} onChange={() => toggle(x.id)} aria-label={`选择 ${x.gap_key}`} />}
             <div className="col g4 mw0">
-              <span className="mono" style={{ overflowWrap: "anywhere" }}>{x.gap_key}</span>
+              <span className="mono aw">{x.gap_key}</span>
               <span className="row wrap g6">
                 {Object.entries(x.kinds || {}).map(([k, n]) => <span key={k} className="u-chip c-c">{KIND_LABELS[k] || k} ×{n}</span>)}
                 <span className="u-chip c-n">得分 {Number(x.score).toFixed(2)}</span>

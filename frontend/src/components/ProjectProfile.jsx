@@ -53,7 +53,7 @@ export default function ProjectProfile({ code, dcode = "", readOnly = false, onM
         </label>
       ))}
       {!readOnly && (
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div className="row g8">
           <button className="u-btn pri" disabled={busy || !dirty} onClick={save}>{busy ? "保存中…" : "保存"}</button>
           {msg && <span className="sub" role="status">{msg}</span>}
         </div>
