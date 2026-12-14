@@ -17,6 +17,8 @@ import ClosingReport from "../components/ClosingReport.jsx";   // 六期 #1149 D
 import PlanRoadmap from "../components/PlanRoadmap.jsx";   // 六期 A115
 import DocFiles from "../components/DocFiles.jsx";
 import DocBody from "../components/DocBody.jsx";
+import OutputMarks from "../components/OutputMarks.jsx";   // 六期 A197：Agent 产出统一标识
+import Timeline from "../components/Timeline.jsx";         // 六期 A197：对象动态时间线
 import { sectionMark, tocDot } from "../kbWritable.js";
 import ProjectProfile from "../components/ProjectProfile.jsx";
 import StrictBasis from "../components/StrictBasis.jsx";   // 五期 A70
@@ -245,6 +247,7 @@ function Section({ code, dcode, seq, editable, onSaved, signed, docClass = true,
         <div className="sb wrap g8">
           <span className="mono sub">{delivName(dcode)} / 第 {s.seq} 章 / {s.version ? `v${s.version}` : "无正文"}{!isCurrent && "（历史版本）"}</span>
           {s.version > 0 && !s.agent_code && docClass && <span className="u-chip c-g">人工定稿</span>}
+          {s.version > 0 && s.agent_code && <OutputMarks marks={s.marks} />}
           {mark?.chip && <span className={`u-chip ${mark.chip[0]}`} title={mark.title}>{mark.chip[1]}</span>}
           <div className="row">
             {s.versions.length > 1 && (
@@ -719,6 +722,7 @@ export default function Deliverable({ code, dcode }) {
               {editable && <ReviewList rl={rl} onPick={(n) => { setSeq(n); setTab(docTab); }} />}
             </div>
           </details>
+          <Timeline code={code} deliverable={dcode} title="本交付件动态" />
         </div>
         <div className="mw0">
           {d.sections.length > 0 && !formOpen && (

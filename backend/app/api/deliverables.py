@@ -43,7 +43,7 @@ from ..project import export_pptx
 from ..project import form_import
 from ..project import outward
 from ..project import outputs as outputs_svc
-from ..project import provenance
+from ..project import provenance, timeline
 from ..project import forms as forms_svc
 from ..project import contract_checks, intake, kb_draft_gap, kb_impact, kb_precheck, kb_writable, loops
 from ..products import config as product_config
@@ -126,6 +126,7 @@ class SectionDetail(BaseModel):
     created_at: datetime | None
     versions: list[VersionMeta]
     blocks: list[dict] = []      # 五期 B30：按段来源（段落原文 + 来源标签），见 app/project/provenance.py
+    marks: dict[str, str] = {}   # 六期 A197：产出统一标识代码（来源 / 依据 / 待人确认），中文名在前端 outputMarks.json
 
 
 def _raise(e: svc.DeliverableError):
@@ -166,7 +167,8 @@ def _section(d: Deliverable, seq: int, version: int | None = None) -> SectionDet
                          body=v.body if v else "", sources=v.sources if v else {}, note=v.note if v else "",
                          author=v.author if v else "", agent_code=v.agent_code if v else "",
                          created_at=v.created_at if v else None, versions=metas,
-                         blocks=provenance.for_review(v) if v else [])
+                         blocks=provenance.for_review(v) if v else [],
+                         marks=timeline.section_marks(v.agent_code, v.sources, d.status == "signed") if v else {})
 
 
 class Score(BaseModel):
