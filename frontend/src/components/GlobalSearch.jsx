@@ -51,7 +51,7 @@ export default function GlobalSearch() {
     setRemote(null);
     if (!t || !business) return undefined;
     let alive = true;
-    const h = setTimeout(() => api.globalSearch(t).then((r) => alive && setRemote(r)).catch(() => {}), 250);   // 可忽略：后端搜索失败只少一组远端结果，本地菜单结果照常显示
+    const h = setTimeout(() => api.globalSearch(t).then((r) => alive && setRemote(r)).catch(() => {}), 250);   // 可忽略：后端搜索只是补充，失败时仍显示本地命中
     return () => { alive = false; clearTimeout(h); };
   }, [t, business]);
   useEffect(() => setActive(0), [t]);
