@@ -103,3 +103,49 @@ test("所有等待方都卸载取消、请求还没返回时，真取消这次�
   await api.project("BANK-A");
   expect(n("/api/projects/BANK-A")).toBe(2);
 });
+
+// issue 1462：驾驶舱首屏聚合
+const SUBS = ["", "/members", "/pm", "/health", "/panorama", "/customizations", "/analysis-desk", "/change-orders",
+  "/revision-instructions", "/kb-line", "/kb-precheck", "/gap-judgement?all=true", "/key-persons"];
+const firstScreen = () => Promise.allSettled([api.project("BANK-A"), api.members("BANK-A"), api.pm("BANK-A"),
+  api.projectHealth("BANK-A"), api.panorama("BANK-A"), api.customizations("BANK-A"), api.analysisDesk("BANK-A"),
+  api.changeOrders("BANK-A"), api.revisionInstructions("BANK-A"), api.kbLine("BANK-A"), api.kbPrecheck("BANK-A"),
+  api.gapJudgement("BANK-A", true), api.keyPersons("BANK-A")]);
+const cockpitFetch = (body) => vi.fn(async (path, opts) => {
+  calls.push(`${opts.method} ${path}`);
+  if (path.endsWith("/cockpit")) return body ? { ok: true, status: 200, json: async () => body } : { ok: false, status: 500, json: async () => ({ detail: "出错" }) };
+  return { ok: true, status: 200, json: async () => ({ single: path }) };
+});
+
+test("驾驶舱首屏一次取齐：预取聚合后，项目、成员、主计划等十三段都不再单独请求", async () => {
+  const sections = Object.fromEntries(["project", "members", "pm", "health", "panorama", "customizations", "analysis_desk",
+    "change_orders", "revision_instructions", "kb_line", "kb_precheck", "gap_judgement", "key_persons"].map((k) => [k, { part: k }]));
+  globalThis.fetch = cockpitFetch({ sections, errors: {} });
+  api.cockpit("BANK-A");
+  api.cockpit("BANK-A");   // 左栏、驾驶舱各发一次也只取一次
+  const rs = await firstScreen();
+  expect(calls).toEqual(["GET /api/projects/BANK-A/cockpit"]);
+  expect(rs[0].value).toEqual({ part: "project" });
+  expect(rs[11].value).toEqual({ part: "gap_judgement" });
+});
+
+test("某段出错只改取那一段原接口；已在共用表里的段不覆盖", async () => {
+  await api.project("BANK-A");
+  calls.length = 0;
+  globalThis.fetch = cockpitFetch({ sections: { members: [] }, errors: { pm: { status: 409, detail: "x" } } });
+  api.cockpit("BANK-A");
+  const rs = await firstScreen();
+  expect(n("/api/projects/BANK-A/cockpit")).toBe(1);
+  expect(n("/api/projects/BANK-A")).toBe(0);
+  expect(n("/api/projects/BANK-A/members")).toBe(0);
+  expect(n("/api/projects/BANK-A/pm")).toBe(1);
+  expect(rs[2].value).toEqual({ single: "/api/projects/BANK-A/pm" });
+});
+
+test("聚合整个失败：各段照常取原接口，结果不受影响", async () => {
+  globalThis.fetch = cockpitFetch(null);
+  api.cockpit("BANK-A");
+  const rs = await firstScreen();
+  expect(rs.every((r) => r.status === "fulfilled")).toBe(true);
+  for (const s of SUBS) expect(n(`/api/projects/BANK-A${s}`)).toBe(1);
+});
